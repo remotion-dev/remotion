@@ -1,5 +1,6 @@
 import type {LogLevel} from 'remotion';
 import {Internals} from 'remotion';
+import {snapTextOffset, type TextMeasurement} from '../calculate-transforms';
 import type {DrawFn} from '../drawn-fn';
 import {setFilter} from '../filter';
 import {ellipsizePlainSingleLine, findWords} from './find-line-breaks.text';
@@ -8,13 +9,21 @@ import {parsePaintOrder} from './parse-paint-order';
 import {parseTextShadow} from './parse-text-shadow';
 import {drawTextDecoration, getTextDecorations} from './text-decoration';
 
+const canvasTextRendering: Record<string, CanvasTextRendering> = {
+	geometricprecision: 'geometricPrecision',
+	optimizelegibility: 'optimizeLegibility',
+	optimizespeed: 'optimizeSpeed',
+};
+
 export const drawText = ({
+	textMeasurement,
 	span,
 	logLevel,
 	onlyBackgroundClipText,
 	parentRect,
 	scale,
 }: {
+	textMeasurement: TextMeasurement;
 	span: HTMLSpanElement;
 	logLevel: LogLevel;
 	parentRect: DOMRect;
@@ -75,7 +84,10 @@ export const drawText = ({
 			contextToDraw.fontVariantCaps = fontVariantCaps as CanvasFontVariantCaps;
 			contextToDraw.fontKerning = fontKerning as CanvasFontKerning;
 			contextToDraw.fontStretch = getCanvasFontStretch(fontStretch);
-			contextToDraw.textRendering = textRendering as CanvasTextRendering;
+			// Chromium serializes the CSS keywords in lowercase, but the
+			// canvas setter silently ignores values outside its camel-case enum.
+			contextToDraw.textRendering =
+				canvasTextRendering[textRendering.toLowerCase()] ?? 'auto';
 			contextToDraw.fillStyle =
 				// If text is being applied with backgroundClipText, we need to use a solid color otherwise it won't get
 				// applied in canvas
@@ -92,11 +104,17 @@ export const drawText = ({
 				span,
 			});
 
+			const isChromium = /Chrome\/|Chromium\//.test(
+				span.ownerDocument.defaultView?.navigator.userAgent ?? '',
+			);
 			const strokeWidth = parseFloat(webkitTextStrokeWidth);
 			const hasStroke = strokeWidth > 0;
 			if (hasStroke) {
 				contextToDraw.strokeStyle = webkitTextStrokeColor;
 				contextToDraw.lineWidth = strokeWidth;
+				// Chromium clips acute text joins at a miter limit of 4. The canvas
+				// default of 10 leaves long spikes on glyphs such as V and W.
+				if (isChromium) contextToDraw.miterLimit = 4;
 			}
 
 			const isRTL = direction === 'rtl';
@@ -119,7 +137,61 @@ export const drawText = ({
 			span.textContent = ellipsizePlainSingleLine(span, transformedText);
 			hasMutatedText = true;
 
-			const {tokens, decorationTokens, wordEnds} = findWords(span);
+			// Keep kerning across spaces. Measuring each word separately can round
+			// its origin even without a transform.
+			const caption = span.textContent;
+			let lineRect: DOMRect | null = null;
+			if (
+				isChromium &&
+				!before.length &&
+				!after.length &&
+				computedStyle.display === 'inline' &&
+				direction === 'ltr' &&
+				// Punctuation alone can inherit RTL ordering from adjacent runs
+				// even when the span's computed direction is LTR.
+				/[0-9\p{Script=Latin}]/u.test(caption) &&
+				// Printable ASCII, Latin letters with accents, currency and
+				// common quote and dash forms can share a left-to-right run.
+				/^[\x20-\x7e\p{Script=Latin}\u0300-\u036f\p{Sc}¡¿«»‘’“”–—…]+$/u.test(
+					caption,
+				) &&
+				// Let the word path handle whitespace collapsed by CSS.
+				!/^ | $| {2}/.test(caption) &&
+				computedStyle.textAlign !== 'justify' &&
+				computedStyle.textAlignLast !== 'justify'
+			) {
+				const range = span.ownerDocument.createRange();
+				range.selectNodeContents(span);
+				const fragments = range.getClientRects();
+				if (fragments.length === 1) lineRect = fragments[0];
+			}
+
+			let lineMetrics: TextMetrics | null = null;
+			if (lineRect) {
+				if (fontKerning === 'auto') contextToDraw.fontKerning = 'normal';
+				// Blink stores layout widths in 1/64 CSS pixel units. When the
+				// advances disagree beyond that rounding, keep DOM word positions.
+				lineMetrics = contextToDraw.measureText(caption);
+				if (Math.abs(lineMetrics.width - lineRect.width) > 1 / 64) {
+					lineRect = null;
+					lineMetrics = null;
+					if (fontKerning === 'auto') contextToDraw.fontKerning = 'auto';
+				}
+			}
+
+			const {tokens, decorationTokens, wordEnds} = lineRect
+				? {
+						tokens: [
+							{
+								text: caption,
+								rect: lineRect,
+								mirror: false,
+							},
+						],
+						decorationTokens: [],
+						wordEnds: null,
+					}
+				: findWords(span);
 
 			const textShadows = parseTextShadow(textShadowValue);
 			// Computed colors serialize alpha as rgba() or with a slash in CSS Color 4.
@@ -133,16 +205,26 @@ export const drawText = ({
 			const shadowOnlyOffset = 100000;
 
 			const {strokeFirst} = parsePaintOrder(paintOrder);
-			const measurements = contextToDraw.measureText(originalText);
+			const measurements =
+				lineMetrics && caption === originalText
+					? lineMetrics
+					: contextToDraw.measureText(originalText);
 			const {fontBoundingBoxDescent, fontBoundingBoxAscent} = measurements;
 			const fontHeight = fontBoundingBoxAscent + fontBoundingBoxDescent;
 
 			type Token = (typeof tokens)[number];
-			const baseline = (token: {rect: DOMRect}) =>
-				token.rect.top +
-				fontBoundingBoxAscent +
-				(token.rect.height - fontHeight) / 2 -
-				parentRect.y;
+			const baseline = (token: {rect: DOMRect}) => {
+				const y =
+					token.rect.top +
+					fontBoundingBoxAscent +
+					(token.rect.height - fontHeight) / 2;
+				const {layerTop} = textMeasurement;
+				return (
+					(layerTop === null ? y : snapTextOffset(y - layerTop) + layerTop) -
+					parentRect.y
+				);
+			};
+
 			// Solid and double underlines are continuous across words. Drawing the fractional
 			// ends of adjacent words separately leaves seams at the shared edges.
 			let underlines: {rect: DOMRect}[] = decorationTokens;

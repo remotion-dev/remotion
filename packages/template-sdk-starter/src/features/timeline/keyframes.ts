@@ -1,8 +1,8 @@
-import { Internals, type CanUpdateSequencePropStatus } from "remotion";
 import {
   getEditorKeyframeEasingChange,
   getEditorKeyframeEasingSegments,
   getEditorKeyframes,
+  getEditorPropStatuses,
   getEditorSelectionItemKey,
   type EditorKeyframe,
   type EditorKeyframeChange,
@@ -13,6 +13,7 @@ import {
 } from "@remotion/sdk";
 import { getNodeProps, type CodemodProject } from "@remotion/codemods";
 import type {
+  CanUpdateSequencePropStatus,
   CanUpdateSequencePropStatusKeyframed,
   InteractivitySchema,
   InteractivitySchemaField,
@@ -101,14 +102,16 @@ export const getKeyframedProps = ({
     const fields = getVisibleFields(schema);
     let props: Record<string, CanUpdateSequencePropStatus>;
     try {
-      props = Internals.evaluateSourcePropStatusesWithCallbacks(
-        getNodeProps({
+      props = getEditorPropStatuses({
+        props: getNodeProps({
           project,
           node,
           keys: fields.map(({ key }) => key),
         }).props,
-        layer.track.sequence.controls?.videoConfigValues ?? videoConfig,
-      );
+        videoConfig:
+          layer.track.sequence.controls?.videoConfigValues ?? videoConfig,
+        includeCallbackKeyframes: true,
+      });
     } catch {
       return [];
     }

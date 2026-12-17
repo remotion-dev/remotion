@@ -6,7 +6,7 @@ crumb: SDK
 
 An outline is the frame around a layer on the canvas that shows which layer is hovered or selected. A layer is a [`<Sequence>`](/docs/sequence) or a component that renders one, such as the [`<Interactive.*>`](/docs/interactive) elements and components made with [`Interactive.create()`](/docs/interactive-create).
 
-The [`<Canvas>`](/docs/sdk/canvas) of `@remotion/sdk` measures and draws the outlines, and the application does not render them. Their color and stroke are fixed, and no prop lets the application restyle or replace them.
+The [`<Canvas>`](/docs/sdk/canvas) of `@remotion/sdk` measures and draws the outlines, and the application does not render them. Their color and stroke are fixed, and no prop lets the application restyle or replace them. To select and drag layers with your own outlines, turn them off with [`interaction="interact"`](/docs/sdk/canvas#interaction) and use [`startCanvasLayerDrag()`](/docs/sdk/start-canvas-layer-drag).
 
 :::warning
 
@@ -56,6 +56,7 @@ return (
 ## See also
 
 - [`<Canvas>`](/docs/sdk/canvas)
+- [`startCanvasLayerDrag()`](/docs/sdk/start-canvas-layer-drag)
 - [`useEditorSequenceHover()`](/docs/sdk/use-editor-sequence-hover)
 - [`useEditorSelection()`](/docs/sdk/use-editor-selection)
 - [`<Sequence>`](/docs/sequence)

@@ -56,7 +56,7 @@ A move has `type: 'keyframe'` when the prop is animated with keyframes in the so
 | Duplicating layers                                            | [`duplicateNodes()`](/docs/codemods/duplicate-nodes)                                                          |
 | Splitting layers                                              | [`splitSequences()`](/docs/codemods/split-sequences)                                                          |
 
-[`getEditorSequenceSplit()`](/docs/sdk/get-editor-sequence-split) returns the frame that `splitSequences()` needs to split a layer at the playhead.
+[`getEditorSequenceSplit()`](/docs/sdk/get-editor-sequence-split) returns the frame that `splitSequences()` needs to split a layer at the playhead. [`getTimelineLayerMove()`](/docs/sdk/get-timeline-layer-move) returns all changes that move layers to another time.
 
 Other codemods, for example for effects, compositions and folders, are listed in [`@remotion/codemods`](/docs/codemods).
 

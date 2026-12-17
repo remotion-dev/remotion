@@ -1,4 +1,4 @@
-import {findEditorLayers} from '@remotion/sdk';
+import {findEditorLayers, getEditorPropStatuses} from '@remotion/sdk';
 import {
 	parseKeyframeClipboardDataResult,
 	parseEasingClipboardDataResult,
@@ -229,7 +229,11 @@ const effectStatusToSnapshot = (
 
 	const params: Record<string, EffectClipboardParam> = {};
 	for (const [key, prop] of Object.entries(
-		Internals.evaluateSourcePropStatuses(effect.props, videoConfigValues),
+		getEditorPropStatuses({
+			props: effect.props,
+			videoConfig: videoConfigValues,
+			includeCallbackKeyframes: false,
+		}),
 	)) {
 		if (prop.status === 'static' && prop.codeValue === undefined) {
 			continue;
@@ -459,10 +463,12 @@ export const getEffectPropClipboardDataFromSelection = ({
 		return null;
 	}
 
-	const prop = Internals.evaluateSourcePropStatuses(
-		effect.props,
-		selection.nodePathInfo.sequenceSubscriptionKey.videoConfigValues,
-	)[selection.key];
+	const prop = getEditorPropStatuses({
+		props: effect.props,
+		videoConfig:
+			selection.nodePathInfo.sequenceSubscriptionKey.videoConfigValues,
+		includeCallbackKeyframes: false,
+	})[selection.key];
 	if (!prop) {
 		return null;
 	}

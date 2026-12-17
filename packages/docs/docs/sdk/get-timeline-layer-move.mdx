@@ -1,0 +1,208 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-get-timeline-layer-move.png
+title: getTimelineLayerMove()
+crumb: '@remotion/sdk'
+---
+
+# getTimelineLayerMove()
+
+Calculates how [layers](/docs/sdk/layers) move to another time in the timeline, not to another position on the canvas. Returns how far they can move, the values to preview while dragging, and the changes of the source code. Keyframes that belong to the layers move with them.
+
+To move elements on the canvas, see [Dragging elements](/docs/sdk/dragging-elements).
+
+:::warning
+
+_Experimental API_: This package is not stable. Its public API may change without a major version bump.
+
+:::
+
+Call it once when a drag starts.
+
+```ts twoslash title="start-move.ts"
+// @moduleResolution: bundler
+import type {CodemodProject} from '@remotion/codemods';
+import type {EditorController, EditorSelectionItem, SequenceNodePathInfo} from '@remotion/sdk';
+declare const controller: EditorController;
+declare const getProject: () => CodemodProject;
+declare const mediaDurations: Map<string, number>;
+// ---cut---
+import {getNodeProps} from '@remotion/codemods';
+import {getTimelineLayerMove} from '@remotion/sdk';
+
+export const startMove = (
+  draggedNodePathInfo: SequenceNodePathInfo,
+  selectedItems: readonly EditorSelectionItem[],
+  compositionDurationInFrames: number,
+) => {
+  const project = getProject();
+
+  return getTimelineLayerMove({
+    layers: controller.layers.getSnapshot(),
+    sequences: controller.layers.getSequences(),
+    sequenceNodePaths: null,
+    draggedNodePathInfo,
+    selectedItems,
+    compositionDurationInFrames,
+    getSourceStatus: ({nodePathInfo, keys}) => {
+      const {absolutePath, nodePath} = nodePathInfo.sequenceSubscriptionKey;
+      const {props, effects} = getNodeProps({
+        project,
+        node: {filePath: absolutePath, nodePath},
+        keys,
+      });
+      return {props, effects, effectSchemas: null};
+    },
+    getMediaDurationInSeconds: (src) => mediaDurations.get(src) ?? null,
+  });
+};
+```
+
+If [`canMove`](#canmove) is `true`, call [`getResult()`](#getresult) for every position of the pointer. [Moving and trimming layers](/docs/sdk/moving-and-trimming#previewing-and-saving-a-move) shows how to preview and save the result.
+
+## Parameters
+
+An object with the following properties:
+
+### layers
+
+The layers of the timeline, as returned by [`controller.layers.getSnapshot()`](/docs/sdk/create-editor-controller#layers).
+
+### sequences
+
+The mounted sequences, as returned by [`controller.layers.getSequences()`](/docs/sdk/create-editor-controller#layers).
+
+### sequenceNodePaths
+
+The object that was passed to [`controller.setSequenceNodePaths()`](/docs/sdk/create-editor-controller#setsequencenodepaths), or `null` to use the node paths of `layers`.
+
+Pass the object if the timeline shows a nested composition as a single layer. The layers inside it are not part of `layers`, and their keyframes are otherwise not moved.
+
+### draggedNodePathInfo
+
+The `nodePathInfo` of the layer that the user drags.
+
+### selectedItems
+
+The selected items, for example from [`useEditorSelection()`](/docs/sdk/use-editor-selection). If the dragged layer is one of them, all selected layers move together. Otherwise, only the dragged layer moves.
+
+A selected layer that is nested in another selected layer moves with it and is not changed itself.
+
+### compositionDurationInFrames
+
+The duration of the composition. At least one frame of every moved layer stays inside the composition.
+
+### getSourceStatus
+
+A function that returns how a layer is written in the source code, or `null` if it is not known.
+
+It is called with an object for the layers whose `from` prop changes, and with `isNested: true` for the layers nested in them, of which only keyframes move. `nodePathInfo` identifies the JSX element, `sequence` is the mounted sequence, and `keys` are the names of the props to pass to [`getNodeProps()`](/docs/codemods/get-node-props).
+
+Return an object with these properties:
+
+#### props
+
+The statuses of the props, keyed by prop name. Pass the `props` that [`getNodeProps()`](/docs/codemods/get-node-props) returns.
+
+#### effects
+
+The statuses of the [effects](/docs/effects). Pass the `effects` that [`getNodeProps()`](/docs/codemods/get-node-props) returns.
+
+#### effectSchemas
+
+The [schema](/docs/interactivity-schema) of every item in `effects`, or `null` to use those of the mounted effects. Only pass an array if the effects in the source code are different from the mounted ones, for example while an added effect is not mounted yet.
+
+### getMediaDurationInSeconds
+
+A function that is called with the `src` of a video or audio layer. Return the duration of the file in seconds, or `null` if it is not known. See [The length of the media](/docs/sdk/moving-and-trimming#the-length-of-the-media).
+
+## Return value
+
+An `TimelineLayerMove` object with the following properties:
+
+### canMove
+
+Whether the layers can be moved. If one of several selected layers cannot be moved, none of them can.
+
+### nodePathInfos
+
+Only set if `canMove` is `true`. The `nodePathInfo` of every JSX element whose `from` prop changes. If several moved layers come from the same JSX element, the array lists that element once.
+
+### getResult()
+
+Only set if `canMove` is `true`. Calculates the result of the drag for one position of the pointer. Accepts an object with the following properties:
+
+#### delta
+
+How far the layers should move, in frames of the composition. Pass a rounded value, for example `Math.round(pixels / pixelsPerFrame)`.
+
+#### snapping
+
+An object with `pixelsPerFrame`, the width of one frame on the timeline, or `null` to turn off snapping. A layer snaps to the start of the composition if it is at most 10 pixels away from it.
+
+Returns an [`TimelineLayerMoveResult`](#timelinelayermoveresult).
+
+### reason
+
+Only set if `canMove` is `false`. A code that says why the layers cannot be moved. It is not meant to be shown to users, the application writes the text. The type of the codes is exported as `TimelineLayerMoveReason`, for example to write a text for every code in a `Record<TimelineLayerMoveReason, string>`.
+
+| Code                   | The layers cannot be moved because                                                                                                         |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `mixed-selection`      | The dragged layer is selected together with items that are not layers, for example keyframes.                                              |
+| `not-linked-to-source` | A layer is not in `layers`, is not [linked to its source code](/docs/sdk/source-mapping), or its `sequence.controls` is `null`.            |
+| `inside-series`        | A layer is inside a [`<Series>`](/docs/series) or a [`<TransitionSeries>`](/docs/transitions/transitionseries), which determines its time. |
+| `track-container`      | A layer is a [`<Track>`](/docs/track).                                                                                                     |
+| `source-unknown`       | `getSourceStatus()` returned `null` for a layer.                                                                                           |
+| `no-from-prop`         | The returned `props` have no status for `from`, for example because the component does not have this prop.                                 |
+| `from-not-static`      | `from` is computed or has keyframes in the source code. The user has to edit the code.                                                     |
+
+### nodePathInfo
+
+Only set if `canMove` is `false`. The `nodePathInfo` of the layer that the `reason` is about.
+
+## TimelineLayerMoveResult
+
+The object returned by [`getResult()`](#getresult). It only contains plain data and can be sent to another window with [`postMessage()`](https://developer.mozilla.org/en-US/docs/Web/API/Window/postMessage).
+
+### delta
+
+How far the layers move, in frames of the composition. It is the same for all layers and stays inside the limits of all of them: the start and the duration of the composition, the enclosing layer and the neighbours in a [`<Track>`](/docs/track).
+
+### snapFrame
+
+`0` if a layer is at the start of the composition and `snapping` is not `null`, for example to show a line there. Otherwise `null`.
+
+### optimisticValues
+
+The values to show while dragging. Pass each of them to [`controller.optimisticValues.set()`](/docs/sdk/create-editor-controller#optimisticvalues). Contains the values to show also if `delta` is `0`, so that they replace the previous ones.
+
+### effectOptimisticValues
+
+The same for the parameters of effects, with the `effectIndex` in addition. `controller.optimisticValues` cannot show them. An application that does not preview effects itself can ignore this array. The effects then move when the change is saved.
+
+### propChanges
+
+The changes of the `from` props: `EditorSequencePropChange` objects with `type: 'static'`. Pass them to [`updateMultipleNodeProps()`](/docs/codemods/update-multiple-node-props).
+
+### keyframeChanges
+
+The changes of keyframed props: [`EditorKeyframeChange`](/docs/sdk/get-editor-keyframe-value-change#return-value) objects with an `operation` for [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes).
+
+A keyframe moves if it is bound to the time outside the moved layer. This is the case for the props of the moved layer, and for those of the layers nested in the same JSX element that use the same [`useCurrentFrame()`](/docs/use-current-frame) call. A nested layer is only included if it is mounted at the current frame.
+
+Each change also has a `keyframeDisplayOffsetAdjustmentDelta`. For a nested layer, it is how much the `keyframeDisplayOffsetAdjustment` in the status of the prop changes once the source code is saved. It is only needed by an application that updates the statuses before it has read the new source code. For a moved layer, it is `null`.
+
+### effectKeyframeChanges
+
+The same for the keyframes of effect parameters, with the `effectIndex` in addition. Pass the `operation` to [`updateEffectKeyframes()`](/docs/codemods/update-effect-keyframes).
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs="" bun="" serverlessFunctions="" clientSideRendering={false} serverSideRendering player studio="" hideServers />
+
+## See also
+
+- [Moving and trimming layers](/docs/sdk/moving-and-trimming)
+- [`getEditorSequenceActions()`](/docs/sdk/get-editor-sequence-actions)
+- [`getEditorSequenceTimingLimits()`](/docs/sdk/get-editor-sequence-timing-limits)
+- [`getNodeProps()`](/docs/codemods/get-node-props)
+- [`updateMultipleNodeProps()`](/docs/codemods/update-multiple-node-props)

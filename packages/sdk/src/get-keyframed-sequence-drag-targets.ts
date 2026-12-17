@@ -1,4 +1,3 @@
-import {EditorInternals} from '@remotion/sdk';
 import type {
 	CanUpdateSequencePropStatusKeyframed,
 	InteractivitySchema,
@@ -7,9 +6,7 @@ import type {
 	TSequence,
 } from 'remotion';
 import {Internals} from 'remotion';
-import {projectEffectPropStatuses} from '../../helpers/optimistic-effect-projection';
-
-const {getParentSequencePlaybackRate} = EditorInternals;
+import {getParentSequencePlaybackRate} from './get-sequence-visible-range';
 
 export type TimelineSequenceKeyframeDragTarget = {
 	readonly parentPlaybackRate: number;
@@ -44,12 +41,17 @@ export const getKeyframedSequenceDragTargets = ({
 	nodePath: sourceNodePath,
 	sequence,
 	sequences,
+	effects,
 	propStatuses,
 	isDescendant,
 }: {
 	readonly nodePath: SequencePropsSubscriptionKey;
 	readonly sequence: TSequence;
-	readonly sequences: TSequence[];
+	readonly sequences: readonly TSequence[];
+	// The index in this list is the `effectIndex` in `propStatuses`.
+	readonly effects: readonly {
+		readonly definition: {readonly schema: InteractivitySchema};
+	}[];
 	readonly propStatuses: PropStatuses;
 	readonly isDescendant: boolean;
 }): {
@@ -60,13 +62,8 @@ export const getKeyframedSequenceDragTargets = ({
 		...sourceNodePath,
 		videoConfigValues: sequence.controls?.videoConfigValues ?? null,
 	};
-	const effects = Internals.OptimisticEffects.getItems(
-		nodePath,
-		sequence.effects,
-	);
-	const status = projectEffectPropStatuses(propStatuses, nodePath)[
-		Internals.makeSequencePropsSubscriptionKey(nodePath)
-	];
+	const status =
+		propStatuses[Internals.makeSequencePropsSubscriptionKey(nodePath)];
 	if (status === null || status === undefined || !status.canUpdate) {
 		return {effectKeyframes: [], sequenceKeyframes: []};
 	}

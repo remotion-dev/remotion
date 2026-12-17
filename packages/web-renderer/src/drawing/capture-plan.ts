@@ -60,11 +60,11 @@ const supportsBlur = (
 	panel: Element,
 	style: CSSStyleDeclaration,
 	scale: number,
+	rect: DOMRect,
 ) => {
 	if (
 		!(panel instanceof HTMLElement) ||
 		(panel.currentCSSZoom ?? 1) !== 1 ||
-		style.visibility !== 'visible' ||
 		style.position === 'fixed' ||
 		style.contentVisibility === 'auto' ||
 		style.contentVisibility === 'hidden' ||
@@ -115,10 +115,6 @@ const supportsBlur = (
 	}
 
 	const frame = root.getBoundingClientRect();
-	// A union rectangle would also blur the gutter between columns.
-	const fragments = panel.getClientRects();
-	if (fragments.length !== 1) return false;
-	const rect = fragments[0];
 	if (radius > 0 && !hasOpaqueStage(root, panel, rect)) return false;
 	if (radius * 2 > Math.min(rect.width, rect.height) * scale) return false;
 	return (
@@ -143,12 +139,6 @@ export const getCapturePlan = (root: HTMLElement, scale: number) => {
 	for (let i = -1; i < children.length; i++) {
 		const node = i === -1 ? root : children[i];
 		const style = getComputedStyle(node);
-		// A blending descendant can isolate a blur panel on a transparent layer.
-		if (
-			style.mixBlendMode !== 'normal' ||
-			(style.zIndex !== 'auto' && Number(style.zIndex) !== 0)
-		)
-			unsupported = true;
 		if (hasUrlMaskImage(style))
 			return {
 				reason:
@@ -156,14 +146,26 @@ export const getCapturePlan = (root: HTMLElement, scale: number) => {
 				overlay: null,
 				retryNative: false,
 			};
+		if (unsupported) continue;
+		const hasBlur = style.backdropFilter && style.backdropFilter !== 'none';
+		const fragments = hasBlur ? node.getClientRects() : null;
+		if (fragments && (style.visibility !== 'visible' || !fragments.length))
+			continue;
+		// A blending descendant can isolate a blur panel on a transparent layer.
 		if (
-			!unsupported &&
-			style.backdropFilter &&
-			style.backdropFilter !== 'none'
+			style.mixBlendMode !== 'normal' ||
+			(style.zIndex !== 'auto' && Number(style.zIndex) !== 0)
 		) {
-			blur = true;
-			unsupported = !supportsBlur(root, node, style, scale);
+			unsupported = true;
+			continue;
 		}
+
+		if (!fragments) continue;
+		blur = true;
+		// A union rectangle would also blur the gutter between columns.
+		unsupported =
+			fragments.length !== 1 ||
+			!supportsBlur(root, node, style, scale, fragments[0]);
 	}
 
 	if (!blur || unsupported || containsLayoutSubtreeCanvas(root)) return null;

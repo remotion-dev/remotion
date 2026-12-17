@@ -69,6 +69,8 @@ Always `true` when inspection succeeds. Check each prop's `status` and each effe
 
 A record keyed by the requested names. Each value has `status: 'static'` with `codeValue`, `status: 'keyframed'` with keyframes and interpolation settings, or `status: 'computed'` when the value cannot be statically understood. A missing prop is static with `codeValue: undefined`.
 
+Numbers that are written as an expression of the video config, such as `fps * 2`, are returned as an expression. [`getEditorPropStatuses()`](/docs/sdk/get-editor-prop-statuses) from `@remotion/sdk` evaluates them.
+
 #### Percentage translation
 
 Recognized static `style.translate` strings contain one to three space-separated values. The X and Y values accept `px` or `%`; the optional Z value must use `px`. Supported [`interpolate()`](/docs/interpolate) expressions with percentage values return `status: 'keyframed'` and preserve those values in the keyframes.

@@ -4,6 +4,7 @@ import type {InternalState} from '../internal-state';
 import {createLayer} from '../take-screenshot';
 import {
 	calculateTransforms,
+	type TextMeasurement,
 	type TransformStyleCache,
 } from './calculate-transforms';
 import {
@@ -147,6 +148,7 @@ export const getProjectedFill = (
 };
 
 export const processNode = async ({
+	textMeasurement,
 	element,
 	context,
 	draw,
@@ -164,7 +166,11 @@ export const processNode = async ({
 	element: HTMLElement | SVGElement;
 	context: OffscreenCanvasRenderingContext2D;
 	draw: DrawFn;
-	drawContent: DrawFn | null;
+	drawContent:
+		| ((
+				args: Parameters<DrawFn>[0] & {getTextMatrix: () => DOMMatrix | null},
+		  ) => Promise<void>)
+		| null;
 	logLevel: LogLevel;
 	parentRect: DOMRect;
 	internalState: InternalState;
@@ -174,9 +180,11 @@ export const processNode = async ({
 	transformStyleCache: TransformStyleCache;
 	isolatedElements: WeakSet<Element>;
 	splitAcrossPaint: boolean;
+	textMeasurement: TextMeasurement | null;
 }): Promise<ProcessNodeReturnValue> => {
 	const preserve3d = !isolatedElements.has(element) && preserves3d(element);
 	using transforms = calculateTransforms({
+		textMeasurement,
 		element,
 		rootElement,
 		transformStyleCache,
@@ -799,7 +807,10 @@ export const processNode = async ({
 		computedStyle,
 		context,
 		draw,
-		drawContent,
+		drawContent: drawContent
+			? (args) =>
+					drawContent({...args, getTextMatrix: transforms.getTextMatrix})
+			: null,
 		totalMatrix,
 		hasCssTransform: transforms.hasCssTransform,
 		parentRect,

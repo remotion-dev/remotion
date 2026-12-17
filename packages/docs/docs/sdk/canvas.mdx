@@ -67,13 +67,13 @@ What the pointer does on the composition. Default: `'select'`.
 - `'select'`: Hover and selection outlines are drawn over the composition. Pointer events select outlines instead of reaching interactive controls inside the composition.
 - `'interact'`: No outlines are drawn and users can operate the controls inside the composition.
 
-Clicking empty canvas space or pressing Escape while the overlay is focused clears selection. Shift-click selects a range; Command-click or Ctrl-click toggles an item.
+Clicking empty canvas space or pressing Escape while the overlay is focused clears selection. During a drag, Escape cancels the drag instead. Shift-click selects a range; Command-click or Ctrl-click toggles an item.
 
 ### onChangeCommitted?
 
-Enables moving elements on the canvas. Dragging a selected outline moves each movable selected element; the arrow keys nudge the selection by one pixel, ten with Shift, while the overlay is focused. Shift locks a drag to the dominant axis. The moved elements snap to the edges and the center of the composition, unless Command or Ctrl is held.
+Enables moving elements on the canvas. Dragging a selected outline moves each movable selected element; the arrow keys nudge the selection by one pixel, ten with Shift, while the overlay is focused. Shift locks a drag to the dominant axis. The moved elements snap to the edges and the center of the composition, unless Command or Ctrl is held. A drag is cancelled by pressing Escape, when the window loses focus and when the `<Canvas>` is unmounted.
 
-While the gesture is in progress, the new `style.translate` values are previewed through [`controller.optimisticValues`](/docs/sdk/create-editor-controller#optimisticvalues). When the gesture ends with a changed value, the callback receives one `EditorSequencePropChange` per moved source node with `nodePathInfo`, the schema `key`, the `value` and the element's `schema`. A change with `type: 'static'` also carries the schema `defaultValue`; write it with [`updateNodeProps()`](/docs/codemods/update-node-props). A change with `type: 'keyframe'` carries the `frame` at which to add a keyframe with [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes); it is reported for props that [`getSequencePropStatuses`](#getsequencepropstatuses) describes as keyframed. Clear the optimistic values once the update is applied; until then, the canvas keeps showing the new position.
+While the gesture is in progress, the new `style.translate` values are previewed through [`controller.optimisticValues`](/docs/sdk/create-editor-controller#optimisticvalues). When the pointer or the key is released and a value has changed, the callback receives one `EditorSequencePropChange` per moved source node with `nodePathInfo`, the schema `key`, the `value` and the element's `schema`. A change with `type: 'static'` also carries the schema `defaultValue`; write it with [`updateNodeProps()`](/docs/codemods/update-node-props). A change with `type: 'keyframe'` carries the `frame` at which to add a keyframe with [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes); it is reported for props that [`getSequencePropStatuses`](#getsequencepropstatuses) describes as keyframed. Clear the optimistic values once the update is applied; until then, the canvas keeps showing the new position.
 
 The callback receives all static and keyframed changes from one gesture together. Persist the full batch as one undoable edit so one undo restores every moved element.
 
@@ -93,15 +93,15 @@ export const onChangeCommitted = async (changes: readonly EditorSequencePropChan
 
 Elements can be moved when they expose a `style.translate` field in their [`controls`](/docs/sdk/create-editor-controller#sequencecontrols) and their source node is registered with [`setSequenceNodePaths()`](/docs/sdk/create-editor-controller#setsequencenodepaths). Without the callback, outlines can be selected but not moved.
 
-Dragging and nudging only use pixel translations. Elements with percentage coordinates or unsupported translation syntax remain selected and unchanged; supported elements in the same selection can still move.
+Dragging and nudging only use pixel translations. Elements with percentage coordinates or unsupported translation syntax remain selected and unchanged; supported elements in the same selection can still move. If the drag starts on an element that cannot be moved, they only move if the reason is `'not-in-pixels'`, for example for `10%` or `10em`. [`getCanvasLayerMove()`](/docs/sdk/get-canvas-layer-move) returns the reason why an element cannot be moved.
 
 ### getSequencePropStatuses?
 
-A `EditorSequencePropStatusResolver` called with a `SequenceNodePathInfo` and the schema keys about to be edited, before a move starts. Return how those props are written in the source, as the `props` of [`getNodeProps()`](/docs/codemods/get-node-props) report them, or `null` if the source is unknown.
+A `EditorSequencePropStatusResolver` called with a `SequenceNodePathInfo` and the schema keys about to be edited, before a move starts. Return how those props are written in the source, as the `props` of [`getNodeProps()`](/docs/codemods/get-node-props) report them, or `null` if the source is not known. An element without a status for its position cannot be moved.
 
-A prop with `status: 'computed'` cannot be moved: the outline is selected but does not follow the pointer, like in the Remotion Studio. A `status: 'keyframed'` prop that uses `interpolate()` is moved by adding a keyframe at the current frame, and the gesture is previewed with the existing keyframes in place. A `status: 'static'` prop starts from its `codeValue`.
+A prop with `status: 'computed'` cannot be moved: the outline is selected but does not follow the pointer or the arrow keys, like in the Remotion Studio. A `status: 'keyframed'` prop that uses `interpolate()` is moved by adding a keyframe at the current frame, and the gesture is previewed with the existing keyframes in place. A `status: 'static'` prop starts from its `codeValue`.
 
-By default, the source is unknown: every prop starts from the runtime value of the mounted element and is reported as a static change.
+Without this callback, every prop starts from the runtime value of the mounted element and is reported as a static change.
 
 ```tsx twoslash title="Reading the source"
 // @moduleResolution: bundler
@@ -123,6 +123,8 @@ export const getSequencePropStatuses: EditorSequencePropStatusResolver = (nodePa
 
 A `EditorSequenceNodePathResolver` called with an object containing a [`EditorLayer`](/docs/sdk/create-editor-controller#layers) as `track` and its `index`. It returns a `SequenceNodePathInfo` identity or `null` to make the track unselectable. The default is [`getEditorSequenceNodePathInfo()`](/docs/sdk/get-editor-sequence-node-path-info), which uses the identities registered with [`setSequenceNodePaths()`](/docs/sdk/create-editor-controller#setsequencenodepaths).
 
+The returned identity is used for selection and hovering. Moving an element requires a registered identity, which is the one that [`getSequencePropStatuses`](#getsequencepropstatuses) and [`onChangeCommitted`](#onchangecommitted) receive.
+
 Use the same resolver when constructing selection items for the layer list. Keep its function identity stable where possible, for example with `useCallback()`.
 
 ## Compatibility
@@ -132,5 +134,6 @@ Use the same resolver when constructing selection items for the layer list. Keep
 ## See also
 
 - [SDK overview and layer list example](/docs/sdk/api)
+- [`startCanvasLayerDrag()`](/docs/sdk/start-canvas-layer-drag)
 - [`useEditorController()`](/docs/sdk/use-editor-controller)
 - [`useEditorSelection()`](/docs/sdk/use-editor-selection)

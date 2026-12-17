@@ -25,6 +25,8 @@ export const getOverlayBlur = (root: HTMLElement, scale: number) => {
 
 	if (
 		style.backdropFilter === 'none' ||
+		style.visibility !== 'visible' ||
+		background.backdropFilter !== 'none' ||
 		style.borderRadius === '0px' ||
 		style.position !== 'absolute' ||
 		style.outlineStyle !== 'none' ||

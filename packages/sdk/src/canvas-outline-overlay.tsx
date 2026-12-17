@@ -9,20 +9,27 @@ import React, {
 	useRef,
 	useState,
 } from 'react';
-import {Internals, type GetDragOverrides, type TSequence} from 'remotion';
+import {Internals, type TSequence} from 'remotion';
+import {startCanvasLayerDrag} from './canvas-layer-drag';
+import {
+	getCanvasLayerMove,
+	getCanvasLayerMoveChanges,
+	getCanvasNudgeDelta,
+	type CanvasLayerMove,
+} from './canvas-layer-move';
 import {CanvasOutlinePolygon} from './canvas-outline-polygon';
 import {CanvasOutlineSnapLines} from './canvas-outline-snap-lines';
-import type {EditorController} from './editor-controller';
+import type {
+	EditorController,
+	EditorOptimisticValuesController,
+} from './editor-controller';
 import type {SequenceNodePathInfo} from './get-timeline-sequence-sort-key';
 import {useEditorHover, useEditorSequenceHover} from './hover';
-import {getKeyframeDisplayOffset} from './keyframe-frames';
+import type {EditorOptimisticValue} from './optimistic-value';
 import type {CanvasOutline} from './outline-geometry';
 import {scaleCanvasOutline} from './outline-geometry';
-import {handleCanvasOutlinePointerDown} from './outline-interaction';
-import {
-	getCanvasOutlineSnapTargets,
-	type CanvasOutlineSnapPoint,
-} from './outline-snap';
+import {isPointerInsideSelectedCanvasOutline} from './outline-interaction';
+import type {CanvasOutlineSnapPoint} from './outline-snap';
 import {
 	getCanvasActiveOutlineTargets,
 	getCanvasOutlineActivity,
@@ -34,20 +41,6 @@ import {
 	type CanvasOutlineLayoutTarget,
 	type CanvasSelectableOutline,
 } from './outline-targets';
-import {
-	applyCanvasOutlineTranslateDelta,
-	editorTranslateFieldKey,
-	clearCanvasOutlineOptimisticValues,
-	createCanvasOutlineTranslateSession,
-	getCanvasOutlineNudgeDeltas,
-	getCanvasOutlineNudgeDirection,
-	getCanvasOutlineTranslateDragChanges,
-	getCanvasOutlineTranslateDragStates,
-	startCanvasOutlineTranslateDrag,
-	type CanvasOutlineDragChange,
-	type CanvasOutlineTranslateSession,
-	type CanvasOutlineTranslateTarget,
-} from './outline-translate-drag';
 import {
 	getEditorSequenceSelectionKey,
 	useEditorSelection,
@@ -75,117 +68,58 @@ const overlayStyle: React.CSSProperties = {
 	outline: 'none',
 };
 
-type OverlayTranslateTarget = CanvasOutlineTranslateTarget & {
-	readonly nodePathInfo: SequenceNodePathInfo;
-};
-
-const getOverlayTranslateTarget = ({
-	selectableOutline,
-	getDragOverrides,
-	getPropStatuses,
-	frame,
-}: {
-	readonly selectableOutline: CanvasSelectableOutline;
-	readonly getDragOverrides: GetDragOverrides;
-	readonly getPropStatuses: EditorSequencePropStatusResolver | null;
-	readonly frame: number;
-}): OverlayTranslateTarget | null => {
-	const {registeredNodePathInfo, sequence} = selectableOutline;
-	const {controls} = sequence;
-	if (controls === null || registeredNodePathInfo === null) {
-		return null;
-	}
-
-	// The host knows the source: a computed value cannot be moved and a
-	// keyframed one is moved by inserting a keyframe.
-	const sourcePropStatuses =
-		getPropStatuses?.(registeredNodePathInfo, [editorTranslateFieldKey]) ??
-		null;
-	const propStatuses =
-		sourcePropStatuses === null
-			? null
-			: Internals.evaluateSourcePropStatuses(
-					sourcePropStatuses,
-					controls.videoConfigValues,
-				);
-	const propStatus = propStatuses?.[editorTranslateFieldKey] ?? null;
-	if (
-		propStatus !== null &&
-		propStatus.status !== 'static' &&
-		(propStatus.status !== 'keyframed' ||
-			propStatus.interpolationFunction !== 'interpolate')
-	) {
-		return null;
-	}
-
-	const nodePath = registeredNodePathInfo.sequenceSubscriptionKey;
-	const runtimeValues = controls.runtimeValues.getSnapshot();
-	// Optimistic values can switch enum variants, which decides whether translate is active.
-	const {merged} = Internals.computeEffectiveSchemaValuesDotNotation({
-		schema: controls.schema,
-		currentValue: runtimeValues,
-		overrideValues: getDragOverrides(nodePath),
-		propStatus: propStatuses ?? undefined,
-		frame:
-			(frame - selectableOutline.keyframeDisplayOffset) *
-			selectableOutline.keyframePlaybackRate,
-	});
-	const field = Internals.flattenActiveSchema(
-		controls.schema,
-		(key) => merged[key],
-	)[editorTranslateFieldKey];
-	if (field?.type !== 'translate') {
-		return null;
-	}
-
-	return {
-		nodePath,
-		nodePathInfo: registeredNodePathInfo,
-		schema: controls.schema,
-		fieldDefault: field.default,
-		propStatus,
-		runtimeValue: runtimeValues[editorTranslateFieldKey],
-		keyframeDisplayOffset: getKeyframeDisplayOffset({
-			propStatus,
-			keyframeDisplayOffset: selectableOutline.keyframeDisplayOffset,
-			keyframePlaybackRate: selectableOutline.keyframePlaybackRate,
-		}),
-		keyframePlaybackRate: selectableOutline.keyframePlaybackRate,
-	};
-};
-
-const toSequencePropChanges = (
-	changes: readonly CanvasOutlineDragChange[],
-	session: CanvasOutlineTranslateSession<OverlayTranslateTarget>,
-): EditorSequencePropChange[] => {
-	const targetsByKey = new Map(
-		session.dragStates.map((dragState) => [dragState.key, dragState.target]),
-	);
-	return changes.flatMap((change): EditorSequencePropChange[] => {
-		const target = targetsByKey.get(
-			Internals.makeSequencePropsSubscriptionKey(change.nodePath),
-		);
-		if (target === undefined) {
-			return [];
-		}
-
-		const base = {
-			nodePathInfo: target.nodePathInfo,
-			key: change.fieldKey,
-			value: change.value,
-			schema: change.schema,
-		};
-		return [
-			change.type === 'keyframed'
-				? {...base, type: 'keyframe', frame: change.sourceFrame}
-				: {...base, type: 'static', defaultValue: target.fieldDefault ?? null},
-		];
-	});
-};
-
 type MeasuredOutlines = {
 	readonly targets: readonly CanvasOutlineLayoutTarget[];
 	readonly outlinesByKey: ReadonlyMap<string, CanvasOutline>;
+};
+
+// As in the Remotion Studio, a position that is not in pixels does not move, but
+// it does not stop the other selected layers, and it counts for their bounding box.
+const canStartMove = ({reasons}: CanvasLayerMove) =>
+	reasons.some((reason) => reason === null || reason === 'not-in-pixels');
+
+// The optimistic values of one drag. Clearing them brings back the value of an
+// earlier move that is not in the source yet, unless it was cleared meanwhile.
+const createDragOptimisticValues = (
+	updateDragOverrides: React.ContextType<
+		typeof Internals.VisualModeSettersContext
+	>['updateDragOverrides'],
+): EditorOptimisticValuesController => {
+	const ownValues = new Set<EditorOptimisticValue>();
+	const earlierValues = new Map<string, EditorOptimisticValue>();
+	const getFieldKey = (nodePathInfo: SequenceNodePathInfo, key: string) =>
+		`${Internals.makeSequencePropsSubscriptionKey(nodePathInfo.sequenceSubscriptionKey)}\0${key}`;
+
+	return {
+		set: ({nodePathInfo, key, value}) => {
+			const fieldKey = getFieldKey(nodePathInfo, key);
+			ownValues.add(value);
+			updateDragOverrides(nodePathInfo.sequenceSubscriptionKey, (current) => {
+				const shown = current[key];
+				if (shown === undefined) {
+					earlierValues.delete(fieldKey);
+				} else if (!ownValues.has(shown)) {
+					earlierValues.set(fieldKey, shown);
+				}
+
+				return {...current, [key]: value};
+			});
+		},
+		clear: (nodePathInfo) => {
+			updateDragOverrides(nodePathInfo.sequenceSubscriptionKey, (current) =>
+				Object.fromEntries(
+					Object.entries(current).flatMap(([key, value]) => {
+						if (!ownValues.has(value)) {
+							return [[key, value]];
+						}
+
+						const earlier = earlierValues.get(getFieldKey(nodePathInfo, key));
+						return earlier === undefined ? [] : [[key, earlier]];
+					}),
+				),
+			);
+		},
+	};
 };
 
 // Shared by every outline of the overlay; stable so outlines only re-render
@@ -193,28 +127,23 @@ type MeasuredOutlines = {
 type OverlayEditing = {
 	readonly enabled: boolean;
 	readonly getScale: () => number;
-	readonly getCurrentFrame: () => number;
-	readonly getDragOverrides: GetDragOverrides;
-	readonly setDragOverrides: React.ContextType<
-		typeof Internals.VisualModeSettersContext
-	>['setDragOverrides'];
-	readonly clearDragOverrides: React.ContextType<
-		typeof Internals.VisualModeSettersContext
-	>['clearDragOverrides'];
-	readonly getTranslateTarget: (
-		selectableOutline: CanvasSelectableOutline,
-	) => OverlayTranslateTarget | null;
+	readonly getMove: (
+		selectableOutlines: readonly CanvasSelectableOutline[],
+	) => CanvasLayerMove;
 	/** The selected sources, including instances outside the current frame. */
-	readonly getSelectedTranslateTargets: () => OverlayTranslateTarget[];
-	readonly getSelectedOutlines: () => readonly CanvasOutline[];
-	readonly getSnapTargets: () => ReturnType<typeof getCanvasOutlineSnapTargets>;
+	readonly getSelectedMove: () => CanvasLayerMove;
+	readonly getMovedOutlines: () => readonly CanvasOutline[];
+	readonly getCompositionSize: () => {
+		readonly compositionWidth: number;
+		readonly compositionHeight: number;
+	};
 	readonly onDraggingChange: (dragging: boolean) => void;
 	readonly onSnapPointsChange: (
 		snapPoints: readonly CanvasOutlineSnapPoint[],
 	) => void;
 	readonly commitChanges: (
-		changes: readonly CanvasOutlineDragChange[],
-		session: CanvasOutlineTranslateSession<OverlayTranslateTarget>,
+		changes: readonly EditorSequencePropChange[],
+		layers: readonly Pick<EditorSequencePropChange, 'nodePathInfo'>[],
 	) => void;
 };
 
@@ -251,107 +180,78 @@ const CanvasOutlineElement = React.memo(
 			},
 			[onPointerEnter, onPointerLeave],
 		);
+		const {updateDragOverrides} = useContext(
+			Internals.VisualModeSettersContext,
+		);
+		const cancelDragRef = useRef<(() => void) | null>(null);
+		useEffect(() => {
+			return () => cancelDragRef.current?.();
+		}, []);
 		const onPointerDown = useCallback(
 			(event: React.PointerEvent<SVGPolygonElement>) => {
-				const decision = handleCanvasOutlinePointerDown({
-					event,
-					polygon: event.currentTarget,
-					hasTarget: true,
-					selected: target.selected,
-					containsSelection: target.containsSelection,
-					translateWithCommandKey: false,
-					isMac: false,
-				});
-				if (decision === null) {
+				if (event.button !== 0) {
 					return;
 				}
 
 				containerRef.current?.focus({preventScroll: true});
-				const {
-					interaction,
-					shouldUpdateSelection,
-					deferSelection,
-					dragExistingSelection,
-				} = decision;
-				const select = () =>
-					controller.selection.select({
-						item: target.selection,
-						mode: interaction.mode,
-						allSelectableItems: selectableItems,
-					});
-				// Clicking inside the selected group moves it; the clicked
-				// outline is selected on release if the pointer did not move.
-				if (!deferSelection && shouldUpdateSelection) {
-					select();
-				}
-
-				if (interaction.mode !== 'replace') {
-					return;
-				}
-
-				const dragTargets = !editing.enabled
-					? []
-					: dragExistingSelection
-						? editing.getSelectedTranslateTargets()
-						: [editing.getTranslateTarget(target)].filter(
-								(dragTarget) => dragTarget !== null,
-							);
-				if (dragTargets.length === 0) {
-					if (deferSelection) {
-						select();
-					}
-
-					return;
-				}
-
-				const dragStates = getCanvasOutlineTranslateDragStates({
-					dragTargets,
-					getDragOverrides: editing.getDragOverrides,
-					timelinePosition: editing.getCurrentFrame(),
-				});
-				if (dragStates.length === 0) {
-					if (deferSelection) {
-						select();
-					}
-
-					return;
-				}
-
-				startCanvasOutlineTranslateDrag({
+				let move: CanvasLayerMove | null = null;
+				const cancelDrag = startCanvasLayerDrag({
 					event,
 					captureTarget: event.currentTarget,
-					dragStates,
 					scale: editing.getScale(),
-					snapping: {
-						outlines: dragExistingSelection
-							? editing.getSelectedOutlines()
-							: [outline],
-						getTargets: editing.getSnapTargets,
-						onSnapPointsChange: editing.onSnapPointsChange,
-						modifierDisablesSnapping: true,
+					selected: target.selected,
+					insideSelection:
+						target.containsSelection ||
+						isPointerInsideSelectedCanvasOutline({
+							event,
+							polygon: event.currentTarget,
+						}),
+					canMove: editing.enabled && canStartMove(editing.getMove([target])),
+					modifierMoves: false,
+					onSelect: ({mode}) =>
+						controller.selection.select({
+							item: target.selection,
+							mode,
+							allSelectableItems: selectableItems,
+						}),
+					getMove: (layers) => {
+						if (!editing.enabled) {
+							return null;
+						}
+
+						cancelDragRef.current?.();
+						move =
+							layers === 'selected'
+								? editing.getSelectedMove()
+								: editing.getMove([target]);
+						return move.layers.length === 0 ? null : move;
 					},
-					setDragOverrides: editing.setDragOverrides,
-					clearDragOverrides: editing.clearDragOverrides,
+					snapping: {
+						...editing.getCompositionSize(),
+						guides: [],
+						getOutlines: (layers) =>
+							layers === 'selected' ? editing.getMovedOutlines() : [outline],
+						onSnapPointsChange: editing.onSnapPointsChange,
+					},
+					optimisticValues: createDragOptimisticValues(updateDragOverrides),
 					onDragStart: () => {
 						editing.onDraggingChange(true);
 						controller.hover.clear('canvas');
 					},
-					onDragEnd: ({changes, dragged, released, session}) => {
+					onDragEnd: ({changes, dragged}) => {
+						cancelDragRef.current = null;
 						if (dragged) {
 							editing.onDraggingChange(false);
 						}
 
-						if (changes.length === 0) {
-							if (deferSelection && !dragged && released) {
-								select();
-							}
-
-							return;
+						if (changes.length > 0 && move !== null) {
+							editing.commitChanges(changes, move.layers);
 						}
-
-						editing.commitChanges(changes, session);
 					},
 				});
+				if (cancelDrag !== null) {
+					cancelDragRef.current = cancelDrag;
+				}
 			},
 			[
 				containerRef,
@@ -361,6 +261,7 @@ const CanvasOutlineElement = React.memo(
 				outline,
 				selectableItems,
 				target,
+				updateDragOverrides,
 			],
 		);
 		return (
@@ -592,9 +493,6 @@ export const CanvasOutlineOverlay = React.memo(
 		const {getDragOverrides} = useContext(
 			Internals.VisualModeDragOverridesContext,
 		);
-		const {setDragOverrides, clearDragOverrides} = useContext(
-			Internals.VisualModeSettersContext,
-		);
 		const sequences = useMemo(
 			() => tracks.map(({sequence}) => sequence),
 			[tracks],
@@ -610,11 +508,11 @@ export const CanvasOutlineOverlay = React.memo(
 		const selectableOutlines = useMemo(
 			() =>
 				getCanvasSelectableOutlines({
-					tracks: resolvedTracks,
+					tracks,
 					timelinePosition: null,
-					resolveSequenceNodePathInfo: null,
+					resolveSequenceNodePathInfo,
 				}),
-			[resolvedTracks],
+			[resolveSequenceNodePathInfo, tracks],
 		);
 		const selectableItems = useMemo(
 			() =>
@@ -693,14 +591,16 @@ export const CanvasOutlineOverlay = React.memo(
 		});
 		const editingEnabled = onChangeCommitted !== null;
 		const editing = useMemo((): OverlayEditing => {
-			const getLatestOptimisticValues: GetDragOverrides = (nodePath) =>
-				latestRef.current.getDragOverrides(nodePath);
-			const getTranslateTarget = (selectableOutline: CanvasSelectableOutline) =>
-				getOverlayTranslateTarget({
-					selectableOutline,
-					getDragOverrides: getLatestOptimisticValues,
-					getPropStatuses: latestRef.current.getSequencePropStatuses,
+			const getMove: OverlayEditing['getMove'] = (outlines) =>
+				getCanvasLayerMove({
+					layers: outlines.map((outline) => ({
+						...outline,
+						nodePathInfo: outline.registeredNodePathInfo,
+					})),
 					frame: getCurrentFrame(),
+					getSequencePropStatuses: latestRef.current.getSequencePropStatuses,
+					getOptimisticValues: ({sequenceSubscriptionKey}) =>
+						latestRef.current.getDragOverrides(sequenceSubscriptionKey),
 				});
 			const getScale = () => {
 				const width = containerRef.current?.getBoundingClientRect().width;
@@ -710,45 +610,24 @@ export const CanvasOutlineOverlay = React.memo(
 			return {
 				enabled: editingEnabled,
 				getScale,
-				getCurrentFrame,
-				getDragOverrides: getLatestOptimisticValues,
-				setDragOverrides,
-				clearDragOverrides,
-				getTranslateTarget,
-				getSelectedTranslateTargets: () => {
+				getMove,
+				getSelectedMove: () => {
 					const selectedKeys = getEditorSequenceKeysContainingSelection(
 						controller.selection.getSnapshot().selectedItems,
 					);
-					// Instances of one source node share a value; move it once.
-					const targetsBySource = new Map<string, OverlayTranslateTarget>();
-					for (const selectableOutline of latestRef.current
-						.selectableOutlines) {
-						if (!selectedKeys.has(selectableOutline.key)) {
-							continue;
-						}
-
-						const dragTarget = getTranslateTarget(selectableOutline);
-						if (dragTarget === null) {
-							continue;
-						}
-
-						const sourceKey = Internals.makeSequencePropsSubscriptionKey(
-							dragTarget.nodePath,
-						);
-						if (!targetsBySource.has(sourceKey)) {
-							targetsBySource.set(sourceKey, dragTarget);
-						}
-					}
-
-					return [...targetsBySource.values()];
+					return getMove(
+						latestRef.current.selectableOutlines.filter(({key}) =>
+							selectedKeys.has(key),
+						),
+					);
 				},
-				getSelectedOutlines: () => {
+				getMovedOutlines: () => {
 					const {targets, outlinesByKey} = measuredRef.current;
 					const scale = getScale();
 					return targets.flatMap((target) => {
 						if (
 							(!target.selected && !target.containsSelection) ||
-							getTranslateTarget(target) === null
+							!canStartMove(getMove([target]))
 						) {
 							return [];
 						}
@@ -759,64 +638,50 @@ export const CanvasOutlineOverlay = React.memo(
 							: [scaleCanvasOutline(outline, scale)];
 					});
 				},
-				getSnapTargets: () =>
-					getCanvasOutlineSnapTargets({
-						compositionWidth: latestRef.current.compositionWidth,
-						compositionHeight: latestRef.current.compositionHeight,
-						guides: [],
-					}),
+				getCompositionSize: () => ({
+					compositionWidth: latestRef.current.compositionWidth,
+					compositionHeight: latestRef.current.compositionHeight,
+				}),
 				onDraggingChange: (nextDragging) => {
 					setDragScale(nextDragging ? getScale() : null);
 				},
 				onSnapPointsChange: setSnapPoints,
-				commitChanges: (changes, session) => {
+				commitChanges: (changes, layers) => {
 					const handler = latestRef.current.onChangeCommitted;
-					if (handler === null) {
-						clearCanvasOutlineOptimisticValues({
-							clearDragOverrides,
-							dragStates: session.dragStates,
-						});
+					if (handler !== null && changes.length > 0) {
+						handler(changes);
 						return;
 					}
 
-					handler(toSequencePropChanges(changes, session));
+					for (const {nodePathInfo} of layers) {
+						controller.optimisticValues.clear(nodePathInfo);
+					}
 				},
 			};
 		}, [
-			clearDragOverrides,
+			controller.optimisticValues,
 			controller.selection,
 			editingEnabled,
 			getCurrentFrame,
-			setDragOverrides,
 		]);
 
 		// Arrow keys nudge the selection by one pixel, ten with Shift. The
 		// values are committed when the key is released.
-		const nudgeSessionRef =
-			useRef<CanvasOutlineTranslateSession<OverlayTranslateTarget> | null>(
-				null,
-			);
+		const nudgeRef = useRef<
+			Parameters<typeof getCanvasLayerMoveChanges>[0] | null
+		>(null);
 		const finishNudge = useCallback(() => {
-			const session = nudgeSessionRef.current;
-			if (session === null) {
+			const nudge = nudgeRef.current;
+			if (nudge === null) {
 				return;
 			}
 
-			nudgeSessionRef.current = null;
-			const changes = getCanvasOutlineTranslateDragChanges({
-				dragStates: session.dragStates,
-				lastValues: session.lastValues,
-			});
-			if (changes.length === 0) {
-				clearCanvasOutlineOptimisticValues({
-					clearDragOverrides,
-					dragStates: session.dragStates,
-				});
-				return;
-			}
-
-			editing.commitChanges(changes, session);
-		}, [clearDragOverrides, editing]);
+			nudgeRef.current = null;
+			editing.commitChanges(
+				getCanvasLayerMoveChanges(nudge).changes,
+				nudge.move.layers,
+			);
+		}, [editing]);
 		useEffect(() => finishNudge, [finishNudge]);
 		const onKeyDown = useCallback(
 			(event: React.KeyboardEvent<SVGSVGElement>) => {
@@ -827,9 +692,9 @@ export const CanvasOutlineOverlay = React.memo(
 					return;
 				}
 
-				const direction = getCanvasOutlineNudgeDirection(event.key);
+				const delta = getCanvasNudgeDelta(event);
 				if (
-					direction === null ||
+					delta === null ||
 					event.altKey ||
 					event.metaKey ||
 					event.ctrlKey ||
@@ -838,45 +703,43 @@ export const CanvasOutlineOverlay = React.memo(
 					return;
 				}
 
-				const session =
-					nudgeSessionRef.current ??
-					(() => {
-						const dragTargets = editing.getSelectedTranslateTargets();
-						const dragStates = getCanvasOutlineTranslateDragStates({
-							dragTargets,
-							getDragOverrides: editing.getDragOverrides,
-							timelinePosition: editing.getCurrentFrame(),
-						});
-						return dragStates.length === 0
-							? null
-							: createCanvasOutlineTranslateSession(dragStates);
-					})();
-				if (session === null) {
+				const previous = nudgeRef.current ?? {
+					move: editing.getSelectedMove(),
+					deltaX: 0,
+					deltaY: 0,
+				};
+				const moves = previous.move.layers.length > 0;
+				// A position that cannot be changed keeps the key, so that the
+				// application does not seek while the user tries to move a layer.
+				if (
+					!canStartMove(previous.move) &&
+					!previous.move.reasons.includes('computed')
+				) {
 					return;
 				}
 
 				event.preventDefault();
 				event.stopPropagation();
-				nudgeSessionRef.current = session;
-				applyCanvasOutlineTranslateDelta({
-					session,
-					...getCanvasOutlineNudgeDeltas({
-						deltaX: session.deltaX,
-						deltaY: session.deltaY,
-						direction,
-						shiftKey: event.shiftKey,
-					}),
-					setDragOverrides: editing.setDragOverrides,
-				});
+				if (!moves) {
+					return;
+				}
+
+				nudgeRef.current = {
+					move: previous.move,
+					deltaX: previous.deltaX + delta.deltaX,
+					deltaY: previous.deltaY + delta.deltaY,
+				};
+				for (const optimisticValue of getCanvasLayerMoveChanges(
+					nudgeRef.current,
+				).optimisticValues) {
+					controller.optimisticValues.set(optimisticValue);
+				}
 			},
-			[controller.selection, editing],
+			[controller.optimisticValues, controller.selection, editing],
 		);
 		const onKeyUp = useCallback(
 			(event: React.KeyboardEvent<SVGSVGElement>) => {
-				if (
-					getCanvasOutlineNudgeDirection(event.key) === null ||
-					nudgeSessionRef.current === null
-				) {
+				if (getCanvasNudgeDelta(event) === null || nudgeRef.current === null) {
 					return;
 				}
 

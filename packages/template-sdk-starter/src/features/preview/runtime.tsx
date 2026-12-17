@@ -7,6 +7,8 @@ import {
   Canvas,
   connectEditorController,
   createEditorController,
+  findEditorLayers,
+  getCanvasLayerMove,
   type EditorSequencePropsChangeHandler,
   type EditorSequencePropStatusResolver,
 } from "@remotion/sdk";
@@ -20,17 +22,19 @@ import React, { useCallback, useEffect, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import { Internals } from "remotion";
 import { isEditorShortcut } from "../shortcuts/shortcuts";
-import type {
-  EditorMessage,
-  MessageHub,
-  PreviewComposition,
-  PreviewCompositionSelection,
-  PreviewKeyEvent,
-  PreviewMessage,
-  PreviewOptions,
-  PreviewPropStatuses,
-  PreviewRequest,
+import {
+  getPreviewPropStatusesKey,
+  type EditorMessage,
+  type MessageHub,
+  type PreviewComposition,
+  type PreviewCompositionSelection,
+  type PreviewKeyEvent,
+  type PreviewMessage,
+  type PreviewOptions,
+  type PreviewPropStatuses,
+  type PreviewRequest,
 } from "./bridge";
+import { observeGestures } from "./gestures";
 import { createSourceVersionTracker } from "./source-versions";
 
 type PreviewState = {
@@ -330,6 +334,10 @@ export const startPreview = (hub: MessageHub) => {
     }
   };
 
+  const getSequencePropStatuses: EditorSequencePropStatusResolver = (
+    nodePathInfo,
+  ) => propStatuses[getPreviewPropStatusesKey(nodePathInfo)] ?? null;
+
   const root = createRoot(container, {
     onCaughtError: reportError,
     onUncaughtError: reportError,
@@ -339,16 +347,14 @@ export const startPreview = (hub: MessageHub) => {
       store={store}
       controller={controller}
       onReady={onReady}
-      onChangeCommitted={(changes) =>
-        send({ type: "change-committed", changes: [...changes] })
-      }
-      getSequencePropStatuses={(nodePathInfo) =>
-        propStatuses[
-          Internals.makeSequencePropsSubscriptionKey(
-            nodePathInfo.sequenceSubscriptionKey,
-          )
-        ] ?? null
-      }
+      onChangeCommitted={(changes) => {
+        for (const { nodePathInfo } of changes) {
+          sourceVersions.keepOptimisticValues(nodePathInfo);
+        }
+
+        send({ type: "change-committed", changes: [...changes] });
+      }}
+      getSequencePropStatuses={getSequencePropStatuses}
     />,
   );
 
@@ -447,6 +453,42 @@ export const startPreview = (hub: MessageHub) => {
     }
   });
 
+  const selectionUsesArrowKeys = () => {
+    const { options, player } = store.getState();
+    if (!options.showOutlines) {
+      return false;
+    }
+
+    const layers = findEditorLayers({
+      layers: controller.layers.getSnapshot(),
+      nodePathInfos: controller.selection
+        .getSnapshot()
+        .selectedItems.flatMap((item) =>
+          item.type === "guide" || item.type === "marker"
+            ? []
+            : [item.nodePathInfo],
+        ),
+    });
+    const { reasons } = getCanvasLayerMove({
+      layers: layers.filter((layer) => layer !== null),
+      frame: player?.getCurrentFrame() ?? 0,
+      getSequencePropStatuses,
+      getOptimisticValues: null,
+    });
+    // Right after an edit, this document can lack a layer or a status that the
+    // editor already has. The editor then decides.
+    return (
+      layers.includes(null) ||
+      reasons.some(
+        (reason) =>
+          reason === null ||
+          reason === "computed" ||
+          reason === "not-in-pixels" ||
+          reason === "status-unknown",
+      )
+    );
+  };
+
   const keyListener = (event: KeyboardEvent) => {
     const normalized: PreviewKeyEvent = {
       key: event.key,
@@ -460,42 +502,16 @@ export const startPreview = (hub: MessageHub) => {
     };
     // The editor answers too late to prevent the default of the browser, so
     // the preview decides which keys belong to the editor.
-    if (isEditorShortcut(normalized)) {
+    if (isEditorShortcut(normalized, selectionUsesArrowKeys)) {
       event.preventDefault();
       event.stopPropagation();
       send({ type: "key-down", event: normalized });
     }
   };
   window.addEventListener("keydown", keyListener);
-
-  let pointerDown = false;
-  let releaseWaiters: (() => void)[] = [];
-  const onPointerDown = () => {
-    pointerDown = true;
-  };
-  const onPointerUpdate = (event: PointerEvent) => {
-    // Also a move without buttons: the release may have happened outside.
-    if (!pointerDown || event.buttons !== 0) {
-      return;
-    }
-
-    pointerDown = false;
-    window.setTimeout(() => {
-      if (pointerDown) {
-        return;
-      }
-
-      const pending = releaseWaiters;
-      releaseWaiters = [];
-      for (const resolve of pending) {
-        resolve();
-      }
-    });
-  };
-  window.addEventListener("pointerdown", onPointerDown, true);
-  window.addEventListener("pointerup", onPointerUpdate, true);
-  window.addEventListener("pointercancel", onPointerUpdate, true);
-  window.addEventListener("pointermove", onPointerUpdate, true);
+  const gestures = observeGestures({
+    onArrowKeyReleased: () => send({ type: "arrow-key-released" }),
+  });
 
   const getComposition = () => {
     const { composition } = store.getState();
@@ -511,12 +527,8 @@ export const startPreview = (hub: MessageHub) => {
     request: PreviewRequest,
   ): Promise<unknown> => {
     if (request.method === "apply-bundle") {
-      if (pointerDown) {
-        await new Promise<void>((resolve) => {
-          releaseWaiters.push(resolve);
-        });
-        if (disposed) throw new Error("The preview was disposed.");
-      }
+      await gestures.waitForRelease();
+      if (disposed) throw new Error("The preview was disposed.");
 
       let transitionApplied = false;
       const applyTransition = () => {
@@ -719,14 +731,7 @@ export const startPreview = (hub: MessageHub) => {
     port.removeEventListener("message", onMessage);
     window.removeEventListener("pagehide", dispose);
     window.removeEventListener("keydown", keyListener);
-    window.removeEventListener("pointerdown", onPointerDown, true);
-    window.removeEventListener("pointerup", onPointerUpdate, true);
-    window.removeEventListener("pointercancel", onPointerUpdate, true);
-    window.removeEventListener("pointermove", onPointerUpdate, true);
-    for (const resolve of releaseWaiters) {
-      resolve();
-    }
-
+    gestures.dispose();
     for (const render of renders.values()) {
       render.abort();
     }
