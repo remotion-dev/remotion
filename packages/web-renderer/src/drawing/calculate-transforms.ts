@@ -105,6 +105,7 @@ type TransformStyle = Pick<
 	insets: ReturnType<typeof contentInsets>;
 	matrix: DOMMatrixReadOnly | CSSTransformValue | null;
 	preserves3d: boolean;
+	hasTransitions: boolean;
 };
 
 export type TransformStyleCache = WeakMap<Element, TransformStyle>;
@@ -205,8 +206,10 @@ const measureMotionPath = (measurement: MotionPathMeasurement) => {
 const snapshotTransformStyle = (
 	computedStyle: CSSStyleDeclaration,
 	element: Element,
+	hasTransitions: boolean,
 ): TransformStyle => {
 	return {
+		hasTransitions,
 		display: computedStyle.display,
 		offsetPath: computedStyle.offsetPath,
 		insets: contentInsets(computedStyle),
@@ -224,16 +227,20 @@ const snapshotTransformStyle = (
 	};
 };
 
-const makeTransformResetter = (
+const resetTransforms = (
 	element: HTMLElement | SVGElement,
+	{scale, rotate, translate}: TransformStyle,
 	motionPath: boolean,
 ) => {
-	const properties = ['transform', 'scale', 'rotate', 'translate'];
+	const {style} = element;
+	const properties = ['transform'];
+	if (scale !== 'none') properties.push('scale');
+	if (rotate !== 'none') properties.push('rotate');
+	if (translate !== 'none') properties.push('translate');
 	if (motionPath) {
 		// Pending var() substitutions in the offset shorthand have no serialized longhand.
 		properties.push(
-			element.style.getPropertyValue('offset') &&
-				!element.style.getPropertyValue('offset-path')
+			style.getPropertyValue('offset') && !style.getPropertyValue('offset-path')
 				? 'offset'
 				: 'offset-path',
 		);
@@ -241,38 +248,33 @@ const makeTransformResetter = (
 
 	const originals = properties.map((property) => ({
 		property,
-		value: element.style.getPropertyValue(property),
-		priority: element.style.getPropertyPriority(property),
+		value: style.getPropertyValue(property),
+		priority: style.getPropertyPriority(property),
 	}));
 
-	return (hasApplicableTransformCssValue: boolean, translate: string) => {
-		if (hasApplicableTransformCssValue) {
-			element.style.setProperty(
-				'transform',
-				element instanceof HTMLElement ? 'translateX(0px)' : 'none',
-				'important',
-			);
-			element.style.setProperty('scale', 'none', 'important');
-			element.style.setProperty('rotate', 'none', 'important');
-			if (motionPath)
-				element.style.setProperty('offset-path', 'none', 'important');
-			element.style.setProperty(
-				'translate',
-				splitAtTopLevel(translate.trim(), ' ')
-					.filter(Boolean)
-					.slice(0, 2)
-					.join(' '),
-				'important',
-			);
-		}
+	style.setProperty(
+		'transform',
+		element instanceof HTMLElement ? 'translateX(0px)' : 'none',
+		'important',
+	);
+	if (scale !== 'none') style.setProperty('scale', 'none', 'important');
+	if (rotate !== 'none') style.setProperty('rotate', 'none', 'important');
+	if (motionPath) style.setProperty('offset-path', 'none', 'important');
+	if (translate !== 'none') {
+		style.setProperty(
+			'translate',
+			splitAtTopLevel(translate.trim(), ' ')
+				.filter(Boolean)
+				.slice(0, 2)
+				.join(' '),
+			'important',
+		);
+	}
 
-		return () => {
-			if (hasApplicableTransformCssValue) {
-				for (const {property, value, priority} of originals) {
-					element.style.setProperty(property, value, priority);
-				}
-			}
-		};
+	return () => {
+		for (const {property, value, priority} of originals) {
+			style.setProperty(property, value, priority);
+		}
 	};
 };
 
@@ -441,6 +443,41 @@ const hasFractionalScroll = (element: Element, root: Element) => {
 	return false;
 };
 
+const suspendTransitions = (parent: HTMLElement | SVGElement) => {
+	const parentStyle = parent.style;
+	const originalTransition = parentStyle.getPropertyValue('transition');
+	const originalTransitionPriority =
+		parentStyle.getPropertyPriority('transition');
+	// The shorthand can be empty for authored mixed-priority longhands.
+	const originalTransitions = [
+		'transition-property',
+		'transition-duration',
+		'transition-timing-function',
+		'transition-delay',
+		'transition-behavior',
+	].map((property) => ({
+		property,
+		value: parentStyle.getPropertyValue(property),
+		priority: parentStyle.getPropertyPriority(property),
+	}));
+	parentStyle.setProperty('transition', 'none', 'important');
+
+	return () => {
+		// Pending-substitution shorthands have empty CSSOM longhand values.
+		if (originalTransition) {
+			parentStyle.setProperty(
+				'transition',
+				originalTransition,
+				originalTransitionPriority,
+			);
+		} else {
+			for (const {property, value, priority} of originalTransitions) {
+				parentStyle.setProperty(property, value, priority);
+			}
+		}
+	};
+};
+
 export const calculateTransforms = ({
 	element,
 	rootElement,
@@ -475,35 +512,45 @@ export const calculateTransforms = ({
 		const shouldReadComputedStyle =
 			parent === element || cachedTransformStyle === undefined;
 
-		// Neutralize transition before reading computed style to prevent
-		// CSS transitions from returning intermediate (t=0) transform values
-		// when we set transform to 'none' for measurement
-		const originallyAbsentStyle = !parent.hasAttribute('style');
-		const parentStyle = parent.style;
-		const originalTransition = parentStyle.getPropertyValue('transition');
-		const originalTransitionPriority =
-			parentStyle.getPropertyPriority('transition');
-		// The shorthand can be empty for authored mixed-priority longhands.
-		const originalTransitions = [
-			'transition-property',
-			'transition-duration',
-			'transition-timing-function',
-			'transition-delay',
-			'transition-behavior',
-		].map((property) => ({
-			property,
-			value: parentStyle.getPropertyValue(property),
-			priority: parentStyle.getPropertyPriority(property),
-		}));
-		parentStyle.setProperty('transition', 'none', 'important');
+		// Cached ancestors without a transform need no style writes. Changing
+		// transition on a plain wrapper can activate [style] selectors and
+		// invalidates style for each descendant. A flat wrapper still stops
+		// perspective from propagating through the group.
+		if (
+			!shouldReadComputedStyle &&
+			!hasAnyTransformCssValue(cachedTransformStyle) &&
+			cachedTransformStyle.translate === 'none' &&
+			cachedTransformStyle.offsetPath === 'none' &&
+			cachedTransformStyle.perspective === 'none'
+		) {
+			if (cachedTransformStyle.display !== 'contents')
+				inheritsPerspective &&= cachedTransformStyle.preserves3d;
+			if (parent === rootElement) break;
+			parent = parent.parentElement;
+			continue;
+		}
 
-		const computedStyle = shouldReadComputedStyle
+		const originallyAbsentStyle = !parent.hasAttribute('style');
+		const initialStyle = shouldReadComputedStyle
 			? getComputedStyle(parent)
 			: null;
+		// A transition override can itself activate attribute selectors. Only
+		// neutralize transitions that can run while measuring this element.
+		const hasTransitions = initialStyle
+			? initialStyle.transitionDuration !== '0s' ||
+				initialStyle.transitionDelay !== '0s'
+			: cachedTransformStyle!.hasTransitions;
+		const restoreTransition = hasTransitions
+			? suspendTransitions(parent)
+			: null;
+		const computedStyle =
+			initialStyle && restoreTransition
+				? getComputedStyle(parent)
+				: initialStyle;
 		const transformStyle =
 			computedStyle === null
 				? cachedTransformStyle!
-				: snapshotTransformStyle(computedStyle, parent);
+				: snapshotTransformStyle(computedStyle, parent, hasTransitions);
 
 		if (computedStyle !== null) {
 			transformStyleCache.set(parent, transformStyle);
@@ -539,10 +586,9 @@ export const calculateTransforms = ({
 
 			// An authored !important rule must also be neutralized while drawing the
 			// group, then restored with its original inline priority.
-			const overrides: [string, string][] = [
-				['mask-image', 'none'],
-				['-webkit-mask-image', 'none'],
-			];
+			const overrides: [string, string][] = [];
+			if (maskImageValue)
+				overrides.push(['mask-image', 'none'], ['-webkit-mask-image', 'none']);
 			if (svgClip) {
 				overrides.push(['clip-path', 'none']);
 				// Removing the clip must not reopen a 3D context for the
@@ -552,7 +598,7 @@ export const calculateTransforms = ({
 				}
 			}
 
-			if (needsGroup) {
+			if (needsGroup && computedStyle.mixBlendMode !== 'normal') {
 				overrides.push(['mix-blend-mode', 'normal']);
 			}
 
@@ -660,10 +706,6 @@ export const calculateTransforms = ({
 				toReset.push(() => animation.cancel());
 			}
 
-			const resetTransforms = makeTransformResetter(
-				parent,
-				motionPath && !pathOverride,
-			);
 			const {scale, rotate} = transformStyle;
 			const additionalMatrices: DOMMatrix[] = [];
 
@@ -703,10 +745,21 @@ export const calculateTransforms = ({
 
 			additionalMatrices.push(matrix);
 
-			const cleanup = resetTransforms(
-				hasApplicableTransformCssValue,
-				transformStyle.translate,
-			);
+			// An identity transform still creates a containing block. Keep it
+			// in the transform chain without activating [style] selectors.
+			// Serialized matrices can round a small transform to identity.
+			const alreadyNeutral =
+				transformStyle.matrix instanceof DOMMatrixReadOnly &&
+				transformStyle.matrix.isIdentity &&
+				!motionPath &&
+				translateZ === 0 &&
+				scale === 'none' &&
+				rotate === 'none';
+			if (hasApplicableTransformCssValue && !alreadyNeutral) {
+				toReset.push(
+					resetTransforms(parent, transformStyle, motionPath && !pathOverride),
+				);
+			}
 
 			transforms.push({
 				element: parent,
@@ -723,24 +776,11 @@ export const calculateTransforms = ({
 				boundingClientRect: null,
 				matrices: additionalMatrices,
 			});
-			toReset.push(cleanup);
 		}
 
 		const parentRef = parent;
 		toReset.push(() => {
-			// Pending-substitution shorthands have empty CSSOM longhand values.
-			if (originalTransition) {
-				parentRef.style.setProperty(
-					'transition',
-					originalTransition,
-					originalTransitionPriority,
-				);
-			} else {
-				for (const {property, value, priority} of originalTransitions) {
-					parentRef.style.setProperty(property, value, priority);
-				}
-			}
-
+			restoreTransition?.();
 			// Leave unrelated authored updates intact and preserve explicit style="".
 			if (originallyAbsentStyle && parentRef.getAttribute('style') === '') {
 				parentRef.removeAttribute('style');
