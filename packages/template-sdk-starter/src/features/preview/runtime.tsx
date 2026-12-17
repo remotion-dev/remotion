@@ -7,6 +7,8 @@ import {
   Canvas,
   connectEditorController,
   createEditorController,
+  findEditorLayers,
+  getEditorLayerMove,
   type EditorSequencePropsChangeHandler,
   type EditorSequencePropStatusResolver,
 } from "@remotion/sdk";
@@ -332,6 +334,10 @@ export const startPreview = (hub: MessageHub) => {
     }
   };
 
+  const getSequencePropStatuses: EditorSequencePropStatusResolver = (
+    nodePathInfo,
+  ) => propStatuses[getPreviewPropStatusesKey(nodePathInfo)] ?? null;
+
   const root = createRoot(container, {
     onCaughtError: reportError,
     onUncaughtError: reportError,
@@ -348,9 +354,7 @@ export const startPreview = (hub: MessageHub) => {
 
         send({ type: "change-committed", changes: [...changes] });
       }}
-      getSequencePropStatuses={(nodePathInfo) =>
-        propStatuses[getPreviewPropStatusesKey(nodePathInfo)] ?? null
-      }
+      getSequencePropStatuses={getSequencePropStatuses}
     />,
   );
 
@@ -449,6 +453,42 @@ export const startPreview = (hub: MessageHub) => {
     }
   });
 
+  const selectionUsesArrowKeys = () => {
+    const { options, player } = store.getState();
+    if (!options.showOutlines) {
+      return false;
+    }
+
+    const layers = findEditorLayers({
+      layers: controller.layers.getSnapshot(),
+      nodePathInfos: controller.selection
+        .getSnapshot()
+        .selectedItems.flatMap((item) =>
+          item.type === "guide" || item.type === "marker"
+            ? []
+            : [item.nodePathInfo],
+        ),
+    });
+    const { reasons } = getEditorLayerMove({
+      layers: layers.filter((layer) => layer !== null),
+      frame: player?.getCurrentFrame() ?? 0,
+      getSequencePropStatuses,
+      getOptimisticValues: null,
+    });
+    // Right after an edit, this document can lack a layer or a status that the
+    // editor already has. The editor then decides.
+    return (
+      layers.includes(null) ||
+      reasons.some(
+        (reason) =>
+          reason === null ||
+          reason === "computed" ||
+          reason === "not-in-pixels" ||
+          reason === "status-unknown",
+      )
+    );
+  };
+
   const keyListener = (event: KeyboardEvent) => {
     const normalized: PreviewKeyEvent = {
       key: event.key,
@@ -462,12 +502,7 @@ export const startPreview = (hub: MessageHub) => {
     };
     // The editor answers too late to prevent the default of the browser, so
     // the preview decides which keys belong to the editor.
-    if (
-      isEditorShortcut(
-        normalized,
-        controller.selection.getSnapshot().selectedItems.length > 0,
-      )
-    ) {
+    if (isEditorShortcut(normalized, selectionUsesArrowKeys)) {
       event.preventDefault();
       event.stopPropagation();
       send({ type: "key-down", event: normalized });

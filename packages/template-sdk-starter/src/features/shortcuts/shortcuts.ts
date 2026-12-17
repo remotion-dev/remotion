@@ -137,7 +137,7 @@ const letterKeys = new Set([
  */
 export const isEditorShortcut = (
   event: PreviewKeyEvent,
-  hasSelection: boolean,
+  selectionUsesArrowKeys: () => boolean,
 ): boolean => {
   const mod = event.metaKey || event.ctrlKey;
   const lower = event.key.toLowerCase();
@@ -154,8 +154,8 @@ export const isEditorShortcut = (
   }
 
   if (event.key === "ArrowUp" || event.key === "ArrowDown") {
-    // Without a selection they scroll a preview that is zoomed in.
-    return event.altKey || hasSelection;
+    // Otherwise they scroll a preview that is zoomed in.
+    return event.altKey || selectionUsesArrowKeys();
   }
 
   if (event.altKey) {
