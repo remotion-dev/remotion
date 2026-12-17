@@ -114,7 +114,7 @@ export const saveMove = async (result: EditorSequenceMoveResult) => {
 
 ## Previewing and saving a trim
 
-A trim is previewed and saved with the same functions, using the props of the table above. Pass all props of one gesture in one `updates` array, so that it is one change of the source code. [Editing properties](/docs/sdk/editing-properties#step-2-read-the-current-value) shows how to read the current value of a prop.
+Preview each prop of the table above with [`controller.optimisticValues.set()`](/docs/sdk/optimistic-updates), and save them with [`updateNodeProps()`](/docs/codemods/update-node-props). Pass all props of one gesture in one `updates` array, so that it is one change of the source code. [Editing properties](/docs/sdk/editing-properties#step-2-read-the-current-value) shows how to read the current value of a prop.
 
 ## Layers that cannot be moved or trimmed
 
