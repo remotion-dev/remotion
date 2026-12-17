@@ -1,6 +1,6 @@
 import type {ObjectFitResult} from './calculate-object-fit';
 
-export type ImageCropBuffer = {
+type Crop = {
 	cached?: {
 		image: HTMLImageElement;
 		src: string;
@@ -8,7 +8,61 @@ export type ImageCropBuffer = {
 		top: number;
 		clear: () => void;
 	};
-	current: OffscreenCanvasRenderingContext2D | null;
+	current: OffscreenCanvasRenderingContext2D;
+};
+
+const maxPixels = 8 * 1024 * 1024;
+export type ImageCropBuffer = Map<HTMLImageElement, Crop>;
+
+export const releaseCrop = (
+	buffers: ImageCropBuffer,
+	image: HTMLImageElement,
+) => {
+	const crop = buffers.get(image);
+	if (!crop) return;
+	crop.cached?.clear();
+	crop.current.canvas.width = 0;
+	buffers.delete(image);
+};
+
+// Keep the most recently painted images within one export-wide budget.
+// Also cap the number of DOM nodes retained for very small thumbnails.
+const acquireCrop = (
+	buffers: ImageCropBuffer,
+	image: HTMLImageElement,
+	width: number,
+	height: number,
+) => {
+	const existing = buffers.get(image);
+	if (existing) {
+		const {canvas} = existing.current;
+		if (
+			canvas.width === width &&
+			canvas.height === height &&
+			!existing.current.isContextLost()
+		) {
+			buffers.delete(image);
+			buffers.set(image, existing);
+			return existing;
+		}
+
+		releaseCrop(buffers, image);
+	}
+
+	let pixels = width * height;
+	for (const {current} of buffers.values())
+		pixels += current.canvas.width * current.canvas.height;
+	for (const [key, {current}] of buffers) {
+		if (pixels <= maxPixels && buffers.size < 8) break;
+		pixels -= current.canvas.width * current.canvas.height;
+		releaseCrop(buffers, key);
+	}
+
+	const context = new OffscreenCanvas(width, height).getContext('2d');
+	if (!context) return null;
+	const crop: Crop = {current: context};
+	buffers.set(image, crop);
+	return crop;
 };
 
 // Chromium samples a clipped CSS image differently from a whole image
@@ -18,7 +72,7 @@ export const drawCroppedImage = async (
 	ctx: OffscreenCanvasRenderingContext2D,
 	image: HTMLImageElement,
 	fit: ObjectFitResult,
-	scratch: ImageCropBuffer,
+	buffers: ImageCropBuffer,
 ) => {
 	const {
 		sourceX,
@@ -33,7 +87,7 @@ export const drawCroppedImage = async (
 	// Keep the source between frames when panning only changes the crop.
 	const full =
 		(image.naturalWidth + 1) * image.naturalHeight <=
-			Math.min(8 * 1024 * 1024, 2 * sourceWidth * sourceHeight) &&
+			Math.min(maxPixels, 2 * sourceWidth * sourceHeight) &&
 		image.naturalWidth < 8192 &&
 		image.naturalHeight <= 8192;
 	const left = full ? 0 : Math.floor(sourceX);
@@ -50,24 +104,12 @@ export const drawCroppedImage = async (
 		height < 1 ||
 		width > 8192 ||
 		height > 8192 ||
-		width * height > 8 * 1024 * 1024
+		width * height > maxPixels
 	)
 		return false;
-	let buffer = scratch.current;
-	if (
-		!buffer ||
-		buffer.canvas.width !== width ||
-		buffer.canvas.height !== height
-	) {
-		scratch.cached?.clear();
-		if (buffer) buffer.canvas.width = 0;
-		scratch.current = null;
-		const next = new OffscreenCanvas(width, height).getContext('2d');
-		if (!next) return false;
-		buffer = next;
-		scratch.current = buffer;
-	}
-
+	const scratch = acquireCrop(buffers, image, width, height);
+	if (!scratch) return false;
+	const buffer = scratch.current;
 	const src = image.currentSrc;
 	const {cached} = scratch;
 	if (
@@ -101,7 +143,12 @@ export const drawCroppedImage = async (
 		}
 
 		try {
-			if (buffer.isContextLost() || image.currentSrc !== src) return false;
+			if (
+				buffers.get(image) !== scratch ||
+				buffer.isContextLost() ||
+				image.currentSrc !== src
+			)
+				return false;
 			buffer.drawImage(bitmap, 0, 0);
 			if (
 				src &&
