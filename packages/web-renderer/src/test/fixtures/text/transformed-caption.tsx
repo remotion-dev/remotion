@@ -60,6 +60,17 @@ const cases: {style: CSSProperties; text: React.ReactNode}[] = [
 			</>
 		),
 	},
+	{
+		style: {
+			left: 0.5,
+			top: 0.5,
+			font: 'bold 32px/42px Arial',
+			transform: 'scale(2)',
+			transformOrigin: '0 0',
+			textAlign: 'left',
+		},
+		text: 'Remotion',
+	},
 ];
 const Caption = () => {
 	const frame = useCurrentFrame();
@@ -77,6 +88,9 @@ const Caption = () => {
 					transform: frame === 2 ? 'rotate(4deg)' : 'none',
 					padding: frame === 2 || frame === 3 ? 8.25 : 0,
 					translate: frame === 3 ? '0.25px 0' : 'none',
+					...(frame === 13
+						? {position: 'absolute', inset: 0, translate: '0.4px 0.4px'}
+						: {}),
 				}}
 			>
 				<div

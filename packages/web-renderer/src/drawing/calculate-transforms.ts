@@ -375,6 +375,12 @@ const getTranslation = (matrices: DOMMatrix[]) => {
 		: null;
 };
 
+// Client rects include the individual translate as a float. Recover
+// Blink's 1/64px layout units before snapping, or 0.9px - 0.4px can
+// land just below the 0.5px boundary and shift the entire text layer.
+const snapTextOffset = (offset: number) =>
+	Math.round(Math.round(offset * 64) / 64);
+
 const composeTransforms = (
 	transforms: Transform[],
 	snapLayers: boolean,
@@ -442,9 +448,9 @@ const composeTransforms = (
 			}
 
 			if (text) textParent = bounds;
-			left +=
-				Math.round(bounds.left - (parent?.left ?? 0) - pendingX) + pendingX;
-			top += Math.round(bounds.top - (parent?.top ?? 0) - pendingY) + pendingY;
+			const snap = text ? snapTextOffset : Math.round;
+			left += snap(bounds.left - (parent?.left ?? 0) - pendingX) + pendingX;
+			top += snap(bounds.top - (parent?.top ?? 0) - pendingY) + pendingY;
 			pendingX = 0;
 			pendingY = 0;
 		} else {
