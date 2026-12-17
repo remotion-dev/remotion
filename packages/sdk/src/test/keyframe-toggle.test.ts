@@ -100,6 +100,12 @@ test.each<{
 		expected: [40, null],
 	},
 	{
+		name: 'after a keyframe after the composition',
+		frames: [-10, 20, 40, 100, 120],
+		frame: 120,
+		expected: [40, null],
+	},
+	{
 		name: 'before a keyframe that is rounded up',
 		frames: [0, 7.5, 15],
 		frame: 7,
