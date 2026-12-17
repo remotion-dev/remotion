@@ -59,8 +59,6 @@ export const commitNodeChanges = (
     const effectIndex = "effectIndex" in change ? change.effectIndex : null;
     const changesKeyframes =
       "operation" in change || change.type === "keyframe";
-    // Each group has one schema. The props and the effects of a layer have
-    // their own.
     const key = JSON.stringify([
       getEditorSelectionItemKey(item),
       changesKeyframes,
