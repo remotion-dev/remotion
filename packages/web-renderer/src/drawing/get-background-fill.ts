@@ -556,8 +556,9 @@ export const getBackgroundFill = async ({
 				rect.top > boundingRect.top ||
 				rect.bottom < boundingRect.bottom
 			) {
+				// parseLinearGradient consumes the first layer. Canvas accepts only its repeat value.
 				const repeat = getPatternRepeat(
-					backgroundRepeat.replace(/space/g, 'no-repeat'),
+					backgroundRepeat.split(',')[0].trim().replace(/space/g, 'no-repeat'),
 				);
 				const matrix = contextToDraw.getTransform();
 				const extent = Math.min(

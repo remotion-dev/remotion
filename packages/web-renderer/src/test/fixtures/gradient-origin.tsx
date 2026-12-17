@@ -20,10 +20,17 @@ const Component = () => {
 						style={{
 							border: '8px solid transparent',
 							padding: '12px 16px',
-							backgroundImage: gradient,
-							backgroundRepeat: ['repeat', 'no-repeat', 'repeat-x', 'repeat-y'][
-								frame
-							],
+							backgroundImage:
+								frame === 4
+									? gradient + ', linear-gradient(transparent, transparent)'
+									: gradient,
+							backgroundRepeat: [
+								'repeat',
+								'no-repeat',
+								'repeat-x',
+								'repeat-y',
+								'repeat-x, no-repeat',
+							][frame],
 							backgroundClip: clip,
 							backgroundOrigin:
 								clip === 'padding-box'
@@ -51,5 +58,5 @@ export const gradientOrigin = {
 	width: 360,
 	height: 240,
 	fps: 30,
-	durationInFrames: 4,
+	durationInFrames: 5,
 } as const;
