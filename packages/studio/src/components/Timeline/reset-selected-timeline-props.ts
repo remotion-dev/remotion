@@ -1,5 +1,6 @@
 import {findEditorLayers} from '@remotion/sdk';
 import {getEffectFieldsToShow} from '@remotion/studio-shared';
+import {unstable_batchedUpdates} from 'react-dom';
 import type {
 	CanUpdateSequencePropStatus,
 	PropStatuses,
@@ -13,15 +14,21 @@ import {
 	getProjectedEffectPropStatuses,
 	projectEffectPropStatuses,
 } from '../../helpers/optimistic-effect-projection';
+import {showNotification} from '../Notifications/NotificationCenter';
 import {getSequencePropResetChanges} from './get-sequence-prop-reset-changes';
 import {saveMultipleEffectProps} from './save-effect-prop';
 import type {SetPropStatuses} from './save-sequence-prop';
-import {saveSequenceProps} from './save-sequence-prop';
+import {
+	saveSequenceProps,
+	saveSequencePropsWithResult,
+} from './save-sequence-prop';
 import {
 	getStudioSequencePropStatus,
 	getLayerKeyframeTiming,
 } from './sequence-keyframe-timing';
 import type {TimelineSelection} from './TimelineSelection';
+import type {usePlaybackRatePreview} from './use-playback-rate-preview';
+import type {useSequencePropPreview} from './use-sequence-prop-preview';
 
 type SequencePropResetTarget = {
 	readonly type: 'sequence-prop';
@@ -275,12 +282,20 @@ export const resetSelectedTimelineProps = ({
 	propStatuses,
 	setPropStatuses,
 	clientId,
+	takePreview,
+	takePlaybackRatePreview,
 }: {
 	readonly selections: readonly TimelineSelection[];
 	readonly tracks: readonly EditorLayer[];
 	readonly propStatuses: PropStatuses;
 	readonly setPropStatuses: SetPropStatuses;
 	readonly clientId: string;
+	readonly takePreview: ReturnType<
+		typeof useSequencePropPreview
+	>['takePreview'];
+	readonly takePlaybackRatePreview: ReturnType<
+		typeof usePlaybackRatePreview
+	>['take'];
 }): Promise<void> | null => {
 	const resetTargets = getTimelinePropResetTargets({
 		selections,
@@ -302,25 +317,90 @@ export const resetSelectedTimelineProps = ({
 	const resetPromises: Promise<void>[] = [];
 
 	if (sequencePropTargets.length > 0) {
-		resetPromises.push(
-			saveSequenceProps({
-				addedKeyframes: null,
-				movedKeyframes: null,
-				changes: sequencePropTargets.flatMap((target) =>
-					getSequencePropResetChanges(target),
-				),
-				setPropStatuses,
-				clientId,
-				undoLabel:
-					sequencePropTargets.length > 1
-						? 'Reset selected sequence props'
-						: 'Reset sequence prop',
-				redoLabel:
-					sequencePropTargets.length > 1
-						? 'Reapply selected sequence props'
-						: 'Reapply sequence prop',
-			}),
-		);
+		const changes = [
+			...new Map(
+				sequencePropTargets
+					.flatMap((target) => getSequencePropResetChanges(target))
+					.map((change) => [
+						JSON.stringify([
+							Internals.makeSequencePropsSubscriptionKey(change.nodePath),
+							change.fieldKey,
+						]),
+						change,
+					]),
+			).values(),
+		];
+		const options = {
+			addedKeyframes: null,
+			movedKeyframes: null,
+			clientId,
+			undoLabel:
+				sequencePropTargets.length > 1
+					? 'Reset selected sequence props'
+					: 'Reset sequence prop',
+			redoLabel:
+				sequencePropTargets.length > 1
+					? 'Reapply selected sequence props'
+					: 'Reapply sequence prop',
+		};
+		if (changes.some((change) => change.fieldKey === 'playbackRate')) {
+			const preview = takePreview();
+			const retiming = takePlaybackRatePreview(
+				changes.map((change) => ({...change, defaultValue: change.value})),
+				(keyframe) =>
+					effectPropTargets.some(
+						(target) =>
+							target.effectIndex === keyframe.effectIndex &&
+							target.fieldKey === keyframe.fieldKey &&
+							Internals.makeSequencePropsSubscriptionKey(target.nodePath) ===
+								Internals.makeSequencePropsSubscriptionKey(keyframe.nodePath),
+					),
+			);
+			if (retiming === null) {
+				preview.cancel();
+			} else {
+				for (const change of changes)
+					preview.setDragOverrides(
+						change.nodePath,
+						change.fieldKey,
+						Internals.makeStaticDragOverride(change.value),
+					);
+				resetPromises.push(
+					unstable_batchedUpdates(() => {
+						retiming.commit();
+						return saveSequencePropsWithResult({
+							...options,
+							changes: changes.map((change) =>
+								change.fieldKey === 'playbackRate'
+									? {...change, sourceEdit: {type: 'playback-rate' as const}}
+									: change,
+							),
+							setPropStatuses: preview.setPropStatuses,
+						});
+					})
+						.then((response) => {
+							if (response && !response.canUpdate)
+								throw new Error(
+									'The layer could not be updated. Try the edit again.',
+								);
+							preview.acknowledge(response);
+							retiming.preview.acknowledge(response);
+						})
+						.catch((error) => {
+							preview.fail();
+							retiming.preview.fail();
+							showNotification(
+								`Could not reset Playback rate: ${error instanceof Error ? error.message : String(error)}`,
+								4000,
+							);
+						}),
+				);
+			}
+		} else {
+			resetPromises.push(
+				saveSequenceProps({...options, changes, setPropStatuses}),
+			);
+		}
 	}
 
 	if (effectPropTargets.length > 0) {

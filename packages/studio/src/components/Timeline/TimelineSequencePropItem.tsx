@@ -1,7 +1,6 @@
 import {
 	isSchemaFieldHoldOnly,
 	isSchemaFieldKeyframable,
-	stringifySequenceSubscriptionKey,
 } from '@remotion/studio-shared';
 import React, {useCallback, useContext, useMemo} from 'react';
 import {unstable_batchedUpdates} from 'react-dom';
@@ -29,7 +28,6 @@ import {ContextMenu} from '../ContextMenu';
 import {INSPECTOR_PANEL_HORIZONTAL_PADDING} from '../InspectorPanelLayout';
 import type {ComboboxValue} from '../NewComposition/ComboBox';
 import {showNotification} from '../Notifications/NotificationCenter';
-import {OverrideIdToNodePathMappingsRefContext} from '../SequencePropsSubscriptionProvider';
 import {getCopyContextForAgentsMenuItem} from './get-copy-context-for-agents-menu-item';
 import {getCopyValueMenuItem} from './get-copy-value-menu-item';
 import {getSequencePropResetChanges} from './get-sequence-prop-reset-changes';
@@ -147,72 +145,18 @@ const Value: React.FC<{
 	const defaultPremountInSeconds = useContext(Internals.DefaultPremountContext);
 	const video = Internals.useVideo();
 	const fps = nodePath.videoConfigValues?.fps ?? video?.fps;
-	const {clampTimingValue, clearTimingLimits, getLoopToggleError} =
-		useClampSequenceTimingValue();
+	const {
+		clampTimingValue,
+		clearTimingLimits,
+		getLoopDurationChange,
+		getLoopToggleError,
+	} = useClampSequenceTimingValue();
 	const {getPreview, takePreview, cancelPreview} = useSequencePropPreview();
 	const {
 		preview: previewPlaybackRate,
 		take: takePlaybackRatePreview,
 		cancel: cancelPlaybackRatePreview,
-	} = usePlaybackRatePreview({field, nodePath});
-	const propStatusesRef = useContext(
-		Internals.VisualModePropStatusesRefContext,
-	);
-	const sequencesRef = useContext(Internals.SequenceManagerRefContext);
-	const overrideIdToNodePathMappingsRef = useContext(
-		OverrideIdToNodePathMappingsRefContext,
-	);
-
-	// Items without an intrinsic duration need a finite loop range. Filling it
-	// with the current end keeps the output unchanged until the clip is extended.
-	const getLoopDurationChange = useCallback(
-		(value: unknown): number | null => {
-			if (field.key !== 'loop' || value !== true || !schema.durationInFrames) {
-				return null;
-			}
-
-			const durationStatus = Internals.getPropStatusesCtx(
-				propStatusesRef.current,
-				nodePath,
-			)?.durationInFrames;
-			if (
-				durationStatus?.status !== 'static' ||
-				durationStatus.codeValue !== undefined
-			) {
-				return null;
-			}
-
-			const key = stringifySequenceSubscriptionKey(nodePath);
-			const overrideIdToNodePathMappings =
-				overrideIdToNodePathMappingsRef.current;
-			const sequence = sequencesRef.current.find((candidate) => {
-				const overrideId = candidate.controls?.overrideId;
-				const path = overrideId
-					? overrideIdToNodePathMappings[overrideId]
-					: undefined;
-				return path && stringifySequenceSubscriptionKey(path) === key;
-			});
-			if (
-				!sequence ||
-				sequence.type === 'audio' ||
-				sequence.type === 'video' ||
-				!Number.isFinite(sequence.duration) ||
-				sequence.duration <= 0
-			) {
-				return null;
-			}
-
-			return sequence.duration * sequence.sequencePlaybackRate;
-		},
-		[
-			field.key,
-			nodePath,
-			overrideIdToNodePathMappingsRef,
-			propStatusesRef,
-			schema,
-			sequencesRef,
-		],
-	);
+	} = usePlaybackRatePreview();
 	const {getDragOverrides} = useContext(
 		Internals.VisualModeDragOverridesContext,
 	);
@@ -277,7 +221,12 @@ const Value: React.FC<{
 
 			const stringifiedValue = JSON.stringify(value);
 			const fieldLabel = field.description ?? field.key;
-			const loopDurationChange = getLoopDurationChange(value);
+			const loopDurationChange = getLoopDurationChange({
+				nodePath,
+				fieldKey: field.key,
+				value,
+				schema,
+			});
 
 			if (value === propStatus.codeValue) {
 				cancelActivePreview();
@@ -293,7 +242,17 @@ const Value: React.FC<{
 			}
 
 			const preview = takePreview();
-			const retiming = takePlaybackRatePreview(value);
+			const retiming = takePlaybackRatePreview(
+				[
+					{
+						nodePath,
+						fieldKey: field.key,
+						value,
+						defaultValue: field.fieldSchema.default,
+					},
+				],
+				null,
+			);
 			if (retiming === null) {
 				preview.cancel();
 				return Promise.resolve();
@@ -412,7 +371,14 @@ const Value: React.FC<{
 
 			value = clampTimingValue(nodePath, field.key, value);
 			unstable_batchedUpdates(() => {
-				previewPlaybackRate(value);
+				previewPlaybackRate([
+					{
+						nodePath,
+						fieldKey: field.key,
+						value,
+						defaultValue: field.fieldSchema.default,
+					},
+				]);
 				getPreview().setDragOverrides(
 					nodePath,
 					field.key,
@@ -420,7 +386,14 @@ const Value: React.FC<{
 				);
 			});
 		},
-		[previewPlaybackRate, getPreview, nodePath, field.key, clampTimingValue],
+		[
+			previewPlaybackRate,
+			getPreview,
+			nodePath,
+			field.key,
+			field.fieldSchema.default,
+			clampTimingValue,
+		],
 	);
 
 	const onDragEnd = useCallback<TimelineFieldOnDragEnd>(
@@ -736,10 +709,7 @@ export const TimelineSequencePropItem: React.FC<{
 		Internals.VisualModeDragOverridesContext,
 	);
 	const {takePreview: takeResetPreview} = useSequencePropPreview();
-	const {take: takeResetRetimingPreview} = usePlaybackRatePreview({
-		field,
-		nodePath,
-	});
+	const {take: takeResetRetimingPreview} = usePlaybackRatePreview();
 	const {previewServerState} = useContext(StudioServerConnectionCtx);
 	const {getContextForAgents, onPropertyDoubleClick} =
 		useTimelinePropertySource({
@@ -865,7 +835,17 @@ export const TimelineSequencePropItem: React.FC<{
 			),
 		];
 		const preview = takeResetPreview();
-		const retiming = takeResetRetimingPreview(field.fieldSchema.default);
+		const retiming = takeResetRetimingPreview(
+			[
+				{
+					nodePath,
+					fieldKey: field.key,
+					value: field.fieldSchema.default,
+					defaultValue: field.fieldSchema.default,
+				},
+			],
+			null,
+		);
 		if (retiming === null) {
 			preview.cancel();
 			return;
