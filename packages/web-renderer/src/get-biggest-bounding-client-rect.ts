@@ -231,7 +231,7 @@ export const getBiggestBoundingClientRect = (
 	element: HTMLElement | SVGElement,
 	scope: 'root' | 'subtree',
 	includePaintOutsets = true,
-	includeDescendantFilters = false,
+	includeDescendantFilters: boolean | 'stacked-gradient' = false,
 ) => {
 	const treeWalker = document.createTreeWalker(
 		element,
@@ -303,7 +303,7 @@ export const getBiggestBoundingClientRect = (
 						element,
 						currentElement,
 						computedStyle,
-						allowOverhang,
+						allowOverhang || includeDescendantFilters === 'stacked-gradient',
 					);
 					const ink = pad
 						? new DOMRect(

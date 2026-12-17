@@ -23,9 +23,10 @@ export const getPrecomposeRectForFilter = ({
 		'subtree',
 		true,
 		// A stacked background also forces the entire subtree into this layer.
-		needsCjkFilterGroup(element, filter) ||
-			(element.childElementCount > 0 &&
-				getLinearLayers(getComputedStyle(element)) !== null),
+		element.hasChildNodes() &&
+			getLinearLayers(getComputedStyle(element)) !== null
+			? 'stacked-gradient'
+			: needsCjkFilterGroup(element, filter),
 	);
 	const expansion = parseFilterOutsets(filter);
 	const bounds = element.getBoundingClientRect();
