@@ -54,12 +54,23 @@ const preserveGeneratedOverlays = (
 			const precedes =
 				orderDelta < 0 || (orderDelta === 0 && pseudoElement === '::before');
 			if (boxless || style.position === 'static') {
+				const transformed =
+					style.transform !== 'none' ||
+					style.translate !== 'none' ||
+					style.rotate !== 'none' ||
+					style.scale !== 'none';
+				// A later transformed block already paints at level zero above
+				// the canvas. Translating the canvas preserves that tree order.
+				if (
+					!precedes &&
+					transformed &&
+					style.display === 'block' &&
+					style.zIndex === 'auto'
+				)
+					continue;
 				if (
 					!boxless &&
-					(style.transform !== 'none' ||
-						style.translate !== 'none' ||
-						style.rotate !== 'none' ||
-						style.scale !== 'none' ||
+					(transformed ||
 						style.opacity !== '1' ||
 						style.filter !== 'none' ||
 						style.zIndex !== 'auto')
@@ -400,6 +411,9 @@ export const prepareFittedCanvases = (
 					style.borderRadius === '0px' &&
 					style.backgroundImage === 'none' &&
 					style.boxShadow === 'none' &&
+					// Scaling the element also scales filter lengths and offsets.
+					style.filter === 'none' &&
+					style.backdropFilter === 'none' &&
 					style.clipPath === 'none' &&
 					style.maskImage === 'none' &&
 					style.outlineStyle === 'none' &&

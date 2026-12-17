@@ -1174,6 +1174,8 @@ const overlayCases = [
 	'grid-order',
 	'flex-order',
 	'flat-order',
+	'transformed-label',
+	'filtered-canvas',
 	'static-label',
 	'covered-label',
 	'flex-label',
@@ -1183,7 +1185,7 @@ const overlayCases = [
 	'absolute-order',
 ];
 test.for(overlayCases)(
-	'keeps generated %s overlays above offset fill canvases',
+	'preserves %s paint on offset fill canvases',
 	async (mode, t) => {
 		if (
 			!supportsNativeHtmlInCanvas() ||
@@ -1195,6 +1197,8 @@ test.for(overlayCases)(
 
 		const rules = document.createElement('style');
 		rules.textContent = `
+ .offset-parent.transformed-label::after { content:"";display:block;transform:translateY(-45px);width:70px;height:22px;background:red }
+ .offset-parent.filtered-canvas canvas {width:10.25px;height:55px;background:blue;filter:drop-shadow(100px 0 0 red)}
  .offset-parent.covered-label::after { content:"label"; display:block; margin-top:-50px; margin-left:40px }
  .offset-parent.flex-label {display:flex}
  .offset-parent.flex-label canvas {width:280px;min-width:0}
@@ -1217,7 +1221,7 @@ test.for(overlayCases)(
  }
  .offset-parent.flat-order canvas { grid-area:1/1 }
  .offset-parent.absolute-order::before {order:1}
- .offset-parent:not(.nested,.grid-order,.flex-order,.flat-order,.contents-label,.static-label,.inline-label,.boxed-label,.flex-label)::before,
+ .offset-parent:not(.transformed-label,.filtered-canvas,.nested,.grid-order,.flex-order,.flat-order,.contents-label,.static-label,.inline-label,.boxed-label,.flex-label)::before,
  .offset-parent.both::after,
  .offset-parent > .inner::before,
  .offset-parent.nested::after,
@@ -1243,7 +1247,12 @@ test.for(overlayCases)(
 					<canvas
 						ref={(el) => {
 							const ctx = el?.getContext('2d');
-							if (ctx && mode !== 'static-label' && mode !== 'covered-label') {
+							if (
+								ctx &&
+								mode !== 'filtered-canvas' &&
+								mode !== 'static-label' &&
+								mode !== 'covered-label'
+							) {
 								ctx.fillStyle = 'blue';
 								ctx.fillRect(0, 0, 160, 80);
 							}
@@ -1382,13 +1391,15 @@ test('restores the generated label and canvas after positioning', (t) => {
 		root.remove();
 	});
 	const label = getComputedStyle(root, '::after');
+	// Firefox computes display: contents on ::after as inline even before capture.
+	const originalDisplay = label.display;
 	{
 		using _capture = prepareFittedCanvases(root, 1, 'all');
 		expect(label.display).toBe('inline');
 		expect(getComputedStyle(canvas).translate).toBe('0px');
 	}
 
-	expect(label.display).toBe('contents');
+	expect(label.display).toBe(originalDisplay);
 	expect(label.left).toBe('13px');
 	expect(root.getAnimations({subtree: true})).toHaveLength(0);
 });
