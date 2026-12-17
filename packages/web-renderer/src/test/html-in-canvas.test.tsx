@@ -1266,6 +1266,30 @@ test.for(overlayCases)(
 	},
 );
 
+for (const wrapped of [false, true]) {
+	test('keeps slotted fill canvases in flow, wrapped=' + wrapped, (t) => {
+		const root = document.createElement('div');
+		root.style.cssText = 'position:absolute;inset:0;padding:17px';
+		const shadow = root.attachShadow({mode: 'open'});
+		const overlay = document.createElement('div');
+		overlay.style.cssText =
+			'position:absolute;width:80px;height:30px;background:red';
+		const slot = document.createElement('slot');
+		shadow.append(overlay, slot);
+		const canvas = document.createElement('canvas');
+		canvas.style.display = 'block';
+		const child = wrapped ? document.createElement('div') : canvas;
+		if (wrapped) child.append(canvas);
+		root.append(child);
+		document.body.append(root);
+		t.onTestFinished(() => root.remove());
+		expect(child.assignedSlot).toBe(slot);
+		using _capture = prepareFittedCanvases(root, 1, 'all');
+		expect(getComputedStyle(canvas).translate).toBe('none');
+		expect(canvas.getAnimations()).toHaveLength(0);
+	});
+}
+
 test('declines native placement when a static pseudo-element overlaps the canvas', (t) => {
 	const rules = document.createElement('style');
 	rules.textContent =

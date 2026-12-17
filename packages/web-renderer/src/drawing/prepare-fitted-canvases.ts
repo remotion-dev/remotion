@@ -245,17 +245,26 @@ export const prepareFittedCanvases = (
 				style.position === 'static' &&
 				!createsStackingContext(source)
 			) {
+				let slotted = false;
 				for (
 					let node: Node | null = source;
 					node && node !== element;
 					node = node.parentNode
 				) {
+					// The light DOM cannot tell us which shadow siblings paint
+					// above a slot. Leave its bitmap in the native paint order.
+					if (positionOnly && node instanceof Element && node.assignedSlot) {
+						slotted = true;
+						break;
+					}
+
 					if (node.previousSibling || node.nextSibling)
 						throw new Error(
 							'Fitting an in-flow canvas could change paint order',
 						);
 				}
 
+				if (slotted) continue;
 				if (positionOnly)
 					preserveGeneratedOverlays(source, element, positioned);
 			}
