@@ -8309,15 +8309,6 @@ export const articles = [
 		slug: 'sdk/remap-editor-selection',
 	},
 	{
-		id: 'sdk/get-timeline-layer-move',
-		title: 'getTimelineLayerMove()',
-		relativePath: 'docs/sdk/get-timeline-layer-move.mdx',
-		compId: 'articles-docs-sdk-get-timeline-layer-move',
-		crumb: '@remotion/sdk',
-		noAi: false,
-		slug: 'sdk/get-timeline-layer-move',
-	},
-	{
 		id: 'sdk/get-editor-sequence-node-path-info',
 		title: 'getEditorSequenceNodePathInfo()',
 		relativePath: 'docs/sdk/get-editor-sequence-node-path-info.mdx',
@@ -8379,6 +8370,15 @@ export const articles = [
 		crumb: '@remotion/sdk',
 		noAi: false,
 		slug: 'sdk/get-editor-sequence-timing-limits',
+	},
+	{
+		id: 'sdk/get-timeline-layer-move',
+		title: 'getTimelineLayerMove()',
+		relativePath: 'docs/sdk/get-timeline-layer-move.mdx',
+		compId: 'articles-docs-sdk-get-timeline-layer-move',
+		crumb: '@remotion/sdk',
+		noAi: false,
+		slug: 'sdk/get-timeline-layer-move',
 	},
 	{
 		id: 'sdk/index',
