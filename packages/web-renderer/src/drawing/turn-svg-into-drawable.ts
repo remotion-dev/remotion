@@ -738,7 +738,10 @@ export const turnSvgIntoDrawable = (
 		referencedTemplates.size > 0 &&
 		styles.length > 0 &&
 		Boolean(visibility?.has(svg));
+	// The composer already painted the resolved gradient. Strip it only on the clone.
+	const paintedBackground = visibility?.paintedSvgBackgrounds.has(svg);
 	const authoredElements =
+		paintedBackground ||
 		textElements.length > 0 ||
 		visibilityOverrides.size > 0 ||
 		visibilityVariables.size > 0 ||
@@ -873,8 +876,6 @@ export const turnSvgIntoDrawable = (
 	const properties = Array.from(visibilityVariables, (name) =>
 		registrations.get(name),
 	).filter(Boolean);
-	// The composer already painted the resolved gradient. Strip it only on the clone.
-	const paintedBackground = visibility?.paintedSvgBackgrounds.has(svg);
 	const svgForSerialization =
 		!paintedBackground &&
 		properties.length === 0 &&

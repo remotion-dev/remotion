@@ -222,7 +222,11 @@ export const getElementsNeedingIsolation = ({
 				const computed = getComputedStyle(child);
 				visibility.set(child, computed.visibility);
 				// Layout overrides can also activate svg[style] > foreignObject rules.
-				if (child.parentNode === element && style.visibility !== 'visible') {
+				if (
+					child.parentNode === element &&
+					(style.visibility !== 'visible' ||
+						style.backgroundImage.includes('gradient('))
+				) {
 					visibility.backgrounds.set(
 						child,
 						computed.backgroundColor !== 'rgba(0, 0, 0, 0)' ||

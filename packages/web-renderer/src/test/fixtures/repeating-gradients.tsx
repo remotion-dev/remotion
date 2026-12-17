@@ -2,6 +2,40 @@ import {AbsoluteFill, useCurrentFrame} from 'remotion';
 
 const Component = () => {
 	const frame = useCurrentFrame();
+	if (frame === 6) {
+		const backgroundImage =
+			'repeating-linear-gradient(90deg,red 0 20px,blue 20px 40px)';
+		return (
+			<AbsoluteFill style={{backgroundColor: 'white', flexDirection: 'row'}}>
+				<svg width={180} height={240} style={{backgroundImage}}>
+					<rect width={180} height={240} fill="black" />
+					<foreignObject
+						x={20}
+						y={20}
+						width={140}
+						height={200}
+						style={{background: 'inherit'}}
+					>
+						<div
+							style={{background: 'inherit', width: '100%', height: '100%'}}
+						/>
+					</foreignObject>
+				</svg>
+				<svg width={180} height={240} style={{backgroundImage}}>
+					<style>{'svg[style*="repeating-"] .marker {fill: lime}'}</style>
+					<rect
+						className="marker"
+						x={20}
+						y={20}
+						width={140}
+						height={200}
+						fill="black"
+					/>
+				</svg>
+			</AbsoluteFill>
+		);
+	}
+
 	if (frame === 5) {
 		return (
 			<AbsoluteFill
@@ -117,5 +151,5 @@ export const repeatingGradients = {
 	width: 360,
 	height: 240,
 	fps: 30,
-	durationInFrames: 6,
+	durationInFrames: 7,
 } as const;
