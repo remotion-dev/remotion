@@ -1,8 +1,10 @@
 import {expect, test} from 'vitest';
 import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
+import {overflowClip} from './fixtures/overflow-clip';
 import {overflowHidden} from './fixtures/overflow-hidden';
 import {overflowHidden3dTransform} from './fixtures/overflow-hidden-3d-transform';
+import {captureNativeReference, compareNativePixels} from './native-reference';
 import {testImage} from './utils';
 
 test('Should render overflow: hidden correctly', async () => {
@@ -44,3 +46,31 @@ test('Should render overflow: hidden correctly with 3D transform', async () => {
 	expect([10000, 11236]).toContain(internalState.getDrawn3dPixels());
 	expect(internalState.getPrecomposedTiles()).toBe(1);
 });
+
+test.for(
+	Array.from({length: overflowClip.durationInFrames}, (_, frame) => frame),
+)(
+	'clips overflow to the specified axes and box at frame %i',
+	async (frame, t) => {
+		if (t.task.file.projectName !== 'chromium') {
+			t.skip();
+			return;
+		}
+
+		const reference = await captureNativeReference(overflowClip, frame, {
+			omitBackground: false,
+		});
+		const actual = await (
+			await renderStillOnWeb({
+				composition: overflowClip,
+				frame,
+				licenseKey: 'free-license',
+				inputProps: {},
+				allowHtmlInCanvas: false,
+			})
+		).blob({format: 'png'});
+		expect(
+			(await compareNativePixels(reference, actual)).mismatchedPixels,
+		).toBe(0);
+	},
+);
