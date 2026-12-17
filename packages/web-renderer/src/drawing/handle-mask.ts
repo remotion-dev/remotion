@@ -1,6 +1,6 @@
 import {getBiggestBoundingClientRect} from '../get-biggest-bounding-client-rect';
 import type {InternalState} from '../internal-state';
-import {getBackgroundImageRect} from './background-image-rect';
+import {getBackgroundImageRect, splitAtTopLevel} from './background-image-rect';
 import {createCssMask} from './css-mask';
 import type {MaskImageInfo} from './mask-image';
 import {isWebKit} from './opacity';
@@ -11,6 +11,36 @@ export const getPrecomposeRectForMask = (element: HTMLElement | SVGElement) => {
 	const boundingRect = getBiggestBoundingClientRect(element, 'subtree');
 
 	return boundingRect;
+};
+
+// WebKit samples repeated gradients on its accelerated surface. Keep the
+// software surface for untiled gradients and groups with scaled images.
+const isTiledGradient = (
+	info: Extract<MaskImageInfo, {type: 'layers'}>,
+	maskRect: DOMRect,
+) => {
+	const {style} = info;
+	if (
+		splitAtTopLevel(style.maskOrigin, ',')[0] !== 'border-box' ||
+		splitAtTopLevel(style.maskMode, ',')[0] === 'luminance' ||
+		style.maskSize.includes('(')
+	)
+		return false;
+
+	const repeat = splitAtTopLevel(style.maskRepeat, ',')[0];
+	const {width, height} = getBackgroundImageRect({
+		backgroundSize: style.maskSize,
+		backgroundPosition: '0px 0px',
+		positioningArea: maskRect,
+		intrinsicSize: null,
+	});
+	const both = repeat === 'repeat' || repeat === 'repeat repeat';
+	return (
+		((both || repeat === 'repeat-x' || repeat === 'repeat no-repeat') &&
+			width < maskRect.width) ||
+		((both || repeat === 'repeat-y' || repeat === 'no-repeat repeat') &&
+			height < maskRect.height)
+	);
 };
 
 export const handleMask = async ({
@@ -38,20 +68,26 @@ export const handleMask = async ({
 			scale,
 			internalState,
 		});
+		const singleGradient =
+			maskImageInfo.layers.length === 1 &&
+			maskImageInfo.layers[0]?.type === 'gradient';
 		const mask = new OffscreenCanvas(
 			tempContext.canvas.width,
 			tempContext.canvas.height,
 		).getContext('2d', {
 			// WebKit needs a software surface for scaled image samples.
-			// Chromium readback rounds inner clip edges, luminance values and fractional gaps.
-			willReadFrequently:
-				isWebKit(navigator.userAgent) ||
-				(maskImageInfo.style.borderRadius === '0px' &&
+			// Chromium readback rounds gradient samples, inner clip edges, luminance values and fractional gaps.
+			willReadFrequently: isWebKit(navigator.userAgent)
+				? !singleGradient || !isTiledGradient(maskImageInfo, maskRect)
+				: !(
+						singleGradient && /Chrome\/|Chromium\//.test(navigator.userAgent)
+					) &&
+					maskImageInfo.style.borderRadius === '0px' &&
 					!maskImageInfo.layers.some(
 						(layer) =>
 							layer?.type === 'luminance-url' ||
 							(layer?.type === 'url' && layer.maskRepeat.includes('space')),
-					)),
+					),
 		});
 		if (!mask) throw new Error('Could not create mask group context');
 		try {

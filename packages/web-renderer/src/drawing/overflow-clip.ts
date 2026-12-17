@@ -121,7 +121,7 @@ export const parseOverflowClipMargin = (
 const hasEscapingChild = (
 	node: Element,
 	positioned: boolean,
-	branches?: Map<Node, 'mixed' | 'outside'>,
+	branches: Map<Node, 'mixed' | 'outside'> | null,
 ): boolean => {
 	let escapes = false;
 	for (const child of node.children) {
@@ -159,7 +159,7 @@ const hasEscapingChild = (
 export const clipsSubtree = (
 	element: Element,
 	style: CSSStyleDeclaration,
-	branches?: Map<Node, 'mixed' | 'outside'>,
+	branches: Map<Node, 'mixed' | 'outside'> | null,
 ) =>
 	element instanceof HTMLElement &&
 	canApplyOverflowClip(element, style, 'clip') &&

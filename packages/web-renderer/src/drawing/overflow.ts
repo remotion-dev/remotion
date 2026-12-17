@@ -111,8 +111,8 @@ export const setOverflow = ({
 		return applyOverflow(options);
 	if (!branches.size) return () => {};
 
-	// Clip only the first fully contained branch below each mixed ancestor.
 	const transform = ctx.getTransform();
+	let active = false;
 	const clip = (
 		context: OffscreenCanvasRenderingContext2D,
 		node: Node,
@@ -120,16 +120,22 @@ export const setOverflow = ({
 	) => {
 		if (
 			context !== ctx ||
-			!node.parentNode ||
-			branches.get(node.parentNode) !== 'mixed' ||
+			active ||
 			(scope === 'box' ? branches.get(node) !== 'mixed' : branches.has(node))
 		)
 			return null;
+		// A positioned descendant can paint after its wrapper's clip was
+		// restored. Reapply it unless the descendant belongs to an escaping branch.
+		let ancestor = node.parentNode;
+		while (ancestor && !branches.has(ancestor)) ancestor = ancestor.parentNode;
+		if (!ancestor || branches.get(ancestor) !== 'mixed') return null;
 		const previous = ctx.getTransform();
 		ctx.setTransform(transform);
 		const restore = applyOverflow(options);
+		active = true;
 		ctx.setTransform(previous);
 		return () => {
+			active = false;
 			restore();
 			ctx.setTransform(previous);
 		};

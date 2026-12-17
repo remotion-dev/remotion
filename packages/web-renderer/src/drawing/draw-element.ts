@@ -160,6 +160,8 @@ export const drawElement = async ({
 	const paintedRoundedFill =
 		!hidden &&
 		computedStyle.borderRadius !== '0px' &&
+		// Measurement spans draw glyphs in the box pass that this replaces.
+		(!element.hasChildNodes() || drawContent !== null) &&
 		(await drawRoundedFill({
 			ctx: context,
 			element,

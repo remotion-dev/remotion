@@ -111,6 +111,7 @@ const measureInkPlane = (root: Element, element: Element) => {
 	using _rootTransform =
 		hasAnyTransformCssValue(style) || style.translate !== 'none'
 			? calculateTransforms({
+					textMeasurement: null,
 					element: root,
 					rootElement: root,
 					transformStyleCache: new WeakMap(),
@@ -118,6 +119,7 @@ const measureInkPlane = (root: Element, element: Element) => {
 				})
 			: null;
 	using measurement = calculateTransforms({
+		textMeasurement: null,
 		element,
 		rootElement: root,
 		transformStyleCache: new WeakMap(),
@@ -243,7 +245,8 @@ export const getBiggestBoundingClientRect = (
 	let mostTop = Infinity;
 	let mostRight = -Infinity;
 	let mostBottom = -Infinity;
-	let limit: {axis: 'x' | 'y'; start: number; end: number} | null = null;
+	let xClipAncestor: Element | null = null;
+	let yClipAncestor: Element | null = null;
 
 	while (true) {
 		const computedStyle = getComputedStyle(treeWalker.currentNode as Element);
@@ -267,7 +270,7 @@ export const getBiggestBoundingClientRect = (
 		// clip still allows descendants to extend in the other direction.
 		const clipped =
 			computedStyle.overflow === 'clip' &&
-			clipsSubtree(currentElement, computedStyle);
+			clipsSubtree(currentElement, computedStyle, null);
 		if (clipped) {
 			const {margin} = parseOverflowClipMargin(computedStyle, 'clip');
 			if (margin) {
@@ -466,45 +469,61 @@ export const getBiggestBoundingClientRect = (
 			}
 		}
 
-		mostLeft = Math.min(
-			mostLeft,
-			rect.left - outline.left - shadowLeft - filterOutsets.left,
-		);
-		mostTop = Math.min(
-			mostTop,
-			rect.top - outline.top - shadowTop - textOverflow.top - filterOutsets.top,
-		);
-		mostRight = Math.max(
-			mostRight,
-			rect.right + outline.right + shadowRight + filterOutsets.right,
-		);
-		mostBottom = Math.max(
-			mostBottom,
-			rect.bottom +
-				outline.bottom +
-				shadowBottom +
-				textOverflow.bottom +
-				filterOutsets.bottom,
-		);
+		// The clipping box already includes its own ink. Descendants can only
+		// extend the bounds along the visible axis until we leave that subtree.
+		if (xClipAncestor && !xClipAncestor.contains(currentElement))
+			xClipAncestor = null;
+		if (yClipAncestor && !yClipAncestor.contains(currentElement))
+			yClipAncestor = null;
+		if (!xClipAncestor) {
+			mostLeft = Math.min(
+				mostLeft,
+				rect.left - outline.left - shadowLeft - filterOutsets.left,
+			);
+			mostRight = Math.max(
+				mostRight,
+				rect.right + outline.right + shadowRight + filterOutsets.right,
+			);
+		}
+
+		if (!yClipAncestor) {
+			mostTop = Math.min(
+				mostTop,
+				rect.top -
+					outline.top -
+					shadowTop -
+					textOverflow.top -
+					filterOutsets.top,
+			);
+			mostBottom = Math.max(
+				mostBottom,
+				rect.bottom +
+					outline.bottom +
+					shadowBottom +
+					textOverflow.bottom +
+					filterOutsets.bottom,
+			);
+		}
 
 		if (scope === 'root') break;
 
-		// Keep the root's own ink (including outlines and shadows) on the clipped
-		// axis. Descendants may still extend the capture along the visible axis.
+		const clipsX = computedStyle.overflowX === 'clip';
+		const clipsY = computedStyle.overflowY === 'clip';
 		if (
-			currentElement === element &&
-			(computedStyle.overflowX === 'clip') !==
-				(computedStyle.overflowY === 'clip') &&
-			clipsSubtree(element, computedStyle) &&
-			!hasTransformedAncestorOrSelf(element)
+			clipsX !== clipsY &&
+			!(clipsX ? xClipAncestor : yClipAncestor) &&
+			clipsSubtree(currentElement, computedStyle, null) &&
+			!hasTransformedAncestorOrSelf(currentElement)
 		) {
-			limit =
-				computedStyle.overflowX === 'clip'
-					? {axis: 'x', start: mostLeft, end: mostRight}
-					: {axis: 'y', start: mostTop, end: mostBottom};
+			if (clipsX) xClipAncestor = currentElement;
+			else yClipAncestor = currentElement;
 		}
 
-		if (clipped || computedStyle.overflow === 'hidden') {
+		if (
+			(xClipAncestor && yClipAncestor) ||
+			clipped ||
+			computedStyle.overflow === 'hidden'
+		) {
 			if (!skipToNextNonDescendant(treeWalker)) {
 				break;
 			}
@@ -515,14 +534,6 @@ export const getBiggestBoundingClientRect = (
 		if (!treeWalker.nextNode()) {
 			break;
 		}
-	}
-
-	if (limit?.axis === 'x') {
-		mostLeft = limit.start;
-		mostRight = limit.end;
-	} else if (limit?.axis === 'y') {
-		mostTop = limit.start;
-		mostBottom = limit.end;
 	}
 
 	return new DOMRect(
