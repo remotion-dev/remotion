@@ -886,6 +886,7 @@ export const calculateTransforms = ({
 		parent = parent.parentElement;
 	}
 
+	let translatedTextPath = false;
 	if (pathMeasurements) {
 		// An important pending shorthand can outrank the animation. Its
 		// rotation would contaminate every descendant's measured tangent.
@@ -897,6 +898,30 @@ export const calculateTransforms = ({
 		for (const measurement of pathMeasurements) {
 			if (keepPaths) enableMotionPath(measurement);
 			else measureMotionPath(measurement);
+		}
+
+		// A resolved translation can use the same layout baseline as ordinary
+		// translated text. Leave rotated and unresolved path chains alone.
+		translatedTextPath =
+			!keepPaths &&
+			Boolean(textMeasurement) &&
+			transforms.every((t) => getTranslation(t.matrices) !== null) &&
+			pathMeasurements.every((t) => getTranslation([t.matrix]) !== null);
+		if (
+			translatedTextPath &&
+			textMeasurement?.onlyBackgroundClipText &&
+			/Chrome\/|Chromium\//.test(
+				element.ownerDocument.defaultView?.navigator.userAgent ?? '',
+			)
+		) {
+			// Chrome clips the ancestor gradient to the original glyph positions.
+			// Only the foreground follows the descendant's motion path.
+			for (const {element: target, matrix} of pathMeasurements) {
+				if (target !== rootElement) {
+					matrix.e = 0;
+					matrix.f = 0;
+				}
+			}
 		}
 	}
 
@@ -917,7 +942,7 @@ export const calculateTransforms = ({
 			(upscaled === true && !hasCssTransform) ||
 			(hasCssTransform &&
 				transforms.every((t) => getTranslation(t.matrices) !== null))) &&
-		!hasMotionPath &&
+		(!hasMotionPath || translatedTextPath) &&
 		/Chrome\/|Chromium\//.test(
 			element.ownerDocument.defaultView?.navigator.userAgent ?? '',
 		) &&
@@ -984,12 +1009,11 @@ export const calculateTransforms = ({
 	return {
 		dimensions,
 		canSnapText,
-		getMaskAncestorY: () => {
+		getTextAncestorY: () => {
+			if (!transforms.some((t) => t.element !== element && t.translate))
+				return 0;
 			const ancestors = transforms.filter((t) => t.element !== element);
-			if (
-				!ancestors.some((t) => t.translate) ||
-				!ancestors.every((t) => getTranslation(t.matrices) !== null)
-			)
+			if (!ancestors.every((t) => getTranslation(t.matrices) !== null))
 				return 0;
 			const measurement: TextMeasurement = {
 				layerTop: 0,

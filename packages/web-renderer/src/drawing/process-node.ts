@@ -192,12 +192,12 @@ export const processNode = async ({
 	});
 
 	if (
-		textMeasurement?.onlyBackgroundClipText &&
-		internalState.maskAncestorY &&
-		!textMeasurement.disableTextSnap
+		textMeasurement &&
+		internalState.textAncestorY &&
+		transforms.canSnapText()
 	) {
 		textMeasurement.layerTop =
-			(textMeasurement.layerTop ?? 0) + internalState.maskAncestorY;
+			(textMeasurement.layerTop ?? 0) + internalState.textAncestorY;
 	}
 
 	const {opacity, computedStyle, totalMatrix, dimensions, precompositing} =
@@ -573,12 +573,18 @@ export const processNode = async ({
 			pixelHeight: layerPixelHeight,
 		} = layer;
 
+		const inheritedY = transforms.getTextAncestorY();
 		const tempContext = await createLayer({
 			transparent: true,
 			cutout: layerRect,
 			element,
 			logLevel,
-			internalState,
+			internalState: inheritedY
+				? {
+						...internalState,
+						textAncestorY: internalState.textAncestorY + inheritedY,
+					}
+				: internalState,
 			scale: layerScale,
 			onlyBackgroundClipText: false,
 			waitForPageResponsiveness,
@@ -723,7 +729,8 @@ export const processNode = async ({
 				/Chrome\/|Chromium\//.test(userAgent) &&
 				(scale === 1 ||
 					(scale > 1 &&
-						computedStyle.backgroundClip.includes('text') &&
+						(computedStyle.backgroundClip.includes('text') ||
+							inheritedY !== 0) &&
 						totalMatrix.isIdentity)) &&
 				destinationRect.width * scale === drawable.width &&
 				destinationRect.height * scale === drawable.height &&
@@ -851,7 +858,8 @@ export const processNode = async ({
 					...internalState,
 					disableTextSnap:
 						internalState.disableTextSnap || !transforms.canSnapText(scale > 1),
-					maskAncestorY: transforms.getMaskAncestorY(),
+					textAncestorY:
+						internalState.textAncestorY + transforms.getTextAncestorY(),
 				}
 			: internalState,
 		scale,

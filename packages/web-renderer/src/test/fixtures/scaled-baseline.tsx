@@ -12,7 +12,11 @@ const Component = () => {
 			<AbsoluteFill
 				style={{
 					translate:
-						frame === 12 ? '0 0.4px' : frame === 13 ? '0 -0.4px' : undefined,
+						frame === 12 || frame >= 15
+							? '0 0.4px'
+							: frame === 13
+								? '0 -0.4px'
+								: undefined,
 				}}
 			>
 				{Array.from({length: 16}, (_, i) => (
@@ -27,7 +31,7 @@ const Component = () => {
 								(frame >= 12 ? 0.125 : 0),
 							width: 140,
 							height: 60,
-							opacity: frame === 14 ? 0.5 : undefined,
+							opacity: frame === 14 || frame === 15 ? 0.5 : undefined,
 							display: 'flex',
 							alignItems: 'center',
 							font: 'bold ' + [16, 22, 31, 36][Math.floor(i / 4)] + 'px Arial',
@@ -54,7 +58,7 @@ const Component = () => {
 								undefined,
 								'translate(0px)',
 							][frame],
-							...(frame > 0
+							...(frame > 0 && frame !== 15
 								? {
 										backgroundImage:
 											frame === 1 || frame >= 5
@@ -71,7 +75,19 @@ const Component = () => {
 								: {color: 'red'}),
 						}}
 					>
-						HELLO
+						{frame === 16 ? (
+							<span
+								style={{
+									offsetPath: 'path("M 0 30 L 100 30")',
+									offsetAnchor: 'left center',
+									offsetRotate: '0deg',
+								}}
+							>
+								HELLO
+							</span>
+						) : (
+							'HELLO'
+						)}
 					</div>
 				))}
 			</AbsoluteFill>
@@ -84,6 +100,6 @@ export const scaledBaseline = {
 	height: 240,
 	id: 'scaled-baseline',
 	fps: 30,
-	durationInFrames: 15,
+	durationInFrames: 17,
 	component: Component,
 } as const;

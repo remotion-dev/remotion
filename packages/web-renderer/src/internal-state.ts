@@ -47,7 +47,7 @@ export const makeInternalState = ({
 	});
 
 	return {
-		maskAncestorY: 0,
+		textAncestorY: 0,
 		disableTextSnap: null as boolean | null,
 		overflowClips: new Set<
 			(

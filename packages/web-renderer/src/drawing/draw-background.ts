@@ -136,7 +136,7 @@ export const drawBackground = async ({
 			(Number.isInteger(scale) &&
 			!internalState.disableTextSnap &&
 			!translateY &&
-			!internalState.maskAncestorY
+			!internalState.textAncestorY
 				? boundingRect.top
 				: offsetTop) + parentOffsetTop,
 			boundingRect.width,
