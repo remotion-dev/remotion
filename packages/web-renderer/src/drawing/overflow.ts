@@ -1,3 +1,4 @@
+import type {InternalState} from '../internal-state';
 import type {BorderRadiusCorners} from './border-radius';
 import {getOutsetRadius, setBorderRadius} from './border-radius';
 import {getPaddingBox} from './get-padding-box';
@@ -19,27 +20,22 @@ const extent = (
 	};
 };
 
-export const setOverflow = ({
+const applyOverflow = ({
 	ctx,
 	rect,
 	borderRadius,
-	element,
 	computedStyle,
 	backgroundClip,
 }: {
 	ctx: OffscreenCanvasRenderingContext2D;
 	rect: DOMRect;
 	borderRadius: BorderRadiusCorners;
-	element: HTMLElement | SVGElement;
 	computedStyle: CSSStyleDeclaration;
 	backgroundClip: string;
 }) => {
 	if (computedStyle.overflow !== 'hidden') {
 		const clipX = computedStyle.overflowX === 'clip';
 		const clipY = computedStyle.overflowY === 'clip';
-		if ((!clipX && !clipY) || !clipsSubtree(element, computedStyle))
-			return () => {};
-
 		// Chromium applies the clip margin and corner radii only when
 		// both axes clip. A single clipped axis ends at the padding edge.
 		if (clipX && clipY) {
@@ -95,4 +91,48 @@ export const setOverflow = ({
 		computedStyle,
 		backgroundClip,
 	});
+};
+
+export const setOverflow = ({
+	overflowClips,
+	element,
+	...options
+}: Parameters<typeof applyOverflow>[0] & {
+	element: HTMLElement | SVGElement;
+	overflowClips: InternalState['overflowClips'];
+}) => {
+	const {ctx, computedStyle} = options;
+	if (computedStyle.overflow === 'hidden') return applyOverflow(options);
+	if (computedStyle.overflowX !== 'clip' && computedStyle.overflowY !== 'clip')
+		return () => {};
+
+	const branches = new Map<Node, 'mixed' | 'outside'>();
+	if (clipsSubtree(element, computedStyle, branches))
+		return applyOverflow(options);
+	if (!branches.size) return () => {};
+
+	// Clip only the first fully contained branch below each mixed ancestor.
+	const transform = ctx.getTransform();
+	const clip = (context: OffscreenCanvasRenderingContext2D, node: Node) => {
+		if (
+			context !== ctx ||
+			!node.parentNode ||
+			branches.get(node.parentNode) !== 'mixed' ||
+			branches.has(node)
+		)
+			return null;
+		const previous = ctx.getTransform();
+		ctx.setTransform(transform);
+		const restore = applyOverflow(options);
+		ctx.setTransform(previous);
+		return () => {
+			restore();
+			ctx.setTransform(previous);
+		};
+	};
+
+	overflowClips.add(clip);
+	return () => {
+		overflowClips.delete(clip);
+	};
 };

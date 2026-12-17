@@ -2,6 +2,53 @@ import {AbsoluteFill, useCurrentFrame} from 'remotion';
 
 const OverflowClip: React.FC = () => {
 	const frame = useCurrentFrame();
+	if (frame >= 19) {
+		const outside = (
+			<div
+				style={{
+					position: frame % 2 ? 'absolute' : 'fixed',
+					left: 10,
+					top: 5,
+					width: 30,
+					height: 30,
+				}}
+			>
+				<div style={{width: 30, height: 30, backgroundColor: 'red'}} />
+			</div>
+		);
+		return (
+			<AbsoluteFill style={{backgroundColor: 'white'}}>
+				<div
+					style={{
+						marginLeft: 80,
+						marginTop: 30,
+						width: 120,
+						height: 90,
+						overflowX: frame === 21 ? 'visible' : 'clip',
+						overflowY: frame === 22 ? 'visible' : 'clip',
+						overflowClipMargin: frame === 20 ? '8px' : undefined,
+					}}
+				>
+					{frame === 19 ? outside : null}
+					<div style={{display: frame === 21 ? 'contents' : 'block'}}>
+						<div
+							style={{
+								position: 'relative',
+								left: -20,
+								top: -20,
+								width: 160,
+								height: 130,
+								backgroundColor: 'orange',
+								opacity: frame === 22 ? 0.5 : 1,
+							}}
+						/>
+						{frame !== 19 ? outside : null}
+					</div>
+				</div>
+			</AbsoluteFill>
+		);
+	}
+
 	if (frame >= 17) {
 		return (
 			<AbsoluteFill style={{backgroundColor: 'white'}}>
@@ -132,6 +179,6 @@ export const overflowClip = {
 	id: 'overflow-clip',
 	width: 320,
 	height: 180,
-	durationInFrames: 19,
+	durationInFrames: 23,
 	fps: 30,
 } as const;

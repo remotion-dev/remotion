@@ -118,41 +118,53 @@ export const parseOverflowClipMargin = (
 
 // A canvas clip affects the entire subtree. Do not clip an out-of-flow
 // descendant whose containing block lies outside the clipping element.
-const hasEscapingChild = (node: Element, positioned: boolean): boolean => {
+const hasEscapingChild = (
+	node: Element,
+	positioned: boolean,
+	branches?: Map<Node, 'mixed' | 'outside'>,
+): boolean => {
+	let escapes = false;
 	for (const child of node.children) {
 		const style = getComputedStyle(child);
 		if (style.display === 'none') continue;
-		if (style.display !== 'contents') {
+		const box = style.display !== 'contents';
+		if (
+			box &&
+			(style.position === 'fixed' ||
+				(!positioned && style.position === 'absolute'))
+		) {
+			branches?.set(child, 'outside');
+			escapes = true;
+		} else if (
+			child.childElementCount &&
+			(!box || !establishesFixedContainingBlock(child, style))
+		) {
 			if (
-				style.position === 'fixed' ||
-				(!positioned && style.position === 'absolute')
+				hasEscapingChild(
+					child,
+					positioned || (box && style.position !== 'static'),
+					branches,
+				)
 			)
-				return true;
-			if (
-				!child.childElementCount ||
-				establishesFixedContainingBlock(child, style)
-			)
-				continue;
+				escapes = true;
 		}
 
-		if (
-			hasEscapingChild(
-				child,
-				positioned ||
-					(style.display !== 'contents' && style.position !== 'static'),
-			)
-		)
-			return true;
+		if (escapes && !branches) return true;
 	}
 
-	return false;
+	if (escapes) branches?.set(node, 'mixed');
+	return escapes;
 };
 
-export const clipsSubtree = (element: Element, style: CSSStyleDeclaration) =>
+export const clipsSubtree = (
+	element: Element,
+	style: CSSStyleDeclaration,
+	branches?: Map<Node, 'mixed' | 'outside'>,
+) =>
 	element instanceof HTMLElement &&
 	canApplyOverflowClip(element, style, 'clip') &&
 	(establishesFixedContainingBlock(element, style) ||
-		!hasEscapingChild(element, style.position !== 'static'));
+		!hasEscapingChild(element, style.position !== 'static', branches));
 
 export const hasClippedOverflow = (
 	element: Element,
