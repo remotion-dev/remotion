@@ -214,6 +214,17 @@ const getInkPadding = (
 	};
 };
 
+// A local axis need not line up with the capture axes under transforms.
+const hasTransformedAncestorOrSelf = (element: Element) => {
+	for (let node: Element | null = element; node; node = node.parentElement) {
+		const style = getComputedStyle(node);
+		if (hasAnyTransformCssValue(style) || style.perspective !== 'none')
+			return true;
+	}
+
+	return false;
+};
+
 export const getBiggestBoundingClientRect = (
 	element: HTMLElement | SVGElement,
 	scope: 'root' | 'subtree',
@@ -232,6 +243,7 @@ export const getBiggestBoundingClientRect = (
 	let mostTop = Infinity;
 	let mostRight = -Infinity;
 	let mostBottom = -Infinity;
+	let limit: {axis: 'x' | 'y'; start: number; end: number} | null = null;
 
 	while (true) {
 		const computedStyle = getComputedStyle(treeWalker.currentNode as Element);
@@ -477,6 +489,21 @@ export const getBiggestBoundingClientRect = (
 
 		if (scope === 'root') break;
 
+		// Keep the root's own ink (including outlines and shadows) on the clipped
+		// axis. Descendants may still extend the capture along the visible axis.
+		if (
+			currentElement === element &&
+			(computedStyle.overflowX === 'clip') !==
+				(computedStyle.overflowY === 'clip') &&
+			clipsSubtree(element, computedStyle) &&
+			!hasTransformedAncestorOrSelf(element)
+		) {
+			limit =
+				computedStyle.overflowX === 'clip'
+					? {axis: 'x', start: mostLeft, end: mostRight}
+					: {axis: 'y', start: mostTop, end: mostBottom};
+		}
+
 		if (clipped || computedStyle.overflow === 'hidden') {
 			if (!skipToNextNonDescendant(treeWalker)) {
 				break;
@@ -488,6 +515,14 @@ export const getBiggestBoundingClientRect = (
 		if (!treeWalker.nextNode()) {
 			break;
 		}
+	}
+
+	if (limit?.axis === 'x') {
+		mostLeft = limit.start;
+		mostRight = limit.end;
+	} else if (limit?.axis === 'y') {
+		mostTop = limit.start;
+		mostBottom = limit.end;
 	}
 
 	return new DOMRect(

@@ -102,3 +102,27 @@ test('bounds a clipped blur before allocating its canvas', (t) => {
 		expect([bounds.width, bounds.height]).toEqual([expected, expected]);
 	}
 });
+
+test.each(['x', 'y'])(
+	'bounds only the clipped %s axis before applying blur',
+	(axis) => {
+		const element = document.createElement('div');
+		element.style.cssText =
+			'position:absolute;width:100px;height:100px;outline:0;overflow-' +
+			axis +
+			':clip';
+		const child = document.createElement('div');
+		child.style.cssText = 'outline:0;width:180px;height:180px';
+		child.style[axis === 'x' ? 'width' : 'height'] = '100000px';
+		element.append(child);
+		document.body.append(element);
+		try {
+			const bounds = getPrecomposeRectForFilter({element, filter: 'blur(4px)'});
+			expect([bounds.width, bounds.height]).toEqual(
+				axis === 'x' ? [124, 204] : [204, 124],
+			);
+		} finally {
+			element.remove();
+		}
+	},
+);
