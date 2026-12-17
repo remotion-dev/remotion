@@ -94,9 +94,12 @@ export const drawRoundedFill = async ({
 		);
 	const color = style.backgroundColor;
 	const simple = !gradient && uniform && /^rgb\(\d+, \d+, \d+\)$/.test(color);
-	// Moving the same box should not require serializing CSS again.
+	// Keep the CSS paint origin for gradients to preserve edge rounding.
 	const layers = gradient
 		? {
+				position: 'absolute',
+				left: left + 'px',
+				top: top + 'px',
 				backgroundImage: style.backgroundImage,
 				backgroundSize: style.backgroundSize,
 				backgroundPosition: style.backgroundPosition,
@@ -129,10 +132,10 @@ export const drawRoundedFill = async ({
 				borderRadius: style.borderRadius,
 			});
 			box.style.setProperty('corner-shape', shape);
-			paint = `<foreignObject width="${width}" height="${height}">${new XMLSerializer().serializeToString(box)}</foreignObject>`;
+			paint = `<foreignObject overflow="visible" width="${width}" height="${height}">${new XMLSerializer().serializeToString(box)}</foreignObject>`;
 		}
 
-		const markup = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${width} ${height}">${paint}</svg>`;
+		const markup = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${gradient ? left : 0} ${gradient ? top : 0} ${width} ${height}">${paint}</svg>`;
 		image = new Image();
 		image.src = 'data:image/svg+xml,' + encodeURIComponent(markup);
 		try {
