@@ -211,7 +211,10 @@ import {
 	svgSamplerPixelated,
 	svgSamplerAuto,
 } from './fixtures/replaced-element-sampler-controls';
-import {rotatedCanvas} from './fixtures/rotated-canvas';
+import {
+	rotatedCanvas,
+	rotatingFullFrameCanvas,
+} from './fixtures/rotated-canvas';
 import {scaleFixture} from './fixtures/scale';
 import {scalePrecomposeFixture} from './fixtures/scale-precompose';
 import {scaledTranslatedSvg} from './fixtures/scaled-translated-svg';
@@ -412,6 +415,7 @@ export const Root: React.FC = () => {
 			<Composition {...pixelDensity} />
 			<Composition {...accumulatedTransforms} />
 			<Composition {...rotatedCanvas} />
+			<Composition {...rotatingFullFrameCanvas} />
 			<Composition {...multiLevelTransformOrigins} />
 			<Composition {...threeLevelTransformOrigins} />
 			<Composition {...pixelTransformOrigin} />
