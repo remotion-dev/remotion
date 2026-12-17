@@ -74,7 +74,7 @@
 		"oxfmt": "0.35.0",
 		"prettier": "catalog:",
 		"react-scan": "0.5.7",
-		"vite": "6.4.5"
+		"vite": "6.4.6"
 	},
 	"dependencies": {
 		"p-limit": "7.2.0",
