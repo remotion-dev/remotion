@@ -2,6 +2,7 @@ import {getBiggestBoundingClientRect} from '../get-biggest-bounding-client-rect'
 import {splitAtTopLevel} from './background-image-rect';
 import {getWiderRectAndExpand} from './clamp-rect-to-parent-bounds';
 import {parseFilterOutsets} from './filter-outsets';
+import {getLinearLayers} from './linear-layers';
 import {getSvgFilterGeometry, rebaseSvgFilter} from './svg-filter-geometry';
 import {needsCjkFilterGroup} from './text/cjk';
 
@@ -21,7 +22,10 @@ export const getPrecomposeRectForFilter = ({
 		element,
 		'subtree',
 		true,
-		needsCjkFilterGroup(element, filter),
+		// A stacked background also forces the entire subtree into this layer.
+		needsCjkFilterGroup(element, filter) ||
+			(element.childElementCount > 0 &&
+				getLinearLayers(getComputedStyle(element)) !== null),
 	);
 	const expansion = parseFilterOutsets(filter);
 	const bounds = element.getBoundingClientRect();
