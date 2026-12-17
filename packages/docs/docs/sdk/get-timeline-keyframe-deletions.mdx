@@ -1,0 +1,100 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-get-timeline-keyframe-deletions.png
+title: getTimelineKeyframeDeletions()
+crumb: '@remotion/sdk'
+---
+
+# getTimelineKeyframeDeletions()
+
+Returns the changes that delete keyframes, for example all selected ones when the Delete key is pressed. The keyframes can belong to different props, effects and layers.
+
+A prop that loses all of its keyframes keeps the value that it has at the playhead.
+
+:::warning
+
+_Experimental API_: This package is not stable. Its public API may change without a major version bump.
+
+:::
+
+```ts twoslash title="delete-selected-keyframes.ts"
+// @moduleResolution: bundler
+import {
+  getTimelineKeyframeDeletions,
+  type EditorController,
+  type EditorKeyframeChange,
+  type SequenceNodePathInfo,
+  type TimelineKeyframeProp,
+} from '@remotion/sdk';
+
+export const deleteSelectedKeyframes = ({
+  controller,
+  getKeyframeProp,
+  playhead,
+  persist,
+}: {
+  controller: EditorController;
+  // Your function: finds the prop that the keyframe belongs to
+  getKeyframeProp: (keyframe: {nodePathInfo: SequenceNodePathInfo; frame: number}) => TimelineKeyframeProp | null;
+  playhead: number;
+  // Your function: writes the changes into the source code
+  persist: (changes: readonly EditorKeyframeChange[]) => Promise<void>;
+}) => {
+  const {selectedItems} = controller.selection.getSnapshot();
+  const changes = getTimelineKeyframeDeletions({
+    keyframes: selectedItems.filter((item) => item.type === 'keyframe'),
+    getKeyframeProp,
+    playheadFrame: playhead,
+  });
+  if (changes.length === 0) {
+    return;
+  }
+
+  controller.selection.clear();
+  return persist(changes);
+};
+```
+
+[Editing keyframes](/docs/sdk/keyframes) shows how to write `getKeyframeProp()` and `persist()`.
+
+To delete the keyframe at the playhead with a button, use [`getEditorKeyframeToggle()`](/docs/sdk/get-editor-keyframe-toggle).
+
+## Parameters
+
+An object with the following properties:
+
+### keyframes
+
+The keyframes to delete, as objects with a `nodePathInfo` and the `frame` in composition frames. [Selectable items](/docs/sdk/selectable-items) with `type: 'keyframe'` have this shape.
+
+### getKeyframeProp
+
+Returns the prop that a keyframe belongs to as a [`TimelineKeyframeProp`](/docs/sdk/start-timeline-keyframe-drag#getkeyframeprop), or `null` to leave the keyframe out. It is called with every item of [`keyframes`](#keyframes).
+
+### playheadFrame
+
+The composition frame of the playhead.
+
+## Return value
+
+An array with one `EditorKeyframeChange` for every deleted keyframe. If a loop shows a keyframe more than once, it is deleted once.
+
+`operation` is `{type: 'remove', frame, valueWhenLastKeyframeDeleted}`:
+
+- `frame` is in the frame clock of the interpolation.
+- `valueWhenLastKeyframeDeleted` is the value of the prop at the playhead. It is only written if the last keyframe of the prop is deleted. If it is `null`, the value of the last deleted keyframe is kept.
+
+Write the changes into the source code as one undo step with [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes), or with [`updateEffectKeyframes()`](/docs/codemods/update-effect-keyframes) if `effectIndex` is not `null`.
+
+A change is also returned if the prop has no keyframe at this frame. The codemod then throws an error.
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs="" bun="" serverlessFunctions="" clientSideRendering={false} serverSideRendering player studio="" hideServers />
+
+## See also
+
+- [Editing keyframes](/docs/sdk/keyframes)
+- [`startTimelineKeyframeDrag()`](/docs/sdk/start-timeline-keyframe-drag)
+- [`getEditorKeyframeToggle()`](/docs/sdk/get-editor-keyframe-toggle)
+- [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes)
+- [`updateEffectKeyframes()`](/docs/codemods/update-effect-keyframes)

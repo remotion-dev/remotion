@@ -8399,6 +8399,15 @@ export const articles = [
 		slug: 'sdk/get-editor-sequence-timing-limits',
 	},
 	{
+		id: 'sdk/get-timeline-keyframe-deletions',
+		title: 'getTimelineKeyframeDeletions()',
+		relativePath: 'docs/sdk/get-timeline-keyframe-deletions.mdx',
+		compId: 'articles-docs-sdk-get-timeline-keyframe-deletions',
+		crumb: '@remotion/sdk',
+		noAi: false,
+		slug: 'sdk/get-timeline-keyframe-deletions',
+	},
+	{
 		id: 'sdk/get-timeline-layer-move',
 		title: 'getTimelineLayerMove()',
 		relativePath: 'docs/sdk/get-timeline-layer-move.mdx',
@@ -8577,6 +8586,15 @@ export const articles = [
 		crumb: 'SDK',
 		noAi: false,
 		slug: 'sdk/source-mapping',
+	},
+	{
+		id: 'sdk/start-timeline-keyframe-drag',
+		title: 'startTimelineKeyframeDrag()',
+		relativePath: 'docs/sdk/start-timeline-keyframe-drag.mdx',
+		compId: 'articles-docs-sdk-start-timeline-keyframe-drag',
+		crumb: '@remotion/sdk',
+		noAi: false,
+		slug: 'sdk/start-timeline-keyframe-drag',
 	},
 	{
 		id: 'sdk/start-editor-keyframe-drag',

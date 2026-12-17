@@ -78,11 +78,11 @@ If the value is cleared before the new code is mounted, the canvas shows the old
 
 ## What the SDK previews by itself
 
-| Gesture                                                                                     | Sets the value | Your application clears it                                      |
-| ------------------------------------------------------------------------------------------- | -------------- | --------------------------------------------------------------- |
-| Moving or nudging an element on the `<Canvas>`                                              | Yes            | After [`onChangeCommitted`](/docs/sdk/canvas#onchangecommitted) |
-| Dragging keyframes with [`startEditorKeyframeDrag()`](/docs/sdk/start-editor-keyframe-drag) | Yes            | After the change is saved                                       |
-| Everything else, such as an inspector field or a trim handle                                | No             | Yes                                                             |
+| Gesture                                                                                         | Sets the value | Your application clears it                                      |
+| ----------------------------------------------------------------------------------------------- | -------------- | --------------------------------------------------------------- |
+| Moving or nudging an element on the `<Canvas>`                                                  | Yes            | After [`onChangeCommitted`](/docs/sdk/canvas#onchangecommitted) |
+| Dragging keyframes with [`startTimelineKeyframeDrag()`](/docs/sdk/start-timeline-keyframe-drag) | Yes            | After the change is saved                                       |
+| Everything else, such as an inspector field or a trim handle                                    | No             | Yes                                                             |
 
 If a gesture ends without a change, the SDK clears the value itself.
 

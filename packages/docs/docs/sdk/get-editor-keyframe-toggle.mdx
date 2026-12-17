@@ -100,6 +100,10 @@ The schema key of the prop in dot notation, for example `'style.opacity'`.
 
 How the prop is written in the source, as returned by [`getEditorPropStatuses()`](/docs/sdk/get-editor-prop-statuses).
 
+### optimisticValue?
+
+The value that you currently preview for the prop with [`controller.optimisticValues.set()`](/docs/sdk/create-editor-controller#set), or `null`. An added keyframe gets this value instead of the one in the source. Pass it if the button can be pressed while a new value is not saved yet.
+
 ### frame
 
 The composition frame at which the button acts, usually the playhead.
@@ -130,7 +134,7 @@ The composition frame of the closest keyframe after `frame`, rounded to a whole 
 
 ### change
 
-An `EditorKeyframeChange`, or `null` when neither adding nor removing is possible, including outside the visible ranges of a callback. When `hasKeyframe` is `true`, its `operation` is `{type: 'remove', frame, valueWhenLastKeyframeDeleted: null}`; otherwise `{type: 'add', frame, value}` with the value the prop has at the frame: the interpolated value of a keyframed prop, the code value of a static prop, or the schema default. Font weights are normalized to numbers so they can be interpolated.
+An `EditorKeyframeChange`, or `null` when neither adding nor removing is possible, including outside the visible ranges of a callback. When `hasKeyframe` is `true`, its `operation` is `{type: 'remove', frame, valueWhenLastKeyframeDeleted: null}`; otherwise `{type: 'add', frame, value}` with the value the prop has at the frame: the [previewed value](#optimisticvalue), the interpolated value of a keyframed prop, the code value of a static prop, or the schema default. Font weights are normalized to numbers so they can be interpolated.
 
 `frame` in the operation is in the frame clock of the interpolation. An `EditorKeyframeChange` carries `nodePathInfo` to resolve the node, the `effectIndex`, the `key`, the `schema` and the `operation`, which matches the `updates` entries of the codemods. Persist the change with [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes), or with [`updateEffectKeyframes()`](/docs/codemods/update-effect-keyframes) if `effectIndex` is not `null`.
 
@@ -155,6 +159,7 @@ export const persist = ({nodePathInfo, effectIndex, key, operation, schema}: Edi
 ## See also
 
 - [`getEditorKeyframes()`](/docs/sdk/get-editor-keyframes)
+- [`getTimelineKeyframeDeletions()`](/docs/sdk/get-timeline-keyframe-deletions)
 - [`getEditorPropValueAtFrame()`](/docs/sdk/get-editor-prop-value-at-frame)
 - [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes)
 - [`updateEffectKeyframes()`](/docs/codemods/update-effect-keyframes)

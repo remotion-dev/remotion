@@ -13,7 +13,7 @@ _Experimental API_: The SDK packages are not stable. Their public API may change
 
 :::
 
-This page builds a row of draggable keyframe markers for each keyframed prop of a layer, and changes the easing between two keyframes.
+This page builds a row of keyframes for each keyframed prop. They can be selected, dragged and deleted. The last step changes the easing between two keyframes.
 
 ## Step 1: Read the keyframed props
 
@@ -24,9 +24,10 @@ This page builds a row of draggable keyframe markers for each keyframed prop of 
 ```ts twoslash title="get-keyframed-props.ts"
 // @moduleResolution: bundler
 import {getNodeProps, type CodemodProject} from '@remotion/codemods';
-import {getEditorPropStatuses, type EditorKeyframeDragTarget, type EditorLayer} from '@remotion/sdk';
+import {getEditorPropStatuses, type EditorLayer, type TimelineKeyframeProp} from '@remotion/sdk';
+import type {CanUpdateSequencePropStatus} from 'remotion';
 
-export type KeyframedProp = Omit<EditorKeyframeDragTarget, 'frame'>;
+export type KeyframedProp = TimelineKeyframeProp & {propStatus: CanUpdateSequencePropStatus};
 
 export const getKeyframedProps = (project: CodemodProject, track: EditorLayer): KeyframedProp[] => {
   const {nodePathInfo} = track;
@@ -98,89 +99,194 @@ export const commitKeyframeChanges = async (changes: readonly EditorKeyframeChan
 
 `videoConfig` lets the codemod find a keyframe that is written as an expression. It is the `videoConfigValues` that was passed to [`setSequenceNodePaths()`](/docs/sdk/create-editor-controller#setsequencenodepaths) and must be the same video config as in step 1.
 
-## Step 3: Show and drag the keyframes
+## Step 3: Identify the keyframes in the selection
+
+A keyframe is selected as an item with the frame in the composition and a `nodePathInfo` that is [specific to its prop](/docs/sdk/selectable-items#selecting-a-keyframe). These functions convert between the props of step 1 and the items:
+
+```ts twoslash title="keyframe-items.ts"
+// @moduleResolution: bundler
+// @filename: get-keyframed-props.ts
+import type {TimelineKeyframeProp} from '@remotion/sdk';
+import type {CanUpdateSequencePropStatus} from 'remotion';
+export type KeyframedProp = TimelineKeyframeProp & {propStatus: CanUpdateSequencePropStatus};
+// @filename: keyframe-items.ts
+// ---cut---
+import {getEditorSelectionItemKey, type EditorSelectionItem} from '@remotion/sdk';
+import type {KeyframedProp} from './get-keyframed-props';
+
+type KeyframeItem = Extract<EditorSelectionItem, {type: 'keyframe'}>;
+
+export const getKeyframeItem = ({nodePathInfo, key}: KeyframedProp, frame: number): KeyframeItem => ({
+  type: 'keyframe',
+  nodePathInfo: {...nodePathInfo, auxiliaryKeys: ['controls', key]},
+  frame,
+});
+
+export const findKeyframedProp = (props: readonly KeyframedProp[], {nodePathInfo, frame}: Pick<KeyframeItem, 'nodePathInfo' | 'frame'>) => {
+  const itemKey = getEditorSelectionItemKey({type: 'keyframe', nodePathInfo, frame});
+  return props.find((prop) => getEditorSelectionItemKey(getKeyframeItem(prop, frame)) === itemKey) ?? null;
+};
+```
+
+## Step 4: Show, select and drag the keyframes
 
 [`getEditorKeyframes()`](/docs/sdk/get-editor-keyframes) returns the keyframes of a prop in composition frames. They line up with the playhead even if the sequence starts later or has a `playbackRate`. If a callback restarts with each loop of a media element, its keyframes are returned once per loop. Moving one of them moves the keyframe in every loop.
 
-[`startEditorKeyframeDrag()`](/docs/sdk/start-editor-keyframe-drag) moves them with the pointer:
+[`startTimelineKeyframeDrag()`](/docs/sdk/start-timeline-keyframe-drag) selects a keyframe when it is pressed, and moves the selected keyframes with the pointer:
 
-```tsx twoslash title="KeyframeRow.tsx"
+```tsx twoslash title="KeyframeRows.tsx"
 // @moduleResolution: bundler
 // @filename: get-keyframed-props.ts
-import type {EditorKeyframeDragTarget} from '@remotion/sdk';
-export type KeyframedProp = Omit<EditorKeyframeDragTarget, 'frame'>;
+import type {TimelineKeyframeProp} from '@remotion/sdk';
+import type {CanUpdateSequencePropStatus} from 'remotion';
+export type KeyframedProp = TimelineKeyframeProp & {propStatus: CanUpdateSequencePropStatus};
 // @filename: commit-keyframe-changes.ts
 import type {EditorKeyframeChange} from '@remotion/sdk';
 export declare const commitKeyframeChanges: (changes: readonly EditorKeyframeChange[]) => Promise<void>;
-// @filename: KeyframeRow.tsx
+// @filename: keyframe-items.ts
+import type {EditorSelectionItem} from '@remotion/sdk';
+import type {KeyframedProp} from './get-keyframed-props';
+type KeyframeItem = Extract<EditorSelectionItem, {type: 'keyframe'}>;
+export declare const getKeyframeItem: (prop: KeyframedProp, frame: number) => KeyframeItem;
+export declare const findKeyframedProp: (props: readonly KeyframedProp[], item: Pick<KeyframeItem, 'nodePathInfo' | 'frame'>) => KeyframedProp | null;
+// @filename: KeyframeRows.tsx
 // ---cut---
-import {getEditorKeyframes, startEditorKeyframeDrag, type EditorController} from '@remotion/sdk';
+import {getEditorKeyframes, getEditorSelectionItemKey, startTimelineKeyframeDrag, useEditorSelection, type EditorController} from '@remotion/sdk';
 import React, {useState} from 'react';
 import {commitKeyframeChanges} from './commit-keyframe-changes';
 import type {KeyframedProp} from './get-keyframed-props';
+import {findKeyframedProp, getKeyframeItem} from './keyframe-items';
 
-export const KeyframeRow: React.FC<{
+export const KeyframeRows: React.FC<{
   controller: EditorController;
-  prop: KeyframedProp;
+  keyframedProps: readonly KeyframedProp[];
   pixelsPerFrame: number;
   durationInFrames: number;
-}> = ({controller, prop, pixelsPerFrame, durationInFrames}) => {
-  const [drag, setDrag] = useState({frame: 0, delta: 0});
-  const keyframes = getEditorKeyframes({track: prop.track, propStatus: prop.propStatus});
+}> = ({controller, keyframedProps, pixelsPerFrame, durationInFrames}) => {
+  const {selectedItems} = useEditorSelection(controller.selection);
+  const selectedKeys = new Set(selectedItems.map(getEditorSelectionItemKey));
+  const [draggedKeys, setDraggedKeys] = useState(new Set<string>());
+  const [delta, setDelta] = useState(0);
 
-  return (
-    <div style={{position: 'relative'}}>
-      {keyframes.map(({frame}) => (
-        <button
-          key={frame}
-          style={{
-            position: 'absolute',
-            left: (frame + (frame === drag.frame ? drag.delta : 0)) * pixelsPerFrame,
-          }}
-          onPointerDown={(event) => {
-            startEditorKeyframeDrag({
-              event,
-              captureTarget: event.currentTarget,
-              targets: [{...prop, frame}],
-              pixelsPerFrame,
-              durationInFrames,
-              optimisticValues: controller.optimisticValues,
-              onDragStart: null,
-              onDragMove: (delta) => setDrag({frame, delta}),
-              onDragEnd: ({changes}) => {
-                setDrag({frame: 0, delta: 0});
-                if (changes.length > 0) {
-                  commitKeyframeChanges(changes);
-                }
-              },
-            });
-          }}
-        >
-          ◆
-        </button>
-      ))}
+  const rows = keyframedProps.map((prop) => {
+    return getEditorKeyframes({track: prop.track, propStatus: prop.propStatus}).map(({frame}) => getKeyframeItem(prop, frame));
+  });
+
+  return rows.map((items, row) => (
+    <div key={row} style={{position: 'relative', height: 20}}>
+      {items.map((item) => {
+        const itemKey = getEditorSelectionItemKey(item);
+        return (
+          <button
+            key={item.frame}
+            type="button"
+            style={{
+              position: 'absolute',
+              left: (item.frame + (draggedKeys.has(itemKey) ? delta : 0)) * pixelsPerFrame,
+              color: selectedKeys.has(itemKey) ? 'blue' : 'black',
+              touchAction: 'none',
+            }}
+            onPointerDown={(event) => {
+              startTimelineKeyframeDrag({
+                event,
+                captureTarget: event.currentTarget,
+                item,
+                getSelectedItems: () => controller.selection.getSnapshot().selectedItems,
+                onSelect: ({mode}) => controller.selection.select({item, mode, allSelectableItems: rows.flat()}),
+                getKeyframeProp: (keyframe) => findKeyframedProp(keyframedProps, keyframe),
+                pixelsPerFrame,
+                durationInFrames,
+                optimisticValues: controller.optimisticValues,
+                onDragStart: (keyframes) => setDraggedKeys(new Set(keyframes.map(getEditorSelectionItemKey))),
+                onDragMove: setDelta,
+                onDragEnd: ({changes, selectedItems: movedSelection}) => {
+                  setDraggedKeys(new Set());
+                  setDelta(0);
+                  if (movedSelection !== null) {
+                    controller.selection.setSelectedItems(movedSelection);
+                  }
+
+                  if (changes.length > 0) {
+                    commitKeyframeChanges(changes);
+                  }
+                },
+              });
+            }}
+          >
+            ◆
+          </button>
+        );
+      })}
     </div>
-  );
+  ));
 };
 ```
 
 `pixelsPerFrame` is the width of the timeline in pixels divided by the `durationInFrames` of the composition.
 
-While the pointer moves, the canvas shows the moved keyframes through [`controller.optimisticValues`](/docs/sdk/create-editor-controller#optimisticvalues). The source is unchanged. When the pointer is released, `onDragEnd` receives one change per moved prop. `changes` is empty if nothing moved or the gesture was cancelled. The SDK has then already cleared the optimistic values.
+Pass the props of all layers as `keyframedProps`. The selected keyframes can then belong to different props and layers, and move together.
 
-Pass several `targets` to move them together. They can belong to different props and layers. A keyframe that is dropped onto another keyframe of the same prop replaces it.
+While the pointer moves, the canvas shows the moved keyframes through [`controller.optimisticValues`](/docs/sdk/create-editor-controller#optimisticvalues). The source is unchanged. When the pointer is released, `onDragEnd` receives one change per moved prop. Everything that was selected stays selected: `selectedItems` contains the keyframes and easings at their new frames.
 
-## Step 4: Change the easing between two keyframes
+`changes` is empty if nothing moved or the drag was cancelled, for example with Escape. The SDK then clears the optimistic values.
 
-[`getEditorKeyframeEasingSegments()`](/docs/sdk/get-editor-keyframe-easing-segments) returns the segments between adjacent keyframes, with `fromFrame` and `toFrame` in composition frames and the current `easing`. Draw them between the markers to make them selectable.
+## Step 5: Delete the selected keyframes
+
+[`getTimelineKeyframeDeletions()`](/docs/sdk/get-timeline-keyframe-deletions) returns the changes that delete the selected keyframes. Call this function when the Delete key is pressed:
+
+```ts twoslash title="delete-keyframes.ts"
+// @moduleResolution: bundler
+// @filename: get-keyframed-props.ts
+import type {TimelineKeyframeProp} from '@remotion/sdk';
+import type {CanUpdateSequencePropStatus} from 'remotion';
+export type KeyframedProp = TimelineKeyframeProp & {propStatus: CanUpdateSequencePropStatus};
+// @filename: commit-keyframe-changes.ts
+import type {EditorKeyframeChange} from '@remotion/sdk';
+export declare const commitKeyframeChanges: (changes: readonly EditorKeyframeChange[]) => Promise<void>;
+// @filename: keyframe-items.ts
+import type {EditorSelectionItem} from '@remotion/sdk';
+import type {KeyframedProp} from './get-keyframed-props';
+type KeyframeItem = Extract<EditorSelectionItem, {type: 'keyframe'}>;
+export declare const getKeyframeItem: (prop: KeyframedProp, frame: number) => KeyframeItem;
+export declare const findKeyframedProp: (props: readonly KeyframedProp[], item: Pick<KeyframeItem, 'nodePathInfo' | 'frame'>) => KeyframedProp | null;
+// @filename: delete-keyframes.ts
+// ---cut---
+import {getTimelineKeyframeDeletions, type EditorController} from '@remotion/sdk';
+import {commitKeyframeChanges} from './commit-keyframe-changes';
+import type {KeyframedProp} from './get-keyframed-props';
+import {findKeyframedProp} from './keyframe-items';
+
+export const deleteSelectedKeyframes = async (controller: EditorController, keyframedProps: readonly KeyframedProp[], playhead: number) => {
+  const changes = getTimelineKeyframeDeletions({
+    keyframes: controller.selection.getSnapshot().selectedItems.filter((item) => item.type === 'keyframe'),
+    getKeyframeProp: (keyframe) => findKeyframedProp(keyframedProps, keyframe),
+    playheadFrame: playhead,
+  });
+  if (changes.length === 0) {
+    return;
+  }
+
+  controller.selection.clear();
+  await commitKeyframeChanges(changes);
+};
+```
+
+A prop that loses all of its keyframes keeps the value that it has at the playhead.
+
+[`getEditorKeyframeToggle()`](/docs/sdk/get-editor-keyframe-toggle) returns the change for a button that adds or deletes a keyframe at the playhead.
+
+## Step 6: Change the easing between two keyframes
+
+[`getEditorKeyframeEasingSegments()`](/docs/sdk/get-editor-keyframe-easing-segments) returns the segments between adjacent keyframes, with `fromFrame` and `toFrame` in composition frames and the current `easing`. Draw them between the keyframes to make them selectable. Pass a pressed line as an item with `type: 'easing'` to [`startTimelineKeyframeDrag()`](/docs/sdk/start-timeline-keyframe-drag#what-a-press-does), which selects it and moves its two keyframes.
 
 [`getEditorKeyframeEasingChange()`](/docs/sdk/get-editor-keyframe-easing-change) returns the change for a new easing:
 
 ```ts twoslash title="apply-easing.ts"
 // @moduleResolution: bundler
 // @filename: get-keyframed-props.ts
-import type {EditorKeyframeDragTarget} from '@remotion/sdk';
-export type KeyframedProp = Omit<EditorKeyframeDragTarget, 'frame'>;
+import type {TimelineKeyframeProp} from '@remotion/sdk';
+import type {CanUpdateSequencePropStatus} from 'remotion';
+export type KeyframedProp = TimelineKeyframeProp & {propStatus: CanUpdateSequencePropStatus};
 // @filename: commit-keyframe-changes.ts
 import type {EditorKeyframeChange} from '@remotion/sdk';
 export declare const commitKeyframeChanges: (changes: readonly EditorKeyframeChange[]) => Promise<void>;

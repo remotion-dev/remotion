@@ -109,7 +109,7 @@ Selected items whose node was removed leave the selection, other selected items 
 
 Preview prop values on mounted sequences without changing the source. Optimistic values are applied to sequences that have a `nodePathInfo`, so register node paths first. They are kept while the composition stays mounted and are not persisted; write the final value to the source, for example with [`updateNodeProps()`](/docs/codemods/update-node-props), and clear the optimistic value once the update has been applied.
 
-The `<Canvas>` sets optimistic values itself while an outline is being [moved](/docs/sdk/canvas#onchangecommitted), and [`startEditorKeyframeDrag()`](/docs/sdk/start-editor-keyframe-drag) sets them while keyframes are dragged. Both leave them in place for you to clear after persisting. [`getEditorKeyframeChangeOptimisticValue()`](/docs/sdk/get-editor-keyframe-change-optimistic-value) computes the value that previews any other keyframe change, such as a new easing.
+The `<Canvas>` sets optimistic values itself while an outline is being [moved](/docs/sdk/canvas#onchangecommitted), and [`startTimelineKeyframeDrag()`](/docs/sdk/start-timeline-keyframe-drag) sets them while keyframes are dragged. Both leave them in place for you to clear after persisting. [`getEditorKeyframeChangeOptimisticValue()`](/docs/sdk/get-editor-keyframe-change-optimistic-value) computes the value that previews any other keyframe change, such as a new easing.
 
 #### set()
 

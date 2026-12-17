@@ -1,0 +1,209 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-start-timeline-keyframe-drag.png
+title: startTimelineKeyframeDrag()
+crumb: '@remotion/sdk'
+---
+
+# startTimelineKeyframeDrag()
+
+Selects a keyframe, or the line between two keyframes, when the pointer is pressed on it in a timeline, and moves the selected keyframes to another time with the pointer.
+
+Call the function from the `pointerdown` handler of a keyframe or a line. While the pointer moves, the moved keyframes are previewed on the canvas through [`controller.optimisticValues`](/docs/sdk/create-editor-controller#optimisticvalues). When it is released, the resulting changes are reported for you to persist.
+
+:::warning
+
+_Experimental API_: This package is not stable. Its public API may change without a major version bump.
+
+:::
+
+```tsx twoslash title="KeyframeMarker.tsx"
+// @moduleResolution: bundler
+import React, {useEffect, useRef} from 'react';
+import {
+  startTimelineKeyframeDrag,
+  type EditorController,
+  type EditorKeyframeChange,
+  type EditorSelectionItem,
+  type TimelineKeyframeProp,
+} from '@remotion/sdk';
+
+type KeyframeItem = Extract<EditorSelectionItem, {type: 'keyframe'}>;
+
+export const KeyframeMarker: React.FC<{
+  controller: EditorController;
+  item: KeyframeItem;
+  // All keyframes of the timeline in their visible order, for a selection with Shift
+  allKeyframes: readonly KeyframeItem[];
+  // Your function: finds the prop that the keyframe belongs to
+  getKeyframeProp: (keyframe: KeyframeItem) => TimelineKeyframeProp | null;
+  pixelsPerFrame: number;
+  durationInFrames: number;
+  // Your function: writes the changes into the source code, resolves once the new code is mounted
+  persist: (changes: readonly EditorKeyframeChange[]) => Promise<void>;
+}> = ({controller, item, allKeyframes, getKeyframeProp, pixelsPerFrame, durationInFrames, persist}) => {
+  const cancelDrag = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    return () => cancelDrag.current?.();
+  }, []);
+
+  const onPointerDown = (event: React.PointerEvent<HTMLButtonElement>) => {
+    cancelDrag.current = startTimelineKeyframeDrag({
+      event,
+      captureTarget: event.currentTarget,
+      item,
+      getSelectedItems: () => controller.selection.getSnapshot().selectedItems,
+      onSelect: ({mode}) => {
+        controller.selection.select({item, mode, allSelectableItems: allKeyframes});
+      },
+      getKeyframeProp,
+      pixelsPerFrame,
+      durationInFrames,
+      optimisticValues: controller.optimisticValues,
+      onDragStart: null,
+      onDragMove: null,
+      onDragEnd: async ({changes, selectedItems}) => {
+        cancelDrag.current = null;
+        if (selectedItems !== null) {
+          controller.selection.setSelectedItems(selectedItems);
+        }
+
+        if (changes.length > 0) {
+          await persist(changes);
+          for (const {nodePathInfo} of changes) {
+            controller.optimisticValues.clear(nodePathInfo);
+          }
+        }
+      },
+    });
+  };
+
+  return (
+    <button type="button" onPointerDown={onPointerDown} style={{position: 'absolute', left: item.frame * pixelsPerFrame, touchAction: 'none'}}>
+      ◆
+    </button>
+  );
+};
+```
+
+[Editing keyframes](/docs/sdk/keyframes) shows how to write `getKeyframeProp()` and `persist()`, and draws the keyframes at their new positions while they are dragged.
+
+## What a press does
+
+| Press                                     | Selection                                                                    | Dragging moves                                                                     |
+| ----------------------------------------- | ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| On a keyframe that is not selected        | The keyframe is selected on release, if it did not move.                     | The keyframe                                                                       |
+| On a selected keyframe                    | Does not change.                                                             | All selected keyframes                                                             |
+| On a keyframe with Shift, Command or Ctrl | `onSelect()` is called at once with `{mode: 'range'}` or `{mode: 'toggle'}`. | The keyframe                                                                       |
+| On a line that is not selected            | The line is selected at once.                                                | The selected keyframes. If none were selected, the two keyframes of the line.      |
+| On a selected line                        | Only the line is selected on release, if the pointer did not move.           | The selected keyframes. If none are selected, the keyframes of all selected lines. |
+| On a line with Shift, Command or Ctrl     | `onSelect()` is called on release, if the pointer did not move.              | The two keyframes of the line                                                      |
+
+Only the primary button is handled. The function calls `preventDefault()` and `stopPropagation()` of the event in this case.
+
+The drag starts once the pointer has moved by 3 pixels on the screen. The keyframes move by whole frames of the composition and stay inside of it. A keyframe that is dropped onto another keyframe of the same prop replaces it.
+
+Pressing Escape cancels the drag, and the key does not reach other handlers of your application. The drag is also cancelled if the window loses focus, the tab is hidden, or the browser takes over the pointer.
+
+## Parameters
+
+An object with the following properties:
+
+### event
+
+The `PointerEvent` of the press, or the event that React passes to `onPointerDown`.
+
+### captureTarget
+
+The element that captures the pointer until it is released, usually the element that was pressed.
+
+### item
+
+The pressed keyframe or line as a [selectable item](/docs/sdk/selectable-items) with `type: 'keyframe'` or `type: 'easing'`. Its frames are in composition frames, as returned by [`getEditorKeyframes()`](/docs/sdk/get-editor-keyframes) and [`getEditorKeyframeEasingSegments()`](/docs/sdk/get-editor-keyframe-easing-segments).
+
+### getSelectedItems
+
+Returns the selected items. It is called at the press before [`onSelect()`](#onselect), and again when the keyframes were moved.
+
+### onSelect
+
+Called with `{mode}` when the pressed item should be selected. `mode` is `'replace'`, `'range'` or `'toggle'`, as in [`controller.selection.select()`](/docs/sdk/create-editor-selection-controller#select).
+
+### getKeyframeProp
+
+Returns the prop that a keyframe belongs to, or `null` to leave the keyframe out. It is called once for every keyframe that should move, when the drag starts, and not after a click. A keyframe is also left out if the prop has no keyframe at this frame.
+
+It returns a `TimelineKeyframeProp` object:
+
+#### nodePathInfo
+
+The [`nodePathInfo`](/docs/sdk/create-editor-controller#layers) of the layer. The optimistic values are set on it.
+
+#### effectIndex
+
+The position of the [effect](/docs/effects) in the `effects` array of the element if the keyframe belongs to a parameter of an effect. `null` for a prop of the element.
+
+#### track
+
+The `EditorLayer` of the sequence from [`controller.layers`](/docs/sdk/create-editor-controller#layers). Pass the full layer, so that loops and [changes in playback speed](/docs/speed-ramps) are taken into account.
+
+#### schema
+
+The interactivity schema of the element or of the effect. It is passed through to the reported changes.
+
+#### key
+
+The schema key of the prop in dot notation, for example `'style.opacity'`.
+
+#### propStatus
+
+How the prop is written in the source, as returned by [`getEditorPropStatuses()`](/docs/sdk/get-editor-prop-statuses), or `null`.
+
+### pixelsPerFrame
+
+The width of one composition frame on your timeline.
+
+### durationInFrames
+
+The duration of the composition, which bounds the movement.
+
+### optimisticValues
+
+The [`optimisticValues`](/docs/sdk/create-editor-controller#optimisticvalues) of the `EditorController` that previews the composition.
+
+### onDragStart
+
+Called with the keyframes that move when the drag starts, or `null`. Their frames are the ones before the movement.
+
+### onDragMove
+
+Called with the previewed movement in composition frames whenever it changes, or `null`. Use it to draw the dragged keyframes at their new positions. The value is `0` while the keyframes cannot be moved to the position of the pointer.
+
+### onDragEnd
+
+Called once when the pointer is released or the drag is cancelled, also after a click. It is not called if the function returned `null`. It receives a `TimelineKeyframeDragEnd` object:
+
+#### changes
+
+One `EditorKeyframeChange` for every prop with moved keyframes, with a `{type: 'move', moves}` operation in the frame clock of the interpolation. Write them into the source code as one undo step with [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes), or with [`updateEffectKeyframes()`](/docs/codemods/update-effect-keyframes) if `effectIndex` is not `null`, and clear the optimistic values once the new code is mounted.
+
+The array is empty after a click, if the keyframes returned to the start, if they cannot be moved there, and if the drag was cancelled. The optimistic values are cleared after the call in this case.
+
+#### selectedItems
+
+Everything that is selected, with the moved keyframes and lines at their new frames. Pass it to [`setSelectedItems()`](/docs/sdk/create-editor-selection-controller#setselecteditems). `null` if the selection stays as it is.
+
+## Return value
+
+A function that cancels the drag, or `null` if the press was not made with the primary button. Call it when the element is unmounted.
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs="" bun="" serverlessFunctions="" clientSideRendering={false} serverSideRendering player studio="" hideServers />
+
+## See also
+
+- [Editing keyframes](/docs/sdk/keyframes)
+- [`getTimelineKeyframeDeletions()`](/docs/sdk/get-timeline-keyframe-deletions)
+- [`getEditorKeyframes()`](/docs/sdk/get-editor-keyframes)
+- [`getEditorKeyframeEasingSegments()`](/docs/sdk/get-editor-keyframe-easing-segments)
+- [`getEditorKeyframeToggle()`](/docs/sdk/get-editor-keyframe-toggle)
