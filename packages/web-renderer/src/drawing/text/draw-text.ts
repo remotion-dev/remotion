@@ -147,7 +147,13 @@ export const drawText = ({
 				!after.length &&
 				computedStyle.display === 'inline' &&
 				direction === 'ltr' &&
-				/^[A-Za-z0-9]+(?: [A-Za-z0-9]+)+$/.test(caption) &&
+				// Printable ASCII, Latin letters with accents, currency and
+				// common quote and dash forms can share a left-to-right run.
+				/^[\x20-\x7e\p{Script=Latin}\u0300-\u036f\p{Sc}¡¿«»‘’“”–—…]+$/u.test(
+					caption,
+				) &&
+				// Let the word path handle whitespace collapsed by CSS.
+				!/^ | $| {2}/.test(caption) &&
 				computedStyle.textAlign !== 'justify' &&
 				computedStyle.textAlignLast !== 'justify'
 			) {
@@ -157,8 +163,19 @@ export const drawText = ({
 				if (fragments.length === 1) lineRect = fragments[0];
 			}
 
-			if (lineRect && fontKerning === 'auto')
-				contextToDraw.fontKerning = 'normal';
+			let lineMetrics: TextMetrics | null = null;
+			if (lineRect) {
+				if (fontKerning === 'auto') contextToDraw.fontKerning = 'normal';
+				// Blink stores layout widths in 1/64 CSS pixel units. When the
+				// advances disagree beyond that rounding, keep DOM word positions.
+				lineMetrics = contextToDraw.measureText(caption);
+				if (Math.abs(lineMetrics.width - lineRect.width) > 1 / 64) {
+					lineRect = null;
+					lineMetrics = null;
+					if (fontKerning === 'auto') contextToDraw.fontKerning = 'auto';
+				}
+			}
+
 			const {tokens, decorationTokens, wordEnds} = lineRect
 				? {
 						tokens: [
@@ -185,7 +202,10 @@ export const drawText = ({
 			const shadowOnlyOffset = 100000;
 
 			const {strokeFirst} = parsePaintOrder(paintOrder);
-			const measurements = contextToDraw.measureText(originalText);
+			const measurements =
+				lineMetrics && caption === originalText
+					? lineMetrics
+					: contextToDraw.measureText(originalText);
 			const {fontBoundingBoxDescent, fontBoundingBoxAscent} = measurements;
 			const fontHeight = fontBoundingBoxAscent + fontBoundingBoxDescent;
 

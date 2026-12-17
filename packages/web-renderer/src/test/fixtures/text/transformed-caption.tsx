@@ -30,6 +30,19 @@ const cases: {style: CSSProperties; text: React.ReactNode}[] = [
 		},
 		text: 'Remotion',
 	},
+	{
+		style: {
+			font: 'bold 36px/55px Arial',
+			transform: 'scale(1.1)',
+			width: 377.5,
+			paddingLeft: 3,
+		},
+		text: 'Yes, we can!',
+	},
+	{
+		style: {font: 'bold 46px/55px Arial', transform: 'scale(1.25)'},
+		text: '€25.00',
+	},
 ];
 const Caption = () => {
 	const frame = useCurrentFrame();
