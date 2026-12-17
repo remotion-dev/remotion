@@ -882,21 +882,38 @@ export const createLayer = async ({
 			});
 		} else {
 			try {
-				using blur = plan?.overlay?.();
-				if (blur && !blur.hidden)
-					throw new Error('Cannot isolate the blur panel');
-				const offCtx = await drawWithHtmlInCanvas({
-					scale,
-					htmlInCanvasContext,
-					element,
-					scaledWidth: cutout.width * scale,
-					scaledHeight: cutout.height * scale,
-					signal: internalState.rasterImageLoaderState.signal,
-					transparent,
-					timeoutInMilliseconds:
-						internalState.rasterImageLoaderState.timeoutInMilliseconds,
-				});
-				if (blur) await blur.paint(offCtx);
+				const capture = () =>
+					drawWithHtmlInCanvas({
+						scale,
+						htmlInCanvasContext,
+						element,
+						scaledWidth: cutout.width * scale,
+						scaledHeight: cutout.height * scale,
+						signal: internalState.rasterImageLoaderState.signal,
+						transparent,
+						timeoutInMilliseconds:
+							internalState.rasterImageLoaderState.timeoutInMilliseconds,
+					});
+				let offCtx: OffscreenCanvasRenderingContext2D | undefined;
+				if (plan?.overlay) {
+					using blur = plan.overlay();
+					if (!blur.hidden) throw new Error('Cannot isolate the blur panel');
+					const background = await capture();
+					try {
+						await blur.paint(background);
+						offCtx = background;
+					} catch (err) {
+						if (internalState.rasterImageLoaderState.signal?.aborted) throw err;
+						Internals.Log.verbose(
+							{logLevel, tag: '@remotion/web-renderer'},
+							'Backdrop blur failed, retrying native capture with the panel visible',
+							err,
+						);
+					}
+				}
+
+				// Dispose the temporary animations before retrying a failed blur.
+				offCtx ??= await capture();
 				onHtmlInCanvasLayerOutcome({native: true});
 				return offCtx;
 			} catch (err) {
