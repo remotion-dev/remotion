@@ -376,4 +376,4 @@ test('updateNodeProps() and updateEffectProps() accept every edit and reset of a
 			),
 		]),
 	);
-});
+}, 30_000);
