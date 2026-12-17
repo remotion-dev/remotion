@@ -16,13 +16,17 @@ _Experimental API_: The SDK packages are not stable. Their public API may change
 
 ## What is built
 
-Dragging a selected outline on the canvas moves the element by changing its `style.translate` prop. While the overlay is focused, the arrow keys move the selection by one pixel, or ten with Shift. Holding Shift during a drag locks the movement to one axis. Dragged elements snap to the edges and the center of the composition, unless Command or Ctrl is held during the drag. Arrow-key moves do not snap.
+Dragging a selected outline on the canvas moves the element by changing its `style.translate` prop. While the overlay is focused, the arrow keys move the selection by one pixel, or ten with Shift. Holding Shift during a drag locks the movement to one axis. Dragged elements snap to the edges and the center of the composition, unless Command or Ctrl is held during the drag. Arrow-key moves do not snap. Pressing Escape during a drag cancels it, and so does switching to another window or tab. The elements then return to where they were.
 
 Moving works for an element that:
 
 - Has a `style.translate` field in its [`controls`](/docs/sdk/create-editor-controller#sequencecontrols). Components that include [`Interactive.transformSchema`](/docs/interactivity-schema#interactivetransformschema) have one, such as [`<AbsoluteFill>`](/docs/absolute-fill) and [`<Img>`](/docs/img).
-- Has its source node registered with [`controller.setSequenceNodePaths()`](/docs/sdk/create-editor-controller#setsequencenodepaths), as shown in [Adding to your app](/docs/sdk/adding-to-your-app). An element that is not registered does not follow the pointer, and its change names no file of the project, so the codemods throw for it.
-- Is translated in pixels. An element with a percentage translation stays where it is, while other selected elements still move.
+- Has its source node registered with [`controller.setSequenceNodePaths()`](/docs/sdk/create-editor-controller#setsequencenodepaths), as shown in [Adding to your app](/docs/sdk/adding-to-your-app).
+- Is translated in pixels, not in percent or another unit.
+
+An element that cannot be moved can still be selected. Dragging it moves nothing, unless the reason is that its position is not written in pixels, for example `10%` or `10em`, and other selected elements can be moved. If another selected element is dragged, it stays where it is while the others move. [`getCanvasLayerMove()`](/docs/sdk/get-canvas-layer-move) returns the reason why a layer cannot be moved, for example to show it in your user interface.
+
+To draw your own outlines and drag them, use [`startCanvasLayerDrag()`](/docs/sdk/start-canvas-layer-drag). To move elements from elsewhere, for example with a button or with the arrow keys while another part of your editor is focused, use [`getCanvasLayerMove()`](/docs/sdk/get-canvas-layer-move), [`getCanvasLayerMoveChanges()`](/docs/sdk/get-canvas-layer-move-changes) and [`getCanvasNudgeDelta()`](/docs/sdk/get-canvas-nudge-delta).
 
 With [`interaction="interact"`](/docs/sdk/canvas#interaction), the `<Canvas>` draws no outlines, so nothing can be dragged.
 
@@ -38,7 +42,7 @@ Without the [`onChangeCommitted`](/docs/sdk/canvas#onchangecommitted) prop, outl
 </Canvas>
 ```
 
-When the gesture ends with a changed value, the callback is called once with an `EditorSequencePropChange` for every moved source node. Instances rendered from the same JSX element share one change.
+When the pointer or the key is released and a value has changed, the callback is called once with an `EditorSequencePropChange` for every moved source node. Instances rendered from the same JSX element share one change.
 
 ## Step 2: Write the new position into the source
 
@@ -126,7 +130,7 @@ A position written as `interpolate(frame, [...], [...])` with translate values a
 + <AbsoluteFill style={{translate: interpolate(frame, [0, 15, 30], ['0px 0px', '40px 20px', '100px 0px'])}} />
 ```
 
-Any other expression, such as a template string built from a variable, is computed. Its outline can be selected but does not follow the pointer, so the expression stays as written.
+Any other expression, such as a template string built from a variable, is computed. Its outline can be selected but does not follow the pointer or the arrow keys, so the expression stays as written. The same applies if `getSequencePropStatuses` returns no status for the position, for example because your application has not read the file yet.
 
 Write keyframe changes with [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes). The loop of step 2 becomes:
 
@@ -140,7 +144,7 @@ declare let project: CodemodProject;
 import {applyCodemodChanges, updateNodeKeyframes, updateNodeProps} from '@remotion/codemods';
 
 for (const change of changes) {
-  const {absolutePath, nodePath} = change.nodePathInfo.sequenceSubscriptionKey;
+  const {absolutePath, nodePath, videoConfigValues} = change.nodePathInfo.sequenceSubscriptionKey;
   const node = {filePath: absolutePath, nodePath};
   const result =
     change.type === 'keyframe'
@@ -150,6 +154,8 @@ for (const change of changes) {
           updates: [{key: change.key, operation: {type: 'add', frame: change.frame, value: change.value}}],
           // The interactivity schema of the element, for schema-specific defaults
           schema: change.schema,
+          // Allows animations that use useVideoConfig(), such as [0, 2 * fps]
+          videoConfig: videoConfigValues ?? undefined,
         })
       : updateNodeProps({
           project,
@@ -169,11 +175,13 @@ While an element is dragged, `<Canvas>` snaps it to the composition and draws th
 - Holding Command or Ctrl during the drag turns snapping off.
 - Moving with the arrow keys does not snap.
 
-Elements do not snap to each other. `<Canvas>` has no prop to turn snapping off, change the distance, add snap targets or restyle the lines.
+Elements do not snap to each other. `<Canvas>` has no prop to turn snapping off, change the distance, add snap targets or restyle the lines. With your own outlines, [`startCanvasLayerDrag()`](/docs/sdk/start-canvas-layer-drag#snapping) can drag without snapping and snap to guides.
 
 ## See also
 
 - [`<Canvas>`](/docs/sdk/canvas)
+- [`startCanvasLayerDrag()`](/docs/sdk/start-canvas-layer-drag)
+- [`getCanvasLayerMove()`](/docs/sdk/get-canvas-layer-move)
 - [Turning changes into code](/docs/sdk/applying-changes)
 - [`updateNodeProps()`](/docs/codemods/update-node-props)
 - [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes)
