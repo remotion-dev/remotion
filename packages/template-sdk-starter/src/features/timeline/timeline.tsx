@@ -17,6 +17,7 @@ import {
   type EditorKeyframeDragTarget,
   type EditorKeyframeEasingSegment,
   type EditorSelectionInteraction,
+  type TimelineLayerMoveResult,
 } from "@remotion/sdk";
 import { getNodeProps } from "@remotion/codemods";
 import type { NodeReference } from "@remotion/codemods";
@@ -57,6 +58,7 @@ import {
   type KeyframeSelectionItem,
 } from "./keyframes";
 import { getLayerLabel, getNodeReference, type ResolvedLayer } from "../layers/layers";
+import { getMoveReasonText } from "../layers/move-reason";
 import {
   getFieldLabel,
   getLayerSchema,
@@ -618,6 +620,8 @@ export const Timeline: React.FC = () => {
   const [zoom, setZoom] = useState(1);
   const [drag, setDrag] = useState<DragState | null>(null);
   const dragRef = useRef<DragState | null>(null);
+  const [snapFrame, setSnapFrame] = useState<number | null>(null);
+  const layersDraggedRef = useRef(false);
   const [reorderDrag, setReorderDrag] = useState<ReorderDragState | null>(null);
   const [keyframeDrag, setKeyframeDrag] = useState<KeyframeDragState | null>(
     null,
@@ -891,17 +895,134 @@ export const Timeline: React.FC = () => {
     [actions, frameFromClientX, playback],
   );
 
+  const moveLayers = useCallback(
+    (event: React.PointerEvent, layer: ResolvedLayer) => {
+      const move = actions.getLayerMove(layer);
+      if (!move) {
+        return;
+      }
+
+      try {
+        event.currentTarget.setPointerCapture(event.pointerId);
+      } catch {
+        // Capture is an optimization; the window listeners below track the
+        // pointer either way.
+      }
+
+      const startX = event.clientX;
+      const listeners = new AbortController();
+      let deltaFrames = 0;
+      let result: TimelineLayerMoveResult | null = null;
+
+      const onMove = (moveEvent: PointerEvent) => {
+        const nextDelta = Math.round((moveEvent.clientX - startX) / pxPerFrame);
+        if (nextDelta === deltaFrames) {
+          return;
+        }
+
+        deltaFrames = nextDelta;
+        if (!layersDraggedRef.current) {
+          layersDraggedRef.current = true;
+          if (
+            !selectedKeys.has(getEditorSelectionItemKey(layer.selectionItem))
+          ) {
+            actions.selectLayer(layer, { mode: "replace" });
+          }
+        }
+
+        setDrag({
+          layerId: layer.track.sequence.id,
+          mode: "move",
+          startX,
+          deltaFrames,
+        });
+        if (move.canMove) {
+          result = move.getResult({
+            delta: deltaFrames,
+            snapping: { pixelsPerFrame: pxPerFrame },
+          });
+          setSnapFrame(result.snapFrame);
+          actions.previewLayerMove(result);
+        }
+      };
+
+      const end = (released: boolean) => {
+        listeners.abort();
+        setDrag(null);
+        setSnapFrame(null);
+        if (!move.canMove) {
+          if (released && deltaFrames !== 0) {
+            const [blockingLayer] = findEditorLayers({
+              layers,
+              nodePathInfos: [move.nodePathInfo],
+            });
+            actions.notifyError(
+              new Error(
+                getMoveReasonText(
+                  move.reason,
+                  getLayerLabel(blockingLayer ?? layer),
+                ),
+              ),
+            );
+          }
+        } else if (result && released && result.delta !== 0) {
+          void actions.commitLayerMove(result);
+        } else if (result) {
+          actions.cancelLayerMove(result);
+        }
+      };
+
+      const { signal } = listeners;
+      window.addEventListener("pointermove", onMove, { signal });
+      window.addEventListener("pointerup", () => end(true), { signal });
+      window.addEventListener("pointercancel", () => end(false), { signal });
+      window.addEventListener(
+        "keydown",
+        (keyEvent) => {
+          if (keyEvent.key === "Escape") {
+            // Otherwise the shortcut of the editor clears the selection.
+            keyEvent.stopImmediatePropagation();
+            keyEvent.preventDefault();
+            end(false);
+          }
+        },
+        { capture: true, signal },
+      );
+
+      // Escape ends the move before the pointer is released.
+      const release = new AbortController();
+      const onRelease = () => {
+        release.abort();
+        // The click of the release comes directly after this event.
+        setTimeout(() => {
+          layersDraggedRef.current = false;
+        });
+      };
+
+      window.addEventListener("pointerup", onRelease, {
+        signal: release.signal,
+      });
+      window.addEventListener("pointercancel", onRelease, {
+        signal: release.signal,
+      });
+    },
+    [actions, layers, pxPerFrame, selectedKeys],
+  );
+
   const onPointerDownBar = useCallback(
     (event: React.PointerEvent, layer: ResolvedLayer, mode: DragState["mode"]) => {
+      if (mode === "move") {
+        moveLayers(event, layer);
+        return;
+      }
+
       const node = getNodeReference(layer.selectionItem);
       const limits = host
         ? getEditorSequenceTimingLimits({
             track: layer.track,
             tracks: host.controller.layers.getSnapshot(),
             sequences: host.controller.layers.getSequences(),
-            compositionDurationInFrames:
-              mode === "move" ? Infinity : durationInFrames,
-            movingSequenceIds: null,
+            compositionDurationInFrames: durationInFrames,
             getSequencePropStatuses: (_, keys) => {
               if (!node) {
                 return null;
@@ -964,23 +1085,15 @@ export const Timeline: React.FC = () => {
             track: layer.track,
             propStatuses: props,
           });
-          if (
-            !(mode === "move"
-              ? allowed.canMove
-              : mode === "start"
-                ? allowed.canTrimStart
-                : allowed.canTrimEnd)
-          ) {
+          if (!(mode === "start" ? allowed.canTrimStart : allowed.canTrimEnd)) {
             const computedKey = (
-              mode === "move"
-                ? ["from"]
-                : mode === "end"
-                  ? ["durationInFrames"]
-                  : ["from", "durationInFrames", "trimBefore"]
+              mode === "end"
+                ? ["durationInFrames"]
+                : ["from", "durationInFrames", "trimBefore"]
             ).find((key) => props[key]?.status === "computed");
             blocked = computedKey
               ? `The "${computedKey}" prop of ${getLayerLabel(layer)} is computed. Edit it in the code instead.`
-              : `${getLayerLabel(layer)} cannot be ${mode === "move" ? "moved" : "trimmed"} on the timeline.`;
+              : `${getLayerLabel(layer)} cannot be trimmed on the timeline.`;
           }
 
           if (
@@ -1008,23 +1121,6 @@ export const Timeline: React.FC = () => {
       };
 
       const getUpdates = (deltaFrames: number) => {
-        if (mode === "move") {
-          return [
-            {
-              key: "from",
-              value: normalizeSourceFrame(
-                sourceFrom +
-                  clamp(
-                    parentOffset(layer.track.cascadedStart + deltaFrames),
-                    limits.minimumFrom - layer.track.localStart,
-                    limits.maximumFrom - layer.track.localStart,
-                  ),
-              ),
-              defaultValue: 0,
-            },
-          ];
-        }
-
         if (mode === "end") {
           return [
             {
@@ -1138,7 +1234,7 @@ export const Timeline: React.FC = () => {
       window.addEventListener("pointerup", onUp);
       window.addEventListener("pointercancel", onUp);
     },
-    [actions, durationInFrames, host, project, pxPerFrame],
+    [actions, durationInFrames, host, moveLayers, project, pxPerFrame],
   );
 
   const keyframedPropsRef = useRef(keyframedProps);
@@ -1261,6 +1357,15 @@ export const Timeline: React.FC = () => {
       <div
         ref={scrollRef}
         className="relative min-h-0 flex-1 overflow-auto"
+        onPointerDownCapture={() => {
+          layersDraggedRef.current = false;
+        }}
+        onClickCapture={(event) => {
+          // The click at the end of a move would select only one layer.
+          if (layersDraggedRef.current) {
+            event.stopPropagation();
+          }
+        }}
         onWheel={(event) => {
           if (event.altKey || event.ctrlKey) {
             event.preventDefault();
@@ -1460,6 +1565,15 @@ export const Timeline: React.FC = () => {
             />
           ) : null}
           <Playhead pxPerFrame={pxPerFrame} height={contentHeight} />
+          {snapFrame === null ? null : (
+            <div
+              className="bg-primary pointer-events-none absolute top-0 z-[45] w-px"
+              style={{
+                left: LABEL_WIDTH + snapFrame * pxPerFrame,
+                height: contentHeight,
+              }}
+            />
+          )}
         </div>
       </div>
       {state.layout.showTimeline && layers.some((layer) => !layer.source) ? (

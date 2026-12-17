@@ -2,12 +2,14 @@ import {
   getEditorKeyframeChangeOptimisticValue,
   getEditorSelectionItemKey,
   type EditorKeyframeChange,
+  type TimelineLayerMoveResult,
   type EditorSequencePropChange,
   type SequenceNodePathInfo,
 } from "@remotion/sdk";
 import {
   applyCodemodChanges,
   getNodeProps,
+  updateEffectKeyframes,
   updateMultipleNodeProps,
   updateNodeKeyframes,
   type CodemodNodeResult,
@@ -25,6 +27,7 @@ import { chainNodePathRemappings, getNodeReference } from "./layers";
 type NodeChange = {
   node: NodeReference;
   nodePathInfo: SequenceNodePathInfo;
+  effectIndex: number | null;
   schema: InteractivitySchema;
   updates: SequencePropUpdate[];
   keyframes: NodeKeyframeUpdate[];
@@ -32,7 +35,11 @@ type NodeChange = {
 
 export const commitNodeChanges = (
   core: ActionCore,
-  changes: readonly (EditorSequencePropChange | EditorKeyframeChange)[],
+  changes: readonly (
+    | EditorSequencePropChange
+    | EditorKeyframeChange
+    | TimelineLayerMoveResult["effectKeyframeChanges"][number]
+  )[],
   requireExistingKeyframes: boolean,
 ) => {
   const { ref, applyPreviewedCodemod, resolveNode } = core;
@@ -49,10 +56,18 @@ export const commitNodeChanges = (
       continue;
     }
 
-    const key = getEditorSelectionItemKey(item);
+    const effectIndex = "effectIndex" in change ? change.effectIndex : null;
+    const changesKeyframes =
+      "operation" in change || change.type === "keyframe";
+    const key = JSON.stringify([
+      getEditorSelectionItemKey(item),
+      changesKeyframes,
+      effectIndex,
+    ]);
     const nodeChange = nodeChanges.get(key) ?? {
       node,
       nodePathInfo: change.nodePathInfo,
+      effectIndex,
       schema: change.schema,
       updates: [],
       keyframes: [],
@@ -128,6 +143,7 @@ export const commitNodeChanges = (
 
       for (const {
         node,
+        effectIndex,
         schema,
         keyframes,
         nodePathInfo,
@@ -137,6 +153,19 @@ export const commitNodeChanges = (
           const config =
             nodePathInfo.sequenceSubscriptionKey.videoConfigValues ??
             videoConfig;
+          if (effectIndex !== null) {
+            collect(
+              updateEffectKeyframes({
+                project: current,
+                effect: { ...resolvedNode, effectIndex },
+                updates: keyframes,
+                schema,
+                videoConfig: config,
+              }),
+            );
+            continue;
+          }
+
           let updates = keyframes;
           if (
             requireExistingKeyframes ||

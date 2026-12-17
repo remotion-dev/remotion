@@ -61,7 +61,6 @@ export type {
 	CanvasOutlineLayoutTarget,
 } from './outline-targets';
 export {getConnectedCompositions} from './get-connected-compositions';
-export {getParentSequencePlaybackRate} from './get-sequence-visible-range';
 export type {TimelineLoopDisplay} from './get-timeline-sequence-sort-key';
 export {
 	isCascadingSequence,
@@ -147,3 +146,12 @@ export {
 	getVisibleTimelineTrimLimitReason,
 } from './timeline-trim-limit-reason';
 export type {TimelineTrimLimitReason} from './timeline-trim-limit-reason';
+export {
+	getParentClock,
+	toCompositionDelta,
+	toParentDelta,
+} from './timeline-drag-clock';
+export {
+	getKeyframedSequenceDragTargets,
+	isKeyframeInSequenceSource,
+} from './get-keyframed-sequence-drag-targets';

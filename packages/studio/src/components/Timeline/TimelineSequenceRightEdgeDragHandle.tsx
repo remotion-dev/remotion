@@ -2,6 +2,9 @@ import {
 	EditorInternals,
 	findEditorLayers,
 	getEditorSequenceActions,
+	getTimelineLayerMove,
+	type TimelineLayerMove,
+	type TimelineLayerMoveResult,
 	type TimelineSequenceTimingLimits,
 	type TimelineTrimLimitReason,
 } from '@remotion/sdk';
@@ -14,10 +17,8 @@ import React, {
 	useState,
 } from 'react';
 import type {
-	CanUpdateSequencePropStatusKeyframed,
 	DragOverrideValue,
 	InteractivitySchema,
-	OverrideIdToNodePaths,
 	PlaybackRate,
 	PropStatuses,
 	SequencePropsSubscriptionKey,
@@ -35,6 +36,7 @@ import type {
 	EditorLayer,
 } from '../../helpers/get-timeline-sequence-sort-key';
 import {isStudioInteractivityEnabled} from '../../helpers/interactivity-enabled';
+import {getSequenceMoveSourceStatus} from '../../helpers/optimistic-effect-projection';
 import {isPointerSessionRelease} from '../../helpers/pointer-session';
 import {startThresholdPointerSession} from '../../helpers/start-threshold-pointer-session';
 import {TIMELINE_PADDING} from '../../helpers/timeline-layout';
@@ -49,30 +51,14 @@ import {
 	stopForcingSpecificCursor,
 } from '../ForceSpecificCursor';
 import {OverrideIdToNodePathMappingsRefContext} from '../SequencePropsSubscriptionProvider';
-import type {
-	MoveEffectKeyframeChange,
-	MoveSequenceKeyframeChange,
-} from './call-move-keyframe';
 import {commitTimelineTimingEdit} from './commit-timeline-timing-edit';
 import {getKeyframeTrimConstraints} from './get-keyframe-trim-constraints';
-import {
-	getKeyframedSequenceDragTargets,
-	isKeyframeInSequenceSource,
-	type TimelineSequenceEffectKeyframeDragTarget,
-	type TimelineSequenceKeyframeDragTarget,
-} from './get-keyframed-sequence-drag-targets';
 import {getTimelineTransitionNeighbors} from './get-timeline-transition-neighbors';
 import {
 	TIMELINE_TRIM_HANDLE_WIDTH,
 	type getTimelineTrimHandleLayout,
 } from './get-timeline-trim-handle-layout';
 import {type SaveSequencePropChange} from './save-sequence-prop';
-import {
-	getParentClock,
-	toParentDelta,
-	toCompositionDelta,
-	type ParentClock,
-} from './timeline-drag-clock';
 import {useTimelineKeyframeDragState} from './TimelineKeyframeDragState';
 import {
 	getTimelineSelectionInteraction,
@@ -93,6 +79,7 @@ import {createTrackMove} from './track-drop';
 
 const {
 	getEffectiveSequenceTimingValues,
+	getParentClock,
 	getTimelineSequenceNaturalDuration,
 	getTimelineSequenceTimingLimits,
 	getTimelineTrimLimitReason,
@@ -104,10 +91,18 @@ const {
 	isTimelineSequenceDurationDraggable,
 	isTimelineSequenceLeftEdgeDraggable,
 	sortItemsByCommitOrder,
-} = EditorInternals;
+	toCompositionDelta,
+	toParentDelta,
+}: typeof EditorInternals = EditorInternals;
+
+type ParentClock = ReturnType<typeof getParentClock>;
+type DragOverrideUpdate = {
+	readonly nodePath: SequencePropsSubscriptionKey;
+	readonly key: string;
+	readonly value: DragOverrideValue;
+};
 
 const timelineSequenceEdgeDragThresholdPx = 4;
-export const timelineSequenceFromDragSnapThresholdPx = 10;
 
 export type TimelineSequenceLeftEdgeDragMode =
 	| 'ripple'
@@ -296,29 +291,6 @@ export type TimelineSequenceLeftEdgeDragTarget = {
 	readonly schema: InteractivitySchema;
 };
 
-export type TimelineSequenceFromDragTarget = {
-	readonly parentPlaybackRate: ParentClock;
-	readonly canSnapToTimelineStart: boolean;
-	readonly minimumDeltaFrames: number;
-	readonly maximumDeltaFrames: number;
-	readonly initialTimelineStart: number;
-	readonly effectKeyframes: TimelineSequenceEffectKeyframeDragTarget[];
-	readonly fileName: string;
-	readonly initialFrom: number;
-	readonly nodePath: SequencePropsSubscriptionKey;
-	readonly sequenceKeyframes: TimelineSequenceKeyframeDragTarget[];
-};
-
-type DragOverrideUpdate = {
-	readonly nodePath: SequencePropsSubscriptionKey;
-	readonly key: string;
-	readonly value: DragOverrideValue;
-};
-
-type EffectDragOverrideUpdate = DragOverrideUpdate & {
-	readonly effectIndex: number;
-};
-
 const queueStaticDragOverrideIfChanged = ({
 	updates,
 	previousValues,
@@ -351,42 +323,6 @@ const queueStaticDragOverrideIfChanged = ({
 	}
 
 	updates.push({nodePath, key, value: Internals.makeStaticDragOverride(value)});
-};
-
-const shiftKeyframedStatus = ({
-	status,
-	deltaFrames,
-	isDescendant,
-}: {
-	readonly status: CanUpdateSequencePropStatusKeyframed;
-	readonly deltaFrames: number;
-	readonly isDescendant: boolean;
-}): CanUpdateSequencePropStatusKeyframed => {
-	if (isDescendant) {
-		const adjustment = status.keyframeDisplayOffsetAdjustment;
-		if (adjustment === null) {
-			throw new Error(
-				'Expected descendant keyframes to use an outer frame clock',
-			);
-		}
-
-		return {
-			...status,
-			keyframeDisplayOffsetAdjustment: null,
-			keyframes: status.keyframes.map((keyframe) => ({
-				...keyframe,
-				frame: keyframe.frame + adjustment,
-			})),
-		};
-	}
-
-	return {
-		...status,
-		keyframes: status.keyframes.map((keyframe) => ({
-			...keyframe,
-			frame: keyframe.frame + deltaFrames,
-		})),
-	};
 };
 
 const canUpdateDurationInFrames = ({
@@ -852,176 +788,6 @@ export const getTimelineSequenceDurationDragChanges = ({
 			},
 		];
 	});
-};
-
-export const getTimelineSequenceFromDragValue = ({
-	initialFrom,
-	deltaFrames,
-}: {
-	readonly initialFrom: number;
-	readonly deltaFrames: number;
-}) => initialFrom + deltaFrames;
-
-const getTimelineSequenceFromDragResult = ({
-	deltaFrames,
-	timelineDurationInFrames,
-	pxPerFrame,
-	snappingEnabled,
-	targets,
-}: {
-	readonly deltaFrames: number;
-	readonly timelineDurationInFrames: number;
-	readonly pxPerFrame: number;
-	readonly snappingEnabled: boolean;
-	readonly targets: readonly TimelineSequenceFromDragTarget[];
-}) => {
-	let closestSnap:
-		| {
-				readonly deltaFrames: number;
-				readonly distancePx: number;
-		  }
-		| undefined;
-	for (const target of targets) {
-		if (!snappingEnabled || !target.canSnapToTimelineStart) {
-			continue;
-		}
-
-		const nextTimelineStart = target.initialTimelineStart + deltaFrames;
-		const distancePx = Math.abs(nextTimelineStart * pxPerFrame);
-		if (
-			distancePx > timelineSequenceFromDragSnapThresholdPx ||
-			(closestSnap && closestSnap.distancePx <= distancePx)
-		) {
-			continue;
-		}
-
-		closestSnap = {
-			deltaFrames: -target.initialTimelineStart,
-			distancePx,
-		};
-	}
-
-	const minimumDelta = Math.max(
-		...targets.map((target) =>
-			Math.max(
-				target.minimumDeltaFrames,
-				target.initialFrom >= 0
-					? toCompositionDelta(target.parentPlaybackRate, -target.initialFrom)
-					: -Infinity,
-			),
-		),
-	);
-	const maximumDelta = Math.min(
-		...targets.map((target) =>
-			Math.min(
-				target.maximumDeltaFrames,
-				timelineDurationInFrames - 1 - target.initialTimelineStart,
-			),
-		),
-	);
-	// Keep selected clips inside their parents unless they started before them,
-	// while retaining a visible frame and preserving their relative positions.
-	const clampedDelta = Math.max(
-		minimumDelta,
-		Math.min(maximumDelta, closestSnap?.deltaFrames ?? deltaFrames),
-	);
-	return {
-		deltaFrames: clampedDelta,
-		snapFrame:
-			snappingEnabled &&
-			targets.some(
-				(target) =>
-					target.canSnapToTimelineStart &&
-					target.initialTimelineStart + clampedDelta === 0,
-			)
-				? 0
-				: null,
-	};
-};
-
-export const getTimelineSequenceFromDragDelta = (
-	params: Parameters<typeof getTimelineSequenceFromDragResult>[0],
-) => getTimelineSequenceFromDragResult(params).deltaFrames;
-
-export const getTimelineSequenceFromDragChanges = ({
-	targets,
-	deltaFrames,
-}: {
-	readonly targets: readonly TimelineSequenceFromDragTarget[];
-	readonly deltaFrames: number;
-}): SaveSequencePropChange[] => {
-	return targets.flatMap((target) => {
-		const nextValue = getTimelineSequenceFromDragValue({
-			initialFrom: target.initialFrom,
-			deltaFrames: toParentDelta(target.parentPlaybackRate, deltaFrames),
-		});
-
-		if (nextValue === target.initialFrom) {
-			return [];
-		}
-
-		return [
-			{
-				fileName: target.fileName,
-				nodePath: target.nodePath,
-				fieldKey: 'from',
-				value: nextValue,
-				defaultValue: '0',
-				schema: NoReactInternals.sequenceSchema,
-			},
-		];
-	});
-};
-
-export const getTimelineSequenceFromDragKeyframeMoves = ({
-	targets,
-	deltaFrames,
-}: {
-	readonly targets: readonly TimelineSequenceFromDragTarget[];
-	readonly deltaFrames: number;
-}): {
-	readonly effectKeyframes: MoveEffectKeyframeChange[];
-	readonly sequenceKeyframes: MoveSequenceKeyframeChange[];
-} => {
-	if (deltaFrames === 0) {
-		return {effectKeyframes: [], sequenceKeyframes: []};
-	}
-
-	return {
-		sequenceKeyframes: targets.flatMap((target) =>
-			target.sequenceKeyframes.flatMap((keyframeTarget) =>
-				keyframeTarget.status.keyframes.map((keyframe) => ({
-					fileName: keyframeTarget.fileName,
-					nodePath: keyframeTarget.nodePath,
-					fieldKey: keyframeTarget.fieldKey,
-					fromFrame: keyframe.frame,
-					toFrame:
-						keyframe.frame + deltaFrames * keyframeTarget.parentPlaybackRate,
-					schema: keyframeTarget.schema,
-					keyframeDisplayOffsetAdjustmentDelta: keyframeTarget.isDescendant
-						? -deltaFrames * keyframeTarget.parentPlaybackRate
-						: undefined,
-				})),
-			),
-		),
-		effectKeyframes: targets.flatMap((target) =>
-			target.effectKeyframes.flatMap((keyframeTarget) =>
-				keyframeTarget.status.keyframes.map((keyframe) => ({
-					fileName: keyframeTarget.fileName,
-					nodePath: keyframeTarget.nodePath,
-					effectIndex: keyframeTarget.effectIndex,
-					fieldKey: keyframeTarget.fieldKey,
-					fromFrame: keyframe.frame,
-					toFrame:
-						keyframe.frame + deltaFrames * keyframeTarget.parentPlaybackRate,
-					schema: keyframeTarget.schema,
-					keyframeDisplayOffsetAdjustmentDelta: keyframeTarget.isDescendant
-						? -deltaFrames * keyframeTarget.parentPlaybackRate
-						: undefined,
-				})),
-			),
-		),
-	};
 };
 
 export const getTimelineSequenceDurationDragTargets = ({
@@ -1885,210 +1651,6 @@ export const getTimelineSequenceRollingEditTargets = ({
 			}),
 		},
 	];
-};
-
-export const getTimelineSequenceFromDragTargets = ({
-	draggedNodePathInfo,
-	selectedItems,
-	sequences,
-	tracks,
-	overrideIdsToNodePaths,
-	propStatuses,
-}: {
-	readonly draggedNodePathInfo: SequenceNodePathInfo;
-	readonly selectedItems: readonly TimelineSelection[];
-	readonly sequences: TSequence[];
-	readonly tracks: readonly EditorLayer[];
-	readonly overrideIdsToNodePaths: OverrideIdToNodePaths;
-	readonly propStatuses: PropStatuses;
-}): TimelineSequenceFromDragTarget[] | null => {
-	const draggedSelectionKey =
-		getTimelineSequenceSelectionKey(draggedNodePathInfo);
-	const selectedSequenceItems = selectedItems.filter(
-		(item): item is TimelineSelection & {type: 'sequence'} =>
-			item.type === 'sequence',
-	);
-	const draggedItemIsSelected = selectedSequenceItems.some(
-		(item) =>
-			getTimelineSequenceSelectionKey(item.nodePathInfo) ===
-			draggedSelectionKey,
-	);
-
-	if (
-		draggedItemIsSelected &&
-		selectedSequenceItems.length !== selectedItems.length
-	) {
-		return null;
-	}
-
-	const targetNodePathInfos =
-		draggedItemIsSelected && selectedSequenceItems.length > 1
-			? selectedSequenceItems.map((item) => item.nodePathInfo)
-			: [draggedNodePathInfo];
-	const sequencesById = new Map(
-		sequences.map((sequence) => [sequence.id, sequence]),
-	);
-	const targetTracks = findEditorLayers({
-		layers: tracks,
-		nodePathInfos: targetNodePathInfos,
-	});
-	const selectedSequences = targetTracks.flatMap((track) => {
-		const originalSequence = track
-			? sequencesById.get(track.sequence.id)
-			: undefined;
-		if (!track?.nodePathInfo || !originalSequence) {
-			return [];
-		}
-
-		return [
-			{
-				nodePathInfo: track.nodePathInfo,
-				nodePath: track.nodePathInfo.sequenceSubscriptionKey,
-				originalSequence,
-				initialTimelineStart: track.cascadedStart,
-			},
-		];
-	});
-	if (selectedSequences.length !== targetNodePathInfos.length) {
-		return null;
-	}
-
-	const selectedSequenceIds = new Set(
-		selectedSequences.map(({originalSequence}) => originalSequence.id),
-	);
-	const sequencesWithoutSelectedAncestors = selectedSequences.filter(
-		({originalSequence}) => {
-			let parentId = originalSequence.parent;
-			while (parentId !== null) {
-				if (selectedSequenceIds.has(parentId)) {
-					return false;
-				}
-
-				parentId = sequencesById.get(parentId)?.parent ?? null;
-			}
-
-			return true;
-		},
-	);
-	const targets = new Map<string, TimelineSequenceFromDragTarget>();
-	const includedKeyframeNodePaths = new Set<string>();
-
-	for (const {
-		nodePathInfo,
-		nodePath,
-		originalSequence,
-		initialTimelineStart,
-	} of sequencesWithoutSelectedAncestors) {
-		if (
-			!getEditorSequenceActions({
-				track: {sequence: originalSequence, nodePathInfo},
-				propStatuses:
-					Internals.getPropStatusesCtx(propStatuses, nodePath) ?? null,
-			}).canMove
-		) {
-			return null;
-		}
-
-		const key = stringifySequenceSubscriptionKey(nodePath);
-		if (!targets.has(key)) {
-			const descendants = sequences.filter((candidate) => {
-				let parentId: string | null = candidate.id;
-				while (parentId !== null) {
-					if (parentId === originalSequence.id) {
-						return true;
-					}
-
-					parentId = sequencesById.get(parentId)?.parent ?? null;
-				}
-
-				return false;
-			});
-			const descendantKeyframes = descendants.flatMap((sequence) => {
-				const overrideId = sequence.controls?.overrideId;
-				const descendantNodePath = overrideId
-					? overrideIdsToNodePaths[overrideId]
-					: undefined;
-				const isDescendant = sequence.id !== originalSequence.id;
-				if (
-					descendantNodePath === undefined ||
-					(isDescendant &&
-						!isKeyframeInSequenceSource(nodePath, descendantNodePath))
-				) {
-					return [];
-				}
-
-				const descendantNodePathKey =
-					stringifySequenceSubscriptionKey(descendantNodePath);
-				if (includedKeyframeNodePaths.has(descendantNodePathKey)) {
-					return [];
-				}
-
-				includedKeyframeNodePaths.add(descendantNodePathKey);
-				return [
-					getKeyframedSequenceDragTargets({
-						nodePath: descendantNodePath,
-						sequence,
-						sequences,
-						propStatuses,
-						isDescendant,
-					}),
-				];
-			});
-			const effectKeyframes = descendantKeyframes.flatMap(
-				(descendant) => descendant.effectKeyframes,
-			);
-			const sequenceKeyframes = descendantKeyframes.flatMap(
-				(descendant) => descendant.sequenceKeyframes,
-			);
-			const track = tracks.find(
-				(candidate) => candidate.sequence.id === originalSequence.id,
-			)!;
-			const parentPlaybackRate = getParentClock(track, track.cascadedStart);
-			const timingLimits = getTimelineSequenceTimingLimits({
-				getMediaDurationInSeconds: getCachedMediaDurationInSeconds,
-				propStatuses,
-				track,
-				tracks,
-				sequences,
-				timelineDurationInFrames: Infinity,
-				movingSequenceIds: selectedSequenceIds,
-			});
-			// All selected clips share a composition-frame delta. Ignore moving neighbours
-			// and intersect each clip's bounds so the selection keeps its spacing.
-			targets.set(key, {
-				parentPlaybackRate,
-				canSnapToTimelineStart: true,
-				minimumDeltaFrames: Math.max(
-					toCompositionDelta(
-						parentPlaybackRate,
-						1 - originalSequence.duration - originalSequence.from,
-					),
-					Math.min(
-						0,
-						toCompositionDelta(
-							parentPlaybackRate,
-							timingLimits.minimumFrom - originalSequence.from,
-						),
-					),
-				),
-				maximumDeltaFrames: Math.max(
-					0,
-					toCompositionDelta(
-						parentPlaybackRate,
-						timingLimits.maximumFrom - originalSequence.from,
-					),
-				),
-				initialTimelineStart,
-				effectKeyframes,
-				fileName: nodePath.absolutePath,
-				initialFrom: originalSequence.from,
-				nodePath,
-				sequenceKeyframes,
-			});
-		}
-	}
-
-	return [...targets.values()];
 };
 
 const TimelineSequenceLeftEdgeDragHandleInner: React.FC<{
@@ -2985,11 +2547,11 @@ export const useTimelineSequenceFromDrag = ({
 		initialClientX: number;
 		initialClientY: number;
 		trackMove: ReturnType<typeof createTrackMove>;
-		latestDeltaFrames: number;
 		lastPreviewDeltaFrames: number;
 		didMove: boolean;
 		pxPerFrame: number;
-		targets: readonly TimelineSequenceFromDragTarget[];
+		move: TimelineLayerMove;
+		latestResult: TimelineLayerMoveResult | null;
 		selectionBeforeDrag: readonly TimelineSelection[];
 		animationSelections: readonly Extract<
 			TimelineSelection,
@@ -3045,21 +2607,15 @@ export const useTimelineSequenceFromDrag = ({
 
 			dragState.trackMove?.cancel();
 
-			const changes = getTimelineSequenceFromDragChanges({
-				targets: dragState.targets,
-				deltaFrames: dragState.latestDeltaFrames,
-			});
-			const keyframeMoves = getTimelineSequenceFromDragKeyframeMoves({
-				targets: dragState.targets,
-				deltaFrames: dragState.latestDeltaFrames,
-			});
-
+			const {move, latestResult} = dragState;
 			if (
 				!commit ||
 				latestServerState.type !== 'connected' ||
-				(changes.length === 0 &&
-					keyframeMoves.sequenceKeyframes.length === 0 &&
-					keyframeMoves.effectKeyframes.length === 0)
+				!move.canMove ||
+				latestResult === null ||
+				(latestResult.propChanges.length === 0 &&
+					latestResult.keyframeChanges.length === 0 &&
+					latestResult.effectKeyframeChanges.length === 0)
 			) {
 				dragState.preview.cancel();
 				return;
@@ -3067,11 +2623,12 @@ export const useTimelineSequenceFromDrag = ({
 
 			if (
 				[
-					...changes,
-					...keyframeMoves.sequenceKeyframes,
-					...keyframeMoves.effectKeyframes,
+					...latestResult.propChanges,
+					...latestResult.keyframeChanges,
+					...latestResult.effectKeyframeChanges,
 				].some(
-					(change) => dragState.preview.getNodePath(change.nodePath) === null,
+					({nodePathInfo: {sequenceSubscriptionKey}}) =>
+						dragState.preview.getNodePath(sequenceSubscriptionKey) === null,
 				)
 			) {
 				dragState.preview.cancel();
@@ -3090,36 +2647,74 @@ export const useTimelineSequenceFromDrag = ({
 						if (selection.type === 'keyframe') {
 							return {
 								...selection,
-								frame: selection.frame + dragState.latestDeltaFrames,
+								frame: selection.frame + latestResult.delta,
 							};
 						}
 
 						return selection.type === 'easing'
 							? {
 									...selection,
-									fromFrame: selection.fromFrame + dragState.latestDeltaFrames,
-									toFrame: selection.toFrame + dragState.latestDeltaFrames,
+									fromFrame: selection.fromFrame + latestResult.delta,
+									toFrame: selection.toFrame + latestResult.delta,
 								}
 							: selection;
 					}),
 				);
 			}
 
+			const getKeyframeMoves = ({
+				nodePathInfo: {sequenceSubscriptionKey},
+				key,
+				schema,
+				operation,
+				keyframeDisplayOffsetAdjustmentDelta,
+			}: TimelineLayerMoveResult['keyframeChanges'][number]) =>
+				operation.moves.map((keyframe) => ({
+					...keyframe,
+					fileName: sequenceSubscriptionKey.absolutePath,
+					nodePath: sequenceSubscriptionKey,
+					fieldKey: key,
+					schema,
+					keyframeDisplayOffsetAdjustmentDelta:
+						keyframeDisplayOffsetAdjustmentDelta ?? undefined,
+				}));
 			commitTimelineTimingEdit({
 				preview: dragState.preview,
 				operation: 'move',
-				changes,
+				changes: latestResult.propChanges.map(
+					({
+						nodePathInfo: {sequenceSubscriptionKey},
+						key,
+						value,
+						defaultValue,
+						schema,
+					}) => ({
+						fileName: sequenceSubscriptionKey.absolutePath,
+						nodePath: sequenceSubscriptionKey,
+						fieldKey: key,
+						value,
+						defaultValue: JSON.stringify(defaultValue),
+						schema,
+					}),
+				),
 				movedKeyframes: {
-					sequenceKeyframes: keyframeMoves.sequenceKeyframes,
-					effectKeyframes: keyframeMoves.effectKeyframes,
+					sequenceKeyframes:
+						latestResult.keyframeChanges.flatMap(getKeyframeMoves),
+					effectKeyframes: latestResult.effectKeyframeChanges.flatMap(
+						(change) =>
+							getKeyframeMoves(change).map((keyframe) => ({
+								...keyframe,
+								effectIndex: change.effectIndex,
+							})),
+					),
 				},
 				clientId: latestServerState.clientId,
 				undoLabel:
-					dragState.targets.length > 1
+					move.nodePathInfos.length > 1
 						? 'Move selected sequences'
 						: 'Move sequence',
 				redoLabel:
-					dragState.targets.length > 1
+					move.nodePathInfos.length > 1
 						? 'Move selected sequences back'
 						: 'Move sequence back',
 			});
@@ -3157,13 +2752,19 @@ export const useTimelineSequenceFromDrag = ({
 				sequences: sequencesRef.current,
 				overrideIdsToNodePaths: overrideIdToNodePathMappingsRef.current,
 			});
-			const timingTargets = getTimelineSequenceFromDragTargets({
-				tracks,
+			const move = getTimelineLayerMove({
+				layers: tracks,
+				sequences: sequencesRef.current,
+				sequenceNodePaths: overrideIdToNodePathMappingsRef.current,
 				draggedNodePathInfo: latestNodePathInfo,
 				selectedItems: latestSelectedItems,
-				sequences: sequencesRef.current,
-				overrideIdsToNodePaths: overrideIdToNodePathMappingsRef.current,
-				propStatuses: propStatusesRef.current,
+				compositionDurationInFrames: timelineDurationInFrames,
+				getSourceStatus: (options) =>
+					getSequenceMoveSourceStatus({
+						...options,
+						propStatuses: propStatusesRef.current,
+					}),
+				getMediaDurationInSeconds: getCachedMediaDurationInSeconds,
 			});
 			const selectedSources = latestSelectedItems.filter(
 				(item) => item.type === 'sequence',
@@ -3180,8 +2781,8 @@ export const useTimelineSequenceFromDrag = ({
 			const trackMove = createTrackMove({
 				snappingEnabled: latestRef.current.editorSnapping,
 				tracks,
-				sources: timingTargets?.length
-					? timingTargets.map((target) => target.nodePath)
+				sources: move.canMove
+					? move.nodePathInfos.map((item) => item.sequenceSubscriptionKey)
 					: sources,
 				fps:
 					latestNodePathInfo.sequenceSubscriptionKey.videoConfigValues?.fps ??
@@ -3192,8 +2793,7 @@ export const useTimelineSequenceFromDrag = ({
 						? latestRef.current.previewServerState.clientId
 						: '',
 			});
-			const targets = timingTargets ?? [];
-			if (targets.length === 0 && trackMove === null) {
+			if (!move.canMove && trackMove === null) {
 				return;
 			}
 
@@ -3214,11 +2814,11 @@ export const useTimelineSequenceFromDrag = ({
 				initialClientX: e.clientX,
 				initialClientY: e.clientY,
 				trackMove,
-				latestDeltaFrames: 0,
 				lastPreviewDeltaFrames: 0,
 				didMove: false,
 				pxPerFrame,
-				targets,
+				move,
+				latestResult: null,
 				selectionBeforeDrag: latestSelectedItems,
 				animationSelections: latestSelectedItems.filter(
 					(
@@ -3264,15 +2864,15 @@ export const useTimelineSequenceFromDrag = ({
 							return;
 						}
 
-						if (dragState.targets.length === 0) return;
-						const {deltaFrames, snapFrame} = getTimelineSequenceFromDragResult({
-							timelineDurationInFrames,
-							deltaFrames: pointerDeltaFrames,
-							pxPerFrame: dragState.pxPerFrame,
-							snappingEnabled: latestRef.current.editorSnapping,
-							targets: dragState.targets,
+						if (!dragState.move.canMove) return;
+						const result = dragState.move.getResult({
+							delta: pointerDeltaFrames,
+							snapping: latestRef.current.editorSnapping
+								? {pixelsPerFrame: dragState.pxPerFrame}
+								: null,
 						});
-						dragState.latestDeltaFrames = deltaFrames;
+						const {delta: deltaFrames, snapFrame} = result;
+						dragState.latestResult = result;
 						if (
 							!dragState.didMove &&
 							(deltaFrames !== 0 ||
@@ -3317,62 +2917,20 @@ export const useTimelineSequenceFromDrag = ({
 							);
 						}
 
-						const updates: DragOverrideUpdate[] = [];
-						const effectUpdates: EffectDragOverrideUpdate[] = [];
-
-						for (const target of dragState.targets) {
-							const nextFrom = getTimelineSequenceFromDragValue({
-								initialFrom: target.initialFrom,
-								deltaFrames: toParentDelta(
-									target.parentPlaybackRate,
-									deltaFrames,
-								),
-							});
-							updates.push({
-								nodePath: target.nodePath,
-								key: 'from',
-								value: Internals.makeStaticDragOverride(nextFrom),
-							});
-							for (const keyframeTarget of target.sequenceKeyframes) {
-								updates.push({
-									nodePath: keyframeTarget.nodePath,
-									key: keyframeTarget.fieldKey,
-									value: {
-										type: 'keyframed',
-										status: shiftKeyframedStatus({
-											status: keyframeTarget.status,
-											deltaFrames:
-												deltaFrames * keyframeTarget.parentPlaybackRate,
-											isDescendant: keyframeTarget.isDescendant,
-										}),
-									},
-								});
-							}
-
-							for (const keyframeTarget of target.effectKeyframes) {
-								effectUpdates.push({
-									nodePath: keyframeTarget.nodePath,
-									effectIndex: keyframeTarget.effectIndex,
-									key: keyframeTarget.fieldKey,
-									value: {
-										type: 'keyframed',
-										status: shiftKeyframedStatus({
-											status: keyframeTarget.status,
-											deltaFrames:
-												deltaFrames * keyframeTarget.parentPlaybackRate,
-											isDescendant: keyframeTarget.isDescendant,
-										}),
-									},
-								});
-							}
-						}
-
 						dragState.preview.setDragOverridesBatch(
-							updates,
+							result.optimisticValues.map(({nodePathInfo: info, ...value}) => ({
+								...value,
+								nodePath: info.sequenceSubscriptionKey,
+							})),
 							latestRef.current.updateDragOverridesBatch,
 						);
 						dragState.preview.setEffectDragOverridesBatch(
-							effectUpdates,
+							result.effectOptimisticValues.map(
+								({nodePathInfo: info, ...value}) => ({
+									...value,
+									nodePath: info.sequenceSubscriptionKey,
+								}),
+							),
 							latestRef.current.updateEffectDragOverridesBatch,
 						);
 					},

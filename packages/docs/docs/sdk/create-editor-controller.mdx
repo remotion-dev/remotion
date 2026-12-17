@@ -28,7 +28,7 @@ The function takes no arguments.
 
 An external store of `readonly EditorLayer[]`. Subscribe with `layers.subscribe(listener)` and read with `layers.getSnapshot()`. In React, pass both to `useSyncExternalStore()` as shown in the [overview](/docs/sdk/api#basic-example). Layers are populated while the composition is mounted and cleared when `<Canvas>` unmounts.
 
-`layers.getSequences()` returns the mounted sequences that the layers are calculated from, with their own `from` and `duration` instead of the visible range. It changes together with the snapshot. Pass it to [`getEditorSequenceTimingLimits()`](/docs/sdk/get-editor-sequence-timing-limits).
+`layers.getSequences()` returns the mounted sequences that the layers are calculated from, with their own `from` and `duration` instead of the visible range. It changes together with the snapshot. Pass it to [`getTimelineLayerMove()`](/docs/sdk/get-timeline-layer-move) and [`getEditorSequenceTimingLimits()`](/docs/sdk/get-editor-sequence-timing-limits).
 
 Each layer includes `sequence` registration data, `depth`, `nodePathInfo`, and timing fields such as `cascadedStart`, `localStart`, `keyframeDisplayOffset`, `keyframePlaybackRate`, and `sequenceFrameOffset`. The sequence's `from` and `duration` are its visible timeline range. `nodePathInfo` is `null` until a source identity is registered with [`setSequenceNodePaths()`](#setsequencenodepaths).
 

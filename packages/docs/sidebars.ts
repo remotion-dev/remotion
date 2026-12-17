@@ -2209,6 +2209,7 @@ const sidebars: SidebarsConfig = {
 				'sdk/remap-editor-selection',
 				'sdk/get-editor-sequence-actions',
 				'sdk/get-editor-sequence-split',
+				'sdk/get-timeline-layer-move',
 				'sdk/get-canvas-layer-move',
 				'sdk/get-canvas-layer-move-changes',
 				'sdk/get-canvas-nudge-delta',

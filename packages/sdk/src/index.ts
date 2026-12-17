@@ -60,6 +60,12 @@ export type {EditorSequenceActions} from './sequence-actions';
 export {getEditorSequenceSplit} from './sequence-split';
 export type {EditorSequenceSplit} from './sequence-split';
 export type {EditorSequenceSplitReason} from './sequence-actions';
+export {getTimelineLayerMove} from './timeline-layer-move';
+export type {
+	TimelineLayerMove,
+	TimelineLayerMoveResult,
+} from './timeline-layer-move';
+export type {TimelineLayerMoveReason} from './sequence-actions';
 export {
 	getCanvasLayerMove,
 	getCanvasLayerMoveChanges,

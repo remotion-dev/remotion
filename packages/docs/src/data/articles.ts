@@ -8399,6 +8399,15 @@ export const articles = [
 		slug: 'sdk/get-editor-sequence-timing-limits',
 	},
 	{
+		id: 'sdk/get-timeline-layer-move',
+		title: 'getTimelineLayerMove()',
+		relativePath: 'docs/sdk/get-timeline-layer-move.mdx',
+		compId: 'articles-docs-sdk-get-timeline-layer-move',
+		crumb: '@remotion/sdk',
+		noAi: false,
+		slug: 'sdk/get-timeline-layer-move',
+	},
+	{
 		id: 'sdk/index',
 		title: '@remotion/sdk',
 		relativePath: 'docs/sdk/index.mdx',

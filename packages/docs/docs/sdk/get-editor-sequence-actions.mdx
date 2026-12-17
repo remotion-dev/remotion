@@ -58,6 +58,8 @@ An object with the following properties:
 
 Whether the layer can be moved in time by changing `from`. `false` for a layer inside a [`<Series>`](/docs/series) or a [`<TransitionSeries>`](/docs/transitions/transitionseries), for a [`<Track>`](/docs/track), and if `from` is not a static value.
 
+[`getTimelineLayerMove()`](/docs/sdk/get-timeline-layer-move) returns the reason why a layer cannot be moved, and calculates the changes of a move.
+
 ### canTrimStart
 
 Whether the start of the layer can be trimmed. `durationInFrames` and `trimBefore` have to be static values, and also `from`, unless the layer is a [`<Series.Sequence>`](/docs/series) or a [`<TransitionSeries.Sequence>`](/docs/transitions/transitionseries). `false` for a [`<Track>`](/docs/track), and for any other layer inside a [`<Series>`](/docs/series) or a [`<TransitionSeries>`](/docs/transitions/transitionseries).
@@ -95,6 +97,7 @@ The function does not stop [`splitSequences()`](/docs/codemods/split-sequences) 
 - [Layers](/docs/sdk/layers)
 - [Moving and trimming layers](/docs/sdk/moving-and-trimming)
 - [`getEditorSequenceReorderSelection()`](/docs/sdk/get-editor-sequence-reorder-selection)
+- [`getTimelineLayerMove()`](/docs/sdk/get-timeline-layer-move)
 - [`getEditorSequenceSplit()`](/docs/sdk/get-editor-sequence-split)
 - [`splitSequences()`](/docs/codemods/split-sequences)
 - [`getNodeProps()`](/docs/codemods/get-node-props)
