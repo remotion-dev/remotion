@@ -1,7 +1,36 @@
 import {AbsoluteFill, useCurrentFrame} from 'remotion';
 const Component = () => {
 	const frame = useCurrentFrame();
-	if (frame === 14) {
+	if (frame >= 15 && frame <= 18) {
+		const fractionalGradient =
+			frame === 18
+				? 'linear-gradient(90deg, red 50%, blue 50%)'
+				: 'linear-gradient(yellow,yellow)';
+		return (
+			<AbsoluteFill style={{backgroundColor: 'white'}}>
+				{Array.from({length: 16}, (_, i) => (
+					<div
+						key={i}
+						style={{
+							position: 'absolute',
+							left: 10 + 90 * (i % 4) + (i % 4) * 0.25,
+							top: 10 + 60 * Math.floor(i / 4) + Math.floor(i / 4) * 0.25,
+							width: 60.375,
+							height: 35.625,
+							backgroundImage:
+								frame === 16
+									? fractionalGradient
+									: 'linear-gradient(transparent,transparent),' +
+										fractionalGradient,
+							filter: frame === 17 ? 'brightness(1)' : undefined,
+						}}
+					/>
+				))}
+			</AbsoluteFill>
+		);
+	}
+
+	if (frame === 14 || frame === 19) {
 		return (
 			<AbsoluteFill style={{backgroundColor: 'white'}}>
 				{['visible', 'hidden'].map((overflow, i) => (
@@ -13,7 +42,9 @@ const Component = () => {
 							top: 40,
 							font: 'italic 64px/1 serif',
 							backgroundImage:
-								'linear-gradient(transparent,transparent),linear-gradient(transparent,transparent)',
+								frame === 14
+									? 'linear-gradient(transparent,transparent),linear-gradient(transparent,transparent)'
+									: 'linear-gradient(transparent,transparent),linear-gradient(yellow,yellow)',
 							filter: 'brightness(1)',
 							overflow,
 						}}
@@ -260,5 +291,5 @@ export const gradientOrigin = {
 	width: 360,
 	height: 240,
 	fps: 30,
-	durationInFrames: 15,
+	durationInFrames: 20,
 } as const;

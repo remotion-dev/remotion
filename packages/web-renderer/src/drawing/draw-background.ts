@@ -84,8 +84,19 @@ export const drawBackground = async ({
 		clipText && !hasCssTransform && computedStyle.filter === 'none'
 			? snapTextBox(rect, scale)
 			: rect;
+	// Chromium snaps both edges of the layout box before scaling the gradient.
+	// Use the same box for clipping and sizing to avoid exposing a second tile.
+	const snapGradient =
+		!clipText &&
+		!hasCssTransform &&
+		backgroundImage.startsWith('linear-gradient(') &&
+		computedStyle.borderRadius === '0px' &&
+		/Chrome\/|Chromium\//.test(
+			element.ownerDocument.defaultView?.navigator.userAgent ?? '',
+		);
+	const paintBox = snapGradient ? snapTextBox(rect, 1) : backgroundBox;
 	const boundingRect = getBoxBasedOnBackgroundClip(
-		backgroundBox,
+		paintBox,
 		computedStyle,
 		backgroundClip,
 	);
@@ -134,7 +145,7 @@ export const drawBackground = async ({
 	}
 
 	const positioningArea = getBoxBasedOnBackgroundClip(
-		backgroundBox,
+		paintBox,
 		computedStyle,
 		backgroundImage.startsWith('linear-gradient(')
 			? layer.backgroundOrigin.split(',')[0].trim()
