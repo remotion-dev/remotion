@@ -91,6 +91,7 @@ export const drawElement = async ({
 			height: rect.height * scale,
 			scale,
 		});
+		if (!blurred) internalState.onBackdropBlurFailure?.();
 	}
 
 	const {backgroundImage, backgroundColor, backgroundClip} = computedStyle;

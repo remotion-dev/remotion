@@ -154,6 +154,7 @@ export const getCapturePlan = (root: HTMLElement, scale: number) => {
 				reason:
 					'URL masks are loaded by the built-in DOM composer to guarantee deterministic rendering.',
 				overlay: null,
+				retryNative: false,
 			};
 		if (
 			!unsupported &&
@@ -170,5 +171,6 @@ export const getCapturePlan = (root: HTMLElement, scale: number) => {
 		reason:
 			'The built-in DOM composer is used to match Chromium backdrop blur.',
 		overlay: getOverlayBlur(root, scale),
+		retryNative: true,
 	};
 };

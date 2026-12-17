@@ -2113,51 +2113,86 @@ test.for([0, 1, 2])(
 	},
 );
 
-test('retries native capture with the panel visible when the blur image is blocked', async (t) => {
-	if (!supportsNativeHtmlInCanvas()) {
-		t.skip();
-		return;
-	}
+test.for(['canvas', 'div', 'div with failed native draw'])(
+	'retries native capture over a %s when the blur image is blocked',
+	async (background, t) => {
+		if (!supportsNativeHtmlInCanvas()) {
+			t.skip();
+			return;
+		}
 
-	const prototype =
-		CanvasRenderingContext2D.prototype as CanvasRenderingContext2D & {
-			drawElementImage: (element: HTMLElement) => void;
-		};
-	const original = prototype.drawElementImage;
-	const visibility: string[] = [];
-	const animations: number[] = [];
-	const draw = spyOnNativeDraw().mockImplementation(function (
-		this: CanvasRenderingContext2D,
-		...args
-	) {
-		const [element] = args;
-		const panel = element.firstElementChild!.lastElementChild!;
-		visibility.push(getComputedStyle(panel).visibility);
-		animations.push(element.getAnimations({subtree: true}).length);
-		return original.apply(this, args);
-	});
-	const {decode} = HTMLImageElement.prototype;
-	const blocked = vi
-		.spyOn(HTMLImageElement.prototype, 'decode')
-		.mockImplementation(async function (this: HTMLImageElement) {
-			if (this.src.startsWith('data:image/svg+xml,'))
-				throw new Error('Blocked SVG');
-			await decode.call(this);
+		const prototype =
+			CanvasRenderingContext2D.prototype as CanvasRenderingContext2D & {
+				drawElementImage: (element: HTMLElement) => void;
+			};
+		const original = prototype.drawElementImage;
+		const visibility: string[] = [];
+		const animations: number[] = [];
+		const draw = spyOnNativeDraw().mockImplementation(function (
+			this: CanvasRenderingContext2D,
+			...args
+		) {
+			const [element] = args;
+			if (background === 'div with failed native draw')
+				throw new Error('Native draw failed');
+			if (background === 'div') return original.apply(this, args);
+			const panel = element.firstElementChild!.lastElementChild!;
+			visibility.push(getComputedStyle(panel).visibility);
+			animations.push(element.getAnimations({subtree: true}).length);
+			return original.apply(this, args);
 		});
-	t.onTestFinished(() => {
-		draw.mockRestore();
-		blocked.mockRestore();
-	});
-	await renderStillOnWeb({
-		composition: canvasBackdrop,
-		frame: 0,
-		inputProps: {},
-		licenseKey: 'free-license',
-		allowHtmlInCanvas: true,
-	});
-	expect(visibility).toEqual(['hidden', 'visible']);
-	expect(animations).toEqual([2, 0]);
-});
+		const {decode} = HTMLImageElement.prototype;
+		const blocked = vi
+			.spyOn(HTMLImageElement.prototype, 'decode')
+			.mockImplementation(async function (this: HTMLImageElement) {
+				if (this.src.startsWith('data:image/svg+xml,'))
+					throw new Error('Blocked SVG');
+				await decode.call(this);
+			});
+		t.onTestFinished(() => {
+			draw.mockRestore();
+			blocked.mockRestore();
+		});
+		const options = {
+			composition:
+				background === 'canvas'
+					? canvasBackdrop
+					: nativeBackdropCases.find(({mode}) => mode === 'cardRounded')!
+							.composition,
+			frame: 0,
+			inputProps: {},
+			licenseKey: 'free-license' as const,
+		};
+		const result = await renderStillOnWeb({
+			...options,
+			allowHtmlInCanvas: true,
+		});
+		expect(blocked).toHaveBeenCalled();
+		if (background !== 'canvas') {
+			if (background === 'div with failed native draw') {
+				expect(blocked).toHaveBeenCalledOnce();
+				const expected = await renderStillOnWeb({
+					...options,
+					allowHtmlInCanvas: false,
+				});
+				expect(
+					(
+						await compareNativePixels(
+							await expected.blob({format: 'png'}),
+							await result.blob({format: 'png'}),
+						)
+					).mismatchedPixels,
+				).toBe(0);
+			}
+
+			expect(draw).toHaveBeenCalledOnce();
+			return;
+		}
+
+		expect(visibility).toEqual(['hidden', 'visible']);
+		expect(animations).toEqual([2, 0]);
+	},
+);
 
 test('restores the blur panel before falling back after a failed native draw', async (t) => {
 	if (!supportsNativeHtmlInCanvas()) {

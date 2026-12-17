@@ -103,7 +103,9 @@ export const makeInternalState = ({
 	};
 };
 
-export type InternalState = ReturnType<typeof makeInternalState>;
+export type InternalState = ReturnType<typeof makeInternalState> & {
+	onBackdropBlurFailure?: () => void;
+};
 
 export type VisibilitySnapshot = WeakMap<Element, string> & {
 	backgrounds: WeakMap<Element, string>;

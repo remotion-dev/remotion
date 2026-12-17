@@ -841,6 +841,41 @@ export const createLayer = async ({
 }) => {
 	const scaledWidth = Math.ceil(cutout.width * scale);
 	const scaledHeight = Math.ceil(cutout.height * scale);
+	const drawDom = async (state: InternalState) => {
+		const canvas = new OffscreenCanvas(scaledWidth, scaledHeight);
+		const willReadFrequently =
+			!onlyBackgroundClipText && !onlyRoot && needsSolidFillSurface(element);
+		const context = canvas.getContext('2d', {
+			alpha: transparent,
+			willReadFrequently,
+		});
+		if (willReadFrequently) solidFillSurfaces.add(canvas);
+
+		if (!context) {
+			throw new Error('Could not get context');
+		}
+
+		// WebKit may retain alpha despite the context option. Initialize the opaque
+		// backdrop explicitly; intermediate layers explicitly retain alpha.
+		if (!transparent) {
+			context.fillRect(0, 0, scaledWidth, scaledHeight);
+		}
+
+		using _composition = htmlInCanvasContext?.beginDomComposition?.();
+		await compose({
+			element,
+			context,
+			logLevel,
+			parentRect: cutout,
+			internalState: state,
+			onlyBackgroundClipText,
+			scale,
+			waitForPageResponsiveness,
+			onlyRoot,
+		});
+
+		return context;
+	};
 
 	if (
 		!onlyBackgroundClipText &&
@@ -850,7 +885,7 @@ export const createLayer = async ({
 		onHtmlInCanvasLayerOutcome
 	) {
 		const plan = getCapturePlan(element, scale);
-		if (plan && !plan.overlay) {
+		if (plan && !plan.retryNative) {
 			onHtmlInCanvasLayerOutcome({
 				native: false,
 				reason: plan.reason,
@@ -881,6 +916,30 @@ export const createLayer = async ({
 				shouldWarn: false,
 			});
 		} else {
+			let fallback: OffscreenCanvasRenderingContext2D | null = null;
+			// A content security policy can block the rounded tint image. Keep
+			// the composed frame in case the native retry also fails. Scope the
+			// signal to this layer and restore the scaffold before native paint.
+			if (plan && !plan.overlay) {
+				let failed = false;
+				fallback = await drawDom({
+					...internalState,
+					onBackdropBlurFailure: () => {
+						failed = true;
+					},
+				});
+				if (!failed) {
+					onHtmlInCanvasLayerOutcome({
+						native: false,
+						reason: plan.reason,
+						shouldWarn: false,
+					});
+					return fallback;
+				}
+
+				internalState.rasterImageLoaderState.signal?.throwIfAborted();
+			}
+
 			try {
 				const capture = () =>
 					drawWithHtmlInCanvas({
@@ -933,41 +992,10 @@ export const createLayer = async ({
 					'HTML-in-canvas capture failed, falling back to software compose',
 					err,
 				);
+				if (fallback) return fallback;
 			}
 		}
 	}
 
-	const canvas = new OffscreenCanvas(scaledWidth, scaledHeight);
-	const willReadFrequently =
-		!onlyBackgroundClipText && !onlyRoot && needsSolidFillSurface(element);
-	const context = canvas.getContext('2d', {
-		alpha: transparent,
-		willReadFrequently,
-	});
-	if (willReadFrequently) solidFillSurfaces.add(canvas);
-
-	if (!context) {
-		throw new Error('Could not get context');
-	}
-
-	// WebKit may retain alpha despite the context option. Initialize the opaque
-	// backdrop explicitly; intermediate layers explicitly retain alpha.
-	if (!transparent) {
-		context.fillRect(0, 0, scaledWidth, scaledHeight);
-	}
-
-	using _composition = htmlInCanvasContext?.beginDomComposition?.();
-	await compose({
-		element,
-		context,
-		logLevel,
-		parentRect: cutout,
-		internalState,
-		onlyBackgroundClipText,
-		scale,
-		waitForPageResponsiveness,
-		onlyRoot,
-	});
-
-	return context;
+	return drawDom(internalState);
 };
