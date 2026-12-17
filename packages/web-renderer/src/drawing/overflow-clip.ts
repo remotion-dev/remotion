@@ -77,8 +77,7 @@ export const establishesFixedContainingBlock = (
 	if (
 		(style.filter && style.filter !== 'none') ||
 		(style.backdropFilter && style.backdropFilter !== 'none') ||
-		/\b(?:paint|layout|strict|content)\b/.test(style.contain) ||
-		/\bsize\b/.test(style.containerType)
+		/\b(?:paint|layout|strict|content)\b/.test(style.contain)
 	) {
 		return true;
 	}

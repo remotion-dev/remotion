@@ -1,4 +1,5 @@
 import {expect, test} from 'vitest';
+import {getOutsetRadius} from '../drawing/border-radius';
 import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
 import {overflowClip} from './fixtures/overflow-clip';
@@ -74,3 +75,9 @@ test.for(
 		).toBe(0);
 	},
 );
+
+test('outset clip margins preserve sharp corners and reduce small radii', () => {
+	expect(getOutsetRadius(0, 40)).toBe(0);
+	expect(getOutsetRadius(1, 40)).toBeCloseTo(3.925625, 6);
+	expect(getOutsetRadius(40, 40)).toBe(80);
+});

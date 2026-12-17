@@ -530,6 +530,11 @@ export const calculateTransforms = ({
 				isolated ||
 				svgClip !== null ||
 				computedStyle.filter.includes('url(') ||
+				// Clip the children before filtering so the blur halo can extend
+				// beyond the overflow edge.
+				(computedStyle.filter.includes('blur(') &&
+					(computedStyle.overflowX === 'clip' ||
+						computedStyle.overflowY === 'clip')) ||
 				needsCjkFilterGroup(element, computedStyle.filter);
 
 			filterForPrecompositing =

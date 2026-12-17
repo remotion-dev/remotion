@@ -1,5 +1,5 @@
 import type {BorderRadiusCorners} from './border-radius';
-import {setBorderRadius} from './border-radius';
+import {getOutsetRadius, setBorderRadius} from './border-radius';
 import {getPaddingBox} from './get-padding-box';
 import {
 	canApplyOverflowClip,
@@ -99,8 +99,8 @@ export const setOverflow = ({
 					)
 				: rect;
 			const expand = (corner: BorderRadiusCorners['topLeft']) => ({
-				horizontal: corner.horizontal ? corner.horizontal + margin : 0,
-				vertical: corner.vertical ? corner.vertical + margin : 0,
+				horizontal: getOutsetRadius(corner.horizontal, margin),
+				vertical: getOutsetRadius(corner.vertical, margin),
 			});
 			return setBorderRadius({
 				ctx,
