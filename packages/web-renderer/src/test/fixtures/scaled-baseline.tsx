@@ -16,9 +16,21 @@ const Component = () => {
 						display: 'flex',
 						alignItems: 'center',
 						font: 'bold ' + [16, 22, 31, 36][Math.floor(i / 4)] + 'px Arial',
-						...(frame === 1
+						transform: [
+							undefined,
+							undefined,
+							'translateY(0.25px)',
+							'translateX(0.25px)',
+							'translate(0.5px,-0.25px)',
+						][frame],
+						...(frame > 0
 							? {
-									backgroundImage: 'linear-gradient(90deg,red,red)',
+									backgroundImage:
+										frame === 1
+											? 'linear-gradient(90deg,red,red)'
+											: frame === 3
+												? 'linear-gradient(90deg,red 48px,blue 48px)'
+												: 'linear-gradient(180deg,red 30px,blue 30px)',
 									backgroundClip: 'text',
 									color: 'transparent',
 								}
@@ -37,6 +49,6 @@ export const scaledBaseline = {
 	height: 240,
 	id: 'scaled-baseline',
 	fps: 30,
-	durationInFrames: 2,
+	durationInFrames: 5,
 	component: Component,
 } as const;

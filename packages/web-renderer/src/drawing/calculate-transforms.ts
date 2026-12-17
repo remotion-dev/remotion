@@ -359,6 +359,7 @@ const resolveProjectedTransform = (
 export type TextMeasurement = {
 	layerTop: number | null;
 	upscaled: boolean | null;
+	onlyBackgroundClipText: boolean | null;
 };
 
 // Individual scale and rotate properties can cancel the transform list.
@@ -915,7 +916,13 @@ export const calculateTransforms = ({
 		!hasFractionalScroll(element, rootElement);
 	// Chromium snaps a line to its CSS baseline before the output scale
 	// is applied. Leave transformed layers in their own coordinate system.
-	if (textMeasurement?.upscaled && !hasCssTransform && canSnapText()) {
+	if (
+		textMeasurement?.upscaled &&
+		(!hasCssTransform ||
+			(textMeasurement.onlyBackgroundClipText &&
+				transforms.every((t) => t.matrices.every((m) => m.isIdentity)))) &&
+		canSnapText()
+	) {
 		textMeasurement.layerTop = 0;
 	}
 
@@ -968,8 +975,11 @@ export const calculateTransforms = ({
 		// Resolve its layer origin only when the SVG text path is actually used.
 		getTextMatrix: () =>
 			hasCssTransform && canSnapText()
-				? composeTransforms(transforms, true, {layerTop: null, upscaled: null})
-						.matrix
+				? composeTransforms(transforms, true, {
+						layerTop: null,
+						upscaled: null,
+						onlyBackgroundClipText: null,
+					}).matrix
 				: null,
 		getProjectedFillGeometry: () =>
 			// Preserve fractional motion on the card and its ancestors.
