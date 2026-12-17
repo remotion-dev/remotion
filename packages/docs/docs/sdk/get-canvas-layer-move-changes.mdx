@@ -1,12 +1,12 @@
 ---
-image: https://remotion.media/docs/generated/articles-docs-sdk-get-editor-canvas-layer-move-changes.png
-title: getEditorCanvasLayerMoveChanges()
+image: https://remotion.media/docs/generated/articles-docs-sdk-get-canvas-layer-move-changes.png
+title: getCanvasLayerMoveChanges()
 crumb: '@remotion/sdk'
 ---
 
-# getEditorCanvasLayerMoveChanges()
+# getCanvasLayerMoveChanges()
 
-Moves [layers](/docs/sdk/layers) by a distance, which changes their position on the canvas, not their time in the timeline. Returns the changes to write into the source code, and the values that show the new position until they are written. [`getEditorCanvasLayerMove()`](/docs/sdk/get-editor-canvas-layer-move) decides which layers move. To move layers in time, see [Moving and trimming layers](/docs/sdk/moving-and-trimming).
+Moves [layers](/docs/sdk/layers) by a distance, which changes their position on the canvas, not their time in the timeline. Returns the changes to write into the source code, and the values that show the new position until they are written. [`getCanvasLayerMove()`](/docs/sdk/get-canvas-layer-move) decides which layers move. To move layers in time, see [Moving and trimming layers](/docs/sdk/moving-and-trimming).
 
 :::warning
 
@@ -20,11 +20,11 @@ This example moves layers while the value of a slider changes, and writes the re
 // @moduleResolution: bundler
 import type {EditorSequencePropChange} from '@remotion/sdk';
 // ---cut---
-import {getEditorCanvasLayerMoveChanges, type EditorController, type EditorCanvasLayerMove} from '@remotion/sdk';
+import {getCanvasLayerMoveChanges, type EditorController, type CanvasLayerMove} from '@remotion/sdk';
 
 type StartOptions = {
   controller: EditorController;
-  move: EditorCanvasLayerMove;
+  move: CanvasLayerMove;
   // Your function: writes the changes into the source code, resolves once the new code is mounted
   persist: (changes: readonly EditorSequencePropChange[]) => Promise<void>;
 };
@@ -34,7 +34,7 @@ export const startLayerMove = ({controller, move, persist}: StartOptions) => {
 
   return {
     onChange: (deltaX: number) => {
-      const result = getEditorCanvasLayerMoveChanges({move, deltaX, deltaY: 0});
+      const result = getCanvasLayerMoveChanges({move, deltaX, deltaY: 0});
       changes = result.changes;
       for (const optimisticValue of result.optimisticValues) {
         controller.optimisticValues.set(optimisticValue);
@@ -61,7 +61,7 @@ An object with the following properties:
 
 ### move
 
-The return value of [`getEditorCanvasLayerMove()`](/docs/sdk/get-editor-canvas-layer-move). Use the same object until the move ends.
+The return value of [`getCanvasLayerMove()`](/docs/sdk/get-canvas-layer-move). Use the same object until the move ends.
 
 ### deltaX
 
@@ -83,7 +83,7 @@ A change with `type: 'static'` has a `value` and a `defaultValue` for [`updateNo
 
 A change with `type: 'keyframe'` is returned for a position that is animated with [`interpolate()`](/docs/interpolate). It has a `value` and the `frame` at which [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes) adds or replaces a keyframe.
 
-[`getEditorCanvasLayerMove()`](/docs/sdk/get-editor-canvas-layer-move) shows how to write both into the source code.
+[`getCanvasLayerMove()`](/docs/sdk/get-canvas-layer-move) shows how to write both into the source code.
 
 ### optimisticValues
 
@@ -95,7 +95,7 @@ An array with one object for each layer that moves, for [`controller.optimisticV
 
 ## See also
 
-- [`getEditorCanvasLayerMove()`](/docs/sdk/get-editor-canvas-layer-move)
-- [`getEditorCanvasNudgeDelta()`](/docs/sdk/get-editor-canvas-nudge-delta)
+- [`getCanvasLayerMove()`](/docs/sdk/get-canvas-layer-move)
+- [`getCanvasNudgeDelta()`](/docs/sdk/get-canvas-nudge-delta)
 - [Dragging elements](/docs/sdk/dragging-elements)
 - [Turning changes into code](/docs/sdk/applying-changes)

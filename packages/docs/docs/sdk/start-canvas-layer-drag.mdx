@@ -1,10 +1,10 @@
 ---
-image: https://remotion.media/docs/generated/articles-docs-sdk-start-editor-canvas-layer-drag.png
-title: startEditorCanvasLayerDrag()
+image: https://remotion.media/docs/generated/articles-docs-sdk-start-canvas-layer-drag.png
+title: startCanvasLayerDrag()
 crumb: '@remotion/sdk'
 ---
 
-# startEditorCanvasLayerDrag()
+# startCanvasLayerDrag()
 
 Selects a [layer](/docs/sdk/layers) when the pointer is pressed on it, and changes its position on the canvas with the pointer, not its time in the timeline. To move layers in time, see [Moving and trimming layers](/docs/sdk/moving-and-trimming).
 
@@ -25,10 +25,10 @@ This component draws the outline of one layer. It goes into an element that cove
 import React, {useEffect, useRef} from 'react';
 import {
   findEditorLayers,
-  getEditorCanvasLayerMove,
+  getCanvasLayerMove,
   getEditorSelectionItemKey,
   getEditorSequenceNodePathInfo,
-  startEditorCanvasLayerDrag,
+  startCanvasLayerDrag,
   useEditorSelection,
   type EditorController,
   type EditorLayer,
@@ -66,7 +66,7 @@ export const LayerOutline: React.FC<{
   });
 
   const getMove = (layers: readonly EditorLayer[]) => {
-    const move = getEditorCanvasLayerMove({
+    const move = getCanvasLayerMove({
       layers,
       frame: playhead,
       getSequencePropStatuses,
@@ -77,7 +77,7 @@ export const LayerOutline: React.FC<{
 
   const onPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
     const layers = controller.layers.getSnapshot();
-    cancelDrag.current = startEditorCanvasLayerDrag({
+    cancelDrag.current = startCanvasLayerDrag({
       event,
       captureTarget: event.currentTarget,
       scale,
@@ -187,7 +187,7 @@ It has no effect if [`selected`](#selected) is `true`.
 
 ### canMove
 
-Whether a drag can start on the pressed layer. Use [`getEditorCanvasLayerMove()`](/docs/sdk/get-editor-canvas-layer-move) to find out whether it can be moved. If `false`, dragging it moves nothing, also if it is selected together with layers that can be moved.
+Whether a drag can start on the pressed layer. Use [`getCanvasLayerMove()`](/docs/sdk/get-canvas-layer-move) to find out whether it can be moved. If `false`, dragging it moves nothing, also if it is selected together with layers that can be moved.
 
 It has no effect if the press is [inside the selection](#insideselection) and the layer is not selected itself. Dragging then moves the selection, not the pressed layer.
 
@@ -201,7 +201,7 @@ Called with `{mode}` when the pressed layer should be selected. `mode` is `'repl
 
 ### getMove
 
-Returns where the layers start, as the return value of [`getEditorCanvasLayerMove()`](/docs/sdk/get-editor-canvas-layer-move), or `null` to not start a drag. The argument is `'pressed'` if only the pressed layer is dragged, or `'selected'` for all selected layers.
+Returns where the layers start, as the return value of [`getCanvasLayerMove()`](/docs/sdk/get-canvas-layer-move), or `null` to not start a drag. The argument is `'pressed'` if only the pressed layer is dragged, or `'selected'` for all selected layers.
 
 It is called at most once, and not if the press cannot become a drag. If the press selects the layer at once, [`onSelect()`](#onselect) was called before. For a press [inside the selection](#insideselection), `onSelect()` is called later or not at all. If your application has input that is not saved yet, this is the place to save it.
 
@@ -216,9 +216,9 @@ declare const scale: number;
 declare const getBoxes: (layers: 'pressed' | 'selected') => readonly Box[];
 declare const drawSnapLines: (lines: {axis: 'x' | 'y'; position: number}[]) => void;
 // ---cut---
-import type {startEditorCanvasLayerDrag} from '@remotion/sdk';
+import type {startCanvasLayerDrag} from '@remotion/sdk';
 
-export const snapping: Parameters<typeof startEditorCanvasLayerDrag>[0]['snapping'] = {
+export const snapping: Parameters<typeof startCanvasLayerDrag>[0]['snapping'] = {
   compositionWidth: 1920,
   compositionHeight: 1080,
   guides: [{orientation: 'vertical', position: 960, show: true}],
@@ -292,8 +292,8 @@ A function that cancels the drag, or `null` if the press cannot become a drag. C
 
 ## See also
 
-- [`getEditorCanvasLayerMove()`](/docs/sdk/get-editor-canvas-layer-move)
-- [`getEditorCanvasNudgeDelta()`](/docs/sdk/get-editor-canvas-nudge-delta)
+- [`getCanvasLayerMove()`](/docs/sdk/get-canvas-layer-move)
+- [`getCanvasNudgeDelta()`](/docs/sdk/get-canvas-nudge-delta)
 - [`<Canvas>`](/docs/sdk/canvas)
 - [Dragging elements](/docs/sdk/dragging-elements)
 - [Outlines](/docs/sdk/outlines)

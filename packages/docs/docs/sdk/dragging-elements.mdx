@@ -24,9 +24,9 @@ Moving works for an element that:
 - Has its source node registered with [`controller.setSequenceNodePaths()`](/docs/sdk/create-editor-controller#setsequencenodepaths), as shown in [Adding to your app](/docs/sdk/adding-to-your-app).
 - Is translated in pixels, not in percent or another unit.
 
-An element that cannot be moved can still be selected. Dragging it moves nothing, unless the reason is that its position is not written in pixels, for example `10%` or `10em`, and other selected elements can be moved. If another selected element is dragged, it stays where it is while the others move. [`getEditorCanvasLayerMove()`](/docs/sdk/get-editor-canvas-layer-move) returns the reason why a layer cannot be moved, for example to show it in your user interface.
+An element that cannot be moved can still be selected. Dragging it moves nothing, unless the reason is that its position is not written in pixels, for example `10%` or `10em`, and other selected elements can be moved. If another selected element is dragged, it stays where it is while the others move. [`getCanvasLayerMove()`](/docs/sdk/get-canvas-layer-move) returns the reason why a layer cannot be moved, for example to show it in your user interface.
 
-To draw your own outlines and drag them, use [`startEditorCanvasLayerDrag()`](/docs/sdk/start-editor-canvas-layer-drag). To move elements from elsewhere, for example with a button or with the arrow keys while another part of your editor is focused, use [`getEditorCanvasLayerMove()`](/docs/sdk/get-editor-canvas-layer-move), [`getEditorCanvasLayerMoveChanges()`](/docs/sdk/get-editor-canvas-layer-move-changes) and [`getEditorCanvasNudgeDelta()`](/docs/sdk/get-editor-canvas-nudge-delta).
+To draw your own outlines and drag them, use [`startCanvasLayerDrag()`](/docs/sdk/start-canvas-layer-drag). To move elements from elsewhere, for example with a button or with the arrow keys while another part of your editor is focused, use [`getCanvasLayerMove()`](/docs/sdk/get-canvas-layer-move), [`getCanvasLayerMoveChanges()`](/docs/sdk/get-canvas-layer-move-changes) and [`getCanvasNudgeDelta()`](/docs/sdk/get-canvas-nudge-delta).
 
 With [`interaction="interact"`](/docs/sdk/canvas#interaction), the `<Canvas>` draws no outlines, so nothing can be dragged.
 
@@ -175,13 +175,13 @@ While an element is dragged, `<Canvas>` snaps it to the composition and draws th
 - Holding Command or Ctrl during the drag turns snapping off.
 - Moving with the arrow keys does not snap.
 
-Elements do not snap to each other. `<Canvas>` has no prop to turn snapping off, change the distance, add snap targets or restyle the lines. With your own outlines, [`startEditorCanvasLayerDrag()`](/docs/sdk/start-editor-canvas-layer-drag#snapping) can drag without snapping and snap to guides.
+Elements do not snap to each other. `<Canvas>` has no prop to turn snapping off, change the distance, add snap targets or restyle the lines. With your own outlines, [`startCanvasLayerDrag()`](/docs/sdk/start-canvas-layer-drag#snapping) can drag without snapping and snap to guides.
 
 ## See also
 
 - [`<Canvas>`](/docs/sdk/canvas)
-- [`startEditorCanvasLayerDrag()`](/docs/sdk/start-editor-canvas-layer-drag)
-- [`getEditorCanvasLayerMove()`](/docs/sdk/get-editor-canvas-layer-move)
+- [`startCanvasLayerDrag()`](/docs/sdk/start-canvas-layer-drag)
+- [`getCanvasLayerMove()`](/docs/sdk/get-canvas-layer-move)
 - [Turning changes into code](/docs/sdk/applying-changes)
 - [`updateNodeProps()`](/docs/codemods/update-node-props)
 - [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes)
