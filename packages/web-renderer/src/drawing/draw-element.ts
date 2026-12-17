@@ -4,7 +4,7 @@ import {parseBorderRadius, setBorderRadius} from './border-radius';
 import {getNarrowerRect} from './clamp-rect-to-parent-bounds';
 import {getInsetRect, parseClipPath, setClipPath} from './clip-path';
 import {drawBackdropBlur} from './draw-backdrop-filter';
-import {drawBackground} from './draw-background';
+import {drawBackground, getLinearLayers} from './draw-background';
 import {drawBorder} from './draw-border';
 import {drawBorderRadius} from './draw-box-shadow';
 import {drawOutline} from './draw-outline';
@@ -224,31 +224,43 @@ export const drawElement = async ({
 			borderRadius,
 			inset: false,
 		});
-		let finishBorderRadius = setBorderRadius({
-			ctx: context,
-			rect,
-			borderRadius,
-			forceClipEvenWhenZero: false,
-			computedStyle,
-			backgroundClip,
-		});
-
-		await drawBackground({
-			blurred,
-			hasCssTransform,
-			backgroundImage,
-			context,
-			rect: fillRect ?? rect,
-			backgroundColor: blurred && radius > 0 ? 'transparent' : backgroundColor,
-			backgroundClip,
-			element,
-			logLevel,
-			internalState,
-			computedStyle,
-			offsetLeft: parentRect.left,
-			offsetTop: parentRect.top,
-			scale,
-		});
+		const layers = getLinearLayers(computedStyle);
+		const last = (layers?.length ?? 1) - 1;
+		let finishBorderRadius = () => {};
+		// Paint back to front. Only the bottom image clips the background color.
+		for (let i = last; i >= 0; i--) {
+			const layer = layers?.[i] ?? computedStyle;
+			const clip = layers ? layer.backgroundClip : backgroundClip;
+			finishBorderRadius = setBorderRadius({
+				ctx: context,
+				rect,
+				borderRadius,
+				forceClipEvenWhenZero: false,
+				computedStyle,
+				backgroundClip: clip,
+			});
+			await drawBackground({
+				layer,
+				blurred,
+				hasCssTransform,
+				backgroundImage: layer.backgroundImage,
+				context,
+				rect: fillRect ?? rect,
+				backgroundColor:
+					i === last && !(blurred && radius > 0)
+						? backgroundColor
+						: 'transparent',
+				backgroundClip: clip,
+				element,
+				logLevel,
+				internalState,
+				computedStyle,
+				offsetLeft: parentRect.left,
+				offsetTop: parentRect.top,
+				scale,
+			});
+			if (i > 0) finishBorderRadius();
+		}
 
 		if (computedStyle.boxShadow.includes('inset')) {
 			finishBorderRadius();
@@ -324,7 +336,6 @@ export const drawElement = async ({
 			borderRadius,
 			element,
 			computedStyle,
-			backgroundClip,
 		});
 
 	// SVG text already carries overflow: clip and its margin. Applying a

@@ -1,6 +1,7 @@
 import type {LogLevel} from 'remotion';
 import type {InternalState} from '../internal-state';
 import {createLayer} from '../take-screenshot';
+import {splitAtTopLevel} from './background-image-rect';
 import {getBlendMode} from './calculate-transforms';
 import {getBackgroundFill, isColorTransparent} from './get-background-fill';
 import {getBoxBasedOnBackgroundClip} from './get-padding-box';
@@ -20,7 +21,57 @@ const snapTextBox = (rect: DOMRect, scale: number) => {
 	);
 };
 
+type Layer = Pick<
+	CSSStyleDeclaration,
+	| 'backgroundImage'
+	| 'backgroundClip'
+	| 'backgroundOrigin'
+	| 'backgroundRepeat'
+	| 'backgroundPosition'
+	| 'backgroundSize'
+>;
+
+// Computed longhands can have different list lengths. CSS cycles each
+// list independently, starting with the topmost image.
+export const getLinearLayers = (style: CSSStyleDeclaration): Layer[] | null => {
+	if (
+		!style.backgroundImage.startsWith('linear-gradient(') ||
+		!style.backgroundImage.includes('),')
+	)
+		return null;
+	const images = splitAtTopLevel(style.backgroundImage, ',');
+	if (
+		images.length < 2 ||
+		!images.every(
+			(image) => image === 'none' || image.startsWith('linear-gradient('),
+		) ||
+		style.backgroundBlendMode
+			.split(',')
+			.some((mode) => mode.trim() !== 'normal')
+	)
+		return null;
+	const layerValues = (value: string) => {
+		const values = splitAtTopLevel(value, ',');
+		return (index: number) => values[index % values.length];
+	};
+
+	const clip = layerValues(style.backgroundClip);
+	const origin = layerValues(style.backgroundOrigin);
+	const position = layerValues(style.backgroundPosition);
+	const size = layerValues(style.backgroundSize);
+	const repeat = layerValues(style.backgroundRepeat);
+	return images.map((backgroundImage, index) => ({
+		backgroundImage,
+		backgroundClip: clip(index),
+		backgroundOrigin: origin(index),
+		backgroundRepeat: repeat(index),
+		backgroundPosition: position(index),
+		backgroundSize: size(index),
+	}));
+};
+
 export const drawBackground = async ({
+	layer,
 	blurred,
 	hasCssTransform,
 	backgroundImage,
@@ -36,6 +87,7 @@ export const drawBackground = async ({
 	offsetTop: parentOffsetTop,
 	scale,
 }: {
+	layer: Layer;
 	blurred: boolean;
 	hasCssTransform: boolean;
 	backgroundImage: string;
@@ -126,8 +178,8 @@ export const drawBackground = async ({
 		backgroundBox,
 		computedStyle,
 		backgroundImage.startsWith('linear-gradient(')
-			? computedStyle.backgroundOrigin.split(',')[0].trim()
-			: computedStyle.backgroundOrigin,
+			? layer.backgroundOrigin.split(',')[0].trim()
+			: layer.backgroundOrigin,
 	);
 	const paintFill = (
 		target: OffscreenCanvasRenderingContext2D,
@@ -222,11 +274,11 @@ export const drawBackground = async ({
 		backgroundContext.fillRect(0, 0, boundingRect.width, boundingRect.height);
 		const groupFill = await getBackgroundFill({
 			backgroundImage,
-			backgroundRepeat: computedStyle.backgroundRepeat,
+			backgroundRepeat: layer.backgroundRepeat,
 			internalState,
 			positioningArea,
-			backgroundPosition: computedStyle.backgroundPosition,
-			backgroundSize: computedStyle.backgroundSize,
+			backgroundPosition: layer.backgroundPosition,
+			backgroundSize: layer.backgroundSize,
 			contextToDraw: backgroundContext,
 			boundingRect,
 			offsetLeft: boundingRect.left,
@@ -281,11 +333,11 @@ export const drawBackground = async ({
 
 	const backgroundFill = await getBackgroundFill({
 		backgroundImage,
-		backgroundRepeat: computedStyle.backgroundRepeat,
+		backgroundRepeat: layer.backgroundRepeat,
 		internalState,
 		positioningArea,
-		backgroundPosition: computedStyle.backgroundPosition,
-		backgroundSize: computedStyle.backgroundSize,
+		backgroundPosition: layer.backgroundPosition,
+		backgroundSize: layer.backgroundSize,
 		contextToDraw,
 		boundingRect,
 		offsetLeft,

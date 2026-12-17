@@ -1,6 +1,58 @@
 import {AbsoluteFill, useCurrentFrame} from 'remotion';
 const Component = () => {
 	const frame = useCurrentFrame();
+	if (frame >= 7) {
+		const transparent = 'linear-gradient(transparent,transparent)';
+		return (
+			<AbsoluteFill
+				style={{
+					backgroundColor: '#172538',
+					padding: 12,
+					gap: 12,
+					display: 'grid',
+					gridTemplateColumns: '1fr 1fr',
+					gridTemplateRows: '1fr 1fr',
+				}}
+			>
+				{[
+					'border-box, padding-box',
+					'padding-box, border-box',
+					'content-box, padding-box',
+					'border-box, content-box',
+				].map((backgroundClip) => (
+					<div
+						key={backgroundClip}
+						style={{
+							backgroundClip,
+							backgroundColor: '#f05',
+							border: '8px solid transparent',
+							padding: 10,
+							position: 'relative',
+							overflow: frame === 8 ? 'hidden' : 'visible',
+							backgroundImage:
+								frame === 9
+									? 'linear-gradient(90deg,#50dec9 0 28px,transparent 28px),linear-gradient(0deg,#ffbc54 0 22px,#48e 22px)'
+									: transparent + ', ' + transparent,
+							backgroundOrigin: 'content-box, border-box',
+							backgroundSize: '56px 100%,100% 44px',
+							backgroundRepeat: 'repeat-x, repeat-y',
+						}}
+					>
+						{frame === 8 ? (
+							<div
+								style={{
+									position: 'absolute',
+									inset: -20,
+									backgroundColor: '#48e',
+								}}
+							/>
+						) : null}
+					</div>
+				))}
+			</AbsoluteFill>
+		);
+	}
+
 	const gradient =
 		'linear-gradient(90deg, #ff705c 0 36px, #47d4bd 36px 70%, #6682ff 70%)';
 	return (
@@ -64,5 +116,5 @@ export const gradientOrigin = {
 	width: 360,
 	height: 240,
 	fps: 30,
-	durationInFrames: 7,
+	durationInFrames: 10,
 } as const;
