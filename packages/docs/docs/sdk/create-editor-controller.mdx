@@ -113,7 +113,9 @@ The `<Canvas>` sets optimistic values itself while an outline is being [moved](/
 
 #### set()
 
-`set({nodePathInfo, key, value})` sets an optimistic value for one prop of the sequence identified by `nodePathInfo`, a `SequenceNodePathInfo` from a track or a selection item. `key` is a key of the element's interactivity schema in dot notation, such as `'style.translate'`, `'from'` or `'durationInFrames'`.
+`set({nodePathInfo, effectIndex, key, value})` sets an optimistic value for one prop of the sequence identified by `nodePathInfo`, a `SequenceNodePathInfo` from a track or a selection item. `key` is a key of the element's interactivity schema in dot notation, such as `'style.translate'`, `'from'` or `'durationInFrames'`.
+
+`effectIndex` is `null` for a prop of the element. To preview a parameter of an [effect](/docs/effects), pass the position of the effect in the `effects` array, and the name of the parameter as `key`.
 
 `value` is an `EditorOptimisticValue`, either `{type: 'static', value}` to show a fixed value, or `{type: 'keyframed', status}` where `status` is a keyframed prop status as returned by [`getEditorPropStatuses()`](/docs/sdk/get-editor-prop-statuses) with the keyframes you want to preview. A keyframed optimistic value is evaluated at the current frame.
 
@@ -127,6 +129,7 @@ declare const persist: (value: number) => Promise<void>;
 export const onScrub = (value: number) => {
   controller.optimisticValues.set({
     nodePathInfo,
+    effectIndex: null,
     key: 'style.opacity',
     value: {
       type: 'static',
@@ -145,7 +148,7 @@ The `runtimeValues` of the track keep reporting the values from the source while
 
 #### clear()
 
-`clear(nodePathInfo)` removes every optimistic value of the sequence.
+`clear(nodePathInfo)` removes every optimistic value of the sequence, including those of its effects.
 
 ## Compatibility
 

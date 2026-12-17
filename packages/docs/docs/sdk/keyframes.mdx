@@ -48,7 +48,7 @@ export const getKeyframedProps = (project: CodemodProject, track: EditorLayer): 
   });
 
   return Object.entries(propStatuses).flatMap(([key, propStatus]) => {
-    return propStatus.status === 'keyframed' ? [{nodePathInfo, track, schema, key, propStatus}] : [];
+    return propStatus.status === 'keyframed' ? [{nodePathInfo, effectIndex: null, track, schema, key, propStatus}] : [];
   });
 };
 ```
@@ -67,20 +67,21 @@ declare const controller: EditorController;
 declare const getProject: () => CodemodProject;
 declare const commit: (project: CodemodProject) => Promise<void>;
 // ---cut---
-import {applyCodemodChanges, updateNodeKeyframes} from '@remotion/codemods';
+import {applyCodemodChanges, updateEffectKeyframes, updateNodeKeyframes} from '@remotion/codemods';
 import type {EditorKeyframeChange} from '@remotion/sdk';
 
 export const commitKeyframeChanges = async (changes: readonly EditorKeyframeChange[]) => {
   let project = getProject();
-  for (const change of changes) {
-    const {absolutePath, nodePath, videoConfigValues} = change.nodePathInfo.sequenceSubscriptionKey;
-    const result = updateNodeKeyframes({
+  for (const {nodePathInfo, effectIndex, key, operation, schema} of changes) {
+    const {absolutePath, nodePath, videoConfigValues} = nodePathInfo.sequenceSubscriptionKey;
+    const node = {filePath: absolutePath, nodePath};
+    const edit = {
       project,
-      node: {filePath: absolutePath, nodePath},
-      updates: [{key: change.key, operation: change.operation}],
-      schema: change.schema,
+      updates: [{key, operation}],
+      schema,
       videoConfig: videoConfigValues ?? undefined,
-    });
+    };
+    const result = effectIndex === null ? updateNodeKeyframes({...edit, node}) : updateEffectKeyframes({...edit, effect: {...node, effectIndex}});
     project = applyCodemodChanges(project, result.changes);
   }
 
@@ -92,6 +93,8 @@ export const commitKeyframeChanges = async (changes: readonly EditorKeyframeChan
 ```
 
 `getProject()` and `commit()` are functions of your application, as in [Turning changes into code](/docs/sdk/applying-changes#example).
+
+`effectIndex` is `null` for a prop of the layer. For a parameter of an [effect](/docs/sdk/effects), it is the position of the effect in the `effects` array, and [`updateEffectKeyframes()`](/docs/codemods/update-effect-keyframes) writes the change.
 
 `videoConfig` lets the codemod find a keyframe that is written as an expression. It is the `videoConfigValues` that was passed to [`setSequenceNodePaths()`](/docs/sdk/create-editor-controller#setsequencenodepaths) and must be the same video config as in step 1.
 
@@ -190,15 +193,15 @@ import {commitKeyframeChanges} from './commit-keyframe-changes';
 import type {KeyframedProp} from './get-keyframed-props';
 
 export const applyEasing = async (prop: KeyframedProp, segmentIndex: number, easing: EditorKeyframeEasing) => {
-  const {nodePathInfo, schema, key, propStatus} = prop;
-  const change = getEditorKeyframeEasingChange({nodePathInfo, schema, key, propStatus, segmentIndex, easing});
+  const {nodePathInfo, effectIndex, schema, key, propStatus} = prop;
+  const change = getEditorKeyframeEasingChange({nodePathInfo, effectIndex, schema, key, propStatus, segmentIndex, easing});
   if (!change) {
     return;
   }
 
   const value = getEditorKeyframeChangeOptimisticValue({propStatus, change});
   if (value) {
-    controller.optimisticValues.set({nodePathInfo, key, value});
+    controller.optimisticValues.set({nodePathInfo, effectIndex, key, value});
   }
 
   await commitKeyframeChanges([change]);
@@ -218,4 +221,5 @@ The duration of a segment is set by the frames of its two keyframes. To change i
 - [`getEditorKeyframeToggle()`](/docs/sdk/get-editor-keyframe-toggle)
 - [`getEditorKeyframeSettings()`](/docs/sdk/get-editor-keyframe-settings)
 - [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes)
+- [`updateEffectKeyframes()`](/docs/codemods/update-effect-keyframes)
 - [`keyframes.ts`](https://github.com/remotion-dev/remotion/blob/main/packages/template-sdk-starter/src/features/timeline/keyframes.ts) in `template-sdk-starter`, which reads keyframes this way

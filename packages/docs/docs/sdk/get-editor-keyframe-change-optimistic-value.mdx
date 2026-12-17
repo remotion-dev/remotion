@@ -31,6 +31,7 @@ export const applyChange = async (change: EditorKeyframeChange) => {
   if (optimisticValue) {
     controller.optimisticValues.set({
       nodePathInfo: change.nodePathInfo,
+      effectIndex: change.effectIndex,
       key: change.key,
       value: optimisticValue,
     });

@@ -78,13 +78,17 @@ The keyframes to move, as `EditorKeyframeDragTarget` objects. Dragging one marke
 
 The `SequenceNodePathInfo` of the sequence the keyframe belongs to. The optimistic values are set on it.
 
+#### effectIndex
+
+The position of the [effect](/docs/effects) in the `effects` array of the element if the keyframe belongs to a parameter of an effect. `null` for a prop of the element.
+
 #### track
 
 The `EditorLayer` of the sequence from [`controller.layers`](/docs/sdk/create-editor-controller#layers). Pass the full layer to convert both ends of the drag to local frames, accounting for loops and [changes in playback speed](/docs/speed-ramps) in enclosing sequences.
 
 #### schema
 
-The interactivity schema of the element, passed through to the reported changes.
+The interactivity schema of the element or of the effect, passed through to the reported changes.
 
 #### key
 
@@ -124,7 +128,7 @@ Called when the pointer is released or the gesture is cancelled, with a `EditorK
 
 #### changes
 
-One `EditorKeyframeChange` per prop whose keyframes moved, with a `{type: 'move', moves}` operation in the frame clock of the interpolation. Persist them with [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes) and clear the optimistic values of each `nodePathInfo` once the update has been applied; until then, the canvas keeps showing the moved keyframes.
+One `EditorKeyframeChange` per prop whose keyframes moved, with a `{type: 'move', moves}` operation in the frame clock of the interpolation. Persist them with [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes), or with [`updateEffectKeyframes()`](/docs/codemods/update-effect-keyframes) if the `effectIndex` of the change is not `null`, and clear the optimistic values of each `nodePathInfo` once the update has been applied; until then, the canvas keeps showing the moved keyframes.
 
 The array is empty when the pointer did not move past the threshold, returned to the start, the move cannot be applied or the gesture was cancelled. The optimistic values are cleared in that case.
 

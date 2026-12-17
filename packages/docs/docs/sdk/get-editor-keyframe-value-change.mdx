@@ -42,6 +42,7 @@ declare const applyProjectAndWaitForPreview: (project: CodemodProject) => Promis
 export const setKeyframeOpacity = async (value: number) => {
   const change = getEditorKeyframeValueChange({
     nodePathInfo,
+    effectIndex: null,
     track,
     schema,
     key: 'style.opacity',
@@ -57,6 +58,7 @@ export const setKeyframeOpacity = async (value: number) => {
   if (optimisticValue !== null) {
     controller.optimisticValues.set({
       nodePathInfo: change.nodePathInfo,
+      effectIndex: change.effectIndex,
       key: change.key,
       value: optimisticValue,
     });
@@ -87,13 +89,17 @@ An object with the following properties:
 
 The `SequenceNodePathInfo` of the sequence, from a track or a selection item. It is passed through to the returned change.
 
+### effectIndex
+
+The position of the [effect](/docs/effects) in the `effects` array of the element if the prop is a parameter of an effect. `null` for a prop of the element. It is passed through to the returned change.
+
 ### track
 
 The `EditorLayer` of the sequence from [`controller.layers`](/docs/sdk/create-editor-controller#layers). For [`playbackRate` keyframes](/docs/speed-ramps#edit-in-the-studio), pass the full layer to map the selected keyframe back to the frame the callback receives. Editing one occurrence updates every loop that uses that keyframe.
 
 ### schema
 
-The interactivity schema of the element, from [`track.sequence.controls`](/docs/sdk/create-editor-controller#sequencecontrols). The field must support keyframes.
+The interactivity schema of the element, from [`track.sequence.controls`](/docs/sdk/create-editor-controller#sequencecontrols), or of the effect. The field must support keyframes.
 
 ### key
 
@@ -117,7 +123,7 @@ A `EditorKeyframeChange` whose `operation` is `{type: 'add', frame, value}`. The
 
 Returns `null` when the prop cannot be keyframed, no keyframe exists at the supplied frame, or the replacement is `null`, `undefined`, or unsupported. Values for [`interpolate()`](/docs/interpolate) and [`interpolateColors()`](/docs/interpolate-colors) are checked for compatibility with the interpolation. Values for [`interpolatePaths()`](/docs/paths/interpolate-paths) must be strings; SVG path data is not validated.
 
-Pass the change to [`getEditorKeyframeChangeOptimisticValue()`](/docs/sdk/get-editor-keyframe-change-optimistic-value) for an immediate preview, and persist it with [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes), as in the example above.
+Pass the change to [`getEditorKeyframeChangeOptimisticValue()`](/docs/sdk/get-editor-keyframe-change-optimistic-value) for an immediate preview, and persist it with [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes), as in the example above. For a parameter of an effect, persist it with [`updateEffectKeyframes()`](/docs/codemods/update-effect-keyframes).
 
 ## Compatibility
 

@@ -105,9 +105,11 @@ export type EditorKeyframeChange<
 > = {
 	/** The registered source node of the sequence. */
 	readonly nodePathInfo: SequenceNodePathInfo;
+	/** The position in the `effects` array if `key` is a parameter of an effect, `null` for a prop of the element. */
+	readonly effectIndex: number | null;
 	/** The interactivity schema key in dot notation, e.g. `style.opacity`. */
 	readonly key: string;
-	/** The interactivity schema of the element, for the codemods. */
+	/** The interactivity schema of the element or of the effect, for the codemods. */
 	readonly schema: InteractivitySchema;
 	readonly operation: Operation;
 };
@@ -213,6 +215,7 @@ export const getSchemaField = (
  */
 export const getEditorKeyframeValueChange = ({
 	nodePathInfo,
+	effectIndex,
 	track,
 	schema,
 	key,
@@ -221,6 +224,7 @@ export const getEditorKeyframeValueChange = ({
 	value,
 }: {
 	readonly nodePathInfo: SequenceNodePathInfo;
+	readonly effectIndex: number | null;
 	readonly track: EditorKeyframeTrack;
 	readonly schema: InteractivitySchema;
 	readonly key: string;
@@ -277,6 +281,7 @@ export const getEditorKeyframeValueChange = ({
 
 	return {
 		nodePathInfo,
+		effectIndex,
 		key,
 		schema,
 		operation: {type: 'add', frame: sourceFrame, value: normalizedValue},
@@ -338,6 +343,7 @@ export type EditorKeyframeToggle = {
 /** Describes the keyframe button of a prop at a composition frame. */
 export const getEditorKeyframeToggle = ({
 	nodePathInfo,
+	effectIndex,
 	track,
 	schema,
 	key,
@@ -346,6 +352,7 @@ export const getEditorKeyframeToggle = ({
 	durationInFrames,
 }: {
 	readonly nodePathInfo: SequenceNodePathInfo;
+	readonly effectIndex: number | null;
 	readonly track: EditorKeyframeTrack;
 	readonly schema: InteractivitySchema;
 	readonly key: string;
@@ -370,7 +377,7 @@ export const getEditorKeyframeToggle = ({
 		propStatus.status === 'keyframed' &&
 		hasKeyframeAtSourceFrame(propStatus.keyframes, sourceFrame);
 	const keyframable = isEditorKeyframablePropStatus({propStatus, schema, key});
-	const base = {nodePathInfo, key, schema};
+	const base = {nodePathInfo, effectIndex, key, schema};
 
 	let change: EditorKeyframeChange | null = null;
 	if (hasKeyframe) {

@@ -1279,6 +1279,7 @@ export const Timeline: React.FC = () => {
             ? [
                 {
                   nodePathInfo: target.layer.nodePathInfo,
+                  effectIndex: null,
                   track: target.layer.track,
                   schema: target.schema,
                   key: target.key,

@@ -492,7 +492,12 @@ test.each([
 					]
 				: [],
 			optimisticValues: [
-				{nodePathInfo: nodePathInfo!, key, value: {type: 'static', value}},
+				{
+					nodePathInfo: nodePathInfo!,
+					effectIndex: null,
+					key,
+					value: {type: 'static', value},
+				},
 			],
 		});
 	},

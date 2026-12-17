@@ -528,6 +528,7 @@ test('projects, toggles and drags callback keyframes under speed changes and loo
 			frame,
 			durationInFrames: 100,
 			nodePathInfo,
+			effectIndex: null,
 		});
 	expect(toggle(16).change?.operation).toMatchObject({
 		type: 'remove',
@@ -544,6 +545,7 @@ test('projects, toggles and drags callback keyframes under speed changes and loo
 			frame,
 			durationInFrames: 100,
 			nodePathInfo,
+			effectIndex: null,
 			propStatus: {
 				status: 'static',
 				codeValue: 1,
@@ -567,7 +569,7 @@ test('projects, toggles and drags callback keyframes under speed changes and loo
 	const drag = startEditorKeyframeDrag({
 		event: {button: 0, pointerId: 1, clientX: 160},
 		captureTarget: document.createElement('div'),
-		targets: [{...field, nodePathInfo, frame: 16}],
+		targets: [{...field, nodePathInfo, effectIndex: null, frame: 16}],
 		pixelsPerFrame: 10,
 		durationInFrames: 100,
 		optimisticValues: controller.optimisticValues,

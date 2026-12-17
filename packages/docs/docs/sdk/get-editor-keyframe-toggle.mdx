@@ -35,6 +35,7 @@ declare const seek: (frame: number) => void;
 export const KeyframeButton = () => {
   const toggle = getEditorKeyframeToggle({
     nodePathInfo,
+    effectIndex: null,
     track,
     schema,
     key: 'style.opacity',
@@ -79,13 +80,17 @@ An object with the following properties:
 
 The `SequenceNodePathInfo` of the sequence, from a track or a selection item. It is passed through to the returned `change`.
 
+### effectIndex
+
+The position of the [effect](/docs/effects) in the `effects` array of the element if the prop is a parameter of an effect. `null` for a prop of the element. It is passed through to the returned `change`.
+
 ### track
 
 The `EditorLayer` of the sequence from [`controller.layers`](/docs/sdk/create-editor-controller#layers). Pass the full layer so the toggle uses the correct local frame when an enclosing sequence loops or [changes playback speed over time](/docs/speed-ramps).
 
 ### schema
 
-The interactivity schema of the element, from [`track.sequence.controls`](/docs/sdk/create-editor-controller#sequencecontrols). It decides whether the field can be keyframed and provides the default value of an unset prop.
+The interactivity schema of the element, from [`track.sequence.controls`](/docs/sdk/create-editor-controller#sequencecontrols), or of the effect. It decides whether the field can be keyframed and provides the default value of an unset prop.
 
 ### key
 
@@ -127,22 +132,19 @@ The composition frame of the closest keyframe after `frame`, rounded to a whole 
 
 An `EditorKeyframeChange`, or `null` when neither adding nor removing is possible, including outside the visible ranges of a callback. When `hasKeyframe` is `true`, its `operation` is `{type: 'remove', frame, valueWhenLastKeyframeDeleted: null}`; otherwise `{type: 'add', frame, value}` with the value the prop has at the frame: the interpolated value of a keyframed prop, the code value of a static prop, or the schema default. Font weights are normalized to numbers so they can be interpolated.
 
-`frame` in the operation is in the frame clock of the interpolation. Persist the change with [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes): a `EditorKeyframeChange` carries `nodePathInfo` to resolve the node, the `key`, the `schema` and the `operation`, which matches the `updates` entries of the codemod.
+`frame` in the operation is in the frame clock of the interpolation. An `EditorKeyframeChange` carries `nodePathInfo` to resolve the node, the `effectIndex`, the `key`, the `schema` and the `operation`, which matches the `updates` entries of the codemods. Persist the change with [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes), or with [`updateEffectKeyframes()`](/docs/codemods/update-effect-keyframes) if `effectIndex` is not `null`.
 
 ```tsx twoslash title="Persisting a change"
 // @moduleResolution: bundler
 import type {EditorKeyframeChange} from '@remotion/sdk';
-import {updateNodeKeyframes, type CodemodProject} from '@remotion/codemods';
+import {updateEffectKeyframes, updateNodeKeyframes, type CodemodProject} from '@remotion/codemods';
 declare const project: CodemodProject;
 // ---cut---
-export const persist = (change: EditorKeyframeChange) => {
-  const {absolutePath, nodePath} = change.nodePathInfo.sequenceSubscriptionKey;
-  return updateNodeKeyframes({
-    project,
-    node: {filePath: absolutePath, nodePath},
-    updates: [{key: change.key, operation: change.operation}],
-    schema: change.schema,
-  });
+export const persist = ({nodePathInfo, effectIndex, key, operation, schema}: EditorKeyframeChange) => {
+  const {absolutePath, nodePath} = nodePathInfo.sequenceSubscriptionKey;
+  const node = {filePath: absolutePath, nodePath};
+  const updates = [{key, operation}];
+  return effectIndex === null ? updateNodeKeyframes({project, node, updates, schema}) : updateEffectKeyframes({project, effect: {...node, effectIndex}, updates, schema});
 };
 ```
 
@@ -155,3 +157,4 @@ export const persist = (change: EditorKeyframeChange) => {
 - [`getEditorKeyframes()`](/docs/sdk/get-editor-keyframes)
 - [`getEditorPropValueAtFrame()`](/docs/sdk/get-editor-prop-value-at-frame)
 - [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes)
+- [`updateEffectKeyframes()`](/docs/codemods/update-effect-keyframes)

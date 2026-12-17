@@ -62,6 +62,7 @@ export const createKeyframeActions = (core: ActionCore) => {
 
       optimisticValues.set({
         nodePathInfo: change.nodePathInfo,
+        effectIndex: change.effectIndex,
         key: change.key,
         value: optimisticValue,
       });
@@ -79,6 +80,7 @@ export const createKeyframeActions = (core: ActionCore) => {
       }
       const change = getEditorKeyframeValueChange({
         nodePathInfo: prop.layer.nodePathInfo,
+        effectIndex: null,
         track: prop.layer.track,
         schema: prop.schema,
         key: prop.key,
@@ -146,6 +148,7 @@ export const createKeyframeActions = (core: ActionCore) => {
 
         const { change } = getEditorKeyframeToggle({
           nodePathInfo: prop.layer.nodePathInfo,
+          effectIndex: null,
           track: prop.layer.track,
           schema: prop.schema,
           key: prop.key,

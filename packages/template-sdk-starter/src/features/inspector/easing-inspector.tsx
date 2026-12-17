@@ -160,6 +160,7 @@ const InterpolationSettings: React.FC<{ readonly prop: KeyframedProp }> = ({
     void actions.applyKeyframeChanges([
       getEditorKeyframeSettingsChange({
         nodePathInfo: prop.layer.nodePathInfo,
+        effectIndex: null,
         schema: prop.schema,
         key: prop.key,
         propStatus: prop.propStatus,

@@ -181,6 +181,7 @@ export const getEasingChanges = ({
       prop &&
       getEditorKeyframeEasingChange({
         nodePathInfo: prop.layer.nodePathInfo,
+        effectIndex: null,
         schema: prop.schema,
         key: prop.key,
         propStatus: prop.propStatus,

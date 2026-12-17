@@ -88,6 +88,7 @@ export const previewColor = (track: EditorLayer, value: string) => {
   if (track.nodePathInfo) {
     controller.optimisticValues.set({
       nodePathInfo: track.nodePathInfo,
+      effectIndex: null,
       key: 'color',
       value: {type: 'static', value},
     });

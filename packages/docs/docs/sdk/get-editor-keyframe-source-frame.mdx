@@ -31,6 +31,7 @@ declare const playhead: number;
 // ---cut---
 export const setOpacityAtPlayhead = (value: number): EditorKeyframeChange => ({
   nodePathInfo,
+  effectIndex: null,
   key: 'style.opacity',
   schema,
   operation: {

@@ -103,6 +103,7 @@ export const KeyframeInspector: React.FC<{
             onPreview={(values) => {
               const change = getEditorKeyframeValueChange({
                 nodePathInfo: prop.layer.nodePathInfo,
+                effectIndex: null,
                 track: prop.layer.track,
                 schema: prop.schema,
                 key: prop.key,

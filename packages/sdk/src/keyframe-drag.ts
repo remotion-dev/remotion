@@ -24,6 +24,8 @@ export const editorKeyframeDragThresholdPx = 3;
 /** A keyframe that a timeline drag moves. */
 export type EditorKeyframeDragTarget = {
 	readonly nodePathInfo: SequenceNodePathInfo;
+	/** The position in the `effects` array if `key` is a parameter of an effect, `null` for a prop of the element. */
+	readonly effectIndex: number | null;
 	readonly track: EditorKeyframeTrack;
 	readonly schema: InteractivitySchema;
 	readonly key: string;
@@ -50,6 +52,7 @@ export type EditorKeyframeDragEnd = {
 
 type DragGroup = {
 	readonly nodePathInfo: SequenceNodePathInfo;
+	readonly effectIndex: number | null;
 	readonly schema: InteractivitySchema;
 	readonly key: string;
 	readonly targets: EditorKeyframeMoveTarget[];
@@ -75,9 +78,10 @@ const groupEditorKeyframeDragTargets = (
 
 		const groupKey = `${Internals.makeSequencePropsSubscriptionKey(
 			target.nodePathInfo.sequenceSubscriptionKey,
-		)}\0${target.key}`;
+		)}\0${target.effectIndex}\0${target.key}`;
 		const group = groups.get(groupKey) ?? {
 			nodePathInfo: target.nodePathInfo,
+			effectIndex: target.effectIndex,
 			schema: target.schema,
 			key: target.key,
 			targets: [],
@@ -186,6 +190,7 @@ export const startEditorKeyframeDrag = ({
 			for (const group of groups) {
 				optimisticValues.set({
 					nodePathInfo: group.nodePathInfo,
+					effectIndex: group.effectIndex,
 					key: group.key,
 					value: getMovedEditorKeyframeOptimisticValue({
 						targets: group.targets,
@@ -210,6 +215,7 @@ export const startEditorKeyframeDrag = ({
 				changes: groups.map(
 					(group): EditorKeyframeChange => ({
 						nodePathInfo: group.nodePathInfo,
+						effectIndex: group.effectIndex,
 						key: group.key,
 						schema: group.schema,
 						operation: {
