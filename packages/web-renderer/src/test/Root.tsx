@@ -223,6 +223,7 @@ import {shadowCard} from './fixtures/shadow-card';
 import {simpleRotatedSvg} from './fixtures/simple-rotated-svg';
 import {
 	mixedLayers,
+	positiveLayers,
 	stackingContextSiblings,
 } from './fixtures/stacking-context-siblings';
 import {styleAttributeCleanupFixture} from './fixtures/style-attribute-cleanup';
@@ -546,6 +547,7 @@ export const Root: React.FC = () => {
 			<Composition {...backgroundColor} />
 			<Composition {...backgroundBlendMode} />
 			<Composition {...mixedLayers} />
+			<Composition {...positiveLayers} />
 			<Composition {...stylesheetVisibility} />
 			<Composition {...visibilityCascade} />
 			<Composition {...trailingVisibility} />

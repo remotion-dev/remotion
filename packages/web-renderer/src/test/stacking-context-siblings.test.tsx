@@ -5,6 +5,7 @@ import '../symbol-dispose';
 import {renderStillOnWeb} from '../render-still-on-web';
 import {
 	mixedLayers,
+	positiveLayers,
 	stackingContextSiblings,
 } from './fixtures/stacking-context-siblings';
 import {captureNativeReference, compareNativePixels} from './native-reference';
@@ -33,6 +34,35 @@ test('orders atomic stacking-context siblings', async () => {
 		});
 	}
 });
+
+test.for(
+	Array.from({length: positiveLayers.durationInFrames}, (_, frame) => frame),
+)(
+	'orders positive z-index siblings inside an ordinary AbsoluteFill at frame %i',
+	async (frame, t) => {
+		if (t.task.file.projectName !== 'chromium') {
+			t.skip();
+			return;
+		}
+
+		const composition = positiveLayers;
+		const reference = await captureNativeReference(composition, frame, {
+			omitBackground: false,
+		});
+		const actual = await (
+			await renderStillOnWeb({
+				composition,
+				frame,
+				licenseKey: 'free-license',
+				inputProps: {},
+				allowHtmlInCanvas: false,
+			})
+		).blob({format: 'png'});
+		expect(
+			(await compareNativePixels(reference, actual)).mismatchedPixels,
+		).toBe(0);
+	},
+);
 
 test.for(
 	Array.from({length: mixedLayers.durationInFrames}, (_, frame) => frame),

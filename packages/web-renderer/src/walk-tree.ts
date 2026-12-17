@@ -6,6 +6,7 @@ import type {GroupFace} from './drawing/draw-perspective-fill';
 import {isColorTransparent} from './drawing/get-background-fill';
 import {supportsProjectedGroups} from './drawing/has-hard-image-edges';
 import {
+	getStackLevel,
 	isFlexOrGridContainer,
 	createsStackingContext,
 	preserves3d,
@@ -50,6 +51,7 @@ type Fragment = {
 };
 
 export const createPaintOrderTraversal = ({
+	interleavedGroups,
 	visibility,
 	treeWalker,
 	parentRect,
@@ -59,6 +61,7 @@ export const createPaintOrderTraversal = ({
 	transformStyleCache,
 	isolatedElements,
 }: {
+	interleavedGroups: WeakSet<Element>;
 	visibility: VisibilitySnapshot;
 	treeWalker: TreeWalker;
 	parentRect: DOMRect;
@@ -127,18 +130,20 @@ export const createPaintOrderTraversal = ({
 					(node) => acceptNode(node) === NodeFilter.FILTER_ACCEPT,
 				)
 			: collectBoxChildren(parent, []);
-		const elements = children.filter(
-			(node): node is HTMLElement | SVGElement =>
-				node instanceof HTMLElement || node instanceof SVGElement,
-		);
-		if (!preserve3d && elements.length !== children.length) return null;
+		if (!preserve3d && children.length === 1 && children[0] instanceof Text)
+			return null;
 		const flexOrGrid = isFlexOrGridContainer(parent);
 		const wrappers: HTMLElement[] = [];
 		const levels = new Map<
 			Node,
 			{level: number; order: number; inFlow: boolean}
 		>();
-		for (const child of elements) {
+		for (const child of children) {
+			if (!(child instanceof HTMLElement || child instanceof SVGElement)) {
+				if (preserve3d || child instanceof Text) continue;
+				return null;
+			}
+
 			const childStyle = getComputedStyle(child);
 			const atomic = !preserve3d && createsStackingContext(child);
 			if (!preserve3d && !atomic) {
@@ -152,8 +157,10 @@ export const createPaintOrderTraversal = ({
 				(childStyle.position === 'static' && !flexOrGrid)
 					? 0
 					: Number(childStyle.zIndex);
-			// Nonzero levels can escape a parent without a stacking context.
-			if (outsideContext && level !== 0) return null;
+			// A negative layer can paint behind the parent's background. Positive
+			// levels still sort above zero among these siblings, even when the
+			// parent does not establish its own stacking context.
+			if (outsideContext && level < 0) return null;
 			levels.set(child, {
 				level,
 				// Out-of-flow children do not participate as flex or grid items.
@@ -165,7 +172,8 @@ export const createPaintOrderTraversal = ({
 			});
 		}
 
-		const unordered = {level: 0, order: 0, inFlow: false};
+		// Direct text participates in normal flow, including anonymous flex items.
+		const unordered = {level: 0, order: 0, inFlow: !preserve3d};
 		const compare = (a: Node, b: Node) => {
 			const first = levels.get(a) ?? unordered;
 			const second = levels.get(b) ?? unordered;
@@ -181,6 +189,7 @@ export const createPaintOrderTraversal = ({
 		// matches the tree. Boxless wrappers still need their paint parent.
 		if (
 			!preserve3d &&
+			!interleavedGroups.has(parent) &&
 			children.every(
 				(child, i) =>
 					child.parentNode === parent &&
@@ -188,22 +197,93 @@ export const createPaintOrderTraversal = ({
 			)
 		)
 			return null;
-		// Ordinary wrappers can move with their in-flow content. Positioned
-		// descendants and stacking contexts can paint outside that subtree.
+		let interleave = interleavedGroups.has(parent) && !preserve3d;
+		const onlyZeroLayer =
+			wrappers.length === 1 &&
+			children.every(
+				(child) =>
+					child === wrappers[0] || (levels.get(child)?.level ?? 0) !== 0,
+			);
 		for (const wrapper of wrappers) {
+			const movesWithZeroLayers = onlyZeroLayer || !levels.get(wrapper)!.inFlow;
 			for (const node of wrapper.querySelectorAll('*')) {
 				if (!(node instanceof HTMLElement)) return null;
 				const layout = getComputedStyle(node);
-				if (
-					layout.position !== 'static' ||
-					layout.float !== 'none' ||
-					createsStackingContext(node)
-				)
-					return null;
+				if (layout.display === 'contents') continue;
+				if (layout.float !== 'none') return null;
+				if (movesWithZeroLayers) {
+					if (getStackLevel(node, layout)) interleave = true;
+				} else if (layout.position !== 'static' || createsStackingContext(node))
+					interleave = true;
 			}
 		}
 
-		const sorted = children.sort(compare);
+		let sorted: Node[];
+		if (interleave) {
+			// Collect ordinary backgrounds with their nearest positioned box.
+			// Keep positioned children in preorder so ties respect DOM order.
+			const groups: Node[][] = [];
+			const split: HTMLElement[] = [];
+			const append = (
+				node: Node,
+				order: number,
+				flow: Node[] | null,
+			): boolean => {
+				const group = flow ?? [];
+				if (!flow) groups.push(group);
+				group.push(node);
+				if (
+					!(node instanceof HTMLElement) ||
+					!node.childElementCount ||
+					createsStackingContext(node)
+				)
+					return true;
+				// A split wrapper cannot carry a clip or a compositing effect
+				// across intervening siblings.
+				const layout = getComputedStyle(node);
+				if (
+					!isPlainBox(node, layout) ||
+					layout.overflow !== 'visible' ||
+					layout.clip !== 'auto' ||
+					layout.writingMode !== 'horizontal-tb' ||
+					(visibility.get(node) ?? layout.visibility) !== 'visible' ||
+					isolatedElements.has(node)
+				)
+					return false;
+				split.push(node);
+				for (const child of collectBoxChildren(node, [])) {
+					if (child instanceof Text) {
+						// Keep the original DOM parent for font and range measurement.
+						group.push(child);
+						continue;
+					}
+
+					if (!(child instanceof HTMLElement)) return false;
+					const paint = getComputedStyle(child);
+					if (paint.float !== 'none' || paint.order !== '0') return false;
+					const ordinary =
+						paint.position === 'static' && !createsStackingContext(child);
+					if (!ordinary) {
+						const level = getStackLevel(child, paint);
+						if (outsideContext && level < 0) return false;
+						levels.set(child, {level, order, inFlow: false});
+					}
+
+					if (!append(child, order, ordinary ? group : null)) return false;
+				}
+
+				return true;
+			};
+
+			for (const child of children)
+				if (!append(child, levels.get(child)?.order ?? 0, null)) return null;
+			// Commit only after every subtree can be split safely.
+			for (const wrapper of split) orderedChildren.set(wrapper, []);
+			sorted = groups.sort((a, b) => compare(a[0], b[0])).flat();
+		} else {
+			sorted = children.sort(compare);
+		}
+
 		orderedChildren.set(parent, sorted);
 		for (const child of sorted) {
 			if (child.parentNode !== parent) paintParents.set(child, parent);
@@ -468,6 +548,19 @@ export const createPaintOrderTraversal = ({
 			// Normal own-box traversal still advances to those planes below.
 			const context = contexts.at(-1);
 			const node = treeWalker.currentNode;
+			// A captured text block already includes its inline runs, even if
+			// interleaving queued those descendants as separate paint siblings.
+			if (orderedChildren.get(node)?.length === 0) {
+				const parent = paintParents.get(node) ?? node.parentNode;
+				const siblings = parent && orderedChildren.get(parent);
+				if (parent && siblings) {
+					orderedChildren.set(
+						parent,
+						siblings.filter((child) => child === node || !node.contains(child)),
+					);
+				}
+			}
+
 			const plane = context?.planes[context.index].item;
 			if (context && plane?.ownBoxOnly && plane.node === node) {
 				context.planes = context.planes.filter(
