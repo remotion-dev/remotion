@@ -7,7 +7,7 @@ import {
 import {createsStackingContext} from './isolation';
 
 // Giving a static canvas a transform can lift it above a positioned
-// ::before. Reserve level 1 for displaced overlays and move positive
+// pseudo-element. Reserve level 1 for displaced overlays and move positive
 // levels up together so an authored z-index: 1 still paints above them.
 const preserveGeneratedOverlays = (
 	source: HTMLCanvasElement,
@@ -20,6 +20,7 @@ const preserveGeneratedOverlays = (
 	let displaced = false;
 	for (let node: Element = source; node !== root && node.parentElement; ) {
 		const parent: Element = node.parentElement;
+		const parentStyle = getComputedStyle(parent);
 		for (const pseudoElement of ['::before', '::after']) {
 			const style = getComputedStyle(parent, pseudoElement);
 			if (style.content === 'none' || style.display === 'none') continue;
@@ -29,9 +30,19 @@ const preserveGeneratedOverlays = (
 				throw new Error('Cannot preserve a static generated canvas overlay');
 			const level = style.zIndex === 'auto' ? 0 : Number(style.zIndex);
 			if (level < 0) continue;
-			if (level === 0 && pseudoElement === '::before') {
-				if (!inFlow) continue;
-				displaced = true;
+			if (level === 0) {
+				// Flex and grid paint equal stacking levels in order-modified
+				// tree order. Even ::after can precede the translated canvas.
+				const orderDelta = /^(inline-)?(grid|flex)$/.test(parentStyle.display)
+					? Number(style.order) - Number(getComputedStyle(node).order)
+					: 0;
+				if (
+					orderDelta < 0 ||
+					(orderDelta === 0 && pseudoElement === '::before')
+				) {
+					if (!inFlow) continue;
+					displaced = true;
+				}
 			}
 
 			overlays.push({parent, pseudoElement, level});
@@ -41,7 +52,6 @@ const preserveGeneratedOverlays = (
 		// context. Its ::after must stay above any displaced inner overlay.
 		if (createsStackingContext(parent)) break;
 		// A display: contents wrapper has no positioned box of its own.
-		const parentStyle = getComputedStyle(parent);
 		if (parentStyle.display !== 'contents' && parentStyle.position !== 'static')
 			inFlow = false;
 		if (!inFlow && !displaced) return;

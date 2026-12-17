@@ -1171,6 +1171,8 @@ const overlayCases = [
 	'positive',
 	'descendant',
 	'boxless',
+	'grid-order',
+	'flex-order',
 ];
 test.for(overlayCases)(
 	'keeps generated %s overlays above offset fill canvases',
@@ -1185,7 +1187,14 @@ test.for(overlayCases)(
 
 		const rules = document.createElement('style');
 		rules.textContent = `
- .offset-parent:not(.nested)::before,
+ .offset-parent.grid-order { display:grid }
+ .offset-parent.flex-order { display:flex }
+ .offset-parent.grid-order::after, .offset-parent.flex-order::after {
+ content:"";position:relative;order:-1;background:orange;width:90px;height:40px;
+ }
+ .offset-parent.grid-order::after, .offset-parent.grid-order canvas { grid-area:1/1 }
+ .offset-parent.flex-order::after { margin-right:-90px }
+ .offset-parent:not(.nested,.grid-order,.flex-order)::before,
  .offset-parent.both::after,
  .offset-parent > .inner::before,
  .offset-parent.nested::after,
