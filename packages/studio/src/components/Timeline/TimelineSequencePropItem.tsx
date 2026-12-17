@@ -1,3 +1,4 @@
+import {EditorInternals} from '@remotion/sdk';
 import {
 	isSchemaFieldHoldOnly,
 	isSchemaFieldKeyframable,
@@ -30,7 +31,6 @@ import type {ComboboxValue} from '../NewComposition/ComboBox';
 import {showNotification} from '../Notifications/NotificationCenter';
 import {getCopyContextForAgentsMenuItem} from './get-copy-context-for-agents-menu-item';
 import {getCopyValueMenuItem} from './get-copy-value-menu-item';
-import {getSequencePropResetChanges} from './get-sequence-prop-reset-changes';
 import {
 	getKeyframeDisplayOffset,
 	getKeyframeSourceFrame,
@@ -70,6 +70,15 @@ import {usePlaybackRatePreview} from './use-playback-rate-preview';
 import {useSequencePropPreview} from './use-sequence-prop-preview';
 import {useTimelinePropertySource} from './use-timeline-property-source';
 
+const {
+	canShowPropReset,
+	getDefaultValue,
+	getPropEditDefaultValue,
+	getSequencePropResetChanges,
+	isResettablePropStatus,
+	isUnchangedPropEdit,
+} = EditorInternals;
+
 const fieldRowBase: React.CSSProperties = {};
 
 const inlineSourceFieldRow: React.CSSProperties = {
@@ -88,35 +97,6 @@ const isKeyframedStatus = (
 	status: CanUpdateSequencePropStatus,
 ): status is CanUpdateSequencePropStatusKeyframed => {
 	return status.status === 'keyframed';
-};
-
-const isResettableStatus = ({
-	status,
-	defaultValue,
-	fieldKey,
-}: {
-	readonly status: CanUpdateSequencePropStatus;
-	readonly defaultValue: unknown;
-	readonly fieldKey: string;
-}) => {
-	if (defaultValue === undefined) {
-		return (
-			fieldKey === 'premountFor' &&
-			status.status === 'static' &&
-			status.codeValue !== undefined
-		);
-	}
-
-	if (status.status === 'keyframed') {
-		return true;
-	}
-
-	if (status.status === 'computed') {
-		return false;
-	}
-
-	const effectiveCodeValue = status.codeValue ?? defaultValue;
-	return JSON.stringify(effectiveCodeValue) !== JSON.stringify(defaultValue);
 };
 
 const getSequenceFieldDefaultValue = ({
@@ -211,15 +191,7 @@ const Value: React.FC<{
 				return Promise.reject(new Error('Not connected to studio server'));
 			}
 
-			const defaultValue =
-				field.fieldSchema.type === 'string' ||
-				field.fieldSchema.type === 'text-content'
-					? null
-					: field.fieldSchema.default !== undefined
-						? JSON.stringify(field.fieldSchema.default)
-						: null;
-
-			const stringifiedValue = JSON.stringify(value);
+			const defaultValue = getPropEditDefaultValue(field.fieldSchema);
 			const fieldLabel = field.description ?? field.key;
 			const loopDurationChange = getLoopDurationChange({
 				nodePath,
@@ -228,14 +200,12 @@ const Value: React.FC<{
 				schema,
 			});
 
-			if (value === propStatus.codeValue) {
-				cancelActivePreview();
-				return Promise.resolve();
-			}
-
 			if (
-				defaultValue === stringifiedValue &&
-				propStatus.codeValue === undefined
+				isUnchangedPropEdit({
+					value,
+					codeValue: propStatus.codeValue,
+					defaultValue,
+				})
 			) {
 				cancelActivePreview();
 				return Promise.resolve();
@@ -351,8 +321,7 @@ const Value: React.FC<{
 			propStatus,
 			clientId,
 			field.description,
-			field.fieldSchema.default,
-			field.fieldSchema.type,
+			field.fieldSchema,
 			field.key,
 			getLoopDurationChange,
 			getLoopToggleError,
@@ -784,25 +753,23 @@ export const TimelineSequencePropItem: React.FC<{
 			: {...fieldRowBase, height: field.rowHeight};
 	}, [field, hidePathValue, transform3DMode]);
 
-	const canResetToDefault = useMemo(() => {
-		if (!propStatus || propStatus.status === 'computed') {
-			return false;
-		}
+	const canResetToDefault = useMemo(
+		() =>
+			isResettablePropStatus({
+				propStatus,
+				defaultValue: field.fieldSchema.default,
+				canResetToUndefined: field.key === 'premountFor',
+			}),
+		[propStatus, field.fieldSchema.default, field.key],
+	);
 
-		return isResettableStatus({
-			status: propStatus,
-			defaultValue: field.fieldSchema.default,
-			fieldKey: field.key,
-		});
-	}, [propStatus, field.fieldSchema.default, field.key]);
-
-	const canPerformReset =
-		previewServerState.type === 'connected' &&
-		propStatus !== null &&
-		propStatus.status !== 'computed';
 	const canShowReset =
-		canPerformReset &&
-		(field.fieldSchema.default !== undefined || field.key === 'premountFor');
+		previewServerState.type === 'connected' &&
+		canShowPropReset({
+			propStatus,
+			defaultValue: field.fieldSchema.default,
+			canResetToUndefined: field.key === 'premountFor',
+		});
 
 	const onReset = useCallback(() => {
 		if (
@@ -814,10 +781,7 @@ export const TimelineSequencePropItem: React.FC<{
 			return;
 		}
 
-		const defaultValue =
-			field.fieldSchema.default !== undefined
-				? JSON.stringify(field.fieldSchema.default)
-				: null;
+		const defaultValue = getDefaultValue(field.fieldSchema);
 		const fieldLabel = field.description ?? field.key;
 
 		const changes = [
@@ -889,7 +853,7 @@ export const TimelineSequencePropItem: React.FC<{
 		canResetToDefault,
 		canShowReset,
 		field.description,
-		field.fieldSchema.default,
+		field.fieldSchema,
 		field.key,
 		nodePath,
 		previewServerState,

@@ -1,3 +1,4 @@
+import {EditorInternals} from '@remotion/sdk';
 import {
 	isSchemaFieldHoldOnly,
 	isSchemaFieldKeyframable,
@@ -56,35 +57,15 @@ import {
 } from './TimelineSelection';
 import {useTimelinePropertySource} from './use-timeline-property-source';
 
+const {canShowPropReset, getDefaultValue, isResettablePropStatus} =
+	EditorInternals;
+
 const fieldRowBase: React.CSSProperties = {};
 
 const isKeyframedStatus = (
 	status: CanUpdateSequencePropStatus,
 ): status is CanUpdateSequencePropStatusKeyframed => {
 	return status.status === 'keyframed';
-};
-
-const isResettableStatus = ({
-	status,
-	defaultValue,
-}: {
-	readonly status: CanUpdateSequencePropStatus;
-	readonly defaultValue: unknown;
-}) => {
-	if (defaultValue === undefined) {
-		return false;
-	}
-
-	if (status.status === 'keyframed') {
-		return true;
-	}
-
-	if (status.status === 'computed') {
-		return false;
-	}
-
-	const effectiveCodeValue = status.codeValue ?? defaultValue;
-	return JSON.stringify(effectiveCodeValue) !== JSON.stringify(defaultValue);
 };
 
 const TimelineComputedEffectPropValue: React.FC<{
@@ -534,23 +515,23 @@ export const TimelineEffectPropItem: React.FC<{
 			/>
 		) : null;
 
-	const canResetToDefault = useMemo(() => {
-		if (!propStatus || propStatus.status === 'computed') {
-			return false;
-		}
+	const canResetToDefault = useMemo(
+		() =>
+			isResettablePropStatus({
+				propStatus,
+				defaultValue: field.fieldSchema.default,
+				canResetToUndefined: false,
+			}),
+		[field.fieldSchema.default, propStatus],
+	);
 
-		return isResettableStatus({
-			status: propStatus,
-			defaultValue: field.fieldSchema.default,
-		});
-	}, [field.fieldSchema.default, propStatus]);
-
-	const canPerformReset =
-		previewServerState.type === 'connected' &&
-		propStatus !== null &&
-		propStatus.status !== 'computed';
 	const canShowReset =
-		canPerformReset && field.fieldSchema.default !== undefined;
+		previewServerState.type === 'connected' &&
+		canShowPropReset({
+			propStatus,
+			defaultValue: field.fieldSchema.default,
+			canResetToUndefined: false,
+		});
 
 	const onReset = useCallback(() => {
 		if (
@@ -561,10 +542,7 @@ export const TimelineEffectPropItem: React.FC<{
 			return;
 		}
 
-		const defaultValue =
-			field.fieldSchema.default !== undefined
-				? JSON.stringify(field.fieldSchema.default)
-				: null;
+		const defaultValue = getDefaultValue(field.fieldSchema);
 
 		saveEffectProp({
 			type: 'value',
@@ -583,7 +561,7 @@ export const TimelineEffectPropItem: React.FC<{
 		canShowReset,
 		field.effectIndex,
 		field.effectSchema,
-		field.fieldSchema.default,
+		field.fieldSchema,
 		field.key,
 		nodePath,
 		previewServerState,

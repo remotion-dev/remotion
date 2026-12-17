@@ -1,10 +1,8 @@
-import {findEditorLayers} from '@remotion/sdk';
+import {EditorInternals, findEditorLayers} from '@remotion/sdk';
 import {getEffectFieldsToShow} from '@remotion/studio-shared';
 import {unstable_batchedUpdates} from 'react-dom';
 import type {
-	CanUpdateSequencePropStatus,
 	PropStatuses,
-	InteractivitySchemaField,
 	SequencePropsSubscriptionKey,
 	InteractivitySchema,
 } from 'remotion';
@@ -15,7 +13,6 @@ import {
 	projectEffectPropStatuses,
 } from '../../helpers/optimistic-effect-projection';
 import {showNotification} from '../Notifications/NotificationCenter';
-import {getSequencePropResetChanges} from './get-sequence-prop-reset-changes';
 import {saveMultipleEffectProps} from './save-effect-prop';
 import type {SetPropStatuses} from './save-sequence-prop';
 import {
@@ -29,6 +26,13 @@ import {
 import type {TimelineSelection} from './TimelineSelection';
 import type {usePlaybackRatePreview} from './use-playback-rate-preview';
 import type {useSequencePropPreview} from './use-sequence-prop-preview';
+
+const {
+	getDefaultValue,
+	getSequencePropResetChanges,
+	isResettablePropStatus,
+	isVisibleFieldSchema,
+} = EditorInternals;
 
 type SequencePropResetTarget = {
 	readonly type: 'sequence-prop';
@@ -74,62 +78,6 @@ function assertPropResetSelections(
 		}
 	}
 }
-
-const isVisibleFieldSchema = (
-	fieldSchema: InteractivitySchemaField | undefined,
-): fieldSchema is Exclude<InteractivitySchemaField, {type: 'hidden'}> =>
-	fieldSchema !== undefined && fieldSchema.type !== 'hidden';
-
-const isNonDefaultCodeValue = ({
-	propStatus,
-	defaultValue,
-}: {
-	readonly propStatus: unknown;
-	readonly defaultValue: unknown;
-}) =>
-	JSON.stringify(propStatus ?? defaultValue) !== JSON.stringify(defaultValue);
-
-const isResettablePropStatus = ({
-	propStatus,
-	defaultValue,
-	canResetToUndefined,
-}: {
-	readonly propStatus: CanUpdateSequencePropStatus | null | undefined;
-	readonly defaultValue: unknown;
-	readonly canResetToUndefined: boolean;
-}) => {
-	if (!propStatus) {
-		return false;
-	}
-
-	if (defaultValue === undefined) {
-		return (
-			canResetToUndefined &&
-			propStatus.status === 'static' &&
-			propStatus.codeValue !== undefined
-		);
-	}
-
-	if (propStatus.status === 'keyframed') {
-		return true;
-	}
-
-	if (propStatus.status === 'computed') {
-		return false;
-	}
-
-	return isNonDefaultCodeValue({
-		propStatus: propStatus.codeValue,
-		defaultValue,
-	});
-};
-
-const getDefaultValue = (
-	fieldSchema: Exclude<InteractivitySchemaField, {type: 'hidden'}>,
-) =>
-	fieldSchema.default !== undefined
-		? JSON.stringify(fieldSchema.default)
-		: null;
 
 const getActiveFieldSchema = ({
 	schema,

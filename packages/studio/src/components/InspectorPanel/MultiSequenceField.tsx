@@ -1,3 +1,4 @@
+import {EditorInternals} from '@remotion/sdk';
 import React, {useCallback, useContext, useState} from 'react';
 import {unstable_batchedUpdates} from 'react-dom';
 import type {SequencePropsSubscriptionKey, TSequence} from 'remotion';
@@ -32,6 +33,8 @@ import {usePlaybackRatePreview} from '../Timeline/use-playback-rate-preview';
 import {useSequencePropPreview} from '../Timeline/use-sequence-prop-preview';
 import {useTimelineFieldEdit} from '../Timeline/use-timeline-field-edit';
 import {MultiSequenceNumberField} from './MultiSequenceNumberField';
+
+const {getPropEditDefaultValue} = EditorInternals;
 
 export type MultiSequenceTarget = {
 	readonly nodePath: SequencePropsSubscriptionKey;
@@ -258,12 +261,7 @@ export const MultiSequenceField: React.FC<{
 									...base,
 									fieldKey: field.key,
 									value: clamped[index],
-									defaultValue:
-										field.typeName === 'string' ||
-										field.typeName === 'text-content' ||
-										field.fieldSchema.default === undefined
-											? null
-											: JSON.stringify(field.fieldSchema.default),
+									defaultValue: getPropEditDefaultValue(field.fieldSchema),
 									sourceEdit:
 										field.key === 'playbackRate'
 											? {type: 'playback-rate' as const}

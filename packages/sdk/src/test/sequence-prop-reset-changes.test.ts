@@ -1,6 +1,6 @@
 import {expect, test} from 'bun:test';
 import type {InteractivitySchema, SequencePropsSubscriptionKey} from 'remotion';
-import {getSequencePropResetChanges} from '../components/Timeline/get-sequence-prop-reset-changes';
+import {getSequencePropResetChanges} from '../prop-edit';
 
 const nodePath: SequencePropsSubscriptionKey = {
 	absolutePath: '/project/src/Comp.tsx',
