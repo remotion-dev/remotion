@@ -77,6 +77,20 @@ const preserveGeneratedOverlays = (
 				if (boxless)
 					Object.assign(frame, {
 						display: 'inline',
+						// Preserve anonymous flex/grid item sizing. A display:contents
+						// label previously ignored every authored box constraint.
+						width: 'auto',
+						height: 'auto',
+						minWidth: 'auto',
+						minHeight: 'auto',
+						maxWidth: 'none',
+						maxHeight: 'none',
+						aspectRatio: 'auto',
+						flex: '0 1 auto',
+						alignSelf: 'auto',
+						justifySelf: 'auto',
+						gridArea: 'auto',
+						overflow: 'visible',
 						padding: '0px',
 						margin: '0px',
 						border: 'none',
@@ -99,6 +113,10 @@ const preserveGeneratedOverlays = (
 				);
 				if (style.display === 'contents' || style.position === 'static')
 					throw new Error('Cannot position generated canvas label');
+				// Leave the label at level zero, after the canvas. Authored
+				// positioned overlays must still paint above both of them.
+				displaced = true;
+				continue;
 			}
 
 			const level = style.zIndex === 'auto' ? 0 : Number(style.zIndex);
@@ -365,10 +383,37 @@ export const prepareFittedCanvases = (
 			// Chrome 158/159 may paint an unfitted canvas at the origin. Keep the
 			// original bitmap and avoid changing CSS selectors such as [style].
 			if (positionOnly) {
-				const animation = source.animate(
-					{translate: ['0px', '0px']},
-					{duration: Infinity},
-				);
+				const frame: Keyframe = {translate: '0px'};
+				// Native canvas sampling uses snapped content edges. A fractional
+				// flex item otherwise leaves a partially transparent last row or column.
+				if (
+					objectFit === 'fill' &&
+					(width !== w || height !== h) &&
+					Number.isInteger(left) &&
+					Number.isInteger(top) &&
+					insetX === 0 &&
+					insetY === 0 &&
+					style.transform === 'none' &&
+					style.scale === 'none' &&
+					style.rotate === 'none' &&
+					style.offsetPath === 'none' &&
+					style.borderRadius === '0px' &&
+					style.backgroundImage === 'none' &&
+					style.boxShadow === 'none' &&
+					style.clipPath === 'none' &&
+					style.maskImage === 'none' &&
+					style.outlineStyle === 'none' &&
+					Math.abs(box.width - width) < 1 / 64 &&
+					Math.abs(box.height - height) < 1 / 64
+				) {
+					// The content still fits its box. Avoid scaling the browser's
+					// already rounded overflow clip a second time.
+					frame.overflow = 'visible';
+					frame.scale = w / width + ' ' + h / height;
+					frame.transformOrigin = '0px 0px';
+				}
+
+				const animation = source.animate([frame, frame], {duration: Infinity});
 				positioned.push(animation);
 				if (style.translate !== '0px')
 					throw new Error('Cannot position a fill canvas for capture');

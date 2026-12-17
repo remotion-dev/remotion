@@ -396,8 +396,8 @@ const OffsetCanvas = () => {
 					left: frame === 2 ? -17 : 17,
 					objectFit: frame === 3 ? 'none' : frame === 2 ? 'fill' : undefined,
 					top: 17,
-					width: 160,
-					height: 80,
+					width: frame === 4 ? 254.25 : frame === 5 ? 254.75 : 160,
+					height: frame === 4 ? 136.75 : frame === 5 ? 136.25 : 80,
 					display: 'block',
 				}}
 			/>
@@ -411,5 +411,5 @@ export const offsetCanvas = {
 	width: 320,
 	height: 180,
 	fps: 30,
-	durationInFrames: 4,
+	durationInFrames: 6,
 };

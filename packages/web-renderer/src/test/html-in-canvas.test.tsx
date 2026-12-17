@@ -1175,6 +1175,8 @@ const overlayCases = [
 	'flex-order',
 	'flat-order',
 	'static-label',
+	'covered-label',
+	'flex-label',
 	'inline-label',
 	'boxed-label',
 	'contents-label',
@@ -1193,6 +1195,10 @@ test.for(overlayCases)(
 
 		const rules = document.createElement('style');
 		rules.textContent = `
+ .offset-parent.covered-label::after { content:"label"; display:block; margin-top:-50px; margin-left:40px }
+ .offset-parent.flex-label {display:flex}
+ .offset-parent.flex-label canvas {width:280px;min-width:0}
+ .offset-parent.flex-label::after { content:"label";display:contents;width:500px }
  .offset-parent.static-label::before { content:"label"; display:block }
  .offset-parent.contents-label::after { content:"label"; display:contents; position:relative }
  .offset-parent.inline-label::after { content:"label" }
@@ -1211,7 +1217,7 @@ test.for(overlayCases)(
  }
  .offset-parent.flat-order canvas { grid-area:1/1 }
  .offset-parent.absolute-order::before {order:1}
- .offset-parent:not(.nested,.grid-order,.flex-order,.flat-order,.contents-label,.static-label,.inline-label,.boxed-label)::before,
+ .offset-parent:not(.nested,.grid-order,.flex-order,.flat-order,.contents-label,.static-label,.inline-label,.boxed-label,.flex-label)::before,
  .offset-parent.both::after,
  .offset-parent > .inner::before,
  .offset-parent.nested::after,
@@ -1237,7 +1243,7 @@ test.for(overlayCases)(
 					<canvas
 						ref={(el) => {
 							const ctx = el?.getContext('2d');
-							if (ctx && mode !== 'static-label') {
+							if (ctx && mode !== 'static-label' && mode !== 'covered-label') {
 								ctx.fillStyle = 'blue';
 								ctx.fillRect(0, 0, 160, 80);
 							}
