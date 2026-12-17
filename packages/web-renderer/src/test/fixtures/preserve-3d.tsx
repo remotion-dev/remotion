@@ -696,3 +696,47 @@ export const clippedWalls = [29.969, 29.968, 30].flatMap((depth) =>
 		),
 	})),
 );
+
+export const parallelFloors = [false, true].map((reverse) => ({
+	id: reverse ? 'parallel-floors-far-first' : 'parallel-floors-near-first',
+	width: 960,
+	height: 540,
+	fps: 30,
+	durationInFrames: 1,
+	component: () => (
+		<AbsoluteFill style={{backgroundColor: '#101820', perspective: 400}}>
+			<div
+				style={{
+					position: 'absolute',
+					left: '50%',
+					top: '50%',
+					width: 0,
+					height: 0,
+					transformStyle: 'preserve-3d',
+				}}
+			>
+				{['ceiling', ...(reverse ? ['far', 'near'] : ['near', 'far'])].map(
+					(face) => (
+						<div
+							key={face}
+							style={{
+								position: 'absolute',
+								left: -200,
+								top: -200,
+								width: 400,
+								height: 180,
+								backgroundColor:
+									face === 'ceiling'
+										? '#2244dd'
+										: face === 'far'
+											? '#ff0033'
+											: '#dddd22',
+								transform: `translateZ(${face === 'far' ? -170 : 30}px) rotateX(${face === 'ceiling' ? -90 : 90}deg) translateZ(-200px)`,
+							}}
+						/>
+					),
+				)}
+			</div>
+		</AbsoluteFill>
+	),
+}));
