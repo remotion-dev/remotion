@@ -9,6 +9,12 @@ import {parsePaintOrder} from './parse-paint-order';
 import {parseTextShadow} from './parse-text-shadow';
 import {drawTextDecoration, getTextDecorations} from './text-decoration';
 
+const canvasTextRendering: Record<string, CanvasTextRendering> = {
+	geometricprecision: 'geometricPrecision',
+	optimizelegibility: 'optimizeLegibility',
+	optimizespeed: 'optimizeSpeed',
+};
+
 export const drawText = ({
 	textMeasurement,
 	span,
@@ -78,7 +84,10 @@ export const drawText = ({
 			contextToDraw.fontVariantCaps = fontVariantCaps as CanvasFontVariantCaps;
 			contextToDraw.fontKerning = fontKerning as CanvasFontKerning;
 			contextToDraw.fontStretch = getCanvasFontStretch(fontStretch);
-			contextToDraw.textRendering = textRendering as CanvasTextRendering;
+			// Chromium serializes the CSS keywords in lowercase, but the
+			// canvas setter silently ignores values outside its camel-case enum.
+			contextToDraw.textRendering =
+				canvasTextRendering[textRendering.toLowerCase()] ?? 'auto';
 			contextToDraw.fillStyle =
 				// If text is being applied with backgroundClipText, we need to use a solid color otherwise it won't get
 				// applied in canvas
@@ -123,27 +132,35 @@ export const drawText = ({
 			hasMutatedText = true;
 
 			// Keep kerning across spaces. Measuring each word separately can round
-			// its origin before the transform magnifies the difference.
+			// its origin even without a transform.
 			const caption = span.textContent;
-			const single =
-				textMeasurement.layerTop !== null &&
+			let lineRect: DOMRect | null = null;
+			if (
+				/Chrome\/|Chromium\//.test(
+					span.ownerDocument.defaultView?.navigator.userAgent ?? '',
+				) &&
 				!before.length &&
 				!after.length &&
-				textRendering !== 'optimizeSpeed' &&
 				computedStyle.display === 'inline' &&
 				direction === 'ltr' &&
 				/^[A-Za-z0-9]+(?: [A-Za-z0-9]+)+$/.test(caption) &&
 				computedStyle.textAlign !== 'justify' &&
-				computedStyle.textAlignLast !== 'justify' &&
-				span.getClientRects().length === 1;
-			if (single && fontKerning === 'auto')
+				computedStyle.textAlignLast !== 'justify'
+			) {
+				const range = span.ownerDocument.createRange();
+				range.selectNodeContents(span);
+				const fragments = range.getClientRects();
+				if (fragments.length === 1) lineRect = fragments[0];
+			}
+
+			if (lineRect && fontKerning === 'auto')
 				contextToDraw.fontKerning = 'normal';
-			const {tokens, decorationTokens, wordEnds} = single
+			const {tokens, decorationTokens, wordEnds} = lineRect
 				? {
 						tokens: [
 							{
 								text: caption,
-								rect: span.getBoundingClientRect(),
+								rect: lineRect,
 								mirror: false,
 							},
 						],

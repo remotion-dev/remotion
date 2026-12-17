@@ -358,6 +358,15 @@ export type TextMeasurement = {layerTop: number | null};
 const isTranslation = (m: DOMMatrix) =>
 	m.is2D && m.a === 1 && m.b === 0 && m.c === 0 && m.d === 1;
 
+// Individual scale and rotate properties can cancel the transform list.
+// Only the resulting linear part determines whether the layer snaps.
+const isTranslationLayer = ({matrices}: Transform) => {
+	if (matrices.length === 1) return isTranslation(matrices[0]);
+	const combined = new DOMMatrix();
+	for (const matrix of matrices) combined.multiplySelf(matrix);
+	return isTranslation(combined);
+};
+
 const composeTransforms = (
 	transforms: Transform[],
 	snapLayers: boolean,
@@ -405,7 +414,7 @@ const composeTransforms = (
 			// them through translation-only wrappers until the next snapped layer.
 			pendingX += dx;
 			pendingY += dy;
-			if (text && transform.matrices.every(isTranslation)) {
+			if (text && isTranslationLayer(transform)) {
 				for (const translation of transform.matrices)
 					matrix.multiplySelf(translation);
 				continue;
@@ -835,7 +844,7 @@ export const calculateTransforms = ({
 		) &&
 		transforms[0].matrices.every((m) => m.isIdentity) &&
 		transforms.every((t) => t.matrices.every((m) => m.is2D)) &&
-		transforms.some((t) => t.matrices.some((m) => !isTranslation(m))) &&
+		transforms.some((t) => !isTranslationLayer(t)) &&
 		!hasFractionalScroll(element, rootElement)
 			? textMeasurement
 			: null;
