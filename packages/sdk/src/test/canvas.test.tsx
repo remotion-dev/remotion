@@ -375,7 +375,11 @@ test('a drag on the canvas reports a move only if it is released', async () => {
 				});
 			fire('pointerdown', outline, 0);
 			fire('pointermove', window, distance);
-			return {release: () => fire('pointerup', window, distance)};
+			return {
+				move: (nextDistance: number) =>
+					fire('pointermove', window, nextDistance),
+				release: () => fire('pointerup', window, distance),
+			};
 		};
 
 		// A selected layer that cannot be moved does not move the others.
@@ -397,11 +401,34 @@ test('a drag on the canvas reports a move only if it is released', async () => {
 		view.rerender(getView('select'));
 		(await drag('Static')).release();
 		expect(commits).toEqual([[['Static', '30px 0px']]]);
-		act(() => {
+
+		// Until the source contains this move, cancelling another drag returns
+		// the layer to 30.
+		const clearOptimisticValues = () => {
 			for (const {nodePathInfo} of items) {
 				controller.optimisticValues.clear(nodePathInfo);
 			}
+		};
+
+		const cancelled = await drag('Static');
+		act(() => {
+			fireEvent.keyDown(window, {key: 'Escape'});
 		});
+		cancelled.release();
+		(await drag('Static')).release();
+		expect(commits.at(-1)).toEqual([['Static', '60px 0px']]);
+
+		// A value that was cleared during the drag does not come back.
+		const updated = await drag('Static', 5);
+		act(clearOptimisticValues);
+		updated.move(30);
+		act(() => {
+			fireEvent.keyDown(window, {key: 'Escape'});
+		});
+		updated.release();
+		(await drag('Static')).release();
+		expect(commits.at(-1)).toEqual([['Static', '30px 0px']]);
+		act(clearOptimisticValues);
 
 		// A position in percent stays, but the others move with it. The right edge
 		// of both, at 90, snaps to the edge of the composition.

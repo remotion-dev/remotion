@@ -12,7 +12,11 @@ import React, {
 import {Internals, type TSequence} from 'remotion';
 import {CanvasOutlinePolygon} from './canvas-outline-polygon';
 import {CanvasOutlineSnapLines} from './canvas-outline-snap-lines';
-import type {EditorController} from './editor-controller';
+import type {
+	EditorController,
+	EditorOptimisticValuesController,
+} from './editor-controller';
+import type {SequenceNodePathInfo} from './get-timeline-sequence-sort-key';
 import {useEditorHover, useEditorSequenceHover} from './hover';
 import {startEditorLayerDrag} from './layer-drag';
 import {
@@ -21,6 +25,7 @@ import {
 	getEditorNudgeDelta,
 	type EditorLayerMove,
 } from './layer-move';
+import type {EditorOptimisticValue} from './optimistic-value';
 import type {CanvasOutline} from './outline-geometry';
 import {scaleCanvasOutline} from './outline-geometry';
 import {isPointerInsideSelectedCanvasOutline} from './outline-interaction';
@@ -68,10 +73,54 @@ type MeasuredOutlines = {
 	readonly outlinesByKey: ReadonlyMap<string, CanvasOutline>;
 };
 
-// As in the Remotion Studio, a position in percent does not move, but it does
-// not stop the other selected layers, and it counts for their bounding box.
+// As in the Remotion Studio, a position that is not in pixels does not move, but
+// it does not stop the other selected layers, and it counts for their bounding box.
 const canStartMove = ({reasons}: EditorLayerMove) =>
 	reasons.some((reason) => reason === null || reason === 'not-in-pixels');
+
+// The optimistic values of one drag. Clearing them brings back the value of an
+// earlier move that is not in the source yet, unless it was cleared meanwhile.
+const createDragOptimisticValues = (
+	updateDragOverrides: React.ContextType<
+		typeof Internals.VisualModeSettersContext
+	>['updateDragOverrides'],
+): EditorOptimisticValuesController => {
+	const ownValues = new Set<EditorOptimisticValue>();
+	const earlierValues = new Map<string, EditorOptimisticValue>();
+	const getFieldKey = (nodePathInfo: SequenceNodePathInfo, key: string) =>
+		`${Internals.makeSequencePropsSubscriptionKey(nodePathInfo.sequenceSubscriptionKey)}\0${key}`;
+
+	return {
+		set: ({nodePathInfo, key, value}) => {
+			const fieldKey = getFieldKey(nodePathInfo, key);
+			ownValues.add(value);
+			updateDragOverrides(nodePathInfo.sequenceSubscriptionKey, (current) => {
+				const shown = current[key];
+				if (shown === undefined) {
+					earlierValues.delete(fieldKey);
+				} else if (!ownValues.has(shown)) {
+					earlierValues.set(fieldKey, shown);
+				}
+
+				return {...current, [key]: value};
+			});
+		},
+		clear: (nodePathInfo) => {
+			updateDragOverrides(nodePathInfo.sequenceSubscriptionKey, (current) =>
+				Object.fromEntries(
+					Object.entries(current).flatMap(([key, value]) => {
+						if (!ownValues.has(value)) {
+							return [[key, value]];
+						}
+
+						const earlier = earlierValues.get(getFieldKey(nodePathInfo, key));
+						return earlier === undefined ? [] : [[key, earlier]];
+					}),
+				),
+			);
+		},
+	};
+};
 
 // Shared by every outline of the overlay; stable so outlines only re-render
 // for their own geometry and state.
@@ -131,6 +180,9 @@ const CanvasOutlineElement = React.memo(
 			},
 			[onPointerEnter, onPointerLeave],
 		);
+		const {updateDragOverrides} = useContext(
+			Internals.VisualModeSettersContext,
+		);
 		const cancelDragRef = useRef<(() => void) | null>(null);
 		useEffect(() => {
 			return () => cancelDragRef.current?.();
@@ -181,7 +233,7 @@ const CanvasOutlineElement = React.memo(
 							layers === 'selected' ? editing.getMovedOutlines() : [outline],
 						onSnapPointsChange: editing.onSnapPointsChange,
 					},
-					optimisticValues: controller.optimisticValues,
+					optimisticValues: createDragOptimisticValues(updateDragOverrides),
 					onDragStart: () => {
 						editing.onDraggingChange(true);
 						controller.hover.clear('canvas');
@@ -204,12 +256,12 @@ const CanvasOutlineElement = React.memo(
 			[
 				containerRef,
 				controller.hover,
-				controller.optimisticValues,
 				controller.selection,
 				editing,
 				outline,
 				selectableItems,
 				target,
+				updateDragOverrides,
 			],
 		);
 		return (
