@@ -155,11 +155,13 @@ export const preserves3d = (
 // Each layer already isolates its root. Descendants with partial opacity need
 // their own layer, as do stacking contexts containing a blending descendant.
 export const getElementsNeedingIsolation = ({
+	interleavedGroups,
 	visibility,
 	rootElement,
 	acceptNode,
 }: {
 	rootElement: HTMLElement | SVGElement;
+	interleavedGroups: WeakSet<Element>;
 	visibility: VisibilitySnapshot | null;
 	acceptNode: (node: Node) => number;
 }) => {
@@ -174,6 +176,30 @@ export const getElementsNeedingIsolation = ({
 		const element = treeWalker.currentNode as Element;
 		const style = getComputedStyle(element);
 		visibility?.set(element, style.visibility);
+		// A negative descendant can precede its wrapper's background. A
+		// positive one can follow its wrapper's later siblings. In either
+		// case, the direct children can already look sorted.
+		const level = Number(style.zIndex);
+		if (
+			level &&
+			(style.position !== 'static' ||
+				isFlexOrGridContainer(element.parentElement))
+		) {
+			let group = element.parentElement;
+			while (group) {
+				const boundary = group === rootElement || createsStackingContext(group);
+				if (
+					group !== element.parentElement &&
+					(level < 0 ? boundary : group.childElementCount > 1)
+				) {
+					interleavedGroups.add(group);
+				}
+
+				if (boundary) break;
+				group = group.parentElement;
+			}
+		}
+
 		// SVG descendants are serialized as one image and skipped by the walker.
 		if (visibility && element instanceof SVGSVGElement) {
 			for (const child of element.querySelectorAll('*')) {

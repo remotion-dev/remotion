@@ -750,6 +750,7 @@ test('intersecting solid cards split at the painted axis', (t) => {
 	document.body.append(root);
 	t.onTestFinished(() => root.remove());
 	const traversal = createPaintOrderTraversal({
+		interleavedGroups: new WeakSet(),
 		visibility: Object.assign(new WeakMap<Element, string>(), {
 			backgrounds: new WeakMap(),
 			useVariables: new WeakMap(),

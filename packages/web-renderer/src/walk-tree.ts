@@ -50,6 +50,7 @@ type Fragment = {
 };
 
 export const createPaintOrderTraversal = ({
+	interleavedGroups,
 	visibility,
 	treeWalker,
 	parentRect,
@@ -59,6 +60,7 @@ export const createPaintOrderTraversal = ({
 	transformStyleCache,
 	isolatedElements,
 }: {
+	interleavedGroups: WeakSet<Element>;
 	visibility: VisibilitySnapshot;
 	treeWalker: TreeWalker;
 	parentRect: DOMRect;
@@ -183,6 +185,7 @@ export const createPaintOrderTraversal = ({
 		// matches the tree. Boxless wrappers still need their paint parent.
 		if (
 			!preserve3d &&
+			!interleavedGroups.has(parent) &&
 			children.every(
 				(child, i) =>
 					child.parentNode === parent &&
@@ -190,9 +193,7 @@ export const createPaintOrderTraversal = ({
 			)
 		)
 			return null;
-		// A positioned auto wrapper paints with its zero-level descendants.
-		// An in-flow wrapper can straddle another zero-level sibling, so
-		// only move those descendants with it when no such sibling exists.
+		let interleave = interleavedGroups.has(parent) && !preserve3d;
 		const onlyZeroLayer =
 			wrappers.length === 1 &&
 			elements.every(
@@ -205,13 +206,77 @@ export const createPaintOrderTraversal = ({
 				const layout = getComputedStyle(node);
 				if (layout.float !== 'none') return null;
 				if (movesWithZeroLayers) {
-					if (layout.zIndex !== 'auto' && layout.zIndex !== '0') return null;
+					if (layout.zIndex !== 'auto' && layout.zIndex !== '0')
+						interleave = true;
 				} else if (layout.position !== 'static' || createsStackingContext(node))
-					return null;
+					interleave = true;
 			}
 		}
 
-		const sorted = children.sort(compare);
+		let sorted: Node[];
+		if (interleave) {
+			// Collect ordinary backgrounds with their nearest positioned box.
+			// Keep positioned children in preorder so ties respect DOM order.
+			const groups: Node[][] = [];
+			const split: HTMLElement[] = [];
+			const append = (
+				node: Node,
+				order: number,
+				flow: Node[] | null,
+			): boolean => {
+				const group = flow ?? [];
+				if (!flow) groups.push(group);
+				group.push(node);
+				if (
+					!(node instanceof HTMLElement) ||
+					!node.childElementCount ||
+					createsStackingContext(node)
+				)
+					return true;
+				// A split wrapper cannot carry a clip or a compositing effect
+				// across intervening siblings.
+				const layout = getComputedStyle(node);
+				if (
+					!isPlainBox(node, layout) ||
+					layout.overflow !== 'visible' ||
+					layout.clip !== 'auto' ||
+					layout.writingMode !== 'horizontal-tb' ||
+					(visibility.get(node) ?? layout.visibility) !== 'visible' ||
+					isolatedElements.has(node)
+				)
+					return false;
+				split.push(node);
+				for (const child of collectBoxChildren(node, [])) {
+					if (!(child instanceof HTMLElement)) return false;
+					const paint = getComputedStyle(child);
+					if (paint.float !== 'none' || paint.order !== '0') return false;
+					const ordinary =
+						paint.position === 'static' && !createsStackingContext(child);
+					if (!ordinary) {
+						const level =
+							paint.zIndex === 'auto' ||
+							(paint.position === 'static' && !isFlexOrGridContainer(node))
+								? 0
+								: Number(paint.zIndex);
+						if (outsideContext && level < 0) return false;
+						levels.set(child, {level, order, inFlow: false});
+					}
+
+					if (!append(child, order, ordinary ? group : null)) return false;
+				}
+
+				return true;
+			};
+
+			for (const child of elements)
+				if (!append(child, levels.get(child)!.order, null)) return null;
+			// Commit only after every subtree can be split safely.
+			for (const wrapper of split) orderedChildren.set(wrapper, []);
+			sorted = groups.sort((a, b) => compare(a[0], b[0])).flat();
+		} else {
+			sorted = children.sort(compare);
+		}
+
 		orderedChildren.set(parent, sorted);
 		for (const child of sorted) {
 			if (child.parentNode !== parent) paintParents.set(child, parent);

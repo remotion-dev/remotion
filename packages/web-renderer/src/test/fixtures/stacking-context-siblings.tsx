@@ -594,6 +594,60 @@ export const mixedLayers = {
 
 const PositiveLayers: React.FC = () => {
 	const frame = useCurrentFrame();
+	if (frame >= 10) {
+		const overlay = (
+			<div
+				style={{
+					position: 'absolute',
+					left: 80,
+					top: 40,
+					width: 140,
+					height: 100,
+					backgroundColor: '#dd4957',
+					zIndex: 1,
+				}}
+			/>
+		);
+		const wrapper = (
+			<div
+				style={{
+					position: 'absolute',
+					left: 40,
+					top: 20,
+					width: 120,
+					height: 100,
+					backgroundColor: '#176bdd',
+					opacity: frame === 14 ? 0.5 : 1,
+					overflow: frame === 15 ? 'hidden' : 'visible',
+					isolation: frame === 15 ? 'isolate' : 'auto',
+				}}
+			>
+				<div
+					style={{
+						position: 'absolute',
+						left: 30,
+						top: 40,
+						width: 130,
+						height: 40,
+						backgroundColor: 'orange',
+						zIndex: frame === 12 || frame === 13 ? -1 : 2,
+					}}
+				/>
+			</div>
+		);
+		return (
+			<AbsoluteFill
+				style={{
+					backgroundColor: 'white',
+					isolation: frame === 13 ? 'isolate' : 'auto',
+				}}
+			>
+				{frame === 11 ? wrapper : overlay}
+				{frame === 11 ? overlay : wrapper}
+			</AbsoluteFill>
+		);
+	}
+
 	const front = frame === 2 ? 2 : frame === 4 ? 0 : 1;
 	const back = (['auto', 0, 1, 1, 1] as const)[frame] ?? 'auto';
 	return (
@@ -646,5 +700,5 @@ export const positiveLayers = {
 	width: 320,
 	height: 180,
 	fps: 30,
-	durationInFrames: 10,
+	durationInFrames: 16,
 } as const;
