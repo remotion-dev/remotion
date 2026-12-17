@@ -1,5 +1,5 @@
-import {findEditorLayers} from '@remotion/sdk';
-import type {CanUpdateSequencePropStatus, PropStatuses} from 'remotion';
+import {EditorInternals, findEditorLayers} from '@remotion/sdk';
+import type {PropStatuses} from 'remotion';
 import {Internals} from 'remotion';
 import type {
 	SequenceNodePathInfo,
@@ -20,32 +20,12 @@ import {parseKeyframeFieldFromNodePath} from './parse-keyframe-field-from-node-p
 import {getLayerKeyframeTiming} from './sequence-keyframe-timing';
 import {getStudioSequencePropStatus} from './sequence-keyframe-timing';
 
+const {deduplicateTimelineKeyframeDeletions, getValueWhenLastKeyframeDeleted} =
+	EditorInternals;
+
 type SelectedKeyframeDeletion =
 	| ({type: 'sequence'} & DeleteSequenceKeyframeChange)
 	| ({type: 'effect'} & DeleteEffectKeyframeChange);
-
-const getValueWhenLastKeyframeDeleted = ({
-	propStatus,
-	playheadSourceFrame,
-}: {
-	propStatus: CanUpdateSequencePropStatus | null | undefined;
-	playheadSourceFrame: number;
-}): unknown | null => {
-	if (
-		propStatus?.status !== 'keyframed' ||
-		!Number.isFinite(playheadSourceFrame)
-	) {
-		return null;
-	}
-
-	return (
-		Internals.interpolateKeyframedStatus({
-			forceSpringAllowTail: null,
-			frame: playheadSourceFrame,
-			status: propStatus,
-		}) ?? null
-	);
-};
 
 const getSelectedKeyframeDeletion = ({
 	nodePathInfo,
@@ -187,33 +167,21 @@ export const deleteSelectedKeyframes = ({
 	propStatuses: PropStatuses;
 	timelinePosition: number;
 }): Promise<void> | null => {
-	const deletions = keyframes
-		.map((keyframe) =>
-			getSelectedKeyframeDeletion({
-				nodePathInfo: keyframe.nodePathInfo,
-				frame: keyframe.frame,
-				tracks,
-				propStatuses,
-				timelinePosition,
-			}),
-		)
-		.filter(
-			(deletion): deletion is SelectedKeyframeDeletion => deletion !== null,
-		)
-		.filter(
-			(deletion, i, all) =>
-				all.findIndex(
-					(item) =>
-						item.type === deletion.type &&
-						(item.type !== 'effect' ||
-							deletion.type !== 'effect' ||
-							item.effectIndex === deletion.effectIndex) &&
-						Internals.makeSequencePropsSubscriptionKey(item.nodePath) ===
-							Internals.makeSequencePropsSubscriptionKey(deletion.nodePath) &&
-						item.fieldKey === deletion.fieldKey &&
-						item.sourceFrame === deletion.sourceFrame,
-				) === i,
-		);
+	const deletions = deduplicateTimelineKeyframeDeletions(
+		keyframes
+			.map((keyframe) =>
+				getSelectedKeyframeDeletion({
+					nodePathInfo: keyframe.nodePathInfo,
+					frame: keyframe.frame,
+					tracks,
+					propStatuses,
+					timelinePosition,
+				}),
+			)
+			.filter(
+				(deletion): deletion is SelectedKeyframeDeletion => deletion !== null,
+			),
+	);
 
 	if (deletions.length === 0) {
 		return null;

@@ -164,4 +164,6 @@ export type {
 	CanvasOutlineSnapPoint,
 	TimelineSequenceTimingLimits,
 	TimelineTrimLimitReason,
+	TimelineDraggedKeyframe,
+	TimelineKeyframeDragTarget,
 } from './editor-internals';

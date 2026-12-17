@@ -70,7 +70,7 @@ export const EMPTY_CANVAS_SELECTION: EditorSelectionSnapshot = {
 	anchor: null,
 };
 
-const getEditorNodePathInfoKey = (info: SequenceNodePathInfo): string =>
+export const getEditorNodePathInfoKey = (info: SequenceNodePathInfo): string =>
 	[
 		`${info.sequenceSubscriptionKey.absolutePath}:${JSON.stringify(
 			info.sequenceSubscriptionKey.nodePath,

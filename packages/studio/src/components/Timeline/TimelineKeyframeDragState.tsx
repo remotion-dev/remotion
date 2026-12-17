@@ -1,3 +1,4 @@
+import {EditorInternals, type TimelineDraggedKeyframe} from '@remotion/sdk';
 import React, {
 	createContext,
 	useCallback,
@@ -5,22 +6,10 @@ import React, {
 	useMemo,
 	useState,
 } from 'react';
-import type {SequenceNodePathInfo} from '../../helpers/get-timeline-sequence-sort-key';
-import {timelineNodePathInfoToKey} from '../../helpers/timeline-node-path-key';
 
-export type TimelineDraggedKeyframe = {
-	readonly nodePathInfo: SequenceNodePathInfo;
-	readonly frame: number;
-};
+const {getTimelineKeyframeDragKey} = EditorInternals;
 
 const emptyDraggedKeyframes = new Set<string>();
-
-export const getTimelineKeyframeDragKey = ({
-	nodePathInfo,
-	frame,
-}: TimelineDraggedKeyframe): string => {
-	return `${timelineNodePathInfoToKey(nodePathInfo)}.keyframe.${frame}`;
-};
 
 type TimelineKeyframeDragStateContextValue = {
 	readonly clearDraggedKeyframes: () => void;

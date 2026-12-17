@@ -1,3 +1,4 @@
+import {EditorInternals} from '@remotion/sdk';
 import type {ContextType} from 'react';
 import {unstable_batchedUpdates} from 'react-dom';
 import {Internals} from 'remotion';
@@ -5,13 +6,14 @@ import type {SequenceNodePathInfo} from '../../helpers/get-timeline-sequence-sor
 import {timelineNodePathInfoToKey} from '../../helpers/timeline-node-path-key';
 import type {createCanvasDragPreview} from '../canvas-drag-preview';
 import {parseKeyframeFieldFromNodePath} from './parse-keyframe-field-from-node-path';
-import {getTimelineKeyframeDragKey} from './TimelineKeyframeDragState';
 import {
 	getTimelineSelectionFromNodePathInfo,
 	getTimelineSelectionKey,
 	type TimelineSelection,
 	type useCurrentTimelineSelectionStateAsRef,
 } from './TimelineSelection';
+
+const {getTimelineKeyframeDragKey} = EditorInternals;
 
 export const finishKeyframePreview = ({
 	preview,

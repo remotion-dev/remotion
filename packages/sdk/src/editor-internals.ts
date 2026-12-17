@@ -118,6 +118,25 @@ export {
 	getMovedEditorKeyframeStatus,
 } from './keyframe-move';
 export type {EditorKeyframeMoveTarget} from './keyframe-move';
+export {
+	canMoveTimelineKeyframeDragTargets,
+	getFrameDelta,
+	getKeyframesForTimelineEasingDrag,
+	getKeyframesForTimelineKeyframeDrag,
+	getTimelineKeyframeDragKey,
+	getTimelineKeyframeDragMoves,
+	getTimelineKeyframeDragOverrides,
+	getTimelineSelectionsAfterEasingKeyframeDrag,
+	getTimelineSelectionsAfterKeyframeDrag,
+} from './timeline-keyframe-drag';
+export type {
+	TimelineDraggedKeyframe,
+	TimelineKeyframeDragTarget,
+} from './timeline-keyframe-drag';
+export {
+	deduplicateTimelineKeyframeDeletions,
+	getValueWhenLastKeyframeDeleted,
+} from './timeline-keyframe-deletion';
 export {getSchemaField} from './keyframes';
 export {
 	canEditKeyframeEasing,

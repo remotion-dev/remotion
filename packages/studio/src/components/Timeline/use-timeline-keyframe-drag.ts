@@ -1,13 +1,11 @@
-import {EditorInternals, findEditorLayers} from '@remotion/sdk';
-import {moveKeyframesInPropStatus} from '@remotion/studio-shared';
+import {
+	EditorInternals,
+	findEditorLayers,
+	type TimelineKeyframeDragTarget,
+} from '@remotion/sdk';
 import type React from 'react';
 import {useCallback, useContext} from 'react';
-import type {
-	CanUpdateSequencePropStatusKeyframed,
-	InteractivitySchema,
-	PropStatuses,
-	SequencePropsSubscriptionKey,
-} from 'remotion';
+import type {PropStatuses, SequencePropsSubscriptionKey} from 'remotion';
 import {Internals, useVideoConfig} from 'remotion';
 import {useTimelineCalculator} from '../../helpers/calculate-timeline';
 import {StudioServerConnectionCtx} from '../../helpers/client-id';
@@ -35,11 +33,7 @@ import {
 import {parseKeyframeFieldFromNodePath} from './parse-keyframe-field-from-node-path';
 import {getLayerKeyframeTiming} from './sequence-keyframe-timing';
 import {getStudioSequencePropStatus} from './sequence-keyframe-timing';
-import {
-	getTimelineKeyframeDragKey,
-	useTimelineKeyframeDragState,
-	type TimelineDraggedKeyframe,
-} from './TimelineKeyframeDragState';
+import {useTimelineKeyframeDragState} from './TimelineKeyframeDragState';
 import {
 	getTimelineSelectionInteraction,
 	useCurrentTimelineSelectionStateAsRef,
@@ -52,171 +46,17 @@ import {useSequencePropPreview} from './use-sequence-prop-preview';
 
 const {
 	getBoundedKeyframeDragDelta,
-	getEditorKeyframeMove,
-	getEditorKeyframeMoves,
-	canMoveEditorKeyframes,
+	getFrameDelta,
+	getKeyframesForTimelineEasingDrag,
+	getKeyframesForTimelineKeyframeDrag,
+	getTimelineKeyframeDragMoves,
+	getTimelineKeyframeDragOverrides,
+	getTimelineSelectionsAfterEasingKeyframeDrag,
+	getTimelineSelectionsAfterKeyframeDrag,
+	canMoveTimelineKeyframeDragTargets,
 } = EditorInternals;
 
-type TimelineKeyframeDragTargetBase = {
-	readonly displayFrame: number;
-	readonly fieldKey: string;
-	readonly fileName: string;
-	readonly nodePath: SequencePropsSubscriptionKey;
-	readonly nodePathInfo: SequenceNodePathInfo;
-	readonly propStatus: CanUpdateSequencePropStatusKeyframed;
-	readonly schema: InteractivitySchema;
-	readonly sourceFrame: number;
-	readonly keyframePlaybackRate: number;
-};
-
-type TimelineKeyframeDragTarget =
-	| (TimelineKeyframeDragTargetBase & {
-			readonly type: 'sequence';
-	  })
-	| (TimelineKeyframeDragTargetBase & {
-			readonly type: 'effect';
-			readonly effectIndex: number;
-	  });
-
-type TimelineKeyframeSelection = TimelineSelection & {type: 'keyframe'};
-
 const pointerDragThreshold = 3;
-
-const isKeyframeSelection = (
-	selection: TimelineSelection,
-): selection is TimelineKeyframeSelection => selection.type === 'keyframe';
-
-const isEasingSelection = (
-	selection: TimelineSelection,
-): selection is TimelineEasingSelection => selection.type === 'easing';
-
-const keyframesForEasing = (
-	easing: TimelineEasingSelection,
-): TimelineKeyframeSelection[] => [
-	{
-		type: 'keyframe',
-		nodePathInfo: easing.nodePathInfo,
-		frame: easing.fromFrame,
-	},
-	{
-		type: 'keyframe',
-		nodePathInfo: easing.nodePathInfo,
-		frame: easing.toFrame,
-	},
-];
-
-const deduplicateKeyframeSelections = (
-	keyframes: readonly TimelineKeyframeSelection[],
-) => {
-	const seen = new Set<string>();
-	return keyframes.filter((keyframe) => {
-		const key = JSON.stringify({
-			nodePathInfo: keyframe.nodePathInfo,
-			frame: keyframe.frame,
-		});
-		if (seen.has(key)) {
-			return false;
-		}
-
-		seen.add(key);
-		return true;
-	});
-};
-
-export const getKeyframesForTimelineEasingDrag = ({
-	currentSelections,
-	interaction,
-	selectionItem,
-	selected,
-}: {
-	readonly currentSelections: readonly TimelineSelection[];
-	readonly interaction: TimelineSelectionInteraction;
-	readonly selectionItem: TimelineEasingSelection;
-	readonly selected: boolean;
-}): TimelineKeyframeSelection[] => {
-	if (interaction.mode !== 'replace') {
-		return keyframesForEasing(selectionItem);
-	}
-
-	const selectedKeyframes = currentSelections.filter(isKeyframeSelection);
-	if (selectedKeyframes.length > 0) {
-		return selectedKeyframes;
-	}
-
-	if (!selected) {
-		return keyframesForEasing(selectionItem);
-	}
-
-	const selectedEasings = currentSelections.filter(isEasingSelection);
-	return deduplicateKeyframeSelections(
-		(selectedEasings.length > 0 ? selectedEasings : [selectionItem]).flatMap(
-			keyframesForEasing,
-		),
-	);
-};
-
-export const getTimelineSelectionsAfterEasingKeyframeDrag = ({
-	delta,
-	selections,
-	targets,
-}: {
-	readonly delta: number;
-	readonly selections: readonly TimelineSelection[];
-	readonly targets: readonly TimelineDraggedKeyframe[];
-}): TimelineSelection[] => {
-	const movedFrames = new Map(
-		targets.map((target) => [
-			getTimelineKeyframeDragKey(target),
-			target.frame + delta,
-		]),
-	);
-
-	return selections.map((selection) => {
-		if (selection.type === 'keyframe') {
-			const movedFrame = movedFrames.get(
-				getTimelineKeyframeDragKey({
-					nodePathInfo: selection.nodePathInfo,
-					frame: selection.frame,
-				}),
-			);
-
-			return movedFrame === undefined
-				? selection
-				: {
-						...selection,
-						frame: movedFrame,
-					};
-		}
-
-		if (selection.type === 'easing') {
-			const movedFromFrame =
-				movedFrames.get(
-					getTimelineKeyframeDragKey({
-						nodePathInfo: selection.nodePathInfo,
-						frame: selection.fromFrame,
-					}),
-				) ?? selection.fromFrame;
-			const movedToFrame =
-				movedFrames.get(
-					getTimelineKeyframeDragKey({
-						nodePathInfo: selection.nodePathInfo,
-						frame: selection.toFrame,
-					}),
-				) ?? selection.toFrame;
-
-			return movedFromFrame === selection.fromFrame &&
-				movedToFrame === selection.toFrame
-				? selection
-				: {
-						...selection,
-						fromFrame: movedFromFrame,
-						toFrame: movedToFrame,
-					};
-		}
-
-		return selection;
-	});
-};
 
 const getCodeValueForTarget = ({
 	propStatuses,
@@ -361,38 +201,6 @@ const getTimelineKeyframeDragTarget = ({
 	};
 };
 
-const getTargetGroupKey = (target: TimelineKeyframeDragTarget) => {
-	return JSON.stringify({
-		type: target.type,
-		nodePath: target.nodePath,
-		effectIndex: target.type === 'effect' ? target.effectIndex : null,
-		fieldKey: target.fieldKey,
-	});
-};
-
-const groupTargets = (targets: readonly TimelineKeyframeDragTarget[]) => {
-	const groups = new Map<string, TimelineKeyframeDragTarget[]>();
-	for (const target of targets) {
-		const key = getTargetGroupKey(target);
-		const group = groups.get(key) ?? [];
-		group.push(target);
-		groups.set(key, group);
-	}
-
-	return [...groups.values()];
-};
-
-const canMoveTimelineKeyframeDragTargets = ({
-	targets,
-	delta,
-}: {
-	readonly targets: readonly TimelineKeyframeDragTarget[];
-	readonly delta: number;
-}) =>
-	groupTargets(targets).every((group) =>
-		canMoveEditorKeyframes({targets: group, delta}),
-	);
-
 const applyDragOverrides = ({
 	delta,
 	preview,
@@ -410,36 +218,10 @@ const applyDragOverrides = ({
 	>['updateEffectDragOverridesBatch'];
 	readonly targets: readonly TimelineKeyframeDragTarget[];
 }) => {
-	const sequenceUpdates: Parameters<
-		typeof preview.setDragOverridesBatch
-	>[0][number][] = [];
-	const effectUpdates: Parameters<
-		typeof preview.setEffectDragOverridesBatch
-	>[0][number][] = [];
-	for (const group of groupTargets(targets)) {
-		const [first] = group;
-		if (!first) continue;
-		const status = moveKeyframesInPropStatus({
-			status: first.propStatus,
-			moves: getEditorKeyframeMoves(group, delta),
-		});
-		if (status.status !== 'keyframed') continue;
-		const value = {type: 'keyframed' as const, status};
-		if (first.type === 'sequence')
-			sequenceUpdates.push({
-				nodePath: first.nodePath,
-				key: first.fieldKey,
-				value,
-			});
-		else
-			effectUpdates.push({
-				nodePath: first.nodePath,
-				effectIndex: first.effectIndex,
-				key: first.fieldKey,
-				value,
-			});
-	}
-
+	const {sequenceUpdates, effectUpdates} = getTimelineKeyframeDragOverrides({
+		delta,
+		targets,
+	});
 	preview.setDragOverridesBatch(sequenceUpdates, updateDragOverridesBatch);
 	preview.setEffectDragOverridesBatch(
 		effectUpdates,
@@ -481,42 +263,13 @@ const saveKeyframeDrag = ({
 		return;
 	}
 
-	const currentTargets = changes
-		.filter(Internals.truthy)
-		.filter(
-			(target, index, all) =>
-				all.findIndex(
-					(candidate) =>
-						getTargetGroupKey(candidate) === getTargetGroupKey(target) &&
-						candidate.sourceFrame === target.sourceFrame,
-				) === index,
-		);
+	const {sequenceKeyframes, effectKeyframes} = getTimelineKeyframeDragMoves({
+		delta,
+		targets: changes.filter(Internals.truthy),
+	});
 	callMoveKeyframes({
-		sequenceKeyframes: currentTargets
-			.filter(
-				(target): target is TimelineKeyframeDragTarget & {type: 'sequence'} =>
-					target.type === 'sequence',
-			)
-			.map((target) => ({
-				fileName: target.fileName,
-				nodePath: target.nodePath,
-				fieldKey: target.fieldKey,
-				...getEditorKeyframeMove(target, delta),
-				schema: target.schema,
-			})),
-		effectKeyframes: currentTargets
-			.filter(
-				(target): target is TimelineKeyframeDragTarget & {type: 'effect'} =>
-					target.type === 'effect',
-			)
-			.map((target) => ({
-				fileName: target.fileName,
-				nodePath: target.nodePath,
-				effectIndex: target.effectIndex,
-				fieldKey: target.fieldKey,
-				...getEditorKeyframeMove(target, delta),
-				schema: target.schema,
-			})),
+		sequenceKeyframes,
+		effectKeyframes,
 		setPropStatuses: preview.setPropStatuses,
 		setPropStatusesBatch: preview.setPropStatusesBatch,
 		clientId,
@@ -544,23 +297,6 @@ const saveKeyframeDrag = ({
 				4000,
 			);
 		});
-};
-
-const getFrameDelta = ({
-	clientXDelta,
-	durationInFrames,
-	timelineWidth,
-}: {
-	readonly clientXDelta: number;
-	readonly durationInFrames: number;
-	readonly timelineWidth: number;
-}) => {
-	const timelineContentWidth = timelineWidth - TIMELINE_PADDING * 2;
-	if (timelineContentWidth <= 0) {
-		return 0;
-	}
-
-	return Math.round((clientXDelta / timelineContentWidth) * durationInFrames);
 };
 
 export const useTimelineKeyframeDrag = ({
@@ -621,17 +357,11 @@ export const useTimelineKeyframeDrag = ({
 				onSelect(interaction);
 			}
 
-			const clickedSelection: TimelineKeyframeSelection = {
-				type: 'keyframe',
-				nodePathInfo,
-				frame,
-			};
-			const selectedKeyframes =
-				currentSelection.current.selectedItems.filter(isKeyframeSelection);
-			const keyframesToDrag =
-				shouldDragExistingSelection && selectedKeyframes.length > 0
-					? selectedKeyframes
-					: [clickedSelection];
+			const keyframesToDrag = getKeyframesForTimelineKeyframeDrag({
+				currentSelections: currentSelection.current.selectedItems,
+				selectionItem: {type: 'keyframe', nodePathInfo, frame},
+				shouldDragExistingSelection,
+			});
 
 			let previousSelections = currentSelection.current.selectedItems;
 			const startClientX = e.clientX;
@@ -711,7 +441,7 @@ export const useTimelineKeyframeDrag = ({
 				const rawDelta = getFrameDelta({
 					clientXDelta,
 					durationInFrames: videoConfig.durationInFrames,
-					timelineWidth,
+					timelineContentWidth: timelineWidth - TIMELINE_PADDING * 2,
 				});
 				const delta = getBoundedKeyframeDragDelta({
 					delta: rawDelta,
@@ -777,14 +507,12 @@ export const useTimelineKeyframeDrag = ({
 					return;
 				}
 
-				const expectedSelections: readonly TimelineSelection[] =
-					shouldDragExistingSelection
-						? targets.map((target) => ({
-								type: 'keyframe',
-								nodePathInfo: target.nodePathInfo,
-								frame: target.displayFrame + lastDelta,
-							}))
-						: currentSelection.current.selectedItems;
+				const expectedSelections = getTimelineSelectionsAfterKeyframeDrag({
+					delta: lastDelta,
+					selections: currentSelection.current.selectedItems,
+					shouldDragExistingSelection,
+					targets,
+				});
 				if (shouldDragExistingSelection)
 					currentSelection.current.selectItems(expectedSelections);
 
@@ -986,7 +714,7 @@ export const useTimelineEasingKeyframeDrag = ({
 				const rawDelta = getFrameDelta({
 					clientXDelta,
 					durationInFrames: videoConfig.durationInFrames,
-					timelineWidth,
+					timelineContentWidth: timelineWidth - TIMELINE_PADDING * 2,
 				});
 				const delta = getBoundedKeyframeDragDelta({
 					delta: rawDelta,
