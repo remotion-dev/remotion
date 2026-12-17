@@ -4,6 +4,7 @@ import {
 	calculateTransforms,
 	type TransformStyleCache,
 } from '../drawing/calculate-transforms';
+import {getRotatedCanvasClips} from '../drawing/draw-rotated-canvas';
 import {
 	hasHardImageEdges,
 	supportsProjectedGroups,
@@ -822,11 +823,7 @@ test('keeps nested motion in measured bounds when an important parent path survi
 });
 
 test('preserves pixel-center coverage on rotated full-frame canvases', async (t) => {
-	if (
-		t.task.file.projectName !== 'chromium' ||
-		hasHardImageEdges() ||
-		!(await navigator.gpu?.requestAdapter())
-	) {
+	if (t.task.file.projectName !== 'chromium' || hasHardImageEdges()) {
 		t.skip();
 		return;
 	}
@@ -849,5 +846,52 @@ test('preserves pixel-center coverage on rotated full-frame canvases', async (t)
 		expect(
 			(await compareNativePixels(reference, actual)).mismatchedPixels,
 		).toBe(0);
+	}
+});
+
+// Exercise the scan conversion even on software renderers. A missing span
+// leaves alpha at zero and overlapping spans raise it above half opacity.
+test('rotated canvas clips paint each covered pixel exactly once', () => {
+	const canvas = document.createElement('canvas');
+	canvas.width = 320;
+	canvas.height = 180;
+	const {width, height} = canvas;
+	const ctx = canvas.getContext('2d')!;
+	ctx.fillStyle = 'rgba(0,0,0,0.5)';
+	for (const angle of [4, -4, 8]) {
+		const matrix = new DOMMatrix()
+			.translate(160, 90)
+			.rotate(angle)
+			.translate(-160, -90);
+		const paths = getRotatedCanvasClips(canvas, matrix);
+		expect(getRotatedCanvasClips(canvas, matrix)).toBe(paths);
+		ctx.clearRect(0, 0, width, height);
+		for (const path of paths) ctx.fill(path);
+		const pixels = ctx.getImageData(0, 0, width, height).data;
+		const corners = [
+			[0, 0],
+			[width, 0],
+			[width, height],
+			[0, height],
+		].map(([x, y]) => {
+			const p = matrix.transformPoint({x, y});
+			return [Math.round(p.x * 256), Math.round(p.y * 256)];
+		});
+		let wrong = 0;
+		for (let y = 0; y < height; y++) {
+			for (let x = 0; x < width; x++) {
+				// Test the center directly against the four oriented sides.
+				const inside = corners.every(([u, v], i) => {
+					const [nextU, nextV] = corners[(i + 1) % 4];
+					return (
+						(nextU - u) * (256 * y + 128 - v) >=
+						(nextV - v) * (256 * x + 128 - u)
+					);
+				});
+				if (pixels[(y * width + x) * 4 + 3] !== (inside ? 128 : 0)) wrong++;
+			}
+		}
+
+		expect(wrong).toBe(0);
 	}
 });

@@ -35,38 +35,59 @@ const makeRowClips = (m: DOMMatrix, w: number, h: number) => {
 		});
 	const inner = boundary(1);
 	const outer = boundary(-1);
-	const lines = [
-		...inner,
-		...outer,
-		...planes.map(([a, b, c]) => [a, b, c - 0.5]),
-	];
-	// Split each scanline at the coverage and sampling boundaries. The number
-	// of spans per row is bounded independently of the frame width.
-	const cuts: number[] = [];
-	for (let j = 0; j < h; j++) {
-		const y = j + 0.5;
-		cuts.length = 0;
-		cuts.push(0, w);
-		for (const [a, b, c] of lines) {
-			if (!a) continue;
-			const x = Math.ceil((-b * y - c) / a - 0.5);
-			if (x > 0 && x < w) cuts.push(x);
+	// Each half-plane intersects a row in a prefix or suffix. Peel these
+	// spans off in order, leaving the rest for the unmodified image draw.
+	const boundaries = [outer, inner, planes];
+	for (let row = 0; row < h; row++) {
+		const y = row + 0.5;
+		let left = 0;
+		let right = w;
+		for (const group of boundaries) {
+			for (let index = 0; index < 4 && left < right; index++) {
+				const line = group[index];
+				const a = line[0];
+				const offset = line[1] * y + line[2] - (group === planes ? 0.5 : 0);
+				const split =
+					a === 0 ? (offset >= 0 ? left : right) : Math.ceil(-offset / a - 0.5);
+				const start = left;
+				const end = right;
+				if (a >= 0) left = Math.max(left, Math.min(right, split));
+				else right = Math.min(right, Math.max(left, split));
+				if (group === outer || (left === start && right === end)) continue;
+				const path = paths[group === inner ? 0 : index + 1];
+				if (left > start) path.rect(start, row, left - start, 1);
+				else path.rect(right, row, end - right, 1);
+			}
 		}
 
-		cuts.sort((a, b) => a - b);
-		for (let n = 1; n < cuts.length; n++) {
-			const first = cuts[n - 1];
-			const end = cuts[n];
-			if (first === end) continue;
-			const x = (first + end) / 2;
-			if (outer.some(([a, b, c]) => a * x + b * y + c < 0)) continue;
-			const edge = inner.some(([a, b, c]) => a * x + b * y + c < 0)
-				? -1
-				: planes.findIndex(([a, b, c]) => a * x + b * y + c < 0.5);
-			paths[edge + 1].rect(first, j, end - first, 1);
-		}
+		if (right > left) paths[0].rect(left, row, right - left, 1);
 	}
 
+	return paths;
+};
+
+// Retain only the last clip geometry per source. Never cache frame pixels.
+const lastClips = new WeakMap<
+	HTMLCanvasElement,
+	{matrix: DOMMatrix; width: number; height: number; paths: Path2D[]}
+>();
+export const getRotatedCanvasClips = (src: HTMLCanvasElement, m: DOMMatrix) => {
+	const {width, height} = src;
+	const previous = lastClips.get(src);
+	if (
+		previous &&
+		previous.width === width &&
+		previous.height === height &&
+		previous.matrix.a === m.a &&
+		previous.matrix.b === m.b &&
+		previous.matrix.c === m.c &&
+		previous.matrix.d === m.d &&
+		previous.matrix.e === m.e &&
+		previous.matrix.f === m.f
+	)
+		return previous.paths;
+	const paths = makeRowClips(m, width, height);
+	lastClips.set(src, {matrix: m, width, height, paths});
 	return paths;
 };
 
@@ -123,7 +144,7 @@ export const drawRotatedCanvas = (
 		Math.abs(m.a) * h + overhang * w < h
 	)
 		return false;
-	const paths = makeRowClips(m, w, h);
+	const paths = getRotatedCanvasClips(src, m);
 	for (const [k, path] of paths.entries()) {
 		ctx.save();
 		try {
