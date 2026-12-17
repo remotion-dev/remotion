@@ -93,7 +93,7 @@ export const onChangeCommitted = async (changes: readonly EditorSequencePropChan
 
 Elements can be moved when they expose a `style.translate` field in their [`controls`](/docs/sdk/create-editor-controller#sequencecontrols) and their source node is registered with [`setSequenceNodePaths()`](/docs/sdk/create-editor-controller#setsequencenodepaths). Without the callback, outlines can be selected but not moved.
 
-Dragging and nudging only use pixel translations. Elements with percentage coordinates or unsupported translation syntax remain selected and unchanged; supported elements in the same selection can still move, unless the drag starts on an element that cannot be moved. [`getEditorLayerMove()`](/docs/sdk/get-editor-layer-move) returns the reason why an element cannot be moved.
+Dragging and nudging only use pixel translations. Elements with percentage coordinates or unsupported translation syntax remain selected and unchanged; supported elements in the same selection can still move. If the drag starts on an element that cannot be moved, they only move if its position is in percent. [`getEditorLayerMove()`](/docs/sdk/get-editor-layer-move) returns the reason why an element cannot be moved.
 
 ### getSequencePropStatuses?
 
@@ -122,6 +122,8 @@ export const getSequencePropStatuses: EditorSequencePropStatusResolver = (nodePa
 ### resolveSequenceNodePathInfo?
 
 A `EditorSequenceNodePathResolver` called with an object containing a [`EditorLayer`](/docs/sdk/create-editor-controller#layers) as `track` and its `index`. It returns a `SequenceNodePathInfo` identity or `null` to make the track unselectable. The default is [`getEditorSequenceNodePathInfo()`](/docs/sdk/get-editor-sequence-node-path-info), which uses the identities registered with [`setSequenceNodePaths()`](/docs/sdk/create-editor-controller#setsequencenodepaths).
+
+The returned identity is used for selection and hovering. Moving an element requires a registered identity, which is the one that [`getSequencePropStatuses`](#getsequencepropstatuses) and [`onChangeCommitted`](#onchangecommitted) receive.
 
 Use the same resolver when constructing selection items for the layer list. Keep its function identity stable where possible, for example with `useCallback()`.
 

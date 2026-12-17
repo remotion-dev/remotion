@@ -98,7 +98,7 @@ export const LayerOutline: React.FC<{
         const selectedLayers = findEditorLayers({
           layers,
           nodePathInfos: controller.selection.getSnapshot().selectedItems.map((selectedItem) => {
-            return selectedItem.type === 'guide' ? null : selectedItem.nodePathInfo;
+            return selectedItem.type === 'guide' || selectedItem.type === 'marker' ? null : selectedItem.nodePathInfo;
           }),
         });
         return getMove(selectedLayers.filter((selectedLayer) => selectedLayer !== null));
@@ -185,7 +185,9 @@ It has no effect if [`selected`](#selected) is `true`.
 
 ### canMove
 
-Whether the pressed layer can be moved. If not, pressing it moves nothing, also if it is selected together with layers that can be moved. [`getEditorLayerMove()`](/docs/sdk/get-editor-layer-move) finds it out.
+Whether a drag can start on the pressed layer. Use [`getEditorLayerMove()`](/docs/sdk/get-editor-layer-move) to find out whether it can be moved. If `false`, dragging it moves nothing, also if it is selected together with layers that can be moved.
+
+It has no effect if the press is [inside the selection](#insideselection) and the layer is not selected itself. Dragging then moves the selection, not the pressed layer.
 
 ### modifierMoves
 

@@ -36,7 +36,7 @@ export const moveSelectedLayers = ({controller, project, playhead, deltaX, delta
   const layers = findEditorLayers({
     layers: controller.layers.getSnapshot(),
     nodePathInfos: selectedItems.map((item) => {
-      return item.type === 'guide' ? null : item.nodePathInfo;
+      return item.type === 'guide' || item.type === 'marker' ? null : item.nodePathInfo;
     }),
   }).filter((layer) => layer !== null);
 
@@ -109,6 +109,8 @@ Pass `null` instead of a function if your application does not read the source c
 ### getOptimisticValues
 
 A function that returns the [optimistic values](/docs/sdk/create-editor-controller#optimisticvalues) that the canvas shows for a `nodePathInfo`, keyed by prop. The layers then start from these values instead of from the source code. Pass `null` if none are set.
+
+The controller does not return the values it was given. If a move can start before the previous one is written and mounted, keep the values that you pass to [`set()`](/docs/sdk/create-editor-controller#set) until you clear them, and return them here. Otherwise the layer jumps back to its position in the source code.
 
 ## Return value
 
