@@ -44,7 +44,8 @@ test('restores the sampling quality after drawing a downscaled image', async (t)
 	t.onTestFinished(() => image.remove());
 	const contextToDraw = new OffscreenCanvas(128, 80).getContext('2d');
 	if (!contextToDraw) throw new Error('Missing 2D context');
-	const draw = drawDomElement(image, makeInternalState().visibility);
+	using state = makeInternalState();
+	const draw = drawDomElement(image, state);
 	for (const quality of ['low', 'high'] as const) {
 		contextToDraw.imageSmoothingQuality = quality;
 		await draw({
@@ -53,5 +54,45 @@ test('restores the sampling quality after drawing a downscaled image', async (t)
 			computedStyle: getComputedStyle(image),
 		});
 		expect(contextToDraw.imageSmoothingQuality).toBe(quality);
+	}
+});
+
+test('a transparent replacement clears the previous crop', async (t) => {
+	if (t.task.file.projectName !== 'chromium') {
+		t.skip();
+		return;
+	}
+
+	const image = new Image();
+	image.style.objectFit = 'cover';
+	document.body.append(image);
+	t.onTestFinished(() => image.remove());
+	const contextToDraw = new OffscreenCanvas(160, 120).getContext('2d');
+	if (!contextToDraw) throw new Error('Missing 2D context');
+	using state = makeInternalState();
+	const draw = drawDomElement(image, state);
+	let first: OffscreenCanvasRenderingContext2D | null = null;
+	const blank = document.createElement('canvas');
+	blank.width = 512;
+	blank.height = 320;
+	for (const [index, src] of [makeImage(), blank.toDataURL()].entries()) {
+		image.src = src;
+		await image.decode();
+		contextToDraw.clearRect(0, 0, 160, 120);
+		await draw({
+			contextToDraw,
+			dimensions: new DOMRect(0, 0, 160, 120),
+			computedStyle: getComputedStyle(image),
+		});
+		if (index === 0) {
+			first = state.imageCropBuffer.current;
+			expect(first).not.toBeNull();
+		} else {
+			expect(state.imageCropBuffer.current).toBe(first);
+		}
+
+		expect(contextToDraw.getImageData(80, 60, 1, 1).data[3]).toBe(
+			index === 0 ? 255 : 0,
+		);
 	}
 });

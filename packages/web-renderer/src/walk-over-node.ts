@@ -81,7 +81,7 @@ export const walkOverNode = async ({
 			element: node,
 			splitAcrossPaint,
 			context,
-			draw: drawDomElement(node, internalState.visibility),
+			draw: drawDomElement(node, internalState),
 			logLevel,
 			parentRect,
 			internalState,

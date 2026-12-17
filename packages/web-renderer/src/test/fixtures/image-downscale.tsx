@@ -27,9 +27,11 @@ const ImageDownscale = () => {
 					position: 'absolute',
 					left: 16,
 					top: 16,
-					width: frame === 0 ? 128 : 160,
-					height: frame === 0 ? 80 : 120,
-					objectFit: frame === 2 ? 'contain' : 'fill',
+					width: frame === 0 ? 128 : frame === 5 ? 137 : 160,
+					height: frame === 0 || frame === 4 ? 80 : frame === 5 ? 117 : 120,
+					objectFit: frame >= 3 ? 'cover' : frame === 2 ? 'contain' : 'fill',
+					objectPosition:
+						frame === 4 ? '0% 0%' : frame === 5 ? '100% 100%' : '50% 50%',
 				}}
 			/>
 		</AbsoluteFill>
@@ -42,5 +44,5 @@ export const imageDownscale = {
 	width: 192,
 	height: 152,
 	fps: 30,
-	durationInFrames: 3,
+	durationInFrames: 6,
 } as const;

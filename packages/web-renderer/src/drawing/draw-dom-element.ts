@@ -1,6 +1,7 @@
-import type {VisibilitySnapshot} from '../internal-state';
+import type {InternalState} from '../internal-state';
 import type {ObjectFitResult} from './calculate-object-fit';
 import {calculateObjectFit, parseObjectFit} from './calculate-object-fit';
+import {drawCroppedImage} from './draw-cropped-image';
 import type {DrawFn} from './drawn-fn';
 import {fitSvgIntoItsContainer} from './fit-svg-into-its-dimensions';
 import {hasTranslatedBounds} from './has-translated-bounds';
@@ -347,11 +348,13 @@ const drawCanvasAtFractionalEdges = (
  * Draw an image or canvas element using the object-fit CSS property.
  */
 const drawReplacedElement = ({
+	imageCropBuffer,
 	drawable,
 	dimensions,
 	computedStyle,
 	contextToDraw,
 }: {
+	imageCropBuffer: InternalState['imageCropBuffer'];
 	drawable: HTMLImageElement | HTMLCanvasElement;
 	dimensions: DOMRect;
 	computedStyle: CSSStyleDeclaration;
@@ -375,11 +378,30 @@ const drawReplacedElement = ({
 		) &&
 		(needsSnapOrigin || !Number.isInteger(contextToDraw.getTransform().a)) &&
 		!hasTranslatedBounds(drawable);
+	const svgImage =
+		drawable instanceof HTMLImageElement &&
+		(/^data:image\/svg\+xml[\t\n\f\r ]*[;,]/i.test(drawable.currentSrc) ||
+			(drawable.currentSrc !== '' &&
+				new URL(drawable.currentSrc).pathname.toLowerCase().endsWith('.svg')));
+	const croppedImage =
+		drawable instanceof HTMLImageElement &&
+		objectFit === 'cover' &&
+		!svgImage &&
+		computedStyle.imageRendering === 'auto' &&
+		dimensions.width < intrinsicSize.width &&
+		dimensions.height < intrinsicSize.height &&
+		contextToDraw.imageSmoothingEnabled &&
+		contextToDraw.imageSmoothingQuality === 'low' &&
+		contextToDraw.getTransform().isIdentity &&
+		/Chrome\/|Chromium\//.test(
+			drawable.ownerDocument.defaultView?.navigator.userAgent ?? '',
+		) &&
+		!hasTranslatedBounds(drawable);
 	const result = calculateObjectFit({
 		objectFit,
 		objectPosition: computedStyle.objectPosition,
 		snapOrigin:
-			chromiumCanvas && needsSnapOrigin
+			(chromiumCanvas && needsSnapOrigin) || croppedImage
 				? drawable.getBoundingClientRect()
 				: null,
 		containerSize: {
@@ -395,12 +417,7 @@ const drawReplacedElement = ({
 		return;
 	}
 
-	if (
-		drawable instanceof HTMLImageElement &&
-		(/^data:image\/svg\+xml[\t\n\f\r ]*[;,]/i.test(drawable.currentSrc) ||
-			(drawable.currentSrc !== '' &&
-				new URL(drawable.currentSrc).pathname.toLowerCase().endsWith('.svg')))
-	) {
+	if (svgImage) {
 		// SVG sources are rasterized at their concrete size; crop the destination
 		// rather than indexing the SVG's intrinsic source pixels.
 		const scaleX = result.destWidth / result.sourceWidth;
@@ -512,6 +529,12 @@ const drawReplacedElement = ({
 		return;
 	}
 
+	if (
+		croppedImage &&
+		drawCroppedImage(contextToDraw, drawable, result, imageCropBuffer)
+	)
+		return;
+
 	// Use the 9-argument drawImage to support source cropping (for cover mode)
 	contextToDraw.drawImage(
 		drawable,
@@ -528,7 +551,7 @@ const drawReplacedElement = ({
 
 export const drawDomElement = (
 	node: HTMLElement | SVGElement,
-	visibility: VisibilitySnapshot,
+	{visibility, imageCropBuffer}: InternalState,
 ) => {
 	const domDrawFn: DrawFn = async ({
 		dimensions,
@@ -557,6 +580,7 @@ export const drawDomElement = (
 		if (node instanceof HTMLImageElement || node instanceof HTMLCanvasElement) {
 			try {
 				drawReplacedElement({
+					imageCropBuffer,
 					drawable: node,
 					dimensions,
 					computedStyle,
