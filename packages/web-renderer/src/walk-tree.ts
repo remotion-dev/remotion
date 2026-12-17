@@ -129,18 +129,20 @@ export const createPaintOrderTraversal = ({
 					(node) => acceptNode(node) === NodeFilter.FILTER_ACCEPT,
 				)
 			: collectBoxChildren(parent, []);
-		const elements = children.filter(
-			(node): node is HTMLElement | SVGElement =>
-				node instanceof HTMLElement || node instanceof SVGElement,
-		);
-		if (!preserve3d && elements.length !== children.length) return null;
+		if (!preserve3d && children.length === 1 && children[0] instanceof Text)
+			return null;
 		const flexOrGrid = isFlexOrGridContainer(parent);
 		const wrappers: HTMLElement[] = [];
 		const levels = new Map<
 			Node,
 			{level: number; order: number; inFlow: boolean}
 		>();
-		for (const child of elements) {
+		for (const child of children) {
+			if (!(child instanceof HTMLElement || child instanceof SVGElement)) {
+				if (preserve3d || child instanceof Text) continue;
+				return null;
+			}
+
 			const childStyle = getComputedStyle(child);
 			const atomic = !preserve3d && createsStackingContext(child);
 			if (!preserve3d && !atomic) {
@@ -169,7 +171,8 @@ export const createPaintOrderTraversal = ({
 			});
 		}
 
-		const unordered = {level: 0, order: 0, inFlow: false};
+		// Direct text participates in normal flow, including anonymous flex items.
+		const unordered = {level: 0, order: 0, inFlow: !preserve3d};
 		const compare = (a: Node, b: Node) => {
 			const first = levels.get(a) ?? unordered;
 			const second = levels.get(b) ?? unordered;
@@ -196,8 +199,9 @@ export const createPaintOrderTraversal = ({
 		let interleave = interleavedGroups.has(parent) && !preserve3d;
 		const onlyZeroLayer =
 			wrappers.length === 1 &&
-			elements.every(
-				(child) => child === wrappers[0] || levels.get(child)!.level !== 0,
+			children.every(
+				(child) =>
+					child === wrappers[0] || (levels.get(child)?.level ?? 0) !== 0,
 			);
 		for (const wrapper of wrappers) {
 			const movesWithZeroLayers = onlyZeroLayer || !levels.get(wrapper)!.inFlow;
@@ -247,6 +251,12 @@ export const createPaintOrderTraversal = ({
 					return false;
 				split.push(node);
 				for (const child of collectBoxChildren(node, [])) {
+					if (child instanceof Text) {
+						// Keep the original DOM parent for font and range measurement.
+						group.push(child);
+						continue;
+					}
+
 					if (!(child instanceof HTMLElement)) return false;
 					const paint = getComputedStyle(child);
 					if (paint.float !== 'none' || paint.order !== '0') return false;
@@ -268,8 +278,8 @@ export const createPaintOrderTraversal = ({
 				return true;
 			};
 
-			for (const child of elements)
-				if (!append(child, levels.get(child)!.order, null)) return null;
+			for (const child of children)
+				if (!append(child, levels.get(child)?.order ?? 0, null)) return null;
 			// Commit only after every subtree can be split safely.
 			for (const wrapper of split) orderedChildren.set(wrapper, []);
 			sorted = groups.sort((a, b) => compare(a[0], b[0])).flat();

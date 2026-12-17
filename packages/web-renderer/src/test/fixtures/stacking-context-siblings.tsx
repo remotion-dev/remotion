@@ -594,6 +594,63 @@ export const mixedLayers = {
 
 const PositiveLayers: React.FC = () => {
 	const frame = useCurrentFrame();
+	if (frame >= 16) {
+		const stripe = (
+			<div
+				style={{
+					position: 'absolute',
+					left: 14,
+					top: 8,
+					width: 64,
+					height: 86,
+					backgroundColor: '#dd4957',
+					zIndex: 1,
+				}}
+			/>
+		);
+		const badge = (
+			<div
+				style={{
+					position: 'absolute',
+					left: 36,
+					top: 15,
+					width: 78,
+					height: 24,
+					backgroundColor: 'orange',
+					zIndex: frame === 18 ? -1 : 2,
+				}}
+			/>
+		);
+		const title =
+			frame === 16 ? (
+				<>Hello{badge}</>
+			) : (
+				<div
+					style={{
+						position: 'absolute',
+						width: 190,
+						height: 120,
+						backgroundColor: '#176bdd',
+						color: 'white',
+					}}
+				>
+					Caption{badge} Two
+				</div>
+			);
+		return (
+			<AbsoluteFill
+				style={{
+					display: 'block',
+					backgroundColor: 'white',
+					font: 'bold 24px/44px Arial',
+				}}
+			>
+				{frame === 19 ? title : stripe}
+				{frame === 19 ? stripe : title}
+			</AbsoluteFill>
+		);
+	}
+
 	if (frame >= 10) {
 		const overlay = (
 			<div
@@ -700,5 +757,5 @@ export const positiveLayers = {
 	width: 320,
 	height: 180,
 	fps: 30,
-	durationInFrames: 16,
+	durationInFrames: 20,
 } as const;
