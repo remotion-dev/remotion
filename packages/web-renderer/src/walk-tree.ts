@@ -210,7 +210,12 @@ export const createPaintOrderTraversal = ({
 				const layout = getComputedStyle(node);
 				if (layout.float !== 'none') return null;
 				if (movesWithZeroLayers) {
-					if (layout.zIndex !== 'auto' && layout.zIndex !== '0')
+					if (
+						layout.zIndex !== 'auto' &&
+						layout.zIndex !== '0' &&
+						(layout.position !== 'static' ||
+							isFlexOrGridContainer(node.parentElement))
+					)
 						interleave = true;
 				} else if (layout.position !== 'static' || createsStackingContext(node))
 					interleave = true;
@@ -550,6 +555,19 @@ export const createPaintOrderTraversal = ({
 			// Normal own-box traversal still advances to those planes below.
 			const context = contexts.at(-1);
 			const node = treeWalker.currentNode;
+			// A captured text block already includes its inline runs, even if
+			// interleaving queued those descendants as separate paint siblings.
+			if (orderedChildren.get(node)?.length === 0) {
+				const parent = paintParents.get(node) ?? node.parentNode;
+				const siblings = parent && orderedChildren.get(parent);
+				if (parent && siblings) {
+					orderedChildren.set(
+						parent,
+						siblings.filter((child) => child === node || !node.contains(child)),
+					);
+				}
+			}
+
 			const plane = context?.planes[context.index].item;
 			if (context && plane?.ownBoxOnly && plane.node === node) {
 				context.planes = context.planes.filter(

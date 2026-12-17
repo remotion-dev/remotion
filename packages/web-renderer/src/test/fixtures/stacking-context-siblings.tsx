@@ -594,6 +594,70 @@ export const mixedLayers = {
 
 const PositiveLayers: React.FC = () => {
 	const frame = useCurrentFrame();
+	if (frame === 20) {
+		return (
+			<AbsoluteFill style={{isolation: 'isolate', backgroundColor: 'white'}}>
+				<div
+					style={{
+						position: 'absolute',
+						left: 10,
+						top: 16,
+						font: 'bold 24px/40px Arial',
+						textDecoration: 'underline',
+					}}
+				>
+					<span style={{backgroundColor: 'rgba(255,170,0,0.5)'}}>Playing</span>
+				</div>
+				<div style={{position: 'absolute', top: 100}}>
+					<div
+						style={{
+							position: 'absolute',
+							zIndex: 2,
+							width: 120,
+							height: 30,
+							backgroundColor: '#176bdd',
+						}}
+					/>
+				</div>
+			</AbsoluteFill>
+		);
+	}
+
+	if (frame === 21) {
+		return (
+			<AbsoluteFill style={{isolation: 'isolate', backgroundColor: 'white'}}>
+				<div
+					style={{
+						position: 'absolute',
+						left: 14,
+						top: 8,
+						width: 64,
+						height: 86,
+						backgroundColor: '#dd4957',
+						zIndex: 1,
+					}}
+				/>
+				<div
+					style={{
+						position: 'absolute',
+						width: 190,
+						height: 120,
+						background: 'linear-gradient(blue, blue)',
+					}}
+				>
+					<div
+						style={{
+							zIndex: 1,
+							width: 90,
+							height: 100,
+							backgroundColor: 'orange',
+						}}
+					/>
+				</div>
+			</AbsoluteFill>
+		);
+	}
+
 	if (frame >= 16) {
 		const stripe = (
 			<div
@@ -757,5 +821,5 @@ export const positiveLayers = {
 	width: 320,
 	height: 180,
 	fps: 30,
-	durationInFrames: 20,
+	durationInFrames: 22,
 } as const;
