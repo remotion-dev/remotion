@@ -1,3 +1,4 @@
+import path from 'node:path';
 import {expect, test, type FrameLocator, type Page} from '@playwright/test';
 
 test.use({viewport: {width: 1920, height: 1200}});
@@ -21,6 +22,10 @@ const getBox = (style: string[]) => `<Interactive.Div
 					${style.join(',\n\t\t\t\t\t')}
 				}}
 			/>`;
+
+const getText = (props: string) => `<Interactive.Div${props}>
+				Text
+			</Interactive.Div>`;
 
 const getLast = (amounts: (number | null)[]) => `<Solid
 				name="Last"
@@ -131,6 +136,7 @@ test('edits and resets of props write the code and update the preview', async ({
 		third: getPremounted('Third', ' premountFor={15}'),
 		fourth: getPremounted('Fourth', ' premountFor={20}'),
 		box: getBox(['borderRadius: 12', 'opacity: 0.5', 'width: 100']),
+		text: getText(' name="Text"'),
 		last: getLast([0.5, -0.5]),
 	};
 	await page.addInitScript(
@@ -151,6 +157,29 @@ export const RemotionRoot = () => (
 `,
 			'/project/src/Layers.tsx': makeSource(layers),
 		},
+	);
+	await page.route('https://fonts.googleapis.com/**', (route) =>
+		route.fulfill({
+			contentType: 'text/css',
+			headers: {'Access-Control-Allow-Origin': '*'},
+			body: '@font-face {src: url(https://fonts.gstatic.com/font.ttf)}',
+		}),
+	);
+	await page.route('https://fonts.gstatic.com/**', (route) =>
+		route.fulfill({
+			headers: {'Access-Control-Allow-Origin': '*'},
+			path: path.join(
+				import.meta.dirname,
+				'../../example/public/Roboto-Medium.ttf',
+			),
+		}),
+	);
+	// The build of these tests does not contain this package.
+	await page.route('**/packages/google-fonts/dist/esm/*.mjs', (route) =>
+		route.fulfill({
+			contentType: 'text/javascript',
+			body: 'export const loadFont = () => undefined;',
+		}),
 	);
 	await page.goto('/');
 	const studio = page.frameLocator('iframe');
@@ -336,5 +365,56 @@ export const RemotionRoot = () => (
 		layers.last = getLast([null, null]);
 		await expectSource();
 		await expectGray(64);
+	});
+
+	await test.step('choose a Google font for several layers and for one', async () => {
+		const chooseFont = async (name: string) => {
+			await inspectorField(studio, 'style.fontFamily').click();
+			const search = studio.getByPlaceholder('Search fonts');
+			await search.fill(name);
+			await search.press('Enter');
+			// The font is loaded in the code, not only named in the style.
+			await expect
+				.poll(() => readSource(page))
+				.toBe(
+					`import {loadFont as load${name}} from '@remotion/google-fonts/${name}';
+${makeSource(layers).replace(
+	'\n\n',
+	`
+
+// Remotion Studio generated Google Font loading
+load${name}('normal', {
+	weights: ['400'],
+	subsets: ['latin']
+});
+
+`,
+)}`,
+				);
+			await expect(boxStyle).toHaveCSS('font-family', name);
+		};
+
+		const {box, text} = layers;
+		await clip(studio, 'Box').click();
+		await clip(studio, 'Text').click({modifiers: ['ControlOrMeta']});
+		layers.box = getBox(['opacity: 0.5', 'width: 100', "fontFamily: 'Anton'"]);
+		layers.text = getText(`
+				name="Text"
+				style={{
+					fontFamily: 'Anton'
+				}}
+			`);
+		await chooseFont('Anton');
+		await page.keyboard.press('ControlOrMeta+z');
+		Object.assign(layers, {box, text});
+		await expectSource();
+
+		await clip(studio, 'Box').click();
+		layers.box = getBox([
+			'opacity: 0.5',
+			'width: 100',
+			"fontFamily: 'Pacifico'",
+		]);
+		await chooseFont('Pacifico');
 	});
 });
