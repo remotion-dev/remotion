@@ -19,10 +19,31 @@ export type ObjectFitResult = {
 };
 
 type ObjectFitParams = {
+	zoom: number;
 	contentOffset: {left: number; top: number} | null;
 	containerSize: {width: number; height: number; left: number; top: number};
 	intrinsicSize: {width: number; height: number};
 };
+
+// Percentages depend on the remaining space. Resolve fixed lengths and
+// mixed calc() expressions in CSS pixels before snapping layout coordinates.
+const resolveObjectPosition = ({
+	zoom,
+	containerSize,
+	imageSize,
+	value,
+}: {
+	zoom: number;
+	containerSize: number;
+	imageSize: number;
+	value: string;
+}) =>
+	zoom *
+	resolvePosition({
+		containerSize: containerSize / zoom,
+		imageSize: imageSize / zoom,
+		value,
+	});
 
 export const calculateObjectFit = ({
 	objectFit,
@@ -30,13 +51,15 @@ export const calculateObjectFit = ({
 	snapOrigin,
 	containerSize,
 	contentOffset,
+	zoom,
 	intrinsicSize,
 }: {
 	objectFit: ObjectFit;
 	objectPosition: string;
 	snapOrigin: {left: number; top: number} | null;
 } & ObjectFitParams): ObjectFitResult => {
-	let {width, height} = intrinsicSize;
+	let width = intrinsicSize.width * zoom;
+	let height = intrinsicSize.height * zoom;
 	if (objectFit === 'fill') {
 		width = containerSize.width;
 		height = containerSize.height;
@@ -56,12 +79,14 @@ export const calculateObjectFit = ({
 	}
 
 	const position = parsePosition(objectPosition);
-	let left = resolvePosition({
+	let left = resolveObjectPosition({
+		zoom,
 		containerSize: containerSize.width,
 		imageSize: width,
 		value: position.x,
 	});
-	let top = resolvePosition({
+	let top = resolveObjectPosition({
+		zoom,
 		containerSize: containerSize.height,
 		imageSize: height,
 		value: position.y,

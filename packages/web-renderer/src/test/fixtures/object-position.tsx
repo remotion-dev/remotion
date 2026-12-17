@@ -42,6 +42,46 @@ const Component: React.FC<{
 	readonly positionCases: readonly (readonly [ObjectFit, string])[];
 }> = ({positionCases, padded}) => {
 	const frame = useCurrentFrame();
+	if (padded && frame === 2) {
+		return (
+			<AbsoluteFill
+				style={{
+					backgroundColor: 'white',
+					display: 'grid',
+					gridTemplateColumns: 'repeat(4,120px)',
+					gridTemplateRows: '240px',
+				}}
+			>
+				{(['fill', 'cover', 'none', 'contain'] as const).map((objectFit, i) => {
+					const style: React.CSSProperties = {
+						width: 20,
+						height: 20,
+						padding: 10,
+						boxSizing: 'content-box',
+						objectFit,
+						objectPosition: i < 2 ? 'right bottom' : 'left 4px top 2px',
+						zoom: [0.5, 1, 2, 4][i],
+						backgroundColor: '#ddd',
+					};
+					return (
+						<div
+							key={objectFit}
+							style={{
+								zoom: i % 2 === 1 ? 0.5 : 1,
+								display: 'flex',
+								flexDirection: 'column',
+								alignItems: 'flex-start',
+							}}
+						>
+							<Img src={objectFit === 'fill' ? svg : png} style={style} />
+							<Canvas style={style} alpha={1} />
+						</div>
+					);
+				})}
+			</AbsoluteFill>
+		);
+	}
+
 	return (
 		<AbsoluteFill
 			style={{
@@ -97,6 +137,7 @@ export const objectPositionPadded = {
 	...objectPosition,
 	component: () => <Component positionCases={cases} padded />,
 	id: 'object-position-padded',
+	durationInFrames: 3,
 };
 
 const mathCases = [

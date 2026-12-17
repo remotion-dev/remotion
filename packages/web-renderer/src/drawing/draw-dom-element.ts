@@ -363,8 +363,9 @@ const drawReplacedElement = ({
 	// padding and border to the surrounding box paint.
 	const inset =
 		computedStyle.padding !== '0px' || computedStyle.borderWidth !== '0px';
+	const zoom = drawable.currentCSSZoom ?? 1;
 	const dimensions = inset
-		? getContentBox(borderBox, computedStyle)
+		? getContentBox(borderBox, computedStyle, zoom)
 		: borderBox;
 	if (dimensions.width <= 0 || dimensions.height <= 0) return;
 	const objectFit = parseObjectFit(computedStyle.objectFit);
@@ -398,6 +399,7 @@ const drawReplacedElement = ({
 			left: dimensions.left,
 			top: dimensions.top,
 		},
+		zoom,
 		contentOffset: inset
 			? {
 					left: dimensions.left - borderBox.left,

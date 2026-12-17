@@ -1,11 +1,12 @@
 export const getPaddingBox = (
 	rect: DOMRect,
 	computedStyle: CSSStyleDeclaration,
+	zoom: number,
 ): DOMRect => {
-	const borderLeft = parseFloat(computedStyle.borderLeftWidth);
-	const borderRight = parseFloat(computedStyle.borderRightWidth);
-	const borderTop = parseFloat(computedStyle.borderTopWidth);
-	const borderBottom = parseFloat(computedStyle.borderBottomWidth);
+	const borderLeft = parseFloat(computedStyle.borderLeftWidth) * zoom;
+	const borderRight = parseFloat(computedStyle.borderRightWidth) * zoom;
+	const borderTop = parseFloat(computedStyle.borderTopWidth) * zoom;
+	const borderBottom = parseFloat(computedStyle.borderBottomWidth) * zoom;
 
 	return new DOMRect(
 		rect.left + borderLeft,
@@ -18,12 +19,13 @@ export const getPaddingBox = (
 export const getContentBox = (
 	rect: DOMRect,
 	computedStyle: CSSStyleDeclaration,
+	zoom: number,
 ): DOMRect => {
-	const paddingBox = getPaddingBox(rect, computedStyle);
-	const paddingLeft = parseFloat(computedStyle.paddingLeft);
-	const paddingRight = parseFloat(computedStyle.paddingRight);
-	const paddingTop = parseFloat(computedStyle.paddingTop);
-	const paddingBottom = parseFloat(computedStyle.paddingBottom);
+	const paddingBox = getPaddingBox(rect, computedStyle, zoom);
+	const paddingLeft = parseFloat(computedStyle.paddingLeft) * zoom;
+	const paddingRight = parseFloat(computedStyle.paddingRight) * zoom;
+	const paddingTop = parseFloat(computedStyle.paddingTop) * zoom;
+	const paddingBottom = parseFloat(computedStyle.paddingBottom) * zoom;
 
 	return new DOMRect(
 		paddingBox.left + paddingLeft,
@@ -47,11 +49,11 @@ export const getBoxBasedOnBackgroundClip = (
 	}
 
 	if (backgroundClip.includes('padding-box')) {
-		return getPaddingBox(rect, computedStyle);
+		return getPaddingBox(rect, computedStyle, 1);
 	}
 
 	if (backgroundClip.includes('content-box')) {
-		return getContentBox(rect, computedStyle);
+		return getContentBox(rect, computedStyle, 1);
 	}
 
 	return rect;

@@ -69,7 +69,7 @@ const applyOverflow = ({
 			});
 		}
 
-		const padding = getPaddingBox(rect, computedStyle);
+		const padding = getPaddingBox(rect, computedStyle, 1);
 		const x = clipX
 			? {start: padding.left, size: padding.width}
 			: extent(ctx, true);

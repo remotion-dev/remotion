@@ -308,6 +308,7 @@ export const prepareFittedCanvases = (
 				containerSize: {left, top, width, height},
 				intrinsicSize: source,
 				snapOrigin: {left, top},
+				zoom: 1,
 				contentOffset: null,
 			});
 			const w = Math.round(left + width) - Math.round(left);
