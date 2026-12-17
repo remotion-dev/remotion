@@ -174,8 +174,7 @@ export const useTimelineKeyframeDrag = ({
 
 					return prop;
 				},
-				pixelsPerFrame:
-					(timelineWidth - TIMELINE_PADDING * 2) / durationInFrames,
+				timelineWidth: timelineWidth - TIMELINE_PADDING * 2,
 				durationInFrames,
 				optimisticValues: {
 					set: ({nodePathInfo, effectIndex, key, value}) => {

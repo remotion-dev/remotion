@@ -1258,7 +1258,7 @@ export const Timeline: React.FC = () => {
         onSelect: (interaction) => actions.selectKeyframe(item, interaction),
         getKeyframeProp: (keyframe) =>
           findKeyframedProp(keyframedPropsRef.current, keyframe),
-        pixelsPerFrame: pxPerFrame,
+        timelineWidth,
         durationInFrames,
         optimisticValues: host.sourceVersions.optimisticValues,
         onDragStart: (keyframes) =>
@@ -1281,7 +1281,7 @@ export const Timeline: React.FC = () => {
         },
       });
     },
-    [actions, durationInFrames, host, pxPerFrame],
+    [actions, durationInFrames, host, timelineWidth],
   );
 
   const ticks = useMemo(() => {

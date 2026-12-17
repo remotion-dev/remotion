@@ -229,7 +229,7 @@ test('changes of an effect parameter name the effect', () => {
 		onSelect: () => undefined,
 		getKeyframeProp: ({nodePathInfo: {auxiliaryKeys}}) =>
 			target(auxiliaryKeys[0] === 'effects' ? Number(auxiliaryKeys[1]) : null),
-		pixelsPerFrame: 10,
+		timelineWidth: 1000,
 		durationInFrames: 100,
 		optimisticValues: {
 			set: (options) => previewed.push(options),

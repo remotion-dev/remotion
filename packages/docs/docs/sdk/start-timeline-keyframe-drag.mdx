@@ -56,7 +56,7 @@ export const KeyframeMarker: React.FC<{
         controller.selection.select({item, mode, allSelectableItems: allKeyframes});
       },
       getKeyframeProp,
-      pixelsPerFrame,
+      timelineWidth: durationInFrames * pixelsPerFrame,
       durationInFrames,
       optimisticValues: controller.optimisticValues,
       onDragStart: null,
@@ -158,9 +158,9 @@ The schema key of the prop in dot notation, for example `'style.opacity'`.
 
 How the prop is written in the source, as returned by [`getEditorPropStatuses()`](/docs/sdk/get-editor-prop-statuses), or `null`.
 
-### pixelsPerFrame
+### timelineWidth
 
-The width of one composition frame on your timeline.
+The width of the whole composition on your timeline in pixels, without padding.
 
 ### durationInFrames
 

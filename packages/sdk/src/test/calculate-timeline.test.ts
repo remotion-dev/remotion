@@ -564,7 +564,7 @@ test('projects, toggles and drags callback keyframes under speed changes and loo
 		getSelectedItems: () => [],
 		onSelect: () => undefined,
 		getKeyframeProp: () => ({...field, nodePathInfo, effectIndex: null}),
-		pixelsPerFrame: 10,
+		timelineWidth: 1000,
 		durationInFrames: 100,
 		optimisticValues: controller.optimisticValues,
 		onDragStart: null,

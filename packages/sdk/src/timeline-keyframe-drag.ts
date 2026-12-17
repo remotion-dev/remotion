@@ -179,7 +179,7 @@ export const startTimelineKeyframeDrag = ({
 	getSelectedItems,
 	onSelect,
 	getKeyframeProp,
-	pixelsPerFrame,
+	timelineWidth,
 	durationInFrames,
 	optimisticValues,
 	onDragStart,
@@ -211,8 +211,8 @@ export const startTimelineKeyframeDrag = ({
 	readonly getKeyframeProp: (
 		keyframe: KeyframeSelection,
 	) => TimelineKeyframeProp | null;
-	/** The width of one composition frame on the timeline. */
-	readonly pixelsPerFrame: number;
+	/** The width of the whole composition on the timeline in pixels, without padding. */
+	readonly timelineWidth: number;
 	readonly durationInFrames: number;
 	readonly optimisticValues: EditorOptimisticValuesController;
 	/** Called with the keyframes that move, at their current frames. */
@@ -346,7 +346,9 @@ export const startTimelineKeyframeDrag = ({
 
 			const nextDelta = getBoundedKeyframeDragDelta({
 				delta:
-					pixelsPerFrame > 0 ? Math.round(clientXDelta / pixelsPerFrame) : 0,
+					timelineWidth > 0
+						? Math.round((clientXDelta / timelineWidth) * durationInFrames)
+						: 0,
 				durationInFrames,
 				targets: currentGroups.flatMap(({targets}) => targets),
 			});

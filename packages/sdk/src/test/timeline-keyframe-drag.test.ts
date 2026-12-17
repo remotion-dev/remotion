@@ -101,8 +101,8 @@ const describeItem = (item: EditorSelectionItem) => {
 const describeProp = ({effectIndex, key}: Pick<Prop, 'effectIndex' | 'key'>) =>
 	effectIndex === null ? key : `${key}#${effectIndex}`;
 
-// Presses the primary button at 500 and logs every callback in its order. One
-// frame is 10 pixels wide.
+// Presses the primary button at 500 and logs every callback in its order. By
+// default, one frame is 10 pixels wide.
 const press = ({
 	event,
 	selection = [],
@@ -139,7 +139,7 @@ const press = ({
 			log.push(`resolve ${describeItem(target)}`);
 			return getProp(target.nodePathInfo.auxiliaryKeys);
 		},
-		pixelsPerFrame: 10,
+		timelineWidth: 1000,
 		durationInFrames: 100,
 		optimisticValues: {
 			set: (options_) => {
@@ -527,6 +527,22 @@ test.each([
 	},
 );
 
+// The exact quotient is half a frame in these cases, so the order of the
+// multiplication and the division decides which way it is rounded.
+test.each([
+	{timelineWidth: 1000, durationInFrames: 300, deltaX: 205, delta: 61},
+	{timelineWidth: 1000, durationInFrames: 300, deltaX: 285, delta: 85},
+	{timelineWidth: 1000, durationInFrames: 300, deltaX: -35, delta: -11},
+	{timelineWidth: 800, durationInFrames: 100, deltaX: -28, delta: -4},
+])(
+	'$deltaX pixels are $delta frames if $durationInFrames frames are $timelineWidth pixels wide',
+	({delta, deltaX, ...options}) => {
+		const drag = press(options);
+		drag.moveBy(deltaX);
+		expect(drag.read().at(-1)).toBe(`move ${delta}`);
+	},
+);
+
 test('keyframes of a layer that starts late can move before its first frame', () => {
 	const drag = press({
 		item: keyframe(30),
@@ -555,7 +571,6 @@ test('a move that cannot be applied removes the preview until the pointer moves 
 					}
 				: prop;
 		},
-		pixelsPerFrame: 10,
 	} satisfies Parameters<typeof press>[0];
 
 	const refused = press(options);
@@ -619,7 +634,7 @@ test('the pointer can be released by the window and by the application', () => {
 });
 
 test('a timeline without a width does not move keyframes', () => {
-	const drag = press({pixelsPerFrame: 0});
+	const drag = press({timelineWidth: 0});
 	drag.moveBy(30);
 	expect(drag.read().at(-1)).toBe('move 0');
 	drag.release();

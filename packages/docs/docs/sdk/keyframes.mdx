@@ -194,7 +194,7 @@ export const KeyframeRows: React.FC<{
                 getSelectedItems: () => controller.selection.getSnapshot().selectedItems,
                 onSelect: ({mode}) => controller.selection.select({item, mode, allSelectableItems: rows.flat()}),
                 getKeyframeProp: (keyframe) => findKeyframedProp(keyframedProps, keyframe),
-                pixelsPerFrame,
+                timelineWidth: durationInFrames * pixelsPerFrame,
                 durationInFrames,
                 optimisticValues: controller.optimisticValues,
                 onDragStart: (keyframes) => setDraggedKeys(new Set(keyframes.map(getEditorSelectionItemKey))),
