@@ -9,12 +9,14 @@ import {ancestorSelector} from './fixtures/ancestor-selector';
 import {captureNativeReference, compareNativePixels} from './native-reference';
 
 test('measurement preserves element and ancestor attribute selectors', async () => {
+	// The last frame requires a full-precision Typed OM matrix.
+	const length =
+		typeof CSSTransformValue === 'undefined'
+			? ancestorSelector.durationInFrames - 1
+			: ancestorSelector.durationInFrames;
 	const frames = await renderFramesOnWeb({
 		composition: ancestorSelector,
-		frames: Array.from(
-			{length: ancestorSelector.durationInFrames},
-			(_, i) => i,
-		),
+		frames: Array.from({length}, (_, i) => i),
 		inputProps: {},
 		licenseKey: 'free-license',
 		allowHtmlInCanvas: false,

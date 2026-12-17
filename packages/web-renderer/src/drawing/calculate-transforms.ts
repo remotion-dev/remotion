@@ -745,7 +745,17 @@ export const calculateTransforms = ({
 
 			additionalMatrices.push(matrix);
 
-			if (hasApplicableTransformCssValue) {
+			// An identity transform still creates a containing block. Keep it
+			// in the transform chain without activating [style] selectors.
+			// Serialized matrices can round a small transform to identity.
+			const alreadyNeutral =
+				transformStyle.matrix instanceof DOMMatrixReadOnly &&
+				transformStyle.matrix.isIdentity &&
+				!motionPath &&
+				translateZ === 0 &&
+				scale === 'none' &&
+				rotate === 'none';
+			if (hasApplicableTransformCssValue && !alreadyNeutral) {
 				toReset.push(
 					resetTransforms(parent, transformStyle, motionPath && !pathOverride),
 				);

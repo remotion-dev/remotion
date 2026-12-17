@@ -7,6 +7,7 @@ const AncestorSelector = () => {
 			<AbsoluteFill style={{backgroundColor: 'white'}}>
 				<style>{`
 					.measured-card { width: 130px; height: 90px; background: #242424; }
+					.measured-card.at-rest {transform: translateY(0px)}
 					.measured-card[style] { width: 48px; background: #b51a31; }
 					.measured-label { width: 120px; height: 64px; background: #169564; }
 					.measured-label[style*="scale:"],
@@ -15,7 +16,10 @@ const AncestorSelector = () => {
 					.measured-label[style*="transition"],
 					.measured-label[style*="mask-image"] { width: 48px; background: #b51a31; }
 				`}</style>
-				<div key="measured" className="measured-card">
+				<div
+					key="measured"
+					className={frame === 5 ? 'measured-card at-rest' : 'measured-card'}
+				>
 					<div
 						className="measured-label"
 						style={frame === 4 ? {transform: 'translateX(3px)'} : undefined}
@@ -50,6 +54,6 @@ export const ancestorSelector = {
 	width: 200,
 	height: 144,
 	fps: 30,
-	durationInFrames: 5,
+	durationInFrames: 6,
 	component: AncestorSelector,
 } as const;
