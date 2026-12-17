@@ -983,6 +983,22 @@ export const calculateTransforms = ({
 	return {
 		dimensions,
 		canSnapText,
+		getMaskAncestorY: () => {
+			const ancestors = transforms.filter((t) => t.element !== element);
+			if (
+				!ancestors.some((t) => t.translate) ||
+				!ancestors.every((t) => getTranslation(t.matrices) !== null)
+			)
+				return 0;
+			const measurement: TextMeasurement = {
+				layerTop: 0,
+				upscaled: null,
+				disableTextSnap: null,
+				onlyBackgroundClipText: null,
+			};
+			composeTransforms(ancestors, true, measurement);
+			return measurement.layerTop ?? 0;
+		},
 		// Wrapped text is painted as block content without a measurement span.
 		// Resolve its layer origin only when the SVG text path is actually used.
 		getTextMatrix: () =>

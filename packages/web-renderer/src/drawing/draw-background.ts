@@ -133,7 +133,10 @@ export const drawBackground = async ({
 		const [, translateY] = splitAtTopLevel(computedStyle.translate, ' ');
 		const textLayerCutout = new DOMRect(
 			offsetLeft + parentOffsetLeft,
-			(Number.isInteger(scale) && !internalState.disableTextSnap && !translateY
+			(Number.isInteger(scale) &&
+			!internalState.disableTextSnap &&
+			!translateY &&
+			!internalState.maskAncestorY
 				? boundingRect.top
 				: offsetTop) + parentOffsetTop,
 			boundingRect.width,

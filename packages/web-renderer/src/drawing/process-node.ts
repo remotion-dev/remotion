@@ -191,6 +191,15 @@ export const processNode = async ({
 		isolated: isolatedElements.has(element),
 	});
 
+	if (
+		textMeasurement?.onlyBackgroundClipText &&
+		internalState.maskAncestorY &&
+		!textMeasurement.disableTextSnap
+	) {
+		textMeasurement.layerTop =
+			(textMeasurement.layerTop ?? 0) + internalState.maskAncestorY;
+	}
+
 	const {opacity, computedStyle, totalMatrix, dimensions, precompositing} =
 		transforms;
 	if (opacity === 0 && computedStyle.display !== 'contents') {
@@ -834,11 +843,14 @@ export const processNode = async ({
 		element,
 		// A background text mask starts a nested transform walk at this
 		// element. Keep snapping exclusions from ancestors outside the mask.
-		internalState:
-			computedStyle.backgroundClip.includes('text') &&
-			!transforms.canSnapText(scale > 1)
-				? {...internalState, disableTextSnap: true}
-				: internalState,
+		internalState: computedStyle.backgroundClip.includes('text')
+			? {
+					...internalState,
+					disableTextSnap:
+						internalState.disableTextSnap || !transforms.canSnapText(scale > 1),
+					maskAncestorY: transforms.getMaskAncestorY(),
+				}
+			: internalState,
 		scale,
 		hidden,
 	});
