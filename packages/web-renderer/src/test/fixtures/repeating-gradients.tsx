@@ -2,6 +2,25 @@ import {AbsoluteFill, useCurrentFrame} from 'remotion';
 
 const Component = () => {
 	const frame = useCurrentFrame();
+	if (frame >= 10) {
+		const backgroundImage =
+			'repeating-linear-gradient(90deg,currentColor 0 20px,blue 20px 40px)';
+		return (
+			<AbsoluteFill
+				style={{
+					backgroundColor: 'white',
+					color: frame === 10 ? 'red' : 'lime',
+					flexDirection: 'row',
+				}}
+			>
+				<svg width={180} height={240} style={{backgroundImage}} />
+				<div
+					style={{width: 180, height: 240, backgroundImage, borderRadius: 24}}
+				/>
+			</AbsoluteFill>
+		);
+	}
+
 	if (frame === 9) {
 		// Chromium paints the foreignObject only on the original tile. The SVG markers
 		// verify both use instances still render and inherit separate foreground colors.
@@ -226,5 +245,5 @@ export const repeatingGradients = {
 	width: 360,
 	height: 240,
 	fps: 30,
-	durationInFrames: 10,
+	durationInFrames: 12,
 } as const;

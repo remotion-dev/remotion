@@ -53,6 +53,7 @@ export const getGradientImage = async ({
 		borderColor: 'transparent',
 		borderWidth: style.borderWidth,
 		padding: style.padding,
+		color: style.color,
 		backgroundImage: style.backgroundImage,
 		backgroundColor,
 		backgroundClip: style.backgroundClip,

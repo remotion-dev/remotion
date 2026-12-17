@@ -100,6 +100,7 @@ export const drawRoundedFill = async ({
 				position: 'absolute',
 				left: left + 'px',
 				top: top + 'px',
+				color: style.color,
 				backgroundImage: style.backgroundImage,
 				backgroundSize: style.backgroundSize,
 				backgroundPosition: style.backgroundPosition,
