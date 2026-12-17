@@ -120,10 +120,20 @@ export const openAiWhisperApiToCaptions = ({
 			word.word = word.word.trimStart();
 		}
 
-		const punctuation = `\\?,\\.\\%\\–\\!\\;\\:\\'\\"\\-\\_\\(\\)\\[\\]\\{\\}\\@\\#\\$\\^\\&\\*\\+\\=\\/\\|\\<\\>\\~\`\\u2018\\u2019\\u02bc\\uff07`;
-		const wordToMatch = word.word.replace(new RegExp(`^[${punctuation}]+`), '');
+		// Any Unicode punctuation, so that marks like `،`, `，`, `¿`, `«`, `—`
+		// and `…` are handled like their ASCII counterparts, plus the ASCII
+		// symbols that were matched before. Other symbols such as `°`, `€` or
+		// emoji are left alone, as they may belong to the next timed word.
+		// U+02BC is a letter, but is used as an apostrophe. U+FE0F keeps
+		// emoji such as `‼️` in one piece.
+		const punctuation = `\\p{P}$\\^\\+=\\|<>~\`\\u02bc\\ufe0f`;
+		const wordToMatch = word.word.replace(
+			new RegExp(`^[${punctuation}]+`, 'u'),
+			'',
+		);
 		const match = new RegExp(
-			`^([\\s?${punctuation}]{0,4})${escapeWordForRegex(wordToMatch)}([${punctuation}]{0,3})?`,
+			`^([\\s${punctuation}]{0,4})${escapeWordForRegex(wordToMatch)}([${punctuation}]{0,3})?`,
+			'u',
 		).exec(remainingText);
 		if (!match) {
 			throw new Error(
