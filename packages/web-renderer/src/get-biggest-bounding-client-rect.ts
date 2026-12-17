@@ -110,6 +110,7 @@ const measureInkPlane = (root: Element, element: Element) => {
 	using _rootTransform =
 		hasAnyTransformCssValue(style) || style.translate !== 'none'
 			? calculateTransforms({
+					textMeasurement: null,
 					element: root,
 					rootElement: root,
 					transformStyleCache: new WeakMap(),
@@ -117,6 +118,7 @@ const measureInkPlane = (root: Element, element: Element) => {
 				})
 			: null;
 	using measurement = calculateTransforms({
+		textMeasurement: null,
 		element,
 		rootElement: root,
 		transformStyleCache: new WeakMap(),

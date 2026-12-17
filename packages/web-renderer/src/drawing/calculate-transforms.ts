@@ -93,6 +93,7 @@ type Transform = {
 type TransformStyle = Pick<
 	CSSStyleDeclaration,
 	| 'display'
+	| 'filter'
 	| 'offsetPath'
 	| 'rotate'
 	| 'scale'
@@ -122,6 +123,20 @@ export const is2dMatrix = (matrix: DOMMatrixReadOnly) =>
 	matrix.m43 === 0 &&
 	matrix.m44 === 1;
 
+// Typed OM retains the 3D operation flag even when the coefficients
+// are planar. Normalize both direct and percentage-resolved matrices.
+const normalizeTransform = (matrix: DOMMatrix) =>
+	!matrix.is2D && is2dMatrix(matrix)
+		? new DOMMatrix([
+				matrix.a,
+				matrix.b,
+				matrix.c,
+				matrix.d,
+				matrix.e,
+				matrix.f,
+			])
+		: matrix;
+
 const getTypedTransformMatrix = (
 	element: Element,
 ): DOMMatrixReadOnly | CSSTransformValue | null => {
@@ -133,21 +148,7 @@ const getTypedTransformMatrix = (
 	const value = element.computedStyleMap().get('transform');
 	if (!(value instanceof CSSTransformValue)) return null;
 	try {
-		const matrix = value.toMatrix();
-		// Typed OM retains a 3D operation flag even when its coefficients are 2D.
-		// Classify geometry without serializing away native coefficient precision.
-		if (is2dMatrix(matrix)) {
-			return new DOMMatrixReadOnly([
-				matrix.a,
-				matrix.b,
-				matrix.c,
-				matrix.d,
-				matrix.e,
-				matrix.f,
-			]);
-		}
-
-		return DOMMatrixReadOnly.fromMatrix(matrix);
+		return DOMMatrixReadOnly.fromMatrix(normalizeTransform(value.toMatrix()));
 	} catch (error) {
 		// Typed OM cannot convert percentage translations to a pixel matrix.
 		if (error instanceof TypeError) return value;
@@ -211,6 +212,7 @@ const snapshotTransformStyle = (
 	return {
 		hasTransitions,
 		display: computedStyle.display,
+		filter: computedStyle.filter,
 		offsetPath: computedStyle.offsetPath,
 		insets: contentInsets(computedStyle),
 		rotate: computedStyle.rotate,
@@ -346,21 +348,55 @@ const resolveProjectedTransform = (
 			}
 		}
 
-		return matrix;
+		return normalizeTransform(matrix);
 	} catch (error) {
 		if (error instanceof TypeError) return fallback;
 		throw error;
 	}
 };
 
-const composeTransforms = (transforms: Transform[], snapLayers: boolean) => {
+export type TextMeasurement = {layerTop: number | null};
+
+// Individual scale and rotate properties can cancel the transform list.
+// Only the resulting linear part determines whether the layer snaps.
+const getTranslation = (matrices: DOMMatrix[]) => {
+	const combined = matrices.length === 1 ? matrices[0] : new DOMMatrix();
+	if (matrices.length > 1) {
+		for (const matrix of matrices) combined.multiplySelf(matrix);
+	}
+
+	// Inverse rotations can leave one rounding step on the diagonal.
+	return combined.is2D &&
+		Math.abs(combined.a - 1) <= Number.EPSILON &&
+		Math.abs(combined.d - 1) <= Number.EPSILON &&
+		Math.abs(combined.b) <= Number.EPSILON &&
+		Math.abs(combined.c) <= Number.EPSILON
+		? combined
+		: null;
+};
+
+// Client rects include the individual translate as a float. Recover
+// Blink's 1/64px layout units before snapping, or 0.9px - 0.4px can
+// land just below the 0.5px boundary and shift the entire text layer.
+export const snapTextOffset = (offset: number) =>
+	Math.round(Math.round(offset * 64) / 64);
+
+const composeTransforms = (
+	transforms: Transform[],
+	snapLayers: boolean,
+	text: TextMeasurement | null,
+) => {
 	const matrix = new DOMMatrix();
 	let left = 0;
 	let top = 0;
+	let textParent: DOMRect | null = null;
+	let pendingX = 0;
+	let pendingY = 0;
 	for (let i = transforms.length - 1; i >= 0; i--) {
 		const transform = transforms[i];
 		const bounds = transform.boundingClientRect!;
-		const parent = transforms[i + 1]?.boundingClientRect;
+		const parent = text ? textParent : transforms[i + 1]?.boundingClientRect;
+
 		const {insets} = transform;
 		// Percent translations and the pivot use the same unsnapped
 		// reference box. Perspective origins still use the border box.
@@ -373,6 +409,19 @@ const composeTransforms = (transforms: Transform[], snapLayers: boolean) => {
 						Math.max(0, bounds.height - insets.top - insets.bottom),
 					)
 				: bounds;
+		// Resolve percentages against the measured box before classifying
+		// the layer. Serialized rotation coefficients can hide cancellation.
+		let operations = transform.matrices;
+		if (snapLayers && transform.unresolved) {
+			operations = operations.slice();
+			const last = operations.length - 1;
+			operations[last] = resolveProjectedTransform(
+				transform.unresolved,
+				reference,
+				operations[last],
+			);
+		}
+
 		if (snapLayers) {
 			// Individual translate is still present in getBoundingClientRect.
 			// Only the layout part of each offset is snapped.
@@ -388,8 +437,22 @@ const composeTransforms = (transforms: Transform[], snapLayers: boolean) => {
 						percentageBasis: reference.height,
 					})
 				: 0;
-			left += Math.round(bounds.left - (parent?.left ?? 0) - dx) + dx;
-			top += Math.round(bounds.top - (parent?.top ?? 0) - dy) + dy;
+			// Individual translations are already in the measured bounds. Carry
+			// them through translation-only wrappers until the next snapped layer.
+			pendingX += dx;
+			pendingY += dy;
+			const translation = text ? getTranslation(operations) : null;
+			if (translation) {
+				matrix.translateSelf(translation.e, translation.f);
+				continue;
+			}
+
+			if (text) textParent = bounds;
+			const snap = text ? snapTextOffset : Math.round;
+			left += snap(bounds.left - (parent?.left ?? 0) - pendingX) + pendingX;
+			top += snap(bounds.top - (parent?.top ?? 0) - pendingY) + pendingY;
+			pendingX = 0;
+			pendingY = 0;
 		} else {
 			left = bounds.left;
 			top = bounds.top;
@@ -400,13 +463,7 @@ const composeTransforms = (transforms: Transform[], snapLayers: boolean) => {
 			: getInternalTransformOrigin(transform);
 		const x = left + pivot.x;
 		const y = top + pivot.y;
-		for (const original of transform.matrices) {
-			const operation =
-				snapLayers &&
-				transform.unresolved &&
-				original === transform.matrices.at(-1)
-					? resolveProjectedTransform(transform.unresolved, reference, original)
-					: original;
+		for (const operation of operations) {
 			matrix.multiplySelf(
 				new DOMMatrix().translate(x, y).multiply(operation).translate(-x, -y),
 			);
@@ -414,6 +471,21 @@ const composeTransforms = (transforms: Transform[], snapLayers: boolean) => {
 	}
 
 	const sourceRect = transforms[0].boundingClientRect!;
+	if (text) {
+		// A translated baseline snaps before the translation is applied.
+		// The glyph ranges still include individual translate properties.
+		if (textParent) {
+			matrix.translateSelf(left - textParent.left, top - textParent.top);
+			text.layerTop = textParent.top + pendingY;
+		} else if (!Number.isInteger(matrix.f + pendingY)) {
+			// With no fractional Y shift the rasterizer already rounds at
+			// the output resolution, including inside precomposed layers.
+			text.layerTop = pendingY;
+		}
+
+		return {matrix, dimensions: sourceRect};
+	}
+
 	const dimensions = snapLayers
 		? new DOMRect(
 				left,
@@ -479,6 +551,7 @@ const suspendTransitions = (parent: HTMLElement | SVGElement) => {
 };
 
 export const calculateTransforms = ({
+	textMeasurement,
 	element,
 	rootElement,
 	transformStyleCache,
@@ -488,6 +561,7 @@ export const calculateTransforms = ({
 	rootElement: HTMLElement | SVGElement;
 	transformStyleCache: TransformStyleCache;
 	isolated: boolean;
+	textMeasurement: TextMeasurement | null;
 }) => {
 	// Compute the cumulative transform by traversing parent nodes
 	let parent: HTMLElement | SVGElement | null = element;
@@ -498,6 +572,7 @@ export const calculateTransforms = ({
 	let opacity = 1;
 	let hasCssTransform = false;
 	let hasMotionPath = false;
+	let hasFilter = false;
 	let elementComputedStyle: CSSStyleDeclaration | null = null;
 	let maskImageInfo: MaskImageInfo | null = null;
 	let svgClip: ReturnType<typeof getSvgClipForPrecompositing> = null;
@@ -509,6 +584,10 @@ export const calculateTransforms = ({
 		// Each node walks its ancestors, so reuse their immutable transform fields
 		// for the remainder of this composition.
 		const cachedTransformStyle = transformStyleCache.get(parent);
+		// Cached ancestors may skip the rest of the transform walk, but a
+		// filter still establishes local coordinates for descendant text.
+		if (cachedTransformStyle && cachedTransformStyle.filter !== 'none')
+			hasFilter = true;
 		const shouldReadComputedStyle =
 			parent === element || cachedTransformStyle === undefined;
 
@@ -553,6 +632,7 @@ export const calculateTransforms = ({
 				: snapshotTransformStyle(computedStyle, parent, hasTransitions);
 
 		if (computedStyle !== null) {
+			if (transformStyle.filter !== 'none') hasFilter = true;
 			transformStyleCache.set(parent, transformStyle);
 		}
 
@@ -815,7 +895,28 @@ export const calculateTransforms = ({
 	const dimensions = transforms[0].boundingClientRect!;
 	const nativeTransformOrigin = getInternalTransformOrigin(transforms[0]);
 
-	const {matrix: totalMatrix} = composeTransforms(transforms, false);
+	// The temporary span has no paint layer of its own. Keep translations
+	// fractional, and snap only the layout origins of rotated or scaled layers.
+	const canSnapText = () =>
+		!hasFilter &&
+		!hasMotionPath &&
+		/Chrome\/|Chromium\//.test(
+			element.ownerDocument.defaultView?.navigator.userAgent ?? '',
+		) &&
+		transforms.every((t) => t.matrices.every((m) => m.is2D)) &&
+		!hasFractionalScroll(element, rootElement);
+	const textLayers =
+		textMeasurement &&
+		transforms.length > 1 &&
+		transforms[0].matrices.every((m) => m.isIdentity) &&
+		canSnapText()
+			? textMeasurement
+			: null;
+	const {matrix: totalMatrix} = composeTransforms(
+		transforms,
+		Boolean(textLayers),
+		textLayers,
+	);
 
 	if (!elementComputedStyle) {
 		throw new Error('Element computed style not found');
@@ -849,6 +950,12 @@ export const calculateTransforms = ({
 
 	return {
 		dimensions,
+		// Wrapped text is painted as block content without a measurement span.
+		// Resolve its layer origin only when the SVG text path is actually used.
+		getTextMatrix: () =>
+			hasCssTransform && canSnapText()
+				? composeTransforms(transforms, true, {layerTop: null}).matrix
+				: null,
 		getProjectedFillGeometry: () =>
 			// Preserve fractional motion on the card and its ancestors.
 			!hasMotionPath &&
@@ -863,7 +970,7 @@ export const calculateTransforms = ({
 				);
 			}) &&
 			!hasFractionalScroll(element, rootElement)
-				? composeTransforms(transforms, true)
+				? composeTransforms(transforms, true, null)
 				: {matrix: totalMatrix, dimensions},
 		totalMatrix,
 		hasCssTransform,

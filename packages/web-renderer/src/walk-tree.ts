@@ -222,6 +222,7 @@ export const createPaintOrderTraversal = ({
 		let face: GroupFace | null = null;
 		{
 			using transforms = calculateTransforms({
+				textMeasurement: null,
 				element,
 				rootElement,
 				transformStyleCache,
