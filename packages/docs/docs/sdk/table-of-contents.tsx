@@ -110,6 +110,10 @@ export const TableOfContents: React.FC = () => {
 					<strong>getEditorMarkers()</strong>
 					<div>List the markers of the mounted composition</div>
 				</TOCItem>
+				<TOCItem link="/docs/sdk/get-editor-prop-statuses">
+					<strong>getEditorPropStatuses()</strong>
+					<div>Evaluate the prop statuses read from the source</div>
+				</TOCItem>
 				<TOCItem link="/docs/sdk/get-editor-keyframes">
 					<strong>getEditorKeyframes()</strong>
 					<div>Place the keyframes of a prop on the timeline</div>

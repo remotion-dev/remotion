@@ -1,5 +1,6 @@
 import {
   getEditorKeyframeChangeOptimisticValue,
+  getEditorPropStatuses,
   getEditorSelectionItemKey,
   type EditorKeyframeChange,
   type TimelineLayerMoveResult,
@@ -171,14 +172,15 @@ export const commitNodeChanges = (
             requireExistingKeyframes ||
             keyframes.some(({ operation }) => operation.type === "add")
           ) {
-            const statuses = Internals.evaluateSourcePropStatusesWithCallbacks(
-              getNodeProps({
+            const statuses = getEditorPropStatuses({
+              props: getNodeProps({
                 project: current,
                 node: resolvedNode,
                 keys: keyframes.map(({ key }) => key),
               }).props,
-              config,
-            );
+              videoConfig: config,
+              includeCallbackKeyframes: true,
+            });
             const fields = Internals.getFlatSchemaWithAllKeys(schema);
             updates = [];
             for (const { key, operation: originalOperation } of keyframes) {

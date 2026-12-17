@@ -53,7 +53,7 @@ The `EditorLayer` of the sequence from [`controller.layers`](/docs/sdk/create-ed
 
 ### propStatus
 
-How the prop is written in the source, as the `props` of [`getNodeProps()`](/docs/codemods/get-node-props) report it, or `null`. Pass `null` to get the frame of the enclosing sequence. A keyframed status lets the SDK resolve rounding errors so an edit at a displayed keyframe hits the original source frame.
+How the prop is written in the source, as returned by [`getEditorPropStatuses()`](/docs/sdk/get-editor-prop-statuses), or `null`. Pass `null` to get the frame of the enclosing sequence. A keyframed status lets the SDK resolve rounding errors so an edit at a displayed keyframe hits the original source frame.
 
 ### frame
 

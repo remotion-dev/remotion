@@ -1,11 +1,10 @@
 "use client";
 
-import { Internals } from "remotion";
-
 import {
   areEditorSequenceNodesJsxSiblings,
   editorKeyframeEasingPresets,
   findEditorLayers,
+  getEditorPropStatuses,
   getEditorSelectionItemKey,
   getEditorSequenceActions,
   getEditorSequenceReorderInsertionIndex,
@@ -1071,14 +1070,15 @@ export const Timeline: React.FC = () => {
       let blocked: string | null = null;
       if (node) {
         try {
-          const props = Internals.evaluateSourcePropStatuses(
-            getNodeProps({
+          const props = getEditorPropStatuses({
+            props: getNodeProps({
               project,
               node,
               keys: ["from", "durationInFrames", "trimBefore"],
             }).props,
-            sequence.controls?.videoConfigValues ?? null,
-          );
+            videoConfig: sequence.controls?.videoConfigValues ?? null,
+            includeCallbackKeyframes: false,
+          });
           const fromStatus = props.from;
           const trimBeforeStatus = props.trimBefore;
           const allowed = getEditorSequenceActions({

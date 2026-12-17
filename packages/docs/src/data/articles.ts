@@ -8300,6 +8300,15 @@ export const articles = [
 		slug: 'sdk/get-editor-markers',
 	},
 	{
+		id: 'sdk/get-editor-prop-statuses',
+		title: 'getEditorPropStatuses()',
+		relativePath: 'docs/sdk/get-editor-prop-statuses.mdx',
+		compId: 'articles-docs-sdk-get-editor-prop-statuses',
+		crumb: '@remotion/sdk',
+		noAi: false,
+		slug: 'sdk/get-editor-prop-statuses',
+	},
+	{
 		id: 'sdk/get-editor-prop-value-at-frame',
 		title: 'getEditorPropValueAtFrame()',
 		relativePath: 'docs/sdk/get-editor-prop-value-at-frame.mdx',
@@ -8415,6 +8424,15 @@ export const articles = [
 		crumb: '@remotion/sdk',
 		noAi: false,
 		slug: 'sdk/api',
+	},
+	{
+		id: 'sdk/keyframes',
+		title: 'Editing keyframes',
+		relativePath: 'docs/sdk/keyframes.mdx',
+		compId: 'articles-docs-sdk-keyframes',
+		crumb: 'SDK',
+		noAi: false,
+		slug: 'sdk/keyframes',
 	},
 	{
 		id: 'sdk/layers',
