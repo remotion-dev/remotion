@@ -1206,7 +1206,7 @@ test.for(overlayCases)(
  .offset-parent.static-label::before { content:"label"; display:block }
  .offset-parent.contents-label::after { content:"label"; display:contents; position:relative }
  .offset-parent.inline-label::after { content:"label" }
- .offset-parent.boxed-label::after { content:"label";display:contents;position:relative;left:13px;padding:7px;background:red }
+ .offset-parent.boxed-label::after { content:"label";display:contents;position:relative;left:13px;padding:7px;background:red;vertical-align:20px;float:left;backdrop-filter:blur(8px) }
  .offset-parent:is(.contents-label,.inline-label,.boxed-label) canvas { display:inline !important; margin-right:-160px }
  .offset-parent.flat-order, .offset-parent.absolute-order,
  .offset-parent.grid-order { display:grid }

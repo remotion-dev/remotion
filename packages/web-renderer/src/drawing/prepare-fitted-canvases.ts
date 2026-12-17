@@ -88,6 +88,9 @@ const preserveGeneratedOverlays = (
 				if (boxless)
 					Object.assign(frame, {
 						display: 'inline',
+						verticalAlign: 'baseline',
+						cssFloat: 'none',
+						backdropFilter: 'none',
 						// Preserve anonymous flex/grid item sizing. A display:contents
 						// label previously ignored every authored box constraint.
 						width: 'auto',
