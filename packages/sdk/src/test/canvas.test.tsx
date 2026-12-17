@@ -193,8 +193,14 @@ test('the arrow keys move the selected layers that can be moved', async () => {
 	}
 
 	// The application may seek with the arrow keys. It does not get them if the
-	// position is computed, but it gets them if the layer has no position to move.
+	// position is computed or in percent, but it gets them without a position.
 	statuses.Static = {status: 'computed'};
+	expect(fireEvent.keyDown(overlay, {key: 'ArrowRight'})).toBe(false);
+	statuses.Static = {
+		status: 'static',
+		codeValue: '10% 20px',
+		keyframeDisplayOffsetAdjustment: null,
+	};
 	expect(fireEvent.keyDown(overlay, {key: 'ArrowRight'})).toBe(false);
 	delete statuses.Static;
 	expect(fireEvent.keyDown(overlay, {key: 'ArrowRight'})).toBe(true);
@@ -211,13 +217,34 @@ test('the arrow keys move the selected layers that can be moved', async () => {
 });
 
 test('a drag on the canvas reports a move only if it is released', async () => {
-	// happy-dom has no layout. Every element measures 100 x 50.
+	// happy-dom has no layout. Every element measures 100 x 50, and the outlines
+	// are 10 high and between these edges.
+	const layerEdges: Record<string, [number, number]> = {
+		Computed: [0, 20],
+		Percent: [60, 90],
+		Static: [0, 20],
+	};
 	const restore = (
 		[
 			[
 				Element.prototype,
 				'getBoundingClientRect',
 				() => new DOMRect(0, 0, 100, 50),
+			],
+			[
+				Element.prototype,
+				'getBoxQuads',
+				function (this: Element) {
+					const [left, right] = layerEdges[this.id];
+					return [
+						{
+							p1: {x: left, y: 0},
+							p2: {x: right, y: 0},
+							p3: {x: right, y: 10},
+							p4: {x: left, y: 10},
+						},
+					];
+				},
 			],
 			[SVGElement.prototype, 'getBBox', () => new DOMRect(0, 0, 100, 50)],
 			[SVGElement.prototype, 'createSVGPoint', () => ({x: 0, y: 0})],
@@ -241,7 +268,7 @@ test('a drag on the canvas reports a move only if it is released', async () => {
 			const ref = useRef<HTMLDivElement>(null);
 			return (
 				<Sequence name={name} refForOutline={ref}>
-					<div ref={ref} />
+					<div ref={ref} id={name} />
 				</Sequence>
 			);
 		};
@@ -249,6 +276,7 @@ test('a drag on the canvas reports a move only if it is released', async () => {
 		const Layers = () => (
 			<>
 				<Layer name="Computed" />
+				<Layer name="Percent" />
 				<Layer name="Static" />
 			</>
 		);
@@ -272,7 +300,8 @@ test('a drag on the canvas reports a move only if it is released', async () => {
 							? {status: 'computed'}
 							: {
 									status: 'static',
-									codeValue: '0px 0px',
+									codeValue:
+										getName(nodePathInfo) === 'Percent' ? '10% 0px' : '0px 0px',
 									keyframeDisplayOffsetAdjustment: null,
 								},
 				})}
@@ -291,7 +320,7 @@ test('a drag on the canvas reports a move only if it is released', async () => {
 		);
 		const view = render(getView('select'));
 		await waitFor(() =>
-			expect(controller.layers.getSnapshot()).toHaveLength(2),
+			expect(controller.layers.getSnapshot()).toHaveLength(3),
 		);
 		act(() =>
 			controller.setSequenceNodePaths(
@@ -316,8 +345,8 @@ test('a drag on the canvas reports a move only if it is released', async () => {
 		act(() =>
 			controller.selection.setSnapshot({selectedItems: items, anchor: null}),
 		);
-		// Presses the layer and moves the pointer by 30 pixels.
-		const drag = async (name: string) => {
+		// Presses the layer and moves the pointer. Ctrl turns snapping off.
+		const drag = async (name: string, distance = 30, ctrlKey = true) => {
 			const {nodePathInfo} = items.find(
 				(item) => getName(item.nodePathInfo) === name,
 			)!;
@@ -340,14 +369,13 @@ test('a drag on the canvas reports a move only if it is released', async () => {
 							pointerId: 1,
 							clientX,
 							clientY: 0,
-							// The layers are as large as the composition and would snap to it.
-							ctrlKey: type === 'pointermove',
+							ctrlKey: ctrlKey && type === 'pointermove',
 						}),
 					);
 				});
 			fire('pointerdown', outline, 0);
-			fire('pointermove', window, 30);
-			return {release: () => fire('pointerup', window, 30)};
+			fire('pointermove', window, distance);
+			return {release: () => fire('pointerup', window, distance)};
 		};
 
 		// A selected layer that cannot be moved does not move the others.
@@ -359,7 +387,7 @@ test('a drag on the canvas reports a move only if it is released', async () => {
 			fireEvent.keyDown(window, {key: 'Escape'});
 		});
 		escaped.release();
-		expect(controller.selection.getSnapshot().selectedItems).toHaveLength(2);
+		expect(controller.selection.getSnapshot().selectedItems).toHaveLength(3);
 
 		const unmounted = await drag('Static');
 		view.rerender(getView('interact'));
@@ -369,6 +397,16 @@ test('a drag on the canvas reports a move only if it is released', async () => {
 		view.rerender(getView('select'));
 		(await drag('Static')).release();
 		expect(commits).toEqual([[['Static', '30px 0px']]]);
+		act(() => {
+			for (const {nodePathInfo} of items) {
+				controller.optimisticValues.clear(nodePathInfo);
+			}
+		});
+
+		// A position in percent stays, but the others move with it. The right edge
+		// of both, at 90, snaps to the edge of the composition.
+		(await drag('Percent', 15, false)).release();
+		expect(commits.at(-1)).toEqual([['Static', '10px 0px']]);
 	} finally {
 		for (const restoreProperty of restore) {
 			restoreProperty();

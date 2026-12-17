@@ -1,6 +1,6 @@
 import type {CanvasOutline} from './outline-geometry';
 
-export const canvasOutlineSnapThresholdPx = 10;
+const canvasOutlineSnapThresholdPx = 10;
 
 export type CanvasOutlineSnapAxis = 'x' | 'y';
 

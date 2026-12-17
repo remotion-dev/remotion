@@ -68,6 +68,11 @@ type MeasuredOutlines = {
 	readonly outlinesByKey: ReadonlyMap<string, CanvasOutline>;
 };
 
+// As in the Remotion Studio, a position in percent does not move, but it does
+// not stop the other selected layers, and it counts for their bounding box.
+const canStartMove = ({reasons}: EditorLayerMove) =>
+	reasons.some((reason) => reason === null || reason === 'not-in-pixels');
+
 // Shared by every outline of the overlay; stable so outlines only re-render
 // for their own geometry and state.
 type OverlayEditing = {
@@ -137,6 +142,7 @@ const CanvasOutlineElement = React.memo(
 				}
 
 				containerRef.current?.focus({preventScroll: true});
+				let move: EditorLayerMove | null = null;
 				const cancelDrag = startEditorLayerDrag({
 					event,
 					captureTarget: event.currentTarget,
@@ -148,8 +154,7 @@ const CanvasOutlineElement = React.memo(
 							event,
 							polygon: event.currentTarget,
 						}),
-					canMove:
-						editing.enabled && editing.getMove([target]).layers.length > 0,
+					canMove: editing.enabled && canStartMove(editing.getMove([target])),
 					modifierMoves: false,
 					onSelect: ({mode}) =>
 						controller.selection.select({
@@ -163,7 +168,7 @@ const CanvasOutlineElement = React.memo(
 						}
 
 						cancelDragRef.current?.();
-						const move =
+						move =
 							layers === 'selected'
 								? editing.getSelectedMove()
 								: editing.getMove([target]);
@@ -187,8 +192,8 @@ const CanvasOutlineElement = React.memo(
 							editing.onDraggingChange(false);
 						}
 
-						if (changes.length > 0) {
-							editing.commitChanges(changes, changes);
+						if (changes.length > 0 && move !== null) {
+							editing.commitChanges(changes, move.layers);
 						}
 					},
 				});
@@ -570,7 +575,7 @@ export const CanvasOutlineOverlay = React.memo(
 					return targets.flatMap((target) => {
 						if (
 							(!target.selected && !target.containsSelection) ||
-							getMove([target]).layers.length === 0
+							!canStartMove(getMove([target]))
 						) {
 							return [];
 						}
@@ -652,9 +657,12 @@ export const CanvasOutlineOverlay = React.memo(
 					deltaY: 0,
 				};
 				const moves = previous.move.layers.length > 0;
-				// A computed position keeps the key, so that the application does
-				// not seek while the user tries to move a layer.
-				if (!moves && !previous.move.reasons.includes('computed')) {
+				// A position that cannot be changed keeps the key, so that the
+				// application does not seek while the user tries to move a layer.
+				if (
+					!canStartMove(previous.move) &&
+					!previous.move.reasons.includes('computed')
+				) {
 					return;
 				}
 
