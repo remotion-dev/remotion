@@ -1,4 +1,4 @@
-import type {EditorSequencePropChange, getEditorLayerMove} from '@remotion/sdk';
+import type {EditorLayerMove, EditorSequencePropChange} from '@remotion/sdk';
 import type {SequencePropsSubscriptionKey} from 'remotion';
 import type {createCanvasDragPreview} from './canvas-drag-preview';
 import {showNotification} from './Notifications/NotificationCenter';
@@ -9,7 +9,7 @@ import {
 } from './Timeline/save-sequence-prop';
 
 export type SelectedOutlineMove = {
-	readonly move: ReturnType<typeof getEditorLayerMove>;
+	readonly move: EditorLayerMove;
 	readonly clientId: string;
 };
 

@@ -65,7 +65,7 @@ export {
 	getEditorLayerMoveChanges,
 	getEditorNudgeDelta,
 } from './layer-move';
-export type {EditorLayerMoveReason} from './layer-move';
+export type {EditorLayerMove, EditorLayerMoveReason} from './layer-move';
 export {startEditorLayerDrag} from './layer-drag';
 export {areEditorSequenceNodesJsxSiblings} from './sequence-jsx-siblings';
 export {getEditorSequenceTimingLimits} from './sequence-timing-limits';

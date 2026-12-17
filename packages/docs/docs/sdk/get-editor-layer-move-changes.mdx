@@ -20,11 +20,11 @@ This example moves layers while the value of a slider changes, and writes the re
 // @moduleResolution: bundler
 import type {EditorSequencePropChange} from '@remotion/sdk';
 // ---cut---
-import {getEditorLayerMoveChanges, type EditorController, type getEditorLayerMove} from '@remotion/sdk';
+import {getEditorLayerMoveChanges, type EditorController, type EditorLayerMove} from '@remotion/sdk';
 
 type StartOptions = {
   controller: EditorController;
-  move: ReturnType<typeof getEditorLayerMove>;
+  move: EditorLayerMove;
   // Your function: writes the changes into the source code, resolves once the new code is mounted
   persist: (changes: readonly EditorSequencePropChange[]) => Promise<void>;
 };
