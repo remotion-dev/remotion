@@ -2,9 +2,9 @@
 
 import {
   findEditorLayers,
-  getEditorLayerMove,
-  getEditorLayerMoveChanges,
-  getEditorNudgeDelta,
+  getEditorCanvasLayerMove,
+  getEditorCanvasLayerMoveChanges,
+  getEditorCanvasNudgeDelta,
   getEditorSelectionItemKey,
   getEditorSequenceActions,
   getEditorSequenceSplit,
@@ -53,11 +53,13 @@ export const useEditorShortcuts = ({
   // The distance adds up while an arrow key is held, and is written as one
   // edit when it is released.
   const nudgeRef = useRef<
-    Parameters<typeof getEditorLayerMoveChanges>[0] | null
+    Parameters<typeof getEditorCanvasLayerMoveChanges>[0] | null
   >(null);
 
   const nudge = useCallback(
-    (delta: NonNullable<ReturnType<typeof getEditorNudgeDelta>>): boolean => {
+    (
+      delta: NonNullable<ReturnType<typeof getEditorCanvasNudgeDelta>>,
+    ): boolean => {
       const { state, host, layers, project } = ref.current;
       if (
         !host ||
@@ -68,7 +70,7 @@ export const useEditorShortcuts = ({
       }
 
       const previous = nudgeRef.current ?? {
-        move: getEditorLayerMove({
+        move: getEditorCanvasLayerMove({
           layers: getLayersContainingSelection(host, layers),
           frame: playback.getSnapshot().frame,
           getSequencePropStatuses: (nodePathInfo) =>
@@ -91,7 +93,7 @@ export const useEditorShortcuts = ({
         deltaX: previous.deltaX + delta.deltaX,
         deltaY: previous.deltaY + delta.deltaY,
       };
-      for (const value of getEditorLayerMoveChanges(nudgeRef.current)
+      for (const value of getEditorCanvasLayerMoveChanges(nudgeRef.current)
         .optimisticValues) {
         host.sourceVersions.optimisticValues.set(value);
       }
@@ -109,7 +111,7 @@ export const useEditorShortcuts = ({
     }
 
     nudgeRef.current = null;
-    const { changes } = getEditorLayerMoveChanges(finished);
+    const { changes } = getEditorCanvasLayerMoveChanges(finished);
     for (const { nodePathInfo } of finished.move.layers) {
       if (!changes.some((change) => change.nodePathInfo === nodePathInfo)) {
         host?.sourceVersions.optimisticValues.clearAtSourceVersion(
@@ -251,7 +253,7 @@ export const useEditorShortcuts = ({
         return false;
       }
 
-      const nudgeDelta = canNudge ? getEditorNudgeDelta(event) : null;
+      const nudgeDelta = canNudge ? getEditorCanvasNudgeDelta(event) : null;
       if (nudgeDelta !== null && nudge(nudgeDelta)) {
         return true;
       }

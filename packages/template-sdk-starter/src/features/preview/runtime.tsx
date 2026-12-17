@@ -8,7 +8,7 @@ import {
   connectEditorController,
   createEditorController,
   findEditorLayers,
-  getEditorLayerMove,
+  getEditorCanvasLayerMove,
   type EditorSequencePropsChangeHandler,
   type EditorSequencePropStatusResolver,
 } from "@remotion/sdk";
@@ -469,7 +469,7 @@ export const startPreview = (hub: MessageHub) => {
             : [item.nodePathInfo],
         ),
     });
-    const { reasons } = getEditorLayerMove({
+    const { reasons } = getEditorCanvasLayerMove({
       layers: layers.filter((layer) => layer !== null),
       frame: player?.getCurrentFrame() ?? 0,
       getSequencePropStatuses,

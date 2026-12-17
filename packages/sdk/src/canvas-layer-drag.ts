@@ -1,5 +1,8 @@
+import {
+	getEditorCanvasLayerMoveChanges,
+	type EditorCanvasLayerMove,
+} from './canvas-layer-move';
 import type {EditorOptimisticValuesController} from './editor-controller';
-import {getEditorLayerMoveChanges, type EditorLayerMove} from './layer-move';
 import type {CanvasOutline} from './outline-geometry';
 import {getCanvasOutlineSelectionInteraction} from './outline-interaction';
 import {
@@ -27,7 +30,7 @@ type DraggedLayers = 'pressed' | 'selected';
  * movement to one axis. Returns a function that cancels the drag, or `null` if
  * the press cannot become a drag.
  */
-export const startEditorLayerDrag = ({
+export const startEditorCanvasLayerDrag = ({
 	event,
 	captureTarget,
 	scale,
@@ -73,7 +76,7 @@ export const startEditorLayerDrag = ({
 	 * Called at most once. If the press selects the layer at once, `onSelect()`
 	 * was called before. No drag starts if it returns `null`.
 	 */
-	readonly getMove: (layers: DraggedLayers) => EditorLayerMove | null;
+	readonly getMove: (layers: DraggedLayers) => EditorCanvasLayerMove | null;
 	readonly snapping: {
 		readonly compositionWidth: number;
 		readonly compositionHeight: number;
@@ -183,7 +186,7 @@ export const startEditorLayerDrag = ({
 			snapping?.onSnapPointsChange([]);
 		}
 
-		const result = getEditorLayerMoveChanges({move, deltaX, deltaY});
+		const result = getEditorCanvasLayerMoveChanges({move, deltaX, deltaY});
 		changes = result.changes;
 		for (const optimisticValue of result.optimisticValues) {
 			optimisticValues.set(optimisticValue);

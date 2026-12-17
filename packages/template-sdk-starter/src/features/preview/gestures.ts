@@ -1,4 +1,4 @@
-import { getEditorNudgeDelta } from "@remotion/sdk";
+import { getEditorCanvasNudgeDelta } from "@remotion/sdk";
 
 /**
  * Follows what the user holds down in this document. A source edit must not
@@ -42,7 +42,7 @@ export const observeGestures = ({
   };
   const onKeyDown = (event: KeyboardEvent) => {
     if (
-      getEditorNudgeDelta(event) !== null &&
+      getEditorCanvasNudgeDelta(event) !== null &&
       !event.altKey &&
       !event.metaKey &&
       !event.ctrlKey
@@ -59,7 +59,7 @@ export const observeGestures = ({
   };
   const onKeyUp = (event: KeyboardEvent) => {
     // macOS sends no key-up for a key that is released while ⌘ is held.
-    if (getEditorNudgeDelta(event) !== null || event.key === "Meta") {
+    if (getEditorCanvasNudgeDelta(event) !== null || event.key === "Meta") {
       releaseArrowKey();
     }
   };

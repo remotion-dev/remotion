@@ -1,5 +1,8 @@
 import {PlayerInternals} from '@remotion/player';
-import {getEditorLayerMoveChanges, getEditorNudgeDelta} from '@remotion/sdk';
+import {
+	getEditorCanvasLayerMoveChanges,
+	getEditorCanvasNudgeDelta,
+} from '@remotion/sdk';
 import type React from 'react';
 import {useCallback, useContext, useEffect, useRef} from 'react';
 import {Internals} from 'remotion';
@@ -14,7 +17,7 @@ import type {SelectedOutlineSelection} from './selected-outline-types';
 import {getCurrentDuration, getCurrentFps} from './Timeline/imperative-state';
 import {ensureFrameIsInViewport} from './Timeline/timeline-scroll-logic';
 
-type NudgeDelta = NonNullable<ReturnType<typeof getEditorNudgeDelta>>;
+type NudgeDelta = NonNullable<ReturnType<typeof getEditorCanvasNudgeDelta>>;
 
 export const SelectedOutlineKeyboardControls: React.FC<{
 	readonly getSelection: () => SelectedOutlineSelection;
@@ -47,7 +50,7 @@ export const SelectedOutlineKeyboardControls: React.FC<{
 		previewRef.current = null;
 		if (preview === null) return;
 		saveSelectedOutlineMove({
-			changes: getEditorLayerMoveChanges(session).changes,
+			changes: getEditorCanvasLayerMoveChanges(session).changes,
 			clientId: session.clientId,
 			preview,
 		});
@@ -129,7 +132,7 @@ export const SelectedOutlineKeyboardControls: React.FC<{
 
 	const onArrowKeyDown = useCallback(
 		(event: KeyboardEvent) => {
-			const delta = getEditorNudgeDelta(event);
+			const delta = getEditorCanvasNudgeDelta(event);
 
 			if (delta === null) {
 				return;
@@ -197,7 +200,7 @@ export const SelectedOutlineKeyboardControls: React.FC<{
 						],
 				});
 			previewRef.current = preview;
-			for (const {nodePathInfo, key, value} of getEditorLayerMoveChanges(
+			for (const {nodePathInfo, key, value} of getEditorCanvasLayerMoveChanges(
 				session,
 			).optimisticValues) {
 				preview.setDragOverrides(
@@ -219,7 +222,7 @@ export const SelectedOutlineKeyboardControls: React.FC<{
 	const onArrowKeyUp = useCallback(
 		(event: KeyboardEvent) => {
 			if (
-				getEditorNudgeDelta(event) === null ||
+				getEditorCanvasNudgeDelta(event) === null ||
 				keyboardNudgeSessionRef.current === null
 			) {
 				return;

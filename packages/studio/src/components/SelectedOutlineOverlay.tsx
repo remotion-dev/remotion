@@ -1,7 +1,7 @@
 import {PlayerInternals} from '@remotion/player';
 import {
 	EditorInternals,
-	getEditorLayerMove,
+	getEditorCanvasLayerMove,
 	parseEditorScale,
 } from '@remotion/sdk';
 import React, {
@@ -1085,7 +1085,7 @@ const SelectedOutlineOverlayUnmemoized: React.FC<
 		(outlines: SelectableOutlines, frame: number): SelectedOutlineMove | null =>
 			previewServerState.type === 'connected' && isStudioInteractivityEnabled()
 				? {
-						move: getEditorLayerMove({
+						move: getEditorCanvasLayerMove({
 							layers: outlines,
 							frame,
 							getSequencePropStatuses: ({sequenceSubscriptionKey}) =>

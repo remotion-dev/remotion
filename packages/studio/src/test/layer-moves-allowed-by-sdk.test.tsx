@@ -11,9 +11,9 @@ import {Player} from '@remotion/player';
 import {
 	Canvas,
 	createEditorController,
-	getEditorLayerMove,
-	getEditorLayerMoveChanges,
-	type EditorLayerMoveReason,
+	getEditorCanvasLayerMove,
+	getEditorCanvasLayerMoveChanges,
+	type EditorCanvasLayerMoveReason,
 } from '@remotion/sdk';
 import {act, cleanup, render} from '@testing-library/react';
 import React from 'react';
@@ -135,7 +135,7 @@ afterAll(() => {
 	}
 });
 
-test('the codemods write every move that getEditorLayerMove() allows', () => {
+test('the codemods write every move that getEditorCanvasLayerMove() allows', () => {
 	const layers = generateLayers(1);
 	const controller = createEditorController();
 	const Composition = () =>
@@ -198,7 +198,7 @@ test('the codemods write every move that getEditorLayerMove() allows', () => {
 	});
 
 	const written = {static: 0, keyframe: 0, unchanged: 0};
-	const refused = new Map<EditorLayerMoveReason, number>();
+	const refused = new Map<EditorCanvasLayerMoveReason, number>();
 	const failures: unknown[] = [];
 	for (const {name, source, frame, deltaX, deltaY} of layers) {
 		const layer = controller.layers
@@ -211,7 +211,7 @@ test('the codemods write every move that getEditorLayerMove() allows', () => {
 				getNodeProps({project: current, node, keys: [key]}).props,
 				videoConfig ?? null,
 			)[key];
-		const move = getEditorLayerMove({
+		const move = getEditorCanvasLayerMove({
 			layers: [layer],
 			frame,
 			getSequencePropStatuses: () =>
@@ -224,7 +224,7 @@ test('the codemods write every move that getEditorLayerMove() allows', () => {
 			continue;
 		}
 
-		const {changes} = getEditorLayerMoveChanges({move, deltaX, deltaY});
+		const {changes} = getEditorCanvasLayerMoveChanges({move, deltaX, deltaY});
 		if (changes.length === 0) {
 			written.unchanged++;
 			continue;
