@@ -4,32 +4,54 @@ import {hasHardImageEdges} from '../drawing/has-hard-image-edges';
 import {getBiggestBoundingClientRect} from '../get-biggest-bounding-client-rect';
 import {renderFramesOnWeb} from '../index';
 import '../symbol-dispose';
-import {expectNativePixels} from './expect-native-pixels';
+import {expectNativePixels, makeNativeGrid} from './expect-native-pixels';
 import {gradientOrigin} from './fixtures/gradient-origin';
 import {captureNativeReference, compareNativePixels} from './native-reference';
 
+// Keep every fractional origin and tile size, with less white space between tiles.
+const fractionalTiles = {...gradientOrigin, width: 256, height: 156};
+const angledTiles = {...gradientOrigin, width: 328, height: 210};
+
 test.for([
-	{name: 'origin, repeat and clip lists', frames: [0, 1, 2, 3, 4, 5, 6, 8, 9]},
+	{
+		name: 'fractional positions and translations',
+		frames: [16, 17, 23, 24],
+		columns: 2,
+		composition: fractionalTiles,
+	},
+	{
+		name: 'oversized tiles and spaced repeats',
+		frames: [26, 30, 31, 36, 38],
+		columns: 5,
+		composition: gradientOrigin,
+	},
+	{
+		name: 'origin, repeat and clip lists',
+		columns: 3,
+		composition: gradientOrigin,
+		frames: [0, 1, 2, 3, 4, 5, 6, 8, 9],
+	},
 	{
 		name: 'filters, rounded corners and transformed children',
+		columns: 3,
+		composition: gradientOrigin,
 		// Keep the rounded gradients at the origin for software Chrome.
 		frames: [12, 10, 11, 13, 14, 19, 20, 21, 22],
 	},
-	{
-		name: 'fractional positions, oversized tiles and spaced repeats',
-		frames: [16, 17, 23, 24, 26, 30, 31, 36, 38],
-	},
-])('positions gradient tiles with $name', async ({frames}, t) => {
-	if (t.task.file.projectName !== 'chromium') {
-		t.skip();
-		return;
-	}
+])(
+	'positions gradient tiles with $name',
+	async ({frames, columns, composition}, t) => {
+		if (t.task.file.projectName !== 'chromium') {
+			t.skip();
+			return;
+		}
 
-	await expectNativePixels({
-		columns: 3,
-		cases: frames.map((frame) => ({composition: gradientOrigin, frame})),
-	});
-});
+		await expectNativePixels({
+			columns,
+			cases: frames.map((frame) => ({composition, frame})),
+		});
+	},
+);
 
 // WebKit on macOS 26 dithers repeated gradients differently between
 // CSS and Canvas. Keep the mixed clip screenshots there and also check
@@ -43,22 +65,28 @@ const compareGradient = (project: string | undefined, frame: number) =>
 // Exercise both scales for fractional tiles. Use 2× for a hard stop,
 // a calculated translation and an oversized tile.
 test.for([
-	{frame: 33, scale: 1},
-	{frame: 34, scale: 1},
-	{frame: 18, scale: 2},
-	{frame: 25, scale: 2},
-	{frame: 28, scale: 2},
-	{frame: 33, scale: 2},
-	{frame: 34, scale: 2},
+	{frames: [33, 34], scale: 1, composition: angledTiles},
+	{frames: [18, 25], scale: 2, composition: fractionalTiles},
+	{frames: [28], scale: 2, composition: gradientOrigin},
+	{frames: [33, 34], scale: 2, composition: angledTiles},
 ])(
-	'positions fractional gradient tiles at frame $frame, scale $scale',
-	async ({frame, scale}, t) => {
-		if (!compareGradient(t.task.file.projectName, frame)) {
+	'positions fractional gradient tiles at frames $frames, scale $scale',
+	async ({frames, scale, composition}, t) => {
+		if (!compareGradient(t.task.file.projectName, frames[0])) {
 			t.skip();
 			return;
 		}
 
-		await expectNativePixels({composition: gradientOrigin, frame, scale});
+		if (frames.length === 1) {
+			await expectNativePixels({composition, frame: frames[0], scale});
+			return;
+		}
+
+		const grid = makeNativeGrid(
+			{columns: 1, cases: frames.map((frame) => ({composition, frame}))},
+			'white',
+		);
+		await expectNativePixels({composition: grid, frame: 0, scale});
 	},
 );
 
@@ -412,13 +440,13 @@ test('composites filtered bitmaps against the backdrop in accelerated Chromium',
 	}
 
 	const source = document.createElement('canvas');
-	source.width = 32;
-	source.height = 32;
+	source.width = 16;
+	source.height = 16;
 	const c = source.getContext('2d')!;
 	c.fillStyle = 'blue';
-	c.fillRect(0, 0, 32, 32);
+	c.fillRect(0, 0, 16, 16);
 	c.fillStyle = '#8cc154';
-	c.fillRect(16, 0, 16, 32);
+	c.fillRect(8, 0, 8, 16);
 	const src = source.toDataURL();
 	const opacities = [
 		0.05, 0.1, 0.125, 0.2, 0.25, 0.3, 0.4, 0.5, 0.6, 0.7, 0.75, 0.8, 0.875, 0.9,
@@ -426,8 +454,8 @@ test('composites filtered bitmaps against the backdrop in accelerated Chromium',
 	];
 	const composition = {
 		...gradientOrigin,
-		width: 32 * opacities.length,
-		height: 192,
+		width: 16 * opacities.length,
+		height: 96,
 		component: () => (
 			<div>
 				{['black', 'white', '#795eac'].flatMap((background) =>
@@ -449,8 +477,8 @@ test('composites filtered bitmaps against the backdrop in accelerated Chromium',
 										ref={(el) => {
 											el?.getContext('2d')?.drawImage(source, 0, 0);
 										}}
-										width={32}
-										height={32}
+										width={16}
+										height={16}
 										style={style}
 									/>
 								);

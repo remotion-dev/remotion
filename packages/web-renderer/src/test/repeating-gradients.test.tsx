@@ -17,28 +17,15 @@ import {
 import {captureNativeReference, compareNativePixels} from './native-reference';
 import {testCompositions} from './utils';
 
-// Capture the native gradient grids before the filtered SVG and canvas
-// stress cases. WebKit can change its dithering after those captures,
-// even when the exported RGBA values are identical.
-for (const [frame, description] of [
-	[0, 'aligns offset conic stops in an HTML grid'],
-	[3, 'aligns translucent conic stops on an offset SVG'],
-	[
-		9,
-		'keeps inherited foreignObject backgrounds distinct between SVG use instances',
-	],
-] as const) {
-	test(description, async () => {
-		await expectNativePixels({
-			composition: repeatingGradients,
-			frame,
-			scale: 1,
-		});
+test('aligns HTML and SVG conic stops and inherited foreignObject backgrounds', async () => {
+	await expectNativePixels({
+		columns: 3,
+		cases: [0, 3, 9].map((frame) => ({composition: repeatingGradients, frame})),
 	});
-}
+});
 
-for (const scenario of ['selector', 'border', 'font', 'rem']) {
-	test(`gradient group preserves ${scenario}`, async () => {
+test('gradient groups preserve selectors, borders and font-relative units', async () => {
+	const cases = ['selector', 'border', 'font', 'rem'].map((scenario) => {
 		const composition = {
 			...repeatingGradients,
 			width: 144,
@@ -89,9 +76,10 @@ for (const scenario of ['selector', 'border', 'font', 'rem']) {
 				</AbsoluteFill>
 			),
 		};
-		await expectNativePixels({composition, frame: 0, scale: 1});
+		return {composition: {...composition, id: scenario}, frame: 0};
 	});
-}
+	await expectNativePixels({columns: 2, cases});
+});
 
 test('renders repeating gradients and radial origins', async (t) => {
 	if (t.task.file.projectName !== 'chromium') {
