@@ -780,7 +780,28 @@ export const turnSvgIntoDrawable = (
 		needsInlineBackground(svg);
 	// Computed style is live. Snapshot before temporary text layout styles
 	// can activate attribute selectors on the source SVG.
-	const resolvedBackground = inlineBackground ? rootStyle.background : '';
+	// The synthetic root and its foreignObject reset inherited SVG paint.
+	// Resolve it on the authored root, leaving child overrides intact.
+	const resolvedPaint = inlineBackground
+		? [
+				'background',
+				'stroke',
+				'stroke-width',
+				'stroke-opacity',
+				'stroke-dasharray',
+				'stroke-dashoffset',
+				'stroke-linecap',
+				'stroke-linejoin',
+				'stroke-miterlimit',
+				'paint-order',
+				'fill-opacity',
+				'fill-rule',
+				'clip-rule',
+				'shape-rendering',
+				'color-interpolation',
+				'color-interpolation-filters',
+			].map((name) => [name, rootStyle.getPropertyValue(name)] as const)
+		: [];
 	const authoredElements =
 		inlineBackground ||
 		saved ||
@@ -1162,11 +1183,10 @@ export const turnSvgIntoDrawable = (
 			viewport.style.setProperty('width', width, 'important');
 			viewport.style.setProperty('height', height, 'important');
 			svgForSerialization.style.display = 'block';
-			svgForSerialization.style.setProperty(
-				'background',
-				resolvedBackground,
-				'important',
-			);
+			for (const [property, value] of resolvedPaint) {
+				svgForSerialization.style.setProperty(property, value, 'important');
+			}
+
 			viewport.appendChild(svgForSerialization);
 			imageRoot.appendChild(viewport);
 		} else imageRoot.appendChild(svgForSerialization);
@@ -1315,7 +1335,7 @@ export const turnSvgIntoDrawable = (
 					svgForSerialization.parentElement!.replaceWith(svgForSerialization);
 					imageRoot.style.setProperty(
 						'background',
-						resolvedBackground,
+						svgForSerialization.style.background,
 						'important',
 					);
 					const fallback = new Blob([serializeSvg(imageRoot)], {

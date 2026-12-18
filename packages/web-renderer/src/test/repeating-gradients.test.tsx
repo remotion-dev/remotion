@@ -313,6 +313,53 @@ for (const oversized of [false, true]) {
 	);
 }
 
+test('retains inherited SVG strokes when blending against a repeating background', async () => {
+	const composition = {
+		...repeatingGradients,
+		component: () => (
+			<AbsoluteFill style={{backgroundColor: 'white'}}>
+				<svg
+					width={120}
+					height={100}
+					style={{
+						backgroundImage:
+							'repeating-linear-gradient(90deg,red 0 20px,blue 20px 40px)',
+					}}
+				>
+					<style>
+						{':root {stroke:lime;stroke-width:4px;stroke-linecap:square}'}
+					</style>
+					<rect
+						x={12}
+						y={12}
+						width={80}
+						height={60}
+						fill="white"
+						style={{mixBlendMode: 'multiply'}}
+					/>
+					<path d="M 12 88 H 100" />
+					<path d="M 12 80 H 100" stroke="black" strokeWidth={2} />
+				</svg>
+			</AbsoluteFill>
+		),
+	};
+	const reference = await captureNativeReference(composition, 0, {
+		omitBackground: false,
+	});
+	const actual = await (
+		await renderStillOnWeb({
+			composition,
+			frame: 0,
+			licenseKey: 'free-license',
+			inputProps: {},
+			allowHtmlInCanvas: false,
+		})
+	).blob({format: 'png'});
+	expect((await compareNativePixels(reference, actual)).mismatchedPixels).toBe(
+		0,
+	);
+});
+
 test('declines replay and retries when a gradient image fails to load', async (t) => {
 	const element = document.createElement('div');
 	element.style.backgroundImage = 'radial-gradient(red,blue)';
