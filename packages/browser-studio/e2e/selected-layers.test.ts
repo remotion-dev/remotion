@@ -392,3 +392,187 @@ test('the selection stays on its layers when edits move them in the code', async
 		await expect(inspectorField(studio, 'Volume')).toHaveText('1.0');
 	});
 });
+
+test('speed and loop edits treat several layers like a single one', async ({
+	page,
+}) => {
+	const gif =
+		'data:image/gif;base64,R0lGODlhAQABAPAAAP8AAAAAACH5BAAKAAAALAAAAAABAAEAAAICRAEAIfkEAAoAAAAsAAAAAAEAAQAAAgJMAQA7';
+	const source = `import React from 'react';
+import {AnimatedImage, interpolate, Sequence, Solid, useCurrentFrame} from 'remotion';
+
+const Clock: React.FC = () => <div id="clock">{useCurrentFrame()}</div>;
+
+export const Layers: React.FC = () => {
+	const frame = useCurrentFrame();
+	return (
+		<>
+			<Sequence name="First" from={10} playbackRate={2} style={{opacity: interpolate(frame, [10, 50], [0, 1])}}>
+				<Clock />
+			</Sequence>
+			<Sequence name="Outer" from={20} playbackRate={2} style={{opacity: interpolate(frame, [20, 60], [0, 1])}}>
+				<Sequence name="Inner" from={10} playbackRate={2} style={{opacity: interpolate(frame, [25, 45], [0, 1])}}>
+					<div id="inner" />
+					<Sequence name="Leaf" style={{opacity: interpolate(frame, [25, 45], [0, 1])}}>
+						<div id="leaf" />
+					</Sequence>
+				</Sequence>
+			</Sequence>
+			<AnimatedImage name="Without end" src="${gif}" from={50} width={10} height={10} />
+			<AnimatedImage name="With end" src="${gif}" durationInFrames={40} width={10} height={10} />
+			<AnimatedImage name="Looping" loop src="${gif}" width={10} height={10} />
+			<Solid name="Last" width={100} height={100} color="red" />
+		</>
+	);
+};
+`;
+	const studio = await openLayers(page, source, 40);
+	const getKeyframes = async () =>
+		[
+			...(await readSource(page)).matchAll(
+				/interpolate\(\s*frame,\s*\[([^\]]+)\]/g,
+			),
+		].map((match) => match[1]);
+	const undo = async () => {
+		await page.keyboard.press('ControlOrMeta+z');
+		await expect.poll(() => readSource(page)).toBe(source);
+	};
+
+	const expectTimelineKeyframes = (frames: number[]) =>
+		expect
+			.poll(() =>
+				studio
+					.getByRole('button', {name: /^Select keyframe at frame/})
+					.evaluateAll((buttons) =>
+						buttons.map((button) =>
+							Number(button.getAttribute('aria-label')?.match(/[\d.]+$/)?.[0]),
+						),
+					),
+			)
+			.toEqual(frames);
+	const expand = studio.getByRole('button', {
+		name: 'Expand track properties',
+		exact: true,
+	});
+	for (const name of ['First', 'Outer', 'Inner', 'Leaf']) {
+		await expect(clip(studio, name)).toBeVisible();
+		await expand.first().click();
+	}
+
+	const initialKeyframes = [10, 50, 20, 60, 25, 45, 25, 45];
+	await expectTimelineKeyframes(initialKeyframes);
+
+	const clock = studio.locator('#clock');
+	await expect(clock).toHaveText('60');
+	await clock.evaluate(() => {
+		const samples: string[] = [];
+		let last = '';
+		(window as typeof window & {__speedSamples: string[]}).__speedSamples =
+			samples;
+		const sample = () => {
+			const layers = ['#clock', '#inner', '#leaf'].map(
+				(id) => document.querySelector(id)?.parentElement,
+			);
+			if (layers.every(Boolean)) {
+				const value = [
+					layers[0]!.textContent,
+					...layers.map((layer) => getComputedStyle(layer!).opacity),
+				].join(' ');
+				if (last !== value) samples.push(value);
+				last = value;
+			}
+		};
+
+		sample();
+		new MutationObserver(sample).observe(document.body, {
+			attributes: true,
+			attributeFilter: ['style'],
+			characterData: true,
+			childList: true,
+			subtree: true,
+		});
+	});
+	const expectSamples = async (samples: string[]) => {
+		await expect
+			.poll(() =>
+				clock.evaluate(() => [
+					...(window as typeof window & {__speedSamples: string[]})
+						.__speedSamples,
+				]),
+			)
+			.toEqual(samples);
+		await clock.evaluate(() => {
+			(
+				window as typeof window & {__speedSamples: string[]}
+			).__speedSamples.length = 0;
+		});
+	};
+
+	await expectSamples(['60 0.75 0.75 0.75']);
+	await test.step('a new speed retimes the keyframes of all layers', async () => {
+		await clip(studio, 'First').click();
+		for (const name of ['Outer', 'Inner']) {
+			await clip(studio, name).click({modifiers: ['ControlOrMeta']});
+		}
+
+		await studio
+			.getByRole('button', {name: 'Playback rate', exact: true})
+			.first()
+			.click();
+		await studio.locator('input:focus').fill('1');
+		await studio.locator('input:focus').press('Enter');
+		await expect
+			.poll(getKeyframes)
+			.toEqual(['10, 90', '20, 100', '30, 110', '30, 110']);
+		await expectTimelineKeyframes([10, 90, 20, 100, 30, 110, 30, 110]);
+		await undo();
+		await expectTimelineKeyframes(initialKeyframes);
+		await expect(clock).toHaveText('60');
+		await expectSamples(['30 0.375 0.125 0.125', '60 0.75 0.75 0.75']);
+	});
+
+	await test.step('deleting the speed retimes the layer and its children', async () => {
+		await clip(studio, 'Outer').click();
+		await studio.getByText('Playback rate', {exact: true}).click();
+		await page.keyboard.press('Backspace');
+		await expect
+			.poll(getKeyframes)
+			.toEqual(['10, 50', '20, 100', '30, 70', '30, 70']);
+		await expectTimelineKeyframes([10, 50, 20, 100, 30, 70, 30, 70]);
+		await undo();
+		await expectTimelineKeyframes(initialKeyframes);
+		await expectSamples(['60 0.75 0.25 0.25', '60 0.75 0.75 0.75']);
+	});
+
+	await test.step('looping writes the duration where it is missing', async () => {
+		await clip(studio, 'Without end').click();
+		for (const name of ['With end', 'Looping']) {
+			await clip(studio, name).click({modifiers: ['ControlOrMeta']});
+		}
+
+		await studio
+			.getByRole('button', {
+				name: 'Set a value for all selected sequences',
+				exact: true,
+			})
+			.first()
+			.click();
+		await studio.getByLabel('loop', {exact: true}).click();
+		await expect
+			.poll(async () =>
+				[
+					...(await readSource(page)).matchAll(/<AnimatedImage[\s\S]*?\/>/g),
+				].map(([image]) => [
+					/\bloop\b/.test(image),
+					image.match(/durationInFrames=\{(\d+)\}/)?.[1] ?? null,
+				]),
+			)
+			.toEqual([
+				[true, '150'],
+				[true, '40'],
+				[true, null],
+			]);
+		await clip(studio, 'Last').click();
+		await undo();
+	});
+});
