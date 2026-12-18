@@ -1,0 +1,342 @@
+import {expect, test, type FrameLocator, type Page} from '@playwright/test';
+
+test.use({viewport: {width: 1920, height: 1200}});
+
+// The codemods print effects this way, so that an edit changes only the edited array.
+const call = (effect: string, indent: string) => {
+	const match = /^(\w+)\(\{(.+)\}\)$/.exec(effect);
+	if (!match) return effect;
+	return `${match[1]}({\n${indent}\t${match[2]}\n${indent}})`;
+};
+
+// Without effects, the codemods print the element on one line.
+const element = (
+	tag: string,
+	props: string[],
+	list: string[],
+	indent: string,
+) => {
+	const end = tag === 'HtmlInCanvas' ? '>' : '/>';
+	return list.length === 0
+		? `${indent}<${tag} ${props.join(' ')}${end === '>' ? '' : ' '}${end}`
+		: [
+				`${indent}<${tag}`,
+				...props.map((prop) => `${indent}\t${prop}`),
+				`${indent}\teffects={[${list.map((effect) => call(effect, `${indent}\t`)).join(', ')}]}`,
+				`${indent}${end}`,
+			].join('\n');
+};
+
+type Effects = {
+	single: string[];
+	parent: string[];
+	child: string[];
+	twin: string[];
+};
+
+const solid = (name: string) => [
+	`name="${name}"`,
+	'width={100}',
+	'height={100}',
+	'color="black"',
+];
+
+const makeSource = ({single, parent, child, twin}: Effects) =>
+	`import React from 'react';
+import {brightness} from '@remotion/effects/brightness';
+import {contrast} from '@remotion/effects/contrast';
+import {invert} from '@remotion/effects/invert';
+import {HtmlInCanvas, Interactive, Solid} from 'remotion';
+export const Layers: React.FC = () => (
+	<>
+${element('Solid', solid('Single'), single, '\t\t')}
+${element('HtmlInCanvas', ['name="Parent"', 'width={300}', 'height={300}'], parent, '\t\t')}
+${element('Solid', solid('Child'), child, '\t\t\t')}
+		</HtmlInCanvas>
+		{[0, 1].map((i) => (
+${element('Solid', ['key={i}', ...solid('Twin')], twin, '\t\t\t')}
+		))}
+		<Interactive.Div name="Plain">Text</Interactive.Div>
+	</>
+);
+`;
+
+const initial: Effects = {
+	single: ['brightness({amount: 0.25})', 'invert({})'],
+	parent: ['brightness({amount: 0.5})'],
+	child: ['invert({})', 'brightness({amount: -0.25})'],
+	twin: ['brightness({amount: 0.25})'],
+};
+
+const readSource = (page: Page) =>
+	page.evaluate(
+		() =>
+			(
+				window as typeof window & {
+					__browserStudioProject: {files: Record<string, string>};
+				}
+			).__browserStudioProject.files['/project/src/Layers.tsx'],
+	);
+
+const clip = (studio: FrameLocator, name: string) =>
+	studio.locator(`[data-timeline-marquee-item][aria-label="${name}"]`);
+
+// Effect rows of the timeline. The inspector shows the same rows in its "Effects" section.
+const timelineEffect = (studio: FrameLocator, name: string) =>
+	studio
+		.locator('[draggable]:not(section[aria-label="Effects"] *)')
+		.filter({has: studio.getByRole('group', {name, exact: true})});
+
+const inspectorEffect = (studio: FrameLocator, name: string) =>
+	studio
+		.locator('section[aria-label="Effects"]')
+		.getByRole('group', {name, exact: true});
+
+// Red channel of the top left corner of the canvases of Single, Parent, Child and both Twins.
+const readPixels = (studio: FrameLocator) =>
+	studio
+		.locator('.remotion-studio-composition-container canvas')
+		.evaluateAll((canvases) =>
+			canvases.map((canvas) => {
+				const copy = document.createElement('canvas');
+				const context = copy.getContext('2d');
+				if (!context) throw new Error('Expected a 2D context');
+				context.drawImage(canvas as HTMLCanvasElement, 0, 0);
+				return (
+					Math.round((context.getImageData(10, 10, 1, 1).data[0] / 255) * 20) /
+					20
+				);
+			}),
+		);
+
+const openLayers = async (page: Page) => {
+	await page.addInitScript(
+		(files) => {
+			(
+				window as typeof window & {
+					__browserStudioFixtureFiles: Record<string, string>;
+				}
+			).__browserStudioFixtureFiles = files;
+		},
+		{
+			'/project/src/Root.tsx': `import {Composition} from 'remotion';
+import {Layers} from './Layers';
+
+export const RemotionRoot = () => (
+	<Composition id="Layers" component={Layers} durationInFrames={100} fps={30} width={1280} height={720} />
+);
+`,
+			'/project/src/Layers.tsx': makeSource(initial),
+		},
+	);
+	await page.goto('/');
+	const studio = page.frameLocator('iframe');
+	await studio.locator('[data-compname="Layers"]').click();
+	await expect(clip(studio, 'Single')).toBeVisible();
+	return studio;
+};
+
+// Native drag and drop in Chromium needs a real press, moves in steps, then a release.
+const pressAndMove = async (
+	page: Page,
+	from: {x: number; y: number},
+	to: {x: number; y: number},
+) => {
+	await page.mouse.move(from.x, from.y);
+	await page.mouse.down();
+	await page.mouse.move(from.x, from.y - 5, {steps: 3});
+	await page.mouse.move(to.x, to.y, {steps: 8});
+	await page.mouse.move(to.x, to.y);
+};
+
+const rowPoint = async (locator: ReturnType<FrameLocator['locator']>) => {
+	const box = await locator.boundingBox();
+	if (!box) throw new Error('Expected a row');
+	return {x: box.x + 40, y: box.y + box.height / 2, top: box.y};
+};
+
+test('effects of one layer are added, reordered and deleted', async ({
+	page,
+}) => {
+	const studio = await openLayers(page);
+	const expectSource = (single: string[]) =>
+		expect.poll(() => readSource(page)).toBe(makeSource({...initial, single}));
+	const expectSingle = (value: number) =>
+		expect.poll(async () => (await readPixels(studio))[0]).toBe(value);
+	const added = [...initial.single, 'contrast({amount: 1.6})'];
+	const indicator = studio.locator('[data-remotion-effect-drop-indicator]');
+
+	await expectSingle(0.75);
+
+	await test.step('e opens the picker, and the picked effect is added with its default', async () => {
+		await clip(studio, 'Single').click();
+		await page.keyboard.press('e');
+		const search = studio.getByRole('textbox', {name: 'Search effects'});
+		await expect(search).toBeFocused();
+		// The timeline reveals the "Effects" row of the layer.
+		await expect(
+			studio.getByRole('button', {
+				name: 'Expand Effects section',
+				exact: true,
+			}),
+		).toBeVisible();
+		await search.fill('contrast');
+		await page.keyboard.press('Enter');
+		await expectSource(added);
+		await expectSingle(0.9);
+	});
+
+	await test.step('the last effect is dragged before the first', async () => {
+		const from = await rowPoint(timelineEffect(studio, 'contrast()'));
+		const to = await rowPoint(timelineEffect(studio, 'brightness()').first());
+		await pressAndMove(page, from, {x: to.x, y: to.top + 3});
+		await expect(indicator).toHaveCount(1);
+		expect((await indicator.boundingBox())?.y).toBe(to.top);
+		expect(await readSource(page)).toBe(
+			makeSource({...initial, single: added}),
+		);
+		await page.mouse.up();
+		await expectSource([added[2], added[0], added[1]]);
+		await expect(indicator).toHaveCount(0);
+		await expectSingle(0.75);
+	});
+
+	await test.step('two selected effects are dragged together', async () => {
+		await inspectorEffect(studio, 'brightness()').click();
+		await inspectorEffect(studio, 'invert()').click({
+			modifiers: ['ControlOrMeta'],
+		});
+		const from = await rowPoint(inspectorEffect(studio, 'brightness()'));
+		const to = await rowPoint(inspectorEffect(studio, 'contrast()'));
+		await pressAndMove(page, from, {x: to.x, y: to.top + 2});
+		await page.mouse.up();
+		await expectSource(added);
+		await expectSingle(0.9);
+	});
+
+	await test.step('the menu deletes two selected effects in one edit', async () => {
+		await timelineEffect(studio, 'brightness()').first().click();
+		await timelineEffect(studio, 'contrast()').click({
+			modifiers: ['ControlOrMeta'],
+		});
+		await timelineEffect(studio, 'contrast()').click({button: 'right'});
+		await studio.getByRole('button', {name: /^Delete 2 effects/}).click();
+		await expectSource(['invert({})']);
+		await expectSingle(1);
+		await page.keyboard.press('ControlOrMeta+z');
+		await expectSource(added);
+		await expectSingle(0.9);
+	});
+
+	await test.step('Backspace deletes the selected effect and selects its neighbor', async () => {
+		await timelineEffect(studio, 'invert()').click();
+		await page.keyboard.press('Backspace');
+		await expectSource([added[0], added[2]]);
+		await page.keyboard.press('Backspace');
+		await expectSource([added[0]]);
+		await expectSingle(0.25);
+		await page.keyboard.press('ControlOrMeta+z');
+		await expectSource([added[0], added[2]]);
+	});
+
+	await test.step('the menu of one effect deletes it and selects its neighbor', async () => {
+		await timelineEffect(studio, 'brightness()').first().click({
+			button: 'right',
+		});
+		await studio
+			.getByRole('button', {name: 'Delete', exact: true})
+			.last()
+			.click();
+		await expectSource([added[2]]);
+		await page.keyboard.press('Backspace');
+		await expectSource([]);
+		await expectSingle(0);
+	});
+
+	await test.step('the canvas menu opens the picker', async () => {
+		await clip(studio, 'Single').click();
+		const box = await studio
+			.locator('.remotion-studio-composition-container canvas')
+			.first()
+			.boundingBox();
+		if (!box) throw new Error('Expected the layer Single on the canvas');
+		await page.mouse.click(box.x + 20, box.y + 20, {button: 'right'});
+		// The inspector has a button with the same name.
+		await studio
+			.getByRole('button', {name: 'Add effect', exact: true})
+			.last()
+			.click();
+		await expect(
+			studio.getByRole('textbox', {name: 'Search effects'}),
+		).toBeVisible();
+	});
+});
+
+test('effects of several layers are deleted and reordered', async ({page}) => {
+	const studio = await openLayers(page);
+	const state = {...initial};
+	const expectSource = () =>
+		expect.poll(() => readSource(page)).toBe(makeSource(state));
+	const expectPixels = (pixels: number[]) =>
+		expect.poll(() => readPixels(studio)).toEqual(pixels);
+
+	const showEffects = async (name: string) => {
+		await clip(studio, name).click();
+		await page.keyboard.press('e');
+		await page.keyboard.press('Escape');
+		await studio
+			.locator('[aria-label="Expand Effects section"]')
+			.first()
+			.click();
+	};
+
+	await expectPixels([0.75, 1, 0.75, 0.25, 0.25]);
+	await showEffects('Parent');
+	await showEffects('Child');
+
+	await test.step('Backspace deletes effects of a parent and its child in one edit', async () => {
+		await timelineEffect(studio, 'brightness()').nth(0).click();
+		await timelineEffect(studio, 'brightness()')
+			.nth(1)
+			.click({
+				modifiers: ['ControlOrMeta'],
+			});
+		await page.keyboard.press('Backspace');
+		state.parent = [];
+		state.child = ['invert({})'];
+		await expectSource();
+		await expectPixels([0.75, 1, 1, 0.25, 0.25]);
+		await page.keyboard.press('ControlOrMeta+z');
+		state.parent = initial.parent;
+		state.child = initial.child;
+		await expectSource();
+		await expectPixels([0.75, 1, 0.75, 0.25, 0.25]);
+	});
+
+	await test.step('an effect that is not selected is reordered in the child while the parent shows its effects', async () => {
+		await clip(studio, 'Child').click();
+		const from = await rowPoint(timelineEffect(studio, 'brightness()').nth(1));
+		const to = await rowPoint(timelineEffect(studio, 'invert()').nth(0));
+		await pressAndMove(page, from, {x: to.x, y: to.top + 3});
+		await page.mouse.up();
+		state.child = [initial.child[1], initial.child[0]];
+		await expectSource();
+		await expectPixels([0.75, 1, 1, 0.25, 0.25]);
+	});
+
+	await test.step('all effects of a layer that is rendered twice are deleted', async () => {
+		await showEffects('Twin');
+		// The first click opens the picker with focus in its search field.
+		const effectsRow = studio.getByText('Effects', {exact: true}).last();
+		await effectsRow.click();
+		const search = studio.getByRole('textbox', {name: 'Search effects'});
+		await expect(search).toBeFocused();
+		await page.waitForTimeout(600);
+		await effectsRow.click();
+		await expect(search).not.toBeFocused();
+		await page.keyboard.press('Backspace');
+		state.twin = [];
+		await expectSource();
+		await expectPixels([0.75, 1, 1, 0, 0]);
+	});
+});
