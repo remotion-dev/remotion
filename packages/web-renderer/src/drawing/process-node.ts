@@ -429,7 +429,8 @@ export const processNode = async ({
 		const insetPaint =
 			clip !== null &&
 			// Scaled URL clips need the mask layer to preserve fractional layout bounds.
-			(typeof clip === 'string' || (scale === 1 && !element.hasChildNodes())) &&
+			(typeof clip === 'string' ||
+				(scale === 1 && totalMatrix.isIdentity && !element.hasChildNodes())) &&
 			!precompositing.needs3DTransformViaWebGL &&
 			!precompositing.needsFilterPrecompositing &&
 			!precompositing.needsMaskImage &&

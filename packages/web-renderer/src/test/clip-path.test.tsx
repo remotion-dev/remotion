@@ -1,4 +1,4 @@
-import {expect, test} from 'vitest';
+import {expect, test, vi} from 'vitest';
 import {page} from 'vitest/browser';
 import {calculateTransforms} from '../drawing/calculate-transforms';
 import {parseClipPath} from '../drawing/clip-path';
@@ -280,4 +280,77 @@ test('unions opposite winding directions before clipping descendants', async () 
 		),
 	};
 	await expectNativePixels({composition, frame: 0, scale: 1});
+});
+
+test('rasterizes URL clips at the CSS scale of the box and its ancestors', async () => {
+	const transform = {transform: 'scale(10)', transformOrigin: '0 0'};
+	const composition = {
+		id: 'scaled-url-clips',
+		width: 400,
+		height: 200,
+		durationInFrames: 1,
+		fps: 30,
+		component: () => (
+			<div style={{width: 400, height: 200, backgroundColor: 'white'}}>
+				<svg width={0} height={0} style={{position: 'absolute'}}>
+					<defs>
+						<clipPath id="scaled-url-path">
+							<path d="M2.3 3.6H18.2V17.1H2.3Z" />
+						</clipPath>
+						<clipPath id="scaled-url-polygon">
+							<polygon points="2.3,3.6 18.2,3.6 18.2,17.1 2.3,17.1" />
+						</clipPath>
+					</defs>
+				</svg>
+				<div
+					style={{
+						position: 'absolute',
+						width: 20,
+						height: 20,
+						backgroundColor: 'blue',
+						clipPath: 'url(#scaled-url-path)',
+						...transform,
+					}}
+				/>
+				<div
+					style={{
+						position: 'absolute',
+						left: 200,
+						width: 20,
+						height: 20,
+						...transform,
+					}}
+				>
+					<div
+						style={{
+							width: 20,
+							height: 20,
+							backgroundColor: 'blue',
+							clipPath: 'url(#scaled-url-polygon)',
+						}}
+					/>
+				</div>
+			</div>
+		),
+	};
+	const draws = vi.spyOn(
+		OffscreenCanvasRenderingContext2D.prototype,
+		'drawImage',
+	);
+	try {
+		await expectNativePixels({composition, frame: 0, scale: 1});
+		const images = draws.mock.calls
+			.map(([source]) => source)
+			.filter(
+				(source): source is HTMLImageElement =>
+					source instanceof HTMLImageElement,
+			);
+		expect(images).toHaveLength(2);
+		for (const image of images) {
+			expect(image.naturalWidth).toBeGreaterThanOrEqual(200);
+			expect(image.naturalHeight).toBeGreaterThanOrEqual(200);
+		}
+	} finally {
+		draws.mockRestore();
+	}
 });
