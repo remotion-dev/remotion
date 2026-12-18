@@ -247,7 +247,7 @@ const svgStripes = (oversized: boolean) => ({
 			>
 				<style>
 					{
-						'foreignObject {display:none !important} svg rect {fill:red} svg svg rect {fill:lime} svg[style*="position:"] {background:lime !important}'
+						'foreignObject {display:none !important} svg rect {fill:red} foreignObject rect {fill:lime} svg svg rect {fill:lime} svg[style*="position:"] {background:lime !important}'
 					}
 				</style>
 				<rect

@@ -61,6 +61,12 @@ export const preserveSvgAttributeSelectors = ({
 		return;
 	// A synthetic viewport must not count as an authored SVG ancestor.
 	const wrapped = authoredGeometry !== null;
+	const hasViewport =
+		wrapped && svg.parentElement?.localName === 'foreignObject';
+	const viewportSelector = hasViewport ? ':root > foreignObject' : null;
+	const scopeExclusion = viewportSelector
+		? ':root, ' + viewportSelector
+		: ':root';
 	const styles = Array.from(svg.querySelectorAll('style'));
 	// Authored selectors may spell an attribute name using CSS escapes.
 	const stylesheetText = styles
@@ -187,7 +193,7 @@ export const preserveSvgAttributeSelectors = ({
 				// The viewport is outside the authored tree, even for a scope
 				// whose root matches all SVGs or a list of selectors.
 				const end = rule.end ? ` to (${rule.end})` : '';
-				return `@scope (:is(${rule.start}):where(:not(:root)))${end} `;
+				return `@scope (:is(${rule.start}):where(:not(${scopeExclusion})))${end} `;
 			}
 
 			if (!(rule instanceof ownerWindow.CSSStyleRule)) return header;
@@ -209,13 +215,23 @@ export const preserveSvgAttributeSelectors = ({
 				// Restrict SVG type selectors without adding specificity. Skip
 				// attribute values, escaped characters and class or ID names.
 				selector = selector.replace(
-					/"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|\\[\s\S]|(:root)(?=\s*>)|(^|[\s>+~,(|])svg(?![\w|-])/g,
-					(match, root: string | undefined, prefix: string | undefined) => {
+					/"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|\\[\s\S]|(:root)(?=\s*>)|(^|[\s>+~,(|])(svg|foreign[Oo]bject)(?![\w|-])/g,
+					(
+						match,
+						root: string | undefined,
+						prefix: string | undefined,
+						selectorType: string | undefined,
+					) => {
 						// A direct child of the synthetic viewport was not a
 						// direct child of the document root. Keep inherited :root
 						// declarations and descendant combinators intact.
 						if (root) return ':root:not(*)';
-						return prefix === undefined ? match : match + ':where(:not(:root))';
+						if (prefix === undefined) return match;
+						if (selectorType !== 'svg')
+							return viewportSelector
+								? prefix + 'foreignObject:where(:not(' + viewportSelector + '))'
+								: match;
+						return match + ':where(:not(:root))';
 					},
 				);
 			}

@@ -794,6 +794,7 @@ export const processNode = async ({
 				layerPixelWidth === drawable.width &&
 				layerPixelHeight === drawable.height &&
 				drawWebKitOpacityFill(userAgent, {
+					preserveOrigin: false,
 					drawable,
 					context,
 					fitted: {

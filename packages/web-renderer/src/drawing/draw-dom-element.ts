@@ -36,12 +36,12 @@ const getReadableImageError = (
 };
 
 export const drawImageThroughReadbackCanvas = ({
-	preserveOrigin = false,
+	preserveOrigin,
 	drawable,
 	fitted,
 	context,
 }: {
-	preserveOrigin?: boolean;
+	preserveOrigin: boolean;
 	drawable: HTMLImageElement | OffscreenCanvas;
 	fitted: ReturnType<typeof fitSvgIntoItsContainer>;
 	context: OffscreenCanvasRenderingContext2D;
@@ -213,6 +213,7 @@ const drawSvg = ({
 	if (
 		readback &&
 		drawImageThroughReadbackCanvas({
+			preserveOrigin: false,
 			drawable,
 			fitted,
 			context: contextToDraw,
