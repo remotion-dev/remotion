@@ -205,13 +205,16 @@ The `clip-path` property is <a style={{color: 'green'}}>partially supported</a>:
 
 ## Backdrop filters
 
-The DOM renderer <a style={{color: 'green'}}>partially supports</a> `backdrop-filter: blur()` in Chromium.
+The DOM renderer <a style={{color: 'green'}}>partially supports</a> `backdrop-filter` in Chromium.
+You can combine one `blur()` with `brightness()`, `contrast()`, `grayscale()`, `hue-rotate()`, `invert()`, `saturate()` and `sepia()`.
+Large blurs with several color operations or without WebGL can differ slightly from native output.
+
 Rectangular panels must fit entirely inside the frame, have whole-pixel edges and use a blur radius of at most 64 output pixels.
 The background can be translucent, but the panel itself must have full opacity.
-Scaling, rotation, masks, clipping, blending and filter chains are unsupported.
+Scaling, rotation, masks, clipping, blending and multiple blurs on the same panel are unsupported.
 
 Rounded panels require an opaque backdrop and a solid or transparent background.
-The DOM renderer supports inset and outer box shadows on these panels. Stacked shadows may differ slightly at the edges.
+The DOM renderer supports inset and outer box shadows if the panel, including its shadows, fits within 4,096 × 4,096 output pixels. Stacked shadows may differ slightly at the edges.
 The DOM renderer supports a uniform solid border in an RGB or RGBA color. Its width must be a whole number of both CSS and output pixels.
 Use the same circular `border-radius` in pixels for all corners. It must resolve to a whole number of output pixels, at most 128 and no more than half the shorter side.
 Rounded edges may differ slightly without WebGPU.

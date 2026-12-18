@@ -77,6 +77,7 @@ export const handle3dTransform = ({
 	}
 
 	const transformed = transformIn3d({
+		adjustment: null,
 		sourceRect,
 		matrix,
 		sourceCanvas: tempCanvas,
