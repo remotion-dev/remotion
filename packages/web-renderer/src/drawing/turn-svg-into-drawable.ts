@@ -1166,6 +1166,13 @@ export const turnSvgIntoDrawable = (
 		imageRoot.setAttribute('height', height);
 		// Carried svg selectors must not paint or transform the viewport.
 		imageRoot.style.setProperty('all', 'initial', 'important');
+		// rem lengths resolve against the new image root, even when the
+		// authored SVG or its descendants have a different font size.
+		imageRoot.style.setProperty(
+			'font-size',
+			getComputedStyle(svg.ownerDocument.documentElement).fontSize,
+			'important',
+		);
 		imageRoot.style.setProperty('width', width, 'important');
 		imageRoot.style.setProperty('height', height, 'important');
 		// Percentages were already resolved against the composition.

@@ -659,7 +659,7 @@ test('gradient group captures blurred descendants', (t) => {
 	const bounds = getPrecomposeRectForFilter({element, filter: 'opacity(0.5)'});
 	expect([bounds.width, bounds.height]).toEqual([160, 160]);
 });
-for (const scenario of ['selector', 'border', 'font']) {
+for (const scenario of ['selector', 'border', 'font', 'rem']) {
 	test(`gradient group preserves ${scenario}`, async () => {
 		const composition = {
 			...repeatingGradients,
@@ -698,7 +698,8 @@ for (const scenario of ['selector', 'border', 'font']) {
 						>
 							<style>{':root {font-size:32px}'}</style>
 							<rect
-								width="2em"
+								width={scenario === 'rem' ? '2rem' : '2em'}
+								fontSize={scenario === 'rem' ? 12 : undefined}
 								height="1em"
 								fill="lime"
 								style={{mixBlendMode: 'multiply'}}
