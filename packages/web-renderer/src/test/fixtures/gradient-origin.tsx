@@ -1,10 +1,11 @@
 import {AbsoluteFill, useCurrentFrame} from 'remotion';
 const Component = () => {
 	const frame = useCurrentFrame();
-	if (frame === 33) {
+	if (frame === 33 || frame === 34) {
+		const angles = frame === 33 ? [60, 60, 15, 240] : [75, 80, 105, 330];
 		return (
 			<AbsoluteFill style={{backgroundColor: 'white'}}>
-				{[60, 60, 15, 240].map((angle, index) => (
+				{angles.map((angle, index) => (
 					<div
 						key={`${angle}-${index % 2}`}
 						style={{
@@ -419,5 +420,5 @@ export const gradientOrigin = {
 	width: 360,
 	height: 240,
 	fps: 30,
-	durationInFrames: 34,
+	durationInFrames: 35,
 } as const;

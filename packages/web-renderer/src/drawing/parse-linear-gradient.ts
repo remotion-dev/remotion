@@ -356,7 +356,7 @@ export const parseLinearGradient = (
 };
 
 export const createCanvasGradient = ({
-	snapTileEndpoints = false,
+	tileEngine = null,
 	ctx,
 	rect,
 	gradientInfo,
@@ -364,7 +364,7 @@ export const createCanvasGradient = ({
 	offsetTop,
 	cssPixelsPerUnit,
 }: {
-	snapTileEndpoints?: boolean;
+	tileEngine?: 'webkit' | 'chromium' | null;
 	ctx: OffscreenCanvasRenderingContext2D;
 	rect: DOMRect;
 	gradientInfo: LinearGradientInfo;
@@ -407,22 +407,26 @@ export const createCanvasGradient = ({
 
 	let halfX = cos * length;
 	let halfY = sin * length;
-	if (snapTileEndpoints && gradientInfo.angle % 90 !== 0) {
+	if (tileEngine && gradientInfo.angle % 90 !== 0) {
 		// Blink and WebKit intersect the gradient line with the
 		// perpendicular through the end corner in single precision. Projecting
 		// in double precision shifts individual color values on scaled tiles.
 		const angle = ((gradientInfo.angle % 360) + 360) % 360;
+		const radiansPerDegree = Math.fround(Math.PI / 180);
 		const slope = Math.fround(
-			Math.tan(Math.fround(((90 - angle) * Math.PI) / 180)),
+			Math.tan(Math.fround((90 - angle) * radiansPerDegree)),
 		);
 		const perpendicular = Math.fround(-1 / slope);
 		const cornerX = cos < 0 ? -halfWidth : halfWidth;
 		const cornerY = sin < 0 ? halfHeight : -halfHeight;
-		const intercept = Math.fround(
-			cornerY - Math.fround(perpendicular * cornerX),
-		);
+		// WebKit rounds the multiply-add once. Blink rounds the product first.
+		const product = (value: number) =>
+			tileEngine === 'webkit'
+				? perpendicular * value
+				: Math.fround(perpendicular * value);
+		const intercept = Math.fround(cornerY - product(cornerX));
 		const x = Math.fround(intercept / Math.fround(slope - perpendicular));
-		const y = Math.fround(Math.fround(perpendicular * x) + intercept);
+		const y = Math.fround(product(x) + intercept);
 		if (Number.isFinite(x) && Number.isFinite(y) && (x !== 0 || y !== 0)) {
 			halfX = x;
 			halfY = -y;

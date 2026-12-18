@@ -681,7 +681,11 @@ export const getBackgroundFill = async ({
 						const left = offsetLeft + x.origin - dx;
 						const top = offsetTop + y.origin - dy;
 						ctx.fillStyle = createCanvasGradient({
-							snapTileEndpoints: chromium || isWebKit(navigator.userAgent),
+							tileEngine: chromium
+								? 'chromium'
+								: isWebKit(navigator.userAgent)
+									? 'webkit'
+									: null,
 							ctx,
 							rect,
 							gradientInfo,

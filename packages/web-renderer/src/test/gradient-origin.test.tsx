@@ -16,7 +16,7 @@ const frames = Array.from(
 const compareGradient = (project: string | undefined, frame: number) =>
 	project === 'chromium' ||
 	(project === 'webkit' &&
-		frame === 33 &&
+		(frame === 33 || frame === 34) &&
 		process.env.REMOTION_TEST_DARWIN_MAJOR === '27');
 
 test.for(frames)(
