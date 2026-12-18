@@ -711,7 +711,7 @@ const contains3dTransform = (element: HTMLElement) => {
 };
 
 export const createLayer = async ({
-	cssFilterSurface = false,
+	cssFilterSurface,
 	element,
 	scale,
 	logLevel,
@@ -724,7 +724,7 @@ export const createLayer = async ({
 	waitForPageResponsiveness,
 	onlyRoot,
 }: {
-	cssFilterSurface?: boolean;
+	cssFilterSurface: boolean;
 	element: HTMLElement | SVGElement;
 	scale: number;
 	logLevel: LogLevel;

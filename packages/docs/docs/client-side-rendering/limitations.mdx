@@ -158,7 +158,9 @@ The `filter` property is <a style={{color: 'green'}}>supported</a> with the foll
 - `url()` can reference a same-document SVG `<filter>` using `feColorMatrix`, `feGaussianBlur`, and `feOffset` with `primitiveUnits="userSpaceOnUse"`. Expanded filter regions, `userSpaceOnUse` and `objectBoundingBox` filter units, and render scaling are supported in Chrome. Color-only filter functions such as `brightness()` can follow the URL effect. External filter documents, inherited filters, other primitives, and percentage primitive subregions are not supported.
 
 :::warning
-Filters are not supported in Safari/WebKit. Use Chrome or Firefox for filter support.
+In Safari and other WebKit browsers without Canvas 2D filter support, the DOM renderer applies CSS filter functions to an image of the element and its children.
+This extra step can slow down exports. Filtered photos and scaled text may differ from the preview.
+The fallback does not support SVG filters referenced with `url()`.
 :::
 
 ## Blending

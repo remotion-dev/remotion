@@ -175,6 +175,7 @@ export const drawBackground = async ({
 			boundingRect.height,
 		);
 		const onlyBackgroundClipText = await createLayer({
+			cssFilterSurface: false,
 			transparent: true,
 			element,
 			cutout: textLayerCutout,
