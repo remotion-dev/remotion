@@ -459,6 +459,18 @@ test('bounds scratch allocations for magnified responsive crops', async (t) => {
 	});
 	const expected = new OffscreenCanvas(64, 64).getContext('2d');
 	if (!expected) throw new Error('Missing 2D context');
+	// Both surfaces are available here. Compare their RGBA bytes directly
+	// to avoid encoding, transferring and decoding two PNGs per draw.
+	const checkPixels = (label: string) => {
+		const {width, height} = context.canvas;
+		const reference = expected.getImageData(0, 0, width, height).data;
+		const actual = context.getImageData(0, 0, width, height).data;
+		const firstDifference = actual.findIndex(
+			(byte, i) => byte !== reference[i],
+		);
+		expect(firstDifference, label).toBe(-1);
+	};
+
 	// The far edges lie outside the filter's reach. A smaller solid box
 	// gives the same visible result without allocating the transformed image.
 	const box = new OffscreenCanvas(128, 128).getContext('2d');
@@ -493,12 +505,7 @@ test('bounds scratch allocations for magnified responsive crops', async (t) => {
 			expected.clearRect(0, 0, 64, 64);
 			expected.filter = filter;
 			expected.drawImage(box.canvas, offscreen ? -130 : 16, 16);
-			const reference = await expected.canvas.convertToBlob();
-			const actual = await context.canvas.convertToBlob();
-			expect(
-				(await compareNativePixels(reference, actual)).mismatchedPixels,
-				filter,
-			).toBe(0);
+			checkPixels(filter + ' at ' + scale + 'x');
 		}
 	}
 
@@ -527,13 +534,6 @@ test('bounds scratch allocations for magnified responsive crops', async (t) => {
 			horizontal ? 5000 : 128,
 			horizontal ? 128 : 5000,
 		);
-		expect(
-			(
-				await compareNativePixels(
-					await expected.canvas.convertToBlob(),
-					await context.canvas.convertToBlob(),
-				)
-			).mismatchedPixels,
-		).toBe(0);
+		checkPixels(horizontal ? 'horizontal seam' : 'vertical seam');
 	}
 });
