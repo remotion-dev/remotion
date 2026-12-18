@@ -66,7 +66,7 @@ export const getProgramSourceEdits = ({
 	);
 	const needsSemicolonBefore = (statement: Statement | undefined) =>
 		statement?.loc &&
-		['(', '[', '+', '-', '/', '`', '<', ';'].includes(
+		['(', '[', '+', '-', '/', '`', '<'].includes(
 			input[recastLocToOffset(input, statement.loc.start)],
 		);
 	for (const [index, statement] of originalBody.entries()) {
@@ -79,9 +79,7 @@ export const getProgramSourceEdits = ({
 		const keepSemicolon =
 			previous?.loc &&
 			needsSemicolonBefore(next) &&
-			(canEndWithExpression(previous) ||
-				(next.type === 'EmptyStatement' &&
-					previous.type === 'ImportDeclaration')) &&
+			canEndWithExpression(previous) &&
 			input[recastLocToOffset(input, previous.loc.end) - 1] !== ';';
 		const end = recastLocToOffset(input, statement.loc.end);
 		const beforeSemicolon =

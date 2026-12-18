@@ -127,6 +127,7 @@ const getIgnoredNodePredicate = (ast: File): IgnoredNodePredicate => {
 		if (parent.type === 'Program' && property === 'body') {
 			return (
 				node.type === 'ImportDeclaration' ||
+				node.type === 'EmptyStatement' ||
 				(node.type === 'ExpressionStatement' &&
 					node.expression.type === 'CallExpression' &&
 					node.expression.callee.type === 'Identifier' &&

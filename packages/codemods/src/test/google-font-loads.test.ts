@@ -263,10 +263,14 @@ loadFont()
 	},
 );
 
-test('switching fonts after a directive keeps the same layer editable', () => {
+test.each([
+	'loadFont()',
+	'type Title = string\nloadFont();',
+	'const title = 1\nexport {title}\nloadFont();',
+])('switching fonts keeps the same layer editable after %s', (load) => {
 	const source = `'use client'
 import {loadFont} from '@remotion/google-fonts/Roboto';
-loadFont()
+${load}
 // Set up the layers
 ;[1, 2].forEach(log)
 export const Video = () => <div style={{fontFamily: 'Roboto'}} />`;
