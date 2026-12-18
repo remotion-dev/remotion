@@ -45,7 +45,8 @@ The `backface-visibility` property is <a style={{color: 'green'}}>supported</a>.
 
 The `background-color` property is <a style={{color: 'green'}}>supported</a>.  
 `background-image` with a linear gradient, a radial gradient or a single raster `url()` (same-origin, `data:` or `blob:`) is <a style={{color: 'green'}}>supported</a>.  
-The DOM composer can paint repeating linear, radial and conic gradients, including layers composed entirely of CSS gradients with `background-attachment: scroll`. Text clipping and mixed URL layers are excluded. Sampling may differ at tile boundaries.<br />
+The DOM renderer also supports stacks of linear gradients, raster URLs and `none` with normal blending. Each layer uses its own position, size, repeat, origin and clip. Scaled photos, translucent gradients and rounded edges can still differ from native browser output.<br />
+For layers composed entirely of CSS gradients with `background-attachment: scroll`, the DOM renderer can also paint repeating linear, radial and conic gradients. Text clipping is excluded. Sampling may differ at tile boundaries.<br />
 The `background-size` and `background-position` properties are <a style={{color: 'green'}}>supported</a>.
 
 `image-rendering: pixelated` is <a style={{color: 'green'}}>supported</a> for raster URL backgrounds, including CSS scaling. Backgrounds requiring opacity or filter compositing can still differ from native output.

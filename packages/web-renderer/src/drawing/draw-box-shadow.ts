@@ -86,7 +86,7 @@ export const drawBorderRadius = ({
 			(!ctx.filter || ctx.filter === 'none' || ctx.filter === 'opacity(1)');
 		const spread = shadow.spreadRadius;
 		if (shadow.inset) {
-			const paddingRect = getPaddingBox(rect, computedStyle);
+			const paddingRect = getPaddingBox(rect, computedStyle, 1);
 			if (paddingRect.width <= 0 || paddingRect.height <= 0) continue;
 			const innerWidth = paddingRect.width - 2 * spread;
 			const innerHeight = paddingRect.height - 2 * spread;

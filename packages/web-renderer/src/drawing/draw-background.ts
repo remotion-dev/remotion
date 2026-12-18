@@ -65,6 +65,12 @@ export const drawBackground = async ({
 	offsetTop: number;
 	scale: number;
 }) => {
+	// Padding and borders use unzoomed CSS units. Avoid reading layout
+	// for plain border-box colors with no background image.
+	const zoom =
+		backgroundClip === 'border-box' && backgroundImage === 'none'
+			? 1
+			: (element.currentCSSZoom ?? 1);
 	let contextToDraw = context;
 	const radialText =
 		backgroundClip === 'text' &&
@@ -154,6 +160,7 @@ export const drawBackground = async ({
 		paintBox,
 		computedStyle,
 		backgroundClip,
+		zoom,
 	);
 
 	if (boundingRect.width <= 0 || boundingRect.height <= 0) {
@@ -252,6 +259,7 @@ export const drawBackground = async ({
 		backgroundImage.startsWith('linear-gradient(')
 			? layer.backgroundOrigin.split(',')[0].trim()
 			: layer.backgroundOrigin,
+		zoom,
 	);
 	if (
 		backgroundImage.startsWith('radial-gradient(') &&
@@ -311,6 +319,22 @@ export const drawBackground = async ({
 			parseUrlFunction(backgroundImage) !== null
 		) {
 			target.imageSmoothingEnabled = false;
+		}
+
+		if ('bands' in fill) {
+			const priorFill = target.fillStyle;
+			for (const band of fill.bands) {
+				target.fillStyle = band.color;
+				target.fillRect(
+					band.rect.left - originX,
+					band.rect.top - originY,
+					band.rect.width,
+					band.rect.height,
+				);
+			}
+
+			target.fillStyle = priorFill;
+			return;
 		}
 
 		if ('image' in fill) {
@@ -389,6 +413,7 @@ export const drawBackground = async ({
 		backgroundContext.fillStyle = backgroundColor;
 		backgroundContext.fillRect(0, 0, boundingRect.width, boundingRect.height);
 		const groupFill = await getBackgroundFill({
+			pixelated: computedStyle.imageRendering === 'pixelated',
 			backgroundImage,
 			backgroundRepeat: layer.backgroundRepeat,
 			internalState,
@@ -448,6 +473,7 @@ export const drawBackground = async ({
 	}
 
 	const backgroundFill = await getBackgroundFill({
+		pixelated: computedStyle.imageRendering === 'pixelated',
 		backgroundImage,
 		backgroundRepeat: layer.backgroundRepeat,
 		internalState,
