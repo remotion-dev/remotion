@@ -3,7 +3,10 @@ import type {
 	SequenceNodePathInfo,
 	EditorLayer,
 } from '../../helpers/get-timeline-sequence-sort-key';
-import {projectEffectSequence} from '../../helpers/optimistic-effect-projection';
+import {
+	getProjectedEffectPropStatuses,
+	projectEffectSequence,
+} from '../../helpers/optimistic-effect-projection';
 import {getSourceMutationRevision} from '../../helpers/source-mutation-queue';
 import type {ConfirmationDialogFunction} from '../ConfirmationDialog-types';
 import {deleteNodes} from '../delete-nodes-api';
@@ -274,10 +277,17 @@ export const deleteSelectedTimelineItems = ({
 						{
 							nodePath: source,
 							effects: sequence.effects,
-							effectIndices:
-								selection.type === 'sequence-effect'
-									? [selection.i]
-									: sequence.effects.map((_, index) => index),
+							effectIndices: (selection.type === 'sequence-effect'
+								? [selection.i]
+								: sequence.effects.map((_, index) => index)
+							).filter(
+								(effectIndex) =>
+									getProjectedEffectPropStatuses({
+										propStatuses,
+										nodePath: source,
+										effectIndex,
+									}).type === 'can-update-effect',
+							),
 						},
 					];
 				});
