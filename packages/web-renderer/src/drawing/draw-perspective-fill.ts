@@ -205,9 +205,9 @@ export const drawPerspectiveFill = async ({
 		context.save();
 		try {
 			context.resetTransform();
+			if (opacity < 1) context.globalAlpha *= Math.floor(opacity * 255) / 255;
 			if (software && in3DGroup)
 				return drawSoftwareGroup(context, path, corners, color);
-			if (!software) context.globalAlpha *= Math.floor(opacity * 255) / 255;
 			context.fillStyle = color;
 			context.fill(path);
 		} finally {

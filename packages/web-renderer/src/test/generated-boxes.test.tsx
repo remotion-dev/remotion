@@ -171,3 +171,37 @@ test('projects generated faces at the depth of their visible surface', async () 
 		).toBe(0);
 	}
 });
+
+test('applies wrapper opacity once to a projected generated face', async (t) => {
+	if (t.task.file.projectName !== 'chromium') {
+		t.skip();
+		return;
+	}
+
+	const frames = [103, 106, 107];
+	const results = await renderFramesOnWeb({
+		composition: generatedBoxes,
+		frames,
+		licenseKey: 'free-license',
+		inputProps: {},
+		allowHtmlInCanvas: false,
+	});
+	const ctx = new OffscreenCanvas(1, 1).getContext('2d')!;
+	for (const [i, channel] of [128, 192, 64].entries()) {
+		// The center of the rotated blue face stays at (200, 132) over white.
+		// Its wrapper sets 50%, 25% and 75% opacity on successive samples.
+		const image = await createImageBitmap(
+			await results[i].blob({format: 'png'}),
+		);
+		try {
+			ctx.clearRect(0, 0, 1, 1);
+			ctx.drawImage(image, -200, -132);
+			expect(
+				Array.from(ctx.getImageData(0, 0, 1, 1).data),
+				`frame ${frames[i]}`,
+			).toEqual([channel, channel, 255, 255]);
+		} finally {
+			image.close();
+		}
+	}
+});
