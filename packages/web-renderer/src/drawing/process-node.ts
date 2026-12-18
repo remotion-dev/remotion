@@ -43,6 +43,7 @@ import {
 import {hasTranslatedBounds} from './has-translated-bounds';
 import {getInsetPaint} from './inset-paint';
 import {hasPreserve3dParent, preserves3d} from './isolation';
+import {getLinearLayers} from './linear-layers';
 import {
 	drawWebKitOpacityFill,
 	drawOpacityGroup,
@@ -534,19 +535,26 @@ export const processNode = async ({
 		)
 			return {type: 'skip-children'};
 
+		const filter = precompositing.needsFilterPrecompositing;
+		const filteredGradients =
+			filter &&
+			!filter.includes('url(') &&
+			getLinearLayers(computedStyle) !== null;
 		const fullLayer = getPrecomposedLayerGeometry({
 			dimensions,
 			precomposeRect,
 			totalMatrix,
 			parentRect,
 			scale,
+			preserveGradientDensity: Boolean(filteredGradients),
 			is3DPrecomposition,
 		});
 
+		// A distant child can make a stacked gradient group exceed the
+		// browser's canvas limit. SVG filter graphs need their full input.
 		const clipToParent =
-			opacity < 1 &&
+			(filter ? filteredGradients : opacity < 1) &&
 			!is3DPrecomposition &&
-			!precompositing.needsFilterPrecompositing &&
 			!precompositing.needsMaskImage &&
 			!precompositing.needsSvgClip &&
 			(visibleRect.left < parentRect.left ||
@@ -556,6 +564,7 @@ export const processNode = async ({
 		const layer = clipToParent
 			? getVisibleLayerGeometry({
 					layer: fullLayer,
+					filter,
 					totalMatrix,
 					// The last device pixel can extend past the CSS cutout at a fractional scale.
 					parentRect: new DOMRect(
@@ -651,6 +660,7 @@ export const processNode = async ({
 			tempContext.globalAlpha = 1;
 			tempContext.globalCompositeOperation = 'copy';
 			applyFilterToDrawOperation({
+				computedStyle,
 				context: tempContext,
 				filter: scaleFilterLengths(
 					precompositing.needsFilterPrecompositing,
@@ -856,6 +866,7 @@ export const processNode = async ({
 			: null,
 		totalMatrix,
 		hasCssTransform: transforms.hasCssTransform,
+		snapGradientBox: (box) => transforms.snapGradientBox(box, parentRect),
 		parentRect,
 		logLevel,
 		element,

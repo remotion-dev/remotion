@@ -10,6 +10,7 @@ import {
 	hasTransformCssValue,
 } from './has-transform';
 import {preserves3d} from './isolation';
+import {getLinearLayers} from './linear-layers';
 import {makeDOMMatrix} from './make-dom-matrix';
 import {
 	getMaskImageValue,
@@ -93,6 +94,7 @@ type Transform = {
 
 type TransformStyle = Pick<
 	CSSStyleDeclaration,
+	| 'position'
 	| 'display'
 	| 'filter'
 	| 'offsetPath'
@@ -212,6 +214,7 @@ const snapshotTransformStyle = (
 ): TransformStyle => {
 	return {
 		hasTransitions,
+		position: computedStyle.position,
 		display: computedStyle.display,
 		filter: computedStyle.filter,
 		offsetPath: computedStyle.offsetPath,
@@ -748,6 +751,10 @@ export const calculateTransforms = ({
 				isolated ||
 				svgClip !== null ||
 				computedStyle.filter.includes('url(') ||
+				// Apply the filter once to the whole stack, even on a leaf element.
+				(computedStyle.filter !== 'none' &&
+					computedStyle.filter !== 'opacity(1)' &&
+					getLinearLayers(computedStyle) !== null) ||
 				// Clip the children before filtering so the blur halo can extend
 				// beyond the overflow edge.
 				(computedStyle.filter.includes('blur(') &&
@@ -1150,6 +1157,94 @@ export const calculateTransforms = ({
 				: {matrix: totalMatrix, dimensions},
 		totalMatrix,
 		hasCssTransform,
+		// Individual translations are still present in the measured bounds.
+		// Snap only the layout edges and preserve the fractional paint offset.
+		snapGradientBox: (box: DOMRect, capture: DOMRect) => {
+			// Snap in layout space even when the layer starts between CSS pixels.
+			let x = -capture.left;
+			let y = -capture.top;
+			for (const {
+				translate,
+				boundingClientRect,
+				insets,
+				element: node,
+			} of transforms) {
+				if (!translate || !boundingClientRect) continue;
+
+				const zoom = node.currentCSSZoom ?? 1;
+				const [tx, ty] = splitAtTopLevel(translate, ' ');
+				const width =
+					boundingClientRect.width / zoom -
+					(insets ? insets.left + insets.right : 0);
+				const height =
+					boundingClientRect.height / zoom -
+					(insets ? insets.top + insets.bottom : 0);
+				x +=
+					zoom *
+					resolveLengthPercentage({
+						value: tx,
+						percentageBasis: Math.max(0, width),
+					});
+				if (ty)
+					y +=
+						zoom *
+						resolveLengthPercentage({
+							value: ty,
+							percentageBasis: Math.max(0, height),
+						});
+			}
+
+			// The measured box includes scroll offsets up to the layer root.
+			// Restore the layout origin before rounding either edge.
+			// Positioned descendants skip scroll containers between them and
+			// their containing block. A viewport-fixed element has no offsetParent.
+			let stickyX = false;
+			let stickyY = false;
+			let keepX = false;
+			let keepY = false;
+			let child: Element = element;
+			while (child !== rootElement) {
+				const position = transformStyleCache.get(child)?.position;
+				if (position === 'sticky') {
+					const style = getComputedStyle(child);
+					stickyX ||= style.left !== 'auto' || style.right !== 'auto';
+					stickyY ||= style.top !== 'auto' || style.bottom !== 'auto';
+				}
+
+				const node: Element | null =
+					child instanceof HTMLElement &&
+					(position === 'fixed' || position === 'absolute')
+						? child.offsetParent
+						: child.parentElement;
+				if (
+					!node ||
+					(node !== child.parentElement && !rootElement.contains(node))
+				)
+					break;
+				child = node;
+				const {scrollLeft, scrollTop} = node;
+				if (scrollLeft || scrollTop) {
+					const zoom = node.currentCSSZoom ?? 1;
+					const dx = Math.fround(scrollLeft * zoom);
+					const dy = Math.fround(scrollTop * zoom);
+					keepX ||= stickyX && !Number.isInteger(dx);
+					keepY ||= stickyY && !Number.isInteger(dy);
+					x -= dx;
+					y -= dy;
+				}
+			}
+
+			// Sticky constraints can absorb part or all of a fractional scroll.
+			// Keep the measured axis when the layout offset cannot be recovered.
+			const left = snapTextOffset(box.left - x);
+			const top = snapTextOffset(box.top - y);
+			return new DOMRect(
+				keepX ? box.left : left + x,
+				keepY ? box.top : top + y,
+				keepX ? box.width : snapTextOffset(box.right - x) - left,
+				keepY ? box.height : snapTextOffset(box.bottom - y) - top,
+			);
+		},
 		[Symbol.dispose]: () => {
 			for (const reset of toReset) {
 				reset();
