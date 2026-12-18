@@ -277,18 +277,18 @@ export const isBackdropColorFilter = (filter: string) =>
 
 // Canvas implements component transfers with an 8-bit lookup table.
 // Chromium's backdrop compositor applies these as sRGB color matrices.
-const makeColorFilter = (ownerDocument: Document, value: string) => {
+export const makeColorFilter = (ownerDocument: Document, value: string) => {
 	const ns = 'http://www.w3.org/2000/svg';
 	const svg = ownerDocument.createElementNS(ns, 'svg');
 	svg.setAttribute('width', '0');
 	svg.setAttribute('height', '0');
 	svg.style.position = 'absolute';
 	const filter = value.replace(
-		/(brightness|invert|contrast)\(([^)]+)\)/g,
+		/(brightness|invert|contrast|opacity)\(([^)]+)\)/g,
 		(_, name: string, amount: string) => {
 			const n =
 				name === 'invert' ? Math.min(Number(amount), 1) : Number(amount);
-			const gain = name === 'invert' ? 1 - 2 * n : n;
+			const gain = name === 'opacity' ? 1 : name === 'invert' ? 1 - 2 * n : n;
 			const bias = name === 'brightness' ? 0 : (1 - gain) / 2;
 			const node = ownerDocument.createElementNS(ns, 'filter');
 			do {
@@ -303,7 +303,7 @@ const makeColorFilter = (ownerDocument: Document, value: string) => {
 					`${gain} 0 0 0 ${bias}`,
 					`0 ${gain} 0 0 ${bias}`,
 					`0 0 ${gain} 0 ${bias}`,
-					'0 0 0 1 0',
+					`0 0 0 ${name === 'opacity' ? Math.min(1, n) : 1} 0`,
 				].join(' '),
 			);
 			node.append(matrix);

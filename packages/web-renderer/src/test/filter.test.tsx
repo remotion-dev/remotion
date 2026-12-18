@@ -197,19 +197,91 @@ test('paints SVG shadows outside the source at export scale', async (t) => {
 		});
 });
 
+test('keeps color operations in order around an SVG shadow', async () => {
+	const filters = [
+		'invert(1)',
+		'opacity(0.5)',
+		'brightness(0.8)',
+		'grayscale(1)',
+	];
+	const composition = {
+		id: 'shadow-color-order',
+		width: 480,
+		height: 240,
+		fps: 30,
+		durationInFrames: 1,
+		component: () => (
+			<div
+				style={{
+					position: 'relative',
+					width: 480,
+					height: 240,
+					backgroundColor: 'white',
+				}}
+			>
+				<svg width={0} height={0} style={{position: 'absolute'}}>
+					<defs>
+						<filter
+							id="ordered-shadow"
+							x="-40%"
+							y="-40%"
+							width="180%"
+							height="180%"
+							colorInterpolationFilters="sRGB"
+						>
+							<feDropShadow
+								dx={12}
+								dy={8}
+								stdDeviation={0}
+								floodColor="blue"
+								floodOpacity={0.5}
+							/>
+						</filter>
+					</defs>
+				</svg>
+				{filters.map((effect, row) =>
+					[
+						effect + ' url(#ordered-shadow)',
+						'url(#ordered-shadow) ' + effect,
+						effect + ' url(#ordered-shadow) invert(1)',
+					].map((effectList, column) => (
+						<div
+							key={effectList}
+							style={{
+								position: 'absolute',
+								left: column * 160 + 20,
+								top: row * 60 + 6,
+								width: 112,
+								height: 40,
+								backgroundColor: '#e35a12',
+								filter: effectList,
+							}}
+						/>
+					)),
+				)}
+			</div>
+		),
+	};
+	await expectNativePixels({composition, frame: 0, scale: 1});
+	expect(document.querySelector('[id^="remotion-backdrop-color-"]')).toBeNull();
+});
+
 test('scales SVG shadow offsets, blur radii and primitive bounds without editing the source', () => {
 	const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
 	svg.innerHTML =
 		'<filter id="scaled-shadow" filterUnits="userSpaceOnUse" x="-10" y="-20" width="100" height="90"><feDropShadow dx="-3" dy="7" stdDeviation="2 4" x="-6" y="-8" width="80" height="60"/></filter>';
 	document.body.append(svg);
 	try {
-		const read = () =>
+		const read = (filterList = 'url(#scaled-shadow)') =>
 			getSvgFilterGeometry({
-				filter: 'url(#scaled-shadow)',
+				filter: filterList,
 				ownerDocument: document,
 				width: 80,
 				height: 50,
 			});
+		expect(read('blur(2px) url(#scaled-shadow)')).toBeNull();
+		expect(read('url(#scaled-shadow) drop-shadow(2px 2px red)')).toBeNull();
+		expect(read('url(#scaled-shadow) url(#scaled-shadow)')).toBeNull();
 		const source = svg.querySelector('feDropShadow')!;
 		const original = source.outerHTML;
 		using _layer = rebaseSvgFilter({

@@ -1,3 +1,5 @@
+import {splitAtTopLevel} from './background-image-rect';
+
 // Reject primitives with unmapped coordinate systems and animated subtrees.
 const supportsRebasing = (
 	primitive: Element,
@@ -41,10 +43,25 @@ export const getSvgFilterGeometry = ({
 	width: number;
 	height: number;
 }) => {
-	const match =
-		/^url\(["']?([^"')]+)["']?\)((?:\s+(?:brightness|contrast|grayscale|hue-rotate|invert|opacity|saturate|sepia)\([^()]*\))*)$/.exec(
-			filter,
-		);
+	// Only color operations preserve the filter region on both sides of the
+	// reference. Keep them in order so a leading filter sees the source alone.
+	if (!filter.includes('url(')) return null;
+	const operations = splitAtTopLevel(filter, ' ');
+	const index = operations.findIndex((operation) =>
+		operation.startsWith('url('),
+	);
+	if (
+		index === -1 ||
+		operations.some(
+			(operation, i) =>
+				i !== index &&
+				!/^(?:brightness|contrast|grayscale|hue-rotate|invert|opacity|saturate|sepia)\([^()]*\)$/.test(
+					operation,
+				),
+		)
+	)
+		return null;
+	const match = /^url\(["']?([^"')]+)["']?\)$/.exec(operations[index]);
 	if (!match) return null;
 	let url: URL;
 	try {
@@ -93,7 +110,7 @@ export const getSvgFilterGeometry = ({
 		length(element.height, height),
 	);
 	if (rect.width <= 0 || rect.height <= 0) return null;
-	return {element, primitives, rect, colorFilters: match[2]};
+	return {element, primitives, rect, operations, index};
 };
 
 // WebKit treats untransformed filter coordinates as page coordinates.
@@ -199,7 +216,9 @@ export const rebaseSvgFilter = ({
 	if (!detached) ownerDocument.body.append(svg);
 	return {
 		clone,
-		filter: `url(#${id})${geometry.colorFilters}`,
+		filter: geometry.operations
+			.map((operation, i) => (i === geometry.index ? `url(#${id})` : operation))
+			.join(' '),
 		left,
 		top,
 		width,
