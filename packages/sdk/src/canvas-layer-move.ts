@@ -51,11 +51,11 @@ type CanvasLayerMoveStart = {
 				readonly type: 'static';
 				readonly value: unknown;
 				readonly defaultValue: string | null;
-				readonly percentageBasis?: {
+				readonly percentageBasis: {
 					readonly x: number | null;
 					readonly y: number | null;
 					readonly start: string;
-				};
+				} | null;
 		  }
 		| {
 				readonly type: 'keyframed';
@@ -90,8 +90,7 @@ export const getCanvasLayerMove = ({
 		EditorLayer,
 		'nodePathInfo' | 'keyframeDisplayOffset' | 'keyframePlaybackRate'
 	> & {
-		readonly sequence: Pick<TSequence, 'controls'> &
-			Partial<Pick<TSequence, 'refForOutline'>>;
+		readonly sequence: Pick<TSequence, 'controls' | 'refForOutline'>;
 	})[];
 	/** The frame of the composition at which the layers are moved. */
 	readonly frame: number;
@@ -248,7 +247,7 @@ export const getCanvasLayerMove = ({
 					? {type: 'keyframed', status: propStatus, frame: sourceFrame}
 					: {
 							type: 'static',
-							...(percentageBasis ? {percentageBasis} : {}),
+							percentageBasis,
 							value:
 								propStatus === null
 									? runtimeValues[editorTranslateFieldKey]
