@@ -1,3 +1,4 @@
+import {Img} from 'remotion';
 import {expect, test, vi} from 'vitest';
 import {getBiggestBoundingClientRect} from '../get-biggest-bounding-client-rect';
 import {renderFramesOnWeb} from '../index';
@@ -373,6 +374,60 @@ test.for(['fractional origin', 'scaleX', 'scaleY'] as const)(
 
 		const reference = await render(false);
 		const actual = await render(true);
+		expect(
+			(await compareNativePixels(reference, actual)).mismatchedPixels,
+		).toBe(0);
+	},
+);
+
+test.for(['canvas', 'img'])(
+	'filters the gradient and opaque %s together',
+	async (kind) => {
+		const source = document.createElement('canvas');
+		source.width = 48;
+		source.height = 48;
+		const ctx = source.getContext('2d')!;
+		ctx.fillStyle = 'blue';
+		ctx.fillRect(0, 0, 48, 48);
+		const src = source.toDataURL();
+		const style = {
+			display: 'block',
+			backgroundImage: 'conic-gradient(red, yellow)',
+			filter: 'opacity(0.4)',
+		};
+		const composition = {
+			...gradientOrigin,
+			width: 48,
+			height: 48,
+			component: () => (
+				<div style={{background: 'black'}}>
+					{kind === 'canvas' ? (
+						<canvas
+							ref={(el) => {
+								el?.getContext('2d')?.drawImage(source, 0, 0);
+							}}
+							style={style}
+							width={48}
+							height={48}
+						/>
+					) : (
+						<Img style={style} src={src} />
+					)}
+				</div>
+			),
+		};
+
+		const reference = await captureNativeReference(composition, 0, {
+			omitBackground: false,
+		});
+		const [result] = await renderFramesOnWeb({
+			composition,
+			frames: [0],
+			licenseKey: 'free-license',
+			inputProps: {},
+			allowHtmlInCanvas: false,
+		});
+		const actual = await result.blob({format: 'png'});
 		expect(
 			(await compareNativePixels(reference, actual)).mismatchedPixels,
 		).toBe(0);

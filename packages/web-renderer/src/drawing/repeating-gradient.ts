@@ -25,7 +25,9 @@ export const paintingGradientGroup = new WeakSet<Element>();
 export const needsGradientGroup = (element: Node, style: CSSStyleDeclaration) =>
 	(element instanceof SVGSVGElement ||
 		(element instanceof HTMLElement &&
-			(element.hasChildNodes() ||
+			(element instanceof HTMLImageElement ||
+				element instanceof HTMLCanvasElement ||
+				element.hasChildNodes() ||
 				style.borderWidth !== '0px' ||
 				style.boxShadow !== 'none' ||
 				style.outlineStyle !== 'none'))) &&
