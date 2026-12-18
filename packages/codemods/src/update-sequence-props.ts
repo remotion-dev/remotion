@@ -1076,10 +1076,12 @@ const getProgramStatementSourceEdits = ({
 
 		const end = recastLocToOffset(input, statement.loc.end);
 		const separator =
-			statement.type === 'ImportDeclaration' ? endOfLine : endOfLine.repeat(2);
+			statement.type === 'ImportDeclaration'
+				? /^[ \t]*(?:\r?\n)?/
+				: /^[ \t]*(?:\r?\n){0,2}/;
 		edits.push({
 			start: recastLocToOffset(input, statement.loc.start),
-			end: input.startsWith(separator, end) ? end + separator.length : end,
+			end: end + (input.slice(end).match(separator)?.[0].length ?? 0),
 			replacement: '',
 		});
 	}
@@ -1106,10 +1108,6 @@ const getProgramStatementSourceEdits = ({
 		const nextOriginal = ast.program.body
 			.slice(index + 1)
 			.find((candidate) => originalStatements.has(candidate) && candidate.loc);
-		const previousOriginal = ast.program.body
-			.slice(0, index - inserted.length + 1)
-			.reverse()
-			.find((candidate) => originalStatements.has(candidate) && candidate.loc);
 		const printed = inserted
 			.map((candidate) =>
 				printNodeWithSourceStyle({
@@ -1121,7 +1119,8 @@ const getProgramStatementSourceEdits = ({
 			)
 			.join(`${endOfLine}${endOfLine}`);
 		if (nextOriginal?.loc) {
-			const previousLine = previousOriginal?.loc?.end.line;
+			const previousLine =
+				originalBody[originalBody.indexOf(nextOriginal) - 1]?.loc?.end.line;
 			const leadingComment = nextOriginal.leadingComments?.find(
 				(comment) =>
 					previousLine !== undefined &&
@@ -1140,6 +1139,10 @@ const getProgramStatementSourceEdits = ({
 			continue;
 		}
 
+		const previousOriginal = ast.program.body
+			.slice(0, index - inserted.length + 1)
+			.reverse()
+			.find((candidate) => originalStatements.has(candidate) && candidate.loc);
 		const offset = previousOriginal?.loc
 			? recastLocToOffset(input, previousOriginal.loc.end)
 			: input.length;

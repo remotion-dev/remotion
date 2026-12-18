@@ -140,8 +140,9 @@ loadRoboto('normal', {
 
 The project gets `@remotion/google-fonts` like its other [dependencies](/docs/sdk/dependencies), without an installation step.
 
-When the font family changes, the codemod checks the current file for unused Google Fonts. It can remove standalone [`loadFont()`](/docs/google-fonts/load-font) calls with literal arguments or no arguments, including calls written by hand, along with imports they leave unused.
-It keeps all weights and styles of a family used anywhere in the file, including in fallback lists. If it cannot determine a font family statically, it skips cleanup.
+When the font family changes, the codemod checks the current file for unused Google Fonts. It can remove standalone [`loadFont()`](/docs/google-fonts/load-font) calls at the top level with literal arguments or no arguments, including calls written by hand, along with imports they leave unused.
+
+It keeps all weights and styles of a family used in the file, including in fallback lists. A mention of a family in a string or JSX text can also keep its loading call. If the codemod cannot determine a font family statically, it skips cleanup.
 
 The codemod does not check other files. To load a font for several files, put the call in a shared module.
 

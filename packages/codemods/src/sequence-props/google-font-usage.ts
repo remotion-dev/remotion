@@ -1,7 +1,7 @@
-import type {File, Node} from '@babel/types';
-import type {NodePath} from 'ast-types';
+import type {File, ImportDeclaration, Node} from '@babel/types';
+import type {NodePath, namedTypes} from 'ast-types';
 import * as recast from 'recast';
-import {collectReferencedNames} from '../unused-imports';
+import {isReferenced} from '../is-referenced';
 import {getImportedName} from './imports';
 
 const prefix = '@remotion/google-fonts/';
@@ -12,6 +12,38 @@ const normalizeFamily = (family: string) =>
 		.toLowerCase()
 		.replace(/[^a-z0-9]/g, '')
 		.replace(/\d/g, (digit) => digits[Number(digit)]);
+
+const getBinding = (path: NodePath): NodePath | null => {
+	const {name} = path.node;
+	const bindings = path.scope.lookup(name)?.getBindings()[name];
+	if (bindings?.length !== 1) return null;
+	let binding = bindings[0];
+	while (
+		binding.parent.node.type === 'ObjectProperty' ||
+		recast.types.namedTypes.Pattern.check(binding.parent.node)
+	)
+		binding = binding.parent;
+	const declaration = binding.parent;
+	if (declaration.node.type === 'ImportSpecifier') return declaration;
+	if (
+		recast.types.namedTypes.Function.check(declaration.node) &&
+		declaration.node.params.includes(binding.node)
+	)
+		return declaration;
+	if (
+		declaration.node.type !== 'VariableDeclarator' ||
+		declaration.node.id !== bindings[0].node
+	)
+		return null;
+
+	const owner = declaration.parent.parent.node;
+	if (owner.type === 'Program' || owner.type === 'ExportNamedDeclaration')
+		return declaration;
+	if (owner.type !== 'BlockStatement') return null;
+	let {parent} = path;
+	while (parent && parent.node !== owner) parent = parent.parent;
+	return parent ? declaration : null;
+};
 
 const resolveConstant = (path: NodePath): NodePath | null => {
 	const seen = new Set<Node>();
@@ -28,13 +60,10 @@ const resolveConstant = (path: NodePath): NodePath | null => {
 		}
 
 		if (node.type !== 'Identifier') return path;
-		const bindings = path.scope.lookup(node.name)?.getBindings()[node.name];
-		if (bindings?.length !== 1) return null;
-		const declaration = bindings[0].parent;
+		const declaration = getBinding(path);
 		if (declaration?.node.type === 'ImportSpecifier') return declaration;
 		if (
 			declaration?.node.type !== 'VariableDeclarator' ||
-			declaration.node.id !== bindings[0].node ||
 			declaration.parent?.node.kind !== 'const'
 		)
 			return null;
@@ -60,7 +89,6 @@ const getFamilyValue = (path: NodePath, seen: Set<Node>): string | null => {
 			value += part + (suffix.cooked ?? suffix.raw);
 		}
 
-		seen.delete(node);
 		return value;
 	}
 
@@ -80,35 +108,68 @@ const getFamilyValue = (path: NodePath, seen: Set<Node>): string | null => {
 	return null;
 };
 
-const getUsedFamilies = (ast: File) => {
+const getPropertyName = (
+	node: namedTypes.MemberExpression | namedTypes.ObjectProperty,
+) => {
+	const key = node.type === 'ObjectProperty' ? node.key : node.property;
+	if (key.type === 'Identifier' && !node.computed) return key.name;
+	return key.type === 'StringLiteral' ? key.value : null;
+};
+
+const cssFontDeclaration = /\bfont(?:-family)?\s*:/i;
+
+const getUsedFamilies = (ast: File, candidates: string[]) => {
 	const used = new Set<string>();
 	let dynamic = false;
+	const addText = (value: string) => {
+		const text = normalizeFamily(value);
+		for (const family of candidates) {
+			if (text.includes(family)) used.add(family);
+		}
+	};
+
 	const add = (name: string | null, path: NodePath) => {
 		if (name === 'font') dynamic = true;
-		if (name !== 'fontFamily' && name !== 'font-family') return;
+		if (name !== 'fontFamily' && name !== 'font-family') return false;
 		const value = getFamilyValue(path, new Set());
-		if (value === null || /[()\\]/.test(value)) {
+		if (value === null || /[()\\]/.test(value) || value.includes('/*')) {
 			dynamic = true;
-			return;
+			return true;
 		}
 
 		for (const family of value.split(',')) {
 			used.add(normalizeFamily(family));
 		}
+
+		return true;
 	};
 
 	recast.types.visit(ast, {
+		visitImportDeclaration(path) {
+			const {source, specifiers} = path.node as ImportDeclaration;
+			if (
+				source.value.startsWith(prefix) &&
+				specifiers.some(
+					(specifier) =>
+						specifier.type === 'ImportSpecifier' &&
+						getImportedName(specifier) === 'fontFamily',
+				)
+			) {
+				used.add(normalizeFamily(source.value.slice(prefix.length)));
+			}
+
+			return false;
+		},
+		visitMemberExpression(path) {
+			if (getPropertyName(path.node) === 'fontFamily') dynamic = true;
+			return this.traverse(path);
+		},
 		visitObjectProperty(path) {
-			if (path.parent.node.type !== 'ObjectExpression')
-				return this.traverse(path);
-			const {key, computed} = path.node;
-			const name =
-				key.type === 'Identifier' && !computed
-					? key.name
-					: key.type === 'StringLiteral'
-						? key.value
-						: null;
-			add(name, path.get('value'));
+			if (
+				path.parent.node.type === 'ObjectExpression' &&
+				add(getPropertyName(path.node), path.get('value'))
+			)
+				return false;
 			return this.traverse(path);
 		},
 		visitJSXAttribute(path) {
@@ -118,7 +179,7 @@ const getUsedFamilies = (ast: File) => {
 				value.type === 'JSXExpressionContainer'
 					? path.get('value', 'expression')
 					: path.get('value');
-			add(name.name, prop);
+			if (add(name.name, prop)) return false;
 			if (name.name === 'style') {
 				const style = resolveConstant(prop)?.node as Node | undefined;
 				if (
@@ -147,14 +208,47 @@ const getUsedFamilies = (ast: File) => {
 		},
 		visitAssignmentExpression(path) {
 			const {left} = path.node;
-			if (left.type === 'MemberExpression') {
-				const name =
-					left.property.type === 'Identifier' && !left.computed
-						? left.property.name
-						: left.property.type === 'StringLiteral'
-							? left.property.value
-							: null;
-				add(name, path.get('right'));
+			if (
+				left.type === 'MemberExpression' &&
+				add(getPropertyName(left), path.get('right'))
+			)
+				return false;
+
+			return this.traverse(path);
+		},
+		visitStringLiteral(path) {
+			if (cssFontDeclaration.test(path.node.value)) dynamic = true;
+			addText(path.node.value);
+			return false;
+		},
+		visitTemplateElement(path) {
+			if (cssFontDeclaration.test(path.node.value.raw)) dynamic = true;
+			addText(path.node.value.cooked ?? path.node.value.raw);
+			return false;
+		},
+		visitJSXText(path) {
+			addText(path.node.value);
+			return false;
+		},
+		visitCallExpression(path) {
+			const {callee, arguments: args} = path.node;
+			if (callee.type !== 'MemberExpression') return this.traverse(path);
+			const method = getPropertyName(callee);
+			if (
+				method === 'setProperty' &&
+				args[0]?.type === 'StringLiteral' &&
+				args[1]
+			) {
+				add(args[0].value, path.get('arguments', 1));
+			}
+
+			const {object} = callee;
+			if (
+				object.type === 'MemberExpression' &&
+				getPropertyName(object) === 'fonts' &&
+				(method === 'check' || method === 'load')
+			) {
+				dynamic = true;
 			}
 
 			return this.traverse(path);
@@ -225,7 +319,10 @@ export const removeUnusedGoogleFontLoads = ({
 	ast: File;
 	imports: Map<string, string[]>;
 }) => {
-	const used = getUsedFamilies(ast);
+	const used = getUsedFamilies(
+		ast,
+		Array.from(imports.keys(), normalizeFamily),
+	);
 	if (!used) return;
 
 	const unused = new Set<string>();
@@ -257,7 +354,24 @@ export const removeUnusedGoogleFontLoads = ({
 	});
 
 	if (removed.size === 0) return;
-	const referenced = collectReferencedNames(ast);
+	recast.types.visit(ast, {
+		visitIdentifier(path) {
+			if (
+				removed.has(path.node.name) &&
+				isReferenced(
+					path.node as Node,
+					path.parent.node,
+					path.parent.parent?.node,
+				)
+			) {
+				const binding = getBinding(path);
+				if (!binding || binding.node.type === 'ImportSpecifier')
+					removed.delete(path.node.name);
+			}
+
+			return this.traverse(path);
+		},
+	});
 	ast.program.body = ast.program.body.filter((statement) => {
 		if (
 			statement.type !== 'ImportDeclaration' ||
@@ -265,7 +379,7 @@ export const removeUnusedGoogleFontLoads = ({
 		)
 			return true;
 		statement.specifiers = statement.specifiers.filter(
-			({local}) => !removed.has(local.name) || referenced.has(local.name),
+			({local}) => !removed.has(local.name),
 		);
 		return statement.specifiers.length > 0;
 	});

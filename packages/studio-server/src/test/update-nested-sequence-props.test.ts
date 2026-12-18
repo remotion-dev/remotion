@@ -217,6 +217,7 @@ const face = 'TinyFive';
 export const Example = () => <>
 	<div style={{'fontFamily': stack}} />
 	<svg><text fontFamily={face} /></svg>
+	<span style={{fontFamily: 'Lobster Two'}} />
 	<div style={{fontFamily: 'Lobster'}} />
 </>;`;
 	const output = await selectGoogleFont(
@@ -227,15 +228,49 @@ export const Example = () => <>
 	expect(output).toContain("open('normal');");
 	expect(output).toContain("open('italic');");
 	expect(output).toContain('tiny();');
-	expect(output).not.toContain('Lobster');
+	expect(output).toContain("fontFamily: 'Lobster Two'");
+	expect(output).not.toContain('@remotion/google-fonts/Lobster');
 	expect(output).not.toContain('unused');
 });
 
-test('an unknown font family prevents cleanup even if a constant of the same name exists', async () => {
+test('switching fonts keeps the component comment and drops an import shadowed by a parameter', async () => {
 	const input = `import {loadFont} from '@remotion/google-fonts/Roboto';
 loadFont();
-const family = 'Arial';
-export const Title = ({family}) => <span style={{fontFamily: family}} />;
+
+// The heading goes here.
+export const Example = () => <div style={{fontFamily: 'Roboto'}} />;
+export const run = (loadFont) => loadFont();
+export const call = ({loadFont}) => loadFont();
+export const later = (loader) => loader.loadFont();`;
+	const output = await selectGoogleFont(
+		input,
+		lineContainingToNodePath(input, '<div'),
+		'Ubuntu',
+	);
+	expect(output).toContain("loadUbuntu('normal'");
+	expect(output).toContain('// The heading goes here.\nexport const Example');
+	expect(output).toContain('export const run = (loadFont) => loadFont();');
+	expect(output).toContain(
+		'export const later = (loader) => loader.loadFont();',
+	);
+	expect(output).not.toContain('Roboto');
+});
+
+test.each([
+	`const family = 'Arial';
+export const Title = ({family}) => <span style={{fontFamily: family}} />;`,
+	`import {family} from './theme';
+export function Title({small}) {
+	if (small) {
+		const family = 'Arial';
+		return <span style={{fontFamily: family}} />;
+	}
+	return <span style={{fontFamily: family}} />;
+}`,
+])('a shadowed family name cannot hide a font used in %s', async (usage) => {
+	const input = `import {loadFont} from '@remotion/google-fonts/Roboto';
+loadFont();
+${usage}
 export const Example = () => <div style={{fontFamily: 'Roboto'}} />;`;
 	const output = await selectGoogleFont(
 		input,
@@ -245,6 +280,59 @@ export const Example = () => <div style={{fontFamily: 'Roboto'}} />;`;
 	expect(output).toContain("fontFamily: 'Ubuntu'");
 	expect(output).toContain('@remotion/google-fonts/Roboto');
 	expect(output).toContain('loadFont();');
+});
+
+test.each([
+	'const Heading = styled.h1`font-family: Roboto;`;',
+	"const css = '.title { font-family: Roboto; }';",
+	"element.style.setProperty('font-family', 'Roboto');",
+	"document.fonts.load('16px Roboto');",
+	`const Label = () => <h1 className="font-['Roboto']" />;`,
+	'const Label = () => <Title family="Roboto" />;',
+	`import {fontFamily as face} from '@remotion/google-fonts/Roboto';
+const Label = () => <Title face={face} />;`,
+	`import {getInfo} from '@remotion/google-fonts/Roboto';
+const Label = () => <Title face={getInfo().fontFamily} />;`,
+	'const Label = () => <Title>Roboto</Title>;',
+	'const family = `Roboto`;',
+])(
+	'preserves a Google Font referenced outside fontFamily in %s',
+	async (usage) => {
+		const input = `import {loadFont} from '@remotion/google-fonts/Roboto';
+loadFont();
+${usage}
+export const Example = () => <div style={{fontFamily: 'Roboto'}} />;`;
+		const output = await selectGoogleFont(
+			input,
+			lineContainingToNodePath(input, '<div'),
+			'Ubuntu',
+		);
+		expect(output).toContain("fontFamily: 'Ubuntu'");
+		expect(output).toContain('loadFont();');
+	},
+);
+
+test('removing adjacent font calls preserves notes and spacing around the next component', async () => {
+	const input = `import {loadFont as a} from '@remotion/google-fonts/Roboto';
+import {loadFont as b} from '@remotion/google-fonts/Lobster';
+
+a();
+// Load the title font
+b(); // trailing note
+
+// Main component
+export const Example = () => <div style={{fontFamily: 'Roboto'}} />;`;
+	const output = await selectGoogleFont(
+		input,
+		lineContainingToNodePath(input, '<div'),
+		'Ubuntu',
+	);
+	expect(output).toContain(
+		"from '@remotion/google-fonts/Ubuntu';\n\n// Load the title font\n// trailing note\n\nloadUbuntu(",
+	);
+	expect(output).toContain('// Main component\nexport const Example');
+	expect(output).not.toContain('Roboto');
+	expect(output).not.toContain('Lobster');
 });
 
 test('font cleanup keeps used results, nested calls, and potentially effectful arguments', async () => {
