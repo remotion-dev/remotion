@@ -1,7 +1,51 @@
 import {AbsoluteFill, useCurrentFrame} from 'remotion';
 
+// A half CSS pixel at zoom 2 scrolls the content by one layout pixel.
+// Use the inverse zoom on the captions to keep their font size constant.
+const ScrolledCaptions = () => (
+	<AbsoluteFill style={{backgroundColor: 'white'}}>
+		{[1.25, 2].map((zoom, row) => (
+			<div
+				key={zoom}
+				ref={(element) => {
+					if (element) element.scrollTop = 0.5;
+				}}
+				style={{
+					position: 'relative',
+					zoom,
+					width: 560 / zoom,
+					height: 120 / zoom,
+					overflow: 'hidden',
+				}}
+			>
+				<div style={{zoom: 1 / zoom, height: 300}}>
+					{Array.from({length: 8}, (_, i) => (
+						<div
+							key={i}
+							style={{
+								position: 'absolute',
+								left: (i % 4) * 140,
+								top: Math.floor(i / 4) * 60 + (i % 4) * 0.25,
+								transform: row ? 'translate(0px)' : undefined,
+								opacity: i < 4 ? 1 : 0.5,
+								font: 'bold 20px Arial',
+								lineHeight: '60px',
+								color: 'red',
+							}}
+						>
+							HELLO
+						</div>
+					))}
+				</div>
+			</div>
+		))}
+	</AbsoluteFill>
+);
+
 const Component = () => {
 	const frame = useCurrentFrame();
+	if (frame === 19) return <ScrolledCaptions />;
+
 	return (
 		<AbsoluteFill
 			style={{
@@ -111,6 +155,6 @@ export const scaledBaseline = {
 	height: 240,
 	id: 'scaled-baseline',
 	fps: 30,
-	durationInFrames: 19,
+	durationInFrames: 20,
 	component: Component,
 } as const;

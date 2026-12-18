@@ -515,8 +515,18 @@ export const getIndividualTranslateZ = (translate: string) => {
 // layout would make a continuously scrolled plane jump between CSS pixels.
 const hasFractionalScroll = (element: Element, root: Element) => {
 	for (let node = element.parentElement; node; node = node.parentElement) {
-		if (!Number.isInteger(node.scrollLeft) || !Number.isInteger(node.scrollTop))
-			return true;
+		const {scrollLeft, scrollTop} = node;
+		if (scrollLeft || scrollTop) {
+			// Scroll offsets are reported in unzoomed CSS pixels. Chromium
+			// stores the displacement in layout coordinates as a float.
+			const zoom = node.currentCSSZoom ?? 1;
+			if (
+				!Number.isInteger(Math.fround(scrollLeft * zoom)) ||
+				!Number.isInteger(Math.fround(scrollTop * zoom))
+			)
+				return true;
+		}
+
 		if (node === root) break;
 	}
 

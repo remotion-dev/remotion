@@ -574,17 +574,23 @@ export const processNode = async ({
 		} = layer;
 
 		const inheritedY = transforms.getTextAncestorY();
+		// The layer walk stops at this element, so preserve exclusions from
+		// scrollers and transforms outside it just as for a text mask.
+		const disableTextSnap =
+			internalState.disableTextSnap || !transforms.canSnapText(scale > 1);
 		const tempContext = await createLayer({
 			transparent: true,
 			cutout: layerRect,
 			element,
 			logLevel,
-			internalState: inheritedY
-				? {
-						...internalState,
-						textAncestorY: internalState.textAncestorY + inheritedY,
-					}
-				: internalState,
+			internalState:
+				inheritedY || (disableTextSnap && !internalState.disableTextSnap)
+					? {
+							...internalState,
+							disableTextSnap,
+							textAncestorY: internalState.textAncestorY + inheritedY,
+						}
+					: internalState,
 			scale: layerScale,
 			onlyBackgroundClipText: false,
 			waitForPageResponsiveness,
@@ -731,8 +737,7 @@ export const processNode = async ({
 					(scale > 1 &&
 						(computedStyle.backgroundClip.includes('text') ||
 							inheritedY !== 0 ||
-							(element.childElementCount === 0 &&
-								transforms.hasCssTransform)) &&
+							element.childElementCount === 0) &&
 						totalMatrix.isIdentity)) &&
 				destinationRect.width * scale === drawable.width &&
 				destinationRect.height * scale === drawable.height &&

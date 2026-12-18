@@ -222,6 +222,28 @@ export const drawText = ({
 				(layerTop !== 0 || !Number.isInteger(scale))
 					? contextToDraw.getTransform()
 					: null;
+			// Chrome rasterizes a scrolled layer before applying its device-pixel
+			// displacement. Restore its unscrolled origin for baseline rounding.
+			let scrollOrigin = 0;
+			if (m && !Number.isInteger(scale)) {
+				for (
+					let node = span.parentElement;
+					node && !node.hasAttribute('data-remotion-scaffold');
+					node = node.parentElement
+				) {
+					if (!node.scrollTop) continue;
+					const offset = Math.fround(
+						node.scrollTop * (node.currentCSSZoom ?? 1),
+					);
+					scrollOrigin =
+						(snapTextOffset(node.getBoundingClientRect().top) - offset) * scale;
+					break;
+				}
+			}
+			// Negative half pixels round away from zero at the layer origin.
+
+			const scrollDeviceY =
+				Math.sign(scrollOrigin) * Math.round(Math.abs(scrollOrigin));
 			const baseline = (token: {rect: DOMRect}) => {
 				const y =
 					token.rect.top +
@@ -236,7 +258,11 @@ export const drawText = ({
 					// Subtracting a fractional cutout can otherwise shift exact half pixels.
 					const origin = Math.round(parentRect.y * scale);
 					return (
-						(Math.round(Math.fround(device + origin)) - origin - m.f) / scale
+						(Math.round(Math.fround(device + origin - scrollOrigin)) +
+							scrollDeviceY -
+							origin -
+							m.f) /
+						scale
 					);
 				}
 
