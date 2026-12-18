@@ -1,10 +1,15 @@
-import {expect, test} from 'vitest';
+import {expect, test, vi} from 'vitest';
 import {page} from 'vitest/browser';
 import {calculateTransforms} from '../drawing/calculate-transforms';
-import {parseClipPath} from '../drawing/clip-path';
+import {getClipTemplate, parseClipPath} from '../drawing/clip-path';
 import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
-import {clipPathShapes, clipPathReferences} from './fixtures/clip-path';
+import {expectNativePixels} from './expect-native-pixels';
+import {
+	mixedClipShapes,
+	clipPathShapes,
+	clipPathReferences,
+} from './fixtures/clip-path';
 import {clipPathDescendantFilterObjectBox} from './fixtures/clip-path-descendant-filter';
 import {clipPathPolygonFillRules} from './fixtures/clip-path-polygon-fill-rules';
 import {clipPathRectangleDescendantFilter} from './fixtures/clip-path-rectangle-descendant-filter';
@@ -209,5 +214,229 @@ test('restores multi-rectangle clip group properties and important priorities (K
 		}
 	} finally {
 		host.remove();
+	}
+});
+
+test('clips HTML boxes to mixed SVG shapes and curved primitives', async (t) => {
+	if (t.task.file.projectName !== 'chromium') {
+		await expectNativePixels({
+			composition: mixedClipShapes,
+			frame: 0,
+			scale: 1,
+		});
+		return;
+	}
+
+	// Curved edge antialiasing differs in Chromium. Check
+	// the interior and exterior of every cell, including the overlaps.
+	const still = await renderStillOnWeb({
+		composition: mixedClipShapes,
+		frame: 0,
+		inputProps: {},
+		licenseKey: 'free-license',
+		allowHtmlInCanvas: false,
+	});
+	const ctx = (await still.canvas()).getContext('2d')!;
+	for (let i = 0; i < 16; i++) {
+		const x = (i % 4) * 180 + 18;
+		const y = Math.floor(i / 4) * 120 + 16;
+		expect([...ctx.getImageData(x + 1, y + 1, 1, 1).data]).toEqual([
+			255, 255, 255, 255,
+		]);
+		expect([...ctx.getImageData(x + 72, y + 44, 1, 1).data]).toEqual([
+			40, 87, 231, 255,
+		]);
+	}
+});
+
+test('unions opposite winding directions before clipping descendants', async () => {
+	const composition = {
+		...mixedClipShapes,
+		id: 'clip-union-descendants',
+		width: 144,
+		height: 88,
+		component: () => (
+			<div style={{background: 'white', width: 144, height: 88}}>
+				<svg width={144} height={88} style={{position: 'absolute'}}>
+					<defs>
+						<clipPath id="clip-union">
+							<rect x="12" y="12" width="120" height="64" />
+							<polygon points="44,4 44,84 100,84 100,4" />
+						</clipPath>
+					</defs>
+				</svg>
+				<div
+					style={{
+						position: 'absolute',
+						width: 144,
+						height: 88,
+						background: 'red',
+						clipPath: 'url(#clip-union)',
+					}}
+				>
+					<div style={{background: 'blue', width: '50%', height: '100%'}} />
+				</div>
+			</div>
+		),
+	};
+	await expectNativePixels({composition, frame: 0, scale: 1});
+});
+
+test('rasterizes URL clips at the CSS scale of the box and its ancestors', async () => {
+	const transform = {transform: 'scale(10)', transformOrigin: '0 0'};
+	const composition = {
+		id: 'scaled-url-clips',
+		width: 400,
+		height: 200,
+		durationInFrames: 1,
+		fps: 30,
+		component: () => (
+			<div style={{width: 400, height: 200, backgroundColor: 'white'}}>
+				<svg width={0} height={0} style={{position: 'absolute'}}>
+					<defs>
+						<clipPath id="scaled-url-path">
+							<path d="M2.3 3.6H18.2V17.1H2.3Z" />
+						</clipPath>
+						<clipPath id="scaled-url-polygon">
+							<polygon points="2.3,3.6 18.2,3.6 18.2,17.1 2.3,17.1" />
+						</clipPath>
+					</defs>
+				</svg>
+				<div
+					style={{
+						position: 'absolute',
+						width: 20,
+						height: 20,
+						backgroundColor: 'blue',
+						clipPath: 'url(#scaled-url-path)',
+						...transform,
+					}}
+				/>
+				<div
+					style={{
+						position: 'absolute',
+						left: 200,
+						width: 20,
+						height: 20,
+						...transform,
+					}}
+				>
+					<div
+						style={{
+							width: 20,
+							height: 20,
+							backgroundColor: 'blue',
+							clipPath: 'url(#scaled-url-polygon)',
+						}}
+					/>
+				</div>
+			</div>
+		),
+	};
+	const draws = vi.spyOn(
+		OffscreenCanvasRenderingContext2D.prototype,
+		'drawImage',
+	);
+	try {
+		await expectNativePixels({composition, frame: 0, scale: 1});
+		const images = draws.mock.calls
+			.map(([source]) => source)
+			.filter(
+				(source): source is HTMLImageElement =>
+					source instanceof HTMLImageElement,
+			);
+		expect(images).toHaveLength(2);
+		for (const image of images) {
+			expect(image.naturalWidth).toBeGreaterThanOrEqual(200);
+			expect(image.naturalHeight).toBeGreaterThanOrEqual(200);
+		}
+	} finally {
+		draws.mockRestore();
+	}
+});
+
+test('clips with local SVG use instances and implicitly closed polylines', async () => {
+	const composition = {
+		id: 'reused-clip-geometry',
+		width: 320,
+		height: 100,
+		fps: 30,
+		durationInFrames: 1,
+		component: () => (
+			<div
+				style={{
+					width: 320,
+					height: 100,
+					backgroundColor: 'white',
+					display: 'flex',
+				}}
+			>
+				<svg width={0} height={0} style={{position: 'absolute'}}>
+					<defs>
+						<style>{`#template-block {width:32px} #template-hidden {display:none}`}</style>
+						<rect id="template-block" width={14} height={40} />
+						<rect id="template-hidden" width={140} height={100} />
+						<path
+							id="template-path"
+							d="M0 0H32V24H0Z"
+							transform="translate(4 4)"
+						/>
+						<clipPath id="instances">
+							<use href="#template-hidden" />
+							<use href="#template-block" x={100} visibility="hidden" />
+							<use href="#template-block" x={8} y={8} />
+							<use href="#template-block" x={28} y={28} />
+							<use xlinkHref="#template-path" x={72} y={52} />
+						</clipPath>
+						<clipPath id="open-contour">
+							<polyline points="8,8 64,8 64,32 32,32 32,80 8,80" />
+						</clipPath>
+					</defs>
+				</svg>
+				<div style={{width: 160, height: 100, clipPath: 'url(#instances)'}}>
+					<div
+						style={{width: '100%', height: '100%', backgroundColor: 'blue'}}
+					/>
+				</div>
+				<div
+					style={{
+						width: 160,
+						height: 100,
+						clipPath: 'url(#open-contour)',
+						backgroundColor: 'red',
+					}}
+				/>
+			</div>
+		),
+	};
+	await expectNativePixels({composition, frame: 0, scale: 1});
+});
+
+test('rejects non-local or indirect SVG clip templates', () => {
+	const namespace = 'http://www.w3.org/2000/svg';
+	const svg = document.createElementNS(namespace, 'svg');
+	const use = document.createElementNS(namespace, 'use');
+	use.id = 'clip-cycle';
+	svg.append(use);
+	const group = document.createElementNS(namespace, 'g');
+	group.id = 'clip-group';
+	svg.append(group);
+	const rect = document.createElementNS(namespace, 'rect');
+	rect.id = 'clip-source';
+	svg.append(rect);
+	document.body.append(svg);
+	try {
+		for (const href of ['#clip-cycle', '#clip-group', '#absent', '#%zz']) {
+			use.setAttribute('href', href);
+			expect(getClipTemplate(use)).toBeNull();
+		}
+
+		use.remove();
+		use.setAttribute('href', '#clip-source');
+		expect(getClipTemplate(use)).toBe(rect);
+		use.setAttribute('href', 'https://example.invalid/clip.svg#clip-source');
+		expect(getClipTemplate(use)).toBeNull();
+	} finally {
+		svg.remove();
 	}
 });
