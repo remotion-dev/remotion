@@ -712,6 +712,7 @@ const contains3dTransform = (element: HTMLElement) => {
 };
 
 export const createLayer = async ({
+	readbackTextMask,
 	gradientOrigin,
 	element,
 	scale,
@@ -731,7 +732,8 @@ export const createLayer = async ({
 	internalState: InternalState;
 	onlyBackgroundClipText: boolean;
 	cutout: DOMRect;
-	gradientOrigin?: {left: number; bottom: number} | null;
+	readbackTextMask: boolean;
+	gradientOrigin: {left: number; bottom: number} | null;
 	transparent: boolean;
 	htmlInCanvasContext?: HtmlInCanvasContext | null;
 	onHtmlInCanvasLayerOutcome?: (outcome: HtmlInCanvasLayerOutcome) => void;
@@ -743,6 +745,7 @@ export const createLayer = async ({
 	const drawDom = async (state: InternalState) => {
 		const canvas = new OffscreenCanvas(scaledWidth, scaledHeight);
 		const willReadFrequently =
+			readbackTextMask ||
 			Boolean(gradientOrigin) ||
 			(!onlyBackgroundClipText && !onlyRoot && needsSolidFillSurface(element));
 		if (gradientOrigin) gradientOrigins.set(canvas, gradientOrigin);

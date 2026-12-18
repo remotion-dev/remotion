@@ -255,6 +255,8 @@ async function internalRenderImagesOnWeb<
 		}
 
 		const capturedFrame = await createLayer({
+			gradientOrigin: null,
+			readbackTextMask: false,
 			element: div,
 			transparent,
 			scale,

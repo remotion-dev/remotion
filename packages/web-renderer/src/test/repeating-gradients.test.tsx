@@ -2,6 +2,7 @@ import {loadFont} from '@remotion/fonts';
 import {AbsoluteFill} from 'remotion';
 import {expect, test, vi} from 'vitest';
 import {calculateTransforms} from '../drawing/calculate-transforms';
+import {getPrecomposeRectForFilter} from '../drawing/handle-filter';
 import {hasHardImageEdges} from '../drawing/has-hard-image-edges';
 import {getGradientImage} from '../drawing/repeating-gradient';
 import {renderStillOnWeb} from '../render-still-on-web';
@@ -48,6 +49,7 @@ test('the repeating background keeps its scaled image dimensions', async (t) => 
 	document.body.appendChild(element);
 	t.onTestFinished(() => element.remove());
 	const image = await getGradientImage({
+		textMask: false,
 		layout: null,
 		element,
 		style: getComputedStyle(element),
@@ -369,6 +371,7 @@ test('declines replay and retries when a gradient image fails to load', async (t
 	t.onTestFinished(() => element.remove());
 	const paint = () =>
 		getGradientImage({
+			textMask: false,
 			layout: null,
 			element,
 			style: getComputedStyle(element),
@@ -565,6 +568,141 @@ for (const backgroundImage of [
 					>
 						<div style={{width: 160, height: 80, backgroundColor: 'lime'}} />
 					</div>
+				</AbsoluteFill>
+			),
+		};
+		const reference = await captureNativeReference(composition, 0, {
+			omitBackground: false,
+		});
+		const actual = await (
+			await renderStillOnWeb({
+				composition,
+				frame: 0,
+				licenseKey: 'free-license',
+				inputProps: {},
+				allowHtmlInCanvas: false,
+			})
+		).blob({format: 'png'});
+		expect(
+			(await compareNativePixels(reference, actual)).mismatchedPixels,
+		).toBe(0);
+	});
+}
+
+test('radial text keeps its glyph coverage and tile origin', async () => {
+	for (const backgroundRepeat of [
+		'repeat',
+		'no-repeat',
+		'repeat-x',
+		'repeat-y',
+	]) {
+		const composition = {
+			...radialOrigin,
+			component: () => (
+				<AbsoluteFill style={{backgroundColor: '#111c34'}}>
+					<div
+						style={{
+							position: 'absolute',
+							left: 186,
+							top: 102,
+							width: 162,
+							height: 126,
+							boxSizing: 'border-box',
+							border: '8px solid transparent',
+							padding: '12px 16px',
+							backgroundImage:
+								'radial-gradient(circle at 25% 50%, #ff705c 0 30px, #47d4bd 30px 60px, #6682ff 60px)',
+							backgroundClip: 'text',
+							backgroundRepeat,
+							backgroundOrigin: 'padding-box',
+							font: 'bold 36px Arial',
+							color: 'transparent',
+							display: 'flex',
+							alignItems: 'center',
+						}}
+					>
+						HELLO
+					</div>
+				</AbsoluteFill>
+			),
+		};
+		const reference = await captureNativeReference(composition, 0, {
+			omitBackground: false,
+		});
+		const actual = await (
+			await renderStillOnWeb({
+				composition,
+				frame: 0,
+				licenseKey: 'free-license',
+				inputProps: {},
+				allowHtmlInCanvas: false,
+			})
+		).blob({format: 'png'});
+		expect(
+			(await compareNativePixels(reference, actual)).mismatchedPixels,
+		).toBe(0);
+	}
+});
+
+test('gradient group captures blurred descendants', (t) => {
+	const element = document.createElement('div');
+	element.style.cssText =
+		'position:absolute;left:50px;top:50px;width:100px;height:100px;filter:opacity(0.5);background-image:conic-gradient(red,blue)';
+	const child = document.createElement('div');
+	child.style.cssText =
+		'width:100px;height:100px;background:lime;filter:blur(10px)';
+	element.append(child);
+	document.body.append(element);
+	t.onTestFinished(() => element.remove());
+	const bounds = getPrecomposeRectForFilter({element, filter: 'opacity(0.5)'});
+	expect([bounds.width, bounds.height]).toEqual([160, 160]);
+});
+for (const scenario of ['selector', 'border', 'font']) {
+	test(`gradient group preserves ${scenario}`, async () => {
+		const composition = {
+			...repeatingGradients,
+			component: () => (
+				<AbsoluteFill style={{backgroundColor: 'white'}}>
+					<style>
+						{
+							'.test-stripes{width:120px;height:100px;filter:opacity(0.5);background-image:repeating-linear-gradient(90deg,red 0 20px,blue 20px 40px)}.test-stripes[style*="filter:"]{width:240px}'
+						}
+					</style>
+					{scenario === 'selector' ? (
+						<div className="test-stripes">
+							<div
+								style={{backgroundColor: 'lime', width: '50%', height: 50}}
+							/>
+						</div>
+					) : scenario === 'border' ? (
+						<div
+							style={{
+								width: 120,
+								height: 100,
+								filter: 'opacity(0.5)',
+								backgroundImage:
+									'repeating-linear-gradient(90deg,red 0 20px,blue 20px 40px)',
+								border: '10px solid lime',
+							}}
+						/>
+					) : (
+						<svg
+							width={120}
+							height={100}
+							style={{
+								backgroundImage:
+									'repeating-linear-gradient(90deg,red 0 20px,blue 20px 40px)',
+							}}
+						>
+							<style>{':root {font-size:32px}'}</style>
+							<rect
+								width="2em"
+								height="1em"
+								fill="lime"
+								style={{mixBlendMode: 'multiply'}}
+							/>
+						</svg>
+					)}
 				</AbsoluteFill>
 			),
 		};

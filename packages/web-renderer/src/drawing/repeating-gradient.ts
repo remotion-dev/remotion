@@ -1,5 +1,8 @@
 import {splitAtTopLevel} from './background-image-rect';
-import {drawImageThroughReadbackCanvas} from './draw-dom-element';
+import {
+	gradientOrigins,
+	drawImageThroughReadbackCanvas,
+} from './draw-dom-element';
 import {hasLocalLayers} from './inset-paint';
 import {isWebKit} from './opacity';
 import {svgStylesBeforeFilter} from './preserve-svg-style-selectors';
@@ -15,16 +18,26 @@ export const needsGradientImage = (image: string) =>
 	(image.includes('radial-gradient(') &&
 		splitAtTopLevel(image, ',').length > 1);
 
-export const needsGradientGroup = (element: Node, image: string) =>
+// Keep the mounted filter intact during capture. Writing an identity
+// filter into the style attribute can activate layout selectors.
+export const paintingGradientGroup = new WeakSet<Element>();
+
+export const needsGradientGroup = (element: Node, style: CSSStyleDeclaration) =>
 	(element instanceof SVGSVGElement ||
-		(element instanceof HTMLElement && element.hasChildNodes())) &&
-	(needsGradientImage(image) || image.startsWith('radial-gradient('));
+		(element instanceof HTMLElement &&
+			(element.hasChildNodes() ||
+				style.borderWidth !== '0px' ||
+				style.boxShadow !== 'none' ||
+				style.outlineStyle !== 'none'))) &&
+	(needsGradientImage(style.backgroundImage) ||
+		style.backgroundImage.startsWith('radial-gradient('));
 
 const images = new WeakMap<Element, {key: string; image: HTMLImageElement}>();
 
 // Delegate tile painting to CSS, including negative stops, transparent
 // periods and layered tiles. Only paint the background, never the subtree.
 export const getGradientImage = async ({
+	textMask,
 	layout,
 	element,
 	style,
@@ -33,6 +46,7 @@ export const getGradientImage = async ({
 	scale,
 }: {
 	layout: DOMRect | null;
+	textMask: boolean;
 	element: Element;
 	style: CSSStyleDeclaration;
 	rect: DOMRect;
@@ -48,7 +62,7 @@ export const getGradientImage = async ({
 	const {color, backgroundImage} = geometry;
 	if (
 		!hasLocalLayers(backgroundImage) ||
-		geometry.backgroundClip.includes('text') ||
+		(!textMask && geometry.backgroundClip.includes('text')) ||
 		geometry.backgroundAttachment
 			.split(',')
 			.some((value) => value.trim() !== 'scroll')
@@ -87,7 +101,8 @@ export const getGradientImage = async ({
 		color,
 		backgroundImage,
 		backgroundColor: original?.backgroundColor ?? backgroundColor,
-		backgroundClip: geometry.backgroundClip,
+		// The caller clips this image to the actual glyph mask.
+		backgroundClip: textMask ? 'border-box' : geometry.backgroundClip,
 		backgroundOrigin: geometry.backgroundOrigin,
 		backgroundPosition: geometry.backgroundPosition,
 		backgroundSize: geometry.backgroundSize,
@@ -122,6 +137,26 @@ export const getGradientImage = async ({
 	return image;
 };
 
+// A repeated tile can use accelerated sampling even when its destination
+// uses readback for the mask or filter. The image is already size-limited.
+export const paintGradientTile = (
+	context: OffscreenCanvasRenderingContext2D,
+	image: HTMLImageElement,
+	rect: DOMRect,
+) => {
+	const tile = new OffscreenCanvas(image.naturalWidth, image.naturalHeight);
+	try {
+		const source = tile.getContext('2d');
+		if (!source) return false;
+		source.drawImage(image, 0, 0);
+		context.drawImage(tile, rect.left, rect.top, rect.width, rect.height);
+		return true;
+	} finally {
+		tile.width = 0;
+		tile.height = 0;
+	}
+};
+
 // WebKit's accelerated SVG paint can dither flat colors. Keep accelerated
 // sampling for explicitly tiled images and radial layers that repeat
 // across a border or padding, where CSS uses the same sampling path.
@@ -136,6 +171,13 @@ export const drawGradientImage = (
 			(style.backgroundOrigin !== 'border-box' &&
 				style.borderWidth !== '0px') ||
 			(style.backgroundOrigin === 'content-box' && style.padding !== '0px');
+		if (
+			insetTile &&
+			style.backgroundRepeat !== 'no-repeat' &&
+			gradientOrigins.has(context.canvas) &&
+			paintGradientTile(context, drawable, rect)
+		)
+			return;
 		const tiled =
 			style.backgroundRepeat !== 'no-repeat' &&
 			((style.backgroundSize !== 'auto' &&

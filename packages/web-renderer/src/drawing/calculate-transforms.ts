@@ -21,7 +21,7 @@ import {
 import {hasClippedOverflow} from './overflow-clip';
 import {parseTransformOrigin} from './parse-transform-origin';
 import {svgStylesBeforeFilter} from './preserve-svg-style-selectors';
-import {needsGradientGroup} from './repeating-gradient';
+import {needsGradientGroup, paintingGradientGroup} from './repeating-gradient';
 import {needsCjkFilterGroup} from './text/cjk';
 import {snapshotSvgTextFonts} from './turn-svg-into-drawable';
 
@@ -763,7 +763,7 @@ export const calculateTransforms = ({
 				// paints, but the root filter must see one composited image.
 				(computedStyle.filter !== 'none' &&
 					computedStyle.filter !== 'opacity(1)' &&
-					needsGradientGroup(element, computedStyle.backgroundImage)) ||
+					needsGradientGroup(element, computedStyle)) ||
 				// Clip the children before filtering so the blur halo can extend
 				// beyond the overflow edge.
 				(computedStyle.filter.includes('blur(') &&
@@ -771,7 +771,8 @@ export const calculateTransforms = ({
 				needsCjkFilterGroup(element, computedStyle.filter);
 
 			filterForPrecompositing =
-				element instanceof SVGSVGElement && svgStylesBeforeFilter.has(element)
+				paintingGradientGroup.has(element) ||
+				(element instanceof SVGSVGElement && svgStylesBeforeFilter.has(element))
 					? null
 					: needsGroup && computedStyle.filter !== 'none'
 						? computedStyle.filter
@@ -799,8 +800,18 @@ export const calculateTransforms = ({
 			// For SVG, leave the mounted filter intact. Even an identity filter
 			// in the style attribute can activate a width or position selector.
 			// The inner pass suppresses it on the canvas and serialized clone.
-			if (filterForPrecompositing && !(element instanceof SVGSVGElement))
-				overrides.push(['filter', 'opacity(1)']);
+			if (filterForPrecompositing && !(element instanceof SVGSVGElement)) {
+				if (
+					element instanceof HTMLElement &&
+					needsGradientGroup(element, computedStyle)
+				) {
+					paintingGradientGroup.add(element);
+					toReset.push(() => {
+						paintingGradientGroup.delete(element);
+					});
+				} else overrides.push(['filter', 'opacity(1)']);
+			}
+
 			const {style} = parent;
 			const svg =
 				filterForPrecompositing &&

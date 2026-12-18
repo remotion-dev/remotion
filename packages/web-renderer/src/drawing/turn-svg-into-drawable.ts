@@ -785,6 +785,18 @@ export const turnSvgIntoDrawable = (
 	const resolvedPaint = inlineBackground
 		? [
 				'background',
+				'font-family',
+				'font-size',
+				'font-weight',
+				'font-style',
+				'font-stretch',
+				'font-variant',
+				'font-size-adjust',
+				'font-feature-settings',
+				'font-variation-settings',
+				'line-height',
+				'letter-spacing',
+				'word-spacing',
 				'stroke',
 				'stroke-width',
 				'stroke-opacity',

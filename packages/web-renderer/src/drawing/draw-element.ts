@@ -21,6 +21,7 @@ import {
 	drawGradientImage,
 	getGradientImage,
 	needsGradientImage,
+	paintingGradientGroup,
 } from './repeating-gradient';
 import {canRoundBackdrop} from './round-backdrop';
 import {drawRoundedFill} from './rounded-fill';
@@ -216,7 +217,8 @@ export const drawElement = async ({
 	const finishFilter = setFilter({
 		ctx: context,
 		filter:
-			element instanceof SVGSVGElement && svgStylesBeforeFilter.has(element)
+			paintingGradientGroup.has(element) ||
+			(element instanceof SVGSVGElement && svgStylesBeforeFilter.has(element))
 				? 'none'
 				: computedStyle.filter,
 		scale,
@@ -255,6 +257,7 @@ export const drawElement = async ({
 		const gradient =
 			!layers && needsGradientImage(backgroundImage)
 				? await getGradientImage({
+						textMask: false,
 						layout: null,
 						element,
 						style: computedStyle,

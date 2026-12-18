@@ -7,6 +7,7 @@ import {
 } from '../calculate-transforms';
 import type {DrawFn} from '../drawn-fn';
 import {setFilter} from '../filter';
+import {isWebKit} from '../opacity';
 import {ellipsizePlainSingleLine, findWords} from './find-line-breaks.text';
 import {getCanvasFontStretch} from './get-canvas-font-stretch';
 import {parsePaintOrder} from './parse-paint-order';
@@ -248,7 +249,24 @@ export const drawText = ({
 
 			const scrollDeviceY =
 				Math.sign(scrollOrigin) * Math.round(Math.abs(scrollOrigin));
+			// WebKit reports integer font bounds but lays out glyphs using
+			// fractional ascent. Resolve the baseline from the measured line box.
+			const emHeight =
+				measurements.emHeightAscent + measurements.emHeightDescent;
+			const fraction =
+				onlyBackgroundClipText &&
+				scale === 1 &&
+				emHeight > 0 &&
+				isWebKit(navigator.userAgent) &&
+				ctm.isIdentity
+					? measurements.emHeightAscent / emHeight
+					: null;
 			const baseline = (token: {rect: DOMRect}) => {
+				if (fraction !== null)
+					return (
+						Math.round(token.rect.top + token.rect.height * fraction) -
+						parentRect.y
+					);
 				const y =
 					token.rect.top +
 					fontBoundingBoxAscent +

@@ -3,6 +3,7 @@ import {splitAtTopLevel} from './background-image-rect';
 import {getWiderRectAndExpand} from './clamp-rect-to-parent-bounds';
 import {parseFilterOutsets} from './filter-outsets';
 import {getLinearLayers} from './linear-layers';
+import {needsGradientGroup} from './repeating-gradient';
 import {getSvgFilterGeometry, rebaseSvgFilter} from './svg-filter-geometry';
 import {needsCjkFilterGroup} from './text/cjk';
 
@@ -18,13 +19,14 @@ export const getPrecomposeRectForFilter = ({
 	filter: string;
 }): DOMRect => {
 	// Use getBiggestBoundingClientRect to include all children that may overflow
+	const style = getComputedStyle(element);
 	const elementRect = getBiggestBoundingClientRect(
 		element,
 		'subtree',
 		true,
 		// A stacked background also forces the entire subtree into this layer.
 		element.hasChildNodes() &&
-			getLinearLayers(getComputedStyle(element)) !== null
+			(getLinearLayers(style) !== null || needsGradientGroup(element, style))
 			? 'stacked-gradient'
 			: needsCjkFilterGroup(element, filter),
 	);

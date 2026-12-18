@@ -3,13 +3,19 @@ import type {InternalState} from '../internal-state';
 import {createLayer} from '../take-screenshot';
 import {splitAtTopLevel} from './background-image-rect';
 import {getBlendMode} from './calculate-transforms';
+import {drawImageThroughReadbackCanvas} from './draw-dom-element';
 import {getBackgroundFill, isColorTransparent} from './get-background-fill';
 import {getBoxBasedOnBackgroundClip} from './get-padding-box';
 import {hasPreserve3dParent} from './isolation';
 import type {Layer} from './linear-layers';
 import {parseUrlFunction} from './mask-image';
 import {isWebKit} from './opacity';
-import {drawGradientImage, getGradientImage} from './repeating-gradient';
+import {
+	drawGradientImage,
+	paintGradientTile,
+	getGradientImage,
+	paintingGradientGroup,
+} from './repeating-gradient';
 
 // Snap the edges in output pixels. Drawing a text mask back at a fractional
 // origin resamples the glyphs and shifts the gradient underneath them.
@@ -60,6 +66,14 @@ export const drawBackground = async ({
 	scale: number;
 }) => {
 	let contextToDraw = context;
+	const radialText =
+		backgroundClip === 'text' &&
+		backgroundImage.startsWith('radial-gradient(') &&
+		scale === 1 &&
+		!hasCssTransform &&
+		computedStyle.filter === 'none' &&
+		isWebKit(navigator.userAgent) &&
+		[rect.left, rect.top, rect.width, rect.height].every(Number.isInteger);
 
 	const originalCompositeOperation = context.globalCompositeOperation;
 	let offsetLeft = 0;
@@ -69,6 +83,22 @@ export const drawBackground = async ({
 		[Symbol.dispose]: () => {
 			context.globalCompositeOperation = originalCompositeOperation;
 			if (context !== contextToDraw) {
+				// Keep the glyph coverage and final blend in the same precision.
+				if (
+					radialText &&
+					drawImageThroughReadbackCanvas({
+						context,
+						drawable: contextToDraw.canvas,
+						preserveOrigin: false,
+						fitted: new DOMRect(
+							offsetLeft,
+							offsetTop,
+							contextToDraw.canvas.width,
+							contextToDraw.canvas.height,
+						),
+					})
+				)
+					return;
 				context.drawImage(
 					contextToDraw.canvas,
 					offsetLeft,
@@ -169,6 +199,7 @@ export const drawBackground = async ({
 			boundingRect.height,
 		);
 		const onlyBackgroundClipText = await createLayer({
+			gradientOrigin: null,
 			transparent: true,
 			element,
 			cutout: textLayerCutout,
@@ -176,6 +207,7 @@ export const drawBackground = async ({
 			internalState,
 			scale,
 			onlyBackgroundClipText: true,
+			readbackTextMask: radialText,
 			waitForPageResponsiveness: null,
 			onlyRoot: false,
 		});
@@ -184,6 +216,33 @@ export const drawBackground = async ({
 		element.style.webkitBackgroundClip = originalWebkitBackgroundClip;
 		contextToDraw = onlyBackgroundClipText;
 		contextToDraw.globalCompositeOperation = 'source-in';
+		if (radialText) {
+			const image = await getGradientImage({
+				layout: null,
+				element,
+				style: computedStyle,
+				rect,
+				backgroundColor,
+				scale,
+				textMask: true,
+			});
+			if (image) {
+				const fitted = new DOMRect(
+					rect.left - offsetLeft,
+					rect.top - offsetTop,
+					rect.width,
+					rect.height,
+				);
+				if (
+					computedStyle.backgroundRepeat === 'no-repeat' ||
+					!paintGradientTile(contextToDraw, image, fitted)
+				) {
+					contextToDraw.drawImage(image, fitted.left, fitted.top);
+				}
+
+				return;
+			}
+		}
 	}
 
 	const positioningArea = getBoxBasedOnBackgroundClip(
@@ -196,10 +255,9 @@ export const drawBackground = async ({
 	if (
 		backgroundImage.startsWith('radial-gradient(') &&
 		!clipText &&
-		// Group painting temporarily replaces the filter with opacity(1).
 		// WebKit needs CSS stop placement before filtering the combined image.
 		((isWebKit(agent) &&
-			computedStyle.filter === 'opacity(1)' &&
+			paintingGradientGroup.has(element) &&
 			element.hasChildNodes()) ||
 			positioningArea.left !== boundingRect.left ||
 			positioningArea.top !== boundingRect.top ||
@@ -210,6 +268,7 @@ export const drawBackground = async ({
 		// resolves the radial stops against the original fractional CSS box.
 		const tileRect = !hasCssTransform ? snapGradientBox(rect) : rect;
 		const gradient = await getGradientImage({
+			textMask: false,
 			layout: /Firefox\//.test(agent) && tileRect !== rect ? rect : null,
 			element,
 			style: computedStyle,
