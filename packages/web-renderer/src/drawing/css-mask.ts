@@ -1,5 +1,5 @@
 import type {InternalState} from '../internal-state';
-import {resolveSize, splitAtTopLevel} from './background-image-rect';
+import {getBackgroundImageRect} from './background-image-rect';
 import {getBoxBasedOnBackgroundClip} from './get-padding-box';
 import {
 	applyMaskComposite,
@@ -7,7 +7,7 @@ import {
 	isBoxClippedTiledMask,
 } from './mask-image';
 import {createNativeMaskSvg} from './native-mask-svg';
-import {getRasterImageDataUrl} from './raster-image-loader';
+import {getEmbeddedRasterImage} from './raster-image-loader';
 import {appendMaskResources} from './svg-mask-resources';
 import {turnSvgIntoDrawable} from './turn-svg-into-drawable';
 
@@ -31,8 +31,9 @@ export const createCssMask = async ({
 	internalState: InternalState;
 }) => {
 	const resources = new Set<SVGElement>();
+	const intrinsicSizes: ImageBitmap[] = [];
 	const images = await Promise.all(
-		maskImageInfo.layers.map(async (layer) => {
+		maskImageInfo.layers.map(async (layer, index) => {
 			if (layer === null) return 'none';
 			if (layer.type === 'gradient') return layer.value;
 			if (layer.type === 'svg-mask') {
@@ -41,11 +42,12 @@ export const createCssMask = async ({
 				return `url("#${encodeURIComponent(layer.resource.id)}")`;
 			}
 
-			const src = await getRasterImageDataUrl({
+			const {src, image} = await getEmbeddedRasterImage({
 				src: layer.src,
 				sourceProperty: 'mask-image',
 				state: internalState.rasterImageLoaderState,
 			});
+			intrinsicSizes[index] = image;
 			return `url("${src}")`;
 		}),
 	);
@@ -89,19 +91,23 @@ export const createCssMask = async ({
 	});
 	// Chromium skips a zero-sized raster tile inside a foreignObject,
 	// leaving the target unmasked if every raster layer is empty.
-	const empty = maskImageInfo.layers.every((layer) => {
+	const empty = maskImageInfo.layers.every((layer, index) => {
 		if (layer === null) return true;
 		if (layer.type !== 'url') return false;
-		const [x, y] = splitAtTopLevel(layer.maskSize, ' ');
-		const origin = getBoxBasedOnBackgroundClip(
-			maskRect,
-			target.style,
-			layer.maskOrigin,
-		);
-		return (
-			resolveSize({value: x, containerSize: origin.width}) === 0 ||
-			resolveSize({value: y, containerSize: origin.height}) === 0
-		);
+		// Even a zero-width origin can repeat an intrinsically sized tile
+		// across a wider clip. Resolve auto and aspect ratios before testing.
+		const tile = getBackgroundImageRect({
+			backgroundPosition: '0px 0px',
+			backgroundSize: layer.maskSize,
+			backgroundRepeat: layer.maskRepeat,
+			positioningArea: getBoxBasedOnBackgroundClip(
+				maskRect,
+				target.style,
+				layer.maskOrigin,
+			),
+			intrinsicSize: intrinsicSizes[index],
+		});
+		return tile.width === 0 || tile.height === 0;
 	});
 	if (empty && maskImageInfo.layers.some((layer) => layer?.type === 'url'))
 		target.style.display = 'none';

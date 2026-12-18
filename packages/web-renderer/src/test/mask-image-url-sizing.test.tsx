@@ -943,3 +943,55 @@ test('resolves zero-size tiles against the mask origin', async () => {
 		0,
 	);
 });
+
+test.for(['repeat-x', 'repeat-y'])(
+	'paints intrinsic %s tiles even with an empty content box',
+	async (maskRepeat) => {
+		const horizontal = maskRepeat === 'repeat-x';
+		const composition = {
+			id: 'intrinsic-mask',
+			width: 200,
+			height: 40,
+			fps: 30,
+			durationInFrames: 1,
+			component: () => (
+				<div style={{display: 'flex', backgroundColor: 'white'}}>
+					{['auto', '16px auto', 'auto 8px', 'cover', 'contain'].map(
+						(maskSize) => (
+							<div
+								key={maskSize}
+								style={{
+									width: 40,
+									height: 40,
+									boxSizing: 'border-box',
+									padding: horizontal ? '0 20px' : '20px 0',
+									backgroundColor: 'red',
+									maskImage: 'url("' + rasterMask + '")',
+									maskRepeat,
+									maskSize,
+									maskOrigin: 'content-box',
+									maskClip: 'border-box',
+								}}
+							/>
+						),
+					)}
+				</div>
+			),
+		};
+		const reference = await captureNativeReference(composition, 0, {
+			omitBackground: false,
+		});
+		const actual = await (
+			await renderStillOnWeb({
+				composition,
+				frame: 0,
+				licenseKey: 'free-license',
+				inputProps: {},
+				allowHtmlInCanvas: false,
+			})
+		).blob({format: 'png'});
+		expect(
+			(await compareNativePixels(reference, actual)).mismatchedPixels,
+		).toBe(0);
+	},
+);

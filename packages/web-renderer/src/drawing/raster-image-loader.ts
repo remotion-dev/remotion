@@ -223,9 +223,9 @@ const imageBlobDataUrl = async (blob: Blob, signal: AbortSignal | null) => {
 
 // SVG image documents cannot fetch the original URL themselves. Embed the
 // bytes already fetched and validated by the incumbent raster resource loader.
-export const getRasterImageDataUrl = async (request: RasterImageRequest) => {
-	const {blob} = await getRasterImageResource(request);
-	return imageBlobDataUrl(blob, request.state.signal);
+export const getEmbeddedRasterImage = async (request: RasterImageRequest) => {
+	const {blob, image} = await getRasterImageResource(request);
+	return {image, src: await imageBlobDataUrl(blob, request.state.signal)};
 };
 
 // An SVG <image> can embed both vector and raster bytes without a bitmap decode.
