@@ -1,7 +1,7 @@
 import type {InternalState} from '../internal-state';
 import type {ObjectFitResult} from './calculate-object-fit';
 import {calculateObjectFit, parseObjectFit} from './calculate-object-fit';
-import {drawCroppedImage} from './draw-cropped-image';
+import {drawCroppedImage, fitsCropBudget} from './draw-cropped-image';
 import {drawRotatedCanvas} from './draw-rotated-canvas';
 import type {DrawFn} from './drawn-fn';
 import {fitSvgIntoItsContainer} from './fit-svg-into-its-dimensions';
@@ -469,10 +469,35 @@ const drawReplacedElement = async ({
 			1,
 			Math.ceil(dimensions.height * Math.hypot(c, d)),
 		);
+		// The transformed box can be much larger than the visible frame.
+		// Clip the full source directly when a scratch surface would exceed
+		// the budget or the responsive crop has no filter to preserve.
+		if (
+			!fitsCropBudget(cropWidth, cropHeight) ||
+			(responsiveCrop && contextToDraw.filter === 'none')
+		) {
+			const clip = new Path2D();
+			clip.rect(
+				dimensions.left,
+				dimensions.top,
+				dimensions.width,
+				dimensions.height,
+			);
+			contextToDraw.save();
+			try {
+				contextToDraw.clip(clip);
+				contextToDraw.drawImage(drawable, destX, destY, destWidth, destHeight);
+			} finally {
+				contextToDraw.restore();
+			}
+
+			return;
+		}
+
 		const crop = new OffscreenCanvas(cropWidth, cropHeight);
 		const cropContext = crop.getContext('2d');
 		if (!cropContext) {
-			throw new Error('Could not get 2D context to crop SVG image');
+			throw new Error('Could not get 2D context to crop image');
 		}
 
 		cropContext.scale(

@@ -12,6 +12,13 @@ type Crop = {
 };
 
 const maxPixels = 8 * 1024 * 1024;
+export const fitsCropBudget = (width: number, height: number) =>
+	width >= 1 &&
+	height >= 1 &&
+	width <= 8192 &&
+	height <= 8192 &&
+	width * height <= maxPixels;
+
 export type ImageCropBuffer = Map<HTMLImageElement, Crop>;
 
 export const releaseCrop = (
@@ -117,15 +124,7 @@ export const drawCroppedImage = async ({
 	const height = full
 		? image.naturalHeight
 		: Math.ceil(sourceY + sourceHeight) - top;
-	// Bound scratch storage to 32 MiB per export.
-	if (
-		width < 1 ||
-		height < 1 ||
-		width > 8192 ||
-		height > 8192 ||
-		width * height > maxPixels
-	)
-		return false;
+	if (!fitsCropBudget(width, height)) return false;
 	// Older Chromium 2D contexts cannot validate a cached surface after a loss.
 	if (typeof ctx.isContextLost !== 'function') return false;
 	const scratch = acquireCrop(buffers, image, width, height);
@@ -180,12 +179,15 @@ export const drawCroppedImage = async ({
 				const clear = () => {
 					image.removeEventListener('load', clear);
 					image.removeEventListener('error', clear);
+					buffer.canvas.removeEventListener('contextrestored', clear);
 					scratch.cached = null;
 				};
 
 				// The same URL can be reloaded with different bytes.
 				image.addEventListener('load', clear);
 				image.addEventListener('error', clear);
+				// Restoration clears the surface even when no frame saw the loss.
+				buffer.canvas.addEventListener('contextrestored', clear);
 				scratch.cached = {image, src, left, top, clear};
 			}
 		} finally {

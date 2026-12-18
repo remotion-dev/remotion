@@ -1,4 +1,4 @@
-import {expect, test} from 'vitest';
+import {expect, test, vi} from 'vitest';
 import {drawDomElement} from '../drawing/draw-dom-element';
 import {makeInternalState} from '../internal-state';
 import {renderStillOnWeb} from '../render-still-on-web';
@@ -200,6 +200,19 @@ test('a transparent replacement clears the previous crop', async (t) => {
 			expect(state.imageCropBuffer.get(image)?.cached).toBe(cached);
 			const after = contextToDraw.getImageData(0, 0, 160, 120).data;
 			expect(after.some((value, i) => value !== before[i])).toBe(true);
+			// A restored context is available again but its backing store is empty.
+			if (!first) throw new Error('Missing crop buffer');
+
+			first.clearRect(0, 0, first.canvas.width, first.canvas.height);
+			first.canvas.dispatchEvent(new Event('contextrestored'));
+			contextToDraw.clearRect(0, 0, 160, 120);
+			await repaint();
+			expect(
+				contextToDraw
+					.getImageData(0, 0, 160, 120)
+					.data.every((value, i) => value === after[i]),
+			).toBe(true);
+
 			image.dispatchEvent(new Event('load'));
 			expect(state.imageCropBuffer.get(image)?.cached).toBeNull();
 			await repaint();
@@ -371,4 +384,48 @@ test('keeps fractional scroll displacement in the downscaled destination', async
 			)
 		).mismatchedPixels,
 	).toBe(0);
+});
+
+test('bounds scratch allocations for magnified responsive crops', async (t) => {
+	if (t.task.file.projectName !== 'chromium') {
+		t.skip();
+		return;
+	}
+
+	const image = new Image();
+	image.srcset = makeImage() + ' 2x';
+	image.style.objectFit = 'cover';
+	await image.decode();
+	document.body.append(image);
+	t.onTestFinished(() => image.remove());
+	const context = new OffscreenCanvas(64, 64).getContext('2d');
+	if (!context) throw new Error('Missing 2D context');
+	using state = makeInternalState();
+	const draw = drawDomElement(image, state);
+	// Reject oversized requests before allocating any backing store.
+	vi.stubGlobal(
+		'OffscreenCanvas',
+		class extends OffscreenCanvas {
+			constructor(width: number, height: number) {
+				if (width > 8192 || height > 8192 || width * height > 8 * 1024 * 1024)
+					throw new Error('Oversized scratch canvas ' + width + 'x' + height);
+
+				super(width, height);
+			}
+		},
+	);
+	t.onTestFinished(() => {
+		vi.unstubAllGlobals();
+	});
+	for (const scale of [10, 100]) {
+		context.setTransform(scale, 0, 0, scale, 0, 0);
+		context.clearRect(0, 0, 64, 64);
+		context.filter = 'brightness(1)';
+		await draw({
+			...getDrawArgs(image, context),
+			dimensions: new DOMRect(0, 0, 400, 300),
+		});
+		expect(context.getImageData(10, 10, 1, 1).data[3]).toBe(255);
+		expect(context.getTransform().a).toBe(scale);
+	}
 });
