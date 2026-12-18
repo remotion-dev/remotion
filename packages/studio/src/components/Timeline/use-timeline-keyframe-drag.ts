@@ -114,7 +114,7 @@ export const useTimelineKeyframeDrag = ({
 	const {updateDragOverridesBatch, updateEffectDragOverridesBatch} = useContext(
 		Internals.VisualModeSettersContext,
 	);
-	const {getPreview, takePreview, cancelPreview} = useSequencePropPreview();
+	const {takePreview} = useSequencePropPreview();
 	const {getSnapshot} = useContext(
 		Internals.VisualModePropStatusesSubscriptionContext,
 	);
@@ -149,6 +149,7 @@ export const useTimelineKeyframeDrag = ({
 			let tracks: readonly EditorLayer[] | null = null;
 			let previousSelections: readonly TimelineSelection[] = [];
 			let movedKeyframes: readonly TimelineKeyframeSelection[] = [];
+			let dragPreview: ReturnType<typeof takePreview> | null = null;
 			let onSessionEnd: (() => void) | null = null;
 
 			const cancelDrag = startTimelineKeyframeDrag({
@@ -179,20 +180,24 @@ export const useTimelineKeyframeDrag = ({
 				durationInFrames,
 				optimisticValues: {
 					set: ({nodePathInfo, effectIndex, key, value}) => {
+						dragPreview ??= takePreview();
 						const nodePath = nodePathInfo.sequenceSubscriptionKey;
 						if (effectIndex === null) {
-							getPreview().setDragOverridesBatch(
+							dragPreview.setDragOverridesBatch(
 								[{nodePath, key, value}],
 								updateDragOverridesBatch,
 							);
 						} else {
-							getPreview().setEffectDragOverridesBatch(
+							dragPreview.setEffectDragOverridesBatch(
 								[{nodePath, effectIndex, key, value}],
 								updateEffectDragOverridesBatch,
 							);
 						}
 					},
-					clear: cancelPreview,
+					clear: () => {
+						dragPreview?.cancel();
+						dragPreview = null;
+					},
 				},
 				onDragStart: (keyframes) => {
 					movedKeyframes = keyframes;
@@ -212,9 +217,15 @@ export const useTimelineKeyframeDrag = ({
 					onSessionEnd?.();
 					if (movedKeyframes.length > 0) {
 						stopForcingSpecificCursor();
+						clearDraggedKeyframes();
 					}
 
-					const preview = takePreview();
+					const preview = dragPreview;
+					dragPreview = null;
+					if (preview === null) {
+						return;
+					}
+
 					const moved = changes.length > 0;
 					const expectedSelections = moved
 						? (selectedItems ?? currentSelection.current.selectedItems)
@@ -247,7 +258,6 @@ export const useTimelineKeyframeDrag = ({
 
 					if (!moved) {
 						finishPreview();
-						clearDraggedKeyframes();
 						return;
 					}
 
@@ -257,7 +267,6 @@ export const useTimelineKeyframeDrag = ({
 						currentSelection.current.selectItems(expectedSelections);
 					}
 
-					clearDraggedKeyframes();
 					saveKeyframeMoves({
 						changes,
 						preview,
@@ -276,11 +285,9 @@ export const useTimelineKeyframeDrag = ({
 		},
 		[
 			calculateTimeline,
-			cancelPreview,
 			clearDraggedKeyframes,
 			currentSelection,
 			durationInFrames,
-			getPreview,
 			getSnapshot,
 			item,
 			onSelect,
