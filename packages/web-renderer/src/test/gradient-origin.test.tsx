@@ -1,4 +1,4 @@
-import {expect, test} from 'vitest';
+import {expect, test, vi} from 'vitest';
 import {getBiggestBoundingClientRect} from '../get-biggest-bounding-client-rect';
 import {renderFramesOnWeb} from '../index';
 import '../symbol-dispose';
@@ -201,3 +201,89 @@ test.for(['absolute', 'viewport', 'contained', 'sticky'] as const)(
 		).toBe(0);
 	},
 );
+
+test('filtered gradient layers retain offscreen shadow sources without capturing distant children', async (t) => {
+	if (t.task.file.projectName !== 'chromium') {
+		t.skip();
+		return;
+	}
+
+	const scene = (filter: string, distant: boolean) => ({
+		...gradientOrigin,
+		width: 160,
+		height: 100,
+		component: () => (
+			<div style={{position: 'absolute', inset: 0, backgroundColor: 'white'}}>
+				<div
+					style={{
+						position: 'absolute',
+						left: 50,
+						top: 20,
+						width: 80,
+						height: 60,
+						backgroundImage:
+							'linear-gradient(transparent,transparent),linear-gradient(red,red)',
+						filter,
+					}}
+				>
+					<div
+						style={{
+							position: 'absolute',
+							left: -65,
+							top: 0,
+							width: 10,
+							height: 20,
+							background: 'green',
+						}}
+					/>
+					{distant ? (
+						<div
+							style={{
+								position: 'absolute',
+								left: 100000,
+								top: 0,
+								width: 100,
+								height: 10,
+								background: 'blue',
+							}}
+						/>
+					) : null}
+				</div>
+			</div>
+		),
+	});
+	vi.stubGlobal(
+		'OffscreenCanvas',
+		class extends OffscreenCanvas {
+			constructor(width: number, height: number) {
+				if (width > 1024 || height > 1024)
+					throw new Error('Excessive filter surface ' + width + 'x' + height);
+				super(width, height);
+			}
+		},
+	);
+	t.onTestFinished(() => {
+		vi.unstubAllGlobals();
+	});
+	for (const filter of [
+		'brightness(1)',
+		'drop-shadow(24px 0 0 blue)',
+		'blur(3px)',
+	]) {
+		const reference = await captureNativeReference(scene(filter, false), 0, {
+			omitBackground: false,
+		});
+		const [rendered] = await renderFramesOnWeb({
+			composition: scene(filter, true),
+			frames: [0],
+			licenseKey: 'free-license',
+			inputProps: {},
+			allowHtmlInCanvas: false,
+		});
+		const actual = await rendered.blob({format: 'png'});
+		expect(
+			(await compareNativePixels(reference, actual)).mismatchedPixels,
+			filter,
+		).toBe(0);
+	}
+});

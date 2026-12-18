@@ -42,6 +42,7 @@ import {
 import {hasTranslatedBounds} from './has-translated-bounds';
 import {getInsetPaint} from './inset-paint';
 import {hasPreserve3dParent, preserves3d} from './isolation';
+import {getLinearLayers} from './linear-layers';
 import {
 	drawWebKitOpacityFill,
 	drawOpacityGroup,
@@ -533,10 +534,14 @@ export const processNode = async ({
 			is3DPrecomposition,
 		});
 
+		const filter = precompositing.needsFilterPrecompositing;
+		// A distant child can make a stacked gradient group exceed the
+		// browser's canvas limit. SVG filter graphs need their full input.
 		const clipToParent =
-			opacity < 1 &&
+			(filter
+				? !filter.includes('url(') && getLinearLayers(computedStyle) !== null
+				: opacity < 1) &&
 			!is3DPrecomposition &&
-			!precompositing.needsFilterPrecompositing &&
 			!precompositing.needsMaskImage &&
 			!precompositing.needsSvgClip &&
 			(visibleRect.left < parentRect.left ||
@@ -546,6 +551,7 @@ export const processNode = async ({
 		const layer = clipToParent
 			? getVisibleLayerGeometry({
 					layer: fullLayer,
+					filter,
 					totalMatrix,
 					// The last device pixel can extend past the CSS cutout at a fractional scale.
 					parentRect: new DOMRect(

@@ -1,3 +1,4 @@
+import {parseFilterOutsets} from './filter-outsets';
 import {transformDOMRect} from './transform-rect-with-matrix';
 
 const MAX_LAYER_SIZE = 4096;
@@ -212,14 +213,15 @@ export const getPrecomposedLayerGeometry = ({
 	};
 };
 
-// A filter can bring offscreen samples into view. For a plain opacity layer,
-// only the pixels sampled by the parent canvas need a backing store.
+// Only capture source pixels that can affect the parent canvas.
 export const getVisibleLayerGeometry = ({
 	layer,
+	filter,
 	totalMatrix,
 	parentRect,
 }: {
 	layer: ReturnType<typeof getPrecomposedLayerGeometry>;
+	filter: string | null;
 	totalMatrix: DOMMatrix;
 	parentRect: DOMRect;
 }) => {
@@ -235,21 +237,32 @@ export const getVisibleLayerGeometry = ({
 	// The uniform-scale path is already aligned to the destination device
 	// pixels. Other affine transforms resample the edges of the source image.
 	const padding = layer.pixelWidth === null ? 1 : 0;
+	// Filter lengths are scaled in the source canvas before compositing.
+	// For a rightward shadow, the visible output needs samples to its left.
+	const outsets = filter ? parseFilterOutsets(filter) : null;
 	const left = Math.max(
 		0,
-		Math.floor((visible.left - rect.left) * xPixelsPerUnit) - padding,
+		Math.floor((visible.left - rect.left) * xPixelsPerUnit) -
+			padding -
+			Math.ceil((outsets?.right ?? 0) * scale),
 	);
 	const top = Math.max(
 		0,
-		Math.floor((visible.top - rect.top) * yPixelsPerUnit) - padding,
+		Math.floor((visible.top - rect.top) * yPixelsPerUnit) -
+			padding -
+			Math.ceil((outsets?.bottom ?? 0) * scale),
 	);
 	const right = Math.min(
 		width,
-		Math.ceil((visible.right - rect.left) * xPixelsPerUnit) + padding,
+		Math.ceil((visible.right - rect.left) * xPixelsPerUnit) +
+			padding +
+			Math.ceil((outsets?.left ?? 0) * scale),
 	);
 	const bottom = Math.min(
 		height,
-		Math.ceil((visible.bottom - rect.top) * yPixelsPerUnit) + padding,
+		Math.ceil((visible.bottom - rect.top) * yPixelsPerUnit) +
+			padding +
+			Math.ceil((outsets?.top ?? 0) * scale),
 	);
 	// A singular transform has no drawable area and its inverse contains NaNs.
 	if (!(right > left && bottom > top)) return null;
