@@ -72,14 +72,29 @@ export type ProcessNodeReturnValue =
 	| {type: 'skip-children'}
 	| {type: 'captured-subtree'};
 
+// Generated boxes have no DOM nodes. A hidden host can still paint a
+// decoration that restores visibility, including inside another hidden group.
+const hasVisibleDecoration = (element: Element) =>
+	hasGeneratedBoxes(element) &&
+	['::before', '::after'].some((pseudo) => {
+		const style = getComputedStyle(element, pseudo);
+		return (
+			style.content === '""' &&
+			style.visibility === 'visible' &&
+			style.display !== 'none'
+		);
+	});
+
 const hasVisibleFilterContent = (
 	element: Element,
 	visibility: InternalState['visibility'],
 ) => {
+	if (hasVisibleDecoration(element)) return true;
 	for (const child of element.querySelectorAll('*')) {
 		if (
-			(visibility.get(child) ?? getComputedStyle(child).visibility) ===
-				'visible' &&
+			((visibility.get(child) ?? getComputedStyle(child).visibility) ===
+				'visible' ||
+				hasVisibleDecoration(child)) &&
 			child.getClientRects().length > 0
 		)
 			return true;

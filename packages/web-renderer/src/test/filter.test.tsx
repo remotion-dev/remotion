@@ -545,6 +545,37 @@ test('positions page-relative and inset SVG filter regions in WebKit', async (t)
 						)}
 					</div>
 				))}
+				<style>{`
+.flood-decoration::before, .flood-child::after { content:""; position:absolute; inset:4px; background:lime; visibility:visible; }
+.flood-suppressed::before { content:""; visibility:hidden; }
+`}</style>
+				{['flood-decoration', 'nested', 'flood-suppressed'].map(
+					(name, index) => (
+						<div
+							key={name}
+							className={name}
+							style={{
+								position: 'absolute',
+								left: 202 + index * 38,
+								top: 170,
+								width: 32,
+								height: 32,
+								visibility: 'hidden',
+								filter:
+									name === 'flood-decoration'
+										? 'url(#inset-offset)'
+										: 'url(#hidden-flood)',
+							}}
+						>
+							{name === 'nested' ? (
+								<div
+									className="flood-child"
+									style={{position: 'absolute', inset: 0}}
+								/>
+							) : null}
+						</div>
+					),
+				)}
 				{/* The two colors distinguish a shifted source from a shifted clip. */}
 				<div
 					style={{
