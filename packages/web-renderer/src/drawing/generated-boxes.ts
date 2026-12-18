@@ -1,3 +1,4 @@
+import {makeDOMMatrix} from './make-dom-matrix';
 import {turnSvgIntoDrawable} from './turn-svg-into-drawable';
 import {withScaffoldVisible} from './with-scaffold-visible';
 
@@ -34,7 +35,8 @@ export const hasGeneratedBoxes = (element: Element): boolean =>
 	element instanceof HTMLDivElement &&
 	!element.hasChildNodes() &&
 	(getComputedStyle(element, '::before').content === '""' ||
-		getComputedStyle(element, '::after').content === '""');
+		getComputedStyle(element, '::after').content === '""') &&
+	getComputedStyle(element).contentVisibility !== 'hidden';
 
 export const drawGeneratedBoxes = ({
 	element,
@@ -150,6 +152,7 @@ export const drawGeneratedBoxes = ({
 				'opacity',
 				'transform',
 				'transform-origin',
+				'backface-visibility',
 				'translate',
 				'rotate',
 				'scale',
@@ -160,6 +163,19 @@ export const drawGeneratedBoxes = ({
 				'visibility',
 			]) {
 				box.style.setProperty(property, pseudo.getPropertyValue(property));
+			}
+
+			// SVG image rasterization can ignore backface-visibility. Keep the
+			// hidden box in flow so its sibling still gets the same position.
+			if (pseudo.backfaceVisibility === 'hidden') {
+				const matrix = new DOMMatrix();
+				if (pseudo.rotate && pseudo.rotate !== 'none')
+					matrix.multiplySelf(makeDOMMatrix(`rotate(${pseudo.rotate})`));
+				if (pseudo.scale && pseudo.scale !== 'none')
+					matrix.multiplySelf(makeDOMMatrix(`scale(${pseudo.scale})`));
+				if (pseudo.transform !== 'none')
+					matrix.multiplySelf(makeDOMMatrix(pseudo.transform));
+				if (matrix.inverse().m33 < 0) box.style.visibility = 'hidden';
 			}
 
 			if (pseudo.position !== 'absolute') {

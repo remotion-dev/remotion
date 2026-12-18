@@ -14,6 +14,12 @@ const Component = () => {
     .generated-17 {perspective:500px;perspective-origin:60px 60px}
     .generated-17::before {position:absolute;left:60px;top:40px;margin:0;transform:translateZ(100px)}
     .generated-18 {display:flow-root}
+    .generated-19 {content-visibility:hidden}
+    .generated-20::before,.generated-21::before {transform:rotateY(180deg)}
+    .generated-20::before {backface-visibility:hidden}
+    .generated-22::before,.generated-23::before {rotate:x 180deg;backface-visibility:hidden}
+    .generated-23::before {transform:rotateX(180deg)}
+    .generated-22::after {content:"";display:block;background:lime;width:80px;height:40px}
    `}</style>
 				<div className={`generated-offset generated-${frame}`} />
 			</AbsoluteFill>
@@ -140,5 +146,5 @@ export const generatedBoxes = {
 	width: 360,
 	height: 240,
 	fps: 30,
-	durationInFrames: 19,
+	durationInFrames: 24,
 } as const;
