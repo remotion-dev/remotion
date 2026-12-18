@@ -141,7 +141,14 @@ export const drawGradientImage = (
 				(insetTile && style.backgroundImage.includes('radial-gradient(')));
 		if (
 			!tiled &&
-			drawImageThroughReadbackCanvas({context, drawable, fitted: rect})
+			drawImageThroughReadbackCanvas({
+				context,
+				drawable,
+				fitted: rect,
+				preserveOrigin:
+					style.backgroundImage.includes('conic-gradient(') ||
+					style.borderRadius !== '0px',
+			})
 		)
 			return;
 	}

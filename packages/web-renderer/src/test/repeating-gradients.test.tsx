@@ -416,21 +416,29 @@ test('retries the authored SVG when a blend wrapper data image is blocked', asyn
 	}
 });
 
-test('keeps inherited foreignObject backgrounds distinct between SVG use instances', async () => {
-	const frame = 9;
-	const reference = await captureNativeReference(repeatingGradients, frame, {
-		omitBackground: false,
+for (const [frame, description] of [
+	[0, 'aligns offset conic stops in an HTML grid'],
+	[3, 'aligns translucent conic stops on an offset SVG'],
+	[
+		9,
+		'keeps inherited foreignObject backgrounds distinct between SVG use instances',
+	],
+] as const) {
+	test(description, async () => {
+		const reference = await captureNativeReference(repeatingGradients, frame, {
+			omitBackground: false,
+		});
+		const actual = await (
+			await renderStillOnWeb({
+				composition: repeatingGradients,
+				frame,
+				licenseKey: 'free-license',
+				inputProps: {},
+				allowHtmlInCanvas: false,
+			})
+		).blob({format: 'png'});
+		expect(
+			(await compareNativePixels(reference, actual)).mismatchedPixels,
+		).toBe(0);
 	});
-	const actual = await (
-		await renderStillOnWeb({
-			composition: repeatingGradients,
-			frame,
-			licenseKey: 'free-license',
-			inputProps: {},
-			allowHtmlInCanvas: false,
-		})
-	).blob({format: 'png'});
-	expect((await compareNativePixels(reference, actual)).mismatchedPixels).toBe(
-		0,
-	);
-});
+}

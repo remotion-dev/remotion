@@ -36,10 +36,12 @@ const getReadableImageError = (
 };
 
 export const drawImageThroughReadbackCanvas = ({
+	preserveOrigin = false,
 	drawable,
 	fitted,
 	context,
 }: {
+	preserveOrigin?: boolean;
 	drawable: HTMLImageElement | OffscreenCanvas;
 	fitted: ReturnType<typeof fitSvgIntoItsContainer>;
 	context: OffscreenCanvasRenderingContext2D;
@@ -96,20 +98,26 @@ export const drawImageThroughReadbackCanvas = ({
 		}
 	}
 
-	const scratchWidth = right - left;
-	const scratchHeight = bottom - top;
+	const copyWidth = right - left;
+	const copyHeight = bottom - top;
+	// WebKit samples conic edges relative to the lower-left canvas origin.
+	// Keep those coordinates while copying only the affected pixels.
+	const fits = (w: number, h: number) =>
+		w <= 16384 && h <= 16384 && w * h <= 16 * 1024 ** 2;
+	const expand = preserveOrigin && fits(right, height - top);
+	const originX = expand ? 0 : left;
+	const scratchWidth = right - originX;
+	const scratchHeight = (expand ? height : bottom) - top;
 	if (
 		context.globalCompositeOperation !== 'source-over' ||
 		width <= 0 ||
 		height <= 0 ||
-		scratchWidth > 16384 ||
-		scratchHeight > 16384 ||
-		scratchWidth * scratchHeight > 16 * 1024 ** 2
+		!fits(scratchWidth, scratchHeight)
 	) {
 		return false;
 	}
 
-	if (scratchWidth <= 0 || scratchHeight <= 0) return true;
+	if (copyWidth <= 0 || copyHeight <= 0) return true;
 	const scratch = new OffscreenCanvas(scratchWidth, scratchHeight);
 	try {
 		const readbackContext = scratch.getContext('2d', {
@@ -121,19 +129,19 @@ export const drawImageThroughReadbackCanvas = ({
 			context.canvas,
 			left,
 			top,
-			scratchWidth,
-			scratchHeight,
+			copyWidth,
+			copyHeight,
+			left - originX,
 			0,
-			0,
-			scratchWidth,
-			scratchHeight,
+			copyWidth,
+			copyHeight,
 		);
 		readbackContext.setTransform(
 			transform.a,
 			transform.b,
 			transform.c,
 			transform.d,
-			transform.e - left,
+			transform.e - originX,
 			transform.f - top,
 		);
 		readbackContext.globalAlpha = context.globalAlpha;
@@ -153,13 +161,23 @@ export const drawImageThroughReadbackCanvas = ({
 		try {
 			context.resetTransform();
 			const copyBounds = new Path2D();
-			copyBounds.rect(left, top, scratchWidth, scratchHeight);
+			copyBounds.rect(left, top, copyWidth, copyHeight);
 			context.clip(copyBounds);
 			context.globalCompositeOperation = 'copy';
 			context.globalAlpha = 1;
 			context.filter = 'none';
 			context.shadowColor = 'transparent';
-			context.drawImage(scratch, left, top);
+			context.drawImage(
+				scratch,
+				left - originX,
+				0,
+				copyWidth,
+				copyHeight,
+				left,
+				top,
+				copyWidth,
+				copyHeight,
+			);
 		} finally {
 			context.restore();
 		}
