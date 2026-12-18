@@ -63,12 +63,14 @@ export const hasGeneratedBoxes = (element: Element): boolean =>
 	getComputedStyle(element).contentVisibility !== 'hidden';
 
 export const drawGeneratedBoxes = ({
+	hostMatrix,
 	element,
 	context,
 	style,
 	rect,
 	scale,
 }: {
+	hostMatrix: DOMMatrix;
 	element: HTMLElement;
 	context: OffscreenCanvasRenderingContext2D;
 	style: CSSStyleDeclaration;
@@ -120,6 +122,11 @@ export const drawGeneratedBoxes = ({
 		alignItems: style.alignItems,
 		alignContent: style.alignContent,
 		gap: style.gap,
+		columnCount: style.columnCount,
+		columnWidth: style.columnWidth,
+		columnGap: style.columnGap,
+		columnFill: style.columnFill,
+		columnRule: style.columnRule,
 		overflow: style.overflow,
 		contain: style.contain,
 		transformStyle: preserves3d(element, style) ? 'preserve-3d' : 'flat',
@@ -169,6 +176,10 @@ export const drawGeneratedBoxes = ({
 				'zoom',
 				'float',
 				'clear',
+				'column-span',
+				'break-before',
+				'break-after',
+				'break-inside',
 				'position',
 				'top',
 				'left',
@@ -220,7 +231,12 @@ export const drawGeneratedBoxes = ({
 			// SVG image rasterization can ignore backface-visibility. Keep the
 			// hidden box in flow so its sibling still gets the same position.
 			if (pseudo.backfaceVisibility === 'hidden') {
-				const matrix = new DOMMatrix();
+				const matrix =
+					host.style.transformStyle === 'preserve-3d'
+						? DOMMatrix.fromMatrix(hostMatrix)
+						: new DOMMatrix();
+				// Do not let the isolated SVG cull again using only the local rotation.
+				box.style.backfaceVisibility = 'visible';
 				if (pseudo.rotate && pseudo.rotate !== 'none')
 					matrix.multiplySelf(makeDOMMatrix(`rotate(${pseudo.rotate})`));
 				if (pseudo.scale && pseudo.scale !== 'none')

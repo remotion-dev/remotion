@@ -5,6 +5,7 @@ import {renderStillOnWeb} from '../render-still-on-web';
 import {
 	backdropFilter,
 	backdropFilterCases,
+	colorBackdropCases,
 	roundedBackdropCases,
 	filteredParent,
 } from './fixtures/backdrop-filter';
@@ -14,7 +15,11 @@ import {
 	countNativePixels,
 } from './native-reference';
 
-for (const scene of [...backdropFilterCases, ...roundedBackdropCases]) {
+for (const scene of [
+	...backdropFilterCases,
+	...roundedBackdropCases,
+	...colorBackdropCases,
+]) {
 	for (const frame of [0, 1]) {
 		test.runIf(server.browser === 'chromium')(
 			`matches native ${scene.mode} backdrop filtering at frame ${frame}`,

@@ -29,15 +29,20 @@ const preferPattern = () => {
 export const drawOpacityGroup = (
 	context: OffscreenCanvasRenderingContext2D,
 	drawable: OffscreenCanvas,
-	left: number,
-	top: number,
+	{left, top, scale}: {left: number; top: number; scale: number},
 ) => {
-	if (!Number.isInteger(left) || !Number.isInteger(top) || !preferPattern())
+	if (
+		!Number.isInteger(left * scale) ||
+		!Number.isInteger(top * scale) ||
+		!preferPattern()
+	)
 		return false;
 	const pattern = context.createPattern(drawable, 'no-repeat');
 	if (!pattern) return false;
 	context.save();
 	context.translate(left, top);
+	// The pattern already contains device pixels at the export scale.
+	if (scale !== 1) context.scale(1 / scale, 1 / scale);
 	context.fillStyle = pattern;
 	context.fillRect(0, 0, drawable.width, drawable.height);
 	context.restore();

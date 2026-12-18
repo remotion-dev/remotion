@@ -7,6 +7,15 @@ const Component = () => {
 				<style>{`
 .generated-paint {width:120px;height:120px;position:relative;background:#eee;box-sizing:border-box}
 .generated-paint::before {content:"";position:absolute;inset:0;background:blue}
+.generated-paint-35 {width:200px;height:100px;column-count:2;column-gap:0}
+.generated-paint-35::before,.generated-paint-35::after {content:"";position:static;display:block;height:100px}
+.generated-paint-35::after {background:red}
+:is(.generated-paint-36,.generated-paint-37,.generated-paint-38,.generated-paint-39,.generated-paint-40) {transform-style:preserve-3d;transform:rotateY(180deg)}
+:is(.generated-paint-36,.generated-paint-37,.generated-paint-38,.generated-paint-39,.generated-paint-40)::before {inset:20px;backface-visibility:hidden}
+:is(.generated-paint-36,.generated-paint-38,.generated-paint-39,.generated-paint-40)::before {transform:rotateY(180deg)}
+.generated-paint-38 {overflow:hidden}
+.generated-paint-40 {contain:paint}
+.generated-paint-39 {transform:none}
 .generated-paint-29 {position:static;transform:translateX(10px)}
 :is(.generated-paint-30,.generated-paint-33,.generated-paint-34) {perspective:500px;transform-style:preserve-3d}
 :is(.generated-paint-30,.generated-paint-33,.generated-paint-34)::before {inset:20px;transform:translateZ(100px)}
@@ -18,7 +27,19 @@ const Component = () => {
 .generated-paint-31::before {inset:-10px}
 .generated-paint-32::before {background:transparent;outline:4px solid blue;outline-offset:-4px}
 `}</style>
-				<div className={`generated-paint generated-paint-${frame}`} />
+				{frame === 39 ? (
+					<div
+						style={{
+							transform: 'rotateY(180deg)',
+							transformStyle: 'preserve-3d',
+							width: 120,
+						}}
+					>
+						<div className="generated-paint generated-paint-39" />
+					</div>
+				) : (
+					<div className={`generated-paint generated-paint-${frame}`} />
+				)}
 			</AbsoluteFill>
 		);
 	}
@@ -189,5 +210,5 @@ export const generatedBoxes = {
 	width: 360,
 	height: 240,
 	fps: 30,
-	durationInFrames: 35,
+	durationInFrames: 41,
 } as const;

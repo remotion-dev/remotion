@@ -47,6 +47,8 @@ export const makeInternalState = ({
 	});
 
 	return {
+		textAncestorY: 0,
+		disableTextSnap: null as boolean | null,
 		overflowClips: new Set<
 			(
 				context: OffscreenCanvasRenderingContext2D,
@@ -58,6 +60,7 @@ export const makeInternalState = ({
 			backgrounds: new WeakMap<Element, string>(),
 			useVariables: new WeakMap<Element, Map<string, string>>(),
 		}),
+		generatedHostMatrix: null as DOMMatrix | null,
 		onBackdropBlurFailure: null as (() => void) | null,
 		getDrawn3dPixels: () => drawnPrecomposedPixels,
 		getPrecomposedTiles: () => precomposedTextures,

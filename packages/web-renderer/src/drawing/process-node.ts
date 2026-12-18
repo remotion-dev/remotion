@@ -4,6 +4,7 @@ import type {InternalState} from '../internal-state';
 import {createLayer} from '../take-screenshot';
 import {
 	calculateTransforms,
+	hasOwnFractionalScroll,
 	type TextMeasurement,
 	type TransformStyleCache,
 } from './calculate-transforms';
@@ -139,13 +140,19 @@ export const getProjectedFill = (
 	if (!/Chrome\/|Chromium\//.test(agent)) return null;
 	const in3DGroup = hasPreserve3dParent(element);
 	if (in3DGroup && !supportsProjectedGroups(agent)) return null;
-	// A face parallel to the viewport can still scale when translated along Z.
-	if (
-		totalMatrix.m14 === 0 &&
-		totalMatrix.m24 === 0 &&
-		(totalMatrix.m44 === 1 || !in3DGroup || hasHardImageEdges())
-	)
-		return null;
+	// Orthographic rotation changes the projected edges even though w stays
+	// constant. Pure depth shears leave the rectangle unchanged.
+	if (totalMatrix.m14 === 0 && totalMatrix.m24 === 0) {
+		if (!in3DGroup || hasHardImageEdges()) return null;
+		const tilted = totalMatrix.m13 !== 0 || totalMatrix.m23 !== 0;
+		const unchanged =
+			totalMatrix.a === 1 &&
+			totalMatrix.d === 1 &&
+			totalMatrix.b === 0 &&
+			totalMatrix.c === 0;
+		if (totalMatrix.m44 === 1 && (!tilted || unchanged)) return null;
+	}
+
 	return {in3DGroup, ...transforms.getProjectedFillGeometry()};
 };
 
@@ -192,6 +199,15 @@ export const processNode = async ({
 		transformStyleCache,
 		isolated: isolatedElements.has(element),
 	});
+
+	if (
+		textMeasurement &&
+		internalState.textAncestorY &&
+		transforms.canSnapText(null)
+	) {
+		textMeasurement.layerTop =
+			(textMeasurement.layerTop ?? 0) + internalState.textAncestorY;
+	}
 
 	const {opacity, computedStyle, totalMatrix, dimensions, precompositing} =
 		transforms;
@@ -578,12 +594,30 @@ export const processNode = async ({
 			pixelHeight: layerPixelHeight,
 		} = layer;
 
+		const inheritedY = transforms.getTextAncestorY();
+		// The layer walk stops at this element, so preserve exclusions from
+		// scrollers and transforms outside it just as for a text mask.
+		const disableTextSnap =
+			internalState.disableTextSnap || !transforms.canSnapText(scale > 1);
+		// The inner root-only walk no longer sees the host transform.
+		const generatedHostMatrix =
+			preserve3d && hasGeneratedBoxes(element) ? totalMatrix : null;
 		const tempContext = await createLayer({
 			transparent: true,
 			cutout: layerRect,
 			element,
 			logLevel,
-			internalState,
+			internalState:
+				generatedHostMatrix ||
+				inheritedY ||
+				(disableTextSnap && !internalState.disableTextSnap)
+					? {
+							...internalState,
+							disableTextSnap,
+							generatedHostMatrix,
+							textAncestorY: internalState.textAncestorY + inheritedY,
+						}
+					: internalState,
 			scale: layerScale,
 			onlyBackgroundClipText: false,
 			waitForPageResponsiveness,
@@ -729,12 +763,17 @@ export const processNode = async ({
 					element.textContent?.trim() ||
 					hasGeneratedBoxes(element)) &&
 				/Chrome\/|Chromium\//.test(userAgent) &&
-				scale === 1 &&
-				destinationRect.width === drawable.width &&
-				destinationRect.height === drawable.height &&
+				(scale === 1 ||
+					(scale > 1 &&
+						(computedStyle.backgroundClip.includes('text') ||
+							inheritedY !== 0 ||
+							element.childElementCount === 0) &&
+						totalMatrix.isIdentity)) &&
+				destinationRect.width * scale === drawable.width &&
+				destinationRect.height * scale === drawable.height &&
 				layerPixelWidth === drawable.width &&
 				layerPixelHeight === drawable.height &&
-				drawOpacityGroup(context, drawable, left, top)
+				drawOpacityGroup(context, drawable, {left, top, scale})
 			)
 				return;
 			if (
@@ -850,7 +889,19 @@ export const processNode = async ({
 		parentRect,
 		logLevel,
 		element,
-		internalState,
+		// A background text mask starts a nested transform walk at this
+		// element. Its own scroll moves the glyphs as well as ancestor scroll.
+		internalState: computedStyle.backgroundClip.includes('text')
+			? {
+					...internalState,
+					disableTextSnap:
+						internalState.disableTextSnap ||
+						hasOwnFractionalScroll(element) ||
+						!transforms.canSnapText(scale > 1),
+					textAncestorY:
+						internalState.textAncestorY + transforms.getTextAncestorY(),
+				}
+			: internalState,
 		scale,
 		hidden,
 	});
