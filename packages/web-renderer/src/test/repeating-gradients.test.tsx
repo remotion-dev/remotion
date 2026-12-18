@@ -5,6 +5,7 @@ import {calculateTransforms} from '../drawing/calculate-transforms';
 import {getPrecomposeRectForFilter} from '../drawing/handle-filter';
 import {hasHardImageEdges} from '../drawing/has-hard-image-edges';
 import {getGradientImage} from '../drawing/repeating-gradient';
+import {inlineGradientFilter} from '../drawing/turn-svg-into-drawable';
 import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
 import {expectNativePixels} from './expect-native-pixels';
@@ -78,14 +79,32 @@ test.for([null, 'color:blue'])(
 				isolated: false,
 				textMeasurement: null,
 			});
+			const canvasFilter =
+				'filter' in OffscreenCanvasRenderingContext2D.prototype;
 			expect(plan.precompositing.needsFilterPrecompositing).toBe(
-				'opacity(0.5)',
+				canvasFilter ? 'opacity(0.5)' : null,
+			);
+			expect(inlineGradientFilter(element, getComputedStyle(element))).toBe(
+				canvasFilter ? null : 'opacity(0.5)',
 			);
 		}
 
 		expect(element.getAttribute('style')).toBe(attribute);
 	},
 );
+
+test('CSS filters paint the gradient and SVG content once without canvas filters', async (t) => {
+	if ('filter' in OffscreenCanvasRenderingContext2D.prototype) {
+		t.skip();
+		return;
+	}
+
+	await expectNativePixels({
+		composition: repeatingGradients,
+		frame: 21,
+		scale: 1,
+	});
+});
 
 test('a temporary SVG filter cannot activate a caption font selector', async () => {
 	// Compare the same opacity group with and without the inactive selector.

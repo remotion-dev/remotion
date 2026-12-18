@@ -26,6 +26,7 @@ import {
 import {canRoundBackdrop} from './round-backdrop';
 import {drawRoundedFill} from './rounded-fill';
 import {setTransform} from './transform';
+import {inlineGradientFilter} from './turn-svg-into-drawable';
 
 export {prepareShadowBox} from './paint-shadow-box';
 
@@ -249,13 +250,14 @@ export const drawElement = async ({
 			borderRadius,
 			inset: false,
 		});
+		const inlineFilter = inlineGradientFilter(element, computedStyle);
 		const layers = getLinearLayers(computedStyle);
 		// Let CSS clip each layer of the replay separately. A canvas clip
 		// for the top layer would also cut off the lower layers' borders.
 		if (element instanceof SVGSVGElement)
 			internalState.visibility.paintedSvgBackgrounds.delete(element);
 		const gradient =
-			!layers && needsGradientImage(backgroundImage)
+			!inlineFilter && !layers && needsGradientImage(backgroundImage)
 				? await getGradientImage({
 						context,
 						textMask: false,
@@ -288,7 +290,7 @@ export const drawElement = async ({
 				computedStyle,
 				backgroundClip: clip,
 			});
-			if (!gradient)
+			if (!gradient && !inlineFilter)
 				await drawBackground({
 					layer,
 					blurred,

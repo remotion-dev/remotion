@@ -3,6 +3,7 @@ import {
 	getEmbeddedFontStyleForSvg,
 	insertFontStyleInSvg,
 } from './embed-registered-fonts-in-svg';
+import {hasLocalLayers} from './inset-paint';
 import {
 	preserveSvgAttributeSelectors,
 	svgStylesBeforeFilter,
@@ -460,6 +461,36 @@ const tracksVisibility = ({
 	}
 };
 
+// Without canvas filter support, let CSS filter the SVG and its gradient
+// together. Spatial filters need a larger paint region than this viewport.
+export const inlineGradientFilter = (
+	element: Element,
+	style: CSSStyleDeclaration,
+) => {
+	if (
+		!(element instanceof SVGSVGElement) ||
+		'filter' in OffscreenCanvasRenderingContext2D.prototype ||
+		style.filter === 'none' ||
+		style.filter === 'opacity(1)' ||
+		!style.backgroundImage.includes('gradient(') ||
+		!hasLocalLayers(style.backgroundImage) ||
+		style.backgroundClip.includes('text') ||
+		style.backgroundAttachment
+			.split(',')
+			.some((value) => value.trim() !== 'scroll') ||
+		style.borderWidth !== '0px' ||
+		style.padding !== '0px' ||
+		style.boxShadow !== 'none' ||
+		style.borderRadius !== '0px' ||
+		style.outlineStyle !== 'none' ||
+		!/^((brightness|contrast|grayscale|hue-rotate|invert|opacity|saturate|sepia)\([^)]+\)\s*)+$/.test(
+			style.filter,
+		)
+	)
+		return null;
+	return style.filter;
+};
+
 // Firefox also paints foreignObject inside <use>. Baking the source
 // background into the template loses each instance's inherited paint.
 export const needsInlineBackground = (svg: SVGSVGElement) =>
@@ -773,11 +804,12 @@ export const turnSvgIntoDrawable = (
 		Boolean(visibility?.has(svg));
 	// The composer already painted the resolved gradient. Strip it only on the clone.
 	const paintedBackground = visibility?.paintedSvgBackgrounds.has(svg);
+	const inlineFilter = inlineGradientFilter(svg, rootStyle);
 	const inlineBackground =
 		!paintedBackground &&
 		!visibilityOverrides.has(0) &&
 		rootStyle.backgroundImage.includes('gradient(') &&
-		needsInlineBackground(svg);
+		(inlineFilter !== null || needsInlineBackground(svg));
 	// Computed style is live. Snapshot before temporary text layout styles
 	// can activate attribute selectors on the source SVG.
 	// The synthetic root and its foreignObject reset inherited SVG paint.
@@ -1214,6 +1246,12 @@ export const turnSvgIntoDrawable = (
 				svgForSerialization.style.setProperty(property, value, 'important');
 			}
 
+			if (inlineFilter)
+				svgForSerialization.style.setProperty(
+					'filter',
+					inlineFilter,
+					'important',
+				);
 			viewport.appendChild(svgForSerialization);
 			imageRoot.appendChild(viewport);
 		} else imageRoot.appendChild(svgForSerialization);

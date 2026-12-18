@@ -23,7 +23,10 @@ import {parseTransformOrigin} from './parse-transform-origin';
 import {svgStylesBeforeFilter} from './preserve-svg-style-selectors';
 import {needsGradientGroup, paintingGradientGroup} from './repeating-gradient';
 import {needsCjkFilterGroup} from './text/cjk';
-import {snapshotSvgTextFonts} from './turn-svg-into-drawable';
+import {
+	inlineGradientFilter,
+	snapshotSvgTextFonts,
+} from './turn-svg-into-drawable';
 
 /**
  * CSS filters that affect children and require precompositing.
@@ -771,6 +774,7 @@ export const calculateTransforms = ({
 				needsCjkFilterGroup(element, computedStyle.filter);
 
 			filterForPrecompositing =
+				inlineGradientFilter(element, computedStyle) !== null ||
 				paintingGradientGroup.has(element) ||
 				(element instanceof SVGSVGElement && svgStylesBeforeFilter.has(element))
 					? null
