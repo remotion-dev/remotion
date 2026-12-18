@@ -7,6 +7,7 @@ import '../symbol-dispose';
 import {
 	clippedWalls,
 	fadingCrossings,
+	fractionalCrossings,
 	orthographicFaces,
 	parallelFloors,
 } from './fixtures/preserve-3d';
@@ -567,6 +568,7 @@ const steepPlaneAtOrigin = {
 const groups = [nestedTilt, movingParent, ...clippedCards];
 const acceleratedGroups = [
 	fadingCrossings,
+	fractionalCrossings,
 	orthographicFaces,
 	...clippedWalls,
 	...parallelFloors,

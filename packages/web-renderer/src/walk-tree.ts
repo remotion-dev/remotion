@@ -308,12 +308,16 @@ export const createPaintOrderTraversal = ({
 				transformStyleCache,
 				isolated: false,
 			});
-			const fill = isolatedElements.has(element)
-				? null
-				: getProjectedFill(element, transforms);
+			// A translucent solid uses the same snapped geometry as the paint
+			// pass, but cannot join a batch of opaque faces.
+			const fill =
+				isolatedElements.has(element) && transforms.opacity === 1
+					? null
+					: getProjectedFill(element, transforms);
 			const style = transforms.computedStyle;
 			if (
 				fill?.in3DGroup &&
+				transforms.opacity === 1 &&
 				!preserve3d &&
 				style.backfaceVisibility === 'visible' &&
 				(visibility.has(element)

@@ -207,6 +207,7 @@ import {pr11215SvgFontRepro} from './fixtures/pr-11215-svg-font-repro';
 import {
 	clippedWalls,
 	fadingCrossings,
+	fractionalCrossings,
 	orthographicFaces,
 	parallelFloors,
 	preserve3dAxisAligned,
@@ -737,6 +738,7 @@ export const Root: React.FC = () => {
 				<Composition {...splitEdges} />
 				<Composition {...preserve3dRotated} />
 				<Composition {...fadingCrossings} />
+				<Composition {...fractionalCrossings} />
 				<Composition {...orthographicFaces} />
 				{[...clippedWalls, ...parallelFloors, ...viewportZooms].map((scene) => (
 					<Composition key={scene.id} {...scene} />

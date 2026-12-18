@@ -641,6 +641,37 @@ export const fadingCrossings = {
 	id: 'fading-crossings',
 } as const;
 
+export const fractionalCrossings = {
+	...grid(
+		Object.fromEntries(
+			[20.25, 20.5, 20.75, 21].flatMap((offset) =>
+				['X', 'Y'].flatMap((axis) =>
+					[false, true].map((reverse) => {
+						const transform = `rotate${axis}(30deg)`;
+						const tilted = box('red', {
+							left: offset,
+							top: offset,
+							transform,
+							opacity: 0.5,
+						});
+						const flatFace = box('blue', {transform: 'translateZ(0)'});
+						const name = `${axis}-${offset}-${reverse}`;
+						return [
+							name,
+							<div key={name} style={preserve3d}>
+								<div style={reverse ? flatFace : tilted} />
+								<div style={reverse ? tilted : flatFace} />
+							</div>,
+						];
+					}),
+				),
+			),
+		),
+		4,
+	),
+	id: 'fractional-crossings',
+} as const;
+
 export const orthographicFaces = {
 	...grid(
 		Object.fromEntries(
