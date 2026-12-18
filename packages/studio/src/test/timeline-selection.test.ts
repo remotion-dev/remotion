@@ -8478,6 +8478,93 @@ test('Deleting selected keyframes ignores selected easings', async () => {
 	}
 });
 
+test('Deleting selected effects skips effects that cannot be deleted', async () => {
+	const calculate = EditorInternals.createTimelineCalculator();
+	const effectNodePathInfo = makeNodePathInfo(
+		['body', 0],
+		['effects', '0'],
+		true,
+		[['0'], ['1']],
+	);
+	const nodePath = effectNodePathInfo.sequenceSubscriptionKey;
+	const propStatuses = {
+		[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
+			durationDependentKeyframes: null,
+			canUpdate: true,
+			props: {},
+			effects: [
+				{canUpdate: false, effectIndex: 0, reason: 'not-call-expression'},
+				{
+					canUpdate: true,
+					callee: 'invert',
+					importPath: '@remotion/effects/invert',
+					effectIndex: 1,
+					props: {},
+				},
+			],
+		},
+	} satisfies PropStatuses;
+	const {tracks} = calculate({
+		sequences: [
+			makeTimelineSequence({schema: {}, effects: [{schema: {}}, {schema: {}}]}),
+		],
+		overrideIdsToNodePaths: {override: nodePath},
+	});
+	const fetchCalls: unknown[] = [];
+	const previousFetch = globalThis.fetch;
+	globalThis.fetch = ((input, init) => {
+		fetchCalls.push({
+			input,
+			body:
+				typeof init?.body === 'string'
+					? JSON.parse(init.body)
+					: (init?.body ?? null),
+		});
+
+		return Promise.resolve({
+			json: () => Promise.resolve({success: true, data: {success: true}}),
+		} as Response);
+	}) as typeof fetch;
+
+	const deleteEffectsAt = (indices: number[]) =>
+		deleteSelectedTimelineItems({
+			currentSelection: null,
+			selections: indices.map((i) => ({
+				type: 'sequence-effect' as const,
+				nodePathInfo: effectNodePathInfo,
+				i,
+			})),
+			tracks,
+			deleteKeyframes,
+			clientId: 'client',
+			confirm: () => Promise.resolve(true),
+			propStatuses,
+			timelinePosition: 0,
+		});
+
+	try {
+		expect(await deleteEffectsAt([0, 1])).toBe(true);
+		expect(fetchCalls).toEqual([
+			{
+				input: '/api/delete-effect',
+				body: [
+					{
+						type: 'single-effect',
+						fileName: '/project/src/Comp.tsx',
+						sequenceNodePath: nodePath,
+						effectIndex: 1,
+					},
+				],
+			},
+		]);
+
+		expect(await deleteEffectsAt([0])).toBe(false);
+		expect(fetchCalls).toHaveLength(1);
+	} finally {
+		globalThis.fetch = previousFetch;
+	}
+});
+
 test('Deleting all selected keyframes preserves the value at the playhead', async () => {
 	const calculate = EditorInternals.createTimelineCalculator();
 	const schema = {
