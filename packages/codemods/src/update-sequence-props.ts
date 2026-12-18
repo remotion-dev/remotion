@@ -603,27 +603,18 @@ const applyGoogleFontSourceEdits = ({
 	ast: File;
 	updates: SequencePropUpdate[];
 }) => {
-	const fonts = new Map<string, GoogleFontSourceEdit>();
-	let hasFontFamilyUpdate = false;
-	for (const update of updates) {
-		if (update.key === 'style.fontFamily') {
-			hasFontFamilyUpdate = true;
-		}
-
-		if (update.googleFont) {
-			fonts.set(update.googleFont.importName, update.googleFont);
-		}
-	}
-
-	if (!hasFontFamilyUpdate && fonts.size === 0) {
+	const hasFontFamilyUpdate = updates.some(
+		({key}) => key === 'style.fontFamily',
+	);
+	const fonts = updates.flatMap(({googleFont}) => googleFont ?? []);
+	if (!hasFontFamilyUpdate && fonts.length === 0) {
 		return;
 	}
 
 	const imports = getGoogleFontImports(ast);
 	const usedNames = collectTopLevelIdentifierNames(ast);
-	for (const font of fonts.values()) {
+	for (const font of fonts) {
 		const existing = imports.get(font.importName) ?? [];
-		imports.delete(font.importName);
 		if (
 			existing.some((name) =>
 				hasTopLevelLoadFontCall({ast, localName: name, font}),
@@ -634,6 +625,10 @@ const applyGoogleFontSourceEdits = ({
 
 		const localName =
 			existing[0] ?? insertLoadFontImport({ast, font, usedNames});
+		if (existing.length === 0) {
+			imports.set(font.importName, [localName]);
+		}
+
 		insertLoadFontCall({ast, font, localName});
 	}
 

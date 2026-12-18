@@ -13,6 +13,14 @@ const normalizeFamily = (family: string) =>
 		.replace(/[^a-z0-9]/g, '')
 		.replace(/\d/g, (digit) => digits[Number(digit)]);
 
+const getPropertyName = (
+	node: namedTypes.MemberExpression | namedTypes.ObjectProperty,
+) => {
+	const key = node.type === 'ObjectProperty' ? node.key : node.property;
+	if (key.type === 'Identifier' && !node.computed) return key.name;
+	return key.type === 'StringLiteral' ? key.value : null;
+};
+
 const getBinding = (path: NodePath): NodePath | null => {
 	const {name} = path.node;
 	const bindings = path.scope.lookup(name)?.getBindings()[name];
@@ -32,7 +40,7 @@ const getBinding = (path: NodePath): NodePath | null => {
 		return declaration;
 	if (
 		declaration.node.type !== 'VariableDeclarator' ||
-		declaration.node.id !== bindings[0].node
+		declaration.node.id !== binding.node
 	)
 		return null;
 
@@ -67,6 +75,22 @@ const resolveConstant = (path: NodePath): NodePath | null => {
 			declaration.parent?.node.kind !== 'const'
 		)
 			return null;
+		const {id} = declaration.node as namedTypes.VariableDeclarator;
+		if (id.type !== 'Identifier') {
+			if (
+				id.type === 'ObjectPattern' &&
+				id.properties.some(
+					(property) =>
+						property.type === 'ObjectProperty' &&
+						getPropertyName(property) === 'fontFamily' &&
+						property.value.type === 'Identifier' &&
+						property.value.name === node.name,
+				)
+			)
+				return declaration;
+			return null;
+		}
+
 		path = declaration.get('init');
 	}
 
@@ -92,28 +116,35 @@ const getFamilyValue = (path: NodePath, seen: Set<Node>): string | null => {
 		return value;
 	}
 
-	if (
-		node.type === 'ImportSpecifier' &&
-		getImportedName(node) === 'fontFamily'
-	) {
-		const declaration = resolved.parent?.node as Node;
-		if (
-			declaration.type === 'ImportDeclaration' &&
-			declaration.source.value.startsWith(prefix)
-		) {
-			return declaration.source.value.slice(prefix.length);
-		}
+	const fromCall =
+		node.type === 'VariableDeclarator' ||
+		(node.type === 'MemberExpression' &&
+			getPropertyName(resolved.node) === 'fontFamily');
+	let source = resolved;
+	if (fromCall) {
+		const result = resolveConstant(
+			resolved.get(node.type === 'VariableDeclarator' ? 'init' : 'object'),
+		);
+		if (result?.node.type !== 'CallExpression') return null;
+		const loader = resolveConstant(result.get('callee'));
+		if (!loader) return null;
+		source = loader;
 	}
 
-	return null;
-};
+	const specifier = source.node as Node;
+	if (specifier.type !== 'ImportSpecifier') return null;
+	const expectedExports = fromCall
+		? ['loadFont', 'loadVariableFont', 'getInfo']
+		: ['fontFamily'];
+	if (!expectedExports.includes(getImportedName(specifier))) return null;
+	const declaration = source.parent.node as Node;
+	if (
+		declaration.type !== 'ImportDeclaration' ||
+		!declaration.source.value.startsWith(prefix)
+	)
+		return null;
 
-const getPropertyName = (
-	node: namedTypes.MemberExpression | namedTypes.ObjectProperty,
-) => {
-	const key = node.type === 'ObjectProperty' ? node.key : node.property;
-	if (key.type === 'Identifier' && !node.computed) return key.name;
-	return key.type === 'StringLiteral' ? key.value : null;
+	return declaration.source.value.slice(prefix.length);
 };
 
 const cssFontDeclaration = /\bfont(?:-family)?\s*:/i;
@@ -161,7 +192,7 @@ const getUsedFamilies = (ast: File, candidates: string[]) => {
 			return false;
 		},
 		visitMemberExpression(path) {
-			if (getPropertyName(path.node) === 'fontFamily') dynamic = true;
+			if (getPropertyName(path.node) === 'fontFamily') add('fontFamily', path);
 			return this.traverse(path);
 		},
 		visitObjectProperty(path) {
