@@ -45,7 +45,7 @@
     "sirv-cli": "3.0.1",
     "tailwindcss": "4.3.3",
     "typescript": "5.9.3",
-    "vite": "8.3.4"
+    "vite": "8.3.7"
   },
   "engines": {
     "node": "^22.22.0 || >=24"

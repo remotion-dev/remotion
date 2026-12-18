@@ -38,9 +38,67 @@ const Canvas: React.FC<{
 };
 
 const Component: React.FC<{
+	readonly padded: boolean;
 	readonly positionCases: readonly (readonly [ObjectFit, string])[];
-}> = ({positionCases}) => {
+}> = ({positionCases, padded}) => {
 	const frame = useCurrentFrame();
+	if (padded && frame >= 2) {
+		return (
+			<AbsoluteFill
+				style={{
+					backgroundColor: 'white',
+					display: 'grid',
+					gridTemplateColumns: 'repeat(4,120px)',
+					gridTemplateRows: '240px',
+				}}
+			>
+				{(['fill', 'cover', 'none', 'contain'] as const).map((objectFit, i) => {
+					const style: React.CSSProperties = {
+						width: 20,
+						height: 20,
+						padding:
+							frame === 7 && i < 2
+								? '9.5px 10.5px 10.5px 9.5px'
+								: frame === 8 && i < 2
+									? '10.5px 9.5px 9.5px 10.5px'
+									: 10,
+						border: frame >= 5 ? '4px solid rebeccapurple' : undefined,
+						...(frame === 6 ? {borderWidth: '2px 4px 6px 8px'} : {}),
+						backgroundClip: frame === 3 ? 'content-box' : 'border-box',
+						...(frame === 4
+							? {
+									backgroundImage: 'url(' + png + ')',
+									backgroundSize: '100% 100%',
+									imageRendering: 'pixelated',
+									backgroundRepeat: 'no-repeat',
+									backgroundOrigin: 'content-box',
+								}
+							: {}),
+						boxSizing: 'content-box',
+						objectFit,
+						objectPosition: i < 2 ? 'right bottom' : 'left 4px top 2px',
+						zoom: [0.5, 1, 2, 4][i],
+						backgroundColor: '#ddd',
+					};
+					return (
+						<div
+							key={objectFit}
+							style={{
+								zoom: i % 2 === 1 ? 0.5 : 1,
+								display: 'flex',
+								flexDirection: 'column',
+								alignItems: 'flex-start',
+							}}
+						>
+							<Img src={objectFit === 'fill' ? svg : png} style={style} />
+							<Canvas style={style} alpha={1} />
+						</div>
+					);
+				})}
+			</AbsoluteFill>
+		);
+	}
+
 	return (
 		<AbsoluteFill
 			style={{
@@ -54,6 +112,13 @@ const Component: React.FC<{
 				positionCases.map(([objectFit, position]) => {
 					const style: React.CSSProperties = {
 						display: 'block',
+						...(padded
+							? {
+									boxSizing: 'border-box' as const,
+									border: '2px solid #222',
+									padding: '16px 6px 20px 10px',
+								}
+							: {}),
 						width: 60,
 						height: 80,
 						objectFit,
@@ -77,13 +142,20 @@ const Component: React.FC<{
 };
 
 export const objectPosition = {
-	component: () => <Component positionCases={cases} />,
+	component: () => <Component positionCases={cases} padded={false} />,
 	id: 'object-position',
 	width: 480,
 	height: 240,
 	fps: 25,
 	durationInFrames: 2,
 } as const;
+
+export const objectPositionPadded = {
+	...objectPosition,
+	component: () => <Component positionCases={cases} padded />,
+	id: 'object-position-padded',
+	durationInFrames: 9,
+};
 
 const mathCases = [
 	['contain', '50% calc(50% + min(10px, 10%))'],
@@ -98,7 +170,7 @@ const mathCases = [
 export const objectPositionMath = {
 	...objectPosition,
 	id: 'object-position-math',
-	component: () => <Component positionCases={mathCases} />,
+	component: () => <Component positionCases={mathCases} padded={false} />,
 } as const;
 
 const PortraitCanvas = ({

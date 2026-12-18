@@ -73,8 +73,6 @@ type MeasuredOutlines = {
 	readonly outlinesByKey: ReadonlyMap<string, CanvasOutline>;
 };
 
-// As in the Remotion Studio, a position that is not in pixels does not move, but
-// it does not stop the other selected layers, and it counts for their bounding box.
 const canStartMove = ({reasons}: CanvasLayerMove) =>
 	reasons.some((reason) => reason === null || reason === 'not-in-pixels');
 
@@ -627,7 +625,7 @@ export const CanvasOutlineOverlay = React.memo(
 					return targets.flatMap((target) => {
 						if (
 							(!target.selected && !target.containsSelection) ||
-							!canStartMove(getMove([target]))
+							getMove([target]).layers.length === 0
 						) {
 							return [];
 						}

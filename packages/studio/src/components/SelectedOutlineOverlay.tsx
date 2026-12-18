@@ -462,8 +462,13 @@ const calculateOutlineTargets = ({
 			transformOriginPropStatus?.status === 'static' ||
 			(transformOriginPropStatus?.status === 'keyframed' &&
 				transformOriginPropStatus.interpolationFunction === 'interpolate');
+		// Dragging the transform origin adjusts translate to keep the layer in place.
+		// The handle uses parseEditorTranslate(), which reads "50% 10px" as
+		// "0px 0px", so dragging it would overwrite both offsets.
 		const canTransformOriginTranslateStatus =
-			propStatus?.status === 'static' ||
+			(propStatus?.status === 'static' &&
+				fieldSchema?.type === 'translate' &&
+				!String(propStatus.codeValue ?? fieldSchema.default).includes('%')) ||
 			(propStatus?.status === 'keyframed' &&
 				propStatus.interpolationFunction === 'interpolate');
 		const canTransformOriginDrag =

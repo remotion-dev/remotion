@@ -1,6 +1,7 @@
 import {afterEach, expect, test, vi} from 'vitest';
 import type {WebRenderScope} from '../create-scaffold';
 import {waitForReady} from '../wait-for-ready';
+import {withResolvers} from '../with-resolvers';
 const scope = (): WebRenderScope => ({
 	afterCommit: null,
 	errorHolder: null,
@@ -154,9 +155,13 @@ test('rechecks holds acquired during release before resolving', async () => {
 
 test('an animation tick cannot capture a pending React update', async () => {
 	const ticks: FrameRequestCallback[] = [];
-	vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) =>
-		ticks.push(callback),
-	);
+	const nextTick = withResolvers<void>();
+	vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+		ticks.push(callback);
+		if (ticks.length === 2) nextTick.resolve();
+		return ticks.length;
+	});
+	vi.stubGlobal('cancelAnimationFrame', vi.fn());
 	const commits: Array<() => void> = [];
 	const state = {
 		...scope(),
@@ -170,8 +175,9 @@ test('an animation tick cannot capture a pending React update', async () => {
 	await Promise.resolve();
 	expect(commits).toHaveLength(1);
 	ticks[0](0);
-	// A second tick is only requested if the wait is still pending.
-	await vi.waitFor(() => expect(ticks).toHaveLength(2));
+	// Polling with a timer can pick up unrelated frames on a shared page.
+	await Promise.race([nextTick.promise, waiting]);
+	expect(ticks).toHaveLength(2);
 	expect(done).not.toHaveBeenCalled();
 	commits[0]();
 	await waiting;
