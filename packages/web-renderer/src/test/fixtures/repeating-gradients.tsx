@@ -2,6 +2,27 @@ import {AbsoluteFill, useCurrentFrame} from 'remotion';
 
 const Component = () => {
 	const frame = useCurrentFrame();
+	if (frame >= 12) {
+		return (
+			<AbsoluteFill style={{backgroundColor: 'white'}}>
+				<style>{'.filtered-gradient-root { filter: opacity(0.5); }'}</style>
+				<svg
+					width={360}
+					height={240}
+					className="filtered-gradient-root"
+					style={{
+						backgroundImage:
+							frame === 12
+								? 'repeating-conic-gradient(red 0deg 45deg,blue 45deg 90deg)'
+								: 'repeating-linear-gradient(90deg,red 0 20px,blue 20px 40px)',
+					}}
+				>
+					<rect x={40} y={40} width={280} height={160} fill="lime" />
+				</svg>
+			</AbsoluteFill>
+		);
+	}
+
 	if (frame >= 10) {
 		const backgroundImage =
 			'repeating-linear-gradient(90deg,currentColor 0 20px,blue 20px 40px)';
@@ -245,5 +266,5 @@ export const repeatingGradients = {
 	width: 360,
 	height: 240,
 	fps: 30,
-	durationInFrames: 12,
+	durationInFrames: 14,
 } as const;
