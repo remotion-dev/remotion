@@ -325,6 +325,7 @@ export type ModalState =
 	| {
 			type: 'fix-computed-default-props';
 			compositionId: string;
+			reason: string;
 			location: CodePosition | null;
 	  }
 	| {

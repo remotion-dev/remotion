@@ -3,10 +3,12 @@ import type {Node} from '@babel/types';
 import type {
 	CanUpdateDefaultPropsResponse,
 	CompositionComponentInfoRequest,
+	SymbolicatedStackFrame,
 } from '@remotion/studio-shared';
 import {NoReactInternals} from 'remotion/no-react';
 import type {CodemodProject} from './codemod-project';
 import {resolveCompositionComponentInProject} from './resolve-composition-component-location';
+import {extractStaticValue} from './sequence-props';
 import {getStaticStringValue} from './sequence-props/static-string-value';
 
 type AstNode = Node & Record<string, unknown>;
@@ -237,11 +239,15 @@ const jsxAttributeString = (attribute: AstNode | null) => {
 const findCompositionElement = ({
 	ast,
 	compositionId,
+	symbolicatedStack,
 }: {
 	ast: AstNode;
 	compositionId: string;
-}) => {
+	symbolicatedStack: SymbolicatedStackFrame | null;
+}): AstNode | null => {
 	let result: AstNode | null = null;
+	let dynamicRegistration: AstNode | null = null;
+	let closestDistance = Infinity;
 	visit(ast, (node) => {
 		if (node.type !== 'JSXOpeningElement') {
 			return false;
@@ -257,15 +263,30 @@ const findCompositionElement = ({
 			return false;
 		}
 
-		if (jsxAttributeString(getJsxAttribute(node, 'id')) === compositionId) {
+		const id = jsxAttributeString(getJsxAttribute(node, 'id'));
+		if (id === compositionId) {
 			result = node;
 			return true;
+		}
+
+		if (
+			id === null &&
+			node.loc &&
+			node.loc.start.line === symbolicatedStack?.originalLineNumber
+		) {
+			const distance = Math.abs(
+				node.loc.start.column - (symbolicatedStack.originalColumnNumber ?? 0),
+			);
+			if (distance < closestDistance) {
+				dynamicRegistration = node;
+				closestDistance = distance;
+			}
 		}
 
 		return false;
 	});
 
-	return result;
+	return result ?? dynamicRegistration;
 };
 
 const relativeToRoot = (filePath: string, rootDir: string) => {
@@ -311,7 +332,9 @@ export const getCompositionFile = ({
 
 		try {
 			const ast = parseSource(source);
-			if (findCompositionElement({ast, compositionId})) {
+			if (
+				findCompositionElement({ast, compositionId, symbolicatedStack: null})
+			) {
 				return relativeToRoot(filePath, project.rootDir);
 			}
 		} catch {
@@ -490,205 +513,218 @@ export const getRootFileForProject = ({
 	}
 };
 
-const staticFileToken = 'remotion-file:';
-const dateToken = 'remotion-date:';
-
-type ExtractedStaticValue = {success: true; value: unknown} | {success: false};
-
-const extractSpecialDefaultPropValue = (
-	node: AstNode,
-): ExtractedStaticValue | null => {
-	if (node.type === 'CallExpression') {
-		const callee = getNode(node, 'callee');
-		const args = getNodes(node, 'arguments');
-		if (
-			callee?.type === 'Identifier' &&
-			getString(callee, 'name') === 'staticFile' &&
-			args.length === 1
-		) {
-			const value = getStaticStringValue(args[0]);
-			if (value !== null) {
-				return {
-					success: true,
-					value: `${staticFileToken}${value
-						.split('/')
-						.map(encodeURIComponent)
-						.join('/')}`,
-				};
-			}
-		}
-
-		return {success: false};
-	}
-
-	if (node.type === 'NewExpression') {
-		const callee = getNode(node, 'callee');
-		const args = getNodes(node, 'arguments');
-		if (
-			callee?.type === 'Identifier' &&
-			getString(callee, 'name') === 'Date' &&
-			args.length === 1
-		) {
-			const value = getStaticStringValue(args[0]);
-			if (value !== null) {
-				return {success: true, value: `${dateToken}${value}`};
-			}
-		}
-
-		return {success: false};
-	}
-
-	return null;
-};
-
-const extractStaticDefaultPropValue = (node: AstNode): ExtractedStaticValue => {
-	const special = extractSpecialDefaultPropValue(node);
-	if (special !== null) {
-		return special;
-	}
-
-	switch (node.type) {
-		case 'Identifier':
-			return node.name === 'undefined'
-				? {success: true, value: NoReactInternals.UNDEFINED_TOKEN}
-				: {success: false};
-		case 'StringLiteral':
-		case 'TemplateLiteral': {
-			const value = getStaticStringValue(node);
-			if (value === null) {
-				return {success: false};
-			}
-
-			return {
-				success: true,
-				value: value.startsWith(NoReactInternals.UNDEFINED_TOKEN)
-					? NoReactInternals.UNDEFINED_TOKEN + value
-					: value,
-			};
-		}
-
-		case 'NumericLiteral':
-		case 'BooleanLiteral':
-			return {success: true, value: node.value};
-		case 'NullLiteral':
-			return {success: true, value: null};
-		case 'UnaryExpression': {
-			const argument = getNode(node, 'argument');
-			const operator = getString(node, 'operator');
-			if (
-				argument?.type === 'NumericLiteral' &&
-				typeof argument.value === 'number' &&
-				(operator === '-' || operator === '+')
-			) {
-				return {
-					success: true,
-					value: operator === '-' ? -argument.value : argument.value,
-				};
-			}
-
-			return {success: false};
-		}
-
-		case 'TSAsExpression': {
-			const expression = getNode(node, 'expression');
-			return expression
-				? extractStaticDefaultPropValue(expression)
-				: {success: false};
-		}
-
-		case 'ArrayExpression': {
-			const {elements} = node;
-			if (!Array.isArray(elements)) {
-				return {success: false};
-			}
-
-			const values: unknown[] = [];
-			for (const element of elements) {
-				if (!isAstNode(element) || element.type === 'SpreadElement') {
-					return {success: false};
-				}
-
-				const extracted = extractStaticDefaultPropValue(element);
-				if (!extracted.success) {
-					return extracted;
-				}
-
-				values.push(extracted.value);
-			}
-
-			return {success: true, value: values};
-		}
-
-		case 'ObjectExpression': {
-			const result: Record<string, unknown> = {};
-			for (const property of getNodes(node, 'properties')) {
-				if (property.type !== 'ObjectProperty') {
-					return {success: false};
-				}
-
-				const value = getNode(property, 'value');
-				if (!value) {
-					return {success: false};
-				}
-
-				const extracted = extractStaticDefaultPropValue(value);
-				if (!extracted.success) {
-					return extracted;
-				}
-
-				const key = getNode(property, 'key');
-				const propertyName =
-					key?.type === 'Identifier'
-						? getString(key, 'name')
-						: key?.type === 'StringLiteral' || key?.type === 'NumericLiteral'
-							? String(key.value)
-							: null;
-				if (propertyName !== null) {
-					result[propertyName] = extracted.value;
-				}
-			}
-
-			return {success: true, value: result};
-		}
-
-		default:
-			return {success: false};
-	}
-};
+const missingCompositionReason = (compositionId: string) =>
+	`Studio couldn’t find a registration with the literal ID “${compositionId}”. Give each composition or still its own string ID.`;
 
 export const computeCanUpdateDefaultPropsFromContent = (
 	content: string,
 	compositionId: string,
+	symbolicatedStack: SymbolicatedStackFrame | null,
 ): CanUpdateDefaultPropsResponse => {
 	try {
 		const ast = parseSource(content);
-		const composition = findCompositionElement({ast, compositionId});
-		const defaultProps = composition
-			? getJsxAttribute(composition, 'defaultProps')
-			: null;
-		const value = defaultProps ? getNode(defaultProps, 'value') : null;
+		const composition = findCompositionElement({
+			ast,
+			compositionId,
+			symbolicatedStack,
+		});
+		if (!composition) {
+			return {
+				canUpdate: false,
+				reason: missingCompositionReason(compositionId),
+			};
+		}
+
+		const reasons: string[] = [];
+		const id = getJsxAttribute(composition, 'id');
+		const dynamicId = jsxAttributeString(id) === null;
+		const describe = (node: Node) => {
+			const source = content.slice(node.start!, node.end!).replace(/\s+/g, ' ');
+			return source.length > 80 ? `${source.slice(0, 79)}…` : source;
+		};
+
+		if (dynamicId) {
+			const value = id ? getNode(id, 'value') : null;
+			reasons.push(
+				value?.type === 'JSXExpressionContainer'
+					? `The ID is computed from “${describe(value.expression)}”.`
+					: 'The registration has no explicit ID.',
+			);
+		}
+
+		const extract = (node: Node, path: string): unknown => {
+			switch (node.type) {
+				case 'Identifier':
+				case 'MemberExpression':
+					if (node.type === 'Identifier' && node.name === 'undefined') {
+						return NoReactInternals.UNDEFINED_TOKEN;
+					}
+
+					reasons.push(`${path} references “${describe(node)}”.`);
+					return;
+				case 'StringLiteral':
+				case 'TemplateLiteral': {
+					const value = getStaticStringValue(node);
+					if (value === null) {
+						reasons.push(
+							`${path} contains a template string with interpolated values.`,
+						);
+						return;
+					}
+
+					return value.startsWith(NoReactInternals.UNDEFINED_TOKEN)
+						? NoReactInternals.UNDEFINED_TOKEN + value
+						: value;
+				}
+
+				case 'NumericLiteral':
+				case 'BooleanLiteral':
+					return node.value;
+				case 'NullLiteral':
+					return null;
+				case 'UnaryExpression':
+					if (
+						node.argument.type === 'NumericLiteral' &&
+						(node.operator === '-' || node.operator === '+')
+					) {
+						return node.operator === '-'
+							? -node.argument.value
+							: node.argument.value;
+					}
+
+					break;
+				case 'TSAsExpression':
+					return extract(node.expression, path);
+				case 'CallExpression':
+				case 'NewExpression': {
+					const special = extractStaticValue(node, {allowSpecialValues: true});
+					if (special !== undefined) {
+						return special;
+					}
+
+					if (
+						node.type === 'CallExpression' &&
+						node.callee.type === 'Identifier' &&
+						node.callee.name === 'staticFile'
+					) {
+						reasons.push(
+							`${path} must pass a single string literal to staticFile().`,
+						);
+						return;
+					}
+
+					if (
+						node.type === 'NewExpression' &&
+						node.callee.type === 'Identifier' &&
+						node.callee.name === 'Date'
+					) {
+						reasons.push(
+							`${path} must pass a single string literal to new Date().`,
+						);
+						return;
+					}
+
+					reasons.push(
+						node.type === 'NewExpression'
+							? `${path} creates an instance of “${describe(node.callee)}”.`
+							: `${path} calls ${describe(node.callee)}().`,
+					);
+					return;
+				}
+
+				case 'ArrayExpression':
+					return node.elements.map((element, index) => {
+						if (element === null) {
+							reasons.push(`${path}[${index}] is an empty array slot.`);
+							return;
+						}
+
+						return extract(element, `${path}[${index}]`);
+					});
+				case 'ObjectExpression': {
+					const result: Record<string, unknown> = {};
+					for (const property of node.properties) {
+						if (property.type !== 'ObjectProperty') {
+							extract(property, path);
+							continue;
+						}
+
+						const {key} = property;
+						const name =
+							key.type === 'Identifier'
+								? key.name
+								: key.type === 'StringLiteral' || key.type === 'NumericLiteral'
+									? String(key.value)
+									: null;
+						if (
+							name === null ||
+							(property.computed && key.type === 'Identifier')
+						) {
+							reasons.push(`${path} uses the computed key [${describe(key)}].`);
+							continue;
+						}
+
+						const field = /^[a-zA-Z_$][\w$]*$/.test(name)
+							? `.${name}`
+							: `[${JSON.stringify(name)}]`;
+						result[name] = extract(property.value, path + field);
+					}
+
+					return result;
+				}
+
+				case 'SpreadElement':
+					reasons.push(`${path} uses the spread “${describe(node)}”.`);
+					return;
+				case 'ObjectMethod':
+					reasons.push(
+						`${path} defines a method named “${describe(node.key)}”.`,
+					);
+					return;
+				default:
+					break;
+			}
+
+			reasons.push(`${path} is computed from “${describe(node)}”.`);
+		};
+
+		const defaultProps = getJsxAttribute(composition, 'defaultProps');
+		const attributeValue = defaultProps ? getNode(defaultProps, 'value') : null;
 		const expression =
-			value?.type === 'JSXExpressionContainer'
-				? getNode(value, 'expression')
+			attributeValue?.type === 'JSXExpressionContainer'
+				? attributeValue.expression
 				: null;
-		const extracted = expression
-			? extractStaticDefaultPropValue(expression)
-			: {success: false as const};
+		const extracted = expression ? extract(expression, 'defaultProps') : null;
+		if (!defaultProps) {
+			reasons.push('The registration has no defaultProps attribute.');
+		}
+
+		if (reasons.length > 0) {
+			const advice = dynamicId
+				? 'Give each registration a literal ID and inline defaults.'
+				: !defaultProps || expression?.type === 'Identifier'
+					? 'Define the object inline on the registration.'
+					: 'Pass plain values inline and move calculations into the component.';
+			return {
+				canUpdate: false,
+				reason: [...reasons.slice(0, 3), advice].join(' '),
+			};
+		}
 
 		if (
-			!extracted.success ||
-			extracted.value === null ||
-			typeof extracted.value !== 'object' ||
-			Array.isArray(extracted.value)
+			extracted === null ||
+			typeof extracted !== 'object' ||
+			Array.isArray(extracted)
 		) {
-			throw new Error(
-				`Could not find or extract defaultProps for composition "${compositionId}"`,
-			);
+			return {
+				canUpdate: false,
+				reason: 'The defaultProps attribute must contain an inline object.',
+			};
 		}
 
 		return {
 			canUpdate: true,
-			currentDefaultProps: extracted.value as Record<string, unknown>,
+			currentDefaultProps: extracted as Record<string, unknown>,
 		};
 	} catch (error) {
 		return {
@@ -701,13 +737,17 @@ export const computeCanUpdateDefaultPropsFromContent = (
 export const getCanUpdateDefaultPropsForProject = ({
 	compositionId,
 	project,
+	symbolicatedStack,
 }: {
 	compositionId: string;
 	project: CodemodProject;
+	symbolicatedStack: SymbolicatedStackFrame | null;
 }): CanUpdateDefaultPropsResponse => {
-	const compositionFile = getCompositionFile({compositionId, project});
-	if (compositionFile === null) {
-		return {canUpdate: false, reason: 'Cannot find root file in project'};
+	const compositionFile =
+		getCompositionFile({compositionId, project}) ??
+		symbolicatedStack?.originalFileName;
+	if (!compositionFile) {
+		return {canUpdate: false, reason: missingCompositionReason(compositionId)};
 	}
 
 	if (
@@ -722,9 +762,14 @@ export const getCanUpdateDefaultPropsForProject = ({
 		};
 	}
 
-	const filePath = findProjectFile({filePath: compositionFile, project});
-	return computeCanUpdateDefaultPropsFromContent(
-		project.files[filePath],
-		compositionId,
-	);
+	try {
+		const filePath = findProjectFile({filePath: compositionFile, project});
+		return computeCanUpdateDefaultPropsFromContent(
+			project.files[filePath],
+			compositionId,
+			symbolicatedStack,
+		);
+	} catch {
+		return {canUpdate: false, reason: missingCompositionReason(compositionId)};
+	}
 };

@@ -211,7 +211,7 @@ export const CompositionDefaultPropsSection: React.FC<{
 }> = ({composition, currentDefaultProps, readOnlyStudio, setDefaultProps}) => {
 	const z = useZodIfPossible();
 	const zodTypes = useZodTypesIfPossible();
-	const canSaveDefaultProps = useContext(ObserveDefaultPropsContext);
+	const cannotSaveReason = useContext(ObserveDefaultPropsContext);
 	const {setSelectedModal} = useContext(SetSelectedModalContext);
 	const [defaultPropsMode, setDefaultPropsMode] =
 		useState<DataEditorMode>('schema');
@@ -292,8 +292,7 @@ export const CompositionDefaultPropsSection: React.FC<{
 		return null;
 	}
 
-	const hasComputedDefaultProps =
-		!readOnlyStudio && canSaveDefaultProps === false;
+	const hasComputedDefaultProps = !readOnlyStudio && cannotSaveReason !== null;
 
 	return (
 		<div style={compositionDefaultPropsSection}>
@@ -337,6 +336,7 @@ export const CompositionDefaultPropsSection: React.FC<{
 								setSelectedModal({
 									type: 'fix-computed-default-props',
 									compositionId,
+									reason: cannotSaveReason,
 									location:
 										location?.source && location.line !== null
 											? {

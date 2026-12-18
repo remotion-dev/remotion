@@ -40,6 +40,7 @@ const save = (input: string, field: z.ZodType, value: unknown) => {
 	const read = CodemodsInternals.computeCanUpdateDefaultPropsFromContent(
 		output,
 		'Test',
+		null,
 	);
 	if (!read.canUpdate) {
 		throw new Error(read.reason);

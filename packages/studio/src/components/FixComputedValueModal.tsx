@@ -78,7 +78,7 @@ export const FixComputedValueModal: React.FC<{
 			}
 			description={
 				isDefaultProps
-					? `Studio can’t save changes to the default props for “${state.compositionId}”. Define them inline in the composition registration or ask an agent to do it.`
+					? `Studio can’t save edits to “${state.compositionId}”. ${state.reason}`
 					: 'This value cannot be interactively edited because it is computed. Edit the code to make it interactive, or ask an agent to do it.'
 			}
 			prompt={

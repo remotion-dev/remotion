@@ -54,7 +54,7 @@ test('shows invalid empty defaults and keeps computed defaults read-only indepen
 	const setDefaultProps = mock(() => undefined);
 	const setSelectedModal = mock(() => undefined);
 	const editor = (
-		canSave: boolean | null,
+		cannotSaveReason: string | null,
 		defaultProps: Record<string, unknown>,
 	) => (
 		<StudioServerConnectionCtx.Provider
@@ -67,7 +67,7 @@ test('shows invalid empty defaults and keeps computed defaults read-only indepen
 		>
 			<ZodProvider>
 				<SetSelectedModalContext.Provider value={{setSelectedModal}}>
-					<ObserveDefaultPropsContext.Provider value={canSave}>
+					<ObserveDefaultPropsContext.Provider value={cannotSaveReason}>
 						<CompositionDefaultPropsSection
 							composition={{...composition, defaultProps}}
 							currentDefaultProps={defaultProps}
@@ -90,12 +90,15 @@ test('shows invalid empty defaults and keeps computed defaults read-only indepen
 		align: 'left',
 		layers: [{size: 24, visible: true}],
 	};
-	rerender(editor(false, props));
+	const reason =
+		'defaultProps references “defaults”. Define the object inline.';
+	rerender(editor(reason, props));
 	expect(screen.getByText('Computed default props')).toBeTruthy();
 	fireEvent.click(screen.getByRole('button', {name: 'Fix'}));
 	expect(setSelectedModal).toHaveBeenCalledWith({
 		type: 'fix-computed-default-props',
 		compositionId: composition.id,
+		reason,
 		location: null,
 	});
 	expect(screen.queryByRole('button', {name: '1'})).toBeNull();
@@ -132,7 +135,7 @@ test('shows invalid empty defaults and keeps computed defaults read-only indepen
 	expect(screen.queryByRole('button', {name: '1'})).toBeNull();
 	expect(screen.getByText('Computed default props')).toBeTruthy();
 
-	rerender(editor(true, props));
+	rerender(editor(null, props));
 	expect(screen.queryByText('Computed default props')).toBeNull();
 	const editableTitle = screen.getByRole<HTMLInputElement>('textbox', {
 		name: 'title',

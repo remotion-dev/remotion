@@ -121,7 +121,7 @@ test('resolves default props from the registration file the client sends', async
 			result: {
 				canUpdate: false,
 				reason:
-					'Could not find or extract defaultProps for composition "Computed"',
+					'defaultProps calls makeProps(). Pass plain values inline and move calculations into the component.',
 			},
 			compositionFile: files.other,
 		});
@@ -135,7 +135,7 @@ test('resolves default props from the registration file the client sends', async
 			result: {
 				canUpdate: false,
 				reason:
-					'Could not determine which file registers this composition, checked the root file: Could not find or extract defaultProps for composition "TitlePanel"',
+					'Studio checked the root file because it couldn’t locate the registration file. Studio couldn’t find a registration with the literal ID “TitlePanel”. Give each composition or still its own string ID.',
 			},
 			compositionFile: files.root,
 		});
@@ -274,7 +274,7 @@ test('keeps each client subscribed to its own default-props file', async () => {
 					result: {
 						canUpdate: false,
 						reason:
-							'Could not find or extract defaultProps for composition "TitlePanel"',
+							'Studio couldn’t find a registration with the literal ID “TitlePanel”. Give each composition or still its own string ID.',
 					},
 				},
 			},

@@ -39,6 +39,7 @@ const text: React.CSSProperties = {
 	fontFamily: 'sans-serif',
 	fontSize: 14,
 	lineHeight: 1.5,
+	overflowWrap: 'anywhere',
 	marginBottom: 16,
 };
 

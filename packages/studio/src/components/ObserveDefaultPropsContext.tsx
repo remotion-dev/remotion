@@ -1,3 +1,4 @@
+import type {CanUpdateDefaultPropsResponse} from '@remotion/studio-shared';
 import React, {
 	useCallback,
 	useContext,
@@ -21,7 +22,7 @@ import {
 	useResolvedStack,
 } from './Timeline/use-resolved-stack';
 
-export const ObserveDefaultPropsContext = React.createContext<boolean | null>(
+export const ObserveDefaultPropsContext = React.createContext<string | null>(
 	null,
 );
 
@@ -48,9 +49,11 @@ export const ObserveDefaultProps: React.FC<{
 	// Wait for the registration location so the server checks the right file
 	const stackResolved = hasResolvedStack(stack);
 
-	const [canSaveById, setCanSaveById] = useState<Record<string, boolean>>({});
-	const canSaveDefaultProps =
-		compositionId === null ? null : (canSaveById[compositionId] ?? null);
+	const [reasonById, setReasonById] = useState(
+		() => new Map<string, string | null>(),
+	);
+	const reason =
+		compositionId === null ? null : (reasonById.get(compositionId) ?? null);
 
 	const clientId =
 		previewServerState.type === 'connected'
@@ -60,13 +63,10 @@ export const ObserveDefaultProps: React.FC<{
 	const lastAppliedDefaultProps = useRef<Record<string, string>>({});
 
 	const applyResult = useCallback(
-		(
-			compId: string,
-			result:
-				| {canUpdate: true; currentDefaultProps: Record<string, unknown>}
-				| {canUpdate: false; reason: string},
-		) => {
-			setCanSaveById((prev) => ({...prev, [compId]: result.canUpdate}));
+		(compId: string, result: CanUpdateDefaultPropsResponse) => {
+			setReasonById((prev) =>
+				new Map(prev).set(compId, result.canUpdate ? null : result.reason),
+			);
 			if (result.canUpdate) {
 				// Fast Refresh resubscribes and gets the same file contents again.
 				// Applying them again would discard edits made since the last change.
@@ -148,7 +148,7 @@ export const ObserveDefaultProps: React.FC<{
 	}, [subscribeToEvent, compositionId, applyResult]);
 
 	return (
-		<ObserveDefaultPropsContext.Provider value={canSaveDefaultProps}>
+		<ObserveDefaultPropsContext.Provider value={reason}>
 			{children}
 		</ObserveDefaultPropsContext.Provider>
 	);

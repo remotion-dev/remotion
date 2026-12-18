@@ -21,7 +21,9 @@ second line: \\\${value}\`,
   }}
 />;`;
 
-	expect(computeCanUpdateDefaultPropsFromContent(source, 'MyComp')).toEqual({
+	expect(
+		computeCanUpdateDefaultPropsFromContent(source, 'MyComp', null),
+	).toEqual({
 		canUpdate: true,
 		currentDefaultProps: {
 			title: 'Hello',
@@ -38,8 +40,11 @@ test('rejects computed default props', () => {
 const defaults = {title: 'Hello'};
 export const Root = () => <Composition id="MyComp" component={() => null} durationInFrames={30} fps={30} width={1920} height={1080} defaultProps={defaults} />;`;
 
-	expect(computeCanUpdateDefaultPropsFromContent(source, 'MyComp')).toEqual({
+	expect(
+		computeCanUpdateDefaultPropsFromContent(source, 'MyComp', null),
+	).toEqual({
 		canUpdate: false,
-		reason: 'Could not find or extract defaultProps for composition "MyComp"',
+		reason:
+			'defaultProps references “defaults”. Define the object inline on the registration.',
 	});
 });
