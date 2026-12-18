@@ -1,5 +1,6 @@
 import {expect, test} from 'bun:test';
 import {
+	addEffect,
 	applyCodemodChanges,
 	deleteEffects,
 	getNodeProps,
@@ -9,6 +10,7 @@ import {
 } from '@remotion/codemods';
 import {
 	getEditorSequenceReorderInsertionIndex,
+	getEffectCatalog,
 	getTimelineEffectDeletion,
 	getTimelineEffectReorderSelection,
 	type EditorSelectionItem,
@@ -321,3 +323,40 @@ test('deleteEffects() and reorderEffects() accept every deletion and reorder tha
 		expect(occurrences.get(name) ?? 0, name).toBeGreaterThan(0);
 	}
 }, 30_000);
+
+test('addEffect() accepts every effect of getEffectCatalog() with its props', () => {
+	for (const tag of ['Solid', 'Custom']) {
+		const project = {
+			rootDir: '/',
+			files: {
+				[filePath]: `import {Solid} from 'remotion';
+import {invert} from '@remotion/effects/invert';
+import {Custom} from './Custom';
+
+export const Layers = () => <${tag} effects={[invert()]} />;
+`,
+			},
+		};
+		const [node] = getNodes({project, filePath});
+		for (const item of getEffectCatalog()) {
+			const result = addEffect({
+				project,
+				node,
+				importName: item.effect.name,
+				importPath: item.effect.importPath,
+				props: item.effect.config,
+				wrapInHtmlInCanvas: null,
+			});
+			const {effects} = getNodeProps({
+				project: applyCodemodChanges(project, result.changes),
+				node,
+				keys: [],
+			});
+			expect(effects.map((effect) => effect.canUpdate)).toEqual([true, true]);
+			expect(
+				effects[1].canUpdate ? Object.keys(effects[1].props) : null,
+				item.id,
+			).toEqual(Object.keys(item.effect.config));
+		}
+	}
+});
