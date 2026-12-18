@@ -305,8 +305,9 @@ export const getEditorKeyframeToggle = ({
 	track,
 	schema,
 	key,
-	propStatus: sourceStatus,
+	propStatus: givenStatus,
 	optimisticValue,
+	defaultValue,
 	frame,
 	durationInFrames,
 }: {
@@ -317,10 +318,18 @@ export const getEditorKeyframeToggle = ({
 	readonly key: string;
 	readonly propStatus: CanUpdateSequencePropStatus;
 	/** The value that the preview currently shows instead of the source. A new keyframe gets this value. */
-	readonly optimisticValue?: EditorOptimisticValue | null;
+	readonly optimisticValue: EditorOptimisticValue | null;
+	/** The value of the prop when the source does not set it, e.g. the default of the active variant of an enum. `null` if it has none: then no keyframe is added. */
+	readonly defaultValue: unknown | null;
 	readonly frame: number;
 	readonly durationInFrames: number;
 }): EditorKeyframeToggle => {
+	// The default can depend on the value of an enum. Without one, there is no
+	// value to add, and `undefined` would be replaced by that of another variant.
+	const sourceStatus =
+		givenStatus.status === 'static' && givenStatus.codeValue === undefined
+			? {...givenStatus, codeValue: defaultValue}
+			: givenStatus;
 	const field = getSchemaField(schema, key);
 	const timing =
 		field?.type === 'number' &&
@@ -377,24 +386,3 @@ export const getEditorKeyframeToggle = ({
 		change,
 	};
 };
-
-/**
- * The keyframe button of a prop. A static prop that is not set in the source
- * has the default of its field, which can depend on the value of an enum.
- */
-export const getKeyframeToggleWithDefault = ({
-	defaultValue,
-	propStatus,
-	...target
-}: Parameters<typeof getEditorKeyframeToggle>[0] & {
-	readonly defaultValue: unknown;
-}) =>
-	getEditorKeyframeToggle({
-		...target,
-		// The default can depend on the value of an enum. Without one, there is no
-		// value to add, and `undefined` would be replaced by that of another variant.
-		propStatus:
-			propStatus.status === 'static' && propStatus.codeValue === undefined
-				? {...propStatus, codeValue: defaultValue ?? null}
-				: propStatus,
-	});

@@ -1,8 +1,7 @@
 import {
-	EditorInternals,
 	findEditorLayers,
 	getEditorKeyframeSourceFrame,
-	type getEditorKeyframeToggle,
+	getEditorKeyframeToggle,
 } from '@remotion/sdk';
 import React, {useCallback, useContext, useMemo} from 'react';
 import type {
@@ -47,8 +46,6 @@ import {
 	useTimelineSelection,
 	type TimelineSelection,
 } from './TimelineSelection';
-
-const {getKeyframeToggleWithDefault} = EditorInternals;
 
 const NAV_BUTTON_SIZE = 14;
 const INSPECTOR_NAV_BUTTON_WIDTH = NAV_BUTTON_SIZE / 2;
@@ -106,19 +103,26 @@ const svgStyle: React.CSSProperties = {display: 'block', flexShrink: 0};
 
 type KeyframeControlTarget = Omit<
 	Parameters<typeof getEditorKeyframeToggle>[0],
-	'durationInFrames'
+	'durationInFrames' | 'optimisticValue' | 'defaultValue'
 > & {
 	readonly fileName: string;
 	readonly nodePath: SequencePropsSubscriptionKey;
+	readonly optimisticValue: DragOverrideValue | undefined;
 	readonly defaultValue: unknown;
 };
 
 const getToggle = ({
 	fileName: _fileName,
 	nodePath: _nodePath,
+	optimisticValue,
+	defaultValue,
 	...target
 }: KeyframeControlTarget & {readonly durationInFrames: number}) =>
-	getKeyframeToggleWithDefault(target);
+	getEditorKeyframeToggle({
+		...target,
+		optimisticValue: optimisticValue ?? null,
+		defaultValue: defaultValue ?? null,
+	});
 
 const isKeyframeControlSelection = (
 	selection: TimelineSelection,

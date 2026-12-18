@@ -59,7 +59,8 @@ const KeyframeControls: React.FC<{
   readonly fieldKey: string;
   readonly schema: InteractivitySchema;
   readonly status: CanUpdateSequencePropStatus;
-}> = ({ layer, fieldKey, schema, status }) => {
+  readonly defaultValue: unknown | null;
+}> = ({ layer, fieldKey, schema, status, defaultValue }) => {
   const { actions, playback, composition } = useEditor();
   const frame = usePlaybackFrame(playback);
   const toggle = getEditorKeyframeToggle({
@@ -69,6 +70,8 @@ const KeyframeControls: React.FC<{
     schema,
     key: fieldKey,
     propStatus: status,
+    optimisticValue: null,
+    defaultValue,
     frame,
     durationInFrames: composition?.durationInFrames ?? 1,
   });
@@ -200,6 +203,7 @@ const PropEditor: React.FC<{
         fieldKey={fieldKey}
         schema={schema}
         status={status}
+        defaultValue={"default" in field ? (field.default ?? null) : null}
       />
     );
 

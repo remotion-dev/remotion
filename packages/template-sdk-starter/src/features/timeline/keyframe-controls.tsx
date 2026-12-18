@@ -26,6 +26,7 @@ export const KeyframeControls: React.FC<{ readonly prop: KeyframedProp }> = ({
       key: prop.key,
       propStatus: prop.propStatus,
       optimisticValue: null,
+      defaultValue: null,
       frame,
       durationInFrames: composition?.durationInFrames ?? 1,
     });

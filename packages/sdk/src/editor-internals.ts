@@ -98,7 +98,7 @@ export {
 	resolveKeyframeSourceFrame,
 } from './keyframe-frames';
 export type {KeyframeSourceFrame} from './keyframe-frames';
-export {getKeyframeToggleWithDefault, getSchemaField} from './keyframes';
+export {getSchemaField} from './keyframes';
 export {
 	canEditKeyframeEasing,
 	getEasingSegmentIndex,

@@ -53,6 +53,8 @@ const toggle = (
 		schema,
 		key: 'amount',
 		propStatus: keyframed([10, 30, 90]),
+		optimisticValue: null,
+		defaultValue: null,
 		frame: 0,
 		durationInFrames: 100,
 		...options,
@@ -224,3 +226,66 @@ test.each<{
 		);
 	},
 );
+
+const meterSchema = {
+	mode: {
+		type: 'enum',
+		default: 'manual',
+		variants: {
+			manual: {
+				amount: {type: 'number', default: 5, hiddenFromList: false},
+			},
+			automatic: {
+				amount: {type: 'number', default: 10, hiddenFromList: false},
+			},
+		},
+	},
+} satisfies InteractivitySchema;
+
+test.each<{
+	name: string;
+	codeValue: unknown;
+	defaultValue: unknown | null;
+	operation: EditorKeyframeOperation | null;
+}>([
+	{
+		name: 'a prop that is not set gets the default of the active variant',
+		codeValue: undefined,
+		defaultValue: 10,
+		operation: {type: 'add', frame: 20, value: 10},
+	},
+	{
+		name: 'a prop that is not set and has no default gets no keyframe',
+		codeValue: undefined,
+		defaultValue: null,
+		operation: null,
+	},
+	{
+		name: 'a prop that is set keeps its value',
+		codeValue: 3,
+		defaultValue: 10,
+		operation: {type: 'add', frame: 20, value: 3},
+	},
+])('$name', ({codeValue, defaultValue, operation}) => {
+	expect(
+		toggle({
+			schema: meterSchema,
+			key: 'amount',
+			propStatus: {
+				status: 'static',
+				codeValue,
+				keyframeDisplayOffsetAdjustment: null,
+			},
+			defaultValue,
+			frame: 20,
+		}).change?.operation ?? null,
+	).toEqual(operation);
+});
+
+test('the default is not used for a keyframed prop', () => {
+	expect(toggle({defaultValue: 99, frame: 20}).change?.operation).toEqual({
+		type: 'add',
+		frame: 20,
+		value: 20,
+	});
+});
