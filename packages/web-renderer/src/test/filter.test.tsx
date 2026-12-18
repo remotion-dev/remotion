@@ -1,7 +1,12 @@
 import {expect, test} from 'vitest';
 import {calculateTransforms} from '../drawing/calculate-transforms';
 import {applySvgFilterToPrecomposedCanvas} from '../drawing/handle-filter';
+import {
+	getSvgFilterGeometry,
+	rebaseSvgFilter,
+} from '../drawing/svg-filter-geometry';
 import {renderStillOnWeb} from '../render-still-on-web';
+import {expectNativePixels} from './expect-native-pixels';
 import '../symbol-dispose';
 import {filter} from './fixtures/filter';
 import {filterContainingBlockReference} from './fixtures/filter-containing-block';
@@ -12,6 +17,7 @@ import {
 	svgFilterBoundingBoxReference,
 	svgFilterFractionalReference,
 	svgFilterOffsetReference,
+	svgShadowGraphs,
 	svgFilterReviewReference,
 } from './fixtures/svg-filter-reference';
 import {testCompositions, testImage} from './utils';
@@ -170,5 +176,51 @@ test('preserves filter containing-block geometry and priority during capture', (
 		expect(parent.style.getPropertyPriority('filter')).toBe('important');
 	} finally {
 		root.remove();
+	}
+});
+
+test('paints SVG shadows outside the source at export scale', async (t) => {
+	if (!('filter' in CanvasRenderingContext2D.prototype)) {
+		t.skip();
+		return;
+	}
+
+	for (const scale of [1, 2])
+		await expectNativePixels({composition: svgShadowGraphs, frame: 0, scale});
+});
+
+test('scales SVG shadow offsets, blur radii and primitive bounds without editing the source', () => {
+	const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+	svg.innerHTML =
+		'<filter id="scaled-shadow" filterUnits="userSpaceOnUse" x="-10" y="-20" width="100" height="90"><feDropShadow dx="-3" dy="7" stdDeviation="2 4" x="-6" y="-8" width="80" height="60"/></filter>';
+	document.body.append(svg);
+	try {
+		const read = () =>
+			getSvgFilterGeometry({
+				filter: 'url(#scaled-shadow)',
+				ownerDocument: document,
+				width: 80,
+				height: 50,
+			});
+		const source = svg.querySelector('feDropShadow')!;
+		const original = source.outerHTML;
+		using _layer = rebaseSvgFilter({
+			geometry: read()!,
+			scale: 2,
+			ownerDocument: document,
+		});
+		const clone = document.querySelector(
+			'[id^="remotion-filter-"] feDropShadow',
+		)!;
+		expect(
+			['dx', 'dy', 'stdDeviation', 'x', 'y', 'width', 'height'].map((k) =>
+				clone.getAttribute(k),
+			),
+		).toEqual(['-6', '14', '4 8', '8', '24', '160', '120']);
+		expect(source.outerHTML).toBe(original);
+		source.setAttribute('x', '10%');
+		expect(read()).toBeNull();
+	} finally {
+		svg.remove();
 	}
 });

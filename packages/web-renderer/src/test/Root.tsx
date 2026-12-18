@@ -297,6 +297,7 @@ import {
 	svgFilterBoundingBoxReference,
 	svgFilterFractionalReference,
 	svgFilterOffsetReference,
+	svgShadowGraphs,
 	svgFilterReviewReference,
 	svgFilterContainingBlockReference,
 } from './fixtures/svg-filter-reference';
@@ -661,6 +662,7 @@ export const Root: React.FC = () => {
 				<Composition {...svgFilterBoundingBoxReference} />
 				<Composition {...svgFilterFractionalReference} />
 				<Composition {...svgFilterOffsetReference} />
+				<Composition {...svgShadowGraphs} />
 				<Composition {...svgFilterReviewReference} />
 				<Composition {...svgFilterContainingBlockReference} />
 				<Composition {...filterContainingBlockReference} />

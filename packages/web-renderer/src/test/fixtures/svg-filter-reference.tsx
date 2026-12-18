@@ -341,3 +341,103 @@ export const svgFilterContainingBlockReference = {
 	fps: 30,
 	durationInFrames: 2,
 } as const;
+
+const shadowCases = [
+	{dx: 22, dy: 16, blur: 0},
+	{dx: -24, dy: 16, blur: 4},
+	{dx: 22, dy: -20, blur: 0},
+	{dx: -24, dy: -20, blur: 4},
+];
+
+const ShadowGraphs = () => {
+	const frame = useCurrentFrame();
+	return (
+		<AbsoluteFill style={{backgroundColor: 'white'}}>
+			<style>{`[id^="shadow-graph-"] .shadow-ink {flood-color: blue; flood-opacity: 0.5}`}</style>
+			{[true, false].map((direct, row) =>
+				shadowCases.map(({dx, dy, blur}, column) => {
+					const id = `shadow-graph-${row}-${column}`;
+					const deviation = frame === 0 ? 0 : blur;
+					return (
+						<div
+							key={id}
+							style={{
+								position: 'absolute',
+								left: column * 180 + 50,
+								top: row * 180 + 50,
+							}}
+						>
+							<svg width="0" height="0" style={{position: 'absolute'}}>
+								<defs>
+									<filter
+										id={id}
+										colorInterpolationFilters="sRGB"
+										{...(column < 2
+											? {x: '-50%', y: '-50%', width: '200%', height: '200%'}
+											: {
+													filterUnits: 'userSpaceOnUse',
+													x: -40,
+													y: -40,
+													width: 160,
+													height: 160,
+												})}
+									>
+										{direct ? (
+											<feDropShadow
+												dx={dx}
+												dy={dy}
+												stdDeviation={deviation}
+												className="shadow-ink"
+											/>
+										) : (
+											<>
+												<feGaussianBlur
+													in="SourceAlpha"
+													stdDeviation={deviation}
+													result="soft"
+												/>
+												<feOffset in="soft" dx={dx} dy={dy} result="shifted" />
+												<feFlood className="shadow-ink" result="ink" />
+												<feComposite
+													in="ink"
+													in2="shifted"
+													operator="in"
+													result="shadow"
+												/>
+												{column < 2 ? (
+													<feMerge>
+														<feMergeNode in="shadow" />
+														<feMergeNode in="SourceGraphic" />
+													</feMerge>
+												) : (
+													<feBlend in="SourceGraphic" in2="shadow" />
+												)}
+											</>
+										)}
+									</filter>
+								</defs>
+							</svg>
+							<div
+								style={{
+									width: 80,
+									height: 80,
+									backgroundColor: '#f43f5e',
+									filter: `url(#${id})`,
+								}}
+							/>
+						</div>
+					);
+				}),
+			)}
+		</AbsoluteFill>
+	);
+};
+
+export const svgShadowGraphs = {
+	id: 'svg-shadow-graphs',
+	width: 720,
+	height: 360,
+	fps: 30,
+	durationInFrames: 2,
+	component: ShadowGraphs,
+};

@@ -1,5 +1,35 @@
-// Geometry for local matrix/blur/offset graphs. Other SVG primitives need their own
-// coordinate mapping before they can use an expanded or scaled Canvas surface.
+// Reject primitives with unmapped coordinate systems and animated subtrees.
+const supportsRebasing = (
+	primitive: Element,
+): primitive is SVGElement & SVGFilterPrimitiveStandardAttributes => {
+	if (primitive instanceof SVGFEMergeElement) {
+		if (
+			!Array.from(primitive.children).every(
+				(node) =>
+					node instanceof SVGFEMergeNodeElement && !node.childElementCount,
+			)
+		)
+			return false;
+	} else if (
+		!(
+			primitive instanceof SVGFEColorMatrixElement ||
+			primitive instanceof SVGFEGaussianBlurElement ||
+			primitive instanceof SVGFEOffsetElement ||
+			primitive instanceof SVGFEFloodElement ||
+			primitive instanceof SVGFECompositeElement ||
+			primitive instanceof SVGFEBlendElement ||
+			primitive instanceof SVGFEDropShadowElement
+		) ||
+		primitive.childElementCount > 0
+	)
+		return false;
+	return (['x', 'y', 'width', 'height'] as const).every(
+		(key) =>
+			!primitive.hasAttribute(key) ||
+			primitive[key].baseVal.unitType !== SVGLength.SVG_LENGTHTYPE_PERCENTAGE,
+	);
+};
+
 export const getSvgFilterGeometry = ({
 	filter,
 	ownerDocument,
@@ -46,26 +76,7 @@ export const getSvgFilterGeometry = ({
 	)
 		return null;
 	const primitives = Array.from(element.children);
-	if (
-		primitives.length === 0 ||
-		primitives.some((p) => {
-			if (
-				!(
-					p instanceof SVGFEColorMatrixElement ||
-					p instanceof SVGFEGaussianBlurElement ||
-					p instanceof SVGFEOffsetElement
-				) ||
-				p.children.length > 0
-			)
-				return true;
-			return (['x', 'y', 'width', 'height'] as const).some(
-				(key) =>
-					p.hasAttribute(key) &&
-					p[key].baseVal.unitType === SVGLength.SVG_LENGTHTYPE_PERCENTAGE,
-			);
-		})
-	)
-		return null;
+	if (!primitives.length || !primitives.every(supportsRebasing)) return null;
 	const objectBoundingBox =
 		element.filterUnits.baseVal ===
 		SVGUnitTypes.SVG_UNIT_TYPE_OBJECTBOUNDINGBOX;
@@ -112,15 +123,21 @@ export const rebaseSvgFilter = ({
 		getComputedStyle(element).colorInterpolationFilters,
 	);
 	for (let i = 0; i < primitives.length; i++) {
-		const primitive = primitives[i] as
-			| SVGFEColorMatrixElement
-			| SVGFEGaussianBlurElement
-			| SVGFEOffsetElement;
-		const target = clone.children[i];
+		const primitive = primitives[i];
+		const target = clone.children[i] as SVGElement;
+		const style = getComputedStyle(primitive);
 		target.setAttribute(
 			'color-interpolation-filters',
-			getComputedStyle(primitive).colorInterpolationFilters,
+			style.colorInterpolationFilters,
 		);
+		if (
+			primitive instanceof SVGFEFloodElement ||
+			primitive instanceof SVGFEDropShadowElement
+		) {
+			target.style.floodColor = style.floodColor;
+			target.style.floodOpacity = style.floodOpacity;
+		}
+
 		for (const key of ['x', 'y', 'width', 'height'] as const) {
 			if (primitive.hasAttribute(key)) {
 				const value = primitive[key].baseVal;
@@ -133,12 +150,18 @@ export const rebaseSvgFilter = ({
 			}
 		}
 
-		if (primitive instanceof SVGFEGaussianBlurElement)
+		if (
+			primitive instanceof SVGFEGaussianBlurElement ||
+			primitive instanceof SVGFEDropShadowElement
+		)
 			target.setAttribute(
 				'stdDeviation',
 				`${primitive.stdDeviationX.baseVal * scale} ${primitive.stdDeviationY.baseVal * scale}`,
 			);
-		if (primitive instanceof SVGFEOffsetElement) {
+		if (
+			primitive instanceof SVGFEOffsetElement ||
+			primitive instanceof SVGFEDropShadowElement
+		) {
 			target.setAttribute('dx', String(primitive.dx.baseVal * scale));
 			target.setAttribute('dy', String(primitive.dy.baseVal * scale));
 		}
