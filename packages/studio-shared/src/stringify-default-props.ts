@@ -68,7 +68,7 @@ export const stringifyDefaultProps = ({
 			}
 
 			// For zMatrix()
-			if (doesMatchPath(path, enumPaths)) {
+			if (item !== null && doesMatchPath(path, enumPaths)) {
 				return `__REMOVEQUOTE__${JSON.stringify(item)}__ADD_AS_LITERAL_CONST__`;
 			}
 
