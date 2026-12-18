@@ -1,6 +1,39 @@
 import {AbsoluteFill, useCurrentFrame} from 'remotion';
 const Component = () => {
 	const frame = useCurrentFrame();
+	if (frame === 104 || frame === 105) {
+		return (
+			<AbsoluteFill style={{backgroundColor: 'white', padding: 20}}>
+				<style>{`
+.generated-clip {position:relative;width:100px;height:100px;overflow:hidden;border-radius:50%;corner-shape:${frame === 104 ? 'bevel' : 'squircle'}}
+.generated-clip::before {content:"";position:absolute;inset:0;background:blue}
+`}</style>
+				<div className="generated-clip" />
+			</AbsoluteFill>
+		);
+	}
+
+	if (frame >= 102) {
+		return (
+			<AbsoluteFill style={{backgroundColor: 'white'}}>
+				<style>{`
+.generated-offset {position:relative;width:200px;height:200px;transform-style:preserve-3d;perspective:500px}
+.generated-offset::before {content:"";position:absolute;left:80px;top:80px;width:40px;height:40px;background:blue;transform:rotateY(${frame === 102 ? 0 : 30}deg);backface-visibility:hidden}
+`}</style>
+				<div
+					style={{
+						position: 'absolute',
+						left: 100,
+						top: 32,
+						opacity: frame === 106 ? 0.25 : frame === 107 ? 0.75 : 0.5,
+					}}
+				>
+					<div className="generated-offset" />
+				</div>
+			</AbsoluteFill>
+		);
+	}
+
 	if (frame >= 98) {
 		return (
 			<AbsoluteFill style={{backgroundColor: 'white', padding: 20}}>
@@ -362,5 +395,5 @@ export const generatedBoxes = {
 	width: 360,
 	height: 240,
 	fps: 30,
-	durationInFrames: 102,
+	durationInFrames: 108,
 } as const;

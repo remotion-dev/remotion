@@ -349,6 +349,7 @@ export const drawElement = async ({
 
 	if (decorated && element instanceof HTMLDivElement) {
 		const pending = drawGeneratedBoxes({
+			generatedOpacity: internalState.generatedOpacity,
 			projectedFill: internalState.projectedFill,
 			parentRect,
 			hostMatrix: internalState.generatedHostMatrix ?? totalMatrix,

@@ -206,6 +206,7 @@ const projectedDecoration = (
 };
 
 export const drawGeneratedBoxes = async ({
+	generatedOpacity,
 	projectedFill,
 	parentRect,
 	hostMatrix,
@@ -215,6 +216,7 @@ export const drawGeneratedBoxes = async ({
 	rect,
 	scale,
 }: {
+	generatedOpacity: InternalState['generatedOpacity'];
 	hostMatrix: DOMMatrix;
 	projectedFill: InternalState['projectedFill'];
 	parentRect: DOMRect;
@@ -282,6 +284,10 @@ export const drawGeneratedBoxes = async ({
 		borderRadius: style.borderRadius,
 		direction: style.direction,
 	});
+	host.style.setProperty(
+		'corner-shape',
+		style.getPropertyValue('corner-shape'),
+	);
 	// An auto-height column flex container resolves a cyclic percentage
 	// against zero. Its measured replica has a definite height.
 	if (
@@ -424,8 +430,10 @@ export const drawGeneratedBoxes = async ({
 						: new DOMMatrix();
 				const projection = projectedDecoration(style, pseudo);
 				if (projection) {
+					// The paint rect is local to the current cutout. Projected faces
+					// use composition coordinates until the final layer draw.
 					matrix
-						.translateSelf(rect.x, rect.y)
+						.translateSelf(rect.x + parentRect.x, rect.y + parentRect.y)
 						.scaleSelf(zoom, zoom, zoom)
 						.multiplySelf(projection);
 				} else if (cull) matrix.multiplySelf(decorationTransform(pseudo));
@@ -485,20 +493,43 @@ export const drawGeneratedBoxes = async ({
 	if (!shown) return;
 	if (host.childElementCount === 1 && faces.size === 1) {
 		const [face] = faces.values();
-		if (
-			padded
-				? drawPaddedDecorations(context, [face], parentRect)
-				: await drawPerspectiveFill({
-						panels: null,
-						projectedFill,
-						context,
-						parentRect,
-						scale,
-						in3DGroup: true,
-						...face,
-					})
-		)
+		const group =
+			generatedOpacity?.host === element &&
+			isPlainBox(element, style) &&
+			style.backgroundColor === 'rgba(0, 0, 0, 0)' &&
+			style.opacity === '1' &&
+			style.mixBlendMode === 'normal' &&
+			style.filter === 'none' &&
+			style.maskImage === 'none'
+				? generatedOpacity
+				: null;
+		const paint = (opacity: number) => {
+			if (!padded)
+				return drawPerspectiveFill({
+					panels: null,
+					projectedFill,
+					context,
+					parentRect,
+					scale,
+					in3DGroup: true,
+					...face,
+					opacity,
+				});
+			const previous = context.globalAlpha;
+			try {
+				context.globalAlpha *= Math.floor(opacity * 255) / 255;
+				return drawPaddedDecorations(context, [face], parentRect);
+			} finally {
+				context.globalAlpha = previous;
+			}
+		};
+
+		if (group && (await paint(group.value))) {
+			group.applied = true;
 			return;
+		}
+
+		if (await paint(1)) return;
 	}
 
 	if (

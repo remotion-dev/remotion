@@ -50,6 +50,7 @@ import {
 	drawWebKitOpacityFill,
 	drawOpacityGroup,
 	isSingleBackgroundFill,
+	isPlainBox,
 	wrapsSingleFill,
 	setOpacity,
 } from './opacity';
@@ -623,12 +624,32 @@ export const processNode = async ({
 		// The inner root-only walk no longer sees the host transform.
 		const generatedHostMatrix =
 			preserve3d && hasGeneratedBoxes(element) ? totalMatrix : null;
+		// A transparent wrapper around a single projected face can pass its
+		// opacity to the face before edge coverage is rounded to a bitmap.
+		const child = element.firstElementChild;
+		const generatedOpacity =
+			plainOpacity &&
+			needsGroup &&
+			scale === 1 &&
+			totalMatrix.isIdentity &&
+			element.childNodes.length === 1 &&
+			child instanceof HTMLDivElement &&
+			!child.hasChildNodes() &&
+			isPlainBox(element, computedStyle) &&
+			computedStyle.backgroundColor === 'rgba(0, 0, 0, 0)' &&
+			computedStyle.overflow === 'visible' &&
+			hasGeneratedBoxes(child) &&
+			getComputedStyle(element, '::before').content === 'none' &&
+			getComputedStyle(element, '::after').content === 'none'
+				? {host: child, value: opacity, applied: false}
+				: null;
 		const tempContext = await createLayer({
 			transparent: true,
 			cutout: layerRect,
 			element,
 			logLevel,
 			internalState:
+				generatedOpacity ||
 				generatedHostMatrix ||
 				inheritedY ||
 				(disableTextSnap && !internalState.disableTextSnap)
@@ -636,6 +657,7 @@ export const processNode = async ({
 							...internalState,
 							disableTextSnap,
 							generatedHostMatrix,
+							generatedOpacity,
 							textAncestorY: internalState.textAncestorY + inheritedY,
 						}
 					: internalState,
@@ -841,7 +863,10 @@ export const processNode = async ({
 
 		const finishOpacity =
 			needsGroup || is3DPrecomposition
-				? setOpacity({ctx: context, opacity})
+				? setOpacity({
+						ctx: context,
+						opacity: generatedOpacity?.applied ? 1 : opacity,
+					})
 				: () => {};
 
 		// Chrome samples an explicitly scaled layer with finer interpolation
