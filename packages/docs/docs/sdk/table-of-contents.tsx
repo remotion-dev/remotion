@@ -114,6 +114,14 @@ export const TableOfContents: React.FC = () => {
 					<strong>getEditorPropStatuses()</strong>
 					<div>Evaluate the prop statuses read from the source</div>
 				</TOCItem>
+				<TOCItem link="/docs/sdk/get-editor-prop-edit">
+					<strong>getEditorPropEdit()</strong>
+					<div>Get the source change of a new prop value</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/get-editor-prop-reset">
+					<strong>getEditorPropReset()</strong>
+					<div>Check if and how a prop resets to its default</div>
+				</TOCItem>
 				<TOCItem link="/docs/sdk/get-editor-keyframes">
 					<strong>getEditorKeyframes()</strong>
 					<div>Place the keyframes of a prop on the timeline</div>

@@ -544,6 +544,33 @@ export const Layers: React.FC = () => {
 		await expectSamples(['60 0.75 0.25 0.25', '60 0.75 0.75 0.75']);
 	});
 
+	await test.step('a new speed or a reset in the menu retimes a single layer and its children', async () => {
+		await clip(studio, 'Outer').click();
+		for (const action of ['type', 'reset']) {
+			if (action === 'type') {
+				await studio
+					.getByRole('button', {name: 'Playback rate', exact: true})
+					.first()
+					.click();
+				await studio.locator('input:focus').fill('1');
+				await studio.locator('input:focus').press('Enter');
+			} else {
+				await studio
+					.getByText('Playback rate', {exact: true})
+					.click({button: 'right'});
+				await studio.getByRole('button', {name: 'Reset', exact: true}).click();
+			}
+
+			await expect
+				.poll(getKeyframes)
+				.toEqual(['10, 50', '20, 100', '30, 70', '30, 70']);
+			await expectTimelineKeyframes([10, 50, 20, 100, 30, 70, 30, 70]);
+			await undo();
+			await expectTimelineKeyframes(initialKeyframes);
+			await expectSamples(['60 0.75 0.25 0.25', '60 0.75 0.75 0.75']);
+		}
+	});
+
 	await test.step('looping writes the duration where it is missing', async () => {
 		await clip(studio, 'Without end').click();
 		for (const name of ['With end', 'Looping']) {

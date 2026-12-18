@@ -2221,6 +2221,8 @@ const sidebars: SidebarsConfig = {
 				'sdk/are-editor-sequence-nodes-jsx-siblings',
 				'sdk/get-editor-markers',
 				'sdk/get-editor-prop-statuses',
+				'sdk/get-editor-prop-edit',
+				'sdk/get-editor-prop-reset',
 				'sdk/get-editor-keyframes',
 				'sdk/get-editor-keyframe-toggle',
 				'sdk/get-editor-keyframe-value-change',

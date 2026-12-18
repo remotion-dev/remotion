@@ -1,3 +1,4 @@
+import {getEditorPropEdit, getEditorPropReset} from '@remotion/sdk';
 import {
 	isSchemaFieldHoldOnly,
 	isSchemaFieldKeyframable,
@@ -30,13 +31,13 @@ import type {ComboboxValue} from '../NewComposition/ComboBox';
 import {showNotification} from '../Notifications/NotificationCenter';
 import {getCopyContextForAgentsMenuItem} from './get-copy-context-for-agents-menu-item';
 import {getCopyValueMenuItem} from './get-copy-value-menu-item';
-import {getSequencePropResetChanges} from './get-sequence-prop-reset-changes';
 import {
 	getKeyframeDisplayOffset,
 	getKeyframeSourceFrame,
 } from './get-timeline-keyframes';
 import {getPropValueAtFrame} from './get-timeline-prop-value';
 import {getCurrentFrame} from './imperative-state';
+import {propUpdateToSaveChange} from './prop-update-to-save-change';
 import {saveSequencePropsWithResult} from './save-sequence-prop';
 import {
 	getStudioSequencePropStatus,
@@ -88,35 +89,6 @@ const isKeyframedStatus = (
 	status: CanUpdateSequencePropStatus,
 ): status is CanUpdateSequencePropStatusKeyframed => {
 	return status.status === 'keyframed';
-};
-
-const isResettableStatus = ({
-	status,
-	defaultValue,
-	fieldKey,
-}: {
-	readonly status: CanUpdateSequencePropStatus;
-	readonly defaultValue: unknown;
-	readonly fieldKey: string;
-}) => {
-	if (defaultValue === undefined) {
-		return (
-			fieldKey === 'premountFor' &&
-			status.status === 'static' &&
-			status.codeValue !== undefined
-		);
-	}
-
-	if (status.status === 'keyframed') {
-		return true;
-	}
-
-	if (status.status === 'computed') {
-		return false;
-	}
-
-	const effectiveCodeValue = status.codeValue ?? defaultValue;
-	return JSON.stringify(effectiveCodeValue) !== JSON.stringify(defaultValue);
 };
 
 const getSequenceFieldDefaultValue = ({
@@ -211,15 +183,12 @@ const Value: React.FC<{
 				return Promise.reject(new Error('Not connected to studio server'));
 			}
 
-			const defaultValue =
-				field.fieldSchema.type === 'string' ||
-				field.fieldSchema.type === 'text-content'
-					? null
-					: field.fieldSchema.default !== undefined
-						? JSON.stringify(field.fieldSchema.default)
-						: null;
-
-			const stringifiedValue = JSON.stringify(value);
+			const {update, unchanged} = getEditorPropEdit({
+				field: field.fieldSchema,
+				key: field.key,
+				propStatus,
+				value,
+			});
 			const fieldLabel = field.description ?? field.key;
 			const loopDurationChange = getLoopDurationChange({
 				nodePath,
@@ -228,15 +197,7 @@ const Value: React.FC<{
 				schema,
 			});
 
-			if (value === propStatus.codeValue) {
-				cancelActivePreview();
-				return Promise.resolve();
-			}
-
-			if (
-				defaultValue === stringifiedValue &&
-				propStatus.codeValue === undefined
-			) {
+			if (unchanged) {
 				cancelActivePreview();
 				return Promise.resolve();
 			}
@@ -295,14 +256,8 @@ const Value: React.FC<{
 						{
 							fileName: validatedLocation.source,
 							nodePath: currentNodePath,
-							fieldKey: field.key,
-							value,
-							defaultValue,
 							schema,
-							sourceEdit:
-								field.key === 'playbackRate'
-									? {type: 'playback-rate'}
-									: options?.sourceEdit,
+							...propUpdateToSaveChange(update, options?.sourceEdit ?? null),
 						},
 						...(loopDurationChange === null
 							? []
@@ -351,8 +306,7 @@ const Value: React.FC<{
 			propStatus,
 			clientId,
 			field.description,
-			field.fieldSchema.default,
-			field.fieldSchema.type,
+			field.fieldSchema,
 			field.key,
 			getLoopDurationChange,
 			getLoopToggleError,
@@ -784,56 +738,37 @@ export const TimelineSequencePropItem: React.FC<{
 			: {...fieldRowBase, height: field.rowHeight};
 	}, [field, hidePathValue, transform3DMode]);
 
-	const canResetToDefault = useMemo(() => {
-		if (!propStatus || propStatus.status === 'computed') {
-			return false;
-		}
+	const reset = useMemo(
+		() =>
+			getEditorPropReset({
+				target: 'layer',
+				schema,
+				field: field.fieldSchema,
+				key: field.key,
+				propStatus,
+			}),
+		[schema, field.fieldSchema, field.key, propStatus],
+	);
 
-		return isResettableStatus({
-			status: propStatus,
-			defaultValue: field.fieldSchema.default,
-			fieldKey: field.key,
-		});
-	}, [propStatus, field.fieldSchema.default, field.key]);
-
-	const canPerformReset =
-		previewServerState.type === 'connected' &&
-		propStatus !== null &&
-		propStatus.status !== 'computed';
 	const canShowReset =
-		canPerformReset &&
-		(field.fieldSchema.default !== undefined || field.key === 'premountFor');
+		previewServerState.type === 'connected' &&
+		(reset.canReset ||
+			reset.reason === 'already-default' ||
+			reset.reason === 'keyframed');
 
 	const onReset = useCallback(() => {
-		if (
-			!canShowReset ||
-			!canResetToDefault ||
-			previewServerState.type !== 'connected' ||
-			propStatus === null
-		) {
+		if (!reset.canReset || previewServerState.type !== 'connected') {
 			return;
 		}
 
-		const defaultValue =
-			field.fieldSchema.default !== undefined
-				? JSON.stringify(field.fieldSchema.default)
-				: null;
 		const fieldLabel = field.description ?? field.key;
 
-		const changes = [
-			...getSequencePropResetChanges({
-				fileName: validatedLocation.source,
-				nodePath,
-				fieldKey: field.key,
-				value: field.fieldSchema.default,
-				defaultValue,
-				schema,
-			}).map((change) =>
-				change.fieldKey === 'playbackRate'
-					? {...change, sourceEdit: {type: 'playback-rate' as const}}
-					: change,
-			),
-		];
+		const changes = reset.updates.map((update) => ({
+			fileName: validatedLocation.source,
+			nodePath,
+			schema,
+			...propUpdateToSaveChange(update, null),
+		}));
 		const preview = takeResetPreview();
 		const retiming = takeResetRetimingPreview(
 			[
@@ -886,18 +821,16 @@ export const TimelineSequencePropItem: React.FC<{
 				);
 			});
 	}, [
-		canResetToDefault,
-		canShowReset,
 		field.description,
 		field.fieldSchema.default,
 		field.key,
 		nodePath,
 		previewServerState,
+		reset,
 		schema,
 		takeResetPreview,
 		takeResetRetimingPreview,
 		validatedLocation.source,
-		propStatus,
 	]);
 
 	const getContextMenuItems = useCallback((): ComboboxValue[] => {

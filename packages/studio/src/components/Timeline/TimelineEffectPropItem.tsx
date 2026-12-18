@@ -1,3 +1,4 @@
+import {getEditorPropReset} from '@remotion/sdk';
 import {
 	isSchemaFieldHoldOnly,
 	isSchemaFieldKeyframable,
@@ -34,6 +35,7 @@ import {
 } from './get-timeline-keyframes';
 import {getPropValueAtFrame} from './get-timeline-prop-value';
 import {getCurrentFrame} from './imperative-state';
+import {propUpdateToSaveChange} from './prop-update-to-save-change';
 import {saveEffectProp} from './save-effect-prop';
 import {TimelineExpandArrowSpacer} from './TimelineExpandArrowButton';
 import {TimelineFieldRowContent} from './TimelineFieldRowContent';
@@ -62,29 +64,6 @@ const isKeyframedStatus = (
 	status: CanUpdateSequencePropStatus,
 ): status is CanUpdateSequencePropStatusKeyframed => {
 	return status.status === 'keyframed';
-};
-
-const isResettableStatus = ({
-	status,
-	defaultValue,
-}: {
-	readonly status: CanUpdateSequencePropStatus;
-	readonly defaultValue: unknown;
-}) => {
-	if (defaultValue === undefined) {
-		return false;
-	}
-
-	if (status.status === 'keyframed') {
-		return true;
-	}
-
-	if (status.status === 'computed') {
-		return false;
-	}
-
-	const effectiveCodeValue = status.codeValue ?? defaultValue;
-	return JSON.stringify(effectiveCodeValue) !== JSON.stringify(defaultValue);
 };
 
 const TimelineComputedEffectPropValue: React.FC<{
@@ -534,59 +513,51 @@ export const TimelineEffectPropItem: React.FC<{
 			/>
 		) : null;
 
-	const canResetToDefault = useMemo(() => {
-		if (!propStatus || propStatus.status === 'computed') {
-			return false;
-		}
+	const reset = useMemo(
+		() =>
+			getEditorPropReset({
+				target: 'effect',
+				schema: field.effectSchema,
+				field: field.fieldSchema,
+				key: field.key,
+				propStatus,
+			}),
+		[field.effectSchema, field.fieldSchema, field.key, propStatus],
+	);
 
-		return isResettableStatus({
-			status: propStatus,
-			defaultValue: field.fieldSchema.default,
-		});
-	}, [field.fieldSchema.default, propStatus]);
-
-	const canPerformReset =
-		previewServerState.type === 'connected' &&
-		propStatus !== null &&
-		propStatus.status !== 'computed';
 	const canShowReset =
-		canPerformReset && field.fieldSchema.default !== undefined;
+		previewServerState.type === 'connected' &&
+		(reset.canReset || reset.reason === 'already-default');
 
 	const onReset = useCallback(() => {
-		if (
-			!canShowReset ||
-			!canResetToDefault ||
-			previewServerState.type !== 'connected'
-		) {
+		if (!reset.canReset || previewServerState.type !== 'connected') {
 			return;
 		}
 
-		const defaultValue =
-			field.fieldSchema.default !== undefined
-				? JSON.stringify(field.fieldSchema.default)
-				: null;
-
-		saveEffectProp({
-			type: 'value',
-			fileName: validatedLocation.source,
-			nodePath,
-			effectIndex: field.effectIndex,
-			fieldKey: field.key,
-			value: field.fieldSchema.default,
-			defaultValue,
-			schema: field.effectSchema,
-			setPropStatuses,
-			clientId: previewServerState.clientId,
-		});
+		for (const update of reset.updates) {
+			const {fieldKey, value, defaultValue} = propUpdateToSaveChange(
+				update,
+				null,
+			);
+			saveEffectProp({
+				type: 'value',
+				fileName: validatedLocation.source,
+				nodePath,
+				effectIndex: field.effectIndex,
+				fieldKey,
+				value,
+				defaultValue,
+				schema: field.effectSchema,
+				setPropStatuses,
+				clientId: previewServerState.clientId,
+			});
+		}
 	}, [
-		canResetToDefault,
-		canShowReset,
 		field.effectIndex,
 		field.effectSchema,
-		field.fieldSchema.default,
-		field.key,
 		nodePath,
 		previewServerState,
+		reset,
 		setPropStatuses,
 		validatedLocation.source,
 	]);

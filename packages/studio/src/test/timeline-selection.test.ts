@@ -85,7 +85,8 @@ import {
 	getPasteKeyframeTarget,
 	type PasteKeyframeTarget,
 } from '../components/Timeline/keyframe-clipboard';
-import {getTimelinePropResetTargets} from '../components/Timeline/reset-selected-timeline-props';
+import {propUpdateToSaveChange} from '../components/Timeline/prop-update-to-save-change';
+import {getTimelinePropResetTargets as getResetTargets} from '../components/Timeline/reset-selected-timeline-props';
 import {
 	getPasteSequencePropTarget,
 	getSequencePropClipboardDataFromSelection,
@@ -165,6 +166,17 @@ const {
 	isTimelineSequenceDurationDraggable,
 	isTimelineSequenceLeftEdgeDraggable,
 } = EditorInternals;
+
+const getTimelinePropResetTargets = (
+	options: Parameters<typeof getResetTargets>[0],
+) =>
+	getResetTargets(options)?.map(({updates, ...target}) => {
+		const {fieldKey, value, defaultValue} = propUpdateToSaveChange(
+			updates[0],
+			null,
+		);
+		return {...target, fieldKey, value, defaultValue};
+	}) ?? null;
 
 const makeKey = (
 	nodePath: SequenceNodePath,
@@ -8065,6 +8077,62 @@ test('Backspace reset skips keyframed effect props without defaults', () => {
 	});
 
 	expect(resetTargets).toEqual([]);
+});
+
+test('Backspace reset does not apply the rules of layer props to effect props', () => {
+	const number = {type: 'number', default: 0, hiddenFromList: false} as const;
+	const effectSchema = {
+		premountFor: {...number, default: undefined},
+		'style.borderRadius': number,
+		'style.borderTopLeftRadius': number,
+	} satisfies InteractivitySchema;
+	const nodePathInfo = makeNodePathInfo(['body', 0], ['effects', '0']);
+	const nodePath = nodePathInfo.sequenceSubscriptionKey;
+	const props = Object.fromEntries(
+		Object.keys(effectSchema).map((key) => [
+			key,
+			{
+				status: 'static' as const,
+				keyframeDisplayOffsetAdjustment: null,
+				codeValue: 10,
+			},
+		]),
+	);
+
+	const resetTargets = getResetTargets({
+		selections: ['premountFor', 'style.borderRadius'].map((key) => ({
+			type: 'sequence-effect-prop',
+			nodePathInfo,
+			i: 0,
+			key,
+		})),
+		tracks: EditorInternals.createTimelineCalculator()({
+			sequences: [
+				makeTimelineSequence({schema: {}, effects: [{schema: effectSchema}]}),
+			],
+			overrideIdsToNodePaths: {override: nodePath},
+		}).tracks,
+		propStatuses: {
+			[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
+				durationDependentKeyframes: null,
+				canUpdate: true,
+				props: {},
+				effects: [
+					{
+						canUpdate: true,
+						callee: 'effect',
+						importPath: null,
+						effectIndex: 0,
+						props,
+					},
+				],
+			},
+		},
+	});
+
+	expect(resetTargets?.map(({updates}) => updates.map(({key}) => key))).toEqual(
+		[['style.borderRadius']],
+	);
 });
 
 test('Backspace reset targets mixed selected sequence and effect props', () => {
