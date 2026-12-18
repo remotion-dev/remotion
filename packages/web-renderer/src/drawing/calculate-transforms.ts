@@ -19,6 +19,7 @@ import {
 } from './mask-image';
 import {hasClippedOverflow} from './overflow-clip';
 import {parseTransformOrigin} from './parse-transform-origin';
+import {svgStylesBeforeFilter} from './preserve-svg-style-selectors';
 import {needsGradientImage} from './repeating-gradient';
 import {needsCjkFilterGroup} from './text/cjk';
 
@@ -705,6 +706,16 @@ export const calculateTransforms = ({
 			// Keep the filter's containing block while removing its visual effect.
 			if (filterForPrecompositing) overrides.push(['filter', 'opacity(1)']);
 			const {style} = parent;
+			const svg =
+				filterForPrecompositing &&
+				element instanceof SVGSVGElement &&
+				!svgStylesBeforeFilter.has(element)
+					? element
+					: null;
+			const authored = svg
+				? {attribute: svg.getAttribute('style'), css: style.cssText}
+				: null;
+			if (svg && authored) svgStylesBeforeFilter.set(svg, authored.attribute);
 			const originals = overrides.map(([property]) => ({
 				property,
 				value: style.getPropertyValue(property),
@@ -717,6 +728,19 @@ export const calculateTransforms = ({
 			toReset.push(() => {
 				for (const {property, value, priority} of originals) {
 					style.setProperty(property, value, priority);
+				}
+
+				if (svg && authored) {
+					svgStylesBeforeFilter.delete(svg);
+					// Removing the last declaration leaves an empty style attribute.
+					// Restore the exact selector input unless other styles changed.
+					if (
+						style.cssText === authored.css &&
+						svg.getAttribute('style') !== authored.attribute
+					) {
+						if (authored.attribute === null) svg.removeAttribute('style');
+						else svg.setAttribute('style', authored.attribute);
+					}
 				}
 			});
 		}

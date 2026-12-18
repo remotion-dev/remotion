@@ -5,18 +5,31 @@ const Component = () => {
 	if (frame >= 12) {
 		return (
 			<AbsoluteFill style={{backgroundColor: 'white'}}>
-				<style>{'.filtered-gradient-root { filter: opacity(0.5); }'}</style>
+				<style>
+					{
+						'.filtered-gradient-root { filter: opacity(0.5); background-image: repeating-conic-gradient(red 0deg 45deg, blue 45deg 90deg); }'
+					}
+				</style>
 				<svg
 					width={360}
 					height={240}
 					className="filtered-gradient-root"
-					style={{
-						backgroundImage:
-							frame === 12
-								? 'repeating-conic-gradient(red 0deg 45deg,blue 45deg 90deg)'
-								: 'repeating-linear-gradient(90deg,red 0 20px,blue 20px 40px)',
-					}}
+					style={
+						frame === 14
+							? undefined
+							: {
+									backgroundImage:
+										frame === 12
+											? 'repeating-conic-gradient(red 0deg 45deg,blue 45deg 90deg)'
+											: 'repeating-linear-gradient(90deg,red 0 20px,blue 20px 40px)',
+								}
+					}
 				>
+					<style>
+						{frame === 14
+							? 'svg[style] rect { fill: red; }'
+							: 'svg[style*="filter:"] rect { fill: red; }'}
+					</style>
 					<rect x={40} y={40} width={280} height={160} fill="lime" />
 				</svg>
 			</AbsoluteFill>
@@ -266,5 +279,5 @@ export const repeatingGradients = {
 	width: 360,
 	height: 240,
 	fps: 30,
-	durationInFrames: 14,
+	durationInFrames: 15,
 } as const;

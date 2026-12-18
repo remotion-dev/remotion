@@ -1,4 +1,5 @@
 import {expect, test} from 'vitest';
+import {calculateTransforms} from '../drawing/calculate-transforms';
 import {getGradientImage} from '../drawing/repeating-gradient';
 import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
@@ -49,3 +50,36 @@ test('the repeating background keeps its scaled image dimensions', async (t) => 
 	});
 	expect([image?.naturalWidth, image?.naturalHeight]).toEqual([240, 100]);
 });
+
+test.for([null, 'color:blue'])(
+	'restores filtered SVG style attributes after measurement (%s)',
+	(attribute, t) => {
+		const host = document.createElement('div');
+		const sheet = document.createElement('style');
+		sheet.textContent =
+			'.measure-gradient {background-image: repeating-linear-gradient(red, blue 10px);filter:opacity(0.5)}';
+		const element = document.createElementNS(
+			'http://www.w3.org/2000/svg',
+			'svg',
+		);
+		element.classList.add('measure-gradient');
+		if (attribute !== null) element.setAttribute('style', attribute);
+		host.append(sheet, element);
+		document.body.append(host);
+		t.onTestFinished(() => host.remove());
+		{
+			using plan = calculateTransforms({
+				element,
+				rootElement: host,
+				transformStyleCache: new WeakMap(),
+				isolated: false,
+				textMeasurement: null,
+			});
+			expect(plan.precompositing.needsFilterPrecompositing).toBe(
+				'opacity(0.5)',
+			);
+		}
+
+		expect(element.getAttribute('style')).toBe(attribute);
+	},
+);

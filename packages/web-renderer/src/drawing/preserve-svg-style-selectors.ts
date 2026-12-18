@@ -3,6 +3,13 @@ import {
 	hasExcludedSvgStyleAtRule,
 } from './has-excluded-svg-style-at-rule';
 
+// The inner capture of a filter group sees the temporary inline override.
+// Keep the original selector input, including an absent style attribute.
+export const svgStylesBeforeFilter = new WeakMap<
+	SVGSVGElement,
+	string | null
+>();
+
 // Match authored attribute and emptiness predicates, skipping quoted values and escapes.
 const attributeSelector =
 	/"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|\\[\s\S]|\[([\t\n\f\r ]*(?:(?:\*\||\|)[\t\n\f\r ]*)?)(style|media|width|height|x|y)(?=[\t\n\f\r \]~^$*=]|\|=)|(:empty)(?![\w-])/g;

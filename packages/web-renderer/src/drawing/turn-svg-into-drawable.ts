@@ -3,7 +3,10 @@ import {
 	getEmbeddedFontStyleForSvg,
 	insertFontStyleInSvg,
 } from './embed-registered-fonts-in-svg';
-import {preserveSvgAttributeSelectors} from './preserve-svg-style-selectors';
+import {
+	preserveSvgAttributeSelectors,
+	svgStylesBeforeFilter,
+} from './preserve-svg-style-selectors';
 
 const textFontProperties = [
 	'font-family',
@@ -795,7 +798,11 @@ export const turnSvgIntoDrawable = (
 	}
 
 	const elementStylesBeforeSerialization =
-		authoredElements?.map((element) => element.getAttribute('style')) ?? null;
+		authoredElements?.map((element) => {
+			if (element === svg && svgStylesBeforeFilter.has(svg))
+				return svgStylesBeforeFilter.get(svg) ?? null;
+			return element.getAttribute('style');
+		}) ?? null;
 	// Repairing corner shorthands changes the serialized style attribute.
 	// A selector can depend on its original spelling even in an SVG without text.
 	const cornerStylesBeforeSerialization =
