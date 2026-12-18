@@ -2,21 +2,21 @@ import {Internals} from 'remotion';
 import type {EditorKeyframeEasing} from './keyframes';
 import {roundToDecimalPlaces} from './translate-value';
 
-export type CubicBezierTuple = [number, number, number, number];
+type CubicBezierTuple = [number, number, number, number];
 type BezierEasing = Extract<EditorKeyframeEasing, {type: 'bezier'}>;
-export type SpringEasing = Extract<EditorKeyframeEasing, {type: 'spring'}>;
-export type EditorMode = 'bezier' | 'hold' | 'spring';
-export type SpringNumberKey =
+type SpringEasing = Extract<EditorKeyframeEasing, {type: 'spring'}>;
+type SpringNumberKey =
 	| 'damping'
 	| 'durationRestThreshold'
 	| 'mass'
 	| 'stiffness';
 
-export const Y_MIN = -2;
-export const Y_MAX = 3;
+const Y_MIN = -2;
+const Y_MAX = 3;
+const BEZIER_DECIMAL_PLACES = 4;
 const LINEAR_EASING: EditorKeyframeEasing = {type: 'linear'};
 const LINEAR_BEZIER: CubicBezierTuple = [0.25, 0.25, 0.75, 0.75];
-export const DEFAULT_DURATION_REST_THRESHOLD = 0.02;
+const DEFAULT_DURATION_REST_THRESHOLD = 0.02;
 const DEFAULT_SPRING_EASING: SpringEasing = {
 	type: 'spring',
 	allowTail: true,
@@ -26,7 +26,7 @@ const DEFAULT_SPRING_EASING: SpringEasing = {
 	overshootClamping: false,
 	stiffness: 100,
 };
-export const SPRING_LIMITS: Record<
+const SPRING_LIMITS: Record<
 	SpringNumberKey,
 	{
 		readonly min: number;
@@ -40,32 +40,59 @@ export const SPRING_LIMITS: Record<
 	stiffness: {min: 1, max: 1000, step: 1},
 };
 
-export const SPRING_DECIMAL_PLACES: Record<SpringNumberKey, number> = {
+const SPRING_DECIMAL_PLACES: Record<SpringNumberKey, number> = {
 	damping: 0,
 	durationRestThreshold: 3,
 	mass: 2,
 	stiffness: 0,
 };
 
-export const SPRING_FALLBACKS: Record<SpringNumberKey, number> = {
+const SPRING_FALLBACKS: Record<SpringNumberKey, number> = {
 	damping: DEFAULT_SPRING_EASING.damping,
 	durationRestThreshold: DEFAULT_DURATION_REST_THRESHOLD,
 	mass: DEFAULT_SPRING_EASING.mass,
 	stiffness: DEFAULT_SPRING_EASING.stiffness,
 };
 
+const getSpringLimit = (key: SpringNumberKey) => ({
+	...SPRING_LIMITS[key],
+	decimalPlaces: SPRING_DECIMAL_PLACES[key],
+	default: SPRING_FALLBACKS[key],
+});
+
+/**
+ * The values that the Remotion Studio allows for a bezier or spring easing.
+ * Values outside are clamped by `getTimelineKeyframeEasingFields()` and
+ * `getTimelineKeyframeEasingToWrite()`, and rounded to `decimalPlaces`.
+ */
+export const timelineKeyframeEasingLimits = {
+	bezier: {
+		/** The time axis of the two control points. */
+		x: {min: 0, max: 1},
+		/** The value axis of the two control points; values outside 0 to 1 overshoot. */
+		y: {min: Y_MIN, max: Y_MAX},
+		decimalPlaces: BEZIER_DECIMAL_PLACES,
+	},
+	spring: {
+		damping: getSpringLimit('damping'),
+		durationRestThreshold: getSpringLimit('durationRestThreshold'),
+		mass: getSpringLimit('mass'),
+		stiffness: getSpringLimit('stiffness'),
+	},
+} as const;
+
 const clamp = (value: number, min: number, max: number) => {
 	return Math.min(max, Math.max(min, value));
 };
 
-export const sanitizeBezier = (bezier: CubicBezierTuple): CubicBezierTuple => [
+const sanitizeBezier = (bezier: CubicBezierTuple): CubicBezierTuple => [
 	clamp(bezier[0], 0, 1),
 	clamp(bezier[1], Y_MIN, Y_MAX),
 	clamp(bezier[2], 0, 1),
 	clamp(bezier[3], Y_MIN, Y_MAX),
 ];
 
-export const isSpringEasing = (
+const isSpringEasing = (
 	easing: EditorKeyframeEasing,
 ): easing is SpringEasing => {
 	return easing.type === 'spring';
@@ -77,15 +104,15 @@ const isBezierEasing = (
 	return easing.type === 'bezier';
 };
 
-export const easingToBezier = (
-	easing: EditorKeyframeEasing,
-): CubicBezierTuple => {
+const easingToBezier = (easing: EditorKeyframeEasing): CubicBezierTuple => {
 	return isBezierEasing(easing)
 		? sanitizeBezier([easing.x1, easing.y1, easing.x2, easing.y2])
 		: LINEAR_BEZIER;
 };
 
-export const easingToMode = (easing: EditorKeyframeEasing): EditorMode => {
+const easingToMode = (
+	easing: EditorKeyframeEasing,
+): TimelineKeyframeEasingMode => {
 	if (isSpringEasing(easing)) {
 		return 'spring';
 	}
@@ -93,12 +120,10 @@ export const easingToMode = (easing: EditorKeyframeEasing): EditorMode => {
 	return easing.type === 'step1' ? 'hold' : 'bezier';
 };
 
-export const roundCoordinate = (value: number) =>
-	roundToDecimalPlaces(value, 4);
+const roundCoordinate = (value: number) =>
+	roundToDecimalPlaces(value, BEZIER_DECIMAL_PLACES);
 
-export const serializeBezier = (
-	bezier: CubicBezierTuple,
-): EditorKeyframeEasing => {
+const serializeBezier = (bezier: CubicBezierTuple): EditorKeyframeEasing => {
 	const rounded = sanitizeBezier(bezier).map(
 		roundCoordinate,
 	) as CubicBezierTuple;
@@ -115,7 +140,7 @@ export const serializeBezier = (
 	};
 };
 
-export const sanitizeSpringValue = (
+const sanitizeSpringValue = (
 	value: number,
 	key: SpringNumberKey,
 	fallback: number,
@@ -131,7 +156,7 @@ export const sanitizeSpringValue = (
 	);
 };
 
-export const sanitizeSpring = (spring: SpringEasing): SpringEasing => ({
+const sanitizeSpring = (spring: SpringEasing): SpringEasing => ({
 	type: 'spring',
 	allowTail: spring.allowTail,
 	damping: sanitizeSpringValue(
@@ -156,17 +181,52 @@ export const sanitizeSpring = (spring: SpringEasing): SpringEasing => ({
 	),
 });
 
-export const easingToSpring = (easing: EditorKeyframeEasing): SpringEasing => {
+const easingToSpring = (easing: EditorKeyframeEasing): SpringEasing => {
 	return isSpringEasing(easing)
 		? sanitizeSpring(easing)
 		: DEFAULT_SPRING_EASING;
 };
 
-export const serializeSpring = (spring: SpringEasing): EditorKeyframeEasing => {
-	return sanitizeSpring(spring);
+/** The kind of easing that an easing editor shows. */
+export type TimelineKeyframeEasingMode = 'bezier' | 'hold' | 'spring';
+
+/** The fields of an easing editor for one easing. */
+export type TimelineKeyframeEasingFields = {
+	readonly mode: TimelineKeyframeEasingMode;
+	/** The control points `[x1, y1, x2, y2]`, clamped to the limits. Linear for an easing that is not a bezier. */
+	readonly bezier: [number, number, number, number];
+	/** The spring, clamped to the limits and rounded. The default spring for an easing that is not a spring. */
+	readonly spring: SpringEasing;
 };
 
-export const areEasingsEqual = (
+/**
+ * Reads an easing into the fields of an easing editor: its mode, and a bezier
+ * and a spring to show when the user switches the mode.
+ */
+export const getTimelineKeyframeEasingFields = (
+	easing: EditorKeyframeEasing,
+): TimelineKeyframeEasingFields => ({
+	mode: easingToMode(easing),
+	bezier: easingToBezier(easing),
+	spring: easingToSpring(easing),
+});
+
+/**
+ * The easing to write into the source: bezier and spring values are clamped
+ * to the limits and rounded, and a bezier on the diagonal becomes linear.
+ */
+export const getTimelineKeyframeEasingToWrite = (
+	easing: EditorKeyframeEasing,
+): EditorKeyframeEasing => {
+	if (isBezierEasing(easing)) {
+		return serializeBezier([easing.x1, easing.y1, easing.x2, easing.y2]);
+	}
+
+	return isSpringEasing(easing) ? sanitizeSpring(easing) : easing;
+};
+
+/** Whether two easings are the same, value by value. */
+export const areTimelineKeyframeEasingsEqual = (
 	first: EditorKeyframeEasing,
 	second: EditorKeyframeEasing,
 ) => {
@@ -207,7 +267,10 @@ export const areEasingsEqual = (
 	}
 };
 
-export const easingToFunction = (easing: EditorKeyframeEasing) =>
+/** The easing as a function from progress (0 to 1) to the eased progress, as `interpolate()` applies it. */
+export const getTimelineKeyframeEasingFunction = (
+	easing: EditorKeyframeEasing,
+): ((progress: number) => number) =>
 	Internals.easingToFn({
 		easing,
 		forceSpringAllowTail: null,

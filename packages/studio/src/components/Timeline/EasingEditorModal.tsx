@@ -1,11 +1,13 @@
 import {
-	EditorInternals,
+	areTimelineKeyframeEasingsEqual,
 	editorKeyframeEasingPresets,
-	type CubicBezierTuple,
+	getTimelineKeyframeEasingFields,
+	getTimelineKeyframeEasingFunction,
+	getTimelineKeyframeEasingToWrite,
+	timelineKeyframeEasingLimits,
 	type EditorKeyframeEasingPreset,
-	type EditorMode,
-	type SpringEasing,
-	type SpringNumberKey,
+	type TimelineKeyframeEasingFields,
+	type TimelineKeyframeEasingMode,
 } from '@remotion/sdk';
 import {HOLD_KEYFRAME_EASING} from '@remotion/studio-shared';
 import React, {
@@ -54,29 +56,17 @@ import {
 } from './update-selected-easing';
 import {useSequencePropPreview} from './use-sequence-prop-preview';
 
-const {
-	DEFAULT_DURATION_REST_THRESHOLD,
-	SPRING_DECIMAL_PLACES,
-	SPRING_FALLBACKS,
-	SPRING_LIMITS,
-	Y_MAX,
-	Y_MIN,
-	areEasingsEqual,
-	easingToBezier,
-	easingToFunction,
-	easingToMode,
-	easingToSpring,
-	isSpringEasing,
-	roundCoordinate,
-	sanitizeBezier,
-	sanitizeSpring,
-	sanitizeSpringValue,
-	serializeBezier,
-	serializeSpring,
-} = EditorInternals;
-
+type CubicBezierTuple = TimelineKeyframeEasingFields['bezier'];
+type SpringEasing = TimelineKeyframeEasingFields['spring'];
+type SpringNumberKey = keyof typeof timelineKeyframeEasingLimits.spring;
 type HandleIndex = 0 | 1;
 type Coordinate = 'x' | 'y';
+
+const {min: Y_MIN, max: Y_MAX} = timelineKeyframeEasingLimits.bezier.y;
+const SPRING_LIMITS = timelineKeyframeEasingLimits.spring;
+
+const serializeBezier = ([x1, y1, x2, y2]: CubicBezierTuple) =>
+	getTimelineKeyframeEasingToWrite({type: 'bezier', x1, y1, x2, y2});
 type EasingGraphLabels = {
 	readonly start: string;
 	readonly end: string;
@@ -204,7 +194,12 @@ const formatNumber = (value: number | string) => {
 		return String(value);
 	}
 
-	return String(roundCoordinate(numericValue));
+	return String(
+		roundToDecimalPlaces(
+			numericValue,
+			timelineKeyframeEasingLimits.bezier.decimalPlaces,
+		),
+	);
 };
 
 const formatNumberWithDecimalPlaces =
@@ -221,12 +216,14 @@ const springFormatters: Record<
 	SpringNumberKey,
 	(value: number | string) => string
 > = {
-	damping: formatNumberWithDecimalPlaces(SPRING_DECIMAL_PLACES.damping),
+	damping: formatNumberWithDecimalPlaces(SPRING_LIMITS.damping.decimalPlaces),
 	durationRestThreshold: formatNumberWithDecimalPlaces(
-		SPRING_DECIMAL_PLACES.durationRestThreshold,
+		SPRING_LIMITS.durationRestThreshold.decimalPlaces,
 	),
-	mass: formatNumberWithDecimalPlaces(SPRING_DECIMAL_PLACES.mass),
-	stiffness: formatNumberWithDecimalPlaces(SPRING_DECIMAL_PLACES.stiffness),
+	mass: formatNumberWithDecimalPlaces(SPRING_LIMITS.mass.decimalPlaces),
+	stiffness: formatNumberWithDecimalPlaces(
+		SPRING_LIMITS.stiffness.decimalPlaces,
+	),
 };
 
 const getBuiltInVisualStyleFieldSchema = (
@@ -324,7 +321,7 @@ const getPresetPreviewPath = (easing: TimelineEasingValue) => {
 		return `M ${startX} ${startY} L ${endX} ${startY} L ${endX} ${endY}`;
 	}
 
-	const easingFunction = easingToFunction(easing);
+	const easingFunction = getTimelineKeyframeEasingFunction(easing);
 	const samples = 36;
 	const points: string[] = [];
 
@@ -500,7 +497,10 @@ const EasingPresetButton: React.FC<{
 	readonly onClick: (easing: TimelineEasingValue) => void;
 	readonly preset: EditorKeyframeEasingPreset;
 }> = ({currentEasing, disabled, onClick, preset}) => {
-	const selected = areEasingsEqual(currentEasing, preset.easing);
+	const selected = areTimelineKeyframeEasingsEqual(
+		currentEasing,
+		preset.easing,
+	);
 	const [hovered, setHovered] = useState(false);
 	const onPointerEnter = useCallback(() => {
 		setHovered(true);
@@ -567,14 +567,20 @@ export const EasingCurveEditor: React.FC<{
 	const [selectedHandle, setSelectedHandle] = useState<HandleIndex | null>(
 		null,
 	);
-	const [mode, setModeState] = useState(() => easingToMode(initialEasing));
-	const [bezier, setBezier] = useState(() => easingToBezier(initialEasing));
-	const [spring, setSpring] = useState(() => easingToSpring(initialEasing));
+	const [mode, setModeState] = useState(
+		() => getTimelineKeyframeEasingFields(initialEasing).mode,
+	);
+	const [bezier, setBezier] = useState(
+		() => getTimelineKeyframeEasingFields(initialEasing).bezier,
+	);
+	const [spring, setSpring] = useState(
+		() => getTimelineKeyframeEasingFields(initialEasing).spring,
+	);
 	const bezierRef = useRef(bezier);
 	const springRef = useRef(spring);
 	const stopPointerSession = useRef<(() => void) | null>(null);
 
-	const setMode = useCallback((nextMode: EditorMode) => {
+	const setMode = useCallback((nextMode: TimelineKeyframeEasingMode) => {
 		setModeState(nextMode);
 		if (nextMode !== 'bezier') {
 			setSelectedHandle(null);
@@ -582,18 +588,28 @@ export const EasingCurveEditor: React.FC<{
 	}, []);
 
 	useEffect(() => {
-		const nextBezier = easingToBezier(initialEasing);
-		const nextSpring = easingToSpring(initialEasing);
+		const {
+			mode: nextMode,
+			bezier: nextBezier,
+			spring: nextSpring,
+		} = getTimelineKeyframeEasingFields(initialEasing);
 		bezierRef.current = nextBezier;
 		springRef.current = nextSpring;
-		setMode(easingToMode(initialEasing));
+		setMode(nextMode);
 		setBezier(nextBezier);
 		setSpring(nextSpring);
 	}, [setMode, initialEasing]);
 
 	const setBezierAndPreview = useCallback(
 		(nextBezier: CubicBezierTuple) => {
-			const sanitized = sanitizeBezier(nextBezier);
+			const [x1, y1, x2, y2] = nextBezier;
+			const sanitized = getTimelineKeyframeEasingFields({
+				type: 'bezier',
+				x1,
+				y1,
+				x2,
+				y2,
+			}).bezier;
 			bezierRef.current = sanitized;
 			setBezier(sanitized);
 			return applyLiveEasing(serializeBezier(sanitized));
@@ -603,10 +619,10 @@ export const EasingCurveEditor: React.FC<{
 
 	const setSpringAndPreview = useCallback(
 		(nextSpring: SpringEasing) => {
-			const sanitized = sanitizeSpring(nextSpring);
+			const sanitized = getTimelineKeyframeEasingFields(nextSpring).spring;
 			springRef.current = sanitized;
 			setSpring(sanitized);
-			return applyLiveEasing(serializeSpring(sanitized));
+			return applyLiveEasing(getTimelineKeyframeEasingToWrite(sanitized));
 		},
 		[applyLiveEasing],
 	);
@@ -642,12 +658,12 @@ export const EasingCurveEditor: React.FC<{
 		(key: SpringNumberKey, value: number, commit: boolean) => {
 			const next = {
 				...springRef.current,
-				[key]: sanitizeSpringValue(value, key, SPRING_FALLBACKS[key]),
+				[key]: value,
 			};
 			setSpringAndPreview(next);
 
 			if (commit) {
-				commitEasing(serializeSpring(next));
+				commitEasing(getTimelineKeyframeEasingToWrite(next));
 			}
 		},
 		[commitEasing, setSpringAndPreview],
@@ -659,7 +675,7 @@ export const EasingCurveEditor: React.FC<{
 			overshootClamping: !springRef.current.overshootClamping,
 		};
 		setSpringAndPreview(next);
-		commitEasing(serializeSpring(next));
+		commitEasing(getTimelineKeyframeEasingToWrite(next));
 	}, [commitEasing, setSpringAndPreview]);
 
 	const setAllowTail = useCallback(() => {
@@ -668,11 +684,11 @@ export const EasingCurveEditor: React.FC<{
 			allowTail: !(springRef.current.allowTail ?? false),
 		};
 		setSpringAndPreview(next);
-		commitEasing(serializeSpring(next));
+		commitEasing(getTimelineKeyframeEasingToWrite(next));
 	}, [commitEasing, setSpringAndPreview]);
 
 	const switchMode = useCallback(
-		(nextMode: EditorMode) => {
+		(nextMode: TimelineKeyframeEasingMode) => {
 			setMode(nextMode);
 			if (mode === nextMode || previewServerState.type !== 'connected') {
 				return;
@@ -680,7 +696,7 @@ export const EasingCurveEditor: React.FC<{
 
 			const easing =
 				nextMode === 'spring'
-					? serializeSpring(springRef.current)
+					? getTimelineKeyframeEasingToWrite(springRef.current)
 					: nextMode === 'hold'
 						? HOLD_KEYFRAME_EASING
 						: serializeBezier(bezierRef.current);
@@ -696,11 +712,11 @@ export const EasingCurveEditor: React.FC<{
 				return;
 			}
 
-			if (isSpringEasing(easing)) {
-				const nextSpring = sanitizeSpring(easing);
+			const fields = getTimelineKeyframeEasingFields(easing);
+			if (fields.mode === 'spring') {
 				setMode('spring');
-				setSpringAndPreview(nextSpring);
-				commitEasing(serializeSpring(nextSpring));
+				setSpringAndPreview(fields.spring);
+				commitEasing(getTimelineKeyframeEasingToWrite(fields.spring));
 				return;
 			}
 
@@ -711,10 +727,9 @@ export const EasingCurveEditor: React.FC<{
 				return;
 			}
 
-			const nextBezier = easingToBezier(easing);
 			setMode('bezier');
-			setBezierAndPreview(nextBezier);
-			commitEasing(serializeBezier(nextBezier));
+			setBezierAndPreview(fields.bezier);
+			commitEasing(serializeBezier(fields.bezier));
 		},
 		[
 			applyLiveEasing,
@@ -887,7 +902,7 @@ export const EasingCurveEditor: React.FC<{
 	const disabled = previewServerState.type !== 'connected';
 	const currentEasing = useMemo(() => {
 		if (mode === 'spring') {
-			return serializeSpring(spring);
+			return getTimelineKeyframeEasingToWrite(spring);
 		}
 
 		return mode === 'hold' ? HOLD_KEYFRAME_EASING : serializeBezier(bezier);
@@ -1172,7 +1187,7 @@ export const EasingCurveEditor: React.FC<{
 									rightAlign={false}
 									style={numberInputStyle}
 									snapToStep={false}
-									dragDecimalPlaces={SPRING_DECIMAL_PLACES.damping}
+									dragDecimalPlaces={SPRING_LIMITS.damping.decimalPlaces}
 									disabled={disabled}
 								/>
 							</div>
@@ -1200,7 +1215,7 @@ export const EasingCurveEditor: React.FC<{
 									rightAlign={false}
 									style={numberInputStyle}
 									snapToStep={false}
-									dragDecimalPlaces={SPRING_DECIMAL_PLACES.mass}
+									dragDecimalPlaces={SPRING_LIMITS.mass.decimalPlaces}
 									disabled={disabled}
 								/>
 							</div>
@@ -1228,7 +1243,7 @@ export const EasingCurveEditor: React.FC<{
 									rightAlign={false}
 									style={numberInputStyle}
 									snapToStep={false}
-									dragDecimalPlaces={SPRING_DECIMAL_PLACES.stiffness}
+									dragDecimalPlaces={SPRING_LIMITS.stiffness.decimalPlaces}
 									disabled={disabled}
 								/>
 							</div>
@@ -1242,7 +1257,7 @@ export const EasingCurveEditor: React.FC<{
 									type="number"
 									value={
 										spring.durationRestThreshold ??
-										DEFAULT_DURATION_REST_THRESHOLD
+										SPRING_LIMITS.durationRestThreshold.default
 									}
 									status="ok"
 									onValueChange={(value) =>
@@ -1260,7 +1275,7 @@ export const EasingCurveEditor: React.FC<{
 									style={numberInputStyle}
 									snapToStep={false}
 									dragDecimalPlaces={
-										SPRING_DECIMAL_PLACES.durationRestThreshold
+										SPRING_LIMITS.durationRestThreshold.decimalPlaces
 									}
 									disabled={disabled}
 								/>
@@ -1384,7 +1399,10 @@ const EasingEditorUnmemoized: React.FC<{
 			const updates = getCurrentEasingUpdates();
 			if (
 				previewServerState.type === 'connected' &&
-				updates.some((update) => !areEasingsEqual(update.currentEasing, easing))
+				updates.some(
+					(update) =>
+						!areTimelineKeyframeEasingsEqual(update.currentEasing, easing),
+				)
 			) {
 				updateSelectedTimelineEasings({
 					updates,

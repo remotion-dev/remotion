@@ -123,6 +123,17 @@ export type {
 	TimelineKeyframeEasingResult,
 } from './keyframe-easing';
 export {
+	areTimelineKeyframeEasingsEqual,
+	getTimelineKeyframeEasingFields,
+	getTimelineKeyframeEasingFunction,
+	getTimelineKeyframeEasingToWrite,
+	timelineKeyframeEasingLimits,
+} from './keyframe-easing-value';
+export type {
+	TimelineKeyframeEasingFields,
+	TimelineKeyframeEasingMode,
+} from './keyframe-easing-value';
+export {
 	getEditorKeyframeSettings,
 	getEditorKeyframeSettingsChange,
 } from './keyframe-settings';
@@ -174,8 +185,4 @@ export type {
 	CanvasOutlineSnapPoint,
 	TimelineSequenceTimingLimits,
 	TimelineTrimLimitReason,
-	CubicBezierTuple,
-	EditorMode,
-	SpringEasing,
-	SpringNumberKey,
 } from './editor-internals';

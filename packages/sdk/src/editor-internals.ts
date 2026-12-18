@@ -107,32 +107,6 @@ export {
 } from './keyframe-easing';
 export type {KeyframeSegment} from './keyframe-easing';
 export {
-	DEFAULT_DURATION_REST_THRESHOLD,
-	SPRING_DECIMAL_PLACES,
-	SPRING_FALLBACKS,
-	SPRING_LIMITS,
-	Y_MAX,
-	Y_MIN,
-	areEasingsEqual,
-	easingToBezier,
-	easingToFunction,
-	easingToMode,
-	easingToSpring,
-	isSpringEasing,
-	roundCoordinate,
-	sanitizeBezier,
-	sanitizeSpring,
-	sanitizeSpringValue,
-	serializeBezier,
-	serializeSpring,
-} from './keyframe-easing-value';
-export type {
-	CubicBezierTuple,
-	EditorMode,
-	SpringEasing,
-	SpringNumberKey,
-} from './keyframe-easing-value';
-export {
 	getKeyframeValueDragOverride,
 	isKeyframeValueUnchanged,
 } from './keyframe-value';
