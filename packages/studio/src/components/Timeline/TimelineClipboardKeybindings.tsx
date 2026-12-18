@@ -1211,14 +1211,10 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 							movedKeyframes: null,
 							setPropStatuses,
 							clientId,
-							undoLabel:
+							actionLabel:
 								sequencePropTarget.targets.length > 1
 									? 'Paste property onto selected sequences'
 									: 'Paste property',
-							redoLabel:
-								sequencePropTarget.targets.length > 1
-									? 'Reapply property paste onto selected sequences'
-									: 'Reapply property paste',
 						});
 					}
 
@@ -1299,14 +1295,10 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 							})),
 							setPropStatuses,
 							clientId,
-							undoLabel:
+							actionLabel:
 								effectPropTarget.targets.length > 1
 									? 'Paste effect prop onto selected effects'
 									: 'Paste effect prop',
-							redoLabel:
-								effectPropTarget.targets.length > 1
-									? 'Reapply effect prop paste onto selected effects'
-									: 'Reapply effect prop paste',
 						}).then(() => {
 							if (effectPropTarget.targets.length > 1) {
 								showNotification(

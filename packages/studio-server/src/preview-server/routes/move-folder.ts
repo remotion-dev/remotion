@@ -137,10 +137,7 @@ export const moveFolderHandler: ApiHandler<
 					})),
 					logLevel,
 					remotionRoot,
-					description: {
-						undoMessage: `↩️  Move of folder "${folderPath}"`,
-						redoMessage: `↪️  Move of folder "${folderPath}"`,
-					},
+					actionLabel: `Move folder "${folderPath}"`,
 					entryType: 'move-composition-or-folder',
 					suppressHmrOnFileRestore: false,
 					undoRedoNavigation: request.undoRedoNavigation,

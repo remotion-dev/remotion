@@ -90,26 +90,6 @@ const groupBy = <T>(items: T[], getKey: (item: T) => string): T[][] => {
 	return [...groups.values()];
 };
 
-const getBatchDescription = ({
-	totalKeyframes,
-	firstKeyframe,
-}: {
-	readonly totalKeyframes: number;
-	readonly firstKeyframe: {readonly key: string; readonly frame: number};
-}) => {
-	if (totalKeyframes === 1) {
-		return {
-			undoMessage: `↩️  ${firstKeyframe.key} keyframe removed at frame ${firstKeyframe.frame}`,
-			redoMessage: `↪️  ${firstKeyframe.key} keyframe added at frame ${firstKeyframe.frame}`,
-		};
-	}
-
-	return {
-		undoMessage: `↩️  ${totalKeyframes} keyframes removed`,
-		redoMessage: `↪️  ${totalKeyframes} keyframes added`,
-	};
-};
-
 export const addKeyframes = ({
 	sequenceKeyframes,
 	effectKeyframes,
@@ -394,6 +374,7 @@ export const addKeyframes = ({
 			absolutePath: snapshot.filePath,
 			remappings: snapshot.nodePathRemappings,
 		}));
+	const action = paste === null ? 'Add' : 'Paste';
 	pushTransactionToUndoStack({
 		snapshots: snapshots.map((snapshot) => ({
 			...snapshot,
@@ -403,7 +384,10 @@ export const addKeyframes = ({
 		})),
 		logLevel,
 		remotionRoot,
-		description: getBatchDescription({totalKeyframes, firstKeyframe}),
+		actionLabel:
+			totalKeyframes === 1
+				? `${action} ${firstKeyframe.key} keyframe at frame ${firstKeyframe.frame}`
+				: `${action} ${totalKeyframes} keyframes`,
 		entryType:
 			sequenceKeyframes.length > 0 && effectKeyframes.length > 0
 				? // Dead code for now: sequence props and effect props cannot be selected
