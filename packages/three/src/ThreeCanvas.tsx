@@ -205,7 +205,15 @@ export const createThreeCanvasContent = ({
 				return options;
 			}
 
-			return {preserveDrawingBuffer: true, ...options};
+			if (
+				options &&
+				'preserveDrawingBuffer' in options &&
+				options.preserveDrawingBuffer !== undefined
+			) {
+				return options;
+			}
+
+			return {...options, preserveDrawingBuffer: true};
 		}, [canvasGl, isClientSideRendering]);
 
 		const actualStyle = {

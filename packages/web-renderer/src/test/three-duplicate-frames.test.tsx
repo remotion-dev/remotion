@@ -226,33 +226,36 @@ test.for([false, true])(
 	},
 );
 
-test('ThreeCanvas respects explicit WebGL settings during capture', async () => {
-	const settings: (boolean | undefined)[] = [];
-	const Component = () => (
-		<ThreeCanvas
-			width={100}
-			height={100}
-			gl={{preserveDrawingBuffer: false}}
-			onCreated={({gl}) => {
-				const attributes = gl.getContext().getContextAttributes();
-				if (attributes) settings.push(attributes.preserveDrawingBuffer);
-			}}
-		>
-			<Mesh />
-		</ThreeCanvas>
-	);
-	await renderFramesOnWeb({
-		licenseKey: 'free-license',
-		composition: {
-			component: Component,
-			id: 'three-explicit-options',
-			width: 100,
-			height: 100,
-			fps: 30,
-			durationInFrames: 1,
-		},
-		frames: [0],
-		inputProps: {},
-	});
-	expect(settings).toEqual([false]);
-});
+test.for([false, true, undefined])(
+	'ThreeCanvas capture with preserveDrawingBuffer set to %s',
+	async (preserveDrawingBuffer) => {
+		const settings: (boolean | undefined)[] = [];
+		const Component = () => (
+			<ThreeCanvas
+				width={100}
+				height={100}
+				gl={{preserveDrawingBuffer}}
+				onCreated={({gl}) => {
+					const attributes = gl.getContext().getContextAttributes();
+					if (attributes) settings.push(attributes.preserveDrawingBuffer);
+				}}
+			>
+				<Mesh />
+			</ThreeCanvas>
+		);
+		await renderFramesOnWeb({
+			licenseKey: 'free-license',
+			composition: {
+				component: Component,
+				id: 'three-explicit-options',
+				width: 100,
+				height: 100,
+				fps: 30,
+				durationInFrames: 1,
+			},
+			frames: [0],
+			inputProps: {},
+		});
+		expect(settings).toEqual([preserveDrawingBuffer ?? true]);
+	},
+);
