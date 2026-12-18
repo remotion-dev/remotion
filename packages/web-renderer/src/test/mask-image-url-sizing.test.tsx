@@ -14,6 +14,7 @@ import {
 	rasterMask,
 	rasterMaskTiles,
 	unclippedRasterMask,
+	mixedLuminanceMask,
 } from './fixtures/mask-image-url-sizing';
 import {
 	captureNativeReference,
@@ -399,37 +400,19 @@ test('paints no-clip raster tiles beyond the border box', async () => {
 	});
 });
 
-test('rejects a luminance URL mask combined with a luminance gradient', async () => {
-	const Component = () => (
-		<div
-			style={{
-				width: 100,
-				height: 60,
-				backgroundColor: 'red',
-				maskImage:
-					'url("' + rasterMask + '"), linear-gradient(white, transparent)',
-				maskSize: '20px 20px',
-				maskRepeat: 'repeat',
-				maskMode: 'luminance',
-			}}
-		/>
-	);
-	await expect(
-		renderStillOnWeb({
-			composition: {
-				component: Component,
-				id: 'unsupported-mask',
-				fps: 30,
-				width: 100,
-				height: 60,
-				durationInFrames: 1,
-			},
-			frame: 0,
-			inputProps: {},
-			licenseKey: 'free-license',
-			allowHtmlInCanvas: false,
-		}),
-	).rejects.toThrow('Unsupported value');
+test('combines luminance raster masks with gradients and SVG masks in both orders', async (t) => {
+	if (!CSS.supports('mask-mode', 'luminance')) {
+		t.skip();
+		return;
+	}
+
+	await expectNativePixels({
+		columns: 4,
+		cases: Array.from(
+			{length: mixedLuminanceMask.durationInFrames},
+			(_, frame) => ({composition: mixedLuminanceMask, frame}),
+		),
+	});
 });
 
 test(

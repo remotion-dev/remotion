@@ -168,3 +168,55 @@ export const unclippedRasterMask = {
 	durationInFrames: unclippedRepeats.length * 2,
 	component: UnclippedRasterMask,
 };
+
+// Opaque white and black halves distinguish luminance from alpha.
+const luminanceTile =
+	'url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAQCAYAAAAMJL+VAAAAMUlEQVR4AbXBQQEAIACEMI7+ndUKPth2Hj5s44fEJCYxiUlMYhKTmMQkJjGJSUxiEruX3AQfbrM2xgAAAABJRU5ErkJggg==")';
+const operations = ['add', 'intersect', 'subtract', 'exclude'] as const;
+const MixedLuminanceMask = () => {
+	const frame = useCurrentFrame();
+	const gradient =
+		frame < 8
+			? 'linear-gradient(black 50%,white 50%)'
+			: 'radial-gradient(circle, white 24px,black 24px)';
+	const id = 'luminance-' + frame;
+	const layers = [luminanceTile, frame >= 16 ? 'url("#' + id + '")' : gradient];
+	if (frame % 8 >= 4) layers.reverse();
+	return (
+		<AbsoluteFill style={{backgroundColor: 'white'}}>
+			{frame >= 16 ? (
+				<svg width={96} height={96} style={{position: 'absolute'}}>
+					<defs>
+						<mask
+							id={id}
+							maskUnits="userSpaceOnUse"
+							x={0}
+							y={0}
+							width={96}
+							height={96}
+						>
+							<rect width={64} height={64} fill="gray" />
+						</mask>
+					</defs>
+				</svg>
+			) : null}
+			<AbsoluteFill
+				style={{
+					backgroundColor: 'black',
+					maskMode: 'luminance',
+					maskComposite: operations[frame % 4],
+					maskImage: layers.join(', '),
+				}}
+			/>
+		</AbsoluteFill>
+	);
+};
+
+export const mixedLuminanceMask = {
+	id: 'mixed-luminance-mask',
+	width: 96,
+	height: 96,
+	fps: 30,
+	durationInFrames: 24,
+	component: MixedLuminanceMask,
+};

@@ -168,6 +168,7 @@ import {
 	maskImageUrlSizing,
 	rasterMaskTiles,
 	unclippedRasterMask,
+	mixedLuminanceMask,
 } from './fixtures/mask-image-url-sizing';
 import {mediaSourceLifetime} from './fixtures/media-source-lifetime';
 import {
@@ -616,6 +617,7 @@ export const Root: React.FC = () => {
 				<Composition {...maskImageUrlSizing} />
 				<Composition {...rasterMaskTiles} />
 				<Composition {...unclippedRasterMask} />
+				<Composition {...mixedLuminanceMask} />
 				<Composition {...maskImageUrlMathSize} />
 				<Composition {...maskImageUrlMathSizeLiteral} />
 				<Composition {...maskMathExtendedOpaque} />

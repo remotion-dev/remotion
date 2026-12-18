@@ -37,6 +37,7 @@ export type MaskImageInfo =
 	| UrlMaskImageInfo
 	| {
 			type: 'layers';
+			hasLuminanceGradientAndImage: boolean;
 			layers: (SingleMaskImageInfo | null)[];
 			style: MaskLayerStyle;
 			composite: string;
@@ -354,22 +355,6 @@ export const parseMaskImage = (
 			? null
 			: parseSingleMaskImage(image, computedStyle, index, element),
 	);
-	// A gradient defaults to alpha under match-source. Resolve the mode at
-	// its original index, including any intervening 'none' layers.
-	if (
-		layers.some((layer) => layer?.type === 'luminance-url') &&
-		layers.some(
-			(layer, index) =>
-				layer?.type === 'svg-mask' ||
-				(layer?.type === 'gradient' &&
-					getMaskMode(computedStyle, index) === 'luminance'),
-		)
-	) {
-		throw new Error(
-			'Unsupported value: a luminance URL mask combined with an SVG mask or a luminance gradient',
-		);
-	}
-
 	// CanvasPattern softens the clipped edge of single-axis repeats.
 	// Let CSS size round tiles and distribute space between tiles, including
 	// the mask-position fallback when fewer than two tiles fit.
@@ -383,6 +368,14 @@ export const parseMaskImage = (
 	// Gradients and multiple layers are drawn by the browser's own CSS masking.
 	return {
 		type: 'layers',
+		// Resolve the repeated mode list at the original index, including none layers.
+		hasLuminanceGradientAndImage:
+			layers.some((layer) => layer?.type === 'luminance-url') &&
+			layers.some(
+				(layer, index) =>
+					layer?.type === 'gradient' &&
+					getMaskMode(computedStyle, index) === 'luminance',
+			),
 		composite: getMaskComposite(computedStyle),
 		style: {
 			padding: computedStyle.padding,

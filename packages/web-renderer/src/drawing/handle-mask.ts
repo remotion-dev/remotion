@@ -179,10 +179,12 @@ export const handleMask = async ({
 			tempContext.canvas.width,
 			tempContext.canvas.height,
 		).getContext('2d', {
-			// WebKit needs a software surface for scaled image samples.
+			// WebKit needs a software surface for scaled images, but that surface
+			// rounds gradient samples when combining two luminance masks.
 			// Chromium readback rounds gradient samples, inner clip edges, luminance values and fractional gaps.
 			willReadFrequently: isWebKit(navigator.userAgent)
-				? !singleGradient || !isTiledGradient(maskImageInfo, maskRect)
+				? !maskImageInfo.hasLuminanceGradientAndImage &&
+					(!singleGradient || !isTiledGradient(maskImageInfo, maskRect))
 				: !(
 						singleGradient && /Chrome\/|Chromium\//.test(navigator.userAgent)
 					) &&
