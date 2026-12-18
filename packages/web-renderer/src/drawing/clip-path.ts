@@ -1,3 +1,9 @@
+import {
+	parsePosition,
+	resolvePosition,
+	resolveLengthPercentage,
+	splitAtTopLevel,
+} from './background-image-rect';
 import {getFragmentTarget, getLocalSvgFragmentId} from './local-svg-fragment';
 type ClipPathNone = {type: 'none'};
 type ClipPathReference = {type: 'url'; source: string};
@@ -50,25 +56,6 @@ function resolveLength(value: string, reference: number): number {
 	return parseFloat(value);
 }
 
-function parsePosition(
-	parts: string[],
-	width: number,
-	height: number,
-): {x: number; y: number} {
-	if (parts.length === 0) {
-		return {x: width / 2, y: height / 2};
-	}
-
-	if (parts.length === 1) {
-		return {x: resolveLength(parts[0], width), y: height / 2};
-	}
-
-	return {
-		x: resolveLength(parts[0], width),
-		y: resolveLength(parts[1], height),
-	};
-}
-
 function parsePolygon(args: string, rect: DOMRect): ClipPathPolygon {
 	const pointStrings = args.split(',');
 	const rule = pointStrings[0].trim();
@@ -103,82 +90,61 @@ function parsePath(args: string): ClipPathPath {
 	return {type: 'path', d: match[2], fillRule};
 }
 
+// Computed styles omit the default closest-side radius, including the
+// space before "at". Keep calc() terms intact when separating the axes.
+function parseRadialClip(args: string, rect: DOMRect) {
+	const [size, position = 'center'] = args.split(/\bat\b/);
+	const {x, y} = parsePosition(position.trim());
+	return {
+		radii: splitAtTopLevel(size.trim(), ' '),
+		x: resolvePosition({containerSize: rect.width, imageSize: 0, value: x}),
+		y: resolvePosition({containerSize: rect.height, imageSize: 0, value: y}),
+	};
+}
+
+function resolveClipRadius(
+	value: string | undefined,
+	percentageBasis: number,
+	distances: number[],
+) {
+	if (!value || value === 'closest-side') return Math.min(...distances);
+	if (value === 'farthest-side') return Math.max(...distances);
+	return Math.max(0, resolveLengthPercentage({value, percentageBasis}));
+}
+
 function parseCircle(args: string, rect: DOMRect): ClipPathCircle {
-	const atIndex = args.indexOf(' at ');
-	let radiusStr: string;
-	let positionParts: string[];
-
-	if (atIndex !== -1) {
-		radiusStr = args.slice(0, atIndex).trim();
-		positionParts = args
-			.slice(atIndex + 4)
-			.trim()
-			.split(/\s+/);
-	} else {
-		radiusStr = args.trim();
-		positionParts = [];
-	}
-
-	const closestSide = Math.min(rect.width, rect.height) / 2;
-	const farthestSide = Math.max(rect.width, rect.height) / 2;
-	let radius: number;
-	if (radiusStr === 'closest-side' || radiusStr === '') {
-		radius = closestSide;
-	} else if (radiusStr === 'farthest-side') {
-		radius = farthestSide;
-	} else {
-		const refSize =
-			Math.sqrt(rect.width * rect.width + rect.height * rect.height) /
-			Math.SQRT2;
-		radius = resolveLength(radiusStr, refSize);
-	}
-
-	const position = parsePosition(positionParts, rect.width, rect.height);
-
+	const {x, y, radii} = parseRadialClip(args, rect);
 	return {
 		type: 'circle',
-		radius,
-		cx: position.x + rect.left,
-		cy: position.y + rect.top,
+		cx: rect.left + x,
+		cy: rect.top + y,
+		radius: resolveClipRadius(
+			radii[0],
+			Math.hypot(rect.width, rect.height) / Math.SQRT2,
+			[
+				Math.abs(x),
+				Math.abs(rect.width - x),
+				Math.abs(y),
+				Math.abs(rect.height - y),
+			],
+		),
 	};
 }
 
 function parseEllipse(args: string, rect: DOMRect): ClipPathEllipse {
-	const atIndex = args.indexOf(' at ');
-	let radiiStr: string;
-	let positionParts: string[];
-
-	if (atIndex !== -1) {
-		radiiStr = args.slice(0, atIndex).trim();
-		positionParts = args
-			.slice(atIndex + 4)
-			.trim()
-			.split(/\s+/);
-	} else {
-		radiiStr = args.trim();
-		positionParts = [];
-	}
-
-	const radiiParts = radiiStr.split(/\s+/);
-	let rx: number;
-	let ry: number;
-
-	if (radiiParts.length >= 2) {
-		rx = resolveLength(radiiParts[0], rect.width);
-		ry = resolveLength(radiiParts[1], rect.height);
-	} else {
-		rx = rect.width / 2;
-		ry = rect.height / 2;
-	}
-
-	const position = parsePosition(positionParts, rect.width, rect.height);
-
+	const {x, y, radii} = parseRadialClip(args, rect);
 	return {
 		type: 'ellipse',
-		rx,
-		ry,
-		cx: position.x + rect.left,
-		cy: position.y + rect.top,
+		cx: rect.left + x,
+		cy: rect.top + y,
+		rx: resolveClipRadius(radii[0], rect.width, [
+			Math.abs(x),
+			Math.abs(rect.width - x),
+		]),
+		ry: resolveClipRadius(radii[1], rect.height, [
+			Math.abs(y),
+			Math.abs(rect.height - y),
+		]),
 	};
 }
 
@@ -220,12 +186,12 @@ export function parseClipPath(clipPath: string, rect: DOMRect): ParsedClipPath {
 		return parsePath(pathMatch[1]);
 	}
 
-	const circleMatch = clipPath.match(/^circle\((.+)\)$/);
+	const circleMatch = clipPath.match(/^circle\((.*)\)$/);
 	if (circleMatch) {
 		return parseCircle(circleMatch[1], rect);
 	}
 
-	const ellipseMatch = clipPath.match(/^ellipse\((.+)\)$/);
+	const ellipseMatch = clipPath.match(/^ellipse\((.*)\)$/);
 	if (ellipseMatch) {
 		return parseEllipse(ellipseMatch[1], rect);
 	}
