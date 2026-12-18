@@ -782,3 +782,45 @@ test.for(['round', 'space'])(
 		).toBe(0);
 	},
 );
+
+test('an all-none mask list leaves the element visible', async () => {
+	const fixture = {
+		id: 'disabled-mask-list',
+		width: 120,
+		height: 40,
+		fps: 30,
+		durationInFrames: 1,
+		component: () => (
+			<div style={{display: 'flex', backgroundColor: 'white'}}>
+				{['none', 'none, none', 'none, none, none'].map((maskImage) => (
+					<div
+						key={maskImage}
+						style={{
+							width: 40,
+							height: 40,
+							backgroundColor: 'red',
+							maskSize: '0px 0px',
+							maskRepeat: 'round',
+							maskImage,
+						}}
+					/>
+				))}
+			</div>
+		),
+	};
+	const reference = await captureNativeReference(fixture, 0, {
+		omitBackground: false,
+	});
+	const actual = await (
+		await renderStillOnWeb({
+			composition: fixture,
+			frame: 0,
+			licenseKey: 'free-license',
+			inputProps: {},
+			allowHtmlInCanvas: false,
+		})
+	).blob({format: 'png'});
+	expect((await compareNativePixels(reference, actual)).mismatchedPixels).toBe(
+		0,
+	);
+});

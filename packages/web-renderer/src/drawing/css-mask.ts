@@ -87,7 +87,8 @@ export const createCssMask = async ({
 			resolveSize({value: y, containerSize: maskRect.height}) === 0
 		);
 	});
-	if (empty) target.style.display = 'none';
+	if (empty && maskImageInfo.layers.some((layer) => layer?.type === 'url'))
+		target.style.display = 'none';
 
 	if (fill !== null) {
 		const left = (maskRect.left - precomposeRect.left) * scale;
