@@ -22,9 +22,11 @@ Moving works for an element that:
 
 - Has a `style.translate` field in its [`controls`](/docs/sdk/create-editor-controller#sequencecontrols). Components that include [`Interactive.transformSchema`](/docs/interactivity-schema#interactivetransformschema) have one, such as [`<AbsoluteFill>`](/docs/absolute-fill) and [`<Img>`](/docs/img).
 - Has its source node registered with [`controller.setSequenceNodePaths()`](/docs/sdk/create-editor-controller#setsequencenodepaths), as shown in [Adding to your app](/docs/sdk/adding-to-your-app).
-- Is translated in pixels, not in percent or another unit.
+- Uses pixels for animated positions and pixels or percentages for static positions.
 
-An element that cannot be moved can still be selected. Dragging it moves nothing, unless the reason is that its position is not written in pixels, for example `10%` or `10em`, and other selected elements can be moved. If another selected element is dragged, it stays where it is while the others move. [`getCanvasLayerMove()`](/docs/sdk/get-canvas-layer-move) returns the reason why a layer cannot be moved, for example to show it in your user interface.
+For a percentage, `<Canvas>` measures the mounted HTML element's [reference box](/docs/sdk/get-canvas-layer-move#layers). A horizontal percentage uses its width and a vertical percentage uses its height. If the box is 200px wide, dragging 20px to the right changes `'50% 10px'` to `'60% 10px'`.
+
+An element that cannot move stays selected while other selected elements move. A drag can start on it only if [`getCanvasLayerMove()`](/docs/sdk/get-canvas-layer-move#reasons) reports `'not-in-pixels'`, as it does for unsupported units such as `'10em'`.
 
 To draw your own outlines and drag them, use [`startCanvasLayerDrag()`](/docs/sdk/start-canvas-layer-drag). To move elements from elsewhere, for example with a button or with the arrow keys while another part of your editor is focused, use [`getCanvasLayerMove()`](/docs/sdk/get-canvas-layer-move), [`getCanvasLayerMoveChanges()`](/docs/sdk/get-canvas-layer-move-changes) and [`getCanvasNudgeDelta()`](/docs/sdk/get-canvas-nudge-delta).
 
@@ -123,7 +125,7 @@ const getSequencePropStatuses: EditorSequencePropStatusResolver = (nodePathInfo,
 </Canvas>;
 ```
 
-A position written as `interpolate(frame, [...], [...])` with translate values as the output is animated. Moving it adds a keyframe at the current frame, and the change arrives with `type: 'keyframe'` and a `frame`. For example, moving the element at frame 15:
+A position animated with [`interpolate()`](/docs/interpolate) can move if all keyframes use pixels. Moving it adds a keyframe at the current frame, and the change arrives with `type: 'keyframe'` and a `frame`. For example, moving the element at frame 15:
 
 ```diff title="src/Video.tsx"
 - <AbsoluteFill style={{translate: interpolate(frame, [0, 30], ['0px 0px', '100px 0px'])}} />

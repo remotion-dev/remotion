@@ -178,6 +178,7 @@ import {objectFit} from './fixtures/object-fit';
 import {
 	objectPosition,
 	objectPositionMath,
+	objectPositionPadded,
 	offsetCanvas,
 	portraitCanvasFit,
 	reducedVideoCanvas,
@@ -215,6 +216,7 @@ import {
 	viewportZooms,
 } from './fixtures/preserve-3d';
 import {queuedFrameCapturePreview} from './fixtures/queued-frame-capture';
+import {rasterLayers} from './fixtures/raster-layers';
 import {replacedElementPixelated} from './fixtures/replaced-element-pixelated';
 import {
 	replacedSamplerPixelated,
@@ -461,6 +463,7 @@ export const Root: React.FC = () => {
 			<Composition {...backgroundImageRound} />
 			<Composition {...objectPosition} />
 			<Composition {...objectPositionMath} />
+			<Composition {...objectPositionPadded} />
 			<Composition {...offsetCanvas} />
 			<Composition {...portraitCanvasFit} />
 			<Composition {...reducedVideoCanvas} />
@@ -699,6 +702,7 @@ export const Root: React.FC = () => {
 				<Composition {...webkitTextFillColor} />
 				<Composition {...webkitTextStroke} />
 				<Composition {...gradientOrigin} />
+				<Composition {...rasterLayers} />
 				<Composition {...backgroundClipText} />
 				<Composition {...clippedCaption} />
 				<Composition {...backgroundClipText3dTransform} />

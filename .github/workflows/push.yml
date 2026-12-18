@@ -167,7 +167,15 @@ jobs:
     if: ${{ needs.affected.outputs.webrenderer == 'true' }}
     runs-on: macos-latest
     timeout-minutes: 30
-    name: Web renderer tests
+    name: Web renderer tests (${{ matrix.browser }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - browser: chromium
+            projects: --project chromium
+          - browser: firefox-webkit
+            projects: --project firefox --project webkit
     steps:
       - uses: actions/checkout@v6
         with:
@@ -186,12 +194,12 @@ jobs:
         uses: rharkor/caching-for-turbo@0abc2381e688c4d2832f0665a68a01c6e82f0d6c # v2.3.11
       - name: Test web renderer
         run: |
-          bun run testwebrenderer --log-order=stream
+          bun run testwebrenderer --log-order=stream -- ${{ matrix.projects }}
       - name: Upload native pixel failures
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: native-pixel-failures-${{ github.run_attempt }}
+          name: native-pixel-failures-${{ matrix.browser }}-${{ github.run_attempt }}
           path: packages/web-renderer/src/test/__screenshots__/native-pixel-failures/
           if-no-files-found: ignore
           retention-days: 7

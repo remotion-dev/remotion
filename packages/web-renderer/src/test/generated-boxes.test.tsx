@@ -5,7 +5,7 @@ import '../symbol-dispose';
 import {expectNativePixels} from './expect-native-pixels';
 import {generatedBoxes} from './fixtures/generated-boxes';
 import {captureNativeReference, compareNativePixels} from './native-reference';
-import {testCompositions} from './utils';
+import {testCompositions, testImage} from './utils';
 
 // Seek on a mounted composition so stale decoration images are visible.
 test('updates the progress bar on seek', async (t) => {
@@ -23,14 +23,12 @@ test('updates the progress bar on seek', async (t) => {
 		allowHtmlInCanvas: false,
 	});
 	for (const [index, frame] of frames.entries()) {
-		const reference = await captureNativeReference(generatedBoxes, frame, {
-			omitBackground: false,
+		await testImage({
+			blob: await results[index].blob({format: 'png'}),
+			testId: `generated-progress-${frame}`,
+			threshold: 0,
+			allowedMismatchedPixelRatio: 0,
 		});
-		const actual = await results[index].blob({format: 'png'});
-		expect(
-			(await compareNativePixels(reference, actual)).mismatchedPixels,
-			`frame ${frame}`,
-		).toBe(0);
 	}
 });
 
@@ -69,19 +67,23 @@ test('generated boxes keep the scrollbar gutter', async () => {
 	await expectNativePixels({
 		columns: 3,
 		cases: [139, 161, 162].map((frame) => ({
-			composition: generatedBoxes,
+			composition: {...generatedBoxes, width: 100, height: 100},
 			frame,
 		})),
 	});
 });
 
-// WebKit flattens the projected boxes. Compare against each browser's paint.
-test.for([155, 156, 157])(
-	'generated faces under ancestor perspective at frame %i',
-	async (frame) => {
-		await expectNativePixels({composition: generatedBoxes, frame, scale: 1});
-	},
-);
+test('generated faces under ancestor perspective', async () => {
+	await testCompositions({
+		cases: [155, 156, 157].map((frame) => ({
+			composition: generatedBoxes,
+			frame,
+		})),
+		columns: 3,
+		testId: 'generated-boxes-perspective',
+		scale: null,
+	});
+});
 
 test('uses loaded font metrics to place inline decorations', async (t) => {
 	if (t.task.file.projectName !== 'chromium') {
@@ -95,6 +97,7 @@ test('uses loaded font metrics to place inline decorations', async (t) => {
 	});
 	const composition = {
 		...generatedBoxes,
+		width: 100,
 		durationInFrames: 1,
 		component: () => (
 			<div style={{background: 'white', height: 240}}>
