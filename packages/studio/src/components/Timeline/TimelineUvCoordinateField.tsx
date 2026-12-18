@@ -7,22 +7,15 @@ import type {
 	TimelineFieldOnSave,
 } from '../../helpers/timeline-layout';
 import {InputDragger} from '../NewComposition/InputDragger';
+import {
+	axisGapStyle,
+	axisRowStyle,
+	firstAxisStyle,
+	nextAxisStyle,
+} from './timeline-axis-layout';
 import {formatTimelineFieldValueForDisplay} from './timeline-field-display-utils';
 import {getTimelineDisplayDecimalPlaces} from './timeline-field-utils';
 import {useTimelineFieldEdit} from './use-timeline-field-edit';
-
-const leftDraggerStyle: React.CSSProperties = {
-	paddingLeft: 0,
-};
-
-const rightDraggerStyle: React.CSSProperties = {
-	paddingRight: 0,
-};
-
-const containerStyle: React.CSSProperties = {
-	display: 'flex',
-	gap: 4,
-};
 
 const parseUvCoordinate = (value: unknown): [number, number] => {
 	if (
@@ -206,13 +199,13 @@ export const TimelineUvCoordinateField: React.FC<{
 	);
 
 	return (
-		<span style={containerStyle}>
+		<span style={axisRowStyle}>
 			<InputDragger
 				onValueChangeCancel={onValueChangeCancel}
 				type="number"
 				value={dragX ?? codeX}
-				buttonStyle={leftDraggerStyle}
-				style={leftDraggerStyle}
+				buttonStyle={firstAxisStyle}
+				style={firstAxisStyle}
 				status="ok"
 				small
 				onValueChange={onXChange}
@@ -226,13 +219,13 @@ export const TimelineUvCoordinateField: React.FC<{
 				snapToStep={false}
 				dragDecimalPlaces={decimalPlaces}
 			/>
-			<div style={{marginLeft: -6, marginRight: -6}} />
+			<span style={axisGapStyle} />
 			<InputDragger
 				onValueChangeCancel={onValueChangeCancel}
 				type="number"
 				value={dragY ?? codeY}
-				buttonStyle={rightDraggerStyle}
-				style={rightDraggerStyle}
+				buttonStyle={nextAxisStyle}
+				style={nextAxisStyle}
 				status="ok"
 				small
 				onValueChange={onYChange}

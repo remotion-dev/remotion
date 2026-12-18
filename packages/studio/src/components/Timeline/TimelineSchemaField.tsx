@@ -24,12 +24,27 @@ import type {
 	TimelineFieldOnSave,
 } from '../../helpers/timeline-layout';
 import {SetSelectedModalContext} from '../../state/modals';
-import {formatTimelineFieldValueForDisplay} from './timeline-field-display-utils';
+import {compactInputDraggerContainerStyle} from '../NewComposition/InputDragger';
+import {
+	axisGapStyle,
+	axisRowStyle,
+	firstAxisStyle,
+	firstScaleAxisStyle,
+	nextAxisStyle,
+	nextScaleAxisStyle,
+	rotationAxisStyle,
+} from './timeline-axis-layout';
+import {
+	getTimelineDisplayText,
+	getTimelineFieldDisplayValue,
+	type TimelineDisplayValue,
+} from './timeline-field-display-utils';
 import {TimelineArrayField} from './TimelineArrayField';
 import {
 	isTimelinePrimitiveFieldInfo,
 	TimelinePrimitiveFieldValue,
 } from './TimelinePrimitiveFieldValue';
+import {Transform3DModeContext} from './Transform3DModeContext';
 
 const unsupportedStatusWrapper: React.CSSProperties = {
 	alignItems: 'center',
@@ -61,6 +76,44 @@ const computedValue: React.CSSProperties = {
 	whiteSpace: 'nowrap',
 };
 
+const computedAxisRow: React.CSSProperties = {
+	...axisRowStyle,
+	minWidth: 0,
+	overflow: 'hidden',
+	pointerEvents: 'none',
+};
+
+const computedAxis: React.CSSProperties = {
+	...computedValue,
+	...compactInputDraggerContainerStyle,
+	color: COMPUTED_VALUE_COLOR,
+};
+
+const coordinateStyles = [
+	{...computedAxis, ...firstAxisStyle},
+	{...computedAxis, ...nextAxisStyle},
+];
+
+const computedRotationAxis = {...computedAxis, ...rotationAxisStyle};
+
+const computedAxisStyles = {
+	translate: coordinateStyles,
+	'transform-origin': coordinateStyles,
+	'uv-coordinate': coordinateStyles,
+	scale: [
+		{...computedAxis, ...firstScaleAxisStyle, paddingRight: 0},
+		{
+			...computedAxis,
+			...nextScaleAxisStyle,
+			width: 'auto',
+			minWidth: nextScaleAxisStyle.width,
+		},
+	],
+	'rotation-css': [computedRotationAxis, computedRotationAxis],
+};
+
+const axisNames = ['X', 'Y', 'Z'];
+
 const fixLinkBase: React.CSSProperties = {
 	...hoverableStyle({
 		idleBackground: TRANSPARENT,
@@ -84,7 +137,7 @@ const fixLinkBase: React.CSSProperties = {
 };
 
 export const UnsupportedStatus: React.FC<{
-	readonly label: React.ReactNode;
+	readonly label: TimelineDisplayValue;
 	readonly onFix?: () => void;
 	readonly formattedValue: boolean;
 }> = ({label, onFix, formattedValue}) => {
@@ -118,16 +171,29 @@ export const UnsupportedStatus: React.FC<{
 			style={unsupportedStatusWrapper}
 			onPointerEnter={() => setHovered(true)}
 			onPointerLeave={() => setHovered(false)}
-			aria-label={
-				formattedValue && typeof label === 'string' ? label : undefined
-			}
+			aria-label={formattedValue ? getTimelineDisplayText(label) : undefined}
 		>
-			<span
-				style={formattedValue ? computedValue : unsupportedLabel}
-				inert={formattedValue}
-			>
-				{label}
-			</span>
+			{typeof label === 'string' ? (
+				<span
+					style={formattedValue ? computedValue : unsupportedLabel}
+					inert={formattedValue}
+				>
+					{label}
+				</span>
+			) : (
+				<span style={computedAxisRow} inert>
+					{label.values.map((value, index) => (
+						<React.Fragment key={axisNames[index]}>
+							{index > 0 && label.type !== 'rotation-css' ? (
+								<span style={axisGapStyle} />
+							) : null}
+							<span style={computedAxisStyles[label.type][index === 0 ? 0 : 1]}>
+								{value}
+							</span>
+						</React.Fragment>
+					))}
+				</span>
+			)}
 			{onFix ? (
 				<button
 					type="button"
@@ -159,6 +225,7 @@ export const TimelineNonEditableStatus: React.FC<{
 	readonly validatedLocation: CodePosition;
 }> = ({propStatus, field, runtimeValue, validatedLocation}) => {
 	const {setSelectedModal} = useContext(SetSelectedModalContext);
+	const transform3DMode = useContext(Transform3DModeContext);
 	const onFix = useCallback(() => {
 		setSelectedModal({
 			type: 'fix-computed-value',
@@ -173,9 +240,10 @@ export const TimelineNonEditableStatus: React.FC<{
 				label={
 					runtimeValue === undefined
 						? 'computed'
-						: formatTimelineFieldValueForDisplay({
+						: getTimelineFieldDisplayValue({
 								fieldSchema: field.fieldSchema,
 								value: runtimeValue,
+								mode: transform3DMode ? '3d' : '2d',
 							})
 				}
 				onFix={onFix}
