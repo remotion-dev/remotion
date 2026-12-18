@@ -246,8 +246,11 @@ export const drawPerspectiveFill = async ({
 			return true;
 		}
 
-		const painted = await projectedFill.draw(context, [panel]);
-		// Without WebGPU, paint the same snapped orthographic plane used to
+		// An ancestor filter must act on the projected face, not the whole
+		// WebGPU surface. Use the affine fallback for filtered translucent faces.
+		const painted =
+			context.filter === 'none' && (await projectedFill.draw(context, [panel]));
+		// Paint the same snapped orthographic plane used to
 		// split the group. A texture of the unsnapped box can cross at a
 		// different depth. No perspective divide is needed for this affine map.
 		if (

@@ -529,7 +529,7 @@ export const processNode = async ({
 		}
 
 		const fill =
-			!hidden && (!needsGroup || opacity < 1) && context.filter === 'none'
+			!hidden && ((!needsGroup && context.filter === 'none') || opacity < 1)
 				? getProjectedFill(element, transforms)
 				: null;
 		if (

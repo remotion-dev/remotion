@@ -7,6 +7,7 @@ import '../symbol-dispose';
 import {
 	clippedWalls,
 	fadingCrossings,
+	filteredFractionalCrossings,
 	fractionalCrossings,
 	orthographicFaces,
 	parallelFloors,
@@ -567,6 +568,7 @@ const steepPlaneAtOrigin = {
 // Each scene gets its own timeout and failure report on software CI runners.
 const groups = [nestedTilt, movingParent, ...clippedCards];
 const acceleratedGroups = [
+	filteredFractionalCrossings,
 	fadingCrossings,
 	fractionalCrossings,
 	orthographicFaces,

@@ -672,6 +672,16 @@ export const fractionalCrossings = {
 	id: 'fractional-crossings',
 } as const;
 
+export const filteredFractionalCrossings = {
+	...fractionalCrossings,
+	id: 'filtered-fractional-crossings',
+	component: () => (
+		<AbsoluteFill style={{filter: 'brightness(0.8)'}}>
+			<fractionalCrossings.component />
+		</AbsoluteFill>
+	),
+} as const;
+
 export const orthographicFaces = {
 	...grid(
 		Object.fromEntries(
