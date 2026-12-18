@@ -234,6 +234,7 @@ export const useSequencePropsSubscription = ({
 			? getStackRef.current()
 			: null;
 		const handle = acquireSequencePropsSubscription({
+			overrideId,
 			fileName: locationSource,
 			line: locationLine,
 			column: locationColumn,

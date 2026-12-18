@@ -22,9 +22,10 @@ import {
 
 type Key = string;
 
-// The generated stack distinguishes Fast Refresh instances even when source maps
-// resolve both the old and new JSX nodes to the same line and column.
+// An effect edit can move a sibling to a preserved subscription's old source
+// location. Only share the subscription across instances with the same override ID.
 const makeKey = ({
+	overrideId,
 	fileName,
 	clientId,
 	line,
@@ -35,6 +36,7 @@ const makeKey = ({
 	effectKeys,
 	stack,
 }: {
+	overrideId: string;
 	fileName: string;
 	clientId: string;
 	line: number;
@@ -45,7 +47,7 @@ const makeKey = ({
 	effectKeys: string[][];
 	stack: string | null;
 }): Key =>
-	`${clientId}\0${fileName}\0${line}\0${column}\0${componentIdentity ?? ''}\0${sequenceKeys.join('\0')}\0${assetKeys.join('\0')}\0${effectKeys.map((keys) => keys.join('\0')).join('\0\0')}\0${stack ?? ''}`;
+	`${clientId}\0${overrideId}\0${fileName}\0${line}\0${column}\0${componentIdentity ?? ''}\0${sequenceKeys.join('\0')}\0${assetKeys.join('\0')}\0${effectKeys.map((keys) => keys.join('\0')).join('\0\0')}\0${stack ?? ''}`;
 
 type SubscribeResult = Awaited<ReturnType<typeof subscribeToSequenceProps>>;
 
@@ -148,6 +150,7 @@ export const refreshSequencePropsSubscription = (
 };
 
 export const acquireSequencePropsSubscription = ({
+	overrideId,
 	fileName,
 	line,
 	column,
@@ -162,6 +165,7 @@ export const acquireSequencePropsSubscription = ({
 
 	stack,
 }: {
+	overrideId: string;
 	fileName: string;
 	line: number;
 	column: number;
@@ -180,6 +184,7 @@ export const acquireSequencePropsSubscription = ({
 	const assetKeys = getAssetSchemaKeys(schema);
 	const effectKeys = effects.map((effect) => getAllSchemaKeys(effect));
 	const key = makeKey({
+		overrideId,
 		fileName,
 		clientId,
 		line,
