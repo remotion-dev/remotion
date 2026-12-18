@@ -1143,6 +1143,11 @@ export const turnSvgIntoDrawable = (
 			);
 			viewport.setAttribute('width', width);
 			viewport.setAttribute('height', height);
+			// Rules inside the SVG can also target the synthetic viewport.
+			viewport.style.setProperty('all', 'initial', 'important');
+			viewport.style.setProperty('display', 'block', 'important');
+			viewport.style.setProperty('width', width, 'important');
+			viewport.style.setProperty('height', height, 'important');
 			svgForSerialization.style.display = 'block';
 			svgForSerialization.style.setProperty(
 				'background',

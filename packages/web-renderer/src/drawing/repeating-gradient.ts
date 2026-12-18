@@ -103,7 +103,12 @@ export const getGradientImage = async ({
 	Object.assign(box.style, paint);
 	foreign.appendChild(box);
 	svg.appendChild(foreign);
-	const image = await turnSvgIntoDrawable(svg, new Set(), null);
+	// A page may block data images. Leave the canvas fallback available
+	// and do not cache a failed load.
+	const image = await turnSvgIntoDrawable(svg, new Set(), null).catch(
+		() => null,
+	);
+	if (!image) return null;
 	images.set(element, {key, image});
 	return image;
 };

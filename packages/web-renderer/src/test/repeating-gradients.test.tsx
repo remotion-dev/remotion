@@ -1,6 +1,6 @@
 import {loadFont} from '@remotion/fonts';
 import {AbsoluteFill} from 'remotion';
-import {expect, test} from 'vitest';
+import {expect, test, vi} from 'vitest';
 import {calculateTransforms} from '../drawing/calculate-transforms';
 import {hasHardImageEdges} from '../drawing/has-hard-image-edges';
 import {getGradientImage} from '../drawing/repeating-gradient';
@@ -245,6 +245,7 @@ const svgStripes = (oversized: boolean) => ({
 						'repeating-linear-gradient(90deg,red 0 20px,blue 20px 40px)',
 				}}
 			>
+				<style>{'foreignObject {display:none !important}'}</style>
 				<rect
 					width={80}
 					height={80}
@@ -309,3 +310,31 @@ for (const oversized of [false, true]) {
 		},
 	);
 }
+
+test('declines replay and retries when a gradient image fails to load', async (t) => {
+	const element = document.createElement('div');
+	element.style.backgroundImage = 'radial-gradient(red,blue)';
+	element.style.border = '4px solid transparent';
+	document.body.append(element);
+	t.onTestFinished(() => element.remove());
+	const paint = () =>
+		getGradientImage({
+			element,
+			style: getComputedStyle(element),
+			rect: new DOMRect(0, 0, 120, 50),
+			backgroundColor: 'transparent',
+			scale: 1,
+		});
+	const src = vi
+		.spyOn(HTMLImageElement.prototype, 'src', 'set')
+		.mockImplementationOnce(function (this: HTMLImageElement) {
+			this.dispatchEvent(new Event('error'));
+		});
+	try {
+		expect(await paint()).toBeNull();
+	} finally {
+		src.mockRestore();
+	}
+
+	expect(await paint()).toBeInstanceOf(HTMLImageElement);
+});
