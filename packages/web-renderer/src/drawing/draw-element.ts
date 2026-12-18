@@ -3,7 +3,11 @@ import type {InternalState} from '../internal-state';
 import {parseBorderRadius, setBorderRadius} from './border-radius';
 import {getNarrowerRect} from './clamp-rect-to-parent-bounds';
 import {getInsetRect, parseClipPath, setClipPath} from './clip-path';
-import {drawBackdropBlur} from './draw-backdrop-filter';
+import {
+	drawBackdropBlur,
+	drawBackdropColor,
+	isBackdropColorFilter,
+} from './draw-backdrop-filter';
 import {drawBackground} from './draw-background';
 import {drawBorder} from './draw-border';
 import {drawBorderRadius} from './draw-box-shadow';
@@ -82,10 +86,18 @@ export const drawElement = async ({
 	}
 
 	let blurred = false;
+	const {backdropFilter} = computedStyle;
+	const colorFilter =
+		backdropFilter &&
+		backdropFilter !== 'none' &&
+		isBackdropColorFilter(backdropFilter) &&
+		/Chrome\/|Chromium\//.test(
+			element.ownerDocument.defaultView?.navigator.userAgent ?? '',
+		);
 	const radius = parseFloat(computedStyle.borderRadius) * scale;
 	if (
 		!hidden &&
-		computedStyle.backdropFilter?.startsWith('blur(') &&
+		(colorFilter || backdropFilter?.startsWith('blur(')) &&
 		context.filter === 'none' &&
 		computedStyle.opacity === '1' &&
 		computedStyle.clipPath === 'none' &&
@@ -104,7 +116,8 @@ export const drawElement = async ({
 		context.globalAlpha === 1 &&
 		context.globalCompositeOperation === 'source-over'
 	) {
-		blurred = await drawBackdropBlur({
+		const drawBackdrop = colorFilter ? drawBackdropColor : drawBackdropBlur;
+		blurred = await drawBackdrop({
 			paintCaption:
 				drawContent &&
 				scale === 1 &&
