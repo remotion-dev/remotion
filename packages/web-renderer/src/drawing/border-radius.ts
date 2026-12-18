@@ -193,6 +193,7 @@ export function setBorderRadius({
 		rect,
 		computedStyle,
 		backgroundClip,
+		1,
 	);
 
 	// See background-clip tests for why this logic matters!

@@ -42,7 +42,7 @@ const Component: React.FC<{
 	readonly positionCases: readonly (readonly [ObjectFit, string])[];
 }> = ({positionCases, padded}) => {
 	const frame = useCurrentFrame();
-	if (padded && frame === 2) {
+	if (padded && frame >= 2) {
 		return (
 			<AbsoluteFill
 				style={{
@@ -57,6 +57,16 @@ const Component: React.FC<{
 						width: 20,
 						height: 20,
 						padding: 10,
+						backgroundClip: frame === 3 ? 'content-box' : 'border-box',
+						...(frame === 4
+							? {
+									backgroundImage: 'url(' + png + ')',
+									backgroundSize: '100% 100%',
+									imageRendering: 'pixelated',
+									backgroundRepeat: 'no-repeat',
+									backgroundOrigin: 'content-box',
+								}
+							: {}),
 						boxSizing: 'content-box',
 						objectFit,
 						objectPosition: i < 2 ? 'right bottom' : 'left 4px top 2px',
@@ -137,7 +147,7 @@ export const objectPositionPadded = {
 	...objectPosition,
 	component: () => <Component positionCases={cases} padded />,
 	id: 'object-position-padded',
-	durationInFrames: 3,
+	durationInFrames: 5,
 };
 
 const mathCases = [

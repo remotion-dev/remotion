@@ -39,6 +39,7 @@ export const getBoxBasedOnBackgroundClip = (
 	rect: DOMRect,
 	computedStyle: CSSStyleDeclaration,
 	backgroundClip: string | undefined,
+	zoom: number,
 ) => {
 	if (!backgroundClip) {
 		return rect;
@@ -49,11 +50,11 @@ export const getBoxBasedOnBackgroundClip = (
 	}
 
 	if (backgroundClip.includes('padding-box')) {
-		return getPaddingBox(rect, computedStyle, 1);
+		return getPaddingBox(rect, computedStyle, zoom);
 	}
 
 	if (backgroundClip.includes('content-box')) {
-		return getContentBox(rect, computedStyle, 1);
+		return getContentBox(rect, computedStyle, zoom);
 	}
 
 	return rect;
