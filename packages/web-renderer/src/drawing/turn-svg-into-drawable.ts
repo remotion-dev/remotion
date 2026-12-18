@@ -894,9 +894,9 @@ export const turnSvgIntoDrawable = (
 	const resolvedPaint = inlineBackground
 		? [
 				'background',
+				'background-blend-mode',
 				...(inlineFilter
 					? [
-							'background-blend-mode',
 							'outline-style',
 							'outline-width',
 							'outline-color',

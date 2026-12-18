@@ -86,14 +86,18 @@ export const getGradientImage = async ({
 	const webkit = isWebKit(navigator.userAgent);
 	const left = webkit ? 0 : rect.left;
 	const top = webkit ? 0 : rect.top;
+	// Measured bounds include inherited zoom. Replay CSS lengths in the
+	// original coordinate space so stops, tile sizes and insets scale together.
+	const zoom = element.currentCSSZoom ?? 1;
 	const paint = {
+		zoom,
 		position: 'absolute',
-		left: (layout?.left ?? left) + 'px',
-		top: (layout?.top ?? top) + 'px',
+		left: (layout?.left ?? left) / zoom + 'px',
+		top: (layout?.top ?? top) / zoom + 'px',
 		// Avoid filtering the seams of repeated tiles inside the SVG image.
 		imageRendering: 'pixelated',
-		width: (layout?.width ?? width) + 'px',
-		height: (layout?.height ?? height) + 'px',
+		width: (layout?.width ?? width) / zoom + 'px',
+		height: (layout?.height ?? height) / zoom + 'px',
 		boxSizing: 'border-box',
 		borderStyle: 'solid',
 		borderColor: 'transparent',

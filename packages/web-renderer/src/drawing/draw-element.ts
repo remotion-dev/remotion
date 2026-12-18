@@ -26,7 +26,10 @@ import {
 import {canRoundBackdrop} from './round-backdrop';
 import {drawRoundedFill} from './rounded-fill';
 import {setTransform} from './transform';
-import {inlineGradientFilter} from './turn-svg-into-drawable';
+import {
+	inlineGradientFilter,
+	needsInlineBackground,
+} from './turn-svg-into-drawable';
 
 export {prepareShadowBox} from './paint-shadow-box';
 
@@ -239,7 +242,16 @@ export const drawElement = async ({
 		internalState.visibility.paintedSvgBackgrounds.delete(element);
 	const inlineFilter =
 		!hidden && !shadowBox && inlineGradientFilter(element, computedStyle);
+	// A blending descendant must see the gradient inside the serialized SVG.
+	// Painting it on the canvas too would double its alpha.
+	const inlineBackground =
+		element instanceof SVGSVGElement &&
+		!hidden &&
+		!shadowBox &&
+		backgroundImage.includes('gradient(') &&
+		needsInlineBackground(element);
 	const paintedRoundedFill =
+		!inlineBackground &&
 		!inlineFilter &&
 		!shadowBox &&
 		!hidden &&
@@ -276,7 +288,7 @@ export const drawElement = async ({
 		// for the top layer would also cut off the lower layers' borders.
 
 		const gradient =
-			!layers && needsGradientImage(backgroundImage)
+			!inlineBackground && !layers && needsGradientImage(backgroundImage)
 				? await getGradientImage({
 						context,
 						textMask: false,
@@ -309,7 +321,7 @@ export const drawElement = async ({
 				computedStyle,
 				backgroundClip: clip,
 			});
-			if (!gradient)
+			if (!gradient && !inlineBackground)
 				await drawBackground({
 					layer,
 					blurred,

@@ -24,7 +24,7 @@ test('aligns HTML and SVG conic stops and inherited foreignObject backgrounds', 
 	});
 });
 
-test('gradient groups preserve selectors, borders and font-relative units', async () => {
+test('gradient groups preserve selectors, borders, font units, blending and zoom', async () => {
 	const cases = ['selector', 'border', 'font', 'rem'].map((scenario) => {
 		const composition = {
 			...repeatingGradients,
@@ -78,6 +78,55 @@ test('gradient groups preserve selectors, borders and font-relative units', asyn
 		};
 		return {composition: {...composition, id: scenario}, frame: 0};
 	});
+	for (const id of ['linear', 'radial', 'blend', 'zoom']) {
+		cases.push({
+			frame: 0,
+			composition: {
+				...repeatingGradients,
+				id,
+				width: 144,
+				height: 124,
+				component: () => (
+					<AbsoluteFill style={{backgroundColor: 'white'}}>
+						{id === 'zoom' ? (
+							<div style={{zoom: 2}}>
+								<div
+									style={{
+										width: 54,
+										height: 44,
+										padding: 3,
+										border: '2px solid transparent',
+										backgroundOrigin: 'content-box',
+										backgroundClip: 'content-box',
+										backgroundSize: '17px 14px',
+										backgroundImage:
+											'repeating-linear-gradient(90deg,red 0 3px,blue 3px 6px)',
+									}}
+								/>
+							</div>
+						) : (
+							<>
+								<style>
+									{
+										'.gradient-linear {background:linear-gradient(#f008,#f008)} .gradient-radial {background:radial-gradient(#00f8,#00f8)} .gradient-blend {background:repeating-linear-gradient(90deg,red 0 5px,blue 5px 10px) lime;background-blend-mode:multiply}'
+									}
+								</style>
+								<svg width={120} height={100} className={'gradient-' + id}>
+									<rect
+										width={40}
+										height={50}
+										fill="yellow"
+										style={{mixBlendMode: 'multiply'}}
+									/>
+								</svg>
+							</>
+						)}
+					</AbsoluteFill>
+				),
+			},
+		});
+	}
+
 	await expectNativePixels({columns: 2, cases});
 });
 
