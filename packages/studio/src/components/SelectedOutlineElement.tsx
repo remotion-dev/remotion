@@ -1,3 +1,4 @@
+import {EditorInternals} from '@remotion/sdk';
 import React, {useContext, useLayoutEffect} from 'react';
 import type {ResolvedStackLocation} from 'remotion';
 import {Internals} from 'remotion';
@@ -56,10 +57,12 @@ import {
 	useDefaultCodingAgentInfo,
 	useEditorOpening,
 } from './use-default-editor-info';
-import {canApplyEffects} from './use-prepare-html-in-canvas-wrap';
 import {useSelectAsset} from './use-select-asset';
 import {useSelectEffects} from './use-select-effects';
 import {useSelectedOutlineControlTarget} from './use-selected-outline-control-target';
+
+const {canApplyEffects} = EditorInternals;
+
 type SelectedOutlineElementProps = {
 	readonly compositionHeight: number;
 	readonly compositionWidth: number;

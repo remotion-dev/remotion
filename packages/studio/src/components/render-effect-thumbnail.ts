@@ -1,7 +1,9 @@
+import {EditorInternals} from '@remotion/sdk';
 import type {EffectCatalogItem} from '@remotion/studio-shared';
 import {Internals} from 'remotion';
-import {getEffectPickerConfig} from './effect-picker-config';
 import type {EffectPreviewFactory} from './effect-preview-loaders';
+
+const {getEffectPickerConfig} = EditorInternals;
 
 const thumbnails = new WeakMap<
 	HTMLCanvasElement,

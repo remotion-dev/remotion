@@ -1,4 +1,4 @@
-import {findEditorLayers} from '@remotion/sdk';
+import {EditorInternals} from '@remotion/sdk';
 import {useCallback, useContext, useRef} from 'react';
 import {Internals} from 'remotion';
 import {canUseEffectOperations} from '../helpers/browser-studio-operations';
@@ -7,7 +7,8 @@ import type {SequenceNodePathInfo} from '../helpers/get-timeline-sequence-sort-k
 import {SidebarContext} from '../state/sidebar';
 import {OverrideIdToNodePathMappingsRefContext} from './SequencePropsSubscriptionProvider';
 import {useCurrentTimelineSelectionStateAsRef} from './Timeline/TimelineSelection';
-import {canApplyEffects} from './use-prepare-html-in-canvas-wrap';
+
+const {getSelectEffectsItem} = EditorInternals;
 
 export const useSelectEffects = () => {
 	const currentSelection = useCurrentTimelineSelectionStateAsRef();
@@ -20,30 +21,19 @@ export const useSelectEffects = () => {
 
 	return useCallback(
 		(nodePathInfo: SequenceNodePathInfo) => {
-			if (!currentSelection.current.canSelect || !canUseEffectOperations()) {
-				return false;
-			}
-
 			const {tracks} = calculateTimeline({
 				sequences: sequencesRef.current,
 				overrideIdsToNodePaths: mappingsRef.current,
 			});
-			const [track] = findEditorLayers({
+			const item = getSelectEffectsItem({
+				canSelect: currentSelection.current.canSelect,
+				canUseEffectOperations: canUseEffectOperations(),
 				layers: tracks,
-				nodePathInfos: [nodePathInfo],
+				nodePathInfo,
 			});
-			if (!track || !canApplyEffects(track.sequence, nodePathInfo))
-				return false;
+			if (item === null) return false;
 
-			currentSelection.current.selectItems(
-				[
-					{
-						type: 'sequence-all-effects',
-						nodePathInfo: {...nodePathInfo, auxiliaryKeys: ['effects']},
-					},
-				],
-				{reveal: true},
-			);
+			currentSelection.current.selectItems([item], {reveal: true});
 
 			if (sidebarRef.current.sidebarCollapsedStateRight === 'collapsed') {
 				sidebarRef.current.setSidebarCollapsedState({

@@ -43,10 +43,12 @@ import type {
 } from './Timeline/TimelineSelection';
 import {isTimelineSelectionModifierEvent} from './Timeline/TimelineSelection';
 import {useAddEffect} from './use-add-effect';
-import {canApplyEffects} from './use-prepare-html-in-canvas-wrap';
 
-const {CanvasOutlinePolygon, isPointerInsideSelectedCanvasOutline} =
-	EditorInternals;
+const {
+	canApplyEffects,
+	CanvasOutlinePolygon,
+	isPointerInsideSelectedCanvasOutline,
+} = EditorInternals;
 
 export const SELECTED_OUTLINE_KEY_ATTR =
 	'data-remotion-studio-selected-outline-key';

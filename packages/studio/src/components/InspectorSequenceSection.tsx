@@ -1,4 +1,5 @@
 import type {Caption} from '@remotion/captions';
+import {EditorInternals} from '@remotion/sdk';
 import React, {
 	useCallback,
 	useContext,
@@ -84,9 +85,10 @@ import {
 import {propStatusHas3DTransformValue} from './Timeline/transform-3d-mode';
 import {Transform3DModeContext} from './Timeline/Transform3DModeContext';
 import {useTimelineExpandedTree} from './Timeline/use-timeline-expanded-tree';
-import {canApplyEffects} from './use-prepare-html-in-canvas-wrap';
 import {useSelectAsset} from './use-select-asset';
 import {useSelectEffects} from './use-select-effects';
+
+const {canApplyEffects} = EditorInternals;
 
 const container: React.CSSProperties = {
 	color: WHITE,

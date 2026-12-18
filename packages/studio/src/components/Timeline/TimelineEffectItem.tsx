@@ -1,5 +1,8 @@
 import type {DefaultCodingAgent} from '@remotion/renderer';
-import {getEditorSequenceReorderInsertionIndex} from '@remotion/sdk';
+import {
+	EditorInternals,
+	getEditorSequenceReorderInsertionIndex,
+} from '@remotion/sdk';
 import type {EditorPickerId} from '@remotion/studio-shared';
 import React, {
 	createContext,
@@ -74,6 +77,9 @@ import {
 	useTimelineRowSelection,
 } from './TimelineSelection';
 import {useDeleteTimelineItems} from './use-delete-timeline-items';
+
+const {getTimelineEffectItemActions, getTimelineEffectItemDragIndices} =
+	EditorInternals;
 
 const EFFECT_REORDER_MIME_TYPE = 'application/remotion-effect-reorder';
 
@@ -325,17 +331,12 @@ export const TimelineEffectItem: React.FC<{
 		disabledStatus?.status === 'static';
 	const canToggle = canShowToggle;
 
-	const deleteDisabled =
-		!previewConnected ||
-		!canMutateEffects ||
-		effectStatus.type !== 'can-update-effect' ||
-		!validatedLocation.source;
-
-	const canReorder =
-		previewConnected &&
-		canMutateEffects &&
-		effectStatus.type === 'can-update-effect' &&
-		Boolean(validatedLocation.source);
+	const {deleteDisabled, canReorder} = getTimelineEffectItemActions({
+		previewConnected,
+		canMutateEffects,
+		effectStatus,
+		source: validatedLocation.source,
+	});
 
 	const nodePathKey = useMemo(
 		() => timelineSequenceNodePathToKey(nodePath),
@@ -668,18 +669,11 @@ export const TimelineEffectItem: React.FC<{
 				return;
 			}
 
-			const selectedIndices = currentSelection.current.selectedItems.flatMap(
-				(item) =>
-					item.type === 'sequence-effect' &&
-					timelineSequenceNodePathToKey(
-						item.nodePathInfo.sequenceSubscriptionKey,
-					) === nodePathKey
-						? [item.i]
-						: [],
-			);
-			const effectIndices = selectedIndices.includes(effectIndex)
-				? [...new Set(selectedIndices)].sort((a, b) => a - b)
-				: [effectIndex];
+			const effectIndices = getTimelineEffectItemDragIndices({
+				selectedItems: currentSelection.current.selectedItems,
+				nodePathKey,
+				effectIndex,
+			});
 			const dragData = {nodePathKey, effectIndices};
 			clearEffectDropIndicator();
 			currentEffectDrag = dragData;

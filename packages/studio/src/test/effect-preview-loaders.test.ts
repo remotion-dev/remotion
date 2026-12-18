@@ -1,10 +1,12 @@
 import {expect, test} from 'bun:test';
+import {EditorInternals} from '@remotion/sdk';
 import {EFFECT_CATALOG} from '@remotion/studio-shared';
-import {getEffectPickerConfig} from '../components/effect-picker-config';
 import {
 	effectPreviewLoaders,
 	type EffectPreviewFactory,
 } from '../components/effect-preview-loaders';
+
+const {getEffectPickerConfig} = EditorInternals;
 
 test.each(EFFECT_CATALOG.map((item) => [item.label, item] as const))(
 	'loads %s for effect previews',

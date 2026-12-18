@@ -170,4 +170,6 @@ export type {
 	CanvasOutlineSnapPoint,
 	TimelineSequenceTimingLimits,
 	TimelineTrimLimitReason,
+	EffectDeletionRequest,
+	EffectDeletionTarget,
 } from './editor-internals';

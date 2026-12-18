@@ -1,3 +1,4 @@
+import {EditorInternals} from '@remotion/sdk';
 import {
 	EFFECT_CATALOG,
 	getEffectDocumentationLink,
@@ -35,7 +36,6 @@ import {SetSelectedModalContext} from '../state/modals';
 import {useZIndex} from '../state/z-index';
 import {ActionTooltip} from './ActionTooltip';
 import {ContextMenu} from './ContextMenu';
-import {getEffectPickerConfig} from './effect-picker-config';
 import {
 	filterEffectCatalog,
 	getCreateEffectResult,
@@ -64,7 +64,8 @@ import {
 } from './Timeline/TimelineSelection';
 import {getCachedResolvedStack} from './Timeline/use-resolved-stack';
 import {useAddEffect} from './use-add-effect';
-import {canApplyEffects} from './use-prepare-html-in-canvas-wrap';
+
+const {canApplyEffects, getEffectPickerConfig} = EditorInternals;
 
 const content: React.CSSProperties = {
 	display: 'flex',

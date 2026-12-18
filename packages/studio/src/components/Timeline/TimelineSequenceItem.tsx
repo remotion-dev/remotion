@@ -1,4 +1,5 @@
 import {
+	EditorInternals,
 	type EditorLayer,
 	getEditorSequenceActions,
 	areEditorSequenceNodesJsxSiblings,
@@ -81,7 +82,6 @@ import {
 } from '../selected-outline-types';
 import {OverrideIdToNodePathMappingsRefContext} from '../SequencePropsSubscriptionProvider';
 import {useAddEffect} from '../use-add-effect';
-import {canApplyEffects} from '../use-prepare-html-in-canvas-wrap';
 import {useSelectAsset} from '../use-select-asset';
 import {useSelectEffects} from '../use-select-effects';
 import {disableSequenceInteractivity} from './disable-sequence-interactivity';
@@ -137,6 +137,8 @@ import {useOpenSequenceInApps} from './use-open-sequence-in-apps';
 import {useRenameSequence} from './use-rename-sequence';
 import {getSequenceFreezeFrameMenuItem} from './use-sequence-freeze-frame-menu-item';
 import {useTimelineSequenceHasExpandableContent} from './use-timeline-expanded-tree';
+
+const {canApplyEffects} = EditorInternals;
 
 const labelContainerStyle: React.CSSProperties = {
 	alignItems: 'center',

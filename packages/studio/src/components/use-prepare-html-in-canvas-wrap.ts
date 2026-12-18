@@ -1,4 +1,4 @@
-import {findEditorLayers} from '@remotion/sdk';
+import {EditorInternals, findEditorLayers} from '@remotion/sdk';
 import {
 	stringifySequenceExpandedRowKey,
 	type EffectDefinition,
@@ -17,6 +17,8 @@ import {getCurrentFrame} from './Timeline/imperative-state';
 import {getOriginalLocationFromStack} from './Timeline/TimelineStack/get-stack';
 import {wrapNode} from './wrap-node-api';
 
+const {canApplyEffects} = EditorInternals;
+
 type HtmlInCanvasWrapper = Extract<
 	NodeWrapper,
 	'HtmlInCanvas' | 'HtmlInCanvasMotionBlur'
@@ -26,15 +28,6 @@ const htmlInCanvasComponentIdentities = new Set([
 	'dev.remotion.remotion.HtmlInCanvas',
 	'dev.remotion.motionBlur.HtmlInCanvasMotionBlur',
 ]);
-
-export const canApplyEffects = (
-	sequence: TSequence,
-	nodePathInfo: SequenceNodePathInfo | null,
-) =>
-	nodePathInfo !== null &&
-	sequence.type !== 'audio' &&
-	!sequence.marker &&
-	sequence.timelineTrack?.role !== 'transition';
 
 const occupiesOwnLines = (element: HTMLElement) => {
 	const fragments = Array.from(element.getClientRects()).filter(
