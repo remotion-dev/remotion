@@ -576,6 +576,25 @@ test('positions page-relative and inset SVG filter regions in WebKit', async (t)
 						</div>
 					),
 				)}
+				{/* display: contents contributes text without an element box. */}
+				{['A', ' ', ''].map((text, index) => (
+					<div
+						key={text}
+						style={{
+							position: 'absolute',
+							left: 10 + index * 46,
+							top: 10,
+							width: 32,
+							height: 32,
+							visibility: 'hidden',
+							filter: 'url(#hidden-flood)',
+						}}
+					>
+						<span style={{display: 'contents', visibility: 'visible'}}>
+							{text}
+						</span>
+					</div>
+				))}
 				{/* The two colors distinguish a shifted source from a shifted clip. */}
 				<div
 					style={{

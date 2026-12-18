@@ -91,13 +91,23 @@ const hasVisibleFilterContent = (
 ) => {
 	if (hasVisibleDecoration(element)) return true;
 	for (const child of element.querySelectorAll('*')) {
-		if (
-			((visibility.get(child) ?? getComputedStyle(child).visibility) ===
-				'visible' ||
-				hasVisibleDecoration(child)) &&
-			child.getClientRects().length > 0
-		)
-			return true;
+		const visible =
+			(visibility.get(child) ?? getComputedStyle(child).visibility) ===
+			'visible';
+		if (!visible && !hasVisibleDecoration(child)) continue;
+		if (child.getClientRects().length) return true;
+
+		// A display:contents child has no box. Measure only its direct text
+		// so a hidden descendant or collapsed whitespace cannot activate a flood.
+		if (!visible || getComputedStyle(child).display !== 'contents') continue;
+		for (const node of child.childNodes) {
+			if (node.nodeType !== Node.TEXT_NODE) continue;
+			const range = child.ownerDocument.createRange();
+			range.selectNodeContents(node);
+			for (const rect of range.getClientRects()) {
+				if (rect.width > 0 && rect.height > 0) return true;
+			}
+		}
 	}
 
 	return false;
