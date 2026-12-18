@@ -2,8 +2,7 @@ import {
 	resolveLengthPercentage,
 	splitAtTopLevel,
 } from './background-image-rect';
-import {hasGeneratedBoxes} from './generated-boxes';
-import {makeDOMMatrix} from './make-dom-matrix';
+import {decorationTransform, hasGeneratedBoxes} from './generated-boxes';
 import {isPlainBox} from './opacity';
 import {withScaffoldVisible} from './with-scaffold-visible';
 
@@ -53,7 +52,7 @@ export const generatedPlane = (
 			box.margin !== '0px' ||
 			box.padding !== '0px' ||
 			box.rotate !== 'none' ||
-			box.scale !== 'none' ||
+			box.offsetPath !== 'none' ||
 			box.backfaceVisibility !== 'visible' ||
 			!box.backgroundColor.startsWith('rgb(') ||
 			(box.transform === 'none' && box.translate === 'none')
@@ -69,30 +68,54 @@ export const generatedPlane = (
 			y + height > bounds.height
 		)
 			return null;
-		const local =
-			box.transform === 'none' ? new DOMMatrix() : makeDOMMatrix(box.transform);
+		const local = decorationTransform(box);
 		if (box.translate !== 'none') {
-			const [tx, ty, tz] = splitAtTopLevel(box.translate, ' ');
+			const [dx, dy, dz] = splitAtTopLevel(box.translate, ' ');
 			// With zero border and padding the two transform boxes coincide.
 			local.preMultiplySelf(
 				new DOMMatrix().translate(
-					resolveLengthPercentage({value: tx, percentageBasis: width}),
-					ty
-						? resolveLengthPercentage({value: ty, percentageBasis: height})
+					resolveLengthPercentage({value: dx, percentageBasis: width}),
+					dy
+						? resolveLengthPercentage({value: dy, percentageBasis: height})
 						: 0,
-					tz ? parseFloat(tz) : 0,
+					dz ? parseFloat(dz) : 0,
 				),
 			);
 		}
 
+		// Rasterize the scaled face at its used size before the host projects
+		// it. Upscaling an already padded texture also scales its edge samples.
+		const {m11: sx, m22: sy, m33: sz, m41: tx, m42: ty, m43: tz} = local;
 		if (
-			!local.m43 ||
-			!local.translate(-local.m41, -local.m42, -local.m43).isIdentity
+			!tz ||
+			sx <= 0 ||
+			sy <= 0 ||
+			sz <= 0 ||
+			local.m12 ||
+			local.m13 ||
+			local.m14 ||
+			local.m21 ||
+			local.m23 ||
+			local.m24 ||
+			local.m31 ||
+			local.m32 ||
+			local.m34 ||
+			local.m44 !== 1
 		)
 			return null;
+		const [ox, oy, oz = 0] = box.transformOrigin.split(' ').map(parseFloat);
 		return {
-			matrix: matrix.multiply(local),
-			dimensions: new DOMRect(bounds.x + x, bounds.y + y, width, height),
+			matrix: matrix.translate(
+				tx + (1 - sx) * ox,
+				ty + (1 - sy) * oy,
+				tz + (1 - sz) * oz,
+			),
+			dimensions: new DOMRect(
+				bounds.x + x,
+				bounds.y + y,
+				width * sx,
+				height * sy,
+			),
 			color: box.backgroundColor,
 			in3DGroup: true,
 		};

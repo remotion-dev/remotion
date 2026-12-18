@@ -1,6 +1,27 @@
 import {AbsoluteFill, useCurrentFrame} from 'remotion';
 const Component = () => {
 	const frame = useCurrentFrame();
+	if (frame >= 60) {
+		return (
+			<AbsoluteFill style={{backgroundColor: 'white', padding: 20}}>
+				<style>{`
+.generated-layout {width:200px;position:relative;display:flex;flex-direction:column;gap:10%}
+.generated-layout::before,.generated-layout::after {content:"";width:100px;height:40px;background:blue}
+.generated-layout::after {background:red}
+.generated-layout-61 {height:100px}
+.generated-layout-66 {align-self:start}
+.generated-layout-62 {gap:calc(10% + 8px)}
+:is(.generated-layout-63,.generated-layout-64) {display:block;height:100px}
+:is(.generated-layout-63,.generated-layout-64)::before {position:absolute;top:0;left:0;width:20px;height:20px;offset-path:path('M 20 20 L 60 20');offset-distance:${frame === 63 ? '50%' : '100%'}}
+:is(.generated-layout-63,.generated-layout-64)::after {content:none}
+ `}</style>
+				<div style={frame >= 65 ? {display: 'flex', height: 120} : undefined}>
+					<div className={`generated-layout generated-layout-${frame}`} />
+				</div>
+			</AbsoluteFill>
+		);
+	}
+
 	if (frame >= 49) {
 		return (
 			<AbsoluteFill style={{backgroundColor: 'white', padding: 20}}>
@@ -20,6 +41,12 @@ const Component = () => {
 .depth-host-56 {transform:rotateY(60deg)}
 .depth-host-56::before {transform:none;translate:25% 0 20px}
 .depth-host-56::after {content:none}
+.depth-host-57,.depth-host-58 {transform:rotateY(60deg)}
+.depth-host-57::before {scale:2}
+.depth-host-58::before {scale:2;transform-origin:0 0}
+.depth-host-57::after,.depth-host-58::after {content:none}
+.depth-host-59 {transform:matrix3d(1,0,0,0,0,1,0,0,1,0,1,0,0,0,0,1)}
+.depth-host-59::before {scale:2}
 .depth-parent-54 {transform-style:preserve-3d;transform:rotateY(180deg);width:200px}
 `}</style>
 				<div className={`depth-parent-${frame}`}>
@@ -265,5 +292,5 @@ export const generatedBoxes = {
 	width: 360,
 	height: 240,
 	fps: 30,
-	durationInFrames: 57,
+	durationInFrames: 67,
 } as const;

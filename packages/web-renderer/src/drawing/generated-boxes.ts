@@ -1,4 +1,7 @@
-import {splitAtTopLevel} from './background-image-rect';
+import {
+	resolveLengthPercentage,
+	splitAtTopLevel,
+} from './background-image-rect';
 import {preserves3d} from './isolation';
 import {makeDOMMatrix} from './make-dom-matrix';
 import {establishesFixedContainingBlock} from './overflow-clip';
@@ -7,14 +10,28 @@ import {withScaffoldVisible} from './with-scaffold-visible';
 
 const cache = new WeakMap<Element, {key: string; image: HTMLImageElement}>();
 
+// CSS applies the individual rotate and scale before the transform list.
+// Leave translate separate so percentage offsets keep their reference box.
+export const decorationTransform = ({
+	rotate,
+	scale,
+	transform,
+}: CSSStyleDeclaration) => {
+	const matrix = new DOMMatrix();
+	if (rotate && rotate !== 'none')
+		matrix.multiplySelf(makeDOMMatrix(`rotate(${rotate})`));
+	if (scale && scale !== 'none')
+		matrix.multiplySelf(makeDOMMatrix(`scale(${scale})`));
+	if (transform !== 'none') matrix.multiplySelf(makeDOMMatrix(transform));
+	return matrix;
+};
+
 // SVG image rasterization projects the boxes but can paint them in CSS
 // stacking order even when they occupy different planes. Only reorder
 // parallel planes with constant depth. Intersecting planes need splitting.
 const planeDepth = (box: HTMLElement) => {
-	const {transform, rotate, translate} = box.style;
-	if (rotate && rotate !== 'none') return null;
-	const matrix =
-		transform === 'none' ? new DOMMatrix() : makeDOMMatrix(transform);
+	const {translate} = box.style;
+	const matrix = decorationTransform(box.style);
 	if (
 		matrix.m13 ||
 		matrix.m23 ||
@@ -22,11 +39,39 @@ const planeDepth = (box: HTMLElement) => {
 		matrix.m24 ||
 		matrix.m34 ||
 		matrix.m44 !== 1 ||
-		matrix.m33 !== 1
+		matrix.m33 === 0
 	)
 		return null;
 	const z = splitAtTopLevel(translate, ' ')[2];
 	return matrix.m43 + (z ? parseFloat(z) : 0);
+};
+
+const hasDefiniteFlexHeight = (
+	element: HTMLElement,
+	style: CSSStyleDeclaration,
+) => {
+	const values = element.computedStyleMap?.();
+	if (values?.get('height')?.toString() !== 'auto') return true;
+	if (style.position === 'absolute' || style.position === 'fixed')
+		return (
+			values.get('top')?.toString() !== 'auto' &&
+			values.get('bottom')?.toString() !== 'auto'
+		);
+	if (!element.parentElement) return false;
+	const parent = getComputedStyle(element.parentElement);
+	if (
+		parent.display.includes('flex') &&
+		parent.flexDirection.startsWith('column')
+	) {
+		return style.flexGrow !== '0' || style.flexBasis !== 'auto';
+	}
+
+	const alignment =
+		style.alignSelf === 'auto' ? parent.alignItems : style.alignSelf;
+	return (
+		/flex|grid/.test(parent.display) &&
+		(alignment === 'normal' || alignment === 'stretch')
+	);
 };
 
 const collapsesTopMargin = (
@@ -121,7 +166,7 @@ export const drawGeneratedBoxes = ({
 		justifyContent: style.justifyContent,
 		alignItems: style.alignItems,
 		alignContent: style.alignContent,
-		gap: style.gap,
+		rowGap: style.rowGap,
 		columnCount: style.columnCount,
 		columnWidth: style.columnWidth,
 		columnGap: style.columnGap,
@@ -135,6 +180,18 @@ export const drawGeneratedBoxes = ({
 		borderRadius: style.borderRadius,
 		direction: style.direction,
 	});
+	// An auto-height column flex container resolves a cyclic percentage
+	// against zero. Its measured replica has a definite height.
+	if (
+		style.display.includes('flex') &&
+		style.flexDirection.startsWith('column') &&
+		style.rowGap.includes('%') &&
+		!hasDefiniteFlexHeight(element, style)
+	) {
+		host.style.rowGap =
+			resolveLengthPercentage({value: style.rowGap, percentageBasis: 0}) + 'px';
+	}
+
 	host.style.setProperty(
 		'overflow-clip-margin',
 		style.getPropertyValue('overflow-clip-margin'),
@@ -212,6 +269,11 @@ export const drawGeneratedBoxes = ({
 				'outline-offset',
 				'opacity',
 				'transform',
+				'offset-path',
+				'offset-distance',
+				'offset-position',
+				'offset-anchor',
+				'offset-rotate',
 				'transform-box',
 				'transform-origin',
 				'backface-visibility',
@@ -253,12 +315,7 @@ export const drawGeneratedBoxes = ({
 						: new DOMMatrix();
 				// Do not let the isolated SVG cull again using only the local rotation.
 				box.style.backfaceVisibility = 'visible';
-				if (pseudo.rotate && pseudo.rotate !== 'none')
-					matrix.multiplySelf(makeDOMMatrix(`rotate(${pseudo.rotate})`));
-				if (pseudo.scale && pseudo.scale !== 'none')
-					matrix.multiplySelf(makeDOMMatrix(`scale(${pseudo.scale})`));
-				if (pseudo.transform !== 'none')
-					matrix.multiplySelf(makeDOMMatrix(pseudo.transform));
+				matrix.multiplySelf(decorationTransform(pseudo));
 				if (matrix.inverse().m33 < 0) box.style.visibility = 'hidden';
 			}
 
@@ -334,7 +391,7 @@ export const drawGeneratedBoxes = ({
 			for (const child of Array.from(
 				host.children as HTMLCollectionOf<HTMLElement>,
 			)) {
-				const {transform, translate} = child.style;
+				const {translate} = child.style;
 				// Translate precedes rotate, scale and transform. Keep percentage
 				// offsets relative to the original transform-box.
 				const [x, y, z] = splitAtTopLevel(translate, ' ');
@@ -343,10 +400,12 @@ export const drawGeneratedBoxes = ({
 					child.style.translate = `calc(${x} + ${shear.m31 * depth}px) calc(${y} + ${shear.m32 * depth}px) ${z}`;
 				}
 
-				if (transform.startsWith('matrix3d('))
-					child.style.transform = shear
-						.multiply(makeDOMMatrix(transform))
-						.toString();
+				const local = decorationTransform(child.style);
+				if (!local.is2D) {
+					child.style.rotate = 'none';
+					child.style.scale = 'none';
+					child.style.transform = shear.multiply(local).toString();
+				}
 			}
 		}
 	}
