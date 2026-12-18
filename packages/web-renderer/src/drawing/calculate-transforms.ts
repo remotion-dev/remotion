@@ -94,6 +94,7 @@ type Transform = {
 
 type TransformStyle = Pick<
 	CSSStyleDeclaration,
+	| 'position'
 	| 'display'
 	| 'filter'
 	| 'offsetPath'
@@ -213,6 +214,7 @@ const snapshotTransformStyle = (
 ): TransformStyle => {
 	return {
 		hasTransitions,
+		position: computedStyle.position,
 		display: computedStyle.display,
 		filter: computedStyle.filter,
 		offsetPath: computedStyle.offsetPath,
@@ -1022,19 +1024,28 @@ export const calculateTransforms = ({
 
 			// The measured box includes scroll offsets up to the layer root.
 			// Restore the layout origin before rounding either edge.
-			for (
-				let node = element === rootElement ? null : element.parentElement;
-				node;
-				node = node.parentElement
-			) {
+			// Positioned descendants skip scroll containers between them and
+			// their containing block. A viewport-fixed element has no offsetParent.
+			let child: Element = element;
+			while (child !== rootElement) {
+				const position = transformStyleCache.get(child)?.position;
+				const node: Element | null =
+					child instanceof HTMLElement &&
+					(position === 'fixed' || position === 'absolute')
+						? child.offsetParent
+						: child.parentElement;
+				if (
+					!node ||
+					(node !== child.parentElement && !rootElement.contains(node))
+				)
+					break;
+				child = node;
 				const {scrollLeft, scrollTop} = node;
 				if (scrollLeft || scrollTop) {
 					const zoom = node.currentCSSZoom ?? 1;
 					x -= Math.fround(scrollLeft * zoom);
 					y -= Math.fround(scrollTop * zoom);
 				}
-
-				if (node === rootElement) break;
 			}
 
 			const left = snapTextOffset(box.left - x);
