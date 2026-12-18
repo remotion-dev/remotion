@@ -1,5 +1,7 @@
+import type {InternalState} from '../internal-state';
 import {hasHardImageEdges} from './has-hard-image-edges';
 import {type BackdropCaption, drawRoundedBackdrop} from './round-backdrop';
+import {transformIn3d, WebGLUnavailableError} from './transform-in-3d';
 let nextFilterId = 0;
 const makeAxisBlur = ({
 	ownerDocument,
@@ -48,7 +50,7 @@ const mirrorBackdrop = ({
 	height,
 	padding,
 }: {
-	source: OffscreenCanvas;
+	source: OffscreenCanvas | HTMLCanvasElement;
 	left: number;
 	top: number;
 	width: number;
@@ -109,6 +111,7 @@ const blurAxis = (length: number, sigma: number) => {
 };
 
 const reduceBackdrop = ({
+	color,
 	source,
 	left,
 	top,
@@ -122,10 +125,11 @@ const reduceBackdrop = ({
 	top: number;
 	width: number;
 	height: number;
+	color: {ownerDocument: Document; filter: string} | null;
 	x: ReturnType<typeof blurAxis>;
 	y: ReturnType<typeof blurAxis>;
 }) => {
-	let input = source;
+	let input: OffscreenCanvas | HTMLCanvasElement = source;
 	const release = () => {
 		if (input !== source) {
 			input.width = 0;
@@ -149,7 +153,7 @@ const reduceBackdrop = ({
 				divisor >= y.factor ? y.size : 2 * Math.ceil(nextHeight / 2);
 			const regionWidth = (pixelsX * logicalWidth) / nextWidth;
 			const regionHeight = (pixelsY * logicalHeight) / nextHeight;
-			const original = input === source;
+			const original: boolean = input === source;
 			const inputWidth = original ? width : input.width;
 			const inputHeight = original ? height : input.height;
 			// Fractional intermediate bounds can extend slightly past the crop.
@@ -164,11 +168,20 @@ const reduceBackdrop = ({
 							padding: 2,
 						})
 					: null;
-			const step = new OffscreenCanvas(pixelsX, pixelsY);
+			const step: HTMLCanvasElement | OffscreenCanvas =
+				original && color
+					? color.ownerDocument.createElement('canvas')
+					: new OffscreenCanvas(pixelsX, pixelsY);
+			if (original && color) {
+				step.width = pixelsX;
+				step.height = pixelsY;
+			}
+
 			try {
 				const ctx = step.getContext('2d');
 				if (!ctx)
 					throw new Error('Could not create the backdrop reduction context');
+				if (original && color) ctx.filter = color.filter;
 				const originX = border ? 2 : original ? left : 0;
 				const originY = border ? 2 : original ? top : 0;
 				ctx.drawImage(
@@ -250,6 +263,7 @@ export const getBackdropBlurPlan = ({
 };
 
 type BackdropOptions = {
+	colorState?: InternalState;
 	context: OffscreenCanvasRenderingContext2D;
 	ownerDocument: Document;
 	filter: string;
@@ -274,6 +288,42 @@ export const isBackdropColorFilter = (filter: string) =>
 			),
 		);
 
+// A column-major transform on premultiplied RGBA. The final column
+// multiplies the bias by alpha before adding it to the color channels.
+const getBackdropMatrix = (value: string) => {
+	const match = /^(brightness|contrast|saturate|invert)\(([^)]+)\)$/.exec(
+		value,
+	);
+	if (!match) return null;
+	const amount = Math.fround(Number(match[2]));
+	if (!Number.isFinite(amount)) return null;
+	if (match[1] === 'saturate') {
+		// Chromium derives the final coefficient from the first two so each row sums to one.
+		const f = Math.fround;
+		const red = f(f(0.213) + f(f(0.787) * amount));
+		const otherRed = f(f(0.213) - f(f(0.213) * amount));
+		const green = f(f(0.715) + f(f(0.285) * amount));
+		const otherGreen = f(f(0.715) - f(f(0.715) * amount));
+		// prettier-ignore
+		return new Float32Array([
+			red, otherRed, otherRed, 0,
+			otherGreen, green, otherGreen, 0,
+			1 - f(red + otherGreen), 1 - f(otherRed + green), 1 - f(otherRed + otherGreen), 0,
+			0, 0, 0, 1,
+		]);
+	}
+
+	const gain = match[1] === 'invert' ? 1 - 2 * Math.min(amount, 1) : amount;
+	const bias = match[1] === 'brightness' ? 0 : (1 - gain) / 2;
+	// prettier-ignore
+	return new Float32Array([
+		gain, 0, 0, 0,
+		0, gain, 0, 0,
+		0, 0, gain, 0,
+		bias, bias, bias, 1,
+	]);
+};
+
 // Canvas implements component transfers with an 8-bit lookup table.
 // Chromium's backdrop compositor applies these as sRGB color matrices.
 const makeColorFilter = (ownerDocument: Document, value: string) => {
@@ -283,12 +333,10 @@ const makeColorFilter = (ownerDocument: Document, value: string) => {
 	svg.setAttribute('height', '0');
 	svg.style.position = 'absolute';
 	const filter = value.replace(
-		/(brightness|invert|contrast)\(([^)]+)\)/g,
-		(_, name: string, amount: string) => {
-			const n =
-				name === 'invert' ? Math.min(Number(amount), 1) : Number(amount);
-			const gain = name === 'invert' ? 1 - 2 * n : n;
-			const bias = name === 'brightness' ? 0 : (1 - gain) / 2;
+		/(brightness|invert|contrast|saturate)\(([^)]+)\)/g,
+		(operation) => {
+			const m = getBackdropMatrix(operation);
+			if (!m) return operation;
 			const node = ownerDocument.createElementNS(ns, 'filter');
 			do {
 				node.id = 'remotion-backdrop-color-' + nextFilterId++;
@@ -296,15 +344,21 @@ const makeColorFilter = (ownerDocument: Document, value: string) => {
 
 			node.setAttribute('color-interpolation-filters', 'sRGB');
 			const matrix = ownerDocument.createElementNS(ns, 'feColorMatrix');
-			matrix.setAttribute(
-				'values',
-				[
-					`${gain} 0 0 0 ${bias}`,
-					`0 ${gain} 0 0 ${bias}`,
-					`0 0 ${gain} 0 ${bias}`,
-					'0 0 0 1 0',
-				].join(' '),
-			);
+			// SVG uses straight RGBA with a separate bias. Pass the numbers
+			// directly because parsing decimal attributes can lose precision.
+			// prettier-ignore
+			const values = [
+				m[0], m[4], m[8], 0, m[12],
+				m[1], m[5], m[9], 0, m[13],
+				m[2], m[6], m[10], 0, m[14],
+				0, 0, 0, 1, 0,
+			];
+			for (const coefficient of values) {
+				const number = svg.createSVGNumber();
+				number.value = coefficient;
+				matrix.values.baseVal.appendItem(number);
+			}
+
 			node.append(matrix);
 			svg.append(node);
 			return 'url(#' + node.id + ')';
@@ -387,7 +441,24 @@ export const drawBackdropColor = async ({
 	}
 };
 
+// Keep native capture eligibility separate from DOM-only filter chains.
+const splitBackdropBlur = (filter: string) => {
+	if (!filter.includes(' ')) return {before: '', blur: filter, after: ''};
+	const parts = filter.split(' ');
+	const index = parts.findIndex((part) => part.startsWith('blur('));
+	if (index < 0) return null;
+	const before = parts.slice(0, index).join(' ');
+	const after = parts.slice(index + 1).join(' ');
+	if (
+		(before && !isBackdropColorFilter(before)) ||
+		(after && !isBackdropColorFilter(after))
+	)
+		return null;
+	return {before, after, blur: parts[index]};
+};
+
 export const drawBackdropBlur = async ({
+	colorState,
 	radius,
 	tint,
 	paintCaption,
@@ -402,8 +473,12 @@ export const drawBackdropBlur = async ({
 }: BackdropOptions) => {
 	if (typeof context.filter !== 'string') return false;
 	const source = context.canvas;
+	const chain = colorState
+		? splitBackdropBlur(filter)
+		: {before: '', blur: filter, after: ''};
+	if (!chain) return false;
 	const plan = getBackdropBlurPlan({
-		filter,
+		filter: chain.blur,
 		left,
 		top,
 		width,
@@ -413,7 +488,22 @@ export const drawBackdropBlur = async ({
 	});
 	if (!plan) return false;
 	const {x, y, padding} = plan;
-	using reduced = reduceBackdrop({source, left, top, width, height, x, y});
+	// Apply leading color operations before the first downsampling step.
+	using before = chain.before
+		? makeColorFilter(ownerDocument, chain.before)
+		: null;
+	const reduceColor = x.factor > 1 || y.factor > 1;
+	using reduced = reduceBackdrop({
+		source,
+		left,
+		top,
+		width,
+		height,
+		x,
+		y,
+		color:
+			reduceColor && before ? {ownerDocument, filter: before.filter} : null,
+	});
 	using mirrored = mirrorBackdrop({
 		source: reduced.input,
 		left: reduced.input === source ? left : 0,
@@ -436,36 +526,80 @@ export const drawBackdropBlur = async ({
 					sigmaX: x.sigma,
 					sigmaY: y.sigma,
 				});
-	const backdrop = axisBlur
+	// Fuse the final color operation with upsampling to avoid rounding
+	// the interpolated channels to eight bits before filtering.
+	const adjustment =
+		reduceColor && colorState && chain.after
+			? getBackdropMatrix(chain.after)
+			: null;
+	using after = chain.after
+		? makeColorFilter(ownerDocument, chain.after)
+		: null;
+	const useDocument = axisBlur || (!reduceColor && before) || after;
+	const backdrop = useDocument
 		? ownerDocument.createElement('canvas')
 		: new OffscreenCanvas(input.width, input.height);
 	try {
-		if (axisBlur) {
+		if (useDocument) {
 			backdrop.width = input.width;
 			backdrop.height = input.height;
 		}
 
 		const ctx = backdrop.getContext('2d');
 		if (!ctx || typeof ctx.filter !== 'string') return false;
-		ctx.filter = axisBlur?.filter ?? 'blur(' + x.sigma + 'px)';
+		ctx.filter = [
+			reduceColor ? null : before?.filter,
+			axisBlur?.filter ?? 'blur(' + x.sigma + 'px)',
+			adjustment ? null : after?.filter,
+		]
+			.filter(Boolean)
+			.join(' ');
 		if (ctx.filter === 'none') return false;
 		ctx.drawImage(input, 0, 0);
+		let resized: OffscreenCanvas | null = null;
+		if (adjustment && colorState && after) {
+			try {
+				resized = transformIn3d({
+					sourceCanvas: backdrop,
+					sourceRect: new DOMRect(
+						-padding,
+						-padding,
+						backdrop.width,
+						backdrop.height,
+					),
+					destRect: new DOMRect(0, 0, width, height),
+					scale: 1,
+					matrix: new DOMMatrix().scale(width / x.size, height / y.size),
+					adjustment,
+					internalState: colorState,
+				});
+			} catch (error) {
+				if (!(error instanceof WebGLUnavailableError)) throw error;
+				// Keep both effects when WebGL is unavailable.
+				ctx.clearRect(0, 0, backdrop.width, backdrop.height);
+				ctx.filter += ' ' + after.filter;
+				ctx.drawImage(input, 0, 0);
+			}
+		}
+
 		if (radius > 0) {
 			const layer = new OffscreenCanvas(width, height);
 			try {
 				const paint = layer.getContext('2d');
 				if (!paint) return false;
-				paint.drawImage(
-					backdrop,
-					padding,
-					padding,
-					x.size,
-					y.size,
-					0,
-					0,
-					width,
-					height,
-				);
+				if (resized) paint.drawImage(resized, 0, 0);
+				else
+					paint.drawImage(
+						backdrop,
+						padding,
+						padding,
+						x.size,
+						y.size,
+						0,
+						0,
+						width,
+						height,
+					);
 				return await drawRoundedBackdrop({
 					paint,
 					context,
@@ -484,17 +618,19 @@ export const drawBackdropBlur = async ({
 		context.save();
 		try {
 			context.resetTransform();
-			context.drawImage(
-				backdrop,
-				padding,
-				padding,
-				x.size,
-				y.size,
-				left,
-				top,
-				width,
-				height,
-			);
+			if (resized) context.drawImage(resized, left, top);
+			else
+				context.drawImage(
+					backdrop,
+					padding,
+					padding,
+					x.size,
+					y.size,
+					left,
+					top,
+					width,
+					height,
+				);
 		} finally {
 			context.restore();
 		}

@@ -28,10 +28,23 @@ const vsSource = `
 const fsSource = `
 		precision mediump float;
 		uniform sampler2D uTexture;
+		uniform highp vec4 uSampleRect;
+		uniform highp float uOutputHeight;
+		uniform mat4 uColor;
 		varying vec2 vTexCoord;
 
 		void main() {
+			if (uOutputHeight == 0.0) {
 				gl_FragColor = texture2D(uTexture, vTexCoord);
+				return;
+			}
+			// Sample at pixel centers so both triangles use the same coordinates.
+			highp vec2 point = vec2(gl_FragCoord.x, uOutputHeight - gl_FragCoord.y);
+			highp vec2 uv = point * uSampleRect.xy + uSampleRect.zw;
+			vec4 p = texture2D(uTexture, uv);
+			vec3 rgb = p.a * uColor[3].rgb + p.r * uColor[0].rgb
+				+ p.g * uColor[1].rgb + p.b * uColor[2].rgb;
+			gl_FragColor = vec4(clamp(rgb, vec3(0.), vec3(p.a)), p.a);
 		}
 `;
 
@@ -56,6 +69,8 @@ function compileShader(
 
 	return shader;
 }
+
+export class WebGLUnavailableError extends Error {}
 
 const createHelperCanvas = ({
 	canvasWidth,
@@ -94,7 +109,7 @@ const createHelperCanvas = ({
 		}) ?? undefined;
 
 	if (!gl) {
-		throw new Error('WebGL not supported');
+		throw new WebGLUnavailableError('WebGL not supported');
 	}
 
 	// Compile shaders and create program once
@@ -122,6 +137,9 @@ const createHelperCanvas = ({
 		uResolution: gl.getUniformLocation(program, 'uResolution'),
 		uOffset: gl.getUniformLocation(program, 'uOffset'),
 		uTexture: gl.getUniformLocation(program, 'uTexture'),
+		uSampleRect: gl.getUniformLocation(program, 'uSampleRect'),
+		uColor: gl.getUniformLocation(program, 'uColor'),
+		uOutputHeight: gl.getUniformLocation(program, 'uOutputHeight'),
 	};
 
 	// Shaders can be deleted after linking
@@ -151,6 +169,7 @@ const createHelperCanvas = ({
 export const transformIn3d = ({
 	matrix,
 	sourceCanvas,
+	adjustment,
 	sourceRect,
 	destRect,
 	internalState,
@@ -158,7 +177,8 @@ export const transformIn3d = ({
 }: {
 	sourceRect: DOMRect;
 	matrix: DOMMatrix;
-	sourceCanvas: OffscreenCanvas;
+	sourceCanvas: OffscreenCanvas | HTMLCanvasElement;
+	adjustment?: Float32Array;
 	destRect: DOMRect;
 	internalState: InternalState;
 	scale: number;
@@ -168,6 +188,20 @@ export const transformIn3d = ({
 		canvasHeight: destRect.height,
 		helperCanvasState: internalState.helperCanvasState,
 	});
+
+	// An affine draw alone would silently discard the color adjustment.
+	// Let the backdrop renderer apply its complete Canvas 2D filter instead.
+	if (
+		adjustment &&
+		(gl.isContextLost() ||
+			gl.drawingBufferWidth !== canvas.width ||
+			gl.drawingBufferHeight !== canvas.height ||
+			Math.max(sourceCanvas.width, sourceCanvas.height) > maxTextureSize)
+	) {
+		throw new WebGLUnavailableError(
+			'Cannot fit the backdrop in the WebGL context',
+		);
+	}
 
 	// Planes with constant positive w can use an affine draw when the
 	// source exceeds the largest texture this context can upload.
@@ -204,6 +238,18 @@ export const transformIn3d = ({
 
 	// Use the cached program
 	gl.useProgram(program);
+	// Ordinary projections leave color unchanged, including after a backdrop.
+	gl.uniform1f(locations.uOutputHeight, adjustment ? destRect.height : 0);
+	if (adjustment) {
+		gl.uniform4f(
+			locations.uSampleRect,
+			1 / matrix.a / sourceCanvas.width,
+			1 / matrix.d / sourceCanvas.height,
+			-sourceRect.x / sourceCanvas.width,
+			-sourceRect.y / sourceCanvas.height,
+		);
+		gl.uniformMatrix4fv(locations.uColor, false, adjustment);
+	}
 
 	// Setup viewport and clear (already done in createHelperCanvas, but ensure it's set)
 	gl.viewport(0, 0, destRect.width, destRect.height);

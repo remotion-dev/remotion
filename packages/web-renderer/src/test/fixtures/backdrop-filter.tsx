@@ -10,6 +10,27 @@ export const backdropFilterCases = [
 ] as const;
 
 export const colorBackdropCases = [
+	{mode: 'crossBlurPre', filter: 'saturate(1.5) blur(12px)'},
+	{mode: 'crossBlurContrast', filter: 'blur(12px) contrast(0.8)'},
+	{mode: 'crossBlurNormal', filter: 'blur(12px)'},
+	{mode: 'crossBlurSaturation', filter: 'blur(4px) saturate(2)'},
+	{mode: 'crossBlurLight', filter: 'blur(4px) brightness(0.5)'},
+	{mode: 'crossBlurLarge', filter: 'blur(12px) brightness(0.5)'},
+	{mode: 'crossBlurFirst', filter: 'blur(12px) saturate(1.5)'},
+	{mode: 'crossBlurLast', filter: 'brightness(0.5) blur(4px)'},
+	{mode: 'crossBlurChain', filter: 'saturate(1.5) blur(12px) contrast(0.8)'},
+	{
+		mode: 'cardBlurDark',
+		filter: 'blur(4px) brightness(0.75)',
+		radius: 16,
+		tint: '#ffffff40',
+	},
+	{
+		mode: 'cardBlurVivid',
+		filter: 'blur(12px) saturate(1.5)',
+		radius: 16,
+		tint: '#ffffff40',
+	},
 	{mode: 'crossChain', filter: 'contrast(0.8) brightness(1.2) invert(0.25)'},
 	{mode: 'crossMixed', filter: 'sepia(0.5) brightness(0.6) hue-rotate(30deg)'},
 	{mode: 'crossAlpha', filter: 'brightness(0.5)'},

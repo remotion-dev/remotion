@@ -1,6 +1,7 @@
 import '../symbol-dispose';
-import {expect, test} from 'vitest';
+import {expect, test, vi} from 'vitest';
 import {server} from 'vitest/browser';
+import {hasHardImageEdges} from '../drawing/has-hard-image-edges';
 import {renderStillOnWeb} from '../render-still-on-web';
 import {
 	backdropFilter,
@@ -84,5 +85,66 @@ test.runIf(server.browser === 'chromium')(
 		expect(
 			(await compareNativePixels(reference, actual)).mismatchedPixels,
 		).toBe(0);
+	},
+);
+
+test.runIf(server.browser === 'chromium')(
+	'keeps both blur and brightness when a backdrop exceeds the texture limit',
+	async () => {
+		const render = async (mode: 'crossBlurNormal' | 'crossBlurLarge') => {
+			const scene = colorBackdropCases.find((c) => c.mode === mode)!;
+			return (
+				await renderStillOnWeb({
+					composition: backdropFilter({scene, enabled: true}),
+					frame: 0,
+					inputProps: {},
+					licenseKey: 'free-license',
+					allowHtmlInCanvas: false,
+				})
+			).blob({format: 'png'});
+		};
+
+		const blur = await render('crossBlurNormal');
+		const {getContext} = OffscreenCanvas.prototype;
+		const disabled = vi
+			.spyOn(OffscreenCanvas.prototype, 'getContext')
+			.mockImplementation(function (
+				this: OffscreenCanvas,
+				...args: Parameters<typeof getContext>
+			) {
+				if (String(args[0]) === 'webgl') return null;
+				return getContext.apply(this, args);
+			});
+		let expected: Blob;
+		try {
+			expected = await render('crossBlurLarge');
+		} finally {
+			disabled.mockRestore();
+		}
+
+		expect(
+			(await countNativePixels(blur, expected)).mismatchedPixels,
+		).toBeGreaterThan(0);
+		const {getParameter} = WebGLRenderingContext.prototype;
+		let limited = false;
+		const limit = vi
+			.spyOn(WebGLRenderingContext.prototype, 'getParameter')
+			.mockImplementation(function (this: WebGLRenderingContext, key: number) {
+				if (key === this.MAX_TEXTURE_SIZE) {
+					limited = true;
+					return 16;
+				}
+
+				return getParameter.call(this, key);
+			});
+		try {
+			const actual = await render('crossBlurLarge');
+			expect(limited).toBe(!hasHardImageEdges());
+			expect(
+				(await compareNativePixels(expected, actual)).mismatchedPixels,
+			).toBe(0);
+		} finally {
+			limit.mockRestore();
+		}
 	},
 );

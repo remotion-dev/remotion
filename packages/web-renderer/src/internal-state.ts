@@ -13,6 +13,9 @@ type HelperCanvas = {
 		uResolution: WebGLUniformLocation | null;
 		uOffset: WebGLUniformLocation | null;
 		uTexture: WebGLUniformLocation | null;
+		uSampleRect: WebGLUniformLocation | null;
+		uColor: WebGLUniformLocation | null;
+		uOutputHeight: WebGLUniformLocation | null;
 	};
 	cleanup: () => void;
 };
