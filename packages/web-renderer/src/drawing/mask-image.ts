@@ -12,6 +12,8 @@ export type UrlMaskImageInfo = {
 	maskSize: string;
 	maskRepeat: string;
 	maskPosition: string;
+	maskOrigin: string;
+	usesCustomBox: boolean;
 };
 
 type SingleMaskImageInfo =
@@ -35,6 +37,7 @@ export type MaskImageInfo =
 	| UrlMaskImageInfo
 	| {
 			type: 'layers';
+			hasLuminanceGradientAndImage: boolean;
 			layers: (SingleMaskImageInfo | null)[];
 			style: MaskLayerStyle;
 			composite: string;
@@ -145,6 +148,35 @@ const getMaskMode = (computedStyle: CSSStyleDeclaration, layer: number) =>
 		getMaskProperty({standard: computedStyle.maskMode, prefixed: '', layer}),
 	);
 
+export const isSingleAxisRepeat = (repeat: string) =>
+	['repeat-x', 'repeat-y', 'repeat no-repeat', 'no-repeat repeat'].includes(
+		repeat,
+	);
+
+export const needsCssTiling = (repeat: string) =>
+	/round|space/.test(repeat) || isSingleAxisRepeat(repeat);
+
+export const isBoxClippedTiledMask = (
+	info: Extract<MaskImageInfo, {type: 'layers'}>,
+) => {
+	if (
+		!info.layers.some(
+			(layer) => layer?.type === 'url' && needsCssTiling(layer.maskRepeat),
+		)
+	)
+		return false;
+
+	// SVG mask regions can reveal descendants beyond the border box, even
+	// with mask-clip: border-box. Chromium clips the mixed HTML mask to
+	// the box but paints the extra padding inside a foreignObject.
+	const clips = splitAtTopLevel(info.style.maskClip, ',');
+	return info.layers.every((layer, index) =>
+		layer?.type === 'svg-mask'
+			? /Chrome\/|Chromium\//.test(navigator.userAgent)
+			: clips[index % clips.length] !== 'no-clip',
+	);
+};
+
 const validateUrlMaskImageStyle = (
 	computedStyle: CSSStyleDeclaration,
 	layer: number,
@@ -206,45 +238,44 @@ const validateUrlMaskImageStyle = (
 					(parseLengthPercentage(value)?.value ?? -1) >= 0,
 			));
 	const axes = maskRepeat.split(' ');
-	const spaced = axes.includes('space');
-	const supportedSpacing =
-		spaced &&
-		axes.length <= 2 &&
-		axes.every((axis) => ['repeat', 'no-repeat', 'space'].includes(axis)) &&
-		sizeParts.every((part) => part === 'auto');
+	const supportedRepeat =
+		maskRepeat === 'repeat-x' ||
+		maskRepeat === 'repeat-y' ||
+		(axes.length <= 2 &&
+			axes.every((axis) =>
+				['repeat', 'no-repeat', 'space', 'round'].includes(axis),
+			));
+	const boxes = ['border-box', 'padding-box', 'content-box'];
 	const unsupportedProperties = [
 		!isSupportedSize ? `mask-size: ${maskSize}` : null,
 		!isSupportedPosition ? `mask-position: ${maskPosition}` : null,
-		!supportedSpacing &&
-		![
-			'repeat',
-			'no-repeat',
-			'repeat-x',
-			'repeat-y',
-			'repeat no-repeat',
-			'no-repeat repeat',
-			'repeat repeat',
-			'no-repeat no-repeat',
-		].includes(maskRepeat)
-			? `mask-repeat: ${maskRepeat}`
-			: null,
+		!supportedRepeat ? `mask-repeat: ${maskRepeat}` : null,
 		!['', 'alpha', 'match-source', 'luminance'].includes(maskMode)
 			? `mask-mode: ${maskMode}`
 			: null,
-		maskOrigin !== 'border-box' ? `mask-origin: ${maskOrigin}` : null,
-		maskClip !== 'border-box' ? `mask-clip: ${maskClip}` : null,
+		!boxes.includes(maskOrigin) ? `mask-origin: ${maskOrigin}` : null,
+		maskClip !== 'no-clip' && !boxes.includes(maskClip)
+			? `mask-clip: ${maskClip}`
+			: null,
 	].filter((property): property is string => property !== null);
 
 	if (unsupportedProperties.length > 0) {
 		throw new Error(
-			'@remotion/web-renderer only supports URL masks with pixel/percentage/CSS-math/auto/contain/cover sizing, repeat/no-repeat tiling or space at intrinsic size, pixel/percentage/CSS-math mask positioning, and the border box as origin and clip. ' +
+			'@remotion/web-renderer only supports URL masks with pixel/percentage/CSS-math/auto/contain/cover sizing, repeat/no-repeat/round/space tiling, pixel/percentage/CSS-math mask positioning, and border-box, padding-box or content-box as origin and clip, plus no-clip for mask-clip. ' +
 				`Unsupported value${unsupportedProperties.length === 1 ? '' : 's'}: ${unsupportedProperties.join(', ')}`,
 		);
 	}
 
 	// destination-in only reads alpha. Use CSS to convert luminance to alpha first.
 	if (maskMode === 'luminance') return {type: 'luminance-url'} as const;
-	return {type: 'url', maskSize, maskRepeat, maskPosition} as const;
+	return {
+		type: 'url',
+		maskSize,
+		maskRepeat,
+		maskPosition,
+		maskOrigin,
+		usesCustomBox: maskOrigin !== 'border-box' || maskClip !== 'border-box',
+	} as const;
 };
 
 const parseSingleMaskImage = (
@@ -324,33 +355,27 @@ export const parseMaskImage = (
 			? null
 			: parseSingleMaskImage(image, computedStyle, index, element),
 	);
-	// A gradient defaults to alpha under match-source. Resolve the mode at
-	// its original index, including any intervening 'none' layers.
-	if (
-		layers.some((layer) => layer?.type === 'luminance-url') &&
-		layers.some(
-			(layer, index) =>
-				layer?.type === 'svg-mask' ||
-				(layer?.type === 'gradient' &&
-					getMaskMode(computedStyle, index) === 'luminance'),
-		)
-	) {
-		throw new Error(
-			'Unsupported value: a luminance URL mask combined with an SVG mask or a luminance gradient',
-		);
-	}
-
-	// A CanvasPattern cannot distribute gaps between tiles. Let CSS handle
-	// spacing and the mask-position fallback when fewer than two tiles fit.
+	// CanvasPattern softens the clipped edge of single-axis repeats.
+	// Let CSS size round tiles and distribute space between tiles, including
+	// the mask-position fallback when fewer than two tiles fit.
 	if (
 		layers.length === 1 &&
 		layers[0]?.type === 'url' &&
-		!layers[0].maskRepeat.includes('space')
+		!layers[0].usesCustomBox &&
+		!needsCssTiling(layers[0].maskRepeat)
 	)
 		return layers[0];
 	// Gradients and multiple layers are drawn by the browser's own CSS masking.
 	return {
 		type: 'layers',
+		// Resolve the repeated mode list at the original index, including none layers.
+		hasLuminanceGradientAndImage:
+			layers.some((layer) => layer?.type === 'luminance-url') &&
+			layers.some(
+				(layer, index) =>
+					layer?.type === 'gradient' &&
+					getMaskMode(computedStyle, index) === 'luminance',
+			),
 		composite: getMaskComposite(computedStyle),
 		style: {
 			padding: computedStyle.padding,
