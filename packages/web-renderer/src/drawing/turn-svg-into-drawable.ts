@@ -460,6 +460,11 @@ const tracksVisibility = ({
 	}
 };
 
+export const hasBlendingDescendants = (svg: SVGSVGElement) =>
+	Array.from(svg.querySelectorAll('*')).some(
+		(child) => getComputedStyle(child).mixBlendMode !== 'normal',
+	);
+
 export const turnSvgIntoDrawable = (
 	svg: SVGSVGElement,
 	fontSources: Parameters<typeof getEmbeddedFontStyleForSvg>[1],
@@ -759,6 +764,11 @@ export const turnSvgIntoDrawable = (
 		Boolean(visibility?.has(svg));
 	// The composer already painted the resolved gradient. Strip it only on the clone.
 	const paintedBackground = visibility?.paintedSvgBackgrounds.has(svg);
+	const inlineBlend =
+		!paintedBackground &&
+		!visibilityOverrides.has(0) &&
+		rootStyle.backgroundImage.includes('gradient(') &&
+		hasBlendingDescendants(svg);
 	const authoredElements =
 		saved ||
 		paintedBackground ||
@@ -902,6 +912,7 @@ export const turnSvgIntoDrawable = (
 	).filter(Boolean);
 	const svgForSerialization =
 		!saved &&
+		!inlineBlend &&
 		!paintedBackground &&
 		properties.length === 0 &&
 		textStyles.length === 0 &&
@@ -1094,11 +1105,12 @@ export const turnSvgIntoDrawable = (
 	const agent = svg.ownerDocument.defaultView?.navigator.userAgent ?? '';
 	let imageRoot = svgForSerialization;
 	if (
-		visibilityOverrides.has(0) &&
-		svg.querySelector('foreignObject') &&
-		(/Chrome\/|Chromium\//.test(agent) ||
-			(/Firefox\//.test(agent) &&
-				styles.some((style) => /:root\b/i.test(style.textContent ?? ''))))
+		inlineBlend ||
+		(visibilityOverrides.has(0) &&
+			svg.querySelector('foreignObject') &&
+			(/Chrome\/|Chromium\//.test(agent) ||
+				(/Firefox\//.test(agent) &&
+					styles.some((style) => /:root\b/i.test(style.textContent ?? '')))))
 	) {
 		imageRoot = svg.ownerDocument.createElementNS(
 			'http://www.w3.org/2000/svg',
@@ -1122,7 +1134,24 @@ export const turnSvgIntoDrawable = (
 				svgForSerialization.setAttribute(axis, '0');
 		}
 
-		imageRoot.appendChild(svgForSerialization);
+		if (inlineBlend) {
+			// A standalone SVG's document background sits outside the child blend
+			// group in Chromium. Preserve the inline SVG formatting context instead.
+			const viewport = svg.ownerDocument.createElementNS(
+				'http://www.w3.org/2000/svg',
+				'foreignObject',
+			);
+			viewport.setAttribute('width', width);
+			viewport.setAttribute('height', height);
+			svgForSerialization.style.display = 'block';
+			svgForSerialization.style.setProperty(
+				'background',
+				rootStyle.background,
+				'important',
+			);
+			viewport.appendChild(svgForSerialization);
+			imageRoot.appendChild(viewport);
+		} else imageRoot.appendChild(svgForSerialization);
 	}
 
 	const authoredStyles =
@@ -1250,9 +1279,10 @@ export const turnSvgIntoDrawable = (
 				type: 'image/svg+xml;charset=utf-8',
 			});
 			// Chromium taints canvases drawn from blob SVGs containing foreignObject.
-			const url = svg.querySelector('foreignObject')
-				? null
-				: URL.createObjectURL(blob);
+			const url =
+				inlineBlend || svg.querySelector('foreignObject')
+					? null
+					: URL.createObjectURL(blob);
 
 			image.onload = function () {
 				if (url !== null) URL.revokeObjectURL(url);

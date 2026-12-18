@@ -1,7 +1,10 @@
 import {splitAtTopLevel} from './background-image-rect';
 import {hasLocalLayers} from './inset-paint';
 import {svgStylesBeforeFilter} from './preserve-svg-style-selectors';
-import {turnSvgIntoDrawable} from './turn-svg-into-drawable';
+import {
+	hasBlendingDescendants,
+	turnSvgIntoDrawable,
+} from './turn-svg-into-drawable';
 
 // A comma inside a color function or between stops is not a layer boundary.
 export const needsGradientImage = (image: string) =>
@@ -9,6 +12,10 @@ export const needsGradientImage = (image: string) =>
 	image.includes('conic-gradient(') ||
 	(image.includes('radial-gradient(') &&
 		splitAtTopLevel(image, ',').length > 1);
+
+export const isSvgGradientGroup = (element: Node, image: string) =>
+	element instanceof SVGSVGElement &&
+	(needsGradientImage(image) || image.startsWith('radial-gradient('));
 
 const images = new WeakMap<Element, {key: string; image: HTMLImageElement}>();
 
@@ -41,6 +48,10 @@ export const getGradientImage = async ({
 			.split(',')
 			.some((value) => value.trim() !== 'scroll')
 	)
+		return null;
+	// A separately painted background is invisible to blend operations
+	// inside the serialized SVG. Keep the two in the same image.
+	if (element instanceof SVGSVGElement && hasBlendingDescendants(element))
 		return null;
 	const w = Math.ceil(width * scale);
 	const h = Math.ceil(height * scale);

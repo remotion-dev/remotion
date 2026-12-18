@@ -76,7 +76,11 @@ export const applyFilterToDrawOperation = ({
 	const opacity = /^opacity\(([\d.e+-]+)\)$/.exec(filter);
 	context.save();
 	try {
-		if (opacity && getLinearLayers(computedStyle) !== null)
+		if (
+			opacity &&
+			(getLinearLayers(computedStyle) !== null ||
+				!('filter' in OffscreenCanvasRenderingContext2D.prototype))
+		)
 			context.globalAlpha *= Math.min(1, Number(opacity[1]));
 		else context.filter = filter;
 		drawFn();

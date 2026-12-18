@@ -51,6 +51,7 @@ import {
 	wrapsSingleFill,
 	setOpacity,
 } from './opacity';
+import {isSvgGradientGroup} from './repeating-gradient';
 import {roundToExpandRect} from './round-to-expand-rect';
 import {scaleRect} from './scale-rect';
 import {createInsetDrawable} from './svg-clip-mask';
@@ -545,7 +546,8 @@ export const processNode = async ({
 		const filteredGradients =
 			filter &&
 			!filter.includes('url(') &&
-			getLinearLayers(computedStyle) !== null;
+			(getLinearLayers(computedStyle) !== null ||
+				isSvgGradientGroup(element, computedStyle.backgroundImage));
 		const fullLayer = getPrecomposedLayerGeometry({
 			dimensions,
 			precomposeRect,

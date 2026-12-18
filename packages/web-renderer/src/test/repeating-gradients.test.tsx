@@ -230,3 +230,82 @@ for (const important of [false, true]) {
 		);
 	});
 }
+
+const svgStripes = (oversized: boolean) => ({
+	...repeatingGradients,
+	component: () => (
+		<AbsoluteFill style={{backgroundColor: 'white'}}>
+			<style>{'.wide-stripes { filter: opacity(0.5) }'}</style>
+			<svg
+				width={oversized ? 10000 : 120}
+				height={100}
+				className={oversized ? 'wide-stripes' : undefined}
+				style={{
+					backgroundImage:
+						'repeating-linear-gradient(90deg,red 0 20px,blue 20px 40px)',
+				}}
+			>
+				<rect
+					width={80}
+					height={80}
+					fill="red"
+					style={{mixBlendMode: oversized ? 'normal' : 'multiply'}}
+				/>
+			</svg>
+		</AbsoluteFill>
+	),
+});
+
+const renderStripes = async (oversized: boolean) =>
+	(
+		await renderStillOnWeb({
+			composition: svgStripes(oversized),
+			frame: 0,
+			licenseKey: 'free-license',
+			inputProps: {},
+			allowHtmlInCanvas: false,
+		})
+	).blob({format: 'png'});
+
+test('bounds the filtered SVG surface to the viewport', async (t) => {
+	const widths: number[] = [];
+
+	const original = window.OffscreenCanvas;
+	window.OffscreenCanvas = new Proxy(original, {
+		construct(target, args) {
+			widths.push(args[0]);
+			return Reflect.construct(target, args);
+		},
+	});
+	t.onTestFinished(() => {
+		window.OffscreenCanvas = original;
+	});
+
+	await renderStripes(true);
+	expect(widths.length).toBeGreaterThan(0);
+	expect(Math.max(...widths)).toBeLessThanOrEqual(repeatingGradients.width);
+});
+
+for (const oversized of [false, true]) {
+	test(
+		oversized
+			? 'matches the visible part of an oversized filtered SVG'
+			: 'blends SVG descendants against the repeating background',
+		async (t) => {
+			if (t.task.file.projectName === 'webkit') {
+				t.skip(
+					'WebKit canvas readback differs from native screenshots for these gradients',
+				);
+				return;
+			}
+
+			const reference = await captureNativeReference(svgStripes(oversized), 0, {
+				omitBackground: false,
+			});
+			const actual = await renderStripes(oversized);
+			expect(
+				(await compareNativePixels(reference, actual)).mismatchedPixels,
+			).toBe(0);
+		},
+	);
+}
