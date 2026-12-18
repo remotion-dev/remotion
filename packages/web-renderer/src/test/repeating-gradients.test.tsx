@@ -49,6 +49,7 @@ test('the repeating background keeps its scaled image dimensions', async (t) => 
 	document.body.appendChild(element);
 	t.onTestFinished(() => element.remove());
 	const image = await getGradientImage({
+		context: null,
 		textMask: false,
 		layout: null,
 		element,
@@ -371,6 +372,7 @@ test('declines replay and retries when a gradient image fails to load', async (t
 	t.onTestFinished(() => element.remove());
 	const paint = () =>
 		getGradientImage({
+			context: null,
 			textMask: false,
 			layout: null,
 			element,

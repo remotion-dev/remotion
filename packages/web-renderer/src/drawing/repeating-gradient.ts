@@ -36,9 +36,17 @@ export const needsGradientGroup = (element: Node, style: CSSStyleDeclaration) =>
 
 const images = new WeakMap<Element, {key: string; image: HTMLImageElement}>();
 
+const fitsGradientSurface = (width: number, height: number) =>
+	width > 0 &&
+	height > 0 &&
+	width <= 8192 &&
+	height <= 8192 &&
+	width * height <= 16777216;
+
 // Delegate tile painting to CSS, including negative stops, transparent
 // periods and layered tiles. Only paint the background, never the subtree.
 export const getGradientImage = async ({
+	context,
 	textMask,
 	layout,
 	element,
@@ -47,6 +55,7 @@ export const getGradientImage = async ({
 	backgroundColor,
 	scale,
 }: {
+	context: OffscreenCanvasRenderingContext2D | null;
 	layout: DOMRect | null;
 	textMask: boolean;
 	element: Element;
@@ -76,7 +85,7 @@ export const getGradientImage = async ({
 		return null;
 	const w = Math.ceil(width * scale);
 	const h = Math.ceil(height * scale);
-	if (w <= 0 || h <= 0 || w > 8192 || h > 8192 || w * h > 16777216) return null;
+	if (!fitsGradientSurface(w, h)) return null;
 	// WebKit clips offset content to the foreignObject bounds even with
 	// visible overflow. Use its local origin there. Other engines need the
 	// original CSS paint origin for rounding at sharp stops and tile edges.
@@ -111,7 +120,18 @@ export const getGradientImage = async ({
 		backgroundRepeat: geometry.backgroundRepeat,
 		backgroundBlendMode: geometry.backgroundBlendMode,
 	};
-	const key = JSON.stringify([w, h, left, top, width, height, paint]);
+	// Firefox fits the SVG to the transformed destination. Stretch only
+	// for unequal scales, since changing the aspect mode also affects
+	// intrinsic image dimensions and offset tile rounding in Firefox.
+	const matrix =
+		context && /Firefox\//.test(navigator.userAgent)
+			? context.getTransform()
+			: null;
+	const stretch =
+		w * height !== h * width ||
+		(matrix !== null &&
+			Math.hypot(matrix.a, matrix.b) !== Math.hypot(matrix.c, matrix.d));
+	const key = JSON.stringify([w, h, left, top, width, height, stretch, paint]);
 	const cached = images.get(element);
 	if (cached?.key === key) return cached.image;
 	const ns = 'http://www.w3.org/2000/svg';
@@ -119,7 +139,7 @@ export const getGradientImage = async ({
 	svg.setAttribute('width', String(w));
 	svg.setAttribute('height', String(h));
 	svg.setAttribute('viewBox', `${left} ${top} ${width} ${height}`);
-	if (w * height !== h * width) svg.setAttribute('preserveAspectRatio', 'none');
+	if (stretch) svg.setAttribute('preserveAspectRatio', 'none');
 
 	const foreign = document.createElementNS(ns, 'foreignObject');
 	foreign.setAttribute('overflow', 'visible');
@@ -140,17 +160,28 @@ export const getGradientImage = async ({
 };
 
 // A repeated tile can use accelerated sampling even when its destination
-// uses readback for the mask or filter. The image is already size-limited.
+// uses readback for the mask or filter. Rasterize the SVG at the transformed
+// density so a magnified hard stop stays sharp along each axis.
 export const paintGradientTile = (
 	context: OffscreenCanvasRenderingContext2D,
 	image: HTMLImageElement,
 	rect: DOMRect,
 ) => {
-	const tile = new OffscreenCanvas(image.naturalWidth, image.naturalHeight);
+	const {a, b, c, d} = context.getTransform();
+	const width = Math.max(
+		image.naturalWidth,
+		Math.ceil(rect.width * Math.hypot(a, b)),
+	);
+	const height = Math.max(
+		image.naturalHeight,
+		Math.ceil(rect.height * Math.hypot(c, d)),
+	);
+	if (!fitsGradientSurface(width, height)) return false;
+	const tile = new OffscreenCanvas(width, height);
 	try {
 		const source = tile.getContext('2d');
 		if (!source) return false;
-		source.drawImage(image, 0, 0);
+		source.drawImage(image, 0, 0, width, height);
 		context.drawImage(tile, rect.left, rect.top, rect.width, rect.height);
 		return true;
 	} finally {

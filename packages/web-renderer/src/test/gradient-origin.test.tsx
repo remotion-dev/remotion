@@ -504,3 +504,52 @@ test('composites filtered bitmaps against the backdrop in accelerated Chromium',
 	const actual = await result.blob({format: 'png'});
 	expect((await compareNativePixels(ref, actual)).mismatchedPixels).toBe(0);
 });
+
+test.for(['scale(4)', 'scale(4,2)', 'scale(1.5)'])(
+	'magnified radial gradient %s',
+	async (transform) => {
+		const composition = {
+			...gradientOrigin,
+			width: 400,
+			height: 400,
+			component: () => (
+				<div style={{width: 400, height: 400, background: 'white'}}>
+					<div
+						style={{
+							width: 400,
+							height: 400,
+							filter: 'opacity(0.5)',
+							background: 'conic-gradient(red, red)',
+						}}
+					>
+						<div
+							style={{
+								width: 100,
+								height: 100,
+								boxSizing: 'border-box',
+								border: '4px solid transparent',
+								transform,
+								transformOrigin: 'top left',
+								backgroundImage: 'radial-gradient(circle,blue 50%,lime 50%)',
+							}}
+						/>
+					</div>
+				</div>
+			),
+		};
+		const reference = await captureNativeReference(composition, 0, {
+			omitBackground: false,
+		});
+		const [result] = await renderFramesOnWeb({
+			composition,
+			frames: [0],
+			licenseKey: 'free-license',
+			inputProps: {},
+			allowHtmlInCanvas: false,
+		});
+		const actual = await result.blob({format: 'png'});
+		expect(
+			(await compareNativePixels(reference, actual)).mismatchedPixels,
+		).toBe(0);
+	},
+);

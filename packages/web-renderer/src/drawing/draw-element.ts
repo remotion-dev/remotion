@@ -257,6 +257,7 @@ export const drawElement = async ({
 		const gradient =
 			!layers && needsGradientImage(backgroundImage)
 				? await getGradientImage({
+						context,
 						textMask: false,
 						layout: null,
 						element,

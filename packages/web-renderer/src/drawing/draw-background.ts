@@ -218,6 +218,7 @@ export const drawBackground = async ({
 		contextToDraw.globalCompositeOperation = 'source-in';
 		if (radialText) {
 			const image = await getGradientImage({
+				context: contextToDraw,
 				layout: null,
 				element,
 				style: computedStyle,
@@ -268,6 +269,7 @@ export const drawBackground = async ({
 		// resolves the radial stops against the original fractional CSS box.
 		const tileRect = !hasCssTransform ? snapGradientBox(rect) : rect;
 		const gradient = await getGradientImage({
+			context,
 			textMask: false,
 			layout: /Firefox\//.test(agent) && tileRect !== rect ? rect : null,
 			element,
