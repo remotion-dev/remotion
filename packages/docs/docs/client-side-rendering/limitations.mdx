@@ -57,7 +57,8 @@ Other `background-image` values and other `background-*` properties are <a style
 
 The `border`, `border-style`, `border-color`, `border-width` properties are <a style={{color: 'green'}}>supported</a>.  
 The `border-radius` property is <a style={{color: 'green'}}>supported</a>, including different values for vertical and horizontal radii.  
-The `corner-shape` property is <a style={{color: 'red'}}>not supported</a>.  
+In Chromium, the DOM renderer supports `corner-shape` on solid-color `div` and `span` backgrounds when the browser supports the property. The box must have integer bounds at scale 1. It can contain text or children and move by whole pixels. Edges may differ with percentage radii, borders, shadows, fractional transforms, or content clipped by the curve.
+
 The `outline` property is <a style={{color: 'green'}}>supported</a>.
 
 ### Text properties
@@ -122,7 +123,7 @@ SVG-local selector preservation is not supported for stylesheets containing `@im
 ## Shadows
 
 Basic `box-shadow` are <a style={{color: 'green'}}>supported</a>.  
-`inset` shadows and positive or negative spread radius are <a style={{color: 'green'}}>supported</a>. With `border-radius`, a spread or `inset` shadow may show a 1px anti-aliasing seam where it meets the box. Blurred `inset` shadows may differ slightly from native rendering.
+`inset` shadows and positive or negative spread radius are <a style={{color: 'green'}}>supported</a>. With `border-radius`, a spread or `inset` shadow may show a 1px anti-aliasing seam where it meets the box. In Chromium at scale 1, solid-color `div` and `span` elements with whole-pixel bounds support shadows with or without children. Rounded boxes with `overflow: hidden` can contain a single solid-color block with whole-pixel bounds. Blurred shadows may differ from native rendering, especially with rounded overflow clips or group opacity.
 
 ## Masks
 
@@ -211,6 +212,8 @@ Scaling, rotation, masks, clipping, blending and filter chains are unsupported.
 Rounded panels require an opaque backdrop, a solid or transparent background and no borders or shadows.
 Use the same circular `border-radius` in pixels for all corners. It must resolve to a whole number of output pixels, at most 128 and no more than half the shorter side.
 Rounded edges may differ slightly without WebGPU.
+
+With `allowHtmlInCanvas` enabled, backdrop blur may differ in Chromium if any visible panel uses an unsupported blur, the panel or an ancestor has a motion path, or the frame contains a nonzero `z-index` or a nested `<HtmlInCanvas>`.
 
 ## Unsupported styles
 

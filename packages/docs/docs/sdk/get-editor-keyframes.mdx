@@ -51,7 +51,7 @@ The `EditorLayer` of the sequence from [`controller.layers`](/docs/sdk/create-ed
 
 ### propStatus
 
-How the prop is written in the source, as the `props` of [`getNodeProps()`](/docs/codemods/get-node-props) report it. `null` or a status other than `'keyframed'` yields no keyframes.
+How the prop is written in the source, as returned by [`getEditorPropStatuses()`](/docs/sdk/get-editor-prop-statuses). `null` or a status other than `'keyframed'` yields no keyframes.
 
 ## Return value
 
@@ -69,5 +69,5 @@ For a frame callback, each visible occurrence gets a marker. For example, a keyf
 
 - [`getEditorKeyframeToggle()`](/docs/sdk/get-editor-keyframe-toggle)
 - [`getEditorKeyframeValueChange()`](/docs/sdk/get-editor-keyframe-value-change)
-- [`startEditorKeyframeDrag()`](/docs/sdk/start-editor-keyframe-drag)
+- [`startTimelineKeyframeDrag()`](/docs/sdk/start-timeline-keyframe-drag)
 - [`getEditorKeyframeSourceFrame()`](/docs/sdk/get-editor-keyframe-source-frame)

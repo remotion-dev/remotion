@@ -19,9 +19,7 @@ import {
 import {suppressBundlerUpdateForFile} from '../watch-ignore-next-change';
 import {computeEffectPropStatus} from './can-update-effect-props';
 import {findJsxElementAtNodePath} from './can-update-sequence-props';
-import {formatEffectPropChange} from './log-updates/format-effect-prop-change';
 import {logEffectUpdate} from './log-updates/log-effect-update';
-import {normalizeQuotes} from './log-updates/log-update';
 import {withSourceFileWriteQueue} from './source-file-write-queue';
 
 export const saveEffectPropsHandler: ApiHandler<
@@ -95,34 +93,6 @@ export const saveEffectPropsHandler: ApiHandler<
 		const defaultValueString =
 			parsedDefault !== null ? JSON.stringify(parsedDefault) : null;
 
-		const normalizedOld = normalizeQuotes(oldValueString);
-		const normalizedNew = normalizeQuotes(newValueString);
-		const normalizedDefault =
-			defaultValueString !== null ? normalizeQuotes(defaultValueString) : null;
-		const normalizedRemovedProps = removedProps.map((prop) => ({
-			...prop,
-			valueString: normalizeQuotes(prop.valueString),
-		}));
-
-		const undoPropChange = formatEffectPropChange({
-			effectName: effectCallee,
-			key,
-			oldValueString: normalizedNew,
-			newValueString: normalizedOld,
-			defaultValueString: normalizedDefault,
-			removedProps: [],
-			addedProps: normalizedRemovedProps,
-		});
-		const redoPropChange = formatEffectPropChange({
-			effectName: effectCallee,
-			key,
-			oldValueString: normalizedOld,
-			newValueString: normalizedNew,
-			defaultValueString: normalizedDefault,
-			removedProps: normalizedRemovedProps,
-			addedProps: [],
-		});
-
 		pushToUndoStack({
 			filePath: absolutePath,
 			oldContents: fileContents,
@@ -130,10 +100,10 @@ export const saveEffectPropsHandler: ApiHandler<
 			logLevel,
 			remotionRoot,
 			logLine,
-			description: {
-				undoMessage: `↩️  ${undoPropChange}`,
-				redoMessage: `↪️  ${redoPropChange}`,
-			},
+			actionLabel:
+				input.type === 'value' && newValueString === defaultValueString
+					? `Reset ${effectCallee}.${key}`
+					: `Update ${effectCallee}.${key}`,
 			entryType: 'effect-props',
 			suppressHmrOnFileRestore: true,
 			nodePathRemappings: null,

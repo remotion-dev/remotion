@@ -82,10 +82,7 @@ export const updateCompositionMetadataHandler: ApiHandler<
 					})),
 					logLevel,
 					remotionRoot,
-					description: {
-						undoMessage: `↩️  Update of metadata of composition "${request.idToUpdate}"`,
-						redoMessage: `↪️  Update of metadata of composition "${request.idToUpdate}"`,
-					},
+					actionLabel: `Update metadata for composition "${request.idToUpdate}"`,
 					entryType: 'update-composition-metadata',
 					suppressHmrOnFileRestore: false,
 					undoRedoNavigation: request.undoRedoNavigation,

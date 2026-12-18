@@ -3,19 +3,43 @@ import type {InternalState} from '../internal-state';
 import {parseBorderRadius, setBorderRadius} from './border-radius';
 import {getNarrowerRect} from './clamp-rect-to-parent-bounds';
 import {getInsetRect, parseClipPath, setClipPath} from './clip-path';
-import {drawBackdropBlur} from './draw-backdrop-filter';
+import {
+	drawBackdropBlur,
+	drawBackdropColor,
+	isBackdropColorFilter,
+} from './draw-backdrop-filter';
 import {drawBackground} from './draw-background';
 import {drawBorder} from './draw-border';
 import {drawBorderRadius} from './draw-box-shadow';
 import {drawOutline} from './draw-outline';
 import type {DrawFn} from './drawn-fn';
 import {setFilter} from './filter';
-import {setOverflowHidden} from './overflow';
+import {getLinearLayers} from './linear-layers';
+import {setOverflow} from './overflow';
 import {canRoundBackdrop} from './round-backdrop';
 import {drawRoundedFill} from './rounded-fill';
 import {setTransform} from './transform';
 
 export {prepareShadowBox} from './paint-shadow-box';
+
+// A wrapper can have children that escape an ancestor's overflow clip.
+// Clip its own paint, including pre-rendered shadows, separately.
+const clipBox = (
+	context: OffscreenCanvasRenderingContext2D,
+	element: HTMLElement | SVGElement,
+	{overflowClips}: InternalState,
+) => {
+	if (!overflowClips.size) return null;
+	const restores: Array<() => void> = [];
+	for (const clip of overflowClips) {
+		const restore = clip(context, element, 'box');
+		if (restore) restores.push(restore);
+	}
+
+	return () => {
+		for (const restore of restores.reverse()) restore();
+	};
+};
 
 export const drawElement = async ({
 	shadowBox,
@@ -26,6 +50,7 @@ export const drawElement = async ({
 	drawContent,
 	totalMatrix,
 	hasCssTransform,
+	snapGradientBox,
 	parentRect,
 	logLevel,
 	element,
@@ -39,6 +64,7 @@ export const drawElement = async ({
 	context: OffscreenCanvasRenderingContext2D;
 	totalMatrix: DOMMatrix;
 	hasCssTransform: boolean;
+	snapGradientBox: (box: DOMRect) => DOMRect;
 	draw: DrawFn;
 	drawContent: DrawFn | null;
 	parentRect: DOMRect;
@@ -50,25 +76,37 @@ export const drawElement = async ({
 }) => {
 	if (shadowBox) {
 		if (!hidden) {
-			shadowBox();
+			const restore = clipBox(context, element, internalState);
+			try {
+				shadowBox();
+			} finally {
+				restore?.();
+			}
 		}
 
-		return {cleanupAfterChildren: null};
+		// Continue through the transform and overflow clip for text and children.
+		if (!element.hasChildNodes()) return {cleanupAfterChildren: null};
 	}
 
 	let blurred = false;
+	const {backdropFilter} = computedStyle;
+	// Skip the user-agent check and list parsing on ordinary elements.
+	const chromiumBackdrop =
+		backdropFilter &&
+		backdropFilter !== 'none' &&
+		/Chrome\/|Chromium\//.test(
+			element.ownerDocument.defaultView?.navigator.userAgent ?? '',
+		);
+	const colorFilter = chromiumBackdrop && isBackdropColorFilter(backdropFilter);
 	const radius = parseFloat(computedStyle.borderRadius) * scale;
 	if (
 		!hidden &&
-		computedStyle.backdropFilter?.startsWith('blur(') &&
+		(colorFilter || backdropFilter?.startsWith('blur(')) &&
 		context.filter === 'none' &&
 		computedStyle.opacity === '1' &&
 		computedStyle.clipPath === 'none' &&
 		(computedStyle.borderRadius === '0px' ||
-			(/Chrome\/|Chromium\//.test(
-				element.ownerDocument.defaultView?.navigator.userAgent ?? '',
-			) &&
-				canRoundBackdrop(computedStyle, radius))) &&
+			(chromiumBackdrop && canRoundBackdrop(computedStyle, radius))) &&
 		computedStyle.filter === 'none' &&
 		computedStyle.mixBlendMode === 'normal' &&
 		totalMatrix.is2D &&
@@ -79,7 +117,31 @@ export const drawElement = async ({
 		context.globalAlpha === 1 &&
 		context.globalCompositeOperation === 'source-over'
 	) {
-		blurred = await drawBackdropBlur({
+		const drawBackdrop = colorFilter ? drawBackdropColor : drawBackdropBlur;
+		blurred = await drawBackdrop({
+			paintCaption:
+				drawContent &&
+				scale === 1 &&
+				element instanceof HTMLDivElement &&
+				computedStyle.overflow === 'visible' &&
+				computedStyle.display === 'block' &&
+				computedStyle.writingMode === 'horizontal-tb' &&
+				element.firstChild instanceof Text &&
+				element.firstChild === element.lastChild
+					? {
+							element,
+							draw: (ctx) =>
+								drawContent({
+									computedStyle,
+									dimensions: rect,
+									contextToDraw: ctx,
+									backdrop: {
+										left: rect.x + totalMatrix.e,
+										top: rect.y + totalMatrix.f,
+									},
+								}),
+						}
+					: null,
 			radius,
 			tint: computedStyle.backgroundColor,
 			context,
@@ -91,9 +153,15 @@ export const drawElement = async ({
 			height: rect.height * scale,
 			scale,
 		});
+		if (!blurred) internalState.onBackdropBlurFailure?.();
 	}
 
-	const {backgroundImage, backgroundColor, backgroundClip} = computedStyle;
+	const {backgroundImage, backgroundColor} = computedStyle;
+	// The linear gradient parser paints the first layer. Use the same
+	// clip for its rounded corners and its paint bounds.
+	const backgroundClip = backgroundImage.startsWith('linear-gradient(')
+		? computedStyle.backgroundClip.split(',')[0].trim()
+		: computedStyle.backgroundClip;
 	const borderRadius = parseBorderRadius({
 		borderRadius: computedStyle.borderRadius,
 		width: rect.width,
@@ -145,9 +213,15 @@ export const drawElement = async ({
 		scale,
 	});
 
+	const restoreBoxClip = shadowBox
+		? null
+		: clipBox(context, element, internalState);
 	const paintedRoundedFill =
+		!shadowBox &&
 		!hidden &&
 		computedStyle.borderRadius !== '0px' &&
+		// Measurement spans draw glyphs in the box pass that this replaces.
+		(!element.hasChildNodes() || drawContent !== null) &&
 		(await drawRoundedFill({
 			ctx: context,
 			element,
@@ -155,7 +229,7 @@ export const drawElement = async ({
 			rect,
 			corners: borderRadius,
 		}));
-	if (!hidden && !paintedRoundedFill) {
+	if (!hidden && !paintedRoundedFill && !shadowBox) {
 		// Draw box shadow before border radius clip and background
 		drawBorderRadius({
 			ctx: context,
@@ -164,31 +238,44 @@ export const drawElement = async ({
 			borderRadius,
 			inset: false,
 		});
-		let finishBorderRadius = setBorderRadius({
-			ctx: context,
-			rect,
-			borderRadius,
-			forceClipEvenWhenZero: false,
-			computedStyle,
-			backgroundClip,
-		});
-
-		await drawBackground({
-			blurred,
-			hasCssTransform,
-			backgroundImage,
-			context,
-			rect: fillRect ?? rect,
-			backgroundColor: blurred && radius > 0 ? 'transparent' : backgroundColor,
-			backgroundClip,
-			element,
-			logLevel,
-			internalState,
-			computedStyle,
-			offsetLeft: parentRect.left,
-			offsetTop: parentRect.top,
-			scale,
-		});
+		const layers = getLinearLayers(computedStyle);
+		const last = (layers?.length ?? 1) - 1;
+		let finishBorderRadius = () => {};
+		// Paint back to front. Only the bottom image clips the background color.
+		for (let i = last; i >= 0; i--) {
+			const layer = layers?.[i] ?? computedStyle;
+			const clip = layers ? layer.backgroundClip : backgroundClip;
+			finishBorderRadius = setBorderRadius({
+				ctx: context,
+				rect,
+				borderRadius,
+				forceClipEvenWhenZero: false,
+				computedStyle,
+				backgroundClip: clip,
+			});
+			await drawBackground({
+				layer,
+				blurred,
+				hasCssTransform,
+				snapGradientBox,
+				backgroundImage: layer.backgroundImage,
+				context,
+				rect: fillRect ?? rect,
+				backgroundColor:
+					i === last && !(blurred && radius > 0)
+						? backgroundColor
+						: 'transparent',
+				backgroundClip: clip,
+				element,
+				logLevel,
+				internalState,
+				computedStyle,
+				offsetLeft: parentRect.left,
+				offsetTop: parentRect.top,
+				scale,
+			});
+			if (i > 0) finishBorderRadius();
+		}
 
 		if (computedStyle.boxShadow.includes('inset')) {
 			finishBorderRadius();
@@ -211,7 +298,12 @@ export const drawElement = async ({
 			});
 		}
 
-		await draw({dimensions: rect, computedStyle, contextToDraw: context});
+		await draw({
+			dimensions: rect,
+			computedStyle,
+			contextToDraw: context,
+			backdrop: null,
+		});
 
 		finishBorderRadius();
 
@@ -240,37 +332,50 @@ export const drawElement = async ({
 			computedStyle,
 			backgroundClip,
 		});
-		await draw({dimensions: rect, computedStyle, contextToDraw: context});
+		await draw({
+			dimensions: rect,
+			computedStyle,
+			contextToDraw: context,
+			backdrop: null,
+		});
 		finishRadius();
 	}
 
-	const finishOverflowHidden = setOverflowHidden({
-		ctx: context,
-		rect,
-		borderRadius,
-		overflowHidden: computedStyle.overflow === 'hidden',
-		computedStyle,
-		backgroundClip,
-	});
+	restoreBoxClip?.();
 
-	// Text may overflow a rounded background. Paint it with the children's
-	// overflow clip while the element transform is still active.
+	const applyOverflow = () =>
+		setOverflow({
+			overflowClips: internalState.overflowClips,
+			ctx: context,
+			rect,
+			borderRadius,
+			element,
+			computedStyle,
+		});
+
+	// SVG text already carries overflow: clip and its margin. Applying a
+	// second canvas clip darkens antialiased corners. Preserve the existing
+	// hidden clip for text and defer other clips until child traversal.
+	const hiddenClip =
+		computedStyle.overflow === 'hidden' ? applyOverflow() : null;
 	// A hidden box may still contain explicitly visible descendants.
 	if (drawContent) {
 		await drawContent({
 			dimensions: rect,
 			computedStyle,
 			contextToDraw: context,
+			backdrop: null,
 		});
 	}
 
+	const finishOverflow = hiddenClip ?? applyOverflow();
 	finishTransform();
 
 	return {
 		cleanupAfterChildren: () => {
 			// overflow: hidden saves the canvas state after the filter is set.
 			// Restore it first so it does not reapply the filter after it is reset.
-			finishOverflowHidden();
+			finishOverflow();
 			finishFilter();
 			finishClipPath();
 			// Both clips save the canvas state while this element's transform is

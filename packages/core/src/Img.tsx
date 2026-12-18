@@ -49,6 +49,7 @@ import {truncateSrcForLabel} from './truncate-src-for-label.js';
 import {useBufferState} from './use-buffer-state.js';
 import {useCropStyle} from './use-crop-style.js';
 import {useDelayRender} from './use-delay-render.js';
+import {useIsomorphicLayoutEffect} from './use-isomorphic-layout-effect.js';
 import {useVideoEnabled} from './use-media-enabled.js';
 import {usePremounting} from './use-premounting.js';
 import {useRemotionEnvironment} from './use-remotion-environment.js';
@@ -218,15 +219,13 @@ const handleImageError = (
 	}
 };
 
-// Keep the loading cleanup outside the render scope too: it can outlive many
-// handler replacements while the source and onImageFrame stay unchanged.
 const loadImage = ({
 	imageRef,
 	errors,
 	actualSrc,
 	delayRenderRetries,
 	delayRenderTimeoutInMilliseconds,
-	onImageFrame,
+	onImageFrameRef,
 	delayRender,
 	continueRender,
 	setIsLoading,
@@ -236,7 +235,9 @@ const loadImage = ({
 	actualSrc: string;
 	delayRenderRetries: number | null;
 	delayRenderTimeoutInMilliseconds: number | null;
-	onImageFrame: NonNullable<ImgProps['onImageFrame']> | null;
+	onImageFrameRef: React.RefObject<NonNullable<
+		ImgProps['onImageFrame']
+	> | null>;
 	delayRender: ReturnType<typeof useDelayRender>['delayRender'];
 	continueRender: ReturnType<typeof useDelayRender>['continueRender'];
 	setIsLoading: React.Dispatch<React.SetStateAction<boolean>>;
@@ -283,7 +284,7 @@ const loadImage = ({
 		}
 
 		if (current) {
-			onImageFrame?.(current);
+			onImageFrameRef.current?.(current);
 		}
 
 		setIsLoading(false);
@@ -337,6 +338,7 @@ const ImgContent: React.FC<ImgContentProps> = ({
 	...props
 }) => {
 	const imageRef = useRef<HTMLImageElement>(null);
+	const onImageFrameRef = useRef(onImageFrame ?? null);
 	const errors = useRef<Record<string, number>>({});
 	const {delayPlayback} = useBufferState();
 	const sequenceContext = useContext(SequenceContext);
@@ -383,6 +385,11 @@ const ImgContent: React.FC<ImgContentProps> = ({
 		[cancelRender, maxRetries, onError, onImageError, retryIn],
 	);
 
+	useIsomorphicLayoutEffect(() => {
+		onImageFrameRef.current = onImageFrame ?? null;
+	}, [onImageFrame]);
+
+	// React 18 warns about useLayoutEffect during SSR. The window check is stable across renders.
 	if (typeof window !== 'undefined') {
 		// eslint-disable-next-line react-hooks/rules-of-hooks
 		useLayoutEffect(() => {
@@ -399,8 +406,8 @@ const ImgContent: React.FC<ImgContentProps> = ({
 			pauseWhenLoading,
 		]);
 
-		// Binding prevents production minification from inlining this scope
-		// back into the component and retaining unrelated handlers.
+		// ESLint cannot infer dependencies through .bind(). Without it, a minifier
+		// can inline the cleanup into the render scope and retain an old onError (#12460).
 		// eslint-disable-next-line react-hooks/rules-of-hooks, react-hooks/exhaustive-deps
 		useLayoutEffect(
 			loadImage.bind(null, {
@@ -410,7 +417,7 @@ const ImgContent: React.FC<ImgContentProps> = ({
 				delayRenderRetries: delayRenderRetries ?? null,
 				delayRenderTimeoutInMilliseconds:
 					delayRenderTimeoutInMilliseconds ?? null,
-				onImageFrame: onImageFrame ?? null,
+				onImageFrameRef,
 				delayRender,
 				continueRender,
 				setIsLoading,
@@ -420,7 +427,6 @@ const ImgContent: React.FC<ImgContentProps> = ({
 				crossOriginValue,
 				delayRenderRetries,
 				delayRenderTimeoutInMilliseconds,
-				onImageFrame,
 				continueRender,
 				delayRender,
 			],

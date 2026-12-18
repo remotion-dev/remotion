@@ -27,6 +27,10 @@ export const deleteEffectsFromSource = async (
 		return {status: 'error', reason: 'Effect editing is unavailable'};
 	const grouped = new Map<string, EffectDeletionTarget>();
 	for (const target of targets) {
+		if (target.effectIndices.length === 0) {
+			continue;
+		}
+
 		if (
 			target.effectIndices.some(
 				(index) =>

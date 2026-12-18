@@ -85,8 +85,14 @@ export type {
 	EditorSequencePropsChangeHandler,
 	EditorSequencePropStatusResolver,
 } from './sequence-props-change';
+export {getEditorPropStatuses} from './prop-statuses';
+export {getEditorPropEdit, getEditorPropReset} from './prop-edit';
+export type {
+	EditorPropEdit,
+	EditorPropReset,
+	EditorPropUpdate,
+} from './prop-edit';
 export {
-	getEditorKeyframeDisplayFrame,
 	getEditorKeyframes,
 	getEditorKeyframeSourceFrame,
 	getEditorKeyframeToggle,
@@ -118,11 +124,12 @@ export {
 } from './keyframe-settings';
 export type {EditorKeyframeSettings} from './keyframe-settings';
 export {getEditorKeyframeChangeOptimisticValue} from './keyframe-optimistic-value';
-export {startEditorKeyframeDrag} from './keyframe-drag';
+export {getTimelineKeyframeDeletions} from './timeline-keyframe-deletion';
+export {startTimelineKeyframeDrag} from './timeline-keyframe-drag';
 export type {
-	EditorKeyframeDragEnd,
-	EditorKeyframeDragTarget,
-} from './keyframe-drag';
+	TimelineKeyframeDragEnd,
+	TimelineKeyframeProp,
+} from './timeline-keyframe-drag';
 export {
 	parseEditorTranslate,
 	parseEditorTranslateWithUnits,

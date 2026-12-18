@@ -1,6 +1,11 @@
 import {expect, test} from 'vitest';
+import {server} from 'vitest/browser';
+import {getOutsetRadius} from '../drawing/border-radius';
+import {getPrecomposeRectForFilter} from '../drawing/handle-filter';
 import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
+import {expectNativePixels} from './expect-native-pixels';
+import {overflowClip} from './fixtures/overflow-clip';
 import {overflowHidden} from './fixtures/overflow-hidden';
 import {overflowHidden3dTransform} from './fixtures/overflow-hidden-3d-transform';
 import {testImage} from './utils';
@@ -44,3 +49,92 @@ test('Should render overflow: hidden correctly with 3D transform', async () => {
 	expect([10000, 11236]).toContain(internalState.getDrawn3dPixels());
 	expect(internalState.getPrecomposedTiles()).toBe(1);
 });
+
+test.runIf(server.browser === 'chromium')(
+	'clips both axes, individual axes, margins and rotated boxes',
+	async () => {
+		await expectNativePixels({
+			columns: 3,
+			cases: [0, 1, 2, 3, 4, 5, 6, 7, 8].map((frame) => ({
+				composition: overflowClip,
+				frame,
+			})),
+		});
+	},
+);
+
+test.runIf(server.browser === 'chromium')(
+	'clips filtered and shadowed descendants without clipping escaped layers',
+	async () => {
+		await expectNativePixels({
+			columns: 3,
+			cases: [9, 10, 15, 16, 18, 19, 21, 23, 25].map((frame) => ({
+				composition: overflowClip,
+				frame,
+			})),
+		});
+	},
+);
+
+// A fixed element is positioned against the viewport, not a grid cell.
+test.for([12, 24])(
+	'keeps a fixed child outside the clip at frame %i',
+	async (frame, t) => {
+		if (t.task.file.projectName !== 'chromium') {
+			t.skip();
+			return;
+		}
+
+		await expectNativePixels({composition: overflowClip, frame, scale: 1});
+	},
+);
+
+test('outset clip margins preserve sharp corners and reduce small radii', () => {
+	expect(getOutsetRadius(0, 40)).toBe(0);
+	expect(getOutsetRadius(1, 40)).toBeCloseTo(3.925625, 6);
+	expect(getOutsetRadius(40, 40)).toBe(80);
+});
+
+test('bounds a clipped blur before allocating its canvas', (t) => {
+	const element = document.createElement('div');
+	element.style.cssText =
+		'position:absolute;width:100px;height:100px;outline:0;overflow:clip';
+	const child = document.createElement('div');
+	child.style.cssText = 'width:100000px;height:100000px';
+	element.append(child);
+	document.body.append(element);
+	t.onTestFinished(() => element.remove());
+
+	// The filter expands by three standard deviations on each side.
+	for (const margin of [0, 8]) {
+		if (margin && !CSS.supports('overflow-clip-margin', '8px')) continue;
+		element.style.overflowClipMargin = margin + 'px';
+		const bounds = getPrecomposeRectForFilter({element, filter: 'blur(4px)'});
+		const expected = 124 + 2 * margin;
+		expect([bounds.width, bounds.height]).toEqual([expected, expected]);
+	}
+});
+
+test.each(['x', 'y'])(
+	'bounds only the clipped %s axis before applying blur',
+	(axis) => {
+		const element = document.createElement('div');
+		element.style.cssText =
+			'position:absolute;width:100px;height:100px;outline:0;overflow-' +
+			axis +
+			':clip';
+		const child = document.createElement('div');
+		child.style.cssText = 'outline:0;width:180px;height:180px';
+		child.style[axis === 'x' ? 'width' : 'height'] = '100000px';
+		element.append(child);
+		document.body.append(element);
+		try {
+			const bounds = getPrecomposeRectForFilter({element, filter: 'blur(4px)'});
+			expect([bounds.width, bounds.height]).toEqual(
+				axis === 'x' ? [124, 204] : [204, 124],
+			);
+		} finally {
+			element.remove();
+		}
+	},
+);

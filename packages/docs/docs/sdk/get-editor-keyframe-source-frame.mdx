@@ -31,6 +31,7 @@ declare const playhead: number;
 // ---cut---
 export const setOpacityAtPlayhead = (value: number): EditorKeyframeChange => ({
   nodePathInfo,
+  effectIndex: null,
   key: 'style.opacity',
   schema,
   operation: {
@@ -41,7 +42,7 @@ export const setOpacityAtPlayhead = (value: number): EditorKeyframeChange => ({
 });
 ```
 
-The keyframes of a nested or trimmed sequence are shifted on the composition timeline, and a `playbackRate` stretches them. `getEditorKeyframeToggle()` and `startEditorKeyframeDrag()` perform this conversion themselves. Use this function to construct an `EditorKeyframeChange`, for example to write a value edited in an inspector as a keyframe at the playhead.
+The keyframes of a nested or trimmed sequence are shifted on the composition timeline, and a `playbackRate` stretches them. `getEditorKeyframeToggle()` and `startTimelineKeyframeDrag()` perform this conversion themselves. Use this function to construct an `EditorKeyframeChange`, for example to write a value edited in an inspector as a keyframe at the playhead.
 
 ## Parameters
 
@@ -53,7 +54,7 @@ The `EditorLayer` of the sequence from [`controller.layers`](/docs/sdk/create-ed
 
 ### propStatus
 
-How the prop is written in the source, as the `props` of [`getNodeProps()`](/docs/codemods/get-node-props) report it, or `null`. Pass `null` to get the frame of the enclosing sequence. A keyframed status lets the SDK resolve rounding errors so an edit at a displayed keyframe hits the original source frame.
+How the prop is written in the source, as returned by [`getEditorPropStatuses()`](/docs/sdk/get-editor-prop-statuses), or `null`. Pass `null` to get the frame of the enclosing sequence. A keyframed status lets the SDK resolve rounding errors so an edit at a displayed keyframe hits the original source frame.
 
 ### frame
 
@@ -71,6 +72,5 @@ Check that the frame is finite before passing it as `frame` of an `add` or `remo
 
 ## See also
 
-- [`getEditorKeyframeDisplayFrame()`](/docs/sdk/get-editor-keyframe-display-frame)
 - [`getEditorKeyframes()`](/docs/sdk/get-editor-keyframes)
 - [`getEditorKeyframeToggle()`](/docs/sdk/get-editor-keyframe-toggle)

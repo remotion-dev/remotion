@@ -36,7 +36,7 @@ Each layer includes `sequence` registration data, `depth`, `nodePathInfo`, and t
 
 The interactivity data of the mounted element, or `null` for elements that do not register any. The `<Canvas>` populates it for built-in elements and for components wrapped with [`Interactive.create()`](/docs/interactive-create).
 
-`schema` is the element's interactivity schema, describing the editable props, their types, ranges and defaults. `runtimeValues` is a store of the current prop values in dot notation, for example `style.opacity`; read it with `getSnapshot()` and `subscribe()`. `supportsEffects` tells whether effects can be added to the element, `componentIdentity` identifies the component and `overrideId` identifies the JSX element the sequence was created from. Sequences rendered from the same element, for example in a `.map()` loop, share an `overrideId`.
+`schema` is the element's interactivity schema, describing the editable props, their types, ranges and defaults. `runtimeValues` is a store of the current prop values in dot notation, for example `style.opacity`; read it with `getSnapshot()` and `subscribe()`. `videoConfigValues` is the `width`, `height`, `fps` and `durationInFrames` that the element receives from [`useVideoConfig()`](/docs/use-video-config), or `null`. `supportsEffects` tells whether effects can be added to the element, `componentIdentity` identifies the component and `overrideId` identifies the JSX element the sequence was created from. Sequences rendered from the same element, for example in a `.map()` loop, share an `overrideId`.
 
 ### selection
 
@@ -109,13 +109,15 @@ Selected items whose node was removed leave the selection, other selected items 
 
 Preview prop values on mounted sequences without changing the source. Optimistic values are applied to sequences that have a `nodePathInfo`, so register node paths first. They are kept while the composition stays mounted and are not persisted; write the final value to the source, for example with [`updateNodeProps()`](/docs/codemods/update-node-props), and clear the optimistic value once the update has been applied.
 
-The `<Canvas>` sets optimistic values itself while an outline is being [moved](/docs/sdk/canvas#onchangecommitted), and [`startEditorKeyframeDrag()`](/docs/sdk/start-editor-keyframe-drag) sets them while keyframes are dragged. Both leave them in place for you to clear after persisting. [`getEditorKeyframeChangeOptimisticValue()`](/docs/sdk/get-editor-keyframe-change-optimistic-value) computes the value that previews any other keyframe change, such as a new easing.
+The `<Canvas>` sets optimistic values itself while an outline is being [moved](/docs/sdk/canvas#onchangecommitted), and [`startTimelineKeyframeDrag()`](/docs/sdk/start-timeline-keyframe-drag) sets them while keyframes are dragged. Both leave them in place for you to clear after persisting. [`getEditorKeyframeChangeOptimisticValue()`](/docs/sdk/get-editor-keyframe-change-optimistic-value) computes the value that previews any other keyframe change, such as a new easing.
 
 #### set()
 
-`set({nodePathInfo, key, value})` sets an optimistic value for one prop of the sequence identified by `nodePathInfo`, a `SequenceNodePathInfo` from a track or a selection item. `key` is a key of the element's interactivity schema in dot notation, such as `'style.translate'`, `'from'` or `'durationInFrames'`.
+`set({nodePathInfo, effectIndex, key, value})` sets an optimistic value for one prop of the sequence identified by `nodePathInfo`, a `SequenceNodePathInfo` from a track or a selection item. `key` is a key of the element's interactivity schema in dot notation, such as `'style.translate'`, `'from'` or `'durationInFrames'`.
 
-`value` is an `EditorOptimisticValue`, either `{type: 'static', value}` to show a fixed value, or `{type: 'keyframed', status}` where `status` is a keyframed prop status as returned by [`getNodeProps()`](/docs/codemods/get-node-props) with the keyframes you want to preview. A keyframed optimistic value is evaluated at the current frame.
+`effectIndex` is `null` for a prop of the element. To preview a parameter of an [effect](/docs/effects), pass the position of the effect in the `effects` array, and the name of the parameter as `key`.
+
+`value` is an `EditorOptimisticValue`, either `{type: 'static', value}` to show a fixed value, or `{type: 'keyframed', status}` where `status` is a keyframed prop status as returned by [`getEditorPropStatuses()`](/docs/sdk/get-editor-prop-statuses) with the keyframes you want to preview. A keyframed optimistic value is evaluated at the current frame.
 
 ```tsx twoslash title="Scrubbing a value"
 // @moduleResolution: bundler
@@ -127,6 +129,7 @@ declare const persist: (value: number) => Promise<void>;
 export const onScrub = (value: number) => {
   controller.optimisticValues.set({
     nodePathInfo,
+    effectIndex: null,
     key: 'style.opacity',
     value: {
       type: 'static',
@@ -145,7 +148,7 @@ The `runtimeValues` of the track keep reporting the values from the source while
 
 #### clear()
 
-`clear(nodePathInfo)` removes every optimistic value of the sequence.
+`clear(nodePathInfo)` removes every optimistic value of the sequence, including those of its effects.
 
 ## Compatibility
 

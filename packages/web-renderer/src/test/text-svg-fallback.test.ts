@@ -12,6 +12,7 @@ const paint = async (root: HTMLElement, block: HTMLElement) => {
 			block,
 			rootElement: root,
 			parentRect: root.getBoundingClientRect(),
+			overflow: null,
 			contextToDraw: new OffscreenCanvas(300, 150).getContext('2d')!,
 		});
 	} finally {

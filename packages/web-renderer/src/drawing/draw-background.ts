@@ -1,15 +1,33 @@
 import type {LogLevel} from 'remotion';
 import type {InternalState} from '../internal-state';
 import {createLayer} from '../take-screenshot';
+import {splitAtTopLevel} from './background-image-rect';
 import {getBlendMode} from './calculate-transforms';
 import {getBackgroundFill, isColorTransparent} from './get-background-fill';
 import {getBoxBasedOnBackgroundClip} from './get-padding-box';
 import {hasPreserve3dParent} from './isolation';
+import type {Layer} from './linear-layers';
 import {parseUrlFunction} from './mask-image';
+import {isWebKit} from './opacity';
+
+// Snap the edges in output pixels. Drawing a text mask back at a fractional
+// origin resamples the glyphs and shifts the gradient underneath them.
+const snapTextBox = (rect: DOMRect, scale: number) => {
+	const left = Math.round(rect.left * scale);
+	const top = Math.round(rect.top * scale);
+	return new DOMRect(
+		left / scale,
+		top / scale,
+		(Math.round(rect.right * scale) - left) / scale,
+		(Math.round(rect.bottom * scale) - top) / scale,
+	);
+};
 
 export const drawBackground = async ({
+	layer,
 	blurred,
 	hasCssTransform,
+	snapGradientBox,
 	backgroundImage,
 	context,
 	rect,
@@ -23,8 +41,10 @@ export const drawBackground = async ({
 	offsetTop: parentOffsetTop,
 	scale,
 }: {
+	layer: Layer;
 	blurred: boolean;
 	hasCssTransform: boolean;
+	snapGradientBox: (box: DOMRect) => DOMRect;
 	backgroundImage: string;
 	context: OffscreenCanvasRenderingContext2D;
 	rect: DOMRect;
@@ -61,8 +81,46 @@ export const drawBackground = async ({
 		},
 	};
 
+	const clipText = backgroundClip.includes('text');
+	// In Chromium a translated text mask snaps in CSS layout coordinates
+	// before the transform is applied. Keep filters and non-translation
+	// transforms in their own paint coordinates.
+	const textMatrix =
+		clipText &&
+		hasCssTransform &&
+		computedStyle.filter === 'none' &&
+		backgroundImage.startsWith('linear-gradient(') &&
+		/Chrome\/|Chromium\//.test(
+			element.ownerDocument.defaultView?.navigator.userAgent ?? '',
+		)
+			? context.getTransform()
+			: null;
+	const translated =
+		textMatrix &&
+		textMatrix.a === scale &&
+		textMatrix.d === scale &&
+		textMatrix.b === 0 &&
+		textMatrix.c === 0
+			? textMatrix
+			: null;
+	const backgroundBox = translated
+		? snapTextBox(rect, 1)
+		: clipText && !hasCssTransform && computedStyle.filter === 'none'
+			? snapTextBox(rect, scale)
+			: rect;
+	// Align the clip and the tile to the same layout edges before scaling.
+	// WebKit also aligns the gradient under rounded, transparent borders.
+	const agent = element.ownerDocument.defaultView?.navigator.userAgent ?? '';
+	const snapGradient =
+		!clipText &&
+		!hasCssTransform &&
+		backgroundImage.startsWith('linear-gradient(') &&
+		((computedStyle.borderRadius === '0px' &&
+			/Chrome\/|Chromium\//.test(agent)) ||
+			(isWebKit(agent) && computedStyle.filter === 'none'));
+	const paintBox = snapGradient ? snapGradientBox(rect) : backgroundBox;
 	const boundingRect = getBoxBasedOnBackgroundClip(
-		rect,
+		paintBox,
 		computedStyle,
 		backgroundClip,
 	);
@@ -71,16 +129,41 @@ export const drawBackground = async ({
 		return;
 	}
 
-	if (backgroundClip.includes('text')) {
+	if (clipText) {
+		// An empty layer would composite the glyph mask itself on disposal.
+		if (
+			backgroundImage === 'none' &&
+			(!backgroundColor || isColorTransparent(backgroundColor))
+		) {
+			return;
+		}
+
 		offsetLeft = boundingRect.left;
 		offsetTop = boundingRect.top;
 		const originalBackgroundClip = element.style.backgroundClip;
 		const originalWebkitBackgroundClip = element.style.webkitBackgroundClip;
 		element.style.backgroundClip = 'initial';
 		element.style.webkitBackgroundClip = 'initial';
+		if (translated) {
+			// Align the final bitmap to device pixels. Glyphs retain subpixel
+			// horizontal positioning, while the baseline snaps before translation.
+			offsetLeft =
+				(Math.round(offsetLeft * scale + translated.e) - translated.e) / scale;
+			offsetTop =
+				(Math.round(offsetTop * scale + translated.f) - translated.f) / scale;
+		}
+
+		// An individual Y translation is already in the measured glyph bounds.
+		// Use the composited origin so the mask does not round it a second time.
+		const [, translateY] = splitAtTopLevel(computedStyle.translate, ' ');
 		const textLayerCutout = new DOMRect(
-			boundingRect.left + parentOffsetLeft,
-			boundingRect.top + parentOffsetTop,
+			offsetLeft + parentOffsetLeft,
+			(Number.isInteger(scale) &&
+			!internalState.disableTextSnap &&
+			!translateY &&
+			!internalState.textAncestorY
+				? boundingRect.top
+				: offsetTop) + parentOffsetTop,
 			boundingRect.width,
 			boundingRect.height,
 		);
@@ -103,9 +186,11 @@ export const drawBackground = async ({
 	}
 
 	const positioningArea = getBoxBasedOnBackgroundClip(
-		rect,
+		paintBox,
 		computedStyle,
-		computedStyle.backgroundOrigin,
+		backgroundImage.startsWith('linear-gradient(')
+			? layer.backgroundOrigin.split(',')[0].trim()
+			: layer.backgroundOrigin,
 	);
 	const paintFill = (
 		target: OffscreenCanvasRenderingContext2D,
@@ -114,10 +199,17 @@ export const drawBackground = async ({
 		originY: number,
 	) => {
 		if (!fill) return;
+		const previousQuality =
+			backgroundImage.startsWith('linear-gradient(') &&
+			layer.backgroundRepeat.includes('space')
+				? target.imageSmoothingQuality
+				: null;
 		const previousSmoothing = target.imageSmoothingEnabled;
 		using _restoreImageSmoothing = {
 			[Symbol.dispose]: () => {
 				target.imageSmoothingEnabled = previousSmoothing;
+				if (previousQuality !== null)
+					target.imageSmoothingQuality = previousQuality;
 			},
 		};
 		if (
@@ -167,13 +259,17 @@ export const drawBackground = async ({
 			return;
 		}
 
+		// Fractional gaps need full-precision bilinear sampling in software Chromium.
+		if (previousQuality !== null) target.imageSmoothingQuality = 'medium';
+
 		const previous = target.fillStyle;
-		target.fillStyle = fill;
+		const area = 'pattern' in fill ? fill.clip : boundingRect;
+		target.fillStyle = 'pattern' in fill ? fill.pattern : fill;
 		target.fillRect(
-			boundingRect.left - originX,
-			boundingRect.top - originY,
-			boundingRect.width,
-			boundingRect.height,
+			area.left - originX,
+			area.top - originY,
+			area.width,
+			area.height,
 		);
 		target.fillStyle = previous;
 	};
@@ -200,15 +296,15 @@ export const drawBackground = async ({
 		backgroundContext.fillRect(0, 0, boundingRect.width, boundingRect.height);
 		const groupFill = await getBackgroundFill({
 			backgroundImage,
-			backgroundRepeat: computedStyle.backgroundRepeat,
+			backgroundRepeat: layer.backgroundRepeat,
 			internalState,
 			positioningArea,
-			backgroundPosition: computedStyle.backgroundPosition,
-			backgroundSize: computedStyle.backgroundSize,
+			backgroundPosition: layer.backgroundPosition,
+			backgroundSize: layer.backgroundSize,
 			contextToDraw: backgroundContext,
 			boundingRect,
-			offsetLeft: boundingRect.left,
-			offsetTop: boundingRect.top,
+			offsetLeft: translated ? offsetLeft : boundingRect.left,
+			offsetTop: translated ? offsetTop : boundingRect.top,
 		});
 		backgroundContext.globalCompositeOperation = blendMode ?? 'source-over';
 		paintFill(
@@ -219,8 +315,8 @@ export const drawBackground = async ({
 		);
 		contextToDraw.drawImage(
 			backgroundCanvas,
-			boundingRect.left - offsetLeft,
-			boundingRect.top - offsetTop,
+			translated ? 0 : boundingRect.left - offsetLeft,
+			translated ? 0 : boundingRect.top - offsetTop,
 			backgroundCanvas.width / scale,
 			backgroundCanvas.height / scale,
 		);
@@ -259,11 +355,11 @@ export const drawBackground = async ({
 
 	const backgroundFill = await getBackgroundFill({
 		backgroundImage,
-		backgroundRepeat: computedStyle.backgroundRepeat,
+		backgroundRepeat: layer.backgroundRepeat,
 		internalState,
 		positioningArea,
-		backgroundPosition: computedStyle.backgroundPosition,
-		backgroundSize: computedStyle.backgroundSize,
+		backgroundPosition: layer.backgroundPosition,
+		backgroundSize: layer.backgroundSize,
 		contextToDraw,
 		boundingRect,
 		offsetLeft,

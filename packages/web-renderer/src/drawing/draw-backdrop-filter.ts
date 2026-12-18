@@ -1,5 +1,5 @@
 import {hasHardImageEdges} from './has-hard-image-edges';
-import {drawRoundedBackdrop} from './round-backdrop';
+import {type BackdropCaption, drawRoundedBackdrop} from './round-backdrop';
 let nextFilterId = 0;
 const makeAxisBlur = ({
 	ownerDocument,
@@ -201,33 +201,27 @@ const reduceBackdrop = ({
 	}
 };
 
-export const drawBackdropBlur = async ({
-	radius,
-	tint,
-	context,
-	ownerDocument,
+export const getBackdropBlurPlan = ({
 	filter,
 	left,
 	top,
 	width,
 	height,
 	scale,
+	source,
 }: {
-	context: OffscreenCanvasRenderingContext2D;
-	ownerDocument: Document;
 	filter: string;
-	radius: number;
-	tint: string;
 	left: number;
 	top: number;
 	width: number;
 	height: number;
 	scale: number;
+	source: {width: number; height: number};
 }) => {
 	const match = /^blur\(([\d.]+)px\)$/.exec(filter);
-	if (!match || typeof context.filter !== 'string') return false;
+	if (!match) return null;
 	const sigma = Number(match[1]) * scale;
-	const source = context.canvas;
+
 	if (
 		!(sigma > 0 && sigma <= 64 && width > 0 && height > 0) ||
 		![left, top, width, height].every(Number.isInteger) ||
@@ -236,7 +230,7 @@ export const drawBackdropBlur = async ({
 		left + width > source.width ||
 		top + height > source.height
 	)
-		return false;
+		return null;
 	const x = blurAxis(width, sigma);
 	const y = blurAxis(height, sigma);
 	const padding = Math.ceil(4 * Math.max(x.sigma, y.sigma));
@@ -251,7 +245,174 @@ export const drawBackdropBlur = async ({
 		maxHeight > 16384 ||
 		maxWidth * maxHeight > 16 * 1024 ** 2
 	)
+		return null;
+	return {x, y, padding};
+};
+
+type BackdropOptions = {
+	context: OffscreenCanvasRenderingContext2D;
+	ownerDocument: Document;
+	filter: string;
+	radius: number;
+	tint: string;
+	paintCaption: BackdropCaption | null;
+	left: number;
+	top: number;
+	width: number;
+	height: number;
+	scale: number;
+};
+
+// Computed filter functions contain resolved numbers and angles. Reject the
+// entire list if any operation needs neighboring pixels or an SVG resource.
+export const isBackdropColorFilter = (filter: string) =>
+	filter
+		.split(' ')
+		.every((part) =>
+			/^(brightness|contrast|grayscale|hue-rotate|invert|saturate|sepia)\([^)]+\)$/.test(
+				part,
+			),
+		);
+
+// Canvas implements component transfers with an 8-bit lookup table.
+// Chromium's backdrop compositor applies these as sRGB color matrices.
+const makeColorFilter = (ownerDocument: Document, value: string) => {
+	const ns = 'http://www.w3.org/2000/svg';
+	const svg = ownerDocument.createElementNS(ns, 'svg');
+	svg.setAttribute('width', '0');
+	svg.setAttribute('height', '0');
+	svg.style.position = 'absolute';
+	const filter = value.replace(
+		/(brightness|invert|contrast)\(([^)]+)\)/g,
+		(_, name: string, amount: string) => {
+			const n =
+				name === 'invert' ? Math.min(Number(amount), 1) : Number(amount);
+			const gain = name === 'invert' ? 1 - 2 * n : n;
+			const bias = name === 'brightness' ? 0 : (1 - gain) / 2;
+			const node = ownerDocument.createElementNS(ns, 'filter');
+			do {
+				node.id = 'remotion-backdrop-color-' + nextFilterId++;
+			} while (ownerDocument.getElementById(node.id));
+
+			node.setAttribute('color-interpolation-filters', 'sRGB');
+			const matrix = ownerDocument.createElementNS(ns, 'feColorMatrix');
+			matrix.setAttribute(
+				'values',
+				[
+					`${gain} 0 0 0 ${bias}`,
+					`0 ${gain} 0 0 ${bias}`,
+					`0 0 ${gain} 0 ${bias}`,
+					'0 0 0 1 0',
+				].join(' '),
+			);
+			node.append(matrix);
+			svg.append(node);
+			return 'url(#' + node.id + ')';
+		},
+	);
+	if (svg.childElementCount) ownerDocument.body.append(svg);
+	return {filter, [Symbol.dispose]: () => svg.remove()};
+};
+
+export const drawBackdropColor = async ({
+	context,
+	ownerDocument,
+	filter,
+	left,
+	top,
+	width,
+	height,
+	radius,
+	tint,
+	paintCaption,
+}: BackdropOptions) => {
+	if (
+		![left, top, width, height].every(Number.isInteger) ||
+		width <= 0 ||
+		height <= 0 ||
+		left < 0 ||
+		top < 0 ||
+		left + width > context.canvas.width ||
+		top + height > context.canvas.height ||
+		width > 16384 ||
+		height > 16384 ||
+		width * height > 16 * 1024 ** 2
+	)
 		return false;
+
+	using color = makeColorFilter(ownerDocument, filter);
+	// SVG fragment references resolve against the canvas's document.
+	const layer = ownerDocument.createElement('canvas');
+	layer.width = width;
+	layer.height = height;
+	try {
+		const paint = layer.getContext('2d');
+		if (!paint || typeof paint.filter !== 'string') return false;
+		paint.filter = color.filter;
+		if (paint.filter === 'none') return false;
+		paint.drawImage(
+			context.canvas,
+			left,
+			top,
+			width,
+			height,
+			0,
+			0,
+			width,
+			height,
+		);
+		paint.filter = 'none';
+		if (radius > 0)
+			return await drawRoundedBackdrop({
+				paint,
+				context,
+				left,
+				top,
+				radius,
+				tint,
+				paintCaption,
+			});
+		context.save();
+		try {
+			context.resetTransform();
+			context.drawImage(layer, left, top);
+		} finally {
+			context.restore();
+		}
+
+		return true;
+	} finally {
+		layer.width = 0;
+		layer.height = 0;
+	}
+};
+
+export const drawBackdropBlur = async ({
+	radius,
+	tint,
+	paintCaption,
+	context,
+	ownerDocument,
+	filter,
+	left,
+	top,
+	width,
+	height,
+	scale,
+}: BackdropOptions) => {
+	if (typeof context.filter !== 'string') return false;
+	const source = context.canvas;
+	const plan = getBackdropBlurPlan({
+		filter,
+		left,
+		top,
+		width,
+		height,
+		scale,
+		source,
+	});
+	if (!plan) return false;
+	const {x, y, padding} = plan;
 	using reduced = reduceBackdrop({source, left, top, width, height, x, y});
 	using mirrored = mirrorBackdrop({
 		source: reduced.input,
@@ -312,6 +473,7 @@ export const drawBackdropBlur = async ({
 					top,
 					radius,
 					tint,
+					paintCaption,
 				});
 			} finally {
 				layer.width = 0;

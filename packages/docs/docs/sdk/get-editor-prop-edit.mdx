@@ -1,0 +1,137 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-get-editor-prop-edit.png
+title: getEditorPropEdit()
+crumb: '@remotion/sdk'
+---
+
+# getEditorPropEdit()
+
+Determines how a new value of a prop is written into the source code, for example after a user types a number into an inspector. The result can be passed to [`updateNodeProps()`](/docs/codemods/update-node-props).
+
+:::warning
+
+_Experimental API_: This package is not stable. Its public API may change without a major version bump.
+
+:::
+
+```ts twoslash title="edit-prop.ts"
+// @moduleResolution: bundler
+import {getNodeProps, updateNodeProps, type CodemodProject} from '@remotion/codemods';
+import {getEditorPropEdit, getEditorPropStatuses, type EditorLayer} from '@remotion/sdk';
+
+export const editProp = (
+  project: CodemodProject,
+  track: EditorLayer,
+  key: string,
+  value: unknown,
+) => {
+  const {controls} = track.sequence;
+  const field = controls?.schema[key];
+  if (!controls || !field || field.type === 'hidden' || !track.nodePathInfo) {
+    return null;
+  }
+
+  const {absolutePath, nodePath} = track.nodePathInfo.sequenceSubscriptionKey;
+  const node = {filePath: absolutePath, nodePath};
+  const propStatus = getEditorPropStatuses({
+    props: getNodeProps({project, node, keys: [key]}).props,
+    videoConfig: controls.videoConfigValues,
+    includeCallbackKeyframes: false,
+  })[key];
+  if (propStatus.status !== 'static') {
+    return null;
+  }
+
+  const {update, unchanged} = getEditorPropEdit({field, key, propStatus, value});
+  if (unchanged) {
+    return null;
+  }
+
+  return updateNodeProps({
+    project,
+    node,
+    updates: [update],
+    schema: controls.schema,
+    videoConfig: controls.videoConfigValues ?? undefined,
+  });
+};
+```
+
+The function follows the rules of the inspector in Remotion Studio:
+
+- A value that equals the default of the field removes the prop from the source code.
+- A text stays in the source code, also if it equals the default.
+- If the [`playbackRate`](/docs/sequence#playbackrate) changes, the keyframes inside the element move with its content. The conditions are listed under [`retimeKeyframes`](/docs/codemods/update-node-props#retimekeyframes).
+
+To go back to the default, use [`getEditorPropReset()`](/docs/sdk/get-editor-prop-reset). To edit a prop with keyframes, see [Editing keyframes](/docs/sdk/keyframes).
+
+## Parameters
+
+An object with the following properties:
+
+### field
+
+The field of the [`InteractivitySchema`](/docs/interactivity-schema) that the user edits, for example from [`track.sequence.controls.schema`](/docs/sdk/create-editor-controller#sequencecontrols).
+
+The variants of an [`enum`](/docs/interactivity-schema#enum) field can contain different fields with the same key. Pass the one of the active variant.
+
+### key
+
+The key of the field in the schema, in dot notation. For example `style.opacity`.
+
+### propStatus
+
+The `'static'` status of the prop, as returned by [`getEditorPropStatuses()`](/docs/sdk/get-editor-prop-statuses).
+
+### value
+
+The new value. Pass `undefined` if the prop should be removed, for example because the user emptied the field.
+
+The function does not check the value. The application limits it to the `min` and `max` of the field.
+
+## Return value
+
+An `EditorPropEdit` object with the following properties. It only contains plain data and can be sent to another window with [`postMessage()`](https://developer.mozilla.org/en-US/docs/Web/API/Window/postMessage).
+
+### update
+
+An `EditorPropUpdate` object. Pass it to [`updateNodeProps()`](/docs/codemods/update-node-props) as an item of [`updates`](/docs/codemods/update-node-props#updates).
+
+#### key
+
+The `key` that was passed.
+
+#### value
+
+The value to write. `undefined` removes the prop if `defaultValue` is `null`.
+
+#### defaultValue
+
+The default of the field. If `value` equals it, the prop is removed from the source code. `null` if the field has no default or if the value should stay in the source code.
+
+#### retimeKeyframes
+
+`true` if `key` is `playbackRate`, otherwise `false`. See [`retimeKeyframes`](/docs/codemods/update-node-props#retimekeyframes).
+
+### unchanged
+
+Whether the element already has this value. If `true`, there is nothing to save and a preview of the value can be removed. Arrays are compared by reference.
+
+A text that equals the default is not `unchanged` if the prop is not set, because saving it writes the text into the source code.
+
+If one value is saved for several elements, save the `update` of each element, also if it is `unchanged`. Otherwise an element that has the default written in its source code, such as `volume={1}`, keeps it while the prop is removed from the others.
+
+## Parameters of effects
+
+To edit a parameter of an [effect](/docs/effects), pass the value and the `default` of its field to [`updateEffectProps()`](/docs/codemods/update-effect-props) directly.
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs="" bun="" serverlessFunctions="" clientSideRendering={false} serverSideRendering player studio="" hideServers />
+
+## See also
+
+- [Editing the properties of an element](/docs/sdk/editing-properties)
+- [`getEditorPropReset()`](/docs/sdk/get-editor-prop-reset)
+- [`getEditorPropStatuses()`](/docs/sdk/get-editor-prop-statuses)
+- [`updateNodeProps()`](/docs/codemods/update-node-props)

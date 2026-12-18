@@ -4,6 +4,8 @@ import type {InternalState} from '../internal-state';
 import {createLayer} from '../take-screenshot';
 import {
 	calculateTransforms,
+	hasOwnFractionalScroll,
+	type TextMeasurement,
 	type TransformStyleCache,
 } from './calculate-transforms';
 import {
@@ -41,6 +43,7 @@ import {
 import {hasTranslatedBounds} from './has-translated-bounds';
 import {getInsetPaint} from './inset-paint';
 import {hasPreserve3dParent, preserves3d} from './isolation';
+import {getLinearLayers} from './linear-layers';
 import {
 	drawWebKitOpacityFill,
 	drawOpacityGroup,
@@ -136,17 +139,24 @@ export const getProjectedFill = (
 	if (!/Chrome\/|Chromium\//.test(agent)) return null;
 	const in3DGroup = hasPreserve3dParent(element);
 	if (in3DGroup && !supportsProjectedGroups(agent)) return null;
-	// A face parallel to the viewport can still scale when translated along Z.
-	if (
-		totalMatrix.m14 === 0 &&
-		totalMatrix.m24 === 0 &&
-		(totalMatrix.m44 === 1 || !in3DGroup || hasHardImageEdges())
-	)
-		return null;
+	// Orthographic rotation changes the projected edges even though w stays
+	// constant. Pure depth shears leave the rectangle unchanged.
+	if (totalMatrix.m14 === 0 && totalMatrix.m24 === 0) {
+		if (!in3DGroup || hasHardImageEdges()) return null;
+		const tilted = totalMatrix.m13 !== 0 || totalMatrix.m23 !== 0;
+		const unchanged =
+			totalMatrix.a === 1 &&
+			totalMatrix.d === 1 &&
+			totalMatrix.b === 0 &&
+			totalMatrix.c === 0;
+		if (totalMatrix.m44 === 1 && (!tilted || unchanged)) return null;
+	}
+
 	return {in3DGroup, ...transforms.getProjectedFillGeometry()};
 };
 
 export const processNode = async ({
+	textMeasurement,
 	element,
 	context,
 	draw,
@@ -164,7 +174,11 @@ export const processNode = async ({
 	element: HTMLElement | SVGElement;
 	context: OffscreenCanvasRenderingContext2D;
 	draw: DrawFn;
-	drawContent: DrawFn | null;
+	drawContent:
+		| ((
+				args: Parameters<DrawFn>[0] & {getTextMatrix: () => DOMMatrix | null},
+		  ) => Promise<void>)
+		| null;
 	logLevel: LogLevel;
 	parentRect: DOMRect;
 	internalState: InternalState;
@@ -174,14 +188,25 @@ export const processNode = async ({
 	transformStyleCache: TransformStyleCache;
 	isolatedElements: WeakSet<Element>;
 	splitAcrossPaint: boolean;
+	textMeasurement: TextMeasurement | null;
 }): Promise<ProcessNodeReturnValue> => {
 	const preserve3d = !isolatedElements.has(element) && preserves3d(element);
 	using transforms = calculateTransforms({
+		textMeasurement,
 		element,
 		rootElement,
 		transformStyleCache,
 		isolated: isolatedElements.has(element),
 	});
+
+	if (
+		textMeasurement &&
+		internalState.textAncestorY &&
+		transforms.canSnapText(null)
+	) {
+		textMeasurement.layerTop =
+			(textMeasurement.layerTop ?? 0) + internalState.textAncestorY;
+	}
 
 	const {opacity, computedStyle, totalMatrix, dimensions, precompositing} =
 		transforms;
@@ -216,8 +241,15 @@ export const processNode = async ({
 		return {type: 'continue', cleanupAfterChildren: null};
 	}
 
+	const hidden = internalState.visibility.has(element)
+		? internalState.visibility.get(element) !== 'visible'
+		: isHiddenInComposition(element, rootElement, computedStyle);
+	// Non-empty boxes need a separate content pass. Measurement spans draw
+	// their glyphs in the box pass itself, which the shadow image replaces.
 	const shadowBox =
 		computedStyle.boxShadow !== 'none' &&
+		(!element.hasChildNodes() ||
+			(drawContent !== null && !precompositing.needsPrecompositing)) &&
 		scale === 1 &&
 		totalMatrix.a === 1 &&
 		totalMatrix.d === 1 &&
@@ -230,6 +262,13 @@ export const processNode = async ({
 		!precompositing.needsBlendMode
 			? await prepareShadowBox({
 					ctx: context,
+					visibility:
+						!hidden &&
+						!splitAcrossPaint &&
+						totalMatrix.is2D &&
+						element.hasChildNodes()
+							? internalState.visibility
+							: null,
 					element,
 					style: computedStyle,
 					dimensions,
@@ -239,6 +278,11 @@ export const processNode = async ({
 					opacity: element === rootElement ? 1 : opacity,
 				})
 			: null;
+	if (shadowBox?.includesChild) {
+		shadowBox.draw();
+		return {type: 'captured-subtree'};
+	}
+
 	if (shadowBox) {
 		// The isolated image already includes group opacity.
 		precompositing.needsPrecompositing = false;
@@ -251,9 +295,6 @@ export const processNode = async ({
 		dimensions.height,
 	);
 
-	const hidden = internalState.visibility.has(element)
-		? internalState.visibility.get(element) !== 'visible'
-		: isHiddenInComposition(element, rootElement, computedStyle);
 	const plainOpacity =
 		opacity < 1 &&
 		!precompositing.needsMaskImage &&
@@ -500,19 +541,26 @@ export const processNode = async ({
 		)
 			return {type: 'skip-children'};
 
+		const filter = precompositing.needsFilterPrecompositing;
+		const filteredGradients =
+			filter &&
+			!filter.includes('url(') &&
+			getLinearLayers(computedStyle) !== null;
 		const fullLayer = getPrecomposedLayerGeometry({
 			dimensions,
 			precomposeRect,
 			totalMatrix,
 			parentRect,
 			scale,
+			preserveGradientDensity: Boolean(filteredGradients),
 			is3DPrecomposition,
 		});
 
+		// A distant child can make a stacked gradient group exceed the
+		// browser's canvas limit. SVG filter graphs need their full input.
 		const clipToParent =
-			opacity < 1 &&
+			(filter ? filteredGradients : opacity < 1) &&
 			!is3DPrecomposition &&
-			!precompositing.needsFilterPrecompositing &&
 			!precompositing.needsMaskImage &&
 			!precompositing.needsSvgClip &&
 			(visibleRect.left < parentRect.left ||
@@ -522,6 +570,7 @@ export const processNode = async ({
 		const layer = clipToParent
 			? getVisibleLayerGeometry({
 					layer: fullLayer,
+					filter,
 					totalMatrix,
 					// The last device pixel can extend past the CSS cutout at a fractional scale.
 					parentRect: new DOMRect(
@@ -540,12 +589,24 @@ export const processNode = async ({
 			pixelHeight: layerPixelHeight,
 		} = layer;
 
+		const inheritedY = transforms.getTextAncestorY();
+		// The layer walk stops at this element, so preserve exclusions from
+		// scrollers and transforms outside it just as for a text mask.
+		const disableTextSnap =
+			internalState.disableTextSnap || !transforms.canSnapText(scale > 1);
 		const tempContext = await createLayer({
 			transparent: true,
 			cutout: layerRect,
 			element,
 			logLevel,
-			internalState,
+			internalState:
+				inheritedY || (disableTextSnap && !internalState.disableTextSnap)
+					? {
+							...internalState,
+							disableTextSnap,
+							textAncestorY: internalState.textAncestorY + inheritedY,
+						}
+					: internalState,
 			scale: layerScale,
 			onlyBackgroundClipText: false,
 			waitForPageResponsiveness,
@@ -605,6 +666,7 @@ export const processNode = async ({
 			tempContext.globalAlpha = 1;
 			tempContext.globalCompositeOperation = 'copy';
 			applyFilterToDrawOperation({
+				computedStyle,
 				context: tempContext,
 				filter: scaleFilterLengths(
 					precompositing.needsFilterPrecompositing,
@@ -688,12 +750,17 @@ export const processNode = async ({
 				// Direct text needs the same group rounding as text inside a span.
 				(element.childElementCount > 0 || element.textContent?.trim()) &&
 				/Chrome\/|Chromium\//.test(userAgent) &&
-				scale === 1 &&
-				destinationRect.width === drawable.width &&
-				destinationRect.height === drawable.height &&
+				(scale === 1 ||
+					(scale > 1 &&
+						(computedStyle.backgroundClip.includes('text') ||
+							inheritedY !== 0 ||
+							element.childElementCount === 0) &&
+						totalMatrix.isIdentity)) &&
+				destinationRect.width * scale === drawable.width &&
+				destinationRect.height * scale === drawable.height &&
 				layerPixelWidth === drawable.width &&
 				layerPixelHeight === drawable.height &&
-				drawOpacityGroup(context, drawable, left, top)
+				drawOpacityGroup(context, drawable, {left, top, scale})
 			)
 				return;
 			if (
@@ -782,7 +849,7 @@ export const processNode = async ({
 		!transforms.hasCssTransform &&
 		scale === 1 &&
 		![rect.x, rect.y, rect.width, rect.height].every(Number.isInteger) &&
-		!hasTranslatedBounds(element)
+		!hasTranslatedBounds(element, null)
 	) {
 		rect.width = Math.round(rect.right) - Math.round(rect.left);
 		rect.height = Math.round(rect.bottom) - Math.round(rect.top);
@@ -794,18 +861,34 @@ export const processNode = async ({
 		? {[Symbol.dispose]: setOpacity({ctx: context, opacity})}
 		: null;
 	const {cleanupAfterChildren} = await drawElement({
-		shadowBox,
+		shadowBox: shadowBox?.draw ?? null,
 		rect,
 		computedStyle,
 		context,
 		draw,
-		drawContent,
+		drawContent: drawContent
+			? (args) =>
+					drawContent({...args, getTextMatrix: transforms.getTextMatrix})
+			: null,
 		totalMatrix,
 		hasCssTransform: transforms.hasCssTransform,
+		snapGradientBox: (box) => transforms.snapGradientBox(box, parentRect),
 		parentRect,
 		logLevel,
 		element,
-		internalState,
+		// A background text mask starts a nested transform walk at this
+		// element. Its own scroll moves the glyphs as well as ancestor scroll.
+		internalState: computedStyle.backgroundClip.includes('text')
+			? {
+					...internalState,
+					disableTextSnap:
+						internalState.disableTextSnap ||
+						hasOwnFractionalScroll(element) ||
+						!transforms.canSnapText(scale > 1),
+					textAncestorY:
+						internalState.textAncestorY + transforms.getTextAncestorY(),
+				}
+			: internalState,
 		scale,
 		hidden,
 	});
