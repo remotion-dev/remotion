@@ -99,6 +99,7 @@ import {filterContainingBlockReference} from './fixtures/filter-containing-block
 import {filterImage} from './fixtures/filter-image';
 import {flexContainer} from './fixtures/flex-container';
 import {flexPositionedScaled} from './fixtures/flex-positioned-scaled';
+import {generatedBoxes} from './fixtures/generated-boxes';
 import {gradientOrigin} from './fixtures/gradient-origin';
 import {gradientTransparentKeyword} from './fixtures/gradient-transparent-keyword';
 import {
@@ -658,6 +659,7 @@ export const Root: React.FC = () => {
 				<Composition {...maskImageUrlCalcPosition} />
 				<Composition {...backfaceVisibilityMask} />
 				<Composition {...linearGradient} />
+				<Composition {...generatedBoxes} />
 				<Composition {...gradientTransparentKeyword} />
 				<Composition {...issue9736BackgroundPosition} />
 			</Folder>
