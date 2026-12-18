@@ -1,0 +1,65 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-are-timeline-keyframe-easings-equal.png
+title: areTimelineKeyframeEasingsEqual()
+crumb: '@remotion/sdk'
+---
+
+# areTimelineKeyframeEasingsEqual()
+
+Returns whether two easings between keyframes are the same, value by value. Use it to highlight the selected preset, or to skip writing an easing that did not change.
+
+:::warning
+
+_Experimental API_: This package is not stable. Its public API may change without a major version bump.
+
+:::
+
+```tsx twoslash title="PresetButtons.tsx"
+// @moduleResolution: bundler
+import {
+  areTimelineKeyframeEasingsEqual,
+  editorKeyframeEasingPresets,
+  type EditorKeyframeEasing,
+} from '@remotion/sdk';
+declare const easing: EditorKeyframeEasing;
+declare const apply: (easing: EditorKeyframeEasing) => void;
+// ---cut---
+export const PresetButtons = () => {
+  return (
+    <>
+      {editorKeyframeEasingPresets.map((preset) => (
+        <button
+          key={preset.id}
+          aria-pressed={areTimelineKeyframeEasingsEqual(easing, preset.easing)}
+          onClick={() => apply(preset.easing)}
+        >
+          {preset.label}
+        </button>
+      ))}
+    </>
+  );
+};
+```
+
+## Parameters
+
+### first
+
+An `EditorKeyframeEasing`.
+
+### second
+
+An `EditorKeyframeEasing`.
+
+## Return value
+
+`true` if both have the same `type` and the same values. Two springs are only equal if `allowTail` and `durationRestThreshold` are equal too: `null` and a value are different.
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs="" bun="" serverlessFunctions="" clientSideRendering={false} serverSideRendering player studio="" hideServers />
+
+## See also
+
+- [`getEditorKeyframeEasingChange()`](/docs/sdk/get-editor-keyframe-easing-change#presets)
+- [`getTimelineKeyframeEasingToWrite()`](/docs/sdk/get-timeline-keyframe-easing-to-write)

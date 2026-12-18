@@ -1,0 +1,78 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-timeline-keyframe-easing-limits.png
+title: timelineKeyframeEasingLimits
+crumb: '@remotion/sdk'
+---
+
+# timelineKeyframeEasingLimits
+
+The values that the [Remotion Studio](/docs/studio) allows for a bezier or a spring easing between two keyframes. Use them for the `min`, `max` and `step` of the number fields of an easing editor.
+
+:::warning
+
+_Experimental API_: This package is not stable. Its public API may change without a major version bump.
+
+:::
+
+```tsx twoslash title="DampingField.tsx"
+// @moduleResolution: bundler
+import {timelineKeyframeEasingLimits} from '@remotion/sdk';
+declare const damping: number;
+declare const onChange: (value: number) => void;
+// ---cut---
+const {min, max, step} = timelineKeyframeEasingLimits.spring.damping;
+
+export const DampingField = () => {
+  return (
+    <input
+      type="number"
+      min={min}
+      max={max}
+      step={step}
+      value={damping}
+      onChange={(e) => onChange(Number(e.target.value))}
+    />
+  );
+};
+```
+
+[`getTimelineKeyframeEasingFields()`](/docs/sdk/get-timeline-keyframe-easing-fields) and [`getTimelineKeyframeEasingToWrite()`](/docs/sdk/get-timeline-keyframe-easing-to-write) clamp values to these limits and round them to `decimalPlaces`. Easings that are written in the code can be outside of them, see [#14291](https://github.com/remotion-dev/remotion/issues/14291).
+
+## Value
+
+### bezier
+
+The limits of the two control points of [`Easing.bezier()`](/docs/easing).
+
+#### x
+
+`{min: 0, max: 1}`: the time axis.
+
+#### y
+
+`{min: -2, max: 3}`: the value axis. Values outside of 0 to 1 overshoot.
+
+#### decimalPlaces
+
+`4`
+
+### spring
+
+The limits of the options of [`Easing.spring()`](/docs/easing). Each of `damping`, `mass`, `stiffness` and `durationRestThreshold` has a `min`, a `max`, a `step`, the number of `decimalPlaces` and a `default`.
+
+| Option | `min` | `max` | `step` | `decimalPlaces` | `default` |
+| --- | --- | --- | --- | --- | --- |
+| `damping` | 1 | 200 | 1 | 0 | 10 |
+| `mass` | 0.1 | 20 | 0.1 | 2 | 1 |
+| `stiffness` | 1 | 1000 | 1 | 0 | 100 |
+| `durationRestThreshold` | 0.001 | 0.5 | 0.001 | 3 | 0.02 |
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs="" bun="" serverlessFunctions="" clientSideRendering={false} serverSideRendering player studio="" hideServers />
+
+## See also
+
+- [`getTimelineKeyframeEasingFields()`](/docs/sdk/get-timeline-keyframe-easing-fields)
+- [`getTimelineKeyframeEasingToWrite()`](/docs/sdk/get-timeline-keyframe-easing-to-write)
+- [`Easing`](/docs/easing)

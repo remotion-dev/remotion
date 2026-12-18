@@ -1,0 +1,97 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-get-timeline-keyframe-easing.png
+title: getTimelineKeyframeEasing()
+crumb: '@remotion/sdk'
+---
+
+# getTimelineKeyframeEasing()
+
+Returns the easing of the segment between two adjacent keyframes of a prop, or why it cannot be edited. Use it to show a selected easing in an inspector.
+
+:::warning
+
+_Experimental API_: This package is not stable. Its public API may change without a major version bump.
+
+:::
+
+```tsx twoslash title="EasingTitle.tsx"
+// @moduleResolution: bundler
+import {
+  getTimelineKeyframeEasing,
+  type TimelineKeyframeEasingReason,
+} from '@remotion/sdk';
+import type {CanUpdateSequencePropStatus, InteractivitySchema} from 'remotion';
+declare const schema: InteractivitySchema;
+declare const propStatus: CanUpdateSequencePropStatus;
+declare const segmentIndex: number;
+// ---cut---
+const reasons: Record<TimelineKeyframeEasingReason, string> = {
+  'not-keyframed': 'The prop has no keyframes.',
+  'easing-not-editable': 'This prop holds its value until the next keyframe.',
+  'segment-not-found': 'The selected easing is no longer in the source.',
+};
+
+export const EasingTitle = () => {
+  const result = getTimelineKeyframeEasing({
+    schema,
+    key: 'style.opacity',
+    propStatus,
+    segmentIndex,
+  });
+  if (!result.canEdit) {
+    return <p>{reasons[result.reason]}</p>;
+  }
+
+  return <p>Easing: {result.easing.type}</p>;
+};
+```
+
+## Parameters
+
+An object with the following properties:
+
+### schema
+
+The interactivity schema of the element, from [`track.sequence.controls`](/docs/sdk/create-editor-controller#sequencecontrols), or of the effect.
+
+### key
+
+The schema key of the prop in dot notation, for example `'style.opacity'`.
+
+### propStatus
+
+How the prop is written in the source, as returned by [`getEditorPropStatuses()`](/docs/sdk/get-editor-prop-statuses). `null` if the prop has no status.
+
+### segmentIndex
+
+The segment, as reported by [`getEditorKeyframeEasingSegments()`](/docs/sdk/get-editor-keyframe-easing-segments) or stored in an `easing` selection item.
+
+## Return value
+
+A `TimelineKeyframeEasingResult`.
+
+### canEdit
+
+`true` if the segment exists and its easing can be edited.
+
+### easing
+
+If `canEdit` is `true`: the `EditorKeyframeEasing` of the segment. Linear if the source sets none.
+
+### reason
+
+If `canEdit` is `false`: a `TimelineKeyframeEasingReason`. The application writes the text.
+
+- `'not-keyframed'`: the prop has no keyframes in the source.
+- `'easing-not-editable'`: the field holds its value until the next keyframe (booleans, enums, integers), or the interpolation does not accept an easing.
+- `'segment-not-found'`: the prop has no segment with this index. A selection that was made before a keyframe was removed in the code can point to a segment that is gone.
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs="" bun="" serverlessFunctions="" clientSideRendering={false} serverSideRendering player studio="" hideServers />
+
+## See also
+
+- [`getEditorKeyframeEasingChange()`](/docs/sdk/get-editor-keyframe-easing-change)
+- [`getEditorKeyframeEasingSegments()`](/docs/sdk/get-editor-keyframe-easing-segments)
+- [`getTimelineKeyframeEasingFields()`](/docs/sdk/get-timeline-keyframe-easing-fields)

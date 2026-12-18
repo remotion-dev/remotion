@@ -285,7 +285,7 @@ A prop that loses all of its keyframes keeps the value that it has at the playhe
 
 [`getEditorKeyframeEasingSegments()`](/docs/sdk/get-editor-keyframe-easing-segments) returns the segments between adjacent keyframes, with `fromFrame` and `toFrame` in composition frames and the current `easing`. Draw them between the keyframes to make them selectable. Pass a pressed line as an item with `type: 'easing'` to [`startTimelineKeyframeDrag()`](/docs/sdk/start-timeline-keyframe-drag#what-a-press-does), which selects it and moves its two keyframes.
 
-[`getEditorKeyframeEasingChange()`](/docs/sdk/get-editor-keyframe-easing-change) returns the change for a new easing:
+[`getEditorKeyframeEasingChange()`](/docs/sdk/get-editor-keyframe-easing-change) returns the change for a new easing, or the reason why the segment cannot be edited:
 
 ```ts twoslash title="apply-easing.ts"
 // @moduleResolution: bundler
@@ -306,10 +306,12 @@ import type {KeyframedProp} from './get-keyframed-props';
 
 export const applyEasing = async (prop: KeyframedProp, segmentIndex: number, easing: EditorKeyframeEasing) => {
   const {nodePathInfo, effectIndex, schema, key, propStatus} = prop;
-  const change = getEditorKeyframeEasingChange({nodePathInfo, effectIndex, schema, key, propStatus, segmentIndex, easing});
-  if (!change) {
+  const result = getEditorKeyframeEasingChange({nodePathInfo, effectIndex, schema, key, propStatus, segmentIndex, easing});
+  if (!result.canEdit) {
     return;
   }
+
+  const {change} = result;
 
   const value = getEditorKeyframeChangeOptimisticValue({propStatus, change});
   if (value) {

@@ -49,11 +49,11 @@ A `EditorKeyframeSettings` object with the following properties.
 
 ### clamping
 
-The `extrapolateLeft` and `extrapolateRight` options as `{left, right}`: how the value behaves before the first and after the last keyframe. `null` when the interpolation function has no extrapolation options, as `interpolateColors()` does not.
+The [`extrapolateLeft` and `extrapolateRight`](/docs/interpolate#extrapolateleft) options as `{left, right}`: how the value continues outside of the keyframes, as described by [`interpolate()`](/docs/interpolate) and, for springs, by [`Easing.spring({allowTail})`](/docs/easing#allowtail). `null` when the interpolation function has no extrapolation options, as `interpolateColors()` does not.
 
 ### extrapolateTypes
 
-The `ExtrapolateType` values the prop accepts: `'extend'`, `'clamp'`, `'identity'` and `'wrap'` for `interpolate()`, without `'identity'` for `interpolatePaths()`. Empty when `clamping` is `null`.
+The `ExtrapolateType` values the prop accepts: `'extend'`, `'clamp'`, `'identity'` and `'wrap'` for `interpolate()`, without `'identity'` for `interpolatePaths()`. Empty when `clamping` is `null`. What each of them does is described in [`interpolate()`](/docs/interpolate#extrapolateleft).
 
 ### posterize
 

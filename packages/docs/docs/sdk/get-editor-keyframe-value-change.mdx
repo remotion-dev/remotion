@@ -6,7 +6,7 @@ crumb: '@remotion/sdk'
 
 # getEditorKeyframeValueChange()
 
-Returns the change that replaces the value of an existing keyframe. Use it to edit a selected keyframe without moving the playhead or adding a keyframe at the playhead.
+Returns the change that sets the value of a keyframed prop at a frame: it replaces the keyframe at that frame, or adds one if there is none. Use it for a value field that edits the value at the playhead or at a selected keyframe.
 
 :::warning
 
@@ -18,6 +18,7 @@ _Experimental API_: This package is not stable. Its public API may change withou
 // @moduleResolution: bundler
 import {
   getEditorKeyframeChangeOptimisticValue,
+  getEditorKeyframeSourceFrame,
   getEditorKeyframeValueChange,
   type EditorController,
   type EditorKeyframe,
@@ -43,11 +44,14 @@ export const setKeyframeOpacity = async (value: number) => {
   const change = getEditorKeyframeValueChange({
     nodePathInfo,
     effectIndex: null,
-    track,
     schema,
     key: 'style.opacity',
     propStatus,
-    frame: selectedKeyframe.frame,
+    sourceFrame: getEditorKeyframeSourceFrame({
+      track,
+      propStatus,
+      frame: selectedKeyframe.frame,
+    }),
     value,
   });
   if (change === null) {
@@ -96,13 +100,9 @@ The `SequenceNodePathInfo` of the sequence, from a track or a selection item. It
 
 The position of the [effect](/docs/effects) in the `effects` array of the element if the prop is a parameter of an effect. `null` for a prop of the element. It is passed through to the returned change.
 
-### track
-
-The `EditorLayer` of the sequence from [`controller.layers`](/docs/sdk/create-editor-controller#layers). For [`playbackRate` keyframes](/docs/speed-ramps#edit-in-the-studio), pass the full layer to map the selected keyframe back to the frame the callback receives. Editing one occurrence updates every loop that uses that keyframe.
-
 ### schema
 
-The interactivity schema of the element, from [`track.sequence.controls`](/docs/sdk/create-editor-controller#sequencecontrols), or of the effect. The field must support keyframes.
+The interactivity schema of the element, from [`track.sequence.controls`](/docs/sdk/create-editor-controller#sequencecontrols), or of the effect.
 
 ### key
 
@@ -112,19 +112,17 @@ The schema key of the prop in dot notation, for example `'style.opacity'`.
 
 How the prop is written in the source, as returned by [`getEditorPropStatuses()`](/docs/sdk/get-editor-prop-statuses). `null` or a status other than `'keyframed'` returns `null`.
 
-### frame
+### sourceFrame
 
-The composition frame of the keyframe to change, from [`getEditorKeyframes()`](/docs/sdk/get-editor-keyframes). Pass this frame without rounding: nested timing and playback rates can place keyframes at fractional composition frames.
+The frame in the clock of the interpolation. Convert a composition frame, such as the playhead or the frame of a keyframe from [`getEditorKeyframes()`](/docs/sdk/get-editor-keyframes), with [`getEditorKeyframeSourceFrame()`](/docs/sdk/get-editor-keyframe-source-frame). For [`playbackRate` keyframes](/docs/speed-ramps#edit-in-the-studio), pass the full layer as its `track` to map the keyframe back to the frame the callback receives. Editing one occurrence updates every loop that uses that keyframe.
 
 ### value
 
-The replacement value. Font-weight fields normalize `'normal'` to `400`, `'bold'` to `700`, and numeric strings to numbers. Relative font weights such as `'bolder'` and `'lighter'` are not supported. Other values are passed through.
+The new value. It is written as it is: a font weight of `'bold'` stays `'bold'`. Check that the value can be interpolated with the other keyframes before writing it, for example by interpolating the status of [`getEditorKeyframeChangeOptimisticValue()`](/docs/sdk/get-editor-keyframe-change-optimistic-value).
 
 ## Return value
 
-A `EditorKeyframeChange` whose `operation` is `{type: 'add', frame, value}`. The operation replaces the existing keyframe at its exact source frame and preserves the other keyframes and interpolation settings.
-
-Returns `null` when the prop cannot be keyframed, no keyframe exists at the supplied frame, or the replacement is `null`, `undefined`, or unsupported. Values for [`interpolate()`](/docs/interpolate) and [`interpolateColors()`](/docs/interpolate-colors) are checked for compatibility with the interpolation. Values for [`interpolatePaths()`](/docs/paths/interpolate-paths) must be strings; SVG path data is not validated.
+An `EditorKeyframeChange` whose `operation` is `{type: 'add', frame, value}`, or `null` if the prop is not keyframed. If a keyframe exists at `frame`, the operation replaces its value. Otherwise it adds a keyframe, and the new segment gets the easing of the segment that it splits. The other keyframes and the interpolation settings are kept.
 
 Pass the change to [`getEditorKeyframeChangeOptimisticValue()`](/docs/sdk/get-editor-keyframe-change-optimistic-value) for an immediate preview, and persist it with [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes), as in the example above. For a parameter of an effect, persist it with [`updateEffectKeyframes()`](/docs/codemods/update-effect-keyframes).
 
@@ -135,6 +133,7 @@ Pass the change to [`getEditorKeyframeChangeOptimisticValue()`](/docs/sdk/get-ed
 ## See also
 
 - [`getEditorKeyframes()`](/docs/sdk/get-editor-keyframes)
+- [`getEditorKeyframeSourceFrame()`](/docs/sdk/get-editor-keyframe-source-frame)
 - [`getEditorKeyframeToggle()`](/docs/sdk/get-editor-keyframe-toggle)
 - [`getEditorKeyframeChangeOptimisticValue()`](/docs/sdk/get-editor-keyframe-change-optimistic-value)
 - [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes)

@@ -150,6 +150,30 @@ export const TableOfContents: React.FC = () => {
 					<strong>getEditorKeyframeEasingChange()</strong>
 					<div>Set the easing between two keyframes</div>
 				</TOCItem>
+				<TOCItem link="/docs/sdk/get-timeline-keyframe-easing">
+					<strong>getTimelineKeyframeEasing()</strong>
+					<div>Read the easing of a selected segment</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/get-timeline-keyframe-easing-fields">
+					<strong>getTimelineKeyframeEasingFields()</strong>
+					<div>Split an easing into the values of an editor</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/timeline-keyframe-easing-limits">
+					<strong>timelineKeyframeEasingLimits</strong>
+					<div>The ranges of the bezier and spring fields</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/get-timeline-keyframe-easing-to-write">
+					<strong>getTimelineKeyframeEasingToWrite()</strong>
+					<div>Prepare an edited easing for the source</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/are-timeline-keyframe-easings-equal">
+					<strong>areTimelineKeyframeEasingsEqual()</strong>
+					<div>Compare two easings</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/get-timeline-keyframe-easing-function">
+					<strong>getTimelineKeyframeEasingFunction()</strong>
+					<div>Get the function of an easing to draw its curve</div>
+				</TOCItem>
 				<TOCItem link="/docs/sdk/get-editor-keyframe-settings">
 					<strong>getEditorKeyframeSettings()</strong>
 					<div>Read the extrapolation, output and posterize options</div>

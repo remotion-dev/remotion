@@ -36,7 +36,7 @@ export const EasingPicker = () => {
         <button
           key={preset.id}
           onClick={() => {
-            const change = getEditorKeyframeEasingChange({
+            const result = getEditorKeyframeEasingChange({
               nodePathInfo,
               effectIndex: null,
               schema,
@@ -45,8 +45,8 @@ export const EasingPicker = () => {
               segmentIndex,
               easing: preset.easing,
             });
-            if (change) {
-              persist(change);
+            if (result.canEdit) {
+              persist(result.change);
             }
           }}
         >
@@ -90,11 +90,29 @@ The segment to change, as reported by [`getEditorKeyframeEasingSegments()`](/doc
 
 The new `EditorKeyframeEasing`: `{type: 'linear'}`, `{type: 'step1'}` for a hold until the next keyframe, `{type: 'bezier', x1, y1, x2, y2}` or `{type: 'spring', damping, mass, stiffness, overshootClamping, allowTail, durationRestThreshold}`. They are written as [`Easing.linear`](/docs/easing), `Easing.step1`, `Easing.bezier()` and `Easing.spring()`.
 
+To write an easing as the [Remotion Studio](/docs/studio) does, clamped to its limits and rounded, pass it through [`getTimelineKeyframeEasingToWrite()`](/docs/sdk/get-timeline-keyframe-easing-to-write) first.
+
 ## Return value
 
-A `EditorKeyframeChange` whose `operation` is `{type: 'easing', segmentIndex, easing}`, or `null` when the prop is not keyframed, its easing cannot be edited or the segment does not exist. Persist it with [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes), or with [`updateEffectKeyframes()`](/docs/codemods/update-effect-keyframes) if `effectIndex` is not `null`, like the changes of [`getEditorKeyframeToggle()`](/docs/sdk/get-editor-keyframe-toggle#change).
+An `EditorKeyframeEasingChangeResult`.
+
+### canEdit
+
+`true` if the easing can be set.
+
+### change
+
+If `canEdit` is `true`: an `EditorKeyframeChange` whose `operation` is `{type: 'easing', segmentIndex, easing}`. Persist it with [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes), or with [`updateEffectKeyframes()`](/docs/codemods/update-effect-keyframes) if `effectIndex` is not `null`, like the changes of [`getEditorKeyframeToggle()`](/docs/sdk/get-editor-keyframe-toggle#change).
 
 To show the easing on the canvas before the source is updated, for example while a bezier handle is being dragged, pass the change to [`getEditorKeyframeChangeOptimisticValue()`](/docs/sdk/get-editor-keyframe-change-optimistic-value).
+
+### reason
+
+If `canEdit` is `false`: a `TimelineKeyframeEasingReason`, the same as [`getTimelineKeyframeEasing()`](/docs/sdk/get-timeline-keyframe-easing#reason) returns. The application writes the text.
+
+- `'not-keyframed'`: the prop has no keyframes in the source.
+- `'easing-not-editable'`: the field holds its value until the next keyframe (booleans, enums, integers), or the interpolation does not accept an easing.
+- `'segment-not-found'`: the prop has no segment with this index, for example because a keyframe was removed in the code after the segment was selected. The codemods refuse such a change.
 
 ## Presets
 
@@ -106,7 +124,9 @@ To show the easing on the canvas before the source is updated, for example while
 
 ## See also
 
+- [`getTimelineKeyframeEasing()`](/docs/sdk/get-timeline-keyframe-easing)
 - [`getEditorKeyframeEasingSegments()`](/docs/sdk/get-editor-keyframe-easing-segments)
+- [`getTimelineKeyframeEasingToWrite()`](/docs/sdk/get-timeline-keyframe-easing-to-write)
 - [`getEditorKeyframeChangeOptimisticValue()`](/docs/sdk/get-editor-keyframe-change-optimistic-value)
 - [`getEditorKeyframeSettingsChange()`](/docs/sdk/get-editor-keyframe-settings-change)
 - [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes)
