@@ -35,6 +35,9 @@ const cases = [
 	{...fractional, objectFit: 'contain'},
 	{...fractional, objectFit: 'none'},
 	{...fractional, objectFit: 'scale-down'},
+	{...fractional, transform: 'translateX(1px)'},
+	{...fractional, objectFit: 'contain', transform: 'translateY(-6px)'},
+	{...fractional, objectFit: 'cover', transform: 'translate(-4px, 7px)'},
 ] as const;
 
 export const ImageDownscale = ({

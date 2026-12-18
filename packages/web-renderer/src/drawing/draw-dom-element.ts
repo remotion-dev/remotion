@@ -345,6 +345,15 @@ const drawCanvasAtFractionalEdges = (
 	return true;
 };
 
+// Whole-pixel translations preserve the layout pixel grid used for snapping.
+const preservesPixelGrid = ({a, b, c, d, e, f}: DOMMatrix) =>
+	a === 1 &&
+	b === 0 &&
+	c === 0 &&
+	d === 1 &&
+	Number.isInteger(e) &&
+	Number.isInteger(f);
+
 /**
  * Draw an image or canvas element using the object-fit CSS property.
  */
@@ -397,8 +406,8 @@ const drawReplacedElement = async ({
 		chromiumImage &&
 		dimensions.width < intrinsicSize.width &&
 		dimensions.height < intrinsicSize.height &&
-		contextToDraw.getTransform().isIdentity &&
-		!hasTranslatedBounds(drawable);
+		preservesPixelGrid(contextToDraw.getTransform()) &&
+		!hasTranslatedBounds(drawable, {allowIdentityTransform: true});
 	const result = calculateObjectFit({
 		quantizePosition: snapImage,
 		objectFit,
