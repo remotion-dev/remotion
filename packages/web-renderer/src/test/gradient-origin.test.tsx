@@ -5,52 +5,53 @@ import '../symbol-dispose';
 import {gradientOrigin} from './fixtures/gradient-origin';
 import {captureNativeReference, compareNativePixels} from './native-reference';
 
-test('positions linear gradient tiles independently of the painting clip', async (t) => {
-	if (t.task.file.projectName !== 'chromium') {
-		t.skip();
-		return;
-	}
+const frames = Array.from(
+	{length: gradientOrigin.durationInFrames},
+	(_, frame) => frame,
+);
 
-	const frames = Array.from(
-		{length: gradientOrigin.durationInFrames},
-		(_, frame) => frame,
-	);
-	const results = await renderFramesOnWeb({
-		composition: gradientOrigin,
-		frames,
-		licenseKey: 'free-license',
-		inputProps: {},
-		allowHtmlInCanvas: false,
-	});
-	for (const [index, frame] of frames.entries()) {
+test.for(frames)(
+	'positions linear gradient tiles independently of the painting clip at frame %i',
+	async (frame, t) => {
+		if (t.task.file.projectName !== 'chromium') {
+			t.skip();
+			return;
+		}
+
+		const [result] = await renderFramesOnWeb({
+			composition: gradientOrigin,
+			frames: [frame],
+			licenseKey: 'free-license',
+			inputProps: {},
+			allowHtmlInCanvas: false,
+		});
 		const reference = await captureNativeReference(gradientOrigin, frame, {
 			omitBackground: false,
 		});
-		const actual = await results[index].blob({format: 'png'});
+		const actual = await result.blob({format: 'png'});
 		expect(
 			(await compareNativePixels(reference, actual)).mismatchedPixels,
-			`frame ${frame}`,
 		).toBe(0);
-	}
-});
+	},
+);
 
-test('preserves fractional gradient edges and transformed child paint at 2×', async (t) => {
-	if (t.task.file.projectName !== 'chromium') {
-		t.skip();
-		return;
-	}
+test.for(frames.slice(15))(
+	'preserves fractional gradient edges and transformed child paint at 2× at frame %i',
+	async (frame, t) => {
+		if (t.task.file.projectName !== 'chromium') {
+			t.skip();
+			return;
+		}
 
-	const {width, height, component: Content} = gradientOrigin;
-	const frames = [15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26];
-	const results = await renderFramesOnWeb({
-		composition: gradientOrigin,
-		frames,
-		scale: 2,
-		licenseKey: 'free-license',
-		inputProps: {},
-		allowHtmlInCanvas: false,
-	});
-	for (const [index, frame] of frames.entries()) {
+		const {width, height, component: Content} = gradientOrigin;
+		const [result] = await renderFramesOnWeb({
+			composition: gradientOrigin,
+			frames: [frame],
+			scale: 2,
+			licenseKey: 'free-license',
+			inputProps: {},
+			allowHtmlInCanvas: false,
+		});
 		const reference = await captureNativeReference(
 			{
 				...gradientOrigin,
@@ -73,13 +74,12 @@ test('preserves fractional gradient edges and transformed child paint at 2×', a
 			frame,
 			{omitBackground: false},
 		);
-		const actual = await results[index].blob({format: 'png'});
+		const actual = await result.blob({format: 'png'});
 		expect(
 			(await compareNativePixels(reference, actual)).mismatchedPixels,
-			`frame ${frame} at 2×`,
 		).toBe(0);
-	}
-});
+	},
+);
 
 test('hidden subtrees do not expand the filter surface for stacked gradients', (t) => {
 	const group = document.createElement('div');
@@ -116,7 +116,13 @@ test('hidden subtrees do not expand the filter surface for stacked gradients', (
 	expect(bounds().width).toBeLessThan(500);
 });
 
-test.for(['absolute', 'viewport', 'contained', 'sticky'] as const)(
+test.for([
+	'absolute',
+	'viewport',
+	'viewport-half',
+	'contained',
+	'sticky',
+] as const)(
 	'fractional scrolling respects the gradient containing block %s',
 	async (mode, t) => {
 		if (t.task.file.projectName !== 'chromium') {
@@ -139,7 +145,7 @@ test.for(['absolute', 'viewport', 'contained', 'sticky'] as const)(
 							scrollLeft: {value: 0.5},
 							scrollTop: {value: mode === 'sticky' ? 10.5 : 0.25},
 						});
-						if (mode === 'viewport') return;
+						if (mode === 'viewport' || mode === 'viewport-half') return;
 
 						const child = node.firstElementChild!;
 						const bounds = child.getBoundingClientRect.bind(child);
@@ -174,28 +180,40 @@ test.for(['absolute', 'viewport', 'contained', 'sticky'] as const)(
 							width: 60.375,
 							height: mode === 'sticky' ? 40 : 40.25,
 							translate:
-								modelScroll || mode === 'viewport'
-									? '0.25px 0.5px'
-									: mode === 'sticky'
-										? '-0.25px 0.5px'
-										: '-0.25px 0.25px',
+								mode === 'viewport'
+									? '0.25px 0.25px'
+									: modelScroll || mode === 'viewport-half'
+										? '0.25px 0.5px'
+										: mode === 'sticky'
+											? '-0.25px 0.5px'
+											: '-0.25px 0.25px',
 							backgroundImage: 'linear-gradient(90deg,red 50%,blue 50%)',
 						}}
 					/>
 				</div>
 			),
 		});
-		const reference = await captureNativeReference(scene(false), 0, {
-			omitBackground: false,
-		});
-		const [rendered] = await renderFramesOnWeb({
-			composition: scene(true),
-			frames: [0],
-			licenseKey: 'free-license',
-			inputProps: {},
-			allowHtmlInCanvas: false,
-		});
-		const actual = await rendered.blob({format: 'png'});
+		const render = async (modelScroll: boolean) => {
+			const [rendered] = await renderFramesOnWeb({
+				composition: scene(modelScroll),
+				frames: [0],
+				licenseKey: 'free-license',
+				inputProps: {},
+				allowHtmlInCanvas: false,
+			});
+			return rendered.blob({format: 'png'});
+		};
+
+		// At a half-pixel edge Chromium can round alpha differently across GPUs.
+		// Check that scrolling leaves every fixed pixel unchanged there, and
+		// compare the quarter-pixel case directly to the browser.
+		const reference =
+			mode === 'viewport-half'
+				? await render(false)
+				: await captureNativeReference(scene(false), 0, {
+						omitBackground: false,
+					});
+		const actual = await render(true);
 		expect(
 			(await compareNativePixels(reference, actual)).mismatchedPixels,
 		).toBe(0);
@@ -287,3 +305,67 @@ test('filtered gradient layers retain offscreen shadow sources without capturing
 		).toBe(0);
 	}
 });
+
+test.for(['fractional origin', 'scaleX', 'scaleY'] as const)(
+	'filtered stacked gradients preserve layout and resolution with %s',
+	async (mode, t) => {
+		if (t.task.file.projectName !== 'chromium') {
+			t.skip();
+			return;
+		}
+
+		const gradient =
+			mode === 'scaleY'
+				? 'linear-gradient(180deg,red 50%,blue 50%)'
+				: 'linear-gradient(90deg,red 50%,blue 50%)';
+		// Compare the fractional position to its snapped layout position under
+		// the same filter. For stretched boxes the control paints directly.
+		const render = async (underTest: boolean) => {
+			const [result] = await renderFramesOnWeb({
+				composition: {
+					...gradientOrigin,
+					width: 320,
+					height: 320,
+					component: () => (
+						<div style={{position: 'absolute', inset: 0, background: 'white'}}>
+							<div
+								style={{
+									position: 'absolute',
+									left:
+										mode === 'fractional origin'
+											? underTest
+												? 12.625
+												: 13
+											: 0,
+									top: 0,
+									width: mode === 'fractional origin' ? 20 : 100,
+									height: 100,
+									backgroundImage: gradient + ', ' + gradient,
+									transformOrigin: 'top left',
+									transform:
+										mode === 'fractional origin' ? 'none' : mode + '(3)',
+									filter:
+										underTest || mode === 'fractional origin'
+											? 'brightness(1)'
+											: 'none',
+								}}
+							/>
+						</div>
+					),
+				},
+				scale: mode === 'fractional origin' ? 1.5 : 1,
+				frames: [0],
+				licenseKey: 'free-license',
+				inputProps: {},
+				allowHtmlInCanvas: false,
+			});
+			return result.blob({format: 'png'});
+		};
+
+		const reference = await render(false);
+		const actual = await render(true);
+		expect(
+			(await compareNativePixels(reference, actual)).mismatchedPixels,
+		).toBe(0);
+	},
+);

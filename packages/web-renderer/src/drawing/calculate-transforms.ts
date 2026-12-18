@@ -988,9 +988,10 @@ export const calculateTransforms = ({
 		hasCssTransform,
 		// Individual translations are still present in the measured bounds.
 		// Snap only the layout edges and preserve the fractional paint offset.
-		snapGradientBox: (box: DOMRect) => {
-			let x = 0;
-			let y = 0;
+		snapGradientBox: (box: DOMRect, capture: DOMRect) => {
+			// Snap in layout space even when the layer starts between CSS pixels.
+			let x = -capture.left;
+			let y = -capture.top;
 			for (const {
 				translate,
 				boundingClientRect,

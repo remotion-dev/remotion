@@ -525,22 +525,25 @@ export const processNode = async ({
 		)
 			return {type: 'skip-children'};
 
+		const filter = precompositing.needsFilterPrecompositing;
+		const filteredGradients =
+			filter &&
+			!filter.includes('url(') &&
+			getLinearLayers(computedStyle) !== null;
 		const fullLayer = getPrecomposedLayerGeometry({
 			dimensions,
 			precomposeRect,
 			totalMatrix,
 			parentRect,
 			scale,
+			preserveGradientDensity: Boolean(filteredGradients),
 			is3DPrecomposition,
 		});
 
-		const filter = precompositing.needsFilterPrecompositing;
 		// A distant child can make a stacked gradient group exceed the
 		// browser's canvas limit. SVG filter graphs need their full input.
 		const clipToParent =
-			(filter
-				? !filter.includes('url(') && getLinearLayers(computedStyle) !== null
-				: opacity < 1) &&
+			(filter ? filteredGradients : opacity < 1) &&
 			!is3DPrecomposition &&
 			!precompositing.needsMaskImage &&
 			!precompositing.needsSvgClip &&
@@ -836,7 +839,7 @@ export const processNode = async ({
 			: null,
 		totalMatrix,
 		hasCssTransform: transforms.hasCssTransform,
-		snapGradientBox: transforms.snapGradientBox,
+		snapGradientBox: (box) => transforms.snapGradientBox(box, parentRect),
 		parentRect,
 		logLevel,
 		element,

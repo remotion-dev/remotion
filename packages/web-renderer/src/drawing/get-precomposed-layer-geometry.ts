@@ -10,6 +10,7 @@ export const getPrecomposedLayerGeometry = ({
 	parentRect,
 	scale,
 	is3DPrecomposition,
+	preserveGradientDensity = false,
 }: {
 	precomposeRect: DOMRect;
 	dimensions: DOMRect;
@@ -17,6 +18,7 @@ export const getPrecomposedLayerGeometry = ({
 	parentRect: DOMRect;
 	scale: number;
 	is3DPrecomposition: boolean;
+	preserveGradientDensity?: boolean;
 }) => {
 	if (is3DPrecomposition) {
 		// Browsers rasterize a plane at the size it is projected to.
@@ -165,10 +167,24 @@ export const getPrecomposedLayerGeometry = ({
 		!(totalMatrix.a > 0) ||
 		totalMatrix.a !== totalMatrix.d
 	) {
+		// A single canvas scale must cover both axes to keep hard stops sharp.
+		// Bound extra sampling for large groups and extreme transforms.
+		const density =
+			preserveGradientDensity && totalMatrix.b === 0 && totalMatrix.c === 0
+				? Math.max(
+						scale,
+						Math.min(
+							scale *
+								Math.max(Math.abs(totalMatrix.a), Math.abs(totalMatrix.d)),
+							MAX_LAYER_SIZE /
+								Math.max(precomposeRect.width, precomposeRect.height),
+						),
+					)
+				: scale;
 		return {
 			rect: precomposeRect,
 			drawRect: precomposeRect,
-			scale,
+			scale: density,
 			pixelWidth: null,
 			pixelHeight: null,
 		};
