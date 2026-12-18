@@ -286,6 +286,7 @@ export const drawGeneratedBoxes = async ({
 		columnFill: style.columnFill,
 		columnRule: style.columnRule,
 		overflow: style.overflow,
+		scrollbarGutter: style.scrollbarGutter,
 		// An SVG image can paint scrollbar tracks even when the source
 		// uses overlay scrollbars or has explicitly hidden them.
 		scrollbarWidth:
@@ -368,6 +369,9 @@ export const drawGeneratedBoxes = async ({
 				'display',
 				'zoom',
 				'float',
+				'shape-outside',
+				'shape-margin',
+				'shape-image-threshold',
 				'clear',
 				'column-span',
 				'break-before',

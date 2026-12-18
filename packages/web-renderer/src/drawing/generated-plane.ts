@@ -17,7 +17,7 @@ export const generatedPlane = (
 	matrix: DOMMatrix,
 ) => {
 	if (
-		!/Chrome\/|Chromium\//.test(navigator.userAgent) ||
+		!/Chrome\/|Chromium\/|Firefox\//.test(navigator.userAgent) ||
 		host.filter !== 'none' ||
 		host.maskImage !== 'none' ||
 		host.mixBlendMode !== 'normal' ||
@@ -114,12 +114,27 @@ export const generatedPlane = (
 		)
 			return null;
 		const [ox, oy, oz = 0] = box.transformOrigin.split(' ').map(parseFloat);
+		const projected = matrix.translate(
+			tx + (1 - sx) * ox,
+			ty + (1 - sy) * oy,
+			tz + (1 - sz) * oz,
+		);
+		// Firefox can paint a front-facing rectangular plane directly when
+		// every corner has the same positive homogeneous coordinate.
+		const direct = /Firefox\//.test(navigator.userAgent);
+		if (
+			direct &&
+			(radius ||
+				projected.b ||
+				projected.c ||
+				projected.m14 ||
+				projected.m24 ||
+				projected.m44 <= 0)
+		)
+			return null;
 		return {
-			matrix: matrix.translate(
-				tx + (1 - sx) * ox,
-				ty + (1 - sy) * oy,
-				tz + (1 - sz) * oz,
-			),
+			direct,
+			matrix: projected,
 			dimensions: new DOMRect(
 				bounds.x + x,
 				bounds.y + y,

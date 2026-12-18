@@ -538,6 +538,28 @@ export const processNode = async ({
 			context.filter === 'none'
 				? generatedPlane(element, computedStyle, dimensions, totalMatrix)
 				: null;
+		if (candidate?.direct) {
+			const {matrix, dimensions: bounds, color} = candidate;
+			const factor = scale / matrix.m44;
+			context.save();
+			try {
+				context.setTransform(
+					matrix.a * factor,
+					0,
+					0,
+					matrix.d * factor,
+					matrix.e * factor - parentRect.x * scale,
+					matrix.f * factor - parentRect.y * scale,
+				);
+				context.fillStyle = color;
+				context.fillRect(bounds.left, bounds.top, bounds.width, bounds.height);
+			} finally {
+				context.restore();
+			}
+
+			return {type: 'skip-children'};
+		}
+
 		if (
 			candidate &&
 			(candidate.radius || !supportsProjectedGroups(navigator.userAgent)) &&

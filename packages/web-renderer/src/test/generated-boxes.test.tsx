@@ -5,23 +5,22 @@ import '../symbol-dispose';
 import {generatedBoxes} from './fixtures/generated-boxes';
 import {captureNativeReference, compareNativePixels} from './native-reference';
 
-const batchSize = 6;
-for (
-	let start = 0;
-	start < generatedBoxes.durationInFrames;
-	start += batchSize
-) {
-	const frames = Array.from(
-		{length: Math.min(batchSize, generatedBoxes.durationInFrames - start)},
-		(_, i) => start + i,
-	);
+const depthStart = 140;
+for (let next = 0; next < generatedBoxes.durationInFrames; ) {
+	const start = next;
+	const end = start < depthStart ? depthStart : generatedBoxes.durationInFrames;
+	next = Math.min(start + 6, end);
+	const frames = Array.from({length: next - start}, (_, i) => start + i);
 	test(
 		`renders generated boxes in frames ${start}–${frames.at(-1)}`,
 		{timeout: 60_000},
 		async (t) => {
-			// The last two batches also exercise scroll containment, margin
-			// collapse and flex wrapping in Firefox and WebKit.
-			if (start < 126 && t.task.file.projectName !== 'chromium') {
+			// Keep the depth cases separate. Headless WebKit paints the
+			// unprojected 64px sibling even in the native reference.
+			if (
+				(start < 126 && t.task.file.projectName !== 'chromium') ||
+				(start >= depthStart && t.task.file.projectName === 'webkit')
+			) {
 				t.skip();
 				return;
 			}

@@ -3,6 +3,7 @@ import {
 	type TransformStyleCache,
 } from './drawing/calculate-transforms';
 import type {GroupFace} from './drawing/draw-perspective-fill';
+import {generatedPlane} from './drawing/generated-plane';
 import {isColorTransparent} from './drawing/get-background-fill';
 import {supportsProjectedGroups} from './drawing/has-hard-image-edges';
 import {
@@ -330,9 +331,23 @@ export const createPaintOrderTraversal = ({
 				};
 			}
 
+			// The transparent host contributes only its decoration. Sort the
+			// same projected rectangle that processNode will paint.
+			const plane =
+				preserve3d &&
+				element instanceof HTMLDivElement &&
+				transforms.precompositing.needs3DTransformViaWebGL &&
+				transforms.opacity === 1
+					? (generatedPlane(
+							element,
+							style,
+							transforms.dimensions,
+							transforms.totalMatrix,
+						) ?? fill)
+					: fill;
 			const {left, top, right, bottom} =
-				fill?.dimensions ?? transforms.dimensions;
-			const matrix = fill?.matrix ?? transforms.totalMatrix;
+				plane?.dimensions ?? transforms.dimensions;
+			const matrix = plane?.matrix ?? transforms.totalMatrix;
 			projected =
 				transforms.totalMatrix.m14 !== 0 || transforms.totalMatrix.m24 !== 0;
 			const corners = [

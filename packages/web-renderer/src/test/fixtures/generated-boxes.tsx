@@ -1,6 +1,82 @@
 import {AbsoluteFill, useCurrentFrame} from 'remotion';
 const Component = () => {
 	const frame = useCurrentFrame();
+	if (frame >= 140) {
+		return (
+			<AbsoluteFill style={{background: 'white'}}>
+				<style>{`.generated-depth::before{content:"";position:absolute;left:0;top:0;width:40px;height:40px;background:blue;transform:translateZ(${frame === 141 ? -40 : 40}px)}`}</style>
+				<div
+					style={{
+						position: 'relative',
+						width: 200,
+						height: 200,
+						perspective: 100,
+						perspectiveOrigin: '0 0',
+						transformStyle: 'preserve-3d',
+					}}
+				>
+					<div
+						className="generated-depth"
+						style={{
+							position: 'absolute',
+							width: 80,
+							height: 80,
+							transformStyle: 'preserve-3d',
+							transform: 'translateZ(10px)',
+						}}
+					/>
+					<div
+						style={{
+							position: 'absolute',
+							background: 'red',
+							width: 64,
+							height: 64,
+							transform:
+								frame === 142 ? 'translateZ(60px)' : 'translateZ(20px)',
+						}}
+					/>
+				</div>
+			</AbsoluteFill>
+		);
+	}
+
+	if (frame === 139) {
+		return (
+			<AbsoluteFill style={{background: 'white'}}>
+				<style>
+					{
+						'.generated-gutter::before,.generated-gutter::after{content:"";width:40px;height:40px;background:blue}'
+					}
+				</style>
+				<div
+					className="generated-gutter"
+					style={{
+						width: 100,
+						height: 100,
+						display: 'flex',
+						justifyContent: 'space-between',
+						overflow: 'auto',
+						scrollbarGutter: 'stable',
+					}}
+				/>
+			</AbsoluteFill>
+		);
+	}
+
+	if (frame >= 137) {
+		return (
+			<AbsoluteFill style={{background: 'white'}}>
+				<style>{`.generated-shape::before,.generated-shape::after{content:"";width:100px;height:100px}
+.generated-shape::before{float:left;shape-outside:inset(0 80px 0 0);shape-margin:${frame === 138 ? 10 : 0}px;background:red}
+.generated-shape::after{display:inline-block;background:blue}`}</style>
+				<div
+					className="generated-shape"
+					style={{width: 200, height: 100, fontSize: 0, lineHeight: 0}}
+				/>
+			</AbsoluteFill>
+		);
+	}
+
 	if (frame >= 133) {
 		const column = frame === 135;
 		return (
@@ -551,5 +627,5 @@ export const generatedBoxes = {
 	width: 360,
 	height: 240,
 	fps: 30,
-	durationInFrames: 137,
+	durationInFrames: 143,
 } as const;
