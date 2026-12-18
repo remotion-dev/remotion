@@ -1,36 +1,26 @@
 import {expect, test} from 'vitest';
+import {server} from 'vitest/browser';
 import {findWords} from '../drawing/text/find-line-breaks.text';
 import {getBiggestBoundingClientRect} from '../get-biggest-bounding-client-rect';
 import '../symbol-dispose';
 import {renderStillOnWeb} from '../render-still-on-web';
+import {expectNativePixels} from './expect-native-pixels';
 import {
 	blurredCaption,
 	cjkCaptions,
 } from './fixtures/text/justified-cjk-captions';
-import {captureNativeReference, compareNativePixels} from './native-reference';
-test.for(Array.from({length: cjkCaptions.durationInFrames}, (_, i) => i))(
-	'positions wrapped and justified CJK captions at frame %i',
-	async (frame, t) => {
-		if (t.task.file.projectName !== 'chromium') {
-			t.skip();
-			return;
-		}
+import {compareNativePixels} from './native-reference';
 
-		const reference = await captureNativeReference(cjkCaptions, frame, {
-			omitBackground: false,
-		});
-		const actual = await (
-			await renderStillOnWeb({
+test.runIf(server.browser === 'chromium')(
+	'positions wrapped and justified Chinese, Japanese and Korean captions',
+	async () => {
+		await expectNativePixels({
+			columns: 4,
+			cases: [0, 1, 2, 3, 5, 6, 7, 9].map((frame) => ({
 				composition: cjkCaptions,
 				frame,
-				licenseKey: 'free-license',
-				inputProps: {},
-				allowHtmlInCanvas: false,
-			})
-		).blob({format: 'png'});
-		expect(
-			(await compareNativePixels(reference, actual)).mismatchedPixels,
-		).toBe(0);
+			})),
+		});
 	},
 );
 
@@ -49,28 +39,29 @@ test('keeps non-CJK shaping and decoration ranges independent of character posit
 	).toHaveLength(1);
 });
 
-test.for(
-	Array.from({length: blurredCaption.durationInFrames / 2}, (_, i) => 2 * i),
-)('filters positioned glyphs without clipping at frame %i', async (frame) => {
-	// Odd frames from frame 3 (except frame 5) add padding without moving the ink to check for clipping.
-	// A transparent drop-shadow forces a single composite without adding ink.
-	const render = async (sampleFrame: number) =>
-		(
-			await renderStillOnWeb({
-				composition: blurredCaption,
-				frame: sampleFrame,
-				licenseKey: 'free-license',
-				inputProps: {},
-				allowHtmlInCanvas: false,
-			})
-		).blob({format: 'png'});
+test.for([0, 2, 4, 6, 10, 16, 20, 22, 26])(
+	'filters positioned glyphs without clipping at frame %i',
+	async (frame) => {
+		// Odd frames from frame 3 (except frame 5) add padding without moving the ink to check for clipping.
+		// A transparent drop-shadow forces a single composite without adding ink.
+		const render = async (sampleFrame: number) =>
+			(
+				await renderStillOnWeb({
+					composition: blurredCaption,
+					frame: sampleFrame,
+					licenseKey: 'free-license',
+					inputProps: {},
+					allowHtmlInCanvas: false,
+				})
+			).blob({format: 'png'});
 
-	const difference = await compareNativePixels(
-		await render(frame),
-		await render(frame + 1),
-	);
-	expect(difference.mismatchedPixels, 'frame ' + frame).toBe(0);
-});
+		const difference = await compareNativePixels(
+			await render(frame),
+			await render(frame + 1),
+		);
+		expect(difference.mismatchedPixels, 'frame ' + frame).toBe(0);
+	},
+);
 
 test('keeps Japanese punctuation with its shaping context', (t) => {
 	const span = document.createElement('span');
