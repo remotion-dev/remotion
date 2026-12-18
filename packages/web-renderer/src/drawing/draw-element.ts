@@ -255,6 +255,7 @@ export const drawElement = async ({
 			computedStyle,
 			contextToDraw: context,
 			backdrop: null,
+			snapLayoutBox: hasCssTransform ? null : snapGradientBox,
 		});
 	} else if (!hidden && !paintedRoundedFill && !shadowBox) {
 		// Draw box shadow before border radius clip and background
