@@ -7,6 +7,7 @@ import {getBoxBasedOnBackgroundClip} from './get-padding-box';
 import {hasPreserve3dParent} from './isolation';
 import type {Layer} from './linear-layers';
 import {parseUrlFunction} from './mask-image';
+import {isWebKit} from './opacity';
 
 // Snap the edges in output pixels. Drawing a text mask back at a fractional
 // origin resamples the glyphs and shifts the gradient underneath them.
@@ -86,16 +87,16 @@ export const drawBackground = async ({
 		clipText && !hasCssTransform && computedStyle.filter === 'none'
 			? snapTextBox(rect, scale)
 			: rect;
-	// Chromium snaps both edges of the layout box before scaling the gradient.
-	// Use the same box for clipping and sizing to avoid exposing a second tile.
+	// Align the clip and the tile to the same layout edges before scaling.
+	// WebKit also aligns the gradient under rounded, transparent borders.
+	const agent = element.ownerDocument.defaultView?.navigator.userAgent ?? '';
 	const snapGradient =
 		!clipText &&
 		!hasCssTransform &&
 		backgroundImage.startsWith('linear-gradient(') &&
-		computedStyle.borderRadius === '0px' &&
-		/Chrome\/|Chromium\//.test(
-			element.ownerDocument.defaultView?.navigator.userAgent ?? '',
-		);
+		((computedStyle.borderRadius === '0px' &&
+			/Chrome\/|Chromium\//.test(agent)) ||
+			(isWebKit(agent) && computedStyle.filter === 'none'));
 	const paintBox = snapGradient ? snapGradientBox(rect) : backgroundBox;
 	const boundingRect = getBoxBasedOnBackgroundClip(
 		paintBox,

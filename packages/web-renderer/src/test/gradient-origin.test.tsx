@@ -10,10 +10,19 @@ const frames = Array.from(
 	(_, frame) => frame,
 );
 
+// WebKit on macOS 26 dithers repeated gradients differently between
+// CSS and Canvas. Keep the mixed clip screenshots there and also check
+// native pixels for the fractional tile fixture on macOS 27.
+const compareGradient = (project: string | undefined, frame: number) =>
+	project === 'chromium' ||
+	(project === 'webkit' &&
+		frame === 33 &&
+		process.env.REMOTION_TEST_DARWIN_MAJOR === '27');
+
 test.for(frames)(
 	'positions linear gradient tiles independently of the painting clip at frame %i',
 	async (frame, t) => {
-		if (t.task.file.projectName !== 'chromium') {
+		if (!compareGradient(t.task.file.projectName, frame)) {
 			t.skip();
 			return;
 		}
@@ -38,7 +47,7 @@ test.for(frames)(
 test.for(frames.slice(15))(
 	'preserves fractional gradient edges and transformed child paint at 2× at frame %i',
 	async (frame, t) => {
-		if (t.task.file.projectName !== 'chromium') {
+		if (!compareGradient(t.task.file.projectName, frame)) {
 			t.skip();
 			return;
 		}

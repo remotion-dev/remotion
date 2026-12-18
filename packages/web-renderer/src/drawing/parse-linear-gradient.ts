@@ -356,6 +356,7 @@ export const parseLinearGradient = (
 };
 
 export const createCanvasGradient = ({
+	snapTileEndpoints = false,
 	ctx,
 	rect,
 	gradientInfo,
@@ -363,6 +364,7 @@ export const createCanvasGradient = ({
 	offsetTop,
 	cssPixelsPerUnit,
 }: {
+	snapTileEndpoints?: boolean;
 	ctx: OffscreenCanvasRenderingContext2D;
 	rect: DOMRect;
 	gradientInfo: LinearGradientInfo;
@@ -403,10 +405,34 @@ export const createCanvasGradient = ({
 	);
 	const {start, end, toCanvasOffset} = getCanvasGradientRange(stops);
 
-	const x0 = centerX - cos * length;
-	const y0 = centerY - sin * length;
-	const dx = cos * length * 2;
-	const dy = sin * length * 2;
+	let halfX = cos * length;
+	let halfY = sin * length;
+	if (snapTileEndpoints && gradientInfo.angle % 90 !== 0) {
+		// Blink and WebKit intersect the gradient line with the
+		// perpendicular through the end corner in single precision. Projecting
+		// in double precision shifts individual color values on scaled tiles.
+		const angle = ((gradientInfo.angle % 360) + 360) % 360;
+		const slope = Math.fround(
+			Math.tan(Math.fround(((90 - angle) * Math.PI) / 180)),
+		);
+		const perpendicular = Math.fround(-1 / slope);
+		const cornerX = cos < 0 ? -halfWidth : halfWidth;
+		const cornerY = sin < 0 ? halfHeight : -halfHeight;
+		const intercept = Math.fround(
+			cornerY - Math.fround(perpendicular * cornerX),
+		);
+		const x = Math.fround(intercept / Math.fround(slope - perpendicular));
+		const y = Math.fround(Math.fround(perpendicular * x) + intercept);
+		if (Number.isFinite(x) && Number.isFinite(y) && (x !== 0 || y !== 0)) {
+			halfX = x;
+			halfY = -y;
+		}
+	}
+
+	const x0 = centerX - halfX;
+	const y0 = centerY - halfY;
+	const dx = halfX * 2;
+	const dy = halfY * 2;
 
 	const gradient = ctx.createLinearGradient(
 		x0 + dx * start,

@@ -2,6 +2,7 @@ import type {InternalState} from '../internal-state';
 import {getBackgroundImageRect} from './background-image-rect';
 import {getNarrowerRect} from './clamp-rect-to-parent-bounds';
 import {parseUrlFunction} from './mask-image';
+import {isWebKit} from './opacity';
 import {
 	createCanvasGradient,
 	getCanvasGradientRange,
@@ -639,13 +640,14 @@ export const getBackgroundFill = async ({
 					matrix.b === 0 && matrix.c === 0 && matrix.a > 0 && matrix.d > 0;
 				// Chromium caps repeated picture tiles at 2048² pixels before
 				// rounding each dimension up. A single non-repeating fill stays sharp.
+				const chromium = /Chrome\/|Chromium\//.test(navigator.userAgent);
 				const area = rect.width * rect.height * matrix.a * matrix.d;
 				const reduction =
 					aligned &&
 					repeat !== 'no-repeat' &&
 					area > 2048 ** 2 &&
 					(rect.width * matrix.a > extent || rect.height * matrix.d > extent) &&
-					/Chrome\/|Chromium\//.test(navigator.userAgent)
+					chromium
 						? 2048 / Math.sqrt(area)
 						: 1;
 				const x = gradientAxis({
@@ -679,6 +681,7 @@ export const getBackgroundFill = async ({
 						const left = offsetLeft + x.origin - dx;
 						const top = offsetTop + y.origin - dy;
 						ctx.fillStyle = createCanvasGradient({
+							snapTileEndpoints: chromium || isWebKit(navigator.userAgent),
 							ctx,
 							rect,
 							gradientInfo,
