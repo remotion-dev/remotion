@@ -461,11 +461,9 @@ const drawReplacedElement = async ({
 	const content = inset
 		? getContentBox(borderBox, computedStyle, zoom)
 		: borderBox;
-	const isChromium =
-		(inset || drawable instanceof HTMLCanvasElement) &&
-		/Chrome\/|Chromium\//.test(
-			drawable.ownerDocument.defaultView?.navigator.userAgent ?? '',
-		);
+	const userAgent =
+		drawable.ownerDocument.defaultView?.navigator.userAgent ?? '';
+	const isChromium = /Chrome\/|Chromium\//.test(userAgent);
 	const objectFit = parseObjectFit(computedStyle.objectFit);
 
 	const intrinsicSize =
@@ -477,6 +475,14 @@ const drawReplacedElement = async ({
 		objectFit === 'contain' ||
 		objectFit === 'cover' ||
 		objectFit === 'scale-down';
+	// Firefox also aligns fitted canvas edges before cropping at 1:1.
+	// Keep fractional-scale sampling and transformed bounds unchanged.
+	const snapFirefoxCanvas =
+		drawable instanceof HTMLCanvasElement &&
+		needsSnapOrigin &&
+		/Firefox\//.test(userAgent) &&
+		preservesPixelGrid(contextToDraw.getTransform()) &&
+		!hasTranslatedBounds(drawable, null);
 	const chromiumCanvas =
 		drawable instanceof HTMLCanvasElement &&
 		isChromium &&
@@ -501,9 +507,7 @@ const drawReplacedElement = async ({
 		computedStyle.imageRendering === 'auto' &&
 		contextToDraw.imageSmoothingEnabled &&
 		previousQuality === 'low' &&
-		/Chrome\/|Chromium\//.test(
-			drawable.ownerDocument.defaultView?.navigator.userAgent ?? '',
-		);
+		isChromium;
 	const snapImage =
 		chromiumImage &&
 		dimensions.width < intrinsicSize.width &&
@@ -518,7 +522,7 @@ const drawReplacedElement = async ({
 		objectFit,
 		objectPosition: computedStyle.objectPosition,
 		snapOrigin:
-			(chromiumCanvas && needsSnapOrigin) || snapImage
+			(chromiumCanvas && needsSnapOrigin) || snapFirefoxCanvas || snapImage
 				? drawable.getBoundingClientRect()
 				: null,
 		containerSize: {

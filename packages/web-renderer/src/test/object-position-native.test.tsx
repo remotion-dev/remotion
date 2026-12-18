@@ -67,7 +67,13 @@ test('keeps vector SVG painting independent of the raster sampler', async () => 
 
 for (const composition of [objectPositionPadded, portraitCanvasFit]) {
 	test(`fits replaced elements into the content box (${composition.id})`, async (t) => {
-		if (t.task.file.projectName !== 'chromium') {
+		if (
+			t.task.file.projectName !== 'chromium' &&
+			!(
+				composition === portraitCanvasFit &&
+				t.task.file.projectName === 'firefox'
+			)
+		) {
 			t.skip();
 			return;
 		}
@@ -93,7 +99,7 @@ for (const composition of [objectPositionPadded, portraitCanvasFit]) {
 }
 
 test('keeps the canvas crop unchanged when a translucent layer starts between output pixels', async (t) => {
-	// Only Chromium snaps fitted canvases in layout space.
+	// Chromium snaps fitted canvases even at fractional export scales.
 	if (t.task.file.projectName !== 'chromium') {
 		t.skip();
 		return;
