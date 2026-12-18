@@ -984,6 +984,34 @@ const interpolateString = ({
 	});
 };
 
+export const parseAbsoluteFontWeight = (output: unknown): number => {
+	if (typeof output === 'string') {
+		const lowerCaseOutput = output.toLowerCase();
+		if (lowerCaseOutput === 'normal') {
+			return 400;
+		}
+
+		if (lowerCaseOutput === 'bold') {
+			return 700;
+		}
+	}
+
+	const match = typeof output === 'string' ? cssNumberRegex.exec(output) : null;
+	const value =
+		typeof output === 'number'
+			? output
+			: match !== null && match[2] === undefined
+				? Number(match[1])
+				: Number.NaN;
+	if (!Number.isFinite(value) || value < 1 || value > 1000) {
+		throw new TypeError(
+			`Cannot interpolate font weight "${output}". Expected "normal", "bold", or a number between 1 and 1000`,
+		);
+	}
+
+	return value;
+};
+
 const interpolateFontWeight = ({
 	input,
 	inputRange,
@@ -995,34 +1023,7 @@ const interpolateFontWeight = ({
 	outputRange: readonly (number | string)[];
 	options: InterpolateOptions | undefined;
 }): number => {
-	const normalizedOutputRange = outputRange.map((output) => {
-		if (typeof output === 'string') {
-			const lowerCaseOutput = output.toLowerCase();
-			if (lowerCaseOutput === 'normal') {
-				return 400;
-			}
-
-			if (lowerCaseOutput === 'bold') {
-				return 700;
-			}
-		}
-
-		const match =
-			typeof output === 'string' ? cssNumberRegex.exec(output) : null;
-		const value =
-			typeof output === 'number'
-				? output
-				: match !== null && match[2] === undefined
-					? Number(match[1])
-					: Number.NaN;
-		if (!Number.isFinite(value) || value < 1 || value > 1000) {
-			throw new TypeError(
-				`Cannot interpolate font weight "${output}". Expected "normal", "bold", or a number between 1 and 1000`,
-			);
-		}
-
-		return value;
-	});
+	const normalizedOutputRange = outputRange.map(parseAbsoluteFontWeight);
 
 	return interpolateNumber({
 		input,

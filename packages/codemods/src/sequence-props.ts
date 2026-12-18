@@ -369,6 +369,7 @@ const getInterpolationMetadata = (
 	clamping: PropClamping;
 	posterize: PropPosterize;
 	output: PropOutput;
+	outputType: InterpolateOutputType | undefined;
 } | null => {
 	const segments = Math.max(0, keyframeCount - 1);
 	const defaultClamping: PropClamping =
@@ -386,6 +387,7 @@ const getInterpolationMetadata = (
 		clamping: defaultClamping,
 		posterize: undefined,
 		output: undefined,
+		outputType: undefined,
 	};
 
 	const optionsArg = callExpression.arguments[3];
@@ -401,6 +403,7 @@ const getInterpolationMetadata = (
 	let {clamping}: {clamping: PropClamping} = defaults;
 	let posterize: PropPosterize;
 	let {output}: {output: PropOutput} = defaults;
+	let outputType: InterpolateOutputType | undefined;
 
 	for (const property of optionsArg.properties) {
 		if (property.type !== 'ObjectProperty' || property.computed) {
@@ -483,13 +486,15 @@ const getInterpolationMetadata = (
 		}
 
 		if (key === 'outputType') {
+			const parsedOutputType = getInterpolateOutputType(value);
 			if (
 				interpolationFunction !== 'interpolate' ||
-				getInterpolateOutputType(value) === null
+				parsedOutputType === null
 			) {
 				return null;
 			}
 
+			outputType = parsedOutputType;
 			continue;
 		}
 
@@ -501,6 +506,7 @@ const getInterpolationMetadata = (
 		clamping,
 		posterize,
 		output,
+		outputType,
 	};
 };
 
@@ -1169,6 +1175,7 @@ const getInterpolationKeyframes = (
 			clamping: PropClamping;
 			posterize: PropPosterize;
 			output: PropOutput;
+			outputType: InterpolateOutputType | undefined;
 			interpolationFunction: PropInterpolationFunction;
 			keyframeDisplayOffsetAdjustment: SourceNumericValue | null;
 			keyframePlaybackRateAdjustment: SourceNumericValue;
@@ -1328,10 +1335,7 @@ const getInterpolationKeyframes = (
 			callbackParameter === null ? 'expression' : 'frame-callback',
 		interpolationFunction,
 		keyframes,
-		easing: metadata.easing,
-		clamping: metadata.clamping,
-		posterize: metadata.posterize,
-		output: metadata.output,
+		...metadata,
 		keyframePlaybackRateAdjustment: frameDisplayOffset.playbackRateAdjustment,
 		keyframeDisplayOffsetAdjustment: frameDisplayOffset.hasEnclosingElement
 			? frameDisplayOffset.adjustment
@@ -1366,6 +1370,7 @@ export const getComputedStatus = (
 		clamping: interpolation.clamping,
 		posterize: interpolation.posterize,
 		output: interpolation.output,
+		outputType: interpolation.outputType,
 	};
 };
 

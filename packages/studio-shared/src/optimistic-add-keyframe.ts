@@ -11,6 +11,7 @@ import {
 } from './keyframe-easing-presets';
 import {
 	getKeyframeInterpolationFunction,
+	getKeyframeOutputTypeForSchemaField,
 	isSchemaFieldHoldOnly,
 	isSchemaFieldKeyframable,
 } from './keyframe-interpolation-function';
@@ -76,6 +77,10 @@ export const addKeyframeToPropStatus = ({
 	value: unknown;
 	schema: InteractivitySchema | null;
 }): CanUpdateSequencePropStatus => {
+	const outputType = getKeyframeOutputTypeForSchemaField({
+		schema,
+		key: fieldKey,
+	});
 	if (status.status === 'keyframed') {
 		const defaultEasing = isSchemaFieldHoldOnly({
 			schema,
@@ -93,6 +98,7 @@ export const addKeyframeToPropStatus = ({
 
 			return {
 				...status,
+				outputType: outputType ?? status.outputType,
 				keyframes: updatedKeyframes,
 			};
 		}
@@ -120,6 +126,7 @@ export const addKeyframeToPropStatus = ({
 
 		return {
 			...status,
+			outputType: outputType ?? status.outputType,
 			keyframes,
 			easing,
 		};
@@ -153,6 +160,7 @@ export const addKeyframeToPropStatus = ({
 			clamping: {left: 'clamp', right: 'clamp'},
 			posterize: undefined,
 			output: undefined,
+			outputType: outputType ?? undefined,
 		};
 	}
 

@@ -81,6 +81,7 @@ import {
 	UNDEFINED_TOKEN,
 } from './input-props-serialization.js';
 import {sequenceSchema} from './interactivity-schema';
+import {parseAbsoluteFontWeight} from './interpolate';
 import {colorNames, processColor} from './interpolate-colors';
 import {proResProfileOptions} from './prores-profile';
 import {parseScaleValue, serializeScaleValue} from './scale-value';
@@ -116,6 +117,7 @@ export const NoReactInternals = {
 	evaluateSourceNumericValue,
 	evaluateSourcePropStatuses,
 	evaluateSourcePropStatusesWithCallbacks,
+	parseAbsoluteFontWeight,
 	processColor,
 	truthy,
 	validateFps,

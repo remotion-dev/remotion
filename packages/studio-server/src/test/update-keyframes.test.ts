@@ -1373,6 +1373,7 @@ export const Example: React.FC = () => {
 		clamping: {left: 'clamp', right: 'clamp'},
 		posterize: undefined,
 		output: undefined,
+		outputType: 'translate',
 	});
 });
 

@@ -1340,6 +1340,11 @@ const addKeyframe = ({
 		throw new Error(`Cannot add keyframe: "${key}" is not keyframable`);
 	}
 
+	const outputType = getKeyframeOutputTypeForSchemaField({schema, key});
+	if (outputType === 'font-weight') {
+		NoReactInternals.parseAbsoluteFontWeight(value);
+	}
+
 	const existing = getInterpolationExpression(
 		expression,
 		ast,
@@ -1393,7 +1398,7 @@ const addKeyframe = ({
 				: {extraArgs: existing.extraArgs, needsEasingImport: false};
 		const updatedExtraArgs = setOutputTypeInExtraArgs({
 			extraArgs: normalizedEasing.extraArgs,
-			outputType: getKeyframeOutputTypeForSchemaField({schema, key}),
+			outputType,
 		});
 
 		return {
@@ -1455,7 +1460,7 @@ const addKeyframe = ({
 			: [
 					createClampOptionsExpression({
 						defaultOutput: getDefaultKeyframeOutput({schema, key}),
-						outputType: getKeyframeOutputTypeForSchemaField({schema, key}),
+						outputType,
 					}),
 				];
 
