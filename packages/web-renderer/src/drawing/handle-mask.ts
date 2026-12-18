@@ -2,7 +2,12 @@ import {getBiggestBoundingClientRect} from '../get-biggest-bounding-client-rect'
 import type {InternalState} from '../internal-state';
 import {getBackgroundImageRect, splitAtTopLevel} from './background-image-rect';
 import {createCssMask} from './css-mask';
-import type {MaskImageInfo} from './mask-image';
+import {
+	isBoxClippedTiledMask,
+	type MaskImageInfo,
+	needsCssTiling,
+	isSingleAxisRepeat,
+} from './mask-image';
 import {isWebKit} from './opacity';
 import {getRasterImage} from './raster-image-loader';
 import {createSvgClipMask} from './svg-clip-mask';
@@ -44,6 +49,9 @@ const isTiledGradient = (
 };
 
 export const handleMask = async ({
+	solidFill,
+	parentCanvas,
+	parentRect,
 	maskImageInfo,
 	maskRect,
 	precomposeRect,
@@ -51,6 +59,9 @@ export const handleMask = async ({
 	scale,
 	internalState,
 }: {
+	solidFill: string | null;
+	parentCanvas: OffscreenCanvas;
+	parentRect: DOMRect;
 	maskImageInfo: MaskImageInfo;
 	maskRect: DOMRect;
 	precomposeRect: DOMRect;
@@ -59,15 +70,108 @@ export const handleMask = async ({
 	internalState: InternalState;
 }) => {
 	if (maskImageInfo.type === 'layers') {
+		// Keep the hard cutoff on the non-repeating axis of a single-axis mask.
+		// Paint fractional solid edges and their mask together. Otherwise the
+		// mask snaps to whole pixels over an already antialiased fill.
+		const fill =
+			solidFill !== null &&
+			isBoxClippedTiledMask(maskImageInfo) &&
+			(isSingleAxisRepeat(maskImageInfo.style.maskRepeat) ||
+				!Number.isInteger((maskRect.left - precomposeRect.left) * scale) ||
+				!Number.isInteger((maskRect.top - precomposeRect.top) * scale))
+				? solidFill
+				: null;
+		const operation = fill === null ? 'destination-in' : 'copy';
+		// Firefox samples a resized round tile at its position in the parent.
+		// Preserve that origin inside the SVG, then crop on draw. Never inflate
+		// a mask beyond the parent surface for offscreen content.
+		const single =
+			maskImageInfo.layers.length === 1 ? maskImageInfo.layers[0] : null;
+		const align =
+			single?.type === 'url' &&
+			single.usesCustomBox &&
+			single.maskRepeat.includes('round') &&
+			fill === null &&
+			/Firefox\//.test(navigator.userAgent);
+		const x = Math.round((precomposeRect.left - parentRect.left) * scale);
+		const y = Math.round((precomposeRect.top - parentRect.top) * scale);
+		const offsetX =
+			align &&
+			x > 0 &&
+			x + (maskRect.right - precomposeRect.left) * scale <= parentCanvas.width
+				? x
+				: 0;
+		const offsetY =
+			align &&
+			y > 0 &&
+			y + (maskRect.bottom - precomposeRect.top) * scale <= parentCanvas.height
+				? y
+				: 0;
 		const groupImage = await createCssMask({
+			fill,
 			maskImageInfo,
 			maskRect,
-			precomposeRect,
-			width: tempContext.canvas.width,
-			height: tempContext.canvas.height,
+			precomposeRect:
+				offsetX || offsetY
+					? new DOMRect(
+							precomposeRect.x - offsetX / scale,
+							precomposeRect.y - offsetY / scale,
+							precomposeRect.width + offsetX / scale,
+							precomposeRect.height + offsetY / scale,
+						)
+					: precomposeRect,
+			width: offsetX
+				? Math.min(parentCanvas.width, tempContext.canvas.width + offsetX)
+				: tempContext.canvas.width,
+			height: offsetY
+				? Math.min(parentCanvas.height, tempContext.canvas.height + offsetY)
+				: tempContext.canvas.height,
 			scale,
 			internalState,
 		});
+		// WebKit rounds fractional tile samples in the coordinate space of the
+		// drawing surface. Rasterize siblings on the same pixel grid. Only
+		// borrow the surface synchronously after the image has loaded.
+		// Measure the mask at its rounded draw position. A fractional capture
+		// origin can move its last pixel past the parent surface.
+		if (
+			isWebKit(navigator.userAgent) &&
+			isBoxClippedTiledMask(maskImageInfo) &&
+			x + (maskRect.left - precomposeRect.left) * scale >= 0 &&
+			y + (maskRect.top - precomposeRect.top) * scale >= 0 &&
+			x + (maskRect.right - precomposeRect.left) * scale <=
+				parentCanvas.width &&
+			y + (maskRect.bottom - precomposeRect.top) * scale <= parentCanvas.height
+		) {
+			const {width: layerWidth, height: layerHeight} = tempContext.canvas;
+			const surface = internalState.getMaskSurface(
+				parentCanvas.width,
+				parentCanvas.height,
+			);
+			if (surface) {
+				try {
+					surface.imageSmoothingQuality = 'high';
+					surface.drawImage(groupImage, x, y);
+					tempContext.globalCompositeOperation = operation;
+					tempContext.drawImage(
+						surface.canvas,
+						x,
+						y,
+						layerWidth,
+						layerHeight,
+						0,
+						0,
+						layerWidth,
+						layerHeight,
+					);
+				} finally {
+					surface.clearRect(x, y, layerWidth, layerHeight);
+				}
+
+				return;
+			}
+		}
+
 		const singleGradient =
 			maskImageInfo.layers.length === 1 &&
 			maskImageInfo.layers[0]?.type === 'gradient';
@@ -75,10 +179,12 @@ export const handleMask = async ({
 			tempContext.canvas.width,
 			tempContext.canvas.height,
 		).getContext('2d', {
-			// WebKit needs a software surface for scaled image samples.
+			// WebKit needs a software surface for scaled images, but that surface
+			// rounds gradient samples when combining two luminance masks.
 			// Chromium readback rounds gradient samples, inner clip edges, luminance values and fractional gaps.
 			willReadFrequently: isWebKit(navigator.userAgent)
-				? !singleGradient || !isTiledGradient(maskImageInfo, maskRect)
+				? !maskImageInfo.hasLuminanceGradientAndImage &&
+					(!singleGradient || !isTiledGradient(maskImageInfo, maskRect))
 				: !(
 						singleGradient && /Chrome\/|Chromium\//.test(navigator.userAgent)
 					) &&
@@ -86,14 +192,14 @@ export const handleMask = async ({
 					!maskImageInfo.layers.some(
 						(layer) =>
 							layer?.type === 'luminance-url' ||
-							(layer?.type === 'url' && layer.maskRepeat.includes('space')),
+							(layer?.type === 'url' && needsCssTiling(layer.maskRepeat)),
 					),
 		});
 		if (!mask) throw new Error('Could not create mask group context');
 		try {
 			// Rasterize the native mask group before applying it to the content.
-			mask.drawImage(groupImage, 0, 0);
-			tempContext.globalCompositeOperation = 'destination-in';
+			mask.drawImage(groupImage, -offsetX, -offsetY);
+			tempContext.globalCompositeOperation = operation;
 			tempContext.drawImage(mask.canvas, 0, 0);
 		} finally {
 			mask.canvas.width = 0;
@@ -227,6 +333,7 @@ export const handleSvgClip = async ({
 	scale: number;
 }) => {
 	const image = await createSvgClipMask({
+		fill: null,
 		ownerDocument: element.ownerDocument,
 		resource,
 		maskRect,
