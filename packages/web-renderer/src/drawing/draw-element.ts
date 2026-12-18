@@ -276,6 +276,7 @@ export const drawElement = async ({
 	} else if (!hidden && !paintedRoundedFill && !shadowBox) {
 		// Draw box shadow before border radius clip and background
 		drawBorderRadius({
+			element,
 			ctx: context,
 			computedStyle,
 			rect,
@@ -350,6 +351,7 @@ export const drawElement = async ({
 			finishBorderRadius();
 
 			drawBorderRadius({
+				element,
 				ctx: context,
 				computedStyle,
 				rect,

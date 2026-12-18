@@ -577,10 +577,11 @@ export const needsInlineBackground = (svg: SVGSVGElement) =>
 		(child) => getComputedStyle(child).mixBlendMode !== 'normal',
 	);
 
-export const turnSvgIntoDrawable = (
+export const turnSvgWithBackgroundIntoDrawable = (
 	svg: SVGSVGElement,
 	fontSources: Parameters<typeof getEmbeddedFontStyleForSvg>[1],
 	visibility: VisibilitySnapshot | null,
+	embeddedBackground: string | null,
 ) => {
 	const rootStyle = getComputedStyle(svg);
 	const {width, height, opacity} = rootStyle;
@@ -1345,6 +1346,12 @@ export const turnSvgIntoDrawable = (
 				svgForSerialization.style.setProperty(property, value, 'important');
 			}
 
+			if (embeddedBackground !== null)
+				svgForSerialization.style.setProperty(
+					'background-image',
+					embeddedBackground,
+					'important',
+				);
 			if (inlineFilter)
 				svgForSerialization.style.setProperty(
 					'filter',
@@ -1581,3 +1588,9 @@ export const turnSvgIntoDrawable = (
 	});
 	return drawable;
 };
+
+export const turnSvgIntoDrawable = (
+	svg: SVGSVGElement,
+	fontSources: Parameters<typeof getEmbeddedFontStyleForSvg>[1],
+	visibility: VisibilitySnapshot | null,
+) => turnSvgWithBackgroundIntoDrawable(svg, fontSources, visibility, null);

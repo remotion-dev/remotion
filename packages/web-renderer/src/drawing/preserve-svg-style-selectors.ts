@@ -61,8 +61,7 @@ export const preserveSvgAttributeSelectors = ({
 		return;
 	// A synthetic viewport must not count as an authored SVG ancestor.
 	const wrapped = authoredGeometry !== null;
-	const hasViewport =
-		wrapped && svg.parentElement?.localName === 'foreignObject';
+	const hasViewport = wrapped && Boolean(svg.closest('foreignObject'));
 	const viewportSelector = hasViewport ? ':root > foreignObject' : null;
 	const scopeExclusion = viewportSelector
 		? ':root, ' + viewportSelector

@@ -24,7 +24,61 @@ test('aligns HTML and SVG conic stops and inherited foreignObject backgrounds', 
 	});
 });
 
-test('gradient groups preserve selectors, borders, font units, blending and zoom', async () => {
+const svgLayerCases = (url: string) =>
+	['raster', 'zoomed', 'wrapped'].map((id) => ({
+		frame: 0,
+		composition: {
+			...repeatingGradients,
+			id,
+			width: 260,
+			height: 160,
+			component: () => (
+				<AbsoluteFill style={{backgroundColor: 'white'}}>
+					<style>
+						{'.photo{background-image:linear-gradient(transparent,transparent),url("' +
+							url +
+							'")}'}
+					</style>
+					<div
+						style={{
+							position: 'absolute',
+							left: 20,
+							top: 20,
+							zoom: id === 'zoomed' ? 2 : 1,
+						}}
+					>
+						<svg
+							width={100}
+							height={50}
+							className={id === 'raster' ? 'photo' : undefined}
+							style={
+								id === 'raster'
+									? {}
+									: {
+											backgroundImage:
+												'repeating-linear-gradient(90deg,red 0 10px,blue 10px 20px)',
+											filter: 'opacity(0.5)',
+											boxShadow: '14px 10px 0 black',
+										}
+							}
+						>
+							{id === 'wrapped' ? (
+								<style>{'foreignObject rect {fill:lime}'}</style>
+							) : null}
+							<rect
+								width={32}
+								height={24}
+								fill="yellow"
+								style={{mixBlendMode: id === 'raster' ? 'multiply' : 'normal'}}
+							/>
+						</svg>
+					</div>
+				</AbsoluteFill>
+			),
+		},
+	}));
+
+test('gradient groups preserve selectors, borders, font units, raster layers, blending and zoom', async (t) => {
 	const cases = ['selector', 'border', 'font', 'rem'].map((scenario) => {
 		const composition = {
 			...repeatingGradients,
@@ -127,7 +181,25 @@ test('gradient groups preserve selectors, borders, font units, blending and zoom
 		});
 	}
 
-	await expectNativePixels({columns: 2, cases});
+	const canvas = document.createElement('canvas');
+	canvas.width = 8;
+	canvas.height = 8;
+	const ctx = canvas.getContext('2d')!;
+	ctx.fillStyle = 'blue';
+	ctx.fillRect(0, 0, 8, 8);
+	const url = URL.createObjectURL(
+		await new Promise<Blob>((resolve) =>
+			canvas.toBlob((blob) => resolve(blob!)),
+		),
+	);
+	t.onTestFinished(() => URL.revokeObjectURL(url));
+	const image = new Image();
+	image.src = url;
+	await image.decode();
+	await expectNativePixels({
+		columns: 2,
+		cases: [...cases, ...svgLayerCases(url)],
+	});
 });
 
 test('renders repeating gradients and radial origins', async (t) => {

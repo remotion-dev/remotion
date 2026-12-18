@@ -1,4 +1,5 @@
 import type {InternalState} from '../internal-state';
+import {splitAtTopLevel} from './background-image-rect';
 import type {ObjectFitResult} from './calculate-object-fit';
 import {calculateObjectFit, parseObjectFit} from './calculate-object-fit';
 import {drawCroppedImage, fitsCropBudget} from './draw-cropped-image';
@@ -8,10 +9,13 @@ import {parseFilterOutsets} from './filter-outsets';
 import {fitSvgIntoItsContainer} from './fit-svg-into-its-dimensions';
 import {getContentBox} from './get-padding-box';
 import {hasTranslatedBounds} from './has-translated-bounds';
+import {parseUrlFunction} from './mask-image';
+import {getEmbeddedRasterImage} from './raster-image-loader';
 import {
 	inlineGradientFilter,
 	svgFilterMargins,
-	turnSvgIntoDrawable,
+	turnSvgWithBackgroundIntoDrawable,
+	needsInlineBackground,
 } from './turn-svg-into-drawable';
 
 const getReadableImageError = (
@@ -744,7 +748,7 @@ const drawReplacedElement = async ({
 
 export const drawDomElement = (
 	node: HTMLElement | SVGElement,
-	{visibility, imageCropBuffer}: InternalState,
+	{visibility, imageCropBuffer, rasterImageLoaderState}: InternalState,
 ) => {
 	const domDrawFn: DrawFn = async ({
 		snapLayoutBox,
@@ -754,10 +758,41 @@ export const drawDomElement = (
 	}) => {
 		// Handle SVG elements separately - they use "contain" behavior by default
 		if (node instanceof SVGSVGElement) {
-			const drawable = await turnSvgIntoDrawable(node, null, visibility);
+			// SVG image documents cannot load the page's raster URLs. Resolve them
+			// through the same loader as canvas backgrounds before serializing the group.
+			const image = computedStyle.backgroundImage;
+			let embedded: string | null = null;
+			if (
+				image.includes('url(') &&
+				image.includes('gradient(') &&
+				!visibility.paintedSvgBackgrounds.has(node) &&
+				needsInlineBackground(node)
+			) {
+				const layers = splitAtTopLevel(image, ',');
+				for (const [i, layer] of layers.entries()) {
+					const src = parseUrlFunction(layer);
+					if (src === null || src.startsWith('data:')) continue;
+					const raster = await getEmbeddedRasterImage({
+						src,
+						state: rasterImageLoaderState,
+						sourceProperty: 'background-image',
+					});
+					layers[i] = 'url("' + raster.src + '")';
+				}
+
+				embedded = layers.join(', ');
+			}
+
+			const drawable = await turnSvgWithBackgroundIntoDrawable(
+				node,
+				null,
+				visibility,
+				embedded,
+			);
 			const userAgent =
 				node.ownerDocument.defaultView?.navigator.userAgent ?? '';
 			const margin = svgFilterMargins.get(drawable);
+			const zoom = margin ? (node.currentCSSZoom ?? 1) : 1;
 			// WebKit samples repeated tiles across a border using accelerated paint.
 			// Readback changes the color and position of conic gradient stops.
 			const tiledBorder =
@@ -769,10 +804,10 @@ export const drawDomElement = (
 				drawable,
 				dimensions: margin
 					? new DOMRect(
-							dimensions.left - margin.left,
-							dimensions.top - margin.top,
-							dimensions.width + margin.left + margin.right,
-							dimensions.height + margin.top + margin.bottom,
+							dimensions.left - margin.left * zoom,
+							dimensions.top - margin.top * zoom,
+							dimensions.width + (margin.left + margin.right) * zoom,
+							dimensions.height + (margin.top + margin.bottom) * zoom,
 						)
 					: dimensions,
 				contextToDraw,
