@@ -495,16 +495,41 @@ export const prepareFittedCanvases = (
 				continue;
 			}
 
+			// At fractional output scales, prepainting the letterbox into the
+			// proxy rounds partially covered edge pixels twice. When the decoded
+			// frame would be enlarged and its fitted size is exact, keep the
+			// original CSS placement and let the browser paint those edges once.
+			// The fitted CSS bitmap must fit inside the checked proxy allocation
+			// and retain at least the pixels in the capped backing store.
+			const nativeContain =
+				frameSize !== null &&
+				objectFit === 'contain' &&
+				fit.pixelAligned &&
+				!Number.isInteger(outputScale) &&
+				outputScale > 1 &&
+				source.width <= fit.bitmap.width &&
+				source.height <= fit.bitmap.height &&
+				frameSize.width <= fit.bitmap.width * outputScale &&
+				frameSize.height <= fit.bitmap.height * outputScale;
 			const proxy = source.cloneNode(false) as HTMLCanvasElement;
 			originals.set(proxy, source);
-			proxy.width = pixelWidth;
-			proxy.height = pixelHeight;
+			proxy.width = nativeContain ? fit.bitmap.width : pixelWidth;
+			proxy.height = nativeContain ? fit.bitmap.height : pixelHeight;
 			proxy.style.setProperty('width', style.width, 'important');
 			proxy.style.setProperty('height', style.height, 'important');
 			// The used size already includes any flex growth or shrinkage.
 			proxy.style.setProperty('flex', 'none', 'important');
-			proxy.style.setProperty('object-fit', 'fill', 'important');
-			proxy.style.setProperty('object-position', '50% 50%', 'important');
+			proxy.style.setProperty(
+				'object-fit',
+				nativeContain ? 'contain' : 'fill',
+				'important',
+			);
+			proxy.style.setProperty(
+				'object-position',
+				nativeContain ? style.objectPosition : '50% 50%',
+				'important',
+			);
+
 			if (!keepInFlow && style.translate === 'none')
 				proxy.style.setProperty('translate', '0px', 'important');
 			// A percentage-sized canvas can contribute its intrinsic width to
@@ -534,8 +559,13 @@ export const prepareFittedCanvases = (
 
 			const context = proxy.getContext('2d');
 			if (!context) throw new Error('Cannot create a fitted canvas');
-			context.scale(proxy.width / w, proxy.height / h);
 			context.imageSmoothingEnabled = style.imageRendering !== 'pixelated';
+			if (nativeContain) {
+				context.drawImage(source, 0, 0, proxy.width, proxy.height);
+				continue;
+			}
+
+			context.scale(proxy.width / w, proxy.height / h);
 			if (fit.destWidth && fit.destHeight)
 				context.drawImage(
 					source,

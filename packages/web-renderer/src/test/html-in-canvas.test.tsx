@@ -2931,3 +2931,66 @@ for (const allowHtmlInCanvas of [false, true]) {
 			).toBe(0);
 	});
 }
+
+test.for([1, 2])(
+	'keeps the letterbox edges of a capped %ix source at 1.5x export scale',
+	async (density, t) => {
+		if (!supportsNativeHtmlInCanvas()) {
+			t.skip();
+			return;
+		}
+
+		const frameSize = {width: 192 * density, height: 80 * density};
+		const render = async (capped: boolean) => {
+			const result = await renderStillOnWeb({
+				composition: {
+					width: 192,
+					height: 110,
+					id: 'cap-edge',
+					fps: 30,
+					durationInFrames: 1,
+					component: () => (
+						<div style={{backgroundColor: 'white', height: 110}}>
+							<canvas
+								ref={(canvas) => {
+									if (!canvas) return;
+									if (capped)
+										Internals.videoCanvasFrameSizes.set(canvas, frameSize);
+									const ctx = canvas.getContext('2d')!;
+									ctx.fillStyle = 'red';
+									ctx.fillRect(0, 0, canvas.width, canvas.height);
+								}}
+								width={capped ? 64 : frameSize.width}
+								height={capped ? 27 : frameSize.height}
+								className={Internals.OBJECTFIT_CONTAIN_CLASS_NAME}
+								style={{
+									position: 'absolute',
+									left: 0,
+									top: 0,
+									width: 192,
+									height: 110,
+									objectFit: 'contain',
+									objectPosition: 'right 15% bottom 10%',
+									aspectRatio: '192 / 80',
+								}}
+							/>
+						</div>
+					),
+				},
+				allowHtmlInCanvas: true,
+				scale: 1.5,
+				frame: 0,
+				licenseKey: 'free-license',
+				inputProps: {},
+			});
+			return result.blob({format: 'png'});
+		};
+
+		// Solid pixels isolate coverage at the two half-pixel edges from video resampling.
+		const reference = await render(false);
+		const actual = await render(true);
+		expect(
+			(await compareNativePixels(reference, actual)).mismatchedPixels,
+		).toBe(0);
+	},
+);
