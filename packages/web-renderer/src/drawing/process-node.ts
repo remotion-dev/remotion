@@ -233,6 +233,9 @@ export const processNode = async ({
 	// their glyphs in the box pass itself, which the shadow image replaces.
 	const shadowBox =
 		computedStyle.boxShadow !== 'none' &&
+		// Decorations paint separately from the shadow image. Apply opacity
+		// only after both have been drawn into the group.
+		(element === rootElement || opacity === 1 || !hasGeneratedBoxes(element)) &&
 		(!element.hasChildNodes() ||
 			(drawContent !== null && !precompositing.needsPrecompositing)) &&
 		scale === 1 &&

@@ -44,6 +44,12 @@ export const drawGeneratedBoxes = ({
 		width: width + 'px',
 		height: height + 'px',
 		display: style.display,
+		textAlign: style.textAlign,
+		textAlignLast: style.textAlignLast,
+		textIndent: style.textIndent,
+		lineHeight: style.lineHeight,
+		fontSize: style.fontSize,
+		fontFamily: style.fontFamily,
 		padding: style.padding,
 		borderWidth: style.borderWidth,
 		borderStyle: 'solid',
@@ -119,6 +125,7 @@ export const drawGeneratedBoxes = ({
 				'order',
 				'flex',
 				'align-self',
+				'vertical-align',
 				'visibility',
 			]) {
 				box.style.setProperty(property, pseudo.getPropertyValue(property));

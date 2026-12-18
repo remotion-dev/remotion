@@ -1,6 +1,28 @@
 import {AbsoluteFill, useCurrentFrame} from 'remotion';
 const Component = () => {
 	const frame = useCurrentFrame();
+	if (frame >= 8) {
+		return (
+			<AbsoluteFill style={{backgroundColor: 'white', padding: 20}}>
+				<style>{`
+.generated-inline::before,.generated-inline::after{content:"";display:inline-block;width:80px;height:40px;background:blue}
+.generated-inline::after{background:lime;visibility:visible}
+`}</style>
+				<div style={{visibility: frame === 10 ? 'hidden' : 'visible'}}>
+					<div
+						className="generated-inline"
+						style={{
+							height: 180,
+							backgroundColor: 'red',
+							textAlign: frame === 8 ? 'center' : 'right',
+							visibility: frame === 9 ? 'hidden' : 'inherit',
+						}}
+					/>
+				</div>
+			</AbsoluteFill>
+		);
+	}
+
 	if (frame === 6) {
 		return (
 			<AbsoluteFill style={{backgroundColor: 'white', padding: 20}}>
@@ -33,8 +55,8 @@ const Component = () => {
 							width: 320,
 							height: 200,
 							filter: frame === 4 ? 'opacity(0.5)' : 'none',
-							boxShadow: frame === 5 ? '0 0 4px black' : 'none',
-							opacity: frame === 2 ? 0.5 : 1,
+							boxShadow: frame === 5 || frame === 7 ? '0 0 4px black' : 'none',
+							opacity: frame === 2 || frame === 7 ? 0.5 : 1,
 							clipPath: frame === 3 ? 'inset(20px)' : 'none',
 						}}
 					/>
@@ -71,5 +93,5 @@ export const generatedBoxes = {
 	width: 360,
 	height: 240,
 	fps: 30,
-	durationInFrames: 7,
+	durationInFrames: 12,
 } as const;

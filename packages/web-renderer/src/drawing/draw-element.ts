@@ -71,7 +71,8 @@ export const drawElement = async ({
 	scale: number;
 	hidden?: boolean;
 }) => {
-	const decorated = !hidden && hasGeneratedBoxes(element);
+	// A pseudo-element may explicitly restore visibility on a hidden host.
+	const decorated = hasGeneratedBoxes(element);
 	if (shadowBox) {
 		if (!hidden) {
 			const restore = clipBox(context, element, internalState);
