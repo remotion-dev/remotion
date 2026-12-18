@@ -143,8 +143,7 @@ test('routes effect mutations through the explicit remotion.new capability', asy
 	await saveMultipleEffectProps({
 		edits: [],
 		clientId: 'browser-studio',
-		undoLabel: 'Undo effect edit',
-		redoLabel: 'Redo effect edit',
+		actionLabel: 'Update effect props',
 	});
 	await pasteEffects({
 		targetFileName: 'src/Comp.tsx',

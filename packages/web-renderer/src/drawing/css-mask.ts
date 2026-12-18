@@ -104,6 +104,7 @@ export const createCssMask = async ({
 				maskRect,
 				target.style,
 				layer.maskOrigin,
+				1,
 			),
 			intrinsicSize: intrinsicSizes[index],
 		});

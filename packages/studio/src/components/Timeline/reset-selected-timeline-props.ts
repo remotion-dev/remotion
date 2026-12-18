@@ -289,14 +289,10 @@ export const resetSelectedTimelineProps = ({
 			addedKeyframes: null,
 			movedKeyframes: null,
 			clientId,
-			undoLabel:
+			actionLabel:
 				sequencePropTargets.length > 1
 					? 'Reset selected sequence props'
 					: 'Reset sequence prop',
-			redoLabel:
-				sequencePropTargets.length > 1
-					? 'Reapply selected sequence props'
-					: 'Reapply sequence prop',
 		};
 		if (changes.some((change) => change.sourceEdit?.type === 'playback-rate')) {
 			const preview = takePreview();
@@ -377,14 +373,10 @@ export const resetSelectedTimelineProps = ({
 				),
 				setPropStatuses,
 				clientId,
-				undoLabel:
+				actionLabel:
 					effectPropTargets.length > 1
 						? 'Reset selected effect props'
 						: 'Reset effect prop',
-				redoLabel:
-					effectPropTargets.length > 1
-						? 'Reapply selected effect props'
-						: 'Reapply effect prop',
 			}),
 		);
 	}

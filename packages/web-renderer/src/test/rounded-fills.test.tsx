@@ -2,34 +2,24 @@ import {expect, test} from 'vitest';
 import '../symbol-dispose';
 import {parseBorderRadius} from '../drawing/border-radius';
 import {drawRoundedFill} from '../drawing/rounded-fill';
-import {renderFramesOnWeb, renderStillOnWeb} from '../render-still-on-web';
+import {renderFramesOnWeb} from '../render-still-on-web';
+import {expectNativePixels} from './expect-native-pixels';
 import {roundedFills} from './fixtures/rounded-fills';
 import {captureNativeReference, compareNativePixels} from './native-reference';
 
-test.for(
-	Array.from({length: roundedFills.durationInFrames}, (_, frame) => frame),
-)('matches native rounded background edges at frame %i', async (frame, t) => {
-	if (t.task.file.projectName !== 'chromium') {
-		t.skip();
-		return;
-	}
+// The batch below already exercises the translucent shape changes at 5–7.
+// Isolation changes antialiasing on these edges, so keep the remaining cases separate.
+test.for([0, 2, 3, 4])(
+	'matches native rounded background edges at frame %i',
+	async (frame, t) => {
+		if (t.task.file.projectName !== 'chromium') {
+			t.skip();
+			return;
+		}
 
-	const reference = await captureNativeReference(roundedFills, frame, {
-		omitBackground: false,
-	});
-	const actual = await (
-		await renderStillOnWeb({
-			composition: roundedFills,
-			frame,
-			licenseKey: 'free-license',
-			inputProps: {},
-			allowHtmlInCanvas: false,
-		})
-	).blob({format: 'png'});
-	expect((await compareNativePixels(reference, actual)).mismatchedPixels).toBe(
-		0,
-	);
-});
+		await expectNativePixels({composition: roundedFills, frame, scale: 1});
+	},
+);
 
 test('updates painted corners when only the shape changes in a batch', async (t) => {
 	if (

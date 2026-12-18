@@ -11,10 +11,7 @@ import {timelineSequenceNodePathToKey} from '../helpers/timeline-node-path-key';
 import {TimelineSequenceHoverContext} from '../state/timeline-sequence-hover';
 import {ContextMenuForTarget} from './ContextMenu';
 import type {SelectedOutline} from './selected-outline-geometry';
-import {
-	canStartSelectedOutlineMove,
-	type GetSelectedOutlineMove,
-} from './selected-outline-move';
+import type {GetSelectedOutlineMove} from './selected-outline-move';
 import type {orderOutlinesForRendering} from './selected-outline-order';
 import type {
 	SelectedOutlineContextMenuOpenHandler,
@@ -184,10 +181,7 @@ const SelectedOutlineRendererUnmemoized: React.FC<{
 				}
 
 				const outlineMove = getOutlineMove(target.key);
-				if (
-					outlineMove === null ||
-					!canStartSelectedOutlineMove(outlineMove.move)
-				) {
+				if (outlineMove === null || outlineMove.move.layers.length === 0) {
 					return [];
 				}
 

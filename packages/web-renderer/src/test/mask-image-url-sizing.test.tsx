@@ -1,8 +1,9 @@
 import {expect, test} from 'vitest';
 import {page} from 'vitest/browser';
 import {renderStillOnWeb} from '../render-still-on-web';
-import {createMaskImageLayersGridFixture} from './fixtures/mask-image-layers';
+import {expectNativePixels} from './expect-native-pixels';
 import '../symbol-dispose';
+import {createMaskImageLayersGridFixture} from './fixtures/mask-image-layers';
 import {maskImageUrlCalcPosition} from './fixtures/mask-image-url-calc-position';
 import {
 	maskMathExtendedTransparent,
@@ -294,12 +295,13 @@ test('clips a repeating mask to its border box when children overflow', async ()
 
 const maskOperations = ['add', 'intersect', 'exclude', 'subtract'] as const;
 
-for (const style of [
+const luminanceStyles = [
+	// WebKit rounds the resampled half-width mask differently away from the origin.
+	{maskSize: '50% 100%'},
 	{},
 	{maskRepeat: 'no-repeat', maskSize: '48px 32px'},
 	{maskRepeat: 'repeat-x', maskPosition: 'left top'},
 	{maskSize: 'cover'},
-	{maskSize: '50% 100%'},
 	{maskSize: '48px 32px'},
 	...maskOperations.flatMap((maskComposite) =>
 		['luminance', 'alpha, luminance', 'luminance, alpha'].map((maskMode) => ({
@@ -328,76 +330,63 @@ for (const style of [
 				},
 			] as const,
 	),
-] as const) {
-	test(
-		'matches native raster luminance ' + JSON.stringify(style),
-		async (t) => {
-			if (!CSS.supports('mask-mode', 'luminance')) {
-				t.skip();
-				return;
-			}
+] as const;
 
-			const tile = document.createElement('canvas');
-			tile.width = 24;
-			tile.height = 16;
-			const ctx = tile.getContext('2d');
-			if (!ctx) throw new Error('Missing canvas context');
-			['black', 'white', 'gray', 'red', 'rgba(255,255,255,0.5)'].forEach(
-				(color, i) => {
-					ctx.fillStyle = color;
-					ctx.fillRect(4 * i, 0, 4, 16);
-				},
-			);
-			const url = 'url("' + tile.toDataURL() + '")';
-			const {layers, ...properties} =
-				'layers' in style
-					? style
-					: {
-							...style,
-							layers: 'maskComposite' in style ? ['url', 'url'] : ['url'],
-						};
-			const composition = {
-				id: 'mask-luminance',
-				width: 106,
-				height: 57,
-				durationInFrames: 1,
-				fps: 30,
-				component: () => (
-					<div style={{background: 'white'}}>
-						<div
-							style={{
-								width: 106,
-								height: 57,
-								background: 'black',
-								maskPosition: 'center',
-								maskMode: 'luminance',
-								maskImage: layers
-									.map((layer) => (layer === 'url' ? url : layer))
-									.join(', '),
-								...properties,
-							}}
-						/>
-					</div>
-				),
-			};
-			const native = await captureNativeReference(composition, 0, {
-				omitBackground: false,
-			});
-			const actual = await (
-				await renderStillOnWeb({
-					composition,
-					frame: 0,
-					licenseKey: 'free-license',
-					inputProps: {},
-					allowHtmlInCanvas: false,
-				})
-			).blob({format: 'png'});
-			expect((await countNativePixels(native, actual)).mismatchedPixels).toBe(
-				0,
-			);
+test('matches native raster luminance sizing, tiling and mask composition', async (t) => {
+	if (!CSS.supports('mask-mode', 'luminance')) {
+		t.skip();
+		return;
+	}
+
+	const tile = document.createElement('canvas');
+	tile.width = 24;
+	tile.height = 16;
+	const ctx = tile.getContext('2d');
+	if (!ctx) throw new Error('Missing canvas context');
+	['black', 'white', 'gray', 'red', 'rgba(255,255,255,0.5)'].forEach(
+		(color, i) => {
+			ctx.fillStyle = color;
+			ctx.fillRect(4 * i, 0, 4, 16);
 		},
 	);
-}
+	const url = 'url("' + tile.toDataURL() + '")';
+	const masks = luminanceStyles.map((style, index) => {
+		const {layers, ...properties} =
+			'layers' in style
+				? style
+				: {
+						...style,
+						layers: 'maskComposite' in style ? ['url', 'url'] : ['url'],
+					};
+		const composition = {
+			id: `mask-luminance-${index}`,
+			width: 106,
+			height: 57,
+			durationInFrames: 1,
+			fps: 30,
+			component: () => (
+				<div
+					style={{
+						width: 106,
+						height: 57,
+						background: 'black',
+						maskPosition: 'center',
+						maskMode: 'luminance',
+						maskImage: layers
+							.map((layer) => (layer === 'url' ? url : layer))
+							.join(', '),
+						...properties,
+					}}
+				/>
+			),
+		};
+
+		return {composition, frame: 0};
+	});
+
+	// Keep the grid below the 256px tile boundary in software Chrome.
+	await expectNativePixels({columns: 8, cases: masks});
+});
 
 for (const unsupported of [
 	{
@@ -542,26 +531,14 @@ for (const layered of [false, true]) {
 	);
 }
 
-test.for([0, 1, 2, 3])(
-	'matches native single-axis, round and space URL masks at frame %i',
-	async (frame) => {
-		const reference = await captureNativeReference(rasterMaskTiles, frame, {
-			omitBackground: false,
-		});
-		const actual = await (
-			await renderStillOnWeb({
-				composition: rasterMaskTiles,
-				frame,
-				inputProps: {},
-				licenseKey: 'free-license',
-				allowHtmlInCanvas: false,
-			})
-		).blob({format: 'png'});
-		expect(
-			(await compareNativePixels(reference, actual)).mismatchedPixels,
-		).toBe(0);
-	},
-);
+test('renders single-axis, round and space URL masks', async () => {
+	await testCompositions({
+		cases: [0, 1, 2, 3].map((frame) => ({composition: rasterMaskTiles, frame})),
+		columns: 2,
+		testId: 'raster-mask-tiles',
+		scale: null,
+	});
+});
 
 test.for(['round', 'space'])(
 	'matches a 20px %s URL mask at the canvas edge',
@@ -830,11 +807,17 @@ test('an all-none mask list leaves the element visible', async () => {
 });
 
 const maskBoxes = ['border-box', 'padding-box', 'content-box'];
-test.for(['repeat', 'no-repeat', 'repeat-x', 'round', 'space', 'round space'])(
-	'fits URL masks to inner boxes with %s',
-	async (maskRepeat) => {
+test('fits URL masks to inner boxes', async () => {
+	const innerBoxes = [
+		'repeat',
+		'no-repeat',
+		'repeat-x',
+		'round',
+		'space',
+		'round space',
+	].map((maskRepeat) => {
 		const composition = {
-			id: 'inner-mask',
+			id: 'inner-mask-' + maskRepeat.replace(' ', '-'),
 			width: 288,
 			height: 384,
 			fps: 30,
@@ -880,23 +863,15 @@ test.for(['repeat', 'no-repeat', 'repeat-x', 'round', 'space', 'round space'])(
 				</div>
 			),
 		};
-		const reference = await captureNativeReference(composition, 0, {
-			omitBackground: false,
-		});
-		const actual = await (
-			await renderStillOnWeb({
-				composition,
-				frame: 0,
-				licenseKey: 'free-license',
-				inputProps: {},
-				allowHtmlInCanvas: false,
-			})
-		).blob({format: 'png'});
-		expect(
-			(await compareNativePixels(reference, actual)).mismatchedPixels,
-		).toBe(0);
-	},
-);
+		return {composition, frame: 0};
+	});
+	await testCompositions({
+		cases: innerBoxes,
+		columns: 3,
+		testId: 'inner-mask-boxes',
+		scale: null,
+	});
+});
 
 test('resolves zero-size tiles against the mask origin', async () => {
 	const composition = {

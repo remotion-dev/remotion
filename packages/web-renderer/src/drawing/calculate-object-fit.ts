@@ -19,9 +19,31 @@ export type ObjectFitResult = {
 };
 
 type ObjectFitParams = {
+	zoom: number;
+	contentOffset: {left: number; top: number} | null;
 	containerSize: {width: number; height: number; left: number; top: number};
 	intrinsicSize: {width: number; height: number};
 };
+
+// Percentages depend on the remaining space. Resolve fixed lengths and
+// mixed calc() expressions in CSS pixels before snapping layout coordinates.
+const resolveObjectPosition = ({
+	zoom,
+	containerSize,
+	imageSize,
+	value,
+}: {
+	zoom: number;
+	containerSize: number;
+	imageSize: number;
+	value: string;
+}) =>
+	zoom *
+	resolvePosition({
+		containerSize: containerSize / zoom,
+		imageSize: imageSize / zoom,
+		value,
+	});
 
 export const calculateObjectFit = ({
 	objectFit,
@@ -29,6 +51,8 @@ export const calculateObjectFit = ({
 	objectPosition,
 	snapOrigin,
 	containerSize,
+	contentOffset,
+	zoom,
 	intrinsicSize,
 }: {
 	objectFit: ObjectFit;
@@ -36,7 +60,8 @@ export const calculateObjectFit = ({
 	objectPosition: string;
 	snapOrigin: {left: number; top: number} | null;
 } & ObjectFitParams): ObjectFitResult => {
-	let {width, height} = intrinsicSize;
+	let width = intrinsicSize.width * zoom;
+	let height = intrinsicSize.height * zoom;
 	if (objectFit === 'fill') {
 		width = containerSize.width;
 		height = containerSize.height;
@@ -56,12 +81,14 @@ export const calculateObjectFit = ({
 	}
 
 	const position = parsePosition(objectPosition);
-	let left = resolvePosition({
+	let left = resolveObjectPosition({
+		zoom,
 		containerSize: containerSize.width,
 		imageSize: width,
 		value: position.x,
 	});
-	let top = resolvePosition({
+	let top = resolveObjectPosition({
+		zoom,
 		containerSize: containerSize.height,
 		imageSize: height,
 		value: position.y,
@@ -91,7 +118,10 @@ export const calculateObjectFit = ({
 		// clipping. Rounding the cropped source instead changes its sampling scale.
 		// The layer origin can be fractional at non-integer render scales.
 		// Snap in layout space and apply only the resulting delta to the local box.
-		const {left: layoutX, top: layoutY} = snapOrigin;
+		// The DOM rectangle starts at the border edge. Apply the same
+		// content inset in layout and layer coordinates before snapping.
+		const layoutX = snapOrigin.left + (contentOffset?.left ?? 0);
+		const layoutY = snapOrigin.top + (contentOffset?.top ?? 0);
 		const startX = Math.round(layoutX + left);
 		const startY = Math.round(layoutY + top);
 		width = Math.round(layoutX + left + width) - startX;

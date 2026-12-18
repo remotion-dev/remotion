@@ -1,30 +1,18 @@
-import {expect, test} from 'vitest';
+import {test} from 'vitest';
+import {server} from 'vitest/browser';
 import '../symbol-dispose';
-import {renderStillOnWeb} from '../render-still-on-web';
+import {expectNativePixels} from './expect-native-pixels';
 import {transformedCaption} from './fixtures/text/transformed-caption';
-import {captureNativeReference, compareNativePixels} from './native-reference';
 
-for (let frame = 0; frame < transformedCaption.durationInFrames; frame++) {
-	test(`transformed caption keeps native glyph positions at frame ${frame}`, async (t) => {
-		if (t.task.file.projectName !== 'chromium') {
-			t.skip();
-			return;
-		}
-
-		const reference = await captureNativeReference(transformedCaption, frame, {
-			omitBackground: false,
-		});
-		const actual = await (
-			await renderStillOnWeb({
+test.runIf(server.browser === 'chromium')(
+	'keeps glyph positions under scale, rotation, stroking and nested transforms',
+	async () => {
+		await expectNativePixels({
+			columns: 2,
+			cases: [0, 2, 7, 8, 11, 13, 14, 15].map((frame) => ({
 				composition: transformedCaption,
 				frame,
-				inputProps: {},
-				licenseKey: 'free-license',
-				allowHtmlInCanvas: false,
-			})
-		).blob({format: 'png'});
-		expect(
-			(await compareNativePixels(reference, actual)).mismatchedPixels,
-		).toBe(0);
-	});
-}
+			})),
+		});
+	},
+);

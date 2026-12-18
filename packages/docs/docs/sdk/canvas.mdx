@@ -93,13 +93,15 @@ export const onChangeCommitted = async (changes: readonly EditorSequencePropChan
 
 Elements can be moved when they expose a `style.translate` field in their [`controls`](/docs/sdk/create-editor-controller#sequencecontrols) and their source node is registered with [`setSequenceNodePaths()`](/docs/sdk/create-editor-controller#setsequencenodepaths). Without the callback, outlines can be selected but not moved.
 
-Dragging and nudging only use pixel translations. Elements with percentage coordinates or unsupported translation syntax remain selected and unchanged; supported elements in the same selection can still move. If the drag starts on an element that cannot be moved, they only move if the reason is `'not-in-pixels'`, for example for `10%` or `10em`. [`getCanvasLayerMove()`](/docs/sdk/get-canvas-layer-move) returns the reason why an element cannot be moved.
+Dragging and nudging preserve the unit of each axis. A static `style.translate` can mix pixels and percentages, for example `'50% 10px'`. Percentages require a mounted HTML element whose [reference box](/docs/sdk/get-canvas-layer-move#layers) can be measured on each percentage axis.
+
+Elements that cannot move stay selected and unchanged. Starting a drag on one of them moves the other movable elements in the selection only if [`getCanvasLayerMove()`](/docs/sdk/get-canvas-layer-move#reasons) reports `'not-in-pixels'`.
 
 ### getSequencePropStatuses?
 
 A `EditorSequencePropStatusResolver` called with a `SequenceNodePathInfo` and the schema keys about to be edited, before a move starts. Return how those props are written in the source, as the `props` of [`getNodeProps()`](/docs/codemods/get-node-props) report them, or `null` if the source is not known. An element without a status for its position cannot be moved.
 
-A prop with `status: 'computed'` cannot be moved: the outline is selected but does not follow the pointer or the arrow keys, like in the Remotion Studio. A `status: 'keyframed'` prop that uses `interpolate()` is moved by adding a keyframe at the current frame, and the gesture is previewed with the existing keyframes in place. A `status: 'static'` prop starts from its `codeValue`.
+A prop with `status: 'computed'` cannot be moved. For a `status: 'keyframed'` prop that uses [`interpolate()`](/docs/interpolate) with pixel values, moving adds a keyframe at the current frame and previews the gesture with the existing keyframes in place. Keyframes with percentage values prevent the element from moving. A `status: 'static'` prop starts from its `codeValue`.
 
 Without this callback, every prop starts from the runtime value of the mounted element and is reported as a static change.
 

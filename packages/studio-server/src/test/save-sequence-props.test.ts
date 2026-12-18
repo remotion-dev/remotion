@@ -137,8 +137,7 @@ export const Comp = () => {
 				addedKeyframes: null,
 				movedKeyframes: null,
 				clientId: 'test-client',
-				undoLabel: 'Paste property',
-				redoLabel: 'Reapply property paste',
+				actionLabel: 'Paste property',
 			},
 			entryPoint: '',
 			remotionRoot: dir,
@@ -174,12 +173,21 @@ export const Comp = () => {
 		expect(completionLog).toMatch(/^\[\d+ms\] /);
 		expect(completionLog).toContain('Comp.tsx:4');
 		expect(getUndoStack()).toHaveLength(1);
-		expect(replaySourceHistory('undo', getUndoStack().at(-1)!.id)).toEqual({
+		const {id} = getUndoStack()[0];
+		expect(replaySourceHistory('undo', id)).toEqual({
 			success: true,
 			nodePathMutation: null,
 			route: null,
 		});
 		expect(readFileSync(filePath, 'utf-8')).toBe(input);
+		expect(consoleSpy.mock.calls.at(-1)?.join(' ')).toEndWith(
+			'↩️  Paste property',
+		);
+		expect(replaySourceHistory('redo', id).success).toBe(true);
+		expect(readFileSync(filePath, 'utf-8')).toBe(output);
+		expect(consoleSpy.mock.calls.at(-1)?.join(' ')).toEndWith(
+			'↪️  Paste property',
+		);
 	} finally {
 		clearUndoStackForTests();
 		cleanupLiveEvents();
@@ -292,8 +300,7 @@ test('saveSequenceProps saves inline caption patches as an undoable source edit'
 				addedKeyframes: null,
 				movedKeyframes: null,
 				clientId: 'test-client',
-				undoLabel: 'Edit caption',
-				redoLabel: 'Edit caption',
+				actionLabel: 'Edit caption',
 			},
 			entryPoint: '',
 			remotionRoot: dir,
@@ -406,8 +413,7 @@ export const Comp = () => {
 					effectKeyframes: [],
 				},
 				clientId: 'test-client',
-				undoLabel: 'Move sequence',
-				redoLabel: 'Move sequence back',
+				actionLabel: 'Move sequence',
 			},
 			entryPoint: '',
 			remotionRoot: dir,
@@ -526,8 +532,7 @@ export const Comp = () => {
 				],
 				movedKeyframes: null,
 				clientId: 'test-client',
-				undoLabel: 'Move transform origin',
-				redoLabel: 'Move transform origin back',
+				actionLabel: 'Move transform origin',
 			},
 			entryPoint: '',
 			remotionRoot: dir,

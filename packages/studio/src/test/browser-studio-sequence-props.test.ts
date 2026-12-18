@@ -120,8 +120,7 @@ test('routes sequence prop operations through remotion.new', async () => {
 		addedKeyframes: null,
 		movedKeyframes: null,
 		clientId: 'browser-studio',
-		undoLabel: 'Update from',
-		redoLabel: 'Update from again',
+		actionLabel: 'Update from',
 	});
 	await unsubscribeFromSequenceProps({
 		fileName: 'src/Composition.tsx',

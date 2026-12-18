@@ -123,8 +123,7 @@ export const getSequenceFreezeFrameMenuItem = ({
 			],
 			setPropStatuses,
 			clientId,
-			undoLabel: remove ? 'Unfreeze sequence' : 'Freeze sequence',
-			redoLabel: remove ? 'Freeze sequence again' : 'Unfreeze sequence again',
+			actionLabel: remove ? 'Unfreeze sequence' : 'Freeze sequence',
 		});
 	};
 

@@ -5,9 +5,15 @@ import {useContext} from 'react';
 import {flushSync} from 'react-dom';
 import {createRoot} from 'react-dom/client';
 import {Internals, type DelayRenderScope} from 'remotion';
-import {expect} from 'vitest';
+import {expect, TestRunner} from 'vitest';
 import {page, server} from 'vitest/browser';
 import type {NativePngComparison} from './compare-native-png';
+
+declare module 'vitest' {
+	interface TaskMeta {
+		nativeReference?: {captures: number; pixels: number};
+	}
+}
 
 declare module 'vitest/browser' {
 	interface BrowserCommands {
@@ -19,7 +25,7 @@ declare module 'vitest/browser' {
 	}
 }
 
-type Fixture = {
+export type NativeFixture = {
 	component: ComponentType;
 	id: string;
 	width: number;
@@ -31,10 +37,24 @@ type Fixture = {
 // Capture browser painting, not another invocation of the DOM composer.
 // Fixtures must be deterministic and finish async work through Player buffering.
 export const captureNativeReference = async (
-	fixture: Fixture,
+	fixture: NativeFixture,
 	frame = 0,
 	{omitBackground = true}: {omitBackground?: boolean} = {},
 ) => {
+	// The flake check repeats each test four times. Charge only its first run.
+	const task = TestRunner.getCurrentTest();
+	if (task && !task.result?.repeatCount && !task.result?.retryCount) {
+		task.file.meta.nativeReference ??= {captures: 0, pixels: 0};
+		const usage = task.file.meta.nativeReference;
+		usage.captures++;
+		usage.pixels += fixture.width * fixture.height;
+		if (usage.captures > 40) {
+			throw new Error(
+				'More than 40 native screenshots in one file. Group related scenes with expectNativePixels() or select representative frames and scales.',
+			);
+		}
+	}
+
 	const host = document.createElement('div');
 	host.dataset.testid = `${fixture.id}-native-${frame}`;
 	Object.assign(host.style, {
@@ -203,8 +223,14 @@ export const countNativePixels = async (reference: Blob, actual: Blob) => {
 };
 
 export const compareNativePixels = async (reference: Blob, actual: Blob) => {
-	const {mismatchedPixels, maxChannelDelta, diff, width, height} =
-		await compareNativePixelData(reference, actual, true);
+	const {
+		mismatchedPixels,
+		maxChannelDelta,
+		firstMismatch,
+		diff,
+		width,
+		height,
+	} = await compareNativePixelData(reference, actual, true);
 	const diffBlob = new Blob(
 		[Uint8Array.from(atob(diff!), (character) => character.charCodeAt(0))],
 		{type: 'image/png'},
@@ -261,7 +287,13 @@ export const compareNativePixels = async (reference: Blob, actual: Blob) => {
 		);
 	}
 
-	return {mismatchedPixels, maxChannelDelta, diff: diffBlob, evidence};
+	return {
+		mismatchedPixels,
+		maxChannelDelta,
+		firstMismatch,
+		diff: diffBlob,
+		evidence,
+	};
 };
 
 export const savePixelEvidence = async (
