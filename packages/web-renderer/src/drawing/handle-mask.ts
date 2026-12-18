@@ -333,6 +333,7 @@ export const handleSvgClip = async ({
 	scale: number;
 }) => {
 	const image = await createSvgClipMask({
+		fill: null,
 		ownerDocument: element.ownerDocument,
 		resource,
 		maskRect,
