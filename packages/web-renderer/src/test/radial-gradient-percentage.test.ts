@@ -14,6 +14,7 @@ test('getBackgroundFill renders percentage radial-gradient ellipses with off-cen
 	try {
 		const rect = new DOMRect(0, 0, 100, 100);
 		const fill = await getBackgroundFill({
+			pixelated: false,
 			backgroundImage:
 				'radial-gradient(ellipse 30% 30% at 25% 25%, rgb(255, 0, 0) 0%, rgb(0, 0, 255) 100%)',
 			backgroundPosition: '0% 0%',
@@ -54,6 +55,7 @@ test('getBackgroundFill crops oversized radial-gradient bitmaps to the visible c
 	try {
 		const hugeRect = new DOMRect(-1000, -1000, 50_000, 50_000);
 		const fill = await getBackgroundFill({
+			pixelated: false,
 			backgroundImage:
 				'radial-gradient(ellipse 50% 50% at 50% 50%, rgb(255, 0, 0) 0%, rgb(0, 0, 255) 100%)',
 			backgroundPosition: '0% 0%',
@@ -93,6 +95,7 @@ test('getBackgroundFill supports radial extent keywords, 2x transform density, a
 		ctx.scale(2, 2);
 		const rect = new DOMRect(0, 0, 100, 50);
 		const fill = await getBackgroundFill({
+			pixelated: false,
 			backgroundImage:
 				'radial-gradient(circle closest-side at 25% 50%, rgb(255, 0, 0) 0%, rgb(255, 0, 0) 99%, rgb(0, 0, 255) 100%)',
 			backgroundPosition: '0% 0%',
@@ -119,6 +122,7 @@ test('getBackgroundFill supports radial extent keywords, 2x transform density, a
 
 		ctx.resetTransform();
 		const zeroRadiusFill = await getBackgroundFill({
+			pixelated: false,
 			backgroundImage:
 				'radial-gradient(circle closest-side at 0% 50%, rgb(255, 0, 0), rgb(0, 0, 255))',
 			backgroundPosition: '0% 0%',
