@@ -45,7 +45,7 @@ export const testImage = async ({
 	});
 };
 
-export const testCompositions = async ({
+export const testCompositionsWithThreshold = async ({
 	cases,
 	columns,
 	threshold,
@@ -64,7 +64,7 @@ export const testCompositions = async ({
 		frame: number;
 	}[];
 	columns: number;
-	threshold?: number;
+	threshold: number | null;
 	testId: string;
 	scale: number | null;
 }) => {
@@ -122,7 +122,7 @@ export const testCompositions = async ({
 		await testImage({
 			blob: await sheet.convertToBlob({type: 'image/png'}),
 			testId,
-			threshold,
+			threshold: threshold ?? undefined,
 			allowedMismatchedPixelRatio: 0,
 		});
 	} finally {
@@ -130,3 +130,10 @@ export const testCompositions = async ({
 		sheet.height = 0;
 	}
 };
+
+export const testCompositions = (
+	options: Omit<
+		Parameters<typeof testCompositionsWithThreshold>[0],
+		'threshold'
+	>,
+) => testCompositionsWithThreshold({...options, threshold: null});

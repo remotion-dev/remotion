@@ -646,7 +646,11 @@ export const fadingCrossings = {
 // perspective containing blocks or changing their local pixel coordinates.
 const crossingStride = 136;
 
-const crossingGrid = (id: string, fadeFlat: boolean, perspective?: number) =>
+const crossingGrid = (
+	id: string,
+	fadeFlat: boolean,
+	perspective: number | null,
+) =>
 	({
 		...grid(
 			Object.fromEntries(
@@ -655,7 +659,10 @@ const crossingGrid = (id: string, fadeFlat: boolean, perspective?: number) =>
 						const name = axis + '-' + opacity;
 						return [
 							name,
-							<div key={name} style={{...preserve3d, perspective}}>
+							<div
+								key={name}
+								style={{...preserve3d, perspective: perspective ?? undefined}}
+							>
 								<div
 									style={box('red', {
 										transform: 'rotate' + axis + '(30deg)',
@@ -722,6 +729,7 @@ export const flatFaceCrossings = crossingGrid('flat-face-crossings', true, 200);
 export const flatOrthographicCrossings = crossingGrid(
 	'flat-orthographic-crossings',
 	true,
+	null,
 );
 
 export const fractionalCrossings = {

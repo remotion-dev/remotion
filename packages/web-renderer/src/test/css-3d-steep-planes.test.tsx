@@ -18,7 +18,7 @@ import {
 	parallelFloors,
 } from './fixtures/preserve-3d';
 import {captureNativeReference, compareNativePixels} from './native-reference';
-import {testCompositions} from './utils';
+import {testCompositionsWithThreshold} from './utils';
 
 const ringColors = [
 	'#dd2222',
@@ -782,7 +782,7 @@ test('renders parallel floors in both paint orders and at overlapping depths', a
 			'parallel-floors-overlap',
 		].includes(id),
 	);
-	await testCompositions({
+	await testCompositionsWithThreshold({
 		cases: floors.map((composition) => ({composition, frame: 0})),
 		columns: 2,
 		testId: 'parallel-floors',
