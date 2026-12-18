@@ -145,6 +145,8 @@ const getMaskMode = (computedStyle: CSSStyleDeclaration, layer: number) =>
 		getMaskProperty({standard: computedStyle.maskMode, prefixed: '', layer}),
 	);
 
+export const needsCssTiling = (repeat: string) => /round|space/.test(repeat);
+
 const validateUrlMaskImageStyle = (
 	computedStyle: CSSStyleDeclaration,
 	layer: number,
@@ -206,28 +208,17 @@ const validateUrlMaskImageStyle = (
 					(parseLengthPercentage(value)?.value ?? -1) >= 0,
 			));
 	const axes = maskRepeat.split(' ');
-	const spaced = axes.includes('space');
-	const supportedSpacing =
-		spaced &&
-		axes.length <= 2 &&
-		axes.every((axis) => ['repeat', 'no-repeat', 'space'].includes(axis)) &&
-		sizeParts.every((part) => part === 'auto');
+	const supportedRepeat =
+		maskRepeat === 'repeat-x' ||
+		maskRepeat === 'repeat-y' ||
+		(axes.length <= 2 &&
+			axes.every((axis) =>
+				['repeat', 'no-repeat', 'space', 'round'].includes(axis),
+			));
 	const unsupportedProperties = [
 		!isSupportedSize ? `mask-size: ${maskSize}` : null,
 		!isSupportedPosition ? `mask-position: ${maskPosition}` : null,
-		!supportedSpacing &&
-		![
-			'repeat',
-			'no-repeat',
-			'repeat-x',
-			'repeat-y',
-			'repeat no-repeat',
-			'no-repeat repeat',
-			'repeat repeat',
-			'no-repeat no-repeat',
-		].includes(maskRepeat)
-			? `mask-repeat: ${maskRepeat}`
-			: null,
+		!supportedRepeat ? `mask-repeat: ${maskRepeat}` : null,
 		!['', 'alpha', 'match-source', 'luminance'].includes(maskMode)
 			? `mask-mode: ${maskMode}`
 			: null,
@@ -237,7 +228,7 @@ const validateUrlMaskImageStyle = (
 
 	if (unsupportedProperties.length > 0) {
 		throw new Error(
-			'@remotion/web-renderer only supports URL masks with pixel/percentage/CSS-math/auto/contain/cover sizing, repeat/no-repeat tiling or space at intrinsic size, pixel/percentage/CSS-math mask positioning, and the border box as origin and clip. ' +
+			'@remotion/web-renderer only supports URL masks with pixel/percentage/CSS-math/auto/contain/cover sizing, repeat/no-repeat/round/space tiling, pixel/percentage/CSS-math mask positioning, and the border box as origin and clip. ' +
 				`Unsupported value${unsupportedProperties.length === 1 ? '' : 's'}: ${unsupportedProperties.join(', ')}`,
 		);
 	}
@@ -340,12 +331,12 @@ export const parseMaskImage = (
 		);
 	}
 
-	// A CanvasPattern cannot distribute gaps between tiles. Let CSS handle
-	// spacing and the mask-position fallback when fewer than two tiles fit.
+	// Let CSS size round tiles and distribute space between tiles, including
+	// the mask-position fallback when fewer than two tiles fit.
 	if (
 		layers.length === 1 &&
 		layers[0]?.type === 'url' &&
-		!layers[0].maskRepeat.includes('space')
+		!needsCssTiling(layers[0].maskRepeat)
 	)
 		return layers[0];
 	// Gradients and multiple layers are drawn by the browser's own CSS masking.

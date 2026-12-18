@@ -652,6 +652,8 @@ export const processNode = async ({
 
 		if (precompositing.needsMaskImage) {
 			await handleMask({
+				parentCanvas: context.canvas,
+				parentRect,
 				maskImageInfo: precompositing.needsMaskImage,
 				maskRect: dimensions,
 				precomposeRect: layerRect,

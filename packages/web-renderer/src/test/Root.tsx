@@ -161,7 +161,10 @@ import {
 	maskImageUrlMathSizeLiteral,
 } from './fixtures/mask-image-url-math-size';
 import {maskImageUrlPosition} from './fixtures/mask-image-url-position';
-import {maskImageUrlSizing} from './fixtures/mask-image-url-sizing';
+import {
+	maskImageUrlSizing,
+	rasterMaskTiles,
+} from './fixtures/mask-image-url-sizing';
 import {mediaSourceLifetime} from './fixtures/media-source-lifetime';
 import {
 	mixBlendModeAllModes,
@@ -592,6 +595,7 @@ export const Root: React.FC = () => {
 				<Composition {...mixBlendModeGroups} />
 				<Composition {...maskImageUrl} />
 				<Composition {...maskImageUrlSizing} />
+				<Composition {...rasterMaskTiles} />
 				<Composition {...maskImageUrlMathSize} />
 				<Composition {...maskImageUrlMathSizeLiteral} />
 				<Composition {...maskMathExtendedOpaque} />

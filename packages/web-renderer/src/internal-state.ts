@@ -29,6 +29,14 @@ export const makeInternalState = ({
 	maskImageTimeoutInMilliseconds?: number;
 } = {}) => {
 	let backgroundPixel: OffscreenCanvasRenderingContext2D | null = null;
+	let maskSurface: OffscreenCanvasRenderingContext2D | null = null;
+	const releaseMaskSurface = () => {
+		if (!maskSurface) return;
+		maskSurface.canvas.width = 0;
+		maskSurface.canvas.height = 0;
+		maskSurface = null;
+	};
+
 	let drawnPrecomposedPixels = 0;
 	let precomposedTextures = 0;
 
@@ -71,6 +79,18 @@ export const makeInternalState = ({
 			drawnPrecomposedPixels += canvasWidth * canvasHeight;
 			precomposedTextures++;
 		},
+		getMaskSurface: (width: number, height: number) => {
+			if (
+				maskSurface?.canvas.width === width &&
+				maskSurface.canvas.height === height
+			)
+				return maskSurface;
+			releaseMaskSurface();
+			maskSurface = new OffscreenCanvas(width, height).getContext('2d', {
+				willReadFrequently: true,
+			});
+			return maskSurface;
+		},
 		getBackgroundPixel: () => {
 			if (!backgroundPixel) {
 				backgroundPixel = new OffscreenCanvas(1, 1).getContext('2d');
@@ -86,6 +106,7 @@ export const makeInternalState = ({
 		[Symbol.dispose]: () => {
 			projectedFill[Symbol.dispose]();
 			backgroundPixel = null;
+			releaseMaskSurface();
 			if (helperCanvasState.current) {
 				helperCanvasState.current.cleanup();
 			}

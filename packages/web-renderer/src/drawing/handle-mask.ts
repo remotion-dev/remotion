@@ -2,7 +2,7 @@ import {getBiggestBoundingClientRect} from '../get-biggest-bounding-client-rect'
 import type {InternalState} from '../internal-state';
 import {getBackgroundImageRect, splitAtTopLevel} from './background-image-rect';
 import {createCssMask} from './css-mask';
-import type {MaskImageInfo} from './mask-image';
+import {type MaskImageInfo, needsCssTiling} from './mask-image';
 import {isWebKit} from './opacity';
 import {getRasterImage} from './raster-image-loader';
 import {createSvgClipMask} from './svg-clip-mask';
@@ -44,6 +44,8 @@ const isTiledGradient = (
 };
 
 export const handleMask = async ({
+	parentCanvas,
+	parentRect,
 	maskImageInfo,
 	maskRect,
 	precomposeRect,
@@ -51,6 +53,8 @@ export const handleMask = async ({
 	scale,
 	internalState,
 }: {
+	parentCanvas: OffscreenCanvas;
+	parentRect: DOMRect;
 	maskImageInfo: MaskImageInfo;
 	maskRect: DOMRect;
 	precomposeRect: DOMRect;
@@ -68,6 +72,50 @@ export const handleMask = async ({
 			scale,
 			internalState,
 		});
+		// WebKit rounds fractional tile samples in the coordinate space of the
+		// drawing surface. Rasterize siblings on the same pixel grid. Only
+		// borrow the surface synchronously after the image has loaded.
+		if (
+			isWebKit(navigator.userAgent) &&
+			maskImageInfo.layers.some(
+				(layer) => layer?.type === 'url' && needsCssTiling(layer.maskRepeat),
+			) &&
+			!maskImageInfo.style.maskClip.includes('no-clip') &&
+			maskRect.left >= parentRect.left &&
+			maskRect.top >= parentRect.top &&
+			(maskRect.right - parentRect.left) * scale <= parentCanvas.width &&
+			(maskRect.bottom - parentRect.top) * scale <= parentCanvas.height
+		) {
+			const x = Math.round((precomposeRect.left - parentRect.left) * scale);
+			const y = Math.round((precomposeRect.top - parentRect.top) * scale);
+			const {width: layerWidth, height: layerHeight} = tempContext.canvas;
+			const surface = internalState.getMaskSurface(
+				parentCanvas.width,
+				parentCanvas.height,
+			);
+			if (surface) {
+				try {
+					surface.drawImage(groupImage, x, y);
+					tempContext.globalCompositeOperation = 'destination-in';
+					tempContext.drawImage(
+						surface.canvas,
+						x,
+						y,
+						layerWidth,
+						layerHeight,
+						0,
+						0,
+						layerWidth,
+						layerHeight,
+					);
+				} finally {
+					surface.clearRect(x, y, layerWidth, layerHeight);
+				}
+
+				return;
+			}
+		}
+
 		const singleGradient =
 			maskImageInfo.layers.length === 1 &&
 			maskImageInfo.layers[0]?.type === 'gradient';
@@ -86,7 +134,7 @@ export const handleMask = async ({
 					!maskImageInfo.layers.some(
 						(layer) =>
 							layer?.type === 'luminance-url' ||
-							(layer?.type === 'url' && layer.maskRepeat.includes('space')),
+							(layer?.type === 'url' && needsCssTiling(layer.maskRepeat)),
 					),
 		});
 		if (!mask) throw new Error('Could not create mask group context');

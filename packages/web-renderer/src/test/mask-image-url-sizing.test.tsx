@@ -8,8 +8,16 @@ import {
 	maskMathExtendedTransparent,
 	maskMathExtendedMultipleTransparent,
 } from './fixtures/mask-image-url-math-size';
-import {maskImageUrlSizing, rasterMask} from './fixtures/mask-image-url-sizing';
-import {captureNativeReference, countNativePixels} from './native-reference';
+import {
+	maskImageUrlSizing,
+	rasterMask,
+	rasterMaskTiles,
+} from './fixtures/mask-image-url-sizing';
+import {
+	captureNativeReference,
+	countNativePixels,
+	compareNativePixels,
+} from './native-reference';
 import {testCompositions, testImage} from './utils';
 
 test('renders raster mask sizing and repeat at scale 2', async () => {
@@ -396,8 +404,6 @@ for (const unsupported of [
 		maskMode: 'luminance',
 		maskImage: 'url("' + rasterMask + '"), linear-gradient(white, transparent)',
 	},
-	{maskRepeat: 'space'},
-	{maskRepeat: 'round'},
 	{maskOrigin: 'content-box'},
 	{maskClip: 'content-box'},
 ]) {
@@ -531,3 +537,66 @@ for (const layered of [false, true]) {
 		},
 	);
 }
+
+test.for([0, 1, 2, 3])(
+	'matches native round and space URL masks at frame %i',
+	async (frame) => {
+		const reference = await captureNativeReference(rasterMaskTiles, frame, {
+			omitBackground: false,
+		});
+		const actual = await (
+			await renderStillOnWeb({
+				composition: rasterMaskTiles,
+				frame,
+				inputProps: {},
+				licenseKey: 'free-license',
+				allowHtmlInCanvas: false,
+			})
+		).blob({format: 'png'});
+		expect(
+			(await compareNativePixels(reference, actual)).mismatchedPixels,
+		).toBe(0);
+	},
+);
+
+test.for(['round', 'space'])(
+	'matches a 20px %s URL mask at the canvas edge',
+	async (maskRepeat) => {
+		const fixture = {
+			component: () => (
+				<div style={{backgroundColor: 'white', width: 100, height: 60}}>
+					<div
+						style={{
+							width: 100,
+							height: 60,
+							backgroundColor: 'red',
+							maskImage: 'url("' + rasterMask + '")',
+							maskSize: '20px 20px',
+							maskRepeat,
+						}}
+					/>
+				</div>
+			),
+			id: 'sized-mask-' + maskRepeat,
+			width: 100,
+			height: 60,
+			durationInFrames: 1,
+			fps: 30,
+		};
+		const reference = await captureNativeReference(fixture, 0, {
+			omitBackground: false,
+		});
+		const actual = await (
+			await renderStillOnWeb({
+				composition: fixture,
+				frame: 0,
+				inputProps: {},
+				licenseKey: 'free-license',
+				allowHtmlInCanvas: false,
+			})
+		).blob({format: 'png'});
+		expect(
+			(await compareNativePixels(reference, actual)).mismatchedPixels,
+		).toBe(0);
+	},
+);
