@@ -3,6 +3,8 @@ import {
 	getEmbeddedFontStyleForSvg,
 	insertFontStyleInSvg,
 } from './embed-registered-fonts-in-svg';
+import {parseFilterOutsets} from './filter-outsets';
+import {fitsGradientSurface} from './gradient-surface';
 import {hasLocalLayers} from './inset-paint';
 import {
 	preserveSvgAttributeSelectors,
@@ -461,8 +463,18 @@ const tracksVisibility = ({
 	}
 };
 
-// Without canvas filter support, let CSS filter the SVG and its gradient
-// together. Spatial filters need a larger paint region than this viewport.
+// WebKit rounds small blur kernels out beyond three standard deviations.
+// Leave a guard band per pass so the image edge cannot cut off the blur.
+const filterMargin = (filter: string | null) => {
+	const passes = filter?.match(/blur\(/g)?.length;
+	return filter && passes
+		? Math.ceil(parseFilterOutsets(filter).left) + 4 * passes
+		: 0;
+};
+
+export const svgBlurMargins = new WeakMap<HTMLImageElement, number>();
+
+// Without canvas filter support, let CSS filter the SVG and its gradient together.
 export const inlineGradientFilter = (
 	element: Element,
 	style: CSSStyleDeclaration,
@@ -483,9 +495,20 @@ export const inlineGradientFilter = (
 		style.boxShadow !== 'none' ||
 		style.borderRadius !== '0px' ||
 		style.outlineStyle !== 'none' ||
-		!/^((brightness|contrast|grayscale|hue-rotate|invert|opacity|saturate|sepia)\([^)]+\)\s*)+$/.test(
+		!/^((blur|brightness|contrast|grayscale|hue-rotate|invert|opacity|saturate|sepia)\([^)]+\)\s*)+$/.test(
 			style.filter,
 		)
+	)
+		return null;
+	const margin = filterMargin(style.filter);
+	if (
+		margin &&
+		(!style.width.endsWith('px') ||
+			!style.height.endsWith('px') ||
+			!fitsGradientSurface(
+				parseFloat(style.width) + 2 * margin,
+				parseFloat(style.height) + 2 * margin,
+			))
 	)
 		return null;
 	return style.filter;
@@ -1189,6 +1212,9 @@ export const turnSvgIntoDrawable = (
 	// Firefox also needs an outer root for selectors that depend on the
 	// authored SVG being a descendant of the document element.
 	const agent = svg.ownerDocument.defaultView?.navigator.userAgent ?? '';
+	const margin = inlineBackground ? filterMargin(inlineFilter) : 0;
+	const outerWidth = margin ? parseFloat(width) + 2 * margin + 'px' : width;
+	const outerHeight = margin ? parseFloat(height) + 2 * margin + 'px' : height;
 	let imageRoot = svgForSerialization;
 	if (
 		inlineBackground ||
@@ -1202,8 +1228,8 @@ export const turnSvgIntoDrawable = (
 			'http://www.w3.org/2000/svg',
 			'svg',
 		);
-		imageRoot.setAttribute('width', width);
-		imageRoot.setAttribute('height', height);
+		imageRoot.setAttribute('width', outerWidth);
+		imageRoot.setAttribute('height', outerHeight);
 		// Carried svg selectors must not paint or transform the viewport.
 		imageRoot.style.setProperty('all', 'initial', 'important');
 		// rem lengths resolve against the new image root, even when the
@@ -1213,8 +1239,8 @@ export const turnSvgIntoDrawable = (
 			getComputedStyle(svg.ownerDocument.documentElement).fontSize,
 			'important',
 		);
-		imageRoot.style.setProperty('width', width, 'important');
-		imageRoot.style.setProperty('height', height, 'important');
+		imageRoot.style.setProperty('width', outerWidth, 'important');
+		imageRoot.style.setProperty('height', outerHeight, 'important');
 		// Percentages were already resolved against the composition.
 		svgForSerialization.setAttribute('width', width);
 		svgForSerialization.setAttribute('height', height);
@@ -1234,13 +1260,13 @@ export const turnSvgIntoDrawable = (
 				'http://www.w3.org/2000/svg',
 				'foreignObject',
 			);
-			viewport.setAttribute('width', width);
-			viewport.setAttribute('height', height);
+			viewport.setAttribute('width', outerWidth);
+			viewport.setAttribute('height', outerHeight);
 			// Rules inside the SVG can also target the synthetic viewport.
 			viewport.style.setProperty('all', 'initial', 'important');
 			viewport.style.setProperty('display', 'block', 'important');
-			viewport.style.setProperty('width', width, 'important');
-			viewport.style.setProperty('height', height, 'important');
+			viewport.style.setProperty('width', outerWidth, 'important');
+			viewport.style.setProperty('height', outerHeight, 'important');
 			svgForSerialization.style.display = 'block';
 			for (const [property, value] of resolvedPaint) {
 				svgForSerialization.style.setProperty(property, value, 'important');
@@ -1250,6 +1276,12 @@ export const turnSvgIntoDrawable = (
 				svgForSerialization.style.setProperty(
 					'filter',
 					inlineFilter,
+					'important',
+				);
+			if (margin)
+				svgForSerialization.style.setProperty(
+					'margin',
+					margin + 'px',
 					'important',
 				);
 			viewport.appendChild(svgForSerialization);
@@ -1378,6 +1410,7 @@ export const turnSvgIntoDrawable = (
 
 		return new Promise<HTMLImageElement>((resolve, reject) => {
 			const image = new Image();
+			if (margin) svgBlurMargins.set(image, margin);
 			const blob = new Blob([markup], {
 				type: 'image/svg+xml;charset=utf-8',
 			});
@@ -1398,6 +1431,17 @@ export const turnSvgIntoDrawable = (
 					// Keep the outer SVG because selectors already exclude the
 					// synthetic root. Remove only its foreignObject viewport.
 					svgForSerialization.parentElement!.replaceWith(svgForSerialization);
+					// A nested SVG has no CSS margin. Restore the original destination
+					// when the browser only allows the unpadded blob fallback.
+					if (margin) {
+						svgBlurMargins.delete(image);
+						svgForSerialization.style.removeProperty('margin');
+						imageRoot.setAttribute('width', width);
+						imageRoot.setAttribute('height', height);
+						imageRoot.style.setProperty('width', width, 'important');
+						imageRoot.style.setProperty('height', height, 'important');
+					}
+
 					imageRoot.style.setProperty(
 						'background',
 						svgForSerialization.style.background,

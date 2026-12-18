@@ -3,6 +3,7 @@ import {
 	gradientOrigins,
 	drawImageThroughReadbackCanvas,
 } from './draw-dom-element';
+import {fitsGradientSurface} from './gradient-surface';
 import {hasLocalLayers} from './inset-paint';
 import {isWebKit} from './opacity';
 import {svgStylesBeforeFilter} from './preserve-svg-style-selectors';
@@ -35,13 +36,6 @@ export const needsGradientGroup = (element: Node, style: CSSStyleDeclaration) =>
 		style.backgroundImage.startsWith('radial-gradient('));
 
 const images = new WeakMap<Element, {key: string; image: HTMLImageElement}>();
-
-const fitsGradientSurface = (width: number, height: number) =>
-	width > 0 &&
-	height > 0 &&
-	width <= 8192 &&
-	height <= 8192 &&
-	width * height <= 16777216;
 
 // Delegate tile painting to CSS, including negative stops, transparent
 // periods and layered tiles. Only paint the background, never the subtree.

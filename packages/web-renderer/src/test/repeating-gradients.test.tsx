@@ -93,18 +93,21 @@ test.for([null, 'color:blue'])(
 	},
 );
 
-test('CSS filters paint the gradient and SVG content once without canvas filters', async (t) => {
-	if ('filter' in OffscreenCanvasRenderingContext2D.prototype) {
-		t.skip();
-		return;
-	}
+test.for([21, 22])(
+	'CSS filters paint the gradient and SVG content once without canvas filters (frame %i)',
+	async (frame, t) => {
+		if ('filter' in OffscreenCanvasRenderingContext2D.prototype) {
+			t.skip();
+			return;
+		}
 
-	await expectNativePixels({
-		composition: repeatingGradients,
-		frame: 21,
-		scale: 1,
-	});
-});
+		await expectNativePixels({
+			composition: repeatingGradients,
+			frame,
+			scale: 1,
+		});
+	},
+);
 
 test('a temporary SVG filter cannot activate a caption font selector', async () => {
 	// Compare the same opacity group with and without the inactive selector.

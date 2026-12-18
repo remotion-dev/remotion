@@ -7,7 +7,7 @@ import type {DrawFn} from './drawn-fn';
 import {parseFilterOutsets} from './filter-outsets';
 import {fitSvgIntoItsContainer} from './fit-svg-into-its-dimensions';
 import {hasTranslatedBounds} from './has-translated-bounds';
-import {turnSvgIntoDrawable} from './turn-svg-into-drawable';
+import {svgBlurMargins, turnSvgIntoDrawable} from './turn-svg-into-drawable';
 
 const getReadableImageError = (
 	err: unknown,
@@ -720,9 +720,17 @@ export const drawDomElement = (
 			const drawable = await turnSvgIntoDrawable(node, null, visibility);
 			const userAgent =
 				node.ownerDocument.defaultView?.navigator.userAgent ?? '';
+			const margin = svgBlurMargins.get(drawable);
 			drawSvg({
 				drawable,
-				dimensions,
+				dimensions: margin
+					? new DOMRect(
+							dimensions.left - margin,
+							dimensions.top - margin,
+							dimensions.width + 2 * margin,
+							dimensions.height + 2 * margin,
+						)
+					: dimensions,
 				contextToDraw,
 				readback:
 					/AppleWebKit/.test(userAgent) &&
