@@ -1,6 +1,7 @@
 import type {LogLevel} from 'remotion';
 import type {InternalState} from '../internal-state';
 import {createLayer} from '../take-screenshot';
+import {splitAtTopLevel} from './background-image-rect';
 import {getBlendMode} from './calculate-transforms';
 import {getBackgroundFill, isColorTransparent} from './get-background-fill';
 import {getBoxBasedOnBackgroundClip} from './get-padding-box';
@@ -87,10 +88,30 @@ export const drawBackground = async ({
 	};
 
 	const clipText = backgroundClip.includes('text');
-	// Filtered and transformed layers have their own paint coordinates. Rounding the
-	// local box here would shift the gradient before the layer is placed.
-	const backgroundBox =
-		clipText && !hasCssTransform && computedStyle.filter === 'none'
+	// In Chromium a translated text mask snaps in CSS layout coordinates
+	// before the transform is applied. Keep filters and non-translation
+	// transforms in their own paint coordinates.
+	const textMatrix =
+		clipText &&
+		hasCssTransform &&
+		computedStyle.filter === 'none' &&
+		backgroundImage.startsWith('linear-gradient(') &&
+		/Chrome\/|Chromium\//.test(
+			element.ownerDocument.defaultView?.navigator.userAgent ?? '',
+		)
+			? context.getTransform()
+			: null;
+	const translated =
+		textMatrix &&
+		textMatrix.a === scale &&
+		textMatrix.d === scale &&
+		textMatrix.b === 0 &&
+		textMatrix.c === 0
+			? textMatrix
+			: null;
+	const backgroundBox = translated
+		? snapTextBox(rect, 1)
+		: clipText && !hasCssTransform && computedStyle.filter === 'none'
 			? snapTextBox(rect, scale)
 			: rect;
 	// Align the clip and the tile to the same layout edges before scaling.
@@ -130,9 +151,26 @@ export const drawBackground = async ({
 		const originalWebkitBackgroundClip = element.style.webkitBackgroundClip;
 		element.style.backgroundClip = 'initial';
 		element.style.webkitBackgroundClip = 'initial';
+		if (translated) {
+			// Align the final bitmap to device pixels. Glyphs retain subpixel
+			// horizontal positioning, while the baseline snaps before translation.
+			offsetLeft =
+				(Math.round(offsetLeft * scale + translated.e) - translated.e) / scale;
+			offsetTop =
+				(Math.round(offsetTop * scale + translated.f) - translated.f) / scale;
+		}
+
+		// An individual Y translation is already in the measured glyph bounds.
+		// Use the composited origin so the mask does not round it a second time.
+		const [, translateY] = splitAtTopLevel(computedStyle.translate, ' ');
 		const textLayerCutout = new DOMRect(
-			boundingRect.left + parentOffsetLeft,
-			boundingRect.top + parentOffsetTop,
+			offsetLeft + parentOffsetLeft,
+			(Number.isInteger(scale) &&
+			!internalState.disableTextSnap &&
+			!translateY &&
+			!internalState.textAncestorY
+				? boundingRect.top
+				: offsetTop) + parentOffsetTop,
 			boundingRect.width,
 			boundingRect.height,
 		);
@@ -273,8 +311,8 @@ export const drawBackground = async ({
 			backgroundSize: layer.backgroundSize,
 			contextToDraw: backgroundContext,
 			boundingRect,
-			offsetLeft: boundingRect.left,
-			offsetTop: boundingRect.top,
+			offsetLeft: translated ? offsetLeft : boundingRect.left,
+			offsetTop: translated ? offsetTop : boundingRect.top,
 		});
 		backgroundContext.globalCompositeOperation = blendMode ?? 'source-over';
 		paintFill(
@@ -285,8 +323,8 @@ export const drawBackground = async ({
 		);
 		contextToDraw.drawImage(
 			backgroundCanvas,
-			boundingRect.left - offsetLeft,
-			boundingRect.top - offsetTop,
+			translated ? 0 : boundingRect.left - offsetLeft,
+			translated ? 0 : boundingRect.top - offsetTop,
 			backgroundCanvas.width / scale,
 			backgroundCanvas.height / scale,
 		);
