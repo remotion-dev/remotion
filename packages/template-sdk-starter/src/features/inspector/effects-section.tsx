@@ -2,10 +2,8 @@
 
 import {
   getEditorSelectionItemKey,
-  getEditorSequenceReorderInsertionIndex,
   getEffectAddition,
   getEffectCatalog,
-  getTimelineEffectReorderSelection,
   useEditorSelection,
   type EditorSelectionItem,
 } from "@remotion/sdk";
@@ -22,6 +20,7 @@ import {
   type ResolvedLayer,
 } from "../layers/layers";
 import { getEffectAdditionText } from "./effect-addition-text";
+import { getEffectMove } from "./effect-move";
 
 const effectCatalog = getEffectCatalog();
 
@@ -64,35 +63,6 @@ export const EffectsSection: React.FC<{ readonly layer: ResolvedLayer }> = ({
     selection.selectedItems.map(getEditorSelectionItemKey),
   );
 
-  const getMove = (effectIndex: number, direction: "up" | "down") => {
-    const effectIndices = getTimelineEffectReorderSelection({
-      draggedItem: {
-        type: "sequence-effect",
-        nodePathInfo: layer.nodePathInfo,
-        i: effectIndex,
-      },
-      selectedItems: selection.selectedItems,
-    });
-    const targetIndex =
-      direction === "up"
-        ? Math.min(...effectIndices) - 1
-        : Math.max(...effectIndices) + 1;
-    if (
-      targetIndex >= effects.length ||
-      !editable[effectIndex] ||
-      !editable[targetIndex]
-    ) {
-      return null;
-    }
-
-    const toIndex = getEditorSequenceReorderInsertionIndex({
-      sourceIndexes: effectIndices,
-      targetIndex,
-      position: direction === "up" ? "before" : "after",
-    });
-    return toIndex === null ? null : { effectIndices, toIndex };
-  };
-
   return (
     <section aria-label="Effects" className="flex flex-col gap-2">
       <h3 className="text-muted-foreground text-[11px] font-medium">Effects</h3>
@@ -101,8 +71,15 @@ export const EffectsSection: React.FC<{ readonly layer: ResolvedLayer }> = ({
           {effects.map((effect, i) => {
             const item = items[i];
             const selected = selectedKeys.has(getEditorSelectionItemKey(item));
-            const up = getMove(i, "up");
-            const down = getMove(i, "down");
+            const move = {
+              nodePathInfo: layer.nodePathInfo,
+              effectIndex: i,
+              selectedItems: selection.selectedItems,
+              effectCount: effects.length,
+              editable,
+            };
+            const up = getEffectMove({ ...move, direction: "up" });
+            const down = getEffectMove({ ...move, direction: "down" });
             return (
               <li
                 key={i}
