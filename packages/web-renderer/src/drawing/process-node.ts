@@ -139,13 +139,19 @@ export const getProjectedFill = (
 	if (!/Chrome\/|Chromium\//.test(agent)) return null;
 	const in3DGroup = hasPreserve3dParent(element);
 	if (in3DGroup && !supportsProjectedGroups(agent)) return null;
-	// A face parallel to the viewport can still scale when translated along Z.
-	if (
-		totalMatrix.m14 === 0 &&
-		totalMatrix.m24 === 0 &&
-		(totalMatrix.m44 === 1 || !in3DGroup || hasHardImageEdges())
-	)
-		return null;
+	// Orthographic rotation changes the projected edges even though w stays
+	// constant. Pure depth shears leave the rectangle unchanged.
+	if (totalMatrix.m14 === 0 && totalMatrix.m24 === 0) {
+		if (!in3DGroup || hasHardImageEdges()) return null;
+		const tilted = totalMatrix.m13 !== 0 || totalMatrix.m23 !== 0;
+		const unchanged =
+			totalMatrix.a === 1 &&
+			totalMatrix.d === 1 &&
+			totalMatrix.b === 0 &&
+			totalMatrix.c === 0;
+		if (totalMatrix.m44 === 1 && (!tilted || unchanged)) return null;
+	}
+
 	return {in3DGroup, ...transforms.getProjectedFillGeometry()};
 };
 
