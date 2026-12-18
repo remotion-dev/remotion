@@ -14,16 +14,18 @@ export type Layer = Pick<
 // list independently, starting with the topmost image.
 export const getLinearLayers = (style: CSSStyleDeclaration): Layer[] | null => {
 	const serialized = style.backgroundImage;
-	// A disabled overlay still occupies a slot before the first gradient.
-	const stacked = serialized.startsWith('none,')
-		? serialized.includes('linear-gradient(')
-		: serialized.startsWith('linear-gradient(') && serialized.includes('),');
-	if (!stacked) return null;
+	// Computed image functions are separated by a comma after the closing
+	// parenthesis. A disabled overlay still occupies a slot in each list.
+	if (!serialized.startsWith('none,') && !serialized.includes('),'))
+		return null;
 	const images = splitAtTopLevel(serialized, ',');
 	if (
 		images.length < 2 ||
 		!images.every(
-			(image) => image === 'none' || image.startsWith('linear-gradient('),
+			(image) =>
+				image === 'none' ||
+				image.startsWith('linear-gradient(') ||
+				image.startsWith('url('),
 		) ||
 		style.backgroundBlendMode
 			.split(',')
