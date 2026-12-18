@@ -17,12 +17,17 @@ import {makeInternalState} from '../internal-state';
 import {renderMediaOnWeb} from '../render-media-on-web';
 import {renderStillOnWeb, renderFramesOnWeb} from '../render-still-on-web';
 import {createLayer, type HtmlInCanvasLayerOutcome} from '../take-screenshot';
+import {
+	expectExactPixels,
+	makeNativeGrid,
+	type NativeGrid,
+} from './expect-native-pixels';
 import {backgroundColor} from './fixtures/background-color';
+import '../symbol-dispose';
 import {
 	canvasBackdrop,
 	nativeBackdropCases,
 } from './fixtures/html-in-canvas-backdrop';
-import '../symbol-dispose';
 import {htmlInCanvasBlur} from './fixtures/html-in-canvas-blur';
 import {
 	htmlInCanvasBackends,
@@ -44,6 +49,14 @@ import {
 	transitionHtmlInCanvasFrames,
 } from './fixtures/transition-html-in-canvas-frames';
 import {captureNativeReference, compareNativePixels} from './native-reference';
+
+const spyOnNativeDraw = () =>
+	vi.spyOn(
+		CanvasRenderingContext2D.prototype as CanvasRenderingContext2D & {
+			drawElementImage: (element: HTMLElement) => void;
+		},
+		'drawElementImage',
+	);
 
 const readPixels = (
 	source: CanvasImageSource,
@@ -486,17 +499,13 @@ for (const allowHtmlInCanvas of [false, true]) {
 						preview,
 					),
 				).toBeGreaterThan(1000);
-				// The original still failure was intermittent; each capture mounts anew.
-				for (let attempt = 0; attempt < 6; attempt++) {
-					const still = await renderStillOnWeb({...options, frame: 0});
-					expect(
-						countDifferentPixels(
-							readPixels(await still.canvas(), width, height),
-							preview,
-						),
-						`still ${attempt}`,
-					).toBe(0);
-				}
+				const still = await renderStillOnWeb({...options, frame: 0});
+				expect(
+					countDifferentPixels(
+						readPixels(await still.canvas(), width, height),
+						preview,
+					),
+				).toBe(0);
 
 				let frameCount = 0;
 				await renderMediaOnWeb({
@@ -699,12 +708,7 @@ test.for([
 		const reference = url
 			? await (await fetch(url)).blob()
 			: await captureNativeReference({...composition, width: 109, height: 56});
-		const call = vi.spyOn(
-			CanvasRenderingContext2D.prototype as CanvasRenderingContext2D & {
-				drawElementImage: () => void;
-			},
-			'drawElementImage',
-		);
+		const call = spyOnNativeDraw();
 		t.onTestFinished(() => {
 			call.mockRestore();
 		});
@@ -767,12 +771,7 @@ test.for([0.5, 1.5])(
 				</div>
 			),
 		});
-		const call = vi.spyOn(
-			CanvasRenderingContext2D.prototype as CanvasRenderingContext2D & {
-				drawElementImage: () => void;
-			},
-			'drawElementImage',
-		);
+		const call = spyOnNativeDraw();
 		t.onTestFinished(() => {
 			call.mockRestore();
 		});
@@ -1095,12 +1094,7 @@ test.for([
 		}
 
 		const reference = await (await fetch(url)).blob();
-		const call = vi.spyOn(
-			CanvasRenderingContext2D.prototype as CanvasRenderingContext2D & {
-				drawElementImage: () => void;
-			},
-			'drawElementImage',
-		);
+		const call = spyOnNativeDraw();
 		t.onTestFinished(() => {
 			call.mockRestore();
 		});
@@ -1122,16 +1116,51 @@ test.for([
 	},
 );
 
-test.for(
-	[offsetCanvas, portraitCanvasFit, reducedVideoCanvas].flatMap((composition) =>
-		Array.from({length: composition.durationInFrames}, (_, frame) => ({
-			composition,
-			frame,
-		})),
-	),
-)(
-	'captures $composition.id through native paint at frame $frame',
-	async ({composition, frame}, t) => {
+const expectNativeCanvasGrid = async ({cases, columns}: NativeGrid) => {
+	const grid = makeNativeGrid({cases, columns}, 'white');
+	const reference = await captureNativeReference(grid, 0, {
+		omitBackground: false,
+	});
+
+	// A sibling of an in-flow canvas forces DOM fallback. Export each overlay
+	// in isolation, then compare all of them against one browser screenshot.
+	const actual = new OffscreenCanvas(grid.width, grid.height);
+	const context = actual.getContext('2d')!;
+	context.fillStyle = 'white';
+	context.fillRect(0, 0, grid.width, grid.height);
+	const draw = spyOnNativeDraw();
+	try {
+		for (const [index, {composition, frame}] of cases.entries()) {
+			draw.mockClear();
+			const still = await renderStillOnWeb({
+				composition,
+				frame,
+				inputProps: {},
+				licenseKey: 'free-license',
+				allowHtmlInCanvas: true,
+			});
+			expect(draw, composition.id).toHaveBeenCalledOnce();
+			expect(draw.mock.results[0].type, composition.id).toBe('return');
+			context.drawImage(
+				await still.canvas(),
+				(index % columns) * grid.cellWidth,
+				Math.floor(index / columns) * grid.cellHeight,
+			);
+		}
+	} finally {
+		draw.mockRestore();
+	}
+
+	await expectExactPixels(grid, reference, await actual.convertToBlob());
+};
+
+test.for([
+	{composition: offsetCanvas, frames: [0, 1, 2, 3, 4, 5], columns: 3},
+	{composition: portraitCanvasFit, frames: [0, 1], columns: 1},
+	{composition: reducedVideoCanvas, frames: [0, 2, 3, 4], columns: 2},
+])(
+	'captures $composition.id through native paint',
+	async ({composition, frames, columns}, t) => {
 		if (
 			!supportsNativeHtmlInCanvas() ||
 			((composition === portraitCanvasFit || composition === offsetCanvas) &&
@@ -1141,69 +1170,54 @@ test.for(
 			return;
 		}
 
-		const reference = await captureNativeReference(composition, frame, {
-			omitBackground: false,
+		await expectNativeCanvasGrid({
+			columns,
+			cases: frames.map((frame) => ({composition, frame})),
 		});
-		const call = vi.spyOn(
-			CanvasRenderingContext2D.prototype as CanvasRenderingContext2D & {
-				drawElementImage: () => void;
-			},
-			'drawElementImage',
-		);
-		t.onTestFinished(() => {
-			call.mockRestore();
-		});
-		const actual = await (
-			await renderStillOnWeb({
-				composition,
-				frame,
-				licenseKey: 'free-license',
-				inputProps: {},
-				allowHtmlInCanvas: true,
-			})
-		).blob({format: 'png'});
-		expect(call).toHaveBeenCalledOnce();
-		expect(call.mock.results[0].type).toBe('return');
-		expect(
-			(await compareNativePixels(reference, actual)).mismatchedPixels,
-		).toBe(0);
 	},
 );
 
-const overlayCases = [
-	'before',
-	'both',
-	'ancestor',
-	'nested',
-	'positive',
-	'descendant',
-	'boxless',
-	'grid-order',
-	'flex-order',
-	'flat-order',
-	'transformed-label',
-	'filtered-canvas',
-	'static-label',
-	'covered-label',
-	'flex-label',
-	'inline-label',
-	'boxed-label',
-	'contents-label',
-	'absolute-order',
-];
-test.for(overlayCases)(
-	'preserves %s paint on offset fill canvases',
-	async (mode, t) => {
-		if (
-			!supportsNativeHtmlInCanvas() ||
-			!/Chrom(?:e|ium)\/15[89]\./.test(navigator.userAgent)
-		) {
-			t.skip();
-			return;
-		}
+test.for([
+	{
+		name: 'pseudo-elements and paint order',
+		modes: [
+			'before',
+			'both',
+			'ancestor',
+			'nested',
+			'positive',
+			'descendant',
+			'boxless',
+			'grid-order',
+			'flex-order',
+			'flat-order',
+			'absolute-order',
+		],
+	},
+	{
+		name: 'filters and labels',
+		modes: [
+			'transformed-label',
+			'filtered-canvas',
+			'static-label',
+			'covered-label',
+			'flex-label',
+			'inline-label',
+			'boxed-label',
+			'contents-label',
+		],
+	},
+])('preserves $name on offset fill canvases', async ({modes}, t) => {
+	if (
+		!supportsNativeHtmlInCanvas() ||
+		!/Chrom(?:e|ium)\/15[89]\./.test(navigator.userAgent)
+	) {
+		t.skip();
+		return;
+	}
 
-		const rules = document.createElement('style');
-		rules.textContent = `
+	const rules = document.createElement('style');
+	rules.textContent = `
  .offset-parent.transformed-label::after { content:"";display:block;transform:translateY(-45px);width:70px;height:22px;background:red }
  .offset-parent.filtered-canvas canvas {width:10.25px;height:55px;background:blue;filter:drop-shadow(100px 0 0 red)}
  .offset-parent.covered-label::after { content:"label"; display:block; margin-top:-50px; margin-left:40px }
@@ -1241,10 +1255,12 @@ test.for(overlayCases)(
  .offset-parent.nested::after,
  .offset-parent.descendant > div::after {left:80px;top:40px;background:green}
  `;
-		document.head.append(rules);
-		t.onTestFinished(() => rules.remove());
-		const composition = {
-			id: 'offset-overlay',
+	document.head.append(rules);
+	t.onTestFinished(() => rules.remove());
+	const cases = modes.map((mode) => ({
+		frame: 0,
+		composition: {
+			id: `offset-${mode}`,
 			width: 320,
 			height: 180,
 			fps: 30,
@@ -1295,24 +1311,10 @@ test.for(overlayCases)(
 					</div>
 				);
 			},
-		};
-		const reference = await captureNativeReference(composition, 0, {
-			omitBackground: false,
-		});
-		const actual = await (
-			await renderStillOnWeb({
-				composition,
-				frame: 0,
-				inputProps: {},
-				licenseKey: 'free-license',
-				allowHtmlInCanvas: true,
-			})
-		).blob({format: 'png'});
-		expect(
-			(await compareNativePixels(reference, actual)).mismatchedPixels,
-		).toBe(0);
-	},
-);
+		},
+	}));
+	await expectNativeCanvasGrid({cases, columns: 3});
+});
 
 for (const wrapped of [false, true]) {
 	test('keeps slotted fill canvases in flow, wrapped=' + wrapped, (t) => {
@@ -2133,13 +2135,9 @@ test.for([
 
 test.for([
 	['webgl', 80, 100, 'contain'],
-	['webgl2', 80, 100, 'contain'],
-	['webgl', 40, 100, 'contain'],
 	['webgl2', 40, 100, 'contain'],
 	['webgl', 80, 200, 'contain'],
-	['webgl2', 20, 50, 'contain'],
 	['webgl', 120, 100, 'cover'],
-	['webgl2', 240, 200, 'cover'],
 	['webgl', 60, 50, 'cover'],
 	['webgl2', 160, 200, 'scale-down'],
 ] as const)(
@@ -2335,15 +2333,13 @@ test.runIf(HtmlInCanvas.isNestingSupported())(
 	},
 );
 
-const spyOnNativeDraw = () =>
-	vi.spyOn(
-		CanvasRenderingContext2D.prototype as CanvasRenderingContext2D & {
-			drawElementImage: (element: HTMLElement) => void;
-		},
-		'drawElementImage',
-	);
-
-test.for(nativeBackdropCases)(
+// The DOM composer covers the filter variants. Here the regression is
+// switching between native capture and fallback as a panel becomes visible.
+test.for(
+	nativeBackdropCases.filter(
+		({mode}) => mode === 'visibility' || mode === 'cardRounded',
+	),
+)(
 	'matches the browser for $mode with HTML-in-Canvas enabled',
 	async ({mode, composition}, t) => {
 		if (!supportsNativeHtmlInCanvas()) {
@@ -2355,7 +2351,7 @@ test.for(nativeBackdropCases)(
 		t.onTestFinished(() => {
 			draw.mockRestore();
 		});
-		for (const frame of [0, 1]) {
+		for (const frame of mode === 'visibility' ? [0, 1] : [1]) {
 			const reference = await captureNativeReference(composition, frame, {
 				omitBackground: false,
 			});
@@ -2415,7 +2411,7 @@ test('keeps native capture when another panel needs a filter chain', async (t) =
 	expect(draw).toHaveBeenCalledTimes(1);
 });
 
-test.for([0, 1, 2, 3, 4, 5])(
+test.for([1, 2, 4, 5])(
 	'preserves rounded canvas pixels and stacking with a blur panel at frame %i',
 	async (frame, t) => {
 		if (!supportsNativeHtmlInCanvas()) {

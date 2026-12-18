@@ -1,8 +1,8 @@
 import {expect, test} from 'vitest';
 import {page} from 'vitest/browser';
 import {turnSvgIntoDrawable} from '../drawing/turn-svg-into-drawable';
-import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
+import {expectNativePixels} from './expect-native-pixels';
 import {
 	visibilityCascade,
 	probeTransition,
@@ -38,42 +38,64 @@ import {
 	templateVisibility,
 	symbolVisibility,
 } from './fixtures/stylesheet-visibility';
-import {captureNativeReference, compareNativePixels} from './native-reference';
+import {compareNativePixels} from './native-reference';
+
+// These fixtures use distinct class names and SVG IDs. Keep document-wide
+// selectors, imported stylesheets and viewport queries isolated below.
+test.for([
+	{
+		name: 'cascade, inheritance and custom properties',
+		fixtures: [
+			visibilityCascade,
+			trailingVisibility,
+			variablePriority,
+			visibilityDependencies,
+			nestedVisibility,
+			winningVisibility,
+			inheritedIconVariables,
+			symbolVisibility,
+			templateVisibility,
+		],
+	},
+	{
+		name: 'scoped styles, containers and live styles',
+		fixtures: [
+			scopedChild,
+			scopedVisibility,
+			queriedVisibility,
+			liveVisibility,
+			hiddenOpacityGroup,
+			collapsedRow,
+			inheritedBackground,
+			referencedShape,
+			probeBackground,
+		],
+	},
+	{
+		name: 'transitions and variable registration',
+		fixtures: [probeTransition, probeRegistration],
+	},
+])('respects CSS visibility for $name', async ({fixtures}) => {
+	await expectNativePixels({
+		columns: 3,
+		cases: fixtures.map((composition) => ({composition, frame: 0})),
+	});
+});
 
 test.for([
-	visibilityCascade,
-	probeTransition,
-	probeRegistration,
-	probeBackground,
-	trailingVisibility,
-	variablePriority,
-	namespaceVisibility,
-	visibilityDependencies,
 	visibilitySnapshot,
-	nestedVisibility,
-	scopedChild,
+	namespaceVisibility,
 	opaqueStylesheet,
 	mediaSelector,
 	mediaVisibility,
-	scopedVisibility,
-	queriedVisibility,
-	liveVisibility,
-	winningVisibility,
 	viewportSelectors,
 	importedVisibility,
 	relativeViewport,
 	viewportOpacity,
-	referencedShape,
 	stylesheetVisibility,
-	hiddenOpacityGroup,
 	instanceVisibility,
-	collapsedRow,
-	inheritedBackground,
 	scaffoldVisibility,
 	svgVisibilityIdentifiers,
-	inheritedIconVariables,
-	templateVisibility,
-	symbolVisibility,
 ])('respects CSS visibility in $id', async (composition, t) => {
 	if (composition === opaqueStylesheet) {
 		const sheet = document.createElement('style');
@@ -112,21 +134,7 @@ test.for([
 	}
 
 	for (let frame = 0; frame < composition.durationInFrames; frame++) {
-		const reference = await captureNativeReference(composition, frame, {
-			omitBackground: false,
-		});
-		const actual = await (
-			await renderStillOnWeb({
-				composition,
-				frame,
-				inputProps: {},
-				licenseKey: 'free-license',
-				allowHtmlInCanvas: false,
-			})
-		).blob({format: 'png'});
-		expect(
-			(await compareNativePixels(reference, actual)).mismatchedPixels,
-		).toBe(0);
+		await expectNativePixels({composition, frame, scale: 1});
 	}
 });
 

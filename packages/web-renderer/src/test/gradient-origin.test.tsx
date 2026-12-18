@@ -4,13 +4,32 @@ import {hasHardImageEdges} from '../drawing/has-hard-image-edges';
 import {getBiggestBoundingClientRect} from '../get-biggest-bounding-client-rect';
 import {renderFramesOnWeb} from '../index';
 import '../symbol-dispose';
+import {expectNativePixels} from './expect-native-pixels';
 import {gradientOrigin} from './fixtures/gradient-origin';
 import {captureNativeReference, compareNativePixels} from './native-reference';
 
-const frames = Array.from(
-	{length: gradientOrigin.durationInFrames},
-	(_, frame) => frame,
-);
+test.for([
+	{name: 'origin, repeat and clip lists', frames: [0, 1, 2, 3, 4, 5, 6, 8, 9]},
+	{
+		name: 'filters, rounded corners and transformed children',
+		// Keep the rounded gradients at the origin for software Chrome.
+		frames: [12, 10, 11, 13, 14, 19, 20, 21, 22],
+	},
+	{
+		name: 'fractional positions, oversized tiles and spaced repeats',
+		frames: [16, 17, 23, 24, 26, 30, 31, 36, 38],
+	},
+])('positions gradient tiles with $name', async ({frames}, t) => {
+	if (t.task.file.projectName !== 'chromium') {
+		t.skip();
+		return;
+	}
+
+	await expectNativePixels({
+		columns: 3,
+		cases: frames.map((frame) => ({composition: gradientOrigin, frame})),
+	});
+});
 
 // WebKit on macOS 26 dithers repeated gradients differently between
 // CSS and Canvas. Keep the mixed clip screenshots there and also check
@@ -21,74 +40,25 @@ const compareGradient = (project: string | undefined, frame: number) =>
 		(frame === 33 || frame === 34) &&
 		process.env.REMOTION_TEST_DARWIN_MAJOR === '27');
 
-test.for(frames)(
-	'positions linear gradient tiles independently of the painting clip at frame %i',
-	async (frame, t) => {
+// Exercise both scales for fractional tiles. Use 2× for a hard stop,
+// a calculated translation and an oversized tile.
+test.for([
+	{frame: 33, scale: 1},
+	{frame: 34, scale: 1},
+	{frame: 18, scale: 2},
+	{frame: 25, scale: 2},
+	{frame: 28, scale: 2},
+	{frame: 33, scale: 2},
+	{frame: 34, scale: 2},
+])(
+	'positions fractional gradient tiles at frame $frame, scale $scale',
+	async ({frame, scale}, t) => {
 		if (!compareGradient(t.task.file.projectName, frame)) {
 			t.skip();
 			return;
 		}
 
-		const [result] = await renderFramesOnWeb({
-			composition: gradientOrigin,
-			frames: [frame],
-			licenseKey: 'free-license',
-			inputProps: {},
-			allowHtmlInCanvas: false,
-		});
-		const reference = await captureNativeReference(gradientOrigin, frame, {
-			omitBackground: false,
-		});
-		const actual = await result.blob({format: 'png'});
-		expect(
-			(await compareNativePixels(reference, actual)).mismatchedPixels,
-		).toBe(0);
-	},
-);
-
-test.for(frames.slice(15))(
-	'preserves fractional gradient edges and transformed child paint at 2× at frame %i',
-	async (frame, t) => {
-		if (!compareGradient(t.task.file.projectName, frame)) {
-			t.skip();
-			return;
-		}
-
-		const {width, height, component: Content} = gradientOrigin;
-		const [result] = await renderFramesOnWeb({
-			composition: gradientOrigin,
-			frames: [frame],
-			scale: 2,
-			licenseKey: 'free-license',
-			inputProps: {},
-			allowHtmlInCanvas: false,
-		});
-		const reference = await captureNativeReference(
-			{
-				...gradientOrigin,
-				width: width * 2,
-				height: height * 2,
-				component: () => (
-					<div
-						style={{
-							position: 'absolute',
-							width,
-							height,
-							transform: 'scale(2)',
-							transformOrigin: 'top left',
-						}}
-					>
-						<Content />
-					</div>
-				),
-			},
-			frame,
-			{omitBackground: false},
-		);
-		const actual = await result.blob({format: 'png'});
-		expect(
-			(await compareNativePixels(reference, actual)).mismatchedPixels,
-		).toBe(0);
+		await expectNativePixels({composition: gradientOrigin, frame, scale});
 	},
 );
 
@@ -505,51 +475,35 @@ test('composites filtered bitmaps against the backdrop in accelerated Chromium',
 	expect((await compareNativePixels(ref, actual)).mismatchedPixels).toBe(0);
 });
 
-test.for(['scale(4)', 'scale(4,2)', 'scale(1.5)'])(
-	'magnified radial gradient %s',
-	async (transform) => {
-		const composition = {
-			...gradientOrigin,
-			width: 400,
-			height: 400,
-			component: () => (
-				<div style={{width: 400, height: 400, background: 'white'}}>
+test('magnifies a filtered radial gradient on both axes at different scales', async () => {
+	const composition = {
+		...gradientOrigin,
+		width: 400,
+		height: 200,
+		component: () => (
+			<div style={{width: 400, height: 200, background: 'white'}}>
+				<div
+					style={{
+						width: 400,
+						height: 200,
+						filter: 'opacity(0.5)',
+						background: 'conic-gradient(red, red)',
+					}}
+				>
 					<div
 						style={{
-							width: 400,
-							height: 400,
-							filter: 'opacity(0.5)',
-							background: 'conic-gradient(red, red)',
+							width: 100,
+							height: 100,
+							boxSizing: 'border-box',
+							border: '4px solid transparent',
+							transform: 'scale(4,2)',
+							transformOrigin: 'top left',
+							backgroundImage: 'radial-gradient(circle,blue 50%,lime 50%)',
 						}}
-					>
-						<div
-							style={{
-								width: 100,
-								height: 100,
-								boxSizing: 'border-box',
-								border: '4px solid transparent',
-								transform,
-								transformOrigin: 'top left',
-								backgroundImage: 'radial-gradient(circle,blue 50%,lime 50%)',
-							}}
-						/>
-					</div>
+					/>
 				</div>
-			),
-		};
-		const reference = await captureNativeReference(composition, 0, {
-			omitBackground: false,
-		});
-		const [result] = await renderFramesOnWeb({
-			composition,
-			frames: [0],
-			licenseKey: 'free-license',
-			inputProps: {},
-			allowHtmlInCanvas: false,
-		});
-		const actual = await result.blob({format: 'png'});
-		expect(
-			(await compareNativePixels(reference, actual)).mismatchedPixels,
-		).toBe(0);
-	},
-);
+			</div>
+		),
+	};
+	await expectNativePixels({composition, frame: 0, scale: 1});
+});

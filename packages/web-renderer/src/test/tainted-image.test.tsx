@@ -27,7 +27,7 @@ test('should throw readable error when image is blocked by CORS', async () => {
 
 	const Component: React.FC = () => (
 		<AbsoluteFill>
-			<Img src={imageUrl.href} />
+			<Img src={imageUrl.href} maxRetries={0} />
 		</AbsoluteFill>
 	);
 

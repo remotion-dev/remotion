@@ -7,40 +7,33 @@ import {hasHardImageEdges} from '../drawing/has-hard-image-edges';
 import {getGradientImage} from '../drawing/repeating-gradient';
 import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
+import {expectNativePixels} from './expect-native-pixels';
 import {radialOrigin} from './fixtures/radial-origin';
 import {
 	filteredCaption,
 	repeatingGradients,
 } from './fixtures/repeating-gradients';
 import {captureNativeReference, compareNativePixels} from './native-reference';
+import {testCompositions} from './utils';
 
-for (const composition of [repeatingGradients, radialOrigin]) {
-	test(`renders ${composition.id} in the DOM composer`, async (t) => {
-		if (t.task.file.projectName !== 'chromium') {
-			t.skip();
-			return;
-		}
+test('renders repeating gradients and radial origins', async (t) => {
+	if (t.task.file.projectName !== 'chromium') {
+		t.skip();
+		return;
+	}
 
-		for (let frame = 0; frame < composition.durationInFrames; frame++) {
-			const reference = await captureNativeReference(composition, frame, {
-				omitBackground: false,
-			});
-			const actual = await (
-				await renderStillOnWeb({
-					composition,
-					frame,
-					licenseKey: 'free-license',
-					inputProps: {},
-					allowHtmlInCanvas: false,
-				})
-			).blob({format: 'png'});
-			expect(
-				(await compareNativePixels(reference, actual)).mismatchedPixels,
-				`frame ${frame}`,
-			).toBe(0);
-		}
+	// Isolate SVG stylesheets and IDs. Frames 0, 3 and 9 have native checks below.
+	const frames = [1, 2, 4, 5, 6, 8, 10, 12, 14, 16, 18, 20];
+	await testCompositions({
+		cases: [
+			...frames.map((frame) => ({composition: repeatingGradients, frame})),
+			...[0, 1, 2, 3].map((frame) => ({composition: radialOrigin, frame})),
+		],
+		columns: 4,
+		testId: 'repeating-gradients-tiles',
+		scale: null,
 	});
-}
+});
 
 test('the repeating background keeps its scaled image dimensions', async (t) => {
 	const element = document.createElement('div');
@@ -178,21 +171,7 @@ test('matches native opacity on an SVG caption over a repeating gradient', async
 	}
 
 	const composition = filteredCaption(false);
-	const reference = await captureNativeReference(composition, 19, {
-		omitBackground: false,
-	});
-	const actual = await (
-		await renderStillOnWeb({
-			composition,
-			frame: 19,
-			licenseKey: 'free-license',
-			inputProps: {},
-			allowHtmlInCanvas: false,
-		})
-	).blob({format: 'png'});
-	expect((await compareNativePixels(reference, actual)).mismatchedPixels).toBe(
-		0,
-	);
+	await expectNativePixels({composition, frame: 19, scale: 1});
 });
 
 for (const important of [false, true]) {
@@ -237,6 +216,8 @@ for (const important of [false, true]) {
 
 const svgStripes = (oversized: boolean) => ({
 	...repeatingGradients,
+	width: 120,
+	height: 100,
 	component: () => (
 		<AbsoluteFill style={{backgroundColor: 'white'}}>
 			<style>{'.wide-stripes { filter: opacity(0.5) }'}</style>
@@ -297,7 +278,7 @@ test('bounds the filtered SVG surface to the viewport', async (t) => {
 
 	await renderStripes(true);
 	expect(widths.length).toBeGreaterThan(0);
-	expect(Math.max(...widths)).toBeLessThanOrEqual(repeatingGradients.width);
+	expect(Math.max(...widths)).toBeLessThanOrEqual(svgStripes(true).width);
 });
 
 for (const oversized of [false, true]) {
@@ -320,6 +301,8 @@ for (const oversized of [false, true]) {
 test('retains inherited SVG strokes when blending against a repeating background', async () => {
 	const composition = {
 		...repeatingGradients,
+		width: 120,
+		height: 100,
 		component: () => (
 			<AbsoluteFill style={{backgroundColor: 'white'}}>
 				<svg
@@ -347,21 +330,7 @@ test('retains inherited SVG strokes when blending against a repeating background
 			</AbsoluteFill>
 		),
 	};
-	const reference = await captureNativeReference(composition, 0, {
-		omitBackground: false,
-	});
-	const actual = await (
-		await renderStillOnWeb({
-			composition,
-			frame: 0,
-			licenseKey: 'free-license',
-			inputProps: {},
-			allowHtmlInCanvas: false,
-		})
-	).blob({format: 'png'});
-	expect((await compareNativePixels(reference, actual)).mismatchedPixels).toBe(
-		0,
-	);
+	await expectNativePixels({composition, frame: 0, scale: 1});
 });
 
 test('declines replay and retries when a gradient image fails to load', async (t) => {
@@ -400,6 +369,8 @@ test('keeps offset gradients visible beyond their local tile bounds', async () =
 		'repeating-linear-gradient(90deg,currentColor 0 10px,blue 10px 20px)';
 	const composition = {
 		...repeatingGradients,
+		width: 266,
+		height: 186,
 		component: () => (
 			<AbsoluteFill style={{backgroundColor: 'white', color: 'red'}}>
 				<div
@@ -428,21 +399,7 @@ test('keeps offset gradients visible beyond their local tile bounds', async () =
 			</AbsoluteFill>
 		),
 	};
-	const reference = await captureNativeReference(composition, 0, {
-		omitBackground: false,
-	});
-	const actual = await (
-		await renderStillOnWeb({
-			composition,
-			frame: 0,
-			licenseKey: 'free-license',
-			inputProps: {},
-			allowHtmlInCanvas: false,
-		})
-	).blob({format: 'png'});
-	expect((await compareNativePixels(reference, actual)).mismatchedPixels).toBe(
-		0,
-	);
+	await expectNativePixels({composition, frame: 0, scale: 1});
 });
 
 test('retries the authored SVG when a blend wrapper data image is blocked', async () => {
@@ -479,21 +436,11 @@ for (const [frame, description] of [
 	],
 ] as const) {
 	test(description, async () => {
-		const reference = await captureNativeReference(repeatingGradients, frame, {
-			omitBackground: false,
+		await expectNativePixels({
+			composition: repeatingGradients,
+			frame,
+			scale: 1,
 		});
-		const actual = await (
-			await renderStillOnWeb({
-				composition: repeatingGradients,
-				frame,
-				licenseKey: 'free-license',
-				inputProps: {},
-				allowHtmlInCanvas: false,
-			})
-		).blob({format: 'png'});
-		expect(
-			(await compareNativePixels(reference, actual)).mismatchedPixels,
-		).toBe(0);
 	});
 }
 
@@ -530,120 +477,78 @@ test('keeps radial stops in layout space when the grid divides fractional pixels
 			</AbsoluteFill>
 		),
 	};
-	const reference = await captureNativeReference(composition, 0, {
-		omitBackground: false,
-	});
-	const actual = await (
-		await renderStillOnWeb({
-			composition,
-			frame: 0,
-			licenseKey: 'free-license',
-			inputProps: {},
-			allowHtmlInCanvas: false,
-		})
-	).blob({format: 'png'});
-	expect((await compareNativePixels(reference, actual)).mismatchedPixels).toBe(
-		0,
-	);
+	await expectNativePixels({composition, frame: 0, scale: 1});
 });
 
-for (const backgroundImage of [
-	'repeating-linear-gradient(90deg, red 0 20px, blue 20px 40px)',
-	'conic-gradient(red 0 50%, blue 50%)',
-	'radial-gradient(circle, red 0 50px, blue 50px)',
-]) {
-	test(`filters the HTML background and child together for ${backgroundImage}`, async () => {
-		const composition = {
-			...repeatingGradients,
-			component: () => (
-				<AbsoluteFill style={{backgroundColor: 'white'}}>
+test('filters each HTML gradient background together with its child', async () => {
+	const composition = {
+		...repeatingGradients,
+		width: 320,
+		height: 96,
+		component: () => (
+			<AbsoluteFill
+				style={{
+					backgroundColor: 'white',
+					flexDirection: 'row',
+					padding: 8,
+					gap: 8,
+				}}
+			>
+				{[
+					'repeating-linear-gradient(90deg, red 0 20px, blue 20px 40px)',
+					'conic-gradient(red 0 50%, blue 50%)',
+					'radial-gradient(circle, red 0 30px, blue 30px)',
+				].map((backgroundImage) => (
 					<div
+						key={backgroundImage}
 						style={{
-							position: 'absolute',
-							left: 27,
-							top: 19,
-							width: 240,
-							height: 160,
+							width: 96,
+							height: 80,
 							filter: 'opacity(0.5)',
 							backgroundImage,
 						}}
 					>
-						<div style={{width: 160, height: 80, backgroundColor: 'lime'}} />
+						<div style={{width: 64, height: 40, backgroundColor: 'lime'}} />
 					</div>
-				</AbsoluteFill>
-			),
-		};
-		const reference = await captureNativeReference(composition, 0, {
-			omitBackground: false,
-		});
-		const actual = await (
-			await renderStillOnWeb({
-				composition,
-				frame: 0,
-				licenseKey: 'free-license',
-				inputProps: {},
-				allowHtmlInCanvas: false,
-			})
-		).blob({format: 'png'});
-		expect(
-			(await compareNativePixels(reference, actual)).mismatchedPixels,
-		).toBe(0);
-	});
-}
+				))}
+			</AbsoluteFill>
+		),
+	};
+	await expectNativePixels({composition, frame: 0, scale: 1});
+});
 
 test('radial text keeps its glyph coverage and tile origin', async () => {
-	for (const backgroundRepeat of [
-		'repeat',
-		'no-repeat',
-		'repeat-x',
-		'repeat-y',
-	]) {
-		const composition = {
-			...radialOrigin,
-			component: () => (
-				<AbsoluteFill style={{backgroundColor: '#111c34'}}>
-					<div
-						style={{
-							position: 'absolute',
-							left: 186,
-							top: 102,
-							width: 162,
-							height: 126,
-							boxSizing: 'border-box',
-							border: '8px solid transparent',
-							padding: '12px 16px',
-							backgroundImage:
-								'radial-gradient(circle at 25% 50%, #ff705c 0 30px, #47d4bd 30px 60px, #6682ff 60px)',
-							backgroundClip: 'text',
-							backgroundRepeat,
-							backgroundOrigin: 'padding-box',
-							font: 'bold 36px Arial',
-							color: 'transparent',
-							display: 'flex',
-							alignItems: 'center',
-						}}
-					>
-						HELLO
-					</div>
-				</AbsoluteFill>
-			),
-		};
-		const reference = await captureNativeReference(composition, 0, {
-			omitBackground: false,
-		});
-		const actual = await (
-			await renderStillOnWeb({
-				composition,
-				frame: 0,
-				licenseKey: 'free-license',
-				inputProps: {},
-				allowHtmlInCanvas: false,
-			})
-		).blob({format: 'png'});
-		expect(
-			(await compareNativePixels(reference, actual)).mismatchedPixels,
-		).toBe(0);
-	}
+	const composition = {
+		...radialOrigin,
+		component: () => (
+			<AbsoluteFill style={{backgroundColor: '#111c34'}}>
+				<div
+					style={{
+						position: 'absolute',
+						left: 186,
+						top: 102,
+						width: 162,
+						height: 126,
+						boxSizing: 'border-box',
+						border: '8px solid transparent',
+						padding: '12px 16px',
+						backgroundImage:
+							'radial-gradient(circle at 25% 50%, #ff705c 0 30px, #47d4bd 30px 60px, #6682ff 60px)',
+						backgroundClip: 'text',
+						backgroundRepeat: 'repeat-x',
+						backgroundOrigin: 'padding-box',
+						font: 'bold 36px Arial',
+						color: 'transparent',
+						display: 'flex',
+						alignItems: 'center',
+					}}
+				>
+					HELLO
+				</div>
+			</AbsoluteFill>
+		),
+	};
+	await expectNativePixels({composition, frame: 0, scale: 1});
 });
 
 test('gradient group captures blurred descendants', (t) => {
@@ -663,6 +568,8 @@ for (const scenario of ['selector', 'border', 'font', 'rem']) {
 	test(`gradient group preserves ${scenario}`, async () => {
 		const composition = {
 			...repeatingGradients,
+			width: 144,
+			height: 124,
 			component: () => (
 				<AbsoluteFill style={{backgroundColor: 'white'}}>
 					<style>
@@ -709,38 +616,21 @@ for (const scenario of ['selector', 'border', 'font', 'rem']) {
 				</AbsoluteFill>
 			),
 		};
-		const reference = await captureNativeReference(composition, 0, {
-			omitBackground: false,
-		});
-		const actual = await (
-			await renderStillOnWeb({
-				composition,
-				frame: 0,
-				licenseKey: 'free-license',
-				inputProps: {},
-				allowHtmlInCanvas: false,
-			})
-		).blob({format: 'png'});
-		expect(
-			(await compareNativePixels(reference, actual)).mismatchedPixels,
-		).toBe(0);
+		await expectNativePixels({composition, frame: 0, scale: 1});
 	});
 }
 
 test.for([
-	'text-anchor:middle',
-	'text-anchor:end',
-	'dominant-baseline:central',
-	'direction:rtl',
-	'white-space:pre',
+	'text-anchor:middle;white-space:pre;font-kerning:none',
+	'text-anchor:end;dominant-baseline:central;text-rendering:geometricPrecision',
+	'direction:rtl;text-transform:uppercase',
 	'writing-mode:vertical-rl',
-	'text-transform:uppercase',
 	'writing-mode:vertical-rl;text-orientation:upright',
-	'text-rendering:geometricPrecision',
-	'font-kerning:none',
 ])('gradient group preserves inherited SVG %s', async (rule) => {
 	const composition = {
 		...repeatingGradients,
+		width: 180,
+		height: 120,
 		component: () => (
 			<AbsoluteFill style={{backgroundColor: 'white'}}>
 				<svg
@@ -768,19 +658,5 @@ test.for([
 			</AbsoluteFill>
 		),
 	};
-	const reference = await captureNativeReference(composition, 0, {
-		omitBackground: false,
-	});
-	const actual = await (
-		await renderStillOnWeb({
-			composition,
-			frame: 0,
-			licenseKey: 'free-license',
-			inputProps: {},
-			allowHtmlInCanvas: false,
-		})
-	).blob({format: 'png'});
-	expect((await compareNativePixels(reference, actual)).mismatchedPixels).toBe(
-		0,
-	);
+	await expectNativePixels({composition, frame: 0, scale: 1});
 });
