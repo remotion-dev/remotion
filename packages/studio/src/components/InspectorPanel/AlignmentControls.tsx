@@ -1,6 +1,6 @@
 import {getCanvasLayerMove, getCanvasLayerMoveChanges} from '@remotion/sdk';
 import React, {useCallback, useContext, useMemo} from 'react';
-import {Internals, type CanUpdateSequencePropStatus} from 'remotion';
+import {Internals} from 'remotion';
 import {StudioServerConnectionCtx} from '../../helpers/client-id';
 import type {EditorLayer} from '../../helpers/get-timeline-sequence-sort-key';
 import {isStudioInteractivityEnabled} from '../../helpers/interactivity-enabled';
@@ -24,17 +24,6 @@ import {
 	computeAlignmentDelta,
 	type AlignmentDirection,
 } from './alignment-controls';
-
-const isPropStatusDraggable = (
-	propStatus: CanUpdateSequencePropStatus | undefined,
-) => {
-	return (
-		!propStatus ||
-		propStatus.status === 'static' ||
-		(propStatus.status === 'keyframed' &&
-			propStatus.interpolationFunction === 'interpolate')
-	);
-};
 
 const container: React.CSSProperties = {
 	display: 'flex',
@@ -237,8 +226,6 @@ const AlignmentControlsUnmemoized: React.FC<{
 	}
 
 	const {schema} = track.sequence.controls;
-	// Enum variants may change eligibility with the frame. Keep the action
-	// available in that case and resolve the active schema when clicked.
 	const hasSchemaVariants = Object.values(schema).some(
 		(field) => field.type === 'enum',
 	);
@@ -246,13 +233,14 @@ const AlignmentControlsUnmemoized: React.FC<{
 		return null;
 	}
 
-	const renderNodePropStatuses = Internals.getPropStatusesCtx(
+	const translateStatus = Internals.getPropStatusesCtx(
 		propStatuses,
 		track.nodePathInfo.sequenceSubscriptionKey,
-	);
-	const alignmentDisabled =
-		!hasSchemaVariants &&
-		!isPropStatusDraggable(renderNodePropStatuses?.[translateFieldKey]);
+	)?.[translateFieldKey];
+	const canAlign =
+		translateStatus?.status === 'static' ||
+		(translateStatus?.status === 'keyframed' &&
+			translateStatus.interpolationFunction === 'interpolate');
 
 	return (
 		<div style={container}>
@@ -260,38 +248,38 @@ const AlignmentControlsUnmemoized: React.FC<{
 				aria-label="Align left"
 				onClick={() => handleAlign('left')}
 				Icon={AlignLeftIcon}
-				disabled={alignmentDisabled}
+				disabled={!canAlign}
 			/>
 			<AlignmentButton
 				aria-label="Align center horizontally"
 				onClick={() => handleAlign('center-h')}
 				Icon={AlignCenterHorizontalIcon}
-				disabled={alignmentDisabled}
+				disabled={!canAlign}
 			/>
 			<AlignmentButton
 				aria-label="Align right"
 				onClick={() => handleAlign('right')}
 				Icon={AlignRightIcon}
-				disabled={alignmentDisabled}
+				disabled={!canAlign}
 			/>
 			<div style={verticalSpacer} />
 			<AlignmentButton
 				aria-label="Align top"
 				onClick={() => handleAlign('top')}
 				Icon={AlignTopIcon}
-				disabled={alignmentDisabled}
+				disabled={!canAlign}
 			/>
 			<AlignmentButton
 				aria-label="Align center vertically"
 				onClick={() => handleAlign('center-v')}
 				Icon={AlignCenterVerticalIcon}
-				disabled={alignmentDisabled}
+				disabled={!canAlign}
 			/>
 			<AlignmentButton
 				aria-label="Align bottom"
 				onClick={() => handleAlign('bottom')}
 				Icon={AlignBottomIcon}
-				disabled={alignmentDisabled}
+				disabled={!canAlign}
 			/>
 		</div>
 	);

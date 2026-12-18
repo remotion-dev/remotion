@@ -131,15 +131,6 @@ export const getCanvasLayerMove = ({
 		const runtimeValues = controls.runtimeValues.getSnapshot();
 		const propStatus: CanUpdateSequencePropStatus | null =
 			propStatuses?.[editorTranslateFieldKey] ?? null;
-		if (
-			propStatus?.status === 'keyframed' &&
-			propStatus.keyframes.some(
-				({value: keyframeValue}) =>
-					typeof keyframeValue === 'string' && keyframeValue.includes('%'),
-			)
-		) {
-			return 'not-in-pixels';
-		}
 
 		// Optimistic values can switch enum variants, which decides whether translate is active.
 		const field = getSelectedOutlineActiveSchema({
@@ -209,7 +200,14 @@ export const getCanvasLayerMove = ({
 
 		const start = String(value ?? '0px 0px');
 		const parsed = parseEditorTranslateWithUnits(start);
-		if (parsed === null) {
+		const hasPercentageKeyframes =
+			propStatus?.status === 'keyframed' &&
+			(start.includes('%') ||
+				propStatus.keyframes.some(
+					({value: keyframeValue}) =>
+						typeof keyframeValue === 'string' && keyframeValue.includes('%'),
+				));
+		if (parsed === null || hasPercentageKeyframes) {
 			reasonsBySource.set(sourceKey, 'not-in-pixels');
 			return 'not-in-pixels';
 		}
@@ -219,7 +217,6 @@ export const getCanvasLayerMove = ({
 		if (x.unit === '%' || y.unit === '%') {
 			const box = getTranslateReferenceBox(refForOutline?.current ?? null);
 			if (
-				propStatus?.status === 'keyframed' ||
 				box === null ||
 				(x.unit === '%' && !(box.width > 0)) ||
 				(y.unit === '%' && !(box.height > 0))
