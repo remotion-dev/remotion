@@ -19,6 +19,7 @@ import {
 	svgFilterFractionalReference,
 	svgFilterOffsetReference,
 	wideSvgShadow,
+	halfSizeSvgShadow,
 	svgShadowGraphs,
 	compactShadowGraphs,
 	svgFilterReviewReference,
@@ -445,7 +446,26 @@ test('loads the entire raster before applying an SVG shadow in WebKit', async (t
 		return;
 	}
 
-	await expectNativePixels({composition: wideSvgShadow, frame: 0, scale: 1});
+	// WebKit resamples a CSS-scaled filter differently from a higher
+	// device scale. Compare both exports to the same physical layout.
+	const reference = await captureNativeReference(wideSvgShadow, 0, {
+		omitBackground: false,
+	});
+	for (const composition of [wideSvgShadow, halfSizeSvgShadow]) {
+		const actual = await renderStillOnWeb({
+			composition,
+			frame: 0,
+			scale: wideSvgShadow.width / composition.width,
+			licenseKey: 'free-license',
+			inputProps: {},
+			allowHtmlInCanvas: false,
+		});
+		await expectExactPixels(
+			composition,
+			reference,
+			await actual.blob({format: 'png'}),
+		);
+	}
 });
 
 test('keeps page-relative SVG filter ink inside an opacity group in WebKit', async (t) => {

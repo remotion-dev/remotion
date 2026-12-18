@@ -440,10 +440,10 @@ const ShadowGraphs = ({size, cell}: Readonly<{size: number; cell: number}>) => {
 	);
 };
 
-export const wideSvgShadow = {
+const makeWideShadow = (size: number) => ({
 	id: 'wide-svg-filter',
-	width: 800,
-	height: 400,
+	width: 800 * size,
+	height: 400 * size,
 	durationInFrames: 1,
 	fps: 30,
 	component: () => (
@@ -459,9 +459,9 @@ export const wideSvgShadow = {
 						colorInterpolationFilters="sRGB"
 					>
 						<feDropShadow
-							dx={12}
-							dy={8}
-							stdDeviation={4}
+							dx={12 * size}
+							dy={8 * size}
+							stdDeviation={4 * size}
 							floodColor="black"
 							floodOpacity={0.5}
 						/>
@@ -471,10 +471,10 @@ export const wideSvgShadow = {
 			<div
 				style={{
 					position: 'absolute',
-					left: 100,
-					top: 100,
-					width: 600,
-					height: 200,
+					left: 100 * size,
+					top: 100 * size,
+					width: 600 * size,
+					height: 200 * size,
 					backgroundColor: '#edf7ff',
 					filter: 'url(#wide-shadow)',
 				}}
@@ -482,17 +482,19 @@ export const wideSvgShadow = {
 				<div
 					style={{
 						position: 'absolute',
-						left: 40,
-						top: 30,
-						width: 400,
-						height: 120,
+						left: 40 * size,
+						top: 30 * size,
+						width: 400 * size,
+						height: 120 * size,
 						backgroundColor: '#e35a12',
 					}}
 				/>
 			</div>
 		</AbsoluteFill>
 	),
-};
+});
+export const wideSvgShadow = makeWideShadow(1);
+export const halfSizeSvgShadow = makeWideShadow(0.5);
 const makeShadowGraphs = (size: number, cell: number) =>
 	({
 		id: 'svg-shadow-graphs',
