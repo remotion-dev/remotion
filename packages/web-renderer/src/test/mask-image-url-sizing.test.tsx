@@ -13,6 +13,7 @@ import {
 	maskImageUrlSizing,
 	rasterMask,
 	rasterMaskTiles,
+	unclippedRasterMask,
 } from './fixtures/mask-image-url-sizing';
 import {
 	captureNativeReference,
@@ -388,50 +389,48 @@ test('matches native raster luminance sizing, tiling and mask composition', asyn
 	await expectNativePixels({columns: 8, cases: masks});
 });
 
-for (const unsupported of [
-	{
-		maskMode: 'luminance',
-		maskImage: 'url("' + rasterMask + '"), linear-gradient(white, transparent)',
-	},
-	{
-		maskOrigin: 'content-box',
-		maskClip: 'content-box, no-clip',
-		maskImage: 'url("' + rasterMask + '"), url("' + rasterMask + '")',
-	},
-	{maskClip: 'no-clip'},
-]) {
-	test(`rejects unsupported raster mask styles: ${JSON.stringify(unsupported)}`, async () => {
-		const Component = () => (
-			<div
-				style={{
-					width: 100,
-					height: 60,
-					backgroundColor: 'red',
-					maskImage: `url("${rasterMask}")`,
-					maskSize: '20px 20px',
-					maskRepeat: 'repeat',
-					...unsupported,
-				}}
-			/>
-		);
-		await expect(
-			renderStillOnWeb({
-				composition: {
-					component: Component,
-					id: 'unsupported-mask',
-					fps: 30,
-					width: 100,
-					height: 60,
-					durationInFrames: 1,
-				},
-				frame: 0,
-				inputProps: {},
-				licenseKey: 'free-license',
-				allowHtmlInCanvas: false,
-			}),
-		).rejects.toThrow('Unsupported value');
+test('paints no-clip raster tiles beyond the border box', async () => {
+	await expectNativePixels({
+		columns: 3,
+		cases: Array.from(
+			{length: unclippedRasterMask.durationInFrames},
+			(_, frame) => ({composition: unclippedRasterMask, frame}),
+		),
 	});
-}
+});
+
+test('rejects a luminance URL mask combined with a luminance gradient', async () => {
+	const Component = () => (
+		<div
+			style={{
+				width: 100,
+				height: 60,
+				backgroundColor: 'red',
+				maskImage:
+					'url("' + rasterMask + '"), linear-gradient(white, transparent)',
+				maskSize: '20px 20px',
+				maskRepeat: 'repeat',
+				maskMode: 'luminance',
+			}}
+		/>
+	);
+	await expect(
+		renderStillOnWeb({
+			composition: {
+				component: Component,
+				id: 'unsupported-mask',
+				fps: 30,
+				width: 100,
+				height: 60,
+				durationInFrames: 1,
+			},
+			frame: 0,
+			inputProps: {},
+			licenseKey: 'free-license',
+			allowHtmlInCanvas: false,
+		}),
+	).rejects.toThrow('Unsupported value');
+});
 
 test(
 	'renders positioned masks, compositing operators and CSS math sizes',

@@ -58,7 +58,7 @@ export const createCssMask = async ({
 	const expand =
 		images.length === 1 &&
 		firstLayer?.type === 'url' &&
-		firstLayer.usesInnerBox &&
+		firstLayer.usesCustomBox &&
 		/Firefox\//.test(navigator.userAgent);
 	if (expand) images.push('linear-gradient(transparent,transparent)');
 	const {svg, target, white} = createNativeMaskSvg({

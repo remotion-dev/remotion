@@ -112,3 +112,59 @@ export const rasterMaskTiles = {
 	fps: 30,
 	component: RasterMaskTiles,
 } as const;
+
+const unclippedRepeats = [
+	'repeat',
+	'no-repeat',
+	'repeat-x',
+	'repeat-y',
+	'round',
+	'space',
+];
+const UnclippedRasterMask = () => {
+	const frame = useCurrentFrame();
+	const layered = frame >= unclippedRepeats.length;
+	const url = 'url("' + rasterMask + '")';
+	return (
+		<AbsoluteFill style={{backgroundColor: 'white'}}>
+			<div
+				style={{
+					position: 'absolute',
+					left: 32,
+					top: 24,
+					width: 64,
+					height: 48,
+					boxSizing: 'border-box',
+					padding: 8,
+					maskImage: layered ? url + ', ' + url : url,
+					maskClip: layered ? 'content-box, no-clip' : 'no-clip',
+					maskOrigin: layered ? 'content-box' : 'border-box',
+					maskSize: '16px 8px',
+					maskPosition: layered ? '0px 0px, -8px -4px' : '-8px -4px',
+					maskRepeat: unclippedRepeats[frame % unclippedRepeats.length],
+				}}
+			>
+				<div
+					style={{
+						position: 'absolute',
+						left: -16,
+						top: -16,
+						width: 96,
+						height: 80,
+						backgroundColor: 'royalblue',
+					}}
+				/>
+				<AbsoluteFill style={{backgroundColor: 'tomato'}} />
+			</div>
+		</AbsoluteFill>
+	);
+};
+
+export const unclippedRasterMask = {
+	id: 'unclipped-raster-mask',
+	width: 128,
+	height: 96,
+	fps: 30,
+	durationInFrames: unclippedRepeats.length * 2,
+	component: UnclippedRasterMask,
+};

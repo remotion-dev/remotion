@@ -89,7 +89,7 @@ export const handleMask = async ({
 			maskImageInfo.layers.length === 1 ? maskImageInfo.layers[0] : null;
 		const align =
 			single?.type === 'url' &&
-			single.usesInnerBox &&
+			single.usesCustomBox &&
 			single.maskRepeat.includes('round') &&
 			fill === null &&
 			/Firefox\//.test(navigator.userAgent);

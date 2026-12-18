@@ -13,7 +13,7 @@ export type UrlMaskImageInfo = {
 	maskRepeat: string;
 	maskPosition: string;
 	maskOrigin: string;
-	usesInnerBox: boolean;
+	usesCustomBox: boolean;
 };
 
 type SingleMaskImageInfo =
@@ -253,12 +253,14 @@ const validateUrlMaskImageStyle = (
 			? `mask-mode: ${maskMode}`
 			: null,
 		!boxes.includes(maskOrigin) ? `mask-origin: ${maskOrigin}` : null,
-		!boxes.includes(maskClip) ? `mask-clip: ${maskClip}` : null,
+		maskClip !== 'no-clip' && !boxes.includes(maskClip)
+			? `mask-clip: ${maskClip}`
+			: null,
 	].filter((property): property is string => property !== null);
 
 	if (unsupportedProperties.length > 0) {
 		throw new Error(
-			'@remotion/web-renderer only supports URL masks with pixel/percentage/CSS-math/auto/contain/cover sizing, repeat/no-repeat/round/space tiling, pixel/percentage/CSS-math mask positioning, and border-box, padding-box or content-box as origin and clip. ' +
+			'@remotion/web-renderer only supports URL masks with pixel/percentage/CSS-math/auto/contain/cover sizing, repeat/no-repeat/round/space tiling, pixel/percentage/CSS-math mask positioning, and border-box, padding-box or content-box as origin and clip, plus no-clip for mask-clip. ' +
 				`Unsupported value${unsupportedProperties.length === 1 ? '' : 's'}: ${unsupportedProperties.join(', ')}`,
 		);
 	}
@@ -271,7 +273,7 @@ const validateUrlMaskImageStyle = (
 		maskRepeat,
 		maskPosition,
 		maskOrigin,
-		usesInnerBox: maskOrigin !== 'border-box' || maskClip !== 'border-box',
+		usesCustomBox: maskOrigin !== 'border-box' || maskClip !== 'border-box',
 	} as const;
 };
 
@@ -374,7 +376,7 @@ export const parseMaskImage = (
 	if (
 		layers.length === 1 &&
 		layers[0]?.type === 'url' &&
-		!layers[0].usesInnerBox &&
+		!layers[0].usesCustomBox &&
 		!needsCssTiling(layers[0].maskRepeat)
 	)
 		return layers[0];
