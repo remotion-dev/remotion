@@ -98,14 +98,11 @@ export {
 	resolveKeyframeSourceFrame,
 } from './keyframe-frames';
 export type {KeyframeSourceFrame} from './keyframe-frames';
-export {getSchemaField} from './keyframes';
 export {
 	canEditKeyframeEasing,
 	getEasingSegmentIndex,
-	getKeyframeSegmentEasing,
 	getKeyframeSegments,
 } from './keyframe-easing';
-export type {KeyframeSegment} from './keyframe-easing';
 export {
 	getKeyframeValueDragOverride,
 	isKeyframeValueUnchanged,
