@@ -336,7 +336,7 @@ export const drawElement = async ({
 		finishRadius();
 	}
 
-	if (decorated) {
+	if (decorated && element instanceof HTMLDivElement) {
 		const pending = drawGeneratedBoxes({
 			element,
 			context,

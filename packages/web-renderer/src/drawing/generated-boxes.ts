@@ -5,9 +5,7 @@ const cache = new WeakMap<Element, {key: string; image: HTMLImageElement}>();
 
 // Only synthesize empty decorations. Never insert measurement nodes into
 // the authored tree, where they could change :empty or sibling selectors.
-export const hasGeneratedBoxes = (
-	element: Element,
-): element is HTMLDivElement =>
+export const hasGeneratedBoxes = (element: Element): boolean =>
 	element instanceof HTMLDivElement &&
 	!element.hasChildNodes() &&
 	(getComputedStyle(element, '::before').content === '""' ||
@@ -89,6 +87,8 @@ export const drawGeneratedBoxes = ({
 			)
 				return;
 			const box = document.createElement('div');
+			// Computed width and height already include flex growth and shrinkage.
+			box.style.flex = 'none';
 			for (const property of [
 				'display',
 				'float',
@@ -123,7 +123,6 @@ export const drawGeneratedBoxes = ({
 				'scale',
 				'z-index',
 				'order',
-				'flex',
 				'align-self',
 				'vertical-align',
 				'visibility',

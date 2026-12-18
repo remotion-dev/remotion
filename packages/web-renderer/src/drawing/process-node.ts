@@ -497,6 +497,7 @@ export const processNode = async ({
 			element instanceof HTMLDivElement &&
 			!element.hasChildNodes() &&
 			!hidden &&
+			!hasGeneratedBoxes(element) &&
 			drawDepthShear({
 				splitAcrossPaint,
 				context,

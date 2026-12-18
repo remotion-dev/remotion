@@ -1,6 +1,34 @@
 import {AbsoluteFill, useCurrentFrame} from 'remotion';
 const Component = () => {
 	const frame = useCurrentFrame();
+	if (frame >= 12) {
+		return (
+			<AbsoluteFill style={{backgroundColor: 'white', padding: 20}}>
+				<style>{`
+.generated-flex::before, .generated-sizing::after{content:"";display:block;background:blue;width:100%;height:100%}
+.generated-sizing::before{width:100px;flex:1 1 auto}
+.generated-sizing::after{background:lime;flex:1 1 0%}
+`}</style>
+				<div
+					className={
+						frame === 12 ? 'generated-flex generated-sizing' : 'generated-flex'
+					}
+					style={{
+						display: frame === 12 ? 'flex' : 'block',
+						width: frame === 14 ? 100 : 300,
+						height: 40,
+						backgroundColor: 'rgba(255,0,0,0.5)',
+						clipPath: frame === 13 ? 'inset(4px round 10px)' : 'none',
+						transform:
+							frame === 14
+								? 'matrix3d(1,0,0.02,0,0,1,0,0,0,0,1,0,0,0,0,1)'
+								: 'none',
+					}}
+				/>
+			</AbsoluteFill>
+		);
+	}
+
 	if (frame >= 8) {
 		return (
 			<AbsoluteFill style={{backgroundColor: 'white', padding: 20}}>
@@ -93,5 +121,5 @@ export const generatedBoxes = {
 	width: 360,
 	height: 240,
 	fps: 30,
-	durationInFrames: 12,
+	durationInFrames: 15,
 } as const;
