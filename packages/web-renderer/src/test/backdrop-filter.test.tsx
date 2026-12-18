@@ -28,7 +28,11 @@ test.runIf(server.browser === 'chromium').for([
 	const cases = scenes.flatMap((scene) => {
 		expect(CSS.supports('backdrop-filter', scene.filter)).toBe(true);
 		// Only the visibility fixture changes between frames.
-		const composition = backdropFilter({scene, enabled: true});
+		const composition = {
+			...backdropFilter({scene, enabled: true}),
+			width: 180,
+			height: 120,
+		};
 		return (scene.mode === 'visibility' ? [0, 1] : [0]).map((frame) => ({
 			composition,
 			frame,

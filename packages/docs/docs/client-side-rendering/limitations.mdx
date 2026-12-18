@@ -207,7 +207,6 @@ The `clip-path` property is <a style={{color: 'green'}}>partially supported</a>:
 
 The DOM renderer <a style={{color: 'green'}}>partially supports</a> `backdrop-filter` in Chromium.
 You can combine one `blur()` with `brightness()`, `contrast()`, `grayscale()`, `hue-rotate()`, `invert()`, `saturate()` and `sepia()`.
-The order matters. For example, `backdrop-filter: saturate(1.5) blur(12px)` increases saturation before blurring.
 Large blurs with several color operations or without WebGL can differ slightly from native output.
 
 Rectangular panels must fit entirely inside the frame, have whole-pixel edges and use a blur radius of at most 64 output pixels.
