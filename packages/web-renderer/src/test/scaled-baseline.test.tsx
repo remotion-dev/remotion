@@ -6,14 +6,9 @@ import {scaledBaseline as composition} from './fixtures/scaled-baseline';
 import {captureNativeReference, compareNativePixels} from './native-reference';
 
 for (const scale of [1, 1.25, 1.5, 2, 2.5, 3, 4]) {
-	const batchSize = scale > 2 ? 6 : composition.durationInFrames;
-	for (
-		let start = 0;
-		start < composition.durationInFrames;
-		start += batchSize
-	) {
-		const end = Math.min(start + batchSize, composition.durationInFrames);
-		test(`snaps plain and clipped text baselines at scale ${scale}, frames ${start}–${end - 1}`, async (t) => {
+	// Large reference captures can exceed the per-test deadline on CI when batched.
+	for (let frame = 0; frame < composition.durationInFrames; frame++) {
+		test(`snaps plain and clipped text baselines at scale ${scale}, frame ${frame}`, async (t) => {
 			if (t.task.file.projectName !== 'chromium') {
 				t.skip();
 				return;
@@ -30,44 +25,42 @@ for (const scale of [1, 1.25, 1.5, 2, 2.5, 3, 4]) {
 				await page.viewport(width * scale, height * scale);
 			}
 
-			for (let frame = start; frame < end; frame++) {
-				const reference = await captureNativeReference(
-					{
-						...composition,
-						width: width * scale,
-						height: height * scale,
-						component: () => (
-							<div
-								style={{
-									position: 'absolute',
-									width,
-									height,
-									transform: 'scale(' + scale + ')',
-									transformOrigin: 'top left',
-								}}
-							>
-								<Content />
-							</div>
-						),
-					},
+			const reference = await captureNativeReference(
+				{
+					...composition,
+					width: width * scale,
+					height: height * scale,
+					component: () => (
+						<div
+							style={{
+								position: 'absolute',
+								width,
+								height,
+								transform: 'scale(' + scale + ')',
+								transformOrigin: 'top left',
+							}}
+						>
+							<Content />
+						</div>
+					),
+				},
+				frame,
+				{omitBackground: false},
+			);
+			const actual = await (
+				await renderStillOnWeb({
+					composition,
 					frame,
-					{omitBackground: false},
-				);
-				const actual = await (
-					await renderStillOnWeb({
-						composition,
-						frame,
-						scale,
-						licenseKey: 'free-license',
-						inputProps: {},
-						allowHtmlInCanvas: false,
-					})
-				).blob({format: 'png'});
-				expect(
-					(await compareNativePixels(reference, actual)).mismatchedPixels,
-					'frame ' + frame + ' scale ' + scale,
-				).toBe(0);
-			}
+					scale,
+					licenseKey: 'free-license',
+					inputProps: {},
+					allowHtmlInCanvas: false,
+				})
+			).blob({format: 'png'});
+			expect(
+				(await compareNativePixels(reference, actual)).mismatchedPixels,
+				'frame ' + frame + ' scale ' + scale,
+			).toBe(0);
 		});
 	}
 }

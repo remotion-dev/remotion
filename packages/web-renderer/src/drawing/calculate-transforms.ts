@@ -904,7 +904,6 @@ export const calculateTransforms = ({
 		// translated text. Leave rotated and unresolved path chains alone.
 		translatedTextPath =
 			!keepPaths &&
-			Boolean(textMeasurement) &&
 			transforms.every((t) => getTranslation(t.matrices) !== null) &&
 			pathMeasurements.every((t) => getTranslation([t.matrix]) !== null);
 		if (
@@ -948,16 +947,12 @@ export const calculateTransforms = ({
 		) &&
 		transforms.every((t) => t.matrices.every((m) => m.is2D)) &&
 		!hasFractionalScroll(element, rootElement);
-	// Apply the same CSS baseline to the mask and visible glyphs. A
-	// precomposed transform root uses local coordinates and can also
-	// appear to have an identity matrix during layer capture.
+	// A translation-only root preserves the CSS baseline even when opacity
+	// moves plain text or a clipped foreground into its own layer.
 	if (
 		textMeasurement?.upscaled &&
 		(!hasCssTransform ||
-			((textMeasurement.onlyBackgroundClipText ||
-				transforms.every((t) => t.element !== rootElement) ||
-				getComputedStyle(rootElement).backgroundClip.includes('text')) &&
-				transforms.every((t) => getTranslation(t.matrices) !== null))) &&
+			transforms.every((t) => getTranslation(t.matrices) !== null)) &&
 		canSnapText()
 	) {
 		textMeasurement.layerTop = 0;

@@ -730,7 +730,9 @@ export const processNode = async ({
 				(scale === 1 ||
 					(scale > 1 &&
 						(computedStyle.backgroundClip.includes('text') ||
-							inheritedY !== 0) &&
+							inheritedY !== 0 ||
+							(element.childElementCount === 0 &&
+								transforms.hasCssTransform)) &&
 						totalMatrix.isIdentity)) &&
 				destinationRect.width * scale === drawable.width &&
 				destinationRect.height * scale === drawable.height &&
