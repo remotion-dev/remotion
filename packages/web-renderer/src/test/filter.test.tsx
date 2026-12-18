@@ -17,7 +17,7 @@ import {
 	svgFilterBoundingBoxReference,
 	svgFilterFractionalReference,
 	svgFilterOffsetReference,
-	svgShadowGraphs,
+	compactShadowGraphs,
 	svgFilterReviewReference,
 } from './fixtures/svg-filter-reference';
 import {testCompositions, testImage} from './utils';
@@ -186,7 +186,11 @@ test('paints SVG shadows outside the source at export scale', async (t) => {
 	}
 
 	for (const scale of [1, 2])
-		await expectNativePixels({composition: svgShadowGraphs, frame: 0, scale});
+		await expectNativePixels({
+			composition: compactShadowGraphs,
+			frame: 0,
+			scale,
+		});
 });
 
 test('scales SVG shadow offsets, blur radii and primitive bounds without editing the source', () => {
