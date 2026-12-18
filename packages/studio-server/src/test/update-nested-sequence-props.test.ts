@@ -1,7 +1,8 @@
 import {expect, test} from 'bun:test';
+import type {SequenceNodePath} from 'remotion';
 import {NoReactInternals} from 'remotion/no-react';
 import {updateSequenceProps} from '../codemods/update-sequence-props/update-sequence-props';
-import {lineColumnToNodePath} from './test-utils';
+import {lineColumnToNodePath, lineContainingToNodePath} from './test-utils';
 
 const nestedInput = `import React from 'react';
 import {AbsoluteFill} from 'remotion';
@@ -120,6 +121,155 @@ test('updateSequenceProps should report default as oldValueString for missing ne
 	expect(oldValueString).toBe('1');
 });
 
+const selectGoogleFont = async (
+	input: string,
+	nodePath: SequenceNodePath,
+	fontFamily: string,
+) => {
+	const {output} = await updateSequenceProps({
+		input,
+		nodePath,
+		videoConfigValues: null,
+		prettierConfigOverride: null,
+		schema: NoReactInternals.sequenceSchema,
+		updates: [
+			{
+				key: 'style.fontFamily',
+				value: fontFamily,
+				defaultValue: null,
+				googleFont: {
+					fontFamily,
+					importName: fontFamily,
+					style: 'normal',
+					weights: ['400'],
+					subsets: ['latin'],
+				},
+			},
+		],
+	});
+	return output;
+};
+
+test('switching two layers between Google Fonts leaves one call per used font and no comments', async () => {
+	const input = `import {Interactive} from 'remotion';
+
+export const Example = () => <>
+	<Interactive.Div name="Text1" style={{fontSize: 40}}>Hello</Interactive.Div>
+	<Interactive.Div name="Text2" style={{fontSize: 40}}>World</Interactive.Div>
+</>;`;
+	const first = lineContainingToNodePath(
+		input,
+		'<Interactive.Div name="Text1"',
+	);
+	const second = lineContainingToNodePath(
+		input,
+		'<Interactive.Div name="Text2"',
+	);
+	const roboto = await selectGoogleFont(input, first, 'Roboto');
+	const both = await selectGoogleFont(roboto, second, 'Lobster');
+	expect(both).toContain("loadRoboto('normal', {");
+	expect(both).toContain("loadLobster('normal', {");
+	expect(both).not.toContain('//');
+
+	const shared = await selectGoogleFont(both, first, 'Lobster');
+	expect(shared).not.toContain('Roboto');
+	expect(shared.match(/loadLobster\(/g)).toHaveLength(1);
+	expect(shared.match(/fontFamily: 'Lobster'/g)).toHaveLength(2);
+});
+
+test('a font change removes unused standalone loaders regardless of alias and preserves other imports', async () => {
+	const input = `import './site.css';
+import {loadFont} from '@remotion/google-fonts/Roboto';
+// Keep the metadata import.
+import {loadFont as custom, getInfo} from '@remotion/google-fonts/Lobster';
+
+loadFont();
+custom('italic', {weights: ['400'], subsets: ['latin']});
+export const info = getInfo();
+export const Example = () => <div style={{fontFamily: 'Roboto'}} />;`;
+	const output = await selectGoogleFont(
+		input,
+		lineContainingToNodePath(input, '<div'),
+		'Ubuntu',
+	);
+	expect(output).toContain("fontFamily: 'Ubuntu'");
+	expect(output).not.toContain('Roboto');
+	expect(output).not.toContain('loadFont();');
+	expect(output).not.toContain('custom');
+	expect(output.match(/Keep the metadata import/g)).toHaveLength(1);
+	expect(output).toContain("import './site.css';");
+	expect(output).toContain(
+		"import {getInfo} from '@remotion/google-fonts/Lobster';",
+	);
+});
+
+test('constant fallbacks and JSX font families keep all variants while unused fonts are removed', async () => {
+	const input = `import {loadFont as open} from '@remotion/google-fonts/OpenSans';
+import {loadFont as tiny} from '@remotion/google-fonts/Tiny5';
+import {loadFont as unused} from '@remotion/google-fonts/Lobster';
+open('normal');
+open('italic');
+tiny();
+unused();
+const fallback = 'Open Sans' as const;
+const stack = \`Arial, "\${fallback}", sans-serif\`;
+const face = 'TinyFive';
+export const Example = () => <>
+	<div style={{'fontFamily': stack}} />
+	<svg><text fontFamily={face} /></svg>
+	<div style={{fontFamily: 'Lobster'}} />
+</>;`;
+	const output = await selectGoogleFont(
+		input,
+		lineContainingToNodePath(input, "<div style={{fontFamily: 'Lobster'"),
+		'Ubuntu',
+	);
+	expect(output).toContain("open('normal');");
+	expect(output).toContain("open('italic');");
+	expect(output).toContain('tiny();');
+	expect(output).not.toContain('Lobster');
+	expect(output).not.toContain('unused');
+});
+
+test('an unknown font family prevents cleanup even if a constant of the same name exists', async () => {
+	const input = `import {loadFont} from '@remotion/google-fonts/Roboto';
+loadFont();
+const family = 'Arial';
+export const Title = ({family}) => <span style={{fontFamily: family}} />;
+export const Example = () => <div style={{fontFamily: 'Roboto'}} />;`;
+	const output = await selectGoogleFont(
+		input,
+		lineContainingToNodePath(input, '<div'),
+		'Ubuntu',
+	);
+	expect(output).toContain("fontFamily: 'Ubuntu'");
+	expect(output).toContain('@remotion/google-fonts/Roboto');
+	expect(output).toContain('loadFont();');
+});
+
+test('font cleanup keeps used results, nested calls, and potentially effectful arguments', async () => {
+	const input = `import {loadFont as load} from '@remotion/google-fonts/Roboto';
+load('normal');
+export const result = load();
+export const later = () => load('italic');
+load(getStyle());
+load('normal', {weights: [getWeight()]});
+load('normal', {[getKey()]: true});
+export const Example = () => <div style={{fontFamily: 'Roboto'}} />;`;
+	const output = await selectGoogleFont(
+		input,
+		lineContainingToNodePath(input, '<div'),
+		'Ubuntu',
+	);
+	expect(output).not.toContain("load('normal');");
+	expect(output).toContain('loadFont as load');
+	expect(output).toContain('export const result = load();');
+	expect(output).toContain("export const later = () => load('italic');");
+	expect(output).toContain('load(getStyle());');
+	expect(output).toContain("load('normal', {weights: [getWeight()]});");
+	expect(output).toContain("load('normal', {[getKey()]: true});");
+});
+
 test('updateSequenceProps should insert Google Font source loading code', async () => {
 	const {output, oldValueStrings} = await updateSequenceProps({
 		videoConfigValues: null,
@@ -145,10 +295,9 @@ test('updateSequenceProps should insert Google Font source loading code', async 
 
 	expect(oldValueStrings[0]).toBe('');
 	expect(output).toContain(
-		"import {loadFont as loadRobotoForRemotion} from '@remotion/google-fonts/Roboto';",
+		"import {loadFont as loadRoboto} from '@remotion/google-fonts/Roboto';",
 	);
-	expect(output).toContain("loadRobotoForRemotion('normal', {");
-	expect(output).not.toContain('//');
+	expect(output).toContain("loadRoboto('normal', {");
 	expect(output).toContain("weights: ['400', '700', '800']");
 	expect(output).toContain("subsets: ['latin']");
 	expect(output).toContain("fontFamily: 'Roboto'");
@@ -193,9 +342,9 @@ export const Example: React.FC = () => {
 		"import * as Roboto from '@remotion/google-fonts/Roboto';",
 	);
 	expect(output).toContain(
-		"import {loadFont as loadRobotoForRemotion} from '@remotion/google-fonts/Roboto';",
+		"import {loadFont as loadRoboto} from '@remotion/google-fonts/Roboto';",
 	);
-	expect(output).toContain("loadRobotoForRemotion('normal', {");
+	expect(output).toContain("loadRoboto('normal', {");
 });
 
 test('updateSequenceProps should reuse existing Google Font import and call', async () => {
@@ -285,11 +434,9 @@ export const Example: React.FC = () => {
 		prettierConfigOverride: null,
 	});
 
-	expect(output.match(/(?:loadFont|loadRobotoForRemotion)\('/g)?.length).toBe(
-		2,
-	);
+	expect(output.match(/loadFont\('/g)?.length).toBe(2);
 	expect(output).toContain("loadFont('italic', {");
-	expect(output).toContain("loadRobotoForRemotion('normal', {");
+	expect(output).toContain("loadFont('normal', {");
 	expect(output).toContain("weights: ['400', '700', '800']");
 });
 
@@ -342,15 +489,18 @@ test('updateSequenceProps should keep node paths stable after inserting Google F
 	expect(second.oldValueStrings[0]).toBe("'Roboto'");
 	expect(second.output).toContain("fontFamily: 'Ubuntu'");
 	expect(second.output).toContain(
-		"import {loadFont as loadUbuntuForRemotion} from '@remotion/google-fonts/Ubuntu';",
+		"import {loadFont as loadUbuntu} from '@remotion/google-fonts/Ubuntu';",
 	);
 	expect(second.output).not.toContain('@remotion/google-fonts/Roboto');
-	expect(second.output).not.toContain('loadRobotoForRemotion(');
+	expect(second.output).not.toContain('loadRoboto(');
 });
 
 test('updateSequenceProps should clear a nested prop with an undefined default', async () => {
 	const input = `import React from 'react';
 import {AbsoluteFill} from 'remotion';
+import {loadFont} from '@remotion/google-fonts/Roboto';
+
+loadFont();
 
 export const Example: React.FC = () => {
 	return (
@@ -364,7 +514,7 @@ export const Example: React.FC = () => {
 	const {output, oldValueStrings} = await updateSequenceProps({
 		videoConfigValues: null,
 		input,
-		nodePath: lineColumnToNodePath(input, 7),
+		nodePath: lineContainingToNodePath(input, '<div'),
 		updates: [
 			{
 				key: 'style.fontFamily',
@@ -378,10 +528,12 @@ export const Example: React.FC = () => {
 
 	expect(oldValueStrings[0]).toBe("'Roboto'");
 	expect(output).not.toContain('fontFamily');
+	expect(output).not.toContain('loadFont');
+	expect(output).not.toContain('@remotion/google-fonts/Roboto');
 	expect(output).toContain("color: 'red'");
 });
 
-test('updateSequenceProps should preserve user-authored Google Font loading code when usage is dynamic', async () => {
+test('updateSequenceProps should keep a font used through a local constant', async () => {
 	const input = `import React from 'react';
 import {AbsoluteFill} from 'remotion';
 import {loadFont as loadRoboto} from '@remotion/google-fonts/Roboto';
@@ -409,7 +561,10 @@ export const Example: React.FC = () => {
 	const {output} = await updateSequenceProps({
 		videoConfigValues: null,
 		input,
-		nodePath: lineColumnToNodePath(input, 18),
+		nodePath: lineContainingToNodePath(
+			input,
+			"<div style={{fontFamily: 'Roboto'}}",
+		),
 		updates: [
 			{
 				key: 'style.fontFamily',
@@ -431,16 +586,17 @@ export const Example: React.FC = () => {
 	expect(output).toContain('@remotion/google-fonts/Roboto');
 	expect(output).toContain('loadRoboto(');
 	expect(output).toContain('style={titleStyle}');
+	expect(output).toContain("fontFamily: 'Ubuntu'");
 	expect(output).toContain('@remotion/google-fonts/Ubuntu');
-	expect(output).toContain('loadUbuntuForRemotion(');
+	expect(output).toContain('loadUbuntu(');
 });
 
 test('updateSequenceProps should keep Google Font loading code if the font is still used', async () => {
 	const input = `import React from 'react';
 import {AbsoluteFill} from 'remotion';
-import {loadFont as loadRobotoForRemotion} from '@remotion/google-fonts/Roboto';
+import {loadFont as loadRoboto} from '@remotion/google-fonts/Roboto';
 
-loadRobotoForRemotion('normal', {
+loadRoboto('normal', {
 	weights: ['400', '700', '800'],
 	subsets: ['latin'],
 });
@@ -478,16 +634,16 @@ export const Example: React.FC = () => {
 	});
 
 	expect(output).toContain('@remotion/google-fonts/Roboto');
-	expect(output).toContain('loadRobotoForRemotion(');
+	expect(output).toContain('loadRoboto(');
 	expect(output).toContain('@remotion/google-fonts/Ubuntu');
-	expect(output).toContain('loadUbuntuForRemotion(');
+	expect(output).toContain('loadUbuntu(');
 });
 
 test('updateSequenceProps should avoid Google Font import alias collisions', async () => {
 	const input = `import React from 'react';
 import {AbsoluteFill} from 'remotion';
 
-const loadRobotoForRemotion = () => null;
+const loadRoboto = () => null;
 
 export const Example: React.FC = () => {
 	return (
@@ -520,8 +676,8 @@ export const Example: React.FC = () => {
 	});
 
 	expect(output).toContain(
-		"import {loadFont as loadRobotoForRemotion2} from '@remotion/google-fonts/Roboto';",
+		"import {loadFont as loadRoboto2} from '@remotion/google-fonts/Roboto';",
 	);
-	expect(output).toContain("loadRobotoForRemotion2('normal', {");
-	expect(output).toContain('const loadRobotoForRemotion = () => null;');
+	expect(output).toContain("loadRoboto2('normal', {");
+	expect(output).toContain('const loadRoboto = () => null;');
 });

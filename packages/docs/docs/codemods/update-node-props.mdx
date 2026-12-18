@@ -69,7 +69,9 @@ The component's default value, or `null` when no default is known. An explicit p
 
 #### googleFont?
 
-A Google Font selection with `fontFamily`, `importName`, `style`, `weights`, and `subsets`. Adds the font import and loading code needed for the selected font. Defaults to no font source edit.
+A Google Font selection with `fontFamily`, `importName`, `style`, `weights`, and `subsets`. Adds the import and loading call for the selected font. By default, no font is added.
+
+Changing or clearing `style.fontFamily` can also [remove unused Google Font calls](/docs/sdk/fonts#saving-a-font) in the edited file, even when `googleFont` is omitted.
 
 #### clipboardParam?
 

@@ -130,9 +130,9 @@ export const saveFont = async (font: Font) => {
 The codemod adds this code to the file of the layer:
 
 ```tsx title="src/Video.tsx"
-import {loadFont as loadRobotoForRemotion} from '@remotion/google-fonts/Roboto';
+import {loadFont as loadRoboto} from '@remotion/google-fonts/Roboto';
 
-loadRobotoForRemotion('normal', {
+loadRoboto('normal', {
   weights: ['400'],
   subsets: ['latin'],
 });
@@ -140,7 +140,10 @@ loadRobotoForRemotion('normal', {
 
 The project gets `@remotion/google-fonts` like its other [dependencies](/docs/sdk/dependencies), without an installation step.
 
-When the user picks another font, the codemod removes the previous font’s loading code if the file no longer uses it. The codemod recognizes its own imports by aliases such as `loadRobotoForRemotion` and leaves calls through other names in place.
+When the font family changes, the codemod checks the current file for unused Google Fonts. It can remove standalone [`loadFont()`](/docs/google-fonts/load-font) calls with literal arguments or no arguments, including calls written by hand, along with imports they leave unused.
+It keeps all weights and styles of a family used anywhere in the file, including in fallback lists. If it cannot determine a font family statically, it skips cleanup.
+
+The codemod does not check other files. To load a font for several files, put the call in a shared module.
 
 ## Other fonts
 

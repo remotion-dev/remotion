@@ -57,6 +57,10 @@ import {
 	type CssShorthandProperty,
 } from './sequence-props/css-shorthand-properties';
 import {
+	getGoogleFontImports,
+	removeUnusedGoogleFontLoads,
+} from './sequence-props/google-font-usage';
+import {
 	ensureOfficialNamedImport,
 	ensureStaticFileBinding,
 } from './sequence-props/imports';
@@ -370,12 +374,6 @@ const collectTopLevelIdentifierNames = (ast: File): Set<string> => {
 	return names;
 };
 
-const getLoadFontBaseName = (importName: string) =>
-	`load${importName.replace(/[^a-zA-Z0-9_$]/g, '')}ForRemotion`;
-
-const isGeneratedLoadFontIdentifier = (name: string, importName: string) =>
-	name.replace(/\d+$/, '') === getLoadFontBaseName(importName);
-
 const getSafeLoadFontIdentifier = ({
 	font,
 	usedNames,
@@ -383,7 +381,7 @@ const getSafeLoadFontIdentifier = ({
 	font: GoogleFontSourceEdit;
 	usedNames: Set<string>;
 }) => {
-	const baseName = getLoadFontBaseName(font.importName);
+	const baseName = `load${font.importName.replace(/[^a-zA-Z0-9_$]/g, '')}`;
 	if (!usedNames.has(baseName)) {
 		usedNames.add(baseName);
 		return baseName;
@@ -397,37 +395,6 @@ const getSafeLoadFontIdentifier = ({
 	const name = `${baseName}${index}`;
 	usedNames.add(name);
 	return name;
-};
-
-const getImportedLoadFontIdentifiers = ({
-	ast,
-	font,
-}: {
-	ast: File;
-	font: GoogleFontSourceEdit;
-}): string[] => {
-	const moduleName = `@remotion/google-fonts/${font.importName}`;
-	const names: string[] = [];
-	for (const statement of ast.program.body) {
-		if (
-			statement.type !== 'ImportDeclaration' ||
-			statement.source.value !== moduleName
-		) {
-			continue;
-		}
-
-		for (const specifier of statement.specifiers ?? []) {
-			if (
-				specifier.type === 'ImportSpecifier' &&
-				specifier.imported.type === 'Identifier' &&
-				specifier.imported.name === 'loadFont'
-			) {
-				names.push(specifier.local.name);
-			}
-		}
-	}
-
-	return names;
 };
 
 const getInsertIndexAfterImportsOrDirectives = (ast: File) => {
@@ -478,6 +445,7 @@ const insertLoadFontImport = ({
 	for (const statement of ast.program.body) {
 		if (
 			statement.type === 'ImportDeclaration' &&
+			statement.importKind !== 'type' &&
 			statement.source.value === moduleName &&
 			!statement.specifiers?.some(
 				(existingSpecifier) =>
@@ -552,7 +520,7 @@ const isMatchingLoadFontCall = ({
 }: {
 	statement: Statement;
 	localName: string;
-	font: GoogleFontSourceEdit | null;
+	font: GoogleFontSourceEdit;
 }) => {
 	if (
 		statement.type !== 'ExpressionStatement' ||
@@ -564,7 +532,7 @@ const isMatchingLoadFontCall = ({
 	}
 
 	const [style, options] = statement.expression.arguments;
-	if (style?.type !== 'StringLiteral') {
+	if (style?.type !== 'StringLiteral' || style.value !== font.style) {
 		return false;
 	}
 
@@ -575,19 +543,9 @@ const isMatchingLoadFontCall = ({
 	const weights = getStringArrayObjectProperty({node: options, key: 'weights'});
 	const subsets = getStringArrayObjectProperty({node: options, key: 'subsets'});
 
-	if (weights === null || subsets === null) {
-		return false;
-	}
-
-	if (font === null) {
-		return (
-			statement.expression.arguments.length === 2 &&
-			options.properties.length === 2
-		);
-	}
-
 	return (
-		style.value === font.style &&
+		weights !== null &&
+		subsets !== null &&
 		arraysEqual(weights, font.weights) &&
 		arraysEqual(subsets, font.subsets)
 	);
@@ -604,201 +562,6 @@ const hasTopLevelLoadFontCall = ({
 }) => {
 	return ast.program.body.some((statement) => {
 		return isMatchingLoadFontCall({statement, localName, font});
-	});
-};
-
-const getGoogleFontImportName = (moduleName: string) => {
-	const prefix = '@remotion/google-fonts/';
-	return moduleName.startsWith(prefix) ? moduleName.slice(prefix.length) : null;
-};
-
-const normalizeFontFamilyName = (fontFamily: string) => {
-	return fontFamily.toLowerCase().replace(/[^a-z0-9]/g, '');
-};
-
-const getPrimaryFontFamilyName = (fontFamily: string) => {
-	const trimmed = fontFamily.trim();
-	if (!trimmed) {
-		return null;
-	}
-
-	const quote = trimmed[0];
-	if (quote === '"' || quote === "'") {
-		const closingQuote = trimmed.indexOf(quote, 1);
-		return closingQuote === -1
-			? trimmed.slice(1)
-			: trimmed.slice(1, closingQuote);
-	}
-
-	return trimmed.split(',')[0].trim();
-};
-
-const collectUsedFontFamilyNames = (ast: File): Set<string> => {
-	const used = new Set<string>();
-	const add = (fontFamily: string) => {
-		const primary = getPrimaryFontFamilyName(fontFamily);
-		if (primary) {
-			used.add(normalizeFontFamilyName(primary));
-		}
-	};
-
-	recast.types.visit(ast, {
-		visitObjectProperty(path) {
-			const {node} = path;
-			if (node.key.type === 'Identifier' && node.key.name === 'fontFamily') {
-				if (node.value.type === 'StringLiteral') {
-					add(node.value.value);
-				}
-
-				if (
-					node.value.type === 'TemplateLiteral' &&
-					node.value.expressions.length === 0 &&
-					node.value.quasis.length === 1
-				) {
-					add(
-						node.value.quasis[0].value.cooked ?? node.value.quasis[0].value.raw,
-					);
-				}
-			}
-
-			this.traverse(path);
-		},
-		visitJSXAttribute(path) {
-			const {node} = path;
-			if (
-				node.name.type === 'JSXIdentifier' &&
-				node.name.name === 'fontFamily' &&
-				node.value?.type === 'StringLiteral'
-			) {
-				add(node.value.value);
-			}
-
-			this.traverse(path);
-		},
-	});
-
-	return used;
-};
-
-const isIdentifierImportedBySpecifier = ({
-	parent,
-	name,
-}: {
-	parent: unknown;
-	name: string;
-}) => {
-	return (
-		parent !== null &&
-		typeof parent === 'object' &&
-		'type' in parent &&
-		parent.type === 'ImportSpecifier' &&
-		'local' in parent &&
-		parent.local !== null &&
-		typeof parent.local === 'object' &&
-		'type' in parent.local &&
-		parent.local.type === 'Identifier' &&
-		'name' in parent.local &&
-		parent.local.name === name
-	);
-};
-
-const hasNonImportIdentifierReference = ({
-	ast,
-	name,
-}: {
-	ast: File;
-	name: string;
-}) => {
-	let hasReference = false;
-	recast.types.visit(ast, {
-		visitIdentifier(path) {
-			if (path.node.name !== name) {
-				this.traverse(path);
-				return;
-			}
-
-			if (isIdentifierImportedBySpecifier({parent: path.parent.node, name})) {
-				this.traverse(path);
-				return;
-			}
-
-			hasReference = true;
-			return false;
-		},
-	});
-
-	return hasReference;
-};
-
-const removeUnusedGoogleFontSourceEdits = (ast: File) => {
-	const usedFonts = collectUsedFontFamilyNames(ast);
-	const loadFontLocalNamesToRemove = new Set<string>();
-
-	for (const statement of ast.program.body) {
-		if (
-			statement.type !== 'ImportDeclaration' ||
-			typeof statement.source.value !== 'string'
-		) {
-			continue;
-		}
-
-		const importName = getGoogleFontImportName(statement.source.value);
-		if (!importName) {
-			continue;
-		}
-
-		if (usedFonts.has(normalizeFontFamilyName(importName))) {
-			continue;
-		}
-
-		for (const specifier of statement.specifiers ?? []) {
-			if (
-				specifier.type === 'ImportSpecifier' &&
-				specifier.imported.type === 'Identifier' &&
-				specifier.imported.name === 'loadFont' &&
-				isGeneratedLoadFontIdentifier(specifier.local.name, importName)
-			) {
-				loadFontLocalNamesToRemove.add(specifier.local.name);
-			}
-		}
-	}
-
-	if (loadFontLocalNamesToRemove.size === 0) {
-		return;
-	}
-
-	ast.program.body = ast.program.body.filter((statement) => {
-		for (const localName of loadFontLocalNamesToRemove) {
-			if (isMatchingLoadFontCall({statement, localName, font: null})) {
-				return false;
-			}
-		}
-
-		return true;
-	});
-
-	ast.program.body = ast.program.body.filter((statement) => {
-		if (
-			statement.type !== 'ImportDeclaration' ||
-			statement.specifiers.length === 0
-		) {
-			return true;
-		}
-
-		statement.specifiers = statement.specifiers.filter((specifier) => {
-			return !(
-				specifier.type === 'ImportSpecifier' &&
-				specifier.imported.type === 'Identifier' &&
-				specifier.imported.name === 'loadFont' &&
-				loadFontLocalNamesToRemove.has(specifier.local.name) &&
-				!hasNonImportIdentifierReference({
-					ast,
-					name: specifier.local.name,
-				})
-			);
-		});
-
-		return statement.specifiers.length > 0;
 	});
 };
 
@@ -852,13 +615,15 @@ const applyGoogleFontSourceEdits = ({
 		}
 	}
 
-	if (hasFontFamilyUpdate) {
-		removeUnusedGoogleFontSourceEdits(ast);
+	if (!hasFontFamilyUpdate && fonts.size === 0) {
+		return;
 	}
 
+	const imports = getGoogleFontImports(ast);
 	const usedNames = collectTopLevelIdentifierNames(ast);
 	for (const font of fonts.values()) {
-		const existing = getImportedLoadFontIdentifiers({ast, font});
+		const existing = imports.get(font.importName) ?? [];
+		imports.delete(font.importName);
 		if (
 			existing.some((name) =>
 				hasTopLevelLoadFontCall({ast, localName: name, font}),
@@ -868,10 +633,12 @@ const applyGoogleFontSourceEdits = ({
 		}
 
 		const localName =
-			existing.find((name) =>
-				isGeneratedLoadFontIdentifier(name, font.importName),
-			) ?? insertLoadFontImport({ast, font, usedNames});
+			existing[0] ?? insertLoadFontImport({ast, font, usedNames});
 		insertLoadFontCall({ast, font, localName});
+	}
+
+	if (hasFontFamilyUpdate && imports.size > 0) {
+		removeUnusedGoogleFontLoads({ast, imports});
 	}
 };
 
@@ -1677,7 +1444,10 @@ export const updateMultipleSequenceProps = ({
 				end,
 				replacement: printNodeWithSourceStyle({
 					input,
-					node: snapshot.declaration as unknown as AstNamedTypes.Node,
+					node: {
+						...snapshot.declaration,
+						comments: [],
+					} as unknown as AstNamedTypes.Node,
 					prettierConfigOverride: prettierConfig,
 					wrapColumn: null,
 				}),
