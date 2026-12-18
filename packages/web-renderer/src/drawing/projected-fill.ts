@@ -1,3 +1,4 @@
+import {makeProjectedGl} from './projected-gl';
 import {transformDOMRect} from './transform-rect-with-matrix';
 
 // Project a solid quad with an antialiasing ramp one device pixel wide.
@@ -147,6 +148,13 @@ const prepareBackdrop = (device: GPUDevice) => {
 const panelFloats = 20;
 const panelBytes = panelFloats * Float32Array.BYTES_PER_ELEMENT;
 
+// Each corner contributes an incoming normal, a bisector, an outgoing
+// normal and an anchor. Join the four edge strips and fill the center.
+const quadIndices = [
+	1, 2, 3, 4, 7, 5, 5, 6, 7, 8, 11, 9, 9, 10, 11, 12, 15, 13, 13, 14, 15, 0, 3,
+	1, 3, 3, 7, 15, 11,
+];
+
 const prepare = async (device: GPUDevice, multisample: boolean) => {
 	const module = device.createShaderModule({code: shader});
 	const blend: GPUBlendComponent = {
@@ -164,17 +172,11 @@ const prepare = async (device: GPUDevice, multisample: boolean) => {
 		multisample: {count: multisample ? 4 : 1},
 		primitive: {topology: 'triangle-strip', stripIndexFormat: 'uint16'},
 	});
-	// Each corner contributes an incoming normal, a bisector, an outgoing
-	// normal and an anchor. Join the four edge strips and fill the center.
-	const strip = [
-		1, 2, 3, 4, 7, 5, 5, 6, 7, 8, 11, 9, 9, 10, 11, 12, 15, 13, 13, 14, 15, 0,
-		3, 1, 3, 3, 7, 15, 11,
-	];
 	const indices = device.createBuffer({
 		size: 60,
 		usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST,
 	});
-	device.queue.writeBuffer(indices, 0, new Uint16Array([...strip, 0]));
+	device.queue.writeBuffer(indices, 0, new Uint16Array([...quadIndices, 0]));
 	const params = device.createBuffer({
 		size: panelBytes,
 		usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
@@ -188,7 +190,7 @@ const prepare = async (device: GPUDevice, multisample: boolean) => {
 		indices,
 		params,
 		group,
-		count: strip.length,
+		count: quadIndices.length,
 		copy: multisample ? await prepareBackdrop(device) : null,
 	};
 };
@@ -263,7 +265,19 @@ const orderHorizontalPanels = (panels: PanelInput[]) => {
 
 const createRenderer = async (signal: AbortSignal, multi: boolean) => {
 	const adapter = await navigator.gpu?.requestAdapter();
-	if (!adapter || signal.aborted) return null;
+	if (signal.aborted) return null;
+	if (!adapter) {
+		// Keep setup lazy. A multisampled group or thin strip still needs
+		// the existing Canvas fallback when no adapter is available.
+		let render: ReturnType<typeof makeProjectedGl> | undefined;
+		return (ctx: OffscreenCanvasRenderingContext2D, panels: PanelInput[]) => {
+			if (signal.aborted || panels.length !== 1 || panels[0].sampleThinStrip)
+				return false;
+			if (render === undefined) render = makeProjectedGl(signal, quadIndices);
+			return render?.(ctx, panels[0]) ?? false;
+		};
+	}
+
 	const device = await adapter.requestDevice();
 	if (signal.aborted) {
 		device.destroy();
@@ -487,7 +501,6 @@ export const makeProjectedFill = (signal: AbortSignal | null) => {
 			panels: ProjectedPanel[],
 		) => {
 			if (
-				!navigator.gpu ||
 				signal?.aborted ||
 				controller.signal.aborted ||
 				context.globalAlpha !== 1 ||
