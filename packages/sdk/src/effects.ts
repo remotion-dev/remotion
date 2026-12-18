@@ -133,6 +133,7 @@ export const getEffectDeletionTargetsFromSelection = ({
 	selections,
 	tracks,
 	projectEffectSequence,
+	canDeleteEffect,
 }: {
 	readonly selections: readonly EditorSelectionItem[];
 	readonly tracks: readonly EditorLayer[];
@@ -140,6 +141,10 @@ export const getEffectDeletionTargetsFromSelection = ({
 		sequence: EditorLayer['sequence'],
 		nodePath: SequencePropsSubscriptionKey,
 	) => {readonly effects: readonly EffectDefinition<unknown>[]};
+	readonly canDeleteEffect: (
+		nodePath: SequencePropsSubscriptionKey,
+		effectIndex: number,
+	) => boolean;
 }): EffectDeletionTarget[] =>
 	selections
 		.filter(
@@ -161,10 +166,10 @@ export const getEffectDeletionTargetsFromSelection = ({
 				{
 					nodePath: source,
 					effects: sequence.effects,
-					effectIndices:
-						selection.type === 'sequence-effect'
-							? [selection.i]
-							: sequence.effects.map((_, index) => index),
+					effectIndices: (selection.type === 'sequence-effect'
+						? [selection.i]
+						: sequence.effects.map((_, index) => index)
+					).filter((effectIndex) => canDeleteEffect(source, effectIndex)),
 				},
 			];
 		});

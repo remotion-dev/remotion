@@ -4,7 +4,10 @@ import type {
 	SequenceNodePathInfo,
 	EditorLayer,
 } from '../../helpers/get-timeline-sequence-sort-key';
-import {projectEffectSequence} from '../../helpers/optimistic-effect-projection';
+import {
+	getProjectedEffectPropStatuses,
+	projectEffectSequence,
+} from '../../helpers/optimistic-effect-projection';
 import {getSourceMutationRevision} from '../../helpers/source-mutation-queue';
 import type {ConfirmationDialogFunction} from '../ConfirmationDialog-types';
 import {deleteNodes} from '../delete-nodes-api';
@@ -248,6 +251,12 @@ export const deleteSelectedTimelineItems = ({
 				tracks,
 				projectEffectSequence: (sequence, source) =>
 					projectEffectSequence(sequence, source, null),
+				canDeleteEffect: (nodePath, effectIndex) =>
+					getProjectedEffectPropStatuses({
+						propStatuses,
+						nodePath,
+						effectIndex,
+					}).type === 'can-update-effect',
 			});
 			return deleteEffectsFromSource(targets, currentSelection).then(
 				(result) => result.status === 'success',
