@@ -1,5 +1,8 @@
 import {AbsoluteFill, useCurrentFrame} from 'remotion';
 
+const columnWidth = 132;
+const rowHeight = 52;
+
 // A half CSS pixel at zoom 2 scrolls the content by one layout pixel.
 // Use the inverse zoom on the captions to keep their font size constant.
 const ScrolledCaptions = () => (
@@ -13,8 +16,8 @@ const ScrolledCaptions = () => (
 				style={{
 					position: 'relative',
 					zoom,
-					width: 560 / zoom,
-					height: 120 / zoom,
+					width: (columnWidth * 4) / zoom,
+					height: (rowHeight * 2) / zoom,
 					overflow: 'hidden',
 				}}
 			>
@@ -24,12 +27,12 @@ const ScrolledCaptions = () => (
 							key={i}
 							style={{
 								position: 'absolute',
-								left: (i % 4) * 140,
-								top: Math.floor(i / 4) * 60 + (i % 4) * 0.25,
+								left: (i % 4) * columnWidth,
+								top: Math.floor(i / 4) * rowHeight + (i % 4) * 0.25,
 								transform: row ? 'translate(0px)' : undefined,
 								opacity: i < 4 ? 1 : 0.5,
 								font: 'bold 20px Arial',
-								lineHeight: '60px',
+								lineHeight: `${rowHeight}px`,
 								color: 'red',
 							}}
 						>
@@ -68,13 +71,13 @@ const Component = () => {
 						key={i}
 						style={{
 							position: 'absolute',
-							left: (i % 4) * 140 + (frame === 6 ? 0.75 : 0),
+							left: (i % 4) * columnWidth + (frame === 6 ? 0.75 : 0),
 							top:
-								Math.floor(i / 4) * 60 +
+								Math.floor(i / 4) * rowHeight +
 								(i % 4) / 4 +
 								(frame >= 12 && frame < 20 ? 0.125 : 0),
-							width: 140,
-							height: 60,
+							width: columnWidth,
+							height: rowHeight,
 							opacity:
 								frame === 14 || frame === 15 || frame === 17 ? 0.5 : undefined,
 							display: 'flex',
@@ -125,7 +128,7 @@ const Component = () => {
 												? 'linear-gradient(90deg,red,red)'
 												: frame === 3
 													? 'linear-gradient(90deg,red 48px,blue 48px)'
-													: 'linear-gradient(180deg,red 30px,blue 30px)',
+													: 'linear-gradient(180deg,red 26px,blue 26px)',
 										backgroundClip: 'text',
 										color:
 											frame === 5 || frame === 7 || frame >= 9
@@ -170,8 +173,8 @@ const Component = () => {
 };
 
 export const scaledBaseline = {
-	width: 560,
-	height: 240,
+	width: columnWidth * 4,
+	height: rowHeight * 4,
 	id: 'scaled-baseline',
 	fps: 30,
 	durationInFrames: 23,

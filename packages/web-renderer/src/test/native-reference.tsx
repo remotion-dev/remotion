@@ -5,7 +5,7 @@ import {useContext} from 'react';
 import {flushSync} from 'react-dom';
 import {createRoot} from 'react-dom/client';
 import {Internals, type DelayRenderScope} from 'remotion';
-import {expect, TestRunner} from 'vitest';
+import {expect, onTestFinished, TestRunner} from 'vitest';
 import {page, server} from 'vitest/browser';
 import type {NativePngComparison} from './compare-native-png';
 
@@ -78,6 +78,13 @@ export const captureNativeReference = async (
 				'More than 40 native screenshots in one file. Group related scenes with expectNativePixels() or select representative frames and scales.',
 			);
 		}
+	}
+
+	// Browsers can return a full-size PNG with blank rows outside the viewport.
+	const {innerWidth, innerHeight} = window;
+	if (fixture.width > innerWidth || fixture.height > innerHeight) {
+		onTestFinished(() => page.viewport(innerWidth, innerHeight));
+		await page.viewport(fixture.width, fixture.height);
 	}
 
 	const host = document.createElement('div');

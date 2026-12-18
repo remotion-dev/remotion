@@ -1,5 +1,7 @@
 import {expect, test} from 'vitest';
 import {renderStillOnWeb} from '../render-still-on-web';
+import {expectNativePixels} from './expect-native-pixels';
+import '../symbol-dispose';
 import {
 	objectPositionMath,
 	objectPositionPadded,
@@ -7,13 +9,12 @@ import {
 	layeredCanvasFit,
 	halfPixelCanvasFit,
 } from './fixtures/object-position';
-import '../symbol-dispose';
 import {replacedElementPixelated} from './fixtures/replaced-element-pixelated';
 import {
 	createReplacedSamplerSibling,
 	createSvgSamplerInvariant,
 } from './fixtures/replaced-element-sampler-controls';
-import {compareNativePixels, captureNativeReference} from './native-reference';
+import {compareNativePixels} from './native-reference';
 import {testCompositions} from './utils';
 
 test('renders calculated object positions and pixelated images', async () => {
@@ -78,23 +79,13 @@ for (const composition of [objectPositionPadded, portraitCanvasFit]) {
 			return;
 		}
 
-		for (let frame = 0; frame < composition.durationInFrames; frame++) {
-			const reference = await captureNativeReference(composition, frame, {
-				omitBackground: false,
-			});
-			const actual = await (
-				await renderStillOnWeb({
-					composition,
-					frame,
-					licenseKey: 'free-license',
-					inputProps: {},
-					allowHtmlInCanvas: false,
-				})
-			).blob({format: 'png'});
-			expect(
-				(await compareNativePixels(reference, actual)).mismatchedPixels,
-			).toBe(0);
-		}
+		await expectNativePixels({
+			columns: composition === objectPositionPadded ? 3 : 1,
+			cases: Array.from({length: composition.durationInFrames}, (_, frame) => ({
+				composition,
+				frame,
+			})),
+		});
 	});
 }
 
