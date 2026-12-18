@@ -148,6 +148,7 @@ import {
 	getEasingSelections,
 	getSelectedEasingUpdate,
 	getSelectedEasingUpdates,
+	isSelectedEasingSegmentGone,
 	makeEasingDragOverride,
 	updateSelectedTimelineEasings,
 } from '../components/Timeline/update-selected-easing';
@@ -1749,6 +1750,18 @@ test('a stale easing selection whose segment is gone is skipped and sends nothin
 		propStatuses,
 	});
 	expect(updates.map((update) => update.segmentIndex)).toEqual([1]);
+	expect(
+		isSelectedEasingSegmentGone({selection: select(2), tracks, propStatuses}),
+	).toBe(true);
+	expect(
+		isSelectedEasingSegmentGone({selection: select(1), tracks, propStatuses}),
+	).toBe(false);
+	expect(
+		makeEasingDragOverride({
+			update: {...updates[0], segmentIndex: 2},
+			easing: {type: 'linear'},
+		}),
+	).toBeNull();
 
 	expect(
 		updateSelectedTimelineEasings({

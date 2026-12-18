@@ -5,6 +5,7 @@ import {
 	getTimelineKeyframeEasing,
 	type EditorKeyframeEasing,
 	type SequenceNodePathInfo,
+	type TimelineKeyframeEasingReason,
 } from '@remotion/sdk';
 import type {
 	CanUpdateSequencePropStatus,
@@ -64,7 +65,7 @@ const getEasingUpdate = ({
 		  };
 	readonly schema: InteractivitySchema;
 	readonly propStatus: CanUpdateSequencePropStatus | null;
-}): SelectedEasingUpdate | null => {
+}): SelectedEasingUpdate | TimelineKeyframeEasingReason | null => {
 	if (propStatus?.status !== 'keyframed') {
 		return null;
 	}
@@ -76,7 +77,7 @@ const getEasingUpdate = ({
 		segmentIndex: selection.segmentIndex,
 	});
 	if (!easing.canEdit) {
-		return null;
+		return easing.reason;
 	}
 
 	const nodePath = selection.nodePathInfo.sequenceSubscriptionKey;
@@ -95,7 +96,7 @@ const getEasingUpdate = ({
 	};
 };
 
-export const getSelectedEasingUpdate = ({
+const getSelectedEasingUpdateOrReason = ({
 	selection,
 	tracks,
 	propStatuses,
@@ -103,7 +104,7 @@ export const getSelectedEasingUpdate = ({
 	selection: EasingSelection;
 	tracks: readonly EditorLayer[];
 	propStatuses: PropStatuses;
-}): SelectedEasingUpdate | null => {
+}): SelectedEasingUpdate | TimelineKeyframeEasingReason | null => {
 	const field = parseKeyframeFieldFromNodePath(
 		selection.nodePathInfo.auxiliaryKeys,
 	);
@@ -163,6 +164,21 @@ export const getSelectedEasingUpdate = ({
 				: null,
 	});
 };
+
+export const getSelectedEasingUpdate = (args: {
+	selection: EasingSelection;
+	tracks: readonly EditorLayer[];
+	propStatuses: PropStatuses;
+}): SelectedEasingUpdate | null => {
+	const result = getSelectedEasingUpdateOrReason(args);
+	return typeof result === 'string' ? null : result;
+};
+
+export const isSelectedEasingSegmentGone = (args: {
+	selection: EasingSelection;
+	tracks: readonly EditorLayer[];
+	propStatuses: PropStatuses;
+}): boolean => getSelectedEasingUpdateOrReason(args) === 'segment-not-found';
 
 export const getSelectedEasingUpdates = ({
 	selections,
