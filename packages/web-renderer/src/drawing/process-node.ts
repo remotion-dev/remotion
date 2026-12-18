@@ -156,7 +156,18 @@ export const getProjectedFill = (
 		if (totalMatrix.m44 === 1 && (!tilted || unchanged)) return null;
 	}
 
-	return {in3DGroup, ...transforms.getProjectedFillGeometry()};
+	const geometry = transforms.getProjectedFillGeometry();
+	if (opacity !== 1) {
+		// drawPerspectiveFill rejects a face crossing the camera plane. Use
+		// the texture pass's unsnapped geometry for depth splitting too.
+		// The minimum w is at a corner since w is affine on this rectangle.
+		const {matrix, dimensions} = geometry;
+		const x = matrix.m14 < 0 ? dimensions.right : dimensions.left;
+		const y = matrix.m24 < 0 ? dimensions.bottom : dimensions.top;
+		if (matrix.transformPoint({x, y}).w <= 0) return null;
+	}
+
+	return {in3DGroup, ...geometry};
 };
 
 export const processNode = async ({
