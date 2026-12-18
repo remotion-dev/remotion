@@ -19,7 +19,9 @@ for (
 		`renders generated boxes in frames ${start}–${frames.at(-1)}`,
 		{timeout: 60_000},
 		async (t) => {
-			if (t.task.file.projectName !== 'chromium') {
+			// The last two batches also exercise scroll containment, margin
+			// collapse and flex wrapping in Firefox and WebKit.
+			if (start < 126 && t.task.file.projectName !== 'chromium') {
 				t.skip();
 				return;
 			}

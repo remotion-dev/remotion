@@ -1,6 +1,35 @@
 import {AbsoluteFill, useCurrentFrame} from 'remotion';
 const Component = () => {
 	const frame = useCurrentFrame();
+	if (frame >= 133) {
+		const column = frame === 135;
+		return (
+			<AbsoluteFill style={{backgroundColor: 'white', padding: 20}}>
+				<style>{`
+.generated-wrap{width:100px;height:100px;display:flex;flex-direction:${column ? 'column' : 'row'};flex-wrap:${frame === 136 ? 'wrap-reverse' : 'wrap'};align-content:flex-start}
+.generated-wrap::before,.generated-wrap::after{content:"";width:${column ? 40 : 0}px;height:${column ? 0 : 40}px}
+.generated-wrap::after{background:blue;${column ? 'height' : 'width'}:${frame === 134 ? 100 : 200}px}
+`}</style>
+				<div className="generated-wrap" />
+			</AbsoluteFill>
+		);
+	}
+
+	if (frame >= 129) {
+		const display = ['flow-root', 'flex', 'grid', 'block'][frame - 129];
+		return (
+			<AbsoluteFill style={{backgroundColor: 'white', padding: 20}}>
+				<style>{`
+.generated-chain::before{content:"";display:${display};height:0;margin-bottom:20px;overflow:${frame === 132 ? 'hidden' : 'visible'}}
+.generated-chain::after{content:"";display:block;height:60px;background:blue}
+`}</style>
+				<div>
+					<div className="generated-chain" style={{width: 100, height: 100}} />
+				</div>
+			</AbsoluteFill>
+		);
+	}
+
 	if (frame === 123 || frame === 124 || frame === 127)
 		return (
 			<AbsoluteFill style={{backgroundColor: 'white'}}>
@@ -32,7 +61,7 @@ const Component = () => {
 				/>
 			</AbsoluteFill>
 		);
-	if (frame === 122 || frame === 125)
+	if (frame === 122 || frame === 125 || frame === 128)
 		return (
 			<AbsoluteFill style={{backgroundColor: 'white', padding: 20}}>
 				<style>{`
@@ -46,7 +75,11 @@ const Component = () => {
 					}}
 					className="generated-layers"
 					style={
-						frame === 125 ? {border: '4px solid black', padding: 6} : undefined
+						frame === 125
+							? {border: '4px solid black', padding: 6}
+							: frame === 128
+								? {contain: 'paint'}
+								: undefined
 					}
 				/>
 			</AbsoluteFill>
@@ -518,5 +551,5 @@ export const generatedBoxes = {
 	width: 360,
 	height: 240,
 	fps: 30,
-	durationInFrames: 128,
+	durationInFrames: 137,
 } as const;

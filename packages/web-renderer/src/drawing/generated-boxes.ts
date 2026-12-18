@@ -89,16 +89,8 @@ const hasDefiniteFlexHeight = (
 	);
 };
 
-const collapsesTopMargin = (
-	element: HTMLElement,
-	style: CSSStyleDeclaration,
-	pseudo: CSSStyleDeclaration,
-) =>
-	['block', 'flow-root', 'flex', 'grid'].includes(pseudo.display) &&
+const allowsMarginCollapse = (style: CSSStyleDeclaration) =>
 	style.display === 'block' &&
-	style.position !== 'absolute' &&
-	style.position !== 'fixed' &&
-	style.float === 'none' &&
 	style.paddingTop === '0px' &&
 	style.borderTopWidth === '0px' &&
 	['visible', 'clip'].includes(style.overflowY) &&
@@ -106,7 +98,17 @@ const collapsesTopMargin = (
 	style.containerType === 'normal' &&
 	style.contentVisibility === 'visible' &&
 	style.columnCount === 'auto' &&
-	style.columnWidth === 'auto' &&
+	style.columnWidth === 'auto';
+const collapsesTopMargin = (
+	element: HTMLElement,
+	style: CSSStyleDeclaration,
+	pseudo: CSSStyleDeclaration,
+) =>
+	['block', 'flow-root', 'flex', 'grid'].includes(pseudo.display) &&
+	allowsMarginCollapse(style) &&
+	style.position !== 'absolute' &&
+	style.position !== 'fixed' &&
+	style.float === 'none' &&
 	!isFlexOrGridContainer(element.parentElement);
 
 // Only synthesize empty decorations. Never insert measurement nodes into
@@ -427,6 +429,34 @@ export const drawGeneratedBoxes = async ({
 				box.style.setProperty(property, pseudo.getPropertyValue(property));
 			}
 
+			// Flex lines are collected before shrinking. A replacement frozen at
+			// its used width can fit on the previous line even though the original
+			// item wrapped. Measure the unshrunk size without rewriting selectors.
+			if (
+				style.display.includes('flex') &&
+				style.flexWrap !== 'nowrap' &&
+				pseudo.position !== 'absolute' &&
+				Number(pseudo.flexShrink) > 0
+			) {
+				const axis = style.flexDirection.startsWith('column')
+					? 'height'
+					: 'width';
+				const used = box.style[axis];
+				const shrink = pseudo.flexShrink;
+				const frame = {flexShrink: '0', flexGrow: '0'};
+				const animation = element.animate([frame, frame], {
+					pseudoElement: selector,
+					duration: Infinity,
+				});
+				try {
+					const basis = getComputedStyle(element, selector)[axis];
+					if (parseFloat(basis) > parseFloat(used))
+						box.style.flex = '0 ' + shrink + ' ' + basis;
+				} finally {
+					animation.cancel();
+				}
+			}
+
 			// A resolved pixel height already reflects the original constraints.
 			// Resolving percentages again against our fixed-height host could turn
 			// an indefinite containing block into a definite one.
@@ -498,11 +528,10 @@ export const drawGeneratedBoxes = async ({
 				if (firstInFlow) {
 					box.style.marginTop = '0px';
 					firstInFlow =
+						allowsMarginCollapse(pseudo) &&
 						pseudo.height === '0px' &&
 						(pseudo.minHeight === '0px' || pseudo.minHeight === 'auto') &&
 						pseudo.paddingBottom === '0px' &&
-						pseudo.paddingTop === '0px' &&
-						pseudo.borderTopWidth === '0px' &&
 						pseudo.borderBottomWidth === '0px';
 					if (firstInFlow) box.style.marginBottom = '0px';
 				}
@@ -661,6 +690,13 @@ export const drawGeneratedBoxes = async ({
 		viewport.style.perspective = 'none';
 		host.style.zoom = '1';
 		host.style.overflow = 'visible';
+		// Only the stationary viewport should clip scrolled paint.
+		host.style.contain =
+			style.contain === 'strict'
+				? 'size layout style'
+				: style.contain === 'content'
+					? 'layout style'
+					: style.contain.replace(/\bpaint\b/, '').trim() || 'none';
 		host.style.left = -scrollLeft - parseFloat(style.borderLeftWidth) + 'px';
 		host.style.top = -scrollTop - parseFloat(style.borderTopWidth) + 'px';
 		viewport.appendChild(host);
