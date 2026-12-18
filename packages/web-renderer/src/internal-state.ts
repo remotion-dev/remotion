@@ -15,6 +15,9 @@ type HelperCanvas = {
 		uResolution: WebGLUniformLocation | null;
 		uOffset: WebGLUniformLocation | null;
 		uTexture: WebGLUniformLocation | null;
+		uSampleRect: WebGLUniformLocation | null;
+		uColor: WebGLUniformLocation | null;
+		uOutputHeight: WebGLUniformLocation | null;
 	};
 	cleanup: () => void;
 };
@@ -31,6 +34,14 @@ export const makeInternalState = ({
 	maskImageTimeoutInMilliseconds?: number;
 } = {}) => {
 	let backgroundPixel: OffscreenCanvasRenderingContext2D | null = null;
+	let maskSurface: OffscreenCanvasRenderingContext2D | null = null;
+	const releaseMaskSurface = () => {
+		if (!maskSurface) return;
+		maskSurface.canvas.width = 0;
+		maskSurface.canvas.height = 0;
+		maskSurface = null;
+	};
+
 	let drawnPrecomposedPixels = 0;
 	let precomposedTextures = 0;
 
@@ -63,6 +74,12 @@ export const makeInternalState = ({
 			backgrounds: new WeakMap<Element, string>(),
 			useVariables: new WeakMap<Element, Map<string, string>>(),
 		}),
+		generatedOpacity: null as {
+			host: Element;
+			value: number;
+			applied: boolean;
+		} | null,
+		generatedHostMatrix: null as DOMMatrix | null,
 		onBackdropBlurFailure: null as (() => void) | null,
 		getDrawn3dPixels: () => drawnPrecomposedPixels,
 		getPrecomposedTiles: () => precomposedTextures,
@@ -75,6 +92,18 @@ export const makeInternalState = ({
 		}) => {
 			drawnPrecomposedPixels += canvasWidth * canvasHeight;
 			precomposedTextures++;
+		},
+		getMaskSurface: (width: number, height: number) => {
+			if (
+				maskSurface?.canvas.width === width &&
+				maskSurface.canvas.height === height
+			)
+				return maskSurface;
+			releaseMaskSurface();
+			maskSurface = new OffscreenCanvas(width, height).getContext('2d', {
+				willReadFrequently: true,
+			});
+			return maskSurface;
 		},
 		getBackgroundPixel: () => {
 			if (!backgroundPixel) {
@@ -92,6 +121,7 @@ export const makeInternalState = ({
 		[Symbol.dispose]: () => {
 			projectedFill[Symbol.dispose]();
 			backgroundPixel = null;
+			releaseMaskSurface();
 			for (const image of imageCropBuffer.keys())
 				releaseCrop(imageCropBuffer, image);
 

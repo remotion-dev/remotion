@@ -44,7 +44,11 @@ import {borderRadiusPercentage} from './fixtures/border-radius-percentage';
 import {borderRadiusPill} from './fixtures/border-radius-pill';
 import {borderRadiusSimple} from './fixtures/border-radius-simple';
 import {boxShadow} from './fixtures/box-shadow';
-import {clipPathShapes, clipPathReferences} from './fixtures/clip-path';
+import {
+	mixedClipShapes,
+	clipPathShapes,
+	clipPathReferences,
+} from './fixtures/clip-path';
 import {clipPathCircle} from './fixtures/clip-path-circle';
 import {
 	clipPathDescendantFilter,
@@ -100,6 +104,7 @@ import {filterContainingBlockReference} from './fixtures/filter-containing-block
 import {filterImage} from './fixtures/filter-image';
 import {flexContainer} from './fixtures/flex-container';
 import {flexPositionedScaled} from './fixtures/flex-positioned-scaled';
+import {generatedBoxes} from './fixtures/generated-boxes';
 import {gradientOrigin} from './fixtures/gradient-origin';
 import {gradientTransparentKeyword} from './fixtures/gradient-transparent-keyword';
 import {
@@ -173,7 +178,12 @@ import {
 	maskImageUrlMathSizeLiteral,
 } from './fixtures/mask-image-url-math-size';
 import {maskImageUrlPosition} from './fixtures/mask-image-url-position';
-import {maskImageUrlSizing} from './fixtures/mask-image-url-sizing';
+import {
+	maskImageUrlSizing,
+	rasterMaskTiles,
+	unclippedRasterMask,
+	mixedLuminanceMask,
+} from './fixtures/mask-image-url-sizing';
 import {mediaSourceLifetime} from './fixtures/media-source-lifetime';
 import {
 	mixBlendModeAllModes,
@@ -620,6 +630,9 @@ export const Root: React.FC = () => {
 				<Composition {...mixBlendModeGroups} />
 				<Composition {...maskImageUrl} />
 				<Composition {...maskImageUrlSizing} />
+				<Composition {...rasterMaskTiles} />
+				<Composition {...unclippedRasterMask} />
+				<Composition {...mixedLuminanceMask} />
 				<Composition {...maskImageUrlMathSize} />
 				<Composition {...maskImageUrlMathSizeLiteral} />
 				<Composition {...maskMathExtendedOpaque} />
@@ -649,6 +662,7 @@ export const Root: React.FC = () => {
 				<Composition {...maskImageUrlCalcPosition} />
 				<Composition {...backfaceVisibilityMask} />
 				<Composition {...linearGradient} />
+				<Composition {...generatedBoxes} />
 				<Composition {...gradientTransparentKeyword} />
 				<Composition {...issue9736BackgroundPosition} />
 			</Folder>
@@ -775,6 +789,7 @@ export const Root: React.FC = () => {
 			<Folder name="clip-path">
 				<Composition {...clipPathShapes} />
 				<Composition {...clipPathReferences} />
+				<Composition {...mixedClipShapes} />
 				<Composition {...clipPathPolygon} />
 				<Composition {...clipPathPolygonFillRules} />
 				<Composition {...clipPathPath} />
