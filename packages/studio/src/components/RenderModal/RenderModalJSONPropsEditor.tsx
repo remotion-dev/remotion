@@ -49,9 +49,13 @@ const parseJS = (
 	schema: AnyZodSchema,
 ): State => {
 	try {
+		const {serializedString} = NoReactInternals.serializeJSONWithSpecialTypes(
+			{data: value, indent: 2, staticBase: window.remotion_staticBase},
+			true,
+		);
 		const zodValidation = zodSafeParse(schema, value);
 		return {
-			str: JSON.stringify(value, null, 2),
+			str: serializedString,
 			value,
 			validJSON: true,
 			zodValidation,
@@ -67,7 +71,7 @@ const parseJS = (
 
 const parseJSON = (str: string, schema: AnyZodSchema): State => {
 	try {
-		const value = NoReactInternals.deserializeJSONWithSpecialTypes(str);
+		const value = NoReactInternals.deserializeJSONWithSpecialTypes(str, true);
 		const zodValidation = zodSafeParse(schema, value);
 		return {str, value, validJSON: true, zodValidation};
 	} catch (e) {
@@ -121,7 +125,7 @@ export const RenderModalJSONPropsEditor: React.FC<{
 			if (result.canUpdate) {
 				const deserialized = NoReactInternals.deserializeJSONWithSpecialTypes<
 					Record<string, unknown>
-				>(JSON.stringify(result.currentDefaultProps));
+				>(JSON.stringify(result.currentDefaultProps), true);
 				if (deepEqual(deserialized, value)) return;
 				const nextState = parseJS(deserialized, schema);
 				setLocalValue(nextState);
@@ -190,7 +194,7 @@ export const RenderModalJSONPropsEditor: React.FC<{
 
 	const reset = useCallback(() => {
 		setValue(defaultProps);
-		setLocalValue(parseJSON(JSON.stringify(defaultProps, null, 2), schema));
+		setLocalValue(parseJS(defaultProps, schema));
 	}, [defaultProps, schema, setValue]);
 
 	const textAreaStyle: React.CSSProperties = useMemo(() => {
