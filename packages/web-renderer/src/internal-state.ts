@@ -1,3 +1,5 @@
+import {releaseCrop} from './drawing/draw-cropped-image';
+import type {ImageCropBuffer} from './drawing/draw-cropped-image';
 import {makeProjectedFill} from './drawing/projected-fill';
 import {makeRasterImageLoaderState} from './drawing/raster-image-loader';
 
@@ -46,6 +48,7 @@ export const makeInternalState = ({
 	let audioMixingTime = 0;
 
 	const projectedFill = makeProjectedFill(signal);
+	const imageCropBuffer: ImageCropBuffer = new Map();
 	const helperCanvasState: HelperCanvasState = {
 		current: null,
 	};
@@ -55,6 +58,8 @@ export const makeInternalState = ({
 	});
 
 	return {
+		textAncestorY: 0,
+		disableTextSnap: null as boolean | null,
 		overflowClips: new Set<
 			(
 				context: OffscreenCanvasRenderingContext2D,
@@ -102,11 +107,15 @@ export const makeInternalState = ({
 		},
 		projectedFill,
 		helperCanvasState,
+		imageCropBuffer,
 		rasterImageLoaderState,
 		[Symbol.dispose]: () => {
 			projectedFill[Symbol.dispose]();
 			backgroundPixel = null;
 			releaseMaskSurface();
+			for (const image of imageCropBuffer.keys())
+				releaseCrop(imageCropBuffer, image);
+
 			if (helperCanvasState.current) {
 				helperCanvasState.current.cleanup();
 			}

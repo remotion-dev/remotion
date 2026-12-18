@@ -3,6 +3,7 @@ import React from 'react';
 import {Composition, Folder} from 'remotion';
 import {accumulatedTransforms} from './fixtures/accumulated-transforms';
 import {ancestorSelector} from './fixtures/ancestor-selector';
+import {backdropFilter, colorBackdropCases} from './fixtures/backdrop-filter';
 import {backfaceVisibilityMask} from './fixtures/backface-visibility-mask';
 import {backgroundBlendMode} from './fixtures/background-blend-mode';
 import {backgroundColor} from './fixtures/background-color';
@@ -90,6 +91,7 @@ import {filterContainingBlockReference} from './fixtures/filter-containing-block
 import {filterImage} from './fixtures/filter-image';
 import {flexContainer} from './fixtures/flex-container';
 import {flexPositionedScaled} from './fixtures/flex-positioned-scaled';
+import {gradientOrigin} from './fixtures/gradient-origin';
 import {gradientTransparentKeyword} from './fixtures/gradient-transparent-keyword';
 import {
 	canvasBackdrop,
@@ -103,6 +105,7 @@ import {
 } from './fixtures/html-in-canvas-frames';
 import {htmlInCanvasResize} from './fixtures/html-in-canvas-resize';
 import {hugeImageTransform} from './fixtures/huge-image-transform';
+import {imageDownscale} from './fixtures/image-downscale';
 import {independentPlane} from './fixtures/independent-plane';
 import {inlineScaleAfterOutline} from './fixtures/inline-scale-after-outline';
 import {inside3dTransform} from './fixtures/inside-3d-transform';
@@ -207,6 +210,7 @@ import {positionedSvg} from './fixtures/positioned-svg';
 import {pr11215SvgFontRepro} from './fixtures/pr-11215-svg-font-repro';
 import {
 	clippedWalls,
+	orthographicFaces,
 	parallelFloors,
 	preserve3dAxisAligned,
 	preserve3dRotated,
@@ -226,6 +230,7 @@ import {
 } from './fixtures/rotated-canvas';
 import {scaleFixture} from './fixtures/scale';
 import {scalePrecomposeFixture} from './fixtures/scale-precompose';
+import {scaledBaseline} from './fixtures/scaled-baseline';
 import {scaledTranslatedSvg} from './fixtures/scaled-translated-svg';
 import {selfTransformOrigin} from './fixtures/self-transform-origin';
 import {shadowCard} from './fixtures/shadow-card';
@@ -442,6 +447,7 @@ export const Root: React.FC = () => {
 			<Composition {...htmlInCanvasFrameMatrix} />
 			<Composition {...htmlInCanvasNestedFrames} />
 			<Composition {...htmlInCanvasResize} />
+			<Composition {...imageDownscale} />
 			<Composition {...objectFit} />
 			<Composition {...offlineRecovery} />
 			<Composition {...mediaSourceLifetime} />
@@ -540,6 +546,7 @@ export const Root: React.FC = () => {
 			<Composition {...flexPositionedScaled} />
 			<Composition {...displayNone} />
 			<Composition {...scaleFixture} />
+			<Composition {...scaledBaseline} />
 			<Composition {...scalePrecomposeFixture} />
 			<Composition {...svgDisabledStyles} />
 			<Composition {...svgDisabledStylesOpaque} />
@@ -555,6 +562,14 @@ export const Root: React.FC = () => {
 				<Composition {...opaqueTargetGroup} />
 			</Folder>
 			<Composition {...threeDTransformOpacity} />
+			<Folder name="BackdropColor">
+				{colorBackdropCases.map((scene) => (
+					<Composition
+						key={scene.mode}
+						{...backdropFilter({scene, enabled: true})}
+					/>
+				))}
+			</Folder>
 			<Folder name="BackdropBlur">
 				<Composition {...canvasBackdrop} />
 				{nativeBackdropCases.map(({composition}) => (
@@ -685,6 +700,7 @@ export const Root: React.FC = () => {
 				<Composition {...lineHeight} />
 				<Composition {...webkitTextFillColor} />
 				<Composition {...webkitTextStroke} />
+				<Composition {...gradientOrigin} />
 				<Composition {...backgroundClipText} />
 				<Composition {...clippedCaption} />
 				<Composition {...backgroundClipText3dTransform} />
@@ -725,6 +741,7 @@ export const Root: React.FC = () => {
 				<Composition {...depthEdges} />
 				<Composition {...splitEdges} />
 				<Composition {...preserve3dRotated} />
+				<Composition {...orthographicFaces} />
 				{[...clippedWalls, ...parallelFloors, ...viewportZooms].map((scene) => (
 					<Composition key={scene.id} {...scene} />
 				))}
