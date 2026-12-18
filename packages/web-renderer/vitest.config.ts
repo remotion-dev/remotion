@@ -20,6 +20,47 @@ export default defineConfig({
 	},
 	test: {
 		include: ['src/test/**/*.test.{ts,tsx}'],
+		reporters: [
+			'default',
+			{
+				onTestRunEnd(modules) {
+					// Track work per browser. Elapsed time varies with runner load and GPU.
+					for (const browser of new Set(modules.map((m) => m.project.name))) {
+						let captures = 0;
+						let pixels = 0;
+						const files = modules.filter((m) => m.project.name === browser);
+						for (const file of files) {
+							const usage = file.meta().nativeReference;
+							captures += usage?.captures ?? 0;
+							pixels += usage?.pixels ?? 0;
+						}
+
+						const overBudget = captures > 300 || pixels > 50_000_000;
+						if (!process.env.CI && !overBudget) continue;
+
+						const slowest = files
+							.sort((a, b) => b.diagnostic().duration - a.diagnostic().duration)
+							.slice(0, 5)
+							.map((file) => {
+								const seconds = (file.diagnostic().duration / 1000).toFixed(1);
+								return `${file.relativeModuleId}  ${seconds}s  ${file.meta().nativeReference?.captures ?? 0} native screenshots`;
+							});
+						console.log(
+							[
+								`${browser}: ${captures} native screenshots, ${(pixels / 1e6).toFixed(1)} MP. Slowest files:`,
+								...slowest,
+							].join('\n'),
+						);
+						if (overBudget) {
+							console.error(
+								'The web renderer budget is 300 native screenshots and 50 million reference pixels per browser. Combine related cases or trim redundant frames and scales.',
+							);
+							process.exitCode = 1;
+						}
+					}
+				},
+			},
+		],
 		maxWorkers: process.env.CI
 			? Math.min(2, Math.max(1, Math.floor(availableParallelism() / 2)))
 			: 5,
@@ -40,6 +81,8 @@ export default defineConfig({
 					provider: playwright({
 						launchOptions: {
 							channel: 'chrome',
+							// Avoid waiting for idle periods to encode canvas PNGs in headless Chrome.
+							args: ['--enable-blink-features=NoIdleEncodingForWebTests'],
 						},
 						actionTimeout: 5_000,
 					}),
