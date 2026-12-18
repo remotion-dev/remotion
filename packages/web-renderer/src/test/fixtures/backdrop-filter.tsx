@@ -222,3 +222,52 @@ export const filteredParent = {
 		</div>
 	),
 };
+
+const borders = [
+	'1px solid white',
+	'2px solid #ffffff80',
+	'4px solid #071642',
+	'8px solid transparent',
+];
+const BorderedBackdrop = () => {
+	const frame = useCurrentFrame();
+	return (
+		<AbsoluteFill style={{backgroundColor: '#122848'}}>
+			{Array.from({length: 5}, (_, i) => (
+				<div
+					key={i}
+					style={{
+						position: 'absolute',
+						left: 12 + i * 36,
+						width: 16,
+						height: 120,
+						backgroundColor: '#e67025',
+					}}
+				/>
+			))}
+			<div
+				style={{
+					position: 'absolute',
+					left: 24,
+					top: 16,
+					width: 132,
+					height: 88,
+					boxSizing: 'border-box',
+					borderRadius: 16,
+					backgroundColor: frame % 8 < 4 ? 'transparent' : '#ffffff40',
+					backdropFilter: frame < 8 ? 'blur(8px)' : 'brightness(0.5)',
+					border: borders[frame % 4],
+				}}
+			/>
+		</AbsoluteFill>
+	);
+};
+
+export const borderedBackdrop = {
+	component: BorderedBackdrop,
+	id: 'bordered-backdrop',
+	width: 180,
+	height: 120,
+	durationInFrames: 16,
+	fps: 30,
+};
