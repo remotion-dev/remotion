@@ -122,21 +122,13 @@ export const getProjectedFill = (
 	transforms: ReturnType<typeof calculateTransforms>,
 ) => {
 	const {computedStyle, precompositing, totalMatrix, opacity} = transforms;
-	// An isolated, solid orthographic face can apply its opacity in the
-	// projected fill itself. Keep perspective and grouped content on their
-	// existing compositing path.
-	const translucent =
-		opacity < 1 &&
-		totalMatrix.m14 === 0 &&
-		totalMatrix.m24 === 0 &&
-		totalMatrix.m44 === 1;
 	if (
 		!precompositing.needs3DTransformViaWebGL ||
 		precompositing.needsMaskImage ||
 		precompositing.needsFilterPrecompositing ||
 		precompositing.needsBlendMode ||
 		precompositing.needsSvgClip ||
-		((precompositing.needsIsolation || opacity !== 1) && !translucent) ||
+		(precompositing.needsIsolation && opacity === 1) ||
 		computedStyle.filter !== 'none' ||
 		!isSingleBackgroundFill(element, computedStyle) ||
 		!computedStyle.backgroundColor.startsWith('rgb(')
@@ -146,10 +138,14 @@ export const getProjectedFill = (
 	if (!/Chrome\/|Chromium\//.test(agent)) return null;
 	const in3DGroup = hasPreserve3dParent(element);
 	if (in3DGroup && !supportsProjectedGroups(agent)) return null;
+	// A solid face in an accelerated group can apply opacity before edge
+	// coverage, including when perspective makes the divisor vary by pixel.
+	if (opacity !== 1 && (!in3DGroup || hasHardImageEdges())) return null;
 	// Orthographic rotation changes the projected edges even though w stays
 	// constant. Pure depth shears leave the rectangle unchanged.
 	if (totalMatrix.m14 === 0 && totalMatrix.m24 === 0) {
 		if (!in3DGroup || hasHardImageEdges()) return null;
+		if (opacity !== 1 && totalMatrix.m44 !== 1) return null;
 		const tilted = totalMatrix.m13 !== 0 || totalMatrix.m23 !== 0;
 		const unchanged =
 			totalMatrix.a === 1 &&

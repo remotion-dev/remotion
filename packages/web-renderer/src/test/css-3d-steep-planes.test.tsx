@@ -8,6 +8,7 @@ import {expectExactPixels, makeNativeGrid} from './expect-native-pixels';
 import {
 	clippedWalls,
 	fadingCrossings,
+	perspectiveCrossings,
 	filteredFractionalCrossings,
 	fractionalCrossings,
 	orthographicFaces,
@@ -770,7 +771,11 @@ test('renders parallel floors in both paint orders and at overlapping depths', a
 	});
 });
 
-for (const composition of [fractionalCrossings, fadingCrossings]) {
+for (const composition of [
+	fractionalCrossings,
+	fadingCrossings,
+	perspectiveCrossings,
+]) {
 	test(`renders ${composition.id} with and without a WebGPU adapter`, async (t) => {
 		if (t.task.file.projectName !== 'chromium' || hasHardImageEdges()) {
 			t.skip();

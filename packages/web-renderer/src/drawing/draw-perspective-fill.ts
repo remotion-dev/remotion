@@ -283,6 +283,8 @@ export const drawPerspectiveFill = async ({
 		// The two-strip fallback relies on a varying perspective divisor.
 		if (
 			painted ||
+			// Applying an ancestor filter separately to two strips creates a seam.
+			(opacity < 1 && context.filter !== 'none') ||
 			!parallel ||
 			oversized ||
 			(matrix.m14 === 0 && matrix.m24 === 0)
@@ -346,6 +348,8 @@ export const drawPerspectiveFill = async ({
 		try {
 			context.resetTransform();
 			context.clip(clip);
+			// The two clips are disjoint. Apply the same byte opacity as WebGPU.
+			if (opacity < 1) context.globalAlpha *= Math.floor(opacity * 255) / 255;
 			context.fillStyle = color;
 			if (vertical) {
 				context.setTransform(direction, 0, dx, dy, from.x, from.y);

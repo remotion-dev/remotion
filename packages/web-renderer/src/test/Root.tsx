@@ -208,6 +208,7 @@ import {pr11215SvgFontRepro} from './fixtures/pr-11215-svg-font-repro';
 import {
 	clippedWalls,
 	fadingCrossings,
+	perspectiveCrossings,
 	filteredFractionalCrossings,
 	fractionalCrossings,
 	orthographicFaces,
@@ -741,6 +742,7 @@ export const Root: React.FC = () => {
 				<Composition {...splitEdges} />
 				<Composition {...preserve3dRotated} />
 				<Composition {...fadingCrossings} />
+				<Composition {...perspectiveCrossings} />
 				<Composition {...fractionalCrossings} />
 				<Composition {...filteredFractionalCrossings} />
 				<Composition {...orthographicFaces} />

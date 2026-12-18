@@ -641,6 +641,32 @@ export const fadingCrossings = {
 	id: 'fading-crossings',
 } as const;
 
+export const perspectiveCrossings = {
+	...grid(
+		Object.fromEntries(
+			['X', 'Y'].flatMap((axis) =>
+				[0.1, 0.25, 0.49, 0.5, 0.51, 0.7, 0.9, 1].map((opacity) => {
+					const name = axis + '-' + opacity;
+					return [
+						name,
+						<div key={name} style={{...preserve3d, perspective: 200}}>
+							<div
+								style={box('red', {
+									transform: 'rotate' + axis + '(30deg)',
+									opacity,
+								})}
+							/>
+							<div style={box('blue', {transform: 'translateZ(0)'})} />
+						</div>,
+					];
+				}),
+			),
+		),
+		4,
+	),
+	id: 'perspective-crossings',
+} as const;
+
 export const fractionalCrossings = {
 	...grid(
 		Object.fromEntries(
