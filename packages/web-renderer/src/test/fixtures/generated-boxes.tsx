@@ -1,22 +1,38 @@
 import {AbsoluteFill, useCurrentFrame} from 'remotion';
 const Component = () => {
 	const frame = useCurrentFrame();
+	if (frame >= 72) {
+		const index = frame - 72;
+		const angle = [15, 30, 45, 55, 60, 75][index % 6];
+		const vertical = index >= 12;
+		const origin = index % 12 < 6 ? '50% 50%' : '100% 0%';
+		return (
+			<AbsoluteFill style={{backgroundColor: 'white', padding: 20}}>
+				<style>{`
+.generated-turn {width:320px;height:200px;position:relative;transform-style:preserve-3d;perspective:100px;perspective-origin:${origin}}
+.generated-turn::before {content:"";position:absolute;left:${vertical ? 140 : 240}px;top:${vertical ? 20 : 80}px;width:40px;height:40px;background:blue;transform:rotate${vertical ? 'X' : 'Y'}(${angle}deg);backface-visibility:hidden}
+`}</style>
+				<div className="generated-turn" />
+			</AbsoluteFill>
+		);
+	}
+
 	if (frame >= 67) {
 		return (
 			<AbsoluteFill style={{backgroundColor: 'white', padding: 20}}>
 				<style>{`
-.face {width:320px;height:200px;position:relative;transform-style:preserve-3d;perspective:500px}
-.face::before,.face::after {content:"";position:absolute;left:140px;top:80px;width:40px;height:40px;background:blue}
-.face::after {content:none;background:red}
-.face-67::before {border-radius:50%;corner-shape:bevel}
-.face-68,.face-69 {perspective:100px}
-:is(.face-68,.face-69)::before {left:240px;transform:rotateY(60deg);backface-visibility:hidden}
-.face-69 {perspective-origin:100% 50%}
-:is(.face-70,.face-71)::before {transform:translateZ(5px) scaleZ(2);transform-origin:50% 50% 10px}
-.face-71::before {transform-origin:50% 50% -10px}
-:is(.face-70,.face-71)::after {content:""}
+.generated-face {width:320px;height:200px;position:relative;transform-style:preserve-3d;perspective:500px}
+.generated-face::before,.generated-face::after {content:"";position:absolute;left:140px;top:80px;width:40px;height:40px;background:blue}
+.generated-face::after {content:none;background:red}
+.generated-face-67::before {border-radius:50%;corner-shape:bevel}
+.generated-face-68,.generated-face-69 {perspective:100px}
+:is(.generated-face-68,.generated-face-69)::before {left:240px;transform:rotateY(60deg);backface-visibility:hidden}
+.generated-face-69 {perspective-origin:100% 50%}
+:is(.generated-face-70,.generated-face-71)::before {transform:translateZ(5px) scaleZ(2);transform-origin:50% 50% 10px}
+.generated-face-71::before {transform-origin:50% 50% -10px}
+:is(.generated-face-70,.generated-face-71)::after {content:""}
 `}</style>
-				<div className={`face face-${frame}`} />
+				<div className={`generated-face generated-face-${frame}`} />
 			</AbsoluteFill>
 		);
 	}
@@ -312,5 +328,5 @@ export const generatedBoxes = {
 	width: 360,
 	height: 240,
 	fps: 30,
-	durationInFrames: 72,
+	durationInFrames: 96,
 } as const;

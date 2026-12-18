@@ -4,11 +4,12 @@ import {
 	splitAtTopLevel,
 } from './background-image-rect';
 import {drawPerspectiveFill} from './draw-perspective-fill';
-import {hasHardImageEdges} from './has-hard-image-edges';
+import {supportsProjectedGroups} from './has-hard-image-edges';
 import {preserves3d} from './isolation';
 import {makeDOMMatrix} from './make-dom-matrix';
 import {isPlainBox} from './opacity';
 import {establishesFixedContainingBlock} from './overflow-clip';
+import {drawPaddedDecorations, type DecorationFace} from './padded-decorations';
 import {turnSvgIntoDrawable} from './turn-svg-into-drawable';
 import {withScaffoldVisible} from './with-scaffold-visible';
 
@@ -115,8 +116,7 @@ export const hasGeneratedBoxes = (element: Element): boolean =>
 	getComputedStyle(element).contentVisibility !== 'hidden';
 
 // Computed pseudo styles expose a rounded matrix, with no Typed OM.
-// For pure X/Y rotations recover the longer coefficient from the shorter
-// one, which carries more decimal places near the axes.
+// Avoid accumulating serialization error when projecting a pure X/Y rotation.
 const perspectiveTransform = (style: CSSStyleDeclaration) => {
 	const matrix = decorationTransform(style);
 	if (
@@ -145,21 +145,22 @@ const perspectiveTransform = (style: CSSStyleDeclaration) => {
 	if (!horizontal && !vertical) return matrix;
 	const sine = horizontal ? -matrix.m13 : matrix.m23;
 	const cosine = matrix.m33;
+	// Recover a whole-degree rotation only when both coefficients
+	// round back to precisely the computed CSS matrix.
+	const angle = Math.round((Math.atan2(sine, cosine) * 180) / Math.PI);
+	const rotation = new DOMMatrix().rotate(
+		horizontal ? 0 : angle,
+		horizontal ? angle : 0,
+		0,
+	);
 	if (
-		Math.abs(sine ** 2 + cosine ** 2 - 1) > 0.000001 ||
-		Math.abs(sine) <= Math.abs(cosine)
+		Number(rotation.m33.toPrecision(6)) !== cosine ||
+		Number((horizontal ? -rotation.m13 : rotation.m23).toPrecision(6)) !== sine
 	)
 		return matrix;
-	const value = Math.sign(sine) * Math.sqrt(1 - cosine ** 2);
-	if (horizontal) {
-		matrix.m31 = value;
-		matrix.m13 = -value;
-	} else {
-		matrix.m23 = value;
-		matrix.m32 = -value;
-	}
-
-	return matrix;
+	rotation.e = matrix.e;
+	rotation.f = matrix.f;
+	return rotation;
 };
 
 const projectedDecoration = (
@@ -304,8 +305,11 @@ export const drawGeneratedBoxes = async ({
 	// Read the generated styles synchronously before the renderer hides its
 	// scaffold again. A live CSSStyleDeclaration would inherit hidden.
 	let needsStrut = false;
-	let face: {matrix: DOMMatrix; dimensions: DOMRect; color: string} | null =
-		null;
+	const faces = new Map<HTMLElement, DecorationFace>();
+	const padded =
+		style.perspective !== 'none' &&
+		/Chrome\//.test(navigator.userAgent) &&
+		!supportsProjectedGroups(navigator.userAgent);
 	const shown = withScaffoldVisible(element, () => {
 		let firstInFlow = true;
 		for (const selector of ['::before', '::after']) {
@@ -416,47 +420,52 @@ export const drawGeneratedBoxes = async ({
 
 			// SVG image rasterization can ignore backface-visibility. Keep the
 			// hidden box in flow so its sibling still gets the same position.
-			if (pseudo.backfaceVisibility === 'hidden') {
+			const cull = pseudo.backfaceVisibility === 'hidden';
+			if (cull || padded) {
 				const matrix =
 					host.style.transformStyle === 'preserve-3d'
 						? DOMMatrix.fromMatrix(hostMatrix)
 						: new DOMMatrix();
-				// Do not let the isolated SVG cull again using only the local rotation.
-				box.style.backfaceVisibility = 'visible';
 				const projection = projectedDecoration(style, pseudo);
 				if (projection) {
 					matrix
 						.translateSelf(rect.x, rect.y)
 						.scaleSelf(zoom, zoom, zoom)
 						.multiplySelf(projection);
-					if (
-						hostMatrix.isIdentity &&
-						zoom === 1 &&
-						pseudo.zoom === '1' &&
-						host.style.transformStyle === 'preserve-3d' &&
-						style.overflow === 'visible' &&
-						pseudo.opacity === '1' &&
-						pseudo.clip === 'auto' &&
-						pseudo.visibility === 'visible' &&
-						pseudo.backgroundColor.startsWith('rgb(') &&
-						isPlainBox(element, pseudo) &&
-						context.filter === 'none' &&
-						/Chrome\//.test(navigator.userAgent) &&
-						!hasHardImageEdges()
-					) {
-						face = {
-							matrix,
-							dimensions: new DOMRect(
-								0,
-								0,
-								parseFloat(pseudo.width),
-								parseFloat(pseudo.height),
-							),
-							color: pseudo.backgroundColor,
-						};
-					}
-				} else matrix.multiplySelf(decorationTransform(pseudo));
-				if (matrix.inverse().m33 < 0) box.style.visibility = 'hidden';
+				} else if (cull) matrix.multiplySelf(decorationTransform(pseudo));
+				if (cull) {
+					box.style.backfaceVisibility = 'visible';
+					if (matrix.inverse().m33 < 0) box.style.visibility = 'hidden';
+				}
+
+				if (
+					projection &&
+					hostMatrix.isIdentity &&
+					zoom === 1 &&
+					pseudo.zoom === '1' &&
+					host.style.transformStyle === 'preserve-3d' &&
+					style.overflow === 'visible' &&
+					pseudo.opacity === '1' &&
+					pseudo.clip === 'auto' &&
+					pseudo.padding === '0px' &&
+					box.style.visibility === 'visible' &&
+					pseudo.backgroundColor.startsWith('rgb(') &&
+					isPlainBox(element, pseudo) &&
+					context.filter === 'none' &&
+					/Chrome\//.test(navigator.userAgent) &&
+					(!padded || scale === 1)
+				) {
+					faces.set(box, {
+						matrix,
+						dimensions: new DOMRect(
+							0,
+							0,
+							parseFloat(pseudo.width),
+							parseFloat(pseudo.height),
+						),
+						color: pseudo.backgroundColor,
+					});
+				}
 			}
 
 			if (pseudo.position !== 'absolute' && pseudo.float === 'none') {
@@ -478,21 +487,24 @@ export const drawGeneratedBoxes = async ({
 		return host.hasChildNodes();
 	});
 	if (!shown) return;
-	if (
-		face &&
-		host.childElementCount === 1 &&
-		(host.firstElementChild as HTMLElement).style.visibility !== 'hidden' &&
-		(await drawPerspectiveFill({
-			panels: null,
-			projectedFill,
-			context,
-			parentRect,
-			scale,
-			in3DGroup: true,
-			...(face as {matrix: DOMMatrix; dimensions: DOMRect; color: string}),
-		}))
-	)
-		return;
+	if (host.childElementCount === 1 && faces.size === 1) {
+		const [face] = faces.values();
+		if (
+			padded
+				? drawPaddedDecorations(context, [face], parentRect)
+				: await drawPerspectiveFill({
+						panels: null,
+						projectedFill,
+						context,
+						parentRect,
+						scale,
+						in3DGroup: true,
+						...face,
+					})
+		)
+			return;
+	}
+
 	if (
 		host.style.transformStyle === 'preserve-3d' &&
 		host.childElementCount === 2 &&
@@ -521,6 +533,19 @@ export const drawGeneratedBoxes = async ({
 			}
 
 			const beforeInFront = (a - b) * depthAxis > 0;
+			const beforeFace = faces.get(before);
+			const afterFace = faces.get(after);
+			if (
+				padded &&
+				beforeFace &&
+				afterFace &&
+				drawPaddedDecorations(
+					context,
+					beforeInFront ? [afterFace, beforeFace] : [beforeFace, afterFace],
+					parentRect,
+				)
+			)
+				return;
 			before.style.zIndex = beforeInFront ? '1' : '0';
 			after.style.zIndex = beforeInFront ? '0' : '1';
 		}
