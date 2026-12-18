@@ -204,6 +204,7 @@ import {positionedSvg} from './fixtures/positioned-svg';
 import {pr11215SvgFontRepro} from './fixtures/pr-11215-svg-font-repro';
 import {
 	clippedWalls,
+	orthographicFaces,
 	parallelFloors,
 	preserve3dAxisAligned,
 	preserve3dRotated,
@@ -721,6 +722,7 @@ export const Root: React.FC = () => {
 				<Composition {...depthEdges} />
 				<Composition {...splitEdges} />
 				<Composition {...preserve3dRotated} />
+				<Composition {...orthographicFaces} />
 				{[...clippedWalls, ...parallelFloors, ...viewportZooms].map((scene) => (
 					<Composition key={scene.id} {...scene} />
 				))}

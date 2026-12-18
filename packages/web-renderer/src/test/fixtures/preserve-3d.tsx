@@ -613,6 +613,28 @@ export const preserve3dAxisAligned = {
 	id: 'preserve-3d-axis-aligned',
 } as const;
 
+const faceTransforms = [5, 30, 60].flatMap((angle) => [
+	`rotateX(${angle}deg)`,
+	`rotateY(${angle}deg)`,
+	`rotate3d(1, 1, 0, ${angle}deg)`,
+	`rotate3d(1, -2, 0, ${angle}deg)`,
+]);
+
+export const orthographicFaces = {
+	...grid(
+		Object.fromEntries(
+			faceTransforms.map((transform) => [
+				transform,
+				<div key={transform} style={preserve3d}>
+					<div style={box('red', {transform})} />
+				</div>,
+			]),
+		),
+		4,
+	),
+	id: 'orthographic-faces',
+} as const;
+
 export const preserve3dRotated = {
 	...grid(rotatedScenes, 5),
 	id: 'preserve-3d-rotated',
