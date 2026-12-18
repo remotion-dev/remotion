@@ -328,9 +328,7 @@ export const RemotionRoot = () => (
 		layers.third = getPremounted('Third', '');
 		layers.fourth = getPremounted('Fourth', '');
 		await expectSource();
-		await expect(inspectorField(studio, 'Premount For')).toHaveText(
-			'Default (60)',
-		);
+		await expect(inspectorField(studio, 'Premount For')).toHaveText('unset');
 	});
 
 	await test.step('edit, reset and delete params of effects', async () => {
