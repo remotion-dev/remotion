@@ -1,6 +1,27 @@
 import {AbsoluteFill, useCurrentFrame} from 'remotion';
 const Component = () => {
 	const frame = useCurrentFrame();
+	if (frame >= 24) {
+		return (
+			<AbsoluteFill style={{backgroundColor: 'white', padding: 20}}>
+				<style>{`
+.generated-layout {position:relative; width:100px;height:100px;background:#eee;font-size:20px}
+.generated-layout::before {content:"";display:block;width:80px;height:60px;background:blue}
+.generated-layout-24 {zoom:2}
+.generated-layout-25 {position:absolute;top:0;left:0}
+.generated-layout-25::before {margin-top:20px}
+.generated-layout-25::after {content:"";position:absolute;top:0;right:0;width:20px;height:20px;background:lime}
+.generated-layout-26::before {display:inline;font-size:0;line-height:0;padding:10px}
+.generated-layout-27 {zoom:0.75}
+.generated-layout-28::before {zoom:0.5}
+`}</style>
+				<div style={{position: 'relative', zoom: frame === 27 ? 2 : 1}}>
+					<div className={`generated-layout generated-layout-${frame}`} />
+				</div>
+			</AbsoluteFill>
+		);
+	}
+
 	if (frame >= 15) {
 		return (
 			<AbsoluteFill
@@ -146,5 +167,5 @@ export const generatedBoxes = {
 	width: 360,
 	height: 240,
 	fps: 30,
-	durationInFrames: 24,
+	durationInFrames: 29,
 } as const;

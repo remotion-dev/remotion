@@ -62,12 +62,20 @@ export const drawGeneratedBoxes = ({
 		style.writingMode !== 'horizontal-tb'
 	)
 		return;
+	// The measured border box includes ancestor zoom. Recreate the original
+	// CSS layout size and let the browser zoom its generated children once.
+	const zoom = element.currentCSSZoom ?? 1;
 	const host = document.createElement('div');
 	Object.assign(host.style, {
-		position: 'relative',
+		// Anchor the measured host so an in-flow child's margin cannot
+		// move the containing block of an absolute sibling.
+		position: 'absolute',
+		top: 0,
+		left: 0,
+		zoom,
 		boxSizing: 'border-box',
-		width: width + 'px',
-		height: height + 'px',
+		width: width / zoom + 'px',
+		height: height / zoom + 'px',
 		display: style.display,
 		textAlign: style.textAlign,
 		textAlignLast: style.textAlignLast,
@@ -75,6 +83,9 @@ export const drawGeneratedBoxes = ({
 		lineHeight: style.lineHeight,
 		fontSize: style.fontSize,
 		fontFamily: style.fontFamily,
+		fontWeight: style.fontWeight,
+		fontStyle: style.fontStyle,
+		fontStretch: style.fontStretch,
 		padding: style.padding,
 		borderWidth: style.borderWidth,
 		borderStyle: 'solid',
@@ -125,6 +136,7 @@ export const drawGeneratedBoxes = ({
 			box.style.flex = 'none';
 			for (const property of [
 				'display',
+				'zoom',
 				'float',
 				'clear',
 				'position',
@@ -159,6 +171,12 @@ export const drawGeneratedBoxes = ({
 				'z-index',
 				'order',
 				'align-self',
+				'font-family',
+				'font-size',
+				'font-weight',
+				'font-style',
+				'font-stretch',
+				'line-height',
 				'vertical-align',
 				'visibility',
 			]) {
