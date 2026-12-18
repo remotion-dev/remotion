@@ -8,7 +8,7 @@ import {hasPreserve3dParent} from './isolation';
 import type {Layer} from './linear-layers';
 import {parseUrlFunction} from './mask-image';
 import {isWebKit} from './opacity';
-import {getGradientImage, needsGradientImage} from './repeating-gradient';
+import {getGradientImage} from './repeating-gradient';
 
 // Snap the edges in output pixels. Drawing a text mask back at a fractional
 // origin resamples the glyphs and shifts the gradient underneath them.
@@ -58,8 +58,6 @@ export const drawBackground = async ({
 	offsetTop: number;
 	scale: number;
 }) => {
-	if (element instanceof SVGSVGElement)
-		internalState.visibility.paintedSvgBackgrounds.delete(element);
 	let contextToDraw = context;
 
 	const originalCompositeOperation = context.globalCompositeOperation;
@@ -158,13 +156,12 @@ export const drawBackground = async ({
 			: layer.backgroundOrigin,
 	);
 	if (
-		needsGradientImage(backgroundImage) ||
-		(backgroundImage.startsWith('radial-gradient(') &&
-			!clipText &&
-			(positioningArea.left !== boundingRect.left ||
-				positioningArea.top !== boundingRect.top ||
-				positioningArea.width !== boundingRect.width ||
-				positioningArea.height !== boundingRect.height))
+		backgroundImage.startsWith('radial-gradient(') &&
+		!clipText &&
+		(positioningArea.left !== boundingRect.left ||
+			positioningArea.top !== boundingRect.top ||
+			positioningArea.width !== boundingRect.width ||
+			positioningArea.height !== boundingRect.height)
 	) {
 		const gradient = await getGradientImage({
 			element,

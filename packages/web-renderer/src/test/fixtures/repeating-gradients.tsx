@@ -1,7 +1,28 @@
 import {AbsoluteFill, useCurrentFrame} from 'remotion';
 
-const Component = () => {
+const Component = ({
+	opacityControl,
+}: {
+	readonly opacityControl: boolean | null;
+}) => {
 	const frame = useCurrentFrame();
+	if (frame === 20)
+		return (
+			<AbsoluteFill style={{backgroundColor: 'white', padding: 20}}>
+				<div
+					style={{
+						width: 260,
+						height: 130,
+						border: '10px solid transparent',
+						padding: 16,
+						borderRadius: 36,
+						backgroundImage:
+							'repeating-linear-gradient(90deg,red 0 20px, transparent 20px 40px), radial-gradient(blue, lime)',
+						backgroundClip: 'content-box, border-box',
+					}}
+				/>
+			</AbsoluteFill>
+		);
 	if (frame >= 12) {
 		const gradients: Partial<Record<number, string>> = {
 			12: 'repeating-conic-gradient(red 0deg 45deg,blue 45deg 90deg)',
@@ -18,6 +39,9 @@ const Component = () => {
 						'.filtered-gradient-root { filter: opacity(0.5); background-image: repeating-conic-gradient(red 0deg 45deg, blue 45deg 90deg); }'
 					}
 				</style>
+				{frame === 19 && opacityControl === null ? (
+					<style>{'.filtered-gradient-root {filter: brightness(1)}'}</style>
+				) : null}
 				<svg
 					width={360}
 					height={240}
@@ -25,7 +49,7 @@ const Component = () => {
 					fill="lime"
 					color="lime"
 					style={
-						frame === 14
+						frame === 14 || frame === 19
 							? undefined
 							: {
 									backgroundColor: frame === 18 ? 'currentColor' : undefined,
@@ -40,9 +64,19 @@ const Component = () => {
 								? 'svg[style] rect { fill: red; }'
 								: 'svg[style*="filter:"] rect { fill: red; }'}
 					</style>
+					{frame === 19 ? (
+						<>
+							{opacityControl !== true && (
+								<style>{'svg[style] text { font-size:40px }'}</style>
+							)}
+							<text x={40} y={100} fontSize={16}>
+								Caption
+							</text>
+						</>
+					) : null}
 					<rect
 						x={40}
-						y={40}
+						y={frame === 19 ? 120 : 40}
 						width={280}
 						height={160}
 						fill={
@@ -293,9 +327,14 @@ const Component = () => {
 
 export const repeatingGradients = {
 	id: 'repeating-gradients',
-	component: Component,
+	component: () => <Component opacityControl={null} />,
 	width: 360,
 	height: 240,
 	fps: 30,
-	durationInFrames: 19,
+	durationInFrames: 21,
 } as const;
+
+export const filteredCaption = (control: boolean) => ({
+	...repeatingGradients,
+	component: () => <Component opacityControl={control} />,
+});

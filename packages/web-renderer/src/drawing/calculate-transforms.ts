@@ -22,6 +22,7 @@ import {parseTransformOrigin} from './parse-transform-origin';
 import {svgStylesBeforeFilter} from './preserve-svg-style-selectors';
 import {needsGradientImage} from './repeating-gradient';
 import {needsCjkFilterGroup} from './text/cjk';
+import {snapshotSvgTextFonts} from './turn-svg-into-drawable';
 
 /**
  * CSS filters that affect children and require precompositing.
@@ -722,6 +723,7 @@ export const calculateTransforms = ({
 					getComputedStyle(svg);
 				svgStylesBeforeFilter.set(svg, {
 					attribute: authored.attribute,
+					fonts: snapshotSvgTextFonts(svg),
 					backgroundImage,
 					backgroundColor,
 					fill,

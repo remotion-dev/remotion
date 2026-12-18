@@ -12,6 +12,7 @@ import type {DrawFn} from './drawn-fn';
 import {setFilter} from './filter';
 import {getLinearLayers} from './linear-layers';
 import {setOverflow} from './overflow';
+import {getGradientImage, needsGradientImage} from './repeating-gradient';
 import {canRoundBackdrop} from './round-backdrop';
 import {drawRoundedFill} from './rounded-fill';
 import {setTransform} from './transform';
@@ -228,6 +229,27 @@ export const drawElement = async ({
 			inset: false,
 		});
 		const layers = getLinearLayers(computedStyle);
+		// Let CSS clip each layer of the replay separately. A canvas clip
+		// for the top layer would also cut off the lower layers' borders.
+		if (element instanceof SVGSVGElement)
+			internalState.visibility.paintedSvgBackgrounds.delete(element);
+		const gradient =
+			!layers && needsGradientImage(backgroundImage)
+				? await getGradientImage({
+						element,
+						style: computedStyle,
+						rect,
+						backgroundColor:
+							blurred && radius > 0 ? 'transparent' : backgroundColor,
+						scale,
+					})
+				: null;
+		if (gradient) {
+			context.drawImage(gradient, rect.left, rect.top, rect.width, rect.height);
+			if (element instanceof SVGSVGElement)
+				internalState.visibility.paintedSvgBackgrounds.add(element);
+		}
+
 		const last = (layers?.length ?? 1) - 1;
 		let finishBorderRadius = () => {};
 		// Paint back to front. Only the bottom image clips the background color.
@@ -242,27 +264,28 @@ export const drawElement = async ({
 				computedStyle,
 				backgroundClip: clip,
 			});
-			await drawBackground({
-				layer,
-				blurred,
-				hasCssTransform,
-				snapGradientBox,
-				backgroundImage: layer.backgroundImage,
-				context,
-				rect: fillRect ?? rect,
-				backgroundColor:
-					i === last && !(blurred && radius > 0)
-						? backgroundColor
-						: 'transparent',
-				backgroundClip: clip,
-				element,
-				logLevel,
-				internalState,
-				computedStyle,
-				offsetLeft: parentRect.left,
-				offsetTop: parentRect.top,
-				scale,
-			});
+			if (!gradient)
+				await drawBackground({
+					layer,
+					blurred,
+					hasCssTransform,
+					snapGradientBox,
+					backgroundImage: layer.backgroundImage,
+					context,
+					rect: fillRect ?? rect,
+					backgroundColor:
+						i === last && !(blurred && radius > 0)
+							? backgroundColor
+							: 'transparent',
+					backgroundClip: clip,
+					element,
+					logLevel,
+					internalState,
+					computedStyle,
+					offsetLeft: parentRect.left,
+					offsetTop: parentRect.top,
+					scale,
+				});
 			if (i > 0) finishBorderRadius();
 		}
 

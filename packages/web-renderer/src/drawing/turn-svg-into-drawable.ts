@@ -27,6 +27,16 @@ const getSvgTextElements = (svg: SVGSVGElement) =>
 		svg.querySelectorAll<SVGTextContentElement>('text, tspan, textPath'),
 	).filter((element) => element.namespaceURI === 'http://www.w3.org/2000/svg');
 
+const readTextFont = (element: SVGTextContentElement) => {
+	const style = getComputedStyle(element);
+	return textFontProperties.map((property) => style.getPropertyValue(property));
+};
+
+export const snapshotSvgTextFonts = (svg: SVGSVGElement) =>
+	new Map(
+		getSvgTextElements(svg).map((element) => [element, readTextFont(element)]),
+	);
+
 const getReferencedTemplates = (svg: SVGSVGElement) => {
 	const documentUrl = new URL(svg.ownerDocument.URL);
 	documentUrl.hash = '';
@@ -538,9 +548,9 @@ export const turnSvgIntoDrawable = (
 
 	const textStyles = textElements.map((element) => {
 		if (element.closest('defs, symbol') || isReferenced(element)) return null;
-		const style = getComputedStyle(element);
-		return textFontProperties.map((property) =>
-			style.getPropertyValue(property),
+		return (
+			svgStylesBeforeFilter.get(svg)?.fonts.get(element) ??
+			readTextFont(element)
 		);
 	});
 

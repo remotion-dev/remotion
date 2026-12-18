@@ -9,6 +9,7 @@ export const svgStylesBeforeFilter = new WeakMap<
 	SVGSVGElement,
 	{
 		attribute: string | null;
+		fonts: Map<SVGTextContentElement, string[]>;
 		fill: string;
 		color: string;
 		backgroundImage: string;

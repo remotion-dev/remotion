@@ -58,6 +58,10 @@ export const getGradientImage = async ({
 		borderStyle: 'solid',
 		borderColor: 'transparent',
 		borderWidth: style.borderWidth,
+		// A single radial gradient is still clipped by the caller.
+		borderRadius: needsGradientImage(backgroundImage)
+			? style.borderRadius
+			: '0px',
 		padding: style.padding,
 		color,
 		backgroundImage,

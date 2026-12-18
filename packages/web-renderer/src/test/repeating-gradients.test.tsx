@@ -4,7 +4,10 @@ import {getGradientImage} from '../drawing/repeating-gradient';
 import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
 import {radialOrigin} from './fixtures/radial-origin';
-import {repeatingGradients} from './fixtures/repeating-gradients';
+import {
+	filteredCaption,
+	repeatingGradients,
+} from './fixtures/repeating-gradients';
 import {captureNativeReference, compareNativePixels} from './native-reference';
 
 for (const composition of [repeatingGradients, radialOrigin]) {
@@ -83,3 +86,22 @@ test.for([null, 'color:blue'])(
 		expect(element.getAttribute('style')).toBe(attribute);
 	},
 );
+
+test('a temporary SVG filter cannot activate a caption font selector', async () => {
+	// Compare the same opacity group with and without the inactive selector.
+	const render = async (control: boolean) =>
+		(
+			await renderStillOnWeb({
+				composition: filteredCaption(control),
+				frame: 19,
+				licenseKey: 'free-license',
+				inputProps: {},
+				allowHtmlInCanvas: false,
+			})
+		).blob({format: 'png'});
+	const reference = await render(true);
+	const actual = await render(false);
+	expect((await compareNativePixels(reference, actual)).mismatchedPixels).toBe(
+		0,
+	);
+});
