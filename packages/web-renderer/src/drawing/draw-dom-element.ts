@@ -351,10 +351,12 @@ const drawCanvasAtFractionalEdges = (
 const drawReplacedElement = ({
 	drawable,
 	dimensions: borderBox,
+	snapLayoutBox,
 	computedStyle,
 	contextToDraw,
 }: {
 	drawable: HTMLImageElement | HTMLCanvasElement;
+	snapLayoutBox: Parameters<DrawFn>[0]['snapLayoutBox'];
 	dimensions: DOMRect;
 	computedStyle: CSSStyleDeclaration;
 	contextToDraw: OffscreenCanvasRenderingContext2D;
@@ -364,10 +366,14 @@ const drawReplacedElement = ({
 	const inset =
 		computedStyle.padding !== '0px' || computedStyle.borderWidth !== '0px';
 	const zoom = drawable.currentCSSZoom ?? 1;
-	const dimensions = inset
+	const content = inset
 		? getContentBox(borderBox, computedStyle, zoom)
 		: borderBox;
-	if (dimensions.width <= 0 || dimensions.height <= 0) return;
+	const isChromium =
+		(inset || drawable instanceof HTMLCanvasElement) &&
+		/Chrome\/|Chromium\//.test(
+			drawable.ownerDocument.defaultView?.navigator.userAgent ?? '',
+		);
 	const objectFit = parseObjectFit(computedStyle.objectFit);
 
 	const intrinsicSize =
@@ -381,11 +387,16 @@ const drawReplacedElement = ({
 		objectFit === 'scale-down';
 	const chromiumCanvas =
 		drawable instanceof HTMLCanvasElement &&
-		/Chrome\/|Chromium\//.test(
-			drawable.ownerDocument.defaultView?.navigator.userAgent ?? '',
-		) &&
+		isChromium &&
 		(needsSnapOrigin || !Number.isInteger(contextToDraw.getTransform().a)) &&
 		!hasTranslatedBounds(drawable);
+	// Chromium aligns the content edges in layout space before painting.
+	// Keep the fitted canvas path below responsible for its own snapping.
+	const dimensions =
+		inset && isChromium && snapLayoutBox && !(chromiumCanvas && needsSnapOrigin)
+			? snapLayoutBox(content)
+			: content;
+	if (dimensions.width <= 0 || dimensions.height <= 0) return;
 	const result = calculateObjectFit({
 		objectFit,
 		objectPosition: computedStyle.objectPosition,
@@ -537,6 +548,7 @@ export const drawDomElement = (
 	visibility: VisibilitySnapshot,
 ) => {
 	const domDrawFn: DrawFn = async ({
+		snapLayoutBox,
 		dimensions,
 		contextToDraw,
 		computedStyle,
@@ -563,6 +575,7 @@ export const drawDomElement = (
 		if (node instanceof HTMLImageElement || node instanceof HTMLCanvasElement) {
 			try {
 				drawReplacedElement({
+					snapLayoutBox,
 					drawable: node,
 					dimensions,
 					computedStyle,

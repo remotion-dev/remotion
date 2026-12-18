@@ -159,3 +159,34 @@ for (const [scale, url, frame = 0] of [
 		).toBe(0);
 	});
 }
+
+test.for([1.5, 2])(
+	'aligns fractional padding before scaling the export by %ix',
+	async (scale, t) => {
+		if (t.task.file.projectName !== 'chromium') {
+			t.skip();
+			return;
+		}
+
+		// At 0.5 CSS zoom the first two columns move by a quarter CSS pixel
+		// either way. Both content edges still snap to the same pixels as frame 5.
+		const render = async (frame: number) =>
+			(
+				await renderStillOnWeb({
+					composition: objectPositionPadded,
+					frame,
+					scale,
+					licenseKey: 'free-license',
+					inputProps: {},
+					allowHtmlInCanvas: false,
+				})
+			).blob({format: 'png'});
+		const reference = await render(5);
+		for (const frame of [7, 8]) {
+			expect(
+				(await compareNativePixels(reference, await render(frame)))
+					.mismatchedPixels,
+			).toBe(0);
+		}
+	},
+);
