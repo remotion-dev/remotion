@@ -218,7 +218,7 @@ test('restores multi-rectangle clip group properties and important priorities (K
 });
 
 test('clips HTML boxes to mixed SVG shapes and curved primitives', async (t) => {
-	if (t.task.file.projectName === 'firefox') {
+	if (t.task.file.projectName !== 'chromium') {
 		await expectNativePixels({
 			composition: mixedClipShapes,
 			frame: 0,
@@ -227,7 +227,7 @@ test('clips HTML boxes to mixed SVG shapes and curved primitives', async (t) => 
 		return;
 	}
 
-	// Curved edge antialiasing differs in Chromium and WebKit. Check
+	// Curved edge antialiasing differs in Chromium. Check
 	// the interior and exterior of every cell, including the overlaps.
 	const still = await renderStillOnWeb({
 		composition: mixedClipShapes,

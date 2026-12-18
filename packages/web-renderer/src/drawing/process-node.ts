@@ -46,6 +46,7 @@ import {hasPreserve3dParent, preserves3d} from './isolation';
 import {getLinearLayers} from './linear-layers';
 import {
 	drawWebKitOpacityFill,
+	isWebKit,
 	drawOpacityGroup,
 	isSingleBackgroundFill,
 	wrapsSingleFill,
@@ -53,7 +54,7 @@ import {
 } from './opacity';
 import {roundToExpandRect} from './round-to-expand-rect';
 import {scaleRect} from './scale-rect';
-import {createSvgClipMask} from './svg-clip-mask';
+import {createSvgClipMask, drawWebKitClipFill} from './svg-clip-mask';
 import {setTransform} from './transform';
 import {transformDOMRect} from './transform-rect-with-matrix';
 
@@ -483,13 +484,22 @@ export const processNode = async ({
 				}
 
 				setTransform({ctx: context, transform: totalMatrix, parentRect, scale});
-				context.drawImage(
-					surface ?? image,
-					paintRect.x - parentRect.x,
-					paintRect.y - parentRect.y,
-					image.width / scale,
-					image.height / scale,
-				);
+				const left = paintRect.x - parentRect.x;
+				const top = paintRect.y - parentRect.y;
+				if (
+					typeof clip === 'string' ||
+					!totalMatrix.isIdentity ||
+					!isWebKit(navigator.userAgent) ||
+					!drawWebKitClipFill({context, image, left, top})
+				) {
+					context.drawImage(
+						surface ?? image,
+						left,
+						top,
+						image.width / scale,
+						image.height / scale,
+					);
+				}
 			} finally {
 				if (surface) {
 					surface.width = 0;

@@ -126,3 +126,50 @@ export const createSvgClipMask = ({
 
 	return turnSvgIntoDrawable(svg, fill?.fontSources ?? null, null);
 };
+
+// WebKit uses different edge coverage for curves on accelerated canvases.
+// Rasterize the fill on a readback surface and keep its horizontal origin.
+// Rebasing a rotated ellipse can change the coverage of a boundary pixel.
+export const drawWebKitClipFill = ({
+	context,
+	image,
+	left,
+	top,
+}: {
+	context: OffscreenCanvasRenderingContext2D;
+	image: HTMLImageElement;
+	left: number;
+	top: number;
+}) => {
+	const {width, height} = image;
+	if (
+		!Number.isInteger(left) ||
+		!Number.isInteger(top) ||
+		left < 0 ||
+		left + width > 16384 ||
+		height > 16384 ||
+		(left + width) * height > 16 * 1024 ** 2
+	)
+		return false;
+	const surface = new OffscreenCanvas(left + width, height);
+	try {
+		const raster = surface.getContext('2d', {willReadFrequently: true});
+		if (!raster) return false;
+		raster.drawImage(image, left, 0);
+		context.drawImage(
+			surface,
+			left,
+			0,
+			width,
+			height,
+			left,
+			top,
+			width,
+			height,
+		);
+		return true;
+	} finally {
+		surface.width = 0;
+		surface.height = 0;
+	}
+};
