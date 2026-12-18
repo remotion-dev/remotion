@@ -46,6 +46,7 @@ import {hasPreserve3dParent, preserves3d} from './isolation';
 import {getLinearLayers} from './linear-layers';
 import {
 	drawWebKitOpacityFill,
+	isWebKit,
 	drawOpacityGroup,
 	isSingleBackgroundFill,
 	wrapsSingleFill,
@@ -53,7 +54,7 @@ import {
 } from './opacity';
 import {roundToExpandRect} from './round-to-expand-rect';
 import {scaleRect} from './scale-rect';
-import {createInsetDrawable} from './svg-clip-mask';
+import {createSvgClipMask, drawWebKitClipFill} from './svg-clip-mask';
 import {setTransform} from './transform';
 import {transformDOMRect} from './transform-rect-with-matrix';
 
@@ -427,8 +428,12 @@ export const processNode = async ({
 
 		// Painting the boxes directly avoids rounding the mask and colors
 		// to eight-bit channels independently before they are composited.
+		const clip = precompositing.needsSvgClip;
 		const insetPaint =
-			typeof precompositing.needsSvgClip === 'string' &&
+			clip !== null &&
+			// Scaled URL clips need the mask layer to preserve fractional layout bounds.
+			(typeof clip === 'string' ||
+				(scale === 1 && totalMatrix.isIdentity && !element.hasChildNodes())) &&
 			!precompositing.needs3DTransformViaWebGL &&
 			!precompositing.needsFilterPrecompositing &&
 			!precompositing.needsMaskImage &&
@@ -436,16 +441,13 @@ export const processNode = async ({
 			opacity === 1
 				? getInsetPaint(element, computedStyle)
 				: null;
-		if (
-			insetPaint &&
-			typeof precompositing.needsSvgClip === 'string' &&
-			!hidden
-		) {
+		if (insetPaint && clip !== null && !hidden) {
 			// A projected layer with nonuniform or elliptical corners is masked
 			// after projection. A uniform circular clip can paint with the plane.
 			const maskAfterProjection =
 				insetPaint.projected &&
-				!/round [0-9.]+px\)$/.test(precompositing.needsSvgClip);
+				typeof clip === 'string' &&
+				!/round [0-9.]+px\)$/.test(clip);
 			// Rebase the projected plane and its mask together. Rasterizing the
 			// elliptical corners relative to a cropped layer changes edge coverage.
 			// A transform can bring offscreen content back into view, so keep the
@@ -454,7 +456,7 @@ export const processNode = async ({
 				maskAfterProjection && totalMatrix.isIdentity
 					? parentRect
 					: precomposeRect;
-			const image = await createInsetDrawable({
+			const image = await createSvgClipMask({
 				ownerDocument: element.ownerDocument,
 				maskRect: dimensions,
 				referenceRect: dimensions,
@@ -462,7 +464,7 @@ export const processNode = async ({
 				width: Math.ceil(paintRect.width * scale),
 				height: Math.ceil(paintRect.height * scale),
 				scale,
-				clipPath: maskAfterProjection ? 'none' : precompositing.needsSvgClip,
+				resource: maskAfterProjection ? 'none' : clip,
 				fill: insetPaint,
 			});
 			const surface = maskAfterProjection
@@ -477,7 +479,7 @@ export const processNode = async ({
 					projectionContext.drawImage(image, 0, 0);
 					await handleSvgClip({
 						element,
-						resource: precompositing.needsSvgClip,
+						resource: clip,
 						maskRect: dimensions,
 						precomposeRect: paintRect,
 						tempContext: projectionContext,
@@ -486,13 +488,22 @@ export const processNode = async ({
 				}
 
 				setTransform({ctx: context, transform: totalMatrix, parentRect, scale});
-				context.drawImage(
-					surface ?? image,
-					paintRect.x - parentRect.x,
-					paintRect.y - parentRect.y,
-					image.width / scale,
-					image.height / scale,
-				);
+				const left = paintRect.x - parentRect.x;
+				const top = paintRect.y - parentRect.y;
+				if (
+					typeof clip === 'string' ||
+					!totalMatrix.isIdentity ||
+					!isWebKit(navigator.userAgent) ||
+					!drawWebKitClipFill({context, image, left, top})
+				) {
+					context.drawImage(
+						surface ?? image,
+						left,
+						top,
+						image.width / scale,
+						image.height / scale,
+					);
+				}
 			} finally {
 				if (surface) {
 					surface.width = 0;
@@ -698,6 +709,19 @@ export const processNode = async ({
 
 		if (precompositing.needsMaskImage) {
 			await handleMask({
+				solidFill:
+					!hidden &&
+					!splitAcrossPaint &&
+					!is3DPrecomposition &&
+					!precompositing.needsFilterPrecompositing &&
+					!precompositing.needsSvgClip &&
+					!precompositing.needsBlendMode &&
+					computedStyle.filter === 'none' &&
+					isSingleBackgroundFill(element, computedStyle)
+						? computedStyle.backgroundColor
+						: null,
+				parentCanvas: context.canvas,
+				parentRect,
 				maskImageInfo: precompositing.needsMaskImage,
 				maskRect: dimensions,
 				precomposeRect: layerRect,
