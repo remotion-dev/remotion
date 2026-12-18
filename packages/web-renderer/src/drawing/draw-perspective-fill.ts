@@ -4,6 +4,7 @@ import {getPreTransformRect} from './get-pretransform-rect';
 import {hasHardImageEdges} from './has-hard-image-edges';
 import type {ProjectedPanel} from './projected-fill';
 import {roundToExpandRect} from './round-to-expand-rect';
+import {splitPolygon} from './sort-planes';
 import {transformDOMRect} from './transform-rect-with-matrix';
 
 // In accelerated Chromium the far edges of a projected layer clip
@@ -180,6 +181,42 @@ export const drawPerspectiveFill = async ({
 		(p) => Math.abs(p.x) <= 2 * width && Math.abs(p.y) <= 2 * height,
 	);
 	if (oversized && (software || !in3DGroup)) return false;
+	const [a, b, c, d] = corners;
+	const paintPath = () => {
+		const path = new Path2D();
+		let polygon = [a, b, d, c].map(({x, y}) => [x, y]);
+		if (oversized) {
+			// Keep near-horizon coordinates out of Path2D. Leave a pixel
+			// beyond each canvas edge so clipping adds no visible seam.
+			for (const [axis, limit] of [width, height].entries()) {
+				polygon = splitPolygon(
+					polygon,
+					polygon.map((p) => p[axis] + 1),
+				).front;
+				polygon = splitPolygon(
+					polygon,
+					polygon.map((p) => limit + 1 - p[axis]),
+				).front;
+			}
+		}
+
+		for (const [x, y] of polygon) path.lineTo(x, y);
+		path.closePath();
+		context.save();
+		try {
+			context.resetTransform();
+			if (software && in3DGroup)
+				return drawSoftwareGroup(context, path, corners, color);
+			if (!software) context.globalAlpha *= Math.floor(opacity * 255) / 255;
+			context.fillStyle = color;
+			context.fill(path);
+		} finally {
+			context.restore();
+		}
+
+		return true;
+	};
+
 	const parallel = vertical
 		? matrix.m14 === 0 && matrix.b === 0
 		: matrix.c === 0;
@@ -230,7 +267,7 @@ export const drawPerspectiveFill = async ({
 					projected.right > 2 * width ||
 					projected.bottom > 2 * height
 				)
-					return false;
+					return opacity < 1 && paintPath();
 			}
 		}
 
@@ -283,35 +320,19 @@ export const drawPerspectiveFill = async ({
 		// A texture of the original box would move the depth crossing back
 		// off the snapped plane. Use one path when we cannot split the fill
 		// into parallel strips, or when a filter would expose the seam.
-		if (painted || oversized) return painted;
+		if (painted) return true;
+		if (oversized) return opacity < 1 && paintPath();
 		if (!parallel && opacity === 1) return false;
 		if (matrix.m14 === 0 && matrix.m24 === 0) return false;
 	}
 
-	const [a, b, c, d] = corners;
-	if (software || (opacity < 1 && (!parallel || context.filter !== 'none'))) {
-		const path = new Path2D();
-		for (const point of [a, b, d, c]) path.lineTo(point.x, point.y);
-		path.closePath();
-		context.save();
-		try {
-			context.resetTransform();
-			if (software && in3DGroup)
-				return drawSoftwareGroup(context, path, corners, color);
-			if (!software) context.globalAlpha *= Math.floor(opacity * 255) / 255;
-			context.fillStyle = color;
-			context.fill(path);
-		} finally {
-			context.restore();
-		}
-
-		return true;
-	}
+	if (software || (opacity < 1 && (!parallel || context.filter !== 'none')))
+		return paintPath();
 
 	const first = vertical ? c : b;
 	const second = vertical ? b : c;
 	const span = vertical ? first.y - a.y : first.x - a.x;
-	if (Math.abs(span) < 2) return false;
+	if (Math.abs(span) < 2) return opacity < 1 && paintPath();
 	const near = vertical ? Math.max(a.x, first.x) : Math.max(a.y, first.y);
 	const far = vertical ? Math.min(second.x, d.x) : Math.min(second.y, d.y);
 	// Split inside the fill at a whole device pixel so the clips share
@@ -324,7 +345,7 @@ export const drawPerspectiveFill = async ({
 		split - near < 1 ||
 		far - split < 1
 	)
-		return false;
+		return opacity < 1 && paintPath();
 	for (const [from, to, direction] of [
 		[a, first, 1],
 		[second, d, -1],
