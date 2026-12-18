@@ -184,7 +184,16 @@ export async function extractFrameAndAudio({
 
 		let frame: VideoFrame | ImageBitmap | null = null;
 		if (video?.frame) {
-			if (allowVideoFrame && video.rotation === 0 && !video.flip) {
+			const {visibleRect, displayWidth, displayHeight} = video.frame;
+			// Chromium scales anamorphic video differently when drawing a VideoFrame
+			// directly and when drawing the ImageBitmap sent to other render tabs.
+			if (
+				allowVideoFrame &&
+				video.rotation === 0 &&
+				!video.flip &&
+				visibleRect?.width === displayWidth &&
+				visibleRect.height === displayHeight
+			) {
 				// The renderer now owns this handle and closes it after drawing or cancellation.
 				frame = video.frame;
 				extractedFrame = null;
