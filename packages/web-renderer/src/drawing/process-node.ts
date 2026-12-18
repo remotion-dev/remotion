@@ -59,6 +59,10 @@ import {drawSvgFilterImage} from './svg-filter-image';
 import {setTransform} from './transform';
 import {transformDOMRect} from './transform-rect-with-matrix';
 
+// Only opacity groups containing a WebKit SVG fallback need the extra
+// readback for the final blend. Each layer owns a fresh canvas.
+const svgFilterSurfaces = new WeakSet<OffscreenCanvas>();
+
 export type ProcessNodeReturnValue =
 	| {type: 'continue'; cleanupAfterChildren: null | (() => void)}
 	| {type: 'skip-children'}
@@ -677,6 +681,8 @@ export const processNode = async ({
 				origin: transforms.hasCssTransform ? null : dimensions,
 				signal: internalState.rasterImageLoaderState.signal,
 			}));
+		if (paintedFilter || svgFilterSurfaces.has(tempContext.canvas))
+			svgFilterSurfaces.add(context.canvas);
 		if (svgFilteredLayer) {
 			tempContext.save();
 			tempContext.resetTransform();
@@ -811,7 +817,10 @@ export const processNode = async ({
 			)
 				return;
 			if (
-				singleFill &&
+				(singleFill ||
+					(plainOpacity &&
+						needsGroup &&
+						svgFilterSurfaces.has(tempContext.canvas))) &&
 				layerPixelWidth === drawable.width &&
 				layerPixelHeight === drawable.height &&
 				drawWebKitOpacityFill(userAgent, {

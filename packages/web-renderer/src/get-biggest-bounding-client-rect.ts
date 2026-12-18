@@ -16,7 +16,10 @@ import {
 } from './drawing/has-transform';
 import {makeDOMMatrix} from './drawing/make-dom-matrix';
 import {clipsSubtree, parseOverflowClipMargin} from './drawing/overflow-clip';
-import {getSvgFilterGeometry} from './drawing/svg-filter-geometry';
+import {
+	getSvgFilterGeometry,
+	localizeFilterRegion,
+} from './drawing/svg-filter-geometry';
 import {cjk} from './drawing/text/cjk';
 import {parseTextShadow} from './drawing/text/parse-text-shadow';
 import {getTextDecorations} from './drawing/text/text-decoration';
@@ -464,19 +467,27 @@ export const getBiggestBoundingClientRect = (
 			)
 				ancestors.push(ancestor);
 			let matrix = new DOMMatrix();
+			let hasTransform = false;
 			for (const ancestor of ancestors.reverse()) {
 				const style = getComputedStyle(ancestor);
 				if (style.display === 'contents') continue;
-				if (canApplyCssTransforms({computedStyle: style, element: ancestor}))
+				if (canApplyCssTransforms({computedStyle: style, element: ancestor})) {
 					matrix = matrix.multiply(localMatrix(style));
+					hasTransform ||=
+						hasAnyTransformCssValue(style) ||
+						getIndividualTranslateZ(style.translate) !== 0 ||
+						Boolean(style.offsetPath && style.offsetPath !== 'none');
+				}
+
 				const expansion = parseFilterOutsets(style.filter);
 				// The child renderer paints into the declared SVG filter region.
 				// Include it once at its owner, before applying ancestor filter outsets.
 				if (ancestor === currentElement && style.filter.startsWith('url(')) {
-					const {width, height} =
+					const bounds =
 						(!matrix.isIdentity
 							? measureInkPlane(element, ancestor)?.rect
 							: null) ?? ancestor.getBoundingClientRect();
+					const {width, height} = bounds;
 					const geometry = getSvgFilterGeometry({
 						filter: style.filter,
 						ownerDocument: ancestor.ownerDocument,
@@ -484,6 +495,12 @@ export const getBiggestBoundingClientRect = (
 						height,
 					});
 					if (geometry) {
+						// Match the child layer's page-relative region before sizing the parent.
+						if (
+							!hasTransform &&
+							!('filter' in CanvasRenderingContext2D.prototype)
+						)
+							localizeFilterRegion(geometry, bounds);
 						expansion.left = Math.max(0, -geometry.rect.left);
 						expansion.top = Math.max(0, -geometry.rect.top);
 						expansion.right = Math.max(0, geometry.rect.right - width);

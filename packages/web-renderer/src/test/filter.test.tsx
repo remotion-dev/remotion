@@ -375,3 +375,57 @@ test('loads the entire raster before applying an SVG shadow in WebKit', async (t
 
 	await expectNativePixels({composition: wideSvgShadow, frame: 0, scale: 1});
 });
+
+test('keeps page-relative SVG filter ink inside an opacity group in WebKit', async (t) => {
+	if ('filter' in CanvasRenderingContext2D.prototype) {
+		t.skip();
+		return;
+	}
+
+	const composition = {
+		id: 'grouped-offset-filter',
+		width: 320,
+		height: 220,
+		durationInFrames: 1,
+		fps: 30,
+		component: () => (
+			<div style={{width: 320, height: 220, backgroundColor: 'white'}}>
+				<svg width={0} height={0} style={{position: 'absolute'}}>
+					<defs>
+						<filter
+							id="grouped-offset"
+							filterUnits="userSpaceOnUse"
+							x={-20}
+							y={-20}
+							width={140}
+							height={140}
+							colorInterpolationFilters="sRGB"
+						>
+							<feOffset dx={-40} dy={-40} />
+						</filter>
+					</defs>
+				</svg>
+				<div
+					style={{
+						position: 'absolute',
+						left: 100,
+						top: 100,
+						width: 100,
+						height: 100,
+						opacity: 0.5,
+					}}
+				>
+					<div
+						style={{
+							width: 100,
+							height: 100,
+							backgroundColor: 'red',
+							filter: 'url(#grouped-offset)',
+						}}
+					/>
+				</div>
+			</div>
+		),
+	};
+	await expectNativePixels({composition, frame: 0, scale: 1});
+});
