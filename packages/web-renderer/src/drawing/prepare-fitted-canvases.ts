@@ -212,6 +212,13 @@ const getLayoutBox = (source: HTMLCanvasElement, root: HTMLElement) => {
 const getGridTracks = (layout: CSSStyleDeclaration) =>
 	layout.gridTemplateColumns + ' / ' + layout.gridTemplateRows;
 
+const fitsCaptureLimit = (width: number, height: number) =>
+	width > 0 &&
+	height > 0 &&
+	width <= 16384 &&
+	height <= 16384 &&
+	width * height <= 16 * 1024 ** 2;
+
 // Chromium 158/159 can record the unfitted bitmap at the layer origin
 // instead of the CSS object rectangle in drawElementImage(). Fit the pixels
 // once at output resolution and give the leaf its own paint transform.
@@ -470,7 +477,10 @@ export const prepareFittedCanvases = (
 				frameSize !== null &&
 				objectFit === 'contain' &&
 				fit.pixelAligned &&
-				!Number.isInteger(outputScale) &&
+				// Even at integer scales a cropped box can exceed the scratch limit
+				// while the decoded frame still fits. Keep native overlay painting.
+				(!Number.isInteger(outputScale) ||
+					!fitsCaptureLimit(pixelWidth, pixelHeight)) &&
 				frameSize.width <= fit.bitmap.width * outputScale &&
 				frameSize.height <= fit.bitmap.height * outputScale &&
 				frameSize.width <= pixelWidth &&
@@ -481,12 +491,7 @@ export const prepareFittedCanvases = (
 			const proxyHeight = nativeContain?.height ?? pixelHeight;
 			// A context can exist even if Chromium silently fails to allocate its pixels.
 			// Use the DOM composer's scratch limits before creating a proxy.
-			if (
-				!(proxyWidth > 0 && proxyHeight > 0) ||
-				proxyWidth > 16384 ||
-				proxyHeight > 16384 ||
-				proxyWidth * proxyHeight > 16 * 1024 ** 2
-			) {
+			if (!fitsCaptureLimit(proxyWidth, proxyHeight)) {
 				throw new Error('Fitted canvas exceeds the capture size limit');
 			}
 
