@@ -7,7 +7,6 @@ import {
 	timelineKeyframeEasingLimits,
 	type EditorKeyframeEasingPreset,
 	type TimelineKeyframeEasingFields,
-	type TimelineKeyframeEasingMode,
 } from '@remotion/sdk';
 import {HOLD_KEYFRAME_EASING} from '@remotion/studio-shared';
 import React, {
@@ -580,12 +579,15 @@ export const EasingCurveEditor: React.FC<{
 	const springRef = useRef(spring);
 	const stopPointerSession = useRef<(() => void) | null>(null);
 
-	const setMode = useCallback((nextMode: TimelineKeyframeEasingMode) => {
-		setModeState(nextMode);
-		if (nextMode !== 'bezier') {
-			setSelectedHandle(null);
-		}
-	}, []);
+	const setMode = useCallback(
+		(nextMode: TimelineKeyframeEasingFields['mode']) => {
+			setModeState(nextMode);
+			if (nextMode !== 'bezier') {
+				setSelectedHandle(null);
+			}
+		},
+		[],
+	);
 
 	useEffect(() => {
 		const {
@@ -688,7 +690,7 @@ export const EasingCurveEditor: React.FC<{
 	}, [commitEasing, setSpringAndPreview]);
 
 	const switchMode = useCallback(
-		(nextMode: TimelineKeyframeEasingMode) => {
+		(nextMode: TimelineKeyframeEasingFields['mode']) => {
 			setMode(nextMode);
 			if (mode === nextMode || previewServerState.type !== 'connected') {
 				return;

@@ -129,10 +129,7 @@ export {
 	getTimelineKeyframeEasingToWrite,
 	timelineKeyframeEasingLimits,
 } from './keyframe-easing-value';
-export type {
-	TimelineKeyframeEasingFields,
-	TimelineKeyframeEasingMode,
-} from './keyframe-easing-value';
+export type {TimelineKeyframeEasingFields} from './keyframe-easing-value';
 export {
 	getEditorKeyframeSettings,
 	getEditorKeyframeSettingsChange,

@@ -184,7 +184,7 @@ const easingToSpring = (easing: EditorKeyframeEasing): SpringEasing => {
 };
 
 /** The kind of easing that an easing editor shows. */
-export type TimelineKeyframeEasingMode = 'bezier' | 'hold' | 'spring';
+type TimelineKeyframeEasingMode = 'bezier' | 'hold' | 'spring';
 
 /** The fields of an easing editor for one easing. */
 export type TimelineKeyframeEasingFields = {
