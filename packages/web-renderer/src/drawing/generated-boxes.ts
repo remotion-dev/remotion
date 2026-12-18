@@ -72,7 +72,14 @@ const hasDefiniteFlexHeight = (
 		}
 	}
 
-	if (values.get('height')?.toString() !== 'auto') return true;
+	const computedHeight = values.get('height')?.toString();
+	// Intrinsic keywords depend on the content even when both insets are set.
+	if (
+		computedHeight &&
+		/^(min-content|max-content|fit-content)$/.test(computedHeight)
+	)
+		return false;
+	if (computedHeight !== 'auto') return true;
 	if (style.position === 'absolute' || style.position === 'fixed')
 		return (
 			values.get('top')?.toString() !== 'auto' &&
@@ -325,7 +332,7 @@ export const drawGeneratedBoxes = async ({
 		'corner-shape',
 		style.getPropertyValue('corner-shape'),
 	);
-	// An auto-height column flex container resolves a cyclic percentage
+	// A content-sized column flex container resolves a cyclic percentage
 	// against zero. Its measured replica has a definite height.
 	if (
 		style.display.includes('flex') &&

@@ -2,8 +2,12 @@ import {AbsoluteFill, useCurrentFrame} from 'remotion';
 const Component = () => {
 	const frame = useCurrentFrame();
 	if (frame >= 143) {
-		const flex = frame === 146 || frame === 147;
-		const fixed = frame === 147;
+		const flex = frame === 146 || frame === 147 || frame >= 152;
+		const height =
+			frame === 147
+				? 100
+				: (['min-content', 'max-content', 'fit-content'][frame - 152] ??
+					'auto');
 		const outline = frame === 145 || frame >= 148;
 		return (
 			<AbsoluteFill style={{background: 'white', padding: 20}}>
@@ -20,10 +24,7 @@ const Component = () => {
 `}</style>
 				<div>
 					{flex ? (
-						<div
-							className="generated-percent"
-							style={{height: fixed ? 100 : 'auto'}}
-						/>
+						<div className="generated-percent" style={{height}} />
 					) : outline ? (
 						<div className="generated-inset-outline" />
 					) : (
@@ -663,5 +664,5 @@ export const generatedBoxes = {
 	width: 360,
 	height: 240,
 	fps: 30,
-	durationInFrames: 152,
+	durationInFrames: 155,
 } as const;

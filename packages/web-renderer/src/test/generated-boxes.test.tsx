@@ -69,17 +69,21 @@ test('uses loaded font metrics to place inline decorations', async (t) => {
 			<div style={{background: 'white', height: 240}}>
 				<style>
 					{
-						'.generated-strut::before{content:"";display:inline-block;width:80px;height:10px;background:blue}'
+						'.generated-strut::before{content:"";display:inline-block;width:80px;height:10px;background:blue}.generated-font::after{content:"";display:inline;font:80px "Strut Bangers";padding:0 40px;background:red}'
 					}
 				</style>
 				<div
 					className="generated-strut"
 					style={{
-						height: 200,
+						height: 120,
 						fontSize: 100,
 						lineHeight: 'normal',
 						fontFamily: 'Strut Bangers',
 					}}
+				/>
+				<div
+					className="generated-font"
+					style={{height: 120, fontFamily: 'Arial'}}
 				/>
 			</div>
 		),
