@@ -70,7 +70,7 @@ export const extractFrameViaBroadcastChannel = async ({
 	fps: number;
 	maxCacheSize: number;
 	credentials: RequestCredentials | undefined;
-	requestInit?: MediaRequestInit;
+	requestInit: MediaRequestInit | undefined;
 	mediaCache: MediaCache;
 }): Promise<ExtractFrameViaBroadcastChannelResult> => {
 	// Client-side renders, including Firefox and Safari, extract media in this

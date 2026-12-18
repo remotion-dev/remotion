@@ -24,6 +24,7 @@ const params = {
 	fps: 30,
 	maxCacheSize: 1024,
 	credentials: undefined,
+	requestInit: undefined,
 	mediaCache: {
 		sinkManager: {
 			acquireSink: () => ({

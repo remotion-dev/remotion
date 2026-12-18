@@ -28,6 +28,7 @@ const extractParams = {
 	fps: 30,
 	maxCacheSize: getMaxVideoCacheSize('error'),
 	credentials: undefined,
+	requestInit: undefined,
 	mediaCache: globalMediaCache,
 };
 

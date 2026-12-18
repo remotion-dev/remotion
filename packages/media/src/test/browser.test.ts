@@ -20,7 +20,7 @@ test('Should be able to extract a frame', async () => {
 		logLevel: 'info',
 		includeAudio: true,
 		includeVideo: true,
-		allowVideoFrame: false,
+		allowVideoFrame: true,
 		loop: false,
 		audioStreamIndex: 0,
 		trimAfter: undefined,
@@ -28,6 +28,7 @@ test('Should be able to extract a frame', async () => {
 		fps: 30,
 		maxCacheSize: getMaxVideoCacheSize('info'),
 		credentials: undefined,
+		requestInit: undefined,
 		mediaCache: globalMediaCache,
 	});
 
@@ -53,7 +54,7 @@ test('Should be able to extract a frame', async () => {
 
 	const {audio, frame} = result;
 	assert(audio);
-	assert(frame);
+	assert(frame instanceof VideoFrame);
 
 	// duration = 1 / 30
 	// channels = 2
@@ -87,6 +88,7 @@ test('Should be able to extract the last frame', async () => {
 		fps: 30,
 		maxCacheSize: getMaxVideoCacheSize('info'),
 		credentials: undefined,
+		requestInit: undefined,
 		mediaCache: globalMediaCache,
 	});
 
@@ -148,6 +150,7 @@ test('Should manage the cache', async (t) => {
 			fps: 30,
 			maxCacheSize,
 			credentials: undefined,
+			requestInit: undefined,
 			mediaCache,
 		});
 		assert(result.type === 'success' && result.frame && result.audio);
@@ -195,6 +198,7 @@ test('Should be apply volume correctly', async () => {
 		fps: 30,
 		maxCacheSize: getMaxVideoCacheSize('info'),
 		credentials: undefined,
+		requestInit: undefined,
 		mediaCache: globalMediaCache,
 	});
 
@@ -257,6 +261,7 @@ test('Should be able to loop', async () => {
 		fps: 30,
 		maxCacheSize: getMaxVideoCacheSize('info'),
 		credentials: undefined,
+		requestInit: undefined,
 		mediaCache: globalMediaCache,
 	});
 

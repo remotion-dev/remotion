@@ -245,10 +245,7 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 			includeAudio: shouldUseAudio,
 			includeVideo: videoEnabled,
 			allowVideoFrame:
-				environment.isClientSideRendering &&
-				!onVideoFrame &&
-				!onCanvasUpdated &&
-				effects.length === 0,
+				!onVideoFrame && !onCanvasUpdated && effects.length === 0,
 			isClientSideRendering: environment.isClientSideRendering,
 			loop,
 			audioStreamIndex,

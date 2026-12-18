@@ -20,6 +20,7 @@ const params = {
 	fps: 30,
 	maxCacheSize: 1024 * 1024,
 	credentials: undefined,
+	requestInit: undefined,
 };
 
 // Regression: an unsupported audio track surfaced as a video decode error.

@@ -66,7 +66,7 @@ export type ExtractFrameRequest = {
 	fps: number;
 	maxCacheSize: number;
 	credentials: RequestCredentials | undefined;
-	requestInit?: MediaRequestInit;
+	requestInit: MediaRequestInit | undefined;
 };
 
 // Send to other channels a message to let them know that the
@@ -117,6 +117,7 @@ export const addBroadcastChannelListener = () => {
 						playbackRate: data.playbackRate,
 						includeAudio: data.includeAudio,
 						includeVideo: data.includeVideo,
+						// Chromium cannot deliver VideoFrames to other tabs over BroadcastChannel.
 						allowVideoFrame: false,
 						loop: data.loop,
 						audioStreamIndex: data.audioStreamIndex,
