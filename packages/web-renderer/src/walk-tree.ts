@@ -153,10 +153,13 @@ export const createPaintOrderTraversal = ({
 			}
 
 			const level =
-				childStyle.zIndex === 'auto' ||
-				(childStyle.position === 'static' && !flexOrGrid)
-					? 0
-					: Number(childStyle.zIndex);
+				childStyle.zIndex === 'auto'
+					? preserve3d || atomic
+						? 0
+						: getStackLevel(child, childStyle)
+					: childStyle.position === 'static' && !flexOrGrid
+						? 0
+						: Number(childStyle.zIndex);
 			// A negative layer can paint behind the parent's background. Positive
 			// levels still sort above zero among these siblings, even when the
 			// parent does not establish its own stacking context.

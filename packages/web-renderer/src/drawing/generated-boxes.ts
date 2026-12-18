@@ -491,16 +491,21 @@ export const drawGeneratedBoxes = async ({
 			}
 
 			if (pseudo.position !== 'absolute' && pseudo.float === 'none') {
-				// A collapsed top margin has already moved the measured host.
-				if (
-					firstInFlow &&
-					pseudo.marginTop !== '0px' &&
-					collapsesTopMargin(element, style, pseudo)
-				) {
+				// The measured host has already moved by the collapsed margins.
+				// An empty zero-height block also joins its bottom margin and the
+				// following sibling's top margin to that same chain.
+				firstInFlow = firstInFlow && collapsesTopMargin(element, style, pseudo);
+				if (firstInFlow) {
 					box.style.marginTop = '0px';
+					firstInFlow =
+						pseudo.height === '0px' &&
+						(pseudo.minHeight === '0px' || pseudo.minHeight === 'auto') &&
+						pseudo.paddingBottom === '0px' &&
+						pseudo.paddingTop === '0px' &&
+						pseudo.borderTopWidth === '0px' &&
+						pseudo.borderBottomWidth === '0px';
+					if (firstInFlow) box.style.marginBottom = '0px';
 				}
-
-				firstInFlow = false;
 			}
 
 			host.appendChild(box);
@@ -646,23 +651,23 @@ export const drawGeneratedBoxes = async ({
 		}
 	}
 
-	// The replica starts at scroll offset zero. Move the contents before
-	// the host clips them and keep percentage translations box-relative.
+	// Move the whole scrollable contents under a stationary clip. Giving
+	// individual children a translate would promote static decorations
+	// into the same stacking phase as positioned decorations.
 	const {scrollLeft, scrollTop} = element;
+	let viewport = host;
 	if (scrollLeft || scrollTop) {
-		for (const child of Array.from(
-			host.children as HTMLCollectionOf<HTMLElement>,
-		)) {
-			const [x = '0px', y = '0px', z] =
-				child.style.translate === 'none'
-					? []
-					: splitAtTopLevel(child.style.translate, ' ');
-			child.style.translate = `calc(${x} - ${scrollLeft}px) calc(${y} - ${scrollTop}px)${z ? ' ' + z : ''}`;
-		}
+		viewport = host.cloneNode(false) as HTMLDivElement;
+		viewport.style.perspective = 'none';
+		host.style.zoom = '1';
+		host.style.overflow = 'visible';
+		host.style.left = -scrollLeft - parseFloat(style.borderLeftWidth) + 'px';
+		host.style.top = -scrollTop - parseFloat(style.borderTopWidth) + 'px';
+		viewport.appendChild(host);
 	}
 
 	// Reuse unchanged decorations across frames without caching live styles.
-	const key = JSON.stringify([w, h, host.outerHTML]);
+	const key = JSON.stringify([w, h, viewport.outerHTML]);
 	const entry = cache.get(element);
 	if (needsStrut || entry?.key !== key) {
 		const ns = 'http://www.w3.org/2000/svg';
@@ -675,7 +680,7 @@ export const drawGeneratedBoxes = async ({
 		foreign.setAttribute('width', String(width));
 		foreign.setAttribute('height', String(height));
 		foreign.setAttribute('transform', `scale(${w / width} ${h / height})`);
-		foreign.appendChild(host);
+		foreign.appendChild(viewport);
 		svg.appendChild(foreign);
 		return turnSvgIntoDrawable(
 			svg,
