@@ -1,9 +1,9 @@
-import {EditorInternals} from '@remotion/sdk';
 import {
-	EFFECT_CATALOG,
-	getEffectDocumentationLink,
+	getEffectAddition,
+	getEffectCatalog,
 	type EffectCatalogItem,
-} from '@remotion/studio-shared';
+} from '@remotion/sdk';
+import {getEffectDocumentationLink} from '@remotion/studio-shared';
 import {defaultRangeExtractor, useVirtualizer} from '@tanstack/react-virtual';
 import React, {
 	useCallback,
@@ -65,7 +65,7 @@ import {
 import {getCachedResolvedStack} from './Timeline/use-resolved-stack';
 import {useAddEffect} from './use-add-effect';
 
-const {canApplyEffects, getEffectPickerConfig} = EditorInternals;
+const effectCatalog = getEffectCatalog();
 
 const content: React.CSSProperties = {
 	display: 'flex',
@@ -285,7 +285,7 @@ export const EffectPicker: React.FC<{
 		isStudioSelectionEnabled() &&
 		canUseEffectOperations() &&
 		track !== null &&
-		canApplyEffects(track.sequence, nodePathInfo);
+		getEffectAddition({sequence: track.sequence, nodePathInfo}).canAdd;
 	const runtimeValues =
 		canAddEffects && nodePathInfo.supportsEffects
 			? (track?.sequence.controls?.runtimeValues ?? null)
@@ -334,7 +334,7 @@ export const EffectPicker: React.FC<{
 
 	const results = useMemo((): EffectPickerItem[] => {
 		return [
-			...filterEffectCatalog({items: EFFECT_CATALOG, query}),
+			...filterEffectCatalog({items: effectCatalog, query}),
 			getCreateEffectResult(query),
 		];
 	}, [query]);
@@ -377,7 +377,7 @@ export const EffectPicker: React.FC<{
 	const {isScrolling} = rowVirtualizer;
 
 	useEffect(() => {
-		const item = EFFECT_CATALOG.find((entry) => entry.id === previewId);
+		const item = effectCatalog.find((entry) => entry.id === previewId);
 		if (!item || !runtimeValues || !isHighestContext || isScrolling) {
 			return;
 		}
@@ -401,7 +401,7 @@ export const EffectPicker: React.FC<{
 
 				setPreview({
 					runtimeValues,
-					effect: factory(getEffectPickerConfig(item)),
+					effect: factory(item.effect.config),
 				});
 			})
 			.catch(() => {
@@ -463,10 +463,7 @@ export const EffectPicker: React.FC<{
 			}
 
 			if (nodePathInfo.supportsEffects) onBack();
-			addEffect({
-				effect: {...item.effect, config: getEffectPickerConfig(item)},
-				nodePathInfo,
-			});
+			addEffect({effect: item.effect, nodePathInfo});
 		},
 		[
 			addEffect,

@@ -1,31 +1,47 @@
-import {EditorInternals, type EffectDeletionTarget} from '@remotion/sdk';
+import {
+	getTimelineEffectDeletion,
+	type EditorSelectionItem,
+	type TimelineEffectDeletionReason,
+} from '@remotion/sdk';
 import {useCallback} from 'react';
 import {canUseEffectOperations} from '../../helpers/browser-studio-operations';
 import {deleteEffects} from '../effect-operations-api';
 import {showNotification} from '../Notifications/NotificationCenter';
 import {useCurrentTimelineSelectionStateAsRef} from './TimelineSelection';
 
-const {getDeleteEffectsFromSourceRequest} = EditorInternals;
-
 export type EffectDeletionResult =
 	| {status: 'success'}
 	| {status: 'error'; reason: string};
 
+const deletionReasonTexts: Record<TimelineEffectDeletionReason, string> = {
+	'nothing-selected': 'No effects were selected',
+	'not-editable': 'The effect source is unavailable for deletion.',
+};
+
 export const deleteEffectsFromSource = async (
-	targets: readonly EffectDeletionTarget[],
+	selectedItems: readonly EditorSelectionItem[],
+	getEffects: Parameters<typeof getTimelineEffectDeletion>[0]['getEffects'],
 	currentSelection: ReturnType<
 		typeof useCurrentTimelineSelectionStateAsRef
 	> | null,
 ): Promise<EffectDeletionResult> => {
-	const deletion = getDeleteEffectsFromSourceRequest({
-		targets,
-		canUseEffectOperations: canUseEffectOperations(),
-		canSelect:
-			currentSelection === null ? null : currentSelection.current.canSelect,
-	});
-	if (deletion.status === 'error') return deletion;
+	if (
+		!canUseEffectOperations() ||
+		(currentSelection !== null && !currentSelection.current.canSelect)
+	)
+		return {status: 'error', reason: 'Effect editing is unavailable'};
+	const deletion = getTimelineEffectDeletion({selectedItems, getEffects});
+	if (!deletion.canDelete)
+		return {status: 'error', reason: deletionReasonTexts[deletion.reason]};
 	try {
-		const result = await deleteEffects(deletion.request);
+		const result = await deleteEffects(
+			deletion.effects.map(({sequenceSubscriptionKey, effectIndex}) => ({
+				type: 'single-effect',
+				fileName: sequenceSubscriptionKey.absolutePath,
+				sequenceNodePath: sequenceSubscriptionKey,
+				effectIndex,
+			})),
+		);
 		if (!result.success) throw new Error(result.reason);
 		return {status: 'success'};
 	} catch (error) {
@@ -38,8 +54,10 @@ export const deleteEffectsFromSource = async (
 export const useDeleteEffects = () => {
 	const currentSelection = useCurrentTimelineSelectionStateAsRef();
 	return useCallback(
-		(targets: readonly EffectDeletionTarget[]) =>
-			deleteEffectsFromSource(targets, currentSelection),
+		(
+			selectedItems: readonly EditorSelectionItem[],
+			getEffects: Parameters<typeof getTimelineEffectDeletion>[0]['getEffects'],
+		) => deleteEffectsFromSource(selectedItems, getEffects, currentSelection),
 		[currentSelection],
 	);
 };

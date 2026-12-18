@@ -135,13 +135,3 @@ export {
 	getKeyframedSequenceDragTargets,
 	isKeyframeInSequenceSource,
 } from './get-keyframed-sequence-drag-targets';
-export {getEffectPickerConfig} from './effect-picker-config';
-export {
-	canApplyEffects,
-	getDeleteEffectsFromSourceRequest,
-	getEffectDeletionTargetsFromSelection,
-	getSelectEffectsItem,
-	getTimelineEffectItemActions,
-	getTimelineEffectItemDragIndices,
-} from './effects';
-export type {EffectDeletionRequest, EffectDeletionTarget} from './effects';

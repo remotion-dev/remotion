@@ -1,214 +1,178 @@
-import type {DeleteEffectRequestItem} from '@remotion/studio-shared';
-import type {
-	EffectDefinition,
-	Internals,
-	SequencePropsSubscriptionKey,
-	TSequence,
-} from 'remotion';
-import {findEditorLayers} from './find-layers';
-import type {
-	EditorLayer,
-	SequenceNodePathInfo,
-} from './get-timeline-sequence-sort-key';
+import {EFFECT_CATALOG, type EffectCatalogItem} from '@remotion/studio-shared';
+import type {SequencePropsSubscriptionKey, TSequence} from 'remotion';
+import {getEffectPickerConfig} from './effect-picker-config';
+import type {SequenceNodePathInfo} from './get-timeline-sequence-sort-key';
 import type {EditorSelectionItem} from './selection';
 import {timelineSequenceNodePathToKey} from './timeline-sequence-node-path-to-key';
 
-export const canApplyEffects = (
-	sequence: TSequence,
-	nodePathInfo: SequenceNodePathInfo | null,
-): boolean =>
-	nodePathInfo !== null &&
-	sequence.type !== 'audio' &&
-	!sequence.marker &&
-	sequence.timelineTrack?.role !== 'transition';
+/**
+ * The effects that an application can offer, in the order of the Remotion
+ * Studio picker. `effect.config` holds the props that the picker writes on
+ * insertion.
+ */
+export const getEffectCatalog = (): readonly EffectCatalogItem[] =>
+	EFFECT_CATALOG.map((item) => ({
+		...item,
+		effect: {...item.effect, config: getEffectPickerConfig(item)},
+	}));
 
-export const getSelectEffectsItem = ({
-	canSelect,
-	canUseEffectOperations,
-	layers,
+export type EffectAdditionReason =
+	| 'not-linked-to-source'
+	| 'audio'
+	| 'marker'
+	| 'transition';
+
+export type EffectAddition =
+	| {readonly canAdd: true}
+	| {
+			readonly canAdd: false;
+			/** Why no effect can be added. The application writes the text. */
+			readonly reason: EffectAdditionReason;
+	  };
+
+/**
+ * Whether an effect can be added to a layer. A layer whose
+ * `nodePathInfo.supportsEffects` is `false` gets the effect on an
+ * `<HtmlInCanvas>` wrapper.
+ */
+export const getEffectAddition = ({
+	sequence,
 	nodePathInfo,
 }: {
-	readonly canSelect: boolean;
-	readonly canUseEffectOperations: boolean;
-	readonly layers: readonly EditorLayer[];
-	readonly nodePathInfo: SequenceNodePathInfo;
-}): EditorSelectionItem | null => {
-	if (!canSelect || !canUseEffectOperations) {
-		return null;
+	readonly sequence: TSequence;
+	readonly nodePathInfo: SequenceNodePathInfo | null;
+}): EffectAddition => {
+	if (nodePathInfo === null) {
+		return {canAdd: false, reason: 'not-linked-to-source'};
 	}
 
-	const [track] = findEditorLayers({
-		layers,
-		nodePathInfos: [nodePathInfo],
-	});
-	if (!track || !canApplyEffects(track.sequence, nodePathInfo)) return null;
+	if (sequence.type === 'audio') {
+		return {canAdd: false, reason: 'audio'};
+	}
 
-	return {
-		type: 'sequence-all-effects',
-		nodePathInfo: {...nodePathInfo, auxiliaryKeys: ['effects']},
-	};
+	if (sequence.marker) {
+		return {canAdd: false, reason: 'marker'};
+	}
+
+	if (sequence.timelineTrack?.role === 'transition') {
+		return {canAdd: false, reason: 'transition'};
+	}
+
+	return {canAdd: true};
 };
 
-export type EffectDeletionTarget = {
-	readonly nodePath: SequencePropsSubscriptionKey;
-	readonly effectIndices: readonly number[];
-	readonly effects: readonly EffectDefinition<unknown>[];
-};
+export type TimelineEffectDeletionReason = 'nothing-selected' | 'not-editable';
 
-export type EffectDeletionRequest =
-	| {status: 'success'; request: DeleteEffectRequestItem[]}
-	| {status: 'error'; reason: string};
+export type TimelineEffectDeletion =
+	| {
+			readonly canDelete: true;
+			/** Each effect once, grouped by layer, as `deleteEffects()` expects. */
+			readonly effects: readonly {
+				readonly sequenceSubscriptionKey: SequencePropsSubscriptionKey;
+				readonly effectIndex: number;
+			}[];
+	  }
+	| {
+			readonly canDelete: false;
+			/** Why nothing is deleted. The application writes the text. */
+			readonly reason: TimelineEffectDeletionReason;
+	  };
 
-export const getDeleteEffectsFromSourceRequest = ({
-	targets,
-	canUseEffectOperations,
-	canSelect,
+/**
+ * The effects that the Delete key deletes. Selected effects that cannot be
+ * deleted are left out, the others are still deleted.
+ */
+export const getTimelineEffectDeletion = ({
+	selectedItems,
+	getEffects,
 }: {
-	readonly targets: readonly EffectDeletionTarget[];
-	readonly canUseEffectOperations: boolean;
-	readonly canSelect: boolean | null;
-}): EffectDeletionRequest => {
-	if (!canUseEffectOperations || (canSelect !== null && !canSelect))
-		return {status: 'error', reason: 'Effect editing is unavailable'};
-	const grouped = new Map<string, EffectDeletionTarget>();
-	for (const target of targets) {
-		if (target.effectIndices.length === 0) {
+	readonly selectedItems: readonly EditorSelectionItem[];
+	/**
+	 * The effects of a layer as the application shows them. `null` if the
+	 * layer is not found, then its selected effects are left out.
+	 */
+	readonly getEffects: (
+		sequenceSubscriptionKey: SequencePropsSubscriptionKey,
+	) => readonly {readonly canDelete: boolean}[] | null;
+}): TimelineEffectDeletion => {
+	const grouped = new Map<
+		string,
+		{
+			sequenceSubscriptionKey: SequencePropsSubscriptionKey;
+			effectIndices: number[];
+		}
+	>();
+	let hasEffectsThatCannotBeDeleted = false;
+	for (const item of selectedItems) {
+		if (item.type !== 'sequence-effect' && item.type !== 'sequence-all-effects')
+			continue;
+		const {sequenceSubscriptionKey} = item.nodePathInfo;
+		const effects = getEffects(sequenceSubscriptionKey);
+		if (effects === null) continue;
+		const selectedIndices =
+			item.type === 'sequence-effect'
+				? [item.i]
+				: effects.map((_, index) => index);
+		const effectIndices = selectedIndices.filter(
+			(index) => effects[index]?.canDelete === true,
+		);
+		if (effectIndices.length < selectedIndices.length) {
+			hasEffectsThatCannotBeDeleted = true;
+		}
+
+		if (effectIndices.length === 0) {
 			continue;
 		}
 
-		if (
-			target.effectIndices.some(
-				(index) =>
-					!Number.isInteger(index) ||
-					index < 0 ||
-					index >= target.effects.length,
-			)
-		)
-			return {
-				status: 'error',
-				reason: 'The effect could not be found. Try the edit again.',
-			};
 		const key = JSON.stringify([
-			target.nodePath.absolutePath,
-			target.nodePath.nodePath,
+			sequenceSubscriptionKey.absolutePath,
+			sequenceSubscriptionKey.nodePath,
 		]);
 		const existing = grouped.get(key);
 		grouped.set(key, {
-			...target,
+			sequenceSubscriptionKey,
 			effectIndices: [
-				...new Set([
-					...(existing?.effectIndices ?? []),
-					...target.effectIndices,
-				]),
+				...new Set([...(existing?.effectIndices ?? []), ...effectIndices]),
 			],
 		});
 	}
 
-	if (grouped.size === 0)
-		return {status: 'error', reason: 'No effects were selected'};
-	const request = [...grouped.values()].flatMap(({nodePath, effectIndices}) =>
-		effectIndices.map((effectIndex) => ({
-			type: 'single-effect' as const,
-			fileName: nodePath.absolutePath,
-			sequenceNodePath: nodePath,
-			effectIndex,
-		})),
-	);
-	return {status: 'success', request};
+	if (grouped.size === 0) {
+		return {
+			canDelete: false,
+			reason: hasEffectsThatCannotBeDeleted
+				? 'not-editable'
+				: 'nothing-selected',
+		};
+	}
+
+	return {
+		canDelete: true,
+		effects: [...grouped.values()].flatMap(
+			({sequenceSubscriptionKey, effectIndices}) =>
+				effectIndices.map((effectIndex) => ({
+					sequenceSubscriptionKey,
+					effectIndex,
+				})),
+		),
+	};
 };
 
-const isSequenceEffectSelection = (
-	selection: EditorSelectionItem,
-): selection is EditorSelectionItem & {
-	type: 'sequence-effect';
-} => selection.type === 'sequence-effect';
-
-const isSequenceAllEffectsSelection = (
-	selection: EditorSelectionItem,
-): selection is EditorSelectionItem & {
-	type: 'sequence-all-effects';
-} => selection.type === 'sequence-all-effects';
-
-export const getEffectDeletionTargetsFromSelection = ({
-	selections,
-	tracks,
-	projectEffectSequence,
-	canDeleteEffect,
-}: {
-	readonly selections: readonly EditorSelectionItem[];
-	readonly tracks: readonly EditorLayer[];
-	readonly projectEffectSequence: (
-		sequence: EditorLayer['sequence'],
-		nodePath: SequencePropsSubscriptionKey,
-	) => {readonly effects: readonly EffectDefinition<unknown>[]};
-	readonly canDeleteEffect: (
-		nodePath: SequencePropsSubscriptionKey,
-		effectIndex: number,
-	) => boolean;
-}): EffectDeletionTarget[] =>
-	selections
-		.filter(
-			(item) =>
-				isSequenceEffectSelection(item) || isSequenceAllEffectsSelection(item),
-		)
-		.flatMap((selection) => {
-			const source = selection.nodePathInfo.sequenceSubscriptionKey;
-			const track = tracks.find(
-				(item) =>
-					item.nodePathInfo?.sequenceSubscriptionKey.absolutePath ===
-						source.absolutePath &&
-					JSON.stringify(item.nodePathInfo.sequenceSubscriptionKey.nodePath) ===
-						JSON.stringify(source.nodePath),
-			);
-			if (!track) return [];
-			const sequence = projectEffectSequence(track.sequence, source);
-			return [
-				{
-					nodePath: source,
-					effects: sequence.effects,
-					effectIndices: (selection.type === 'sequence-effect'
-						? [selection.i]
-						: sequence.effects.map((_, index) => index)
-					).filter((effectIndex) => canDeleteEffect(source, effectIndex)),
-				},
-			];
-		});
-
-export const getTimelineEffectItemActions = ({
-	previewConnected,
-	canMutateEffects,
-	effectStatus,
-	source,
-}: {
-	readonly previewConnected: boolean;
-	readonly canMutateEffects: boolean;
-	readonly effectStatus: ReturnType<typeof Internals.getEffectPropStatusesCtx>;
-	readonly source: string;
-}): {deleteDisabled: boolean; canReorder: boolean} => {
-	const deleteDisabled =
-		!previewConnected ||
-		!canMutateEffects ||
-		effectStatus.type !== 'can-update-effect' ||
-		!source;
-
-	const canReorder =
-		previewConnected &&
-		canMutateEffects &&
-		effectStatus.type === 'can-update-effect' &&
-		Boolean(source);
-
-	return {deleteDisabled, canReorder};
-};
-
-export const getTimelineEffectItemDragIndices = ({
+/**
+ * The positions of the effects that move together when one effect is
+ * dragged: the selected effects of its layer if it is one of them, otherwise
+ * only the effect.
+ */
+export const getTimelineEffectReorderSelection = ({
+	draggedItem,
 	selectedItems,
-	nodePathKey,
-	effectIndex,
 }: {
+	readonly draggedItem: Extract<EditorSelectionItem, {type: 'sequence-effect'}>;
 	readonly selectedItems: readonly EditorSelectionItem[];
-	readonly nodePathKey: string;
-	readonly effectIndex: number;
-}): number[] => {
+}): readonly number[] => {
+	const nodePathKey = timelineSequenceNodePathToKey(
+		draggedItem.nodePathInfo.sequenceSubscriptionKey,
+	);
 	const selectedIndices = selectedItems.flatMap((item) =>
 		item.type === 'sequence-effect' &&
 		timelineSequenceNodePathToKey(item.nodePathInfo.sequenceSubscriptionKey) ===
@@ -216,7 +180,7 @@ export const getTimelineEffectItemDragIndices = ({
 			? [item.i]
 			: [],
 	);
-	return selectedIndices.includes(effectIndex)
+	return selectedIndices.includes(draggedItem.i)
 		? [...new Set(selectedIndices)].sort((a, b) => a - b)
-		: [effectIndex];
+		: [draggedItem.i];
 };

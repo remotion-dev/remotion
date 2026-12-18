@@ -1,0 +1,101 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-get-timeline-effect-deletion.png
+title: getTimelineEffectDeletion()
+crumb: '@remotion/sdk'
+---
+
+# getTimelineEffectDeletion()
+
+Returns the [effects](/docs/sdk/effects) to delete when the user presses the Delete key, usually the selected ones. Selected effects that cannot be deleted are left out, and the others are still deleted.
+
+:::warning
+
+_Experimental API_: This package is not stable. Its public API may change without a major version bump.
+
+:::
+
+```ts twoslash title="delete-selected-effects.ts"
+// @moduleResolution: bundler
+import {deleteEffects, getNodeProps, type CodemodProject} from '@remotion/codemods';
+import {getTimelineEffectDeletion, type EditorSelectionItem} from '@remotion/sdk';
+
+export const deleteSelectedEffects = (project: CodemodProject, selectedItems: readonly EditorSelectionItem[]) => {
+  const deletion = getTimelineEffectDeletion({
+    selectedItems,
+    getEffects: ({absolutePath, nodePath}) => {
+      try {
+        const {effects} = getNodeProps({project, node: {filePath: absolutePath, nodePath}, keys: []});
+        return effects.map((effect) => ({canDelete: effect.canUpdate}));
+      } catch {
+        return null;
+      }
+    },
+  });
+  if (!deletion.canDelete) {
+    return null;
+  }
+
+  return deleteEffects({
+    project,
+    effects: deletion.effects.map(({sequenceSubscriptionKey, effectIndex}) => ({
+      filePath: sequenceSubscriptionKey.absolutePath,
+      nodePath: sequenceSubscriptionKey.nodePath,
+      effectIndex,
+    })),
+  });
+};
+```
+
+[`getNodeProps()`](/docs/codemods/get-node-props) reports which effects the codemods can change. An effect that is not a call written inline in the `effects` array, such as `...sharedEffects`, cannot be deleted.
+
+`getTimelineEffectDeletion()` does not change the source code.
+
+## Parameters
+
+An object with the following properties:
+
+### selectedItems
+
+The current selection, such as `controller.selection.getSnapshot().selectedItems`. Items of the types `sequence-effect` and `sequence-all-effects` are deleted, other items are ignored. A `sequence-all-effects` item stands for every effect of its layer.
+
+### getEffects
+
+A function that receives the `sequenceSubscriptionKey` of a selected item and returns the effects of its layer in order, as the application shows them. Each entry is an object with the following property:
+
+#### canDelete
+
+Whether the effect can be deleted.
+
+Return `null` if the layer is not found. Its selected effects are then left out.
+
+## Return value
+
+A `TimelineEffectDeletion` object with the following properties:
+
+### canDelete
+
+Whether at least one effect is deleted.
+
+### effects
+
+Only set if `canDelete` is `true`. The effects to pass to [`deleteEffects()`](/docs/codemods/delete-effects), each once, grouped by layer. Each entry has the `sequenceSubscriptionKey` of its layer and the `effectIndex` of the effect.
+
+### reason
+
+Only set if `canDelete` is `false`. A code that says why nothing is deleted. It is not meant to be shown to users, the application writes the text. The type of the codes is exported as `TimelineEffectDeletionReason`.
+
+| Code               | Nothing is deleted because                                                                                        |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------- |
+| `nothing-selected` | No effect is selected, for example only a layer, or every effect of a layer without effects.                      |
+| `not-editable`     | None of the selected effects can be deleted, or a selected effect does not exist in the result of `getEffects()`. |
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs="" bun="" serverlessFunctions="" clientSideRendering={false} serverSideRendering player studio="" hideServers />
+
+## See also
+
+- [Effects](/docs/sdk/effects)
+- [`deleteEffects()`](/docs/codemods/delete-effects)
+- [`getNodeProps()`](/docs/codemods/get-node-props)
+- [Selectable items](/docs/sdk/selectable-items)

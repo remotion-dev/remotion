@@ -1,7 +1,7 @@
 import {
-	EditorInternals,
 	type EditorLayer,
 	getEditorSequenceActions,
+	getEffectAddition,
 	areEditorSequenceNodesJsxSiblings,
 	getEditorSequenceReorderInsertionIndex,
 	getEditorSequenceReorderSelection,
@@ -137,8 +137,6 @@ import {useOpenSequenceInApps} from './use-open-sequence-in-apps';
 import {useRenameSequence} from './use-rename-sequence';
 import {getSequenceFreezeFrameMenuItem} from './use-sequence-freeze-frame-menu-item';
 import {useTimelineSequenceHasExpandableContent} from './use-timeline-expanded-tree';
-
-const {canApplyEffects} = EditorInternals;
 
 const labelContainerStyle: React.CSSProperties = {
 	alignItems: 'center',
@@ -1332,7 +1330,7 @@ const TimelineSequenceItemInner: React.FC<{
 	}, [canRenameThisSequence]);
 
 	const canAddEffect =
-		canApplyEffects(sequence, nodePathInfo) &&
+		getEffectAddition({sequence, nodePathInfo}).canAdd &&
 		canMutateEffects &&
 		Boolean(validatedLocation?.source);
 	const canCrop = useRuntimeValueSelector({
@@ -1586,7 +1584,7 @@ const TimelineSequenceItemInner: React.FC<{
 												},
 											]
 										: []),
-									...(canApplyEffects(sequence, nodePathInfo)
+									...(getEffectAddition({sequence, nodePathInfo}).canAdd
 										? [
 												{
 													type: 'item' as const,
@@ -1669,7 +1667,7 @@ const TimelineSequenceItemInner: React.FC<{
 		canMutateEffects &&
 		nodePath !== null &&
 		validatedLocation !== null &&
-		canApplyEffects(sequence, nodePathInfo);
+		getEffectAddition({sequence, nodePathInfo}).canAdd;
 
 	const sequenceReorderLineStyle = useMemo((): React.CSSProperties | null => {
 		if (sequenceDropIndicator !== 'before') {

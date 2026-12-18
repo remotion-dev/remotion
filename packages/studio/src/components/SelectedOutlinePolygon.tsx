@@ -1,4 +1,8 @@
-import {EditorInternals, startCanvasLayerDrag} from '@remotion/sdk';
+import {
+	EditorInternals,
+	getEffectAddition,
+	startCanvasLayerDrag,
+} from '@remotion/sdk';
 import React, {useContext, useEffect, useMemo, useRef, useState} from 'react';
 import {Internals} from 'remotion';
 import {StudioServerConnectionCtx} from '../helpers/client-id';
@@ -44,11 +48,8 @@ import type {
 import {isTimelineSelectionModifierEvent} from './Timeline/TimelineSelection';
 import {useAddEffect} from './use-add-effect';
 
-const {
-	canApplyEffects,
-	CanvasOutlinePolygon,
-	isPointerInsideSelectedCanvasOutline,
-} = EditorInternals;
+const {CanvasOutlinePolygon, isPointerInsideSelectedCanvasOutline} =
+	EditorInternals;
 
 export const SELECTED_OUTLINE_KEY_ATTR =
 	'data-remotion-studio-selected-outline-key';
@@ -155,7 +156,7 @@ const SelectedOutlinePolygonUnmemoized: React.FC<{
 		}
 
 		const target = getLayoutTarget();
-		if (!target || !canApplyEffects(target.sequence, target.nodePathInfo)) {
+		if (!target || !getEffectAddition(target).canAdd) {
 			return null;
 		}
 

@@ -1,5 +1,5 @@
 import type {Caption} from '@remotion/captions';
-import {EditorInternals} from '@remotion/sdk';
+import {getEffectAddition} from '@remotion/sdk';
 import React, {
 	useCallback,
 	useContext,
@@ -87,8 +87,6 @@ import {Transform3DModeContext} from './Timeline/Transform3DModeContext';
 import {useTimelineExpandedTree} from './Timeline/use-timeline-expanded-tree';
 import {useSelectAsset} from './use-select-asset';
 import {useSelectEffects} from './use-select-effects';
-
-const {canApplyEffects} = EditorInternals;
 
 const container: React.CSSProperties = {
 	color: WHITE,
@@ -1012,10 +1010,10 @@ export const InspectorSequenceSection: React.FC<{
 		revealPendingCaption();
 	}, [inlineCaptions, revealPendingCaption]);
 
-	const showEffectsSection =
-		canApplyEffects(sequence, nodePathInfo) || hasEffects;
+	const canApplyEffects = getEffectAddition({sequence, nodePathInfo}).canAdd;
+	const showEffectsSection = canApplyEffects || hasEffects;
 	const canAddEffect =
-		canApplyEffects(sequence, nodePathInfo) &&
+		canApplyEffects &&
 		previewServerState.type === 'connected' &&
 		isStudioInteractivityEnabled() &&
 		Boolean(validatedLocation.source);

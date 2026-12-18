@@ -10,7 +10,7 @@ An [effect](/docs/effects), such as a blur, changes the pixels of a layer. In th
 <Img src="https://example.com/photo.png" effects={[blur({radius: 8})]} />
 ```
 
-The SDK reports the effects of each layer, and [`@remotion/codemods`](/docs/codemods) changes them. The SDK has no effects panel and no list of the effects that exist. An application builds both.
+The SDK reports the effects of each layer and lists the effects that can be added, and [`@remotion/codemods`](/docs/codemods) changes them. The SDK has no effects panel. An application builds it.
 
 :::warning
 
@@ -88,7 +88,8 @@ export const addBlur = async () => {
 
 `getProject()` and `commit()` are functions of your application, as in [Turning changes into code](/docs/sdk/applying-changes#example).
 
-- **Which effects to offer:** Your application keeps its own list, with the `importName`, the `importPath` and the default `props` of each effect. [`@remotion/effects`](/docs/effects/api) lists the effects of Remotion.
+- **Which effects to offer:** [`getEffectCatalog()`](/docs/sdk/get-effect-catalog) lists the effects of the Remotion Studio picker, with the `importName`, the `importPath` and the `props` to write for each effect.
+- **Which layers can get an effect:** [`getEffectAddition()`](/docs/sdk/get-effect-addition) refuses audio, markers, transitions and layers without source code, with a reason code.
 - **Installing:** The project gets the package of the effect like its other [dependencies](/docs/sdk/dependencies), without an installation step.
 - **Layers that cannot show effects:** If `track.nodePathInfo.supportsEffects` is `false`, pass an object as `wrapInHtmlInCanvas`. The codemod then wraps the layer in an [`<HtmlInCanvas>`](/docs/remotion/html-in-canvas) and applies the effect to the wrapper. See [`addEffect()`](/docs/codemods/add-effect) for its fields.
 
@@ -122,6 +123,11 @@ if (track.nodePathInfo) {
 }
 ```
 
+Two functions turn the selection into the effects to change:
+
+- [`getTimelineEffectDeletion()`](/docs/sdk/get-timeline-effect-deletion) returns the effects that the Delete key deletes, and leaves out those that cannot be deleted.
+- [`getTimelineEffectReorderSelection()`](/docs/sdk/get-timeline-effect-reorder-selection) returns the effects that move together when one of them is dragged.
+
 A change of an effect shows on the canvas only after the new code is mounted. Until then, an [optimistic value](/docs/sdk/optimistic-updates) with the `effectIndex` of the effect can preview a parameter.
 
 ## Effects that cannot be edited
@@ -144,4 +150,6 @@ An effect made with [`createEffect()`](/docs/create-effect) is reported like any
 - [Effects](/docs/effects)
 - [`@remotion/effects`](/docs/effects/api)
 - [Make your own effect](/docs/effects/custom)
+- [`getEffectCatalog()`](/docs/sdk/get-effect-catalog)
+- [`getTimelineEffectDeletion()`](/docs/sdk/get-timeline-effect-deletion)
 - [Turning changes into code](/docs/sdk/applying-changes)

@@ -1,4 +1,3 @@
-import {EditorInternals} from '@remotion/sdk';
 import type {PropStatuses} from 'remotion';
 import type {
 	SequenceNodePathInfo,
@@ -21,8 +20,6 @@ import {
 	getTimelineSelectionKey,
 	type TimelineSelection,
 } from './TimelineSelection';
-
-const {getEffectDeletionTargetsFromSelection} = EditorInternals;
 
 const confirmDeletingDuplicatedSequences = (
 	nodePathInfos: SequenceNodePathInfo[],
@@ -246,21 +243,33 @@ export const deleteSelectedTimelineItems = ({
 			);
 		case 'sequence-effect':
 		case 'sequence-all-effects': {
-			const targets = getEffectDeletionTargetsFromSelection({
+			return deleteEffectsFromSource(
 				selections,
-				tracks,
-				projectEffectSequence: (sequence, source) =>
-					projectEffectSequence(sequence, source, null),
-				canDeleteEffect: (nodePath, effectIndex) =>
-					getProjectedEffectPropStatuses({
-						propStatuses,
-						nodePath,
-						effectIndex,
-					}).type === 'can-update-effect',
-			});
-			return deleteEffectsFromSource(targets, currentSelection).then(
-				(result) => result.status === 'success',
-			);
+				(source) => {
+					const track = tracks.find(
+						(item) =>
+							item.nodePathInfo?.sequenceSubscriptionKey.absolutePath ===
+								source.absolutePath &&
+							JSON.stringify(
+								item.nodePathInfo.sequenceSubscriptionKey.nodePath,
+							) === JSON.stringify(source.nodePath),
+					);
+					if (!track) return null;
+					return projectEffectSequence(
+						track.sequence,
+						source,
+						null,
+					).effects.map((_, effectIndex) => ({
+						canDelete:
+							getProjectedEffectPropStatuses({
+								propStatuses,
+								nodePath: source,
+								effectIndex,
+							}).type === 'can-update-effect',
+					}));
+				},
+				currentSelection,
+			).then((result) => result.status === 'success');
 		}
 
 		case 'keyframe':

@@ -142,6 +142,22 @@ export const TableOfContents: React.FC = () => {
 					<strong>getTimelineKeyframeDeletions()</strong>
 					<div>Delete the selected keyframes</div>
 				</TOCItem>
+				<TOCItem link="/docs/sdk/get-effect-catalog">
+					<strong>getEffectCatalog()</strong>
+					<div>List the effects that can be added</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/get-effect-addition">
+					<strong>getEffectAddition()</strong>
+					<div>Check whether a layer can get an effect</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/get-timeline-effect-deletion">
+					<strong>getTimelineEffectDeletion()</strong>
+					<div>Delete the selected effects</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/get-timeline-effect-reorder-selection">
+					<strong>getTimelineEffectReorderSelection()</strong>
+					<div>Find the effects that move together</div>
+				</TOCItem>
 				<TOCItem link="/docs/sdk/get-editor-keyframe-easing-segments">
 					<strong>getEditorKeyframeEasingSegments()</strong>
 					<div>Describe the segments between keyframes on the timeline</div>

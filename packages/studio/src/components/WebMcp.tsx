@@ -1522,13 +1522,14 @@ export const WebMcp: FC = () => {
 							);
 						}
 
-						const nodePath =
-							track.nodePathInfo?.sequenceSubscriptionKey ?? null;
-						if (nodePath === null) {
+						const {nodePathInfo} = track;
+						if (nodePathInfo === null) {
 							throw new Error(
 								`The source for sequence ${sequenceId} is unavailable.`,
 							);
 						}
+
+						const nodePath = nodePathInfo.sequenceSubscriptionKey;
 
 						if (!track.sequence.effects[effectIndex]) {
 							throw new Error(
@@ -1546,13 +1547,16 @@ export const WebMcp: FC = () => {
 						}
 
 						const result = await deleteEffectsFromSource(
-							[
-								{
-									nodePath,
-									effectIndices: [effectIndex],
-									effects: track.sequence.effects,
-								},
-							],
+							[{type: 'sequence-effect', nodePathInfo, i: effectIndex}],
+							() =>
+								track.sequence.effects.map((_, i) => ({
+									canDelete:
+										getProjectedEffectPropStatuses({
+											propStatuses: propStatusesRef.current,
+											nodePath,
+											effectIndex: i,
+										}).type === 'can-update-effect',
+								})),
 							timelineSelectionRef,
 						);
 						return {sequenceId, effectIndex, ...result};

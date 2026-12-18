@@ -1,4 +1,4 @@
-import {EditorInternals, findEditorLayers} from '@remotion/sdk';
+import {findEditorLayers, getEffectAddition} from '@remotion/sdk';
 import {
 	stringifySequenceExpandedRowKey,
 	type EffectDefinition,
@@ -16,8 +16,6 @@ import {OverrideIdToNodePathMappingsRefContext} from './SequencePropsSubscriptio
 import {getCurrentFrame} from './Timeline/imperative-state';
 import {getOriginalLocationFromStack} from './Timeline/TimelineStack/get-stack';
 import {wrapNode} from './wrap-node-api';
-
-const {canApplyEffects} = EditorInternals;
 
 type HtmlInCanvasWrapper = Extract<
 	NodeWrapper,
@@ -165,7 +163,10 @@ export const usePrepareHtmlInCanvasWrap = () => {
 				layers: tracks,
 				nodePathInfos: [nodePathInfo],
 			});
-			if (!track || !canApplyEffects(track.sequence, nodePathInfo)) {
+			if (
+				!track ||
+				!getEffectAddition({sequence: track.sequence, nodePathInfo}).canAdd
+			) {
 				return null;
 			}
 

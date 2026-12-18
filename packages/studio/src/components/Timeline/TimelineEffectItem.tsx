@@ -1,7 +1,7 @@
 import type {DefaultCodingAgent} from '@remotion/renderer';
 import {
-	EditorInternals,
 	getEditorSequenceReorderInsertionIndex,
+	getTimelineEffectReorderSelection,
 } from '@remotion/sdk';
 import type {EditorPickerId} from '@remotion/studio-shared';
 import React, {
@@ -77,9 +77,6 @@ import {
 	useTimelineRowSelection,
 } from './TimelineSelection';
 import {useDeleteTimelineItems} from './use-delete-timeline-items';
-
-const {getTimelineEffectItemActions, getTimelineEffectItemDragIndices} =
-	EditorInternals;
 
 const EFFECT_REORDER_MIME_TYPE = 'application/remotion-effect-reorder';
 
@@ -331,12 +328,17 @@ export const TimelineEffectItem: React.FC<{
 		disabledStatus?.status === 'static';
 	const canToggle = canShowToggle;
 
-	const {deleteDisabled, canReorder} = getTimelineEffectItemActions({
-		previewConnected,
-		canMutateEffects,
-		effectStatus,
-		source: validatedLocation.source,
-	});
+	const deleteDisabled =
+		!previewConnected ||
+		!canMutateEffects ||
+		effectStatus.type !== 'can-update-effect' ||
+		!validatedLocation.source;
+
+	const canReorder =
+		previewConnected &&
+		canMutateEffects &&
+		effectStatus.type === 'can-update-effect' &&
+		Boolean(validatedLocation.source);
 
 	const nodePathKey = useMemo(
 		() => timelineSequenceNodePathToKey(nodePath),
@@ -348,10 +350,27 @@ export const TimelineEffectItem: React.FC<{
 			return;
 		}
 
-		await deleteEffectsFromSource([
-			{nodePath, effectIndices: [effectIndex], effects},
-		]);
-	}, [deleteDisabled, deleteEffectsFromSource, effectIndex, effects, nodePath]);
+		await deleteEffectsFromSource(
+			[{type: 'sequence-effect', nodePathInfo, i: effectIndex}],
+			() =>
+				effects.map((_, i) => ({
+					canDelete:
+						getProjectedEffectPropStatuses({
+							propStatuses,
+							nodePath,
+							effectIndex: i,
+						}).type === 'can-update-effect',
+				})),
+		);
+	}, [
+		deleteDisabled,
+		deleteEffectsFromSource,
+		effectIndex,
+		effects,
+		nodePath,
+		nodePathInfo,
+		propStatuses,
+	]);
 
 	const onDuplicateEffectFromSource = useCallback(() => {
 		if (deleteDisabled) {
@@ -669,10 +688,9 @@ export const TimelineEffectItem: React.FC<{
 				return;
 			}
 
-			const effectIndices = getTimelineEffectItemDragIndices({
+			const effectIndices = getTimelineEffectReorderSelection({
+				draggedItem: {type: 'sequence-effect', nodePathInfo, i: effectIndex},
 				selectedItems: currentSelection.current.selectedItems,
-				nodePathKey,
-				effectIndex,
 			});
 			const dragData = {nodePathKey, effectIndices};
 			clearEffectDropIndicator();
@@ -684,7 +702,7 @@ export const TimelineEffectItem: React.FC<{
 			);
 			e.stopPropagation();
 		},
-		[canReorder, currentSelection, effectIndex, nodePathKey],
+		[canReorder, currentSelection, effectIndex, nodePathInfo, nodePathKey],
 	);
 
 	const onDragEnd = useCallback(() => {
