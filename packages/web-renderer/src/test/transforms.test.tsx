@@ -11,6 +11,7 @@ import {
 } from '../drawing/has-hard-image-edges';
 import {renderFramesOnWeb, renderStillOnWeb} from '../render-still-on-web';
 import {createPaintOrderTraversal} from '../walk-tree';
+import {makeNativeGrid} from './expect-native-pixels';
 import {accumulatedTransforms} from './fixtures/accumulated-transforms';
 import {complexNestedSvg} from './fixtures/complex-nested-svg';
 import '../symbol-dispose';
@@ -851,14 +852,34 @@ test('preserves pixel-center coverage on rotated full-frame canvases', async (t)
 		licenseKey: 'free-license',
 		allowHtmlInCanvas: false,
 	});
-	for (const [index, frame] of frames.entries()) {
-		const reference = await captureNativeReference(composition, frame, {
-			omitBackground: false,
-		});
-		const actual = await outputs[index].blob({format: 'png'});
-		expect(
-			(await compareNativePixels(reference, actual)).mismatchedPixels,
-		).toBe(0);
+	// Only pack the opaque native references. Keep the exported batch on
+	// The high-resolution and single-axis cases need their own first
+	// row. Moving them down changes Chromium's texture interpolation.
+	const {width, height} = composition;
+	const cell = new OffscreenCanvas(width, height);
+	const ctx = cell.getContext('2d')!;
+	for (const row of [frames.slice(0, 6), frames.slice(6)]) {
+		const grid = makeNativeGrid(
+			{columns: 3, cases: row.map((frame) => ({composition, frame}))},
+			'white',
+		);
+		const native = await createImageBitmap(
+			await captureNativeReference(grid, 0, {omitBackground: false}),
+		);
+		t.onTestFinished(() => native.close());
+		for (const [index, frame] of row.entries()) {
+			ctx.drawImage(
+				native,
+				-(index % grid.columns) * width,
+				-Math.floor(index / grid.columns) * height,
+			);
+			const reference = await cell.convertToBlob();
+			const actual = await outputs[frames.indexOf(frame)].blob({format: 'png'});
+			expect(
+				(await compareNativePixels(reference, actual)).mismatchedPixels,
+				'rotating canvas frame ' + frame,
+			).toBe(0);
+		}
 	}
 });
 

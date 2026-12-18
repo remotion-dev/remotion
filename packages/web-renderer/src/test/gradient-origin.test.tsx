@@ -292,27 +292,35 @@ test('filtered gradient layers retain offscreen shadow sources without capturing
 	t.onTestFinished(() => {
 		vi.unstubAllGlobals();
 	});
-	for (const filter of [
-		'brightness(1)',
-		'drop-shadow(24px 0 0 blue)',
-		'blur(3px)',
-	]) {
-		const reference = await captureNativeReference(scene(filter, false), 0, {
-			omitBackground: false,
-		});
-		const [rendered] = await renderFramesOnWeb({
-			composition: scene(filter, true),
-			frames: [0],
-			licenseKey: 'free-license',
-			inputProps: {},
-			allowHtmlInCanvas: false,
-		});
-		const actual = await rendered.blob({format: 'png'});
-		expect(
-			(await compareNativePixels(reference, actual)).mismatchedPixels,
-			filter,
-		).toBe(0);
-	}
+	const filters = ['brightness(1)', 'drop-shadow(24px 0 0 blue)', 'blur(3px)'];
+	const group = (distant: boolean) =>
+		makeNativeGrid(
+			{
+				columns: 3,
+				cases: filters.map((filter, index) => ({
+					composition: {
+						...scene(filter, distant),
+						id: 'shadow-source-' + index,
+					},
+					frame: 0,
+				})),
+			},
+			'white',
+		);
+	const reference = await captureNativeReference(group(false), 0, {
+		omitBackground: false,
+	});
+	const [rendered] = await renderFramesOnWeb({
+		composition: group(true),
+		frames: [0],
+		licenseKey: 'free-license',
+		inputProps: {},
+		allowHtmlInCanvas: false,
+	});
+	expect(
+		(await compareNativePixels(reference, await rendered.blob({format: 'png'})))
+			.mismatchedPixels,
+	).toBe(0);
 });
 
 test.for(['fractional origin', 'scaleX', 'scaleY'] as const)(
@@ -379,23 +387,23 @@ test.for(['fractional origin', 'scaleX', 'scaleY'] as const)(
 	},
 );
 
-test.for(['canvas', 'img'])(
-	'filters the gradient and opaque %s together',
-	async (kind) => {
-		const source = document.createElement('canvas');
-		source.width = 48;
-		source.height = 48;
-		const ctx = source.getContext('2d')!;
-		ctx.fillStyle = 'blue';
-		ctx.fillRect(0, 0, 48, 48);
-		const src = source.toDataURL();
-		const style = {
-			display: 'block',
-			backgroundImage: 'conic-gradient(red, yellow)',
-			filter: 'opacity(0.4)',
-		};
+test('filters the gradient and opaque canvas or image together', async () => {
+	const source = document.createElement('canvas');
+	source.width = 48;
+	source.height = 48;
+	const ctx = source.getContext('2d')!;
+	ctx.fillStyle = 'blue';
+	ctx.fillRect(0, 0, 48, 48);
+	const src = source.toDataURL();
+	const style = {
+		display: 'block',
+		backgroundImage: 'conic-gradient(red, yellow)',
+		filter: 'opacity(0.4)',
+	};
+	const cases = ['canvas', 'img'].map((kind) => {
 		const composition = {
 			...gradientOrigin,
+			id: 'filtered-' + kind,
 			width: 48,
 			height: 48,
 			component: () => (
@@ -416,22 +424,10 @@ test.for(['canvas', 'img'])(
 			),
 		};
 
-		const reference = await captureNativeReference(composition, 0, {
-			omitBackground: false,
-		});
-		const [result] = await renderFramesOnWeb({
-			composition,
-			frames: [0],
-			licenseKey: 'free-license',
-			inputProps: {},
-			allowHtmlInCanvas: false,
-		});
-		const actual = await result.blob({format: 'png'});
-		expect(
-			(await compareNativePixels(reference, actual)).mismatchedPixels,
-		).toBe(0);
-	},
-);
+		return {composition, frame: 0};
+	});
+	await expectNativePixels({columns: 2, cases});
+});
 
 test('composites filtered bitmaps against the backdrop in accelerated Chromium', async (t) => {
 	if (t.task.file.projectName !== 'chromium' || hasHardImageEdges()) {
