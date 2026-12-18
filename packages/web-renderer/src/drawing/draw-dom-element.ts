@@ -6,6 +6,7 @@ import {drawRotatedCanvas} from './draw-rotated-canvas';
 import type {DrawFn} from './drawn-fn';
 import {parseFilterOutsets} from './filter-outsets';
 import {fitSvgIntoItsContainer} from './fit-svg-into-its-dimensions';
+import {getContentBox} from './get-padding-box';
 import {hasTranslatedBounds} from './has-translated-bounds';
 import {turnSvgIntoDrawable} from './turn-svg-into-drawable';
 
@@ -440,16 +441,29 @@ const drawVisibleCrop = (
 const drawReplacedElement = async ({
 	imageCropBuffer,
 	drawable,
-	dimensions,
+	dimensions: borderBox,
+	snapLayoutBox,
 	computedStyle,
 	contextToDraw,
 }: {
 	imageCropBuffer: InternalState['imageCropBuffer'];
 	drawable: HTMLImageElement | HTMLCanvasElement;
+	snapLayoutBox: Parameters<DrawFn>[0]['snapLayoutBox'];
 	dimensions: DOMRect;
 	computedStyle: CSSStyleDeclaration;
 	contextToDraw: OffscreenCanvasRenderingContext2D;
 }) => {
+	// object-fit and object-position both use the content box. Leave the
+	// padding and border to the surrounding box paint.
+	const inset =
+		computedStyle.padding !== '0px' || computedStyle.borderWidth !== '0px';
+	const zoom = drawable.currentCSSZoom ?? 1;
+	const content = inset
+		? getContentBox(borderBox, computedStyle, zoom)
+		: borderBox;
+	const userAgent =
+		drawable.ownerDocument.defaultView?.navigator.userAgent ?? '';
+	const isChromium = /Chrome\/|Chromium\//.test(userAgent);
 	const objectFit = parseObjectFit(computedStyle.objectFit);
 
 	const intrinsicSize =
@@ -461,13 +475,26 @@ const drawReplacedElement = async ({
 		objectFit === 'contain' ||
 		objectFit === 'cover' ||
 		objectFit === 'scale-down';
+	// Firefox also aligns fitted canvas edges before cropping at 1:1.
+	// Keep fractional-scale sampling and transformed bounds unchanged.
+	const snapFirefoxCanvas =
+		drawable instanceof HTMLCanvasElement &&
+		needsSnapOrigin &&
+		/Firefox\//.test(userAgent) &&
+		preservesPixelGrid(contextToDraw.getTransform()) &&
+		!hasTranslatedBounds(drawable, null);
 	const chromiumCanvas =
 		drawable instanceof HTMLCanvasElement &&
-		/Chrome\/|Chromium\//.test(
-			drawable.ownerDocument.defaultView?.navigator.userAgent ?? '',
-		) &&
+		isChromium &&
 		(needsSnapOrigin || !Number.isInteger(contextToDraw.getTransform().a)) &&
 		!hasTranslatedBounds(drawable, null);
+	// Chromium aligns the content edges in layout space before painting.
+	// Keep the fitted canvas path below responsible for its own snapping.
+	const dimensions =
+		inset && isChromium && snapLayoutBox && !(chromiumCanvas && needsSnapOrigin)
+			? snapLayoutBox(content)
+			: content;
+	if (dimensions.width <= 0 || dimensions.height <= 0) return;
 	const svgImage =
 		drawable instanceof HTMLImageElement &&
 		(/^data:image\/svg\+xml[\t\n\f\r ]*[;,]/i.test(drawable.currentSrc) ||
@@ -480,9 +507,7 @@ const drawReplacedElement = async ({
 		computedStyle.imageRendering === 'auto' &&
 		contextToDraw.imageSmoothingEnabled &&
 		previousQuality === 'low' &&
-		/Chrome\/|Chromium\//.test(
-			drawable.ownerDocument.defaultView?.navigator.userAgent ?? '',
-		);
+		isChromium;
 	const snapImage =
 		chromiumImage &&
 		dimensions.width < intrinsicSize.width &&
@@ -497,7 +522,7 @@ const drawReplacedElement = async ({
 		objectFit,
 		objectPosition: computedStyle.objectPosition,
 		snapOrigin:
-			(chromiumCanvas && needsSnapOrigin) || snapImage
+			(chromiumCanvas && needsSnapOrigin) || snapFirefoxCanvas || snapImage
 				? drawable.getBoundingClientRect()
 				: null,
 		containerSize: {
@@ -506,6 +531,13 @@ const drawReplacedElement = async ({
 			left: dimensions.left,
 			top: dimensions.top,
 		},
+		zoom,
+		contentOffset: inset
+			? {
+					left: dimensions.left - borderBox.left,
+					top: dimensions.top - borderBox.top,
+				}
+			: null,
 		intrinsicSize,
 	});
 
@@ -682,6 +714,7 @@ export const drawDomElement = (
 	{visibility, imageCropBuffer}: InternalState,
 ) => {
 	const domDrawFn: DrawFn = async ({
+		snapLayoutBox,
 		dimensions,
 		contextToDraw,
 		computedStyle,
@@ -709,6 +742,7 @@ export const drawDomElement = (
 			try {
 				await drawReplacedElement({
 					imageCropBuffer,
+					snapLayoutBox,
 					drawable: node,
 					dimensions,
 					computedStyle,
