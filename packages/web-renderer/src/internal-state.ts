@@ -74,6 +74,12 @@ export const makeInternalState = ({
 			backgrounds: new WeakMap<Element, string>(),
 			useVariables: new WeakMap<Element, Map<string, string>>(),
 		}),
+		generatedOpacity: null as {
+			host: Element;
+			value: number;
+			applied: boolean;
+		} | null,
+		generatedHostMatrix: null as DOMMatrix | null,
 		onBackdropBlurFailure: null as (() => void) | null,
 		getDrawn3dPixels: () => drawnPrecomposedPixels,
 		getPrecomposedTiles: () => precomposedTextures,
