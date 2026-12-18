@@ -18,8 +18,6 @@ export type GetSelectedOutlineMove = (
 	key: string | null,
 ) => SelectedOutlineMove | null;
 
-// A position that is not in pixels does not move, but it still starts a drag
-// and keeps the arrow keys from seeking.
 export const canStartSelectedOutlineMove = ({
 	reasons,
 }: SelectedOutlineMove['move']): boolean =>
@@ -75,10 +73,12 @@ export const saveSelectedOutlineMove = ({
 	changes,
 	clientId,
 	preview,
+	actionLabel,
 }: {
 	readonly changes: readonly EditorSequencePropChange[];
 	readonly clientId: string;
 	readonly preview: ReturnType<typeof createCanvasDragPreview>;
+	readonly actionLabel: string | null;
 }): void => {
 	const request =
 		changes.length === 0
@@ -98,7 +98,8 @@ export const saveSelectedOutlineMove = ({
 		setPropStatuses: preview.setPropStatuses,
 		clientId,
 		actionLabel:
-			changes.length > 1 ? 'Move selected sequences' : 'Move sequence',
+			actionLabel ??
+			(changes.length > 1 ? 'Move selected sequences' : 'Move sequence'),
 	})
 		.then((response) => {
 			if (response && !response.canUpdate)

@@ -42,7 +42,7 @@
     "connect": "3.7.0",
     "eslint": "10.15.0",
     "lucide-react": "0.516.0",
-    "mediabunny": "1.66.0",
+    "mediabunny": "1.66.8",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "tailwind-merge": "1.14.0",

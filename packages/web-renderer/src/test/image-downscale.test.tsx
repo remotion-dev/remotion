@@ -110,6 +110,7 @@ const getDrawArgs = (
 ) => ({
 	contextToDraw,
 	backdrop: null,
+	snapLayoutBox: null,
 	dimensions: new DOMRect(
 		0,
 		0,
