@@ -241,6 +241,7 @@ const resetTransforms = (
 	element: HTMLElement | SVGElement,
 	{scale, rotate, translate}: TransformStyle,
 	motionPath: boolean,
+	resetTranslation: boolean,
 ) => {
 	const {style} = element;
 	const properties = ['transform'];
@@ -273,10 +274,12 @@ const resetTransforms = (
 	if (translate !== 'none') {
 		style.setProperty(
 			'translate',
-			splitAtTopLevel(translate.trim(), ' ')
-				.filter(Boolean)
-				.slice(0, 2)
-				.join(' '),
+			resetTranslation
+				? '0px'
+				: splitAtTopLevel(translate.trim(), ' ')
+						.filter(Boolean)
+						.slice(0, 2)
+						.join(' '),
 			'important',
 		);
 	}
@@ -363,7 +366,12 @@ const resolveProjectedTransform = (
 	}
 };
 
-export type TextMeasurement = {layerTop: number | null};
+export type TextMeasurement = {
+	layerTop: number | null;
+	disableTextSnap: boolean | null;
+	upscaled: boolean | null;
+	onlyBackgroundClipText: boolean | null;
+};
 
 // Individual scale and rotate properties can cancel the transform list.
 // Only the resulting linear part determines whether the layer snaps.
@@ -485,9 +493,11 @@ const composeTransforms = (
 		if (textParent) {
 			matrix.translateSelf(left - textParent.left, top - textParent.top);
 			text.layerTop = textParent.top + pendingY;
-		} else if (!Number.isInteger(matrix.f + pendingY)) {
-			// With no fractional Y shift the rasterizer already rounds at
-			// the output resolution, including inside precomposed layers.
+		} else if (
+			text.layerTop !== null ||
+			!Number.isInteger(matrix.f + pendingY)
+		) {
+			// Individual translations already appear in the measured glyph rect.
 			text.layerTop = pendingY;
 		}
 
@@ -513,9 +523,89 @@ export const getIndividualTranslateZ = (translate: string) => {
 
 // Scroll displacement is already in the measured bounds. Snapping it as
 // layout would make a continuously scrolled plane jump between CSS pixels.
+export const hasOwnFractionalScroll = (node: Element) => {
+	const {scrollLeft, scrollTop} = node;
+	if (!scrollLeft && !scrollTop) return false;
+
+	// Scroll offsets are reported in unzoomed CSS pixels. Chromium
+	// stores the displacement in layout coordinates as a float.
+	const zoom = node.currentCSSZoom ?? 1;
+	return (
+		!Number.isInteger(Math.fround(scrollLeft * zoom)) ||
+		!Number.isInteger(Math.fround(scrollTop * zoom))
+	);
+};
+
+// A sticky box only cancels scrolling at its nearest scrollport, and
+// only after reaching a vertical inset. Keep normal flow before that.
+const pinnedVertically = (
+	node: HTMLElement,
+	scroller: Element,
+	style: CSSStyleDeclaration,
+) => {
+	if (style.top === 'auto' && style.bottom === 'auto') return false;
+	for (
+		let parent = node.parentElement;
+		parent && parent !== scroller;
+		parent = parent.parentElement
+	) {
+		const {overflowY, display} = getComputedStyle(parent);
+		if (
+			display !== 'contents' &&
+			overflowY !== 'visible' &&
+			overflowY !== 'clip'
+		)
+			return false;
+	}
+
+	const zoom = scroller.currentCSSZoom ?? 1;
+	const start =
+		scroller.getBoundingClientRect().top + scroller.clientTop * zoom;
+	const height = scroller.clientHeight * zoom;
+	const bounds = node.getBoundingClientRect();
+	const atInset = (value: string, distance: number) => {
+		if (value === 'auto') return false;
+		const factor = node.currentCSSZoom ?? 1;
+		const inset =
+			resolveLengthPercentage({value, percentageBasis: height / factor}) *
+			factor;
+		return Math.abs(inset - distance) < 1 / 64;
+	};
+
+	return (
+		atInset(style.top, bounds.top - start) ||
+		atInset(style.bottom, start + height - bounds.bottom)
+	);
+};
+
+// Only inspect positioning when an ancestor actually scrolls. A fixed or
+// absolute descendant can escape intermediate scroll containers.
+export const scrollMovesElement = (element: Element, scroller: Element) => {
+	for (
+		let node: Element | null = element;
+		node && node !== scroller;
+		node = node.parentElement
+	) {
+		if (!(node instanceof HTMLElement)) continue;
+		const style = getComputedStyle(node);
+		const {position} = style;
+		if (
+			position === 'sticky' &&
+			scroller.scrollTop &&
+			pinnedVertically(node, scroller, style)
+		)
+			return false;
+		if (position !== 'fixed' && position !== 'absolute') continue;
+		const {offsetParent} = node;
+		if (!offsetParent || !scroller.contains(offsetParent)) return false;
+	}
+
+	return true;
+};
+
 const hasFractionalScroll = (element: Element, root: Element) => {
 	for (let node = element.parentElement; node; node = node.parentElement) {
-		if (!Number.isInteger(node.scrollLeft) || !Number.isInteger(node.scrollTop))
+		if (hasOwnFractionalScroll(node) && scrollMovesElement(element, node))
 			return true;
 		if (node === root) break;
 	}
@@ -905,9 +995,28 @@ export const calculateTransforms = ({
 				translateZ === 0 &&
 				scale === 'none' &&
 				rotate === 'none';
-			if (hasApplicableTransformCssValue && !alreadyNeutral) {
+			// Chromium paints the ancestor's text mask at the original layout
+			// position. Only the visible foreground follows a descendant translate.
+			const resetTranslation = Boolean(
+				translate &&
+				translateZ === 0 &&
+				parent !== rootElement &&
+				textMeasurement?.onlyBackgroundClipText &&
+				/Chrome\/|Chromium\//.test(
+					element.ownerDocument.defaultView?.navigator.userAgent ?? '',
+				),
+			);
+			if (
+				(hasApplicableTransformCssValue && !alreadyNeutral) ||
+				resetTranslation
+			) {
 				toReset.push(
-					resetTransforms(parent, transformStyle, motionPath && !pathOverride),
+					resetTransforms(
+						parent,
+						transformStyle,
+						motionPath && !pathOverride,
+						resetTranslation,
+					),
 				);
 			}
 
@@ -922,7 +1031,7 @@ export const calculateTransforms = ({
 					!(transformStyle.matrix instanceof DOMMatrixReadOnly)
 						? transformStyle.matrix
 						: null,
-				translate,
+				translate: resetTranslation ? null : translate,
 				boundingClientRect: null,
 				matrices: additionalMatrices,
 			});
@@ -944,6 +1053,7 @@ export const calculateTransforms = ({
 		parent = parent.parentElement;
 	}
 
+	let translatedTextPath = false;
 	if (pathMeasurements) {
 		// An important pending shorthand can outrank the animation. Its
 		// rotation would contaminate every descendant's measured tangent.
@@ -956,10 +1066,33 @@ export const calculateTransforms = ({
 			if (keepPaths) enableMotionPath(measurement);
 			else measureMotionPath(measurement);
 		}
+
+		// A resolved translation can use the same layout baseline as ordinary
+		// translated text. Leave rotated and unresolved path chains alone.
+		translatedTextPath =
+			!keepPaths &&
+			transforms.every((t) => getTranslation(t.matrices) !== null) &&
+			pathMeasurements.every((t) => getTranslation([t.matrix]) !== null);
 	}
 
+	// Chromium paints an ancestor's text mask at layout positions. Only
+	// the foreground follows descendant translations and motion paths.
+	// Keep the root transform and leave mixed or unresolved paths alone.
+	const layoutMask =
+		textMeasurement?.onlyBackgroundClipText &&
+		/Chrome\/|Chromium\//.test(
+			element.ownerDocument.defaultView?.navigator.userAgent ?? '',
+		) &&
+		(pathMeasurements
+			? translatedTextPath
+			: transforms.every((t) => getTranslation(t.matrices) !== null));
 	for (const transform of transforms) {
 		transform.boundingClientRect = transform.element.getBoundingClientRect();
+		if (layoutMask && transform.element !== rootElement) {
+			// Do not mutate shared matrices or reapply a percentage translation.
+			transform.matrices = [new DOMMatrix()];
+			transform.unresolved = null;
+		}
 	}
 
 	const dimensions = transforms[0].boundingClientRect!;
@@ -967,19 +1100,36 @@ export const calculateTransforms = ({
 
 	// The temporary span has no paint layer of its own. Keep translations
 	// fractional, and snap only the layout origins of rotated or scaled layers.
-	const canSnapText = () =>
-		!hasFilter &&
-		!hasMotionPath &&
+	// Upscaling and pure translations preserve the CSS baseline inside
+	// a filter. Transformed groups may have their own local origin.
+	const canSnapText = (upscaled: boolean | null) =>
+		!textMeasurement?.disableTextSnap &&
+		(!hasFilter ||
+			((upscaled ?? textMeasurement?.upscaled) === true && !hasCssTransform) ||
+			(hasCssTransform &&
+				transforms.every((t) => getTranslation(t.matrices) !== null))) &&
+		(!hasMotionPath || translatedTextPath) &&
 		/Chrome\/|Chromium\//.test(
 			element.ownerDocument.defaultView?.navigator.userAgent ?? '',
 		) &&
 		transforms.every((t) => t.matrices.every((m) => m.is2D)) &&
 		!hasFractionalScroll(element, rootElement);
+	// A translation-only root preserves the CSS baseline even when opacity
+	// moves plain text or a clipped foreground into its own layer.
+	if (
+		textMeasurement?.upscaled &&
+		(!hasCssTransform ||
+			transforms.every((t) => getTranslation(t.matrices) !== null)) &&
+		canSnapText(null)
+	) {
+		textMeasurement.layerTop = 0;
+	}
+
 	const textLayers =
 		textMeasurement &&
 		transforms.length > 1 &&
 		transforms[0].matrices.every((m) => m.isIdentity) &&
-		canSnapText()
+		canSnapText(null)
 			? textMeasurement
 			: null;
 	const {matrix: totalMatrix} = composeTransforms(
@@ -1020,11 +1170,32 @@ export const calculateTransforms = ({
 
 	return {
 		dimensions,
+		canSnapText,
+		getTextAncestorY: () => {
+			if (!transforms.some((t) => t.element !== element && t.translate))
+				return 0;
+			const ancestors = transforms.filter((t) => t.element !== element);
+			if (!ancestors.every((t) => getTranslation(t.matrices) !== null))
+				return 0;
+			const measurement: TextMeasurement = {
+				layerTop: 0,
+				upscaled: null,
+				disableTextSnap: null,
+				onlyBackgroundClipText: null,
+			};
+			composeTransforms(ancestors, true, measurement);
+			return measurement.layerTop ?? 0;
+		},
 		// Wrapped text is painted as block content without a measurement span.
 		// Resolve its layer origin only when the SVG text path is actually used.
 		getTextMatrix: () =>
-			hasCssTransform && canSnapText()
-				? composeTransforms(transforms, true, {layerTop: null}).matrix
+			hasCssTransform && canSnapText(null)
+				? composeTransforms(transforms, true, {
+						layerTop: null,
+						upscaled: null,
+						disableTextSnap: null,
+						onlyBackgroundClipText: null,
+					}).matrix
 				: null,
 		getProjectedFillGeometry: () =>
 			// Preserve fractional motion on the card and its ancestors.

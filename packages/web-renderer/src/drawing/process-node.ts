@@ -4,6 +4,7 @@ import type {InternalState} from '../internal-state';
 import {createLayer} from '../take-screenshot';
 import {
 	calculateTransforms,
+	hasOwnFractionalScroll,
 	type TextMeasurement,
 	type TransformStyleCache,
 } from './calculate-transforms';
@@ -138,13 +139,19 @@ export const getProjectedFill = (
 	if (!/Chrome\/|Chromium\//.test(agent)) return null;
 	const in3DGroup = hasPreserve3dParent(element);
 	if (in3DGroup && !supportsProjectedGroups(agent)) return null;
-	// A face parallel to the viewport can still scale when translated along Z.
-	if (
-		totalMatrix.m14 === 0 &&
-		totalMatrix.m24 === 0 &&
-		(totalMatrix.m44 === 1 || !in3DGroup || hasHardImageEdges())
-	)
-		return null;
+	// Orthographic rotation changes the projected edges even though w stays
+	// constant. Pure depth shears leave the rectangle unchanged.
+	if (totalMatrix.m14 === 0 && totalMatrix.m24 === 0) {
+		if (!in3DGroup || hasHardImageEdges()) return null;
+		const tilted = totalMatrix.m13 !== 0 || totalMatrix.m23 !== 0;
+		const unchanged =
+			totalMatrix.a === 1 &&
+			totalMatrix.d === 1 &&
+			totalMatrix.b === 0 &&
+			totalMatrix.c === 0;
+		if (totalMatrix.m44 === 1 && (!tilted || unchanged)) return null;
+	}
+
 	return {in3DGroup, ...transforms.getProjectedFillGeometry()};
 };
 
@@ -191,6 +198,15 @@ export const processNode = async ({
 		transformStyleCache,
 		isolated: isolatedElements.has(element),
 	});
+
+	if (
+		textMeasurement &&
+		internalState.textAncestorY &&
+		transforms.canSnapText(null)
+	) {
+		textMeasurement.layerTop =
+			(textMeasurement.layerTop ?? 0) + internalState.textAncestorY;
+	}
 
 	const {opacity, computedStyle, totalMatrix, dimensions, precompositing} =
 		transforms;
@@ -573,12 +589,24 @@ export const processNode = async ({
 			pixelHeight: layerPixelHeight,
 		} = layer;
 
+		const inheritedY = transforms.getTextAncestorY();
+		// The layer walk stops at this element, so preserve exclusions from
+		// scrollers and transforms outside it just as for a text mask.
+		const disableTextSnap =
+			internalState.disableTextSnap || !transforms.canSnapText(scale > 1);
 		const tempContext = await createLayer({
 			transparent: true,
 			cutout: layerRect,
 			element,
 			logLevel,
-			internalState,
+			internalState:
+				inheritedY || (disableTextSnap && !internalState.disableTextSnap)
+					? {
+							...internalState,
+							disableTextSnap,
+							textAncestorY: internalState.textAncestorY + inheritedY,
+						}
+					: internalState,
 			scale: layerScale,
 			onlyBackgroundClipText: false,
 			waitForPageResponsiveness,
@@ -651,23 +679,27 @@ export const processNode = async ({
 				? /^opacity\(([\d.e+-]+)\)$/.exec(filter)
 				: null;
 		const paintGroup =
-			(svgOpacity ||
+			((svgOpacity && scale === 1) ||
 				(plainOpacity &&
 					needsGroup &&
 					// Direct text needs the same group rounding as text inside a span.
 					(element.childElementCount > 0 || element.textContent?.trim()) &&
-					/Chrome\/|Chromium\//.test(userAgent))) &&
-			scale === 1 &&
-			layer.drawRect.width === drawable.width &&
-			layer.drawRect.height === drawable.height &&
+					/Chrome\/|Chromium\//.test(userAgent) &&
+					(scale === 1 ||
+						(scale > 1 &&
+							(computedStyle.backgroundClip.includes('text') ||
+								inheritedY !== 0 ||
+								element.childElementCount === 0) &&
+							totalMatrix.isIdentity)))) &&
+			layer.drawRect.width * scale === drawable.width &&
+			layer.drawRect.height * scale === drawable.height &&
 			layerPixelWidth === drawable.width &&
 			layerPixelHeight === drawable.height
-				? prepareOpacityGroup(
-						context,
-						drawable,
-						layer.drawRect.left - parentRect.x,
-						layer.drawRect.top - parentRect.y,
-					)
+				? prepareOpacityGroup(context, drawable, {
+						left: layer.drawRect.left - parentRect.x,
+						top: layer.drawRect.top - parentRect.y,
+						scale,
+					})
 				: null;
 		if (filter && !svgFilteredLayer && !paintGroup) {
 			tempContext.save();
@@ -868,7 +900,19 @@ export const processNode = async ({
 		parentRect,
 		logLevel,
 		element,
-		internalState,
+		// A background text mask starts a nested transform walk at this
+		// element. Its own scroll moves the glyphs as well as ancestor scroll.
+		internalState: computedStyle.backgroundClip.includes('text')
+			? {
+					...internalState,
+					disableTextSnap:
+						internalState.disableTextSnap ||
+						hasOwnFractionalScroll(element) ||
+						!transforms.canSnapText(scale > 1),
+					textAncestorY:
+						internalState.textAncestorY + transforms.getTextAncestorY(),
+				}
+			: internalState,
 		scale,
 		hidden,
 	});
