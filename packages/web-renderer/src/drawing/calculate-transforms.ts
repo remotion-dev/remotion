@@ -1020,6 +1020,23 @@ export const calculateTransforms = ({
 						});
 			}
 
+			// The measured box includes scroll offsets up to the layer root.
+			// Restore the layout origin before rounding either edge.
+			for (
+				let node = element === rootElement ? null : element.parentElement;
+				node;
+				node = node.parentElement
+			) {
+				const {scrollLeft, scrollTop} = node;
+				if (scrollLeft || scrollTop) {
+					const zoom = node.currentCSSZoom ?? 1;
+					x -= Math.fround(scrollLeft * zoom);
+					y -= Math.fround(scrollTop * zoom);
+				}
+
+				if (node === rootElement) break;
+			}
+
 			const left = snapTextOffset(box.left - x);
 			const top = snapTextOffset(box.top - y);
 			return new DOMRect(

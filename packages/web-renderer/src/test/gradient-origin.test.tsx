@@ -103,3 +103,73 @@ test('hidden subtrees do not expand the filter surface for stacked gradients', (
 	group.appendChild(visible);
 	expect(bounds().width).toBe(130);
 });
+
+test('fractional scrolling moves the snapped gradient without resizing it', async (t) => {
+	if (t.task.file.projectName !== 'chromium') {
+		t.skip();
+		return;
+	}
+
+	const scene = (modelScroll: boolean) => ({
+		...gradientOrigin,
+		width: 120,
+		height: 80,
+		component: () => (
+			<div
+				ref={(node) => {
+					if (!node || !modelScroll || Object.hasOwn(node, 'scrollLeft'))
+						return;
+
+					// Model fractional compositor offsets on a 1x display.
+					Object.defineProperties(node, {
+						scrollLeft: {value: 0.5},
+						scrollTop: {value: 0.25},
+					});
+					const child = node.firstElementChild!;
+					const bounds = child.getBoundingClientRect.bind(child);
+					child.getBoundingClientRect = () => {
+						const r = bounds();
+						return new DOMRect(
+							r.left - node.scrollLeft,
+							r.top - node.scrollTop,
+							r.width,
+							r.height,
+						);
+					};
+				}}
+				style={{
+					position: 'absolute',
+					inset: 0,
+					background: 'white',
+					overflow: 'hidden',
+				}}
+			>
+				<div
+					style={{
+						position: 'absolute',
+						left: 10.375,
+						top: 12.125,
+						width: 60.375,
+						height: 40.25,
+						translate: modelScroll ? '0.25px 0.5px' : '-0.25px 0.25px',
+						backgroundImage: 'linear-gradient(90deg,red 50%,blue 50%)',
+					}}
+				/>
+			</div>
+		),
+	});
+	const reference = await captureNativeReference(scene(false), 0, {
+		omitBackground: false,
+	});
+	const [rendered] = await renderFramesOnWeb({
+		composition: scene(true),
+		frames: [0],
+		licenseKey: 'free-license',
+		inputProps: {},
+		allowHtmlInCanvas: false,
+	});
+	const actual = await rendered.blob({format: 'png'});
+	expect((await compareNativePixels(reference, actual)).mismatchedPixels).toBe(
+		0,
+	);
+});
