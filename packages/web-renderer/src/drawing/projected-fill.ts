@@ -111,7 +111,7 @@ fn inside(a: vec2f, b: vec2f, c: vec2f, d: vec2f, p: vec2f) -> f32 {
 export type ProjectedPanel = {
 	matrix: DOMMatrix;
 	dimensions: DOMRect;
-	opacity?: number;
+	opacity: number | null;
 	sampleThinStrip: boolean;
 	color: string;
 };
@@ -395,7 +395,7 @@ const createRenderer = async (signal: AbortSignal, multi: boolean) => {
 			const values = new Float32Array(panels.length * panelFloats);
 			for (const [
 				index,
-				{matrix: m, dimensions: bounds, sampleThinStrip, rgb, opacity = 1},
+				{matrix: m, dimensions: bounds, sampleThinStrip, rgb, opacity},
 			] of ordered.entries()) {
 				values.set(
 					[
@@ -418,7 +418,7 @@ const createRenderer = async (signal: AbortSignal, multi: boolean) => {
 						...rgb,
 						// Chromium truncates a solid quad's opacity to a byte
 						// before applying fractional coverage at the edges.
-						Math.floor(opacity * 255) / 255,
+						Math.floor((opacity ?? 1) * 255) / 255,
 					],
 					index * panelFloats,
 				);

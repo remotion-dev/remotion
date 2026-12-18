@@ -1,6 +1,64 @@
 import {AbsoluteFill, useCurrentFrame} from 'remotion';
 const Component = () => {
 	const frame = useCurrentFrame();
+	if (frame >= 111 && frame <= 115) {
+		return (
+			<AbsoluteFill style={{backgroundColor: 'white', padding: 20}}>
+				<style>{`
+.generated-scroll{width:120px;height:100px;overflow:${frame >= 113 ? 'auto' : 'hidden'};position:relative}
+${frame === 114 ? '' : '.generated-scroll::-webkit-scrollbar{display:none}'}
+.generated-scroll::before{content:"";display:block;width:200px;height:180px;background:blue}
+.generated-scroll::after{content:"";position:absolute;top:50px;left:60px;width:60px;height:60px;background:red;translate:10% 20%}
+`}</style>
+				<div
+					ref={(node) => {
+						if (node) {
+							node.scrollLeft = (frame - 110) * 15;
+							node.scrollTop = (frame - 110) * 20;
+						}
+					}}
+					className="generated-scroll"
+				/>
+			</AbsoluteFill>
+		);
+	}
+
+	if (frame === 110 || frame >= 118)
+		return (
+			<AbsoluteFill style={{backgroundColor: 'white', padding: 20}}>
+				<style>{`.generated-flow::before{content:"";display:${frame === 110 ? 'flow-root' : frame === 118 ? 'grid' : 'flex'};height:60px;margin-top:20px;background:blue}`}</style>
+				<div>
+					<div className="generated-flow" style={{width: 100, height: 100}} />
+				</div>
+			</AbsoluteFill>
+		);
+	if (frame >= 108)
+		return (
+			<AbsoluteFill style={{backgroundColor: 'white', padding: 20}}>
+				<style>{`
+.generated-grow {width:100px;display:flex;flex-direction:column;flex:1 1 auto;gap:10%}
+.generated-grow::before,.generated-grow::after {content:"";height:40px;background:blue}
+.generated-grow::after {background:red}
+`}</style>
+				<div>
+					<div
+						style={{
+							display: 'flex',
+							flexDirection: 'column',
+							height: frame === 109 || frame === 117 ? 150 : 'auto',
+						}}
+					>
+						{frame >= 116 ? (
+							<div style={{display: 'contents'}}>
+								<div className="generated-grow" />
+							</div>
+						) : (
+							<div className="generated-grow" />
+						)}
+					</div>
+				</div>
+			</AbsoluteFill>
+		);
 	if (frame === 104 || frame === 105) {
 		return (
 			<AbsoluteFill style={{backgroundColor: 'white', padding: 20}}>
@@ -395,5 +453,5 @@ export const generatedBoxes = {
 	width: 360,
 	height: 240,
 	fps: 30,
-	durationInFrames: 108,
+	durationInFrames: 120,
 } as const;

@@ -119,10 +119,10 @@ export const drawPerspectiveFill = async ({
 	dimensions,
 	parentRect,
 	scale,
-	opacity = 1,
+	opacity,
 	color,
 }: {
-	opacity?: number;
+	opacity: number | null;
 	in3DGroup: boolean;
 	panels: ProjectedPanel[] | null;
 	projectedFill: InternalState['projectedFill'];
@@ -250,7 +250,7 @@ export const drawPerspectiveFill = async ({
 		// The two-strip fallback relies on a varying perspective divisor.
 		if (
 			painted ||
-			opacity < 1 ||
+			(opacity ?? 1) < 1 ||
 			!parallel ||
 			oversized ||
 			(matrix.m14 === 0 && matrix.m24 === 0)
@@ -261,7 +261,7 @@ export const drawPerspectiveFill = async ({
 	const [a, b, c, d] = corners;
 	// Software Chromium rasterizes a projected quad as a single path.
 	if (software) {
-		if (opacity < 1) return false;
+		if ((opacity ?? 1) < 1) return false;
 		const path = new Path2D();
 		for (const point of [a, b, d, c]) path.lineTo(point.x, point.y);
 		path.closePath();
@@ -353,6 +353,7 @@ export const drawProjectedGroup = async ({
 		if (
 			!(await drawPerspectiveFill({
 				...face,
+				opacity: null,
 				context,
 				parentRect,
 				scale,

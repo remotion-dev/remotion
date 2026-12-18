@@ -555,6 +555,7 @@ export const processNode = async ({
 		if (
 			fill &&
 			(await drawPerspectiveFill({
+				opacity: null,
 				panels: null,
 				in3DGroup: fill.in3DGroup,
 				projectedFill: internalState.projectedFill,

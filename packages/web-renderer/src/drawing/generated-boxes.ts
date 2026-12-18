@@ -57,7 +57,7 @@ const planeDepth = (box: HTMLElement) => {
 const hasDefiniteFlexHeight = (
 	element: HTMLElement,
 	style: CSSStyleDeclaration,
-) => {
+): boolean => {
 	const values = element.computedStyleMap?.();
 	if (values?.get('height')?.toString() !== 'auto') return true;
 	if (style.position === 'absolute' || style.position === 'fixed')
@@ -65,13 +65,20 @@ const hasDefiniteFlexHeight = (
 			values.get('top')?.toString() !== 'auto' &&
 			values.get('bottom')?.toString() !== 'auto'
 		);
-	if (!element.parentElement) return false;
-	const parent = getComputedStyle(element.parentElement);
+	let container = element.parentElement;
+	while (container && getComputedStyle(container).display === 'contents')
+		container = container.parentElement;
+	if (!container) return false;
+	const parent = getComputedStyle(container);
 	if (
 		parent.display.includes('flex') &&
 		parent.flexDirection.startsWith('column')
 	) {
-		return style.flexGrow !== '0' || style.flexBasis !== 'auto';
+		// Flex growth alone does not supply a definite main size when the
+		// containing column is itself sized by its contents.
+		return (
+			style.flexBasis.endsWith('px') || hasDefiniteFlexHeight(container, parent)
+		);
 	}
 
 	const alignment =
@@ -87,7 +94,7 @@ const collapsesTopMargin = (
 	style: CSSStyleDeclaration,
 	pseudo: CSSStyleDeclaration,
 ) =>
-	pseudo.display === 'block' &&
+	['block', 'flow-root', 'flex', 'grid'].includes(pseudo.display) &&
 	style.display === 'block' &&
 	style.position !== 'absolute' &&
 	style.position !== 'fixed' &&
@@ -277,6 +284,17 @@ export const drawGeneratedBoxes = async ({
 		columnFill: style.columnFill,
 		columnRule: style.columnRule,
 		overflow: style.overflow,
+		// An SVG image can paint scrollbar tracks even when the source
+		// uses overlay scrollbars or has explicitly hidden them.
+		scrollbarWidth:
+			/auto|scroll/.test(style.overflow) &&
+			element.offsetWidth - element.clientWidth ===
+				parseFloat(style.borderLeftWidth) +
+					parseFloat(style.borderRightWidth) &&
+			element.offsetHeight - element.clientHeight ===
+				parseFloat(style.borderTopWidth) + parseFloat(style.borderBottomWidth)
+				? 'none'
+				: style.scrollbarWidth,
 		contain: style.contain,
 		transformStyle: preserves3d(element, style) ? 'preserve-3d' : 'flat',
 		perspective: style.perspective,
@@ -625,6 +643,21 @@ export const drawGeneratedBoxes = async ({
 					child.style.transform = projection.multiply(local).toString();
 				}
 			}
+		}
+	}
+
+	// The replica starts at scroll offset zero. Move the contents before
+	// the host clips them and keep percentage translations box-relative.
+	const {scrollLeft, scrollTop} = element;
+	if (scrollLeft || scrollTop) {
+		for (const child of Array.from(
+			host.children as HTMLCollectionOf<HTMLElement>,
+		)) {
+			const [x = '0px', y = '0px', z] =
+				child.style.translate === 'none'
+					? []
+					: splitAtTopLevel(child.style.translate, ' ');
+			child.style.translate = `calc(${x} - ${scrollLeft}px) calc(${y} - ${scrollTop}px)${z ? ' ' + z : ''}`;
 		}
 	}
 
