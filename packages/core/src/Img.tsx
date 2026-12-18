@@ -219,14 +219,14 @@ const handleImageError = (
 };
 
 // Keep the loading cleanup outside the render scope too: it can outlive many
-// handler replacements while the source and onImageFrame stay unchanged.
+// handler replacements while the source stays unchanged.
 const loadImage = ({
 	imageRef,
 	errors,
 	actualSrc,
 	delayRenderRetries,
 	delayRenderTimeoutInMilliseconds,
-	onImageFrame,
+	onImageFrameRef,
 	delayRender,
 	continueRender,
 	setIsLoading,
@@ -236,7 +236,7 @@ const loadImage = ({
 	actualSrc: string;
 	delayRenderRetries: number | null;
 	delayRenderTimeoutInMilliseconds: number | null;
-	onImageFrame: NonNullable<ImgProps['onImageFrame']> | null;
+	onImageFrameRef: React.RefObject<ImgProps['onImageFrame']>;
 	delayRender: ReturnType<typeof useDelayRender>['delayRender'];
 	continueRender: ReturnType<typeof useDelayRender>['continueRender'];
 	setIsLoading: React.Dispatch<React.SetStateAction<boolean>>;
@@ -283,7 +283,7 @@ const loadImage = ({
 		}
 
 		if (current) {
-			onImageFrame?.(current);
+			onImageFrameRef.current?.(current);
 		}
 
 		setIsLoading(false);
@@ -338,6 +338,9 @@ const ImgContent: React.FC<ImgContentProps> = ({
 }) => {
 	const imageRef = useRef<HTMLImageElement>(null);
 	const errors = useRef<Record<string, number>>({});
+	const onImageFrameRef = useRef(onImageFrame);
+	onImageFrameRef.current = onImageFrame;
+	const hasOnImageFrame = Boolean(onImageFrame);
 	const {delayPlayback} = useBufferState();
 	const sequenceContext = useContext(SequenceContext);
 	const htmlInCanvasContext = useContext(HtmlInCanvasAncestorContext);
@@ -410,7 +413,7 @@ const ImgContent: React.FC<ImgContentProps> = ({
 				delayRenderRetries: delayRenderRetries ?? null,
 				delayRenderTimeoutInMilliseconds:
 					delayRenderTimeoutInMilliseconds ?? null,
-				onImageFrame: onImageFrame ?? null,
+				onImageFrameRef,
 				delayRender,
 				continueRender,
 				setIsLoading,
@@ -420,7 +423,7 @@ const ImgContent: React.FC<ImgContentProps> = ({
 				crossOriginValue,
 				delayRenderRetries,
 				delayRenderTimeoutInMilliseconds,
-				onImageFrame,
+				hasOnImageFrame,
 				continueRender,
 				delayRender,
 			],
