@@ -6,6 +6,7 @@ import {
 	type RefObject,
 	useContext,
 	useEffect,
+	useLayoutEffect,
 	useMemo,
 	useRef,
 	useState,
@@ -32,7 +33,10 @@ import {
 	subscribeToSequencePropsRefresh,
 } from './sequence-props-subscription-store';
 import {shouldSubscribeToSourceFile} from './should-subscribe-to-source-file';
-import {compiledSourceFrame} from './TimelineStack/get-stack';
+import {
+	compiledSourceFrame,
+	getSequenceLocationStack,
+} from './TimelineStack/get-stack';
 
 export const useSequencePropsSubscription = ({
 	originalLocation,
@@ -168,6 +172,35 @@ export const useSequencePropsSubscription = ({
 		},
 		[],
 	);
+
+	// The watcher follows the AST node. Move its lookup before siblings
+	// subscribe at the old location, even if the new stack is still resolving.
+	useLayoutEffect(() => {
+		const {current} = subscription;
+		if (!refresh.preserveSource || !current || current.identity !== identity) {
+			return;
+		}
+
+		const liveStack = getSequenceLocationStack(getStackRef.current());
+		if (
+			!validatedLocation ||
+			!stack ||
+			!liveStack ||
+			(liveStack !== stack &&
+				!liveStack.startsWith(stack + compiledSourceFrame))
+		) {
+			current.handle.updateLocation(null);
+			return;
+		}
+
+		current.handle.updateLocation({
+			fileName: validatedLocation.source,
+			line: validatedLocation.line,
+			column: validatedLocation.column,
+			stack: liveStack,
+			effectKeys,
+		});
+	}, [refresh, identity, getStackRef, stack, validatedLocation, effectKeys]);
 
 	useEffect(() => {
 		const sourceKey = JSON.stringify([
