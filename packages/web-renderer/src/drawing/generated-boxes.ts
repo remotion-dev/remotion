@@ -1,3 +1,4 @@
+import {splitAtTopLevel} from './background-image-rect';
 import {preserves3d} from './isolation';
 import {makeDOMMatrix} from './make-dom-matrix';
 import {establishesFixedContainingBlock} from './overflow-clip';
@@ -24,7 +25,7 @@ const planeDepth = (box: HTMLElement) => {
 		matrix.m33 !== 1
 	)
 		return null;
-	const z = translate.split(/\s+/)[2];
+	const z = splitAtTopLevel(translate, ' ')[2];
 	return matrix.m43 + (z ? parseFloat(z) : 0);
 };
 
@@ -290,7 +291,16 @@ export const drawGeneratedBoxes = ({
 		);
 		const a = planeDepth(before);
 		const b = planeDepth(after);
-		if (a !== null && b !== null && a !== b) {
+		// At a fixed screen position the inverse matrix maps a unit of screen
+		// depth to m33 units of local depth. A back-facing host reverses the order.
+		const depthAxis = hostMatrix.inverse().m33;
+		if (
+			a !== null &&
+			b !== null &&
+			a !== b &&
+			Number.isFinite(depthAxis) &&
+			depthAxis !== 0
+		) {
 			for (const box of [before, after]) {
 				if (box.style.position === 'static') {
 					box.style.inset = 'auto';
@@ -298,8 +308,9 @@ export const drawGeneratedBoxes = ({
 				}
 			}
 
-			before.style.zIndex = a > b ? '1' : '0';
-			after.style.zIndex = b > a ? '1' : '0';
+			const beforeInFront = (a - b) * depthAxis > 0;
+			before.style.zIndex = beforeInFront ? '1' : '0';
+			after.style.zIndex = beforeInFront ? '0' : '1';
 		}
 	}
 
@@ -323,7 +334,15 @@ export const drawGeneratedBoxes = ({
 			for (const child of Array.from(
 				host.children as HTMLCollectionOf<HTMLElement>,
 			)) {
-				const {transform} = child.style;
+				const {transform, translate} = child.style;
+				// Translate precedes rotate, scale and transform. Keep percentage
+				// offsets relative to the original transform-box.
+				const [x, y, z] = splitAtTopLevel(translate, ' ');
+				if (z) {
+					const depth = parseFloat(z);
+					child.style.translate = `calc(${x} + ${shear.m31 * depth}px) calc(${y} + ${shear.m32 * depth}px) ${z}`;
+				}
+
 				if (transform.startsWith('matrix3d('))
 					child.style.transform = shear
 						.multiply(makeDOMMatrix(transform))

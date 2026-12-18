@@ -1,6 +1,34 @@
 import {AbsoluteFill, useCurrentFrame} from 'remotion';
 const Component = () => {
 	const frame = useCurrentFrame();
+	if (frame >= 49) {
+		return (
+			<AbsoluteFill style={{backgroundColor: 'white', padding: 20}}>
+				<style>{`
+.depth-host {width:200px;height:200px;position:relative;transform-style:preserve-3d;transform:rotateY(180deg)}
+.depth-host::before,.depth-host::after {content:"";position:absolute;inset:80px;width:40px;height:40px;background:blue;transform:translateZ(20px)}
+.depth-host::after {background:red;transform:translateZ(0)}
+.depth-host-50 {transform:rotateX(180deg)}
+.depth-host-51 {transform:rotateY(60deg)}
+.depth-host-52 {transform:rotateX(30deg)}
+.depth-host-53 {transform:rotateY(60deg)}
+:is(.depth-host-51,.depth-host-52,.depth-host-53)::after {content:none}
+:is(.depth-host-51,.depth-host-52)::before {transform:none;translate:0 0 20px}
+.depth-host-53::before {transform:translateZ(10px);translate:0 0 10px}
+.depth-host-55 {transform:matrix3d(1,0,0,0,0,1,0,0,1,0,1,0,0,0,0,1)}
+.depth-host-55::before {transform:none;translate:50% 0 20px}
+.depth-host-56 {transform:rotateY(60deg)}
+.depth-host-56::before {transform:none;translate:25% 0 20px}
+.depth-host-56::after {content:none}
+.depth-parent-54 {transform-style:preserve-3d;transform:rotateY(180deg);width:200px}
+`}</style>
+				<div className={`depth-parent-${frame}`}>
+					<div className={`depth-host depth-host-${frame}`} />
+				</div>
+			</AbsoluteFill>
+		);
+	}
+
 	if (frame >= 41) {
 		return (
 			<AbsoluteFill style={{backgroundColor: 'white', padding: 20}}>
@@ -237,5 +265,5 @@ export const generatedBoxes = {
 	width: 360,
 	height: 240,
 	fps: 30,
-	durationInFrames: 49,
+	durationInFrames: 57,
 } as const;

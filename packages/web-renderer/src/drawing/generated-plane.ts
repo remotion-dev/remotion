@@ -1,3 +1,7 @@
+import {
+	resolveLengthPercentage,
+	splitAtTopLevel,
+} from './background-image-rect';
 import {hasGeneratedBoxes} from './generated-boxes';
 import {makeDOMMatrix} from './make-dom-matrix';
 import {isPlainBox} from './opacity';
@@ -50,10 +54,9 @@ export const generatedPlane = (
 			box.padding !== '0px' ||
 			box.rotate !== 'none' ||
 			box.scale !== 'none' ||
-			box.translate !== 'none' ||
 			box.backfaceVisibility !== 'visible' ||
 			!box.backgroundColor.startsWith('rgb(') ||
-			box.transform === 'none'
+			(box.transform === 'none' && box.translate === 'none')
 		)
 			return null;
 		const sizes = [box.left, box.top, box.width, box.height];
@@ -66,8 +69,26 @@ export const generatedPlane = (
 			y + height > bounds.height
 		)
 			return null;
-		const local = makeDOMMatrix(box.transform);
-		if (!local.m43 || !local.translate(0, 0, -local.m43).isIdentity)
+		const local =
+			box.transform === 'none' ? new DOMMatrix() : makeDOMMatrix(box.transform);
+		if (box.translate !== 'none') {
+			const [tx, ty, tz] = splitAtTopLevel(box.translate, ' ');
+			// With zero border and padding the two transform boxes coincide.
+			local.preMultiplySelf(
+				new DOMMatrix().translate(
+					resolveLengthPercentage({value: tx, percentageBasis: width}),
+					ty
+						? resolveLengthPercentage({value: ty, percentageBasis: height})
+						: 0,
+					tz ? parseFloat(tz) : 0,
+				),
+			);
+		}
+
+		if (
+			!local.m43 ||
+			!local.translate(-local.m41, -local.m42, -local.m43).isIdentity
+		)
 			return null;
 		return {
 			matrix: matrix.multiply(local),
