@@ -112,6 +112,7 @@ const drawSoftwareGroup = (
 // a texture through WebGL instead quantizes coverage to its MSAA samples.
 export const drawPerspectiveFill = async ({
 	panels,
+	opacity,
 	in3DGroup,
 	projectedFill,
 	context,
@@ -122,6 +123,7 @@ export const drawPerspectiveFill = async ({
 	color,
 }: {
 	in3DGroup: boolean;
+	opacity: number;
 	panels: ProjectedPanel[] | null;
 	projectedFill: InternalState['projectedFill'];
 	context: OffscreenCanvasRenderingContext2D;
@@ -236,6 +238,7 @@ export const drawPerspectiveFill = async ({
 			matrix: transform,
 			dimensions: bounds,
 			sampleThinStrip,
+			opacity,
 			color,
 		};
 		if (panels) {
@@ -348,6 +351,7 @@ export const drawProjectedGroup = async ({
 		if (
 			!(await drawPerspectiveFill({
 				...face,
+				opacity: 1,
 				context,
 				parentRect,
 				scale,

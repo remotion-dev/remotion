@@ -122,14 +122,21 @@ export const getProjectedFill = (
 	transforms: ReturnType<typeof calculateTransforms>,
 ) => {
 	const {computedStyle, precompositing, totalMatrix, opacity} = transforms;
+	// An isolated, solid orthographic face can apply its opacity in the
+	// projected fill itself. Keep perspective and grouped content on their
+	// existing compositing path.
+	const translucent =
+		opacity < 1 &&
+		totalMatrix.m14 === 0 &&
+		totalMatrix.m24 === 0 &&
+		totalMatrix.m44 === 1;
 	if (
 		!precompositing.needs3DTransformViaWebGL ||
 		precompositing.needsMaskImage ||
 		precompositing.needsFilterPrecompositing ||
 		precompositing.needsBlendMode ||
-		precompositing.needsIsolation ||
 		precompositing.needsSvgClip ||
-		opacity !== 1 ||
+		((precompositing.needsIsolation || opacity !== 1) && !translucent) ||
 		computedStyle.filter !== 'none' ||
 		!isSingleBackgroundFill(element, computedStyle) ||
 		!computedStyle.backgroundColor.startsWith('rgb(')
@@ -522,13 +529,14 @@ export const processNode = async ({
 		}
 
 		const fill =
-			!hidden && !needsGroup && context.filter === 'none'
+			!hidden && (!needsGroup || opacity < 1) && context.filter === 'none'
 				? getProjectedFill(element, transforms)
 				: null;
 		if (
 			fill &&
 			(await drawPerspectiveFill({
 				panels: null,
+				opacity,
 				in3DGroup: fill.in3DGroup,
 				projectedFill: internalState.projectedFill,
 				context,

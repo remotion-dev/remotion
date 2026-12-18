@@ -15,7 +15,8 @@ struct Vertex {
   @location(0) edges: vec4f,
   // Each vertex carries the same RGB and sampling mode. Flat interpolation
   // changes multisampled corner coverage on Metal.
-  @location(1) @interpolate(linear) paint: vec4f
+  @location(1) @interpolate(linear) paint: vec4f,
+  @location(2) @interpolate(linear) alpha: f32
 }
 
 @vertex fn project(@builtin(vertex_index) id: u32, @builtin(instance_index) index: u32) -> Vertex {
@@ -56,7 +57,7 @@ struct Vertex {
     edges -= point.z;
   }
   let clip = xy * panel.sizeAndScale.zw + vec2f(-point.z, point.z);
-  return Vertex(vec4f(clip, 0., point.z), edges, vec4f(panel.color.rgb, panel.origin.w));
+  return Vertex(vec4f(clip, 0., point.z), edges, vec4f(panel.color.rgb, panel.origin.w), panel.color.a);
 }
 
 // Snap projected corners to the rasterizer's subpixel grid.
@@ -81,7 +82,7 @@ fn inside(a: vec2f, b: vec2f, c: vec2f, d: vec2f, p: vec2f) -> f32 {
 }
 
 @fragment fn shade(vertex: Vertex) -> @location(0) vec4f {
-  let color = vec4f(vertex.paint.rgb, 1.);
+  let color = vec4f(vertex.paint.rgb, 1.) * vertex.alpha;
   // For a multisampled target, let the rasterizer cover the actual
   // samples. Premixing adjacent strips would blend their shared area twice.
   if (vertex.paint.w > 1.5) { return color; }
@@ -110,6 +111,7 @@ fn inside(a: vec2f, b: vec2f, c: vec2f, d: vec2f, p: vec2f) -> f32 {
 export type ProjectedPanel = {
 	matrix: DOMMatrix;
 	dimensions: DOMRect;
+	opacity: number;
 	sampleThinStrip: boolean;
 	color: string;
 };
@@ -393,7 +395,7 @@ const createRenderer = async (signal: AbortSignal, multi: boolean) => {
 			const values = new Float32Array(panels.length * panelFloats);
 			for (const [
 				index,
-				{matrix: m, dimensions: bounds, sampleThinStrip, rgb},
+				{matrix: m, dimensions: bounds, sampleThinStrip, rgb, opacity},
 			] of ordered.entries()) {
 				values.set(
 					[
@@ -414,7 +416,9 @@ const createRenderer = async (signal: AbortSignal, multi: boolean) => {
 						2 / w,
 						-2 / h,
 						...rgb,
-						1,
+						// Chromium truncates a solid quad's opacity to a byte
+						// before applying fractional coverage at the edges.
+						Math.floor(opacity * 255) / 255,
 					],
 					index * panelFloats,
 				);

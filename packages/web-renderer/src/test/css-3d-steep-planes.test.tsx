@@ -6,6 +6,7 @@ import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
 import {
 	clippedWalls,
+	fadingCrossings,
 	orthographicFaces,
 	parallelFloors,
 } from './fixtures/preserve-3d';
@@ -565,6 +566,7 @@ const steepPlaneAtOrigin = {
 // Each scene gets its own timeout and failure report on software CI runners.
 const groups = [nestedTilt, movingParent, ...clippedCards];
 const acceleratedGroups = [
+	fadingCrossings,
 	orthographicFaces,
 	...clippedWalls,
 	...parallelFloors,

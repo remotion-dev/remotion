@@ -620,6 +620,27 @@ const faceTransforms = [5, 30, 60].flatMap((angle) => [
 	`rotate3d(1, -2, 0, ${angle}deg)`,
 ]);
 
+export const fadingCrossings = {
+	...grid(
+		Object.fromEntries(
+			[0.1, 0.25, 0.49, 0.5, 0.51, 0.7, 0.9, 1].flatMap((opacity) =>
+				['X', 'Y'].map((axis) => {
+					const transform = `rotate${axis}(${Math.atan(1 / 50)}rad)`;
+					return [
+						`${axis}-${opacity}`,
+						<div key={axis} style={preserve3d}>
+							<div style={box('red', {transform, opacity})} />
+							<div style={box('blue', {transform: 'translateZ(0)'})} />
+						</div>,
+					];
+				}),
+			),
+		),
+		4,
+	),
+	id: 'fading-crossings',
+} as const;
+
 export const orthographicFaces = {
 	...grid(
 		Object.fromEntries(
