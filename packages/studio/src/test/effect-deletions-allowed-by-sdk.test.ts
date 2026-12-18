@@ -10,18 +10,20 @@ import {
 } from '@remotion/codemods';
 import {
 	getEditorSequenceReorderInsertionIndex,
+	getEffectAddition,
 	getEffectCatalog,
 	getTimelineEffectDeletion,
 	getTimelineEffectReorderSelection,
 	type EditorSelectionItem,
 } from '@remotion/sdk';
-import type {SequencePropsSubscriptionKey} from 'remotion';
+import type {SequencePropsSubscriptionKey, TSequence} from 'remotion';
 
 const fileCount = 1500;
 const filePath = '/Layers.tsx';
 
 // A JSX spread after `effects` is left out: getNodeProps() reports its effects
 // as editable, but the codemods refuse to change them.
+// https://github.com/remotion-dev/remotion/issues/14355 covers it.
 const effectSources = [
 	'brightness({amount: 0.5})',
 	'invert()',
@@ -318,6 +320,198 @@ test('deleteEffects() and reorderEffects() accept every deletion and reorder tha
 		'reorder: an effect that cannot be moved',
 		'reorder: 1 effects moved',
 		'reorder: 2 effects moved',
+	];
+	for (const name of expected) {
+		expect(occurrences.get(name) ?? 0, name).toBeGreaterThan(0);
+	}
+}, 30_000);
+
+const makeSequence = (random: Random): TSequence => {
+	const base = {
+		sequencePlaybackRate: 1,
+		playbackRateCurve: null,
+		from: 0,
+		trimBefore: null,
+		duration: 30,
+		id: 'layer',
+		displayName: 'Layer',
+		documentationLink: null,
+		parent: null,
+		showInTimeline: true,
+		timelineOrder: 0,
+		loopDisplay: undefined,
+		getStack: () => null,
+		marker: random.pick([
+			null,
+			null,
+			null,
+			{color: 'red', durationInFrames: 1, children: 'Intro'},
+		]),
+		timelineTrack: random.pick([
+			undefined,
+			undefined,
+			{id: 'track', name: 'Track', role: 'clip' as const, seriesOffset: null},
+			{
+				id: 'track',
+				name: 'Track',
+				role: 'transition' as const,
+				seriesOffset: null,
+			},
+		]),
+		refForOutline: null,
+		isInsideSeries: false,
+		premountDisplay: null,
+		postmountDisplay: null,
+		controls: null,
+		effects: [],
+		effectRuntimeValues: null,
+		frozenFrame: null,
+	};
+	const media = {
+		src: 'media.mp4',
+		muted: false,
+		startMediaFrom: 0,
+		mediaFrameAtSequenceZero: null,
+		playbackRate: 1,
+		frozenMediaFrame: null,
+		loopVolumeCurveBehavior: 'repeat' as const,
+	};
+	return random.pick<TSequence>([
+		{...base, type: 'sequence'},
+		{...base, type: 'sequence'},
+		{...base, type: 'video', ...media},
+		{...base, type: 'image', src: 'image.png', animated: null},
+		{...base, type: 'audio', ...media},
+	]);
+};
+
+// Left out, because addEffect() refuses them although getEffectAddition()
+// allows them: a JSX spread after `effects`
+// (https://github.com/remotion-dev/remotion/issues/14355 covers it) and
+// `effects` that are not an inline array, such as `effects={shared}`
+// (https://github.com/remotion-dev/remotion/issues/14356 covers it).
+const printAdditionFile = (random: Random) => {
+	const layers = Array.from({length: random.int(1, 3)}, () => {
+		const tag = random.pick(['Solid', 'Custom', 'Sequence']);
+		const effectsAttribute = random.pick([true, true, false])
+			? `effects={[${Array.from({length: random.int(0, 3)}, () =>
+					random.pick(effectSources),
+				).join(', ')}]}`
+			: '';
+		const spread = random.pick(['', 'before']);
+		return `<${tag} ${[
+			spread === 'before' ? '{...rest}' : '',
+			effectsAttribute,
+			spread === 'after' ? '{...rest}' : '',
+		]
+			.filter(Boolean)
+			.join(' ')} />`;
+	});
+	return `import {Sequence, Solid, useVideoConfig} from 'remotion';
+import {brightness} from '@remotion/effects/brightness';
+import {blur} from '@remotion/effects/blur';
+import {invert} from '@remotion/effects/invert';
+import {Custom, glow, myEffect} from './Custom';
+
+const shared = [brightness({amount: 0.5})];
+
+export const Layers: React.FC<{flag: boolean}> = ({flag, ...rest}) => {
+	const {width} = useVideoConfig();
+	return (
+		<Sequence>
+			${layers.join('\n\t\t\t')}
+		</Sequence>
+	);
+};
+`;
+};
+
+test('addEffect() accepts every addition that getEffectAddition() allows', () => {
+	const random = createRandom(11);
+	const catalog = getEffectCatalog();
+	const occurrences = new Map<string, number>();
+	const count = (name: string) =>
+		occurrences.set(name, (occurrences.get(name) ?? 0) + 1);
+
+	for (let index = 0; index < 1000; index++) {
+		const project = {
+			rootDir: '/',
+			files: {[filePath]: printAdditionFile(random)},
+		};
+		const context = project.files[filePath];
+		// The first node is the <Sequence> around the layers.
+		const node = random.pick(getNodes({project, filePath}).slice(1));
+		const supportsEffects = random.pick([true, true, false]);
+		const nodePathInfo = random.pick([
+			null,
+			{
+				...makeEffectItem(toKey(node.nodePath), 0).nodePathInfo,
+				auxiliaryKeys: [],
+				supportsEffects,
+			},
+			{
+				...makeEffectItem(toKey(node.nodePath), 0).nodePathInfo,
+				auxiliaryKeys: [],
+				supportsEffects,
+			},
+		]);
+		const addition = getEffectAddition({
+			sequence: makeSequence(random),
+			nodePathInfo,
+		});
+		if (!addition.canAdd || nodePathInfo === null) {
+			count(`not added: ${addition.canAdd ? 'no node' : addition.reason}`);
+			continue;
+		}
+
+		const item = random.pick(catalog);
+		const before = describeEffects(project, toKey(node.nodePath));
+		const result = addEffect({
+			project,
+			node,
+			importName: item.effect.name,
+			importPath: item.effect.importPath,
+			props: item.effect.config,
+			// Studio measures the element before it wraps it.
+			wrapInHtmlInCanvas: supportsEffects
+				? null
+				: {
+						measuredSize: {
+							width: 100,
+							height: 100,
+							display: 'block',
+							verticalAlign: null,
+						},
+						from: 0,
+						durationInFrames: 30,
+						trimBefore: 0,
+					},
+		});
+		const added = `${item.effect.name}(${Object.keys(item.effect.config).join()})`;
+		expect(
+			describeEffects(
+				applyCodemodChanges(project, result.changes),
+				toKey(result.insertedEffect.nodePath),
+			),
+			context,
+		).toEqual(supportsEffects ? [...before, added] : [added]);
+		count(
+			`added ${supportsEffects ? 'to the layer' : 'with a wrapper'}${
+				before.length > 0 ? ' next to effects' : ''
+			}`,
+		);
+		if (/\{\.\.\.rest\}/.test(context)) count('added next to a JSX spread');
+	}
+
+	const expected = [
+		'not added: not-linked-to-source',
+		'not added: audio',
+		'not added: marker',
+		'not added: transition',
+		'added to the layer',
+		'added to the layer next to effects',
+		'added with a wrapper',
+		'added next to a JSX spread',
 	];
 	for (const name of expected) {
 		expect(occurrences.get(name) ?? 0, name).toBeGreaterThan(0);
