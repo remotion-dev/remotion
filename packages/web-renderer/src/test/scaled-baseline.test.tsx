@@ -64,3 +64,57 @@ for (const scale of [1, 1.25, 1.5, 2, 2.5, 3, 4]) {
 		});
 	}
 }
+
+test('a fractionally scrolled caption aligns its gradient mask with its foreground', async (t) => {
+	if (t.task.file.projectName !== 'chromium') {
+		t.skip();
+		return;
+	}
+
+	const render = async (mask: boolean) =>
+		(
+			await renderStillOnWeb({
+				composition: {
+					...composition,
+					width: 160,
+					height: 60,
+					component: () => (
+						<div
+							ref={(node) => {
+								// Model a half-pixel scroll on displays that round scrollTop.
+								if (node)
+									Object.defineProperty(node, 'scrollTop', {
+										value: 0.5,
+										configurable: true,
+									});
+							}}
+							style={{
+								position: 'absolute',
+								top: 0.25,
+								width: 140,
+								height: 40,
+								overflow: 'hidden',
+								transform: 'translateY(0.25px)',
+								font: 'bold 16px/25px Arial',
+								backgroundImage: mask ? 'linear-gradient(red,red)' : 'none',
+								backgroundClip: mask ? 'text' : 'border-box',
+								color: mask ? 'transparent' : 'red',
+							}}
+						>
+							<span style={{position: 'relative', top: -0.5}}>HELLO</span>
+						</div>
+					),
+				},
+				frame: 0,
+				scale: 2,
+				licenseKey: 'free-license',
+				inputProps: {},
+				allowHtmlInCanvas: false,
+			})
+		).blob({format: 'png'});
+	const foreground = await render(false);
+	const maskImage = await render(true);
+	expect(
+		(await compareNativePixels(foreground, maskImage)).mismatchedPixels,
+	).toBe(0);
+});

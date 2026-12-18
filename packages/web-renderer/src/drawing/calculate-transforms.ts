@@ -516,20 +516,22 @@ export const getIndividualTranslateZ = (translate: string) => {
 
 // Scroll displacement is already in the measured bounds. Snapping it as
 // layout would make a continuously scrolled plane jump between CSS pixels.
+export const hasOwnFractionalScroll = (node: Element) => {
+	const {scrollLeft, scrollTop} = node;
+	if (!scrollLeft && !scrollTop) return false;
+
+	// Scroll offsets are reported in unzoomed CSS pixels. Chromium
+	// stores the displacement in layout coordinates as a float.
+	const zoom = node.currentCSSZoom ?? 1;
+	return (
+		!Number.isInteger(Math.fround(scrollLeft * zoom)) ||
+		!Number.isInteger(Math.fround(scrollTop * zoom))
+	);
+};
+
 const hasFractionalScroll = (element: Element, root: Element) => {
 	for (let node = element.parentElement; node; node = node.parentElement) {
-		const {scrollLeft, scrollTop} = node;
-		if (scrollLeft || scrollTop) {
-			// Scroll offsets are reported in unzoomed CSS pixels. Chromium
-			// stores the displacement in layout coordinates as a float.
-			const zoom = node.currentCSSZoom ?? 1;
-			if (
-				!Number.isInteger(Math.fround(scrollLeft * zoom)) ||
-				!Number.isInteger(Math.fround(scrollTop * zoom))
-			)
-				return true;
-		}
-
+		if (hasOwnFractionalScroll(node)) return true;
 		if (node === root) break;
 	}
 
@@ -967,10 +969,10 @@ export const calculateTransforms = ({
 	// fractional, and snap only the layout origins of rotated or scaled layers.
 	// Upscaling and pure translations preserve the CSS baseline inside
 	// a filter. Transformed groups may have their own local origin.
-	const canSnapText = (upscaled = textMeasurement?.upscaled) =>
+	const canSnapText = (upscaled: boolean | null) =>
 		!textMeasurement?.disableTextSnap &&
 		(!hasFilter ||
-			(upscaled === true && !hasCssTransform) ||
+			((upscaled ?? textMeasurement?.upscaled) === true && !hasCssTransform) ||
 			(hasCssTransform &&
 				transforms.every((t) => getTranslation(t.matrices) !== null))) &&
 		(!hasMotionPath || translatedTextPath) &&
@@ -985,7 +987,7 @@ export const calculateTransforms = ({
 		textMeasurement?.upscaled &&
 		(!hasCssTransform ||
 			transforms.every((t) => getTranslation(t.matrices) !== null)) &&
-		canSnapText()
+		canSnapText(null)
 	) {
 		textMeasurement.layerTop = 0;
 	}
@@ -994,7 +996,7 @@ export const calculateTransforms = ({
 		textMeasurement &&
 		transforms.length > 1 &&
 		transforms[0].matrices.every((m) => m.isIdentity) &&
-		canSnapText()
+		canSnapText(null)
 			? textMeasurement
 			: null;
 	const {matrix: totalMatrix} = composeTransforms(
@@ -1054,7 +1056,7 @@ export const calculateTransforms = ({
 		// Wrapped text is painted as block content without a measurement span.
 		// Resolve its layer origin only when the SVG text path is actually used.
 		getTextMatrix: () =>
-			hasCssTransform && canSnapText()
+			hasCssTransform && canSnapText(null)
 				? composeTransforms(transforms, true, {
 						layerTop: null,
 						upscaled: null,
