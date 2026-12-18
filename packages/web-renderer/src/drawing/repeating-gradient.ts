@@ -32,11 +32,12 @@ export const getGradientImage = async ({
 		element instanceof SVGSVGElement
 			? svgStylesBeforeFilter.get(element)
 			: undefined;
-	const {color, backgroundImage} = original ?? style;
+	const geometry = original ?? style;
+	const {color, backgroundImage} = geometry;
 	if (
 		!hasLocalLayers(backgroundImage) ||
-		style.backgroundClip.includes('text') ||
-		style.backgroundAttachment
+		geometry.backgroundClip.includes('text') ||
+		geometry.backgroundAttachment
 			.split(',')
 			.some((value) => value.trim() !== 'scroll')
 	)
@@ -57,21 +58,21 @@ export const getGradientImage = async ({
 		boxSizing: 'border-box',
 		borderStyle: 'solid',
 		borderColor: 'transparent',
-		borderWidth: style.borderWidth,
+		borderWidth: geometry.borderWidth,
 		// A single radial gradient is still clipped by the caller.
 		borderRadius: needsGradientImage(backgroundImage)
-			? style.borderRadius
+			? geometry.borderRadius
 			: '0px',
-		padding: style.padding,
+		padding: geometry.padding,
 		color,
 		backgroundImage,
 		backgroundColor: original?.backgroundColor ?? backgroundColor,
-		backgroundClip: style.backgroundClip,
-		backgroundOrigin: style.backgroundOrigin,
-		backgroundPosition: style.backgroundPosition,
-		backgroundSize: style.backgroundSize,
-		backgroundRepeat: style.backgroundRepeat,
-		backgroundBlendMode: style.backgroundBlendMode,
+		backgroundClip: geometry.backgroundClip,
+		backgroundOrigin: geometry.backgroundOrigin,
+		backgroundPosition: geometry.backgroundPosition,
+		backgroundSize: geometry.backgroundSize,
+		backgroundRepeat: geometry.backgroundRepeat,
+		backgroundBlendMode: geometry.backgroundBlendMode,
 	};
 	const key = JSON.stringify([w, h, paint]);
 	const cached = images.get(element);

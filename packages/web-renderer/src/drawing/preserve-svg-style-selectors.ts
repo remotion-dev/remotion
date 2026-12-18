@@ -1,3 +1,4 @@
+import type {getEmbeddedFontStyleForSvg} from './embed-registered-fonts-in-svg';
 import {
 	rewriteSvgStyleHeaders,
 	hasExcludedSvgStyleAtRule,
@@ -9,6 +10,17 @@ export const svgStylesBeforeFilter = new WeakMap<
 	SVGSVGElement,
 	{
 		attribute: string | null;
+		embeddedFontStyle: ReturnType<typeof getEmbeddedFontStyleForSvg>;
+		backgroundClip: string;
+		backgroundOrigin: string;
+		backgroundPosition: string;
+		backgroundSize: string;
+		backgroundRepeat: string;
+		backgroundBlendMode: string;
+		backgroundAttachment: string;
+		padding: string;
+		borderWidth: string;
+		borderRadius: string;
 		fonts: Map<SVGTextContentElement, string[]>;
 		fill: string;
 		color: string;

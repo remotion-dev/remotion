@@ -1,3 +1,5 @@
+import {loadFont} from '@remotion/fonts';
+import {AbsoluteFill} from 'remotion';
 import {expect, test} from 'vitest';
 import {calculateTransforms} from '../drawing/calculate-transforms';
 import {getGradientImage} from '../drawing/repeating-gradient';
@@ -105,3 +107,61 @@ test('a temporary SVG filter cannot activate a caption font selector', async () 
 		0,
 	);
 });
+
+for (const property of ['font-family', 'background-position']) {
+	test(`a temporary SVG filter preserves ${property}`, async () => {
+		if (property === 'font-family') {
+			await loadFont({
+				family: 'Gradient Bangers',
+				url: new URL('../../../example/public/bangers.woff2', import.meta.url)
+					.href,
+			});
+		}
+
+		const render = async (control: boolean) =>
+			(
+				await renderStillOnWeb({
+					composition: {
+						...repeatingGradients,
+						component: () => (
+							<AbsoluteFill style={{backgroundColor: 'white'}}>
+								<style>
+									{
+										'.gradient-resource {filter:opacity(0.5); background-image:repeating-linear-gradient(90deg, red 0 20px, blue 20px 40px)}'
+									}
+								</style>
+								<svg className="gradient-resource" width={360} height={240}>
+									{!control && (
+										<style>
+											{property === 'font-family'
+												? 'svg[style] text {font-family:serif !important}'
+												: 'svg[style*="filter:"] {background-position:20px 0}'}
+										</style>
+									)}
+									{property === 'font-family' && (
+										<text
+											x={20}
+											y={120}
+											fontFamily="Gradient Bangers"
+											fontSize={52}
+										>
+											Caption
+										</text>
+									)}
+								</svg>
+							</AbsoluteFill>
+						),
+					},
+					frame: 0,
+					licenseKey: 'free-license',
+					inputProps: {},
+					allowHtmlInCanvas: false,
+				})
+			).blob({format: 'png'});
+		const reference = await render(true);
+		const actual = await render(false);
+		expect(
+			(await compareNativePixels(reference, actual)).mismatchedPixels,
+		).toBe(0);
+	});
+}

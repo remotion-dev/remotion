@@ -3,6 +3,7 @@ import {
 	splitAtTopLevel,
 } from './background-image-rect';
 import {getSvgClipForPrecompositing} from './clip-path';
+import {getEmbeddedFontStyleForSvg} from './embed-registered-fonts-in-svg';
 import {MAX_SCALE_FACTOR} from './get-pretransform-rect';
 import {
 	canApplyCssTransforms,
@@ -719,15 +720,25 @@ export const calculateTransforms = ({
 			if (svg && authored) {
 				// The inline filter can also change inherited paint via attribute selectors.
 				// A gradient may already have resolved currentColor in its stops.
-				const {fill, color, backgroundImage, backgroundColor} =
-					getComputedStyle(svg);
+				const original = getComputedStyle(svg);
 				svgStylesBeforeFilter.set(svg, {
 					attribute: authored.attribute,
 					fonts: snapshotSvgTextFonts(svg),
-					backgroundImage,
-					backgroundColor,
-					fill,
-					color,
+					embeddedFontStyle: getEmbeddedFontStyleForSvg(svg, null, null),
+					backgroundClip: original.backgroundClip,
+					backgroundOrigin: original.backgroundOrigin,
+					backgroundPosition: original.backgroundPosition,
+					backgroundSize: original.backgroundSize,
+					backgroundRepeat: original.backgroundRepeat,
+					backgroundBlendMode: original.backgroundBlendMode,
+					backgroundAttachment: original.backgroundAttachment,
+					padding: original.padding,
+					borderWidth: original.borderWidth,
+					borderRadius: original.borderRadius,
+					backgroundImage: original.backgroundImage,
+					backgroundColor: original.backgroundColor,
+					fill: original.fill,
+					color: original.color,
 				});
 			}
 
