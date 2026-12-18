@@ -145,9 +145,10 @@ test('updateSequenceProps should insert Google Font source loading code', async 
 
 	expect(oldValueStrings[0]).toBe('');
 	expect(output).toContain(
-		"import {loadFont as loadRoboto} from '@remotion/google-fonts/Roboto';",
+		"import {loadFont as loadRobotoForRemotion} from '@remotion/google-fonts/Roboto';",
 	);
-	expect(output).toContain("loadRoboto('normal', {");
+	expect(output).toContain("loadRobotoForRemotion('normal', {");
+	expect(output).not.toContain('//');
 	expect(output).toContain("weights: ['400', '700', '800']");
 	expect(output).toContain("subsets: ['latin']");
 	expect(output).toContain("fontFamily: 'Roboto'");
@@ -192,9 +193,9 @@ export const Example: React.FC = () => {
 		"import * as Roboto from '@remotion/google-fonts/Roboto';",
 	);
 	expect(output).toContain(
-		"import {loadFont as loadRoboto} from '@remotion/google-fonts/Roboto';",
+		"import {loadFont as loadRobotoForRemotion} from '@remotion/google-fonts/Roboto';",
 	);
-	expect(output).toContain("loadRoboto('normal', {");
+	expect(output).toContain("loadRobotoForRemotion('normal', {");
 });
 
 test('updateSequenceProps should reuse existing Google Font import and call', async () => {
@@ -284,9 +285,11 @@ export const Example: React.FC = () => {
 		prettierConfigOverride: null,
 	});
 
-	expect(output.match(/loadFont\('/g)?.length).toBe(2);
+	expect(output.match(/(?:loadFont|loadRobotoForRemotion)\('/g)?.length).toBe(
+		2,
+	);
 	expect(output).toContain("loadFont('italic', {");
-	expect(output).toContain("loadFont('normal', {");
+	expect(output).toContain("loadRobotoForRemotion('normal', {");
 	expect(output).toContain("weights: ['400', '700', '800']");
 });
 
@@ -339,10 +342,10 @@ test('updateSequenceProps should keep node paths stable after inserting Google F
 	expect(second.oldValueStrings[0]).toBe("'Roboto'");
 	expect(second.output).toContain("fontFamily: 'Ubuntu'");
 	expect(second.output).toContain(
-		"import {loadFont as loadUbuntu} from '@remotion/google-fonts/Ubuntu';",
+		"import {loadFont as loadUbuntuForRemotion} from '@remotion/google-fonts/Ubuntu';",
 	);
 	expect(second.output).not.toContain('@remotion/google-fonts/Roboto');
-	expect(second.output).not.toContain('loadRoboto(');
+	expect(second.output).not.toContain('loadRobotoForRemotion(');
 });
 
 test('updateSequenceProps should clear a nested prop with an undefined default', async () => {
@@ -429,15 +432,15 @@ export const Example: React.FC = () => {
 	expect(output).toContain('loadRoboto(');
 	expect(output).toContain('style={titleStyle}');
 	expect(output).toContain('@remotion/google-fonts/Ubuntu');
-	expect(output).toContain('loadUbuntu(');
+	expect(output).toContain('loadUbuntuForRemotion(');
 });
 
 test('updateSequenceProps should keep Google Font loading code if the font is still used', async () => {
 	const input = `import React from 'react';
 import {AbsoluteFill} from 'remotion';
-import {loadFont as loadRoboto} from '@remotion/google-fonts/Roboto';
+import {loadFont as loadRobotoForRemotion} from '@remotion/google-fonts/Roboto';
 
-loadRoboto('normal', {
+loadRobotoForRemotion('normal', {
 	weights: ['400', '700', '800'],
 	subsets: ['latin'],
 });
@@ -475,16 +478,16 @@ export const Example: React.FC = () => {
 	});
 
 	expect(output).toContain('@remotion/google-fonts/Roboto');
-	expect(output).toContain('loadRoboto(');
+	expect(output).toContain('loadRobotoForRemotion(');
 	expect(output).toContain('@remotion/google-fonts/Ubuntu');
-	expect(output).toContain('loadUbuntu(');
+	expect(output).toContain('loadUbuntuForRemotion(');
 });
 
 test('updateSequenceProps should avoid Google Font import alias collisions', async () => {
 	const input = `import React from 'react';
 import {AbsoluteFill} from 'remotion';
 
-const loadRoboto = () => null;
+const loadRobotoForRemotion = () => null;
 
 export const Example: React.FC = () => {
 	return (
@@ -517,8 +520,8 @@ export const Example: React.FC = () => {
 	});
 
 	expect(output).toContain(
-		"import {loadFont as loadRoboto2} from '@remotion/google-fonts/Roboto';",
+		"import {loadFont as loadRobotoForRemotion2} from '@remotion/google-fonts/Roboto';",
 	);
-	expect(output).toContain("loadRoboto2('normal', {");
-	expect(output).toContain('const loadRoboto = () => null;');
+	expect(output).toContain("loadRobotoForRemotion2('normal', {");
+	expect(output).toContain('const loadRobotoForRemotion = () => null;');
 });

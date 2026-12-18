@@ -370,14 +370,11 @@ const collectTopLevelIdentifierNames = (ast: File): Set<string> => {
 	return names;
 };
 
-const toSafeIdentifier = (value: string) => {
-	const sanitized = value.replace(/[^a-zA-Z0-9_$]/g, '');
-	if (!sanitized) {
-		return 'loadGoogleFont';
-	}
+const getLoadFontBaseName = (importName: string) =>
+	`load${importName.replace(/[^a-zA-Z0-9_$]/g, '')}ForRemotion`;
 
-	return /^[a-zA-Z_$]/.test(sanitized) ? sanitized : `_${sanitized}`;
-};
+const isGeneratedLoadFontIdentifier = (name: string, importName: string) =>
+	name.replace(/\d+$/, '') === getLoadFontBaseName(importName);
 
 const getSafeLoadFontIdentifier = ({
 	font,
@@ -386,7 +383,7 @@ const getSafeLoadFontIdentifier = ({
 	font: GoogleFontSourceEdit;
 	usedNames: Set<string>;
 }) => {
-	const baseName = toSafeIdentifier(`load${font.importName}`);
+	const baseName = getLoadFontBaseName(font.importName);
 	if (!usedNames.has(baseName)) {
 		usedNames.add(baseName);
 		return baseName;
@@ -402,14 +399,15 @@ const getSafeLoadFontIdentifier = ({
 	return name;
 };
 
-const getImportedLoadFontIdentifier = ({
+const getImportedLoadFontIdentifiers = ({
 	ast,
 	font,
 }: {
 	ast: File;
 	font: GoogleFontSourceEdit;
-}): string | null => {
+}): string[] => {
 	const moduleName = `@remotion/google-fonts/${font.importName}`;
+	const names: string[] = [];
 	for (const statement of ast.program.body) {
 		if (
 			statement.type !== 'ImportDeclaration' ||
@@ -424,12 +422,12 @@ const getImportedLoadFontIdentifier = ({
 				specifier.imported.type === 'Identifier' &&
 				specifier.imported.name === 'loadFont'
 			) {
-				return specifier.local?.name ?? 'loadFont';
+				names.push(specifier.local.name);
 			}
 		}
 	}
 
-	return null;
+	return names;
 };
 
 const getInsertIndexAfterImportsOrDirectives = (ast: File) => {
@@ -461,7 +459,7 @@ const insertAfterImportsOrDirectives = (ast: File, statement: Statement) => {
 	);
 };
 
-const ensureLoadFontImport = ({
+const insertLoadFontImport = ({
 	ast,
 	font,
 	usedNames,
@@ -470,11 +468,6 @@ const ensureLoadFontImport = ({
 	font: GoogleFontSourceEdit;
 	usedNames: Set<string>;
 }) => {
-	const existing = getImportedLoadFontIdentifier({ast, font});
-	if (existing) {
-		return existing;
-	}
-
 	const moduleName = `@remotion/google-fonts/${font.importName}`;
 	const localName = getSafeLoadFontIdentifier({font, usedNames});
 	const specifier = b.importSpecifier(
@@ -559,7 +552,7 @@ const isMatchingLoadFontCall = ({
 }: {
 	statement: Statement;
 	localName: string;
-	font: GoogleFontSourceEdit;
+	font: GoogleFontSourceEdit | null;
 }) => {
 	if (
 		statement.type !== 'ExpressionStatement' ||
@@ -571,7 +564,7 @@ const isMatchingLoadFontCall = ({
 	}
 
 	const [style, options] = statement.expression.arguments;
-	if (style?.type !== 'StringLiteral' || style.value !== font.style) {
+	if (style?.type !== 'StringLiteral') {
 		return false;
 	}
 
@@ -582,9 +575,19 @@ const isMatchingLoadFontCall = ({
 	const weights = getStringArrayObjectProperty({node: options, key: 'weights'});
 	const subsets = getStringArrayObjectProperty({node: options, key: 'subsets'});
 
+	if (weights === null || subsets === null) {
+		return false;
+	}
+
+	if (font === null) {
+		return (
+			statement.expression.arguments.length === 2 &&
+			options.properties.length === 2
+		);
+	}
+
 	return (
-		weights !== null &&
-		subsets !== null &&
+		style.value === font.style &&
 		arraysEqual(weights, font.weights) &&
 		arraysEqual(subsets, font.subsets)
 	);
@@ -727,30 +730,6 @@ const hasNonImportIdentifierReference = ({
 	return hasReference;
 };
 
-const googleFontLoadingComment =
-	'Remotion Studio generated Google Font loading';
-
-const hasStudioGeneratedGoogleFontLoadingComment = (statement: Statement) => {
-	return (statement.leadingComments ?? []).some((comment) =>
-		comment.value.includes(googleFontLoadingComment),
-	);
-};
-
-const isTopLevelCallToIdentifier = ({
-	statement,
-	localName,
-}: {
-	statement: Statement;
-	localName: string;
-}) => {
-	return (
-		statement.type === 'ExpressionStatement' &&
-		statement.expression.type === 'CallExpression' &&
-		statement.expression.callee.type === 'Identifier' &&
-		statement.expression.callee.name === localName
-	);
-};
-
 const removeUnusedGoogleFontSourceEdits = (ast: File) => {
 	const usedFonts = collectUsedFontFamilyNames(ast);
 	const loadFontLocalNamesToRemove = new Set<string>();
@@ -776,9 +755,10 @@ const removeUnusedGoogleFontSourceEdits = (ast: File) => {
 			if (
 				specifier.type === 'ImportSpecifier' &&
 				specifier.imported.type === 'Identifier' &&
-				specifier.imported.name === 'loadFont'
+				specifier.imported.name === 'loadFont' &&
+				isGeneratedLoadFontIdentifier(specifier.local.name, importName)
 			) {
-				loadFontLocalNamesToRemove.add(specifier.local?.name ?? 'loadFont');
+				loadFontLocalNamesToRemove.add(specifier.local.name);
 			}
 		}
 	}
@@ -789,10 +769,7 @@ const removeUnusedGoogleFontSourceEdits = (ast: File) => {
 
 	ast.program.body = ast.program.body.filter((statement) => {
 		for (const localName of loadFontLocalNamesToRemove) {
-			if (
-				isTopLevelCallToIdentifier({statement, localName}) &&
-				hasStudioGeneratedGoogleFontLoadingComment(statement)
-			) {
+			if (isMatchingLoadFontCall({statement, localName, font: null})) {
 				return false;
 			}
 		}
@@ -801,19 +778,22 @@ const removeUnusedGoogleFontSourceEdits = (ast: File) => {
 	});
 
 	ast.program.body = ast.program.body.filter((statement) => {
-		if (statement.type !== 'ImportDeclaration') {
+		if (
+			statement.type !== 'ImportDeclaration' ||
+			statement.specifiers.length === 0
+		) {
 			return true;
 		}
 
-		statement.specifiers = (statement.specifiers ?? []).filter((specifier) => {
+		statement.specifiers = statement.specifiers.filter((specifier) => {
 			return !(
 				specifier.type === 'ImportSpecifier' &&
 				specifier.imported.type === 'Identifier' &&
 				specifier.imported.name === 'loadFont' &&
-				loadFontLocalNamesToRemove.has(specifier.local?.name ?? 'loadFont') &&
+				loadFontLocalNamesToRemove.has(specifier.local.name) &&
 				!hasNonImportIdentifierReference({
 					ast,
-					name: specifier.local?.name ?? 'loadFont',
+					name: specifier.local.name,
 				})
 			);
 		});
@@ -831,10 +811,6 @@ const insertLoadFontCall = ({
 	font: GoogleFontSourceEdit;
 	localName: string;
 }) => {
-	if (hasTopLevelLoadFontCall({ast, localName, font})) {
-		return;
-	}
-
 	const call = b.expressionStatement(
 		b.callExpression(b.identifier(localName), [
 			b.stringLiteral(font.style),
@@ -854,8 +830,6 @@ const insertLoadFontCall = ({
 			]),
 		]),
 	);
-	call.comments = [b.commentLine(` ${googleFontLoadingComment}`)];
-
 	insertAfterImportsOrDirectives(ast, call as Statement);
 };
 
@@ -878,14 +852,26 @@ const applyGoogleFontSourceEdits = ({
 		}
 	}
 
-	const usedNames = collectTopLevelIdentifierNames(ast);
-	for (const font of fonts.values()) {
-		const localName = ensureLoadFontImport({ast, font, usedNames});
-		insertLoadFontCall({ast, font, localName});
-	}
-
 	if (hasFontFamilyUpdate) {
 		removeUnusedGoogleFontSourceEdits(ast);
+	}
+
+	const usedNames = collectTopLevelIdentifierNames(ast);
+	for (const font of fonts.values()) {
+		const existing = getImportedLoadFontIdentifiers({ast, font});
+		if (
+			existing.some((name) =>
+				hasTopLevelLoadFontCall({ast, localName: name, font}),
+			)
+		) {
+			continue;
+		}
+
+		const localName =
+			existing.find((name) =>
+				isGeneratedLoadFontIdentifier(name, font.importName),
+			) ?? insertLoadFontImport({ast, font, usedNames});
+		insertLoadFontCall({ast, font, localName});
 	}
 };
 
@@ -1314,28 +1300,24 @@ const getProgramStatementSourceEdits = ({
 	prettierConfigOverride: Record<string, unknown> | null;
 }): SourceEdit[] => {
 	const edits: SourceEdit[] = [];
+	const endOfLine = getEndOfLine(input);
 	const currentStatements = new Set(ast.program.body);
 	for (const statement of originalBody) {
 		if (currentStatements.has(statement) || !statement.loc) {
 			continue;
 		}
 
-		const leadingCommentStarts = (statement.leadingComments ?? []).flatMap(
-			(comment) =>
-				comment.loc ? [recastLocToOffset(input, comment.loc.start)] : [],
-		);
+		const end = recastLocToOffset(input, statement.loc.end);
+		const separator =
+			statement.type === 'ImportDeclaration' ? endOfLine : endOfLine.repeat(2);
 		edits.push({
-			start: Math.min(
-				recastLocToOffset(input, statement.loc.start),
-				...leadingCommentStarts,
-			),
-			end: recastLocToOffset(input, statement.loc.end),
+			start: recastLocToOffset(input, statement.loc.start),
+			end: input.startsWith(separator, end) ? end + separator.length : end,
 			replacement: '',
 		});
 	}
 
 	const originalStatements = new Set(originalBody);
-	const endOfLine = getEndOfLine(input);
 	for (let index = 0; index < ast.program.body.length; index++) {
 		const statement = ast.program.body[index];
 		if (
@@ -1357,6 +1339,10 @@ const getProgramStatementSourceEdits = ({
 		const nextOriginal = ast.program.body
 			.slice(index + 1)
 			.find((candidate) => originalStatements.has(candidate) && candidate.loc);
+		const previousOriginal = ast.program.body
+			.slice(0, index - inserted.length + 1)
+			.reverse()
+			.find((candidate) => originalStatements.has(candidate) && candidate.loc);
 		const printed = inserted
 			.map((candidate) =>
 				printNodeWithSourceStyle({
@@ -1368,7 +1354,17 @@ const getProgramStatementSourceEdits = ({
 			)
 			.join(`${endOfLine}${endOfLine}`);
 		if (nextOriginal?.loc) {
-			const nextOffset = recastLocToOffset(input, nextOriginal.loc.start);
+			const previousLine = previousOriginal?.loc?.end.line;
+			const leadingComment = nextOriginal.leadingComments?.find(
+				(comment) =>
+					previousLine !== undefined &&
+					comment.loc &&
+					comment.loc.start.line > previousLine,
+			);
+			const nextOffset = recastLocToOffset(
+				input,
+				leadingComment?.loc?.start ?? nextOriginal.loc.start,
+			);
 			edits.push({
 				start: nextOffset,
 				end: nextOffset,
@@ -1377,10 +1373,6 @@ const getProgramStatementSourceEdits = ({
 			continue;
 		}
 
-		const previousOriginal = ast.program.body
-			.slice(0, index - inserted.length + 1)
-			.reverse()
-			.find((candidate) => originalStatements.has(candidate) && candidate.loc);
 		const offset = previousOriginal?.loc
 			? recastLocToOffset(input, previousOriginal.loc.end)
 			: input.length;
