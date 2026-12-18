@@ -422,6 +422,7 @@ export const drawElement = async ({
 	}
 
 	const drawBoxOutline =
+		!inlineFilter &&
 		!hidden &&
 		!paintedRoundedFill &&
 		!shadowBox &&
