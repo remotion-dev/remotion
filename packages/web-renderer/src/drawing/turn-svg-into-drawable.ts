@@ -492,6 +492,38 @@ const filterMargin = (filter: string | null, style: CSSStyleDeclaration) => {
 	};
 };
 
+// Filter the background, border and SVG together. Canvas applies the
+// filter after restoring the border where supported. WebKit needs CSS.
+const restoreFallbackFilter = (
+	root: SVGSVGElement,
+	paint: CSSStyleDeclaration,
+	filter: string,
+) => {
+	paint.setProperty('filter', 'none', 'important');
+	paint.setProperty('position', 'static', 'important');
+	if ('filter' in OffscreenCanvasRenderingContext2D.prototype) return false;
+	root.style.setProperty('filter', filter, 'important');
+	// A border on the image root expands its intrinsic size. A uniform
+	// inside outline keeps the viewport unchanged and is filtered with it.
+	const side = paint.borderTop;
+	if (
+		!side ||
+		paint.borderTopStyle !== 'solid' ||
+		side !== paint.borderRight ||
+		side !== paint.borderBottom ||
+		side !== paint.borderLeft
+	)
+		return false;
+	root.style.setProperty('outline', side, 'important');
+	root.style.setProperty(
+		'outline-offset',
+		'-' + paint.borderTopWidth,
+		'important',
+	);
+	root.style.setProperty('border-radius', paint.borderRadius, 'important');
+	return true;
+};
+
 const restoreSvgBox = (
 	root: SVGSVGElement,
 	svg: SVGSVGElement,
@@ -1479,7 +1511,8 @@ export const turnSvgWithBackgroundIntoDrawable = (
 			authoredEmpty,
 			authoredWidths,
 			authoredHeights,
-			preserveMediaQueries: Boolean(resizedWithoutViewBox) || carryLiveRules,
+			preserveMediaQueries:
+				Boolean(resizedWithoutViewBox || margin) || carryLiveRules,
 		});
 	if (properties.length) {
 		// Reuse a live sheet so structural selectors such as use:last-child
@@ -1603,19 +1636,13 @@ export const turnSvgWithBackgroundIntoDrawable = (
 					imageRoot
 						.querySelector('foreignObject')!
 						.replaceWith(svgForSerialization);
-					if (inlineFilter && shadows.length) {
-						svgForSerialization.style.setProperty(
-							'filter',
+					const borderInImage =
+						inlineFilter &&
+						restoreFallbackFilter(
+							imageRoot,
+							svgForSerialization.style,
 							inlineFilter,
-							'important',
 						);
-						svgForSerialization.style.setProperty(
-							'position',
-							'static',
-							'important',
-						);
-					}
-
 					// A nested SVG has no CSS margin. Restore the original destination
 					// when the browser only allows the unpadded blob fallback.
 					if (margin) {
@@ -1631,7 +1658,7 @@ export const turnSvgWithBackgroundIntoDrawable = (
 
 					// The nested SVG no longer participates in CSS box layout.
 					// Keep its content origin and let the canvas paint the border.
-					svgBoxFallbacks.add(image);
+					if (!borderInImage) svgBoxFallbacks.add(image);
 					if (box) {
 						restoreSvgBox(imageRoot, svgForSerialization, box);
 					} else {

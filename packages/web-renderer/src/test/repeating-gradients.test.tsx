@@ -922,51 +922,118 @@ test('keeps the rounded border outside a blended SVG background clip', async (t)
 	}
 });
 
-test('keeps the border and padding when a blended SVG requires a blob URL', async () => {
-	const render = async () =>
-		(
-			await renderStillOnWeb({
-				composition: {
-					...repeatingGradients,
-					width: 120,
-					height: 80,
-					component: () => (
-						<AbsoluteFill style={{backgroundColor: 'white'}}>
+test.for(['none', 'invert(1)'])(
+	'keeps the border and padding when a blended SVG requires a blob URL with %s',
+	async (filter) => {
+		const render = async () =>
+			(
+				await renderStillOnWeb({
+					composition: {
+						...repeatingGradients,
+						width: 120,
+						height: 80,
+						component: () => (
+							<AbsoluteFill style={{backgroundColor: 'white'}}>
+								<style>
+									{
+										'.blob-box {background:linear-gradient(red,red);border:6px solid lime;padding:4px;box-sizing:border-box}'
+									}
+								</style>
+								<svg
+									className="blob-box"
+									style={{filter}}
+									width={120}
+									height={80}
+								>
+									<rect
+										width={20}
+										height={20}
+										fill="black"
+										style={{mixBlendMode: 'multiply'}}
+									/>
+								</svg>
+							</AbsoluteFill>
+						),
+					},
+					frame: 0,
+					inputProps: {},
+					licenseKey: 'free-license',
+					allowHtmlInCanvas: false,
+				})
+			).blob({format: 'png'});
+		const reference = await render();
+		const src = vi
+			.spyOn(HTMLImageElement.prototype, 'src', 'set')
+			.mockImplementationOnce(function (this: HTMLImageElement) {
+				this.dispatchEvent(new Event('error'));
+			});
+		try {
+			const fallback = await render();
+			expect(src.mock.calls[1][0]).toMatch(/^blob:/);
+			expect(
+				(await compareNativePixels(reference, fallback)).mismatchedPixels,
+			).toBe(0);
+		} finally {
+			src.mockRestore();
+		}
+	},
+);
+
+test('keeps media rules matched to the page when a gradient filter expands the image', async () => {
+	// Blur expands the serialized SVG from 100px to 168px. The live
+	// composition and the original viewport both fall outside this range.
+	const render = async (conditional: boolean) => {
+		const still = await renderStillOnWeb({
+			composition: {
+				...repeatingGradients,
+				width: 160,
+				height: 120,
+				component: () => (
+					<AbsoluteFill
+						style={{
+							backgroundColor: 'white',
+							alignItems: 'center',
+							justifyContent: 'center',
+						}}
+					>
+						<svg
+							width={100}
+							height={80}
+							style={{
+								backgroundImage: 'linear-gradient(red, red)',
+								filter: 'blur(10px)',
+							}}
+						>
 							<style>
-								{
-									'.blob-box {background:linear-gradient(red,red);border:6px solid lime;padding:4px;box-sizing:border-box}'
-								}
+								{conditional
+									? '@media (min-width: 161px) and (max-width: 200px) {.left-media {fill:blue}} @media not all and (min-width: 161px) and (max-width: 200px) {.left-media {fill:lime}}'
+									: '.left-media {fill:lime}'}
 							</style>
-							<svg className="blob-box" width={120} height={80}>
-								<rect
-									width={20}
-									height={20}
-									fill="black"
-									style={{mixBlendMode: 'multiply'}}
-								/>
-							</svg>
-						</AbsoluteFill>
-					),
-				},
-				frame: 0,
-				inputProps: {},
-				licenseKey: 'free-license',
-				allowHtmlInCanvas: false,
-			})
-		).blob({format: 'png'});
-	const reference = await render();
-	const src = vi
-		.spyOn(HTMLImageElement.prototype, 'src', 'set')
-		.mockImplementationOnce(function (this: HTMLImageElement) {
-			this.dispatchEvent(new Event('error'));
+							<style
+								media={
+									conditional
+										? 'not all and (min-width: 161px) and (max-width: 200px)'
+										: 'all'
+								}
+							>
+								{'.right-media {fill:cyan}'}
+							</style>
+							<rect className="left-media" width={50} height={80} />
+							<rect className="right-media" x={50} width={50} height={80} />
+						</svg>
+					</AbsoluteFill>
+				),
+			},
+			frame: 0,
+			licenseKey: 'free-license',
+			inputProps: {},
+			allowHtmlInCanvas: false,
 		});
-	try {
-		const fallback = await render();
-		expect(src.mock.calls[1][0]).toMatch(/^blob:/);
-		expect(
-			(await compareNativePixels(reference, fallback)).mismatchedPixels,
-		).toBe(0);
-	} finally {
-		src.mockRestore();
-	}
+		return still.blob({format: 'png'});
+	};
+
+	const reference = await render(false);
+	expect(
+		(await compareNativePixels(reference, await render(true))).mismatchedPixels,
+	).toBe(0);
 });

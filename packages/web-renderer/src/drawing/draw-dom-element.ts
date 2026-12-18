@@ -10,6 +10,8 @@ import type {DrawFn} from './drawn-fn';
 import {parseFilterOutsets} from './filter-outsets';
 import {fitSvgIntoItsContainer} from './fit-svg-into-its-dimensions';
 import {getContentBox} from './get-padding-box';
+import {fitsGradientSurface} from './gradient-surface';
+import {scaleFilterLengths} from './handle-filter';
 import {hasTranslatedBounds} from './has-translated-bounds';
 import {parseUrlFunction} from './mask-image';
 import {getEmbeddedRasterImage} from './raster-image-loader';
@@ -211,6 +213,35 @@ export const drawImageThroughReadbackCanvas = ({
 		scratch.width = 0;
 		scratch.height = 0;
 	}
+};
+
+const createSvgFilterLayer = (
+	target: OffscreenCanvasRenderingContext2D,
+	rect: DOMRect,
+) => {
+	const {a, b, c, d} = target.getTransform();
+	const scale = Math.max(Math.hypot(a, b), Math.hypot(c, d));
+	if (
+		!(scale > 0 && rect.width > 0 && rect.height > 0) ||
+		!Number.isFinite(scale * Math.max(rect.width, rect.height))
+	)
+		return null;
+	let density = scale;
+	while (
+		!fitsGradientSurface(
+			Math.max(1, Math.ceil(rect.width * density)),
+			Math.max(1, Math.ceil(rect.height * density)),
+		)
+	)
+		density /= 2;
+	const context = new OffscreenCanvas(
+		Math.max(1, Math.ceil(rect.width * density)),
+		Math.max(1, Math.ceil(rect.height * density)),
+	).getContext('2d');
+	if (!context) return null;
+	context.scale(density, density);
+	context.translate(-rect.x, -rect.y);
+	return {context, scale, density};
 };
 
 /**
@@ -812,10 +843,20 @@ export const drawDomElement = (
 						height: dimensions.height,
 					})
 				: null;
+			// A blob retry loses the foreignObject that grouped the background,
+			// SVG and border. Filter them together to avoid double alpha at edges.
+			const filter =
+				fallbackRadius &&
+				'filter' in OffscreenCanvasRenderingContext2D.prototype &&
+				inlineGradientFilter(node, computedStyle);
+			const filterLayer = filter
+				? createSvgFilterLayer(contextToDraw, dimensions)
+				: null;
+			const target = filterLayer?.context ?? contextToDraw;
 			const finishFallback =
 				fallbackRadius &&
 				setBorderRadius({
-					ctx: contextToDraw,
+					ctx: target,
 					rect: dimensions,
 					borderRadius: fallbackRadius,
 					forceClipEvenWhenZero: false,
@@ -833,7 +874,7 @@ export const drawDomElement = (
 								dimensions.height + (margin.top + margin.bottom) * zoom,
 							)
 						: dimensions,
-					contextToDraw,
+					contextToDraw: target,
 					readback:
 						/AppleWebKit/.test(userAgent) &&
 						!/Chrome\/|Chromium\/|Android/.test(userAgent) &&
@@ -850,11 +891,31 @@ export const drawDomElement = (
 			if (fallbackRadius) {
 				drawBorder({
 					element: node,
-					ctx: contextToDraw,
+					ctx: target,
 					rect: dimensions,
 					borderRadius: fallbackRadius,
 					computedStyle,
 				});
+			}
+
+			if (filterLayer && filter) {
+				const {canvas} = filterLayer.context;
+				contextToDraw.save();
+				try {
+					contextToDraw.filter = scaleFilterLengths(
+						filter,
+						filterLayer.scale * (node.currentCSSZoom ?? 1),
+					);
+					contextToDraw.drawImage(
+						canvas,
+						dimensions.x,
+						dimensions.y,
+						canvas.width / filterLayer.density,
+						canvas.height / filterLayer.density,
+					);
+				} finally {
+					contextToDraw.restore();
+				}
 			}
 
 			return;
