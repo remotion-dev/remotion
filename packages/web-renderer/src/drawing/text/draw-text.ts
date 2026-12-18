@@ -7,7 +7,7 @@ import {
 } from '../calculate-transforms';
 import type {DrawFn} from '../drawn-fn';
 import {setFilter} from '../filter';
-import {isWebKit} from '../opacity';
+import {isWebKit, solidFillSurfaces} from '../opacity';
 import {ellipsizePlainSingleLine, findWords} from './find-line-breaks.text';
 import {getCanvasFontStretch} from './get-canvas-font-stretch';
 import {parsePaintOrder} from './parse-paint-order';
@@ -255,6 +255,7 @@ export const drawText = ({
 				measurements.emHeightAscent + measurements.emHeightDescent;
 			const fraction =
 				onlyBackgroundClipText &&
+				solidFillSurfaces.has(contextToDraw.canvas) &&
 				scale === 1 &&
 				emHeight > 0 &&
 				isWebKit(navigator.userAgent) &&

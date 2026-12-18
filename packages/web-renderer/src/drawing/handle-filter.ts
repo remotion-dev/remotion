@@ -75,16 +75,23 @@ export const applyFilterToDrawOperation = ({
 	// Canvas filter opacity truncates half alpha to 127. Group alpha
 	// rounds to 128 for stacked gradients. Keep the original filter
 	// for other content, including positioned glyphs.
-	const opacity = /^opacity\(([\d.e+-]+)\)$/.exec(filter);
+	const opacity = /^opacity\(([\d.e+-]+)\)$/;
 	context.save();
 	try {
-		if (
-			opacity &&
-			(getLinearLayers(computedStyle) !== null ||
-				!('filter' in OffscreenCanvasRenderingContext2D.prototype))
-		)
-			context.globalAlpha *= Math.min(1, Number(opacity[1]));
-		else context.filter = filter;
+		if (!('filter' in OffscreenCanvasRenderingContext2D.prototype)) {
+			// WebKit ignores the entire filter list on OffscreenCanvas. Keep each
+			// opacity factor even when another operation follows it.
+			for (const operation of splitAtTopLevel(filter, ' ')) {
+				const match = opacity.exec(operation);
+				if (match) context.globalAlpha *= Math.min(1, Number(match[1]));
+			}
+		} else {
+			const match = opacity.exec(filter);
+			if (match && getLinearLayers(computedStyle) !== null)
+				context.globalAlpha *= Math.min(1, Number(match[1]));
+			else context.filter = filter;
+		}
+
 		drawFn();
 	} finally {
 		context.restore();

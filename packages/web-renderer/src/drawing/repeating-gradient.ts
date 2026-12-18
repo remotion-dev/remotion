@@ -199,9 +199,12 @@ export const drawGradientImage = (
 				style.borderWidth !== '0px') ||
 			(style.backgroundOrigin === 'content-box' && style.padding !== '0px');
 		if (
-			insetTile &&
-			style.backgroundRepeat !== 'no-repeat' &&
-			gradientOrigins.has(context.canvas) &&
+			// Rasterize spaced tiles on their own surface so the destination's
+			// readback mode does not change WebKit's sampling of hard stops.
+			(style.backgroundRepeat.includes('space') ||
+				(insetTile &&
+					style.backgroundRepeat !== 'no-repeat' &&
+					gradientOrigins.has(context.canvas))) &&
 			paintGradientTile(context, drawable, rect)
 		)
 			return;
