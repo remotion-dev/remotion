@@ -5,6 +5,7 @@ import {parseUrlFunction} from './mask-image';
 import {isWebKit} from './opacity';
 import {
 	createCanvasGradient,
+	type LinearGradientInfo,
 	getCanvasGradientRange,
 	parseLinearGradient,
 	resolveColorStops,
@@ -342,7 +343,73 @@ const gradientAxis = ({
 	return full;
 };
 
+// WebKit dithers CanvasGradient fills even across constant-color runs.
+// Paint solid bands only when every transition lands on a device pixel.
+const getSolidBands = ({
+	gradient,
+	rect,
+	clip,
+	ctx,
+	offsetLeft,
+	offsetTop,
+}: {
+	gradient: LinearGradientInfo;
+	rect: DOMRect;
+	clip: DOMRect;
+	ctx: OffscreenCanvasRenderingContext2D;
+	offsetLeft: number;
+	offsetTop: number;
+}) => {
+	const matrix = ctx.getTransform();
+	if (
+		matrix.b !== 0 ||
+		matrix.c !== 0 ||
+		ctx.globalCompositeOperation !== 'source-over' ||
+		(ctx.filter && ctx.filter !== 'none')
+	)
+		return null;
+	const angle = ((gradient.angle % 360) + 360) % 360;
+	const horizontal = angle === 90 || angle === 270;
+	const extent = horizontal ? rect.width : rect.height;
+	const start = horizontal ? rect.left : rect.top;
+	const reverse = angle === 0 || angle === 270;
+	const stops = resolveColorStops(gradient.colorStops, extent);
+	const bands: {rect: DOMRect; color: string}[] = [];
+	let previous = 0;
+	for (let i = 0; i < stops.length; i++) {
+		const stop = stops[i];
+		const next = stops[i + 1];
+		if (next && next.color === stop.color) continue;
+		if (next && next.position !== stop.position) return null;
+		const end = next
+			? Math.max(0, Math.min(extent, stop.position * extent))
+			: extent;
+		if (end <= previous) continue;
+		const edge = start + (reverse ? extent - end : end);
+		if (
+			end < extent &&
+			!Number.isInteger(
+				horizontal
+					? (edge - offsetLeft) * matrix.a + matrix.e
+					: (edge - offsetTop) * matrix.d + matrix.f,
+			)
+		)
+			return null;
+		const origin = start + (reverse ? extent - end : previous);
+		const band = horizontal
+			? new DOMRect(origin, rect.top, end - previous, rect.height)
+			: new DOMRect(rect.left, origin, rect.width, end - previous);
+		const visible = getNarrowerRect({firstRect: band, secondRect: clip});
+		if (visible.width > 0 && visible.height > 0)
+			bands.push({rect: visible, color: stop.color});
+		previous = end;
+	}
+
+	return bands;
+};
+
 export const getBackgroundFill = async ({
+	pixelated,
 	backgroundImage,
 	backgroundPosition,
 	backgroundSize,
@@ -355,6 +422,7 @@ export const getBackgroundFill = async ({
 	offsetTop,
 }: {
 	backgroundImage: string;
+	pixelated: boolean;
 	backgroundPosition: string;
 	backgroundSize: string;
 	backgroundRepeat: string;
@@ -366,6 +434,7 @@ export const getBackgroundFill = async ({
 	offsetTop: number;
 }): Promise<
 	| CanvasGradient
+	| {bands: {rect: DOMRect; color: string}[]}
 	| CanvasPattern
 	| {pattern: CanvasPattern; clip: DOMRect}
 	| {image: ImageBitmap; rects: Iterable<DOMRect>}
@@ -443,13 +512,33 @@ export const getBackgroundFill = async ({
 					boundingRect.height === positioningArea.height)
 			)
 				return {image, rects: [rect]};
-			const pattern = contextToDraw.createPattern(image, repetition);
+			// WebKit interpolates a scaled CanvasPattern even with smoothing disabled.
+			// Scale the tile once before repeating it at its natural pixel size.
+			let tile: ImageBitmap | OffscreenCanvas = image;
+			if (
+				pixelated &&
+				isWebKit(navigator.userAgent) &&
+				(rect.width !== image.width || rect.height !== image.height) &&
+				Number.isInteger(rect.width) &&
+				Number.isInteger(rect.height) &&
+				rect.width <= 4096 &&
+				rect.height <= 4096 &&
+				rect.width * rect.height <= 4194304
+			) {
+				tile = new OffscreenCanvas(rect.width, rect.height);
+				const ctx = tile.getContext('2d');
+				if (!ctx) throw new Error('Could not create background tile context');
+				ctx.imageSmoothingEnabled = false;
+				ctx.drawImage(image, 0, 0, rect.width, rect.height);
+			}
+
+			const pattern = contextToDraw.createPattern(tile, repetition);
 			if (!pattern)
 				throw new Error('Could not create raster background pattern');
 			pattern.setTransform(
 				new DOMMatrix()
 					.translate(rect.left - offsetLeft, rect.top - offsetTop)
-					.scale(rect.width / image.width, rect.height / image.height),
+					.scale(rect.width / tile.width, rect.height / tile.height),
 			);
 			return pattern;
 		}
@@ -799,6 +888,18 @@ export const getBackgroundFill = async ({
 				}
 
 				return pattern;
+			}
+
+			if (gradientInfo.angle % 90 === 0 && isWebKit(navigator.userAgent)) {
+				const bands = getSolidBands({
+					gradient: gradientInfo,
+					rect,
+					clip: boundingRect,
+					ctx: contextToDraw,
+					offsetLeft,
+					offsetTop,
+				});
+				if (bands) return {bands};
 			}
 
 			const gradient = createCanvasGradient({

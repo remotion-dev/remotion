@@ -21,6 +21,7 @@ export const getLinearLayers = (style: CSSStyleDeclaration): Layer[] | null => {
 	const images = splitAtTopLevel(serialized, ',');
 	if (
 		images.length < 2 ||
+		images.every((image) => image === 'none') ||
 		!images.every(
 			(image) =>
 				image === 'none' ||

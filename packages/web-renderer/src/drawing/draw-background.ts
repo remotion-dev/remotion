@@ -219,6 +219,22 @@ export const drawBackground = async ({
 			target.imageSmoothingEnabled = false;
 		}
 
+		if ('bands' in fill) {
+			const priorFill = target.fillStyle;
+			for (const band of fill.bands) {
+				target.fillStyle = band.color;
+				target.fillRect(
+					band.rect.left - originX,
+					band.rect.top - originY,
+					band.rect.width,
+					band.rect.height,
+				);
+			}
+
+			target.fillStyle = priorFill;
+			return;
+		}
+
 		if ('image' in fill) {
 			target.save();
 			target.beginPath();
@@ -295,6 +311,7 @@ export const drawBackground = async ({
 		backgroundContext.fillStyle = backgroundColor;
 		backgroundContext.fillRect(0, 0, boundingRect.width, boundingRect.height);
 		const groupFill = await getBackgroundFill({
+			pixelated: computedStyle.imageRendering === 'pixelated',
 			backgroundImage,
 			backgroundRepeat: layer.backgroundRepeat,
 			internalState,
@@ -354,6 +371,7 @@ export const drawBackground = async ({
 	}
 
 	const backgroundFill = await getBackgroundFill({
+		pixelated: computedStyle.imageRendering === 'pixelated',
 		backgroundImage,
 		backgroundRepeat: layer.backgroundRepeat,
 		internalState,
