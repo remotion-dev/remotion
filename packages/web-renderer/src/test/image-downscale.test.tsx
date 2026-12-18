@@ -21,8 +21,8 @@ test('matches native downscaled raster images', async (t) => {
 	// later still. Give each reference a fresh URL for identical PNG bytes.
 	// Keep the export URL unchanged across sizes and revisit frame zero.
 	const png = await (await fetch(makeImage())).blob();
-	for (let index = 0; index <= imageDownscale.durationInFrames; index++) {
-		const frame = index % imageDownscale.durationInFrames;
+	// Include each fit, an off-center crop and a translated fractional crop.
+	for (const frame of [0, 2, 5, 6, 7, 9, 10, 13, 0]) {
 		const source = URL.createObjectURL(png);
 		t.onTestFinished(() => URL.revokeObjectURL(source));
 		const reference = await captureNativeReference(

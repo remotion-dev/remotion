@@ -3,6 +3,7 @@ import {AbsoluteFill} from 'remotion';
 import {afterEach, expect, test, vi} from 'vitest';
 import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
+import {withResolvers} from '../with-resolvers';
 import {countNativePixels} from './native-reference';
 
 const fontUrl = new URL(
@@ -10,28 +11,39 @@ const fontUrl = new URL(
 	import.meta.url,
 ).href;
 
-const Text: React.FC<{fontFamily: string}> = ({fontFamily}) => {
-	return (
-		<AbsoluteFill style={{backgroundColor: 'white', fontFamily, fontSize: 42}}>
-			Hamburgefonstiv
-		</AbsoluteFill>
-	);
+// Keep the real request pending until the composition mounts, even on a cold run.
+const deferFontRequest = (url: string) => {
+	const mounted = withResolvers<void>();
+	const fetchFont = window.fetch;
+	vi.stubGlobal('fetch', async (...args: Parameters<typeof fetch>) => {
+		if (String(args[0]) === url) await mounted.promise;
+		return fetchFont(...args);
+	});
+	return mounted.resolve;
 };
 
-const render = async (fontFamily: string) => {
+const render = async (fontFamily: string, onMount: (() => void) | null) => {
 	const {blob} = await renderStillOnWeb({
 		licenseKey: 'free-license',
 		composition: {
-			component: Text,
+			component: () => (
+				<AbsoluteFill
+					ref={(node) => {
+						if (node) onMount?.();
+					}}
+					style={{backgroundColor: 'white', fontFamily, fontSize: 42}}
+				>
+					Hamburgefonstiv
+				</AbsoluteFill>
+			),
 			id: 'pending-font-load',
 			width: 360,
 			height: 60,
 			fps: 30,
 			durationInFrames: 1,
-			defaultProps: {fontFamily},
 		},
 		frame: 0,
-		inputProps: {fontFamily},
+		inputProps: {},
 	});
 	return blob({format: 'png'});
 };
@@ -41,20 +53,12 @@ afterEach(() => {
 });
 
 test('waits for a loadFont() call that is still fetching', async () => {
-	const fetchFont = window.fetch;
-	vi.stubGlobal('fetch', async (...args: Parameters<typeof fetch>) => {
-		if (String(args[0]) === fontUrl) {
-			await new Promise((resolve) => setTimeout(resolve, 500));
-		}
-
-		return fetchFont(...args);
-	});
-
+	const onMount = deferFontRequest(fontUrl);
 	const loading = loadFont({family: 'Pending Bangers', url: fontUrl});
-	const whileLoading = await render("'Pending Bangers', serif");
+	const whileLoading = await render("'Pending Bangers', serif", onMount);
 	await loading;
-	const afterLoading = await render("'Pending Bangers', serif");
-	const fallback = await render('serif');
+	const afterLoading = await render("'Pending Bangers', serif", null);
+	const fallback = await render('serif', null);
 
 	expect(
 		(await countNativePixels(afterLoading, fallback)).mismatchedPixels,
@@ -66,20 +70,12 @@ test('waits for a loadFont() call that is still fetching', async () => {
 
 test('fails with the font error when a pending loadFont() call fails', async () => {
 	const missingUrl = new URL('/missing-pending-font.woff2', fontUrl).href;
-	const fetchFont = window.fetch;
-	vi.stubGlobal('fetch', async (...args: Parameters<typeof fetch>) => {
-		if (String(args[0]) === missingUrl) {
-			await new Promise((resolve) => setTimeout(resolve, 500));
-		}
-
-		return fetchFont(...args);
-	});
-
+	const onMount = deferFontRequest(missingUrl);
 	try {
 		const loading = loadFont({family: 'Missing Bangers', url: missingUrl});
 		const [loadResult, renderResult] = await Promise.allSettled([
 			loading,
-			render("'Missing Bangers', serif"),
+			render("'Missing Bangers', serif", onMount),
 		]);
 
 		expect(loadResult.status).toBe('rejected');
