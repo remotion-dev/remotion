@@ -59,7 +59,20 @@ const hasDefiniteFlexHeight = (
 	style: CSSStyleDeclaration,
 ): boolean => {
 	const values = element.computedStyleMap?.();
-	if (values?.get('height')?.toString() !== 'auto') return true;
+	if (!values) {
+		// CSSOM only exposes the used height. A content-sized column grows
+		// with its gap, unlike an equally tall definite column.
+		const {height} = style;
+		const rowGap = 'calc(' + style.rowGap + ' + 1px)';
+		const probe = element.animate([{rowGap}, {rowGap}], {duration: Infinity});
+		try {
+			return style.height === height;
+		} finally {
+			probe.cancel();
+		}
+	}
+
+	if (values.get('height')?.toString() !== 'auto') return true;
 	if (style.position === 'absolute' || style.position === 'fixed')
 		return (
 			values.get('top')?.toString() !== 'auto' &&
@@ -215,6 +228,7 @@ const projectedDecoration = (
 };
 
 export const drawGeneratedBoxes = async ({
+	paintInsetOutline,
 	generatedOpacity,
 	projectedFill,
 	parentRect,
@@ -225,6 +239,7 @@ export const drawGeneratedBoxes = async ({
 	rect,
 	scale,
 }: {
+	paintInsetOutline: boolean;
 	generatedOpacity: InternalState['generatedOpacity'];
 	hostMatrix: DOMMatrix;
 	projectedFill: InternalState['projectedFill'];
@@ -264,6 +279,7 @@ export const drawGeneratedBoxes = async ({
 		textAlign: style.textAlign,
 		textAlignLast: style.textAlignLast,
 		textIndent: style.textIndent,
+		whiteSpace: style.whiteSpace,
 		lineHeight: style.lineHeight,
 		fontSize: style.fontSize,
 		fontFamily: style.fontFamily,
@@ -706,6 +722,13 @@ export const drawGeneratedBoxes = async ({
 		viewport.appendChild(host);
 	}
 
+	// Paint an inset outline in the replica so the browser can place it
+	// above normal flow and below positioned decorations.
+	if (paintInsetOutline) {
+		viewport.style.outline = style.outline;
+		viewport.style.outlineOffset = style.outlineOffset;
+	}
+
 	// Reuse unchanged decorations across frames without caching live styles.
 	const key = JSON.stringify([w, h, viewport.outerHTML]);
 	const entry = cache.get(element);
@@ -729,8 +752,10 @@ export const drawGeneratedBoxes = async ({
 		).then((image) => {
 			if (!needsStrut) cache.set(element, {key, image});
 			context.drawImage(image, rect.left, rect.top, width, height);
+			return paintInsetOutline;
 		});
 	}
 
 	context.drawImage(entry.image, rect.left, rect.top, width, height);
+	return paintInsetOutline;
 };

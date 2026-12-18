@@ -11,7 +11,11 @@ import {
 import {drawBackground} from './draw-background';
 import {drawBorder} from './draw-border';
 import {drawBorderRadius} from './draw-box-shadow';
-import {drawOutline} from './draw-outline';
+import {
+	drawOutline,
+	parseOutlineWidth,
+	parseOutlineOffset,
+} from './draw-outline';
 import type {DrawFn} from './drawn-fn';
 import {setFilter} from './filter';
 import {drawGeneratedBoxes, hasGeneratedBoxes} from './generated-boxes';
@@ -319,14 +323,6 @@ export const drawElement = async ({
 			borderRadius,
 			computedStyle,
 		});
-
-		// Drawing outline ignores overflow: hidden, finishing it and starting a new one for the outline
-		drawOutline({
-			ctx: context,
-			rect,
-			borderRadius,
-			computedStyle,
-		});
 	} else if (element instanceof SVGSVGElement) {
 		// A hidden root suppresses its own box paint, but <use> can resolve
 		// visibility differently in each instance. Let the SVG paint its contents.
@@ -347,19 +343,55 @@ export const drawElement = async ({
 		finishRadius();
 	}
 
+	const drawBoxOutline =
+		!hidden &&
+		!paintedRoundedFill &&
+		!shadowBox &&
+		computedStyle.outlineStyle !== 'none';
+	let paintedInset = false;
 	if (decorated && element instanceof HTMLDivElement) {
-		const pending = drawGeneratedBoxes({
-			generatedOpacity: internalState.generatedOpacity,
-			projectedFill: internalState.projectedFill,
-			parentRect,
-			hostMatrix: internalState.generatedHostMatrix ?? totalMatrix,
-			element,
-			context,
-			style: computedStyle,
-			rect,
-			scale,
-		});
-		if (pending) await pending;
+		paintedInset =
+			(await drawGeneratedBoxes({
+				paintInsetOutline:
+					drawBoxOutline && parseOutlineOffset(computedStyle.outlineOffset) < 0,
+				generatedOpacity: internalState.generatedOpacity,
+				projectedFill: internalState.projectedFill,
+				parentRect,
+				hostMatrix: internalState.generatedHostMatrix ?? totalMatrix,
+				element,
+				context,
+				style: computedStyle,
+				rect,
+				scale,
+			})) === true;
+	}
+
+	if (drawBoxOutline) {
+		const outline = () =>
+			drawOutline({ctx: context, rect, borderRadius, computedStyle});
+		if (!paintedInset) outline();
+		else {
+			// The replica ends at the border box. Paint only the portion of
+			// a partially inset outline that extends outside that box.
+			const width = parseOutlineWidth(computedStyle.outlineWidth);
+			if (width + parseOutlineOffset(computedStyle.outlineOffset) > 0) {
+				const exterior = new Path2D();
+				exterior.rect(
+					rect.left - width,
+					rect.top - width,
+					rect.width + 2 * width,
+					rect.height + 2 * width,
+				);
+				exterior.rect(rect.left, rect.top, rect.width, rect.height);
+				context.save();
+				try {
+					context.clip(exterior, 'evenodd');
+					outline();
+				} finally {
+					context.restore();
+				}
+			}
+		}
 	}
 
 	restoreBoxClip?.();

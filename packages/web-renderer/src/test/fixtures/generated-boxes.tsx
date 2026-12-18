@@ -1,6 +1,42 @@
 import {AbsoluteFill, useCurrentFrame} from 'remotion';
 const Component = () => {
 	const frame = useCurrentFrame();
+	if (frame >= 143) {
+		const flex = frame === 146 || frame === 147;
+		const fixed = frame === 147;
+		const outline = frame === 145 || frame >= 148;
+		return (
+			<AbsoluteFill style={{background: 'white', padding: 20}}>
+				<style>{`
+.generated-inline{width:100px;overflow:hidden}
+.generated-inline::before,.generated-inline::after{content:"";display:inline-block;vertical-align:top;width:60px;height:40px;background:blue}
+.generated-inline::after{background:lime}
+.generated-inset-outline{width:100px;height:100px;outline:10px solid red;outline-offset:${frame >= 150 ? -5 : -10}px;position:relative}
+.generated-inset-outline::before{content:"";display:block;width:100px;height:100px;background:blue;position:${frame === 148 || frame === 150 ? 'absolute' : 'static'};inset:0}
+.generated-inset-outline::after{content:${frame === 149 || frame === 151 ? '""' : 'none'};position:absolute;inset:0;width:50px;height:100px;background:lime}
+.generated-percent{display:flex;flex-direction:column;width:100px;gap:10%}
+.generated-percent::before,.generated-percent::after{content:"";height:40px;flex:none;background:blue}
+.generated-percent::after{background:lime}
+`}</style>
+				<div>
+					{flex ? (
+						<div
+							className="generated-percent"
+							style={{height: fixed ? 100 : 'auto'}}
+						/>
+					) : outline ? (
+						<div className="generated-inset-outline" />
+					) : (
+						<div
+							className="generated-inline"
+							style={{whiteSpace: frame === 143 ? 'nowrap' : 'normal'}}
+						/>
+					)}
+				</div>
+			</AbsoluteFill>
+		);
+	}
+
 	if (frame >= 140) {
 		return (
 			<AbsoluteFill style={{background: 'white'}}>
@@ -627,5 +663,5 @@ export const generatedBoxes = {
 	width: 360,
 	height: 240,
 	fps: 30,
-	durationInFrames: 143,
+	durationInFrames: 152,
 } as const;

@@ -6,9 +6,15 @@ import {generatedBoxes} from './fixtures/generated-boxes';
 import {captureNativeReference, compareNativePixels} from './native-reference';
 
 const depthStart = 140;
+const depthEnd = 143;
 for (let next = 0; next < generatedBoxes.durationInFrames; ) {
 	const start = next;
-	const end = start < depthStart ? depthStart : generatedBoxes.durationInFrames;
+	const end =
+		start < depthStart
+			? depthStart
+			: start < depthEnd
+				? depthEnd
+				: generatedBoxes.durationInFrames;
 	next = Math.min(start + 6, end);
 	const frames = Array.from({length: next - start}, (_, i) => start + i);
 	test(
@@ -19,7 +25,7 @@ for (let next = 0; next < generatedBoxes.durationInFrames; ) {
 			// unprojected 64px sibling even in the native reference.
 			if (
 				(start < 126 && t.task.file.projectName !== 'chromium') ||
-				(start >= depthStart && t.task.file.projectName === 'webkit')
+				(start === depthStart && t.task.file.projectName === 'webkit')
 			) {
 				t.skip();
 				return;
