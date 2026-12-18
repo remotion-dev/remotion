@@ -25,7 +25,7 @@ import {
 	updateSelectedTimelineEasings,
 } from './update-selected-easing';
 import {useKeyframeCopyContextMenu} from './use-keyframe-copy-context-menu';
-import {useTimelineEasingKeyframeDrag} from './use-timeline-keyframe-drag';
+import {useTimelineKeyframeDrag} from './use-timeline-keyframe-drag';
 
 const hitTargetHeight = 12;
 const lineHeight = 2;
@@ -197,11 +197,11 @@ const TimelineKeyframeEasingLineInteraction: React.FC<
 		[getCopyContextItems, previewServerState.type, updateEasing],
 	);
 
-	const onPointerDown = useTimelineEasingKeyframeDrag({
+	const onPointerDown = useTimelineKeyframeDrag({
+		item: selectionItem,
 		onSelect,
 		selectable,
 		selected,
-		selectionItem,
 	});
 
 	return (

@@ -65,6 +65,7 @@ type Command =
 	| {
 			readonly name: 'set-optimistic-value';
 			readonly nodePathInfo: SequenceNodePathInfo;
+			readonly effectIndex: number | null;
 			readonly key: string;
 			readonly value: EditorOptimisticValue;
 	  }
@@ -337,6 +338,7 @@ const isCommand = (value: Record<string, unknown>): boolean => {
 		case 'set-optimistic-value':
 			return (
 				isNodePathInfo(value.nodePathInfo) &&
+				isNullableNumber(value.effectIndex) &&
 				typeof value.key === 'string' &&
 				isRecord(value.value)
 			);
@@ -612,6 +614,7 @@ export const connectEditorController = ({
 			if (command.name === 'set-optimistic-value') {
 				controller.optimisticValues.set({
 					nodePathInfo: command.nodePathInfo,
+					effectIndex: command.effectIndex,
 					key: command.key,
 					value: command.value,
 				});
@@ -661,11 +664,12 @@ export const connectEditorController = ({
 		}
 
 		internals.setRemote({
-			setOptimisticValue: ({nodePathInfo, key, value}) =>
+			setOptimisticValue: ({nodePathInfo, effectIndex, key, value}) =>
 				send({
 					type: 'command',
 					name: 'set-optimistic-value',
 					nodePathInfo: cloneable(nodePathInfo),
+					effectIndex,
 					key,
 					value: cloneable(value),
 				}),
