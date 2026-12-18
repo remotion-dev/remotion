@@ -285,9 +285,9 @@ export const drawTextWithSvg = async ({
 	parentRect,
 	contextToDraw,
 	overflow,
-	snapTranslation = null,
+	snapTranslation,
 }: {
-	snapTranslation?: {dx: number; dy: number} | null;
+	snapTranslation: {dx: number; dy: number} | null;
 	overflow: {
 		context: OffscreenCanvasRenderingContext2D;
 		left: number;
@@ -422,8 +422,8 @@ export const drawTextWithSvg = async ({
 			: Math.round(Math.round((position - offset) * 60) / 60) + offset;
 	Object.assign(outer.style, {
 		position: 'absolute',
-		left: origin(rect.left - parentRect.x, snapTranslation?.dx) - left + 'px',
-		top: origin(rect.top - parentRect.y, snapTranslation?.dy) - top + 'px',
+		left: origin(rect.left, snapTranslation?.dx) - parentRect.x - left + 'px',
+		top: origin(rect.top, snapTranslation?.dy) - parentRect.y - top + 'px',
 		width: rect.width + 'px',
 		height: rect.height + 'px',
 	});

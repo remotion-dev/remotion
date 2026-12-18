@@ -117,6 +117,7 @@ export const walkOverNode = async ({
 					)
 						return;
 					paintedText = await drawTextWithSvg({
+						snapTranslation: null,
 						block: node,
 						precedingFloats,
 						rootElement,
