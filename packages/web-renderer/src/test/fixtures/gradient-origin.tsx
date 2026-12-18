@@ -1,6 +1,44 @@
 import {AbsoluteFill, useCurrentFrame} from 'remotion';
 const Component = () => {
 	const frame = useCurrentFrame();
+	if (frame >= 20) {
+		return (
+			<AbsoluteFill style={{backgroundColor: 'white'}}>
+				{['visible', 'hidden'].map((overflow, i) => (
+					<div
+						key={overflow}
+						style={{
+							position: 'absolute',
+							left: 30,
+							top: 20 + 110 * i,
+							width: 60,
+							height: 24,
+							filter: 'brightness(1)',
+							overflow,
+							backgroundImage:
+								'linear-gradient(yellow,yellow),linear-gradient(yellow,yellow)',
+						}}
+					>
+						<div
+							style={{
+								width: 60,
+								height: 24,
+								backgroundColor: 'blue',
+								transform: 'scale(3)',
+								transformOrigin: 'top left',
+								...(frame === 20
+									? {boxShadow: '30px 0 black'}
+									: frame === 21
+										? {outline: '6px solid black'}
+										: {boxShadow: 'inset 12px 0 black'}),
+							}}
+						/>
+					</div>
+				))}
+			</AbsoluteFill>
+		);
+	}
+
 	if (frame >= 15 && frame <= 18) {
 		const fractionalGradient =
 			frame === 18
@@ -291,5 +329,5 @@ export const gradientOrigin = {
 	width: 360,
 	height: 240,
 	fps: 30,
-	durationInFrames: 20,
+	durationInFrames: 23,
 } as const;

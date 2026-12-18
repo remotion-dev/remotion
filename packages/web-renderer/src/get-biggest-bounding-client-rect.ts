@@ -239,7 +239,8 @@ export const getBiggestBoundingClientRect = (
 	);
 	const range = document.createRange();
 	const allowOverhang =
-		includeDescendantFilters && cjk.test(element.textContent ?? '');
+		includeDescendantFilters === 'stacked-gradient' ||
+		(includeDescendantFilters && cjk.test(element.textContent ?? ''));
 	const filteredSubtrees = includeDescendantFilters ? new Set<Element>() : null;
 	let mostLeft = Infinity;
 	let mostTop = Infinity;
@@ -250,8 +251,8 @@ export const getBiggestBoundingClientRect = (
 
 	while (true) {
 		const computedStyle = getComputedStyle(treeWalker.currentNode as Element);
-		// Keep existing layer bounds for other captures. Only the CJK path
-		// projects local outline padding through descendant transforms.
+		// Keep existing layer bounds for other captures. Filtered text and stacked gradients
+		// project local outline padding through descendant transforms.
 		const extent =
 			includePaintOutsets &&
 			(!allowOverhang ||
@@ -303,7 +304,7 @@ export const getBiggestBoundingClientRect = (
 						element,
 						currentElement,
 						computedStyle,
-						allowOverhang || includeDescendantFilters === 'stacked-gradient',
+						allowOverhang,
 					);
 					const ink = pad
 						? new DOMRect(

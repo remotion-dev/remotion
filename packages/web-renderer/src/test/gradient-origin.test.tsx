@@ -33,14 +33,14 @@ test('positions linear gradient tiles independently of the painting clip', async
 	}
 });
 
-test('snaps fractional gradient edges in layout coordinates before 2× capture', async (t) => {
+test('preserves fractional gradient edges and transformed child paint at 2×', async (t) => {
 	if (t.task.file.projectName !== 'chromium') {
 		t.skip();
 		return;
 	}
 
 	const {width, height, component: Content} = gradientOrigin;
-	const frames = [15, 16, 17, 18, 19];
+	const frames = [15, 16, 17, 18, 19, 20, 21, 22];
 	const results = await renderFramesOnWeb({
 		composition: gradientOrigin,
 		frames,
