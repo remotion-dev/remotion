@@ -1733,21 +1733,42 @@ test('pasting a copied easing updates every selected easing', async () => {
 	]);
 });
 
-test('previewing an easing on a stale easing selection throws, so the easing editor saves nothing', () => {
+test('a stale easing selection whose segment is gone is skipped and sends nothing', () => {
 	const {tracks, propStatuses, select} = makeOpacityEasingFixture();
-	const update = getSelectedEasingUpdate({
-		selection: select(2),
+	expect(
+		getSelectedEasingUpdate({
+			selection: select(2),
+			tracks,
+			propStatuses,
+		}),
+	).toBeNull();
+
+	const updates = getSelectedEasingUpdates({
+		selections: [select(2), select(1)],
 		tracks,
 		propStatuses,
 	});
-	expect(update).toMatchObject({
-		segmentIndex: 2,
-		currentEasing: {type: 'linear'},
-	});
-	if (update === null) throw new Error('Expected an easing update');
-	expect(() =>
-		makeEasingDragOverride({update, easing: {type: 'step1'}}),
-	).toThrow('Cannot update easing: segment index out of range');
+	expect(updates.map((update) => update.segmentIndex)).toEqual([1]);
+
+	expect(
+		updateSelectedTimelineEasings({
+			updates: getSelectedEasingUpdates({
+				selections: [select(2)],
+				tracks,
+				propStatuses,
+			}),
+			setters: {
+				setPropStatuses: () => undefined,
+				setPropStatusesBatch: () => undefined,
+				updateDragOverrides: () => undefined,
+				updateDragOverridesBatch: () => undefined,
+				updateEffectDragOverridesBatch: () => undefined,
+			},
+			getSnapshot: () => null,
+			clientId: 'test',
+			easing: {type: 'linear'},
+		}),
+	).toBeNull();
 });
 
 test('copying a selected effect easing creates an easing payload', () => {

@@ -6,7 +6,6 @@ import {
 	type EditorKeyframeEasing,
 	type SequenceNodePathInfo,
 } from '@remotion/sdk';
-import {LINEAR_KEYFRAME_EASING} from '@remotion/studio-shared';
 import type {
 	CanUpdateSequencePropStatus,
 	CanUpdateSequencePropStatusKeyframed,
@@ -76,7 +75,7 @@ const getEasingUpdate = ({
 		propStatus,
 		segmentIndex: selection.segmentIndex,
 	});
-	if (!easing.canEdit && easing.reason !== 'segment-not-found') {
+	if (!easing.canEdit) {
 		return null;
 	}
 
@@ -91,7 +90,7 @@ const getEasingUpdate = ({
 		fieldKey: field.fieldKey,
 		schema,
 		segmentIndex: selection.segmentIndex,
-		currentEasing: easing.canEdit ? easing.easing : LINEAR_KEYFRAME_EASING,
+		currentEasing: easing.easing,
 		propStatus,
 	};
 };
@@ -203,7 +202,7 @@ export const makeEasingDragOverride = ({
 		easing,
 	});
 	if (!result.canEdit) {
-		throw new Error('Cannot update easing: segment index out of range');
+		return null;
 	}
 
 	return getEditorKeyframeChangeOptimisticValue({
