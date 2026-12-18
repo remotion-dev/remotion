@@ -54,6 +54,7 @@ import {
 import {roundToExpandRect} from './round-to-expand-rect';
 import {scaleRect} from './scale-rect';
 import {createInsetDrawable} from './svg-clip-mask';
+import {drawSvgFilterImage} from './svg-filter-image';
 import {setTransform} from './transform';
 import {transformDOMRect} from './transform-rect-with-matrix';
 
@@ -634,10 +635,9 @@ export const processNode = async ({
 
 		// Only graphs with qualified coordinate mapping can run at raster scales
 		// other than 1. Projected surfaces still need separate region mapping.
-		using svgFilteredLayer =
-			!is3DPrecomposition &&
-			precompositing.needsFilterPrecompositing?.includes('url(')
-				? applySvgFilterToPrecomposedCanvas({
+		const svgFilterInput =
+			!is3DPrecomposition && filter?.includes('url(')
+				? {
 						source: drawable,
 						scale: layerScale,
 						sourceRect: new DOMRect(
@@ -646,11 +646,25 @@ export const processNode = async ({
 							dimensions.width * layerScale,
 							dimensions.height * layerScale,
 						),
-						filter: precompositing.needsFilterPrecompositing,
+						filter,
 						ownerDocument: element.ownerDocument,
-					})
+					}
 				: null;
-
+		const useImage =
+			svgFilterInput !== null &&
+			!('filter' in CanvasRenderingContext2D.prototype);
+		using svgFilteredLayer =
+			svgFilterInput && !useImage
+				? applySvgFilterToPrecomposedCanvas(svgFilterInput)
+				: null;
+		const paintedFilter =
+			useImage &&
+			(await drawSvgFilterImage({
+				...svgFilterInput,
+				context: tempContext,
+				origin: transforms.hasCssTransform ? null : dimensions,
+				signal: internalState.rasterImageLoaderState.signal,
+			}));
 		if (svgFilteredLayer) {
 			tempContext.save();
 			tempContext.resetTransform();
@@ -664,7 +678,11 @@ export const processNode = async ({
 			tempContext.restore();
 		}
 
-		if (precompositing.needsFilterPrecompositing && !svgFilteredLayer) {
+		if (
+			precompositing.needsFilterPrecompositing &&
+			!svgFilteredLayer &&
+			!paintedFilter
+		) {
 			tempContext.save();
 			tempContext.resetTransform();
 			tempContext.globalAlpha = 1;

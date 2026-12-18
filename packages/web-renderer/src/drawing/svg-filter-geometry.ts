@@ -97,10 +97,12 @@ export const getSvgFilterGeometry = ({
 };
 
 export const rebaseSvgFilter = ({
+	detached,
 	geometry,
 	scale,
 	ownerDocument,
 }: {
+	detached: boolean;
 	geometry: NonNullable<ReturnType<typeof getSvgFilterGeometry>>;
 	scale: number;
 	ownerDocument: Document;
@@ -175,8 +177,9 @@ export const rebaseSvgFilter = ({
 	svg.setAttribute('height', '0');
 	svg.style.position = 'absolute';
 	svg.append(clone);
-	ownerDocument.body.append(svg);
+	if (!detached) ownerDocument.body.append(svg);
 	return {
+		clone,
 		filter: `url(#${id})${geometry.colorFilters}`,
 		left,
 		top,

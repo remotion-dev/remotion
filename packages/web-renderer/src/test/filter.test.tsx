@@ -5,10 +5,11 @@ import {
 	getSvgFilterGeometry,
 	rebaseSvgFilter,
 } from '../drawing/svg-filter-geometry';
+import {drawSvgFilterImage} from '../drawing/svg-filter-image';
 import {renderStillOnWeb} from '../render-still-on-web';
-import {expectNativePixels} from './expect-native-pixels';
-import '../symbol-dispose';
+import {expectExactPixels, expectNativePixels} from './expect-native-pixels';
 import {filter} from './fixtures/filter';
+import '../symbol-dispose';
 import {filterContainingBlockReference} from './fixtures/filter-containing-block';
 import {
 	svgFilterContainingBlockReference,
@@ -20,6 +21,7 @@ import {
 	svgShadowGraphs,
 	svgFilterReviewReference,
 } from './fixtures/svg-filter-reference';
+import {captureNativeReference} from './native-reference';
 import {testCompositions, testImage} from './utils';
 
 test('should render filter', async () => {
@@ -205,6 +207,7 @@ test('scales SVG shadow offsets, blur radii and primitive bounds without editing
 		const source = svg.querySelector('feDropShadow')!;
 		const original = source.outerHTML;
 		using _layer = rebaseSvgFilter({
+			detached: false,
 			geometry: read()!,
 			scale: 2,
 			ownerDocument: document,
@@ -220,6 +223,65 @@ test('scales SVG shadow offsets, blur radii and primitive bounds without editing
 		expect(source.outerHTML).toBe(original);
 		source.setAttribute('x', '10%');
 		expect(read()).toBeNull();
+	} finally {
+		svg.remove();
+	}
+});
+
+test('paints local SVG filter graphs without Canvas 2D filters', async (t) => {
+	if ('filter' in CanvasRenderingContext2D.prototype) {
+		t.skip();
+		return;
+	}
+
+	for (const composition of [
+		svgShadowGraphs,
+		svgFilterReference,
+		svgFilterReviewReference,
+	]) {
+		for (const frame of [0, 1]) {
+			const reference = await captureNativeReference(composition, frame);
+			const actual = await renderStillOnWeb({
+				composition,
+				frame,
+				licenseKey: 'free-license',
+				inputProps: {},
+				allowHtmlInCanvas: false,
+			});
+			await expectExactPixels(
+				composition,
+				reference,
+				await actual.blob({format: 'png'}),
+			);
+			expect(document.querySelector('[id^="remotion-filter-"]')).toBeNull();
+		}
+	}
+});
+
+test('cancelling SVG filter embedding leaves the source intact', async () => {
+	const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+	svg.innerHTML = '<filter id="cancel-filter"><feOffset dx="1"/></filter>';
+	document.body.append(svg);
+	try {
+		const source = new OffscreenCanvas(12, 12);
+		const context = source.getContext('2d')!;
+		context.fillRect(0, 0, 1, 1);
+		const controller = new AbortController();
+		const painting = drawSvgFilterImage({
+			source,
+			context,
+			sourceRect: new DOMRect(0, 0, 12, 12),
+			scale: 1,
+			ownerDocument: document,
+			origin: null,
+			filter: 'url(#cancel-filter)',
+			signal: controller.signal,
+		});
+		expect(document.querySelector('[id^="remotion-filter-"]')).toBeNull();
+		controller.abort();
+		await expect(painting).rejects.toThrow();
+		expect(context.getImageData(0, 0, 1, 1).data[3]).toBe(255);
+		expect(document.querySelector('[id^="remotion-filter-"]')).toBeNull();
 	} finally {
 		svg.remove();
 	}

@@ -124,7 +124,12 @@ export const applySvgFilterToPrecomposedCanvas = ({
 		height: sourceRect.height / scale,
 	});
 	if (!geometry) return null;
-	const rebased = rebaseSvgFilter({geometry, scale, ownerDocument});
+	const rebased = rebaseSvgFilter({
+		geometry,
+		scale,
+		ownerDocument,
+		detached: false,
+	});
 	const canvas = ownerDocument.createElement('canvas');
 	canvas.width = rebased.width;
 	canvas.height = rebased.height;
