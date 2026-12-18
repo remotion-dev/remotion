@@ -247,6 +247,36 @@ export const drawPerspectiveFill = async ({
 		}
 
 		const painted = await projectedFill.draw(context, [panel]);
+		// Without WebGPU, paint the same snapped orthographic plane used to
+		// split the group. A texture of the unsnapped box can cross at a
+		// different depth. No perspective divide is needed for this affine map.
+		if (
+			!painted &&
+			opacity < 1 &&
+			transform.m14 === 0 &&
+			transform.m24 === 0 &&
+			transform.m44 === 1
+		) {
+			context.save();
+			try {
+				context.setTransform(
+					transform.a,
+					transform.b,
+					transform.c,
+					transform.d,
+					transform.e,
+					transform.f,
+				);
+				context.globalAlpha *= Math.floor(opacity * 255) / 255;
+				context.fillStyle = color;
+				context.fillRect(bounds.x, bounds.y, bounds.width, bounds.height);
+			} finally {
+				context.restore();
+			}
+
+			return true;
+		}
+
 		// The two-strip fallback relies on a varying perspective divisor.
 		if (
 			painted ||

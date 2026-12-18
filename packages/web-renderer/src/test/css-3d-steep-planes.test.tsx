@@ -1,5 +1,5 @@
 import {AbsoluteFill} from 'remotion';
-import {expect, test} from 'vitest';
+import {expect, test, vi} from 'vitest';
 import {page} from 'vitest/browser';
 import {hasHardImageEdges} from '../drawing/has-hard-image-edges';
 import {renderStillOnWeb} from '../render-still-on-web';
@@ -717,3 +717,38 @@ test('keeps filters on projected fills and their parents', async (t) => {
 			.toEqual(Array(4).fill(color).flat());
 	}
 });
+
+for (const composition of [fractionalCrossings, fadingCrossings]) {
+	test(`renders ${composition.id} when WebGPU has no adapter`, async (t) => {
+		if (t.task.file.projectName !== 'chromium' || hasHardImageEdges()) {
+			t.skip();
+			return;
+		}
+
+		await page.viewport(1280, 960);
+
+		const reference = await captureNativeReference(composition, 0, {
+			omitBackground: false,
+		});
+		const adapter = navigator.gpu
+			? vi.spyOn(navigator.gpu, 'requestAdapter').mockResolvedValue(null)
+			: null;
+		try {
+			const actual = await (
+				await renderStillOnWeb({
+					composition,
+					frame: 0,
+					licenseKey: 'free-license',
+					inputProps: {},
+					allowHtmlInCanvas: false,
+				})
+			).blob({format: 'png'});
+			if (adapter) expect(adapter).toHaveBeenCalled();
+			expect(
+				(await compareNativePixels(reference, actual)).mismatchedPixels,
+			).toBe(0);
+		} finally {
+			adapter?.mockRestore();
+		}
+	});
+}
