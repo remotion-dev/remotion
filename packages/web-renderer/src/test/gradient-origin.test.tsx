@@ -1,4 +1,5 @@
 import {expect, test} from 'vitest';
+import {getBiggestBoundingClientRect} from '../get-biggest-bounding-client-rect';
 import {renderFramesOnWeb} from '../index';
 import '../symbol-dispose';
 import {gradientOrigin} from './fixtures/gradient-origin';
@@ -78,4 +79,27 @@ test('preserves fractional gradient edges and transformed child paint at 2×', a
 			`frame ${frame} at 2×`,
 		).toBe(0);
 	}
+});
+
+test('hidden subtrees do not expand the filter surface for stacked gradients', (t) => {
+	const group = document.createElement('div');
+	group.style.cssText =
+		'position:fixed;left:1800px;top:900px;width:100px;height:100px;background-image:linear-gradient(red,blue),linear-gradient(white,black);filter:brightness(1)';
+	const hidden = document.createElement('div');
+	hidden.style.display = 'none';
+	hidden.appendChild(document.createElement('span'));
+	group.appendChild(hidden);
+	document.body.appendChild(group);
+	t.onTestFinished(() => group.remove());
+	const bounds = () =>
+		getBiggestBoundingClientRect(group, 'subtree', true, 'stacked-gradient');
+	expect(bounds().width).toBe(100);
+	expect(bounds().height).toBe(100);
+
+	// Skipping the hidden subtree must still visit its painted sibling.
+	const visible = document.createElement('div');
+	visible.style.cssText =
+		'position:absolute;left:90px;width:40px;height:10px;background:red';
+	group.appendChild(visible);
+	expect(bounds().width).toBe(130);
 });

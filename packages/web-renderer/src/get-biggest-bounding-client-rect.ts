@@ -251,6 +251,17 @@ export const getBiggestBoundingClientRect = (
 
 	while (true) {
 		const computedStyle = getComputedStyle(treeWalker.currentNode as Element);
+		// A hidden subtree has no layout box. Its empty client rect would
+		// extend a distant filter surface all the way to the viewport origin.
+		if (
+			includeDescendantFilters === 'stacked-gradient' &&
+			treeWalker.currentNode !== element &&
+			computedStyle.display === 'none'
+		) {
+			if (!skipToNextNonDescendant(treeWalker)) break;
+			continue;
+		}
+
 		// Keep existing layer bounds for other captures. Filtered text and stacked gradients
 		// project local outline padding through descendant transforms.
 		const extent =
