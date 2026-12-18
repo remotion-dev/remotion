@@ -1026,9 +1026,19 @@ export const calculateTransforms = ({
 			// Restore the layout origin before rounding either edge.
 			// Positioned descendants skip scroll containers between them and
 			// their containing block. A viewport-fixed element has no offsetParent.
+			let stickyX = false;
+			let stickyY = false;
+			let keepX = false;
+			let keepY = false;
 			let child: Element = element;
 			while (child !== rootElement) {
 				const position = transformStyleCache.get(child)?.position;
+				if (position === 'sticky') {
+					const style = getComputedStyle(child);
+					stickyX ||= style.left !== 'auto' || style.right !== 'auto';
+					stickyY ||= style.top !== 'auto' || style.bottom !== 'auto';
+				}
+
 				const node: Element | null =
 					child instanceof HTMLElement &&
 					(position === 'fixed' || position === 'absolute')
@@ -1043,18 +1053,24 @@ export const calculateTransforms = ({
 				const {scrollLeft, scrollTop} = node;
 				if (scrollLeft || scrollTop) {
 					const zoom = node.currentCSSZoom ?? 1;
-					x -= Math.fround(scrollLeft * zoom);
-					y -= Math.fround(scrollTop * zoom);
+					const dx = Math.fround(scrollLeft * zoom);
+					const dy = Math.fround(scrollTop * zoom);
+					keepX ||= stickyX && !Number.isInteger(dx);
+					keepY ||= stickyY && !Number.isInteger(dy);
+					x -= dx;
+					y -= dy;
 				}
 			}
 
+			// Sticky constraints can absorb part or all of a fractional scroll.
+			// Keep the measured axis when the layout offset cannot be recovered.
 			const left = snapTextOffset(box.left - x);
 			const top = snapTextOffset(box.top - y);
 			return new DOMRect(
-				left + x,
-				top + y,
-				snapTextOffset(box.right - x) - left,
-				snapTextOffset(box.bottom - y) - top,
+				keepX ? box.left : left + x,
+				keepY ? box.top : top + y,
+				keepX ? box.width : snapTextOffset(box.right - x) - left,
+				keepY ? box.height : snapTextOffset(box.bottom - y) - top,
 			);
 		},
 		[Symbol.dispose]: () => {

@@ -13,12 +13,13 @@ export type Layer = Pick<
 // Computed longhands can have different list lengths. CSS cycles each
 // list independently, starting with the topmost image.
 export const getLinearLayers = (style: CSSStyleDeclaration): Layer[] | null => {
-	if (
-		!style.backgroundImage.startsWith('linear-gradient(') ||
-		!style.backgroundImage.includes('),')
-	)
-		return null;
-	const images = splitAtTopLevel(style.backgroundImage, ',');
+	const serialized = style.backgroundImage;
+	// A disabled overlay still occupies a slot before the first gradient.
+	const stacked = serialized.startsWith('none,')
+		? serialized.includes('linear-gradient(')
+		: serialized.startsWith('linear-gradient(') && serialized.includes('),');
+	if (!stacked) return null;
+	const images = splitAtTopLevel(serialized, ',');
 	if (
 		images.length < 2 ||
 		!images.every(

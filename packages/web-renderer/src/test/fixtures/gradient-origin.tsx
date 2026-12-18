@@ -1,6 +1,31 @@
 import {AbsoluteFill, useCurrentFrame} from 'remotion';
 const Component = () => {
 	const frame = useCurrentFrame();
+	if (frame === 26) {
+		// Turning off an overlay keeps its slot in the background lists.
+		return (
+			<AbsoluteFill style={{backgroundColor: 'white'}}>
+				<div
+					style={{
+						position: 'absolute',
+						left: 30,
+						top: 20,
+						width: 240,
+						height: 160,
+						padding: 20,
+						backgroundImage: 'none, linear-gradient(90deg, red 50%, blue 50%)',
+						backgroundClip: 'border-box, content-box',
+						backgroundOrigin: 'padding-box, content-box',
+						backgroundSize: '100% 100%, 80px 60px',
+						backgroundRepeat: 'repeat, no-repeat',
+						backgroundPosition: 'left top, right bottom',
+						backgroundColor: 'yellow',
+					}}
+				/>
+			</AbsoluteFill>
+		);
+	}
+
 	if (frame >= 20 && frame <= 22) {
 		return (
 			<AbsoluteFill style={{backgroundColor: 'white'}}>
@@ -341,5 +366,5 @@ export const gradientOrigin = {
 	width: 360,
 	height: 240,
 	fps: 30,
-	durationInFrames: 26,
+	durationInFrames: 27,
 } as const;

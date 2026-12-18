@@ -41,7 +41,7 @@ test('preserves fractional gradient edges and transformed child paint at 2×', a
 	}
 
 	const {width, height, component: Content} = gradientOrigin;
-	const frames = [15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25];
+	const frames = [15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26];
 	const results = await renderFramesOnWeb({
 		composition: gradientOrigin,
 		frames,
@@ -100,11 +100,23 @@ test('hidden subtrees do not expand the filter surface for stacked gradients', (
 	const visible = document.createElement('div');
 	visible.style.cssText =
 		'position:absolute;left:90px;width:40px;height:10px;background:red';
-	group.appendChild(visible);
+	const contents = document.createElement('div');
+	contents.style.cssText =
+		'display:contents;overflow:hidden;outline:80px solid red;box-shadow:0 0 60px blue';
+	group.appendChild(contents);
+	expect(bounds().width).toBe(100);
+	expect(bounds().height).toBe(100);
+	contents.appendChild(visible);
 	expect(bounds().width).toBe(130);
+
+	// Text nodes have no element for the tree walker to visit.
+	group.style.font = '20px monospace';
+	contents.append('MMMMMMMMMMMMMMMMMMMM');
+	expect(bounds().width).toBeGreaterThan(200);
+	expect(bounds().width).toBeLessThan(500);
 });
 
-test.for(['absolute', 'viewport', 'contained'] as const)(
+test.for(['absolute', 'viewport', 'contained', 'sticky'] as const)(
 	'fractional scrolling respects the gradient containing block %s',
 	async (mode, t) => {
 		if (t.task.file.projectName !== 'chromium') {
@@ -125,7 +137,7 @@ test.for(['absolute', 'viewport', 'contained'] as const)(
 						// Model fractional compositor offsets on a 1x display.
 						Object.defineProperties(node, {
 							scrollLeft: {value: 0.5},
-							scrollTop: {value: 0.25},
+							scrollTop: {value: mode === 'sticky' ? 10.5 : 0.25},
 						});
 						if (mode === 'viewport') return;
 
@@ -135,7 +147,7 @@ test.for(['absolute', 'viewport', 'contained'] as const)(
 							const r = bounds();
 							return new DOMRect(
 								r.left - node.scrollLeft,
-								r.top - node.scrollTop,
+								mode === 'sticky' ? r.top : r.top - node.scrollTop,
 								r.width,
 								r.height,
 							);
@@ -151,15 +163,22 @@ test.for(['absolute', 'viewport', 'contained'] as const)(
 				>
 					<div
 						style={{
-							position: mode === 'absolute' ? 'absolute' : 'fixed',
-							left: 10.375,
-							top: 12.125,
+							position:
+								mode === 'sticky'
+									? 'sticky'
+									: mode === 'absolute'
+										? 'absolute'
+										: 'fixed',
+							left: mode === 'sticky' ? 'auto' : 10.375,
+							top: mode === 'sticky' ? 20 : 12.125,
 							width: 60.375,
-							height: 40.25,
+							height: mode === 'sticky' ? 40 : 40.25,
 							translate:
 								modelScroll || mode === 'viewport'
 									? '0.25px 0.5px'
-									: '-0.25px 0.25px',
+									: mode === 'sticky'
+										? '-0.25px 0.5px'
+										: '-0.25px 0.25px',
 							backgroundImage: 'linear-gradient(90deg,red 50%,blue 50%)',
 						}}
 					/>
