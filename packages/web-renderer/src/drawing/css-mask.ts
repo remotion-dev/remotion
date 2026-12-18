@@ -1,5 +1,6 @@
 import type {InternalState} from '../internal-state';
 import {resolveSize, splitAtTopLevel} from './background-image-rect';
+import {getBoxBasedOnBackgroundClip} from './get-padding-box';
 import {
 	applyMaskComposite,
 	type MaskImageInfo,
@@ -48,6 +49,16 @@ export const createCssMask = async ({
 			return `url("${src}")`;
 		}),
 	);
+	const firstLayer = maskImageInfo.layers[0];
+	// Firefox clips a single URL to its origin inside a foreignObject.
+	// A transparent bottom layer switches to CSS layer compositing while
+	// preserving the sole mask's alpha, including outside its origin.
+	const expand =
+		images.length === 1 &&
+		firstLayer?.type === 'url' &&
+		firstLayer.usesInnerBox &&
+		/Firefox\//.test(navigator.userAgent);
+	if (expand) images.push('linear-gradient(transparent,transparent)');
 	const {svg, target, white} = createNativeMaskSvg({
 		ownerDocument: document,
 		// A box-clipped raster tile cannot paint into the capture padding.
@@ -82,9 +93,14 @@ export const createCssMask = async ({
 		if (layer === null) return true;
 		if (layer.type !== 'url') return false;
 		const [x, y] = splitAtTopLevel(layer.maskSize, ' ');
+		const origin = getBoxBasedOnBackgroundClip(
+			maskRect,
+			target.style,
+			layer.maskOrigin,
+		);
 		return (
-			resolveSize({value: x, containerSize: maskRect.width}) === 0 ||
-			resolveSize({value: y, containerSize: maskRect.height}) === 0
+			resolveSize({value: x, containerSize: origin.width}) === 0 ||
+			resolveSize({value: y, containerSize: origin.height}) === 0
 		);
 	});
 	if (empty && maskImageInfo.layers.some((layer) => layer?.type === 'url'))
@@ -101,6 +117,6 @@ export const createCssMask = async ({
 		target.style.transform = `translate(${(left - Math.floor(left)) / scale}px, ${(top - Math.floor(top)) / scale}px)`;
 	}
 
-	applyMaskComposite(target, maskImageInfo.composite);
+	applyMaskComposite(target, expand ? 'add' : maskImageInfo.composite);
 	return turnSvgIntoDrawable(svg, resources, null);
 };

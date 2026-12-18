@@ -404,8 +404,12 @@ for (const unsupported of [
 		maskMode: 'luminance',
 		maskImage: 'url("' + rasterMask + '"), linear-gradient(white, transparent)',
 	},
-	{maskOrigin: 'content-box'},
-	{maskClip: 'content-box'},
+	{
+		maskOrigin: 'content-box',
+		maskClip: 'content-box, no-clip',
+		maskImage: 'url("' + rasterMask + '"), url("' + rasterMask + '")',
+	},
+	{maskClip: 'no-clip'},
 ]) {
 	test(`rejects unsupported raster mask styles: ${JSON.stringify(unsupported)}`, async () => {
 		const Component = () => (
@@ -814,6 +818,121 @@ test('an all-none mask list leaves the element visible', async () => {
 	const actual = await (
 		await renderStillOnWeb({
 			composition: fixture,
+			frame: 0,
+			licenseKey: 'free-license',
+			inputProps: {},
+			allowHtmlInCanvas: false,
+		})
+	).blob({format: 'png'});
+	expect((await compareNativePixels(reference, actual)).mismatchedPixels).toBe(
+		0,
+	);
+});
+
+const maskBoxes = ['border-box', 'padding-box', 'content-box'];
+test.for(['repeat', 'no-repeat', 'repeat-x', 'round', 'space', 'round space'])(
+	'fits URL masks to inner boxes with %s',
+	async (maskRepeat) => {
+		const composition = {
+			id: 'inner-mask',
+			width: 288,
+			height: 384,
+			fps: 30,
+			durationInFrames: 1,
+			component: () => (
+				<div
+					style={{
+						backgroundColor: 'white',
+						display: 'grid',
+						gridTemplateColumns: 'repeat(3,96px)',
+					}}
+				>
+					{[false, true].flatMap((layered) =>
+						maskBoxes.flatMap((maskOrigin) =>
+							maskBoxes.map((maskClip) => (
+								<div
+									key={[maskOrigin, maskClip, layered].join('-')}
+									style={{
+										boxSizing: 'border-box',
+										width: 96,
+										height: 64,
+										padding: '6px 10px 10px 6px',
+										border: '4px solid blue',
+										backgroundColor: 'red',
+										maskImage:
+											'url("' +
+											rasterMask +
+											'")' +
+											(layered
+												? ',linear-gradient(black 50%, transparent 50%)'
+												: ''),
+										maskSize: layered ? '16px 8px, 100% 100%' : '16px 8px',
+										maskRepeat,
+										maskOrigin,
+										maskClip,
+										maskPosition: 'center',
+										maskComposite: layered ? 'intersect' : 'add',
+									}}
+								/>
+							)),
+						),
+					)}
+				</div>
+			),
+		};
+		const reference = await captureNativeReference(composition, 0, {
+			omitBackground: false,
+		});
+		const actual = await (
+			await renderStillOnWeb({
+				composition,
+				frame: 0,
+				licenseKey: 'free-license',
+				inputProps: {},
+				allowHtmlInCanvas: false,
+			})
+		).blob({format: 'png'});
+		expect(
+			(await compareNativePixels(reference, actual)).mismatchedPixels,
+		).toBe(0);
+	},
+);
+
+test('resolves zero-size tiles against the mask origin', async () => {
+	const composition = {
+		id: 'mask-inner-zero',
+		width: 192,
+		height: 64,
+		fps: 30,
+		durationInFrames: 1,
+		component: () => (
+			<div style={{display: 'flex', backgroundColor: 'white'}}>
+				{['padding-box', 'content-box'].map((maskOrigin) => (
+					<div
+						key={maskOrigin}
+						style={{
+							width: 96,
+							height: 64,
+							boxSizing: 'border-box',
+							padding: 8,
+							border: '4px solid blue',
+							backgroundColor: 'red',
+							maskImage: 'url("' + rasterMask + '")',
+							maskRepeat: 'round',
+							maskSize: 'calc(100% - 72px) 8px',
+							maskOrigin,
+						}}
+					/>
+				))}
+			</div>
+		),
+	};
+	const reference = await captureNativeReference(composition, 0, {
+		omitBackground: false,
+	});
+	const actual = await (
+		await renderStillOnWeb({
+			composition,
 			frame: 0,
 			licenseKey: 'free-license',
 			inputProps: {},

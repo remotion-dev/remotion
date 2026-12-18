@@ -82,21 +82,56 @@ export const handleMask = async ({
 				? solidFill
 				: null;
 		const operation = fill === null ? 'destination-in' : 'copy';
+		// Firefox samples a resized round tile at its position in the parent.
+		// Preserve that origin inside the SVG, then crop on draw. Never inflate
+		// a mask beyond the parent surface for offscreen content.
+		const single =
+			maskImageInfo.layers.length === 1 ? maskImageInfo.layers[0] : null;
+		const align =
+			single?.type === 'url' &&
+			single.usesInnerBox &&
+			single.maskRepeat.includes('round') &&
+			fill === null &&
+			/Firefox\//.test(navigator.userAgent);
+		const x = Math.round((precomposeRect.left - parentRect.left) * scale);
+		const y = Math.round((precomposeRect.top - parentRect.top) * scale);
+		const offsetX =
+			align &&
+			x > 0 &&
+			x + (maskRect.right - precomposeRect.left) * scale <= parentCanvas.width
+				? x
+				: 0;
+		const offsetY =
+			align &&
+			y > 0 &&
+			y + (maskRect.bottom - precomposeRect.top) * scale <= parentCanvas.height
+				? y
+				: 0;
 		const groupImage = await createCssMask({
 			fill,
 			maskImageInfo,
 			maskRect,
-			precomposeRect,
-			width: tempContext.canvas.width,
-			height: tempContext.canvas.height,
+			precomposeRect:
+				offsetX || offsetY
+					? new DOMRect(
+							precomposeRect.x - offsetX / scale,
+							precomposeRect.y - offsetY / scale,
+							precomposeRect.width + offsetX / scale,
+							precomposeRect.height + offsetY / scale,
+						)
+					: precomposeRect,
+			width: offsetX
+				? Math.min(parentCanvas.width, tempContext.canvas.width + offsetX)
+				: tempContext.canvas.width,
+			height: offsetY
+				? Math.min(parentCanvas.height, tempContext.canvas.height + offsetY)
+				: tempContext.canvas.height,
 			scale,
 			internalState,
 		});
 		// WebKit rounds fractional tile samples in the coordinate space of the
 		// drawing surface. Rasterize siblings on the same pixel grid. Only
 		// borrow the surface synchronously after the image has loaded.
-		const x = Math.round((precomposeRect.left - parentRect.left) * scale);
-		const y = Math.round((precomposeRect.top - parentRect.top) * scale);
 		// Measure the mask at its rounded draw position. A fractional capture
 		// origin can move its last pixel past the parent surface.
 		if (
@@ -161,7 +196,7 @@ export const handleMask = async ({
 		if (!mask) throw new Error('Could not create mask group context');
 		try {
 			// Rasterize the native mask group before applying it to the content.
-			mask.drawImage(groupImage, 0, 0);
+			mask.drawImage(groupImage, -offsetX, -offsetY);
 			tempContext.globalCompositeOperation = operation;
 			tempContext.drawImage(mask.canvas, 0, 0);
 		} finally {

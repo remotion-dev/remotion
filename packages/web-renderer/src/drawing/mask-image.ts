@@ -12,6 +12,8 @@ export type UrlMaskImageInfo = {
 	maskSize: string;
 	maskRepeat: string;
 	maskPosition: string;
+	maskOrigin: string;
+	usesInnerBox: boolean;
 };
 
 type SingleMaskImageInfo =
@@ -242,6 +244,7 @@ const validateUrlMaskImageStyle = (
 			axes.every((axis) =>
 				['repeat', 'no-repeat', 'space', 'round'].includes(axis),
 			));
+	const boxes = ['border-box', 'padding-box', 'content-box'];
 	const unsupportedProperties = [
 		!isSupportedSize ? `mask-size: ${maskSize}` : null,
 		!isSupportedPosition ? `mask-position: ${maskPosition}` : null,
@@ -249,20 +252,27 @@ const validateUrlMaskImageStyle = (
 		!['', 'alpha', 'match-source', 'luminance'].includes(maskMode)
 			? `mask-mode: ${maskMode}`
 			: null,
-		maskOrigin !== 'border-box' ? `mask-origin: ${maskOrigin}` : null,
-		maskClip !== 'border-box' ? `mask-clip: ${maskClip}` : null,
+		!boxes.includes(maskOrigin) ? `mask-origin: ${maskOrigin}` : null,
+		!boxes.includes(maskClip) ? `mask-clip: ${maskClip}` : null,
 	].filter((property): property is string => property !== null);
 
 	if (unsupportedProperties.length > 0) {
 		throw new Error(
-			'@remotion/web-renderer only supports URL masks with pixel/percentage/CSS-math/auto/contain/cover sizing, repeat/no-repeat/round/space tiling, pixel/percentage/CSS-math mask positioning, and the border box as origin and clip. ' +
+			'@remotion/web-renderer only supports URL masks with pixel/percentage/CSS-math/auto/contain/cover sizing, repeat/no-repeat/round/space tiling, pixel/percentage/CSS-math mask positioning, and border-box, padding-box or content-box as origin and clip. ' +
 				`Unsupported value${unsupportedProperties.length === 1 ? '' : 's'}: ${unsupportedProperties.join(', ')}`,
 		);
 	}
 
 	// destination-in only reads alpha. Use CSS to convert luminance to alpha first.
 	if (maskMode === 'luminance') return {type: 'luminance-url'} as const;
-	return {type: 'url', maskSize, maskRepeat, maskPosition} as const;
+	return {
+		type: 'url',
+		maskSize,
+		maskRepeat,
+		maskPosition,
+		maskOrigin,
+		usesInnerBox: maskOrigin !== 'border-box' || maskClip !== 'border-box',
+	} as const;
 };
 
 const parseSingleMaskImage = (
@@ -364,6 +374,7 @@ export const parseMaskImage = (
 	if (
 		layers.length === 1 &&
 		layers[0]?.type === 'url' &&
+		!layers[0].usesInnerBox &&
 		!needsCssTiling(layers[0].maskRepeat)
 	)
 		return layers[0];
