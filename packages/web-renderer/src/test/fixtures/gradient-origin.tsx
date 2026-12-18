@@ -1,6 +1,47 @@
 import {AbsoluteFill, useCurrentFrame} from 'remotion';
 const Component = () => {
 	const frame = useCurrentFrame();
+	if (frame === 35 || frame === 36) {
+		const repeats = [
+			'space',
+			'space no-repeat',
+			'no-repeat space',
+			'space repeat',
+			'repeat space',
+			'space space',
+		];
+		return (
+			<AbsoluteFill style={{backgroundColor: 'white'}}>
+				{repeats.map((repeat, i) => (
+					<div
+						key={repeat}
+						style={{
+							position: 'absolute',
+							left: 10 + (i % 3) * 120,
+							top: 10 + Math.floor(i / 3) * 120,
+							width: 100,
+							height: 100,
+							backgroundImage:
+								frame === 35
+									? 'linear-gradient(red,red)'
+									: 'linear-gradient(90deg,red 50%,blue 50%)',
+							backgroundSize:
+								i === 5
+									? '60px 60px'
+									: frame === 35
+										? '50px 50px'
+										: i === 0
+											? '24px 24px'
+											: '30px 30px',
+							backgroundRepeat: repeat,
+							backgroundPosition: i === 0 ? '0% 0%' : '50% 50%',
+						}}
+					/>
+				))}
+			</AbsoluteFill>
+		);
+	}
+
 	if (frame === 33 || frame === 34) {
 		const angles = frame === 33 ? [60, 60, 15, 240] : [75, 80, 105, 330];
 		return (
@@ -420,5 +461,5 @@ export const gradientOrigin = {
 	width: 360,
 	height: 240,
 	fps: 30,
-	durationInFrames: 35,
+	durationInFrames: 37,
 } as const;

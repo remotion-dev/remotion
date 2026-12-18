@@ -10,7 +10,7 @@ export const getPrecomposedLayerGeometry = ({
 	parentRect,
 	scale,
 	is3DPrecomposition,
-	preserveGradientDensity = false,
+	preserveGradientDensity,
 }: {
 	precomposeRect: DOMRect;
 	dimensions: DOMRect;
@@ -18,7 +18,7 @@ export const getPrecomposedLayerGeometry = ({
 	parentRect: DOMRect;
 	scale: number;
 	is3DPrecomposition: boolean;
-	preserveGradientDensity?: boolean;
+	preserveGradientDensity: boolean | null;
 }) => {
 	if (is3DPrecomposition) {
 		// Browsers rasterize a plane at the size it is projected to.

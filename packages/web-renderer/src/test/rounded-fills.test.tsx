@@ -1,5 +1,7 @@
 import {expect, test} from 'vitest';
 import '../symbol-dispose';
+import {parseBorderRadius} from '../drawing/border-radius';
+import {drawRoundedFill} from '../drawing/rounded-fill';
 import {renderFramesOnWeb, renderStillOnWeb} from '../render-still-on-web';
 import {roundedFills} from './fixtures/rounded-fills';
 import {captureNativeReference, compareNativePixels} from './native-reference';
@@ -54,5 +56,40 @@ test('updates painted corners when only the shape changes in a batch', async (t)
 		expect(
 			(await compareNativePixels(reference, actual)).mismatchedPixels,
 		).toBe(0);
+	}
+});
+
+test('avoids image resampling for a fractional device-space origin', async (t) => {
+	if (t.task.file.projectName !== 'chromium') {
+		t.skip();
+		return;
+	}
+
+	const element = document.createElement('div');
+	element.style.cssText =
+		'width:100px;height:100px;border-radius:12px;background:linear-gradient(90deg, red 50%, blue 50%)';
+	document.body.appendChild(element);
+	try {
+		const ctx = new OffscreenCanvas(180, 180).getContext('2d')!;
+		ctx.scale(1.5, 1.5);
+		const style = getComputedStyle(element);
+		const corners = parseBorderRadius({
+			borderRadius: style.borderRadius,
+			width: 100,
+			height: 100,
+		});
+		const paint = (x: number, y: number) =>
+			drawRoundedFill({
+				ctx,
+				element,
+				style,
+				corners,
+				rect: new DOMRect(x, y, 100, 100),
+			});
+		expect(await paint(2, 2)).toBe(true);
+		expect(await paint(1, 2)).toBe(false);
+		expect(await paint(2, 1)).toBe(false);
+	} finally {
+		element.remove();
 	}
 });

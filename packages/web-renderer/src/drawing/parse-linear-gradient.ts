@@ -356,7 +356,7 @@ export const parseLinearGradient = (
 };
 
 export const createCanvasGradient = ({
-	tileEngine = null,
+	tileEngine,
 	ctx,
 	rect,
 	gradientInfo,
@@ -364,7 +364,7 @@ export const createCanvasGradient = ({
 	offsetTop,
 	cssPixelsPerUnit,
 }: {
-	tileEngine?: 'webkit' | 'chromium' | null;
+	tileEngine: 'webkit' | 'chromium' | null;
 	ctx: OffscreenCanvasRenderingContext2D;
 	rect: DOMRect;
 	gradientInfo: LinearGradientInfo;

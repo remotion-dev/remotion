@@ -50,8 +50,8 @@ export const drawRoundedFill = async ({
 		matrix.d !== matrix.a ||
 		matrix.b !== 0 ||
 		matrix.c !== 0 ||
-		!Number.isInteger(matrix.e) ||
-		!Number.isInteger(matrix.f)
+		!Number.isInteger(left * matrix.a + matrix.e) ||
+		!Number.isInteger(top * matrix.d + matrix.f)
 	)
 		return false;
 

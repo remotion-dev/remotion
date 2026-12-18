@@ -260,6 +260,18 @@ const getPatternRepeat = (backgroundRepeat: string) => {
 	);
 };
 
+// Chromium allocates gaps in 1/64 CSS pixel layout units.
+const tileStride = (
+	size: number,
+	area: number,
+	count: number,
+	chromium: boolean,
+) => {
+	if (count < 2) return size;
+	const gap = (area - size * count) / (count - 1);
+	return size + (chromium ? Math.floor(gap * 64) / 64 : gap);
+};
+
 // Crop on the original tile's pixel grid so that resampling preserves
 // both the phase of the repeat and the color of hard stops.
 const gradientAxis = ({
@@ -610,7 +622,9 @@ export const getBackgroundFill = async ({
 
 		const gradientInfo = parseLinearGradient(backgroundImage);
 		if (gradientInfo) {
+			const layerRepeat = backgroundRepeat.split(',')[0].trim();
 			const rect = getBackgroundImageRect({
+				backgroundRepeat: layerRepeat,
 				backgroundPosition,
 				backgroundSize,
 				positioningArea,
@@ -618,6 +632,29 @@ export const getBackgroundFill = async ({
 			});
 
 			if (!(rect.width > 0 && rect.height > 0)) return null;
+			// Each space tile includes a transparent gutter. Two or more tiles
+			// anchor to the positioning area and ignore background-position.
+			const [rx, ry = rx] = layerRepeat.split(/\s+/);
+			const columns =
+				rx === 'space' ? Math.floor(positioningArea.width / rect.width) : 0;
+			const rows =
+				ry === 'space' ? Math.floor(positioningArea.height / rect.height) : 0;
+			const chromium = /Chrome\/|Chromium\//.test(navigator.userAgent);
+			const strideX = tileStride(
+				rect.width,
+				positioningArea.width,
+				columns,
+				chromium,
+			);
+			const strideY = tileStride(
+				rect.height,
+				positioningArea.height,
+				rows,
+				chromium,
+			);
+			if (columns > 1) rect.x = positioningArea.left;
+			if (rows > 1) rect.y = positioningArea.top;
+
 			// The origin sizes the tile. The clip may expose adjacent tiles
 			// underneath a transparent border. Keep the direct gradient when
 			// the paint area fits within a single tile.
@@ -627,9 +664,13 @@ export const getBackgroundFill = async ({
 				rect.top > boundingRect.top ||
 				rect.bottom < boundingRect.bottom
 			) {
-				// parseLinearGradient consumes the first layer. Canvas accepts only its repeat value.
 				const repeat = getPatternRepeat(
-					backgroundRepeat.split(',')[0].trim().replace(/space/g, 'no-repeat'),
+					layerRepeat.includes('space')
+						? [
+								rx === 'space' ? (columns > 1 ? 'repeat' : 'no-repeat') : rx,
+								ry === 'space' ? (rows > 1 ? 'repeat' : 'no-repeat') : ry,
+							].join(' ')
+						: layerRepeat,
 				);
 				const matrix = contextToDraw.getTransform();
 				const extent = Math.min(
@@ -640,20 +681,19 @@ export const getBackgroundFill = async ({
 					matrix.b === 0 && matrix.c === 0 && matrix.a > 0 && matrix.d > 0;
 				// Chromium caps repeated picture tiles at 2048² pixels before
 				// rounding each dimension up. A single non-repeating fill stays sharp.
-				const chromium = /Chrome\/|Chromium\//.test(navigator.userAgent);
-				const area = rect.width * rect.height * matrix.a * matrix.d;
+				const area = strideX * strideY * matrix.a * matrix.d;
 				const reduction =
 					aligned &&
 					repeat !== 'no-repeat' &&
 					area > 2048 ** 2 &&
-					(rect.width * matrix.a > extent || rect.height * matrix.d > extent) &&
+					(strideX * matrix.a > extent || strideY * matrix.d > extent) &&
 					chromium
 						? 2048 / Math.sqrt(area)
 						: 1;
 				const x = gradientAxis({
 					reduction,
 					start: rect.left - offsetLeft,
-					length: rect.width,
+					length: strideX,
 					scale: Math.hypot(matrix.a, matrix.b),
 					translation: matrix.e,
 					viewport: contextToDraw.canvas.width,
@@ -664,7 +704,7 @@ export const getBackgroundFill = async ({
 				const y = gradientAxis({
 					reduction,
 					start: rect.top - offsetTop,
-					length: rect.height,
+					length: strideY,
 					scale: Math.hypot(matrix.c, matrix.d),
 					translation: matrix.f,
 					viewport: contextToDraw.canvas.height,
@@ -722,6 +762,7 @@ export const getBackgroundFill = async ({
 			}
 
 			const gradient = createCanvasGradient({
+				tileEngine: null,
 				ctx: contextToDraw,
 				rect,
 				gradientInfo,

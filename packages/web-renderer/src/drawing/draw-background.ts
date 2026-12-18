@@ -161,10 +161,17 @@ export const drawBackground = async ({
 		originY: number,
 	) => {
 		if (!fill) return;
+		const previousQuality =
+			backgroundImage.startsWith('linear-gradient(') &&
+			layer.backgroundRepeat.includes('space')
+				? target.imageSmoothingQuality
+				: null;
 		const previousSmoothing = target.imageSmoothingEnabled;
 		using _restoreImageSmoothing = {
 			[Symbol.dispose]: () => {
 				target.imageSmoothingEnabled = previousSmoothing;
+				if (previousQuality !== null)
+					target.imageSmoothingQuality = previousQuality;
 			},
 		};
 		if (
@@ -213,6 +220,9 @@ export const drawBackground = async ({
 			target.restore();
 			return;
 		}
+
+		// Fractional gaps need full-precision bilinear sampling in software Chromium.
+		if (previousQuality !== null) target.imageSmoothingQuality = 'medium';
 
 		const previous = target.fillStyle;
 		target.fillStyle = fill;
