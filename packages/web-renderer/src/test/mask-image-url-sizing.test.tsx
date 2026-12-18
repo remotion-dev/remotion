@@ -600,3 +600,71 @@ test.for(['round', 'space'])(
 		).toBe(0);
 	},
 );
+
+test.for(['border-box', 'border-box, no-clip', 'no-translate', 'reverse'])(
+	'keeps translated SVG mask overflow %s',
+	async (mode) => {
+		const fixture = {
+			component: () => (
+				<div style={{backgroundColor: 'white', width: 120, height: 64}}>
+					<svg width={120} height={64} style={{position: 'absolute'}}>
+						<defs>
+							<mask
+								id="overflow-tile"
+								maskUnits="userSpaceOnUse"
+								x={0}
+								y={0}
+								width={80}
+								height={32}
+							>
+								<rect x={16} y={0} width={64} height={32} fill="white" />
+							</mask>
+						</defs>
+					</svg>
+					<div
+						style={{
+							position: 'absolute',
+							left: mode === 'no-translate' ? 16 : 80,
+							top: 16,
+							width: 32,
+							height: 32,
+							maskClip: mode === 'border-box, no-clip' ? mode : 'border-box',
+							transform: mode === 'no-translate' ? 'none' : 'translateX(-64px)',
+							maskImage:
+								mode === 'reverse'
+									? 'url("#overflow-tile"), url("' + rasterMask + '")'
+									: 'url("' + rasterMask + '"), url("#overflow-tile")',
+							maskSize:
+								mode === 'reverse' ? 'auto, 16px 8px' : '16px 8px, auto',
+							maskRepeat:
+								mode === 'reverse' ? 'no-repeat, round' : 'round, no-repeat',
+							maskComposite: 'add',
+						}}
+					>
+						<div style={{width: 80, height: 32, backgroundColor: 'red'}} />
+					</div>
+				</div>
+			),
+			id: 'mask-overflow-tiles',
+			width: 120,
+			height: 64,
+			durationInFrames: 1,
+			fps: 30,
+		};
+		const reference = await captureNativeReference(fixture, 0, {
+			omitBackground: false,
+		});
+		const actual = await (
+			await renderStillOnWeb({
+				composition: fixture,
+				frame: 0,
+				inputProps: {},
+				licenseKey: 'free-license',
+				allowHtmlInCanvas: false,
+			})
+		).blob({format: 'png'});
+		expect(
+			(await compareNativePixels(reference, actual)).mismatchedPixels,
+		).toBe(0);
+	},
+);

@@ -147,6 +147,27 @@ const getMaskMode = (computedStyle: CSSStyleDeclaration, layer: number) =>
 
 export const needsCssTiling = (repeat: string) => /round|space/.test(repeat);
 
+export const isBoxClippedTiledMask = (
+	info: Extract<MaskImageInfo, {type: 'layers'}>,
+) => {
+	if (
+		!info.layers.some(
+			(layer) => layer?.type === 'url' && needsCssTiling(layer.maskRepeat),
+		)
+	)
+		return false;
+
+	// SVG mask regions can reveal descendants beyond the border box, even
+	// with mask-clip: border-box. Chromium clips the mixed HTML mask to
+	// the box but paints the extra padding inside a foreignObject.
+	const clips = splitAtTopLevel(info.style.maskClip, ',');
+	return info.layers.every((layer, index) =>
+		layer?.type === 'svg-mask'
+			? /Chrome\/|Chromium\//.test(navigator.userAgent)
+			: clips[index % clips.length] !== 'no-clip',
+	);
+};
+
 const validateUrlMaskImageStyle = (
 	computedStyle: CSSStyleDeclaration,
 	layer: number,

@@ -2,7 +2,7 @@ import type {InternalState} from '../internal-state';
 import {
 	applyMaskComposite,
 	type MaskImageInfo,
-	needsCssTiling,
+	isBoxClippedTiledMask,
 } from './mask-image';
 import {createNativeMaskSvg} from './native-mask-svg';
 import {getRasterImageDataUrl} from './raster-image-loader';
@@ -49,12 +49,7 @@ export const createCssMask = async ({
 		ownerDocument: document,
 		// A box-clipped raster tile cannot paint into the capture padding.
 		// Extra paint changes software Chromium's sampling of fractional tiles.
-		paintCapturePadding:
-			maskImageInfo.style.maskClip.includes('no-clip') ||
-			maskImageInfo.layers.some((layer) => layer?.type === 'svg-mask') ||
-			!maskImageInfo.layers.some(
-				(layer) => layer?.type === 'url' && needsCssTiling(layer.maskRepeat),
-			),
+		paintCapturePadding: !isBoxClippedTiledMask(maskImageInfo),
 		maskRect,
 		precomposeRect,
 		referenceRect: maskRect,

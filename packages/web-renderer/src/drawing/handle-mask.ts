@@ -2,7 +2,11 @@ import {getBiggestBoundingClientRect} from '../get-biggest-bounding-client-rect'
 import type {InternalState} from '../internal-state';
 import {getBackgroundImageRect, splitAtTopLevel} from './background-image-rect';
 import {createCssMask} from './css-mask';
-import {type MaskImageInfo, needsCssTiling} from './mask-image';
+import {
+	isBoxClippedTiledMask,
+	type MaskImageInfo,
+	needsCssTiling,
+} from './mask-image';
 import {isWebKit} from './opacity';
 import {getRasterImage} from './raster-image-loader';
 import {createSvgClipMask} from './svg-clip-mask';
@@ -77,10 +81,7 @@ export const handleMask = async ({
 		// borrow the surface synchronously after the image has loaded.
 		if (
 			isWebKit(navigator.userAgent) &&
-			maskImageInfo.layers.some(
-				(layer) => layer?.type === 'url' && needsCssTiling(layer.maskRepeat),
-			) &&
-			!maskImageInfo.style.maskClip.includes('no-clip') &&
+			isBoxClippedTiledMask(maskImageInfo) &&
 			maskRect.left >= parentRect.left &&
 			maskRect.top >= parentRect.top &&
 			(maskRect.right - parentRect.left) * scale <= parentCanvas.width &&
