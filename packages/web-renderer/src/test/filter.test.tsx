@@ -3,7 +3,12 @@ import {calculateTransforms} from '../drawing/calculate-transforms';
 import {drawCssFilterImage} from '../drawing/css-filter-image';
 import {applySvgFilterToPrecomposedCanvas} from '../drawing/handle-filter';
 import {renderStillOnWeb} from '../render-still-on-web';
-import {cssFilterGrid, filter, filteredGroup} from './fixtures/filter';
+import {
+	cssFilterGrid,
+	filter,
+	filteredGroup,
+	nestedBlur,
+} from './fixtures/filter';
 import '../symbol-dispose';
 import {filterContainingBlockReference} from './fixtures/filter-containing-block';
 import {
@@ -175,7 +180,7 @@ test('preserves filter containing-block geometry and priority during capture', (
 	}
 });
 
-test.for([cssFilterGrid, filteredGroup])(
+test.for([cssFilterGrid, filteredGroup, nestedBlur])(
 	'matches native CSS filters without canvas filters ($id)',
 	async (composition, t) => {
 		if ('filter' in OffscreenCanvasRenderingContext2D.prototype) {

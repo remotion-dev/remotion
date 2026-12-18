@@ -86,7 +86,12 @@ import {complexNestedSvg} from './fixtures/complex-nested-svg';
 import {deeplyNestedTransform} from './fixtures/deeply-nested-transform';
 import {depthEdges, splitEdges} from './fixtures/depth-edge-cases';
 import {displayNone} from './fixtures/display-none';
-import {filter, filteredGroup, cssFilterGrid} from './fixtures/filter';
+import {
+	filter,
+	filteredGroup,
+	cssFilterGrid,
+	nestedBlur,
+} from './fixtures/filter';
 import {
 	filterColorSpaceModes,
 	filterColorSpaceShadow,
@@ -656,6 +661,7 @@ export const Root: React.FC = () => {
 				<Composition {...filter} />
 				<Composition {...filteredGroup} />
 				<Composition {...cssFilterGrid} />
+				<Composition {...nestedBlur} />
 				{filterColorSpaceModes.flatMap((mode) =>
 					[false, true].map((literal) => {
 						const composition = filterColorSpaceShadow(mode, literal);

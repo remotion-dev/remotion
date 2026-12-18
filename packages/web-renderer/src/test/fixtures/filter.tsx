@@ -160,3 +160,27 @@ export const filteredGroup = {
 		</AbsoluteFill>
 	),
 };
+
+export const nestedBlur = {
+	id: 'nested-blur',
+	width: 180,
+	height: 180,
+	fps: 30,
+	durationInFrames: 1,
+	component: () => (
+		<AbsoluteFill style={{backgroundColor: 'white'}}>
+			<div
+				style={{
+					position: 'absolute',
+					left: 40,
+					top: 40,
+					width: 100,
+					height: 100,
+					filter: 'invert(1)',
+				}}
+			>
+				<AbsoluteFill style={{backgroundColor: 'red', filter: 'blur(10px)'}} />
+			</div>
+		</AbsoluteFill>
+	),
+};

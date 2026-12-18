@@ -52,16 +52,20 @@ export const drawCssFilterImage = async ({
 	// load on the outer SVG. An SVG image participates in its resource loading.
 	const inner = ownerDocument.createElementNS(ns, 'svg');
 	const image = ownerDocument.createElementNS(ns, 'image');
-	for (const node of [inner, image]) {
-		node.setAttribute('width', String(source.width));
-		node.setAttribute('height', String(source.height));
-	}
-
+	// Exclude the transparent filter padding from the inner SVG viewport.
+	// Otherwise WebKit expands that padding again for the parent shadow.
+	image.setAttribute('width', String(source.width));
+	image.setAttribute('height', String(source.height));
 	image.setAttribute('href', data);
 	inner.style.display = 'block';
 	inner.style.position = 'absolute';
-	inner.style.left = -edges.left + 'px';
-	inner.style.top = -edges.top + 'px';
+	inner.setAttribute('width', String(source.width - edges.left - edges.right));
+	inner.setAttribute(
+		'height',
+		String(source.height - edges.top - edges.bottom),
+	);
+	image.setAttribute('x', String(-edges.left));
+	image.setAttribute('y', String(-edges.top));
 	inner.append(image);
 	host.append(inner);
 	group.append(host);
