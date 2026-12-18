@@ -208,7 +208,14 @@ const borders = [
 	'4px solid #071642',
 	'8px solid transparent',
 ];
-const BorderedBackdrop = () => {
+const shadows = [
+	'6px 6px black',
+	'0 4px 8px #0008',
+	'inset 0 0 4px white',
+	'0 0 0 2px #fff8',
+];
+
+const RoundedPanel = ({shadow}: {readonly shadow: boolean}) => {
 	const frame = useCurrentFrame();
 	return (
 		<AbsoluteFill style={{backgroundColor: '#122848'}}>
@@ -235,7 +242,8 @@ const BorderedBackdrop = () => {
 					borderRadius: 16,
 					backgroundColor: frame % 8 < 4 ? 'transparent' : '#ffffff40',
 					backdropFilter: frame < 8 ? 'blur(8px)' : 'brightness(0.5)',
-					border: borders[frame % 4],
+					border: shadow ? undefined : borders[frame % 4],
+					boxShadow: shadow ? shadows[frame % 4] : undefined,
 				}}
 			/>
 		</AbsoluteFill>
@@ -243,10 +251,16 @@ const BorderedBackdrop = () => {
 };
 
 export const borderedBackdrop = {
-	component: BorderedBackdrop,
+	component: () => <RoundedPanel shadow={false} />,
 	id: 'bordered-backdrop',
 	width: 180,
 	height: 120,
 	durationInFrames: 16,
 	fps: 30,
+};
+
+export const shadowedBackdrop = {
+	...borderedBackdrop,
+	component: () => <RoundedPanel shadow />,
+	id: 'shadowed-backdrop',
 };

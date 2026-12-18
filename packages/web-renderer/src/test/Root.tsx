@@ -6,6 +6,7 @@ import {ancestorSelector} from './fixtures/ancestor-selector';
 import {
 	backdropFilter,
 	borderedBackdrop,
+	shadowedBackdrop,
 	colorBackdropCases,
 } from './fixtures/backdrop-filter';
 import {backfaceVisibilityMask} from './fixtures/backface-visibility-mask';
@@ -568,6 +569,7 @@ export const Root: React.FC = () => {
 			<Composition {...threeDTransformOpacity} />
 			<Folder name="BackdropColor">
 				<Composition {...borderedBackdrop} />
+				<Composition {...shadowedBackdrop} />
 				{colorBackdropCases.map((scene) => (
 					<Composition
 						key={scene.mode}

@@ -3,6 +3,7 @@ import {
 	getBackdropGradients,
 	maxBackdropRadius,
 } from './backdrop-gradients';
+import {getShadowOutsets} from './draw-box-shadow';
 import {hasHardImageEdges} from './has-hard-image-edges';
 
 export const canRoundBackdrop = (
@@ -22,7 +23,6 @@ export const canRoundBackdrop = (
 			Number.isInteger(parseFloat(style.borderWidth) * scale) &&
 			/^rgba?\([\d., ]+\)$/.test(style.borderColor) &&
 			style.borderImageSource === 'none')) &&
-	style.boxShadow === 'none' &&
 	style.maskImage === 'none' &&
 	['', 'round', 'superellipse(1)'].includes(
 		style.getPropertyValue('corner-shape'),
@@ -72,18 +72,28 @@ export type BackdropCaption = {
 	draw: (context: OffscreenCanvasRenderingContext2D) => Promise<void> | void;
 };
 
+type SampleEdges = (
+	points: readonly (readonly [number, number])[],
+) => Uint8ClampedArray | null;
+
 const maskCorners = ({
 	paint,
 	radius,
 	mask,
 	clip,
 	foreground,
+	offsetX,
+	offsetY,
+	sampleEdges,
 }: {
 	paint: OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D;
 	radius: number;
 	mask: OffscreenCanvas | null;
 	clip: CornerClip;
 	foreground: OffscreenCanvasRenderingContext2D | null;
+	offsetX: number;
+	offsetY: number;
+	sampleEdges: SampleEdges | null;
 }) => {
 	const {width, height} = paint.canvas;
 	const size = 2 * radius;
@@ -126,8 +136,8 @@ const maskCorners = ({
 		const softwareMask = mask ? readCorners(mask).data : null;
 		const {data} = image;
 		// When overflowing content expands the layer, the analytic clip covers
-		// the first pixel beyond the right and bottom tangents. Sample the
-		// mirrored edge of the blur before masking the interior corner pixels.
+		// a pixel outside each exposed tangent. Blur mirrors the edge of
+		// the panel, but a color filter reads the adjacent backdrop pixel.
 		if (
 			foreground &&
 			!clip.radial &&
@@ -135,22 +145,38 @@ const maskCorners = ({
 			(foreground.canvas.width > width || foreground.canvas.height > height)
 		) {
 			const coverage = cornerCoverage(-1, radius - 1, radius, clip);
-			const edge = (x: number, y: number, toX: number, toY: number) => {
+			const points = [
+				[-1, radius - 1],
+				[width - radius, -1],
+				[width, height - radius],
+				[radius - 1, height],
+			] as const;
+			const outside = sampleEdges?.(points);
+			const edge = (index: number, x: number, y: number) => {
+				const [toX, toY] = points[index];
 				const start = 4 * (y * size + x);
 				const pixel = foreground.createImageData(1, 1);
 				const alpha = Math.round(255 * coverage);
 				if (!alpha) return;
 				for (let c = 0; c < 3; c++)
 					pixel.data[c] =
-						(Math.round(data[start + c] * coverage) * 255) / alpha;
+						(Math.round(
+							(outside?.[index * 4 + c] ?? data[start + c]) * coverage,
+						) *
+							255) /
+						alpha;
 				pixel.data[3] = alpha;
-				foreground.putImageData(pixel, toX, toY);
+				foreground.putImageData(pixel, toX + offsetX, toY + offsetY);
 			};
 
-			if (foreground.canvas.width > width)
-				edge(size - 1, radius, width, height - radius);
-			if (foreground.canvas.height > height)
-				edge(radius - 1, size - 1, radius - 1, height);
+			if (offsetX > 0) {
+				edge(0, 0, radius - 1);
+			}
+
+			if (offsetY > 0) edge(1, radius, 0);
+			if (foreground.canvas.width > width + offsetX) edge(2, size - 1, radius);
+			if (foreground.canvas.height > height + offsetY)
+				edge(3, radius - 1, size - 1);
 		}
 
 		const {fround} = Math;
@@ -202,6 +228,8 @@ export const drawRoundedBackdrop = async ({
 	radius,
 	tint,
 	border,
+	shadow,
+	sampleEdges,
 	paintCaption,
 }: {
 	paint: OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D;
@@ -211,12 +239,18 @@ export const drawRoundedBackdrop = async ({
 	radius: number;
 	tint: string;
 	border: string | null;
+	shadow: string | null;
+	sampleEdges: SampleEdges | null;
 	paintCaption: BackdropCaption | null;
 }) => {
 	const {width, height} = paint.canvas;
 	if (radius * 2 > Math.min(width, height)) return false;
 	const software = hasHardImageEdges();
-	const tinted = Boolean(border) || tint !== 'rgba(0, 0, 0, 0)';
+	const {x, y, right, bottom} = getShadowOutsets(shadow ?? 'none');
+	if (shadow && (width + x + right > 4096 || height + y + bottom > 4096))
+		return false;
+	const tinted =
+		Boolean(shadow) || Boolean(border) || tint !== 'rgba(0, 0, 0, 0)';
 	// Clip antialiasing can extend by one device pixel when layout
 	// overflow makes the foreground larger than the panel.
 	// Software Chromium clips thin border coverage at the right and bottom
@@ -232,7 +266,10 @@ export const drawRoundedBackdrop = async ({
 			: 0;
 	const layer =
 		software || tinted || paintCaption
-			? new OffscreenCanvas(width + extraX + padding, height + extraY + padding)
+			? new OffscreenCanvas(
+					width + extraX + padding + x + right,
+					height + extraY + padding + y + bottom,
+				)
 			: null;
 	try {
 		const ctx = layer?.getContext('2d');
@@ -253,24 +290,43 @@ export const drawRoundedBackdrop = async ({
 				mask: software ? layer : null,
 				clip: {gradients, radial: usesRadialClip()},
 				foreground: ctx ?? null,
+				offsetX: x,
+				offsetY: y,
+				sampleEdges,
 			})
 		)
 			return false;
 		if ((tinted || paintCaption) && ctx && layer) {
 			if (tinted) {
-				ctx.clearRect(0, 0, width, height);
+				if (software) ctx.clearRect(0, 0, width, height);
 				// Rasterize the rounded CSS color as its own layer. Drawing an SVG
 				// straight onto the blur changes rounding where both layers fade.
-				// Let CSS paint the tint and border together so their antialiased
-				// edges share a clip. Both colors are validated by canRoundBackdrop.
-				const foreground = border
-					? `<foreignObject width="100%" height="100%"><div xmlns="http://www.w3.org/1999/xhtml" style="width:${width}px;height:${height}px;box-sizing:border-box;border:${border};border-radius:${radius}px;background-color:${tint}"></div></foreignObject>`
-					: `<rect width="${width}" height="${height}" rx="${radius}" fill="${tint}"/>`;
+				// CSS paints the shadows, tint and border with a shared rounded clip.
+				let foreground: string;
+				if (border || shadow) {
+					const box = document.createElement('div');
+					Object.assign(box.style, {
+						position: 'absolute',
+						left: x + 'px',
+						top: y + 'px',
+						width: width + 'px',
+						height: height + 'px',
+						boxSizing: 'border-box',
+						border: border ?? 'none',
+						borderRadius: radius + 'px',
+						backgroundColor: tint,
+						boxShadow: shadow ?? 'none',
+					});
+					foreground = `<foreignObject width="100%" height="100%">${new XMLSerializer().serializeToString(box)}</foreignObject>`;
+				} else {
+					foreground = `<rect width="${width}" height="${height}" rx="${radius}" fill="${tint}"/>`;
+				}
+
 				const img = new Image();
 				img.src =
 					'data:image/svg+xml,' +
 					encodeURIComponent(
-						`<svg xmlns="http://www.w3.org/2000/svg" width="${width + padding}" height="${height + padding}">${foreground}</svg>`,
+						`<svg xmlns="http://www.w3.org/2000/svg" width="${width + padding + x + right}" height="${height + padding + y + bottom}">${foreground}</svg>`,
 					);
 				try {
 					await img.decode();
@@ -282,10 +338,19 @@ export const drawRoundedBackdrop = async ({
 			} else if (software) ctx.clearRect(0, 0, width, height);
 			// Chromium composites the glyphs and translucent tint together.
 			// Painting glyphs over the finished blur rounds edge pixels twice.
-			if (paintCaption) await paintCaption.draw(ctx);
+			if (paintCaption) {
+				ctx.save();
+				ctx.translate(x, y);
+				try {
+					await paintCaption.draw(ctx);
+				} finally {
+					ctx.restore();
+				}
+			}
+
 			if (!software) {
 				ctx.globalCompositeOperation = 'destination-over';
-				ctx.drawImage(paint.canvas, 0, 0);
+				ctx.drawImage(paint.canvas, x, y);
 			}
 		}
 
@@ -296,7 +361,7 @@ export const drawRoundedBackdrop = async ({
 			// destination. Accelerated Chromium blends both on the same layer.
 			if (software || !layer) context.drawImage(paint.canvas, left, top);
 			if (layer && (tinted || paintCaption))
-				context.drawImage(layer, left, top);
+				context.drawImage(layer, left - x, top - y);
 		} finally {
 			context.restore();
 		}
