@@ -550,6 +550,39 @@ test('individual translates establish local SVG filter coordinates in WebKit', a
 						</filter>
 					</defs>
 				</svg>
+				{/* Keep the transformed ancestor outside the opacity capture.
+ A nonzero offset also checks that its origin isn't the child's. */}
+				{[0, 40].map((left, i) => (
+					<div
+						key={left}
+						style={{
+							position: 'absolute',
+							translate: '0px',
+							left: 20,
+							top: 180 + i * 150,
+						}}
+					>
+						<div
+							style={{
+								position: 'relative',
+								left,
+								width: 100,
+								height: 100,
+								opacity: 0.5,
+							}}
+						>
+							<div
+								style={{
+									width: 100,
+									height: 100,
+									backgroundColor: 'blue',
+									filter: 'url(#translated-offset)',
+								}}
+							/>
+						</div>
+					</div>
+				))}
+
 				{['none', '0px', '8px 4px', '10% 10%'].map((translate, column) =>
 					[
 						{parent: false, opacity: 1},

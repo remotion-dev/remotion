@@ -58,6 +58,7 @@ import {
 import {roundToExpandRect} from './round-to-expand-rect';
 import {scaleRect} from './scale-rect';
 import {createSvgClipMask, drawWebKitClipFill} from './svg-clip-mask';
+import {getFilterOrigin} from './svg-filter-geometry';
 import {drawSvgFilterImage} from './svg-filter-image';
 import {setTransform} from './transform';
 import {transformDOMRect} from './transform-rect-with-matrix';
@@ -232,6 +233,10 @@ export const processNode = async ({
 
 	const {opacity, computedStyle, totalMatrix, dimensions, precompositing} =
 		transforms;
+	const filterRoot =
+		'filter' in CanvasRenderingContext2D.prototype
+			? null
+			: (transforms.filterRoot ?? internalState.filterRoot);
 	if (opacity === 0 && computedStyle.display !== 'contents') {
 		return {type: 'skip-children'};
 	}
@@ -395,6 +400,7 @@ export const processNode = async ({
 			const tentativePrecomposeRect =
 				projectedFace?.dimensions ??
 				getPrecomposeRectFor3DTransform({
+					filterRoot,
 					onlyRoot: preserve3d,
 					element,
 					parentRect,
@@ -417,7 +423,7 @@ export const processNode = async ({
 
 		if (precompositing.needsFilterPrecompositing) {
 			const tentativePrecomposeRect = getPrecomposeRectForFilter({
-				hasTransform: transforms.hasFilterTransform,
+				filterRoot,
 				element,
 				filter: precompositing.needsFilterPrecompositing,
 			});
@@ -434,12 +440,11 @@ export const processNode = async ({
 			precomposeRect = roundToExpandRect(
 				getWiderRectAndExpand({
 					firstRect: precomposeRect,
-					secondRect: getBiggestBoundingClientRect(
-						element,
-						'subtree',
-						true,
-						precompositing.needsSvgClip !== null || opacity < 1,
-					),
+					secondRect: getBiggestBoundingClientRect(element, 'subtree', true, {
+						includeDescendantFilters:
+							precompositing.needsSvgClip !== null || opacity < 1,
+						filterRoot,
+					}),
 				}),
 			);
 		}
@@ -514,6 +519,7 @@ export const processNode = async ({
 						throw new Error('Could not create projected inset surface');
 					projectionContext.drawImage(image, 0, 0);
 					await handleSvgClip({
+						filterRoot,
 						element,
 						resource: clip,
 						maskRect: dimensions,
@@ -742,12 +748,14 @@ export const processNode = async ({
 			element,
 			logLevel,
 			internalState:
+				filterRoot !== internalState.filterRoot ||
 				generatedOpacity ||
 				generatedHostMatrix ||
 				inheritedY ||
 				(disableTextSnap && !internalState.disableTextSnap)
 					? {
 							...internalState,
+							filterRoot,
 							disableTextSnap,
 							generatedHostMatrix,
 							generatedOpacity,
@@ -804,7 +812,7 @@ export const processNode = async ({
 			(await drawSvgFilterImage({
 				...svgFilterInput,
 				context: tempContext,
-				origin: transforms.hasFilterTransform ? null : dimensions,
+				origin: getFilterOrigin(dimensions, filterRoot),
 				signal: internalState.rasterImageLoaderState.signal,
 			}));
 		if (paintedFilter || svgFilterSurfaces.has(tempContext.canvas))
@@ -845,6 +853,7 @@ export const processNode = async ({
 
 		if (precompositing.needsSvgClip) {
 			await handleSvgClip({
+				filterRoot,
 				element,
 				resource: precompositing.needsSvgClip,
 				maskRect: dimensions,

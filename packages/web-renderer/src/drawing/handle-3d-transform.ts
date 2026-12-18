@@ -5,12 +5,14 @@ import {getPreTransformRect} from './get-pretransform-rect';
 import {transformIn3d} from './transform-in-3d';
 
 export const getPrecomposeRectFor3DTransform = ({
+	filterRoot,
 	element,
 	onlyRoot,
 	parentRect,
 	matrix,
 }: {
 	onlyRoot: boolean;
+	filterRoot: Element | null;
 	element: HTMLElement | SVGElement;
 	parentRect: DOMRect;
 	matrix: DOMMatrix;
@@ -19,7 +21,7 @@ export const getPrecomposeRectFor3DTransform = ({
 		element,
 		onlyRoot ? 'root' : 'subtree',
 		true,
-		true,
+		{includeDescendantFilters: true, filterRoot},
 	);
 
 	const biggestPossiblePretransformRect = getPreTransformRect(

@@ -110,7 +110,7 @@ test('bounds a clipped blur before allocating its canvas', (t) => {
 		if (margin && !CSS.supports('overflow-clip-margin', '8px')) continue;
 		element.style.overflowClipMargin = margin + 'px';
 		const bounds = getPrecomposeRectForFilter({
-			hasTransform: false,
+			filterRoot: null,
 			element,
 			filter: 'blur(4px)',
 		});
@@ -134,7 +134,7 @@ test.each(['x', 'y'])(
 		document.body.append(element);
 		try {
 			const bounds = getPrecomposeRectForFilter({
-				hasTransform: false,
+				filterRoot: null,
 				element,
 				filter: 'blur(4px)',
 			});

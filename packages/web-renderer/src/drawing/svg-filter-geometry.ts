@@ -113,6 +113,14 @@ export const getSvgFilterGeometry = ({
 	return {element, primitives, rect, operations, index};
 };
 
+// Filter regions in WebKit are relative to the nearest transformed box.
+// Measure after the transform walk has removed the matrices for capture.
+export const getFilterOrigin = (bounds: DOMRect, root: Element | null) => {
+	if (!root) return bounds;
+	const rect = root.getBoundingClientRect();
+	return new DOMRect(bounds.left - rect.left, bounds.top - rect.top);
+};
+
 // WebKit treats untransformed filter coordinates as page coordinates.
 // A transformed layer establishes a local coordinate system instead.
 export const localizeFilterRegion = (

@@ -18,6 +18,7 @@ import {makeDOMMatrix} from './drawing/make-dom-matrix';
 import {clipsSubtree, parseOverflowClipMargin} from './drawing/overflow-clip';
 import {
 	getSvgFilterGeometry,
+	getFilterOrigin,
 	localizeFilterRegion,
 } from './drawing/svg-filter-geometry';
 import {cjk} from './drawing/text/cjk';
@@ -239,7 +240,13 @@ export const getBiggestBoundingClientRect = (
 	element: HTMLElement | SVGElement,
 	scope: 'root' | 'subtree',
 	includePaintOutsets = true,
-	includeDescendantFilters: boolean | 'stacked-gradient' = false,
+	{
+		includeDescendantFilters,
+		filterRoot: inheritedFilterRoot,
+	}: {
+		includeDescendantFilters: boolean | 'stacked-gradient';
+		filterRoot: Element | null;
+	} = {includeDescendantFilters: false, filterRoot: null},
 ) => {
 	const treeWalker = document.createTreeWalker(
 		element,
@@ -250,7 +257,7 @@ export const getBiggestBoundingClientRect = (
 		includeDescendantFilters === 'stacked-gradient' ||
 		(includeDescendantFilters && cjk.test(element.textContent ?? ''));
 	const filteredSubtrees = includeDescendantFilters ? new Set<Element>() : null;
-	let rootHasTransform = false;
+	let rootFilterSpace = inheritedFilterRoot;
 	let mostLeft = Infinity;
 	let mostTop = Infinity;
 	let mostRight = -Infinity;
@@ -263,9 +270,11 @@ export const getBiggestBoundingClientRect = (
 		// The capture root establishes filter coordinates, but its matrix is
 		// already accounted for outside the descendant outsets.
 		if (filteredSubtrees && treeWalker.currentNode === element) {
-			rootHasTransform =
+			if (
 				establishesFilterCoordinates(computedStyle) &&
-				canApplyCssTransforms({computedStyle, element});
+				canApplyCssTransforms({computedStyle, element})
+			)
+				rootFilterSpace = element;
 		}
 
 		// A hidden subtree has no layout box. Its empty client rect would
@@ -481,13 +490,13 @@ export const getBiggestBoundingClientRect = (
 			)
 				ancestors.push(ancestor);
 			let matrix = new DOMMatrix();
-			let hasTransform = rootHasTransform;
+			let filterRoot = rootFilterSpace;
 			for (const ancestor of ancestors.reverse()) {
 				const style = getComputedStyle(ancestor);
 				if (style.display === 'contents') continue;
 				if (canApplyCssTransforms({computedStyle: style, element: ancestor})) {
 					matrix = matrix.multiply(localMatrix(style));
-					hasTransform ||= establishesFilterCoordinates(style);
+					if (establishesFilterCoordinates(style)) filterRoot = ancestor;
 				}
 
 				const expansion = parseFilterOutsets(style.filter);
@@ -507,11 +516,11 @@ export const getBiggestBoundingClientRect = (
 					});
 					if (geometry) {
 						// Match the child layer's page-relative region before sizing the parent.
-						if (
-							!hasTransform &&
-							!('filter' in CanvasRenderingContext2D.prototype)
-						)
-							localizeFilterRegion(geometry, bounds);
+						if (!('filter' in CanvasRenderingContext2D.prototype))
+							localizeFilterRegion(
+								geometry,
+								getFilterOrigin(bounds, filterRoot),
+							);
 						expansion.left = Math.max(0, -geometry.rect.left);
 						expansion.top = Math.max(0, -geometry.rect.top);
 						expansion.right = Math.max(0, geometry.rect.right - width);

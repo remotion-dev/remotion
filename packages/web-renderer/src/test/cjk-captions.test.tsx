@@ -83,7 +83,10 @@ test('ignores transforms on non-replaced inline elements when reserving blur spa
 	document.body.appendChild(parent);
 	t.onTestFinished(() => parent.remove());
 	const bounds = () =>
-		getBiggestBoundingClientRect(parent, 'subtree', true, true).toJSON();
+		getBiggestBoundingClientRect(parent, 'subtree', true, {
+			includeDescendantFilters: true,
+			filterRoot: null,
+		}).toJSON();
 	const scaled = bounds();
 	span.style.transform = 'none';
 	expect(scaled).toEqual(bounds());
@@ -100,7 +103,10 @@ test('reserves outline space on each transformed axis', (t) => {
 	parent.appendChild(child);
 	document.body.appendChild(parent);
 	t.onTestFinished(() => parent.remove());
-	const bounds = getBiggestBoundingClientRect(parent, 'subtree', true, true);
+	const bounds = getBiggestBoundingClientRect(parent, 'subtree', true, {
+		includeDescendantFilters: true,
+		filterRoot: null,
+	});
 	const rect = child.getBoundingClientRect();
 	expect(bounds.width).toBe(rect.width + 120);
 	expect(bounds.height).toBe(rect.height + 200);
@@ -118,7 +124,10 @@ test('preserves fractional filter reference boxes under scale', (t) => {
 	parent.appendChild(child);
 	document.body.appendChild(parent);
 	t.onTestFinished(() => parent.remove());
-	const bounds = getBiggestBoundingClientRect(parent, 'subtree', true, true);
+	const bounds = getBiggestBoundingClientRect(parent, 'subtree', true, {
+		includeDescendantFilters: true,
+		filterRoot: null,
+	});
 	const rect = child.getBoundingClientRect();
 	expect(bounds.right).toBe(rect.left + 4 * rect.width);
 	expect(bounds.bottom).toBe(rect.top + 4 * rect.height);
@@ -147,7 +156,10 @@ test.for(['local', 'parent', 'individual'])(
 		document.body.appendChild(parent);
 		t.onTestFinished(() => parent.remove());
 		const rect = child.getBoundingClientRect();
-		const bounds = getBiggestBoundingClientRect(parent, 'subtree', true, true);
+		const bounds = getBiggestBoundingClientRect(parent, 'subtree', true, {
+			includeDescendantFilters: true,
+			filterRoot: null,
+		});
 		expect(Math.round(rect.left - bounds.left)).toBe(200);
 		expect(Math.round(bounds.bottom - rect.bottom)).toBe(200);
 	},
@@ -170,7 +182,10 @@ test('uses the unrotated inline box for percentage filter regions', (t) => {
 	document.body.appendChild(parent);
 	t.onTestFinished(() => parent.remove());
 	const rect = child.getBoundingClientRect();
-	const bounds = getBiggestBoundingClientRect(parent, 'subtree', true, true);
+	const bounds = getBiggestBoundingClientRect(parent, 'subtree', true, {
+		includeDescendantFilters: true,
+		filterRoot: null,
+	});
 	expect(bounds.bottom).toBeGreaterThanOrEqual(rect.bottom + rect.height);
 	expect(child.getBoundingClientRect().toJSON()).toEqual(rect.toJSON());
 });
@@ -186,7 +201,10 @@ test('keeps the entire blurred box shadow in an overflow-visible caption layer',
 	document.body.appendChild(parent);
 	t.onTestFinished(() => parent.remove());
 	const rect = child.getBoundingClientRect();
-	const bounds = getBiggestBoundingClientRect(parent, 'subtree', true, true);
+	const bounds = getBiggestBoundingClientRect(parent, 'subtree', true, {
+		includeDescendantFilters: true,
+		filterRoot: null,
+	});
 	expect(bounds.left).toBe(rect.left - 200);
 	expect(bounds.top).toBe(rect.top - 200);
 	expect(bounds.right).toBe(rect.right + 200);
@@ -215,7 +233,10 @@ test('reserves bitmap-space text shadow blur under nonuniform caption scaling', 
 	document.body.appendChild(parent);
 	t.onTestFinished(() => parent.remove());
 	const rect = child.getBoundingClientRect();
-	const bounds = getBiggestBoundingClientRect(parent, 'subtree', true, true);
+	const bounds = getBiggestBoundingClientRect(parent, 'subtree', true, {
+		includeDescendantFilters: true,
+		filterRoot: null,
+	});
 	expect(rect.top - bounds.top).toBeGreaterThanOrEqual(80);
 	expect(bounds.bottom - rect.bottom).toBeGreaterThanOrEqual(80);
 });

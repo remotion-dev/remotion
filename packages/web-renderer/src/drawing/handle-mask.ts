@@ -318,6 +318,7 @@ export const handleMask = async ({
 // Use the existing group layer and SVG drawable rather than combining contours
 // whose reflected winding is interpreted differently by native engines.
 export const handleSvgClip = async ({
+	filterRoot,
 	resource,
 	maskRect,
 	precomposeRect,
@@ -325,6 +326,7 @@ export const handleSvgClip = async ({
 	tempContext,
 	scale,
 }: {
+	filterRoot: Element | null;
 	resource: SVGClipPathElement | string;
 	element: HTMLElement | SVGElement;
 	maskRect: DOMRect;
@@ -340,12 +342,10 @@ export const handleSvgClip = async ({
 		precomposeRect,
 		// Descendant filters contribute to the native HTML clipping reference in
 		// Firefox. The clipped element's own filter and outline padding do not.
-		referenceRect: getBiggestBoundingClientRect(
-			element,
-			'subtree',
-			false,
-			true,
-		),
+		referenceRect: getBiggestBoundingClientRect(element, 'subtree', false, {
+			includeDescendantFilters: true,
+			filterRoot,
+		}),
 		width: tempContext.canvas.width,
 		height: tempContext.canvas.height,
 		scale,

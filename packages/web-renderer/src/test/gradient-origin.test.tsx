@@ -71,7 +71,10 @@ test('hidden subtrees do not expand the filter surface for stacked gradients', (
 	document.body.appendChild(group);
 	t.onTestFinished(() => group.remove());
 	const bounds = () =>
-		getBiggestBoundingClientRect(group, 'subtree', true, 'stacked-gradient');
+		getBiggestBoundingClientRect(group, 'subtree', true, {
+			includeDescendantFilters: 'stacked-gradient',
+			filterRoot: null,
+		});
 	expect(bounds().width).toBe(100);
 	expect(bounds().height).toBe(100);
 

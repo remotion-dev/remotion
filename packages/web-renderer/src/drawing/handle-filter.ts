@@ -5,6 +5,7 @@ import {makeColorFilter} from './draw-backdrop-filter';
 import {parseFilterOutsets} from './filter-outsets';
 import {getLinearLayers} from './linear-layers';
 import {
+	getFilterOrigin,
 	localizeFilterRegion,
 	getSvgFilterGeometry,
 	rebaseSvgFilter,
@@ -16,25 +17,24 @@ import {needsCjkFilterGroup} from './text/cjk';
  * Expands the element's bounding rect (including all children) to accommodate drop-shadow spread.
  */
 export const getPrecomposeRectForFilter = ({
-	hasTransform,
+	filterRoot,
 	element,
 	filter,
 }: {
-	hasTransform: boolean;
+	filterRoot: Element | null;
 	element: HTMLElement | SVGElement;
 	filter: string;
 }): DOMRect => {
 	// Use getBiggestBoundingClientRect to include all children that may overflow
-	const elementRect = getBiggestBoundingClientRect(
-		element,
-		'subtree',
-		true,
+	const elementRect = getBiggestBoundingClientRect(element, 'subtree', true, {
+		filterRoot,
 		// A stacked background also forces the entire subtree into this layer.
-		element.hasChildNodes() &&
+		includeDescendantFilters:
+			element.hasChildNodes() &&
 			getLinearLayers(getComputedStyle(element)) !== null
-			? 'stacked-gradient'
-			: needsCjkFilterGroup(element, filter),
-	);
+				? 'stacked-gradient'
+				: needsCjkFilterGroup(element, filter),
+	});
 	const expansion = parseFilterOutsets(filter);
 	const bounds = element.getBoundingClientRect();
 	const geometry = getSvgFilterGeometry({
@@ -44,8 +44,8 @@ export const getPrecomposeRectForFilter = ({
 		height: bounds.height,
 	});
 	if (geometry) {
-		if (!hasTransform && !('filter' in CanvasRenderingContext2D.prototype))
-			localizeFilterRegion(geometry, bounds);
+		if (!('filter' in CanvasRenderingContext2D.prototype))
+			localizeFilterRegion(geometry, getFilterOrigin(bounds, filterRoot));
 		return getWiderRectAndExpand({
 			firstRect: elementRect,
 			secondRect: new DOMRect(
