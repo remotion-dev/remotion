@@ -261,7 +261,12 @@ const SelectedOutlinePolygonUnmemoized: React.FC<{
 					}
 
 					if (clientId !== null) {
-						saveSelectedOutlineMove({changes, clientId, preview});
+						saveSelectedOutlineMove({
+							changes,
+							clientId,
+							preview,
+							actionLabel: null,
+						});
 					}
 				},
 			});

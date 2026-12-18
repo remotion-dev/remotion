@@ -268,7 +268,11 @@ test('a drag on the canvas reports a move only if it is released', async () => {
 			const ref = useRef<HTMLDivElement>(null);
 			return (
 				<Sequence name={name} refForOutline={ref}>
-					<div ref={ref} id={name} />
+					<div
+						ref={ref}
+						id={name}
+						style={{width: 30, height: 10, boxSizing: 'border-box'}}
+					/>
 				</Sequence>
 			);
 		};
@@ -400,7 +404,12 @@ test('a drag on the canvas reports a move only if it is released', async () => {
 
 		view.rerender(getView('select'));
 		(await drag('Static')).release();
-		expect(commits).toEqual([[['Static', '30px 0px']]]);
+		expect(commits).toEqual([
+			[
+				['Percent', '110% 0px'],
+				['Static', '30px 0px'],
+			],
+		]);
 
 		// Until the source contains this move, cancelling another drag returns
 		// the layer to 30.
@@ -416,7 +425,10 @@ test('a drag on the canvas reports a move only if it is released', async () => {
 		});
 		cancelled.release();
 		(await drag('Static')).release();
-		expect(commits.at(-1)).toEqual([['Static', '60px 0px']]);
+		expect(commits.at(-1)).toEqual([
+			['Percent', '210% 0px'],
+			['Static', '60px 0px'],
+		]);
 
 		// A value that was cleared during the drag does not come back.
 		const updated = await drag('Static', 5);
@@ -427,13 +439,17 @@ test('a drag on the canvas reports a move only if it is released', async () => {
 		});
 		updated.release();
 		(await drag('Static')).release();
-		expect(commits.at(-1)).toEqual([['Static', '30px 0px']]);
+		expect(commits.at(-1)).toEqual([
+			['Percent', '110% 0px'],
+			['Static', '30px 0px'],
+		]);
 		act(clearOptimisticValues);
 
-		// A position in percent stays, but the others move with it. The right edge
-		// of both, at 90, snaps to the edge of the composition.
 		(await drag('Percent', 15, false)).release();
-		expect(commits.at(-1)).toEqual([['Static', '10px 0px']]);
+		expect(commits.at(-1)).toEqual([
+			['Percent', '43.333333% 0px'],
+			['Static', '10px 0px'],
+		]);
 	} finally {
 		for (const restoreProperty of restore) {
 			restoreProperty();

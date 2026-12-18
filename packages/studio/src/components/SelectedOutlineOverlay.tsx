@@ -463,7 +463,9 @@ const calculateOutlineTargets = ({
 			(transformOriginPropStatus?.status === 'keyframed' &&
 				transformOriginPropStatus.interpolationFunction === 'interpolate');
 		const canTransformOriginTranslateStatus =
-			propStatus?.status === 'static' ||
+			(propStatus?.status === 'static' &&
+				fieldSchema?.type === 'translate' &&
+				!String(propStatus.codeValue ?? fieldSchema.default).includes('%')) ||
 			(propStatus?.status === 'keyframed' &&
 				propStatus.interpolationFunction === 'interpolate');
 		const canTransformOriginDrag =

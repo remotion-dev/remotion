@@ -47,6 +47,7 @@ export const SelectedOutlineKeyboardControls: React.FC<{
 		previewRef.current = null;
 		if (preview === null) return;
 		saveSelectedOutlineMove({
+			actionLabel: null,
 			changes: getCanvasLayerMoveChanges(session).changes,
 			clientId: session.clientId,
 			preview,

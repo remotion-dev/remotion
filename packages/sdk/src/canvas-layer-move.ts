@@ -21,9 +21,11 @@ import type {
 	EditorSequencePropChange,
 	EditorSequencePropStatusResolver,
 } from './sequence-props-change';
+import {getTranslateReferenceBox} from './translate-reference-box';
 import {
 	parseEditorTranslateWithUnits,
 	serializeEditorTranslate,
+	serializeEditorTranslateWithUnits,
 } from './translate-value';
 
 const editorTranslateFieldKey = 'style.translate';
@@ -49,6 +51,11 @@ type CanvasLayerMoveStart = {
 				readonly type: 'static';
 				readonly value: unknown;
 				readonly defaultValue: string | null;
+				readonly percentageBasis?: {
+					readonly x: number | null;
+					readonly y: number | null;
+					readonly start: string;
+				};
 		  }
 		| {
 				readonly type: 'keyframed';
@@ -82,7 +89,10 @@ export const getCanvasLayerMove = ({
 	readonly layers: readonly (Pick<
 		EditorLayer,
 		'nodePathInfo' | 'keyframeDisplayOffset' | 'keyframePlaybackRate'
-	> & {readonly sequence: Pick<TSequence, 'controls'>})[];
+	> & {
+		readonly sequence: Pick<TSequence, 'controls'> &
+			Partial<Pick<TSequence, 'refForOutline'>>;
+	})[];
 	/** The frame of the composition at which the layers are moved. */
 	readonly frame: number;
 	/** `null` if the source is not known. Every move is then a static change. */
@@ -99,7 +109,7 @@ export const getCanvasLayerMove = ({
 	const reasonsBySource = new Map<string, CanvasLayerMoveReason | null>();
 
 	const getReason = ({
-		sequence: {controls},
+		sequence: {controls, refForOutline},
 		nodePathInfo,
 		keyframeDisplayOffset,
 		keyframePlaybackRate,
@@ -120,6 +130,18 @@ export const getCanvasLayerMove = ({
 					);
 		const optimisticValues = getOptimisticValues?.(nodePathInfo) ?? {};
 		const runtimeValues = controls.runtimeValues.getSnapshot();
+		const propStatus: CanUpdateSequencePropStatus | null =
+			propStatuses?.[editorTranslateFieldKey] ?? null;
+		if (
+			propStatus?.status === 'keyframed' &&
+			propStatus.keyframes.some(
+				({value: keyframeValue}) =>
+					typeof keyframeValue === 'string' && keyframeValue.includes('%'),
+			)
+		) {
+			return 'not-in-pixels';
+		}
+
 		// Optimistic values can switch enum variants, which decides whether translate is active.
 		const field = getSelectedOutlineActiveSchema({
 			schema: controls.schema,
@@ -132,8 +154,6 @@ export const getCanvasLayerMove = ({
 			return 'no-translate-prop';
 		}
 
-		const propStatus: CanUpdateSequencePropStatus | null =
-			propStatuses?.[editorTranslateFieldKey] ?? null;
 		if (propStatus === null && getSequencePropStatuses !== null) {
 			return 'status-unknown';
 		}
@@ -188,24 +208,47 @@ export const getCanvasLayerMove = ({
 			});
 		}
 
-		const parsed = parseEditorTranslateWithUnits(String(value ?? '0px 0px'));
-		if (parsed === null || parsed[0].unit !== 'px' || parsed[1].unit !== 'px') {
+		const start = String(value ?? '0px 0px');
+		const parsed = parseEditorTranslateWithUnits(start);
+		if (parsed === null) {
 			reasonsBySource.set(sourceKey, 'not-in-pixels');
 			return 'not-in-pixels';
+		}
+
+		const [x, y, z] = parsed;
+		let percentageBasis = null;
+		if (x.unit === '%' || y.unit === '%') {
+			const box = getTranslateReferenceBox(refForOutline?.current ?? null);
+			if (
+				propStatus?.status === 'keyframed' ||
+				box === null ||
+				(x.unit === '%' && !(box.width > 0)) ||
+				(y.unit === '%' && !(box.height > 0))
+			) {
+				reasonsBySource.set(sourceKey, 'not-in-pixels');
+				return 'not-in-pixels';
+			}
+
+			percentageBasis = {
+				x: x.unit === '%' ? box.width : null,
+				y: y.unit === '%' ? box.height : null,
+				start,
+			};
 		}
 
 		reasonsBySource.set(sourceKey, null);
 		moved.push({
 			nodePathInfo,
 			schema: controls.schema,
-			x: parsed[0].value,
-			y: parsed[1].value,
-			z: parsed[2]?.value ?? null,
+			x: percentageBasis?.x ? (x.value * percentageBasis.x) / 100 : x.value,
+			y: percentageBasis?.y ? (y.value * percentageBasis.y) / 100 : y.value,
+			z: z?.value ?? null,
 			source:
 				propStatus?.status === 'keyframed'
 					? {type: 'keyframed', status: propStatus, frame: sourceFrame}
 					: {
 							type: 'static',
+							...(percentageBasis ? {percentageBasis} : {}),
 							value:
 								propStatus === null
 									? runtimeValues[editorTranslateFieldKey]
@@ -243,9 +286,23 @@ export const getCanvasLayerMoveChanges = ({
 	const optimisticValues: EditorOptimisticValuesSetOptions[] = [];
 
 	for (const {nodePathInfo, schema, x, y, z, source} of move.layers) {
-		const value = serializeEditorTranslate({
-			translate: [x + deltaX, y + deltaY, z],
-		});
+		const basis = source.type === 'static' ? source.percentageBasis : null;
+		const value = basis
+			? deltaX === 0 && deltaY === 0
+				? basis.start
+				: serializeEditorTranslateWithUnits({
+						translate: [
+							basis.x === null
+								? {value: x + deltaX, unit: 'px'}
+								: {value: ((x + deltaX) / basis.x) * 100, unit: '%'},
+							basis.y === null
+								? {value: y + deltaY, unit: 'px'}
+								: {value: ((y + deltaY) / basis.y) * 100, unit: '%'},
+							z === null ? null : {value: z, unit: 'px'},
+						],
+						decimalPlaces: 6,
+					})
+			: serializeEditorTranslate({translate: [x + deltaX, y + deltaY, z]});
 		const base = {nodePathInfo, key: editorTranslateFieldKey};
 		if (source.type === 'keyframed') {
 			optimisticValues.push({

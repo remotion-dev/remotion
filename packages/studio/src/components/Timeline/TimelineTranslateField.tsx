@@ -89,7 +89,10 @@ export const TimelineTranslateField: React.FC<{
 					{value: y, unit: parsedTranslate?.[1].unit ?? 'px'},
 					z === null ? null : {value: z, unit: 'px'},
 				],
-				decimalPlaces,
+				decimalPlaces:
+					parsedTranslate?.[0].unit === '%' || parsedTranslate?.[1].unit === '%'
+						? 6
+						: decimalPlaces,
 			});
 		},
 		[codeZ, decimalPlaces, dragZ, parsedTranslate],

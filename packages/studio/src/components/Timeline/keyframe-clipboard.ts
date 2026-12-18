@@ -129,7 +129,12 @@ const resolveKeyframeField = ({
 			identity.fieldKey,
 			getLayerKeyframeTiming(track.sequence),
 		);
-		if (!sequencePropStatus || sequencePropStatus.status === 'computed') {
+		if (
+			!sequencePropStatus ||
+			sequencePropStatus.status === 'computed' ||
+			(sequencePropStatus.status === 'static' &&
+				sequencePropStatus.canKeyframe === false)
+		) {
 			return null;
 		}
 
@@ -341,12 +346,14 @@ export type PasteKeyframeTarget =
 			readonly type: 'none' | 'multiple' | 'uncopyable' | 'incompatible';
 	  };
 
-export const isKeyframeValueCompatible = ({
+export const isClipboardValueCompatible = ({
 	value,
 	fieldType,
+	keyframed,
 }: {
 	readonly value: unknown;
 	readonly fieldType: KeyframeClipboardFieldType | null;
+	readonly keyframed: boolean;
 }): boolean => {
 	if (fieldType === null) {
 		return true;
@@ -361,6 +368,10 @@ export const isKeyframeValueCompatible = ({
 			(typeof value === 'number' && Number.isFinite(value)) ||
 			typeof value === 'string'
 		);
+	}
+
+	if (fieldType === 'translate' && keyframed) {
+		return typeof value === 'string' && !value.includes('%');
 	}
 
 	if (fieldType === 'uv-coordinate') {
@@ -442,9 +453,10 @@ export const getPasteKeyframeTarget = ({
 		resolved.fieldType !== payload.fieldType ||
 		payload.keyframes.some(
 			(keyframe) =>
-				!isKeyframeValueCompatible({
+				!isClipboardValueCompatible({
 					value: keyframe.value,
 					fieldType: payload.fieldType,
+					keyframed: true,
 				}),
 		)
 	) {

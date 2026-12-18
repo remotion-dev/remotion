@@ -14,7 +14,10 @@ import type {
 import {CodemodsInternals} from '@remotion/codemods';
 import {RenderInternals} from '@remotion/renderer';
 import type {SubscribeToSequencePropsResponse} from '@remotion/studio-shared';
-import {LINEAR_KEYFRAME_EASING} from '@remotion/studio-shared';
+import {
+	LINEAR_KEYFRAME_EASING,
+	withStudioTranslateRestrictions,
+} from '@remotion/studio-shared';
 import * as recast from 'recast';
 import type {
 	CanUpdateSequencePropsResponseTrue,
@@ -1368,24 +1371,7 @@ export const computeSequencePropsStatusFromContent = ({
 			assetKeys,
 			effects,
 		});
-		const translate = result.props['style.translate'];
-		if (
-			(translate?.status === 'static' &&
-				typeof translate.codeValue === 'string' &&
-				translate.codeValue.includes('%')) ||
-			(translate?.status === 'keyframed' &&
-				translate.keyframes.some(
-					(keyframe) =>
-						typeof keyframe.value === 'string' && keyframe.value.includes('%'),
-				))
-		) {
-			return {
-				...result,
-				props: {...result.props, 'style.translate': {status: 'computed'}},
-			};
-		}
-
-		return result;
+		return {...result, props: withStudioTranslateRestrictions(result.props)};
 	} catch (error) {
 		if (error instanceof CodemodsInternals.JsxElementIdentityMismatchError) {
 			throw new JsxElementIdentityMismatchError();

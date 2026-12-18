@@ -13,7 +13,7 @@ import {
 	type SequencePropsSubscriptionKey,
 } from 'remotion';
 import type {EditorLayer} from '../../helpers/get-timeline-sequence-sort-key';
-import {isKeyframeValueCompatible} from './keyframe-clipboard';
+import {isClipboardValueCompatible} from './keyframe-clipboard';
 import {
 	isCallbackKey,
 	getStudioSequencePropStatus,
@@ -178,7 +178,13 @@ const getPasteTargetForSelection = ({
 		fieldKey,
 		getLayerKeyframeTiming(track.sequence),
 	);
-	if (!propStatus || propStatus.status === 'computed') {
+	if (
+		!propStatus ||
+		propStatus.status === 'computed' ||
+		(payload.param.type === 'keyframed' &&
+			propStatus.status === 'static' &&
+			propStatus.canKeyframe === false)
+	) {
 		return {type: 'uncopyable'};
 	}
 
@@ -189,7 +195,11 @@ const getPasteTargetForSelection = ({
 	if (
 		values.some(
 			(value) =>
-				!isKeyframeValueCompatible({value, fieldType: payload.fieldType}),
+				!isClipboardValueCompatible({
+					value,
+					fieldType: payload.fieldType,
+					keyframed: payload.param.type === 'keyframed',
+				}),
 		)
 	) {
 		return {type: 'incompatible'};

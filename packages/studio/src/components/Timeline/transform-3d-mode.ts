@@ -1,4 +1,4 @@
-import {parseEditorTranslate, parseEditorScale} from '@remotion/sdk';
+import {parseEditorScale, parseEditorTranslateWithUnits} from '@remotion/sdk';
 import type {CanUpdateSequencePropStatus} from 'remotion';
 import {parseCssRotationToEuler} from './timeline-rotation-utils';
 import {
@@ -23,8 +23,8 @@ const has3DTransformValue = ({
 	}
 
 	if (fieldKey === 'style.translate') {
-		const z = parseEditorTranslate(String(value ?? '0px 0px'))[2];
-		return z !== null && z !== 0;
+		const z = parseEditorTranslateWithUnits(String(value ?? '0px 0px'))?.[2];
+		return (z?.value ?? 0) !== 0;
 	}
 
 	if (fieldKey === 'style.transformOrigin') {

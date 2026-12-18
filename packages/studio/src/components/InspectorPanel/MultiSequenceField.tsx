@@ -90,10 +90,18 @@ export const MultiSequenceField: React.FC<{
 		status?.status === 'static' ? [status] : [],
 	);
 	const staticValues = staticStatuses.length === statuses.length;
+	const pixelOffsets =
+		field.typeName === 'translate' &&
+		values.every(
+			(value) =>
+				typeof value === 'string' &&
+				/^-?\d+(?:\.\d+)?px(?:\s+-?\d+(?:\.\d+)?px){0,2}$/.test(value),
+		);
 	const editable =
 		!readOnlyStudio &&
 		isStudioInteractivityEnabled() &&
 		previewServerState.type === 'connected' &&
+		(field.typeName !== 'translate' || !mixed || pixelOffsets) &&
 		staticValues;
 	const clear = useCallback<TimelineFieldOnDragEnd>(
 		(reason) => {
@@ -344,12 +352,7 @@ export const MultiSequenceField: React.FC<{
 			values.every(
 				(value) => typeof value === 'number' && Number.isFinite(value),
 			)) ||
-		(field.typeName === 'translate' &&
-			values.every(
-				(value) =>
-					typeof value === 'string' &&
-					/^-?\d+(?:\.\d+)?px(?:\s+-?\d+(?:\.\d+)?px){0,2}$/.test(value),
-			))
+		pixelOffsets
 	) {
 		content = (
 			<MultiSequenceNumberField

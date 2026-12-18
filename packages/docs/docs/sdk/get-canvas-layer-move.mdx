@@ -94,7 +94,11 @@ An object with the following properties:
 
 ### layers
 
-The layers to move, as `EditorLayer` objects from [`controller.layers`](/docs/sdk/create-editor-controller#layers). Only `sequence.controls`, `nodePathInfo`, `keyframeDisplayOffset` and `keyframePlaybackRate` are read. A layer that is not mounted at `frame` can be moved as well.
+The layers to move, as `EditorLayer` objects from [`controller.layers`](/docs/sdk/create-editor-controller#layers). For pixel translations, the function only reads `sequence.controls`, `nodePathInfo`, `keyframeDisplayOffset` and `keyframePlaybackRate`. These layers can move even when unmounted at `frame`.
+
+For a static `style.translate` that includes a percentage, the function also reads `sequence.refForOutline`. It must point to a mounted HTML element. The function measures the element's CSS transform reference box, usually its border box. A horizontal percentage requires a measurable, positive width and a vertical percentage requires a measurable, positive height.
+
+With [`connectEditorController()`](/docs/sdk/connect-editor-controller#what-is-synchronized), call `getCanvasLayerMove()` in the preview to move layers with percentages. The editor receives `null` for `sequence.refForOutline`.
 
 ### frame
 
@@ -132,11 +136,11 @@ The [interactivity schema](/docs/interactivity-schema) of the component.
 
 #### x
 
-The horizontal position before the move, in pixels of the composition.
+The horizontal offset before the move, in composition pixels. For example, `'50% 10px'` on a 200px wide reference box gives `x: 100` and `y: 10`.
 
 #### y
 
-The vertical position before the move, in pixels of the composition.
+The vertical offset before the move, in composition pixels.
 
 #### z
 
@@ -159,7 +163,7 @@ The codes are not meant to be shown to users, the application writes the text. T
 | `status-unknown`        | `getSequencePropStatuses()` returned `null` or no status for the position.                                                                                                              |
 | `computed`              | The position is computed in the source code, for example by a function call or from a variable.                                                                                         |
 | `unsupported-keyframes` | The position is animated with another function than [`interpolate()`](/docs/interpolate).                                                                                               |
-| `not-in-pixels`         | The position is not written in pixels, for example `'50% 0px'`.                                                                                                                         |
+| `not-in-pixels`         | The translation uses unsupported syntax such as `'10em'`, a percentage axis cannot be measured, or a keyframe contains a percentage.                                                    |
 
 If several reasons apply, the first one in the order of this table is returned.
 

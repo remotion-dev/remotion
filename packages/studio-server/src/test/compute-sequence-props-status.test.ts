@@ -1183,7 +1183,7 @@ export const Example: React.FC = () => {
 	});
 });
 
-test('percentage translate values are computed while other style props remain editable', () => {
+test('static percentage translates are editable while percentage keyframes stay computed', () => {
 	const input = `import React from 'react';
 import {Sequence, interpolate, useCurrentFrame} from 'remotion';
 
@@ -1215,7 +1215,11 @@ export const Example: React.FC = () => {
 		status: 'static',
 		codeValue: 0.5,
 	});
-	expect(getProps(9)['style.translate']).toEqual({status: 'computed'});
+	expect(getProps(9)['style.translate']).toMatchObject({
+		status: 'static',
+		codeValue: '20% 0px',
+		canKeyframe: false,
+	});
 	expect(getProps(10)['style.translate']).toMatchObject({
 		status: 'keyframed',
 		keyframeSyntax: 'expression',

@@ -77,7 +77,9 @@ An object with the following properties:
 
 ### changes
 
-An array with one `EditorSequencePropChange` for each layer whose position is different from the one in the source code. It is the same type that the [`onChangeCommitted`](/docs/sdk/canvas#onchangecommitted) prop of `<Canvas>` receives. Positions are rounded to one decimal place. Write all changes as one undo step.
+An array with one `EditorSequencePropChange` for each layer whose position is different from the one in the source code. It is the same type that the [`onChangeCommitted`](/docs/sdk/canvas#onchangecommitted) prop of `<Canvas>` receives. Write all changes as one undo step.
+
+Each axis keeps its original unit. The function converts pixel distances to percentages using the [reference box](/docs/sdk/get-canvas-layer-move#layers) measured at the start of the move. For example, with a reference box 200px wide, `deltaX: 20` and `deltaY: 5` change `'50% 10px'` to `'60% 15px'`. Translations with percentages use up to six decimal places. Pixel-only translations use up to one.
 
 A change with `type: 'static'` has a `value` and a `defaultValue` for [`updateNodeProps()`](/docs/codemods/update-node-props). If both are the same, the codemod removes the prop from the source code.
 
