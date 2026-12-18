@@ -505,8 +505,46 @@ test('positions page-relative and inset SVG filter regions in WebKit', async (t)
 						>
 							<feOffset dx={0} dy={8} />
 						</filter>
+						<filter
+							id="hidden-flood"
+							x="0%"
+							y="0%"
+							width="100%"
+							height="100%"
+							colorInterpolationFilters="sRGB"
+						>
+							<feFlood floodColor="blue" />
+						</filter>
 					</defs>
 				</svg>
+				{/* A flood produces pixels even without a source. Only the last group has a visible descendant. */}
+				{['leaf', 'hidden', 'none', 'visible'].map((mode, index) => (
+					<div
+						key={mode}
+						style={{
+							position: 'absolute',
+							top: 170,
+							left: 10 + index * 50,
+							width: 32,
+							height: 32,
+							backgroundColor: 'red',
+							visibility: 'hidden',
+							filter: 'url(#hidden-flood)',
+						}}
+					>
+						{mode === 'leaf' ? null : (
+							<div
+								style={{
+									width: 16,
+									height: 16,
+									backgroundColor: 'lime',
+									visibility: mode === 'hidden' ? 'hidden' : 'visible',
+									display: mode === 'none' ? 'none' : 'block',
+								}}
+							/>
+						)}
+					</div>
+				))}
 				{/* The two colors distinguish a shifted source from a shifted clip. */}
 				<div
 					style={{

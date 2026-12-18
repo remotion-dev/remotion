@@ -72,6 +72,22 @@ export type ProcessNodeReturnValue =
 	| {type: 'skip-children'}
 	| {type: 'captured-subtree'};
 
+const hasVisibleFilterContent = (
+	element: Element,
+	visibility: InternalState['visibility'],
+) => {
+	for (const child of element.querySelectorAll('*')) {
+		if (
+			(visibility.get(child) ?? getComputedStyle(child).visibility) ===
+				'visible' &&
+			child.getClientRects().length > 0
+		)
+			return true;
+	}
+
+	return false;
+};
+
 const hasVisibleSvgDescendant = (svg: SVGSVGElement): boolean => {
 	for (const descendant of svg.querySelectorAll('*')) {
 		if (
@@ -271,6 +287,17 @@ export const processNode = async ({
 	const hidden = internalState.visibility.has(element)
 		? internalState.visibility.get(element) !== 'visible'
 		: isHiddenInComposition(element, rootElement, computedStyle);
+	// feFlood can generate opaque pixels from a fully transparent layer.
+	// Only WebKit suppresses that output when the entire group is hidden.
+	if (
+		hidden &&
+		!('filter' in CanvasRenderingContext2D.prototype) &&
+		precompositing.needsFilterPrecompositing?.includes('url(') &&
+		!hasVisibleFilterContent(element, internalState.visibility)
+	) {
+		return {type: 'skip-children'};
+	}
+
 	// Non-empty boxes need a separate content pass. Measurement spans draw
 	// their glyphs in the box pass itself, which the shadow image replaces.
 	const shadowBox =
