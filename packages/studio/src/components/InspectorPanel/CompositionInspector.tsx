@@ -326,7 +326,7 @@ export const CompositionDefaultPropsSection: React.FC<{
 				{hasComputedDefaultProps ? (
 					<div style={computedDefaultPropsRow}>
 						<span style={computedDefaultPropsLabel}>
-							Computed default props
+							Editing here is disabled
 						</span>
 						<button
 							type="button"

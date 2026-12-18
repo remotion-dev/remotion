@@ -83,7 +83,7 @@ test('shows invalid empty defaults and keeps computed defaults read-only indepen
 
 	expect(await screen.findByText(/is not valid:/)).toBeTruthy();
 	expect(screen.getByText('title')).toBeTruthy();
-	expect(screen.queryByText('Computed default props')).toBeNull();
+	expect(screen.queryByText('Editing here is disabled')).toBeNull();
 
 	const props = {
 		title: 'Computed',
@@ -93,7 +93,7 @@ test('shows invalid empty defaults and keeps computed defaults read-only indepen
 	const reason =
 		'defaultProps references “defaults”. Define the object inline.';
 	rerender(editor(reason, props));
-	expect(screen.getByText('Computed default props')).toBeTruthy();
+	expect(screen.getByText('Editing here is disabled')).toBeTruthy();
 	fireEvent.click(screen.getByRole('button', {name: 'Fix'}));
 	expect(setSelectedModal).toHaveBeenCalledWith({
 		type: 'fix-computed-default-props',
@@ -127,16 +127,16 @@ test('shows invalid empty defaults and keeps computed defaults read-only indepen
 	expect(screen.getByText(/passed using --props/)).toBeTruthy();
 	fireEvent.click(screen.getByRole('button', {name: '1'}));
 	expect(screen.queryByText(/passed using --props/)).toBeNull();
-	expect(screen.getByText('Computed default props')).toBeTruthy();
+	expect(screen.getByText('Editing here is disabled')).toBeTruthy();
 	fireEvent.click(screen.getByRole('button', {name: '1'}));
 	expect(screen.getByText(/passed using --props/)).toBeTruthy();
 	fireEvent.click(screen.getByRole('button', {name: 'Schema'}));
 	expect(screen.queryByText(/passed using --props/)).toBeNull();
 	expect(screen.queryByRole('button', {name: '1'})).toBeNull();
-	expect(screen.getByText('Computed default props')).toBeTruthy();
+	expect(screen.getByText('Editing here is disabled')).toBeTruthy();
 
 	rerender(editor(null, props));
-	expect(screen.queryByText('Computed default props')).toBeNull();
+	expect(screen.queryByText('Editing here is disabled')).toBeNull();
 	const editableTitle = screen.getByRole<HTMLInputElement>('textbox', {
 		name: 'title',
 	});

@@ -310,7 +310,7 @@ const calculateMetadata: CalculateMetadataFunction<Props> = async () => {
 
 ## Fix computed default props
 
-When Studio shows **Computed default props**, the Inspector makes all default props read-only.
+When Studio shows **Editing here is disabled**, the Inspector makes all default props read-only.
 Find the matching `<Composition>` or `<Still>` registration by its ID and source location.
 Use a JSX string literal for `id` and write `defaultProps` as an inline object literal.
 Inline static references and expand spreads, including those inside nested objects and arrays.
