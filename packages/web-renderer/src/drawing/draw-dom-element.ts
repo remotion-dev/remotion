@@ -7,7 +7,11 @@ import type {DrawFn} from './drawn-fn';
 import {parseFilterOutsets} from './filter-outsets';
 import {fitSvgIntoItsContainer} from './fit-svg-into-its-dimensions';
 import {hasTranslatedBounds} from './has-translated-bounds';
-import {svgFilterMargins, turnSvgIntoDrawable} from './turn-svg-into-drawable';
+import {
+	inlineGradientFilter,
+	svgFilterMargins,
+	turnSvgIntoDrawable,
+} from './turn-svg-into-drawable';
 
 const getReadableImageError = (
 	err: unknown,
@@ -721,6 +725,13 @@ export const drawDomElement = (
 			const userAgent =
 				node.ownerDocument.defaultView?.navigator.userAgent ?? '';
 			const margin = svgFilterMargins.get(drawable);
+			// WebKit samples repeated tiles across a border using accelerated paint.
+			// Readback changes the color and position of conic gradient stops.
+			const tiledBorder =
+				computedStyle.borderWidth !== '0px' &&
+				computedStyle.backgroundRepeat !== 'no-repeat' &&
+				computedStyle.backgroundOrigin !== 'border-box' &&
+				inlineGradientFilter(node, computedStyle) !== null;
 			drawSvg({
 				drawable,
 				dimensions: margin
@@ -738,6 +749,7 @@ export const drawDomElement = (
 					(Boolean(node.querySelector('text, foreignObject')) ||
 						(!visibility.paintedSvgBackgrounds.has(node) &&
 							computedStyle.backgroundImage.includes('gradient('))) &&
+					!tiledBorder &&
 					!node.querySelector('feImage'),
 			});
 			return;

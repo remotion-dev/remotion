@@ -228,7 +228,14 @@ export const drawElement = async ({
 	const restoreBoxClip = shadowBox
 		? null
 		: clipBox(context, element, internalState);
+	// CSS must filter the background, border and SVG contents as one box.
+	// Clipping on the canvas here would also cut off the filter's halo.
+	if (element instanceof SVGSVGElement && !hidden && !shadowBox)
+		internalState.visibility.paintedSvgBackgrounds.delete(element);
+	const inlineFilter =
+		!hidden && !shadowBox && inlineGradientFilter(element, computedStyle);
 	const paintedRoundedFill =
+		!inlineFilter &&
 		!shadowBox &&
 		!hidden &&
 		computedStyle.borderRadius !== '0px' &&
@@ -241,7 +248,14 @@ export const drawElement = async ({
 			rect,
 			corners: borderRadius,
 		}));
-	if (!hidden && !paintedRoundedFill && !shadowBox) {
+	if (inlineFilter) {
+		await draw({
+			dimensions: rect,
+			computedStyle,
+			contextToDraw: context,
+			backdrop: null,
+		});
+	} else if (!hidden && !paintedRoundedFill && !shadowBox) {
 		// Draw box shadow before border radius clip and background
 		drawBorderRadius({
 			ctx: context,
@@ -250,14 +264,13 @@ export const drawElement = async ({
 			borderRadius,
 			inset: false,
 		});
-		const inlineFilter = inlineGradientFilter(element, computedStyle);
+
 		const layers = getLinearLayers(computedStyle);
 		// Let CSS clip each layer of the replay separately. A canvas clip
 		// for the top layer would also cut off the lower layers' borders.
-		if (element instanceof SVGSVGElement)
-			internalState.visibility.paintedSvgBackgrounds.delete(element);
+
 		const gradient =
-			!inlineFilter && !layers && needsGradientImage(backgroundImage)
+			!layers && needsGradientImage(backgroundImage)
 				? await getGradientImage({
 						context,
 						textMask: false,
@@ -290,7 +303,7 @@ export const drawElement = async ({
 				computedStyle,
 				backgroundClip: clip,
 			});
-			if (!gradient && !inlineFilter)
+			if (!gradient)
 				await drawBackground({
 					layer,
 					blurred,

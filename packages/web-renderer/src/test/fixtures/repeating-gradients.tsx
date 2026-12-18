@@ -6,6 +6,43 @@ const Component = ({
 	readonly opacityControl: boolean | null;
 }) => {
 	const frame = useCurrentFrame();
+	if (frame === 24) {
+		const styles = [
+			{padding: '6px 12px 15px 9px', filter: 'invert(1)'},
+			{border: '8px solid lime', filter: 'drop-shadow(-10px 6px 3px red)'},
+			{border: '6px solid orange', borderRadius: 20, filter: 'blur(2px)'},
+		];
+		return (
+			<AbsoluteFill
+				style={{
+					backgroundColor: 'white',
+					display: 'grid',
+					gridTemplateColumns: 'repeat(3,120px)',
+					placeItems: 'center',
+				}}
+			>
+				{styles.map((style) => (
+					<svg
+						key={style.filter}
+						width={96}
+						height={140}
+						style={{
+							...style,
+							boxSizing: 'border-box',
+							backgroundImage:
+								'repeating-conic-gradient(red 0deg 45deg,blue 45deg 90deg)',
+						}}
+					>
+						<rect x={10} y={20} width={48} height={50} fill="lime" />
+						<text x={10} y={100} fontSize={22}>
+							Title
+						</text>
+					</svg>
+				))}
+			</AbsoluteFill>
+		);
+	}
+
 	if (frame === 22 || frame === 23) {
 		const filters =
 			frame === 22
@@ -401,7 +438,7 @@ export const repeatingGradients = {
 	width: 360,
 	height: 240,
 	fps: 30,
-	durationInFrames: 24,
+	durationInFrames: 25,
 } as const;
 
 export const filteredCaption = (control: boolean) => ({

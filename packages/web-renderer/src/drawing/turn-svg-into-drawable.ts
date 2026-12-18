@@ -483,6 +483,27 @@ export const svgFilterMargins = new WeakMap<
 	ReturnType<typeof parseFilterOutsets>
 >();
 
+// The authored SVG keeps its computed size. The enclosing image must
+// include its border and padding even for content-box sizing.
+const svgBorderBox = (style: CSSStyleDeclaration) => {
+	let width = parseFloat(style.width);
+	let height = parseFloat(style.height);
+	if (style.boxSizing !== 'border-box') {
+		width +=
+			parseFloat(style.borderLeftWidth) +
+			parseFloat(style.paddingLeft) +
+			parseFloat(style.paddingRight) +
+			parseFloat(style.borderRightWidth);
+		height +=
+			parseFloat(style.borderTopWidth) +
+			parseFloat(style.paddingTop) +
+			parseFloat(style.paddingBottom) +
+			parseFloat(style.borderBottomWidth);
+	}
+
+	return {width, height};
+};
+
 // Without canvas filter support, let CSS filter the SVG and its gradient together.
 export const inlineGradientFilter = (
 	element: Element,
@@ -499,10 +520,8 @@ export const inlineGradientFilter = (
 		style.backgroundAttachment
 			.split(',')
 			.some((value) => value.trim() !== 'scroll') ||
-		style.borderWidth !== '0px' ||
-		style.padding !== '0px' ||
+		style.borderImageSource !== 'none' ||
 		style.boxShadow !== 'none' ||
-		style.borderRadius !== '0px' ||
 		style.outlineStyle !== 'none' ||
 		!/^((drop-shadow|blur|brightness|contrast|grayscale|hue-rotate|invert|opacity|saturate|sepia)\((?:[^()]|\([^()]*\))+\)\s*)+$/.test(
 			style.filter,
@@ -510,16 +529,19 @@ export const inlineGradientFilter = (
 	)
 		return null;
 	const margin = filterMargin(style.filter);
-	if (
-		margin &&
-		(!style.width.endsWith('px') ||
+	if (margin) {
+		const {width, height} = svgBorderBox(style);
+		if (
+			!style.width.endsWith('px') ||
 			!style.height.endsWith('px') ||
 			!fitsGradientSurface(
-				parseFloat(style.width) + margin.left + margin.right,
-				parseFloat(style.height) + margin.top + margin.bottom,
-			))
-	)
-		return null;
+				width + margin.left + margin.right,
+				height + margin.top + margin.bottom,
+			)
+		)
+			return null;
+	}
+
 	return style.filter;
 };
 
@@ -846,9 +868,21 @@ export const turnSvgIntoDrawable = (
 	// can activate attribute selectors on the source SVG.
 	// The synthetic root and its foreignObject reset inherited SVG paint.
 	// Resolve it on the authored root, leaving child overrides intact.
+	const box = inlineBackground && inlineFilter ? svgBorderBox(rootStyle) : null;
 	const resolvedPaint = inlineBackground
 		? [
 				'background',
+				...(inlineFilter
+					? [
+							'background-blend-mode',
+							'box-sizing',
+							'padding',
+							'border-width',
+							'border-style',
+							'border-color',
+							'border-radius',
+						]
+					: []),
 				'font-family',
 				'font-size',
 				'font-weight',
@@ -1222,11 +1256,11 @@ export const turnSvgIntoDrawable = (
 	// authored SVG being a descendant of the document element.
 	const agent = svg.ownerDocument.defaultView?.navigator.userAgent ?? '';
 	const margin = inlineBackground ? filterMargin(inlineFilter) : null;
-	const outerWidth = margin
-		? parseFloat(width) + margin.left + margin.right + 'px'
+	const outerWidth = box
+		? box.width + (margin ? margin.left + margin.right : 0) + 'px'
 		: width;
-	const outerHeight = margin
-		? parseFloat(height) + margin.top + margin.bottom + 'px'
+	const outerHeight = box
+		? box.height + (margin ? margin.top + margin.bottom : 0) + 'px'
 		: height;
 	let imageRoot = svgForSerialization;
 	if (
@@ -1451,10 +1485,12 @@ export const turnSvgIntoDrawable = (
 					if (margin) {
 						svgFilterMargins.delete(image);
 						svgForSerialization.style.removeProperty('margin');
-						imageRoot.setAttribute('width', width);
-						imageRoot.setAttribute('height', height);
-						imageRoot.style.setProperty('width', width, 'important');
-						imageRoot.style.setProperty('height', height, 'important');
+						const fallbackWidth = box ? box.width + 'px' : width;
+						const fallbackHeight = box ? box.height + 'px' : height;
+						imageRoot.setAttribute('width', fallbackWidth);
+						imageRoot.setAttribute('height', fallbackHeight);
+						imageRoot.style.setProperty('width', fallbackWidth, 'important');
+						imageRoot.style.setProperty('height', fallbackHeight, 'important');
 					}
 
 					imageRoot.style.setProperty(
