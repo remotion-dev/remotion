@@ -4,6 +4,7 @@ import {calculateObjectFit, parseObjectFit} from './calculate-object-fit';
 import {drawCroppedImage, fitsCropBudget} from './draw-cropped-image';
 import {drawRotatedCanvas} from './draw-rotated-canvas';
 import type {DrawFn} from './drawn-fn';
+import {parseFilterOutsets} from './filter-outsets';
 import {fitSvgIntoItsContainer} from './fit-svg-into-its-dimensions';
 import {hasTranslatedBounds} from './has-translated-bounds';
 import {turnSvgIntoDrawable} from './turn-svg-into-drawable';
@@ -354,6 +355,51 @@ const preservesPixelGrid = ({a, b, c, d, e, f}: DOMMatrix) =>
 	Number.isInteger(e) &&
 	Number.isInteger(f);
 
+// A visible pixel may depend on source pixels outside the output frame.
+// Crop in device coordinates first so the filter can extend past the image.
+const drawVisibleCrop = (
+	ctx: OffscreenCanvasRenderingContext2D,
+	clip: Path2D,
+	draw: (target: OffscreenCanvasRenderingContext2D) => void,
+) => {
+	if (!ctx.filter || ctx.filter === 'none') return false;
+	const bounds = parseFilterOutsets(ctx.filter);
+	if (!bounds.left && !bounds.right && !bounds.top && !bounds.bottom) {
+		return false;
+	}
+
+	// A shadow cast to the right pulls in source pixels from the left.
+	const left = Math.ceil(bounds.right);
+	const top = Math.ceil(bounds.bottom);
+	const width = ctx.canvas.width + left + Math.ceil(bounds.left);
+	const height = ctx.canvas.height + top + Math.ceil(bounds.top);
+	if (!fitsCropBudget(width, height)) return false;
+
+	const surface = new OffscreenCanvas(width, height);
+	try {
+		const target = surface.getContext('2d');
+		if (!target) return false;
+
+		const matrix = ctx.getTransform();
+		matrix.e += left;
+		matrix.f += top;
+		target.setTransform(matrix);
+		target.clip(clip);
+		draw(target);
+		ctx.save();
+		try {
+			ctx.resetTransform();
+			ctx.drawImage(surface, -left, -top);
+		} finally {
+			ctx.restore();
+		}
+
+		return true;
+	} finally {
+		surface.width = 0;
+	}
+};
+
 /**
  * Draw an image or canvas element using the object-fit CSS property.
  */
@@ -470,8 +516,8 @@ const drawReplacedElement = async ({
 			Math.ceil(dimensions.height * Math.hypot(c, d)),
 		);
 		// The transformed box can be much larger than the visible frame.
-		// Clip the full source directly when a scratch surface would exceed
-		// the budget or the responsive crop has no filter to preserve.
+		// Limit filter work to the frame and its contributing pixels.
+		// Clip directly if no overflow is needed or even that exceeds budget.
 		if (
 			!fitsCropBudget(cropWidth, cropHeight) ||
 			(responsiveCrop && contextToDraw.filter === 'none')
@@ -483,10 +529,14 @@ const drawReplacedElement = async ({
 				dimensions.width,
 				dimensions.height,
 			);
+			const draw = (target: OffscreenCanvasRenderingContext2D) =>
+				target.drawImage(drawable, destX, destY, destWidth, destHeight);
+			if (drawVisibleCrop(contextToDraw, clip, draw)) return;
+
 			contextToDraw.save();
 			try {
 				contextToDraw.clip(clip);
-				contextToDraw.drawImage(drawable, destX, destY, destWidth, destHeight);
+				draw(contextToDraw);
 			} finally {
 				contextToDraw.restore();
 			}

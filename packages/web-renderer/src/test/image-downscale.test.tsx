@@ -393,7 +393,13 @@ test('bounds scratch allocations for magnified responsive crops', async (t) => {
 	}
 
 	const image = new Image();
-	image.srcset = makeImage() + ' 2x';
+	const source = new OffscreenCanvas(512, 320).getContext('2d');
+	if (!source) throw new Error('Missing 2D context');
+	source.fillStyle = 'red';
+	source.fillRect(0, 0, 512, 320);
+	const url = URL.createObjectURL(await source.canvas.convertToBlob());
+	t.onTestFinished(() => URL.revokeObjectURL(url));
+	image.srcset = url + ' 2x';
 	image.style.objectFit = 'cover';
 	await image.decode();
 	document.body.append(image);
@@ -417,15 +423,48 @@ test('bounds scratch allocations for magnified responsive crops', async (t) => {
 	t.onTestFinished(() => {
 		vi.unstubAllGlobals();
 	});
+	const expected = new OffscreenCanvas(64, 64).getContext('2d');
+	if (!expected) throw new Error('Missing 2D context');
+	// The far edges lie outside the filter's reach. A smaller solid box
+	// gives the same visible result without allocating the transformed image.
+	const box = new OffscreenCanvas(128, 128).getContext('2d');
+	if (!box) throw new Error('Missing 2D context');
+	box.fillStyle = 'red';
+	box.fillRect(0, 0, 128, 128);
 	for (const scale of [10, 100]) {
-		context.setTransform(scale, 0, 0, scale, 0, 0);
-		context.clearRect(0, 0, 64, 64);
-		context.filter = 'brightness(1)';
-		await draw({
-			...getDrawArgs(image, context),
-			dimensions: new DOMRect(0, 0, 400, 300),
-		});
-		expect(context.getImageData(10, 10, 1, 1).data[3]).toBe(255);
-		expect(context.getTransform().a).toBe(scale);
+		for (const {filter, offscreen} of [
+			{filter: 'brightness(1)', offscreen: false},
+			{filter: 'blur(3px)', offscreen: false},
+			{filter: 'drop-shadow(-7px -4px 2px blue)', offscreen: false},
+			// Only the shadow reaches the output from beyond its left edge.
+			{filter: 'drop-shadow(14px 0px 2px blue)', offscreen: true},
+		]) {
+			context.resetTransform();
+			context.clearRect(0, 0, 64, 64);
+			context.setTransform(
+				scale,
+				0,
+				0,
+				scale,
+				offscreen ? -400 * scale - 2 : 16,
+				16,
+			);
+			context.filter = filter;
+			await draw({
+				...getDrawArgs(image, context),
+				dimensions: new DOMRect(0, 0, 400, 300),
+			});
+			expect(context.getTransform().a).toBe(scale);
+			expect(context.filter).toBe(filter);
+			expected.clearRect(0, 0, 64, 64);
+			expected.filter = filter;
+			expected.drawImage(box.canvas, offscreen ? -130 : 16, 16);
+			const reference = await expected.canvas.convertToBlob();
+			const actual = await context.canvas.convertToBlob();
+			expect(
+				(await compareNativePixels(reference, actual)).mismatchedPixels,
+				filter,
+			).toBe(0);
+		}
 	}
 });
