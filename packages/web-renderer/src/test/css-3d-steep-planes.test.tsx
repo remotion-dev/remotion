@@ -824,6 +824,56 @@ for (const composition of [
 	});
 }
 
+const projectedPanel = {
+	matrix: new DOMMatrix().translate(4, 4),
+	dimensions: new DOMRect(0, 0, 12, 12),
+	sampleThinStrip: false,
+	color: 'rgb(255, 0, 0)',
+	opacity: 1,
+};
+test('keeps projected WebGL backdrops isolated across concurrent exports', async (t) => {
+	if (t.task.file.projectName !== 'chromium') return t.skip();
+	const adapter = navigator.gpu
+		? vi.spyOn(navigator.gpu, 'requestAdapter').mockResolvedValue(null)
+		: null;
+	const contexts = vi.spyOn(OffscreenCanvas.prototype, 'getContext');
+	const first = makeProjectedFill(null);
+	const second = makeProjectedFill(null);
+	const a = new OffscreenCanvas(24, 24).getContext('2d')!;
+	const b = new OffscreenCanvas(73, 37).getContext('2d')!;
+	b.fillStyle = 'blue';
+	b.fillRect(0, 0, 73, 37);
+	const translucent = {...projectedPanel, opacity: 0.5};
+	try {
+		const painted = await Promise.all([
+			first.draw(a, [projectedPanel]),
+			second.draw(b, [translucent]),
+		]);
+		const gl = contexts.mock.calls.flatMap(([type], index) =>
+			type === 'webgl2' ? [contexts.mock.results[index].value] : [],
+		);
+		expect(gl).toHaveLength(2);
+		if (gl.every((context) => context === null)) return t.skip();
+		expect(gl[0]).not.toBe(gl[1]);
+		expect(painted).toEqual([true, true]);
+		expect([...a.getImageData(8, 8, 1, 1).data]).toEqual([255, 0, 0, 255]);
+		expect([...b.getImageData(8, 8, 1, 1).data]).toEqual([127, 0, 128, 255]);
+		first[Symbol.dispose]();
+		expect(
+			await second.draw(b, [
+				{...projectedPanel, matrix: new DOMMatrix().translate(60, 24)},
+			]),
+		).toBe(true);
+		expect([...b.getImageData(8, 8, 1, 1).data]).toEqual([127, 0, 128, 255]);
+		expect([...b.getImageData(64, 28, 1, 1).data]).toEqual([255, 0, 0, 255]);
+		expect([...b.getImageData(72, 36, 1, 1).data]).toEqual([0, 0, 255, 255]);
+	} finally {
+		first[Symbol.dispose]();
+		second[Symbol.dispose]();
+		contexts.mockRestore();
+		adapter?.mockRestore();
+	}
+});
 test.for(['abort', 'dispose', 'lost', 'unavailable'] as const)(
 	'releases the projected WebGL surface on %s without changing the next frame',
 	async (action, t) => {
@@ -831,20 +881,13 @@ test.for(['abort', 'dispose', 'lost', 'unavailable'] as const)(
 		const controller = new AbortController();
 		const renderer = makeProjectedFill(controller.signal);
 		const ctx = new OffscreenCanvas(24, 24).getContext('2d')!;
-		const panel = {
-			matrix: new DOMMatrix().translate(4, 4),
-			dimensions: new DOMRect(0, 0, 12, 12),
-			sampleThinStrip: false,
-			color: 'rgb(255, 0, 0)',
-			opacity: 1,
-		};
 		const adapter = navigator.gpu
 			? vi.spyOn(navigator.gpu, 'requestAdapter').mockResolvedValue(null)
 			: null;
 		const contexts = vi.spyOn(OffscreenCanvas.prototype, 'getContext');
 		try {
 			if (action === 'unavailable') contexts.mockReturnValue(null);
-			const painted = await renderer.draw(ctx, [panel]);
+			const painted = await renderer.draw(ctx, [projectedPanel]);
 			if (action === 'unavailable') {
 				expect(painted).toBe(false);
 			} else {
@@ -871,7 +914,7 @@ test.for(['abort', 'dispose', 'lost', 'unavailable'] as const)(
 
 			ctx.fillStyle = 'lime';
 			ctx.fillRect(0, 0, 24, 24);
-			expect(await renderer.draw(ctx, [panel])).toBe(false);
+			expect(await renderer.draw(ctx, [projectedPanel])).toBe(false);
 			expect([...ctx.getImageData(8, 8, 1, 1).data]).toEqual([0, 255, 0, 255]);
 		} finally {
 			contexts.mockRestore();
