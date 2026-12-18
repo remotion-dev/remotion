@@ -685,13 +685,16 @@ export const processNode = async ({
 			tempContext.restore();
 		}
 
-		// Applying opacity to an intermediate bitmap rounds the antialiased
-		// caption before it reaches the backdrop. Prepare the final composite
+		// Applying opacity to an intermediate bitmap rounds the group
+		// before it reaches the backdrop. Prepare the final composite
 		// first so unsupported patterns still use the regular filter path.
-		const svgOpacity =
+		const filterOpacity =
 			filter &&
-			element instanceof SVGSVGElement &&
-			internalState.visibility.paintedSvgBackgrounds.has(element) &&
+			((element instanceof SVGSVGElement &&
+				internalState.visibility.paintedSvgBackgrounds.has(element)) ||
+				(filteredGradients &&
+					(element instanceof HTMLCanvasElement ||
+						element instanceof HTMLImageElement))) &&
 			opacity === 1 &&
 			totalMatrix.isIdentity &&
 			!is3DPrecomposition &&
@@ -704,7 +707,7 @@ export const processNode = async ({
 				? /^opacity\(([\d.e+-]+)\)$/.exec(filter)
 				: null;
 		const paintGroup =
-			((svgOpacity && scale === 1) ||
+			((filterOpacity && scale === 1) ||
 				(plainOpacity &&
 					needsGroup &&
 					// Direct text needs the same group rounding as text inside a span.
@@ -808,7 +811,7 @@ export const processNode = async ({
 			const left = destinationRect.left - parentRect.x * parentOffsetScale;
 			const top = destinationRect.top - parentRect.y * parentOffsetScale;
 			if (paintGroup) {
-				paintGroup(svgOpacity ? Math.min(1, Number(svgOpacity[1])) : 1);
+				paintGroup(filterOpacity ? Math.min(1, Number(filterOpacity[1])) : 1);
 				return;
 			}
 

@@ -1,5 +1,6 @@
 import {Img} from 'remotion';
 import {expect, test, vi} from 'vitest';
+import {hasHardImageEdges} from '../drawing/has-hard-image-edges';
 import {getBiggestBoundingClientRect} from '../get-biggest-bounding-client-rect';
 import {renderFramesOnWeb} from '../index';
 import '../symbol-dispose';
@@ -433,3 +434,73 @@ test.for(['canvas', 'img'])(
 		).toBe(0);
 	},
 );
+
+test('composites filtered bitmaps against the backdrop in accelerated Chromium', async (t) => {
+	if (t.task.file.projectName !== 'chromium' || hasHardImageEdges()) {
+		t.skip();
+		return;
+	}
+
+	const source = document.createElement('canvas');
+	source.width = 32;
+	source.height = 32;
+	const c = source.getContext('2d')!;
+	c.fillStyle = 'blue';
+	c.fillRect(0, 0, 32, 32);
+	c.fillStyle = '#8cc154';
+	c.fillRect(16, 0, 16, 32);
+	const src = source.toDataURL();
+	const opacities = [
+		0.05, 0.1, 0.125, 0.2, 0.25, 0.3, 0.4, 0.5, 0.6, 0.7, 0.75, 0.8, 0.875, 0.9,
+		0.95, 1,
+	];
+	const composition = {
+		...gradientOrigin,
+		width: 32 * opacities.length,
+		height: 192,
+		component: () => (
+			<div>
+				{['black', 'white', '#795eac'].flatMap((background) =>
+					[false, true].map((image) => (
+						<div
+							key={`${background}-${image}`}
+							style={{display: 'flex', background}}
+						>
+							{opacities.map((alpha) => {
+								const style = {
+									backgroundImage: 'conic-gradient(red, yellow)',
+									filter: `opacity(${alpha})`,
+								};
+								return image ? (
+									<Img key={alpha} style={style} src={src} />
+								) : (
+									<canvas
+										key={alpha}
+										ref={(el) => {
+											el?.getContext('2d')?.drawImage(source, 0, 0);
+										}}
+										width={32}
+										height={32}
+										style={style}
+									/>
+								);
+							})}
+						</div>
+					)),
+				)}
+			</div>
+		),
+	};
+	const ref = await captureNativeReference(composition, 0, {
+		omitBackground: false,
+	});
+	const [result] = await renderFramesOnWeb({
+		composition,
+		frames: [0],
+		licenseKey: 'free-license',
+		inputProps: {},
+		allowHtmlInCanvas: false,
+	});
+	const actual = await result.blob({format: 'png'});
+	expect((await compareNativePixels(ref, actual)).mismatchedPixels).toBe(0);
+});
