@@ -99,3 +99,40 @@ test('uses loaded font metrics to place inline decorations', async (t) => {
 		0,
 	);
 });
+
+// Playwright WebKit screenshots flatten translateZ even though layout and
+// hit testing project these faces. Check the analytic result on every engine
+// in addition to the native 3D screenshots above.
+test('projects generated faces at the depth of their visible surface', async () => {
+	const frames = [140, 141, 142];
+	const results = await renderFramesOnWeb({
+		composition: generatedBoxes,
+		frames,
+		licenseKey: 'free-license',
+		inputProps: {},
+		allowHtmlInCanvas: false,
+	});
+	for (const [index, frame] of frames.entries()) {
+		// With perspective 100px at (0,0), a 40px face at z=50 projects
+		// to 80px. The 64px sibling projects to 80px at z=20 or 160px at z=60.
+		const size = frame === 142 ? 160 : 80;
+		const color = frame === 140 ? 'blue' : 'red';
+		const flat = await captureNativeReference(
+			{
+				...generatedBoxes,
+				component: () => (
+					<div style={{backgroundColor: 'white', height: '100%'}}>
+						<div style={{backgroundColor: color, width: size, height: size}} />
+					</div>
+				),
+			},
+			0,
+			{omitBackground: false},
+		);
+		const actual = await results[index].blob({format: 'png'});
+		expect(
+			(await compareNativePixels(flat, actual)).mismatchedPixels,
+			`frame ${frame}`,
+		).toBe(0);
+	}
+});

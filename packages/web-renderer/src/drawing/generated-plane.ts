@@ -17,7 +17,6 @@ export const generatedPlane = (
 	matrix: DOMMatrix,
 ) => {
 	if (
-		!/Chrome\/|Chromium\/|Firefox\//.test(navigator.userAgent) ||
 		host.filter !== 'none' ||
 		host.maskImage !== 'none' ||
 		host.mixBlendMode !== 'normal' ||
@@ -119,9 +118,9 @@ export const generatedPlane = (
 			ty + (1 - sy) * oy,
 			tz + (1 - sz) * oz,
 		);
-		// Firefox can paint a front-facing rectangular plane directly when
+		// Outside Chromium, paint a front-facing rectangular plane directly when
 		// every corner has the same positive homogeneous coordinate.
-		const direct = /Firefox\//.test(navigator.userAgent);
+		const direct = !/Chrome\/|Chromium\//.test(navigator.userAgent);
 		if (
 			direct &&
 			(radius ||

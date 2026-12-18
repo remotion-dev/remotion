@@ -528,6 +528,7 @@ export const processNode = async ({
 			return {type: 'skip-children'};
 		}
 
+		// WebKit can omit the canvas filter API when there is no active filter.
 		const candidate =
 			!hidden &&
 			!needsGroup &&
@@ -535,7 +536,7 @@ export const processNode = async ({
 			preserve3d &&
 			opacity === 1 &&
 			element instanceof HTMLDivElement &&
-			context.filter === 'none'
+			(context.filter ?? 'none') === 'none'
 				? generatedPlane(element, computedStyle, dimensions, totalMatrix)
 				: null;
 		if (candidate?.direct) {
