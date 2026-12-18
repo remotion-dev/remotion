@@ -2,6 +2,7 @@ import {getBiggestBoundingClientRect} from '../get-biggest-bounding-client-rect'
 import {splitAtTopLevel} from './background-image-rect';
 import {getWiderRectAndExpand} from './clamp-rect-to-parent-bounds';
 import {parseFilterOutsets} from './filter-outsets';
+import {getLinearLayers} from './linear-layers';
 import {getSvgFilterGeometry, rebaseSvgFilter} from './svg-filter-geometry';
 import {needsCjkFilterGroup} from './text/cjk';
 
@@ -21,7 +22,11 @@ export const getPrecomposeRectForFilter = ({
 		element,
 		'subtree',
 		true,
-		needsCjkFilterGroup(element, filter),
+		// A stacked background also forces the entire subtree into this layer.
+		element.hasChildNodes() &&
+			getLinearLayers(getComputedStyle(element)) !== null
+			? 'stacked-gradient'
+			: needsCjkFilterGroup(element, filter),
 	);
 	const expansion = parseFilterOutsets(filter);
 	const bounds = element.getBoundingClientRect();
@@ -55,18 +60,29 @@ export const getPrecomposeRectForFilter = ({
  * Applies a filter when drawing a precomposed canvas to the main context.
  */
 export const applyFilterToDrawOperation = ({
+	computedStyle,
 	context,
 	filter,
 	drawFn,
 }: {
+	computedStyle: CSSStyleDeclaration;
 	context: OffscreenCanvasRenderingContext2D;
 	filter: string;
 	drawFn: () => void;
 }) => {
-	const previousFilter = context.filter;
-	context.filter = filter;
-	drawFn();
-	context.filter = previousFilter;
+	// Canvas filter opacity truncates half alpha to 127. Group alpha
+	// rounds to 128 for stacked gradients. Keep the original filter
+	// for other content, including positioned glyphs.
+	const opacity = /^opacity\(([\d.e+-]+)\)$/.exec(filter);
+	context.save();
+	try {
+		if (opacity && getLinearLayers(computedStyle) !== null)
+			context.globalAlpha *= Math.min(1, Number(opacity[1]));
+		else context.filter = filter;
+		drawFn();
+	} finally {
+		context.restore();
+	}
 };
 
 // Canvas filter lengths use bitmap pixels independently of the context transform.
