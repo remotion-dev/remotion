@@ -210,6 +210,8 @@ import {
 	clippedWalls,
 	fadingCrossings,
 	perspectiveCrossings,
+	flatFaceCrossings,
+	flatOrthographicCrossings,
 	filteredFractionalCrossings,
 	fractionalCrossings,
 	orthographicFaces,
@@ -747,6 +749,8 @@ export const Root: React.FC = () => {
 				<Composition {...preserve3dRotated} />
 				<Composition {...fadingCrossings} />
 				<Composition {...perspectiveCrossings} />
+				<Composition {...flatFaceCrossings} />
+				<Composition {...flatOrthographicCrossings} />
 				<Composition {...fractionalCrossings} />
 				<Composition {...filteredFractionalCrossings} />
 				<Composition {...orthographicFaces} />

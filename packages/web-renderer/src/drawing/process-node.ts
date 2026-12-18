@@ -861,8 +861,18 @@ export const processNode = async ({
 		rect.y = Math.round(rect.y);
 	}
 
+	// A flat solid in an accelerated preserve-3d group is still a compositor
+	// quad. Truncate opacity to a byte just as for its tilted siblings.
+	const fillOpacity =
+		applyOpacityToFill &&
+		computedStyle.backgroundColor.startsWith('rgb(') &&
+		hasPreserve3dParent(element) &&
+		supportsProjectedGroups(userAgent) &&
+		!hasHardImageEdges()
+			? Math.floor(opacity * 255) / 255
+			: opacity;
 	using _fillOpacity = applyOpacityToFill
-		? {[Symbol.dispose]: setOpacity({ctx: context, opacity})}
+		? {[Symbol.dispose]: setOpacity({ctx: context, opacity: fillOpacity})}
 		: null;
 	const {cleanupAfterChildren} = await drawElement({
 		shadowBox: shadowBox?.draw ?? null,

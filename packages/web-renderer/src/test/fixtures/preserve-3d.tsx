@@ -641,31 +641,48 @@ export const fadingCrossings = {
 	id: 'fading-crossings',
 } as const;
 
-export const perspectiveCrossings = {
-	...grid(
-		Object.fromEntries(
-			['X', 'Y'].flatMap((axis) =>
-				[0.1, 0.25, 0.49, 0.5, 0.51, 0.7, 0.9, 1].map((opacity) => {
-					const name = axis + '-' + opacity;
-					return [
-						name,
-						<div key={name} style={{...preserve3d, perspective: 200}}>
-							<div
-								style={box('red', {
-									transform: 'rotate' + axis + '(30deg)',
-									opacity,
-								})}
-							/>
-							<div style={box('blue', {transform: 'translateZ(0)'})} />
-						</div>,
-					];
-				}),
+const crossingGrid = (id: string, fadeFlat: boolean, perspective?: number) =>
+	({
+		...grid(
+			Object.fromEntries(
+				['X', 'Y'].flatMap((axis) =>
+					[0.1, 0.25, 0.49, 0.5, 0.51, 0.7, 0.9, 1].map((opacity) => {
+						const name = axis + '-' + opacity;
+						return [
+							name,
+							<div key={name} style={{...preserve3d, perspective}}>
+								<div
+									style={box('red', {
+										transform: 'rotate' + axis + '(30deg)',
+										opacity: fadeFlat ? (axis === 'X' ? 1 : 0.5) : opacity,
+									})}
+								/>
+								<div
+									style={box('blue', {
+										transform: 'translateZ(0)',
+										opacity: fadeFlat ? opacity : 1,
+									})}
+								/>
+							</div>,
+						];
+					}),
+				),
 			),
+			4,
 		),
-		4,
-	),
-	id: 'perspective-crossings',
-} as const;
+		id,
+	}) as const;
+
+export const perspectiveCrossings = crossingGrid(
+	'perspective-crossings',
+	false,
+	200,
+);
+export const flatFaceCrossings = crossingGrid('flat-face-crossings', true, 200);
+export const flatOrthographicCrossings = crossingGrid(
+	'flat-orthographic-crossings',
+	true,
+);
 
 export const fractionalCrossings = {
 	...grid(

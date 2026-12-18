@@ -9,6 +9,8 @@ import {
 	clippedWalls,
 	fadingCrossings,
 	perspectiveCrossings,
+	flatFaceCrossings,
+	flatOrthographicCrossings,
 	filteredFractionalCrossings,
 	fractionalCrossings,
 	orthographicFaces,
@@ -575,6 +577,9 @@ const steepPlaneAtOrigin = {
 // Each scene gets its own timeout and failure report on software CI runners.
 const groups = [nestedTilt, movingParent, ...clippedCards];
 const acceleratedGroups = [
+	// The Canvas fallback rounds coverage differently where a tilted edge overlaps a translucent face.
+	flatOrthographicCrossings,
+	flatFaceCrossings,
 	filteredFractionalCrossings,
 	orthographicFaces,
 	// Both axes regressed at 29.969. Keep one control across the snap threshold.
