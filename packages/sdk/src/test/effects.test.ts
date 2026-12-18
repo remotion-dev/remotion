@@ -149,7 +149,7 @@ test.each<[string, TSequence, SequenceNodePathInfo | null, EffectAddition]>([
 	[
 		'a marker',
 		makeSequence({
-			marker: {label: 'Intro'} as unknown as TSequence['marker'],
+			marker: {color: 'red', durationInFrames: 1, children: 'Intro'},
 			timelineTrack: {role: 'transition'} as TSequence['timelineTrack'],
 		}),
 		makeNodePathInfo(makeKey([])),
