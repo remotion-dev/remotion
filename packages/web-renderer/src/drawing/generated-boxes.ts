@@ -62,13 +62,23 @@ const hasDefiniteFlexHeight = (
 	if (!values) {
 		// CSSOM only exposes the used height. A content-sized column grows
 		// with its gap, unlike an equally tall definite column.
-		const {height} = style;
-		const rowGap = 'calc(' + style.rowGap + ' + 1px)';
-		const probe = element.animate([{rowGap}, {rowGap}], {duration: Infinity});
+		// A minimum or maximum can hide the change in intrinsic height.
+		const limits = {minHeight: '0px', maxHeight: 'none'};
+		const unclamp =
+			style.maxHeight !== 'none' || !['auto', '0px'].includes(style.minHeight)
+				? element.animate([limits, limits], {duration: Infinity})
+				: null;
 		try {
-			return style.height === height;
+			const {height} = style;
+			const rowGap = 'calc(' + style.rowGap + ' + 1px)';
+			const probe = element.animate([{rowGap}, {rowGap}], {duration: Infinity});
+			try {
+				return style.height === height;
+			} finally {
+				probe.cancel();
+			}
 		} finally {
-			probe.cancel();
+			unclamp?.cancel();
 		}
 	}
 
@@ -259,7 +269,19 @@ export const drawGeneratedBoxes = async ({
 }) => {
 	const {width, height} = rect;
 	const w = Math.ceil(width * scale);
-	const h = Math.ceil(height * scale);
+	const containsPaint = /\b(paint|strict|content)\b/.test(style.contain);
+	// A max-height can leave in-flow flex items below the measured box.
+	// Expand only the paint surface, leaving the flex layout size intact.
+	const paintHeight =
+		!containsPaint &&
+		style.display.includes('flex') &&
+		style.overflowY === 'visible' &&
+		style.maxHeight !== 'none'
+			? height +
+				Math.max(0, element.scrollHeight - element.clientHeight) *
+					(element.currentCSSZoom ?? 1)
+			: height;
+	const h = Math.ceil(paintHeight * scale);
 	if (!(w > 0 && h > 0) || w > 8192 || h > 8192 || w * h > 16777216) return;
 	if (
 		!['block', 'flex', 'inline-flex', 'inline-block', 'flow-root'].includes(
@@ -570,7 +592,8 @@ export const drawGeneratedBoxes = async ({
 		return host.hasChildNodes();
 	});
 	if (!shown) return;
-	if (host.childElementCount === 1 && faces.size === 1) {
+
+	if (!containsPaint && host.childElementCount === 1 && faces.size === 1) {
 		const [face] = faces.values();
 		const group =
 			generatedOpacity?.host === element &&
@@ -614,7 +637,7 @@ export const drawGeneratedBoxes = async ({
 	if (
 		host.style.transformStyle === 'preserve-3d' &&
 		host.childElementCount === 2 &&
-		!/\b(paint|strict|content)\b/.test(style.contain)
+		!containsPaint
 	) {
 		const [before, after] = Array.from(
 			host.children as HTMLCollectionOf<HTMLElement>,
@@ -748,8 +771,8 @@ export const drawGeneratedBoxes = async ({
 
 		const foreign = document.createElementNS(ns, 'foreignObject');
 		foreign.setAttribute('width', String(width));
-		foreign.setAttribute('height', String(height));
-		foreign.setAttribute('transform', `scale(${w / width} ${h / height})`);
+		foreign.setAttribute('height', String(paintHeight));
+		foreign.setAttribute('transform', `scale(${w / width} ${h / paintHeight})`);
 		foreign.appendChild(viewport);
 		svg.appendChild(foreign);
 		return turnSvgIntoDrawable(
@@ -758,11 +781,11 @@ export const drawGeneratedBoxes = async ({
 			null,
 		).then((image) => {
 			if (!needsStrut) cache.set(element, {key, image});
-			context.drawImage(image, rect.left, rect.top, width, height);
+			context.drawImage(image, rect.left, rect.top, width, paintHeight);
 			return paintInsetOutline;
 		});
 	}
 
-	context.drawImage(entry.image, rect.left, rect.top, width, height);
+	context.drawImage(entry.image, rect.left, rect.top, width, paintHeight);
 	return paintInsetOutline;
 };

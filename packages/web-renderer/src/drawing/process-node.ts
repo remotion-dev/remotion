@@ -48,6 +48,7 @@ import {hasPreserve3dParent, preserves3d} from './isolation';
 import {getLinearLayers} from './linear-layers';
 import {
 	drawWebKitOpacityFill,
+	isWebKit,
 	drawOpacityGroup,
 	isSingleBackgroundFill,
 	isPlainBox,
@@ -118,13 +119,11 @@ export const isHiddenInComposition = (
 	return false;
 };
 
-// Depth partitioning and painting must use the same plane. Otherwise
-// the split can cut through the wrong card after snapping a layer origin.
-export const getProjectedFill = (
+const isProjectedSolid = (
 	element: HTMLElement | SVGElement,
 	transforms: ReturnType<typeof calculateTransforms>,
 ) => {
-	const {computedStyle, precompositing, totalMatrix, opacity} = transforms;
+	const {computedStyle, precompositing, opacity} = transforms;
 	if (
 		!precompositing.needs3DTransformViaWebGL ||
 		precompositing.needsMaskImage ||
@@ -137,7 +136,18 @@ export const getProjectedFill = (
 		!isSingleBackgroundFill(element, computedStyle) ||
 		!computedStyle.backgroundColor.startsWith('rgb(')
 	)
-		return null;
+		return false;
+	return true;
+};
+
+// Depth partitioning and painting must use the same plane. Otherwise
+// the split can cut through the wrong card after snapping a layer origin.
+export const getProjectedFill = (
+	element: HTMLElement | SVGElement,
+	transforms: ReturnType<typeof calculateTransforms>,
+) => {
+	if (!isProjectedSolid(element, transforms)) return null;
+	const {totalMatrix} = transforms;
 	const agent = element.ownerDocument.defaultView?.navigator.userAgent ?? '';
 	if (!/Chrome\/|Chromium\//.test(agent)) return null;
 	const in3DGroup = hasPreserve3dParent(element);
@@ -345,18 +355,42 @@ export const processNode = async ({
 
 		const start = Date.now();
 
+		const needsGroup =
+			precompositing.needsBlendMode !== null ||
+			precompositing.needsIsolation ||
+			precompositing.needsSvgClip !== null ||
+			precompositing.needsFilterPrecompositing?.includes('url(') === true;
+
+		// WebKit can omit the canvas filter API when there is no active filter.
+		const candidate =
+			!hidden &&
+			!needsGroup &&
+			precompositing.needs3DTransformViaWebGL &&
+			preserve3d &&
+			opacity === 1 &&
+			element instanceof HTMLDivElement &&
+			(context.filter ?? 'none') === 'none'
+				? generatedPlane(element, computedStyle, dimensions, totalMatrix)
+				: null;
+		// WebKit's native capture still clips these decorations to host visibility.
+		const projectedFace =
+			candidate && !isWebKit(navigator.userAgent) ? candidate : null;
 		let precomposeRect: DOMRect | null = null;
 		if (precompositing.needsMaskImage || precompositing.needsSvgClip) {
 			precomposeRect = roundToExpandRect(getPrecomposeRectForMask(element));
 		}
 
 		if (precompositing.needs3DTransformViaWebGL) {
-			const tentativePrecomposeRect = getPrecomposeRectFor3DTransform({
-				onlyRoot: preserve3d,
-				element,
-				parentRect,
-				matrix: totalMatrix,
-			});
+			// A generated face can project into view while its transparent host
+			// remains outside the viewport. Cull against the face in that case.
+			const tentativePrecomposeRect =
+				projectedFace?.dimensions ??
+				getPrecomposeRectFor3DTransform({
+					onlyRoot: preserve3d,
+					element,
+					parentRect,
+					matrix: totalMatrix,
+				});
 			if (tentativePrecomposeRect) {
 				precomposeRect = roundToExpandRect(
 					getWiderRectAndExpand({
@@ -386,12 +420,6 @@ export const processNode = async ({
 			);
 		}
 
-		const needsGroup =
-			precompositing.needsBlendMode !== null ||
-			precompositing.needsIsolation ||
-			precompositing.needsSvgClip !== null ||
-			precompositing.needsFilterPrecompositing?.includes('url(') === true;
-
 		if (needsGroup) {
 			precomposeRect = roundToExpandRect(
 				getWiderRectAndExpand({
@@ -415,8 +443,8 @@ export const processNode = async ({
 		}
 
 		const visibleRect = transformDOMRect({
-			rect: precomposeRect,
-			matrix: totalMatrix,
+			rect: projectedFace?.dimensions ?? precomposeRect,
+			matrix: projectedFace?.matrix ?? totalMatrix,
 		});
 		if (!doRectsIntersect(visibleRect, parentRect)) {
 			return totalMatrix.is2D
@@ -528,19 +556,40 @@ export const processNode = async ({
 			return {type: 'skip-children'};
 		}
 
-		// WebKit can omit the canvas filter API when there is no active filter.
-		const candidate =
+		// Firefox can sample an extra row and column when a projected sibling
+		// is textured via WebGL. Paint opaque axis-aligned fills on exact pixel
+		// boundaries the same way as the generated plane above them.
+		const solid =
+			!candidate &&
 			!hidden &&
-			!needsGroup &&
-			is3DPrecomposition &&
-			preserve3d &&
-			opacity === 1 &&
-			element instanceof HTMLDivElement &&
-			(context.filter ?? 'none') === 'none'
-				? generatedPlane(element, computedStyle, dimensions, totalMatrix)
+			context.filter === 'none' &&
+			/Firefox\//.test(navigator.userAgent) &&
+			isProjectedSolid(element, transforms) &&
+			totalMatrix.m44 > 0 &&
+			!totalMatrix.b &&
+			!totalMatrix.c &&
+			!totalMatrix.m14 &&
+			!totalMatrix.m24 &&
+			hasPreserve3dParent(element) &&
+			[
+				dimensions.left * totalMatrix.a + totalMatrix.e,
+				dimensions.right * totalMatrix.a + totalMatrix.e,
+				dimensions.top * totalMatrix.d + totalMatrix.f,
+				dimensions.bottom * totalMatrix.d + totalMatrix.f,
+			].every((edge) =>
+				Number.isInteger(Math.fround((edge * scale) / totalMatrix.m44)),
+			);
+		const direct = candidate?.direct
+			? candidate
+			: solid
+				? {
+						matrix: totalMatrix,
+						dimensions,
+						color: computedStyle.backgroundColor,
+					}
 				: null;
-		if (candidate?.direct) {
-			const {matrix, dimensions: bounds, color} = candidate;
+		if (direct) {
+			const {matrix, dimensions: bounds, color} = direct;
 			const factor = scale / matrix.m44;
 			context.save();
 			try {

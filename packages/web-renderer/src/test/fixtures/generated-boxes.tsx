@@ -1,10 +1,65 @@
 import {AbsoluteFill, useCurrentFrame} from 'remotion';
 const Component = () => {
 	const frame = useCurrentFrame();
+	if (frame === 155) {
+		return (
+			<AbsoluteFill style={{background: 'white', padding: 50}}>
+				<style>
+					{
+						'.generated-contained::before{content:"";position:absolute;inset:10px;background:blue;transform:translateZ(100px);backface-visibility:hidden}'
+					}
+				</style>
+				<div
+					className="generated-contained"
+					style={{
+						position: 'relative',
+						width: 100,
+						height: 100,
+						contain: 'paint',
+						perspective: 200,
+						transformStyle: 'preserve-3d',
+					}}
+				/>
+			</AbsoluteFill>
+		);
+	}
+
+	if (frame === 156 || frame === 157) {
+		const distant = frame === 157;
+		return (
+			<AbsoluteFill style={{background: 'white'}}>
+				<style>{`.generated-offset::before{content:"";position:absolute;background:blue;${distant ? 'inset:0;transform:translateZ(-310px)' : 'left:20px;top:20px;width:40px;height:40px;transform:translateZ(50px)'}}`}</style>
+				<div
+					style={{
+						position: 'relative',
+						perspective: 100,
+						perspectiveOrigin: '0 0',
+						transformStyle: 'preserve-3d',
+						width: 300,
+						height: 200,
+					}}
+				>
+					<div
+						className="generated-offset"
+						style={{
+							position: 'absolute',
+							left: distant ? 400 : 0,
+							top: 0,
+							width: distant ? 100 : 200,
+							height: distant ? 100 : 200,
+							transformStyle: 'preserve-3d',
+							transform: distant ? 'translateZ(10px)' : 'none',
+						}}
+					/>
+				</div>
+			</AbsoluteFill>
+		);
+	}
+
 	if (frame >= 143) {
 		const flex = frame === 146 || frame === 147 || frame >= 152;
 		const height =
-			frame === 147
+			frame === 147 || frame === 160
 				? 100
 				: (['min-content', 'max-content', 'fit-content'][frame - 152] ??
 					'auto');
@@ -24,7 +79,14 @@ const Component = () => {
 `}</style>
 				<div>
 					{flex ? (
-						<div className="generated-percent" style={{height}} />
+						<div
+							className="generated-percent"
+							style={{
+								height,
+								minHeight: frame === 158 || frame === 160 ? 100 : undefined,
+								maxHeight: frame === 159 ? 70 : undefined,
+							}}
+						/>
 					) : outline ? (
 						<div className="generated-inset-outline" />
 					) : (
@@ -664,5 +726,5 @@ export const generatedBoxes = {
 	width: 360,
 	height: 240,
 	fps: 30,
-	durationInFrames: 155,
+	durationInFrames: 161,
 } as const;
