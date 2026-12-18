@@ -6,34 +6,51 @@ const Component = ({
 	readonly opacityControl: boolean | null;
 }) => {
 	const frame = useCurrentFrame();
-	if (frame === 24 || frame === 25) {
+	if (frame === 24 || frame === 25 || frame === 26) {
 		const styles =
-			frame === 25
+			frame === 26
 				? [
+						{boxShadow: '8px 12px red', filter: 'invert(1)'},
+						{boxShadow: '-10px 14px 0 6px black', filter: 'opacity(0.5)'},
 						{
-							outline: '5px solid orange',
-							outlineOffset: 7,
-							filter: 'invert(1)',
+							boxShadow: '6px 6px lime,12px 12px blue',
+							filter: 'brightness(0.7)',
 						},
-						{
-							outline: '4px dashed lime',
-							outlineOffset: -2,
-							filter: 'drop-shadow(-5px 8px 2px blue)',
-						},
-						{outline: '8px double red', borderRadius: 12, filter: 'blur(3px)'},
 					]
-				: [
-						{padding: '6px 12px 15px 9px', filter: 'invert(1)'},
-						{
-							border: '8px solid lime',
-							filter: 'drop-shadow(-10px 6px 3px red)',
-						},
-						{border: '6px solid orange', borderRadius: 20, filter: 'blur(2px)'},
-					];
+				: frame === 25
+					? [
+							{
+								outline: '5px solid orange',
+								outlineOffset: 7,
+								filter: 'invert(1)',
+							},
+							{
+								outline: '4px dashed lime',
+								outlineOffset: -2,
+								filter: 'drop-shadow(-5px 8px 2px blue)',
+							},
+							{
+								outline: '8px double red',
+								borderRadius: 12,
+								filter: 'blur(3px)',
+							},
+						]
+					: [
+							{padding: '6px 12px 15px 9px', filter: 'invert(1)'},
+							{
+								border: '8px solid lime',
+								filter: 'drop-shadow(-10px 6px 3px red)',
+							},
+							{
+								border: '6px solid orange',
+								borderRadius: 20,
+								filter: 'blur(2px)',
+							},
+						];
 		return (
 			<AbsoluteFill
 				style={{
-					backgroundColor: frame === 25 ? '#858585' : 'white',
+					backgroundColor: frame !== 24 ? '#858585' : 'white',
 					display: 'grid',
 					gridTemplateColumns: 'repeat(3,120px)',
 					placeItems: 'center',
@@ -42,7 +59,7 @@ const Component = ({
 				{styles.map((style) => (
 					<svg
 						key={style.filter}
-						width={frame === 25 ? 84 : 96}
+						width={frame !== 24 ? 84 : 96}
 						height={140}
 						style={{
 							...style,
@@ -456,7 +473,7 @@ export const repeatingGradients = {
 	width: 360,
 	height: 240,
 	fps: 30,
-	durationInFrames: 26,
+	durationInFrames: 27,
 } as const;
 
 export const filteredCaption = (control: boolean) => ({

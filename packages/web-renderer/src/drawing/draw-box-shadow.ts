@@ -35,6 +35,23 @@ export const parseBoxShadow = (boxShadowValue: string): BoxShadow[] => {
 	}));
 };
 
+export const getBoxShadowOutsets = (boxShadow: string) => {
+	let x = 0;
+	let y = 0;
+	let right = 0;
+	let bottom = 0;
+	for (const shadow of parseBoxShadow(boxShadow)) {
+		if (shadow.inset) continue;
+		const extent = 2 * shadow.blurRadius + Math.max(0, shadow.spreadRadius);
+		x = Math.max(x, Math.ceil(extent - shadow.offsetX));
+		y = Math.max(y, Math.ceil(extent - shadow.offsetY));
+		right = Math.max(right, Math.ceil(extent + shadow.offsetX));
+		bottom = Math.max(bottom, Math.ceil(extent + shadow.offsetY));
+	}
+
+	return {left: x, top: y, right, bottom};
+};
+
 export const drawBorderRadius = ({
 	ctx,
 	rect,

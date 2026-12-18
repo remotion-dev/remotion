@@ -1,4 +1,5 @@
 import type {VisibilitySnapshot} from '../internal-state';
+import {getBoxShadowOutsets, parseBoxShadow} from './draw-box-shadow';
 import {
 	getEmbeddedFontStyleForSvg,
 	insertFontStyleInSvg,
@@ -10,6 +11,7 @@ import {
 	preserveSvgAttributeSelectors,
 	svgStylesBeforeFilter,
 } from './preserve-svg-style-selectors';
+import {wrapShadowedSvg} from './wrap-shadowed-svg';
 
 const textFontProperties = [
 	'font-family',
@@ -467,26 +469,24 @@ const tracksVisibility = ({
 // Leave a guard band per pass so the image edge cannot cut off the blur.
 const filterMargin = (filter: string | null, style: CSSStyleDeclaration) => {
 	if (!filter) return null;
-	// The outline belongs to the source image. A positive offset adds space
-	// outside the border before a blur or drop shadow expands the image.
+	const passes = filter.match(/(?:blur|drop-shadow)\(/g)?.length ?? 0;
 	const outline =
 		style.outlineStyle === 'none'
 			? 0
-			: Math.max(
-					0,
-					Math.ceil(
-						parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset),
-					),
+			: Math.ceil(
+					parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset),
 				);
-	const passes = filter.match(/(?:blur|drop-shadow)\(/g)?.length ?? 0;
-	if (!outline && !passes) return null;
-	const {left, right, top, bottom} = parseFilterOutsets(filter);
-	const padded = (extent: number) => outline + Math.ceil(extent) + 4 * passes;
+	if (!passes && outline <= 0 && style.boxShadow === 'none') return null;
+	// The outline and the outer shadows share a source box before filtering.
+	const shadow = getBoxShadowOutsets(style.boxShadow);
+	const outsets = parseFilterOutsets(filter);
+	const padded = (side: keyof typeof shadow) =>
+		Math.max(outline, shadow[side]) + Math.ceil(outsets[side]) + 4 * passes;
 	return {
-		left: padded(left),
-		top: padded(top),
-		right: padded(right),
-		bottom: padded(bottom),
+		left: padded('left'),
+		top: padded('top'),
+		right: padded('right'),
+		bottom: padded('bottom'),
 	};
 };
 
@@ -533,8 +533,14 @@ export const inlineGradientFilter = (
 			.split(',')
 			.some((value) => value.trim() !== 'scroll') ||
 		style.borderImageSource !== 'none' ||
-		style.boxShadow !== 'none' ||
 		style.outlineStyle === 'auto' ||
+		(style.boxShadow !== 'none' &&
+			(style.borderRadius !== '0px' ||
+				style.filter.includes('blur(') ||
+				style.filter.includes('drop-shadow(') ||
+				parseBoxShadow(style.boxShadow).some(
+					(shadow) => shadow.inset || shadow.blurRadius !== 0,
+				))) ||
 		!/^((drop-shadow|blur|brightness|contrast|grayscale|hue-rotate|invert|opacity|saturate|sepia)\((?:[^()]|\([^()]*\))+\)\s*)+$/.test(
 			style.filter,
 		)
@@ -880,6 +886,7 @@ export const turnSvgIntoDrawable = (
 	// can activate attribute selectors on the source SVG.
 	// The synthetic root and its foreignObject reset inherited SVG paint.
 	// Resolve it on the authored root, leaving child overrides intact.
+	const shadows = inlineFilter ? parseBoxShadow(rootStyle.boxShadow) : [];
 	const margin = inlineBackground
 		? filterMargin(inlineFilter, rootStyle)
 		: null;
@@ -1352,7 +1359,17 @@ export const turnSvgIntoDrawable = (
 						.join(' '),
 					'important',
 				);
-			viewport.appendChild(svgForSerialization);
+			viewport.appendChild(
+				inlineFilter && margin && box && shadows.length
+					? wrapShadowedSvg({
+							svg: svgForSerialization,
+							filter: inlineFilter,
+							margin,
+							box,
+							shadows,
+						})
+					: svgForSerialization,
+			);
 			imageRoot.appendChild(viewport);
 		} else imageRoot.appendChild(svgForSerialization);
 	}
@@ -1498,7 +1515,22 @@ export const turnSvgIntoDrawable = (
 				if (inlineBackground && !hasForeignObject && url === null) {
 					// Keep the outer SVG because selectors already exclude the
 					// synthetic root. Remove only its foreignObject viewport.
-					svgForSerialization.parentElement!.replaceWith(svgForSerialization);
+					imageRoot
+						.querySelector('foreignObject')!
+						.replaceWith(svgForSerialization);
+					if (inlineFilter && shadows.length) {
+						svgForSerialization.style.setProperty(
+							'filter',
+							inlineFilter,
+							'important',
+						);
+						svgForSerialization.style.setProperty(
+							'position',
+							'static',
+							'important',
+						);
+					}
+
 					// A nested SVG has no CSS margin. Restore the original destination
 					// when the browser only allows the unpadded blob fallback.
 					if (margin) {

@@ -1,5 +1,5 @@
 import type {VisibilitySnapshot} from '../internal-state';
-import {parseBoxShadow} from './draw-box-shadow';
+import {getBoxShadowOutsets} from './draw-box-shadow';
 import {isSingleBackgroundFill} from './opacity';
 
 const images = new WeakMap<
@@ -113,18 +113,7 @@ export const prepareShadowBox = async ({
 		ctx.globalAlpha !== 1
 	)
 		return null;
-	let x = 0;
-	let y = 0;
-	let right = 0;
-	let bottom = 0;
-	for (const shadow of parseBoxShadow(style.boxShadow)) {
-		if (shadow.inset) continue;
-		const extent = 2 * shadow.blurRadius + Math.max(0, shadow.spreadRadius);
-		x = Math.max(x, Math.ceil(extent - shadow.offsetX));
-		y = Math.max(y, Math.ceil(extent - shadow.offsetY));
-		right = Math.max(right, Math.ceil(extent + shadow.offsetX));
-		bottom = Math.max(bottom, Math.ceil(extent + shadow.offsetY));
-	}
+	const {left: x, top: y, right, bottom} = getBoxShadowOutsets(style.boxShadow);
 
 	const w = width + x + right;
 	const h = height + y + bottom;
