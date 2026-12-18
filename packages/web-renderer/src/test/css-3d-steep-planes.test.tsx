@@ -7,6 +7,7 @@ import '../symbol-dispose';
 import {expectExactPixels, makeNativeGrid} from './expect-native-pixels';
 import {
 	clippedWalls,
+	diagonalCrossings,
 	fadingCrossings,
 	perspectiveCrossings,
 	flatFaceCrossings,
@@ -577,6 +578,7 @@ const steepPlaneAtOrigin = {
 // Each scene gets its own timeout and failure report on software CI runners.
 const groups = [nestedTilt, movingParent, ...clippedCards];
 const acceleratedGroups = [
+	diagonalCrossings,
 	// The Canvas fallback rounds coverage differently where a tilted edge overlaps a translucent face.
 	flatOrthographicCrossings,
 	flatFaceCrossings,

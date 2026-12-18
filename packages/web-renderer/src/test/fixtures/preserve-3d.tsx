@@ -673,6 +673,39 @@ const crossingGrid = (id: string, fadeFlat: boolean, perspective?: number) =>
 		id,
 	}) as const;
 
+// Two tilted faces meet close to pixel centers on a diagonal.
+export const diagonalCrossings = {
+	...grid(
+		Object.fromEntries(
+			['X', 'Y'].flatMap((axis) =>
+				[0.5, 1].map((opacity) => {
+					const name = axis + '-' + opacity;
+					const other = axis === 'X' ? 'Y' : 'X';
+					return [
+						name,
+						<div key={name} style={{...preserve3d, perspective: 1600}}>
+							<div
+								style={box('red', {
+									transform: 'rotate' + axis + '(5deg)',
+									opacity,
+								})}
+							/>
+							<div
+								style={box('blue', {
+									transform: 'rotate' + other + '(5deg)',
+									opacity: 0.5,
+								})}
+							/>
+						</div>,
+					];
+				}),
+			),
+		),
+		4,
+	),
+	id: 'diagonal-crossings',
+} as const;
+
 export const perspectiveCrossings = crossingGrid(
 	'perspective-crossings',
 	false,

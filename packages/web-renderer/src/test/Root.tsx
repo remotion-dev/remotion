@@ -208,6 +208,7 @@ import {positionedSvg} from './fixtures/positioned-svg';
 import {pr11215SvgFontRepro} from './fixtures/pr-11215-svg-font-repro';
 import {
 	clippedWalls,
+	diagonalCrossings,
 	fadingCrossings,
 	perspectiveCrossings,
 	flatFaceCrossings,
@@ -747,6 +748,7 @@ export const Root: React.FC = () => {
 				<Composition {...depthEdges} />
 				<Composition {...splitEdges} />
 				<Composition {...preserve3dRotated} />
+				<Composition {...diagonalCrossings} />
 				<Composition {...fadingCrossings} />
 				<Composition {...perspectiveCrossings} />
 				<Composition {...flatFaceCrossings} />
