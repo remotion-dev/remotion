@@ -19,6 +19,10 @@ Prefer extending an existing fixture grid or using `testCompositions` from `util
 
 Use the existing `testImage` snapshot methodology by default. Do not add native screenshot comparisons, warm-up captures, fallback renders, or success-path PNG evidence unless the user specifically requests that methodology. Keep parser and state assertions cheap and retain extra fixtures in Studio for manual investigation.
 
+When updating an existing browser comparison, use `expectNativePixels({cases, columns})` from `expect-native-pixels.tsx` for self-contained scenes. The grid uses a white background, fixed cell sizes and frozen frames. Keep cases that depend on the viewport, global selectors, transparency or canvas siblings separate. Check that each grouped cell still matches its standalone reference.
+
+CI reports the five slowest files and counts calls to `captureNativeReference()` on the first attempt of each test. The limits are 40 captures per file and 300 captures and 50 million reference pixels per browser. If a change exceeds a limit, consolidate related cases and keep the frames that reproduce the bug.
+
 ## Example
 
 Each test is powered by a fixture in `packages/web-renderer/src/test/fixtures`.

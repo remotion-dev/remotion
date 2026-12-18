@@ -1,14 +1,14 @@
 import {test, expect} from 'vitest';
-import {page} from 'vitest/browser';
+import {page, server} from 'vitest/browser';
 import {createsStackingContext} from '../drawing/isolation';
 import '../symbol-dispose';
 import {renderStillOnWeb} from '../render-still-on-web';
+import {expectNativePixels} from './expect-native-pixels';
 import {
 	mixedLayers,
 	positiveLayers,
 	stackingContextSiblings,
 } from './fixtures/stacking-context-siblings';
-import {captureNativeReference, compareNativePixels} from './native-reference';
 import {testImage} from './utils';
 
 test('orders atomic stacking-context siblings', async () => {
@@ -35,32 +35,15 @@ test('orders atomic stacking-context siblings', async () => {
 	}
 });
 
-test.for(
-	Array.from({length: positiveLayers.durationInFrames}, (_, frame) => frame),
-)(
-	'orders positive z-index siblings inside an ordinary AbsoluteFill at frame %i',
-	async (frame, t) => {
-		if (t.task.file.projectName !== 'chromium') {
-			t.skip();
-			return;
-		}
-
-		const composition = positiveLayers;
-		const reference = await captureNativeReference(composition, frame, {
-			omitBackground: false,
+test.runIf(server.browser === 'chromium')(
+	'orders positive z-index layers across wrappers and stacking contexts',
+	async () => {
+		await expectNativePixels({
+			columns: 4,
+			cases: [0, 2, 3, 5, 6, 9, 10, 12, 13, 15, 17, 18, 20, 22, 24, 25].map(
+				(frame) => ({composition: positiveLayers, frame}),
+			),
 		});
-		const actual = await (
-			await renderStillOnWeb({
-				composition,
-				frame,
-				licenseKey: 'free-license',
-				inputProps: {},
-				allowHtmlInCanvas: false,
-			})
-		).blob({format: 'png'});
-		expect(
-			(await compareNativePixels(reference, actual)).mismatchedPixels,
-		).toBe(0);
 	},
 );
 
@@ -76,21 +59,7 @@ test.for(
 
 		await page.viewport(mixedLayers.width, mixedLayers.height);
 
-		const reference = await captureNativeReference(mixedLayers, frame, {
-			omitBackground: false,
-		});
-		const actual = await (
-			await renderStillOnWeb({
-				composition: mixedLayers,
-				frame,
-				licenseKey: 'free-license',
-				inputProps: {},
-				allowHtmlInCanvas: false,
-			})
-		).blob({format: 'png'});
-		expect(
-			(await compareNativePixels(reference, actual)).mismatchedPixels,
-		).toBe(0);
+		await expectNativePixels({composition: mixedLayers, frame, scale: 1});
 	},
 );
 

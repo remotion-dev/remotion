@@ -2,55 +2,74 @@ import {loadFont} from '@remotion/fonts';
 import {expect, test} from 'vitest';
 import {renderFramesOnWeb} from '../index';
 import '../symbol-dispose';
+import {expectNativePixels} from './expect-native-pixels';
 import {generatedBoxes} from './fixtures/generated-boxes';
 import {captureNativeReference, compareNativePixels} from './native-reference';
+import {testCompositions} from './utils';
 
-const depthStart = 140;
-const depthEnd = 143;
-for (let next = 0; next < generatedBoxes.durationInFrames; ) {
-	const start = next;
-	const end =
-		start < depthStart
-			? depthStart
-			: start < depthEnd
-				? depthEnd
-				: generatedBoxes.durationInFrames;
-	next = Math.min(start + 6, end);
-	const frames = Array.from({length: next - start}, (_, i) => start + i);
-	test(
-		`renders generated boxes in frames ${start}–${frames.at(-1)}`,
-		{timeout: 60_000},
-		async (t) => {
-			// Keep the depth cases separate. Headless WebKit paints the
-			// unprojected 64px sibling even in the native reference.
-			if (
-				(start < 126 && t.task.file.projectName !== 'chromium') ||
-				(start === depthStart && t.task.file.projectName === 'webkit')
-			) {
-				t.skip();
-				return;
-			}
+// Seek on a mounted composition so stale decoration images are visible.
+test('updates the progress bar on seek', async (t) => {
+	if (t.task.file.projectName !== 'chromium') {
+		t.skip();
+		return;
+	}
 
-			const results = await renderFramesOnWeb({
-				composition: generatedBoxes,
-				frames,
-				licenseKey: 'free-license',
-				inputProps: {},
-				allowHtmlInCanvas: false,
-			});
-			for (const [index, frame] of frames.entries()) {
-				const reference = await captureNativeReference(generatedBoxes, frame, {
-					omitBackground: false,
-				});
-				const actual = await results[index].blob({format: 'png'});
-				expect(
-					(await compareNativePixels(reference, actual)).mismatchedPixels,
-					`frame ${frame}`,
-				).toBe(0);
-			}
-		},
-	);
-}
+	const frames = [0, 1];
+	const results = await renderFramesOnWeb({
+		composition: generatedBoxes,
+		frames,
+		licenseKey: 'free-license',
+		inputProps: {},
+		allowHtmlInCanvas: false,
+	});
+	for (const [index, frame] of frames.entries()) {
+		const reference = await captureNativeReference(generatedBoxes, frame, {
+			omitBackground: false,
+		});
+		const actual = await results[index].blob({format: 'png'});
+		expect(
+			(await compareNativePixels(reference, actual)).mismatchedPixels,
+			`frame ${frame}`,
+		).toBe(0);
+	}
+});
+
+// Render each cell separately to isolate the fixtures' document-wide CSS.
+test.for([
+	{name: 'layout', frames: [2, 6, 9, 12, 16, 19, 24, 26, 41, 62, 64, 97]},
+	{
+		name: 'painting',
+		frames: [20, 31, 34, 49, 53, 69, 70, 76, 94, 102, 104, 113],
+	},
+	{
+		name: 'stacking',
+		frames: [126, 127, 128, 129, 132, 133, 135, 136, 138, 139, 143, 144],
+	},
+	{
+		name: 'sizing',
+		frames: [145, 146, 147, 148, 150, 151, 152, 153, 154, 158, 159, 160],
+	},
+])('generated boxes and $name', async ({name, frames}, t) => {
+	if (frames[0] < 126 && t.task.file.projectName !== 'chromium') {
+		t.skip();
+		return;
+	}
+
+	await testCompositions({
+		cases: frames.map((frame) => ({composition: generatedBoxes, frame})),
+		columns: 4,
+		testId: `generated-boxes-${name}`,
+		scale: null,
+	});
+});
+
+// WebKit flattens the projected boxes. Compare against each browser's paint.
+test.for([155, 156, 157])(
+	'generated faces under ancestor perspective at frame %i',
+	async (frame) => {
+		await expectNativePixels({composition: generatedBoxes, frame, scale: 1});
+	},
+);
 
 test('uses loaded font metrics to place inline decorations', async (t) => {
 	if (t.task.file.projectName !== 'chromium') {
@@ -105,8 +124,7 @@ test('uses loaded font metrics to place inline decorations', async (t) => {
 });
 
 // Playwright WebKit screenshots flatten translateZ even though layout and
-// hit testing project these faces. Check the analytic result on every engine
-// in addition to the native 3D screenshots above.
+// hit testing project these faces. Check the analytic result on every engine.
 test('projects generated faces at the depth of their visible surface', async () => {
 	const frames = [140, 141, 142];
 	const results = await renderFramesOnWeb({
@@ -121,18 +139,16 @@ test('projects generated faces at the depth of their visible surface', async () 
 		// to 80px. The 64px sibling projects to 80px at z=20 or 160px at z=60.
 		const size = frame === 142 ? 160 : 80;
 		const color = frame === 140 ? 'blue' : 'red';
-		const flat = await captureNativeReference(
-			{
-				...generatedBoxes,
-				component: () => (
-					<div style={{backgroundColor: 'white', height: '100%'}}>
-						<div style={{backgroundColor: color, width: size, height: size}} />
-					</div>
-				),
-			},
-			0,
-			{omitBackground: false},
+		const canvas = new OffscreenCanvas(
+			generatedBoxes.width,
+			generatedBoxes.height,
 		);
+		const context = canvas.getContext('2d')!;
+		context.fillStyle = 'white';
+		context.fillRect(0, 0, canvas.width, canvas.height);
+		context.fillStyle = color;
+		context.fillRect(0, 0, size, size);
+		const flat = await canvas.convertToBlob();
 		const actual = await results[index].blob({format: 'png'});
 		expect(
 			(await compareNativePixels(flat, actual)).mismatchedPixels,
