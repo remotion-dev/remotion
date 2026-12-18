@@ -58,6 +58,72 @@ export const wrapShadowedSvg = ({
 	svg.style.setProperty('filter', 'none', 'important');
 	svg.style.setProperty('box-shadow', 'none', 'important');
 	svg.style.setProperty('position', 'relative', 'important');
-	wrapper.append(mask, svg);
+	// Shadow paint must not change :only-child or :nth-child on the SVG.
+	const content = createLayer({display: 'contents'});
+	content.appendChild(svg);
+	wrapper.append(mask, content);
 	return wrapper;
+};
+
+// Blob images cannot carry the synthetic foreignObject. Shadowed gradients
+// accept only sharp rectangular shadows and color/opacity filters, so paint
+// the disjoint outer region with the same filter in a standalone SVG.
+export const fallbackShadows = new WeakMap<
+	HTMLImageElement,
+	{
+		image: HTMLImageElement;
+		left: number;
+		top: number;
+		width: number;
+		height: number;
+	}
+>();
+
+export const loadFallbackShadow = async ({
+	drawable,
+	box,
+	margin,
+	filter,
+	shadows,
+}: {
+	drawable: HTMLImageElement;
+	box: {width: number; height: number};
+	margin: {left: number; top: number; bottom: number; right: number};
+	filter: string;
+	shadows: ReturnType<typeof parseBoxShadow>;
+}) => {
+	const {left, top} = margin;
+	const width = left + box.width + margin.right;
+	const height = top + box.height + margin.bottom;
+	const ns = 'http://www.w3.org/2000/svg';
+	const root = document.createElementNS(ns, 'svg');
+	root.setAttribute('width', String(width));
+	root.setAttribute('height', String(height));
+	root.style.filter = filter;
+	for (const {offsetX, offsetY, spreadRadius, color} of shadows) {
+		const w = box.width + 2 * spreadRadius;
+		const h = box.height + 2 * spreadRadius;
+		if (w <= 0 || h <= 0) continue;
+		const rect = document.createElementNS(ns, 'rect');
+		rect.setAttribute('x', String(left + offsetX - spreadRadius));
+		rect.setAttribute('y', String(top + offsetY - spreadRadius));
+		rect.setAttribute('width', String(w));
+		rect.setAttribute('height', String(h));
+		rect.style.fill = color;
+		root.prepend(rect);
+	}
+
+	const url = URL.createObjectURL(
+		new Blob([new XMLSerializer().serializeToString(root)], {
+			type: 'image/svg+xml',
+		}),
+	);
+	try {
+		const image = new Image();
+		image.src = url;
+		await image.decode();
+		fallbackShadows.set(drawable, {image, left, top, width, height});
+	} finally {
+		URL.revokeObjectURL(url);
+	}
 };

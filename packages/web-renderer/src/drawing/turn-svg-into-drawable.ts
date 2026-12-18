@@ -13,7 +13,7 @@ import {
 	preserveSvgAttributeSelectors,
 	svgStylesBeforeFilter,
 } from './preserve-svg-style-selectors';
-import {wrapShadowedSvg} from './wrap-shadowed-svg';
+import {loadFallbackShadow, wrapShadowedSvg} from './wrap-shadowed-svg';
 
 const textFontProperties = [
 	'font-family',
@@ -1624,6 +1624,24 @@ export const turnSvgWithBackgroundIntoDrawable = (
 
 			image.onload = function () {
 				if (url !== null) URL.revokeObjectURL(url);
+				if (
+					url &&
+					inlineBackground &&
+					inlineFilter &&
+					shadows.length &&
+					margin &&
+					box
+				) {
+					loadFallbackShadow({
+						drawable: image,
+						box,
+						margin,
+						filter: inlineFilter,
+						shadows,
+					}).then(() => resolve(image), reject);
+					return;
+				}
+
 				resolve(image);
 			};
 

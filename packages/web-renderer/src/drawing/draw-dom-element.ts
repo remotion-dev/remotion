@@ -22,6 +22,7 @@ import {
 	turnSvgWithBackgroundIntoDrawable,
 	needsInlineBackground,
 } from './turn-svg-into-drawable';
+import {fallbackShadows} from './wrap-shadowed-svg';
 
 const getReadableImageError = (
 	err: unknown,
@@ -836,6 +837,30 @@ export const drawDomElement = (
 				(inlineGradientFilter(node, computedStyle) !== null ||
 					(computedStyle.backgroundImage.includes('gradient(') &&
 						needsInlineBackground(node)));
+			const shadow = fallbackShadows.get(drawable);
+			if (shadow) {
+				const cssZoom = node.currentCSSZoom ?? 1;
+				const x = dimensions.left - shadow.left * cssZoom;
+				const y = dimensions.top - shadow.top * cssZoom;
+				const width = shadow.width * cssZoom;
+				const height = shadow.height * cssZoom;
+				const clip = new Path2D();
+				clip.rect(x, y, width, height);
+				clip.rect(
+					dimensions.x,
+					dimensions.y,
+					dimensions.width,
+					dimensions.height,
+				);
+				contextToDraw.save();
+				try {
+					contextToDraw.clip(clip, 'evenodd');
+					contextToDraw.drawImage(shadow.image, x, y, width, height);
+				} finally {
+					contextToDraw.restore();
+				}
+			}
+
 			const fallbackRadius = svgBoxFallbacks.has(drawable)
 				? parseBorderRadius({
 						borderRadius: computedStyle.borderRadius,

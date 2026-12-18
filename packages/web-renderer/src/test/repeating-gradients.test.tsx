@@ -1037,3 +1037,108 @@ test('keeps media rules matched to the page when a gradient filter expands the i
 		(await compareNativePixels(reference, await render(true))).mismatchedPixels,
 	).toBe(0);
 });
+
+test('keeps filtered shadows and structural rules on a gradient SVG', async () => {
+	const render = async (explicit: boolean) => {
+		const still = await renderStillOnWeb({
+			composition: {
+				...repeatingGradients,
+				width: 160,
+				height: 120,
+				// The explicit reference uses only opaque fills in final paint order.
+				component: () =>
+					explicit ? (
+						<AbsoluteFill style={{backgroundColor: 'white'}}>
+							<div
+								style={{
+									position: 'absolute',
+									top: 10,
+									left: 16,
+									width: 104,
+									height: 76,
+									backgroundColor: 'magenta',
+								}}
+							/>
+							<div
+								style={{
+									position: 'absolute',
+									top: 30,
+									left: 36,
+									width: 100,
+									height: 72,
+									backgroundColor: 'yellow',
+								}}
+							/>
+							<div
+								style={{
+									position: 'absolute',
+									top: 22,
+									left: 24,
+									width: 100,
+									height: 72,
+									backgroundColor: 'cyan',
+								}}
+							/>
+							<div
+								style={{
+									position: 'absolute',
+									top: 22,
+									left: 24,
+									width: 32,
+									height: 32,
+									backgroundColor: 'yellow',
+								}}
+							/>
+						</AbsoluteFill>
+					) : (
+						<AbsoluteFill style={{backgroundColor: 'white'}}>
+							<svg
+								width={100}
+								height={72}
+								style={{
+									position: 'absolute',
+									top: 22,
+									left: 24,
+									filter: 'invert(1)',
+									backgroundImage: 'linear-gradient(red,red)',
+									boxShadow: '12px 8px blue, -6px -10px 0 2px lime',
+								}}
+							>
+								<style>
+									{
+										'svg:nth-child(2) rect {fill: lime} svg:only-child rect {fill:blue}'
+									}
+								</style>
+								<rect width={32} height={32} />
+							</svg>
+						</AbsoluteFill>
+					),
+			},
+			frame: 0,
+			inputProps: {},
+			licenseKey: 'free-license',
+			allowHtmlInCanvas: false,
+		});
+		return still.blob({format: 'png'});
+	};
+
+	const reference = await render(true);
+	const normal = await render(false);
+	const src = vi
+		.spyOn(HTMLImageElement.prototype, 'src', 'set')
+		.mockImplementationOnce(function (this: HTMLImageElement) {
+			this.dispatchEvent(new Event('error'));
+		});
+	try {
+		const retry = await render(false);
+		expect(src.mock.calls[1][0]).toMatch(/^blob:/);
+		expect
+			.soft((await compareNativePixels(reference, normal)).mismatchedPixels)
+			.toBe(0);
+		expect((await compareNativePixels(reference, retry)).mismatchedPixels).toBe(
+			0,
+		);
+	} finally {
+		src.mockRestore();
+	}
+});
