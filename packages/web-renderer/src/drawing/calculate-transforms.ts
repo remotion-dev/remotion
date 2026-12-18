@@ -4,6 +4,7 @@ import {
 } from './background-image-rect';
 import {getSvgClipForPrecompositing} from './clip-path';
 import {getEmbeddedFontStyleForSvg} from './embed-registered-fonts-in-svg';
+import {hasGeneratedBoxes} from './generated-boxes';
 import {MAX_SCALE_FACTOR} from './get-pretransform-rect';
 import {
 	canApplyCssTransforms,
@@ -18,6 +19,7 @@ import {
 	type MaskImageInfo,
 	parseMaskImage,
 } from './mask-image';
+import {isWebKit} from './opacity';
 import {hasClippedOverflow} from './overflow-clip';
 import {parseTransformOrigin} from './parse-transform-origin';
 import {svgStylesBeforeFilter} from './preserve-svg-style-selectors';
@@ -535,6 +537,22 @@ export const getIndividualTranslateZ = (translate: string) => {
 	return parts.length === 3 ? parseFloat(parts[2]) || 0 : 0;
 };
 
+// A generated child may be the only source of depth. WebKit's native
+// capture flattens this case, so retain its existing host projection.
+const hasGeneratedDepth = (element: Element, style: CSSStyleDeclaration) =>
+	preserves3d(element, style) &&
+	hasGeneratedBoxes(element) &&
+	!isWebKit(navigator.userAgent) &&
+	['::before', '::after'].some((selector) => {
+		const pseudo = getComputedStyle(element, selector);
+		return (
+			pseudo.content === '""' &&
+			pseudo.display !== 'none' &&
+			(getIndividualTranslateZ(pseudo.translate) !== 0 ||
+				(pseudo.transform !== 'none' && !makeDOMMatrix(pseudo.transform).is2D))
+		);
+	});
+
 // Scroll displacement is already in the measured bounds. Snapping it as
 // layout would make a continuously scrolled plane jump between CSS pixels.
 export const hasOwnFractionalScroll = (node: Element) => {
@@ -772,7 +790,8 @@ export const calculateTransforms = ({
 				// Apply the filter once to the whole stack, even on a leaf element.
 				(computedStyle.filter !== 'none' &&
 					computedStyle.filter !== 'opacity(1)' &&
-					getLinearLayers(computedStyle) !== null) ||
+					(getLinearLayers(computedStyle) !== null ||
+						hasGeneratedBoxes(element))) ||
 				// Replayed gradients and the remaining content are separate
 				// paints, but the root filter must see one composited image.
 				(computedStyle.filter !== 'none' &&
@@ -899,7 +918,9 @@ export const calculateTransforms = ({
 					element: parent,
 				}) &&
 				transformStyle.perspective !== 'none' &&
-				transforms.some((t) => t.matrices.some((matrix) => !matrix.is2D))
+				(transforms.some((t) => t.matrices.some((matrix) => !matrix.is2D)) ||
+					(elementComputedStyle &&
+						hasGeneratedDepth(element, elementComputedStyle)))
 			) {
 				transforms.push({
 					element: parent,

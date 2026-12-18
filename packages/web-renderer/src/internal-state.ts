@@ -15,6 +15,9 @@ type HelperCanvas = {
 		uResolution: WebGLUniformLocation | null;
 		uOffset: WebGLUniformLocation | null;
 		uTexture: WebGLUniformLocation | null;
+		uSampleRect: WebGLUniformLocation | null;
+		uColor: WebGLUniformLocation | null;
+		uOutputHeight: WebGLUniformLocation | null;
 	};
 	cleanup: () => void;
 };
@@ -72,6 +75,12 @@ export const makeInternalState = ({
 			paintedSvgBackgrounds: new WeakSet<SVGSVGElement>(),
 			useVariables: new WeakMap<Element, Map<string, string>>(),
 		}),
+		generatedOpacity: null as {
+			host: Element;
+			value: number;
+			applied: boolean;
+		} | null,
+		generatedHostMatrix: null as DOMMatrix | null,
 		onBackdropBlurFailure: null as (() => void) | null,
 		getDrawn3dPixels: () => drawnPrecomposedPixels,
 		getPrecomposedTiles: () => precomposedTextures,

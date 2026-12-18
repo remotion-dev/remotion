@@ -1,5 +1,6 @@
 import type {VisibilitySnapshot} from '../internal-state';
 import {drawImageThroughReadbackCanvas} from './draw-dom-element';
+import {hasGeneratedBoxes} from './generated-boxes';
 
 // Accelerated Chromium rounds half-transparent black on white to 128
 // for CSS groups and pattern fills, but to 127 for drawImage. Software
@@ -28,12 +29,17 @@ const preferPattern = () => {
 export const prepareOpacityGroup = (
 	context: OffscreenCanvasRenderingContext2D,
 	drawable: OffscreenCanvas,
-	{left, top, scale}: {left: number; top: number; scale: number},
+	{
+		left,
+		top,
+		scale,
+		generated,
+	}: {left: number; top: number; scale: number; generated: boolean},
 ) => {
 	if (
 		!Number.isInteger(left * scale) ||
 		!Number.isInteger(top * scale) ||
-		!preferPattern()
+		(!generated && !preferPattern())
 	)
 		return null;
 	const pattern = context.createPattern(drawable, 'no-repeat');
@@ -68,11 +74,13 @@ export const setOpacity = ({
 	};
 };
 
-export const isPlainBox = (element: Element, style: CSSStyleDeclaration) =>
+export const hasPlainBoxPaint = (
+	element: Element,
+	style: CSSStyleDeclaration,
+) =>
 	(element instanceof HTMLDivElement || element instanceof HTMLSpanElement) &&
 	style.backgroundImage === 'none' &&
 	style.backgroundClip === 'border-box' &&
-	style.borderRadius === '0px' &&
 	style.borderWidth === '0px' &&
 	style.boxShadow === 'none' &&
 	style.outlineStyle === 'none' &&
@@ -80,10 +88,16 @@ export const isPlainBox = (element: Element, style: CSSStyleDeclaration) =>
 	style.backdropFilter === 'none' &&
 	style.willChange === 'auto';
 
+export const isPlainBox = (element: Element, style: CSSStyleDeclaration) =>
+	style.borderRadius === '0px' && hasPlainBoxPaint(element, style);
+
 export const isSingleBackgroundFill = (
 	element: Element,
 	style: CSSStyleDeclaration,
-) => !element.hasChildNodes() && isPlainBox(element, style);
+) =>
+	!element.hasChildNodes() &&
+	isPlainBox(element, style) &&
+	!hasGeneratedBoxes(element);
 
 // Chromium can distribute opacity to a single paint operation. An
 // overflow clip or a second paint still needs an isolated group.

@@ -90,17 +90,6 @@ const hasStackingAnimation = (element: Element, style: CSSStyleDeclaration) => {
 	});
 };
 
-// A boxless wrapper never participates as a flex or grid item.
-export const getStackLevel = (element: Element, style: CSSStyleDeclaration) => {
-	if (style.zIndex === 'auto' || style.display === 'contents') return 0;
-	if (
-		style.position === 'static' &&
-		!isFlexOrGridContainer(element.parentElement)
-	)
-		return 0;
-	return Number(style.zIndex);
-};
-
 // https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_positioned_layout/Stacking_context#features_creating_stacking_contexts
 // Every stacking context is an isolated group for mix-blend-mode.
 export const createsStackingContext = (element: Element) => {
@@ -145,6 +134,57 @@ export const createsStackingContext = (element: Element) => {
 			return willChangeStackingContextProperties.has(property);
 		})
 	);
+};
+
+// A transparent host with no other paint can travel with its generated
+// boxes when they all participate at the same positive stack level.
+const generatedStackLevel = (element: Element, style: CSSStyleDeclaration) => {
+	if (
+		!(element instanceof HTMLDivElement) ||
+		element.hasChildNodes() ||
+		style.position === 'static' ||
+		style.display === 'contents' ||
+		style.backgroundImage !== 'none' ||
+		style.borderWidth !== '0px' ||
+		style.boxShadow !== 'none' ||
+		style.outlineStyle !== 'none' ||
+		style.overflow !== 'visible' ||
+		style.backgroundColor !== 'rgba(0, 0, 0, 0)'
+	)
+		return 0;
+	let level = 0;
+	for (const selector of ['::before', '::after']) {
+		const pseudo = getComputedStyle(element, selector);
+		if (
+			pseudo.content === 'none' ||
+			pseudo.content === 'normal' ||
+			pseudo.display === 'none'
+		)
+			continue;
+		const z = Number(pseudo.zIndex);
+		if (
+			pseudo.content !== '""' ||
+			pseudo.position === 'static' ||
+			!(z > 0) ||
+			(level !== 0 && level !== z)
+		)
+			return 0;
+		level = z;
+	}
+
+	return level && !createsStackingContext(element) ? level : 0;
+};
+
+// A boxless wrapper never participates as a flex or grid item.
+export const getStackLevel = (element: Element, style: CSSStyleDeclaration) => {
+	if (style.zIndex === 'auto') return generatedStackLevel(element, style);
+	if (style.display === 'contents') return 0;
+	if (
+		style.position === 'static' &&
+		!isFlexOrGridContainer(element.parentElement)
+	)
+		return 0;
+	return Number(style.zIndex);
 };
 
 // Grouping properties force the used value of transform-style to flat.
