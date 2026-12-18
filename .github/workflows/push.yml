@@ -178,15 +178,19 @@ jobs:
       - uses: oven-sh/setup-bun@3d267786b128fe76c2f16a390aa2448b815359f3 # v2.1.2
         with:
           bun-version: 1.4.3
-      - name: Install
-        run: bun ci
-      - name: Install deps
-        run: cd packages/web-renderer && bunx playwright install --with-deps
+      # Install Design and Studio directly so their peer types resolve to React 19.
+      - name: Install test workspaces
+        run: >-
+          bun ci --filter=remotion-monorepo --filter=@remotion/design
+          --filter=@remotion/studio --filter=@remotion/web-renderer
+          --filter=@remotion/react18-tests
+      - name: Install browsers
+        run: cd packages/web-renderer && bunx playwright install --with-deps firefox webkit
       - name: Cache Turbo
         uses: rharkor/caching-for-turbo@0abc2381e688c4d2832f0665a68a01c6e82f0d6c # v2.3.11
+      # Reuse one page per worker. The separate flake job keeps file isolation.
       - name: Test web renderer
-        run: |
-          bun run testwebrenderer --log-order=stream
+        run: bun run testwebrenderer --log-order=stream -- --no-isolate
       - name: Upload native pixel failures
         if: failure()
         uses: actions/upload-artifact@v4
@@ -244,10 +248,10 @@ jobs:
       - uses: oven-sh/setup-bun@3d267786b128fe76c2f16a390aa2448b815359f3 # v2.1.2
         with:
           bun-version: 1.4.3
-      - name: Install
-        run: bun ci
-      - name: Install deps
-        run: cd packages/web-renderer && bunx playwright install --with-deps
+      - name: Install test workspace
+        run: bun ci --filter=remotion-monorepo --filter=@remotion/web-renderer
+      - name: Install browsers
+        run: cd packages/web-renderer && bunx playwright install --with-deps firefox webkit
       - name: Cache Turbo
         uses: rharkor/caching-for-turbo@0abc2381e688c4d2832f0665a68a01c6e82f0d6c # v2.3.11
       - name: Build web renderer

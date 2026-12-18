@@ -207,14 +207,15 @@ test('SVG text uses a font from an adopted stylesheet', async () => {
 });
 
 test('SVG text keeps the fallback for a font in an alternate stylesheet set', async () => {
-	await addStyle('', 'Preferred');
+	// The document keeps its preferred title after a sheet is removed. Match the other SVG fixtures.
+	await addStyle('', 'a');
 	await addStyle(fontFace('Css Alternate Bangers', fontUrl), 'Alternate');
 	const actual = await render({fontFamily: "'Css Alternate Bangers', serif"});
 	expect((await countNativePixels(fallback, actual)).mismatchedPixels).toBe(0);
 });
 
 test('SVG text uses a font from the preferred stylesheet set', async () => {
-	await addStyle(fontFace('Css Preferred Bangers', fontUrl), 'Preferred');
+	await addStyle(fontFace('Css Preferred Bangers', fontUrl), 'a');
 	await expectSameAsRegistered('Css Preferred Bangers');
 });
 

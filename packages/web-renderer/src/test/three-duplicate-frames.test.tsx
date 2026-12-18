@@ -27,12 +27,15 @@ const Mesh: React.FC = () => {
 	);
 };
 
-const ThreeTestComponent: React.FC = () => {
+const ThreeTestComponent: React.FC<{
+	readonly preserveDrawingBuffer: boolean;
+}> = ({preserveDrawingBuffer}) => {
 	const {width, height} = useVideoConfig();
 	return (
 		<ThreeCanvas
 			width={width}
 			height={height}
+			gl={preserveDrawingBuffer ? {preserveDrawingBuffer: true} : undefined}
 			style={{backgroundColor: 'white'}}
 			camera={{fov: 75, position: [0, 0, 470]}}
 		>
@@ -95,7 +98,7 @@ test(
 
 		await renderMediaOnWeb({
 			composition: {
-				component: ThreeTestComponent,
+				component: () => <ThreeTestComponent preserveDrawingBuffer={false} />,
 				id: 'three-duplicate-test',
 				width: 100,
 				height: 100,
@@ -163,7 +166,8 @@ test('batch stills seek a mounted ThreeCanvas and retain each captured frame', a
 	const stills = await renderFramesOnWeb({
 		licenseKey: 'free-license',
 		composition: {
-			component: ThreeTestComponent,
+			// WebKit can clear the WebGL buffer between painting and reading back a still.
+			component: () => <ThreeTestComponent preserveDrawingBuffer />,
 			id: 'three-batch-stills',
 			width: 100,
 			height: 100,
@@ -176,7 +180,9 @@ test('batch stills seek a mounted ThreeCanvas and retain each captured frame', a
 	const pixels: Uint8ClampedArray[] = [];
 	for (const still of stills) {
 		const canvas = await still.canvas();
-		pixels.push(canvas.getContext('2d')!.getImageData(0, 0, 100, 100).data);
+		const {data} = canvas.getContext('2d')!.getImageData(0, 0, 100, 100);
+		expect(new Set(data).size).toBeGreaterThan(2);
+		pixels.push(data);
 	}
 
 	expect(pixels[0].every((value, index) => value === pixels[1][index])).toBe(

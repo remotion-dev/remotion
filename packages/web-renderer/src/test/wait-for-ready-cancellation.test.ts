@@ -22,7 +22,11 @@ const wait = (state: WebRenderScope, signal: AbortSignal | null) =>
 			[Symbol.dispose]: () => {},
 		},
 	});
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+	// The animation frame stubs wrap fake timers. Restore them in reverse order.
+	vi.unstubAllGlobals();
+	vi.useRealTimers();
+});
 test('stored cancellation rejects an already-ready wait with the original error and cause', async () => {
 	const state = scope();
 	const failure = new Error('fatal before wait', {
@@ -100,60 +104,52 @@ test('aborting while waiting rejects immediately and cancels pending timers and 
 });
 test('times out via deadline timer even when requestAnimationFrame and keepalive stall', async () => {
 	vi.useFakeTimers();
-	try {
-		const cancelRaf = vi.fn();
-		vi.stubGlobal('requestAnimationFrame', () => 99);
-		vi.stubGlobal('cancelAnimationFrame', cancelRaf);
-		const state = scope();
-		state.remotion_renderReady = false;
-		state.remotion_delayRenderTimeouts = {
-			1: {
-				label: 'stuck-handle',
-				timeout: 1000,
-				startTime: 0,
-			},
-		};
-		const waiting = waitForReady({
-			timeoutInMilliseconds: 1000,
-			scope: state,
-			signal: null,
-			apiName: 'renderStillOnWeb',
-			internalState: null,
-			keepalive: {
-				waitForTick: () => new Promise(() => {}),
-				[Symbol.dispose]: () => {},
-			},
-		});
-		const rejected = expect(waiting).rejects.toThrow('stuck-handle');
-		await vi.advanceTimersByTimeAsync(4000);
-		await rejected;
-		expect(cancelRaf).toHaveBeenCalledWith(99);
-	} finally {
-		vi.useRealTimers();
-	}
+	const cancelRaf = vi.fn();
+	vi.stubGlobal('requestAnimationFrame', () => 99);
+	vi.stubGlobal('cancelAnimationFrame', cancelRaf);
+	const state = scope();
+	state.remotion_renderReady = false;
+	state.remotion_delayRenderTimeouts = {
+		1: {
+			label: 'stuck-handle',
+			timeout: 1000,
+			startTime: 0,
+		},
+	};
+	const waiting = waitForReady({
+		timeoutInMilliseconds: 1000,
+		scope: state,
+		signal: null,
+		apiName: 'renderStillOnWeb',
+		internalState: null,
+		keepalive: {
+			waitForTick: () => new Promise(() => {}),
+			[Symbol.dispose]: () => {},
+		},
+	});
+	const rejected = expect(waiting).rejects.toThrow('stuck-handle');
+	await vi.advanceTimersByTimeAsync(4000);
+	await rejected;
+	expect(cancelRaf).toHaveBeenCalledWith(99);
 });
 
 test('rechecks holds acquired during release before resolving', async () => {
 	vi.useFakeTimers();
-	try {
-		const state = scope();
-		state.remotion_renderReady = false;
-		const done = vi.fn();
-		const waiting = wait(state, null).then(done);
-		state.remotion_renderReady = true;
-		state.remotion_onRenderReady?.();
-		state.remotion_renderReady = false;
-		await vi.advanceTimersByTimeAsync(1);
-		expect(done).not.toHaveBeenCalled();
-		state.remotion_renderReady = true;
-		state.remotion_onRenderReady?.();
-		await vi.advanceTimersByTimeAsync(1);
-		expect(done).toHaveBeenCalledOnce();
-		await waiting;
-		expect(state.remotion_onRenderReady).toBeUndefined();
-	} finally {
-		vi.useRealTimers();
-	}
+	const state = scope();
+	state.remotion_renderReady = false;
+	const done = vi.fn();
+	const waiting = wait(state, null).then(done);
+	state.remotion_renderReady = true;
+	state.remotion_onRenderReady?.();
+	state.remotion_renderReady = false;
+	await vi.advanceTimersByTimeAsync(1);
+	expect(done).not.toHaveBeenCalled();
+	state.remotion_renderReady = true;
+	state.remotion_onRenderReady?.();
+	await vi.advanceTimersByTimeAsync(1);
+	expect(done).toHaveBeenCalledOnce();
+	await waiting;
+	expect(state.remotion_onRenderReady).toBeUndefined();
 });
 
 test('an animation tick cannot capture a pending React update', async () => {

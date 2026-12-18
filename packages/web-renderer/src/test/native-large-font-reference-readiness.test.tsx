@@ -1,9 +1,17 @@
 import {expect, test, vi} from 'vitest';
-import {page, server} from 'vitest/browser';
+import {page} from 'vitest/browser';
 import {svgInactiveTitledFont} from './fixtures/svg-inactive-titled-font';
-import {captureNativeReference, compareNativePixels} from './native-reference';
+import {
+	captureNativeReference,
+	compareNativePixels,
+	countNativePixels,
+} from './native-reference';
 
 test('captures committed cold large-font native content before screenshotting', async () => {
+	// The snapshot grid can already have loaded its own copy in this document.
+	const font = {family: 'Cold large titled font', ready: null};
+	const isOurFont = (face: {family: string}) =>
+		face.family.replace(/^"|"$/g, '') === font.family;
 	const faceIds = new WeakMap<FontFace, number>();
 	const promiseIds = new WeakMap<Promise<FontFace>, number>();
 	let nextFace = 0;
@@ -54,70 +62,20 @@ test('captures committed cold large-font native content before screenshotting', 
 				},
 			});
 		});
-	const images = new Map<string, Blob>();
-	const comparisons: Record<string, number> = {};
 	try {
-		const capture = async (
-			name: string,
-			literalMode: boolean,
-			fallbackMode: boolean,
-		) => {
-			const image = await captureNativeReference(
-				svgInactiveTitledFont({
-					mode: 'large',
-					literal: literalMode,
-					fallback: fallbackMode,
-				}),
+		const capture = (literal: boolean, fallback: boolean) =>
+			captureNativeReference(
+				svgInactiveTitledFont({mode: 'large', literal, fallback}, font),
 				0,
 				{omitBackground: false},
 			);
-			images.set(name, image);
-			return image;
-		};
 
-		const first = await capture('first-cold-source', false, false);
+		expect(cold.some(isOurFont)).toBe(false);
+		const first = await capture(false, false);
 		const afterFirst = fonts();
-		const literal = await capture('literal', true, false);
-		const second = await capture('second-source', false, false);
-		const fallback = await capture('fallback', true, true);
-		const difference = await compareNativePixels(first, literal);
-		images.set('first-vs-literal-diff', difference.diff);
-		comparisons.firstVsLiteral = difference.mismatchedPixels;
-		comparisons.firstVsSecond = (
-			await compareNativePixels(first, second)
-		).mismatchedPixels;
-		comparisons.literalVsFallback = (
-			await compareNativePixels(literal, fallback)
-		).mismatchedPixels;
-		const afterAll = fonts();
-		const base =
-			'src/test/__screenshots__/native-pixel-failures/native-large-font-reference-readiness/' +
-			server.browser +
-			'/';
-		for (const [name, image] of images) {
-			let binary = '';
-			for (const byte of new Uint8Array(await image.arrayBuffer()))
-				binary += String.fromCharCode(byte);
-			await server.commands.writeFile(
-				base + name + '.png',
-				btoa(binary),
-				'base64',
-			);
-		}
-
-		await server.commands.writeFile(
-			base + 'phases.json',
-			JSON.stringify(
-				{cold, beforeScreenshots, afterFirst, afterAll, comparisons},
-				null,
-				2,
-			),
-		);
-		expect(
-			cold.some(
-				(face) => face.family.replace(/^"|"$/g, '') === 'Large titled font',
-			),
-		).toBe(false);
+		const literalImage = await capture(true, false);
+		const second = await capture(false, false);
+		const fallbackImage = await capture(true, true);
 		expect(beforeScreenshots).toHaveLength(4);
 		for (const record of beforeScreenshots) {
 			expect(record.textCount).toBe(1);
@@ -125,18 +83,23 @@ test('captures committed cold large-font native content before screenshotting', 
 			expect(record.setStatus).toBe('loaded');
 			expect(
 				record.fonts.some(
-					(face) =>
-						face.family.replace(/^"|"$/g, '') === 'Large titled font' &&
-						face.status === 'loaded',
+					(face) => isOurFont(face) && face.status === 'loaded',
 				),
 			).toBe(true);
 		}
 
-		expect(afterAll).toEqual(afterFirst);
-		expect(comparisons.firstVsLiteral).toBe(0);
-		expect(comparisons.firstVsSecond).toBe(0);
-		expect(comparisons.literalVsFallback).toBeGreaterThan(0);
+		expect(fonts()).toEqual(afterFirst);
+		expect(
+			(await compareNativePixels(first, literalImage)).mismatchedPixels,
+		).toBe(0);
+		expect((await compareNativePixels(first, second)).mismatchedPixels).toBe(0);
+		expect(
+			(await countNativePixels(literalImage, fallbackImage)).mismatchedPixels,
+		).toBeGreaterThan(0);
 	} finally {
 		locator.mockRestore();
+		for (const face of document.fonts) {
+			if (isOurFont(face)) document.fonts.delete(face);
+		}
 	}
 });

@@ -4,8 +4,8 @@ import {createBackgroundKeepalive} from '../background-keepalive';
 import {waitForReady} from '../wait-for-ready';
 
 afterEach(() => {
-	vi.useRealTimers();
 	vi.unstubAllGlobals();
+	vi.useRealTimers();
 	vi.restoreAllMocks();
 });
 

@@ -461,7 +461,9 @@ test('runs remotion.new independently while requiring both affected jobs', () =>
 	).toHaveLength(1);
 	expect(
 		renderer.steps.filter(
-			(step) => step.run === 'bun run testwebrenderer --log-order=stream\n',
+			(step) =>
+				step.run ===
+				'bun run testwebrenderer --log-order=stream -- --no-isolate',
 		),
 	).toHaveLength(1);
 	const required = workflow.jobs['required-ci'];
