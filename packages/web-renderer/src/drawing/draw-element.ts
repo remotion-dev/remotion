@@ -16,6 +16,7 @@ import type {DrawFn} from './drawn-fn';
 import {setFilter} from './filter';
 import {getLinearLayers} from './linear-layers';
 import {setOverflow} from './overflow';
+import {svgStylesBeforeFilter} from './preserve-svg-style-selectors';
 import {getGradientImage, needsGradientImage} from './repeating-gradient';
 import {canRoundBackdrop} from './round-backdrop';
 import {drawRoundedFill} from './rounded-fill';
@@ -210,7 +211,10 @@ export const drawElement = async ({
 
 	const finishFilter = setFilter({
 		ctx: context,
-		filter: computedStyle.filter,
+		filter:
+			element instanceof SVGSVGElement && svgStylesBeforeFilter.has(element)
+				? 'none'
+				: computedStyle.filter,
 		scale,
 	});
 

@@ -38,7 +38,7 @@ export const prepareOpacityGroup = (
 		return null;
 	const pattern = context.createPattern(drawable, 'no-repeat');
 	if (!pattern) return null;
-	return (alpha = 1) => {
+	return (alpha: number) => {
 		context.save();
 		try {
 			context.globalAlpha *= alpha;

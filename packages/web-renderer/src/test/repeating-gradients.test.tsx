@@ -190,3 +190,43 @@ test('matches native opacity on an SVG caption over a repeating gradient', async
 		0,
 	);
 });
+
+for (const important of [false, true]) {
+	test(`preserves SVG layout while grouping a gradient filter, important=${important}`, async () => {
+		const render = async (control: boolean) =>
+			(
+				await renderStillOnWeb({
+					composition: {
+						...repeatingGradients,
+						component: () => (
+							<AbsoluteFill style={{backgroundColor: 'white'}}>
+								<style>{`.gradient-layout {filter:opacity(0.5)${important ? ' !important' : ''}}`}</style>
+								<svg
+									className="gradient-layout"
+									width={120}
+									height={100}
+									style={{
+										backgroundImage:
+											'repeating-linear-gradient(90deg,red 0 20px,blue 20px 40px)',
+									}}
+								>
+									{!control && (
+										<style>{'svg[style*="filter:"] { width:240px }'}</style>
+									)}
+								</svg>
+							</AbsoluteFill>
+						),
+					},
+					frame: 0,
+					inputProps: {},
+					licenseKey: 'free-license',
+					allowHtmlInCanvas: false,
+				})
+			).blob({format: 'png'});
+		const expected = await render(true);
+		const actual = await render(false);
+		expect((await compareNativePixels(expected, actual)).mismatchedPixels).toBe(
+			0,
+		);
+	});
+}

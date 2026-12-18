@@ -4,7 +4,8 @@ import {
 	hasExcludedSvgStyleAtRule,
 } from './has-excluded-svg-style-at-rule';
 
-// The inner capture of a filter group sees the temporary inline override.
+// Mark the inner capture of a filter group and preserve paint before any
+// temporary mask, clip or transform overrides can affect style selectors.
 // Keep the original selector input, including an absent style attribute.
 export const svgStylesBeforeFilter = new WeakMap<
 	SVGSVGElement,

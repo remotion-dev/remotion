@@ -773,9 +773,11 @@ export const calculateTransforms = ({
 				needsCjkFilterGroup(element, computedStyle.filter);
 
 			filterForPrecompositing =
-				needsGroup && computedStyle.filter !== 'none'
-					? computedStyle.filter
-					: filterRequiresPrecompositing(computedStyle.filter);
+				element instanceof SVGSVGElement && svgStylesBeforeFilter.has(element)
+					? null
+					: needsGroup && computedStyle.filter !== 'none'
+						? computedStyle.filter
+						: filterRequiresPrecompositing(computedStyle.filter);
 
 			// An authored !important rule must also be neutralized while drawing the
 			// group, then restored with its original inline priority.
@@ -796,7 +798,11 @@ export const calculateTransforms = ({
 			}
 
 			// Keep the filter's containing block while removing its visual effect.
-			if (filterForPrecompositing) overrides.push(['filter', 'opacity(1)']);
+			// For SVG, leave the mounted filter intact. Even an identity filter
+			// in the style attribute can activate a width or position selector.
+			// The inner pass suppresses it on the canvas and serialized clone.
+			if (filterForPrecompositing && !(element instanceof SVGSVGElement))
+				overrides.push(['filter', 'opacity(1)']);
 			const {style} = parent;
 			const svg =
 				filterForPrecompositing &&
@@ -808,7 +814,7 @@ export const calculateTransforms = ({
 				? {attribute: svg.getAttribute('style'), css: style.cssText}
 				: null;
 			if (svg && authored) {
-				// The inline filter can also change inherited paint via attribute selectors.
+				// Other inline overrides can change inherited paint via attribute selectors.
 				// A gradient may already have resolved currentColor in its stops.
 				const original = getComputedStyle(svg);
 				svgStylesBeforeFilter.set(svg, {
