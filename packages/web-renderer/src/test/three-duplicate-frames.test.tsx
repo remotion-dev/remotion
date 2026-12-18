@@ -2,7 +2,12 @@
 import {ThreeCanvas} from '@remotion/three';
 import {ThreeWebGPUCanvas} from '@remotion/three/webgpu';
 import React from 'react';
-import {interpolate, useCurrentFrame, useVideoConfig} from 'remotion';
+import {
+	interpolate,
+	useCurrentFrame,
+	useDelayRender,
+	useVideoConfig,
+} from 'remotion';
 import {expect, test} from 'vitest';
 import {renderFramesOnWeb} from '../index';
 import {renderMediaOnWeb} from '../render-media-on-web';
@@ -159,27 +164,95 @@ test(
 	},
 );
 
-test('batch stills seek a mounted ThreeCanvas and retain each captured frame', async () => {
-	const stills = await renderFramesOnWeb({
+// A sibling can hold capture until after the browser presents the GL frame.
+const WaitForPaint = () => {
+	const frame = useCurrentFrame();
+	const {delayRender, continueRender} = useDelayRender();
+	React.useLayoutEffect(() => {
+		const handle = delayRender('Wait for a presented canvas');
+		let pending = true;
+		let id = requestAnimationFrame(() => {
+			id = requestAnimationFrame(() => {
+				pending = false;
+				continueRender(handle);
+			});
+		});
+		return () => {
+			cancelAnimationFrame(id);
+			if (pending) continueRender(handle);
+		};
+	}, [frame, delayRender, continueRender]);
+	return null;
+};
+
+const DelayedThree = () => (
+	<>
+		<ThreeTestComponent />
+		<WaitForPaint />
+	</>
+);
+
+test.for([false, true])(
+	'batch stills seek a mounted ThreeCanvas and retain each captured frame (delayed: %s)',
+	async (delayed) => {
+		const stills = await renderFramesOnWeb({
+			licenseKey: 'free-license',
+			composition: {
+				component: delayed ? DelayedThree : ThreeTestComponent,
+				id: 'three-batch-stills',
+				width: 100,
+				height: 100,
+				fps: 30,
+				durationInFrames: 30,
+			},
+			frames: [20, 0],
+			inputProps: {},
+		});
+		const pixels: Uint8ClampedArray[] = [];
+		for (const still of stills) {
+			const canvas = await still.canvas();
+			const {data} = canvas.getContext('2d')!.getImageData(0, 0, 100, 100);
+			// The cube covers the center at both frames. Two different captures
+			// can still pass the comparison below if one of them is blank.
+			const center = (50 * 100 + 50) * 4;
+			expect(data[center + 3]).toBe(255);
+			expect(data[center + 1]).toBeLessThan(255);
+			pixels.push(data);
+		}
+
+		expect(pixels[0].every((value, index) => value === pixels[1][index])).toBe(
+			false,
+		);
+	},
+);
+
+test('ThreeCanvas respects explicit WebGL settings during capture', async () => {
+	const settings: (boolean | undefined)[] = [];
+	const Component = () => (
+		<ThreeCanvas
+			width={100}
+			height={100}
+			gl={{preserveDrawingBuffer: false}}
+			onCreated={({gl}) => {
+				const attributes = gl.getContext().getContextAttributes();
+				if (attributes) settings.push(attributes.preserveDrawingBuffer);
+			}}
+		>
+			<Mesh />
+		</ThreeCanvas>
+	);
+	await renderFramesOnWeb({
 		licenseKey: 'free-license',
 		composition: {
-			component: ThreeTestComponent,
-			id: 'three-batch-stills',
+			component: Component,
+			id: 'three-explicit-options',
 			width: 100,
 			height: 100,
 			fps: 30,
-			durationInFrames: 30,
+			durationInFrames: 1,
 		},
-		frames: [20, 0],
+		frames: [0],
 		inputProps: {},
 	});
-	const pixels: Uint8ClampedArray[] = [];
-	for (const still of stills) {
-		const canvas = await still.canvas();
-		pixels.push(canvas.getContext('2d')!.getImageData(0, 0, 100, 100).data);
-	}
-
-	expect(pixels[0].every((value, index) => value === pixels[1][index])).toBe(
-		false,
-	);
+	expect(settings).toEqual([false]);
 });

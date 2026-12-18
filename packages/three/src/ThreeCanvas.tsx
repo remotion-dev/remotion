@@ -162,7 +162,7 @@ export const createThreeCanvasContent = ({
 			gl: canvasGl,
 			...rest
 		} = props;
-		const {isRendering} = useRemotionEnvironment();
+		const {isRendering, isClientSideRendering} = useRemotionEnvironment();
 		const {delayRender, continueRender} = useDelayRender();
 		const contexts = Internals.useRemotionContexts();
 		const videoEnabled = Internals.useVideoEnabled();
@@ -191,6 +191,22 @@ export const createThreeCanvasContent = ({
 
 		validateDimension(width, 'width', 'of the <ThreeCanvas /> component');
 		validateDimension(height, 'height', 'of the <ThreeCanvas /> component');
+
+		// A sibling can delay capture past presentation, when WebGL is free
+		// to clear the drawing buffer. Leave custom renderers and factories
+		// in control of their own context.
+		const renderer = React.useMemo(() => {
+			const options = gl ?? canvasGl;
+			if (
+				!isClientSideRendering ||
+				typeof options === 'function' ||
+				(options && 'render' in options)
+			) {
+				return options;
+			}
+
+			return {preserveDrawingBuffer: true, ...options};
+		}, [canvasGl, isClientSideRendering]);
 
 		const actualStyle = {
 			width,
@@ -244,7 +260,7 @@ export const createThreeCanvasContent = ({
 			<SuspenseLoader>
 				<Canvas
 					ref={ref}
-					gl={gl ?? canvasGl}
+					gl={renderer}
 					style={actualStyle}
 					{...rest}
 					resize={{offsetSize: true, ...resize}}
