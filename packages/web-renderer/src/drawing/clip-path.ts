@@ -43,21 +43,8 @@ type ParsedClipPath =
 	| ClipPathEllipse
 	| ClipPathInset;
 
-function resolveLength(value: string, reference: number): number {
-	value = value.trim();
-	if (value.endsWith('%')) {
-		return (parseFloat(value) / 100) * reference;
-	}
-
-	if (value.endsWith('px')) {
-		return parseFloat(value);
-	}
-
-	return parseFloat(value);
-}
-
 function parsePolygon(args: string, rect: DOMRect): ClipPathPolygon {
-	const pointStrings = args.split(',');
+	const pointStrings = splitAtTopLevel(args, ',');
 	const rule = pointStrings[0].trim();
 	const fillRule: CanvasFillRule = rule === 'evenodd' ? 'evenodd' : 'nonzero';
 	if (rule === 'evenodd' || rule === 'nonzero') {
@@ -65,10 +52,14 @@ function parsePolygon(args: string, rect: DOMRect): ClipPathPolygon {
 	}
 
 	const points = pointStrings.map((pointStr) => {
-		const coords = pointStr.trim().split(/\s+/);
+		const [x, y] = splitAtTopLevel(pointStr.trim(), ' ');
 		return {
-			x: resolveLength(coords[0], rect.width) + rect.left,
-			y: resolveLength(coords[1], rect.height) + rect.top,
+			x:
+				resolveLengthPercentage({value: x, percentageBasis: rect.width}) +
+				rect.left,
+			y:
+				resolveLengthPercentage({value: y, percentageBasis: rect.height}) +
+				rect.top,
 		};
 	});
 
@@ -151,13 +142,19 @@ function parseEllipse(args: string, rect: DOMRect): ClipPathEllipse {
 function parseInset(args: string, rect: DOMRect): ClipPathInset {
 	const [insetPart] = args.split(/\s+round\s+/);
 	// Expand the shorthand before resolving percentages against each axis.
-	const [top, right = top, bottom = top, left = right] = insetPart.split(/\s+/);
+	const [top, right = top, bottom = top, left = right] = splitAtTopLevel(
+		insetPart,
+		' ',
+	);
 	return {
 		type: 'inset',
-		top: resolveLength(top, rect.height),
-		right: resolveLength(right, rect.width),
-		bottom: resolveLength(bottom, rect.height),
-		left: resolveLength(left, rect.width),
+		top: resolveLengthPercentage({value: top, percentageBasis: rect.height}),
+		right: resolveLengthPercentage({value: right, percentageBasis: rect.width}),
+		bottom: resolveLengthPercentage({
+			value: bottom,
+			percentageBasis: rect.height,
+		}),
+		left: resolveLengthPercentage({value: left, percentageBasis: rect.width}),
 	};
 }
 

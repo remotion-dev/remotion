@@ -14,7 +14,7 @@ import {clipPathDescendantFilterObjectBox} from './fixtures/clip-path-descendant
 import {clipPathPolygonFillRules} from './fixtures/clip-path-polygon-fill-rules';
 import {clipPathRectangleDescendantFilter} from './fixtures/clip-path-rectangle-descendant-filter';
 import {clipScaledFilter} from './fixtures/clip-path-rectangle-union';
-import {insetClipAxes} from './fixtures/inset-clip-axes';
+import {ClipMath, insetClipAxes} from './fixtures/inset-clip-axes';
 import {captureNativeReference, compareNativePixels} from './native-reference';
 import {testCompositions, testImage} from './utils';
 
@@ -106,17 +106,18 @@ test('renders circle and ellipse side radii like equivalent explicit lengths', a
 	);
 });
 
-test('resolves inset percentages per axis and clips empty rectangles', async (t) => {
-	if (t.task.file.projectName !== 'chromium') {
-		t.skip();
-		return;
-	}
-
-	const reference = await captureNativeReference(insetClipAxes, 0, {
+test('clips empty insets and resolves percentages and math per axis in insets and polygons', async (t) => {
+	// The existing 10% inset has fractional edges in WebKit. Run all new
+	// math cases there and share the original capture on Chromium and Firefox.
+	const composition =
+		t.task.file.projectName === 'webkit'
+			? {...insetClipAxes, height: 88, component: ClipMath}
+			: insetClipAxes;
+	const reference = await captureNativeReference(composition, 0, {
 		omitBackground: false,
 	});
 	const still = await renderStillOnWeb({
-		composition: insetClipAxes,
+		composition,
 		frame: 0,
 		inputProps: {},
 		licenseKey: 'free-license',
