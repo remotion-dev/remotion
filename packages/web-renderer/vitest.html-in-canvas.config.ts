@@ -24,7 +24,7 @@ export default defineConfig({
 								: {channel: 'chrome'}),
 							args: [
 								'--enable-features=CanvasDrawElement',
-								'--enable-blink-features=CanvasDrawElement',
+								'--enable-blink-features=CanvasDrawElement,NoIdleEncodingForWebTests',
 								'--enable-unsafe-webgpu',
 								'--use-gl=angle',
 								process.platform === 'darwin'
