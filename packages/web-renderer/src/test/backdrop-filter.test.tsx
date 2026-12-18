@@ -4,11 +4,13 @@ import {server} from 'vitest/browser';
 import {expectNativePixels} from './expect-native-pixels';
 import {
 	backdropFilter,
+	borderedBackdrop,
 	backdropFilterCases,
 	colorBackdropCases,
 	roundedBackdropCases,
 	filteredParent,
 } from './fixtures/backdrop-filter';
+import {testCompositions} from './utils';
 
 test.runIf(server.browser === 'chromium').for([
 	{
@@ -33,6 +35,21 @@ test.runIf(server.browser === 'chromium').for([
 	});
 	await expectNativePixels({columns, cases});
 });
+
+test.runIf(server.browser === 'chromium')(
+	'paints uniform solid borders over rounded backdrop filters',
+	async () => {
+		await testCompositions({
+			testId: 'rounded-backdrop-borders',
+			scale: null,
+			columns: 4,
+			cases: Array.from(
+				{length: borderedBackdrop.durationInFrames},
+				(_, frame) => ({composition: borderedBackdrop, frame}),
+			),
+		});
+	},
+);
 
 // An otherwise empty filtered parent establishes a backdrop root. The
 // panel cannot sample the stripes outside it or apply brightness to them.
