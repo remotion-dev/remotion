@@ -118,7 +118,7 @@ export const drawElement = async ({
 	) {
 		const drawBackdrop = colorFilter ? drawBackdropColor : drawBackdropBlur;
 		blurred = await drawBackdrop({
-			colorState: chromiumBackdrop ? internalState : undefined,
+			colorState: chromiumBackdrop ? internalState : null,
 			paintCaption:
 				drawContent &&
 				scale === 1 &&

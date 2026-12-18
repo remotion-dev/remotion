@@ -178,7 +178,7 @@ export const transformIn3d = ({
 	sourceRect: DOMRect;
 	matrix: DOMMatrix;
 	sourceCanvas: OffscreenCanvas | HTMLCanvasElement;
-	adjustment?: Float32Array;
+	adjustment: Float32Array | null;
 	destRect: DOMRect;
 	internalState: InternalState;
 	scale: number;

@@ -263,7 +263,7 @@ export const getBackdropBlurPlan = ({
 };
 
 type BackdropOptions = {
-	colorState?: InternalState;
+	colorState: InternalState | null;
 	context: OffscreenCanvasRenderingContext2D;
 	ownerDocument: Document;
 	filter: string;
