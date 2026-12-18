@@ -278,15 +278,8 @@ export const drawElement = async ({
 			rect,
 			corners: borderRadius,
 		}));
-	if (inlineFilter) {
-		await draw({
-			dimensions: rect,
-			computedStyle,
-			contextToDraw: context,
-			backdrop: null,
-			snapLayoutBox: hasCssTransform ? null : snapGradientBox,
-		});
-	} else if (!hidden && !paintedRoundedFill && !shadowBox) {
+	const paintBox = !hidden && !paintedRoundedFill && !shadowBox;
+	if (paintBox && !inlineFilter) {
 		// Draw box shadow before border radius clip and background
 		drawBorderRadius({
 			element,
@@ -296,13 +289,25 @@ export const drawElement = async ({
 			borderRadius,
 			inset: false,
 		});
+	}
 
+	// The serialized SVG clips its background layers before painting the border.
+	// A canvas background clip here would also cut off that border.
+	if (inlineFilter || inlineBackground) {
+		await draw({
+			dimensions: rect,
+			computedStyle,
+			contextToDraw: context,
+			backdrop: null,
+			snapLayoutBox: hasCssTransform ? null : snapGradientBox,
+		});
+	} else if (paintBox) {
 		const layers = getLinearLayers(computedStyle);
 		// Let CSS clip each layer of the replay separately. A canvas clip
 		// for the top layer would also cut off the lower layers' borders.
 
 		const gradient =
-			!inlineBackground && !layers && needsGradientImage(backgroundImage)
+			!layers && needsGradientImage(backgroundImage)
 				? await getGradientImage({
 						context,
 						textMask: false,
@@ -335,7 +340,7 @@ export const drawElement = async ({
 				computedStyle,
 				backgroundClip: clip,
 			});
-			if (!gradient && !inlineBackground)
+			if (!gradient)
 				await drawBackground({
 					layer,
 					blurred,
@@ -392,8 +397,7 @@ export const drawElement = async ({
 
 		finishBorderRadius();
 
-		// The blended SVG already includes its CSS border.
-		if (!inlineBackground && (!blurred || radius === 0))
+		if (!blurred || radius === 0)
 			drawBorder({
 				element,
 				ctx: context,

@@ -798,7 +798,7 @@ test.for([
 test('preserves the border box and applies filters once on blended SVG backgrounds', async () => {
 	const composition = {
 		...repeatingGradients,
-		width: 560,
+		width: 700,
 		height: 100,
 		component: () => (
 			<AbsoluteFill style={{backgroundColor: 'white'}}>
@@ -807,35 +807,94 @@ test('preserves the border box and applies filters once on blended SVG backgroun
  .svg-padded, .svg-bordered, .svg-inset { padding: 10px; }
  .svg-bordered, .svg-inset { border: 4px solid rgba(0, 255, 0, 0.5); }
  .svg-inset { box-sizing: border-box; }
+ .svg-shadow { box-shadow: inset 8px 0 lime, 4px 4px blue; }
  `}</style>
-				{['svg-inverted', 'svg-padded', 'svg-bordered', 'svg-inset'].map(
-					(name, index) => (
-						<svg
-							key={name}
-							className={`svg-gradient-box ${name}`}
-							width={100}
-							height={50}
-							style={{
-								position: 'absolute',
-								top: 10,
-								left: 10 + index * 140,
-								filter:
-									name === 'svg-inverted' || name === 'svg-inset'
-										? 'invert(1)'
-										: undefined,
-							}}
-						>
-							<rect
-								width={20}
-								height={20}
-								fill="lime"
-								style={{mixBlendMode: 'multiply'}}
-							/>
-						</svg>
-					),
-				)}
+				{[
+					'svg-inverted',
+					'svg-padded',
+					'svg-bordered',
+					'svg-inset',
+					'svg-shadow',
+				].map((name, index) => (
+					<svg
+						key={name}
+						className={`svg-gradient-box ${name}`}
+						width={100}
+						height={50}
+						style={{
+							position: 'absolute',
+							top: 10,
+							left: 10 + index * 140,
+							filter:
+								name === 'svg-inverted' || name === 'svg-inset'
+									? 'invert(1)'
+									: undefined,
+						}}
+					>
+						<rect
+							width={20}
+							height={20}
+							fill="lime"
+							style={{mixBlendMode: 'multiply'}}
+						/>
+					</svg>
+				))}
 			</AbsoluteFill>
 		),
 	};
 	await expectNativePixels({composition, frame: 0, scale: 1});
+});
+
+test('keeps the rounded border outside a blended SVG background clip', async (t) => {
+	const composition = {
+		...repeatingGradients,
+		width: 240,
+		height: 100,
+		component: () => (
+			<AbsoluteFill style={{backgroundColor: 'white', flexDirection: 'row'}}>
+				<style>{`
+ .clipped-blend {background:linear-gradient(red,red);border:8px solid lime;border-radius:28px;box-sizing:border-box;}
+ .padding-clip {background-clip:padding-box;}
+`}</style>
+				{['border-clip', 'padding-clip'].map((name) => (
+					<svg
+						key={name}
+						className={`clipped-blend ${name}`}
+						width={120}
+						height={100}
+					>
+						<rect
+							x={50}
+							y={40}
+							width={10}
+							height={10}
+							fill="lime"
+							style={{mixBlendMode: 'multiply'}}
+						/>
+					</svg>
+				))}
+			</AbsoluteFill>
+		),
+	};
+	const result = await renderStillOnWeb({
+		composition,
+		frame: 0,
+		licenseKey: 'free-license',
+		inputProps: {},
+		allowHtmlInCanvas: false,
+	});
+	const ctx = (await result.canvas()).getContext('2d')!;
+	for (const x of [0, 120]) {
+		const sample = (dx: number, y: number) =>
+			Array.from(ctx.getImageData(x + dx, y, 1, 1).data);
+		expect(sample(0, 0)).toEqual([255, 255, 255, 255]);
+		expect(sample(60, 4)).toEqual([0, 255, 0, 255]);
+		// Inside the outer curve but outside the rounded padding edge.
+		expect(sample(11, 11)).toEqual([0, 255, 0, 255]);
+		expect(sample(20, 20)).toEqual([255, 0, 0, 255]);
+		// Native Firefox isolates the child from the gradient here.
+		expect(sample(62, 52)).toEqual(
+			t.task.file.projectName === 'firefox' ? [0, 255, 0, 255] : [0, 0, 0, 255],
+		);
+	}
 });

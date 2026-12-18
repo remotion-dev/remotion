@@ -1,4 +1,5 @@
 import type {VisibilitySnapshot} from '../internal-state';
+import {splitAtTopLevel} from './background-image-rect';
 import {getBoxShadowOutsets, parseBoxShadow} from './draw-box-shadow';
 import {
 	getEmbeddedFontStyleForSvg,
@@ -896,6 +897,14 @@ export const turnSvgWithBackgroundIntoDrawable = (
 		inlineBackground &&
 		rootStyle.filter !== 'none' &&
 		'filter' in OffscreenCanvasRenderingContext2D.prototype;
+	// Outer shadows are painted outside the viewport. Inset shadows must
+	// blend above the background and below the SVG contents.
+	const insetShadows =
+		inlineBackground && rootStyle.boxShadow.includes('inset')
+			? splitAtTopLevel(rootStyle.boxShadow, ',')
+					.filter((shadow) => /\binset\b/.test(shadow))
+					.join(',')
+			: 'none';
 	const resolvedPaint = inlineBackground
 		? [
 				'background',
@@ -905,13 +914,13 @@ export const turnSvgWithBackgroundIntoDrawable = (
 				'border-width',
 				'border-style',
 				'border-color',
+				'border-radius',
 				...(inlineFilter
 					? [
 							'outline-style',
 							'outline-width',
 							'outline-color',
 							'outline-offset',
-							'border-radius',
 						]
 					: []),
 				'font-family',
@@ -1348,6 +1357,12 @@ export const turnSvgWithBackgroundIntoDrawable = (
 			viewport.style.setProperty('width', outerWidth, 'important');
 			viewport.style.setProperty('height', outerHeight, 'important');
 			svgForSerialization.style.display = 'block';
+			if (!inlineFilter)
+				svgForSerialization.style.setProperty(
+					'box-shadow',
+					insetShadows,
+					'important',
+				);
 			for (const [property, value] of resolvedPaint) {
 				svgForSerialization.style.setProperty(property, value, 'important');
 			}
