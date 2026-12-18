@@ -211,6 +211,13 @@ export const compose = async ({
 			addCleanup(treeWalker.currentNode, () => context.restore());
 		}
 
+		if (internalState.overflowClips.size) {
+			for (const clip of internalState.overflowClips) {
+				const restore = clip(context, treeWalker.currentNode, 'subtree');
+				if (restore) addCleanup(treeWalker.currentNode, restore);
+			}
+		}
+
 		const val = await walkOverNode({
 			precedingFloats,
 			node: treeWalker.currentNode,

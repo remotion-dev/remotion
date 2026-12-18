@@ -3,6 +3,7 @@ import React from 'react';
 import {Composition, Folder} from 'remotion';
 import {accumulatedTransforms} from './fixtures/accumulated-transforms';
 import {ancestorSelector} from './fixtures/ancestor-selector';
+import {backdropFilter, colorBackdropCases} from './fixtures/backdrop-filter';
 import {backfaceVisibilityMask} from './fixtures/backface-visibility-mask';
 import {backgroundBlendMode} from './fixtures/background-blend-mode';
 import {backgroundColor} from './fixtures/background-color';
@@ -91,6 +92,10 @@ import {filterImage} from './fixtures/filter-image';
 import {flexContainer} from './fixtures/flex-container';
 import {flexPositionedScaled} from './fixtures/flex-positioned-scaled';
 import {gradientTransparentKeyword} from './fixtures/gradient-transparent-keyword';
+import {
+	canvasBackdrop,
+	nativeBackdropCases,
+} from './fixtures/html-in-canvas-backdrop';
 import {htmlInCanvasBlur} from './fixtures/html-in-canvas-blur';
 import {
 	htmlInCanvasFrameMatrix,
@@ -171,6 +176,7 @@ import {objectFit} from './fixtures/object-fit';
 import {
 	objectPosition,
 	objectPositionMath,
+	offsetCanvas,
 	portraitCanvasFit,
 	reducedVideoCanvas,
 	layeredCanvasFit,
@@ -186,6 +192,7 @@ import {opaqueLayerOverFadingLayer} from './fixtures/opaque-layer-over-fading-la
 import {opaqueTargetText, opaqueTargetGroup} from './fixtures/opaque-target';
 import {outline} from './fixtures/outline';
 import {outlineCaptureBounds} from './fixtures/outline-capture-bounds';
+import {overflowClip} from './fixtures/overflow-clip';
 import {overflowHidden} from './fixtures/overflow-hidden';
 import {overflowHidden3dTransform} from './fixtures/overflow-hidden-3d-transform';
 import {wideFlatPlane} from './fixtures/oversized-flat-plane';
@@ -218,6 +225,7 @@ import {
 } from './fixtures/rotated-canvas';
 import {scaleFixture} from './fixtures/scale';
 import {scalePrecomposeFixture} from './fixtures/scale-precompose';
+import {scaledBaseline} from './fixtures/scaled-baseline';
 import {scaledTranslatedSvg} from './fixtures/scaled-translated-svg';
 import {selfTransformOrigin} from './fixtures/self-transform-origin';
 import {shadowCard} from './fixtures/shadow-card';
@@ -425,6 +433,7 @@ export const Root: React.FC = () => {
 			<Composition {...complexNestedSvg} />
 			<Composition {...threeDoverflow} />
 			<Composition {...threeDTransformOutOfBounds} />
+			<Composition {...overflowClip} />
 			<Composition {...overflowHidden} />
 			<Composition {...overflowHidden3dTransform} />
 			<Composition {...hugeImageTransform} />
@@ -449,6 +458,7 @@ export const Root: React.FC = () => {
 			<Composition {...backgroundImageRound} />
 			<Composition {...objectPosition} />
 			<Composition {...objectPositionMath} />
+			<Composition {...offsetCanvas} />
 			<Composition {...portraitCanvasFit} />
 			<Composition {...reducedVideoCanvas} />
 			<Composition {...layeredCanvasFit} />
@@ -531,6 +541,7 @@ export const Root: React.FC = () => {
 			<Composition {...flexPositionedScaled} />
 			<Composition {...displayNone} />
 			<Composition {...scaleFixture} />
+			<Composition {...scaledBaseline} />
 			<Composition {...scalePrecomposeFixture} />
 			<Composition {...svgDisabledStyles} />
 			<Composition {...svgDisabledStylesOpaque} />
@@ -546,6 +557,20 @@ export const Root: React.FC = () => {
 				<Composition {...opaqueTargetGroup} />
 			</Folder>
 			<Composition {...threeDTransformOpacity} />
+			<Folder name="BackdropColor">
+				{colorBackdropCases.map((scene) => (
+					<Composition
+						key={scene.mode}
+						{...backdropFilter({scene, enabled: true})}
+					/>
+				))}
+			</Folder>
+			<Folder name="BackdropBlur">
+				<Composition {...canvasBackdrop} />
+				{nativeBackdropCases.map(({composition}) => (
+					<Composition key={composition.id} {...composition} />
+				))}
+			</Folder>
 			<Composition {...backgroundColor} />
 			<Composition {...backgroundBlendMode} />
 			<Composition {...mixedLayers} />

@@ -372,3 +372,44 @@ export const reducedVideoCanvas = {
 	durationInFrames: 5,
 	component: ReducedVideoCanvas,
 } as const;
+
+const OffsetCanvas = () => {
+	const frame = useCurrentFrame();
+	return (
+		<AbsoluteFill style={{backgroundColor: 'white'}}>
+			<canvas
+				ref={(canvas) => {
+					const context = canvas?.getContext('2d');
+					if (!context) return;
+					context.fillStyle = '#3267ac';
+					context.fillRect(0, 0, 160, 80);
+					context.fillStyle = '#b91d75';
+					for (let x = 0; x < 160; x += 18) context.fillRect(x, 0, 9, 80);
+				}}
+				width={frame === 1 || frame === 3 ? 80 : 160}
+				height={frame === 1 || frame === 3 ? 40 : 80}
+				className={
+					frame === 2 ? Internals.OBJECTFIT_CONTAIN_CLASS_NAME : undefined
+				}
+				style={{
+					position: 'absolute',
+					left: frame === 2 ? -17 : 17,
+					objectFit: frame === 3 ? 'none' : frame === 2 ? 'fill' : undefined,
+					top: 17,
+					width: frame === 4 ? 254.25 : frame === 5 ? 254.75 : 160,
+					height: frame === 4 ? 136.75 : frame === 5 ? 136.25 : 80,
+					display: 'block',
+				}}
+			/>
+		</AbsoluteFill>
+	);
+};
+
+export const offsetCanvas = {
+	id: 'offset-canvas',
+	component: OffsetCanvas,
+	width: 320,
+	height: 180,
+	fps: 30,
+	durationInFrames: 6,
+};

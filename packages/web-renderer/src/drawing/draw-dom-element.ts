@@ -473,12 +473,13 @@ const drawReplacedElement = async ({
 		(/^data:image\/svg\+xml[\t\n\f\r ]*[;,]/i.test(drawable.currentSrc) ||
 			(drawable.currentSrc !== '' &&
 				new URL(drawable.currentSrc).pathname.toLowerCase().endsWith('.svg')));
+	const previousQuality = contextToDraw.imageSmoothingQuality;
 	const chromiumImage =
 		drawable instanceof HTMLImageElement &&
 		!svgImage &&
 		computedStyle.imageRendering === 'auto' &&
 		contextToDraw.imageSmoothingEnabled &&
-		contextToDraw.imageSmoothingQuality === 'low' &&
+		previousQuality === 'low' &&
 		/Chrome\/|Chromium\//.test(
 			drawable.ownerDocument.defaultView?.navigator.userAgent ?? '',
 		);
@@ -596,10 +597,10 @@ const drawReplacedElement = async ({
 	}
 
 	const previousSmoothing = contextToDraw.imageSmoothingEnabled;
-
 	using _restoreImageSmoothing = {
 		[Symbol.dispose]: () => {
 			contextToDraw.imageSmoothingEnabled = previousSmoothing;
+			contextToDraw.imageSmoothingQuality = previousQuality;
 		},
 	};
 	if (computedStyle.imageRendering === 'pixelated') {
@@ -614,30 +615,25 @@ const drawReplacedElement = async ({
 		result.sourceWidth === intrinsicSize.width &&
 		result.sourceHeight === intrinsicSize.height
 	) {
-		// Chromium samples mip levels when CSS shrinks an entire bitmap.
-		// Leave cropped sources, nearest-neighbor rendering and canvas frames alone.
-		const downscale =
-			previousSmoothing &&
-			computedStyle.imageRendering === 'auto' &&
-			(result.destWidth < intrinsicSize.width ||
-				result.destHeight < intrinsicSize.height) &&
-			contextToDraw.imageSmoothingQuality === 'low' &&
-			/Chrome\/|Chromium\//.test(
-				drawable.ownerDocument.defaultView?.navigator.userAgent ?? '',
-			);
-		if (downscale) contextToDraw.imageSmoothingQuality = 'medium';
-		try {
-			contextToDraw.drawImage(
-				drawable,
-				result.destX,
-				result.destY,
-				result.destWidth,
-				result.destHeight,
-			);
-		} finally {
-			if (downscale) contextToDraw.imageSmoothingQuality = 'low';
+		// The output scale and CSS transforms can shrink a bitmap even when
+		// the layout box matches its intrinsic size.
+		if (chromiumImage) {
+			const {a, b, c, d} = contextToDraw.getTransform();
+			if (
+				result.destWidth * Math.hypot(a, b) < intrinsicSize.width ||
+				result.destHeight * Math.hypot(c, d) < intrinsicSize.height
+			) {
+				contextToDraw.imageSmoothingQuality = 'medium';
+			}
 		}
 
+		contextToDraw.drawImage(
+			drawable,
+			result.destX,
+			result.destY,
+			result.destWidth,
+			result.destHeight,
+		);
 		return;
 	}
 

@@ -50,10 +50,20 @@ export const makeInternalState = ({
 	});
 
 	return {
+		textAncestorY: 0,
+		disableTextSnap: null as boolean | null,
+		overflowClips: new Set<
+			(
+				context: OffscreenCanvasRenderingContext2D,
+				node: Node,
+				scope: 'box' | 'subtree',
+			) => (() => void) | null
+		>(),
 		visibility: Object.assign(new WeakMap<Element, string>(), {
 			backgrounds: new WeakMap<Element, string>(),
 			useVariables: new WeakMap<Element, Map<string, string>>(),
 		}),
+		onBackdropBlurFailure: null as (() => void) | null,
 		getDrawn3dPixels: () => drawnPrecomposedPixels,
 		getPrecomposedTiles: () => precomposedTextures,
 		addPrecompose: ({

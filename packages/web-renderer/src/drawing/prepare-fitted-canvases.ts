@@ -6,6 +6,166 @@ import {
 } from './calculate-transforms';
 import {createsStackingContext} from './isolation';
 
+// Out-of-flow boxes do not participate as grid or flex items.
+const paintOrder = (style: CSSStyleDeclaration) =>
+	style.position === 'absolute' || style.position === 'fixed'
+		? 0
+		: Number(style.order);
+
+// Giving a static canvas a transform can lift it above a positioned
+// pseudo-element. Reserve level 1 for displaced overlays and move positive
+// levels up together so an authored z-index: 1 still paints above them.
+const preserveGeneratedOverlays = (
+	source: HTMLCanvasElement,
+	root: HTMLElement,
+	positioned: Animation[],
+) => {
+	const overlays: {parent: Element; pseudoElement: string; level: number}[] =
+		[];
+	let inFlow = true;
+	let displaced = false;
+	let item: Element = source;
+	for (let node: Element = source; node !== root && node.parentElement; ) {
+		const parent: Element = node.parentElement;
+		const parentStyle = getComputedStyle(parent);
+		for (const pseudoElement of ['::before', '::after']) {
+			const style = getComputedStyle(parent, pseudoElement);
+			if (style.content === 'none' || style.display === 'none') continue;
+			// Plain generated text is absent from the DOM traversal. Keep it
+			// in the native paint, including when it has no box of its own.
+			const boxless = style.display === 'contents';
+			// Flex and grid paint equal stacking levels in order-modified
+			// tree order. Even ::after can precede the translated canvas.
+			// A display: contents wrapper contributes neither a layout
+			// container nor an item. Use the nearest boxes on both sides.
+			let container = parent;
+			while (
+				getComputedStyle(container).display === 'contents' &&
+				container.parentElement
+			) {
+				container = container.parentElement;
+			}
+
+			const flexOrGrid = /^(inline-)?(grid|flex)$/.test(
+				getComputedStyle(container).display,
+			);
+			const orderDelta = flexOrGrid
+				? (boxless ? 0 : paintOrder(style)) - paintOrder(getComputedStyle(item))
+				: 0;
+			const precedes =
+				orderDelta < 0 || (orderDelta === 0 && pseudoElement === '::before');
+			const isStatic = style.position === 'static';
+			const zIndex = isStatic && !flexOrGrid ? 'auto' : style.zIndex;
+			// Static stacking contexts paint alongside positioned overlays.
+			// Falling back to DOM traversal would lose their generated content.
+			const stacks =
+				zIndex !== 'auto' ||
+				style.opacity !== '1' ||
+				style.filter !== 'none' ||
+				(style.display !== 'inline' &&
+					(style.transform !== 'none' ||
+						style.translate !== 'none' ||
+						style.rotate !== 'none' ||
+						style.scale !== 'none'));
+			if (boxless || (isStatic && !stacks)) {
+				if (!inFlow || precedes) continue;
+				// The canvas translation would cover a following in-flow label.
+				// Give it a positioned inline box without activating authored
+				// offsets, padding or backgrounds on a display:contents node.
+				const frame: Keyframe = {
+					position: 'relative',
+					inset: 'auto',
+					zIndex: 'auto',
+				};
+				if (boxless)
+					Object.assign(frame, {
+						display: 'inline',
+						verticalAlign: 'baseline',
+						cssFloat: 'none',
+						backdropFilter: 'none',
+						// Preserve anonymous flex/grid item sizing. A display:contents
+						// label previously ignored every authored box constraint.
+						width: 'auto',
+						height: 'auto',
+						minWidth: 'auto',
+						minHeight: 'auto',
+						maxWidth: 'none',
+						maxHeight: 'none',
+						aspectRatio: 'auto',
+						flex: '0 1 auto',
+						alignSelf: 'auto',
+						justifySelf: 'auto',
+						gridArea: 'auto',
+						overflow: 'visible',
+						padding: '0px',
+						margin: '0px',
+						border: 'none',
+						background: 'none',
+						boxShadow: 'none',
+						outline: 'none',
+						translate: 'none',
+						rotate: 'none',
+						scale: 'none',
+						order: 0,
+						filter: 'none',
+						clipPath: 'none',
+						mask: 'none',
+						mixBlendMode: 'normal',
+						transform: 'none',
+						opacity: 1,
+					});
+				positioned.push(
+					parent.animate([frame, frame], {duration: Infinity, pseudoElement}),
+				);
+				if (style.display === 'contents' || style.position === 'static')
+					throw new Error('Cannot position generated canvas label');
+				// Leave the label at level zero, after the canvas. Authored
+				// positioned overlays must still paint above both of them.
+				displaced = true;
+				continue;
+			}
+
+			const level = zIndex === 'auto' ? 0 : Number(zIndex);
+			if (level < 0) continue;
+			if (level === 0 && precedes) {
+				if (!inFlow) continue;
+				displaced = true;
+			}
+
+			overlays.push({parent, pseudoElement, level});
+		}
+
+		// A positioned ancestor with auto z-index still shares this stacking
+		// context. Its ::after must stay above any displaced inner overlay.
+		if (createsStackingContext(parent)) break;
+		// A display: contents wrapper has no positioned box of its own.
+		if (parentStyle.display !== 'contents' && parentStyle.position !== 'static')
+			inFlow = false;
+		if (!inFlow && !displaced) return;
+		if (parentStyle.display !== 'contents') item = parent;
+		node = parent;
+	}
+
+	if (!displaced) return;
+	for (const {parent, pseudoElement, level} of overlays) {
+		const next = String(level + 1);
+		const style = getComputedStyle(parent, pseudoElement);
+		const frame: Keyframe = {zIndex: next};
+		// A static block needs positioning for z-index to apply. Keep
+		// previously inactive offsets from moving it.
+		if (style.position === 'static') {
+			frame.position = 'relative';
+			frame.inset = 'auto';
+		}
+
+		positioned.push(
+			parent.animate([frame, frame], {pseudoElement, duration: Infinity}),
+		);
+		if (style.position === 'static' || style.zIndex !== next)
+			throw new Error('Cannot preserve a generated canvas overlay');
+	}
+};
+
 // Object fitting and pixel snapping happen in layout coordinates. The
 // replacement canvas inherits CSS transforms and applies them once at paint.
 const getLayoutBox = (source: HTMLCanvasElement, root: HTMLElement) => {
@@ -65,8 +225,11 @@ export const prepareFittedCanvases = (
 	const bounds = new Map<Element, DOMRect>();
 	const gridTracks = new Map<Element, string>();
 	const outer = element.closest('canvas');
+	const positioned: Animation[] = [];
 	const retained = new Map<HTMLCanvasElement, () => void>();
 	const restore = () => {
+		for (const animation of positioned) animation.cancel();
+		positioned.length = 0;
 		for (const reset of retained.values()) reset();
 		retained.clear();
 		for (const [proxy, source] of originals) {
@@ -107,14 +270,19 @@ export const prepareFittedCanvases = (
 			);
 			// CSS zoom affects the painted size outside the transform matrix.
 			const outputScale = scale * (video ? (source.currentCSSZoom ?? 1) : 1);
+			const preserveBitmap = objectFit === 'fill' || objectFit === 'none';
 			if (
-				(objectFit === 'fill' && !video) ||
-				// Intrinsic-size video still shrinks when the effective scale is below 1.
-				(objectFit === 'none' && (!video || outputScale >= 1)) ||
+				(preserveBitmap && !video && style.translate !== 'none') ||
 				style.display === 'none'
 			)
 				continue;
-			const {box, matrix} = getLayoutBox(source, element);
+			// Position-only correction never resamples the bitmap. Reading the
+			// painted bounds is enough and avoids cancelling CSS transitions
+			// when the layout measurement temporarily resets ancestor transforms.
+			const {box, matrix} =
+				preserveBitmap && (!video || (objectFit === 'none' && outputScale >= 1))
+					? {box: source.getBoundingClientRect(), matrix: null}
+					: getLayoutBox(source, element);
 			const borderX =
 				parseFloat(style.borderLeftWidth) + parseFloat(style.paddingLeft);
 			const borderY =
@@ -151,18 +319,37 @@ export const prepareFittedCanvases = (
 			const densityY = fit.destHeight ? fit.sourceHeight / fit.destHeight : 1;
 			const scaleX = Math.max(
 				outputScale,
-				Math.min(densityX, outputScale * Math.hypot(matrix.a, matrix.b)),
+				Math.min(
+					densityX,
+					outputScale * (matrix ? Math.hypot(matrix.a, matrix.b) : 1),
+				),
 			);
 			const scaleY = Math.max(
 				outputScale,
-				Math.min(densityY, outputScale * Math.hypot(matrix.c, matrix.d)),
+				Math.min(
+					densityY,
+					outputScale * (matrix ? Math.hypot(matrix.c, matrix.d) : 1),
+				),
 			);
 			const pixelWidth = Math.ceil(w * scaleX);
 			const pixelHeight = Math.ceil(h * scaleY);
 			// drawElementImage may sample a reduced video directly without
 			// the filtering used by normal page paint, even on integer edges.
 			const reduceVideo = video && (densityX > scaleX || densityY > scaleY);
-			if ((mode === 'video' || objectFit === 'fill') && !reduceVideo) continue;
+			if (mode === 'video' && !reduceVideo) continue;
+			const positionOnly = preserveBitmap && !reduceVideo;
+			if (
+				positionOnly &&
+				(style.translate !== 'none' ||
+					(left === 0 && top === 0) ||
+					// Even a zero translate changes fixed background positioning
+					// from viewport-relative to local on a transformed canvas.
+					(style.backgroundImage !== 'none' &&
+						style.backgroundAttachment
+							.split(',')
+							.some((attachment) => attachment.trim() === 'fixed')))
+			)
+				continue;
 			// A clone loses Web Animations, including paused effects. Leave the
 			// aligned canvas in place or let the DOM composer handle the crop.
 			const animatedVideo = reduceVideo && source.getAnimations().length > 0;
@@ -183,16 +370,71 @@ export const prepareFittedCanvases = (
 				style.position === 'static' &&
 				!createsStackingContext(source)
 			) {
+				let slotted = false;
 				for (
 					let node: Node | null = source;
 					node && node !== element;
 					node = node.parentNode
 				) {
+					// The light DOM cannot tell us which shadow siblings paint
+					// above a slot. Leave its bitmap in the native paint order.
+					if (positionOnly && node instanceof Element && node.assignedSlot) {
+						slotted = true;
+						break;
+					}
+
 					if (node.previousSibling || node.nextSibling)
 						throw new Error(
 							'Fitting an in-flow canvas could change paint order',
 						);
 				}
+
+				if (slotted) continue;
+				if (positionOnly)
+					preserveGeneratedOverlays(source, element, positioned);
+			}
+
+			// Chrome 158/159 may paint an unfitted canvas at the origin. Keep the
+			// original bitmap and avoid changing CSS selectors such as [style].
+			if (positionOnly) {
+				const frame: Keyframe = {translate: '0px'};
+				// Native canvas sampling uses snapped content edges. A fractional
+				// flex item otherwise leaves a partially transparent last row or column.
+				if (
+					objectFit === 'fill' &&
+					(width !== w || height !== h) &&
+					Number.isInteger(left) &&
+					Number.isInteger(top) &&
+					insetX === 0 &&
+					insetY === 0 &&
+					style.transform === 'none' &&
+					style.scale === 'none' &&
+					style.rotate === 'none' &&
+					style.offsetPath === 'none' &&
+					style.borderRadius === '0px' &&
+					style.backgroundImage === 'none' &&
+					style.boxShadow === 'none' &&
+					// Scaling the element also scales filter lengths and offsets.
+					style.filter === 'none' &&
+					style.backdropFilter === 'none' &&
+					style.clipPath === 'none' &&
+					style.maskImage === 'none' &&
+					style.outlineStyle === 'none' &&
+					Math.abs(box.width - width) < 1 / 64 &&
+					Math.abs(box.height - height) < 1 / 64
+				) {
+					// The content still fits its box. Avoid scaling the browser's
+					// already rounded overflow clip a second time.
+					frame.overflow = 'visible';
+					frame.scale = w / width + ' ' + h / height;
+					frame.transformOrigin = '0px 0px';
+				}
+
+				const animation = source.animate([frame, frame], {duration: Infinity});
+				positioned.push(animation);
+				if (style.translate !== '0px')
+					throw new Error('Cannot position a fill canvas for capture');
+				continue;
 			}
 
 			// A context can exist even if Chromium silently fails to allocate its pixels.

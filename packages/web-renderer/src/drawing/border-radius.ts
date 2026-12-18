@@ -1,6 +1,17 @@
 import {drawRoundedRectPath} from './draw-rounded';
 import {getBoxBasedOnBackgroundClip} from './get-padding-box';
 
+// Outset shadows and overflow clip margins both preserve sharp corners
+// and reduce the expansion when the original radius is smaller than the spread.
+export const getOutsetRadius = (value: number, spread: number) =>
+	Math.max(
+		0,
+		value +
+			(spread > 0 && value < spread
+				? spread * (1 + (value / spread - 1) ** 3)
+				: spread),
+	);
+
 export type BorderRadiusCorners = {
 	topLeft: {horizontal: number; vertical: number};
 	topRight: {horizontal: number; vertical: number};

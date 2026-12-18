@@ -4,6 +4,7 @@ import type {InternalState} from '../internal-state';
 import {createLayer} from '../take-screenshot';
 import {
 	calculateTransforms,
+	hasOwnFractionalScroll,
 	type TextMeasurement,
 	type TransformStyleCache,
 } from './calculate-transforms';
@@ -191,6 +192,15 @@ export const processNode = async ({
 		isolated: isolatedElements.has(element),
 	});
 
+	if (
+		textMeasurement &&
+		internalState.textAncestorY &&
+		transforms.canSnapText(null)
+	) {
+		textMeasurement.layerTop =
+			(textMeasurement.layerTop ?? 0) + internalState.textAncestorY;
+	}
+
 	const {opacity, computedStyle, totalMatrix, dimensions, precompositing} =
 		transforms;
 	if (opacity === 0 && computedStyle.display !== 'contents') {
@@ -224,8 +234,15 @@ export const processNode = async ({
 		return {type: 'continue', cleanupAfterChildren: null};
 	}
 
+	const hidden = internalState.visibility.has(element)
+		? internalState.visibility.get(element) !== 'visible'
+		: isHiddenInComposition(element, rootElement, computedStyle);
+	// Non-empty boxes need a separate content pass. Measurement spans draw
+	// their glyphs in the box pass itself, which the shadow image replaces.
 	const shadowBox =
 		computedStyle.boxShadow !== 'none' &&
+		(!element.hasChildNodes() ||
+			(drawContent !== null && !precompositing.needsPrecompositing)) &&
 		scale === 1 &&
 		totalMatrix.a === 1 &&
 		totalMatrix.d === 1 &&
@@ -238,6 +255,13 @@ export const processNode = async ({
 		!precompositing.needsBlendMode
 			? await prepareShadowBox({
 					ctx: context,
+					visibility:
+						!hidden &&
+						!splitAcrossPaint &&
+						totalMatrix.is2D &&
+						element.hasChildNodes()
+							? internalState.visibility
+							: null,
 					element,
 					style: computedStyle,
 					dimensions,
@@ -247,6 +271,11 @@ export const processNode = async ({
 					opacity: element === rootElement ? 1 : opacity,
 				})
 			: null;
+	if (shadowBox?.includesChild) {
+		shadowBox.draw();
+		return {type: 'captured-subtree'};
+	}
+
 	if (shadowBox) {
 		// The isolated image already includes group opacity.
 		precompositing.needsPrecompositing = false;
@@ -259,9 +288,6 @@ export const processNode = async ({
 		dimensions.height,
 	);
 
-	const hidden = internalState.visibility.has(element)
-		? internalState.visibility.get(element) !== 'visible'
-		: isHiddenInComposition(element, rootElement, computedStyle);
 	const plainOpacity =
 		opacity < 1 &&
 		!precompositing.needsMaskImage &&
@@ -548,12 +574,24 @@ export const processNode = async ({
 			pixelHeight: layerPixelHeight,
 		} = layer;
 
+		const inheritedY = transforms.getTextAncestorY();
+		// The layer walk stops at this element, so preserve exclusions from
+		// scrollers and transforms outside it just as for a text mask.
+		const disableTextSnap =
+			internalState.disableTextSnap || !transforms.canSnapText(scale > 1);
 		const tempContext = await createLayer({
 			transparent: true,
 			cutout: layerRect,
 			element,
 			logLevel,
-			internalState,
+			internalState:
+				inheritedY || (disableTextSnap && !internalState.disableTextSnap)
+					? {
+							...internalState,
+							disableTextSnap,
+							textAncestorY: internalState.textAncestorY + inheritedY,
+						}
+					: internalState,
 			scale: layerScale,
 			onlyBackgroundClipText: false,
 			waitForPageResponsiveness,
@@ -696,12 +734,17 @@ export const processNode = async ({
 				// Direct text needs the same group rounding as text inside a span.
 				(element.childElementCount > 0 || element.textContent?.trim()) &&
 				/Chrome\/|Chromium\//.test(userAgent) &&
-				scale === 1 &&
-				destinationRect.width === drawable.width &&
-				destinationRect.height === drawable.height &&
+				(scale === 1 ||
+					(scale > 1 &&
+						(computedStyle.backgroundClip.includes('text') ||
+							inheritedY !== 0 ||
+							element.childElementCount === 0) &&
+						totalMatrix.isIdentity)) &&
+				destinationRect.width * scale === drawable.width &&
+				destinationRect.height * scale === drawable.height &&
 				layerPixelWidth === drawable.width &&
 				layerPixelHeight === drawable.height &&
-				drawOpacityGroup(context, drawable, left, top)
+				drawOpacityGroup(context, drawable, {left, top, scale})
 			)
 				return;
 			if (
@@ -802,7 +845,7 @@ export const processNode = async ({
 		? {[Symbol.dispose]: setOpacity({ctx: context, opacity})}
 		: null;
 	const {cleanupAfterChildren} = await drawElement({
-		shadowBox,
+		shadowBox: shadowBox?.draw ?? null,
 		rect,
 		computedStyle,
 		context,
@@ -816,7 +859,19 @@ export const processNode = async ({
 		parentRect,
 		logLevel,
 		element,
-		internalState,
+		// A background text mask starts a nested transform walk at this
+		// element. Its own scroll moves the glyphs as well as ancestor scroll.
+		internalState: computedStyle.backgroundClip.includes('text')
+			? {
+					...internalState,
+					disableTextSnap:
+						internalState.disableTextSnap ||
+						hasOwnFractionalScroll(element) ||
+						!transforms.canSnapText(scale > 1),
+					textAncestorY:
+						internalState.textAncestorY + transforms.getTextAncestorY(),
+				}
+			: internalState,
 		scale,
 		hidden,
 	});
