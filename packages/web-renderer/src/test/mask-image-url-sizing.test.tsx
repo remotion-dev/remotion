@@ -568,16 +568,21 @@ test.for(['round', 'space'])(
 	},
 );
 
-test.for(['border-box', 'border-box, no-clip', 'no-translate', 'reverse'])(
-	'keeps translated SVG mask overflow %s',
-	async (mode) => {
-		const fixture = {
+test('keeps translated SVG mask overflow in either layer order', async () => {
+	const cells = [
+		'border-box',
+		'border-box, no-clip',
+		'no-translate',
+		'reverse',
+	].map((mode, index) => {
+		const id = 'overflow-tile-' + index;
+		const composition = {
 			component: () => (
 				<div style={{backgroundColor: 'white', width: 120, height: 64}}>
 					<svg width={120} height={64} style={{position: 'absolute'}}>
 						<defs>
 							<mask
-								id="overflow-tile"
+								id={id}
 								maskUnits="userSpaceOnUse"
 								x={0}
 								y={0}
@@ -599,8 +604,8 @@ test.for(['border-box', 'border-box, no-clip', 'no-translate', 'reverse'])(
 							transform: mode === 'no-translate' ? 'none' : 'translateX(-64px)',
 							maskImage:
 								mode === 'reverse'
-									? 'url("#overflow-tile"), url("' + rasterMask + '")'
-									: 'url("' + rasterMask + '"), url("#overflow-tile")',
+									? 'url("#' + id + '"), url("' + rasterMask + '")'
+									: 'url("' + rasterMask + '"), url("#' + id + '")',
 							maskSize:
 								mode === 'reverse' ? 'auto, 16px 8px' : '16px 8px, auto',
 							maskRepeat:
@@ -612,87 +617,64 @@ test.for(['border-box', 'border-box, no-clip', 'no-translate', 'reverse'])(
 					</div>
 				</div>
 			),
-			id: 'mask-overflow-tiles',
+			id,
 			width: 120,
 			height: 64,
 			durationInFrames: 1,
 			fps: 30,
 		};
-		const reference = await captureNativeReference(fixture, 0, {
-			omitBackground: false,
-		});
-		const actual = await (
-			await renderStillOnWeb({
-				composition: fixture,
-				frame: 0,
-				inputProps: {},
-				licenseKey: 'free-license',
-				allowHtmlInCanvas: false,
-			})
-		).blob({format: 'png'});
-		expect(
-			(await compareNativePixels(reference, actual)).mismatchedPixels,
-		).toBe(0);
-	},
-);
 
-test.for(['round', 'space'])('hides zero-size %s tiles', async (maskRepeat) => {
-	const url = 'url("' + rasterMask + '")';
-	const fixture = {
-		component: () => (
-			<div style={{backgroundColor: 'white'}}>
-				{[url, url + ', none, ' + url].map((maskImage) => (
-					<div key={maskImage} style={{display: 'flex'}}>
-						{[
-							'0px 0px',
-							'0px 8px',
-							'12px 0px',
-							'0% auto',
-							'calc(50% - 15px) 8px',
-							'16px 8px',
-						].map((maskSize) => (
-							<div
-								key={maskSize}
-								style={{
-									width: 30,
-									height: 30,
-									backgroundColor: 'red',
-									maskImage,
-									maskSize,
-									maskRepeat,
-								}}
-							/>
-						))}
-					</div>
-				))}
-			</div>
-		),
-		id: 'zero-mask-' + maskRepeat,
-		width: 180,
-		height: 60,
-		durationInFrames: 1,
-		fps: 30,
-	};
-	const reference = await captureNativeReference(fixture, 0, {
-		omitBackground: false,
+		return {composition, frame: 0};
 	});
-	const actual = await (
-		await renderStillOnWeb({
-			composition: fixture,
-			frame: 0,
-			inputProps: {},
-			licenseKey: 'free-license',
-			allowHtmlInCanvas: false,
-		})
-	).blob({format: 'png'});
-	expect((await compareNativePixels(reference, actual)).mismatchedPixels).toBe(
-		0,
-	);
+	await expectNativePixels({columns: 2, cases: cells});
 });
 
-test.for(['round', 'space'])(
-	'preserves %s mask edges at fractional offsets',
-	async (maskRepeat) => {
+test('hides zero-size round and space tiles', async () => {
+	const cells = ['round', 'space'].map((maskRepeat) => {
+		const url = 'url("' + rasterMask + '")';
+		const composition = {
+			component: () => (
+				<div style={{backgroundColor: 'white'}}>
+					{[url, url + ', none, ' + url].map((maskImage) => (
+						<div key={maskImage} style={{display: 'flex'}}>
+							{[
+								'0px 0px',
+								'0px 8px',
+								'12px 0px',
+								'0% auto',
+								'calc(50% - 15px) 8px',
+								'16px 8px',
+							].map((maskSize) => (
+								<div
+									key={maskSize}
+									style={{
+										width: 30,
+										height: 30,
+										backgroundColor: 'red',
+										maskImage,
+										maskSize,
+										maskRepeat,
+									}}
+								/>
+							))}
+						</div>
+					))}
+				</div>
+			),
+			id: 'zero-mask-' + maskRepeat,
+			width: 180,
+			height: 60,
+			durationInFrames: 1,
+			fps: 30,
+		};
+
+		return {composition, frame: 0};
+	});
+	await expectNativePixels({columns: 2, cases: cells});
+});
+
+test('preserves round and space mask edges at fractional offsets', async () => {
+	const cells = ['round', 'space'].map((maskRepeat) => {
 		const offsets = [
 			-1.75, -1.5, -1.25, -0.75, -0.5, -0.25, 0.25, 0.5, 0.75, 1.25, 1.5, 1.75,
 		];
@@ -701,7 +683,7 @@ test.for(['round', 'space'])(
 		tile.height = 1;
 		tile.getContext('2d')!.fillRect(0, 0, 1, 1);
 		const maskImage = 'url("' + tile.toDataURL() + '")';
-		const fixture = {
+		const composition = {
 			component: () => (
 				<div
 					style={{
@@ -732,23 +714,11 @@ test.for(['round', 'space'])(
 			durationInFrames: 1,
 			fps: 30,
 		};
-		const reference = await captureNativeReference(fixture, 0, {
-			omitBackground: false,
-		});
-		const actual = await (
-			await renderStillOnWeb({
-				composition: fixture,
-				frame: 0,
-				inputProps: {},
-				licenseKey: 'free-license',
-				allowHtmlInCanvas: false,
-			})
-		).blob({format: 'png'});
-		expect(
-			(await compareNativePixels(reference, actual)).mismatchedPixels,
-		).toBe(0);
-	},
-);
+
+		return {composition, frame: 0};
+	});
+	await expectNativePixels({columns: 2, cases: cells});
+});
 
 test('an all-none mask list leaves the element visible', async () => {
 	const fixture = {
@@ -905,12 +875,11 @@ test('resolves zero-size tiles against the mask origin', async () => {
 	);
 });
 
-test.for(['repeat-x', 'repeat-y'])(
-	'paints intrinsic %s tiles even with an empty content box',
-	async (maskRepeat) => {
+test('paints intrinsic single-axis tiles even with an empty content box', async () => {
+	const cells = ['repeat-x', 'repeat-y'].map((maskRepeat) => {
 		const horizontal = maskRepeat === 'repeat-x';
 		const composition = {
-			id: 'intrinsic-mask',
+			id: 'intrinsic-mask-' + maskRepeat,
 			width: 200,
 			height: 40,
 			fps: 30,
@@ -939,20 +908,8 @@ test.for(['repeat-x', 'repeat-y'])(
 				</div>
 			),
 		};
-		const reference = await captureNativeReference(composition, 0, {
-			omitBackground: false,
-		});
-		const actual = await (
-			await renderStillOnWeb({
-				composition,
-				frame: 0,
-				licenseKey: 'free-license',
-				inputProps: {},
-				allowHtmlInCanvas: false,
-			})
-		).blob({format: 'png'});
-		expect(
-			(await compareNativePixels(reference, actual)).mismatchedPixels,
-		).toBe(0);
-	},
-);
+
+		return {composition, frame: 0};
+	});
+	await expectNativePixels({columns: 2, cases: cells});
+});
