@@ -72,7 +72,7 @@ const Component = () => {
 							top:
 								Math.floor(i / 4) * 60 +
 								(i % 4) / 4 +
-								(frame >= 12 ? 0.125 : 0),
+								(frame >= 12 && frame < 20 ? 0.125 : 0),
 							width: 140,
 							height: 60,
 							opacity:
@@ -112,6 +112,9 @@ const Component = () => {
 								undefined,
 								undefined,
 								'translate(0px)',
+								undefined,
+								undefined,
+								'translateY(0.25px)',
 							][frame],
 							...(frame > 0 && frame !== 15 && frame !== 17
 								? {
@@ -130,7 +133,11 @@ const Component = () => {
 								: {color: 'red'}),
 						}}
 					>
-						{frame === 16 ? (
+						{frame === 20 ? (
+							<span style={{display: 'inline-block', translate: '0 0.25px'}}>
+								HELLO
+							</span>
+						) : frame === 16 ? (
 							<span
 								style={{
 									offsetPath: 'path("M 0 30 L 100 30")',
@@ -155,6 +162,6 @@ export const scaledBaseline = {
 	height: 240,
 	id: 'scaled-baseline',
 	fps: 30,
-	durationInFrames: 20,
+	durationInFrames: 21,
 	component: Component,
 } as const;

@@ -234,6 +234,7 @@ const resetTransforms = (
 	element: HTMLElement | SVGElement,
 	{scale, rotate, translate}: TransformStyle,
 	motionPath: boolean,
+	resetTranslation: boolean,
 ) => {
 	const {style} = element;
 	const properties = ['transform'];
@@ -266,10 +267,12 @@ const resetTransforms = (
 	if (translate !== 'none') {
 		style.setProperty(
 			'translate',
-			splitAtTopLevel(translate.trim(), ' ')
-				.filter(Boolean)
-				.slice(0, 2)
-				.join(' '),
+			resetTranslation
+				? '0px'
+				: splitAtTopLevel(translate.trim(), ' ')
+						.filter(Boolean)
+						.slice(0, 2)
+						.join(' '),
 			'important',
 		);
 	}
@@ -857,9 +860,28 @@ export const calculateTransforms = ({
 				translateZ === 0 &&
 				scale === 'none' &&
 				rotate === 'none';
-			if (hasApplicableTransformCssValue && !alreadyNeutral) {
+			// Chromium paints the ancestor's text mask at the original layout
+			// position. Only the visible foreground follows a descendant translate.
+			const resetTranslation = Boolean(
+				translate &&
+				translateZ === 0 &&
+				parent !== rootElement &&
+				textMeasurement?.onlyBackgroundClipText &&
+				/Chrome\/|Chromium\//.test(
+					element.ownerDocument.defaultView?.navigator.userAgent ?? '',
+				),
+			);
+			if (
+				(hasApplicableTransformCssValue && !alreadyNeutral) ||
+				resetTranslation
+			) {
 				toReset.push(
-					resetTransforms(parent, transformStyle, motionPath && !pathOverride),
+					resetTransforms(
+						parent,
+						transformStyle,
+						motionPath && !pathOverride,
+						resetTranslation,
+					),
 				);
 			}
 
@@ -874,7 +896,7 @@ export const calculateTransforms = ({
 					!(transformStyle.matrix instanceof DOMMatrixReadOnly)
 						? transformStyle.matrix
 						: null,
-				translate,
+				translate: resetTranslation ? null : translate,
 				boundingClientRect: null,
 				matrices: additionalMatrices,
 			});
