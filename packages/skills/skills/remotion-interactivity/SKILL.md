@@ -341,9 +341,9 @@ const defaults = {title: 'Hello', theme: {color: '#0b84ff'}};
 />
 ```
 
-Preserve the original defaults and input prop overrides. Keep `staticFile('...')` and `new Date('...')` calls with literal arguments intact.
-Keep runtime calculations in `calculateMetadata()` or the component. If making the defaults editable would freeze dynamic data, explain the limitation.
-Verify that the notice disappears and Studio can save an edit, then revert the test edit.
+Keep `staticFile('...')` and `new Date('...')` calls with literal arguments intact.
+Keep runtime calculations in `calculateMetadata()` or the component.  
+If making the defaults editable would freeze dynamic data, explain the limitation.
 
 ## Effects should be inline too
 
