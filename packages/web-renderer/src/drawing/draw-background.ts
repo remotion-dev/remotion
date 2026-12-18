@@ -225,12 +225,13 @@ export const drawBackground = async ({
 		if (previousQuality !== null) target.imageSmoothingQuality = 'medium';
 
 		const previous = target.fillStyle;
-		target.fillStyle = fill;
+		const area = 'pattern' in fill ? fill.clip : boundingRect;
+		target.fillStyle = 'pattern' in fill ? fill.pattern : fill;
 		target.fillRect(
-			boundingRect.left - originX,
-			boundingRect.top - originY,
-			boundingRect.width,
-			boundingRect.height,
+			area.left - originX,
+			area.top - originY,
+			area.width,
+			area.height,
 		);
 		target.fillStyle = previous;
 	};

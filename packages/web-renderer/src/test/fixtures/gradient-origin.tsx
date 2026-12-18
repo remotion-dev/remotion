@@ -1,7 +1,7 @@
 import {AbsoluteFill, useCurrentFrame} from 'remotion';
 const Component = () => {
 	const frame = useCurrentFrame();
-	if (frame === 35 || frame === 36) {
+	if (frame >= 35 && frame <= 38) {
 		const repeats = [
 			'space',
 			'space no-repeat',
@@ -30,11 +30,23 @@ const Component = () => {
 									? '60px 60px'
 									: frame === 35
 										? '50px 50px'
-										: i === 0
+										: i === 0 || frame >= 37
 											? '24px 24px'
 											: '30px 30px',
 							backgroundRepeat: repeat,
-							backgroundPosition: i === 0 ? '0% 0%' : '50% 50%',
+							backgroundPosition:
+								frame === 38
+									? [
+											'50% 50%',
+											'0 140px',
+											'-80px 0',
+											'0 -4px',
+											'-4px 0',
+											'-20px 50%',
+										][i]
+									: i === 0
+										? '0% 0%'
+										: '50% 50%',
 						}}
 					/>
 				))}
@@ -461,5 +473,5 @@ export const gradientOrigin = {
 	width: 360,
 	height: 240,
 	fps: 30,
-	durationInFrames: 37,
+	durationInFrames: 39,
 } as const;

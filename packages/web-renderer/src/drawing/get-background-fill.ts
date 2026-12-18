@@ -367,6 +367,7 @@ export const getBackgroundFill = async ({
 }): Promise<
 	| CanvasGradient
 	| CanvasPattern
+	| {pattern: CanvasPattern; clip: DOMRect}
 	| {image: ImageBitmap; rects: Iterable<DOMRect>}
 	| null
 > => {
@@ -742,22 +743,61 @@ export const getBackgroundFill = async ({
 					}
 				}
 
+				// A one-axis CanvasPattern changes interpolation at fractional gaps.
+				// Repeat in both directions and limit the fill to one tile on the
+				// non-repeating axis when its edges are device-pixel aligned.
+				const clipAxis =
+					chromium &&
+					aligned &&
+					layerRepeat.includes('space') &&
+					((repeat === 'repeat-x' &&
+						x.repeat &&
+						y.density === matrix.d &&
+						Number.isInteger(y.origin * matrix.d + matrix.f)) ||
+						(repeat === 'repeat-y' &&
+							y.repeat &&
+							x.density === matrix.a &&
+							Number.isInteger(x.origin * matrix.a + matrix.e)));
+
 				// Cropped axes already include neighboring tiles at the viewport edges.
 				const pattern = contextToDraw.createPattern(
 					canvas,
-					x.repeat
-						? y.repeat
-							? 'repeat'
-							: 'repeat-x'
-						: y.repeat
-							? 'repeat-y'
-							: 'no-repeat',
+					clipAxis
+						? 'repeat'
+						: x.repeat
+							? y.repeat
+								? 'repeat'
+								: 'repeat-x'
+							: y.repeat
+								? 'repeat-y'
+								: 'no-repeat',
 				);
 				pattern?.setTransform(
 					new DOMMatrix()
 						.translate(x.origin, y.origin)
 						.scale(1 / x.density, 1 / y.density),
 				);
+				if (clipAxis && pattern) {
+					const clip = getNarrowerRect({
+						firstRect: boundingRect,
+						secondRect: x.repeat
+							? new DOMRect(
+									boundingRect.left,
+									rect.top,
+									boundingRect.width,
+									rect.height,
+								)
+							: new DOMRect(
+									rect.left,
+									boundingRect.top,
+									rect.width,
+									boundingRect.height,
+								),
+					});
+					if (clip.width <= 0 || clip.height <= 0) return null;
+					return {pattern, clip};
+				}
+
 				return pattern;
 			}
 
