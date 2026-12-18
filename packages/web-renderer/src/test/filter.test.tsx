@@ -546,7 +546,7 @@ test('individual translates establish local SVG filter coordinates in WebKit', a
 							width={140}
 							height={140}
 						>
-							<feOffset dx={-12} dy={-14} />
+							<feOffset dx={40} dy={-14} />
 						</filter>
 					</defs>
 				</svg>

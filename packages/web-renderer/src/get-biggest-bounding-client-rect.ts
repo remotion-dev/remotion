@@ -70,6 +70,11 @@ const getTextOverflowForLineHeight = (
 	return {top: overflow, bottom: overflow};
 };
 
+const establishesFilterCoordinates = (style: CSSStyleDeclaration) =>
+	hasAnyTransformCssValue(style) ||
+	Boolean(style.translate && style.translate !== 'none') ||
+	Boolean(style.offsetPath && style.offsetPath !== 'none');
+
 const localMatrix = (style: CSSStyleDeclaration) => {
 	let local = makeDOMMatrix(
 		style.transform === 'none' ? undefined : style.transform,
@@ -245,6 +250,7 @@ export const getBiggestBoundingClientRect = (
 		includeDescendantFilters === 'stacked-gradient' ||
 		(includeDescendantFilters && cjk.test(element.textContent ?? ''));
 	const filteredSubtrees = includeDescendantFilters ? new Set<Element>() : null;
+	let rootHasTransform = false;
 	let mostLeft = Infinity;
 	let mostTop = Infinity;
 	let mostRight = -Infinity;
@@ -254,6 +260,14 @@ export const getBiggestBoundingClientRect = (
 
 	while (true) {
 		const computedStyle = getComputedStyle(treeWalker.currentNode as Element);
+		// The capture root establishes filter coordinates, but its matrix is
+		// already accounted for outside the descendant outsets.
+		if (filteredSubtrees && treeWalker.currentNode === element) {
+			rootHasTransform =
+				establishesFilterCoordinates(computedStyle) &&
+				canApplyCssTransforms({computedStyle, element});
+		}
+
 		// A hidden subtree has no layout box. Its empty client rect would
 		// extend a distant filter surface all the way to the viewport origin.
 		if (
@@ -467,16 +481,13 @@ export const getBiggestBoundingClientRect = (
 			)
 				ancestors.push(ancestor);
 			let matrix = new DOMMatrix();
-			let hasTransform = false;
+			let hasTransform = rootHasTransform;
 			for (const ancestor of ancestors.reverse()) {
 				const style = getComputedStyle(ancestor);
 				if (style.display === 'contents') continue;
 				if (canApplyCssTransforms({computedStyle: style, element: ancestor})) {
 					matrix = matrix.multiply(localMatrix(style));
-					hasTransform ||=
-						hasAnyTransformCssValue(style) ||
-						Boolean(style.translate && style.translate !== 'none') ||
-						Boolean(style.offsetPath && style.offsetPath !== 'none');
+					hasTransform ||= establishesFilterCoordinates(style);
 				}
 
 				const expansion = parseFilterOutsets(style.filter);
