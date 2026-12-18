@@ -146,6 +146,8 @@ export const isStaticValue = (
 	}
 
 	switch (node.type) {
+		case 'Identifier':
+			return options.allowSpecialValues && node.name === 'undefined';
 		case 'NumericLiteral':
 		case 'StringLiteral':
 		case 'BooleanLiteral':

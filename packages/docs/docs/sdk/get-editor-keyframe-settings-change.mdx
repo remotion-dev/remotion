@@ -43,6 +43,7 @@ export const PosterizeField = () => {
         persist(
           getEditorKeyframeSettingsChange({
             nodePathInfo,
+            effectIndex: null,
             schema,
             key: 'style.opacity',
             propStatus,
@@ -63,9 +64,13 @@ An object with the following properties:
 
 The `SequenceNodePathInfo` of the sequence, from a track or a selection item. It is passed through to the returned change.
 
+### effectIndex
+
+The position of the [effect](/docs/effects) in the `effects` array of the element if the prop is a parameter of an effect. `null` for a prop of the element. It is passed through to the returned change.
+
 ### schema
 
-The interactivity schema of the element, from [`track.sequence.controls`](/docs/sdk/create-editor-controller#sequencecontrols).
+The interactivity schema of the element, from [`track.sequence.controls`](/docs/sdk/create-editor-controller#sequencecontrols), or of the effect.
 
 ### key
 
@@ -81,7 +86,7 @@ The `EditorKeyframeSettings` to write. Take the object returned by [`getEditorKe
 
 ## Return value
 
-A `EditorKeyframeChange` whose `operation` is `{type: 'settings', clamping, posterize, output}`. Persist it with [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes) like the changes of [`getEditorKeyframeToggle()`](/docs/sdk/get-editor-keyframe-toggle#change), and pass it to [`getEditorKeyframeChangeOptimisticValue()`](/docs/sdk/get-editor-keyframe-change-optimistic-value) to show the result on the canvas right away.
+A `EditorKeyframeChange` whose `operation` is `{type: 'settings', clamping, posterize, output}`. Persist it with [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes), or with [`updateEffectKeyframes()`](/docs/codemods/update-effect-keyframes) if `effectIndex` is not `null`, like the changes of [`getEditorKeyframeToggle()`](/docs/sdk/get-editor-keyframe-toggle#change), and pass it to [`getEditorKeyframeChangeOptimisticValue()`](/docs/sdk/get-editor-keyframe-change-optimistic-value) to show the result on the canvas right away.
 
 ## Compatibility
 
@@ -92,3 +97,4 @@ A `EditorKeyframeChange` whose `operation` is `{type: 'settings', clamping, post
 - [`getEditorKeyframeSettings()`](/docs/sdk/get-editor-keyframe-settings)
 - [`getEditorKeyframeEasingChange()`](/docs/sdk/get-editor-keyframe-easing-change)
 - [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes)
+- [`updateEffectKeyframes()`](/docs/codemods/update-effect-keyframes)

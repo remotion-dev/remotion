@@ -721,16 +721,10 @@ export const installElement = async ({
 					],
 					logLevel,
 					remotionRoot,
-					description:
+					actionLabel:
 						newComposition === null
-							? {
-									undoMessage: `↩️  Added ${element.displayName}`,
-									redoMessage: `↪️  Added ${element.displayName}`,
-								}
-							: {
-									undoMessage: `↩️  Installation of ${element.displayName} into composition "${compositionId}"`,
-									redoMessage: `↪️  Installation of ${element.displayName} into composition "${compositionId}"`,
-								},
+							? `Add ${element.displayName}`
+							: `Install ${element.displayName} into composition "${compositionId}"`,
 					entryType: 'insert-composition-element',
 					suppressHmrOnFileRestore: false,
 					undoRedoNavigation,

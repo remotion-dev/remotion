@@ -74,10 +74,7 @@ export const addEffectHandler: ApiHandler<
 				logLevel,
 				remotionRoot,
 				logLine,
-				description: {
-					undoMessage: `↩️  Addition of ${effectLabel} to ${nodeLabel}`,
-					redoMessage: `↪️  Addition of ${effectLabel} to ${nodeLabel}`,
-				},
+				actionLabel: `Add ${effectLabel} to ${nodeLabel}`,
 				entryType: 'add-effect',
 				suppressHmrOnFileRestore: false,
 				nodePathRemappings: result.nodePathRemappings,

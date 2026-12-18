@@ -1,12 +1,13 @@
 import {expect, test} from 'vitest';
+import {server} from 'vitest/browser';
 import {getOutsetRadius} from '../drawing/border-radius';
 import {getPrecomposeRectForFilter} from '../drawing/handle-filter';
 import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
+import {expectNativePixels} from './expect-native-pixels';
 import {overflowClip} from './fixtures/overflow-clip';
 import {overflowHidden} from './fixtures/overflow-hidden';
 import {overflowHidden3dTransform} from './fixtures/overflow-hidden-3d-transform';
-import {captureNativeReference, compareNativePixels} from './native-reference';
 import {testImage} from './utils';
 
 test('Should render overflow: hidden correctly', async () => {
@@ -49,31 +50,42 @@ test('Should render overflow: hidden correctly with 3D transform', async () => {
 	expect(internalState.getPrecomposedTiles()).toBe(1);
 });
 
-test.for(
-	Array.from({length: overflowClip.durationInFrames}, (_, frame) => frame),
-)(
-	'clips overflow to the specified axes and box at frame %i',
+test.runIf(server.browser === 'chromium')(
+	'clips both axes, individual axes, margins and rotated boxes',
+	async () => {
+		await expectNativePixels({
+			columns: 3,
+			cases: [0, 1, 2, 3, 4, 5, 6, 7, 8].map((frame) => ({
+				composition: overflowClip,
+				frame,
+			})),
+		});
+	},
+);
+
+test.runIf(server.browser === 'chromium')(
+	'clips filtered and shadowed descendants without clipping escaped layers',
+	async () => {
+		await expectNativePixels({
+			columns: 3,
+			cases: [9, 10, 15, 16, 18, 19, 21, 23, 25].map((frame) => ({
+				composition: overflowClip,
+				frame,
+			})),
+		});
+	},
+);
+
+// A fixed element is positioned against the viewport, not a grid cell.
+test.for([12, 24])(
+	'keeps a fixed child outside the clip at frame %i',
 	async (frame, t) => {
 		if (t.task.file.projectName !== 'chromium') {
 			t.skip();
 			return;
 		}
 
-		const reference = await captureNativeReference(overflowClip, frame, {
-			omitBackground: false,
-		});
-		const actual = await (
-			await renderStillOnWeb({
-				composition: overflowClip,
-				frame,
-				licenseKey: 'free-license',
-				inputProps: {},
-				allowHtmlInCanvas: false,
-			})
-		).blob({format: 'png'});
-		expect(
-			(await compareNativePixels(reference, actual)).mismatchedPixels,
-		).toBe(0);
+		await expectNativePixels({composition: overflowClip, frame, scale: 1});
 	},
 );
 

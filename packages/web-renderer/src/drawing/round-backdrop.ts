@@ -70,7 +70,7 @@ const maskCorners = ({
 	clip,
 	foreground,
 }: {
-	paint: OffscreenCanvasRenderingContext2D;
+	paint: OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D;
 	radius: number;
 	mask: OffscreenCanvas | null;
 	clip: CornerClip;
@@ -84,7 +84,7 @@ const maskCorners = ({
 	if (!atlas) return false;
 	const offsets = [0, radius];
 	try {
-		const readCorners = (source: OffscreenCanvas) => {
+		const readCorners = (source: OffscreenCanvas | HTMLCanvasElement) => {
 			atlas.clearRect(0, 0, size, size);
 			for (const x of offsets) {
 				for (const y of offsets) {
@@ -194,7 +194,7 @@ export const drawRoundedBackdrop = async ({
 	tint,
 	paintCaption,
 }: {
-	paint: OffscreenCanvasRenderingContext2D;
+	paint: OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D;
 	context: OffscreenCanvasRenderingContext2D;
 	left: number;
 	top: number;

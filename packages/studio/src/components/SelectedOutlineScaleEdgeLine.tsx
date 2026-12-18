@@ -232,12 +232,8 @@ export const SelectedOutlineScaleEdgeLine: React.FC<{
 					movedKeyframes: null,
 					setPropStatuses: preview.setPropStatuses,
 					clientId: scaleDrag.clientId,
-					undoLabel:
+					actionLabel:
 						changes.length > 1 ? 'Scale selected sequences' : 'Scale sequence',
-					redoLabel:
-						changes.length > 1
-							? 'Scale selected sequences back'
-							: 'Scale sequence back',
 				})
 					.then((response) => {
 						if (response && !response.canUpdate) {

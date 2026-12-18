@@ -83,11 +83,7 @@ const resolveEdit = ({
 export const saveMultipleEffectPropsHandler: ApiHandler<
 	SaveMultipleEffectPropsRequest,
 	SaveMultipleEffectPropsResponse
-> = ({
-	input: {edits, clientId, undoLabel, redoLabel},
-	remotionRoot,
-	logLevel,
-}) =>
+> = ({input: {edits, clientId, actionLabel}, remotionRoot, logLevel}) =>
 	withSourceFileWriteQueue(async () => {
 		if (edits.length === 0) {
 			throw new Error('No effect prop edits to save');
@@ -160,10 +156,7 @@ export const saveMultipleEffectPropsHandler: ApiHandler<
 			})),
 			logLevel,
 			remotionRoot,
-			description: {
-				undoMessage: `↩️  ${undoLabel}`,
-				redoMessage: `↪️  ${redoLabel}`,
-			},
+			actionLabel,
 			entryType: 'effect-props',
 			suppressHmrOnFileRestore: true,
 			undoRedoNavigation: null,

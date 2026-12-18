@@ -39,15 +39,16 @@ For a `<Solid>`, the list contains `color` with `type: 'color'` and `default: 't
 
 ## Step 2: Read the current value
 
-The schema does not contain the value that is written in the source. [`getNodeProps()`](/docs/codemods/get-node-props) reads it. It requires a layer that is [linked to its source](/docs/sdk/adding-to-your-app#link-layers-to-source-code).
+The schema does not contain the value that is written in the source. [`getNodeProps()`](/docs/codemods/get-node-props) reads it, and [`getEditorPropStatuses()`](/docs/sdk/get-editor-prop-statuses) evaluates values such as `fps * 2`. The layer has to be [linked to its source](/docs/sdk/adding-to-your-app#link-layers-to-source-code).
 
 ```ts twoslash title="get-color-status.ts"
 // @moduleResolution: bundler
 import {getNodeProps, type CodemodProject} from '@remotion/codemods';
-import type {EditorLayer} from '@remotion/sdk';
+import {getEditorPropStatuses, type EditorLayer} from '@remotion/sdk';
 
 export const getColorStatus = (project: CodemodProject, track: EditorLayer) => {
-  if (!track.nodePathInfo) {
+  const {controls} = track.sequence;
+  if (!controls || !track.nodePathInfo) {
     return null;
   }
 
@@ -57,21 +58,25 @@ export const getColorStatus = (project: CodemodProject, track: EditorLayer) => {
     node: {filePath: absolutePath, nodePath},
     keys: ['color'],
   });
-  return props.color;
+  return getEditorPropStatuses({
+    props,
+    videoConfig: controls.videoConfigValues,
+    includeCallbackKeyframes: false,
+  }).color;
 };
 ```
 
 The `status` of the result decides what the field shows:
 
-| `status`    | Meaning                                                         | Field                                                  |
-| ----------- | --------------------------------------------------------------- | ------------------------------------------------------ |
-| `static`    | `codeValue` is the value in the source, or `undefined` if unset | Editable. Show the `default` if unset.                 |
-| `computed`  | The value is an expression                                      | Read-only                                              |
-| `keyframed` | The value is animated                                           | Read-only. A static value would replace the animation. |
+| `status`    | Meaning                                                     | Field                                                  |
+| ----------- | ----------------------------------------------------------- | ------------------------------------------------------ |
+| `static`    | `codeValue` is the evaluated value, or `undefined` if unset | Editable. Show the `default` if unset.                 |
+| `computed`  | The value is an expression that cannot be edited            | Read-only                                              |
+| `keyframed` | The value is animated                                       | Read-only. A static value would replace the animation. |
 
 ## Step 3: Preview and save the value
 
-While the user picks a color, preview it with [`controller.optimisticValues`](/docs/sdk/create-editor-controller#optimisticvalues). When the picker closes, write it with [`updateNodeProps()`](/docs/codemods/update-node-props).
+While the user picks a color, preview it with [`controller.optimisticValues`](/docs/sdk/create-editor-controller#optimisticvalues). When the picker closes, [`getEditorPropEdit()`](/docs/sdk/get-editor-prop-edit) returns the change for [`updateNodeProps()`](/docs/codemods/update-node-props).
 
 ```ts twoslash title="color-field.ts"
 // @moduleResolution: bundler
@@ -80,14 +85,20 @@ import type {CodemodProject} from '@remotion/codemods';
 declare const controller: EditorController;
 declare const getProject: () => CodemodProject;
 declare const commit: (project: CodemodProject) => Promise<void>;
+import type {CanUpdateSequencePropStatus} from 'remotion';
+declare const getColorStatus: (
+  project: CodemodProject,
+  track: EditorLayer,
+) => CanUpdateSequencePropStatus | null;
 // ---cut---
 import {applyCodemodChanges, updateNodeProps} from '@remotion/codemods';
-import type {EditorLayer} from '@remotion/sdk';
+import {getEditorPropEdit, type EditorLayer} from '@remotion/sdk';
 
 export const previewColor = (track: EditorLayer, value: string) => {
   if (track.nodePathInfo) {
     controller.optimisticValues.set({
       nodePathInfo: track.nodePathInfo,
+      effectIndex: null,
       key: 'color',
       value: {type: 'static', value},
     });
@@ -100,23 +111,85 @@ export const commitColor = async (track: EditorLayer, value: string) => {
   }
 
   const project = getProject();
-  const {absolutePath, nodePath} = track.nodePathInfo.sequenceSubscriptionKey;
-  const result = updateNodeProps({
-    project,
-    node: {filePath: absolutePath, nodePath},
-    updates: [{key: 'color', value, defaultValue: 'transparent'}],
-  });
+  const field = track.sequence.controls?.schema.color;
+  const propStatus = getColorStatus(project, track);
+  if (field?.type !== 'color' || propStatus?.status !== 'static') {
+    controller.optimisticValues.clear(track.nodePathInfo);
+    return;
+  }
 
-  await commit(applyCodemodChanges(project, result.changes));
+  const {update, unchanged} = getEditorPropEdit({field, key: 'color', propStatus, value});
+  if (!unchanged) {
+    const {absolutePath, nodePath} = track.nodePathInfo.sequenceSubscriptionKey;
+    const result = updateNodeProps({
+      project,
+      node: {filePath: absolutePath, nodePath},
+      updates: [update],
+    });
+    await commit(applyCodemodChanges(project, result.changes));
+  }
+
   controller.optimisticValues.clear(track.nodePathInfo);
 };
 ```
 
 `getProject()` and `commit()` are functions of your application, as in [Turning changes into code](/docs/sdk/applying-changes#example).
 
-`defaultValue` is the `default` of the field. When the new value equals it, the codemod removes the prop from the source.
+When the new value equals the `default` of the field, the codemod removes the prop from the source.
 
 If the user cancels, call `controller.optimisticValues.clear()` without saving.
+
+## Step 4: Reset to the default
+
+[`getEditorPropReset()`](/docs/sdk/get-editor-prop-reset) determines whether a reset changes something, and returns the changes. Show a reset button if [`canReset`](/docs/sdk/get-editor-prop-reset#canreset) is `true`.
+
+```ts twoslash title="reset-color.ts"
+// @moduleResolution: bundler
+import type {CodemodProject} from '@remotion/codemods';
+import type {CanUpdateSequencePropStatus} from 'remotion';
+declare const getProject: () => CodemodProject;
+declare const commit: (project: CodemodProject) => Promise<void>;
+declare const getColorStatus: (
+  project: CodemodProject,
+  track: EditorLayer,
+) => CanUpdateSequencePropStatus | null;
+// ---cut---
+import {applyCodemodChanges, updateNodeProps} from '@remotion/codemods';
+import {getEditorPropReset, type EditorLayer} from '@remotion/sdk';
+
+export const getColorReset = (track: EditorLayer) => {
+  const schema = track.sequence.controls?.schema;
+  if (!schema || schema.color?.type !== 'color') {
+    return null;
+  }
+
+  return getEditorPropReset({
+    target: 'layer',
+    schema,
+    field: schema.color,
+    key: 'color',
+    propStatus: getColorStatus(getProject(), track),
+  });
+};
+
+export const resetColor = async (track: EditorLayer) => {
+  const reset = getColorReset(track);
+  if (!track.nodePathInfo || !reset?.canReset) {
+    return;
+  }
+
+  const project = getProject();
+  const {absolutePath, nodePath} = track.nodePathInfo.sequenceSubscriptionKey;
+  const result = updateNodeProps({
+    project,
+    node: {filePath: absolutePath, nodePath},
+    updates: reset.updates,
+  });
+  await commit(applyCodemodChanges(project, result.changes));
+};
+```
+
+Resetting a prop that has keyframes removes the keyframes.
 
 ## Animated props
 
@@ -130,6 +203,8 @@ This guide edits the props of a layer. The props of the composition itself, its 
 
 - [Turning changes into code](/docs/sdk/applying-changes)
 - [`InteractivitySchema`](/docs/interactivity-schema)
+- [`getEditorPropEdit()`](/docs/sdk/get-editor-prop-edit)
+- [`getEditorPropReset()`](/docs/sdk/get-editor-prop-reset)
 - [`getNodeProps()`](/docs/codemods/get-node-props)
 - [`updateNodeProps()`](/docs/codemods/update-node-props)
 - [`layer-inspector.tsx`](https://github.com/remotion-dev/remotion/blob/main/packages/template-sdk-starter/src/features/inspector/layer-inspector.tsx) in `template-sdk-starter`, an inspector built this way

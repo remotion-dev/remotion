@@ -46,7 +46,7 @@ export const previewMove = (move: TimelineLayerMove & {canMove: true}, distance:
     delta: Math.round(distance / pixelsPerFrame),
     snapping: {pixelsPerFrame},
   });
-  for (const value of result.optimisticValues) {
+  for (const value of [...result.optimisticValues, ...result.effectOptimisticValues]) {
     controller.optimisticValues.set(value);
   }
 
@@ -54,7 +54,7 @@ export const previewMove = (move: TimelineLayerMove & {canMove: true}, distance:
 };
 
 export const clearPreview = (result: TimelineLayerMoveResult) => {
-  for (const {nodePathInfo} of result.optimisticValues) {
+  for (const {nodePathInfo} of [...result.optimisticValues, ...result.effectOptimisticValues]) {
     controller.optimisticValues.clear(nodePathInfo);
   }
 };

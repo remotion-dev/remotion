@@ -152,11 +152,14 @@ export const useDataEditorWarnings = ({
 			return null;
 		}
 
-		return NoReactInternals.serializeJSONWithSpecialTypes({
-			data: defaultProps,
-			indent: 2,
-			staticBase: window.remotion_staticBase,
-		});
+		return NoReactInternals.serializeJSONWithSpecialTypes(
+			{
+				data: defaultProps,
+				indent: 2,
+				staticBase: window.remotion_staticBase,
+			},
+			true,
+		);
 	}, [inJSONEditor, defaultProps]);
 
 	const cliProps = getInputProps();

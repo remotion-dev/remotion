@@ -45,6 +45,7 @@ export const OpacitySlider: React.FC<{
       onChange={(e) => {
         controller.optimisticValues.set({
           nodePathInfo,
+          effectIndex: null,
           key: 'style.opacity',
           value: {
             type: 'static',
@@ -64,6 +65,8 @@ export const OpacitySlider: React.FC<{
 
 `controller` is the one that is passed to `<Canvas>`. `saveOpacity()` is a function of your application that writes the source and resolves once the new code is mounted. [Editing properties](/docs/sdk/editing-properties#step-3-preview-and-save-the-value) shows how to write it.
 
+`effectIndex` is `null` for a prop of the layer. For a parameter of an [effect](/docs/effects), it is the position of the effect in the `effects` array.
+
 If the value is cleared before the new code is mounted, the canvas shows the old value for a moment. If saving fails or the user cancels, clear right away.
 
 ## If nothing shows
@@ -75,17 +78,17 @@ If the value is cleared before the new code is mounted, the canvas shows the old
 
 ## What the SDK previews by itself
 
-| Gesture                                                                                     | Sets the value | Your application clears it                                      |
-| ------------------------------------------------------------------------------------------- | -------------- | --------------------------------------------------------------- |
-| Moving or nudging an element on the `<Canvas>`                                              | Yes            | After [`onChangeCommitted`](/docs/sdk/canvas#onchangecommitted) |
-| Dragging keyframes with [`startEditorKeyframeDrag()`](/docs/sdk/start-editor-keyframe-drag) | Yes            | After the change is saved                                       |
-| Everything else, such as an inspector field or a trim handle                                | No             | Yes                                                             |
+| Gesture                                                                                         | Sets the value | Your application clears it                                      |
+| ----------------------------------------------------------------------------------------------- | -------------- | --------------------------------------------------------------- |
+| Moving or nudging an element on the `<Canvas>`                                                  | Yes            | After [`onChangeCommitted`](/docs/sdk/canvas#onchangecommitted) |
+| Dragging keyframes with [`startTimelineKeyframeDrag()`](/docs/sdk/start-timeline-keyframe-drag) | Yes            | After the change is saved                                       |
+| Everything else, such as an inspector field or a trim handle                                    | No             | Yes                                                             |
 
 If a gesture ends without a change, the SDK clears the value itself.
 
 ## What cannot be previewed
 
-Adding, deleting, duplicating, reordering and splitting layers and changing the parameters of [effects](/docs/effects/api) show only after the new code is mounted.
+Adding, deleting, duplicating, reordering and splitting layers and adding, deleting and reordering [effects](/docs/effects/api) show only after the new code is mounted.
 
 ## See also
 

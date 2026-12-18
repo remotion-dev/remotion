@@ -126,10 +126,7 @@ export const insertBasicCaptionsHandler: ApiHandler<
 				})),
 				logLevel,
 				remotionRoot,
-				description: {
-					undoMessage: '↩️  Insertion of Basic captions',
-					redoMessage: '↪️  Insertion of Basic captions',
-				},
+				actionLabel: 'Insert Basic captions',
 				entryType: 'insert-basic-captions',
 				suppressHmrOnFileRestore: false,
 				undoRedoNavigation: null,

@@ -236,16 +236,10 @@ export const batchUpdateKeyframeSettings = ({
 		})),
 		logLevel,
 		remotionRoot,
-		description:
+		actionLabel:
 			totalUpdates === 1
-				? {
-						undoMessage: '↩️  Keyframe settings reverted',
-						redoMessage: '↪️  Keyframe settings updated',
-					}
-				: {
-						undoMessage: `↩️  ${totalUpdates} keyframe settings reverted`,
-						redoMessage: `↪️  ${totalUpdates} keyframe settings updated`,
-					},
+				? 'Update keyframe settings'
+				: `Update ${totalUpdates} keyframe settings`,
 		entryType: sequenceKeyframes.length > 0 ? 'sequence-props' : 'effect-props',
 		suppressHmrOnFileRestore: true,
 		undoRedoNavigation: null,

@@ -1,6 +1,10 @@
 import type {LogLevel} from 'remotion';
 import {Internals} from 'remotion';
-import {snapTextOffset, type TextMeasurement} from '../calculate-transforms';
+import {
+	snapTextOffset,
+	scrollMovesElement,
+	type TextMeasurement,
+} from '../calculate-transforms';
 import type {DrawFn} from '../drawn-fn';
 import {setFilter} from '../filter';
 import {ellipsizePlainSingleLine, findWords} from './find-line-breaks.text';
@@ -213,16 +217,60 @@ export const drawText = ({
 			const fontHeight = fontBoundingBoxAscent + fontBoundingBoxDescent;
 
 			type Token = (typeof tokens)[number];
+			const {layerTop} = textMeasurement;
+			// A fractional scale or translated origin can put a baseline halfway between device pixels.
+			// Resolve the baseline in device space before subtracting that origin.
+			const m =
+				layerTop !== null &&
+				scale > 1 &&
+				(layerTop !== 0 || !Number.isInteger(scale))
+					? contextToDraw.getTransform()
+					: null;
+			// Chrome rasterizes a scrolled layer before applying its device-pixel
+			// displacement. Restore its unscrolled origin for baseline rounding.
+			let scrollOrigin = 0;
+			if (m && !Number.isInteger(scale)) {
+				for (
+					let node = span.parentElement;
+					node && !node.hasAttribute('data-remotion-scaffold');
+					node = node.parentElement
+				) {
+					if (!node.scrollTop || !scrollMovesElement(span, node)) continue;
+					const offset = Math.fround(
+						node.scrollTop * (node.currentCSSZoom ?? 1),
+					);
+					scrollOrigin =
+						(snapTextOffset(node.getBoundingClientRect().top) - offset) * scale;
+					break;
+				}
+			}
+			// Negative half pixels round away from zero at the layer origin.
+
+			const scrollDeviceY =
+				Math.sign(scrollOrigin) * Math.round(Math.abs(scrollOrigin));
 			const baseline = (token: {rect: DOMRect}) => {
 				const y =
 					token.rect.top +
 					fontBoundingBoxAscent +
 					(token.rect.height - fontHeight) / 2;
-				const {layerTop} = textMeasurement;
-				return (
+				const localY =
 					(layerTop === null ? y : snapTextOffset(y - layerTop) + layerTop) -
-					parentRect.y
-				);
+					parentRect.y;
+				if (m && m.d === scale && m.b === 0 && m.c === 0 && m.a === scale) {
+					const device = localY * scale + m.f;
+					// Round at canvas float precision in the original device space.
+					// Subtracting a fractional cutout can otherwise shift exact half pixels.
+					const origin = Math.round(parentRect.y * scale);
+					return (
+						(Math.round(Math.fround(device + origin - scrollOrigin)) +
+							scrollDeviceY -
+							origin -
+							m.f) /
+						scale
+					);
+				}
+
+				return localY;
 			};
 
 			// Solid and double underlines are continuous across words. Drawing the fractional

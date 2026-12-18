@@ -702,6 +702,7 @@ export const startPreview = (hub: MessageHub) => {
       case "set-optimistic-value":
         sourceVersions.optimisticValues.set({
           nodePathInfo: message.nodePathInfo,
+          effectIndex: message.effectIndex,
           key: message.key,
           value: message.value,
         });

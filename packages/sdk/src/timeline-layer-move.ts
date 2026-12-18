@@ -162,6 +162,7 @@ const getMovedKeyframesChange = (
 	delta: number,
 ): SequenceMoveKeyframeChange => ({
 	nodePathInfo,
+	effectIndex: null,
 	key: fieldKey,
 	schema,
 	operation: {
@@ -523,12 +524,14 @@ export const getTimelineLayerMove = ({
 				optimisticValues: positions.flatMap(({target, from}) => [
 					{
 						nodePathInfo: target.nodePathInfo,
+						effectIndex: null,
 						key: 'from',
 						value: {type: 'static', value: from},
 					},
 					...target.keyframes.flatMap((node) =>
 						node.sequenceKeyframes.map((keyframes) => ({
 							nodePathInfo: node.nodePathInfo,
+							effectIndex: null,
 							key: keyframes.fieldKey,
 							value: getMovedKeyframesValue(keyframes, delta),
 						})),

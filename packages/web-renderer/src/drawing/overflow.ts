@@ -25,13 +25,11 @@ const applyOverflow = ({
 	rect,
 	borderRadius,
 	computedStyle,
-	backgroundClip,
 }: {
 	ctx: OffscreenCanvasRenderingContext2D;
 	rect: DOMRect;
 	borderRadius: BorderRadiusCorners;
 	computedStyle: CSSStyleDeclaration;
-	backgroundClip: string;
 }) => {
 	if (computedStyle.overflow !== 'hidden') {
 		const clipX = computedStyle.overflowX === 'clip';
@@ -69,7 +67,7 @@ const applyOverflow = ({
 			});
 		}
 
-		const padding = getPaddingBox(rect, computedStyle);
+		const padding = getPaddingBox(rect, computedStyle, 1);
 		const x = clipX
 			? {start: padding.left, size: padding.width}
 			: extent(ctx, true);
@@ -89,7 +87,7 @@ const applyOverflow = ({
 		borderRadius,
 		forceClipEvenWhenZero: true,
 		computedStyle,
-		backgroundClip,
+		backgroundClip: 'padding-box',
 	});
 };
 

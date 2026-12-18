@@ -10,27 +10,34 @@ import {
   type EditorKeyframeEasingSegment,
   type EditorSelectionItem,
   type SequenceNodePathInfo,
+  type TimelineKeyframeProp,
 } from "@remotion/sdk";
-import { getNodeProps, type CodemodProject } from "@remotion/codemods";
+import {
+  getNodeProps,
+  type CodemodProject,
+  type NodeProps,
+} from "@remotion/codemods";
 import type {
-  CanUpdateSequencePropStatus,
   CanUpdateSequencePropStatusKeyframed,
   InteractivitySchema,
   InteractivitySchemaField,
   VideoConfigValues,
 } from "remotion";
 import { getNodeReference, type ResolvedLayer } from "../layers/layers";
-import { getLayerSchema, getVisibleFields } from "../inspector/schemas";
+import {
+  getFieldLabel,
+  getLayerSchema,
+  getVisibleFields,
+} from "../inspector/schemas";
 
-export type KeyframedProp = {
+export type KeyframedProp = TimelineKeyframeProp & {
   layer: ResolvedLayer;
-  key: string;
+  label: string;
   field: InteractivitySchemaField;
-  schema: InteractivitySchema;
   propStatus: CanUpdateSequencePropStatusKeyframed;
   keyframes: EditorKeyframe[];
   easingSegments: EditorKeyframeEasingSegment[];
-  nodePathInfo: SequenceNodePathInfo;
+  rowNodePathInfo: SequenceNodePathInfo;
 };
 
 export type KeyframeSelectionItem = Extract<
@@ -43,45 +50,44 @@ export type EasingSelectionItem = Extract<
   { type: "easing" }
 >;
 
-/**
- * The selection identity of a prop's keyframe row. The controller keeps keyframe
- * selection items under the sequence with the schema key as auxiliary path,
- * like the Remotion Studio does.
- */
-export const getKeyframedPropNodePathInfo = (
-  layer: ResolvedLayer,
-  key: string,
-): SequenceNodePathInfo => ({
-  ...layer.nodePathInfo,
-  auxiliaryKeys: ["controls", key],
-});
-
 export const getKeyframeSelectionItem = (
-  prop: Pick<KeyframedProp, "nodePathInfo">,
+  prop: Pick<KeyframedProp, "rowNodePathInfo">,
   frame: number,
 ): KeyframeSelectionItem => ({
   type: "keyframe",
-  nodePathInfo: prop.nodePathInfo,
+  nodePathInfo: prop.rowNodePathInfo,
   frame,
 });
 
 export const getEasingSelectionItem = (
-  prop: Pick<KeyframedProp, "nodePathInfo">,
+  prop: Pick<KeyframedProp, "rowNodePathInfo">,
   segment: EditorKeyframeEasingSegment,
 ): EasingSelectionItem => ({
   type: "easing",
-  nodePathInfo: prop.nodePathInfo,
+  nodePathInfo: prop.rowNodePathInfo,
   fromFrame: segment.fromFrame,
   toFrame: segment.toFrame,
   segmentIndex: segment.segmentIndex,
 });
 
-const getKeyframedPropKey = (prop: Pick<KeyframedProp, "nodePathInfo">) =>
-  getEditorSelectionItemKey({
-    type: "sequence-prop",
-    nodePathInfo: prop.nodePathInfo,
-    key: prop.nodePathInfo.auxiliaryKeys.slice(1).join("."),
-  });
+const findField = (
+  schema: InteractivitySchema,
+  key: string,
+): InteractivitySchemaField | null => {
+  if (schema[key]) {
+    return schema[key];
+  }
+
+  for (const field of Object.values(schema)) {
+    if (field.type !== "enum") continue;
+    for (const variant of Object.values(field.variants)) {
+      const nested = findField(variant, key);
+      if (nested) return nested;
+    }
+  }
+
+  return null;
+};
 
 export const getKeyframedProps = ({
   layers,
@@ -94,53 +100,92 @@ export const getKeyframedProps = ({
 }): KeyframedProp[] => {
   return layers.flatMap((layer): KeyframedProp[] => {
     const node = getNodeReference(layer.selectionItem);
-    const schema = getLayerSchema(layer);
-    if (!node || !schema) {
+    if (!node) {
       return [];
     }
 
-    const fields = getVisibleFields(schema);
-    let props: Record<string, CanUpdateSequencePropStatus>;
+    const { track, nodePathInfo } = layer;
+    const { controls, effects } = track.sequence;
+    const layerSchema = getLayerSchema(layer) ?? {};
+    let source: NodeProps;
     try {
-      props = getEditorPropStatuses({
-        props: getNodeProps({
-          project,
-          node,
-          keys: fields.map(({ key }) => key),
-        }).props,
-        videoConfig:
-          layer.track.sequence.controls?.videoConfigValues ?? videoConfig,
-        includeCallbackKeyframes: true,
+      source = getNodeProps({
+        project,
+        node,
+        keys: getVisibleFields(layerSchema).map(({ key }) => key),
       });
     } catch {
       return [];
     }
 
-    return fields.flatMap(({ key, field }): KeyframedProp[] => {
-      const propStatus = props[key];
-      if (propStatus?.status !== "keyframed") {
-        return [];
-      }
+    const groups = [
+      {
+        effectIndex: null,
+        schema: layerSchema,
+        props: source.props,
+        auxiliaryKeys: ["controls"],
+        labelPrefix: "",
+      },
+      ...source.effects.flatMap((effect) => {
+        const definition = effects[effect.effectIndex];
+        return effect.canUpdate && definition
+          ? [
+              {
+                effectIndex: effect.effectIndex,
+                schema: definition.schema,
+                props: effect.props,
+                auxiliaryKeys: ["effects", String(effect.effectIndex)],
+                labelPrefix: `${definition.label} `,
+              },
+            ]
+          : [];
+      }),
+    ];
 
-      const nodePathInfo = getKeyframedPropNodePathInfo(layer, key);
-      return [
-        {
-          layer,
-          key,
-          field,
-          schema,
-          propStatus,
-          keyframes: getEditorKeyframes({ track: layer.track, propStatus }),
-          easingSegments: getEditorKeyframeEasingSegments({
-            track: layer.track,
-            schema,
-            key,
-            propStatus,
+    return groups.flatMap(
+      ({ effectIndex, schema, props, auxiliaryKeys, labelPrefix }) =>
+        Object.entries(
+          getEditorPropStatuses({
+            props,
+            videoConfig: controls?.videoConfigValues ?? videoConfig,
+            includeCallbackKeyframes: true,
           }),
-          nodePathInfo,
-        },
-      ];
-    });
+        ).flatMap(([key, propStatus]): KeyframedProp[] => {
+          const field = findField(schema, key);
+          if (
+            propStatus.status !== "keyframed" ||
+            !field ||
+            field.type === "hidden"
+          ) {
+            return [];
+          }
+
+          return [
+            {
+              layer,
+              nodePathInfo,
+              effectIndex,
+              track,
+              schema,
+              key,
+              propStatus,
+              field,
+              label: `${labelPrefix}${getFieldLabel(key, field)}`,
+              keyframes: getEditorKeyframes({ track, propStatus }),
+              easingSegments: getEditorKeyframeEasingSegments({
+                track,
+                schema,
+                key,
+                propStatus,
+              }),
+              rowNodePathInfo: {
+                ...nodePathInfo,
+                auxiliaryKeys: [...auxiliaryKeys, key],
+              },
+            },
+          ];
+        }),
+    );
   });
 };
 
@@ -160,10 +205,14 @@ export const getSelectedEasings = (
 
 export const findKeyframedProp = (
   props: readonly KeyframedProp[],
-  item: Pick<KeyframedProp, "nodePathInfo">,
+  item: Pick<KeyframeSelectionItem, "nodePathInfo">,
 ): KeyframedProp | null => {
-  const key = getKeyframedPropKey(item);
-  return props.find((prop) => getKeyframedPropKey(prop) === key) ?? null;
+  const getRowKey = (rowNodePathInfo: SequenceNodePathInfo) =>
+    getEditorSelectionItemKey(getKeyframeSelectionItem({ rowNodePathInfo }, 0));
+  const rowKey = getRowKey(item.nodePathInfo);
+  return (
+    props.find((prop) => getRowKey(prop.rowNodePathInfo) === rowKey) ?? null
+  );
 };
 
 export const getEasingChanges = ({
@@ -180,7 +229,8 @@ export const getEasingChanges = ({
     const change =
       prop &&
       getEditorKeyframeEasingChange({
-        nodePathInfo: prop.layer.nodePathInfo,
+        nodePathInfo: prop.nodePathInfo,
+        effectIndex: prop.effectIndex,
         schema: prop.schema,
         key: prop.key,
         propStatus: prop.propStatus,

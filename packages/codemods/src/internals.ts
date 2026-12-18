@@ -3,6 +3,7 @@ import type {
 	CanUpdateDefaultPropsResponse,
 	CompositionComponentInfoRequest,
 } from '@remotion/studio-shared';
+import {NoReactInternals} from 'remotion/no-react';
 import type {CodemodProject} from './codemod-project';
 import {resolveCompositionComponentInProject} from './resolve-composition-component-location';
 
@@ -569,8 +570,20 @@ const extractStaticDefaultPropValue = (node: AstNode): ExtractedStaticValue => {
 	}
 
 	switch (node.type) {
-		case 'NumericLiteral':
+		case 'Identifier':
+			return node.name === 'undefined'
+				? {success: true, value: NoReactInternals.UNDEFINED_TOKEN}
+				: {success: false};
 		case 'StringLiteral':
+			return {
+				success: true,
+				value:
+					typeof node.value === 'string' &&
+					node.value.startsWith(NoReactInternals.UNDEFINED_TOKEN)
+						? NoReactInternals.UNDEFINED_TOKEN + node.value
+						: node.value,
+			};
+		case 'NumericLiteral':
 		case 'BooleanLiteral':
 			return {success: true, value: node.value};
 		case 'NullLiteral':

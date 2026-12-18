@@ -7,6 +7,12 @@ import type {
 	TimelineFieldOnSave,
 } from '../../helpers/timeline-layout';
 import {InputDragger} from '../NewComposition/InputDragger';
+import {
+	axisGapStyle,
+	axisRowStyle,
+	firstAxisStyle,
+	nextAxisStyle,
+} from './timeline-axis-layout';
 import {formatTimelineFieldValueForDisplay} from './timeline-field-display-utils';
 import {
 	getTimelineDisplayDecimalPlaces,
@@ -22,19 +28,6 @@ import {
 } from './transform-origin-utils';
 import {Transform3DModeContext} from './Transform3DModeContext';
 import {useTimelineFieldEdit} from './use-timeline-field-edit';
-
-const leftDraggerStyle: React.CSSProperties = {
-	paddingLeft: 0,
-};
-
-const rightDraggerStyle: React.CSSProperties = {
-	paddingRight: 0,
-};
-
-const containerStyle: React.CSSProperties = {
-	display: 'flex',
-	gap: 4,
-};
 
 export const TimelineTransformOriginField: React.FC<{
 	readonly field: SchemaFieldInfo;
@@ -365,13 +358,13 @@ export const TimelineTransformOriginField: React.FC<{
 	}
 
 	return (
-		<span style={containerStyle}>
+		<span style={axisRowStyle}>
 			<InputDragger
 				onValueChangeCancel={onValueChangeCancel}
 				type="number"
 				value={dragX ?? percent[0]}
-				buttonStyle={leftDraggerStyle}
-				style={leftDraggerStyle}
+				buttonStyle={firstAxisStyle}
+				style={firstAxisStyle}
 				status="ok"
 				small
 				onValueChange={onXChange}
@@ -386,13 +379,13 @@ export const TimelineTransformOriginField: React.FC<{
 				dragDecimalPlaces={decimalPlaces}
 				aria-label="Transform origin X"
 			/>
-			<div style={{marginLeft: -6, marginRight: -6}} />
+			<span style={axisGapStyle} />
 			<InputDragger
 				onValueChangeCancel={onValueChangeCancel}
 				type="number"
 				value={dragY ?? percent[1]}
-				buttonStyle={rightDraggerStyle}
-				style={rightDraggerStyle}
+				buttonStyle={nextAxisStyle}
+				style={nextAxisStyle}
 				status="ok"
 				small
 				onValueChange={onYChange}
@@ -409,13 +402,13 @@ export const TimelineTransformOriginField: React.FC<{
 			/>
 			{show3D ? (
 				<>
-					<div style={{marginLeft: -6, marginRight: -6}} />
+					<span style={axisGapStyle} />
 					<InputDragger
 						onValueChangeCancel={onValueChangeCancel}
 						type="number"
 						value={dragZ ?? parsedZ?.value ?? 0}
-						buttonStyle={rightDraggerStyle}
-						style={rightDraggerStyle}
+						buttonStyle={nextAxisStyle}
+						style={nextAxisStyle}
 						status="ok"
 						small
 						onValueChange={onZChange}

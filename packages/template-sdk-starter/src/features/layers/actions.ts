@@ -265,6 +265,7 @@ export const createLayerActions = (core: ActionCore) => {
       for (const [key, value] of Object.entries(values)) {
         optimisticValues.set({
           nodePathInfo: layer.nodePathInfo,
+          effectIndex: null,
           key,
           value: { type: "static", value },
         });

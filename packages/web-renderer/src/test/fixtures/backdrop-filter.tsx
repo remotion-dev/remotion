@@ -9,6 +9,26 @@ export const backdropFilterCases = [
 	{mode: 'visibility', filter: 'blur(8px)'},
 ] as const;
 
+export const colorBackdropCases = [
+	{mode: 'crossChain', filter: 'contrast(0.8) brightness(1.2) invert(0.25)'},
+	{mode: 'crossMixed', filter: 'sepia(0.5) brightness(0.6) hue-rotate(30deg)'},
+	{mode: 'crossAlpha', filter: 'brightness(0.5)'},
+	{mode: 'crossBrightness', filter: 'brightness(0.5)'},
+	{mode: 'crossContrast', filter: 'contrast(1.5)'},
+	{mode: 'crossInvert', filter: 'invert(1)'},
+	{mode: 'crossGrayscale', filter: 'grayscale(1)'},
+	{mode: 'crossHue', filter: 'hue-rotate(90deg)'},
+	{mode: 'crossSaturate', filter: 'saturate(2)'},
+	{mode: 'crossSepia', filter: 'sepia(0.8)'},
+	{mode: 'cardColor', filter: 'brightness(0.75) saturate(1.5)'},
+	{
+		mode: 'cardColorRounded',
+		filter: 'brightness(0.5)',
+		radius: 16,
+		tint: '#ffffff40',
+	},
+] as const;
+
 export const roundedBackdropCases = [
 	{mode: 'cardRounded', filter: 'blur(12px)', radius: 16, tint: '#ffffff40'},
 	{mode: 'cardDark', filter: 'blur(4px)', radius: 12, tint: '#12192b80'},
@@ -22,6 +42,7 @@ export const roundedBackdropCases = [
 ] as const;
 type BackdropCase =
 	| (typeof backdropFilterCases)[number]
+	| (typeof colorBackdropCases)[number]
 	| (typeof roundedBackdropCases)[number];
 
 const Chart = ({mode}: {readonly mode: BackdropCase['mode']}) => {
@@ -60,7 +81,7 @@ const Chart = ({mode}: {readonly mode: BackdropCase['mode']}) => {
 					top: 0,
 					bottom: 0,
 					width: 52,
-					backgroundColor: '#588ac0',
+					backgroundColor: mode === 'crossAlpha' ? '#588ac080' : '#588ac0',
 				}}
 			/>
 			<div

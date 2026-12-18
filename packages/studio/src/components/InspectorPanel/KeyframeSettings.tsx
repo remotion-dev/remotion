@@ -107,6 +107,7 @@ export const KeyframeSettings: React.FC<{
 
 			const {operation} = getEditorKeyframeSettingsChange({
 				nodePathInfo: update.nodePathInfo,
+				effectIndex: update.type === 'effect' ? update.effectIndex : null,
 				schema: update.schema,
 				key: update.fieldKey,
 				propStatus,

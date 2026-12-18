@@ -96,10 +96,9 @@ export const ObserveDefaultProps: React.FC<{
 				lastAppliedDefaultProps.current[compId] = serialized;
 				// Resolve `remotion-file:` and `remotion-date:` tokens that the
 				// server emits for staticFile() and new Date() values
-				const deserialized =
-					NoReactInternals.deserializeJSONWithSpecialTypes<
-						Record<string, unknown>
-					>(serialized);
+				const deserialized = NoReactInternals.deserializeJSONWithSpecialTypes<
+					Record<string, unknown>
+				>(serialized, true);
 				updateProps({
 					id: compId,
 					defaultProps: deserialized,

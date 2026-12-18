@@ -204,6 +204,11 @@ export const TIMELINE_TICKS_BACKGROUND = BACKGROUND;
 
 export type TimelineSelection = EditorSelectionItem;
 
+export type TimelineKeyframeSelection = Extract<
+	TimelineSelection,
+	{type: 'keyframe'}
+>;
+
 export type TimelineEasingSelection = Extract<
 	TimelineSelection,
 	{type: 'easing'}
@@ -2312,7 +2317,7 @@ export const useTimelineKeyframeSelection = (
 	frame: number,
 ) => {
 	const selectionItem = useMemo(
-		(): TimelineSelection => ({
+		(): TimelineKeyframeSelection => ({
 			type: 'keyframe',
 			nodePathInfo,
 			frame,

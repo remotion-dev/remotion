@@ -1125,8 +1125,7 @@ const TimelineSequenceItemInner: React.FC<{
 				],
 				setPropStatuses,
 				clientId: previewServerState.clientId,
-				undoLabel: newValue ? 'Hide sequence' : 'Show sequence',
-				redoLabel: newValue ? 'Hide sequence again' : 'Show sequence again',
+				actionLabel: newValue ? 'Hide sequence' : 'Show sequence',
 			});
 		},
 		[
