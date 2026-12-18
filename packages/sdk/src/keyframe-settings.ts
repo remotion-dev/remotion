@@ -66,12 +66,14 @@ export const getEditorKeyframeSettings = (
  */
 export const getEditorKeyframeSettingsChange = ({
 	nodePathInfo,
+	effectIndex,
 	schema,
 	key,
 	propStatus,
 	settings,
 }: {
 	readonly nodePathInfo: SequenceNodePathInfo;
+	readonly effectIndex: number | null;
 	readonly schema: InteractivitySchema;
 	readonly key: string;
 	readonly propStatus: CanUpdateSequencePropStatusKeyframed;
@@ -83,6 +85,7 @@ export const getEditorKeyframeSettingsChange = ({
 
 	return {
 		nodePathInfo,
+		effectIndex,
 		key,
 		schema,
 		operation: {
