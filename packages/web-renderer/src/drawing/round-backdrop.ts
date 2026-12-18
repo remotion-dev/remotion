@@ -5,7 +5,11 @@ import {
 } from './backdrop-gradients';
 import {hasHardImageEdges} from './has-hard-image-edges';
 
-export const canRoundBackdrop = (style: CSSStyleDeclaration, radius: number) =>
+export const canRoundBackdrop = (
+	style: CSSStyleDeclaration,
+	radius: number,
+	scale: number,
+) =>
 	/^\d+(?:\.\d+)?px$/.test(style.borderRadius) &&
 	Number.isInteger(radius) &&
 	radius > 0 &&
@@ -15,6 +19,7 @@ export const canRoundBackdrop = (style: CSSStyleDeclaration, radius: number) =>
 	(style.borderWidth === '0px' ||
 		(style.borderStyle === 'solid' &&
 			/^\d+px$/.test(style.borderWidth) &&
+			Number.isInteger(parseFloat(style.borderWidth) * scale) &&
 			/^rgba?\([\d., ]+\)$/.test(style.borderColor) &&
 			style.borderImageSource === 'none')) &&
 	style.boxShadow === 'none' &&
@@ -205,7 +210,7 @@ export const drawRoundedBackdrop = async ({
 	top: number;
 	radius: number;
 	tint: string;
-	border?: string;
+	border: string | null;
 	paintCaption: BackdropCaption | null;
 }) => {
 	const {width, height} = paint.canvas;

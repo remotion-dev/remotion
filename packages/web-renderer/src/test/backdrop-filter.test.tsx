@@ -10,6 +10,7 @@ import {
 	roundedBackdropCases,
 	filteredParent,
 } from './fixtures/backdrop-filter';
+import {testCompositions} from './utils';
 
 test.runIf(server.browser === 'chromium').for([
 	{
@@ -38,7 +39,9 @@ test.runIf(server.browser === 'chromium').for([
 test.runIf(server.browser === 'chromium')(
 	'paints uniform solid borders over rounded backdrop filters',
 	async () => {
-		await expectNativePixels({
+		await testCompositions({
+			testId: 'rounded-backdrop-borders',
+			scale: null,
 			columns: 4,
 			cases: Array.from(
 				{length: borderedBackdrop.durationInFrames},

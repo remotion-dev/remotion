@@ -255,7 +255,7 @@ type BackdropOptions = {
 	filter: string;
 	radius: number;
 	tint: string;
-	border?: string;
+	border: string | null;
 	paintCaption: BackdropCaption | null;
 	left: number;
 	top: number;

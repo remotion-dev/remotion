@@ -106,7 +106,7 @@ export const drawElement = async ({
 		computedStyle.opacity === '1' &&
 		computedStyle.clipPath === 'none' &&
 		(computedStyle.borderRadius === '0px' ||
-			(chromiumBackdrop && canRoundBackdrop(computedStyle, radius))) &&
+			(chromiumBackdrop && canRoundBackdrop(computedStyle, radius, scale))) &&
 		computedStyle.filter === 'none' &&
 		computedStyle.mixBlendMode === 'normal' &&
 		totalMatrix.is2D &&
@@ -148,7 +148,7 @@ export const drawElement = async ({
 			border:
 				radius > 0 && computedStyle.borderWidth !== '0px'
 					? `${parseFloat(computedStyle.borderWidth) * scale}px solid ${computedStyle.borderColor}`
-					: undefined,
+					: null,
 			context,
 			ownerDocument: element.ownerDocument,
 			filter: computedStyle.backdropFilter,
