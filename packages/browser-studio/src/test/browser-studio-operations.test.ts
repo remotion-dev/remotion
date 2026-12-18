@@ -740,8 +740,7 @@ export const Root = () => <Composition id="MyComp" component={Component} duratio
 		addedKeyframes: null,
 		movedKeyframes: null,
 		clientId: request.clientId,
-		undoLabel: 'Update from',
-		redoLabel: 'Update from again',
+		actionLabel: 'Update from',
 	});
 	expect(saveResult.canUpdate).toBe(true);
 	expect(currentProject.files[fileName]).toContain('from={15}');
@@ -804,8 +803,7 @@ export const Root = () => <Composition id="MyComp" component={Component} duratio
 		addedKeyframes: null,
 		movedKeyframes: null,
 		clientId: request.clientId,
-		undoLabel: 'Paste property',
-		redoLabel: 'Reapply property paste',
+		actionLabel: 'Paste property',
 	});
 	expect(currentProject.files[fileName]).toContain(
 		"rotate: interpolate(frame, [0, 30], ['0deg', '90deg'])",
@@ -1358,8 +1356,7 @@ export const Comp = () => {
 		],
 		movedKeyframes: null,
 		clientId: 'browser-studio',
-		undoLabel: 'Remove opacity keyframe',
-		redoLabel: 'Add opacity keyframe',
+		actionLabel: 'Add opacity keyframe',
 	});
 	expect(getProject().files[fileName]).toContain(
 		'opacity: interpolate(frame, [0, 5, 8, 20], [0, 0.25, 0.4, 1])',
@@ -2361,8 +2358,7 @@ export const Comp = () => (
 			},
 		],
 		clientId: 'browser-studio',
-		undoLabel: 'Undo effect edits',
-		redoLabel: 'Redo effect edits',
+		actionLabel: 'Update effect props',
 	});
 	expect(multipleEditResult.results[0]?.status).toMatchObject({
 		canUpdate: true,

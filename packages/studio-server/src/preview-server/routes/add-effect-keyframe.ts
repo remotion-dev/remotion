@@ -82,9 +82,6 @@ export const addEffectKeyframeHandler: ApiHandler<
 		const oldValueString = oldValueStrings[0];
 		const newValueString = newValueStrings[0];
 
-		const undoPropChange = `${key} keyframe removed at frame ${frame}`;
-		const redoPropChange = `${key} keyframe added at frame ${frame}`;
-
 		pushToUndoStack({
 			filePath: absolutePath,
 			oldContents: fileContents,
@@ -92,10 +89,7 @@ export const addEffectKeyframeHandler: ApiHandler<
 			logLevel,
 			remotionRoot,
 			logLine,
-			description: {
-				undoMessage: `↩️  ${undoPropChange}`,
-				redoMessage: `↪️  ${redoPropChange}`,
-			},
+			actionLabel: `Add ${key} keyframe at frame ${frame}`,
 			entryType: 'effect-props',
 			suppressHmrOnFileRestore: true,
 			nodePathRemappings: null,

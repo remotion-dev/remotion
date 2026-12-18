@@ -290,8 +290,7 @@ export const MultiSequenceField: React.FC<{
 							? setPropStatuses
 							: owner.setPropStatuses,
 						clientId: previewServerState.clientId,
-						undoLabel: `Update ${field.description ?? field.key} on selected sequences`,
-						redoLabel: `Update ${field.description ?? field.key} on selected sequences again`,
+						actionLabel: `Update ${field.description ?? field.key} on selected sequences`,
 					});
 				})
 					.then((response) => {

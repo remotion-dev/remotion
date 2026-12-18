@@ -212,8 +212,7 @@ export const saveSequencePropsHandler: ApiHandler<
 		movedKeyframes,
 		captionPatches = [],
 		clientId,
-		undoLabel,
-		redoLabel,
+		actionLabel,
 	},
 	remotionRoot,
 	logLevel,
@@ -594,8 +593,6 @@ export const saveSequencePropsHandler: ApiHandler<
 			});
 		}
 
-		const undoMessage = `↩️  ${undoLabel}`;
-		const redoMessage = `↪️  ${redoLabel}`;
 		const suppressHmr =
 			captionPatches.length === 0 &&
 			shouldSuppressHmrForSequencePropEdits(edits);
@@ -607,7 +604,7 @@ export const saveSequencePropsHandler: ApiHandler<
 			})),
 			logLevel,
 			remotionRoot,
-			description: {undoMessage, redoMessage},
+			actionLabel,
 			entryType: 'sequence-props',
 			suppressHmrOnFileRestore: suppressHmr,
 			undoRedoNavigation: null,

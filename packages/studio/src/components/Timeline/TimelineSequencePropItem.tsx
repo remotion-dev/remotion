@@ -276,8 +276,7 @@ const Value: React.FC<{
 						? setPropStatuses
 						: preview.setPropStatuses,
 					clientId,
-					undoLabel: `Update ${fieldLabel}`,
-					redoLabel: `Update ${fieldLabel} again`,
+					actionLabel: `Update ${fieldLabel}`,
 				});
 			})
 				.then((response) => {
@@ -525,8 +524,7 @@ const TimelineSequenceKeyframedValueUnmemoized: React.FC<
 				movedKeyframes: null,
 				setPropStatuses: preview.setPropStatuses,
 				clientId,
-				undoLabel: `Update ${field.description ?? field.key}`,
-				redoLabel: `Update ${field.description ?? field.key} again`,
+				actionLabel: `Update ${field.description ?? field.key}`,
 			})
 				.then((response) => {
 					if (response && !response.canUpdate)
@@ -800,8 +798,7 @@ export const TimelineSequencePropItem: React.FC<{
 				changes,
 				setPropStatuses: preview.setPropStatuses,
 				clientId: previewServerState.clientId,
-				undoLabel: `Reset ${fieldLabel}`,
-				redoLabel: `Reapply ${fieldLabel}`,
+				actionLabel: `Reset ${fieldLabel}`,
 			});
 		})
 			.then((response) => {

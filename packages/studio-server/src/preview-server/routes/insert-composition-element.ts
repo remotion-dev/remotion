@@ -371,10 +371,7 @@ export const insertCompositionElementHandler: ApiHandler<
 				logLevel,
 				remotionRoot,
 				logLine,
-				description: {
-					undoMessage: `↩️  Added ${elementLabel}`,
-					redoMessage: `↪️  Added ${elementLabel}`,
-				},
+				actionLabel: `Add ${elementLabel}`,
 				entryType: 'insert-composition-element',
 				suppressHmrOnFileRestore: false,
 				nodePathRemappings,

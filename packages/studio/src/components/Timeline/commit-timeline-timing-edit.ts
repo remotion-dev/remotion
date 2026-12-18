@@ -34,8 +34,7 @@ export const commitTimelineTimingEdit = async ({
 	movedKeyframes,
 	clientId,
 	operation,
-	undoLabel,
-	redoLabel,
+	actionLabel,
 }: {
 	preview: ReturnType<typeof createCanvasDragPreview>;
 	changes: SaveSequencePropChange[];
@@ -44,8 +43,7 @@ export const commitTimelineTimingEdit = async ({
 	>[0]['movedKeyframes'];
 	clientId: string;
 	operation: TimingOperation;
-	undoLabel: string;
-	redoLabel: string;
+	actionLabel: string;
 }): Promise<{success: true} | {success: false; reason: string}> => {
 	const id = nextId++;
 	const nodes = [
@@ -97,8 +95,7 @@ export const commitTimelineTimingEdit = async ({
 						},
 			setPropStatuses: preview.setPropStatuses,
 			clientId,
-			undoLabel,
-			redoLabel,
+			actionLabel,
 		});
 		if (response && !response.canUpdate) {
 			throw new Error('The layer could not be updated. Try the edit again.');

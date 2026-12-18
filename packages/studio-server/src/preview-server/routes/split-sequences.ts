@@ -112,10 +112,7 @@ export const splitSequencesHandler: ApiHandler<
 				})),
 				logLevel,
 				remotionRoot,
-				description: {
-					undoMessage: `↩️  Split of ${splitDescription}`,
-					redoMessage: `↪️  Split of ${splitDescription}`,
-				},
+				actionLabel: `Split ${splitDescription}`,
 				entryType: 'split-sequences',
 				suppressHmrOnFileRestore: false,
 				undoRedoNavigation: null,
