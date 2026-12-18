@@ -24,7 +24,7 @@ type ExtractOptions = {
 	fps: number;
 	maxCacheSize: number;
 	credentials: RequestCredentials | undefined;
-	requestInit: MediaRequestInit | undefined;
+	requestInit?: MediaRequestInit;
 	mediaCache: MediaCache;
 };
 

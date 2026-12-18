@@ -66,7 +66,7 @@ export type ExtractFrameRequest = {
 	fps: number;
 	maxCacheSize: number;
 	credentials: RequestCredentials | undefined;
-	requestInit: MediaRequestInit | undefined;
+	requestInit?: MediaRequestInit;
 };
 
 // Send to other channels a message to let them know that the
