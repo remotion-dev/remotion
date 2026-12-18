@@ -938,26 +938,26 @@ export const calculateTransforms = ({
 			!keepPaths &&
 			transforms.every((t) => getTranslation(t.matrices) !== null) &&
 			pathMeasurements.every((t) => getTranslation([t.matrix]) !== null);
-		if (
-			translatedTextPath &&
-			textMeasurement?.onlyBackgroundClipText &&
-			/Chrome\/|Chromium\//.test(
-				element.ownerDocument.defaultView?.navigator.userAgent ?? '',
-			)
-		) {
-			// Chrome clips the ancestor gradient to the original glyph positions.
-			// Only the foreground follows the descendant's motion path.
-			for (const {element: target, matrix} of pathMeasurements) {
-				if (target !== rootElement) {
-					matrix.e = 0;
-					matrix.f = 0;
-				}
-			}
-		}
 	}
 
+	// Chromium paints an ancestor's text mask at layout positions. Only
+	// the foreground follows descendant translations and motion paths.
+	// Keep the root transform and leave mixed or unresolved paths alone.
+	const layoutMask =
+		textMeasurement?.onlyBackgroundClipText &&
+		/Chrome\/|Chromium\//.test(
+			element.ownerDocument.defaultView?.navigator.userAgent ?? '',
+		) &&
+		(pathMeasurements
+			? translatedTextPath
+			: transforms.every((t) => getTranslation(t.matrices) !== null));
 	for (const transform of transforms) {
 		transform.boundingClientRect = transform.element.getBoundingClientRect();
+		if (layoutMask && transform.element !== rootElement) {
+			// Do not mutate shared matrices or reapply a percentage translation.
+			transform.matrices = [new DOMMatrix()];
+			transform.unresolved = null;
+		}
 	}
 
 	const dimensions = transforms[0].boundingClientRect!;

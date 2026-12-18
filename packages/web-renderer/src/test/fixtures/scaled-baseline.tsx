@@ -115,6 +115,8 @@ const Component = () => {
 								undefined,
 								undefined,
 								'translateY(0.25px)',
+								'translateY(0.25px)',
+								'translateY(0.25px)',
 							][frame],
 							...(frame > 0 && frame !== 15 && frame !== 17
 								? {
@@ -133,7 +135,17 @@ const Component = () => {
 								: {color: 'red'}),
 						}}
 					>
-						{frame === 20 ? (
+						{frame >= 21 ? (
+							<span
+								style={{
+									display: 'inline-block',
+									transform:
+										frame === 21 ? 'translateY(0.33px)' : 'translate(5%, -1px)',
+								}}
+							>
+								HELLO
+							</span>
+						) : frame === 20 ? (
 							<span style={{display: 'inline-block', translate: '0 0.25px'}}>
 								HELLO
 							</span>
@@ -162,6 +174,6 @@ export const scaledBaseline = {
 	height: 240,
 	id: 'scaled-baseline',
 	fps: 30,
-	durationInFrames: 21,
+	durationInFrames: 23,
 	component: Component,
 } as const;
