@@ -76,10 +76,7 @@ export const deleteCompositionHandler: ApiHandler<
 					})),
 					logLevel,
 					remotionRoot,
-					description: {
-						undoMessage: `↩️  Deletion of composition "${request.idToDelete}"`,
-						redoMessage: `↪️  Deletion of composition "${request.idToDelete}"`,
-					},
+					actionLabel: `Delete composition "${request.idToDelete}"`,
 					entryType: 'delete-composition',
 					suppressHmrOnFileRestore: false,
 					undoRedoNavigation: request.undoRedoNavigation,

@@ -28,7 +28,8 @@ export const replaceVideoSourceHandler: ApiHandler<
 					},
 				],
 			}),
-		label: 'Removed video background',
+		actionLabel: 'Remove video background',
+		logMessage: 'Removed video background',
 		entryType: 'replace-video-source',
 	}).then(
 		({nodePathMutation}) => ({success: true as const, nodePathMutation}),

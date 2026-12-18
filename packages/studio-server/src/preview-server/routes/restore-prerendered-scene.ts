@@ -32,7 +32,8 @@ export const restorePrerenderedSceneHandler: ApiHandler<
 				source: sidecar.source,
 				importStatements: sidecar.importStatements,
 			}),
-		label: 'Restored unrendered scene',
+		actionLabel: 'Restore unrendered scene',
+		logMessage: 'Restored unrendered scene',
 		entryType: 'restore-prerendered-scene',
 	}).then(
 		({nodePathMutation}) => ({success: true as const, nodePathMutation}),

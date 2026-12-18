@@ -67,10 +67,7 @@ export const updateDefaultPropsHandler: ApiHandler<
 				logLevel,
 				remotionRoot,
 				logLine,
-				description: {
-					undoMessage: `↩️  default props update for "${compositionId}"`,
-					redoMessage: `↪️  default props update for "${compositionId}"`,
-				},
+				actionLabel: `Update default props for "${compositionId}"`,
 				entryType: 'default-props',
 				suppressHmrOnFileRestore: true,
 				nodePathRemappings: null,

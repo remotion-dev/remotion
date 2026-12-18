@@ -77,10 +77,7 @@ export const renameCompositionHandler: ApiHandler<
 					})),
 					logLevel,
 					remotionRoot,
-					description: {
-						undoMessage: `↩️  Rename of composition "${request.idToRename}" to "${request.newId}"`,
-						redoMessage: `↪️  Rename of composition "${request.idToRename}" to "${request.newId}"`,
-					},
+					actionLabel: `Rename composition "${request.idToRename}" to "${request.newId}"`,
 					entryType: 'rename-composition',
 					suppressHmrOnFileRestore: false,
 					undoRedoNavigation: request.undoRedoNavigation,

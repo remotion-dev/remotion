@@ -658,8 +658,7 @@ export type SaveSequencePropsRequest = {
 		effectKeyframes: MoveEffectKeyframe[];
 	} | null;
 	clientId: string;
-	undoLabel: string;
-	redoLabel: string;
+	actionLabel: string;
 };
 
 export type SaveSequencePropsResult = {
@@ -708,8 +707,7 @@ export type SaveMultipleEffectPropsEdit =
 export type SaveMultipleEffectPropsRequest = {
 	edits: SaveMultipleEffectPropsEdit[];
 	clientId: string;
-	undoLabel: string;
-	redoLabel: string;
+	actionLabel: string;
 };
 
 export type SaveMultipleEffectPropsResult = {
