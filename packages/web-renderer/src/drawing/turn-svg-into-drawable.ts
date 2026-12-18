@@ -465,11 +465,23 @@ const tracksVisibility = ({
 
 // WebKit rounds small blur kernels out beyond three standard deviations.
 // Leave a guard band per pass so the image edge cannot cut off the blur.
-const filterMargin = (filter: string | null) => {
-	const passes = filter?.match(/(?:blur|drop-shadow)\(/g)?.length;
-	if (!filter || !passes) return null;
+const filterMargin = (filter: string | null, style: CSSStyleDeclaration) => {
+	if (!filter) return null;
+	// The outline belongs to the source image. A positive offset adds space
+	// outside the border before a blur or drop shadow expands the image.
+	const outline =
+		style.outlineStyle === 'none'
+			? 0
+			: Math.max(
+					0,
+					Math.ceil(
+						parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset),
+					),
+				);
+	const passes = filter.match(/(?:blur|drop-shadow)\(/g)?.length ?? 0;
+	if (!outline && !passes) return null;
 	const {left, right, top, bottom} = parseFilterOutsets(filter);
-	const padded = (extent: number) => Math.ceil(extent) + 4 * passes;
+	const padded = (extent: number) => outline + Math.ceil(extent) + 4 * passes;
 	return {
 		left: padded(left),
 		top: padded(top),
@@ -522,13 +534,13 @@ export const inlineGradientFilter = (
 			.some((value) => value.trim() !== 'scroll') ||
 		style.borderImageSource !== 'none' ||
 		style.boxShadow !== 'none' ||
-		style.outlineStyle !== 'none' ||
+		style.outlineStyle === 'auto' ||
 		!/^((drop-shadow|blur|brightness|contrast|grayscale|hue-rotate|invert|opacity|saturate|sepia)\((?:[^()]|\([^()]*\))+\)\s*)+$/.test(
 			style.filter,
 		)
 	)
 		return null;
-	const margin = filterMargin(style.filter);
+	const margin = filterMargin(style.filter, style);
 	if (margin) {
 		const {width, height} = svgBorderBox(style);
 		if (
@@ -868,6 +880,9 @@ export const turnSvgIntoDrawable = (
 	// can activate attribute selectors on the source SVG.
 	// The synthetic root and its foreignObject reset inherited SVG paint.
 	// Resolve it on the authored root, leaving child overrides intact.
+	const margin = inlineBackground
+		? filterMargin(inlineFilter, rootStyle)
+		: null;
 	const box = inlineBackground && inlineFilter ? svgBorderBox(rootStyle) : null;
 	const resolvedPaint = inlineBackground
 		? [
@@ -875,6 +890,10 @@ export const turnSvgIntoDrawable = (
 				...(inlineFilter
 					? [
 							'background-blend-mode',
+							'outline-style',
+							'outline-width',
+							'outline-color',
+							'outline-offset',
 							'box-sizing',
 							'padding',
 							'border-width',
@@ -1255,7 +1274,7 @@ export const turnSvgIntoDrawable = (
 	// Firefox also needs an outer root for selectors that depend on the
 	// authored SVG being a descendant of the document element.
 	const agent = svg.ownerDocument.defaultView?.navigator.userAgent ?? '';
-	const margin = inlineBackground ? filterMargin(inlineFilter) : null;
+
 	const outerWidth = box
 		? box.width + (margin ? margin.left + margin.right : 0) + 'px'
 		: width;

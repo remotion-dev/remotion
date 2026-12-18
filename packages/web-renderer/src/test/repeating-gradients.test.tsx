@@ -93,7 +93,7 @@ test.for([null, 'color:blue'])(
 	},
 );
 
-test.for([21, 22, 23, 24])(
+test.for([21, 22, 23, 24, 25])(
 	'CSS filters paint the gradient and SVG content once without canvas filters (frame %i)',
 	async (frame, t) => {
 		if ('filter' in OffscreenCanvasRenderingContext2D.prototype) {

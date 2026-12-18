@@ -6,16 +6,34 @@ const Component = ({
 	readonly opacityControl: boolean | null;
 }) => {
 	const frame = useCurrentFrame();
-	if (frame === 24) {
-		const styles = [
-			{padding: '6px 12px 15px 9px', filter: 'invert(1)'},
-			{border: '8px solid lime', filter: 'drop-shadow(-10px 6px 3px red)'},
-			{border: '6px solid orange', borderRadius: 20, filter: 'blur(2px)'},
-		];
+	if (frame === 24 || frame === 25) {
+		const styles =
+			frame === 25
+				? [
+						{
+							outline: '5px solid orange',
+							outlineOffset: 7,
+							filter: 'invert(1)',
+						},
+						{
+							outline: '4px dashed lime',
+							outlineOffset: -2,
+							filter: 'drop-shadow(-5px 8px 2px blue)',
+						},
+						{outline: '8px double red', borderRadius: 12, filter: 'blur(3px)'},
+					]
+				: [
+						{padding: '6px 12px 15px 9px', filter: 'invert(1)'},
+						{
+							border: '8px solid lime',
+							filter: 'drop-shadow(-10px 6px 3px red)',
+						},
+						{border: '6px solid orange', borderRadius: 20, filter: 'blur(2px)'},
+					];
 		return (
 			<AbsoluteFill
 				style={{
-					backgroundColor: 'white',
+					backgroundColor: frame === 25 ? '#858585' : 'white',
 					display: 'grid',
 					gridTemplateColumns: 'repeat(3,120px)',
 					placeItems: 'center',
@@ -24,7 +42,7 @@ const Component = ({
 				{styles.map((style) => (
 					<svg
 						key={style.filter}
-						width={96}
+						width={frame === 25 ? 84 : 96}
 						height={140}
 						style={{
 							...style,
@@ -438,7 +456,7 @@ export const repeatingGradients = {
 	width: 360,
 	height: 240,
 	fps: 30,
-	durationInFrames: 25,
+	durationInFrames: 26,
 } as const;
 
 export const filteredCaption = (control: boolean) => ({
