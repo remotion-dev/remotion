@@ -327,3 +327,48 @@ test.for(['img', 'picture'])(
 		).toBe(0);
 	},
 );
+
+test('keeps fractional scroll displacement in the downscaled destination', async (t) => {
+	if (t.task.file.projectName !== 'chromium') {
+		t.skip();
+		return;
+	}
+
+	const scroller = document.createElement('div');
+	const image = new Image();
+	image.src = makeImage();
+	await image.decode();
+	scroller.append(image);
+	document.body.append(scroller);
+	t.onTestFinished(() => scroller.remove());
+	// Model a compositor exposing fractional offsets on a 1x display.
+	Object.defineProperties(scroller, {
+		scrollTop: {value: 0.5},
+		scrollLeft: {value: 0.25},
+	});
+	const rect = new DOMRect(
+		16 - scroller.scrollLeft,
+		16 - scroller.scrollTop,
+		128,
+		80,
+	);
+	image.getBoundingClientRect = () => rect;
+	const actual = new OffscreenCanvas(160, 112).getContext('2d');
+	const expected = new OffscreenCanvas(160, 112).getContext('2d');
+	if (!actual || !expected) throw new Error('Missing 2D context');
+	using state = makeInternalState();
+	await drawDomElement(
+		image,
+		state,
+	)({...getDrawArgs(image, actual), dimensions: rect});
+	expected.imageSmoothingQuality = 'medium';
+	expected.drawImage(image, rect.x, rect.y, rect.width, rect.height);
+	expect(
+		(
+			await compareNativePixels(
+				await expected.canvas.convertToBlob(),
+				await actual.canvas.convertToBlob(),
+			)
+		).mismatchedPixels,
+	).toBe(0);
+});

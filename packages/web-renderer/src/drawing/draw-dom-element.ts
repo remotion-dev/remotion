@@ -407,7 +407,10 @@ const drawReplacedElement = async ({
 		dimensions.width < intrinsicSize.width &&
 		dimensions.height < intrinsicSize.height &&
 		preservesPixelGrid(contextToDraw.getTransform()) &&
-		!hasTranslatedBounds(drawable, {allowIdentityTransform: true});
+		!hasTranslatedBounds(drawable, {
+			allowIdentityTransform: true,
+			checkScroll: true,
+		});
 	const result = calculateObjectFit({
 		quantizePosition: snapImage,
 		objectFit,
