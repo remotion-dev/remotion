@@ -135,6 +135,7 @@ export type {
 	EffectAddition,
 	EffectAdditionReason,
 	TimelineEffectDeletion,
+	TimelineEffectDeletionOptions,
 	TimelineEffectDeletionReason,
 } from './effects';
 export type {EffectCatalogItem} from '@remotion/studio-shared';

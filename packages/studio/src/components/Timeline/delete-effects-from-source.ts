@@ -1,6 +1,7 @@
 import {
 	getTimelineEffectDeletion,
 	type EditorSelectionItem,
+	type TimelineEffectDeletionOptions,
 	type TimelineEffectDeletionReason,
 } from '@remotion/sdk';
 import {useCallback} from 'react';
@@ -20,7 +21,7 @@ const deletionReasonTexts: Record<TimelineEffectDeletionReason, string> = {
 
 export const deleteEffectsFromSource = async (
 	selectedItems: readonly EditorSelectionItem[],
-	getEffects: Parameters<typeof getTimelineEffectDeletion>[0]['getEffects'],
+	getEffects: TimelineEffectDeletionOptions['getEffects'],
 	currentSelection: ReturnType<
 		typeof useCurrentTimelineSelectionStateAsRef
 	> | null,
@@ -56,7 +57,7 @@ export const useDeleteEffects = () => {
 	return useCallback(
 		(
 			selectedItems: readonly EditorSelectionItem[],
-			getEffects: Parameters<typeof getTimelineEffectDeletion>[0]['getEffects'],
+			getEffects: TimelineEffectDeletionOptions['getEffects'],
 		) => deleteEffectsFromSource(selectedItems, getEffects, currentSelection),
 		[currentSelection],
 	);

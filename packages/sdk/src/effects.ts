@@ -78,14 +78,7 @@ export type TimelineEffectDeletion =
 			readonly reason: TimelineEffectDeletionReason;
 	  };
 
-/**
- * The effects that the Delete key deletes. Selected effects that cannot be
- * deleted are left out, the others are still deleted.
- */
-export const getTimelineEffectDeletion = ({
-	selectedItems,
-	getEffects,
-}: {
+export type TimelineEffectDeletionOptions = {
 	readonly selectedItems: readonly EditorSelectionItem[];
 	/**
 	 * The effects of a layer as the application shows them. `null` if the
@@ -94,7 +87,16 @@ export const getTimelineEffectDeletion = ({
 	readonly getEffects: (
 		sequenceSubscriptionKey: SequencePropsSubscriptionKey,
 	) => readonly {readonly canDelete: boolean}[] | null;
-}): TimelineEffectDeletion => {
+};
+
+/**
+ * The effects that the Delete key deletes. Selected effects that cannot be
+ * deleted are left out, the others are still deleted.
+ */
+export const getTimelineEffectDeletion = ({
+	selectedItems,
+	getEffects,
+}: TimelineEffectDeletionOptions): TimelineEffectDeletion => {
 	const grouped = new Map<
 		string,
 		{
