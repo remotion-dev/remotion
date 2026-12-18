@@ -3,7 +3,11 @@ import React from 'react';
 import {Composition, Folder} from 'remotion';
 import {accumulatedTransforms} from './fixtures/accumulated-transforms';
 import {ancestorSelector} from './fixtures/ancestor-selector';
-import {backdropFilter, colorBackdropCases} from './fixtures/backdrop-filter';
+import {
+	backdropFilter,
+	borderedBackdrop,
+	colorBackdropCases,
+} from './fixtures/backdrop-filter';
 import {backfaceVisibilityMask} from './fixtures/backface-visibility-mask';
 import {backgroundBlendMode} from './fixtures/background-blend-mode';
 import {backgroundColor} from './fixtures/background-color';
@@ -40,7 +44,11 @@ import {borderRadiusPercentage} from './fixtures/border-radius-percentage';
 import {borderRadiusPill} from './fixtures/border-radius-pill';
 import {borderRadiusSimple} from './fixtures/border-radius-simple';
 import {boxShadow} from './fixtures/box-shadow';
-import {clipPathShapes, clipPathReferences} from './fixtures/clip-path';
+import {
+	mixedClipShapes,
+	clipPathShapes,
+	clipPathReferences,
+} from './fixtures/clip-path';
 import {clipPathCircle} from './fixtures/clip-path-circle';
 import {
 	clipPathDescendantFilter,
@@ -164,7 +172,12 @@ import {
 	maskImageUrlMathSizeLiteral,
 } from './fixtures/mask-image-url-math-size';
 import {maskImageUrlPosition} from './fixtures/mask-image-url-position';
-import {maskImageUrlSizing} from './fixtures/mask-image-url-sizing';
+import {
+	maskImageUrlSizing,
+	rasterMaskTiles,
+	unclippedRasterMask,
+	mixedLuminanceMask,
+} from './fixtures/mask-image-url-sizing';
 import {mediaSourceLifetime} from './fixtures/media-source-lifetime';
 import {
 	mixBlendModeAllModes,
@@ -564,6 +577,7 @@ export const Root: React.FC = () => {
 			</Folder>
 			<Composition {...threeDTransformOpacity} />
 			<Folder name="BackdropColor">
+				<Composition {...borderedBackdrop} />
 				{colorBackdropCases.map((scene) => (
 					<Composition
 						key={scene.mode}
@@ -611,6 +625,9 @@ export const Root: React.FC = () => {
 				<Composition {...mixBlendModeGroups} />
 				<Composition {...maskImageUrl} />
 				<Composition {...maskImageUrlSizing} />
+				<Composition {...rasterMaskTiles} />
+				<Composition {...unclippedRasterMask} />
+				<Composition {...mixedLuminanceMask} />
 				<Composition {...maskImageUrlMathSize} />
 				<Composition {...maskImageUrlMathSizeLiteral} />
 				<Composition {...maskMathExtendedOpaque} />
@@ -764,6 +781,7 @@ export const Root: React.FC = () => {
 			<Folder name="clip-path">
 				<Composition {...clipPathShapes} />
 				<Composition {...clipPathReferences} />
+				<Composition {...mixedClipShapes} />
 				<Composition {...clipPathPolygon} />
 				<Composition {...clipPathPolygonFillRules} />
 				<Composition {...clipPathPath} />

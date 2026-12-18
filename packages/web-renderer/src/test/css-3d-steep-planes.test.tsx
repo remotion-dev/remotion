@@ -73,6 +73,10 @@ const makeCarouselRing = (id: string, turnDegrees: number) => ({
 	),
 });
 
+// A lone ceiling touches at most the outermost pixel. Keep the projection
+// and the tested viewport edge in place, with a margin for stray paint.
+const stripSize = 32;
+
 const makeTunnel = (
 	id: string,
 	[width, height]: [number, number],
@@ -83,12 +87,22 @@ const makeTunnel = (
 	}: {depth: number; ceilingEdge: 'top' | 'bottom' | 'left' | 'right' | null},
 ) => ({
 	id,
-	width,
-	height,
+	width: ceilingEdge === 'left' || ceilingEdge === 'right' ? stripSize : width,
+	height:
+		ceilingEdge === 'top' || ceilingEdge === 'bottom' ? stripSize : height,
 	fps: 30,
 	durationInFrames: 1,
 	component: () => (
-		<AbsoluteFill style={{backgroundColor: '#101820', perspective}}>
+		<AbsoluteFill
+			style={{
+				backgroundColor: '#101820',
+				perspective,
+				width,
+				height,
+				left: ceilingEdge === 'right' ? stripSize - width : 0,
+				top: ceilingEdge === 'bottom' ? stripSize - height : 0,
+			}}
+		>
 			<div
 				style={{
 					position: 'absolute',

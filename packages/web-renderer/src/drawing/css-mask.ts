@@ -1,11 +1,18 @@
 import type {InternalState} from '../internal-state';
-import {applyMaskComposite, type MaskImageInfo} from './mask-image';
+import {getBackgroundImageRect} from './background-image-rect';
+import {getBoxBasedOnBackgroundClip} from './get-padding-box';
+import {
+	applyMaskComposite,
+	type MaskImageInfo,
+	isBoxClippedTiledMask,
+} from './mask-image';
 import {createNativeMaskSvg} from './native-mask-svg';
-import {getRasterImageDataUrl} from './raster-image-loader';
+import {getEmbeddedRasterImage} from './raster-image-loader';
 import {appendMaskResources} from './svg-mask-resources';
 import {turnSvgIntoDrawable} from './turn-svg-into-drawable';
 
 export const createCssMask = async ({
+	fill,
 	maskImageInfo,
 	maskRect,
 	precomposeRect,
@@ -14,6 +21,7 @@ export const createCssMask = async ({
 	scale,
 	internalState,
 }: {
+	fill: string | null;
 	maskImageInfo: Extract<MaskImageInfo, {type: 'layers'}>;
 	maskRect: DOMRect;
 	precomposeRect: DOMRect;
@@ -23,8 +31,9 @@ export const createCssMask = async ({
 	internalState: InternalState;
 }) => {
 	const resources = new Set<SVGElement>();
+	const intrinsicSizes: ImageBitmap[] = [];
 	const images = await Promise.all(
-		maskImageInfo.layers.map(async (layer) => {
+		maskImageInfo.layers.map(async (layer, index) => {
 			if (layer === null) return 'none';
 			if (layer.type === 'gradient') return layer.value;
 			if (layer.type === 'svg-mask') {
@@ -33,16 +42,30 @@ export const createCssMask = async ({
 				return `url("#${encodeURIComponent(layer.resource.id)}")`;
 			}
 
-			const src = await getRasterImageDataUrl({
+			const {src, image} = await getEmbeddedRasterImage({
 				src: layer.src,
 				sourceProperty: 'mask-image',
 				state: internalState.rasterImageLoaderState,
 			});
+			intrinsicSizes[index] = image;
 			return `url("${src}")`;
 		}),
 	);
+	const firstLayer = maskImageInfo.layers[0];
+	// Firefox clips a single URL to its origin inside a foreignObject.
+	// A transparent bottom layer switches to CSS layer compositing while
+	// preserving the sole mask's alpha, including outside its origin.
+	const expand =
+		images.length === 1 &&
+		firstLayer?.type === 'url' &&
+		firstLayer.usesCustomBox &&
+		/Firefox\//.test(navigator.userAgent);
+	if (expand) images.push('linear-gradient(transparent,transparent)');
 	const {svg, target, white} = createNativeMaskSvg({
 		ownerDocument: document,
+		// A box-clipped raster tile cannot paint into the capture padding.
+		// Extra paint changes software Chromium's sampling of fractional tiles.
+		paintCapturePadding: !isBoxClippedTiledMask(maskImageInfo),
 		maskRect,
 		precomposeRect,
 		referenceRect: maskRect,
@@ -66,6 +89,41 @@ export const createCssMask = async ({
 		borderColor: 'white',
 		maskImage: images.join(', '),
 	});
-	applyMaskComposite(target, maskImageInfo.composite);
+	// Chromium skips a zero-sized raster tile inside a foreignObject,
+	// leaving the target unmasked if every raster layer is empty.
+	const empty = maskImageInfo.layers.every((layer, index) => {
+		if (layer === null) return true;
+		if (layer.type !== 'url') return false;
+		// Even a zero-width origin can repeat an intrinsically sized tile
+		// across a wider clip. Resolve auto and aspect ratios before testing.
+		const tile = getBackgroundImageRect({
+			backgroundPosition: '0px 0px',
+			backgroundSize: layer.maskSize,
+			backgroundRepeat: layer.maskRepeat,
+			positioningArea: getBoxBasedOnBackgroundClip(
+				maskRect,
+				target.style,
+				layer.maskOrigin,
+				1,
+			),
+			intrinsicSize: intrinsicSizes[index],
+		});
+		return tile.width === 0 || tile.height === 0;
+	});
+	if (empty && maskImageInfo.layers.some((layer) => layer?.type === 'url'))
+		target.style.display = 'none';
+
+	if (fill !== null) {
+		const left = (maskRect.left - precomposeRect.left) * scale;
+		const top = (maskRect.top - precomposeRect.top) * scale;
+		// Keep the subpixel part in the transform so layout cannot snap it.
+		target.replaceChildren();
+		target.style.backgroundColor = fill;
+		target.style.left = Math.floor(left) / scale + 'px';
+		target.style.top = Math.floor(top) / scale + 'px';
+		target.style.transform = `translate(${(left - Math.floor(left)) / scale}px, ${(top - Math.floor(top)) / scale}px)`;
+	}
+
+	applyMaskComposite(target, expand ? 'add' : maskImageInfo.composite);
 	return turnSvgIntoDrawable(svg, resources, null);
 };
