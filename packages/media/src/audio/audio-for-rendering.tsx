@@ -130,6 +130,7 @@ export const AudioForRendering: React.FC<AudioProps> = ({
 			logLevel,
 			includeAudio: shouldUseAudio,
 			includeVideo: false,
+			allowVideoFrame: false,
 			isClientSideRendering: environment.isClientSideRendering,
 			loop: loop ?? false,
 			audioStreamIndex: audioStreamIndex ?? null,

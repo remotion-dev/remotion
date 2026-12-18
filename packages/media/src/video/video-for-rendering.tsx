@@ -266,6 +266,8 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 			logLevel,
 			includeAudio: shouldUseAudio,
 			includeVideo: videoEnabled,
+			allowVideoFrame:
+				!onVideoFrame && !onCanvasUpdated && effects.length === 0,
 			isClientSideRendering: environment.isClientSideRendering,
 			loop,
 			audioStreamIndex,
@@ -391,17 +393,24 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 					return;
 				}
 
-				const {frame: imageBitmap} = result;
+				const {frame: renderFrame} = result;
 
-				if (imageBitmap) {
+				if (renderFrame) {
 					try {
-						onVideoFrame?.(imageBitmap);
+						onVideoFrame?.(renderFrame);
 						const context = canvasRef.current?.getContext('2d', {
 							alpha: true,
 						});
 						// Could be in headless mode
 						if (context) {
-							const {width, height} = imageBitmap;
+							const width =
+								'displayWidth' in renderFrame
+									? renderFrame.displayWidth
+									: renderFrame.width;
+							const height =
+								'displayHeight' in renderFrame
+									? renderFrame.displayHeight
+									: renderFrame.height;
 							const limit = Math.min(1, maxWidth / width, maxHeight / height);
 							// Native capture fits a capped frame with a temporary canvas.
 							// Replacing an animated canvas loses its animation, including
@@ -412,6 +421,7 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 									: limit;
 							context.canvas.width = Math.max(1, Math.round(width * scale));
 							context.canvas.height = Math.max(1, Math.round(height * scale));
+							context.canvas.style.aspectRatio = `${width} / ${height}`;
 							if (
 								context.canvas.width !== width ||
 								context.canvas.height !== height
@@ -420,30 +430,26 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 									width,
 									height,
 								});
+								context.drawImage(
+									renderFrame,
+									0,
+									0,
+									context.canvas.width,
+									context.canvas.height,
+								);
 							} else {
 								Internals.videoCanvasFrameSizes.delete(context.canvas);
+								context.drawImage(renderFrame, 0, 0);
 							}
-
-							context.canvas.style.aspectRatio = `${width} / ${height}`;
-							context.drawImage(
-								imageBitmap,
-								0,
-								0,
-								context.canvas.width,
-								context.canvas.height,
-							);
 
 							if (effects.length > 0) {
 								const completed = await Internals.runEffectChain({
-									state: effectChainState.get(
-										imageBitmap.width,
-										imageBitmap.height,
-									)!,
+									state: effectChainState.get(width, height)!,
 									source: context.canvas,
 									effects,
 									output: context.canvas,
-									width: imageBitmap.width,
-									height: imageBitmap.height,
+									width,
+									height,
 								});
 
 								if (!completed || cancelled || mediaCache.isDisposed()) {
@@ -452,7 +458,7 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 							}
 						}
 					} finally {
-						imageBitmap.close();
+						renderFrame.close();
 					}
 				} else if (videoEnabled) {
 					// A video that only starts at time 0.033sec
