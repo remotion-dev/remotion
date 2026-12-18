@@ -57,6 +57,8 @@ const Component: React.FC<{
 						width: 20,
 						height: 20,
 						padding: 10,
+						border: frame >= 5 ? '4px solid rebeccapurple' : undefined,
+						...(frame === 6 ? {borderWidth: '2px 4px 6px 8px'} : {}),
 						backgroundClip: frame === 3 ? 'content-box' : 'border-box',
 						...(frame === 4
 							? {
@@ -147,7 +149,7 @@ export const objectPositionPadded = {
 	...objectPosition,
 	component: () => <Component positionCases={cases} padded />,
 	id: 'object-position-padded',
-	durationInFrames: 5,
+	durationInFrames: 7,
 };
 
 const mathCases = [

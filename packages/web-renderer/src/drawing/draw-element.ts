@@ -276,6 +276,7 @@ export const drawElement = async ({
 		finishBorderRadius();
 
 		drawBorder({
+			element,
 			ctx: context,
 			rect,
 			borderRadius,

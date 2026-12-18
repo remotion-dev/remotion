@@ -392,6 +392,7 @@ const drawUniformBorder = ({
 };
 
 export const drawBorder = ({
+	element,
 	ctx,
 	rect,
 	borderRadius,
@@ -400,6 +401,7 @@ export const drawBorder = ({
 	ctx: OffscreenCanvasRenderingContext2D;
 	rect: DOMRect;
 	borderRadius: BorderRadiusCorners;
+	element: HTMLElement | SVGElement;
 	computedStyle: CSSStyleDeclaration;
 }) => {
 	const borders = getBorderSideProperties(computedStyle);
@@ -413,6 +415,16 @@ export const drawBorder = ({
 
 	if (!hasBorder) {
 		return;
+	}
+
+	// Computed widths are in CSS pixels, while the measured border box
+	// already includes zoom from this element and its ancestors.
+	const zoom = element.currentCSSZoom ?? 1;
+	if (zoom !== 1) {
+		borders.top.width *= zoom;
+		borders.right.width *= zoom;
+		borders.bottom.width *= zoom;
+		borders.left.width *= zoom;
 	}
 
 	// Save original canvas state
