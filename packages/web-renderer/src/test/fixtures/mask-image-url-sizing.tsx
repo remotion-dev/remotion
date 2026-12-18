@@ -61,6 +61,8 @@ const repeats = [
 	'round space',
 	'repeat round',
 	'space repeat',
+	'repeat-x',
+	'repeat-y',
 ];
 const unevenSizes = ['auto', '20px 20px', '30% auto', 'auto 12px'];
 const alignedSizes = ['auto', '16px 8px', '50% 16px', 'auto 16px'];
@@ -105,7 +107,7 @@ const RasterMaskTiles: React.FC = () => {
 export const rasterMaskTiles = {
 	id: 'raster-mask-tiles',
 	width: 400,
-	height: 320,
+	height: repeats.length * 40,
 	durationInFrames: 4,
 	fps: 30,
 	component: RasterMaskTiles,

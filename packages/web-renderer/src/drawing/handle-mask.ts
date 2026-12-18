@@ -6,6 +6,7 @@ import {
 	isBoxClippedTiledMask,
 	type MaskImageInfo,
 	needsCssTiling,
+	isSingleAxisRepeat,
 } from './mask-image';
 import {isWebKit} from './opacity';
 import {getRasterImage} from './raster-image-loader';
@@ -69,12 +70,14 @@ export const handleMask = async ({
 	internalState: InternalState;
 }) => {
 	if (maskImageInfo.type === 'layers') {
+		// Keep the hard cutoff on the non-repeating axis of a single-axis mask.
 		// Paint fractional solid edges and their mask together. Otherwise the
 		// mask snaps to whole pixels over an already antialiased fill.
 		const fill =
 			solidFill !== null &&
 			isBoxClippedTiledMask(maskImageInfo) &&
-			(!Number.isInteger((maskRect.left - precomposeRect.left) * scale) ||
+			(isSingleAxisRepeat(maskImageInfo.style.maskRepeat) ||
+				!Number.isInteger((maskRect.left - precomposeRect.left) * scale) ||
 				!Number.isInteger((maskRect.top - precomposeRect.top) * scale))
 				? solidFill
 				: null;

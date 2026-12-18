@@ -77,16 +77,17 @@ export const createCssMask = async ({
 		maskImage: images.join(', '),
 	});
 	// Chromium skips a zero-sized raster tile inside a foreignObject,
-	// leaving the white target unmasked. A single empty tile hides it all.
-	const [single] = maskImageInfo.layers;
-	if (maskImageInfo.layers.length === 1 && single?.type === 'url') {
-		const [x, y] = splitAtTopLevel(single.maskSize, ' ');
-		if (
+	// leaving the target unmasked if every raster layer is empty.
+	const empty = maskImageInfo.layers.every((layer) => {
+		if (layer === null) return true;
+		if (layer.type !== 'url') return false;
+		const [x, y] = splitAtTopLevel(layer.maskSize, ' ');
+		return (
 			resolveSize({value: x, containerSize: maskRect.width}) === 0 ||
 			resolveSize({value: y, containerSize: maskRect.height}) === 0
-		)
-			target.style.display = 'none';
-	}
+		);
+	});
+	if (empty) target.style.display = 'none';
 
 	if (fill !== null) {
 		const left = (maskRect.left - precomposeRect.left) * scale;

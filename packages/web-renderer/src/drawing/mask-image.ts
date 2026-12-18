@@ -145,7 +145,13 @@ const getMaskMode = (computedStyle: CSSStyleDeclaration, layer: number) =>
 		getMaskProperty({standard: computedStyle.maskMode, prefixed: '', layer}),
 	);
 
-export const needsCssTiling = (repeat: string) => /round|space/.test(repeat);
+export const isSingleAxisRepeat = (repeat: string) =>
+	['repeat-x', 'repeat-y', 'repeat no-repeat', 'no-repeat repeat'].includes(
+		repeat,
+	);
+
+export const needsCssTiling = (repeat: string) =>
+	/round|space/.test(repeat) || isSingleAxisRepeat(repeat);
 
 export const isBoxClippedTiledMask = (
 	info: Extract<MaskImageInfo, {type: 'layers'}>,
@@ -352,6 +358,7 @@ export const parseMaskImage = (
 		);
 	}
 
+	// CanvasPattern softens the clipped edge of single-axis repeats.
 	// Let CSS size round tiles and distribute space between tiles, including
 	// the mask-position fallback when fewer than two tiles fit.
 	if (

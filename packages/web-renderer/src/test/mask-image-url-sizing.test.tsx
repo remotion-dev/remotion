@@ -539,7 +539,7 @@ for (const layered of [false, true]) {
 }
 
 test.for([0, 1, 2, 3])(
-	'matches native round and space URL masks at frame %i',
+	'matches native single-axis, round and space URL masks at frame %i',
 	async (frame) => {
 		const reference = await captureNativeReference(rasterMaskTiles, frame, {
 			omitBackground: false,
@@ -670,34 +670,39 @@ test.for(['border-box', 'border-box, no-clip', 'no-translate', 'reverse'])(
 );
 
 test.for(['round', 'space'])('hides zero-size %s tiles', async (maskRepeat) => {
+	const url = 'url("' + rasterMask + '")';
 	const fixture = {
 		component: () => (
-			<div style={{display: 'flex', backgroundColor: 'white'}}>
-				{[
-					'0px 0px',
-					'0px 8px',
-					'12px 0px',
-					'0% auto',
-					'calc(50% - 15px) 8px',
-					'16px 8px',
-				].map((maskSize) => (
-					<div
-						key={maskSize}
-						style={{
-							width: 30,
-							height: 30,
-							backgroundColor: 'red',
-							maskImage: 'url("' + rasterMask + '")',
-							maskSize,
-							maskRepeat,
-						}}
-					/>
+			<div style={{backgroundColor: 'white'}}>
+				{[url, url + ', none, ' + url].map((maskImage) => (
+					<div key={maskImage} style={{display: 'flex'}}>
+						{[
+							'0px 0px',
+							'0px 8px',
+							'12px 0px',
+							'0% auto',
+							'calc(50% - 15px) 8px',
+							'16px 8px',
+						].map((maskSize) => (
+							<div
+								key={maskSize}
+								style={{
+									width: 30,
+									height: 30,
+									backgroundColor: 'red',
+									maskImage,
+									maskSize,
+									maskRepeat,
+								}}
+							/>
+						))}
+					</div>
 				))}
 			</div>
 		),
 		id: 'zero-mask-' + maskRepeat,
 		width: 180,
-		height: 30,
+		height: 60,
 		durationInFrames: 1,
 		fps: 30,
 	};
