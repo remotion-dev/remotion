@@ -529,6 +529,48 @@ export const hasOwnFractionalScroll = (node: Element) => {
 	);
 };
 
+// A sticky box only cancels scrolling at its nearest scrollport, and
+// only after reaching a vertical inset. Keep normal flow before that.
+const pinnedVertically = (
+	node: HTMLElement,
+	scroller: Element,
+	style: CSSStyleDeclaration,
+) => {
+	if (style.top === 'auto' && style.bottom === 'auto') return false;
+	for (
+		let parent = node.parentElement;
+		parent && parent !== scroller;
+		parent = parent.parentElement
+	) {
+		const {overflowY, display} = getComputedStyle(parent);
+		if (
+			display !== 'contents' &&
+			overflowY !== 'visible' &&
+			overflowY !== 'clip'
+		)
+			return false;
+	}
+
+	const zoom = scroller.currentCSSZoom ?? 1;
+	const start =
+		scroller.getBoundingClientRect().top + scroller.clientTop * zoom;
+	const height = scroller.clientHeight * zoom;
+	const bounds = node.getBoundingClientRect();
+	const atInset = (value: string, distance: number) => {
+		if (value === 'auto') return false;
+		const factor = node.currentCSSZoom ?? 1;
+		const inset =
+			resolveLengthPercentage({value, percentageBasis: height / factor}) *
+			factor;
+		return Math.abs(inset - distance) < 1 / 64;
+	};
+
+	return (
+		atInset(style.top, bounds.top - start) ||
+		atInset(style.bottom, start + height - bounds.bottom)
+	);
+};
+
 // Only inspect positioning when an ancestor actually scrolls. A fixed or
 // absolute descendant can escape intermediate scroll containers.
 export const scrollMovesElement = (element: Element, scroller: Element) => {
@@ -538,7 +580,14 @@ export const scrollMovesElement = (element: Element, scroller: Element) => {
 		node = node.parentElement
 	) {
 		if (!(node instanceof HTMLElement)) continue;
-		const {position} = getComputedStyle(node);
+		const style = getComputedStyle(node);
+		const {position} = style;
+		if (
+			position === 'sticky' &&
+			scroller.scrollTop &&
+			pinnedVertically(node, scroller, style)
+		)
+			return false;
 		if (position !== 'fixed' && position !== 'absolute') continue;
 		const {offsetParent} = node;
 		if (!offsetParent || !scroller.contains(offsetParent)) return false;
