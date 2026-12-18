@@ -404,12 +404,30 @@ export const drawTextWithSvg = async ({
 	const translation = snapTranslation ? contextToDraw.getTransform() : null;
 	const dx = translation ? translation.e - Math.round(translation.e) : 0;
 	const dy = translation ? translation.f - Math.round(translation.f) : 0;
-	const left = Math.floor(bounds.left - parentRect.left) - pad - dx;
+	const localLeft = Math.floor(bounds.left - parentRect.left) - pad - dx;
 	const top = Math.floor(bounds.top - parentRect.top) - pad - dy;
 	const width = Math.ceil(bounds.width) + 2 * pad + 1;
 	const height = Math.ceil(bounds.height) + 2 * pad + 1;
 	const svg = doc.createElementNS(svgNamespace, 'svg');
-	svg.setAttribute('width', String(width));
+	// Gecko positions sideways glyphs relative to the opacity group's
+	// horizontal origin. Preserve that coordinate in the SVG and crop the
+	// transparent prefix when drawing it back into the layer.
+	const grouped = snapTranslation !== null && Number(style.opacity) < 1;
+	const prefix = grouped
+		? Math.max(0, Math.round(parentRect.x + localLeft))
+		: 0;
+	const inset =
+		width + prefix <= 16384 && (width + prefix) * height <= 16_777_216
+			? prefix
+			: 0;
+	const left = localLeft - inset;
+	if (grouped) {
+		// Blending against transparent black isolates the text without
+		// applying the composer's group opacity twice.
+		outer.style.mixBlendMode = 'multiply';
+	}
+
+	svg.setAttribute('width', String(width + inset));
 	svg.setAttribute('height', String(height));
 	const carrier = doc.createElementNS(svgNamespace, 'foreignObject');
 	carrier.setAttribute('width', '100%');
