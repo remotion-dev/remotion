@@ -799,7 +799,9 @@ export const drawDomElement = (
 				computedStyle.borderWidth !== '0px' &&
 				computedStyle.backgroundRepeat !== 'no-repeat' &&
 				computedStyle.backgroundOrigin !== 'border-box' &&
-				inlineGradientFilter(node, computedStyle) !== null;
+				(inlineGradientFilter(node, computedStyle) !== null ||
+					(computedStyle.backgroundImage.includes('gradient(') &&
+						needsInlineBackground(node)));
 			drawSvg({
 				drawable,
 				dimensions: margin

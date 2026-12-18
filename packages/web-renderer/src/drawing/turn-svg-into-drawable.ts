@@ -891,22 +891,26 @@ export const turnSvgWithBackgroundIntoDrawable = (
 	const margin = inlineBackground
 		? filterMargin(inlineFilter, rootStyle)
 		: null;
-	const box = inlineBackground && inlineFilter ? svgBorderBox(rootStyle) : null;
+	const box = inlineBackground ? svgBorderBox(rootStyle) : null;
+	const canvasFilter =
+		inlineBackground &&
+		rootStyle.filter !== 'none' &&
+		'filter' in OffscreenCanvasRenderingContext2D.prototype;
 	const resolvedPaint = inlineBackground
 		? [
 				'background',
 				'background-blend-mode',
+				'box-sizing',
+				'padding',
+				'border-width',
+				'border-style',
+				'border-color',
 				...(inlineFilter
 					? [
 							'outline-style',
 							'outline-width',
 							'outline-color',
 							'outline-offset',
-							'box-sizing',
-							'padding',
-							'border-width',
-							'border-style',
-							'border-color',
 							'border-radius',
 						]
 					: []),
@@ -1250,7 +1254,9 @@ export const turnSvgWithBackgroundIntoDrawable = (
 		svgForSerialization.style.setProperty('background', 'none', 'important');
 	}
 
-	if (saved)
+	// A single linear gradient may skip the layer pass. In that case the
+	// canvas still filters the entire blended SVG, including its background.
+	if (saved || canvasFilter)
 		svgForSerialization.style.setProperty('filter', 'none', 'important');
 	if (visibilityOverrides.size || visibilityVariables.size) {
 		const targets = [

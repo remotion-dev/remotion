@@ -794,3 +794,48 @@ test.for([
 	};
 	await expectNativePixels({composition, frame: 0, scale: 1});
 });
+
+test('preserves the border box and applies filters once on blended SVG backgrounds', async () => {
+	const composition = {
+		...repeatingGradients,
+		width: 560,
+		height: 100,
+		component: () => (
+			<AbsoluteFill style={{backgroundColor: 'white'}}>
+				<style>{`
+ .svg-gradient-box { background: linear-gradient(red, red); }
+ .svg-padded, .svg-bordered, .svg-inset { padding: 10px; }
+ .svg-bordered, .svg-inset { border: 4px solid rgba(0, 255, 0, 0.5); }
+ .svg-inset { box-sizing: border-box; }
+ `}</style>
+				{['svg-inverted', 'svg-padded', 'svg-bordered', 'svg-inset'].map(
+					(name, index) => (
+						<svg
+							key={name}
+							className={`svg-gradient-box ${name}`}
+							width={100}
+							height={50}
+							style={{
+								position: 'absolute',
+								top: 10,
+								left: 10 + index * 140,
+								filter:
+									name === 'svg-inverted' || name === 'svg-inset'
+										? 'invert(1)'
+										: undefined,
+							}}
+						>
+							<rect
+								width={20}
+								height={20}
+								fill="lime"
+								style={{mixBlendMode: 'multiply'}}
+							/>
+						</svg>
+					),
+				)}
+			</AbsoluteFill>
+		),
+	};
+	await expectNativePixels({composition, frame: 0, scale: 1});
+});

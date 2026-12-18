@@ -392,7 +392,8 @@ export const drawElement = async ({
 
 		finishBorderRadius();
 
-		if (!blurred || radius === 0)
+		// The blended SVG already includes its CSS border.
+		if (!inlineBackground && (!blurred || radius === 0))
 			drawBorder({
 				element,
 				ctx: context,
