@@ -47,6 +47,8 @@ export const makeInternalState = ({
 	});
 
 	return {
+		textAncestorY: 0,
+		disableTextSnap: null as boolean | null,
 		overflowClips: new Set<
 			(
 				context: OffscreenCanvasRenderingContext2D,
