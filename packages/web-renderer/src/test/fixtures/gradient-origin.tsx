@@ -1,6 +1,37 @@
 import {AbsoluteFill, useCurrentFrame} from 'remotion';
 const Component = () => {
 	const frame = useCurrentFrame();
+	// Transparent borders expose the adjacent tile. The tall case also
+	// crosses Chromium's picture tile area limit at 2×.
+	if (frame >= 27) {
+		const vertical = frame === 28;
+		return (
+			<AbsoluteFill style={{backgroundColor: 'white'}}>
+				<div
+					style={{
+						position: 'absolute',
+						boxSizing: 'border-box',
+						left: vertical ? 40 : -2824,
+						top: vertical ? -2884 : 40,
+						width: vertical ? 280 : 6008,
+						height: vertical ? 6008 : 160,
+						border: '4px solid transparent',
+						backgroundImage: vertical
+							? 'linear-gradient(180deg,red 50%,blue 50%)'
+							: 'linear-gradient(90deg,red 50%,blue 50%)',
+						backgroundRepeat:
+							frame === 29 || frame === 31
+								? 'no-repeat'
+								: frame === 32
+									? 'repeat-x'
+									: 'repeat',
+						backgroundPosition: frame >= 30 ? '2990px 0' : '0 0',
+					}}
+				/>
+			</AbsoluteFill>
+		);
+	}
+
 	if (frame === 26) {
 		// Turning off an overlay keeps its slot in the background lists.
 		return (
@@ -366,5 +397,5 @@ export const gradientOrigin = {
 	width: 360,
 	height: 240,
 	fps: 30,
-	durationInFrames: 27,
+	durationInFrames: 33,
 } as const;
