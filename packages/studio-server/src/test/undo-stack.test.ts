@@ -68,10 +68,7 @@ test.each(writes)('two-file replay conflict after the %s write', (after) => {
 			],
 			logLevel: 'error',
 			remotionRoot: dir,
-			description: {
-				undoMessage: 'Undo test transaction',
-				redoMessage: 'Redo test transaction',
-			},
+			actionLabel: 'Test transaction',
 			entryType: 'sequence-props',
 			suppressHmrOnFileRestore: true,
 			undoRedoNavigation: {

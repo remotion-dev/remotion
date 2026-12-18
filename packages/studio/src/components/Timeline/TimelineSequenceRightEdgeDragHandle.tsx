@@ -1819,7 +1819,7 @@ const TimelineSequenceLeftEdgeDragHandleInner: React.FC<{
 			movedKeyframes: null,
 			changes,
 			clientId: latestServerState.clientId,
-			undoLabel:
+			actionLabel:
 				dragState.mode === 'rolling'
 					? 'Roll edit'
 					: dragState.mode === 'source-only'
@@ -1829,16 +1829,6 @@ const TimelineSequenceLeftEdgeDragHandleInner: React.FC<{
 						: dragState.targets.length > 1
 							? 'Resize selected sequences'
 							: 'Resize sequence',
-			redoLabel:
-				dragState.mode === 'rolling'
-					? 'Roll edit back'
-					: dragState.mode === 'source-only'
-						? dragState.targets.length > 1
-							? 'Adjust source start of selected sequences back'
-							: 'Adjust source start back'
-						: dragState.targets.length > 1
-							? 'Resize selected sequences back'
-							: 'Resize sequence back',
 		});
 	}, []);
 
@@ -2709,14 +2699,10 @@ export const useTimelineSequenceFromDrag = ({
 					),
 				},
 				clientId: latestServerState.clientId,
-				undoLabel:
+				actionLabel:
 					move.nodePathInfos.length > 1
 						? 'Move selected sequences'
 						: 'Move sequence',
-				redoLabel:
-					move.nodePathInfos.length > 1
-						? 'Move selected sequences back'
-						: 'Move sequence back',
 			});
 		},
 		[clearDraggedKeyframes, currentSelection, updateSnapFrameRef],
@@ -3130,12 +3116,8 @@ const TimelineSequenceRightEdgeDragHandleInner: React.FC<{
 			movedKeyframes: null,
 			changes,
 			clientId: latestServerState.clientId,
-			undoLabel:
+			actionLabel:
 				changes.length > 1 ? 'Resize selected sequences' : 'Resize sequence',
-			redoLabel:
-				changes.length > 1
-					? 'Resize selected sequences back'
-					: 'Resize sequence back',
 		});
 	}, []);
 

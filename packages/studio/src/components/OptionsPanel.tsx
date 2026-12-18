@@ -27,12 +27,14 @@ import {useTrackForSelection} from './InspectorPanel/use-track-for-selection';
 import {showNotification} from './Notifications/NotificationCenter';
 import {optionsSidebarTabs} from './options-sidebar-tabs';
 import {deepEqual} from './RenderModal/SchemaEditor/deep-equal';
-import {extractEnumJsonPaths} from './RenderModal/SchemaEditor/extract-enum-json-paths';
 import {resolveCompositionSchema} from './RenderModal/SchemaEditor/infer-zod-schema-from-value';
 import {SchemaResetButton} from './RenderModal/SchemaEditor/SchemaResetButton';
 import type {UpdaterFunction} from './RenderModal/SchemaEditor/ZodSwitch';
 import {RenderQueue} from './RenderQueue';
-import {callUpdateDefaultPropsApi} from './RenderQueue/actions';
+import {
+	callUpdateDefaultPropsApi,
+	serializeDefaultProps,
+} from './RenderQueue/actions';
 import {RendersTab} from './RendersTab';
 import {Tab, Tabs} from './Tabs';
 import {shouldClearSelectionOnPointerDown} from './Timeline/should-clear-selection-on-pointer-down';
@@ -342,11 +344,9 @@ export const OptionsPanel: React.FC<{
 			);
 			callUpdateDefaultPropsApi(
 				composition.id,
-				newDefaultProps,
-				extractEnumJsonPaths({
+				serializeDefaultProps({
+					defaultProps: newDefaultProps,
 					schema,
-					zodRuntime: z,
-					currentPath: [],
 					zodTypes,
 				}),
 				symbolicatedStack,

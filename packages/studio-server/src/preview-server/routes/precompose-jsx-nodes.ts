@@ -156,10 +156,7 @@ export const precomposeJsxNodesHandler: ApiHandler<
 				}),
 				logLevel,
 				remotionRoot,
-				description: {
-					undoMessage: '↩️  Pre-compose sequences',
-					redoMessage: '↪️  Pre-compose sequences',
-				},
+				actionLabel: 'Pre-compose sequences',
 				entryType: 'precompose-jsx-nodes',
 				suppressHmrOnFileRestore: false,
 				undoRedoNavigation: {
