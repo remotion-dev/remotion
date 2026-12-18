@@ -473,22 +473,23 @@ export const prepareFittedCanvases = (
 			// Match the uncapped canvas dimensions only when they fit inside
 			// the scaled CSS box. Software Chrome also uses the bitmap
 			// dimensions when deciding how to sample the edges.
-			const nativeContain =
+			// An oversized contain or cover box can still use a bounded proxy
+			// with the original aspect ratio. Keep native overlay painting.
+			const oversized = !fitsCaptureLimit(pixelWidth, pixelHeight);
+			const nativeFit =
 				frameSize !== null &&
-				objectFit === 'contain' &&
+				((objectFit === 'contain' &&
+					(!Number.isInteger(outputScale) || oversized)) ||
+					(objectFit === 'cover' && oversized)) &&
 				fit.pixelAligned &&
-				// Even at integer scales a cropped box can exceed the scratch limit
-				// while the decoded frame still fits. Keep native overlay painting.
-				(!Number.isInteger(outputScale) ||
-					!fitsCaptureLimit(pixelWidth, pixelHeight)) &&
 				frameSize.width <= fit.bitmap.width * outputScale &&
 				frameSize.height <= fit.bitmap.height * outputScale &&
 				frameSize.width <= pixelWidth &&
 				frameSize.height <= pixelHeight
 					? frameSize
 					: null;
-			const proxyWidth = nativeContain?.width ?? pixelWidth;
-			const proxyHeight = nativeContain?.height ?? pixelHeight;
+			const proxyWidth = nativeFit?.width ?? pixelWidth;
+			const proxyHeight = nativeFit?.height ?? pixelHeight;
 			// A context can exist even if Chromium silently fails to allocate its pixels.
 			// Use the DOM composer's scratch limits before creating a proxy.
 			if (!fitsCaptureLimit(proxyWidth, proxyHeight)) {
@@ -543,12 +544,12 @@ export const prepareFittedCanvases = (
 			proxy.style.setProperty('flex', 'none', 'important');
 			proxy.style.setProperty(
 				'object-fit',
-				nativeContain ? 'contain' : 'fill',
+				nativeFit ? objectFit : 'fill',
 				'important',
 			);
 			proxy.style.setProperty(
 				'object-position',
-				nativeContain ? style.objectPosition : '50% 50%',
+				nativeFit ? style.objectPosition : '50% 50%',
 				'important',
 			);
 
@@ -582,7 +583,7 @@ export const prepareFittedCanvases = (
 			const context = proxy.getContext('2d');
 			if (!context) throw new Error('Cannot create a fitted canvas');
 			context.imageSmoothingEnabled = style.imageRendering !== 'pixelated';
-			if (nativeContain) {
+			if (nativeFit) {
 				context.drawImage(source, 0, 0, proxy.width, proxy.height);
 				continue;
 			}

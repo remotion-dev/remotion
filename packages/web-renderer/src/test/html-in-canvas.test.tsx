@@ -3042,9 +3042,12 @@ test.for([64, 65])(
 	},
 );
 
-test.for([1, 1.5, 2])(
-	'checks the selected proxy size for an oversized contain box at %s×',
-	(scale, t) => {
+const oversizedFits = (['contain', 'cover'] as const).flatMap((objectFit) =>
+	[1, 1.5, 2].map((scale) => ({objectFit, scale})),
+);
+test.for(oversizedFits)(
+	'checks the selected proxy size for an oversized $objectFit box at $scale×',
+	({objectFit, scale}, t) => {
 		const root = document.createElement('div');
 		root.style.cssText =
 			'position:relative;overflow:hidden;width:1920px;height:1080px';
@@ -3052,8 +3055,9 @@ test.for([1, 1.5, 2])(
 		video.className = Internals.OBJECTFIT_CONTAIN_CLASS_NAME;
 		video.width = 640;
 		video.height = 267;
-		video.style.cssText =
-			'position:absolute;object-fit:contain;width:4800px;height:4000px';
+		video.style.cssText = 'position:absolute;width:4800px;height:4000px';
+		video.style.objectFit = objectFit;
+		video.style.objectPosition = '75% 50%';
 		Internals.videoCanvasFrameSizes.set(video, {width: 1920, height: 800});
 		root.append(video);
 		document.body.append(root);
@@ -3062,16 +3066,17 @@ test.for([1, 1.5, 2])(
 			using _capture = prepareFittedCanvases(root, scale, 'video');
 			const fitted = root.querySelector('canvas')!;
 			expect([fitted.width, fitted.height]).toEqual([1920, 800]);
-			expect(getComputedStyle(fitted).objectFit).toBe('contain');
+			expect(getComputedStyle(fitted).objectFit).toBe(objectFit);
+			expect(getComputedStyle(fitted).objectPosition).toBe('75% 50%');
 		}
 
 		expect(root.firstChild).toBe(video);
 	},
 );
 
-test.for([1, 1.5])(
-	'retains native overlays on a cropped capped video at %s×',
-	async (scale, t) => {
+test.for(oversizedFits.filter(({scale}) => scale !== 2))(
+	'retains native overlays on a cropped capped $objectFit video at $scale×',
+	async ({objectFit, scale}, t) => {
 		if (!supportsNativeHtmlInCanvas()) {
 			t.skip();
 			return;
@@ -3096,6 +3101,11 @@ test.for([1, 1.5])(
 								const ctx = canvas.getContext('2d')!;
 								ctx.fillStyle = 'red';
 								ctx.fillRect(0, 0, 640, 267);
+								if (objectFit === 'cover') {
+									// Centered cover crops the outer quarters of this wide video.
+									ctx.fillStyle = 'green';
+									ctx.fillRect(0, 0, 128, 267);
+								}
 							}}
 							className={Internals.OBJECTFIT_CONTAIN_CLASS_NAME}
 							width={640}
@@ -3106,7 +3116,7 @@ test.for([1, 1.5])(
 								left: 0,
 								width: 4800,
 								height: 4000,
-								objectFit: 'contain',
+								objectFit,
 							}}
 						/>
 						<style>
@@ -3135,7 +3145,8 @@ test.for([1, 1.5])(
 		referenceContext.fillStyle = 'white';
 		referenceContext.fillRect(0, 0, 1920, 1080);
 		referenceContext.fillStyle = 'red';
-		referenceContext.fillRect(0, 1000, 1920, 80);
+		if (objectFit === 'contain') referenceContext.fillRect(0, 1000, 1920, 80);
+		else referenceContext.fillRect(0, 0, 1920, 1080);
 		referenceContext.fillStyle = 'blue';
 		referenceContext.fillRect(20, 20, 80, 40);
 		const expected = await new Promise<Blob>((resolve) =>
