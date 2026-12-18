@@ -3,6 +3,14 @@ import {AbsoluteFill, useCurrentFrame} from 'remotion';
 const Component = () => {
 	const frame = useCurrentFrame();
 	if (frame >= 12) {
+		const gradients: Partial<Record<number, string>> = {
+			12: 'repeating-conic-gradient(red 0deg 45deg,blue 45deg 90deg)',
+			17: 'repeating-linear-gradient(90deg,currentColor 0 20px,blue 20px 40px)',
+			18: 'repeating-linear-gradient(90deg,transparent 0 20px,blue 20px 40px)',
+		};
+		const gradient =
+			gradients[frame] ??
+			'repeating-linear-gradient(90deg,red 0 20px,blue 20px 40px)';
 		return (
 			<AbsoluteFill style={{backgroundColor: 'white'}}>
 				<style>
@@ -20,10 +28,8 @@ const Component = () => {
 						frame === 14
 							? undefined
 							: {
-									backgroundImage:
-										frame === 12
-											? 'repeating-conic-gradient(red 0deg 45deg,blue 45deg 90deg)'
-											: 'repeating-linear-gradient(90deg,red 0 20px,blue 20px 40px)',
+									backgroundColor: frame === 18 ? 'currentColor' : undefined,
+									backgroundImage: gradient,
 								}
 					}
 				>
@@ -291,5 +297,5 @@ export const repeatingGradients = {
 	width: 360,
 	height: 240,
 	fps: 30,
-	durationInFrames: 17,
+	durationInFrames: 19,
 } as const;

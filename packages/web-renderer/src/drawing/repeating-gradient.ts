@@ -1,5 +1,6 @@
 import {splitAtTopLevel} from './background-image-rect';
 import {hasLocalLayers} from './inset-paint';
+import {svgStylesBeforeFilter} from './preserve-svg-style-selectors';
 import {turnSvgIntoDrawable} from './turn-svg-into-drawable';
 
 // A comma inside a color function or between stops is not a layer boundary.
@@ -27,8 +28,13 @@ export const getGradientImage = async ({
 	scale: number;
 }) => {
 	const {width, height} = rect;
+	const original =
+		element instanceof SVGSVGElement
+			? svgStylesBeforeFilter.get(element)
+			: undefined;
+	const {color, backgroundImage} = original ?? style;
 	if (
-		!hasLocalLayers(style.backgroundImage) ||
+		!hasLocalLayers(backgroundImage) ||
 		style.backgroundClip.includes('text') ||
 		style.backgroundAttachment
 			.split(',')
@@ -53,9 +59,9 @@ export const getGradientImage = async ({
 		borderColor: 'transparent',
 		borderWidth: style.borderWidth,
 		padding: style.padding,
-		color: style.color,
-		backgroundImage: style.backgroundImage,
-		backgroundColor,
+		color,
+		backgroundImage,
+		backgroundColor: original?.backgroundColor ?? backgroundColor,
 		backgroundClip: style.backgroundClip,
 		backgroundOrigin: style.backgroundOrigin,
 		backgroundPosition: style.backgroundPosition,

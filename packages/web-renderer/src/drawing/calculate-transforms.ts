@@ -717,9 +717,13 @@ export const calculateTransforms = ({
 				: null;
 			if (svg && authored) {
 				// The inline filter can also change inherited paint via attribute selectors.
-				const {fill, color} = getComputedStyle(svg);
+				// A gradient may already have resolved currentColor in its stops.
+				const {fill, color, backgroundImage, backgroundColor} =
+					getComputedStyle(svg);
 				svgStylesBeforeFilter.set(svg, {
 					attribute: authored.attribute,
+					backgroundImage,
+					backgroundColor,
 					fill,
 					color,
 				});
