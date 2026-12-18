@@ -1,6 +1,28 @@
 import {AbsoluteFill, useCurrentFrame} from 'remotion';
 const Component = () => {
 	const frame = useCurrentFrame();
+	if (frame >= 29) {
+		return (
+			<AbsoluteFill style={{backgroundColor: 'white', padding: 20}}>
+				<style>{`
+.generated-paint {width:120px;height:120px;position:relative;background:#eee;box-sizing:border-box}
+.generated-paint::before {content:"";position:absolute;inset:0;background:blue}
+.generated-paint-29 {position:static;transform:translateX(10px)}
+:is(.generated-paint-30,.generated-paint-33,.generated-paint-34) {perspective:500px;transform-style:preserve-3d}
+:is(.generated-paint-30,.generated-paint-33,.generated-paint-34)::before {inset:20px;transform:translateZ(100px)}
+:is(.generated-paint-30,.generated-paint-33,.generated-paint-34)::after {content:"";position:absolute;inset:10px;background:red}
+.generated-paint-33 {overflow:hidden}
+.generated-paint-34::before {transform:none;z-index:2}
+.generated-paint-34::after {inset:28px;translate:0 0 100px}
+.generated-paint-31 {contain:paint;border:20px solid green}
+.generated-paint-31::before {inset:-10px}
+.generated-paint-32::before {background:transparent;outline:4px solid blue;outline-offset:-4px}
+`}</style>
+				<div className={`generated-paint generated-paint-${frame}`} />
+			</AbsoluteFill>
+		);
+	}
+
 	if (frame >= 24) {
 		return (
 			<AbsoluteFill style={{backgroundColor: 'white', padding: 20}}>
@@ -167,5 +189,5 @@ export const generatedBoxes = {
 	width: 360,
 	height: 240,
 	fps: 30,
-	durationInFrames: 29,
+	durationInFrames: 35,
 } as const;

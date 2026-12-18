@@ -1,8 +1,32 @@
+import {preserves3d} from './isolation';
 import {makeDOMMatrix} from './make-dom-matrix';
+import {establishesFixedContainingBlock} from './overflow-clip';
 import {turnSvgIntoDrawable} from './turn-svg-into-drawable';
 import {withScaffoldVisible} from './with-scaffold-visible';
 
 const cache = new WeakMap<Element, {key: string; image: HTMLImageElement}>();
+
+// SVG image rasterization projects the boxes but can paint them in CSS
+// stacking order even when they occupy different planes. Only reorder
+// parallel planes with constant depth. Intersecting planes need splitting.
+const planeDepth = (box: HTMLElement) => {
+	const {transform, rotate, translate} = box.style;
+	if (rotate && rotate !== 'none') return null;
+	const matrix =
+		transform === 'none' ? new DOMMatrix() : makeDOMMatrix(transform);
+	if (
+		matrix.m13 ||
+		matrix.m23 ||
+		matrix.m14 ||
+		matrix.m24 ||
+		matrix.m34 ||
+		matrix.m44 !== 1 ||
+		matrix.m33 !== 1
+	)
+		return null;
+	const z = translate.split(/\s+/)[2];
+	return matrix.m43 + (z ? parseFloat(z) : 0);
+};
 
 const collapsesTopMargin = (
 	element: HTMLElement,
@@ -97,6 +121,8 @@ export const drawGeneratedBoxes = ({
 		alignContent: style.alignContent,
 		gap: style.gap,
 		overflow: style.overflow,
+		contain: style.contain,
+		transformStyle: preserves3d(element, style) ? 'preserve-3d' : 'flat',
 		perspective: style.perspective,
 		perspectiveOrigin: style.perspectiveOrigin,
 		borderRadius: style.borderRadius,
@@ -128,7 +154,11 @@ export const drawGeneratedBoxes = ({
 				pseudo.clipPath !== 'none' ||
 				(pseudo.maskImage && pseudo.maskImage !== 'none') ||
 				pseudo.mixBlendMode !== 'normal' ||
-				(pseudo.position === 'absolute' && style.position === 'static')
+				(pseudo.position === 'absolute' &&
+					style.position === 'static' &&
+					!establishesFixedContainingBlock(element, style) &&
+					style.transformStyle !== 'preserve-3d' &&
+					style.contentVisibility !== 'auto')
 			)
 				return;
 			const box = document.createElement('div');
@@ -161,6 +191,10 @@ export const drawGeneratedBoxes = ({
 				'background-color',
 				'background-clip',
 				'box-shadow',
+				'outline-style',
+				'outline-width',
+				'outline-color',
+				'outline-offset',
 				'opacity',
 				'transform',
 				'transform-origin',
@@ -215,6 +249,29 @@ export const drawGeneratedBoxes = ({
 		return host.hasChildNodes();
 	});
 	if (!shown) return;
+	if (
+		host.style.transformStyle === 'preserve-3d' &&
+		host.childElementCount === 2 &&
+		!/\b(paint|strict|content)\b/.test(style.contain)
+	) {
+		const [before, after] = Array.from(
+			host.children as HTMLCollectionOf<HTMLElement>,
+		);
+		const a = planeDepth(before);
+		const b = planeDepth(after);
+		if (a !== null && b !== null && a !== b) {
+			for (const box of [before, after]) {
+				if (box.style.position === 'static') {
+					box.style.inset = 'auto';
+					box.style.position = 'relative';
+				}
+			}
+
+			before.style.zIndex = a > b ? '1' : '0';
+			after.style.zIndex = b > a ? '1' : '0';
+		}
+	}
+
 	// Reuse unchanged decorations across frames without caching live styles.
 	const key = JSON.stringify([w, h, host.outerHTML]);
 	const entry = cache.get(element);
