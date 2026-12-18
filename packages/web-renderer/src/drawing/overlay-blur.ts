@@ -44,6 +44,7 @@ export const getOverlayBlur = (root: HTMLElement, scale: number) => {
 	const options = {
 		radius: parseFloat(style.borderRadius) * scale,
 		tint: style.backgroundColor,
+		border: null,
 		ownerDocument: panel.ownerDocument,
 		filter: style.backdropFilter,
 		left: (box.x - frame.x) * scale,
