@@ -46,6 +46,7 @@ const renderEditor = async () => {
 		<StudioServerConnectionCtx.Provider value={connection}>
 			<ZodProvider>
 				<RenderModalJSONPropsEditor
+					readOnly={false}
 					value={value}
 					setValue={setValue}
 					onSave={onSave}
