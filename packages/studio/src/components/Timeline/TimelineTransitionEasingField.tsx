@@ -21,7 +21,7 @@ import {EasingCurveEditor} from './EasingEditorModal';
 export const getTransitionEasingLabel = (value: unknown): string => {
 	const easing = isKeyframeEasing(value) ? value : LINEAR_KEYFRAME_EASING;
 	const preset = editorKeyframeEasingPresets.find((item) =>
-		areTimelineKeyframeEasingsEqual(easing, item.easing),
+		areTimelineKeyframeEasingsEqual({first: easing, second: item.easing}),
 	);
 	return preset?.label ?? (easing.type === 'spring' ? 'Spring' : 'Bézier');
 };
@@ -40,7 +40,10 @@ export const TimelineTransitionEasingField: React.FC<{
 		(next: CanUpdateSequencePropStatusEasing) => {
 			if (
 				isKeyframeEasing(propStatus.codeValue) &&
-				areTimelineKeyframeEasingsEqual(propStatus.codeValue, next)
+				areTimelineKeyframeEasingsEqual({
+					first: propStatus.codeValue,
+					second: next,
+				})
 			) {
 				cancelPreview();
 				return;

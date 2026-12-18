@@ -47,17 +47,9 @@ const SPRING_DECIMAL_PLACES: Record<SpringNumberKey, number> = {
 	stiffness: 0,
 };
 
-const SPRING_FALLBACKS: Record<SpringNumberKey, number> = {
-	damping: DEFAULT_SPRING_EASING.damping,
-	durationRestThreshold: DEFAULT_DURATION_REST_THRESHOLD,
-	mass: DEFAULT_SPRING_EASING.mass,
-	stiffness: DEFAULT_SPRING_EASING.stiffness,
-};
-
 const getSpringLimit = (key: SpringNumberKey) => ({
 	...SPRING_LIMITS[key],
 	decimalPlaces: SPRING_DECIMAL_PLACES[key],
-	default: SPRING_FALLBACKS[key],
 });
 
 /**
@@ -75,7 +67,11 @@ export const timelineKeyframeEasingLimits = {
 	},
 	spring: {
 		damping: getSpringLimit('damping'),
-		durationRestThreshold: getSpringLimit('durationRestThreshold'),
+		durationRestThreshold: {
+			...getSpringLimit('durationRestThreshold'),
+			/** The value of the default spring, shown for a spring that does not set it. */
+			default: DEFAULT_DURATION_REST_THRESHOLD,
+		},
 		mass: getSpringLimit('mass'),
 		stiffness: getSpringLimit('stiffness'),
 	},
@@ -226,10 +222,13 @@ export const getTimelineKeyframeEasingToWrite = (
 };
 
 /** Whether two easings are the same, value by value. */
-export const areTimelineKeyframeEasingsEqual = (
-	first: EditorKeyframeEasing,
-	second: EditorKeyframeEasing,
-) => {
+export const areTimelineKeyframeEasingsEqual = ({
+	first,
+	second,
+}: {
+	readonly first: EditorKeyframeEasing;
+	readonly second: EditorKeyframeEasing;
+}): boolean => {
 	if (first === second) {
 		return true;
 	}

@@ -30,7 +30,10 @@ export const PresetButtons = () => {
       {editorKeyframeEasingPresets.map((preset) => (
         <button
           key={preset.id}
-          aria-pressed={areTimelineKeyframeEasingsEqual(easing, preset.easing)}
+          aria-pressed={areTimelineKeyframeEasingsEqual({
+            first: easing,
+            second: preset.easing,
+          })}
           onClick={() => apply(preset.easing)}
         >
           {preset.label}
@@ -42,6 +45,8 @@ export const PresetButtons = () => {
 ```
 
 ## Parameters
+
+An object with the following properties:
 
 ### first
 

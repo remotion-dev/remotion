@@ -497,10 +497,10 @@ const EasingPresetButton: React.FC<{
 	readonly onClick: (easing: TimelineEasingValue) => void;
 	readonly preset: EditorKeyframeEasingPreset;
 }> = ({currentEasing, disabled, onClick, preset}) => {
-	const selected = areTimelineKeyframeEasingsEqual(
-		currentEasing,
-		preset.easing,
-	);
+	const selected = areTimelineKeyframeEasingsEqual({
+		first: currentEasing,
+		second: preset.easing,
+	});
 	const [hovered, setHovered] = useState(false);
 	const onPointerEnter = useCallback(() => {
 		setHovered(true);
@@ -1401,7 +1401,10 @@ const EasingEditorUnmemoized: React.FC<{
 				previewServerState.type === 'connected' &&
 				updates.some(
 					(update) =>
-						!areTimelineKeyframeEasingsEqual(update.currentEasing, easing),
+						!areTimelineKeyframeEasingsEqual({
+							first: update.currentEasing,
+							second: easing,
+						}),
 				)
 			) {
 				updateSelectedTimelineEasings({

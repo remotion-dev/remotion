@@ -58,14 +58,14 @@ The limits of the two control points of [`Easing.bezier()`](/docs/easing).
 
 ### spring
 
-The limits of the options of [`Easing.spring()`](/docs/easing). Each of `damping`, `mass`, `stiffness` and `durationRestThreshold` has a `min`, a `max`, a `step`, the number of `decimalPlaces` and a `default`.
+The limits of the options of [`Easing.spring()`](/docs/easing). Each of `damping`, `mass`, `stiffness` and `durationRestThreshold` has a `min`, a `max`, a `step` and the number of `decimalPlaces`. `durationRestThreshold` also has a `default` of `0.02`: the value of the default spring, which the Studio shows in the field of a spring that does not set it.
 
-| Option | `min` | `max` | `step` | `decimalPlaces` | `default` |
-| --- | --- | --- | --- | --- | --- |
-| `damping` | 1 | 200 | 1 | 0 | 10 |
-| `mass` | 0.1 | 20 | 0.1 | 2 | 1 |
-| `stiffness` | 1 | 1000 | 1 | 0 | 100 |
-| `durationRestThreshold` | 0.001 | 0.5 | 0.001 | 3 | 0.02 |
+| Option                  | `min` | `max` | `step` | `decimalPlaces` |
+| ----------------------- | ----- | ----- | ------ | --------------- |
+| `damping`               | 1     | 200   | 1      | 0               |
+| `mass`                  | 0.1   | 20    | 0.1    | 2               |
+| `stiffness`             | 1     | 1000  | 1      | 0               |
+| `durationRestThreshold` | 0.001 | 0.5   | 0.001  | 3               |
 
 ## Compatibility
 

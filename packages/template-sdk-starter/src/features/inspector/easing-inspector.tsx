@@ -264,7 +264,10 @@ export const EasingInspector: React.FC<{
     const written = getTimelineKeyframeEasingToWrite(next);
     if (
       targets.every((target) =>
-        areTimelineKeyframeEasingsEqual(target.easing, written),
+        areTimelineKeyframeEasingsEqual({
+          first: target.easing,
+          second: written,
+        }),
       )
     ) {
       cancel();
@@ -311,10 +314,10 @@ export const EasingInspector: React.FC<{
         </h3>
         <div className="grid grid-cols-4 gap-1.5">
           {editorKeyframeEasingPresets.map((preset) => {
-            const selected = areTimelineKeyframeEasingsEqual(
-              easing,
-              preset.easing,
-            );
+            const selected = areTimelineKeyframeEasingsEqual({
+              first: easing,
+              second: preset.easing,
+            });
             return (
               <button
                 key={preset.id}

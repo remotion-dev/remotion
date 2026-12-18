@@ -24,7 +24,7 @@ test('the limits of the Studio are published as data', () => {
 	expect(timelineKeyframeEasingLimits).toEqual({
 		bezier: {x: {min: 0, max: 1}, y: {min: -2, max: 3}, decimalPlaces: 4},
 		spring: {
-			damping: {min: 1, max: 200, step: 1, decimalPlaces: 0, default: 10},
+			damping: {min: 1, max: 200, step: 1, decimalPlaces: 0},
 			durationRestThreshold: {
 				min: 0.001,
 				max: 0.5,
@@ -32,8 +32,8 @@ test('the limits of the Studio are published as data', () => {
 				decimalPlaces: 3,
 				default: 0.02,
 			},
-			mass: {min: 0.1, max: 20, step: 0.1, decimalPlaces: 2, default: 1},
-			stiffness: {min: 1, max: 1000, step: 1, decimalPlaces: 0, default: 100},
+			mass: {min: 0.1, max: 20, step: 0.1, decimalPlaces: 2},
+			stiffness: {min: 1, max: 1000, step: 1, decimalPlaces: 0},
 		},
 	});
 });
@@ -170,8 +170,10 @@ test.each([
 	second: EditorKeyframeEasing;
 	expected: boolean;
 }[])('equal: %j', ({first, second, expected}) => {
-	expect(areTimelineKeyframeEasingsEqual(first, second)).toBe(expected);
-	expect(areTimelineKeyframeEasingsEqual(second, first)).toBe(expected);
+	expect(areTimelineKeyframeEasingsEqual({first, second})).toBe(expected);
+	expect(areTimelineKeyframeEasingsEqual({first: second, second: first})).toBe(
+		expected,
+	);
 });
 
 test('the easing function is the one of interpolate()', () => {
