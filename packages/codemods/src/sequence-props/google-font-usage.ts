@@ -1,10 +1,13 @@
-import type {File, ImportDeclaration, Node} from '@babel/types';
+import type {File, ImportDeclaration, Node, Statement} from '@babel/types';
 import type {NodePath, namedTypes} from 'ast-types';
 import * as recast from 'recast';
 import {isReferenced} from '../is-referenced';
+import {
+	getGoogleFontBinding,
+	getGoogleFontLoadsFromAst,
+	googleFontPrefix,
+} from './google-font-loads';
 import {getImportedName} from './imports';
-
-const prefix = '@remotion/google-fonts/';
 
 const digits = 'zero one two three four five six seven eight nine'.split(' ');
 const normalizeFamily = (family: string) =>
@@ -19,38 +22,6 @@ const getPropertyName = (
 	const key = node.type === 'ObjectProperty' ? node.key : node.property;
 	if (key.type === 'Identifier' && !node.computed) return key.name;
 	return key.type === 'StringLiteral' ? key.value : null;
-};
-
-const getBinding = (path: NodePath): NodePath | null => {
-	const {name} = path.node;
-	const bindings = path.scope.lookup(name)?.getBindings()[name];
-	if (bindings?.length !== 1) return null;
-	let binding = bindings[0];
-	while (
-		binding.parent.node.type === 'ObjectProperty' ||
-		recast.types.namedTypes.Pattern.check(binding.parent.node)
-	)
-		binding = binding.parent;
-	const declaration = binding.parent;
-	if (declaration.node.type === 'ImportSpecifier') return declaration;
-	if (
-		recast.types.namedTypes.Function.check(declaration.node) &&
-		declaration.node.params.includes(binding.node)
-	)
-		return declaration;
-	if (
-		declaration.node.type !== 'VariableDeclarator' ||
-		declaration.node.id !== binding.node
-	)
-		return null;
-
-	const owner = declaration.parent.parent.node;
-	if (owner.type === 'Program' || owner.type === 'ExportNamedDeclaration')
-		return declaration;
-	if (owner.type !== 'BlockStatement') return null;
-	let {parent} = path;
-	while (parent && parent.node !== owner) parent = parent.parent;
-	return parent ? declaration : null;
 };
 
 const resolveConstant = (path: NodePath): NodePath | null => {
@@ -68,7 +39,7 @@ const resolveConstant = (path: NodePath): NodePath | null => {
 		}
 
 		if (node.type !== 'Identifier') return path;
-		const declaration = getBinding(path);
+		const declaration = getGoogleFontBinding(path);
 		if (declaration?.node.type === 'ImportSpecifier') return declaration;
 		if (
 			declaration?.node.type !== 'VariableDeclarator' ||
@@ -140,11 +111,11 @@ const getFamilyValue = (path: NodePath, seen: Set<Node>): string | null => {
 	const declaration = source.parent.node as Node;
 	if (
 		declaration.type !== 'ImportDeclaration' ||
-		!declaration.source.value.startsWith(prefix)
+		!declaration.source.value.startsWith(googleFontPrefix)
 	)
 		return null;
 
-	return declaration.source.value.slice(prefix.length);
+	return declaration.source.value.slice(googleFontPrefix.length);
 };
 
 const cssFontDeclaration = /\bfont(?:-family)?\s*:/i;
@@ -179,14 +150,14 @@ const getUsedFamilies = (ast: File, candidates: string[]) => {
 		visitImportDeclaration(path) {
 			const {source, specifiers} = path.node as ImportDeclaration;
 			if (
-				source.value.startsWith(prefix) &&
+				source.value.startsWith(googleFontPrefix) &&
 				specifiers.some(
 					(specifier) =>
 						specifier.type === 'ImportSpecifier' &&
 						getImportedName(specifier) === 'fontFamily',
 				)
 			) {
-				used.add(normalizeFamily(source.value.slice(prefix.length)));
+				used.add(normalizeFamily(source.value.slice(googleFontPrefix.length)));
 			}
 
 			return false;
@@ -316,75 +287,32 @@ const isLiteralArgument = (node: Node): boolean => {
 	}
 };
 
-export const getGoogleFontImports = (ast: File) => {
-	const imports = new Map<string, string[]>();
-	for (const statement of ast.program.body) {
-		if (
-			statement.type !== 'ImportDeclaration' ||
-			statement.importKind === 'type' ||
-			!statement.source.value.startsWith(prefix)
-		)
-			continue;
-
-		const name = statement.source.value.slice(prefix.length);
-		for (const specifier of statement.specifiers) {
-			if (
-				specifier.type === 'ImportSpecifier' &&
-				specifier.importKind !== 'type' &&
-				getImportedName(specifier) === 'loadFont'
-			) {
-				const names = imports.get(name) ?? [];
-				names.push(specifier.local.name);
-				imports.set(name, names);
-			}
-		}
-	}
-
-	return imports;
-};
-
-export const removeUnusedGoogleFontLoads = ({
-	ast,
-	imports,
-}: {
-	ast: File;
-	imports: Map<string, string[]>;
-}) => {
+export const removeUnusedGoogleFontLoadsFromAst = (ast: File) => {
+	const candidates = getGoogleFontLoadsFromAst(ast).flatMap(
+		({statement, call, importName, localName}) =>
+			statement && call.arguments.every(isLiteralArgument)
+				? [{statement, family: normalizeFamily(importName), localName}]
+				: [],
+	);
+	if (candidates.length === 0) return;
 	const used = getUsedFamilies(
 		ast,
-		Array.from(imports.keys(), normalizeFamily),
+		candidates.map(({family}) => family),
 	);
 	if (!used) return;
 
-	const unused = new Set<string>();
-	for (const [name, aliases] of imports) {
-		if (!used.has(normalizeFamily(name))) {
-			for (const alias of aliases) unused.add(alias);
-		}
+	const removed = new Set<string>();
+	const statements = new Set<Statement>();
+	for (const {statement, family, localName} of candidates) {
+		if (used.has(family)) continue;
+		statements.add(statement);
+		removed.add(localName);
 	}
 
-	if (unused.size === 0) return;
-
-	const removed = new Set<string>();
-	ast.program.body = ast.program.body.filter((statement) => {
-		if (
-			statement.type !== 'ExpressionStatement' ||
-			statement.expression.type !== 'CallExpression'
-		)
-			return true;
-		const call = statement.expression;
-		if (
-			call.callee.type !== 'Identifier' ||
-			!unused.has(call.callee.name) ||
-			!call.arguments.every(isLiteralArgument)
-		)
-			return true;
-
-		removed.add(call.callee.name);
-		return false;
-	});
-
 	if (removed.size === 0) return;
+	ast.program.body = ast.program.body.filter(
+		(statement) => !statements.has(statement),
+	);
 	recast.types.visit(ast, {
 		visitIdentifier(path) {
 			if (
@@ -395,7 +323,7 @@ export const removeUnusedGoogleFontLoads = ({
 					path.parent.parent?.node,
 				)
 			) {
-				const binding = getBinding(path);
+				const binding = getGoogleFontBinding(path);
 				if (!binding || binding.node.type === 'ImportSpecifier')
 					removed.delete(path.node.name);
 			}

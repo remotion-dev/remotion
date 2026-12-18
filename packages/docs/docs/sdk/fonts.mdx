@@ -147,9 +147,14 @@ It keeps all weights and styles of a family used in the file, including in fallb
 
 The codemod does not check other files. To load a font for several files, put the call in a shared module.
 
+## Editing font loads separately
+
+Use [`getGoogleFontLoads()`](/docs/codemods/get-google-font-loads) to list loading calls in a file and [`addGoogleFontLoad()`](/docs/codemods/add-google-font-load) to add a call without changing a layer.
+After a batch of edits, [`removeUnusedGoogleFontLoads()`](/docs/codemods/remove-unused-google-font-loads) can clean up unused calls in that file.
+
 ## Other fonts
 
-The `googleFont` option is the only way for a codemod to add the loading code of a font. For a font from another source, such as a file that the user uploaded, your application has to write the loading code into the project itself.
+For fonts from other sources, such as uploaded files, the application needs to write its own loading code into the project.
 
 ## See also
 

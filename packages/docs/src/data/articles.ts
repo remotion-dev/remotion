@@ -1548,6 +1548,15 @@ export const articles = [
 		slug: 'codemods/add-folder',
 	},
 	{
+		id: 'codemods/add-google-font-load',
+		title: 'addGoogleFontLoad()',
+		relativePath: 'docs/codemods/add-google-font-load.mdx',
+		compId: 'articles-docs-codemods-add-google-font-load',
+		crumb: '@remotion/codemods',
+		noAi: false,
+		slug: 'codemods/add-google-font-load',
+	},
+	{
 		id: 'codemods/add-marker',
 		title: 'addMarker()',
 		relativePath: 'docs/codemods/add-marker.mdx',
@@ -1665,6 +1674,15 @@ export const articles = [
 		slug: 'codemods/generate-open-timeline-composition',
 	},
 	{
+		id: 'codemods/get-google-font-loads',
+		title: 'getGoogleFontLoads()',
+		relativePath: 'docs/codemods/get-google-font-loads.mdx',
+		compId: 'articles-docs-codemods-get-google-font-loads',
+		crumb: '@remotion/codemods',
+		noAi: false,
+		slug: 'codemods/get-google-font-loads',
+	},
+	{
 		id: 'codemods/get-markers',
 		title: 'getMarkers()',
 		relativePath: 'docs/codemods/get-markers.mdx',
@@ -1735,6 +1753,15 @@ export const articles = [
 		crumb: '@remotion/codemods',
 		noAi: false,
 		slug: 'codemods/paste-effects',
+	},
+	{
+		id: 'codemods/remove-unused-google-font-loads',
+		title: 'removeUnusedGoogleFontLoads()',
+		relativePath: 'docs/codemods/remove-unused-google-font-loads.mdx',
+		compId: 'articles-docs-codemods-remove-unused-google-font-loads',
+		crumb: '@remotion/codemods',
+		noAi: false,
+		slug: 'codemods/remove-unused-google-font-loads',
 	},
 	{
 		id: 'codemods/rename-composition',

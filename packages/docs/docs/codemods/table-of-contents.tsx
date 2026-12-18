@@ -36,6 +36,10 @@ export const TableOfContents: React.FC = () => {
 				<strong>addFolder()</strong>
 				<div>Adds an empty &lt;Folder&gt; to the registration tree.</div>
 			</TOCItem>
+			<TOCItem link="/docs/codemods/add-google-font-load">
+				<strong>addGoogleFontLoad()</strong>
+				<div>Adds a Google Font import and loading call to a file.</div>
+			</TOCItem>
 			<TOCItem link="/docs/codemods/add-marker">
 				<strong>addMarker()</strong>
 				<div>Adds a &lt;Marker&gt; to a composition or next to a node.</div>
@@ -94,6 +98,10 @@ export const TableOfContents: React.FC = () => {
 				<strong>generateOpenTimelineComposition()</strong>
 				<div>Converts an OpenTimelineIO timeline into editable TSX.</div>
 			</TOCItem>
+			<TOCItem link="/docs/codemods/get-google-font-loads">
+				<strong>getGoogleFontLoads()</strong>
+				<div>Lists Google Font loading calls in source order.</div>
+			</TOCItem>
 			<TOCItem link="/docs/codemods/get-markers">
 				<strong>getMarkers()</strong>
 				<div>Lists the &lt;Marker&gt; elements of a project file.</div>
@@ -132,6 +140,10 @@ export const TableOfContents: React.FC = () => {
 					Copies effect descriptions onto a node, adding their imports and
 					animation helpers.
 				</div>
+			</TOCItem>
+			<TOCItem link="/docs/codemods/remove-unused-google-font-loads">
+				<strong>removeUnusedGoogleFontLoads()</strong>
+				<div>Removes unused Google Font calls and their unused imports.</div>
 			</TOCItem>
 			<TOCItem link="/docs/codemods/rename-composition">
 				<strong>renameComposition()</strong>

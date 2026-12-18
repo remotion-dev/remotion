@@ -1,0 +1,70 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-codemods-remove-unused-google-font-loads.png
+title: 'removeUnusedGoogleFontLoads()'
+crumb: '@remotion/codemods'
+---
+
+# removeUnusedGoogleFontLoads()
+
+Removes standalone [`loadFont()`](/docs/google-fonts/load-font) calls for Google Fonts that appear unused in one file, along with the imports those calls leave unused.
+
+:::warning
+
+_Draft API_: This API is experimental and may change.
+
+:::
+
+```ts twoslash title="remove-unused-google-font-loads.ts"
+import {applyCodemodChanges, removeUnusedGoogleFontLoads, type CodemodProject} from '@remotion/codemods';
+
+declare const project: CodemodProject;
+
+const result = removeUnusedGoogleFontLoads({project, filePath: 'src/Video.tsx'});
+const nextProject = applyCodemodChanges(project, result.changes);
+```
+
+Run cleanup after applying all the layer edits. Changing or clearing `style.fontFamily` with [`updateNodeProps()`](/docs/codemods/update-node-props) already runs this cleanup.
+
+## Which calls can be removed?
+
+The call must be a top-level statement by itself, use a named `loadFont` import from `@remotion/google-fonts/<importName>`, and have literal arguments or no arguments. This includes aliased imports and calls written by hand. Calls inside functions, calls with a consumed result and calls such as `loadFont(getStyle())` stay in place.
+
+A reference to a family keeps all its weights and styles, including when used as a fallback. A family name in a string or JSX text can also keep a call. If the codemod encounters an unresolved font family, it skips cleanup.
+
+:::note
+Only the specified file is checked. A call used solely by another file may be removed. Keep shared loads in a separate module and skip cleanup on that module.
+:::
+
+## Options
+
+### project
+
+An in-memory [`CodemodProject`](/docs/codemods#project-model). The input project stays unchanged.
+
+### filePath
+
+The project-relative or absolute path of the file to edit.
+
+## Return value
+
+A [`CodemodResult`](/docs/codemods#mutation-results) with the following property.
+
+### changes
+
+An array of file changes. It is empty if no calls could be removed.
+
+## Errors
+
+Throws if the file is missing or cannot be parsed.
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs bun serverlessFunctions clientSideRendering serverSideRendering player studio />
+
+## See also
+
+- [Source code for this function](https://github.com/remotion-dev/remotion/blob/main/packages/codemods/src/google-fonts.ts)
+- [`getGoogleFontLoads()`](/docs/codemods/get-google-font-loads)
+- [`addGoogleFontLoad()`](/docs/codemods/add-google-font-load)
+- [`updateMultipleNodeProps()`](/docs/codemods/update-multiple-node-props)
+- [Saving a font](/docs/sdk/fonts#saving-a-font)

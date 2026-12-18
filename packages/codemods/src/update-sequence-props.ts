@@ -10,7 +10,6 @@ import type {
 	StringLiteral,
 	Expression,
 	File,
-	Statement,
 } from '@babel/types';
 import {isKeyframeEasing} from '@remotion/studio-shared';
 import type {
@@ -36,6 +35,7 @@ import {
 	printInsertedJsx,
 	printJsxOpeningElement,
 } from './print-jsx';
+import {getProgramSourceEdits} from './program-source-edits';
 import {recastLocToOffset} from './recast-loc-to-offset';
 import {
 	findJsxElementNodeAtNodePath,
@@ -56,10 +56,8 @@ import {
 	getCssShorthandsForUpdates,
 	type CssShorthandProperty,
 } from './sequence-props/css-shorthand-properties';
-import {
-	getGoogleFontImports,
-	removeUnusedGoogleFontLoads,
-} from './sequence-props/google-font-usage';
+import {addGoogleFontLoadsToAst} from './sequence-props/google-font-loads';
+import {removeUnusedGoogleFontLoadsFromAst} from './sequence-props/google-font-usage';
 import {
 	ensureOfficialNamedImport,
 	ensureStaticFileBinding,
@@ -83,11 +81,9 @@ import {
 import {
 	applySourceEdits,
 	captureImportSnapshots,
-	getInsertImportSourceEdits,
 	type SourceEdit,
 } from './source-edits';
 import {
-	getEndOfLine,
 	getIndentationUnit,
 	getLineIndent,
 	getObjectCurlySpacing,
@@ -362,240 +358,6 @@ const updateJsxTextContent = ({
 	return staticTextContent.value;
 };
 
-const collectTopLevelIdentifierNames = (ast: File): Set<string> => {
-	const names = new Set<string>();
-	recast.types.visit(ast, {
-		visitIdentifier(path) {
-			names.add(path.node.name);
-			this.traverse(path);
-		},
-	});
-
-	return names;
-};
-
-const getSafeLoadFontIdentifier = ({
-	font,
-	usedNames,
-}: {
-	font: GoogleFontSourceEdit;
-	usedNames: Set<string>;
-}) => {
-	const baseName = `load${font.importName.replace(/[^a-zA-Z0-9_$]/g, '')}`;
-	if (!usedNames.has(baseName)) {
-		usedNames.add(baseName);
-		return baseName;
-	}
-
-	let index = 2;
-	while (usedNames.has(`${baseName}${index}`)) {
-		index++;
-	}
-
-	const name = `${baseName}${index}`;
-	usedNames.add(name);
-	return name;
-};
-
-const getInsertIndexAfterImportsOrDirectives = (ast: File) => {
-	const lastImportIndex = ast.program.body.reduce(
-		(lastIndex, statement, index) => {
-			return statement.type === 'ImportDeclaration' ? index : lastIndex;
-		},
-		-1,
-	);
-	if (lastImportIndex !== -1) {
-		return lastImportIndex + 1;
-	}
-
-	return ast.program.body.findIndex((statement) => {
-		return !(
-			statement.type === 'ExpressionStatement' &&
-			'directive' in statement &&
-			statement.directive
-		);
-	});
-};
-
-const insertAfterImportsOrDirectives = (ast: File, statement: Statement) => {
-	const insertIndex = getInsertIndexAfterImportsOrDirectives(ast);
-	ast.program.body.splice(
-		insertIndex === -1 ? ast.program.body.length : insertIndex,
-		0,
-		statement,
-	);
-};
-
-const insertLoadFontImport = ({
-	ast,
-	font,
-	usedNames,
-}: {
-	ast: File;
-	font: GoogleFontSourceEdit;
-	usedNames: Set<string>;
-}) => {
-	const moduleName = `@remotion/google-fonts/${font.importName}`;
-	const localName = getSafeLoadFontIdentifier({font, usedNames});
-	const specifier = b.importSpecifier(
-		b.identifier('loadFont'),
-		b.identifier(localName),
-	);
-
-	for (const statement of ast.program.body) {
-		if (
-			statement.type === 'ImportDeclaration' &&
-			statement.importKind !== 'type' &&
-			statement.source.value === moduleName &&
-			!statement.specifiers?.some(
-				(existingSpecifier) =>
-					existingSpecifier.type === 'ImportNamespaceSpecifier',
-			)
-		) {
-			statement.specifiers = [
-				...(statement.specifiers ?? []),
-				specifier as never,
-			];
-			return localName;
-		}
-	}
-
-	const declaration = b.importDeclaration(
-		[specifier as never],
-		b.stringLiteral(moduleName),
-	);
-	insertAfterImportsOrDirectives(ast, declaration as Statement);
-	return localName;
-};
-
-const getStringArrayObjectProperty = ({
-	node,
-	key,
-}: {
-	node: Expression;
-	key: string;
-}): string[] | null => {
-	if (node.type !== 'ObjectExpression') {
-		return null;
-	}
-
-	const property = node.properties.find((prop) => {
-		return (
-			prop.type === 'ObjectProperty' &&
-			prop.key.type === 'Identifier' &&
-			prop.key.name === key
-		);
-	});
-	if (!property || property.type !== 'ObjectProperty') {
-		return null;
-	}
-
-	if (property.value.type !== 'ArrayExpression') {
-		return null;
-	}
-
-	const values: string[] = [];
-	for (const element of property.value.elements) {
-		if (!element || element.type !== 'StringLiteral') {
-			return null;
-		}
-
-		values.push(element.value);
-	}
-
-	return values;
-};
-
-const arraysEqual = (a: readonly string[], bValues: readonly string[]) => {
-	return (
-		a.length === bValues.length &&
-		a.every((value, index) => value === bValues[index])
-	);
-};
-
-const isMatchingLoadFontCall = ({
-	statement,
-	localName,
-	font,
-}: {
-	statement: Statement;
-	localName: string;
-	font: GoogleFontSourceEdit;
-}) => {
-	if (
-		statement.type !== 'ExpressionStatement' ||
-		statement.expression.type !== 'CallExpression' ||
-		statement.expression.callee.type !== 'Identifier' ||
-		statement.expression.callee.name !== localName
-	) {
-		return false;
-	}
-
-	const [style, options] = statement.expression.arguments;
-	if (style?.type !== 'StringLiteral' || style.value !== font.style) {
-		return false;
-	}
-
-	if (!options || options.type !== 'ObjectExpression') {
-		return false;
-	}
-
-	const weights = getStringArrayObjectProperty({node: options, key: 'weights'});
-	const subsets = getStringArrayObjectProperty({node: options, key: 'subsets'});
-
-	return (
-		weights !== null &&
-		subsets !== null &&
-		arraysEqual(weights, font.weights) &&
-		arraysEqual(subsets, font.subsets)
-	);
-};
-
-const hasTopLevelLoadFontCall = ({
-	ast,
-	localName,
-	font,
-}: {
-	ast: File;
-	localName: string;
-	font: GoogleFontSourceEdit;
-}) => {
-	return ast.program.body.some((statement) => {
-		return isMatchingLoadFontCall({statement, localName, font});
-	});
-};
-
-const insertLoadFontCall = ({
-	ast,
-	font,
-	localName,
-}: {
-	ast: File;
-	font: GoogleFontSourceEdit;
-	localName: string;
-}) => {
-	const call = b.expressionStatement(
-		b.callExpression(b.identifier(localName), [
-			b.stringLiteral(font.style),
-			b.objectExpression([
-				b.objectProperty(
-					b.identifier('weights'),
-					b.arrayExpression(
-						font.weights.map((weight) => b.stringLiteral(weight)),
-					),
-				),
-				b.objectProperty(
-					b.identifier('subsets'),
-					b.arrayExpression(
-						font.subsets.map((subset) => b.stringLiteral(subset)),
-					),
-				),
-			]),
-		]),
-	);
-	insertAfterImportsOrDirectives(ast, call as Statement);
-};
-
 const applyGoogleFontSourceEdits = ({
 	ast,
 	updates,
@@ -603,37 +365,12 @@ const applyGoogleFontSourceEdits = ({
 	ast: File;
 	updates: SequencePropUpdate[];
 }) => {
-	const hasFontFamilyUpdate = updates.some(
-		({key}) => key === 'style.fontFamily',
+	addGoogleFontLoadsToAst(
+		ast,
+		updates.flatMap(({googleFont}) => googleFont ?? []),
 	);
-	const fonts = updates.flatMap(({googleFont}) => googleFont ?? []);
-	if (!hasFontFamilyUpdate && fonts.length === 0) {
-		return;
-	}
-
-	const imports = getGoogleFontImports(ast);
-	const usedNames = collectTopLevelIdentifierNames(ast);
-	for (const font of fonts) {
-		const existing = imports.get(font.importName) ?? [];
-		if (
-			existing.some((name) =>
-				hasTopLevelLoadFontCall({ast, localName: name, font}),
-			)
-		) {
-			continue;
-		}
-
-		const localName =
-			existing[0] ?? insertLoadFontImport({ast, font, usedNames});
-		if (existing.length === 0) {
-			imports.set(font.importName, [localName]);
-		}
-
-		insertLoadFontCall({ast, font, localName});
-	}
-
-	if (hasFontFamilyUpdate && imports.size > 0) {
-		removeUnusedGoogleFontLoads({ast, imports});
+	if (updates.some(({key}) => key === 'style.fontFamily')) {
+		removeUnusedGoogleFontLoadsFromAst(ast);
 	}
 };
 
@@ -1050,107 +787,6 @@ export const updateSequencePropsAst = ({
 	};
 };
 
-const getProgramStatementSourceEdits = ({
-	ast,
-	input,
-	originalBody,
-	prettierConfigOverride,
-}: {
-	ast: File;
-	input: string;
-	originalBody: Statement[];
-	prettierConfigOverride: Record<string, unknown> | null;
-}): SourceEdit[] => {
-	const edits: SourceEdit[] = [];
-	const endOfLine = getEndOfLine(input);
-	const currentStatements = new Set(ast.program.body);
-	for (const statement of originalBody) {
-		if (currentStatements.has(statement) || !statement.loc) {
-			continue;
-		}
-
-		const end = recastLocToOffset(input, statement.loc.end);
-		const separator =
-			statement.type === 'ImportDeclaration'
-				? /^[ \t]*(?:\r?\n)?/
-				: /^[ \t]*(?:\r?\n){0,2}/;
-		edits.push({
-			start: recastLocToOffset(input, statement.loc.start),
-			end: end + (input.slice(end).match(separator)?.[0].length ?? 0),
-			replacement: '',
-		});
-	}
-
-	const originalStatements = new Set(originalBody);
-	for (let index = 0; index < ast.program.body.length; index++) {
-		const statement = ast.program.body[index];
-		if (
-			originalStatements.has(statement) ||
-			statement.type === 'ImportDeclaration'
-		) {
-			continue;
-		}
-
-		const inserted: Statement[] = [statement];
-		while (
-			index + 1 < ast.program.body.length &&
-			!originalStatements.has(ast.program.body[index + 1]) &&
-			ast.program.body[index + 1].type !== 'ImportDeclaration'
-		) {
-			inserted.push(ast.program.body[++index]);
-		}
-
-		const nextOriginal = ast.program.body
-			.slice(index + 1)
-			.find((candidate) => originalStatements.has(candidate) && candidate.loc);
-		const printed = inserted
-			.map((candidate) =>
-				printNodeWithSourceStyle({
-					input,
-					node: candidate as unknown as AstNamedTypes.Node,
-					prettierConfigOverride,
-					wrapColumn: null,
-				}),
-			)
-			.join(`${endOfLine}${endOfLine}`);
-		if (nextOriginal?.loc) {
-			const previousLine =
-				originalBody[originalBody.indexOf(nextOriginal) - 1]?.loc?.end.line;
-			const leadingComment = nextOriginal.leadingComments?.find(
-				(comment) =>
-					previousLine !== undefined &&
-					comment.loc &&
-					comment.loc.start.line > previousLine,
-			);
-			const nextOffset = recastLocToOffset(
-				input,
-				leadingComment?.loc?.start ?? nextOriginal.loc.start,
-			);
-			edits.push({
-				start: nextOffset,
-				end: nextOffset,
-				replacement: `${printed}${endOfLine}${endOfLine}`,
-			});
-			continue;
-		}
-
-		const previousOriginal = ast.program.body
-			.slice(0, index - inserted.length + 1)
-			.reverse()
-			.find((candidate) => originalStatements.has(candidate) && candidate.loc);
-		const offset = previousOriginal?.loc
-			? recastLocToOffset(input, previousOriginal.loc.end)
-			: input.length;
-		edits.push({
-			start: offset,
-			end: offset,
-			replacement: `${endOfLine}${endOfLine}${printed}`,
-		});
-	}
-
-	return edits;
-};
-
 export const updateMultipleSequenceProps = ({
 	input,
 	changes,
@@ -1426,63 +1062,16 @@ export const updateMultipleSequenceProps = ({
 		});
 	}
 
-	const modifiedImportEdits = importSnapshots.flatMap((snapshot) => {
-		if (
-			!ast.program.body.includes(snapshot.declaration) ||
-			!snapshot.declaration.loc ||
-			snapshot.specifiers.every((specifier) =>
-				snapshot.declaration.specifiers.includes(specifier),
-			)
-		) {
-			return [];
-		}
-
-		const start = recastLocToOffset(input, snapshot.declaration.loc.start);
-		const end = recastLocToOffset(input, snapshot.declaration.loc.end);
-		return [
-			{
-				start,
-				end,
-				replacement: printNodeWithSourceStyle({
-					input,
-					node: {
-						...snapshot.declaration,
-						comments: [],
-					} as unknown as AstNamedTypes.Node,
-					prettierConfigOverride: prettierConfig,
-					wrapColumn: null,
-				}),
-			},
-		];
-	});
-	const insertedImportEdits = getInsertImportSourceEdits({
-		ast,
-		input,
-		prettierConfigOverride: jsxFormattingConfig,
-		snapshots: importSnapshots,
-	});
-	const importEdits = [
-		...modifiedImportEdits,
-		...insertedImportEdits.filter((edit) =>
-			modifiedImportEdits.every(
-				(modified) => edit.end <= modified.start || edit.start >= modified.end,
-			),
-		),
-	];
-	const programStatementEdits = getProgramStatementSourceEdits({
+	const programEdits = getProgramSourceEdits({
 		ast,
 		input,
 		originalBody: originalProgramBody,
+		importSnapshots,
 		prettierConfigOverride: prettierConfig,
 	});
 	const output = applySourceEdits({
 		input,
-		edits: [
-			...programStatementEdits,
-			...importEdits,
-			...functionEdits,
-			...elementEdits,
-		],
+		edits: [...programEdits, ...functionEdits, ...elementEdits],
 	});
 
 	return {

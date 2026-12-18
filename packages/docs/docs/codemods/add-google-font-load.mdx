@@ -1,0 +1,90 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-codemods-add-google-font-load.png
+title: 'addGoogleFontLoad()'
+crumb: '@remotion/codemods'
+---
+
+# addGoogleFontLoad()
+
+Adds a top-level [`loadFont()`](/docs/google-fonts/load-font) call to one file and reuses or adds its import. The edit leaves existing font loads and JSX props in place.
+
+:::warning
+
+_Draft API_: This API is experimental and may change.
+
+:::
+
+```ts twoslash title="add-google-font-load.ts"
+import {addGoogleFontLoad, applyCodemodChanges, type CodemodProject} from '@remotion/codemods';
+
+declare const project: CodemodProject;
+
+const result = addGoogleFontLoad({
+  project,
+  filePath: 'src/Video.tsx',
+  importName: 'OpenSans',
+  style: 'normal',
+  weights: ['400', '700'],
+  subsets: ['latin'],
+  prettierConfigOverride: null,
+});
+
+const nextProject = applyCodemodChanges(project, result.changes);
+```
+
+The example loads Open Sans for a file that already uses `fontFamily: 'Open Sans'`.
+To change a layer and add its font in one edit, use the [`googleFont` option of `updateNodeProps()`](/docs/codemods/update-node-props#googlefont).
+
+## Options
+
+### project
+
+An in-memory [`CodemodProject`](/docs/codemods#project-model). The input project stays unchanged.
+
+### filePath
+
+The project-relative or absolute path of the file to edit.
+
+### importName
+
+The alphanumeric module name from [`getAvailableFonts()`](/docs/google-fonts/get-available-fonts), such as `OpenSans`.
+
+### style
+
+The font style, such as `'normal'` or `'italic'`.
+
+### weights
+
+A non-empty array of weight strings, such as `['400', '700']`.
+
+### subsets
+
+A non-empty array of character subsets, such as `['latin']`. See [`getInfo()`](/docs/google-fonts/get-info) for the styles, weights and subsets a font supports.
+
+### prettierConfigOverride
+
+Formatting options for the generated source. Pass `null` to follow the source file's style.
+
+## Return value
+
+A [`CodemodResult`](/docs/codemods#mutation-results) with the following property.
+
+### changes
+
+An array of file changes. It is empty when a matching call already exists as a standalone statement or a direct variable initializer at the top level. The style, weights and subsets must match, including array order. The codemod skips reuse if the options specify a `document` or a spread could supply one.
+
+## Errors
+
+Throws if the file is missing, cannot be parsed, or the selection is malformed. The codemod does not check whether the font is installed or whether it supports the requested variants.
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs bun serverlessFunctions clientSideRendering serverSideRendering player studio />
+
+## See also
+
+- [Source code for this function](https://github.com/remotion-dev/remotion/blob/main/packages/codemods/src/google-fonts.ts)
+- [`getGoogleFontLoads()`](/docs/codemods/get-google-font-loads)
+- [`removeUnusedGoogleFontLoads()`](/docs/codemods/remove-unused-google-font-loads)
+- [`updateNodeProps()`](/docs/codemods/update-node-props)
+- [`loadFont()`](/docs/google-fonts/load-font)
