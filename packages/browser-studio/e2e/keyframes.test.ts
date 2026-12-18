@@ -1,0 +1,580 @@
+import {expect, test, type Locator, type Page} from '@playwright/test';
+
+test.use({viewport: {width: 1920, height: 1200}});
+
+const compositionDuration = 200;
+
+// In its own file, so that an edit of the layers does not replace the component.
+const levelSource = `import React from 'react';
+import {Interactive} from 'remotion';
+
+const LevelInner: React.FC<{
+	label: string;
+	level?: number;
+	size?: number;
+	style?: React.CSSProperties;
+}> = ({label, level = 0, size = 0, style}) => (
+	<div style={style}>
+		{label}: {Math.round(level)}, {Math.round(size)}
+	</div>
+);
+
+export const Level = Interactive.create({
+	Component: LevelInner,
+	schema: {
+		level: {
+			type: 'number',
+			default: 0,
+			description: 'Level',
+			hiddenFromList: false,
+		},
+		size: {
+			type: 'number',
+			default: 0,
+			description: 'Size',
+			hiddenFromList: false,
+		},
+	},
+});
+`;
+
+type Keyframes = [frame: number, value: number][];
+
+const formatValue = (value: Keyframes | number) =>
+	typeof value === 'number'
+		? String(value)
+		: `interpolate(frame, [${value.map(([frame]) => frame).join(', ')}], [${value.map(([, output]) => output).join(', ')}])`;
+
+const openTimeline = async ({
+	page,
+	getSource,
+	firstLayer,
+	playhead,
+}: {
+	page: Page;
+	getSource: () => string;
+	// Spans the whole composition.
+	firstLayer: string;
+	playhead: number;
+}) => {
+	await page.addInitScript(
+		(files) => {
+			(
+				window as typeof window & {
+					__browserStudioFixtureFiles: Record<string, string>;
+				}
+			).__browserStudioFixtureFiles = files;
+		},
+		{
+			'/project/src/Root.tsx': `import {Composition} from 'remotion';
+import {Layers} from './Layers';
+
+export const RemotionRoot = () => (
+	<Composition id="Layers" component={Layers} durationInFrames={${compositionDuration}} fps={30} width={1280} height={720} />
+);
+`,
+			'/project/src/Level.tsx': levelSource,
+			'/project/src/Layers.tsx': getSource(),
+		},
+	);
+	await page.goto('/');
+	const studio = page.frameLocator('iframe');
+	await studio.locator('[data-compname="Layers"]').click();
+	const timeline = studio.getByRole('region', {name: 'Timeline', exact: true});
+	const clip = timeline.locator(
+		`[data-timeline-marquee-item][aria-label="${firstLayer}"]`,
+	);
+	await expect(clip).toBeVisible();
+	await page.keyboard.press('g');
+	await studio.locator('input:focus').fill(String(playhead));
+	await studio.locator('input:focus').press('Enter');
+	await expect(studio.locator('input:focus')).toHaveCount(0);
+
+	const getScale = async () => {
+		const box = await clip.boundingBox();
+		if (!box) throw new Error(`Expected the layer ${firstLayer}`);
+		return {origin: box.x, pixelsPerFrame: box.width / compositionDuration};
+	};
+
+	// One text per row with keyframes, such as "20 60* 100". The frames are
+	// measured, and a star marks what is selected. Easings are only listed
+	// while they are selected, such as "20-60*".
+	const readRows = async () => {
+		const items = await timeline
+			.getByRole('button', {name: /^Select (keyframe at|easing from) frame /})
+			.evaluateAll((buttons) =>
+				buttons.map((button) => {
+					const {x, y, width, height} = button.getBoundingClientRect();
+					const visual = button.firstElementChild;
+					const isKeyframe = visual instanceof SVGElement;
+					return {
+						isKeyframe,
+						x: isKeyframe ? [x + width / 2] : [x, x + width],
+						y: Math.round(y + height / 2),
+						selected: isKeyframe
+							? visual.childElementCount === 2
+							: visual !== null &&
+								getComputedStyle(visual).outlineStyle !== 'none',
+					};
+				}),
+			);
+		const {origin, pixelsPerFrame} = await getScale();
+		const rows = new Map<number, string[]>();
+		for (const {isKeyframe, selected, x, y} of items.sort(
+			(a, b) =>
+				a.y - b.y ||
+				Number(b.isKeyframe) - Number(a.isKeyframe) ||
+				a.x[0] - b.x[0],
+		)) {
+			if (!isKeyframe && !selected) continue;
+			const frames = x.map((position) =>
+				Math.round((position - origin) / pixelsPerFrame),
+			);
+			rows.set(y, [
+				...(rows.get(y) ?? []),
+				`${frames.join('-')}${selected ? '*' : ''}`,
+			]);
+		}
+
+		return [...rows.values()].map((row) => row.join(' '));
+	};
+
+	return {
+		expectRows: (rows: string[]) => expect.poll(readRows).toEqual(rows),
+		expectSource: () =>
+			expect
+				.poll(() =>
+					page.evaluate(
+						() =>
+							(
+								window as typeof window & {
+									__browserStudioProject: {files: Record<string, string>};
+								}
+							).__browserStudioProject.files['/project/src/Layers.tsx'],
+					),
+				)
+				.toBe(getSource()),
+		expectText: (text: string) =>
+			expect(studio.getByText(text, {exact: true})).toBeVisible(),
+		keyframe: (frame: number) =>
+			timeline.getByRole('button', {
+				name: `Select keyframe at frame ${frame}`,
+				exact: true,
+			}),
+		press: async (item: Locator) => {
+			const {pixelsPerFrame} = await getScale();
+			const box = await item.boundingBox();
+			if (!box) throw new Error('Expected something to drag');
+			const x = box.x + box.width / 2;
+			const y = box.y + box.height / 2;
+			await page.mouse.move(x, y);
+			await page.mouse.down();
+			return (frames: number) =>
+				page.mouse.move(x + pixelsPerFrame * frames, y, {steps: 5});
+		},
+		studio,
+		timeline,
+		toggles: timeline.getByRole('button', {name: /^(Add|Remove) keyframe$/}),
+	};
+};
+
+test('keyframes of a layer are added, dragged, deleted and visited', async ({
+	page,
+}) => {
+	const initial = {
+		level: [
+			[20, 0],
+			[60, 40],
+			[100, 80],
+		],
+		size: [
+			[20, 0],
+			[100, 80],
+		],
+	} satisfies {level: Keyframes; size: Keyframes};
+	let {level, size}: {level: Keyframes; size: Keyframes | number} = initial;
+	const {
+		expectRows,
+		expectSource,
+		expectText,
+		keyframe,
+		press,
+		timeline,
+		toggles,
+	} = await openTimeline({
+		page,
+		getSource: () => `import React from 'react';
+import {interpolate, useCurrentFrame} from 'remotion';
+import {Level} from './Level';
+
+export const Layers: React.FC = () => {
+	const frame = useCurrentFrame();
+	return (
+		<Level
+			name="Moved"
+			label="Moved"
+			level={${formatValue(level)}}
+			size={${formatValue(size)}}
+		/>
+	);
+};
+`,
+		firstLayer: 'Moved',
+		playhead: 40,
+	});
+
+	await timeline.getByRole('button', {name: 'Expand track properties'}).click();
+	await expectRows(['20 60 100', '20 100']);
+	await expectText('Moved: 20, 20');
+
+	await test.step('the diamond adds a keyframe at the playhead and removes it', async () => {
+		await toggles.first().click();
+		level = [
+			[20, 0],
+			[40, 20],
+			[60, 40],
+			[100, 80],
+		];
+		await expectSource();
+		await expectRows(['20 40* 60 100', '20 100']);
+		await toggles.first().click();
+		({level} = initial);
+		await expectSource();
+		await expectRows(['20 60 100', '20 100']);
+	});
+
+	await test.step('selected keyframes of two props are dragged in one edit', async () => {
+		await keyframe(60).click();
+		await keyframe(100)
+			.last()
+			.click({modifiers: ['ControlOrMeta']});
+		await expectRows(['20 60* 100', '20 100*']);
+
+		const dragBy = await press(keyframe(60));
+		await dragBy(20);
+		await expectRows(['20 80* 100', '20 120*']);
+		await expectText('Moved: 13, 16');
+		await expectSource();
+		await page.keyboard.press('Escape');
+		await expectRows(['20 60* 100', '20 100*']);
+		await expectText('Moved: 20, 20');
+		await page.mouse.up();
+		await expectSource();
+
+		const dragAgainBy = await press(keyframe(100).last());
+		await dragAgainBy(20);
+		await expectRows(['20 80* 100', '20 120*']);
+		await page.mouse.up();
+		level = [
+			[20, 0],
+			[80, 40],
+			[100, 80],
+		];
+		size = [
+			[20, 0],
+			[120, 80],
+		];
+		await expectSource();
+		await expectRows(['20 80* 100', '20 120*']);
+		await expectText('Moved: 13, 16');
+		await page.keyboard.press('ControlOrMeta+z');
+		({level, size} = initial);
+		await expectSource();
+		await expectText('Moved: 20, 20');
+	});
+
+	await test.step('an easing line takes both of its keyframes along, up to the first frame', async () => {
+		const getLine = (from: number, to: number) =>
+			timeline.getByRole('button', {
+				name: `Select easing from frame ${from} to ${to}`,
+				exact: true,
+			});
+		const line = getLine(20, 60);
+		await line.click();
+		await expectRows(['20 60 100 20-60*', '20 100']);
+		const dragBy = await press(line);
+		await dragBy(10);
+		await expectRows(['30 70 100 30-70*', '20 100']);
+		await expectText('Moved: 10, 20');
+		await page.keyboard.press('Escape');
+		await expectRows(['20 60 100 20-60*', '20 100']);
+		await expectText('Moved: 20, 20');
+		await page.mouse.up();
+		await expectSource();
+
+		const dragAgainBy = await press(line);
+		await dragAgainBy(-30);
+		await expectRows(['0 40 100 0-40*', '20 100']);
+		await page.mouse.up();
+		level = [
+			[0, 0],
+			[40, 40],
+			[100, 80],
+		];
+		await expectSource();
+		await expectRows(['0 40 100 0-40*', '20 100']);
+		await expectText('Moved: 40, 20');
+
+		// This only works if the selection has followed the line to its new frames.
+		const dragBackBy = await press(getLine(0, 40));
+		await dragBackBy(20);
+		await page.mouse.up();
+		({level} = initial);
+		await expectSource();
+		await expectRows(['20 60 100 20-60*', '20 100']);
+		await expectText('Moved: 20, 20');
+	});
+
+	await test.step('a keyframe replaces the one it is dropped on', async () => {
+		await keyframe(60).click();
+		const dragBy = await press(keyframe(60));
+		await dragBy(40);
+		await page.mouse.up();
+		level = [
+			[20, 0],
+			[100, 40],
+		];
+		await expectSource();
+		await expectRows(['20 100*', '20 100']);
+		await expectText('Moved: 10, 20');
+	});
+
+	await test.step('a keyframe stops at the last frame, and the selection stays on the others', async () => {
+		const dragBy = await press(keyframe(100).last());
+		await dragBy(130);
+		await expectRows(['20 100*', '20 199']);
+		await expectText('Moved: 10, 9');
+		await page.mouse.up();
+		size = [
+			[20, 0],
+			[199, 80],
+		];
+		await expectSource();
+		await expectRows(['20 100*', '20 199']);
+		await page.keyboard.press('ControlOrMeta+z');
+		({size} = initial);
+		await expectSource();
+		await expectRows(['20 100*', '20 100']);
+	});
+
+	await test.step('without its keyframes, a prop keeps the value at the playhead and is selected', async () => {
+		await keyframe(20).last().click();
+		await keyframe(100)
+			.last()
+			.click({modifiers: ['ControlOrMeta']});
+		await expectRows(['20 100', '20* 100*']);
+		await page.keyboard.press('Delete');
+		size = 20;
+		await expectSource();
+		await expectRows(['20 100']);
+		await expectText('Moved: 10, 20');
+		// The diamond of a prop without keyframes is only shown while it is selected.
+		await expect(toggles).toHaveCount(2);
+	});
+
+	await test.step('the arrows move the playhead to the keyframes', async () => {
+		await timeline.getByRole('button', {name: 'Next keyframe'}).first().click();
+		await expectText('Moved: 40, 20');
+		const previous = timeline
+			.getByRole('button', {name: 'Previous keyframe'})
+			.first();
+		await previous.click();
+		await expectText('Moved: 0, 20');
+		await expect(previous).toBeDisabled();
+		await expectSource();
+	});
+});
+
+test('keyframes of two effects and of a layer in a faster parent', async ({
+	page,
+}) => {
+	let first: Keyframes | number = [
+		[20, 0],
+		[100, 0.8],
+	];
+	let second: Keyframes = [
+		[20, 0],
+		[100, 0.4],
+	];
+	let child: Keyframes | number = [
+		[40, 0],
+		[160, 120],
+	];
+	const {
+		expectRows,
+		expectSource,
+		expectText,
+		keyframe,
+		press,
+		studio,
+		timeline,
+		toggles,
+	} = await openTimeline({
+		page,
+		getSource: () => `import React from 'react';
+import {brightness} from '@remotion/effects/brightness';
+import {interpolate, Sequence, Solid, useCurrentFrame} from 'remotion';
+import {Level} from './Level';
+
+const Scene: React.FC = () => {
+	const frame = useCurrentFrame();
+	return (
+		<Level
+			name="Layer in a faster parent"
+			label="Layer in a faster parent"
+			level={${formatValue(child)}}
+		/>
+	);
+};
+
+export const Layers: React.FC = () => {
+	const frame = useCurrentFrame();
+	return (
+		<>
+			<Solid
+				name="Effects"
+				width={100}
+				height={100}
+				color="black"
+				effects={[brightness({
+					amount: ${formatValue(first)}
+				}), brightness({
+					amount: ${formatValue(second)}
+				})]}
+			/>
+			<Sequence name="Fast" from={10} playbackRate={2} layout="none">
+				<Scene />
+			</Sequence>
+		</>
+	);
+};
+`,
+		firstLayer: 'Effects',
+		playhead: 70,
+	});
+	const expectBrightness = (firstAmount: number, secondAmount: number) =>
+		expect
+			.poll(() =>
+				studio
+					.locator('.remotion-studio-composition-container canvas')
+					.evaluate((canvas) => {
+						const copy = document.createElement('canvas');
+						const context = copy.getContext('2d');
+						if (!context) throw new Error('Expected a 2D context');
+						context.drawImage(canvas as HTMLCanvasElement, 0, 0);
+						return context.getImageData(10, 10, 1, 1).data[0];
+					}),
+			)
+			.toBe(Math.round(firstAmount * 255) + Math.round(secondAmount * 255));
+
+	for (const name of [
+		'Expand track properties',
+		'Expand track properties',
+		'Expand Effects section',
+		'Expand brightness() section',
+		'Expand brightness() section',
+	]) {
+		await timeline.getByRole('button', {name, exact: true}).first().click();
+	}
+
+	await expectRows(['20 100', '20 100', '30 90']);
+	await expectBrightness(0.5, 0.25);
+	await expectText('Layer in a faster parent: 80, 0');
+
+	await test.step('the same param of two effects is dragged in one edit', async () => {
+		await keyframe(100).first().click();
+		await keyframe(100)
+			.last()
+			.click({modifiers: ['ControlOrMeta']});
+		const dragBy = await press(keyframe(100).first());
+		await dragBy(20);
+		await expectRows(['20 120*', '20 120*', '30 90']);
+		await expectBrightness(0.4, 0.2);
+		await expectSource();
+		await page.mouse.up();
+		first = [
+			[20, 0],
+			[120, 0.8],
+		];
+		second = [
+			[20, 0],
+			[120, 0.4],
+		];
+		await expectSource();
+		await expectRows(['20 120*', '20 120*', '30 90']);
+		await expectBrightness(0.4, 0.2);
+	});
+
+	await test.step('the diamond adds a keyframe to both selected params', async () => {
+		const params = timeline.getByText('Amount', {exact: true});
+		await params.first().click();
+		await params.last().click({modifiers: ['ControlOrMeta']});
+		await toggles.first().click();
+		first = [
+			[20, 0],
+			[70, 0.4],
+			[120, 0.8],
+		];
+		second = [
+			[20, 0],
+			[70, 0.2],
+			[120, 0.4],
+		];
+		await expectSource();
+		await expectRows(['20 70* 120', '20 70* 120', '30 90']);
+		await expectBrightness(0.4, 0.2);
+	});
+
+	await test.step('keyframes at the same frame of two effects are both deleted', async () => {
+		await page.keyboard.press('Delete');
+		first = [
+			[20, 0],
+			[120, 0.8],
+		];
+		second = [
+			[20, 0],
+			[120, 0.4],
+		];
+		await expectSource();
+		await expectRows(['20 120', '20 120', '30 90']);
+		await keyframe(20).first().click();
+		await keyframe(120)
+			.first()
+			.click({modifiers: ['ControlOrMeta']});
+		await page.keyboard.press('Delete');
+		first = 0.4;
+		await expectSource();
+		await expectRows(['20 120', '30 90']);
+		await expectBrightness(0.4, 0.2);
+	});
+
+	await test.step('a layer in a faster parent is edited in its own frames', async () => {
+		const dragBy = await press(keyframe(30));
+		await dragBy(10);
+		await expectRows(['20 120', '40 90']);
+		await expectText('Layer in a faster parent: 72, 0');
+		await page.mouse.up();
+		child = [
+			[60, 0],
+			[160, 120],
+		];
+		await expectSource();
+		await expectRows(['20 120', '40 90']);
+		await expectText('Layer in a faster parent: 72, 0');
+		await toggles.last().click();
+		child = [
+			[60, 0],
+			[120, 72],
+			[160, 120],
+		];
+		await expectSource();
+		await expectRows(['20 120', '40 70* 90']);
+		await keyframe(40).click({modifiers: ['ControlOrMeta']});
+		await keyframe(90).click({modifiers: ['ControlOrMeta']});
+		await page.keyboard.press('Delete');
+		child = 72;
+		await expectSource();
+		await expectRows(['20 120']);
+		await expectText('Layer in a faster parent: 72, 0');
+	});
+});

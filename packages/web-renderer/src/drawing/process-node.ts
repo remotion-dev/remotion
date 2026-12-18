@@ -876,7 +876,7 @@ export const processNode = async ({
 		!transforms.hasCssTransform &&
 		scale === 1 &&
 		![rect.x, rect.y, rect.width, rect.height].every(Number.isInteger) &&
-		!hasTranslatedBounds(element)
+		!hasTranslatedBounds(element, null)
 	) {
 		rect.width = Math.round(rect.right) - Math.round(rect.left);
 		rect.height = Math.round(rect.bottom) - Math.round(rect.top);

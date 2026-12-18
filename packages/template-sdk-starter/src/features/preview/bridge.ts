@@ -209,6 +209,7 @@ export type EditorMessage =
   | {
       type: "set-optimistic-value";
       nodePathInfo: SequenceNodePathInfo;
+      effectIndex: number | null;
       key: string;
       value: EditorOptimisticValue;
     }

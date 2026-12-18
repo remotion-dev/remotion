@@ -1,4 +1,6 @@
+import {getEditorPropEdit} from '@remotion/sdk';
 import React, {useCallback, useContext, useState} from 'react';
+import {unstable_batchedUpdates} from 'react-dom';
 import type {SequencePropsSubscriptionKey, TSequence} from 'remotion';
 import {Internals} from 'remotion';
 import {StudioServerConnectionCtx} from '../../helpers/client-id';
@@ -12,6 +14,7 @@ import type {
 } from '../../helpers/timeline-layout';
 import {ContextMenu} from '../ContextMenu';
 import {showNotification} from '../Notifications/NotificationCenter';
+import {propUpdateToSaveChange} from '../Timeline/prop-update-to-save-change';
 import {saveSequencePropsWithResult} from '../Timeline/save-sequence-prop';
 import {
 	getStudioSequencePropStatus,
@@ -27,6 +30,7 @@ import {
 } from '../Timeline/TimelineSchemaField';
 import {getTransitionEasingLabel} from '../Timeline/TimelineTransitionEasingField';
 import {useClampSequenceTimingValue} from '../Timeline/use-clamp-sequence-timing-value';
+import {usePlaybackRatePreview} from '../Timeline/use-playback-rate-preview';
 import {useSequencePropPreview} from '../Timeline/use-sequence-prop-preview';
 import {useTimelineFieldEdit} from '../Timeline/use-timeline-field-edit';
 import {MultiSequenceNumberField} from './MultiSequenceNumberField';
@@ -44,13 +48,22 @@ export const MultiSequenceField: React.FC<{
 }> = ({field, targets, readOnlyStudio}) => {
 	const defaultPremountInSeconds = useContext(Internals.DefaultPremountContext);
 	const video = Internals.useVideo();
-	const {clampTimingValue, clearTimingLimits, getLoopToggleError} =
-		useClampSequenceTimingValue();
+	const {
+		clampTimingValue,
+		clearTimingLimits,
+		getLoopDurationChange,
+		getLoopToggleError,
+	} = useClampSequenceTimingValue();
 	const {propStatuses} = useContext(Internals.VisualModePropStatusesContext);
 	const {setPropStatuses, updateDragOverridesBatch} = useContext(
 		Internals.VisualModeSettersContext,
 	);
 	const {getPreview, takePreview, cancelPreview} = useSequencePropPreview();
+	const {
+		preview: previewPlaybackRate,
+		take: takePlaybackRatePreview,
+		cancel: cancelPlaybackRatePreview,
+	} = usePlaybackRatePreview();
 	const {markEdit, finishEdit} = useTimelineFieldEdit();
 	const {previewServerState} = useContext(StudioServerConnectionCtx);
 	const [editingMixed, setEditingMixed] = useState(false);
@@ -88,7 +101,10 @@ export const MultiSequenceField: React.FC<{
 			JSON.stringify(value) !== JSON.stringify(values[0]) ||
 			inherited[index] !== inherited[0],
 	);
-	const staticValues = statuses.every((status) => status?.status === 'static');
+	const staticStatuses = statuses.flatMap((status) =>
+		status?.status === 'static' ? [status] : [],
+	);
+	const staticValues = staticStatuses.length === statuses.length;
 	const editable =
 		!readOnlyStudio &&
 		isStudioInteractivityEnabled() &&
@@ -100,8 +116,9 @@ export const MultiSequenceField: React.FC<{
 			markEdit();
 			clearTimingLimits();
 			cancelPreview();
+			cancelPlaybackRatePreview();
 		},
-		[cancelPreview, clearTimingLimits, markEdit],
+		[cancelPlaybackRatePreview, cancelPreview, clearTimingLimits, markEdit],
 	);
 	const preview = useCallback(
 		(nextValues: unknown[]) => {
@@ -118,14 +135,26 @@ export const MultiSequenceField: React.FC<{
 				value: Internals.makeStaticDragOverride(clamped[index]),
 			}));
 			markEdit();
-			getPreview().setDragOverridesBatch(updates, updateDragOverridesBatch);
+			unstable_batchedUpdates(() => {
+				previewPlaybackRate(
+					targets.map((target, index) => ({
+						nodePath: target.nodePath,
+						fieldKey: field.key,
+						value: clamped[index],
+						defaultValue: field.fieldSchema.default,
+					})),
+				);
+				getPreview().setDragOverridesBatch(updates, updateDragOverridesBatch);
+			});
 		},
 		[
+			previewPlaybackRate,
 			getPreview,
 			markEdit,
 			updateDragOverridesBatch,
 			clampTimingValue,
 			editable,
+			field.fieldSchema.default,
 			field.key,
 			targets,
 		],
@@ -145,6 +174,7 @@ export const MultiSequenceField: React.FC<{
 			});
 			if (currentTargets.length !== targets.length) {
 				owner.cancel();
+				cancelPlaybackRatePreview();
 				clearTimingLimits();
 				return Promise.resolve();
 			}
@@ -167,42 +197,102 @@ export const MultiSequenceField: React.FC<{
 				clampTimingValue(target.nodePath, field.key, nextValues[index]),
 			);
 			clearTimingLimits();
+			const retiming = takePlaybackRatePreview(
+				targets.map((target, index) => ({
+					nodePath: target.nodePath,
+					fieldKey: field.key,
+					value: clamped[index],
+					defaultValue: field.fieldSchema.default,
+				})),
+				null,
+			);
+			if (retiming === null) {
+				owner.cancel();
+				return Promise.resolve();
+			}
+
+			const loopDurationChanges = currentTargets.map((target, index) =>
+				values[index] === true
+					? null
+					: getLoopDurationChange({
+							nodePath: target.nodePath,
+							fieldKey: field.key,
+							value: clamped[index],
+							schema: target.controls.schema,
+						}),
+			);
 			const preparesSource =
 				options?.sourceEdit?.type === 'google-font' ||
 				options?.sourceEdit?.type === 'clipboard-param';
 			if (!preparesSource)
 				owner.setDragOverridesBatch(
-					targets.map((target, index) => ({
-						nodePath: target.nodePath,
-						key: field.key,
-						value: Internals.makeStaticDragOverride(clamped[index]),
-					})),
+					targets.flatMap((target, index) => {
+						const loopDuration = loopDurationChanges[index];
+						return [
+							{
+								nodePath: target.nodePath,
+								key: field.key,
+								value: Internals.makeStaticDragOverride(clamped[index]),
+							},
+							...(loopDuration === null
+								? []
+								: [
+										{
+											nodePath: target.nodePath,
+											key: 'durationInFrames',
+											value: Internals.makeStaticDragOverride(loopDuration),
+										},
+									]),
+						];
+					}),
 					updateDragOverridesBatch,
 				);
 			return finishEdit(
-				saveSequencePropsWithResult({
-					changes: currentTargets.map((target, index) => ({
-						fileName: target.nodePath.absolutePath,
-						nodePath: target.nodePath,
-						fieldKey: field.key,
-						value: clamped[index],
-						defaultValue:
-							field.typeName === 'string' ||
-							field.typeName === 'text-content' ||
-							field.fieldSchema.default === undefined
-								? null
-								: JSON.stringify(field.fieldSchema.default),
-						schema: target.controls.schema,
-						sourceEdit: options?.sourceEdit,
-					})),
-					addedKeyframes: null,
-					movedKeyframes: null,
-					setPropStatuses: preparesSource
-						? setPropStatuses
-						: owner.setPropStatuses,
-					clientId: previewServerState.clientId,
-					undoLabel: `Update ${field.description ?? field.key} on selected sequences`,
-					redoLabel: `Update ${field.description ?? field.key} on selected sequences again`,
+				unstable_batchedUpdates(() => {
+					retiming.commit();
+					return saveSequencePropsWithResult({
+						changes: currentTargets.flatMap((target, index) => {
+							const base = {
+								fileName: target.nodePath.absolutePath,
+								nodePath: target.nodePath,
+								schema: target.controls.schema,
+							};
+							const loopDuration = loopDurationChanges[index];
+							const {update} = getEditorPropEdit({
+								field: field.fieldSchema,
+								key: field.key,
+								propStatus: staticStatuses[index],
+								value: clamped[index],
+							});
+							return [
+								{
+									...base,
+									...propUpdateToSaveChange(
+										update,
+										options?.sourceEdit ?? null,
+									),
+								},
+								...(loopDuration === null
+									? []
+									: [
+											{
+												...base,
+												fieldKey: 'durationInFrames',
+												value: loopDuration,
+												defaultValue: null,
+											},
+										]),
+							];
+						}),
+						addedKeyframes: null,
+						movedKeyframes: null,
+						setPropStatuses: preparesSource
+							? setPropStatuses
+							: owner.setPropStatuses,
+						clientId: previewServerState.clientId,
+						undoLabel: `Update ${field.description ?? field.key} on selected sequences`,
+						redoLabel: `Update ${field.description ?? field.key} on selected sequences again`,
+					});
 				})
 					.then((response) => {
 						if (response && !response.canUpdate)
@@ -210,9 +300,11 @@ export const MultiSequenceField: React.FC<{
 								'The layers could not be updated. Try the edit again.',
 							);
 						owner.acknowledge(response);
+						retiming.preview.acknowledge(response);
 					})
 					.catch((error) => {
 						owner.fail();
+						retiming.preview.fail();
 						showNotification(
 							`Could not save shared control: ${error instanceof Error ? error.message : String(error)}`,
 							3000,
@@ -227,9 +319,14 @@ export const MultiSequenceField: React.FC<{
 			clear,
 			markEdit,
 			takePreview,
+			takePlaybackRatePreview,
+			cancelPlaybackRatePreview,
 			targets,
+			values,
+			staticStatuses,
 			clampTimingValue,
 			clearTimingLimits,
+			getLoopDurationChange,
 			getLoopToggleError,
 			field,
 			updateDragOverridesBatch,

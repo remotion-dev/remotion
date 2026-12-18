@@ -1,0 +1,76 @@
+import {useMemo} from 'react';
+import {AbsoluteFill, Img, useCurrentFrame} from 'remotion';
+
+export const makeImage = () => {
+	const canvas = document.createElement('canvas');
+	canvas.width = 512;
+	canvas.height = 320;
+	const ctx = canvas.getContext('2d');
+	if (!ctx) throw new Error('Missing 2D context');
+	ctx.fillStyle = '#153457';
+	ctx.fillRect(0, 0, 512, 320);
+	ctx.fillStyle = '#ffb92e';
+	for (let x = 0; x < 512; x += 5) ctx.fillRect(x, 0, 2, 320);
+	ctx.fillStyle = '#25bfcf';
+	for (let y = 0; y < 320; y += 7) ctx.fillRect(0, y, 512, 2);
+	return canvas.toDataURL();
+};
+
+const fractional = {left: 16.375, top: 16.625, width: 159.75, height: 119.75};
+export const magnifiedCrops = [
+	{objectFit: 'none', objectPosition: 'left top'},
+	{objectFit: 'none', objectPosition: 'right bottom'},
+	{objectFit: 'cover', objectPosition: 'left top', width: 400, height: 320},
+] as const;
+
+const cases = [
+	{width: 128, height: 80},
+	{},
+	{objectFit: 'contain'},
+	{objectFit: 'cover'},
+	{objectFit: 'cover', height: 80, objectPosition: '0% 0%'},
+	{objectFit: 'cover', width: 137, height: 117, objectPosition: '100% 100%'},
+	{objectFit: 'cover', objectPosition: '20.339% 50%'},
+	{...fractional, objectFit: 'fill'},
+	{...fractional, objectFit: 'contain'},
+	{...fractional, objectFit: 'none'},
+	{...fractional, objectFit: 'scale-down'},
+	{...fractional, transform: 'translateX(1px)'},
+	{...fractional, objectFit: 'contain', transform: 'translateY(-6px)'},
+	{...fractional, objectFit: 'cover', transform: 'translate(-4px, 7px)'},
+] as const;
+
+export const ImageDownscale = ({
+	source,
+	magnified,
+}: {
+	readonly source: string | null;
+	readonly magnified: boolean | null;
+}) => {
+	const frame = useCurrentFrame();
+	const src = useMemo(() => source ?? makeImage(), [source]);
+	return (
+		<AbsoluteFill style={{backgroundColor: 'white'}}>
+			<Img
+				src={src}
+				style={{
+					position: 'absolute',
+					left: 16,
+					top: 16,
+					width: 160,
+					height: 120,
+					...(magnified ? magnifiedCrops : cases)[frame],
+				}}
+			/>
+		</AbsoluteFill>
+	);
+};
+
+export const imageDownscale = {
+	id: 'image-downscale',
+	component: () => <ImageDownscale source={null} magnified={null} />,
+	width: 192,
+	height: 152,
+	fps: 30,
+	durationInFrames: cases.length,
+} as const;
