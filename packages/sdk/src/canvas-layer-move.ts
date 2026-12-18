@@ -250,6 +250,7 @@ export const getCanvasLayerMoveChanges = ({
 		if (source.type === 'keyframed') {
 			optimisticValues.push({
 				...base,
+				effectIndex: null,
 				value: Internals.makeKeyframedDragOverride({
 					status: source.status,
 					frame: source.frame,
@@ -271,6 +272,7 @@ export const getCanvasLayerMoveChanges = ({
 
 		optimisticValues.push({
 			...base,
+			effectIndex: null,
 			value: Internals.makeStaticDragOverride(value),
 		});
 		const isUnsetDefault =

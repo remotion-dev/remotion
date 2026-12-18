@@ -64,6 +64,7 @@ const KeyframeControls: React.FC<{
   const frame = usePlaybackFrame(playback);
   const toggle = getEditorKeyframeToggle({
     nodePathInfo: layer.nodePathInfo,
+    effectIndex: null,
     track: layer.track,
     schema,
     key: fieldKey,
@@ -341,6 +342,7 @@ const KeyframedPropEditor: React.FC<{
     const changed = actions.commitKeyframeChanges([
       {
         nodePathInfo: layer.nodePathInfo,
+        effectIndex: null,
         key: fieldKey,
         schema,
         operation: {

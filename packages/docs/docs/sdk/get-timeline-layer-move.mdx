@@ -177,7 +177,7 @@ The values to show while dragging. Pass each of them to [`controller.optimisticV
 
 ### effectOptimisticValues
 
-The same for the parameters of effects, with the `effectIndex` in addition. `controller.optimisticValues` cannot show them. An application that does not preview effects itself can ignore this array. The effects then move when the change is saved.
+The same for the parameters of effects, with a number as `effectIndex`. Pass each of them to [`controller.optimisticValues.set()`](/docs/sdk/create-editor-controller#optimisticvalues) as well. An application can ignore this array. The effects then move when the change is saved.
 
 ### propChanges
 
@@ -193,7 +193,7 @@ Each change also has a `keyframeDisplayOffsetAdjustmentDelta`. For a nested laye
 
 ### effectKeyframeChanges
 
-The same for the keyframes of effect parameters, with the `effectIndex` in addition. Pass the `operation` to [`updateEffectKeyframes()`](/docs/codemods/update-effect-keyframes).
+The same for the keyframes of effect parameters, with a number as `effectIndex`. Pass the `operation` to [`updateEffectKeyframes()`](/docs/codemods/update-effect-keyframes).
 
 ## Compatibility
 
