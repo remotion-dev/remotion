@@ -1,0 +1,92 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-codemods-get-google-font-loads.png
+title: 'getGoogleFontLoads()'
+crumb: '@remotion/codemods'
+---
+
+# getGoogleFontLoads()
+
+Lists [`loadFont()`](/docs/google-fonts/load-font) calls in a project file in source order, without running the code.
+
+:::warning
+
+_Draft API_: This API is experimental and may change.
+
+:::
+
+```ts twoslash title="get-google-font-loads.ts"
+import {getGoogleFontLoads, type CodemodProject} from '@remotion/codemods';
+
+declare const project: CodemodProject;
+
+const loads = getGoogleFontLoads({project, filePath: 'src/Video.tsx'});
+
+for (const load of loads) {
+  console.log(load.importName, load.style, load.weights, load.subsets);
+}
+```
+
+The function recognizes direct calls to a named `loadFont` import from `@remotion/google-fonts/<importName>`, including aliases such as `loadFont as loadRoboto`.
+It includes calls inside functions and calls whose result is used. An import alone produces no entry.
+Namespace imports, indirect calls through another variable, and [`loadVariableFont()`](/docs/google-fonts/load-variable-font) are outside this list.
+
+## Options
+
+### project
+
+An in-memory [`CodemodProject`](/docs/codemods#project-model).
+
+### filePath
+
+The project-relative or absolute path of the source file.
+
+## Return value
+
+An array of `CodemodGoogleFontLoad` objects, one per call.
+
+### filePath
+
+The matching key in `project.files`.
+
+### importName
+
+The module name, such as `OpenSans` for `@remotion/google-fonts/OpenSans`. Use [`getAvailableFonts()`](/docs/google-fonts/get-available-fonts) to look up the corresponding CSS family name.
+
+### localName
+
+The function name used at the call site, such as `loadRoboto`.
+
+### style
+
+The first argument if it is a string literal, otherwise `null`.
+
+### weights
+
+The weights if specified as an array of string literals, otherwise `null`.
+
+### subsets
+
+The subsets if specified as an array of string literals, otherwise `null`.
+
+### isStandalone
+
+`true` if the call is a statement by itself at the top level of the file. [Cleanup](/docs/codemods/remove-unused-google-font-loads) also checks the arguments and family usage before removing the call.
+
+### location
+
+The start of the call as `{line, column}`, or `null` if unavailable. Lines start at 1 and columns at 0.
+
+## Errors
+
+Throws if the file is missing or cannot be parsed.
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs bun serverlessFunctions clientSideRendering serverSideRendering player studio />
+
+## See also
+
+- [Source code for this function](https://github.com/remotion-dev/remotion/blob/main/packages/codemods/src/google-fonts.ts)
+- [`addGoogleFontLoad()`](/docs/codemods/add-google-font-load)
+- [`removeUnusedGoogleFontLoads()`](/docs/codemods/remove-unused-google-font-loads)
+- [`loadFont()`](/docs/google-fonts/load-font)

@@ -580,6 +580,7 @@ const rotatedScenes: Record<string, React.ReactNode> = {
 export const grid = (
 	scenes: Record<string, React.ReactNode>,
 	columns: number,
+	stride = cell,
 ) => {
 	const entries = Object.entries(scenes);
 	return {
@@ -590,8 +591,8 @@ export const grid = (
 						key={name}
 						style={{
 							position: 'absolute',
-							left: (index % columns) * cell,
-							top: Math.floor(index / columns) * cell,
+							left: (index % columns) * stride,
+							top: Math.floor(index / columns) * stride,
 							width: cell,
 							height: cell,
 						}}
@@ -601,8 +602,8 @@ export const grid = (
 				))}
 			</AbsoluteFill>
 		),
-		width: columns * cell,
-		height: Math.ceil(entries.length / columns) * cell,
+		width: columns * stride,
+		height: Math.ceil(entries.length / columns) * stride,
 		fps: 30,
 		durationInFrames: 1,
 	};
@@ -641,6 +642,10 @@ export const fadingCrossings = {
 	id: 'fading-crossings',
 } as const;
 
+// Pack these 100px faces closer together without resizing their 180px
+// perspective containing blocks or changing their local pixel coordinates.
+const crossingStride = 136;
+
 const crossingGrid = (id: string, fadeFlat: boolean, perspective?: number) =>
 	({
 		...grid(
@@ -669,6 +674,7 @@ const crossingGrid = (id: string, fadeFlat: boolean, perspective?: number) =>
 				),
 			),
 			4,
+			crossingStride,
 		),
 		id,
 	}) as const;
@@ -702,6 +708,7 @@ export const diagonalCrossings = {
 			),
 		),
 		4,
+		crossingStride,
 	),
 	id: 'diagonal-crossings',
 } as const;
@@ -744,6 +751,7 @@ export const fractionalCrossings = {
 			),
 		),
 		4,
+		crossingStride,
 	),
 	id: 'fractional-crossings',
 } as const;

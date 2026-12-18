@@ -441,7 +441,7 @@ test('runs remotion.new independently while requiring both affected jobs', () =>
 		readFileSync(new URL('../workflows/push.yml', import.meta.url), 'utf8'),
 	) as {
 		jobs: {
-			'webrenderer-tests': BrowserJob & {strategy: unknown};
+			'webrenderer-tests': BrowserJob;
 			'browser-studio-tests': BrowserJob;
 			'required-ci': {needs: string[]; steps: Array<Record<string, unknown>>};
 		};
@@ -461,23 +461,9 @@ test('runs remotion.new independently while requiring both affected jobs', () =>
 	).toHaveLength(1);
 	expect(
 		renderer.steps.filter(
-			(step) =>
-				step.run ===
-				'bun run testwebrenderer --log-order=stream -- ${{ matrix.projects }}\n',
+			(step) => step.run === 'bun run testwebrenderer --log-order=stream\n',
 		),
 	).toHaveLength(1);
-	expect(renderer.strategy).toEqual({
-		'fail-fast': false,
-		matrix: {
-			include: [
-				{browser: 'chromium', projects: '--project chromium'},
-				{
-					browser: 'firefox-webkit',
-					projects: '--project firefox --project webkit',
-				},
-			],
-		},
-	});
 	const required = workflow.jobs['required-ci'];
 	expect(required.needs).toContain('webrenderer-tests');
 	expect(required.needs).toContain('browser-studio-tests');
