@@ -5,7 +5,7 @@ import {
 } from './background-image-rect';
 import {drawPerspectiveFill} from './draw-perspective-fill';
 import {supportsProjectedGroups} from './has-hard-image-edges';
-import {preserves3d} from './isolation';
+import {isFlexOrGridContainer, preserves3d} from './isolation';
 import {makeDOMMatrix} from './make-dom-matrix';
 import {isPlainBox} from './opacity';
 import {establishesFixedContainingBlock} from './overflow-clip';
@@ -100,11 +100,7 @@ const collapsesTopMargin = (
 	style.contentVisibility === 'visible' &&
 	style.columnCount === 'auto' &&
 	style.columnWidth === 'auto' &&
-	!/flex|grid/.test(
-		element.parentElement
-			? getComputedStyle(element.parentElement).display
-			: '',
-	);
+	!isFlexOrGridContainer(element.parentElement);
 
 // Only synthesize empty decorations. Never insert measurement nodes into
 // the authored tree, where they could change :empty or sibling selectors.
@@ -584,7 +580,18 @@ export const drawGeneratedBoxes = async ({
 				if (!local.is2D) {
 					child.style.rotate = 'none';
 					child.style.scale = 'none';
-					child.style.transform = shear.multiply(local).toString();
+					// CSS reapplies the transform about the authored origin.
+					// Include its Z translation before projecting depth into X and Y.
+					const [, , originZ = 0] = child.style.transformOrigin
+						.split(' ')
+						.map(parseFloat);
+					const projection = originZ
+						? new DOMMatrix()
+								.translate(0, 0, -originZ)
+								.multiply(shear)
+								.translate(0, 0, originZ)
+						: shear;
+					child.style.transform = projection.multiply(local).toString();
 				}
 			}
 		}

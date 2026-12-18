@@ -527,7 +527,7 @@ export const processNode = async ({
 			return {type: 'skip-children'};
 		}
 
-		const generated =
+		const candidate =
 			!hidden &&
 			!needsGroup &&
 			is3DPrecomposition &&
@@ -538,12 +538,14 @@ export const processNode = async ({
 				? generatedPlane(element, computedStyle, dimensions, totalMatrix)
 				: null;
 		if (
-			generated &&
-			!supportsProjectedGroups(navigator.userAgent) &&
+			candidate &&
+			(candidate.radius || !supportsProjectedGroups(navigator.userAgent)) &&
 			scale === 1 &&
-			drawPaddedPlane(context, generated, parentRect)
+			(await drawPaddedPlane(context, candidate, parentRect))
 		)
 			return {type: 'skip-children'};
+		// A rounded plane that could not be rasterized still needs its CSS corners.
+		const generated = candidate?.radius ? null : candidate;
 		const fill =
 			generated ??
 			(!hidden && !needsGroup && context.filter === 'none'

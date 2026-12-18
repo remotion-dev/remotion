@@ -69,17 +69,22 @@ export const setOpacity = ({
 	};
 };
 
-export const isPlainBox = (element: Element, style: CSSStyleDeclaration) =>
+export const hasPlainBoxPaint = (
+	element: Element,
+	style: CSSStyleDeclaration,
+) =>
 	(element instanceof HTMLDivElement || element instanceof HTMLSpanElement) &&
 	style.backgroundImage === 'none' &&
 	style.backgroundClip === 'border-box' &&
-	style.borderRadius === '0px' &&
 	style.borderWidth === '0px' &&
 	style.boxShadow === 'none' &&
 	style.outlineStyle === 'none' &&
 	style.clipPath === 'none' &&
 	style.backdropFilter === 'none' &&
 	style.willChange === 'auto';
+
+export const isPlainBox = (element: Element, style: CSSStyleDeclaration) =>
+	style.borderRadius === '0px' && hasPlainBoxPaint(element, style);
 
 export const isSingleBackgroundFill = (
 	element: Element,

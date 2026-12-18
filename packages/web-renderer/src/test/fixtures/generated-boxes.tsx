@@ -1,6 +1,40 @@
 import {AbsoluteFill, useCurrentFrame} from 'remotion';
 const Component = () => {
 	const frame = useCurrentFrame();
+	if (frame >= 98) {
+		return (
+			<AbsoluteFill style={{backgroundColor: 'white', padding: 20}}>
+				<style>{`
+.generated-shear {width:200px;height:200px;position:relative;transform-style:preserve-3d;transform:rotate${frame < 100 ? 'Y' : 'X'}(60deg)}
+.generated-shear::before {content:"";position:absolute;left:80px;top:80px;width:40px;height:40px;background:blue;border-radius:2px;transform:translateZ(20px);transform-origin:50% 50% ${frame % 2 ? -10 : 10}px}
+`}</style>
+				<div className="generated-shear" />
+			</AbsoluteFill>
+		);
+	}
+
+	if (frame >= 96) {
+		return (
+			<AbsoluteFill style={{backgroundColor: 'white', padding: 20}}>
+				<style>
+					{
+						'.generated-margin::before {content:"";display:block;background:blue;height:60px;margin-top:20px}'
+					}
+				</style>
+				<div style={{display: frame === 96 ? 'flex' : 'grid'}}>
+					<div style={{display: 'contents'}}>
+						<div style={{display: 'contents'}}>
+							<div
+								className="generated-margin"
+								style={{width: 100, height: 100}}
+							/>
+						</div>
+					</div>
+				</div>
+			</AbsoluteFill>
+		);
+	}
+
 	if (frame >= 72) {
 		const index = frame - 72;
 		const angle = [15, 30, 45, 55, 60, 75][index % 6];
@@ -328,5 +362,5 @@ export const generatedBoxes = {
 	width: 360,
 	height: 240,
 	fps: 30,
-	durationInFrames: 96,
+	durationInFrames: 102,
 } as const;
