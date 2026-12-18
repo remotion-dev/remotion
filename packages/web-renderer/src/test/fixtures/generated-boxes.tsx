@@ -1,6 +1,25 @@
 import {AbsoluteFill, useCurrentFrame} from 'remotion';
 const Component = () => {
 	const frame = useCurrentFrame();
+	if (frame >= 15) {
+		return (
+			<AbsoluteFill
+				style={{backgroundColor: 'white', display: 'block', padding: 20}}
+			>
+				<style>{`
+    .generated-offset {position:relative; width:200px; height:160px; background:#ddd}
+    .generated-offset::before {content:"";display:block;background:blue;width:80px;height:80px;margin-top:20px}
+    .generated-16 {overflow:clip;overflow-clip-margin:content-box;padding:20px}
+    .generated-16::before {position:absolute;inset:0;width:auto;height:auto;margin:0}
+    .generated-17 {perspective:500px;perspective-origin:60px 60px}
+    .generated-17::before {position:absolute;left:60px;top:40px;margin:0;transform:translateZ(100px)}
+    .generated-18 {display:flow-root}
+   `}</style>
+				<div className={`generated-offset generated-${frame}`} />
+			</AbsoluteFill>
+		);
+	}
+
 	if (frame >= 12) {
 		return (
 			<AbsoluteFill style={{backgroundColor: 'white', padding: 20}}>
@@ -121,5 +140,5 @@ export const generatedBoxes = {
 	width: 360,
 	height: 240,
 	fps: 30,
-	durationInFrames: 15,
+	durationInFrames: 19,
 } as const;

@@ -3,6 +3,31 @@ import {withScaffoldVisible} from './with-scaffold-visible';
 
 const cache = new WeakMap<Element, {key: string; image: HTMLImageElement}>();
 
+const collapsesTopMargin = (
+	element: HTMLElement,
+	style: CSSStyleDeclaration,
+	pseudo: CSSStyleDeclaration,
+) =>
+	pseudo.display === 'block' &&
+	pseudo.float === 'none' &&
+	style.display === 'block' &&
+	style.position !== 'absolute' &&
+	style.position !== 'fixed' &&
+	style.float === 'none' &&
+	style.paddingTop === '0px' &&
+	style.borderTopWidth === '0px' &&
+	['visible', 'clip'].includes(style.overflowY) &&
+	!/(layout|paint|strict|content)/.test(style.contain) &&
+	style.containerType === 'normal' &&
+	style.contentVisibility === 'visible' &&
+	style.columnCount === 'auto' &&
+	style.columnWidth === 'auto' &&
+	!/flex|grid/.test(
+		element.parentElement
+			? getComputedStyle(element.parentElement).display
+			: '',
+	);
+
 // Only synthesize empty decorations. Never insert measurement nodes into
 // the authored tree, where they could change :empty or sibling selectors.
 export const hasGeneratedBoxes = (element: Element): boolean =>
@@ -59,12 +84,19 @@ export const drawGeneratedBoxes = ({
 		alignContent: style.alignContent,
 		gap: style.gap,
 		overflow: style.overflow,
+		perspective: style.perspective,
+		perspectiveOrigin: style.perspectiveOrigin,
 		borderRadius: style.borderRadius,
 		direction: style.direction,
 	});
+	host.style.setProperty(
+		'overflow-clip-margin',
+		style.getPropertyValue('overflow-clip-margin'),
+	);
 	// Read the generated styles synchronously before the renderer hides its
 	// scaffold again. A live CSSStyleDeclaration would inherit hidden.
 	const shown = withScaffoldVisible(element, () => {
+		let firstInFlow = true;
 		for (const selector of ['::before', '::after']) {
 			const pseudo = getComputedStyle(element, selector);
 			if (
@@ -128,6 +160,19 @@ export const drawGeneratedBoxes = ({
 				'visibility',
 			]) {
 				box.style.setProperty(property, pseudo.getPropertyValue(property));
+			}
+
+			if (pseudo.position !== 'absolute') {
+				// A collapsed top margin has already moved the measured host.
+				if (
+					firstInFlow &&
+					pseudo.marginTop !== '0px' &&
+					collapsesTopMargin(element, style, pseudo)
+				) {
+					box.style.marginTop = '0px';
+				}
+
+				firstInFlow = false;
 			}
 
 			host.appendChild(box);
