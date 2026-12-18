@@ -82,10 +82,7 @@ export const reorderSequenceHandler: ApiHandler<
 				logLevel,
 				remotionRoot,
 				logLine,
-				description: {
-					undoMessage: `↩️  Reordering of ${sequenceLabel}`,
-					redoMessage: `↪️  Reordering of ${sequenceLabel}`,
-				},
+				actionLabel: `Reorder ${sequenceLabel}`,
 				entryType: 'reorder-sequence',
 				suppressHmrOnFileRestore: false,
 				nodePathRemappings,

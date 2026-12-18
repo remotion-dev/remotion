@@ -1050,8 +1050,7 @@ export const InspectorSequenceSection: React.FC<{
 			movedKeyframes: null,
 			setPropStatuses,
 			clientId: previewServerState.clientId,
-			undoLabel: 'Change border radius representation',
-			redoLabel: 'Change border radius representation again',
+			actionLabel: 'Change border radius representation',
 		});
 	}, [
 		borderRadiusConversion,

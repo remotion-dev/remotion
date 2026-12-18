@@ -6,6 +6,7 @@ import {
 	type CompositionTarget,
 	requireComposition,
 } from './composition-editing';
+import {getDefaultPropEnumType} from './default-prop-enum-type';
 import {findJsxElementPathForDeletion} from './delete-jsx-nodes-internal';
 import {formatSerializedValue} from './format-serialized-value';
 import {getNodeProps} from './get-node-props';
@@ -44,8 +45,10 @@ export const setCompositionDefaultProps = <Project extends CodemodProject>({
 	}
 
 	let input = project.files[node.filePath];
-	let element = findJsxElementPathForDeletion(parseAst(input), node.nodePath)
-		?.node as JSXElement | undefined;
+	let ast = parseAst(input);
+	let element = findJsxElementPathForDeletion(ast, node.nodePath)?.node as
+		| JSXElement
+		| undefined;
 	const logLine = element?.openingElement.loc?.start.line ?? 1;
 	let attribute = element?.openingElement.attributes.find(
 		(attr) =>
@@ -62,10 +65,9 @@ export const setCompositionDefaultProps = <Project extends CodemodProject>({
 		input =
 			inserted.changes.find((change) => change.filePath === node.filePath)
 				?.nextContents ?? input;
-		element = findJsxElementPathForDeletion(
-			parseAst(input),
-			inserted.updatedNode.nodePath,
-		)?.node as JSXElement | undefined;
+		ast = parseAst(input);
+		element = findJsxElementPathForDeletion(ast, inserted.updatedNode.nodePath)
+			?.node as JSXElement | undefined;
 		attribute = element?.openingElement.attributes.find(
 			(attr) =>
 				attr.type === 'JSXAttribute' &&
@@ -82,10 +84,13 @@ export const setCompositionDefaultProps = <Project extends CodemodProject>({
 		throw new Error('Could not locate the defaultProps expression');
 	}
 
-	const serialized = stringifyDefaultProps({
-		props: defaultProps,
-		enumPaths: enumPaths ?? [],
-	});
+	const serialized = stringifyDefaultProps(
+		{
+			props: defaultProps,
+			enumPaths: enumPaths ?? [],
+		},
+		element && enumPaths?.length ? getDefaultPropEnumType(ast, element) : null,
+	);
 	if (serialized === undefined) {
 		throw new Error('Could not serialize the updated defaultProps value');
 	}

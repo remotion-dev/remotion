@@ -46,8 +46,6 @@ export const MultiSequenceField: React.FC<{
 	readonly targets: MultiSequenceTarget[];
 	readonly readOnlyStudio: boolean;
 }> = ({field, targets, readOnlyStudio}) => {
-	const defaultPremountInSeconds = useContext(Internals.DefaultPremountContext);
-	const video = Internals.useVideo();
 	const {
 		clampTimingValue,
 		clearTimingLimits,
@@ -75,31 +73,18 @@ export const MultiSequenceField: React.FC<{
 			target.keyframeTiming,
 		),
 	);
-	const inherited = statuses.map(
-		(status) =>
-			field.key === 'premountFor' &&
-			field.fieldSchema.default === undefined &&
-			status?.status === 'static' &&
-			status.codeValue === undefined,
-	);
-	const values = statuses.map((status, index) => {
-		const fps = targets[index].nodePath.videoConfigValues?.fps ?? video?.fps;
-		return status?.status === 'static'
+	const values = statuses.map((status) =>
+		status?.status === 'static'
 			? Internals.getEffectiveVisualModeValue({
 					propStatus: status,
 					dragOverrideValue: undefined,
-					defaultValue:
-						inherited[index] && fps !== undefined
-							? Math.round(defaultPremountInSeconds * fps)
-							: field.fieldSchema.default,
+					defaultValue: field.fieldSchema.default,
 					shouldResortToDefaultValueIfUndefined: true,
 				})
-			: undefined;
-	});
+			: undefined,
+	);
 	const mixed = values.some(
-		(value, index) =>
-			JSON.stringify(value) !== JSON.stringify(values[0]) ||
-			inherited[index] !== inherited[0],
+		(value) => JSON.stringify(value) !== JSON.stringify(values[0]),
 	);
 	const staticStatuses = statuses.flatMap((status) =>
 		status?.status === 'static' ? [status] : [],
@@ -290,8 +275,7 @@ export const MultiSequenceField: React.FC<{
 							? setPropStatuses
 							: owner.setPropStatuses,
 						clientId: previewServerState.clientId,
-						undoLabel: `Update ${field.description ?? field.key} on selected sequences`,
-						redoLabel: `Update ${field.description ?? field.key} on selected sequences again`,
+						actionLabel: `Update ${field.description ?? field.key} on selected sequences`,
 					});
 				})
 					.then((response) => {
@@ -371,8 +355,6 @@ export const MultiSequenceField: React.FC<{
 			<MultiSequenceNumberField
 				field={field}
 				values={values}
-				forceMixed={inherited.some((value) => value !== inherited[0])}
-				inherited={inherited.every(Boolean)}
 				onPreview={preview}
 				onSave={(next) => save(next, undefined)}
 				onClear={clear}
@@ -403,7 +385,9 @@ export const MultiSequenceField: React.FC<{
 		const editor = (
 			<TimelineFieldValue
 				field={field}
-				effectiveValue={values[0]}
+				effectiveValue={
+					mixed && field.typeName === 'number' ? undefined : values[0]
+				}
 				propStatus={{
 					status: 'static',
 					keyframeDisplayOffsetAdjustment: null,
@@ -474,7 +458,7 @@ export const MultiSequenceField: React.FC<{
 					keyHint: null,
 					label: 'Reset',
 					leftItem: null,
-					disabled: !editable || inherited.every(Boolean),
+					disabled: !editable || values.every((value) => value === undefined),
 					onClick: () =>
 						save(
 							targets.map(() => undefined),
