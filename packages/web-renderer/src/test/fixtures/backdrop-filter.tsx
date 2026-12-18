@@ -215,8 +215,17 @@ const shadows = [
 	'0 0 0 2px #fff8',
 ];
 
+const offsetShadows = [
+	'-6px -5px 3px #0009',
+	'0 4px 8px -2px #0008',
+	'inset 0 2px 3px white, 3px 4px 5px #123a',
+	'-2px 3px 4px black, 3px -2px 8px #fff8',
+];
+
 const RoundedPanel = ({shadow}: {readonly shadow: boolean}) => {
-	const frame = useCurrentFrame();
+	const current = useCurrentFrame();
+	const frame = current % 16;
+	const shadowCases = current < 16 ? shadows : offsetShadows;
 	return (
 		<AbsoluteFill style={{backgroundColor: '#122848'}}>
 			{Array.from({length: 5}, (_, i) => (
@@ -243,7 +252,7 @@ const RoundedPanel = ({shadow}: {readonly shadow: boolean}) => {
 					backgroundColor: frame % 8 < 4 ? 'transparent' : '#ffffff40',
 					backdropFilter: frame < 8 ? 'blur(8px)' : 'brightness(0.5)',
 					border: shadow ? undefined : borders[frame % 4],
-					boxShadow: shadow ? shadows[frame % 4] : undefined,
+					boxShadow: shadow ? shadowCases[frame % 4] : undefined,
 				}}
 			/>
 		</AbsoluteFill>
@@ -263,4 +272,5 @@ export const shadowedBackdrop = {
 	...borderedBackdrop,
 	component: () => <RoundedPanel shadow />,
 	id: 'shadowed-backdrop',
+	durationInFrames: 32,
 };

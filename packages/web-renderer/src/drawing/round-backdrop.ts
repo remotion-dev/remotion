@@ -166,7 +166,20 @@ const maskCorners = ({
 							255) /
 						alpha;
 				pixel.data[3] = alpha;
-				foreground.putImageData(pixel, toX + offsetX, toY + offsetY);
+				// Blend behind the shadow just like the interior of the panel.
+				// Putting the pixel directly on the foreground would replace its shadow.
+				atlas.putImageData(pixel, 0, 0);
+				foreground.drawImage(
+					atlas.canvas,
+					0,
+					0,
+					1,
+					1,
+					toX + offsetX,
+					toY + offsetY,
+					1,
+					1,
+				);
 			};
 
 			if (offsetX > 0) {
@@ -246,7 +259,7 @@ export const drawRoundedBackdrop = async ({
 	const {width, height} = paint.canvas;
 	if (radius * 2 > Math.min(width, height)) return false;
 	const software = hasHardImageEdges();
-	const {x, y, right, bottom} = getShadowOutsets(shadow ?? 'none');
+	const {x, y, right, bottom} = getShadowOutsets(shadow ?? 'none', 'backdrop');
 	if (shadow && (width + x + right > 4096 || height + y + bottom > 4096))
 		return false;
 	const tinted =
@@ -283,8 +296,8 @@ export const drawRoundedBackdrop = async ({
 		}
 
 		const gradients = software ? null : await getBackdropGradients();
-		if (
-			!maskCorners({
+		const applyClip = () =>
+			maskCorners({
 				paint,
 				radius,
 				mask: software ? layer : null,
@@ -293,9 +306,9 @@ export const drawRoundedBackdrop = async ({
 				offsetX: x,
 				offsetY: y,
 				sampleEdges,
-			})
-		)
-			return false;
+			});
+		// Software reuses the foreground canvas as a temporary coverage mask.
+		if (software && !applyClip()) return false;
 		if ((tinted || paintCaption) && ctx && layer) {
 			if (tinted) {
 				if (software) ctx.clearRect(0, 0, width, height);
@@ -347,11 +360,12 @@ export const drawRoundedBackdrop = async ({
 					ctx.restore();
 				}
 			}
+		}
 
-			if (!software) {
-				ctx.globalCompositeOperation = 'destination-over';
-				ctx.drawImage(paint.canvas, x, y);
-			}
+		if (!software) {
+			if (ctx) ctx.globalCompositeOperation = 'destination-over';
+			if (!applyClip()) return false;
+			ctx?.drawImage(paint.canvas, x, y);
 		}
 
 		context.save();

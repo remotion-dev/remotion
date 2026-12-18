@@ -328,15 +328,23 @@ export const drawBorderRadius = ({
 	}
 };
 
-// Reserve the same CSS paint bounds for ordinary and backdrop-filtered boxes.
-export const getShadowOutsets = (boxShadow: string) => {
+// Ordinary boxes can reserve extra space. A backdrop needs the CSS ink bounds.
+export const getShadowOutsets = (
+	boxShadow: string,
+	mode: 'backdrop' | 'ordinary',
+) => {
 	let x = 0;
 	let y = 0;
 	let right = 0;
 	let bottom = 0;
 	for (const shadow of parseBoxShadow(boxShadow)) {
 		if (shadow.inset) continue;
-		const extent = 2 * shadow.blurRadius + Math.max(0, shadow.spreadRadius);
+		// A backdrop clip exposes tangent pixels only within CSS ink overflow.
+		// Chromium expands the blur by three standard deviations (sigma = blur / 2).
+		const extent =
+			mode === 'backdrop'
+				? 1.5 * shadow.blurRadius + shadow.spreadRadius
+				: 2 * shadow.blurRadius + Math.max(0, shadow.spreadRadius);
 		x = Math.max(x, Math.ceil(extent - shadow.offsetX));
 		y = Math.max(y, Math.ceil(extent - shadow.offsetY));
 		right = Math.max(right, Math.ceil(extent + shadow.offsetX));

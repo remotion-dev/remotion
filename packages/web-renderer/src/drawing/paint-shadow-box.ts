@@ -113,7 +113,7 @@ export const prepareShadowBox = async ({
 		ctx.globalAlpha !== 1
 	)
 		return null;
-	const {x, y, right, bottom} = getShadowOutsets(style.boxShadow);
+	const {x, y, right, bottom} = getShadowOutsets(style.boxShadow, 'ordinary');
 	const w = width + x + right;
 	const h = height + y + bottom;
 	if (w > 4096 || h > 4096) return null;
