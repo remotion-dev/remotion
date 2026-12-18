@@ -15,8 +15,9 @@ export const needsGradientImage = (image: string) =>
 	(image.includes('radial-gradient(') &&
 		splitAtTopLevel(image, ',').length > 1);
 
-export const isSvgGradientGroup = (element: Node, image: string) =>
-	element instanceof SVGSVGElement &&
+export const needsGradientGroup = (element: Node, image: string) =>
+	(element instanceof SVGSVGElement ||
+		(element instanceof HTMLElement && element.hasChildNodes())) &&
 	(needsGradientImage(image) || image.startsWith('radial-gradient('));
 
 const images = new WeakMap<Element, {key: string; image: HTMLImageElement}>();

@@ -541,3 +541,47 @@ test('keeps radial stops in layout space when the grid divides fractional pixels
 		0,
 	);
 });
+
+for (const backgroundImage of [
+	'repeating-linear-gradient(90deg, red 0 20px, blue 20px 40px)',
+	'conic-gradient(red 0 50%, blue 50%)',
+	'radial-gradient(circle, red 0 50px, blue 50px)',
+]) {
+	test(`filters the HTML background and child together for ${backgroundImage}`, async () => {
+		const composition = {
+			...repeatingGradients,
+			component: () => (
+				<AbsoluteFill style={{backgroundColor: 'white'}}>
+					<div
+						style={{
+							position: 'absolute',
+							left: 27,
+							top: 19,
+							width: 240,
+							height: 160,
+							filter: 'opacity(0.5)',
+							backgroundImage,
+						}}
+					>
+						<div style={{width: 160, height: 80, backgroundColor: 'lime'}} />
+					</div>
+				</AbsoluteFill>
+			),
+		};
+		const reference = await captureNativeReference(composition, 0, {
+			omitBackground: false,
+		});
+		const actual = await (
+			await renderStillOnWeb({
+				composition,
+				frame: 0,
+				licenseKey: 'free-license',
+				inputProps: {},
+				allowHtmlInCanvas: false,
+			})
+		).blob({format: 'png'});
+		expect(
+			(await compareNativePixels(reference, actual)).mismatchedPixels,
+		).toBe(0);
+	});
+}

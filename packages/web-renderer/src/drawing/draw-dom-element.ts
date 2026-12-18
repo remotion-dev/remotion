@@ -37,6 +37,13 @@ const getReadableImageError = (
 	return null;
 };
 
+// A filter group has its own cutout, but WebKit still samples conic
+// gradients relative to the lower-left corner of the enclosing surface.
+export const gradientOrigins = new WeakMap<
+	OffscreenCanvas,
+	{left: number; bottom: number}
+>();
+
 export const drawImageThroughReadbackCanvas = ({
 	preserveOrigin,
 	drawable,
@@ -106,10 +113,13 @@ export const drawImageThroughReadbackCanvas = ({
 	// Keep those coordinates while copying only the affected pixels.
 	const fits = (w: number, h: number) =>
 		w <= 16384 && h <= 16384 && w * h <= 16 * 1024 ** 2;
-	const expand = preserveOrigin && fits(right, height - top);
-	const originX = expand ? 0 : left;
+	const offset = preserveOrigin ? gradientOrigins.get(context.canvas) : null;
+	const parentX = -(offset?.left ?? 0);
+	const base = height + (offset?.bottom ?? 0);
+	const expand = preserveOrigin && fits(right - parentX, base - top);
+	const originX = expand ? parentX : left;
 	const scratchWidth = right - originX;
-	const scratchHeight = (expand ? height : bottom) - top;
+	const scratchHeight = (expand ? base : bottom) - top;
 	if (
 		context.globalCompositeOperation !== 'source-over' ||
 		width <= 0 ||

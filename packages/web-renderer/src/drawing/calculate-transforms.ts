@@ -21,7 +21,7 @@ import {
 import {hasClippedOverflow} from './overflow-clip';
 import {parseTransformOrigin} from './parse-transform-origin';
 import {svgStylesBeforeFilter} from './preserve-svg-style-selectors';
-import {isSvgGradientGroup} from './repeating-gradient';
+import {needsGradientGroup} from './repeating-gradient';
 import {needsCjkFilterGroup} from './text/cjk';
 import {snapshotSvgTextFonts} from './turn-svg-into-drawable';
 
@@ -759,11 +759,11 @@ export const calculateTransforms = ({
 				(computedStyle.filter !== 'none' &&
 					computedStyle.filter !== 'opacity(1)' &&
 					getLinearLayers(computedStyle) !== null) ||
-				// Replayed gradients and the remaining SVG content are two
+				// Replayed gradients and the remaining content are separate
 				// paints, but the root filter must see one composited image.
 				(computedStyle.filter !== 'none' &&
 					computedStyle.filter !== 'opacity(1)' &&
-					isSvgGradientGroup(element, computedStyle.backgroundImage)) ||
+					needsGradientGroup(element, computedStyle.backgroundImage)) ||
 				// Clip the children before filtering so the blur halo can extend
 				// beyond the overflow edge.
 				(computedStyle.filter.includes('blur(') &&

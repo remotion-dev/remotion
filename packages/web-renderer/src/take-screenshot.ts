@@ -5,6 +5,7 @@ import {splitAtTopLevel} from './drawing/background-image-rect';
 import {is2dMatrix} from './drawing/calculate-transforms';
 import {getCapturePlan} from './drawing/capture-plan';
 import {parseBoxShadow} from './drawing/draw-box-shadow';
+import {gradientOrigins} from './drawing/draw-dom-element';
 import {parseOutlineOffset, parseOutlineWidth} from './drawing/draw-outline';
 import {canApplyCssTransforms} from './drawing/has-transform';
 import {makeDOMMatrix} from './drawing/make-dom-matrix';
@@ -711,6 +712,7 @@ const contains3dTransform = (element: HTMLElement) => {
 };
 
 export const createLayer = async ({
+	gradientOrigin,
 	element,
 	scale,
 	logLevel,
@@ -729,6 +731,7 @@ export const createLayer = async ({
 	internalState: InternalState;
 	onlyBackgroundClipText: boolean;
 	cutout: DOMRect;
+	gradientOrigin?: {left: number; bottom: number} | null;
 	transparent: boolean;
 	htmlInCanvasContext?: HtmlInCanvasContext | null;
 	onHtmlInCanvasLayerOutcome?: (outcome: HtmlInCanvasLayerOutcome) => void;
@@ -740,7 +743,9 @@ export const createLayer = async ({
 	const drawDom = async (state: InternalState) => {
 		const canvas = new OffscreenCanvas(scaledWidth, scaledHeight);
 		const willReadFrequently =
-			!onlyBackgroundClipText && !onlyRoot && needsSolidFillSurface(element);
+			Boolean(gradientOrigin) ||
+			(!onlyBackgroundClipText && !onlyRoot && needsSolidFillSurface(element));
+		if (gradientOrigin) gradientOrigins.set(canvas, gradientOrigin);
 		const context = canvas.getContext('2d', {
 			alpha: transparent,
 			willReadFrequently,

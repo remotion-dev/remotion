@@ -46,12 +46,13 @@ import {hasPreserve3dParent, preserves3d} from './isolation';
 import {getLinearLayers} from './linear-layers';
 import {
 	drawWebKitOpacityFill,
+	isWebKit,
 	prepareOpacityGroup,
 	isSingleBackgroundFill,
 	wrapsSingleFill,
 	setOpacity,
 } from './opacity';
-import {isSvgGradientGroup} from './repeating-gradient';
+import {needsGradientGroup} from './repeating-gradient';
 import {roundToExpandRect} from './round-to-expand-rect';
 import {scaleRect} from './scale-rect';
 import {createInsetDrawable} from './svg-clip-mask';
@@ -547,7 +548,7 @@ export const processNode = async ({
 			filter &&
 			!filter.includes('url(') &&
 			(getLinearLayers(computedStyle) !== null ||
-				isSvgGradientGroup(element, computedStyle.backgroundImage));
+				needsGradientGroup(element, computedStyle.backgroundImage));
 		const fullLayer = getPrecomposedLayerGeometry({
 			dimensions,
 			precomposeRect,
@@ -596,7 +597,26 @@ export const processNode = async ({
 		// scrollers and transforms outside it just as for a text mask.
 		const disableTextSnap =
 			internalState.disableTextSnap || !transforms.canSnapText(scale > 1);
+		const conicGroup =
+			filteredGradients &&
+			computedStyle.backgroundImage.includes('conic-gradient(') &&
+			isWebKit(navigator.userAgent) &&
+			totalMatrix.isIdentity &&
+			scale === layerScale;
+		const layerLeft = (layerRect.left - parentRect.left) * scale;
+		const bottom =
+			context.canvas.height -
+			Math.ceil(layerRect.height * scale) -
+			(layerRect.top - parentRect.top) * scale;
 		const tempContext = await createLayer({
+			gradientOrigin:
+				conicGroup &&
+				Number.isInteger(layerLeft) &&
+				Number.isInteger(bottom) &&
+				layerLeft >= 0 &&
+				bottom >= 0
+					? {left: layerLeft, bottom}
+					: null,
 			transparent: true,
 			cutout: layerRect,
 			element,

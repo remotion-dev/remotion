@@ -196,7 +196,12 @@ export const drawBackground = async ({
 	if (
 		backgroundImage.startsWith('radial-gradient(') &&
 		!clipText &&
-		(positioningArea.left !== boundingRect.left ||
+		// Group painting temporarily replaces the filter with opacity(1).
+		// WebKit needs CSS stop placement before filtering the combined image.
+		((isWebKit(agent) &&
+			computedStyle.filter === 'opacity(1)' &&
+			element.hasChildNodes()) ||
+			positioningArea.left !== boundingRect.left ||
 			positioningArea.top !== boundingRect.top ||
 			positioningArea.width !== boundingRect.width ||
 			positioningArea.height !== boundingRect.height)
