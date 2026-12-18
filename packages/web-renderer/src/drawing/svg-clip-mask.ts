@@ -1,3 +1,4 @@
+import {getClipTemplate} from './clip-path';
 import type {InsetPaint} from './inset-paint';
 import {appendResourceDefs, createNativeMaskSvg} from './native-mask-svg';
 import {turnSvgIntoDrawable} from './turn-svg-into-drawable';
@@ -19,6 +20,27 @@ const createInsetDrawable = ({
 
 	target.style.clipPath = clipPath;
 	return turnSvgIntoDrawable(svg, fill?.fontSources ?? null, null);
+};
+
+const copyGeometry = (original: SVGElement, child: SVGElement) => {
+	const style = getComputedStyle(original);
+	const geometry =
+		original instanceof SVGUseElement
+			? ['x', 'y']
+			: original instanceof SVGRectElement
+				? ['x', 'y', 'width', 'height', 'rx', 'ry']
+				: original instanceof SVGCircleElement
+					? ['cx', 'cy', 'r']
+					: original instanceof SVGEllipseElement
+						? ['cx', 'cy', 'rx', 'ry']
+						: [];
+	for (const property of geometry) {
+		child.style.setProperty(
+			property,
+			style.getPropertyValue(property),
+			'important',
+		);
+	}
 };
 
 // Keep the original resource viewport and let the native HTML clipping driver
@@ -93,6 +115,8 @@ export const createSvgClipMask = ({
 		);
 	}
 
+	const defs = resource.ownerDocument.createElementNS(namespace, 'defs');
+	const templates = new Map<SVGGeometryElement, string>();
 	const originals = Array.from(resource.children);
 	withScaffoldVisible(resource, () => {
 		for (let i = 0; i < originals.length; i++) {
@@ -102,25 +126,30 @@ export const createSvgClipMask = ({
 			child.style.clipRule = style.clipRule;
 			child.style.display = style.display;
 			child.style.visibility = style.visibility;
-			const geometry =
-				original instanceof SVGRectElement
-					? ['x', 'y', 'width', 'height', 'rx', 'ry']
-					: original instanceof SVGCircleElement
-						? ['cx', 'cy', 'r']
-						: original instanceof SVGEllipseElement
-							? ['cx', 'cy', 'rx', 'ry']
-							: [];
-			for (const property of geometry) {
-				child.style.setProperty(
-					property,
-					style.getPropertyValue(property),
-					'important',
-				);
+			copyGeometry(original, child);
+			if (original instanceof SVGUseElement) {
+				const template = getClipTemplate(original);
+				child.removeAttributeNS('http://www.w3.org/1999/xlink', 'href');
+				child.removeAttribute('href');
+				if (!template) continue;
+				// Keep instance offsets and transforms on the use. Its source is outside
+				// the isolated mask, so give each referenced shape a local definition.
+				let id = templates.get(template);
+				if (!id) {
+					const shape = template.cloneNode(false) as SVGGeometryElement;
+					id = `remotion-clip-shape-${templates.size}`;
+					shape.id = id;
+					copyGeometry(template, shape);
+					shape.style.display = getComputedStyle(template).display;
+					defs.appendChild(shape);
+					templates.set(template, id);
+				}
+
+				child.setAttribute('href', '#' + id);
 			}
 		}
 	});
 
-	const defs = resource.ownerDocument.createElementNS(namespace, 'defs');
 	defs.appendChild(clip);
 	appendResourceDefs(svg, defs, resource.ownerSVGElement);
 

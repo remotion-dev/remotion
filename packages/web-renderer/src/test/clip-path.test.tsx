@@ -1,7 +1,7 @@
 import {expect, test, vi} from 'vitest';
 import {page} from 'vitest/browser';
 import {calculateTransforms} from '../drawing/calculate-transforms';
-import {parseClipPath} from '../drawing/clip-path';
+import {getClipTemplate, parseClipPath} from '../drawing/clip-path';
 import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
 import {expectNativePixels} from './expect-native-pixels';
@@ -352,5 +352,91 @@ test('rasterizes URL clips at the CSS scale of the box and its ancestors', async
 		}
 	} finally {
 		draws.mockRestore();
+	}
+});
+
+test('clips with local SVG use instances and implicitly closed polylines', async () => {
+	const composition = {
+		id: 'reused-clip-geometry',
+		width: 320,
+		height: 100,
+		fps: 30,
+		durationInFrames: 1,
+		component: () => (
+			<div
+				style={{
+					width: 320,
+					height: 100,
+					backgroundColor: 'white',
+					display: 'flex',
+				}}
+			>
+				<svg width={0} height={0} style={{position: 'absolute'}}>
+					<defs>
+						<style>{`#template-block {width:32px} #template-hidden {display:none}`}</style>
+						<rect id="template-block" width={14} height={40} />
+						<rect id="template-hidden" width={140} height={100} />
+						<path
+							id="template-path"
+							d="M0 0H32V24H0Z"
+							transform="translate(4 4)"
+						/>
+						<clipPath id="instances">
+							<use href="#template-hidden" />
+							<use href="#template-block" x={100} visibility="hidden" />
+							<use href="#template-block" x={8} y={8} />
+							<use href="#template-block" x={28} y={28} />
+							<use xlinkHref="#template-path" x={72} y={52} />
+						</clipPath>
+						<clipPath id="open-contour">
+							<polyline points="8,8 64,8 64,32 32,32 32,80 8,80" />
+						</clipPath>
+					</defs>
+				</svg>
+				<div style={{width: 160, height: 100, clipPath: 'url(#instances)'}}>
+					<div
+						style={{width: '100%', height: '100%', backgroundColor: 'blue'}}
+					/>
+				</div>
+				<div
+					style={{
+						width: 160,
+						height: 100,
+						clipPath: 'url(#open-contour)',
+						backgroundColor: 'red',
+					}}
+				/>
+			</div>
+		),
+	};
+	await expectNativePixels({composition, frame: 0, scale: 1});
+});
+
+test('rejects non-local or indirect SVG clip templates', () => {
+	const namespace = 'http://www.w3.org/2000/svg';
+	const svg = document.createElementNS(namespace, 'svg');
+	const use = document.createElementNS(namespace, 'use');
+	use.id = 'clip-cycle';
+	svg.append(use);
+	const group = document.createElementNS(namespace, 'g');
+	group.id = 'clip-group';
+	svg.append(group);
+	const rect = document.createElementNS(namespace, 'rect');
+	rect.id = 'clip-source';
+	svg.append(rect);
+	document.body.append(svg);
+	try {
+		for (const href of ['#clip-cycle', '#clip-group', '#absent', '#%zz']) {
+			use.setAttribute('href', href);
+			expect(getClipTemplate(use)).toBeNull();
+		}
+
+		use.remove();
+		use.setAttribute('href', '#clip-source');
+		expect(getClipTemplate(use)).toBe(rect);
+		use.setAttribute('href', 'https://example.invalid/clip.svg#clip-source');
+		expect(getClipTemplate(use)).toBeNull();
+	} finally {
+		svg.remove();
 	}
 });

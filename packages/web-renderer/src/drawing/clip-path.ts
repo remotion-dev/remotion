@@ -1,4 +1,4 @@
-import {getLocalSvgFragmentId} from './local-svg-fragment';
+import {getFragmentTarget, getLocalSvgFragmentId} from './local-svg-fragment';
 type ClipPathNone = {type: 'none'};
 type ClipPathReference = {type: 'url'; source: string};
 type ClipPathPolygon = {
@@ -325,6 +325,22 @@ const getReferencedShape = (
 	};
 };
 
+const isClipShape = (node: Element): node is SVGGeometryElement =>
+	node instanceof SVGRectElement ||
+	node instanceof SVGCircleElement ||
+	node instanceof SVGEllipseElement ||
+	node instanceof SVGPolygonElement ||
+	node instanceof SVGPolylineElement ||
+	node instanceof SVGPathElement;
+
+// Only direct, same-document geometry is valid here. Do not follow chains of uses.
+export const getClipTemplate = (use: SVGUseElement) => {
+	const id = getLocalSvgFragmentId(use.href.baseVal, use);
+	if (!id) return null;
+	const target = getFragmentTarget(use, id);
+	return target && isClipShape(target) ? target : null;
+};
+
 export const getSvgClipForPrecompositing = (
 	clipPath: string,
 	element: Element,
@@ -350,11 +366,8 @@ export const getSvgClipForPrecompositing = (
 	if (element instanceof HTMLElement) {
 		return children.every(
 			(node) =>
-				node instanceof SVGRectElement ||
-				node instanceof SVGCircleElement ||
-				node instanceof SVGEllipseElement ||
-				node instanceof SVGPolygonElement ||
-				node instanceof SVGPathElement,
+				isClipShape(node) ||
+				(node instanceof SVGUseElement && getClipTemplate(node) !== null),
 		)
 			? resource
 			: null;
