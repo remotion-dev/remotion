@@ -3,7 +3,11 @@ import {page} from 'vitest/browser';
 import '../symbol-dispose';
 import {renderStillOnWeb} from '../render-still-on-web';
 import {scaledBaseline as composition} from './fixtures/scaled-baseline';
-import {captureNativeReference, compareNativePixels} from './native-reference';
+import {
+	captureNativeReference,
+	compareNativePixels,
+	countNativePixels,
+} from './native-reference';
 
 for (const scale of [1, 1.25, 1.5, 2, 2.5, 3, 4]) {
 	// Large reference captures can exceed the per-test deadline on CI when batched.
@@ -117,4 +121,64 @@ test('a fractionally scrolled caption aligns its gradient mask with its foregrou
 	expect(
 		(await compareNativePixels(foreground, maskImage)).mismatchedPixels,
 	).toBe(0);
+});
+
+test('a viewport-fixed caption keeps its baseline while unrelated content scrolls', async (t) => {
+	if (t.task.file.projectName !== 'chromium') {
+		t.skip();
+		return;
+	}
+
+	const render = async (scroll: number, contained: boolean) =>
+		(
+			await renderStillOnWeb({
+				composition: {
+					...composition,
+					width: 180,
+					height: 120,
+					component: () => (
+						<div
+							ref={(node) => {
+								if (node) node.scrollTop = scroll;
+							}}
+							style={{
+								overflow: 'auto',
+								width: 180,
+								height: 120,
+								contain: contained ? 'layout' : undefined,
+							}}
+						>
+							<div style={{height: 300}} />
+							<div
+								style={{
+									position: 'fixed',
+									left: 10,
+									top: 0,
+									font: 'bold 16px/24px Arial',
+								}}
+							>
+								HELLO
+								<br />
+								WORLD
+							</div>
+						</div>
+					),
+				},
+				scale: 1.5,
+				frame: 0,
+				licenseKey: 'free-license',
+				inputProps: {},
+				allowHtmlInCanvas: false,
+			})
+		).blob({format: 'png'});
+	const before = await render(0, false);
+	const after = await render(1, false);
+	expect((await compareNativePixels(before, after)).mismatchedPixels).toBe(0);
+
+	// Layout containment makes the scroller the fixed containing block.
+	const local = await render(0, true);
+	const moved = await render(1, true);
+	expect(
+		(await countNativePixels(local, moved)).mismatchedPixels,
+	).toBeGreaterThan(0);
 });

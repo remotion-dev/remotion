@@ -1,6 +1,10 @@
 import type {LogLevel} from 'remotion';
 import {Internals} from 'remotion';
-import {snapTextOffset, type TextMeasurement} from '../calculate-transforms';
+import {
+	snapTextOffset,
+	scrollMovesElement,
+	type TextMeasurement,
+} from '../calculate-transforms';
 import type {DrawFn} from '../drawn-fn';
 import {setFilter} from '../filter';
 import {ellipsizePlainSingleLine, findWords} from './find-line-breaks.text';
@@ -231,7 +235,7 @@ export const drawText = ({
 					node && !node.hasAttribute('data-remotion-scaffold');
 					node = node.parentElement
 				) {
-					if (!node.scrollTop) continue;
+					if (!node.scrollTop || !scrollMovesElement(span, node)) continue;
 					const offset = Math.fround(
 						node.scrollTop * (node.currentCSSZoom ?? 1),
 					);

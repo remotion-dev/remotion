@@ -529,9 +529,28 @@ export const hasOwnFractionalScroll = (node: Element) => {
 	);
 };
 
+// Only inspect positioning when an ancestor actually scrolls. A fixed or
+// absolute descendant can escape intermediate scroll containers.
+export const scrollMovesElement = (element: Element, scroller: Element) => {
+	for (
+		let node: Element | null = element;
+		node && node !== scroller;
+		node = node.parentElement
+	) {
+		if (!(node instanceof HTMLElement)) continue;
+		const {position} = getComputedStyle(node);
+		if (position !== 'fixed' && position !== 'absolute') continue;
+		const {offsetParent} = node;
+		if (!offsetParent || !scroller.contains(offsetParent)) return false;
+	}
+
+	return true;
+};
+
 const hasFractionalScroll = (element: Element, root: Element) => {
 	for (let node = element.parentElement; node; node = node.parentElement) {
-		if (hasOwnFractionalScroll(node)) return true;
+		if (hasOwnFractionalScroll(node) && scrollMovesElement(element, node))
+			return true;
 		if (node === root) break;
 	}
 
