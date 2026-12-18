@@ -80,6 +80,7 @@ const parseJSON = (str: string, schema: AnyZodSchema): State => {
 };
 
 export const RenderModalJSONPropsEditor: React.FC<{
+	readonly readOnly: boolean;
 	readonly value: unknown;
 	readonly setValue: React.Dispatch<
 		React.SetStateAction<Record<string, unknown>>
@@ -91,6 +92,7 @@ export const RenderModalJSONPropsEditor: React.FC<{
 	readonly compositionId: string;
 	readonly layout?: 'default' | 'inspector';
 }> = ({
+	readOnly,
 	setValue,
 	value,
 	defaultProps,
@@ -214,9 +216,10 @@ export const RenderModalJSONPropsEditor: React.FC<{
 		<div style={layout === 'inspector' ? inspectorScrollable : scrollable}>
 			<RemTextarea
 				aria-label="Input props JSON"
-				indentWithTab
-				onChange={onChange}
-				onBlur={onQuickSave}
+				readOnly={readOnly}
+				indentWithTab={!readOnly}
+				onChange={readOnly ? undefined : onChange}
+				onBlur={readOnly ? undefined : onQuickSave}
 				value={localValue.str}
 				status={localValue.validJSON ? 'ok' : 'error'}
 				style={textAreaStyle}
@@ -239,25 +242,29 @@ export const RenderModalJSONPropsEditor: React.FC<{
 					/>
 				) : null}
 			</div>
-			<Spacing y={1} />
-			<Row>
-				<Button
-					disabled={!(hasChanged || !localValue.validJSON)}
-					onClick={reset}
-					size={buttonSize}
-				>
-					Reset
-				</Button>
-				<Flex />
-				<Button
-					disabled={!localValue.validJSON}
-					onClick={onPretty}
-					size={buttonSize}
-				>
-					Format
-				</Button>
-				<Spacing x={1} />
-			</Row>
+			{readOnly ? null : (
+				<>
+					<Spacing y={1} />
+					<Row>
+						<Button
+							disabled={!(hasChanged || !localValue.validJSON)}
+							onClick={reset}
+							size={buttonSize}
+						>
+							Reset
+						</Button>
+						<Flex />
+						<Button
+							disabled={!localValue.validJSON}
+							onClick={onPretty}
+							size={buttonSize}
+						>
+							Format
+						</Button>
+						<Spacing x={1} />
+					</Row>
+				</>
+			)}
 		</div>
 	);
 };

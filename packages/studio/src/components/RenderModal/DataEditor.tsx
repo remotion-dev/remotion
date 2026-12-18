@@ -3,12 +3,7 @@ import type {_InternalTypes, SerializedJSONWithCustomFields} from 'remotion';
 import {getInputProps} from 'remotion';
 import {NoReactInternals} from 'remotion/no-react';
 import {StudioServerConnectionCtx} from '../../helpers/client-id';
-import {
-	BACKGROUND,
-	BLUE,
-	DIVIDER_BORDER,
-	LIGHT_TEXT,
-} from '../../helpers/colors';
+import {BACKGROUND, DIVIDER_BORDER, LIGHT_TEXT} from '../../helpers/colors';
 import {CompactExplanation} from '../CompactExplanation';
 import {useZodIfPossible, useZodTypesIfPossible} from '../get-zod-if-possible';
 import {INSPECTOR_PANEL_HORIZONTAL_PADDING} from '../InspectorPanelLayout';
@@ -16,10 +11,7 @@ import {Flex, Spacing} from '../layout';
 import {ValidationMessage} from '../NewComposition/ValidationMessage';
 import type {SegmentedControlItem} from '../SegmentedControl';
 import {SegmentedControl} from '../SegmentedControl';
-import type {
-	RenderModalWarning,
-	TypeCanSaveState,
-} from './get-render-modal-warnings';
+import type {RenderModalWarning} from './get-render-modal-warnings';
 import {getRenderModalWarnings} from './get-render-modal-warnings';
 import {RenderModalJSONPropsEditor} from './RenderModalJSONPropsEditor';
 import {resolveCompositionSchema} from './SchemaEditor/infer-zod-schema-from-value';
@@ -105,19 +97,6 @@ const tabWrapper: React.CSSProperties = {
 	alignItems: 'center',
 };
 
-const resolveLinkStyle: React.CSSProperties = {
-	color: BLUE,
-	fontSize: 13,
-	fontFamily: 'sans-serif',
-	textDecoration: 'underline',
-	whiteSpace: 'nowrap',
-};
-
-const compactResolveLinkStyle: React.CSSProperties = {
-	...resolveLinkStyle,
-	fontSize: 12,
-};
-
 const persistanceKey = 'remotion.show-render-modalwarning';
 
 const getPersistedShowWarningState = () => {
@@ -134,17 +113,13 @@ const setPersistedShowWarningState = (val: boolean) => {
 };
 
 export const useDataEditorWarnings = ({
-	canSaveDefaultProps,
 	defaultProps,
 	mode,
 	propsEditType,
-	showCannotSaveDefaultPropsWarning,
 }: {
-	readonly canSaveDefaultProps: TypeCanSaveState | null;
 	readonly defaultProps: Record<string, unknown>;
 	readonly mode: DataEditorMode;
 	readonly propsEditType: PropsEditType;
-	readonly showCannotSaveDefaultPropsWarning: boolean;
 }) => {
 	const inJSONEditor = mode === 'json';
 	const serializedJSON: SerializedJSONWithCustomFields | null = useMemo(() => {
@@ -162,28 +137,13 @@ export const useDataEditorWarnings = ({
 		);
 	}, [inJSONEditor, defaultProps]);
 
-	const cliProps = getInputProps();
-
 	const warnings = useMemo(() => {
 		return getRenderModalWarnings({
-			canSaveDefaultProps,
-			cliProps,
-			isCustomDateUsed: serializedJSON ? serializedJSON.customDateUsed : false,
-			customFileUsed: serializedJSON ? serializedJSON.customFileUsed : false,
-			inJSONEditor,
+			cliProps: serializedJSON === null ? {} : getInputProps(),
+			serializedJSON,
 			propsEditType,
-			jsMapUsed: serializedJSON ? serializedJSON.mapUsed : false,
-			jsSetUsed: serializedJSON ? serializedJSON.setUsed : false,
-			showCannotSaveDefaultPropsWarning,
 		});
-	}, [
-		cliProps,
-		canSaveDefaultProps,
-		inJSONEditor,
-		propsEditType,
-		serializedJSON,
-		showCannotSaveDefaultPropsWarning,
-	]);
+	}, [propsEditType, serializedJSON]);
 
 	return {serializedJSON, warnings};
 };
@@ -213,9 +173,8 @@ export const useDataEditorWarningVisibility = () => {
 export const DataEditor: React.FC<{
 	readonly unresolvedComposition: _InternalTypes['AnyComposition'];
 	readonly defaultProps: Record<string, unknown>;
-	readonly setDefaultProps: UpdaterFunction<Record<string, unknown>>;
+	readonly setDefaultProps: UpdaterFunction<Record<string, unknown>> | null;
 	readonly propsEditType: PropsEditType;
-	readonly canSaveDefaultProps: TypeCanSaveState | null;
 	readonly schemaErrorMode?: SchemaErrorMode;
 	readonly layout?: DataEditorLayout;
 	readonly mode?: DataEditorMode;
@@ -230,7 +189,6 @@ export const DataEditor: React.FC<{
 	defaultProps,
 	setDefaultProps,
 	propsEditType,
-	canSaveDefaultProps,
 	schemaErrorMode = 'full',
 	layout = 'default',
 	mode: controlledMode,
@@ -263,11 +221,9 @@ export const DataEditor: React.FC<{
 	const showWarning = controlledShowWarning ?? internalShowWarning;
 	const setShowWarning = controlledSetShowWarning ?? internalSetShowWarning;
 	const {serializedJSON, warnings: computedWarnings} = useDataEditorWarnings({
-		canSaveDefaultProps,
 		defaultProps,
 		mode,
 		propsEditType,
-		showCannotSaveDefaultPropsWarning: true,
 	});
 	const warnings = controlledWarnings ?? computedWarnings;
 
@@ -275,7 +231,7 @@ export const DataEditor: React.FC<{
 		React.SetStateAction<Record<string, unknown>>
 	> = useCallback(
 		(newProps) => {
-			setDefaultProps(
+			setDefaultProps?.(
 				typeof newProps === 'function' ? newProps : () => newProps,
 				{shouldSave: false},
 			);
@@ -284,7 +240,7 @@ export const DataEditor: React.FC<{
 	);
 
 	const onSave = useCallback(() => {
-		setDefaultProps((p) => p, {shouldSave: true});
+		setDefaultProps?.((p) => p, {shouldSave: true});
 	}, [setDefaultProps]);
 
 	const z = useZodIfPossible();
@@ -397,6 +353,7 @@ export const DataEditor: React.FC<{
 		!hideModeControls || (!hideWarningButton && warnings.length > 0);
 	const shouldRenderWarningMessages = showWarning && warnings.length > 0;
 	const compactLayout = layout === 'inspector';
+	const readOnly = setDefaultProps === null;
 
 	return (
 		<div style={layout === 'inspector' ? inspectorOuter : outer}>
@@ -432,22 +389,6 @@ export const DataEditor: React.FC<{
 										align="flex-start"
 										type="warning"
 										size={compactLayout ? 'compact' : 'default'}
-										action={
-											warning.resolveLink ? (
-												<a
-													href={warning.resolveLink}
-													target="_blank"
-													rel="noopener noreferrer"
-													style={
-														compactLayout
-															? compactResolveLinkStyle
-															: resolveLinkStyle
-													}
-												>
-													Resolve
-												</a>
-											) : null
-										}
 									/>
 								</React.Fragment>
 							))
@@ -472,6 +413,8 @@ export const DataEditor: React.FC<{
 				)
 			) : (
 				<RenderModalJSONPropsEditor
+					key={readOnly ? 'read-only' : 'editable'}
+					readOnly={readOnly}
 					value={defaultProps ?? {}}
 					setValue={jsonEditorSetValue}
 					onSave={onSave}

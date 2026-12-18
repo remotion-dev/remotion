@@ -5,18 +5,7 @@ import type {
 	SequencePropsSubscriptionKey,
 } from 'remotion';
 import type {CodePosition} from '../../error-overlay/react-overlay/utils/get-source-map';
-import {
-	COMPUTED_VALUE_COLOR,
-	LIGHT_TEXT,
-	TRANSPARENT,
-	WHITE,
-	WHITE_ALPHA_40,
-} from '../../helpers/colors';
-import {
-	FOCUS_VISIBLE_ONLY_CLASS_NAME,
-	HOVERABLE_CLASS_NAME,
-	hoverableStyle,
-} from '../../helpers/hoverable';
+import {COMPUTED_VALUE_COLOR, WHITE_ALPHA_40} from '../../helpers/colors';
 import type {
 	SchemaFieldInfo,
 	TimelineFieldOnDragEnd,
@@ -24,6 +13,7 @@ import type {
 	TimelineFieldOnSave,
 } from '../../helpers/timeline-layout';
 import {SetSelectedModalContext} from '../../state/modals';
+import {fixLinkClassName, fixLinkStyle} from '../fix-link-style';
 import {formatTimelineFieldValueForDisplay} from './timeline-field-display-utils';
 import {TimelineArrayField} from './TimelineArrayField';
 import {
@@ -61,28 +51,6 @@ const computedValue: React.CSSProperties = {
 	whiteSpace: 'nowrap',
 };
 
-const fixLinkBase: React.CSSProperties = {
-	...hoverableStyle({
-		idleBackground: TRANSPARENT,
-		hoverBackground: TRANSPARENT,
-		idleColor: LIGHT_TEXT,
-		hoverColor: WHITE,
-	}),
-	display: 'inline-block',
-	flexShrink: 0,
-	fontSize: 10,
-	fontStyle: 'normal',
-	fontWeight: 600,
-	lineHeight: 1,
-	textDecoration: 'none',
-	width: 17,
-	appearance: 'none',
-	background: 'none',
-	border: 'none',
-	cursor: 'default',
-	padding: 0,
-};
-
 export const UnsupportedStatus: React.FC<{
 	readonly label: React.ReactNode;
 	readonly onFix?: () => void;
@@ -94,7 +62,10 @@ export const UnsupportedStatus: React.FC<{
 
 	const fixLink: React.CSSProperties = React.useMemo(() => {
 		return {
-			...fixLinkBase,
+			...fixLinkStyle,
+			fontSize: 10,
+			lineHeight: 1,
+			width: 17,
 			opacity: visible ? 1 : 0,
 			pointerEvents: visible ? 'auto' : 'none',
 		};
@@ -131,7 +102,7 @@ export const UnsupportedStatus: React.FC<{
 			{onFix ? (
 				<button
 					type="button"
-					className={`${FOCUS_VISIBLE_ONLY_CLASS_NAME} ${HOVERABLE_CLASS_NAME}`}
+					className={fixLinkClassName}
 					style={fixLink}
 					aria-label="Fix computed Studio value"
 					onClick={(event) => {

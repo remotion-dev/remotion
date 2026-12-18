@@ -56,7 +56,8 @@ const untouched    = {keep:"this spacing"}
 export const Root=()=>(
 	<Composition
 		id='Comp'
-		defaultProps={{old : "value"}}
+		defaultProps={{old : \`multiline
+value\`}}
 	/>
 )
 `;

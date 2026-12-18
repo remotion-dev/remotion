@@ -13,6 +13,8 @@ export const Root = () => <Composition
   height={1080}
   defaultProps={{
     title: 'Hello',
+    code: \`first line
+second line: \\\${value}\`,
     audio: staticFile('my folder/audio #1.wav'),
     publishedAt: new Date('2026-07-29T00:00:00.000Z'),
     options: [{mode: 'fast' as const}],
@@ -23,6 +25,7 @@ export const Root = () => <Composition
 		canUpdate: true,
 		currentDefaultProps: {
 			title: 'Hello',
+			code: `first line\nsecond line: \${value}`,
 			audio: 'remotion-file:my%20folder/audio%20%231.wav',
 			publishedAt: 'remotion-date:2026-07-29T00:00:00.000Z',
 			options: [{mode: 'fast'}],

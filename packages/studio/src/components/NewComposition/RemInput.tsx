@@ -11,6 +11,7 @@ import {
 	BLACK_ALPHA_60,
 	FAIL_COLOR,
 	INPUT_BACKGROUND,
+	LIGHT_TEXT,
 	SELECTED_BACKGROUND,
 	WARNING_COLOR,
 	WHITE,
@@ -80,13 +81,14 @@ const RemInputForwardRef: React.ForwardRefRenderFunction<
 		return {
 			backgroundColor: INPUT_BACKGROUND,
 			...inputBaseStyle,
+			...(props.readOnly ? {color: LIGHT_TEXT} : null),
 			...(small ? compactInputStyle : null),
 			width: '100%',
 			borderColor: getInputBorderColor({isFocused, status}),
 			textAlign: rightAlign ? 'right' : 'left',
 			...(props.style ?? {}),
 		};
-	}, [isFocused, rightAlign, props.style, small, status]);
+	}, [isFocused, rightAlign, props.readOnly, props.style, small, status]);
 
 	useImperativeHandle(ref, () => {
 		return inputRef.current as HTMLInputElement;
@@ -116,7 +118,11 @@ const RemInputForwardRef: React.ForwardRefRenderFunction<
 			ref={inputRef}
 			tabIndex={tabIndex}
 			{...props}
-			className={`${INPUT_HOVER_CLASS_NAME} ${props.className ?? ''}`}
+			className={
+				props.readOnly
+					? props.className
+					: `${INPUT_HOVER_CLASS_NAME} ${props.className ?? ''}`
+			}
 			style={style}
 		/>
 	);

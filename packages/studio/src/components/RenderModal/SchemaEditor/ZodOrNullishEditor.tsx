@@ -1,4 +1,4 @@
-import {useMemo} from 'react';
+import {useContext, useMemo} from 'react';
 import {useCallback} from 'react';
 import {LIGHT_TEXT} from '../../../helpers/colors';
 import {Checkbox} from '../../Checkbox';
@@ -8,7 +8,7 @@ import {
 } from '../../get-zod-if-possible';
 import {Spacing} from '../../layout';
 import {createZodValues} from './create-zod-values';
-import {Fieldset} from './Fieldset';
+import {Fieldset, SchemaReadOnlyContext} from './Fieldset';
 import {SchemaDescriptionOverrideContext, SchemaLabel} from './SchemaLabel';
 import {
 	getUserFacingDescription,
@@ -51,6 +51,7 @@ export const ZodOrNullishEditor: React.FC<{
 	mayPad,
 	innerSchema,
 }) => {
+	const readOnly = useContext(SchemaReadOnlyContext);
 	const z = useZodIfPossible();
 	if (!z) {
 		throw new Error('expected zod');
@@ -122,7 +123,7 @@ export const ZodOrNullishEditor: React.FC<{
 				<Checkbox
 					checked={isChecked}
 					onChange={onCheckBoxChange}
-					disabled={false}
+					disabled={readOnly}
 					name={jsonPath.join('.')}
 				/>
 				<Spacing x={1} />

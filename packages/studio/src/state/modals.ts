@@ -40,6 +40,7 @@ import type {StaticFile} from '../api/get-static-files';
 import type {CompType} from '../components/NewComposition/DuplicateComposition';
 import type {QuickSwitcherMode} from '../components/QuickSwitcher/NoResults';
 import type {RenderType} from '../components/RenderModal/RenderModalAdvanced';
+import type {CodePosition} from '../error-overlay/react-overlay/utils/get-source-map';
 
 export type WebRenderModalState = {
 	type: 'web-render';
@@ -319,11 +320,12 @@ export type ModalState =
 	| {
 			type: 'fix-computed-value';
 			prop: string;
-			location: {
-				source: string;
-				line: number;
-				column: number;
-			};
+			location: CodePosition;
+	  }
+	| {
+			type: 'fix-computed-default-props';
+			compositionId: string;
+			location: CodePosition | null;
 	  }
 	| {
 			type: 'precompose-refactor';

@@ -15,23 +15,15 @@ import {
 	subscribeToDefaultProps,
 	unsubscribeFromDefaultProps,
 } from './default-props-api';
-import type {TypeCanSaveState} from './RenderModal/get-render-modal-warnings';
 import {
 	getCachedResolvedStack,
 	hasResolvedStack,
 	useResolvedStack,
 } from './Timeline/use-resolved-stack';
 
-type AllCompStates = {
-	[key: string]: TypeCanSaveState;
-};
-
-export type TObserveDefaultPropsContext = {
-	canSaveDefaultProps: TypeCanSaveState | null;
-};
-
-export const ObserveDefaultPropsContext =
-	React.createContext<TObserveDefaultPropsContext | null>(null);
+export const ObserveDefaultPropsContext = React.createContext<boolean | null>(
+	null,
+);
 
 export const ObserveDefaultProps: React.FC<{
 	readonly compositionId: string | null;
@@ -56,16 +48,9 @@ export const ObserveDefaultProps: React.FC<{
 	// Wait for the registration location so the server checks the right file
 	const stackResolved = hasResolvedStack(stack);
 
-	const [canSaveDefaultPropsObjectState, setCanSaveDefaultProps] =
-		useState<AllCompStates>({});
-
-	const canSaveDefaultProps = useMemo(() => {
-		if (compositionId === null) {
-			return null;
-		}
-
-		return canSaveDefaultPropsObjectState[compositionId] ?? null;
-	}, [canSaveDefaultPropsObjectState, compositionId]);
+	const [canSaveById, setCanSaveById] = useState<Record<string, boolean>>({});
+	const canSaveDefaultProps =
+		compositionId === null ? null : (canSaveById[compositionId] ?? null);
 
 	const clientId =
 		previewServerState.type === 'connected'
@@ -81,11 +66,8 @@ export const ObserveDefaultProps: React.FC<{
 				| {canUpdate: true; currentDefaultProps: Record<string, unknown>}
 				| {canUpdate: false; reason: string},
 		) => {
+			setCanSaveById((prev) => ({...prev, [compId]: result.canUpdate}));
 			if (result.canUpdate) {
-				setCanSaveDefaultProps((prevState) => ({
-					...prevState,
-					[compId]: {canUpdate: true},
-				}));
 				// Fast Refresh resubscribes and gets the same file contents again.
 				// Applying them again would discard edits made since the last change.
 				const serialized = JSON.stringify(result.currentDefaultProps);
@@ -104,15 +86,6 @@ export const ObserveDefaultProps: React.FC<{
 					defaultProps: deserialized,
 					newProps: deserialized,
 				});
-			} else {
-				setCanSaveDefaultProps((prevState) => ({
-					...prevState,
-					[compId]: {
-						canUpdate: false,
-						reason: result.reason,
-						determined: true,
-					},
-				}));
 			}
 		},
 		[updateProps],
@@ -174,10 +147,8 @@ export const ObserveDefaultProps: React.FC<{
 		};
 	}, [subscribeToEvent, compositionId, applyResult]);
 
-	const value = useMemo(() => ({canSaveDefaultProps}), [canSaveDefaultProps]);
-
 	return (
-		<ObserveDefaultPropsContext.Provider value={value}>
+		<ObserveDefaultPropsContext.Provider value={canSaveDefaultProps}>
 			{children}
 		</ObserveDefaultPropsContext.Provider>
 	);

@@ -55,6 +55,7 @@ import {
 import {parseBorderRadiusShorthand} from './sequence-props/parse-border-radius-shorthand';
 import {parseKeyframeEasingExpression} from './sequence-props/parse-keyframe-easing-expression';
 import {getStaticNumericValue} from './sequence-props/static-numeric-value';
+import {getStaticStringValue} from './sequence-props/static-string-value';
 import {parseVideoConfigNumericExpression} from './sequence-props/video-config-numeric-expression';
 import {
 	getVideoConfigIdentifiers,
@@ -103,10 +104,10 @@ const getSpecialValueCall = (node: Expression): SpecialValueCall | null => {
 		if (
 			call.callee.type === 'Identifier' &&
 			call.callee.name === 'staticFile' &&
-			call.arguments.length === 1 &&
-			call.arguments[0].type === 'StringLiteral'
+			call.arguments.length === 1
 		) {
-			return {type: 'static-file', value: call.arguments[0].value};
+			const value = getStaticStringValue(call.arguments[0]);
+			return value === null ? null : {type: 'static-file', value};
 		}
 
 		return null;
@@ -117,10 +118,10 @@ const getSpecialValueCall = (node: Expression): SpecialValueCall | null => {
 		if (
 			newExpr.callee.type === 'Identifier' &&
 			newExpr.callee.name === 'Date' &&
-			newExpr.arguments.length === 1 &&
-			newExpr.arguments[0].type === 'StringLiteral'
+			newExpr.arguments.length === 1
 		) {
-			return {type: 'date', value: newExpr.arguments[0].value};
+			const value = getStaticStringValue(newExpr.arguments[0]);
+			return value === null ? null : {type: 'date', value};
 		}
 
 		return null;
@@ -148,8 +149,10 @@ export const isStaticValue = (
 	switch (node.type) {
 		case 'Identifier':
 			return options.allowSpecialValues && node.name === 'undefined';
-		case 'NumericLiteral':
 		case 'StringLiteral':
+		case 'TemplateLiteral':
+			return getStaticStringValue(node) !== null;
+		case 'NumericLiteral':
 		case 'BooleanLiteral':
 		case 'NullLiteral':
 			return true;
@@ -197,8 +200,10 @@ export const extractStaticValue = (
 	}
 
 	switch (node.type) {
-		case 'NumericLiteral':
 		case 'StringLiteral':
+		case 'TemplateLiteral':
+			return getStaticStringValue(node) ?? undefined;
+		case 'NumericLiteral':
 		case 'BooleanLiteral':
 			return (node as {value: unknown}).value;
 		case 'NullLiteral':

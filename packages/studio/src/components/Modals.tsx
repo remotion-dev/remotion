@@ -408,7 +408,8 @@ export const Modals: React.FC<{
 				<VideoMattingModalWithOptionalPackage state={modalContextType} />
 			) : null}
 
-			{modalContextType && modalContextType.type === 'fix-computed-value' && (
+			{(modalContextType?.type === 'fix-computed-value' ||
+				modalContextType?.type === 'fix-computed-default-props') && (
 				<FixComputedValueModal state={modalContextType} />
 			)}
 			{modalContextType && modalContextType.type === 'precompose-name' && (

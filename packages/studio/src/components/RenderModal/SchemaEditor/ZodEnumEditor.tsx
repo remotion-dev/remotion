@@ -2,8 +2,8 @@ import React, {useMemo} from 'react';
 import {useCallback} from 'react';
 import {Checkmark} from '../../../icons/Checkmark';
 import type {ComboboxValue} from '../../NewComposition/ComboBox';
-import {Combobox} from '../../NewComposition/ComboBox';
 import {Fieldset} from './Fieldset';
+import {SchemaCombobox} from './SchemaCombobox';
 import {SchemaLabel} from './SchemaLabel';
 import {
 	zodSafeParse,
@@ -76,11 +76,10 @@ export const ZodEnumEditor: React.FC<{
 			/>
 
 			<div style={isRoot ? undefined : container}>
-				<Combobox
+				<SchemaCombobox
 					values={comboBoxValues}
 					selectedId={value}
 					aria-label={value}
-					size="small"
 				/>
 			</div>
 			<ZodFieldValidation path={jsonPath} zodValidation={zodValidation} />

@@ -5,9 +5,9 @@ import {
 	useZodTypesIfPossible,
 } from '../../get-zod-if-possible';
 import type {ComboboxValue} from '../../NewComposition/ComboBox';
-import {Combobox} from '../../NewComposition/ComboBox';
 import {createZodValues} from './create-zod-values';
 import {Fieldset} from './Fieldset';
+import {SchemaCombobox} from './SchemaCombobox';
 import {SchemaLabel} from './SchemaLabel';
 import {
 	zodSafeParse,
@@ -93,11 +93,10 @@ export const ZodDiscriminatedUnionEditor: React.FC<{
 							description={getUserFacingDescription(schema)}
 							valid={zodValidation.success}
 						/>
-						<Combobox
+						<SchemaCombobox
 							aria-label="Select type"
 							values={comboBoxValues}
 							selectedId={value[discriminator] as string}
-							size="small"
 						/>
 					</Fieldset>
 				),

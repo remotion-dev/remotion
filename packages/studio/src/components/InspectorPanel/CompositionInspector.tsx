@@ -16,10 +16,12 @@ import {MarkerIcon} from '../../icons/marker';
 import {SolidIcon} from '../../icons/solid';
 import {SparklesIcon} from '../../icons/sparkles';
 import {FilmIcon} from '../../icons/video';
-import {DefaultPropsEditor} from '../DefaultPropsEditor';
+import {SetSelectedModalContext} from '../../state/modals';
+import {fixLinkClassName} from '../fix-link-style';
 import {useZodIfPossible, useZodTypesIfPossible} from '../get-zod-if-possible';
 import {ObserveDefaultPropsContext} from '../ObserveDefaultPropsContext';
 import {
+	DataEditor,
 	type DataEditorMode,
 	useDataEditorWarnings,
 	useDataEditorWarningVisibility,
@@ -34,6 +36,7 @@ import type {SegmentedControlItem} from '../SegmentedControl';
 import {SegmentedControl} from '../SegmentedControl';
 import {getCurrentFrame} from '../Timeline/imperative-state';
 import {useAddMarker} from '../Timeline/use-add-marker';
+import {getCachedResolvedStack} from '../Timeline/use-resolved-stack';
 import {useDownloadProject} from '../use-download-project';
 import {CollapsibleInspectorSection} from './CollapsibleInspectorSection';
 import {CollapsibleInspectorSectionHeader} from './CollapsibleInspectorSectionHeader';
@@ -52,7 +55,9 @@ import {CompositionMetadata} from './CompositionMetadata';
 import {ElementLibraryButton} from './ElementLibraryButton';
 import {
 	compositionDefaultPropsSection,
-	defaultPropsWarningContainer,
+	computedDefaultPropsFix,
+	computedDefaultPropsLabel,
+	computedDefaultPropsRow,
 	inspectorOverviewSection,
 	sectionHeaderRow,
 } from './styles';
@@ -198,7 +203,7 @@ const CompositionActions: React.FC = () => {
 	);
 };
 
-const CompositionDefaultPropsSection: React.FC<{
+export const CompositionDefaultPropsSection: React.FC<{
 	readonly composition: _InternalTypes['AnyComposition'];
 	readonly currentDefaultProps: Record<string, unknown>;
 	readonly readOnlyStudio: boolean;
@@ -207,6 +212,7 @@ const CompositionDefaultPropsSection: React.FC<{
 	const z = useZodIfPossible();
 	const zodTypes = useZodTypesIfPossible();
 	const canSaveDefaultProps = useContext(ObserveDefaultPropsContext);
+	const {setSelectedModal} = useContext(SetSelectedModalContext);
 	const [defaultPropsMode, setDefaultPropsMode] =
 		useState<DataEditorMode>('schema');
 	const [expanded, setExpanded] = useInspectorSectionExpanded(
@@ -277,17 +283,17 @@ const CompositionDefaultPropsSection: React.FC<{
 	}, [schema]);
 	const {setShowWarning, showWarning} = useDataEditorWarningVisibility();
 	const {warnings: defaultPropsWarnings} = useDataEditorWarnings({
-		canSaveDefaultProps: canSaveDefaultProps?.canSaveDefaultProps ?? null,
 		defaultProps: currentDefaultProps,
 		mode: defaultPropsMode,
 		propsEditType: 'default-props',
-		showCannotSaveDefaultPropsWarning:
-			canShowDefaultPropsSection && !readOnlyStudio,
 	});
 
 	if (!canShowDefaultPropsSection) {
 		return null;
 	}
+
+	const hasComputedDefaultProps =
+		!readOnlyStudio && canSaveDefaultProps === false;
 
 	return (
 		<div style={compositionDefaultPropsSection}>
@@ -318,16 +324,44 @@ const CompositionDefaultPropsSection: React.FC<{
 				/>
 			</InspectorSectionHeader>
 			<InspectorSectionBody expanded={expanded} keepMounted paddingBottom={8}>
-				{defaultPropsWarnings.length > 0 && showWarning ? (
-					<div style={defaultPropsWarningContainer}>
-						<InspectorDefaultPropsWarnings warnings={defaultPropsWarnings} />
+				{hasComputedDefaultProps ? (
+					<div style={computedDefaultPropsRow}>
+						<span style={computedDefaultPropsLabel}>
+							Computed default props
+						</span>
+						<button
+							type="button"
+							aria-haspopup="dialog"
+							onClick={() => {
+								const location = getCachedResolvedStack(composition.stack);
+								setSelectedModal({
+									type: 'fix-computed-default-props',
+									compositionId,
+									location:
+										location?.source && location.line !== null
+											? {
+													source: location.source,
+													line: location.line,
+													column: location.column ?? 0,
+												}
+											: null,
+								});
+							}}
+							className={fixLinkClassName}
+							style={computedDefaultPropsFix}
+						>
+							Fix
+						</button>
 					</div>
 				) : null}
-				<DefaultPropsEditor
+				{defaultPropsWarnings.length > 0 && showWarning ? (
+					<InspectorDefaultPropsWarnings warnings={defaultPropsWarnings} />
+				) : null}
+				<DataEditor
 					key={composition.id}
 					unresolvedComposition={composition}
 					defaultProps={currentDefaultProps}
-					setDefaultProps={setDefaultProps}
+					setDefaultProps={hasComputedDefaultProps ? null : setDefaultProps}
 					propsEditType="default-props"
 					schemaErrorMode="compact"
 					layout="inspector"

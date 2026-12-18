@@ -23,7 +23,6 @@ import {
 	detailValue,
 	inspectorQuickActionsSection,
 	inspectorSectionBody,
-	resolveLinkStyle,
 	sectionHeader,
 } from './styles';
 
@@ -413,18 +412,6 @@ export const InspectorDefaultPropsWarnings: React.FC<{
 					align="flex-start"
 					type="warning"
 					size="compact"
-					action={
-						warning.resolveLink ? (
-							<a
-								href={warning.resolveLink}
-								target="_blank"
-								rel="noopener noreferrer"
-								style={resolveLinkStyle}
-							>
-								Resolve
-							</a>
-						) : null
-					}
 				/>
 			))}
 		</div>

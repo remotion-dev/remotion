@@ -1,4 +1,5 @@
 import {parse} from '@babel/parser';
+import type {Node} from '@babel/types';
 import type {
 	CanUpdateDefaultPropsResponse,
 	CompositionComponentInfoRequest,
@@ -6,17 +7,9 @@ import type {
 import {NoReactInternals} from 'remotion/no-react';
 import type {CodemodProject} from './codemod-project';
 import {resolveCompositionComponentInProject} from './resolve-composition-component-location';
+import {getStaticStringValue} from './sequence-props/static-string-value';
 
-type AstNode = {
-	type: string;
-	start?: number | null;
-	end?: number | null;
-	loc?: {
-		start: {line: number; column: number};
-		end: {line: number; column: number};
-	} | null;
-	[key: string]: unknown;
-};
+type AstNode = Node & Record<string, unknown>;
 
 const isAstNode = (value: unknown): value is AstNode => {
 	return (
@@ -236,22 +229,9 @@ const getJsxAttribute = (openingElement: AstNode, name: string) => {
 
 const jsxAttributeString = (attribute: AstNode | null) => {
 	const value = attribute ? getNode(attribute, 'value') : null;
-	if (!value) {
-		return null;
-	}
-
-	if (value.type === 'StringLiteral') {
-		return getString(value, 'value');
-	}
-
-	if (value.type !== 'JSXExpressionContainer') {
-		return null;
-	}
-
-	const expression = getNode(value, 'expression');
-	return expression?.type === 'StringLiteral'
-		? getString(expression, 'value')
-		: null;
+	return getStaticStringValue(
+		value?.type === 'JSXExpressionContainer' ? value.expression : value,
+	);
 };
 
 const findCompositionElement = ({
@@ -524,10 +504,9 @@ const extractSpecialDefaultPropValue = (
 		if (
 			callee?.type === 'Identifier' &&
 			getString(callee, 'name') === 'staticFile' &&
-			args.length === 1 &&
-			args[0].type === 'StringLiteral'
+			args.length === 1
 		) {
-			const value = getString(args[0], 'value');
+			const value = getStaticStringValue(args[0]);
 			if (value !== null) {
 				return {
 					success: true,
@@ -548,10 +527,9 @@ const extractSpecialDefaultPropValue = (
 		if (
 			callee?.type === 'Identifier' &&
 			getString(callee, 'name') === 'Date' &&
-			args.length === 1 &&
-			args[0].type === 'StringLiteral'
+			args.length === 1
 		) {
-			const value = getString(args[0], 'value');
+			const value = getStaticStringValue(args[0]);
 			if (value !== null) {
 				return {success: true, value: `${dateToken}${value}`};
 			}
@@ -575,14 +553,20 @@ const extractStaticDefaultPropValue = (node: AstNode): ExtractedStaticValue => {
 				? {success: true, value: NoReactInternals.UNDEFINED_TOKEN}
 				: {success: false};
 		case 'StringLiteral':
+		case 'TemplateLiteral': {
+			const value = getStaticStringValue(node);
+			if (value === null) {
+				return {success: false};
+			}
+
 			return {
 				success: true,
-				value:
-					typeof node.value === 'string' &&
-					node.value.startsWith(NoReactInternals.UNDEFINED_TOKEN)
-						? NoReactInternals.UNDEFINED_TOKEN + node.value
-						: node.value,
+				value: value.startsWith(NoReactInternals.UNDEFINED_TOKEN)
+					? NoReactInternals.UNDEFINED_TOKEN + value
+					: value,
 			};
+		}
+
 		case 'NumericLiteral':
 		case 'BooleanLiteral':
 			return {success: true, value: node.value};

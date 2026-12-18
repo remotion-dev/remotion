@@ -2,6 +2,8 @@ import React, {createContext, useContext, useMemo} from 'react';
 
 export const SCHEMA_EDITOR_FIELDSET_PADDING = 6;
 
+export const SchemaReadOnlyContext = createContext(false);
+
 type AlreadyPaddedContext = boolean;
 
 const AlreadyPaddedRightContext = createContext<AlreadyPaddedContext>(false);

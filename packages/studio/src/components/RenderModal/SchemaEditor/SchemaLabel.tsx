@@ -9,6 +9,7 @@ import {FAIL_COLOR, LIGHT_TEXT, WHITE} from '../../../helpers/colors';
 import {Flex} from '../../layout';
 import {InfoBubble} from '../InfoBubble';
 import {InlineRemoveButton} from '../InlineRemoveButton';
+import {SchemaReadOnlyContext} from './Fieldset';
 import {getSchemaLabel} from './get-schema-label';
 import {DEFAULT_PROPS_PATH_CLASSNAME} from './scroll-to-default-props-path';
 import type {JSONPath} from './zod-types';
@@ -44,6 +45,7 @@ export const SchemaLabel: React.FC<{
 	readonly description: string | null;
 }> = ({jsonPath, onRemove, valid, suffix, handleClick, description}) => {
 	const [clickableButtonHovered, setClickableButtonHovered] = useState(false);
+	const readOnly = useContext(SchemaReadOnlyContext);
 	const descriptionOverride = useContext(SchemaDescriptionOverrideContext);
 	const displayedDescription =
 		descriptionOverride?.jsonPath.length === jsonPath.length &&
@@ -102,7 +104,7 @@ export const SchemaLabel: React.FC<{
 				</InfoBubble>
 			) : null}
 			<Flex />
-			{onRemove ? <InlineRemoveButton onClick={onRemove} /> : null}
+			{onRemove && !readOnly ? <InlineRemoveButton onClick={onRemove} /> : null}
 		</div>
 	);
 };
