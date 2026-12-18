@@ -17,7 +17,11 @@ import {setFilter} from './filter';
 import {getLinearLayers} from './linear-layers';
 import {setOverflow} from './overflow';
 import {svgStylesBeforeFilter} from './preserve-svg-style-selectors';
-import {getGradientImage, needsGradientImage} from './repeating-gradient';
+import {
+	drawGradientImage,
+	getGradientImage,
+	needsGradientImage,
+} from './repeating-gradient';
 import {canRoundBackdrop} from './round-backdrop';
 import {drawRoundedFill} from './rounded-fill';
 import {setTransform} from './transform';
@@ -260,7 +264,7 @@ export const drawElement = async ({
 					})
 				: null;
 		if (gradient) {
-			context.drawImage(gradient, rect.left, rect.top, rect.width, rect.height);
+			drawGradientImage(context, gradient, rect, computedStyle);
 			if (element instanceof SVGSVGElement)
 				internalState.visibility.paintedSvgBackgrounds.add(element);
 		}

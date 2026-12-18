@@ -292,14 +292,7 @@ for (const oversized of [false, true]) {
 		oversized
 			? 'matches the visible part of an oversized filtered SVG'
 			: 'blends SVG descendants against the repeating background',
-		async (t) => {
-			if (t.task.file.projectName === 'webkit') {
-				t.skip(
-					'WebKit canvas readback differs from native screenshots for these gradients',
-				);
-				return;
-			}
-
+		async () => {
 			const reference = await captureNativeReference(svgStripes(oversized), 0, {
 				omitBackground: false,
 			});
@@ -337,4 +330,54 @@ test('declines replay and retries when a gradient image fails to load', async (t
 	}
 
 	expect(await paint()).toBeInstanceOf(HTMLImageElement);
+});
+
+test('keeps offset gradients visible beyond their local tile bounds', async () => {
+	const backgroundImage =
+		'repeating-linear-gradient(90deg,currentColor 0 10px,blue 10px 20px)';
+	const composition = {
+		...repeatingGradients,
+		component: () => (
+			<AbsoluteFill style={{backgroundColor: 'white', color: 'red'}}>
+				<div
+					style={{
+						position: 'absolute',
+						left: 180,
+						top: 120,
+						width: 80,
+						height: 60,
+						backgroundImage,
+					}}
+				/>
+				<svg
+					width={100}
+					height={80}
+					style={{
+						position: 'absolute',
+						left: 150,
+						top: 20,
+						border: '4px solid transparent',
+						backgroundImage,
+					}}
+				>
+					<rect x={20} y={20} width={30} height={30} fill="black" />
+				</svg>
+			</AbsoluteFill>
+		),
+	};
+	const reference = await captureNativeReference(composition, 0, {
+		omitBackground: false,
+	});
+	const actual = await (
+		await renderStillOnWeb({
+			composition,
+			frame: 0,
+			licenseKey: 'free-license',
+			inputProps: {},
+			allowHtmlInCanvas: false,
+		})
+	).blob({format: 'png'});
+	expect((await compareNativePixels(reference, actual)).mismatchedPixels).toBe(
+		0,
+	);
 });

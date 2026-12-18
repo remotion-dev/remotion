@@ -1,5 +1,7 @@
 import {splitAtTopLevel} from './background-image-rect';
+import {drawImageThroughReadbackCanvas} from './draw-dom-element';
 import {hasLocalLayers} from './inset-paint';
+import {isWebKit} from './opacity';
 import {svgStylesBeforeFilter} from './preserve-svg-style-selectors';
 import {
 	hasBlendingDescendants,
@@ -56,12 +58,16 @@ export const getGradientImage = async ({
 	const w = Math.ceil(width * scale);
 	const h = Math.ceil(height * scale);
 	if (w <= 0 || h <= 0 || w > 8192 || h > 8192 || w * h > 16777216) return null;
-	// Preserve the CSS paint origin. Re-basing a gradient at (0, 0)
-	// can change rounding on sharp stops and at repeated tile edges.
+	// WebKit clips offset content to the foreignObject bounds even with
+	// visible overflow. Use its local origin there. Other engines need the
+	// original CSS paint origin for rounding at sharp stops and tile edges.
+	const webkit = isWebKit(navigator.userAgent);
+	const left = webkit ? 0 : rect.left;
+	const top = webkit ? 0 : rect.top;
 	const paint = {
 		position: 'absolute',
-		left: rect.left + 'px',
-		top: rect.top + 'px',
+		left: left + 'px',
+		top: top + 'px',
 		// Avoid filtering the seams of repeated tiles inside the SVG image.
 		imageRendering: 'pixelated',
 		width: width + 'px',
@@ -92,7 +98,7 @@ export const getGradientImage = async ({
 	const svg = document.createElementNS(ns, 'svg');
 	svg.setAttribute('width', String(w));
 	svg.setAttribute('height', String(h));
-	svg.setAttribute('viewBox', `${rect.left} ${rect.top} ${width} ${height}`);
+	svg.setAttribute('viewBox', `${left} ${top} ${width} ${height}`);
 	if (w * height !== h * width) svg.setAttribute('preserveAspectRatio', 'none');
 
 	const foreign = document.createElementNS(ns, 'foreignObject');
@@ -111,4 +117,34 @@ export const getGradientImage = async ({
 	if (!image) return null;
 	images.set(element, {key, image});
 	return image;
+};
+
+// WebKit's accelerated SVG paint can dither flat colors. Keep accelerated
+// sampling for explicitly tiled images and radial layers that repeat
+// across a border or padding, where CSS uses the same sampling path.
+export const drawGradientImage = (
+	context: OffscreenCanvasRenderingContext2D,
+	drawable: HTMLImageElement,
+	rect: DOMRect,
+	style: CSSStyleDeclaration,
+) => {
+	if (isWebKit(navigator.userAgent)) {
+		const insetTile =
+			(style.backgroundOrigin !== 'border-box' &&
+				style.borderWidth !== '0px') ||
+			(style.backgroundOrigin === 'content-box' && style.padding !== '0px');
+		const tiled =
+			style.backgroundRepeat !== 'no-repeat' &&
+			((style.backgroundSize !== 'auto' &&
+				style.backgroundSize !== 'auto auto') ||
+				style.backgroundPosition !== '0% 0%' ||
+				(insetTile && style.backgroundImage.includes('radial-gradient(')));
+		if (
+			!tiled &&
+			drawImageThroughReadbackCanvas({context, drawable, fitted: rect})
+		)
+			return;
+	}
+
+	context.drawImage(drawable, rect.left, rect.top, rect.width, rect.height);
 };

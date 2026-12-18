@@ -536,7 +536,9 @@ export const drawDomElement = (
 				readback:
 					/AppleWebKit/.test(userAgent) &&
 					!/Chrome\/|Chromium\/|Android/.test(userAgent) &&
-					Boolean(node.querySelector('text, foreignObject')) &&
+					(Boolean(node.querySelector('text, foreignObject')) ||
+						(!visibility.paintedSvgBackgrounds.has(node) &&
+							computedStyle.backgroundImage.includes('gradient('))) &&
 					!node.querySelector('feImage'),
 			});
 			return;
