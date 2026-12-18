@@ -124,6 +124,11 @@ const animated = keyframed([
 	{frame: 40, value: '100px 50px 15px'},
 ]);
 
+const percentageKeyframes = keyframed([
+	{frame: 0, value: '0% 0px'},
+	{frame: 40, value: '50% 10px'},
+]);
+
 const getMove = ({
 	layers = [getLayer()],
 	frame = 0,
@@ -185,7 +190,7 @@ const refusals: {
 		name: 'variant without a translate field',
 		move: getMove({
 			layers: [getLayer({schema: enumSchema, runtimeValues: {layout: 'none'}})],
-			status: staticValue('1px 1px'),
+			status: percentageKeyframes,
 		}),
 		reason: 'no-translate-prop',
 	},
@@ -245,7 +250,7 @@ const refusals: {
 	...(['interpolateColors', 'interpolatePaths'] as const).map(
 		(interpolationFunction) => ({
 			name: interpolationFunction,
-			move: getMove({status: {...animated, interpolationFunction}}),
+			move: getMove({status: {...percentageKeyframes, interpolationFunction}}),
 			reason: 'unsupported-keyframes' as const,
 		}),
 	),
