@@ -4,29 +4,29 @@ import {renderFramesOnWeb, renderStillOnWeb} from '../render-still-on-web';
 import {roundedFills} from './fixtures/rounded-fills';
 import {captureNativeReference, compareNativePixels} from './native-reference';
 
-test('matches native rounded background edges', async (t) => {
+test.for(
+	Array.from({length: roundedFills.durationInFrames}, (_, frame) => frame),
+)('matches native rounded background edges at frame %i', async (frame, t) => {
 	if (t.task.file.projectName !== 'chromium') {
 		t.skip();
 		return;
 	}
 
-	for (let frame = 0; frame < roundedFills.durationInFrames; frame++) {
-		const reference = await captureNativeReference(roundedFills, frame, {
-			omitBackground: false,
-		});
-		const actual = await (
-			await renderStillOnWeb({
-				composition: roundedFills,
-				frame,
-				licenseKey: 'free-license',
-				inputProps: {},
-				allowHtmlInCanvas: false,
-			})
-		).blob({format: 'png'});
-		expect(
-			(await compareNativePixels(reference, actual)).mismatchedPixels,
-		).toBe(0);
-	}
+	const reference = await captureNativeReference(roundedFills, frame, {
+		omitBackground: false,
+	});
+	const actual = await (
+		await renderStillOnWeb({
+			composition: roundedFills,
+			frame,
+			licenseKey: 'free-license',
+			inputProps: {},
+			allowHtmlInCanvas: false,
+		})
+	).blob({format: 'png'});
+	expect((await compareNativePixels(reference, actual)).mismatchedPixels).toBe(
+		0,
+	);
 });
 
 test('updates painted corners when only the shape changes in a batch', async (t) => {
