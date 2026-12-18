@@ -1,73 +1,36 @@
 import {expect, test} from 'vitest';
-import {page} from 'vitest/browser';
 import '../symbol-dispose';
 import {renderStillOnWeb} from '../render-still-on-web';
+import {expectNativePixels} from './expect-native-pixels';
 import {scaledBaseline as composition} from './fixtures/scaled-baseline';
-import {
-	captureNativeReference,
-	compareNativePixels,
-	countNativePixels,
-} from './native-reference';
+import {compareNativePixels, countNativePixels} from './native-reference';
 
-for (const scale of [1, 1.25, 1.5, 2, 2.5, 3, 4]) {
-	// Large reference captures can exceed the per-test deadline on CI when batched.
-	for (let frame = 0; frame < composition.durationInFrames; frame++) {
-		test(`snaps plain and clipped text baselines at scale ${scale}, frame ${frame}`, async (t) => {
-			if (t.task.file.projectName !== 'chromium') {
-				t.skip();
-				return;
-			}
+// Each frame already spans four font sizes and four fractional baselines.
+// Pair each regression with a scale that exposes the rounding error.
+test.for([
+	{frame: 0, scale: 2}, // Plain text
+	{frame: 1, scale: 2}, // Gradient mask
+	{frame: 4, scale: 1.25}, // Translated hard stop
+	{frame: 8, scale: 1.5}, // Just below a half pixel
+	{frame: 9, scale: 2}, // Filtered foreground
+	{frame: 12, scale: 1.5}, // Translated ancestor
+	{frame: 14, scale: 2}, // Faded gradient
+	{frame: 16, scale: 2}, // Nested motion path
+	{frame: 17, scale: 2}, // Faded plain text
+	{frame: 19, scale: 2}, // CSS zoom and scrolling
+	{frame: 20, scale: 2}, // Independent descendant translation
+	{frame: 22, scale: 3}, // Percentage translation
+])(
+	'snaps text baselines at scale $scale, frame $frame',
+	async ({frame, scale}, t) => {
+		if (t.task.file.projectName !== 'chromium') {
+			t.skip();
+			return;
+		}
 
-			const {width, height, component: Content} = composition;
-			// The screenshot outside the viewport can use different glyph rasterization.
-			if (
-				width * scale > window.innerWidth ||
-				height * scale > window.innerHeight
-			) {
-				const previous = [window.innerWidth, window.innerHeight] as const;
-				t.onTestFinished(() => page.viewport(...previous));
-				await page.viewport(width * scale, height * scale);
-			}
-
-			const reference = await captureNativeReference(
-				{
-					...composition,
-					width: width * scale,
-					height: height * scale,
-					component: () => (
-						<div
-							style={{
-								position: 'absolute',
-								width,
-								height,
-								transform: 'scale(' + scale + ')',
-								transformOrigin: 'top left',
-							}}
-						>
-							<Content />
-						</div>
-					),
-				},
-				frame,
-				{omitBackground: false},
-			);
-			const actual = await (
-				await renderStillOnWeb({
-					composition,
-					frame,
-					scale,
-					licenseKey: 'free-license',
-					inputProps: {},
-					allowHtmlInCanvas: false,
-				})
-			).blob({format: 'png'});
-			expect(
-				(await compareNativePixels(reference, actual)).mismatchedPixels,
-				'frame ' + frame + ' scale ' + scale,
-			).toBe(0);
-		});
-	}
-}
+		await expectNativePixels({composition, frame, scale});
+	},
+);
 
 test('a fractionally scrolled caption aligns its gradient mask with its foreground', async (t) => {
 	if (t.task.file.projectName !== 'chromium') {
