@@ -49,8 +49,7 @@ type SaveSequencePropsOptions = {
 	} | null;
 	setPropStatuses: SetPropStatuses;
 	clientId: string;
-	undoLabel: string;
-	redoLabel: string;
+	actionLabel: string;
 };
 
 const serializeSequencePropValue = (value: unknown) => {
@@ -69,8 +68,7 @@ export const saveInlineCaptionPatches = ({
 	nextCaptions,
 	setPropStatuses,
 	clientId,
-	undoLabel,
-	redoLabel,
+	actionLabel,
 }: {
 	fileName: string;
 	nodePath: SequencePropsSubscriptionKey;
@@ -79,8 +77,7 @@ export const saveInlineCaptionPatches = ({
 	nextCaptions: unknown;
 	setPropStatuses: SetPropStatuses;
 	clientId: string;
-	undoLabel: string;
-	redoLabel: string;
+	actionLabel: string;
 }): Promise<void> => {
 	return enqueueSavePropChange({
 		nodePath,
@@ -100,8 +97,7 @@ export const saveInlineCaptionPatches = ({
 				addedKeyframes: null,
 				movedKeyframes: null,
 				clientId,
-				undoLabel,
-				redoLabel,
+				actionLabel,
 			}),
 		errorLabel: 'Could not save captions',
 	});
@@ -114,8 +110,7 @@ const saveSequencePropsInternal = (
 		movedKeyframes,
 		setPropStatuses,
 		clientId,
-		undoLabel,
-		redoLabel,
+		actionLabel,
 	}: SaveSequencePropsOptions,
 	reportResult: boolean,
 ): Promise<SaveSequencePropsResponse | void> => {
@@ -179,8 +174,7 @@ const saveSequencePropsInternal = (
 					addedKeyframes: null,
 					movedKeyframes: null,
 					clientId,
-					undoLabel,
-					redoLabel,
+					actionLabel,
 				}),
 			errorLabel: 'Could not save sequence prop',
 		});
@@ -272,8 +266,7 @@ const saveSequencePropsInternal = (
 								})),
 							},
 				clientId,
-				undoLabel,
-				redoLabel,
+				actionLabel,
 			},
 			effectUpdates,
 		),

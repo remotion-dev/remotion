@@ -116,10 +116,7 @@ export const duplicateEffectHandler: ApiHandler<
 				})),
 				logLevel,
 				remotionRoot,
-				description: {
-					undoMessage: `↩️  Duplication of ${effectDescription}`,
-					redoMessage: `↪️  Duplication of ${effectDescription}`,
-				},
+				actionLabel: `Duplicate ${effectDescription}`,
 				entryType: 'duplicate-effect',
 				suppressHmrOnFileRestore: false,
 				undoRedoNavigation: null,

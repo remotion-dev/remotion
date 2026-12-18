@@ -224,7 +224,7 @@ const AlignmentControlsUnmemoized: React.FC<{
 				translate: [newX, newY, currentZ],
 			});
 
-			const undoLabels = {
+			const actionLabels = {
 				left: 'Align left',
 				'center-h': 'Align center horizontally',
 				right: 'Align right',
@@ -232,8 +232,6 @@ const AlignmentControlsUnmemoized: React.FC<{
 				'center-v': 'Align center vertically',
 				bottom: 'Align bottom',
 			};
-
-			const label = undoLabels[direction];
 
 			const preview = createCanvasDragPreview({
 				updateDragOverrides,
@@ -293,8 +291,7 @@ const AlignmentControlsUnmemoized: React.FC<{
 				movedKeyframes: null,
 				setPropStatuses: preview.setPropStatuses,
 				clientId: previewServerState.clientId,
-				undoLabel: label,
-				redoLabel: label,
+				actionLabel: actionLabels[direction],
 			})
 				.then((response) => {
 					if (response && !response.canUpdate)
