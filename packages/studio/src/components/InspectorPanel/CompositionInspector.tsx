@@ -19,6 +19,7 @@ import {FilmIcon} from '../../icons/video';
 import {SetSelectedModalContext} from '../../state/modals';
 import {fixLinkClassName} from '../fix-link-style';
 import {useZodIfPossible, useZodTypesIfPossible} from '../get-zod-if-possible';
+import {WarningTriangle} from '../NewComposition/ValidationMessage';
 import {ObserveDefaultPropsContext} from '../ObserveDefaultPropsContext';
 import {
 	DataEditor,
@@ -56,6 +57,7 @@ import {ElementLibraryButton} from './ElementLibraryButton';
 import {
 	compositionDefaultPropsSection,
 	computedDefaultPropsFix,
+	computedDefaultPropsIcon,
 	computedDefaultPropsLabel,
 	computedDefaultPropsRow,
 	inspectorOverviewSection,
@@ -325,6 +327,7 @@ export const CompositionDefaultPropsSection: React.FC<{
 			<InspectorSectionBody expanded={expanded} keepMounted paddingBottom={8}>
 				{hasComputedDefaultProps ? (
 					<div style={computedDefaultPropsRow}>
+						<WarningTriangle aria-hidden style={computedDefaultPropsIcon} />
 						<span style={computedDefaultPropsLabel}>
 							Editing here is disabled
 						</span>

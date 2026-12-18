@@ -4,6 +4,7 @@ import {
 	BACKGROUND,
 	LIGHT_TEXT,
 	LINE_COLOR,
+	WARNING_COLOR,
 	WHITE,
 	WHITE_ALPHA_40,
 } from '../../helpers/colors';
@@ -118,13 +119,20 @@ export const computedDefaultPropsRow: React.CSSProperties = {
 	padding: defaultPropsPadding,
 	display: 'flex',
 	alignItems: 'center',
-	justifyContent: 'space-between',
 	gap: 6,
+};
+
+export const computedDefaultPropsIcon: React.CSSProperties = {
+	width: 10,
+	height: 10,
+	flexShrink: 0,
+	fill: WARNING_COLOR,
 };
 
 export const computedDefaultPropsLabel: React.CSSProperties = {
 	...computedDefaultPropsText,
 	color: LIGHT_TEXT,
+	flex: 1,
 };
 
 export const computedDefaultPropsFix: React.CSSProperties = {
