@@ -2,7 +2,7 @@
 // leaf can also inherit a translation from outside its own layer.
 export const hasTranslatedBounds = (
 	element: Element,
-	{allowIdentityTransform = false} = {},
+	options: {allowIdentityTransform: boolean} | null,
 ) => {
 	let node: Element | null = element;
 	while (node && !node.hasAttribute('data-remotion-scaffold')) {
@@ -12,7 +12,10 @@ export const hasTranslatedBounds = (
 		// an identity transform on the element while measuring layout.
 		if (
 			transform !== 'none' &&
-			!(allowIdentityTransform && transform === 'matrix(1, 0, 0, 1, 0, 0)')
+			!(
+				options?.allowIdentityTransform &&
+				transform === 'matrix(1, 0, 0, 1, 0, 0)'
+			)
 		)
 			return true;
 		node = node.parentElement;

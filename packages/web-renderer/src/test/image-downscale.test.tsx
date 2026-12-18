@@ -268,3 +268,62 @@ test.for([
 		expect(cache.size).toBe(0);
 	},
 );
+
+test.for(['img', 'picture'])(
+	'cover crops the selected 2x source in %s',
+	async (kind, t) => {
+		if (t.task.file.projectName !== 'chromium') {
+			t.skip();
+			return;
+		}
+
+		const canvas = document.createElement('canvas');
+		canvas.width = 512;
+		canvas.height = 320;
+		const ctx = canvas.getContext('2d');
+		if (!ctx) throw new Error('Missing 2D context');
+		ctx.fillStyle = 'red';
+		ctx.fillRect(0, 0, 512, 320);
+		ctx.fillStyle = 'blue';
+		ctx.fillRect(256, 0, 256, 320);
+		ctx.fillStyle = 'green';
+		ctx.fillRect(0, 160, 512, 160);
+		const srcSet = canvas.toDataURL() + ' 2x';
+		const style = {
+			display: 'block',
+			width: 160,
+			height: 120,
+			objectFit: 'cover',
+		} as const;
+		const composition = {
+			...imageDownscale,
+			width: 160,
+			height: 120,
+			durationInFrames: 1,
+			component: () =>
+				kind === 'picture' ? (
+					<picture>
+						<source srcSet={srcSet} />
+						<img style={style} />
+					</picture>
+				) : (
+					<img srcSet={srcSet} style={style} />
+				),
+		};
+		const reference = await captureNativeReference(composition, 0, {
+			omitBackground: false,
+		});
+		const actual = await (
+			await renderStillOnWeb({
+				composition,
+				frame: 0,
+				licenseKey: 'free-license',
+				inputProps: {},
+				allowHtmlInCanvas: false,
+			})
+		).blob({format: 'png'});
+		expect(
+			(await compareNativePixels(reference, actual)).mismatchedPixels,
+		).toBe(0);
+	},
+);

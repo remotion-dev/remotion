@@ -387,7 +387,7 @@ const drawReplacedElement = async ({
 			drawable.ownerDocument.defaultView?.navigator.userAgent ?? '',
 		) &&
 		(needsSnapOrigin || !Number.isInteger(contextToDraw.getTransform().a)) &&
-		!hasTranslatedBounds(drawable);
+		!hasTranslatedBounds(drawable, null);
 	const svgImage =
 		drawable instanceof HTMLImageElement &&
 		(/^data:image\/svg\+xml[\t\n\f\r ]*[;,]/i.test(drawable.currentSrc) ||
@@ -429,9 +429,14 @@ const drawReplacedElement = async ({
 		return;
 	}
 
-	if (svgImage) {
-		// SVG sources are rasterized at their concrete size; crop the destination
-		// rather than indexing the SVG's intrinsic source pixels.
+	// Responsive sources have density-corrected natural sizes. Like SVGs,
+	// crop the destination to avoid indexing decoded pixels with CSS units.
+	const responsiveCrop =
+		chromiumImage &&
+		(drawable.srcset || drawable.parentElement instanceof HTMLPictureElement) &&
+		(result.sourceWidth !== intrinsicSize.width ||
+			result.sourceHeight !== intrinsicSize.height);
+	if (svgImage || responsiveCrop) {
 		const scaleX = result.destWidth / result.sourceWidth;
 		const scaleY = result.destHeight / result.sourceHeight;
 		const destX = result.destX - result.sourceX * scaleX;
