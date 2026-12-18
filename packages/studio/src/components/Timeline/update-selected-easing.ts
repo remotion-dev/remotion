@@ -204,12 +204,15 @@ export const makeEasingDragOverride = ({
 		segmentIndex: update.segmentIndex,
 		easing,
 	});
-	return result.canEdit
-		? getEditorKeyframeChangeOptimisticValue({
-				propStatus: update.propStatus,
-				change: result.change,
-			})
-		: null;
+	if (!result.canEdit) {
+		// A stale selection stops the easing editor before it saves.
+		throw new Error('Cannot update easing: segment index out of range');
+	}
+
+	return getEditorKeyframeChangeOptimisticValue({
+		propStatus: update.propStatus,
+		change: result.change,
+	});
 };
 
 export const getEasingSelections = (
