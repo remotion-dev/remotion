@@ -78,7 +78,9 @@ A [`<Sequence>`](/docs/sequence) by default will return a `<div>` component, whi
 
 ## Note on server-side rendering
 
-Three.JS does not render with the default OpenGL renderer - we recommend to set it to `angle`. The config file of new projects includes by default:
+### Remotion 4.x
+
+For local Three.js renders, we recommend setting the OpenGL renderer to `angle`. To apply this setting in the CLI and Studio, add it to `remotion.config.ts`:
 
 ```ts twoslash
 import {Config} from '@remotion/cli/config';
@@ -86,7 +88,7 @@ import {Config} from '@remotion/cli/config';
 Config.setChromiumOpenGlRenderer('angle');
 ```
 
-Since the config file does not apply to server-side rendering, you need to explicitly add
+The Node.js rendering APIs do not read the config file. When calling APIs such as [`renderMedia()`](/docs/renderer/render-media), [`renderFrames()`](/docs/renderer/render-frames), or [`getCompositions()`](/docs/renderer/get-compositions) directly for local rendering, set:
 
 ```json
 "chromiumOptions": {
@@ -94,7 +96,13 @@ Since the config file does not apply to server-side rendering, you need to expli
 }
 ```
 
-to server-side rendering APIs like [`renderMedia()`](/docs/renderer/render-media), [`renderFrames()`](/docs/renderer/render-frames), [`getCompositions()`](/docs/renderer/get-compositions), [`renderMediaOnLambda()`](/docs/lambda/rendermediaonlambda) and [`renderMediaOnVercel()`](/docs/vercel/render-media-on-vercel).
+### Remotion 5.0 (planned)
+
+As described in the [5.0 migration guide](/docs/5-0-migration), the planned local default is `angle`, with a SwiftShader fallback when no compatible GPU is available. You won't need to set `gl` just to enable WebGL for a local Three.js render.
+
+### Cloud rendering
+
+[Lambda](/docs/lambda/rendermediaonlambda) and [Cloud Run](/docs/cloudrun) use `swangle` by default in Remotion 4.x and will keep that default in 5.0. Leave `gl` unset to keep the platform default instead of copying the local `angle` example. See [OpenGL renderers](/docs/open-gl) for other backends and the [Vercel guide](/docs/vercel/render-media-on-vercel) for Vercel-specific setup.
 
 ## Thanks
 
