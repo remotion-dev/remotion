@@ -1,4 +1,3 @@
-import {EditorInternals} from '@remotion/sdk';
 import React, {useCallback, useMemo} from 'react';
 import type {
 	CanUpdateSequencePropStatusKeyframed,
@@ -18,7 +17,9 @@ import {getTimelineKeyframedValueAtSourceFrame} from './get-timeline-prop-value'
 import {roundToDecimalPlaces} from './timeline-field-utils';
 import {TimelineFieldValue} from './TimelineSchemaField';
 
-const {isKeyframeValueUnchanged} = EditorInternals;
+const valuesEqual = (left: unknown, right: unknown): boolean => {
+	return JSON.stringify(left) === JSON.stringify(right);
+};
 
 export const TimelineKeyframedValue: React.FC<{
 	readonly field: SchemaFieldInfo;
@@ -80,13 +81,12 @@ export const TimelineKeyframedValue: React.FC<{
 
 	const onSaveIfChanged = useCallback<TimelineFieldOnSave>(
 		(value) => {
+			const existingKeyframe = propStatus.keyframes.find(
+				(keyframe) => keyframe.frame === sourceFrame,
+			);
 			if (
-				isKeyframeValueUnchanged({
-					propStatus,
-					sourceFrame,
-					value,
-					computedValue,
-				})
+				valuesEqual(value, computedValue) ||
+				(existingKeyframe && valuesEqual(value, existingKeyframe.value))
 			) {
 				onDragEnd('cancel');
 				return Promise.resolve();
@@ -94,7 +94,7 @@ export const TimelineKeyframedValue: React.FC<{
 
 			return onSave(value, sourceFrame);
 		},
-		[computedValue, onDragEnd, onSave, propStatus, sourceFrame],
+		[computedValue, onDragEnd, onSave, propStatus.keyframes, sourceFrame],
 	);
 
 	if (computedValue === null) {

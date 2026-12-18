@@ -104,10 +104,6 @@ export {
 	getKeyframeSegments,
 } from './keyframe-easing';
 export {
-	getKeyframeValueDragOverride,
-	isKeyframeValueUnchanged,
-} from './keyframe-value';
-export {
 	findCanvasOutlineSnap,
 	getCanvasOutlineSnapTargets,
 } from './outline-snap';

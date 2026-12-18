@@ -1,9 +1,8 @@
+import {getEditorKeyframeValueChange, getEditorPropReset} from '@remotion/sdk';
 import {
-	EditorInternals,
-	getEditorKeyframeValueChange,
-	getEditorPropReset,
-} from '@remotion/sdk';
-import {isSchemaFieldKeyframable} from '@remotion/studio-shared';
+	isSchemaFieldHoldOnly,
+	isSchemaFieldKeyframable,
+} from '@remotion/studio-shared';
 import React, {useCallback, useContext, useMemo, useRef} from 'react';
 import type {
 	CanUpdateSequencePropStatus,
@@ -58,8 +57,6 @@ import {
 	useTimelineRowSelection,
 } from './TimelineSelection';
 import {useTimelinePropertySource} from './use-timeline-property-source';
-
-const {getKeyframeValueDragOverride} = EditorInternals;
 
 const fieldRowBase: React.CSSProperties = {};
 
@@ -135,12 +132,16 @@ export const TimelineEffectPropValue: React.FC<{
 		(value: unknown) => {
 			const nextDragOverrideValue =
 				propStatus !== null && isKeyframedStatus(propStatus)
-					? getKeyframeValueDragOverride({
-							propStatus,
-							schema: field.effectSchema,
-							key: field.key,
+					? Internals.makeKeyframedDragOverride({
+							status: propStatus,
 							frame: sourceFrame,
 							value,
+							defaultEasing: isSchemaFieldHoldOnly({
+								schema: field.effectSchema,
+								key: field.key,
+							})
+								? {type: 'step1'}
+								: undefined,
 						})
 					: Internals.makeStaticDragOverride(value);
 
