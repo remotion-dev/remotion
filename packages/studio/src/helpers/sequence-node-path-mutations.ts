@@ -250,7 +250,7 @@ export const queueSequenceNodePathMutation = (
 		Internals.OptimisticSequenceDeletion.prepareRetirement(
 			mutation.files.flatMap((file) =>
 				file.remappings.flatMap((remapping) =>
-					remapping.oldNodePath === null
+					remapping.positionOnly || remapping.oldNodePath === null
 						? []
 						: [
 								{

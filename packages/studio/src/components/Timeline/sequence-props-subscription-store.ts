@@ -56,6 +56,7 @@ type Subscriber = {applyOnce: ApplyResult; applyEach: ApplyResult};
 type Metadata = {effects: string[][]; sourceRevision: string | null};
 
 type Entry = {
+	key: Key | null;
 	promise: Promise<SubscribeResult>;
 	subscription: Promise<UnsubscribeFromSequencePropsRequest | null>;
 	listeners: Set<Subscriber>;
@@ -71,12 +72,25 @@ const applyResult = (entry: Entry, result: SubscribeResult) => {
 	for (const listener of entry.listeners) listener.applyEach(result);
 };
 
-const entries = new Map<Key, Entry>();
+// A preserved watcher still receives effect edits while its new stack resolves.
+const entries = new Set<Entry>();
+const byLocation = new Map<Key, Entry>();
+
+const setLocationKey = (entry: Entry, next: Key | null) => {
+	if (entry.key === next) return;
+	if (entry.key !== null && byLocation.get(entry.key) === entry) {
+		byLocation.delete(entry.key);
+	}
+
+	entry.key = next;
+	if (next !== null) byLocation.set(next, entry);
+};
+
 export const getSequencePropsForEffectEdit = (
 	nodes: {nodePath: SequencePropsSubscriptionKey; effects: string[][]}[],
 ): UpdateSequencePropsSubscriptionRequest[] => {
 	if (nodes.length === 0) return [];
-	const requests = [...entries.values()].map((entry) => {
+	const requests = [...entries].map((entry) => {
 		const subscription = entry.resolvedSubscription;
 		if (!subscription || entry.listeners.size === 0) return null;
 		const node = nodes.find(
@@ -94,7 +108,7 @@ export const receiveSequencePropsFromEffectEdit = (
 	mutationId: string,
 	updates: SequencePropsSubscriptionUpdate[],
 ) => {
-	for (const entry of entries.values()) {
+	for (const entry of entries) {
 		const subscription = entry.resolvedSubscription;
 		if (!subscription || entry.listeners.size === 0) continue;
 		const update = updates.find(
@@ -111,7 +125,7 @@ export const receiveSequencePropsFromEffectEdit = (
 
 type SequencePropsRefresh =
 	| {type: 'source'; nodePath: SequenceNodePath | null}
-	| {type: 'effects'; mutationId: string; refreshing: boolean}
+	| {type: 'effects' | 'position'; mutationId: string; refreshing: boolean}
 	| {type: 'preserve-source'}
 	| {type: 'refresh-finished'}
 	| {type: 'refresh-start'; mutationId: string | null};
@@ -175,7 +189,19 @@ export const acquireSequencePropsSubscription = ({
 	applyEach: ApplyResult;
 
 	stack: string | null;
-}): {release: () => void; updateMetadata: (metadata: Metadata) => void} => {
+}): {
+	release: () => void;
+	updateLocation: (
+		location: {
+			fileName: string;
+			line: number;
+			column: number;
+			stack: string;
+			effectKeys: string[][];
+		} | null,
+	) => void;
+	updateMetadata: (metadata: Metadata) => void;
+} => {
 	const sequenceKeys = getAllSchemaKeys(schema);
 	const assetKeys = getAssetSchemaKeys(schema);
 	const effectKeys = effects.map((effect) => getAllSchemaKeys(effect));
@@ -190,7 +216,7 @@ export const acquireSequencePropsSubscription = ({
 		effectKeys,
 		stack,
 	});
-	let entry = entries.get(key);
+	let entry = byLocation.get(key);
 
 	if (!entry) {
 		const promise = subscribeToSequenceProps(
@@ -208,6 +234,7 @@ export const acquireSequencePropsSubscription = ({
 			stack,
 		);
 		const created: Entry = {
+			key,
 			promise,
 			subscription: promise.then((result) =>
 				result.success
@@ -228,7 +255,8 @@ export const acquireSequencePropsSubscription = ({
 			updating: false,
 			editResults: new Map(),
 		};
-		entries.set(key, created);
+		entries.add(created);
+		byLocation.set(key, created);
 		entry = created;
 		promise
 			.then((result) => {
@@ -236,8 +264,8 @@ export const acquireSequencePropsSubscription = ({
 					created.listeners.values().next().value?.applyOnce(result);
 			})
 			.catch((err) => {
-				if (entries.get(key) !== created) return;
-				entries.delete(key);
+				if (!entries.delete(created)) return;
+				setLocationKey(created, null);
 				if (err instanceof SequenceSourceReadCancelledError) return;
 				Internals.Log.error({logLevel: 'error', tag: null}, err);
 			});
@@ -259,6 +287,21 @@ export const acquireSequencePropsSubscription = ({
 		.catch(() => {});
 
 	return {
+		updateLocation: (location) => {
+			if (released || !entries.has(acquired)) return;
+			setLocationKey(
+				acquired,
+				location
+					? makeKey({
+							...location,
+							clientId,
+							componentIdentity,
+							sequenceKeys,
+							assetKeys,
+						})
+					: null,
+			);
+		},
 		updateMetadata: (metadata) => {
 			if (released) return;
 			const metadataKey = JSON.stringify(metadata);
@@ -330,7 +373,8 @@ export const acquireSequencePropsSubscription = ({
 			released = true;
 			acquired.listeners.delete(listener);
 			if (acquired.listeners.size > 0) return;
-			if (entries.get(key) === acquired) entries.delete(key);
+			entries.delete(acquired);
+			setLocationKey(acquired, null);
 			acquired.subscription
 				.then((subscription) => {
 					if (subscription) return unsubscribeFromSequenceProps(subscription);

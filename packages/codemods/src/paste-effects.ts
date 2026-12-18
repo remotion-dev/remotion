@@ -4,8 +4,8 @@ import {pasteEffects as pasteEffectsInSource} from './effect-operations';
 import {getEffectSource} from './effect-references';
 import {findProjectFile} from './internals';
 import {
+	getEffectRemappings,
 	getNodeEditResult,
-	getUnchangedStructureRemappings,
 	getUpdatedNodeReference,
 	type NodeReference,
 } from './node-references';
@@ -44,10 +44,7 @@ export const pasteEffects = <Project extends CodemodProject>({
 			{
 				filePath,
 				output,
-				nodePathRemappings: getUnchangedStructureRemappings({
-					input,
-					output,
-				}).map((remapping) => ({...remapping, effectsOnly: true as const})),
+				nodePathRemappings: getEffectRemappings({input, output}),
 			},
 		],
 	});

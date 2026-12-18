@@ -183,15 +183,7 @@ const getNodePathMutationFiles = (result: CodemodNodeResult) =>
 		absolutePath,
 		remappings: result.nodePathRemappings
 			.filter(({filePath}) => filePath === absolutePath)
-			.map(
-				({oldNodePath, newNodePath, oldJsxName, newJsxName, effectsOnly}) => ({
-					...(effectsOnly ? {effectsOnly} : {}),
-					oldNodePath,
-					newNodePath,
-					oldJsxName,
-					newJsxName,
-				}),
-			),
+			.map(({filePath: _filePath, ...remapping}) => remapping),
 	}));
 
 const getStructuredError = (error: unknown) => ({

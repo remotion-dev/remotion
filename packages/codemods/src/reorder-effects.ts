@@ -3,8 +3,8 @@ import {reorderEffects as reorderEffectsInSource} from './effect-operations';
 import {type EffectReference, getEffectSource} from './effect-references';
 import {findProjectFile} from './internals';
 import {
+	getEffectRemappings,
 	getNodeEditResult,
-	getUnchangedStructureRemappings,
 	getUpdatedNodeReference,
 } from './node-references';
 
@@ -48,10 +48,7 @@ export const reorderEffects = <Project extends CodemodProject>({
 			{
 				filePath,
 				output,
-				nodePathRemappings: getUnchangedStructureRemappings({
-					input,
-					output,
-				}).map((remapping) => ({...remapping, effectsOnly: true as const})),
+				nodePathRemappings: getEffectRemappings({input, output}),
 			},
 		],
 	});

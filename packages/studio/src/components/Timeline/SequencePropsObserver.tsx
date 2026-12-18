@@ -156,7 +156,10 @@ export const SequencePropsObserver = ({
 							file.absolutePath,
 							remapping.newNodePath,
 						]);
-						if (before === after && remapping.effectsOnly)
+						if (
+							before === after &&
+							(remapping.effectsOnly || remapping.positionOnly)
+						)
 							preserved.add(before);
 						else if (before !== after || !mutation.applyWithoutFastRefresh) {
 							invalidated.add(before);
@@ -286,8 +289,9 @@ export const SequencePropsObserver = ({
 			started: fastRefreshStarts,
 			completed: fastRefreshes,
 		};
-		const {mutations: settled, changes: mutations} =
-			takePendingSequenceNodePathMutations(onlyWithoutFastRefresh);
+		const {mutations: settled, changes} = takePendingSequenceNodePathMutations(
+			onlyWithoutFastRefresh,
+		);
 		if (settled.length === 0) {
 			return;
 		}
@@ -301,7 +305,25 @@ export const SequencePropsObserver = ({
 		}
 
 		markDuplicationSelectionMutationsApplied(settled, fastRefreshes);
-		if (mutations.length === 0) return;
+		if (changes.length === 0) return;
+
+		// A shifted opening tag needs a new cache key, but its path, props and
+		// selection are unchanged. A real edit to the same node takes priority.
+		const positionChanges = new Map<string, string>();
+		const mutations = changes.map((mutation) => ({
+			...mutation,
+			files: mutation.files.map((file) => ({
+				...file,
+				remappings: file.remappings.filter((remapping) => {
+					if (!remapping.positionOnly) return true;
+					positionChanges.set(
+						JSON.stringify([file.absolutePath, remapping.oldNodePath]),
+						mutation.mutationId,
+					);
+					return false;
+				}),
+			})),
+		}));
 
 		remapCanvasDragPreviews(
 			{
@@ -465,6 +487,20 @@ export const SequencePropsObserver = ({
 			}
 
 			if (!wasRemapped) {
+				const mutationId = positionChanges.get(
+					JSON.stringify([
+						previousNodePath.absolutePath,
+						previousNodePath.nodePath,
+					]),
+				);
+				if (mutationId) {
+					refreshSequencePropsSubscription(overrideId, {
+						type: 'position',
+						mutationId,
+						refreshing: effectRefreshInProgress.current,
+					});
+				}
+
 				continue;
 			}
 

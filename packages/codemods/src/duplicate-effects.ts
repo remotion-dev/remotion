@@ -3,8 +3,8 @@ import {duplicateEffects as duplicateEffectsInSource} from './effect-operations'
 import type {EffectReference} from './effect-references';
 import {groupEffects} from './effect-references';
 import {
+	getEffectRemappings,
 	getNodeEditResult,
-	getUnchangedStructureRemappings,
 	getUpdatedNodeReference,
 } from './node-references';
 
@@ -34,10 +34,7 @@ export const duplicateEffects = <Project extends CodemodProject>({
 			formatted,
 			effectLabels,
 			logLines,
-			nodePathRemappings: getUnchangedStructureRemappings({
-				input,
-				output,
-			}).map((remapping) => ({...remapping, effectsOnly: true as const})),
+			nodePathRemappings: getEffectRemappings({input, output}),
 		};
 	});
 	const result = getNodeEditResult({project, edits});

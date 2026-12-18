@@ -1,10 +1,7 @@
 import type {CodemodProject} from './codemod-project';
 import {deleteEffects as deleteEffectsInSource} from './effect-operations';
 import {type EffectReference, groupEffects} from './effect-references';
-import {
-	getNodeEditResult,
-	getUnchangedStructureRemappings,
-} from './node-references';
+import {getEffectRemappings, getNodeEditResult} from './node-references';
 
 export type DeleteEffectsOptions<Project extends CodemodProject> = {
 	project: Project;
@@ -42,10 +39,7 @@ export const deleteEffects = <Project extends CodemodProject>({
 			formatted,
 			effectLabels,
 			logLines,
-			nodePathRemappings: getUnchangedStructureRemappings({
-				input,
-				output,
-			}).map((remapping) => ({...remapping, effectsOnly: true as const})),
+			nodePathRemappings: getEffectRemappings({input, output}),
 		};
 	});
 	return {

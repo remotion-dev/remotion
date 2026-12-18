@@ -94,36 +94,57 @@ const getSourceNodes = (source: string) => {
 	return nodes;
 };
 
-// Props, effects, and keyframe edits preserve JSX traversal order. Hooks and
-// statements they insert can still change the paths of every node in a function.
-export const getUnchangedStructureRemappings = ({
-	input,
-	output,
-}: {
+type SourceChange = {
 	input: string;
 	output: string;
-}): NodeSourceEdit['nodePathRemappings'] => {
+};
+
+// Props, effects, and keyframe edits preserve JSX traversal order. Hooks and
+// statements they insert can still change the paths of every node in a function.
+const getStructureRemappings = (
+	{input, output}: SourceChange,
+	effectEdit: boolean,
+): NodeSourceEdit['nodePathRemappings'] => {
 	const before = getSourceNodes(input);
 	const after = getSourceNodes(output);
 	if (before.length !== after.length) {
 		throw new Error('The edit unexpectedly changed the JSX structure');
 	}
 
-	return before.flatMap((node, index) => {
+	const remappings: SequenceNodePathRemapping[] = [];
+	for (const [index, node] of before.entries()) {
 		const next = after[index];
 		const unchanged =
 			JSON.stringify(node.nodePath) === JSON.stringify(next.nodePath) &&
 			recast.prettyPrint(node.node).code === recast.prettyPrint(next.node).code;
-		return unchanged
-			? []
-			: [
-					{
-						oldNodePath: node.nodePath.slice(),
-						newNodePath: next.nodePath.slice(),
-					},
-				];
-	});
+		let sourceLocations: SequenceNodePathRemapping['sourceLocations'];
+		if (effectEdit && node.node.loc && next.node.loc) {
+			const start = getJsxSourceLocation(input, node.node.loc.start);
+			const end = getJsxSourceLocation(output, next.node.loc.start);
+			if (start.line !== end.line || start.column !== end.column) {
+				sourceLocations = {before: start, after: end};
+			}
+		}
+
+		if (unchanged && !sourceLocations) continue;
+		const remapping: SequenceNodePathRemapping = {
+			oldNodePath: node.nodePath.slice(),
+			newNodePath: next.nodePath.slice(),
+		};
+		if (sourceLocations) remapping.sourceLocations = sourceLocations;
+		if (unchanged) remapping.positionOnly = true;
+		else if (effectEdit) remapping.effectsOnly = true;
+		remappings.push(remapping);
+	}
+
+	return remappings;
 };
+
+export const getUnchangedStructureRemappings = (change: SourceChange) =>
+	getStructureRemappings(change, false);
+
+export const getEffectRemappings = (change: SourceChange) =>
+	getStructureRemappings(change, true);
 
 export const getKeyframeSourceLocationRemappings = ({
 	input,

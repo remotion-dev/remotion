@@ -6,6 +6,7 @@ import {
 	type RefObject,
 	useContext,
 	useEffect,
+	useLayoutEffect,
 	useMemo,
 	useRef,
 	useState,
@@ -32,7 +33,10 @@ import {
 	subscribeToSequencePropsRefresh,
 } from './sequence-props-subscription-store';
 import {shouldSubscribeToSourceFile} from './should-subscribe-to-source-file';
-import {compiledSourceFrame} from './TimelineStack/get-stack';
+import {
+	compiledSourceFrame,
+	getSequenceLocationStack,
+} from './TimelineStack/get-stack';
 
 export const useSequencePropsSubscription = ({
 	originalLocation,
@@ -82,8 +86,10 @@ export const useSequencePropsSubscription = ({
 	const [refresh, setRefresh] = useState<{
 		preserveSource: boolean;
 		refreshing: boolean;
-		sourceRevision: string | null;
-	}>({preserveSource: false, refreshing: false, sourceRevision: null});
+		revision: {type: 'effects' | 'position'; mutationId: string} | null;
+	}>({preserveSource: false, refreshing: false, revision: null});
+	const sourceRevision =
+		refresh.revision?.type === 'effects' ? refresh.revision.mutationId : null;
 	const identity = useMemo(
 		() => ({clientId, componentIdentity, overrideId, schema, pendingDeletions}),
 		[clientId, componentIdentity, overrideId, schema, pendingDeletions],
@@ -119,17 +125,17 @@ export const useSequencePropsSubscription = ({
 		return subscribeToSequencePropsRefresh(overrideId, (event) => {
 			if (event.type === 'refresh-start') {
 				if (event.mutationId === null) setRefreshToken((token) => token + 1);
-				setRefresh((previous) => ({
-					preserveSource:
-						previous.preserveSource &&
-						previous.sourceRevision !== null &&
-						previous.sourceRevision === event.mutationId,
-					refreshing: true,
-					sourceRevision:
-						previous.sourceRevision === event.mutationId
-							? previous.sourceRevision
-							: null,
-				}));
+				setRefresh((previous) => {
+					const revision =
+						previous.revision?.mutationId === event.mutationId
+							? previous.revision
+							: null;
+					return {
+						preserveSource: revision !== null,
+						refreshing: true,
+						revision,
+					};
+				});
 				return;
 			}
 
@@ -138,13 +144,17 @@ export const useSequencePropsSubscription = ({
 				return;
 			}
 
-			if (event.type === 'effects' || event.type === 'preserve-source') {
+			if (
+				event.type === 'effects' ||
+				event.type === 'position' ||
+				event.type === 'preserve-source'
+			) {
 				const browser = getBrowserStudioOperations();
 				if (!browser || browser.updateSequencePropsSubscription) {
 					setRefresh({
 						preserveSource: true,
 						refreshing: event.type === 'preserve-source' || event.refreshing,
-						sourceRevision: event.type === 'effects' ? event.mutationId : null,
+						revision: event.type === 'preserve-source' ? null : event,
 					});
 					return;
 				}
@@ -153,7 +163,7 @@ export const useSequencePropsSubscription = ({
 			setRefresh((previous) => ({
 				preserveSource: false,
 				refreshing: previous.refreshing,
-				sourceRevision: null,
+				revision: null,
 			}));
 			const nodePath = event.type === 'source' ? event.nodePath : null;
 			remappedSource.current = nodePath ? {nodePath, stack} : null;
@@ -168,6 +178,35 @@ export const useSequencePropsSubscription = ({
 		},
 		[],
 	);
+
+	// The watcher follows the AST node. Move its lookup before siblings
+	// subscribe at the old location, even if the new stack is still resolving.
+	useLayoutEffect(() => {
+		const {current} = subscription;
+		if (!refresh.preserveSource || !current || current.identity !== identity) {
+			return;
+		}
+
+		const liveStack = getSequenceLocationStack(getStackRef.current());
+		if (
+			!validatedLocation ||
+			!stack ||
+			!liveStack ||
+			(liveStack !== stack &&
+				!liveStack.startsWith(stack + compiledSourceFrame))
+		) {
+			current.handle.updateLocation(null);
+			return;
+		}
+
+		current.handle.updateLocation({
+			fileName: validatedLocation.source,
+			line: validatedLocation.line,
+			column: validatedLocation.column,
+			stack: liveStack,
+			effectKeys,
+		});
+	}, [refresh, identity, getStackRef, stack, validatedLocation, effectKeys]);
 
 	useEffect(() => {
 		const sourceKey = JSON.stringify([
@@ -196,11 +235,11 @@ export const useSequencePropsSubscription = ({
 			if (
 				!refresh.refreshing &&
 				originalLocation &&
-				(!refresh.preserveSource || refresh.sourceRevision !== null)
+				(!refresh.preserveSource || sourceRevision !== null)
 			) {
 				subscription.current.handle.updateMetadata({
 					effects: effectKeys,
-					sourceRevision: refresh.sourceRevision,
+					sourceRevision,
 				});
 			}
 
@@ -240,7 +279,7 @@ export const useSequencePropsSubscription = ({
 			schema,
 			componentIdentity,
 			effects,
-			sourceRevision: refresh.sourceRevision,
+			sourceRevision,
 			nodePath:
 				requestedNodePath ??
 				(preferMappedNodePath
@@ -325,6 +364,7 @@ export const useSequencePropsSubscription = ({
 		effectKeys,
 		identity,
 		refresh,
+		sourceRevision,
 		originalLocation,
 		locationColumn,
 		locationLine,

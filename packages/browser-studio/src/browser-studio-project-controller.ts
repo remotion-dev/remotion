@@ -49,7 +49,8 @@ const onlySourceLocationsChanged = (files: ProjectNodePathMutationFiles) => {
 			({remappings}) =>
 				remappings.length > 0 &&
 				remappings.every(
-					({oldNodePath, newNodePath, sourceLocations}) =>
+					({oldNodePath, newNodePath, sourceLocations, effectsOnly}) =>
+						!effectsOnly &&
 						sourceLocations &&
 						JSON.stringify(oldNodePath) === JSON.stringify(newNodePath),
 				),
@@ -715,6 +716,7 @@ export const createBrowserStudioProjectController = ({
 			remappings: file.remappings.map(
 				(remapping): SequenceNodePathRemapping => ({
 					...(remapping.effectsOnly ? {effectsOnly: true as const} : {}),
+					...(remapping.positionOnly ? {positionOnly: true as const} : {}),
 					oldNodePath: remapping.newNodePath,
 					newNodePath: remapping.oldNodePath,
 					...(remapping.sourceLocations

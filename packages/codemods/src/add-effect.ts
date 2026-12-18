@@ -5,11 +5,11 @@ import type {CodemodValue} from './codemod-value';
 import {addEffect as addEffectInSource} from './effect-operations';
 import {getEffectSource} from './effect-references';
 import {
+	getEffectRemappings,
 	getNodeEditResult,
 	getInsertedNodeReferences,
 	getUnchangedStructureRemappings,
 	type NodeReference,
-	type NodeSourceEdit,
 } from './node-references';
 import {wrapNode} from './wrap-node';
 
@@ -71,12 +71,10 @@ export const addEffect = <Project extends CodemodProject>({
 			effectImportPath: importPath,
 			effectConfig: props,
 		});
-	const effectRemappings = getUnchangedStructureRemappings({input, output});
-	let nodePathRemappings: NodeSourceEdit['nodePathRemappings'] =
-		effectRemappings.map((remapping) => ({
-			...remapping,
-			effectsOnly: true,
-		}));
+	const effectRemappings = wrapped
+		? getUnchangedStructureRemappings({input, output})
+		: getEffectRemappings({input, output});
+	let nodePathRemappings = effectRemappings;
 	if (wrapped) {
 		const effectsByOldPath = new Map(
 			effectRemappings.map((remapping) => [

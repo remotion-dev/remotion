@@ -37,7 +37,8 @@ const shouldSkipSequencePropsUpdate = (
 	return (
 		remappings !== null &&
 		!remappings.every(
-			({oldNodePath, newNodePath, sourceLocations}) =>
+			({oldNodePath, newNodePath, sourceLocations, effectsOnly}) =>
+				!effectsOnly &&
 				sourceLocations &&
 				JSON.stringify(oldNodePath) === JSON.stringify(newNodePath),
 		)
@@ -512,6 +513,7 @@ export function replaySourceHistory(
 				remappings: nodePathRemappings.map(
 					(remapping): SequenceNodePathRemapping => ({
 						...(remapping.effectsOnly ? {effectsOnly: true as const} : {}),
+						...(remapping.positionOnly ? {positionOnly: true as const} : {}),
 						oldNodePath: remapping.newNodePath,
 						newNodePath: remapping.oldNodePath,
 						...(remapping.newJsxName === undefined

@@ -99,7 +99,8 @@ export const resolveCompiledSequencePaths = ({
 
 			const paths = new Map<string, SequenceNodePath | null>();
 			const destinations = new Set<string>();
-			for (const {oldNodePath, newNodePath} of step.remappings) {
+			for (const {oldNodePath, newNodePath, positionOnly} of step.remappings) {
+				if (positionOnly) continue;
 				const from = step.reverse ? newNodePath : oldNodePath;
 				const to = step.reverse ? oldNodePath : newNodePath;
 				if (to !== null) {
