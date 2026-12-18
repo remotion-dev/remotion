@@ -3,14 +3,12 @@ import {StudioProtocolInternals} from '@remotion/studio-protocol';
 
 test.use({viewport: {width: 1920, height: 1200}});
 
-// The codemods print effects this way, so that an edit changes only the edited array.
 const call = (effect: string, indent: string) => {
 	const match = /^(\w+)\(\{(.+)\}\)$/.exec(effect);
 	if (!match) return effect;
 	return `${match[1]}({\n${indent}\t${match[2]}\n${indent}})`;
 };
 
-// Without effects, the codemods print the element on one line.
 const element = (
 	tag: string,
 	props: string[],
@@ -82,7 +80,6 @@ const readSource = (page: Page) =>
 const clip = (studio: FrameLocator, name: string) =>
 	studio.locator(`[data-timeline-marquee-item][aria-label="${name}"]`);
 
-// Effect rows of the timeline. The inspector shows the same rows in its "Effects" section.
 const timelineEffect = (studio: FrameLocator, name: string) =>
 	studio
 		.locator('[draggable]:not(section[aria-label="Effects"] *)')
@@ -93,7 +90,6 @@ const inspectorEffect = (studio: FrameLocator, name: string) =>
 		.locator('section[aria-label="Effects"]')
 		.getByRole('group', {name, exact: true});
 
-// Red channel of the top left corner of the canvases of Single, Parent, Child and both Twins.
 const readPixels = (studio: FrameLocator) =>
 	studio
 		.locator('.remotion-studio-composition-container canvas')
@@ -174,7 +170,6 @@ test('effects of one layer are added, reordered and deleted', async ({
 		await page.keyboard.press('e');
 		const search = studio.getByRole('textbox', {name: 'Search effects'});
 		await expect(search).toBeFocused();
-		// The timeline reveals the "Effects" row of the layer.
 		await expect(
 			studio.getByRole('button', {
 				name: 'Expand Effects section',
@@ -262,7 +257,6 @@ test('effects of one layer are added, reordered and deleted', async ({
 			.boundingBox();
 		if (!box) throw new Error('Expected the layer Single on the canvas');
 		await page.mouse.click(box.x + 20, box.y + 20, {button: 'right'});
-		// The inspector has a button with the same name.
 		await studio
 			.getByRole('button', {name: 'Add effect', exact: true})
 			.last()
@@ -327,7 +321,6 @@ test('effects of several layers are deleted and reordered', async ({page}) => {
 
 	await test.step('all effects of a layer that is rendered twice are deleted', async () => {
 		await showEffects('Twin');
-		// The first click opens the picker with focus in its search field.
 		const effectsRow = studio.getByText('Effects', {exact: true}).last();
 		await effectsRow.click();
 		const search = studio.getByRole('textbox', {name: 'Search effects'});
@@ -343,7 +336,6 @@ test('effects of several layers are deleted and reordered', async ({page}) => {
 });
 
 test('effects are added from menus, drops and agents', async ({page}) => {
-	// Collects the WebMCP tools that Studio registers.
 	await page.addInitScript(() => {
 		const tools = new Map<string, unknown>();
 		Object.defineProperty(window, '__webMcpTools', {value: tools});
@@ -364,7 +356,6 @@ test('effects are added from menus, drops and agents', async ({page}) => {
 	const menuItem = studio.locator(
 		'.__remotion-studio-menu-item[aria-label="Add effect"]',
 	);
-	// The name of a layer in the list of the timeline. The inspector shows it too.
 	const layerRow = (name: string) =>
 		studio
 			.locator('[data-remotion-sequence-reorder-row]')

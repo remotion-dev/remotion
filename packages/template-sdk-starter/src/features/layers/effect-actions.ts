@@ -20,8 +20,6 @@ export const createEffectActions = ({
   resolveNode,
 }: ActionCore) => {
   const selectEffects = (layer: ResolvedLayer, indices: readonly number[]) => {
-    // The preview still shows the old code, so the selection keeps the node
-    // path of the layer. It follows the node when the new code is mounted.
     ref.current.host?.controller.selection.setSelectedItems(
       indices.map((i) => ({
         type: "sequence-effect",
@@ -95,7 +93,6 @@ export const createEffectActions = ({
           }
         },
       });
-      // Like Remotion Studio, nothing to delete is not an error.
       if (!deletion.canDelete) return false;
       const deleted = applyCodemod((project) =>
         deleteEffectsCodemod({
@@ -112,7 +109,6 @@ export const createEffectActions = ({
         }),
       );
       if (deleted) {
-        // The layers of the deleted effects stay selected.
         const layers = new Map<string, EditorSelectionItem>();
         for (const item of selectedItems) {
           if (item.type !== "sequence-effect") continue;

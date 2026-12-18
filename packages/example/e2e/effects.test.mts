@@ -36,7 +36,6 @@ test('effects of two layers are deleted in one edit and reordered at the playhea
 	const readSource = () => fs.readFileSync(effectKeyframeE2eFile, 'utf-8');
 
 	try {
-		// Studio restores the original file when it starts.
 		await startStudio();
 		fs.writeFileSync(effectKeyframeE2eFile, source);
 		await page.goto(`${STUDIO_URL}/effect-keyframe-e2e`);
@@ -82,7 +81,6 @@ test('effects of two layers are deleted in one edit and reordered at the playhea
 		await page.keyboard.press('ControlOrMeta+z');
 		await expect.poll(readSource).toBe(source);
 
-		// A row can be dragged once Studio has read the effects from the code again.
 		await expect(timelineEffect(page, 'scale()').last()).toHaveAttribute(
 			'draggable',
 			'true',

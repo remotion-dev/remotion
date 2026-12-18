@@ -64,8 +64,6 @@ export const EffectsSection: React.FC<{ readonly layer: ResolvedLayer }> = ({
     selection.selectedItems.map(getEditorSelectionItemKey),
   );
 
-  // The effects that move with this one, and where they go. `null` if they
-  // cannot move further, or if one end of the move cannot be edited.
   const getMove = (effectIndex: number, direction: "up" | "down") => {
     const effectIndices = getTimelineEffectReorderSelection({
       draggedItem: {

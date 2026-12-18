@@ -1,7 +1,5 @@
 import type { EffectAdditionReason } from "@remotion/sdk";
 
-// Remotion Studio wraps such a layer in <HtmlInCanvas> after measuring it in
-// the preview. The starter cannot measure across its sandboxed preview.
 export type StarterEffectAdditionReason =
   | EffectAdditionReason
   | "needs-html-in-canvas";

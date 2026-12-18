@@ -29,7 +29,6 @@ const SelectionInspector: React.FC = () => {
     host?.controller.selection ?? fallbackSelectionController,
   );
   const selectedLayers = useMemo(() => {
-    // A selected effect shows the inspector of its layer.
     const keys = new Set(
       selection.selectedItems.map((item) =>
         getEditorSelectionItemKey(

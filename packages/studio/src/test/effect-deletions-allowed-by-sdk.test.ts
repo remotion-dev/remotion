@@ -439,7 +439,6 @@ test('addEffect() accepts every addition that getEffectAddition() allows', () =>
 			files: {[filePath]: printAdditionFile(random)},
 		};
 		const context = project.files[filePath];
-		// The first node is the <Sequence> around the layers.
 		const node = random.pick(getNodes({project, filePath}).slice(1));
 		const supportsEffects = random.pick([true, true, false]);
 		const nodePathInfo = random.pick([
@@ -472,7 +471,6 @@ test('addEffect() accepts every addition that getEffectAddition() allows', () =>
 			importName: item.effect.name,
 			importPath: item.effect.importPath,
 			props: item.effect.config,
-			// Studio measures the element before it wraps it.
 			wrapInHtmlInCanvas: supportsEffects
 				? null
 				: {
