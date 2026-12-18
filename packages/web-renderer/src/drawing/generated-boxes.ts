@@ -85,6 +85,8 @@ export const drawGeneratedBoxes = ({
 			const box = document.createElement('div');
 			for (const property of [
 				'display',
+				'float',
+				'clear',
 				'position',
 				'top',
 				'left',

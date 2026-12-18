@@ -71,6 +71,7 @@ export const drawElement = async ({
 	scale: number;
 	hidden?: boolean;
 }) => {
+	const decorated = !hidden && hasGeneratedBoxes(element);
 	if (shadowBox) {
 		if (!hidden) {
 			const restore = clipBox(context, element, internalState);
@@ -81,8 +82,9 @@ export const drawElement = async ({
 			}
 		}
 
-		// Continue through the transform and overflow clip for text and children.
-		if (!element.hasChildNodes()) return {cleanupAfterChildren: null};
+		// Continue through the transform and overflow clip for generated boxes, text and children.
+		if (!decorated && !element.hasChildNodes())
+			return {cleanupAfterChildren: null};
 	}
 
 	let blurred = false;
@@ -168,7 +170,6 @@ export const drawElement = async ({
 	// Canvas clips snap rectangular edges to pixels. For a plain color
 	// fill, draw the intersection directly to retain fractional coverage.
 	// An inset must clip the generated paint as well as the background.
-	const decorated = !hidden && hasGeneratedBoxes(element);
 	let fillRect: DOMRect | null = null;
 	if (
 		!decorated &&

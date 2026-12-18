@@ -1,6 +1,22 @@
 import {AbsoluteFill, useCurrentFrame} from 'remotion';
 const Component = () => {
 	const frame = useCurrentFrame();
+	if (frame === 6) {
+		return (
+			<AbsoluteFill style={{backgroundColor: 'white', padding: 20}}>
+				<style>
+					{
+						'.generated-float::before,.generated-float::after{content:"";float:right;width:90px;height:60px;background:blue}.generated-float::after{clear:right;background:green}'
+					}
+				</style>
+				<div
+					className="generated-float"
+					style={{height: 180, backgroundColor: 'red'}}
+				/>
+			</AbsoluteFill>
+		);
+	}
+
 	if (frame >= 2) {
 		return (
 			<AbsoluteFill style={{backgroundColor: 'white', padding: 20}}>
@@ -16,6 +32,8 @@ const Component = () => {
 							backgroundColor: 'red',
 							width: 320,
 							height: 200,
+							filter: frame === 4 ? 'opacity(0.5)' : 'none',
+							boxShadow: frame === 5 ? '0 0 4px black' : 'none',
 							opacity: frame === 2 ? 0.5 : 1,
 							clipPath: frame === 3 ? 'inset(20px)' : 'none',
 						}}
@@ -53,5 +71,5 @@ export const generatedBoxes = {
 	width: 360,
 	height: 240,
 	fps: 30,
-	durationInFrames: 4,
+	durationInFrames: 7,
 } as const;

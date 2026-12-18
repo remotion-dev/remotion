@@ -3,6 +3,7 @@ import {
 	splitAtTopLevel,
 } from './background-image-rect';
 import {getSvgClipForPrecompositing} from './clip-path';
+import {hasGeneratedBoxes} from './generated-boxes';
 import {MAX_SCALE_FACTOR} from './get-pretransform-rect';
 import {
 	canApplyCssTransforms,
@@ -664,7 +665,8 @@ export const calculateTransforms = ({
 				// Apply the filter once to the whole stack, even on a leaf element.
 				(computedStyle.filter !== 'none' &&
 					computedStyle.filter !== 'opacity(1)' &&
-					getLinearLayers(computedStyle) !== null) ||
+					(getLinearLayers(computedStyle) !== null ||
+						hasGeneratedBoxes(element))) ||
 				// Clip the children before filtering so the blur halo can extend
 				// beyond the overflow edge.
 				(computedStyle.filter.includes('blur(') &&

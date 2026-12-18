@@ -10,7 +10,10 @@ test('renders empty before and after boxes in the DOM composer', async (t) => {
 		return;
 	}
 
-	const frames = [0, 1, 2, 3];
+	const frames = Array.from(
+		{length: generatedBoxes.durationInFrames},
+		(_, i) => i,
+	);
 	const results = await renderFramesOnWeb({
 		composition: generatedBoxes,
 		frames,
