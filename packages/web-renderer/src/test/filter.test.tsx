@@ -207,6 +207,7 @@ test('scales SVG shadow offsets, blur radii and primitive bounds without editing
 		const source = svg.querySelector('feDropShadow')!;
 		const original = source.outerHTML;
 		using _layer = rebaseSvgFilter({
+			primitiveOrigin: null,
 			detached: false,
 			geometry: read()!,
 			scale: 2,
@@ -285,4 +286,77 @@ test('cancelling SVG filter embedding leaves the source intact', async () => {
 	} finally {
 		svg.remove();
 	}
+});
+
+test('positions untransformed SVG filter regions and primitive bounds in WebKit', async (t) => {
+	if ('filter' in CanvasRenderingContext2D.prototype) {
+		t.skip();
+		return;
+	}
+
+	const composition = {
+		id: 'filter-coordinate-spaces',
+		width: 360,
+		height: 180,
+		fps: 30,
+		durationInFrames: 1,
+		component: () => (
+			<div style={{width: 360, height: 180, backgroundColor: 'white'}}>
+				<svg width={0} height={0} style={{position: 'absolute'}}>
+					<defs>
+						<filter
+							id="page-blur"
+							filterUnits="userSpaceOnUse"
+							x={-20}
+							y={-20}
+							width={140}
+							height={120}
+							colorInterpolationFilters="sRGB"
+						>
+							<feGaussianBlur stdDeviation={3} />
+						</filter>
+						<filter
+							id="page-primitive"
+							x="-20%"
+							y="-25%"
+							width="140%"
+							height="150%"
+							colorInterpolationFilters="sRGB"
+						>
+							<feGaussianBlur
+								x={190}
+								y={30}
+								width={115}
+								height={80}
+								stdDeviation={3}
+							/>
+						</filter>
+					</defs>
+				</svg>
+				<div
+					style={{
+						position: 'absolute',
+						left: 40,
+						top: 40,
+						width: 100,
+						height: 80,
+						backgroundColor: 'red',
+						filter: 'url(#page-blur)',
+					}}
+				/>
+				<div
+					style={{
+						position: 'absolute',
+						left: 220,
+						top: 40,
+						width: 100,
+						height: 80,
+						backgroundColor: 'blue',
+						filter: 'url(#page-primitive)',
+					}}
+				/>
+			</div>
+		),
+	};
+	await expectNativePixels({composition, frame: 0, scale: 1});
 });

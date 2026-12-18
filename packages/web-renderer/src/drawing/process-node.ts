@@ -373,6 +373,7 @@ export const processNode = async ({
 
 		if (precompositing.needsFilterPrecompositing) {
 			const tentativePrecomposeRect = getPrecomposeRectForFilter({
+				hasTransform: transforms.hasCssTransform,
 				element,
 				filter: precompositing.needsFilterPrecompositing,
 			});

@@ -1,6 +1,10 @@
 import type {applySvgFilterToPrecomposedCanvas} from './handle-filter';
 import {imageBlobDataUrl} from './raster-image-loader';
-import {getSvgFilterGeometry, rebaseSvgFilter} from './svg-filter-geometry';
+import {
+	localizeFilterRegion,
+	getSvgFilterGeometry,
+	rebaseSvgFilter,
+} from './svg-filter-geometry';
 import {turnSvgIntoDrawable} from './turn-svg-into-drawable';
 
 // WebKit without Canvas 2D filters still supports SVG filters on HTML.
@@ -28,20 +32,12 @@ export const drawSvgFilterImage = async ({
 	});
 	if (!geometry) return false;
 	signal?.throwIfAborted();
-	// WebKit resolves untransformed user-space regions in page coordinates.
-	// A transformed layer establishes its own coordinate system.
-	if (
-		geometry.element.filterUnits.baseVal ===
-		SVGUnitTypes.SVG_UNIT_TYPE_USERSPACEONUSE
-	) {
-		geometry.rect.x -= origin?.left ?? 0;
-		geometry.rect.y -= origin?.top ?? 0;
-	}
-
+	localizeFilterRegion(geometry, origin);
 	using resource = rebaseSvgFilter({
 		geometry,
 		scale,
 		ownerDocument,
+		primitiveOrigin: origin,
 		detached: true,
 	});
 	const ns = 'http://www.w3.org/2000/svg';

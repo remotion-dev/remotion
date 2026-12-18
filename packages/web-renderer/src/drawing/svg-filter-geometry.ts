@@ -96,12 +96,30 @@ export const getSvgFilterGeometry = ({
 	return {element, primitives, rect, colorFilters: match[2]};
 };
 
+// WebKit treats untransformed filter coordinates as page coordinates.
+// A transformed layer establishes a local coordinate system instead.
+export const localizeFilterRegion = (
+	geometry: NonNullable<ReturnType<typeof getSvgFilterGeometry>>,
+	origin: DOMRect | null,
+) => {
+	if (
+		origin &&
+		geometry.element.filterUnits.baseVal ===
+			SVGUnitTypes.SVG_UNIT_TYPE_USERSPACEONUSE
+	) {
+		geometry.rect.x -= origin.left;
+		geometry.rect.y -= origin.top;
+	}
+};
+
 export const rebaseSvgFilter = ({
+	primitiveOrigin,
 	detached,
 	geometry,
 	scale,
 	ownerDocument,
 }: {
+	primitiveOrigin: DOMRect | null;
 	detached: boolean;
 	geometry: NonNullable<ReturnType<typeof getSvgFilterGeometry>>;
 	scale: number;
@@ -143,12 +161,13 @@ export const rebaseSvgFilter = ({
 		for (const key of ['x', 'y', 'width', 'height'] as const) {
 			if (primitive.hasAttribute(key)) {
 				const value = primitive[key].baseVal;
-				target.setAttribute(
-					key,
-					String(
-						value.value * scale - (key === 'x' ? left : key === 'y' ? top : 0),
-					),
-				);
+				const offset =
+					key === 'x'
+						? left + (primitiveOrigin?.left ?? 0) * scale
+						: key === 'y'
+							? top + (primitiveOrigin?.top ?? 0) * scale
+							: 0;
+				target.setAttribute(key, String(value.value * scale - offset));
 			}
 		}
 

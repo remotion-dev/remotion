@@ -3,7 +3,11 @@ import {splitAtTopLevel} from './background-image-rect';
 import {getWiderRectAndExpand} from './clamp-rect-to-parent-bounds';
 import {parseFilterOutsets} from './filter-outsets';
 import {getLinearLayers} from './linear-layers';
-import {getSvgFilterGeometry, rebaseSvgFilter} from './svg-filter-geometry';
+import {
+	localizeFilterRegion,
+	getSvgFilterGeometry,
+	rebaseSvgFilter,
+} from './svg-filter-geometry';
 import {needsCjkFilterGroup} from './text/cjk';
 
 /**
@@ -11,9 +15,11 @@ import {needsCjkFilterGroup} from './text/cjk';
  * Expands the element's bounding rect (including all children) to accommodate drop-shadow spread.
  */
 export const getPrecomposeRectForFilter = ({
+	hasTransform,
 	element,
 	filter,
 }: {
+	hasTransform: boolean;
 	element: HTMLElement | SVGElement;
 	filter: string;
 }): DOMRect => {
@@ -37,6 +43,8 @@ export const getPrecomposeRectForFilter = ({
 		height: bounds.height,
 	});
 	if (geometry) {
+		if (!hasTransform && !('filter' in CanvasRenderingContext2D.prototype))
+			localizeFilterRegion(geometry, bounds);
 		return getWiderRectAndExpand({
 			firstRect: elementRect,
 			secondRect: new DOMRect(
@@ -128,6 +136,7 @@ export const applySvgFilterToPrecomposedCanvas = ({
 		geometry,
 		scale,
 		ownerDocument,
+		primitiveOrigin: null,
 		detached: false,
 	});
 	const canvas = ownerDocument.createElement('canvas');
