@@ -1761,11 +1761,6 @@ const RenderModal: React.FC<
 							setDefaultProps={setInputProps}
 							unresolvedComposition={unresolvedComposition}
 							propsEditType="input-props"
-							canSaveDefaultProps={{
-								canUpdate: false,
-								reason: 'render dialogue',
-								determined: false,
-							}}
 						/>
 					) : (
 						<RenderModalAdvanced
