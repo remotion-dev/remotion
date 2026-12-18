@@ -16,7 +16,7 @@ import {
 	getStackForControls,
 	setStackForControls,
 } from './enable-sequence-stack-traces.js';
-import {evaluateSourcePropStatusesWithCallbacks} from './evaluate-source-expressions.js';
+import {getPropStatusesForSequenceStatus} from './evaluate-source-expressions.js';
 import {
 	flattenActiveSchema,
 	getFlatSchemaWithAllKeys,
@@ -352,12 +352,11 @@ export const withInteractivitySchema = <
 		// eslint-disable-next-line react-hooks/rules-of-hooks
 		const propStatus = useMemo(
 			() =>
-				sequenceStatus?.canUpdate
-					? evaluateSourcePropStatusesWithCallbacks(
-							sequenceStatus.props,
-							videoConfigValues,
-						)
-					: undefined,
+				getPropStatusesForSequenceStatus(
+					sequenceStatus,
+					videoConfigValues,
+					true,
+				),
 			[sequenceStatus, videoConfigValues],
 		);
 		// Runtime props already update through their owner. Only overrides with

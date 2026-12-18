@@ -1,5 +1,8 @@
 import React, {useContext, useLayoutEffect, useMemo, useRef} from 'react';
-import {evaluateSourcePropStatuses} from '../evaluate-source-expressions.js';
+import {
+	evaluateSourcePropStatuses,
+	getPropStatusesForSequenceStatus,
+} from '../evaluate-source-expressions.js';
 import {
 	getFrameInKeyframedStatusClock,
 	resolveDragOverrideValue,
@@ -295,21 +298,6 @@ export const getEffectPropStatusesCtx = ({
 	});
 };
 
-export const getPropStatusesForSequenceStatus = (
-	status: CanUpdateSequencePropsResponse | null,
-	videoConfigValues: VideoConfigValues | null,
-) => {
-	if (!status) {
-		return undefined;
-	}
-
-	if (!status.canUpdate) {
-		return undefined;
-	}
-
-	return evaluateSourcePropStatuses(status.props, videoConfigValues);
-};
-
 export const getPropStatusesCtx = (
 	propStatuses: PropStatuses,
 	nodePath: SequencePropsSubscriptionKey,
@@ -317,6 +305,7 @@ export const getPropStatusesCtx = (
 	return getPropStatusesForSequenceStatus(
 		propStatuses[makeSequencePropsSubscriptionKey(nodePath)] ?? null,
 		nodePath.videoConfigValues,
+		false,
 	);
 };
 

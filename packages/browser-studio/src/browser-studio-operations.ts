@@ -75,7 +75,6 @@ import {
 	type UpdateSequencePropsSubscriptionRequest,
 	type UndoRedoNavigation,
 	withRequiredAuxiliaryPackages,
-	withStudioTranslateRestrictions,
 } from '@remotion/studio-shared';
 import type {KeyframeMutationResult} from '@remotion/studio-shared';
 import type {
@@ -1161,11 +1160,7 @@ const createBoundBrowserStudioOperations = (
 							),
 			});
 			if (effectIndex === null)
-				return {
-					nodePath,
-					effectIndex,
-					props: withStudioTranslateRestrictions(status.props),
-				};
+				return {nodePath, effectIndex, props: status.props};
 			const effect = status.effects[effectIndex];
 			if (!effect?.canUpdate)
 				throw new Error('Could not read the updated effect keyframes');
@@ -1237,11 +1232,10 @@ const createBoundBrowserStudioOperations = (
 			nodePath: mutation.updatedNodePath,
 		};
 
-		const props = withStudioTranslateRestrictions(status.props);
 		return {
 			canUpdate: true as const,
-			props,
-			results: [{fileName: mutation.fileName, nodePath, props}],
+			props: status.props,
+			results: [{fileName: mutation.fileName, nodePath, props: status.props}],
 		};
 	};
 
@@ -1284,7 +1278,7 @@ const createBoundBrowserStudioOperations = (
 				filePath: request.fileName,
 				project,
 			});
-			const result = computeSequencePropsSubscriptionFromContent({
+			return computeSequencePropsSubscriptionFromContent({
 				fileContents: project.files[absolutePath],
 				absolutePath,
 				line: request.line,
@@ -1295,14 +1289,6 @@ const createBoundBrowserStudioOperations = (
 				assetKeys: request.assetKeys,
 				effects: request.effects,
 			});
-			if (!result.success) return result;
-			return {
-				...result,
-				status: {
-					...result.status,
-					props: withStudioTranslateRestrictions(result.status.props),
-				},
-			};
 		} catch {
 			return {
 				success: false,

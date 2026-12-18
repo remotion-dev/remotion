@@ -14,10 +14,7 @@ import type {
 import {CodemodsInternals} from '@remotion/codemods';
 import {RenderInternals} from '@remotion/renderer';
 import type {SubscribeToSequencePropsResponse} from '@remotion/studio-shared';
-import {
-	LINEAR_KEYFRAME_EASING,
-	withStudioTranslateRestrictions,
-} from '@remotion/studio-shared';
+import {LINEAR_KEYFRAME_EASING} from '@remotion/studio-shared';
 import * as recast from 'recast';
 import type {
 	CanUpdateSequencePropsResponseTrue,
@@ -1362,7 +1359,7 @@ export const computeSequencePropsStatusFromContent = ({
 	effects: string[][];
 }): CanUpdateSequencePropsResponseTrue => {
 	try {
-		const result = CodemodsInternals.computeSequencePropsStatusFromContent({
+		return CodemodsInternals.computeSequencePropsStatusFromContent({
 			fileContents,
 			includeSourceLocation: true,
 			nodePath,
@@ -1371,7 +1368,6 @@ export const computeSequencePropsStatusFromContent = ({
 			assetKeys,
 			effects,
 		});
-		return {...result, props: withStudioTranslateRestrictions(result.props)};
 	} catch (error) {
 		if (error instanceof CodemodsInternals.JsxElementIdentityMismatchError) {
 			throw new JsxElementIdentityMismatchError();

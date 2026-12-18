@@ -2,6 +2,7 @@ import {expect, test} from 'bun:test';
 import {mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
+import {Internals} from 'remotion';
 import {NoReactInternals} from 'remotion/no-react';
 import {parseAst} from '../codemods/parse-ast';
 import {JsxElementIdentityMismatchError} from '../preview-server/jsx-component-identity';
@@ -1199,15 +1200,26 @@ export const Example: React.FC = () => {
 };
 `;
 	const getProps = (line: number) => {
+		const pathInfo = {
+			absolutePath: '/Example.tsx',
+			nodePath: getNodePathFromContent(input, line),
+			sequenceKeys: ['style.translate', 'style.opacity'],
+			effectKeys: [],
+			videoConfigValues,
+		};
 		const result = computeSequencePropsStatusFromContent({
 			fileContents: input,
-			nodePath: getNodePathFromContent(input, line),
+			nodePath: pathInfo.nodePath,
 			componentIdentity: null,
-			keys: ['style.translate', 'style.opacity'],
+			keys: pathInfo.sequenceKeys,
 			effects: [],
 		});
-		if (!result.canUpdate) throw new Error('Expected canUpdate to be true');
-		return result.props;
+		const props = Internals.getPropStatusesCtx(
+			{[Internals.makeSequencePropsSubscriptionKey(pathInfo)]: result},
+			pathInfo,
+		);
+		if (!props) throw new Error('Expected Studio to receive the props');
+		return props;
 	};
 
 	expect(getProps(8)['style.translate']).toEqual({status: 'computed'});

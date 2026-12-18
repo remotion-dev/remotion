@@ -4,7 +4,6 @@ import {
 	type InteractivitySchema,
 } from 'remotion';
 import {NoReactInternals} from 'remotion/no-react';
-import {withStudioTranslateRestrictions} from './with-studio-translate-restrictions';
 
 export const optimisticUpdateForPropStatuses = ({
 	previous,
@@ -51,7 +50,7 @@ export const optimisticUpdateForPropStatuses = ({
 
 	return {
 		...previous,
-		props: withStudioTranslateRestrictions(props),
+		props,
 		effects: previous.effects,
 	};
 };

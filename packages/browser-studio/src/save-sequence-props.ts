@@ -12,11 +12,7 @@ import type {
 	SaveSequencePropsResponse,
 	SaveSequencePropsResult,
 } from '@remotion/studio-shared';
-import {
-	getAllSchemaKeys,
-	getAssetSchemaKeys,
-	withStudioTranslateRestrictions,
-} from '@remotion/studio-shared';
+import {getAllSchemaKeys, getAssetSchemaKeys} from '@remotion/studio-shared';
 import type {SequenceNodePath} from 'remotion';
 import type {VirtualProject} from './types';
 
@@ -164,7 +160,7 @@ export const saveSequencePropsInProject = ({
 					return {
 						fileName: target.fileName,
 						nodePath: {...target.nodePath, absolutePath, nodePath},
-						props: withStudioTranslateRestrictions(status.props),
+						props: status.props,
 					};
 				},
 			);

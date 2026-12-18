@@ -108,21 +108,19 @@ test('Should not support translate with "none"', () => {
 	expect(status.status).toBe('computed');
 });
 
-test('Should preserve a single percentage translate without enabling keyframes', () => {
+test('Should preserve a single percentage translate', () => {
 	const status = getTranslateStatus('50%');
 	expect(status).toMatchObject({
 		status: 'static',
 		codeValue: '50%',
-		canKeyframe: false,
 	});
 });
 
-test('Should preserve mixed px and percentage translate without enabling keyframes', () => {
+test('Should preserve mixed px and percentage translate', () => {
 	const status = getTranslateStatus('100px 50%');
 	expect(status).toMatchObject({
 		status: 'static',
 		codeValue: '100px 50%',
-		canKeyframe: false,
 	});
 });
 

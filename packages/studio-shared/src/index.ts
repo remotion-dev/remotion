@@ -4,7 +4,6 @@ export type {
 } from './source-file-version';
 export {getConflictingOutputPaths} from './get-conflicting-output-paths';
 export {getOpenTimelineFrameRate} from './get-open-timeline-frame-rate';
-export {withStudioTranslateRestrictions} from './with-studio-translate-restrictions';
 export {
 	getPortableDownloadFilename,
 	validateStudioArtifactFilename,
