@@ -1,6 +1,27 @@
 import {AbsoluteFill, useCurrentFrame} from 'remotion';
 const Component = () => {
 	const frame = useCurrentFrame();
+	if (frame >= 41) {
+		return (
+			<AbsoluteFill style={{backgroundColor: 'white', padding: 20}}>
+				<style>{`
+.generated-constraint {width:200px;position:relative}
+.generated-constraint::before {content:"";background:blue;display:block;height:100px;max-height:50%}
+.generated-constraint-42 {height:120px}
+.generated-constraint-43 {height:200px;transform-style:preserve-3d;transform:rotateY(60deg)}
+.generated-constraint-43::before {position:absolute;inset:80px;width:40px;height:40px;transform:translateZ(20px)}
+.generated-constraint-44 {height:200px;transform-style:preserve-3d;transform:rotateX(30deg)}
+.generated-constraint-44::before {position:absolute;inset:80px;width:40px;height:40px;transform:translateZ(20px)}
+`}</style>
+				<div>
+					<div
+						className={`generated-constraint generated-constraint-${frame}`}
+					/>
+				</div>
+			</AbsoluteFill>
+		);
+	}
+
 	if (frame >= 29) {
 		return (
 			<AbsoluteFill style={{backgroundColor: 'white', padding: 20}}>
@@ -210,5 +231,5 @@ export const generatedBoxes = {
 	width: 360,
 	height: 240,
 	fps: 30,
-	durationInFrames: 41,
+	durationInFrames: 45,
 } as const;

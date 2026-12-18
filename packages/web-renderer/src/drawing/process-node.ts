@@ -18,6 +18,7 @@ import {drawElement, prepareShadowBox} from './draw-element';
 import {drawPerspectiveFill} from './draw-perspective-fill';
 import type {DrawFn} from './drawn-fn';
 import {hasGeneratedBoxes} from './generated-boxes';
+import {generatedPlane, drawPaddedPlane} from './generated-plane';
 import {
 	getPrecomposedLayerGeometry,
 	getVisibleLayerGeometry,
@@ -526,10 +527,28 @@ export const processNode = async ({
 			return {type: 'skip-children'};
 		}
 
-		const fill =
-			!hidden && !needsGroup && context.filter === 'none'
-				? getProjectedFill(element, transforms)
+		const generated =
+			!hidden &&
+			!needsGroup &&
+			is3DPrecomposition &&
+			preserve3d &&
+			opacity === 1 &&
+			element instanceof HTMLDivElement &&
+			context.filter === 'none'
+				? generatedPlane(element, computedStyle, dimensions, totalMatrix)
 				: null;
+		if (
+			generated &&
+			!supportsProjectedGroups(navigator.userAgent) &&
+			scale === 1 &&
+			drawPaddedPlane(context, generated, parentRect)
+		)
+			return {type: 'skip-children'};
+		const fill =
+			generated ??
+			(!hidden && !needsGroup && context.filter === 'none'
+				? getProjectedFill(element, transforms)
+				: null);
 		if (
 			fill &&
 			(await drawPerspectiveFill({
@@ -541,7 +560,7 @@ export const processNode = async ({
 				matrix: fill.matrix,
 				parentRect,
 				scale,
-				color: computedStyle.backgroundColor,
+				color: generated?.color ?? computedStyle.backgroundColor,
 			}))
 		)
 			return {type: 'skip-children'};
@@ -773,7 +792,15 @@ export const processNode = async ({
 				destinationRect.height * scale === drawable.height &&
 				layerPixelWidth === drawable.width &&
 				layerPixelHeight === drawable.height &&
-				drawOpacityGroup(context, drawable, {left, top, scale})
+				drawOpacityGroup(context, drawable, {
+					left,
+					top,
+					scale,
+					// A generated decoration without a shadow shares the host's layer.
+					// Software Chrome also rounds this composite like a pattern fill.
+					generated:
+						computedStyle.boxShadow === 'none' && hasGeneratedBoxes(element),
+				})
 			)
 				return;
 			if (

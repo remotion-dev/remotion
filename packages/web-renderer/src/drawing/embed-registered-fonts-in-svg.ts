@@ -573,6 +573,8 @@ export const getEmbeddedFontStyleForSvg = (
 		// text nor innerText contains it, and the marker can use another subset.
 		if (textElement instanceof HTMLElement) {
 			const style = getComputedStyle(textElement);
+			// An empty inline box still depends on the host font for its line strut.
+			if (!textElement.hasChildNodes()) collectFonts(' ', style);
 			if (style.textOverflow === 'ellipsis' && style.overflow !== 'visible')
 				collectFonts('…', style);
 		}

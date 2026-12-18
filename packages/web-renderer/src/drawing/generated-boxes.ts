@@ -141,6 +141,7 @@ export const drawGeneratedBoxes = ({
 	);
 	// Read the generated styles synchronously before the renderer hides its
 	// scaffold again. A live CSSStyleDeclaration would inherit hidden.
+	let needsStrut = false;
 	const shown = withScaffoldVisible(element, () => {
 		let firstInFlow = true;
 		for (const selector of ['::before', '::after']) {
@@ -168,6 +169,8 @@ export const drawGeneratedBoxes = ({
 					style.contentVisibility !== 'auto')
 			)
 				return;
+			if (pseudo.display.startsWith('inline') && pseudo.position !== 'absolute')
+				needsStrut = true;
 			const box = document.createElement('div');
 			// Computed width and height already include flex growth and shrinkage.
 			box.style.flex = 'none';
@@ -226,6 +229,17 @@ export const drawGeneratedBoxes = ({
 				'visibility',
 			]) {
 				box.style.setProperty(property, pseudo.getPropertyValue(property));
+			}
+
+			// A resolved pixel height already reflects the original constraints.
+			// Resolving percentages again against our fixed-height host could turn
+			// an indefinite containing block into a definite one.
+			if (
+				pseudo.height.endsWith('px') &&
+				(pseudo.minHeight.includes('%') || pseudo.maxHeight.includes('%'))
+			) {
+				box.style.minHeight = '0px';
+				box.style.maxHeight = 'none';
 			}
 
 			// SVG image rasterization can ignore backface-visibility. Keep the
@@ -288,10 +302,39 @@ export const drawGeneratedBoxes = ({
 		}
 	}
 
+	// When the host is rasterized as a texture, express its projected Z
+	// displacement in host-local coordinates before flattening. For an
+	// orthographic transform this is the inverse XY map times its Z column.
+	if (
+		host.style.transformStyle === 'preserve-3d' &&
+		style.perspective === 'none' &&
+		!hostMatrix.is2D &&
+		hostMatrix.m14 === 0 &&
+		hostMatrix.m24 === 0 &&
+		hostMatrix.m34 === 0
+	) {
+		const {a, b, c, d, m31, m32} = hostMatrix;
+		const det = a * d - b * c;
+		if (Math.abs(det) > 1e-6 && (m31 || m32)) {
+			const shear = new DOMMatrix();
+			shear.m31 = (d * m31 - c * m32) / det;
+			shear.m32 = (a * m32 - b * m31) / det;
+			for (const child of Array.from(
+				host.children as HTMLCollectionOf<HTMLElement>,
+			)) {
+				const {transform} = child.style;
+				if (transform.startsWith('matrix3d('))
+					child.style.transform = shear
+						.multiply(makeDOMMatrix(transform))
+						.toString();
+			}
+		}
+	}
+
 	// Reuse unchanged decorations across frames without caching live styles.
 	const key = JSON.stringify([w, h, host.outerHTML]);
 	const entry = cache.get(element);
-	if (entry?.key !== key) {
+	if (needsStrut || entry?.key !== key) {
 		const ns = 'http://www.w3.org/2000/svg';
 		const svg = document.createElementNS(ns, 'svg');
 		svg.setAttribute('width', String(w));
@@ -304,8 +347,12 @@ export const drawGeneratedBoxes = ({
 		foreign.setAttribute('transform', `scale(${w / width} ${h / height})`);
 		foreign.appendChild(host);
 		svg.appendChild(foreign);
-		return turnSvgIntoDrawable(svg, new Set(), null).then((image) => {
-			cache.set(element, {key, image});
+		return turnSvgIntoDrawable(
+			svg,
+			needsStrut ? [element] : new Set(),
+			null,
+		).then((image) => {
+			if (!needsStrut) cache.set(element, {key, image});
 			context.drawImage(image, rect.left, rect.top, width, height);
 		});
 	}

@@ -29,12 +29,17 @@ const preferPattern = () => {
 export const drawOpacityGroup = (
 	context: OffscreenCanvasRenderingContext2D,
 	drawable: OffscreenCanvas,
-	{left, top, scale}: {left: number; top: number; scale: number},
+	{
+		left,
+		top,
+		scale,
+		generated,
+	}: {left: number; top: number; scale: number; generated: boolean},
 ) => {
 	if (
 		!Number.isInteger(left * scale) ||
 		!Number.isInteger(top * scale) ||
-		!preferPattern()
+		(!generated && !preferPattern())
 	)
 		return false;
 	const pattern = context.createPattern(drawable, 'no-repeat');
