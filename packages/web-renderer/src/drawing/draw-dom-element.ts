@@ -362,7 +362,13 @@ const drawVisibleCrop = (
 	clip: Path2D,
 	draw: (target: OffscreenCanvasRenderingContext2D) => void,
 ) => {
-	if (!ctx.filter || ctx.filter === 'none') return false;
+	if (
+		!ctx.filter ||
+		ctx.filter === 'none' ||
+		!ctx.canvas.width ||
+		!ctx.canvas.height
+	)
+		return false;
 	const bounds = parseFilterOutsets(ctx.filter);
 	if (!bounds.left && !bounds.right && !bounds.top && !bounds.bottom) {
 		return false;
@@ -371,27 +377,55 @@ const drawVisibleCrop = (
 	// A shadow cast to the right pulls in source pixels from the left.
 	const left = Math.ceil(bounds.right);
 	const top = Math.ceil(bounds.bottom);
-	const width = ctx.canvas.width + left + Math.ceil(bounds.left);
-	const height = ctx.canvas.height + top + Math.ceil(bounds.top);
-	if (!fitsCropBudget(width, height)) return false;
+	const padX = left + Math.ceil(bounds.left);
+	const padY = top + Math.ceil(bounds.top);
+	let {width, height} = ctx.canvas;
+	// Split only oversized frames. Avoid repeatedly painting huge filter
+	// margins for a tiny tile when the filter itself exhausts the budget.
+	while (!fitsCropBudget(width + padX, height + padY)) {
+		if (width >= height && width > 256) {
+			width = Math.ceil(width / 2);
+		} else if (height > 256) {
+			height = Math.ceil(height / 2);
+		} else {
+			return false;
+		}
+	}
 
-	const surface = new OffscreenCanvas(width, height);
+	const surface = new OffscreenCanvas(width + padX, height + padY);
 	try {
 		const target = surface.getContext('2d');
 		if (!target) return false;
 
 		const matrix = ctx.getTransform();
-		matrix.e += left;
-		matrix.f += top;
-		target.setTransform(matrix);
-		target.clip(clip);
-		draw(target);
-		ctx.save();
-		try {
-			ctx.resetTransform();
-			ctx.drawImage(surface, -left, -top);
-		} finally {
-			ctx.restore();
+		for (let y = 0; y < ctx.canvas.height; y += height) {
+			for (let x = 0; x < ctx.canvas.width; x += width) {
+				target.clearRect(0, 0, surface.width, surface.height);
+				target.save();
+				target.setTransform(
+					matrix.a,
+					matrix.b,
+					matrix.c,
+					matrix.d,
+					matrix.e + left - x,
+					matrix.f + top - y,
+				);
+				target.clip(clip);
+				draw(target);
+				target.restore();
+
+				// Sample overlapping source regions but composite each pixel once.
+				ctx.save();
+				try {
+					ctx.resetTransform();
+					const tile = new Path2D();
+					tile.rect(x, y, width, height);
+					ctx.clip(tile);
+					ctx.drawImage(surface, x - left, y - top);
+				} finally {
+					ctx.restore();
+				}
+			}
 		}
 
 		return true;

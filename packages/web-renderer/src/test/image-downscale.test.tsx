@@ -467,4 +467,39 @@ test('bounds scratch allocations for magnified responsive crops', async (t) => {
 			).toBe(0);
 		}
 	}
+
+	// The frame fits by itself, but not with blur padding.
+	// Put the crop edge just before the midpoint to expose tile seams.
+	for (const horizontal of [true, false]) {
+		context.canvas.width = horizontal ? 8192 : 64;
+		expected.canvas.width = context.canvas.width;
+		context.canvas.height = horizontal ? 64 : 8192;
+		expected.canvas.height = context.canvas.height;
+		const x = horizontal ? 4093 : 16;
+		const y = horizontal ? 16 : 4093;
+		context.setTransform(100, 0, 0, 100, x, y);
+		context.filter = 'blur(3px)';
+		context.globalAlpha = 0.6;
+		await draw({
+			...getDrawArgs(image, context),
+			dimensions: new DOMRect(0, 0, 400, 300),
+		});
+		expected.filter = context.filter;
+		expected.globalAlpha = 0.6;
+		expected.drawImage(
+			box.canvas,
+			x,
+			y,
+			horizontal ? 5000 : 128,
+			horizontal ? 128 : 5000,
+		);
+		expect(
+			(
+				await compareNativePixels(
+					await expected.canvas.convertToBlob(),
+					await context.canvas.convertToBlob(),
+				)
+			).mismatchedPixels,
+		).toBe(0);
+	}
 });
