@@ -455,7 +455,9 @@ export const turnSvgIntoDrawable = (
 	fontSources: Parameters<typeof getEmbeddedFontStyleForSvg>[1],
 	visibility: VisibilitySnapshot | null,
 ) => {
-	const {fill, color, width, height, opacity} = getComputedStyle(svg);
+	const rootStyle = getComputedStyle(svg);
+	const {width, height, opacity} = rootStyle;
+	const {fill, color} = svgStylesBeforeFilter.get(svg) ?? rootStyle;
 	const originalWidth = svg.getAttribute('width');
 	const originalHeight = svg.getAttribute('height');
 	const resolvedWidth = width.endsWith('px') && parseFloat(width);
@@ -800,7 +802,7 @@ export const turnSvgIntoDrawable = (
 	const elementStylesBeforeSerialization =
 		authoredElements?.map((element) => {
 			if (element === svg && svgStylesBeforeFilter.has(svg))
-				return svgStylesBeforeFilter.get(svg) ?? null;
+				return svgStylesBeforeFilter.get(svg)?.attribute ?? null;
 			return element.getAttribute('style');
 		}) ?? null;
 	// Repairing corner shorthands changes the serialized style attribute.

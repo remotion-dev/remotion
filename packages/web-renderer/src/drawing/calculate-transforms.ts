@@ -715,7 +715,16 @@ export const calculateTransforms = ({
 			const authored = svg
 				? {attribute: svg.getAttribute('style'), css: style.cssText}
 				: null;
-			if (svg && authored) svgStylesBeforeFilter.set(svg, authored.attribute);
+			if (svg && authored) {
+				// The inline filter can also change inherited paint via attribute selectors.
+				const {fill, color} = getComputedStyle(svg);
+				svgStylesBeforeFilter.set(svg, {
+					attribute: authored.attribute,
+					fill,
+					color,
+				});
+			}
+
 			const originals = overrides.map(([property]) => ({
 				property,
 				value: style.getPropertyValue(property),

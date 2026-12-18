@@ -7,7 +7,7 @@ import {
 // Keep the original selector input, including an absent style attribute.
 export const svgStylesBeforeFilter = new WeakMap<
 	SVGSVGElement,
-	string | null
+	{attribute: string | null; fill: string; color: string}
 >();
 
 // Match authored attribute and emptiness predicates, skipping quoted values and escapes.

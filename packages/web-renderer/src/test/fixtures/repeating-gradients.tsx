@@ -14,6 +14,8 @@ const Component = () => {
 					width={360}
 					height={240}
 					className="filtered-gradient-root"
+					fill="lime"
+					color="lime"
 					style={
 						frame === 14
 							? undefined
@@ -26,11 +28,21 @@ const Component = () => {
 					}
 				>
 					<style>
-						{frame === 14
-							? 'svg[style] rect { fill: red; }'
-							: 'svg[style*="filter:"] rect { fill: red; }'}
+						{frame >= 15
+							? 'svg[style*="filter:"] { fill: red; color: red; }'
+							: frame === 14
+								? 'svg[style] rect { fill: red; }'
+								: 'svg[style*="filter:"] rect { fill: red; }'}
 					</style>
-					<rect x={40} y={40} width={280} height={160} fill="lime" />
+					<rect
+						x={40}
+						y={40}
+						width={280}
+						height={160}
+						fill={
+							frame === 16 ? 'currentColor' : frame === 15 ? undefined : 'lime'
+						}
+					/>
 				</svg>
 			</AbsoluteFill>
 		);
@@ -279,5 +291,5 @@ export const repeatingGradients = {
 	width: 360,
 	height: 240,
 	fps: 30,
-	durationInFrames: 15,
+	durationInFrames: 17,
 } as const;
