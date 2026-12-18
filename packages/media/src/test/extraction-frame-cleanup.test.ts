@@ -16,6 +16,7 @@ const params = {
 	logLevel: 'error' as const,
 	includeAudio: true,
 	includeVideo: true,
+	allowVideoFrame: false,
 	loop: false,
 	audioStreamIndex: null,
 	trimAfter: undefined,
