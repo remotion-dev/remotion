@@ -228,6 +228,27 @@ export const showcaseVideos: ShowcaseVideo[] = [
 		},
 	},
 	{
+		title: 'Hello Météo - Weather app',
+		type: 'mux_video',
+		time: '5',
+		muxId: '6ZdkFhso67CenQGpVtjTf300VsYMD01gvag6G6hV6UD00M',
+		description:
+			'A weather report generator, which gets OpenWeather data and renders a video with the forecast on a daily basis. It also creates a story on social media.',
+		height: 1920,
+		width: 1080,
+		submittedOn: new Date('04-25-2024'),
+		links: [
+			{
+				type: 'website',
+				url: 'https://www.instagram.com/hellometeo/',
+			},
+		],
+		author: {
+			url: 'https://www.pergoud.com/',
+			name: 'Florent Pergoud',
+		},
+	},
+	{
 		title: 'Electricity Maps - Data visualization',
 		type: 'mux_video',
 		time: '2.9',
@@ -605,6 +626,27 @@ export const showcaseVideos: ShowcaseVideo[] = [
     },
   },
   {
+    title: "Piano Teacher",
+    type: "mux_video",
+    time: "10",
+    muxId: "uuhPSi5C01DIIxBm3HcxJGs9d8hYmDnNjkmgwTMWJQPg",
+    description:
+      "A MIDI-to-Remotion converter visualizing how to play a song on the piano.",
+    width: 1280,
+    height: 720,
+    submittedOn: new Date("29-05-2021"),
+    links: [
+      {
+        type: "video",
+        url: "https://twitter.com/FlorentPergoud/status/1388430389715292161",
+      },
+    ],
+    author: {
+      name: "Florent Pergoud",
+      url: "https://twitter.com/FlorentPergoud",
+    },
+  },
+  {
     title: "Redesigning the Scatterplot",
     type: "mux_video",
     time: "10",
@@ -784,6 +826,31 @@ export const showcaseVideos: ShowcaseVideo[] = [
     },
   },
   {
+    title: "Crowdfunding Campaign",
+    type: "mux_video",
+    time: "10",
+    muxId: "L7DYDk9o701zxfWUhcFb1Z1mGGzYoIuxddwNVI3tcemQ",
+    description:
+      "An animation celebrating a successful fundraising campaign. It fetches the amount raised programmatically and generates an animation suitable for posting on Instagram.",
+    width: 1080,
+    height: 1920,
+    submittedOn: new Date("25-03-2021"),
+    links: [
+      {
+        type: "source_code",
+        url: "https://github.com/florentpergoud/vfb-crowdfunding-campain",
+      },
+      {
+        type: "video",
+        url: "https://twitter.com/FlorentPergoud/status/1371874105281159178?s=20",
+      },
+    ],
+    author: {
+      name: "Florent Pergoud",
+      url: "https://twitter.com/FlorentPergoud",
+    },
+  },
+  {
     title: "Spotify Wrapped",
     type: "mux_video",
     time: "10",
@@ -806,6 +873,27 @@ export const showcaseVideos: ShowcaseVideo[] = [
     author: {
       name: "Jonny Burger",
       url: "https://twitter.com/JNYBGR",
+    },
+  },
+  {
+    title: "Olympics Ranking",
+    type: "mux_video",
+    time: "10",
+    muxId: "uggP01wfSNgmwm9KjanfeKvbQdbeVdDK0001qdBfDszCB4",
+    description:
+      "A medal ranking which shows which country has won the most medals at the Tokyo Olympics so far.",
+    height: 1280,
+    width: 720,
+    submittedOn: new Date("08-12-2021"),
+    links: [
+      {
+        type: "video",
+        url: "https://twitter.com/FlorentPergoud/status/1423360349877809154",
+      },
+    ],
+    author: {
+      url: "https://twitter.com/FlorentPergoud",
+      name: "Florent Pergoud",
     },
   },
   {
@@ -851,6 +939,27 @@ export const showcaseVideos: ShowcaseVideo[] = [
     author: {
       url: "https://www.youtube.com/channel/UCEyTSyN3FmW39THCl0kfDUA",
       name: "Envision",
+    },
+  },
+  {
+    title: "Instagram Profile as a Story",
+    type: "mux_video",
+    time: "10",
+    muxId: "6hyS0000BS02M4MPbZJxBuUG9SnJJCxCglHrTuWRdbpvOY",
+    description:
+      "A profile video generator which allows you to share your Instagram profile as a story.",
+    height: 1280,
+    width: 720,
+    submittedOn: new Date("08-04-2021"),
+    links: [
+      {
+        type: "video",
+        url: "https://twitter.com/FlorentPergoud/status/1375134968733704217",
+      },
+    ],
+    author: {
+      url: "https://twitter.com/FlorentPergoud",
+      name: "Florent Pergoud",
     },
   },
    {
@@ -953,6 +1062,35 @@ export const showcaseVideos: ShowcaseVideo[] = [
     author: {
       url: "https://twitter.com/JNYBGR",
       name: "Jonny Burger",
+    },
+  },
+  {
+    title: "Weather Report",
+    type: "mux_video",
+    time: "10",
+    muxId: "dE02NVflg500LNpSECSUmcwLFpKU100Z9TY362Lifdo0228",
+    description:
+      "A fully automated weather forecast that appears in your TikTok or Instagram feed.",
+    height: 1280,
+    width: 720,
+    submittedOn: new Date("08-05-2021"),
+    links: [
+      {
+        type: "source_code",
+        url: "https://github.com/florentpergoud/remotion-weather",
+      },
+      {
+        type: "video",
+        url: "https://twitter.com/JNYBGR/status/1398234353721917440",
+      },
+      {
+        type: "website",
+        url: "https://www.instagram.com/hellometeo/",
+      },
+    ],
+    author: {
+      url: "https://twitter.com/FlorentPergoud",
+      name: "Florent Pergoud",
     },
   },
   {
