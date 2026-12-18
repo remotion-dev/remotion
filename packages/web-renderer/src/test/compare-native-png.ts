@@ -4,6 +4,7 @@ export type NativePngComparison = {
 	width: number;
 	height: number;
 	mismatchedPixels: number;
+	firstMismatch: {x: number; y: number} | null;
 	maxChannelDelta: number;
 	diff: string | null;
 };
@@ -27,6 +28,7 @@ export const compareNativePngs = (
 	}
 
 	let mismatchedPixels = 0;
+	let firstMismatch: NativePngComparison['firstMismatch'] = null;
 	let maxChannelDelta = 0;
 	let diff: PNG | null = null;
 	for (let offset = 0; offset < expected.data.length; offset += 4) {
@@ -40,6 +42,10 @@ export const compareNativePngs = (
 		}
 
 		if (differs) {
+			firstMismatch ??= {
+				x: (offset / 4) % expected.width,
+				y: Math.floor(offset / 4 / expected.width),
+			};
 			mismatchedPixels++;
 			if (createDiff) {
 				diff ??= new PNG({width: expected.width, height: expected.height});
@@ -68,6 +74,7 @@ export const compareNativePngs = (
 		width: expected.width,
 		height: expected.height,
 		mismatchedPixels,
+		firstMismatch,
 		maxChannelDelta,
 		diff: encodedDiff,
 	};

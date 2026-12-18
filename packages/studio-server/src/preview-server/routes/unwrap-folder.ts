@@ -79,10 +79,7 @@ export const unwrapFolderHandler: ApiHandler<
 					})),
 					logLevel,
 					remotionRoot,
-					description: {
-						undoMessage: `↩️  Deletion of folder "${folderPath}"`,
-						redoMessage: `↪️  Deletion of folder "${folderPath}"`,
-					},
+					actionLabel: `Delete folder "${folderPath}"`,
 					entryType: 'delete-folder',
 					suppressHmrOnFileRestore: false,
 					undoRedoNavigation: request.undoRedoNavigation,

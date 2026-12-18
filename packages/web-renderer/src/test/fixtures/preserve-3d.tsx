@@ -97,6 +97,17 @@ const stripedPlane = (transform: string, left = 26, top = 42) => (
 	</div>
 );
 
+const diagonalSplit = (slope: number) => (
+	<div style={preserve3d}>
+		<div
+			style={box('red', {
+				transform: `matrix3d(1,0,${slope},0,0,1,1,0,0,0,1,0,0,0,0,1)`,
+			})}
+		/>
+		<div style={box('blue', {})} />
+	</div>
+);
+
 const axisAlignedScenes: Record<string, React.ReactNode> = {
 	'compressed planes stay visible along either axis': (
 		<div style={preserve3d}>
@@ -191,6 +202,20 @@ const axisAlignedScenes: Record<string, React.ReactNode> = {
 				})}
 			/>
 			<div style={box('green', {})} />
+		</div>
+	),
+	'diagonal split through pixel centers': diagonalSplit(1),
+	'diagonal split through opposite corners': diagonalSplit(-1),
+	'steep diagonal split': diagonalSplit(2),
+	'shallow diagonal split': diagonalSplit(-0.5),
+	'translucent plane crossing diagonally': (
+		<div style={preserve3d}>
+			<div style={box('blue', {})} />
+			<div
+				style={box('rgba(255, 0, 0, 0.5)', {
+					transform: 'rotate3d(1, 1, 0, 0.002rad)',
+				})}
+			/>
 		</div>
 	),
 	'horizontal split through pixel centers': horizontalSplit(0.5),
@@ -586,6 +611,28 @@ export const grid = (
 export const preserve3dAxisAligned = {
 	...grid(axisAlignedScenes, 5),
 	id: 'preserve-3d-axis-aligned',
+} as const;
+
+const faceTransforms = [5, 30, 60].flatMap((angle) => [
+	`rotateX(${angle}deg)`,
+	`rotateY(${angle}deg)`,
+	`rotate3d(1, 1, 0, ${angle}deg)`,
+	`rotate3d(1, -2, 0, ${angle}deg)`,
+]);
+
+export const orthographicFaces = {
+	...grid(
+		Object.fromEntries(
+			faceTransforms.map((transform) => [
+				transform,
+				<div key={transform} style={preserve3d}>
+					<div style={box('red', {transform})} />
+				</div>,
+			]),
+		),
+		4,
+	),
+	id: 'orthographic-faces',
 } as const;
 
 export const preserve3dRotated = {

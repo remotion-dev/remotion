@@ -6,7 +6,7 @@ crumb: '@remotion/sdk'
 
 # getEditorPropStatuses()
 
-Evaluates the prop statuses that [`getNodeProps()`](/docs/codemods/get-node-props) reads from the source, so that the keyframe functions of `@remotion/sdk` accept them.
+Evaluates the prop statuses that [`getNodeProps()`](/docs/codemods/get-node-props) reads from the source, so that the functions of `@remotion/sdk` that [edit props](/docs/sdk/editing-properties) and [keyframes](/docs/sdk/keyframes) accept them.
 
 :::warning
 
@@ -84,7 +84,10 @@ A prop that `getNodeProps()` reports as `'static'` or `'keyframed'` becomes `'co
 
 ## See also
 
+- [Editing the properties of an element](/docs/sdk/editing-properties)
 - [Editing keyframes](/docs/sdk/keyframes)
 - [`getNodeProps()`](/docs/codemods/get-node-props)
+- [`getEditorPropEdit()`](/docs/sdk/get-editor-prop-edit)
+- [`getEditorPropReset()`](/docs/sdk/get-editor-prop-reset)
 - [`getEditorKeyframes()`](/docs/sdk/get-editor-keyframes)
 - [`getEditorPropValueAtFrame()`](/docs/sdk/get-editor-prop-value-at-frame)

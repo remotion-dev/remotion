@@ -3,12 +3,13 @@ import {
 	type AnyZodSchema,
 	getArrayElement,
 	getBrandedInner,
+	getDiscriminatedOption,
+	getDiscriminator,
 	getEffectsInner,
 	getInnerType,
 	getIntersectionSchemas,
 	getObjectShape,
 	getPipelineOutput,
-	getRecordKeyType,
 	getRecordValueType,
 	getTupleItems,
 	getUnionOptions,
@@ -18,12 +19,12 @@ import {
 
 export const extractEnumJsonPaths = ({
 	schema,
-	zodRuntime,
+	value,
 	currentPath,
 	zodTypes,
 }: {
 	schema: AnyZodSchema;
-	zodRuntime: unknown;
+	value: unknown;
 	zodTypes: ZodTypesType | null;
 	currentPath: (string | number)[];
 }): (string | number)[][] => {
@@ -38,176 +39,91 @@ export const extractEnumJsonPaths = ({
 		return [currentPath];
 	}
 
+	const visit = (inner: AnyZodSchema) =>
+		extractEnumJsonPaths({schema: inner, value, currentPath, zodTypes});
+
+	const child = (inner: AnyZodSchema, key: string | number) =>
+		extractEnumJsonPaths({
+			schema: inner,
+			value: (value as Record<string, unknown> | null)?.[key],
+			currentPath: [...currentPath, key],
+			zodTypes,
+		});
+
 	const typeName = getZodSchemaType(schema);
 
 	switch (typeName) {
 		case 'object': {
 			const shape = getObjectShape(schema);
-			const keys = Object.keys(shape);
-			return keys
-				.map((key) => {
-					return extractEnumJsonPaths({
-						schema: shape[key],
-						zodRuntime,
-						currentPath: [...currentPath, key],
-						zodTypes,
-					});
-				})
-				.flat(1);
+			return Object.keys(shape).flatMap((key) => child(shape[key], key));
 		}
 
 		case 'array': {
-			return extractEnumJsonPaths({
-				schema: getArrayElement(schema),
-				zodRuntime,
-				currentPath: [...currentPath, '[]'],
-				zodTypes,
-			});
+			const element = getArrayElement(schema);
+			return Array.isArray(value)
+				? value.flatMap((_, i) => child(element, i))
+				: [];
 		}
 
 		case 'union': {
-			return getUnionOptions(schema)
-				.map((option) => {
-					return extractEnumJsonPaths({
-						schema: option,
-						zodRuntime,
-						currentPath,
-						zodTypes,
-					});
-				})
-				.flat(1);
+			return getUnionOptions(schema).flatMap(visit);
 		}
 
 		case 'discriminatedUnion': {
-			return getUnionOptions(schema)
-				.map((op) => {
-					return extractEnumJsonPaths({
-						schema: op,
-						zodRuntime,
-						currentPath,
-						zodTypes,
-					});
-				})
-				.flat(1);
+			const discriminator = getDiscriminator(schema);
+			if (!value || typeof value !== 'object') return [];
+			const option = getDiscriminatedOption(
+				schema,
+				(value as Record<string, string>)[discriminator],
+			);
+			return option ? visit(option) : [];
 		}
 
-		case 'literal': {
+		case 'literal':
+		case 'enum':
+		case 'nativeEnum': {
 			return [currentPath];
 		}
 
 		case 'effects': {
-			return extractEnumJsonPaths({
-				schema: getEffectsInner(schema),
-				zodRuntime,
-				currentPath,
-				zodTypes,
-			});
+			return visit(getEffectsInner(schema));
 		}
 
 		case 'intersection': {
 			const {left, right} = getIntersectionSchemas(schema);
-			const leftValue = extractEnumJsonPaths({
-				schema: left,
-				zodRuntime,
-				currentPath,
-				zodTypes,
-			});
-
-			const rightValue = extractEnumJsonPaths({
-				schema: right,
-				zodRuntime,
-				currentPath,
-				zodTypes,
-			});
-
-			return [...leftValue, ...rightValue];
+			return [...visit(left), ...visit(right)];
 		}
 
 		case 'tuple': {
-			return getTupleItems(schema)
-				.map((item, i) =>
-					extractEnumJsonPaths({
-						schema: item,
-						zodRuntime,
-						currentPath: [...currentPath, i],
-						zodTypes,
-					}),
-				)
-				.flat(1);
+			return getTupleItems(schema).flatMap((item, i) => child(item, i));
 		}
 
 		case 'record': {
-			const recordPath = [...currentPath, '{}'];
-			const keyResults = extractEnumJsonPaths({
-				schema: getRecordKeyType(schema),
-				zodRuntime,
-				currentPath: recordPath,
-				zodTypes,
-			});
-			const valueResults = extractEnumJsonPaths({
-				schema: getRecordValueType(schema),
-				zodRuntime,
-				currentPath: recordPath,
-				zodTypes,
-			});
-			return [...keyResults, ...valueResults];
+			const item = getRecordValueType(schema);
+			return Object.keys(value ?? {}).flatMap((key) => child(item, key));
 		}
 
 		case 'function': {
 			throw new Error('Cannot create a value for type function');
 		}
 
-		case 'enum': {
-			return [currentPath];
-		}
-
-		case 'nativeEnum': {
-			return [];
-		}
-
 		case 'optional':
 		case 'nullable':
-		case 'catch': {
-			return extractEnumJsonPaths({
-				schema: getInnerType(schema),
-				zodRuntime,
-				currentPath,
-				zodTypes,
-			});
-		}
-
+		case 'catch':
 		case 'default': {
-			return extractEnumJsonPaths({
-				schema: getInnerType(schema),
-				zodRuntime,
-				currentPath,
-				zodTypes,
-			});
-		}
-
-		case 'promise': {
-			return [];
+			return visit(getInnerType(schema));
 		}
 
 		case 'branded': {
-			return extractEnumJsonPaths({
-				schema: getBrandedInner(schema),
-				zodRuntime,
-				currentPath,
-				zodTypes,
-			});
+			return visit(getBrandedInner(schema));
 		}
 
 		case 'pipeline':
 		case 'pipe': {
-			return extractEnumJsonPaths({
-				schema: getPipelineOutput(schema),
-				zodRuntime,
-				currentPath,
-				zodTypes,
-			});
+			return visit(getPipelineOutput(schema));
 		}
 
+		case 'promise':
 		case 'string':
 		case 'number':
 		case 'bigint':

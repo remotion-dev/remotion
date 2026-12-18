@@ -98,7 +98,8 @@ The [SDK overview](/docs/sdk/api) contains a complete layer list with this handl
 | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Moving on the canvas                | [`<Canvas>`](/docs/sdk/dragging-elements) moves all selected elements together.                                                                                            |
 | Reordering in a timeline            | [`getEditorSequenceReorderSelection()`](/docs/sdk/get-editor-sequence-reorder-selection) returns all selected sequences if the dragged one is among them.                  |
-| Moving keyframes                    | [`startEditorKeyframeDrag()`](/docs/sdk/start-editor-keyframe-drag) takes a list of keyframes.                                                                             |
+| Moving keyframes                    | [`startTimelineKeyframeDrag()`](/docs/sdk/start-timeline-keyframe-drag) moves all selected keyframes together.                                                             |
+| Deleting keyframes                  | [`getTimelineKeyframeDeletions()`](/docs/sdk/get-timeline-keyframe-deletions) takes a list of keyframes.                                                                   |
 | Duplicating, splitting and deleting | [`duplicateNodes()`](/docs/codemods/duplicate-nodes), [`splitSequences()`](/docs/codemods/split-sequences) and [`deleteNodes()`](/docs/codemods/delete-nodes) take a list. |
 
 [Splitting layers](/docs/sdk/layers#splitting-layers) shows how to leave out the selected layers that cannot be split at the playhead.

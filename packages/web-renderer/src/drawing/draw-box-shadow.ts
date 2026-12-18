@@ -62,6 +62,11 @@ export const drawBorderRadius = ({
 			continue;
 		}
 
+		// Precomposed filter groups retain opacity(1) as a containing block.
+		// Painting a sharp shadow via a scaled bitmap would soften its edges.
+		const sharp =
+			shadow.blurRadius === 0 &&
+			(!ctx.filter || ctx.filter === 'none' || ctx.filter === 'opacity(1)');
 		const spread = shadow.spreadRadius;
 		if (shadow.inset) {
 			const paddingRect = getPaddingBox(rect, computedStyle);
@@ -118,7 +123,7 @@ export const drawBorderRadius = ({
 				forceClipEvenWhenZero: true,
 			});
 			try {
-				if (shadow.blurRadius === 0 && (!ctx.filter || ctx.filter === 'none')) {
+				if (sharp) {
 					ctx.fillStyle = shadow.color;
 					ctx.beginPath();
 					ctx.rect(
@@ -219,7 +224,7 @@ export const drawBorderRadius = ({
 			width,
 			height,
 		});
-		if (shadow.blurRadius === 0 && (!ctx.filter || ctx.filter === 'none')) {
+		if (sharp) {
 			const shadowLeft = rect.left - spread + shadow.offsetX;
 			const shadowTop = rect.top - spread + shadow.offsetY;
 			const unionLeft = Math.floor(Math.min(rect.left, shadowLeft));
