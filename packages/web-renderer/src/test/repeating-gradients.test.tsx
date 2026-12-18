@@ -17,6 +17,82 @@ import {
 import {captureNativeReference, compareNativePixels} from './native-reference';
 import {testCompositions} from './utils';
 
+// Capture the native gradient grids before the filtered SVG and canvas
+// stress cases. WebKit can change its dithering after those captures,
+// even when the exported RGBA values are identical.
+for (const [frame, description] of [
+	[0, 'aligns offset conic stops in an HTML grid'],
+	[3, 'aligns translucent conic stops on an offset SVG'],
+	[
+		9,
+		'keeps inherited foreignObject backgrounds distinct between SVG use instances',
+	],
+] as const) {
+	test(description, async () => {
+		await expectNativePixels({
+			composition: repeatingGradients,
+			frame,
+			scale: 1,
+		});
+	});
+}
+
+for (const scenario of ['selector', 'border', 'font', 'rem']) {
+	test(`gradient group preserves ${scenario}`, async () => {
+		const composition = {
+			...repeatingGradients,
+			width: 144,
+			height: 124,
+			component: () => (
+				<AbsoluteFill style={{backgroundColor: 'white'}}>
+					<style>
+						{
+							'.test-stripes{width:120px;height:100px;filter:opacity(0.5);background-image:repeating-linear-gradient(90deg,red 0 20px,blue 20px 40px)}.test-stripes[style*="filter:"]{width:240px}'
+						}
+					</style>
+					{scenario === 'selector' ? (
+						<div className="test-stripes">
+							<div
+								style={{backgroundColor: 'lime', width: '50%', height: 50}}
+							/>
+						</div>
+					) : scenario === 'border' ? (
+						<div
+							style={{
+								width: 120,
+								height: 100,
+								filter: 'opacity(0.5)',
+								backgroundImage:
+									'repeating-linear-gradient(90deg,red 0 20px,blue 20px 40px)',
+								border: '10px solid lime',
+							}}
+						/>
+					) : (
+						<svg
+							width={120}
+							height={100}
+							style={{
+								backgroundImage:
+									'repeating-linear-gradient(90deg,red 0 20px,blue 20px 40px)',
+							}}
+						>
+							<style>{':root {font-size:32px}'}</style>
+							<rect
+								width={scenario === 'rem' ? '2rem' : '2em'}
+								fontSize={scenario === 'rem' ? 12 : undefined}
+								height="1em"
+								fill="lime"
+								style={{mixBlendMode: 'multiply'}}
+							/>
+						</svg>
+					)}
+				</AbsoluteFill>
+			),
+		};
+		await expectNativePixels({composition, frame: 0, scale: 1});
+	});
+}
+
 test('renders repeating gradients and radial origins', async (t) => {
 	if (t.task.file.projectName !== 'chromium') {
 		t.skip();
@@ -449,23 +525,6 @@ test('retries the authored SVG when a blend wrapper data image is blocked', asyn
 	}
 });
 
-for (const [frame, description] of [
-	[0, 'aligns offset conic stops in an HTML grid'],
-	[3, 'aligns translucent conic stops on an offset SVG'],
-	[
-		9,
-		'keeps inherited foreignObject backgrounds distinct between SVG use instances',
-	],
-] as const) {
-	test(description, async () => {
-		await expectNativePixels({
-			composition: repeatingGradients,
-			frame,
-			scale: 1,
-		});
-	});
-}
-
 test('keeps radial stops in layout space when the grid divides fractional pixels', async () => {
 	const composition = {
 		...radialOrigin,
@@ -586,62 +645,6 @@ test('gradient group captures blurred descendants', (t) => {
 	const bounds = getPrecomposeRectForFilter({element, filter: 'opacity(0.5)'});
 	expect([bounds.width, bounds.height]).toEqual([160, 160]);
 });
-for (const scenario of ['selector', 'border', 'font', 'rem']) {
-	test(`gradient group preserves ${scenario}`, async () => {
-		const composition = {
-			...repeatingGradients,
-			width: 144,
-			height: 124,
-			component: () => (
-				<AbsoluteFill style={{backgroundColor: 'white'}}>
-					<style>
-						{
-							'.test-stripes{width:120px;height:100px;filter:opacity(0.5);background-image:repeating-linear-gradient(90deg,red 0 20px,blue 20px 40px)}.test-stripes[style*="filter:"]{width:240px}'
-						}
-					</style>
-					{scenario === 'selector' ? (
-						<div className="test-stripes">
-							<div
-								style={{backgroundColor: 'lime', width: '50%', height: 50}}
-							/>
-						</div>
-					) : scenario === 'border' ? (
-						<div
-							style={{
-								width: 120,
-								height: 100,
-								filter: 'opacity(0.5)',
-								backgroundImage:
-									'repeating-linear-gradient(90deg,red 0 20px,blue 20px 40px)',
-								border: '10px solid lime',
-							}}
-						/>
-					) : (
-						<svg
-							width={120}
-							height={100}
-							style={{
-								backgroundImage:
-									'repeating-linear-gradient(90deg,red 0 20px,blue 20px 40px)',
-							}}
-						>
-							<style>{':root {font-size:32px}'}</style>
-							<rect
-								width={scenario === 'rem' ? '2rem' : '2em'}
-								fontSize={scenario === 'rem' ? 12 : undefined}
-								height="1em"
-								fill="lime"
-								style={{mixBlendMode: 'multiply'}}
-							/>
-						</svg>
-					)}
-				</AbsoluteFill>
-			),
-		};
-		await expectNativePixels({composition, frame: 0, scale: 1});
-	});
-}
-
 test.for([
 	'text-anchor:middle;white-space:pre;font-kerning:none',
 	'text-anchor:end;dominant-baseline:central;text-rendering:geometricPrecision',
