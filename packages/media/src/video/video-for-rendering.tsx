@@ -147,10 +147,12 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 	);
 
 	const environment = useRemotionEnvironment();
-	// An authored HtmlInCanvas captures its own descendants before the
+	// Authored HtmlInCanvas and canvas transitions capture descendants before the
 	// web renderer can correct object-fit using their decoded dimensions.
 	const ancestorPaintState = useContext(Internals.HtmlInCanvasAncestorContext);
+	const inCanvasTransition = useContext(Internals.CanvasTransitionContext);
 	const canResize =
+		!inCanvasTransition &&
 		ancestorPaintState === null &&
 		environment.isClientSideRendering &&
 		objectFitProp !== 'none' &&

@@ -1,10 +1,12 @@
 import {Video} from '@remotion/media';
+import {TransitionSeries, linearTiming} from '@remotion/transitions';
 import {Input} from 'mediabunny';
 import {AbsoluteFill, HtmlInCanvas, Internals, staticFile} from 'remotion';
 import type {MockInstance} from 'vitest';
 import {expect, test, vi} from 'vitest';
 import {supportsNativeHtmlInCanvas} from '../html-in-canvas';
 import {renderStillOnWeb} from '../render-still-on-web';
+import {halves} from './fixtures/transition-html-in-canvas-frames';
 import '../symbol-dispose';
 import {compareNativePixels} from './native-reference';
 import {testImage} from './utils';
@@ -278,3 +280,61 @@ test.for([64, 65])(
 		).toBe(0);
 	},
 );
+
+test('frame cap keeps decoded dimensions inside an active canvas transition', async (t) => {
+	if (!supportsNativeHtmlInCanvas()) {
+		t.skip();
+		return;
+	}
+
+	const draw = vi.spyOn(HTMLCanvasElement.prototype, 'getContext');
+	t.onTestFinished(() => {
+		draw.mockRestore();
+	});
+	const render = async (capped: boolean) => {
+		const result = await renderStillOnWeb({
+			composition: {
+				id: 'cap-transition',
+				width: 128,
+				height: 72,
+				durationInFrames: 6,
+				fps: 30,
+				component: () => (
+					<TransitionSeries>
+						<TransitionSeries.Sequence durationInFrames={4}>
+							<Video
+								className="transition-video"
+								muted
+								src={staticFile('2997fps.webm')}
+								style={{width: 128, height: 72}}
+								maxCanvasSinkFrameSize={capped ? {width: 65} : null}
+							/>
+						</TransitionSeries.Sequence>
+						<TransitionSeries.Transition
+							presentation={halves({})}
+							timing={linearTiming({durationInFrames: 2})}
+						/>
+						<TransitionSeries.Sequence durationInFrames={4}>
+							<AbsoluteFill style={{backgroundColor: 'lime'}} />
+						</TransitionSeries.Sequence>
+					</TransitionSeries>
+				),
+			},
+			frame: 3,
+			licenseKey: 'free-license',
+			allowHtmlInCanvas: true,
+		});
+		return result.blob({format: 'png'});
+	};
+
+	const reference = await render(false);
+	draw.mockClear();
+	const actual = await render(true);
+	const canvas = (draw.mock.contexts as HTMLCanvasElement[]).find((c) =>
+		c.classList.contains('transition-video'),
+	)!;
+	expect([canvas.width, canvas.height]).toEqual([128, 72]);
+	expect((await compareNativePixels(reference, actual)).mismatchedPixels).toBe(
+		0,
+	);
+});

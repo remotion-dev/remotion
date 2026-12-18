@@ -1,4 +1,4 @@
-import {createRef} from 'react';
+import {createContext, createRef} from 'react';
 import {getAbsoluteSrc} from './absolute-src.js';
 import {AbsoluteFillElement} from './AbsoluteFillElement.js';
 import {getAnimatedImageDurationInSeconds} from './animated-image/get-duration-in-seconds.js';
@@ -599,6 +599,7 @@ export const Internals = {
 	AudioForPreview,
 	OBJECTFIT_CONTAIN_CLASS_NAME,
 	HtmlInCanvasAncestorContext,
+	CanvasTransitionContext: createContext(false),
 	// Even proportional resizing can change object-fit rounding at half pixels.
 	videoCanvasFrameSizes: new WeakMap<
 		HTMLCanvasElement,

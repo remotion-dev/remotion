@@ -409,7 +409,9 @@ const HtmlInCanvasPresentationWithSupport = <
 					value={canPremount ? inheritedPremountInSeconds : 0}
 				>
 					<div style={{...canvasSubtreeStyle, visibility: 'visible'}}>
-						{children}
+						<Internals.CanvasTransitionContext.Provider value>
+							{children}
+						</Internals.CanvasTransitionContext.Provider>
 					</div>
 				</Internals.DefaultPremountContext.Provider>
 			</canvas>

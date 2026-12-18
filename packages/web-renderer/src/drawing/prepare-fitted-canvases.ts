@@ -342,7 +342,16 @@ export const prepareFittedCanvases = (
 			// Even an enlarged canvas needs a proxy when rounding the video
 			// dimensions changed its aspect ratio. Native object-fit sees only
 			// the rounded canvas dimensions.
-			const correctRatio = frameSize !== null && objectFit !== 'fill';
+			const nativeRatio =
+				mode === 'video' &&
+				frameSize !== null &&
+				(objectFit === 'contain' || objectFit === 'cover') &&
+				frameSize.width * source.height === frameSize.height * source.width &&
+				fit.pixelAligned &&
+				frameSize.width <= fit.bitmap.width * scaleX &&
+				frameSize.height <= fit.bitmap.height * scaleY;
+			const correctRatio =
+				frameSize !== null && objectFit !== 'fill' && !nativeRatio;
 			const fitVideo =
 				video && (correctRatio || densityX > scaleX || densityY > scaleY);
 			if (mode === 'video' && !fitVideo) continue;
@@ -368,9 +377,12 @@ export const prepareFittedCanvases = (
 
 			// A fitted bitmap at the layer origin needs no paint transform.
 			// Adding one would lift static video above a positioned sibling.
-			// Off-origin canvases still need it or Chrome can paint at (0, 0).
+			// Older Chromium needs the translate off-origin. In video-only mode
+			// a capped proxy can stay in flow without changing sibling paint order.
 			const keepInFlow =
-				fitVideo && style.position === 'static' && left === 0 && top === 0;
+				fitVideo &&
+				style.position === 'static' &&
+				((left === 0 && top === 0) || (mode === 'video' && frameSize !== null));
 			// A new transform can lift an in-flow canvas above earlier positioned siblings
 			// or later in-flow siblings.
 			// Leave those scenes to the DOM composer instead of changing paint order.

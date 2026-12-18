@@ -3014,3 +3014,30 @@ test.for(
 		).toBe(0);
 	},
 );
+
+test.for([64, 65])(
+	'keeps a capped %ipx in-flow video with siblings in native paint order',
+	(width, t) => {
+		const root = document.createElement('div');
+		root.style.cssText = 'position:fixed;inset:0;padding-top:10px';
+		const video = document.createElement('canvas');
+		video.width = width;
+		video.height = Math.round((width * 72) / 128);
+		video.className = Internals.OBJECTFIT_CONTAIN_CLASS_NAME;
+		video.style.cssText =
+			'display:block;width:128px;height:72px;object-fit:contain';
+		Internals.videoCanvasFrameSizes.set(video, {width: 128, height: 72});
+		root.append(video, document.createElement('div'));
+		document.body.append(root);
+		t.onTestFinished(() => root.remove());
+		{
+			using _capture = prepareFittedCanvases(root, 1, 'video');
+			const fitted = root.querySelector('canvas')!;
+			expect(fitted.getBoundingClientRect().top).toBe(10);
+			expect(getComputedStyle(fitted).translate).toBe('none');
+			if (width === 64) expect(fitted).toBe(video);
+		}
+
+		expect(root.firstChild).toBe(video);
+	},
+);
