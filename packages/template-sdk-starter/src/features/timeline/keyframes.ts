@@ -235,11 +235,6 @@ type KeyframeAddChange = NonNullable<
   ReturnType<typeof getEditorKeyframeValueChange>
 >;
 
-/**
- * A keyframe as the starter writes it: font weights become numbers, and a
- * value that cannot be interpolated with the other keyframes is refused.
- * Also returns the prop with the keyframe, to check the next keyframe.
- */
 export const getWritableKeyframeAdd = ({
   field,
   propStatus,
@@ -282,7 +277,6 @@ export const getWritableKeyframeAdd = ({
   return { change: written, optimisticValue };
 };
 
-/** The change of the value of an existing keyframe, see `getWritableKeyframeAdd()`. */
 export const getKeyframeValueChange = ({
   prop,
   frame,

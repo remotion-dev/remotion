@@ -276,13 +276,11 @@ export const getEditorKeyframeToggle = ({
 	readonly propStatus: CanUpdateSequencePropStatus;
 	/** The value that the preview currently shows instead of the source. A new keyframe gets this value. */
 	readonly optimisticValue: EditorOptimisticValue | null;
-	/** The value of the prop when the source does not set it, e.g. the default of the active variant of an enum. `null` if it has none: then no keyframe is added. */
+	/** The value of the prop when the source does not set it, for example the default of the active variant of an enum. With `null`, no keyframe is added. */
 	readonly defaultValue: unknown | null;
 	readonly frame: number;
 	readonly durationInFrames: number;
 }): EditorKeyframeToggle => {
-	// The default can depend on the value of an enum. Without one, there is no
-	// value to add, and `undefined` would be replaced by that of another variant.
 	const sourceStatus =
 		givenStatus.status === 'static' && givenStatus.codeValue === undefined
 			? {...givenStatus, codeValue: defaultValue}

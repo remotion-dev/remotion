@@ -154,7 +154,7 @@ export type TimelineKeyframeEasingReason =
 	| 'not-keyframed'
 	/** The field holds its value until the next keyframe, or the interpolation does not accept an easing. */
 	| 'easing-not-editable'
-	/** The prop has no segment with this index, e.g. because a keyframe was removed after the segment was selected. */
+	/** The prop has no segment with this index, for example because a keyframe was removed after the segment was selected. */
 	| 'segment-not-found';
 
 /** The easing of a segment, or why it cannot be edited. */

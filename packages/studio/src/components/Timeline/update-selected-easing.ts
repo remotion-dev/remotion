@@ -76,8 +76,6 @@ const getEasingUpdate = ({
 		propStatus,
 		segmentIndex: selection.segmentIndex,
 	});
-	// A stale selection whose segment is gone is still sent, and the save reports
-	// that the segment index is out of range.
 	if (!easing.canEdit && easing.reason !== 'segment-not-found') {
 		return null;
 	}
@@ -205,7 +203,6 @@ export const makeEasingDragOverride = ({
 		easing,
 	});
 	if (!result.canEdit) {
-		// A stale selection stops the easing editor before it saves.
 		throw new Error('Cannot update easing: segment index out of range');
 	}
 
