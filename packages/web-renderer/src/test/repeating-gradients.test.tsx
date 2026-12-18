@@ -726,3 +726,61 @@ for (const scenario of ['selector', 'border', 'font', 'rem']) {
 		).toBe(0);
 	});
 }
+
+test.for([
+	'text-anchor:middle',
+	'text-anchor:end',
+	'dominant-baseline:central',
+	'direction:rtl',
+	'white-space:pre',
+	'writing-mode:vertical-rl',
+	'text-transform:uppercase',
+	'writing-mode:vertical-rl;text-orientation:upright',
+	'text-rendering:geometricPrecision',
+	'font-kerning:none',
+])('gradient group preserves inherited SVG %s', async (rule) => {
+	const composition = {
+		...repeatingGradients,
+		component: () => (
+			<AbsoluteFill style={{backgroundColor: 'white'}}>
+				<svg
+					width={180}
+					height={120}
+					style={{
+						backgroundImage:
+							'repeating-linear-gradient(90deg,red 0 20px,blue 20px 40px)',
+					}}
+				>
+					<style>{`:root {${rule}}`}</style>
+					<rect
+						width={20}
+						height={20}
+						fill="lime"
+						style={{mixBlendMode: 'multiply'}}
+					/>
+					<text x={90} y={40} fontSize={20}>
+						{'AV  xy'}
+					</text>
+					<text x={90} y={90} fontSize={20} textAnchor="start">
+						Hi
+					</text>
+				</svg>
+			</AbsoluteFill>
+		),
+	};
+	const reference = await captureNativeReference(composition, 0, {
+		omitBackground: false,
+	});
+	const actual = await (
+		await renderStillOnWeb({
+			composition,
+			frame: 0,
+			licenseKey: 'free-license',
+			inputProps: {},
+			allowHtmlInCanvas: false,
+		})
+	).blob({format: 'png'});
+	expect((await compareNativePixels(reference, actual)).mismatchedPixels).toBe(
+		0,
+	);
+});
