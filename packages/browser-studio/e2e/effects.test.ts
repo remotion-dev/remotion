@@ -1,4 +1,5 @@
 import {expect, test, type FrameLocator, type Page} from '@playwright/test';
+import {StudioProtocolInternals} from '@remotion/studio-protocol';
 
 test.use({viewport: {width: 1920, height: 1200}});
 
@@ -338,5 +339,140 @@ test('effects of several layers are deleted and reordered', async ({page}) => {
 		state.twin = [];
 		await expectSource();
 		await expectPixels([0.75, 1, 1, 0, 0]);
+	});
+});
+
+test('effects are added from menus, drops and agents', async ({page}) => {
+	// Collects the WebMCP tools that Studio registers.
+	await page.addInitScript(() => {
+		const tools = new Map<string, unknown>();
+		Object.defineProperty(window, '__webMcpTools', {value: tools});
+		Object.defineProperty(document, 'modelContext', {
+			value: {
+				registerTool: (tool: {name: string}) => {
+					tools.set(tool.name, tool);
+					return Promise.resolve();
+				},
+			},
+		});
+	});
+	const studio = await openLayers(page);
+	const state = {...initial};
+	const expectSource = () =>
+		expect.poll(() => readSource(page)).toBe(makeSource(state));
+	const search = studio.getByRole('textbox', {name: 'Search effects'});
+	const menuItem = studio.locator(
+		'.__remotion-studio-menu-item[aria-label="Add effect"]',
+	);
+	// The name of a layer in the list of the timeline. The inspector shows it too.
+	const layerRow = (name: string) =>
+		studio
+			.locator('[data-remotion-sequence-reorder-row]')
+			.getByText(name, {exact: true});
+	const drop = (
+		target: ReturnType<FrameLocator['locator']>,
+		effect: {name: string; config: Record<string, unknown>},
+	) => {
+		const {mimeType, payload} = StudioProtocolInternals.makeDragData({
+			type: 'effect',
+			importPath: `@remotion/effects/${effect.name}`,
+			...effect,
+		});
+		return target.evaluate(
+			(dropTarget, data) => {
+				const dataTransfer = new DataTransfer();
+				dataTransfer.setData(data.mimeType, data.payload);
+				for (const type of ['dragenter', 'dragover', 'drop']) {
+					dropTarget.dispatchEvent(
+						new DragEvent(type, {
+							bubbles: true,
+							cancelable: true,
+							dataTransfer,
+						}),
+					);
+				}
+			},
+			{mimeType, payload},
+		);
+	};
+
+	await test.step('the menu of a layer in the timeline opens the picker', async () => {
+		await layerRow('Single').click({button: 'right'});
+		await expect(menuItem).not.toHaveAttribute('aria-disabled', 'true');
+		await menuItem.click();
+		await expect(search).toBeFocused();
+		await page.keyboard.press('Escape');
+	});
+
+	await test.step('the canvas menu opens the picker', async () => {
+		await clip(studio, 'Single').click();
+		const box = await studio
+			.locator('.remotion-studio-composition-container canvas')
+			.first()
+			.boundingBox();
+		if (!box) throw new Error('Expected the layer Single on the canvas');
+		await page.mouse.click(box.x + 20, box.y + 20, {button: 'right'});
+		await expect(menuItem).not.toHaveAttribute('aria-disabled', 'true');
+		await menuItem.click();
+		await expect(search).toBeFocused();
+		await page.keyboard.press('Escape');
+	});
+
+	await test.step('an effect dropped on a layer in the timeline is added', async () => {
+		await drop(layerRow('Single'), {name: 'contrast', config: {amount: 1.6}});
+		state.single = [...initial.single, 'contrast({amount: 1.6})'];
+		await expectSource();
+	});
+
+	await test.step('an effect dropped on the outline of a layer is added', async () => {
+		await clip(studio, 'Child').click();
+		await drop(
+			studio.locator('polygon[data-remotion-lut-effect-drop-target="true"]'),
+			{name: 'contrast', config: {amount: 1.6}},
+		);
+		state.child = [...initial.child, 'contrast({amount: 1.6})'];
+		await expectSource();
+	});
+
+	await test.step('an agent deletes an effect through WebMCP', async () => {
+		const result = await studio.locator('body').evaluate(async () => {
+			const tools = (
+				window as typeof window & {
+					__webMcpTools: Map<
+						string,
+						{execute: (input: Record<string, unknown>) => Promise<unknown>}
+					>;
+				}
+			).__webMcpTools;
+			const getSequences = tools.get('get_sequences');
+			const deleteEffect = tools.get('delete_effect');
+			if (!getSequences || !deleteEffect) throw new Error('Expected tools');
+			const {sequences} = (await getSequences.execute({})) as {
+				sequences: {sequenceId: string; name: string | null}[];
+			};
+			const single = sequences.find(({name}) => name === 'Single');
+			if (!single) throw new Error('Expected the layer Single');
+			return deleteEffect.execute({
+				sequenceId: single.sequenceId,
+				effectIndex: 0,
+			});
+		});
+		expect(result).toMatchObject({status: 'success'});
+		state.single = [initial.single[1], 'contrast({amount: 1.6})'];
+		await expectSource();
+	});
+
+	await test.step('an effect added to an element without effects wraps it in <HtmlInCanvas>', async () => {
+		await layerRow('Plain').click();
+		await page.keyboard.press('e');
+		await search.fill('contrast');
+		await page.keyboard.press('Enter');
+		await studio.getByRole('button', {name: 'Wrap and add effect'}).click();
+		await expect
+			.poll(() => readSource(page))
+			.toMatch(
+				/<HtmlInCanvas[^>]*>\s*<Interactive\.Div name="Plain">Text<\/Interactive\.Div>\s*<\/HtmlInCanvas>/,
+			);
+		expect(await readSource(page)).toMatch(/effects=\{\[contrast\(/);
 	});
 });
