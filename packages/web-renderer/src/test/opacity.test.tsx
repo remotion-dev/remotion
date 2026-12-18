@@ -7,11 +7,7 @@ import {opacitySimple} from './fixtures/opacity-simple';
 import {opacityZero} from './fixtures/opacity-zero';
 import {svgRootOpacity} from './fixtures/svg-root-opacity';
 import {threeDTransformOpacity} from './fixtures/three-d-transform-opacity';
-import {
-	captureNativeReference,
-	compareNativePixels,
-	savePixelEvidence,
-} from './native-reference';
+import {captureNativeReference, compareNativePixels} from './native-reference';
 import {testImage} from './utils';
 
 test('should apply simple opacity', async () => {
@@ -108,15 +104,7 @@ for (const frame of [0, 1]) {
 		if (t.task.file.projectName !== 'firefox') {
 			const native = await captureNativeReference(svgRootOpacity, frame);
 			const diff = await compareNativePixels(native, actual);
-			if (diff.mismatchedPixels !== 0) {
-				await Promise.all([
-					savePixelEvidence(native, `svg-root-opacity-${frame}-native`),
-					savePixelEvidence(actual, `svg-root-opacity-${frame}-actual`),
-					savePixelEvidence(diff.diff, `svg-root-opacity-${frame}-diff`),
-				]);
-			}
-
-			expect(diff.mismatchedPixels).toBe(0);
+			expect(diff.mismatchedPixels, diff.evidence ?? undefined).toBe(0);
 		}
 
 		expect(pixels).toEqual(

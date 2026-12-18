@@ -40,123 +40,25 @@ import {withMargin} from './fixtures/transforms/with-margin';
 import {withNegativeMargin} from './fixtures/transforms/with-negative-margin';
 import {unwrapped} from './fixtures/unwrapped';
 import {captureNativeReference, compareNativePixels} from './native-reference';
-import {testImage} from './utils';
+import {testCompositions, testImage} from './utils';
 
-test('should be able to deal with a simple transform directly on the element', async () => {
-	const blob = await (
-		await renderStillOnWeb({
-			licenseKey: 'free-license',
-			composition: simpleRotatedSvg,
-			frame: 0,
-			inputProps: {},
-		})
-	).blob({format: 'png'});
-
-	await testImage({blob, testId: 'simple-rotated-svg'});
-});
-
-test('should be able to deal with a simple transform on the parent', async () => {
-	const blob = await (
-		await renderStillOnWeb({
-			licenseKey: 'free-license',
-			composition: parentRotatedSvg,
-			frame: 0,
-			inputProps: {},
-		})
-	).blob({format: 'png'});
-
-	await testImage({blob, testId: 'parent-rotated-svg'});
-});
-
-test('should be able to deal with a transform-origin on itself', async () => {
-	const blob = await (
-		await renderStillOnWeb({
-			licenseKey: 'free-license',
-			composition: selfTransformOrigin,
-			frame: 0,
-			inputProps: {},
-		})
-	).blob({format: 'png'});
-
-	await testImage({blob, testId: 'self-transform-origin'});
-});
-
-test('should be able to deal with a transform-origin on parent', async () => {
-	const blob = await (
-		await renderStillOnWeb({
-			licenseKey: 'free-license',
-			composition: parentTransformOrigin,
-			frame: 0,
-			inputProps: {},
-		})
-	).blob({format: 'png'});
-
-	await testImage({blob, testId: 'parent-transform-origin'});
-});
-
-test('accumulated transforms', async () => {
-	const blob = await (
-		await renderStillOnWeb({
-			licenseKey: 'free-license',
-			composition: accumulatedTransforms,
-			frame: 0,
-			inputProps: {},
-		})
-	).blob({format: 'png'});
-
-	await testImage({blob, testId: 'accumulated-transforms'});
-});
-
-test('transformed canvases', async () => {
-	const blob = await (
-		await renderStillOnWeb({
-			licenseKey: 'free-license',
-			composition: rotatedCanvas,
-			frame: 0,
-			inputProps: {},
-		})
-	).blob({format: 'png'});
-
-	await testImage({blob, testId: 'rotated-canvas'});
-});
-
-test('multi-level nested transforms with distinct transform-origins', async () => {
-	const blob = await (
-		await renderStillOnWeb({
-			licenseKey: 'free-license',
-			composition: multiLevelTransformOrigins,
-			frame: 0,
-			inputProps: {},
-		})
-	).blob({format: 'png'});
-
-	await testImage({blob, testId: 'multi-level-transform-origins'});
-});
-
-test('three-level nested transforms with varying origins', async () => {
-	const blob = await (
-		await renderStillOnWeb({
-			licenseKey: 'free-license',
-			composition: threeLevelTransformOrigins,
-			frame: 0,
-			inputProps: {},
-		})
-	).blob({format: 'png'});
-
-	await testImage({blob, testId: 'three-level-transform-origins'});
-});
-
-test('nested transforms with pixel-based transform-origins', async () => {
-	const blob = await (
-		await renderStillOnWeb({
-			licenseKey: 'free-license',
-			composition: pixelTransformOrigin,
-			frame: 0,
-			inputProps: {},
-		})
-	).blob({format: 'png'});
-
-	await testImage({blob, testId: 'pixel-transform-origin'});
+test('renders rotations and nested transform origins', async () => {
+	await testCompositions({
+		testId: 'rotations-and-origins',
+		cases: [
+			simpleRotatedSvg,
+			parentRotatedSvg,
+			selfTransformOrigin,
+			parentTransformOrigin,
+			accumulatedTransforms,
+			rotatedCanvas,
+			multiLevelTransformOrigins,
+			threeLevelTransformOrigins,
+			pixelTransformOrigin,
+		].map((composition) => ({composition, frame: 0})),
+		columns: 3,
+		scale: null,
+	});
 });
 
 test('complicated example', async () => {

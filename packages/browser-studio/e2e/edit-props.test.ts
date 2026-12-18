@@ -374,7 +374,6 @@ ${makeSource(layers).replace(
 	'\n\n',
 	`
 
-// Remotion Studio generated Google Font loading
 load${name}('normal', {
 	weights: ['400'],
 	subsets: ['latin']

@@ -1,6 +1,6 @@
 # Web renderer test time
 
-Aim for **under 10 minutes** for the full browser suite on hosted macOS. Measure from job start through cleanup, including checkout, installs, builds, Bun tests and React 18. With [two parallel jobs](https://github.com/remotion-dev/remotion/pull/14269), record the longer job for latency and add both durations for runner usage. Track queue time and the changed-file flake check separately. Compare several runs when possible. Cache hits and GPU load affect the result.
+Aim for **under 10 minutes** for the full browser suite on one hosted Mac. Measure from job start through cleanup, including checkout, installs, builds, Bun tests and React 18. Track queue time and the changed-file flake check separately. Compare several runs when possible. Cache hits and GPU load affect the result.
 
 ## Single-runner comparison
 
@@ -18,23 +18,18 @@ About 215 seconds of browser time fell outside the individual file timings in th
 
 ## Tradeoffs
 
-- **Parallel jobs.** Chrome runs on one Mac. Firefox and WebKit run in sequence on a second Mac. Both jobs must pass. With two free runners this shortens the wait, but repeats checkout, install, build and Bun tests. A busy queue can delay one half. Run all three on one Mac periodically to separate improvements in the suite from extra capacity.
+- **One Mac.** Chrome, Firefox and WebKit run in sequence. This pays for setup, builds and Bun tests once and needs only one slot in the Mac queue. Two free Macs could finish sooner. In the [parallel trial](https://github.com/remotion-dev/remotion/actions/runs/50343955218), both jobs took about five minutes each but started nearly 12 minutes apart. The last job finished 16m59s after the first started.
 - **Page reuse.** The full CI run uses Vitest's `--no-isolate`. Each worker reuses its document and imported modules across files. A previous file can warm a cache or leave state behind. Restore timer stubs before switching back to real timers, dispose spies, unmount roots and give cold-load tests their own font registration. Use the same preferred stylesheet title (`a`) across SVG fixtures because the document remembers it after a stylesheet is removed.
 - **Independent checks.** Regular local runs keep file isolation. On PRs changing one to five browser test files, the flake job also runs each of those files five times with file isolation. Larger changes should run the repetitions locally. A repeat within a file still shares that file's state. Use a shuffled full run to catch tests that pollute later files.
 - **Focused renders.** One partial export checks progress, duration and cleanup together. The cancellation tests check disposal and telemetry without a second render on a fixed timer. This exercises fewer render lengths and timing combinations. Keep full frame sequences for regressions that depend on earlier frames.
-- **Pixel coverage.** Snapshot grids and representative frames reduce the number of standalone scenes. Keep viewport-dependent, transparent and globally styled scenes separate. Chrome's test-only `NoIdleEncodingForWebTests` flag changes when PNGs are encoded. Measure production encoding latency separately. Native comparisons still check decoded RGBA, and failures retain the original images, diff and metadata. Successful mask and font checks no longer save extra diagnostic files.
+- **Snapshot grids.** The transform and border-radius checks render the same 19 scenes independently, then compare three grids per browser. A failure points to a grid, so use the fixture order to identify the cell. Grids allow zero pixels above the color threshold to prevent a small failing case from disappearing into a larger image. Compare every cell with a standalone render when regrouping. Keep scenes with different viewport or background requirements separate.
+- **Pixel coverage.** Chrome's test-only `NoIdleEncodingForWebTests` flag changes when PNGs are encoded. Measure production encoding latency separately. Native comparisons check decoded RGBA, including color behind zero alpha. Matching images have no diff to inspect. Mismatches retain both original PNGs, a diff, the first differing pixel and runtime metadata.
+- **Launcher tests.** Argument handling uses an in-memory command recorder. This avoids a separate Bun process per assertion. The full job still exercises the real launcher and browser processes. Check the CLI directly when changing how it launches a process or propagates its exit status.
 - **Setup.** CI installs the test workspaces and their dependencies with the frozen lockfile. Design and Studio are selected directly to resolve their React 19 types alongside the React 18 suite. The flake job only needs the web renderer and root tools. Chrome uses the runner's installed `chrome` channel. Only jobs that need Firefox and WebKit download them. Revisit these filters if a task starts using another workspace or browser.
 
 ## Reproduce
 
-From the repository root with Bun dependencies and browsers installed, reproduce the two jobs with the worker limit used on a three-core Mac.
-
-```sh
-bun run testwebrenderer --log-order=stream -- --no-isolate --maxWorkers=1 --project chromium
-bun run testwebrenderer --log-order=stream -- --no-isolate --maxWorkers=1 --project firefox --project webkit
-```
-
-For a single-runner comparison, omit the project filters.
+From the repository root with Bun dependencies and browsers installed, run all three browsers with the worker limit used on a three-core Mac.
 
 ```sh
 bun run testwebrenderer --log-order=stream -- --no-isolate --maxWorkers=1

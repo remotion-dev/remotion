@@ -34,6 +34,31 @@ export type NativeFixture = {
 	durationInFrames: number;
 };
 
+// Playwright sends base64 and the comparison command expects the same bytes.
+const encodedPngs = new WeakMap<Blob, string>();
+const pngFromBase64 = (base64: string) => {
+	const bytes =
+		'fromBase64' in Uint8Array && typeof Uint8Array.fromBase64 === 'function'
+			? (Uint8Array.fromBase64(base64) as Uint8Array<ArrayBuffer>)
+			: Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
+	const blob = new Blob([bytes], {type: 'image/png'});
+	encodedPngs.set(blob, base64);
+	return blob;
+};
+
+const encodePng = async (blob: Blob) => {
+	const encoded = encodedPngs.get(blob);
+	if (encoded !== undefined) return encoded;
+	const bytes = new Uint8Array(await blob.arrayBuffer());
+	if ('toBase64' in bytes && typeof bytes.toBase64 === 'function') {
+		return bytes.toBase64() as string;
+	}
+
+	let binary = '';
+	for (const byte of bytes) binary += String.fromCharCode(byte);
+	return btoa(binary);
+};
+
 // Capture browser painting, not another invocation of the DOM composer.
 // Fixtures must be deterministic and finish async work through Player buffering.
 export const captureNativeReference = async (
@@ -173,10 +198,7 @@ export const captureNativeReference = async (
 			});
 		const base64 =
 			typeof screenshot === 'string' ? screenshot : screenshot.base64;
-		return new Blob(
-			[Uint8Array.from(atob(base64), (char) => char.charCodeAt(0))],
-			{type: 'image/png'},
-		);
+		return pngFromBase64(base64);
 	} finally {
 		try {
 			root.unmount();
@@ -199,18 +221,16 @@ const compareNativePixelData = async (
 	actual: Blob,
 	createDiff: boolean,
 ) => {
-	const encode = async (blob: Blob) => {
-		let binary = '';
-		for (const byte of new Uint8Array(await blob.arrayBuffer()))
-			binary += String.fromCharCode(byte);
-		return btoa(binary);
-	};
-
 	const [expected, received] = await Promise.all([
-		encode(reference),
-		encode(actual),
+		encodePng(reference),
+		encodePng(actual),
 	]);
-	return server.commands.compareNativePngs(expected, received, createDiff);
+	const result = await server.commands.compareNativePngs(
+		expected,
+		received,
+		createDiff,
+	);
+	return {...result, expected, received};
 };
 
 export const countNativePixels = async (reference: Blob, actual: Blob) => {
@@ -228,40 +248,34 @@ export const compareNativePixels = async (reference: Blob, actual: Blob) => {
 		maxChannelDelta,
 		firstMismatch,
 		diff,
+		expected,
+		received,
 		width,
 		height,
 	} = await compareNativePixelData(reference, actual, true);
-	const diffBlob = new Blob(
-		[Uint8Array.from(atob(diff!), (character) => character.charCodeAt(0))],
-		{type: 'image/png'},
-	);
 	let evidence: string | null = null;
-	if (mismatchedPixels > 0) {
+	if (diff !== null) {
 		const testName = expect.getState().currentTestName ?? 'native-pixels';
-		const originals = await Promise.all(
-			[reference, actual, diffBlob].map(async (blob) => {
-				const bytes = new Uint8Array(await blob.arrayBuffer());
-				const hash = new Uint8Array(
-					await crypto.subtle.digest('SHA-256', bytes),
+		const hashes = await Promise.all(
+			[reference, actual].map(async (blob) => {
+				const hash = await crypto.subtle.digest(
+					'SHA-256',
+					await blob.arrayBuffer(),
 				);
-				let binary = '';
-				for (const byte of bytes) binary += String.fromCharCode(byte);
-				return {
-					base64: btoa(binary),
-					sha256: Array.from(hash, (byte) =>
-						byte.toString(16).padStart(2, '0'),
-					).join(''),
-				};
+				return Array.from(new Uint8Array(hash), (byte) =>
+					byte.toString(16).padStart(2, '0'),
+				).join('');
 			}),
 		);
-		evidence = `src/test/__screenshots__/native-pixel-failures/${server.browser}/${testName.replace(/[^a-zA-Z0-9_-]/g, '-').slice(0, 80)}-${originals[0].sha256}-${originals[1].sha256}`;
+		evidence = `src/test/__screenshots__/native-pixel-failures/${server.browser}/${testName.replace(/[^a-zA-Z0-9_-]/g, '-').slice(0, 80)}-${hashes[0]}-${hashes[1]}`;
 		await Promise.all(
-			['reference', 'actual', 'diff'].map((name, index) =>
-				server.commands.writeFile(
-					`${evidence}/${name}.png`,
-					originals[index].base64,
-					'base64',
-				),
+			Object.entries({reference: expected, actual: received, diff}).map(
+				([name, base64]) =>
+					server.commands.writeFile(
+						`${evidence}/${name}.png`,
+						base64,
+						'base64',
+					),
 			),
 		);
 		await server.commands.writeFile(
@@ -277,9 +291,10 @@ export const compareNativePixels = async (reference: Blob, actual: Blob) => {
 					width,
 					height,
 					mismatchedPixels,
+					firstMismatch,
 					maxChannelDelta,
-					referenceSha256: originals[0].sha256,
-					actualSha256: originals[1].sha256,
+					referenceSha256: hashes[0],
+					actualSha256: hashes[1],
 				},
 				null,
 				2,
@@ -291,32 +306,7 @@ export const compareNativePixels = async (reference: Blob, actual: Blob) => {
 		mismatchedPixels,
 		maxChannelDelta,
 		firstMismatch,
-		diff: diffBlob,
+		diff: diff === null ? null : pngFromBase64(diff),
 		evidence,
 	};
-};
-
-export const savePixelEvidence = async (
-	blob: Blob,
-	testId: string,
-	{omitBackground = true}: {omitBackground?: boolean} = {},
-) => {
-	const image = document.createElement('img');
-	const url = URL.createObjectURL(blob);
-	image.src = url;
-	image.dataset.testid = testId;
-	image.style.display = 'block';
-	document.body.appendChild(image);
-	try {
-		await image.decode();
-		return await page.getByTestId(testId).screenshot({
-			omitBackground,
-			scale: 'css',
-			style:
-				'html, body, iframe[data-vitest] { background: transparent !important; }',
-		});
-	} finally {
-		image.remove();
-		URL.revokeObjectURL(url);
-	}
 };
