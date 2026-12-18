@@ -269,14 +269,42 @@ export const drawRoundedBackdrop = async ({
 	// Software Chromium clips thin border coverage at the right and bottom
 	// edges. Leave a device pixel free in both the SVG and the paint surface.
 	const padding = software && border ? 1 : 0;
-	const extraX =
-		paintCaption && !software && paintCaption.element.scrollWidth > width
-			? 1
-			: 0;
-	const extraY =
-		paintCaption && !software && paintCaption.element.scrollHeight > height
-			? 1
-			: 0;
+	// On software Chromium, composite overflowing glyphs through the same
+	// transparent surface as the caption to preserve edge rounding. Keep
+	// unbounded scroll dimensions from driving the allocation.
+	const extra = (
+		scroll: number,
+		extent: number,
+		outset: number,
+		visible: number,
+	) => {
+		if (scroll <= extent) return 0;
+		if (!software) return 1;
+		return Math.max(
+			0,
+			Math.min(
+				Math.min(scroll, visible) - extent,
+				4096 - extent - outset - padding,
+			),
+		);
+	};
+
+	const extraX = paintCaption
+		? extra(
+				paintCaption.element.scrollWidth,
+				width,
+				x + right,
+				context.canvas.width - left,
+			)
+		: 0;
+	const extraY = paintCaption
+		? extra(
+				paintCaption.element.scrollHeight,
+				height,
+				y + bottom,
+				context.canvas.height - top,
+			)
+		: 0;
 	const layer =
 		software || tinted || paintCaption
 			? new OffscreenCanvas(
@@ -349,23 +377,31 @@ export const drawRoundedBackdrop = async ({
 
 				ctx.drawImage(img, 0, 0);
 			} else if (software) ctx.clearRect(0, 0, width, height);
-			// Chromium composites the glyphs and translucent tint together.
-			// Painting glyphs over the finished blur rounds edge pixels twice.
-			if (paintCaption) {
-				ctx.save();
-				ctx.translate(x, y);
-				try {
-					await paintCaption.draw(ctx);
-				} finally {
-					ctx.restore();
-				}
-			}
 		}
 
+		// A rejected clip must still allow the regular text pass. Drawing a
+		// caption marks the text as painted and may also paint overflow.
 		if (!software) {
 			if (ctx) ctx.globalCompositeOperation = 'destination-over';
 			if (!applyClip()) return false;
-			ctx?.drawImage(paint.canvas, x, y);
+			if (ctx) ctx.globalCompositeOperation = 'source-over';
+		}
+
+		// Chromium composites the glyphs and translucent tint together.
+		// Painting glyphs over the finished blur rounds edge pixels twice.
+		if (paintCaption && ctx) {
+			ctx.save();
+			ctx.translate(x, y);
+			try {
+				await paintCaption.draw(ctx);
+			} finally {
+				ctx.restore();
+			}
+		}
+
+		if (!software && ctx) {
+			ctx.globalCompositeOperation = 'destination-over';
+			ctx.drawImage(paint.canvas, x, y);
 		}
 
 		context.save();

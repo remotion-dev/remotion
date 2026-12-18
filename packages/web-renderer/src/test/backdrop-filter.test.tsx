@@ -1,16 +1,23 @@
 import '../symbol-dispose';
 import {expect, test} from 'vitest';
 import {server} from 'vitest/browser';
-import {expectNativePixels} from './expect-native-pixels';
+import {renderStillOnWeb} from '../render-still-on-web';
+import {
+	expectExactPixels,
+	expectNativePixels,
+	makeNativeGrid,
+} from './expect-native-pixels';
 import {
 	backdropFilter,
 	borderedBackdrop,
 	shadowedBackdrop,
+	backdropCaption,
 	backdropFilterCases,
 	colorBackdropCases,
 	roundedBackdropCases,
 	filteredParent,
 } from './fixtures/backdrop-filter';
+import {captureNativeReference} from './native-reference';
 import {testCompositions} from './utils';
 
 test.runIf(server.browser === 'chromium').for([
@@ -68,8 +75,41 @@ test.runIf(server.browser === 'chromium')(
 			columns: 4,
 			cases: Array.from(
 				{length: shadowedBackdrop.durationInFrames},
-				(_, frame) => ({composition: shadowedBackdrop, frame}),
+				(_, frame) => ({
+					// Preserve the radius and shadow margins in a smaller reference grid.
+					composition: {...shadowedBackdrop, width: 96, height: 80},
+					frame,
+				}),
 			),
 		});
+	},
+);
+
+test.runIf(server.browser === 'chromium')(
+	'preserves overflowing captions and text over transparent backdrops',
+	async () => {
+		const composition = makeNativeGrid(
+			{
+				columns: 3,
+				cases: [0, 1, 2].map((frame) => ({
+					composition: backdropCaption,
+					frame,
+				})),
+			},
+			'transparent',
+		);
+		const reference = await captureNativeReference(composition, 0);
+		const actual = await renderStillOnWeb({
+			composition,
+			frame: 0,
+			licenseKey: 'free-license',
+			inputProps: {},
+			allowHtmlInCanvas: false,
+		});
+		await expectExactPixels(
+			composition,
+			reference,
+			await actual.blob({format: 'png'}),
+		);
 	},
 );

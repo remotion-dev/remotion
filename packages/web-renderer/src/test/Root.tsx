@@ -7,6 +7,7 @@ import {
 	backdropFilter,
 	borderedBackdrop,
 	shadowedBackdrop,
+	backdropCaption,
 	colorBackdropCases,
 } from './fixtures/backdrop-filter';
 import {backfaceVisibilityMask} from './fixtures/backface-visibility-mask';
@@ -570,6 +571,7 @@ export const Root: React.FC = () => {
 			<Folder name="BackdropColor">
 				<Composition {...borderedBackdrop} />
 				<Composition {...shadowedBackdrop} />
+				<Composition {...backdropCaption} />
 				{colorBackdropCases.map((scene) => (
 					<Composition
 						key={scene.mode}
