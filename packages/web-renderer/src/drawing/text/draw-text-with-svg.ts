@@ -285,7 +285,9 @@ export const drawTextWithSvg = async ({
 	parentRect,
 	contextToDraw,
 	overflow,
+	snapTranslation = null,
 }: {
+	snapTranslation?: {dx: number; dy: number} | null;
 	overflow: {
 		context: OffscreenCanvasRenderingContext2D;
 		left: number;
@@ -396,8 +398,14 @@ export const drawTextWithSvg = async ({
 		outer = wrapper;
 	}
 
-	const left = Math.floor(bounds.left - parentRect.left) - pad;
-	const top = Math.floor(bounds.top - parentRect.top) - pad;
+	// Gecko snaps the layer origin before applying the CSS translation.
+	// Keep its fractional remainder inside the SVG so the canvas doesn't
+	// interpolate an already rasterized glyph a second time.
+	const translation = snapTranslation ? contextToDraw.getTransform() : null;
+	const dx = translation ? translation.e - Math.round(translation.e) : 0;
+	const dy = translation ? translation.f - Math.round(translation.f) : 0;
+	const left = Math.floor(bounds.left - parentRect.left) - pad - dx;
+	const top = Math.floor(bounds.top - parentRect.top) - pad - dy;
 	const width = Math.ceil(bounds.width) + 2 * pad + 1;
 	const height = Math.ceil(bounds.height) + 2 * pad + 1;
 	const svg = doc.createElementNS(svgNamespace, 'svg');
@@ -406,10 +414,16 @@ export const drawTextWithSvg = async ({
 	const carrier = doc.createElementNS(svgNamespace, 'foreignObject');
 	carrier.setAttribute('width', '100%');
 	carrier.setAttribute('height', '100%');
+	// Recover Gecko's 1/60px layout units after subtracting percentage
+	// translations from floating-point client rect coordinates.
+	const origin = (position: number, offset: number | undefined) =>
+		offset === undefined
+			? position
+			: Math.round(Math.round((position - offset) * 60) / 60) + offset;
 	Object.assign(outer.style, {
 		position: 'absolute',
-		left: rect.left - parentRect.x - left + 'px',
-		top: rect.top - parentRect.y - top + 'px',
+		left: origin(rect.left - parentRect.x, snapTranslation?.dx) - left + 'px',
+		top: origin(rect.top - parentRect.y, snapTranslation?.dy) - top + 'px',
 		width: rect.width + 'px',
 		height: rect.height + 'px',
 	});

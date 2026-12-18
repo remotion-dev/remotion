@@ -12,7 +12,7 @@ test.for(
 )(
 	'vertical captions match browser shaping and placement at frame %i',
 	async (frame, t) => {
-		if (t.task.file.projectName !== 'chromium') {
+		if (t.task.file.projectName !== (frame >= 15 ? 'firefox' : 'chromium')) {
 			t.skip();
 			return;
 		}

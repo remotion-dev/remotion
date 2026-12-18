@@ -393,6 +393,24 @@ const getTranslation = (matrices: DOMMatrix[]) => {
 export const snapTextOffset = (offset: number) =>
 	Math.round(Math.round(offset * 64) / 64);
 
+const getIndividualTranslation = (
+	translate: string | null,
+	width: number,
+	height: number,
+) => {
+	const [tx, ty] = translate ? splitAtTopLevel(translate, ' ') : [];
+	const dx = tx
+		? resolveLengthPercentage({value: tx, percentageBasis: width})
+		: 0;
+	const dy = ty
+		? resolveLengthPercentage({
+				value: ty,
+				percentageBasis: height,
+			})
+		: 0;
+	return {dx, dy};
+};
+
 const composeTransforms = (
 	transforms: Transform[],
 	snapLayers: boolean,
@@ -437,18 +455,11 @@ const composeTransforms = (
 		if (snapLayers) {
 			// Individual translate is still present in getBoundingClientRect.
 			// Only the layout part of each offset is snapped.
-			const [tx, ty] = transform.translate
-				? splitAtTopLevel(transform.translate, ' ')
-				: [];
-			const dx = tx
-				? resolveLengthPercentage({value: tx, percentageBasis: reference.width})
-				: 0;
-			const dy = ty
-				? resolveLengthPercentage({
-						value: ty,
-						percentageBasis: reference.height,
-					})
-				: 0;
+			const {dx, dy} = getIndividualTranslation(
+				transform.translate,
+				reference.width,
+				reference.height,
+			);
 			// Individual translations are already in the measured bounds. Carry
 			// them through translation-only wrappers until the next snapped layer.
 			pendingX += dx;
@@ -1113,6 +1124,25 @@ export const calculateTransforms = ({
 	return {
 		dimensions,
 		canSnapText,
+		getVerticalTextTranslation: () => {
+			const [layer] = transforms;
+			if (
+				transforms.length !== 1 ||
+				!layer ||
+				(!hasCssTransform && !layer.translate) ||
+				hasMotionPath ||
+				!getTranslation(layer.matrices) ||
+				!layer.boundingClientRect
+			)
+				return null;
+			const {width, height} = layer.boundingClientRect;
+			const inset = layer.insets;
+			return getIndividualTranslation(
+				layer.translate,
+				inset ? Math.max(0, width - inset.left - inset.right) : width,
+				inset ? Math.max(0, height - inset.top - inset.bottom) : height,
+			);
+		},
 		getTextAncestorY: () => {
 			if (!transforms.some((t) => t.element !== element && t.translate))
 				return 0;

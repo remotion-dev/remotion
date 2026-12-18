@@ -61,6 +61,40 @@ const verticalTextCases = [
 
 const Caption = ({frame}: {readonly frame: number}) => {
 	const entry = verticalTextCases[frame % verticalTextCases.length];
+	if (frame >= 120) {
+		const offset = [0.25, 0.5, 0.75][Math.floor((frame - 120) / 8)];
+		const row = Math.floor((frame - 120) / 4);
+		const transform = [
+			'translateX(-6px)',
+			undefined,
+			'translate(6.25px,3.25px)',
+			undefined,
+			'none',
+			'translate(-6.5px,3.5px)',
+		][row];
+		return (
+			<AbsoluteFill style={{backgroundColor: 'white'}}>
+				<div
+					style={{
+						position: 'absolute',
+						left: 60 + offset,
+						top: 32 + offset,
+						width: 116,
+						height: 146,
+						font: '25px/28px Arial',
+						writingMode: entry.writingMode,
+						textOrientation: entry.textOrientation,
+						textAlign: 'center',
+						translate: row % 2 ? '15% 5%' : undefined,
+						transform,
+					}}
+				>
+					{entry.text}
+				</div>
+			</AbsoluteFill>
+		);
+	}
+
 	if (frame >= 104) {
 		return (
 			<AbsoluteFill style={{backgroundColor: 'white'}}>
@@ -566,6 +600,6 @@ export const verticalCaption = {
 	width: 880,
 	height: 480,
 	fps: 30,
-	durationInFrames: 15,
+	durationInFrames: 18,
 	component: CaptionGrid,
 } as const;

@@ -157,6 +157,12 @@ export const walkOverNode = async ({
 						rootElement,
 						parentRect,
 						contextToDraw: args.contextToDraw,
+						snapTranslation:
+							scale === 1 &&
+							args.computedStyle.writingMode !== 'horizontal-tb' &&
+							/Firefox\//.test(navigator.userAgent)
+								? args.getVerticalTextTranslation()
+								: null,
 						overflow: null,
 					});
 				}
