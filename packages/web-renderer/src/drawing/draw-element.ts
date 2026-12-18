@@ -145,6 +145,10 @@ export const drawElement = async ({
 					: null,
 			radius,
 			tint: computedStyle.backgroundColor,
+			border:
+				radius > 0 && computedStyle.borderWidth !== '0px'
+					? `${parseFloat(computedStyle.borderWidth) * scale}px solid ${computedStyle.borderColor}`
+					: undefined,
 			context,
 			ownerDocument: element.ownerDocument,
 			filter: computedStyle.backdropFilter,
@@ -309,13 +313,14 @@ export const drawElement = async ({
 
 		finishBorderRadius();
 
-		drawBorder({
-			element,
-			ctx: context,
-			rect,
-			borderRadius,
-			computedStyle,
-		});
+		if (!blurred || radius === 0)
+			drawBorder({
+				element,
+				ctx: context,
+				rect,
+				borderRadius,
+				computedStyle,
+			});
 
 		// Drawing outline ignores overflow: hidden, finishing it and starting a new one for the outline
 		drawOutline({

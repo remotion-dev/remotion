@@ -210,7 +210,8 @@ Rectangular panels must fit entirely inside the frame, have whole-pixel edges an
 The background can be translucent, but the panel itself must have full opacity.
 Scaling, rotation, masks, clipping, blending and filter chains are unsupported.
 
-Rounded panels require an opaque backdrop, a solid or transparent background and no borders or shadows.
+Rounded panels require an opaque backdrop, a solid or transparent background and no shadows.
+The DOM renderer supports a uniform solid border with a whole-pixel width and an RGB or RGBA color.
 Use the same circular `border-radius` in pixels for all corners. It must resolve to a whole number of output pixels, at most 128 and no more than half the shorter side.
 Rounded edges may differ slightly without WebGPU.
 

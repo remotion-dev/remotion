@@ -4,6 +4,7 @@ import {server} from 'vitest/browser';
 import {expectNativePixels} from './expect-native-pixels';
 import {
 	backdropFilter,
+	borderedBackdrop,
 	backdropFilterCases,
 	colorBackdropCases,
 	roundedBackdropCases,
@@ -40,5 +41,18 @@ test.runIf(server.browser === 'chromium')(
 	'keeps the backdrop inside a filtered parent',
 	async () => {
 		await expectNativePixels({composition: filteredParent, frame: 0, scale: 1});
+	},
+);
+
+test.runIf(server.browser === 'chromium')(
+	'paints uniform solid borders over rounded backdrop filters',
+	async () => {
+		await expectNativePixels({
+			columns: 4,
+			cases: Array.from(
+				{length: borderedBackdrop.durationInFrames},
+				(_, frame) => ({composition: borderedBackdrop, frame}),
+			),
+		});
 	},
 );

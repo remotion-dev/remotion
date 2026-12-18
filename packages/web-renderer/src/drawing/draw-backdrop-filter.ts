@@ -255,6 +255,7 @@ type BackdropOptions = {
 	filter: string;
 	radius: number;
 	tint: string;
+	border?: string;
 	paintCaption: BackdropCaption | null;
 	left: number;
 	top: number;
@@ -324,6 +325,7 @@ export const drawBackdropColor = async ({
 	height,
 	radius,
 	tint,
+	border,
 	paintCaption,
 }: BackdropOptions) => {
 	if (
@@ -370,6 +372,7 @@ export const drawBackdropColor = async ({
 				top,
 				radius,
 				tint,
+				border,
 				paintCaption,
 			});
 		context.save();
@@ -390,6 +393,7 @@ export const drawBackdropColor = async ({
 export const drawBackdropBlur = async ({
 	radius,
 	tint,
+	border,
 	paintCaption,
 	context,
 	ownerDocument,
@@ -473,6 +477,7 @@ export const drawBackdropBlur = async ({
 					top,
 					radius,
 					tint,
+					border,
 					paintCaption,
 				});
 			} finally {

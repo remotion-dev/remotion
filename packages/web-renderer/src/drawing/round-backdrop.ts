@@ -12,7 +12,11 @@ export const canRoundBackdrop = (style: CSSStyleDeclaration, radius: number) =>
 	radius <= maxBackdropRadius &&
 	style.backgroundImage === 'none' &&
 	style.backgroundClip === 'border-box' &&
-	style.borderWidth === '0px' &&
+	(style.borderWidth === '0px' ||
+		(style.borderStyle === 'solid' &&
+			/^\d+px$/.test(style.borderWidth) &&
+			/^rgba?\([\d., ]+\)$/.test(style.borderColor) &&
+			style.borderImageSource === 'none')) &&
 	style.boxShadow === 'none' &&
 	style.maskImage === 'none' &&
 	['', 'round', 'superellipse(1)'].includes(
@@ -192,6 +196,7 @@ export const drawRoundedBackdrop = async ({
 	top,
 	radius,
 	tint,
+	border,
 	paintCaption,
 }: {
 	paint: OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D;
@@ -200,14 +205,18 @@ export const drawRoundedBackdrop = async ({
 	top: number;
 	radius: number;
 	tint: string;
+	border?: string;
 	paintCaption: BackdropCaption | null;
 }) => {
 	const {width, height} = paint.canvas;
 	if (radius * 2 > Math.min(width, height)) return false;
 	const software = hasHardImageEdges();
-	const tinted = tint !== 'rgba(0, 0, 0, 0)';
+	const tinted = Boolean(border) || tint !== 'rgba(0, 0, 0, 0)';
 	// Clip antialiasing can extend by one device pixel when layout
 	// overflow makes the foreground larger than the panel.
+	// Software Chromium clips thin border coverage at the right and bottom
+	// edges. Leave a device pixel free in both the SVG and the paint surface.
+	const padding = software && border ? 1 : 0;
 	const extraX =
 		paintCaption && !software && paintCaption.element.scrollWidth > width
 			? 1
@@ -218,7 +227,7 @@ export const drawRoundedBackdrop = async ({
 			: 0;
 	const layer =
 		software || tinted || paintCaption
-			? new OffscreenCanvas(width + extraX, height + extraY)
+			? new OffscreenCanvas(width + extraX + padding, height + extraY + padding)
 			: null;
 	try {
 		const ctx = layer?.getContext('2d');
@@ -247,11 +256,16 @@ export const drawRoundedBackdrop = async ({
 				ctx.clearRect(0, 0, width, height);
 				// Rasterize the rounded CSS color as its own layer. Drawing an SVG
 				// straight onto the blur changes rounding where both layers fade.
+				// Let CSS paint the tint and border together so their antialiased
+				// edges share a clip. Both colors are validated by canRoundBackdrop.
+				const foreground = border
+					? `<foreignObject width="100%" height="100%"><div xmlns="http://www.w3.org/1999/xhtml" style="width:${width}px;height:${height}px;box-sizing:border-box;border:${border};border-radius:${radius}px;background-color:${tint}"></div></foreignObject>`
+					: `<rect width="${width}" height="${height}" rx="${radius}" fill="${tint}"/>`;
 				const img = new Image();
 				img.src =
 					'data:image/svg+xml,' +
 					encodeURIComponent(
-						`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="${width}" height="${height}" rx="${radius}" fill="${tint}"/></svg>`,
+						`<svg xmlns="http://www.w3.org/2000/svg" width="${width + padding}" height="${height + padding}">${foreground}</svg>`,
 					);
 				try {
 					await img.decode();
