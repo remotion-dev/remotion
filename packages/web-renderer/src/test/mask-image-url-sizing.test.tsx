@@ -391,7 +391,9 @@ test('matches native raster luminance sizing, tiling and mask composition', asyn
 });
 
 test('paints no-clip raster tiles beyond the border box', async () => {
-	await expectNativePixels({
+	await testCompositions({
+		testId: 'unclipped-raster-mask',
+		scale: null,
 		columns: 3,
 		cases: Array.from(
 			{length: unclippedRasterMask.durationInFrames},
@@ -406,7 +408,9 @@ test('combines luminance raster masks with gradients and SVG masks in both order
 		return;
 	}
 
-	await expectNativePixels({
+	await testCompositions({
+		testId: 'mixed-luminance-mask',
+		scale: null,
 		columns: 4,
 		cases: Array.from(
 			{length: mixedLuminanceMask.durationInFrames},
