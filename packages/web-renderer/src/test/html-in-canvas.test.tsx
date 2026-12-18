@@ -2932,25 +2932,41 @@ for (const allowHtmlInCanvas of [false, true]) {
 	});
 }
 
-test.for([1, 2])(
-	'keeps the letterbox edges of a capped %ix source at 1.5x export scale',
-	async (density, t) => {
+test.for(
+	[1, 2].flatMap((density) =>
+		[1.5, 0.75, 0.375].flatMap((scale) =>
+			['portrait', 'landscape'].map((orientation) => ({
+				density,
+				scale,
+				orientation,
+			})),
+		),
+	),
+)(
+	'keeps the letterbox edges of a capped $orientation $density× source at $scale× export scale',
+	async ({density, scale, orientation}, t) => {
+		const portrait = orientation === 'portrait';
+		const width = (portrait ? 165 : 288) / scale;
+		const height = (portrait ? 288 : 165) / scale;
 		if (!supportsNativeHtmlInCanvas()) {
 			t.skip();
 			return;
 		}
 
-		const frameSize = {width: 192 * density, height: 80 * density};
+		const frameSize = {
+			width: (portrait ? 80 : 192) * density,
+			height: (portrait ? 192 : 80) * density,
+		};
 		const render = async (capped: boolean) => {
 			const result = await renderStillOnWeb({
 				composition: {
-					width: 192,
-					height: 110,
+					width,
+					height,
 					id: 'cap-edge',
 					fps: 30,
 					durationInFrames: 1,
 					component: () => (
-						<div style={{backgroundColor: 'white', height: 110}}>
+						<div style={{backgroundColor: 'white', height}}>
 							<canvas
 								ref={(canvas) => {
 									if (!canvas) return;
@@ -2960,25 +2976,29 @@ test.for([1, 2])(
 									ctx.fillStyle = 'red';
 									ctx.fillRect(0, 0, canvas.width, canvas.height);
 								}}
-								width={capped ? 64 : frameSize.width}
-								height={capped ? 27 : frameSize.height}
+								width={capped ? (portrait ? 27 : 64) : frameSize.width}
+								height={capped ? (portrait ? 64 : 27) : frameSize.height}
 								className={Internals.OBJECTFIT_CONTAIN_CLASS_NAME}
 								style={{
 									position: 'absolute',
 									left: 0,
 									top: 0,
-									width: 192,
-									height: 110,
+									width,
+									height,
 									objectFit: 'contain',
-									objectPosition: 'right 15% bottom 10%',
-									aspectRatio: '192 / 80',
+									objectPosition: portrait
+										? '90% 85%'
+										: scale === 1.5
+											? 'right 15% bottom 10%'
+											: '85% 90%',
+									aspectRatio: portrait ? '80 / 192' : '192 / 80',
 								}}
 							/>
 						</div>
 					),
 				},
 				allowHtmlInCanvas: true,
-				scale: 1.5,
+				scale,
 				frame: 0,
 				licenseKey: 'free-license',
 				inputProps: {},

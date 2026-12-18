@@ -499,22 +499,25 @@ export const prepareFittedCanvases = (
 			// proxy rounds partially covered edge pixels twice. When the decoded
 			// frame would be enlarged and its fitted size is exact, keep the
 			// original CSS placement and let the browser paint those edges once.
-			// The fitted CSS bitmap must fit inside the checked proxy allocation
-			// and retain at least the pixels in the capped backing store.
+			// A large CSS box can enlarge the decoded frame even below 1×.
+			// Match the uncapped canvas dimensions only when they fit inside
+			// the checked allocation. Software Chrome also uses the bitmap
+			// dimensions when deciding how to sample the edges.
 			const nativeContain =
 				frameSize !== null &&
 				objectFit === 'contain' &&
 				fit.pixelAligned &&
 				!Number.isInteger(outputScale) &&
-				outputScale > 1 &&
-				source.width <= fit.bitmap.width &&
-				source.height <= fit.bitmap.height &&
 				frameSize.width <= fit.bitmap.width * outputScale &&
-				frameSize.height <= fit.bitmap.height * outputScale;
+				frameSize.height <= fit.bitmap.height * outputScale &&
+				frameSize.width <= pixelWidth &&
+				frameSize.height <= pixelHeight
+					? frameSize
+					: null;
 			const proxy = source.cloneNode(false) as HTMLCanvasElement;
 			originals.set(proxy, source);
-			proxy.width = nativeContain ? fit.bitmap.width : pixelWidth;
-			proxy.height = nativeContain ? fit.bitmap.height : pixelHeight;
+			proxy.width = nativeContain?.width ?? pixelWidth;
+			proxy.height = nativeContain?.height ?? pixelHeight;
 			proxy.style.setProperty('width', style.width, 'important');
 			proxy.style.setProperty('height', style.height, 'important');
 			// The used size already includes any flex growth or shrinkage.
