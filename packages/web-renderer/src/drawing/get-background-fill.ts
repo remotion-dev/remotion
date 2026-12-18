@@ -513,12 +513,15 @@ export const getBackgroundFill = async ({
 			)
 				return {image, rects: [rect]};
 			// WebKit interpolates a scaled CanvasPattern even with smoothing disabled.
-			// Scale the tile once before repeating it at its natural pixel size.
+			// Pre-scale only when enlarging. Shrinking in CSS pixels would discard
+			// source detail that a transform or render scale can make visible.
 			let tile: ImageBitmap | OffscreenCanvas = image;
 			if (
 				pixelated &&
 				isWebKit(navigator.userAgent) &&
-				(rect.width !== image.width || rect.height !== image.height) &&
+				rect.width >= image.width &&
+				rect.height >= image.height &&
+				(rect.width > image.width || rect.height > image.height) &&
 				Number.isInteger(rect.width) &&
 				Number.isInteger(rect.height) &&
 				rect.width <= 4096 &&
