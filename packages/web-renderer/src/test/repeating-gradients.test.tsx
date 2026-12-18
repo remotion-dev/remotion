@@ -48,6 +48,7 @@ test('the repeating background keeps its scaled image dimensions', async (t) => 
 	document.body.appendChild(element);
 	t.onTestFinished(() => element.remove());
 	const image = await getGradientImage({
+		layout: null,
 		element,
 		style: getComputedStyle(element),
 		rect: new DOMRect(0, 0, 120, 50),
@@ -368,6 +369,7 @@ test('declines replay and retries when a gradient image fails to load', async (t
 	t.onTestFinished(() => element.remove());
 	const paint = () =>
 		getGradientImage({
+			layout: null,
 			element,
 			style: getComputedStyle(element),
 			rect: new DOMRect(0, 0, 120, 50),
@@ -489,3 +491,53 @@ for (const [frame, description] of [
 		).toBe(0);
 	});
 }
+
+test('keeps radial stops in layout space when the grid divides fractional pixels', async () => {
+	const composition = {
+		...radialOrigin,
+		component: () => (
+			<AbsoluteFill
+				style={{
+					display: 'grid',
+					gridTemplateColumns: '1fr 1fr 1fr',
+					gridTemplateRows: '1fr 1fr 1fr',
+					gap: 11,
+					padding: 12,
+					backgroundColor: '#111c34',
+				}}
+			>
+				{['repeat', 'no-repeat', 'repeat-x', 'repeat-y'].map(
+					(backgroundRepeat) => (
+						<div
+							key={backgroundRepeat}
+							style={{
+								backgroundImage:
+									'radial-gradient(circle at 25% 50%, #ff705c 0 16px, #47d4bd 16px 32px, #6682ff 32px)',
+								backgroundRepeat,
+								backgroundClip: 'border-box',
+								backgroundOrigin: 'content-box',
+								padding: 8,
+								border: '6px solid transparent',
+							}}
+						/>
+					),
+				)}
+			</AbsoluteFill>
+		),
+	};
+	const reference = await captureNativeReference(composition, 0, {
+		omitBackground: false,
+	});
+	const actual = await (
+		await renderStillOnWeb({
+			composition,
+			frame: 0,
+			licenseKey: 'free-license',
+			inputProps: {},
+			allowHtmlInCanvas: false,
+		})
+	).blob({format: 'png'});
+	expect((await compareNativePixels(reference, actual)).mismatchedPixels).toBe(
+		0,
+	);
+});

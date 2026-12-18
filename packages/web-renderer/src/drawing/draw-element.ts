@@ -255,6 +255,7 @@ export const drawElement = async ({
 		const gradient =
 			!layers && needsGradientImage(backgroundImage)
 				? await getGradientImage({
+						layout: null,
 						element,
 						style: computedStyle,
 						rect,

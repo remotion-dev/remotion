@@ -201,15 +201,19 @@ export const drawBackground = async ({
 			positioningArea.width !== boundingRect.width ||
 			positioningArea.height !== boundingRect.height)
 	) {
+		// Snap the image edges in layout space before compositing. Firefox
+		// resolves the radial stops against the original fractional CSS box.
+		const tileRect = !hasCssTransform ? snapGradientBox(rect) : rect;
 		const gradient = await getGradientImage({
+			layout: /Firefox\//.test(agent) && tileRect !== rect ? rect : null,
 			element,
 			style: computedStyle,
-			rect,
+			rect: tileRect,
 			backgroundColor,
 			scale,
 		});
 		if (gradient) {
-			drawGradientImage(context, gradient, rect, computedStyle);
+			drawGradientImage(context, gradient, tileRect, computedStyle);
 			if (element instanceof SVGSVGElement)
 				internalState.visibility.paintedSvgBackgrounds.add(element);
 			return;

@@ -24,12 +24,14 @@ const images = new WeakMap<Element, {key: string; image: HTMLImageElement}>();
 // Delegate tile painting to CSS, including negative stops, transparent
 // periods and layered tiles. Only paint the background, never the subtree.
 export const getGradientImage = async ({
+	layout,
 	element,
 	style,
 	rect,
 	backgroundColor,
 	scale,
 }: {
+	layout: DOMRect | null;
 	element: Element;
 	style: CSSStyleDeclaration;
 	rect: DOMRect;
@@ -66,12 +68,12 @@ export const getGradientImage = async ({
 	const top = webkit ? 0 : rect.top;
 	const paint = {
 		position: 'absolute',
-		left: left + 'px',
-		top: top + 'px',
+		left: (layout?.left ?? left) + 'px',
+		top: (layout?.top ?? top) + 'px',
 		// Avoid filtering the seams of repeated tiles inside the SVG image.
 		imageRendering: 'pixelated',
-		width: width + 'px',
-		height: height + 'px',
+		width: (layout?.width ?? width) + 'px',
+		height: (layout?.height ?? height) + 'px',
 		boxSizing: 'border-box',
 		borderStyle: 'solid',
 		borderColor: 'transparent',
@@ -91,7 +93,7 @@ export const getGradientImage = async ({
 		backgroundRepeat: geometry.backgroundRepeat,
 		backgroundBlendMode: geometry.backgroundBlendMode,
 	};
-	const key = JSON.stringify([w, h, paint]);
+	const key = JSON.stringify([w, h, left, top, width, height, paint]);
 	const cached = images.get(element);
 	if (cached?.key === key) return cached.image;
 	const ns = 'http://www.w3.org/2000/svg';
