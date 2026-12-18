@@ -652,6 +652,17 @@ export const processNode = async ({
 
 		if (precompositing.needsMaskImage) {
 			await handleMask({
+				solidFill:
+					!hidden &&
+					!splitAcrossPaint &&
+					!is3DPrecomposition &&
+					!precompositing.needsFilterPrecompositing &&
+					!precompositing.needsSvgClip &&
+					!precompositing.needsBlendMode &&
+					computedStyle.filter === 'none' &&
+					isSingleBackgroundFill(element, computedStyle)
+						? computedStyle.backgroundColor
+						: null,
 				parentCanvas: context.canvas,
 				parentRect,
 				maskImageInfo: precompositing.needsMaskImage,

@@ -668,3 +668,112 @@ test.for(['border-box', 'border-box, no-clip', 'no-translate', 'reverse'])(
 		).toBe(0);
 	},
 );
+
+test.for(['round', 'space'])('hides zero-size %s tiles', async (maskRepeat) => {
+	const fixture = {
+		component: () => (
+			<div style={{display: 'flex', backgroundColor: 'white'}}>
+				{[
+					'0px 0px',
+					'0px 8px',
+					'12px 0px',
+					'0% auto',
+					'calc(50% - 15px) 8px',
+					'16px 8px',
+				].map((maskSize) => (
+					<div
+						key={maskSize}
+						style={{
+							width: 30,
+							height: 30,
+							backgroundColor: 'red',
+							maskImage: 'url("' + rasterMask + '")',
+							maskSize,
+							maskRepeat,
+						}}
+					/>
+				))}
+			</div>
+		),
+		id: 'zero-mask-' + maskRepeat,
+		width: 180,
+		height: 30,
+		durationInFrames: 1,
+		fps: 30,
+	};
+	const reference = await captureNativeReference(fixture, 0, {
+		omitBackground: false,
+	});
+	const actual = await (
+		await renderStillOnWeb({
+			composition: fixture,
+			frame: 0,
+			inputProps: {},
+			licenseKey: 'free-license',
+			allowHtmlInCanvas: false,
+		})
+	).blob({format: 'png'});
+	expect((await compareNativePixels(reference, actual)).mismatchedPixels).toBe(
+		0,
+	);
+});
+
+test.for(['round', 'space'])(
+	'preserves %s mask edges at fractional offsets',
+	async (maskRepeat) => {
+		const offsets = [
+			-1.75, -1.5, -1.25, -0.75, -0.5, -0.25, 0.25, 0.5, 0.75, 1.25, 1.5, 1.75,
+		];
+		const tile = document.createElement('canvas');
+		tile.width = 1;
+		tile.height = 1;
+		tile.getContext('2d')!.fillRect(0, 0, 1, 1);
+		const maskImage = 'url("' + tile.toDataURL() + '")';
+		const fixture = {
+			component: () => (
+				<div
+					style={{
+						backgroundColor: 'white',
+						width: 100,
+						height: offsets.length * 10,
+					}}
+				>
+					{offsets.map((x) => (
+						<div
+							key={x}
+							style={{
+								width: 100,
+								height: 10,
+								backgroundColor: 'red',
+								maskImage,
+								maskRepeat,
+								maskSize: '10px 10px',
+								transform: 'translateX(' + x + 'px)',
+							}}
+						/>
+					))}
+				</div>
+			),
+			id: 'mask-fraction-' + maskRepeat,
+			width: 100,
+			height: offsets.length * 10,
+			durationInFrames: 1,
+			fps: 30,
+		};
+		const reference = await captureNativeReference(fixture, 0, {
+			omitBackground: false,
+		});
+		const actual = await (
+			await renderStillOnWeb({
+				composition: fixture,
+				frame: 0,
+				inputProps: {},
+				licenseKey: 'free-license',
+				allowHtmlInCanvas: false,
+			})
+		).blob({format: 'png'});
+		expect(
+			(await compareNativePixels(reference, actual)).mismatchedPixels,
+		).toBe(0);
+	},
+);

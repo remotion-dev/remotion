@@ -4,7 +4,7 @@ import {withScaffoldVisible} from './with-scaffold-visible';
 // Keep layout/reference padding separate so alpha edges are painted once.
 export const createNativeMaskSvg = ({
 	ownerDocument,
-	paintCapturePadding = true,
+	paintCapturePadding,
 	maskRect,
 	precomposeRect,
 	referenceRect,
@@ -13,7 +13,7 @@ export const createNativeMaskSvg = ({
 	scale,
 }: {
 	ownerDocument: Document;
-	paintCapturePadding?: boolean;
+	paintCapturePadding: boolean | null;
 	maskRect: DOMRect;
 	precomposeRect: DOMRect;
 	referenceRect: DOMRect;
@@ -76,7 +76,7 @@ export const createNativeMaskSvg = ({
 	viewport.appendChild(target);
 	foreignObject.appendChild(viewport);
 	svg.appendChild(foreignObject);
-	if (!paintCapturePadding) return {svg, target, white};
+	if (paintCapturePadding === false) return {svg, target, white};
 
 	// Paint capture padding without overlapping the reference rectangle. Two
 	// white surfaces otherwise blend antialiased clip edges twice in Firefox.

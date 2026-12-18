@@ -132,7 +132,7 @@ Basic `box-shadow` are <a style={{color: 'green'}}>supported</a>.
 `mask-image` with raster `url()` sources (same-origin, `data:` or `blob:`) is <a style={{color: 'green'}}>supported</a> for alpha and luminance masks. Raster luminance masks cannot be combined with luminance gradients.
 
 The `mask-size`, `mask-position` and `mask-repeat` properties are <a style={{color: 'green'}}>partially supported</a>: only `border-box` origin/clip and two-value positions are supported. Browser-supported CSS math expressions in `mask-size` are supported. Fractional raster-mask sampling can differ from native output.
-`mask-repeat: space` is supported on either or both axes only when the raster image uses its intrinsic size (`mask-size: auto`).
+Raster masks support `mask-repeat: round` and `mask-repeat: space` on either or both axes, including when you set `mask-size`. For example, `mask-repeat: round space` resizes tiles to fit horizontally and distributes gaps vertically.
 
 The `mask-composite` values `add`, `subtract`, `intersect` and `exclude` are <a style={{color: 'green'}}>supported</a> for multiple raster `url()`, gradient and `none` layers. Legacy `-webkit-mask-composite` operators are supported in browsers that accept them. Rounded edges can differ from native output.
 

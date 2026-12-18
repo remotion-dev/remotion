@@ -48,6 +48,7 @@ const isTiledGradient = (
 };
 
 export const handleMask = async ({
+	solidFill,
 	parentCanvas,
 	parentRect,
 	maskImageInfo,
@@ -57,6 +58,7 @@ export const handleMask = async ({
 	scale,
 	internalState,
 }: {
+	solidFill: string | null;
 	parentCanvas: OffscreenCanvas;
 	parentRect: DOMRect;
 	maskImageInfo: MaskImageInfo;
@@ -67,7 +69,18 @@ export const handleMask = async ({
 	internalState: InternalState;
 }) => {
 	if (maskImageInfo.type === 'layers') {
+		// Paint fractional solid edges and their mask together. Otherwise the
+		// mask snaps to whole pixels over an already antialiased fill.
+		const fill =
+			solidFill !== null &&
+			isBoxClippedTiledMask(maskImageInfo) &&
+			(!Number.isInteger((maskRect.left - precomposeRect.left) * scale) ||
+				!Number.isInteger((maskRect.top - precomposeRect.top) * scale))
+				? solidFill
+				: null;
+		const operation = fill === null ? 'destination-in' : 'copy';
 		const groupImage = await createCssMask({
+			fill,
 			maskImageInfo,
 			maskRect,
 			precomposeRect,
@@ -79,16 +92,19 @@ export const handleMask = async ({
 		// WebKit rounds fractional tile samples in the coordinate space of the
 		// drawing surface. Rasterize siblings on the same pixel grid. Only
 		// borrow the surface synchronously after the image has loaded.
+		const x = Math.round((precomposeRect.left - parentRect.left) * scale);
+		const y = Math.round((precomposeRect.top - parentRect.top) * scale);
+		// Measure the mask at its rounded draw position. A fractional capture
+		// origin can move its last pixel past the parent surface.
 		if (
 			isWebKit(navigator.userAgent) &&
 			isBoxClippedTiledMask(maskImageInfo) &&
-			maskRect.left >= parentRect.left &&
-			maskRect.top >= parentRect.top &&
-			(maskRect.right - parentRect.left) * scale <= parentCanvas.width &&
-			(maskRect.bottom - parentRect.top) * scale <= parentCanvas.height
+			x + (maskRect.left - precomposeRect.left) * scale >= 0 &&
+			y + (maskRect.top - precomposeRect.top) * scale >= 0 &&
+			x + (maskRect.right - precomposeRect.left) * scale <=
+				parentCanvas.width &&
+			y + (maskRect.bottom - precomposeRect.top) * scale <= parentCanvas.height
 		) {
-			const x = Math.round((precomposeRect.left - parentRect.left) * scale);
-			const y = Math.round((precomposeRect.top - parentRect.top) * scale);
 			const {width: layerWidth, height: layerHeight} = tempContext.canvas;
 			const surface = internalState.getMaskSurface(
 				parentCanvas.width,
@@ -96,8 +112,9 @@ export const handleMask = async ({
 			);
 			if (surface) {
 				try {
+					surface.imageSmoothingQuality = 'high';
 					surface.drawImage(groupImage, x, y);
-					tempContext.globalCompositeOperation = 'destination-in';
+					tempContext.globalCompositeOperation = operation;
 					tempContext.drawImage(
 						surface.canvas,
 						x,
@@ -142,7 +159,7 @@ export const handleMask = async ({
 		try {
 			// Rasterize the native mask group before applying it to the content.
 			mask.drawImage(groupImage, 0, 0);
-			tempContext.globalCompositeOperation = 'destination-in';
+			tempContext.globalCompositeOperation = operation;
 			tempContext.drawImage(mask.canvas, 0, 0);
 		} finally {
 			mask.canvas.width = 0;

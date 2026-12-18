@@ -1,4 +1,5 @@
 import type {InternalState} from '../internal-state';
+import {resolveSize, splitAtTopLevel} from './background-image-rect';
 import {
 	applyMaskComposite,
 	type MaskImageInfo,
@@ -10,6 +11,7 @@ import {appendMaskResources} from './svg-mask-resources';
 import {turnSvgIntoDrawable} from './turn-svg-into-drawable';
 
 export const createCssMask = async ({
+	fill,
 	maskImageInfo,
 	maskRect,
 	precomposeRect,
@@ -18,6 +20,7 @@ export const createCssMask = async ({
 	scale,
 	internalState,
 }: {
+	fill: string | null;
 	maskImageInfo: Extract<MaskImageInfo, {type: 'layers'}>;
 	maskRect: DOMRect;
 	precomposeRect: DOMRect;
@@ -73,6 +76,29 @@ export const createCssMask = async ({
 		borderColor: 'white',
 		maskImage: images.join(', '),
 	});
+	// Chromium skips a zero-sized raster tile inside a foreignObject,
+	// leaving the white target unmasked. A single empty tile hides it all.
+	const [single] = maskImageInfo.layers;
+	if (maskImageInfo.layers.length === 1 && single?.type === 'url') {
+		const [x, y] = splitAtTopLevel(single.maskSize, ' ');
+		if (
+			resolveSize({value: x, containerSize: maskRect.width}) === 0 ||
+			resolveSize({value: y, containerSize: maskRect.height}) === 0
+		)
+			target.style.display = 'none';
+	}
+
+	if (fill !== null) {
+		const left = (maskRect.left - precomposeRect.left) * scale;
+		const top = (maskRect.top - precomposeRect.top) * scale;
+		// Keep the subpixel part in the transform so layout cannot snap it.
+		target.replaceChildren();
+		target.style.backgroundColor = fill;
+		target.style.left = Math.floor(left) / scale + 'px';
+		target.style.top = Math.floor(top) / scale + 'px';
+		target.style.transform = `translate(${(left - Math.floor(left)) / scale}px, ${(top - Math.floor(top)) / scale}px)`;
+	}
+
 	applyMaskComposite(target, maskImageInfo.composite);
 	return turnSvgIntoDrawable(svg, resources, null);
 };
