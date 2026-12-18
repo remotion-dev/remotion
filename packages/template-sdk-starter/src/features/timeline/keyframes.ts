@@ -11,6 +11,7 @@ import {
   type EditorKeyframeChange,
   type EditorKeyframeEasing,
   type EditorKeyframeEasingSegment,
+  type EditorOptimisticValue,
   type EditorSelectionItem,
   type SequenceNodePathInfo,
   type TimelineKeyframeProp,
@@ -22,6 +23,7 @@ import {
 } from "@remotion/codemods";
 import {
   Internals,
+  type CanUpdateSequencePropStatus,
   type CanUpdateSequencePropStatusKeyframed,
   type InteractivitySchema,
   type InteractivitySchemaField,
@@ -229,10 +231,58 @@ const normalizeFontWeight = (value: unknown): number | null => {
   return null;
 };
 
+type KeyframeAddChange = NonNullable<
+  ReturnType<typeof getEditorKeyframeValueChange>
+>;
+
 /**
- * The change of the value of an existing keyframe. Font weights are written
- * as numbers, and a value that cannot be interpolated is refused.
+ * A keyframe as the starter writes it: font weights become numbers, and a
+ * value that cannot be interpolated with the other keyframes is refused.
+ * Also returns the prop with the keyframe, to check the next keyframe.
  */
+export const getWritableKeyframeAdd = ({
+  field,
+  propStatus,
+  change,
+}: {
+  field: InteractivitySchemaField | null;
+  propStatus: CanUpdateSequencePropStatus;
+  change: KeyframeAddChange;
+}): {
+  change: KeyframeAddChange;
+  optimisticValue: Extract<EditorOptimisticValue, { type: "keyframed" }>;
+} | null => {
+  const { operation } = change;
+  const value =
+    field?.type === "font-weight"
+      ? normalizeFontWeight(operation.value)
+      : operation.value;
+  if (value === undefined || value === null) {
+    return null;
+  }
+
+  const written = { ...change, operation: { ...operation, value } };
+  const optimisticValue = getEditorKeyframeChangeOptimisticValue({
+    propStatus,
+    change: written,
+  });
+  if (
+    optimisticValue?.type !== "keyframed" ||
+    (optimisticValue.status.interpolationFunction === "interpolatePaths"
+      ? typeof value !== "string"
+      : Internals.interpolateKeyframedStatus({
+          status: optimisticValue.status,
+          frame: operation.frame,
+          forceSpringAllowTail: null,
+        }) === null)
+  ) {
+    return null;
+  }
+
+  return { change: written, optimisticValue };
+};
+
+/** The change of the value of an existing keyframe, see `getWritableKeyframeAdd()`. */
 export const getKeyframeValueChange = ({
   prop,
   frame,
@@ -241,48 +291,30 @@ export const getKeyframeValueChange = ({
   prop: KeyframedProp;
   frame: number;
   value: unknown;
-}): ReturnType<typeof getEditorKeyframeValueChange> => {
+}): KeyframeAddChange | null => {
   const { propStatus } = prop;
   const sourceFrame = getEditorKeyframeSourceFrame({
     track: prop.track,
     propStatus,
     frame,
   });
-  const written =
-    prop.field.type === "font-weight" ? normalizeFontWeight(value) : value;
-  if (
-    written === undefined ||
-    written === null ||
-    !propStatus.keyframes.some((keyframe) => keyframe.frame === sourceFrame)
-  ) {
-    return null;
-  }
-
-  const change = getEditorKeyframeValueChange({
-    nodePathInfo: prop.nodePathInfo,
-    effectIndex: prop.effectIndex,
-    schema: prop.schema,
-    key: prop.key,
-    propStatus,
-    sourceFrame,
-    value: written,
-  });
-  const preview =
-    change && getEditorKeyframeChangeOptimisticValue({ propStatus, change });
-  if (
-    preview?.type !== "keyframed" ||
-    (propStatus.interpolationFunction === "interpolatePaths"
-      ? typeof written !== "string"
-      : Internals.interpolateKeyframedStatus({
-          status: preview.status,
-          frame: sourceFrame,
-          forceSpringAllowTail: null,
-        }) === null)
-  ) {
-    return null;
-  }
-
-  return change;
+  const change = propStatus.keyframes.some(
+    (keyframe) => keyframe.frame === sourceFrame,
+  )
+    ? getEditorKeyframeValueChange({
+        nodePathInfo: prop.nodePathInfo,
+        effectIndex: prop.effectIndex,
+        schema: prop.schema,
+        key: prop.key,
+        propStatus,
+        sourceFrame,
+        value,
+      })
+    : null;
+  return change
+    ? (getWritableKeyframeAdd({ field: prop.field, propStatus, change })
+        ?.change ?? null)
+    : null;
 };
 
 export const getEasingChanges = ({

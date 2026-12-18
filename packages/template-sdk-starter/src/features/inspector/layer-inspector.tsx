@@ -3,6 +3,7 @@
 import {
   getEditorKeyframeSourceFrame,
   getEditorKeyframeToggle,
+  getEditorKeyframeValueChange,
   getEditorPropEdit,
   getEditorPropReset,
   getEditorPropStatuses,
@@ -343,23 +344,20 @@ const KeyframedPropEditor: React.FC<{
       return;
     }
 
-    const changed = actions.commitKeyframeChanges([
-      {
-        nodePathInfo: layer.nodePathInfo,
-        effectIndex: null,
-        key: fieldKey,
-        schema,
-        operation: {
-          type: "add",
-          frame: getEditorKeyframeSourceFrame({
-            track: layer.track,
-            propStatus: status,
-            frame,
-          }),
-          value: next,
-        },
-      },
-    ]);
+    const change = getEditorKeyframeValueChange({
+      nodePathInfo: layer.nodePathInfo,
+      effectIndex: null,
+      schema,
+      key: fieldKey,
+      propStatus: status,
+      sourceFrame: getEditorKeyframeSourceFrame({
+        track: layer.track,
+        propStatus: status,
+        frame,
+      }),
+      value: next,
+    });
+    const changed = change !== null && actions.commitKeyframeChanges([change]);
     if (!changed) setEditorRevision((revision) => revision + 1);
   };
 
