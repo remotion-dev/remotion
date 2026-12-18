@@ -349,7 +349,9 @@ const shadowCases = [
 	{dx: -24, dy: -20, blur: 4},
 ];
 
-const ShadowGraphs = () => {
+const ShadowGraphs = ({size, cell}: Readonly<{size: number; cell: number}>) => {
+	const inset = (cell - size) / 2;
+	const factor = size / 80;
 	const frame = useCurrentFrame();
 	return (
 		<AbsoluteFill style={{backgroundColor: 'white'}}>
@@ -357,14 +359,14 @@ const ShadowGraphs = () => {
 			{[true, false].map((direct, row) =>
 				shadowCases.map(({dx, dy, blur}, column) => {
 					const id = `shadow-graph-${row}-${column}`;
-					const deviation = frame === 0 ? 0 : blur;
+					const deviation = frame === 0 ? 0 : blur * factor;
 					return (
 						<div
 							key={id}
 							style={{
 								position: 'absolute',
-								left: column * 180 + 50,
-								top: row * 180 + 50,
+								left: column * cell + inset,
+								top: row * cell + inset,
 							}}
 						>
 							<svg width="0" height="0" style={{position: 'absolute'}}>
@@ -376,16 +378,16 @@ const ShadowGraphs = () => {
 											? {x: '-50%', y: '-50%', width: '200%', height: '200%'}
 											: {
 													filterUnits: 'userSpaceOnUse',
-													x: -40,
-													y: -40,
-													width: 160,
-													height: 160,
+													x: -size / 2,
+													y: -size / 2,
+													width: size * 2,
+													height: size * 2,
 												})}
 									>
 										{direct ? (
 											<feDropShadow
-												dx={dx}
-												dy={dy}
+												dx={dx * factor}
+												dy={dy * factor}
 												stdDeviation={deviation}
 												className="shadow-ink"
 											/>
@@ -396,7 +398,12 @@ const ShadowGraphs = () => {
 													stdDeviation={deviation}
 													result="soft"
 												/>
-												<feOffset in="soft" dx={dx} dy={dy} result="shifted" />
+												<feOffset
+													in="soft"
+													dx={dx * factor}
+													dy={dy * factor}
+													result="shifted"
+												/>
 												<feFlood className="shadow-ink" result="ink" />
 												<feComposite
 													in="ink"
@@ -419,8 +426,8 @@ const ShadowGraphs = () => {
 							</svg>
 							<div
 								style={{
-									width: 80,
-									height: 80,
+									width: size,
+									height: size,
 									backgroundColor: '#f43f5e',
 									filter: `url(#${id})`,
 								}}
@@ -431,15 +438,6 @@ const ShadowGraphs = () => {
 			)}
 		</AbsoluteFill>
 	);
-};
-
-export const svgShadowGraphs = {
-	id: 'svg-shadow-graphs',
-	width: 720,
-	height: 360,
-	fps: 30,
-	durationInFrames: 2,
-	component: ShadowGraphs,
 };
 
 export const wideSvgShadow = {
@@ -495,3 +493,16 @@ export const wideSvgShadow = {
 		</AbsoluteFill>
 	),
 };
+const makeShadowGraphs = (size: number, cell: number) =>
+	({
+		id: 'svg-shadow-graphs',
+		width: cell * shadowCases.length,
+		height: cell * 2,
+		fps: 30,
+		durationInFrames: 2,
+		component: () => <ShadowGraphs size={size} cell={cell} />,
+	}) as const;
+
+export const svgShadowGraphs = makeShadowGraphs(80, 180);
+// At 2x each shadow has the same physical size and offset as the Studio example.
+export const compactShadowGraphs = makeShadowGraphs(40, 80);
