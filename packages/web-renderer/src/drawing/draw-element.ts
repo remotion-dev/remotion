@@ -101,7 +101,9 @@ export const drawElement = async ({
 	const radius = parseFloat(computedStyle.borderRadius) * scale;
 	if (
 		!hidden &&
-		(colorFilter || backdropFilter?.startsWith('blur(')) &&
+		(colorFilter ||
+			backdropFilter?.startsWith('blur(') ||
+			(chromiumBackdrop && backdropFilter.includes('blur('))) &&
 		context.filter === 'none' &&
 		computedStyle.opacity === '1' &&
 		computedStyle.clipPath === 'none' &&
@@ -119,6 +121,7 @@ export const drawElement = async ({
 	) {
 		const drawBackdrop = colorFilter ? drawBackdropColor : drawBackdropBlur;
 		blurred = await drawBackdrop({
+			colorState: chromiumBackdrop ? internalState : null,
 			paintCaption:
 				drawContent &&
 				scale === 1 &&
