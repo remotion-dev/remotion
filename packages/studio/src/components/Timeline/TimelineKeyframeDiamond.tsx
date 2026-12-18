@@ -66,8 +66,7 @@ const TimelineKeyframeDiamondUnmemoized: React.FC<{
 	}, [frame, rowHeight, timelineWidth, videoConfig.durationInFrames]);
 
 	const onPointerDown = useTimelineKeyframeDrag({
-		frame,
-		nodePathInfo,
+		item: selectionItem,
 		onSelect,
 		selectable,
 		selected,

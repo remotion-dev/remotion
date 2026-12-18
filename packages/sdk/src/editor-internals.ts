@@ -98,26 +98,6 @@ export {
 	resolveKeyframeSourceFrame,
 } from './keyframe-frames';
 export type {KeyframeSourceFrame} from './keyframe-frames';
-export {
-	getNextKeyframeDisplayFrame,
-	getPreviousKeyframeDisplayFrame,
-	hasKeyframeAtSourceFrame,
-} from './keyframe-navigation';
-export {
-	getEditorKeyframeValueAtSourceFrame,
-	getEditorKeyframeValueToAdd,
-	isEditorKeyframablePropStatus,
-	normalizeFontWeightForKeyframe,
-} from './keyframe-value';
-export {
-	canMoveEditorKeyframes,
-	getBoundedKeyframeDragDelta,
-	getEditorKeyframeMove,
-	getEditorKeyframeMoves,
-	getMovedEditorKeyframeOptimisticValue,
-	getMovedEditorKeyframeStatus,
-} from './keyframe-move';
-export type {EditorKeyframeMoveTarget} from './keyframe-move';
 export {getSchemaField} from './keyframes';
 export {
 	canEditKeyframeEasing,

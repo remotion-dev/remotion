@@ -61,6 +61,7 @@ export const previewFont = async (font: Font) => {
 
   controller.optimisticValues.set({
     nodePathInfo: track.nodePathInfo,
+    effectIndex: null,
     key: 'style.fontFamily',
     value: {
       type: 'static',

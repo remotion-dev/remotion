@@ -219,7 +219,13 @@ export const commitNodeChanges = (
               const optimisticValue = status
                 ? getEditorKeyframeChangeOptimisticValue({
                     propStatus: status,
-                    change: { nodePathInfo, key, schema, operation },
+                    change: {
+                      nodePathInfo,
+                      effectIndex,
+                      key,
+                      schema,
+                      operation,
+                    },
                   })
                 : null;
               if (

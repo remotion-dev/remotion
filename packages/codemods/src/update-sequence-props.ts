@@ -1247,7 +1247,10 @@ export const updateMultipleSequenceProps = ({
 				: [],
 		),
 	);
-	for (const {jsxElement, updates, videoConfigValues} of resolvedChanges) {
+	const innerFirst = [...resolvedChanges].sort(
+		(first, second) => second.nodePath.length - first.nodePath.length,
+	);
+	for (const {jsxElement, updates, videoConfigValues} of innerFirst) {
 		for (const update of updates) {
 			if (update.key === 'playbackRate' && update.retimeKeyframes) {
 				retimeSequenceKeyframes({
