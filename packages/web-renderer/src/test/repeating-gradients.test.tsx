@@ -798,7 +798,7 @@ test.for([
 test('preserves the border box and applies filters once on blended SVG backgrounds', async () => {
 	const composition = {
 		...repeatingGradients,
-		width: 700,
+		width: 1024,
 		height: 100,
 		component: () => (
 			<AbsoluteFill style={{backgroundColor: 'white'}}>
@@ -837,6 +837,29 @@ test('preserves the border box and applies filters once on blended SVG backgroun
 							fill="lime"
 							style={{mixBlendMode: 'multiply'}}
 						/>
+					</svg>
+				))}
+				{/* Keep both outlines within one software Chrome raster tile. */}
+				{['blur(3px)', 'contrast(0.7)'].map((filter, index) => (
+					<svg
+						key={filter}
+						width={80}
+						height={60}
+						style={{
+							position: 'absolute',
+							left: 792 + index * 120,
+							top: 20,
+							filter,
+							boxSizing: 'border-box',
+							outline: '8px double red',
+							borderRadius: 12,
+							backgroundImage:
+								index === 1
+									? 'repeating-linear-gradient(90deg, red 0 8px, blue 8px 16px)'
+									: 'radial-gradient(red,blue)',
+						}}
+					>
+						<rect x={8} y={10} width={26} height={20} fill="lime" />
 					</svg>
 				))}
 			</AbsoluteFill>
@@ -896,5 +919,54 @@ test('keeps the rounded border outside a blended SVG background clip', async (t)
 		expect(sample(62, 52)).toEqual(
 			t.task.file.projectName === 'firefox' ? [0, 255, 0, 255] : [0, 0, 0, 255],
 		);
+	}
+});
+
+test('keeps the border and padding when a blended SVG requires a blob URL', async () => {
+	const render = async () =>
+		(
+			await renderStillOnWeb({
+				composition: {
+					...repeatingGradients,
+					width: 120,
+					height: 80,
+					component: () => (
+						<AbsoluteFill style={{backgroundColor: 'white'}}>
+							<style>
+								{
+									'.blob-box {background:linear-gradient(red,red);border:6px solid lime;padding:4px;box-sizing:border-box}'
+								}
+							</style>
+							<svg className="blob-box" width={120} height={80}>
+								<rect
+									width={20}
+									height={20}
+									fill="black"
+									style={{mixBlendMode: 'multiply'}}
+								/>
+							</svg>
+						</AbsoluteFill>
+					),
+				},
+				frame: 0,
+				inputProps: {},
+				licenseKey: 'free-license',
+				allowHtmlInCanvas: false,
+			})
+		).blob({format: 'png'});
+	const reference = await render();
+	const src = vi
+		.spyOn(HTMLImageElement.prototype, 'src', 'set')
+		.mockImplementationOnce(function (this: HTMLImageElement) {
+			this.dispatchEvent(new Event('error'));
+		});
+	try {
+		const fallback = await render();
+		expect(src.mock.calls[1][0]).toMatch(/^blob:/);
+		expect(
+			(await compareNativePixels(reference, fallback)).mismatchedPixels,
+		).toBe(0);
+	} finally {
+		src.mockRestore();
 	}
 });

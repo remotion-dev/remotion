@@ -236,9 +236,14 @@ export const drawElement = async ({
 		rect,
 	});
 
+	const inlineFilter =
+		!hidden && !shadowBox && inlineGradientFilter(element, computedStyle);
 	const finishFilter = setFilter({
 		ctx: context,
 		filter:
+			// WebKit also uses the filter value to preserve the readback origin.
+			(inlineFilter &&
+				'filter' in OffscreenCanvasRenderingContext2D.prototype) ||
 			paintingGradientGroup.has(element) ||
 			(element instanceof SVGSVGElement && svgStylesBeforeFilter.has(element))
 				? 'none'
@@ -253,8 +258,6 @@ export const drawElement = async ({
 	// Clipping on the canvas here would also cut off the filter's halo.
 	if (element instanceof SVGSVGElement && !hidden && !shadowBox)
 		internalState.visibility.paintedSvgBackgrounds.delete(element);
-	const inlineFilter =
-		!hidden && !shadowBox && inlineGradientFilter(element, computedStyle);
 	// A blending descendant must see the gradient inside the serialized SVG.
 	// Painting it on the canvas too would double its alpha.
 	const inlineBackground =

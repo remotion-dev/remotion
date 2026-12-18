@@ -1,11 +1,12 @@
 import type {VisibilitySnapshot} from '../internal-state';
-import {splitAtTopLevel} from './background-image-rect';
+import {getBackgroundImageRect, splitAtTopLevel} from './background-image-rect';
 import {getBoxShadowOutsets, parseBoxShadow} from './draw-box-shadow';
 import {
 	getEmbeddedFontStyleForSvg,
 	insertFontStyleInSvg,
 } from './embed-registered-fonts-in-svg';
 import {parseFilterOutsets} from './filter-outsets';
+import {getBoxBasedOnBackgroundClip, getContentBox} from './get-padding-box';
 import {fitsGradientSurface} from './gradient-surface';
 import {hasLocalLayers} from './inset-paint';
 import {
@@ -491,6 +492,55 @@ const filterMargin = (filter: string | null, style: CSSStyleDeclaration) => {
 	};
 };
 
+const restoreSvgBox = (
+	root: SVGSVGElement,
+	svg: SVGSVGElement,
+	box: {width: number; height: number},
+) => {
+	const {style} = svg;
+	const rect = new DOMRect(0, 0, box.width, box.height);
+	const content = getContentBox(rect, style, 1);
+	root.style.setProperty('background', style.background, 'important');
+	// A standalone SVG has no CSS padding box for sizing its background.
+	if (
+		splitAtTopLevel(style.backgroundImage, ',').length === 1 &&
+		style.backgroundImage.includes('gradient(')
+	) {
+		const tile = getBackgroundImageRect({
+			positioningArea: getBoxBasedOnBackgroundClip(
+				rect,
+				style,
+				style.backgroundOrigin,
+				1,
+			),
+			backgroundSize: style.backgroundSize,
+			backgroundPosition: style.backgroundPosition,
+			backgroundRepeat: style.backgroundRepeat,
+			intrinsicSize: null,
+		});
+		root.style.setProperty(
+			'background-size',
+			tile.width + 'px ' + tile.height + 'px',
+			'important',
+		);
+		root.style.setProperty(
+			'background-position',
+			tile.x + 'px ' + tile.y + 'px',
+			'important',
+		);
+	}
+
+	style.setProperty('border', 'none', 'important');
+	style.setProperty('padding', '0', 'important');
+	for (const key of ['x', 'y', 'width', 'height'] as const) {
+		const value = Math.max(0, content[key]);
+		svg.setAttribute(key, String(value));
+		style.setProperty(key, value + 'px', 'important');
+	}
+};
+
+export const svgBoxFallbacks = new WeakSet<HTMLImageElement>();
+
 export const svgFilterMargins = new WeakMap<
 	HTMLImageElement,
 	ReturnType<typeof parseFilterOutsets>
@@ -517,16 +567,21 @@ const svgBorderBox = (style: CSSStyleDeclaration) => {
 	return {width, height};
 };
 
-// Without canvas filter support, let CSS filter the SVG and its gradient together.
+// CSS can filter the background, SVG content and outer decorations in a
+// single paint. Separate canvas draws can clip the outline or filter twice.
 export const inlineGradientFilter = (
 	element: Element,
 	style: CSSStyleDeclaration,
 ) => {
 	if (
 		!(element instanceof SVGSVGElement) ||
-		'filter' in OffscreenCanvasRenderingContext2D.prototype ||
 		style.filter === 'none' ||
 		style.filter === 'opacity(1)' ||
+		// Keep simple opacity groups on the existing canvas path.
+		('filter' in OffscreenCanvasRenderingContext2D.prototype &&
+			/^opacity\([^)]+\)$/.test(style.filter) &&
+			style.outlineStyle === 'none' &&
+			style.borderRadius === '0px') ||
 		!style.backgroundImage.includes('gradient(') ||
 		!hasLocalLayers(style.backgroundImage) ||
 		style.backgroundClip.includes('text') ||
@@ -893,8 +948,10 @@ export const turnSvgWithBackgroundIntoDrawable = (
 		? filterMargin(inlineFilter, rootStyle)
 		: null;
 	const box = inlineBackground ? svgBorderBox(rootStyle) : null;
+
 	const canvasFilter =
 		inlineBackground &&
+		!inlineFilter &&
 		rootStyle.filter !== 'none' &&
 		'filter' in OffscreenCanvasRenderingContext2D.prototype;
 	// Outer shadows are painted outside the viewport. Inset shadows must
@@ -1572,11 +1629,19 @@ export const turnSvgWithBackgroundIntoDrawable = (
 						imageRoot.style.setProperty('height', fallbackHeight, 'important');
 					}
 
-					imageRoot.style.setProperty(
-						'background',
-						svgForSerialization.style.background,
-						'important',
-					);
+					// The nested SVG no longer participates in CSS box layout.
+					// Keep its content origin and let the canvas paint the border.
+					svgBoxFallbacks.add(image);
+					if (box) {
+						restoreSvgBox(imageRoot, svgForSerialization, box);
+					} else {
+						imageRoot.style.setProperty(
+							'background',
+							svgForSerialization.style.background,
+							'important',
+						);
+					}
+
 					const fallback = new Blob([serializeSvg(imageRoot)], {
 						type: blob.type,
 					});

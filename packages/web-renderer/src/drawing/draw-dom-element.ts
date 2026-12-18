@@ -1,7 +1,9 @@
 import type {InternalState} from '../internal-state';
 import {splitAtTopLevel} from './background-image-rect';
+import {parseBorderRadius, setBorderRadius} from './border-radius';
 import type {ObjectFitResult} from './calculate-object-fit';
 import {calculateObjectFit, parseObjectFit} from './calculate-object-fit';
+import {drawBorder} from './draw-border';
 import {drawCroppedImage, fitsCropBudget} from './draw-cropped-image';
 import {drawRotatedCanvas} from './draw-rotated-canvas';
 import type {DrawFn} from './drawn-fn';
@@ -13,6 +15,7 @@ import {parseUrlFunction} from './mask-image';
 import {getEmbeddedRasterImage} from './raster-image-loader';
 import {
 	inlineGradientFilter,
+	svgBoxFallbacks,
 	svgFilterMargins,
 	turnSvgWithBackgroundIntoDrawable,
 	needsInlineBackground,
@@ -802,26 +805,58 @@ export const drawDomElement = (
 				(inlineGradientFilter(node, computedStyle) !== null ||
 					(computedStyle.backgroundImage.includes('gradient(') &&
 						needsInlineBackground(node)));
-			drawSvg({
-				drawable,
-				dimensions: margin
-					? new DOMRect(
-							dimensions.left - margin.left * zoom,
-							dimensions.top - margin.top * zoom,
-							dimensions.width + (margin.left + margin.right) * zoom,
-							dimensions.height + (margin.top + margin.bottom) * zoom,
-						)
-					: dimensions,
-				contextToDraw,
-				readback:
-					/AppleWebKit/.test(userAgent) &&
-					!/Chrome\/|Chromium\/|Android/.test(userAgent) &&
-					(Boolean(node.querySelector('text, foreignObject')) ||
-						(!visibility.paintedSvgBackgrounds.has(node) &&
-							computedStyle.backgroundImage.includes('gradient('))) &&
-					!tiledBorder &&
-					!node.querySelector('feImage'),
-			});
+			const fallbackRadius = svgBoxFallbacks.has(drawable)
+				? parseBorderRadius({
+						borderRadius: computedStyle.borderRadius,
+						width: dimensions.width,
+						height: dimensions.height,
+					})
+				: null;
+			const finishFallback =
+				fallbackRadius &&
+				setBorderRadius({
+					ctx: contextToDraw,
+					rect: dimensions,
+					borderRadius: fallbackRadius,
+					forceClipEvenWhenZero: false,
+					computedStyle,
+					backgroundClip: 'border-box',
+				});
+			try {
+				drawSvg({
+					drawable,
+					dimensions: margin
+						? new DOMRect(
+								dimensions.left - margin.left * zoom,
+								dimensions.top - margin.top * zoom,
+								dimensions.width + (margin.left + margin.right) * zoom,
+								dimensions.height + (margin.top + margin.bottom) * zoom,
+							)
+						: dimensions,
+					contextToDraw,
+					readback:
+						/AppleWebKit/.test(userAgent) &&
+						!/Chrome\/|Chromium\/|Android/.test(userAgent) &&
+						(Boolean(node.querySelector('text, foreignObject')) ||
+							(!visibility.paintedSvgBackgrounds.has(node) &&
+								computedStyle.backgroundImage.includes('gradient('))) &&
+						!tiledBorder &&
+						!node.querySelector('feImage'),
+				});
+			} finally {
+				finishFallback?.();
+			}
+
+			if (fallbackRadius) {
+				drawBorder({
+					element: node,
+					ctx: contextToDraw,
+					rect: dimensions,
+					borderRadius: fallbackRadius,
+					computedStyle,
+				});
+			}
+
 			return;
 		}
 
