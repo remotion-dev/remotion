@@ -56,21 +56,32 @@ export const drawSvgFilterImage = async ({
 	host.style.top = top + 'px';
 	host.style.width = resource.width + 'px';
 	host.style.height = resource.height + 'px';
+	// The cloned user-space region is relative to the host, even when the
+	// filter occupies only an inset portion of the source bitmap.
+	host.style.translate = '0px';
 	host.style.filter = resource.filter;
 	const data = await imageBlobDataUrl(await source.convertToBlob(), signal);
 	// WebKit can fire load on the outer SVG before decoding an HTML
 	// background. An SVG image participates in the document's loading.
 	const inner = ownerDocument.createElementNS(ns, 'svg');
 	const image = ownerDocument.createElementNS(ns, 'image');
-	for (const node of [inner, image]) {
-		node.setAttribute('width', String(source.width));
-		node.setAttribute('height', String(source.height));
-	}
-
+	inner.setAttribute('width', String(resource.width));
+	inner.setAttribute('height', String(resource.height));
+	// WebKit starts SourceGraphic at the element origin for an inset
+	// region. An expanded region keeps the space before that origin.
+	inner.setAttribute(
+		'viewBox',
+		[
+			Math.min(left, sourceRect.left),
+			Math.min(top, sourceRect.top),
+			resource.width,
+			resource.height,
+		].join(' '),
+	);
+	image.setAttribute('width', String(source.width));
+	image.setAttribute('height', String(source.height));
 	image.setAttribute('href', data);
-	inner.style.position = 'absolute';
-	inner.style.left = -left + 'px';
-	inner.style.top = -top + 'px';
+	inner.style.display = 'block';
 	inner.append(image);
 	host.append(inner);
 	group.append(host);

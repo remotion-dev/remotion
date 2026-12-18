@@ -468,7 +468,7 @@ test('loads the entire raster before applying an SVG shadow in WebKit', async (t
 	}
 });
 
-test('keeps page-relative SVG filter ink inside an opacity group in WebKit', async (t) => {
+test('positions page-relative and inset SVG filter regions in WebKit', async (t) => {
 	if ('filter' in CanvasRenderingContext2D.prototype) {
 		t.skip();
 		return;
@@ -495,8 +495,33 @@ test('keeps page-relative SVG filter ink inside an opacity group in WebKit', asy
 						>
 							<feOffset dx={-40} dy={-40} />
 						</filter>
+						<filter
+							id="inset-offset"
+							filterUnits="objectBoundingBox"
+							x="20%"
+							y="10%"
+							width="40%"
+							height="60%"
+						>
+							<feOffset dx={0} dy={8} />
+						</filter>
 					</defs>
 				</svg>
+				{/* The two colors distinguish a shifted source from a shifted clip. */}
+				<div
+					style={{
+						position: 'absolute',
+						left: 200,
+						top: 30,
+						width: 100,
+						height: 100,
+						backgroundColor: 'red',
+						filter: 'url(#inset-offset)',
+					}}
+				>
+					<div style={{width: 50, height: 44, backgroundColor: 'lime'}} />
+				</div>
+
 				<div
 					style={{
 						position: 'absolute',
