@@ -135,6 +135,7 @@ export const drawElement = async ({
 									computedStyle,
 									dimensions: rect,
 									contextToDraw: ctx,
+									snapLayoutBox: null,
 									backdrop: {
 										left: rect.x + totalMatrix.e,
 										top: rect.y + totalMatrix.f,
@@ -303,11 +304,13 @@ export const drawElement = async ({
 			computedStyle,
 			contextToDraw: context,
 			backdrop: null,
+			snapLayoutBox: hasCssTransform ? null : snapGradientBox,
 		});
 
 		finishBorderRadius();
 
 		drawBorder({
+			element,
 			ctx: context,
 			rect,
 			borderRadius,
@@ -337,6 +340,7 @@ export const drawElement = async ({
 			computedStyle,
 			contextToDraw: context,
 			backdrop: null,
+			snapLayoutBox: hasCssTransform ? null : snapGradientBox,
 		});
 		finishRadius();
 	}
@@ -365,6 +369,7 @@ export const drawElement = async ({
 			computedStyle,
 			contextToDraw: context,
 			backdrop: null,
+			snapLayoutBox: hasCssTransform ? null : snapGradientBox,
 		});
 	}
 

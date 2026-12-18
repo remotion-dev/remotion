@@ -8,6 +8,7 @@ import type {
 	TimelineFieldOnSave,
 } from '../../helpers/timeline-layout';
 import {InputDragger} from '../NewComposition/InputDragger';
+import {axisRowStyle, rotationAxisStyle} from './timeline-axis-layout';
 import {
 	draggerStyle,
 	getTimelineDisplayDecimalPlaces,
@@ -21,17 +22,6 @@ import {
 } from './timeline-rotation-utils';
 import {Transform3DModeContext} from './Transform3DModeContext';
 import {useTimelineFieldEdit} from './use-timeline-field-edit';
-
-const containerStyle: React.CSSProperties = {
-	alignItems: 'center',
-	display: 'flex',
-	gap: 4,
-};
-
-const compactDraggerStyle: React.CSSProperties = {
-	paddingLeft: 2,
-	paddingRight: 2,
-};
 
 const ROTATION_LABELS = ['X', 'Y', 'Z'] as const;
 
@@ -281,14 +271,14 @@ export const TimelineRotationField: React.FC<{
 
 	if (show3D) {
 		return (
-			<span style={containerStyle}>
+			<span style={axisRowStyle}>
 				{ROTATION_LABELS.map((rotationLabel, rotationIndex) => (
 					<InputDragger
 						key={rotationLabel}
 						onValueChangeCancel={onValueChangeCancel}
 						type="number"
 						value={(dragRotation ?? cssRotation)[rotationIndex]}
-						buttonStyle={compactDraggerStyle}
+						buttonStyle={rotationAxisStyle}
 						status="ok"
 						small
 						onValueChange={(newValue) =>
