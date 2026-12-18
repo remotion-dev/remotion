@@ -3041,3 +3041,102 @@ test.for([64, 65])(
 		expect(root.firstChild).toBe(video);
 	},
 );
+
+test('checks the selected proxy size for an oversized contain box', (t) => {
+	const root = document.createElement('div');
+	root.style.cssText =
+		'position:relative;overflow:hidden;width:1920px;height:1080px';
+	const video = document.createElement('canvas');
+	video.className = Internals.OBJECTFIT_CONTAIN_CLASS_NAME;
+	video.width = 640;
+	video.height = 267;
+	video.style.cssText =
+		'position:absolute;object-fit:contain;width:4800px;height:4000px';
+	Internals.videoCanvasFrameSizes.set(video, {width: 1920, height: 800});
+	root.append(video);
+	document.body.append(root);
+	t.onTestFinished(() => root.remove());
+	{
+		using _capture = prepareFittedCanvases(root, 1.5, 'video');
+		const fitted = root.querySelector('canvas')!;
+		expect([fitted.width, fitted.height]).toEqual([1920, 800]);
+		expect(getComputedStyle(fitted).objectFit).toBe('contain');
+	}
+
+	expect(root.firstChild).toBe(video);
+});
+
+test('retains native overlays on a cropped capped video', async (t) => {
+	if (!supportsNativeHtmlInCanvas()) {
+		t.skip();
+		return;
+	}
+
+	const result = await renderStillOnWeb({
+		composition: {
+			width: 1920,
+			height: 1080,
+			id: 'cropped-cap',
+			fps: 30,
+			durationInFrames: 1,
+			component: () => (
+				<div style={{background: 'white', height: 1080, overflow: 'hidden'}}>
+					<canvas
+						ref={(canvas) => {
+							if (!canvas) return;
+							Internals.videoCanvasFrameSizes.set(canvas, {
+								width: 1920,
+								height: 800,
+							});
+							const ctx = canvas.getContext('2d')!;
+							ctx.fillStyle = 'red';
+							ctx.fillRect(0, 0, 640, 267);
+						}}
+						className={Internals.OBJECTFIT_CONTAIN_CLASS_NAME}
+						width={640}
+						height={267}
+						style={{
+							position: 'absolute',
+							top: 0,
+							left: 0,
+							width: 4800,
+							height: 4000,
+							objectFit: 'contain',
+						}}
+					/>
+					<style>
+						{
+							'.cap-overlay::before{content:"";display:block;width:80px;height:40px;background:blue}'
+						}
+					</style>
+					<div
+						className="cap-overlay"
+						style={{position: 'absolute', left: 20, top: 20}}
+					/>
+				</div>
+			),
+		},
+		allowHtmlInCanvas: true,
+		scale: 1.5,
+		frame: 0,
+		licenseKey: 'free-license',
+		inputProps: {},
+	});
+	const reference = document.createElement('canvas');
+	reference.width = 2880;
+	reference.height = 1620;
+	const referenceContext = reference.getContext('2d')!;
+	referenceContext.fillStyle = 'white';
+	referenceContext.fillRect(0, 0, 2880, 1620);
+	referenceContext.fillStyle = 'red';
+	referenceContext.fillRect(0, 1500, 2880, 120);
+	referenceContext.fillStyle = 'blue';
+	referenceContext.fillRect(30, 30, 120, 60);
+	const expected = await new Promise<Blob>((resolve) =>
+		reference.toBlob((blob) => resolve(blob!)),
+	);
+	expect(
+		(await compareNativePixels(expected, await result.blob({format: 'png'})))
+			.mismatchedPixels,
+	).toBe(0);
+});

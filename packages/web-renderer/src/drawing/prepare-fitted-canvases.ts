@@ -458,13 +458,34 @@ export const prepareFittedCanvases = (
 				continue;
 			}
 
+			// At fractional output scales, prepainting the letterbox into the
+			// proxy rounds partially covered edge pixels twice. When the decoded
+			// frame would be enlarged and its fitted size is exact, keep the
+			// original CSS placement and let the browser paint those edges once.
+			// A large CSS box can enlarge the decoded frame even below 1×.
+			// Match the uncapped canvas dimensions only when they fit inside
+			// the scaled CSS box. Software Chrome also uses the bitmap
+			// dimensions when deciding how to sample the edges.
+			const nativeContain =
+				frameSize !== null &&
+				objectFit === 'contain' &&
+				fit.pixelAligned &&
+				!Number.isInteger(outputScale) &&
+				frameSize.width <= fit.bitmap.width * outputScale &&
+				frameSize.height <= fit.bitmap.height * outputScale &&
+				frameSize.width <= pixelWidth &&
+				frameSize.height <= pixelHeight
+					? frameSize
+					: null;
+			const proxyWidth = nativeContain?.width ?? pixelWidth;
+			const proxyHeight = nativeContain?.height ?? pixelHeight;
 			// A context can exist even if Chromium silently fails to allocate its pixels.
 			// Use the DOM composer's scratch limits before creating a proxy.
 			if (
-				!(pixelWidth > 0 && pixelHeight > 0) ||
-				pixelWidth > 16384 ||
-				pixelHeight > 16384 ||
-				pixelWidth * pixelHeight > 16 * 1024 ** 2
+				!(proxyWidth > 0 && proxyHeight > 0) ||
+				proxyWidth > 16384 ||
+				proxyHeight > 16384 ||
+				proxyWidth * proxyHeight > 16 * 1024 ** 2
 			) {
 				throw new Error('Fitted canvas exceeds the capture size limit');
 			}
@@ -507,29 +528,10 @@ export const prepareFittedCanvases = (
 				continue;
 			}
 
-			// At fractional output scales, prepainting the letterbox into the
-			// proxy rounds partially covered edge pixels twice. When the decoded
-			// frame would be enlarged and its fitted size is exact, keep the
-			// original CSS placement and let the browser paint those edges once.
-			// A large CSS box can enlarge the decoded frame even below 1×.
-			// Match the uncapped canvas dimensions only when they fit inside
-			// the checked allocation. Software Chrome also uses the bitmap
-			// dimensions when deciding how to sample the edges.
-			const nativeContain =
-				frameSize !== null &&
-				objectFit === 'contain' &&
-				fit.pixelAligned &&
-				!Number.isInteger(outputScale) &&
-				frameSize.width <= fit.bitmap.width * outputScale &&
-				frameSize.height <= fit.bitmap.height * outputScale &&
-				frameSize.width <= pixelWidth &&
-				frameSize.height <= pixelHeight
-					? frameSize
-					: null;
 			const proxy = source.cloneNode(false) as HTMLCanvasElement;
 			originals.set(proxy, source);
-			proxy.width = nativeContain?.width ?? pixelWidth;
-			proxy.height = nativeContain?.height ?? pixelHeight;
+			proxy.width = proxyWidth;
+			proxy.height = proxyHeight;
 			proxy.style.setProperty('width', style.width, 'important');
 			proxy.style.setProperty('height', style.height, 'important');
 			// The used size already includes any flex growth or shrinkage.
