@@ -6,6 +6,7 @@ import {expect, test, vi} from 'vitest';
 import {supportsNativeHtmlInCanvas} from '../html-in-canvas';
 import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
+import {compareNativePixels} from './native-reference';
 import {testImage} from './utils';
 
 test('can extract a video frame', async (t) => {
@@ -209,3 +210,71 @@ for (const nested of [false, true]) {
 		);
 	});
 }
+
+test.for([64, 65])(
+	'frame cap of %ipx retains animated video and generated overlays',
+	async (maxWidth, t) => {
+		if (!supportsNativeHtmlInCanvas()) {
+			t.skip();
+			return;
+		}
+
+		const native = vi.spyOn(
+			CanvasRenderingContext2D.prototype as CanvasRenderingContext2D & {
+				drawElementImage: () => void;
+			},
+			'drawElementImage',
+		);
+		t.onTestFinished(() => {
+			native.mockRestore();
+		});
+		const render = async (capped: boolean) => {
+			const result = await renderStillOnWeb({
+				composition: {
+					id: 'animated-cap',
+					fps: 30,
+					durationInFrames: 2,
+					width: 128,
+					height: 72,
+					component: () => (
+						<AbsoluteFill style={{backgroundColor: 'white'}}>
+							<style>{`
+								@keyframes video-fade {from{opacity:0}to{opacity:1}}
+								.video-overlay::after {content:"";position:absolute;inset:0 auto auto 0;width:40px;height:16px;background:lime}
+							`}</style>
+							<Video
+								muted
+								src={staticFile('2997fps.webm')}
+								maxCanvasSinkFrameSize={capped ? {width: maxWidth} : null}
+								style={{
+									width: 128,
+									height: 72,
+									animation: 'video-fade 1s linear -0.5s paused',
+								}}
+							/>
+							<div className="video-overlay" />
+						</AbsoluteFill>
+					),
+				},
+				frame: 1,
+				licenseKey: 'free-license',
+				allowHtmlInCanvas: true,
+			});
+			const canvas = await result.canvas();
+			const overlay = canvas.getContext('2d')!.getImageData(0, 0, 40, 16);
+			expect(
+				new Uint32Array(overlay.data.buffer).every(
+					(pixel) => pixel === 0xff00ff00,
+				),
+			).toBe(true);
+			return result.blob({format: 'png'});
+		};
+
+		const reference = await render(false);
+		const actual = await render(true);
+		expect(native).toHaveBeenCalledTimes(2);
+		expect(
+			(await compareNativePixels(reference, actual)).mismatchedPixels,
+		).toBe(0);
+	},
+);

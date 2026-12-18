@@ -400,7 +400,14 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 						// Could be in headless mode
 						if (context) {
 							const {width, height} = imageBitmap;
-							const scale = Math.min(1, maxWidth / width, maxHeight / height);
+							const limit = Math.min(1, maxWidth / width, maxHeight / height);
+							// Native capture fits a capped frame with a temporary canvas.
+							// Replacing an animated canvas loses its animation, including
+							// paused effects, and forces the whole scene into DOM capture.
+							const scale =
+								limit < 1 && context.canvas.getAnimations().length > 0
+									? 1
+									: limit;
 							context.canvas.width = Math.max(1, Math.round(width * scale));
 							context.canvas.height = Math.max(1, Math.round(height * scale));
 							if (
