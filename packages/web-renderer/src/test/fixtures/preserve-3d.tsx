@@ -580,8 +580,9 @@ const rotatedScenes: Record<string, React.ReactNode> = {
 export const grid = (
 	scenes: Record<string, React.ReactNode>,
 	columns: number,
-	stride = cell,
+	stride: number | null,
 ) => {
+	const spacing = stride ?? cell;
 	const entries = Object.entries(scenes);
 	return {
 		component: () => (
@@ -591,8 +592,8 @@ export const grid = (
 						key={name}
 						style={{
 							position: 'absolute',
-							left: (index % columns) * stride,
-							top: Math.floor(index / columns) * stride,
+							left: (index % columns) * spacing,
+							top: Math.floor(index / columns) * spacing,
 							width: cell,
 							height: cell,
 						}}
@@ -602,15 +603,15 @@ export const grid = (
 				))}
 			</AbsoluteFill>
 		),
-		width: columns * stride,
-		height: Math.ceil(entries.length / columns) * stride,
+		width: columns * spacing,
+		height: Math.ceil(entries.length / columns) * spacing,
 		fps: 30,
 		durationInFrames: 1,
 	};
 };
 
 export const preserve3dAxisAligned = {
-	...grid(axisAlignedScenes, 5),
+	...grid(axisAlignedScenes, 5, null),
 	id: 'preserve-3d-axis-aligned',
 } as const;
 
@@ -638,6 +639,7 @@ export const fadingCrossings = {
 			),
 		),
 		4,
+		null,
 	),
 	id: 'fading-crossings',
 } as const;
@@ -646,7 +648,11 @@ export const fadingCrossings = {
 // perspective containing blocks or changing their local pixel coordinates.
 const crossingStride = 136;
 
-const crossingGrid = (id: string, fadeFlat: boolean, perspective?: number) =>
+const crossingGrid = (
+	id: string,
+	fadeFlat: boolean,
+	perspective: number | null,
+) =>
 	({
 		...grid(
 			Object.fromEntries(
@@ -655,7 +661,10 @@ const crossingGrid = (id: string, fadeFlat: boolean, perspective?: number) =>
 						const name = axis + '-' + opacity;
 						return [
 							name,
-							<div key={name} style={{...preserve3d, perspective}}>
+							<div
+								key={name}
+								style={{...preserve3d, perspective: perspective ?? undefined}}
+							>
 								<div
 									style={box('red', {
 										transform: 'rotate' + axis + '(30deg)',
@@ -722,6 +731,7 @@ export const flatFaceCrossings = crossingGrid('flat-face-crossings', true, 200);
 export const flatOrthographicCrossings = crossingGrid(
 	'flat-orthographic-crossings',
 	true,
+	null,
 );
 
 export const fractionalCrossings = {
@@ -777,12 +787,13 @@ export const orthographicFaces = {
 			]),
 		),
 		4,
+		null,
 	),
 	id: 'orthographic-faces',
 } as const;
 
 export const preserve3dRotated = {
-	...grid(rotatedScenes, 5),
+	...grid(rotatedScenes, 5, null),
 	id: 'preserve-3d-rotated',
 } as const;
 
@@ -838,6 +849,7 @@ export const viewportZooms = [
 				),
 			},
 			3,
+			null,
 		),
 		id: 'preserve-3d-fractional-zoom',
 	},

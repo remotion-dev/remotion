@@ -280,28 +280,25 @@ export const drawPerspectiveFill = async ({
 			return true;
 		}
 
-		// The two-strip fallback relies on a varying perspective divisor.
-		if (
-			painted ||
-			// Applying an ancestor filter separately to two strips creates a seam.
-			(opacity < 1 && context.filter !== 'none') ||
-			!parallel ||
-			oversized ||
-			(matrix.m14 === 0 && matrix.m24 === 0)
-		)
-			return painted;
+		// A texture of the original box would move the depth crossing back
+		// off the snapped plane. Use one path when we cannot split the fill
+		// into parallel strips, or when a filter would expose the seam.
+		if (painted || oversized) return painted;
+		if (!parallel && opacity === 1) return false;
+		if (matrix.m14 === 0 && matrix.m24 === 0) return false;
 	}
 
 	const [a, b, c, d] = corners;
-	// Software Chromium rasterizes a projected quad as a single path.
-	if (software) {
+	if (software || (opacity < 1 && (!parallel || context.filter !== 'none'))) {
 		const path = new Path2D();
 		for (const point of [a, b, d, c]) path.lineTo(point.x, point.y);
 		path.closePath();
 		context.save();
 		try {
 			context.resetTransform();
-			if (in3DGroup) return drawSoftwareGroup(context, path, corners, color);
+			if (software && in3DGroup)
+				return drawSoftwareGroup(context, path, corners, color);
+			if (!software) context.globalAlpha *= Math.floor(opacity * 255) / 255;
 			context.fillStyle = color;
 			context.fill(path);
 		} finally {

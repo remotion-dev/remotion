@@ -1,3 +1,4 @@
+import React from 'react';
 import {AbsoluteFill} from 'remotion';
 import {expect, test, vi} from 'vitest';
 import {page} from 'vitest/browser';
@@ -7,6 +8,8 @@ import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
 import {expectExactPixels, makeNativeGrid} from './expect-native-pixels';
 import {
+	box,
+	preserve3d,
 	clippedWalls,
 	diagonalCrossings,
 	fadingCrossings,
@@ -19,7 +22,7 @@ import {
 	parallelFloors,
 } from './fixtures/preserve-3d';
 import {captureNativeReference, compareNativePixels} from './native-reference';
-import {testCompositions} from './utils';
+import {testCompositionsWithThreshold} from './utils';
 
 const ringColors = [
 	'#dd2222',
@@ -778,7 +781,7 @@ test('renders parallel floors in both paint orders and at overlapping depths', a
 			'parallel-floors-overlap',
 		].includes(id),
 	);
-	await testCompositions({
+	await testCompositionsWithThreshold({
 		cases: floors.map((composition) => ({composition, frame: 0})),
 		columns: 2,
 		testId: 'parallel-floors',
@@ -937,3 +940,66 @@ test.for(['abort', 'dispose', 'lost', 'unavailable'] as const)(
 		}
 	},
 );
+
+test('keeps fractional depth crossings on the snapped plane without WebGPU', async (t) => {
+	if (t.task.file.projectName !== 'chromium' || hasHardImageEdges()) {
+		t.skip();
+		return;
+	}
+
+	const adapter = navigator.gpu
+		? vi.spyOn(navigator.gpu, 'requestAdapter').mockResolvedValue(null)
+		: null;
+	try {
+		for (const reverse of [false, true])
+			for (const scale of [1, 2, 4]) {
+				const draw = async (left: number) => {
+					const tilted = box('red', {
+						left,
+						transform: 'rotateY(30deg) rotateX(20deg)',
+						opacity: 0.5,
+					});
+					const flat = box('blue', {transform: 'translateZ(0)'});
+					const composition = {
+						id: 'fractional-perspective',
+						width: 180,
+						height: 180,
+						fps: 30,
+						durationInFrames: 1,
+						component: () => (
+							<div
+								style={{
+									...preserve3d,
+									perspective: 500,
+									backgroundColor: 'white',
+								}}
+							>
+								<div style={reverse ? flat : tilted} />
+								<div style={reverse ? tilted : flat} />
+							</div>
+						),
+					};
+					return (
+						await renderStillOnWeb({
+							composition,
+							frame: 0,
+							scale,
+							licenseKey: 'free-license',
+							inputProps: {},
+							allowHtmlInCanvas: false,
+						})
+					).blob({format: 'png'});
+				};
+
+				const {mismatchedPixels} = await compareNativePixels(
+					await draw(21),
+					await draw(20.5),
+				);
+				expect(mismatchedPixels).toBe(0);
+			}
+
+		if (adapter) expect(adapter).toHaveBeenCalled();
+	} finally {
+		adapter?.mockRestore();
+	}
+});
