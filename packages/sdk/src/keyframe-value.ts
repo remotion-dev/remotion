@@ -1,5 +1,12 @@
-import {isSchemaFieldKeyframable} from '@remotion/studio-shared';
-import type {CanUpdateSequencePropStatus, InteractivitySchema} from 'remotion';
+import {
+	isSchemaFieldHoldOnly,
+	isSchemaFieldKeyframable,
+} from '@remotion/studio-shared';
+import type {
+	CanUpdateSequencePropStatus,
+	CanUpdateSequencePropStatusKeyframed,
+	InteractivitySchema,
+} from 'remotion';
 import {Internals} from 'remotion';
 import {getKeyframeLocalFrame} from './keyframe-frames';
 import type {EditorOptimisticValue} from './optimistic-value';
@@ -114,4 +121,59 @@ export const getEditorKeyframeValueToAdd = ({
 	return Internals.getFlatSchemaWithAllKeys(schema)[key]?.type === 'font-weight'
 		? normalizeFontWeightForKeyframe(value)
 		: value;
+};
+
+/**
+ * Previews a value at a keyframe of a keyframed prop: replaces the keyframe at
+ * the frame or inserts one. A new segment of a hold-only field holds.
+ */
+export const getKeyframeValueDragOverride = ({
+	propStatus,
+	schema,
+	key,
+	frame,
+	value,
+}: {
+	readonly propStatus: CanUpdateSequencePropStatusKeyframed;
+	readonly schema: InteractivitySchema;
+	readonly key: string;
+	readonly frame: number;
+	readonly value: unknown;
+}): EditorOptimisticValue =>
+	Internals.makeKeyframedDragOverride({
+		status: propStatus,
+		frame,
+		value,
+		defaultEasing: isSchemaFieldHoldOnly({schema, key})
+			? {type: 'step1'}
+			: undefined,
+	});
+
+const valuesEqual = (left: unknown, right: unknown): boolean => {
+	return JSON.stringify(left) === JSON.stringify(right);
+};
+
+/**
+ * Whether a value typed at a frame of a keyframed prop changes nothing: it
+ * equals the value shown there or the value of the keyframe at the frame.
+ */
+export const isKeyframeValueUnchanged = ({
+	propStatus,
+	sourceFrame,
+	value,
+	computedValue,
+}: {
+	readonly propStatus: CanUpdateSequencePropStatusKeyframed;
+	readonly sourceFrame: number;
+	readonly value: unknown;
+	readonly computedValue: unknown;
+}): boolean => {
+	const existingKeyframe = propStatus.keyframes.find(
+		(keyframe) => keyframe.frame === sourceFrame,
+	);
+	return (
+		valuesEqual(value, computedValue) ||
+		(existingKeyframe !== undefined &&
+			valuesEqual(value, existingKeyframe.value))
+	);
 };

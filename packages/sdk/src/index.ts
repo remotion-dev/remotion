@@ -170,4 +170,9 @@ export type {
 	CanvasOutlineSnapPoint,
 	TimelineSequenceTimingLimits,
 	TimelineTrimLimitReason,
+	SelectedEasingUpdate,
+	CubicBezierTuple,
+	EditorMode,
+	SpringEasing,
+	SpringNumberKey,
 } from './editor-internals';

@@ -1,4 +1,4 @@
-import {editorKeyframeEasingPresets} from '@remotion/sdk';
+import {EditorInternals, editorKeyframeEasingPresets} from '@remotion/sdk';
 import {
 	isKeyframeEasing,
 	LINEAR_KEYFRAME_EASING,
@@ -13,7 +13,9 @@ import type {
 	TimelineFieldOnDragValueChange,
 	TimelineFieldOnSave,
 } from '../../helpers/timeline-layout';
-import {areEasingsEqual, EasingCurveEditor} from './EasingEditorModal';
+import {EasingCurveEditor} from './EasingEditorModal';
+
+const {areEasingsEqual} = EditorInternals;
 
 export const getTransitionEasingLabel = (value: unknown): string => {
 	const easing = isKeyframeEasing(value) ? value : LINEAR_KEYFRAME_EASING;

@@ -1,7 +1,8 @@
 import {
+	EditorInternals,
 	findEditorLayers,
 	getEditorKeyframeSourceFrame,
-	getEditorKeyframeToggle,
+	type getEditorKeyframeToggle,
 } from '@remotion/sdk';
 import React, {useCallback, useContext, useMemo} from 'react';
 import type {
@@ -46,6 +47,8 @@ import {
 	useTimelineSelection,
 	type TimelineSelection,
 } from './TimelineSelection';
+
+const {getKeyframeToggleWithDefault} = EditorInternals;
 
 const NAV_BUTTON_SIZE = 14;
 const INSPECTOR_NAV_BUTTON_WIDTH = NAV_BUTTON_SIZE / 2;
@@ -113,19 +116,9 @@ type KeyframeControlTarget = Omit<
 const getToggle = ({
 	fileName: _fileName,
 	nodePath: _nodePath,
-	defaultValue,
-	propStatus,
 	...target
 }: KeyframeControlTarget & {readonly durationInFrames: number}) =>
-	getEditorKeyframeToggle({
-		...target,
-		// The default can depend on the value of an enum. Without one, there is no
-		// value to add, and `undefined` would be replaced by that of another variant.
-		propStatus:
-			propStatus.status === 'static' && propStatus.codeValue === undefined
-				? {...propStatus, codeValue: defaultValue ?? null}
-				: propStatus,
-	});
+	getKeyframeToggleWithDefault(target);
 
 const isKeyframeControlSelection = (
 	selection: TimelineSelection,

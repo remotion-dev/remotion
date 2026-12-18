@@ -1,8 +1,9 @@
-import {getEditorPropEdit, getEditorPropReset} from '@remotion/sdk';
 import {
-	isSchemaFieldHoldOnly,
-	isSchemaFieldKeyframable,
-} from '@remotion/studio-shared';
+	EditorInternals,
+	getEditorPropEdit,
+	getEditorPropReset,
+} from '@remotion/sdk';
+import {isSchemaFieldKeyframable} from '@remotion/studio-shared';
 import React, {useCallback, useContext, useMemo} from 'react';
 import {unstable_batchedUpdates} from 'react-dom';
 import type {
@@ -70,6 +71,8 @@ import {useClampSequenceTimingValue} from './use-clamp-sequence-timing-value';
 import {usePlaybackRatePreview} from './use-playback-rate-preview';
 import {useSequencePropPreview} from './use-sequence-prop-preview';
 import {useTimelinePropertySource} from './use-timeline-property-source';
+
+const {getKeyframeValueDragOverride} = EditorInternals;
 
 const fieldRowBase: React.CSSProperties = {};
 
@@ -477,13 +480,12 @@ const TimelineSequenceKeyframedValueUnmemoized: React.FC<
 			preview.setDragOverrides(
 				nodePath,
 				field.key,
-				Internals.makeKeyframedDragOverride({
-					status: propStatus,
+				getKeyframeValueDragOverride({
+					propStatus,
+					schema,
+					key: field.key,
 					frame,
 					value,
-					defaultEasing: isSchemaFieldHoldOnly({schema, key: field.key})
-						? {type: 'step1'}
-						: undefined,
 				}),
 			);
 			return saveSequencePropsWithResult({
@@ -536,16 +538,12 @@ const TimelineSequenceKeyframedValueUnmemoized: React.FC<
 			getPreview().setDragOverrides(
 				nodePath,
 				field.key,
-				Internals.makeKeyframedDragOverride({
-					status: propStatus,
+				getKeyframeValueDragOverride({
+					propStatus,
+					schema,
+					key: field.key,
 					frame: sourceFrame,
 					value,
-					defaultEasing: isSchemaFieldHoldOnly({
-						schema,
-						key: field.key,
-					})
-						? {type: 'step1'}
-						: undefined,
 				}),
 			);
 		},

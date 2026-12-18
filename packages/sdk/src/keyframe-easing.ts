@@ -9,6 +9,7 @@ import type {
 	CanUpdateSequencePropStatusKeyframed,
 	InteractivitySchema,
 	InteractivitySchemaField,
+	SequencePropsSubscriptionKey,
 } from 'remotion';
 import type {SequenceNodePathInfo} from './get-timeline-sequence-sort-key';
 import type {
@@ -146,6 +147,108 @@ export const getEditorKeyframeEasingSegments = ({
 			easing: getKeyframeSegmentEasing(propStatus, segment.segmentIndex),
 		}),
 	);
+};
+
+export type SelectedEasingUpdate =
+	| {
+			readonly type: 'sequence';
+			readonly fileName: string;
+			readonly nodePath: SequencePropsSubscriptionKey;
+			readonly nodePathInfo: SequenceNodePathInfo;
+			readonly fieldKey: string;
+			readonly schema: InteractivitySchema;
+			readonly segmentIndex: number;
+			readonly currentEasing: EditorKeyframeEasing;
+			readonly propStatus: CanUpdateSequencePropStatusKeyframed;
+	  }
+	| {
+			readonly type: 'effect';
+			readonly fileName: string;
+			readonly nodePath: SequencePropsSubscriptionKey;
+			readonly nodePathInfo: SequenceNodePathInfo;
+			readonly effectIndex: number;
+			readonly fieldKey: string;
+			readonly schema: InteractivitySchema;
+			readonly segmentIndex: number;
+			readonly currentEasing: EditorKeyframeEasing;
+			readonly propStatus: CanUpdateSequencePropStatusKeyframed;
+	  };
+
+/**
+ * The easing update of a selected segment, from the status and schema of
+ * its prop. `null` when the easing of the prop cannot be edited.
+ */
+export const getKeyframeEasingUpdate = ({
+	field,
+	nodePathInfo,
+	segmentIndex,
+	schema,
+	propStatus,
+}: {
+	readonly field:
+		| {
+				readonly type: 'sequence';
+				readonly fieldKey: string;
+		  }
+		| {
+				readonly type: 'effect';
+				readonly effectIndex: number;
+				readonly fieldKey: string;
+		  };
+	readonly nodePathInfo: SequenceNodePathInfo;
+	readonly segmentIndex: number;
+	readonly schema: InteractivitySchema;
+	readonly propStatus: CanUpdateSequencePropStatus | null | undefined;
+}): SelectedEasingUpdate | null => {
+	const nodePath = nodePathInfo.sequenceSubscriptionKey;
+	const fileName = nodePath.absolutePath;
+
+	if (field.type === 'sequence') {
+		if (
+			propStatus?.status !== 'keyframed' ||
+			!canEditKeyframeEasing({
+				field: getSchemaField(schema, field.fieldKey),
+				propStatus,
+			})
+		) {
+			return null;
+		}
+
+		return {
+			type: 'sequence' as const,
+			fileName,
+			nodePath,
+			nodePathInfo,
+			fieldKey: field.fieldKey,
+			schema,
+			segmentIndex,
+			currentEasing: getKeyframeSegmentEasing(propStatus, segmentIndex),
+			propStatus,
+		};
+	}
+
+	if (
+		propStatus?.status !== 'keyframed' ||
+		!canEditKeyframeEasing({
+			field: getSchemaField(schema, field.fieldKey),
+			propStatus,
+		})
+	) {
+		return null;
+	}
+
+	return {
+		type: 'effect' as const,
+		fileName,
+		nodePath,
+		nodePathInfo,
+		effectIndex: field.effectIndex,
+		fieldKey: field.fieldKey,
+		schema,
+		segmentIndex,
+		currentEasing: getKeyframeSegmentEasing(propStatus, segmentIndex),
+		propStatus,
+	};
 };
 
 /**

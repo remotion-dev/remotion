@@ -377,3 +377,24 @@ export const getEditorKeyframeToggle = ({
 		change,
 	};
 };
+
+/**
+ * The keyframe button of a prop. A static prop that is not set in the source
+ * has the default of its field, which can depend on the value of an enum.
+ */
+export const getKeyframeToggleWithDefault = ({
+	defaultValue,
+	propStatus,
+	...target
+}: Parameters<typeof getEditorKeyframeToggle>[0] & {
+	readonly defaultValue: unknown;
+}) =>
+	getEditorKeyframeToggle({
+		...target,
+		// The default can depend on the value of an enum. Without one, there is no
+		// value to add, and `undefined` would be replaced by that of another variant.
+		propStatus:
+			propStatus.status === 'static' && propStatus.codeValue === undefined
+				? {...propStatus, codeValue: defaultValue ?? null}
+				: propStatus,
+	});
