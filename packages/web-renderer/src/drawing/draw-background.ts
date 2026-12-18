@@ -25,6 +25,7 @@ export const drawBackground = async ({
 	layer,
 	blurred,
 	hasCssTransform,
+	snapGradientBox,
 	backgroundImage,
 	context,
 	rect,
@@ -41,6 +42,7 @@ export const drawBackground = async ({
 	layer: Layer;
 	blurred: boolean;
 	hasCssTransform: boolean;
+	snapGradientBox: (box: DOMRect) => DOMRect;
 	backgroundImage: string;
 	context: OffscreenCanvasRenderingContext2D;
 	rect: DOMRect;
@@ -94,7 +96,7 @@ export const drawBackground = async ({
 		/Chrome\/|Chromium\//.test(
 			element.ownerDocument.defaultView?.navigator.userAgent ?? '',
 		);
-	const paintBox = snapGradient ? snapTextBox(rect, 1) : backgroundBox;
+	const paintBox = snapGradient ? snapGradientBox(rect) : backgroundBox;
 	const boundingRect = getBoxBasedOnBackgroundClip(
 		paintBox,
 		computedStyle,

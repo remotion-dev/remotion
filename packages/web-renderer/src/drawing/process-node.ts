@@ -830,6 +830,7 @@ export const processNode = async ({
 			: null,
 		totalMatrix,
 		hasCssTransform: transforms.hasCssTransform,
+		snapGradientBox: transforms.snapGradientBox,
 		parentRect,
 		logLevel,
 		element,

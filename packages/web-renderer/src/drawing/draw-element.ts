@@ -46,6 +46,7 @@ export const drawElement = async ({
 	drawContent,
 	totalMatrix,
 	hasCssTransform,
+	snapGradientBox,
 	parentRect,
 	logLevel,
 	element,
@@ -59,6 +60,7 @@ export const drawElement = async ({
 	context: OffscreenCanvasRenderingContext2D;
 	totalMatrix: DOMMatrix;
 	hasCssTransform: boolean;
+	snapGradientBox: (box: DOMRect) => DOMRect;
 	draw: DrawFn;
 	drawContent: DrawFn | null;
 	parentRect: DOMRect;
@@ -244,6 +246,7 @@ export const drawElement = async ({
 				layer,
 				blurred,
 				hasCssTransform,
+				snapGradientBox,
 				backgroundImage: layer.backgroundImage,
 				context,
 				rect: fillRect ?? rect,

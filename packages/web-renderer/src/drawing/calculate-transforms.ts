@@ -984,6 +984,51 @@ export const calculateTransforms = ({
 				: {matrix: totalMatrix, dimensions},
 		totalMatrix,
 		hasCssTransform,
+		// Individual translations are still present in the measured bounds.
+		// Snap only the layout edges and preserve the fractional paint offset.
+		snapGradientBox: (box: DOMRect) => {
+			let x = 0;
+			let y = 0;
+			for (const {
+				translate,
+				boundingClientRect,
+				insets,
+				element: node,
+			} of transforms) {
+				if (!translate || !boundingClientRect) continue;
+
+				const zoom = node.currentCSSZoom ?? 1;
+				const [tx, ty] = splitAtTopLevel(translate, ' ');
+				const width =
+					boundingClientRect.width / zoom -
+					(insets ? insets.left + insets.right : 0);
+				const height =
+					boundingClientRect.height / zoom -
+					(insets ? insets.top + insets.bottom : 0);
+				x +=
+					zoom *
+					resolveLengthPercentage({
+						value: tx,
+						percentageBasis: Math.max(0, width),
+					});
+				if (ty)
+					y +=
+						zoom *
+						resolveLengthPercentage({
+							value: ty,
+							percentageBasis: Math.max(0, height),
+						});
+			}
+
+			const left = snapTextOffset(box.left - x);
+			const top = snapTextOffset(box.top - y);
+			return new DOMRect(
+				left + x,
+				top + y,
+				snapTextOffset(box.right - x) - left,
+				snapTextOffset(box.bottom - y) - top,
+			);
+		},
 		[Symbol.dispose]: () => {
 			for (const reset of toReset) {
 				reset();

@@ -1,7 +1,7 @@
 import {AbsoluteFill, useCurrentFrame} from 'remotion';
 const Component = () => {
 	const frame = useCurrentFrame();
-	if (frame >= 20) {
+	if (frame >= 20 && frame <= 22) {
 		return (
 			<AbsoluteFill style={{backgroundColor: 'white'}}>
 				{['visible', 'hidden'].map((overflow, i) => (
@@ -39,31 +39,43 @@ const Component = () => {
 		);
 	}
 
-	if (frame >= 15 && frame <= 18) {
+	if ((frame >= 15 && frame <= 18) || frame >= 23) {
 		const fractionalGradient =
-			frame === 18
+			frame >= 18
 				? 'linear-gradient(90deg, red 50%, blue 50%)'
 				: 'linear-gradient(yellow,yellow)';
 		return (
 			<AbsoluteFill style={{backgroundColor: 'white'}}>
-				{Array.from({length: 16}, (_, i) => (
-					<div
-						key={i}
-						style={{
-							position: 'absolute',
-							left: 10 + 90 * (i % 4) + (i % 4) * 0.25,
-							top: 10 + 60 * Math.floor(i / 4) + Math.floor(i / 4) * 0.25,
-							width: 60.375,
-							height: 35.625,
-							backgroundImage:
-								frame === 16
-									? fractionalGradient
-									: 'linear-gradient(transparent,transparent),' +
-										fractionalGradient,
-							filter: frame === 17 ? 'brightness(1)' : undefined,
-						}}
-					/>
-				))}
+				<AbsoluteFill
+					style={{
+						translate: frame === 24 ? '0.25px -0.5px' : undefined,
+					}}
+				>
+					{Array.from({length: 16}, (_, i) => (
+						<div
+							key={i}
+							style={{
+								position: 'absolute',
+								left: 10 + 90 * (i % 4) + (i % 4) * 0.25,
+								top: 10 + 60 * Math.floor(i / 4) + Math.floor(i / 4) * 0.25,
+								translate:
+									frame === 23
+										? '0.25px'
+										: frame === 25
+											? 'calc(50% - 30px) 0.5px'
+											: undefined,
+								width: 60.375,
+								height: 35.625,
+								backgroundImage:
+									frame === 16 || frame >= 23
+										? fractionalGradient
+										: 'linear-gradient(transparent,transparent),' +
+											fractionalGradient,
+								filter: frame === 17 ? 'brightness(1)' : undefined,
+							}}
+						/>
+					))}
+				</AbsoluteFill>
 			</AbsoluteFill>
 		);
 	}
@@ -329,5 +341,5 @@ export const gradientOrigin = {
 	width: 360,
 	height: 240,
 	fps: 30,
-	durationInFrames: 23,
+	durationInFrames: 26,
 } as const;

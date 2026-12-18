@@ -41,7 +41,7 @@ test('preserves fractional gradient edges and transformed child paint at 2×', a
 	}
 
 	const {width, height, component: Content} = gradientOrigin;
-	const frames = [15, 16, 17, 18, 19, 20, 21, 22];
+	const frames = [15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25];
 	const results = await renderFramesOnWeb({
 		composition: gradientOrigin,
 		frames,
