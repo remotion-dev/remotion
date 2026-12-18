@@ -87,13 +87,14 @@ export const drawElement = async ({
 
 	let blurred = false;
 	const {backdropFilter} = computedStyle;
-	const colorFilter =
+	// Skip the user-agent check and list parsing on ordinary elements.
+	const chromiumBackdrop =
 		backdropFilter &&
 		backdropFilter !== 'none' &&
-		isBackdropColorFilter(backdropFilter) &&
 		/Chrome\/|Chromium\//.test(
 			element.ownerDocument.defaultView?.navigator.userAgent ?? '',
 		);
+	const colorFilter = chromiumBackdrop && isBackdropColorFilter(backdropFilter);
 	const radius = parseFloat(computedStyle.borderRadius) * scale;
 	if (
 		!hidden &&
@@ -102,10 +103,7 @@ export const drawElement = async ({
 		computedStyle.opacity === '1' &&
 		computedStyle.clipPath === 'none' &&
 		(computedStyle.borderRadius === '0px' ||
-			(/Chrome\/|Chromium\//.test(
-				element.ownerDocument.defaultView?.navigator.userAgent ?? '',
-			) &&
-				canRoundBackdrop(computedStyle, radius))) &&
+			(chromiumBackdrop && canRoundBackdrop(computedStyle, radius))) &&
 		computedStyle.filter === 'none' &&
 		computedStyle.mixBlendMode === 'normal' &&
 		totalMatrix.is2D &&
