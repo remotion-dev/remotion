@@ -417,7 +417,7 @@ export const processNode = async ({
 
 		if (precompositing.needsFilterPrecompositing) {
 			const tentativePrecomposeRect = getPrecomposeRectForFilter({
-				hasTransform: transforms.hasCssTransform,
+				hasTransform: transforms.hasFilterTransform,
 				element,
 				filter: precompositing.needsFilterPrecompositing,
 			});
@@ -804,7 +804,7 @@ export const processNode = async ({
 			(await drawSvgFilterImage({
 				...svgFilterInput,
 				context: tempContext,
-				origin: transforms.hasCssTransform ? null : dimensions,
+				origin: transforms.hasFilterTransform ? null : dimensions,
 				signal: internalState.rasterImageLoaderState.signal,
 			}));
 		if (paintedFilter || svgFilterSurfaces.has(tempContext.canvas))

@@ -475,7 +475,7 @@ export const getBiggestBoundingClientRect = (
 					matrix = matrix.multiply(localMatrix(style));
 					hasTransform ||=
 						hasAnyTransformCssValue(style) ||
-						getIndividualTranslateZ(style.translate) !== 0 ||
+						Boolean(style.translate && style.translate !== 'none') ||
 						Boolean(style.offsetPath && style.offsetPath !== 'none');
 				}
 

@@ -521,3 +521,68 @@ test('keeps page-relative SVG filter ink inside an opacity group in WebKit', asy
 	};
 	await expectNativePixels({composition, frame: 0, scale: 1});
 });
+
+test('individual translates establish local SVG filter coordinates in WebKit', async (t) => {
+	if ('filter' in CanvasRenderingContext2D.prototype) {
+		t.skip();
+		return;
+	}
+
+	const composition = {
+		id: 'translated-svg-filter',
+		width: 800,
+		height: 560,
+		durationInFrames: 1,
+		fps: 30,
+		component: () => (
+			<div style={{width: 800, height: 560, backgroundColor: 'white'}}>
+				<svg width={0} height={0} style={{position: 'absolute'}}>
+					<defs>
+						<filter
+							id="translated-offset"
+							filterUnits="userSpaceOnUse"
+							x={-20}
+							y={-20}
+							width={140}
+							height={140}
+						>
+							<feOffset dx={-12} dy={-14} />
+						</filter>
+					</defs>
+				</svg>
+				{['none', '0px', '8px 4px', '10% 10%'].map((translate, column) =>
+					[
+						{parent: false, opacity: 1},
+						{parent: false, opacity: 0.5},
+						{parent: true, opacity: 1},
+						{parent: true, opacity: 0.5},
+					].map(({opacity, parent}, row) => (
+						<div
+							key={translate + String(parent) + opacity}
+							style={{
+								position: 'absolute',
+								left: 220 + column * 144,
+								top: 20 + row * 140,
+								width: 100,
+								height: 100,
+								opacity,
+								translate: parent ? translate : undefined,
+							}}
+						>
+							<div
+								style={{
+									width: 100,
+									height: 100,
+									translate: !parent ? translate : undefined,
+									backgroundColor: 'red',
+									filter: 'url(#translated-offset)',
+								}}
+							/>
+						</div>
+					)),
+				)}
+			</div>
+		),
+	};
+	await expectNativePixels({composition, frame: 0, scale: 1});
+});
