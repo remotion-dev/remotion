@@ -48,6 +48,7 @@ test.for([0, 1])(
 		const changed = await canvas.convertToBlob({type: 'image/png'});
 		const result = await compareNativePixels(reference, changed);
 		expect(result.mismatchedPixels).toBe(1);
+		expect(result.firstMismatch).toEqual({x: 4, y: 7});
 		expect(result.maxChannelDelta).toBe(frame === 0 ? 1 : 127);
 		const encoder = vi.spyOn(HTMLCanvasElement.prototype, 'toBlob');
 		try {
