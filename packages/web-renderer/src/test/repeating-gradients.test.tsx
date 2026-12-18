@@ -245,7 +245,9 @@ const svgStripes = (oversized: boolean) => ({
 						'repeating-linear-gradient(90deg,red 0 20px,blue 20px 40px)',
 				}}
 			>
-				<style>{'foreignObject {display:none !important}'}</style>
+				<style>
+					{'foreignObject {display:none !important} svg svg rect {fill:lime}'}
+				</style>
 				<rect
 					width={80}
 					height={80}
@@ -380,4 +382,29 @@ test('keeps offset gradients visible beyond their local tile bounds', async () =
 	expect((await compareNativePixels(reference, actual)).mismatchedPixels).toBe(
 		0,
 	);
+});
+
+test('retries the authored SVG when a blend wrapper data image is blocked', async () => {
+	const revoke = vi.spyOn(URL, 'revokeObjectURL');
+	const src = vi
+		.spyOn(HTMLImageElement.prototype, 'src', 'set')
+		.mockImplementationOnce(function (this: HTMLImageElement) {
+			this.dispatchEvent(new Event('error'));
+		});
+	try {
+		const output = await renderStripes(false);
+		expect(src.mock.calls[0][0]).toMatch(/^data:image\/svg/);
+		expect(src.mock.calls[1][0]).toMatch(/^blob:/);
+		expect(revoke).toHaveBeenCalledWith(src.mock.calls[1][0]);
+		const ctx = document.createElement('canvas').getContext('2d')!;
+		const image = await createImageBitmap(output);
+		ctx.drawImage(image, 0, 0);
+		image.close();
+		expect(Array.from(ctx.getImageData(10, 10, 1, 1).data)).toEqual([
+			255, 0, 0, 255,
+		]);
+	} finally {
+		src.mockRestore();
+		revoke.mockRestore();
+	}
 });

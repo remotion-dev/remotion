@@ -770,6 +770,7 @@ export const turnSvgIntoDrawable = (
 		rootStyle.backgroundImage.includes('gradient(') &&
 		hasBlendingDescendants(svg);
 	const authoredElements =
+		inlineBlend ||
 		saved ||
 		paintedBackground ||
 		textElements.length > 0 ||
@@ -1284,10 +1285,9 @@ export const turnSvgIntoDrawable = (
 				type: 'image/svg+xml;charset=utf-8',
 			});
 			// Chromium taints canvases drawn from blob SVGs containing foreignObject.
-			const url =
-				inlineBlend || svg.querySelector('foreignObject')
-					? null
-					: URL.createObjectURL(blob);
+			const hasForeignObject = Boolean(svg.querySelector('foreignObject'));
+			let url =
+				inlineBlend || hasForeignObject ? null : URL.createObjectURL(blob);
 
 			image.onload = function () {
 				if (url !== null) URL.revokeObjectURL(url);
@@ -1295,6 +1295,17 @@ export const turnSvgIntoDrawable = (
 			};
 
 			image.onerror = () => {
+				// A page can allow blob images but deny data images. Retry only
+				// when the synthetic wrapper introduced the foreignObject.
+				if (inlineBlend && !hasForeignObject && url === null) {
+					const fallback = new Blob([serializeSvg(svgForSerialization)], {
+						type: blob.type,
+					});
+					url = URL.createObjectURL(fallback);
+					image.src = url;
+					return;
+				}
+
 				if (url !== null) URL.revokeObjectURL(url);
 				reject(new Error('Failed to convert SVG to image'));
 			};
