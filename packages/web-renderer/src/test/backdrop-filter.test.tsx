@@ -35,15 +35,6 @@ test.runIf(server.browser === 'chromium').for([
 	await expectNativePixels({columns, cases});
 });
 
-// An otherwise empty filtered parent establishes a backdrop root. The
-// panel cannot sample the stripes outside it or apply brightness to them.
-test.runIf(server.browser === 'chromium')(
-	'keeps the backdrop inside a filtered parent',
-	async () => {
-		await expectNativePixels({composition: filteredParent, frame: 0, scale: 1});
-	},
-);
-
 test.runIf(server.browser === 'chromium')(
 	'paints uniform solid borders over rounded backdrop filters',
 	async () => {
@@ -54,5 +45,14 @@ test.runIf(server.browser === 'chromium')(
 				(_, frame) => ({composition: borderedBackdrop, frame}),
 			),
 		});
+	},
+);
+
+// An otherwise empty filtered parent establishes a backdrop root. The
+// panel cannot sample the stripes outside it or apply brightness to them.
+test.runIf(server.browser === 'chromium')(
+	'keeps the backdrop inside a filtered parent',
+	async () => {
+		await expectNativePixels({composition: filteredParent, frame: 0, scale: 1});
 	},
 );
