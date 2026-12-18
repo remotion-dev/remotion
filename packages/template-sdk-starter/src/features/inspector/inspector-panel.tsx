@@ -29,8 +29,15 @@ const SelectionInspector: React.FC = () => {
     host?.controller.selection ?? fallbackSelectionController,
   );
   const selectedLayers = useMemo(() => {
+    // A selected effect shows the inspector of its layer.
     const keys = new Set(
-      selection.selectedItems.map(getEditorSelectionItemKey),
+      selection.selectedItems.map((item) =>
+        getEditorSelectionItemKey(
+          item.type === "sequence-effect"
+            ? { type: "sequence", nodePathInfo: item.nodePathInfo }
+            : item,
+        ),
+      ),
     );
     return layers.filter((layer) =>
       keys.has(getEditorSelectionItemKey(layer.selectionItem)),
