@@ -2,6 +2,7 @@ import {loadFont} from '@remotion/fonts';
 import {AbsoluteFill} from 'remotion';
 import {expect, test} from 'vitest';
 import {calculateTransforms} from '../drawing/calculate-transforms';
+import {hasHardImageEdges} from '../drawing/has-hard-image-edges';
 import {getGradientImage} from '../drawing/repeating-gradient';
 import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
@@ -165,3 +166,27 @@ for (const property of ['font-family', 'background-position']) {
 		).toBe(0);
 	});
 }
+
+test('matches native opacity on an SVG caption over a repeating gradient', async (t) => {
+	if (t.task.file.projectName !== 'chromium' || hasHardImageEdges()) {
+		t.skip();
+		return;
+	}
+
+	const composition = filteredCaption(false);
+	const reference = await captureNativeReference(composition, 19, {
+		omitBackground: false,
+	});
+	const actual = await (
+		await renderStillOnWeb({
+			composition,
+			frame: 19,
+			licenseKey: 'free-license',
+			inputProps: {},
+			allowHtmlInCanvas: false,
+		})
+	).blob({format: 'png'});
+	expect((await compareNativePixels(reference, actual)).mismatchedPixels).toBe(
+		0,
+	);
+});

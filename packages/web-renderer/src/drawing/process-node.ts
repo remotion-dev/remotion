@@ -45,7 +45,7 @@ import {hasPreserve3dParent, preserves3d} from './isolation';
 import {getLinearLayers} from './linear-layers';
 import {
 	drawWebKitOpacityFill,
-	drawOpacityGroup,
+	prepareOpacityGroup,
 	isSingleBackgroundFill,
 	wrapsSingleFill,
 	setOpacity,
@@ -632,7 +632,44 @@ export const processNode = async ({
 			tempContext.restore();
 		}
 
-		if (precompositing.needsFilterPrecompositing && !svgFilteredLayer) {
+		// Applying opacity to an intermediate bitmap rounds the antialiased
+		// caption before it reaches the backdrop. Prepare the final composite
+		// first so unsupported patterns still use the regular filter path.
+		const svgOpacity =
+			filter &&
+			element instanceof SVGSVGElement &&
+			internalState.visibility.paintedSvgBackgrounds.has(element) &&
+			opacity === 1 &&
+			totalMatrix.isIdentity &&
+			!is3DPrecomposition &&
+			!precompositing.needsSvgClip &&
+			!precompositing.needsMaskImage &&
+			!precompositing.needsBlendMode &&
+			/Chrome\/|Chromium\//.test(
+				element.ownerDocument.defaultView?.navigator.userAgent ?? '',
+			)
+				? /^opacity\(([\d.e+-]+)\)$/.exec(filter)
+				: null;
+		const paintGroup =
+			(svgOpacity ||
+				(plainOpacity &&
+					needsGroup &&
+					// Direct text needs the same group rounding as text inside a span.
+					(element.childElementCount > 0 || element.textContent?.trim()) &&
+					/Chrome\/|Chromium\//.test(userAgent))) &&
+			scale === 1 &&
+			layer.drawRect.width === drawable.width &&
+			layer.drawRect.height === drawable.height &&
+			layerPixelWidth === drawable.width &&
+			layerPixelHeight === drawable.height
+				? prepareOpacityGroup(
+						context,
+						drawable,
+						layer.drawRect.left - parentRect.x,
+						layer.drawRect.top - parentRect.y,
+					)
+				: null;
+		if (filter && !svgFilteredLayer && !paintGroup) {
 			tempContext.save();
 			tempContext.resetTransform();
 			tempContext.globalAlpha = 1;
@@ -640,10 +677,7 @@ export const processNode = async ({
 			applyFilterToDrawOperation({
 				computedStyle,
 				context: tempContext,
-				filter: scaleFilterLengths(
-					precompositing.needsFilterPrecompositing,
-					layerScale,
-				),
+				filter: scaleFilterLengths(filter, layerScale),
 				drawFn: () => tempContext.drawImage(tempContext.canvas, 0, 0),
 			});
 			tempContext.restore();
@@ -716,20 +750,11 @@ export const processNode = async ({
 		const drawPrecomposedCanvas = () => {
 			const left = destinationRect.left - parentRect.x * parentOffsetScale;
 			const top = destinationRect.top - parentRect.y * parentOffsetScale;
-			if (
-				plainOpacity &&
-				needsGroup &&
-				// Direct text needs the same group rounding as text inside a span.
-				(element.childElementCount > 0 || element.textContent?.trim()) &&
-				/Chrome\/|Chromium\//.test(userAgent) &&
-				scale === 1 &&
-				destinationRect.width === drawable.width &&
-				destinationRect.height === drawable.height &&
-				layerPixelWidth === drawable.width &&
-				layerPixelHeight === drawable.height &&
-				drawOpacityGroup(context, drawable, left, top)
-			)
+			if (paintGroup) {
+				paintGroup(svgOpacity ? Math.min(1, Number(svgOpacity[1])) : 1);
 				return;
+			}
+
 			if (
 				singleFill &&
 				layerPixelWidth === drawable.width &&
