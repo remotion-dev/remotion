@@ -10,6 +10,7 @@ import {
 	getTimelineSelectionKey,
 	getTimelineSelectionInteraction,
 	useCurrentTimelineSelectionStateAsRef,
+	type useTimelineEasingSelection,
 	type useTimelineKeyframeSelection,
 } from './TimelineSelection';
 import {getOriginalLocationFromStack} from './TimelineStack/get-stack';
@@ -19,7 +20,9 @@ export const useKeyframeCopyContextMenu = ({
 	selectable,
 	selected,
 	selectionItem,
-}: ReturnType<typeof useTimelineKeyframeSelection>) => {
+}: ReturnType<
+	typeof useTimelineKeyframeSelection | typeof useTimelineEasingSelection
+>) => {
 	const tracks = useTimelineKeyframeTracksRef();
 	const propStatuses = useContext(Internals.VisualModePropStatusesRefContext);
 	const currentSelection = useCurrentTimelineSelectionStateAsRef();

@@ -202,6 +202,7 @@ export const makeEasingDragOverride = ({
 		propStatus: update.propStatus,
 		change: {
 			nodePathInfo: update.nodePathInfo,
+			effectIndex: update.type === 'effect' ? update.effectIndex : null,
 			key: update.fieldKey,
 			schema: update.schema,
 			operation: {

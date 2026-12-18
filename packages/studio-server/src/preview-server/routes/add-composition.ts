@@ -83,10 +83,7 @@ export const addCompositionHandler: ApiHandler<
 					})),
 					logLevel,
 					remotionRoot,
-					description: {
-						undoMessage: `↩️  Creation of composition "${request.options.newId}"`,
-						redoMessage: `↪️  Creation of composition "${request.options.newId}"`,
-					},
+					actionLabel: `Create composition "${request.options.newId}"`,
 					entryType: 'new-composition',
 					suppressHmrOnFileRestore: false,
 					undoRedoNavigation: request.undoRedoNavigation,

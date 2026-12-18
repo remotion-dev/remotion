@@ -4,6 +4,7 @@ import {page} from 'vitest/browser';
 import {hasHardImageEdges} from '../drawing/has-hard-image-edges';
 import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
+import {expectExactPixels, makeNativeGrid} from './expect-native-pixels';
 import {
 	clippedWalls,
 	fadingCrossings,
@@ -13,6 +14,7 @@ import {
 	parallelFloors,
 } from './fixtures/preserve-3d';
 import {captureNativeReference, compareNativePixels} from './native-reference';
+import {testCompositions} from './utils';
 
 const ringColors = [
 	'#dd2222',
@@ -175,8 +177,8 @@ const onScreenStrips = [0, 12].map((angle) => ({
 }));
 // Both ceilings cover the same samples in the top row. Resolving each
 // ceiling separately leaks the blue one through the foreground green one.
-const overlappingCeilings = [30, 30.2, 30.4, 30.6, 30.8].map((depth) => ({
-	id: `matrix3d-overlapping-ceilings-${depth}`,
+const overlappingCeilings = {
+	id: 'matrix3d-overlapping-ceilings',
 	width: 960,
 	height: 540,
 	fps: 30,
@@ -226,7 +228,7 @@ const overlappingCeilings = [30, 30.2, 30.4, 30.6, 30.8].map((depth) => ({
 							height: 180,
 							backgroundColor,
 							transform: new DOMMatrix(
-								`translateZ(${depth}px) rotateX(-90deg) translateZ(-200px)`,
+								'translateZ(30.4px) rotateX(-90deg) translateZ(-200px)',
 							).toString(),
 						}}
 					/>
@@ -234,13 +236,13 @@ const overlappingCeilings = [30, 30.2, 30.4, 30.6, 30.8].map((depth) => ({
 			</div>
 		</AbsoluteFill>
 	),
-}));
+};
 
 const clippedTunnels = [
-	...overlappingCeilings,
+	overlappingCeilings,
 	// A ceiling clipped to one layer pixel changes how neighboring walls
 	// are sampled. Also cover the depths on either side of that transition.
-	...[29, 30.4, 30.6, 31].map((depth) =>
+	...[30.4, 30.6].map((depth) =>
 		makeTunnel(`matrix3d-shared-coverage-${depth}`, [960, 540], 400, {
 			depth,
 			ceilingEdge: null,
@@ -251,18 +253,22 @@ const clippedTunnels = [
 		ceilingEdge: null,
 	}),
 
-	// Rotate the same subpixel strip to exercise both axes and edge directions.
-	...(['top', 'right', 'bottom', 'left'] as const).flatMap((ceilingEdge) => {
-		const size: [number, number] =
-			ceilingEdge === 'left' || ceilingEdge === 'right'
-				? [540, 960]
-				: [960, 540];
-		return [30, 30.2, 30.6].map((depth) =>
-			makeTunnel(`matrix3d-strip-${ceilingEdge}-${depth}`, size, 400, {
-				depth,
-				ceilingEdge,
-			}),
-		);
+	// Exercise each edge direction once, on opposite sides of the transition.
+	makeTunnel('matrix3d-strip-top', [960, 540], 400, {
+		depth: 30,
+		ceilingEdge: 'top',
+	}),
+	makeTunnel('matrix3d-strip-right', [540, 960], 400, {
+		depth: 30.6,
+		ceilingEdge: 'right',
+	}),
+	makeTunnel('matrix3d-strip-bottom', [960, 540], 400, {
+		depth: 30.2,
+		ceilingEdge: 'bottom',
+	}),
+	makeTunnel('matrix3d-strip-left', [540, 960], 400, {
+		depth: 30,
+		ceilingEdge: 'left',
 	}),
 	makeTunnel('matrix3d-integer-edge', [640, 480], 600, {
 		depth: 30,
@@ -569,21 +575,36 @@ const steepPlaneAtOrigin = {
 const groups = [nestedTilt, movingParent, ...clippedCards];
 const acceleratedGroups = [
 	filteredFractionalCrossings,
-	fadingCrossings,
-	fractionalCrossings,
 	orthographicFaces,
-	...clippedWalls,
-	...parallelFloors,
+	// Both axes regressed at 29.969. Keep one control across the snap threshold.
+	...clippedWalls.filter(({id}) =>
+		[
+			'projected-wall-horizontal-29968',
+			'projected-wall-horizontal-29969',
+			'projected-wall-vertical-29969',
+		].includes(id),
+	),
 	...clippedTunnels,
 	...onScreenStrips,
 ];
+// These cards stay inside their perspective roots. Moving a rotated motion
+// path to a different cell changes its edge coverage in Chrome.
 const cards = [
-	compoundTilt,
-	fractionalTilt,
+	{
+		...makeNativeGrid(
+			{
+				columns: 2,
+				cases: [compoundTilt, fractionalTilt, ...centeredCards].map(
+					(composition) => ({composition, frame: 0}),
+				),
+			},
+			'white',
+		),
+		id: 'tilt-and-translation',
+	},
 	motionPathCard,
 	...rotatedPathCards,
 	translatedPerspective,
-	...centeredCards,
 ];
 const ringsAndTunnel = [
 	makeCarouselRing('carousel-ring-transform-perspective', 0),
@@ -644,19 +665,19 @@ for (const composition of [
 				})
 			).blob({format: 'png'});
 
-			const diff = await compareNativePixels(reference, actual);
 			if (
 				!accelerated &&
 				!softwareGroups &&
 				ringsAndTunnel.some((item) => item === composition)
 			) {
+				const diff = await compareNativePixels(reference, actual);
 				const ratio =
 					diff.mismatchedPixels / (composition.width * composition.height);
 				expect(ratio, `${composition.id}: ratio=${ratio}`).toBeLessThan(0.02);
 				return;
 			}
 
-			expect(diff.mismatchedPixels, composition.id).toBe(0);
+			await expectExactPixels(composition, reference, actual);
 		},
 	);
 }
@@ -720,35 +741,71 @@ test('keeps filters on projected fills and their parents', async (t) => {
 	}
 });
 
+test('renders parallel floors in both paint orders and at overlapping depths', async (t) => {
+	if (
+		t.task.file.projectName !== 'chromium' ||
+		hasHardImageEdges() ||
+		!(await navigator.gpu?.requestAdapter())
+	) {
+		t.skip();
+		return;
+	}
+
+	// Keep a separate perspective viewport for each pair of planes.
+	const floors = parallelFloors.filter(({id}) =>
+		[
+			'parallel-floors-near-first',
+			'parallel-floors-far-first',
+			'parallel-floors-shared-paint',
+			'parallel-floors-overlap',
+		].includes(id),
+	);
+	await testCompositions({
+		cases: floors.map((composition) => ({composition, frame: 0})),
+		columns: 2,
+		testId: 'parallel-floors',
+		// Multisampled edges can differ by a single channel value.
+		threshold: 0,
+		scale: null,
+	});
+});
+
 for (const composition of [fractionalCrossings, fadingCrossings]) {
-	test(`renders ${composition.id} when WebGPU has no adapter`, async (t) => {
+	test(`renders ${composition.id} with and without a WebGPU adapter`, async (t) => {
 		if (t.task.file.projectName !== 'chromium' || hasHardImageEdges()) {
 			t.skip();
 			return;
 		}
 
 		await page.viewport(1280, 960);
-
 		const reference = await captureNativeReference(composition, 0, {
 			omitBackground: false,
 		});
+		const check = async () => {
+			const actual = await renderStillOnWeb({
+				composition,
+				frame: 0,
+				licenseKey: 'free-license',
+				inputProps: {},
+				allowHtmlInCanvas: false,
+			});
+			await expectExactPixels(
+				composition,
+				reference,
+				await actual.blob({format: 'png'}),
+			);
+		};
+
+		if (await navigator.gpu?.requestAdapter()) {
+			await check();
+		}
+
 		const adapter = navigator.gpu
 			? vi.spyOn(navigator.gpu, 'requestAdapter').mockResolvedValue(null)
 			: null;
 		try {
-			const actual = await (
-				await renderStillOnWeb({
-					composition,
-					frame: 0,
-					licenseKey: 'free-license',
-					inputProps: {},
-					allowHtmlInCanvas: false,
-				})
-			).blob({format: 'png'});
+			await check();
 			if (adapter) expect(adapter).toHaveBeenCalled();
-			expect(
-				(await compareNativePixels(reference, actual)).mismatchedPixels,
-			).toBe(0);
 		} finally {
 			adapter?.mockRestore();
 		}

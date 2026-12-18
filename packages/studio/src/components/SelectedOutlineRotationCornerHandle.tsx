@@ -295,14 +295,10 @@ export const SelectedOutlineRotationCornerHandle: React.FC<{
 					movedKeyframes: null,
 					setPropStatuses: preview.setPropStatuses,
 					clientId: rotationDrag.clientId,
-					undoLabel:
+					actionLabel:
 						changes.length > 1
 							? 'Rotate selected sequences'
 							: 'Rotate sequence',
-					redoLabel:
-						changes.length > 1
-							? 'Rotate selected sequences back'
-							: 'Rotate sequence back',
 				})
 					.then((response) => {
 						if (response && !response.canUpdate) {

@@ -420,6 +420,7 @@ test('moves all keyframes of a layer by the same delta', () => {
 	expect(result.keyframeChanges).toEqual([
 		{
 			nodePathInfo: dragged,
+			effectIndex: null,
 			key: 'style.translate',
 			schema,
 			operation: {
@@ -433,6 +434,7 @@ test('moves all keyframes of a layer by the same delta', () => {
 		},
 		{
 			nodePathInfo: dragged,
+			effectIndex: null,
 			key: 'opacity',
 			schema,
 			operation: {
@@ -447,6 +449,7 @@ test('moves all keyframes of a layer by the same delta', () => {
 	]);
 	expect(result.optimisticValues[2]).toEqual({
 		nodePathInfo: dragged,
+		effectIndex: null,
 		key: 'opacity',
 		value: {
 			type: 'keyframed',
@@ -551,6 +554,7 @@ test.each([
 		expect(result.keyframeChanges).toEqual([
 			{
 				nodePathInfo: outerClock,
+				effectIndex: null,
 				key: 'color',
 				schema: nested.schema,
 				operation: {
@@ -565,6 +569,7 @@ test.each([
 		]);
 		expect(result.optimisticValues[1]).toEqual({
 			nodePathInfo: outerClock,
+			effectIndex: null,
 			key: 'color',
 			value: {
 				type: 'keyframed',
@@ -925,6 +930,7 @@ test('a delta of 0 previews the current values and changes nothing', () => {
 		optimisticValues: [
 			{
 				nodePathInfo: makeNodePathInfo(['body', 0], []),
+				effectIndex: null,
 				key: 'from',
 				value: {type: 'static', value: 5},
 			},

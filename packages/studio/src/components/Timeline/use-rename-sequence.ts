@@ -137,8 +137,7 @@ export const useRenameSequence = ({
 				],
 				setPropStatuses,
 				clientId,
-				undoLabel: 'Rename sequence',
-				redoLabel: 'Rename sequence again',
+				actionLabel: 'Rename sequence',
 			});
 		},
 		[

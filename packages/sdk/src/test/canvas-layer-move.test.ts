@@ -492,7 +492,12 @@ test.each([
 					]
 				: [],
 			optimisticValues: [
-				{nodePathInfo: nodePathInfo!, key, value: {type: 'static', value}},
+				{
+					nodePathInfo: nodePathInfo!,
+					effectIndex: null,
+					key,
+					value: {type: 'static', value},
+				},
 			],
 		});
 	},
@@ -535,6 +540,7 @@ test('an animated position gets a keyframe on the clock of its interpolation', (
 	expect(optimisticValues).toMatchObject([
 		{
 			nodePathInfo: nodePathInfo!,
+			effectIndex: null,
 			key,
 			value: {
 				type: 'keyframed',

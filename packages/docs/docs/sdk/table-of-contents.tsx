@@ -114,6 +114,14 @@ export const TableOfContents: React.FC = () => {
 					<strong>getEditorPropStatuses()</strong>
 					<div>Evaluate the prop statuses read from the source</div>
 				</TOCItem>
+				<TOCItem link="/docs/sdk/get-editor-prop-edit">
+					<strong>getEditorPropEdit()</strong>
+					<div>Get the source change of a new prop value</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/get-editor-prop-reset">
+					<strong>getEditorPropReset()</strong>
+					<div>Check if and how a prop resets to its default</div>
+				</TOCItem>
 				<TOCItem link="/docs/sdk/get-editor-keyframes">
 					<strong>getEditorKeyframes()</strong>
 					<div>Place the keyframes of a prop on the timeline</div>
@@ -126,9 +134,13 @@ export const TableOfContents: React.FC = () => {
 					<strong>getEditorKeyframeValueChange()</strong>
 					<div>Replace the value of a selected keyframe</div>
 				</TOCItem>
-				<TOCItem link="/docs/sdk/start-editor-keyframe-drag">
-					<strong>startEditorKeyframeDrag()</strong>
-					<div>Move keyframes along the timeline with the pointer</div>
+				<TOCItem link="/docs/sdk/start-timeline-keyframe-drag">
+					<strong>startTimelineKeyframeDrag()</strong>
+					<div>Select and drag keyframes of a timeline</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/get-timeline-keyframe-deletions">
+					<strong>getTimelineKeyframeDeletions()</strong>
+					<div>Delete the selected keyframes</div>
 				</TOCItem>
 				<TOCItem link="/docs/sdk/get-editor-keyframe-easing-segments">
 					<strong>getEditorKeyframeEasingSegments()</strong>
@@ -157,10 +169,6 @@ export const TableOfContents: React.FC = () => {
 				<TOCItem link="/docs/sdk/get-editor-keyframe-source-frame">
 					<strong>getEditorKeyframeSourceFrame()</strong>
 					<div>Convert a composition frame to the interpolation clock</div>
-				</TOCItem>
-				<TOCItem link="/docs/sdk/get-editor-keyframe-display-frame">
-					<strong>getEditorKeyframeDisplayFrame()</strong>
-					<div>Convert an interpolation frame to the composition</div>
 				</TOCItem>
 				<TOCItem link="/docs/sdk/parse-editor-translate">
 					<strong>parseEditorTranslate()</strong>

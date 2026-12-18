@@ -22,6 +22,8 @@ import {
 	getSelectedEasingUpdates,
 	updateSelectedTimelineEasings,
 } from './update-selected-easing';
+import {usePlaybackRatePreview} from './use-playback-rate-preview';
+import {useSequencePropPreview} from './use-sequence-prop-preview';
 
 export const useDeleteTimelineItems = () => {
 	const calculateTimeline = useTimelineCalculator();
@@ -39,6 +41,8 @@ export const useDeleteTimelineItems = () => {
 	);
 	const deleteKeyframes = useDeleteKeyframes({notifyOnError: true});
 	const removeGuide = useRemoveGuide();
+	const {takePreview} = useSequencePropPreview();
+	const {take: takePlaybackRatePreview} = usePlaybackRatePreview();
 	const currentSelection = useCurrentTimelineSelectionStateAsRef();
 	const confirm = useConfirmationDialog();
 
@@ -150,6 +154,8 @@ export const useDeleteTimelineItems = () => {
 				propStatuses,
 				setPropStatuses: setters.setPropStatuses,
 				clientId,
+				takePreview,
+				takePlaybackRatePreview,
 			});
 
 			if (resetPromise !== null) {
@@ -168,6 +174,8 @@ export const useDeleteTimelineItems = () => {
 			removeGuide,
 			setters,
 			getSnapshot,
+			takePreview,
+			takePlaybackRatePreview,
 		],
 	);
 };

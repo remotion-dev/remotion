@@ -48,6 +48,7 @@ export const testImage = async ({
 export const testCompositions = async ({
 	cases,
 	columns,
+	threshold,
 	testId,
 	scale,
 }: {
@@ -63,6 +64,7 @@ export const testCompositions = async ({
 		frame: number;
 	}[];
 	columns: number;
+	threshold?: number;
 	testId: string;
 	scale: number | null;
 }) => {
@@ -120,6 +122,7 @@ export const testCompositions = async ({
 		await testImage({
 			blob: await sheet.convertToBlob({type: 'image/png'}),
 			testId,
+			threshold,
 			allowedMismatchedPixelRatio: 0,
 		});
 	} finally {

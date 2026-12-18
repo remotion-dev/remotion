@@ -97,11 +97,8 @@ export const saveSelectedOutlineMove = ({
 		movedKeyframes: null,
 		setPropStatuses: preview.setPropStatuses,
 		clientId,
-		undoLabel: changes.length > 1 ? 'Move selected sequences' : 'Move sequence',
-		redoLabel:
-			changes.length > 1
-				? 'Move selected sequences back'
-				: 'Move sequence back',
+		actionLabel:
+			changes.length > 1 ? 'Move selected sequences' : 'Move sequence',
 	})
 		.then((response) => {
 			if (response && !response.canUpdate)

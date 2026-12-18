@@ -89,10 +89,7 @@ export const unwrapNodeHandler: ApiHandler<
 				],
 				logLevel,
 				remotionRoot,
-				description: {
-					undoMessage: '↩️  Unwrapping JSX',
-					redoMessage: '↪️  Unwrapping JSX',
-				},
+				actionLabel: 'Unwrap JSX',
 				entryType: 'unwrap-node',
 				suppressHmrOnFileRestore: false,
 				undoRedoNavigation: null,
