@@ -71,7 +71,11 @@ A [`CodemodResult`](/docs/codemods#mutation-results) with the following property
 
 ### changes
 
-An array of file changes. It is empty when a matching call already exists as a standalone statement or a direct variable initializer at the top level. The style, weights and subsets must match, including array order. The codemod skips reuse if the options specify a `document` or a spread could supply one.
+An array of file changes. It is empty when a top-level call already covers the requested style, weights and subsets. The call can be a standalone statement or a direct variable initializer.
+
+For example, in Remotion 4, `const {fontFamily} = loadFont()` loads every variant. A call that requests weights `['400', '700']` also covers a request for `['400']` with the same style and subsets.
+
+The codemod skips reuse if the selection is dynamic, the options specify a `document` or a spread could supply one.
 
 ## Errors
 

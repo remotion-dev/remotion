@@ -1,4 +1,4 @@
-import type {File, Statement} from '@babel/types';
+import type {Directive, File, Statement} from '@babel/types';
 import type {namedTypes as AstNamedTypes} from 'ast-types';
 import {recastLocToOffset} from './recast-loc-to-offset';
 import {
@@ -9,6 +9,36 @@ import {
 	type SourceEdit,
 } from './source-edits';
 import {getEndOfLine, printNodeWithSourceStyle} from './source-style';
+
+const canEndWithExpression = (statement: Directive | Statement): boolean => {
+	switch (statement.type) {
+		case 'IfStatement':
+			return canEndWithExpression(statement.alternate ?? statement.consequent);
+		case 'ForStatement':
+		case 'ForInStatement':
+		case 'ForOfStatement':
+		case 'LabeledStatement':
+		case 'WhileStatement':
+		case 'WithStatement':
+			return canEndWithExpression(statement.body);
+		case 'ExportNamedDeclaration':
+			return statement.declaration?.type === 'VariableDeclaration';
+		case 'ExportDefaultDeclaration':
+			return (
+				statement.declaration.type !== 'FunctionDeclaration' &&
+				statement.declaration.type !== 'ClassDeclaration'
+			);
+		case 'Directive':
+		case 'ExpressionStatement':
+		case 'VariableDeclaration':
+		case 'ReturnStatement':
+		case 'ThrowStatement':
+		case 'TSExportAssignment':
+			return true;
+		default:
+			return false;
+	}
+};
 
 export const getProgramSourceEdits = ({
 	ast,
@@ -29,11 +59,26 @@ export const getProgramSourceEdits = ({
 	const hasImports = ast.program.body.some(
 		(statement) => statement.type === 'ImportDeclaration',
 	);
-	for (const statement of originalBody) {
+	const canContinueExpression = (statement: Statement | undefined) =>
+		statement?.loc &&
+		['(', '[', '+', '-', '/', '`', '<'].includes(
+			input[recastLocToOffset(input, statement.loc.start)],
+		);
+	let previous: Directive | Statement | undefined =
+		ast.program.directives.at(-1);
+	for (const [index, statement] of originalBody.entries()) {
 		if (currentStatements.has(statement) || !statement.loc) {
+			previous = statement;
 			continue;
 		}
 
+		const next = originalBody[index + 1];
+		const keepSemicolon =
+			previous?.loc &&
+			currentStatements.has(next) &&
+			canContinueExpression(next) &&
+			canEndWithExpression(previous) &&
+			input[recastLocToOffset(input, previous.loc.end) - 1] !== ';';
 		const end = recastLocToOffset(input, statement.loc.end);
 		const separator =
 			hasImports && statement.type === 'ImportDeclaration'
@@ -42,7 +87,7 @@ export const getProgramSourceEdits = ({
 		edits.push({
 			start: recastLocToOffset(input, statement.loc.start),
 			end: end + (input.slice(end).match(separator)?.[0].length ?? 0),
-			replacement: '',
+			replacement: keepSemicolon ? ';' : '',
 		});
 	}
 
@@ -68,12 +113,7 @@ export const getProgramSourceEdits = ({
 		const nextOriginal = ast.program.body
 			.slice(index + 1)
 			.find((candidate) => originalStatements.has(candidate) && candidate.loc);
-		const nextCharacter = nextOriginal?.loc
-			? input[recastLocToOffset(input, nextOriginal.loc.start)]
-			: null;
-		const needsSemicolon =
-			nextCharacter !== null &&
-			['(', '[', '+', '-', '/', '`', '<'].includes(nextCharacter);
+		const needsSemicolon = canContinueExpression(nextOriginal);
 		const printed = inserted
 			.map((candidate) =>
 				printNodeWithSourceStyle({

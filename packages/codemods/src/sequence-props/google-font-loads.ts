@@ -122,6 +122,7 @@ const unwrapType = (value: Node | null | undefined) => {
 };
 
 const getOption = (options: Node | null | undefined, key: string) => {
+	if (options === undefined) return undefined;
 	if (options?.type !== 'ObjectExpression') return null;
 	for (let i = options.properties.length - 1; i >= 0; i--) {
 		const property = options.properties[i];
@@ -189,15 +190,24 @@ export const getGoogleFontLoadsFromAst = (ast: File) => {
 
 			const style = unwrapType(call.arguments[0]);
 			const options = unwrapType(call.arguments[1]);
+			const weightOption = getOption(options, 'weights');
+			const subsetOption = getOption(options, 'subsets');
+			const weights = getLiteralArray(weightOption);
+			const subsets = getLiteralArray(subsetOption);
 			loads.push({
 				importName,
 				localName,
 				call,
 				statement,
 				style: style?.type === 'StringLiteral' ? style.value : null,
-				weights: getLiteralArray(getOption(options, 'weights')),
-				subsets: getLiteralArray(getOption(options, 'subsets')),
-				canReuse: topLevel && getOption(options, 'document') === undefined,
+				weights,
+				subsets,
+				canReuse:
+					topLevel &&
+					(style === undefined || style?.type === 'StringLiteral') &&
+					(weightOption === undefined || weights !== null) &&
+					(subsetOption === undefined || subsets !== null) &&
+					getOption(options, 'document') === undefined,
 			});
 			return this.traverse(path);
 		},
@@ -205,10 +215,10 @@ export const getGoogleFontLoadsFromAst = (ast: File) => {
 	return loads;
 };
 
-const arraysEqual = (a: readonly string[] | null, b: readonly string[]) =>
-	a !== null &&
-	a.length === b.length &&
-	a.every((value, index) => value === b[index]);
+const includesAll = (
+	loaded: readonly string[] | null,
+	requested: readonly string[],
+) => loaded === null || requested.every((value) => loaded.includes(value));
 
 export const addGoogleFontLoadsToAst = (
 	ast: File,
@@ -255,9 +265,9 @@ export const addGoogleFontLoadsToAst = (
 			existing.some(
 				(load) =>
 					load.importName === font.importName &&
-					load.style === font.style &&
-					arraysEqual(load.weights, font.weights) &&
-					arraysEqual(load.subsets, font.subsets),
+					(load.style === null || load.style === font.style) &&
+					includesAll(load.weights, font.weights) &&
+					includesAll(load.subsets, font.subsets),
 			)
 		)
 			continue;

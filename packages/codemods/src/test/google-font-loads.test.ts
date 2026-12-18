@@ -141,6 +141,38 @@ other();
 	expect(removeUnusedGoogleFontLoads({project, filePath}).changes).toEqual([]);
 });
 
+test.each([
+	['const {fontFamily} = face();', true],
+	["face('normal');", true],
+	["face('normal', {weights: ['400', '700']});", true],
+	[
+		"face('normal', {weights: ['700', '500', '400'], subsets: ['latin', 'greek']});",
+		true,
+	],
+	["face('italic');", false],
+	["face('normal', {weights: ['400']});", false],
+	["face('normal', {subsets: ['greek']});", false],
+	['face(style);', false],
+	["face('normal', {weights: selected});", false],
+	["face('normal', {...options});", false],
+	["face('normal', {document: other});", false],
+	['const later = () => face();', false],
+] as const)(
+	'reuses %s only when it covers the requested font',
+	(call, reuse) => {
+		const source = `import {loadFont as face} from '@remotion/google-fonts/OpenSans';
+${call}`;
+		const project = {rootDir: '/', files: {[filePath]: source}};
+		const {changes} = addGoogleFontLoad({
+			project,
+			filePath,
+			...font,
+			prettierConfigOverride: null,
+		});
+		expect(changes).toHaveLength(reuse ? 0 : 1);
+	},
+);
+
 test('adds a new import without colliding with a binding and preserves a dynamic family on cleanup', () => {
 	const source = `'use client';
 
@@ -208,5 +240,23 @@ test.each(['', '(() => start())()', '[1, 2].forEach(log)', '/ok/.test("ok")'])(
 			removeUnusedGoogleFontLoads({project: loaded, filePath}).changes,
 		);
 		expect(cleaned.files[filePath]).toBe(source);
+	},
+);
+
+test.each([
+	["const title = 'Hello'", ';'],
+	['function title() {}', ''],
+])(
+	'cleanup preserves the statement boundary after %s',
+	(previous, separator) => {
+		const source = `import {loadFont} from '@remotion/google-fonts/Roboto'
+${previous}
+loadFont()
+;[title].forEach(log)`;
+		const project = {rootDir: '/', files: {[filePath]: source}};
+		const {changes} = removeUnusedGoogleFontLoads({project, filePath});
+		expect(applyCodemodChanges(project, changes).files[filePath]).toBe(
+			`${previous}\n${separator}[title].forEach(log)`,
+		);
 	},
 );
