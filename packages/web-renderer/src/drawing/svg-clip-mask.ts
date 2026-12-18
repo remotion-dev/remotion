@@ -3,7 +3,7 @@ import {appendResourceDefs, createNativeMaskSvg} from './native-mask-svg';
 import {turnSvgIntoDrawable} from './turn-svg-into-drawable';
 import {withScaffoldVisible} from './with-scaffold-visible';
 
-export const createInsetDrawable = ({
+const createInsetDrawable = ({
 	clipPath,
 	fill,
 	...layout
@@ -25,6 +25,7 @@ export const createInsetDrawable = ({
 // interpret its geometry, visibility and reflected contours.
 export const createSvgClipMask = ({
 	ownerDocument,
+	fill,
 	resource,
 	maskRect,
 	precomposeRect,
@@ -35,6 +36,7 @@ export const createSvgClipMask = ({
 }: {
 	ownerDocument: Document;
 	resource: SVGClipPathElement | string;
+	fill: InsetPaint | null;
 	maskRect: DOMRect;
 	precomposeRect: DOMRect;
 	referenceRect: DOMRect;
@@ -52,7 +54,7 @@ export const createSvgClipMask = ({
 			height,
 			scale,
 			clipPath: resource,
-			fill: null,
+			fill,
 		});
 	}
 
@@ -75,6 +77,11 @@ export const createSvgClipMask = ({
 		height,
 		scale: 1,
 	});
+	if (fill) {
+		target.replaceChildren(...fill.children);
+		target.style.backgroundColor = fill.background;
+	}
+
 	target.style.clipPath = 'url(#remotion-svg-clip)';
 
 	const clip = resource.cloneNode(true) as SVGClipPathElement;
@@ -95,21 +102,20 @@ export const createSvgClipMask = ({
 			child.style.clipRule = style.clipRule;
 			child.style.display = style.display;
 			child.style.visibility = style.visibility;
-			if (original instanceof SVGRectElement) {
-				for (const property of [
-					'x',
-					'y',
-					'width',
-					'height',
-					'rx',
-					'ry',
-				] as const) {
-					child.style.setProperty(
-						property,
-						style.getPropertyValue(property),
-						'important',
-					);
-				}
+			const geometry =
+				original instanceof SVGRectElement
+					? ['x', 'y', 'width', 'height', 'rx', 'ry']
+					: original instanceof SVGCircleElement
+						? ['cx', 'cy', 'r']
+						: original instanceof SVGEllipseElement
+							? ['cx', 'cy', 'rx', 'ry']
+							: [];
+			for (const property of geometry) {
+				child.style.setProperty(
+					property,
+					style.getPropertyValue(property),
+					'important',
+				);
 			}
 		}
 	});
@@ -118,5 +124,5 @@ export const createSvgClipMask = ({
 	defs.appendChild(clip);
 	appendResourceDefs(svg, defs, resource.ownerSVGElement);
 
-	return turnSvgIntoDrawable(svg, null, null);
+	return turnSvgIntoDrawable(svg, fill?.fontSources ?? null, null);
 };

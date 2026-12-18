@@ -4,7 +4,12 @@ import {calculateTransforms} from '../drawing/calculate-transforms';
 import {parseClipPath} from '../drawing/clip-path';
 import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
-import {clipPathShapes, clipPathReferences} from './fixtures/clip-path';
+import {expectNativePixels} from './expect-native-pixels';
+import {
+	mixedClipShapes,
+	clipPathShapes,
+	clipPathReferences,
+} from './fixtures/clip-path';
 import {clipPathDescendantFilterObjectBox} from './fixtures/clip-path-descendant-filter';
 import {clipPathPolygonFillRules} from './fixtures/clip-path-polygon-fill-rules';
 import {clipPathRectangleDescendantFilter} from './fixtures/clip-path-rectangle-descendant-filter';
@@ -210,4 +215,69 @@ test('restores multi-rectangle clip group properties and important priorities (K
 	} finally {
 		host.remove();
 	}
+});
+
+test('clips HTML boxes to mixed SVG shapes and curved primitives', async (t) => {
+	if (t.task.file.projectName === 'firefox') {
+		await expectNativePixels({
+			composition: mixedClipShapes,
+			frame: 0,
+			scale: 1,
+		});
+		return;
+	}
+
+	// Curved edge antialiasing differs in Chromium and WebKit. Check
+	// the interior and exterior of every cell, including the overlaps.
+	const still = await renderStillOnWeb({
+		composition: mixedClipShapes,
+		frame: 0,
+		inputProps: {},
+		licenseKey: 'free-license',
+		allowHtmlInCanvas: false,
+	});
+	const ctx = (await still.canvas()).getContext('2d')!;
+	for (let i = 0; i < 16; i++) {
+		const x = (i % 4) * 180 + 18;
+		const y = Math.floor(i / 4) * 120 + 16;
+		expect([...ctx.getImageData(x + 1, y + 1, 1, 1).data]).toEqual([
+			255, 255, 255, 255,
+		]);
+		expect([...ctx.getImageData(x + 72, y + 44, 1, 1).data]).toEqual([
+			40, 87, 231, 255,
+		]);
+	}
+});
+
+test('unions opposite winding directions before clipping descendants', async () => {
+	const composition = {
+		...mixedClipShapes,
+		id: 'clip-union-descendants',
+		width: 144,
+		height: 88,
+		component: () => (
+			<div style={{background: 'white', width: 144, height: 88}}>
+				<svg width={144} height={88} style={{position: 'absolute'}}>
+					<defs>
+						<clipPath id="clip-union">
+							<rect x="12" y="12" width="120" height="64" />
+							<polygon points="44,4 44,84 100,84 100,4" />
+						</clipPath>
+					</defs>
+				</svg>
+				<div
+					style={{
+						position: 'absolute',
+						width: 144,
+						height: 88,
+						background: 'red',
+						clipPath: 'url(#clip-union)',
+					}}
+				>
+					<div style={{background: 'blue', width: '50%', height: '100%'}} />
+				</div>
+			</div>
+		),
+	};
+	await expectNativePixels({composition, frame: 0, scale: 1});
 });

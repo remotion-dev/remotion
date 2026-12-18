@@ -345,34 +345,30 @@ export const getSvgClipForPrecompositing = (
 			node instanceof SVGGraphicsElement &&
 			getComputedStyle(node).display !== 'none',
 	);
-	if (children.length > 1) {
+	// HTML targets use an isolated SVG mask. Native clipPath painting
+	// unions overlapping shapes even when their winding directions differ.
+	if (element instanceof HTMLElement) {
 		return children.every(
 			(node) =>
-				node instanceof SVGRectElement &&
-				node.rx.baseVal.valueInSpecifiedUnits === 0 &&
-				node.ry.baseVal.valueInSpecifiedUnits === 0,
+				node instanceof SVGRectElement ||
+				node instanceof SVGCircleElement ||
+				node instanceof SVGEllipseElement ||
+				node instanceof SVGPolygonElement ||
+				node instanceof SVGPathElement,
 		)
 			? resource
 			: null;
 	}
 
-	if (!(element instanceof HTMLElement)) return null;
-	if (
-		children.some((node) => {
-			if (node instanceof SVGRectElement) {
-				return (
-					node.rx.baseVal.valueInSpecifiedUnits > 0 ||
-					node.ry.baseVal.valueInSpecifiedUnits > 0
-				);
-			}
-
-			return !(
-				node instanceof SVGPolygonElement || node instanceof SVGPathElement
-			);
-		})
+	if (children.length < 2) return null;
+	return children.every(
+		(node) =>
+			node instanceof SVGRectElement &&
+			node.rx.baseVal.valueInSpecifiedUnits === 0 &&
+			node.ry.baseVal.valueInSpecifiedUnits === 0,
 	)
-		return null;
-	return resource;
+		? resource
+		: null;
 };
 
 export const getInsetRect = (rect: DOMRect, inset: ClipPathInset) =>
