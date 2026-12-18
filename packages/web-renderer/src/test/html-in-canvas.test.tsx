@@ -2874,3 +2874,60 @@ test('keeps rectangular backdrop blur inside native overflow clips', (t) => {
 	stage.style.backgroundClip = 'content-box';
 	expect(getCapturePlan(root, 1)).toBeNull();
 });
+
+for (const allowHtmlInCanvas of [false, true]) {
+	test(`preserves half-pixel contain rounding for proportional caps, native=${allowHtmlInCanvas}`, async (t) => {
+		if (allowHtmlInCanvas && !supportsNativeHtmlInCanvas()) {
+			t.skip();
+			return;
+		}
+
+		const render = async (width: number) =>
+			(
+				await renderStillOnWeb({
+					composition: {
+						width: 432,
+						height: 300,
+						durationInFrames: 1,
+						fps: 30,
+						id: 'proportional-cap',
+						component: () => (
+							<canvas
+								ref={(canvas) => {
+									if (!canvas) return;
+									if (width !== 1920)
+										Internals.videoCanvasFrameSizes.set(canvas, {
+											width: 1920,
+											height: 1080,
+										});
+									const ctx = canvas.getContext('2d')!;
+									ctx.fillStyle = 'red';
+									ctx.fillRect(0, 0, canvas.width, canvas.height);
+								}}
+								width={width}
+								height={(width * 9) / 16}
+								className={Internals.OBJECTFIT_CONTAIN_CLASS_NAME}
+								style={{
+									position: 'absolute',
+									width: 432,
+									height: 300,
+									objectFit: 'contain',
+									aspectRatio: '1920 / 1080',
+								}}
+							/>
+						),
+					},
+					frame: 0,
+					inputProps: {},
+					licenseKey: 'free-license',
+					allowHtmlInCanvas,
+				})
+			).blob({format: 'png'});
+		const reference = await render(1920);
+		for (const width of [640, 960])
+			expect(
+				(await compareNativePixels(reference, await render(width)))
+					.mismatchedPixels,
+			).toBe(0);
+	});
+}

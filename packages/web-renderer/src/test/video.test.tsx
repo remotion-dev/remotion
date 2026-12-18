@@ -1,8 +1,9 @@
 import {Video} from '@remotion/media';
 import {Input} from 'mediabunny';
-import {AbsoluteFill, staticFile} from 'remotion';
+import {AbsoluteFill, HtmlInCanvas, Internals, staticFile} from 'remotion';
 import type {MockInstance} from 'vitest';
 import {expect, test, vi} from 'vitest';
+import {supportsNativeHtmlInCanvas} from '../html-in-canvas';
 import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
 import {testImage} from './utils';
@@ -151,3 +152,60 @@ test('closes the decoded frame when onVideoFrame throws', async ({
 	await expect(rethrow).resolves.toBe(failure);
 	expect(close).toHaveBeenCalledTimes(1);
 });
+
+for (const nested of [false, true]) {
+	test(`frame cap preserves fitting, nested=${nested}`, async (t) => {
+		if (nested && !supportsNativeHtmlInCanvas()) {
+			t.skip();
+			return;
+		}
+
+		const draw = vi.spyOn(HTMLCanvasElement.prototype, 'getContext');
+		t.onTestFinished(() => {
+			draw.mockRestore();
+		});
+		const component = () => {
+			const video = (
+				<Video
+					src={staticFile('2997fps.webm')}
+					muted
+					className="capped-video"
+					maxCanvasSinkFrameSize={{width: 64}}
+					style={{width: 432, height: 300}}
+				/>
+			);
+			return nested ? (
+				<HtmlInCanvas width={432} height={300}>
+					{video}
+				</HtmlInCanvas>
+			) : (
+				video
+			);
+		};
+
+		await (
+			await renderStillOnWeb({
+				composition: {
+					component,
+					width: 432,
+					height: 300,
+					fps: 30,
+					durationInFrames: 2,
+					id: 'cap-fit',
+				},
+				frame: 1,
+				licenseKey: 'free-license',
+				allowHtmlInCanvas: false,
+			})
+		).blob({format: 'png'});
+		const canvas = (draw.mock.contexts as HTMLCanvasElement[]).find((c) =>
+			c.classList.contains('capped-video'),
+		)!;
+		expect([canvas.width, canvas.height]).toEqual(
+			nested ? [128, 72] : [64, 36],
+		);
+		expect(Internals.videoCanvasFrameSizes.get(canvas)).toEqual(
+			nested ? undefined : {width: 128, height: 72},
+		);
+	});
+}

@@ -147,7 +147,11 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 	);
 
 	const environment = useRemotionEnvironment();
+	// An authored HtmlInCanvas captures its own descendants before the
+	// web renderer can correct object-fit using their decoded dimensions.
+	const ancestorPaintState = useContext(Internals.HtmlInCanvasAncestorContext);
 	const canResize =
+		ancestorPaintState === null &&
 		environment.isClientSideRendering &&
 		objectFitProp !== 'none' &&
 		objectFitProp !== 'scale-down' &&
@@ -400,8 +404,8 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 							context.canvas.width = Math.max(1, Math.round(width * scale));
 							context.canvas.height = Math.max(1, Math.round(height * scale));
 							if (
-								context.canvas.width * height !==
-								context.canvas.height * width
+								context.canvas.width !== width ||
+								context.canvas.height !== height
 							) {
 								Internals.videoCanvasFrameSizes.set(context.canvas, {
 									width,

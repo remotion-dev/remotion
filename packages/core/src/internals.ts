@@ -130,6 +130,7 @@ import {
 } from './get-preview-dom-element.js';
 import {getRemotionEnvironment} from './get-remotion-environment.js';
 import {useHtmlInCanvasUnsupportedMessage} from './HtmlInCanvas.js';
+import {HtmlInCanvasAncestorContext} from './HtmlInCanvasAncestorContext.js';
 import {HtmlInCanvasFallback} from './HtmlInCanvasFallback.js';
 import {
 	getInputPropsOverride,
@@ -597,7 +598,8 @@ export const Internals = {
 	warnAboutTooHighVolume,
 	AudioForPreview,
 	OBJECTFIT_CONTAIN_CLASS_NAME,
-	// Preserve the decoded frame geometry when a capped backing store rounds one axis.
+	HtmlInCanvasAncestorContext,
+	// Even proportional resizing can change object-fit rounding at half pixels.
 	videoCanvasFrameSizes: new WeakMap<
 		HTMLCanvasElement,
 		{width: number; height: number}
