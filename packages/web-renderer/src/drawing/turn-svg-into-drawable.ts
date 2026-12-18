@@ -466,13 +466,22 @@ const tracksVisibility = ({
 // WebKit rounds small blur kernels out beyond three standard deviations.
 // Leave a guard band per pass so the image edge cannot cut off the blur.
 const filterMargin = (filter: string | null) => {
-	const passes = filter?.match(/blur\(/g)?.length;
-	return filter && passes
-		? Math.ceil(parseFilterOutsets(filter).left) + 4 * passes
-		: 0;
+	const passes = filter?.match(/(?:blur|drop-shadow)\(/g)?.length;
+	if (!filter || !passes) return null;
+	const {left, right, top, bottom} = parseFilterOutsets(filter);
+	const padded = (extent: number) => Math.ceil(extent) + 4 * passes;
+	return {
+		left: padded(left),
+		top: padded(top),
+		right: padded(right),
+		bottom: padded(bottom),
+	};
 };
 
-export const svgBlurMargins = new WeakMap<HTMLImageElement, number>();
+export const svgFilterMargins = new WeakMap<
+	HTMLImageElement,
+	ReturnType<typeof parseFilterOutsets>
+>();
 
 // Without canvas filter support, let CSS filter the SVG and its gradient together.
 export const inlineGradientFilter = (
@@ -495,7 +504,7 @@ export const inlineGradientFilter = (
 		style.boxShadow !== 'none' ||
 		style.borderRadius !== '0px' ||
 		style.outlineStyle !== 'none' ||
-		!/^((blur|brightness|contrast|grayscale|hue-rotate|invert|opacity|saturate|sepia)\([^)]+\)\s*)+$/.test(
+		!/^((drop-shadow|blur|brightness|contrast|grayscale|hue-rotate|invert|opacity|saturate|sepia)\((?:[^()]|\([^()]*\))+\)\s*)+$/.test(
 			style.filter,
 		)
 	)
@@ -506,8 +515,8 @@ export const inlineGradientFilter = (
 		(!style.width.endsWith('px') ||
 			!style.height.endsWith('px') ||
 			!fitsGradientSurface(
-				parseFloat(style.width) + 2 * margin,
-				parseFloat(style.height) + 2 * margin,
+				parseFloat(style.width) + margin.left + margin.right,
+				parseFloat(style.height) + margin.top + margin.bottom,
 			))
 	)
 		return null;
@@ -1212,9 +1221,13 @@ export const turnSvgIntoDrawable = (
 	// Firefox also needs an outer root for selectors that depend on the
 	// authored SVG being a descendant of the document element.
 	const agent = svg.ownerDocument.defaultView?.navigator.userAgent ?? '';
-	const margin = inlineBackground ? filterMargin(inlineFilter) : 0;
-	const outerWidth = margin ? parseFloat(width) + 2 * margin + 'px' : width;
-	const outerHeight = margin ? parseFloat(height) + 2 * margin + 'px' : height;
+	const margin = inlineBackground ? filterMargin(inlineFilter) : null;
+	const outerWidth = margin
+		? parseFloat(width) + margin.left + margin.right + 'px'
+		: width;
+	const outerHeight = margin
+		? parseFloat(height) + margin.top + margin.bottom + 'px'
+		: height;
 	let imageRoot = svgForSerialization;
 	if (
 		inlineBackground ||
@@ -1281,7 +1294,9 @@ export const turnSvgIntoDrawable = (
 			if (margin)
 				svgForSerialization.style.setProperty(
 					'margin',
-					margin + 'px',
+					[margin.top, margin.right, margin.bottom, margin.left]
+						.map((value) => value + 'px')
+						.join(' '),
 					'important',
 				);
 			viewport.appendChild(svgForSerialization);
@@ -1410,7 +1425,7 @@ export const turnSvgIntoDrawable = (
 
 		return new Promise<HTMLImageElement>((resolve, reject) => {
 			const image = new Image();
-			if (margin) svgBlurMargins.set(image, margin);
+			if (margin) svgFilterMargins.set(image, margin);
 			const blob = new Blob([markup], {
 				type: 'image/svg+xml;charset=utf-8',
 			});
@@ -1434,7 +1449,7 @@ export const turnSvgIntoDrawable = (
 					// A nested SVG has no CSS margin. Restore the original destination
 					// when the browser only allows the unpadded blob fallback.
 					if (margin) {
-						svgBlurMargins.delete(image);
+						svgFilterMargins.delete(image);
 						svgForSerialization.style.removeProperty('margin');
 						imageRoot.setAttribute('width', width);
 						imageRoot.setAttribute('height', height);

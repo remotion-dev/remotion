@@ -6,30 +6,38 @@ const Component = ({
 	readonly opacityControl: boolean | null;
 }) => {
 	const frame = useCurrentFrame();
-	if (frame === 22)
+	if (frame === 22 || frame === 23) {
+		const filters =
+			frame === 22
+				? ['blur(0.5px)', 'blur(2px) brightness(0.8)', 'blur(8px)']
+				: [
+						'drop-shadow(12px 15px red)',
+						'drop-shadow(-12px 8px 4px rgba(30,80,10,0.7))',
+						'drop-shadow(8px 10px 2px red) drop-shadow(-6px -8px 2px green)',
+					];
 		return (
 			<AbsoluteFill style={{backgroundColor: 'white'}}>
-				{['blur(0.5px)', 'blur(2px) brightness(0.8)', 'blur(8px)'].map(
-					(filter, i) => (
-						<svg
-							key={filter}
-							style={{
-								position: 'absolute',
-								top: 50,
-								left: i * 120 + 24,
-								filter,
-								backgroundImage:
-									'repeating-conic-gradient(red 0deg 45deg,blue 45deg 90deg)',
-							}}
-							width={72}
-							height={140}
-						>
-							<rect x={12} y={20} width={48} height={50} fill="lime" />
-						</svg>
-					),
-				)}
+				{filters.map((filter, i) => (
+					<svg
+						key={filter}
+						style={{
+							position: 'absolute',
+							top: 50,
+							left: i * 120 + 24,
+							filter,
+							backgroundImage:
+								'repeating-conic-gradient(red 0deg 45deg,blue 45deg 90deg)',
+						}}
+						width={72}
+						height={140}
+					>
+						<rect x={12} y={20} width={48} height={50} fill="lime" />
+					</svg>
+				))}
 			</AbsoluteFill>
 		);
+	}
+
 	if (frame === 21) {
 		const filters = [
 			'brightness(0.75)',
@@ -393,7 +401,7 @@ export const repeatingGradients = {
 	width: 360,
 	height: 240,
 	fps: 30,
-	durationInFrames: 23,
+	durationInFrames: 24,
 } as const;
 
 export const filteredCaption = (control: boolean) => ({

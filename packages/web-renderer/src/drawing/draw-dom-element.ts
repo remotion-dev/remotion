@@ -7,7 +7,7 @@ import type {DrawFn} from './drawn-fn';
 import {parseFilterOutsets} from './filter-outsets';
 import {fitSvgIntoItsContainer} from './fit-svg-into-its-dimensions';
 import {hasTranslatedBounds} from './has-translated-bounds';
-import {svgBlurMargins, turnSvgIntoDrawable} from './turn-svg-into-drawable';
+import {svgFilterMargins, turnSvgIntoDrawable} from './turn-svg-into-drawable';
 
 const getReadableImageError = (
 	err: unknown,
@@ -720,15 +720,15 @@ export const drawDomElement = (
 			const drawable = await turnSvgIntoDrawable(node, null, visibility);
 			const userAgent =
 				node.ownerDocument.defaultView?.navigator.userAgent ?? '';
-			const margin = svgBlurMargins.get(drawable);
+			const margin = svgFilterMargins.get(drawable);
 			drawSvg({
 				drawable,
 				dimensions: margin
 					? new DOMRect(
-							dimensions.left - margin,
-							dimensions.top - margin,
-							dimensions.width + 2 * margin,
-							dimensions.height + 2 * margin,
+							dimensions.left - margin.left,
+							dimensions.top - margin.top,
+							dimensions.width + margin.left + margin.right,
+							dimensions.height + margin.top + margin.bottom,
 						)
 					: dimensions,
 				contextToDraw,
