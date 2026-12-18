@@ -8,6 +8,12 @@ const Component = () => {
 .generated-constraint {width:200px;position:relative}
 .generated-constraint::before {content:"";background:blue;display:block;height:100px;max-height:50%}
 .generated-constraint-42 {height:120px}
+:is(.generated-constraint-45,.generated-constraint-46,.generated-constraint-47) {height:200px}
+:is(.generated-constraint-45,.generated-constraint-46,.generated-constraint-47)::before {position:absolute;left:20px;top:20px;width:100px;clip:rect(20px,80px,80px,20px)}
+.generated-constraint-46::before {clip:rect(0,0,0,0)}
+.generated-constraint-47::before {clip:auto;width:40px;height:40px;box-sizing:content-box;padding:10px;transform-box:content-box;translate:50% 0}
+.generated-constraint-48::before {float:left;width:40px;height:40px}
+.generated-constraint-48::after {content:"";display:block;margin-top:20px;background:red;height:100px}
 .generated-constraint-43 {height:200px;transform-style:preserve-3d;transform:rotateY(60deg)}
 .generated-constraint-43::before {position:absolute;inset:80px;width:40px;height:40px;transform:translateZ(20px)}
 .generated-constraint-44 {height:200px;transform-style:preserve-3d;transform:rotateX(30deg)}
@@ -231,5 +237,5 @@ export const generatedBoxes = {
 	width: 360,
 	height: 240,
 	fps: 30,
-	durationInFrames: 45,
+	durationInFrames: 49,
 } as const;

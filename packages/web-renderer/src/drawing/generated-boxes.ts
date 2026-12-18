@@ -34,7 +34,6 @@ const collapsesTopMargin = (
 	pseudo: CSSStyleDeclaration,
 ) =>
 	pseudo.display === 'block' &&
-	pseudo.float === 'none' &&
 	style.display === 'block' &&
 	style.position !== 'absolute' &&
 	style.position !== 'fixed' &&
@@ -184,6 +183,7 @@ export const drawGeneratedBoxes = ({
 				'break-after',
 				'break-inside',
 				'position',
+				'clip',
 				'top',
 				'left',
 				'bottom',
@@ -211,6 +211,7 @@ export const drawGeneratedBoxes = ({
 				'outline-offset',
 				'opacity',
 				'transform',
+				'transform-box',
 				'transform-origin',
 				'backface-visibility',
 				'translate',
@@ -260,7 +261,7 @@ export const drawGeneratedBoxes = ({
 				if (matrix.inverse().m33 < 0) box.style.visibility = 'hidden';
 			}
 
-			if (pseudo.position !== 'absolute') {
+			if (pseudo.position !== 'absolute' && pseudo.float === 'none') {
 				// A collapsed top margin has already moved the measured host.
 				if (
 					firstInFlow &&
