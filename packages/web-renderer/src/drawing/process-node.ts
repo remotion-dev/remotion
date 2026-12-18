@@ -299,12 +299,14 @@ export const processNode = async ({
 		dimensions.height,
 	);
 
-	const plainOpacity =
+	const unfilteredOpacity =
 		opacity < 1 &&
 		!precompositing.needsMaskImage &&
 		!precompositing.needsSvgClip &&
 		!precompositing.needsFilterPrecompositing &&
-		!precompositing.needsBlendMode &&
+		!precompositing.needsBlendMode;
+	const plainOpacity =
+		unfilteredOpacity &&
 		totalMatrix.a === 1 &&
 		totalMatrix.d === 1 &&
 		totalMatrix.b === 0 &&
@@ -315,7 +317,7 @@ export const processNode = async ({
 	// Chromium rounds a solid CSS fill like a direct canvas paint. Firefox
 	// instead matches the image composite. The inner layer must not apply
 	// opacity a second time.
-	const userAgent = plainOpacity
+	const userAgent = unfilteredOpacity
 		? (element.ownerDocument.defaultView?.navigator.userAgent ?? '')
 		: '';
 	const canDistributeOpacity =
@@ -748,6 +750,25 @@ export const processNode = async ({
 		const drawPrecomposedCanvas = () => {
 			const left = destinationRect.left - parentRect.x * parentOffsetScale;
 			const top = destinationRect.top - parentRect.y * parentOffsetScale;
+			// Projected groups are already in device pixels. Match Chromium's
+			// group rounding once, after projecting the overlapping children.
+			if (
+				is3DPrecomposition &&
+				unfilteredOpacity &&
+				element.childElementCount > 0 &&
+				!fullLayer.projectedRect &&
+				/Chrome\/|Chromium\//.test(userAgent) &&
+				destinationRect.width === drawable.width &&
+				destinationRect.height === drawable.height &&
+				drawOpacityGroup(context, drawable, {
+					left,
+					top,
+					scale: 1,
+					projection: totalMatrix,
+				})
+			)
+				return;
+
 			if (
 				plainOpacity &&
 				needsGroup &&
@@ -764,7 +785,12 @@ export const processNode = async ({
 				destinationRect.height * scale === drawable.height &&
 				layerPixelWidth === drawable.width &&
 				layerPixelHeight === drawable.height &&
-				drawOpacityGroup(context, drawable, {left, top, scale})
+				drawOpacityGroup(context, drawable, {
+					left,
+					top,
+					scale,
+					projection: null,
+				})
 			)
 				return;
 			if (
