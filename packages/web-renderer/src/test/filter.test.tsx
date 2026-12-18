@@ -1,9 +1,10 @@
 import {expect, test} from 'vitest';
 import {calculateTransforms} from '../drawing/calculate-transforms';
+import {drawCssFilterImage} from '../drawing/css-filter-image';
 import {applySvgFilterToPrecomposedCanvas} from '../drawing/handle-filter';
 import {renderStillOnWeb} from '../render-still-on-web';
+import {cssFilterGrid, filter, filteredGroup} from './fixtures/filter';
 import '../symbol-dispose';
-import {filter} from './fixtures/filter';
 import {filterContainingBlockReference} from './fixtures/filter-containing-block';
 import {
 	svgFilterContainingBlockReference,
@@ -14,6 +15,7 @@ import {
 	svgFilterOffsetReference,
 	svgFilterReviewReference,
 } from './fixtures/svg-filter-reference';
+import {captureNativeReference, countNativePixels} from './native-reference';
 import {testCompositions, testImage} from './utils';
 
 test('should render filter', async () => {
@@ -171,4 +173,48 @@ test('preserves filter containing-block geometry and priority during capture', (
 	} finally {
 		root.remove();
 	}
+});
+
+test.for([cssFilterGrid, filteredGroup])(
+	'matches native CSS filters without canvas filters ($id)',
+	async (composition, t) => {
+		if ('filter' in OffscreenCanvasRenderingContext2D.prototype) {
+			t.skip();
+			return;
+		}
+
+		const reference = await captureNativeReference(composition, 0, {
+			omitBackground: false,
+		});
+		const actual = await (
+			await renderStillOnWeb({
+				composition,
+				frame: 0,
+				licenseKey: 'free-license',
+				inputProps: {},
+				allowHtmlInCanvas: false,
+			})
+		).blob({format: 'png'});
+		expect((await countNativePixels(reference, actual)).mismatchedPixels).toBe(
+			0,
+		);
+	},
+);
+
+test('cancelling CSS filter encoding leaves the original layer intact', async () => {
+	const context = new OffscreenCanvas(32, 32).getContext('2d')!;
+	context.fillStyle = 'red';
+	context.fillRect(0, 0, 32, 32);
+	const controller = new AbortController();
+	const painting = drawCssFilterImage({
+		filter: 'invert(1)',
+		ownerDocument: document,
+		context,
+		signal: controller.signal,
+	});
+	controller.abort();
+	await expect(painting).rejects.toThrow();
+	expect(Array.from(context.getImageData(0, 0, 1, 1).data)).toEqual([
+		255, 0, 0, 255,
+	]);
 });
