@@ -91,6 +91,7 @@ import {filterImage} from './fixtures/filter-image';
 import {flexContainer} from './fixtures/flex-container';
 import {flexPositionedScaled} from './fixtures/flex-positioned-scaled';
 import {generatedBoxes} from './fixtures/generated-boxes';
+import {gradientOrigin} from './fixtures/gradient-origin';
 import {gradientTransparentKeyword} from './fixtures/gradient-transparent-keyword';
 import {
 	canvasBackdrop,
@@ -683,6 +684,7 @@ export const Root: React.FC = () => {
 				<Composition {...lineHeight} />
 				<Composition {...webkitTextFillColor} />
 				<Composition {...webkitTextStroke} />
+				<Composition {...gradientOrigin} />
 				<Composition {...backgroundClipText} />
 				<Composition {...clippedCaption} />
 				<Composition {...backgroundClipText3dTransform} />
