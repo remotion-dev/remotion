@@ -31,7 +31,6 @@ import {
 	getEditorKeyframeValueAtSourceFrame,
 	getEditorKeyframeValueToAdd,
 	isEditorKeyframablePropStatus,
-	normalizeFontWeightForKeyframe,
 } from './keyframe-value';
 import type {EditorOptimisticValue} from './optimistic-value';
 
@@ -168,72 +167,30 @@ export const getSchemaField = (
 	Internals.getFlatSchemaWithAllKeys(schema)[key];
 
 /**
- * Replaces the stored value of an existing keyframe at a composition frame.
- * Returns `null` when the keyframe is missing or the value cannot be interpolated.
+ * Sets the value of a keyframed prop at a frame of its source clock: replaces
+ * the keyframe there, or adds one. The value is written as it is. `null` when
+ * the prop is not keyframed.
  */
 export const getEditorKeyframeValueChange = ({
 	nodePathInfo,
 	effectIndex,
-	track,
 	schema,
 	key,
 	propStatus,
-	frame,
+	sourceFrame,
 	value,
 }: {
 	readonly nodePathInfo: SequenceNodePathInfo;
 	readonly effectIndex: number | null;
-	readonly track: EditorKeyframeTrack;
 	readonly schema: InteractivitySchema;
 	readonly key: string;
 	readonly propStatus: CanUpdateSequencePropStatus | null;
-	readonly frame: number;
+	readonly sourceFrame: number;
 	readonly value: unknown;
 }): EditorKeyframeChange<
 	Extract<EditorKeyframeOperation, {readonly type: 'add'}>
 > | null => {
-	if (
-		propStatus?.status !== 'keyframed' ||
-		value === undefined ||
-		value === null ||
-		!isEditorKeyframablePropStatus({propStatus, schema, key})
-	) {
-		return null;
-	}
-
-	const sourceFrame = getEditorKeyframeSourceFrame({track, propStatus, frame});
-	if (
-		!propStatus.keyframes.some((keyframe) => keyframe.frame === sourceFrame)
-	) {
-		return null;
-	}
-
-	const normalizedValue =
-		getSchemaField(schema, key)?.type === 'font-weight'
-			? normalizeFontWeightForKeyframe(value)
-			: value;
-	if (normalizedValue === null) {
-		return null;
-	}
-
-	if (propStatus.interpolationFunction === 'interpolatePaths') {
-		if (typeof normalizedValue !== 'string') {
-			return null;
-		}
-	} else if (
-		Internals.interpolateKeyframedStatus({
-			frame: sourceFrame,
-			forceSpringAllowTail: null,
-			status: {
-				...propStatus,
-				keyframes: propStatus.keyframes.map((keyframe) =>
-					keyframe.frame === sourceFrame
-						? {...keyframe, value: normalizedValue}
-						: keyframe,
-				),
-			},
-		}) === null
-	) {
+	if (propStatus?.status !== 'keyframed') {
 		return null;
 	}
 
@@ -242,7 +199,7 @@ export const getEditorKeyframeValueChange = ({
 		effectIndex,
 		key,
 		schema,
-		operation: {type: 'add', frame: sourceFrame, value: normalizedValue},
+		operation: {type: 'add', frame: sourceFrame, value},
 	};
 };
 

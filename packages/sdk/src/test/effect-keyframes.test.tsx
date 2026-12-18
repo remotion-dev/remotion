@@ -198,7 +198,7 @@ test('changes of an effect parameter name the effect', () => {
 				frame: 15,
 				durationInFrames: 100,
 			}).change,
-			getEditorKeyframeValueChange({...field, frame: 10, value: 7}),
+			getEditorKeyframeValueChange({...field, sourceFrame: 10, value: 7}),
 			((result) => (result.canEdit ? result.change : null))(
 				getEditorKeyframeEasingChange({
 					...field,

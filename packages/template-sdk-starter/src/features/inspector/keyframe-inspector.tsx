@@ -2,7 +2,6 @@
 
 import {
   getEditorKeyframeSourceFrame,
-  getEditorKeyframeValueChange,
   getEditorSelectionItemKey,
   type EditorKeyframeChange,
 } from "@remotion/sdk";
@@ -10,6 +9,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Button } from "../../components/ui/button";
 import {
   findKeyframedProp,
+  getKeyframeValueChange,
   type KeyframeSelectionItem,
 } from "../timeline/keyframes";
 import { getLayerLabel } from "../layers/layers";
@@ -100,13 +100,8 @@ export const KeyframeInspector: React.FC<{
             keyframe={undefined}
             onCommit={(value) => void commit(value)}
             onPreview={(values) => {
-              const change = getEditorKeyframeValueChange({
-                nodePathInfo: prop.nodePathInfo,
-                effectIndex: prop.effectIndex,
-                track: prop.track,
-                schema: prop.schema,
-                key: prop.key,
-                propStatus: prop.propStatus,
+              const change = getKeyframeValueChange({
+                prop,
                 frame: item.frame,
                 value: values[prop.key],
               });

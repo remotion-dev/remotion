@@ -1,6 +1,5 @@
 import {
   getEditorKeyframeChangeOptimisticValue,
-  getEditorKeyframeValueChange,
   getEditorSelectionItemKey,
   getTimelineKeyframeDeletions,
   type EditorKeyframeChange,
@@ -15,6 +14,7 @@ import {
   getEasingChanges,
   getEasingSelectionItem,
   getKeyframeSelectionItem,
+  getKeyframeValueChange,
   getSelectedKeyframes,
   type EasingSelectionItem,
   type KeyframeSelectionItem,
@@ -78,16 +78,7 @@ export const createKeyframeActions = (core: ActionCore) => {
         notify("The selected keyframe is no longer in the source.");
         return false;
       }
-      const change = getEditorKeyframeValueChange({
-        nodePathInfo: prop.nodePathInfo,
-        effectIndex: prop.effectIndex,
-        track: prop.track,
-        schema: prop.schema,
-        key: prop.key,
-        propStatus: prop.propStatus,
-        frame: item.frame,
-        value,
-      });
+      const change = getKeyframeValueChange({ prop, frame: item.frame, value });
       if (!change) {
         ref.current.host?.sourceVersions.optimisticValues.clear(
           prop.nodePathInfo,

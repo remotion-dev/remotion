@@ -1,7 +1,10 @@
 import {
+  getEditorKeyframeChangeOptimisticValue,
   getEditorKeyframeEasingChange,
   getEditorKeyframeEasingSegments,
   getEditorKeyframes,
+  getEditorKeyframeSourceFrame,
+  getEditorKeyframeValueChange,
   getEditorPropStatuses,
   getEditorSelectionItemKey,
   type EditorKeyframe,
@@ -17,11 +20,12 @@ import {
   type CodemodProject,
   type NodeProps,
 } from "@remotion/codemods";
-import type {
-  CanUpdateSequencePropStatusKeyframed,
-  InteractivitySchema,
-  InteractivitySchemaField,
-  VideoConfigValues,
+import {
+  Internals,
+  type CanUpdateSequencePropStatusKeyframed,
+  type InteractivitySchema,
+  type InteractivitySchemaField,
+  type VideoConfigValues,
 } from "remotion";
 import { getNodeReference, type ResolvedLayer } from "../layers/layers";
 import {
@@ -213,6 +217,72 @@ export const findKeyframedProp = (
   return (
     props.find((prop) => getRowKey(prop.rowNodePathInfo) === rowKey) ?? null
   );
+};
+
+const normalizeFontWeight = (value: unknown): number | null => {
+  if (value === "normal") return 400;
+  if (value === "bold") return 700;
+  if (typeof value === "number") return Number.isFinite(value) ? value : null;
+  if (typeof value === "string" && /^\d+(?:\.\d+)?$/.test(value)) {
+    return Number(value);
+  }
+  return null;
+};
+
+/**
+ * The change of the value of an existing keyframe. Font weights are written
+ * as numbers, and a value that cannot be interpolated is refused.
+ */
+export const getKeyframeValueChange = ({
+  prop,
+  frame,
+  value,
+}: {
+  prop: KeyframedProp;
+  frame: number;
+  value: unknown;
+}): ReturnType<typeof getEditorKeyframeValueChange> => {
+  const { propStatus } = prop;
+  const sourceFrame = getEditorKeyframeSourceFrame({
+    track: prop.track,
+    propStatus,
+    frame,
+  });
+  const written =
+    prop.field.type === "font-weight" ? normalizeFontWeight(value) : value;
+  if (
+    written === undefined ||
+    written === null ||
+    !propStatus.keyframes.some((keyframe) => keyframe.frame === sourceFrame)
+  ) {
+    return null;
+  }
+
+  const change = getEditorKeyframeValueChange({
+    nodePathInfo: prop.nodePathInfo,
+    effectIndex: prop.effectIndex,
+    schema: prop.schema,
+    key: prop.key,
+    propStatus,
+    sourceFrame,
+    value: written,
+  });
+  const preview =
+    change && getEditorKeyframeChangeOptimisticValue({ propStatus, change });
+  if (
+    preview?.type !== "keyframed" ||
+    (propStatus.interpolationFunction === "interpolatePaths"
+      ? typeof written !== "string"
+      : Internals.interpolateKeyframedStatus({
+          status: preview.status,
+          frame: sourceFrame,
+          forceSpringAllowTail: null,
+        }) === null)
+  ) {
+    return null;
+  }
+
+  return change;
 };
 
 export const getEasingChanges = ({
