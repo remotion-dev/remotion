@@ -441,3 +441,57 @@ export const svgShadowGraphs = {
 	durationInFrames: 2,
 	component: ShadowGraphs,
 };
+
+export const wideSvgShadow = {
+	id: 'wide-svg-filter',
+	width: 800,
+	height: 400,
+	durationInFrames: 1,
+	fps: 30,
+	component: () => (
+		<AbsoluteFill style={{backgroundColor: 'white'}}>
+			<svg width={0} height={0}>
+				<defs>
+					<filter
+						id="wide-shadow"
+						x="-10%"
+						y="-20%"
+						width="120%"
+						height="140%"
+						colorInterpolationFilters="sRGB"
+					>
+						<feDropShadow
+							dx={12}
+							dy={8}
+							stdDeviation={4}
+							floodColor="black"
+							floodOpacity={0.5}
+						/>
+					</filter>
+				</defs>
+			</svg>
+			<div
+				style={{
+					position: 'absolute',
+					left: 100,
+					top: 100,
+					width: 600,
+					height: 200,
+					backgroundColor: '#edf7ff',
+					filter: 'url(#wide-shadow)',
+				}}
+			>
+				<div
+					style={{
+						position: 'absolute',
+						left: 40,
+						top: 30,
+						width: 400,
+						height: 120,
+						backgroundColor: '#e35a12',
+					}}
+				/>
+			</div>
+		</AbsoluteFill>
+	),
+};

@@ -297,6 +297,7 @@ import {
 	svgFilterBoundingBoxReference,
 	svgFilterFractionalReference,
 	svgFilterOffsetReference,
+	wideSvgShadow,
 	svgShadowGraphs,
 	svgFilterReviewReference,
 	svgFilterContainingBlockReference,
@@ -663,6 +664,7 @@ export const Root: React.FC = () => {
 				<Composition {...svgFilterFractionalReference} />
 				<Composition {...svgFilterOffsetReference} />
 				<Composition {...svgShadowGraphs} />
+				<Composition {...wideSvgShadow} />
 				<Composition {...svgFilterReviewReference} />
 				<Composition {...svgFilterContainingBlockReference} />
 				<Composition {...filterContainingBlockReference} />

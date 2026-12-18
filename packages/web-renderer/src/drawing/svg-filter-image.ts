@@ -58,9 +58,21 @@ export const drawSvgFilterImage = async ({
 	host.style.height = resource.height + 'px';
 	host.style.filter = resource.filter;
 	const data = await imageBlobDataUrl(await source.convertToBlob(), signal);
-	host.style.backgroundImage = 'url("' + data + '")';
-	host.style.backgroundPosition = -left + 'px ' + -top + 'px';
-	host.style.backgroundRepeat = 'no-repeat';
+	// WebKit can fire load on the outer SVG before decoding an HTML
+	// background. An SVG image participates in the document's loading.
+	const inner = ownerDocument.createElementNS(ns, 'svg');
+	const image = ownerDocument.createElementNS(ns, 'image');
+	for (const node of [inner, image]) {
+		node.setAttribute('width', String(source.width));
+		node.setAttribute('height', String(source.height));
+	}
+
+	image.setAttribute('href', data);
+	inner.style.position = 'absolute';
+	inner.style.left = -left + 'px';
+	inner.style.top = -top + 'px';
+	inner.append(image);
+	host.append(inner);
 	group.append(host);
 	svg.append(resource.clone, group);
 	const output = await turnSvgIntoDrawable(svg, null, null);

@@ -18,6 +18,7 @@ import {
 	svgFilterBoundingBoxReference,
 	svgFilterFractionalReference,
 	svgFilterOffsetReference,
+	wideSvgShadow,
 	svgShadowGraphs,
 	svgFilterReviewReference,
 } from './fixtures/svg-filter-reference';
@@ -359,4 +360,13 @@ test('positions untransformed SVG filter regions and primitive bounds in WebKit'
 		),
 	};
 	await expectNativePixels({composition, frame: 0, scale: 1});
+});
+
+test('loads the entire raster before applying an SVG shadow in WebKit', async (t) => {
+	if ('filter' in CanvasRenderingContext2D.prototype) {
+		t.skip();
+		return;
+	}
+
+	await expectNativePixels({composition: wideSvgShadow, frame: 0, scale: 1});
 });
