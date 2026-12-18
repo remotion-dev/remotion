@@ -55,31 +55,50 @@ export const getProgramSourceEdits = ({
 }): SourceEdit[] => {
 	const edits: SourceEdit[] = [];
 	const endOfLine = getEndOfLine(input);
-	const currentStatements = new Set(ast.program.body);
+	const previousByStatement = new Map(
+		ast.program.body.map((statement, index) => [
+			statement,
+			index === 0 ? ast.program.directives.at(-1) : ast.program.body[index - 1],
+		]),
+	);
 	const hasImports = ast.program.body.some(
 		(statement) => statement.type === 'ImportDeclaration',
 	);
-	const canContinueExpression = (statement: Statement | undefined) =>
+	const needsSemicolonBefore = (statement: Statement | undefined) =>
 		statement?.loc &&
-		['(', '[', '+', '-', '/', '`', '<'].includes(
+		['(', '[', '+', '-', '/', '`', '<', ';'].includes(
 			input[recastLocToOffset(input, statement.loc.start)],
 		);
-	let previous: Directive | Statement | undefined =
-		ast.program.directives.at(-1);
 	for (const [index, statement] of originalBody.entries()) {
-		if (currentStatements.has(statement) || !statement.loc) {
-			previous = statement;
+		if (previousByStatement.has(statement) || !statement.loc) {
 			continue;
 		}
 
 		const next = originalBody[index + 1];
+		const previous = previousByStatement.get(next);
 		const keepSemicolon =
 			previous?.loc &&
-			currentStatements.has(next) &&
-			canContinueExpression(next) &&
-			canEndWithExpression(previous) &&
+			needsSemicolonBefore(next) &&
+			(canEndWithExpression(previous) ||
+				(next.type === 'EmptyStatement' &&
+					previous.type === 'ImportDeclaration')) &&
 			input[recastLocToOffset(input, previous.loc.end) - 1] !== ';';
 		const end = recastLocToOffset(input, statement.loc.end);
+		const beforeSemicolon =
+			statement.type === 'ExpressionStatement'
+				? statement.expression
+				: statement.type === 'ImportDeclaration'
+					? statement.source
+					: null;
+		const comments = (beforeSemicolon?.trailingComments ?? []).flatMap(
+			({loc}) => {
+				if (!loc) return [];
+				const commentEnd = recastLocToOffset(input, loc.end);
+				return commentEnd <= end
+					? [input.slice(recastLocToOffset(input, loc.start), commentEnd)]
+					: [];
+			},
+		);
 		const separator =
 			hasImports && statement.type === 'ImportDeclaration'
 				? /^[ \t]*(?:\r?\n)?/
@@ -87,7 +106,7 @@ export const getProgramSourceEdits = ({
 		edits.push({
 			start: recastLocToOffset(input, statement.loc.start),
 			end: end + (input.slice(end).match(separator)?.[0].length ?? 0),
-			replacement: keepSemicolon ? ';' : '',
+			replacement: [...comments, keepSemicolon ? ';' : ''].join(endOfLine),
 		});
 	}
 
@@ -113,7 +132,7 @@ export const getProgramSourceEdits = ({
 		const nextOriginal = ast.program.body
 			.slice(index + 1)
 			.find((candidate) => originalStatements.has(candidate) && candidate.loc);
-		const needsSemicolon = canContinueExpression(nextOriginal);
+		const needsSemicolon = needsSemicolonBefore(nextOriginal);
 		const printed = inserted
 			.map((candidate) =>
 				printNodeWithSourceStyle({

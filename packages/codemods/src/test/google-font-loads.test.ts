@@ -247,16 +247,48 @@ test.each([
 	["const title = 'Hello'", ';'],
 	['function title() {}', ''],
 ])(
-	'cleanup preserves the statement boundary after %s',
+	'cleanup preserves comments and the statement boundary after %s',
 	(previous, separator) => {
-		const source = `import {loadFont} from '@remotion/google-fonts/Roboto'
+		const source = `import {loadFont} from '@remotion/google-fonts/Roboto' /* Title */;
 ${previous}
 loadFont()
+
+// Print each title
 ;[title].forEach(log)`;
 		const project = {rootDir: '/', files: {[filePath]: source}};
 		const {changes} = removeUnusedGoogleFontLoads({project, filePath});
 		expect(applyCodemodChanges(project, changes).files[filePath]).toBe(
-			`${previous}\n${separator}[title].forEach(log)`,
+			`/* Title */\n${previous}\n// Print each title\n${separator}[title].forEach(log)`,
 		);
 	},
 );
+
+test('switching fonts after a directive keeps the same layer editable', () => {
+	const source = `'use client'
+import {loadFont} from '@remotion/google-fonts/Roboto';
+loadFont()
+// Set up the layers
+;[1, 2].forEach(log)
+export const Video = () => <div style={{fontFamily: 'Roboto'}} />`;
+	const project = {rootDir: '/', files: {[filePath]: source}};
+	const [node] = getNodes({project, filePath});
+	const {changes} = updateNodeProps({
+		project,
+		node,
+		updates: [
+			{
+				key: 'style.fontFamily',
+				value: 'Open Sans',
+				defaultValue: null,
+				googleFont: {...font, fontFamily: 'Open Sans'},
+			},
+		],
+	});
+	const updated = applyCodemodChanges(project, changes);
+	expect(updated.files[filePath]).toContain("fontFamily: 'Open Sans'");
+	expect(updated.files[filePath]).not.toContain('Roboto');
+	expect(updated.files[filePath]).toContain('// Set up the layers');
+	expect(getNodes({project: updated, filePath})[0].nodePath).toEqual(
+		node.nodePath,
+	);
+});
