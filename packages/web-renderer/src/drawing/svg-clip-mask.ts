@@ -7,11 +7,14 @@ export const createInsetDrawable = ({
 	clipPath,
 	fill,
 	...layout
-}: Parameters<typeof createNativeMaskSvg>[0] & {
+}: Omit<Parameters<typeof createNativeMaskSvg>[0], 'paintCapturePadding'> & {
 	clipPath: string;
 	fill: InsetPaint | null;
 }) => {
-	const {svg, target} = createNativeMaskSvg(layout);
+	const {svg, target} = createNativeMaskSvg({
+		...layout,
+		paintCapturePadding: null,
+	});
 	if (fill !== null) {
 		target.replaceChildren(...fill.children);
 		target.style.backgroundColor = fill.background;
@@ -68,6 +71,7 @@ export const createSvgClipMask = ({
 		);
 	const {svg, target} = createNativeMaskSvg({
 		ownerDocument: resource.ownerDocument,
+		paintCapturePadding: null,
 		maskRect: scaleRect(maskRect),
 		precomposeRect: scaleRect(precomposeRect),
 		referenceRect: scaleRect(referenceRect),
