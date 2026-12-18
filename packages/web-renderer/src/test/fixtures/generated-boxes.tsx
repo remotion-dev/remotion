@@ -56,6 +56,30 @@ const Component = () => {
 		);
 	}
 
+	if (frame === 139 || frame === 161 || frame === 162) {
+		return (
+			<AbsoluteFill style={{background: 'white'}}>
+				<style>{`
+.generated-gutter[data-frame="161"]::-webkit-scrollbar{width:15px}
+.generated-gutter[data-frame="162"]::-webkit-scrollbar{width:22px}
+.generated-gutter::before,.generated-gutter::after{content:"";width:40px;height:40px;background:blue}
+`}</style>
+				<div
+					className="generated-gutter"
+					data-frame={frame}
+					style={{
+						width: 100,
+						height: 100,
+						display: 'flex',
+						justifyContent: 'space-between',
+						overflow: 'auto',
+						scrollbarGutter: 'stable',
+					}}
+				/>
+			</AbsoluteFill>
+		);
+	}
+
 	if (frame >= 143) {
 		const flex = frame === 146 || frame === 147 || frame >= 152;
 		const height =
@@ -135,29 +159,6 @@ const Component = () => {
 						}}
 					/>
 				</div>
-			</AbsoluteFill>
-		);
-	}
-
-	if (frame === 139) {
-		return (
-			<AbsoluteFill style={{background: 'white'}}>
-				<style>
-					{
-						'.generated-gutter::before,.generated-gutter::after{content:"";width:40px;height:40px;background:blue}'
-					}
-				</style>
-				<div
-					className="generated-gutter"
-					style={{
-						width: 100,
-						height: 100,
-						display: 'flex',
-						justifyContent: 'space-between',
-						overflow: 'auto',
-						scrollbarGutter: 'stable',
-					}}
-				/>
 			</AbsoluteFill>
 		);
 	}
@@ -726,5 +727,5 @@ export const generatedBoxes = {
 	width: 360,
 	height: 240,
 	fps: 30,
-	durationInFrames: 161,
+	durationInFrames: 163,
 } as const;

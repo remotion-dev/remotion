@@ -759,6 +759,25 @@ export const drawGeneratedBoxes = async ({
 		viewport.style.outlineOffset = style.outlineOffset;
 	}
 
+	// A custom scrollbar can reserve space even on overlay-scrollbar systems.
+	// Carry its width into the isolated document so flex items see the same gutter.
+	if (
+		style.getPropertyValue('scrollbar-gutter').includes('stable') &&
+		style.scrollbarWidth === 'auto' &&
+		CSS.supports('selector(::-webkit-scrollbar)')
+	) {
+		const scrollbar = getComputedStyle(element, '::-webkit-scrollbar');
+		if (/^\d+(?:\.\d+)?px$/.test(scrollbar.width)) {
+			viewport.className = 'generated-viewport';
+			const sheet = document.createElement('style');
+			sheet.textContent =
+				'.generated-viewport::-webkit-scrollbar {width: ' +
+				scrollbar.width +
+				'}';
+			viewport.appendChild(sheet);
+		}
+	}
+
 	// Reuse unchanged decorations across frames without caching live styles.
 	const key = JSON.stringify([w, h, viewport.outerHTML]);
 	const entry = cache.get(element);

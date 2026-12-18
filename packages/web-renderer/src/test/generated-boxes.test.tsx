@@ -43,7 +43,7 @@ test.for([
 	},
 	{
 		name: 'stacking',
-		frames: [126, 127, 128, 129, 132, 133, 135, 136, 138, 139, 143, 144],
+		frames: [126, 127, 128, 129, 132, 133, 135, 136, 138, 161, 143, 144],
 	},
 	{
 		name: 'sizing',
@@ -60,6 +60,18 @@ test.for([
 		columns: 4,
 		testId: `generated-boxes-${name}`,
 		scale: null,
+	});
+});
+
+// A stable gutter can be zero or nonzero depending on system scrollbar settings.
+// Compare the default and both authored widths to this browser's own layout.
+test('generated boxes keep the scrollbar gutter', async () => {
+	await expectNativePixels({
+		columns: 3,
+		cases: [139, 161, 162].map((frame) => ({
+			composition: generatedBoxes,
+			frame,
+		})),
 	});
 });
 
