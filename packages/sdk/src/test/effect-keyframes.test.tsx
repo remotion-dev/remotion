@@ -189,11 +189,13 @@ test('changes of an effect parameter name the effect', () => {
 			getEditorKeyframeToggle({...field, frame: 15, durationInFrames: 100})
 				.change,
 			getEditorKeyframeValueChange({...field, frame: 10, value: 7}),
-			getEditorKeyframeEasingChange({
-				...field,
-				segmentIndex: 0,
-				easing: {type: 'linear'},
-			}),
+			((result) => (result.canEdit ? result.change : null))(
+				getEditorKeyframeEasingChange({
+					...field,
+					segmentIndex: 0,
+					easing: {type: 'linear'},
+				}),
+			),
 			getEditorKeyframeSettingsChange({
 				...field,
 				settings: getEditorKeyframeSettings(propStatus),

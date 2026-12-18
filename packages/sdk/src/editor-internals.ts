@@ -102,11 +102,10 @@ export {getKeyframeToggleWithDefault, getSchemaField} from './keyframes';
 export {
 	canEditKeyframeEasing,
 	getEasingSegmentIndex,
-	getKeyframeEasingUpdate,
 	getKeyframeSegmentEasing,
 	getKeyframeSegments,
 } from './keyframe-easing';
-export type {KeyframeSegment, SelectedEasingUpdate} from './keyframe-easing';
+export type {KeyframeSegment} from './keyframe-easing';
 export {
 	DEFAULT_DURATION_REST_THRESHOLD,
 	SPRING_DECIMAL_PLACES,

@@ -226,7 +226,7 @@ export const getEasingChanges = ({
 }): EditorKeyframeChange[] =>
   items.flatMap((item) => {
     const prop = findKeyframedProp(keyframedProps, item);
-    const change =
+    const result =
       prop &&
       getEditorKeyframeEasingChange({
         nodePathInfo: prop.nodePathInfo,
@@ -237,5 +237,5 @@ export const getEasingChanges = ({
         segmentIndex: item.segmentIndex,
         easing,
       });
-    return change ? [change] : [];
+    return result?.canEdit ? [result.change] : [];
   });

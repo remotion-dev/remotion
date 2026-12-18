@@ -1,11 +1,20 @@
 import {
-	EditorInternals,
 	findEditorLayers,
 	getEditorKeyframeChangeOptimisticValue,
+	getEditorKeyframeEasingChange,
+	getTimelineKeyframeEasing,
 	type EditorKeyframeEasing,
-	type SelectedEasingUpdate,
+	type SequenceNodePathInfo,
 } from '@remotion/sdk';
-import type {DragOverrideValue, PropStatuses} from 'remotion';
+import {LINEAR_KEYFRAME_EASING} from '@remotion/studio-shared';
+import type {
+	CanUpdateSequencePropStatus,
+	CanUpdateSequencePropStatusKeyframed,
+	DragOverrideValue,
+	InteractivitySchema,
+	PropStatuses,
+	SequencePropsSubscriptionKey,
+} from 'remotion';
 import {Internals} from 'remotion';
 import type {EditorLayer} from '../../helpers/get-timeline-sequence-sort-key';
 import {getProjectedEffectPropStatuses} from '../../helpers/optimistic-effect-projection';
@@ -19,15 +28,75 @@ import type {
 	TimelineSelection,
 } from './TimelineSelection';
 
-const {getKeyframeEasingUpdate} = EditorInternals;
-
 export type EasingSelection = TimelineEasingSelection;
 export type TimelineEasingValue = EditorKeyframeEasing;
-export type {SelectedEasingUpdate};
+
+export type SelectedEasingUpdate = {
+	readonly fileName: string;
+	readonly nodePath: SequencePropsSubscriptionKey;
+	readonly nodePathInfo: SequenceNodePathInfo;
+	readonly fieldKey: string;
+	readonly schema: InteractivitySchema;
+	readonly segmentIndex: number;
+	readonly currentEasing: EditorKeyframeEasing;
+	readonly propStatus: CanUpdateSequencePropStatusKeyframed;
+} & (
+	| {readonly type: 'sequence'}
+	| {readonly type: 'effect'; readonly effectIndex: number}
+);
 
 const isEasingSelection = (
 	selection: TimelineSelection,
 ): selection is EasingSelection => selection.type === 'easing';
+
+const getEasingUpdate = ({
+	selection,
+	field,
+	schema,
+	propStatus,
+}: {
+	readonly selection: EasingSelection;
+	readonly field:
+		| {readonly type: 'sequence'; readonly fieldKey: string}
+		| {
+				readonly type: 'effect';
+				readonly effectIndex: number;
+				readonly fieldKey: string;
+		  };
+	readonly schema: InteractivitySchema;
+	readonly propStatus: CanUpdateSequencePropStatus | null;
+}): SelectedEasingUpdate | null => {
+	if (propStatus?.status !== 'keyframed') {
+		return null;
+	}
+
+	const easing = getTimelineKeyframeEasing({
+		schema,
+		key: field.fieldKey,
+		propStatus,
+		segmentIndex: selection.segmentIndex,
+	});
+	// A stale selection whose segment is gone is still sent, and the save reports
+	// that the segment index is out of range.
+	if (!easing.canEdit && easing.reason !== 'segment-not-found') {
+		return null;
+	}
+
+	const nodePath = selection.nodePathInfo.sequenceSubscriptionKey;
+	return {
+		...(field.type === 'sequence'
+			? {type: 'sequence' as const}
+			: {type: 'effect' as const, effectIndex: field.effectIndex}),
+		fileName: nodePath.absolutePath,
+		nodePath,
+		nodePathInfo: selection.nodePathInfo,
+		fieldKey: field.fieldKey,
+		schema,
+		segmentIndex: selection.segmentIndex,
+		currentEasing: easing.canEdit ? easing.easing : LINEAR_KEYFRAME_EASING,
+		propStatus,
+	};
+};
 
 export const getSelectedEasingUpdate = ({
 	selection,
@@ -61,10 +130,9 @@ export const getSelectedEasingUpdate = ({
 			return null;
 		}
 
-		return getKeyframeEasingUpdate({
+		return getEasingUpdate({
+			selection,
 			field,
-			nodePathInfo: selection.nodePathInfo,
-			segmentIndex: selection.segmentIndex,
 			schema: sequence.controls.schema,
 			propStatus: getStudioSequencePropStatus(
 				propStatuses,
@@ -88,14 +156,13 @@ export const getSelectedEasingUpdate = ({
 		nodePath,
 		effectIndex: field.effectIndex,
 	});
-	return getKeyframeEasingUpdate({
+	return getEasingUpdate({
+		selection,
 		field,
-		nodePathInfo: selection.nodePathInfo,
-		segmentIndex: selection.segmentIndex,
 		schema: effect.schema,
 		propStatus:
 			effectStatus.type === 'can-update-effect'
-				? effectStatus.props[field.fieldKey]
+				? (effectStatus.props[field.fieldKey] ?? null)
 				: null,
 	});
 };
@@ -128,20 +195,21 @@ export const makeEasingDragOverride = ({
 	readonly update: SelectedEasingUpdate;
 	readonly easing: TimelineEasingValue;
 }): DragOverrideValue | null => {
-	return getEditorKeyframeChangeOptimisticValue({
+	const result = getEditorKeyframeEasingChange({
+		nodePathInfo: update.nodePathInfo,
+		effectIndex: update.type === 'effect' ? update.effectIndex : null,
+		schema: update.schema,
+		key: update.fieldKey,
 		propStatus: update.propStatus,
-		change: {
-			nodePathInfo: update.nodePathInfo,
-			effectIndex: update.type === 'effect' ? update.effectIndex : null,
-			key: update.fieldKey,
-			schema: update.schema,
-			operation: {
-				type: 'easing',
-				segmentIndex: update.segmentIndex,
-				easing,
-			},
-		},
+		segmentIndex: update.segmentIndex,
+		easing,
 	});
+	return result.canEdit
+		? getEditorKeyframeChangeOptimisticValue({
+				propStatus: update.propStatus,
+				change: result.change,
+			})
+		: null;
 };
 
 export const getEasingSelections = (

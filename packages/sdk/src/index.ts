@@ -113,10 +113,14 @@ export {
 	editorKeyframeEasingPresets,
 	getEditorKeyframeEasingChange,
 	getEditorKeyframeEasingSegments,
+	getTimelineKeyframeEasing,
 } from './keyframe-easing';
 export type {
+	EditorKeyframeEasingChangeResult,
 	EditorKeyframeEasingPreset,
 	EditorKeyframeEasingSegment,
+	TimelineKeyframeEasingReason,
+	TimelineKeyframeEasingResult,
 } from './keyframe-easing';
 export {
 	getEditorKeyframeSettings,
@@ -170,7 +174,6 @@ export type {
 	CanvasOutlineSnapPoint,
 	TimelineSequenceTimingLimits,
 	TimelineTrimLimitReason,
-	SelectedEasingUpdate,
 	CubicBezierTuple,
 	EditorMode,
 	SpringEasing,
