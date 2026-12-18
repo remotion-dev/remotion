@@ -282,9 +282,16 @@ test.for([
 	},
 );
 
-test.for(['img', 'picture'])(
-	'cover crops the selected 2x source in %s',
-	async (kind, t) => {
+test.for([
+	{kind: 'img', density: 2, fractional: false, filter: 'none'},
+	{kind: 'picture', density: 2, fractional: false, filter: 'none'},
+	{kind: 'img', density: 1, fractional: true, filter: 'none'},
+	{kind: 'picture', density: 2, fractional: true, filter: 'none'},
+	{kind: 'img', density: 2, fractional: true, filter: 'brightness(1)'},
+	{kind: 'picture', density: 1, fractional: true, filter: 'blur(3px)'},
+])(
+	'cover crops the selected $density x source in $kind (fractional $fractional, $filter)',
+	async ({kind, density, fractional, filter}, t) => {
 		if (t.task.file.projectName !== 'chromium') {
 			t.skip();
 			return;
@@ -301,17 +308,22 @@ test.for(['img', 'picture'])(
 		ctx.fillRect(256, 0, 256, 320);
 		ctx.fillStyle = 'green';
 		ctx.fillRect(0, 160, 512, 160);
-		const srcSet = canvas.toDataURL() + ' 2x';
+		const src = canvas.toDataURL();
+		const srcSet = src + ' ' + density + 'x';
 		const style = {
 			display: 'block',
-			width: 160,
-			height: 120,
+			position: 'absolute',
+			left: fractional ? 16.375 : 0,
+			top: fractional ? 16.625 : 0,
+			width: fractional ? 159.75 : 160,
+			height: fractional ? (filter === 'none' ? 120.75 : 119.75) : 120,
+			filter,
 			objectFit: 'cover',
 		} as const;
 		const composition = {
 			...imageDownscale,
-			width: 160,
-			height: 120,
+			width: fractional ? 192 : 160,
+			height: fractional ? 152 : 120,
 			durationInFrames: 1,
 			component: () =>
 				kind === 'picture' ? (
@@ -323,21 +335,43 @@ test.for(['img', 'picture'])(
 					<img srcSet={srcSet} style={style} />
 				),
 		};
+		const render = async (component: typeof composition.component) =>
+			(
+				await renderStillOnWeb({
+					composition: {...composition, component},
+					frame: 0,
+					licenseKey: 'free-license',
+					inputProps: {},
+					allowHtmlInCanvas: false,
+				})
+			).blob({format: 'png'});
 		const reference = await captureNativeReference(composition, 0, {
-			omitBackground: false,
+			omitBackground: true,
 		});
-		const actual = await (
-			await renderStillOnWeb({
-				composition,
-				frame: 0,
-				licenseKey: 'free-license',
-				inputProps: {},
-				allowHtmlInCanvas: false,
-			})
-		).blob({format: 'png'});
+		const actual = await render(composition.component);
 		expect(
 			(await compareNativePixels(reference, actual)).mismatchedPixels,
 		).toBe(0);
+		if (fractional && filter === 'none') {
+			// On an odd-height crop, native Chrome and plain src differ by
+			// one channel level at the interior color boundary. Require srcSet
+			// to match src exactly there as well as at the clipping edges.
+			const odd = {...style, height: 119.75};
+			const plain = await render(() => <img src={src} style={odd} />);
+			const responsive = await render(() =>
+				kind === 'picture' ? (
+					<picture>
+						<source srcSet={srcSet} />
+						<img style={odd} />
+					</picture>
+				) : (
+					<img srcSet={srcSet} style={odd} />
+				),
+			);
+			expect(
+				(await compareNativePixels(plain, responsive)).mismatchedPixels,
+			).toBe(0);
+		}
 	},
 );
 

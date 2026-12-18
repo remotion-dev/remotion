@@ -527,11 +527,21 @@ const drawReplacedElement = async ({
 		const destWidth = intrinsicSize.width * scaleX;
 		const destHeight = intrinsicSize.height * scaleY;
 
+		// Keep clipping, filter allocation and compositing on the same pixel
+		// grid as the fitted bitmap, even when the layout box is fractional.
+		const box = snapImage
+			? new DOMRect(
+					result.destX,
+					result.destY,
+					result.destWidth,
+					result.destHeight,
+				)
+			: dimensions;
 		const overflowsBox =
-			destX < dimensions.left ||
-			destY < dimensions.top ||
-			destX + destWidth > dimensions.left + dimensions.width ||
-			destY + destHeight > dimensions.top + dimensions.height;
+			destX < box.left ||
+			destY < box.top ||
+			destX + destWidth > box.left + box.width ||
+			destY + destHeight > box.top + box.height;
 
 		if (!overflowsBox) {
 			contextToDraw.drawImage(drawable, destX, destY, destWidth, destHeight);
@@ -541,14 +551,8 @@ const drawReplacedElement = async ({
 		// Crop on a separate canvas instead of clipping this context, so that a
 		// CSS filter set on this context (e.g. blur) can still extend past the box.
 		const {a, b, c, d} = contextToDraw.getTransform();
-		const cropWidth = Math.max(
-			1,
-			Math.ceil(dimensions.width * Math.hypot(a, b)),
-		);
-		const cropHeight = Math.max(
-			1,
-			Math.ceil(dimensions.height * Math.hypot(c, d)),
-		);
+		const cropWidth = Math.max(1, Math.ceil(box.width * Math.hypot(a, b)));
+		const cropHeight = Math.max(1, Math.ceil(box.height * Math.hypot(c, d)));
 		// The transformed box can be much larger than the visible frame.
 		// Limit filter work to the frame and its contributing pixels.
 		// Clip directly if no overflow is needed or even that exceeds budget.
@@ -557,12 +561,7 @@ const drawReplacedElement = async ({
 			(responsiveCrop && contextToDraw.filter === 'none')
 		) {
 			const clip = new Path2D();
-			clip.rect(
-				dimensions.left,
-				dimensions.top,
-				dimensions.width,
-				dimensions.height,
-			);
+			clip.rect(box.left, box.top, box.width, box.height);
 			const draw = (target: OffscreenCanvasRenderingContext2D) =>
 				target.drawImage(drawable, destX, destY, destWidth, destHeight);
 			if (drawVisibleCrop(contextToDraw, clip, draw)) return;
@@ -584,24 +583,15 @@ const drawReplacedElement = async ({
 			throw new Error('Could not get 2D context to crop image');
 		}
 
-		cropContext.scale(
-			cropWidth / dimensions.width,
-			cropHeight / dimensions.height,
-		);
+		cropContext.scale(cropWidth / box.width, cropHeight / box.height);
 		cropContext.drawImage(
 			drawable,
-			destX - dimensions.left,
-			destY - dimensions.top,
+			destX - box.left,
+			destY - box.top,
 			destWidth,
 			destHeight,
 		);
-		contextToDraw.drawImage(
-			crop,
-			dimensions.left,
-			dimensions.top,
-			dimensions.width,
-			dimensions.height,
-		);
+		contextToDraw.drawImage(crop, box.left, box.top, box.width, box.height);
 		return;
 	}
 
