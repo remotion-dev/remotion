@@ -4,7 +4,7 @@ import {hasLocalLayers} from './inset-paint';
 import {isWebKit} from './opacity';
 import {svgStylesBeforeFilter} from './preserve-svg-style-selectors';
 import {
-	hasBlendingDescendants,
+	needsInlineBackground,
 	turnSvgIntoDrawable,
 } from './turn-svg-into-drawable';
 
@@ -53,7 +53,7 @@ export const getGradientImage = async ({
 		return null;
 	// A separately painted background is invisible to blend operations
 	// inside the serialized SVG. Keep the two in the same image.
-	if (element instanceof SVGSVGElement && hasBlendingDescendants(element))
+	if (element instanceof SVGSVGElement && needsInlineBackground(element))
 		return null;
 	const w = Math.ceil(width * scale);
 	const h = Math.ceil(height * scale);

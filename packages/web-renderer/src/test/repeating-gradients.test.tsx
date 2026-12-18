@@ -246,14 +246,21 @@ const svgStripes = (oversized: boolean) => ({
 				}}
 			>
 				<style>
-					{'foreignObject {display:none !important} svg svg rect {fill:lime}'}
+					{
+						'foreignObject {display:none !important} svg rect {fill:red} svg svg rect {fill:lime} svg[style*="position:"] {background:lime !important}'
+					}
 				</style>
 				<rect
 					width={80}
 					height={80}
-					fill="red"
+					fill="black"
 					style={{mixBlendMode: oversized ? 'normal' : 'multiply'}}
 				/>
+				{!oversized && (
+					<text x={1} y={95}>
+						A
+					</text>
+				)}
 			</svg>
 		</AbsoluteFill>
 	),
@@ -407,4 +414,23 @@ test('retries the authored SVG when a blend wrapper data image is blocked', asyn
 		src.mockRestore();
 		revoke.mockRestore();
 	}
+});
+
+test('keeps inherited foreignObject backgrounds distinct between SVG use instances', async () => {
+	const frame = 9;
+	const reference = await captureNativeReference(repeatingGradients, frame, {
+		omitBackground: false,
+	});
+	const actual = await (
+		await renderStillOnWeb({
+			composition: repeatingGradients,
+			frame,
+			licenseKey: 'free-license',
+			inputProps: {},
+			allowHtmlInCanvas: false,
+		})
+	).blob({format: 'png'});
+	expect((await compareNativePixels(reference, actual)).mismatchedPixels).toBe(
+		0,
+	);
 });

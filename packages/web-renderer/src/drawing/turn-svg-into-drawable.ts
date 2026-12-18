@@ -460,7 +460,16 @@ const tracksVisibility = ({
 	}
 };
 
-export const hasBlendingDescendants = (svg: SVGSVGElement) =>
+// Firefox also paints foreignObject inside <use>. Baking the source
+// background into the template loses each instance's inherited paint.
+export const needsInlineBackground = (svg: SVGSVGElement) =>
+	Boolean(
+		/Firefox\//.test(
+			svg.ownerDocument.defaultView?.navigator.userAgent ?? '',
+		) &&
+		svg.querySelector('use') &&
+		svg.querySelector('foreignObject'),
+	) ||
 	Array.from(svg.querySelectorAll('*')).some(
 		(child) => getComputedStyle(child).mixBlendMode !== 'normal',
 	);
@@ -764,13 +773,16 @@ export const turnSvgIntoDrawable = (
 		Boolean(visibility?.has(svg));
 	// The composer already painted the resolved gradient. Strip it only on the clone.
 	const paintedBackground = visibility?.paintedSvgBackgrounds.has(svg);
-	const inlineBlend =
+	const inlineBackground =
 		!paintedBackground &&
 		!visibilityOverrides.has(0) &&
 		rootStyle.backgroundImage.includes('gradient(') &&
-		hasBlendingDescendants(svg);
+		needsInlineBackground(svg);
+	// Computed style is live. Snapshot before temporary text layout styles
+	// can activate attribute selectors on the source SVG.
+	const resolvedBackground = inlineBackground ? rootStyle.background : '';
 	const authoredElements =
-		inlineBlend ||
+		inlineBackground ||
 		saved ||
 		paintedBackground ||
 		textElements.length > 0 ||
@@ -913,7 +925,7 @@ export const turnSvgIntoDrawable = (
 	).filter(Boolean);
 	const svgForSerialization =
 		!saved &&
-		!inlineBlend &&
+		!inlineBackground &&
 		!paintedBackground &&
 		properties.length === 0 &&
 		textStyles.length === 0 &&
@@ -1106,7 +1118,7 @@ export const turnSvgIntoDrawable = (
 	const agent = svg.ownerDocument.defaultView?.navigator.userAgent ?? '';
 	let imageRoot = svgForSerialization;
 	if (
-		inlineBlend ||
+		inlineBackground ||
 		(visibilityOverrides.has(0) &&
 			svg.querySelector('foreignObject') &&
 			(/Chrome\/|Chromium\//.test(agent) ||
@@ -1135,7 +1147,7 @@ export const turnSvgIntoDrawable = (
 				svgForSerialization.setAttribute(axis, '0');
 		}
 
-		if (inlineBlend) {
+		if (inlineBackground) {
 			// A standalone SVG's document background sits outside the child blend
 			// group in Chromium. Preserve the inline SVG formatting context instead.
 			const viewport = svg.ownerDocument.createElementNS(
@@ -1152,7 +1164,7 @@ export const turnSvgIntoDrawable = (
 			svgForSerialization.style.display = 'block';
 			svgForSerialization.style.setProperty(
 				'background',
-				rootStyle.background,
+				resolvedBackground,
 				'important',
 			);
 			viewport.appendChild(svgForSerialization);
@@ -1287,7 +1299,7 @@ export const turnSvgIntoDrawable = (
 			// Chromium taints canvases drawn from blob SVGs containing foreignObject.
 			const hasForeignObject = Boolean(svg.querySelector('foreignObject'));
 			let url =
-				inlineBlend || hasForeignObject ? null : URL.createObjectURL(blob);
+				inlineBackground || hasForeignObject ? null : URL.createObjectURL(blob);
 
 			image.onload = function () {
 				if (url !== null) URL.revokeObjectURL(url);
@@ -1297,8 +1309,16 @@ export const turnSvgIntoDrawable = (
 			image.onerror = () => {
 				// A page can allow blob images but deny data images. Retry only
 				// when the synthetic wrapper introduced the foreignObject.
-				if (inlineBlend && !hasForeignObject && url === null) {
-					const fallback = new Blob([serializeSvg(svgForSerialization)], {
+				if (inlineBackground && !hasForeignObject && url === null) {
+					// Keep the outer SVG because selectors already exclude the
+					// synthetic root. Remove only its foreignObject viewport.
+					svgForSerialization.parentElement!.replaceWith(svgForSerialization);
+					imageRoot.style.setProperty(
+						'background',
+						resolvedBackground,
+						'important',
+					);
+					const fallback = new Blob([serializeSvg(imageRoot)], {
 						type: blob.type,
 					});
 					url = URL.createObjectURL(fallback);
