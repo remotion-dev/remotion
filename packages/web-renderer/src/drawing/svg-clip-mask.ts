@@ -42,15 +42,17 @@ const copyGeometry = (original: SVGElement, child: SVGElement) => {
 	}
 
 	const geometry =
-		original instanceof SVGUseElement
-			? ['x', 'y']
-			: original instanceof SVGRectElement
-				? ['x', 'y', 'width', 'height', 'rx', 'ry']
-				: original instanceof SVGCircleElement
-					? ['cx', 'cy', 'r']
-					: original instanceof SVGEllipseElement
-						? ['cx', 'cy', 'rx', 'ry']
-						: [];
+		original instanceof SVGPathElement
+			? ['d']
+			: original instanceof SVGUseElement
+				? ['x', 'y']
+				: original instanceof SVGRectElement
+					? ['x', 'y', 'width', 'height', 'rx', 'ry']
+					: original instanceof SVGCircleElement
+						? ['cx', 'cy', 'r']
+						: original instanceof SVGEllipseElement
+							? ['cx', 'cy', 'rx', 'ry']
+							: [];
 	for (const property of geometry) {
 		child.style.setProperty(
 			property,

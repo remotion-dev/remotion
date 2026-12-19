@@ -1432,3 +1432,46 @@ test('keeps transitive backdrop samples across z-index order in oversized masks'
 			.mismatchedPixels,
 	).toBe(0);
 });
+
+test('keeps stylesheet path data on a filtered SVG clip', async () => {
+	const shape = 'M30 10H90V70H30Z';
+	const result = await renderStillOnWeb({
+		composition: {
+			id: 'path-data-clip',
+			width: 120,
+			height: 80,
+			fps: 30,
+			durationInFrames: 1,
+			component: () => (
+				<svg
+					width={120}
+					height={80}
+					style={{filter: 'drop-shadow(0 0 0 blue)', clipPath: 'url(#cutout)'}}
+				>
+					<style>{`.cut{d:path("${shape}")}`}</style>
+					<defs>
+						<clipPath id="cutout">
+							<path className="cut" d="M0 0H120V80H0Z" />
+						</clipPath>
+					</defs>
+					<rect width={120} height={80} fill="red" />
+				</svg>
+			),
+		},
+		frame: 0,
+		licenseKey: 'free-license',
+		allowHtmlInCanvas: false,
+		inputProps: {},
+	});
+	const bitmap = await createImageBitmap(await result.blob({format: 'png'}));
+	const ctx = new OffscreenCanvas(120, 80).getContext('2d')!;
+	ctx.drawImage(bitmap, 0, 0);
+	bitmap.close();
+	const actual = ctx.getImageData(0, 0, 120, 80).data;
+	ctx.clearRect(0, 0, 120, 80);
+	ctx.fillStyle = 'red';
+	if (CSS.supports('d', `path("${shape}")`)) ctx.fillRect(30, 10, 60, 60);
+	else ctx.fillRect(0, 0, 120, 80);
+	const expected = ctx.getImageData(0, 0, 120, 80).data;
+	expect(actual.findIndex((value, i) => value !== expected[i])).toBe(-1);
+});
