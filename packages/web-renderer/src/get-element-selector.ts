@@ -1,4 +1,7 @@
-export const selectorFor = (element: Element, root: Document | ShadowRoot) => {
+export const getElementSelector = (
+	element: Element,
+	root: Document | ShadowRoot,
+) => {
 	const path: string[] = [];
 	for (
 		let current: Element | null = element;
