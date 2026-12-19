@@ -225,6 +225,7 @@ export const processNode = async ({
 }): Promise<ProcessNodeReturnValue> => {
 	const preserve3d = !isolatedElements.has(element) && preserves3d(element);
 	using transforms = calculateTransforms({
+		filterHandled: internalState.filteredLayer === element,
 		textMeasurement,
 		element,
 		rootElement,
@@ -780,6 +781,7 @@ export const processNode = async ({
 			element,
 			logLevel,
 			internalState:
+				filter ||
 				generatedOpacity ||
 				generatedHostMatrix ||
 				inheritedY ||
@@ -788,6 +790,7 @@ export const processNode = async ({
 							...internalState,
 							disableTextSnap,
 							generatedHostMatrix,
+							filteredLayer: filter ? element : null,
 							generatedOpacity,
 							textAncestorY: internalState.textAncestorY + inheritedY,
 						}

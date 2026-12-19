@@ -572,25 +572,97 @@ test.for(['visible', 'hidden', 'clip'])(
 		).toEqual([0, 128, 0, 255]);
 	},
 );
-test('captures zoomed child filters in blend groups', async (t) => {
-	if (!('filter' in OffscreenCanvasRenderingContext2D.prototype))
-		return t.skip();
+test.for(['blend', 'mask'])(
+	'captures zoomed child filters in %s groups',
+	async (mode, t) => {
+		if (!('filter' in OffscreenCanvasRenderingContext2D.prototype))
+			return t.skip();
+		const result = await renderStillOnWeb({
+			composition: {
+				id: 'zoomed-' + mode + '-filter',
+				width: 100,
+				height: 20,
+				fps: 30,
+				durationInFrames: 1,
+				component: () => (
+					<div
+						style={{
+							width: 80,
+							height: 10,
+							...(mode === 'blend'
+								? {mixBlendMode: 'multiply'}
+								: {
+										maskImage: 'linear-gradient(black, black)',
+										maskClip: 'no-clip',
+									}),
+						}}
+					>
+						<div
+							style={{
+								zoom: 2,
+								width: 5,
+								height: 5,
+								background: 'red',
+								filter: 'drop-shadow(40px 0 0 blue)',
+							}}
+						/>
+					</div>
+				),
+			},
+			frame: 0,
+			licenseKey: 'free-license',
+			inputProps: {},
+			allowHtmlInCanvas: false,
+		});
+		const ctx = (await result.canvas()).getContext('2d')!;
+		const expected = new OffscreenCanvas(100, 20).getContext('2d')!;
+		expected.fillStyle = 'red';
+		expected.fillRect(0, 0, 10, 10);
+		expected.fillStyle = 'blue';
+		expected.fillRect(80, 0, 10, 10);
+		expect(ctx.getImageData(0, 0, 100, 20).data).toEqual(
+			expected.getImageData(0, 0, 100, 20).data,
+		);
+	},
+);
+
+test('resolves an inherited clip against each box inside a zoomed blur', async () => {
 	const result = await renderStillOnWeb({
 		composition: {
-			id: 'zoomed-blend-filter',
-			width: 100,
+			id: 'zoomed-clip-inherit',
+			width: 80,
 			height: 20,
 			fps: 30,
 			durationInFrames: 1,
 			component: () => (
-				<div style={{width: 80, height: 10, mixBlendMode: 'multiply'}}>
+				<div
+					style={{
+						position: 'relative',
+						zoom: 2,
+						width: 40,
+						height: 10,
+						clipPath: 'inset(0 50% 0 0)',
+						filter: 'blur(0px)',
+					}}
+				>
 					<div
 						style={{
-							zoom: 2,
-							width: 5,
-							height: 5,
+							position: 'absolute',
+							left: -20,
+							width: 40,
+							height: 10,
 							background: 'red',
-							filter: 'drop-shadow(40px 0 0 blue)',
+							clipPath: 'inherit',
+						}}
+					/>
+					<div
+						style={{
+							position: 'absolute',
+							left: 10,
+							width: 10,
+							height: 10,
+							background: 'blue',
+							clipPath: 'inherit',
 						}}
 					/>
 				</div>
@@ -602,7 +674,10 @@ test('captures zoomed child filters in blend groups', async (t) => {
 		allowHtmlInCanvas: false,
 	});
 	const ctx = (await result.canvas()).getContext('2d')!;
-	expect(Array.from(ctx.getImageData(85, 5, 1, 1).data)).toEqual([
-		0, 0, 255, 255,
-	]);
+	const expected = new OffscreenCanvas(80, 20).getContext('2d')!;
+	expected.fillStyle = 'blue';
+	expected.fillRect(20, 0, 10, 20);
+	expect(ctx.getImageData(0, 0, 80, 20).data).toEqual(
+		expected.getImageData(0, 0, 80, 20).data,
+	);
 });

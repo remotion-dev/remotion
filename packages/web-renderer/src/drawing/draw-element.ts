@@ -227,7 +227,10 @@ export const drawElement = async ({
 
 	const finishClipPath = setClipPath({
 		ctx: context,
-		clipPath: fillRect ? 'none' : computedStyle.clipPath,
+		clipPath:
+			fillRect || internalState.filteredLayer === element
+				? 'none'
+				: computedStyle.clipPath,
 		element,
 		rect,
 	});
