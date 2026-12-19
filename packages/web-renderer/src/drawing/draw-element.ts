@@ -278,10 +278,15 @@ export const drawElement = async ({
 		rect,
 	});
 
+	// Skip filters retained for inheritance. Keep the existing identity
+	// surface on leaves to preserve fractional gradient edge rounding.
 	const finishFilter = setFilter({
 		ctx: context,
 		filter:
-			internalState.filteredLayer === element ? 'none' : computedStyle.filter,
+			internalState.filteredLayer === element &&
+			computedStyle.filter !== 'opacity(1)'
+				? 'none'
+				: computedStyle.filter,
 		scale,
 	});
 

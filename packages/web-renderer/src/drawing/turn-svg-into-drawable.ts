@@ -5,6 +5,7 @@ import {
 	insertFontStyleInSvg,
 } from './embed-registered-fonts-in-svg';
 import {preserveSvgAttributeSelectors} from './preserve-svg-style-selectors';
+import {svgInheritedEffects} from './svg-inherited-effects';
 import {instanceInput} from './svg-instance-input';
 
 const textFontProperties = [
@@ -1586,9 +1587,12 @@ export const turnSvgIntoDrawable = (
 		textElements,
 	} = visibility?.svgInstances?.get(svg) ??
 	captureSvgVisibility(svg, visibility);
+	const inherited = svgInheritedEffects.get(svg);
 	const authoredElements =
 		capturedElements ??
-		(needsExplicitDimensions ? [svg, ...svg.querySelectorAll('*')] : null);
+		(inherited || needsExplicitDimensions
+			? [svg, ...svg.querySelectorAll('*')]
+			: null);
 	const textStyles = textElements.map((element) => {
 		if (element.closest('defs, symbol') || isReferenced(element)) return null;
 		const style = getComputedStyle(element);
@@ -1687,6 +1691,7 @@ export const turnSvgIntoDrawable = (
 		registrations.get(name),
 	).filter(Boolean);
 	const svgForSerialization =
+		!inherited &&
 		properties.length === 0 &&
 		textStyles.length === 0 &&
 		embeddedFontStyle === null &&
@@ -1706,6 +1711,14 @@ export const turnSvgIntoDrawable = (
 			const style = repairedStyles[index];
 			if (style !== null) element.setAttribute('style', style);
 		});
+	}
+
+	if (inherited) {
+		for (const {index, property, value} of inherited) {
+			const child = svgForSerialization.children[index];
+			if (child instanceof SVGElement)
+				child.style.setProperty(property, value, 'important');
+		}
 	}
 
 	if (foreignObjectSizes) {

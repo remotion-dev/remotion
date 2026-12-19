@@ -23,6 +23,7 @@ import {
 import {isWebKit} from './opacity';
 import {hasClippedOverflow} from './overflow-clip';
 import {parseTransformOrigin} from './parse-transform-origin';
+import {svgInheritedEffects} from './svg-inherited-effects';
 import {needsCjkFilterGroup} from './text/cjk';
 
 // A color-only filter can stay on the drawing context until another
@@ -1132,6 +1133,7 @@ export const calculateTransforms = ({
 			// children can inherit them from the root, including via stylesheet rules.
 			const childEffects: {
 				child: SVGElement;
+				index: number;
 				property: string;
 				value: string;
 			}[] = [];
@@ -1142,12 +1144,12 @@ export const calculateTransforms = ({
 						property,
 						value: computedStyle.getPropertyValue(property),
 					}));
-				for (const child of Array.from(element.children)) {
+				for (const [index, child] of Array.from(element.children).entries()) {
 					if (!(child instanceof SVGElement)) continue;
 					const childStyle = getComputedStyle(child);
 					for (const effect of effects) {
 						if (childStyle.getPropertyValue(effect.property) === effect.value)
-							childEffects.push({child, ...effect});
+							childEffects.push({index, child, ...effect});
 					}
 				}
 			}
@@ -1198,21 +1200,17 @@ export const calculateTransforms = ({
 				style.setProperty(property, value, 'important');
 			}
 
-			if (childEffects.length) {
-				// Batch style reads before applying any child overrides.
+			if (childEffects.length && element instanceof SVGSVGElement) {
 				const inherited = childEffects.filter(
 					({child, property, value}) =>
 						getComputedStyle(child).getPropertyValue(property) !== value,
 				);
-				for (const {child, property, value} of inherited) {
-					const hadStyle = child.hasAttribute('style');
-					const previous = child.style.getPropertyValue(property);
-					const priority = child.style.getPropertyPriority(property);
-					child.style.setProperty(property, value, 'important');
+				if (inherited.length) {
+					const previous = svgInheritedEffects.get(element);
+					svgInheritedEffects.set(element, inherited);
 					toReset.push(() => {
-						child.style.setProperty(property, previous, priority);
-						if (!hadStyle && child.style.length === 0)
-							child.removeAttribute('style');
+						if (previous) svgInheritedEffects.set(element, previous);
+						else svgInheritedEffects.delete(element);
 					});
 				}
 			}

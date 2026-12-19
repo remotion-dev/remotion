@@ -662,13 +662,16 @@ test('preserves inherited filters in a zoomed SVG', async () => {
 					durationInFrames: 1,
 					component: () => (
 						<svg width={50} height={50} style={{zoom: 2, filter: 'blur(2px)'}}>
+							<style>
+								{'rect:not([style]) { filter: inherit; fill:red; }'}
+							</style>
 							<rect
 								x={15}
 								y={15}
 								width={20}
 								height={20}
-								fill="red"
-								style={{filter}}
+								fill={filter === 'stylesheet' ? 'black' : 'red'}
+								style={filter === 'stylesheet' ? undefined : {filter}}
 							/>
 						</svg>
 					),
@@ -692,6 +695,10 @@ test('preserves inherited filters in a zoomed SVG', async () => {
 	const serializer = vi.spyOn(XMLSerializer.prototype, 'serializeToString');
 	try {
 		const inherited = await render('inherit');
+		expect(
+			(await compareNativePixels(explicit, await render('stylesheet')))
+				.mismatchedPixels,
+		).toBe(0);
 		expect(
 			(await compareNativePixels(explicit, inherited)).mismatchedPixels,
 		).toBe(0);
