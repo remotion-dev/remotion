@@ -1085,8 +1085,16 @@ export const calculateTransforms = ({
 				overrides.push(['mix-blend-mode', 'normal']);
 			}
 
-			// Keep the filter's containing block while removing its visual effect.
-			if (filterForPrecompositing) overrides.push(['filter', 'opacity(1)']);
+			// Keep the actual CSS filter on HTML groups so children can inherit it.
+			// The inner draw skips that filter. SVG and URL captures still need
+			// a neutral filter that preserves the containing block.
+			if (
+				filterForPrecompositing &&
+				(!(element instanceof HTMLElement) ||
+					!element.childElementCount ||
+					filterForPrecompositing.includes('url('))
+			)
+				overrides.push(['filter', 'opacity(1)']);
 			const {style} = parent;
 			// A zero duration or negative delay prevents new transitions, but
 			// doesn't displace a running transition with the same destination.
