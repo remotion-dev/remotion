@@ -28,6 +28,7 @@ export const getPrecomposeRectForFilter = ({
 			getLinearLayers(getComputedStyle(element)) !== null
 			? 'stacked-gradient'
 			: !('filter' in OffscreenCanvasRenderingContext2D.prototype) ||
+					(element.childElementCount > 0 && filter.includes('blur(')) ||
 					needsCjkFilterGroup(element, filter),
 	);
 	const expansion = parseFilterOutsets(filter);

@@ -12,6 +12,7 @@ import {
 	getNarrowerRect,
 	getWiderRectAndExpand,
 } from './clamp-rect-to-parent-bounds';
+import {setClipPath} from './clip-path';
 import {drawCssFilterImage} from './css-filter-image';
 import {doRectsIntersect} from './do-rects-intersect';
 import {drawDepthShear} from './draw-depth-shear';
@@ -860,7 +861,19 @@ export const processNode = async ({
 			tempContext.restore();
 		}
 
-		if (precompositing.needsSvgClip) {
+		// A flat, percentage-based clip can use the destination canvas after
+		// filtering. Keep projected geometry and CSS lengths in the native
+		// mask, where zoom and fractional offsets are part of the layout.
+		const canvasClip =
+			!is3DPrecomposition &&
+			filter &&
+			typeof clip === 'string' &&
+			!clip.includes('round') &&
+			!clip.includes('px') &&
+			!isWebKit(navigator.userAgent)
+				? clip
+				: null;
+		if (precompositing.needsSvgClip && !canvasClip) {
 			await handleSvgClip({
 				element,
 				resource: precompositing.needsSvgClip,
@@ -1019,6 +1032,19 @@ export const processNode = async ({
 			);
 		};
 
+		const finishClip = canvasClip
+			? setClipPath({
+					ctx: context,
+					element,
+					clipPath: canvasClip,
+					rect: new DOMRect(
+						dimensions.left - parentRect.left,
+						dimensions.top - parentRect.top,
+						dimensions.width,
+						dimensions.height,
+					),
+				})
+			: null;
 		const previousCompositeOperation = context.globalCompositeOperation;
 		if (precompositing.needsBlendMode !== null) {
 			context.globalCompositeOperation = precompositing.needsBlendMode;
@@ -1047,6 +1073,7 @@ export const processNode = async ({
 		}
 
 		finishOpacity();
+		finishClip?.();
 		context.globalCompositeOperation = previousCompositeOperation;
 		context.setTransform(previousTransform);
 		if (waitForPageResponsiveness !== null) {

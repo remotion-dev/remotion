@@ -822,6 +822,17 @@ export const calculateTransforms = ({
 					? computedStyle.filter
 					: filterRequiresPrecompositing(computedStyle.filter);
 
+			// CSS clips the filtered result. Leave the source uncut so pixels
+			// outside the shape can still contribute to the blur.
+			if (
+				filterForPrecompositing &&
+				!svgClip &&
+				element instanceof HTMLElement &&
+				/^(inset|polygon|circle|ellipse)\(/.test(computedStyle.clipPath)
+			) {
+				svgClip = computedStyle.clipPath;
+			}
+
 			// An authored !important rule must also be neutralized while drawing the
 			// group, then restored with its original inline priority.
 			const overrides: [string, string][] = [];
