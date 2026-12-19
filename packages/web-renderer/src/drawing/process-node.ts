@@ -277,7 +277,11 @@ export const processNode = async ({
 		isolated: isolatedElements.has(element),
 	});
 
-	if (
+	if (textMeasurement?.disableTextSnap && scale === 1) {
+		// Individual translations are measured in glyph bounds, outside the canvas matrix.
+		textMeasurement.individualY =
+			internalState.textAncestorY + transforms.getTextAncestorY();
+	} else if (
 		textMeasurement &&
 		internalState.textAncestorY &&
 		transforms.canSnapText(null, null)

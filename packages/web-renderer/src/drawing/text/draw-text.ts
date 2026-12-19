@@ -238,7 +238,8 @@ export const drawText = ({
 					node && !node.hasAttribute('data-remotion-scaffold');
 					node = node.parentElement
 				) {
-					if (!node.scrollTop || !scrollMovesElement(span, node)) continue;
+					if (!node.scrollTop || !scrollMovesElement(span, node, 'vertical'))
+						continue;
 					const offset = Math.fround(
 						node.scrollTop * (node.currentCSSZoom ?? 1),
 					);
@@ -291,8 +292,12 @@ export const drawText = ({
 				if (snapUnitBaseline) {
 					// A 3D ancestor disables transform snapping in this layer.
 					// Snap the local baseline before moving it with the child.
-					if (textMeasurement.disableTextSnap && !Number.isInteger(ctm.f))
-						return snapTextOffset(y) - parentRect.y;
+					const {individualY} = textMeasurement;
+					if (
+						textMeasurement.disableTextSnap &&
+						(individualY !== 0 || !Number.isInteger(ctm.f))
+					)
+						return snapTextOffset(y - individualY) + individualY - parentRect.y;
 					// Restore the layout origin before rounding. A fractional cutout
 					// carries the outer translation of an opacity layer.
 					return Math.round(y + ctm.f) - ctm.f - parentRect.y;

@@ -572,6 +572,7 @@ export type TextMeasurement = {
 	scrollRoot: Element | null;
 	preserveBaseline: boolean | null;
 	layerTop: number | null;
+	individualY: number;
 	disableTextSnap: boolean | null;
 	upscaled: boolean | null;
 	onlyBackgroundClipText: boolean | null;
@@ -736,67 +737,64 @@ const hasGeneratedDepth = (element: Element, style: CSSStyleDeclaration) =>
 
 // Scroll displacement is already in the measured bounds. Snapping it as
 // layout would make a continuously scrolled plane jump between CSS pixels.
-export const hasOwnFractionalScroll = (
-	node: Element,
-	axes: 'vertical' | 'both',
-) => {
-	const {scrollLeft, scrollTop} = node;
-	if (!scrollLeft && !scrollTop) return false;
-
-	// Scroll offsets are reported in unzoomed CSS pixels. Chromium
-	// stores the displacement in layout coordinates as a float.
-	const zoom = node.currentCSSZoom ?? 1;
-	return (
-		(axes === 'both' && !Number.isInteger(Math.fround(scrollLeft * zoom))) ||
-		!Number.isInteger(Math.fround(scrollTop * zoom))
-	);
+type ScrollAxis = 'vertical' | 'horizontal';
+export const hasOwnFractionalScroll = (node: Element, axis: ScrollAxis) => {
+	const offset = axis === 'vertical' ? node.scrollTop : node.scrollLeft;
+	if (!offset) return false;
+	// Chromium stores the displacement in zoomed layout coordinates as a float.
+	return !Number.isInteger(Math.fround(offset * (node.currentCSSZoom ?? 1)));
 };
 
 // A sticky box only cancels scrolling at its nearest scrollport, and
-// only after reaching a vertical inset. Keep normal flow before that.
-const pinnedVertically = (
+// only on the axis that reached an inset. Keep normal flow before that.
+const pinnedOnAxis = (
 	node: HTMLElement,
 	scroller: Element,
 	style: CSSStyleDeclaration,
+	axis: ScrollAxis,
 ) => {
-	if (style.top === 'auto' && style.bottom === 'auto') return false;
+	const vertical = axis === 'vertical';
+	const startEdge = vertical ? 'top' : 'left';
+	const endEdge = vertical ? 'bottom' : 'right';
+	if (style[startEdge] === 'auto' && style[endEdge] === 'auto') return false;
 	for (
 		let parent = node.parentElement;
 		parent && parent !== scroller;
 		parent = parent.parentElement
 	) {
-		const {overflowY, display} = getComputedStyle(parent);
-		if (
-			display !== 'contents' &&
-			overflowY !== 'visible' &&
-			overflowY !== 'clip'
-		)
+		const {overflowY, overflowX, display} = getComputedStyle(parent);
+		const overflow = vertical ? overflowY : overflowX;
+		if (display !== 'contents' && overflow !== 'visible' && overflow !== 'clip')
 			return false;
 	}
 
 	const zoom = scroller.currentCSSZoom ?? 1;
 	const start =
-		scroller.getBoundingClientRect().top + scroller.clientTop * zoom;
-	const height = scroller.clientHeight * zoom;
+		scroller.getBoundingClientRect()[startEdge] +
+		(vertical ? scroller.clientTop : scroller.clientLeft) * zoom;
+	const size = (vertical ? scroller.clientHeight : scroller.clientWidth) * zoom;
 	const bounds = node.getBoundingClientRect();
 	const atInset = (value: string, distance: number) => {
 		if (value === 'auto') return false;
 		const factor = node.currentCSSZoom ?? 1;
 		const inset =
-			resolveLengthPercentage({value, percentageBasis: height / factor}) *
-			factor;
+			resolveLengthPercentage({value, percentageBasis: size / factor}) * factor;
 		return Math.abs(inset - distance) < 1 / 64;
 	};
 
 	return (
-		atInset(style.top, bounds.top - start) ||
-		atInset(style.bottom, start + height - bounds.bottom)
+		atInset(style[startEdge], bounds[startEdge] - start) ||
+		atInset(style[endEdge], start + size - bounds[endEdge])
 	);
 };
 
 // Only inspect positioning when an ancestor actually scrolls. A fixed or
 // absolute descendant can escape intermediate scroll containers.
-export const scrollMovesElement = (element: Element, scroller: Element) => {
+export const scrollMovesElement = (
+	element: Element,
+	scroller: Element,
+	axis: ScrollAxis,
+) => {
 	for (
 		let node: Element | null = element;
 		node && node !== scroller;
@@ -805,11 +803,7 @@ export const scrollMovesElement = (element: Element, scroller: Element) => {
 		if (!(node instanceof HTMLElement)) continue;
 		const style = getComputedStyle(node);
 		const {position} = style;
-		if (
-			position === 'sticky' &&
-			scroller.scrollTop &&
-			pinnedVertically(node, scroller, style)
-		)
+		if (position === 'sticky' && pinnedOnAxis(node, scroller, style, axis))
 			return false;
 		if (position !== 'fixed' && position !== 'absolute') continue;
 		const {offsetParent} = node;
@@ -825,7 +819,13 @@ export const hasFractionalScroll = (
 	axes: 'vertical' | 'both',
 ) => {
 	for (let node = element.parentElement; node; node = node.parentElement) {
-		if (hasOwnFractionalScroll(node, axes) && scrollMovesElement(element, node))
+		if (
+			(hasOwnFractionalScroll(node, 'vertical') &&
+				scrollMovesElement(element, node, 'vertical')) ||
+			(axes === 'both' &&
+				hasOwnFractionalScroll(node, 'horizontal') &&
+				scrollMovesElement(element, node, 'horizontal'))
+		)
 			return true;
 		if (node === root) break;
 	}
@@ -1559,6 +1559,7 @@ export const calculateTransforms = ({
 				return 0;
 			const measurement: TextMeasurement = {
 				layerTop: 0,
+				individualY: 0,
 				upscaled: null,
 				scrollRoot: null,
 				preserveBaseline: null,
@@ -1574,6 +1575,7 @@ export const calculateTransforms = ({
 			hasCssTransform && canSnapText(null, null)
 				? composeTransforms(transforms, true, {
 						layerTop: null,
+						individualY: 0,
 						upscaled: null,
 						scrollRoot: null,
 						preserveBaseline: null,

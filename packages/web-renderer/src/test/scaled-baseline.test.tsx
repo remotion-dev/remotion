@@ -254,11 +254,13 @@ test.for([
 	'masked scale',
 	'translate Y',
 	'3D translation',
+	'3D individual',
+	'sticky scale',
 	'opacity',
 ])('preserves fractional text movement under %s', async (mode, t) => {
 	if (t.task.file.projectName !== 'chromium') return t.skip();
 	const positions: number[] = [];
-	const movesY = mode === 'opacity' || mode === '3D translation';
+	const movesY = mode === 'opacity' || mode.startsWith('3D');
 	const {prototype} = OffscreenCanvasRenderingContext2D;
 	const fill = prototype.fillText;
 	const paint = vi
@@ -285,6 +287,11 @@ test.for([
 				component: () => (
 					<div
 						ref={(node) => {
+							if (node && mode === 'sticky scale')
+								Object.defineProperty(node, 'scrollTop', {
+									value: 1,
+									configurable: true,
+								});
 							if (node && !movesY)
 								Object.defineProperty(node, 'scrollLeft', {
 									value: offset,
@@ -300,29 +307,43 @@ test.for([
 								backgroundClip: mode === 'masked scale' ? 'text' : 'border-box',
 								backgroundImage:
 									mode === 'masked scale' ? 'linear-gradient(red,red)' : 'none',
-								transform:
-									mode === '3D translation' ? 'translateZ(1px)' : 'none',
-								opacity: mode === 'nested scale' ? 0.5 : 1,
+								transform: mode.startsWith('3D') ? 'translateZ(1px)' : 'none',
+								opacity:
+									mode === 'nested scale' || mode === 'sticky scale' ? 0.5 : 1,
 							}}
 						>
 							<div
-								style={{
-									position: 'absolute',
-									left: !movesY ? 100 - offset : 100,
-									top: 0,
-									width: 180,
-									height: 200,
-									font: '100px/200px Arial',
-									transformOrigin: '0 0',
-									transform: !movesY
-										? mode === 'translate Y'
-											? 'translateY(0.25px)'
-											: 'scale(2)'
-										: `translateY(${offset / 2}px)`,
-									opacity: mode === 'opacity' ? 0.5 : 1,
-								}}
+								style={
+									mode === 'sticky scale'
+										? {position: 'sticky', top: 0, height: 220}
+										: undefined
+								}
 							>
-								A
+								<div
+									style={{
+										position: 'absolute',
+										translate:
+											mode === '3D individual'
+												? '0 ' + offset / 2 + 'px'
+												: undefined,
+										left: !movesY ? 100 - offset : 100,
+										top: 0,
+										width: 180,
+										height: 200,
+										font: '100px/200px Arial',
+										transformOrigin: '0 0',
+										transform: !movesY
+											? mode === 'translate Y'
+												? 'translateY(0.25px)'
+												: 'scale(2)'
+											: mode === '3D individual'
+												? 'none'
+												: `translateY(${offset / 2}px)`,
+										opacity: mode === 'opacity' ? 0.5 : 1,
+									}}
+								>
+									A
+								</div>
 							</div>
 						</div>
 					</div>
