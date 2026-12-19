@@ -342,14 +342,17 @@ export const handleSvgClip = async ({
 	tempContext: OffscreenCanvasRenderingContext2D;
 	scale: number;
 }) => {
+	// Gecko resolves user units at the clip definition's zoom. A sibling
+	// SVG can have different zoom from the target. Basic CSS shapes always
+	// resolve against the target's box.
+	const zoomSource =
+		typeof resource !== 'string' && navigator.userAgent.includes('Firefox/')
+			? resource
+			: element;
 	const image = await createSvgClipMask({
-		// Firefox keeps SVG clipPath user units unzoomed. Basic shapes
-		// resolve in the CSS box in all engines.
 		zoom:
-			typeof resource === 'string' ||
-			(element instanceof SVGSVGElement &&
-				!navigator.userAgent.includes('Firefox/'))
-				? (element.currentCSSZoom ?? 1)
+			typeof resource === 'string' || element instanceof SVGSVGElement
+				? (zoomSource.currentCSSZoom ?? 1)
 				: null,
 		fill: null,
 		ownerDocument: element.ownerDocument,

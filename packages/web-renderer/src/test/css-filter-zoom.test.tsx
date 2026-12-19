@@ -1565,3 +1565,51 @@ test('keeps the clip rule on a referenced SVG path', async () => {
 		})),
 	});
 });
+
+test('keeps a filtered root clip in viewport coordinates under viewBox and CSS zoom', async () => {
+	// On black the red channel measures circle coverage directly, independently
+	// of backdrop rounding. Exercise hard edges on white as well.
+	const cases = ['circle', 'rect'].flatMap((shape) =>
+		[1, 2].flatMap((zoom) =>
+			['0 0 50 50', '5 10 50 40'].map((viewBox, i) => {
+				const id = 'view-clip-' + shape + '-' + zoom + '-' + i;
+				return {
+					frame: 0,
+					composition: {
+						id,
+						width: 100 * zoom,
+						height: 100 * zoom,
+						durationInFrames: 1,
+						fps: 30,
+						component: () => (
+							<div style={{background: shape === 'circle' ? 'black' : 'white'}}>
+								<svg
+									width={100}
+									height={100}
+									viewBox={viewBox}
+									style={{
+										zoom,
+										filter: 'drop-shadow(0 0 0 blue)',
+										clipPath: `url(#${id})`,
+									}}
+								>
+									<defs>
+										<clipPath id={id}>
+											{shape === 'circle' ? (
+												<circle cx={25} cy={25} r={10} />
+											) : (
+												<rect x={15} y={15} width={20} height={20} />
+											)}
+										</clipPath>
+									</defs>
+									<rect width={150} height={150} fill="red" />
+								</svg>
+							</div>
+						),
+					},
+				};
+			}),
+		),
+	);
+	await expectNativePixels({columns: 4, cases});
+});
