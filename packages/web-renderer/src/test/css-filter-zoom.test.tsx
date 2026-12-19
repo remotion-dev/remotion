@@ -945,7 +945,7 @@ const guardCaptureSize = () => {
 
 test.for(
 	['100000px 0', '-100000px 0', '0 100000px', '0 -100000px'].flatMap((offset) =>
-		['filter', 'mask'].map((group) => ({offset, group})),
+		['filter', 'mask', 'blend'].map((group) => ({offset, group})),
 	),
 )(
 	'crops a distant zoomed shadow inside an unzoomed $group group ($offset)',
@@ -965,6 +965,7 @@ test.for(
 					<div
 						style={{
 							width: group === 'mask' ? 160 : 80,
+							mixBlendMode: group === 'blend' ? 'multiply' : undefined,
 							height: 20,
 							filter:
 								group === 'filter' ? 'drop-shadow(1px 0 0 green)' : undefined,
