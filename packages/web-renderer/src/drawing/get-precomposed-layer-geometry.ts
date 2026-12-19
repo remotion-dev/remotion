@@ -294,43 +294,56 @@ export const getVisibleLayerGeometry = ({
 	// A singular transform has no drawable area and its inverse contains NaNs.
 	if (!(right > left && bottom > top)) return null;
 
-	// A clipped backdrop panel cannot sample its full input. Walk back
-	// through the panels so earlier ones can feed later ones. Unrelated
-	// overflow must not force allocation of the entire group.
+	// Panel dependencies follow paint order, which can differ from DOM
+	// order. Measure once, then expand until no more panels intersect.
+	const panels = new Set<DOMRect>();
 	const children = element.getElementsByTagName('*');
 	for (let i = children.length - 1; i >= 0; i--) {
 		const child = children[i];
 		const backdrop = getComputedStyle(child).backdropFilter;
 		if (!backdrop || backdrop === 'none') continue;
 		if (Math.max(width, height) <= MAX_LAYER_SIZE) return layer;
-		const panel = child.getBoundingClientRect();
-		const x0 = Math.max(
-			0,
-			Math.floor((panel.left - rect.left) * xPixelsPerUnit),
-		);
-		const y0 = Math.max(0, Math.floor((panel.top - rect.top) * yPixelsPerUnit));
-		const x1 = Math.min(
-			width,
-			Math.ceil((panel.right - rect.left) * xPixelsPerUnit),
-		);
-		const y1 = Math.min(
-			height,
-			Math.ceil((panel.bottom - rect.top) * yPixelsPerUnit),
-		);
-		if (x1 <= left || x0 >= right || y1 <= top || y0 >= bottom) continue;
-		const expandedLeft = Math.min(left, x0);
-		const expandedRight = Math.max(right, x1);
-		const expandedTop = Math.min(top, y0);
-		const expandedBottom = Math.max(bottom, y1);
-		if (
-			expandedRight - expandedLeft > Math.max(MAX_LAYER_SIZE, right - left) ||
-			expandedBottom - expandedTop > Math.max(MAX_LAYER_SIZE, bottom - top)
-		)
-			continue;
-		left = expandedLeft;
-		right = expandedRight;
-		top = expandedTop;
-		bottom = expandedBottom;
+		panels.add(child.getBoundingClientRect());
+	}
+
+	let expanded = panels.size > 0;
+	while (expanded) {
+		expanded = false;
+		for (const panel of panels) {
+			const x0 = Math.max(
+				0,
+				Math.floor((panel.left - rect.left) * xPixelsPerUnit),
+			);
+			const y0 = Math.max(
+				0,
+				Math.floor((panel.top - rect.top) * yPixelsPerUnit),
+			);
+			const x1 = Math.min(
+				width,
+				Math.ceil((panel.right - rect.left) * xPixelsPerUnit),
+			);
+			const y1 = Math.min(
+				height,
+				Math.ceil((panel.bottom - rect.top) * yPixelsPerUnit),
+			);
+			if (x1 <= left || x0 >= right || y1 <= top || y0 >= bottom) continue;
+			panels.delete(panel);
+			if (x0 >= left && y0 >= top && x1 <= right && y1 <= bottom) continue;
+			const expandedLeft = Math.min(left, x0);
+			const expandedRight = Math.max(right, x1);
+			const expandedTop = Math.min(top, y0);
+			const expandedBottom = Math.max(bottom, y1);
+			if (
+				expandedRight - expandedLeft > Math.max(MAX_LAYER_SIZE, right - left) ||
+				expandedBottom - expandedTop > Math.max(MAX_LAYER_SIZE, bottom - top)
+			)
+				continue;
+			expanded = true;
+			left = expandedLeft;
+			right = expandedRight;
+			top = expandedTop;
+			bottom = expandedBottom;
+		}
 	}
 
 	const pixelWidth = right - left;
