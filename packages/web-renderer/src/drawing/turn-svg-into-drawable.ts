@@ -91,6 +91,30 @@ type VisibilityRule = Pick<
 	'parentRule' | 'selectorText' | 'style'
 >;
 
+type CascadeLayer = {children: Map<string, CascadeLayer>; order: number[]};
+const childLayer = (parent: CascadeLayer, name: string): CascadeLayer => {
+	return name.split('.').reduce((layer, part) => {
+		const child = part && layer.children.get(part);
+		if (child) return child;
+		const index = layer.children.size;
+		const next = {children: new Map(), order: [...layer.order, index]};
+		layer.children.set(part || String(index), next);
+		return next;
+	}, parent);
+};
+
+// Later siblings win. A layer's own rules outrank all of its sublayers.
+const winsLayer = (next: number[], previous: number[]) => {
+	for (let i = 0; i < next.length; i++) {
+		if (previous[i] === undefined) return false;
+		if (next[i] !== previous[i]) return next[i] > previous[i];
+	}
+
+	return true;
+};
+
+type NamedFrames = Map<string, {rule: CSSKeyframesRule; order: number[]}>;
+
 const collectVisibilitySelectors = (
 	source: CSSRuleList | CSSStyleSheet,
 	element: Element,
@@ -99,7 +123,8 @@ const collectVisibilitySelectors = (
 		aliases: VisibilityRule[];
 		external: VisibilityRule[];
 		registrations: Map<string, string>;
-		keyframes: Map<string, CSSKeyframesRule>;
+		keyframes: NamedFrames;
+		layer: CascadeLayer;
 	},
 	requireProbe: () => void,
 ) => {
@@ -155,7 +180,14 @@ const collectVisibilitySelectors = (
 					rule.styleSheet,
 					element,
 					// Imported sheets are not available to a standalone SVG image.
-					{...selectors, visibility: selectors.external},
+					{
+						...selectors,
+						visibility: selectors.external,
+						layer:
+							rule.layerName === null || rule.layerName === undefined
+								? selectors.layer
+								: childLayer(selectors.layer, rule.layerName),
+					},
 					requireProbe,
 				);
 			continue;
@@ -173,7 +205,10 @@ const collectVisibilitySelectors = (
 		)
 			continue;
 		if (rule instanceof view.CSSKeyframesRule) {
-			selectors.keyframes.set(rule.name, rule);
+			const {order} = selectors.layer;
+			const previous = selectors.keyframes.get(rule.name);
+			if (!previous || winsLayer(order, previous.order))
+				selectors.keyframes.set(rule.name, {rule, order});
 			continue;
 		}
 
@@ -199,11 +234,21 @@ const collectVisibilitySelectors = (
 				selectors.aliases.push(declaration);
 		}
 
+		if (
+			view.CSSLayerStatementRule &&
+			rule instanceof view.CSSLayerStatementRule
+		) {
+			for (const name of rule.nameList) childLayer(selectors.layer, name);
+			continue;
+		}
+
 		if ('cssRules' in rule)
 			collectVisibilitySelectors(
 				(rule as CSSGroupingRule).cssRules,
 				element,
-				selectors,
+				view.CSSLayerBlockRule && rule instanceof view.CSSLayerBlockRule
+					? {...selectors, layer: childLayer(selectors.layer, rule.name)}
+					: selectors,
 				requireProbe,
 			);
 	}
@@ -387,7 +432,8 @@ const overrideInlineInputs = (parent: Element, values: Map<string, string>) => {
 	const computed = getComputedStyle(parent);
 	if (
 		[...values].every(
-			([name, value]) => computed.getPropertyValue(name).trim() === value,
+			([name, value]) =>
+				computed.getPropertyValue(name).trim() === value.trim(),
 		)
 	)
 		return null;
@@ -446,7 +492,7 @@ const animatedAlias = (
 	at: Element,
 	property: string,
 	declarations: CSSStyleDeclaration[],
-	keyframes: Map<string, CSSKeyframesRule>,
+	keyframes: NamedFrames,
 ) => {
 	// CSS animations outrank normal declarations. Some engines omit
 	// custom properties from getKeyframes(), so read the active rule.
@@ -465,7 +511,7 @@ const animatedAlias = (
 				effect.getComputedTiming().progress === null
 			)
 				continue;
-			const rule = keyframes.get(animation.animationName);
+			const rule = keyframes.get(animation.animationName)?.rule;
 			if (!rule) continue;
 			const samples = new Map<number, string>();
 			for (const frame of Array.from(rule.cssRules) as CSSKeyframeRule[]) {
@@ -824,12 +870,13 @@ export const turnSvgIntoDrawable = (
 		}
 	};
 
-	const templateAliases = new Map<number, {name: string; value: string}>();
+	const templateAliases: {index: number; name: string; value: string}[] = [];
 	// A visibility declaration carried by the template can depend on custom
 	// properties inherited from each <use>. Keep those declarations intact,
 	// but capture visibility changes from the surrounding document.
 	const registrations = new Map<string, string>();
-	const keyframes = new Map<string, CSSKeyframesRule>();
+	const keyframes: NamedFrames = new Map();
+	const layer: CascadeLayer = {children: new Map(), order: []};
 	const carried: VisibilityRule[] = [];
 	const external: VisibilityRule[] = [];
 
@@ -855,6 +902,7 @@ export const turnSvgIntoDrawable = (
 							: external,
 					aliases,
 					keyframes,
+					layer,
 					registrations,
 					external,
 				},
@@ -961,7 +1009,7 @@ export const turnSvgIntoDrawable = (
 								})
 							) {
 								recordExpression(element, alias);
-								templateAliases.set(i, {name: variable, value: alias});
+								templateAliases.push({index: i, name: variable, value: alias});
 								visibilityOverrides.set(i, expression);
 							} else {
 								if (keyword === 'visible') recordExpression(element, keyword);
@@ -1048,7 +1096,8 @@ export const turnSvgIntoDrawable = (
 		for (const name of visibilityVariables) {
 			for (const {source, index} of uses) {
 				let targetIndex = index;
-				let value = visibility?.useVariables.get(source)?.get(name) ?? '';
+				let value =
+					visibility?.useVariables.get(source)?.get(name) ?? 'initial';
 				const template = getTemplateRoot(source);
 				if (template) {
 					if (inheritsVariable({source, template}, root, name, name) !== false)
@@ -1100,7 +1149,7 @@ export const turnSvgIntoDrawable = (
 					// a group can depend on a different value than the nested use sees.
 					const inputs = new Set<string>();
 					const visited = new Map<Element, Set<string>>();
-					const pending = [{at: owner, expression: alias}];
+					const pending = [{at: owner, expression: alias, property: name}];
 					for (const {at, expression} of pending) {
 						for (const input of visibilityInputs(expression)) {
 							inputs.add(input);
@@ -1110,7 +1159,12 @@ export const turnSvgIntoDrawable = (
 							seen.add(input);
 							visited.set(next, seen);
 							const dependency = localAlias(next, input);
-							if (dependency) pending.push({at: next, expression: dependency});
+							if (dependency)
+								pending.push({
+									at: next,
+									expression: dependency,
+									property: input,
+								});
 						}
 					}
 
@@ -1125,6 +1179,21 @@ export const turnSvgIntoDrawable = (
 								false,
 						)
 					) {
+						// An external stylesheet disappears from the image. Carry each link
+						// at its owner even when the inner use shadows the input.
+						for (const {at, property, expression} of pending) {
+							if (
+								at !== source &&
+								property !== name &&
+								declarationOwner(source, property) !== at
+							)
+								templateAliases.push({
+									index: authoredElements!.indexOf(at),
+									name: property,
+									value: expression,
+								});
+						}
+
 						value = alias;
 						if (owner !== source)
 							targetIndex = authoredElements!.indexOf(owner);
@@ -1132,13 +1201,13 @@ export const turnSvgIntoDrawable = (
 					}
 				}
 
-				// A reset must still win over a carried rule. An empty custom
-				// property declaration would suppress var() fallback instead.
+				// setProperty removes a blank string. A space keeps a defined empty
+				// token stream distinct from a reset, which enables var() fallback.
 				useVariables.push({
 					sourceIndex: index,
 					index: targetIndex,
 					name,
-					value: value || 'initial',
+					value: value || ' ',
 				});
 			}
 		}
@@ -1496,7 +1565,7 @@ export const turnSvgIntoDrawable = (
 				target.style.setProperty(name, value, 'important');
 		}
 
-		for (const [index, {name, value}] of templateAliases) {
+		for (const {index, name, value} of templateAliases) {
 			const target = targets[index];
 			if (target instanceof SVGElement || target instanceof HTMLElement)
 				target.style.setProperty(name, value, 'important');
