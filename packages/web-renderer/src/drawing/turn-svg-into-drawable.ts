@@ -474,20 +474,48 @@ const withInstanceInputs = <T>({
 	}
 };
 
-const animatedAlias = (
-	at: Element,
-	property: string,
-	declarations: CSSStyleDeclaration[],
-	keyframes: NamedFrames,
-) => {
+const animatedAlias = ({
+	at,
+	property,
+	declarations,
+	keyframes,
+	svg,
+	onEmbeddedFrame,
+}: {
+	at: Element;
+	property: string;
+	declarations: CSSStyleDeclaration[];
+	keyframes: NamedFrames;
+	svg: SVGSVGElement;
+	onEmbeddedFrame: (expression: string) => void;
+}) => {
 	// CSS animations outrank normal declarations. Some engines omit
 	// custom properties from getKeyframes(), so read the active rule.
 	if (
 		keyframes.size &&
-		!(at instanceof SVGElement && at.style.getPropertyPriority(property)) &&
+		!(
+			(at instanceof SVGElement || at instanceof HTMLElement) &&
+			at.style.getPropertyPriority(property)
+		) &&
 		!declarations.some((style) => style.getPropertyPriority(property))
 	) {
-		for (const animation of at.getAnimations().reverse()) {
+		const animations = at.getAnimations();
+		// A hidden definition has no active animation. Let embedded keyframes
+		// sample in the painted instance, retaining every variable they read.
+		if (!animations.length) {
+			for (const animation of getComputedStyle(at).animationName.split(', ')) {
+				const rule = keyframes.get(animation)?.rule;
+				if (!rule || !svg.contains(rule.parentStyleSheet?.ownerNode ?? null))
+					continue;
+				for (const frame of Array.from(rule.cssRules) as CSSKeyframeRule[]) {
+					const expression = frame.style.getPropertyValue(property);
+					if (!expression) continue;
+					onEmbeddedFrame(expression);
+				}
+			}
+		}
+
+		for (const animation of animations.reverse()) {
 			const {effect} = animation;
 			if (
 				!(animation instanceof CSSAnimation) ||
@@ -551,7 +579,10 @@ const winningAlias = (
 	name: string,
 	rules: CSSStyleDeclaration[],
 ) => {
-	const inline = owner instanceof SVGElement ? owner.style : null;
+	const inline =
+		owner instanceof SVGElement || owner instanceof HTMLElement
+			? owner.style
+			: null;
 	const rollback = /^revert(?:-layer)?$/i;
 	// Never put the marker on the live element. Even removing it would
 	// reserialize the style attribute and could change selector matching.
@@ -694,72 +725,10 @@ const tracksVisibility = ({
 	}
 };
 
-export const turnSvgIntoDrawable = (
+export const captureSvgVisibility = (
 	svg: SVGSVGElement,
-	fontSources: Parameters<typeof getEmbeddedFontStyleForSvg>[1],
 	visibility: VisibilitySnapshot | null,
 ) => {
-	const {fill, color, width, height, opacity} = getComputedStyle(svg);
-	const originalWidth = svg.getAttribute('width');
-	const originalHeight = svg.getAttribute('height');
-	const resolvedWidth = width.endsWith('px') && parseFloat(width);
-	const resolvedHeight = height.endsWith('px') && parseFloat(height);
-	const [authoredWidth, authoredHeight] = [
-		svg.width.baseVal,
-		svg.height.baseVal,
-	].map((length) =>
-		[
-			SVGLength.SVG_LENGTHTYPE_NUMBER,
-			SVGLength.SVG_LENGTHTYPE_PX,
-			SVGLength.SVG_LENGTHTYPE_CM,
-			SVGLength.SVG_LENGTHTYPE_MM,
-			SVGLength.SVG_LENGTHTYPE_IN,
-			SVGLength.SVG_LENGTHTYPE_PT,
-			SVGLength.SVG_LENGTHTYPE_PC,
-		].some((unit) => unit === length.unitType)
-			? length.value
-			: null,
-	);
-	const resizedWithoutViewBox =
-		!svg.hasAttribute('viewBox') &&
-		originalWidth !== null &&
-		originalHeight !== null &&
-		authoredWidth !== null &&
-		authoredHeight !== null &&
-		authoredWidth >= 0 &&
-		authoredHeight >= 0 &&
-		Number.isFinite(authoredWidth) &&
-		Number.isFinite(authoredHeight) &&
-		resolvedWidth &&
-		resolvedHeight &&
-		(resolvedWidth !== authoredWidth || resolvedHeight !== authoredHeight);
-	const needsExplicitDimensions =
-		resizedWithoutViewBox ||
-		svg.preserveAspectRatio.baseVal.align ===
-			SVGPreserveAspectRatio.SVG_PRESERVEASPECTRATIO_NONE;
-
-	// HTML percentages in a foreignObject can resolve against its owning page.
-	// Capture used sizes before changing the SVG viewport for its image document.
-	const foreignObjectSizes = resizedWithoutViewBox
-		? Array.from(
-				svg.querySelectorAll<HTMLElement>('foreignObject > *'),
-				(child) => {
-					if (child.namespaceURI !== 'http://www.w3.org/1999/xhtml')
-						return null;
-					const computed = getComputedStyle(child);
-					// Used pixel heights can come from auto. Freezing them makes
-					// percentage-height descendants resolve against a definite box.
-					const sizes = child.computedStyleMap?.();
-					const capture = (axis: 'width' | 'height') => {
-						const value = sizes?.get(axis)?.toString() ?? child.style[axis];
-						return value && value !== 'auto' ? computed[axis] : '';
-					};
-
-					return {width: capture('width'), height: capture('height')};
-				},
-			)
-		: null;
-
 	const textElements = getSvgTextElements(svg);
 	const referencedTemplates =
 		textElements.length || visibility?.has(svg)
@@ -777,21 +746,6 @@ export const turnSvgIntoDrawable = (
 	};
 
 	const isReferenced = (element: Element) => getTemplateRoot(element) !== null;
-
-	const textStyles = textElements.map((element) => {
-		if (element.closest('defs, symbol') || isReferenced(element)) return null;
-		const style = getComputedStyle(element);
-		return textFontProperties.map((property) =>
-			style.getPropertyValue(property),
-		);
-	});
-
-	const embeddedFontStyle = getEmbeddedFontStyleForSvg(svg, fontSources, null);
-	// Non-CSS style elements do not parse carried font rules. Clone sheets are detached.
-	const styles = Array.from(svg.querySelectorAll('style'));
-	let fontStyleIndex = styles
-		.map((style) => Boolean(style.sheet))
-		.lastIndexOf(true);
 
 	// Preserve visibility changes where external rules disappear from the image.
 	const visibilityOverrides = new Map<number, string>();
@@ -1075,15 +1029,14 @@ export const turnSvgIntoDrawable = (
 
 	const carryLiveRules =
 		referencedTemplates.size > 0 &&
-		styles.length > 0 &&
+		Boolean(svg.querySelector('style')) &&
 		Boolean(visibility?.has(svg));
 	const authoredElements =
 		textElements.length > 0 ||
 		visibilityOverrides.size > 0 ||
 		visibilityVariables.size > 0 ||
 		templates.size > 0 ||
-		carryLiveRules ||
-		needsExplicitDimensions
+		carryLiveRules
 			? [svg, ...svg.querySelectorAll('*')]
 			: null;
 	// Snapshot before adding any [style] attribute to the mounted SVG.
@@ -1104,6 +1057,7 @@ export const turnSvgIntoDrawable = (
 		for (const name of visibilityVariables) {
 			for (const {source, index} of uses) {
 				let targetIndex = index;
+				let preserveAnimation = false;
 				let value =
 					visibility?.useVariables.get(source)?.get(name) ?? 'initial';
 				const template = getTemplateRoot(source);
@@ -1138,12 +1092,18 @@ export const turnSvgIntoDrawable = (
 									matchesRule(at, rule, isReferenced, false),
 							)
 							.map((rule) => rule.style);
-						const sampled = animatedAlias(
+						const sampled = animatedAlias({
 							at,
 							property,
 							declarations,
 							keyframes,
-						);
+							svg,
+							onEmbeddedFrame: (expression) => {
+								if (property === name) preserveAnimation = true;
+								for (const input of visibilityInputs(expression))
+									visibilityVariables.add(input);
+							},
+						});
 						if (sampled !== null) {
 							animated = true;
 							return sampled;
@@ -1209,6 +1169,7 @@ export const turnSvgIntoDrawable = (
 					}
 				}
 
+				if (preserveAnimation) continue;
 				useVariables.push({
 					sourceIndex: index,
 					index: targetIndex,
@@ -1329,6 +1290,115 @@ export const turnSvgIntoDrawable = (
 			visit(template, []);
 		}
 	}
+
+	return {
+		visibilityOverrides,
+		visibilityVariables,
+		registrations,
+		carryLiveRules,
+		authoredElements,
+		useVariables,
+		templateAliases,
+		isReferenced,
+		textElements,
+	};
+};
+
+export const turnSvgIntoDrawable = (
+	svg: SVGSVGElement,
+	fontSources: Parameters<typeof getEmbeddedFontStyleForSvg>[1],
+	visibility: VisibilitySnapshot | null,
+) => {
+	const {fill, color, width, height, opacity} = getComputedStyle(svg);
+	const originalWidth = svg.getAttribute('width');
+	const originalHeight = svg.getAttribute('height');
+	const resolvedWidth = width.endsWith('px') && parseFloat(width);
+	const resolvedHeight = height.endsWith('px') && parseFloat(height);
+	const [authoredWidth, authoredHeight] = [
+		svg.width.baseVal,
+		svg.height.baseVal,
+	].map((length) =>
+		[
+			SVGLength.SVG_LENGTHTYPE_NUMBER,
+			SVGLength.SVG_LENGTHTYPE_PX,
+			SVGLength.SVG_LENGTHTYPE_CM,
+			SVGLength.SVG_LENGTHTYPE_MM,
+			SVGLength.SVG_LENGTHTYPE_IN,
+			SVGLength.SVG_LENGTHTYPE_PT,
+			SVGLength.SVG_LENGTHTYPE_PC,
+		].some((unit) => unit === length.unitType)
+			? length.value
+			: null,
+	);
+	const resizedWithoutViewBox =
+		!svg.hasAttribute('viewBox') &&
+		originalWidth !== null &&
+		originalHeight !== null &&
+		authoredWidth !== null &&
+		authoredHeight !== null &&
+		authoredWidth >= 0 &&
+		authoredHeight >= 0 &&
+		Number.isFinite(authoredWidth) &&
+		Number.isFinite(authoredHeight) &&
+		resolvedWidth &&
+		resolvedHeight &&
+		(resolvedWidth !== authoredWidth || resolvedHeight !== authoredHeight);
+	const needsExplicitDimensions =
+		resizedWithoutViewBox ||
+		svg.preserveAspectRatio.baseVal.align ===
+			SVGPreserveAspectRatio.SVG_PRESERVEASPECTRATIO_NONE;
+
+	// HTML percentages in a foreignObject can resolve against its owning page.
+	// Capture used sizes before changing the SVG viewport for its image document.
+	const foreignObjectSizes = resizedWithoutViewBox
+		? Array.from(
+				svg.querySelectorAll<HTMLElement>('foreignObject > *'),
+				(child) => {
+					if (child.namespaceURI !== 'http://www.w3.org/1999/xhtml')
+						return null;
+					const computed = getComputedStyle(child);
+					// Used pixel heights can come from auto. Freezing them makes
+					// percentage-height descendants resolve against a definite box.
+					const sizes = child.computedStyleMap?.();
+					const capture = (axis: 'width' | 'height') => {
+						const value = sizes?.get(axis)?.toString() ?? child.style[axis];
+						return value && value !== 'auto' ? computed[axis] : '';
+					};
+
+					return {width: capture('width'), height: capture('height')};
+				},
+			)
+		: null;
+
+	const {
+		visibilityOverrides,
+		visibilityVariables,
+		registrations,
+		carryLiveRules,
+		authoredElements: capturedElements,
+		useVariables,
+		templateAliases,
+		isReferenced,
+		textElements,
+	} = visibility?.svgInstances?.get(svg) ??
+	captureSvgVisibility(svg, visibility);
+	const authoredElements =
+		capturedElements ??
+		(needsExplicitDimensions ? [svg, ...svg.querySelectorAll('*')] : null);
+	const textStyles = textElements.map((element) => {
+		if (element.closest('defs, symbol') || isReferenced(element)) return null;
+		const style = getComputedStyle(element);
+		return textFontProperties.map((property) =>
+			style.getPropertyValue(property),
+		);
+	});
+
+	const embeddedFontStyle = getEmbeddedFontStyleForSvg(svg, fontSources, null);
+	// Non-CSS style elements do not parse carried font rules. Clone sheets are detached.
+	const styles = Array.from(svg.querySelectorAll('style'));
+	let fontStyleIndex = styles
+		.map((style) => Boolean(style.sheet))
+		.lastIndexOf(true);
 
 	const elementStylesBeforeSerialization =
 		authoredElements?.map((element) => element.getAttribute('style')) ?? null;
@@ -1577,7 +1647,7 @@ export const turnSvgIntoDrawable = (
 		];
 		for (const {index, name, value} of useVariables) {
 			const target = targets[index];
-			if (target instanceof SVGElement)
+			if (target instanceof SVGElement || target instanceof HTMLElement)
 				target.style.setProperty(name, value, 'important');
 		}
 
