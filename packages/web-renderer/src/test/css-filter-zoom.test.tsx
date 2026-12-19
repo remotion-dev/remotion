@@ -1528,3 +1528,70 @@ test('keeps inner clip definitions on filtered SVGs', async () => {
 		0,
 	);
 });
+
+test('preserves CSS transforms on a filtered SVG clip resource', async () => {
+	const render = async (transformed: string, zoom: number) => {
+		const result = await renderStillOnWeb({
+			composition: {
+				id: 'clip-resource-transform',
+				width: 100 * zoom,
+				height: 100 * zoom,
+				fps: 30,
+				durationInFrames: 1,
+				component: () => (
+					<svg
+						width={100}
+						height={100}
+						style={{
+							zoom,
+							filter: 'drop-shadow(0 0 0 blue)',
+							clipPath: 'url(#cut)',
+						}}
+					>
+						<style>
+							{`#cut { ${transformed} transform-origin:20px 50px }`}
+						</style>
+						<defs>
+							<clipPath id="cut">
+								<circle
+									cx={transformed ? 20 : 50}
+									cy={50}
+									r={transformed ? 10 : 15}
+								/>
+							</clipPath>
+						</defs>
+						<rect width={100} height={100} fill="red" />
+					</svg>
+				),
+			},
+			frame: 0,
+			licenseKey: 'free-license',
+			allowHtmlInCanvas: false,
+			inputProps: {},
+		});
+		return result.blob({format: 'png'});
+	};
+
+	for (const zoom of [1, 2]) {
+		const expected = await render('', zoom);
+		const bitmap = await createImageBitmap(expected);
+		const ctx = new OffscreenCanvas(bitmap.width, bitmap.height).getContext(
+			'2d',
+		)!;
+		ctx.drawImage(bitmap, 0, 0);
+		bitmap.close();
+		// Firefox keeps SVG clipPath coordinates in unzoomed user units.
+		const units = navigator.userAgent.includes('Firefox/') ? 1 : zoom;
+		expect(ctx.getImageData(50 * units, 50 * units, 1, 1).data[3]).toBe(255);
+		expect(ctx.getImageData(20 * units, 50 * units, 1, 1).data[3]).toBe(0);
+		for (const rule of [
+			'transform:translateX(30px) scale(1.5);',
+			'translate:30px;scale:1.5;',
+		]) {
+			const actual = await render(rule, zoom);
+			expect(
+				(await compareNativePixels(expected, actual)).mismatchedPixels,
+			).toBe(0);
+		}
+	}
+});

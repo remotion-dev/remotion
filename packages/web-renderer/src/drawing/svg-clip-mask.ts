@@ -1,3 +1,4 @@
+import {splitAtTopLevel} from './background-image-rect';
 import {getClipTemplate} from './clip-path';
 import type {InsetPaint} from './inset-paint';
 import {appendResourceDefs, createNativeMaskSvg} from './native-mask-svg';
@@ -143,10 +144,25 @@ export const createSvgClipMask = ({
 
 	const clip = resource.cloneNode(true) as SVGClipPathElement;
 	clip.id = 'remotion-svg-clip';
-	if (resource.clipPathUnits.animVal !== 2) {
-		clip.setAttribute(
+	copyGeometry(resource, clip);
+	const factor =
+		resource.clipPathUnits.animVal === 2 ? 1 : scale * (cssZoom ?? 1);
+	if (factor !== 1) {
+		// Scale user coordinates about the viewport origin. CSS applies transforms
+		// around the clip's own origin, with individual translation on the outside.
+		// Move that origin and translation with the scaled geometry.
+		const {transform, transformOrigin, translate} = getComputedStyle(resource);
+		const origin = splitAtTopLevel(transformOrigin, ' ');
+		const offset = translate === 'none' ? [] : splitAtTopLevel(translate, ' ');
+		const shift = [0, 1].map(
+			(axis) =>
+				`calc(${offset[axis] || '0px'} * ${factor} + ${origin[axis] || '0px'} * ${factor - 1})`,
+		);
+		clip.style.setProperty('translate', shift.join(' '), 'important');
+		clip.style.setProperty(
 			'transform',
-			`scale(${scale * (cssZoom ?? 1)}) ${resource.getAttribute('transform') ?? ''}`,
+			`scale(${factor}) ${transform === 'none' ? '' : transform}`,
+			'important',
 		);
 	}
 
