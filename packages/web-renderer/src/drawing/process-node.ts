@@ -517,6 +517,9 @@ export const processNode = async ({
 						transformDOMRect({matrix: totalMatrix, rect: dimensions}),
 						parentRect,
 					) &&
+					// A collapsed Z axis still projects a rectangle, but CSS
+					// suppresses the entire face for a singular 3D transform.
+					Number.isFinite(totalMatrix.inverse().m11) &&
 					(await paintSolid())
 				)
 					return {type: 'skip-children'};

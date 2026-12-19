@@ -312,23 +312,33 @@ test('keeps solid rotations behind a flat ancestor sharp at full and half opacit
 // Project the same 5 x 50 strip on either side of the inverse-scale limit.
 test.for([
 	{
+		flat: false,
 		width: 1000,
 		height: 100,
 		transform: 'translate3d(-5px,8px,-300px) scaleX(0.015)',
 	},
 	{
+		flat: false,
 		width: 3000,
 		height: 100,
 		transform: 'translate3d(-5px,8px,-300px) scaleX(0.005)',
 	},
 	{
+		flat: false,
 		width: 100,
 		height: 3000,
 		transform: 'translate3d(8px,-5px,-300px) scaleY(0.005)',
 	},
+	// A singular 3D transform can still have a nonzero projected area.
+	{
+		flat: true,
+		width: 3000,
+		height: 50,
+		transform: 'rotateY(45deg) scale3d(0.005,1,0)',
+	},
 ])(
-	'keeps thin offscreen preserve-3d faces visible at $transform',
-	async (plane, t) => {
+	'matches native visibility of a compressed solid at $transform',
+	async ({flat, ...plane}, t) => {
 		if (t.task.file.projectName !== 'chromium' || hasHardImageEdges())
 			return t.skip();
 		await page.viewport(64, 64);
@@ -344,9 +354,9 @@ test.for([
 						style={{
 							position: 'absolute',
 							inset: 0,
-							perspective: 300,
+							perspective: flat ? undefined : 300,
 							perspectiveOrigin: '0 0',
-							transformStyle: 'preserve-3d',
+							transformStyle: flat ? 'flat' : 'preserve-3d',
 						}}
 					>
 						<div
