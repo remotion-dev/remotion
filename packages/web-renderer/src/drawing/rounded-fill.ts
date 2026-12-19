@@ -19,13 +19,18 @@ export const drawRoundedFill = async ({
 	corners: BorderRadiusCorners;
 }) => {
 	const {width, height, left, top} = rect;
+	const bordered = style.borderWidth !== '0px';
 	const {horizontal: rx, vertical: ry} = corners.topLeft;
 	if (
 		!(width > 0 && height > 0) ||
 		!(
 			element instanceof HTMLDivElement || element instanceof HTMLSpanElement
 		) ||
-		style.borderWidth !== '0px' ||
+		(bordered &&
+			(style.borderStyle !== 'solid' ||
+				style.borderImageSource !== 'none' ||
+				!style.border ||
+				(element.currentCSSZoom ?? 1) !== 1)) ||
 		style.boxShadow !== 'none' ||
 		style.outlineStyle !== 'none' ||
 		style.clipPath !== 'none' ||
@@ -70,13 +75,15 @@ export const drawRoundedFill = async ({
 	} else if (
 		matrix.a !== 1 ||
 		style.backgroundClip !== 'border-box' ||
-		style.backgroundColor === 'rgba(0, 0, 0, 0)'
+		(!bordered && style.backgroundColor === 'rgba(0, 0, 0, 0)')
 	)
 		return false;
+	// Borders need the same CSS paint origin and surface limits as gradients.
+	const cssBox = gradient || bordered;
 	const w = width * matrix.a;
 	const h = height * matrix.a;
 	if (
-		gradient &&
+		cssBox &&
 		(!Number.isInteger(w) ||
 			!Number.isInteger(h) ||
 			w > 8192 ||
@@ -93,14 +100,15 @@ export const drawRoundedFill = async ({
 			(c) => c.horizontal === rx && c.vertical === ry,
 		);
 	const color = style.backgroundColor;
-	const simple = !gradient && uniform && /^rgb\(\d+, \d+, \d+\)$/.test(color);
-	// Keep the CSS paint origin for gradients to preserve edge rounding.
-	const layers = gradient
+	const simple = !cssBox && uniform && /^rgb\(\d+, \d+, \d+\)$/.test(color);
+	// Paint the border and fill together so they share antialiased edges.
+	const layers = cssBox
 		? {
 				position: 'absolute',
 				left: left + 'px',
 				top: top + 'px',
 				color: style.color,
+				border: bordered ? style.border : undefined,
 				backgroundImage: style.backgroundImage,
 				backgroundSize: style.backgroundSize,
 				backgroundPosition: style.backgroundPosition,
@@ -136,7 +144,7 @@ export const drawRoundedFill = async ({
 			paint = `<foreignObject overflow="visible" width="${width}" height="${height}">${new XMLSerializer().serializeToString(box)}</foreignObject>`;
 		}
 
-		const markup = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${gradient ? left : 0} ${gradient ? top : 0} ${width} ${height}">${paint}</svg>`;
+		const markup = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${cssBox ? left : 0} ${cssBox ? top : 0} ${width} ${height}">${paint}</svg>`;
 		image = new Image();
 		image.src = 'data:image/svg+xml,' + encodeURIComponent(markup);
 		try {
