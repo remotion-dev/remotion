@@ -263,10 +263,36 @@ const orderHorizontalPanels = (panels: PanelInput[]) => {
 	];
 };
 
+// A browser may expose WebGPU but reject device creation or fail to
+// provide an OffscreenCanvas context. Release any partially acquired device
+// before trying the same fallback as a missing adapter.
+const openWebGpu = async (signal: AbortSignal) => {
+	let device: GPUDevice | null = null;
+	try {
+		const adapter = await navigator.gpu?.requestAdapter();
+		if (!adapter || signal.aborted) return null;
+		device = await adapter.requestDevice();
+		if (!signal.aborted) {
+			const canvas = new OffscreenCanvas(1, 1);
+			const gpu = canvas.getContext('webgpu');
+			if (gpu) return {device, canvas, gpu};
+		}
+	} catch {
+		// WebGPU initialization failed. WebGL may still be available.
+	}
+
+	device?.destroy();
+	return null;
+};
+
 const createRenderer = async (signal: AbortSignal, multi: boolean) => {
-	const adapter = await navigator.gpu?.requestAdapter();
-	if (signal.aborted) return null;
-	if (!adapter) {
+	const webGpu = await openWebGpu(signal);
+	if (signal.aborted) {
+		webGpu?.device.destroy();
+		return null;
+	}
+
+	if (!webGpu) {
 		// Keep setup lazy. A multisampled group or thin strip still needs
 		// the existing Canvas fallback when no adapter is available.
 		let render: ReturnType<typeof makeProjectedGl> | undefined;
@@ -278,19 +304,7 @@ const createRenderer = async (signal: AbortSignal, multi: boolean) => {
 		};
 	}
 
-	const device = await adapter.requestDevice();
-	if (signal.aborted) {
-		device.destroy();
-		return null;
-	}
-
-	const canvas = new OffscreenCanvas(1, 1);
-	const gpu = canvas.getContext('webgpu');
-	if (!gpu) {
-		device.destroy();
-		return null;
-	}
-
+	const {device, canvas, gpu} = webGpu;
 	const cleanup = () => {
 		gpu.unconfigure();
 		canvas.width = 0;

@@ -827,6 +827,17 @@ for (const composition of [
 
 		if (await navigator.gpu?.requestAdapter()) {
 			await check();
+			if (composition === orthographicFaces) {
+				const request = vi
+					.spyOn(GPUAdapter.prototype, 'requestDevice')
+					.mockRejectedValue(new Error('Device unavailable'));
+				try {
+					await check();
+					expect(request).toHaveBeenCalled();
+				} finally {
+					request.mockRestore();
+				}
+			}
 		}
 
 		const adapter = navigator.gpu
@@ -835,6 +846,10 @@ for (const composition of [
 		try {
 			await check();
 			if (adapter) expect(adapter).toHaveBeenCalled();
+			if (adapter && composition === orthographicFaces) {
+				adapter.mockRejectedValue(new Error('Adapter unavailable'));
+				await check();
+			}
 		} finally {
 			adapter?.mockRestore();
 		}
@@ -848,6 +863,55 @@ const projectedPanel = {
 	color: 'rgb(255, 0, 0)',
 	opacity: 1,
 };
+
+test.for(['missing', 'throw', 'abort'] as const)(
+	'releases the device when the projected WebGPU context fails (%s)',
+	async (mode, t) => {
+		if (
+			t.task.file.projectName !== 'chromium' ||
+			!(await navigator.gpu?.requestAdapter())
+		)
+			return t.skip();
+		const ctx = new OffscreenCanvas(24, 24).getContext('2d')!;
+		const controller = new AbortController();
+		const renderer = makeProjectedFill(controller.signal);
+		const destroy = vi.spyOn(GPUDevice.prototype, 'destroy');
+		const contexts = vi.spyOn(OffscreenCanvas.prototype, 'getContext');
+		try {
+			if (mode === 'abort')
+				contexts.mockImplementationOnce(() => {
+					controller.abort();
+					return null;
+				});
+			else if (mode === 'missing') contexts.mockReturnValueOnce(null);
+			else
+				contexts.mockImplementationOnce(() => {
+					throw new Error('Cannot initialize the canvas');
+				});
+			const painted = await renderer.draw(ctx, [projectedPanel]);
+			expect(contexts.mock.calls[0][0]).toBe('webgpu');
+			expect(destroy).toHaveBeenCalledTimes(1);
+			if (mode === 'abort') {
+				expect(painted).toBe(false);
+				expect(contexts).toHaveBeenCalledTimes(1);
+				return;
+			}
+
+			expect(contexts.mock.calls[1][0]).toBe('webgl2');
+			if (!contexts.mock.results[1].value) {
+				expect(painted).toBe(false);
+				return;
+			}
+
+			expect(painted).toBe(true);
+			expect([...ctx.getImageData(8, 8, 1, 1).data]).toEqual([255, 0, 0, 255]);
+		} finally {
+			renderer[Symbol.dispose]();
+			contexts.mockRestore();
+			destroy.mockRestore();
+		}
+	},
+);
 test('keeps projected WebGL backdrops isolated across concurrent exports', async (t) => {
 	if (t.task.file.projectName !== 'chromium') return t.skip();
 	const adapter = navigator.gpu
