@@ -1763,3 +1763,82 @@ test.for(['userSpaceOnUse', 'objectBoundingBox'] as const)(
 		).toBe(0);
 	},
 );
+
+test('keeps inherited blur on children of a zoomed filter group', async () => {
+	const render = async (filter: string) =>
+		(
+			await renderStillOnWeb({
+				composition: {
+					id: 'inheritedBlur',
+					width: 96,
+					height: 96,
+					durationInFrames: 1,
+					fps: 30,
+					component: () => (
+						<div
+							style={{
+								position: 'absolute',
+								left: 16,
+								top: 16,
+								zoom: 2,
+								filter: 'blur(2px)',
+							}}
+						>
+							<div style={{width: 16, height: 16, background: 'red', filter}} />
+						</div>
+					),
+				},
+				frame: 0,
+				licenseKey: 'free-license',
+				allowHtmlInCanvas: false,
+				inputProps: {},
+			})
+		).blob({format: 'png'});
+	expect(
+		(
+			await compareNativePixels(
+				await render('blur(2px)'),
+				await render('inherit'),
+			)
+		).mismatchedPixels,
+	).toBe(0);
+});
+
+test('retains backdrop blur when zoom produces a fractional corner radius', async (t) => {
+	if (t.task.file.projectName !== 'chromium') return t.skip();
+	const composition = {
+		id: 'roundedBackdropZoom',
+		width: 96,
+		height: 96,
+		durationInFrames: 1,
+		fps: 30,
+		component: () => (
+			<div style={{position: 'absolute', inset: 0, background: 'white'}}>
+				<div style={{width: 48, height: 96, background: 'black'}} />
+				<div
+					style={{
+						position: 'absolute',
+						left: 14,
+						top: 0,
+						width: 12,
+						height: 96,
+						background: 'white',
+					}}
+				/>
+				<div
+					style={{
+						position: 'absolute',
+						left: 8,
+						top: 8,
+						width: 48,
+						height: 48,
+						zoom: 1.5,
+						borderRadius: 3,
+						backdropFilter: 'blur(2px)',
+					}}
+				/>
+			</div>
+		),
+	};
+	await expectNativePixels({composition, frame: 0, scale: 1});
+});
