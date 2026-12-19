@@ -116,6 +116,16 @@ const winsLayer = (next: number[], previous: number[]) => {
 
 type NamedFrames = Map<string, {rule: CSSKeyframesRule; order: number[]}>;
 
+// Mixed longhand priorities leave the animation shorthand empty.
+// A use can still select a different point on the timeline via var().
+const animationExpressions = (style: CSSStyleDeclaration) =>
+	[
+		style.animation,
+		...Array.from(style)
+			.filter((name) => name.startsWith('animation-'))
+			.map((name) => style.getPropertyValue(name)),
+	].filter((value) => value.includes('var('));
+
 const collectVisibilitySelectors = (
 	source: CSSRuleList | CSSStyleSheet,
 	element: Element,
@@ -231,8 +241,12 @@ const collectVisibilitySelectors = (
 			if (
 				style.display.includes('var(') ||
 				style.animation.includes('var(') ||
-				style.animationName.includes('var(') ||
-				Array.from(style).some((name) => name.startsWith('--'))
+				Array.from(style).some(
+					(name) =>
+						name.startsWith('--') ||
+						(name.startsWith('animation-') &&
+							style.getPropertyValue(name).includes('var(')),
+				)
 			)
 				selectors.aliases.push(declaration);
 		}
@@ -338,10 +352,40 @@ const matchesRule = (
 	}
 };
 
+// Let the original stylesheet resolve namespace prefixes that
+// Element.matches() cannot parse. Restore the sheet even if layout fails.
+const matchesNamespacedRule = (
+	element: Element,
+	style: CSSStyleDeclaration,
+) => {
+	const computed = getComputedStyle(element);
+	let marker = '--remotion-namespace-probe';
+	while (
+		Array.from(style).includes(marker) ||
+		computed.getPropertyValue(marker)
+	)
+		marker += '-';
+	// A marker set on a group would otherwise inherit into every use below
+	// it. Reset it on each element in every namespace, at normal priority.
+	const sheet = style.parentRule?.parentStyleSheet;
+	if (!sheet) return false;
+	const reset = sheet.insertRule(
+		'*|* {' + marker + ':initial}',
+		sheet.cssRules.length,
+	);
+	try {
+		style.setProperty(marker, 'matched', 'important');
+		return computed.getPropertyValue(marker).trim() === 'matched';
+	} finally {
+		style.removeProperty(marker);
+		sheet.deleteRule(reset);
+	}
+};
+
 const matchesVisibility = (
 	selectors: VisibilityRule[],
 	element: Element,
-	onUnknown: boolean,
+	onUnknown: boolean | 'probe',
 	isReferenced: (node: Element) => boolean,
 ) =>
 	selectors.some((rule) => {
@@ -357,7 +401,14 @@ const matchesVisibility = (
 		)
 			return false;
 
-		return matchesRule(element, rule, isReferenced, onUnknown);
+		return matchesRule(
+			element,
+			rule,
+			isReferenced,
+			onUnknown === 'probe'
+				? () => matchesNamespacedRule(element, rule.style)
+				: onUnknown,
+		);
 	});
 
 // CSSOM returns decoded names from computed styles. Parse escaped
@@ -593,36 +644,6 @@ const animatedAlias = ({
 
 // Ask the browser to choose between competing rules. A temporary property
 // on each rule retains its original specificity, layer, scope and source order.
-// Let the original stylesheet resolve namespace prefixes that
-// Element.matches() cannot parse. Restore the sheet even if layout fails.
-const matchesNamespacedAlias = (
-	element: Element,
-	style: CSSStyleDeclaration,
-) => {
-	const computed = getComputedStyle(element);
-	let marker = '--remotion-namespace-probe';
-	while (
-		Array.from(style).includes(marker) ||
-		computed.getPropertyValue(marker)
-	)
-		marker += '-';
-	// A marker set on a group would otherwise inherit into every use below
-	// it. Reset it on each element in every namespace, at normal priority.
-	const sheet = style.parentRule?.parentStyleSheet;
-	if (!sheet) return false;
-	const reset = sheet.insertRule(
-		'*|* {' + marker + ':initial}',
-		sheet.cssRules.length,
-	);
-	try {
-		style.setProperty(marker, 'matched', 'important');
-		return computed.getPropertyValue(marker).trim() === 'matched';
-	} finally {
-		style.removeProperty(marker);
-		sheet.deleteRule(reset);
-	}
-};
-
 const winningAlias = (
 	owner: Element,
 	name: string,
@@ -863,7 +884,12 @@ export const captureSvgVisibility = (
 		}
 	};
 
-	const templateAliases: {index: number; name: string; value: string}[] = [];
+	const templateAliases: {
+		index: number;
+		name: string;
+		value: string;
+		underAnimation?: boolean;
+	}[] = [];
 	// A visibility declaration carried by the template can depend on custom
 	// properties inherited from each <use>. Keep those declarations intact,
 	// but capture visibility changes from the surrounding document.
@@ -942,18 +968,13 @@ export const captureSvgVisibility = (
 					)
 					.filter(
 						(rule) =>
-							(rule.style.animation.includes('var(') ||
-								rule.style.animationName.includes('var(')) &&
+							animationExpressions(rule.style).length &&
 							matchesRule(element, rule, isReferenced, false),
 					)
 					.map((rule) => rule.style);
 				if (element instanceof SVGElement || element instanceof HTMLElement)
 					declarations.push(element.style);
-				const expressions = new Set(
-					declarations
-						.flatMap((style) => [style.animation, style.animationName])
-						.filter((value) => value.includes('var(')),
-				);
+				const expressions = new Set(declarations.flatMap(animationExpressions));
 				if (expressions.size) instanceAnimations.set(element, expressions);
 				const selected = expressions.size
 					? keyframes.keys()
@@ -987,7 +1008,7 @@ export const captureSvgVisibility = (
 				}
 
 				for (const rule of carriedVisibility) {
-					if (matchesVisibility([rule], element, false, isReferenced)) {
+					if (matchesVisibility([rule], element, 'probe', isReferenced)) {
 						recordExpression(element, rule.style.visibility || rule.style.all);
 					}
 				}
@@ -1191,7 +1212,7 @@ export const captureSvgVisibility = (
 								(rule) =>
 									rule.style.getPropertyValue(property) &&
 									matchesRule(at, rule, isReferenced, () =>
-										matchesNamespacedAlias(at, rule.style),
+										matchesNamespacedRule(at, rule.style),
 									),
 							)
 							.map((rule) => rule.style);
@@ -1204,6 +1225,32 @@ export const captureSvgVisibility = (
 							svg,
 							onEmbeddedFrame,
 						});
+						// An instance can select no animation even when its definition
+						// currently animates. Carry the underlying document declaration at
+						// normal priority so a selected keyframe can still override it.
+						if (
+							property === name &&
+							preserveDeclaration &&
+							declarations.some(
+								(style) =>
+									!svg.contains(
+										style.parentRule?.parentStyleSheet?.ownerNode ?? null,
+									),
+							)
+						) {
+							const base = winningAlias(at, property, declarations);
+							if (base) {
+								templateAliases.push({
+									index: authoredElements!.indexOf(at),
+									name: property,
+									value: base,
+									underAnimation: true,
+								});
+								for (const input of visibilityInputs(base))
+									visibilityVariables.add(input);
+							}
+						}
+
 						if (sampled !== null) {
 							animated = true;
 							return sampled;
@@ -1794,10 +1841,14 @@ export const turnSvgIntoDrawable = (
 				target.style.setProperty(name, value, 'important');
 		}
 
-		for (const {index, name, value} of templateAliases) {
+		for (const {index, name, value, underAnimation} of templateAliases) {
 			const target = targets[index];
 			if (target instanceof SVGElement || target instanceof HTMLElement)
-				target.style.setProperty(name, value, 'important');
+				target.style.setProperty(
+					name,
+					value,
+					underAnimation ? '' : 'important',
+				);
 		}
 
 		for (const [i, keyword] of visibilityOverrides) {
