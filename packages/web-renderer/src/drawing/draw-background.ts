@@ -124,7 +124,20 @@ export const drawBackground = async ({
 		((computedStyle.borderRadius === '0px' &&
 			/Chrome\/|Chromium\//.test(agent)) ||
 			(isWebKit(agent) && computedStyle.filter === 'none'));
-	const paintBox = snapGradient ? snapGradientBox(rect) : backgroundBox;
+	// Chromium snaps opposite layout edges independently before filtering.
+	// Avoid walking the ancestor chain for ordinary integral fills.
+	const snapSolid =
+		(!Number.isInteger(rect.left) ||
+			!Number.isInteger(rect.top) ||
+			!Number.isInteger(rect.width) ||
+			!Number.isInteger(rect.height)) &&
+		!clipText &&
+		!hasCssTransform &&
+		backgroundImage === 'none' &&
+		computedStyle.borderRadius === '0px' &&
+		/Chrome\/|Chromium\//.test(agent);
+	const paintBox =
+		snapSolid || snapGradient ? snapGradientBox(rect) : backgroundBox;
 	const boundingRect = getBoxBasedOnBackgroundClip(
 		paintBox,
 		computedStyle,
