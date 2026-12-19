@@ -364,7 +364,7 @@ const trackProbeTransitions = (
 };
 
 // A selector on the template parent can outrank even an important probe
-// rule. Override only inputs that lost the cascade and restore the exact
+// rule. Override inputs together when needed and restore the exact
 // attribute, including its original absence, on every exit.
 const overrideInlineInputs = (parent: Element, values: Map<string, string>) => {
 	if (!(parent instanceof SVGElement || parent instanceof HTMLElement))
@@ -375,20 +375,26 @@ const overrideInlineInputs = (parent: Element, values: Map<string, string>) => {
 		else parent.setAttribute('style', original);
 	};
 
-	let changed = false;
+	const computed = getComputedStyle(parent);
+	if (
+		[...values].every(
+			([name, value]) => computed.getPropertyValue(name).trim() === value,
+		)
+	)
+		return null;
+
+	// Writing a dependency can invalidate an earlier match, e.g. --a: var(--b).
+	// Pin the whole set before reading visibility.
 	try {
-		const computed = getComputedStyle(parent);
 		for (const [name, value] of values) {
-			if (computed.getPropertyValue(name).trim() === value) continue;
-			changed = true;
 			parent.style.setProperty(name, value || 'initial', 'important');
 		}
 	} catch (error) {
-		if (changed) restore();
+		restore();
 		throw error;
 	}
 
-	return changed ? {[Symbol.dispose]: restore} : null;
+	return {[Symbol.dispose]: restore};
 };
 
 // Replay the instance's inherited values just outside the template. Let
@@ -874,6 +880,7 @@ export const turnSvgIntoDrawable = (
 								templateAliases.set(i, {name: variable, value: alias});
 								visibilityOverrides.set(i, expression);
 							} else {
+								if (keyword === 'visible') recordExpression(element, keyword);
 								visibilityOverrides.set(i, keyword);
 							}
 
