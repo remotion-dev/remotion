@@ -464,3 +464,50 @@ test('clips an inset shadow to the zoomed padding box', async () => {
 			.mismatchedPixels,
 	).toBe(0);
 });
+test.for(['50%', '16px'])(
+	'preserves bevel corners on zoomed shadows with radius %s',
+	async (radius, t) => {
+		if (!CSS.supports('corner-shape', 'bevel')) return t.skip();
+		const render = async (zoom: number) => {
+			const result = await renderStillOnWeb({
+				composition: {
+					id: 'zoomed-bevel',
+					width: 100,
+					height: 100,
+					fps: 30,
+					durationInFrames: 1,
+					component: () => (
+						<div style={{zoom}}>
+							<div
+								style={{
+									width: 80 / zoom,
+									height: 80 / zoom,
+									backgroundColor: 'red',
+									borderRadius: radius === '50%' ? radius : 16 / zoom + 'px',
+									boxShadow: 8 / zoom + 'px ' + 12 / zoom + 'px 0 blue',
+									...{cornerShape: 'bevel'},
+								}}
+							/>
+						</div>
+					),
+				},
+				frame: 0,
+				inputProps: {},
+				licenseKey: 'free-license',
+				allowHtmlInCanvas: false,
+			});
+			const ctx = (await result.canvas()).getContext('2d')!;
+			expect(Array.from(ctx.getImageData(48, 86, 1, 1).data)).toEqual([
+				0, 0, 255, 255,
+			]);
+			if (radius === '50%')
+				expect(ctx.getImageData(14, 14, 1, 1).data[3]).toBe(0);
+			return result.blob({format: 'png'});
+		};
+
+		expect(
+			(await compareNativePixels(await render(1), await render(2)))
+				.mismatchedPixels,
+		).toBe(0);
+	},
+);
