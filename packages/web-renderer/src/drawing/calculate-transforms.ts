@@ -293,12 +293,12 @@ const getInternalTransformOrigin = (transform: Transform) => {
 	const centerX = transform.boundingClientRect!.width / 2;
 	const centerY = transform.boundingClientRect!.height / 2;
 
-	const origin = parseTransformOrigin(transform.transformOrigin) ?? {
-		x: centerX,
-		y: centerY,
-	};
-
-	return origin;
+	const origin = parseTransformOrigin(transform.transformOrigin);
+	if (!origin) return {x: centerX, y: centerY};
+	// The box is measured in zoomed layout pixels, while CSSOM resolves the
+	// pivot in the element's own CSS pixels.
+	const zoom = transform.element.currentCSSZoom ?? 1;
+	return {x: origin.x * zoom, y: origin.y * zoom};
 };
 
 // CSSOM rounds resolved pixel values (100.0625px can become 100.062px).

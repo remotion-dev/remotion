@@ -907,3 +907,111 @@ test('rotated canvas clips paint each covered pixel exactly once', () => {
 		expect(wrong).toBe(0);
 	}
 });
+
+test.for([
+	{zoom: 2, transform: 'rotate(90deg)', origin: '50% 50%'},
+	{zoom: 1.5, transform: 'scale(1.5,1)', origin: '20px 10px'},
+	{zoom: 0.5, transform: 'rotate(180deg)', origin: '40% 60%'},
+])(
+	'resolves the transform origin in layout pixels at CSS zoom $zoom',
+	({zoom, transform, origin}, t) => {
+		const root = document.createElement('div');
+		root.style.cssText = 'position:fixed;inset:0';
+		const wrapper = document.createElement('div');
+		wrapper.style.zoom = String(zoom);
+		const card = document.createElement('div');
+		card.style.cssText =
+			'position:relative;width:80px;height:60px;left:100px;top:100px';
+		card.style.transform = transform;
+		card.style.transformOrigin = origin;
+		wrapper.append(card);
+		root.append(wrapper);
+		document.body.append(root);
+		t.onTestFinished(() => root.remove());
+		const native = card.getBoundingClientRect();
+		using plan = calculateTransforms({
+			element: card,
+			rootElement: root,
+			transformStyleCache: new WeakMap(),
+			textMeasurement: null,
+			isolated: false,
+		});
+		const {left, top, right, bottom} = plan.dimensions;
+		const points = [
+			[left, top],
+			[right, top],
+			[left, bottom],
+			[right, bottom],
+		].map(([x, y]) => plan.totalMatrix.transformPoint({x, y}));
+		expect(Math.min(...points.map((p) => p.x))).toBe(native.left);
+		expect(Math.min(...points.map((p) => p.y))).toBe(native.top);
+		expect(Math.max(...points.map((p) => p.x))).toBe(native.right);
+		expect(Math.max(...points.map((p) => p.y))).toBe(native.bottom);
+	},
+);
+
+test('matches explicitly doubled boxes when transforming at 2× CSS zoom', async () => {
+	const render = async (zoom: number) => {
+		const unit = 2 / zoom;
+		const component = () => (
+			<div style={{width: 560, height: 300, backgroundColor: 'white'}}>
+				{['rotate(90deg)', 'scale(1.5, 1)', 'rotate(180deg)'].map(
+					(transform, i) => (
+						<div
+							key={transform}
+							style={{
+								position: 'absolute',
+								top: 0,
+								left: 10 + i * 180,
+								width: 180,
+								height: 300,
+							}}
+						>
+							<div
+								style={{
+									zoom,
+									position: 'absolute',
+									left: 20 * unit,
+									top: 45 * unit,
+									width: 50 * unit,
+									height: 60 * unit,
+									backgroundColor: '#245bff',
+									transform,
+									transformOrigin: i === 2 ? '40% 60%' : '50% 50%',
+								}}
+							>
+								<div
+									style={{
+										width: 20 * unit,
+										height: 40 * unit,
+										backgroundColor: '#ffac36',
+									}}
+								/>
+							</div>
+						</div>
+					),
+				)}
+			</div>
+		);
+		const still = await renderStillOnWeb({
+			composition: {
+				id: 'zoomed-origins',
+				width: 560,
+				height: 300,
+				durationInFrames: 1,
+				fps: 30,
+				component,
+			},
+			frame: 0,
+			licenseKey: 'free-license',
+			inputProps: {},
+			allowHtmlInCanvas: false,
+		});
+		return still.blob({format: 'png'});
+	};
+
+	expect(
+		(await compareNativePixels(await render(1), await render(2)))
+			.mismatchedPixels,
+	).toBe(0);
+});
