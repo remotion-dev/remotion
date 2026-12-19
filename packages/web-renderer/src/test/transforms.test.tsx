@@ -1587,57 +1587,65 @@ test('measures the active offset-path when restoring a variable offset shorthand
 	expect(getComputedStyle(el).offsetPath).toBe('none');
 });
 
-test('preserves the edges of a perspective panel with clipped text', async (t) => {
-	if (
-		t.task.file.projectName !== 'chromium' ||
-		hasHardImageEdges() ||
-		!navigator.gpu
-	)
-		return t.skip();
-	const panel = {
-		id: 'projected-label',
-		width: 256,
-		height: 256,
-		fps: 30,
-		durationInFrames: 1,
-		component: () => (
-			<div
-				style={{
-					position: 'absolute',
-					width: 256,
-					height: 256,
-					overflow: 'hidden',
-					backgroundColor: 'rgb(10, 17, 27)',
-					color: 'white',
-					display: 'flex',
-					alignItems: 'center',
-					justifyContent: 'center',
-					font: 'bold 44px Arial',
-					transform:
-						'perspective(420px) rotateY(-30deg) rotateX(12deg) scale(0.7)',
-				}}
-			>
-				<div>Title</div>
-			</div>
-		),
-	} as const;
-	await page.viewport(panel.width, panel.height);
-	const reference = await captureNativeReference(panel, 0, {
-		omitBackground: true,
-	});
-	const actual = await (
-		await renderStillOnWeb({
-			composition: panel,
-			frame: 0,
-			licenseKey: 'free-license',
-			inputProps: {},
-			allowHtmlInCanvas: false,
-		})
-	).blob({format: 'png'});
-	expect((await compareNativePixels(reference, actual)).mismatchedPixels).toBe(
-		0,
-	);
-});
+// Chromium still paints a translucent line when a nearly edge-on panel
+// straddles pixel centers. Four-sample coverage drops that line entirely.
+test.for([
+	'perspective(420px) rotateY(-30deg) rotateX(12deg) scale(0.7)',
+	'translateX(.5px) perspective(420px) rotateY(89.99deg) scale(.7)',
+	'translateY(.5px) perspective(420px) rotateX(89.99deg) scale(.7)',
+])(
+	'preserves the edges of a perspective panel with clipped text at %s',
+	async (transform, t) => {
+		if (
+			t.task.file.projectName !== 'chromium' ||
+			hasHardImageEdges() ||
+			!navigator.gpu
+		)
+			return t.skip();
+		const panel = {
+			id: 'projected-label',
+			width: 256,
+			height: 256,
+			fps: 30,
+			durationInFrames: 1,
+			component: () => (
+				<div
+					style={{
+						position: 'absolute',
+						width: 256,
+						height: 256,
+						overflow: 'hidden',
+						backgroundColor: 'rgb(10, 17, 27)',
+						color: 'white',
+						display: 'flex',
+						alignItems: 'center',
+						justifyContent: 'center',
+						font: 'bold 44px Arial',
+						transform,
+					}}
+				>
+					<div>Title</div>
+				</div>
+			),
+		} as const;
+		await page.viewport(panel.width, panel.height);
+		const reference = await captureNativeReference(panel, 0, {
+			omitBackground: true,
+		});
+		const actual = await (
+			await renderStillOnWeb({
+				composition: panel,
+				frame: 0,
+				licenseKey: 'free-license',
+				inputProps: {},
+				allowHtmlInCanvas: false,
+			})
+		).blob({format: 'png'});
+		expect(
+			(await compareNativePixels(reference, actual)).mismatchedPixels,
+		).toBe(0);
+	},
+);
 
 test('leaves textured panels for the existing projection path without a WebGPU adapter', async (t) => {
 	if (!navigator.gpu) return t.skip();

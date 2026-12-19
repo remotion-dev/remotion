@@ -172,7 +172,7 @@ const quadIndices = [
 const prepare = async (
 	device: GPUDevice,
 	multisample: boolean,
-	textured = false,
+	textured: boolean,
 ) => {
 	const module = device.createShaderModule({code: shader});
 	const blend: GPUBlendComponent = {
