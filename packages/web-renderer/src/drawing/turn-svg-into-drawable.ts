@@ -4,6 +4,7 @@ import {
 	insertFontStyleInSvg,
 } from './embed-registered-fonts-in-svg';
 import {preserveSvgAttributeSelectors} from './preserve-svg-style-selectors';
+import {instanceInput, selectorFor} from './svg-instance-input';
 
 const textFontProperties = [
 	'font-family',
@@ -357,27 +358,6 @@ const matchesVisibility = (
 		return matchesRule(element, rule, isReferenced, onUnknown);
 	});
 
-const selectorFor = (element: Element, root: Document | ShadowRoot) => {
-	const path: string[] = [];
-	for (
-		let current: Element | null = element;
-		current;
-		current = current.parentElement
-	) {
-		const parent = current.parentNode!;
-		const index = Array.prototype.indexOf.call(parent.children, current) + 1;
-		// Include authored IDs so an important ID rule does not force the
-		// inline fallback and accidentally activate [style] selectors.
-		const id = current.id ? '#' + CSS.escape(current.id) : '';
-		path.unshift(id + ':nth-child(' + index + ')');
-	}
-
-	if (root instanceof Document) path[0] = ':root';
-	else path.unshift(':host');
-
-	return path.join(' > ');
-};
-
 // CSSOM returns decoded names from computed styles. Parse escaped
 // identifiers with the browser so probes and snapshots use the same key.
 const visibilityInputs = (expression: string) => {
@@ -415,36 +395,6 @@ const trackProbeTransitions = (
 				animation.cancel();
 		}
 	};
-};
-
-// WebKit can enumerate both reset and defined-empty custom properties.
-// Ask var() whether the fallback runs, without adding a style attribute.
-const instanceInput = (
-	element: Element,
-	root: Document | ShadowRoot,
-	computed: CSSStyleDeclaration,
-	name: string,
-) => {
-	const value = computed.getPropertyValue(name);
-	if (value || !name.startsWith('--')) return value;
-	const sheet = new element.ownerDocument.defaultView!.CSSStyleSheet();
-	const previous = [...root.adoptedStyleSheets];
-	let marker = '--remotion-empty-probe';
-	while (marker === name || computed.getPropertyValue(marker)) marker += '-';
-	sheet.replaceSync(
-		selectorFor(element, root) +
-			' {' +
-			marker +
-			':var(' +
-			CSS.escape(name) +
-			',missing) !important}',
-	);
-	root.adoptedStyleSheets = [...previous, sheet];
-	try {
-		return computed.getPropertyValue(marker).trim() === 'missing' ? '' : ' ';
-	} finally {
-		root.adoptedStyleSheets = previous;
-	}
 };
 
 const normalizedInput = (value: string) => value.trim() || (value ? ' ' : '');
@@ -655,18 +605,28 @@ const inheritsVariable = (
 	// between the use and the template boundary survives instantiation.
 	const parent = template.parentElement;
 	if (!parent) return false;
+	let sentinel = 'remotion-inherited';
+	const original = getComputedStyle(source).getPropertyValue(variable);
+	while (original.includes(sentinel)) sentinel += '-';
 	const probe = (marker: string) =>
 		withInstanceInputs({
 			template,
 			root,
 			values: new Map([[input, marker]]),
-			read: () =>
-				getComputedStyle(parent).getPropertyValue(input).trim() === marker
-					? getComputedStyle(source).getPropertyValue(variable).trim() ===
-						marker
-					: null,
+			read: () => {
+				if (getComputedStyle(parent).getPropertyValue(input).trim() !== marker)
+					return null;
+				const result = getComputedStyle(source)
+					.getPropertyValue(variable)
+					.trim();
+				// A concatenated alias can contain the inherited input alongside
+				// another token or fallback, before that token resolves at the use.
+				return variable === input || marker !== sentinel
+					? result === marker
+					: result.includes(marker);
+			},
 		});
-	const inherited = probe('remotion-inherited');
+	const inherited = probe(sentinel);
 	if (inherited !== null) return inherited;
 	// A registered visibility input can reject arbitrary tokens. Require both
 	// endpoints to track the parent so a constant cannot look inherited.
@@ -839,6 +799,7 @@ export const turnSvgIntoDrawable = (
 	const root = svg.getRootNode();
 	const aliases: VisibilityRule[] = [];
 	const templates = new Map<Element, Set<Element>>();
+	const animatedVisibility = new Set<Element>();
 
 	const recordExpression = (element: Element, expression: string) => {
 		const inputs = visibilityInputs(expression);
@@ -964,6 +925,24 @@ export const turnSvgIntoDrawable = (
 			// disappears on serialization. In that case use the captured result.
 			const externalMatch =
 				template && matchesVisibility(external, element, false, isReferenced);
+			if (template && keyframes.size) {
+				// Hidden defs have no running animation, even when their painted
+				// instances do. Collect inputs from the selected keyframes by name.
+				for (const name of getComputedStyle(element).animationName.split(
+					', ',
+				)) {
+					const frames = keyframes.get(name)?.rule;
+					if (!frames) continue;
+					for (const frame of Array.from(
+						frames.cssRules,
+					) as CSSKeyframeRule[]) {
+						if (!frame.style.visibility) continue;
+						animatedVisibility.add(element);
+						recordExpression(element, frame.style.visibility);
+					}
+				}
+			}
+
 			if (template && !externalMatch) {
 				const attribute = element.getAttribute('visibility');
 				if (attribute) recordExpression(element, attribute);
@@ -1230,13 +1209,11 @@ export const turnSvgIntoDrawable = (
 					}
 				}
 
-				// setProperty removes a blank string. A space keeps a defined empty
-				// token stream distinct from a reset, which enables var() fallback.
 				useVariables.push({
 					sourceIndex: index,
 					index: targetIndex,
 					name,
-					value: value || ' ',
+					value,
 				});
 			}
 		}
@@ -1320,6 +1297,16 @@ export const turnSvgIntoDrawable = (
 					);
 					for (const nested of inner) applyInstanceOverrides(nested, values);
 
+					// A defs element never paints. Let WebKit sample its animation
+					// during the existing reversible instance probe, even under display:none.
+					if (
+						template.parentElement?.localName === 'defs' &&
+						Array.from(elements).some((element) =>
+							animatedVisibility.has(element),
+						) &&
+						getComputedStyle(template.parentElement).display === 'none'
+					)
+						values.set('display', 'block');
 					if (
 						withInstanceInputs({
 							template,
