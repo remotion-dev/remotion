@@ -31,7 +31,11 @@ import {
 	compactShadowGraphs,
 	svgFilterReviewReference,
 } from './fixtures/svg-filter-reference';
-import {captureNativeReference, countNativePixels} from './native-reference';
+import {
+	captureNativeReference,
+	compareNativePixels,
+	countNativePixels,
+} from './native-reference';
 import {testCompositions, testImage} from './utils';
 
 test('should render filter', async () => {
@@ -2131,3 +2135,107 @@ test('keeps the last use after copying CSSOM property registrations', async () =
 			.data.every((v, i) => v === (i % 4 === 0 || i % 4 === 3 ? 255 : 0)),
 	).toBe(true);
 });
+
+// Project the same local pixels with and without a filter. This isolates
+// filter placement from the browser's antialiasing of the projected plane.
+test.for(['invert', 'offset', 'flood'] as const)(
+	'filters a projected group before applying perspective (%s)',
+	async (effect) => {
+		const render = async (explicit: boolean, scale: number) => {
+			const transform =
+				effect === 'flood' ? 'rotateY(30deg)' : 'translateZ(100px)';
+			const invert = explicit && effect === 'invert';
+			const offset = explicit && effect === 'offset';
+			const flood = explicit && effect === 'flood';
+			const composition = {
+				id: 'projected-filter',
+				width: 180,
+				height: 180,
+				durationInFrames: 1,
+				fps: 30,
+				component: () => (
+					<div
+						style={{
+							width: 180,
+							height: 180,
+							backgroundColor: 'white',
+							perspective: 500,
+						}}
+					>
+						<svg style={{position: 'absolute'}} width={0} height={0}>
+							<defs>
+								<filter
+									id="projected"
+									colorInterpolationFilters="sRGB"
+									x="0%"
+									y="0%"
+									width="100%"
+									height="100%"
+								>
+									{effect === 'invert' ? (
+										<feColorMatrix
+											type="matrix"
+											values="-1 0 0 0 1 0 -1 0 0 1 0 0 -1 0 1 0 0 0 1 0"
+										/>
+									) : effect === 'offset' ? (
+										<feOffset dx={16} />
+									) : (
+										<feFlood floodColor="blue" />
+									)}
+								</filter>
+							</defs>
+						</svg>
+						<div
+							style={{
+								position: 'absolute',
+								top: 50,
+								left: 50,
+								width: 80,
+								height: 80,
+								filter: explicit ? 'none' : 'url(#projected)',
+								transform,
+							}}
+						>
+							<div
+								style={{
+									marginLeft: offset ? 16 : 0,
+									backgroundColor: flood ? 'blue' : invert ? 'cyan' : 'red',
+								}}
+							>
+								<div
+									style={{
+										width: 40,
+										height: 80,
+										backgroundColor: flood
+											? 'blue'
+											: invert
+												? 'magenta'
+												: 'lime',
+									}}
+								/>
+							</div>
+						</div>
+					</div>
+				),
+			};
+			return (
+				await renderStillOnWeb({
+					composition,
+					frame: 0,
+					scale,
+					licenseKey: 'free-license',
+					inputProps: {},
+					allowHtmlInCanvas: false,
+				})
+			).blob({format: 'png'});
+		};
+
+		for (const scale of [1, 2]) {
+			const reference = await render(true, scale);
+			const actual = await render(false, scale);
+			expect(
+				(await compareNativePixels(reference, actual)).mismatchedPixels,
+			).toBe(0);
+		}
+	},
+);
