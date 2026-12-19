@@ -1,10 +1,11 @@
+import {selectorFor} from '../get-element-selector';
 import type {VisibilitySnapshot} from '../internal-state';
 import {
 	getEmbeddedFontStyleForSvg,
 	insertFontStyleInSvg,
 } from './embed-registered-fonts-in-svg';
 import {preserveSvgAttributeSelectors} from './preserve-svg-style-selectors';
-import {instanceInput, selectorFor} from './svg-instance-input';
+import {instanceInput} from './svg-instance-input';
 
 const textFontProperties = [
 	'font-family',
@@ -613,12 +614,17 @@ const animatedAlias = ({
 				(a, b) => a - b,
 			);
 			const end = offsets.findIndex((offset) => offset > progress);
-			if (end < 1) return samples.get(end === 0 ? 0 : 1) ?? null;
+			if (end < 1) {
+				const endpoint = samples.get(end === 0 ? 0 : 1);
+				if (endpoint !== undefined) return endpoint;
+				continue;
+			}
+
 			const start = offsets[end - 1];
 			const next = offsets[end];
 			const from = samples.get(start);
 			const to = samples.get(next);
-			if (from === to) return from ?? null;
+			if (from !== undefined && from === to) return from;
 			// Visibility tokens are discrete. Let the browser apply the segment's
 			// easing before selecting the declaration so var() resolves per use.
 			const easing =
@@ -632,10 +638,10 @@ const animatedAlias = ({
 			});
 			const probe = new Animation(timing, null);
 			probe.currentTime = fraction * 1000;
-			return (
-				((timing.getComputedTiming().progress ?? fraction) < 0.5 ? from : to) ??
-				null
-			);
+			const sample =
+				(timing.getComputedTiming().progress ?? fraction) < 0.5 ? from : to;
+			// An implicit endpoint uses the next animation in the stack.
+			if (sample !== undefined) return sample;
 		}
 	}
 
@@ -888,7 +894,7 @@ export const captureSvgVisibility = (
 		index: number;
 		name: string;
 		value: string;
-		underAnimation?: boolean;
+		underAnimation: boolean | null;
 	}[] = [];
 	// A visibility declaration carried by the template can depend on custom
 	// properties inherited from each <use>. Keep those declarations intact,
@@ -1071,7 +1077,12 @@ export const captureSvgVisibility = (
 								})
 							) {
 								recordExpression(element, alias);
-								templateAliases.push({index: i, name: variable, value: alias});
+								templateAliases.push({
+									index: i,
+									name: variable,
+									value: alias,
+									underAnimation: null,
+								});
 								visibilityOverrides.set(i, expression);
 							} else {
 								if (keyword === 'visible') recordExpression(element, keyword);
@@ -1200,6 +1211,7 @@ export const captureSvgVisibility = (
 					if (nearest !== template)
 						targetIndex = authoredElements!.indexOf(owner);
 					let animated = false;
+					let carryBase = false;
 					const localAlias = (at: Element, property: string) => {
 						const onEmbeddedFrame = (expression: string) => {
 							if (property === name) preserveDeclaration = true;
@@ -1246,8 +1258,8 @@ export const captureSvgVisibility = (
 									value: base,
 									underAnimation: true,
 								});
-								for (const input of visibilityInputs(base))
-									visibilityVariables.add(input);
+								carryBase = true;
+								return base;
 							}
 						}
 
@@ -1296,6 +1308,7 @@ export const captureSvgVisibility = (
 					}
 
 					if (
+						carryBase ||
 						// The animation can retain its previous sample during a synchronous probe.
 						(animated && inputs.size > 0) ||
 						Array.from(inputs).some(
@@ -1312,12 +1325,13 @@ export const captureSvgVisibility = (
 							if (
 								at !== source &&
 								property !== name &&
-								declarationOwner(source, property) !== at
+								(carryBase || declarationOwner(source, property) !== at)
 							)
 								templateAliases.push({
 									index: authoredElements!.indexOf(at),
 									name: property,
 									value: expression,
+									underAnimation: carryBase ? true : null,
 								});
 						}
 

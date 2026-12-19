@@ -42,8 +42,10 @@ export const makePreviewSampleResizer = ({axis, size}: PreviewFrameResize) => {
 		resize: (sample: VideoSample) => {
 			const {displayWidth, displayHeight} = sample;
 			const aspectRatio = displayWidth / displayHeight;
-			const width = axis === 'width' ? size : Math.round(size * aspectRatio);
-			const height = axis === 'height' ? size : Math.round(size / aspectRatio);
+			const width =
+				axis === 'width' ? size : Math.max(1, Math.round(size * aspectRatio));
+			const height =
+				axis === 'height' ? size : Math.max(1, Math.round(size / aspectRatio));
 			output = getResizeContext(output, width, height);
 			output.imageSmoothingQuality = 'high';
 
