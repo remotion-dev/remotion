@@ -558,6 +558,9 @@ const readViewportGeometry = (
 		'rx',
 		'ry',
 		'stroke-width',
+		'transform',
+		'translate',
+		'transform-origin',
 	];
 	const fromSheet = new Map<string, CSSStyleRule[]>();
 	const collect = (rules: CSSRuleList) => {
@@ -599,7 +602,16 @@ const readViewportGeometry = (
 			)
 				continue;
 			const value = getComputedStyle(element).getPropertyValue(property);
-			if (value.endsWith('px')) result.push({index, property, value});
+			// Computed transforms serialize as matrices. Individual translations
+			// can retain a percentage component alongside the resolved pixels.
+			if (
+				value &&
+				(value.endsWith('px') ||
+					property === 'transform' ||
+					property === 'translate' ||
+					property === 'transform-origin')
+			)
+				result.push({index, property, value});
 		}
 	});
 	return result;
@@ -720,7 +732,10 @@ const restoreSvgBox = (
 		const distributed = tiles.find(
 			(t) => t?.rx === 'space' || t?.ry === 'space',
 		);
-		if (imageElement && tiles.every(Boolean)) {
+		if (
+			imageElement &&
+			tiles.every((tile, index) => tile !== null || images[index] === 'none')
+		) {
 			if (distributed) {
 				const {area, tile, rx, ry} = distributed;
 				const canCrop =

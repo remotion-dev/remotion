@@ -1231,6 +1231,16 @@ test.for([
 		},
 		zoom: 1,
 	})),
+	{
+		name: 'space after a none layer',
+		style: {
+			backgroundImage: 'none, linear-gradient(to right,red 50%,blue 50%)',
+			backgroundOrigin: 'content-box',
+			backgroundSize: '30px 18px',
+			backgroundRepeat: 'space no-repeat',
+		},
+		zoom: 1,
+	},
 	{name: 'zoomed content-box', style: {backgroundClip: 'content-box'}, zoom: 2},
 	{
 		name: 'blend',
@@ -1507,6 +1517,9 @@ test.for([
 	'attribute',
 	'inline',
 	'rule',
+	'transform',
+	'translate',
+	'transform-origin',
 	'outline',
 	'outline without blend',
 ] as const)(
@@ -1556,6 +1569,15 @@ test.for([
 								fill="black"
 								style={{
 									width: mode === 'inline' ? length : undefined,
+									transform:
+										mode === 'transform'
+											? 'translateX(' + length + ')'
+											: mode === 'transform-origin'
+												? 'rotate(45deg)'
+												: undefined,
+									translate: mode === 'translate' ? length : undefined,
+									transformOrigin:
+										mode === 'transform-origin' ? length + ' 50%' : undefined,
 									mixBlendMode: mode === 'outline' ? 'multiply' : 'normal',
 								}}
 							/>
