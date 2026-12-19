@@ -1,4 +1,4 @@
-import {expect, test} from 'vitest';
+import {expect, test, vi} from 'vitest';
 import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
 import {expectNativePixels} from './expect-native-pixels';
@@ -129,4 +129,92 @@ test('keeps child shadow ink and clips the filtered output at CSS zoom', async (
 
 	expect(pixel(217, 21)).toEqual([255, 255, 255, 255]);
 	expect(pixel(310, 54)).toEqual([255, 255, 255, 255]);
+});
+
+test('bounds zoomed blur surfaces without dropping the offscreen blur halo', async (t) => {
+	vi.stubGlobal(
+		'OffscreenCanvas',
+		class extends OffscreenCanvas {
+			constructor(width: number, height: number) {
+				if (width > 1024 || height > 1024)
+					throw new Error('Excessive blur surface ' + width + 'x' + height);
+				super(width, height);
+			}
+		},
+	);
+	t.onTestFinished(() => {
+		vi.unstubAllGlobals();
+	});
+	const render = async (distant: boolean, clipPath: string) => {
+		const composition = {
+			id: 'bounded-zoom',
+			width: 160,
+			height: 80,
+			fps: 30,
+			durationInFrames: 1,
+			component: () => (
+				<div style={{position: 'absolute', inset: 0, backgroundColor: 'white'}}>
+					<div
+						style={{
+							position: 'absolute',
+							left: 8,
+							top: 10,
+							width: 20,
+							height: 20,
+							zoom: 2,
+							clipPath,
+							backgroundColor: 'red',
+							filter: 'blur(2px)',
+						}}
+					>
+						<div
+							style={{
+								position: 'absolute',
+								left: 72,
+								top: 0,
+								width: 10,
+								height: 20,
+								backgroundColor: 'blue',
+							}}
+						/>
+						{distant ? (
+							<div
+								style={{
+									position: 'absolute',
+									left: 100000,
+									top: 0,
+									width: 10,
+									height: 10,
+									backgroundColor: 'green',
+								}}
+							/>
+						) : null}
+					</div>
+				</div>
+			),
+		};
+		const result = await renderStillOnWeb({
+			composition,
+			frame: 0,
+			licenseKey: 'free-license',
+			inputProps: {},
+			allowHtmlInCanvas: false,
+		});
+		const canvas = await result.canvas();
+		return canvas.getContext('2d')!.getImageData(0, 0, 160, 80).data;
+	};
+
+	for (const clip of ['none', 'inset(10%)']) {
+		const expected = await render(false, clip);
+		const actual = await render(true, clip);
+		expect(actual.every((value, index) => value === expected[index])).toBe(
+			true,
+		);
+		const center = (40 * 160 + 36) * 4;
+		expect([...actual.slice(center, center + 4)]).toEqual([255, 0, 0, 255]);
+		const edge = (40 * 160 + 159) * 4;
+		if (clip === 'none') expect(actual[edge]).toBeLessThan(actual[edge + 2]);
+		else
+			expect([...actual.slice(edge, edge + 4)]).toEqual([255, 255, 255, 255]);
+	}
 });

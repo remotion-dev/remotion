@@ -49,7 +49,7 @@ const copyGeometry = (original: SVGElement, child: SVGElement) => {
 // Keep the original resource viewport and let the native HTML clipping driver
 // interpret its geometry, visibility and reflected contours.
 export const createSvgClipMask = ({
-	zoom = 1,
+	zoom: cssZoom,
 	ownerDocument,
 	fill,
 	resource,
@@ -60,7 +60,7 @@ export const createSvgClipMask = ({
 	height,
 	scale,
 }: {
-	zoom?: number;
+	zoom: number | null;
 	ownerDocument: Document;
 	resource: SVGClipPathElement | string;
 	fill: InsetPaint | null;
@@ -72,6 +72,7 @@ export const createSvgClipMask = ({
 	scale: number;
 }) => {
 	if (typeof resource === 'string') {
+		const zoom = cssZoom ?? 1;
 		// The CSS clip retains its authored lengths. Convert measured bounds
 		// back to layout coordinates and apply zoom once on the mask viewport.
 		const toLayout = (rect: DOMRect) =>

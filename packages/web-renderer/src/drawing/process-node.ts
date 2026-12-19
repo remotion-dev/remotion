@@ -514,6 +514,7 @@ export const processNode = async ({
 					? parentRect
 					: precomposeRect;
 			const image = await createSvgClipMask({
+				zoom: null,
 				ownerDocument: element.ownerDocument,
 				maskRect: dimensions,
 				referenceRect: dimensions,
@@ -699,13 +700,18 @@ export const processNode = async ({
 			is3DPrecomposition,
 		});
 
-		// A distant child can make a stacked gradient group exceed the
-		// browser's canvas limit. SVG filter graphs need their full input.
+		// Keep only the viewport and filter halo for large layers. SVG
+		// filter graphs can sample outside this region and need their full input.
+		const zoomedBlur =
+			filter?.includes('blur(') &&
+			!filter.includes('url(') &&
+			(element.currentCSSZoom ?? 1) !== 1;
 		const clipToParent =
-			(filter ? filteredGradients : opacity < 1) &&
+			(filter ? filteredGradients || zoomedBlur : opacity < 1) &&
 			!is3DPrecomposition &&
 			!precompositing.needsMaskImage &&
-			!precompositing.needsSvgClip &&
+			(!precompositing.needsSvgClip ||
+				(zoomedBlur && typeof precompositing.needsSvgClip === 'string')) &&
 			(visibleRect.left < parentRect.left ||
 				visibleRect.top < parentRect.top ||
 				visibleRect.right > parentRect.right ||
