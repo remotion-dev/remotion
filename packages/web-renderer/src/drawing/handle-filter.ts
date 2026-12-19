@@ -2,15 +2,14 @@ import {getBiggestBoundingClientRect} from '../get-biggest-bounding-client-rect'
 import {splitAtTopLevel} from './background-image-rect';
 import {getWiderRectAndExpand} from './clamp-rect-to-parent-bounds';
 import {makeColorFilter} from './draw-backdrop-filter';
-import {parseFilterOutsets} from './filter-outsets';
-import {getLinearLayers} from './linear-layers';
 import {
 	getFilterOrigin,
 	localizeFilterRegion,
 	getSvgFilterZoom,
-	getSvgFilterGeometry,
-	rebaseSvgFilter,
-} from './svg-filter-geometry';
+} from './filter-coordinates';
+import {parseFilterOutsets} from './filter-outsets';
+import {getLinearLayers} from './linear-layers';
+import {getSvgFilterGeometry, rebaseSvgFilter} from './svg-filter-geometry';
 import {needsCjkFilterGroup} from './text/cjk';
 
 /**
@@ -27,16 +26,16 @@ export const getPrecomposeRectForFilter = ({
 	filter: string;
 }): DOMRect => {
 	// Use getBiggestBoundingClientRect to include all children that may overflow
-	const elementRect = getBiggestBoundingClientRect(element, 'subtree', true, {
-		filterRoot,
+	const elementRect = getBiggestBoundingClientRect(
+		element,
+		{scope: 'subtree', filterRoot},
 		// A stacked background also forces the entire subtree into this layer.
-		includeDescendantFilters:
-			element.hasChildNodes() &&
+		element.hasChildNodes() &&
 			getLinearLayers(getComputedStyle(element)) !== null
-				? 'stacked-gradient'
-				: !('filter' in OffscreenCanvasRenderingContext2D.prototype) ||
+			? 'stacked-gradient'
+			: !('filter' in OffscreenCanvasRenderingContext2D.prototype) ||
 					needsCjkFilterGroup(element, filter),
-	});
+	);
 	const expansion = parseFilterOutsets(filter);
 	const bounds = element.getBoundingClientRect();
 	const geometry = getSvgFilterGeometry({

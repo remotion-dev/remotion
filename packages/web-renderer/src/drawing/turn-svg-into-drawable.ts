@@ -928,7 +928,7 @@ export const turnSvgIntoDrawable = (
 	// Snapshot before adding any [style] attribute to the mounted SVG.
 	const useVariables: {
 		index: number;
-		targetIndex: number;
+		sourceIndex: number;
 		name: string;
 		value: string;
 	}[] = [];
@@ -983,8 +983,8 @@ export const turnSvgIntoDrawable = (
 				// A reset must still win over a carried rule. An empty custom
 				// property declaration would suppress var() fallback instead.
 				useVariables.push({
-					index,
-					targetIndex,
+					sourceIndex: index,
+					index: targetIndex,
 					name,
 					value: value || 'initial',
 				});
@@ -1003,8 +1003,8 @@ export const turnSvgIntoDrawable = (
 	) {
 		const {visibleInstances} = visibility;
 		const locals = new Map<Element, Map<string, string>>();
-		for (const {index, name, value} of useVariables) {
-			const use = authoredElements[index];
+		for (const {sourceIndex, name, value} of useVariables) {
+			const use = authoredElements[sourceIndex];
 			const values = locals.get(use) ?? new Map<string, string>();
 			values.set(name, value === 'initial' ? '' : value);
 			locals.set(use, values);
@@ -1327,8 +1327,8 @@ export const turnSvgIntoDrawable = (
 			svgForSerialization,
 			...svgForSerialization.querySelectorAll('*'),
 		];
-		for (const {targetIndex, name, value} of useVariables) {
-			const target = targets[targetIndex];
+		for (const {index, name, value} of useVariables) {
+			const target = targets[index];
 			if (target instanceof SVGElement)
 				target.style.setProperty(name, value, 'important');
 		}
