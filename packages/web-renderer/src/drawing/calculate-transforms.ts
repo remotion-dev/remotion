@@ -305,7 +305,12 @@ const resetTransforms = (
 	const properties = ['transform'];
 	if (scale !== 'none') properties.push('scale');
 	if (rotate !== 'none') properties.push('rotate');
-	if (translate !== 'none') properties.push('translate');
+	// Layout already includes X/Y. Keep its inline priority intact unless
+	// this measurement must actually remove a translation.
+	const resetTranslate =
+		translate !== 'none' &&
+		(resetTranslation || getIndividualTranslateZ(translate) !== 0);
+	if (resetTranslate) properties.push('translate');
 	if (motionPath) {
 		// Pending var() substitutions in the offset shorthand have no serialized longhand.
 		properties.push(
@@ -338,14 +343,15 @@ const resetTransforms = (
 		if (scale !== 'none') frame.scale = 'none';
 		if (rotate !== 'none') frame.rotate = 'none';
 		if (motionPath) frame.offsetPath = 'none';
-		if (translate !== 'none') frame.translate = translation;
+		if (resetTranslate) frame.translate = translation;
 		const overrides = new Map<string, string>();
 		const cancelProbeTransitions = trackProbeTransitions(element, overrides);
 
 		// Lower the priority without changing the underlying transform. Removing
 		// the value itself would trigger a transition before the animation starts.
 		const important = originals.filter(
-			(entry) => entry.priority === 'important',
+			(entry) =>
+				entry.priority === 'important' && entry.property !== 'translate',
 		);
 		for (const {property, value} of important)
 			style.setProperty(property, value);
@@ -390,13 +396,10 @@ const resetTransforms = (
 		const computed = getComputedStyle(element);
 		if (scale !== 'none' && computed.scale !== 'none')
 			overrides.set('scale', 'none');
+		if (motionPath) overrides.set('offset-path', 'none');
 		if (rotate !== 'none' && computed.rotate !== 'none')
 			overrides.set('rotate', 'none');
-		if (
-			translate !== 'none' &&
-			(resetTranslation || getIndividualTranslateZ(computed.translate) !== 0)
-		)
-			overrides.set('translate', translation);
+		if (resetTranslate) overrides.set('translate', translation);
 		for (const [property, value] of overrides)
 			style.setProperty(property, value, 'important');
 		if (overrides.size) cancelProbeTransitions();
@@ -421,8 +424,7 @@ const resetTransforms = (
 	if (scale !== 'none') style.setProperty('scale', 'none', 'important');
 	if (rotate !== 'none') style.setProperty('rotate', 'none', 'important');
 	if (motionPath) style.setProperty('offset-path', 'none', 'important');
-	if (translate !== 'none')
-		style.setProperty('translate', translation, 'important');
+	if (resetTranslate) style.setProperty('translate', translation, 'important');
 	return () => {
 		for (const {property, value, priority} of originals) {
 			style.setProperty(property, value, priority);
@@ -1113,15 +1115,12 @@ export const calculateTransforms = ({
 			// Mixed priorities can leave both the pending offset shorthand and
 			// its path unserializable. Mask the path without editing that declaration.
 			let pathOverride: KeyframeEffect | null = null;
-			if (
+			const pendingPath =
 				motionPath &&
-				((hasTransitions &&
-					!restoreTransition &&
-					parent.style.getPropertyPriority('offset-path') !== 'important') ||
-					(!parent.style.getPropertyValue('offset-path') &&
-						!parent.style.getPropertyValue('offset') &&
-						Array.from(parent.style).includes('offset-path')))
-			) {
+				!parent.style.getPropertyValue('offset-path') &&
+				!parent.style.getPropertyValue('offset') &&
+				Array.from(parent.style).includes('offset-path');
+			if (pendingPath) {
 				pathOverride = new KeyframeEffect(
 					parent,
 					[{offsetPath: 'none'}, {offsetPath: 'none'}],

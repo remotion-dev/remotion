@@ -1206,6 +1206,9 @@ for (const scenario of [
 	'path',
 	'path-all',
 	'path-sheet',
+	'path-rule',
+	'translate-inline',
+	'translate-inline-z',
 	'path-identity',
 	'filter',
 	'filter-sheet',
@@ -1229,6 +1232,9 @@ for (const scenario of [
 				path: '',
 				'path-all': '',
 				'path-identity': 'transform: translateX(0px) !important;',
+				'path-rule': 'offset-path:path("M 0 0 V 100") !important;',
+				'translate-inline': 'translate:100px !important;',
+				'translate-inline-z': 'translate:100px !important;',
 				'path-sheet': 'transform: translateX(5px) !important;',
 				filter: 'filter:opacity(0.5);',
 				'filter-sheet': 'filter:opacity(0.5) !important;',
@@ -1239,11 +1245,17 @@ for (const scenario of [
 			}[scenario] +
 			'}';
 		el.style.cssText = `width:80px;height:40px;transform:translateX(6px);--t:${scenario === 'path' ? 'opacity' : 'all'} 2s;transition:var(--t) ${cascade ? '' : '!important'};transition-timing-function:linear!important`;
+		if (scenario.startsWith('translate-inline'))
+			el.style.setProperty(
+				'translate',
+				scenario === 'translate-inline' ? '5px' : '5px 0px 10px',
+				'important',
+			);
 		if (scenario.startsWith('filter'))
 			el.style.backgroundImage =
 				'linear-gradient(red,red),linear-gradient(blue,blue)';
 		if (scenario.startsWith('path')) {
-			el.style.offsetPath = 'path("M 0 0 V 100")';
+			if (scenario !== 'path-rule') el.style.offsetPath = 'path("M 0 0 V 100")';
 			el.style.offsetDistance = '20px';
 			if (
 				!getComputedStyle(el).offsetPath ||
@@ -1294,6 +1306,8 @@ for (const scenario of [
 					expect(getComputedStyle(el).filter).toBe('opacity(1)');
 				}
 
+				if (scenario.startsWith('translate-inline'))
+					expect(getComputedStyle(el).translate).toBe('5px');
 				if (scenario === 'translate-z')
 					expect(
 						parseFloat(getComputedStyle(el).translate.split(' ')[2] ?? '0'),
