@@ -1084,3 +1084,38 @@ test('filters overlapping shadows together on transparent elements', async () =>
 		})),
 	});
 });
+
+test('does not filter temporary caption measurement spans', async () => {
+	const render = async (selector: string) => {
+		const result = await renderStillOnWeb({
+			composition: {
+				id: 'caption-filter',
+				width: 160,
+				height: 60,
+				durationInFrames: 1,
+				fps: 30,
+				component: () => (
+					<div className="caption-filter">
+						<style>{`
+                            .caption-filter span { display: inline-block; background: red; }
+                            .caption-filter ${selector} { filter: opacity(0.5); }
+                            /* Bound recursion even if the measurement span gets its own layer. */
+                            .caption-filter span span span { filter: none; }
+                        `}</style>
+						<span>Caption</span>
+					</div>
+				),
+			},
+			frame: 0,
+			licenseKey: 'free-license',
+			inputProps: {},
+			allowHtmlInCanvas: false,
+		});
+		return result.blob({format: 'png'});
+	};
+
+	expect(
+		(await compareNativePixels(await render('> span'), await render('span')))
+			.mismatchedPixels,
+	).toBe(0);
+});
