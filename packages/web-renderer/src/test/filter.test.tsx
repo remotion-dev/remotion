@@ -1166,6 +1166,7 @@ test('resolves nested SVG instance visibility for each filtered frame', async (t
 													? 'instance-alias'
 													: undefined
 										}
+										id={name === 'group-alias' ? 'group-part' : undefined}
 										href={'#icon-' + name}
 										style={
 											name === 'nested-display'
@@ -1190,6 +1191,9 @@ test('resolves nested SVG instance visibility for each filtered frame', async (t
 										style={{'--show': 'visible'} as React.CSSProperties}
 									/>
 								</g>
+							) : null}
+							{name === 'group-alias' && frame === 2 ? (
+								<use href="#group-part" display="none" />
 							) : null}
 							{name === 'outer-template' ? (
 								<use href="#inner-part" display="none" />
@@ -1861,111 +1865,131 @@ test.for(['nested-target', 'shorthand', 'name', 'inline'])(
 	},
 );
 
-test.for(['hidden-animation', 'html-owner', 'selector-reset'])(
-	'preserves nested SVG use visibility through %s',
-	async (mode, t) => {
-		const inner = (
-			<use
-				className="alias-inner"
-				href="#alias-box"
-				style={
-					mode === 'html-owner'
-						? undefined
-						: ({
-								'--show':
-									mode === 'hidden-animation'
-										? 'hidden'
-										: 'var(--outer,hidden)',
-							} as React.CSSProperties)
-				}
-			/>
-		);
-		const composition = {
-			id: 'nested-svg-alias',
-			width: 48,
-			height: 24,
-			fps: 30,
-			durationInFrames: 1,
-			component: () => (
-				<div style={{width: 48, height: 24, background: 'white'}}>
-					{mode === 'selector-reset' ? (
+test.for([
+	'namespace',
+	'dynamic-motion',
+	'hidden-animation',
+	'html-owner',
+	'selector-reset',
+])('preserves nested SVG use visibility through %s', async (mode, t) => {
+	const inner = (
+		<use
+			className="alias-inner"
+			href="#alias-box"
+			style={
+				mode === 'html-owner' ||
+				mode === 'namespace' ||
+				mode === 'dynamic-motion'
+					? undefined
+					: ({
+							'--show':
+								mode === 'hidden-animation' ? 'hidden' : 'var(--outer,hidden)',
+						} as React.CSSProperties)
+			}
+		/>
+	);
+	const composition = {
+		id: 'nested-svg-alias',
+		width: 48,
+		height: 24,
+		fps: 30,
+		durationInFrames: 1,
+		component: () => (
+			<div style={{width: 48, height: 24, background: 'white'}}>
+				{mode === 'selector-reset' ? (
+					<style>
+						{
+							'.alias-icon {transform:translateX(0px)} .alias-icon[style] .alias-inner {--show:var(--other,hidden)!important}'
+						}
+					</style>
+				) : null}
+				<svg width={48} height={24} className="alias-icon">
+					{mode === 'namespace' ? (
 						<style>
 							{
-								'.alias-icon {transform:translateX(0px)} .alias-icon[style] .alias-inner {--show:var(--other,hidden)!important}'
+								'@namespace s url(http://www.w3.org/2000/svg); s|use.alias-inner {--show:var(--outer,hidden)}'
 							}
 						</style>
 					) : null}
-					<svg width={48} height={24} className="alias-icon">
-						{mode === 'hidden-animation' ? (
-							<style>
-								{
-									'@keyframes alias-reveal {from,to {--show:var(--outer,hidden)}} .alias-inner {animation:alias-reveal 1s linear paused}'
-								}
-							</style>
-						) : null}
-						<defs display={mode === 'hidden-animation' ? 'none' : undefined}>
-							<rect
-								id="alias-box"
-								width={24}
-								height={24}
-								fill="lime"
-								visibility="var(--show,hidden)"
-							/>
-							<g id="alias-owner">
-								{mode === 'html-owner' ? (
-									<foreignObject width={24} height={24}>
-										<div
-											style={
-												{'--show': 'var(--outer,hidden)'} as React.CSSProperties
-											}
-										>
-											<svg width={24} height={24}>
-												{inner}
-											</svg>
-										</div>
-									</foreignObject>
-								) : (
-									inner
-								)}
-							</g>
-						</defs>
-						<use
-							href="#alias-owner"
-							style={{'--outer': 'visible'} as React.CSSProperties}
-						/>
-						<use
-							href="#alias-owner"
-							x={24}
-							style={{'--outer': 'hidden'} as React.CSSProperties}
-						/>
-					</svg>
-				</div>
-			),
-		};
-		const result = await renderStillOnWeb({
-			composition,
-			frame: 0,
-			licenseKey: 'free-license',
-			inputProps: {},
-			allowHtmlInCanvas: false,
-		});
-		const ctx = (await result.canvas()).getContext('2d')!;
-		const expected = new OffscreenCanvas(48, 24).getContext('2d')!;
-		expected.fillStyle = 'white';
-		expected.fillRect(0, 0, 48, 24);
-		// Firefox paints the nested foreignObject. Chromium and WebKit
-		// omit it from the native use instance.
-		if (mode !== 'html-owner' || t.task.file.projectName === 'firefox') {
-			expected.fillStyle = 'lime';
-			expected.fillRect(0, 0, 24, 24);
-		}
+					{mode === 'dynamic-motion' ? (
+						<style>
+							{
+								'@keyframes hide {from,to {--show:hidden}} @keyframes show {from,to {--show:visible}} .alias-inner {animation:var(--motion,hide) 1s linear paused}'
+							}
+						</style>
+					) : null}
 
-		const pixels = expected.getImageData(0, 0, 48, 24).data;
-		expect(
-			ctx.getImageData(0, 0, 48, 24).data.every((v, i) => v === pixels[i]),
-		).toBe(true);
-	},
-);
+					{mode === 'hidden-animation' ? (
+						<style>
+							{
+								'@keyframes alias-reveal {from,to {--show:var(--outer,hidden)}} .alias-inner {animation:alias-reveal 1s linear paused}'
+							}
+						</style>
+					) : null}
+					<defs display={mode === 'hidden-animation' ? 'none' : undefined}>
+						<rect
+							id="alias-box"
+							width={24}
+							height={24}
+							fill="lime"
+							visibility="var(--show,hidden)"
+						/>
+						<g id="alias-owner">
+							{mode === 'html-owner' ? (
+								<foreignObject width={24} height={24}>
+									<div
+										style={
+											{'--show': 'var(--outer,hidden)'} as React.CSSProperties
+										}
+									>
+										<svg width={24} height={24}>
+											{inner}
+										</svg>
+									</div>
+								</foreignObject>
+							) : (
+								inner
+							)}
+						</g>
+					</defs>
+					<use
+						href="#alias-owner"
+						style={
+							{'--outer': 'visible', '--motion': 'show'} as React.CSSProperties
+						}
+					/>
+					<use
+						href="#alias-owner"
+						x={24}
+						style={{'--outer': 'hidden'} as React.CSSProperties}
+					/>
+				</svg>
+			</div>
+		),
+	};
+	const result = await renderStillOnWeb({
+		composition,
+		frame: 0,
+		licenseKey: 'free-license',
+		inputProps: {},
+		allowHtmlInCanvas: false,
+	});
+	const ctx = (await result.canvas()).getContext('2d')!;
+	const expected = new OffscreenCanvas(48, 24).getContext('2d')!;
+	expected.fillStyle = 'white';
+	expected.fillRect(0, 0, 48, 24);
+	// Firefox paints the nested foreignObject. Chromium and WebKit
+	// omit it from the native use instance.
+	if (mode !== 'html-owner' || t.task.file.projectName === 'firefox') {
+		expected.fillStyle = 'lime';
+		expected.fillRect(0, 0, 24, 24);
+	}
+
+	const pixels = expected.getImageData(0, 0, 48, 24).data;
+	expect(
+		ctx.getImageData(0, 0, 48, 24).data.every((v, i) => v === pixels[i]),
+	).toBe(true);
+});
 
 // Project the same local pixels with and without a filter. This isolates
 // filter placement from the browser's antialiasing of the projected plane.

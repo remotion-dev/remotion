@@ -326,7 +326,7 @@ const matchesRule = (
 	element: Element,
 	rule: VisibilityRule,
 	isReferenced: (node: Element) => boolean,
-	onUnknown: boolean,
+	onUnknown: boolean | (() => boolean),
 ) => {
 	try {
 		return matchesVisibilityConditions(element, rule, isReferenced);
@@ -334,7 +334,7 @@ const matchesRule = (
 		// Namespace prefixes in a stylesheet are unavailable to matches().
 		if (!(error instanceof DOMException && error.name === 'SyntaxError'))
 			throw error;
-		return onUnknown;
+		return typeof onUnknown === 'function' ? onUnknown() : onUnknown;
 	}
 };
 
@@ -822,6 +822,7 @@ export const captureSvgVisibility = (
 	// but capture visibility changes from the surrounding document.
 	const registrations = new Map<string, string>();
 	const keyframes: NamedFrames = new Map();
+	const instanceAnimations = new Map<Element, Set<string>>();
 	const layer: CascadeLayer = {children: new Map(), order: []};
 	const carried: VisibilityRule[] = [];
 	const external: VisibilityRule[] = [];
@@ -899,6 +900,7 @@ export const captureSvgVisibility = (
 						.flatMap((style) => [style.animation, style.animationName])
 						.filter((value) => value.includes('var(')),
 				);
+				if (expressions.size) instanceAnimations.set(element, expressions);
 				const selected = expressions.size
 					? keyframes.keys()
 					: getComputedStyle(element).animationName.split(', ');
@@ -1080,13 +1082,27 @@ export const captureSvgVisibility = (
 		for (const name of visibilityVariables) {
 			for (const {source, index} of uses) {
 				let targetIndex = index;
-				let preserveAnimation = false;
+				let preserveDeclaration = false;
 				let value =
 					visibility?.useVariables.get(source)?.get(name) ?? 'initial';
-				const template = getTemplateRoot(source);
+				// A nested use may also be referenced independently. Follow
+				// inherited inputs through each enclosing instance until we find
+				// the declaration that must be replayed on its owner.
+				const nearest = getTemplateRoot(source);
+				let boundary = nearest;
+				while (
+					boundary &&
+					inheritsVariable({source, template: boundary}, root, name, name) !==
+						false
+				) {
+					boundary = boundary.parentElement
+						? getTemplateRoot(boundary.parentElement)
+						: null;
+				}
+
+				if (nearest && !boundary) continue;
+				const template = boundary;
 				if (template) {
-					if (inheritsVariable({source, template}, root, name, name) !== false)
-						continue;
 					// An alias is resolved where it is declared. A nested use may
 					// override its inputs without changing the inherited result.
 					const declarationOwner = (node: Element, property: string) => {
@@ -1106,26 +1122,63 @@ export const captureSvgVisibility = (
 					};
 
 					const owner = declarationOwner(source, name);
+					if (nearest !== template)
+						targetIndex = authoredElements!.indexOf(owner);
 					let animated = false;
 					const localAlias = (at: Element, property: string) => {
+						const onEmbeddedFrame = (expression: string) => {
+							if (property === name) preserveDeclaration = true;
+							for (const input of visibilityInputs(expression))
+								visibilityVariables.add(input);
+						};
+
 						const declarations = aliases
-							.filter(
-								(rule) =>
-									rule.style.getPropertyValue(property) &&
-									matchesRule(at, rule, isReferenced, false),
-							)
+							.filter((rule) => {
+								const expression = rule.style.getPropertyValue(property);
+								return (
+									expression &&
+									matchesRule(at, rule, isReferenced, () => {
+										// A namespace prefix can only be resolved by the embedded sheet.
+										// Let that sheet resolve the alias separately for each instance.
+										if (
+											svg.contains(
+												rule.style.parentRule?.parentStyleSheet?.ownerNode ??
+													null,
+											)
+										)
+											onEmbeddedFrame(expression);
+										return false;
+									})
+								);
+							})
 							.map((rule) => rule.style);
+
+						// Each instance can select a different animation for this custom
+						// property. Keep the selector and the keyframe inputs live together.
+						const selection = instanceAnimations.get(at);
+						if (selection) {
+							for (const {rule} of keyframes.values()) {
+								if (!svg.contains(rule.parentStyleSheet?.ownerNode ?? null))
+									continue;
+								for (const frame of Array.from(
+									rule.cssRules,
+								) as CSSKeyframeRule[]) {
+									const expression = frame.style.getPropertyValue(property);
+									if (!expression) continue;
+									onEmbeddedFrame(expression);
+									for (const dependency of selection)
+										onEmbeddedFrame(dependency);
+								}
+							}
+						}
+
 						const sampled = animatedAlias({
 							at,
 							property,
 							declarations,
 							keyframes,
 							svg,
-							onEmbeddedFrame: (expression) => {
-								if (property === name) preserveAnimation = true;
-								for (const input of visibilityInputs(expression))
-									visibilityVariables.add(input);
-							},
+							onEmbeddedFrame,
 						});
 						if (sampled !== null) {
 							animated = true;
@@ -1192,7 +1245,7 @@ export const captureSvgVisibility = (
 					}
 				}
 
-				if (preserveAnimation) continue;
+				if (preserveDeclaration) continue;
 				useVariables.push({
 					sourceIndex: index,
 					index: targetIndex,
@@ -1214,8 +1267,15 @@ export const captureSvgVisibility = (
 	) {
 		const {visibleInstances} = visibility;
 		const locals = new Map<Element, Map<string, string>>();
-		for (const {sourceIndex, name, value} of useVariables) {
+		const inheritedOwners = new Map<Element, Map<string, Element>>();
+		for (const {sourceIndex, index, name, value} of useVariables) {
 			const use = authoredElements[sourceIndex];
+			if (sourceIndex !== index) {
+				const owners = inheritedOwners.get(use) ?? new Map<string, Element>();
+				owners.set(name, authoredElements[index]);
+				inheritedOwners.set(use, owners);
+			}
+
 			const values = locals.get(use) ?? new Map<string, string>();
 			values.set(name, value === 'initial' ? '' : value);
 			locals.set(use, values);
@@ -1225,13 +1285,23 @@ export const captureSvgVisibility = (
 		// values before a deeper <use> can override their inputs.
 		const applyInstanceOverrides = (
 			nested: Element,
+			owner: Element,
 			values: Map<string, string>,
 		) => {
-			const overrides = locals.get(nested);
-			if (!overrides) return;
-			const owner = getTemplateRoot(nested);
+			const local = locals.get(nested);
+			if (!local) return;
+			// A use painted directly does not inherit from a group that only
+			// contains its definition. Replay declarations inside this instance.
+			const owners = inheritedOwners.get(nested);
+			const overrides = owners
+				? new Map(
+						Array.from(local).filter(([key]) =>
+							owner.contains(owners.get(key) ?? nested),
+						),
+					)
+				: local;
+
 			if (
-				owner &&
 				Array.from(overrides.values()).some(
 					(value) => visibilityInputs(value).length,
 				)
@@ -1260,7 +1330,10 @@ export const captureSvgVisibility = (
 
 		for (const [template, elements] of templates) {
 			const visiting = new Set<Element>();
-			const visit = (current: Element, inner: Element[]) => {
+			const visit = (
+				current: Element,
+				inner: {nested: Element; owner: Element}[],
+			) => {
 				if (visiting.has(current)) return;
 				visiting.add(current);
 				for (const use of referencedTemplates.get(current) ?? []) {
@@ -1274,7 +1347,7 @@ export const captureSvgVisibility = (
 								? getTemplateRoot(owner.parentElement)
 								: null
 						) {
-							visit(owner, [use, ...inner]);
+							visit(owner, [{nested: use, owner}, ...inner]);
 						}
 
 						// A directly painted instance can itself be a reference target.
@@ -1289,7 +1362,8 @@ export const captureSvgVisibility = (
 						'visibility',
 						visibility.get(use) ?? getComputedStyle(use).visibility,
 					);
-					for (const nested of inner) applyInstanceOverrides(nested, values);
+					for (const {nested, owner} of inner)
+						applyInstanceOverrides(nested, owner, values);
 
 					// A defs element never paints. Let WebKit sample its animation
 					// during the existing reversible instance probe, even under display:none.
