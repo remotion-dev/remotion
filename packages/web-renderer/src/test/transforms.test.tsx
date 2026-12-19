@@ -1207,6 +1207,7 @@ for (const scenario of [
 	'path-all',
 	'path-sheet',
 	'path-rule',
+	'path-distance',
 	'translate-inline',
 	'translate-inline-z',
 	'path-identity',
@@ -1232,6 +1233,7 @@ for (const scenario of [
 				path: '',
 				'path-all': '',
 				'path-identity': 'transform: translateX(0px) !important;',
+				'path-distance': 'offset-distance:80px!important;',
 				'path-rule': 'offset-path:path("M 0 0 V 100") !important;',
 				'translate-inline': 'translate:100px !important;',
 				'translate-inline-z': 'translate:100px !important;',
@@ -1257,6 +1259,11 @@ for (const scenario of [
 		if (scenario.startsWith('path')) {
 			if (scenario !== 'path-rule') el.style.offsetPath = 'path("M 0 0 V 100")';
 			el.style.offsetDistance = '20px';
+			if (scenario === 'path-distance') {
+				el.style.setProperty('--motion', 'path("M 0 0 V 100") 20px auto');
+				el.style.setProperty('offset', 'var(--motion)', 'important');
+			}
+
 			if (
 				!getComputedStyle(el).offsetPath ||
 				getComputedStyle(el).offsetPath === 'none'
@@ -1313,6 +1320,8 @@ for (const scenario of [
 						parseFloat(getComputedStyle(el).translate.split(' ')[2] ?? '0'),
 					).toBe(0);
 				if (scenario.startsWith('path')) expect(plan.totalMatrix.b).toBe(1);
+				if (scenario === 'path-distance')
+					expect(getComputedStyle(el).offsetDistance).toBe('20px');
 			}
 
 			expect(state()).toEqual(original);
@@ -1325,3 +1334,50 @@ for (const scenario of [
 		expect(events).toEqual([]);
 	});
 }
+
+test.for(['duration', 'delay'])(
+	'neutralizes an active filter while overriding transition %s',
+	async (mode, t) => {
+		const host = document.createElement('div');
+		const el = document.createElement('div');
+		host.append(el);
+		document.body.append(host);
+		t.onTestFinished(() => host.remove());
+		el.style.cssText = `width:80px;height:40px;background-image:linear-gradient(red,red),linear-gradient(blue,blue);filter:opacity(0);--t:filter 3s linear;transition:var(--t)!important;transition-${mode}:${mode === 'duration' ? '3s' : '0s'}!important`;
+		expect(getComputedStyle(el).filter).toBe('opacity(0)');
+		el.style.filter = 'opacity(1)';
+		const transition = el
+			.getAnimations()
+			.find((a) => a instanceof CSSTransition)!;
+		transition.pause();
+		transition.currentTime = 1500;
+		await transition.ready;
+		const before = getComputedStyle(el).filter;
+		const finished: string[] = [];
+		el.addEventListener('transitionend', (event) =>
+			finished.push(event.propertyName),
+		);
+		expect(before).toBe('opacity(0.5)');
+		{
+			using plan = calculateTransforms({
+				element: el,
+				rootElement: host,
+				isolated: false,
+				textMeasurement: null,
+				transformStyleCache: new WeakMap(),
+			});
+			await new Promise<void>((resolve) =>
+				requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+			);
+			expect(plan.precompositing.needsFilterPrecompositing).toBe(before);
+			expect(getComputedStyle(el).filter).toBe('opacity(1)');
+		}
+
+		expect(getComputedStyle(el).filter).toBe(before);
+		expect(el.getAnimations()).toContain(transition);
+		expect(transition.currentTime).toBe(1500);
+		expect(finished).toEqual([]);
+		transition.currentTime = 750;
+		expect(getComputedStyle(el).filter).toBe('opacity(0.25)');
+	},
+);

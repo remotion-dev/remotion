@@ -351,7 +351,9 @@ const resetTransforms = (
 		// the value itself would trigger a transition before the animation starts.
 		const important = originals.filter(
 			(entry) =>
-				entry.priority === 'important' && entry.property !== 'translate',
+				entry.priority === 'important' &&
+				entry.property !== 'translate' &&
+				entry.property !== 'offset',
 		);
 		for (const {property, value} of important)
 			style.setProperty(property, value);
@@ -1001,6 +1003,29 @@ export const calculateTransforms = ({
 			// Keep the filter's containing block while removing its visual effect.
 			if (filterForPrecompositing) overrides.push(['filter', 'opacity(1)']);
 			const {style} = parent;
+			// A zero duration or negative delay prevents new transitions, but
+			// doesn't displace a running transition with the same destination.
+			// Remove only the sampled values. Changing timing or cancelling
+			// the transition would dispatch events during an async capture.
+			let suspended: (() => void)[] | null = null;
+			if (overrides.length && hasTransitions) {
+				for (const animation of parent.getAnimations()) {
+					if (
+						animation instanceof CSSTransition &&
+						animation.effect instanceof KeyframeEffect &&
+						overrides.some(
+							([property]) => property === animation.transitionProperty,
+						)
+					) {
+						const {effect} = animation;
+						const frames = effect.getKeyframes();
+						suspended ??= [];
+						suspended.push(() => effect.setKeyframes(frames));
+						effect.setKeyframes([]);
+					}
+				}
+			}
+
 			const cancelTransitions =
 				overrides.length && hasTransitions && !restoreTransition
 					? trackProbeTransitions(parent, new Map(overrides))
@@ -1041,6 +1066,7 @@ export const calculateTransforms = ({
 
 				cancelTransitions?.();
 				filterOverride?.cancel();
+				if (suspended) for (const restore of suspended) restore();
 			});
 		}
 
