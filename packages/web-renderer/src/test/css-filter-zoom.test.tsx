@@ -918,9 +918,13 @@ const guardCaptureSize = () => {
 	);
 };
 
-test.for(['100000px 0', '-100000px 0', '0 100000px', '0 -100000px'])(
-	'crops a distant zoomed shadow inside an unzoomed filter group (%s)',
-	async (offset, t) => {
+test.for(
+	['100000px 0', '-100000px 0', '0 100000px', '0 -100000px'].flatMap((offset) =>
+		['filter', 'mask'].map((group) => ({offset, group})),
+	),
+)(
+	'crops a distant zoomed shadow inside an unzoomed $group group ($offset)',
+	async ({offset, group}, t) => {
 		guardCaptureSize();
 		t.onTestFinished(() => {
 			vi.unstubAllGlobals();
@@ -935,9 +939,15 @@ test.for(['100000px 0', '-100000px 0', '0 100000px', '0 -100000px'])(
 				component: () => (
 					<div
 						style={{
-							width: 80,
+							width: group === 'mask' ? 160 : 80,
 							height: 20,
-							filter: 'drop-shadow(1px 0 0 green)',
+							filter:
+								group === 'filter' ? 'drop-shadow(1px 0 0 green)' : undefined,
+							// The mask uses the full 160px box even when the visible surface is 80px.
+							maskImage:
+								group === 'mask'
+									? 'linear-gradient(to right,black 5%,transparent 5%)'
+									: undefined,
 						}}
 					>
 						<div
@@ -960,10 +970,13 @@ test.for(['100000px 0', '-100000px 0', '0 100000px', '0 -100000px'])(
 		});
 		const ctx = (await result.canvas()).getContext('2d')!;
 		const expected = new OffscreenCanvas(80, 20).getContext('2d')!;
-		expected.fillStyle = 'green';
-		expected.fillRect(1, 0, 10, 10);
+		if (group === 'filter') {
+			expected.fillStyle = 'green';
+			expected.fillRect(1, 0, 10, 10);
+		}
+
 		expected.fillStyle = 'red';
-		expected.fillRect(0, 0, 10, 10);
+		expected.fillRect(0, 0, group === 'mask' ? 8 : 10, 10);
 		expect(ctx.getImageData(0, 0, 80, 20).data).toEqual(
 			expected.getImageData(0, 0, 80, 20).data,
 		);
