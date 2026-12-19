@@ -315,7 +315,10 @@ const selectorFor = (element: Element, root: Document | ShadowRoot) => {
 	) {
 		const parent = current.parentNode!;
 		const index = Array.prototype.indexOf.call(parent.children, current) + 1;
-		path.unshift(':nth-child(' + index + ')');
+		// Include authored IDs so an important ID rule does not force the
+		// inline fallback and accidentally activate [style] selectors.
+		const id = current.id ? '#' + CSS.escape(current.id) : '';
+		path.unshift(id + ':nth-child(' + index + ')');
 	}
 
 	if (root instanceof Document) path[0] = ':root';
@@ -793,7 +796,7 @@ export const turnSvgIntoDrawable = (
 			return false;
 		});
 		const carriedVisibility = carried.filter(({style}) =>
-			Boolean(style.visibility),
+			Boolean(style.visibility || style.all),
 		);
 		const variableRules = [...external, ...carriedVisibility].filter(
 			({style}) => style.visibility.includes('var('),
@@ -810,12 +813,15 @@ export const turnSvgIntoDrawable = (
 				const attribute = element.getAttribute('visibility');
 				if (attribute) recordExpression(element, attribute);
 				if (element instanceof SVGElement || element instanceof HTMLElement) {
-					recordExpression(element, element.style.visibility);
+					recordExpression(
+						element,
+						element.style.visibility || element.style.all,
+					);
 				}
 
 				for (const rule of carriedVisibility) {
 					if (matchesVisibility([rule], element, false, isReferenced)) {
-						recordExpression(element, rule.style.visibility);
+						recordExpression(element, rule.style.visibility || rule.style.all);
 					}
 				}
 			}
@@ -980,17 +986,28 @@ export const turnSvgIntoDrawable = (
 						owner = owner.parentElement;
 					}
 
-					const declarations = aliases
-						.filter(
-							(rule) =>
-								rule.style.getPropertyValue(name) &&
-								matchesRule(owner, rule, isReferenced, false),
-						)
-						.map((rule) => rule.style);
-					const alias = winningAlias(owner, name, declarations);
-					const inputs = visibilityInputs(alias);
+					const localAlias = (property: string) => {
+						const declarations = aliases
+							.filter(
+								(rule) =>
+									rule.style.getPropertyValue(property) &&
+									matchesRule(owner, rule, isReferenced, false),
+							)
+							.map((rule) => rule.style);
+						return winningAlias(owner, property, declarations);
+					};
+
+					const alias = localAlias(name);
+					// Follow local aliases to the outer instance input. The set also
+					// terminates cycles. Let the browser verify which dependency wins.
+					const inputs = new Set(visibilityInputs(alias));
+					for (const input of inputs) {
+						for (const dependency of visibilityInputs(localAlias(input)))
+							inputs.add(dependency);
+					}
+
 					if (
-						inputs.some((input) =>
+						Array.from(inputs).some((input) =>
 							inheritsVariable({source, template}, root, name, input),
 						)
 					) {
@@ -1078,6 +1095,10 @@ export const turnSvgIntoDrawable = (
 					// but suppresses it when display:none is on the use itself.
 					if (getComputedStyle(use).display === 'none') continue;
 					const values = new Map(locals.get(use));
+					values.set(
+						'visibility',
+						visibility.get(use) ?? getComputedStyle(use).visibility,
+					);
 					for (const nested of inner) applyInstanceOverrides(nested, values);
 
 					if (
