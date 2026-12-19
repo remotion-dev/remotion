@@ -714,3 +714,85 @@ test('preserves inherited filters in a zoomed SVG', async () => {
 		serializer.mockRestore();
 	}
 });
+
+test('preserves SVG root style selectors when capturing a filter group', async () => {
+	const render = async (explicit: boolean) => {
+		const result = await renderStillOnWeb({
+			composition: {
+				id: 'svg-root-selector',
+				width: 120,
+				height: 120,
+				fps: 30,
+				durationInFrames: 1,
+				component: () => (
+					<svg width={50} height={50}>
+						<style>
+							{'svg {zoom:2;filter:blur(2px)} svg:not([style]) rect {fill:red}'}
+						</style>
+						<rect
+							x={10}
+							y={10}
+							width={30}
+							height={30}
+							fill={explicit ? 'red' : 'black'}
+						/>
+						<text x={4} y={8} fontSize={6}>
+							A
+						</text>
+					</svg>
+				),
+			},
+			frame: 0,
+			licenseKey: 'free-license',
+			allowHtmlInCanvas: false,
+			inputProps: {},
+		});
+		return result.blob({format: 'png'});
+	};
+
+	expect(
+		(await compareNativePixels(await render(true), await render(false)))
+			.mismatchedPixels,
+	).toBe(0);
+});
+
+test('bounds a uniform group with a filter halo larger than the canvas limit', async (t) => {
+	if (!('filter' in OffscreenCanvasRenderingContext2D.prototype))
+		return t.skip();
+	vi.stubGlobal(
+		'OffscreenCanvas',
+		class extends OffscreenCanvas {
+			constructor(width: number, height: number) {
+				if (Math.max(width, height) > 4096)
+					throw new Error('Oversized filter halo ' + width + 'x' + height);
+				super(width, height);
+			}
+		},
+	);
+	t.onTestFinished(() => {
+		vi.unstubAllGlobals();
+	});
+	const result = await renderStillOnWeb({
+		composition: {
+			id: 'large-halo',
+			width: 100,
+			height: 100,
+			fps: 30,
+			durationInFrames: 1,
+			component: () => (
+				<div style={{width: 100, height: 100, filter: 'blur(10000px)'}}>
+					<div style={{width: 100, height: 100, backgroundColor: 'red'}} />
+				</div>
+			),
+		},
+		frame: 0,
+		licenseKey: 'free-license',
+		allowHtmlInCanvas: false,
+		inputProps: {},
+	});
+	const pixels = (await result.canvas())
+		.getContext('2d')!
+		.getImageData(0, 0, 100, 100).data;
+	// Even the peak alpha of this 100px square is below half a byte at sigma 10000.
+	expect(pixels.some((value) => value !== 0)).toBe(false);
+});

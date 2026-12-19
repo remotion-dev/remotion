@@ -375,24 +375,30 @@ export const boundFilterRaster = (
 	layer: ReturnType<typeof getPrecomposedLayerGeometry>,
 	matrix: DOMMatrix,
 	outputScale: number,
+	destination: {width: number; height: number},
 ) => {
-	// Uniform positive scales already capture at the target density.
-	if (matrix.b === 0 && matrix.c === 0 && matrix.a === matrix.d && matrix.a > 0)
-		return layer;
 	const {rect} = layer;
 	const longest = Math.max(rect.width, rect.height);
 	if (longest * layer.scale <= MAX_LAYER_SIZE) return layer;
 	const x = Math.hypot(matrix.a, matrix.b);
 	const y = Math.hypot(matrix.c, matrix.d);
-	// A skew can contract a diagonal even when both basis vectors grow.
-	// A transform preserves or enlarges all lengths only when AᵀA - I
-	// is positive semidefinite. Check its diagonal and determinant.
+	// Even an identity transform can have a filter halo many times larger
+	// than the destination. Bound the source after the visible crop and
+	// scale the filter lengths with the same density as its content.
 	if (!(x > 0 && y > 0)) return layer;
-	const dot = matrix.a * matrix.c + matrix.b * matrix.d;
-	if (x >= 1 && y >= 1 && (x * x - 1) * (y * y - 1) >= dot * dot) return layer;
+	// Preserve full resolution when the requested output itself is larger
+	// than the default layer budget. Only extra offscreen input needs a cap.
+	const maxWidth = Math.max(MAX_LAYER_SIZE, destination.width);
+	const maxHeight = Math.max(MAX_LAYER_SIZE, destination.height);
+	if (
+		rect.width * layer.scale <= maxWidth &&
+		rect.height * layer.scale <= maxHeight
+	)
+		return layer;
 	const density = Math.min(
 		outputScale * Math.max(x, y),
-		MAX_LAYER_SIZE / longest,
+		maxWidth / rect.width,
+		maxHeight / rect.height,
 	);
 	if (density >= layer.scale) return layer;
 	return {

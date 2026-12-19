@@ -1609,7 +1609,11 @@ export const turnSvgIntoDrawable = (
 		.lastIndexOf(true);
 
 	const elementStylesBeforeSerialization =
-		authoredElements?.map((element) => element.getAttribute('style')) ?? null;
+		authoredElements?.map((element) =>
+			element === svg && inherited
+				? inherited.rootStyle
+				: element.getAttribute('style'),
+		) ?? null;
 	// Repairing corner shorthands changes the serialized style attribute.
 	// A selector can depend on its original spelling even in an SVG without text.
 	const cornerStylesBeforeSerialization =
@@ -1714,7 +1718,7 @@ export const turnSvgIntoDrawable = (
 	}
 
 	if (inherited) {
-		for (const {index, property, value} of inherited) {
+		for (const {index, property, value} of inherited.children) {
 			const child = svgForSerialization.children[index];
 			if (child instanceof SVGElement)
 				child.style.setProperty(property, value, 'important');

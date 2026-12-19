@@ -852,7 +852,7 @@ export const processNode = async ({
 					pixelHeight: strips.pixelHeight,
 				}
 			: boundedFilter && !is3DPrecomposition
-				? boundFilterRaster(visibleLayer, totalMatrix, scale)
+				? boundFilterRaster(visibleLayer, totalMatrix, scale, context.canvas)
 				: visibleLayer;
 		const {
 			rect: layerRect,

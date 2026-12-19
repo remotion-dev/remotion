@@ -990,6 +990,10 @@ export const calculateTransforms = ({
 			continue;
 		}
 
+		const originalSvgStyle =
+			parent === element && element instanceof SVGSVGElement
+				? element.getAttribute('style')
+				: null;
 		const originallyAbsentStyle = !parent.hasAttribute('style');
 		const initialStyle = shouldReadComputedStyle
 			? getComputedStyle(parent)
@@ -1200,14 +1204,17 @@ export const calculateTransforms = ({
 				style.setProperty(property, value, 'important');
 			}
 
-			if (childEffects.length && element instanceof SVGSVGElement) {
+			if (filterForPrecompositing && element instanceof SVGSVGElement) {
 				const inherited = childEffects.filter(
 					({child, property, value}) =>
 						getComputedStyle(child).getPropertyValue(property) !== value,
 				);
-				if (inherited.length) {
+				if (inherited.length || element.querySelector('style')) {
 					const previous = svgInheritedEffects.get(element);
-					svgInheritedEffects.set(element, inherited);
+					svgInheritedEffects.set(element, {
+						rootStyle: previous ? previous.rootStyle : originalSvgStyle,
+						children: inherited,
+					});
 					toReset.push(() => {
 						if (previous) svgInheritedEffects.set(element, previous);
 						else svgInheritedEffects.delete(element);
