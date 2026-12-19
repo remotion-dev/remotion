@@ -617,8 +617,12 @@ test('positions page-relative and inset SVG filter regions in WebKit', async (t)
 						}}
 					>
 						<svg width={32} height={32} style={{display: 'block'}}>
+							<style>
+								{'defs[style] .flood-instance {visibility:hidden!important}'}
+							</style>
 							<defs>
 								<rect
+									className="flood-instance"
 									id={'filter-instance-' + show}
 									width={32}
 									height={32}
@@ -634,7 +638,7 @@ test('positions page-relative and inset SVG filter regions in WebKit', async (t)
 								style={
 									{
 										'--show': show === 'hidden' ? show : undefined,
-										'--fallback': 'visible',
+										'--fallback': 'var(--missing, visible)',
 									} as React.CSSProperties
 								}
 							/>
@@ -780,6 +784,10 @@ test('individual translates establish local SVG filter coordinates in WebKit', a
 });
 
 const aliasCases = [
+	'layers',
+	'shadowed',
+	'empty',
+	'space',
 	'rollback',
 	'inline',
 	'chain',
@@ -796,14 +804,20 @@ test.for(aliasCases)(
 	'retains the %s visibility alias on a nested use',
 	async (mode) => {
 		const original =
-			mode === 'animated' || mode === 'registered'
-				? '--show:var(--outer,hidden)'
-				: mode.endsWith('-chain')
-					? '--show:var(--mid,hidden)'
-					: mode === 'chain'
-						? '--show:var(--mid,hidden);--mid:var(--outer,hidden)'
-						: '--show:var(--unused,hidden)';
+			mode === 'shadowed'
+				? '--mid:hidden'
+				: ['space', 'empty', 'animated', 'registered'].includes(mode)
+					? '--show:var(--outer,hidden)'
+					: mode.endsWith('-chain')
+						? '--show:var(--mid,hidden)'
+						: mode === 'chain'
+							? '--show:var(--mid,hidden);--mid:var(--outer,hidden)'
+							: '--show:var(--unused,hidden)';
 		const rules: Record<string, string> = {
+			layers:
+				'@layer low,high; @layer high {@keyframes reveal {from,to {--show:var(--outer,hidden)}}} @layer low {@keyframes reveal {from,to {--show:hidden}}} .nested-rollback {animation:reveal 1s linear paused}',
+			shadowed:
+				'#rollback-group {--show:var(--mid,hidden);--mid:var(--outer,visible)}',
 			start:
 				'@keyframes changing {from {--show:var(--outer,hidden)} to {--show:hidden}} .nested-rollback {animation:changing 1s linear paused}',
 			middle:
@@ -831,6 +845,9 @@ test.for(aliasCases)(
 				<div style={{backgroundColor: 'white', width: 48, height: 24}}>
 					<style>{rules[mode]}</style>
 					<svg width={48} height={24}>
+						{mode === 'space' ? (
+							<style>{'defs[style] rect {visibility:hidden!important}'}</style>
+						) : null}
 						<defs>
 							<rect
 								id="rollback-shape"
@@ -864,7 +881,14 @@ test.for(aliasCases)(
 							style={
 								mode === 'animated'
 									? undefined
-									: ({'--outer': 'visible'} as React.CSSProperties)
+									: ({
+											'--outer':
+												mode === 'space'
+													? 'var(--missing, visible)'
+													: mode === 'empty'
+														? 'var(--missing,)'
+														: 'visible',
+										} as React.CSSProperties)
 							}
 						/>
 						<use
