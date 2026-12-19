@@ -566,7 +566,7 @@ export const getBackgroundFill = async ({
 					const rect = getBackgroundImageRect({
 						backgroundPosition,
 						backgroundSize,
-						positioningArea: boundingRect,
+						positioningArea,
 						intrinsicSize: null,
 					});
 					if (!(rect.width > 0 && rect.height > 0)) {

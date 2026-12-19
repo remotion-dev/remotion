@@ -5,7 +5,7 @@ import {
 import {getWiderRectAndExpand} from './drawing/clamp-rect-to-parent-bounds';
 import {
 	getBoxShadowBlurMargin,
-	parseBoxShadow,
+	getLayoutShadows,
 } from './drawing/draw-box-shadow';
 import {parseOutlineOffset, parseOutlineWidth} from './drawing/draw-outline';
 import {parseFilterOutsets} from './drawing/filter-outsets';
@@ -111,6 +111,7 @@ const measureInkPlane = (root: Element, element: Element) => {
 	using _rootTransform =
 		hasAnyTransformCssValue(style) || style.translate !== 'none'
 			? calculateTransforms({
+					visibility: null,
 					textMeasurement: null,
 					element: root,
 					rootElement: root,
@@ -119,6 +120,7 @@ const measureInkPlane = (root: Element, element: Element) => {
 				})
 			: null;
 	using measurement = calculateTransforms({
+		visibility: null,
 		textMeasurement: null,
 		element,
 		rootElement: root,
@@ -360,7 +362,10 @@ export const getBiggestBoundingClientRect = (
 		const shadows = boxless
 			? textShadows
 			: includePaintOutsets
-				? [...parseBoxShadow(computedStyle.boxShadow), ...textShadows]
+				? [
+						...getLayoutShadows(currentElement, computedStyle.boxShadow),
+						...textShadows,
+					]
 				: [];
 		let shadowLeft = 0;
 		let shadowRight = 0;

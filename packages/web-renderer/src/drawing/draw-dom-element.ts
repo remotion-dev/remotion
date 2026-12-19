@@ -1,14 +1,31 @@
 import type {InternalState} from '../internal-state';
+import {splitAtTopLevel} from './background-image-rect';
+import {parseBorderRadius, setBorderRadius} from './border-radius';
 import type {ObjectFitResult} from './calculate-object-fit';
 import {calculateObjectFit, parseObjectFit} from './calculate-object-fit';
+import {drawBorder} from './draw-border';
 import {drawCroppedImage, fitsCropBudget} from './draw-cropped-image';
+import {drawOutline} from './draw-outline';
 import {drawRotatedCanvas} from './draw-rotated-canvas';
 import type {DrawFn} from './drawn-fn';
 import {parseFilterOutsets} from './filter-outsets';
 import {fitSvgIntoItsContainer} from './fit-svg-into-its-dimensions';
 import {getContentBox} from './get-padding-box';
+import {fitsGradientSurface} from './gradient-surface';
+import {scaleFilterLengths} from './handle-filter';
 import {hasTranslatedBounds} from './has-translated-bounds';
-import {turnSvgIntoDrawable} from './turn-svg-into-drawable';
+import {parseUrlFunction} from './mask-image';
+import {getEmbeddedRasterImage} from './raster-image-loader';
+import {
+	filterMargin,
+	inlineGradientFilter,
+	svgBoxFallbacks,
+	svgBackgroundBands,
+	svgFilterMargins,
+	turnSvgWithBackgroundIntoDrawable,
+	needsInlineBackground,
+} from './turn-svg-into-drawable';
+import {fallbackShadows} from './wrap-shadowed-svg';
 
 const getReadableImageError = (
 	err: unknown,
@@ -38,11 +55,20 @@ const getReadableImageError = (
 	return null;
 };
 
+// A filter group has its own cutout, but WebKit still samples conic
+// gradients relative to the lower-left corner of the enclosing surface.
+export const gradientOrigins = new WeakMap<
+	OffscreenCanvas,
+	{left: number; bottom: number}
+>();
+
 export const drawImageThroughReadbackCanvas = ({
+	preserveOrigin,
 	drawable,
 	fitted,
 	context,
 }: {
+	preserveOrigin: boolean;
 	drawable: HTMLImageElement | OffscreenCanvas;
 	fitted: ReturnType<typeof fitSvgIntoItsContainer>;
 	context: OffscreenCanvasRenderingContext2D;
@@ -99,20 +125,29 @@ export const drawImageThroughReadbackCanvas = ({
 		}
 	}
 
-	const scratchWidth = right - left;
-	const scratchHeight = bottom - top;
+	const copyWidth = right - left;
+	const copyHeight = bottom - top;
+	// WebKit samples conic edges relative to the lower-left canvas origin.
+	// Keep those coordinates while copying only the affected pixels.
+	const fits = (w: number, h: number) =>
+		w <= 16384 && h <= 16384 && w * h <= 16 * 1024 ** 2;
+	const offset = preserveOrigin ? gradientOrigins.get(context.canvas) : null;
+	const parentX = -(offset?.left ?? 0);
+	const base = height + (offset?.bottom ?? 0);
+	const expand = preserveOrigin && fits(right - parentX, base - top);
+	const originX = expand ? parentX : left;
+	const scratchWidth = right - originX;
+	const scratchHeight = (expand ? base : bottom) - top;
 	if (
 		context.globalCompositeOperation !== 'source-over' ||
 		width <= 0 ||
 		height <= 0 ||
-		scratchWidth > 16384 ||
-		scratchHeight > 16384 ||
-		scratchWidth * scratchHeight > 16 * 1024 ** 2
+		!fits(scratchWidth, scratchHeight)
 	) {
 		return false;
 	}
 
-	if (scratchWidth <= 0 || scratchHeight <= 0) return true;
+	if (copyWidth <= 0 || copyHeight <= 0) return true;
 	const scratch = new OffscreenCanvas(scratchWidth, scratchHeight);
 	try {
 		const readbackContext = scratch.getContext('2d', {
@@ -124,19 +159,19 @@ export const drawImageThroughReadbackCanvas = ({
 			context.canvas,
 			left,
 			top,
-			scratchWidth,
-			scratchHeight,
+			copyWidth,
+			copyHeight,
+			left - originX,
 			0,
-			0,
-			scratchWidth,
-			scratchHeight,
+			copyWidth,
+			copyHeight,
 		);
 		readbackContext.setTransform(
 			transform.a,
 			transform.b,
 			transform.c,
 			transform.d,
-			transform.e - left,
+			transform.e - originX,
 			transform.f - top,
 		);
 		readbackContext.globalAlpha = context.globalAlpha;
@@ -156,13 +191,23 @@ export const drawImageThroughReadbackCanvas = ({
 		try {
 			context.resetTransform();
 			const copyBounds = new Path2D();
-			copyBounds.rect(left, top, scratchWidth, scratchHeight);
+			copyBounds.rect(left, top, copyWidth, copyHeight);
 			context.clip(copyBounds);
 			context.globalCompositeOperation = 'copy';
 			context.globalAlpha = 1;
 			context.filter = 'none';
 			context.shadowColor = 'transparent';
-			context.drawImage(scratch, left, top);
+			context.drawImage(
+				scratch,
+				left - originX,
+				0,
+				copyWidth,
+				copyHeight,
+				left,
+				top,
+				copyWidth,
+				copyHeight,
+			);
 		} finally {
 			context.restore();
 		}
@@ -172,6 +217,45 @@ export const drawImageThroughReadbackCanvas = ({
 		scratch.width = 0;
 		scratch.height = 0;
 	}
+};
+
+const createSvgFilterLayer = (
+	target: OffscreenCanvasRenderingContext2D,
+	box: DOMRect,
+	margin: ReturnType<typeof filterMargin>,
+	zoom: number,
+) => {
+	const rect = margin
+		? new DOMRect(
+				box.x - margin.left * zoom,
+				box.y - margin.top * zoom,
+				box.width + (margin.left + margin.right) * zoom,
+				box.height + (margin.top + margin.bottom) * zoom,
+			)
+		: box;
+	const {a, b, c, d} = target.getTransform();
+	const scale = Math.max(Math.hypot(a, b), Math.hypot(c, d));
+	if (
+		!(scale > 0 && rect.width > 0 && rect.height > 0) ||
+		!Number.isFinite(scale * Math.max(rect.width, rect.height))
+	)
+		return null;
+	let density = scale;
+	while (
+		!fitsGradientSurface(
+			Math.max(1, Math.ceil(rect.width * density)),
+			Math.max(1, Math.ceil(rect.height * density)),
+		)
+	)
+		density /= 2;
+	const context = new OffscreenCanvas(
+		Math.max(1, Math.ceil(rect.width * density)),
+		Math.max(1, Math.ceil(rect.height * density)),
+	).getContext('2d');
+	if (!context) return null;
+	context.scale(density, density);
+	context.translate(-rect.x, -rect.y);
+	return {context, rect, density};
 };
 
 /**
@@ -198,6 +282,7 @@ const drawSvg = ({
 	if (
 		readback &&
 		drawImageThroughReadbackCanvas({
+			preserveOrigin: false,
 			drawable,
 			fitted,
 			context: contextToDraw,
@@ -711,7 +796,7 @@ const drawReplacedElement = async ({
 
 export const drawDomElement = (
 	node: HTMLElement | SVGElement,
-	{visibility, imageCropBuffer}: InternalState,
+	{visibility, imageCropBuffer, rasterImageLoaderState}: InternalState,
 ) => {
 	const domDrawFn: DrawFn = async ({
 		snapLayoutBox,
@@ -721,19 +806,212 @@ export const drawDomElement = (
 	}) => {
 		// Handle SVG elements separately - they use "contain" behavior by default
 		if (node instanceof SVGSVGElement) {
-			const drawable = await turnSvgIntoDrawable(node, null, visibility);
+			// SVG image documents cannot load the page's raster URLs. Resolve them
+			// through the same loader as canvas backgrounds before serializing the group.
+			const image = computedStyle.backgroundImage;
+			let embedded: {
+				image: string;
+				rasterSizes: Map<number, {width: number; height: number}>;
+			} | null = null;
+			if (
+				image.includes('url(') &&
+				image.includes('gradient(') &&
+				(visibility.get(node) ?? computedStyle.visibility) === 'visible' &&
+				!visibility.paintedSvgBackgrounds.has(node) &&
+				needsInlineBackground(node)
+			) {
+				const rasterSizes = new Map<number, {width: number; height: number}>();
+				const layers = splitAtTopLevel(image, ',');
+				for (const [i, layer] of layers.entries()) {
+					const src = parseUrlFunction(layer);
+					if (src === null || /^data:image\/svg\+xml/i.test(src)) continue;
+					const raster = await getEmbeddedRasterImage({
+						src,
+						state: rasterImageLoaderState,
+						sourceProperty: 'background-image',
+					});
+					const {width, height} = raster.image;
+					rasterSizes.set(i, {width, height});
+					layers[i] = 'url("' + raster.src + '")';
+				}
+
+				embedded = {image: layers.join(', '), rasterSizes};
+			}
+
+			const drawable = await turnSvgWithBackgroundIntoDrawable(
+				node,
+				null,
+				visibility,
+				embedded,
+			);
 			const userAgent =
 				node.ownerDocument.defaultView?.navigator.userAgent ?? '';
-			drawSvg({
-				drawable,
-				dimensions,
-				contextToDraw,
-				readback:
-					/AppleWebKit/.test(userAgent) &&
-					!/Chrome\/|Chromium\/|Android/.test(userAgent) &&
-					Boolean(node.querySelector('text, foreignObject')) &&
-					!node.querySelector('feImage'),
-			});
+			const margin = svgFilterMargins.get(drawable);
+			const zoom = node.currentCSSZoom ?? 1;
+			// WebKit samples repeated tiles across a border using accelerated paint.
+			// Readback changes the color and position of conic gradient stops.
+			const tiledBorder =
+				computedStyle.borderWidth !== '0px' &&
+				computedStyle.backgroundRepeat !== 'no-repeat' &&
+				computedStyle.backgroundOrigin !== 'border-box' &&
+				(inlineGradientFilter(node, computedStyle) !== null ||
+					(computedStyle.backgroundImage.includes('gradient(') &&
+						needsInlineBackground(node)));
+			const shadow = fallbackShadows.get(drawable);
+			if (shadow) {
+				const cssZoom = node.currentCSSZoom ?? 1;
+				const x = dimensions.left - shadow.left * cssZoom;
+				const y = dimensions.top - shadow.top * cssZoom;
+				const width = shadow.width * cssZoom;
+				const height = shadow.height * cssZoom;
+				const clip = new Path2D();
+				clip.rect(x, y, width, height);
+				clip.rect(
+					dimensions.x,
+					dimensions.y,
+					dimensions.width,
+					dimensions.height,
+				);
+				contextToDraw.save();
+				try {
+					contextToDraw.clip(clip, 'evenodd');
+					contextToDraw.drawImage(shadow.image, x, y, width, height);
+				} finally {
+					contextToDraw.restore();
+				}
+			}
+
+			const fallbackRadius = svgBoxFallbacks.has(drawable)
+				? parseBorderRadius({
+						borderRadius: computedStyle.borderRadius,
+						width: dimensions.width,
+						height: dimensions.height,
+					})
+				: null;
+			// A blob retry loses the foreignObject that grouped the background,
+			// SVG and border. Filter them together to avoid double alpha at edges.
+			const filter =
+				fallbackRadius &&
+				'filter' in OffscreenCanvasRenderingContext2D.prototype &&
+				inlineGradientFilter(node, computedStyle);
+			const filterLayer = filter
+				? createSvgFilterLayer(
+						contextToDraw,
+						dimensions,
+						filterMargin(filter, computedStyle),
+						zoom,
+					)
+				: null;
+			const target = filterLayer?.context ?? contextToDraw;
+			// The blob image has no CSS box model. Its nested SVG occupies
+			// the content box, so both inner clips include all of its content.
+			const bands = fallbackRadius ? svgBackgroundBands.get(drawable) : null;
+			for (let index = 0; index < (bands?.length ?? 1); index++) {
+				const backgroundClip =
+					bands?.[index].clip ?? computedStyle.backgroundClip;
+				const innerClip =
+					backgroundClip === 'content-box' || backgroundClip === 'padding-box';
+				const finishFallback =
+					fallbackRadius &&
+					setBorderRadius({
+						zoom,
+						ctx: target,
+						rect: dimensions,
+						borderRadius: fallbackRadius,
+						forceClipEvenWhenZero:
+							Boolean(bands) || innerClip || Boolean(margin),
+						computedStyle,
+						backgroundClip: innerClip ? backgroundClip : 'border-box',
+					});
+				try {
+					if (index > 0 && bands && fallbackRadius) {
+						// restore() restores the clip, but retains the current path.
+						setBorderRadius({
+							zoom,
+							ctx: target,
+							rect: dimensions,
+							borderRadius: fallbackRadius,
+							forceClipEvenWhenZero: true,
+							computedStyle,
+							backgroundClip: bands[index - 1].clip,
+						})();
+						target.rect(
+							dimensions.x,
+							dimensions.y,
+							dimensions.width,
+							dimensions.height,
+						);
+						target.clip('evenodd');
+					}
+
+					drawSvg({
+						drawable: bands?.[index].image ?? drawable,
+						dimensions: margin
+							? new DOMRect(
+									dimensions.left - margin.left * zoom,
+									dimensions.top - margin.top * zoom,
+									dimensions.width + (margin.left + margin.right) * zoom,
+									dimensions.height + (margin.top + margin.bottom) * zoom,
+								)
+							: dimensions,
+						contextToDraw: target,
+						readback:
+							/AppleWebKit/.test(userAgent) &&
+							!/Chrome\/|Chromium\/|Android/.test(userAgent) &&
+							(Boolean(node.querySelector('text, foreignObject')) ||
+								(!visibility.paintedSvgBackgrounds.has(node) &&
+									computedStyle.backgroundImage.includes('gradient('))) &&
+							!tiledBorder &&
+							!node.querySelector('feImage'),
+					});
+				} finally {
+					finishFallback?.();
+				}
+			}
+
+			if (fallbackRadius && !svgBoxFallbacks.get(drawable)?.borderInImage) {
+				drawBorder({
+					element: node,
+					ctx: target,
+					rect: dimensions,
+					borderRadius: fallbackRadius,
+					computedStyle,
+				});
+			}
+
+			if (filterLayer && filter && fallbackRadius) {
+				drawOutline({
+					zoom,
+					ctx: target,
+					rect: dimensions,
+					borderRadius: fallbackRadius,
+					computedStyle,
+				});
+				const {
+					rect,
+					density,
+					context: {canvas},
+				} = filterLayer;
+				// Canvas filter offsets are in bitmap coordinates. Apply them before
+				// the destination transform rotates or stretches the filtered layer.
+				const source = canvas.transferToImageBitmap();
+				try {
+					target.resetTransform();
+					target.filter = scaleFilterLengths(filter, density * zoom);
+					target.drawImage(source, 0, 0);
+				} finally {
+					source.close();
+				}
+
+				contextToDraw.drawImage(
+					canvas,
+					rect.x,
+					rect.y,
+					canvas.width / density,
+					canvas.height / density,
+				);
+			}
+
 			return;
 		}
 

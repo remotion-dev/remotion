@@ -4,6 +4,7 @@ import {getWiderRectAndExpand} from './clamp-rect-to-parent-bounds';
 import {makeColorFilter} from './draw-backdrop-filter';
 import {parseFilterOutsets} from './filter-outsets';
 import {getLinearLayers} from './linear-layers';
+import {needsGradientGroup} from './repeating-gradient';
 import {getSvgFilterGeometry, rebaseSvgFilter} from './svg-filter-geometry';
 import {needsCjkFilterGroup} from './text/cjk';
 
@@ -19,13 +20,14 @@ export const getPrecomposeRectForFilter = ({
 	filter: string;
 }): DOMRect => {
 	// Use getBiggestBoundingClientRect to include all children that may overflow
+	const style = getComputedStyle(element);
 	const elementRect = getBiggestBoundingClientRect(
 		element,
 		'subtree',
 		true,
 		// A stacked background also forces the entire subtree into this layer.
 		element.hasChildNodes() &&
-			getLinearLayers(getComputedStyle(element)) !== null
+			(getLinearLayers(style) !== null || needsGradientGroup(element, style))
 			? 'stacked-gradient'
 			: !('filter' in OffscreenCanvasRenderingContext2D.prototype) ||
 					needsCjkFilterGroup(element, filter),
@@ -75,12 +77,23 @@ export const applyFilterToDrawOperation = ({
 	// Canvas filter opacity truncates half alpha to 127. Group alpha
 	// rounds to 128 for stacked gradients. Keep the original filter
 	// for other content, including positioned glyphs.
-	const opacity = /^opacity\(([\d.e+-]+)\)$/.exec(filter);
+	const opacity = /^opacity\(([\d.e+-]+)\)$/;
 	context.save();
 	try {
-		if (opacity && getLinearLayers(computedStyle) !== null)
-			context.globalAlpha *= Math.min(1, Number(opacity[1]));
-		else context.filter = filter;
+		if (!('filter' in OffscreenCanvasRenderingContext2D.prototype)) {
+			// WebKit ignores the entire filter list on OffscreenCanvas. Keep each
+			// opacity factor even when another operation follows it.
+			for (const operation of splitAtTopLevel(filter, ' ')) {
+				const match = opacity.exec(operation);
+				if (match) context.globalAlpha *= Math.min(1, Number(match[1]));
+			}
+		} else {
+			const match = opacity.exec(filter);
+			if (match && getLinearLayers(computedStyle) !== null)
+				context.globalAlpha *= Math.min(1, Number(match[1]));
+			else context.filter = filter;
+		}
+
 		drawFn();
 	} finally {
 		context.restore();

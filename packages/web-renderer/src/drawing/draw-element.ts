@@ -21,9 +21,20 @@ import {setFilter} from './filter';
 import {drawGeneratedBoxes, hasGeneratedBoxes} from './generated-boxes';
 import {getLinearLayers} from './linear-layers';
 import {setOverflow} from './overflow';
+import {svgStylesBeforeFilter} from './preserve-svg-style-selectors';
+import {
+	drawGradientImage,
+	getGradientImage,
+	needsGradientImage,
+	paintingGradientGroup,
+} from './repeating-gradient';
 import {canRoundBackdrop} from './round-backdrop';
 import {drawRoundedFill} from './rounded-fill';
 import {setTransform} from './transform';
+import {
+	inlineGradientFilter,
+	needsInlineBackground,
+} from './turn-svg-into-drawable';
 
 export {prepareShadowBox} from './paint-shadow-box';
 
@@ -232,16 +243,39 @@ export const drawElement = async ({
 		rect,
 	});
 
+	const inlineFilter =
+		!hidden && !shadowBox && inlineGradientFilter(element, computedStyle);
 	const finishFilter = setFilter({
 		ctx: context,
-		filter: computedStyle.filter,
+		filter:
+			// WebKit also uses the filter value to preserve the readback origin.
+			(inlineFilter &&
+				'filter' in OffscreenCanvasRenderingContext2D.prototype) ||
+			paintingGradientGroup.has(element) ||
+			(element instanceof SVGSVGElement && svgStylesBeforeFilter.has(element))
+				? 'none'
+				: computedStyle.filter,
 		scale,
 	});
 
 	const restoreBoxClip = shadowBox
 		? null
 		: clipBox(context, element, internalState);
+	// CSS must filter the background, border and SVG contents as one box.
+	// Clipping on the canvas here would also cut off the filter's halo.
+	if (element instanceof SVGSVGElement && !hidden && !shadowBox)
+		internalState.visibility.paintedSvgBackgrounds.delete(element);
+	// A blending descendant must see the gradient inside the serialized SVG.
+	// Painting it on the canvas too would double its alpha.
+	const inlineBackground =
+		element instanceof SVGSVGElement &&
+		!hidden &&
+		!shadowBox &&
+		backgroundImage.includes('gradient(') &&
+		needsInlineBackground(element);
 	const paintedRoundedFill =
+		!inlineBackground &&
+		!inlineFilter &&
 		!shadowBox &&
 		!hidden &&
 		computedStyle.borderRadius !== '0px' &&
@@ -254,17 +288,62 @@ export const drawElement = async ({
 			rect,
 			corners: borderRadius,
 		}));
-	if (!hidden && !paintedRoundedFill && !shadowBox) {
-		// Rounded backdrops already include the shadow on their foreground layer.
-		if (!blurred || radius === 0)
-			drawBorderRadius({
-				ctx: context,
-				computedStyle,
-				rect,
-				borderRadius,
-				inset: false,
-			});
+	const paintBox = !hidden && !paintedRoundedFill && !shadowBox;
+	if (paintBox && !inlineFilter && (!blurred || radius === 0)) {
+		// Draw box shadow before border radius clip and background
+		drawBorderRadius({
+			element,
+			ctx: context,
+			computedStyle,
+			rect,
+			borderRadius,
+			inset: false,
+		});
+	}
+
+	// The serialized SVG clips its background layers before painting the border.
+	// A canvas background clip here would also cut off that border.
+	if (inlineFilter || inlineBackground) {
+		await draw({
+			dimensions: rect,
+			computedStyle,
+			contextToDraw: context,
+			backdrop: null,
+			snapLayoutBox: hasCssTransform ? null : snapGradientBox,
+		});
+	} else if (paintBox) {
 		const layers = getLinearLayers(computedStyle);
+		// Let CSS clip each layer of the replay separately. A canvas clip
+		// for the top layer would also cut off the lower layers' borders.
+
+		const replayGradient = !layers && needsGradientImage(backgroundImage);
+		// Snap the raster bounds, retaining fractional CSS geometry for the
+		// number, size and placement of spaced tiles.
+		const tileRect =
+			replayGradient &&
+			!hasCssTransform &&
+			computedStyle.backgroundRepeat.includes('space')
+				? snapGradientBox(rect)
+				: rect;
+		const gradient = replayGradient
+			? await getGradientImage({
+					context,
+					textMask: false,
+					layout: tileRect === rect ? null : rect,
+					element,
+					style: computedStyle,
+					rect: tileRect,
+					backgroundColor:
+						blurred && radius > 0 ? 'transparent' : backgroundColor,
+					scale,
+				})
+			: null;
+		if (gradient) {
+			drawGradientImage(context, gradient, tileRect, computedStyle);
+			if (element instanceof SVGSVGElement)
+				internalState.visibility.paintedSvgBackgrounds.add(element);
+		}
+
 		const last = (layers?.length ?? 1) - 1;
 		let finishBorderRadius = () => {};
 		// Paint back to front. Only the bottom image clips the background color.
@@ -272,6 +351,7 @@ export const drawElement = async ({
 			const layer = layers?.[i] ?? computedStyle;
 			const clip = layers ? layer.backgroundClip : backgroundClip;
 			finishBorderRadius = setBorderRadius({
+				zoom: 1,
 				ctx: context,
 				rect,
 				borderRadius,
@@ -279,27 +359,28 @@ export const drawElement = async ({
 				computedStyle,
 				backgroundClip: clip,
 			});
-			await drawBackground({
-				layer,
-				blurred,
-				hasCssTransform,
-				snapGradientBox,
-				backgroundImage: layer.backgroundImage,
-				context,
-				rect: fillRect ?? rect,
-				backgroundColor:
-					i === last && !(blurred && radius > 0)
-						? backgroundColor
-						: 'transparent',
-				backgroundClip: clip,
-				element,
-				logLevel,
-				internalState,
-				computedStyle,
-				offsetLeft: parentRect.left,
-				offsetTop: parentRect.top,
-				scale,
-			});
+			if (!gradient)
+				await drawBackground({
+					layer,
+					blurred,
+					hasCssTransform,
+					snapGradientBox,
+					backgroundImage: layer.backgroundImage,
+					context,
+					rect: fillRect ?? rect,
+					backgroundColor:
+						i === last && !(blurred && radius > 0)
+							? backgroundColor
+							: 'transparent',
+					backgroundClip: clip,
+					element,
+					logLevel,
+					internalState,
+					computedStyle,
+					offsetLeft: parentRect.left,
+					offsetTop: parentRect.top,
+					scale,
+				});
 			if (i > 0) finishBorderRadius();
 		}
 
@@ -310,6 +391,7 @@ export const drawElement = async ({
 			finishBorderRadius();
 
 			drawBorderRadius({
+				element,
 				ctx: context,
 				computedStyle,
 				rect,
@@ -318,6 +400,7 @@ export const drawElement = async ({
 			});
 
 			finishBorderRadius = setBorderRadius({
+				zoom: 1,
 				ctx: context,
 				rect,
 				borderRadius,
@@ -349,6 +432,7 @@ export const drawElement = async ({
 		// A hidden root suppresses its own box paint, but <use> can resolve
 		// visibility differently in each instance. Let the SVG paint its contents.
 		const finishRadius = setBorderRadius({
+			zoom: 1,
 			ctx: context,
 			rect,
 			borderRadius,
@@ -367,6 +451,7 @@ export const drawElement = async ({
 	}
 
 	const drawBoxOutline =
+		!inlineFilter &&
 		!hidden &&
 		!paintedRoundedFill &&
 		!shadowBox &&
@@ -391,7 +476,7 @@ export const drawElement = async ({
 
 	if (drawBoxOutline) {
 		const outline = () =>
-			drawOutline({ctx: context, rect, borderRadius, computedStyle});
+			drawOutline({zoom: 1, ctx: context, rect, borderRadius, computedStyle});
 		if (!paintedInset) outline();
 		else {
 			// The replica ends at the border box. Paint only the portion of

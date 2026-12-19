@@ -1,7 +1,34 @@
+import type {getEmbeddedFontStyleForSvg} from './embed-registered-fonts-in-svg';
 import {
 	rewriteSvgStyleHeaders,
 	hasExcludedSvgStyleAtRule,
 } from './has-excluded-svg-style-at-rule';
+
+// Mark the inner capture of a filter group and preserve paint before any
+// temporary mask, clip or transform overrides can affect style selectors.
+// Keep the original selector input, including an absent style attribute.
+export const svgStylesBeforeFilter = new WeakMap<
+	SVGSVGElement,
+	{
+		attribute: string | null;
+		embeddedFontStyle: ReturnType<typeof getEmbeddedFontStyleForSvg>;
+		backgroundClip: string;
+		backgroundOrigin: string;
+		backgroundPosition: string;
+		backgroundSize: string;
+		backgroundRepeat: string;
+		backgroundBlendMode: string;
+		backgroundAttachment: string;
+		padding: string;
+		borderWidth: string;
+		borderRadius: string;
+		fonts: Map<SVGTextContentElement, string[]>;
+		fill: string;
+		color: string;
+		backgroundImage: string;
+		backgroundColor: string;
+	}
+>();
 
 // Match authored attribute and emptiness predicates, skipping quoted values and escapes.
 const attributeSelector =
@@ -34,6 +61,16 @@ export const preserveSvgAttributeSelectors = ({
 		return;
 	// A synthetic viewport must not count as an authored SVG ancestor.
 	const wrapped = authoredGeometry !== null;
+	const viewport = wrapped ? svg.closest('foreignObject') : null;
+	// Chromium matches lowercase selectors in HTML but the serialized image
+	// uses XML matching. Only normalize the name when the host matches it.
+	const lowercaseMatches = viewport?.matches('foreignobject');
+	const hasViewport = Boolean(viewport);
+	// The stylesheet's default namespace may exclude SVG elements.
+	const viewportSelector = hasViewport ? '*|*:root > *|foreignObject' : null;
+	const scopeExclusion = viewportSelector
+		? '*|*:root, ' + viewportSelector
+		: '*|*:root';
 	const styles = Array.from(svg.querySelectorAll('style'));
 	// Authored selectors may spell an attribute name using CSS escapes.
 	const stylesheetText = styles
@@ -159,8 +196,25 @@ export const preserveSvgAttributeSelectors = ({
 			) {
 				// The viewport is outside the authored tree, even for a scope
 				// whose root matches all SVGs or a list of selectors.
-				const end = rule.end ? ` to (${rule.end})` : '';
-				return `@scope (:is(${rule.start}):where(:not(:root)))${end} `;
+				// The live document root can legitimately start a scope. Keep it
+				// eligible while excluding the synthetic foreignObject.
+				let exclude = scopeExclusion;
+				try {
+					if (svg.ownerDocument.documentElement.matches(rule.start)) {
+						if (!viewportSelector) return header;
+						exclude = viewportSelector;
+					}
+				} catch {
+					// Namespace-qualified selectors cannot be queried with matches().
+				}
+
+				// A synthetic foreignObject must not terminate an authored scope.
+				const limit =
+					rule.end && viewportSelector
+						? `:is(${rule.end}):where(:not(${viewportSelector}))`
+						: rule.end;
+				const end = limit ? ` to (${limit})` : '';
+				return `@scope (:is(${rule.start}):where(:not(${exclude})))${end} `;
 			}
 
 			if (!(rule instanceof ownerWindow.CSSStyleRule)) return header;
@@ -182,13 +236,28 @@ export const preserveSvgAttributeSelectors = ({
 				// Restrict SVG type selectors without adding specificity. Skip
 				// attribute values, escaped characters and class or ID names.
 				selector = selector.replace(
-					/"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|\\[\s\S]|(:root)(?=\s*>)|(^|[\s>+~,(|])svg(?![\w|-])/g,
-					(match, root: string | undefined, prefix: string | undefined) => {
+					/"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|\\[\s\S]|(:root)(?=\s*>)|(^|[\s>+~,(|])(svg|foreign[Oo]bject)(?![\w|-])/g,
+					(
+						match,
+						root: string | undefined,
+						prefix: string | undefined,
+						selectorType: string | undefined,
+					) => {
 						// A direct child of the synthetic viewport was not a
 						// direct child of the document root. Keep inherited :root
 						// declarations and descendant combinators intact.
-						if (root) return ':root:not(*)';
-						return prefix === undefined ? match : match + ':where(:not(:root))';
+						if (root) return ':root:not(*|*)';
+						if (prefix === undefined) return match;
+						if (selectorType !== 'svg') {
+							const matchedType = lowercaseMatches
+								? prefix + 'foreignObject'
+								: match;
+							return viewportSelector
+								? matchedType + ':where(:not(' + viewportSelector + '))'
+								: match;
+						}
+
+						return match + ':where(:not(*|*:root))';
 					},
 				);
 			}

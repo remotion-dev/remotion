@@ -63,8 +63,8 @@ const Component = () => {
 						key={`${angle}-${index % 2}`}
 						style={{
 							position: 'absolute',
-							top: index % 2 === 0 ? 10.2 : 120.7,
-							left: index < 2 ? 10 : 190,
+							top: index % 2 === 0 ? 2.2 : 106.7,
+							left: index < 2 ? 2 : 166,
 							width: 160,
 							height: 100.75,
 							boxSizing: 'border-box',
@@ -188,8 +188,8 @@ const Component = () => {
 							key={i}
 							style={{
 								position: 'absolute',
-								left: 10 + 90 * (i % 4) + (i % 4) * 0.25,
-								top: 10 + 60 * Math.floor(i / 4) + Math.floor(i / 4) * 0.25,
+								left: 2 + 64 * (i % 4) + (i % 4) * 0.25,
+								top: 2 + 39 * Math.floor(i / 4) + Math.floor(i / 4) * 0.25,
 								translate:
 									frame === 23
 										? '0.25px'

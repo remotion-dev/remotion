@@ -11,6 +11,7 @@ import {
 } from '../drawing/has-hard-image-edges';
 import {renderFramesOnWeb, renderStillOnWeb} from '../render-still-on-web';
 import {createPaintOrderTraversal} from '../walk-tree';
+import {makeNativeGrid} from './expect-native-pixels';
 import {accumulatedTransforms} from './fixtures/accumulated-transforms';
 import {complexNestedSvg} from './fixtures/complex-nested-svg';
 import '../symbol-dispose';
@@ -343,6 +344,7 @@ test('preserves native transform precision across cached reads', (t) => {
 			const cache: TransformStyleCache = new WeakMap();
 			for (let read = 0; read < 2; read++) {
 				using plan = calculateTransforms({
+					visibility: null,
 					textMeasurement: null,
 					element: child,
 					rootElement: element,
@@ -418,6 +420,7 @@ test.for([null, ''])(
 			const observations = [];
 			for (let read = 0; read < 2; read++) {
 				const plan = calculateTransforms({
+					visibility: null,
 					textMeasurement: null,
 					element,
 					rootElement: host,
@@ -465,6 +468,7 @@ test('restores transform measurement style ownership including priorities', () =
 	]);
 	try {
 		const plan = calculateTransforms({
+			visibility: null,
 			textMeasurement: null,
 			element,
 			rootElement: host,
@@ -519,6 +523,7 @@ for (const {name, transition, priority} of [
 			]);
 			for (let read = 0; read < 2; read++) {
 				const plan = calculateTransforms({
+					visibility: null,
 					textMeasurement: null,
 					element,
 					rootElement: host,
@@ -549,6 +554,7 @@ test('restores transform measurement style ownership without erasing unrelated a
 	const {host, element} = mountStyleOwnershipSvg();
 	try {
 		const plan = calculateTransforms({
+			visibility: null,
 			textMeasurement: null,
 			element,
 			rootElement: host,
@@ -642,6 +648,7 @@ for (const mixed of [false, true, 'important'])
 		for (let i = 0; i < 2; i++) {
 			{
 				using plan = calculateTransforms({
+					visibility: null,
 					textMeasurement: null,
 					element: child,
 					rootElement: parent,
@@ -698,6 +705,7 @@ test('a motion path on display contents leaves fractional projected geometry unc
 	t.onTestFinished(() => root.remove());
 	const read = () => {
 		using plan = calculateTransforms({
+			visibility: null,
 			textMeasurement: null,
 			element: card,
 			rootElement: root,
@@ -731,6 +739,7 @@ test('fractional scroll displacement is retained in projected bounds', (t) => {
 	};
 
 	using plan = calculateTransforms({
+		visibility: null,
 		textMeasurement: null,
 		element: card,
 		rootElement: root,
@@ -770,6 +779,7 @@ test('intersecting solid cards split at the painted axis', (t) => {
 			visibility: Object.assign(new WeakMap<Element, string>(), {
 				backgrounds: new WeakMap(),
 				useVariables: new WeakMap(),
+				paintedSvgBackgrounds: new WeakSet<SVGSVGElement>(),
 			}),
 			treeWalker: document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT),
 			parentRect: root.getBoundingClientRect(),
@@ -830,6 +840,7 @@ test('keeps nested motion in measured bounds when an important parent path survi
 	for (let i = 0; i < 2; i++) {
 		{
 			using plan = calculateTransforms({
+				visibility: null,
 				textMeasurement: null,
 				element: child,
 				rootElement: parent,
@@ -868,14 +879,34 @@ test('preserves pixel-center coverage on rotated full-frame canvases', async (t)
 		licenseKey: 'free-license',
 		allowHtmlInCanvas: false,
 	});
-	for (const [index, frame] of frames.entries()) {
-		const reference = await captureNativeReference(composition, frame, {
-			omitBackground: false,
-		});
-		const actual = await outputs[index].blob({format: 'png'});
-		expect(
-			(await compareNativePixels(reference, actual)).mismatchedPixels,
-		).toBe(0);
+	// Only pack the opaque native references. Keep the exported batch on
+	// The high-resolution and single-axis cases need their own first
+	// row. Moving them down changes Chromium's texture interpolation.
+	const {width, height} = composition;
+	const cell = new OffscreenCanvas(width, height);
+	const ctx = cell.getContext('2d')!;
+	for (const row of [frames.slice(0, 6), frames.slice(6)]) {
+		const grid = makeNativeGrid(
+			{columns: 3, cases: row.map((frame) => ({composition, frame}))},
+			'white',
+		);
+		const native = await createImageBitmap(
+			await captureNativeReference(grid, 0, {omitBackground: false}),
+		);
+		t.onTestFinished(() => native.close());
+		for (const [index, frame] of row.entries()) {
+			ctx.drawImage(
+				native,
+				-(index % grid.columns) * width,
+				-Math.floor(index / grid.columns) * height,
+			);
+			const reference = await cell.convertToBlob();
+			const actual = await outputs[frames.indexOf(frame)].blob({format: 'png'});
+			expect(
+				(await compareNativePixels(reference, actual)).mismatchedPixels,
+				'rotating canvas frame ' + frame,
+			).toBe(0);
+		}
 	}
 });
 
@@ -951,6 +982,7 @@ test.for([
 		t.onTestFinished(() => root.remove());
 		const native = card.getBoundingClientRect();
 		using plan = calculateTransforms({
+			visibility: null,
 			element: card,
 			rootElement: root,
 			transformStyleCache: new WeakMap(),

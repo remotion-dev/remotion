@@ -4,7 +4,8 @@ import {compose} from './compose';
 import {splitAtTopLevel} from './drawing/background-image-rect';
 import {is2dMatrix} from './drawing/calculate-transforms';
 import {getCapturePlan} from './drawing/capture-plan';
-import {parseBoxShadow} from './drawing/draw-box-shadow';
+import {getLayoutShadows} from './drawing/draw-box-shadow';
+import {gradientOrigins} from './drawing/draw-dom-element';
 import {parseOutlineOffset, parseOutlineWidth} from './drawing/draw-outline';
 import {canApplyCssTransforms} from './drawing/has-transform';
 import {makeDOMMatrix} from './drawing/make-dom-matrix';
@@ -368,7 +369,7 @@ const contains3dTransform = (element: HTMLElement) => {
 			hasOutsetInk = true;
 		}
 
-		for (const shadow of parseBoxShadow(style.boxShadow)) {
+		for (const shadow of getLayoutShadows(node, style.boxShadow)) {
 			if (
 				!shadow.inset &&
 				maxWidth + shadow.spreadRadius * 2 > 0 &&
@@ -711,6 +712,8 @@ const contains3dTransform = (element: HTMLElement) => {
 };
 
 export const createLayer = async ({
+	readbackTextMask,
+	gradientOrigin,
 	cssFilterSurface,
 	element,
 	scale,
@@ -731,6 +734,8 @@ export const createLayer = async ({
 	internalState: InternalState;
 	onlyBackgroundClipText: boolean;
 	cutout: DOMRect;
+	readbackTextMask: boolean;
+	gradientOrigin: {left: number; bottom: number} | null;
 	transparent: boolean;
 	htmlInCanvasContext?: HtmlInCanvasContext | null;
 	onHtmlInCanvasLayerOutcome?: (outcome: HtmlInCanvasLayerOutcome) => void;
@@ -742,7 +747,10 @@ export const createLayer = async ({
 	const drawDom = async (state: InternalState) => {
 		const canvas = new OffscreenCanvas(scaledWidth, scaledHeight);
 		const willReadFrequently =
-			!onlyBackgroundClipText && !onlyRoot && needsSolidFillSurface(element);
+			readbackTextMask ||
+			Boolean(gradientOrigin) ||
+			(!onlyBackgroundClipText && !onlyRoot && needsSolidFillSurface(element));
+		if (gradientOrigin) gradientOrigins.set(canvas, gradientOrigin);
 		const context = canvas.getContext('2d', {
 			alpha: transparent,
 			// WebKit rounds accelerated SVG filter colors differently from CSS paint.

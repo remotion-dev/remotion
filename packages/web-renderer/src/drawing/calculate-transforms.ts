@@ -3,6 +3,7 @@ import {
 	splitAtTopLevel,
 } from './background-image-rect';
 import {getSvgClipForPrecompositing} from './clip-path';
+import {getEmbeddedFontStyleForSvg} from './embed-registered-fonts-in-svg';
 import {hasGeneratedBoxes} from './generated-boxes';
 import {MAX_SCALE_FACTOR} from './get-pretransform-rect';
 import {
@@ -21,7 +22,13 @@ import {
 import {isWebKit} from './opacity';
 import {hasClippedOverflow} from './overflow-clip';
 import {parseTransformOrigin} from './parse-transform-origin';
+import {svgStylesBeforeFilter} from './preserve-svg-style-selectors';
+import {needsGradientGroup, paintingGradientGroup} from './repeating-gradient';
 import {needsCjkFilterGroup} from './text/cjk';
+import {
+	inlineGradientFilter,
+	snapshotSvgTextFonts,
+} from './turn-svg-into-drawable';
 
 /**
  * CSS filters that affect children and require precompositing.
@@ -699,6 +706,7 @@ const suspendTransitions = (parent: HTMLElement | SVGElement) => {
 };
 
 export const calculateTransforms = ({
+	visibility,
 	textMeasurement,
 	element,
 	rootElement,
@@ -709,6 +717,7 @@ export const calculateTransforms = ({
 	rootElement: HTMLElement | SVGElement;
 	transformStyleCache: TransformStyleCache;
 	isolated: boolean;
+	visibility: string | null;
 	textMeasurement: TextMeasurement | null;
 }) => {
 	// Compute the cumulative transform by traversing parent nodes
@@ -810,6 +819,11 @@ export const calculateTransforms = ({
 					computedStyle.filter !== 'opacity(1)' &&
 					(getLinearLayers(computedStyle) !== null ||
 						hasGeneratedBoxes(element))) ||
+				// Replayed gradients and the remaining content are separate
+				// paints, but the root filter must see one composited image.
+				(computedStyle.filter !== 'none' &&
+					computedStyle.filter !== 'opacity(1)' &&
+					needsGradientGroup(element, computedStyle)) ||
 				// Clip the children before filtering so the blur halo can extend
 				// beyond the overflow edge.
 				(computedStyle.filter.includes('blur(') &&
@@ -817,9 +831,17 @@ export const calculateTransforms = ({
 				needsCjkFilterGroup(element, computedStyle.filter);
 
 			filterForPrecompositing =
-				needsGroup && computedStyle.filter !== 'none'
-					? computedStyle.filter
-					: filterRequiresPrecompositing(computedStyle.filter);
+				// Hidden SVG roots omit the serialized background. Precompose
+				// their visible children using the authored visibility, since
+				// the capture scaffold itself can also be hidden.
+				((visibility ?? 'visible') === 'visible' &&
+					inlineGradientFilter(element, computedStyle) !== null) ||
+				paintingGradientGroup.has(element) ||
+				(element instanceof SVGSVGElement && svgStylesBeforeFilter.has(element))
+					? null
+					: needsGroup && computedStyle.filter !== 'none'
+						? computedStyle.filter
+						: filterRequiresPrecompositing(computedStyle.filter);
 
 			// An authored !important rule must also be neutralized while drawing the
 			// group, then restored with its original inline priority.
@@ -840,8 +862,56 @@ export const calculateTransforms = ({
 			}
 
 			// Keep the filter's containing block while removing its visual effect.
-			if (filterForPrecompositing) overrides.push(['filter', 'opacity(1)']);
+			// For SVG, leave the mounted filter intact. Even an identity filter
+			// in the style attribute can activate a width or position selector.
+			// The inner pass suppresses it on the canvas and serialized clone.
+			if (filterForPrecompositing && !(element instanceof SVGSVGElement)) {
+				if (
+					element instanceof HTMLElement &&
+					needsGradientGroup(element, computedStyle)
+				) {
+					paintingGradientGroup.add(element);
+					toReset.push(() => {
+						paintingGradientGroup.delete(element);
+					});
+				} else overrides.push(['filter', 'opacity(1)']);
+			}
+
 			const {style} = parent;
+			const svg =
+				filterForPrecompositing &&
+				element instanceof SVGSVGElement &&
+				!svgStylesBeforeFilter.has(element)
+					? element
+					: null;
+			const authored = svg
+				? {attribute: svg.getAttribute('style'), css: style.cssText}
+				: null;
+			if (svg && authored) {
+				// Other inline overrides can change inherited paint via attribute selectors.
+				// A gradient may already have resolved currentColor in its stops.
+				const original = getComputedStyle(svg);
+				svgStylesBeforeFilter.set(svg, {
+					attribute: authored.attribute,
+					fonts: snapshotSvgTextFonts(svg),
+					embeddedFontStyle: getEmbeddedFontStyleForSvg(svg, null, null),
+					backgroundClip: original.backgroundClip,
+					backgroundOrigin: original.backgroundOrigin,
+					backgroundPosition: original.backgroundPosition,
+					backgroundSize: original.backgroundSize,
+					backgroundRepeat: original.backgroundRepeat,
+					backgroundBlendMode: original.backgroundBlendMode,
+					backgroundAttachment: original.backgroundAttachment,
+					padding: original.padding,
+					borderWidth: original.borderWidth,
+					borderRadius: original.borderRadius,
+					backgroundImage: original.backgroundImage,
+					backgroundColor: original.backgroundColor,
+					fill: original.fill,
+					color: original.color,
+				});
+			}
+
 			const originals = overrides.map(([property]) => ({
 				property,
 				value: style.getPropertyValue(property),
@@ -854,6 +924,19 @@ export const calculateTransforms = ({
 			toReset.push(() => {
 				for (const {property, value, priority} of originals) {
 					style.setProperty(property, value, priority);
+				}
+
+				if (svg && authored) {
+					svgStylesBeforeFilter.delete(svg);
+					// Removing the last declaration leaves an empty style attribute.
+					// Restore the exact selector input unless other styles changed.
+					if (
+						style.cssText === authored.css &&
+						svg.getAttribute('style') !== authored.attribute
+					) {
+						if (authored.attribute === null) svg.removeAttribute('style');
+						else svg.setAttribute('style', authored.attribute);
+					}
 				}
 			});
 		}

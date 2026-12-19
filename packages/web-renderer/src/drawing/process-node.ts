@@ -50,17 +50,19 @@ import {getLinearLayers} from './linear-layers';
 import {
 	drawWebKitOpacityFill,
 	isWebKit,
-	drawOpacityGroup,
+	prepareOpacityGroup,
 	isSingleBackgroundFill,
 	isPlainBox,
 	wrapsSingleFill,
 	setOpacity,
 } from './opacity';
+import {needsGradientGroup, paintingGradientGroup} from './repeating-gradient';
 import {roundToExpandRect} from './round-to-expand-rect';
 import {scaleRect} from './scale-rect';
 import {createSvgClipMask, drawWebKitClipFill} from './svg-clip-mask';
 import {setTransform} from './transform';
 import {transformDOMRect} from './transform-rect-with-matrix';
+import {filterMargin, inlineGradientFilter} from './turn-svg-into-drawable';
 
 export type ProcessNodeReturnValue =
 	| {type: 'continue'; cleanupAfterChildren: null | (() => void)}
@@ -224,6 +226,7 @@ export const processNode = async ({
 }): Promise<ProcessNodeReturnValue> => {
 	const preserve3d = !isolatedElements.has(element) && preserves3d(element);
 	using transforms = calculateTransforms({
+		visibility: internalState.visibility.get(element) ?? null,
 		textMeasurement,
 		element,
 		rootElement,
@@ -455,6 +458,34 @@ export const processNode = async ({
 			);
 		}
 
+		// The SVG already paints its filter. When opacity or another effect
+		// isolates it, reserve the same halo without applying the filter twice.
+		if (
+			!hidden &&
+			element instanceof SVGSVGElement &&
+			!precompositing.needsFilterPrecompositing
+		) {
+			const margin = filterMargin(
+				inlineGradientFilter(element, computedStyle),
+				computedStyle,
+			);
+			if (margin) {
+				// Match the zoom used to draw the serialized image into this layer.
+				const zoom = element.currentCSSZoom ?? 1;
+				precomposeRect = roundToExpandRect(
+					getWiderRectAndExpand({
+						firstRect: precomposeRect,
+						secondRect: new DOMRect(
+							dimensions.left - margin.left * zoom,
+							dimensions.top - margin.top * zoom,
+							dimensions.width + (margin.left + margin.right) * zoom,
+							dimensions.height + (margin.top + margin.bottom) * zoom,
+						),
+					}),
+				);
+			}
+		}
+
 		if (!precomposeRect) {
 			throw new Error('Precompose rect not found');
 		}
@@ -678,7 +709,8 @@ export const processNode = async ({
 		const filteredGradients =
 			filter &&
 			!filter.includes('url(') &&
-			getLinearLayers(computedStyle) !== null;
+			(getLinearLayers(computedStyle) !== null ||
+				needsGradientGroup(element, computedStyle));
 		const fullLayer = getPrecomposedLayerGeometry({
 			dimensions,
 			precomposeRect,
@@ -727,6 +759,19 @@ export const processNode = async ({
 		// scrollers and transforms outside it just as for a text mask.
 		const disableTextSnap =
 			internalState.disableTextSnap || !transforms.canSnapText(scale > 1);
+		const preserveGradientOrigin =
+			filteredGradients &&
+			(computedStyle.backgroundImage.includes('conic-gradient(') ||
+				(paintingGradientGroup.has(element) &&
+					computedStyle.borderWidth !== '0px')) &&
+			isWebKit(navigator.userAgent) &&
+			totalMatrix.isIdentity &&
+			scale === layerScale;
+		const layerLeft = (layerRect.left - parentRect.left) * scale;
+		const bottom =
+			context.canvas.height -
+			Math.ceil(layerRect.height * scale) -
+			(layerRect.top - parentRect.top) * scale;
 		// The inner root-only walk no longer sees the host transform.
 		const generatedHostMatrix =
 			preserve3d && hasGeneratedBoxes(element) ? totalMatrix : null;
@@ -756,6 +801,15 @@ export const processNode = async ({
 				? filter
 				: null;
 		const tempContext = await createLayer({
+			readbackTextMask: false,
+			gradientOrigin:
+				preserveGradientOrigin &&
+				Number.isInteger(layerLeft) &&
+				Number.isInteger(bottom) &&
+				layerLeft >= 0 &&
+				bottom >= 0
+					? {left: layerLeft, bottom}
+					: null,
 			cssFilterSurface: cssFilter !== null,
 			transparent: true,
 			cutout: layerRect,
@@ -827,6 +881,57 @@ export const processNode = async ({
 			tempContext.restore();
 		}
 
+		// Applying opacity to an intermediate bitmap rounds the group
+		// before it reaches the backdrop. Prepare the final composite
+		// first so unsupported patterns still use the regular filter path.
+		const filterOpacity =
+			filter &&
+			((element instanceof SVGSVGElement &&
+				internalState.visibility.paintedSvgBackgrounds.has(element)) ||
+				(filteredGradients &&
+					(element instanceof HTMLCanvasElement ||
+						element instanceof HTMLImageElement))) &&
+			opacity === 1 &&
+			totalMatrix.isIdentity &&
+			!is3DPrecomposition &&
+			!precompositing.needsSvgClip &&
+			!precompositing.needsMaskImage &&
+			!precompositing.needsBlendMode &&
+			/Chrome\/|Chromium\//.test(
+				element.ownerDocument.defaultView?.navigator.userAgent ?? '',
+			)
+				? /^opacity\(([\d.e+-]+)\)$/.exec(filter)
+				: null;
+		const paintGroup =
+			((filterOpacity && scale === 1) ||
+				(plainOpacity &&
+					needsGroup &&
+					// Direct text needs the same group rounding as text inside a span.
+					(element.childElementCount > 0 ||
+						element.textContent?.trim() ||
+						hasGeneratedBoxes(element)) &&
+					/Chrome\/|Chromium\//.test(userAgent) &&
+					(scale === 1 ||
+						(scale > 1 &&
+							(computedStyle.backgroundClip.includes('text') ||
+								inheritedY !== 0 ||
+								element.childElementCount === 0) &&
+							totalMatrix.isIdentity)))) &&
+			layer.drawRect.width * scale === drawable.width &&
+			layer.drawRect.height * scale === drawable.height &&
+			layerPixelWidth === drawable.width &&
+			layerPixelHeight === drawable.height
+				? prepareOpacityGroup(context, drawable, {
+						left: layer.drawRect.left - parentRect.x,
+						top: layer.drawRect.top - parentRect.y,
+						// A shadowless decoration shares its host's layer. Software
+						// Chrome also rounds this composite like a pattern fill.
+						generated:
+							computedStyle.boxShadow === 'none' && hasGeneratedBoxes(element),
+						projection: null,
+						scale,
+					})
+				: null;
 		if (cssFilter) {
 			await drawCssFilterImage({
 				context: tempContext,
@@ -834,7 +939,7 @@ export const processNode = async ({
 				ownerDocument: element.ownerDocument,
 				signal: internalState.rasterImageLoaderState.signal,
 			});
-		} else if (precompositing.needsFilterPrecompositing && !svgFilteredLayer) {
+		} else if (filter && !svgFilteredLayer && !paintGroup) {
 			tempContext.save();
 			tempContext.resetTransform();
 			tempContext.globalAlpha = 1;
@@ -842,10 +947,7 @@ export const processNode = async ({
 			applyFilterToDrawOperation({
 				computedStyle,
 				context: tempContext,
-				filter: scaleFilterLengths(
-					precompositing.needsFilterPrecompositing,
-					layerScale,
-				),
+				filter: scaleFilterLengths(filter, layerScale),
 				drawFn: () => tempContext.drawImage(tempContext.canvas, 0, 0),
 			});
 			tempContext.restore();
@@ -940,52 +1042,32 @@ export const processNode = async ({
 				!fullLayer.projectedRect &&
 				/Chrome\/|Chromium\//.test(userAgent) &&
 				destinationRect.width === drawable.width &&
-				destinationRect.height === drawable.height &&
-				drawOpacityGroup(context, drawable, {
+				destinationRect.height === drawable.height
+			) {
+				const projectedPaint = prepareOpacityGroup(context, drawable, {
 					left,
 					top,
 					scale: 1,
 					generated: false,
 					projection: totalMatrix,
-				})
-			)
-				return;
+				});
+				if (projectedPaint) {
+					projectedPaint(1);
+					return;
+				}
+			}
 
-			if (
-				plainOpacity &&
-				needsGroup &&
-				// Direct text needs the same group rounding as text inside a span.
-				(element.childElementCount > 0 ||
-					element.textContent?.trim() ||
-					hasGeneratedBoxes(element)) &&
-				/Chrome\/|Chromium\//.test(userAgent) &&
-				(scale === 1 ||
-					(scale > 1 &&
-						(computedStyle.backgroundClip.includes('text') ||
-							inheritedY !== 0 ||
-							element.childElementCount === 0) &&
-						totalMatrix.isIdentity)) &&
-				destinationRect.width * scale === drawable.width &&
-				destinationRect.height * scale === drawable.height &&
-				layerPixelWidth === drawable.width &&
-				layerPixelHeight === drawable.height &&
-				drawOpacityGroup(context, drawable, {
-					left,
-					top,
-					scale,
-					// A generated decoration without a shadow shares the host's layer.
-					// Software Chrome also rounds this composite like a pattern fill.
-					generated:
-						computedStyle.boxShadow === 'none' && hasGeneratedBoxes(element),
-					projection: null,
-				})
-			)
+			if (paintGroup) {
+				paintGroup(filterOpacity ? Math.min(1, Number(filterOpacity[1])) : 1);
 				return;
+			}
+
 			if (
 				singleFill &&
 				layerPixelWidth === drawable.width &&
 				layerPixelHeight === drawable.height &&
 				drawWebKitOpacityFill(userAgent, {
+					preserveOrigin: false,
 					drawable,
 					context,
 					fitted: {
