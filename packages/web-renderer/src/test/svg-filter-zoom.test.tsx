@@ -1,8 +1,7 @@
 import {test} from 'vitest';
 import {expectNativePixels} from './expect-native-pixels';
 
-test('scales SVG filter regions and offsets under direct and inherited CSS zoom', async (t) => {
-	if (!('filter' in CanvasRenderingContext2D.prototype)) return t.skip();
+test('scales SVG filter regions and offsets under direct and inherited CSS zoom', async () => {
 	const composition = {
 		id: 'zoomed-svg-offset',
 		width: 560,
