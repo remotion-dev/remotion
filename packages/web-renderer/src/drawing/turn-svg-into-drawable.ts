@@ -977,33 +977,51 @@ export const turnSvgIntoDrawable = (
 						continue;
 					// An alias is resolved where it is declared. A nested use may
 					// override its inputs without changing the inherited result.
-					let owner = source;
-					while (
-						owner !== template &&
-						owner.parentElement &&
-						inheritsVariable({source, template: owner}, root, name, name)
-					) {
-						owner = owner.parentElement;
-					}
+					const declarationOwner = (node: Element, property: string) => {
+						let candidate = node;
+						while (
+							candidate !== template &&
+							candidate.parentElement &&
+							inheritsVariable(
+								{source: node, template: candidate},
+								root,
+								property,
+								property,
+							)
+						)
+							candidate = candidate.parentElement;
+						return candidate;
+					};
 
-					const localAlias = (property: string) => {
+					const owner = declarationOwner(source, name);
+					const localAlias = (at: Element, property: string) => {
 						const declarations = aliases
 							.filter(
 								(rule) =>
 									rule.style.getPropertyValue(property) &&
-									matchesRule(owner, rule, isReferenced, false),
+									matchesRule(at, rule, isReferenced, false),
 							)
 							.map((rule) => rule.style);
-						return winningAlias(owner, property, declarations);
+						return winningAlias(at, property, declarations);
 					};
 
-					const alias = localAlias(name);
-					// Follow local aliases to the outer instance input. The set also
-					// terminates cycles. Let the browser verify which dependency wins.
-					const inputs = new Set(visibilityInputs(alias));
-					for (const input of inputs) {
-						for (const dependency of visibilityInputs(localAlias(input)))
-							inputs.add(dependency);
+					const alias = localAlias(owner, name);
+					// Resolve each link at its own declaration. An alias inherited from
+					// a group can depend on a different value than the nested use sees.
+					const inputs = new Set<string>();
+					const visited = new Map<Element, Set<string>>();
+					const pending = [{at: owner, expression: alias}];
+					for (const {at, expression} of pending) {
+						for (const input of visibilityInputs(expression)) {
+							inputs.add(input);
+							const next = declarationOwner(at, input);
+							const seen = visited.get(next) ?? new Set<string>();
+							if (seen.has(input)) continue;
+							seen.add(input);
+							visited.set(next, seen);
+							const dependency = localAlias(next, input);
+							if (dependency) pending.push({at: next, expression: dependency});
+						}
 					}
 
 					if (
