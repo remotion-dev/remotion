@@ -231,11 +231,13 @@ export const getPrecomposedLayerGeometry = ({
 
 // Only capture source pixels that can affect the parent canvas.
 export const getVisibleLayerGeometry = ({
+	element,
 	layer,
 	filter,
 	totalMatrix,
 	parentRect,
 }: {
+	element: Element;
 	layer: ReturnType<typeof getPrecomposedLayerGeometry>;
 	filter: string | null;
 	totalMatrix: DOMMatrix;
@@ -248,6 +250,16 @@ export const getVisibleLayerGeometry = ({
 	});
 	const width = layer.pixelWidth ?? Math.ceil(rect.width * scale);
 	const height = layer.pixelHeight ?? Math.ceil(rect.height * scale);
+	// Backdrop filters sample the group outside the viewport. Cropping through
+	// a panel makes its origin negative and the backdrop painter rejects it.
+	// Keep the complete input when it fits the existing layer budget.
+	if (Math.max(width, height) <= MAX_LAYER_SIZE) {
+		for (const child of element.getElementsByTagName('*')) {
+			const backdrop = getComputedStyle(child).backdropFilter;
+			if (backdrop && backdrop !== 'none') return layer;
+		}
+	}
+
 	const xPixelsPerUnit = width / rect.width;
 	const yPixelsPerUnit = height / rect.height;
 	// The uniform-scale path is already aligned to the destination device
