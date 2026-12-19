@@ -108,7 +108,11 @@ const getInkMatrix = (root: Element, span: Element) => {
 
 // Include only transforms below the capture root. Measuring the actual
 // local border box also handles auto-sized inline boxes and fractional sizes.
-const measureInkPlane = (root: Element, element: Element) => {
+const measureInkPlane = (
+	root: Element,
+	element: Element,
+	filterRoot?: Element | null,
+) => {
 	if (
 		!(root instanceof HTMLElement || root instanceof SVGElement) ||
 		!(element instanceof HTMLElement || element instanceof SVGElement)
@@ -134,7 +138,14 @@ const measureInkPlane = (root: Element, element: Element) => {
 		transformStyleCache: new WeakMap(),
 		isolated: false,
 	});
-	return {rect: measurement.dimensions, matrix: measurement.totalMatrix};
+	// Sample both rectangles before disposing the transform measurements.
+	return {
+		rect: measurement.dimensions,
+		matrix: measurement.totalMatrix,
+		origin: filterRoot
+			? getFilterOrigin(measurement.dimensions, filterRoot)
+			: null,
+	};
 };
 
 const transformOutsets = (
@@ -503,10 +514,11 @@ export const getBiggestBoundingClientRect = (
 				// The child renderer paints into the declared SVG filter region.
 				// Include it once at its owner, before applying ancestor filter outsets.
 				if (ancestor === currentElement && style.filter.includes('url(')) {
-					const bounds =
-						(!matrix.isIdentity
-							? measureInkPlane(element, ancestor)?.rect
-							: null) ?? ancestor.getBoundingClientRect();
+					const localize = !('filter' in CanvasRenderingContext2D.prototype);
+					const plane = !matrix.isIdentity
+						? measureInkPlane(element, ancestor, localize ? filterRoot : null)
+						: null;
+					const bounds = plane?.rect ?? ancestor.getBoundingClientRect();
 					const {width, height} = bounds;
 					const geometry = getSvgFilterGeometry({
 						filter: style.filter,
@@ -516,10 +528,10 @@ export const getBiggestBoundingClientRect = (
 					});
 					if (geometry) {
 						// Match the child layer's page-relative region before sizing the parent.
-						if (!('filter' in CanvasRenderingContext2D.prototype))
+						if (localize)
 							localizeFilterRegion(
 								geometry,
-								getFilterOrigin(bounds, filterRoot),
+								plane?.origin ?? getFilterOrigin(bounds, filterRoot),
 							);
 						expansion.left = Math.max(0, -geometry.rect.left);
 						expansion.top = Math.max(0, -geometry.rect.top);

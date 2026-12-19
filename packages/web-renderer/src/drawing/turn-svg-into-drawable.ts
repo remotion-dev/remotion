@@ -578,7 +578,11 @@ export const turnSvgIntoDrawable = (
 	// Preserve visibility changes where external rules disappear from the image.
 	const visibilityOverrides = new Map<number, string>();
 	const visibilityVariables = new Set<string>();
-	const expressions = new Map<Element, string[]>();
+	const root = svg.getRootNode();
+	const expressions = new Map<
+		Element,
+		{expression: string; overrides: Map<string, string>}[]
+	>();
 	const recordExpression = (element: Element, expression: string) => {
 		const inputs = visibilityInputs(expression);
 		for (const name of inputs) visibilityVariables.add(name);
@@ -589,9 +593,22 @@ export const turnSvgIntoDrawable = (
 		)
 			return;
 		const template = getTemplateRoot(element);
-		if (!template) return;
+		if (!template || getComputedStyle(element).display === 'none') return;
+		const overrides = new Map<string, string>();
+		if (root instanceof Document || root instanceof ShadowRoot) {
+			for (const name of inputs) {
+				if (
+					inheritsVariable({source: element, template}, root, name, name) !==
+					false
+				)
+					continue;
+				const value = getComputedStyle(element).getPropertyValue(name).trim();
+				overrides.set(name, value);
+			}
+		}
+
 		const list = expressions.get(template) ?? [];
-		list.push(expression);
+		list.push({expression, overrides});
 		expressions.set(template, list);
 	};
 
@@ -609,7 +626,7 @@ export const turnSvgIntoDrawable = (
 	// When a sheet cannot be read, probe inheritance through the parent.
 	// A declaration on the template itself could override a layered author rule.
 	let unknown = false;
-	const root = svg.getRootNode();
+
 	if (
 		visibility?.has(svg) &&
 		referencedTemplates.size &&
@@ -849,7 +866,7 @@ export const turnSvgIntoDrawable = (
 		const visiting = new Set<Element>();
 		const visit = (
 			template: Element,
-			rules: string[],
+			expression: string,
 			inner: Map<string, string>,
 		) => {
 			if (visiting.has(template)) return;
@@ -858,8 +875,11 @@ export const turnSvgIntoDrawable = (
 				const values = new Map(locals.get(use));
 				for (const [key, value] of inner) values.set(key, value);
 				const parent = getTemplateRoot(use);
-				if (parent) visit(parent, rules, values);
-				else if (rules.some((rule) => instanceIsVisible(rule, values)))
+				// WebKit still runs feFlood for a hidden group around a visible
+				// descendant. Only the outer use itself suppresses the instance here.
+				if (!parent && getComputedStyle(use).display === 'none') continue;
+				if (parent) visit(parent, expression, values);
+				else if (instanceIsVisible(expression, values))
 					visibleInstances.add(use);
 			}
 
@@ -867,7 +887,8 @@ export const turnSvgIntoDrawable = (
 		};
 
 		for (const [template, rules] of expressions)
-			visit(template, rules, new Map());
+			for (const {expression, overrides} of rules)
+				visit(template, expression, overrides);
 	}
 
 	const elementStylesBeforeSerialization =
