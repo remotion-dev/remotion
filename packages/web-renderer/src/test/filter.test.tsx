@@ -1867,6 +1867,9 @@ test.for(['nested-target', 'shorthand', 'name', 'inline'])(
 
 test.for([
 	'namespace',
+	'external-namespace',
+	'important-motion',
+	'initial-token',
 	'dynamic-motion',
 	'hidden-animation',
 	'html-owner',
@@ -1877,6 +1880,8 @@ test.for([
 			className="alias-inner"
 			href="#alias-box"
 			style={
+				mode === 'external-namespace' ||
+				mode === 'important-motion' ||
 				mode === 'html-owner' ||
 				mode === 'namespace' ||
 				mode === 'dynamic-motion'
@@ -1896,6 +1901,12 @@ test.for([
 		durationInFrames: 1,
 		component: () => (
 			<div style={{width: 48, height: 24, background: 'white'}}>
+				{mode === 'external-namespace' ? (
+					<style>{'.alias-inner {--show:var(--outer,hidden)}'}</style>
+				) : null}
+				{mode === 'important-motion' ? (
+					<style>{'.alias-inner {--show:visible!important}'}</style>
+				) : null}
 				{mode === 'selector-reset' ? (
 					<style>
 						{
@@ -1904,6 +1915,13 @@ test.for([
 					</style>
 				) : null}
 				<svg width={48} height={24} className="alias-icon">
+					{mode === 'external-namespace' ? (
+						<style>
+							{
+								'@namespace s url(http://www.w3.org/2000/svg); s|circle.never {--show:hidden}'
+							}
+						</style>
+					) : null}
 					{mode === 'namespace' ? (
 						<style>
 							{
@@ -1911,7 +1929,7 @@ test.for([
 							}
 						</style>
 					) : null}
-					{mode === 'dynamic-motion' ? (
+					{mode.endsWith('motion') ? (
 						<style>
 							{
 								'@keyframes hide {from,to {--show:hidden}} @keyframes show {from,to {--show:visible}} .alias-inner {animation:var(--motion,hide) 1s linear paused}'
@@ -1953,9 +1971,14 @@ test.for([
 						</g>
 					</defs>
 					<use
-						href="#alias-owner"
+						href={mode === 'initial-token' ? '#alias-box' : '#alias-owner'}
 						style={
-							{'--outer': 'visible', '--motion': 'show'} as React.CSSProperties
+							mode === 'initial-token'
+								? ({'--show': 'var(--missing,initial)'} as React.CSSProperties)
+								: ({
+										'--outer': 'visible',
+										'--motion': 'show',
+									} as React.CSSProperties)
 						}
 					/>
 					<use
@@ -1980,9 +2003,14 @@ test.for([
 	expected.fillRect(0, 0, 48, 24);
 	// Firefox paints the nested foreignObject. Chromium and WebKit
 	// omit it from the native use instance.
-	if (mode !== 'html-owner' || t.task.file.projectName === 'firefox') {
+	// All three engines use the hidden fallback for the custom property
+	// whose var() fallback is the CSS-wide keyword initial.
+	if (
+		mode !== 'initial-token' &&
+		(mode !== 'html-owner' || t.task.file.projectName === 'firefox')
+	) {
 		expected.fillStyle = 'lime';
-		expected.fillRect(0, 0, 24, 24);
+		expected.fillRect(0, 0, mode === 'important-motion' ? 48 : 24, 24);
 	}
 
 	const pixels = expected.getImageData(0, 0, 48, 24).data;

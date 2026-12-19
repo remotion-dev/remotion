@@ -477,6 +477,7 @@ const withInstanceInputs = <T>({
 };
 
 const animatedAlias = ({
+	selection,
 	at,
 	property,
 	declarations,
@@ -490,6 +491,7 @@ const animatedAlias = ({
 	keyframes: NamedFrames;
 	svg: SVGSVGElement;
 	onEmbeddedFrame: (expression: string) => void;
+	selection: Set<string> | undefined;
 }) => {
 	// CSS animations outrank normal declarations. Some engines omit
 	// custom properties from getKeyframes(), so read the active rule.
@@ -501,6 +503,21 @@ const animatedAlias = ({
 		) &&
 		!declarations.some((style) => style.getPropertyPriority(property))
 	) {
+		// Each instance can select a different animation for this custom
+		// property. Keep the selector and the keyframe inputs live together.
+
+		if (selection) {
+			for (const {rule} of keyframes.values()) {
+				if (!svg.contains(rule.parentStyleSheet?.ownerNode ?? null)) continue;
+				for (const frame of Array.from(rule.cssRules) as CSSKeyframeRule[]) {
+					const expression = frame.style.getPropertyValue(property);
+					if (!expression) continue;
+					onEmbeddedFrame(expression);
+					for (const dependency of selection) onEmbeddedFrame(dependency);
+				}
+			}
+		}
+
 		const animations = at.getAnimations();
 		// A hidden definition has no active animation. Let embedded keyframes
 		// sample in the painted instance, retaining every variable they read.
@@ -576,6 +593,27 @@ const animatedAlias = ({
 
 // Ask the browser to choose between competing rules. A temporary property
 // on each rule retains its original specificity, layer, scope and source order.
+// Let the original stylesheet resolve namespace prefixes that
+// Element.matches() cannot parse. Restore the sheet even if layout fails.
+const matchesNamespacedAlias = (
+	element: Element,
+	style: CSSStyleDeclaration,
+) => {
+	const computed = getComputedStyle(element);
+	let marker = '--remotion-namespace-probe';
+	while (
+		Array.from(style).includes(marker) ||
+		computed.getPropertyValue(marker)
+	)
+		marker += '-';
+	try {
+		style.setProperty(marker, 'matched', 'important');
+		return computed.getPropertyValue(marker).trim() === 'matched';
+	} finally {
+		style.removeProperty(marker);
+	}
+};
+
 const winningAlias = (
 	owner: Element,
 	name: string,
@@ -1133,46 +1171,16 @@ export const captureSvgVisibility = (
 						};
 
 						const declarations = aliases
-							.filter((rule) => {
-								const expression = rule.style.getPropertyValue(property);
-								return (
-									expression &&
-									matchesRule(at, rule, isReferenced, () => {
-										// A namespace prefix can only be resolved by the embedded sheet.
-										// Let that sheet resolve the alias separately for each instance.
-										if (
-											svg.contains(
-												rule.style.parentRule?.parentStyleSheet?.ownerNode ??
-													null,
-											)
-										)
-											onEmbeddedFrame(expression);
-										return false;
-									})
-								);
-							})
+							.filter(
+								(rule) =>
+									rule.style.getPropertyValue(property) &&
+									matchesRule(at, rule, isReferenced, () =>
+										matchesNamespacedAlias(at, rule.style),
+									),
+							)
 							.map((rule) => rule.style);
-
-						// Each instance can select a different animation for this custom
-						// property. Keep the selector and the keyframe inputs live together.
-						const selection = instanceAnimations.get(at);
-						if (selection) {
-							for (const {rule} of keyframes.values()) {
-								if (!svg.contains(rule.parentStyleSheet?.ownerNode ?? null))
-									continue;
-								for (const frame of Array.from(
-									rule.cssRules,
-								) as CSSKeyframeRule[]) {
-									const expression = frame.style.getPropertyValue(property);
-									if (!expression) continue;
-									onEmbeddedFrame(expression);
-									for (const dependency of selection)
-										onEmbeddedFrame(dependency);
-								}
-							}
-						}
-
 						const sampled = animatedAlias({
+							selection: instanceAnimations.get(at),
 							at,
 							property,
 							declarations,
@@ -1185,7 +1193,19 @@ export const captureSvgVisibility = (
 							return sampled;
 						}
 
-						return winningAlias(at, property, declarations);
+						const winner = winningAlias(at, property, declarations);
+						// WebKit may sample a definition's animation even when the
+						// instance uses an important visibility constant instead.
+						if (
+							property === name &&
+							instanceAnimations.has(at) &&
+							/^(visible|hidden|collapse)$/.test(winner) &&
+							declarations.some(
+								(style) => style.getPropertyPriority(property) === 'important',
+							)
+						)
+							value = winner;
+						return winner;
 					};
 
 					const alias = localAlias(owner, name);
