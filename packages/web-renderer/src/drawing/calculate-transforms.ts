@@ -43,6 +43,13 @@ const needsSubtreeFilter = (element: Element, style: CSSStyleDeclaration) => {
 	if (!(element instanceof HTMLElement)) return false;
 	const {filter} = style;
 	if (!element.childElementCount) {
+		// Even a transparent box can paint overlapping shadows. CSS applies
+		// the filter to the combined result, including their overlap.
+		if (
+			style.boxShadow !== 'none' &&
+			splitAtTopLevel(style.boxShadow, ',').length > 1
+		)
+			return true;
 		// Text, borders and inset shadows are separate paints even on a leaf.
 		// Apply the filter after they have blended with the background.
 		return (

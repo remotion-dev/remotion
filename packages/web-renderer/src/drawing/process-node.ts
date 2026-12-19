@@ -361,10 +361,19 @@ export const processNode = async ({
 		!precompositing.needs3DTransformViaWebGL &&
 		!precompositing.needsMaskImage &&
 		!precompositing.needsSvgClip &&
-		!precompositing.needsFilterPrecompositing &&
+		(!precompositing.needsFilterPrecompositing ||
+			// CSS opacity filters leave the shadow bounds unchanged. Let
+			// Chromium composite the complete box before quantizing its alpha.
+			(/^opacity\([\d.e+-]+\)$/.test(
+				precompositing.needsFilterPrecompositing,
+			) &&
+				opacity === 1 &&
+				!element.hasChildNodes() &&
+				!hasGeneratedBoxes(element))) &&
 		!precompositing.needsBlendMode
 			? await prepareShadowBox({
 					ctx: context,
+					filter: precompositing.needsFilterPrecompositing,
 					visibility:
 						!hidden &&
 						!splitAcrossPaint &&

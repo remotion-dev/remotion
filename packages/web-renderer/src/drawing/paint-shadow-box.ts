@@ -72,6 +72,7 @@ const getClippedFill = (
 // background, inset and outer shadows in one isolated image. Only carry
 // computed paint properties, never the original subtree or resource URLs.
 export const prepareShadowBox = async ({
+	filter,
 	ctx,
 	element,
 	style,
@@ -81,6 +82,7 @@ export const prepareShadowBox = async ({
 	opacity,
 	visibility,
 }: {
+	filter: string | null;
 	ctx: OffscreenCanvasRenderingContext2D;
 	element: Element;
 	style: CSSStyleDeclaration;
@@ -114,7 +116,7 @@ export const prepareShadowBox = async ({
 		style.borderWidth !== '0px' ||
 		style.outlineStyle !== 'none' ||
 		style.clipPath !== 'none' ||
-		style.filter !== 'none' ||
+		(filter ? !chromium : style.filter !== 'none') ||
 		style.backdropFilter !== 'none' ||
 		(!customCorners && !chromium) ||
 		!ctx.getTransform().isIdentity ||
@@ -139,6 +141,7 @@ export const prepareShadowBox = async ({
 		borderRadius: scalePixelLengths(style.borderRadius, zoom),
 		boxShadow: chromium ? boxShadow : 'none',
 		opacity: String(opacity),
+		filter: filter ?? 'none',
 	});
 	let behind = '';
 	if (!chromium) {

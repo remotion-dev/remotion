@@ -1055,3 +1055,32 @@ test('keeps style attribute selectors on filtered gradient leaves', async () => 
 			.mismatchedPixels,
 	).toBe(0);
 });
+
+test('filters overlapping shadows together on transparent elements', async () => {
+	await expectNativePixels({
+		columns: 2,
+		cases: ['opacity(0.5)', 'brightness(2)'].map((filter, i) => ({
+			frame: 0,
+			composition: {
+				id: 'shadow-overlap-' + i,
+				width: 72,
+				height: 72,
+				fps: 30,
+				durationInFrames: 1,
+				component: () => (
+					<div
+						style={{
+							position: 'absolute',
+							top: 8,
+							left: 8,
+							width: 32,
+							height: 32,
+							filter,
+							boxShadow: '16px 8px 0 rgba(0,0,255,0.5), 8px 16px 0 red',
+						}}
+					/>
+				),
+			},
+		})),
+	});
+});
