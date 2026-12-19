@@ -723,6 +723,7 @@ export const processNode = async ({
 		} = layer;
 
 		const inheritedY = transforms.getTextAncestorY();
+		const outer = transforms.getOuterTranslation();
 		// The layer walk stops at this element, so preserve exclusions from
 		// scrollers and transforms outside it just as for a text mask.
 		const disableTextSnap =
@@ -764,6 +765,8 @@ export const processNode = async ({
 			internalState:
 				generatedOpacity ||
 				generatedHostMatrix ||
+				outer.x ||
+				outer.y ||
 				inheritedY ||
 				(disableTextSnap && !internalState.disableTextSnap)
 					? {
@@ -771,6 +774,10 @@ export const processNode = async ({
 							disableTextSnap,
 							generatedHostMatrix,
 							generatedOpacity,
+							layoutTranslation: {
+								x: internalState.layoutTranslation.x + outer.x,
+								y: internalState.layoutTranslation.y + outer.y,
+							},
 							textAncestorY: internalState.textAncestorY + inheritedY,
 						}
 					: internalState,
@@ -1107,7 +1114,12 @@ export const processNode = async ({
 			: null,
 		totalMatrix,
 		hasCssTransform: transforms.hasCssTransform,
-		snapGradientBox: (box) => transforms.snapGradientBox(box, parentRect),
+		snapGradientBox: (box) =>
+			transforms.snapGradientBox(
+				box,
+				parentRect,
+				internalState.layoutTranslation,
+			),
 		parentRect,
 		logLevel,
 		element,

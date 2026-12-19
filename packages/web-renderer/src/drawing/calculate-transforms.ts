@@ -1178,6 +1178,48 @@ export const calculateTransforms = ({
 		Number.isFinite(totalMatrix.inverse().m11);
 	const needs3DTransformViaWebGL = !totalMatrix.is2D && !drawCompressedPlane;
 
+	const layoutTranslation = (ancestorsOnly: boolean) => {
+		let x = 0;
+		let y = 0;
+		for (const {
+			translate,
+			boundingClientRect,
+			insets,
+			element: node,
+		} of transforms) {
+			if (
+				(ancestorsOnly && node === element) ||
+				!translate ||
+				!boundingClientRect
+			)
+				continue;
+
+			const zoom = node.currentCSSZoom ?? 1;
+			const [tx, ty] = splitAtTopLevel(translate, ' ');
+			const width =
+				boundingClientRect.width / zoom -
+				(insets ? insets.left + insets.right : 0);
+			const height =
+				boundingClientRect.height / zoom -
+				(insets ? insets.top + insets.bottom : 0);
+			x +=
+				zoom *
+				resolveLengthPercentage({
+					value: tx,
+					percentageBasis: Math.max(0, width),
+				});
+			if (ty)
+				y +=
+					zoom *
+					resolveLengthPercentage({
+						value: ty,
+						percentageBasis: Math.max(0, height),
+					});
+		}
+
+		return {x, y};
+	};
+
 	return {
 		dimensions,
 		canSnapText,
@@ -1247,40 +1289,17 @@ export const calculateTransforms = ({
 		hasCssTransform,
 		// Individual translations are still present in the measured bounds.
 		// Snap only the layout edges and preserve the fractional paint offset.
-		snapGradientBox: (box: DOMRect, capture: DOMRect) => {
+		// The layer root will measure its own translation again.
+		getOuterTranslation: () => layoutTranslation(true),
+		snapGradientBox: (
+			box: DOMRect,
+			capture: DOMRect,
+			inherited: {x: number; y: number},
+		) => {
 			// Snap in layout space even when the layer starts between CSS pixels.
-			let x = -capture.left;
-			let y = -capture.top;
-			for (const {
-				translate,
-				boundingClientRect,
-				insets,
-				element: node,
-			} of transforms) {
-				if (!translate || !boundingClientRect) continue;
-
-				const zoom = node.currentCSSZoom ?? 1;
-				const [tx, ty] = splitAtTopLevel(translate, ' ');
-				const width =
-					boundingClientRect.width / zoom -
-					(insets ? insets.left + insets.right : 0);
-				const height =
-					boundingClientRect.height / zoom -
-					(insets ? insets.top + insets.bottom : 0);
-				x +=
-					zoom *
-					resolveLengthPercentage({
-						value: tx,
-						percentageBasis: Math.max(0, width),
-					});
-				if (ty)
-					y +=
-						zoom *
-						resolveLengthPercentage({
-							value: ty,
-							percentageBasis: Math.max(0, height),
-						});
-			}
+			const local = layoutTranslation(false);
+			let x = local.x + inherited.x - capture.left;
+			let y = local.y + inherited.y - capture.top;
 
 			// The measured box includes scroll offsets up to the layer root.
 			// Restore the layout origin before rounding either edge.

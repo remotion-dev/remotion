@@ -158,3 +158,38 @@ test('snaps the clipped solid background after subtracting fractional padding', 
 		expected.getImageData(0, 0, 128, 64).data,
 	);
 });
+
+test('keeps individual translations above a precomposed opacity group', async (t) => {
+	if (!/Chrome\/|Chromium\//.test(navigator.userAgent)) return t.skip();
+	const render = async (outside: boolean) => {
+		const translate = '0.25px 0.75px';
+		const result = await renderStillOnWeb({
+			composition: {
+				...backgroundColor,
+				width: 32,
+				height: 24,
+				component: () => (
+					<div style={{translate: outside ? translate : 'none'}}>
+						<div
+							style={{opacity: 0.5, translate: outside ? 'none' : translate}}
+						>
+							<div style={{width: 12, height: 8, background: 'red'}} />
+							<div style={{width: 16, height: 8, background: 'blue'}} />
+						</div>
+					</div>
+				),
+			},
+			frame: 0,
+			licenseKey: 'free-license',
+			inputProps: {},
+			allowHtmlInCanvas: false,
+		});
+		return (await result.canvas()).getContext('2d')!.getImageData(0, 0, 32, 24)
+			.data;
+	};
+
+	const expected = await render(false);
+	expect(expected[3]).toBeGreaterThan(0);
+	expect(expected[3]).toBeLessThan(127);
+	expect(await render(true)).toEqual(expected);
+});
