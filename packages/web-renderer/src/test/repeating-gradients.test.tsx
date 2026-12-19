@@ -484,7 +484,6 @@ test.for([null, 'color:blue'])(
 		t.onTestFinished(() => host.remove());
 		{
 			using plan = calculateTransforms({
-				visibility: null,
 				element,
 				rootElement: host,
 				transformStyleCache: new WeakMap(),

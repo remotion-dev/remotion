@@ -47,7 +47,6 @@ for (const mode of ['flat', 'preserve-3d', 'contents'] as const) {
 		t.onTestFinished(() => root.remove());
 		const transformStyleCache: TransformStyleCache = new WeakMap();
 		const options = {
-			visibility: null,
 			element: child,
 			rootElement: root,
 			transformStyleCache,
