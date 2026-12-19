@@ -161,10 +161,10 @@ export type InternalState = ReturnType<typeof makeInternalState>;
 
 export type VisibilitySnapshot = WeakMap<Element, string> & {
 	backgrounds: WeakMap<Element, string>;
-	svgInstances?: WeakMap<
+	svgInstances: WeakMap<
 		SVGSVGElement,
 		ReturnType<typeof captureSvgVisibility>
-	>;
+	> | null;
 	useVariables: WeakMap<Element, Map<string, string>>;
 	visibleInstances: WeakSet<Element> | null;
 };

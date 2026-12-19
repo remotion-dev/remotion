@@ -230,6 +230,8 @@ const collectVisibilitySelectors = (
 			if (style.visibility || style.all) selectors.visibility.push(declaration);
 			if (
 				style.display.includes('var(') ||
+				style.animation.includes('var(') ||
+				style.animationName.includes('var(') ||
 				Array.from(style).some((name) => name.startsWith('--'))
 			)
 				selectors.aliases.push(declaration);
@@ -880,18 +882,39 @@ export const captureSvgVisibility = (
 			const externalMatch =
 				template && matchesVisibility(external, element, false, isReferenced);
 			if (template && keyframes.size) {
-				// Hidden defs have no running animation, even when their painted
-				// instances do. Collect inputs from the selected keyframes by name.
-				for (const name of getComputedStyle(element).animationName.split(
-					', ',
-				)) {
+				// An animation chosen through var() can select different keyframes
+				// in every instance, even when the definition has no active animation.
+				const declarations = aliases
+					.filter(
+						(rule) =>
+							(rule.style.animation.includes('var(') ||
+								rule.style.animationName.includes('var(')) &&
+							matchesRule(element, rule, isReferenced, false),
+					)
+					.map((rule) => rule.style);
+				if (element instanceof SVGElement || element instanceof HTMLElement)
+					declarations.push(element.style);
+				const expressions = new Set(
+					declarations
+						.flatMap((style) => [style.animation, style.animationName])
+						.filter((value) => value.includes('var(')),
+				);
+				const selected = expressions.size
+					? keyframes.keys()
+					: getComputedStyle(element).animationName.split(', ');
+				for (const name of selected) {
 					const frames = keyframes.get(name)?.rule;
 					if (!frames) continue;
 					for (const frame of Array.from(
 						frames.cssRules,
 					) as CSSKeyframeRule[]) {
 						if (!frame.style.visibility) continue;
-						animatedVisibility.add(element);
+						if (!animatedVisibility.has(element)) {
+							for (const expression of expressions)
+								recordExpression(element, expression);
+							animatedVisibility.add(element);
+						}
+
 						recordExpression(element, frame.style.visibility);
 					}
 				}
@@ -1243,7 +1266,17 @@ export const captureSvgVisibility = (
 				for (const use of referencedTemplates.get(current) ?? []) {
 					const parent = getTemplateRoot(use);
 					if (parent) {
-						visit(parent, [use, ...inner]);
+						// A referenced use can also paint as part of an enclosing group.
+						for (
+							let owner: Element | null = parent;
+							owner;
+							owner = owner.parentElement
+								? getTemplateRoot(owner.parentElement)
+								: null
+						) {
+							visit(owner, [use, ...inner]);
+						}
+
 						// A directly painted instance can itself be a reference target.
 						if (use.closest('defs, symbol') || !use.checkVisibility()) continue;
 					}
