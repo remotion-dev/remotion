@@ -986,6 +986,7 @@ test.for([
 			rootElement: root,
 			transformStyleCache: new WeakMap(),
 			textMeasurement: null,
+			visibility: null,
 			isolated: false,
 		});
 		const {left, top, right, bottom} = plan.dimensions;
