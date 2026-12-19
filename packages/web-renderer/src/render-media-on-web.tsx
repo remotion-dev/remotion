@@ -656,6 +656,7 @@ const internalRenderMediaOnWeb = async <
 					const layer = await createLayer({
 						gradientOrigin: null,
 						readbackTextMask: false,
+						cssFilterSurface: false,
 						element: div,
 						transparent,
 						scale,

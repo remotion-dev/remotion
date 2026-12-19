@@ -826,6 +826,7 @@ test('does not create a nested HTML-in-canvas capture before Chrome 157', async 
 		await createLayer({
 			gradientOrigin: null,
 			readbackTextMask: false,
+			cssFilterSurface: false,
 			transparent: true,
 			cutout: new DOMRect(0, 0, 10, 10),
 			element,

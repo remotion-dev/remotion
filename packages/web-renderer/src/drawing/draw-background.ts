@@ -207,6 +207,7 @@ export const drawBackground = async ({
 		);
 		const onlyBackgroundClipText = await createLayer({
 			gradientOrigin: null,
+			cssFilterSurface: false,
 			transparent: true,
 			element,
 			cutout: textLayerCutout,

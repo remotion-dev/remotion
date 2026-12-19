@@ -203,7 +203,10 @@ export const getRasterImage = async (request: RasterImageRequest) => {
 	return (await getRasterImageResource(request)).image;
 };
 
-const imageBlobDataUrl = async (blob: Blob, signal: AbortSignal | null) => {
+export const imageBlobDataUrl = async (
+	blob: Blob,
+	signal: AbortSignal | null,
+) => {
 	const reader = new FileReader();
 	if (signal?.aborted) throw new Error('Raster image embedding was cancelled');
 	const abort = () => reader.abort();
