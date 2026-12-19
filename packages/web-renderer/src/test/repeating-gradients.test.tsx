@@ -24,8 +24,8 @@ test('aligns HTML and SVG conic stops and inherited foreignObject backgrounds', 
 	});
 });
 
-const svgLayerCases = (url: string) =>
-	['raster', 'zoomed', 'wrapped'].map((id) => ({
+const svgLayerCases = (url: string, missing: string) =>
+	['raster', 'zoomed', 'wrapped', 'enlarged'].map((id) => ({
 		frame: 0,
 		composition: {
 			...repeatingGradients,
@@ -44,22 +44,27 @@ const svgLayerCases = (url: string) =>
 							position: 'absolute',
 							left: 20,
 							top: 20,
+							imageRendering: id === 'enlarged' ? 'pixelated' : undefined,
 							zoom: id === 'zoomed' ? 2 : 1,
 						}}
 					>
 						<svg
 							width={100}
 							height={50}
-							className={id === 'raster' ? 'photo' : undefined}
+							className={
+								id === 'raster' || id === 'enlarged' ? 'photo' : undefined
+							}
 							style={
-								id === 'raster'
-									? {}
-									: {
-											backgroundImage:
-												'repeating-linear-gradient(90deg,red 0 10px,blue 10px 20px)',
-											filter: 'opacity(0.5)',
-											boxShadow: '14px 10px 0 black',
-										}
+								id === 'enlarged'
+									? {backgroundSize: '80px 40px'}
+									: id === 'raster'
+										? {}
+										: {
+												backgroundImage:
+													'repeating-linear-gradient(90deg,red 0 10px,blue 10px 20px)',
+												filter: 'opacity(0.5)',
+												boxShadow: '14px 10px 0 black',
+											}
 							}
 						>
 							{id === 'wrapped' ? (
@@ -69,10 +74,36 @@ const svgLayerCases = (url: string) =>
 								width={32}
 								height={24}
 								fill="yellow"
-								style={{mixBlendMode: id === 'raster' ? 'multiply' : 'normal'}}
+								style={{
+									mixBlendMode:
+										id === 'raster' || id === 'enlarged'
+											? 'multiply'
+											: 'normal',
+								}}
 							/>
 						</svg>
 					</div>
+					{id === 'enlarged' ? (
+						<svg
+							width={32}
+							height={32}
+							style={{
+								position: 'absolute',
+								top: 96,
+								left: 16,
+								visibility: 'hidden',
+								backgroundImage:
+									'linear-gradient(red,red), url("' + missing + '")',
+							}}
+						>
+							<rect
+								width={16}
+								height={16}
+								fill="blue"
+								style={{visibility: 'visible', mixBlendMode: 'multiply'}}
+							/>
+						</svg>
+					) : null}
 				</AbsoluteFill>
 			),
 		},
@@ -187,6 +218,8 @@ test('gradient groups preserve selectors, borders, font units, raster layers, bl
 	const ctx = canvas.getContext('2d')!;
 	ctx.fillStyle = 'blue';
 	ctx.fillRect(0, 0, 8, 8);
+	ctx.fillStyle = 'red';
+	ctx.fillRect(4, 0, 4, 8);
 	const url = URL.createObjectURL(
 		await new Promise<Blob>((resolve) =>
 			canvas.toBlob((blob) => resolve(blob!)),
@@ -196,9 +229,13 @@ test('gradient groups preserve selectors, borders, font units, raster layers, bl
 	const image = new Image();
 	image.src = url;
 	await image.decode();
+	// A hidden root must not fetch its missing raster. Compare the visible
+	// child's paint with this engine, including WebKit's hidden SVG behavior.
+	const missing = URL.createObjectURL(new Blob([]));
+	URL.revokeObjectURL(missing);
 	await expectNativePixels({
 		columns: 2,
-		cases: [...cases, ...svgLayerCases(url)],
+		cases: [...cases, ...svgLayerCases(url, missing)],
 	});
 });
 
@@ -951,6 +988,25 @@ test.for([
 		},
 		zoom: 2,
 	},
+	...(
+		[
+			'round no-repeat',
+			'space no-repeat',
+			'no-repeat round',
+			'no-repeat space',
+		] as const
+	).map((backgroundRepeat) => ({
+		name: backgroundRepeat,
+		style: {
+			backgroundImage: backgroundRepeat.startsWith('no-repeat')
+				? 'linear-gradient(red 50%,blue 50%)'
+				: 'linear-gradient(to right,red 50%,blue 50%)',
+			backgroundOrigin: 'content-box',
+			backgroundSize: '30px 18px',
+			backgroundRepeat,
+		},
+		zoom: 1,
+	})),
 	{name: 'zoomed content-box', style: {backgroundClip: 'content-box'}, zoom: 2},
 	{
 		name: 'blend',

@@ -812,6 +812,7 @@ export const drawDomElement = (
 			if (
 				image.includes('url(') &&
 				image.includes('gradient(') &&
+				(visibility.get(node) ?? computedStyle.visibility) === 'visible' &&
 				!visibility.paintedSvgBackgrounds.has(node) &&
 				needsInlineBackground(node)
 			) {
@@ -907,7 +908,7 @@ export const drawDomElement = (
 					ctx: target,
 					rect: dimensions,
 					borderRadius: fallbackRadius,
-					forceClipEvenWhenZero: innerClip,
+					forceClipEvenWhenZero: innerClip || Boolean(margin),
 					computedStyle,
 					backgroundClip: innerClip ? backgroundClip : 'border-box',
 				});

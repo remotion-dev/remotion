@@ -6,7 +6,11 @@ import {
 	insertFontStyleInSvg,
 } from './embed-registered-fonts-in-svg';
 import {parseFilterOutsets} from './filter-outsets';
-import {getBoxBasedOnBackgroundClip, getContentBox} from './get-padding-box';
+import {
+	getBoxBasedOnBackgroundClip,
+	getContentBox,
+	getPaddingBox,
+} from './get-padding-box';
 import {fitsGradientSurface} from './gradient-surface';
 import {hasLocalLayers} from './inset-paint';
 import {
@@ -601,10 +605,64 @@ const readViewportGeometry = (
 	return result;
 };
 
+export const svgFilterMargins = new WeakMap<
+	HTMLImageElement,
+	ReturnType<typeof parseFilterOutsets>
+>();
+
+// Space ignores the specified position when two tiles fit. Extend the
+// viewport by whole intervals so padding can expose neighboring tiles
+// without changing the browser's gap calculation.
+const spacedAxis = ({
+	start,
+	length,
+	size,
+	extent,
+	canCrop,
+}: {
+	start: number;
+	length: number;
+	size: number;
+	extent: number;
+	canCrop: boolean;
+}) => {
+	if (size <= 0 || length < 2 * size) return null;
+	const count = Math.floor(length / size);
+	const interval = (length - size) / (count - 1);
+	const gap = interval - size;
+	const end = extent - start - length;
+	// A fractional interval can still produce an integral viewport by
+	// extending a full span between the first and last tile origins.
+	for (const step of [interval, length - size]) {
+		const before = Math.ceil(start / step) * step;
+		const after = Math.ceil(end / step) * step;
+		const total = length + before + after;
+		if (
+			Number.isInteger(total) &&
+			Number.isInteger(before - start) &&
+			Math.floor(total / size) ===
+				count + Math.round((before + after) / interval)
+		)
+			return {offset: before - start, total};
+	}
+
+	if (canCrop && start <= gap && end <= gap)
+		return {offset: -start, total: length};
+	return null;
+};
+
+const resolveRepeat = (mode: string, length: number, dimension: number) =>
+	mode === 'round'
+		? 'repeat'
+		: mode === 'space' && length < 2 * dimension
+			? 'no-repeat'
+			: mode;
+
 const restoreSvgBox = (
 	root: SVGSVGElement,
 	svg: SVGSVGElement,
 	box: {width: number; height: number},
+	imageElement: HTMLImageElement | null,
 ) => {
 	const {style} = svg;
 	const rect = new DOMRect(0, 0, box.width, box.height);
@@ -627,31 +685,114 @@ const restoreSvgBox = (
 		const position = layer(style.backgroundPosition);
 		const repeat = layer(style.backgroundRepeat);
 		const origin = layer(style.backgroundOrigin);
-		const sizes: string[] = [];
-		const positions: string[] = [];
-		for (const [index, image] of images.entries()) {
-			if (!image.includes('gradient(')) {
-				sizes.push(size(index));
-				positions.push(position(index));
-				continue;
-			}
-
+		const tiles = images.map((image, index) => {
+			if (!image.includes('gradient(')) return null;
+			const area = getBoxBasedOnBackgroundClip(rect, style, origin(index), 1);
 			const tile = getBackgroundImageRect({
-				positioningArea: getBoxBasedOnBackgroundClip(
-					rect,
-					style,
-					origin(index),
-					1,
-				),
+				positioningArea: area,
 				backgroundSize: size(index),
 				backgroundPosition: position(index),
 				backgroundRepeat: repeat(index),
 				intrinsicSize: null,
 			});
-			sizes.push(tile.width + 'px ' + tile.height + 'px');
-			positions.push(tile.x + 'px ' + tile.y + 'px');
+			const [rx, ry = rx] = repeat(index).trim().split(/\s+/);
+			return {area, tile, rx, ry};
+		});
+		let viewport = rect;
+		const distributed = tiles.find(
+			(t) => t?.rx === 'space' || t?.ry === 'space',
+		);
+		if (imageElement && tiles.every(Boolean)) {
+			if (distributed) {
+				const {area, tile, rx, ry} = distributed;
+				const canCrop =
+					images.length === 1 && style.backgroundColor === 'rgba(0, 0, 0, 0)';
+				const x =
+					rx === 'space'
+						? spacedAxis({
+								start: area.x,
+								length: area.width,
+								size: tile.width,
+								extent: rect.width,
+								canCrop,
+							})
+						: null;
+				const y =
+					ry === 'space'
+						? spacedAxis({
+								start: area.y,
+								length: area.height,
+								size: tile.height,
+								extent: rect.height,
+								canCrop,
+							})
+						: null;
+				viewport = new DOMRect(
+					-(x?.offset ?? 0),
+					-(y?.offset ?? 0),
+					x?.total ?? rect.width,
+					y?.total ?? rect.height,
+				);
+			} else if (
+				style.backgroundRepeat.includes('round') &&
+				style.borderStyle === 'solid' &&
+				/^rgb\([0-9, ]+\)$/.test(style.borderColor) &&
+				style.borderRadius === '0px'
+			) {
+				// Opaque borders clip the start of the background paint. Preserve
+				// that origin for interpolation across fractional tile boundaries.
+				viewport = getPaddingBox(rect, style, 1);
+			}
+
+			if (!fitsGradientSurface(viewport.width, viewport.height))
+				viewport = rect;
 		}
 
+		const sizes: string[] = [];
+		const positions: string[] = [];
+		const repeats: string[] = [];
+		for (const [index, entry] of tiles.entries()) {
+			if (!entry) {
+				sizes.push(size(index));
+				positions.push(position(index));
+				repeats.push(repeat(index));
+				continue;
+			}
+
+			const {tile, area, rx, ry} = entry;
+			sizes.push(tile.width + 'px ' + tile.height + 'px');
+			positions.push(
+				tile.x - viewport.x + 'px ' + (tile.y - viewport.y) + 'px',
+			);
+			// Round has already fitted the tile to its original positioning area.
+			const horizontal = resolveRepeat(rx, area.width, tile.width);
+			const vertical = resolveRepeat(ry, area.height, tile.height);
+			repeats.push(
+				horizontal === vertical ? horizontal : horizontal + ' ' + vertical,
+			);
+		}
+
+		if (imageElement && viewport !== rect) {
+			for (const key of ['width', 'height'] as const) {
+				root.setAttribute(key, String(viewport[key]));
+				root.style.setProperty(key, viewport[key] + 'px', 'important');
+			}
+
+			svgFilterMargins.set(imageElement, {
+				left: -viewport.left,
+				top: -viewport.top,
+				right: viewport.right - rect.width,
+				bottom: viewport.bottom - rect.height,
+			});
+			content.x -= viewport.x;
+			content.y -= viewport.y;
+		}
+
+		root.style.setProperty(
+			'background-repeat',
+			repeats.join(', '),
+			'important',
+		);
 		root.style.setProperty('background-size', sizes.join(', '), 'important');
 		root.style.setProperty(
 			'background-position',
@@ -670,11 +811,6 @@ const restoreSvgBox = (
 };
 
 export const svgBoxFallbacks = new WeakSet<HTMLImageElement>();
-
-export const svgFilterMargins = new WeakMap<
-	HTMLImageElement,
-	ReturnType<typeof parseFilterOutsets>
->();
 
 // The authored SVG keeps its computed size. The enclosing image must
 // include its border and padding even for content-box sizing.
@@ -1100,6 +1236,9 @@ export const turnSvgWithBackgroundIntoDrawable = (
 		? [
 				'background',
 				'background-blend-mode',
+				'image-rendering',
+				// Firefox can omit the shorthand for layered backgrounds.
+				...(rootStyle.background ? [] : ['background-size']),
 				'box-sizing',
 				'padding',
 				'border-width',
@@ -1805,7 +1944,12 @@ export const turnSvgWithBackgroundIntoDrawable = (
 					// Keep its content origin and let the canvas paint the border.
 					if (!borderInImage) svgBoxFallbacks.add(image);
 					if (box) {
-						restoreSvgBox(imageRoot, svgForSerialization, box);
+						restoreSvgBox(
+							imageRoot,
+							svgForSerialization,
+							box,
+							borderInImage ? null : image,
+						);
 					} else {
 						imageRoot.style.setProperty(
 							'background',
