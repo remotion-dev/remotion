@@ -1634,6 +1634,9 @@ test.for([
 	'html-sheet',
 	'html-font',
 	'html-font-rule',
+	'inline-variable',
+	'sheet-variable',
+	'inherited-variable',
 ] as const)(
 	'preserves SVG geometry when grouping gradient paint (%s)',
 	async (mode) => {
@@ -1704,6 +1707,18 @@ test.for([
 									</div>
 								</foreignObject>
 							) : null}
+							{mode === 'sheet-variable' ? (
+								<style>
+									{'.viewport-rect{--size:' + length + '; width:var(--size)}'}
+								</style>
+							) : null}
+							{mode === 'inherited-variable' ? (
+								<style>
+									{'.outlined-svg{--base:' +
+										length +
+										'; --size:var(--base)} .viewport-rect{width:var(--size)}'}
+								</style>
+							) : null}
 							{mode === 'rule' ? (
 								<style>{'.viewport-rect {width:' + length + '}'}</style>
 							) : null}
@@ -1714,6 +1729,9 @@ test.for([
 								fill="black"
 								style={{
 									width: mode === 'inline' ? length : undefined,
+									...(mode === 'inline-variable'
+										? {'--size': length, width: 'var(--size)'}
+										: {}),
 									transform:
 										mode === 'transform'
 											? 'translateX(' + length + ')'

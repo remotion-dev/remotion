@@ -357,7 +357,7 @@ const selectorFor = (element: Element, root: Document | ShadowRoot) => {
 
 // CSSOM returns decoded names from computed styles. Parse escaped
 // identifiers with the browser so probes and snapshots use the same key.
-const visibilityInputs = (expression: string) => {
+const variableInputs = (expression: string) => {
 	const names: string[] = [];
 	for (const match of expression.matchAll(
 		/var\(\s*(--(?:[\w-]|\P{ASCII}|\\(?:[0-9a-fA-F]{1,6}[\t\n\f\r ]?|[^0-9a-fA-F\n\r\f]))+)\s*[,)]/gu,
@@ -670,7 +670,8 @@ const readViewportGeometry = (
 		for (const rule of rules) {
 			if (rule instanceof CSSStyleRule) {
 				for (const property of geometry) {
-					if (!viewportUnit.test(rule.style.getPropertyValue(property)))
+					const expression = rule.style.getPropertyValue(property);
+					if (!viewportUnit.test(expression) && !expression.includes('var('))
 						continue;
 					const group = fromSheet.get(property) ?? [];
 					group.push(rule);
@@ -699,13 +700,26 @@ const readViewportGeometry = (
 			!(element instanceof SVGElement || element instanceof HTMLElement)
 		)
 			return;
+		// Computed custom properties already include inherited values and
+		// substitutions through other variables. Leave percentage-only aliases
+		// live so that each instance still resolves its own reference box.
+		const dependsOnViewport = (expression: string) =>
+			viewportUnit.test(expression) ||
+			(expression.includes('var(') &&
+				variableInputs(expression).some((name) =>
+					viewportUnit.test(getComputedStyle(element).getPropertyValue(name)),
+				));
 		for (const property of geometry) {
 			if (
 				!fromSheet
 					.get(property)
-					?.some((rule) => matchesRule(element, rule, isReferenced, true)) &&
-				!viewportUnit.test(element.getAttribute(property) ?? '') &&
-				!viewportUnit.test(element.style.getPropertyValue(property))
+					?.some(
+						(rule) =>
+							matchesRule(element, rule, isReferenced, true) &&
+							dependsOnViewport(rule.style.getPropertyValue(property)),
+					) &&
+				!dependsOnViewport(element.getAttribute(property) ?? '') &&
+				!dependsOnViewport(element.style.getPropertyValue(property))
 			)
 				continue;
 			const value = getComputedStyle(element).getPropertyValue(property);
@@ -1565,13 +1579,13 @@ export const turnSvgWithBackgroundIntoDrawable = (
 				template && matchesVisibility(external, element, false, isReferenced);
 			if (template && !externalMatch) {
 				if (element instanceof SVGElement || element instanceof HTMLElement) {
-					for (const name of visibilityInputs(element.style.visibility))
+					for (const name of variableInputs(element.style.visibility))
 						visibilityVariables.add(name);
 				}
 
 				for (const rule of carriedVariables) {
 					if (matchesVisibility([rule], element, false, isReferenced)) {
-						for (const name of visibilityInputs(rule.style.visibility))
+						for (const name of variableInputs(rule.style.visibility))
 							visibilityVariables.add(name);
 					}
 				}
@@ -1595,7 +1609,7 @@ export const turnSvgWithBackgroundIntoDrawable = (
 						continue;
 					const expression = rule.style.visibility;
 					const variable = expression.startsWith('var(')
-						? visibilityInputs(expression)[0]
+						? variableInputs(expression)[0]
 						: null;
 					if (
 						variable &&
@@ -1622,7 +1636,7 @@ export const turnSvgWithBackgroundIntoDrawable = (
 						) {
 							// A template-local alias can still depend on the instance.
 							const alias = rule.style.getPropertyValue(variable).trim();
-							const [dependency] = visibilityInputs(alias);
+							const [dependency] = variableInputs(alias);
 							if (
 								dependency &&
 								tracksVisibility({
@@ -1633,7 +1647,7 @@ export const turnSvgWithBackgroundIntoDrawable = (
 									expression: null,
 								})
 							) {
-								for (const name of visibilityInputs(alias))
+								for (const name of variableInputs(alias))
 									visibilityVariables.add(name);
 								templateAliases.set(i, {name: variable, value: alias});
 								visibilityOverrides.set(i, expression);
@@ -1644,7 +1658,7 @@ export const turnSvgWithBackgroundIntoDrawable = (
 							return;
 						}
 
-						for (const name of visibilityInputs(expression))
+						for (const name of variableInputs(expression))
 							visibilityVariables.add(name);
 						visibilityOverrides.set(i, expression);
 						return;
@@ -1817,7 +1831,7 @@ export const turnSvgWithBackgroundIntoDrawable = (
 					for (const rule of aliases) {
 						const alias = rule.style.getPropertyValue(name).trim();
 						if (!alias) continue;
-						const inputs = visibilityInputs(alias);
+						const inputs = variableInputs(alias);
 						if (
 							!inputs.length ||
 							!matchesRule(source, rule, isReferenced, false)
