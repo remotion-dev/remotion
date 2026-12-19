@@ -271,8 +271,10 @@ export const drawText = ({
 				}
 
 				// Chromium snaps the CSS baseline even for large glyphs.
-				// Canvas can preserve the fractional origin for the same glyphs.
+				// A translated layer already snapped localY before applying the
+				// CSS translation. Snapping again would discard fractional motion.
 				if (
+					layerTop === null &&
 					isChromium &&
 					scale === 1 &&
 					ctm.a === 1 &&

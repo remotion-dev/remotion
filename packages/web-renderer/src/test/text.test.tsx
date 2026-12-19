@@ -208,51 +208,60 @@ test('uses browser casing for captions with inherited languages', async (t) => {
 	);
 });
 
-test('snaps the baseline of large centered text to the Chromium raster grid', async (t) => {
-	if (t.task.file.projectName !== 'chromium') {
-		t.skip();
-		return;
-	}
+test.for([0, 0.25])(
+	'snaps large text before a %spx translation in Chromium',
+	async (offset, t) => {
+		if (t.task.file.projectName !== 'chromium') {
+			t.skip();
+			return;
+		}
 
-	const largeCaption = {
-		id: 'largeCaption',
-		width: 400,
-		height: 600,
-		fps: 30,
-		durationInFrames: 1,
-		component: () => (
-			<div
-				style={{
-					position: 'absolute',
-					inset: 0,
-					display: 'flex',
-					flexDirection: 'column',
-					alignItems: 'center',
-					justifyContent: 'center',
-					backgroundColor: 'rgb(10, 17, 27)',
-					color: 'blue',
-					fontSize: 700,
-					fontFamily: 'Arial',
-				}}
-			>
-				<div>0</div>
-			</div>
-		),
-	} as const;
-	await page.viewport(largeCaption.width, largeCaption.height);
-	const reference = await captureNativeReference(largeCaption, 0, {
-		omitBackground: false,
-	});
-	const actual = await (
-		await renderStillOnWeb({
-			composition: largeCaption,
-			frame: 0,
-			licenseKey: 'free-license',
-			inputProps: {},
-			allowHtmlInCanvas: false,
-		})
-	).blob({format: 'png'});
-	expect((await compareNativePixels(reference, actual)).mismatchedPixels).toBe(
-		0,
-	);
-});
+		const largeCaption = {
+			id: 'largeCaption',
+			width: 400,
+			height: 600,
+			fps: 30,
+			durationInFrames: 1,
+			component: () => (
+				<div
+					style={{
+						position: 'absolute',
+						inset: 0,
+						display: 'flex',
+						flexDirection: 'column',
+						alignItems: 'center',
+						justifyContent: 'center',
+						backgroundColor: 'rgb(10, 17, 27)',
+						color: 'blue',
+						fontSize: 700,
+						fontFamily: 'Arial',
+					}}
+				>
+					<div
+						style={{
+							transform: offset ? 'translateY(' + offset + 'px)' : 'none',
+						}}
+					>
+						0
+					</div>
+				</div>
+			),
+		} as const;
+		await page.viewport(largeCaption.width, largeCaption.height);
+		const reference = await captureNativeReference(largeCaption, 0, {
+			omitBackground: false,
+		});
+		const actual = await (
+			await renderStillOnWeb({
+				composition: largeCaption,
+				frame: 0,
+				licenseKey: 'free-license',
+				inputProps: {},
+				allowHtmlInCanvas: false,
+			})
+		).blob({format: 'png'});
+		expect(
+			(await compareNativePixels(reference, actual)).mismatchedPixels,
+		).toBe(0);
+	},
+);
