@@ -5,7 +5,7 @@ import {
 import {getWiderRectAndExpand} from './drawing/clamp-rect-to-parent-bounds';
 import {
 	getBoxShadowBlurMargin,
-	parseBoxShadow,
+	getLayoutShadows,
 } from './drawing/draw-box-shadow';
 import {parseOutlineOffset, parseOutlineWidth} from './drawing/draw-outline';
 import {parseFilterOutsets} from './drawing/filter-outsets';
@@ -361,10 +361,7 @@ export const getBiggestBoundingClientRect = (
 			? textShadows
 			: includePaintOutsets
 				? [
-						...parseBoxShadow(
-							computedStyle.boxShadow,
-							currentElement.currentCSSZoom ?? 1,
-						),
+						...getLayoutShadows(currentElement, computedStyle.boxShadow),
 						...textShadows,
 					]
 				: [];

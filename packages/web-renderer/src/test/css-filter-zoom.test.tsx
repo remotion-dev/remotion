@@ -282,3 +282,48 @@ test('keeps a rotated shadow inside a zoomed blur layer', async () => {
 			.mismatchedPixels,
 	).toBe(0);
 });
+
+test('keeps the left bearing of text in a zoomed blur group', async () => {
+	// Keep the same offscreen text rasterization on both sides. Padding
+	// reserves space for the overhang without moving the glyph.
+	const render = async (padding: number) => {
+		const result = await renderStillOnWeb({
+			composition: {
+				id: 'text-ink',
+				width: 200,
+				height: 200,
+				durationInFrames: 1,
+				fps: 30,
+				component: () => (
+					<div style={{width: 200, height: 200, backgroundColor: 'white'}}>
+						<div
+							style={{position: 'absolute', left: 72 - padding * 2, top: 20}}
+						>
+							<div
+								style={{
+									zoom: 2,
+									font: 'italic 64px/1.2 serif',
+									color: 'black',
+									filter: 'blur(0px)',
+									paddingLeft: padding,
+								}}
+							>
+								j
+							</div>
+						</div>
+					</div>
+				),
+			},
+			frame: 0,
+			licenseKey: 'free-license',
+			inputProps: {},
+			allowHtmlInCanvas: false,
+		});
+		return result.blob({format: 'png'});
+	};
+
+	expect(
+		(await compareNativePixels(await render(32), await render(0)))
+			.mismatchedPixels,
+	).toBe(0);
+});

@@ -16,10 +16,7 @@ interface BoxShadow extends ShadowBase {
 export const getBoxShadowBlurMargin = (blurRadius: number) =>
 	Math.ceil(blurRadius * 2);
 
-export const parseBoxShadow = (
-	boxShadowValue: string,
-	zoom: number,
-): BoxShadow[] => {
+export const parseBoxShadow = (boxShadowValue: string): BoxShadow[] => {
 	if (!boxShadowValue || boxShadowValue === 'none') {
 		return [];
 	}
@@ -34,30 +31,43 @@ export const parseBoxShadow = (
 
 	return baseShadows.map((base, i) => ({
 		...base,
-		offsetX: base.offsetX * zoom,
-		offsetY: base.offsetY * zoom,
-		blurRadius: base.blurRadius * zoom,
-		spreadRadius: base.spreadRadius * zoom,
 		inset: /\binset\b/i.test(shadowStrings[i] || ''),
 	}));
 };
 
+// Layout rectangles already include inherited CSS zoom. Use the same
+// offsets for clipping and painting, while SVG wrappers retain CSS units.
+export const getLayoutShadows = (element: Element, value: string) => {
+	const shadows = parseBoxShadow(value);
+	if (!shadows.length) return shadows;
+	const zoom = element.currentCSSZoom ?? 1;
+	if (zoom !== 1)
+		for (const shadow of shadows) {
+			shadow.offsetX *= zoom;
+			shadow.offsetY *= zoom;
+			shadow.spreadRadius *= zoom;
+			shadow.blurRadius *= zoom;
+		}
+
+	return shadows;
+};
+
 export const drawBorderRadius = ({
+	element,
 	ctx,
 	rect,
 	borderRadius,
 	computedStyle,
 	inset,
-	zoom,
 }: {
+	element: Element;
 	ctx: OffscreenCanvasRenderingContext2D;
 	rect: DOMRect;
 	borderRadius: BorderRadiusCorners;
 	computedStyle: CSSStyleDeclaration;
 	inset: boolean;
-	zoom: number;
 }) => {
-	const shadows = parseBoxShadow(computedStyle.boxShadow, zoom);
+	const shadows = getLayoutShadows(element, computedStyle.boxShadow);
 
 	if (shadows.length === 0) {
 		return;
@@ -78,7 +88,11 @@ export const drawBorderRadius = ({
 			(!ctx.filter || ctx.filter === 'none' || ctx.filter === 'opacity(1)');
 		const spread = shadow.spreadRadius;
 		if (shadow.inset) {
-			const paddingRect = getPaddingBox(rect, computedStyle, 1);
+			const paddingRect = getPaddingBox(
+				rect,
+				computedStyle,
+				element.currentCSSZoom ?? 1,
+			);
 			if (paddingRect.width <= 0 || paddingRect.height <= 0) continue;
 			const innerWidth = paddingRect.width - 2 * spread;
 			const innerHeight = paddingRect.height - 2 * spread;
@@ -346,7 +360,7 @@ export const getShadowOutsets = (
 	let y = 0;
 	let right = 0;
 	let bottom = 0;
-	for (const shadow of parseBoxShadow(boxShadow, 1)) {
+	for (const shadow of parseBoxShadow(boxShadow)) {
 		if (shadow.inset) continue;
 		// A backdrop clip exposes tangent pixels only within CSS ink overflow.
 		// Chromium expands the blur by three standard deviations (sigma = blur / 2).
