@@ -1757,7 +1757,7 @@ test.for(['outer', 'fallback'])(
 	},
 );
 
-test.for(['nested-target', 'shorthand', 'name', 'inline'])(
+test.for(['namespaced-rule', 'nested-target', 'shorthand', 'name', 'inline'])(
 	'preserves painted instance inputs for %s',
 	async (mode, t) => {
 		if (t.task.file.projectName !== 'webkit') return t.skip();
@@ -1790,6 +1790,13 @@ test.for(['nested-target', 'shorthand', 'name', 'inline'])(
 							}}
 						>
 							<svg width={32} height={32}>
+								{mode === 'namespaced-rule' ? (
+									<style>
+										{
+											'@namespace s url(http://www.w3.org/2000/svg); s|rect#probe-show {visibility:visible}'
+										}
+									</style>
+								) : null}
 								{mode !== 'nested-target' ? (
 									<style>
 										{'@keyframes show {from,to{visibility:visible}} @keyframes hide {from,to{visibility:hidden}} #probe-' +
@@ -1863,6 +1870,9 @@ test.for(['nested-target', 'shorthand', 'name', 'inline'])(
 
 test.for([
 	'namespace',
+	'animation-delay',
+	'animation-none',
+	'animation-selected',
 	'ancestor-namespace',
 	'document-animation',
 	'external-namespace',
@@ -1873,25 +1883,36 @@ test.for([
 	'html-owner',
 	'selector-reset',
 ])('preserves nested SVG use visibility through %s', async (mode, t) => {
+	const dynamicBase =
+		mode === 'animation-none' || mode === 'animation-selected';
 	const inner = (
 		<use
 			className="alias-inner"
 			href="#alias-box"
 			style={
-				mode === 'external-namespace' ||
-				mode === 'important-motion' ||
-				mode === 'html-owner' ||
-				mode === 'namespace' ||
-				mode === 'dynamic-motion'
-					? undefined
-					: ({
-							'--show':
-								mode === 'ancestor-namespace'
-									? 'var(--missing,visible)'
-									: mode === 'document-animation' || mode === 'hidden-animation'
-										? 'hidden'
-										: 'var(--outer,hidden)',
-						} as React.CSSProperties)
+				dynamicBase
+					? {
+							animation:
+								mode === 'animation-none'
+									? 'var(--choose,none) 1s paused'
+									: 'var(--choose,hide-alias) 1s paused',
+						}
+					: mode === 'animation-delay' ||
+						  mode === 'external-namespace' ||
+						  mode === 'important-motion' ||
+						  mode === 'html-owner' ||
+						  mode === 'namespace' ||
+						  mode === 'dynamic-motion'
+						? undefined
+						: ({
+								'--show':
+									mode === 'ancestor-namespace'
+										? 'var(--missing,visible)'
+										: mode === 'document-animation' ||
+											  mode === 'hidden-animation'
+											? 'hidden'
+											: 'var(--outer,hidden)',
+							} as React.CSSProperties)
 			}
 		/>
 	);
@@ -1921,7 +1942,18 @@ test.for([
 						{'.alias-inner {animation:var(--animation,show-alias) 1s paused}'}
 					</style>
 				) : null}
+				{dynamicBase ? <style>{'.alias-inner {--show:visible}'}</style> : null}
 				<svg width={48} height={24} className="alias-icon">
+					{mode === 'animation-delay' ? (
+						<style>
+							{
+								'@keyframes reveal {from,to {--show:visible}} .alias-inner {animation:reveal 1s linear paused;animation-delay:var(--delay,1s)!important;--show:hidden}'
+							}
+						</style>
+					) : null}
+					{dynamicBase ? (
+						<style>{'@keyframes hide-alias {from,to {--show:hidden}}'}</style>
+					) : null}
 					{mode === 'document-animation' ? (
 						<style>{'@keyframes show-alias {from,to {--show:visible}}'}</style>
 					) : null}
@@ -1995,13 +2027,22 @@ test.for([
 								: ({
 										'--outer': 'visible',
 										'--motion': 'show',
+										...(mode === 'animation-delay' ? {'--delay': '-0.5s'} : {}),
+										...(mode === 'animation-selected'
+											? {'--choose': 'none'}
+											: {}),
 									} as React.CSSProperties)
 						}
 					/>
 					<use
 						href="#alias-owner"
 						x={24}
-						style={{'--outer': 'hidden'} as React.CSSProperties}
+						style={
+							{
+								'--outer': 'hidden',
+								...(dynamicBase ? {'--choose': 'hide-alias'} : {}),
+							} as React.CSSProperties
+						}
 					/>
 				</svg>
 			</div>
