@@ -328,6 +328,17 @@ export const getSvgClipForPrecompositing = (
 	// The isolated mask only carries one clip resource. Keep dependent clips
 	// in the source SVG, where their sibling definitions remain available.
 	if (filteredSvg && !(element instanceof HTMLElement)) {
+		// A local use inherits clip-rule from the instance unless the template
+		// supplies its own rule. Keep both in the original stylesheet cascade.
+		if (
+			element.contains(resource) &&
+			children.some(
+				(child) =>
+					child instanceof SVGUseElement &&
+					element.contains(getClipTemplate(child)),
+			)
+		)
+			return null;
 		const hasClip = (node: Element) =>
 			getComputedStyle(node).clipPath !== 'none';
 		if (
