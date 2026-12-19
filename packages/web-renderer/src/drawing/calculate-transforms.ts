@@ -1,9 +1,11 @@
+import {selectorFor} from '../get-element-selector';
 import {
 	resolveLengthPercentage,
 	splitAtTopLevel,
 } from './background-image-rect';
 import {getSvgClipForPrecompositing} from './clip-path';
 import {hasGeneratedBoxes} from './generated-boxes';
+import {chromiumPadding} from './get-padding-box';
 import {MAX_SCALE_FACTOR} from './get-pretransform-rect';
 import {
 	canApplyCssTransforms,
@@ -104,15 +106,31 @@ export const getBlendMode = (
 	}
 };
 
-const contentInsets = (style: CSSStyleDeclaration) => {
+const contentInsets = (style: CSSStyleDeclaration, element: Element) => {
 	if (style.transformBox !== 'content-box' && style.transformBox !== 'fill-box')
 		return null;
+	// Percentage translations use the same layout grid as the painted content box.
+	const zoom = element.currentCSSZoom ?? 1;
+	const chromium = /Chrome\/|Chromium\//.test(
+		element.ownerDocument.defaultView?.navigator.userAgent ?? '',
+	);
+	const padding = (value: string, property: string) =>
+		chromium
+			? chromiumPadding(element, parseFloat(value), zoom, property) / zoom
+			: parseFloat(value);
 	return {
-		left: parseFloat(style.paddingLeft) + parseFloat(style.borderLeftWidth),
-		top: parseFloat(style.paddingTop) + parseFloat(style.borderTopWidth),
-		right: parseFloat(style.paddingRight) + parseFloat(style.borderRightWidth),
+		left:
+			padding(style.paddingLeft, 'padding-left') +
+			parseFloat(style.borderLeftWidth),
+		top:
+			padding(style.paddingTop, 'padding-top') +
+			parseFloat(style.borderTopWidth),
+		right:
+			padding(style.paddingRight, 'padding-right') +
+			parseFloat(style.borderRightWidth),
 		bottom:
-			parseFloat(style.paddingBottom) + parseFloat(style.borderBottomWidth),
+			padding(style.paddingBottom, 'padding-bottom') +
+			parseFloat(style.borderBottomWidth),
 	};
 };
 
@@ -194,19 +212,61 @@ const getTypedTransformMatrix = (
 	}
 };
 
+// If an important rule wins over an animation, we need an inline override.
+// Flush just the transitions that override starts, including on restoration.
+const trackProbeTransitions = (
+	element: Element,
+	properties: {has: (name: string) => boolean},
+) => {
+	const before = new Set(element.getAnimations());
+	return () => {
+		for (const animation of element.getAnimations()) {
+			if (
+				animation instanceof CSSTransition &&
+				!before.has(animation) &&
+				properties.has(animation.transitionProperty)
+			)
+				animation.cancel();
+		}
+	};
+};
+
+const pathTransition = (element: Element) => {
+	for (const animation of element.getAnimations()) {
+		const {effect} = animation;
+		if (
+			animation instanceof CSSTransition &&
+			animation.transitionProperty === 'offset-path' &&
+			effect instanceof KeyframeEffect &&
+			effect.target === element &&
+			!effect.pseudoElement
+		)
+			return effect;
+	}
+
+	return null;
+};
+
+const setPathSample = (effect: KeyframeEffect, offsetPath: string) =>
+	effect.setKeyframes([{offsetPath}, {offsetPath}]);
+
 type MotionPathMeasurement = {
 	element: HTMLElement | SVGElement;
 	path: string;
 	matrix: DOMMatrix;
 	pathOverride: KeyframeEffect | null;
+	sampledPath: KeyframeEffect | null;
+	useAnimation: boolean;
 };
 
 const enableMotionPath = ({
 	element,
 	path,
+	sampledPath,
 	pathOverride,
 }: MotionPathMeasurement) => {
-	if (pathOverride) pathOverride.target = null;
+	if (sampledPath) setPathSample(sampledPath, path);
+	else if (pathOverride) pathOverride.target = null;
 	else element.style.setProperty('offset-path', path, 'important');
 };
 
@@ -218,8 +278,17 @@ const measureMotionPath = (measurement: MotionPathMeasurement) => {
 	const {element, matrix, pathOverride} = measurement;
 	const {style} = element;
 	const transform = style.getPropertyValue('transform');
+	const priority = style.getPropertyPriority('transform');
+	const cancelProbeTransitions = measurement.useAnimation
+		? trackProbeTransitions(element, new Set(['transform']))
+		: null;
+	const setProbe = (value: string) => {
+		style.setProperty('transform', value, 'important');
+		cancelProbeTransitions?.();
+	};
+
 	try {
-		style.setProperty('transform', 'scale(0)', 'important');
+		setProbe('scale(0)');
 		const origin = element.getBoundingClientRect();
 		enableMotionPath(measurement);
 		const pivot = element.getBoundingClientRect();
@@ -232,12 +301,14 @@ const measureMotionPath = (measurement: MotionPathMeasurement) => {
 
 		// CSSOM leaves auto and reverse unresolved. A long local X axis
 		// keeps float rounding of the two DOMRects small relative to its length.
-		style.setProperty('transform', 'translateX(4096px) scale(0)', 'important');
+		setProbe('translateX(4096px) scale(0)');
 		const end = element.getBoundingClientRect();
 		matrix.rotateFromVectorSelf(end.left - pivot.left, end.top - pivot.top);
 	} finally {
-		style.setProperty('transform', transform, 'important');
-		if (pathOverride) pathOverride.target = element;
+		style.setProperty('transform', transform, priority);
+		cancelProbeTransitions?.();
+		if (measurement.sampledPath) setPathSample(measurement.sampledPath, 'none');
+		else if (pathOverride) pathOverride.target = element;
 		else style.setProperty('offset-path', 'none', 'important');
 	}
 };
@@ -253,7 +324,7 @@ const snapshotTransformStyle = (
 		display: computedStyle.display,
 		filter: computedStyle.filter,
 		offsetPath: computedStyle.offsetPath,
-		insets: contentInsets(computedStyle),
+		insets: contentInsets(computedStyle, element),
 		rotate: computedStyle.rotate,
 		scale: computedStyle.scale,
 		transform: computedStyle.transform,
@@ -268,17 +339,76 @@ const snapshotTransformStyle = (
 	};
 };
 
+const getTranslation = (matrices: DOMMatrix[]) => {
+	const combined = matrices.length === 1 ? matrices[0] : new DOMMatrix();
+	if (matrices.length > 1) {
+		for (const matrix of matrices) combined.multiplySelf(matrix);
+	}
+
+	// Inverse rotations can leave one rounding step on the diagonal.
+	return combined.is2D &&
+		Math.abs(combined.a - 1) <= Number.EPSILON &&
+		Math.abs(combined.d - 1) <= Number.EPSILON &&
+		Math.abs(combined.b) <= Number.EPSILON &&
+		Math.abs(combined.c) <= Number.EPSILON
+		? combined
+		: null;
+};
+
+export const getIndividualTranslateZ = (translate: string) => {
+	if (!translate || translate === 'none') return 0;
+	const parts = splitAtTopLevel(translate.trim(), ' ');
+	return parts.length === 3 ? parseFloat(parts[2]) || 0 : 0;
+};
+
+// Remove only the sampled values. Changing timing or cancelling
+// the transition would dispatch events during an async capture.
+const suspendSamples = (element: Element, properties: string[]) => {
+	const suspended: (() => void)[] = [];
+	for (const animation of element.getAnimations()) {
+		if (
+			animation instanceof CSSTransition &&
+			animation.effect instanceof KeyframeEffect &&
+			animation.effect.target === element &&
+			!animation.effect.pseudoElement &&
+			properties.includes(animation.transitionProperty)
+		) {
+			const {effect} = animation;
+			const frames = effect.getKeyframes();
+			suspended.push(() => effect.setKeyframes(frames));
+			effect.setKeyframes([]);
+		}
+	}
+
+	return () => {
+		for (const restore of suspended) restore();
+	};
+};
+
 const resetTransforms = (
 	element: HTMLElement | SVGElement,
-	{scale, rotate, translate}: TransformStyle,
+	{scale, rotate, translate, offsetPath}: TransformStyle,
 	motionPath: boolean,
-	resetTranslation: boolean,
+	{
+		resetTranslation,
+		hasTransitions,
+		useAnimation,
+	}: {
+		resetTranslation: boolean;
+		hasTransitions: boolean;
+		useAnimation: boolean;
+	},
 ) => {
 	const {style} = element;
 	const properties = ['transform'];
 	if (scale !== 'none') properties.push('scale');
 	if (rotate !== 'none') properties.push('rotate');
-	if (translate !== 'none') properties.push('translate');
+	// Layout already includes X/Y. Keep its inline priority intact unless
+	// this measurement must actually remove a translation.
+	const resetTranslate =
+		translate !== 'none' &&
+		(resetTranslation || getIndividualTranslateZ(translate) !== 0);
+	if (resetTranslate) properties.push('translate');
 	if (motionPath) {
 		// Pending var() substitutions in the offset shorthand have no serialized longhand.
 		properties.push(
@@ -288,37 +418,87 @@ const resetTransforms = (
 		);
 	}
 
+	const resumeEffects = hasTransitions
+		? suspendSamples(element, properties)
+		: null;
 	const originals = properties.map((property) => ({
 		property,
 		value: style.getPropertyValue(property),
 		priority: style.getPropertyPriority(property),
 	}));
 
-	style.setProperty(
-		'transform',
-		element instanceof HTMLElement ? 'translateX(0px)' : 'none',
-		'important',
-	);
-	if (scale !== 'none') style.setProperty('scale', 'none', 'important');
-	if (rotate !== 'none') style.setProperty('rotate', 'none', 'important');
-	if (motionPath) style.setProperty('offset-path', 'none', 'important');
-	if (translate !== 'none') {
-		style.setProperty(
-			'translate',
-			resetTranslation
+	const transform = element instanceof HTMLElement ? 'translateX(0px)' : 'none';
+	const translation =
+		translate === 'none'
+			? 'none'
+			: resetTranslation
 				? '0px'
 				: splitAtTopLevel(translate.trim(), ' ')
 						.filter(Boolean)
 						.slice(0, 2)
-						.join(' '),
-			'important',
-		);
+						.join(' ');
+	// A mixed !important shorthand may leave no writable timing or property
+	// longhand. A stationary animation doesn't start a CSS transition.
+	if (useAnimation) {
+		const frame: Keyframe = {transform};
+		if (scale !== 'none') frame.scale = 'none';
+		if (rotate !== 'none') frame.rotate = 'none';
+		if (motionPath) frame.offsetPath = 'none';
+		if (resetTranslate) frame.translate = translation;
+		const overrides = new Map<string, string>();
+		const cancelProbeTransitions = trackProbeTransitions(element, overrides);
+
+		const effect = new KeyframeEffect(element, [frame, frame], {
+			duration: 1,
+			fill: 'both',
+		});
+		const animation = new Animation(effect, element.ownerDocument.timeline);
+		animation.currentTime = 0;
+		// A stylesheet !important declaration can still win over the effect.
+		// Override only a transform that remains active after applying the frame.
+		const residual = makeDOMMatrix(getComputedStyle(element).transform);
+		// Both path measurements must win even against a stylesheet
+		// that pins the transform to identity.
+		const probePath = offsetPath && offsetPath !== 'none';
+		if (probePath || !residual.isIdentity)
+			overrides.set('transform', transform);
+
+		// Individual transform properties participate in the cascade independently.
+		const computed = getComputedStyle(element);
+		if (scale !== 'none' && computed.scale !== 'none')
+			overrides.set('scale', 'none');
+		if (motionPath) overrides.set('offset-path', 'none');
+		if (rotate !== 'none' && computed.rotate !== 'none')
+			overrides.set('rotate', 'none');
+		if (resetTranslate) overrides.set('translate', translation);
+		for (const [property, value] of overrides)
+			style.setProperty(property, value, 'important');
+		if (overrides.size) cancelProbeTransitions();
+
+		return () => {
+			// The motion path probe also writes inline transform and offset-path.
+			for (const {property, value, priority} of originals) {
+				if (overrides.has(property) || motionPath)
+					style.setProperty(property, value, priority);
+			}
+
+			if (overrides.size) cancelProbeTransitions();
+			animation.cancel();
+			resumeEffects?.();
+		};
 	}
 
+	style.setProperty('transform', transform, 'important');
+	if (scale !== 'none') style.setProperty('scale', 'none', 'important');
+	if (rotate !== 'none') style.setProperty('rotate', 'none', 'important');
+	if (motionPath) style.setProperty('offset-path', 'none', 'important');
+	if (resetTranslate) style.setProperty('translate', translation, 'important');
 	return () => {
 		for (const {property, value, priority} of originals) {
 			style.setProperty(property, value, priority);
 		}
+
+		resumeEffects?.();
 	};
 };
 
@@ -424,21 +604,6 @@ export type TextMeasurement = {
 
 // Individual scale and rotate properties can cancel the transform list.
 // Only the resulting linear part determines whether the layer snaps.
-const getTranslation = (matrices: DOMMatrix[]) => {
-	const combined = matrices.length === 1 ? matrices[0] : new DOMMatrix();
-	if (matrices.length > 1) {
-		for (const matrix of matrices) combined.multiplySelf(matrix);
-	}
-
-	// Inverse rotations can leave one rounding step on the diagonal.
-	return combined.is2D &&
-		Math.abs(combined.a - 1) <= Number.EPSILON &&
-		Math.abs(combined.d - 1) <= Number.EPSILON &&
-		Math.abs(combined.b) <= Number.EPSILON &&
-		Math.abs(combined.c) <= Number.EPSILON
-		? combined
-		: null;
-};
 
 // Client rects include the individual translate as a float. Recover
 // Blink's 1/64px layout units before snapping, or 0.9px - 0.4px can
@@ -578,12 +743,6 @@ const composeTransforms = (
 	return {matrix, dimensions};
 };
 
-export const getIndividualTranslateZ = (translate: string) => {
-	if (!translate || translate === 'none') return 0;
-	const parts = splitAtTopLevel(translate.trim(), ' ');
-	return parts.length === 3 ? parseFloat(parts[2]) || 0 : 0;
-};
-
 // A generated child may be the only source of depth. WebKit's native
 // capture flattens this case, so retain its existing host projection.
 const hasGeneratedDepth = (element: Element, style: CSSStyleDeclaration) =>
@@ -692,39 +851,80 @@ const hasFractionalScroll = (element: Element, root: Element) => {
 	return false;
 };
 
+const temporarilySet = (
+	parent: HTMLElement | SVGElement,
+	key: string,
+	replacement: string,
+) => {
+	const parentStyle = parent.style;
+	const value = parentStyle.getPropertyValue(key);
+	const priority = parentStyle.getPropertyPriority(key);
+	parentStyle.setProperty(key, replacement, 'important');
+	return () => {
+		// Flush restored transforms while transitions are still disabled.
+		getComputedStyle(parent).getPropertyValue('transform');
+		parentStyle.setProperty(key, value, priority);
+	};
+};
+
 const suspendTransitions = (parent: HTMLElement | SVGElement) => {
 	const parentStyle = parent.style;
-	const originalTransition = parentStyle.getPropertyValue('transition');
-	const originalTransitionPriority =
-		parentStyle.getPropertyPriority('transition');
-	// The shorthand can be empty for authored mixed-priority longhands.
-	const originalTransitions = [
-		'transition-property',
-		'transition-duration',
-		'transition-timing-function',
-		'transition-delay',
-		'transition-behavior',
-	].map((property) => ({
-		property,
-		value: parentStyle.getPropertyValue(property),
-		priority: parentStyle.getPropertyPriority(property),
-	}));
-	parentStyle.setProperty('transition', 'none', 'important');
-
-	return () => {
-		// Pending-substitution shorthands have empty CSSOM longhand values.
-		if (originalTransition) {
-			parentStyle.setProperty(
-				'transition',
-				originalTransition,
-				originalTransitionPriority,
-			);
-		} else {
-			for (const {property, value, priority} of originalTransitions) {
-				parentStyle.setProperty(property, value, priority);
+	// A partially overridden var() shorthand can return empty strings for both
+	// the shorthand and pending longhands. Never overwrite those declarations.
+	const property = parentStyle.getPropertyValue('transition-property');
+	const pendingProperty =
+		!property && Array.from(parentStyle).includes('transition-property');
+	if (pendingProperty && !parentStyle.getPropertyValue('transition')) {
+		if (
+			parentStyle.getPropertyPriority('transition-property') === 'important'
+		) {
+			const style = getComputedStyle(parent);
+			if (
+				parentStyle.transitionDuration &&
+				style.transitionDelay
+					.split(',')
+					.every((delay) => parseFloat(delay) <= 0)
+			) {
+				return temporarilySet(parent, 'transition-duration', '0s');
 			}
+
+			if (parentStyle.transitionDelay) {
+				const duration = Math.max(
+					...style.transitionDuration
+						.split(',')
+						.map((value) => parseFloat(value)),
+				);
+				return temporarilySet(parent, 'transition-delay', -duration + 's');
+			}
+
+			return null;
 		}
-	};
+
+		const root = parent.getRootNode();
+		if (root instanceof Document || root instanceof ShadowRoot) {
+			const sheet = new parent.ownerDocument.defaultView!.CSSStyleSheet();
+			sheet.replaceSync(
+				selectorFor(parent, root) + '{transition-property:none!important}',
+			);
+			root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
+			const removeSheet = () => {
+				getComputedStyle(parent).getPropertyValue('transform');
+				root.adoptedStyleSheets = root.adoptedStyleSheets.filter(
+					(entry) => entry !== sheet,
+				);
+			};
+
+			// A more specific important rule can beat our temporary stylesheet.
+			if (getComputedStyle(parent).transitionProperty === 'none')
+				return removeSheet;
+			removeSheet();
+		}
+
+		return null;
+	}
+
+	const key = pendingProperty ? 'transition' : 'transition-property';
+	return temporarilySet(parent, key, 'none');
 };
 
 export const calculateTransforms = ({
@@ -925,6 +1125,42 @@ export const calculateTransforms = ({
 						)
 					: [];
 			const {style} = parent;
+			// A zero duration or negative delay prevents new transitions, but
+			// doesn't displace a running transition with the same destination.
+			const resumeEffects =
+				overrides.length && hasTransitions
+					? suspendSamples(
+							parent,
+							overrides.map(([property]) => property),
+						)
+					: null;
+
+			const cancelTransitions =
+				overrides.length && hasTransitions && !restoreTransition
+					? trackProbeTransitions(parent, new Map(overrides))
+					: null;
+			// Mark every override as animated before writing the important values.
+			// Cancelling a transition alone still dispatches transitionrun in Chrome.
+			let maskingAnimation: Animation | null = null;
+			if (cancelTransitions) {
+				const frame: Keyframe = {};
+				for (const [name, value] of overrides) {
+					const key = name.replace(/-([a-z])/g, (_, letter: string) =>
+						letter.toUpperCase(),
+					);
+					frame[key] = value;
+				}
+
+				maskingAnimation = new Animation(
+					new KeyframeEffect(parent, [frame, frame], {
+						duration: 1,
+						fill: 'both',
+					}),
+					parent.ownerDocument.timeline,
+				);
+				maskingAnimation.currentTime = 0;
+			}
+
 			const originals = overrides.map(([property]) => ({
 				property,
 				value: style.getPropertyValue(property),
@@ -951,11 +1187,16 @@ export const calculateTransforms = ({
 					});
 				}
 			}
+			cancelTransitions?.();
 
 			toReset.push(() => {
 				for (const {property, value, priority} of originals) {
 					style.setProperty(property, value, priority);
 				}
+
+				cancelTransitions?.();
+				maskingAnimation?.cancel();
+				resumeEffects?.();
 			});
 		}
 
@@ -1030,12 +1271,23 @@ export const calculateTransforms = ({
 			// Mixed priorities can leave both the pending offset shorthand and
 			// its path unserializable. Mask the path without editing that declaration.
 			let pathOverride: KeyframeEffect | null = null;
-			if (
+			// A transition is attached to the longhand even for offset:var(...).
+			// Changing its destination would cancel it. Override only the samples.
+			const sampledPath =
+				motionPath && hasTransitions ? pathTransition(parent) : null;
+			if (sampledPath) {
+				const frames = sampledPath.getKeyframes();
+				toReset.push(() => sampledPath.setKeyframes(frames));
+				setPathSample(sampledPath, 'none');
+			}
+
+			const pendingPath =
+				!sampledPath &&
 				motionPath &&
 				!parent.style.getPropertyValue('offset-path') &&
 				!parent.style.getPropertyValue('offset') &&
-				Array.from(parent.style).includes('offset-path')
-			) {
+				Array.from(parent.style).includes('offset-path');
+			if (pendingPath) {
 				pathOverride = new KeyframeEffect(
 					parent,
 					[{offsetPath: 'none'}, {offsetPath: 'none'}],
@@ -1084,9 +1336,11 @@ export const calculateTransforms = ({
 				const motion = new DOMMatrix();
 				pathMeasurements ??= [];
 				pathMeasurements.push({
+					useAnimation: hasTransitions && !restoreTransition,
 					element: parent,
 					path: transformStyle.offsetPath,
 					matrix: motion,
+					sampledPath,
 					pathOverride,
 				});
 				additionalMatrices.push(motion);
@@ -1125,8 +1379,12 @@ export const calculateTransforms = ({
 					resetTransforms(
 						parent,
 						transformStyle,
-						motionPath && !pathOverride,
-						resetTranslation,
+						motionPath && !pathOverride && !sampledPath,
+						{
+							resetTranslation,
+							hasTransitions,
+							useAnimation: hasTransitions && !restoreTransition,
+						},
 					),
 				);
 			}
@@ -1279,6 +1537,48 @@ export const calculateTransforms = ({
 		Number.isFinite(totalMatrix.inverse().m11);
 	const needs3DTransformViaWebGL = !totalMatrix.is2D && !drawCompressedPlane;
 
+	const layoutTranslation = (ancestorsOnly: boolean) => {
+		let x = 0;
+		let y = 0;
+		for (const {
+			translate,
+			boundingClientRect,
+			insets,
+			element: node,
+		} of transforms) {
+			if (
+				(ancestorsOnly && node === element) ||
+				!translate ||
+				!boundingClientRect
+			)
+				continue;
+
+			const zoom = node.currentCSSZoom ?? 1;
+			const [tx, ty] = splitAtTopLevel(translate, ' ');
+			const width =
+				boundingClientRect.width / zoom -
+				(insets ? insets.left + insets.right : 0);
+			const height =
+				boundingClientRect.height / zoom -
+				(insets ? insets.top + insets.bottom : 0);
+			x +=
+				zoom *
+				resolveLengthPercentage({
+					value: tx,
+					percentageBasis: Math.max(0, width),
+				});
+			if (ty)
+				y +=
+					zoom *
+					resolveLengthPercentage({
+						value: ty,
+						percentageBasis: Math.max(0, height),
+					});
+		}
+
+		return {x, y};
+	};
+
 	return {
 		dimensions,
 		canSnapText,
@@ -1348,42 +1648,20 @@ export const calculateTransforms = ({
 		hasCssTransform,
 		// Individual translations are still present in the measured bounds.
 		// Snap only the layout edges and preserve the fractional paint offset.
-		snapGradientBox: (box: DOMRect, capture: DOMRect) => {
+		// The layer root will measure its own translation again.
+		getOuterTranslation: () => layoutTranslation(true),
+		snapGradientBox: (
+			box: DOMRect,
+			capture: DOMRect,
+			inherited: {x: number; y: number; scrollRoot: Element | null},
+		) => {
 			// Snap in layout space even when the layer starts between CSS pixels.
-			let x = -capture.left;
-			let y = -capture.top;
-			for (const {
-				translate,
-				boundingClientRect,
-				insets,
-				element: node,
-			} of transforms) {
-				if (!translate || !boundingClientRect) continue;
+			const local = layoutTranslation(false);
+			let x = local.x + inherited.x - capture.left;
+			let y = local.y + inherited.y - capture.top;
 
-				const zoom = node.currentCSSZoom ?? 1;
-				const [tx, ty] = splitAtTopLevel(translate, ' ');
-				const width =
-					boundingClientRect.width / zoom -
-					(insets ? insets.left + insets.right : 0);
-				const height =
-					boundingClientRect.height / zoom -
-					(insets ? insets.top + insets.bottom : 0);
-				x +=
-					zoom *
-					resolveLengthPercentage({
-						value: tx,
-						percentageBasis: Math.max(0, width),
-					});
-				if (ty)
-					y +=
-						zoom *
-						resolveLengthPercentage({
-							value: ty,
-							percentageBasis: Math.max(0, height),
-						});
-			}
-
-			// The measured box includes scroll offsets up to the layer root.
+			// Measured bounds include scroll offsets outside precomposed layers.
+			const scrollRoot = inherited.scrollRoot ?? rootElement;
 			// Restore the layout origin before rounding either edge.
 			// Positioned descendants skip scroll containers between them and
 			// their containing block. A viewport-fixed element has no offsetParent.
@@ -1392,8 +1670,10 @@ export const calculateTransforms = ({
 			let keepX = false;
 			let keepY = false;
 			let child: Element = element;
-			while (child !== rootElement) {
-				const position = transformStyleCache.get(child)?.position;
+			while (child !== scrollRoot) {
+				const position =
+					transformStyleCache.get(child)?.position ??
+					getComputedStyle(child).position;
 				if (position === 'sticky') {
 					const style = getComputedStyle(child);
 					stickyX ||= style.left !== 'auto' || style.right !== 'auto';
@@ -1407,7 +1687,7 @@ export const calculateTransforms = ({
 						: child.parentElement;
 				if (
 					!node ||
-					(node !== child.parentElement && !rootElement.contains(node))
+					(node !== child.parentElement && !scrollRoot.contains(node))
 				)
 					break;
 				child = node;

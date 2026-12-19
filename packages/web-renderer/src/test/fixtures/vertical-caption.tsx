@@ -576,6 +576,8 @@ const Caption = ({frame}: {readonly frame: number}) => {
 	);
 };
 
+const panelWidth = 212;
+const panelHeight = 228;
 const CaptionGrid = () => {
 	const frame = useCurrentFrame();
 	return (
@@ -585,10 +587,10 @@ const CaptionGrid = () => {
 					key={index}
 					style={{
 						position: 'absolute',
-						left: 220 * (index % 4),
-						top: 240 * Math.floor(index / 4),
-						width: 220,
-						height: 240,
+						left: panelWidth * (index % 4),
+						top: panelHeight * Math.floor(index / 4),
+						width: panelWidth,
+						height: panelHeight,
 					}}
 				>
 					<Caption frame={frame * 8 + index} />
@@ -600,8 +602,8 @@ const CaptionGrid = () => {
 
 export const verticalCaption = {
 	id: 'vertical-caption',
-	width: 880,
-	height: 480,
+	width: panelWidth * 4,
+	height: panelHeight * 2,
 	fps: 30,
 	durationInFrames: 19,
 	component: CaptionGrid,

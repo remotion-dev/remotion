@@ -156,9 +156,9 @@ export const getProjectedFill = (
 	if (!/Chrome\/|Chromium\//.test(agent)) return null;
 	const in3DGroup = hasPreserve3dParent(element);
 	if (in3DGroup && !supportsProjectedGroups(agent)) return null;
-	// A solid face in an accelerated group can apply opacity before edge
+	// Accelerated Chromium applies solid face opacity before edge
 	// coverage, including when perspective makes the divisor vary by pixel.
-	if (opacity !== 1 && (!in3DGroup || hasHardImageEdges())) return null;
+	if (opacity !== 1 && hasHardImageEdges()) return null;
 	// Orthographic rotation changes the projected edges even though w stays
 	// constant. Pure depth shears leave the rectangle unchanged.
 	if (totalMatrix.m14 === 0 && totalMatrix.m24 === 0) {
@@ -794,6 +794,7 @@ export const processNode = async ({
 		} = layer;
 
 		const inheritedY = transforms.getTextAncestorY();
+		const outer = transforms.getOuterTranslation();
 		// The layer walk stops at this element, so preserve exclusions from
 		// scrollers and transforms outside it just as for a text mask.
 		const disableTextSnap =
@@ -864,22 +865,29 @@ export const processNode = async ({
 				logLevel,
 				internalState:
 					filter ||
-					!internalState.layoutRoot ||
 					generatedOpacity ||
 					generatedHostMatrix ||
+					!internalState.layoutTranslation.scrollRoot ||
+					outer.x ||
+					outer.y ||
 					inheritedY ||
 					(disableTextSnap && !internalState.disableTextSnap)
 						? {
 								...internalState,
-								layoutRoot: internalState.layoutRoot ?? rootElement,
-								filteredLayer: filter ? element : null,
 								disableTextSnap,
 								generatedHostMatrix,
+								filteredLayer: filter ? element : null,
 								// SVG roots can retain a stylesheet clip on the source canvas.
 								// Only skip clips reapplied to the completed filter layer.
 								promotedClip:
 									filter && precompositing.needsSvgClip ? element : null,
 								generatedOpacity,
+								layoutTranslation: {
+									scrollRoot:
+										internalState.layoutTranslation.scrollRoot ?? rootElement,
+									x: internalState.layoutTranslation.x + outer.x,
+									y: internalState.layoutTranslation.y + outer.y,
+								},
 								textAncestorY: internalState.textAncestorY + inheritedY,
 							}
 						: internalState,
@@ -1196,6 +1204,11 @@ export const processNode = async ({
 		!transforms.hasCssTransform &&
 		scale === 1 &&
 		![rect.x, rect.y, rect.width, rect.height].every(Number.isInteger) &&
+		// Chromium snaps the solid once in drawBackground, after restoring
+		// scroll offsets. Keep its original measured edges until then.
+		!/Chrome\/|Chromium\//.test(
+			element.ownerDocument.defaultView?.navigator.userAgent ?? '',
+		) &&
 		!hasTranslatedBounds(element, null)
 	) {
 		rect.width = Math.round(rect.right) - Math.round(rect.left);
@@ -1233,7 +1246,12 @@ export const processNode = async ({
 			: null,
 		totalMatrix,
 		hasCssTransform: transforms.hasCssTransform,
-		snapGradientBox: (box) => transforms.snapGradientBox(box, parentRect),
+		snapGradientBox: (box) =>
+			transforms.snapGradientBox(
+				box,
+				parentRect,
+				internalState.layoutTranslation,
+			),
 		parentRect,
 		logLevel,
 		element,

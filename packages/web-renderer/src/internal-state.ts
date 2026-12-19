@@ -66,6 +66,7 @@ export const makeInternalState = ({
 		layoutRoot: null as Element | null,
 		filteredLayer: null as Element | null,
 		promotedClip: null as Element | null,
+		layoutTranslation: {x: 0, y: 0, scrollRoot: null as Element | null},
 		disableTextSnap: null as boolean | null,
 		overflowClips: new Set<
 			(
