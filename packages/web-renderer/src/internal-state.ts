@@ -157,5 +157,5 @@ export type InternalState = ReturnType<typeof makeInternalState>;
 export type VisibilitySnapshot = WeakMap<Element, string> & {
 	backgrounds: WeakMap<Element, string>;
 	useVariables: WeakMap<Element, Map<string, string>>;
-	visibleInstances?: WeakSet<Element>;
+	visibleInstances: WeakSet<Element> | null;
 };

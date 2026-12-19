@@ -617,13 +617,18 @@ test('positions page-relative and inset SVG filter regions in WebKit', async (t)
 									fill="lime"
 									style={{
 										visibility:
-											'var(--show, hidden)' as React.CSSProperties['visibility'],
+											'var(--show, var(--fallback, hidden))' as React.CSSProperties['visibility'],
 									}}
 								/>
 							</defs>
 							<use
 								href={'#filter-instance-' + show}
-								style={{'--show': show} as React.CSSProperties}
+								style={
+									{
+										'--show': show === 'hidden' ? show : undefined,
+										'--fallback': 'visible',
+									} as React.CSSProperties
+								}
 							/>
 						</svg>
 					</div>

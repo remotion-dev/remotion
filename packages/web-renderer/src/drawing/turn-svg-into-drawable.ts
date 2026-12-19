@@ -27,7 +27,7 @@ const getSvgTextElements = (svg: SVGSVGElement) =>
 const getReferencedTemplates = (svg: SVGSVGElement) => {
 	const documentUrl = new URL(svg.ownerDocument.URL);
 	documentUrl.hash = '';
-	const templates = new Set<Element>();
+	const templates = new Map<Element, SVGUseElement[]>();
 	for (const use of svg.querySelectorAll('use')) {
 		try {
 			const url = new URL(use.href.baseVal, use.baseURI);
@@ -35,7 +35,11 @@ const getReferencedTemplates = (svg: SVGSVGElement) => {
 			url.hash = '';
 			if (url.href !== documentUrl.href) continue;
 			const template = svg.getElementById(id);
-			if (template) templates.add(template);
+			if (template) {
+				const instances = templates.get(template) ?? [];
+				instances.push(use);
+				templates.set(template, instances);
+			}
 		} catch {
 			// Invalid authored references do not instantiate a template.
 			continue;
@@ -344,6 +348,23 @@ const visibilityInputs = (expression: string) => {
 	return names;
 };
 
+// Custom properties in the snapshot already have computed values. Only
+// consult a fallback if its preceding variable is missing. A defined
+// 'hidden' wins even when a later fallback would restore visibility.
+const instanceIsVisible = (expression: string, values: Map<string, string>) => {
+	let current = expression.trim();
+	while (current.startsWith('var(') && current.endsWith(')')) {
+		const [name] = visibilityInputs(current);
+		const value = values.get(name);
+		if (value) return value.trim().toLowerCase() === 'visible';
+		const comma = current.indexOf(',');
+		if (comma === -1) return false;
+		current = current.slice(comma + 1, -1).trim();
+	}
+
+	return current.toLowerCase() === 'visible';
+};
+
 // Only freeze a nested use's own variables. Inherited values come from
 // its instance tree and may differ from those inside the original defs.
 const inheritsVariable = (
@@ -517,7 +538,7 @@ export const turnSvgIntoDrawable = (
 	const referencedTemplates =
 		textElements.length || visibility?.has(svg)
 			? getReferencedTemplates(svg)
-			: new Set<Element>();
+			: new Map<Element, SVGUseElement[]>();
 	// Templates can inherit fonts and custom properties from each <use>.
 	const getTemplateRoot = (element: Element) => {
 		let ancestor: Element | null = element;
@@ -549,6 +570,24 @@ export const turnSvgIntoDrawable = (
 	// Preserve visibility changes where external rules disappear from the image.
 	const visibilityOverrides = new Map<number, string>();
 	const visibilityVariables = new Set<string>();
+	const recordExpression = (element: Element, expression: string) => {
+		const inputs = visibilityInputs(expression);
+		for (const name of inputs) visibilityVariables.add(name);
+		if (
+			!inputs.length ||
+			!visibility?.visibleInstances ||
+			'filter' in CanvasRenderingContext2D.prototype
+		)
+			return;
+		const template = getTemplateRoot(element);
+		if (!template) return;
+		for (const use of referencedTemplates.get(template) ?? []) {
+			const values = visibility.useVariables.get(use);
+			if (values && instanceIsVisible(expression, values))
+				visibility.visibleInstances.add(use);
+		}
+	};
+
 	const templateAliases = new Map<number, {name: string; value: string}>();
 	// A visibility declaration carried by the template can depend on custom
 	// properties inherited from each <use>. Keep those declarations intact,
@@ -613,14 +652,12 @@ export const turnSvgIntoDrawable = (
 				template && matchesVisibility(external, element, false, isReferenced);
 			if (template && !externalMatch) {
 				if (element instanceof SVGElement || element instanceof HTMLElement) {
-					for (const name of visibilityInputs(element.style.visibility))
-						visibilityVariables.add(name);
+					recordExpression(element, element.style.visibility);
 				}
 
 				for (const rule of carriedVariables) {
 					if (matchesVisibility([rule], element, false, isReferenced)) {
-						for (const name of visibilityInputs(rule.style.visibility))
-							visibilityVariables.add(name);
+						recordExpression(element, rule.style.visibility);
 					}
 				}
 			}
@@ -681,8 +718,7 @@ export const turnSvgIntoDrawable = (
 									expression: null,
 								})
 							) {
-								for (const name of visibilityInputs(alias))
-									visibilityVariables.add(name);
+								recordExpression(element, alias);
 								templateAliases.set(i, {name: variable, value: alias});
 								visibilityOverrides.set(i, expression);
 							} else {
@@ -692,8 +728,7 @@ export const turnSvgIntoDrawable = (
 							return;
 						}
 
-						for (const name of visibilityInputs(expression))
-							visibilityVariables.add(name);
+						recordExpression(element, expression);
 						visibilityOverrides.set(i, expression);
 						return;
 					}
@@ -787,7 +822,6 @@ export const turnSvgIntoDrawable = (
 				// A reset must still win over a carried rule. An empty custom
 				// property declaration would suppress var() fallback instead.
 				useVariables.push({index, name, value: value || 'initial'});
-				if (value === 'visible') visibility?.visibleInstances?.add(source);
 			}
 		}
 	}
