@@ -759,45 +759,52 @@ test('keeps box shadow ink when path rotation cancels an authored transform', as
 	).toBe(0);
 });
 
-test('clips a zoomed SVG after blurring the entire source', async () => {
-	const render = async (clip: boolean) =>
-		(
-			await renderStillOnWeb({
-				composition: {
-					id: 'svg-blur-clip',
-					width: 80,
-					height: 40,
-					durationInFrames: 1,
-					fps: 30,
-					component: () => (
-						<svg
-							width={40}
-							height={20}
-							style={{
-								display: 'block',
-								zoom: 2,
-								filter: 'blur(2px)',
-								clipPath: clip ? 'inset(0 50% 0 0)' : 'none',
-							}}
-						>
-							<rect width={40} height={20} fill="red" />
-						</svg>
-					),
-				},
-				frame: 0,
-				inputProps: {},
-				licenseKey: 'free-license',
-				allowHtmlInCanvas: false,
-			})
-		).canvas();
-	const expected = (await render(false)).getContext('2d')!;
-	expected.clearRect(40, 0, 40, 40);
-	const actual = (await render(true)).getContext('2d')!;
-	const pixels = expected.getImageData(0, 0, 80, 40).data;
-	expect(
-		actual.getImageData(0, 0, 80, 40).data.every((v, i) => v === pixels[i]),
-	).toBe(true);
-});
+test.for([
+	'inset(0 50% 0 0)',
+	'inset(0% 50% 0% 0%) view-box',
+	'polygon(0% 0%, 50% 0%, 50% 100%, 0% 100%) fill-box',
+])(
+	'clips a zoomed SVG after blurring the entire source with %s',
+	async (shape) => {
+		const render = async (clip: boolean) =>
+			(
+				await renderStillOnWeb({
+					composition: {
+						id: 'svg-blur-clip',
+						width: 80,
+						height: 40,
+						durationInFrames: 1,
+						fps: 30,
+						component: () => (
+							<svg
+								width={40}
+								height={20}
+								style={{
+									display: 'block',
+									zoom: 2,
+									filter: 'blur(2px)',
+									clipPath: clip ? shape : 'none',
+								}}
+							>
+								<rect width={40} height={20} fill="red" />
+							</svg>
+						),
+					},
+					frame: 0,
+					inputProps: {},
+					licenseKey: 'free-license',
+					allowHtmlInCanvas: false,
+				})
+			).canvas();
+		const expected = (await render(false)).getContext('2d')!;
+		expected.clearRect(40, 0, 40, 40);
+		const actual = (await render(true)).getContext('2d')!;
+		const pixels = expected.getImageData(0, 0, 80, 40).data;
+		expect(
+			actual.getImageData(0, 0, 80, 40).data.every((v, i) => v === pixels[i]),
+		).toBe(true);
+	},
+);
 
 test('includes zoomed filter ink when path rotation cancels a transform', async () => {
 	// Keep the same path origin in the control. Firefox applies zoom

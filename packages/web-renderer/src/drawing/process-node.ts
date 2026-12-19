@@ -932,6 +932,9 @@ export const processNode = async ({
 			!is3DPrecomposition &&
 			filter &&
 			typeof clip === 'string' &&
+			// A geometry-box suffix changes the reference rectangle. Only
+			// standalone shapes can be parsed by the destination canvas.
+			clip.endsWith(')') &&
 			!clip.includes('round') &&
 			!clip.includes('px') &&
 			// Path coordinates are unitless but still need the mask's CSS zoom.
