@@ -779,13 +779,20 @@ test('individual translates establish local SVG filter coordinates in WebKit', a
 	await expectNativePixels({composition, frame: 0, scale: 1});
 });
 
-test.for(['rollback', 'inline', 'chain'])(
+test.for(['rollback', 'inline', 'chain', 'parent-chain', 'sheet-chain'])(
 	'retains the %s visibility alias on a nested use',
 	async (mode) => {
-		const original =
-			mode === 'chain'
+		const original = mode.endsWith('-chain')
+			? '--show:var(--mid,hidden)'
+			: mode === 'chain'
 				? '--show:var(--mid,hidden);--mid:var(--outer,hidden)'
 				: '--show:var(--unused,hidden)';
+		const rules: Record<string, string> = {
+			'sheet-chain': '#rollback-group {--mid: var(--outer,hidden)}',
+			inline: `use[style="${original}"] {--show:var(--outer,hidden) !important}`,
+			rollback:
+				'@layer lower, higher; @layer lower {.nested-rollback {--show:var(--outer,hidden)}} @layer higher {.nested-rollback {--show:revert-layer}}',
+		};
 		const nodes = new Set<SVGUseElement>();
 		const composition = {
 			id: 'rollback-instance',
@@ -795,13 +802,7 @@ test.for(['rollback', 'inline', 'chain'])(
 			fps: 30,
 			component: () => (
 				<div style={{backgroundColor: 'white', width: 48, height: 24}}>
-					<style>
-						{mode === 'chain'
-							? ''
-							: mode === 'inline'
-								? `use[style="${original}"] {--show:var(--outer,hidden) !important}`
-								: '@layer lower, higher; @layer lower {.nested-rollback {--show:var(--outer,hidden)}} @layer higher {.nested-rollback {--show:revert-layer}}'}
-					</style>
+					<style>{rules[mode]}</style>
 					<svg width={48} height={24}>
 						<defs>
 							<rect
@@ -811,7 +812,14 @@ test.for(['rollback', 'inline', 'chain'])(
 								fill="lime"
 								visibility="var(--show,hidden)"
 							/>
-							<g id="rollback-group">
+							<g
+								id="rollback-group"
+								style={
+									mode === 'parent-chain'
+										? ({'--mid': 'var(--outer,hidden)'} as React.CSSProperties)
+										: undefined
+								}
+							>
 								<use
 									ref={(node) => {
 										if (node && mode !== 'rollback') {
