@@ -511,7 +511,7 @@ export const processNode = async ({
 					firstRect: precomposeRect,
 					secondRect: getBiggestBoundingClientRect(
 						element,
-						{scope: 'subtree', filterRoot},
+						{includePaintOutsets: true, scope: 'subtree', filterRoot},
 						precompositing.needsSvgClip !== null || opacity < 1,
 					),
 				}),

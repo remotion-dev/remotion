@@ -435,15 +435,17 @@ const winningAlias = (
 	rules: CSSStyleDeclaration[],
 ) => {
 	const inline = owner instanceof SVGElement ? owner.style : null;
-	const important = rules.filter(
-		(style) => style.getPropertyPriority(name) === 'important',
-	);
+	const rollback = /^revert(?:-layer)?$/i;
+	const inlineValue = inline?.getPropertyValue(name).trim();
 	if (
-		inline?.getPropertyValue(name) &&
-		(!important.length || inline.getPropertyPriority(name) === 'important')
+		inlineValue &&
+		!rollback.test(inlineValue) &&
+		(inline?.getPropertyPriority(name) === 'important' ||
+			!rules.some((style) => style.getPropertyPriority(name) === 'important'))
 	)
-		return inline.getPropertyValue(name).trim();
-	const candidates = [...new Set(important.length ? important : rules)];
+		return inlineValue;
+	const candidates = [...new Set(rules)];
+	if (inline && inlineValue) candidates.push(inline);
 	if (candidates.length < 2)
 		return candidates[0]?.getPropertyValue(name).trim() ?? '';
 	let marker = '--remotion-alias-probe';
@@ -453,13 +455,15 @@ const winningAlias = (
 	)
 		marker += '-';
 	try {
-		candidates.forEach((style, ordinal) =>
+		candidates.forEach((style, ordinal) => {
+			// Rollback must expose the lower layer on the probe as well.
+			const value = style.getPropertyValue(name).trim();
 			style.setProperty(
 				marker,
-				String(ordinal),
+				rollback.test(value) ? value : String(ordinal),
 				style.getPropertyPriority(name),
-			),
-		);
+			);
+		});
 		const index = parseInt(
 			getComputedStyle(owner).getPropertyValue(marker),
 			10,
@@ -676,7 +680,7 @@ export const turnSvgIntoDrawable = (
 		const inputs = visibilityInputs(expression);
 		for (const name of inputs) visibilityVariables.add(name);
 		if (
-			!inputs.length ||
+			!expression ||
 			!visibility?.visibleInstances ||
 			'filter' in CanvasRenderingContext2D.prototype
 		)
@@ -778,11 +782,11 @@ export const turnSvgIntoDrawable = (
 				if (parent instanceof Scope) return true;
 			return false;
 		});
-		const carriedVariables = carried.filter(({style}) =>
-			style.visibility.includes('var('),
+		const carriedVisibility = carried.filter(({style}) =>
+			Boolean(style.visibility),
 		);
-		const variableRules = [...external, ...carriedVariables].filter(({style}) =>
-			style.visibility.includes('var('),
+		const variableRules = [...external, ...carriedVisibility].filter(
+			({style}) => style.visibility.includes('var('),
 		);
 		[svg, ...svg.querySelectorAll('*')].forEach((element, i) => {
 			const keyword = visibility.get(element);
@@ -799,7 +803,7 @@ export const turnSvgIntoDrawable = (
 					recordExpression(element, element.style.visibility);
 				}
 
-				for (const rule of carriedVariables) {
+				for (const rule of carriedVisibility) {
 					if (matchesVisibility([rule], element, false, isReferenced)) {
 						recordExpression(element, rule.style.visibility);
 					}
@@ -921,6 +925,7 @@ export const turnSvgIntoDrawable = (
 		textElements.length > 0 ||
 		visibilityOverrides.size > 0 ||
 		visibilityVariables.size > 0 ||
+		templates.size > 0 ||
 		carryLiveRules ||
 		needsExplicitDimensions
 			? [svg, ...svg.querySelectorAll('*')]

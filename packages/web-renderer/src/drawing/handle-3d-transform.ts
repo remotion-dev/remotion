@@ -19,7 +19,11 @@ export const getPrecomposeRectFor3DTransform = ({
 }) => {
 	const unclampedBiggestBoundingClientRect = getBiggestBoundingClientRect(
 		element,
-		{scope: onlyRoot ? 'root' : 'subtree', filterRoot},
+		{
+			includePaintOutsets: true,
+			scope: onlyRoot ? 'root' : 'subtree',
+			filterRoot,
+		},
 		true,
 	);
 

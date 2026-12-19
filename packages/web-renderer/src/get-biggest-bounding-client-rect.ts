@@ -252,12 +252,12 @@ export const getBiggestBoundingClientRect = (
 	element: HTMLElement | SVGElement,
 	{
 		scope,
-		includePaintOutsets = true,
-		filterRoot: inheritedFilterRoot = null,
+		includePaintOutsets,
+		filterRoot: inheritedFilterRoot,
 	}: {
 		scope: 'root' | 'subtree';
-		includePaintOutsets?: boolean;
-		filterRoot?: Element | null;
+		includePaintOutsets: boolean;
+		filterRoot: Element | null;
 	},
 	includeDescendantFilters: boolean | 'stacked-gradient' = false,
 ) => {

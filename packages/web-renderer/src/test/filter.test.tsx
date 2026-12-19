@@ -282,6 +282,7 @@ test('scales SVG shadow offsets, blur radii and primitive bounds without editing
 	try {
 		const read = (filterList = 'url(#scaled-shadow)') =>
 			getSvgFilterGeometry({
+				zoom: null,
 				filter: filterList,
 				ownerDocument: document,
 				width: 80,
@@ -778,15 +779,71 @@ test('individual translates establish local SVG filter coordinates in WebKit', a
 	await expectNativePixels({composition, frame: 0, scale: 1});
 });
 
+test('retains the lower-layer visibility alias on a nested use', async () => {
+	const composition = {
+		id: 'rollback-instance',
+		width: 48,
+		height: 24,
+		durationInFrames: 1,
+		fps: 30,
+		component: () => (
+			<div style={{backgroundColor: 'white', width: 48, height: 24}}>
+				<style>
+					{
+						'@layer lower, higher; @layer lower {.nested-rollback {--show:var(--outer,hidden)}} @layer higher {.nested-rollback {--show:revert-layer}}'
+					}
+				</style>
+				<svg width={48} height={24}>
+					<defs>
+						<rect
+							id="rollback-shape"
+							width={24}
+							height={24}
+							fill="lime"
+							visibility="var(--show,hidden)"
+						/>
+						<g id="rollback-group">
+							<use className="nested-rollback" href="#rollback-shape" />
+						</g>
+					</defs>
+					<use
+						href="#rollback-group"
+						style={{'--outer': 'visible'} as React.CSSProperties}
+					/>
+					<use
+						href="#rollback-group"
+						x={24}
+						style={{'--outer': 'hidden'} as React.CSSProperties}
+					/>
+				</svg>
+			</div>
+		),
+	};
+	const result = await renderStillOnWeb({
+		composition,
+		frame: 0,
+		inputProps: {},
+		licenseKey: 'free-license',
+		allowHtmlInCanvas: false,
+	});
+	const ctx = (await result.canvas()).getContext('2d')!;
+	expect(Array.from(ctx.getImageData(12, 12, 1, 1).data)).toEqual([
+		0, 255, 0, 255,
+	]);
+	expect(Array.from(ctx.getImageData(36, 12, 1, 1).data)).toEqual([
+		255, 255, 255, 255,
+	]);
+});
+
 test('resolves nested SVG instance visibility for each filtered frame', async (t) => {
 	if (t.task.file.projectName !== 'webkit') return t.skip();
 	const Component = () => {
 		const frame = useCurrentFrame();
 		return (
-			<div style={{width: 800, height: 32, background: 'white'}}>
+			<div style={{width: 928, height: 32, background: 'white'}}>
 				<style>
 					{
-						'.instance-alias { --show: var(--outer, hidden) } #instance-defs { --show: hidden !important }'
+						'@layer base, override; @layer base {.rollback {--show:var(--outer,hidden)}} @layer override {.rollback {--show:revert-layer}} .instance-alias { --show: var(--outer, hidden) } #instance-defs { --show: hidden !important }'
 					}
 				</style>
 				<svg style={{position: 'absolute'}} width={0} height={0}>
@@ -828,6 +885,12 @@ test('resolves nested SVG instance visibility for each filtered frame', async (t
 					'group-alias',
 					'group-layout',
 					'suppressed-use',
+					'constant',
+					// WebKit still paints feFlood for a suppressed *nested* use.
+					// Compare with hidden-use, where the painted use itself is hidden.
+					'suppressed-inner',
+					'variable-inner',
+					'rollback-alias',
 				].map((name, index) => (
 					<div
 						key={name}
@@ -868,6 +931,7 @@ test('resolves nested SVG instance visibility for each filtered frame', async (t
 									if (name === 'parent-priority')
 										node?.style.setProperty('--show', 'hidden', 'important');
 								}}
+								display={name === 'constant' ? 'none' : undefined}
 								id={name === 'sheet-priority' ? 'instance-defs' : undefined}
 							>
 								{name === 'enclosing-alias' ? (
@@ -915,7 +979,11 @@ test('resolves nested SVG instance visibility for each filtered frame', async (t
 								) : null}
 								<rect
 									visibility={
-										name === 'attribute' ? 'var(--show,hidden)' : undefined
+										name === 'constant'
+											? 'visible'
+											: name === 'attribute'
+												? 'var(--show,hidden)'
+												: undefined
 									}
 									id={'icon-' + name}
 									display={
@@ -933,7 +1001,9 @@ test('resolves nested SVG instance visibility for each filtered frame', async (t
 											: {}),
 										...(name === 'local' ? {'--show': 'hidden'} : {}),
 										visibility:
-											name === 'losing-rule' || name === 'attribute'
+											name === 'constant' ||
+											name === 'losing-rule' ||
+											name === 'attribute'
 												? undefined
 												: ('var(--show, hidden)' as React.CSSProperties['visibility']),
 									}}
@@ -957,7 +1027,20 @@ test('resolves nested SVG instance visibility for each filtered frame', async (t
 									display={name === 'hidden-group' ? 'none' : undefined}
 								>
 									<use
-										className={name === 'alias' ? 'instance-alias' : undefined}
+										display={
+											name === 'suppressed-inner'
+												? 'none'
+												: name === 'variable-inner'
+													? 'var(--nested-display,none)'
+													: undefined
+										}
+										className={
+											name === 'rollback-alias'
+												? 'rollback'
+												: name === 'alias'
+													? 'instance-alias'
+													: undefined
+										}
 										href={'#icon-' + name}
 										style={
 											name === 'nested-display'
@@ -1011,6 +1094,9 @@ test('resolves nested SVG instance visibility for each filtered frame', async (t
 									}
 									style={
 										{
+											...(name === 'variable-inner'
+												? {'--nested-display': frame === 0 ? 'inline' : 'none'}
+												: {}),
 											...(name === 'group-layout' ? {'--outer': 'block'} : {}),
 											...(name === 'sheet-display'
 												? {'--layout': 'block'}
@@ -1034,7 +1120,7 @@ test('resolves nested SVG instance visibility for each filtered frame', async (t
 	const composition = {
 		id: 'filter-instances',
 		component: Component,
-		width: 800,
+		width: 928,
 		height: 32,
 		durationInFrames: 3,
 		fps: 30,
