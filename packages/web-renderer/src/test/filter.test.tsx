@@ -1757,6 +1757,110 @@ test.for(['outer', 'fallback'])(
 	},
 );
 
+test.for(['nested-target', 'shorthand', 'name', 'inline'])(
+	'preserves painted instance inputs for %s',
+	async (mode, t) => {
+		if (t.task.file.projectName !== 'webkit') return t.skip();
+		const composition = {
+			...filter,
+			id: 'svg-use-probe',
+			width: 64,
+			height: 32,
+			durationInFrames: 1,
+			component: () => (
+				<div style={{width: 64, height: 32, background: 'white'}}>
+					<svg width={0} height={0} style={{position: 'absolute'}}>
+						<defs>
+							<filter id="probe-flood" x="0%" y="0%" width="100%" height="100%">
+								<feFlood floodColor="blue" />
+							</filter>
+						</defs>
+					</svg>
+					{['show', 'hide'].map((motion, i) => (
+						<div
+							key={motion}
+							style={{
+								position: 'absolute',
+								top: 0,
+								left: i * 32,
+								width: 32,
+								height: 32,
+								visibility: 'hidden',
+								filter: 'url(#probe-flood)',
+							}}
+						>
+							<svg width={32} height={32}>
+								{mode !== 'nested-target' ? (
+									<style>
+										{'@keyframes show {from,to{visibility:visible}} @keyframes hide {from,to{visibility:hidden}} #probe-' +
+											motion +
+											'{' +
+											(mode === 'name'
+												? 'animation-name:var(--motion,hide);animation-duration:1s;animation-play-state:paused'
+												: mode === 'shorthand'
+													? 'animation:var(--motion,hide) 1s linear paused'
+													: '') +
+											'}'}
+									</style>
+								) : null}
+								<defs display="none">
+									<rect
+										id={'probe-' + motion}
+										width={32}
+										height={32}
+										visibility={
+											mode === 'nested-target'
+												? 'var(--show,hidden)'
+												: undefined
+										}
+										style={
+											mode === 'inline'
+												? {animation: 'var(--motion,hide) 1s linear paused'}
+												: undefined
+										}
+									/>
+									{mode === 'nested-target' ? (
+										<g id={'group-' + motion}>
+											<use id={'part-' + motion} href={'#probe-' + motion} />
+										</g>
+									) : null}
+								</defs>
+								{mode === 'nested-target' ? (
+									<use display="none" href={'#part-' + motion} />
+								) : null}
+								<use
+									href={
+										(mode === 'nested-target' ? '#group-' : '#probe-') + motion
+									}
+									style={
+										{
+											'--motion': motion,
+											'--show': motion === 'show' ? 'visible' : 'hidden',
+										} as React.CSSProperties
+									}
+								/>
+							</svg>
+						</div>
+					))}
+				</div>
+			),
+		};
+		const ref = await captureNativeReference(composition, 0, {
+			omitBackground: false,
+		});
+		const actual = await (
+			await renderStillOnWeb({
+				composition,
+				frame: 0,
+				inputProps: {},
+				licenseKey: 'free-license',
+				allowHtmlInCanvas: false,
+			})
+		).blob({format: 'png'});
+		expect((await countNativePixels(ref, actual)).mismatchedPixels).toBe(0);
+	},
+);
+
 test.for(['hidden-animation', 'html-owner', 'selector-reset'])(
 	'preserves nested SVG use visibility through %s',
 	async (mode, t) => {
