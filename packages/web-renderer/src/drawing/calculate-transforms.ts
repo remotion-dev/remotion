@@ -23,6 +23,30 @@ import {hasClippedOverflow} from './overflow-clip';
 import {parseTransformOrigin} from './parse-transform-origin';
 import {needsCjkFilterGroup} from './text/cjk';
 
+// A color-only filter can stay on the drawing context until another
+// filter replaces it. Keeping that path avoids an extra rounding step
+// when compositing translucent planes.
+const needsSubtreeFilter = (element: Element, filter: string) => {
+	if (!(element instanceof HTMLElement) || !element.childElementCount)
+		return false;
+	if (
+		filter.includes('opacity(') ||
+		filter.includes('blur(') ||
+		filter.includes('drop-shadow(')
+	)
+		return true;
+	const walker = element.ownerDocument.createTreeWalker(
+		element,
+		NodeFilter.SHOW_ELEMENT,
+	);
+	while (walker.nextNode()) {
+		const child = walker.currentNode as Element;
+		if (getComputedStyle(child).filter !== 'none') return true;
+	}
+
+	return false;
+};
+
 /**
  * CSS filters that affect children and require precompositing.
  * drop-shadow must be applied to the composite of parent + children,
@@ -810,7 +834,7 @@ export const calculateTransforms = ({
 				// its parent's canvas filter entirely.
 				(computedStyle.filter !== 'none' &&
 					computedStyle.filter !== 'opacity(1)' &&
-					((element instanceof HTMLElement && element.childElementCount > 0) ||
+					(needsSubtreeFilter(element, computedStyle.filter) ||
 						getLinearLayers(computedStyle) !== null ||
 						hasGeneratedBoxes(element))) ||
 				// Clip the children before filtering so the blur halo can extend
