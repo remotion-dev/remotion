@@ -187,6 +187,7 @@ const collectVisibilitySelectors = (
 			const {style} = declaration;
 			if (style.visibility || style.all) selectors.visibility.push(declaration);
 			if (
+				style.display.includes('var(') ||
 				Array.from(style).some(
 					(name) =>
 						name.startsWith('--') &&
@@ -631,7 +632,7 @@ export const turnSvgIntoDrawable = (
 	const root = svg.getRootNode();
 	const aliases: VisibilityRule[] = [];
 	const templates = new Map<Element, Set<Element>>();
-	const displayInputs = new Set<string>();
+
 	const recordExpression = (element: Element, expression: string) => {
 		const inputs = visibilityInputs(expression);
 		for (const name of inputs) visibilityVariables.add(name);
@@ -661,20 +662,23 @@ export const turnSvgIntoDrawable = (
 		const dependencies = new Set(inputs);
 		for (let node: Element | null = element; node; node = node.parentElement) {
 			const source = node;
-			// Display can depend on the instance even when the definition is hidden.
-			for (const displayExpression of [
-				node.getAttribute('display'),
-				node instanceof SVGElement ? node.style.display : null,
-			]) {
-				for (const input of visibilityInputs(displayExpression ?? ''))
-					displayInputs.add(input);
-			}
-
 			const declarations = aliases
 				.filter((rule) => matchesRule(source, rule, isReferenced, false))
 				.map((rule) => rule.style);
 			if (node instanceof SVGElement || node instanceof HTMLElement)
 				declarations.push(node.style);
+			// Replay display inputs at each instance boundary just like visibility.
+			// Keep them out of unrelated SVGs that never need a WebKit probe.
+			for (const displayValue of [
+				node.getAttribute('display'),
+				...declarations.map((style) => style.display),
+			]) {
+				for (const input of visibilityInputs(displayValue ?? '')) {
+					dependencies.add(input);
+					visibilityVariables.add(input);
+				}
+			}
+
 			for (const name of dependencies) {
 				for (const style of declarations) {
 					for (const input of visibilityInputs(style.getPropertyValue(name))) {
@@ -903,6 +907,13 @@ export const turnSvgIntoDrawable = (
 						.filter((rule) => matchesRule(source, rule, isReferenced, false))
 						.map((rule) => rule.style);
 					if (source instanceof SVGElement) declarations.unshift(source.style);
+					// Inline declarations win within the same priority. A stylesheet's
+					// important alias can override a normal inline fallback.
+					declarations.sort(
+						(a, b) =>
+							Number(b.getPropertyPriority(name) === 'important') -
+							Number(a.getPropertyPriority(name) === 'important'),
+					);
 					for (const declaration of declarations) {
 						const alias = declaration.getPropertyValue(name).trim();
 						const inputs = visibilityInputs(alias);
@@ -988,8 +999,6 @@ export const turnSvgIntoDrawable = (
 
 					if (getComputedStyle(use).display === 'none') continue;
 					const values = new Map(locals.get(use));
-					for (const input of displayInputs)
-						values.set(input, getComputedStyle(use).getPropertyValue(input));
 					for (const nested of inner) applyInstanceOverrides(nested, values);
 
 					if (

@@ -29,9 +29,13 @@ import {needsCjkFilterGroup} from './text/cjk';
  * not to individual draw operations.
  */
 const filterRequiresPrecompositing = (filter: string): string | null => {
-	if (!filter || filter === 'none') {
+	if (!filter || filter === 'none' || filter === 'opacity(1)') {
 		return null;
 	}
+
+	// Without a canvas filter, replay CSS on the flattened group. The
+	// opacity(1) placeholder above keeps its containing block on the inner walk.
+	if (!('filter' in OffscreenCanvasRenderingContext2D.prototype)) return filter;
 
 	// Check for drop-shadow filter - this requires precompositing
 	// because the shadow should be based on the composite alpha of parent + children

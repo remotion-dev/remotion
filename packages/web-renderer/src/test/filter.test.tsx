@@ -1,6 +1,7 @@
 import {useCurrentFrame} from 'remotion';
 import {expect, test} from 'vitest';
 import {calculateTransforms} from '../drawing/calculate-transforms';
+import {drawCssFilterImage} from '../drawing/css-filter-image';
 import {applySvgFilterToPrecomposedCanvas} from '../drawing/handle-filter';
 import {
 	getSvgFilterGeometry,
@@ -9,7 +10,12 @@ import {
 import {drawSvgFilterImage} from '../drawing/svg-filter-image';
 import {renderStillOnWeb, renderFramesOnWeb} from '../render-still-on-web';
 import {expectExactPixels, expectNativePixels} from './expect-native-pixels';
-import {filter} from './fixtures/filter';
+import {
+	cssFilterGrid,
+	filter,
+	filteredGroup,
+	nestedBlur,
+} from './fixtures/filter';
 import '../symbol-dispose';
 import {filterContainingBlockReference} from './fixtures/filter-containing-block';
 import {
@@ -25,7 +31,11 @@ import {
 	compactShadowGraphs,
 	svgFilterReviewReference,
 } from './fixtures/svg-filter-reference';
-import {captureNativeReference, compareNativePixels} from './native-reference';
+import {
+	captureNativeReference,
+	compareNativePixels,
+	countNativePixels,
+} from './native-reference';
 import {testCompositions, testImage} from './utils';
 
 test('should render filter', async () => {
@@ -777,7 +787,7 @@ test('resolves nested SVG instance visibility for each filtered frame', async (t
 	const Component = () => {
 		const frame = useCurrentFrame();
 		return (
-			<div style={{width: 640, height: 32, background: 'white'}}>
+			<div style={{width: 704, height: 32, background: 'white'}}>
 				<style>
 					{
 						'.instance-alias { --show: var(--outer, hidden) } #instance-defs { --show: hidden !important }'
@@ -817,6 +827,8 @@ test('resolves nested SVG instance visibility for each filtered frame', async (t
 					'enclosing-alias',
 					'inline-alias',
 					'instance-display',
+					'sheet-display',
+					'nested-display',
 				].map((name, index) => (
 					<div
 						key={name}
@@ -835,6 +847,11 @@ test('resolves nested SVG instance visibility for each filtered frame', async (t
 							height={32}
 							style={{display: frame === 1 ? 'none' : 'block'}}
 						>
+							{name === 'sheet-display' ? (
+								<style>
+									{'#icon-sheet-display {display:var(--layout,none)}'}
+								</style>
+							) : null}
 							{name === 'losing-inline' ? (
 								<style>
 									{'#icon-losing-inline{visibility:hidden!important}'}
@@ -895,11 +912,13 @@ test('resolves nested SVG instance visibility for each filtered frame', async (t
 									}
 									id={'icon-' + name}
 									display={
-										name === 'instance-display'
-											? 'var(--display,none)'
-											: name === 'hidden-rect'
-												? 'none'
-												: undefined
+										name === 'nested-display'
+											? 'var(--layout,none)'
+											: name === 'instance-display'
+												? 'var(--display,none)'
+												: name === 'hidden-rect'
+													? 'none'
+													: undefined
 									}
 									style={{
 										...(name === 'local-alias'
@@ -923,15 +942,17 @@ test('resolves nested SVG instance visibility for each filtered frame', async (t
 										className={name === 'alias' ? 'instance-alias' : undefined}
 										href={'#icon-' + name}
 										style={
-											name === 'inline-alias'
-												? ({
-														'--show': 'var(--outer,hidden)',
-													} as React.CSSProperties)
-												: name === 'scoped-alias'
-													? ({'--outer': 'hidden'} as React.CSSProperties)
-													: name === 'override'
-														? ({'--show': 'hidden'} as React.CSSProperties)
-														: undefined
+											name === 'nested-display'
+												? ({'--layout': 'block'} as React.CSSProperties)
+												: name === 'inline-alias'
+													? ({
+															'--show': 'var(--outer,hidden)',
+														} as React.CSSProperties)
+													: name === 'scoped-alias'
+														? ({'--outer': 'hidden'} as React.CSSProperties)
+														: name === 'override'
+															? ({'--show': 'hidden'} as React.CSSProperties)
+															: undefined
 										}
 									/>
 								</g>
@@ -963,6 +984,7 @@ test('resolves nested SVG instance visibility for each filtered frame', async (t
 								}
 								style={
 									{
+										...(name === 'sheet-display' ? {'--layout': 'block'} : {}),
 										...(name === 'instance-display'
 											? {'--display': frame === 0 ? 'block' : 'none'}
 											: {}),
@@ -980,7 +1002,7 @@ test('resolves nested SVG instance visibility for each filtered frame', async (t
 	const composition = {
 		id: 'filter-instances',
 		component: Component,
-		width: 640,
+		width: 704,
 		height: 32,
 		durationInFrames: 3,
 		fps: 30,
@@ -1125,6 +1147,50 @@ test('keeps overflowing sources until SVG offsets move them into the filter regi
 		),
 	};
 	await expectNativePixels({composition, frame: 0, scale: 1});
+});
+
+test.for([cssFilterGrid, filteredGroup, nestedBlur])(
+	'matches native CSS filters without canvas filters ($id)',
+	async (composition, t) => {
+		if ('filter' in OffscreenCanvasRenderingContext2D.prototype) {
+			t.skip();
+			return;
+		}
+
+		const reference = await captureNativeReference(composition, 0, {
+			omitBackground: false,
+		});
+		const actual = await (
+			await renderStillOnWeb({
+				composition,
+				frame: 0,
+				licenseKey: 'free-license',
+				inputProps: {},
+				allowHtmlInCanvas: false,
+			})
+		).blob({format: 'png'});
+		expect((await countNativePixels(reference, actual)).mismatchedPixels).toBe(
+			0,
+		);
+	},
+);
+
+test('cancelling CSS filter encoding leaves the original layer intact', async () => {
+	const context = new OffscreenCanvas(32, 32).getContext('2d')!;
+	context.fillStyle = 'red';
+	context.fillRect(0, 0, 32, 32);
+	const controller = new AbortController();
+	const painting = drawCssFilterImage({
+		filter: 'invert(1)',
+		ownerDocument: document,
+		context,
+		signal: controller.signal,
+	});
+	controller.abort();
+	await expect(painting).rejects.toThrow();
+	expect(Array.from(context.getImageData(0, 0, 1, 1).data)).toEqual([
+		255, 0, 0, 255,
+	]);
 });
 
 // Project the same local pixels with and without a filter. This isolates

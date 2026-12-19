@@ -113,7 +113,7 @@ const InstanceVisibility = () => (
 		>
 			<style>
 				{
-					'.instance-var { visibility:var(--show, hidden) } @media not all { rect {visibility:hidden} } @supports (display: invalid-display) { rect {visibility:hidden} }'
+					'.winning-alias { --attribute:var(--missing,visible)!important } .instance-var { visibility:var(--show, hidden) } @media not all { rect {visibility:hidden} } @supports (display: invalid-display) { rect {visibility:hidden} }'
 				}
 			</style>
 			<defs>
@@ -145,6 +145,28 @@ const InstanceVisibility = () => (
 					visibility="var(--attribute,visible)"
 					fill="red"
 				/>
+				<g
+					id="alias-paint"
+					style={
+						{'--reveal': 'var(--gate,var(--paint))'} as React.CSSProperties
+					}
+				>
+					<rect
+						visibility="var(--reveal,hidden)"
+						fill="var(--paint,red)"
+						width={16}
+						height={8}
+					/>
+				</g>
+				<g id="important-instance">
+					<use
+						className="winning-alias"
+						href="#attribute-square"
+						style={
+							{'--attribute': 'var(--missing,hidden)'} as React.CSSProperties
+						}
+					/>
+				</g>
 				<g id="inline-instance">
 					<use
 						href="#attribute-square"
@@ -202,6 +224,19 @@ const InstanceVisibility = () => (
 				y={56}
 				style={{'--outer': 'hidden'} as React.CSSProperties}
 			/>
+			<use
+				href="#alias-paint"
+				x={32}
+				y={72}
+				style={{'--gate': 'visible', '--paint': 'blue'} as React.CSSProperties}
+			/>
+			<use
+				href="#alias-paint"
+				x={32}
+				y={80}
+				style={{'--gate': 'visible'} as React.CSSProperties}
+			/>
+			<use href="#important-instance" x={8} y={84} />
 			<use href="#instance-square" x={56} y={56} />
 			<use href="#reveal-square" x={56} y={8} />
 			<use href="#hidden-square" x={8} y={56} />
