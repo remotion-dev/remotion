@@ -4,6 +4,7 @@ import {flushSync} from 'react-dom';
 import {createRoot} from 'react-dom/client';
 import {HtmlInCanvas, Internals, useCurrentFrame} from 'remotion';
 import {expect, test, vi} from 'vitest';
+import {page} from 'vitest/browser';
 import {createScaffold} from '../create-scaffold';
 import {getCapturePlan} from '../drawing/capture-plan';
 import {prepareFittedCanvases} from '../drawing/prepare-fitted-canvases';
@@ -34,6 +35,10 @@ import {
 	htmlInCanvasFrameMatrix,
 	htmlInCanvasNestedFrames,
 } from './fixtures/html-in-canvas-frames';
+import {
+	htmlInCanvasFlowInteraction,
+	htmlInCanvasInteraction,
+} from './fixtures/html-in-canvas-interaction';
 import {
 	htmlInCanvasResize,
 	htmlInCanvasResizeFrames,
@@ -89,6 +94,397 @@ const countDifferentPixels = (a: Uint8ClampedArray, b: Uint8ClampedArray) => {
 
 	return different;
 };
+
+const previewStyles = {
+	flow: null,
+	ref: null,
+	flex: null,
+	'percent indefinite': {width: '100%', height: '100%'},
+	'percent definite': {width: '100%', height: '100%'},
+	'percent calculated': {width: 240, height: 'calc(50% + 10px)'},
+	'grid height': {width: 160, height: 'auto'},
+	'grid width': {width: 'auto', height: 96},
+	'grid both': {width: 'auto', height: 'auto'},
+	'grid stretch': {width: 160, height: 'auto', alignSelf: 'stretch'},
+	'grid stretch width': {width: 'auto', height: 96, justifySelf: 'stretch'},
+	'flex column both': {width: 'auto', height: 'auto'},
+	'flex both': {width: 'auto', height: 'auto'},
+	'flex stretch': {width: 160, height: 'auto', alignSelf: 'stretch'},
+	'flex shrink': {width: 160, height: 48},
+	'flex minimum': {width: 160, height: 48},
+	'flex column shrink': {width: 80, height: 96},
+	'flex row': {width: 160, height: 'auto'},
+	'flex column': {width: 'auto', height: 96},
+	'inline border': {
+		width: 160,
+		height: 96,
+		border: '12px solid black',
+		padding: 0,
+		top: 0,
+	},
+	'inline padding': {
+		width: 160,
+		height: 96,
+		border: '12px solid black',
+		padding: 8,
+		top: 0,
+	},
+	transform: {transform: 'translate(24px, 8px) scale(0.8) rotate(10deg)'},
+	rounded: {borderRadius: 24},
+	bordered: {border: '12px solid black', borderRadius: 24},
+	hidden: {visibility: 'hidden'},
+	'inherited hidden': null,
+	'block auto width': {display: 'block', width: 'auto'},
+	'block fixed height': {display: 'block', width: 'auto', height: 144},
+	'block constrained': {
+		display: 'block',
+		width: 'auto',
+		height: 144,
+		maxWidth: 120,
+	},
+	'block padded': {
+		display: 'block',
+		width: 'auto',
+		height: 144,
+		boxSizing: 'border-box',
+		border: '12px solid black',
+		padding: 4,
+	},
+	'block auto': {display: 'block', width: 'auto', height: 'auto'},
+	'block auto narrowed': {
+		display: 'block',
+		width: 'auto',
+		height: 'auto',
+		maxWidth: 120,
+	},
+	'both auto max height': {width: 'auto', height: 'auto', maxHeight: 60},
+	'both auto min height': {width: 'auto', height: 'auto', minHeight: 120},
+	'both auto min width': {width: 'auto', height: 'auto', minWidth: 200},
+	'both auto padded': {
+		width: 'auto',
+		height: 'auto',
+		maxHeight: 92,
+		boxSizing: 'border-box',
+		border: '12px solid black',
+		padding: 4,
+	},
+	'absolute auto height': {
+		position: 'absolute',
+		top: 0,
+		bottom: 0,
+		width: 160,
+		height: 'auto',
+	},
+	'absolute auto width': {
+		position: 'absolute',
+		left: 0,
+		right: 0,
+		width: 'auto',
+		height: 96,
+	},
+	'absolute both auto': {
+		position: 'absolute',
+		inset: 0,
+		width: 'auto',
+		height: 'auto',
+	},
+	'ratio fallback': {width: 320, height: 'auto', aspectRatio: 'auto 1 / 1'},
+	'ratio trailing auto': {
+		width: 'auto',
+		height: 144,
+		aspectRatio: '1 / 1 auto',
+	},
+	'ratio fallback both': {
+		width: 'auto',
+		height: 'auto',
+		aspectRatio: 'auto 1 / 1',
+		maxHeight: 60,
+	},
+	'ratio explicit': {width: 320, height: 'auto', aspectRatio: '1 / 1'},
+	'auto height': {width: 320, height: 'auto'},
+	'auto width': {width: 'auto', height: 144},
+	'max height': {width: 320, height: 'auto', maxHeight: 100},
+	'min height': {width: 320, height: 'auto', minHeight: 220},
+	'max width': {width: 'auto', height: 144, maxWidth: 120},
+	'min width': {width: 'auto', height: 144, minWidth: 280},
+	'constrained border-box': {
+		width: 320,
+		height: 'auto',
+		maxHeight: 100,
+		boxSizing: 'border-box',
+		border: '12px solid black',
+		padding: 4,
+	},
+	'border-box height': {
+		width: 320,
+		height: 'auto',
+		boxSizing: 'border-box',
+		border: '12px solid black',
+		padding: 4,
+	},
+	'border-box width': {
+		width: 'auto',
+		height: 144,
+		boxSizing: 'border-box',
+		border: '12px solid black',
+		padding: 4,
+	},
+} as const;
+test.for(Object.keys(previewStyles) as (keyof typeof previewStyles)[])(
+	'preserves custom preview %s semantics after a preceding sibling',
+	async (kind, t) => {
+		if (!supportsNativeHtmlInCanvas()) {
+			t.skip();
+			return;
+		}
+
+		const container = document.createElement('div');
+		document.body.appendChild(container);
+		const root = createRoot(container);
+		const reportedHost = createRef<HTMLCanvasElement>();
+		let painted: Uint8ClampedArray | null = null;
+		const events: string[] = [];
+		try {
+			root.render(
+				<Player
+					acknowledgeRemotionLicense
+					component={htmlInCanvasFlowInteraction.component}
+					compositionWidth={300}
+					compositionHeight={300}
+					fps={30}
+					durationInFrames={1}
+					inputProps={{
+						onHost: reportedHost,
+						flex: kind === 'flex',
+						grid: kind.startsWith('grid '),
+						style: previewStyles[kind],
+						onEvent: (event) => events.push(event),
+						onPainted: (canvas) => {
+							painted = readPixels(canvas, 160, 96);
+						},
+					}}
+					style={{width: 300, height: 300}}
+				/>,
+			);
+			const visibleCanvas = () =>
+				Array.from(container.querySelectorAll('canvas')).find(
+					(canvas) => !canvas.hasAttribute('content'),
+				)!;
+			if (kind === 'hidden' || kind === 'inherited hidden') {
+				await vi.waitFor(() => expect(reportedHost.current).not.toBeNull());
+				if (kind === 'inherited hidden') container.style.visibility = 'hidden';
+				const b = reportedHost.current!.getBoundingClientRect();
+				const hiddenButton = container.querySelector('button')!;
+				expect(getComputedStyle(hiddenButton).visibility).toBe('hidden');
+				expect(document.elementFromPoint(b.left + 60, b.top + 40)).not.toBe(
+					hiddenButton,
+				);
+				return;
+			}
+
+			await vi.waitFor(() => {
+				expect(painted).not.toBeNull();
+				expect(
+					countDifferentPixels(readPixels(visibleCanvas(), 160, 96), painted!),
+				).toBe(0);
+			});
+			const button = container.querySelector('button')!;
+			if (kind === 'ref') {
+				expect(reportedHost.current).not.toBeNull();
+				expect(reportedHost.current!.contains(button)).toBe(true);
+				const drawable = reportedHost.current as HTMLCanvasElement & {
+					updateElementGeometry: (element: Element) => void;
+				};
+				expect(() =>
+					drawable.updateElementGeometry(button.parentElement!),
+				).not.toThrow();
+			} else {
+				const wrapper = visibleCanvas().parentElement!;
+				const parent = wrapper.parentElement!;
+				if (kind.startsWith('percent ')) {
+					parent.style.flex = 'none';
+					parent.style.alignSelf = 'flex-start';
+					parent.style.width = '320px';
+					if (kind !== 'percent definite') parent.style.height = 'auto';
+				}
+
+				if (
+					kind === 'flex shrink' ||
+					kind === 'flex minimum' ||
+					kind === 'flex column shrink'
+				) {
+					(parent.firstElementChild as HTMLElement).style.display = 'none';
+					parent.style.width = kind === 'flex minimum' ? '60px' : '100px';
+					parent.style.height = '64px';
+				}
+
+				if (kind.startsWith('flex ')) {
+					parent.style.display = 'flex';
+					parent.style.flexDirection = kind.startsWith('flex column')
+						? 'column'
+						: 'row';
+					parent.style.alignItems = 'stretch';
+				}
+
+				const label = document.createElement('span');
+				if (kind.startsWith('inline ')) {
+					label.textContent = 'Text';
+					parent.insertBefore(label, wrapper);
+				}
+
+				const bounds = visibleCanvas().getBoundingClientRect();
+				expect(reportedHost.current!.getBoundingClientRect().toJSON()).toEqual(
+					bounds.toJSON(),
+				);
+				if (kind === 'rounded' || kind === 'bordered') {
+					// (5,5) lies outside a radius of 24 but inside a radius of 12.
+					const corner = document.elementFromPoint(
+						bounds.left + 5,
+						bounds.top + 5,
+					);
+					expect(corner === button).toBe(kind === 'bordered');
+					expect(
+						document.elementFromPoint(bounds.left + 1, bounds.top + 1),
+					).not.toBe(button);
+				}
+
+				const style = previewStyles[kind];
+				if (style && 'width' in style) {
+					const native = document.createElement('canvas');
+					native.style.boxSizing = getComputedStyle(wrapper).boxSizing;
+					native.width = 160;
+					native.height = 96;
+					native.style.height = '96px';
+					for (const [key, value] of Object.entries(style)) {
+						native.style.setProperty(
+							key.replace(/[A-Z]/g, (letter) => '-' + letter.toLowerCase()),
+							typeof value === 'number' ? `${value}px` : value,
+						);
+					}
+
+					const control = parent.cloneNode(false) as HTMLElement;
+					const controlLabel = label.cloneNode(true) as HTMLElement;
+					if (kind.startsWith('inline ')) control.append(controlLabel);
+					control.append(native);
+					document.body.appendChild(control);
+					try {
+						const expected = native.getBoundingClientRect();
+						const box = wrapper.getBoundingClientRect();
+						if (kind.startsWith('inline ')) {
+							expect(box.bottom - label.getBoundingClientRect().bottom).toBe(
+								expected.bottom - controlLabel.getBoundingClientRect().bottom,
+							);
+						}
+
+						expect([box.width, box.height]).toEqual([
+							expected.width,
+							expected.height,
+						]);
+						const inset = 'padding' in style ? 2 * (12 + style.padding) : 0;
+						expect([bounds.width, bounds.height]).toEqual([
+							expected.width - inset,
+							expected.height - inset,
+						]);
+					} finally {
+						control.remove();
+					}
+
+					return;
+				}
+
+				expect(
+					document.elementFromPoint(bounds.left + 60, bounds.top + 40),
+				).toBe(button);
+				const target = page.getByRole('button', {
+					name: 'Flow canvas interaction',
+				});
+				await target.hover();
+				expect(events).toEqual(['enter']);
+				await target.click();
+				expect(events).toEqual(['enter', 'click']);
+				await vi.waitFor(() => {
+					const pixels = readPixels(visibleCanvas(), 160, 96);
+					expect(
+						Array.from(
+							pixels.slice((40 * 160 + 60) * 4, (40 * 160 + 60) * 4 + 4),
+						),
+					).toEqual([0, 255, 0, 255]);
+					expect(countDifferentPixels(pixels, painted!)).toBe(0);
+				});
+			}
+		} finally {
+			root.unmount();
+			container.remove();
+		}
+	},
+);
+
+test('keeps custom preview children interactive at their painted position', async (t) => {
+	if (!supportsNativeHtmlInCanvas()) {
+		t.skip();
+		return;
+	}
+
+	const {width, height} = htmlInCanvasInteraction;
+	const container = document.createElement('div');
+	document.body.appendChild(container);
+	const root = createRoot(container);
+	const events: string[] = [];
+	let painted: Uint8ClampedArray | null = null;
+	try {
+		root.render(
+			<Player
+				acknowledgeRemotionLicense
+				component={htmlInCanvasInteraction.component}
+				compositionWidth={width}
+				compositionHeight={height}
+				fps={30}
+				durationInFrames={1}
+				inputProps={{
+					onEvent: (event) => events.push(event),
+					onPainted: (canvas) => {
+						painted = readPixels(canvas, width, height);
+					},
+				}}
+				style={{width, height}}
+			/>,
+		);
+		const visibleCanvas = () =>
+			Array.from(container.querySelectorAll('canvas')).find(
+				(canvas) => !canvas.hasAttribute('content'),
+			)!;
+		await vi.waitFor(() => {
+			expect(painted).not.toBeNull();
+			expect(
+				countDifferentPixels(
+					readPixels(visibleCanvas(), width, height),
+					painted!,
+				),
+			).toBe(0);
+		});
+		const button = container.querySelector('button')!;
+		const bounds = visibleCanvas().getBoundingClientRect();
+		expect(document.elementFromPoint(bounds.left + 69, bounds.top + 42)).toBe(
+			button,
+		);
+		const target = page.getByRole('button', {name: 'Canvas interaction'});
+		await target.hover();
+		expect(events).toEqual(['enter']);
+		await target.click();
+		expect(events).toEqual(['enter', 'click']);
+		await vi.waitFor(() => {
+			const pixels = readPixels(visibleCanvas(), width, height);
+			const offset = (42 * width + 69) * 4;
+			expect(Array.from(pixels.slice(offset, offset + 4))).toEqual([
+				0, 255, 0, 255,
+			]);
+			expect(countDifferentPixels(pixels, painted!)).toBe(0);
+		});
+	} finally {
+		root.unmount();
+		container.remove();
+	}
+});
 
 test('preserves the displayed frame while HtmlInCanvas resizes in preview', async (t) => {
 	if (!HtmlInCanvas.isSupported()) {
@@ -440,6 +836,10 @@ for (const allowHtmlInCanvas of [false, true]) {
 				const container = document.createElement('div');
 				document.body.appendChild(container);
 				const root = createRoot(container);
+				const visibleCanvas = () =>
+					Array.from(container.querySelectorAll('canvas')).find(
+						(canvas) => !canvas.hasAttribute('content'),
+					) ?? null;
 				let painted: Uint8ClampedArray | null = null;
 				const onPainted = (canvas: OffscreenCanvas) => {
 					painted = readPixels(canvas, width, height);
@@ -466,7 +866,7 @@ for (const allowHtmlInCanvas of [false, true]) {
 								painted!.filter((value, i) => i % 4 === 0 && value < 250)
 									.length,
 							).toBeGreaterThan(1000);
-							const canvas = container.querySelector('canvas');
+							const canvas = visibleCanvas();
 							expect(canvas).not.toBeNull();
 							const displayed = readPixels(canvas!, width, height);
 							expect(countDifferentPixels(displayed, painted!)).toBe(0);

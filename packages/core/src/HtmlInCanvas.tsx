@@ -484,6 +484,7 @@ export const useHtmlInCanvasUnsupportedMessage = (): string | null => {
 };
 
 type HtmlInCanvasContentProps = {
+	readonly outlineRef: React.RefObject<Element | null>;
 	readonly growBounds: number;
 	readonly width: number;
 	readonly height: number;
@@ -517,6 +518,7 @@ const HtmlInCanvasContent = forwardRef<
 			controls,
 			style,
 			renderFrame,
+			outlineRef,
 		},
 		ref,
 	) => {
@@ -542,13 +544,11 @@ const HtmlInCanvasContent = forwardRef<
 			onPaint === undefined && onInit === undefined;
 		// Keep a nested drawable canvas separate from the bitmap captured by its
 		// parent. Reusing it for both can crash Chromium during raster invalidation.
-		const paintTargetMode = ancestorPaintState
-			? 'copied'
-			: usesDirectLayoutCanvas
-				? 'direct'
-				: isRendering
-					? 'copied'
-					: 'transferred';
+		const paintTargetMode =
+			ancestorPaintState || !usesDirectLayoutCanvas ? 'copied' : 'direct';
+		const customPreview =
+			!ancestorPaintState && !isRendering && !usesDirectLayoutCanvas;
+		const refOnOutput = paintTargetMode === 'copied' && !customPreview;
 
 		if (!isHtmlInCanvasSupported()) {
 			cancelRender(new Error(getHtmlInCanvasUnsupportedMessage()));
@@ -594,9 +594,9 @@ const HtmlInCanvasContent = forwardRef<
 			return state;
 		}, [continueRender, delayRender, ancestorPaintState]);
 
-		const setVisibleCanvasRef = useCallback(
+		const setPublicCanvasRef = useCallback(
 			(node: HTMLCanvasElement | null) => {
-				if (paintTargetMode === 'copied') {
+				if (refOnOutput) {
 					outputCanvasRef.current = node;
 				} else {
 					canvas2dRef.current = node;
@@ -608,7 +608,7 @@ const HtmlInCanvasContent = forwardRef<
 					(ref as React.RefObject<HTMLCanvasElement | null>).current = node;
 				}
 			},
-			[ref, paintTargetMode],
+			[ref, refOnOutput],
 		);
 
 		const effectWidth = effectsOutputSize?.width;
@@ -659,15 +659,27 @@ const HtmlInCanvasContent = forwardRef<
 				paintTargetMode === 'copied'
 					? outputCanvasRef.current
 					: canvas2dRef.current;
-			if (!visibleCanvas || effectGeometry === null) {
-				return;
+			// Measure the full styled wrapper in Studio. Only the output bitmap is a snapshot source.
+			// The public preview ref must still expose the drawable for hit testing.
+			outlineRef.current = customPreview
+				? (visibleCanvas?.parentElement ?? null)
+				: visibleCanvas;
+			// Studio reads the outline node for UV handles and the bitmap for thumbnails.
+			const targets = customPreview
+				? [outlineRef.current, visibleCanvas]
+				: [visibleCanvas];
+			for (const target of targets) {
+				if (target && effectGeometry)
+					effectCanvasGeometries.set(target, effectGeometry);
 			}
 
-			effectCanvasGeometries.set(visibleCanvas, effectGeometry);
 			return () => {
-				effectCanvasGeometries.delete(visibleCanvas);
+				outlineRef.current = null;
+				for (const target of targets) {
+					if (target) effectCanvasGeometries.delete(target);
+				}
 			};
-		}, [effectGeometry, paintTargetMode]);
+		}, [effectGeometry, paintTargetMode, outlineRef, customPreview]);
 
 		const memoizedEffects = useMemoizedEffects({
 			effects,
@@ -1084,7 +1096,7 @@ const HtmlInCanvasContent = forwardRef<
 		// Non-nested default handlers paint directly on the layout canvas. Nested
 		// canvases and custom handlers retain a transferred target because an
 		// ElementImage can only be drawn into its associated canvas. Nested canvases
-		// and rendering copy it to a separate visible canvas without waiting for
+		// and custom handlers copy it to a separate visible canvas without waiting for
 		// the transferred canvas to present.
 		useLayoutEffect(() => {
 			const placeholder = canvas2dRef.current;
@@ -1259,22 +1271,102 @@ const HtmlInCanvasContent = forwardRef<
 			};
 		}, [height, style, width]);
 
-		return (
-			<HtmlInCanvasAncestorContext.Provider value={paintState}>
+		// Apply positioning and transforms once. The drawable owns hit testing and
+		// the forwarded ref, while the bitmap shares its grid cell.
+		// Let the replaced elements determine an automatic dimension from their
+		// content box. Transfer constraints across axes only if both are automatic.
+		const intrinsic =
+			!canvasStyle.aspectRatio ||
+			String(canvasStyle.aspectRatio)
+				.toLowerCase()
+				.split(/\s+/)
+				.includes('auto');
+		const autoWidth = intrinsic && canvasStyle.width === 'auto';
+		const autoHeight = intrinsic && canvasStyle.height === 'auto';
+		// With both axes auto, a grid can stretch the wrapper to the
+		// entire track. Flex items must remain eligible for cross-axis stretch.
+		useLayoutEffect(() => {
+			if (
+				!customPreview ||
+				!autoWidth ||
+				!autoHeight ||
+				canvasStyle.placeSelf ||
+				canvasStyle.alignSelf ||
+				canvasStyle.justifySelf
+			)
+				return;
+			const wrapper = outputCanvasRef.current?.parentElement;
+			const parent = wrapper?.parentElement;
+			if (!wrapper || !parent) return;
+			const layout = getComputedStyle(parent);
+			if (
+				!layout.display.endsWith('grid') ||
+				layout.alignItems !== 'normal' ||
+				layout.justifyItems !== 'normal'
+			)
+				return;
+			wrapper.style.placeSelf = 'start';
+			return () => {
+				wrapper.style.removeProperty('place-self');
+			};
+		});
+		const outOfFlow =
+			canvasStyle.position === 'absolute' || canvasStyle.position === 'fixed';
+		const blockDisplay =
+			canvasStyle.display && !canvasStyle.display.startsWith('inline');
+		const previewLayer: React.CSSProperties = {
+			gridArea: '1 / 1',
+			objectFit: 'inherit',
+			objectPosition: 'inherit',
+			// Preserve the drawable's logical dimensions even at high pixel density.
+			// Clamp to the shared cell when CSS resizes the preview.
+			width:
+				autoWidth && autoHeight
+					? canvasWidth
+					: autoWidth
+						? 'auto'
+						: autoHeight
+							? '100%'
+							: width,
+			height:
+				autoWidth && !autoHeight
+					? '100%'
+					: canvasStyle.width === width && canvasStyle.height === height
+						? height
+						: 'auto',
+			minWidth: '100%',
+			maxWidth: '100%',
+			minHeight: '100%',
+			maxHeight: '100%',
+		};
+		const canvases = (
+			<>
 				<canvas
 					key={paintTargetMode}
-					ref={paintTargetMode === 'copied' ? canvas2dRef : setVisibleCanvasRef}
+					ref={refOnOutput ? canvas2dRef : setPublicCanvasRef}
+					data-remotion-preview-drawable={customPreview ? '' : undefined}
 					style={
-						paintTargetMode === 'copied'
+						customPreview
 							? {
-									...canvasStyle,
-									position: 'absolute',
-									// Hide the source canvas while keeping its drawable children
-									// visible to captureElementImage. opacity: 0 drops paint records.
-									visibility: 'hidden',
-									pointerEvents: 'none',
+									...previewLayer,
+									// The drawable can still have its default 300 × 150 backing
+									// store before setup. Match the output's intrinsic ratio.
+									aspectRatio:
+										autoWidth || autoHeight
+											? `${canvasWidth} / ${canvasHeight}`
+											: undefined,
+									filter: 'opacity(0)',
 								}
-							: canvasStyle
+							: paintTargetMode === 'copied'
+								? {
+										...canvasStyle,
+										position: 'absolute',
+										// Hide the source canvas while keeping its drawable children
+										// visible to captureElementImage. opacity: 0 drops paint records.
+										visibility: 'hidden',
+										pointerEvents: 'none',
+									}
+								: canvasStyle
 					}
 				>
 					<DefaultPremountContext.Provider
@@ -1283,7 +1375,7 @@ const HtmlInCanvasContent = forwardRef<
 						<div
 							ref={divRef}
 							style={
-								paintTargetMode === 'copied'
+								paintTargetMode === 'copied' && !customPreview
 									? {...innerStyle, visibility: 'visible'}
 									: innerStyle
 							}
@@ -1296,12 +1388,60 @@ const HtmlInCanvasContent = forwardRef<
 				{paintTargetMode === 'copied' ? (
 					<canvas
 						key="output"
-						ref={setVisibleCanvasRef}
+						ref={refOnOutput ? setPublicCanvasRef : outputCanvasRef}
 						width={canvasWidth}
 						height={canvasHeight}
-						style={canvasStyle}
+						style={
+							customPreview
+								? {...previewLayer, pointerEvents: 'none'}
+								: canvasStyle
+						}
 					/>
 				) : null}
+			</>
+		);
+		return (
+			<HtmlInCanvasAncestorContext.Provider value={paintState}>
+				{customPreview ? (
+					<div
+						style={{
+							...canvasStyle,
+							// A block grid fills its parent by default. Use the intrinsic
+							// canvas width when the replaced element would size itself.
+							width:
+								autoWidth && (outOfFlow || blockDisplay)
+									? 'max-content'
+									: canvasStyle.width,
+							height:
+								autoHeight && outOfFlow ? 'max-content' : canvasStyle.height,
+
+							// Synthesize a baseline at the outer edge like an inline
+							// canvas. Otherwise the first grid row exports its own baseline.
+							contain: canvasStyle.contain ?? 'layout',
+							// Expose the natural content-box ratio for grid alignment,
+							// flex minimums and percentage sizes that resolve to auto.
+							aspectRatio: intrinsic
+								? `auto ${canvasWidth} / ${canvasHeight}`
+								: canvasStyle.aspectRatio,
+							// Clip once at the content edge, accounting for borders and padding.
+							overflow: 'clip',
+							overflowClipMargin: 'content-box',
+							display:
+								canvasStyle.display === 'none'
+									? 'none'
+									: blockDisplay
+										? 'grid'
+										: 'inline-grid',
+							// Resolve the cell against the wrapper's final size after min/max constraints.
+							gridTemplateColumns: '100%',
+							gridTemplateRows: '100%',
+						}}
+					>
+						{canvases}
+					</div>
+				) : (
+					canvases
+				)}
 			</HtmlInCanvasAncestorContext.Provider>
 		);
 	},
@@ -1379,19 +1519,13 @@ const HtmlInCanvasInner = forwardRef<
 			? HtmlInCanvasContentForRendering
 			: HtmlInCanvasContent;
 		const memoizedEffectDefinitions = useMemoizedEffectDefinitions(effects);
-		const actualRef = useRef<HTMLCanvasElement | null>(null);
-		const setCanvasRef = useCallback(
-			(node: HTMLCanvasElement | null) => {
-				actualRef.current = node;
-				if (typeof ref === 'function') {
-					ref(node);
-				} else if (ref) {
-					(ref as React.RefObject<HTMLCanvasElement | null>).current = node;
-				}
-			},
-			[ref],
-		);
-
+		// Automatic discovery sees two canvases in a custom preview, even without padding.
+		const needsCanvasOutline =
+			growBounds !== undefined ||
+			(!isRendering &&
+				!ancestorPaintState &&
+				(onInit !== undefined || onPaint !== undefined));
+		const actualRef = useRef<Element | null>(null);
 		const {
 			effectivePremountFor,
 			effectivePostmountFor,
@@ -1429,7 +1563,8 @@ const HtmlInCanvasInner = forwardRef<
 		const paintHeight = height + padding * 2;
 		const content = (
 			<Content
-				ref={setCanvasRef}
+				ref={ref}
+				outlineRef={actualRef}
 				renderFrame={null}
 				width={paintWidth}
 				height={paintHeight}
@@ -1486,7 +1621,7 @@ const HtmlInCanvasInner = forwardRef<
 					_remotionInternalEffects={memoizedEffectDefinitions}
 					{...sequenceProps}
 					refForOutline={
-						growBounds !== undefined && videoEnabled && !showFallback
+						needsCanvasOutline && videoEnabled && !showFallback
 							? actualRef
 							: null
 					}
