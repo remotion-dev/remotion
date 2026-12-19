@@ -197,6 +197,7 @@ const sidebars: SidebarsConfig = {
 				'easing',
 				'folder',
 				'freeze',
+				'freeze-prop',
 				'get-input-props',
 				'get-remotion-environment',
 				'getstaticfiles',
