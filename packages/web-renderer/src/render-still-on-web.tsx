@@ -255,6 +255,7 @@ async function internalRenderImagesOnWeb<
 		}
 
 		const capturedFrame = await createLayer({
+			cssFilterSurface: false,
 			element: div,
 			transparent,
 			scale,
