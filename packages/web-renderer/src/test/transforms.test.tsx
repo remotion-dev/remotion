@@ -1381,3 +1381,73 @@ test.for(['duration', 'delay'])(
 		expect(getComputedStyle(el).filter).toBe('opacity(0.25)');
 	},
 );
+
+test.for(['sample', 'priority', 'rotated'])(
+	'preserves transform transition %s during measurement',
+	async (mode, t) => {
+		const host = document.createElement('div');
+		const el = document.createElement('div');
+		const sheet = document.createElement('style');
+		host.append(sheet, el);
+		document.body.append(host);
+		t.onTestFinished(() => host.remove());
+		el.id = 'transition-probe';
+		const active = mode === 'sample';
+		if (mode === 'priority')
+			sheet.textContent =
+				'#transition-probe { transform:translateX(100px)!important }';
+		el.style.cssText =
+			'width:80px;height:40px;transform-origin:0 0;--t:transform 2s linear;transition:var(--t)!important;' +
+			(active
+				? 'transition-duration:2s!important;transform:translateX(100px)'
+				: 'transition-timing-function:linear!important;transform:translateX(5px)!important');
+		if (mode === 'rotated')
+			el.style.setProperty(
+				'transform',
+				'translateX(5px) rotate(90deg)',
+				'important',
+			);
+		let transition: CSSTransition | undefined;
+		if (active) {
+			expect(new DOMMatrix(getComputedStyle(el).transform).e).toBe(100);
+			el.style.transform = 'translateX(0px)';
+			transition = el.getAnimations().find((a) => a instanceof CSSTransition)!;
+			transition.pause();
+			transition.currentTime = 1000;
+			await transition.ready;
+			// Let the authored transitionrun fire before watching for measurement events.
+			await new Promise<void>((resolve) =>
+				requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+			);
+		}
+
+		const events: string[] = [];
+		el.addEventListener('transitionrun', (e) => events.push(e.propertyName));
+		const expected = active ? 50 : 5;
+		expect(new DOMMatrix(getComputedStyle(el).transform).e).toBe(expected);
+		const {left} = host.getBoundingClientRect();
+		{
+			using plan = calculateTransforms({
+				element: el,
+				rootElement: host,
+				isolated: false,
+				textMeasurement: null,
+				transformStyleCache: new WeakMap(),
+			});
+			expect([plan.dimensions.width, plan.dimensions.height]).toEqual([80, 40]);
+			expect(plan.dimensions.left).toBe(left);
+			expect(plan.totalMatrix.e).toBe(expected);
+		}
+
+		await new Promise<void>((resolve) =>
+			requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+		);
+		expect(events).toEqual([]);
+		expect(new DOMMatrix(getComputedStyle(el).transform).e).toBe(expected);
+		if (transition) {
+			expect(el.getAnimations()).toContain(transition);
+			transition.currentTime = 500;
+			expect(new DOMMatrix(getComputedStyle(el).transform).e).toBe(75);
+		} else expect(el.style.getPropertyPriority('transform')).toBe('important');
+	},
+);

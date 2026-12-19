@@ -292,14 +292,41 @@ export const getIndividualTranslateZ = (translate: string) => {
 	return parts.length === 3 ? parseFloat(parts[2]) || 0 : 0;
 };
 
+// Remove only the sampled values. Changing timing or cancelling
+// the transition would dispatch events during an async capture.
+const suspendSamples = (element: Element, properties: string[]) => {
+	const suspended: (() => void)[] = [];
+	for (const animation of element.getAnimations()) {
+		if (
+			animation instanceof CSSTransition &&
+			animation.effect instanceof KeyframeEffect &&
+			properties.includes(animation.transitionProperty)
+		) {
+			const {effect} = animation;
+			const frames = effect.getKeyframes();
+			suspended.push(() => effect.setKeyframes(frames));
+			effect.setKeyframes([]);
+		}
+	}
+
+	return () => {
+		for (const restore of suspended) restore();
+	};
+};
+
 const resetTransforms = (
 	element: HTMLElement | SVGElement,
 	{scale, rotate, translate, offsetPath}: TransformStyle,
 	motionPath: boolean,
 	{
 		resetTranslation,
+		hasTransitions,
 		useAnimation,
-	}: {resetTranslation: boolean; useAnimation: boolean},
+	}: {
+		resetTranslation: boolean;
+		hasTransitions: boolean;
+		useAnimation: boolean;
+	},
 ) => {
 	const {style} = element;
 	const properties = ['transform'];
@@ -320,6 +347,9 @@ const resetTransforms = (
 		);
 	}
 
+	const resumeEffects = hasTransitions
+		? suspendSamples(element, properties)
+		: null;
 	const originals = properties.map((property) => ({
 		property,
 		value: style.getPropertyValue(property),
@@ -347,18 +377,6 @@ const resetTransforms = (
 		const overrides = new Map<string, string>();
 		const cancelProbeTransitions = trackProbeTransitions(element, overrides);
 
-		// Lower the priority without changing the underlying transform. Removing
-		// the value itself would trigger a transition before the animation starts.
-		const important = originals.filter(
-			(entry) =>
-				entry.priority === 'important' &&
-				entry.property !== 'translate' &&
-				entry.property !== 'offset',
-		);
-		for (const {property, value} of important)
-			style.setProperty(property, value);
-		if (important.length)
-			getComputedStyle(element).getPropertyValue('transform');
 		const effect = new KeyframeEffect(element, [frame, frame], {
 			duration: 1,
 			fill: 'both',
@@ -415,10 +433,7 @@ const resetTransforms = (
 
 			if (overrides.size) cancelProbeTransitions();
 			animation.cancel();
-			if (important.length)
-				getComputedStyle(element).getPropertyValue('transform');
-			for (const {property, value} of important)
-				style.setProperty(property, value, 'important');
+			resumeEffects?.();
 		};
 	}
 
@@ -431,6 +446,8 @@ const resetTransforms = (
 		for (const {property, value, priority} of originals) {
 			style.setProperty(property, value, priority);
 		}
+
+		resumeEffects?.();
 	};
 };
 
@@ -1005,26 +1022,13 @@ export const calculateTransforms = ({
 			const {style} = parent;
 			// A zero duration or negative delay prevents new transitions, but
 			// doesn't displace a running transition with the same destination.
-			// Remove only the sampled values. Changing timing or cancelling
-			// the transition would dispatch events during an async capture.
-			let suspended: (() => void)[] | null = null;
-			if (overrides.length && hasTransitions) {
-				for (const animation of parent.getAnimations()) {
-					if (
-						animation instanceof CSSTransition &&
-						animation.effect instanceof KeyframeEffect &&
-						overrides.some(
-							([property]) => property === animation.transitionProperty,
+			const resumeEffects =
+				overrides.length && hasTransitions
+					? suspendSamples(
+							parent,
+							overrides.map(([property]) => property),
 						)
-					) {
-						const {effect} = animation;
-						const frames = effect.getKeyframes();
-						suspended ??= [];
-						suspended.push(() => effect.setKeyframes(frames));
-						effect.setKeyframes([]);
-					}
-				}
-			}
+					: null;
 
 			const cancelTransitions =
 				overrides.length && hasTransitions && !restoreTransition
@@ -1066,7 +1070,7 @@ export const calculateTransforms = ({
 
 				cancelTransitions?.();
 				filterOverride?.cancel();
-				if (suspended) for (const restore of suspended) restore();
+				resumeEffects?.();
 			});
 		}
 
@@ -1236,6 +1240,7 @@ export const calculateTransforms = ({
 				toReset.push(
 					resetTransforms(parent, transformStyle, motionPath && !pathOverride, {
 						resetTranslation,
+						hasTransitions,
 						useAnimation: hasTransitions && !restoreTransition,
 					}),
 				);
