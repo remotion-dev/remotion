@@ -1580,10 +1580,8 @@ test('preserves CSS transforms on a filtered SVG clip resource', async () => {
 		)!;
 		ctx.drawImage(bitmap, 0, 0);
 		bitmap.close();
-		// Firefox keeps SVG clipPath coordinates in unzoomed user units.
-		const units = navigator.userAgent.includes('Firefox/') ? 1 : zoom;
-		expect(ctx.getImageData(50 * units, 50 * units, 1, 1).data[3]).toBe(255);
-		expect(ctx.getImageData(20 * units, 50 * units, 1, 1).data[3]).toBe(0);
+		expect(ctx.getImageData(50 * zoom, 50 * zoom, 1, 1).data[3]).toBe(255);
+		expect(ctx.getImageData(20 * zoom, 50 * zoom, 1, 1).data[3]).toBe(0);
 		for (const rule of [
 			'transform:translateX(30px) scale(1.5);',
 			'translate:30px;scale:1.5;',
