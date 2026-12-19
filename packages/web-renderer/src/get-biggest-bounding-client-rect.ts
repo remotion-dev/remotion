@@ -244,7 +244,9 @@ export const getBiggestBoundingClientRect = (
 	const allowOverhang =
 		includeDescendantFilters === 'stacked-gradient' ||
 		(includeDescendantFilters && cjk.test(element.textContent ?? ''));
-	const filteredSubtrees = filterMode ? new Set<Element>() : null;
+	// A false entry tracks an unzoomed filter until a zoomed descendant
+	// needs its outsets. A true entry includes the filter for the entire subtree.
+	const filteredSubtrees = filterMode ? new Map<Element, boolean>() : null;
 	let mostLeft = Infinity;
 	let mostTop = Infinity;
 	let mostRight = -Infinity;
@@ -346,7 +348,7 @@ export const getBiggestBoundingClientRect = (
 		if (!rect) {
 			const parent = currentElement.parentElement;
 			if (parent && filteredSubtrees?.has(parent))
-				filteredSubtrees.add(currentElement);
+				filteredSubtrees.set(currentElement, filteredSubtrees.get(parent)!);
 			if (!treeWalker.nextNode()) break;
 			continue;
 		}
@@ -368,10 +370,9 @@ export const getBiggestBoundingClientRect = (
 						...textShadows,
 					]
 				: [];
-		// Apply the same zoom policy to descendant filters and their box shadows.
-		const includeFilterInk =
-			includeDescendantFilters ||
-			(filterMode === 'zoomed' && (currentElement.currentCSSZoom ?? 1) !== 1);
+		// Blend-only layers also paint scaled box shadows.
+		const zoomed = (currentElement.currentCSSZoom ?? 1) !== 1;
+		const includeShadowInk = includeDescendantFilters || zoomed;
 		let shadowLeft = 0;
 		let shadowRight = 0;
 		let shadowTop = 0;
@@ -382,7 +383,7 @@ export const getBiggestBoundingClientRect = (
 				// Group opacity can expose faint pixels beyond one blur radius,
 				// regardless of whether the subtree contains CJK text.
 				const blur =
-					includeFilterInk && 'inset' in shadow
+					includeShadowInk && 'inset' in shadow
 						? getBoxShadowBlurMargin(shadow.blurRadius)
 						: shadow.blurRadius;
 				shadowLeft = Math.max(
@@ -411,7 +412,7 @@ export const getBiggestBoundingClientRect = (
 		// Opacity groups need the transformed box shadow even when text
 		// overhang is disabled. Keep the text-only padding independent.
 		const transformedBoxShadow =
-			includeFilterInk &&
+			includeShadowInk &&
 			shadows.some((shadow) => 'inset' in shadow && !shadow.inset);
 		const shadowMatrix =
 			(allowOverhang || transformedBoxShadow) && shadows.length
@@ -463,14 +464,18 @@ export const getBiggestBoundingClientRect = (
 		const filterOutsets = {left: 0, right: 0, top: 0, bottom: 0};
 		// The walker visits parents first. Only build the transform chain for
 		// elements affected by a filter below the capture root.
-		if (
+		const inherited = currentElement.parentElement
+			? filteredSubtrees?.get(currentElement.parentElement)
+			: undefined;
+		const filtered =
 			filteredSubtrees &&
 			currentElement !== element &&
-			((!boxless && computedStyle.filter !== 'none' && includeFilterInk) ||
-				(currentElement.parentElement &&
-					filteredSubtrees.has(currentElement.parentElement)))
-		) {
-			filteredSubtrees.add(currentElement);
+			((!boxless && computedStyle.filter !== 'none') ||
+				inherited !== undefined);
+		const includeFilterInk = includeDescendantFilters || zoomed || inherited;
+		if (filtered)
+			filteredSubtrees.set(currentElement, Boolean(includeFilterInk));
+		if (filtered && includeFilterInk) {
 			const ancestors: Element[] = [];
 			for (
 				let ancestor = treeWalker.currentNode as Element;
