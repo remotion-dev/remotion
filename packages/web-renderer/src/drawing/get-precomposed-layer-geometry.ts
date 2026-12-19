@@ -414,11 +414,13 @@ export const boundFilterRaster = (
 // so spatial filters keep their CSS lengths, then shrink only the long axis.
 export const getFilterStrips = ({
 	layer,
+	destination,
 	dimensions,
 	matrix,
 	outputScale,
 	filter,
 }: {
+	destination: DOMRect;
 	dimensions: DOMRect;
 	layer: ReturnType<typeof getPrecomposedLayerGeometry>;
 	matrix: DOMMatrix;
@@ -446,17 +448,42 @@ export const getFilterStrips = ({
 			((horizontal ? bounds.right : bounds.bottom) - origin) * density,
 		),
 	);
-	const extent = (lastPixel - firstPixel) / density;
+	// The SVG filter fallback needs extra input around the visible area.
+	// Keep those samples in each capture, but exclude them from the assembled
+	// output so its pixels stay on the destination grid.
+	let startPixel = firstPixel;
+	let endPixel = lastPixel;
+	if (lastPixel - firstPixel > MAX_LAYER_SIZE) {
+		const visible = transformDOMRect({
+			rect: destination,
+			matrix: matrix.inverse(),
+		});
+		startPixel = Math.max(
+			firstPixel,
+			Math.floor(
+				((horizontal ? visible.left : visible.top) - origin) * density,
+			),
+		);
+		endPixel = Math.min(
+			lastPixel,
+			Math.ceil(
+				((horizontal ? visible.right : visible.bottom) - origin) * density,
+			),
+		);
+		if (!(endPixel > startPixel)) return null;
+	}
+
+	const extent = (endPixel - startPixel) / density;
 	const rect = horizontal
 		? new DOMRect(
-				origin + firstPixel / density,
+				origin + startPixel / density,
 				bounds.top,
 				extent,
 				bounds.height,
 			)
 		: new DOMRect(
 				bounds.left,
-				origin + firstPixel / density,
+				origin + startPixel / density,
 				bounds.width,
 				extent,
 			);
@@ -466,13 +493,20 @@ export const getFilterStrips = ({
 		rect.width,
 		rect.height,
 	);
-	const length = horizontal ? rect.width : rect.height;
+
 	const thickness = horizontal ? rect.height : rect.width;
 	const scale = Math.min(layer.scale, outputScale * across);
-	const pixels = length * scale;
+	const pitch = scale / density;
+	const pixels = (lastPixel - firstPixel) * pitch;
 	if (pixels <= MAX_LAYER_SIZE || thickness * scale > MAX_LAYER_SIZE)
 		return null;
-	const total = Math.min(MAX_LAYER_SIZE, lastPixel - firstPixel);
+	const total = endPixel - startPixel;
+	// A nearly singular skew can project a small viewport back to an
+	// arbitrarily long input. Allow for rotation and both rounded edges.
+	const diagonal =
+		Math.hypot(destination.width, destination.height) * outputScale;
+	if (total > Math.max(MAX_LAYER_SIZE, Math.ceil(diagonal) + 2)) return null;
+	const offsetPixels = (startPixel - firstPixel) * pitch;
 	const outsets = parseFilterOutsets(filter);
 	// Each output strip needs neighboring filter inputs and the bilinear taps.
 	// The SVG fallback also removes the filter padding from its inner viewport.
@@ -486,7 +520,7 @@ export const getFilterStrips = ({
 						: Math.max(outsets.top, outsets.bottom)),
 			) +
 		2;
-	const pitch = pixels / total;
+
 	const stride = Math.floor((MAX_LAYER_SIZE - 2 * halo - 2) / pitch);
 	// Bound repeated subtree walks on extreme transforms. Fall back to
 	// the uniformly bounded raster if the halo leaves too little room.
@@ -508,8 +542,11 @@ export const getFilterStrips = ({
 			const context = canvas.getContext('2d')!;
 			for (let at = 0; at < total; at += stride) {
 				const end = Math.min(at + stride, total);
-				const left = Math.max(0, Math.floor(at * pitch) - halo);
-				const right = Math.min(pixels, Math.ceil(end * pitch) + halo);
+				const left = Math.max(-offsetPixels, Math.floor(at * pitch) - halo);
+				const right = Math.min(
+					pixels - offsetPixels,
+					Math.ceil(end * pitch) + halo,
+				);
 				const start = left / scale;
 				const size = (right - left) / scale;
 				const source = await draw(

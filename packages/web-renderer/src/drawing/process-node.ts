@@ -813,19 +813,20 @@ export const processNode = async ({
 				visibleRect.top < parentRect.top ||
 				visibleRect.right > parentRect.right ||
 				visibleRect.bottom > parentRect.bottom);
+		// The last device pixel can extend past the CSS cutout at a fractional scale.
+		const destination = new DOMRect(
+			parentRect.x,
+			parentRect.y,
+			context.canvas.width / scale,
+			context.canvas.height / scale,
+		);
 		const visibleLayer = clipToParent
 			? getVisibleLayerGeometry({
 					element,
 					layer: fullLayer,
 					filter,
 					totalMatrix,
-					// The last device pixel can extend past the CSS cutout at a fractional scale.
-					parentRect: new DOMRect(
-						parentRect.x,
-						parentRect.y,
-						context.canvas.width / scale,
-						context.canvas.height / scale,
-					),
+					parentRect: destination,
 				})
 			: fullLayer;
 		if (!visibleLayer) return {type: 'skip-children'};
@@ -836,6 +837,7 @@ export const processNode = async ({
 			!precompositing.needsMaskImage &&
 			!precompositing.needsSvgClip
 				? getFilterStrips({
+						destination,
 						layer: visibleLayer,
 						dimensions,
 						matrix: totalMatrix,

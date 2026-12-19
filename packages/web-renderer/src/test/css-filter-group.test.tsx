@@ -875,3 +875,77 @@ test('filters text, a border and an inset shadow together with the fill', async 
 	);
 	await expectNativePixels({columns: 3, cases});
 });
+test.for(['horizontal', 'vertical'])(
+	'preserves one-pixel destination detail in a wide %s filtered export',
+	async (axis, t) => {
+		const horizontal = axis === 'horizontal';
+		const width = horizontal ? 5000 : 40;
+		const height = horizontal ? 40 : 5000;
+		const stripes = [0, 2044, 2046, 4090, 4096, 4999];
+		const render = async (factor: number) => {
+			const result = await renderStillOnWeb({
+				composition: {
+					id: 'wide-strips',
+					width,
+					height,
+					fps: 30,
+					durationInFrames: 1,
+					component: () => (
+						<div
+							style={{
+								position: 'absolute',
+								width: horizontal ? width * factor : width,
+								height: horizontal ? height : height * factor,
+								transformOrigin: '0 0',
+								transform: horizontal
+									? `scaleX(${1 / factor})`
+									: `scaleY(${1 / factor})`,
+								filter: 'opacity(0.5)',
+								background: 'red',
+							}}
+						>
+							{stripes.map((at) => (
+								<div
+									key={at}
+									style={{
+										position: 'absolute',
+										left: horizontal ? at * factor : 0,
+										top: horizontal ? 0 : at * factor,
+										width: horizontal ? factor : width,
+										height: horizontal ? height : factor,
+										background: 'blue',
+									}}
+								/>
+							))}
+						</div>
+					),
+				},
+				frame: 0,
+				licenseKey: 'free-license',
+				inputProps: {},
+				allowHtmlInCanvas: false,
+			});
+			return (await result.canvas())
+				.getContext('2d')!
+				.getImageData(0, 0, width, height).data;
+		};
+
+		const reference = await render(1);
+		expect(reference[2]).toBe(255);
+		expect(reference[horizontal ? 4 : 4 * width]).toBe(255);
+		vi.stubGlobal(
+			'OffscreenCanvas',
+			class extends OffscreenCanvas {
+				constructor(w: number, h: number) {
+					if (Math.max(w, h) > 5000) throw new Error('Oversized strip capture');
+					super(w, h);
+				}
+			},
+		);
+		t.onTestFinished(() => {
+			vi.unstubAllGlobals();
+		});
+		const actual = await render(2);
+		expect(actual.every((value, i) => value === reference[i])).toBe(true);
+	},
+);
