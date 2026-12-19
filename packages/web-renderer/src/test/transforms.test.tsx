@@ -1205,12 +1205,16 @@ for (const priority of ['', '!important', 'sheet'])
 for (const scenario of [
 	'path',
 	'path-all',
+	'path-sheet',
+	'path-identity',
+	'filter',
+	'filter-sheet',
 	'property-rule',
 	'scale',
 	'rotate',
 	'translate-z',
 ] as const) {
-	test(`neutralizes ${scenario} with a partially overridden transition`, (t) => {
+	test(`neutralizes ${scenario} with a partially overridden transition`, async (t) => {
 		const host = document.createElement('div');
 		const el = document.createElement('div');
 		const sheet = document.createElement('style');
@@ -1224,6 +1228,10 @@ for (const scenario of [
 			{
 				path: '',
 				'path-all': '',
+				'path-identity': 'transform: translateX(0px) !important;',
+				'path-sheet': 'transform: translateX(5px) !important;',
+				filter: 'filter:opacity(0.5);',
+				'filter-sheet': 'filter:opacity(0.5) !important;',
 				'property-rule': 'transition-property:transform !important;',
 				scale: 'scale:2 !important;',
 				rotate: 'rotate:90deg !important;',
@@ -1231,6 +1239,9 @@ for (const scenario of [
 			}[scenario] +
 			'}';
 		el.style.cssText = `width:80px;height:40px;transform:translateX(6px);--t:${scenario === 'path' ? 'opacity' : 'all'} 2s;transition:var(--t) ${cascade ? '' : '!important'};transition-timing-function:linear!important`;
+		if (scenario.startsWith('filter'))
+			el.style.backgroundImage =
+				'linear-gradient(red,red),linear-gradient(blue,blue)';
 		if (scenario.startsWith('path')) {
 			el.style.offsetPath = 'path("M 0 0 V 100")';
 			el.style.offsetDistance = '20px';
@@ -1245,6 +1256,7 @@ for (const scenario of [
 			[
 				'transform',
 				'offset-path',
+				'filter',
 				'scale',
 				'rotate',
 				'translate',
@@ -1255,6 +1267,10 @@ for (const scenario of [
 				getComputedStyle(el).getPropertyValue(key),
 			]);
 		const original = state();
+		const events: string[] = [];
+		el.addEventListener('transitionrun', (event) =>
+			events.push(event.propertyName),
+		);
 		const cache: TransformStyleCache = new WeakMap();
 		for (let pass = 0; pass < 2; pass++) {
 			{
@@ -1271,6 +1287,13 @@ for (const scenario of [
 				expect(new DOMMatrix(getComputedStyle(el).transform).isIdentity).toBe(
 					true,
 				);
+				if (scenario.startsWith('filter')) {
+					expect(plan.precompositing.needsFilterPrecompositing).toBe(
+						'opacity(0.5)',
+					);
+					expect(getComputedStyle(el).filter).toBe('opacity(1)');
+				}
+
 				if (scenario === 'translate-z')
 					expect(
 						parseFloat(getComputedStyle(el).translate.split(' ')[2] ?? '0'),
@@ -1281,5 +1304,10 @@ for (const scenario of [
 			expect(state()).toEqual(original);
 			expect(el.getAnimations()).toHaveLength(0);
 		}
+
+		await new Promise<void>((resolve) =>
+			requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+		);
+		expect(events).toEqual([]);
 	});
 }

@@ -166,6 +166,25 @@ const getTypedTransformMatrix = (
 	}
 };
 
+// If an important rule wins over an animation, we need an inline override.
+// Flush just the transitions that override starts, including on restoration.
+const trackProbeTransitions = (
+	element: Element,
+	properties: {has: (name: string) => boolean},
+) => {
+	const before = new Set(element.getAnimations());
+	return () => {
+		for (const animation of element.getAnimations()) {
+			if (
+				animation instanceof CSSTransition &&
+				!before.has(animation) &&
+				properties.has(animation.transitionProperty)
+			)
+				animation.cancel();
+		}
+	};
+};
+
 type MotionPathMeasurement = {
 	element: HTMLElement | SVGElement;
 	path: string;
@@ -192,17 +211,12 @@ const measureMotionPath = (measurement: MotionPathMeasurement) => {
 	const {style} = element;
 	const transform = style.getPropertyValue('transform');
 	const priority = style.getPropertyPriority('transform');
-	const effect =
-		measurement.useAnimation && priority !== 'important'
-			? new KeyframeEffect(element, [], {duration: 1, fill: 'both'})
-			: null;
-	const animation = effect
-		? new Animation(effect, element.ownerDocument.timeline)
+	const cancelProbeTransitions = measurement.useAnimation
+		? trackProbeTransitions(element, new Set(['transform']))
 		: null;
-	if (animation) animation.currentTime = 0;
 	const setProbe = (value: string) => {
-		if (effect) effect.setKeyframes([{transform: value}, {transform: value}]);
-		else style.setProperty('transform', value, 'important');
+		style.setProperty('transform', value, 'important');
+		cancelProbeTransitions?.();
 	};
 
 	try {
@@ -223,8 +237,8 @@ const measureMotionPath = (measurement: MotionPathMeasurement) => {
 		const end = element.getBoundingClientRect();
 		matrix.rotateFromVectorSelf(end.left - pivot.left, end.top - pivot.top);
 	} finally {
-		if (animation) animation.cancel();
-		else style.setProperty('transform', transform, priority);
+		style.setProperty('transform', transform, priority);
+		cancelProbeTransitions?.();
 		if (pathOverride) pathOverride.target = element;
 		else style.setProperty('offset-path', 'none', 'important');
 	}
@@ -280,7 +294,7 @@ export const getIndividualTranslateZ = (translate: string) => {
 
 const resetTransforms = (
 	element: HTMLElement | SVGElement,
-	{scale, rotate, translate}: TransformStyle,
+	{scale, rotate, translate, offsetPath}: TransformStyle,
 	motionPath: boolean,
 	{
 		resetTranslation,
@@ -325,18 +339,8 @@ const resetTransforms = (
 		if (rotate !== 'none') frame.rotate = 'none';
 		if (motionPath) frame.offsetPath = 'none';
 		if (translate !== 'none') frame.translate = translation;
-		const before = new Set(element.getAnimations());
 		const overrides = new Map<string, string>();
-		const cancelProbeTransitions = () => {
-			for (const candidate of element.getAnimations()) {
-				if (
-					candidate instanceof CSSTransition &&
-					!before.has(candidate) &&
-					overrides.has(candidate.transitionProperty)
-				)
-					candidate.cancel();
-			}
-		};
+		const cancelProbeTransitions = trackProbeTransitions(element, overrides);
 
 		// Lower the priority without changing the underlying transform. Removing
 		// the value itself would trigger a transition before the animation starts.
@@ -356,10 +360,18 @@ const resetTransforms = (
 		// A stylesheet !important declaration can still win over the effect.
 		// Override only a transform that remains active after applying the frame.
 		const residual = makeDOMMatrix(getComputedStyle(element).transform);
-		let stuck = !residual.isIdentity;
+		// Both path measurements must win even against a stylesheet
+		// that pins the transform to identity.
+		const probePath = offsetPath && offsetPath !== 'none';
+		let stuck = Boolean(probePath) || !residual.isIdentity;
 		// A stylesheet can hold a translation in place even while the transform
 		// animation is active. Offset it on the independent translate property.
-		if (stuck && translate === 'none' && getTranslation([residual])) {
+		if (
+			stuck &&
+			!probePath &&
+			translate === 'none' &&
+			getTranslation([residual])
+		) {
 			const inverse = {
 				...frame,
 				translate: -residual.e + 'px ' + -residual.f + 'px',
@@ -987,6 +999,28 @@ export const calculateTransforms = ({
 			// Keep the filter's containing block while removing its visual effect.
 			if (filterForPrecompositing) overrides.push(['filter', 'opacity(1)']);
 			const {style} = parent;
+			const cancelTransitions =
+				overrides.length && hasTransitions && !restoreTransition
+					? trackProbeTransitions(parent, new Map(overrides))
+					: null;
+			// Mark the filter as animated before writing the important override.
+			// Cancelling a transition alone still dispatches transitionrun in Chrome.
+			const filterOverride =
+				cancelTransitions && filterForPrecompositing
+					? new Animation(
+							new KeyframeEffect(
+								parent,
+								[{filter: 'opacity(1)'}, {filter: 'opacity(1)'}],
+								{duration: 1, fill: 'both'},
+							),
+							parent.ownerDocument.timeline,
+						)
+					: null;
+			if (filterOverride) {
+				filterOverride.currentTime = 0;
+				getComputedStyle(parent).getPropertyValue('filter');
+			}
+
 			const originals = overrides.map(([property]) => ({
 				property,
 				value: style.getPropertyValue(property),
@@ -996,10 +1030,15 @@ export const calculateTransforms = ({
 				style.setProperty(property, value, 'important');
 			}
 
+			cancelTransitions?.();
+
 			toReset.push(() => {
 				for (const {property, value, priority} of originals) {
 					style.setProperty(property, value, priority);
 				}
+
+				cancelTransitions?.();
+				filterOverride?.cancel();
 			});
 		}
 
