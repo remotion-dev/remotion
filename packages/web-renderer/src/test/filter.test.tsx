@@ -788,6 +788,7 @@ test('individual translates establish local SVG filter coordinates in WebKit', a
 });
 
 const aliasCases = [
+	'multi-input',
 	'typed-local',
 	'layers',
 	'shadowed',
@@ -809,17 +810,19 @@ test.for(aliasCases)(
 	'retains the %s visibility alias on a nested use',
 	async (mode) => {
 		const original =
-			mode === 'typed-local'
-				? '--unused:hidden'
-				: mode === 'shadowed'
-					? '--mid:hidden'
-					: ['space', 'empty', 'animated', 'registered'].includes(mode)
-						? '--show:var(--outer,hidden)'
-						: mode.endsWith('-chain')
-							? '--show:var(--mid,hidden)'
-							: mode === 'chain'
-								? '--show:var(--mid,hidden);--mid:var(--outer,hidden)'
-								: '--show:var(--unused,hidden)';
+			mode === 'multi-input'
+				? '--show:var(--a,hidden) var(--b,hidden)'
+				: mode === 'typed-local'
+					? '--unused:hidden'
+					: mode === 'shadowed'
+						? '--mid:hidden'
+						: ['space', 'empty', 'animated', 'registered'].includes(mode)
+							? '--show:var(--outer,hidden)'
+							: mode.endsWith('-chain')
+								? '--show:var(--mid,hidden)'
+								: mode === 'chain'
+									? '--show:var(--mid,hidden);--mid:var(--outer,hidden)'
+									: '--show:var(--unused,hidden)';
 		const rules: Record<string, string> = {
 			'typed-local':
 				'@property --outer {syntax:"visible | hidden"; inherits:true; initial-value:hidden} .nested-rollback {--show:var(--outer,hidden);--outer:visible}',
@@ -887,21 +890,28 @@ test.for(aliasCases)(
 						</defs>
 						<use
 							href="#rollback-group"
+							visibility={mode === 'multi-input' ? 'hidden' : undefined}
 							style={
-								mode === 'animated'
-									? undefined
-									: ({
-											'--outer':
-												mode === 'space'
-													? 'var(--missing, visible)'
-													: mode === 'empty'
-														? 'var(--missing,)'
-														: 'visible',
+								mode === 'multi-input'
+									? ({
+											'--a': 'visible',
+											'--b': 'var(--missing,)',
 										} as React.CSSProperties)
+									: mode === 'animated'
+										? undefined
+										: ({
+												'--outer':
+													mode === 'space'
+														? 'var(--missing, visible)'
+														: mode === 'empty'
+															? 'var(--missing,)'
+															: 'visible',
+											} as React.CSSProperties)
 							}
 						/>
 						<use
 							href="#rollback-group"
+							visibility={mode === 'multi-input' ? 'hidden' : undefined}
 							x={24}
 							style={{'--outer': 'hidden'} as React.CSSProperties}
 						/>
@@ -1494,12 +1504,12 @@ test('resolves inherited visibility and CSS resets at the painted use', async (t
 	if (t.task.file.projectName !== 'webkit') return t.skip();
 	const composition = {
 		id: 'visibility-reset',
-		width: 288,
+		width: 384,
 		height: 32,
 		fps: 30,
 		durationInFrames: 1,
 		component: () => (
-			<div style={{background: 'white', width: 288, height: 32}}>
+			<div style={{background: 'white', width: 384, height: 32}}>
 				<svg width={0} height={0} style={{position: 'absolute'}}>
 					<defs>
 						<filter id="reset-flood" x="0%" y="0%" width="100%" height="100%">
@@ -1517,6 +1527,9 @@ test('resolves inherited visibility and CSS resets at the painted use', async (t
 					'nested',
 					'empty',
 					'empty-layout',
+					'initial',
+					'animated-visible',
+					'animated-hidden',
 				].map((mode, i) => (
 					<div
 						key={mode}
@@ -1531,6 +1544,13 @@ test('resolves inherited visibility and CSS resets at the painted use', async (t
 						}}
 					>
 						<svg width={32} height={32}>
+							{mode.startsWith('animated-') ? (
+								<style>
+									{'@keyframes show-icon {from,to{visibility:var(--show,hidden)}} #reset-' +
+										mode +
+										' {animation:show-icon 1s linear paused}'}
+								</style>
+							) : null}
 							{mode === 'sheet' ? (
 								<style>{'#reset-sheet {all:initial}'}</style>
 							) : null}
@@ -1571,13 +1591,15 @@ test('resolves inherited visibility and CSS resets at the painted use', async (t
 										width={32}
 										height={32}
 										visibility={
-											mode === 'empty'
-												? 'var(--show,visible)'
-												: ['inherit', 'nested'].includes(mode)
-													? 'inherit'
-													: mode === 'fallback'
-														? 'var(--absent,inherit)'
-														: 'var(--show,hidden)'
+											mode.startsWith('animated-')
+												? undefined
+												: mode === 'initial' || mode === 'empty'
+													? 'var(--show,visible)'
+													: ['inherit', 'nested'].includes(mode)
+														? 'inherit'
+														: mode === 'fallback'
+															? 'var(--absent,inherit)'
+															: 'var(--show,hidden)'
 										}
 									/>
 								)}
@@ -1622,7 +1644,14 @@ test('resolves inherited visibility and CSS resets at the painted use', async (t
 								}
 								style={
 									{
-										'--show': mode === 'empty' ? 'var(--missing,)' : 'visible',
+										'--show':
+											mode === 'initial'
+												? 'initial'
+												: mode === 'animated-hidden'
+													? 'hidden'
+													: mode === 'empty'
+														? 'var(--missing,)'
+														: 'visible',
 										'--outer': 'visible',
 									} as React.CSSProperties
 								}
