@@ -82,21 +82,6 @@ const localMatrix = (style: CSSStyleDeclaration) => {
 	return z ? new DOMMatrix().translate(0, 0, z).multiply(local) : local;
 };
 
-const getInkMatrix = (root: Element, span: Element) => {
-	let matrix = new DOMMatrix();
-	for (
-		let node: Element | null = span;
-		node && node !== root;
-		node = node.parentElement
-	) {
-		const style = getComputedStyle(node);
-		if (canApplyCssTransforms({element: node, computedStyle: style}))
-			matrix = localMatrix(style).multiply(matrix);
-	}
-
-	return matrix;
-};
-
 // Include only transforms below the capture root. Measuring the actual
 // local border box also handles auto-sized inline boxes and fractional sizes.
 const measureInkPlane = (root: Element, element: Element) => {
@@ -128,6 +113,28 @@ const measureInkPlane = (root: Element, element: Element) => {
 		isolated: false,
 	});
 	return {rect: measurement.dimensions, matrix: measurement.totalMatrix};
+};
+
+const getInkMatrix = (root: Element, span: Element) => {
+	let matrix = new DOMMatrix();
+	for (
+		let node: Element | null = span;
+		node && node !== root;
+		node = node.parentElement
+	) {
+		const style = getComputedStyle(node);
+		// Motion paths rotate the local axes before the authored transform.
+		// Use the painter's full measurement only when the chain needs it.
+		if (style.offsetPath && style.offsetPath !== 'none') {
+			const plane = measureInkPlane(root, span);
+			if (plane) return plane.matrix;
+		}
+
+		if (canApplyCssTransforms({element: node, computedStyle: style}))
+			matrix = localMatrix(style).multiply(matrix);
+	}
+
+	return matrix;
 };
 
 const transformOutsets = (

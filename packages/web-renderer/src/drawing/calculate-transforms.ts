@@ -832,7 +832,7 @@ export const calculateTransforms = ({
 			if (
 				filterForPrecompositing &&
 				!svgClip &&
-				element instanceof HTMLElement &&
+				(element instanceof HTMLElement || element instanceof SVGSVGElement) &&
 				/^(inset|polygon|circle|ellipse|path)\(/.test(computedStyle.clipPath)
 			) {
 				svgClip = computedStyle.clipPath;
@@ -846,11 +846,14 @@ export const calculateTransforms = ({
 			if (svgClip) {
 				// A basic shape can be inherited by a child, where its percentages
 				// resolve against a different box. Skip the parent's clip on the
-				// source canvas without changing the CSS value seen by descendants.
+				// HTML source canvas without changing the CSS value seen by descendants.
+				// An SVG root is serialized as one image, so its own clip must
+				// be disabled in that image until the outer filter has run.
 				if (
 					!(
 						filterForPrecompositing &&
 						typeof svgClip === 'string' &&
+						element instanceof HTMLElement &&
 						element.childElementCount
 					)
 				)

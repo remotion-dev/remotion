@@ -717,3 +717,84 @@ test('retains stylesheet clips on SVG filter roots without a promoted clip', asy
 		expected.getImageData(0, 0, 40, 20).data,
 	);
 });
+
+test('keeps box shadow ink when path rotation cancels an authored transform', async () => {
+	const render = async (motion: boolean) =>
+		(
+			await renderStillOnWeb({
+				composition: {
+					id: 'motion-shadow',
+					width: 120,
+					height: 120,
+					durationInFrames: 1,
+					fps: 30,
+					component: () => (
+						<div style={{width: 40, height: 120, opacity: 0.5}}>
+							<div
+								style={{
+									width: 20,
+									height: 20,
+									backgroundColor: 'red',
+									boxShadow: '80px 0 0 blue',
+									...(motion
+										? {
+												offsetPath: 'path("M10 10 V110")',
+												transform: 'rotate(-90deg)',
+											}
+										: {}),
+								}}
+							/>
+						</div>
+					),
+				},
+				frame: 0,
+				inputProps: {},
+				licenseKey: 'free-license',
+				allowHtmlInCanvas: false,
+			})
+		).blob({format: 'png'});
+	expect(
+		(await compareNativePixels(await render(false), await render(true)))
+			.mismatchedPixels,
+	).toBe(0);
+});
+
+test('clips a zoomed SVG after blurring the entire source', async () => {
+	const render = async (clip: boolean) =>
+		(
+			await renderStillOnWeb({
+				composition: {
+					id: 'svg-blur-clip',
+					width: 80,
+					height: 40,
+					durationInFrames: 1,
+					fps: 30,
+					component: () => (
+						<svg
+							width={40}
+							height={20}
+							style={{
+								display: 'block',
+								zoom: 2,
+								filter: 'blur(2px)',
+								clipPath: clip ? 'inset(0 50% 0 0)' : 'none',
+							}}
+						>
+							<rect width={40} height={20} fill="red" />
+						</svg>
+					),
+				},
+				frame: 0,
+				inputProps: {},
+				licenseKey: 'free-license',
+				allowHtmlInCanvas: false,
+			})
+		).canvas();
+	const expected = (await render(false)).getContext('2d')!;
+	expected.clearRect(40, 0, 40, 40);
+	const actual = (await render(true)).getContext('2d')!;
+	const pixels = expected.getImageData(0, 0, 80, 40).data;
+	expect(
+		actual.getImageData(0, 0, 80, 40).data.every((v, i) => v === pixels[i]),
+	).toBe(true);
+});
