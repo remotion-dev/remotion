@@ -520,43 +520,58 @@ test.for(['50%', '16px'])(
 	},
 );
 
-test('includes intermediate filters around zoomed shadow ink', async (t) => {
-	if (!('filter' in CanvasRenderingContext2D.prototype)) return t.skip();
-	const result = await renderStillOnWeb({
-		composition: {
-			id: 'zoomed-chain',
-			width: 100,
-			height: 20,
-			durationInFrames: 1,
-			fps: 30,
-			component: () => (
-				<div
-					style={{width: 80, height: 10, filter: 'drop-shadow(1px 0 0 green)'}}
-				>
+test.for(['visible', 'hidden', 'clip'])(
+	'includes intermediate filters around zoomed shadow ink with overflow %s',
+	async (overflow, t) => {
+		if (!('filter' in CanvasRenderingContext2D.prototype)) return t.skip();
+		const result = await renderStillOnWeb({
+			composition: {
+				id: 'zoomed-chain',
+				width: 100,
+				height: 20,
+				durationInFrames: 1,
+				fps: 30,
+				component: () => (
 					<div
 						style={{
-							width: 10,
+							width: 80,
 							height: 10,
-							filter: 'drop-shadow(40px 0 0 green)',
+							filter: 'drop-shadow(1px 0 0 green)',
 						}}
 					>
 						<div
-							style={{width: 5, height: 5, zoom: 2, boxShadow: '20px 0 0 blue'}}
-						/>
+							style={{
+								overflow,
+								width: overflow === 'visible' ? 10 : 45,
+								height: 10,
+								filter: 'drop-shadow(40px 0 0 green)',
+							}}
+						>
+							<div
+								style={{
+									width: 5,
+									height: 5,
+									zoom: 2,
+									boxShadow: '20px 0 0 blue',
+								}}
+							/>
+						</div>
 					</div>
-				</div>
+				),
+			},
+			frame: 0,
+			licenseKey: 'free-license',
+			inputProps: {},
+			allowHtmlInCanvas: false,
+		});
+		const ctx = (await result.canvas()).getContext('2d')!;
+		expect(
+			Array.from(
+				ctx.getImageData(overflow === 'visible' ? 88 : 84, 5, 1, 1).data,
 			),
-		},
-		frame: 0,
-		licenseKey: 'free-license',
-		inputProps: {},
-		allowHtmlInCanvas: false,
-	});
-	const ctx = (await result.canvas()).getContext('2d')!;
-	expect(Array.from(ctx.getImageData(88, 5, 1, 1).data)).toEqual([
-		0, 128, 0, 255,
-	]);
-});
+		).toEqual([0, 128, 0, 255]);
+	},
+);
 test('captures zoomed child filters in blend groups', async (t) => {
 	if (!('filter' in OffscreenCanvasRenderingContext2D.prototype))
 		return t.skip();
