@@ -307,6 +307,7 @@ export const getClipTemplate = (use: SVGUseElement) => {
 export const getSvgClipForPrecompositing = (
 	clipPath: string,
 	element: Element,
+	filteredSvg: boolean,
 ): SVGClipPathElement | string | null => {
 	if (
 		element instanceof HTMLElement &&
@@ -326,7 +327,10 @@ export const getSvgClipForPrecompositing = (
 	);
 	// HTML targets use an isolated SVG mask. Native clipPath painting
 	// unions overlapping shapes even when their winding directions differ.
-	if (element instanceof HTMLElement) {
+	if (
+		element instanceof HTMLElement ||
+		(filteredSvg && children.length === 1)
+	) {
 		return children.every(
 			(node) =>
 				isClipShape(node) ||

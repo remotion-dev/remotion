@@ -794,11 +794,12 @@ export const processNode = async ({
 		const clipToParent =
 			// Crop the capture only. handleMask positions its tiles against
 			// the original element dimensions, independent of the layer rect.
-			(filter
-				? filteredGradients || spatialFilter
-				: opacity < 1 ||
-					precompositing.needsMaskImage ||
-					precompositing.needsBlendMode !== null) &&
+			!filter?.includes('url(') &&
+			(filteredGradients ||
+				spatialFilter ||
+				opacity < 1 ||
+				precompositing.needsMaskImage ||
+				precompositing.needsBlendMode !== null) &&
 			!is3DPrecomposition &&
 			(!precompositing.needsSvgClip ||
 				(spatialFilter && typeof precompositing.needsSvgClip === 'string')) &&

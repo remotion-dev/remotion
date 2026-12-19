@@ -1001,7 +1001,7 @@ export const calculateTransforms = ({
 
 			svgClip = filterHandled
 				? null
-				: getSvgClipForPrecompositing(computedStyle.clipPath, parent);
+				: getSvgClipForPrecompositing(computedStyle.clipPath, parent, false);
 			blendMode = getBlendMode(computedStyle.mixBlendMode);
 			// In CSS, an element blends together with its descendants as one group,
 			// and its filter and opacity apply to that group as a whole.
@@ -1027,6 +1027,21 @@ export const calculateTransforms = ({
 				: needsGroup && computedStyle.filter !== 'none'
 					? computedStyle.filter
 					: filterRequiresPrecompositing(computedStyle.filter);
+
+			// A single URL shape normally clips the source during drawing. A
+			// precomposed SVG needs the shape on the filtered output instead.
+			if (
+				filterForPrecompositing &&
+				!svgClip &&
+				element instanceof SVGSVGElement &&
+				computedStyle.clipPath.startsWith('url(')
+			) {
+				svgClip = getSvgClipForPrecompositing(
+					computedStyle.clipPath,
+					element,
+					true,
+				);
+			}
 
 			// CSS clips the filtered result. Leave the source uncut so pixels
 			// outside the shape can still contribute to the blur.
