@@ -152,8 +152,8 @@ test.for(['fixed', 'sticky'] as const)(
 	},
 );
 
-test.for(['foreground', 'mask', 'opacity group'])(
-	'retains half-pixel baseline movement in a fractionally scrolled %s at scale one',
+test.for(['foreground', 'mask', 'opacity group', 'filtered mask'])(
+	'retains half-pixel baseline movement in a %s at scale one',
 	async (mode, t) => {
 		if (t.task.file.projectName !== 'chromium') return t.skip();
 		const paint = vi.spyOn(
@@ -172,7 +172,7 @@ test.for(['foreground', 'mask', 'opacity group'])(
 					<div
 						ref={(node) => {
 							// Model a HiDPI scroll offset even when scrollTop rounds to integers.
-							if (node)
+							if (node && mode !== 'filtered mask')
 								Object.defineProperty(node, 'scrollTop', {
 									value: 0.5,
 									configurable: true,
@@ -187,11 +187,15 @@ test.for(['foreground', 'mask', 'opacity group'])(
 					>
 						<div
 							style={{
-								backgroundImage:
-									mode === 'mask' ? 'linear-gradient(red,red)' : 'none',
-								backgroundClip: mode === 'mask' ? 'text' : 'border-box',
+								filter: mode === 'filtered mask' ? 'brightness(1)' : 'none',
+								WebkitTextStroke:
+									mode === 'filtered mask' ? '1px black' : undefined,
+								backgroundImage: mode.includes('mask')
+									? 'linear-gradient(red,red)'
+									: 'none',
+								backgroundClip: mode.includes('mask') ? 'text' : 'border-box',
 								opacity: mode === 'opacity group' ? 0.5 : 1,
-								color: mode === 'mask' ? 'transparent' : 'red',
+								color: mode.includes('mask') ? 'transparent' : 'red',
 							}}
 						>
 							<span>A</span>
@@ -210,7 +214,7 @@ test.for(['foreground', 'mask', 'opacity group'])(
 		const baselines = (letter: string) =>
 			paint.mock.calls.filter(([text]) => text === letter).map(([, , y]) => y);
 		const first = baselines('A');
-		expect(first).toHaveLength(mode === 'mask' ? 2 : 1);
+		expect(first).toHaveLength(mode.includes('mask') ? 2 : 1);
 		expect(baselines('B')).toEqual(first.map((y) => y - 0.5));
 	},
 );

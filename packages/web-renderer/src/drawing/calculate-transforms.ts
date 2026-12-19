@@ -567,6 +567,7 @@ const resolveProjectedTransform = (
 };
 
 export type TextMeasurement = {
+	preserveFilteredBaseline?: boolean;
 	layerTop: number | null;
 	disableTextSnap: boolean | null;
 	upscaled: boolean | null;
@@ -1386,6 +1387,11 @@ export const calculateTransforms = ({
 		) &&
 		transforms.every((t) => t.matrices.every((m) => m.is2D)) &&
 		!hasFractionalScroll(element, rootElement);
+	if (textMeasurement && hasFilter && !canSnapText(null)) {
+		// Filtered foreground and background-clip masks share a CSS baseline.
+		textMeasurement.preserveFilteredBaseline = true;
+	}
+
 	// A translation-only root preserves the CSS baseline even when opacity
 	// moves plain text or a clipped foreground into its own layer.
 	if (

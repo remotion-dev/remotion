@@ -255,6 +255,7 @@ export const drawText = ({
 			// fractionally scrolled baseline would undo that movement.
 			const snapUnitBaseline =
 				(!onlyBackgroundClipText || !textMeasurement.disableTextSnap) &&
+				!textMeasurement.preserveFilteredBaseline &&
 				layerTop === null &&
 				isChromium &&
 				scale === 1 &&
