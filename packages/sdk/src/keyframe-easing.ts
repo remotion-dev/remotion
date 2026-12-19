@@ -148,10 +148,82 @@ export const getEditorKeyframeEasingSegments = ({
 	);
 };
 
+/** Why the easing of a segment cannot be read or changed. The application writes the text. */
+export type TimelineKeyframeEasingReason =
+	/** The prop has no keyframes in the source. */
+	| 'not-keyframed'
+	/** The field holds its value until the next keyframe, or the interpolation does not accept an easing. */
+	| 'easing-not-editable'
+	/** The prop has no segment with this index, for example because a keyframe was removed after the segment was selected. */
+	| 'segment-not-found';
+
+/** The easing of a segment, or why it cannot be edited. */
+export type TimelineKeyframeEasingResult =
+	| {
+			readonly canEdit: true;
+			/** The easing of the segment; linear when the source does not set one. */
+			readonly easing: EditorKeyframeEasing;
+	  }
+	| {
+			readonly canEdit: false;
+			readonly reason: TimelineKeyframeEasingReason;
+	  };
+
+/**
+ * The easing of the segment between two adjacent keyframes of a prop, or why
+ * it cannot be edited.
+ */
+export const getTimelineKeyframeEasing = ({
+	schema,
+	key,
+	propStatus,
+	segmentIndex,
+}: {
+	readonly schema: InteractivitySchema;
+	readonly key: string;
+	readonly propStatus: CanUpdateSequencePropStatus | null;
+	readonly segmentIndex: number;
+}): TimelineKeyframeEasingResult => {
+	if (propStatus?.status !== 'keyframed') {
+		return {canEdit: false, reason: 'not-keyframed'};
+	}
+
+	if (
+		!canEditKeyframeEasing({field: getSchemaField(schema, key), propStatus})
+	) {
+		return {canEdit: false, reason: 'easing-not-editable'};
+	}
+
+	if (
+		!Number.isInteger(segmentIndex) ||
+		segmentIndex < 0 ||
+		segmentIndex >= propStatus.keyframes.length - 1
+	) {
+		return {canEdit: false, reason: 'segment-not-found'};
+	}
+
+	return {
+		canEdit: true,
+		easing: getKeyframeSegmentEasing(propStatus, segmentIndex),
+	};
+};
+
+/** The change that sets the easing of a segment, or why it cannot be set. */
+export type EditorKeyframeEasingChangeResult =
+	| {
+			readonly canEdit: true;
+			readonly change: EditorKeyframeChange<
+				Extract<EditorKeyframeOperation, {readonly type: 'easing'}>
+			>;
+	  }
+	| {
+			readonly canEdit: false;
+			readonly reason: TimelineKeyframeEasingReason;
+	  };
+
 /**
  * The change that sets the easing of the segment between two adjacent
- * keyframes. `null` when the easing of the prop cannot be edited or the
- * segment does not exist.
+ * keyframes, or why the easing cannot be set.
  */
 export const getEditorKeyframeEasingChange = ({
 	nodePathInfo,
@@ -169,24 +241,25 @@ export const getEditorKeyframeEasingChange = ({
 	readonly propStatus: CanUpdateSequencePropStatus;
 	readonly segmentIndex: number;
 	readonly easing: EditorKeyframeEasing;
-}): EditorKeyframeChange<
-	Extract<EditorKeyframeOperation, {readonly type: 'easing'}>
-> | null => {
-	if (
-		propStatus.status !== 'keyframed' ||
-		!canEditKeyframeEasing({field: getSchemaField(schema, key), propStatus}) ||
-		!Number.isInteger(segmentIndex) ||
-		segmentIndex < 0 ||
-		segmentIndex >= propStatus.keyframes.length - 1
-	) {
-		return null;
+}): EditorKeyframeEasingChangeResult => {
+	const current = getTimelineKeyframeEasing({
+		schema,
+		key,
+		propStatus,
+		segmentIndex,
+	});
+	if (!current.canEdit) {
+		return current;
 	}
 
 	return {
-		nodePathInfo,
-		effectIndex,
-		key,
-		schema,
-		operation: {type: 'easing', segmentIndex, easing},
+		canEdit: true,
+		change: {
+			nodePathInfo,
+			effectIndex,
+			key,
+			schema,
+			operation: {type: 'easing', segmentIndex, easing},
+		},
 	};
 };

@@ -113,11 +113,23 @@ export {
 	editorKeyframeEasingPresets,
 	getEditorKeyframeEasingChange,
 	getEditorKeyframeEasingSegments,
+	getTimelineKeyframeEasing,
 } from './keyframe-easing';
 export type {
+	EditorKeyframeEasingChangeResult,
 	EditorKeyframeEasingPreset,
 	EditorKeyframeEasingSegment,
+	TimelineKeyframeEasingReason,
+	TimelineKeyframeEasingResult,
 } from './keyframe-easing';
+export {
+	areTimelineKeyframeEasingsEqual,
+	getTimelineKeyframeEasingFields,
+	getTimelineKeyframeEasingFunction,
+	getTimelineKeyframeEasingToWrite,
+	timelineKeyframeEasingLimits,
+} from './keyframe-easing-value';
+export type {TimelineKeyframeEasingFields} from './keyframe-easing-value';
 export {
 	getEditorKeyframeSettings,
 	getEditorKeyframeSettingsChange,
