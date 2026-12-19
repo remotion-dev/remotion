@@ -262,55 +262,69 @@ test.for(['blur(2px)', 'drop-shadow(-4px 0 0 blue)'])(
 	},
 );
 
-test('keeps a rotated shadow inside a zoomed blur layer', async () => {
-	const render = async (rotated: boolean) => {
-		const result = await renderStillOnWeb({
-			composition: {
-				id: 'rotated-shadow',
-				width: 72,
-				height: 232,
-				durationInFrames: 1,
-				fps: 30,
-				component: () => (
-					<div
-						style={{
-							width: 72,
-							height: 232,
-							backgroundColor: 'white',
-							padding: 16,
-						}}
-					>
-						<div style={{zoom: 2, width: 20, height: 20, filter: 'blur(1px)'}}>
+test.for(['blur', 'opacity'])(
+	'keeps a rotated shadow inside a zoomed %s layer',
+	async (mode) => {
+		const render = async (rotated: boolean) => {
+			const result = await renderStillOnWeb({
+				composition: {
+					id: 'rotated-shadow',
+					width: 72,
+					height: 232,
+					durationInFrames: 1,
+					fps: 30,
+					component: () => (
+						<div
+							style={{
+								width: 72,
+								height: 232,
+								backgroundColor: 'white',
+								padding: 16,
+							}}
+						>
 							<div
-								style={{
-									width: 20,
-									height: 20,
-									backgroundColor: 'red',
-									transform: rotated ? 'rotate(90deg)' : 'none',
-									boxShadow: rotated ? '80px 0 0 blue' : '0 80px 0 blue',
-								}}
-							/>
+								style={
+									mode === 'blur'
+										? {zoom: 2, width: 20, height: 20, filter: 'blur(1px)'}
+										: {width: 40, height: 120, opacity: 0.5}
+								}
+							>
+								<div
+									style={{
+										width: 20,
+										height: 20,
+										backgroundColor: 'red',
+										zoom: mode === 'blur' ? 1 : 2,
+										transform: rotated ? 'rotate(90deg)' : 'none',
+										boxShadow: rotated ? '80px 0 0 blue' : '0 80px 0 blue',
+									}}
+								/>
+							</div>
 						</div>
-					</div>
-				),
-			},
-			frame: 0,
-			licenseKey: 'free-license',
-			inputProps: {},
-			allowHtmlInCanvas: false,
-		});
-		const ctx = (await result.canvas()).getContext('2d')!;
-		expect(Array.from(ctx.getImageData(36, 196, 1, 1).data)).toEqual([
-			0, 0, 255, 255,
-		]);
-		return result.blob({format: 'png'});
-	};
+					),
+				},
+				frame: 0,
+				licenseKey: 'free-license',
+				inputProps: {},
+				allowHtmlInCanvas: false,
+			});
+			const ctx = (await result.canvas()).getContext('2d')!;
+			const pixel = Array.from(ctx.getImageData(36, 196, 1, 1).data);
+			if (mode === 'blur') expect(pixel).toEqual([0, 0, 255, 255]);
+			else {
+				expect(pixel[2]).toBe(255);
+				expect(pixel[0]).toBeLessThan(pixel[2]);
+			}
 
-	expect(
-		(await compareNativePixels(await render(false), await render(true)))
-			.mismatchedPixels,
-	).toBe(0);
-});
+			return result.blob({format: 'png'});
+		};
+
+		expect(
+			(await compareNativePixels(await render(false), await render(true)))
+				.mismatchedPixels,
+		).toBe(0);
+	},
+);
 
 test('keeps the left bearing of text in a zoomed blur group', async () => {
 	// Keep the same offscreen text rasterization on both sides. Padding
@@ -391,6 +405,42 @@ test('keeps the full shadow of a zoomed leaf under an identity blur', async () =
 
 	expect(
 		(await compareNativePixels(await render(false), await render(true)))
+			.mismatchedPixels,
+	).toBe(0);
+});
+
+test('clips an inset shadow to the zoomed padding box', async () => {
+	const render = async (zoom: number) => {
+		const result = await renderStillOnWeb({
+			composition: {
+				id: 'zoomed-inset',
+				width: 30,
+				height: 30,
+				fps: 30,
+				durationInFrames: 1,
+				component: () => (
+					<div
+						style={{
+							width: 30 / zoom,
+							height: 30 / zoom,
+							boxSizing: 'border-box',
+							zoom,
+							border: 5 / zoom + 'px solid transparent',
+							boxShadow: 'inset ' + 2 / zoom + 'px 0 black',
+						}}
+					/>
+				),
+			},
+			frame: 0,
+			inputProps: {},
+			licenseKey: 'free-license',
+			allowHtmlInCanvas: false,
+		});
+		return result.blob({format: 'png'});
+	};
+
+	expect(
+		(await compareNativePixels(await render(1), await render(0.5)))
 			.mismatchedPixels,
 	).toBe(0);
 });
