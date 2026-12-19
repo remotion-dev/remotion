@@ -491,6 +491,7 @@ test.for([null, 'color:blue'])(
 		t.onTestFinished(() => host.remove());
 		{
 			using plan = calculateTransforms({
+				visibility: null,
 				element,
 				rootElement: host,
 				transformStyleCache: new WeakMap(),
@@ -2066,3 +2067,105 @@ test.for(
 		src.mockRestore();
 	}
 });
+
+test('keeps the authored scope open through a synthetic SVG viewport', async (t) => {
+	if (!window.CSSScopeRule) return t.skip();
+	const render = async (scoped: boolean) =>
+		(
+			await renderStillOnWeb({
+				composition: {
+					...repeatingGradients,
+					width: 48,
+					height: 24,
+					component: () => (
+						<svg
+							width={48}
+							height={24}
+							style={{backgroundImage: 'linear-gradient(red,red)'}}
+						>
+							<style>
+								{scoped
+									? '@scope (:root) to (foreignObject) { .scope-probe { fill:lime } }'
+									: '.scope-probe {fill:lime}'}
+							</style>
+							<rect
+								width={24}
+								height={24}
+								className="scope-probe"
+								style={{mixBlendMode: 'screen'}}
+							/>
+						</svg>
+					),
+				},
+				frame: 0,
+				inputProps: {},
+				licenseKey: 'free-license',
+				allowHtmlInCanvas: false,
+			})
+		).blob({format: 'png'});
+	expect(
+		(await compareNativePixels(await render(false), await render(true)))
+			.mismatchedPixels,
+	).toBe(0);
+});
+
+test.for([20, 28, 26])(
+	'preserves both space distributions on an SVG retry with a %ipx second tile',
+	async (width) => {
+		const render = async () =>
+			(
+				await renderStillOnWeb({
+					composition: {
+						...repeatingGradients,
+						width: 120,
+						height: 80,
+						component: () => (
+							<svg
+								width={120}
+								height={80}
+								style={{
+									boxSizing: 'border-box',
+									padding: 10,
+									backgroundImage:
+										'linear-gradient(red,red),linear-gradient(blue,blue)',
+									backgroundOrigin: 'content-box',
+									backgroundPosition: '0 0,0 30px',
+									backgroundSize:
+										width === 26
+											? '30px 17px,26px 16px'
+											: '30px 18px,' + width + 'px 18px',
+									backgroundRepeat: width === 26 ? 'space' : 'space no-repeat',
+								}}
+							>
+								<rect
+									width={40}
+									height={50}
+									fill="lime"
+									style={{mixBlendMode: 'screen'}}
+								/>
+							</svg>
+						),
+					},
+					frame: 0,
+					inputProps: {},
+					licenseKey: 'free-license',
+					allowHtmlInCanvas: false,
+				})
+			).blob({format: 'png'});
+		const expected = await render();
+		const src = vi
+			.spyOn(HTMLImageElement.prototype, 'src', 'set')
+			.mockImplementationOnce(function (this: HTMLImageElement) {
+				this.dispatchEvent(new Event('error'));
+			});
+		try {
+			const actual = await render();
+			expect(src.mock.calls[1][0]).toMatch(/^blob:/);
+			expect(
+				(await compareNativePixels(expected, actual)).mismatchedPixels,
+			).toBe(0);
+		} finally {
+			src.mockRestore();
+		}
+	},
+);

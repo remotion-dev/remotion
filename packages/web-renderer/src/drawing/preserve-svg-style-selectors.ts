@@ -208,7 +208,12 @@ export const preserveSvgAttributeSelectors = ({
 					// Namespace-qualified selectors cannot be queried with matches().
 				}
 
-				const end = rule.end ? ` to (${rule.end})` : '';
+				// A synthetic foreignObject must not terminate an authored scope.
+				const limit =
+					rule.end && viewportSelector
+						? `:is(${rule.end}):where(:not(${viewportSelector}))`
+						: rule.end;
+				const end = limit ? ` to (${limit})` : '';
 				return `@scope (:is(${rule.start}):where(:not(${exclude})))${end} `;
 			}
 

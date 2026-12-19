@@ -682,6 +682,50 @@ const resolveRepeat = (mode: string, length: number, dimension: number) =>
 			? 'no-repeat'
 			: mode;
 
+// Space ignores background-position. A viewport expanded for another
+// layer is usable only if both the interval and the phase still match.
+// Otherwise place the visible tiles explicitly, including padding overhang.
+const spacePositions = ({
+	snapSpacing,
+	start,
+	length,
+	size,
+	extent,
+	origin,
+	span,
+}: {
+	snapSpacing: boolean;
+	start: number;
+	length: number;
+	size: number;
+	extent: number;
+	origin: number;
+	span: number;
+}) => {
+	if (size <= 0 || length < 2 * size) return null;
+	const count = Math.floor(length / size);
+	const pitch = (length - size) / (count - 1);
+	// WebKit rounds the distance between consecutive tile origins.
+	const step =
+		snapSpacing && Number.isInteger(size) ? Math.round(pitch) : pitch;
+	if (!Number.isFinite(step) || step <= 0) return null;
+	const slots = Math.floor(span / size);
+	if (
+		slots >= 2 &&
+		(span - size) / (slots - 1) === step &&
+		Number.isInteger((start - origin) / step)
+	)
+		return null;
+	if (step === size) return {first: start, step, count: 1, repeat: 'repeat'};
+	const first = start - Math.ceil(start / step) * step;
+	return {
+		first,
+		step,
+		count: Math.ceil((extent - first) / step),
+		repeat: 'no-repeat',
+	};
+};
+
 // Firefox can expose every layer while returning an empty shorthand.
 // Setting that empty value on the clone would erase all of its paint.
 const backgroundProperties = (style: CSSStyleDeclaration) =>
@@ -729,6 +773,65 @@ const restoreInset = async (
 		canvas.height = 0;
 	}
 };
+
+// Chromium samples a fractional space interval differently from individual
+// no-repeat images. Paint at the authored size, then crop from the first
+// tile origin to the last. This gives an integral repeating span without
+// rounding each intermediate tile to a CSS pixel.
+const spacedImage = ({
+	svg,
+	width,
+	height,
+	periodX,
+	periodY,
+	image,
+	size,
+	repeat,
+	position,
+}: {
+	svg: SVGSVGElement;
+	width: number;
+	height: number;
+	periodX: number;
+	periodY: number;
+	image: string;
+	size: string;
+	repeat: string;
+	position: string;
+}) => {
+	const make = (w: number, h: number) => {
+		const doc = svg.ownerDocument.createElementNS(
+			'http://www.w3.org/2000/svg',
+			'svg',
+		);
+		doc.setAttribute('width', String(w));
+		doc.setAttribute('height', String(h));
+		return doc;
+	};
+
+	const url = (doc: SVGSVGElement) =>
+		'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(serializeSvg(doc));
+	const full = make(width, height);
+	full.style.backgroundImage = image;
+	full.style.backgroundSize = size;
+	full.style.backgroundRepeat = repeat;
+	full.style.backgroundPosition = position;
+	const crop = make(periodX, periodY);
+	const layerImage = svg.ownerDocument.createElementNS(
+		'http://www.w3.org/2000/svg',
+		'image',
+	);
+	layerImage.setAttribute('width', String(width));
+	layerImage.setAttribute('height', String(height));
+	layerImage.setAttribute('href', url(full));
+	crop.append(layerImage);
+	return 'url("' + url(crop) + '")';
+};
+
+const fractionalSpacing = (length: number, size: number) =>
+	size > 0 &&
+	length >= 2 * size &&
+	!Number.isInteger((length - size) / (Math.floor(length / size) - 1));
 
 const restoreSvgBox = (
 	root: SVGSVGElement,
@@ -825,11 +928,22 @@ const restoreSvgBox = (
 				viewport = rect;
 		}
 
+		const chromium = /Chrome\/|Chromium\//.test(
+			svg.ownerDocument.defaultView?.navigator.userAgent ?? '',
+		);
+		const snapSpacing = isWebKit(
+			svg.ownerDocument.defaultView?.navigator.userAgent ?? '',
+		);
+		const repaint = new Map<number, string>();
+		const indices: number[] = [];
+		let extraLayers = 0;
+		let extraCharacters = 0;
 		const sizes: string[] = [];
 		const positions: string[] = [];
 		const repeats: string[] = [];
 		for (const [index, entry] of tiles.entries()) {
 			if (!entry) {
+				indices.push(index);
 				sizes.push(size(index));
 				positions.push(position(index));
 				repeats.push(repeat(index));
@@ -851,22 +965,143 @@ const restoreSvgBox = (
 				basis !== 0
 					? (value / basis) * 100 + '%'
 					: value + 'px';
-			sizes.push(
-				length(tile.width, viewport.width) +
-					' ' +
-					length(tile.height, viewport.height),
-			);
-			positions.push(
-				length(tile.x - viewport.x, viewport.width - tile.width) +
-					' ' +
-					length(tile.y - viewport.y, viewport.height - tile.height),
-			);
-			// Round has already fitted the tile to its original positioning area.
-			const horizontal = resolveRepeat(rx, area.width, tile.width);
-			const vertical = resolveRepeat(ry, area.height, tile.height);
-			repeats.push(
-				horizontal === vertical ? horizontal : horizontal + ' ' + vertical,
-			);
+			const x =
+				rx === 'space'
+					? spacePositions({
+							snapSpacing,
+							start: area.x,
+							length: area.width,
+							size: tile.width,
+							extent: rect.width,
+							origin: viewport.x,
+							span: viewport.width,
+						})
+					: null;
+			const y =
+				ry === 'space'
+					? spacePositions({
+							snapSpacing,
+							start: area.y,
+							length: area.height,
+							size: tile.height,
+							extent: rect.height,
+							origin: viewport.y,
+							span: viewport.height,
+						})
+					: null;
+			const fractionalX =
+				rx === 'space' && fractionalSpacing(area.width, tile.width);
+			const fractionalY =
+				ry === 'space' && fractionalSpacing(area.height, tile.height);
+			if (
+				chromium &&
+				(fractionalX || fractionalY) &&
+				images[index].includes('gradient(') &&
+				[area.width, area.height, tile.width, tile.height].every(
+					Number.isInteger,
+				) &&
+				fitsGradientSurface(area.width, area.height)
+			) {
+				const across = Boolean(x || fractionalX);
+				const down = Boolean(y || fractionalY);
+				const width = across ? area.width : viewport.width;
+				const height = down ? area.height : viewport.height;
+				const periodX = across ? width - tile.width : width;
+				const periodY = down ? height - tile.height : height;
+				repaint.set(
+					index,
+					spacedImage({
+						svg,
+						width,
+						height,
+						periodX,
+						periodY,
+						image: images[index],
+						size: tile.width + 'px ' + tile.height + 'px',
+						repeat:
+							resolveRepeat(rx, area.width, tile.width) +
+							' ' +
+							resolveRepeat(ry, area.height, tile.height),
+						position:
+							tile.x - viewport.x + 'px ' + (tile.y - viewport.y) + 'px',
+					}),
+				);
+				indices.push(index);
+				sizes.push(periodX + 'px ' + periodY + 'px');
+				positions.push(
+					(across ? area.x - viewport.x : 0) +
+						'px ' +
+						(down ? area.y - viewport.y : 0) +
+						'px',
+				);
+				repeats.push(
+					(across ? 'repeat' : 'no-repeat') +
+						' ' +
+						(down ? 'repeat' : 'no-repeat'),
+				);
+				continue;
+			}
+
+			// Bound the serialized image even with microscopic tiles or embedded data URLs.
+			const copies = (x?.count ?? 1) * (y?.count ?? 1);
+			const replay =
+				copies >= 1 &&
+				extraLayers + copies - 1 <= 1024 &&
+				extraCharacters + (copies - 1) * images[index].length <=
+					4 * 1024 * 1024;
+			const columns = replay && x ? x.count : 1;
+			const rows = replay && y ? y.count : 1;
+			extraLayers += columns * rows - 1;
+			extraCharacters += (columns * rows - 1) * images[index].length;
+			const horizontal =
+				replay && x ? x.repeat : resolveRepeat(rx, area.width, tile.width);
+			const vertical =
+				replay && y ? y.repeat : resolveRepeat(ry, area.height, tile.height);
+			for (let row = 0; row < rows; row++) {
+				for (let column = 0; column < columns; column++) {
+					indices.push(index);
+					sizes.push(
+						length(tile.width, viewport.width) +
+							' ' +
+							length(tile.height, viewport.height),
+					);
+					const left = replay && x ? x.first + column * x.step : tile.x;
+					const top = replay && y ? y.first + row * y.step : tile.y;
+					positions.push(
+						length(left - viewport.x, viewport.width - tile.width) +
+							' ' +
+							length(top - viewport.y, viewport.height - tile.height),
+					);
+					repeats.push(
+						horizontal === vertical ? horizontal : horizontal + ' ' + vertical,
+					);
+				}
+			}
+		}
+
+		if (extraLayers || repaint.size) {
+			for (const property of [
+				'background-image',
+				'background-blend-mode',
+				'background-clip',
+				'background-origin',
+				'background-attachment',
+			]) {
+				const value = style.getPropertyValue(property);
+				if (!value) continue;
+				const original = layer(value);
+				root.style.setProperty(
+					property,
+					indices
+						.map((i) =>
+							property === 'background-image'
+								? (repaint.get(i) ?? images[i])
+								: original(i),
+						)
+						.join(', '),
+					'important',
+				);
+			}
 		}
 
 		if (imageElement && viewport !== rect) {
