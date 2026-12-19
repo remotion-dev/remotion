@@ -1277,6 +1277,33 @@ test.for([
 		},
 		zoom: 1,
 	},
+	{name: 'inset control', style: {boxShadow: 'none'}, zoom: 1},
+	{name: 'inset shadow', style: {boxShadow: 'inset 8px 0 black'}, zoom: 1},
+	{
+		name: 'inset over background',
+		style: {border: 'none', padding: 0, boxShadow: 'inset 8px 0 black'},
+		zoom: 1,
+	},
+	{
+		name: 'inset clipped content background',
+		style: {backgroundClip: 'content-box', boxShadow: 'inset 8px 0 black'},
+		zoom: 1,
+	},
+	{
+		name: 'inset mixed clips',
+		style: {
+			backgroundImage: 'linear-gradient(red,red), linear-gradient(blue,blue)',
+			backgroundClip: 'content-box, border-box',
+			boxShadow: 'inset 8px 0 black',
+		},
+		zoom: 1,
+	},
+	{name: 'inset zoom', style: {boxShadow: 'inset 8px 0 black'}, zoom: 2},
+	{
+		name: 'inset with spread',
+		style: {boxShadow: 'inset 0 0 0 10px black'},
+		zoom: 1,
+	},
 	{name: 'zoomed content-box', style: {backgroundClip: 'content-box'}, zoom: 2},
 	{
 		name: 'blend',
@@ -1289,31 +1316,34 @@ test.for([
 ] as const)(
 	'keeps the border and padding when a blended SVG requires a blob URL with $name',
 	async ({style, zoom}) => {
+		const composition = {
+			...repeatingGradients,
+			width: 120 * zoom,
+			height: 80 * zoom,
+			component: () => (
+				<AbsoluteFill style={{backgroundColor: 'white', zoom}}>
+					<style>
+						{
+							'.blob-box {background:linear-gradient(red,red);border:6px solid lime;padding:4px;box-sizing:border-box}'
+						}
+					</style>
+					<svg className="blob-box" style={style} width={120} height={80}>
+						<rect
+							width={20}
+							height={20}
+							fill={'boxShadow' in style ? 'lime' : 'black'}
+							style={{
+								mixBlendMode: 'boxShadow' in style ? 'screen' : 'multiply',
+							}}
+						/>
+					</svg>
+				</AbsoluteFill>
+			),
+		};
 		const render = async () =>
 			(
 				await renderStillOnWeb({
-					composition: {
-						...repeatingGradients,
-						width: 120 * zoom,
-						height: 80 * zoom,
-						component: () => (
-							<AbsoluteFill style={{backgroundColor: 'white', zoom}}>
-								<style>
-									{
-										'.blob-box {background:linear-gradient(red,red);border:6px solid lime;padding:4px;box-sizing:border-box}'
-									}
-								</style>
-								<svg className="blob-box" style={style} width={120} height={80}>
-									<rect
-										width={20}
-										height={20}
-										fill="black"
-										style={{mixBlendMode: 'multiply'}}
-									/>
-								</svg>
-							</AbsoluteFill>
-						),
-					},
+					composition,
 					frame: 0,
 					inputProps: {},
 					licenseKey: 'free-license',
@@ -1321,6 +1351,7 @@ test.for([
 				})
 			).blob({format: 'png'});
 		const reference = await render();
+
 		const src = vi
 			.spyOn(HTMLImageElement.prototype, 'src', 'set')
 			.mockImplementationOnce(function (this: HTMLImageElement) {
@@ -1328,6 +1359,25 @@ test.for([
 			});
 		try {
 			const fallback = await render();
+			// A zoomed WebKit SVG also needs standalone paint on the first load.
+			// Check the shadow itself independently of the retry comparison.
+			if ('boxShadow' in style && style.boxShadow !== 'none') {
+				const bitmap = await createImageBitmap(fallback);
+				try {
+					const ctx = new OffscreenCanvas(
+						bitmap.width,
+						bitmap.height,
+					).getContext('2d')!;
+					ctx.drawImage(bitmap, 0, 0);
+					const x = 'border' in style ? 4 : 8;
+					expect(
+						Array.from(ctx.getImageData(x * zoom, 40 * zoom, 1, 1).data),
+					).toEqual([0, 0, 0, 255]);
+				} finally {
+					bitmap.close();
+				}
+			}
+
 			expect(src.mock.calls[1][0]).toMatch(/^blob:/);
 			expect(
 				(await compareNativePixels(reference, fallback)).mismatchedPixels,

@@ -1,6 +1,11 @@
 import type {VisibilitySnapshot} from '../internal-state';
 import {getBackgroundImageRect, splitAtTopLevel} from './background-image-rect';
-import {getShadowOutsets, parseBoxShadow} from './draw-box-shadow';
+import {parseBorderRadius} from './border-radius';
+import {
+	drawBorderRadius,
+	getShadowOutsets,
+	parseBoxShadow,
+} from './draw-box-shadow';
 import {
 	getEmbeddedFontStyleForSvg,
 	insertFontStyleInSvg,
@@ -13,10 +18,12 @@ import {
 } from './get-padding-box';
 import {fitsGradientSurface} from './gradient-surface';
 import {hasLocalLayers} from './inset-paint';
+import {isWebKit} from './opacity';
 import {
 	preserveSvgAttributeSelectors,
 	svgStylesBeforeFilter,
 } from './preserve-svg-style-selectors';
+import {imageBlobDataUrl} from './raster-image-loader';
 import {loadFallbackShadow, wrapShadowedSvg} from './wrap-shadowed-svg';
 
 const textFontProperties = [
@@ -102,6 +109,7 @@ const drawableBySvg = new WeakMap<
 	{
 		fontStyleKey: string | null;
 		serializedSvg: string;
+		standaloneInset: boolean;
 		drawable: Promise<HTMLImageElement>;
 	}
 >();
@@ -687,6 +695,37 @@ const backgroundProperties = (style: CSSStyleDeclaration) =>
 			];
 
 type RasterSizes = ReadonlyMap<number, {width: number; height: number}>;
+// A nested SVG loses its CSS box in the blob fallback. Preserve paint
+// order by placing the inset shadow between the root background and content.
+const restoreInset = async (
+	svg: SVGSVGElement,
+	box: {width: number; height: number},
+) => {
+	const {width, height} = box;
+	if (!fitsGradientSurface(width, height)) return null;
+	const canvas = new OffscreenCanvas(Math.ceil(width), Math.ceil(height));
+	try {
+		const ctx = canvas.getContext('2d')!;
+		ctx.scale(canvas.width / width, canvas.height / height);
+		drawBorderRadius({
+			element: svg,
+			ctx,
+			rect: new DOMRect(0, 0, width, height),
+			computedStyle: svg.style,
+			borderRadius: parseBorderRadius({
+				borderRadius: svg.style.borderRadius,
+				width,
+				height,
+			}),
+			inset: true,
+		});
+		return await imageBlobDataUrl(await canvas.convertToBlob(), null);
+	} finally {
+		canvas.width = 0;
+		canvas.height = 0;
+	}
+};
+
 const restoreSvgBox = (
 	root: SVGSVGElement,
 	svg: SVGSVGElement,
@@ -869,18 +908,25 @@ export const svgBackgroundBands = new WeakMap<
 const loadBackgroundBands = async (
 	root: SVGSVGElement,
 	image: HTMLImageElement,
+	inset: SVGImageElement | null,
 ) => {
 	const clips = splitAtTopLevel(root.style.backgroundClip, ',');
-	if (clips.length < 2) return;
+	if (clips.length < 2 && !(inset && clips[0] === 'content-box')) return;
 	const images = splitAtTopLevel(root.style.backgroundImage, ',');
 	const boxes = images.map((_, i) => clips[i % clips.length]);
-	const order = ['content-box', 'padding-box', 'border-box'].filter((box) =>
-		boxes.includes(box),
+	const order = ['content-box', 'padding-box', 'border-box'].filter(
+		(box) =>
+			boxes.includes(box) ||
+			(box === 'padding-box' &&
+				Boolean(inset) &&
+				boxes.includes('content-box')),
 	);
 	if (!order.length) return;
 	const bands: BackgroundBand[] = [{clip: order[0], image}];
 	for (let i = 1; i < order.length; i++) {
 		const outer = root.cloneNode(false) as SVGSVGElement;
+		if (inset && order[i] === 'padding-box')
+			outer.append(inset.cloneNode(true));
 		const layers = images.map((value, index) =>
 			order.indexOf(boxes[index]) >= i ? value : 'none',
 		);
@@ -1960,9 +2006,20 @@ export const turnSvgWithBackgroundIntoDrawable = (
 				carrierMedia,
 			])
 		: null;
+	// At CSS zoom, WebKit drops the inset paint inside a foreignObject.
+	const standaloneInset =
+		inlineBackground &&
+		!inlineFilter &&
+		insetShadows !== 'none' &&
+		isWebKit(agent) &&
+		(svg.currentCSSZoom ?? 1) !== 1 &&
+		!svg.querySelector('foreignObject') &&
+		box !== null &&
+		fitsGradientSurface(box.width, box.height);
 	const cached = drawableBySvg.get(svg);
 	if (
 		cached?.serializedSvg === serializedSvg &&
+		cached.standaloneInset === standaloneInset &&
 		cached.fontStyleKey === fontStyleKey
 	) {
 		return cached.drawable;
@@ -1994,13 +2051,15 @@ export const turnSvgWithBackgroundIntoDrawable = (
 			});
 			// Chromium taints canvases drawn from blob SVGs containing foreignObject.
 			const hasForeignObject = Boolean(svg.querySelector('foreignObject'));
+			let bandRoot = imageRoot;
+			let insetImage: SVGImageElement | null = null;
 			let url =
 				inlineBackground || hasForeignObject ? null : URL.createObjectURL(blob);
 
 			image.onload = function () {
 				if (url !== null) URL.revokeObjectURL(url);
 				const bands = svgBoxFallbacks.has(image)
-					? loadBackgroundBands(imageRoot, image)
+					? loadBackgroundBands(bandRoot, image, insetImage)
 					: null;
 				if (
 					url &&
@@ -2027,67 +2086,121 @@ export const turnSvgWithBackgroundIntoDrawable = (
 				else resolve(image);
 			};
 
+			const standalone = async () => {
+				// Keep the outer SVG because selectors already exclude the
+				// synthetic root. Remove only its foreignObject viewport.
+				imageRoot
+					.querySelector('foreignObject')!
+					.replaceWith(svgForSerialization);
+				const borderInImage =
+					inlineFilter &&
+					restoreFallbackFilter(
+						imageRoot,
+						svgForSerialization.style,
+						inlineFilter,
+					);
+				// A nested SVG has no CSS margin. Restore the original destination
+				// when the browser only allows the unpadded blob fallback.
+				if (margin) {
+					svgFilterMargins.delete(image);
+					svgForSerialization.style.removeProperty('margin');
+					const fallbackWidth = box ? box.width + 'px' : width;
+					const fallbackHeight = box ? box.height + 'px' : height;
+					imageRoot.setAttribute('width', fallbackWidth);
+					imageRoot.setAttribute('height', fallbackHeight);
+					imageRoot.style.setProperty('width', fallbackWidth, 'important');
+					imageRoot.style.setProperty('height', fallbackHeight, 'important');
+				}
+
+				// The nested SVG no longer participates in CSS box layout.
+				// Keep its content origin and let the canvas paint the border.
+				if (!borderInImage) svgBoxFallbacks.add(image);
+				const {style} = svgForSerialization;
+				imageRoot.style.setProperty(
+					'image-rendering',
+					style.imageRendering,
+					'important',
+				);
+				for (const property of backgroundProperties(style))
+					imageRoot.style.setProperty(
+						property,
+						style.getPropertyValue(property),
+						'important',
+					);
+				imageRoot.style.setProperty(
+					'background-blend-mode',
+					style.backgroundBlendMode,
+					'important',
+				);
+				const insetSource =
+					box && insetShadows !== 'none'
+						? await restoreInset(svgForSerialization, box)
+						: null;
+				if (box) {
+					restoreSvgBox(imageRoot, svgForSerialization, box, {
+						imageElement: borderInImage ? null : image,
+						rasterSizes: embeddedBackground?.rasterSizes,
+					});
+				}
+
+				// Chromium isolates the image background from blending children.
+				// Keep native round tiling on the root to avoid resampling fractional edges.
+				if (
+					box &&
+					!inlineFilter &&
+					!style.backgroundRepeat.includes('round') &&
+					/Chrome\/|Chromium\//.test(agent)
+				) {
+					const back = svg.ownerDocument.createElementNS(
+						'http://www.w3.org/2000/svg',
+						'image',
+					);
+					const copy = imageRoot.cloneNode(false) as SVGSVGElement;
+					bandRoot = copy;
+					back.setAttribute('preserveAspectRatio', 'none');
+					back.style.imageRendering = 'pixelated';
+					back.setAttribute('width', '100%');
+					back.setAttribute('height', '100%');
+					back.setAttribute(
+						'href',
+						'data:image/svg+xml;charset=utf-8,' +
+							encodeURIComponent(serializeSvg(copy)),
+					);
+					imageRoot.insertBefore(back, svgForSerialization);
+					imageRoot.style.setProperty('background', 'transparent', 'important');
+				}
+
+				if (insetSource && box) {
+					const shadow = svg.ownerDocument.createElementNS(
+						'http://www.w3.org/2000/svg',
+						'image',
+					);
+					const offset = svgFilterMargins.get(image);
+					shadow.setAttribute('x', String(offset?.left ?? 0));
+					shadow.setAttribute('y', String(offset?.top ?? 0));
+					shadow.setAttribute('width', String(box.width));
+					shadow.setAttribute('height', String(box.height));
+					shadow.setAttribute('href', insetSource);
+					shadow.style.imageRendering = 'pixelated';
+					insetImage = shadow;
+					imageRoot.insertBefore(shadow, svgForSerialization);
+				}
+
+				return new Blob([serializeSvg(imageRoot)], {type: blob.type});
+			};
+
+			let prepared: Blob | null = null;
+			const loadBlob = (source: Blob) => {
+				url = URL.createObjectURL(source);
+				image.src = url;
+			};
+
 			image.onerror = () => {
 				// A page can allow blob images but deny data images. Retry only
 				// when the synthetic wrapper introduced the foreignObject.
 				if (inlineBackground && !hasForeignObject && url === null) {
-					// Keep the outer SVG because selectors already exclude the
-					// synthetic root. Remove only its foreignObject viewport.
-					imageRoot
-						.querySelector('foreignObject')!
-						.replaceWith(svgForSerialization);
-					const borderInImage =
-						inlineFilter &&
-						restoreFallbackFilter(
-							imageRoot,
-							svgForSerialization.style,
-							inlineFilter,
-						);
-					// A nested SVG has no CSS margin. Restore the original destination
-					// when the browser only allows the unpadded blob fallback.
-					if (margin) {
-						svgFilterMargins.delete(image);
-						svgForSerialization.style.removeProperty('margin');
-						const fallbackWidth = box ? box.width + 'px' : width;
-						const fallbackHeight = box ? box.height + 'px' : height;
-						imageRoot.setAttribute('width', fallbackWidth);
-						imageRoot.setAttribute('height', fallbackHeight);
-						imageRoot.style.setProperty('width', fallbackWidth, 'important');
-						imageRoot.style.setProperty('height', fallbackHeight, 'important');
-					}
-
-					// The nested SVG no longer participates in CSS box layout.
-					// Keep its content origin and let the canvas paint the border.
-					if (!borderInImage) svgBoxFallbacks.add(image);
-					const {style} = svgForSerialization;
-					imageRoot.style.setProperty(
-						'image-rendering',
-						style.imageRendering,
-						'important',
-					);
-					for (const property of backgroundProperties(style))
-						imageRoot.style.setProperty(
-							property,
-							style.getPropertyValue(property),
-							'important',
-						);
-					imageRoot.style.setProperty(
-						'background-blend-mode',
-						style.backgroundBlendMode,
-						'important',
-					);
-					if (box) {
-						restoreSvgBox(imageRoot, svgForSerialization, box, {
-							imageElement: borderInImage ? null : image,
-							rasterSizes: embeddedBackground?.rasterSizes,
-						});
-					}
-
-					const fallback = new Blob([serializeSvg(imageRoot)], {
-						type: blob.type,
-					});
-					url = URL.createObjectURL(fallback);
-					image.src = url;
+					if (prepared) loadBlob(prepared);
+					else standalone().then(loadBlob).catch(reject);
 					return;
 				}
 
@@ -2098,8 +2211,13 @@ export const turnSvgWithBackgroundIntoDrawable = (
 			if (url !== null) {
 				image.src = url;
 			} else {
-				blob
-					.text()
+				(standaloneInset
+					? standalone().then((source) => {
+							prepared = source;
+							return source.text();
+						})
+					: blob.text()
+				)
 					.then((svgMarkup) => {
 						image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgMarkup)}`;
 					})
@@ -2107,7 +2225,12 @@ export const turnSvgWithBackgroundIntoDrawable = (
 			}
 		});
 	})();
-	drawableBySvg.set(svg, {fontStyleKey, serializedSvg, drawable});
+	drawableBySvg.set(svg, {
+		fontStyleKey,
+		serializedSvg,
+		drawable,
+		standaloneInset,
+	});
 	drawable.catch(() => {
 		if (drawableBySvg.get(svg)?.drawable === drawable) {
 			drawableBySvg.delete(svg);
