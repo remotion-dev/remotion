@@ -2,6 +2,7 @@ import {releaseCrop} from './drawing/draw-cropped-image';
 import type {ImageCropBuffer} from './drawing/draw-cropped-image';
 import {makeProjectedFill} from './drawing/projected-fill';
 import {makeRasterImageLoaderState} from './drawing/raster-image-loader';
+import type {captureSvgVisibility} from './drawing/turn-svg-into-drawable';
 
 type HelperCanvas = {
 	canvas: OffscreenCanvas;
@@ -62,6 +63,8 @@ export const makeInternalState = ({
 
 	return {
 		textAncestorY: 0,
+		filterRoot: null as Element | null,
+		layoutTranslation: {x: 0, y: 0, scrollRoot: null as Element | null},
 		disableTextSnap: null as boolean | null,
 		overflowClips: new Set<
 			(
@@ -73,7 +76,12 @@ export const makeInternalState = ({
 		visibility: Object.assign(new WeakMap<Element, string>(), {
 			backgrounds: new WeakMap<Element, string>(),
 			paintedSvgBackgrounds: new WeakSet<SVGSVGElement>(),
+			svgInstances: new WeakMap<
+				SVGSVGElement,
+				ReturnType<typeof captureSvgVisibility>
+			>(),
 			useVariables: new WeakMap<Element, Map<string, string>>(),
+			visibleInstances: new WeakSet<Element>(),
 		}),
 		generatedOpacity: null as {
 			host: Element;
@@ -156,5 +164,10 @@ export type InternalState = ReturnType<typeof makeInternalState>;
 export type VisibilitySnapshot = WeakMap<Element, string> & {
 	backgrounds: WeakMap<Element, string>;
 	paintedSvgBackgrounds: WeakSet<SVGSVGElement>;
+	svgInstances: WeakMap<
+		SVGSVGElement,
+		ReturnType<typeof captureSvgVisibility>
+	> | null;
 	useVariables: WeakMap<Element, Map<string, string>>;
+	visibleInstances: WeakSet<Element> | null;
 };

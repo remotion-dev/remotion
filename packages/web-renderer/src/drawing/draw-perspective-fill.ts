@@ -220,7 +220,8 @@ export const drawPerspectiveFill = async ({
 	const parallel = vertical
 		? matrix.m14 === 0 && matrix.b === 0
 		: matrix.c === 0;
-	if (!software && (!parallel || in3DGroup)) {
+	// A translucent face needs a single coverage calculation even for parallel sides.
+	if (!software && (!parallel || in3DGroup || opacity < 1)) {
 		const transform = new DOMMatrix()
 			.scale(scale, scale)
 			.translate(-parentRect.x, -parentRect.y)

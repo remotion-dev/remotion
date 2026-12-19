@@ -2,6 +2,11 @@ import {getBiggestBoundingClientRect} from '../get-biggest-bounding-client-rect'
 import {splitAtTopLevel} from './background-image-rect';
 import {getWiderRectAndExpand} from './clamp-rect-to-parent-bounds';
 import {makeColorFilter} from './draw-backdrop-filter';
+import {
+	getFilterOrigin,
+	localizeFilterRegion,
+	getSvgFilterZoom,
+} from './filter-coordinates';
 import {parseFilterOutsets} from './filter-outsets';
 import {getLinearLayers} from './linear-layers';
 import {needsGradientGroup} from './repeating-gradient';
@@ -13,9 +18,11 @@ import {needsCjkFilterGroup} from './text/cjk';
  * Expands the element's bounding rect (including all children) to accommodate drop-shadow spread.
  */
 export const getPrecomposeRectForFilter = ({
+	filterRoot,
 	element,
 	filter,
 }: {
+	filterRoot: Element | null;
 	element: HTMLElement | SVGElement;
 	filter: string;
 }): DOMRect => {
@@ -23,8 +30,7 @@ export const getPrecomposeRectForFilter = ({
 	const style = getComputedStyle(element);
 	const elementRect = getBiggestBoundingClientRect(
 		element,
-		'subtree',
-		true,
+		{includePaintOutsets: true, scope: 'subtree', filterRoot},
 		// A stacked background also forces the entire subtree into this layer.
 		element.hasChildNodes() &&
 			(getLinearLayers(style) !== null || needsGradientGroup(element, style))
@@ -35,12 +41,15 @@ export const getPrecomposeRectForFilter = ({
 	const expansion = parseFilterOutsets(filter);
 	const bounds = element.getBoundingClientRect();
 	const geometry = getSvgFilterGeometry({
+		zoom: getSvgFilterZoom(element),
 		filter,
 		ownerDocument: element.ownerDocument,
 		width: bounds.width,
 		height: bounds.height,
 	});
 	if (geometry) {
+		if (!('filter' in CanvasRenderingContext2D.prototype))
+			localizeFilterRegion(geometry, getFilterOrigin(bounds, filterRoot));
 		return getWiderRectAndExpand({
 			firstRect: elementRect,
 			secondRect: new DOMRect(
@@ -133,13 +142,20 @@ export const applySvgFilterToPrecomposedCanvas = ({
 	// Only graphs with qualified geometry use this document-backed stage.
 	// Leave other URL filters on the existing draw path without cropping input.
 	const geometry = getSvgFilterGeometry({
+		zoom: null,
 		filter,
 		ownerDocument,
 		width: sourceRect.width / scale,
 		height: sourceRect.height / scale,
 	});
 	if (!geometry) return null;
-	const rebased = rebaseSvgFilter({geometry, scale, ownerDocument});
+	const rebased = rebaseSvgFilter({
+		geometry,
+		scale,
+		ownerDocument,
+		primitiveOrigin: null,
+		detached: false,
+	});
 	const canvas = ownerDocument.createElement('canvas');
 	canvas.width = rebased.width;
 	canvas.height = rebased.height;

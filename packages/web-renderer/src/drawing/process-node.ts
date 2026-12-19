@@ -18,6 +18,7 @@ import {drawDepthShear} from './draw-depth-shear';
 import {drawElement, prepareShadowBox} from './draw-element';
 import {drawPerspectiveFill} from './draw-perspective-fill';
 import type {DrawFn} from './drawn-fn';
+import {getFilterOrigin, getSvgFilterZoom} from './filter-coordinates';
 import {hasGeneratedBoxes} from './generated-boxes';
 import {generatedPlane, drawPaddedPlane} from './generated-plane';
 import {
@@ -60,14 +61,60 @@ import {needsGradientGroup, paintingGradientGroup} from './repeating-gradient';
 import {roundToExpandRect} from './round-to-expand-rect';
 import {scaleRect} from './scale-rect';
 import {createSvgClipMask, drawWebKitClipFill} from './svg-clip-mask';
+import {drawSvgFilterImage} from './svg-filter-image';
 import {setTransform} from './transform';
 import {transformDOMRect} from './transform-rect-with-matrix';
 import {filterMargin, inlineGradientFilter} from './turn-svg-into-drawable';
+
+// Only opacity groups containing a WebKit SVG fallback need the extra
+// readback for the final blend. Each layer owns a fresh canvas.
+const svgFilterSurfaces = new WeakSet<OffscreenCanvas>();
 
 export type ProcessNodeReturnValue =
 	| {type: 'continue'; cleanupAfterChildren: null | (() => void)}
 	| {type: 'skip-children'}
 	| {type: 'captured-subtree'};
+
+// Generated boxes have no DOM nodes. A hidden host can still paint a
+// decoration that restores visibility, including inside another hidden group.
+const hasVisibleDecoration = (element: Element) =>
+	hasGeneratedBoxes(element) &&
+	['::before', '::after'].some((pseudo) => {
+		const style = getComputedStyle(element, pseudo);
+		return (
+			style.content === '""' &&
+			style.visibility === 'visible' &&
+			style.display !== 'none'
+		);
+	});
+
+const hasVisibleFilterContent = (
+	element: Element,
+	visibility: InternalState['visibility'],
+) => {
+	if (hasVisibleDecoration(element)) return true;
+	for (const child of element.querySelectorAll('*')) {
+		const visible =
+			(visibility.get(child) ?? getComputedStyle(child).visibility) ===
+			'visible';
+		if (!visible && !hasVisibleDecoration(child)) continue;
+		if (child.getClientRects().length) return true;
+
+		// A display:contents child has no box. Measure only its direct text
+		// so a hidden descendant or collapsed whitespace cannot activate a flood.
+		if (!visible || getComputedStyle(child).display !== 'contents') continue;
+		for (const node of child.childNodes) {
+			if (node.nodeType !== Node.TEXT_NODE) continue;
+			const range = child.ownerDocument.createRange();
+			range.selectNodeContents(node);
+			for (const rect of range.getClientRects()) {
+				if (rect.width > 0 && rect.height > 0) return true;
+			}
+		}
+	}
+
+	return false;
+};
 
 const hasVisibleSvgDescendant = (svg: SVGSVGElement): boolean => {
 	for (const descendant of svg.querySelectorAll('*')) {
@@ -154,9 +201,9 @@ export const getProjectedFill = (
 	if (!/Chrome\/|Chromium\//.test(agent)) return null;
 	const in3DGroup = hasPreserve3dParent(element);
 	if (in3DGroup && !supportsProjectedGroups(agent)) return null;
-	// A solid face in an accelerated group can apply opacity before edge
+	// Accelerated Chromium applies solid face opacity before edge
 	// coverage, including when perspective makes the divisor vary by pixel.
-	if (opacity !== 1 && (!in3DGroup || hasHardImageEdges())) return null;
+	if (opacity !== 1 && hasHardImageEdges()) return null;
 	// Orthographic rotation changes the projected edges even though w stays
 	// constant. Pure depth shears leave the rectangle unchanged.
 	if (totalMatrix.m14 === 0 && totalMatrix.m24 === 0) {
@@ -245,6 +292,10 @@ export const processNode = async ({
 
 	const {opacity, computedStyle, totalMatrix, dimensions, precompositing} =
 		transforms;
+	const filterRoot =
+		'filter' in CanvasRenderingContext2D.prototype
+			? null
+			: (transforms.filterRoot ?? internalState.filterRoot);
 	if (opacity === 0 && computedStyle.display !== 'contents') {
 		return {type: 'skip-children'};
 	}
@@ -279,6 +330,17 @@ export const processNode = async ({
 	const hidden = internalState.visibility.has(element)
 		? internalState.visibility.get(element) !== 'visible'
 		: isHiddenInComposition(element, rootElement, computedStyle);
+	// feFlood can generate opaque pixels from a fully transparent layer.
+	// Only WebKit suppresses that output when the entire group is hidden.
+	const hiddenFilterSource =
+		hidden &&
+		!('filter' in CanvasRenderingContext2D.prototype) &&
+		precompositing.needsFilterPrecompositing?.includes('url(') &&
+		!hasVisibleFilterContent(element, internalState.visibility);
+	// A use instance can override visibility inside its inaccessible shadow tree.
+	if (hiddenFilterSource && !element.querySelector('use'))
+		return {type: 'skip-children'};
+
 	// Non-empty boxes need a separate content pass. Measurement spans draw
 	// their glyphs in the box pass itself, which the shadow image replaces.
 	const shadowBox =
@@ -410,6 +472,7 @@ export const processNode = async ({
 			const tentativePrecomposeRect =
 				projectedFace?.dimensions ??
 				getPrecomposeRectFor3DTransform({
+					filterRoot,
 					onlyRoot: preserve3d,
 					element,
 					parentRect,
@@ -432,6 +495,7 @@ export const processNode = async ({
 
 		if (precompositing.needsFilterPrecompositing) {
 			const tentativePrecomposeRect = getPrecomposeRectForFilter({
+				filterRoot,
 				element,
 				filter: precompositing.needsFilterPrecompositing,
 			});
@@ -450,8 +514,7 @@ export const processNode = async ({
 					firstRect: precomposeRect,
 					secondRect: getBiggestBoundingClientRect(
 						element,
-						'subtree',
-						true,
+						{includePaintOutsets: true, scope: 'subtree', filterRoot},
 						precompositing.needsSvgClip !== null || opacity < 1,
 					),
 				}),
@@ -556,6 +619,7 @@ export const processNode = async ({
 						throw new Error('Could not create projected inset surface');
 					projectionContext.drawImage(image, 0, 0);
 					await handleSvgClip({
+						filterRoot,
 						element,
 						resource: clip,
 						maskRect: dimensions,
@@ -755,6 +819,7 @@ export const processNode = async ({
 		} = layer;
 
 		const inheritedY = transforms.getTextAncestorY();
+		const outer = transforms.getOuterTranslation();
 		// The layer walk stops at this element, so preserve exclusions from
 		// scrollers and transforms outside it just as for a text mask.
 		const disableTextSnap =
@@ -816,15 +881,26 @@ export const processNode = async ({
 			element,
 			logLevel,
 			internalState:
+				filterRoot !== internalState.filterRoot ||
 				generatedOpacity ||
 				generatedHostMatrix ||
+				!internalState.layoutTranslation.scrollRoot ||
+				outer.x ||
+				outer.y ||
 				inheritedY ||
 				(disableTextSnap && !internalState.disableTextSnap)
 					? {
 							...internalState,
+							filterRoot,
 							disableTextSnap,
 							generatedHostMatrix,
 							generatedOpacity,
+							layoutTranslation: {
+								scrollRoot:
+									internalState.layoutTranslation.scrollRoot ?? rootElement,
+								x: internalState.layoutTranslation.x + outer.x,
+								y: internalState.layoutTranslation.y + outer.y,
+							},
 							textAncestorY: internalState.textAncestorY + inheritedY,
 						}
 					: internalState,
@@ -836,6 +912,16 @@ export const processNode = async ({
 		if (waitForPageResponsiveness !== null) {
 			await waitForPageResponsiveness();
 		}
+
+		// The serializer resolves the template's visibility variables while
+		// creating the layer. Even a transparent visible instance can enable feFlood.
+		if (
+			hiddenFilterSource &&
+			!Array.from(element.querySelectorAll('use')).some((use) =>
+				internalState.visibility.visibleInstances.has(use),
+			)
+		)
+			return {type: 'skip-children'};
 
 		let drawable: OffscreenCanvas | null = tempContext.canvas;
 
@@ -849,34 +935,49 @@ export const processNode = async ({
 			}),
 		);
 
-		// Only graphs with qualified coordinate mapping can run at raster scales
-		// other than 1. Projected surfaces still need separate region mapping.
-		using svgFilteredLayer =
-			!is3DPrecomposition &&
-			precompositing.needsFilterPrecompositing?.includes('url(')
-				? applySvgFilterToPrecomposedCanvas({
-						source: drawable,
-						scale: layerScale,
-						sourceRect: new DOMRect(
-							(dimensions.left - layerRect.left) * layerScale,
-							(dimensions.top - layerRect.top) * layerScale,
-							dimensions.width * layerScale,
-							dimensions.height * layerScale,
-						),
-						filter: precompositing.needsFilterPrecompositing,
-						ownerDocument: element.ownerDocument,
-					})
+		// Resolve filter coordinates in the layer's local raster before projection.
+		// The plane's sampling density can differ from the export scale.
+		const svgFilterInput = filter?.includes('url(')
+			? {
+					source: drawable,
+					scale: layerScale * getSvgFilterZoom(element),
+					sourceRect: new DOMRect(
+						(dimensions.left - layerRect.left) * layerScale,
+						(dimensions.top - layerRect.top) * layerScale,
+						dimensions.width * layerScale,
+						dimensions.height * layerScale,
+					),
+					filter,
+					ownerDocument: element.ownerDocument,
+				}
+			: null;
+		const useImage =
+			svgFilterInput !== null &&
+			!('filter' in CanvasRenderingContext2D.prototype);
+		using canvasLayer =
+			svgFilterInput && !useImage
+				? applySvgFilterToPrecomposedCanvas(svgFilterInput)
 				: null;
-
-		if (svgFilteredLayer) {
+		const paintedFilter =
+			useImage &&
+			(await drawSvgFilterImage({
+				...svgFilterInput,
+				context: tempContext,
+				origin: getFilterOrigin(dimensions, filterRoot),
+				signal: internalState.rasterImageLoaderState.signal,
+			}));
+		const svgFilteredLayer = Boolean(canvasLayer || paintedFilter);
+		if (paintedFilter || svgFilterSurfaces.has(tempContext.canvas))
+			svgFilterSurfaces.add(context.canvas);
+		if (canvasLayer) {
 			tempContext.save();
 			tempContext.resetTransform();
 			tempContext.globalAlpha = 1;
 			tempContext.globalCompositeOperation = 'copy';
 			tempContext.drawImage(
-				svgFilteredLayer.canvas,
-				-svgFilteredLayer.sourceX,
-				-svgFilteredLayer.sourceY,
+				canvasLayer.canvas,
+				-canvasLayer.sourceX,
+				-canvasLayer.sourceY,
 			);
 			tempContext.restore();
 		}
@@ -955,6 +1056,7 @@ export const processNode = async ({
 
 		if (precompositing.needsSvgClip) {
 			await handleSvgClip({
+				filterRoot,
 				element,
 				resource: precompositing.needsSvgClip,
 				maskRect: dimensions,
@@ -1063,7 +1165,10 @@ export const processNode = async ({
 			}
 
 			if (
-				singleFill &&
+				(singleFill ||
+					(plainOpacity &&
+						needsGroup &&
+						svgFilterSurfaces.has(tempContext.canvas))) &&
 				layerPixelWidth === drawable.width &&
 				layerPixelHeight === drawable.height &&
 				drawWebKitOpacityFill(userAgent, {
@@ -1152,6 +1257,11 @@ export const processNode = async ({
 		!transforms.hasCssTransform &&
 		scale === 1 &&
 		![rect.x, rect.y, rect.width, rect.height].every(Number.isInteger) &&
+		// Chromium snaps the solid once in drawBackground, after restoring
+		// scroll offsets. Keep its original measured edges until then.
+		!/Chrome\/|Chromium\//.test(
+			element.ownerDocument.defaultView?.navigator.userAgent ?? '',
+		) &&
 		!hasTranslatedBounds(element, null)
 	) {
 		rect.width = Math.round(rect.right) - Math.round(rect.left);
@@ -1189,7 +1299,12 @@ export const processNode = async ({
 			: null,
 		totalMatrix,
 		hasCssTransform: transforms.hasCssTransform,
-		snapGradientBox: (box) => transforms.snapGradientBox(box, parentRect),
+		snapGradientBox: (box) =>
+			transforms.snapGradientBox(
+				box,
+				parentRect,
+				internalState.layoutTranslation,
+			),
 		parentRect,
 		logLevel,
 		element,

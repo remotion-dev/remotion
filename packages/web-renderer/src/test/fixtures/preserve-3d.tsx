@@ -624,8 +624,8 @@ const faceTransforms = [5, 30, 60].flatMap((angle) => [
 
 export const fadingCrossings = {
 	...grid(
-		Object.fromEntries(
-			[0.1, 0.25, 0.49, 0.5, 0.51, 0.7, 0.9, 1].flatMap((opacity) =>
+		Object.fromEntries([
+			...[0.1, 0.25, 0.49, 0.5, 0.51, 0.7, 0.9, 1].flatMap((opacity) =>
 				['X', 'Y'].map((axis) => {
 					const transform = `rotate${axis}(${Math.atan(1 / 50)}rad)`;
 					return [
@@ -637,9 +637,20 @@ export const fadingCrossings = {
 					];
 				}),
 			),
-		),
+			...[0.1, 0.25, 0.49, 0.5, 0.51, 0.7, 0.9, 0.99999].map((opacity, i) => {
+				const transform = i % 2 === 0 ? 'rotateY(30deg)' : 'rotateX(60deg)';
+				return [
+					'direct-' + opacity,
+					<div key={opacity} style={{...flat, perspective: 500}}>
+						<div
+							style={box(i < 4 ? 'blue' : '#cf6325', {transform, opacity})}
+						/>
+					</div>,
+				];
+			}),
+		]),
 		4,
-		null,
+		144,
 	),
 	id: 'fading-crossings',
 } as const;

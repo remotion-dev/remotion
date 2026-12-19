@@ -1,6 +1,8 @@
 import type {VisibilitySnapshot} from '../internal-state';
 import {canApplyCssTransforms, isReplacedElement} from './has-transform';
 import {getMaskImageValue} from './mask-image';
+import {instanceInput} from './svg-instance-input';
+import {captureSvgVisibility} from './turn-svg-into-drawable';
 
 const willChangeStackingContextProperties = new Set([
 	'opacity',
@@ -279,16 +281,31 @@ export const getElementsNeedingIsolation = ({
 				// Layout overrides can activate selectors such as svg[style] use.
 				if (child.localName === 'use') {
 					const variables = new Map<string, string>();
+					const root = child.getRootNode();
 					for (const name of computed) {
 						if (!name.startsWith('--')) continue;
-						const value = computed.getPropertyValue(name).trim();
-						if (['visible', 'hidden', 'collapse'].includes(value))
-							variables.set(name, value);
+						// A visibility alias can reference a paint variable in an
+						// unused fallback. Capture its value before layout overrides.
+						// Serialization only copies inputs used by the template.
+						const value =
+							root instanceof Document || root instanceof ShadowRoot
+								? instanceInput(child, root, computed, name)
+								: computed.getPropertyValue(name);
+						if (value) variables.set(name, value);
 					}
 
 					visibility.useVariables.set(child, variables);
 				}
 			}
+
+			// Resolve nested aliases while selectors still see authored attributes.
+			// Transform measurement can add a temporary style to the root SVG.
+			if (element.querySelector('use'))
+				visibility.svgInstances?.set(
+					element,
+					captureSvgVisibility(element, visibility),
+				);
+			else visibility.svgInstances?.delete(element);
 		}
 
 		const opacity = parseFloat(style.opacity);
