@@ -1162,7 +1162,7 @@ test('retains a zoomed shadow and fill with a calculated corner radius', async (
 });
 
 test('keeps the entire backdrop blur input inside a partially visible mask', async () => {
-	const render = async (left: number, blur: boolean) => {
+	const render = async (left: number, blur: boolean, overflow = false) => {
 		const image = await renderStillOnWeb({
 			composition: {
 				id: 'masked-backdrop',
@@ -1190,6 +1190,18 @@ test('keeps the entire backdrop blur input inside a partially visible mask', asy
 								backdropFilter: blur ? 'blur(4px)' : 'none',
 							}}
 						/>
+						{overflow ? (
+							<div
+								style={{
+									position: 'absolute',
+									left: 5000,
+									top: 0,
+									width: 20,
+									height: 20,
+									backgroundColor: 'pink',
+								}}
+							/>
+						) : null}
 					</div>
 				),
 			},
@@ -1215,5 +1227,60 @@ test('keeps the entire backdrop blur input inside a partially visible mask', asy
 	expect(
 		(await compareNativePixels(reference, await render(-20, true)))
 			.mismatchedPixels,
+	).toBe(0);
+	expect(
+		(await compareNativePixels(reference, await render(-20, true, true)))
+			.mismatchedPixels,
+	).toBe(0);
+});
+
+test('scales rounded backdrop shadows before cropping the opacity group', async (t) => {
+	if (t.task.file.projectName !== 'chromium') return t.skip();
+	const render = async (zoom: number) => {
+		const result = await renderStillOnWeb({
+			composition: {
+				id: 'backdrop-shadow-zoom',
+				width: 120,
+				height: 60,
+				durationInFrames: 1,
+				fps: 30,
+				component: () => (
+					<div
+						style={{
+							width: 80,
+							height: 40,
+							opacity: 0.5,
+							backgroundColor: 'red',
+						}}
+					>
+						<div
+							style={{
+								zoom,
+								width: 20 / zoom,
+								height: 20 / zoom,
+								borderRadius: 2 / zoom,
+								backdropFilter: 'blur(' + 0.5 / zoom + 'px)',
+								boxShadow: 40 / zoom + 'px 0 0 blue',
+							}}
+						/>
+					</div>
+				),
+			},
+			frame: 0,
+			inputProps: {},
+			licenseKey: 'free-license',
+			allowHtmlInCanvas: false,
+		});
+		return result.blob({format: 'png'});
+	};
+
+	const reference = await render(1);
+	const bitmap = await createImageBitmap(reference);
+	const context = new OffscreenCanvas(120, 60).getContext('2d')!;
+	context.drawImage(bitmap, 0, 0);
+	bitmap.close();
+	expect(context.getImageData(50, 10, 1, 1).data[2]).toBe(255);
+	expect(
+		(await compareNativePixels(reference, await render(0.5))).mismatchedPixels,
 	).toBe(0);
 });
