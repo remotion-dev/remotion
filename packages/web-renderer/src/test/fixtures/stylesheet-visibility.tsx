@@ -145,6 +145,19 @@ const InstanceVisibility = () => (
 					visibility="var(--attribute,visible)"
 					fill="red"
 				/>
+				<g
+					id="alias-paint"
+					style={
+						{'--reveal': 'var(--gate,var(--paint))'} as React.CSSProperties
+					}
+				>
+					<rect
+						visibility="var(--reveal,hidden)"
+						fill="var(--paint,red)"
+						width={16}
+						height={8}
+					/>
+				</g>
 				<g id="inline-instance">
 					<use
 						href="#attribute-square"
@@ -201,6 +214,18 @@ const InstanceVisibility = () => (
 				x={32}
 				y={56}
 				style={{'--outer': 'hidden'} as React.CSSProperties}
+			/>
+			<use
+				href="#alias-paint"
+				x={32}
+				y={72}
+				style={{'--gate': 'visible', '--paint': 'blue'} as React.CSSProperties}
+			/>
+			<use
+				href="#alias-paint"
+				x={32}
+				y={80}
+				style={{'--gate': 'visible'} as React.CSSProperties}
 			/>
 			<use href="#instance-square" x={56} y={56} />
 			<use href="#reveal-square" x={56} y={8} />

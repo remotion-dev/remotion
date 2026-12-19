@@ -277,9 +277,10 @@ export const getElementsNeedingIsolation = ({
 					const variables = new Map<string, string>();
 					for (const name of computed) {
 						if (!name.startsWith('--')) continue;
-						const value = computed.getPropertyValue(name).trim();
-						if (/^(visible|hidden|collapse)$/i.test(value))
-							variables.set(name, value);
+						// A visibility alias can reference a paint variable in an
+						// unused fallback. Capture its value before layout overrides.
+						// Serialization only copies inputs used by the template.
+						variables.set(name, computed.getPropertyValue(name));
 					}
 
 					visibility.useVariables.set(child, variables);
