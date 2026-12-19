@@ -8,7 +8,7 @@ import {
 	parseBoxShadow,
 } from './drawing/draw-box-shadow';
 import {parseOutlineOffset, parseOutlineWidth} from './drawing/draw-outline';
-import {parseFilterOutsets} from './drawing/filter-outsets';
+import {getLayoutFilter, parseFilterOutsets} from './drawing/filter-outsets';
 import {MAX_SCALE_FACTOR} from './drawing/get-pretransform-rect';
 import {
 	canApplyCssTransforms,
@@ -469,7 +469,9 @@ export const getBiggestBoundingClientRect = (
 				if (style.display === 'contents') continue;
 				if (canApplyCssTransforms({computedStyle: style, element: ancestor}))
 					matrix = matrix.multiply(localMatrix(style));
-				const expansion = parseFilterOutsets(style.filter);
+				const expansion = parseFilterOutsets(
+					getLayoutFilter(ancestor, style.filter),
+				);
 				// The child renderer paints into the declared SVG filter region.
 				// Include it once at its owner, before applying ancestor filter outsets.
 				if (ancestor === currentElement && style.filter.includes('url(')) {

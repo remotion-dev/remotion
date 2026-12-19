@@ -18,6 +18,7 @@ import {drawDepthShear} from './draw-depth-shear';
 import {drawElement, prepareShadowBox} from './draw-element';
 import {drawPerspectiveFill} from './draw-perspective-fill';
 import type {DrawFn} from './drawn-fn';
+import {scaleFilterLengths} from './filter-outsets';
 import {hasGeneratedBoxes} from './generated-boxes';
 import {generatedPlane, drawPaddedPlane} from './generated-plane';
 import {
@@ -31,7 +32,6 @@ import {
 import {
 	applyFilterToDrawOperation,
 	applySvgFilterToPrecomposedCanvas,
-	scaleFilterLengths,
 	getPrecomposeRectForFilter,
 } from './handle-filter';
 import {

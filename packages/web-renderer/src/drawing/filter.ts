@@ -1,4 +1,4 @@
-import {scaleFilterLengths} from './handle-filter';
+import {scaleFilterLengths} from './filter-outsets';
 
 export const setFilter = ({
 	ctx,

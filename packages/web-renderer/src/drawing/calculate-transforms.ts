@@ -3,6 +3,7 @@ import {
 	splitAtTopLevel,
 } from './background-image-rect';
 import {getSvgClipForPrecompositing} from './clip-path';
+import {getLayoutFilter} from './filter-outsets';
 import {hasGeneratedBoxes} from './generated-boxes';
 import {MAX_SCALE_FACTOR} from './get-pretransform-rect';
 import {
@@ -816,10 +817,13 @@ export const calculateTransforms = ({
 					hasClippedOverflow(element, computedStyle)) ||
 				needsCjkFilterGroup(element, computedStyle.filter);
 
+			// Zoomed blurs need bounds for the scaled halo even on a leaf node.
+			const cssFilter = computedStyle.filter;
+			const filter = getLayoutFilter(element, cssFilter);
 			filterForPrecompositing =
-				needsGroup && computedStyle.filter !== 'none'
-					? computedStyle.filter
-					: filterRequiresPrecompositing(computedStyle.filter);
+				(needsGroup || filter !== cssFilter) && filter !== 'none'
+					? filter
+					: filterRequiresPrecompositing(filter);
 
 			// An authored !important rule must also be neutralized while drawing the
 			// group, then restored with its original inline priority.
