@@ -777,7 +777,7 @@ test('resolves nested SVG instance visibility for each filtered frame', async (t
 	const Component = () => {
 		const frame = useCurrentFrame();
 		return (
-			<div style={{width: 352, height: 32, background: 'white'}}>
+			<div style={{width: 416, height: 32, background: 'white'}}>
 				<style>{'.instance-alias { --show: var(--outer, hidden) }'}</style>
 				<svg style={{position: 'absolute'}} width={0} height={0}>
 					<defs>
@@ -804,6 +804,8 @@ test('resolves nested SVG instance visibility for each filtered frame', async (t
 					'local-alias',
 					'losing-inline',
 					'losing-rule',
+					'attribute',
+					'parent-priority',
 				].map((name, index) => (
 					<div
 						key={name}
@@ -834,8 +836,16 @@ test('resolves nested SVG instance visibility for each filtered frame', async (t
 									}
 								</style>
 							) : null}
-							<defs>
+							<defs
+								ref={(node) => {
+									if (name === 'parent-priority')
+										node?.style.setProperty('--show', 'hidden', 'important');
+								}}
+							>
 								<rect
+									visibility={
+										name === 'attribute' ? 'var(--show,hidden)' : undefined
+									}
 									id={'icon-' + name}
 									display={name === 'hidden-rect' ? 'none' : undefined}
 									style={{
@@ -844,7 +854,7 @@ test('resolves nested SVG instance visibility for each filtered frame', async (t
 											: {}),
 										...(name === 'local' ? {'--show': 'hidden'} : {}),
 										visibility:
-											name === 'losing-rule'
+											name === 'losing-rule' || name === 'attribute'
 												? undefined
 												: ('var(--show, hidden)' as React.CSSProperties['visibility']),
 									}}
@@ -886,7 +896,7 @@ test('resolves nested SVG instance visibility for each filtered frame', async (t
 	const composition = {
 		id: 'filter-instances',
 		component: Component,
-		width: 352,
+		width: 416,
 		height: 32,
 		durationInFrames: 3,
 		fps: 30,
@@ -967,6 +977,66 @@ test('keeps the expanded filter region under a centered scale in WebKit', async 
 						</div>
 					);
 				})}
+			</div>
+		),
+	};
+	await expectNativePixels({composition, frame: 0, scale: 1});
+});
+
+test('keeps overflowing sources until SVG offsets move them into the filter region', async (t) => {
+	if (t.task.file.projectName !== 'webkit') return t.skip();
+	const composition = {
+		id: 'overflow-filter',
+		width: 480,
+		height: 240,
+		durationInFrames: 1,
+		fps: 30,
+		component: () => (
+			<div style={{width: 480, height: 240, backgroundColor: 'white'}}>
+				{[true, false].map((horizontal, index) => (
+					<div
+						key={horizontal ? 'horizontal' : 'vertical'}
+						style={{position: 'absolute', left: 240 * index, top: 0}}
+					>
+						<svg width={0} height={0} style={{position: 'absolute'}}>
+							<defs>
+								<filter
+									id={'bring-back-' + index}
+									x="0%"
+									y="0%"
+									width="100%"
+									height="100%"
+								>
+									<feOffset
+										dx={horizontal ? -150 : 0}
+										dy={horizontal ? 0 : -150}
+									/>
+								</filter>
+							</defs>
+						</svg>
+						<div
+							style={{
+								position: 'absolute',
+								left: 20,
+								top: 20,
+								width: 100,
+								height: 100,
+								filter: 'url(#bring-back-' + index + ')',
+							}}
+						>
+							<div
+								style={{
+									position: 'absolute',
+									top: horizontal ? 0 : 150,
+									left: horizontal ? 150 : 0,
+									width: 20,
+									height: 20,
+									backgroundColor: 'red',
+								}}
+							/>
+						</div>
+					</div>
+				))}
 			</div>
 		),
 	};

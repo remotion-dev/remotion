@@ -366,9 +366,33 @@ const trackProbeTransitions = (
 	};
 };
 
+// Only inline !important declarations can beat the probe on the
+// original template parent. Preserve the full attribute, including spelling
+// and priority, so selectors see the authored style after measurement.
+const overrideInlineInputs = (parent: Element, values: Map<string, string>) => {
+	if (!(parent instanceof SVGElement || parent instanceof HTMLElement))
+		return null;
+	const original = parent.getAttribute('style');
+	if (original === null) return null;
+	let changed = false;
+	const restore = () => parent.setAttribute('style', original);
+	try {
+		for (const [name, value] of values) {
+			if (parent.style.getPropertyPriority(name) !== 'important') continue;
+			changed = true;
+			parent.style.setProperty(name, value || 'initial', 'important');
+		}
+	} catch (error) {
+		if (changed) restore();
+		throw error;
+	}
+
+	return changed ? {[Symbol.dispose]: restore} : null;
+};
+
 // Replay the instance's inherited values just outside the template. Let
 // the browser resolve local aliases and the winning visibility declaration
-// together, including !important rules, without mutating the SVG.
+// together, including !important rules.
 const instanceIsVisible = ({
 	template,
 	elements,
@@ -393,6 +417,7 @@ const instanceIsVisible = ({
 	);
 	root.adoptedStyleSheets = [...previous, sheet];
 	try {
+		using _inline = overrideInlineInputs(parent, values);
 		cancelTransitions();
 		for (const element of elements)
 			if (getComputedStyle(element).visibility === 'visible') return true;
@@ -423,6 +448,10 @@ const inheritsVariable = (
 	const previous = [...root.adoptedStyleSheets];
 	root.adoptedStyleSheets = [...previous, sheet];
 	try {
+		using _inline = overrideInlineInputs(
+			parent,
+			new Map([[input, 'remotion-inherited']]),
+		);
 		if (
 			getComputedStyle(parent).getPropertyValue(input).trim() !==
 			'remotion-inherited'
@@ -699,6 +728,8 @@ export const turnSvgIntoDrawable = (
 			const externalMatch =
 				template && matchesVisibility(external, element, false, isReferenced);
 			if (template && !externalMatch) {
+				const attribute = element.getAttribute('visibility');
+				if (attribute) recordExpression(element, attribute);
 				if (element instanceof SVGElement || element instanceof HTMLElement) {
 					recordExpression(element, element.style.visibility);
 				}
