@@ -1080,6 +1080,11 @@ export const processNode = async ({
 		!transforms.hasCssTransform &&
 		scale === 1 &&
 		![rect.x, rect.y, rect.width, rect.height].every(Number.isInteger) &&
+		// Chromium snaps the solid once in drawBackground, after restoring
+		// scroll offsets. Keep its original measured edges until then.
+		!/Chrome\/|Chromium\//.test(
+			element.ownerDocument.defaultView?.navigator.userAgent ?? '',
+		) &&
 		!hasTranslatedBounds(element, null)
 	) {
 		rect.width = Math.round(rect.right) - Math.round(rect.left);

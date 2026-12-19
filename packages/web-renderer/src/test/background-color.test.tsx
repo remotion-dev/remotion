@@ -284,58 +284,70 @@ test('retains fractional motion across an integral measured position', async (t)
 	);
 });
 
-test('keeps fractional scroll above a precomposed opacity group', async (t) => {
-	if (t.task.file.projectName !== 'chromium') return t.skip();
-	const render = async (scroll: boolean) => {
-		const result = await renderStillOnWeb({
-			composition: {
-				...backgroundColor,
-				width: 32,
-				height: 24,
-				component: () => (
-					<div
-						ref={(node) => {
-							if (!node || !scroll || Object.hasOwn(node, 'scrollLeft')) return;
-							// Model the compositor's fractional displacement on a 1x display.
-							Object.defineProperty(node, 'scrollLeft', {value: 0.25});
-							for (const child of node.querySelectorAll('*')) {
-								const bounds = child.getBoundingClientRect.bind(child);
-								child.getBoundingClientRect = () => {
-									const r = bounds();
-									return new DOMRect(
-										r.x - node.scrollLeft,
-										r.y,
-										r.width,
-										r.height,
-									);
-								};
-							}
-						}}
-						style={{overflow: 'hidden'}}
-					>
+test.for(['precomposed opacity group', 'translucent leaf'])(
+	'keeps fractional scroll above a %s',
+	async (kind, t) => {
+		const leaf = kind === 'translucent leaf';
+		const distance = leaf ? 0.5 : 0.25;
+		if (t.task.file.projectName !== 'chromium') return t.skip();
+		const render = async (scroll: boolean) => {
+			const result = await renderStillOnWeb({
+				composition: {
+					...backgroundColor,
+					width: 32,
+					height: 24,
+					component: () => (
 						<div
-							style={{
-								opacity: 0.5,
-								marginLeft: 10,
-								translate: scroll ? 'none' : '-0.25px',
+							ref={(node) => {
+								if (!node || !scroll || Object.hasOwn(node, 'scrollLeft'))
+									return;
+								// Model the compositor's fractional displacement on a 1x display.
+								Object.defineProperty(node, 'scrollLeft', {value: distance});
+								for (const child of node.querySelectorAll('*')) {
+									const bounds = child.getBoundingClientRect.bind(child);
+									child.getBoundingClientRect = () => {
+										const r = bounds();
+										return new DOMRect(
+											r.x - node.scrollLeft,
+											r.y,
+											r.width,
+											r.height,
+										);
+									};
+								}
 							}}
+							style={{overflow: 'hidden'}}
 						>
-							<div style={{width: 12, height: 8, background: 'red'}} />
-							<div style={{width: 16, height: 8, background: 'blue'}} />
+							<div
+								style={{
+									opacity: 0.5,
+									marginLeft: leaf ? 10.375 : 10,
+									...(leaf ? {width: 12, height: 8, background: 'red'} : {}),
+									translate: scroll ? 'none' : '-' + distance + 'px',
+								}}
+							>
+								{leaf ? null : (
+									<>
+										<div style={{width: 12, height: 8, background: 'red'}} />
+										<div style={{width: 16, height: 8, background: 'blue'}} />
+									</>
+								)}
+							</div>
 						</div>
-					</div>
-				),
-			},
-			frame: 0,
-			licenseKey: 'free-license',
-			inputProps: {},
-			allowHtmlInCanvas: false,
-		});
-		return (await result.canvas()).getContext('2d')!.getImageData(0, 0, 32, 24)
-			.data;
-	};
+					),
+				},
+				frame: 0,
+				licenseKey: 'free-license',
+				inputProps: {},
+				allowHtmlInCanvas: false,
+			});
+			return (await result.canvas())
+				.getContext('2d')!
+				.getImageData(0, 0, 32, 24).data;
+		};
 
-	const expected = await render(false);
-	expect(expected[9 * 4 + 3]).toBeGreaterThan(0);
-	expect(await render(true)).toEqual(expected);
-});
+		const expected = await render(false);
+		expect(expected[9 * 4 + 3]).toBeGreaterThan(0);
+		expect(await render(true)).toEqual(expected);
+	},
+);
