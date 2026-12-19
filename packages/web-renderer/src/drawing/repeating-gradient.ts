@@ -92,10 +92,14 @@ export const getGradientImage = async ({
 	const paint = {
 		zoom,
 		position: 'absolute',
-		left: (layout?.left ?? left) / zoom + 'px',
-		top: (layout?.top ?? top) / zoom + 'px',
-		// Avoid filtering the seams of repeated tiles inside the SVG image.
-		imageRendering: 'pixelated',
+		left:
+			(layout ? layout.left - (webkit ? rect.left : 0) : left) / zoom + 'px',
+		top: (layout ? layout.top - (webkit ? rect.top : 0) : top) / zoom + 'px',
+		// Adjacent tiles need hard seams. Spaced tiles have real gaps, so
+		// preserve the author's sampling of fractional tile sizes.
+		imageRendering: geometry.backgroundRepeat.includes('space')
+			? style.imageRendering
+			: 'pixelated',
 		width: (layout?.width ?? width) / zoom + 'px',
 		height: (layout?.height ?? height) / zoom + 'px',
 		boxSizing: 'border-box',

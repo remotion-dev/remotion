@@ -861,6 +861,42 @@ test('retries the authored SVG when a blend wrapper data image is blocked', asyn
 	}
 });
 
+test('keeps fractional spaced gradient tiles aligned at CSS zoom', async () => {
+	await expectNativePixels({
+		scale: 1,
+		composition: {
+			...repeatingGradients,
+			width: 360,
+			height: 240,
+			component: () => (
+				<AbsoluteFill style={{backgroundColor: 'white'}}>
+					{[1, 1.25].map((zoom) => (
+						<div
+							key={zoom}
+							style={{
+								position: 'absolute',
+								left: 3,
+								top: zoom === 1 ? 137 : 7,
+								width: 162,
+								height: 102,
+								zoom,
+								imageRendering: zoom === 1 ? 'auto' : 'pixelated',
+								backgroundColor: '#263c61',
+								backgroundImage:
+									'repeating-linear-gradient(90deg, #fff 0 3px, transparent 3px 12px), repeating-linear-gradient(0deg, #fff 0 3px, transparent 3px 12px)',
+								backgroundSize: '54.5px 54.5px',
+								backgroundPosition: '5px 2px',
+								backgroundRepeat: 'space',
+							}}
+						/>
+					))}
+				</AbsoluteFill>
+			),
+		},
+		frame: 0,
+	});
+});
+
 test('keeps radial stops in layout space when the grid divides fractional pixels', async () => {
 	const composition = {
 		...radialOrigin,

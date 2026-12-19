@@ -316,22 +316,30 @@ export const drawElement = async ({
 		// Let CSS clip each layer of the replay separately. A canvas clip
 		// for the top layer would also cut off the lower layers' borders.
 
-		const gradient =
-			!layers && needsGradientImage(backgroundImage)
-				? await getGradientImage({
-						context,
-						textMask: false,
-						layout: null,
-						element,
-						style: computedStyle,
-						rect,
-						backgroundColor:
-							blurred && radius > 0 ? 'transparent' : backgroundColor,
-						scale,
-					})
-				: null;
+		const replayGradient = !layers && needsGradientImage(backgroundImage);
+		// Snap the raster bounds, retaining fractional CSS geometry for the
+		// number, size and placement of spaced tiles.
+		const tileRect =
+			replayGradient &&
+			!hasCssTransform &&
+			computedStyle.backgroundRepeat.includes('space')
+				? snapGradientBox(rect)
+				: rect;
+		const gradient = replayGradient
+			? await getGradientImage({
+					context,
+					textMask: false,
+					layout: tileRect === rect ? null : rect,
+					element,
+					style: computedStyle,
+					rect: tileRect,
+					backgroundColor:
+						blurred && radius > 0 ? 'transparent' : backgroundColor,
+					scale,
+				})
+			: null;
 		if (gradient) {
-			drawGradientImage(context, gradient, rect, computedStyle);
+			drawGradientImage(context, gradient, tileRect, computedStyle);
 			if (element instanceof SVGSVGElement)
 				internalState.visibility.paintedSvgBackgrounds.add(element);
 		}
