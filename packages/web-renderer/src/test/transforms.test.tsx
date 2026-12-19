@@ -1585,3 +1585,48 @@ test('measures the active offset-path when restoring a variable offset shorthand
 	transition.currentTime = 1500;
 	expect(getComputedStyle(el).offsetPath).toBe('none');
 });
+
+test('projects the edges of a solid child filling a transparent 3D wrapper', async (t) => {
+	if (t.task.file.projectName !== 'chromium') {
+		t.skip();
+		return;
+	}
+
+	await page.viewport(1080, 1080);
+	const composition = {
+		...inside3dTransform,
+		component: () => (
+			<div
+				style={{
+					position: 'absolute',
+					inset: 0,
+					transform:
+						'matrix3d(0.304437, -0.106834, 0, 0.00011, 0.135913, 0.347567, 0, 5e-05, 0, 0, 1, 0, 64, 140, 0, 1)',
+					transformOrigin: '0 0',
+				}}
+			>
+				<div
+					style={{
+						position: 'absolute',
+						inset: 0,
+						backgroundColor: 'rgb(10,17,27)',
+					}}
+				/>
+			</div>
+		),
+	};
+	const reference = await captureNativeReference(composition, 0, {
+		omitBackground: true,
+	});
+	const actual = await renderStillOnWeb({
+		composition,
+		frame: 0,
+		inputProps: {},
+		licenseKey: 'free-license',
+		allowHtmlInCanvas: false,
+	});
+	expect(
+		(await compareNativePixels(reference, await actual.blob({format: 'png'})))
+			.mismatchedPixels,
+	).toBe(0);
+});
