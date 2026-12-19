@@ -99,6 +99,7 @@ const collectVisibilitySelectors = (
 		aliases: VisibilityRule[];
 		external: VisibilityRule[];
 		registrations: Map<string, string>;
+		keyframes: Map<string, CSSKeyframesRule>;
 	},
 	requireProbe: () => void,
 ) => {
@@ -171,6 +172,11 @@ const collectVisibilitySelectors = (
 			!view.CSS.supports(rule.conditionText)
 		)
 			continue;
+		if (rule instanceof view.CSSKeyframesRule) {
+			selectors.keyframes.set(rule.name, rule);
+			continue;
+		}
+
 		if (view.CSSPropertyRule && rule instanceof view.CSSPropertyRule) {
 			selectors.registrations.set(rule.name, rule.cssText);
 			continue;
@@ -434,6 +440,52 @@ const withInstanceInputs = <T>({
 		root.adoptedStyleSheets = previous;
 		cancelTransitions();
 	}
+};
+
+const animatedAlias = (
+	at: Element,
+	property: string,
+	declarations: CSSStyleDeclaration[],
+	keyframes: Map<string, CSSKeyframesRule>,
+) => {
+	// CSS animations outrank normal declarations. Some engines omit
+	// custom properties from getKeyframes(), so read the active rule.
+	if (
+		keyframes.size &&
+		!(at instanceof SVGElement && at.style.getPropertyPriority(property)) &&
+		!declarations.some((style) => style.getPropertyPriority(property))
+	) {
+		for (const animation of at.getAnimations().reverse()) {
+			const {effect} = animation;
+			if (
+				!(animation instanceof CSSAnimation) ||
+				!(effect instanceof KeyframeEffect) ||
+				effect.target !== at ||
+				effect.pseudoElement ||
+				effect.getComputedTiming().progress === null
+			)
+				continue;
+			const rule = keyframes.get(animation.animationName);
+			if (!rule) continue;
+			const frames = Array.from(rule.cssRules) as CSSKeyframeRule[];
+			const values = frames
+				.map((frame) => frame.style.getPropertyValue(property).trim())
+				.filter(Boolean);
+			if (!values.length) continue;
+			// Preserve an invariant alias across instances. For changing values
+			// keep the sampled result instead of substituting the inline fallback.
+			const offsets = frames
+				.filter((frame) => frame.style.getPropertyValue(property))
+				.flatMap((frame) => frame.keyText.split(',').map((key) => key.trim()));
+			return offsets.includes('0%') &&
+				offsets.includes('100%') &&
+				new Set(values).size === 1
+				? values[0]
+				: '';
+		}
+	}
+
+	return null;
 };
 
 // Ask the browser to choose between competing rules. A temporary property
@@ -753,6 +805,7 @@ export const turnSvgIntoDrawable = (
 	// properties inherited from each <use>. Keep those declarations intact,
 	// but capture visibility changes from the surrounding document.
 	const registrations = new Map<string, string>();
+	const keyframes = new Map<string, CSSKeyframesRule>();
 	const carried: VisibilityRule[] = [];
 	const external: VisibilityRule[] = [];
 
@@ -777,6 +830,7 @@ export const turnSvgIntoDrawable = (
 							? carried
 							: external,
 					aliases,
+					keyframes,
 					registrations,
 					external,
 				},
@@ -994,6 +1048,7 @@ export const turnSvgIntoDrawable = (
 					};
 
 					const owner = declarationOwner(source, name);
+					let animated = false;
 					const localAlias = (at: Element, property: string) => {
 						const declarations = aliases
 							.filter(
@@ -1002,6 +1057,17 @@ export const turnSvgIntoDrawable = (
 									matchesRule(at, rule, isReferenced, false),
 							)
 							.map((rule) => rule.style);
+						const sampled = animatedAlias(
+							at,
+							property,
+							declarations,
+							keyframes,
+						);
+						if (sampled !== null) {
+							animated = true;
+							return sampled;
+						}
+
 						return winningAlias(at, property, declarations);
 					};
 
@@ -1025,8 +1091,14 @@ export const turnSvgIntoDrawable = (
 					}
 
 					if (
-						Array.from(inputs).some((input) =>
-							inheritsVariable({source, template}, root, name, input),
+						// The animation can retain its previous sample during a synchronous probe.
+						(animated && inputs.size > 0) ||
+						Array.from(inputs).some(
+							(input) =>
+								// A typed input may reject the sentinel. Keep its authored
+								// dependency in that case so each instance can resolve it.
+								inheritsVariable({source, template}, root, name, input) !==
+								false,
 						)
 					) {
 						value = alias;

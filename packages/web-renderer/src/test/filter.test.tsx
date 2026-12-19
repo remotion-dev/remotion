@@ -783,15 +783,34 @@ test('individual translates establish local SVG filter coordinates in WebKit', a
 	await expectNativePixels({composition, frame: 0, scale: 1});
 });
 
-test.for(['rollback', 'inline', 'chain', 'parent-chain', 'sheet-chain'])(
+const aliasCases = [
+	'rollback',
+	'inline',
+	'chain',
+	'parent-chain',
+	'sheet-chain',
+	'animated',
+	'registered',
+	'priority',
+];
+test.for(aliasCases)(
 	'retains the %s visibility alias on a nested use',
 	async (mode) => {
-		const original = mode.endsWith('-chain')
-			? '--show:var(--mid,hidden)'
-			: mode === 'chain'
-				? '--show:var(--mid,hidden);--mid:var(--outer,hidden)'
-				: '--show:var(--unused,hidden)';
+		const original =
+			mode === 'animated' || mode === 'registered'
+				? '--show:var(--outer,hidden)'
+				: mode.endsWith('-chain')
+					? '--show:var(--mid,hidden)'
+					: mode === 'chain'
+						? '--show:var(--mid,hidden);--mid:var(--outer,hidden)'
+						: '--show:var(--unused,hidden)';
 		const rules: Record<string, string> = {
+			priority:
+				'@keyframes block-use {from,to {--show:var(--unused,hidden)}} .nested-rollback {animation:block-use 1s linear paused;--show:var(--outer,hidden)!important}',
+			animated:
+				'@keyframes reveal-use {from,to {--show:var(--outer,visible)}} .nested-rollback {animation:reveal-use 1s linear paused}',
+			registered:
+				'@property --outer {syntax:"visible | hidden"; inherits:true; initial-value:hidden}',
 			'sheet-chain': '#rollback-group {--mid: var(--outer,hidden)}',
 			inline: `use[style="${original}"] {--show:var(--outer,hidden) !important}`,
 			rollback:
@@ -838,7 +857,11 @@ test.for(['rollback', 'inline', 'chain', 'parent-chain', 'sheet-chain'])(
 						</defs>
 						<use
 							href="#rollback-group"
-							style={{'--outer': 'visible'} as React.CSSProperties}
+							style={
+								mode === 'animated'
+									? undefined
+									: ({'--outer': 'visible'} as React.CSSProperties)
+							}
 						/>
 						<use
 							href="#rollback-group"
