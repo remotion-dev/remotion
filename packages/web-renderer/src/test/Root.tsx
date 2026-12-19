@@ -226,6 +226,7 @@ import {
 	clippedWalls,
 	orthographicFaces,
 	parallelFloors,
+	flattenedOpacityGroups,
 	preserve3dAxisAligned,
 	preserve3dRotated,
 	viewportZooms,
@@ -760,6 +761,7 @@ export const Root: React.FC = () => {
 				<Composition {...largePreserve3DContext} />
 				<Composition {...perspectiveHorizon} />
 				<Composition {...wideFlatPlane} />
+				<Composition {...flattenedOpacityGroups} />
 				<Composition {...preserve3dAxisAligned} />
 				<Composition {...depthEdges} />
 				<Composition {...splitEdges} />
