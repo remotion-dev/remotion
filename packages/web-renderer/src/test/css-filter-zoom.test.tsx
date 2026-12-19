@@ -26,6 +26,25 @@ test('scales drop shadow offsets and blur radii under direct and inherited zoom'
 						/>
 					</div>
 				</div>
+				<div style={{position: 'absolute', left: 60, top: 56}}>
+					<div
+						style={{
+							zoom: 2,
+							width: 40,
+							height: 20,
+							filter: 'drop-shadow(1px 0 0 green)',
+						}}
+					>
+						<div
+							style={{
+								width: 5,
+								height: 5,
+								backgroundColor: 'red',
+								filter: 'drop-shadow(40px 0 0 blue)',
+							}}
+						/>
+					</div>
+				</div>
 				{[0.5, 1, 1.5, 2].map((zoom, i) => (
 					<div
 						key={zoom}
@@ -145,93 +164,98 @@ test('keeps child shadow ink and clips the filtered output at CSS zoom', async (
 	expect(pixel(310, 54)).toEqual([255, 255, 255, 255]);
 });
 
-test('bounds zoomed blur surfaces without dropping the offscreen blur halo', async (t) => {
-	vi.stubGlobal(
-		'OffscreenCanvas',
-		class extends OffscreenCanvas {
-			constructor(width: number, height: number) {
-				if (width > 1024 || height > 1024)
-					throw new Error('Excessive blur surface ' + width + 'x' + height);
-				super(width, height);
-			}
-		},
-	);
-	t.onTestFinished(() => {
-		vi.unstubAllGlobals();
-	});
-	const render = async (distant: boolean, clipPath: string) => {
-		const composition = {
-			id: 'bounded-zoom',
-			width: 160,
-			height: 80,
-			fps: 30,
-			durationInFrames: 1,
-			component: () => (
-				<div style={{position: 'absolute', inset: 0, backgroundColor: 'white'}}>
+test.for(['blur(2px)', 'drop-shadow(-4px 0 0 blue)'])(
+	'bounds zoomed %s surfaces without dropping offscreen ink',
+	async (filter, t) => {
+		vi.stubGlobal(
+			'OffscreenCanvas',
+			class extends OffscreenCanvas {
+				constructor(width: number, height: number) {
+					if (width > 1024 || height > 1024)
+						throw new Error('Excessive filter surface ' + width + 'x' + height);
+					super(width, height);
+				}
+			},
+		);
+		t.onTestFinished(() => {
+			vi.unstubAllGlobals();
+		});
+		const render = async (distant: boolean, clipPath: string) => {
+			const composition = {
+				id: 'bounded-zoom',
+				width: 160,
+				height: 80,
+				fps: 30,
+				durationInFrames: 1,
+				component: () => (
 					<div
-						style={{
-							position: 'absolute',
-							left: 8,
-							top: 10,
-							width: 20,
-							height: 20,
-							zoom: 2,
-							clipPath,
-							backgroundColor: 'red',
-							filter: 'blur(2px)',
-						}}
+						style={{position: 'absolute', inset: 0, backgroundColor: 'white'}}
 					>
 						<div
 							style={{
 								position: 'absolute',
-								left: 72,
-								top: 0,
-								width: 10,
+								left: 8,
+								top: 10,
+								width: 20,
 								height: 20,
-								backgroundColor: 'blue',
+								zoom: 2,
+								clipPath,
+								backgroundColor: 'red',
+								filter,
 							}}
-						/>
-						{distant ? (
+						>
 							<div
 								style={{
 									position: 'absolute',
-									left: 100000,
+									left: 72,
 									top: 0,
 									width: 10,
-									height: 10,
-									backgroundColor: 'green',
+									height: 20,
+									backgroundColor: 'blue',
 								}}
 							/>
-						) : null}
+							{distant ? (
+								<div
+									style={{
+										position: 'absolute',
+										left: 100000,
+										top: 0,
+										width: 10,
+										height: 10,
+										backgroundColor: 'green',
+									}}
+								/>
+							) : null}
+						</div>
 					</div>
-				</div>
-			),
+				),
+			};
+			const result = await renderStillOnWeb({
+				composition,
+				frame: 0,
+				licenseKey: 'free-license',
+				inputProps: {},
+				allowHtmlInCanvas: false,
+			});
+			const canvas = await result.canvas();
+			return canvas.getContext('2d')!.getImageData(0, 0, 160, 80).data;
 		};
-		const result = await renderStillOnWeb({
-			composition,
-			frame: 0,
-			licenseKey: 'free-license',
-			inputProps: {},
-			allowHtmlInCanvas: false,
-		});
-		const canvas = await result.canvas();
-		return canvas.getContext('2d')!.getImageData(0, 0, 160, 80).data;
-	};
 
-	for (const clip of ['none', 'inset(10%)']) {
-		const expected = await render(false, clip);
-		const actual = await render(true, clip);
-		expect(actual.every((value, index) => value === expected[index])).toBe(
-			true,
-		);
-		const center = (40 * 160 + 36) * 4;
-		expect([...actual.slice(center, center + 4)]).toEqual([255, 0, 0, 255]);
-		const edge = (40 * 160 + 159) * 4;
-		if (clip === 'none') expect(actual[edge]).toBeLessThan(actual[edge + 2]);
-		else
-			expect([...actual.slice(edge, edge + 4)]).toEqual([255, 255, 255, 255]);
-	}
-});
+		for (const clip of ['none', 'inset(10%)']) {
+			const expected = await render(false, clip);
+			const actual = await render(true, clip);
+			expect(actual.every((value, index) => value === expected[index])).toBe(
+				true,
+			);
+			const center = (40 * 160 + 36) * 4;
+			expect([...actual.slice(center, center + 4)]).toEqual([255, 0, 0, 255]);
+			const edge = (40 * 160 + 159) * 4;
+			if (clip === 'none') expect(actual[edge]).toBeLessThan(actual[edge + 2]);
+			else
+				expect([...actual.slice(edge, edge + 4)]).toEqual([255, 255, 255, 255]);
+		}
+	},
+);
 
 test('keeps a rotated shadow inside a zoomed blur layer', async () => {
 	const render = async (rotated: boolean) => {
