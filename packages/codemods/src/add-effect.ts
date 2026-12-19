@@ -73,10 +73,7 @@ export const addEffect = <Project extends CodemodProject>({
 		});
 	const effectRemappings = getUnchangedStructureRemappings({input, output});
 	let nodePathRemappings: NodeSourceEdit['nodePathRemappings'] =
-		effectRemappings.map((remapping) => ({
-			...remapping,
-			effectsOnly: true,
-		}));
+		effectRemappings;
 	if (wrapped) {
 		const effectsByOldPath = new Map(
 			effectRemappings.map((remapping) => [
