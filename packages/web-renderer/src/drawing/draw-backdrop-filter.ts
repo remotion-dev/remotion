@@ -270,6 +270,7 @@ type BackdropOptions = {
 	radius: number;
 	tint: string;
 	border: string | null;
+	shadow: string | null;
 	paintCaption: BackdropCaption | null;
 	left: number;
 	top: number;
@@ -380,6 +381,7 @@ export const drawBackdropColor = async ({
 	radius,
 	tint,
 	border,
+	shadow,
 	paintCaption,
 }: BackdropOptions) => {
 	if (
@@ -421,12 +423,36 @@ export const drawBackdropColor = async ({
 		if (radius > 0)
 			return await drawRoundedBackdrop({
 				paint,
+				sampleEdges: (points) => {
+					const strip = ownerDocument.createElement('canvas');
+					strip.width = points.length;
+					strip.height = 1;
+					const pixels = strip.getContext('2d');
+					if (!pixels) return null;
+					pixels.filter = color.filter;
+					for (const [index, [x, y]] of points.entries()) {
+						pixels.drawImage(
+							context.canvas,
+							left + x,
+							top + y,
+							1,
+							1,
+							index,
+							0,
+							1,
+							1,
+						);
+					}
+
+					return pixels.getImageData(0, 0, points.length, 1).data;
+				},
 				context,
 				left,
 				top,
 				radius,
 				tint,
 				border,
+				shadow,
 				paintCaption,
 			});
 		context.save();
@@ -465,6 +491,7 @@ export const drawBackdropBlur = async ({
 	radius,
 	tint,
 	border,
+	shadow,
 	paintCaption,
 	context,
 	ownerDocument,
@@ -606,12 +633,14 @@ export const drawBackdropBlur = async ({
 					);
 				return await drawRoundedBackdrop({
 					paint,
+					sampleEdges: null,
 					context,
 					left,
 					top,
 					radius,
 					tint,
 					border,
+					shadow,
 					paintCaption,
 				});
 			} finally {
