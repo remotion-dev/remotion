@@ -1639,3 +1639,75 @@ test('keeps solid rotations behind a flat ancestor sharp at full and half opacit
 		0,
 	);
 });
+
+// Include both shrinking and magnifying planes. A constant perspective
+// divisor can still place the far edge close to a coverage threshold.
+test.for(['flat', 'preserve-3d'] as const)(
+	'projects solid translateZ cards with %s parents',
+	async (transformStyle, t) => {
+		if (t.task.file.projectName !== 'chromium' || hasHardImageEdges())
+			return t.skip();
+		const depths = [
+			-80, -10, -20, -30, -40, -50, -60, -70, -90, -100, 10, 20, 30, 40, 50, 60,
+			70, 80, 90, 100,
+		];
+		await page.viewport(450, 360);
+		for (const opacity of [1, 0.5]) {
+			const composition = {
+				id: 'translated-cards',
+				width: 450,
+				height: 360,
+				fps: 30,
+				durationInFrames: 1,
+				component: () => (
+					<div
+						style={{position: 'absolute', inset: 0, backgroundColor: 'white'}}
+					>
+						{depths.map((z, i) => (
+							<div
+								key={z}
+								style={{
+									position: 'absolute',
+									left: (i % 5) * 90,
+									top: Math.floor(i / 5) * 90,
+									width: 90,
+									height: 90,
+									perspective: 300,
+									transformStyle,
+								}}
+							>
+								<div
+									style={{
+										position: 'absolute',
+										width: 50,
+										height: 50,
+										left: 25,
+										top: 25,
+										backgroundColor: 'blue',
+										opacity,
+										transform: `translateZ(${z}px)`,
+									}}
+								/>
+							</div>
+						))}
+					</div>
+				),
+			};
+			const native = await captureNativeReference(composition, 0, {
+				omitBackground: true,
+			});
+			const actual = await (
+				await renderStillOnWeb({
+					composition,
+					frame: 0,
+					licenseKey: 'free-license',
+					inputProps: {},
+					allowHtmlInCanvas: false,
+				})
+			).blob({format: 'png'});
+			expect((await compareNativePixels(native, actual)).mismatchedPixels).toBe(
+				0,
+			);
+		}
+	},
+);

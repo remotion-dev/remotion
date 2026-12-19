@@ -222,13 +222,26 @@ export const drawPerspectiveFill = async ({
 		: matrix.c === 0;
 	// The two edges of an almost edge-on rotation can fall within a single
 	// pixel. Splitting parallel sides into strips loses their joint coverage.
-	const orthographic = matrix.m14 === 0 && matrix.m24 === 0 && matrix.m44 === 1;
-	if (!software && (!parallel || in3DGroup || opacity < 1 || orthographic)) {
+	const constantW = matrix.m14 === 0 && matrix.m24 === 0;
+	if (!software && (!parallel || in3DGroup || opacity < 1 || constantW)) {
 		const transform = new DOMMatrix()
 			.scale(scale, scale)
 			.translate(-parentRect.x, -parentRect.y)
 			.multiply(matrix)
 			.translate(left, top);
+		// A front-facing plane has a constant perspective divisor. Project
+		// it in layer-local coordinates before converting the edges to float32.
+		if (constantW && transform.m44 !== 1 && transform.m44 > 0) {
+			const factor = 1 / transform.m44;
+			transform.a *= factor;
+			transform.b *= factor;
+			transform.c *= factor;
+			transform.d *= factor;
+			transform.e *= factor;
+			transform.f *= factor;
+			transform.m44 = 1;
+		}
+
 		const determinant =
 			transform.a *
 				(transform.d * transform.m44 - transform.f * transform.m24) -
