@@ -1013,3 +1013,85 @@ for (const priority of ['', '!important', 'sheet'])
 			}
 		});
 	}
+
+for (const scenario of [
+	'path',
+	'path-all',
+	'property-rule',
+	'scale',
+	'rotate',
+	'translate-z',
+] as const) {
+	test(`neutralizes ${scenario} with a partially overridden transition`, (t) => {
+		const host = document.createElement('div');
+		const el = document.createElement('div');
+		const sheet = document.createElement('style');
+		host.append(sheet, el);
+		document.body.append(host);
+		t.onTestFinished(() => host.remove());
+		el.id = 'motion-probe';
+		const cascade = scenario === 'property-rule';
+		sheet.textContent =
+			'#motion-probe {' +
+			{
+				path: '',
+				'path-all': '',
+				'property-rule': 'transition-property:transform !important;',
+				scale: 'scale:2 !important;',
+				rotate: 'rotate:90deg !important;',
+				'translate-z': 'translate:0px 0px 15px !important;',
+			}[scenario] +
+			'}';
+		el.style.cssText = `width:80px;height:40px;transform:translateX(6px);--t:${scenario === 'path' ? 'opacity' : 'all'} 2s;transition:var(--t) ${cascade ? '' : '!important'};transition-timing-function:linear!important`;
+		if (scenario.startsWith('path')) {
+			el.style.offsetPath = 'path("M 0 0 V 100")';
+			el.style.offsetDistance = '20px';
+			if (
+				!getComputedStyle(el).offsetPath ||
+				getComputedStyle(el).offsetPath === 'none'
+			)
+				return t.skip();
+		}
+
+		const state = () =>
+			[
+				'transform',
+				'offset-path',
+				'scale',
+				'rotate',
+				'translate',
+				'transition-property',
+			].map((key) => [
+				el.style.getPropertyValue(key),
+				el.style.getPropertyPriority(key),
+				getComputedStyle(el).getPropertyValue(key),
+			]);
+		const original = state();
+		const cache: TransformStyleCache = new WeakMap();
+		for (let pass = 0; pass < 2; pass++) {
+			{
+				using plan = calculateTransforms({
+					element: el,
+					rootElement: host,
+					isolated: false,
+					textMeasurement: null,
+					transformStyleCache: cache,
+				});
+				expect([plan.dimensions.width, plan.dimensions.height]).toEqual([
+					80, 40,
+				]);
+				expect(new DOMMatrix(getComputedStyle(el).transform).isIdentity).toBe(
+					true,
+				);
+				if (scenario === 'translate-z')
+					expect(
+						parseFloat(getComputedStyle(el).translate.split(' ')[2] ?? '0'),
+					).toBe(0);
+				if (scenario.startsWith('path')) expect(plan.totalMatrix.b).toBe(1);
+			}
+
+			expect(state()).toEqual(original);
+			expect(el.getAnimations()).toHaveLength(0);
+		}
+	});
+}

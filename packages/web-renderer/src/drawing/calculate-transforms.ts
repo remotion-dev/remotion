@@ -171,6 +171,7 @@ type MotionPathMeasurement = {
 	path: string;
 	matrix: DOMMatrix;
 	pathOverride: KeyframeEffect | null;
+	useAnimation: boolean;
 };
 
 const enableMotionPath = ({
@@ -190,8 +191,22 @@ const measureMotionPath = (measurement: MotionPathMeasurement) => {
 	const {element, matrix, pathOverride} = measurement;
 	const {style} = element;
 	const transform = style.getPropertyValue('transform');
+	const priority = style.getPropertyPriority('transform');
+	const effect =
+		measurement.useAnimation && priority !== 'important'
+			? new KeyframeEffect(element, [], {duration: 1, fill: 'both'})
+			: null;
+	const animation = effect
+		? new Animation(effect, element.ownerDocument.timeline)
+		: null;
+	if (animation) animation.currentTime = 0;
+	const setProbe = (value: string) => {
+		if (effect) effect.setKeyframes([{transform: value}, {transform: value}]);
+		else style.setProperty('transform', value, 'important');
+	};
+
 	try {
-		style.setProperty('transform', 'scale(0)', 'important');
+		setProbe('scale(0)');
 		const origin = element.getBoundingClientRect();
 		enableMotionPath(measurement);
 		const pivot = element.getBoundingClientRect();
@@ -204,11 +219,12 @@ const measureMotionPath = (measurement: MotionPathMeasurement) => {
 
 		// CSSOM leaves auto and reverse unresolved. A long local X axis
 		// keeps float rounding of the two DOMRects small relative to its length.
-		style.setProperty('transform', 'translateX(4096px) scale(0)', 'important');
+		setProbe('translateX(4096px) scale(0)');
 		const end = element.getBoundingClientRect();
 		matrix.rotateFromVectorSelf(end.left - pivot.left, end.top - pivot.top);
 	} finally {
-		style.setProperty('transform', transform, 'important');
+		if (animation) animation.cancel();
+		else style.setProperty('transform', transform, priority);
 		if (pathOverride) pathOverride.target = element;
 		else style.setProperty('offset-path', 'none', 'important');
 	}
@@ -254,6 +270,12 @@ const getTranslation = (matrices: DOMMatrix[]) => {
 		Math.abs(combined.c) <= Number.EPSILON
 		? combined
 		: null;
+};
+
+export const getIndividualTranslateZ = (translate: string) => {
+	if (!translate || translate === 'none') return 0;
+	const parts = splitAtTopLevel(translate.trim(), ' ');
+	return parts.length === 3 ? parseFloat(parts[2]) || 0 : 0;
 };
 
 const resetTransforms = (
@@ -304,12 +326,13 @@ const resetTransforms = (
 		if (motionPath) frame.offsetPath = 'none';
 		if (translate !== 'none') frame.translate = translation;
 		const before = new Set(element.getAnimations());
+		const overrides = new Map<string, string>();
 		const cancelProbeTransitions = () => {
 			for (const candidate of element.getAnimations()) {
 				if (
 					candidate instanceof CSSTransition &&
 					!before.has(candidate) &&
-					candidate.transitionProperty === 'transform'
+					overrides.has(candidate.transitionProperty)
 				)
 					candidate.cancel();
 			}
@@ -346,21 +369,34 @@ const resetTransforms = (
 			stuck = applied === 'none';
 		}
 
-		// Only the exceptional non-translation stylesheet case needs a direct
-		// override. Cancel new transform transitions from that write alone.
 		if (stuck) {
 			effect.setKeyframes([frame, frame]);
-			style.setProperty('transform', transform, 'important');
-			cancelProbeTransitions();
+			overrides.set('transform', transform);
 		}
 
+		// Individual transform properties participate in the cascade independently.
+		const computed = getComputedStyle(element);
+		if (scale !== 'none' && computed.scale !== 'none')
+			overrides.set('scale', 'none');
+		if (rotate !== 'none' && computed.rotate !== 'none')
+			overrides.set('rotate', 'none');
+		if (
+			translate !== 'none' &&
+			(resetTranslation || getIndividualTranslateZ(computed.translate) !== 0)
+		)
+			overrides.set('translate', translation);
+		for (const [property, value] of overrides)
+			style.setProperty(property, value, 'important');
+		if (overrides.size) cancelProbeTransitions();
+
 		return () => {
-			if (stuck) {
-				const original = originals[0];
-				style.setProperty(original.property, original.value, original.priority);
-				cancelProbeTransitions();
+			// The motion path probe also writes inline transform and offset-path.
+			for (const {property, value, priority} of originals) {
+				if (overrides.has(property) || motionPath)
+					style.setProperty(property, value, priority);
 			}
 
+			if (overrides.size) cancelProbeTransitions();
 			animation.cancel();
 			if (important.length)
 				getComputedStyle(element).getPropertyValue('transform');
@@ -602,12 +638,6 @@ const composeTransforms = (
 	return {matrix, dimensions};
 };
 
-export const getIndividualTranslateZ = (translate: string) => {
-	if (!translate || translate === 'none') return 0;
-	const parts = splitAtTopLevel(translate.trim(), ' ');
-	return parts.length === 3 ? parseFloat(parts[2]) || 0 : 0;
-};
-
 // A generated child may be the only source of depth. WebKit's native
 // capture flattens this case, so retain its existing host projection.
 const hasGeneratedDepth = (element: Element, style: CSSStyleDeclaration) =>
@@ -772,12 +802,17 @@ const suspendTransitions = (parent: HTMLElement | SVGElement) => {
 				selectorFor(parent, root) + '{transition-property:none!important}',
 			);
 			root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
-			return () => {
+			const removeSheet = () => {
 				getComputedStyle(parent).getPropertyValue('transform');
 				root.adoptedStyleSheets = root.adoptedStyleSheets.filter(
 					(entry) => entry !== sheet,
 				);
 			};
+
+			// A more specific important rule can beat our temporary stylesheet.
+			if (getComputedStyle(parent).transitionProperty === 'none')
+				return removeSheet;
+			removeSheet();
 		}
 
 		return null;
@@ -1017,9 +1052,12 @@ export const calculateTransforms = ({
 			let pathOverride: KeyframeEffect | null = null;
 			if (
 				motionPath &&
-				!parent.style.getPropertyValue('offset-path') &&
-				!parent.style.getPropertyValue('offset') &&
-				Array.from(parent.style).includes('offset-path')
+				((hasTransitions &&
+					!restoreTransition &&
+					parent.style.getPropertyPriority('offset-path') !== 'important') ||
+					(!parent.style.getPropertyValue('offset-path') &&
+						!parent.style.getPropertyValue('offset') &&
+						Array.from(parent.style).includes('offset-path')))
 			) {
 				pathOverride = new KeyframeEffect(
 					parent,
@@ -1063,6 +1101,7 @@ export const calculateTransforms = ({
 				const motion = new DOMMatrix();
 				pathMeasurements ??= [];
 				pathMeasurements.push({
+					useAnimation: hasTransitions && !restoreTransition,
 					element: parent,
 					path: transformStyle.offsetPath,
 					matrix: motion,
