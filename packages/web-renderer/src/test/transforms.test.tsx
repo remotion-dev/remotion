@@ -1592,14 +1592,20 @@ test('projects the edges of a solid child filling a transparent 3D wrapper', asy
 		return;
 	}
 
-	await page.viewport(1080, 1080);
+	// Keep the entire projected quad, omitting empty space to its right and below.
+	await page.viewport(512, 520);
 	const composition = {
 		...inside3dTransform,
+		width: 512,
+		height: 520,
 		component: () => (
 			<div
 				style={{
 					position: 'absolute',
-					inset: 0,
+					top: 0,
+					left: 0,
+					width: 1080,
+					height: 1080,
 					transform:
 						'matrix3d(0.304437, -0.106834, 0, 0.00011, 0.135913, 0.347567, 0, 5e-05, 0, 0, 1, 0, 64, 140, 0, 1)',
 					transformOrigin: '0 0',
