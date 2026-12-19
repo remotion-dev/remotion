@@ -37,6 +37,8 @@ export type EffectContentRect = {
 };
 
 export type EffectImplementation<P, S> = {
+	// Set when this implementation always reads the ordinary canvas pixels.
+	readonly readsCanvasOnly?: boolean;
 	readonly setup: (target: HTMLCanvasElement) => S;
 	readonly apply: (params: EffectApplyParams<P, S>) => void;
 	readonly cleanup: (state: S) => void;
@@ -62,6 +64,7 @@ export type EffectChainLink = {
 	readonly contentRect: EffectContentRect;
 	// The chain draws this target into its 8-bit output canvas.
 	readonly final: boolean;
+	readonly needsPreciseOutput: boolean;
 	// A higher-precision copy of the target's pixels that the next effect may
 	// read instead of the canvas. Set by the effect that wrote the target.
 	precise: unknown;
