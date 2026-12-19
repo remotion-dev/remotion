@@ -1012,6 +1012,50 @@ test.for([
 	},
 );
 
+test('preserves inherited SVG markers inside the gradient blend viewport', async () => {
+	const composition = {
+		...repeatingGradients,
+		width: 120,
+		height: 80,
+		component: () => (
+			<svg
+				width={120}
+				height={80}
+				style={{
+					display: 'block',
+					backgroundImage: 'linear-gradient(white,white)',
+				}}
+			>
+				<style>
+					{
+						':root {marker-start:url(#arrow);marker-mid:url(#arrow);marker-end:url(#arrow)}'
+					}
+				</style>
+				<defs>
+					<marker
+						id="arrow"
+						markerWidth="10"
+						markerHeight="10"
+						refX="5"
+						refY="5"
+						markerUnits="userSpaceOnUse"
+					>
+						<rect width="10" height="10" fill="red" />
+					</marker>
+				</defs>
+				<path d="M10 50H50H90" stroke="black" strokeWidth={2} />
+				<rect
+					style={{mixBlendMode: 'multiply'}}
+					width={8}
+					height={8}
+					fill="black"
+				/>
+			</svg>
+		),
+	};
+	await expectNativePixels({composition, frame: 0, scale: 1});
+});
+
 test('keeps media rules matched to the page when a gradient filter expands the image', async () => {
 	// Blur expands the serialized SVG from 100px to 168px. The live
 	// composition and the original viewport both fall outside this range.
