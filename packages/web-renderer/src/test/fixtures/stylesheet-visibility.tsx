@@ -145,6 +145,14 @@ const InstanceVisibility = () => (
 					visibility="var(--attribute,visible)"
 					fill="red"
 				/>
+				<g id="inline-instance">
+					<use
+						href="#attribute-square"
+						style={
+							{'--attribute': 'var(--outer,hidden)'} as React.CSSProperties
+						}
+					/>
+				</g>
 				<g id="instance-square">
 					<rect
 						className="instance-var"
@@ -181,6 +189,18 @@ const InstanceVisibility = () => (
 				x={56}
 				y={44}
 				style={{'--attribute': 'HiDdEn'} as React.CSSProperties}
+			/>
+			<use
+				href="#inline-instance"
+				x={32}
+				y={44}
+				style={{'--outer': 'visible'} as React.CSSProperties}
+			/>
+			<use
+				href="#inline-instance"
+				x={32}
+				y={56}
+				style={{'--outer': 'hidden'} as React.CSSProperties}
 			/>
 			<use href="#instance-square" x={56} y={56} />
 			<use href="#reveal-square" x={56} y={8} />
