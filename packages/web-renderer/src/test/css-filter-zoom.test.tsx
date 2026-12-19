@@ -1162,7 +1162,11 @@ test('retains a zoomed shadow and fill with a calculated corner radius', async (
 });
 
 test('keeps the entire backdrop blur input inside a partially visible mask', async () => {
-	const render = async (left: number, blur: boolean, overflow = false) => {
+	const render = async (
+		left: number,
+		blur: boolean,
+		overflow: boolean | null,
+	) => {
 		const image = await renderStillOnWeb({
 			composition: {
 				id: 'masked-backdrop',
@@ -1217,15 +1221,15 @@ test('keeps the entire backdrop blur input inside a partially visible mask', asy
 		return canvas.convertToBlob();
 	};
 
-	const reference = await render(0, true);
+	const reference = await render(0, true, null);
 	// WebKit lacks the canvas blur used by the uncut control.
 	if ('filter' in OffscreenCanvasRenderingContext2D.prototype)
 		expect(
-			(await compareNativePixels(reference, await render(0, false)))
+			(await compareNativePixels(reference, await render(0, false, null)))
 				.mismatchedPixels,
 		).toBeGreaterThan(0);
 	expect(
-		(await compareNativePixels(reference, await render(-20, true)))
+		(await compareNativePixels(reference, await render(-20, true, null)))
 			.mismatchedPixels,
 	).toBe(0);
 	expect(
@@ -1686,3 +1690,69 @@ test('keeps a filtered root clip in viewport coordinates under viewBox and CSS z
 	);
 	await expectNativePixels({columns: 4, cases});
 });
+
+test.for(['userSpaceOnUse', 'objectBoundingBox'] as const)(
+	'preserves %s URL clip bounds around a distant zoomed shadow',
+	async (units, t) => {
+		guardCaptureSize();
+		t.onTestFinished(() => {
+			vi.unstubAllGlobals();
+		});
+		const relative = units === 'objectBoundingBox';
+		const composition = {
+			id: 'zoomed-url-clip',
+			width: 80,
+			height: 20,
+			fps: 30,
+			durationInFrames: 1,
+			component: () => (
+				<div style={{position: 'absolute', inset: 0, background: 'white'}}>
+					<svg width={0} height={0} style={{position: 'absolute'}}>
+						<defs>
+							<clipPath id="cut" clipPathUnits={units}>
+								<rect width={relative ? 0.05 : 8} height={relative ? 1 : 20} />
+							</clipPath>
+						</defs>
+					</svg>
+					<div
+						style={{
+							position: 'absolute',
+							width: relative ? 160 : 80,
+							height: 20,
+							clipPath: 'url(#cut)',
+						}}
+					>
+						<div
+							style={{
+								width: 5,
+								height: 5,
+								zoom: 2,
+								backgroundImage:
+									'linear-gradient(red,red),linear-gradient(white,white)',
+								filter: 'drop-shadow(20000px 0 0 blue)',
+							}}
+						/>
+					</div>
+				</div>
+			),
+		};
+		const reference = await captureNativeReference(composition, 0, {
+			omitBackground: false,
+		});
+		const result = await renderStillOnWeb({
+			composition,
+			frame: 0,
+			inputProps: {},
+			licenseKey: 'free-license',
+			allowHtmlInCanvas: false,
+		});
+		const ctx = (await result.canvas()).getContext('2d')!;
+		expect(Array.from(ctx.getImageData(1, 1, 1, 1).data)).toEqual([
+			255, 0, 0, 255,
+		]);
+		expect(
+			(await compareNativePixels(reference, await result.blob({format: 'png'})))
+				.mismatchedPixels,
+		).toBe(0);
+	},
+);

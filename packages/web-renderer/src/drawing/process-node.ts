@@ -24,6 +24,7 @@ import {hasGeneratedBoxes} from './generated-boxes';
 import {generatedPlane, drawPaddedPlane} from './generated-plane';
 import {
 	getPrecomposedLayerGeometry,
+	MAX_LAYER_SIZE,
 	getVisibleLayerGeometry,
 } from './get-precomposed-layer-geometry';
 import {
@@ -801,8 +802,15 @@ export const processNode = async ({
 				precompositing.needsMaskImage ||
 				needsGroup) &&
 			!is3DPrecomposition &&
+			// Moving the capture origin changes WebKit's antialiasing on URL clips.
+			// Keep small masks on their original grid. For oversized surfaces,
+			// crop only the bitmap and retain the reference box in handleSvgClip.
 			(!precompositing.needsSvgClip ||
-				(spatialFilter && typeof precompositing.needsSvgClip === 'string')) &&
+				(typeof precompositing.needsSvgClip === 'string'
+					? spatialFilter
+					: Math.max(fullLayer.rect.width, fullLayer.rect.height) *
+							fullLayer.scale >
+						MAX_LAYER_SIZE)) &&
 			(visibleRect.left < parentRect.left ||
 				visibleRect.top < parentRect.top ||
 				visibleRect.right > parentRect.right ||
