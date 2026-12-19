@@ -14,21 +14,110 @@ import {clipPathDescendantFilterObjectBox} from './fixtures/clip-path-descendant
 import {clipPathPolygonFillRules} from './fixtures/clip-path-polygon-fill-rules';
 import {clipPathRectangleDescendantFilter} from './fixtures/clip-path-rectangle-descendant-filter';
 import {clipScaledFilter} from './fixtures/clip-path-rectangle-union';
-import {insetClipAxes} from './fixtures/inset-clip-axes';
+import {ClipMath, insetClipAxes} from './fixtures/inset-clip-axes';
 import {captureNativeReference, compareNativePixels} from './native-reference';
 import {testCompositions, testImage} from './utils';
 
-test('resolves inset percentages per axis and clips empty rectangles', async (t) => {
-	if (t.task.file.projectName !== 'chromium') {
-		t.skip();
-		return;
-	}
+test('measures side radii from the clip center on each axis', () => {
+	const rect = new DOMRect(12, 18, 120, 80);
+	expect(parseClipPath('circle(at 25% 50%)', rect)).toEqual({
+		type: 'circle',
+		cx: 42,
+		cy: 58,
+		radius: 30,
+	});
+	expect(
+		parseClipPath('ellipse(farthest-side closest-side at 25% 25%)', rect),
+	).toEqual({type: 'ellipse', cx: 42, cy: 38, rx: 90, ry: 20});
+	expect(parseClipPath('circle(farthest-side at -20px 40px)', rect)).toEqual({
+		type: 'circle',
+		cx: -8,
+		cy: 58,
+		radius: 140,
+	});
+});
 
-	const reference = await captureNativeReference(insetClipAxes, 0, {
+test('renders circle and ellipse side radii like equivalent explicit lengths', async () => {
+	const pairs = [
+		['circle()', 'circle(40px)'],
+		['ellipse()', 'ellipse(60px 40px)'],
+		['circle(at 25% 50%)', 'circle(30px at 30px 40px)'],
+		['ellipse(at 75% 25%)', 'ellipse(30px 20px at 90px 20px)'],
+		['circle(closest-side at 10px 30px)', 'circle(10px at 10px 30px)'],
+		['circle(farthest-side at 30px 20px)', 'circle(90px at 30px 20px)'],
+		[
+			'ellipse(closest-side farthest-side at 25% 25%)',
+			'ellipse(30px 60px at 30px 20px)',
+		],
+		[
+			'ellipse(farthest-side closest-side at 25% 25%)',
+			'ellipse(90px 20px at 30px 20px)',
+		],
+		['circle(at right 15px bottom 20px)', 'circle(15px at 105px 60px)'],
+		[
+			'ellipse(24px closest-side at 50% 20%)',
+			'ellipse(24px 16px at 60px 16px)',
+		],
+		['circle(20px at calc(50% + 10px) 30%)', 'circle(20px at 70px 24px)'],
+		[
+			'ellipse(closest-side 25% at 20px 30px)',
+			'ellipse(20px 20px at 20px 30px)',
+		],
+	] as const;
+	const render = async (index: 0 | 1) => {
+		const still = await renderStillOnWeb({
+			composition: {
+				id: 'radial-clips',
+				width: 560,
+				height: 300,
+				durationInFrames: 1,
+				fps: 30,
+				component: () => (
+					<div style={{width: 560, height: 300, backgroundColor: 'white'}}>
+						{pairs.map((pair, i) => (
+							<div
+								key={pair[0]}
+								style={{
+									position: 'absolute',
+									left: 10 + (i % 4) * 140,
+									top: 10 + Math.floor(i / 4) * 100,
+									width: 120,
+									height: 80,
+									clipPath: pair[index],
+									backgroundColor: '#0055ee',
+								}}
+							/>
+						))}
+					</div>
+				),
+			},
+			frame: 0,
+			licenseKey: 'free-license',
+			inputProps: {},
+			allowHtmlInCanvas: false,
+		});
+		return still.blob({format: 'png'});
+	};
+
+	const actual = await render(0);
+	const reference = await render(1);
+	expect((await compareNativePixels(reference, actual)).mismatchedPixels).toBe(
+		0,
+	);
+});
+
+test('clips empty insets and resolves percentages and math per axis in insets and polygons', async (t) => {
+	// The existing 10% inset has fractional edges in WebKit. Run all new
+	// math cases there and share the original capture on Chromium and Firefox.
+	const composition =
+		t.task.file.projectName === 'webkit'
+			? {...insetClipAxes, height: 88, component: ClipMath}
+			: insetClipAxes;
+	const reference = await captureNativeReference(composition, 0, {
 		omitBackground: false,
 	});
 	const still = await renderStillOnWeb({
-		composition: insetClipAxes,
+		composition,
 		frame: 0,
 		inputProps: {},
 		licenseKey: 'free-license',

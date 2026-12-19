@@ -3,16 +3,26 @@ import {expect, test, vi} from 'vitest';
 import {server} from 'vitest/browser';
 import {hasHardImageEdges} from '../drawing/has-hard-image-edges';
 import {renderStillOnWeb} from '../render-still-on-web';
-import {expectNativePixels} from './expect-native-pixels';
+import {
+	expectExactPixels,
+	expectNativePixels,
+	makeNativeGrid,
+} from './expect-native-pixels';
 import {
 	backdropFilter,
 	borderedBackdrop,
+	shadowedBackdrop,
+	backdropCaption,
 	backdropFilterCases,
 	colorBackdropCases,
 	roundedBackdropCases,
 	filteredParent,
 } from './fixtures/backdrop-filter';
-import {compareNativePixels, countNativePixels} from './native-reference';
+import {
+	captureNativeReference,
+	compareNativePixels,
+	countNativePixels,
+} from './native-reference';
 import {testCompositions} from './utils';
 
 const scenes = [
@@ -121,5 +131,51 @@ test.runIf(server.browser === 'chromium')(
 		} finally {
 			limit.mockRestore();
 		}
+	},
+);
+
+test.runIf(server.browser === 'chromium')(
+	'paints shadows on rounded backdrop filters',
+	async () => {
+		await expectNativePixels({
+			columns: 4,
+			cases: Array.from(
+				{length: shadowedBackdrop.durationInFrames},
+				(_, frame) => ({
+					// Preserve the radius and shadow margins in a smaller reference grid.
+					composition: {...shadowedBackdrop, width: 96, height: 80},
+					frame,
+				}),
+			),
+		});
+	},
+);
+
+test.runIf(server.browser === 'chromium')(
+	'preserves overflowing captions and text over transparent backdrops',
+	async () => {
+		const composition = makeNativeGrid(
+			{
+				columns: 3,
+				cases: [0, 1, 2].map((frame) => ({
+					composition: backdropCaption,
+					frame,
+				})),
+			},
+			'transparent',
+		);
+		const reference = await captureNativeReference(composition, 0);
+		const actual = await renderStillOnWeb({
+			composition,
+			frame: 0,
+			licenseKey: 'free-license',
+			inputProps: {},
+			allowHtmlInCanvas: false,
+		});
+		await expectExactPixels(
+			composition,
+			reference,
+			await actual.blob({format: 'png'}),
+		);
 	},
 );

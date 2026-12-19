@@ -167,6 +167,13 @@ export const drawElement = async ({
 					: null,
 			radius,
 			tint: computedStyle.backgroundColor,
+			shadow:
+				radius > 0 && computedStyle.boxShadow !== 'none'
+					? computedStyle.boxShadow.replace(
+							/(-?[\d.]+)px/g,
+							(_, size) => Number(size) * scale + 'px',
+						)
+					: null,
 			border:
 				radius > 0 && computedStyle.borderWidth !== '0px'
 					? `${parseFloat(computedStyle.borderWidth) * scale}px solid ${computedStyle.borderColor}`
@@ -282,7 +289,7 @@ export const drawElement = async ({
 			corners: borderRadius,
 		}));
 	const paintBox = !hidden && !paintedRoundedFill && !shadowBox;
-	if (paintBox && !inlineFilter) {
+	if (paintBox && !inlineFilter && (!blurred || radius === 0)) {
 		// Draw box shadow before border radius clip and background
 		drawBorderRadius({
 			element,
@@ -369,7 +376,10 @@ export const drawElement = async ({
 			if (i > 0) finishBorderRadius();
 		}
 
-		if (computedStyle.boxShadow.includes('inset')) {
+		if (
+			(!blurred || radius === 0) &&
+			computedStyle.boxShadow.includes('inset')
+		) {
 			finishBorderRadius();
 
 			drawBorderRadius({

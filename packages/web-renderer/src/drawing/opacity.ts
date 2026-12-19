@@ -1,6 +1,7 @@
 import type {VisibilitySnapshot} from '../internal-state';
 import {drawImageThroughReadbackCanvas} from './draw-dom-element';
 import {hasGeneratedBoxes} from './generated-boxes';
+import {hasHardImageEdges} from './has-hard-image-edges';
 
 // Accelerated Chromium rounds half-transparent black on white to 128
 // for CSS groups and pattern fills, but to 127 for drawImage. Software
@@ -33,13 +34,20 @@ export const prepareOpacityGroup = (
 		left,
 		top,
 		scale,
+		projection,
 		generated,
-	}: {left: number; top: number; scale: number; generated: boolean},
+	}: {
+		left: number;
+		top: number;
+		scale: number;
+		generated: boolean;
+		projection: DOMMatrix | null;
+	},
 ) => {
 	if (
 		!Number.isInteger(left * scale) ||
 		!Number.isInteger(top * scale) ||
-		(!generated && !preferPattern())
+		(!projection && !generated && !preferPattern())
 	)
 		return null;
 	const pattern = context.createPattern(drawable, 'no-repeat');
@@ -48,6 +56,17 @@ export const prepareOpacityGroup = (
 		context.save();
 		try {
 			context.globalAlpha *= alpha;
+			// Software Chromium truncates the alpha of a transformed render pass
+			// to a byte. A pure translation instead uses ordinary layer opacity.
+			if (
+				projection &&
+				hasHardImageEdges() &&
+				!projection.translate(-projection.m41, -projection.m42, -projection.m43)
+					.isIdentity
+			) {
+				context.globalAlpha = Math.floor(context.globalAlpha * 255) / 255;
+			}
+
 			context.translate(left, top);
 			// The pattern already contains device pixels at the export scale.
 			if (scale !== 1) context.scale(1 / scale, 1 / scale);
