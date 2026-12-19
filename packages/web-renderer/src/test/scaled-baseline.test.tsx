@@ -152,49 +152,65 @@ test.for(['fixed', 'sticky'] as const)(
 	},
 );
 
-test('retains half-pixel baseline movement under fractional scrolling at scale one', async (t) => {
-	if (t.task.file.projectName !== 'chromium') return t.skip();
-	const paint = vi.spyOn(
-		OffscreenCanvasRenderingContext2D.prototype,
-		'fillText',
-	);
-	t.onTestFinished(() => {
-		paint.mockRestore();
-	});
-	await renderStillOnWeb({
-		composition: {
-			...composition,
-			width: 400,
-			height: 300,
-			component: () => (
-				<div
-					ref={(node) => {
-						// Model a HiDPI scroll offset even when scrollTop rounds to integers.
-						if (node)
-							Object.defineProperty(node, 'scrollTop', {
-								value: 0.5,
-								configurable: true,
-							});
-					}}
-					style={{
-						position: 'absolute',
-						inset: 0,
-						overflow: 'hidden',
-						font: '200px/300px Arial',
-					}}
-				>
-					<span>A</span>
-					<span style={{position: 'relative', top: -0.5}}>B</span>
-				</div>
-			),
-		},
-		frame: 0,
-		scale: 1,
-		licenseKey: 'free-license',
-		inputProps: {},
-		allowHtmlInCanvas: false,
-	});
-	const baseline = (letter: string) =>
-		paint.mock.calls.find(([text]) => text === letter)?.[2];
-	expect(baseline('B')).toBe(baseline('A')! - 0.5);
-});
+test.for(['foreground', 'mask', 'opacity group'])(
+	'retains half-pixel baseline movement in a fractionally scrolled %s at scale one',
+	async (mode, t) => {
+		if (t.task.file.projectName !== 'chromium') return t.skip();
+		const paint = vi.spyOn(
+			OffscreenCanvasRenderingContext2D.prototype,
+			'fillText',
+		);
+		t.onTestFinished(() => {
+			paint.mockRestore();
+		});
+		await renderStillOnWeb({
+			composition: {
+				...composition,
+				width: 400,
+				height: 300,
+				component: () => (
+					<div
+						ref={(node) => {
+							// Model a HiDPI scroll offset even when scrollTop rounds to integers.
+							if (node)
+								Object.defineProperty(node, 'scrollTop', {
+									value: 0.5,
+									configurable: true,
+								});
+						}}
+						style={{
+							position: 'absolute',
+							inset: 0,
+							overflow: 'hidden',
+							font: '200px/300px Arial',
+						}}
+					>
+						<div
+							style={{
+								backgroundImage:
+									mode === 'mask' ? 'linear-gradient(red,red)' : 'none',
+								backgroundClip: mode === 'mask' ? 'text' : 'border-box',
+								opacity: mode === 'opacity group' ? 0.5 : 1,
+								color: mode === 'mask' ? 'transparent' : 'red',
+							}}
+						>
+							<span>A</span>
+							<span style={{position: 'relative', top: -0.5}}>B</span>
+						</div>
+					</div>
+				),
+			},
+			frame: 0,
+			scale: 1,
+			licenseKey: 'free-license',
+			inputProps: {},
+			allowHtmlInCanvas: false,
+		});
+		// Check both the mask and the transparent foreground pass.
+		const baselines = (letter: string) =>
+			paint.mock.calls.filter(([text]) => text === letter).map(([, , y]) => y);
+		const first = baselines('A');
+		expect(first).toHaveLength(mode === 'mask' ? 2 : 1);
+		expect(baselines('B')).toEqual(first.map((y) => y - 0.5));
+	},
+);

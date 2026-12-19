@@ -60,7 +60,7 @@ export const handleTextNode = async ({
 			context,
 			element: span,
 			draw: drawText({
-				rootElement,
+				rootElement: internalState.layoutTranslation.scrollRoot ?? rootElement,
 				textMeasurement,
 				span,
 				logLevel,
