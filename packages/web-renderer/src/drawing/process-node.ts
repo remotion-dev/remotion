@@ -73,6 +73,43 @@ export type ProcessNodeReturnValue =
 	| {type: 'skip-children'}
 	| {type: 'captured-subtree'};
 
+// Chromium may reserve outline padding even with outline-style: none.
+// Keep the full layer if any paint (including glyph overhang) reaches it.
+const hasEmptyOutlinePadding = (
+	canvas: OffscreenCanvas,
+	{width, height}: DOMRect,
+	padding: number,
+) => {
+	if (
+		canvas.width !== width + 2 * padding ||
+		canvas.height !== height + 2 * padding
+	)
+		return false;
+	if (!padding) return true;
+	// Fold all four strips onto one narrow surface. With source-over, any
+	// nontransparent pixel survives, and we only have to read back once.
+	const size = Math.max(canvas.width, height);
+	const strip = new OffscreenCanvas(size, padding);
+	const ctx = strip.getContext('2d');
+	if (!ctx) return false;
+	try {
+		ctx.drawImage(canvas, 0, 0);
+		ctx.drawImage(canvas, 0, -height - padding);
+		ctx.setTransform(0, 1, 1, 0, 0, 0);
+		ctx.drawImage(canvas, 0, -padding);
+		ctx.drawImage(canvas, -width - padding, -padding);
+		const {data} = ctx.getImageData(0, 0, size, padding);
+		for (let i = 3; i < data.length; i += 4) if (data[i]) return false;
+		return true;
+	} catch (err) {
+		if (err instanceof DOMException && err.name === 'SecurityError')
+			return false;
+		throw err;
+	} finally {
+		strip.width = 0;
+	}
+};
+
 // Generated boxes have no DOM nodes. A hidden host can still paint a
 // decoration that restores visibility, including inside another hidden group.
 const hasVisibleDecoration = (element: Element) =>
@@ -1011,7 +1048,6 @@ export const processNode = async ({
 				context.filter === 'none' &&
 				element instanceof HTMLDivElement &&
 				element.hasChildNodes() &&
-				computedStyle.overflow === 'hidden' &&
 				isPlainBox(element, computedStyle) &&
 				/Chrome\/|Chromium\//.test(navigator.userAgent) &&
 				navigator.gpu &&
@@ -1029,6 +1065,11 @@ export const processNode = async ({
 					Math.min(0, width * totalMatrix.m14) +
 					Math.min(0, height * totalMatrix.m24) >
 					0 &&
+				(computedStyle.overflow === 'hidden' ||
+					(computedStyle.overflow === 'visible' &&
+						x === y &&
+						x === parseFloat(computedStyle.outlineWidth) &&
+						hasEmptyOutlinePadding(drawable, dimensions, x))) &&
 				(await internalState.projectedFill.draw(context, [
 					{
 						texture: {canvas: drawable, x, y},

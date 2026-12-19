@@ -1594,7 +1594,7 @@ test.for([
 	'translateX(.5px) perspective(420px) rotateY(89.99deg) scale(.7)',
 	'translateY(.5px) perspective(420px) rotateX(89.99deg) scale(.7)',
 ])(
-	'preserves the edges of a perspective panel with clipped text at %s',
+	'preserves the edges of a perspective panel with and without text clipping at %s',
 	async (transform, t) => {
 		if (
 			t.task.file.projectName !== 'chromium' ||
@@ -1602,48 +1602,56 @@ test.for([
 			!navigator.gpu
 		)
 			return t.skip();
+		const Label = ({overflow}: {readonly overflow: 'hidden' | 'visible'}) => (
+			<div
+				style={{
+					position: 'absolute',
+					width: 256,
+					height: 256,
+					overflow,
+					backgroundColor: 'rgb(10, 17, 27)',
+					color: 'white',
+					display: 'flex',
+					alignItems: 'center',
+					justifyContent: 'center',
+					font: 'bold 44px Arial',
+					transform,
+				}}
+			>
+				<div>Title</div>
+			</div>
+		);
 		const panel = {
 			id: 'projected-label',
 			width: 256,
 			height: 256,
 			fps: 30,
 			durationInFrames: 1,
-			component: () => (
-				<div
-					style={{
-						position: 'absolute',
-						width: 256,
-						height: 256,
-						overflow: 'hidden',
-						backgroundColor: 'rgb(10, 17, 27)',
-						color: 'white',
-						display: 'flex',
-						alignItems: 'center',
-						justifyContent: 'center',
-						font: 'bold 44px Arial',
-						transform,
-					}}
-				>
-					<div>Title</div>
-				</div>
-			),
+			component: () => <Label overflow="hidden" />,
 		} as const;
 		await page.viewport(panel.width, panel.height);
 		const reference = await captureNativeReference(panel, 0, {
 			omitBackground: true,
 		});
-		const actual = await (
-			await renderStillOnWeb({
-				composition: panel,
-				frame: 0,
-				licenseKey: 'free-license',
-				inputProps: {},
-				allowHtmlInCanvas: false,
-			})
-		).blob({format: 'png'});
-		expect(
-			(await compareNativePixels(reference, actual)).mismatchedPixels,
-		).toBe(0);
+		// Without clipping, the same label still fits within the panel.
+		for (const overflow of ['hidden', 'visible'] as const) {
+			const actual = await (
+				await renderStillOnWeb({
+					composition: {
+						...panel,
+						component: () => <Label overflow={overflow} />,
+					},
+					frame: 0,
+					licenseKey: 'free-license',
+					inputProps: {},
+					allowHtmlInCanvas: false,
+				})
+			).blob({format: 'png'});
+			expect(
+				(await compareNativePixels(reference, actual)).mismatchedPixels,
+				overflow,
+			).toBe(0);
+		}
 	},
 );
 
@@ -1674,3 +1682,67 @@ test('leaves textured panels for the existing projection path without a WebGPU a
 		adapter.mockRestore();
 	}
 });
+
+test.for([
+	{shadow: '0 -2px red', x: 128, y: 63},
+	{shadow: '0 2px red', x: 128, y: 192},
+	{shadow: '-2px 0 red', x: 63, y: 128},
+	{shadow: '2px 0 red', x: 192, y: 128},
+])(
+	'keeps the $shadow shadow outside a projected panel',
+	async ({shadow, x, y}, t) => {
+		if (
+			t.task.file.projectName !== 'chromium' ||
+			hasHardImageEdges() ||
+			!navigator.gpu
+		)
+			return t.skip();
+		const actual = await (
+			await renderStillOnWeb({
+				composition: {
+					id: 'projected-overflow',
+					width: 256,
+					height: 256,
+					fps: 30,
+					durationInFrames: 1,
+					component: () => (
+						<div
+							style={{
+								position: 'absolute',
+								left: 64,
+								top: 64,
+								width: 128,
+								height: 128,
+								backgroundColor: 'blue',
+								transform:
+									x === 128
+										? 'perspective(600px) rotateY(1deg)'
+										: 'perspective(600px) rotateX(1deg)',
+							}}
+						>
+							<div
+								style={{
+									position: 'absolute',
+									inset: 0,
+									boxShadow: shadow,
+									outlineWidth: 0,
+								}}
+							/>
+						</div>
+					),
+				},
+				frame: 0,
+				licenseKey: 'free-license',
+				inputProps: {},
+				allowHtmlInCanvas: false,
+			})
+		).blob({format: 'png'});
+		const bmp = await createImageBitmap(actual);
+		const ctx = new OffscreenCanvas(256, 256).getContext('2d')!;
+		ctx.drawImage(bmp, 0, 0);
+		bmp.close();
+		expect(Array.from(ctx.getImageData(x, y, 1, 1).data)).toEqual([
+			255, 0, 0, 255,
+		]);
+	},
+);
