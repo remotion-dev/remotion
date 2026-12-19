@@ -180,3 +180,69 @@ test('bounds the source raster for a downscaled filter group', async (t) => {
 		).mismatchedPixels,
 	).toBe(0);
 });
+
+test.for(['none', 'rotate(90deg)'])(
+	'includes generated flex overflow in filtered groups with %s',
+	async (transform) => {
+		const render = async (filter: string) => {
+			const result = await renderStillOnWeb({
+				composition: {
+					id: 'generated-filter',
+					width: 100,
+					height: 100,
+					durationInFrames: 1,
+					fps: 30,
+					component: () => (
+						<div style={{width: 100, height: 100, backgroundColor: 'white'}}>
+							<style>
+								{
+									'.filtered-flex::before,.filtered-flex::after{content:"";flex:0 0 20px;background:red}.filtered-flex::after{background:blue}'
+								}
+							</style>
+							<div
+								style={{
+									position: 'absolute',
+									left: 40,
+									top: 40,
+									width: 20,
+									height: 20,
+									filter,
+								}}
+							>
+								<div
+									className="filtered-flex"
+									style={{
+										display: 'flex',
+										flexDirection: 'column',
+										width: 20,
+										maxHeight: 20,
+										transform,
+									}}
+								/>
+							</div>
+						</div>
+					),
+				},
+				frame: 0,
+				inputProps: {},
+				licenseKey: 'free-license',
+				allowHtmlInCanvas: false,
+			});
+			const ctx = (await result.canvas()).getContext('2d')!;
+			const [x, y] = transform === 'none' ? [50, 70] : [30, 50];
+			expect(Array.from(ctx.getImageData(x, y, 1, 1).data)).toEqual([
+				0, 0, 255, 255,
+			]);
+			return result.blob({format: 'png'});
+		};
+
+		expect(
+			(
+				await compareNativePixels(
+					await render('none'),
+					await render('blur(0px)'),
+				)
+			).mismatchedPixels,
+		).toBe(0);
+	},
+);
