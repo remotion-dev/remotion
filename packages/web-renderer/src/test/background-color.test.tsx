@@ -69,3 +69,77 @@ test('snaps both edges of fractional solid fills before filtering in Chromium', 
 		expected.getImageData(0, 0, 96, 32).data,
 	);
 });
+
+test('snaps the clipped solid background after subtracting fractional padding', async (t) => {
+	if (t.task.file.projectName !== 'chromium') return t.skip();
+	const result = await renderStillOnWeb({
+		composition: {
+			...backgroundColor,
+			width: 128,
+			height: 64,
+			component: () => (
+				<div style={{width: 128, height: 64, background: 'white'}}>
+					{[0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875].map((part, i) => (
+						<div key={part}>
+							{[10.25, 1.25].map((width, row) => (
+								<div
+									key={width}
+									style={{
+										position: 'absolute',
+										left: 16 * i + part,
+										top: 16 * row,
+										width,
+										height: 14,
+										boxSizing: 'border-box',
+										padding: '0 .625px',
+										backgroundColor: 'red',
+										backgroundClip: 'content-box',
+									}}
+								/>
+							))}
+							<div
+								style={{
+									position: 'absolute',
+									left: 16 * i + part,
+									top: 32,
+									width: 10.25,
+									height: 14,
+									boxSizing: 'border-box',
+									border: '1px solid transparent',
+									backgroundColor: 'red',
+									backgroundClip: 'padding-box',
+								}}
+							/>
+						</div>
+					))}
+				</div>
+			),
+		},
+		frame: 0,
+		licenseKey: 'free-license',
+		inputProps: {},
+		allowHtmlInCanvas: false,
+	});
+	const ctx = (await result.canvas()).getContext('2d')!;
+	const expected = new OffscreenCanvas(128, 64).getContext('2d')!;
+	expected.fillStyle = 'white';
+	expected.fillRect(0, 0, 128, 64);
+	expected.fillStyle = 'red';
+	// Chrome leaves the middle row empty. The padding consumes the entire box.
+	for (const x of [1, 17, 33, 49, 65, 81, 97, 114])
+		expected.fillRect(x, 0, 9, 14);
+	for (const [x, width] of [
+		[1, 8],
+		[17, 8],
+		[33, 9],
+		[49, 9],
+		[66, 8],
+		[82, 8],
+		[98, 8],
+		[114, 8],
+	])
+		expected.fillRect(x, 33, width, 12);
+	expect(ctx.getImageData(0, 0, 128, 64).data).toEqual(
+		expected.getImageData(0, 0, 128, 64).data,
+	);
+});

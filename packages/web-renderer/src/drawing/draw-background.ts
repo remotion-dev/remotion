@@ -124,29 +124,30 @@ export const drawBackground = async ({
 		((computedStyle.borderRadius === '0px' &&
 			/Chrome\/|Chromium\//.test(agent)) ||
 			(isWebKit(agent) && computedStyle.filter === 'none'));
-	// Chromium snaps opposite layout edges independently before filtering.
-	// Avoid walking the ancestor chain for ordinary integral fills.
-	// Inset clip edges can already be fractional in the supplied paint box.
-	const snapSolid =
-		(!Number.isInteger(rect.left) ||
-			!Number.isInteger(rect.top) ||
-			!Number.isInteger(rect.width) ||
-			!Number.isInteger(rect.height)) &&
-		computedStyle.clipPath === 'none' &&
-		!clipText &&
-		!hasCssTransform &&
-		backgroundImage === 'none' &&
-		computedStyle.borderRadius === '0px' &&
-		/Chrome\/|Chromium\//.test(agent);
-	const paintBox =
-		snapSolid || snapGradient ? snapGradientBox(rect) : backgroundBox;
-	const boundingRect = getBoxBasedOnBackgroundClip(
+	const paintBox = snapGradient ? snapGradientBox(rect) : backgroundBox;
+	const clippedBox = getBoxBasedOnBackgroundClip(
 		paintBox,
 		computedStyle,
 		backgroundClip,
 		zoom,
 	);
 
+	// Chromium snaps opposite layout edges independently before filtering.
+	// Resolve padding and border insets first so rounding cannot expand empty content.
+	// Avoid walking the ancestor chain for ordinary integral fills.
+	// Inset clip edges can already be fractional in the supplied paint box.
+	const snapSolid =
+		(!Number.isInteger(clippedBox.left) ||
+			!Number.isInteger(clippedBox.top) ||
+			!Number.isInteger(clippedBox.width) ||
+			!Number.isInteger(clippedBox.height)) &&
+		computedStyle.clipPath === 'none' &&
+		!clipText &&
+		!hasCssTransform &&
+		backgroundImage === 'none' &&
+		computedStyle.borderRadius === '0px' &&
+		/Chrome\/|Chromium\//.test(agent);
+	const boundingRect = snapSolid ? snapGradientBox(clippedBox) : clippedBox;
 	if (boundingRect.width <= 0 || boundingRect.height <= 0) {
 		return;
 	}
