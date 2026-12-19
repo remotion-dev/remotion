@@ -39,8 +39,14 @@ export const unmap = async (
 	];
 	const maps = await Promise.all(
 		uniqueFileNames.map(async (fileName) => {
-			const fileContents = await getFileContents(fileName);
-			return getSourceMap(fileName as string, fileContents as string);
+			// If the file or its source map cannot be fetched, skip
+			// symbolication for it instead of replacing the original error.
+			try {
+				const fileContents = await getFileContents(fileName);
+				return await getSourceMap(fileName as string, fileContents as string);
+			} catch {
+				return null;
+			}
 		}),
 	);
 	const mapValues: Record<string, TraceMap | null> = {};
