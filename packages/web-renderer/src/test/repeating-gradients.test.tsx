@@ -1,14 +1,19 @@
 import {loadFont} from '@remotion/fonts';
 import {AbsoluteFill} from 'remotion';
 import {expect, test, vi} from 'vitest';
+import {page} from 'vitest/browser';
 import {calculateTransforms} from '../drawing/calculate-transforms';
 import {getPrecomposeRectForFilter} from '../drawing/handle-filter';
 import {hasHardImageEdges} from '../drawing/has-hard-image-edges';
 import {getGradientImage} from '../drawing/repeating-gradient';
 import {inlineGradientFilter} from '../drawing/turn-svg-into-drawable';
-import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
-import {expectNativePixels, makeNativeGrid} from './expect-native-pixels';
+import {renderStillOnWeb} from '../render-still-on-web';
+import {
+	expectExactPixels,
+	expectNativePixels,
+	makeNativeGrid,
+} from './expect-native-pixels';
 import {radialOrigin} from './fixtures/radial-origin';
 import {
 	filteredCaption,
@@ -17,11 +22,44 @@ import {
 import {captureNativeReference, compareNativePixels} from './native-reference';
 import {testCompositions} from './utils';
 
-test('aligns HTML and SVG conic stops and inherited foreignObject backgrounds', async () => {
-	await expectNativePixels({
+test('aligns HTML and SVG conic stops and inherited foreignObject backgrounds', async (t) => {
+	const grid = {
 		columns: 3,
 		cases: [0, 3, 9].map((frame) => ({composition: repeatingGradients, frame})),
+	};
+	if (t.task.file.projectName !== 'webkit') {
+		await expectNativePixels(grid);
+		return;
+	}
+
+	// WebKit can change its CSS tile sampling after its first paint.
+	// Compare the first export with an independent native capture, then
+	// check that a second export still matches the same reference.
+	const composition = makeNativeGrid(grid, 'white');
+	const {innerWidth, innerHeight} = window;
+	t.onTestFinished(() => page.viewport(innerWidth, innerHeight));
+	await page.viewport(composition.width, composition.height);
+	const render = async () =>
+		(
+			await renderStillOnWeb({
+				composition,
+				frame: 0,
+				inputProps: {},
+				licenseKey: 'free-license',
+				allowHtmlInCanvas: false,
+			})
+		).blob({format: 'png'});
+	const first = await render();
+	const reference = await captureNativeReference(composition, 0, {
+		omitBackground: false,
 	});
+	const second = await render();
+	const next = await captureNativeReference(composition, 0, {
+		omitBackground: false,
+	});
+	await expectExactPixels(composition, reference, first);
+	await expectExactPixels(composition, reference, second);
+	await expectExactPixels(composition, reference, next);
 });
 
 const svgLayerCases = (url: string, missing: string) =>
