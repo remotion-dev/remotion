@@ -1167,3 +1167,60 @@ test('retains a zoomed shadow and fill with a calculated corner radius', async (
 			.mismatchedPixels,
 	).toBe(0);
 });
+
+test('keeps the entire backdrop blur input inside a partially visible mask', async () => {
+	const render = async (left: number, blur: boolean) => {
+		const image = await renderStillOnWeb({
+			composition: {
+				id: 'masked-backdrop',
+				width: 200 + left,
+				height: 80,
+				durationInFrames: 1,
+				fps: 30,
+				component: () => (
+					<div
+						style={{
+							position: 'absolute',
+							left,
+							top: 0,
+							width: 200,
+							height: 80,
+							maskImage: 'linear-gradient(black,black)',
+							backgroundColor: 'red',
+						}}
+					>
+						<div style={{width: 100, height: 80, backgroundColor: 'blue'}} />
+						<div
+							style={{
+								position: 'absolute',
+								inset: 0,
+								backdropFilter: blur ? 'blur(4px)' : 'none',
+							}}
+						/>
+					</div>
+				),
+			},
+			frame: 0,
+			inputProps: {},
+			licenseKey: 'free-license',
+			allowHtmlInCanvas: false,
+		});
+		const bitmap = await createImageBitmap(await image.blob({format: 'png'}));
+		const canvas = new OffscreenCanvas(180, 80);
+		canvas.getContext('2d')!.drawImage(bitmap, -20 - left, 0);
+		bitmap.close();
+		return canvas.convertToBlob();
+	};
+
+	const reference = await render(0, true);
+	// WebKit lacks the canvas blur used by the uncut control.
+	if ('filter' in OffscreenCanvasRenderingContext2D.prototype)
+		expect(
+			(await compareNativePixels(reference, await render(0, false)))
+				.mismatchedPixels,
+		).toBeGreaterThan(0);
+	expect(
+		(await compareNativePixels(reference, await render(-20, true)))
+			.mismatchedPixels,
+	).toBe(0);
+});

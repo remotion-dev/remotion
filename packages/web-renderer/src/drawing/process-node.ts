@@ -814,6 +814,7 @@ export const processNode = async ({
 				visibleRect.bottom > parentRect.bottom);
 		const visibleLayer = clipToParent
 			? getVisibleLayerGeometry({
+					element,
 					layer: fullLayer,
 					filter,
 					totalMatrix,
