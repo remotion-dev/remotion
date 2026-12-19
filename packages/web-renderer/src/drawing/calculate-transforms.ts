@@ -1129,21 +1129,16 @@ export const calculateTransforms = ({
 			const overrides: [string, string][] = [];
 			if (maskImageValue)
 				overrides.push(['mask-image', 'none'], ['-webkit-mask-image', 'none']);
-			if (svgClip) {
-				// A basic shape can be inherited by a child, where its percentages
-				// resolve against a different box. Skip the parent's clip on the
-				// HTML source canvas without changing the CSS value seen by descendants.
-				// An SVG root is serialized as one image, so its own clip must
-				// be disabled in that image until the outer filter has run.
-				if (
-					!(
-						filterForPrecompositing &&
-						typeof svgClip === 'string' &&
-						element instanceof HTMLElement &&
-						element.childElementCount
-					)
-				)
-					overrides.push(['clip-path', 'none']);
+			// The DOM walk suppresses a promoted HTML clip while painting.
+			// An inline override would change selectors such as :not([style])
+			// on a leaf and the value inherited by its children.
+			const deferHtmlClip =
+				filterHandled !== null &&
+				filterForPrecompositing &&
+				typeof svgClip === 'string' &&
+				element instanceof HTMLElement;
+			if (svgClip && !deferHtmlClip) {
+				overrides.push(['clip-path', 'none']);
 				// Removing the clip must not reopen a 3D context for the
 				// children while capturing this flattened group.
 				if (computedStyle.transformStyle === 'preserve-3d') {

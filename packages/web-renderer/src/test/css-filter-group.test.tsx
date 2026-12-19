@@ -1023,38 +1023,45 @@ test.for(['shadow', 'text'])(
 	},
 );
 
-test('keeps style attribute selectors on filtered gradient leaves', async () => {
-	const render = async (selector: string) =>
-		(
-			await renderStillOnWeb({
-				composition: {
-					id: 'filterStyleSelector',
-					width: 96,
-					height: 48,
-					durationInFrames: 1,
-					fps: 30,
-					component: () => (
-						<>
-							<style>
-								{'.filtered-leaf' +
-									selector +
-									' {width:80px;height:40px;background:linear-gradient(red,blue);filter:opacity(0.5);color:white}'}
-							</style>
-							<div className="filtered-leaf">Text</div>
-						</>
-					),
-				},
-				frame: 0,
-				licenseKey: 'free-license',
-				allowHtmlInCanvas: false,
-				inputProps: {},
-			})
-		).blob({format: 'png'});
-	expect(
-		(await compareNativePixels(await render(''), await render(':not([style])')))
-			.mismatchedPixels,
-	).toBe(0);
-});
+test.for(['none', 'circle(50%)'])(
+	'keeps style attribute selectors on filtered gradient leaves with clip-path %s',
+	async (clipPath) => {
+		const render = async (selector: string) =>
+			(
+				await renderStillOnWeb({
+					composition: {
+						id: 'filterStyleSelector',
+						width: 96,
+						height: 48,
+						durationInFrames: 1,
+						fps: 30,
+						component: () => (
+							<>
+								<style>
+									{'.filtered-leaf' +
+										selector +
+										` {width:80px;height:40px;background:linear-gradient(red,blue);filter:opacity(0.5);color:white;clip-path:${clipPath}}`}
+								</style>
+								<div className="filtered-leaf">Text</div>
+							</>
+						),
+					},
+					frame: 0,
+					licenseKey: 'free-license',
+					allowHtmlInCanvas: false,
+					inputProps: {},
+				})
+			).blob({format: 'png'});
+		expect(
+			(
+				await compareNativePixels(
+					await render(''),
+					await render(':not([style])'),
+				)
+			).mismatchedPixels,
+		).toBe(0);
+	},
+);
 
 test('filters overlapping shadows together on transparent elements', async () => {
 	await expectNativePixels({
