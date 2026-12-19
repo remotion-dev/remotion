@@ -472,7 +472,18 @@ export const getBiggestBoundingClientRect = (
 			currentElement !== element &&
 			((!boxless && computedStyle.filter !== 'none') ||
 				inherited !== undefined);
-		const includeFilterInk = includeDescendantFilters || zoomed || inherited;
+		// Descendant zoom cannot expand a clipped axis later in the walk.
+		// Include the filter around the clipping box itself before pruning.
+		const clipsX = !boxless && computedStyle.overflowX === 'clip';
+		const clipsY = !boxless && computedStyle.overflowY === 'clip';
+		const hiddenOverflow = !boxless && computedStyle.overflow === 'hidden';
+		const includeFilterInk =
+			includeDescendantFilters ||
+			zoomed ||
+			inherited ||
+			hiddenOverflow ||
+			clipsX ||
+			clipsY;
 		if (filtered)
 			filteredSubtrees.set(currentElement, Boolean(includeFilterInk));
 		if (filtered && includeFilterInk) {
@@ -572,8 +583,6 @@ export const getBiggestBoundingClientRect = (
 
 		if (scope === 'root') break;
 
-		const clipsX = !boxless && computedStyle.overflowX === 'clip';
-		const clipsY = !boxless && computedStyle.overflowY === 'clip';
 		if (
 			clipsX !== clipsY &&
 			!(clipsX ? xClipAncestor : yClipAncestor) &&
@@ -584,11 +593,7 @@ export const getBiggestBoundingClientRect = (
 			else yClipAncestor = currentElement;
 		}
 
-		if (
-			(xClipAncestor && yClipAncestor) ||
-			clipped ||
-			(!boxless && computedStyle.overflow === 'hidden')
-		) {
+		if ((xClipAncestor && yClipAncestor) || clipped || hiddenOverflow) {
 			if (!skipToNextNonDescendant(treeWalker)) {
 				break;
 			}
