@@ -5,7 +5,10 @@ const shadowLengths = (params: string) =>
 		.map((value) => parseFloat(value))
 		.filter(Number.isFinite);
 
-export const hasPixelAlignedShadow = (filter: string) => {
+export const hasPixelAlignedShadow = (
+	filter: string,
+	matrix: DOMMatrixReadOnly,
+) => {
 	if (
 		!filter.startsWith('drop-shadow(') ||
 		splitAtTopLevel(filter, ' ').length !== 1
@@ -14,7 +17,13 @@ export const hasPixelAlignedShadow = (filter: string) => {
 	const [x, y, blur = 0] = shadowLengths(
 		filter.slice('drop-shadow('.length, -1),
 	);
-	return blur === 0 && Number.isInteger(x) && Number.isInteger(y);
+	return (
+		blur === 0 &&
+		Number.isInteger(x) &&
+		Number.isInteger(y) &&
+		Number.isInteger(Math.fround(x * matrix.a)) &&
+		Number.isInteger(Math.fround(y * matrix.d))
+	);
 };
 
 export const parseFilterOutsets = (

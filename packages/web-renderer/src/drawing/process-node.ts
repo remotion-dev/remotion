@@ -1140,18 +1140,20 @@ export const processNode = async ({
 			totalMatrix.a !== totalMatrix.d &&
 			totalMatrix.a >= 1 &&
 			totalMatrix.d >= 1 &&
+			// Check the painted edges. Decimal CSS scales such as 1.2 are
+			// stored at float precision, even for a whole-pixel output size.
 			[
-				totalMatrix.a,
-				totalMatrix.d,
-				totalMatrix.e - parentRect.x,
-				totalMatrix.f - parentRect.y,
+				dimensions.left * totalMatrix.a + totalMatrix.e - parentRect.x,
+				dimensions.top * totalMatrix.d + totalMatrix.f - parentRect.y,
+				Math.fround(dimensions.width * totalMatrix.a),
+				Math.fround(dimensions.height * totalMatrix.d),
 				dimensions.left,
 				dimensions.top,
 				dimensions.width,
 				dimensions.height,
 			].every(Number.isInteger) &&
 			!precompositing.needsMaskImage &&
-			hasPixelAlignedShadow(filter) &&
+			hasPixelAlignedShadow(filter, totalMatrix) &&
 			isSingleBackgroundFill(element, computedStyle)
 		) {
 			// Replicate whole pixels for a sharp rectangle and its offset copy.
