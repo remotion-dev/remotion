@@ -51,6 +51,18 @@ export type MediaSeekIntent =
 	| 'discontinuity'
 	| null;
 
+type StartupTiming = {
+	readonly sequenceOffset: number;
+	readonly sequenceDurationInFrames: number;
+	readonly trimBefore: number | undefined;
+	readonly trimAfter: number | undefined;
+	readonly toneFrequency: number;
+	readonly playbackRate: number;
+	readonly globalPlaybackRate: number;
+	readonly fps: number;
+	readonly loop: boolean;
+};
+
 export class MediaPlayer {
 	private tagType: 'audio' | 'video';
 	private canvas: HTMLCanvasElement | OffscreenCanvas | null;
@@ -80,6 +92,14 @@ export class MediaPlayer {
 	private isPremounting: boolean;
 	private isPostmounting: boolean;
 	private lastRequestedTime = 0;
+	private initialVideoTarget:
+		| (StartupTiming & {
+				readonly time: number;
+				readonly revision: number | null;
+				readonly playing: boolean;
+		  })
+		| null = null;
+
 	private lastTimelineSeek: Exclude<MediaSeekIntent, 'discontinuity'> = null;
 	private satisfiedSeekRevision = 0;
 	private seekRevision = 0;
@@ -285,7 +305,7 @@ export class MediaPlayer {
 			initialTimelineRevision === null
 				? null
 				: {revision: initialTimelineRevision, playing: this.playing};
-		const promise = this._initialize(startTimeUnresolved, this.seekRevision);
+		const promise = this._initialize(this.seekRevision);
 		this.initializationPromise = promise;
 		this.seekPromiseChain = promise;
 		return promise;
@@ -436,8 +456,50 @@ export class MediaPlayer {
 		return null;
 	}
 
+	public updateInitialVideoTime(
+		time: number,
+		revision: number | null,
+		playing: boolean,
+		timing: StartupTiming,
+	): void {
+		if (this.tagType !== 'video') return;
+		const previous = this.initialVideoTarget;
+		const current = previous ?? {
+			sequenceOffset: this.sequenceOffset,
+			sequenceDurationInFrames: this.sequenceDurationInFrames,
+			fps: this.fps,
+			globalPlaybackRate: this.globalPlaybackRate,
+			trimBefore: this.trimBefore,
+			trimAfter: this.trimAfter,
+			toneFrequency: this.toneFrequency,
+			playbackRate: this.playbackRate,
+			loop: this.loop,
+		};
+		const sameTiming =
+			current.sequenceOffset === timing.sequenceOffset &&
+			current.sequenceDurationInFrames === timing.sequenceDurationInFrames &&
+			current.globalPlaybackRate === timing.globalPlaybackRate &&
+			current.fps === timing.fps &&
+			current.trimBefore === timing.trimBefore &&
+			current.trimAfter === timing.trimAfter &&
+			current.playbackRate === timing.playbackRate &&
+			current.toneFrequency === timing.toneFrequency &&
+			current.loop === timing.loop;
+		const lastRevision = previous
+			? previous.revision
+			: (this.lastTimelineSeek?.revision ?? null);
+		// Playback ticks must not cancel the first frame, even after a startup seek.
+		if (playing && revision === lastRevision && sameTiming) return;
+
+		// Keep requests separate from the seek actually applied to the iterator.
+		// A seek during an async effect must still be a discontinuity at readiness.
+		this.initialVideoTarget = {time, revision, playing, ...timing};
+		if (!sameTiming || time !== (previous?.time ?? this.lastRequestedTime)) {
+			this.videoIteratorManager?.cancelPendingFrameWait(false);
+		}
+	}
+
 	private async _initialize(
-		startTimeUnresolved: number,
 		seekRevision: number,
 	): Promise<MediaPlayerInitResult> {
 		using _ = this.delayPlaybackHandleIfNotPremounting();
@@ -542,15 +604,38 @@ export class MediaPlayer {
 				return {type: 'disposed'};
 			}
 
+			const audioResult = await this.initializeAudio();
+			if (audioResult) {
+				return audioResult;
+			}
+
+			// Resolve a startup seek with the timing props from the same render.
+			const target = this.initialVideoTarget;
+			if (target) {
+				// Audio setup may have completed with the original pitch compensation.
+				// Update it before the first iterator starts at the new rate.
+				this.toneFrequency = target.toneFrequency;
+				this.audioIteratorManager?.setToneFrequency(target.toneFrequency);
+				this.playbackRate = target.playbackRate;
+				this.globalPlaybackRate = target.globalPlaybackRate;
+				this.fps = target.fps;
+				this.sequenceOffset = target.sequenceOffset;
+				this.sequenceDurationInFrames = target.sequenceDurationInFrames;
+				this.loop = target.loop;
+				this.trimBefore = target.trimBefore;
+				this.trimAfter = target.trimAfter;
+				this.lastRequestedTime = target.time;
+				this.lastTimelineSeek =
+					target.revision === null
+						? null
+						: {revision: target.revision, playing: target.playing};
+			}
+
+			const startTimeUnresolved = this.lastRequestedTime;
 			const startTime = this.getTrimmedTime(startTimeUnresolved);
 
 			if (startTime === null) {
 				throw new Error(`should have asserted that the time is not null`);
-			}
-
-			const audioResult = await this.initializeAudio();
-			if (audioResult) {
-				return audioResult;
 			}
 
 			const nonce = this.nonceManager.createAsyncOperation();

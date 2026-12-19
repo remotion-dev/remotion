@@ -212,6 +212,24 @@ export const useCommonEffects = ({
 	useLayoutEffect(() => {
 		const mediaPlayer = mediaPlayerRef.current;
 		if (!mediaPlayer || !mediaPlayerReady) {
+			// The ready effect below will seek to the latest frame. Don't let it
+			// wait for a superseded initial read to finish first.
+			mediaPlayer?.updateInitialVideoTime(
+				currentTime,
+				revision,
+				isTimelinePlaying(),
+				{
+					sequenceOffset,
+					sequenceDurationInFrames: durationInFrames,
+					trimBefore,
+					trimAfter,
+					playbackRate,
+					toneFrequency,
+					loop,
+					globalPlaybackRate,
+					fps,
+				},
+			);
 			// A replacement source may never become ready to overwrite the disposed player.
 			lastRequest.current = null;
 			return;
@@ -258,6 +276,15 @@ export const useCommonEffects = ({
 		label,
 		mediaPlayerRef,
 		isTimelinePlaying,
+		globalPlaybackRate,
+		fps,
+		toneFrequency,
+		playbackRate,
+		loop,
+		trimBefore,
+		trimAfter,
+		sequenceOffset,
+		durationInFrames,
 		revision,
 	]);
 };
