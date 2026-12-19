@@ -1126,3 +1126,40 @@ test('does not filter temporary caption measurement spans', async () => {
 			.mismatchedPixels,
 	).toBe(0);
 });
+
+test('does not expose a style attribute on the caption measurement span', async () => {
+	const render = async (rule: string) =>
+		(
+			await renderStillOnWeb({
+				composition: {
+					id: 'measurement-attribute',
+					width: 160,
+					height: 100,
+					durationInFrames: 1,
+					fps: 30,
+					component: () => (
+						<div
+							className="measured-caption"
+							style={{font: '20px Arial', color: 'blue'}}
+						>
+							<style>{rule}</style>Caption
+						</div>
+					),
+				},
+				frame: 0,
+				licenseKey: 'free-license',
+				inputProps: {},
+				allowHtmlInCanvas: false,
+			})
+		).blob({format: 'png'});
+	expect(
+		(
+			await compareNativePixels(
+				await render(''),
+				await render(
+					'.measured-caption span[style] {color:red;font-size:80px}',
+				),
+			)
+		).mismatchedPixels,
+	).toBe(0);
+});

@@ -31,9 +31,6 @@ export const handleTextNode = async ({
 	isolatedElements: WeakSet<Element>;
 }): Promise<ProcessNodeReturnValue> => {
 	const span = document.createElement('span');
-	// A stylesheet targeting spans could otherwise filter this text twice
-	// and recursively create a new measurement span in each filter layer.
-	span.style.setProperty('filter', 'none', 'important');
 
 	const parent = node.parentNode;
 	if (!parent) {
@@ -73,7 +70,9 @@ export const handleTextNode = async ({
 			logLevel,
 			drawContent: null,
 			parentRect,
-			internalState,
+			// Ignore filters targeting the measurement span without changing
+			// its attributes or the selectors that match it.
+			internalState: {...internalState, filteredLayer: span},
 			rootElement,
 			scale,
 			waitForPageResponsiveness,
