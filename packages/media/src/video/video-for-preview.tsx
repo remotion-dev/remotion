@@ -539,8 +539,8 @@ const VideoForPreviewAssertedShowing: React.FC<
 						audioContext: sharedAudioContext.audioContext,
 						gainNode: sharedAudioContext.gainNode,
 						audioSyncAnchor: sharedAudioContext.audioSyncAnchor,
-						scheduleAudioNode: sharedAudioContext.scheduleAudioNode,
-						unscheduleAudioNode: sharedAudioContext.unscheduleAudioNode,
+						subscribeToAudioPlayback:
+							sharedAudioContext.subscribeToAudioPlayback,
 					}
 				: null;
 

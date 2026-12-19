@@ -232,13 +232,8 @@ const AudioForPreviewAssertedShowing: React.FC<NewAudioForPreviewProps> = ({
 		if (!sharedAudioContext) return;
 		if (!sharedAudioContext.audioContext) return;
 
-		const {
-			audioContext,
-			gainNode,
-			audioSyncAnchor,
-			scheduleAudioNode,
-			unscheduleAudioNode,
-		} = sharedAudioContext;
+		const {audioContext, gainNode, audioSyncAnchor, subscribeToAudioPlayback} =
+			sharedAudioContext;
 
 		if (!gainNode) {
 			return;
@@ -253,8 +248,7 @@ const AudioForPreviewAssertedShowing: React.FC<NewAudioForPreviewProps> = ({
 					audioContext,
 					gainNode,
 					audioSyncAnchor,
-					scheduleAudioNode,
-					unscheduleAudioNode,
+					subscribeToAudioPlayback,
 				},
 				loop,
 				trimAfter: initialTrimAfterRef.current,

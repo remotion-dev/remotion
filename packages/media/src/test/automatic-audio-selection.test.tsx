@@ -1,7 +1,8 @@
 import {Player, type PlayerRef} from '@remotion/player';
 import {ALL_FORMATS, BlobSource, Input} from 'mediabunny';
-import {createRef} from 'react';
+import {createRef, useContext} from 'react';
 import {createRoot} from 'react-dom/client';
+import {Internals} from 'remotion';
 import {assert, expect, test, vi} from 'vitest';
 import {page} from 'vitest/browser';
 import {MediaPlayer} from '../media-player';
@@ -32,12 +33,12 @@ const testVideoAudioSelection = async (initiallyMuted: boolean) => {
 	document.body.appendChild(container);
 	const root = createRoot(container);
 	const playerRef = createRef<PlayerRef>();
-	// Observe actual Web Audio playback without replacing the implementation.
-	const starts = vi.spyOn(AudioBufferSourceNode.prototype, 'start');
+	const gain = createRef<GainNode>();
 	const initializes = vi.spyOn(MediaPlayer.prototype, 'initialize');
-	const Composition = () => (
-		<Video src={src} disallowFallbackToOffthreadVideo />
-	);
+	const Composition = () => {
+		gain.current = useContext(Internals.SharedAudioContext)?.gainNode ?? null;
+		return <Video src={src} disallowFallbackToOffthreadVideo />;
+	};
 
 	try {
 		const tracks = await input.getAudioTracks();
@@ -74,34 +75,35 @@ const testVideoAudioSelection = async (initiallyMuted: boolean) => {
 		// #12634: context readiness must not initialize a throwaway silent player.
 		expect(initializes).toHaveBeenCalledTimes(1);
 		if (initiallyMuted) playerRef.current!.unmute();
+		await vi.waitFor(() => expect(gain.current).not.toBeNull());
+		const analyser = gain.current!.context.createAnalyser();
+		analyser.fftSize = 4096;
+		gain.current!.connect(analyser);
 		await page.getByRole('button', {name: 'Play video'}).click();
-		await vi.waitFor(() => {
-			const buffers = (starts.mock.contexts as AudioBufferSourceNode[])
-				.map((node) => node.buffer)
-				.filter((buffer): buffer is AudioBuffer => buffer !== null);
-			const audible = buffers.find((buffer) =>
-				buffer.getChannelData(0).some((sample) => Math.abs(sample) > 0.01),
-			);
-			expect(audible).toBeDefined();
-			const samples = audible!.getChannelData(0);
-			const crossings: number[] = [];
-			for (let i = 1; i < samples.length; i++) {
-				if (samples[i - 1] <= 0.02 && samples[i] > 0.02) {
-					crossings.push(i);
+		await vi.waitFor(
+			() => {
+				const samples = new Float32Array(analyser.fftSize);
+				analyser.getFloatTimeDomainData(samples);
+				expect(samples.some((sample) => Math.abs(sample) > 0.01)).toBe(true);
+				const crossings: number[] = [];
+				for (let i = 1; i < samples.length; i++) {
+					if (samples[i - 1] <= 0.02 && samples[i] > 0.02) {
+						crossings.push(i);
+					}
 				}
-			}
 
-			// Measure between crossings to exclude decoder priming/padded silence.
-			const frequency =
-				((crossings.length - 1) * audible!.sampleRate) /
-				(crossings[crossings.length - 1] - crossings[0]);
-			expect(frequency).toBeGreaterThan(800);
-			expect(frequency).toBeLessThan(960);
-		});
+				// Measure between crossings to exclude decoder priming/padded silence.
+				const frequency =
+					((crossings.length - 1) * analyser.context.sampleRate) /
+					(crossings[crossings.length - 1] - crossings[0]);
+				expect(frequency).toBeGreaterThan(800);
+				expect(frequency).toBeLessThan(960);
+			},
+			{timeout: 5000},
+		);
 	} finally {
 		root.unmount();
 		container.remove();
-		starts.mockRestore();
 		initializes.mockRestore();
 		input.dispose();
 		URL.revokeObjectURL(src);

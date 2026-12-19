@@ -3,9 +3,10 @@ import React from 'react';
 import {flushSync} from 'react-dom';
 import {createRoot} from 'react-dom/client';
 import {Sequence} from 'remotion';
-import {expect, test, vi} from 'vitest';
+import {expect, test} from 'vitest';
 import {Audio} from '../audio/audio';
 import {Video} from '../video/video';
+import {observeAudioWorklets} from './observe-audio-worklets';
 
 type ToneFrequencyProps = {
 	readonly toneFrequency: number;
@@ -94,15 +95,7 @@ test('Audio and Video independently control authored and viewing-speed pitch', a
 		sampleRate: 48_000,
 		durationInSeconds: 1,
 	});
-	const originalCreateBufferSource = AudioContext.prototype.createBufferSource;
-	const createdNodes: AudioBufferSourceNode[] = [];
-	const createBufferSourceSpy = vi
-		.spyOn(AudioContext.prototype, 'createBufferSource')
-		.mockImplementation(function (this: AudioContext) {
-			const node = originalCreateBufferSource.call(this);
-			createdNodes.push(node);
-			return node;
-		});
+	const {chunks, renderSamples} = observeAudioWorklets();
 
 	const verify = async (
 		component: React.ComponentType<ToneFrequencyProps>,
@@ -117,7 +110,7 @@ test('Audio and Video independently control authored and viewing-speed pitch', a
 			preservePitch: boolean | undefined;
 		},
 	) => {
-		createdNodes.length = 0;
+		chunks.length = 0;
 		const container = document.createElement('div');
 		document.body.appendChild(container);
 		const root = createRoot(container);
@@ -168,67 +161,49 @@ test('Audio and Video independently control authored and viewing-speed pitch', a
 		root.render(<StatefulPlayer />);
 
 		try {
-			await waitFor(
-				() => createdNodes.filter((node) => node.buffer !== null).length >= 8,
-			);
-			const getScheduledFrequency = () => {
-				for (const node of createdNodes) {
-					expect(node.context.sampleRate).toBe(sampleRate);
-				}
-
-				const buffers = createdNodes
-					.map((node) => node.buffer)
-					.filter((buffer): buffer is AudioBuffer => buffer !== null);
-				const samples = new Float32Array(
-					buffers.reduce((sum, buffer) => sum + buffer.length, 0),
-				);
-				let offset = 0;
-				for (const buffer of buffers) {
-					samples.set(buffer.getChannelData(0), offset);
-					offset += buffer.length;
+			await waitFor(() => chunks.length >= 8);
+			const getScheduledFrequency = async () => {
+				for (const {stream} of chunks) {
+					expect(stream.context.sampleRate).toBe(sampleRate);
 				}
 
 				return estimateFrequency({
-					audio: samples,
-					sampleRate: buffers[0].sampleRate,
+					audio: await renderSamples(),
+					sampleRate,
 				});
 			};
 
-			expect(getScheduledFrequency() * playbackRate * parentRate).toBeCloseTo(
+			expect(await getScheduledFrequency()).toBeCloseTo(
 				440 * (preservePitch ? 1 : playbackRate * parentRate),
 				-1,
 			);
-			createdNodes.length = 0;
+			chunks.length = 0;
 			if (!setToneFrequency) {
 				throw new Error('Composition did not mount.');
 			}
 
 			flushSync(() => setToneFrequency?.(1.5));
-			await waitFor(
-				() => createdNodes.filter((node) => node.buffer !== null).length >= 8,
-			);
-			expect(getScheduledFrequency() * playbackRate * parentRate).toBeCloseTo(
+			await waitFor(() => chunks.length >= 8);
+			expect(await getScheduledFrequency()).toBeCloseTo(
 				660 * (preservePitch ? 1 : playbackRate * parentRate),
 				-1,
 			);
 
-			createdNodes.length = 0;
+			chunks.length = 0;
 			flushSync(() => setPlayerSpeed?.(1.5));
-			await waitFor(
-				() => createdNodes.filter((node) => node.buffer !== null).length >= 8,
+			await waitFor(() => chunks.length >= 8);
+			expect(await getScheduledFrequency()).toBeCloseTo(
+				990 * (preservePitch ? 1 : playbackRate * parentRate),
+				-1,
 			);
-			expect(
-				getScheduledFrequency() * playbackRate * parentRate * 1.5,
-			).toBeCloseTo(990 * (preservePitch ? 1 : playbackRate * parentRate), -1);
 
-			createdNodes.length = 0;
+			chunks.length = 0;
 			flushSync(() => setPlayerPreservePitch?.(true));
-			await waitFor(
-				() => createdNodes.filter((node) => node.buffer !== null).length >= 8,
+			await waitFor(() => chunks.length >= 8);
+			expect(await getScheduledFrequency()).toBeCloseTo(
+				660 * (preservePitch ? 1 : playbackRate * parentRate),
+				-1,
 			);
-			expect(
-				getScheduledFrequency() * playbackRate * parentRate * 1.5,
-			).toBeCloseTo(660 * (preservePitch ? 1 : playbackRate * parentRate), -1);
 		} finally {
 			root.unmount();
 			container.remove();
@@ -279,7 +254,6 @@ test('Audio and Video independently control authored and viewing-speed pitch', a
 			}
 		}
 	} finally {
-		createBufferSourceSpy.mockRestore();
 		URL.revokeObjectURL(src);
 	}
 });
@@ -294,15 +268,8 @@ const getScheduledAudio = async (
 		sampleRate,
 		durationInSeconds: 1,
 	});
-	const nodes: AudioBufferSourceNode[] = [];
-	const original = AudioContext.prototype.createBufferSource;
-	const spy = vi
-		.spyOn(AudioContext.prototype, 'createBufferSource')
-		.mockImplementation(function (this: AudioContext) {
-			const node = original.call(this);
-			nodes.push(node);
-			return node;
-		});
+	const {chunks, restore, scheduledFrames, renderSamples} =
+		observeAudioWorklets();
 	const container = document.createElement('div');
 	document.body.appendChild(container);
 	const root = createRoot(container);
@@ -319,27 +286,15 @@ const getScheduledAudio = async (
 				sampleRate={sampleRate}
 			/>,
 		);
-		await waitFor(
-			() =>
-				nodes.reduce((total, node) => total + (node.buffer?.length ?? 0), 0) >=
-				minimumSamples,
-		);
-		const samples = new Float32Array(
-			nodes.reduce((total, node) => total + (node.buffer?.length ?? 0), 0),
-		);
-		let offset = 0;
-		for (const node of nodes) {
-			if (!node.buffer) continue;
-			expect(node.playbackRate.value).toBe(1);
-			samples.set(node.buffer.getChannelData(0), offset);
-			offset += node.buffer.length;
-		}
+		await waitFor(() => scheduledFrames() >= minimumSamples);
+		for (const {stream} of chunks) expect(stream.playbackRate).toBe(1);
+		const samples = await renderSamples();
 
 		return {samples, sampleRate};
 	} finally {
 		root.unmount();
 		container.remove();
-		spy.mockRestore();
+		restore();
 		URL.revokeObjectURL(src);
 	}
 };

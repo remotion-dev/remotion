@@ -4,13 +4,11 @@ import {AbsoluteFillElement} from './AbsoluteFillElement.js';
 import {getAnimatedImageDurationInSeconds} from './animated-image/get-duration-in-seconds.js';
 import {AudioForPreview} from './audio/AudioForPreview.js';
 import {getAudioSyncAnchorTolerance} from './audio/get-audio-sync-anchor-tolerance.js';
-import type {ScheduleAudioNodeResult} from './audio/shared-audio-tags.js';
 import {
 	SharedAudioContext,
 	SharedAudioContextProvider,
 	SharedAudioTagsContext,
 	SharedAudioTagsContextProvider,
-	type ScheduleAudioNodeOptions,
 } from './audio/shared-audio-tags.js';
 import type {RemotionAudioContextState} from './audio/use-audio-context.js';
 import {
@@ -397,6 +395,10 @@ import {
 } from './wrap-remotion-context.js';
 export type {EffectChainState} from './effects/run-effect-chain.js';
 
+// Studio bundles @remotion/media separately for assets and compositions.
+// Both use the same AudioContext and must register its processor only once.
+const mediaAudioWorkletModules = new WeakMap<BaseAudioContext, Promise<void>>();
+
 // needs to be in core package so gets deduplicated in studio
 const compositionSelectorRef = createRef<{
 	expandComposition: (compName: string) => void;
@@ -532,6 +534,7 @@ export const Internals = {
 	SharedAudioContextProvider,
 	SharedAudioTagsContext,
 	SharedAudioTagsContextProvider,
+	mediaAudioWorkletModules,
 	getAudioSyncAnchorTolerance,
 	invalidCompositionErrorMessage,
 	invalidFolderNameErrorMessage,
@@ -705,8 +708,6 @@ export type {
 	RemotionAudioContextState,
 	RemotionEnvironment,
 	ResolvedStackLocation,
-	ScheduleAudioNodeOptions,
-	ScheduleAudioNodeResult,
 	SequenceNodePath,
 	SequencePropsStatusRemapping,
 	SequencePropsSubscriptionKey,

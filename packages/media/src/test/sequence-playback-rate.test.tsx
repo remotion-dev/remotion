@@ -2,26 +2,19 @@ import {Player, type PlayerRef} from '@remotion/player';
 import React from 'react';
 import {createRoot} from 'react-dom/client';
 import {Freeze, Internals, Sequence, useCurrentFrame} from 'remotion';
-import {assert, expect, test, vi} from 'vitest';
+import {assert, expect, test} from 'vitest';
 import {extractAudio} from '../audio-extraction/extract-audio';
 import {Audio} from '../audio/audio';
 import {getMaxVideoCacheSize, globalMediaCache} from '../caches';
 import {Video} from '../video/video';
+import {observeAudioWorklets} from './observe-audio-worklets';
 
 test('nested Sequence rates keep decoded video, looping, and scheduled audio in sync', async () => {
 	const trimmedSrc = new URL(
 		'../../../example/public/vp8-vorbis.webm',
 		import.meta.url,
 	).href;
-	const createdNodes: AudioBufferSourceNode[] = [];
-	const {createBufferSource} = AudioContext.prototype;
-	const audioSpy = vi
-		.spyOn(AudioContext.prototype, 'createBufferSource')
-		.mockImplementation(function (this: AudioContext) {
-			const node = createBufferSource.call(this);
-			createdNodes.push(node);
-			return node;
-		});
+	const {chunks} = observeAudioWorklets();
 	const container = document.createElement('div');
 	document.body.appendChild(container);
 	const root = createRoot(container);
@@ -123,14 +116,10 @@ test('nested Sequence rates keep decoded video, looping, and scheduled audio in 
 			.poll(() => referenceDraws, {timeout: 10_000})
 			.toBeGreaterThan(0);
 		await expect
-			.poll(() => createdNodes.filter((node) => node.buffer !== null).length, {
-				timeout: 10_000,
-			})
+			.poll(() => chunks.length, {timeout: 10_000})
 			.toBeGreaterThan(0);
-		for (const node of createdNodes.filter(
-			(source) => source.buffer !== null,
-		)) {
-			expect(node.playbackRate.value).toBeCloseTo(0.65625);
+		for (const {stream} of chunks) {
+			expect(stream.playbackRate).toBeCloseTo(0.65625);
 		}
 
 		for (const frame of [
@@ -190,7 +179,6 @@ test('nested Sequence rates keep decoded video, looping, and scheduled audio in 
 	} finally {
 		root.unmount();
 		container.remove();
-		audioSpy.mockRestore();
 	}
 }, 30_000);
 

@@ -1,11 +1,8 @@
-import type {ScheduleAudioNodeOptions, ScheduleAudioNodeResult} from 'remotion';
-
 export type SharedAudioContextForMediaPlayer = {
 	audioContext: AudioContext;
 	gainNode: GainNode;
 	audioSyncAnchor: {value: number};
-	scheduleAudioNode: (
-		options: ScheduleAudioNodeOptions,
-	) => ScheduleAudioNodeResult;
-	unscheduleAudioNode: (node: AudioBufferSourceNode) => boolean | void;
+	subscribeToAudioPlayback: (
+		listener: (playing: boolean) => void,
+	) => () => void;
 };

@@ -525,6 +525,10 @@ test.each(['suspend-when-idle', 'keep-alive'] as const)(
 			const anchor = harness.anchor();
 			harness.anchors.length = 0;
 
+			// Chromium can report the native resume after the audio clock
+			// has already advanced, before React commits the first frame.
+			harness.setTime(40);
+			harness.setAudioContextState('running', true);
 			harness.delayCommitForFrame(2, 500);
 			act(() => harness.tick(101));
 			expect(harness.view.getByText('Frame 2')).toBeTruthy();
@@ -626,7 +630,7 @@ test.each(['suspend-when-idle', 'keep-alive'] as const)(
 );
 
 test.each(['suspend-when-idle', 'keep-alive'] as const)(
-	'A delayed native recovery event keeps the audio and visual clocks aligned (%s)',
+	'A delayed native recovery event keeps the clocks aligned after a seek during interruption (%s)',
 	async (audioContextMode) => {
 		const harness = renderClockedPlayer(audioContextMode);
 		try {
@@ -639,14 +643,19 @@ test.each(['suspend-when-idle', 'keep-alive'] as const)(
 			act(() => harness.tick(101));
 			harness.setTime(110);
 			harness.setAudioContextState('interrupted', true);
+			fireEvent.click(
+				harness.view.getByRole('button', {name: 'Seek while playing'}),
+			);
+			harness.setTime(410);
 			harness.setAudioContextState('running', false);
+			act(() => harness.changeConfig({durationInFrames: 1001}));
 			harness.setTime(610);
 			harness.setAudioContextState('running', true);
 			act(() => harness.tick(710));
-			expect(harness.view.getByText('Frame 14')).toBeTruthy();
+			expect(harness.view.getByText('Frame 112')).toBeTruthy();
 			expect(
 				(harness.audioContext()!.currentTime - harness.anchor()) * 20,
-			).toBeCloseTo(14, 8);
+			).toBeCloseTo(112, 8);
 		} finally {
 			harness.dispose();
 		}

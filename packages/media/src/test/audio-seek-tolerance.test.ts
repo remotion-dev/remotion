@@ -1,5 +1,4 @@
 import {ALL_FORMATS, BufferSource, Input} from 'mediabunny';
-import type {ScheduleAudioNodeResult} from 'remotion';
 import {expect, test, vi} from 'vitest';
 import {audioIteratorManager} from '../audio-iterator-manager';
 import {processNext} from '../audio/sort-by-priority';
@@ -64,29 +63,15 @@ test.each([
 			throw new Error('Expected a PCM audio track');
 		}
 
-		const gainNode = {
-			gain: {value: 1},
-			connect: () => undefined,
-		} as unknown as GainNode;
-		const stop = vi.fn();
-		const audioContext = {
-			currentTime: clockLead,
-			baseLatency: 0.005,
+		const audioContext = new AudioContext();
+		vi.spyOn(audioContext, 'currentTime', 'get').mockReturnValue(clockLead);
+		vi.spyOn(audioContext, 'baseLatency', 'get').mockReturnValue(0.005);
+		vi.spyOn(audioContext, 'outputLatency', 'get').mockReturnValue(
 			outputLatency,
-			createGain: () => gainNode,
-			createBufferSource: () =>
-				Object.assign(new EventTarget(), {
-					stop,
-					playbackRate: {value: 1},
-					connect: () => undefined,
-					disconnect: () => undefined,
-				}),
-		} as unknown as AudioContext;
-		const scheduleAudioNode = (): ScheduleAudioNodeResult => ({
-			type: 'started',
-			scheduledTime: 0,
-		});
+		);
+		const unsubscribe = vi.fn();
 		const manager = audioIteratorManager({
+			getCompositionTime: () => 3,
 			getTiming: () => null,
 			getIsPlaying: () => true,
 			audioTrack,
@@ -96,10 +81,9 @@ test.each([
 			}),
 			sharedAudioContext: {
 				audioContext,
-				gainNode,
+				gainNode: audioContext.createGain(),
 				audioSyncAnchor: {value: 0},
-				scheduleAudioNode,
-				unscheduleAudioNode: () => undefined,
+				subscribeToAudioPlayback: () => unsubscribe,
 			},
 			getSequenceEndTimestamp: () => 2,
 			getSequenceDurationInSeconds: () => 2,
@@ -122,18 +106,12 @@ test.each([
 				nonce: nonceManager.createAsyncOperation(),
 				playbackRate,
 				localPlaybackRate,
-				scheduleAudioNode,
-				// Keep decoding outside the scheduling horizon. Queue one prepared
-				// chunk below to exercise seek dedup without reading the source.
-				getTargetTime: () => 3,
-				logLevel: 'error',
 				loop: false,
 				trimBefore: undefined,
 				trimAfter: undefined,
 				sequenceOffset: 0,
 				sequenceDurationInFrames: 60,
 				fps: 30,
-				getAudioContextCurrentTimeMockedInTest: () => audioContext.currentTime,
 			});
 		};
 
@@ -145,25 +123,26 @@ test.each([
 				throw new Error('Expected an audio iterator');
 			}
 
-			iterator.scheduleAudio({
+			await iterator.scheduleAudio({
 				buffer: new AudioBuffer({length: 4000, sampleRate: 8000}),
 				timestamp: 1 + clockLead * playbackRate,
-				originalUnloopedMediaTimestamp: 1 + clockLead * playbackRate,
 				sourceOffsetInSeconds: 0,
+				window: null,
 				sourceDurationInSeconds: 0.5,
 			});
 
 			seek(0.99);
 			expect(manager.getAudioIteratorsCreated()).toBe(1);
-			expect(stop).not.toHaveBeenCalled();
+			expect(unsubscribe).not.toHaveBeenCalled();
 
 			// A seek outside the allowance must still replace the schedule.
 			// At 0.5x, 0.95 also catches an incorrectly unscaled allowance.
 			seek(playbackRate === 0.5 ? 0.95 : 0.25);
 			expect(manager.getAudioIteratorsCreated()).toBe(2);
-			expect(stop).toHaveBeenCalledOnce();
+			expect(unsubscribe).toHaveBeenCalledOnce();
 		} finally {
-			manager.destroyIterator();
+			manager.dispose();
+			await audioContext.close();
 			processNext();
 			vi.useRealTimers();
 			input.dispose();
