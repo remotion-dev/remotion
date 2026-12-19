@@ -23,6 +23,7 @@ import {hasGeneratedBoxes} from './generated-boxes';
 import {generatedPlane, drawPaddedPlane} from './generated-plane';
 import {
 	boundFilterRaster,
+	getFilterStrips,
 	getPrecomposedLayerGeometry,
 	getVisibleLayerGeometry,
 } from './get-precomposed-layer-geometry';
@@ -738,8 +739,30 @@ export const processNode = async ({
 				})
 			: fullLayer;
 		if (!visibleLayer) return {type: 'skip-children'};
-		const layer =
-			boundedFilter && !is3DPrecomposition
+		const strips =
+			filter &&
+			!filter.includes('url(') &&
+			!is3DPrecomposition &&
+			!precompositing.needsMaskImage &&
+			!precompositing.needsSvgClip
+				? getFilterStrips({
+						layer: visibleLayer,
+						dimensions,
+						matrix: totalMatrix,
+						outputScale: scale,
+						filter,
+					})
+				: null;
+		const layer = strips
+			? {
+					...visibleLayer,
+					rect: strips.rect,
+					drawRect: strips.drawRect,
+					scale: strips.scale,
+					pixelWidth: strips.pixelWidth,
+					pixelHeight: strips.pixelHeight,
+				}
+			: boundedFilter && !is3DPrecomposition
 				? boundFilterRaster(visibleLayer, totalMatrix, scale)
 				: visibleLayer;
 		const {
@@ -782,42 +805,79 @@ export const processNode = async ({
 			!('filter' in OffscreenCanvasRenderingContext2D.prototype)
 				? filter
 				: null;
-		const tempContext = await createLayer({
-			cssFilterSurface: cssFilter !== null,
-			transparent: true,
-			cutout: layerRect,
-			element,
-			logLevel,
-			internalState:
-				filter ||
-				!internalState.layoutRoot ||
-				generatedOpacity ||
-				generatedHostMatrix ||
-				inheritedY ||
-				(disableTextSnap && !internalState.disableTextSnap)
-					? {
-							...internalState,
-							layoutRoot: internalState.layoutRoot ?? rootElement,
-							filteredLayer: filter ? element : null,
-							disableTextSnap,
-							generatedHostMatrix,
-							// SVG roots can retain a stylesheet clip on the source canvas.
-							// Only skip clips reapplied to the completed filter layer.
-							promotedClip:
-								filter && precompositing.needsSvgClip ? element : null,
-							generatedOpacity,
-							textAncestorY: internalState.textAncestorY + inheritedY,
-						}
-					: internalState,
-			scale: layerScale,
-			onlyBackgroundClipText: false,
-			waitForPageResponsiveness,
-			onlyRoot: preserve3d,
-		});
-		if (waitForPageResponsiveness !== null) {
-			await waitForPageResponsiveness();
-		}
+		const applyCssFilter = async (
+			sourceContext: OffscreenCanvasRenderingContext2D,
+		) => {
+			if (cssFilter) {
+				await drawCssFilterImage({
+					context: sourceContext,
+					filter: scaleFilterLengths(cssFilter, layerScale),
+					ownerDocument: element.ownerDocument,
+					signal: internalState.rasterImageLoaderState.signal,
+				});
+			} else if (precompositing.needsFilterPrecompositing) {
+				sourceContext.save();
+				sourceContext.resetTransform();
+				sourceContext.globalAlpha = 1;
+				sourceContext.globalCompositeOperation = 'copy';
+				applyFilterToDrawOperation({
+					computedStyle,
+					context: sourceContext,
+					filter: scaleFilterLengths(
+						precompositing.needsFilterPrecompositing,
+						layerScale,
+					),
+					drawFn: () => sourceContext.drawImage(sourceContext.canvas, 0, 0),
+				});
+				sourceContext.restore();
+			}
+		};
 
+		const capture = async (cutout: DOMRect) => {
+			internalState.rasterImageLoaderState.signal?.throwIfAborted();
+			const sourceContext = await createLayer({
+				cssFilterSurface: cssFilter !== null,
+				transparent: true,
+				cutout,
+				element,
+				logLevel,
+				internalState:
+					filter ||
+					!internalState.layoutRoot ||
+					generatedOpacity ||
+					generatedHostMatrix ||
+					inheritedY ||
+					(disableTextSnap && !internalState.disableTextSnap)
+						? {
+								...internalState,
+								layoutRoot: internalState.layoutRoot ?? rootElement,
+								filteredLayer: filter ? element : null,
+								disableTextSnap,
+								generatedHostMatrix,
+								// SVG roots can retain a stylesheet clip on the source canvas.
+								// Only skip clips reapplied to the completed filter layer.
+								promotedClip:
+									filter && precompositing.needsSvgClip ? element : null,
+								generatedOpacity,
+								textAncestorY: internalState.textAncestorY + inheritedY,
+							}
+						: internalState,
+				scale: layerScale,
+				onlyBackgroundClipText: false,
+				waitForPageResponsiveness,
+				onlyRoot: preserve3d,
+			});
+			if (waitForPageResponsiveness !== null) {
+				await waitForPageResponsiveness();
+			}
+
+			if (strips) await applyCssFilter(sourceContext);
+			return sourceContext;
+		};
+
+		const tempContext = strips
+			? await strips.capture(capture)
+			: await capture(layerRect);
 		let drawable: OffscreenCanvas | null = tempContext.canvas;
 
 		const rectAfterTransforms = roundToExpandRect(
@@ -862,29 +922,8 @@ export const processNode = async ({
 			tempContext.restore();
 		}
 
-		if (cssFilter) {
-			await drawCssFilterImage({
-				context: tempContext,
-				filter: scaleFilterLengths(cssFilter, layerScale),
-				ownerDocument: element.ownerDocument,
-				signal: internalState.rasterImageLoaderState.signal,
-			});
-		} else if (precompositing.needsFilterPrecompositing && !svgFilteredLayer) {
-			tempContext.save();
-			tempContext.resetTransform();
-			tempContext.globalAlpha = 1;
-			tempContext.globalCompositeOperation = 'copy';
-			applyFilterToDrawOperation({
-				computedStyle,
-				context: tempContext,
-				filter: scaleFilterLengths(
-					precompositing.needsFilterPrecompositing,
-					layerScale,
-				),
-				drawFn: () => tempContext.drawImage(tempContext.canvas, 0, 0),
-			});
-			tempContext.restore();
-		}
+		if (!strips && !svgFilteredLayer && filter)
+			await applyCssFilter(tempContext);
 
 		// A flat, percentage-based clip can use the destination canvas after
 		// filtering. Keep projected geometry and CSS lengths in the native

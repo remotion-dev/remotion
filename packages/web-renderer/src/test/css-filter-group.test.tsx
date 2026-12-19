@@ -374,3 +374,127 @@ test('clips inherited shapes at the child size inside a filtered layer', async (
 		).mismatchedPixels,
 	).toBe(0);
 });
+
+test.for(['horizontal', 'vertical'])(
+	'keeps both rows of a compressed %s filter strip opaque',
+	async (axis, t) => {
+		const horizontal = axis === 'horizontal';
+		const width = horizontal ? 2160 : 8;
+		const height = horizontal ? 8 : 2160;
+		vi.stubGlobal(
+			'OffscreenCanvas',
+			class extends OffscreenCanvas {
+				constructor(w: number, h: number) {
+					if (Math.max(w, h) > 4096) throw new Error('Oversized filter raster');
+					super(w, h);
+				}
+			},
+		);
+		t.onTestFinished(() => {
+			vi.unstubAllGlobals();
+		});
+		const result = await renderStillOnWeb({
+			composition: {
+				id: 'compressed-strip',
+				width,
+				height,
+				fps: 30,
+				durationInFrames: 1,
+				component: () => (
+					<div
+						style={{
+							position: 'absolute',
+							width: horizontal ? 40000 : 2,
+							height: horizontal ? 2 : 40000,
+							transformOrigin: '0 0',
+							transform: horizontal ? 'scale(0.05,1)' : 'scale(1,0.05)',
+							filter: 'blur(0px)',
+							background: 'red',
+						}}
+					>
+						<div
+							style={{
+								position: 'absolute',
+								right: 0,
+								bottom: 0,
+								width: horizontal ? 2000 : 1,
+								height: horizontal ? 1 : 2000,
+								background: 'blue',
+							}}
+						/>
+					</div>
+				),
+			},
+			frame: 0,
+			licenseKey: 'free-license',
+			inputProps: {},
+			allowHtmlInCanvas: false,
+		});
+		const ctx = (await result.canvas()).getContext('2d')!;
+		const expected = new OffscreenCanvas(width, height).getContext('2d')!;
+		expected.fillStyle = 'red';
+		expected.fillRect(0, 0, horizontal ? 2000 : 2, horizontal ? 2 : 2000);
+		expected.fillStyle = 'blue';
+		expected.fillRect(
+			horizontal ? 1900 : 1,
+			horizontal ? 1 : 1900,
+			horizontal ? 100 : 1,
+			horizontal ? 1 : 100,
+		);
+		const pixels = expected.getImageData(0, 0, width, height).data;
+
+		expect(
+			ctx
+				.getImageData(0, 0, width, height)
+				.data.every((v, i) => v === pixels[i]),
+		).toBe(true);
+	},
+);
+
+test('keeps the shadow cast across a compressed filter strip boundary', async () => {
+	const result = await renderStillOnWeb({
+		composition: {
+			id: 'cross-strip-shadow',
+			width: 2160,
+			height: 8,
+			fps: 30,
+			durationInFrames: 1,
+			component: () => (
+				<div
+					style={{
+						position: 'absolute',
+						width: 40000,
+						height: 2,
+						transformOrigin: '0 0',
+						transform: 'scale(0.05,1)',
+						filter: 'drop-shadow(200px 0 0 blue)',
+					}}
+				>
+					<div
+						style={{
+							position: 'absolute',
+							left: 3600,
+							width: 100,
+							height: 2,
+							background: 'red',
+						}}
+					/>
+				</div>
+			),
+		},
+		frame: 0,
+		licenseKey: 'free-license',
+		inputProps: {},
+		allowHtmlInCanvas: false,
+	});
+	const ctx = (await result.canvas()).getContext('2d')!;
+	const expected = new OffscreenCanvas(2160, 8).getContext('2d')!;
+	expected.fillStyle = 'red';
+	expected.fillRect(180, 0, 5, 2);
+	expected.fillStyle = 'blue';
+	expected.fillRect(190, 0, 5, 2);
+
+	expect(ctx.getImageData(0, 0, 2160, 8).data).toEqual(
+		expected.getImageData(0, 0, 2160, 8).data,
+	);
+});
