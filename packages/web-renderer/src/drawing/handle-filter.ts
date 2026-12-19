@@ -14,7 +14,9 @@ import {needsCjkFilterGroup} from './text/cjk';
 export const getPrecomposeRectForFilter = ({
 	element,
 	filter,
+	omitShadow,
 }: {
+	omitShadow?: (shadow: DOMRect) => boolean;
 	element: HTMLElement | SVGElement;
 	filter: string;
 }): DOMRect => {
@@ -34,6 +36,36 @@ export const getPrecomposeRectForFilter = ({
 					needsCjkFilterGroup(element, filter) ||
 					(expands && element.childElementCount > 0 && 'zoomed'),
 	);
+	// WebKit pads its filter bitmap even after cropping. Avoid reserving
+	// the gap to an entirely offscreen sharp shadow. A filter chain may
+	// move that shadow back into view, so only consider a single operation.
+	if (
+		omitShadow &&
+		filter.startsWith('drop-shadow(') &&
+		splitAtTopLevel(filter, ' ').length === 1
+	) {
+		const [dx, dy, blur = 0] = splitAtTopLevel(
+			filter.slice('drop-shadow('.length, -1),
+			' ',
+		)
+			.filter((value) => value.endsWith('px'))
+			.map((value) => parseFloat(value));
+		if (
+			blur === 0 &&
+			Number.isFinite(dx) &&
+			Number.isFinite(dy) &&
+			omitShadow(
+				new DOMRect(
+					elementRect.left + dx,
+					elementRect.top + dy,
+					elementRect.width,
+					elementRect.height,
+				),
+			)
+		)
+			return elementRect;
+	}
+
 	const expansion = parseFilterOutsets(filter);
 	const bounds = element.getBoundingClientRect();
 	const geometry = getSvgFilterGeometry({

@@ -442,6 +442,22 @@ export const processNode = async ({
 			const tentativePrecomposeRect = getPrecomposeRectForFilter({
 				element,
 				filter: precompositing.needsFilterPrecompositing,
+				omitShadow:
+					!('filter' in OffscreenCanvasRenderingContext2D.prototype) &&
+					totalMatrix.is2D
+						? (shadowRect) => {
+								if (
+									doRectsIntersect(
+										transformDOMRect({rect: shadowRect, matrix: totalMatrix}),
+										parentRect,
+									)
+								)
+									return false;
+								// Keep the containing block for the inner walk.
+								precompositing.needsFilterPrecompositing = 'opacity(1)';
+								return true;
+							}
+						: undefined,
 			});
 
 			precomposeRect = roundToExpandRect(
@@ -705,16 +721,18 @@ export const processNode = async ({
 
 		// Keep only the viewport and filter halo for large layers. SVG
 		// filter graphs can sample outside this region and need their full input.
-		const zoomedFilter =
+		// Zoomed descendants can enlarge an unzoomed group's filter bounds.
+		// Crop against the parent canvas after including their visible ink.
+		const spatialFilter =
 			(filter?.includes('blur(') || filter?.includes('drop-shadow(')) &&
 			!filter.includes('url(') &&
-			(element.currentCSSZoom ?? 1) !== 1;
+			((element.currentCSSZoom ?? 1) !== 1 || element.childElementCount > 0);
 		const clipToParent =
-			(filter ? filteredGradients || zoomedFilter : opacity < 1) &&
+			(filter ? filteredGradients || spatialFilter : opacity < 1) &&
 			!is3DPrecomposition &&
 			!precompositing.needsMaskImage &&
 			(!precompositing.needsSvgClip ||
-				(zoomedFilter && typeof precompositing.needsSvgClip === 'string')) &&
+				(spatialFilter && typeof precompositing.needsSvgClip === 'string')) &&
 			(visibleRect.left < parentRect.left ||
 				visibleRect.top < parentRect.top ||
 				visibleRect.right > parentRect.right ||
