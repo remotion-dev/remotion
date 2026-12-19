@@ -26,14 +26,25 @@ import {parseTransformOrigin} from './parse-transform-origin';
 import {svgInheritedEffects} from './svg-inherited-effects';
 import {needsCjkFilterGroup} from './text/cjk';
 
-// A color-only filter can stay on the drawing context until another
-// filter replaces it. Keeping that path avoids an extra rounding step
-// when compositing translucent planes.
+// Clamping individual paints before alpha blending changes the color of
+// their overlap. Dimming and other range-preserving operations can stay on
+// the drawing context without an extra rounding step for translucent planes.
+const canClipColors = (filter: string) =>
+	splitAtTopLevel(filter, ' ').some((operation) => {
+		if (operation.startsWith('hue-rotate(') || operation.startsWith('sepia('))
+			return true;
+		const match = /^(?:brightness|contrast|saturate)\(([^)]+)\)$/.exec(
+			operation,
+		);
+		return match !== null && Number(match[1]) > 1;
+	});
+
 const needsSubtreeFilter = (element: Element, filter: string) => {
 	if (!(element instanceof HTMLElement) || !element.childElementCount)
 		return false;
 	if (
 		filter.includes('opacity(') ||
+		canClipColors(filter) ||
 		(filter.includes('blur(') && filter !== 'blur(0px)') ||
 		filter.includes('drop-shadow(')
 	)

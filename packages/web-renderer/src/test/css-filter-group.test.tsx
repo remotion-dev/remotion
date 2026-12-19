@@ -1,5 +1,6 @@
 import {test, expect, vi} from 'vitest';
 import {renderStillOnWeb} from '../render-still-on-web';
+import {expectNativePixels} from './expect-native-pixels';
 import '../symbol-dispose';
 import {compareNativePixels} from './native-reference';
 
@@ -795,4 +796,42 @@ test('bounds a uniform group with a filter halo larger than the canvas limit', a
 		.getImageData(0, 0, 100, 100).data;
 	// Even the peak alpha of this 100px square is below half a byte at sigma 10000.
 	expect(pixels.some((value) => value !== 0)).toBe(false);
+});
+
+test('filters the blended colors of overlapping translucent paints before clamping', async () => {
+	const cases = ['brightness(2)', 'saturate(2)', 'hue-rotate(90deg)'].flatMap(
+		(filter, i) =>
+			[true, false].map((opaque) => ({
+				frame: 0,
+				composition: {
+					id: 'color-group-' + i + '-' + opaque,
+					width: 80,
+					height: 80,
+					durationInFrames: 1,
+					fps: 30,
+					component: () => (
+						<div
+							style={{
+								width: 80,
+								height: 80,
+								filter,
+								background: 'red',
+								display: 'flex',
+							}}
+						>
+							<div
+								style={{
+									margin: 10,
+									width: 60,
+									height: 60,
+									background: opaque ? 'blue' : 'rgba(0,0,255,0.5)',
+									opacity: opaque ? 0.5 : 1,
+								}}
+							/>
+						</div>
+					),
+				},
+			})),
+	);
+	await expectNativePixels({columns: 3, cases});
 });
