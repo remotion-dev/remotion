@@ -152,17 +152,24 @@ test.for(['fixed', 'sticky'] as const)(
 	},
 );
 
-test.for(['foreground', 'mask', 'opacity group', 'filtered mask'])(
-	'retains half-pixel baseline movement in a %s at scale one',
-	async (mode, t) => {
-		if (t.task.file.projectName !== 'chromium') return t.skip();
-		const paint = vi.spyOn(
-			OffscreenCanvasRenderingContext2D.prototype,
-			'fillText',
-		);
-		t.onTestFinished(() => {
-			paint.mockRestore();
-		});
+test.for([
+	'foreground',
+	'mask',
+	'opacity group',
+	'filtered mask',
+	'horizontal foreground',
+	'horizontal mask',
+])('keeps the expected baseline for %s at scale one', async (mode, t) => {
+	if (t.task.file.projectName !== 'chromium') return t.skip();
+	const paint = vi.spyOn(
+		OffscreenCanvasRenderingContext2D.prototype,
+		'fillText',
+	);
+	t.onTestFinished(() => {
+		paint.mockRestore();
+	});
+	const horizontal = mode.startsWith('horizontal');
+	for (const offset of horizontal ? [0, 0.5, 1] : [0.5]) {
 		await renderStillOnWeb({
 			composition: {
 				...composition,
@@ -173,10 +180,14 @@ test.for(['foreground', 'mask', 'opacity group', 'filtered mask'])(
 						ref={(node) => {
 							// Model a HiDPI scroll offset even when scrollTop rounds to integers.
 							if (node && mode !== 'filtered mask')
-								Object.defineProperty(node, 'scrollTop', {
-									value: 0.5,
-									configurable: true,
-								});
+								Object.defineProperty(
+									node,
+									horizontal ? 'scrollLeft' : 'scrollTop',
+									{
+										value: offset,
+										configurable: true,
+									},
+								);
 						}}
 						style={{
 							position: 'absolute',
@@ -210,11 +221,20 @@ test.for(['foreground', 'mask', 'opacity group', 'filtered mask'])(
 			inputProps: {},
 			allowHtmlInCanvas: false,
 		});
-		// Check both the mask and the transparent foreground pass.
-		const baselines = (letter: string) =>
-			paint.mock.calls.filter(([text]) => text === letter).map(([, , y]) => y);
-		const first = baselines('A');
-		expect(first).toHaveLength(mode.includes('mask') ? 2 : 1);
-		expect(baselines('B')).toEqual(first.map((y) => y - 0.5));
-	},
-);
+	}
+
+	// Check both the mask and the transparent foreground pass.
+	const baselines = (letter: string) =>
+		paint.mock.calls.filter(([text]) => text === letter).map(([, , y]) => y);
+	const first = baselines('A');
+	const passes = mode.includes('mask') ? 2 : 1;
+	if (horizontal) {
+		const ys = baselines('B');
+		expect(ys).toHaveLength(3 * passes);
+		expect(new Set(ys).size).toBe(1);
+		return;
+	}
+
+	expect(first).toHaveLength(passes);
+	expect(baselines('B')).toEqual(first.map((y) => y - 0.5));
+});

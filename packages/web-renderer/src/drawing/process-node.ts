@@ -1233,7 +1233,7 @@ export const processNode = async ({
 					...internalState,
 					disableTextSnap:
 						internalState.disableTextSnap ||
-						hasOwnFractionalScroll(element) ||
+						hasOwnFractionalScroll(element, 'vertical') ||
 						!transforms.canSnapText(scale > 1),
 					textAncestorY:
 						internalState.textAncestorY + transforms.getTextAncestorY(),

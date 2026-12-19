@@ -567,7 +567,7 @@ const resolveProjectedTransform = (
 };
 
 export type TextMeasurement = {
-	preserveFilteredBaseline?: boolean;
+	preserveFilteredBaseline: boolean | null;
 	layerTop: number | null;
 	disableTextSnap: boolean | null;
 	upscaled: boolean | null;
@@ -733,7 +733,10 @@ const hasGeneratedDepth = (element: Element, style: CSSStyleDeclaration) =>
 
 // Scroll displacement is already in the measured bounds. Snapping it as
 // layout would make a continuously scrolled plane jump between CSS pixels.
-export const hasOwnFractionalScroll = (node: Element) => {
+export const hasOwnFractionalScroll = (
+	node: Element,
+	axes: 'vertical' | 'both',
+) => {
 	const {scrollLeft, scrollTop} = node;
 	if (!scrollLeft && !scrollTop) return false;
 
@@ -741,7 +744,7 @@ export const hasOwnFractionalScroll = (node: Element) => {
 	// stores the displacement in layout coordinates as a float.
 	const zoom = node.currentCSSZoom ?? 1;
 	return (
-		!Number.isInteger(Math.fround(scrollLeft * zoom)) ||
+		(axes === 'both' && !Number.isInteger(Math.fround(scrollLeft * zoom))) ||
 		!Number.isInteger(Math.fround(scrollTop * zoom))
 	);
 };
@@ -813,9 +816,13 @@ export const scrollMovesElement = (element: Element, scroller: Element) => {
 	return true;
 };
 
-export const hasFractionalScroll = (element: Element, root: Element) => {
+export const hasFractionalScroll = (
+	element: Element,
+	root: Element,
+	axes: 'vertical' | 'both',
+) => {
 	for (let node = element.parentElement; node; node = node.parentElement) {
-		if (hasOwnFractionalScroll(node) && scrollMovesElement(element, node))
+		if (hasOwnFractionalScroll(node, axes) && scrollMovesElement(element, node))
 			return true;
 		if (node === root) break;
 	}
@@ -1386,7 +1393,7 @@ export const calculateTransforms = ({
 			element.ownerDocument.defaultView?.navigator.userAgent ?? '',
 		) &&
 		transforms.every((t) => t.matrices.every((m) => m.is2D)) &&
-		!hasFractionalScroll(element, rootElement);
+		!hasFractionalScroll(element, rootElement, 'vertical');
 	if (textMeasurement && hasFilter && !canSnapText(null)) {
 		// Filtered foreground and background-clip masks share a CSS baseline.
 		textMeasurement.preserveFilteredBaseline = true;
@@ -1520,6 +1527,7 @@ export const calculateTransforms = ({
 			const measurement: TextMeasurement = {
 				layerTop: 0,
 				upscaled: null,
+				preserveFilteredBaseline: null,
 				disableTextSnap: null,
 				onlyBackgroundClipText: null,
 			};
@@ -1533,6 +1541,7 @@ export const calculateTransforms = ({
 				? composeTransforms(transforms, true, {
 						layerTop: null,
 						upscaled: null,
+						preserveFilteredBaseline: null,
 						disableTextSnap: null,
 						onlyBackgroundClipText: null,
 					}).matrix
@@ -1550,7 +1559,7 @@ export const calculateTransforms = ({
 					!Number.isInteger(height)
 				);
 			}) &&
-			!hasFractionalScroll(element, rootElement)
+			!hasFractionalScroll(element, rootElement, 'both')
 				? composeTransforms(transforms, true, null)
 				: {matrix: totalMatrix, dimensions},
 		totalMatrix,

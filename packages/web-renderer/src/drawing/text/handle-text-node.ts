@@ -49,6 +49,7 @@ export const handleTextNode = async ({
 
 	try {
 		const textMeasurement = {
+			preserveFilteredBaseline: null,
 			layerTop: null,
 			upscaled: scale > 1,
 			disableTextSnap: internalState.disableTextSnap,

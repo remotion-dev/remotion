@@ -263,7 +263,7 @@ export const drawText = ({
 				ctm.d === 1 &&
 				ctm.b === 0 &&
 				ctm.c === 0 &&
-				!hasFractionalScroll(span, rootElement);
+				!hasFractionalScroll(span, rootElement, 'vertical');
 			const baseline = (token: {rect: DOMRect}) => {
 				const y =
 					token.rect.top +
