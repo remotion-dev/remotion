@@ -533,6 +533,11 @@ const restoreSvgBox = (
 	const rect = new DOMRect(0, 0, box.width, box.height);
 	const content = getContentBox(rect, style, 1);
 	root.style.setProperty('background', style.background, 'important');
+	root.style.setProperty(
+		'background-blend-mode',
+		style.backgroundBlendMode,
+		'important',
+	);
 	// A standalone SVG has no CSS padding box for sizing its background.
 	if (
 		splitAtTopLevel(style.backgroundImage, ',').length === 1 &&

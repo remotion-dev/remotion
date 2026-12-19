@@ -886,6 +886,7 @@ export const drawDomElement = (
 			const finishFallback =
 				fallbackRadius &&
 				setBorderRadius({
+					zoom: node.currentCSSZoom ?? 1,
 					ctx: target,
 					rect: dimensions,
 					borderRadius: fallbackRadius,

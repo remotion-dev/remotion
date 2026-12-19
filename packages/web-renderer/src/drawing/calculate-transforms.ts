@@ -692,7 +692,7 @@ export const calculateTransforms = ({
 	rootElement: HTMLElement | SVGElement;
 	transformStyleCache: TransformStyleCache;
 	isolated: boolean;
-	visibility?: string;
+	visibility: string | null;
 	textMeasurement: TextMeasurement | null;
 }) => {
 	// Compute the cumulative transform by traversing parent nodes

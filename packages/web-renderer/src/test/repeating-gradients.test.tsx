@@ -258,6 +258,7 @@ test.for([null, 'color:blue'])(
 		t.onTestFinished(() => host.remove());
 		{
 			using plan = calculateTransforms({
+				visibility: null,
 				element,
 				rootElement: host,
 				transformStyleCache: new WeakMap(),
@@ -922,33 +923,38 @@ test('keeps the rounded border outside a blended SVG background clip', async (t)
 	}
 });
 
-test.for(['none', 'invert(1)', 'content-box', 'padding-box'])(
-	'keeps the border and padding when a blended SVG requires a blob URL with %s',
-	async (filter) => {
+test.for([
+	{name: 'none', style: {filter: 'none'}, zoom: 1},
+	{name: 'invert', style: {filter: 'invert(1)'}, zoom: 1},
+	{name: 'content-box', style: {backgroundClip: 'content-box'}, zoom: 1},
+	{name: 'padding-box', style: {backgroundClip: 'padding-box'}, zoom: 1},
+	{name: 'zoomed content-box', style: {backgroundClip: 'content-box'}, zoom: 2},
+	{
+		name: 'blend',
+		style: {
+			background: 'linear-gradient(white,white) red',
+			backgroundBlendMode: 'multiply',
+		},
+		zoom: 1,
+	},
+] as const)(
+	'keeps the border and padding when a blended SVG requires a blob URL with $name',
+	async ({style, zoom}) => {
 		const render = async () =>
 			(
 				await renderStillOnWeb({
 					composition: {
 						...repeatingGradients,
-						width: 120,
-						height: 80,
+						width: 120 * zoom,
+						height: 80 * zoom,
 						component: () => (
-							<AbsoluteFill style={{backgroundColor: 'white'}}>
+							<AbsoluteFill style={{backgroundColor: 'white', zoom}}>
 								<style>
 									{
 										'.blob-box {background:linear-gradient(red,red);border:6px solid lime;padding:4px;box-sizing:border-box}'
 									}
 								</style>
-								<svg
-									className="blob-box"
-									style={
-										filter.endsWith('-box')
-											? {backgroundClip: filter}
-											: {filter}
-									}
-									width={120}
-									height={80}
-								>
+								<svg className="blob-box" style={style} width={120} height={80}>
 									<rect
 										width={20}
 										height={20}
