@@ -248,7 +248,7 @@ test.for([
 	expect(baselines('B')).toEqual(first.map((y) => y - 0.5));
 });
 
-test.for(['scale', 'nested scale', 'masked scale', 'opacity'])(
+test.for(['scale', 'nested scale', 'masked scale', 'translate Y', 'opacity'])(
 	'preserves fractional text movement under %s',
 	async (mode, t) => {
 		if (t.task.file.projectName !== 'chromium') return t.skip();
@@ -261,7 +261,9 @@ test.for(['scale', 'nested scale', 'masked scale', 'opacity'])(
 				function (this: OffscreenCanvasRenderingContext2D, text, x, y) {
 					if (text === 'A') {
 						const point = this.getTransform().transformPoint({x, y});
-						positions.push(mode !== 'opacity' ? point.x : point.y);
+						positions.push(
+							mode !== 'opacity' && mode !== 'translate Y' ? point.x : point.y,
+						);
 					}
 
 					fill.call(this, text, x, y);
@@ -311,7 +313,9 @@ test.for(['scale', 'nested scale', 'masked scale', 'opacity'])(
 										transformOrigin: '0 0',
 										transform:
 											mode !== 'opacity'
-												? 'scale(2)'
+												? mode === 'translate Y'
+													? 'translateY(0.25px)'
+													: 'scale(2)'
 												: `translateY(${offset / 2}px)`,
 										opacity: mode !== 'opacity' ? 1 : 0.5,
 									}}
@@ -331,6 +335,12 @@ test.for(['scale', 'nested scale', 'masked scale', 'opacity'])(
 		}
 
 		const [start] = positions;
+		if (mode === 'translate Y') {
+			expect(positions).toEqual([start, start, start]);
+			expect(start % 1).toBe(0.25);
+			return;
+		}
+
 		expect(positions).toEqual(
 			mode !== 'opacity'
 				? [start, start - 0.5, start - 1].flatMap((x) =>
@@ -338,5 +348,63 @@ test.for(['scale', 'nested scale', 'masked scale', 'opacity'])(
 					)
 				: [start, start + 0.25, start + 0.5],
 		);
+	},
+);
+
+test.for(['sticky', 'fixed'] as const)(
+	'keeps %s glyphs aligned with their scroller mask',
+	async (position, t) => {
+		if (t.task.file.projectName !== 'chromium') return t.skip();
+		const paint = vi.spyOn(
+			OffscreenCanvasRenderingContext2D.prototype,
+			'fillText',
+		);
+		t.onTestFinished(() => {
+			paint.mockRestore();
+		});
+		for (const value of [0, 0.5]) {
+			await renderStillOnWeb({
+				composition: {
+					...composition,
+					width: 400,
+					height: 300,
+					component: () => (
+						<div
+							ref={(node) => {
+								if (node)
+									Object.defineProperty(node, 'scrollTop', {
+										value,
+										configurable: true,
+									});
+							}}
+							style={{
+								position: 'absolute',
+								inset: 0,
+								overflow: 'auto',
+								backgroundImage: 'linear-gradient(red,blue)',
+								backgroundClip: 'text',
+								font: '200px/300px Arial',
+							}}
+						>
+							<div style={{position, top: 0}}>
+								<span style={{position: 'relative', top: -0.5}}>B</span>
+							</div>
+							<div style={{height: 400}} />
+						</div>
+					),
+				},
+				frame: 0,
+				scale: 1,
+				inputProps: {},
+				licenseKey: 'free-license',
+				allowHtmlInCanvas: false,
+			});
+		}
+
+		const ys = paint.mock.calls
+			.filter(([text]) => text === 'B')
+			.map(([, , y]) => y);
+		expect(ys).toHaveLength(4);
+		expect(new Set(ys).size).toBe(1);
 	},
 );

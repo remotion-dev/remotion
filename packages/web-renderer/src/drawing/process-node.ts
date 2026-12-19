@@ -4,7 +4,6 @@ import type {InternalState} from '../internal-state';
 import {createLayer} from '../take-screenshot';
 import {
 	calculateTransforms,
-	hasOwnFractionalScroll,
 	type TextMeasurement,
 	type TransformStyleCache,
 } from './calculate-transforms';
@@ -281,7 +280,7 @@ export const processNode = async ({
 	if (
 		textMeasurement &&
 		internalState.textAncestorY &&
-		transforms.canSnapText(null)
+		transforms.canSnapText(null, null)
 	) {
 		textMeasurement.layerTop =
 			(textMeasurement.layerTop ?? 0) + internalState.textAncestorY;
@@ -1228,7 +1227,8 @@ export const processNode = async ({
 		logLevel,
 		element,
 		// A background text mask starts a nested transform walk at this
-		// element. Its own scroll moves the glyphs as well as ancestor scroll.
+		// element. Keep the outer scroll root so each glyph can exclude
+		// scroll containers it escapes through sticky or fixed positioning.
 		internalState: computedStyle.backgroundClip.includes('text')
 			? {
 					...internalState,
@@ -1239,7 +1239,6 @@ export const processNode = async ({
 					},
 					disableTextSnap:
 						internalState.disableTextSnap ||
-						hasOwnFractionalScroll(element, 'vertical') ||
 						!transforms.canSnapText(scale > 1, 'vertical'),
 					textAncestorY:
 						internalState.textAncestorY + transforms.getTextAncestorY(),

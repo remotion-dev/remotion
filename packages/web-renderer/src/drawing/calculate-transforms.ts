@@ -1395,7 +1395,7 @@ export const calculateTransforms = ({
 	// a filter. Transformed groups may have their own local origin.
 	const canSnapText = (
 		upscaled: boolean | null,
-		axes: 'both' | 'vertical' = hasCssTransform ? 'both' : 'vertical',
+		axes: 'both' | 'vertical' | null,
 	) =>
 		!textMeasurement?.disableTextSnap &&
 		(!hasFilter ||
@@ -1410,7 +1410,13 @@ export const calculateTransforms = ({
 		!hasFractionalScroll(
 			element,
 			textMeasurement?.scrollRoot ?? rootElement,
-			axes,
+			// Pure translations leave the horizontal glyph origin fractional.
+			// Scrolling on X must not suppress the pre-translation Y baseline.
+			axes ??
+				(hasCssTransform &&
+				!transforms.every((t) => getTranslation(t.matrices) !== null)
+					? 'both'
+					: 'vertical'),
 		);
 	if (
 		textMeasurement &&
@@ -1427,7 +1433,7 @@ export const calculateTransforms = ({
 		textMeasurement?.upscaled &&
 		(!hasCssTransform ||
 			transforms.every((t) => getTranslation(t.matrices) !== null)) &&
-		canSnapText(null)
+		canSnapText(null, null)
 	) {
 		textMeasurement.layerTop = 0;
 	}
@@ -1436,7 +1442,7 @@ export const calculateTransforms = ({
 		textMeasurement &&
 		transforms.length > 1 &&
 		transforms[0].matrices.every((m) => m.isIdentity) &&
-		canSnapText(null)
+		canSnapText(null, null)
 			? textMeasurement
 			: null;
 	const {matrix: totalMatrix} = composeTransforms(
@@ -1560,7 +1566,7 @@ export const calculateTransforms = ({
 		// Wrapped text is painted as block content without a measurement span.
 		// Resolve its layer origin only when the SVG text path is actually used.
 		getTextMatrix: () =>
-			hasCssTransform && canSnapText(null)
+			hasCssTransform && canSnapText(null, null)
 				? composeTransforms(transforms, true, {
 						layerTop: null,
 						upscaled: null,

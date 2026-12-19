@@ -2,7 +2,7 @@ import type {LogLevel} from 'remotion';
 import type {InternalState} from '../internal-state';
 import {createLayer} from '../take-screenshot';
 import {splitAtTopLevel} from './background-image-rect';
-import {getBlendMode} from './calculate-transforms';
+import {getBlendMode, hasOwnFractionalScroll} from './calculate-transforms';
 import {getBackgroundFill, isColorTransparent} from './get-background-fill';
 import {
 	getBoxBasedOnBackgroundClip,
@@ -186,10 +186,13 @@ export const drawBackground = async ({
 		// An individual Y translation is already in the measured glyph bounds.
 		// Use the composited origin so the mask does not round it a second time.
 		const [, translateY] = splitAtTopLevel(computedStyle.translate, ' ');
+		// Scroll affects the mask origin. Each descendant separately checks
+		// whether it moves with this scrollport before snapping its baseline.
 		const textLayerCutout = new DOMRect(
 			offsetLeft + parentOffsetLeft,
 			(Number.isInteger(scale) &&
 			!internalState.disableTextSnap &&
+			!hasOwnFractionalScroll(element, 'vertical') &&
 			!translateY &&
 			!internalState.textAncestorY
 				? boundingRect.top
