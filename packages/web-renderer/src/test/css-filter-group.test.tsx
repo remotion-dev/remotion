@@ -949,3 +949,76 @@ test.for(['horizontal', 'vertical'])(
 		expect(actual.every((value, i) => value === reference[i])).toBe(true);
 	},
 );
+
+test.for(['shadow', 'text'])(
+	'keeps the full filtered leaf %s without an element child',
+	async (kind, t) => {
+		if (!('filter' in OffscreenCanvasRenderingContext2D.prototype))
+			return t.skip();
+		const large = kind === 'text';
+		vi.stubGlobal(
+			'OffscreenCanvas',
+			class extends OffscreenCanvas {
+				constructor(width: number, height: number) {
+					if (Math.max(width, height) > 4096)
+						throw new Error('Oversized leaf ' + width + 'x' + height);
+					super(width, height);
+				}
+			},
+		);
+		t.onTestFinished(() => {
+			vi.unstubAllGlobals();
+		});
+		// An invisible second shadow reserves the full fade in the control.
+		// The hidden span similarly requests subtree sizing without adding ink.
+		const render = async (control: boolean) => {
+			const result = await renderStillOnWeb({
+				composition: {
+					id: 'filtered-leaf-' + kind,
+					width: large ? 2160 : 180,
+					height: large ? 2160 : 180,
+					fps: 30,
+					durationInFrames: 1,
+					component: () => (
+						<div
+							style={{
+								position: 'absolute',
+								left: large ? 0 : 50,
+								top: large ? 0 : 50,
+								width: large ? 40000 : 80,
+								height: large ? 40000 : 80,
+								transformOrigin: '0 0',
+								transform: large ? 'scale(0.05,0.04)' : 'none',
+								background: 'red',
+								filter: 'opacity(0.5)',
+								fontSize: 800,
+								boxShadow: large
+									? 'none'
+									: control
+										? '0 0 20px blue,0 0 0 40px transparent'
+										: '0 0 20px blue',
+							}}
+						>
+							{large ? 'Title' : null}
+							{large && control ? <span style={{display: 'none'}} /> : null}
+						</div>
+					),
+				},
+				frame: 0,
+				licenseKey: 'free-license',
+				inputProps: {},
+				allowHtmlInCanvas: false,
+			});
+			const ctx = (await result.canvas()).getContext('2d')!;
+			expect(
+				ctx.getImageData(large ? 1900 : 29, large ? 1500 : 90, 1, 1).data[3],
+			).toBeGreaterThan(0);
+			return result.blob({format: 'png'});
+		};
+
+		expect(
+			(await compareNativePixels(await render(true), await render(false)))
+				.mismatchedPixels,
+		).toBe(0);
+	},
+);

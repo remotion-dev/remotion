@@ -37,7 +37,7 @@ import {
 	applySvgFilterToPrecomposedCanvas,
 	scaleFilterLengths,
 	getPrecomposeRectForFilter,
-	isCanvasFilterSubtree,
+	isCanvasFilterGroup,
 } from './handle-filter';
 import {
 	getPrecomposeRectForMask,
@@ -796,7 +796,7 @@ export const processNode = async ({
 			!filter.includes('url(') &&
 			((element.currentCSSZoom ?? 1) !== 1 || element.childElementCount > 0);
 		const boundedFilter =
-			spatialFilter || (filter && isCanvasFilterSubtree(element, filter));
+			spatialFilter || (filter && isCanvasFilterGroup(element, filter));
 		const clipToParent =
 			// Crop the capture only. handleMask positions its tiles against
 			// the original element dimensions, independent of the layer rect.
