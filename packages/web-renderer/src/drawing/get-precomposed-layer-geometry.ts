@@ -314,3 +314,34 @@ export const getVisibleLayerGeometry = ({
 		pixelHeight,
 	};
 };
+
+// Crop first. A nonuniform transform can fit an enormous source entirely
+// inside the viewport, in which case cropping alone saves no memory.
+export const boundFilterRaster = (
+	layer: ReturnType<typeof getPrecomposedLayerGeometry>,
+	matrix: DOMMatrix,
+	outputScale: number,
+) => {
+	// Uniform positive scales already capture at the target density.
+	if (matrix.b === 0 && matrix.c === 0 && matrix.a === matrix.d && matrix.a > 0)
+		return layer;
+	const {rect} = layer;
+	const longest = Math.max(rect.width, rect.height);
+	if (longest * layer.scale <= MAX_LAYER_SIZE) return layer;
+	const x = Math.hypot(matrix.a, matrix.b);
+	const y = Math.hypot(matrix.c, matrix.d);
+	// Reduce only a source that
+	// would be drawn smaller, keeping both axes at the same raster density.
+	if (!(x > 0 && y > 0) || (x >= 1 && y >= 1)) return layer;
+	const density = Math.min(
+		outputScale * Math.max(x, y),
+		MAX_LAYER_SIZE / longest,
+	);
+	if (density >= layer.scale) return layer;
+	return {
+		...layer,
+		scale: density,
+		pixelWidth: rect.width * density,
+		pixelHeight: rect.height * density,
+	};
+};

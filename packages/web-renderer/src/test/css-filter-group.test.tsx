@@ -1,4 +1,4 @@
-import {test, expect} from 'vitest';
+import {test, expect, vi} from 'vitest';
 import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
 import {compareNativePixels} from './native-reference';
@@ -109,4 +109,74 @@ test('includes the child blur halo before inverting the group', async () => {
 	} finally {
 		bitmap.close();
 	}
+});
+
+test('bounds the source raster for a downscaled filter group', async (t) => {
+	if (!('filter' in OffscreenCanvasRenderingContext2D.prototype))
+		return t.skip();
+	vi.stubGlobal(
+		'OffscreenCanvas',
+		class extends OffscreenCanvas {
+			constructor(width: number, height: number) {
+				if (width > 4096 || height > 4096)
+					throw new Error('Oversized source surface ' + width + 'x' + height);
+				super(width, height);
+			}
+		},
+	);
+	t.onTestFinished(() => {
+		vi.unstubAllGlobals();
+	});
+	const result = await renderStillOnWeb({
+		composition: {
+			id: 'large-scaled-filter',
+			width: 2160,
+			height: 2160,
+			fps: 30,
+			durationInFrames: 1,
+			component: () => (
+				<div
+					style={{
+						position: 'absolute',
+						width: 40000,
+						height: 40000,
+						transformOrigin: '0 0',
+						transform: 'scale(0.05,0.04)',
+						filter: 'blur(0px)',
+						backgroundColor: 'red',
+					}}
+				>
+					<div
+						style={{
+							position: 'absolute',
+							right: 0,
+							bottom: 0,
+							width: 2000,
+							height: 2000,
+							backgroundColor: 'blue',
+						}}
+					/>
+				</div>
+			),
+		},
+		frame: 0,
+		inputProps: {},
+		licenseKey: 'free-license',
+		allowHtmlInCanvas: false,
+	});
+	// The transformed child covers the last 100 by 80 output pixels.
+	const reference = new OffscreenCanvas(2160, 2160);
+	const ctx = reference.getContext('2d')!;
+	ctx.fillStyle = 'red';
+	ctx.fillRect(0, 0, 2000, 1600);
+	ctx.fillStyle = 'blue';
+	ctx.fillRect(1900, 1520, 100, 80);
+	expect(
+		(
+			await compareNativePixels(
+				await reference.convertToBlob(),
+				await result.blob({format: 'png'}),
+			)
+		).mismatchedPixels,
+	).toBe(0);
 });

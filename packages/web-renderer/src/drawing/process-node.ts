@@ -22,6 +22,7 @@ import type {DrawFn} from './drawn-fn';
 import {hasGeneratedBoxes} from './generated-boxes';
 import {generatedPlane, drawPaddedPlane} from './generated-plane';
 import {
+	boundFilterRaster,
 	getPrecomposedLayerGeometry,
 	getVisibleLayerGeometry,
 } from './get-precomposed-layer-geometry';
@@ -719,7 +720,7 @@ export const processNode = async ({
 				visibleRect.top < parentRect.top ||
 				visibleRect.right > parentRect.right ||
 				visibleRect.bottom > parentRect.bottom);
-		const layer = clipToParent
+		const visibleLayer = clipToParent
 			? getVisibleLayerGeometry({
 					layer: fullLayer,
 					filter,
@@ -733,7 +734,11 @@ export const processNode = async ({
 					),
 				})
 			: fullLayer;
-		if (!layer) return {type: 'skip-children'};
+		if (!visibleLayer) return {type: 'skip-children'};
+		const layer =
+			boundedFilter && !is3DPrecomposition
+				? boundFilterRaster(visibleLayer, totalMatrix, scale)
+				: visibleLayer;
 		const {
 			rect: layerRect,
 			scale: layerScale,
