@@ -228,7 +228,7 @@ export const drawElement = async ({
 	const finishClipPath = setClipPath({
 		ctx: context,
 		clipPath:
-			fillRect || internalState.filteredLayer === element
+			fillRect || internalState.promotedClip === element
 				? 'none'
 				: computedStyle.clipPath,
 		element,

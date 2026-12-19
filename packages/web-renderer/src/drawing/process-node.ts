@@ -801,6 +801,10 @@ export const processNode = async ({
 							filteredLayer: filter ? element : null,
 							disableTextSnap,
 							generatedHostMatrix,
+							// SVG roots can retain a stylesheet clip on the source canvas.
+							// Only skip clips reapplied to the completed filter layer.
+							promotedClip:
+								filter && precompositing.needsSvgClip ? element : null,
 							generatedOpacity,
 							textAncestorY: internalState.textAncestorY + inheritedY,
 						}

@@ -681,3 +681,39 @@ test('resolves an inherited clip against each box inside a zoomed blur', async (
 		expected.getImageData(0, 0, 80, 20).data,
 	);
 });
+
+test('retains stylesheet clips on SVG filter roots without a promoted clip', async () => {
+	const result = await renderStillOnWeb({
+		composition: {
+			id: 'filtered-svg-clip',
+			width: 40,
+			height: 20,
+			durationInFrames: 1,
+			fps: 30,
+			component: () => (
+				<>
+					<style>{'.filtered-icon{clip-path:inset(0 50% 0 0)}'}</style>
+					<svg
+						width={40}
+						height={20}
+						className="filtered-icon"
+						style={{display: 'block', filter: 'drop-shadow(0 0 0 blue)'}}
+					>
+						<rect width={40} height={20} fill="red" />
+					</svg>
+				</>
+			),
+		},
+		frame: 0,
+		inputProps: {},
+		licenseKey: 'free-license',
+		allowHtmlInCanvas: false,
+	});
+	const ctx = (await result.canvas()).getContext('2d')!;
+	const expected = new OffscreenCanvas(40, 20).getContext('2d')!;
+	expected.fillStyle = 'red';
+	expected.fillRect(0, 0, 20, 20);
+	expect(ctx.getImageData(0, 0, 40, 20).data).toEqual(
+		expected.getImageData(0, 0, 40, 20).data,
+	);
+});
