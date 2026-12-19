@@ -852,3 +852,62 @@ test('includes zoomed filter ink when path rotation cancels a transform', async 
 		actual.getImageData(0, 0, 140, 120).data.every((v, i) => v === pixels[i]),
 	).toBe(true);
 });
+
+test.for(['visible', 'hidden', 'clip', 'rotated'] as const)(
+	'preserves generated flex ink in a zoomed blur with %s overflow',
+	async (mode) => {
+		const rotated = mode === 'rotated';
+		const overflow = mode === 'rotated' ? 'visible' : mode;
+		const width = rotated ? 200 : 40;
+		const height = rotated ? 40 : 200;
+		const result = await renderStillOnWeb({
+			composition: {
+				id: 'zoomed-generated-flex',
+				width,
+				height,
+				durationInFrames: 1,
+				fps: 30,
+				component: () => (
+					<div style={{width: 20, height: 20, zoom: 2, filter: 'blur(0px)'}}>
+						<style>
+							{
+								'.flex-ink::before {content:"";height:80px;flex:none;background:red}'
+							}
+						</style>
+						<div
+							className="flex-ink"
+							style={{
+								display: 'flex',
+								flexDirection: 'column',
+								width: 20,
+								height: 20,
+								maxHeight: 20,
+								overflow,
+								transform: rotated ? 'rotate(-90deg)' : undefined,
+							}}
+						/>
+					</div>
+				),
+			},
+			frame: 0,
+			licenseKey: 'free-license',
+			inputProps: {},
+			allowHtmlInCanvas: false,
+		});
+		const actual = (await result.canvas())
+			.getContext('2d')!
+			.getImageData(0, 0, width, height).data;
+		const expected = new OffscreenCanvas(width, height).getContext('2d')!;
+		expected.fillStyle = 'red';
+		expected.fillRect(
+			0,
+			0,
+			rotated ? 160 : 40,
+			rotated ? 40 : overflow === 'visible' ? 160 : 40,
+		);
+		const pixels = expected.getImageData(0, 0, width, height).data;
+		expect(
+			actual.reduce((count, v, i) => count + Number(v !== pixels[i]), 0),
+		).toBe(0);
+	},
+);
