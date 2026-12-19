@@ -1539,3 +1539,47 @@ test('keeps pseudo-element transition samples during host measurement', async (t
 	transition.currentTime = 500;
 	expect(position()).toBe(25);
 });
+
+test('measures the active offset-path when restoring a variable offset shorthand', async (t) => {
+	if (!CSS.supports('transition-behavior', 'allow-discrete')) return t.skip();
+	const host = document.createElement('div');
+	const el = document.createElement('div');
+	host.append(el);
+	document.body.append(host);
+	t.onTestFinished(() => host.remove());
+	el.style.cssText =
+		'width:80px;height:40px;--path:path("M 80 20 H 120");offset:var(--path);--t:offset-path 2s linear allow-discrete;transition:var(--t)!important;transition-duration:2s!important';
+	const path = getComputedStyle(el).offsetPath;
+	expect(path).not.toBe('none');
+	el.style.setProperty('--path', 'none');
+	const transition = el
+		.getAnimations()
+		.find(
+			(a) =>
+				a instanceof CSSTransition && a.transitionProperty === 'offset-path',
+		);
+	if (!transition) throw new Error('Expected an offset-path transition');
+	transition.pause();
+	transition.currentTime = 500;
+	await transition.ready;
+	expect(getComputedStyle(el).offsetPath).toBe(path);
+	const {left} = host.getBoundingClientRect();
+	expect(el.getBoundingClientRect().left - left).toBe(40);
+	{
+		using plan = calculateTransforms({
+			element: el,
+			rootElement: host,
+			isolated: false,
+			textMeasurement: null,
+			transformStyleCache: new WeakMap(),
+		});
+		expect(plan.totalMatrix.e).toBe(40);
+	}
+
+	expect(el.style.getPropertyValue('offset')).toBe('var(--path)');
+	expect(getComputedStyle(el).offsetPath).toBe(path);
+	expect(el.getAnimations()).toContain(transition);
+	expect(transition.currentTime).toBe(500);
+	transition.currentTime = 1500;
+	expect(getComputedStyle(el).offsetPath).toBe('none');
+});

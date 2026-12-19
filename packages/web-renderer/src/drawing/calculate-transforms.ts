@@ -185,20 +185,42 @@ const trackProbeTransitions = (
 	};
 };
 
+const pathTransition = (element: Element) => {
+	for (const animation of element.getAnimations()) {
+		const {effect} = animation;
+		if (
+			animation instanceof CSSTransition &&
+			animation.transitionProperty === 'offset-path' &&
+			effect instanceof KeyframeEffect &&
+			effect.target === element &&
+			!effect.pseudoElement
+		)
+			return effect;
+	}
+
+	return null;
+};
+
+const setPathSample = (effect: KeyframeEffect, offsetPath: string) =>
+	effect.setKeyframes([{offsetPath}, {offsetPath}]);
+
 type MotionPathMeasurement = {
 	element: HTMLElement | SVGElement;
 	path: string;
 	matrix: DOMMatrix;
 	pathOverride: KeyframeEffect | null;
+	sampledPath: KeyframeEffect | null;
 	useAnimation: boolean;
 };
 
 const enableMotionPath = ({
 	element,
 	path,
+	sampledPath,
 	pathOverride,
 }: MotionPathMeasurement) => {
-	if (pathOverride) pathOverride.target = null;
+	if (sampledPath) setPathSample(sampledPath, path);
+	else if (pathOverride) pathOverride.target = null;
 	else element.style.setProperty('offset-path', path, 'important');
 };
 
@@ -239,7 +261,8 @@ const measureMotionPath = (measurement: MotionPathMeasurement) => {
 	} finally {
 		style.setProperty('transform', transform, priority);
 		cancelProbeTransitions?.();
-		if (pathOverride) pathOverride.target = element;
+		if (measurement.sampledPath) setPathSample(measurement.sampledPath, 'none');
+		else if (pathOverride) pathOverride.target = element;
 		else style.setProperty('offset-path', 'none', 'important');
 	}
 };
@@ -1131,7 +1154,18 @@ export const calculateTransforms = ({
 			// Mixed priorities can leave both the pending offset shorthand and
 			// its path unserializable. Mask the path without editing that declaration.
 			let pathOverride: KeyframeEffect | null = null;
+			// A transition is attached to the longhand even for offset:var(...).
+			// Changing its destination would cancel it. Override only the samples.
+			const sampledPath =
+				motionPath && hasTransitions ? pathTransition(parent) : null;
+			if (sampledPath) {
+				const frames = sampledPath.getKeyframes();
+				toReset.push(() => sampledPath.setKeyframes(frames));
+				setPathSample(sampledPath, 'none');
+			}
+
 			const pendingPath =
+				!sampledPath &&
 				motionPath &&
 				!parent.style.getPropertyValue('offset-path') &&
 				!parent.style.getPropertyValue('offset') &&
@@ -1189,6 +1223,7 @@ export const calculateTransforms = ({
 					element: parent,
 					path: transformStyle.offsetPath,
 					matrix: motion,
+					sampledPath,
 					pathOverride,
 				});
 				additionalMatrices.push(motion);
@@ -1224,11 +1259,16 @@ export const calculateTransforms = ({
 				resetTranslation
 			) {
 				toReset.push(
-					resetTransforms(parent, transformStyle, motionPath && !pathOverride, {
-						resetTranslation,
-						hasTransitions,
-						useAnimation: hasTransitions && !restoreTransition,
-					}),
+					resetTransforms(
+						parent,
+						transformStyle,
+						motionPath && !pathOverride && !sampledPath,
+						{
+							resetTranslation,
+							hasTransitions,
+							useAnimation: hasTransitions && !restoreTransition,
+						},
+					),
 				);
 			}
 
