@@ -1599,7 +1599,7 @@ test.for([
 		if (
 			t.task.file.projectName !== 'chromium' ||
 			hasHardImageEdges() ||
-			!navigator.gpu
+			!(await navigator.gpu?.requestAdapter())
 		)
 			return t.skip();
 		const Label = ({overflow}: {readonly overflow: 'hidden' | 'visible'}) => (
