@@ -764,29 +764,47 @@ test('intersecting solid cards split at the painted axis', (t) => {
 	root.append(group);
 	document.body.append(root);
 	t.onTestFinished(() => root.remove());
-	const traversal = createPaintOrderTraversal({
-		interleavedGroups: new WeakSet(),
-		visibility: Object.assign(new WeakMap<Element, string>(), {
-			backgrounds: new WeakMap(),
-			visibleInstances: null,
-			useVariables: new WeakMap(),
-		}),
-		treeWalker: document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT),
-		parentRect: root.getBoundingClientRect(),
-		rootElement: root,
-		acceptNode: () => NodeFilter.FILTER_ACCEPT,
-		onlyBackgroundClipText: false,
-		transformStyleCache: new WeakMap(),
-		isolatedElements: new WeakSet(),
-	});
-	const splits: number[] = [];
-	while (traversal.nextNode()) {
-		for (const line of traversal.takeEnteredPlane()?.clip ?? [])
-			splits.push(line.from[0], line.to[0]);
-	}
+	const getSplits = () => {
+		const traversal = createPaintOrderTraversal({
+			interleavedGroups: new WeakSet(),
+			visibility: Object.assign(new WeakMap<Element, string>(), {
+				backgrounds: new WeakMap(),
+				visibleInstances: null,
+				useVariables: new WeakMap(),
+			}),
+			treeWalker: document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT),
+			parentRect: root.getBoundingClientRect(),
+			rootElement: root,
+			acceptNode: () => NodeFilter.FILTER_ACCEPT,
+			onlyBackgroundClipText: false,
+			transformStyleCache: new WeakMap(),
+			isolatedElements: new WeakSet(),
+		});
+		const splits: number[] = [];
+		while (traversal.nextNode()) {
+			for (const line of traversal.takeEnteredPlane()?.clip ?? [])
+				splits.push(line.from[0], line.to[0]);
+		}
 
-	expect(splits.length).toBeGreaterThan(0);
-	for (const x of splits) expect(x).toBeCloseTo(244, 4);
+		return splits;
+	};
+
+	const snapped = getSplits();
+	expect(snapped.length).toBeGreaterThan(0);
+	for (const x of snapped) expect(x).toBeCloseTo(244, 4);
+	// With one edge behind the camera the texture pass uses unsnapped geometry.
+	root.style.perspective = '20px';
+	root.style.width = '160px';
+	root.style.height = '120px';
+	group.style.transform = 'none';
+	const [tilted, flat] = Array.from(group.children) as HTMLElement[];
+	tilted.style.cssText =
+		'position:absolute;left:20.5px;top:30px;width:100px;height:60px;background:red;opacity:0.5;transform:rotateY(30deg)';
+	flat.style.cssText =
+		'position:absolute;inset:0;background:blue;transform:translateZ(0)';
+	const clipped = getSplits();
+	expect(clipped.length).toBeGreaterThan(0);
+	for (const x of clipped) expect(x).toBeCloseTo(70.5, 4);
 });
 
 test('keeps nested motion in measured bounds when an important parent path survives reset', (t) => {
