@@ -739,6 +739,7 @@ const restoreSvgBox = (
 	},
 ) => {
 	const {style} = svg;
+	let fractionalRound = false;
 	const rect = new DOMRect(0, 0, box.width, box.height);
 	const content = getContentBox(rect, style, 1);
 	// A standalone SVG has no CSS padding box for sizing its background.
@@ -832,6 +833,11 @@ const restoreSvgBox = (
 			}
 
 			const {tile, area, rx, ry} = entry;
+			if (
+				(rx === 'round' && !Number.isInteger(tile.width)) ||
+				(ry === 'round' && !Number.isInteger(tile.height))
+			)
+				fractionalRound = true;
 			// Firefox sizes standalone SVG backgrounds against the raster at
 			// CSS zoom. Keep single or full-area tiles relative to the viewport. Smaller repeated
 			// tiles need their exact pitch to avoid rounding at each seam.
@@ -895,6 +901,8 @@ const restoreSvgBox = (
 		svg.setAttribute(key, String(value));
 		style.setProperty(key, value + 'px', 'important');
 	}
+
+	return fractionalRound;
 };
 
 // A standalone SVG image has no padding or border. Inside the smallest
@@ -1509,8 +1517,13 @@ export const turnSvgWithBackgroundIntoDrawable = (
 		authoredElements?.map((element) => element.getAttribute('media')) ?? null;
 	const authoredEmpty =
 		authoredElements?.map((element) => element.matches(':empty')) ?? null;
+	// The retry can expand the image to distribute space tiles or shrink
+	// it to the padding box for round tiles under an opaque border.
+	const changesViewport = Boolean(
+		margin || (box && /\b(?:space|round)\b/.test(rootStyle.backgroundRepeat)),
+	);
 	const viewportGeometry =
-		margin && authoredElements
+		changesViewport && authoredElements
 			? readViewportGeometry(authoredElements, styles, isReferenced)
 			: [];
 	const authoredWidths = needsExplicitDimensions
@@ -1933,12 +1946,7 @@ export const turnSvgWithBackgroundIntoDrawable = (
 			authoredWidths,
 			authoredHeights,
 			preserveMediaQueries:
-				// A spaced tile can enlarge the blob retry's viewport even without a filter.
-				Boolean(
-					resizedWithoutViewBox ||
-					margin ||
-					(box && rootStyle.backgroundRepeat.includes('space')),
-				) || carryLiveRules,
+				Boolean(resizedWithoutViewBox) || changesViewport || carryLiveRules,
 		});
 	if (properties.length) {
 		// Reuse a live sheet so structural selectors such as use:last-child
@@ -2141,19 +2149,19 @@ export const turnSvgWithBackgroundIntoDrawable = (
 					box && insetShadows !== 'none'
 						? await restoreInset(svgForSerialization, box)
 						: null;
-				if (box) {
+				const fractionalRound =
+					box &&
 					restoreSvgBox(imageRoot, svgForSerialization, box, {
 						imageElement: borderInImage ? null : image,
 						rasterSizes: embeddedBackground?.rasterSizes,
 					});
-				}
 
 				// Chromium isolates the image background from blending children.
-				// Keep native round tiling on the root to avoid resampling fractional edges.
+				// Keep fractional round tiling on the root to avoid resampling fractional edges.
 				if (
 					box &&
 					!inlineFilter &&
-					!style.backgroundRepeat.includes('round') &&
+					!fractionalRound &&
 					/Chrome\/|Chromium\//.test(agent)
 				) {
 					const back = svg.ownerDocument.createElementNS(

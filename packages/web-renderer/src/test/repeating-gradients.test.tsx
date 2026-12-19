@@ -1946,69 +1946,83 @@ test.for([1, 1.5, 2])(
 		).toBe(0);
 	},
 );
-test.for(['root scope', 'media rule', 'style media'])(
-	'preserves %s on a spaced SVG retry',
-	async (mode) => {
-		// Match the live page and original 120px image, but not the 170px retry viewport.
-		const media = '(max-width:150px), (min-width:201px)';
-		const render = async (conditional: boolean) =>
-			(
-				await renderStillOnWeb({
-					composition: {
-						...repeatingGradients,
-						width: 120,
-						height: 80,
-						component: () => (
-							<svg
-								width={120}
-								height={80}
-								style={{
-									boxSizing: 'border-box',
-									padding: 10,
-									backgroundImage: 'linear-gradient(red,red)',
-									backgroundOrigin: 'content-box',
-									backgroundSize: '30px 18px',
-									backgroundRepeat: 'space no-repeat',
-								}}
+test.for(
+	['space', 'round'].flatMap((repeat) =>
+		['root scope', 'media rule', 'style media', 'viewport width'].map(
+			(mode) => ({repeat, mode}),
+		),
+	),
+)('preserves $mode on a $repeat SVG retry', async ({repeat, mode}) => {
+	// Match the page and original 120px image. On retry, space
+	// expands the viewport to 170px and round contracts it to 112px.
+	const round = repeat === 'round';
+	const media = round
+		? '(min-width:116px)'
+		: '(max-width:150px), (min-width:201px)';
+	const render = async (conditional: boolean) =>
+		(
+			await renderStillOnWeb({
+				composition: {
+					...repeatingGradients,
+					width: 120,
+					height: 80,
+					component: () => (
+						<svg
+							width={120}
+							height={80}
+							style={{
+								boxSizing: 'border-box',
+								padding: round ? 0 : 10,
+								border: round ? '4px solid black' : undefined,
+								backgroundImage: 'linear-gradient(red,red)',
+								backgroundOrigin: 'content-box',
+								backgroundSize: '30px 18px',
+								backgroundRepeat: round ? 'round' : 'space no-repeat',
+							}}
+						>
+							<style
+								media={conditional && mode === 'style media' ? media : 'all'}
 							>
-								<style
-									media={conditional && mode === 'style media' ? media : 'all'}
-								>
-									{conditional && mode === 'root scope'
-										? '@scope (:root) { .spaced {fill:lime} }'
-										: conditional && mode === 'media rule'
-											? `@media ${media} { .spaced {fill:lime} }`
-											: '.spaced {fill:lime}'}
-								</style>
-								<rect
-									className="spaced"
-									width={40}
-									height={40}
-									style={{mixBlendMode: 'screen'}}
-								/>
-							</svg>
-						),
-					},
-					frame: 0,
-					inputProps: {},
-					licenseKey: 'free-license',
-					allowHtmlInCanvas: false,
-				})
-			).blob({format: 'png'});
-		const expected = await render(false);
-		const src = vi
-			.spyOn(HTMLImageElement.prototype, 'src', 'set')
-			.mockImplementationOnce(function (this: HTMLImageElement) {
-				this.dispatchEvent(new Event('error'));
-			});
-		try {
-			const actual = await render(true);
-			expect(src.mock.calls[1][0]).toMatch(/^blob:/);
-			expect(
-				(await compareNativePixels(expected, actual)).mismatchedPixels,
-			).toBe(0);
-		} finally {
-			src.mockRestore();
-		}
-	},
-);
+								{conditional && mode === 'root scope'
+									? '@scope (:root) { .spaced {fill:lime} }'
+									: conditional && mode === 'media rule'
+										? `@media ${media} { .spaced {fill:lime} }`
+										: '.spaced {fill:lime}'}
+							</style>
+							<rect
+								className="spaced"
+								width={
+									mode === 'viewport width'
+										? conditional
+											? '3vw'
+											: window.innerWidth * 0.03
+										: 40
+								}
+								height={40}
+								style={{mixBlendMode: 'screen'}}
+							/>
+						</svg>
+					),
+				},
+				frame: 0,
+				inputProps: {},
+				licenseKey: 'free-license',
+				allowHtmlInCanvas: false,
+			})
+		).blob({format: 'png'});
+	const expected = await render(false);
+	const src = vi
+		.spyOn(HTMLImageElement.prototype, 'src', 'set')
+		.mockImplementationOnce(function (this: HTMLImageElement) {
+			this.dispatchEvent(new Event('error'));
+		});
+	try {
+		const actual = await render(true);
+		expect(src.mock.calls[1][0]).toMatch(/^blob:/);
+		expect((await compareNativePixels(expected, actual)).mismatchedPixels).toBe(
+			0,
+		);
+	} finally {
+		src.mockRestore();
+	}
+});
