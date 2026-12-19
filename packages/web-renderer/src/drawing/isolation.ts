@@ -278,7 +278,7 @@ export const getElementsNeedingIsolation = ({
 					for (const name of computed) {
 						if (!name.startsWith('--')) continue;
 						const value = computed.getPropertyValue(name).trim();
-						if (['visible', 'hidden', 'collapse'].includes(value))
+						if (/^(visible|hidden|collapse)$/i.test(value))
 							variables.set(name, value);
 					}
 
