@@ -1189,6 +1189,20 @@ test.for([
 	{name: 'none', style: {filter: 'none'}, zoom: 1},
 	{name: 'invert', style: {filter: 'invert(1)'}, zoom: 1},
 	{name: 'content-box', style: {backgroundClip: 'content-box'}, zoom: 1},
+	{
+		name: 'filtered content clip',
+		zoom: 1,
+		style: {filter: 'invert(1)', backgroundClip: 'content-box'},
+	},
+	{
+		name: 'filtered layered clip',
+		zoom: 1,
+		style: {
+			filter: 'invert(1)',
+			backgroundImage: 'linear-gradient(red,red),linear-gradient(blue,blue)',
+			backgroundClip: 'content-box,padding-box',
+		},
+	},
 	{name: 'padding-box', style: {backgroundClip: 'padding-box'}, zoom: 1},
 	{
 		name: 'repeated content clips',
@@ -1608,6 +1622,8 @@ test.for([
 	'transform-origin',
 	'outline',
 	'outline without blend',
+	'html-inline',
+	'html-sheet',
 ] as const)(
 	'preserves SVG geometry when grouping gradient paint (%s)',
 	async (mode) => {
@@ -1645,6 +1661,21 @@ test.for([
 									: {filter: 'blur(10px)'}),
 							}}
 						>
+							{mode.startsWith('html-') ? (
+								<foreignObject width={100} height={80}>
+									{mode === 'html-sheet' ? (
+										<style>{'.viewport-html {width:' + length + '}'}</style>
+									) : null}
+									<div
+										className="viewport-html"
+										style={{
+											width: mode === 'html-inline' ? length : undefined,
+											height: 40,
+											backgroundColor: 'lime',
+										}}
+									/>
+								</foreignObject>
+							) : null}
 							{mode === 'rule' ? (
 								<style>{'.viewport-rect {width:' + length + '}'}</style>
 							) : null}

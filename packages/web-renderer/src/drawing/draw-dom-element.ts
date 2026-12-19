@@ -969,7 +969,7 @@ export const drawDomElement = (
 				}
 			}
 
-			if (fallbackRadius) {
+			if (fallbackRadius && !svgBoxFallbacks.get(drawable)?.borderInImage) {
 				drawBorder({
 					element: node,
 					ctx: target,

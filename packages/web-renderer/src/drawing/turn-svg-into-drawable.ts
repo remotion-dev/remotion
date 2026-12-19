@@ -599,7 +599,11 @@ const readViewportGeometry = (
 
 	const result: {index: number; property: string; value: string}[] = [];
 	elements.forEach((element, index) => {
-		if (!index || !(element instanceof SVGElement)) return;
+		if (
+			!index ||
+			!(element instanceof SVGElement || element instanceof HTMLElement)
+		)
+			return;
 		for (const property of geometry) {
 			if (
 				!fromSheet
@@ -913,18 +917,32 @@ export const svgBackgroundBands = new WeakMap<
 	HTMLImageElement,
 	BackgroundBand[]
 >();
+export const svgBoxFallbacks = new WeakMap<
+	HTMLImageElement,
+	{borderInImage: boolean}
+>();
+
 const loadBackgroundBands = async (
 	root: SVGSVGElement,
 	image: HTMLImageElement,
 	inset: SVGImageElement | null,
 ) => {
 	const clips = splitAtTopLevel(root.style.backgroundClip, ',');
-	if (clips.length < 2 && !(inset && clips[0] === 'content-box')) return;
+	// A WebKit filter may include its border as an inside outline. Keep
+	// that outline in an outer band even when every background stops earlier.
+	const borderInImage = svgBoxFallbacks.get(image)?.borderInImage;
+	if (
+		clips.length < 2 &&
+		!(inset && clips[0] === 'content-box') &&
+		!borderInImage
+	)
+		return;
 	const images = splitAtTopLevel(root.style.backgroundImage, ',');
 	const boxes = images.map((_, i) => clips[i % clips.length]);
 	const order = ['content-box', 'padding-box', 'border-box'].filter(
 		(box) =>
 			boxes.includes(box) ||
+			(borderInImage && box === 'border-box') ||
 			(box === 'padding-box' &&
 				Boolean(inset) &&
 				boxes.includes('content-box')),
@@ -956,8 +974,6 @@ const loadBackgroundBands = async (
 
 	svgBackgroundBands.set(image, bands);
 };
-
-export const svgBoxFallbacks = new WeakSet<HTMLImageElement>();
 
 // The authored SVG keeps its computed size. The enclosing image must
 // include its border and padding even for content-box sizing.
@@ -1773,7 +1789,7 @@ export const turnSvgWithBackgroundIntoDrawable = (
 		];
 		for (const {index, property, value} of viewportGeometry) {
 			const target = targets[index];
-			if (target instanceof SVGElement)
+			if (target instanceof SVGElement || target instanceof HTMLElement)
 				target.style.setProperty(property, value, 'important');
 		}
 
@@ -2126,8 +2142,8 @@ export const turnSvgWithBackgroundIntoDrawable = (
 				}
 
 				// The nested SVG no longer participates in CSS box layout.
-				// Keep its content origin and let the canvas paint the border.
-				if (!borderInImage) svgBoxFallbacks.add(image);
+				// Restore clipping separately from the already filtered border.
+				svgBoxFallbacks.set(image, {borderInImage: Boolean(borderInImage)});
 				const {style} = svgForSerialization;
 				imageRoot.style.setProperty(
 					'image-rendering',
