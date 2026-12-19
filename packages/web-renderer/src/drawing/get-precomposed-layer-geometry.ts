@@ -330,9 +330,12 @@ export const boundFilterRaster = (
 	if (longest * layer.scale <= MAX_LAYER_SIZE) return layer;
 	const x = Math.hypot(matrix.a, matrix.b);
 	const y = Math.hypot(matrix.c, matrix.d);
-	// Reduce only a source that
-	// would be drawn smaller, keeping both axes at the same raster density.
-	if (!(x > 0 && y > 0) || (x >= 1 && y >= 1)) return layer;
+	// A skew can contract a diagonal even when both basis vectors grow.
+	// A transform preserves or enlarges all lengths only when AᵀA - I
+	// is positive semidefinite. Check its diagonal and determinant.
+	if (!(x > 0 && y > 0)) return layer;
+	const dot = matrix.a * matrix.c + matrix.b * matrix.d;
+	if (x >= 1 && y >= 1 && (x * x - 1) * (y * y - 1) >= dot * dot) return layer;
 	const density = Math.min(
 		outputScale * Math.max(x, y),
 		MAX_LAYER_SIZE / longest,

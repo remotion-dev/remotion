@@ -31,7 +31,7 @@ const needsSubtreeFilter = (element: Element, filter: string) => {
 		return false;
 	if (
 		filter.includes('opacity(') ||
-		filter.includes('blur(') ||
+		(filter.includes('blur(') && filter !== 'blur(0px)') ||
 		filter.includes('drop-shadow(')
 	)
 		return true;
@@ -41,7 +41,12 @@ const needsSubtreeFilter = (element: Element, filter: string) => {
 	);
 	while (walker.nextNode()) {
 		const child = walker.currentNode as Element;
-		if (getComputedStyle(child).filter !== 'none') return true;
+		const style = getComputedStyle(child);
+		if (
+			style.filter !== 'none' ||
+			(filter === 'blur(0px)' && style.mixBlendMode !== 'normal')
+		)
+			return true;
 	}
 
 	return false;

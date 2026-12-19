@@ -556,3 +556,63 @@ test.for(['self', 'ancestor'])(
 		).toBe(true);
 	},
 );
+
+test('bounds the source raster for an almost flat skewed filter group', async (t) => {
+	if (!('filter' in OffscreenCanvasRenderingContext2D.prototype))
+		return t.skip();
+	vi.stubGlobal(
+		'OffscreenCanvas',
+		class extends OffscreenCanvas {
+			constructor(width: number, height: number) {
+				if (width > 4096 || height > 4096)
+					throw new Error('Oversized source surface ' + width + 'x' + height);
+				super(width, height);
+			}
+		},
+	);
+	t.onTestFinished(() => {
+		vi.unstubAllGlobals();
+	});
+	const render = (filter: string) =>
+		renderStillOnWeb({
+			composition: {
+				id: 'skewed-filter',
+				width: 2160,
+				height: 2160,
+				fps: 30,
+				durationInFrames: 1,
+				component: () => (
+					<div
+						style={{
+							position: 'absolute',
+							width: 40000,
+							height: 40000,
+							transformOrigin: '0 0',
+							transform: 'matrix(1,0,1,0.001,0,0)',
+							filter,
+						}}
+					>
+						<div
+							style={{width: '100%', height: '100%', backgroundColor: 'red'}}
+						/>
+					</div>
+				),
+			},
+			frame: 0,
+			inputProps: {},
+			licenseKey: 'free-license',
+			allowHtmlInCanvas: false,
+		});
+	const blurred = await render('blur(1px)');
+	expect((await blurred.canvas()).width).toBe(2160);
+	const filtered = await render('blur(0px)');
+	const plain = await render('none');
+	expect(
+		(
+			await compareNativePixels(
+				await plain.blob({format: 'png'}),
+				await filtered.blob({format: 'png'}),
+			)
+		).mismatchedPixels,
+	).toBe(0);
+});
