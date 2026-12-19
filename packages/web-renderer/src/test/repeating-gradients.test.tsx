@@ -294,6 +294,52 @@ test('gradient groups preserve markers, selectors, borders, font units, raster l
 	});
 });
 
+test('resolves percentage constraints against the original SVG parent', async () => {
+	const still = await renderStillOnWeb({
+		composition: {
+			...repeatingGradients,
+			width: 400,
+			height: 160,
+			component: () => (
+				<AbsoluteFill style={{backgroundColor: 'white'}}>
+					<style>
+						{
+							'.constrained-svg {display:block;background:linear-gradient(red,red);filter:invert(1)}'
+						}
+					</style>
+					<svg
+						className="constrained-svg"
+						width={200}
+						height={80}
+						style={{maxWidth: '50%', maxHeight: '50%'}}
+					/>
+					<svg
+						className="constrained-svg"
+						width={200}
+						height={80}
+						style={{maxInlineSize: '50%', maxBlockSize: '50%'}}
+					/>
+				</AbsoluteFill>
+			),
+		},
+		frame: 0,
+		licenseKey: 'free-license',
+		inputProps: {},
+		allowHtmlInCanvas: false,
+	});
+	const expected = new OffscreenCanvas(400, 160);
+	const ctx = expected.getContext('2d')!;
+	ctx.fillStyle = 'white';
+	ctx.fillRect(0, 0, 400, 160);
+	ctx.fillStyle = 'cyan';
+	ctx.fillRect(0, 0, 200, 160);
+	const actual = await still.blob({format: 'png'});
+	expect(
+		(await compareNativePixels(await expected.convertToBlob(), actual))
+			.mismatchedPixels,
+	).toBe(0);
+});
+
 test('preserves layered SVG paint when the computed shorthand is empty', async () => {
 	const still = await renderStillOnWeb({
 		composition: {

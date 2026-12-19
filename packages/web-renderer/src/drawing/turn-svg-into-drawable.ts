@@ -1718,6 +1718,22 @@ export const turnSvgWithBackgroundIntoDrawable = (
 		}
 
 		if (inlineBackground) {
+			// Width and height already reflect constraints in the original layout.
+			// Resolving percentages again against the smaller wrapper can shrink
+			// the SVG a second time, including when a logical size was specified.
+			for (const axis of ['width', 'height', 'inline-size', 'block-size']) {
+				svgForSerialization.style.setProperty(
+					'max-' + axis,
+					'none',
+					'important',
+				);
+				svgForSerialization.style.setProperty(
+					'min-' + axis,
+					'0px',
+					'important',
+				);
+			}
+
 			// A standalone SVG's document background sits outside the child blend
 			// group in Chromium. Preserve the inline SVG formatting context instead.
 			const viewport = svg.ownerDocument.createElementNS(
