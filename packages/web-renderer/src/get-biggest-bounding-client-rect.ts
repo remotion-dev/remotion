@@ -20,6 +20,7 @@ import {
 	getSvgFilterGeometry,
 	getFilterOrigin,
 	localizeFilterRegion,
+	getSvgFilterZoom,
 } from './drawing/svg-filter-geometry';
 import {cjk} from './drawing/text/cjk';
 import {parseTextShadow} from './drawing/text/parse-text-shadow';
@@ -521,6 +522,7 @@ export const getBiggestBoundingClientRect = (
 					const bounds = plane?.rect ?? ancestor.getBoundingClientRect();
 					const {width, height} = bounds;
 					const geometry = getSvgFilterGeometry({
+						zoom: getSvgFilterZoom(ancestor),
 						filter: style.filter,
 						ownerDocument: ancestor.ownerDocument,
 						width,

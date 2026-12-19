@@ -59,7 +59,7 @@ import {
 import {roundToExpandRect} from './round-to-expand-rect';
 import {scaleRect} from './scale-rect';
 import {createSvgClipMask, drawWebKitClipFill} from './svg-clip-mask';
-import {getFilterOrigin} from './svg-filter-geometry';
+import {getFilterOrigin, getSvgFilterZoom} from './svg-filter-geometry';
 import {drawSvgFilterImage} from './svg-filter-image';
 import {setTransform} from './transform';
 import {transformDOMRect} from './transform-rect-with-matrix';
@@ -652,8 +652,9 @@ export const processNode = async ({
 		}
 
 		// Firefox can sample an extra row and column when a projected sibling
-		// is textured via WebGL. Paint opaque axis-aligned fills on exact pixel
-		// boundaries the same way as the generated plane above them.
+		// is textured via WebGL. Constant-depth perspective can also expose
+		// the diagonal between triangles without a preserve-3d parent. Paint
+		// opaque, pixel-aligned rectangles directly in both cases.
 		const solid =
 			!candidate &&
 			opacity === 1 &&
@@ -666,7 +667,7 @@ export const processNode = async ({
 			!totalMatrix.c &&
 			!totalMatrix.m14 &&
 			!totalMatrix.m24 &&
-			hasPreserve3dParent(element) &&
+			(totalMatrix.m44 !== 1 || hasPreserve3dParent(element)) &&
 			[
 				dimensions.left * totalMatrix.a + totalMatrix.e,
 				dimensions.right * totalMatrix.a + totalMatrix.e,
@@ -875,7 +876,7 @@ export const processNode = async ({
 		const svgFilterInput = filter?.includes('url(')
 			? {
 					source: drawable,
-					scale: layerScale,
+					scale: layerScale * getSvgFilterZoom(element),
 					sourceRect: new DOMRect(
 						(dimensions.left - layerRect.left) * layerScale,
 						(dimensions.top - layerRect.top) * layerScale,
