@@ -19,6 +19,7 @@ import {
 import type {DrawFn} from './drawn-fn';
 import {setFilter} from './filter';
 import {drawGeneratedBoxes, hasGeneratedBoxes} from './generated-boxes';
+import {hasPreserve3dParent} from './isolation';
 import {getLinearLayers} from './linear-layers';
 import {setOverflow} from './overflow';
 import {canRoundBackdrop} from './round-backdrop';
@@ -224,6 +225,8 @@ export const drawElement = async ({
 		const shape = parseClipPath(computedStyle.clipPath, rect);
 		if (
 			shape.type === 'circle' &&
+			// drawBackground composites translucent 3D planes from a premultiplied pixel.
+			!(backgroundColor.startsWith('rgba(') && hasPreserve3dParent(element)) &&
 			!shadowBox &&
 			!hidden &&
 			!blurred &&

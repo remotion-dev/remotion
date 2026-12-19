@@ -558,3 +558,43 @@ test('rejects non-local or indirect SVG clip templates', () => {
 		svg.remove();
 	}
 });
+
+test('keeps translucent circle compositing when a preserve-3d plane has no children', async () => {
+	const render = async (child: boolean) =>
+		(
+			await renderStillOnWeb({
+				composition: {
+					...clipPathCircle,
+					component: () => (
+						<div
+							style={{
+								width: 200,
+								height: 200,
+								backgroundColor: 'blue',
+								transformStyle: 'preserve-3d',
+							}}
+						>
+							<div
+								style={{
+									width: 200,
+									height: 200,
+									backgroundColor: 'rgba(255,0,0,0.5)',
+									clipPath: 'circle(75px)',
+								}}
+							>
+								{child ? <span /> : null}
+							</div>
+						</div>
+					),
+				},
+				frame: 0,
+				inputProps: {},
+				licenseKey: 'free-license',
+				allowHtmlInCanvas: false,
+			})
+		).blob({format: 'png'});
+	expect(
+		(await compareNativePixels(await render(true), await render(false)))
+			.mismatchedPixels,
+	).toBe(0);
+});
