@@ -798,7 +798,7 @@ test.for(['rollback', 'inline'])(
 				<div style={{backgroundColor: 'white', width: 48, height: 24}}>
 					<style>
 						{mode === 'inline'
-							? 'use[style*="--show:var("] {--show:var(--outer,hidden) !important}'
+							? `use[style="${original}"] {--show:var(--outer,hidden) !important}`
 							: '@layer lower, higher; @layer lower {.nested-rollback {--show:var(--outer,hidden)}} @layer higher {.nested-rollback {--show:revert-layer}}'}
 					</style>
 					<svg width={48} height={24}>
@@ -864,10 +864,10 @@ test('resolves nested SVG instance visibility for each filtered frame', async (t
 	const Component = () => {
 		const frame = useCurrentFrame();
 		return (
-			<div style={{width: 928, height: 32, background: 'white'}}>
+			<div style={{width: 960, height: 32, background: 'white'}}>
 				<style>
 					{
-						'@layer base, override; @layer base {.rollback {--show:var(--outer,hidden)}} @layer override {.rollback {--show:revert-layer}} .instance-alias { --show: var(--outer, hidden) } #instance-defs { --show: hidden !important }'
+						'#icon-external-constant {visibility:visible} @layer base, override; @layer base {.rollback {--show:var(--outer,hidden)}} @layer override {.rollback {--show:revert-layer}} .instance-alias { --show: var(--outer, hidden) } #instance-defs { --show: hidden !important }'
 					}
 				</style>
 				<svg style={{position: 'absolute'}} width={0} height={0}>
@@ -910,6 +910,7 @@ test('resolves nested SVG instance visibility for each filtered frame', async (t
 					'group-layout',
 					'suppressed-use',
 					'constant',
+					'external-constant',
 					// WebKit still paints feFlood for a suppressed *nested* use.
 					// Compare with hidden-use, where the painted use itself is hidden.
 					'suppressed-inner',
@@ -955,7 +956,7 @@ test('resolves nested SVG instance visibility for each filtered frame', async (t
 									if (name === 'parent-priority')
 										node?.style.setProperty('--show', 'hidden', 'important');
 								}}
-								display={name === 'constant' ? 'none' : undefined}
+								display={name.endsWith('constant') ? 'none' : undefined}
 								id={name === 'sheet-priority' ? 'instance-defs' : undefined}
 							>
 								{name === 'enclosing-alias' ? (
@@ -1025,7 +1026,7 @@ test('resolves nested SVG instance visibility for each filtered frame', async (t
 											: {}),
 										...(name === 'local' ? {'--show': 'hidden'} : {}),
 										visibility:
-											name === 'constant' ||
+											name.endsWith('constant') ||
 											name === 'losing-rule' ||
 											name === 'attribute'
 												? undefined
@@ -1144,7 +1145,7 @@ test('resolves nested SVG instance visibility for each filtered frame', async (t
 	const composition = {
 		id: 'filter-instances',
 		component: Component,
-		width: 928,
+		width: 960,
 		height: 32,
 		durationInFrames: 3,
 		fps: 30,

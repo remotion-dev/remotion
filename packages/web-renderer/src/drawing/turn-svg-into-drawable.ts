@@ -887,6 +887,11 @@ export const turnSvgIntoDrawable = (
 				}
 			}
 
+			// The external rule is absent from the serialized image. A visible
+			// template in hidden defs still activates a filtered use instance.
+			if (externalMatch && keyword === 'visible')
+				recordExpression(element, keyword);
+
 			const inherited =
 				element === svg ? 'visible' : visibility.get(element.parentElement!);
 			if (
