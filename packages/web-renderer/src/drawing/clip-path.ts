@@ -325,6 +325,23 @@ export const getSvgClipForPrecompositing = (
 			node instanceof SVGGraphicsElement &&
 			getComputedStyle(node).display !== 'none',
 	);
+	// The isolated mask only carries one clip resource. Keep dependent clips
+	// in the source SVG, where their sibling definitions remain available.
+	if (filteredSvg && !(element instanceof HTMLElement)) {
+		const hasClip = (node: Element) =>
+			getComputedStyle(node).clipPath !== 'none';
+		if (
+			hasClip(resource) ||
+			children.some((node) => {
+				if (hasClip(node)) return true;
+				const template =
+					node instanceof SVGUseElement ? getClipTemplate(node) : null;
+				return template !== null && hasClip(template);
+			})
+		)
+			return null;
+	}
+
 	// HTML targets use an isolated SVG mask. Native clipPath painting
 	// unions overlapping shapes even when their winding directions differ.
 	if (
