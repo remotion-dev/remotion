@@ -1636,3 +1636,45 @@ test('projects the edges of a solid child filling a transparent 3D wrapper', asy
 			.mismatchedPixels,
 	).toBe(0);
 });
+
+test('keeps a hidden solid child transparent inside a perspective wrapper', async (t) => {
+	if (t.task.file.projectName !== 'chromium') return t.skip();
+	const composition = {
+		...inside3dTransform,
+		width: 96,
+		height: 96,
+		component: () => (
+			<div
+				style={{
+					position: 'absolute',
+					inset: 0,
+					transform: 'perspective(240px) rotateY(30deg)',
+				}}
+			>
+				<div
+					style={{
+						position: 'absolute',
+						inset: 0,
+						backgroundColor: 'red',
+						visibility: 'hidden',
+					}}
+				/>
+			</div>
+		),
+	};
+	await page.viewport(composition.width, composition.height);
+	const reference = await captureNativeReference(composition, 0, {
+		omitBackground: true,
+	});
+	const actual = await renderStillOnWeb({
+		composition,
+		frame: 0,
+		inputProps: {},
+		licenseKey: 'free-license',
+		allowHtmlInCanvas: false,
+	});
+	expect(
+		(await compareNativePixels(reference, await actual.blob({format: 'png'})))
+			.mismatchedPixels,
+	).toBe(0);
+});
