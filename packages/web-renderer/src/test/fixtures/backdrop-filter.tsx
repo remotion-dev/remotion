@@ -229,8 +229,24 @@ const borders = [
 	'4px solid #071642',
 	'8px solid transparent',
 ];
-const BorderedBackdrop = () => {
-	const frame = useCurrentFrame();
+const shadows = [
+	'6px 6px black',
+	'0 4px 8px #0008',
+	'inset 0 0 4px white',
+	'0 0 0 2px #fff8',
+];
+
+const offsetShadows = [
+	'-6px -5px 3px #0009',
+	'0 4px 8px -2px #0008',
+	'inset 0 2px 3px white, 3px 4px 5px #123a',
+	'-2px 3px 4px black, 3px -2px 8px #fff8',
+];
+
+const RoundedPanel = ({shadow}: {readonly shadow: boolean}) => {
+	const current = useCurrentFrame();
+	const frame = current % 16;
+	const shadowCases = current < 16 ? shadows : offsetShadows;
 	return (
 		<AbsoluteFill style={{backgroundColor: '#122848'}}>
 			{Array.from({length: 5}, (_, i) => (
@@ -240,7 +256,7 @@ const BorderedBackdrop = () => {
 						position: 'absolute',
 						left: 12 + i * 36,
 						width: 16,
-						height: 120,
+						height: '100%',
 						backgroundColor: '#e67025',
 					}}
 				/>
@@ -250,13 +266,14 @@ const BorderedBackdrop = () => {
 					position: 'absolute',
 					left: 24,
 					top: 16,
-					width: 132,
-					height: 88,
+					right: 24,
+					bottom: 16,
 					boxSizing: 'border-box',
 					borderRadius: 16,
 					backgroundColor: frame % 8 < 4 ? 'transparent' : '#ffffff40',
 					backdropFilter: frame < 8 ? 'blur(8px)' : 'brightness(0.5)',
-					border: borders[frame % 4],
+					border: shadow ? undefined : borders[frame % 4],
+					boxShadow: shadow ? shadowCases[frame % 4] : undefined,
 				}}
 			/>
 		</AbsoluteFill>
@@ -264,10 +281,54 @@ const BorderedBackdrop = () => {
 };
 
 export const borderedBackdrop = {
-	component: BorderedBackdrop,
+	component: () => <RoundedPanel shadow={false} />,
 	id: 'bordered-backdrop',
 	width: 180,
 	height: 120,
 	durationInFrames: 16,
 	fps: 30,
+};
+
+export const shadowedBackdrop = {
+	...borderedBackdrop,
+	component: () => <RoundedPanel shadow />,
+	id: 'shadowed-backdrop',
+	durationInFrames: 32,
+};
+
+const BackdropCaption = () => {
+	const frame = useCurrentFrame();
+	const transparent = frame === 1;
+	return (
+		<AbsoluteFill
+			style={{backgroundColor: transparent ? 'transparent' : '#223344'}}
+		>
+			<div
+				style={{
+					position: 'absolute',
+					left: 24,
+					top: 16,
+					width: 88,
+					height: 44,
+					borderRadius: 12,
+					backdropFilter: 'brightness(0.5)',
+					boxShadow: transparent ? 'none' : '0 4px 8px #0008',
+					font: frame === 2 ? 'bold 20px/24px Arial' : 'bold 24px/44px Arial',
+					color: 'red',
+					whiteSpace: 'pre',
+				}}
+			>
+				{transparent ? 'TEXT' : frame === 2 ? 'A\nB\nC' : 'MMMMMMMM'}
+			</div>
+		</AbsoluteFill>
+	);
+};
+
+export const backdropCaption = {
+	id: 'backdrop-caption',
+	width: 192,
+	height: 96,
+	durationInFrames: 3,
+	fps: 30,
+	component: BackdropCaption,
 };
