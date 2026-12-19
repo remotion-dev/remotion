@@ -600,19 +600,92 @@ const wrapFilteredRetry = ({
 // Filter the background, border and SVG together. Canvas applies the
 // filter after restoring the border where supported. WebKit needs CSS.
 const restoreFallbackFilter = (
+	box: {width: number; height: number} | null | undefined,
 	root: SVGSVGElement,
 	paint: CSSStyleDeclaration,
 	filter: string,
 ) => {
 	paint.setProperty('filter', 'none', 'important');
 	paint.setProperty('position', 'static', 'important');
-	if ('filter' in OffscreenCanvasRenderingContext2D.prototype) {
-		// Canvas restores the outline after clipping the SVG to its box.
-		paint.setProperty('outline', 'none', 'important');
-		return false;
+	const canvasFilter = 'filter' in OffscreenCanvasRenderingContext2D.prototype;
+	if (canvasFilter) paint.setProperty('outline', 'none', 'important');
+	else root.style.setProperty('filter', filter, 'important');
+	if (
+		box &&
+		paint.backgroundClip === 'border-box' &&
+		paint.borderRadius === '0px' &&
+		(paint.borderTop !== paint.borderRight ||
+			paint.borderTop !== paint.borderBottom ||
+			paint.borderTop !== paint.borderLeft) &&
+		['left', 'right', 'top', 'bottom'].every((edge) => {
+			const prop = 'border-' + edge;
+			return (
+				paint.getPropertyValue(prop + '-width') === '0px' ||
+				(paint.getPropertyValue(prop + '-style') === 'solid' &&
+					/^rgb\([0-9, ]+\)$/.test(paint.getPropertyValue(prop + '-color')))
+			);
+		})
+	) {
+		// Standalone SVG images paint their right and bottom CSS borders
+		// outside the viewport. Shift a copy by both border widths on each
+		// axis and clip the copies at the inside edges of the top and left
+		// borders. This keeps the browser's native diagonal color joins.
+		const {width: w, height: h} = box;
+		const left = parseFloat(paint.borderLeftWidth);
+		const top = parseFloat(paint.borderTopWidth);
+		const dx = left + parseFloat(paint.borderRightWidth);
+		const dy = top + parseFloat(paint.borderBottomWidth);
+		const border = root.cloneNode(false) as SVGSVGElement;
+		border.removeAttribute('style');
+		border.setAttribute('width', String(w));
+		border.setAttribute('height', String(h));
+		for (const edge of ['top', 'bottom', 'left', 'right'])
+			border.style.setProperty(
+				'border-' + edge,
+				paint.getPropertyValue('border-' + edge),
+			);
+		for (const x of dx ? [0, dx] : [0]) {
+			for (const y of dy ? [0, dy] : [0]) {
+				border.style.marginLeft = -x + 'px';
+				border.style.marginTop = -y + 'px';
+				const tile = root.ownerDocument.createElementNS(
+					'http://www.w3.org/2000/svg',
+					'image',
+				);
+				tile.setAttribute('width', String(w));
+				tile.setAttribute('height', String(h));
+				tile.setAttribute(
+					'href',
+					'data:image/svg+xml;charset=utf-8,' +
+						encodeURIComponent(serializeSvg(border)),
+				);
+				tile.style.clipPath =
+					'inset(' +
+					(y ? top : 0) +
+					'px ' +
+					(x || !dx ? 0 : w - left) +
+					'px ' +
+					(y || !dy ? 0 : h - top) +
+					'px ' +
+					(x ? left : 0) +
+					'px)';
+				root.appendChild(tile);
+			}
+		}
+
+		return (
+			'inset(' +
+			[
+				paint.borderTopWidth,
+				paint.borderRightWidth,
+				paint.borderBottomWidth,
+				paint.borderLeftWidth,
+			].join(' ') +
+			')'
+		);
 	}
 
-	root.style.setProperty('filter', filter, 'important');
+	if (canvasFilter) return false;
 	// A border on the image root expands its intrinsic size. A uniform
 	// inside outline keeps the viewport unchanged and is filtered with it.
 	const side = paint.borderTop;
@@ -2468,6 +2541,7 @@ export const turnSvgWithBackgroundIntoDrawable = (
 				const borderInImage =
 					inlineFilter &&
 					restoreFallbackFilter(
+						box,
 						imageRoot,
 						svgForSerialization.style,
 						inlineFilter,
@@ -2566,9 +2640,33 @@ export const turnSvgWithBackgroundIntoDrawable = (
 					imageRoot.insertBefore(shadow, svgForSerialization);
 				}
 
-				// A standalone SVG cannot paint outside its own viewport. Place it
-				// inside the original filter region before applying the CSS filter.
-				// Canvas can reconstruct borders and mixed background clips separately.
+				// Firefox clips the background at the inside of opaque borders.
+				// Otherwise the gradient leaks through antialiased diagonal joins.
+				if (
+					agent.includes('Firefox') &&
+					borderInImage &&
+					typeof borderInImage === 'string' &&
+					box
+				) {
+					const back = imageRoot.ownerDocument.createElementNS(
+						'http://www.w3.org/2000/svg',
+						'image',
+					);
+					back.setAttribute('width', String(box.width));
+					back.setAttribute('height', String(box.height));
+					back.setAttribute(
+						'href',
+						'data:image/svg+xml;charset=utf-8,' +
+							encodeURIComponent(
+								serializeSvg(imageRoot.cloneNode(false) as SVGSVGElement),
+							),
+					);
+					back.style.clipPath = borderInImage;
+					imageRoot.style.setProperty('background', 'none', 'important');
+					imageRoot.insertBefore(back, svgForSerialization);
+				}
+
+				// Place the standalone image inside the original filter region.
 				const canvasFilterAvailable =
 					'filter' in OffscreenCanvasRenderingContext2D.prototype;
 				if (

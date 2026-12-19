@@ -1774,6 +1774,64 @@ test.for([
 
 test.for([
 	{
+		name: 'mixed borders',
+		zoom: 1,
+		style: {
+			border: '4px solid lime',
+			borderColor: 'lime blue yellow black',
+			filter: 'invert(1)',
+		},
+	},
+	{
+		name: 'single filtered edge',
+		zoom: 1,
+		style: {borderLeft: '6px solid blue', filter: 'invert(1)'},
+	},
+	{
+		name: 'asymmetric borders with 2px blur',
+		zoom: 1,
+		style: {
+			border: '4px solid lime',
+			borderColor: 'lime blue yellow black',
+			borderWidth: '2px 6px 4px 8px',
+			filter: 'blur(2px)',
+		},
+	},
+	{
+		name: 'asymmetric borders with 3px blur',
+		zoom: 1,
+		style: {
+			border: '4px solid lime',
+			borderColor: 'lime blue yellow black',
+			borderWidth: '2px 6px 4px 8px',
+			filter: 'blur(3px)',
+		},
+	},
+	{
+		name: 'mixed borders with 2px blur',
+		zoom: 1,
+		style: {
+			border: '4px solid lime',
+			borderColor: 'lime blue yellow black',
+			filter: 'blur(2px)',
+		},
+	},
+	{
+		name: 'uniform border with 2px blur',
+		zoom: 1,
+		style: {border: '4px solid lime', filter: 'blur(2px)'},
+	},
+	{
+		name: 'inverted asymmetric borders',
+		zoom: 1,
+		style: {
+			border: '4px solid lime',
+			borderColor: 'lime blue yellow black',
+			borderWidth: '2px 6px 4px 8px',
+			filter: 'invert(1)',
+		},
+	},
+	{
 		name: 'blurred border',
 		zoom: 1,
 		style: {border: '4px solid lime', filter: 'blur(3px)'},
