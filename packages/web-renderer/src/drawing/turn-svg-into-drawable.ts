@@ -366,19 +366,23 @@ const trackProbeTransitions = (
 	};
 };
 
-// Only inline !important declarations can beat the probe on the
-// original template parent. Preserve the full attribute, including spelling
-// and priority, so selectors see the authored style after measurement.
+// A selector on the template parent can outrank even an important probe
+// rule. Override only inputs that lost the cascade and restore the exact
+// attribute, including its original absence, on every exit.
 const overrideInlineInputs = (parent: Element, values: Map<string, string>) => {
 	if (!(parent instanceof SVGElement || parent instanceof HTMLElement))
 		return null;
 	const original = parent.getAttribute('style');
-	if (original === null) return null;
+	const restore = () => {
+		if (original === null) parent.removeAttribute('style');
+		else parent.setAttribute('style', original);
+	};
+
 	let changed = false;
-	const restore = () => parent.setAttribute('style', original);
 	try {
+		const computed = getComputedStyle(parent);
 		for (const [name, value] of values) {
-			if (parent.style.getPropertyPriority(name) !== 'important') continue;
+			if (computed.getPropertyValue(name).trim() === value) continue;
 			changed = true;
 			parent.style.setProperty(name, value || 'initial', 'important');
 		}
@@ -393,19 +397,19 @@ const overrideInlineInputs = (parent: Element, values: Map<string, string>) => {
 // Replay the instance's inherited values just outside the template. Let
 // the browser resolve local aliases and the winning visibility declaration
 // together, including !important rules.
-const instanceIsVisible = ({
+const withInstanceInputs = <T>({
 	template,
-	elements,
+	read,
 	values,
 	root,
 }: {
 	template: Element;
-	elements: Set<Element>;
+	read: () => T;
 	values: Map<string, string>;
 	root: Document | ShadowRoot;
 }) => {
 	const parent = template.parentElement;
-	if (!parent) return false;
+	if (!parent) return null;
 	const sheet = new template.ownerDocument.defaultView!.CSSStyleSheet();
 	sheet.replaceSync(selectorFor(parent, root) + ' {}');
 	const {style} = sheet.cssRules[0] as CSSStyleRule;
@@ -419,9 +423,7 @@ const instanceIsVisible = ({
 	try {
 		using _inline = overrideInlineInputs(parent, values);
 		cancelTransitions();
-		for (const element of elements)
-			if (getComputedStyle(element).visibility === 'visible') return true;
-		return false;
+		return read();
 	} finally {
 		root.adoptedStyleSheets = previous;
 		cancelTransitions();
@@ -640,9 +642,17 @@ export const turnSvgIntoDrawable = (
 			return;
 		const template = getTemplateRoot(element);
 		if (!template || getComputedStyle(element).display === 'none') return;
-		const sources = templates.get(template) ?? new Set<Element>();
-		sources.add(element);
-		templates.set(template, sources);
+		// A shape can be referenced on its own and through a containing group.
+		for (
+			let owner: Element | null = template;
+			owner;
+			owner = owner.parentElement ? getTemplateRoot(owner.parentElement) : null
+		) {
+			const sources = templates.get(owner) ?? new Set<Element>();
+			sources.add(element);
+			templates.set(owner, sources);
+		}
+
 		// An alias may depend on an outer instance variable that never appears
 		// in the visibility expression itself.
 		const dependencies = new Set(inputs);
@@ -923,20 +933,63 @@ export const turnSvgIntoDrawable = (
 			locals.set(use, values);
 		}
 
+		// CSS resolves aliases at the declaring instance. Freeze those computed
+		// values before a deeper <use> can override their inputs.
+		const applyInstanceOverrides = (
+			nested: Element,
+			values: Map<string, string>,
+		) => {
+			const overrides = locals.get(nested);
+			if (!overrides) return;
+			const owner = getTemplateRoot(nested);
+			if (
+				owner &&
+				Array.from(overrides.values()).some(
+					(value) => visibilityInputs(value).length,
+				)
+			) {
+				withInstanceInputs({
+					template: owner,
+					values: new Map(values),
+					root,
+					read: () => {
+						const computed = getComputedStyle(nested);
+						for (const key of overrides.keys())
+							values.set(key, computed.getPropertyValue(key).trim());
+					},
+				});
+			} else {
+				for (const [key, value] of overrides) values.set(key, value);
+			}
+		};
+
 		for (const [template, elements] of templates) {
 			const visiting = new Set<Element>();
-			const visit = (current: Element, inner: Map<string, string>) => {
+			const visit = (current: Element, inner: Element[]) => {
 				if (visiting.has(current)) return;
 				visiting.add(current);
 				for (const use of referencedTemplates.get(current) ?? []) {
-					const values = new Map(locals.get(use));
-					for (const [key, value] of inner) values.set(key, value);
 					const parent = getTemplateRoot(use);
-					// WebKit can still run feFlood around a hidden group.
-					if (parent) visit(parent, values);
-					else if (
-						getComputedStyle(use).display !== 'none' &&
-						instanceIsVisible({template, elements, values, root})
+					if (parent) {
+						visit(parent, [use, ...inner]);
+						continue;
+					}
+
+					if (getComputedStyle(use).display === 'none') continue;
+					const values = new Map(locals.get(use));
+					for (const nested of inner) applyInstanceOverrides(nested, values);
+
+					if (
+						withInstanceInputs({
+							template,
+							values,
+							root,
+							read: () =>
+								Array.from(elements).some(
+									(element) =>
+										getComputedStyle(element).visibility === 'visible',
+								),
+						})
 					)
 						visibleInstances.add(use);
 				}
@@ -944,7 +997,7 @@ export const turnSvgIntoDrawable = (
 				visiting.delete(current);
 			};
 
-			visit(template, new Map());
+			visit(template, []);
 		}
 	}
 

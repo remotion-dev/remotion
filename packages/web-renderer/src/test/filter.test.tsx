@@ -777,8 +777,12 @@ test('resolves nested SVG instance visibility for each filtered frame', async (t
 	const Component = () => {
 		const frame = useCurrentFrame();
 		return (
-			<div style={{width: 416, height: 32, background: 'white'}}>
-				<style>{'.instance-alias { --show: var(--outer, hidden) }'}</style>
+			<div style={{width: 512, height: 32, background: 'white'}}>
+				<style>
+					{
+						'.instance-alias { --show: var(--outer, hidden) } #instance-defs { --show: hidden !important }'
+					}
+				</style>
 				<svg style={{position: 'absolute'}} width={0} height={0}>
 					<defs>
 						<filter
@@ -806,6 +810,9 @@ test('resolves nested SVG instance visibility for each filtered frame', async (t
 					'losing-rule',
 					'attribute',
 					'parent-priority',
+					'sheet-priority',
+					'outer-template',
+					'scoped-alias',
 				].map((name, index) => (
 					<div
 						key={name}
@@ -841,7 +848,27 @@ test('resolves nested SVG instance visibility for each filtered frame', async (t
 									if (name === 'parent-priority')
 										node?.style.setProperty('--show', 'hidden', 'important');
 								}}
+								id={name === 'sheet-priority' ? 'instance-defs' : undefined}
 							>
+								{name === 'outer-template' ? (
+									<g id="enclosing-template">
+										<rect
+											id="inner-part"
+											width={32}
+											height={32}
+											fill="lime"
+											visibility="var(--show,hidden)"
+										/>
+									</g>
+								) : null}
+								{name === 'scoped-alias' ? (
+									<g id="alias-parent">
+										<use
+											className="instance-alias"
+											href="#group-scoped-alias"
+										/>
+									</g>
+								) : null}
 								<rect
 									visibility={
 										name === 'attribute' ? 'var(--show,hidden)' : undefined
@@ -870,16 +897,27 @@ test('resolves nested SVG instance visibility for each filtered frame', async (t
 										className={name === 'alias' ? 'instance-alias' : undefined}
 										href={'#icon-' + name}
 										style={
-											name === 'override'
-												? ({'--show': 'hidden'} as React.CSSProperties)
-												: undefined
+											name === 'scoped-alias'
+												? ({'--outer': 'hidden'} as React.CSSProperties)
+												: name === 'override'
+													? ({'--show': 'hidden'} as React.CSSProperties)
+													: undefined
 										}
 									/>
 								</g>
 							</defs>
+							{name === 'outer-template' ? (
+								<use href="#inner-part" display="none" />
+							) : null}
 							<use
 								display={name === 'hidden-use' ? 'none' : undefined}
-								href={(index === 0 ? '#icon-' : '#group-') + name}
+								href={
+									name === 'outer-template'
+										? '#enclosing-template'
+										: name === 'scoped-alias'
+											? '#alias-parent'
+											: (index === 0 ? '#icon-' : '#group-') + name
+								}
 								style={
 									{
 										[name.endsWith('alias') ? '--outer' : '--show']: 'visible',
@@ -896,7 +934,7 @@ test('resolves nested SVG instance visibility for each filtered frame', async (t
 	const composition = {
 		id: 'filter-instances',
 		component: Component,
-		width: 416,
+		width: 512,
 		height: 32,
 		durationInFrames: 3,
 		fps: 30,
