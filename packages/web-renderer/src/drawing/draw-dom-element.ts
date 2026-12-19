@@ -1,3 +1,4 @@
+import {Internals} from 'remotion';
 import type {InternalState} from '../internal-state';
 import type {ObjectFitResult} from './calculate-object-fit';
 import {calculateObjectFit, parseObjectFit} from './calculate-object-fit';
@@ -518,6 +519,10 @@ const drawReplacedElement = async ({
 			checkScroll: true,
 		});
 	const result = calculateObjectFit({
+		frameSize:
+			drawable instanceof HTMLCanvasElement
+				? (Internals.videoCanvasFrameSizes.get(drawable) ?? null)
+				: null,
 		quantizePosition: snapImage,
 		objectFit,
 		objectPosition: computedStyle.objectPosition,

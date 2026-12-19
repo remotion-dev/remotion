@@ -23,6 +23,7 @@ type ObjectFitParams = {
 	contentOffset: {left: number; top: number} | null;
 	containerSize: {width: number; height: number; left: number; top: number};
 	intrinsicSize: {width: number; height: number};
+	frameSize: {width: number; height: number} | null;
 };
 
 // Percentages depend on the remaining space. Resolve fixed lengths and
@@ -54,14 +55,18 @@ export const calculateObjectFit = ({
 	contentOffset,
 	zoom,
 	intrinsicSize,
+	frameSize,
 }: {
 	objectFit: ObjectFit;
 	quantizePosition: boolean | null;
 	objectPosition: string;
 	snapOrigin: {left: number; top: number} | null;
 } & ObjectFitParams): ObjectFitResult => {
-	let width = intrinsicSize.width * zoom;
-	let height = intrinsicSize.height * zoom;
+	// Fit the decoded display size at the element's CSS zoom, then map the
+	// clipped rectangle into the pixels available in the rounded backing store.
+	const displaySize = frameSize ?? intrinsicSize;
+	let width = displaySize.width * zoom;
+	let height = displaySize.height * zoom;
 	if (objectFit === 'fill') {
 		width = containerSize.width;
 		height = containerSize.height;

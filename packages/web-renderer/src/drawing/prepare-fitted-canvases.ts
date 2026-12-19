@@ -212,6 +212,13 @@ const getLayoutBox = (source: HTMLCanvasElement, root: HTMLElement) => {
 const getGridTracks = (layout: CSSStyleDeclaration) =>
 	layout.gridTemplateColumns + ' / ' + layout.gridTemplateRows;
 
+const fitsCaptureLimit = (width: number, height: number) =>
+	width > 0 &&
+	height > 0 &&
+	width <= 16384 &&
+	height <= 16384 &&
+	width * height <= 16 * 1024 ** 2;
+
 // Chromium 158/159 can record the unfitted bitmap at the layer origin
 // instead of the CSS object rectangle in drawElementImage(). Fit the pixels
 // once at output resolution and give the leaf its own paint transform.
@@ -270,6 +277,7 @@ export const prepareFittedCanvases = (
 			);
 			// CSS zoom affects the painted size outside the transform matrix.
 			const outputScale = scale * (video ? (source.currentCSSZoom ?? 1) : 1);
+			const frameSize = Internals.videoCanvasFrameSizes.get(source) ?? null;
 			const preserveBitmap = objectFit === 'fill' || objectFit === 'none';
 			if (
 				(preserveBitmap && !video && style.translate !== 'none') ||
@@ -280,7 +288,9 @@ export const prepareFittedCanvases = (
 			// painted bounds is enough and avoids cancelling CSS transitions
 			// when the layout measurement temporarily resets ancestor transforms.
 			const {box, matrix} =
-				preserveBitmap && (!video || (objectFit === 'none' && outputScale >= 1))
+				preserveBitmap &&
+				(!video ||
+					(objectFit === 'none' && frameSize === null && outputScale >= 1))
 					? {box: source.getBoundingClientRect(), matrix: null}
 					: getLayoutBox(source, element);
 			const borderX =
@@ -303,6 +313,7 @@ export const prepareFittedCanvases = (
 			const left = box.left + borderX;
 			const top = box.top + borderY;
 			const fit = calculateObjectFit({
+				frameSize,
 				quantizePosition: null,
 				objectFit,
 				objectPosition: style.objectPosition,
@@ -337,9 +348,23 @@ export const prepareFittedCanvases = (
 			const pixelHeight = Math.ceil(h * scaleY);
 			// drawElementImage may sample a reduced video directly without
 			// the filtering used by normal page paint, even on integer edges.
-			const reduceVideo = video && (densityX > scaleX || densityY > scaleY);
-			if (mode === 'video' && !reduceVideo) continue;
-			const positionOnly = preserveBitmap && !reduceVideo;
+			// Even an enlarged canvas needs a proxy when rounding the video
+			// dimensions changed its aspect ratio. Native object-fit sees only
+			// the rounded canvas dimensions.
+			const nativeRatio =
+				mode === 'video' &&
+				frameSize !== null &&
+				(objectFit === 'contain' || objectFit === 'cover') &&
+				frameSize.width * source.height === frameSize.height * source.width &&
+				fit.pixelAligned &&
+				frameSize.width <= fit.bitmap.width * scaleX &&
+				frameSize.height <= fit.bitmap.height * scaleY;
+			const correctRatio =
+				frameSize !== null && objectFit !== 'fill' && !nativeRatio;
+			const fitVideo =
+				video && (correctRatio || densityX > scaleX || densityY > scaleY);
+			if (mode === 'video' && !fitVideo) continue;
+			const positionOnly = preserveBitmap && !fitVideo;
 			if (
 				positionOnly &&
 				(style.translate !== 'none' ||
@@ -354,16 +379,19 @@ export const prepareFittedCanvases = (
 				continue;
 			// A clone loses Web Animations, including paused effects. Leave the
 			// aligned canvas in place or let the DOM composer handle the crop.
-			const animatedVideo = reduceVideo && source.getAnimations().length > 0;
-			if (animatedVideo && !fit.pixelAligned) {
+			const animatedVideo = fitVideo && source.getAnimations().length > 0;
+			if (animatedVideo && (correctRatio || !fit.pixelAligned)) {
 				throw new Error('Cannot replace an animated video canvas');
 			}
 
 			// A fitted bitmap at the layer origin needs no paint transform.
 			// Adding one would lift static video above a positioned sibling.
-			// Off-origin canvases still need it or Chrome can paint at (0, 0).
+			// Older Chromium needs the translate off-origin. In video-only mode
+			// a capped proxy can stay in flow without changing sibling paint order.
 			const keepInFlow =
-				reduceVideo && style.position === 'static' && left === 0 && top === 0;
+				fitVideo &&
+				style.position === 'static' &&
+				((left === 0 && top === 0) || (mode === 'video' && frameSize !== null));
 			// A new transform can lift an in-flow canvas above earlier positioned siblings
 			// or later in-flow siblings.
 			// Leave those scenes to the DOM composer instead of changing paint order.
@@ -439,14 +467,34 @@ export const prepareFittedCanvases = (
 				continue;
 			}
 
+			// At fractional output scales, prepainting the letterbox into the
+			// proxy rounds partially covered edge pixels twice. When the decoded
+			// frame would be enlarged and its fitted size is exact, keep the
+			// original CSS placement and let the browser paint those edges once.
+			// A large CSS box can enlarge the decoded frame even below 1×.
+			// Match the uncapped canvas dimensions only when they fit inside
+			// the scaled CSS box. Software Chrome also uses the bitmap
+			// dimensions when deciding how to sample the edges.
+			// An oversized contain or cover box can still use a bounded proxy
+			// with the original aspect ratio. Keep native overlay painting.
+			const oversized = !fitsCaptureLimit(pixelWidth, pixelHeight);
+			const nativeFit =
+				frameSize !== null &&
+				((objectFit === 'contain' &&
+					(!Number.isInteger(outputScale) || oversized)) ||
+					(objectFit === 'cover' && oversized)) &&
+				fit.pixelAligned &&
+				frameSize.width <= fit.bitmap.width * outputScale &&
+				frameSize.height <= fit.bitmap.height * outputScale &&
+				frameSize.width <= pixelWidth &&
+				frameSize.height <= pixelHeight
+					? frameSize
+					: null;
+			const proxyWidth = nativeFit?.width ?? pixelWidth;
+			const proxyHeight = nativeFit?.height ?? pixelHeight;
 			// A context can exist even if Chromium silently fails to allocate its pixels.
 			// Use the DOM composer's scratch limits before creating a proxy.
-			if (
-				!(pixelWidth > 0 && pixelHeight > 0) ||
-				pixelWidth > 16384 ||
-				pixelHeight > 16384 ||
-				pixelWidth * pixelHeight > 16 * 1024 ** 2
-			) {
+			if (!fitsCaptureLimit(proxyWidth, proxyHeight)) {
 				throw new Error('Fitted canvas exceeds the capture size limit');
 			}
 
@@ -462,7 +510,7 @@ export const prepareFittedCanvases = (
 			// smooth enlarged pixel art even with image-rendering: pixelated.
 			if (
 				animatedVideo ||
-				(!reduceVideo &&
+				(!fitVideo &&
 					(centeredBitmap ||
 						(fit.pixelAligned &&
 							(style.imageRendering !== 'pixelated' ||
@@ -490,14 +538,23 @@ export const prepareFittedCanvases = (
 
 			const proxy = source.cloneNode(false) as HTMLCanvasElement;
 			originals.set(proxy, source);
-			proxy.width = pixelWidth;
-			proxy.height = pixelHeight;
+			proxy.width = proxyWidth;
+			proxy.height = proxyHeight;
 			proxy.style.setProperty('width', style.width, 'important');
 			proxy.style.setProperty('height', style.height, 'important');
 			// The used size already includes any flex growth or shrinkage.
 			proxy.style.setProperty('flex', 'none', 'important');
-			proxy.style.setProperty('object-fit', 'fill', 'important');
-			proxy.style.setProperty('object-position', '50% 50%', 'important');
+			proxy.style.setProperty(
+				'object-fit',
+				nativeFit ? objectFit : 'fill',
+				'important',
+			);
+			proxy.style.setProperty(
+				'object-position',
+				nativeFit ? style.objectPosition : '50% 50%',
+				'important',
+			);
+
 			if (!keepInFlow && style.translate === 'none')
 				proxy.style.setProperty('translate', '0px', 'important');
 			// A percentage-sized canvas can contribute its intrinsic width to
@@ -527,8 +584,13 @@ export const prepareFittedCanvases = (
 
 			const context = proxy.getContext('2d');
 			if (!context) throw new Error('Cannot create a fitted canvas');
-			context.scale(proxy.width / w, proxy.height / h);
 			context.imageSmoothingEnabled = style.imageRendering !== 'pixelated';
+			if (nativeFit) {
+				context.drawImage(source, 0, 0, proxy.width, proxy.height);
+				continue;
+			}
+
+			context.scale(proxy.width / w, proxy.height / h);
 			if (fit.destWidth && fit.destHeight)
 				context.drawImage(
 					source,

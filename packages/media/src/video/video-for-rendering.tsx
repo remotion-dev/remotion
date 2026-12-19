@@ -33,6 +33,7 @@ import {useValidateConstantMediaProps} from '../use-validate-constant-media-prop
 import type {ToneFrequency} from '../validate-tone-frequency';
 import type {
 	FallbackOffthreadVideoProps,
+	MaxCanvasSinkFrameSize,
 	NativeVideoProps,
 	VideoObjectFit,
 } from './props';
@@ -65,6 +66,7 @@ type InnerVideoProps = NativeVideoProps & {
 	readonly credentials: RequestCredentials | undefined;
 	readonly requestInit: MediaRequestInit | undefined;
 	readonly objectFit: VideoObjectFit;
+	readonly maxCanvasSinkFrameSize: MaxCanvasSinkFrameSize | null;
 	readonly effects: EffectDefinitionAndStack<unknown>[];
 	readonly effectsOutputSize: EffectsOutputSize | null;
 };
@@ -100,6 +102,7 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 	credentials,
 	requestInit,
 	objectFit: objectFitProp,
+	maxCanvasSinkFrameSize,
 	effects,
 	effectsOutputSize,
 	...props
@@ -144,6 +147,25 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 	);
 
 	const environment = useRemotionEnvironment();
+	// Authored HtmlInCanvas and canvas transitions capture descendants before the
+	// web renderer can correct object-fit using their decoded dimensions.
+	const ancestorPaintState = useContext(Internals.HtmlInCanvasAncestorContext);
+	const inCanvasTransition = useContext(Internals.CanvasTransitionContext);
+	const canResize =
+		!inCanvasTransition &&
+		ancestorPaintState === null &&
+		environment.isClientSideRendering &&
+		objectFitProp !== 'none' &&
+		objectFitProp !== 'scale-down' &&
+		!onCanvasUpdated &&
+		!onVideoFrame &&
+		effects.length === 0;
+	const maxWidth = canResize
+		? (maxCanvasSinkFrameSize?.width ?? Infinity)
+		: Infinity;
+	const maxHeight = canResize
+		? (maxCanvasSinkFrameSize?.height ?? Infinity)
+		: Infinity;
 
 	const {delayRender, continueRender, cancelRender} = useDelayRender();
 
@@ -389,12 +411,36 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 								'displayHeight' in renderFrame
 									? renderFrame.displayHeight
 									: renderFrame.height;
-							context.canvas.width = width;
-							context.canvas.height = height;
-
-							context.canvas.style.aspectRatio = `${context.canvas.width} / ${context.canvas.height}`;
-
-							context.drawImage(renderFrame, 0, 0);
+							const limit = Math.min(1, maxWidth / width, maxHeight / height);
+							// Native capture fits a capped frame with a temporary canvas.
+							// Replacing an animated canvas loses its animation, including
+							// paused effects, and forces the whole scene into DOM capture.
+							const scale =
+								limit < 1 && context.canvas.getAnimations().length > 0
+									? 1
+									: limit;
+							context.canvas.width = Math.max(1, Math.round(width * scale));
+							context.canvas.height = Math.max(1, Math.round(height * scale));
+							context.canvas.style.aspectRatio = `${width} / ${height}`;
+							if (
+								context.canvas.width !== width ||
+								context.canvas.height !== height
+							) {
+								Internals.videoCanvasFrameSizes.set(context.canvas, {
+									width,
+									height,
+								});
+								context.drawImage(
+									renderFrame,
+									0,
+									0,
+									context.canvas.width,
+									context.canvas.height,
+								);
+							} else {
+								Internals.videoCanvasFrameSizes.delete(context.canvas);
+								context.drawImage(renderFrame, 0, 0);
+							}
 
 							if (effects.length > 0) {
 								const completed = await Internals.runEffectChain({
@@ -468,6 +514,8 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 		shouldUseAudio,
 		onVideoFrame,
 		onCanvasUpdated,
+		maxWidth,
+		maxHeight,
 		registerRenderAsset,
 		src,
 		unregisterRenderAsset,

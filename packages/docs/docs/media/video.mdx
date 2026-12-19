@@ -362,22 +362,27 @@ Sets the maximum size of frames output by [Mediabunny](/docs/mediabunny) in Stud
 
 For example, `{width: 960}` produces 960 × 540 frames from a 1920 × 1080 video. A 640 × 360 video stays at 640 × 360. Without this prop, Mediabunny outputs frames at the video's original size.
 
-The `<canvas>` keeps its original dimensions. By default, [`effects`](#effects) run at the preview frame resolution before Remotion scales the result to the canvas. [`onVideoFrame`](#onvideoframe) receives the frame output by Mediabunny.
+In previews, the `<canvas>` keeps its original dimensions. By default, [`effects`](#effects) run at the preview frame resolution before Remotion scales the result to the canvas. [`onVideoFrame`](#onvideoframe) receives the frame output by Mediabunny.
 
-Smaller frames use less memory when a large video is shown small. The video is still decoded at full size, and rendering is not affected.
+Smaller frames use less memory when a large video is shown small. The video is still decoded at full size.
+
+The same limit also caps the video canvas in client-side still and video renders. Pass dimensions in output pixels, accounting for cropping and zoom. Set an explicit CSS width and height so resizing the canvas does not affect layout. The cap is skipped for `objectFit="none"` and `objectFit="scale-down"` because those modes use intrinsic dimensions for layout. Videos inside an authored `<HtmlInCanvas>` or an active canvas-based transition keep their original resolution because these components capture their contents directly. The cap is also skipped when the video canvas has a running or paused animation so native capture can keep the original element. Effects, frame callbacks, motion blur and server renders also keep their original resolution.
+
+To keep a preview limit from affecting your export, pass `null` when [`useRemotionEnvironment().isRendering`](/docs/use-remotion-environment) is true.
 
 For example, use [`useCurrentScale()`](/docs/use-current-scale) to pick a size:
 
 ```tsx twoslash title="Smaller frames when the preview is zoomed out"
-import {useCurrentScale} from 'remotion';
+import {useCurrentScale, useRemotionEnvironment} from 'remotion';
 import {Video} from '@remotion/media';
 
 // ---cut---
 export const MyComposition = () => {
   const scale = useCurrentScale();
+  const {isRendering} = useRemotionEnvironment();
   const width = scale > 0.5 ? 1920 : scale > 0.25 ? 960 : 480;
 
-  return <Video src="https://remotion.media/video.mp4" maxCanvasSinkFrameSize={{width}} />;
+  return <Video src="https://remotion.media/video.mp4" maxCanvasSinkFrameSize={isRendering ? null : {width}} />;
 };
 ```
 

@@ -10,7 +10,7 @@ export const sceneAColor = (frame: number) => (frame * 37 + 17) % 255;
 export const sceneBColor = (frame: number) => (frame * 53 + 29) % 255;
 
 // During the transition, the halves show the two scenes side by side.
-const halves = makeHtmlInCanvasPresentation<Record<string, unknown>>(
+export const halves = makeHtmlInCanvasPresentation<Record<string, unknown>>(
 	(canvas) => {
 		const ctx = canvas.getContext('2d')!;
 		return {

@@ -1616,6 +1616,60 @@ test('leaves authored drawable canvases and their nested fitted children intact'
 	expect(root.lastChild).toBe(leaf);
 });
 
+for (const allowHtmlInCanvas of [false, true]) {
+	for (const objectFit of ['contain', 'none'] as const) {
+		test(`keeps uncapped video dimensions with object-fit: ${objectFit}, native=${allowHtmlInCanvas}`, async (t) => {
+			if (allowHtmlInCanvas && !supportsNativeHtmlInCanvas()) {
+				t.skip();
+				return;
+			}
+
+			const result = await renderStillOnWeb({
+				composition: {
+					id: 'capped-video-fit',
+					width: 1920,
+					height: 800,
+					durationInFrames: 1,
+					fps: 30,
+					component: () => (
+						<canvas
+							ref={(canvas) => {
+								if (!canvas) return;
+								Internals.videoCanvasFrameSizes.set(canvas, {
+									width: 1920,
+									height: 800,
+								});
+								const sourceContext = canvas.getContext('2d')!;
+								sourceContext.fillStyle = 'red';
+								sourceContext.fillRect(0, 0, 640, 267);
+							}}
+							width={640}
+							height={267}
+							className={Internals.OBJECTFIT_CONTAIN_CLASS_NAME}
+							style={{
+								position: 'absolute',
+								width: 1920,
+								height: 800,
+								objectFit,
+								aspectRatio: '1920 / 800',
+							}}
+						/>
+					),
+				},
+				licenseKey: 'free-license',
+				frame: 0,
+				inputProps: {},
+				allowHtmlInCanvas,
+			});
+			const ctx = (await result.canvas()).getContext('2d')!;
+			const {data} = ctx.getImageData(0, 0, 1920, 800);
+			expect(new Uint32Array(data.buffer).every((v) => v === 0xff0000ff)).toBe(
+				true,
+			);
+		});
+	}
+}
+
 test('only replaces an intrinsic crop during reduced video capture', (t) => {
 	const root = document.createElement('div');
 	root.style.cssText = 'position:fixed;inset:0';
@@ -2817,3 +2871,287 @@ test('keeps rectangular backdrop blur inside native overflow clips', (t) => {
 	stage.style.backgroundClip = 'content-box';
 	expect(getCapturePlan(root, 1)).toBeNull();
 });
+
+for (const allowHtmlInCanvas of [false, true]) {
+	test(`preserves half-pixel contain rounding for proportional caps, native=${allowHtmlInCanvas}`, async (t) => {
+		if (allowHtmlInCanvas && !supportsNativeHtmlInCanvas()) {
+			t.skip();
+			return;
+		}
+
+		const render = async (width: number) =>
+			(
+				await renderStillOnWeb({
+					composition: {
+						width: 432,
+						height: 300,
+						durationInFrames: 1,
+						fps: 30,
+						id: 'proportional-cap',
+						component: () => (
+							<canvas
+								ref={(canvas) => {
+									if (!canvas) return;
+									if (width !== 1920)
+										Internals.videoCanvasFrameSizes.set(canvas, {
+											width: 1920,
+											height: 1080,
+										});
+									const ctx = canvas.getContext('2d')!;
+									ctx.fillStyle = 'red';
+									ctx.fillRect(0, 0, canvas.width, canvas.height);
+								}}
+								width={width}
+								height={(width * 9) / 16}
+								className={Internals.OBJECTFIT_CONTAIN_CLASS_NAME}
+								style={{
+									position: 'absolute',
+									width: 432,
+									height: 300,
+									objectFit: 'contain',
+									aspectRatio: '1920 / 1080',
+								}}
+							/>
+						),
+					},
+					frame: 0,
+					inputProps: {},
+					licenseKey: 'free-license',
+					allowHtmlInCanvas,
+				})
+			).blob({format: 'png'});
+		const reference = await render(1920);
+		for (const width of [640, 960])
+			expect(
+				(await compareNativePixels(reference, await render(width)))
+					.mismatchedPixels,
+			).toBe(0);
+	});
+}
+
+test.for(
+	[1, 2].flatMap((density) =>
+		[1.5, 0.75, 0.375].flatMap((scale) =>
+			['portrait', 'landscape'].map((orientation) => ({
+				density,
+				scale,
+				orientation,
+			})),
+		),
+	),
+)(
+	'keeps the letterbox edges of a capped $orientation $density× source at $scale× export scale',
+	async ({density, scale, orientation}, t) => {
+		const portrait = orientation === 'portrait';
+		const width = (portrait ? 165 : 288) / scale;
+		const height = (portrait ? 288 : 165) / scale;
+		if (!supportsNativeHtmlInCanvas()) {
+			t.skip();
+			return;
+		}
+
+		const frameSize = {
+			width: (portrait ? 80 : 192) * density,
+			height: (portrait ? 192 : 80) * density,
+		};
+		const render = async (capped: boolean) => {
+			const result = await renderStillOnWeb({
+				composition: {
+					width,
+					height,
+					id: 'cap-edge',
+					fps: 30,
+					durationInFrames: 1,
+					component: () => (
+						<div style={{backgroundColor: 'white', height}}>
+							<canvas
+								ref={(canvas) => {
+									if (!canvas) return;
+									if (capped)
+										Internals.videoCanvasFrameSizes.set(canvas, frameSize);
+									const ctx = canvas.getContext('2d')!;
+									ctx.fillStyle = 'red';
+									ctx.fillRect(0, 0, canvas.width, canvas.height);
+								}}
+								width={capped ? (portrait ? 27 : 64) : frameSize.width}
+								height={capped ? (portrait ? 64 : 27) : frameSize.height}
+								className={Internals.OBJECTFIT_CONTAIN_CLASS_NAME}
+								style={{
+									position: 'absolute',
+									left: 0,
+									top: 0,
+									width,
+									height,
+									objectFit: 'contain',
+									objectPosition: portrait
+										? '90% 85%'
+										: scale === 1.5
+											? 'right 15% bottom 10%'
+											: '85% 90%',
+									aspectRatio: portrait ? '80 / 192' : '192 / 80',
+								}}
+							/>
+						</div>
+					),
+				},
+				allowHtmlInCanvas: true,
+				scale,
+				frame: 0,
+				licenseKey: 'free-license',
+				inputProps: {},
+			});
+			return result.blob({format: 'png'});
+		};
+
+		// Solid pixels isolate coverage at the two half-pixel edges from video resampling.
+		const reference = await render(false);
+		const actual = await render(true);
+		expect(
+			(await compareNativePixels(reference, actual)).mismatchedPixels,
+		).toBe(0);
+	},
+);
+
+test.for([64, 65])(
+	'keeps a capped %ipx in-flow video with siblings in native paint order',
+	(width, t) => {
+		const root = document.createElement('div');
+		root.style.cssText = 'position:fixed;inset:0;padding-top:10px';
+		const video = document.createElement('canvas');
+		video.width = width;
+		video.height = Math.round((width * 72) / 128);
+		video.className = Internals.OBJECTFIT_CONTAIN_CLASS_NAME;
+		video.style.cssText =
+			'display:block;width:128px;height:72px;object-fit:contain';
+		Internals.videoCanvasFrameSizes.set(video, {width: 128, height: 72});
+		root.append(video, document.createElement('div'));
+		document.body.append(root);
+		t.onTestFinished(() => root.remove());
+		{
+			using _capture = prepareFittedCanvases(root, 1, 'video');
+			const fitted = root.querySelector('canvas')!;
+			expect(fitted.getBoundingClientRect().top).toBe(10);
+			expect(getComputedStyle(fitted).translate).toBe('none');
+			if (width === 64) expect(fitted).toBe(video);
+		}
+
+		expect(root.firstChild).toBe(video);
+	},
+);
+
+const oversizedFits = (['contain', 'cover'] as const).flatMap((objectFit) =>
+	[1, 1.5, 2].map((scale) => ({objectFit, scale})),
+);
+test.for(oversizedFits)(
+	'checks the selected proxy size for an oversized $objectFit box at $scale×',
+	({objectFit, scale}, t) => {
+		const root = document.createElement('div');
+		root.style.cssText =
+			'position:relative;overflow:hidden;width:1920px;height:1080px';
+		const video = document.createElement('canvas');
+		video.className = Internals.OBJECTFIT_CONTAIN_CLASS_NAME;
+		video.width = 640;
+		video.height = 267;
+		video.style.cssText = 'position:absolute;width:4800px;height:4000px';
+		video.style.objectFit = objectFit;
+		video.style.objectPosition = '75% 50%';
+		Internals.videoCanvasFrameSizes.set(video, {width: 1920, height: 800});
+		root.append(video);
+		document.body.append(root);
+		t.onTestFinished(() => root.remove());
+		{
+			using _capture = prepareFittedCanvases(root, scale, 'video');
+			const fitted = root.querySelector('canvas')!;
+			expect([fitted.width, fitted.height]).toEqual([1920, 800]);
+			expect(getComputedStyle(fitted).objectFit).toBe(objectFit);
+			expect(getComputedStyle(fitted).objectPosition).toBe('75% 50%');
+		}
+
+		expect(root.firstChild).toBe(video);
+	},
+);
+
+test.for(oversizedFits.filter(({scale}) => scale !== 2))(
+	'retains native overlays on a cropped capped $objectFit video at $scale×',
+	async ({objectFit, scale}, t) => {
+		if (!supportsNativeHtmlInCanvas()) {
+			t.skip();
+			return;
+		}
+
+		const result = await renderStillOnWeb({
+			composition: {
+				width: 1920,
+				height: 1080,
+				id: 'cropped-cap',
+				fps: 30,
+				durationInFrames: 1,
+				component: () => (
+					<div style={{background: 'white', height: 1080, overflow: 'hidden'}}>
+						<canvas
+							ref={(canvas) => {
+								if (!canvas) return;
+								Internals.videoCanvasFrameSizes.set(canvas, {
+									width: 1920,
+									height: 800,
+								});
+								const ctx = canvas.getContext('2d')!;
+								ctx.fillStyle = 'red';
+								ctx.fillRect(0, 0, 640, 267);
+								if (objectFit === 'cover') {
+									// Centered cover crops the outer quarters of this wide video.
+									ctx.fillStyle = 'green';
+									ctx.fillRect(0, 0, 128, 267);
+								}
+							}}
+							className={Internals.OBJECTFIT_CONTAIN_CLASS_NAME}
+							width={640}
+							height={267}
+							style={{
+								position: 'absolute',
+								top: 0,
+								left: 0,
+								width: 4800,
+								height: 4000,
+								objectFit,
+							}}
+						/>
+						<style>
+							{
+								'.cap-overlay::before{content:"";display:block;width:80px;height:40px;background:blue}'
+							}
+						</style>
+						<div
+							className="cap-overlay"
+							style={{position: 'absolute', left: 20, top: 20}}
+						/>
+					</div>
+				),
+			},
+			allowHtmlInCanvas: true,
+			scale,
+			frame: 0,
+			licenseKey: 'free-license',
+			inputProps: {},
+		});
+		const reference = document.createElement('canvas');
+		reference.width = 1920 * scale;
+		reference.height = 1080 * scale;
+		const referenceContext = reference.getContext('2d')!;
+		referenceContext.scale(scale, scale);
+		referenceContext.fillStyle = 'white';
+		referenceContext.fillRect(0, 0, 1920, 1080);
+		referenceContext.fillStyle = 'red';
+		if (objectFit === 'contain') referenceContext.fillRect(0, 1000, 1920, 80);
+		else referenceContext.fillRect(0, 0, 1920, 1080);
+		referenceContext.fillStyle = 'blue';
+		referenceContext.fillRect(20, 20, 80, 40);
+		const expected = await new Promise<Blob>((resolve) =>
+			reference.toBlob((blob) => resolve(blob!)),
+		);
+		expect(
+			(await compareNativePixels(expected, await result.blob({format: 'png'})))
+				.mismatchedPixels,
+		).toBe(0);
+	},
+);
