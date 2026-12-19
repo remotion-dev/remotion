@@ -1113,18 +1113,30 @@ export const calculateTransforms = ({
 					filterForPrecompositing.includes('url('))
 			)
 				overrides.push(['filter', 'opacity(1)']);
-			// Only the direct children inherit from this root. Keep their resolved
-			// shape through serialization, including inheritance via stylesheet rules.
-			const childClips =
-				filterForPrecompositing &&
-				typeof svgClip === 'string' &&
-				element instanceof SVGSVGElement
-					? Array.from(element.children).filter(
-							(child): child is SVGElement =>
-								child instanceof SVGElement &&
-								getComputedStyle(child).clipPath === svgClip,
-						)
-					: [];
+			// The standalone SVG loses the root effects during capture. Only direct
+			// children can inherit them from the root, including via stylesheet rules.
+			const childEffects: {
+				child: SVGElement;
+				property: string;
+				value: string;
+			}[] = [];
+			if (filterForPrecompositing && element instanceof SVGSVGElement) {
+				const effects = overrides
+					.filter(([name]) => name === 'clip-path' || name === 'filter')
+					.map(([property]) => ({
+						property,
+						value: computedStyle.getPropertyValue(property),
+					}));
+				for (const child of Array.from(element.children)) {
+					if (!(child instanceof SVGElement)) continue;
+					const childStyle = getComputedStyle(child);
+					for (const effect of effects) {
+						if (childStyle.getPropertyValue(effect.property) === effect.value)
+							childEffects.push({child, ...effect});
+					}
+				}
+			}
+
 			const {style} = parent;
 			// A zero duration or negative delay prevents new transitions, but
 			// doesn't displace a running transition with the same destination.
@@ -1171,23 +1183,25 @@ export const calculateTransforms = ({
 				style.setProperty(property, value, 'important');
 			}
 
-			if (typeof svgClip === 'string' && childClips.length) {
-				// Read the changed styles together before applying any child overrides.
-				const inherited = childClips.filter(
-					(child) => getComputedStyle(child).clipPath !== svgClip,
+			if (childEffects.length) {
+				// Batch style reads before applying any child overrides.
+				const inherited = childEffects.filter(
+					({child, property, value}) =>
+						getComputedStyle(child).getPropertyValue(property) !== value,
 				);
-				for (const child of inherited) {
+				for (const {child, property, value} of inherited) {
 					const hadStyle = child.hasAttribute('style');
-					const value = child.style.clipPath;
-					const priority = child.style.getPropertyPriority('clip-path');
-					child.style.setProperty('clip-path', svgClip, 'important');
+					const previous = child.style.getPropertyValue(property);
+					const priority = child.style.getPropertyPriority(property);
+					child.style.setProperty(property, value, 'important');
 					toReset.push(() => {
-						child.style.setProperty('clip-path', value, priority);
+						child.style.setProperty(property, previous, priority);
 						if (!hadStyle && child.style.length === 0)
 							child.removeAttribute('style');
 					});
 				}
 			}
+
 			cancelTransitions?.();
 
 			toReset.push(() => {

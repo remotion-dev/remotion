@@ -649,3 +649,61 @@ test('bounds the source raster for an almost flat skewed filter group', async (t
 		).mismatchedPixels,
 	).toBe(0);
 });
+
+test('preserves inherited filters in a zoomed SVG', async () => {
+	const render = async (filter: string) =>
+		(
+			await renderStillOnWeb({
+				composition: {
+					id: 'svg-filter-inherit',
+					width: 100,
+					height: 100,
+					fps: 30,
+					durationInFrames: 1,
+					component: () => (
+						<svg width={50} height={50} style={{zoom: 2, filter: 'blur(2px)'}}>
+							<rect
+								x={15}
+								y={15}
+								width={20}
+								height={20}
+								fill="red"
+								style={{filter}}
+							/>
+						</svg>
+					),
+				},
+				licenseKey: 'free-license',
+				frame: 0,
+				inputProps: {},
+				allowHtmlInCanvas: false,
+			})
+		).blob({format: 'png'});
+	const explicit = await render('blur(2px)');
+	// WebKit currently ignores even explicit CSS filters on SVG image children.
+	// Verify the serialized input independently of the browser's rasterizer.
+	if ('filter' in OffscreenCanvasRenderingContext2D.prototype) {
+		expect(
+			(await compareNativePixels(explicit, await render('none')))
+				.mismatchedPixels,
+		).toBeGreaterThan(0);
+	}
+
+	const serializer = vi.spyOn(XMLSerializer.prototype, 'serializeToString');
+	try {
+		const inherited = await render('inherit');
+		expect(
+			(await compareNativePixels(explicit, inherited)).mismatchedPixels,
+		).toBe(0);
+		expect(
+			serializer.mock.results.some(({value}) => {
+				const rect = new DOMParser()
+					.parseFromString(String(value), 'image/svg+xml')
+					.querySelector('rect');
+				return rect?.style.filter === 'blur(2px)';
+			}),
+		).toBe(true);
+	} finally {
+		serializer.mockRestore();
+	}
+});
