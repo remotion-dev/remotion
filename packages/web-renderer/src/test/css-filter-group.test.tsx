@@ -498,3 +498,61 @@ test('keeps the shadow cast across a compressed filter strip boundary', async ()
 		expected.getImageData(0, 0, 2160, 8).data,
 	);
 });
+
+test.for(['self', 'ancestor'])(
+	'includes motion-path rotation on the filter %s when sizing child ink',
+	async (mode) => {
+		const render = async (motion: boolean) =>
+			(
+				await renderStillOnWeb({
+					composition: {
+						id: 'motion-child-shadow',
+						width: 120,
+						height: 120,
+						durationInFrames: 1,
+						fps: 30,
+						component: () => {
+							const path = motion
+								? {
+										offsetPath: 'path("M10 10 V110")',
+										transform: 'rotate(-90deg)',
+									}
+								: {};
+							return (
+								<div style={{width: 40, height: 120, filter: 'invert(1)'}}>
+									<div
+										style={{
+											width: 20,
+											height: 20,
+											...(mode === 'ancestor' ? path : {}),
+										}}
+									>
+										<div
+											style={{
+												width: 20,
+												height: 20,
+												backgroundColor: 'red',
+												filter: 'drop-shadow(80px 0 0 blue)',
+												...(mode === 'self' ? path : {}),
+											}}
+										/>
+									</div>
+								</div>
+							);
+						},
+					},
+					frame: 0,
+					inputProps: {},
+					licenseKey: 'free-license',
+					allowHtmlInCanvas: false,
+				})
+			).canvas();
+		const expected = (await render(false)).getContext('2d')!;
+		const actual = (await render(true)).getContext('2d')!;
+		expect(expected.getImageData(90, 10, 1, 1).data[3]).toBe(255);
+		const pixels = expected.getImageData(0, 0, 120, 120).data;
+		expect(
+			actual.getImageData(0, 0, 120, 120).data.every((v, i) => v === pixels[i]),
+		).toBe(true);
+	},
+);
