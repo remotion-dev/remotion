@@ -368,6 +368,10 @@ export const getBiggestBoundingClientRect = (
 						...textShadows,
 					]
 				: [];
+		// Apply the same zoom policy to descendant filters and their box shadows.
+		const includeFilterInk =
+			includeDescendantFilters ||
+			(filterMode === 'zoomed' && (currentElement.currentCSSZoom ?? 1) !== 1);
 		let shadowLeft = 0;
 		let shadowRight = 0;
 		let shadowTop = 0;
@@ -378,7 +382,7 @@ export const getBiggestBoundingClientRect = (
 				// Group opacity can expose faint pixels beyond one blur radius,
 				// regardless of whether the subtree contains CJK text.
 				const blur =
-					includeDescendantFilters && 'inset' in shadow
+					includeFilterInk && 'inset' in shadow
 						? getBoxShadowBlurMargin(shadow.blurRadius)
 						: shadow.blurRadius;
 				shadowLeft = Math.max(
@@ -407,7 +411,7 @@ export const getBiggestBoundingClientRect = (
 		// Opacity groups need the transformed box shadow even when text
 		// overhang is disabled. Keep the text-only padding independent.
 		const transformedBoxShadow =
-			includeDescendantFilters &&
+			includeFilterInk &&
 			shadows.some((shadow) => 'inset' in shadow && !shadow.inset);
 		const shadowMatrix =
 			(allowOverhang || transformedBoxShadow) && shadows.length
@@ -462,10 +466,7 @@ export const getBiggestBoundingClientRect = (
 		if (
 			filteredSubtrees &&
 			currentElement !== element &&
-			((!boxless &&
-				computedStyle.filter !== 'none' &&
-				(includeDescendantFilters ||
-					(currentElement.currentCSSZoom ?? 1) !== 1)) ||
+			((!boxless && computedStyle.filter !== 'none' && includeFilterInk) ||
 				(currentElement.parentElement &&
 					filteredSubtrees.has(currentElement.parentElement)))
 		) {
