@@ -1655,6 +1655,45 @@ test.for([
 	},
 );
 
+test('alternates cropped textures and solid panels in one export', async (t) => {
+	if (
+		t.task.file.projectName !== 'chromium' ||
+		!(await navigator.gpu?.requestAdapter())
+	)
+		return t.skip();
+	const controller = new AbortController();
+	using renderer = makeProjectedFill(controller.signal);
+	const target = new OffscreenCanvas(12, 4).getContext('2d')!;
+	const source = new OffscreenCanvas(6, 6).getContext('2d')!;
+	const panel = (x: number) => ({
+		dimensions: new DOMRect(0, 0, 4, 4),
+		matrix: new DOMMatrix().translate(x, 0),
+		opacity: 1,
+		sampleThinStrip: false,
+	});
+	const texture = {canvas: source.canvas, x: 1, y: 1};
+	source.fillStyle = 'red';
+	source.fillRect(1, 1, 4, 4);
+	expect(await renderer.draw(target, [{...panel(0), texture}])).toBe(true);
+	expect(
+		await renderer.draw(target, [{...panel(4), color: 'rgb(0, 255, 0)'}]),
+	).toBe(true);
+	source.fillStyle = 'blue';
+	source.fillRect(1, 1, 4, 4);
+	expect(await renderer.draw(target, [{...panel(8), texture}])).toBe(true);
+	controller.abort();
+	expect(await renderer.draw(target, [{...panel(0), texture}])).toBe(false);
+	const expected = new OffscreenCanvas(12, 4).getContext('2d')!;
+	for (const [i, color] of ['red', 'lime', 'blue'].entries()) {
+		expected.fillStyle = color;
+		expected.fillRect(i * 4, 0, 4, 4);
+	}
+
+	expect(target.getImageData(0, 0, 12, 4).data).toEqual(
+		expected.getImageData(0, 0, 12, 4).data,
+	);
+});
+
 test('leaves textured panels for the existing projection path without a WebGPU adapter', async (t) => {
 	if (!navigator.gpu) return t.skip();
 	const adapter = vi
