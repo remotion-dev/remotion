@@ -912,6 +912,18 @@ export const calculateTransforms = ({
 					filterForPrecompositing.includes('url('))
 			)
 				overrides.push(['filter', 'opacity(1)']);
+			// Only the direct children inherit from this root. Keep their resolved
+			// shape through serialization, including inheritance via stylesheet rules.
+			const childClips =
+				filterForPrecompositing &&
+				typeof svgClip === 'string' &&
+				element instanceof SVGSVGElement
+					? Array.from(element.children).filter(
+							(child): child is SVGElement =>
+								child instanceof SVGElement &&
+								getComputedStyle(child).clipPath === svgClip,
+						)
+					: [];
 			const {style} = parent;
 			const originals = overrides.map(([property]) => ({
 				property,
@@ -920,6 +932,24 @@ export const calculateTransforms = ({
 			}));
 			for (const [property, value] of overrides) {
 				style.setProperty(property, value, 'important');
+			}
+
+			if (typeof svgClip === 'string' && childClips.length) {
+				// Read the changed styles together before applying any child overrides.
+				const inherited = childClips.filter(
+					(child) => getComputedStyle(child).clipPath !== svgClip,
+				);
+				for (const child of inherited) {
+					const hadStyle = child.hasAttribute('style');
+					const value = child.style.clipPath;
+					const priority = child.style.getPropertyPriority('clip-path');
+					child.style.setProperty('clip-path', svgClip, 'important');
+					toReset.push(() => {
+						child.style.setProperty('clip-path', value, priority);
+						if (!hadStyle && child.style.length === 0)
+							child.removeAttribute('style');
+					});
+				}
 			}
 
 			toReset.push(() => {

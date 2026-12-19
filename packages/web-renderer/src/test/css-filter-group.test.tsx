@@ -326,54 +326,87 @@ test('keeps outer float exclusions when a filter creates a layer', async (t) => 
 			.mismatchedPixels,
 	).toBe(0);
 });
-test('clips inherited shapes at the child size inside a filtered layer', async (t) => {
-	if (!('filter' in OffscreenCanvasRenderingContext2D.prototype))
-		return t.skip();
-	const render = async (clipPath: string) => {
-		const result = await renderStillOnWeb({
-			composition: {
-				id: 'filtered-clip-inheritance',
-				width: 100,
-				height: 100,
-				fps: 30,
-				durationInFrames: 1,
-				component: () => (
-					<div
-						style={{
-							width: 100,
-							height: 100,
-							filter: 'blur(0px)',
-							clipPath: 'circle(50%)',
-							display: 'grid',
-							placeItems: 'center',
-						}}
-					>
-						<div
-							style={{width: 40, height: 40, backgroundColor: 'red', clipPath}}
-						/>
-					</div>
-				),
-			},
-			licenseKey: 'free-license',
-			frame: 0,
-			inputProps: {},
-			allowHtmlInCanvas: false,
-		});
-		const ctx = (await result.canvas()).getContext('2d')!;
-		expect(ctx.getImageData(50, 50, 1, 1).data[3]).toBe(255);
-		expect(ctx.getImageData(31, 31, 1, 1).data[3]).toBe(0);
-		return result.blob({format: 'png'});
-	};
+test.for(['html', 'svg'])(
+	'clips inherited shapes at the child size inside a filtered %s layer',
+	async (kind, t) => {
+		if (!('filter' in OffscreenCanvasRenderingContext2D.prototype))
+			return t.skip();
+		const render = async (clipPath: string) => {
+			const result = await renderStillOnWeb({
+				composition: {
+					id: 'filtered-clip-inheritance',
+					width: 100,
+					height: 100,
+					fps: 30,
+					durationInFrames: 1,
+					component: () =>
+						kind === 'svg' ? (
+							<svg
+								width={50}
+								height={50}
+								style={{
+									zoom: 2,
+									filter: 'blur(0px)',
+									clipPath: 'circle(50%) fill-box',
+								}}
+							>
+								<rect
+									x={15}
+									y={15}
+									width={20}
+									height={20}
+									fill="red"
+									style={{
+										clipPath:
+											clipPath === 'inherit'
+												? 'inherit'
+												: 'circle(50%) fill-box',
+									}}
+								/>
+							</svg>
+						) : (
+							<div
+								style={{
+									width: 100,
+									height: 100,
+									filter: 'blur(0px)',
+									clipPath: 'circle(50%)',
+									display: 'grid',
+									placeItems: 'center',
+								}}
+							>
+								<div
+									style={{
+										width: 40,
+										height: 40,
+										backgroundColor: 'red',
+										clipPath,
+									}}
+								/>
+							</div>
+						),
+				},
+				licenseKey: 'free-license',
+				frame: 0,
+				inputProps: {},
+				allowHtmlInCanvas: false,
+			});
+			const ctx = (await result.canvas()).getContext('2d')!;
+			expect(ctx.getImageData(50, 50, 1, 1).data[3]).toBe(255);
+			expect(ctx.getImageData(31, 31, 1, 1).data[3]).toBe(0);
+			return result.blob({format: 'png'});
+		};
 
-	expect(
-		(
-			await compareNativePixels(
-				await render('circle(50%)'),
-				await render('inherit'),
-			)
-		).mismatchedPixels,
-	).toBe(0);
-});
+		expect(
+			(
+				await compareNativePixels(
+					await render('circle(50%)'),
+					await render('inherit'),
+				)
+			).mismatchedPixels,
+		).toBe(0);
+	},
+);
 
 test.for(['horizontal', 'vertical'])(
 	'keeps both rows of a compressed %s filter strip opaque',
