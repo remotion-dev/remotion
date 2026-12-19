@@ -556,6 +556,12 @@ const readViewportGeometry = (
 	const viewportUnit = /[0-9.](?:s|l|d)?v(?:w|h|min|max|i|b)\b/i;
 
 	const geometry = [
+		// HTML inside foreignObject inherits these lengths from its own
+		// subtree, outside the SVG text snapshot.
+		'font-size',
+		'line-height',
+		'letter-spacing',
+		'word-spacing',
 		'width',
 		'height',
 		'x',

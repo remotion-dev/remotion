@@ -1632,6 +1632,8 @@ test.for([
 	'outline without blend',
 	'html-inline',
 	'html-sheet',
+	'html-font',
+	'html-font-rule',
 ] as const)(
 	'preserves SVG geometry when grouping gradient paint (%s)',
 	async (mode) => {
@@ -1671,17 +1673,35 @@ test.for([
 						>
 							{mode.startsWith('html-') ? (
 								<foreignObject width={100} height={80}>
+									{mode === 'html-font-rule' ? (
+										<style>{'.viewport-html {font-size:' + length + '}'}</style>
+									) : null}
 									{mode === 'html-sheet' ? (
 										<style>{'.viewport-html {width:' + length + '}'}</style>
 									) : null}
 									<div
 										className="viewport-html"
 										style={{
+											fontSize: mode === 'html-font' ? length : undefined,
 											width: mode === 'html-inline' ? length : undefined,
 											height: 40,
 											backgroundColor: 'lime',
 										}}
-									/>
+									>
+										{mode.startsWith('html-font') ? (
+											<span
+												style={{
+													display: 'block',
+													marginLeft: 42,
+													width: '1em',
+													height: '0.5em',
+													background: 'blue',
+												}}
+											>
+												A
+											</span>
+										) : null}
+									</div>
 								</foreignObject>
 							) : null}
 							{mode === 'rule' ? (
