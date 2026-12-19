@@ -17,11 +17,11 @@ import {needsCjkFilterGroup} from './text/cjk';
  * Expands the element's bounding rect (including all children) to accommodate drop-shadow spread.
  */
 export const getPrecomposeRectForFilter = ({
-	filterRoot,
+	filterRoot = null,
 	element,
 	filter,
 }: {
-	filterRoot: Element | null;
+	filterRoot?: Element | null;
 	element: HTMLElement | SVGElement;
 	filter: string;
 }): DOMRect => {

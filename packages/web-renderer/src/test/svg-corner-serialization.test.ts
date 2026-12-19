@@ -1,6 +1,7 @@
 import {expect, test} from 'vitest';
-import '../symbol-dispose';
 import {turnSvgIntoDrawable} from '../drawing/turn-svg-into-drawable';
+import '../symbol-dispose';
+import {makeInternalState} from '../internal-state';
 
 test('repairing a corner shorthand keeps the original SVG style selector active', async () => {
 	const host = document.createElement('div');
@@ -57,11 +58,8 @@ test('keeps SVG corners after probing an important instance input', async (t) =>
 			],
 		);
 	const before = state();
-	const visibility = Object.assign(new WeakMap<Element, string>(), {
-		backgrounds: new WeakMap<Element, string>(),
-		visibleInstances: null,
-		useVariables: new WeakMap<Element, Map<string, string>>(),
-	});
+	using stateForRender = makeInternalState();
+	const {visibility} = stateForRender;
 	visibility.useVariables.set(use, new Map([['--show', 'visible']]));
 	for (const node of [svg, ...svg.querySelectorAll('*')])
 		visibility.set(node, getComputedStyle(node).visibility);
