@@ -61,7 +61,11 @@ export const preserveSvgAttributeSelectors = ({
 		return;
 	// A synthetic viewport must not count as an authored SVG ancestor.
 	const wrapped = authoredGeometry !== null;
-	const hasViewport = wrapped && Boolean(svg.closest('foreignObject'));
+	const viewport = wrapped ? svg.closest('foreignObject') : null;
+	// Chromium matches lowercase selectors in HTML but the serialized image
+	// uses XML matching. Only normalize the name when the host matches it.
+	const lowercaseMatches = viewport?.matches('foreignobject');
+	const hasViewport = Boolean(viewport);
 	const viewportSelector = hasViewport ? ':root > foreignObject' : null;
 	const scopeExclusion = viewportSelector
 		? ':root, ' + viewportSelector
@@ -238,10 +242,15 @@ export const preserveSvgAttributeSelectors = ({
 						// declarations and descendant combinators intact.
 						if (root) return ':root:not(*)';
 						if (prefix === undefined) return match;
-						if (selectorType !== 'svg')
-							return viewportSelector
-								? prefix + 'foreignObject:where(:not(' + viewportSelector + '))'
+						if (selectorType !== 'svg') {
+							const matchedType = lowercaseMatches
+								? prefix + 'foreignObject'
 								: match;
+							return viewportSelector
+								? matchedType + ':where(:not(' + viewportSelector + '))'
+								: match;
+						}
+
 						return match + ':where(:not(:root))';
 					},
 				);

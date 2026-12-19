@@ -1787,7 +1787,9 @@ test('keeps inherited text alignment inside a blended foreignObject', async () =
 					height={60}
 					style={{background: 'linear-gradient(white,white)'}}
 				>
-					<style>{':root {text-align:center}'}</style>
+					<style>
+						{':root {text-align:center} foreignobject {display:none}'}
+					</style>
 					<foreignObject
 						width={120}
 						height={60}
