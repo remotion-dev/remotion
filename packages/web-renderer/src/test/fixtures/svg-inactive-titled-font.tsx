@@ -28,9 +28,13 @@ const roboto = new URL(
 	import.meta.url,
 ).href;
 let unicodeReady: Promise<unknown> | null = null;
-let largeReady: Promise<unknown> | null = null;
+const sharedLargeFont: {family: string; ready: Promise<void> | null} = {
+	family: 'Large titled font',
+	ready: null,
+};
 export const svgInactiveTitleReady = (
 	mode: (typeof svgInactiveTitleModes)[number],
+	largeFont: typeof sharedLargeFont,
 ) => {
 	if (mode === 'unicode') {
 		unicodeReady ??= loadFont({
@@ -42,14 +46,14 @@ export const svgInactiveTitleReady = (
 	}
 
 	if (mode === 'large') {
-		largeReady ??= (async () => {
+		largeFont.ready ??= (async () => {
 			const original = await (await fetch(roboto)).arrayBuffer();
 			const padded = new Uint8Array(original.byteLength + 3 * 1024 * 1024);
 			padded.set(new Uint8Array(original));
 			const url = URL.createObjectURL(new Blob([padded], {type: 'font/ttf'}));
 			try {
 				return await loadFont({
-					family: 'Large titled font',
+					family: largeFont.family,
 					url,
 					format: 'truetype',
 				});
@@ -57,7 +61,7 @@ export const svgInactiveTitleReady = (
 				URL.revokeObjectURL(url);
 			}
 		})();
-		return largeReady;
+		return largeFont.ready;
 	}
 
 	return svgExternalFontReady;
@@ -74,15 +78,18 @@ const localData = fetch(roboto)
 				reader.readAsDataURL(blob);
 			}),
 	);
-export const svgInactiveTitledFont = ({
-	mode,
-	literal,
-	fallback,
-}: {
-	mode: (typeof svgInactiveTitleModes)[number];
-	literal: boolean;
-	fallback: boolean;
-}) => {
+export const svgInactiveTitledFont = (
+	{
+		mode,
+		literal,
+		fallback,
+	}: {
+		mode: (typeof svgInactiveTitleModes)[number];
+		literal: boolean;
+		fallback: boolean;
+	},
+	largeFont = sharedLargeFont,
+) => {
 	const Fixture = () => {
 		const frame = useCurrentFrame();
 		const first = useRef<HTMLStyleElement>(null);
@@ -95,11 +102,11 @@ export const svgInactiveTitledFont = ({
 			mode === 'unicode'
 				? 'Titled 字体 🙂'
 				: mode === 'large'
-					? 'Large titled font'
+					? largeFont.family
 					: 'External SVG, class font';
 		useEffect(() => {
 			let active = true;
-			Promise.all([svgInactiveTitleReady(mode), localData])
+			Promise.all([svgInactiveTitleReady(mode, largeFont), localData])
 				.then(([, font]) => {
 					if (active) {
 						setData(font);

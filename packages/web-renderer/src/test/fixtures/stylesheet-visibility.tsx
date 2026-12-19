@@ -749,7 +749,7 @@ export const visibilityCascade = {
 					'@namespace s url(http://www.w3.org/2000/svg); .cascade-root {visibility:hidden} .inherit-icon {visibility:inherit} s|rect.show-icon {visibility:visible} .external-use {--state:visible} .variable-icon {visibility:var(--state,hidden)} .reset-visibility {visibility:hidden} #fixed-visibility {visibility:hidden !important} .cascade-root defs {--state:hidden}'
 				}
 			</style>
-			<style title="Primary">{'.named-icon {fill:green}'}</style>
+			<style title="a">{'.named-icon {fill:green}'}</style>
 			<style title="Alternate">
 				{'.named-icon {visibility:hidden !important}'}
 			</style>
@@ -947,7 +947,7 @@ export const visibilityDependencies = {
 				}
 			</style>
 			<svg width={96} height={96}>
-				<style title="Primary">
+				<style title="a">
 					{'.carried-icon {visibility:var(--show,hidden)}'}
 				</style>
 				<defs>
