@@ -2,7 +2,7 @@ import {test, expect, vi} from 'vitest';
 import {renderStillOnWeb} from '../render-still-on-web';
 import {expectNativePixels} from './expect-native-pixels';
 import '../symbol-dispose';
-import {compareNativePixels} from './native-reference';
+import {countNativePixels, compareNativePixels} from './native-reference';
 
 test.for(['opacity(0.5)', 'opacity(0.4) invert(1)', 'blur(4px)'])(
 	'applies %s once to overlapping siblings',
@@ -753,6 +753,58 @@ test('preserves SVG root style selectors when capturing a filter group', async (
 
 	expect(
 		(await compareNativePixels(await render(true), await render(false)))
+			.mismatchedPixels,
+	).toBe(0);
+});
+
+test('keeps a gradient stroke selected by the filtered SVG root', async () => {
+	const render = async (mode: 'selector' | 'explicit' | 'empty') =>
+		(
+			await renderStillOnWeb({
+				composition: {
+					id: 'stroke-selector',
+					width: 160,
+					height: 120,
+					fps: 30,
+					durationInFrames: 1,
+					component: () => (
+						<svg width={80} height={60}>
+							<style>
+								{'svg {zoom:2;filter:blur(1px)}' +
+									(mode === 'selector'
+										? 'svg:not([style]) ellipse {stroke:url(#arc)}'
+										: '')}
+							</style>
+							<defs>
+								<linearGradient id="arc">
+									<stop offset="0" stopColor="red" />
+									<stop offset="1" stopColor="blue" />
+								</linearGradient>
+							</defs>
+							<ellipse
+								cx={40}
+								cy={30}
+								rx={30}
+								ry={20}
+								strokeWidth={6}
+								fill="none"
+								stroke={mode === 'explicit' ? 'url(#arc)' : 'none'}
+							/>
+						</svg>
+					),
+				},
+				frame: 0,
+				licenseKey: 'free-license',
+				allowHtmlInCanvas: false,
+				inputProps: {},
+			})
+		).blob({format: 'png'});
+	const expected = await render('explicit');
+	expect(
+		(await countNativePixels(expected, await render('empty'))).mismatchedPixels,
+	).toBeGreaterThan(0);
+	expect(
+		(await compareNativePixels(expected, await render('selector')))
 			.mismatchedPixels,
 	).toBe(0);
 });
