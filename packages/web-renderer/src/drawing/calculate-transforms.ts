@@ -297,12 +297,12 @@ const getInternalTransformOrigin = (transform: Transform) => {
 	const centerX = transform.boundingClientRect!.width / 2;
 	const centerY = transform.boundingClientRect!.height / 2;
 
-	const origin = parseTransformOrigin(transform.transformOrigin) ?? {
-		x: centerX,
-		y: centerY,
-	};
-
-	return origin;
+	const origin = parseTransformOrigin(transform.transformOrigin);
+	if (!origin) return {x: centerX, y: centerY};
+	// The box is measured in zoomed layout pixels, while CSSOM resolves the
+	// pivot in the element's own CSS pixels.
+	const zoom = transform.element.currentCSSZoom ?? 1;
+	return {x: origin.x * zoom, y: origin.y * zoom};
 };
 
 // CSSOM rounds resolved pixel values (100.0625px can become 100.062px).
@@ -331,12 +331,30 @@ const projectedPivot = (transform: Transform, rect: DOMRect) => {
 	};
 };
 
+// Convert a fresh CSS matrix into layout coordinates. Uniform zoom
+// scales distances and inversely scales the perspective coefficients,
+// leaving rotation and scale untouched.
+const inLayoutPixels = (matrix: DOMMatrix, zoom: number) => {
+	if (zoom === 1) return matrix;
+	matrix.e *= zoom;
+	matrix.f *= zoom;
+	if (!matrix.is2D) {
+		matrix.m43 *= zoom;
+		matrix.m14 /= zoom;
+		matrix.m24 /= zoom;
+		matrix.m34 /= zoom;
+	}
+
+	return matrix;
+};
+
 // The serialized matrix rounds rotation coefficients. Resolve translations
 // once the reference box is measured so we can keep the typed rotations.
 const resolveProjectedTransform = (
 	value: CSSTransformValue,
 	bounds: DOMRect,
 	fallback: DOMMatrix,
+	zoom: number,
 ) => {
 	const matrix = new DOMMatrix();
 	try {
@@ -348,11 +366,11 @@ const resolveProjectedTransform = (
 				matrix.translateSelf(
 					resolveLengthPercentage({
 						value: operation.x.toString(),
-						percentageBasis: bounds.width,
+						percentageBasis: bounds.width / zoom,
 					}),
 					resolveLengthPercentage({
 						value: operation.y.toString(),
-						percentageBasis: bounds.height,
+						percentageBasis: bounds.height / zoom,
 					}),
 					operation.z.to('px').value,
 				);
@@ -361,7 +379,7 @@ const resolveProjectedTransform = (
 			}
 		}
 
-		return normalizeTransform(matrix);
+		return inLayoutPixels(normalizeTransform(matrix), zoom);
 	} catch (error) {
 		if (error instanceof TypeError) return fallback;
 		throw error;
@@ -403,18 +421,19 @@ const getIndividualTranslation = (
 	translate: string | null,
 	width: number,
 	height: number,
+	zoom: number,
 ) => {
 	const [tx, ty] = translate ? splitAtTopLevel(translate, ' ') : [];
 	const dx = tx
-		? resolveLengthPercentage({value: tx, percentageBasis: width})
+		? resolveLengthPercentage({value: tx, percentageBasis: width / zoom})
 		: 0;
 	const dy = ty
 		? resolveLengthPercentage({
 				value: ty,
-				percentageBasis: height,
+				percentageBasis: height / zoom,
 			})
 		: 0;
-	return {dx, dy};
+	return {dx: dx * zoom, dy: dy * zoom};
 };
 
 const composeTransforms = (
@@ -455,6 +474,7 @@ const composeTransforms = (
 				transform.unresolved,
 				reference,
 				operations[last],
+				transform.element.currentCSSZoom ?? 1,
 			);
 		}
 
@@ -465,6 +485,7 @@ const composeTransforms = (
 				transform.translate,
 				reference.width,
 				reference.height,
+				transform.translate ? (transform.element.currentCSSZoom ?? 1) : 1,
 			);
 			// Individual translations are already in the measured bounds. Carry
 			// them through translation-only wrappers until the next snapped layer.
@@ -858,7 +879,10 @@ export const calculateTransforms = ({
 					transformOrigin: transformStyle.perspectiveOrigin,
 					boundingClientRect: null,
 					matrices: [
-						makeDOMMatrix(`perspective(${transformStyle.perspective})`),
+						inLayoutPixels(
+							makeDOMMatrix(`perspective(${transformStyle.perspective})`),
+							parent.currentCSSZoom ?? 1,
+						),
 					],
 				});
 			}
@@ -934,7 +958,13 @@ export const calculateTransforms = ({
 			// 4. Motion path
 			// 5. CSS "transform"
 			if (hasApplicableTransformCssValue && translateZ !== 0) {
-				additionalMatrices.push(new DOMMatrix().translate(0, 0, translateZ));
+				additionalMatrices.push(
+					new DOMMatrix().translate(
+						0,
+						0,
+						translateZ * (parent.currentCSSZoom ?? 1),
+					),
+				);
 			}
 
 			if (
@@ -961,7 +991,9 @@ export const calculateTransforms = ({
 				additionalMatrices.push(motion);
 			}
 
-			additionalMatrices.push(matrix);
+			additionalMatrices.push(
+				toParse ? inLayoutPixels(matrix, parent.currentCSSZoom ?? 1) : matrix,
+			);
 
 			// An identity transform still creates a containing block. Keep it
 			// in the transform chain without activating [style] selectors.
@@ -1166,6 +1198,7 @@ export const calculateTransforms = ({
 				layer.translate,
 				inset ? Math.max(0, width - inset.left - inset.right) : width,
 				inset ? Math.max(0, height - inset.top - inset.bottom) : height,
+				layer.element.currentCSSZoom ?? 1,
 			);
 		},
 		getTextAncestorY: () => {
