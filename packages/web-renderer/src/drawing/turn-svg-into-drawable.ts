@@ -446,7 +446,7 @@ const matchesVisibility = (
 
 // CSSOM returns decoded names from computed styles. Parse escaped
 // identifiers with the browser so probes and snapshots use the same key.
-const variableInputs = (expression: string) => {
+const visibilityInputs = (expression: string) => {
 	const names: string[] = [];
 	for (const match of expression.matchAll(
 		/var\(\s*(--(?:[\w-]|\P{ASCII}|\\(?:[0-9a-fA-F]{1,6}[\t\n\f\r ]?|[^0-9a-fA-F\n\r\f]))+)\s*[,)]/gu,
@@ -831,27 +831,6 @@ const tracksVisibility = ({
 		root.adoptedStyleSheets = previous;
 		cancelProbeTransitions();
 	}
-};
-
-// CSSOM returns decoded names from computed styles. Parse escaped
-// identifiers with the browser so probes and snapshots use the same key.
-const visibilityInputs = (expression: string) => {
-	const names: string[] = [];
-	for (const match of expression.matchAll(
-		/var\(\s*(--(?:[\w-]|\P{ASCII}|\\(?:[0-9a-fA-F]{1,6}[\t\n\f\r ]?|[^0-9a-fA-F\n\r\f]))+)\s*[,)]/gu,
-	)) {
-		const raw = match[1];
-		if (!raw.includes('\\')) {
-			names.push(raw);
-			continue;
-		}
-
-		const declaration = document.createElement('div').style;
-		declaration.cssText = raw + ':initial';
-		if (declaration.length) names.push(declaration.item(0));
-	}
-
-	return names;
 };
 
 export const captureSvgVisibility = (
@@ -1903,7 +1882,7 @@ const readViewportGeometry = (
 		const dependsOnViewport = (expression: string) =>
 			viewportUnit.test(expression) ||
 			(expression.includes('var(') &&
-				variableInputs(expression).some((name) =>
+				visibilityInputs(expression).some((name) =>
 					viewportUnit.test(getComputedStyle(element).getPropertyValue(name)),
 				));
 		for (const property of geometry) {
