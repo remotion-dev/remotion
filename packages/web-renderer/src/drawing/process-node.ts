@@ -573,8 +573,9 @@ export const processNode = async ({
 		}
 
 		// Firefox can sample an extra row and column when a projected sibling
-		// is textured via WebGL. Paint opaque axis-aligned fills on exact pixel
-		// boundaries the same way as the generated plane above them.
+		// is textured via WebGL. Constant-depth perspective can also expose
+		// the diagonal between triangles without a preserve-3d parent. Paint
+		// opaque, pixel-aligned rectangles directly in both cases.
 		const solid =
 			!candidate &&
 			!hidden &&
@@ -586,7 +587,7 @@ export const processNode = async ({
 			!totalMatrix.c &&
 			!totalMatrix.m14 &&
 			!totalMatrix.m24 &&
-			hasPreserve3dParent(element) &&
+			(totalMatrix.m44 !== 1 || hasPreserve3dParent(element)) &&
 			[
 				dimensions.left * totalMatrix.a + totalMatrix.e,
 				dimensions.right * totalMatrix.a + totalMatrix.e,

@@ -1072,9 +1072,26 @@ test.for(['translate', 'transform'] as const)(
 			return still.blob({format: 'png'});
 		};
 
-		expect(
-			(await compareNativePixels(await render(1), await render(2)))
-				.mismatchedPixels,
-		).toBe(0);
+		// Both zoom levels can share a sampling defect. Check each against
+		// the projected bounds as well as comparing the two exports.
+		const unzoomed = await render(1);
+		const zoomed = await render(2);
+		expect((await compareNativePixels(unzoomed, zoomed)).mismatchedPixels).toBe(
+			0,
+		);
+		// Perspective scales by 1000 / (1000 - 200) around (200, 200).
+		// The transform list also shifts the face by 60 * 1.25 pixels.
+		const expected = new OffscreenCanvas(400, 400);
+		const ctx = expected.getContext('2d')!;
+		ctx.fillStyle = 'red';
+		ctx.fillRect(property === 'translate' ? 100 : 175, 100, 200, 200);
+		const square = await expected.convertToBlob();
+		for (const frame of [unzoomed, zoomed]) {
+			const {mismatchedPixels, evidence} = await compareNativePixels(
+				square,
+				frame,
+			);
+			expect(mismatchedPixels, evidence ?? property).toBe(0);
+		}
 	},
 );
