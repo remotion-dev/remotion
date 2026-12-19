@@ -250,16 +250,6 @@ export const getVisibleLayerGeometry = ({
 	});
 	const width = layer.pixelWidth ?? Math.ceil(rect.width * scale);
 	const height = layer.pixelHeight ?? Math.ceil(rect.height * scale);
-	// Backdrop filters sample the group outside the viewport. Cropping through
-	// a panel makes its origin negative and the backdrop painter rejects it.
-	// Keep the complete input when it fits the existing layer budget.
-	if (Math.max(width, height) <= MAX_LAYER_SIZE) {
-		for (const child of element.getElementsByTagName('*')) {
-			const backdrop = getComputedStyle(child).backdropFilter;
-			if (backdrop && backdrop !== 'none') return layer;
-		}
-	}
-
 	const xPixelsPerUnit = width / rect.width;
 	const yPixelsPerUnit = height / rect.height;
 	// The uniform-scale path is already aligned to the destination device
@@ -273,28 +263,28 @@ export const getVisibleLayerGeometry = ({
 	const inset = !('filter' in OffscreenCanvasRenderingContext2D.prototype)
 		? outsets
 		: null;
-	const left = Math.max(
+	let left = Math.max(
 		0,
 		Math.floor((visible.left - rect.left) * xPixelsPerUnit) -
 			padding -
 			(Math.ceil((outsets?.right ?? 0) * scale) +
 				Math.ceil((inset?.left ?? 0) * scale)),
 	);
-	const top = Math.max(
+	let top = Math.max(
 		0,
 		Math.floor((visible.top - rect.top) * yPixelsPerUnit) -
 			padding -
 			(Math.ceil((outsets?.bottom ?? 0) * scale) +
 				Math.ceil((inset?.top ?? 0) * scale)),
 	);
-	const right = Math.min(
+	let right = Math.min(
 		width,
 		Math.ceil((visible.right - rect.left) * xPixelsPerUnit) +
 			padding +
 			(Math.ceil((outsets?.left ?? 0) * scale) +
 				Math.ceil((inset?.right ?? 0) * scale)),
 	);
-	const bottom = Math.min(
+	let bottom = Math.min(
 		height,
 		Math.ceil((visible.bottom - rect.top) * yPixelsPerUnit) +
 			padding +
@@ -303,6 +293,45 @@ export const getVisibleLayerGeometry = ({
 	);
 	// A singular transform has no drawable area and its inverse contains NaNs.
 	if (!(right > left && bottom > top)) return null;
+
+	// A clipped backdrop panel cannot sample its full input. Walk back
+	// through the panels so earlier ones can feed later ones. Unrelated
+	// overflow must not force allocation of the entire group.
+	const children = element.getElementsByTagName('*');
+	for (let i = children.length - 1; i >= 0; i--) {
+		const child = children[i];
+		const backdrop = getComputedStyle(child).backdropFilter;
+		if (!backdrop || backdrop === 'none') continue;
+		if (Math.max(width, height) <= MAX_LAYER_SIZE) return layer;
+		const panel = child.getBoundingClientRect();
+		const x0 = Math.max(
+			0,
+			Math.floor((panel.left - rect.left) * xPixelsPerUnit),
+		);
+		const y0 = Math.max(0, Math.floor((panel.top - rect.top) * yPixelsPerUnit));
+		const x1 = Math.min(
+			width,
+			Math.ceil((panel.right - rect.left) * xPixelsPerUnit),
+		);
+		const y1 = Math.min(
+			height,
+			Math.ceil((panel.bottom - rect.top) * yPixelsPerUnit),
+		);
+		if (x1 <= left || x0 >= right || y1 <= top || y0 >= bottom) continue;
+		const expandedLeft = Math.min(left, x0);
+		const expandedRight = Math.max(right, x1);
+		const expandedTop = Math.min(top, y0);
+		const expandedBottom = Math.max(bottom, y1);
+		if (
+			expandedRight - expandedLeft > Math.max(MAX_LAYER_SIZE, right - left) ||
+			expandedBottom - expandedTop > Math.max(MAX_LAYER_SIZE, bottom - top)
+		)
+			continue;
+		left = expandedLeft;
+		right = expandedRight;
+		top = expandedTop;
+		bottom = expandedBottom;
+	}
 
 	const pixelWidth = right - left;
 	const pixelHeight = bottom - top;

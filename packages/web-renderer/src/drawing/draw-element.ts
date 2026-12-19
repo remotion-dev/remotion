@@ -108,7 +108,9 @@ export const drawElement = async ({
 			element.ownerDocument.defaultView?.navigator.userAgent ?? '',
 		);
 	const colorFilter = chromiumBackdrop && isBackdropColorFilter(backdropFilter);
-	const radius = parseFloat(computedStyle.borderRadius) * scale;
+	const zoom = element.currentCSSZoom ?? 1;
+	const paintScale = zoom * scale;
+	const radius = parseFloat(computedStyle.borderRadius) * paintScale;
 	if (
 		!hidden &&
 		(colorFilter ||
@@ -118,7 +120,8 @@ export const drawElement = async ({
 		computedStyle.opacity === '1' &&
 		computedStyle.clipPath === 'none' &&
 		(computedStyle.borderRadius === '0px' ||
-			(chromiumBackdrop && canRoundBackdrop(computedStyle, radius, scale))) &&
+			(chromiumBackdrop &&
+				canRoundBackdrop(computedStyle, radius, paintScale))) &&
 		computedStyle.filter === 'none' &&
 		computedStyle.mixBlendMode === 'normal' &&
 		totalMatrix.is2D &&
@@ -160,18 +163,15 @@ export const drawElement = async ({
 			tint: computedStyle.backgroundColor,
 			shadow:
 				radius > 0 && computedStyle.boxShadow !== 'none'
-					? computedStyle.boxShadow.replace(
-							/(-?[\d.]+)px/g,
-							(_, size) => Number(size) * scale + 'px',
-						)
+					? scalePixelLengths(computedStyle.boxShadow, paintScale)
 					: null,
 			border:
 				radius > 0 && computedStyle.borderWidth !== '0px'
-					? `${parseFloat(computedStyle.borderWidth) * scale}px solid ${computedStyle.borderColor}`
+					? `${parseFloat(computedStyle.borderWidth) * paintScale}px solid ${computedStyle.borderColor}`
 					: null,
 			context,
 			ownerDocument: element.ownerDocument,
-			filter: computedStyle.backdropFilter,
+			filter: scalePixelLengths(computedStyle.backdropFilter, zoom),
 			left: (rect.x + totalMatrix.e) * scale,
 			top: (rect.y + totalMatrix.f) * scale,
 			width: rect.width * scale,
@@ -190,10 +190,7 @@ export const drawElement = async ({
 	// The measured box includes CSS zoom. Scale lengths but leave percentage
 	// bases relative to that box, including inside calculated radii.
 	const borderRadius = parseBorderRadius({
-		borderRadius: scalePixelLengths(
-			computedStyle.borderRadius,
-			element.currentCSSZoom ?? 1,
-		),
+		borderRadius: scalePixelLengths(computedStyle.borderRadius, zoom),
 		width: rect.width,
 		height: rect.height,
 	});
