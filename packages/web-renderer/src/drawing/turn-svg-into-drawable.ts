@@ -631,6 +631,7 @@ export const turnSvgIntoDrawable = (
 	const root = svg.getRootNode();
 	const aliases: VisibilityRule[] = [];
 	const templates = new Map<Element, Set<Element>>();
+	const displayInputs = new Set<string>();
 	const recordExpression = (element: Element, expression: string) => {
 		const inputs = visibilityInputs(expression);
 		for (const name of inputs) visibilityVariables.add(name);
@@ -641,13 +642,15 @@ export const turnSvgIntoDrawable = (
 		)
 			return;
 		const template = getTemplateRoot(element);
-		if (!template || getComputedStyle(element).display === 'none') return;
+		if (!template) return;
+		let outermost = template;
 		// A shape can be referenced on its own and through a containing group.
 		for (
 			let owner: Element | null = template;
 			owner;
 			owner = owner.parentElement ? getTemplateRoot(owner.parentElement) : null
 		) {
+			outermost = owner;
 			const sources = templates.get(owner) ?? new Set<Element>();
 			sources.add(element);
 			templates.set(owner, sources);
@@ -658,6 +661,15 @@ export const turnSvgIntoDrawable = (
 		const dependencies = new Set(inputs);
 		for (let node: Element | null = element; node; node = node.parentElement) {
 			const source = node;
+			// Display can depend on the instance even when the definition is hidden.
+			for (const displayExpression of [
+				node.getAttribute('display'),
+				node instanceof SVGElement ? node.style.display : null,
+			]) {
+				for (const input of visibilityInputs(displayExpression ?? ''))
+					displayInputs.add(input);
+			}
+
 			const declarations = aliases
 				.filter((rule) => matchesRule(source, rule, isReferenced, false))
 				.map((rule) => rule.style);
@@ -672,7 +684,7 @@ export const turnSvgIntoDrawable = (
 				}
 			}
 
-			if (node === template) break;
+			if (node === outermost) break;
 		}
 	};
 
@@ -887,15 +899,13 @@ export const turnSvgIntoDrawable = (
 				if (template) {
 					if (inheritsVariable({source, template}, root, name, name) !== false)
 						continue;
-					for (const rule of aliases) {
-						const alias = rule.style.getPropertyValue(name).trim();
-						if (!alias) continue;
+					const declarations = aliases
+						.filter((rule) => matchesRule(source, rule, isReferenced, false))
+						.map((rule) => rule.style);
+					if (source instanceof SVGElement) declarations.unshift(source.style);
+					for (const declaration of declarations) {
+						const alias = declaration.getPropertyValue(name).trim();
 						const inputs = visibilityInputs(alias);
-						if (
-							!inputs.length ||
-							!matchesRule(source, rule, isReferenced, false)
-						)
-							continue;
 						if (
 							!inputs.some((input) =>
 								inheritsVariable({source, template}, root, name, input),
@@ -972,11 +982,14 @@ export const turnSvgIntoDrawable = (
 					const parent = getTemplateRoot(use);
 					if (parent) {
 						visit(parent, [use, ...inner]);
-						continue;
+						// A directly painted instance can itself be a reference target.
+						if (use.closest('defs, symbol') || !use.checkVisibility()) continue;
 					}
 
 					if (getComputedStyle(use).display === 'none') continue;
 					const values = new Map(locals.get(use));
+					for (const input of displayInputs)
+						values.set(input, getComputedStyle(use).getPropertyValue(input));
 					for (const nested of inner) applyInstanceOverrides(nested, values);
 
 					if (
@@ -987,6 +1000,7 @@ export const turnSvgIntoDrawable = (
 							read: () =>
 								Array.from(elements).some(
 									(element) =>
+										getComputedStyle(element).display !== 'none' &&
 										getComputedStyle(element).visibility === 'visible',
 								),
 						})
