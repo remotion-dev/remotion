@@ -59,6 +59,27 @@ export const drawSvgFilterImage = async ({
 	// The cloned user-space region is relative to the host, even when the
 	// filter occupies only an inset portion of the source bitmap.
 	host.style.translate = '0px';
+	// WebKit clips inset and user-space inputs before feOffset runs. For a
+	// region covering the whole box, keep the overflowing input until the
+	// filter runs and clip only its output. Preserve bounding-box units,
+	// normalized to the host (which already includes the region's offsets).
+	const preserveOverflow =
+		geometry.element.filterUnits.baseVal ===
+			SVGUnitTypes.SVG_UNIT_TYPE_OBJECTBOUNDINGBOX &&
+		resource.left <= 0 &&
+		resource.top <= 0 &&
+		resource.left + resource.width >= sourceRect.width &&
+		resource.top + resource.height >= sourceRect.height;
+	if (preserveOverflow) {
+		const {clone, width, height} = resource;
+		host.style.clipPath = 'inset(0)';
+		clone.setAttribute('filterUnits', 'objectBoundingBox');
+		for (const key of ['x', 'y', 'width', 'height'] as const) {
+			const axis = key === 'x' || key === 'width' ? width : height;
+			clone.setAttribute(key, String(Number(clone.getAttribute(key)) / axis));
+		}
+	}
+
 	host.style.filter = resource.filter;
 	const data = await imageBlobDataUrl(await source.convertToBlob(), signal);
 	// WebKit can fire load on the outer SVG before decoding an HTML
@@ -81,6 +102,7 @@ export const drawSvgFilterImage = async ({
 	image.setAttribute('width', String(source.width));
 	image.setAttribute('height', String(source.height));
 	image.setAttribute('href', data);
+	if (preserveOverflow) inner.style.overflow = 'visible';
 	inner.style.display = 'block';
 	inner.append(image);
 	host.append(inner);
