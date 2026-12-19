@@ -926,7 +926,7 @@ test('rotated canvas clips paint each covered pixel exactly once', () => {
 	}
 });
 
-for (const priority of ['', '!important'])
+for (const priority of ['', '!important', 'sheet'])
 	for (const override of [
 		'property: transform',
 		'duration: 3s',
@@ -937,6 +937,15 @@ for (const priority of ['', '!important'])
 			const {host, element} = mountStyleOwnershipSvg();
 			const cache: TransformStyleCache = new WeakMap();
 			const targets = [host, element];
+			if (priority === 'sheet') {
+				const rule = document.createElement('style');
+				rule.textContent =
+					'.important-transform { transform: translateX(5px) !important }';
+				host.append(rule);
+				for (const target of targets)
+					target.classList.add('important-transform');
+			}
+
 			const events: string[] = [];
 			host.addEventListener('transitionrun', (event) =>
 				events.push(event.propertyName),
@@ -950,6 +959,8 @@ for (const priority of ['', '!important'])
 						style.transitionDuration,
 						style.transitionDelay,
 						style.transitionTimingFunction,
+						style.transform,
+						target.style.getPropertyPriority('transform'),
 						target.style.getPropertyPriority(
 							'transition-' + override.split(':')[0],
 						),
@@ -957,7 +968,7 @@ for (const priority of ['', '!important'])
 				});
 			try {
 				for (const target of targets)
-					target.style.cssText = `transform:translateX(5px); --motion: transform 2s linear; transition:var(--motion) ${priority}; transition-${override} !important`;
+					target.style.cssText = `${priority === 'sheet' ? '' : 'transform:translateX(5px) !important;'} --motion: transform 2s linear; transition:var(--motion) ${priority === 'sheet' ? '!important' : priority}; transition-${override} !important`;
 				for (let read = 0; read < 2; read++) {
 					const before = snapshot();
 					const plan = calculateTransforms({

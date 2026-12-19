@@ -240,6 +240,22 @@ const snapshotTransformStyle = (
 	};
 };
 
+const getTranslation = (matrices: DOMMatrix[]) => {
+	const combined = matrices.length === 1 ? matrices[0] : new DOMMatrix();
+	if (matrices.length > 1) {
+		for (const matrix of matrices) combined.multiplySelf(matrix);
+	}
+
+	// Inverse rotations can leave one rounding step on the diagonal.
+	return combined.is2D &&
+		Math.abs(combined.a - 1) <= Number.EPSILON &&
+		Math.abs(combined.d - 1) <= Number.EPSILON &&
+		Math.abs(combined.b) <= Number.EPSILON &&
+		Math.abs(combined.c) <= Number.EPSILON
+		? combined
+		: null;
+};
+
 const resetTransforms = (
 	element: HTMLElement | SVGElement,
 	{scale, rotate, translate}: TransformStyle,
@@ -287,12 +303,70 @@ const resetTransforms = (
 		if (rotate !== 'none') frame.rotate = 'none';
 		if (motionPath) frame.offsetPath = 'none';
 		if (translate !== 'none') frame.translate = translation;
-		const animation = new Animation(
-			new KeyframeEffect(element, [frame, frame], {duration: 1, fill: 'both'}),
-			element.ownerDocument.timeline,
+		const before = new Set(element.getAnimations());
+		const cancelProbeTransitions = () => {
+			for (const candidate of element.getAnimations()) {
+				if (
+					candidate instanceof CSSTransition &&
+					!before.has(candidate) &&
+					candidate.transitionProperty === 'transform'
+				)
+					candidate.cancel();
+			}
+		};
+
+		// Lower the priority without changing the underlying transform. Removing
+		// the value itself would trigger a transition before the animation starts.
+		const important = originals.filter(
+			(entry) => entry.priority === 'important',
 		);
+		for (const {property, value} of important)
+			style.setProperty(property, value);
+		if (important.length)
+			getComputedStyle(element).getPropertyValue('transform');
+		const effect = new KeyframeEffect(element, [frame, frame], {
+			duration: 1,
+			fill: 'both',
+		});
+		const animation = new Animation(effect, element.ownerDocument.timeline);
 		animation.currentTime = 0;
-		return () => animation.cancel();
+		// A stylesheet !important declaration can still win over the effect.
+		// Override only a transform that remains active after applying the frame.
+		const residual = makeDOMMatrix(getComputedStyle(element).transform);
+		let stuck = !residual.isIdentity;
+		// A stylesheet can hold a translation in place even while the transform
+		// animation is active. Offset it on the independent translate property.
+		if (stuck && translate === 'none' && getTranslation([residual])) {
+			const inverse = {
+				...frame,
+				translate: -residual.e + 'px ' + -residual.f + 'px',
+			};
+			effect.setKeyframes([inverse, inverse]);
+			const applied = getComputedStyle(element).translate;
+			stuck = applied === 'none';
+		}
+
+		// Only the exceptional non-translation stylesheet case needs a direct
+		// override. Cancel new transform transitions from that write alone.
+		if (stuck) {
+			effect.setKeyframes([frame, frame]);
+			style.setProperty('transform', transform, 'important');
+			cancelProbeTransitions();
+		}
+
+		return () => {
+			if (stuck) {
+				const original = originals[0];
+				style.setProperty(original.property, original.value, original.priority);
+				cancelProbeTransitions();
+			}
+
+			animation.cancel();
+			if (important.length)
+				getComputedStyle(element).getPropertyValue('transform');
+			for (const {property, value} of important)
+				style.setProperty(property, value, 'important');
+		};
 	}
 
 	style.setProperty('transform', transform, 'important');
@@ -392,21 +466,6 @@ export type TextMeasurement = {
 
 // Individual scale and rotate properties can cancel the transform list.
 // Only the resulting linear part determines whether the layer snaps.
-const getTranslation = (matrices: DOMMatrix[]) => {
-	const combined = matrices.length === 1 ? matrices[0] : new DOMMatrix();
-	if (matrices.length > 1) {
-		for (const matrix of matrices) combined.multiplySelf(matrix);
-	}
-
-	// Inverse rotations can leave one rounding step on the diagonal.
-	return combined.is2D &&
-		Math.abs(combined.a - 1) <= Number.EPSILON &&
-		Math.abs(combined.d - 1) <= Number.EPSILON &&
-		Math.abs(combined.b) <= Number.EPSILON &&
-		Math.abs(combined.c) <= Number.EPSILON
-		? combined
-		: null;
-};
 
 // Client rects include the individual translate as a float. Recover
 // Blink's 1/64px layout units before snapping, or 0.9px - 0.4px can
