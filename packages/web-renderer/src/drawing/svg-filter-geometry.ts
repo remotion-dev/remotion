@@ -33,12 +33,14 @@ const supportsRebasing = (
 };
 
 export const getSvgFilterGeometry = ({
+	zoom,
 	filter,
 	ownerDocument,
 	width,
 	height,
 }: {
 	filter: string;
+	zoom: number | null;
 	ownerDocument: Document;
 	width: number;
 	height: number;
@@ -102,7 +104,7 @@ export const getSvgFilterGeometry = ({
 			? (value.baseVal.valueInSpecifiedUnits / 100) * axis
 			: objectBoundingBox
 				? value.baseVal.value * axis
-				: value.baseVal.value;
+				: value.baseVal.value * (zoom ?? 1);
 	const rect = new DOMRect(
 		length(element.x, width),
 		length(element.y, height),
@@ -114,10 +116,14 @@ export const getSvgFilterGeometry = ({
 };
 
 export const rebaseSvgFilter = ({
+	primitiveOrigin,
+	detached,
 	geometry,
 	scale,
 	ownerDocument,
 }: {
+	primitiveOrigin: DOMRect | null;
+	detached: boolean;
 	geometry: NonNullable<ReturnType<typeof getSvgFilterGeometry>>;
 	scale: number;
 	ownerDocument: Document;
@@ -158,12 +164,13 @@ export const rebaseSvgFilter = ({
 		for (const key of ['x', 'y', 'width', 'height'] as const) {
 			if (primitive.hasAttribute(key)) {
 				const value = primitive[key].baseVal;
-				target.setAttribute(
-					key,
-					String(
-						value.value * scale - (key === 'x' ? left : key === 'y' ? top : 0),
-					),
-				);
+				const offset =
+					key === 'x'
+						? left + (primitiveOrigin?.left ?? 0) * scale
+						: key === 'y'
+							? top + (primitiveOrigin?.top ?? 0) * scale
+							: 0;
+				target.setAttribute(key, String(value.value * scale - offset));
 			}
 		}
 
@@ -192,8 +199,9 @@ export const rebaseSvgFilter = ({
 	svg.setAttribute('height', '0');
 	svg.style.position = 'absolute';
 	svg.append(clone);
-	ownerDocument.body.append(svg);
+	if (!detached) ownerDocument.body.append(svg);
 	return {
+		clone,
 		filter: geometry.operations
 			.map((operation, i) => (i === geometry.index ? `url(#${id})` : operation))
 			.join(' '),

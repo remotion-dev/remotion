@@ -13,7 +13,11 @@ import {getRasterImage} from './raster-image-loader';
 import {createSvgClipMask} from './svg-clip-mask';
 
 export const getPrecomposeRectForMask = (element: HTMLElement | SVGElement) => {
-	const boundingRect = getBiggestBoundingClientRect(element, 'subtree');
+	const boundingRect = getBiggestBoundingClientRect(element, {
+		includePaintOutsets: true,
+		filterRoot: null,
+		scope: 'subtree',
+	});
 
 	return boundingRect;
 };
@@ -318,6 +322,7 @@ export const handleMask = async ({
 // Use the existing group layer and SVG drawable rather than combining contours
 // whose reflected winding is interpreted differently by native engines.
 export const handleSvgClip = async ({
+	filterRoot,
 	resource,
 	maskRect,
 	precomposeRect,
@@ -325,6 +330,7 @@ export const handleSvgClip = async ({
 	tempContext,
 	scale,
 }: {
+	filterRoot: Element | null;
 	resource: SVGClipPathElement | string;
 	element: HTMLElement | SVGElement;
 	maskRect: DOMRect;
@@ -342,8 +348,7 @@ export const handleSvgClip = async ({
 		// Firefox. The clipped element's own filter and outline padding do not.
 		referenceRect: getBiggestBoundingClientRect(
 			element,
-			'subtree',
-			false,
+			{scope: 'subtree', filterRoot, includePaintOutsets: false},
 			true,
 		),
 		width: tempContext.canvas.width,

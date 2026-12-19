@@ -919,6 +919,7 @@ export const calculateTransforms = ({
 
 	let opacity = 1;
 	let hasCssTransform = false;
+	let filterRoot: Element | null = null;
 	let hasMotionPath = false;
 	let hasFilter = false;
 	let elementComputedStyle: CSSStyleDeclaration | null = null;
@@ -1154,6 +1155,8 @@ export const calculateTransforms = ({
 				? transformStyle.translate
 				: null;
 		hasCssTransform ||= hasApplicableTransformCssValue;
+		if (hasApplicableTransformCssValue || translate !== null)
+			filterRoot ??= parent;
 		if (
 			hasApplicableTransformCssValue ||
 			parent === element ||
@@ -1546,6 +1549,8 @@ export const calculateTransforms = ({
 				: {matrix: totalMatrix, dimensions},
 		totalMatrix,
 		hasCssTransform,
+		// Even translate: 0 establishes a local SVG filter region in WebKit.
+		filterRoot,
 		// Individual translations are still present in the measured bounds.
 		// Snap only the layout edges and preserve the fractional paint offset.
 		// The layer root will measure its own translation again.

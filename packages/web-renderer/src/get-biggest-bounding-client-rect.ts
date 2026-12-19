@@ -8,6 +8,11 @@ import {
 	parseBoxShadow,
 } from './drawing/draw-box-shadow';
 import {parseOutlineOffset, parseOutlineWidth} from './drawing/draw-outline';
+import {
+	getFilterOrigin,
+	localizeFilterRegion,
+	getSvgFilterZoom,
+} from './drawing/filter-coordinates';
 import {parseFilterOutsets} from './drawing/filter-outsets';
 import {MAX_SCALE_FACTOR} from './drawing/get-pretransform-rect';
 import {
@@ -67,6 +72,11 @@ const getTextOverflowForLineHeight = (
 	return {top: overflow, bottom: overflow};
 };
 
+const establishesFilterCoordinates = (style: CSSStyleDeclaration) =>
+	hasAnyTransformCssValue(style) ||
+	Boolean(style.translate && style.translate !== 'none') ||
+	Boolean(style.offsetPath && style.offsetPath !== 'none');
+
 const localMatrix = (style: CSSStyleDeclaration) => {
 	let local = makeDOMMatrix(
 		style.transform === 'none' ? undefined : style.transform,
@@ -99,7 +109,11 @@ const getInkMatrix = (root: Element, span: Element) => {
 
 // Include only transforms below the capture root. Measuring the actual
 // local border box also handles auto-sized inline boxes and fractional sizes.
-const measureInkPlane = (root: Element, element: Element) => {
+const measureInkPlane = (
+	root: Element,
+	element: Element,
+	filterRoot: Element | null,
+) => {
 	if (
 		!(root instanceof HTMLElement || root instanceof SVGElement) ||
 		!(element instanceof HTMLElement || element instanceof SVGElement)
@@ -125,7 +139,14 @@ const measureInkPlane = (root: Element, element: Element) => {
 		transformStyleCache: new WeakMap(),
 		isolated: false,
 	});
-	return {rect: measurement.dimensions, matrix: measurement.totalMatrix};
+	// Sample both rectangles before disposing the transform measurements.
+	return {
+		rect: measurement.dimensions,
+		matrix: measurement.totalMatrix,
+		origin: filterRoot
+			? getFilterOrigin(measurement.dimensions, filterRoot)
+			: null,
+	};
 };
 
 const transformOutsets = (
@@ -137,7 +158,7 @@ const transformOutsets = (
 	// Under perspective a displacement depends on where it starts.
 	// Project the border box and its ink separately, including the origin.
 	if (!matrix.is2D) {
-		const plane = measureInkPlane(root, node);
+		const plane = measureInkPlane(root, node, null);
 		if (plane) {
 			const {rect} = plane;
 			const before = transformDOMRect(plane);
@@ -229,8 +250,15 @@ const hasTransformedAncestorOrSelf = (element: Element) => {
 
 export const getBiggestBoundingClientRect = (
 	element: HTMLElement | SVGElement,
-	scope: 'root' | 'subtree',
-	includePaintOutsets = true,
+	{
+		scope,
+		includePaintOutsets,
+		filterRoot: inheritedFilterRoot,
+	}: {
+		scope: 'root' | 'subtree';
+		includePaintOutsets: boolean;
+		filterRoot: Element | null;
+	},
 	includeDescendantFilters: boolean | 'stacked-gradient' = false,
 ) => {
 	const treeWalker = document.createTreeWalker(
@@ -242,6 +270,7 @@ export const getBiggestBoundingClientRect = (
 		includeDescendantFilters === 'stacked-gradient' ||
 		(includeDescendantFilters && cjk.test(element.textContent ?? ''));
 	const filteredSubtrees = includeDescendantFilters ? new Set<Element>() : null;
+	let rootFilterSpace = inheritedFilterRoot;
 	let mostLeft = Infinity;
 	let mostTop = Infinity;
 	let mostRight = -Infinity;
@@ -251,6 +280,16 @@ export const getBiggestBoundingClientRect = (
 
 	while (true) {
 		const computedStyle = getComputedStyle(treeWalker.currentNode as Element);
+		// The capture root establishes filter coordinates, but its matrix is
+		// already accounted for outside the descendant outsets.
+		if (filteredSubtrees && treeWalker.currentNode === element) {
+			if (
+				establishesFilterCoordinates(computedStyle) &&
+				canApplyCssTransforms({computedStyle, element})
+			)
+				rootFilterSpace = element;
+		}
+
 		// A hidden subtree has no layout box. Its empty client rect would
 		// extend a distant filter surface all the way to the viewport origin.
 		if (
@@ -464,26 +503,39 @@ export const getBiggestBoundingClientRect = (
 			)
 				ancestors.push(ancestor);
 			let matrix = new DOMMatrix();
+			let filterRoot = rootFilterSpace;
 			for (const ancestor of ancestors.reverse()) {
 				const style = getComputedStyle(ancestor);
 				if (style.display === 'contents') continue;
-				if (canApplyCssTransforms({computedStyle: style, element: ancestor}))
+				if (canApplyCssTransforms({computedStyle: style, element: ancestor})) {
 					matrix = matrix.multiply(localMatrix(style));
+					if (establishesFilterCoordinates(style)) filterRoot = ancestor;
+				}
+
 				const expansion = parseFilterOutsets(style.filter);
 				// The child renderer paints into the declared SVG filter region.
 				// Include it once at its owner, before applying ancestor filter outsets.
 				if (ancestor === currentElement && style.filter.includes('url(')) {
-					const {width, height} =
-						(!matrix.isIdentity
-							? measureInkPlane(element, ancestor)?.rect
-							: null) ?? ancestor.getBoundingClientRect();
+					const localize = !('filter' in CanvasRenderingContext2D.prototype);
+					const plane = !matrix.isIdentity
+						? measureInkPlane(element, ancestor, localize ? filterRoot : null)
+						: null;
+					const bounds = plane?.rect ?? ancestor.getBoundingClientRect();
+					const {width, height} = bounds;
 					const geometry = getSvgFilterGeometry({
+						zoom: getSvgFilterZoom(ancestor),
 						filter: style.filter,
 						ownerDocument: ancestor.ownerDocument,
 						width,
 						height,
 					});
 					if (geometry) {
+						// Match the child layer's page-relative region before sizing the parent.
+						if (localize)
+							localizeFilterRegion(
+								geometry,
+								plane?.origin ?? getFilterOrigin(bounds, filterRoot),
+							);
 						expansion.left = Math.max(0, -geometry.rect.left);
 						expansion.top = Math.max(0, -geometry.rect.top);
 						expansion.right = Math.max(0, geometry.rect.right - width);

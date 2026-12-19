@@ -7,7 +7,10 @@ export const selectorFor = (element: Element, root: Document | ShadowRoot) => {
 	) {
 		const parent = current.parentNode!;
 		const index = Array.prototype.indexOf.call(parent.children, current) + 1;
-		path.unshift(':nth-child(' + index + ')');
+		// Include authored IDs so an important ID rule does not force the
+		// inline fallback and accidentally activate [style] selectors.
+		const id = current.id ? '#' + CSS.escape(current.id) : '';
+		path.unshift(id + ':nth-child(' + index + ')');
 	}
 
 	if (root instanceof Document) path[0] = ':root';
