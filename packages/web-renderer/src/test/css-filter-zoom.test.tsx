@@ -798,3 +798,50 @@ test('clips a zoomed SVG after blurring the entire source', async () => {
 		actual.getImageData(0, 0, 80, 40).data.every((v, i) => v === pixels[i]),
 	).toBe(true);
 });
+
+test('includes zoomed filter ink when path rotation cancels a transform', async () => {
+	// Keep the same path origin in the control. Firefox applies zoom
+	// differently to path coordinates. Only the tangent should change.
+	const render = async (path: boolean) =>
+		(
+			await renderStillOnWeb({
+				composition: {
+					id: 'path-zoom',
+					width: 140,
+					height: 120,
+					durationInFrames: 1,
+					fps: 30,
+					component: () => (
+						<div style={{width: 80, height: 120, opacity: 0.5}}>
+							<div
+								style={{
+									zoom: 2,
+									width: 20,
+									height: 20,
+									background: 'red',
+									filter: 'drop-shadow(40px 0 0 blue)',
+									...(path
+										? {
+												offsetPath: 'path("M10 10 V110")',
+												transform: 'rotate(-90deg)',
+											}
+										: {offsetPath: 'path("M10 10 H110")'}),
+								}}
+							/>
+						</div>
+					),
+				},
+				frame: 0,
+				inputProps: {},
+				licenseKey: 'free-license',
+				allowHtmlInCanvas: false,
+			})
+		).canvas();
+	const ref = (await render(false)).getContext('2d')!;
+	expect(ref.getImageData(100, 20, 1, 1).data[3]).toBeGreaterThan(0);
+	const actual = (await render(true)).getContext('2d')!;
+	const pixels = ref.getImageData(0, 0, 140, 120).data;
+	expect(
+		actual.getImageData(0, 0, 140, 120).data.every((v, i) => v === pixels[i]),
+	).toBe(true);
+});
