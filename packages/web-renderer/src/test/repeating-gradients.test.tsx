@@ -68,7 +68,14 @@ const svgLayerCases = (url: string, missing: string) =>
 							}
 						>
 							{id === 'wrapped' ? (
-								<style>{'foreignObject rect {fill:lime}'}</style>
+								<>
+									<style>{'foreignObject rect {fill:lime}'}</style>
+									<style>
+										{
+											'@namespace url("http://www.w3.org/1999/xhtml"); *|foreignObject *|rect {fill:lime}'
+										}
+									</style>
+								</>
 							) : null}
 							<rect
 								width={32}

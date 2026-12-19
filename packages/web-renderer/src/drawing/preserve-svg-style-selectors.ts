@@ -66,10 +66,11 @@ export const preserveSvgAttributeSelectors = ({
 	// uses XML matching. Only normalize the name when the host matches it.
 	const lowercaseMatches = viewport?.matches('foreignobject');
 	const hasViewport = Boolean(viewport);
-	const viewportSelector = hasViewport ? ':root > foreignObject' : null;
+	// The stylesheet's default namespace may exclude SVG elements.
+	const viewportSelector = hasViewport ? '*|*:root > *|foreignObject' : null;
 	const scopeExclusion = viewportSelector
-		? ':root, ' + viewportSelector
-		: ':root';
+		? '*|*:root, ' + viewportSelector
+		: '*|*:root';
 	const styles = Array.from(svg.querySelectorAll('style'));
 	// Authored selectors may spell an attribute name using CSS escapes.
 	const stylesheetText = styles
@@ -240,7 +241,7 @@ export const preserveSvgAttributeSelectors = ({
 						// A direct child of the synthetic viewport was not a
 						// direct child of the document root. Keep inherited :root
 						// declarations and descendant combinators intact.
-						if (root) return ':root:not(*)';
+						if (root) return ':root:not(*|*)';
 						if (prefix === undefined) return match;
 						if (selectorType !== 'svg') {
 							const matchedType = lowercaseMatches
@@ -251,7 +252,7 @@ export const preserveSvgAttributeSelectors = ({
 								: match;
 						}
 
-						return match + ':where(:not(:root))';
+						return match + ':where(:not(*|*:root))';
 					},
 				);
 			}
