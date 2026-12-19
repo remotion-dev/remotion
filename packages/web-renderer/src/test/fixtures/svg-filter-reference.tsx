@@ -341,3 +341,115 @@ export const svgFilterContainingBlockReference = {
 	fps: 30,
 	durationInFrames: 2,
 } as const;
+
+const shadowCases = [
+	{dx: 22, dy: 16, blur: 0},
+	{dx: -24, dy: 16, blur: 4},
+	{dx: 22, dy: -20, blur: 0},
+	{dx: -24, dy: -20, blur: 4},
+];
+
+const ShadowGraphs = ({size, cell}: Readonly<{size: number; cell: number}>) => {
+	const inset = (cell - size) / 2;
+	const factor = size / 80;
+	const frame = useCurrentFrame();
+	return (
+		<AbsoluteFill style={{backgroundColor: 'white'}}>
+			<style>{`[id^="shadow-graph-"] .shadow-ink {flood-color: blue; flood-opacity: 0.5}`}</style>
+			{[true, false].map((direct, row) =>
+				shadowCases.map(({dx, dy, blur}, column) => {
+					const id = `shadow-graph-${row}-${column}`;
+					const deviation = frame === 0 ? 0 : blur * factor;
+					return (
+						<div
+							key={id}
+							style={{
+								position: 'absolute',
+								left: column * cell + inset,
+								top: row * cell + inset,
+							}}
+						>
+							<svg width="0" height="0" style={{position: 'absolute'}}>
+								<defs>
+									<filter
+										id={id}
+										colorInterpolationFilters="sRGB"
+										{...(column < 2
+											? {x: '-50%', y: '-50%', width: '200%', height: '200%'}
+											: {
+													filterUnits: 'userSpaceOnUse',
+													x: -size / 2,
+													y: -size / 2,
+													width: size * 2,
+													height: size * 2,
+												})}
+									>
+										{direct ? (
+											<feDropShadow
+												dx={dx * factor}
+												dy={dy * factor}
+												stdDeviation={deviation}
+												className="shadow-ink"
+											/>
+										) : (
+											<>
+												<feGaussianBlur
+													in="SourceAlpha"
+													stdDeviation={deviation}
+													result="soft"
+												/>
+												<feOffset
+													in="soft"
+													dx={dx * factor}
+													dy={dy * factor}
+													result="shifted"
+												/>
+												<feFlood className="shadow-ink" result="ink" />
+												<feComposite
+													in="ink"
+													in2="shifted"
+													operator="in"
+													result="shadow"
+												/>
+												{column < 2 ? (
+													<feMerge>
+														<feMergeNode in="shadow" />
+														<feMergeNode in="SourceGraphic" />
+													</feMerge>
+												) : (
+													<feBlend in="SourceGraphic" in2="shadow" />
+												)}
+											</>
+										)}
+									</filter>
+								</defs>
+							</svg>
+							<div
+								style={{
+									width: size,
+									height: size,
+									backgroundColor: '#f43f5e',
+									filter: `url(#${id})`,
+								}}
+							/>
+						</div>
+					);
+				}),
+			)}
+		</AbsoluteFill>
+	);
+};
+
+const makeShadowGraphs = (size: number, cell: number) =>
+	({
+		id: 'svg-shadow-graphs',
+		width: cell * shadowCases.length,
+		height: cell * 2,
+		fps: 30,
+		durationInFrames: 2,
+		component: () => <ShadowGraphs size={size} cell={cell} />,
+	}) as const;
+
+export const svgShadowGraphs = makeShadowGraphs(80, 180);
+// At 2x each shadow has the same physical size and offset as the Studio example.
+export const compactShadowGraphs = makeShadowGraphs(40, 80);

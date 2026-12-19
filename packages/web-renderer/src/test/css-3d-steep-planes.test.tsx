@@ -672,7 +672,8 @@ for (const composition of [
 				return;
 			}
 
-			if (accelerated) await page.viewport(1280, 960);
+			if (accelerated)
+				await page.viewport(1280, Math.max(960, composition.height));
 			const reference = await captureNativeReference(composition, 0, {
 				omitBackground: false,
 			});

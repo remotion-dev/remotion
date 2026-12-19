@@ -270,6 +270,7 @@ type BackdropOptions = {
 	radius: number;
 	tint: string;
 	border: string | null;
+	shadow: string | null;
 	paintCaption: BackdropCaption | null;
 	left: number;
 	top: number;
@@ -292,12 +293,34 @@ export const isBackdropColorFilter = (filter: string) =>
 // A column-major transform on premultiplied RGBA. The final column
 // multiplies the bias by alpha before adding it to the color channels.
 const getBackdropMatrix = (value: string) => {
-	const match = /^(brightness|contrast|saturate|invert)\(([^)]+)\)$/.exec(
-		value,
-	);
+	const match =
+		/^(brightness|contrast|saturate|invert|opacity)\(([^)]+)\)$/.exec(value);
 	if (!match) return null;
 	const amount = Math.fround(Number(match[2]));
 	if (!Number.isFinite(amount)) return null;
+	if (match[1] === 'opacity') {
+		// The SVG matrix stores the RGB bias in the last column and
+		// the independent alpha multiplier in its bottom-right entry.
+		return new Float32Array([
+			1,
+			0,
+			0,
+			0,
+			0,
+			1,
+			0,
+			0,
+			0,
+			0,
+			1,
+			0,
+			0,
+			0,
+			0,
+			Math.min(1, amount),
+		]);
+	}
+
 	if (match[1] === 'saturate') {
 		// Chromium derives the final coefficient from the first two so each row sums to one.
 		const f = Math.fround;
@@ -327,14 +350,14 @@ const getBackdropMatrix = (value: string) => {
 
 // Canvas implements component transfers with an 8-bit lookup table.
 // Chromium's backdrop compositor applies these as sRGB color matrices.
-const makeColorFilter = (ownerDocument: Document, value: string) => {
+export const makeColorFilter = (ownerDocument: Document, value: string) => {
 	const ns = 'http://www.w3.org/2000/svg';
 	const svg = ownerDocument.createElementNS(ns, 'svg');
 	svg.setAttribute('width', '0');
 	svg.setAttribute('height', '0');
 	svg.style.position = 'absolute';
 	const filter = value.replace(
-		/(brightness|invert|contrast|saturate)\(([^)]+)\)/g,
+		/(brightness|invert|contrast|saturate|opacity)\(([^)]+)\)/g,
 		(operation) => {
 			const m = getBackdropMatrix(operation);
 			if (!m) return operation;
@@ -352,7 +375,7 @@ const makeColorFilter = (ownerDocument: Document, value: string) => {
 				m[0], m[4], m[8], 0, m[12],
 				m[1], m[5], m[9], 0, m[13],
 				m[2], m[6], m[10], 0, m[14],
-				0, 0, 0, 1, 0,
+				0, 0, 0, m[15], 0,
 			];
 			for (const coefficient of values) {
 				const number = svg.createSVGNumber();
@@ -380,6 +403,7 @@ export const drawBackdropColor = async ({
 	radius,
 	tint,
 	border,
+	shadow,
 	paintCaption,
 }: BackdropOptions) => {
 	if (
@@ -421,12 +445,36 @@ export const drawBackdropColor = async ({
 		if (radius > 0)
 			return await drawRoundedBackdrop({
 				paint,
+				sampleEdges: (points) => {
+					const strip = ownerDocument.createElement('canvas');
+					strip.width = points.length;
+					strip.height = 1;
+					const pixels = strip.getContext('2d');
+					if (!pixels) return null;
+					pixels.filter = color.filter;
+					for (const [index, [x, y]] of points.entries()) {
+						pixels.drawImage(
+							context.canvas,
+							left + x,
+							top + y,
+							1,
+							1,
+							index,
+							0,
+							1,
+							1,
+						);
+					}
+
+					return pixels.getImageData(0, 0, points.length, 1).data;
+				},
 				context,
 				left,
 				top,
 				radius,
 				tint,
 				border,
+				shadow,
 				paintCaption,
 			});
 		context.save();
@@ -465,6 +513,7 @@ export const drawBackdropBlur = async ({
 	radius,
 	tint,
 	border,
+	shadow,
 	paintCaption,
 	context,
 	ownerDocument,
@@ -606,12 +655,14 @@ export const drawBackdropBlur = async ({
 					);
 				return await drawRoundedBackdrop({
 					paint,
+					sampleEdges: null,
 					context,
 					left,
 					top,
 					radius,
 					tint,
 					border,
+					shadow,
 					paintCaption,
 				});
 			} finally {
