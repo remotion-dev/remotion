@@ -606,11 +606,20 @@ const matchesNamespacedAlias = (
 		computed.getPropertyValue(marker)
 	)
 		marker += '-';
+	// A marker set on a group would otherwise inherit into every use below
+	// it. Reset it on each element in every namespace, at normal priority.
+	const sheet = style.parentRule?.parentStyleSheet;
+	if (!sheet) return false;
+	const reset = sheet.insertRule(
+		'*|* {' + marker + ':initial}',
+		sheet.cssRules.length,
+	);
 	try {
 		style.setProperty(marker, 'matched', 'important');
 		return computed.getPropertyValue(marker).trim() === 'matched';
 	} finally {
 		style.removeProperty(marker);
+		sheet.deleteRule(reset);
 	}
 };
 
@@ -923,7 +932,14 @@ export const captureSvgVisibility = (
 			if (template && keyframes.size) {
 				// An animation chosen through var() can select different keyframes
 				// in every instance, even when the definition has no active animation.
+				// Only the embedded and inline animation selectors survive cloning.
+				// Keep the sampled value for an animation selected by a document rule.
 				const declarations = aliases
+					.filter((rule) =>
+						svg.contains(
+							rule.style.parentRule?.parentStyleSheet?.ownerNode ?? null,
+						),
+					)
 					.filter(
 						(rule) =>
 							(rule.style.animation.includes('var(') ||
@@ -1854,17 +1870,19 @@ export const turnSvgIntoDrawable = (
 		});
 	if (properties.length) {
 		// Reuse a live sheet so structural selectors such as use:last-child
-		// still match, without populating a previously empty style element.
+		// still match. A style populated through insertRule() can be empty
+		// in the document but already contain serialized rules in the clone.
+		const clonedStyles = svgForSerialization.querySelectorAll('style');
 		const index = styles.findLastIndex(
-			(style) =>
+			(style, i) =>
 				style.sheet &&
 				!style.sheet.disabled &&
 				(!style.sheet.media.mediaText ||
 					svg.ownerDocument.defaultView!.matchMedia(style.sheet.media.mediaText)
 						.matches) &&
-				!style.matches(':empty'),
+				!clonedStyles[i]?.matches(':empty'),
 		);
-		const carrier = svgForSerialization.querySelectorAll('style')[index];
+		const carrier = clonedStyles[index];
 		if (carrier) {
 			carrier.append('\n' + properties.join('\n'));
 		} else {

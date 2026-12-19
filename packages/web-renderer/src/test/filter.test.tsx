@@ -1867,6 +1867,8 @@ test.for(['nested-target', 'shorthand', 'name', 'inline'])(
 
 test.for([
 	'namespace',
+	'ancestor-namespace',
+	'document-animation',
 	'external-namespace',
 	'important-motion',
 	'initial-token',
@@ -1888,7 +1890,11 @@ test.for([
 					? undefined
 					: ({
 							'--show':
-								mode === 'hidden-animation' ? 'hidden' : 'var(--outer,hidden)',
+								mode === 'ancestor-namespace'
+									? 'var(--missing,visible)'
+									: mode === 'document-animation' || mode === 'hidden-animation'
+										? 'hidden'
+										: 'var(--outer,hidden)',
 						} as React.CSSProperties)
 			}
 		/>
@@ -1914,7 +1920,22 @@ test.for([
 						}
 					</style>
 				) : null}
+				{mode === 'document-animation' ? (
+					<style>
+						{'.alias-inner {animation:var(--animation,show-alias) 1s paused}'}
+					</style>
+				) : null}
 				<svg width={48} height={24} className="alias-icon">
+					{mode === 'document-animation' ? (
+						<style>{'@keyframes show-alias {from,to {--show:visible}}'}</style>
+					) : null}
+					{mode === 'ancestor-namespace' ? (
+						<style>
+							{
+								'@namespace s url(http://www.w3.org/2000/svg); s|g {--show:var(--missing,hidden)!important}'
+							}
+						</style>
+					) : null}
 					{mode === 'external-namespace' ? (
 						<style>
 							{
@@ -2010,12 +2031,67 @@ test.for([
 		(mode !== 'html-owner' || t.task.file.projectName === 'firefox')
 	) {
 		expected.fillStyle = 'lime';
-		expected.fillRect(0, 0, mode === 'important-motion' ? 48 : 24, 24);
+		expected.fillRect(
+			0,
+			0,
+			mode === 'important-motion' ||
+				mode === 'ancestor-namespace' ||
+				mode === 'document-animation'
+				? 48
+				: 24,
+			24,
+		);
 	}
 
 	const pixels = expected.getImageData(0, 0, 48, 24).data;
 	expect(
 		ctx.getImageData(0, 0, 48, 24).data.every((v, i) => v === pixels[i]),
+	).toBe(true);
+});
+
+test('keeps the last use after copying CSSOM property registrations', async () => {
+	const composition = {
+		id: 'last-registered-use',
+		width: 24,
+		height: 24,
+		fps: 30,
+		durationInFrames: 1,
+		component: () => (
+			<svg width={24} height={24}>
+				<style
+					ref={(node) => {
+						const sheet = node?.sheet;
+						if (!sheet || sheet.cssRules.length) return;
+						sheet.insertRule(
+							'@property --show-last {syntax:"visible | hidden";inherits:true;initial-value:visible}',
+						);
+						sheet.insertRule('use:last-child {fill:red}');
+					}}
+				/>
+				<defs>
+					<rect
+						id="last-icon"
+						width={24}
+						height={24}
+						visibility="var(--show-last,hidden)"
+					/>
+				</defs>
+				<use href="#last-icon" />
+			</svg>
+		),
+	};
+	const result = await renderStillOnWeb({
+		composition,
+		frame: 0,
+		licenseKey: 'free-license',
+		inputProps: {},
+		allowHtmlInCanvas: false,
+	});
+	const ctx = (await result.canvas()).getContext('2d')!;
+	expect(
+		ctx
+			.getImageData(0, 0, 24, 24)
+			.data.every((v, i) => v === (i % 4 === 0 || i % 4 === 3 ? 255 : 0)),
 	).toBe(true);
 });
 
