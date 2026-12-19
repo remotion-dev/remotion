@@ -616,30 +616,46 @@ const restoreSvgBox = (
 		'important',
 	);
 	// A standalone SVG has no CSS padding box for sizing its background.
-	if (
-		splitAtTopLevel(style.backgroundImage, ',').length === 1 &&
-		style.backgroundImage.includes('gradient(')
-	) {
-		const tile = getBackgroundImageRect({
-			positioningArea: getBoxBasedOnBackgroundClip(
-				rect,
-				style,
-				style.backgroundOrigin,
-				1,
-			),
-			backgroundSize: style.backgroundSize,
-			backgroundPosition: style.backgroundPosition,
-			backgroundRepeat: style.backgroundRepeat,
-			intrinsicSize: null,
-		});
-		root.style.setProperty(
-			'background-size',
-			tile.width + 'px ' + tile.height + 'px',
-			'important',
-		);
+	const images = splitAtTopLevel(style.backgroundImage, ',');
+	if (images.some((image) => image.includes('gradient('))) {
+		const layer = (property: string) => {
+			const values = splitAtTopLevel(property, ',');
+			return (index: number) => values[index % values.length];
+		};
+
+		const size = layer(style.backgroundSize);
+		const position = layer(style.backgroundPosition);
+		const repeat = layer(style.backgroundRepeat);
+		const origin = layer(style.backgroundOrigin);
+		const sizes: string[] = [];
+		const positions: string[] = [];
+		for (const [index, image] of images.entries()) {
+			if (!image.includes('gradient(')) {
+				sizes.push(size(index));
+				positions.push(position(index));
+				continue;
+			}
+
+			const tile = getBackgroundImageRect({
+				positioningArea: getBoxBasedOnBackgroundClip(
+					rect,
+					style,
+					origin(index),
+					1,
+				),
+				backgroundSize: size(index),
+				backgroundPosition: position(index),
+				backgroundRepeat: repeat(index),
+				intrinsicSize: null,
+			});
+			sizes.push(tile.width + 'px ' + tile.height + 'px');
+			positions.push(tile.x + 'px ' + tile.y + 'px');
+		}
+
+		root.style.setProperty('background-size', sizes.join(', '), 'important');
 		root.style.setProperty(
 			'background-position',
-			tile.x + 'px ' + tile.y + 'px',
+			positions.join(', '),
 			'important',
 		);
 	}

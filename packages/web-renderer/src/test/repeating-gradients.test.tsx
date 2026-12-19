@@ -928,6 +928,29 @@ test.for([
 	{name: 'invert', style: {filter: 'invert(1)'}, zoom: 1},
 	{name: 'content-box', style: {backgroundClip: 'content-box'}, zoom: 1},
 	{name: 'padding-box', style: {backgroundClip: 'padding-box'}, zoom: 1},
+	{
+		name: 'two gradient layers',
+		style: {
+			backgroundImage: 'linear-gradient(red,red),linear-gradient(blue,blue)',
+			backgroundOrigin: 'content-box',
+			backgroundSize: '50% 100%',
+			backgroundRepeat: 'no-repeat',
+			backgroundPosition: 'left top,right top',
+		},
+		zoom: 1,
+	},
+	{
+		name: 'three gradient layers',
+		style: {
+			backgroundImage:
+				'linear-gradient(red,red),linear-gradient(blue,blue),linear-gradient(cyan,cyan)',
+			backgroundOrigin: 'content-box,padding-box',
+			backgroundSize: '50% 50%,25% 100%,100% 25%',
+			backgroundRepeat: 'no-repeat',
+			backgroundPosition: 'center, right top, left bottom',
+		},
+		zoom: 2,
+	},
 	{name: 'zoomed content-box', style: {backgroundClip: 'content-box'}, zoom: 2},
 	{
 		name: 'blend',
