@@ -441,7 +441,7 @@ test('renders repeating gradients and radial origins', async (t) => {
 		return;
 	}
 
-	// Isolate SVG stylesheets and IDs. Frames 0, 3 and 9 have native checks below.
+	// Isolate SVG stylesheets and IDs. Frames 0, 3 and 9 have native checks above.
 	const frames = [1, 2, 4, 5, 6, 8, 10, 12, 14, 16, 18, 20];
 	await testCompositions({
 		cases: [
@@ -449,7 +449,12 @@ test('renders repeating gradients and radial origins', async (t) => {
 			...[0, 1, 2, 3].map((frame) => ({composition: radialOrigin, frame})),
 		],
 		columns: 4,
-		testId: 'repeating-gradients-tiles',
+		// Native Chrome differs at 22 conic and radial edge pixels between
+		// the macOS 26 runner and macOS 27. Each sheet matches its own host.
+		testId:
+			process.env.REMOTION_TEST_DARWIN_MAJOR === '27'
+				? 'repeating-gradients-tiles-macos27'
+				: 'repeating-gradients-tiles',
 		scale: null,
 	});
 });
