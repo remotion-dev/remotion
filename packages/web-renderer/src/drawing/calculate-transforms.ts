@@ -21,6 +21,7 @@ import {
 import {isWebKit} from './opacity';
 import {hasClippedOverflow} from './overflow-clip';
 import {parseTransformOrigin} from './parse-transform-origin';
+import {selectorFor} from './selector-for';
 import {needsCjkFilterGroup} from './text/cjk';
 
 /**
@@ -239,7 +240,10 @@ const resetTransforms = (
 	element: HTMLElement | SVGElement,
 	{scale, rotate, translate}: TransformStyle,
 	motionPath: boolean,
-	resetTranslation: boolean,
+	{
+		resetTranslation,
+		useAnimation,
+	}: {resetTranslation: boolean; useAnimation: boolean},
 ) => {
 	const {style} = element;
 	const properties = ['transform'];
@@ -261,27 +265,38 @@ const resetTransforms = (
 		priority: style.getPropertyPriority(property),
 	}));
 
-	style.setProperty(
-		'transform',
-		element instanceof HTMLElement ? 'translateX(0px)' : 'none',
-		'important',
-	);
-	if (scale !== 'none') style.setProperty('scale', 'none', 'important');
-	if (rotate !== 'none') style.setProperty('rotate', 'none', 'important');
-	if (motionPath) style.setProperty('offset-path', 'none', 'important');
-	if (translate !== 'none') {
-		style.setProperty(
-			'translate',
-			resetTranslation
+	const transform = element instanceof HTMLElement ? 'translateX(0px)' : 'none';
+	const translation =
+		translate === 'none'
+			? 'none'
+			: resetTranslation
 				? '0px'
 				: splitAtTopLevel(translate.trim(), ' ')
 						.filter(Boolean)
 						.slice(0, 2)
-						.join(' '),
-			'important',
+						.join(' ');
+	// A mixed !important shorthand may leave no writable timing or property
+	// longhand. A stationary animation doesn't start a CSS transition.
+	if (useAnimation) {
+		const frame: Keyframe = {transform};
+		if (scale !== 'none') frame.scale = 'none';
+		if (rotate !== 'none') frame.rotate = 'none';
+		if (motionPath) frame.offsetPath = 'none';
+		if (translate !== 'none') frame.translate = translation;
+		const animation = new Animation(
+			new KeyframeEffect(element, [frame, frame], {duration: 1, fill: 'both'}),
+			element.ownerDocument.timeline,
 		);
+		animation.currentTime = 0;
+		return () => animation.cancel();
 	}
 
+	style.setProperty('transform', transform, 'important');
+	if (scale !== 'none') style.setProperty('scale', 'none', 'important');
+	if (rotate !== 'none') style.setProperty('rotate', 'none', 'important');
+	if (motionPath) style.setProperty('offset-path', 'none', 'important');
+	if (translate !== 'none')
+		style.setProperty('translate', translation, 'important');
 	return () => {
 		for (const {property, value, priority} of originals) {
 			style.setProperty(property, value, priority);
@@ -638,39 +653,75 @@ const hasFractionalScroll = (element: Element, root: Element) => {
 	return false;
 };
 
+const temporarilySet = (
+	parent: HTMLElement | SVGElement,
+	key: string,
+	replacement: string,
+) => {
+	const parentStyle = parent.style;
+	const value = parentStyle.getPropertyValue(key);
+	const priority = parentStyle.getPropertyPriority(key);
+	parentStyle.setProperty(key, replacement, 'important');
+	return () => {
+		// Flush restored transforms while transitions are still disabled.
+		getComputedStyle(parent).getPropertyValue('transform');
+		parentStyle.setProperty(key, value, priority);
+	};
+};
+
 const suspendTransitions = (parent: HTMLElement | SVGElement) => {
 	const parentStyle = parent.style;
-	const originalTransition = parentStyle.getPropertyValue('transition');
-	const originalTransitionPriority =
-		parentStyle.getPropertyPriority('transition');
-	// The shorthand can be empty for authored mixed-priority longhands.
-	const originalTransitions = [
-		'transition-property',
-		'transition-duration',
-		'transition-timing-function',
-		'transition-delay',
-		'transition-behavior',
-	].map((property) => ({
-		property,
-		value: parentStyle.getPropertyValue(property),
-		priority: parentStyle.getPropertyPriority(property),
-	}));
-	parentStyle.setProperty('transition', 'none', 'important');
-
-	return () => {
-		// Pending-substitution shorthands have empty CSSOM longhand values.
-		if (originalTransition) {
-			parentStyle.setProperty(
-				'transition',
-				originalTransition,
-				originalTransitionPriority,
-			);
-		} else {
-			for (const {property, value, priority} of originalTransitions) {
-				parentStyle.setProperty(property, value, priority);
+	// A partially overridden var() shorthand can return empty strings for both
+	// the shorthand and pending longhands. Never overwrite those declarations.
+	const property = parentStyle.getPropertyValue('transition-property');
+	const pendingProperty =
+		!property && Array.from(parentStyle).includes('transition-property');
+	if (pendingProperty && !parentStyle.getPropertyValue('transition')) {
+		if (
+			parentStyle.getPropertyPriority('transition-property') === 'important'
+		) {
+			const style = getComputedStyle(parent);
+			if (
+				parentStyle.transitionDuration &&
+				style.transitionDelay
+					.split(',')
+					.every((delay) => parseFloat(delay) <= 0)
+			) {
+				return temporarilySet(parent, 'transition-duration', '0s');
 			}
+
+			if (parentStyle.transitionDelay) {
+				const duration = Math.max(
+					...style.transitionDuration
+						.split(',')
+						.map((value) => parseFloat(value)),
+				);
+				return temporarilySet(parent, 'transition-delay', -duration + 's');
+			}
+
+			return null;
 		}
-	};
+
+		const root = parent.getRootNode();
+		if (root instanceof Document || root instanceof ShadowRoot) {
+			const sheet = new parent.ownerDocument.defaultView!.CSSStyleSheet();
+			sheet.replaceSync(
+				selectorFor(parent, root) + '{transition-property:none!important}',
+			);
+			root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
+			return () => {
+				getComputedStyle(parent).getPropertyValue('transform');
+				root.adoptedStyleSheets = root.adoptedStyleSheets.filter(
+					(entry) => entry !== sheet,
+				);
+			};
+		}
+
+		return null;
+	}
+
+	const key = pendingProperty ? 'transition' : 'transition-property';
+	return temporarilySet(parent, key, 'none');
 };
 
 export const calculateTransforms = ({
@@ -985,12 +1036,10 @@ export const calculateTransforms = ({
 				resetTranslation
 			) {
 				toReset.push(
-					resetTransforms(
-						parent,
-						transformStyle,
-						motionPath && !pathOverride,
+					resetTransforms(parent, transformStyle, motionPath && !pathOverride, {
 						resetTranslation,
-					),
+						useAnimation: hasTransitions && !restoreTransition,
+					}),
 				);
 			}
 

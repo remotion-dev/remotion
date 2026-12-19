@@ -925,3 +925,80 @@ test('rotated canvas clips paint each covered pixel exactly once', () => {
 		expect(wrong).toBe(0);
 	}
 });
+
+for (const priority of ['', '!important'])
+	for (const override of [
+		'property: transform',
+		'duration: 3s',
+		'delay: 0.25s',
+		'timing-function: ease-in',
+	]) {
+		test(`preserves variable transitions with an individual ${override} override ${priority}`, async () => {
+			const {host, element} = mountStyleOwnershipSvg();
+			const cache: TransformStyleCache = new WeakMap();
+			const targets = [host, element];
+			const events: string[] = [];
+			host.addEventListener('transitionrun', (event) =>
+				events.push(event.propertyName),
+			);
+			const sheets = [...document.adoptedStyleSheets];
+			const snapshot = () =>
+				targets.map((target) => {
+					const style = getComputedStyle(target);
+					return [
+						style.transitionProperty,
+						style.transitionDuration,
+						style.transitionDelay,
+						style.transitionTimingFunction,
+						target.style.getPropertyPriority(
+							'transition-' + override.split(':')[0],
+						),
+					];
+				});
+			try {
+				for (const target of targets)
+					target.style.cssText = `transform:translateX(5px); --motion: transform 2s linear; transition:var(--motion) ${priority}; transition-${override} !important`;
+				for (let read = 0; read < 2; read++) {
+					const before = snapshot();
+					const plan = calculateTransforms({
+						element,
+						rootElement: host,
+						transformStyleCache: cache,
+						isolated: false,
+						textMeasurement: null,
+					});
+					try {
+						element.style.setProperty('--unrelated', 'blue', 'important');
+						for (const target of targets)
+							expect(
+								target
+									.getAnimations()
+									.filter((animation) => animation instanceof CSSTransition),
+							).toHaveLength(0);
+					} finally {
+						plan[Symbol.dispose]();
+					}
+
+					expect(snapshot()).toEqual(before);
+					expect(element.style.getPropertyValue('--unrelated').trim()).toBe(
+						'blue',
+					);
+					for (const target of targets) {
+						expect(target.getAnimations()).toHaveLength(0);
+						target.style.setProperty('--motion', 'opacity 4s ease-out');
+					}
+				}
+
+				await new Promise<void>((resolve) =>
+					requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+				);
+				expect(events).toEqual([]);
+				expect([...document.adoptedStyleSheets]).toEqual(sheets);
+				expect(getComputedStyle(element).transitionDuration).toBe(
+					override.startsWith('duration') ? '3s' : '4s',
+				);
+			} finally {
+				host.remove();
+			}
+		});
+	}
