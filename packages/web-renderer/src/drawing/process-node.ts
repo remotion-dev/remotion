@@ -129,9 +129,8 @@ const isProjectedSolid = (
 		precompositing.needsMaskImage ||
 		precompositing.needsFilterPrecompositing ||
 		precompositing.needsBlendMode ||
-		precompositing.needsIsolation ||
 		precompositing.needsSvgClip ||
-		opacity !== 1 ||
+		(precompositing.needsIsolation && opacity === 1) ||
 		computedStyle.filter !== 'none' ||
 		!isSingleBackgroundFill(element, computedStyle) ||
 		!computedStyle.backgroundColor.startsWith('rgb(')
@@ -147,15 +146,19 @@ export const getProjectedFill = (
 	transforms: ReturnType<typeof calculateTransforms>,
 ) => {
 	if (!isProjectedSolid(element, transforms)) return null;
-	const {totalMatrix} = transforms;
+	const {totalMatrix, opacity} = transforms;
 	const agent = element.ownerDocument.defaultView?.navigator.userAgent ?? '';
 	if (!/Chrome\/|Chromium\//.test(agent)) return null;
 	const in3DGroup = hasPreserve3dParent(element);
 	if (in3DGroup && !supportsProjectedGroups(agent)) return null;
+	// A solid face in an accelerated group can apply opacity before edge
+	// coverage, including when perspective makes the divisor vary by pixel.
+	if (opacity !== 1 && (!in3DGroup || hasHardImageEdges())) return null;
 	// Orthographic rotation changes the projected edges even though w stays
 	// constant. Pure depth shears leave the rectangle unchanged.
 	if (totalMatrix.m14 === 0 && totalMatrix.m24 === 0) {
 		if (!in3DGroup || hasHardImageEdges()) return null;
+		if (opacity !== 1 && totalMatrix.m44 !== 1) return null;
 		const tilted = totalMatrix.m13 !== 0 || totalMatrix.m23 !== 0;
 		const unchanged =
 			totalMatrix.a === 1 &&
@@ -165,7 +168,18 @@ export const getProjectedFill = (
 		if (totalMatrix.m44 === 1 && (!tilted || unchanged)) return null;
 	}
 
-	return {in3DGroup, ...transforms.getProjectedFillGeometry()};
+	const geometry = transforms.getProjectedFillGeometry();
+	if (opacity !== 1) {
+		// drawPerspectiveFill rejects a face crossing the camera plane. Use
+		// the texture pass's unsnapped geometry for depth splitting too.
+		// The minimum w is at a corner since w is affine on this rectangle.
+		const {matrix, dimensions} = geometry;
+		const x = matrix.m14 < 0 ? dimensions.right : dimensions.left;
+		const y = matrix.m24 < 0 ? dimensions.bottom : dimensions.top;
+		if (matrix.transformPoint({x, y}).w <= 0) return null;
+	}
+
+	return {in3DGroup, ...geometry};
 };
 
 export const processNode = async ({
@@ -577,6 +591,7 @@ export const processNode = async ({
 		// boundaries the same way as the generated plane above them.
 		const solid =
 			!candidate &&
+			opacity === 1 &&
 			!hidden &&
 			context.filter === 'none' &&
 			/Firefox\//.test(navigator.userAgent) &&
@@ -637,14 +652,14 @@ export const processNode = async ({
 		const generated = candidate?.radius ? null : candidate;
 		const fill =
 			generated ??
-			(!hidden && !needsGroup && context.filter === 'none'
+			(!hidden && ((!needsGroup && context.filter === 'none') || opacity < 1)
 				? getProjectedFill(element, transforms)
 				: null);
 		if (
 			fill &&
 			(await drawPerspectiveFill({
-				opacity: null,
 				panels: null,
+				opacity,
 				in3DGroup: fill.in3DGroup,
 				projectedFill: internalState.projectedFill,
 				context,
@@ -1047,8 +1062,18 @@ export const processNode = async ({
 		rect.y = Math.round(rect.y);
 	}
 
+	// A flat solid in an accelerated preserve-3d group is still a compositor
+	// quad. Truncate opacity to a byte just as for its tilted siblings.
+	const fillOpacity =
+		applyOpacityToFill &&
+		computedStyle.backgroundColor.startsWith('rgb(') &&
+		hasPreserve3dParent(element) &&
+		supportsProjectedGroups(userAgent) &&
+		!hasHardImageEdges()
+			? Math.floor(opacity * 255) / 255
+			: opacity;
 	using _fillOpacity = applyOpacityToFill
-		? {[Symbol.dispose]: setOpacity({ctx: context, opacity})}
+		? {[Symbol.dispose]: setOpacity({ctx: context, opacity: fillOpacity})}
 		: null;
 	const {cleanupAfterChildren} = await drawElement({
 		shadowBox: shadowBox?.draw ?? null,

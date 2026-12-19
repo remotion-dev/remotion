@@ -580,7 +580,9 @@ const rotatedScenes: Record<string, React.ReactNode> = {
 export const grid = (
 	scenes: Record<string, React.ReactNode>,
 	columns: number,
+	stride: number | null,
 ) => {
+	const spacing = stride ?? cell;
 	const entries = Object.entries(scenes);
 	return {
 		component: () => (
@@ -590,8 +592,8 @@ export const grid = (
 						key={name}
 						style={{
 							position: 'absolute',
-							left: (index % columns) * cell,
-							top: Math.floor(index / columns) * cell,
+							left: (index % columns) * spacing,
+							top: Math.floor(index / columns) * spacing,
 							width: cell,
 							height: cell,
 						}}
@@ -601,15 +603,15 @@ export const grid = (
 				))}
 			</AbsoluteFill>
 		),
-		width: columns * cell,
-		height: Math.ceil(entries.length / columns) * cell,
+		width: columns * spacing,
+		height: Math.ceil(entries.length / columns) * spacing,
 		fps: 30,
 		durationInFrames: 1,
 	};
 };
 
 export const preserve3dAxisAligned = {
-	...grid(axisAlignedScenes, 5),
+	...grid(axisAlignedScenes, 5, null),
 	id: 'preserve-3d-axis-aligned',
 } as const;
 
@@ -619,6 +621,160 @@ const faceTransforms = [5, 30, 60].flatMap((angle) => [
 	`rotate3d(1, 1, 0, ${angle}deg)`,
 	`rotate3d(1, -2, 0, ${angle}deg)`,
 ]);
+
+export const fadingCrossings = {
+	...grid(
+		Object.fromEntries(
+			[0.1, 0.25, 0.49, 0.5, 0.51, 0.7, 0.9, 1].flatMap((opacity) =>
+				['X', 'Y'].map((axis) => {
+					const transform = `rotate${axis}(${Math.atan(1 / 50)}rad)`;
+					return [
+						`${axis}-${opacity}`,
+						<div key={axis} style={preserve3d}>
+							<div style={box('red', {transform, opacity})} />
+							<div style={box('blue', {transform: 'translateZ(0)'})} />
+						</div>,
+					];
+				}),
+			),
+		),
+		4,
+		null,
+	),
+	id: 'fading-crossings',
+} as const;
+
+// Pack these 100px faces closer together without resizing their 180px
+// perspective containing blocks or changing their local pixel coordinates.
+const crossingStride = 136;
+
+const crossingGrid = (
+	id: string,
+	fadeFlat: boolean,
+	perspective: number | null,
+) =>
+	({
+		...grid(
+			Object.fromEntries(
+				['X', 'Y'].flatMap((axis) =>
+					[0.1, 0.25, 0.49, 0.5, 0.51, 0.7, 0.9, 1].map((opacity) => {
+						const name = axis + '-' + opacity;
+						return [
+							name,
+							<div
+								key={name}
+								style={{...preserve3d, perspective: perspective ?? undefined}}
+							>
+								<div
+									style={box('red', {
+										transform: 'rotate' + axis + '(30deg)',
+										opacity: fadeFlat ? (axis === 'X' ? 1 : 0.5) : opacity,
+									})}
+								/>
+								<div
+									style={box('blue', {
+										transform: 'translateZ(0)',
+										opacity: fadeFlat ? opacity : 1,
+									})}
+								/>
+							</div>,
+						];
+					}),
+				),
+			),
+			4,
+			crossingStride,
+		),
+		id,
+	}) as const;
+
+// Two tilted faces meet close to pixel centers on a diagonal.
+export const diagonalCrossings = {
+	...grid(
+		Object.fromEntries(
+			['X', 'Y'].flatMap((axis) =>
+				[0.5, 1].map((opacity) => {
+					const name = axis + '-' + opacity;
+					const other = axis === 'X' ? 'Y' : 'X';
+					return [
+						name,
+						<div key={name} style={{...preserve3d, perspective: 1600}}>
+							<div
+								style={box('red', {
+									transform: 'rotate' + axis + '(5deg)',
+									opacity,
+								})}
+							/>
+							<div
+								style={box('blue', {
+									transform: 'rotate' + other + '(5deg)',
+									opacity: 0.5,
+								})}
+							/>
+						</div>,
+					];
+				}),
+			),
+		),
+		4,
+		crossingStride,
+	),
+	id: 'diagonal-crossings',
+} as const;
+
+export const perspectiveCrossings = crossingGrid(
+	'perspective-crossings',
+	false,
+	200,
+);
+export const flatFaceCrossings = crossingGrid('flat-face-crossings', true, 200);
+export const flatOrthographicCrossings = crossingGrid(
+	'flat-orthographic-crossings',
+	true,
+	null,
+);
+
+export const fractionalCrossings = {
+	...grid(
+		Object.fromEntries(
+			[20.25, 20.5, 20.75, 21].flatMap((offset) =>
+				['X', 'Y'].flatMap((axis) =>
+					[false, true].map((reverse) => {
+						const transform = `rotate${axis}(30deg)`;
+						const tilted = box('red', {
+							left: offset,
+							top: offset,
+							transform,
+							opacity: 0.5,
+						});
+						const flatFace = box('blue', {transform: 'translateZ(0)'});
+						const name = `${axis}-${offset}-${reverse}`;
+						return [
+							name,
+							<div key={name} style={preserve3d}>
+								<div style={reverse ? flatFace : tilted} />
+								<div style={reverse ? tilted : flatFace} />
+							</div>,
+						];
+					}),
+				),
+			),
+		),
+		4,
+		crossingStride,
+	),
+	id: 'fractional-crossings',
+} as const;
+
+export const filteredFractionalCrossings = {
+	...fractionalCrossings,
+	id: 'filtered-fractional-crossings',
+	component: () => (
+		<AbsoluteFill style={{filter: 'brightness(0.8)'}}>
+			<fractionalCrossings.component />
+		</AbsoluteFill>
+	),
+} as const;
 
 export const orthographicFaces = {
 	...grid(
@@ -631,12 +787,13 @@ export const orthographicFaces = {
 			]),
 		),
 		4,
+		null,
 	),
 	id: 'orthographic-faces',
 } as const;
 
 export const preserve3dRotated = {
-	...grid(rotatedScenes, 5),
+	...grid(rotatedScenes, 5, null),
 	id: 'preserve-3d-rotated',
 } as const;
 
@@ -692,6 +849,7 @@ export const viewportZooms = [
 				),
 			},
 			3,
+			null,
 		),
 		id: 'preserve-3d-fractional-zoom',
 	},
@@ -818,5 +976,6 @@ export const flattenedOpacityGroups = {
 			),
 		),
 		4,
+		null,
 	),
 };
