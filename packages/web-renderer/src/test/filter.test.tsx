@@ -1,6 +1,7 @@
 import {useCurrentFrame} from 'remotion';
 import {expect, test} from 'vitest';
 import {calculateTransforms} from '../drawing/calculate-transforms';
+import {drawCssFilterImage} from '../drawing/css-filter-image';
 import {applySvgFilterToPrecomposedCanvas} from '../drawing/handle-filter';
 import {
 	getSvgFilterGeometry,
@@ -9,7 +10,12 @@ import {
 import {drawSvgFilterImage} from '../drawing/svg-filter-image';
 import {renderStillOnWeb, renderFramesOnWeb} from '../render-still-on-web';
 import {expectExactPixels, expectNativePixels} from './expect-native-pixels';
-import {filter} from './fixtures/filter';
+import {
+	cssFilterGrid,
+	filter,
+	filteredGroup,
+	nestedBlur,
+} from './fixtures/filter';
 import '../symbol-dispose';
 import {filterContainingBlockReference} from './fixtures/filter-containing-block';
 import {
@@ -25,7 +31,7 @@ import {
 	compactShadowGraphs,
 	svgFilterReviewReference,
 } from './fixtures/svg-filter-reference';
-import {captureNativeReference} from './native-reference';
+import {captureNativeReference, countNativePixels} from './native-reference';
 import {testCompositions, testImage} from './utils';
 
 test('should render filter', async () => {
@@ -1125,4 +1131,48 @@ test('keeps overflowing sources until SVG offsets move them into the filter regi
 		),
 	};
 	await expectNativePixels({composition, frame: 0, scale: 1});
+});
+
+test.for([cssFilterGrid, filteredGroup, nestedBlur])(
+	'matches native CSS filters without canvas filters ($id)',
+	async (composition, t) => {
+		if ('filter' in OffscreenCanvasRenderingContext2D.prototype) {
+			t.skip();
+			return;
+		}
+
+		const reference = await captureNativeReference(composition, 0, {
+			omitBackground: false,
+		});
+		const actual = await (
+			await renderStillOnWeb({
+				composition,
+				frame: 0,
+				licenseKey: 'free-license',
+				inputProps: {},
+				allowHtmlInCanvas: false,
+			})
+		).blob({format: 'png'});
+		expect((await countNativePixels(reference, actual)).mismatchedPixels).toBe(
+			0,
+		);
+	},
+);
+
+test('cancelling CSS filter encoding leaves the original layer intact', async () => {
+	const context = new OffscreenCanvas(32, 32).getContext('2d')!;
+	context.fillStyle = 'red';
+	context.fillRect(0, 0, 32, 32);
+	const controller = new AbortController();
+	const painting = drawCssFilterImage({
+		filter: 'invert(1)',
+		ownerDocument: document,
+		context,
+		signal: controller.signal,
+	});
+	controller.abort();
+	await expect(painting).rejects.toThrow();
+	expect(Array.from(context.getImageData(0, 0, 1, 1).data)).toEqual([
+		255, 0, 0, 255,
+	]);
 });

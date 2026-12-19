@@ -33,7 +33,8 @@ export const getPrecomposeRectForFilter = ({
 			element.hasChildNodes() &&
 			getLinearLayers(getComputedStyle(element)) !== null
 				? 'stacked-gradient'
-				: needsCjkFilterGroup(element, filter),
+				: !('filter' in OffscreenCanvasRenderingContext2D.prototype) ||
+					needsCjkFilterGroup(element, filter),
 	});
 	const expansion = parseFilterOutsets(filter);
 	const bounds = element.getBoundingClientRect();

@@ -12,6 +12,7 @@ import {
 	getNarrowerRect,
 	getWiderRectAndExpand,
 } from './clamp-rect-to-parent-bounds';
+import {drawCssFilterImage} from './css-filter-image';
 import {doRectsIntersect} from './do-rects-intersect';
 import {drawDepthShear} from './draw-depth-shear';
 import {drawElement, prepareShadowBox} from './draw-element';
@@ -811,7 +812,14 @@ export const processNode = async ({
 			getComputedStyle(element, '::after').content === 'none'
 				? {host: child, value: opacity, applied: false}
 				: null;
+		const cssFilter =
+			filter &&
+			!filter.includes('url(') &&
+			!('filter' in OffscreenCanvasRenderingContext2D.prototype)
+				? filter
+				: null;
 		const tempContext = await createLayer({
+			cssFilterSurface: cssFilter !== null,
 			transparent: true,
 			cutout: layerRect,
 			element,
@@ -909,7 +917,14 @@ export const processNode = async ({
 			tempContext.restore();
 		}
 
-		if (
+		if (cssFilter) {
+			await drawCssFilterImage({
+				context: tempContext,
+				filter: scaleFilterLengths(cssFilter, layerScale),
+				ownerDocument: element.ownerDocument,
+				signal: internalState.rasterImageLoaderState.signal,
+			});
+		} else if (
 			precompositing.needsFilterPrecompositing &&
 			!svgFilteredLayer &&
 			!paintedFilter

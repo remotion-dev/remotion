@@ -711,6 +711,7 @@ const contains3dTransform = (element: HTMLElement) => {
 };
 
 export const createLayer = async ({
+	cssFilterSurface,
 	element,
 	scale,
 	logLevel,
@@ -723,6 +724,7 @@ export const createLayer = async ({
 	waitForPageResponsiveness,
 	onlyRoot,
 }: {
+	cssFilterSurface: boolean;
 	element: HTMLElement | SVGElement;
 	scale: number;
 	logLevel: LogLevel;
@@ -743,7 +745,8 @@ export const createLayer = async ({
 			!onlyBackgroundClipText && !onlyRoot && needsSolidFillSurface(element);
 		const context = canvas.getContext('2d', {
 			alpha: transparent,
-			willReadFrequently,
+			// WebKit rounds accelerated SVG filter colors differently from CSS paint.
+			willReadFrequently: willReadFrequently || cssFilterSurface,
 		});
 		if (willReadFrequently) solidFillSurfaces.add(canvas);
 
