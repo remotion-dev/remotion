@@ -914,6 +914,8 @@ export const processNode = async ({
 			!is3DPrecomposition &&
 			filter &&
 			typeof clip === 'string' &&
+			// A reference box suffix requires the native mask's geometry.
+			clip.endsWith(')') &&
 			!clip.includes('round') &&
 			!clip.includes('px') &&
 			// Path coordinates are unitless but still need the mask's CSS zoom.

@@ -208,6 +208,7 @@ export const drawElement = async ({
 		{type: 'circle'}
 	> | null = null;
 	if (
+		internalState.promotedClip !== element &&
 		!decorated &&
 		(computedStyle.clipPath.startsWith('inset(') ||
 			computedStyle.clipPath.startsWith('circle(')) &&

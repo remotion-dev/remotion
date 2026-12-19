@@ -1173,6 +1173,7 @@ for (const priority of ['', '!important', 'sheet'])
 						element,
 						rootElement: host,
 						transformStyleCache: cache,
+						filterHandled: null,
 						isolated: false,
 						textMeasurement: null,
 					});
@@ -1306,6 +1307,7 @@ for (const scenario of [
 				using plan = calculateTransforms({
 					element: el,
 					rootElement: host,
+					filterHandled: null,
 					isolated: false,
 					textMeasurement: null,
 					transformStyleCache: cache,
@@ -1372,6 +1374,7 @@ test.for(['duration', 'delay'])(
 			using plan = calculateTransforms({
 				element: el,
 				rootElement: host,
+				filterHandled: null,
 				isolated: false,
 				textMeasurement: null,
 				transformStyleCache: new WeakMap(),
@@ -1440,6 +1443,7 @@ test.for(['sample', 'priority', 'rotated'])(
 			using plan = calculateTransforms({
 				element: el,
 				rootElement: host,
+				filterHandled: null,
 				isolated: false,
 				textMeasurement: null,
 				transformStyleCache: new WeakMap(),
@@ -1490,6 +1494,7 @@ test.for(['clip-path', 'inherit'])(
 			using plan = calculateTransforms({
 				element: el,
 				rootElement: host,
+				filterHandled: null,
 				isolated: false,
 				textMeasurement: null,
 				transformStyleCache: new WeakMap(),
@@ -1538,6 +1543,7 @@ test('keeps pseudo-element transition samples during host measurement', async (t
 		using plan = calculateTransforms({
 			element: el,
 			rootElement: host,
+			filterHandled: null,
 			isolated: false,
 			textMeasurement: null,
 			transformStyleCache: new WeakMap(),
@@ -1579,6 +1585,7 @@ test('measures the active offset-path when restoring a variable offset shorthand
 		using plan = calculateTransforms({
 			element: el,
 			rootElement: host,
+			filterHandled: null,
 			isolated: false,
 			textMeasurement: null,
 			transformStyleCache: new WeakMap(),
