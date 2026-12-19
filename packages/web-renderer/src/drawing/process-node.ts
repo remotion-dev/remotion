@@ -59,7 +59,7 @@ import {
 import {roundToExpandRect} from './round-to-expand-rect';
 import {scaleRect} from './scale-rect';
 import {createSvgClipMask, drawWebKitClipFill} from './svg-clip-mask';
-import {getFilterOrigin} from './svg-filter-geometry';
+import {getFilterOrigin, getSvgFilterZoom} from './svg-filter-geometry';
 import {drawSvgFilterImage} from './svg-filter-image';
 import {setTransform} from './transform';
 import {transformDOMRect} from './transform-rect-with-matrix';
@@ -877,7 +877,7 @@ export const processNode = async ({
 			!is3DPrecomposition && filter?.includes('url(')
 				? {
 						source: drawable,
-						scale: layerScale,
+						scale: layerScale * getSvgFilterZoom(element),
 						sourceRect: new DOMRect(
 							(dimensions.left - layerRect.left) * layerScale,
 							(dimensions.top - layerRect.top) * layerScale,

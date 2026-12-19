@@ -7,6 +7,7 @@ import {getLinearLayers} from './linear-layers';
 import {
 	getFilterOrigin,
 	localizeFilterRegion,
+	getSvgFilterZoom,
 	getSvgFilterGeometry,
 	rebaseSvgFilter,
 } from './svg-filter-geometry';
@@ -39,6 +40,7 @@ export const getPrecomposeRectForFilter = ({
 	const expansion = parseFilterOutsets(filter);
 	const bounds = element.getBoundingClientRect();
 	const geometry = getSvgFilterGeometry({
+		zoom: getSvgFilterZoom(element),
 		filter,
 		ownerDocument: element.ownerDocument,
 		width: bounds.width,
