@@ -37,3 +37,34 @@ test('repairing a corner shorthand keeps the original SVG style selector active'
 		host.remove();
 	}
 });
+
+test('keeps SVG corners after probing an important instance input', async (t) => {
+	const host = document.createElement('div');
+	host.innerHTML =
+		'<svg width="40" height="40"><rect id="corner-instance" width="20" height="20" visibility="var(--show,hidden)"/><use href="#corner-instance" style="--show:visible"/></svg>';
+	document.body.append(host);
+	t.onTestFinished(() => host.remove());
+	const svg = host.querySelector('svg')!;
+	const use = host.querySelector('use')!;
+	svg.style.borderRadius = '8px';
+	svg.style.setProperty('corner-shape', 'bevel');
+	svg.style.setProperty('--show', 'hidden', 'important');
+	const state = () =>
+		['border-top-left-radius', 'corner-top-left-shape', '--show'].map(
+			(name) => [
+				svg.style.getPropertyValue(name),
+				svg.style.getPropertyPriority(name),
+			],
+		);
+	const before = state();
+	const visibility = Object.assign(new WeakMap<Element, string>(), {
+		backgrounds: new WeakMap<Element, string>(),
+		visibleInstances: null,
+		useVariables: new WeakMap<Element, Map<string, string>>(),
+	});
+	visibility.useVariables.set(use, new Map([['--show', 'visible']]));
+	for (const node of [svg, ...svg.querySelectorAll('*')])
+		visibility.set(node, getComputedStyle(node).visibility);
+	await turnSvgIntoDrawable(svg, null, visibility);
+	expect(state()).toEqual(before);
+});
