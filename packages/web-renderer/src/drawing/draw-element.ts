@@ -258,6 +258,10 @@ export const drawElement = async ({
 		// Rounded backdrops already include the shadow on their foreground layer.
 		if (!blurred || radius === 0)
 			drawBorderRadius({
+				zoom:
+					computedStyle.boxShadow === 'none'
+						? 1
+						: (element.currentCSSZoom ?? 1),
 				ctx: context,
 				computedStyle,
 				rect,
@@ -310,6 +314,10 @@ export const drawElement = async ({
 			finishBorderRadius();
 
 			drawBorderRadius({
+				zoom:
+					computedStyle.boxShadow === 'none'
+						? 1
+						: (element.currentCSSZoom ?? 1),
 				ctx: context,
 				computedStyle,
 				rect,

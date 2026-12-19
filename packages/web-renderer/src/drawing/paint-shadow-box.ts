@@ -98,6 +98,8 @@ export const prepareShadowBox = async ({
 		) ||
 		width <= 0 ||
 		height <= 0 ||
+		// The serialized CSS shadow is unzoomed, while dimensions are in layout pixels.
+		(element.currentCSSZoom ?? 1) !== 1 ||
 		![width, height, left, top].every(Number.isInteger) ||
 		style.backgroundClip !== 'border-box' ||
 		style.backgroundImage !== 'none' ||

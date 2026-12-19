@@ -360,7 +360,13 @@ export const getBiggestBoundingClientRect = (
 		const shadows = boxless
 			? textShadows
 			: includePaintOutsets
-				? [...parseBoxShadow(computedStyle.boxShadow), ...textShadows]
+				? [
+						...parseBoxShadow(
+							computedStyle.boxShadow,
+							currentElement.currentCSSZoom ?? 1,
+						),
+						...textShadows,
+					]
 				: [];
 		let shadowLeft = 0;
 		let shadowRight = 0;

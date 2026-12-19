@@ -368,7 +368,10 @@ const contains3dTransform = (element: HTMLElement) => {
 			hasOutsetInk = true;
 		}
 
-		for (const shadow of parseBoxShadow(style.boxShadow)) {
+		for (const shadow of parseBoxShadow(
+			style.boxShadow,
+			node.currentCSSZoom ?? 1,
+		)) {
 			if (
 				!shadow.inset &&
 				maxWidth + shadow.spreadRadius * 2 > 0 &&

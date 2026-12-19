@@ -23,12 +23,12 @@ export const getPrecomposeRectForFilter = ({
 		element,
 		'subtree',
 		true,
-		// A stacked background also forces the entire subtree into this layer.
-		element.hasChildNodes() &&
-			getLinearLayers(getComputedStyle(element)) !== null
+		// Grouped blurs and stacked backgrounds both need transformed ink bounds.
+		(element.childElementCount > 0 && filter.includes('blur(')) ||
+			(element.hasChildNodes() &&
+				getLinearLayers(getComputedStyle(element)) !== null)
 			? 'stacked-gradient'
 			: !('filter' in OffscreenCanvasRenderingContext2D.prototype) ||
-					(element.childElementCount > 0 && filter.includes('blur(')) ||
 					needsCjkFilterGroup(element, filter),
 	);
 	const expansion = parseFilterOutsets(filter);

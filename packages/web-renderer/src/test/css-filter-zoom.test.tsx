@@ -2,6 +2,7 @@ import {expect, test, vi} from 'vitest';
 import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
 import {expectNativePixels} from './expect-native-pixels';
+import {compareNativePixels} from './native-reference';
 
 test('scales drop shadow offsets and blur radii under direct and inherited zoom', async () => {
 	const composition = {
@@ -12,6 +13,19 @@ test('scales drop shadow offsets and blur radii under direct and inherited zoom'
 		fps: 30,
 		component: () => (
 			<div style={{width: 352, height: 216, backgroundColor: 'white'}}>
+				<div style={{position: 'absolute', left: 10, top: 44}}>
+					<div style={{zoom: 2, width: 8, height: 8, filter: 'blur(1px)'}}>
+						<div
+							style={{
+								width: 8,
+								height: 8,
+								backgroundColor: 'red',
+								transform: 'rotate(90deg)',
+								boxShadow: '16px 0 0 blue',
+							}}
+						/>
+					</div>
+				</div>
 				{[0.5, 1, 1.5, 2].map((zoom, i) => (
 					<div
 						key={zoom}
@@ -217,4 +231,54 @@ test('bounds zoomed blur surfaces without dropping the offscreen blur halo', asy
 		else
 			expect([...actual.slice(edge, edge + 4)]).toEqual([255, 255, 255, 255]);
 	}
+});
+
+test('keeps a rotated shadow inside a zoomed blur layer', async () => {
+	const render = async (rotated: boolean) => {
+		const result = await renderStillOnWeb({
+			composition: {
+				id: 'rotated-shadow',
+				width: 72,
+				height: 232,
+				durationInFrames: 1,
+				fps: 30,
+				component: () => (
+					<div
+						style={{
+							width: 72,
+							height: 232,
+							backgroundColor: 'white',
+							padding: 16,
+						}}
+					>
+						<div style={{zoom: 2, width: 20, height: 20, filter: 'blur(1px)'}}>
+							<div
+								style={{
+									width: 20,
+									height: 20,
+									backgroundColor: 'red',
+									transform: rotated ? 'rotate(90deg)' : 'none',
+									boxShadow: rotated ? '80px 0 0 blue' : '0 80px 0 blue',
+								}}
+							/>
+						</div>
+					</div>
+				),
+			},
+			frame: 0,
+			licenseKey: 'free-license',
+			inputProps: {},
+			allowHtmlInCanvas: false,
+		});
+		const ctx = (await result.canvas()).getContext('2d')!;
+		expect(Array.from(ctx.getImageData(36, 196, 1, 1).data)).toEqual([
+			0, 0, 255, 255,
+		]);
+		return result.blob({format: 'png'});
+	};
+
+	expect(
+		(await compareNativePixels(await render(false), await render(true)))
+			.mismatchedPixels,
+	).toBe(0);
 });

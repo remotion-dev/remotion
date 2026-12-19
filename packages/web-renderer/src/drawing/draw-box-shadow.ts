@@ -16,7 +16,10 @@ interface BoxShadow extends ShadowBase {
 export const getBoxShadowBlurMargin = (blurRadius: number) =>
 	Math.ceil(blurRadius * 2);
 
-export const parseBoxShadow = (boxShadowValue: string): BoxShadow[] => {
+export const parseBoxShadow = (
+	boxShadowValue: string,
+	zoom: number,
+): BoxShadow[] => {
 	if (!boxShadowValue || boxShadowValue === 'none') {
 		return [];
 	}
@@ -31,6 +34,10 @@ export const parseBoxShadow = (boxShadowValue: string): BoxShadow[] => {
 
 	return baseShadows.map((base, i) => ({
 		...base,
+		offsetX: base.offsetX * zoom,
+		offsetY: base.offsetY * zoom,
+		blurRadius: base.blurRadius * zoom,
+		spreadRadius: base.spreadRadius * zoom,
 		inset: /\binset\b/i.test(shadowStrings[i] || ''),
 	}));
 };
@@ -41,14 +48,16 @@ export const drawBorderRadius = ({
 	borderRadius,
 	computedStyle,
 	inset,
+	zoom,
 }: {
 	ctx: OffscreenCanvasRenderingContext2D;
 	rect: DOMRect;
 	borderRadius: BorderRadiusCorners;
 	computedStyle: CSSStyleDeclaration;
 	inset: boolean;
+	zoom: number;
 }) => {
-	const shadows = parseBoxShadow(computedStyle.boxShadow);
+	const shadows = parseBoxShadow(computedStyle.boxShadow, zoom);
 
 	if (shadows.length === 0) {
 		return;
@@ -337,7 +346,7 @@ export const getShadowOutsets = (
 	let y = 0;
 	let right = 0;
 	let bottom = 0;
-	for (const shadow of parseBoxShadow(boxShadow)) {
+	for (const shadow of parseBoxShadow(boxShadow, 1)) {
 		if (shadow.inset) continue;
 		// A backdrop clip exposes tangent pixels only within CSS ink overflow.
 		// Chromium expands the blur by three standard deviations (sigma = blur / 2).
