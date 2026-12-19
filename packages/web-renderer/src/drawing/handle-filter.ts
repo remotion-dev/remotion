@@ -23,9 +23,10 @@ export const getPrecomposeRectForFilter = ({
 		element,
 		'subtree',
 		true,
-		// Even a leaf can paint a box-shadow beyond its border box.
-		filter.includes('blur(') ||
-			filter.includes('drop-shadow(') ||
+		// Include full shadow ink on zoomed filters, even on a leaf. Extra
+		// text padding on ordinary groups can exceed WebKit's filter limit.
+		((filter.includes('blur(') || filter.includes('drop-shadow(')) &&
+			(element.currentCSSZoom ?? 1) !== 1) ||
 			(element.hasChildNodes() &&
 				getLinearLayers(getComputedStyle(element)) !== null)
 			? 'stacked-gradient'
