@@ -270,6 +270,19 @@ export const drawText = ({
 					);
 				}
 
+				// Chromium snaps the CSS baseline even for large glyphs.
+				// Canvas can preserve the fractional origin for the same glyphs.
+				if (
+					isChromium &&
+					scale === 1 &&
+					ctm.a === 1 &&
+					ctm.d === 1 &&
+					ctm.b === 0 &&
+					ctm.c === 0
+				) {
+					return Math.round(localY + ctm.f) - ctm.f;
+				}
+
 				return localY;
 			};
 
