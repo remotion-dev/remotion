@@ -64,6 +64,15 @@ Controls intentional pauses while using [`renderMediaOnWeb()`](/docs/web-rendere
 See [Page responsiveness](/docs/client-side-rendering/page-responsiveness) for guidance.
 The default is `"medium"`.
 
+## `WebRendererController`<AvailableFrom v="4.0.551" />
+
+```tsx twoslash
+import type {WebRendererController} from '@remotion/web-renderer';
+//                ^?
+```
+
+Returned by [`webRendererController()`](/docs/web-renderer/web-renderer-controller) and passed to [`renderMediaOnWeb()`](/docs/web-renderer/render-media-on-web#controller).
+
 ## `FrameRange`
 
 ```tsx twoslash
@@ -124,6 +133,7 @@ The total time in milliseconds from render start until all frames were encoded, 
 ### `renderEstimatedTime`
 
 Estimated time remaining in milliseconds until rendering is done.
+The estimate excludes time spent [paused](/docs/web-renderer/web-renderer-controller#pause).
 
 ### `progress`
 

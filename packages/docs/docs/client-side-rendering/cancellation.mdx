@@ -7,6 +7,9 @@ crumb: '@remotion/web-renderer'
 
 [`renderMediaOnWeb()`](/docs/web-renderer/render-media-on-web), [`renderStillOnWeb()`](/docs/web-renderer/render-still-on-web) and [`renderFramesOnWeb()`](/docs/web-renderer/render-frames-on-web) support cancellation via the [`AbortSignal`](https://developer.mozilla.org/en-US/docs/Web/API/AbortSignal) API.
 
+For video and audio-only exports, [`webRendererController()`](/docs/web-renderer/web-renderer-controller) can also pause, resume and cancel [`renderMediaOnWeb()`](/docs/web-renderer/render-media-on-web).
+An `AbortSignal` still cancels a paused render.
+
 ## Using AbortController
 
 Create an [`AbortController`](https://developer.mozilla.org/en-US/docs/Web/API/AbortController) and pass its `signal` to the render function:
@@ -39,7 +42,8 @@ const {getBlob} = await renderMediaOnWeb({
 
 ## Detecting if a render was cancelled
 
-When a render is cancelled, an error is thrown. To distinguish between a user-initiated cancellation and an actual error, check if the signal was aborted:
+Cancelling a render rejects the render promise.
+For cancellation through an `AbortSignal`, check `signal.aborted`. If using [`webRendererController()`](/docs/web-renderer/web-renderer-controller), listen for its [`abort` event](/docs/web-renderer/web-renderer-controller#addeventlistener) to detect cancellation from either source.
 
 ```tsx twoslash title="Handle cancellation in catch block"
 const Component: React.FC = () => null;
