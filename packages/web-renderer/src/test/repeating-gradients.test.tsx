@@ -922,7 +922,7 @@ test('keeps the rounded border outside a blended SVG background clip', async (t)
 	}
 });
 
-test.for(['none', 'invert(1)'])(
+test.for(['none', 'invert(1)', 'content-box', 'padding-box'])(
 	'keeps the border and padding when a blended SVG requires a blob URL with %s',
 	async (filter) => {
 		const render = async () =>
@@ -941,7 +941,11 @@ test.for(['none', 'invert(1)'])(
 								</style>
 								<svg
 									className="blob-box"
-									style={{filter}}
+									style={
+										filter.endsWith('-box')
+											? {backgroundClip: filter}
+											: {filter}
+									}
 									width={120}
 									height={80}
 								>
@@ -1092,25 +1096,27 @@ test('keeps filtered shadows and structural rules on a gradient SVG', async () =
 						</AbsoluteFill>
 					) : (
 						<AbsoluteFill style={{backgroundColor: 'white'}}>
-							<svg
-								width={100}
-								height={72}
-								style={{
-									position: 'absolute',
-									top: 22,
-									left: 24,
-									filter: 'invert(1)',
-									backgroundImage: 'linear-gradient(red,red)',
-									boxShadow: '12px 8px blue, -6px -10px 0 2px lime',
-								}}
-							>
-								<style>
-									{
-										'svg:nth-child(2) rect {fill: lime} svg:only-child rect {fill:blue}'
-									}
-								</style>
-								<rect width={32} height={32} />
-							</svg>
+							<span>
+								<svg
+									width={100}
+									height={72}
+									style={{
+										position: 'absolute',
+										top: 22,
+										left: 24,
+										filter: 'invert(1)',
+										backgroundImage: 'linear-gradient(red,red)',
+										boxShadow: '12px 8px blue, -6px -10px 0 2px lime',
+									}}
+								>
+									<style>
+										{
+											'svg:nth-child(2) rect {fill: lime} svg:only-child rect {fill:blue} div > svg:only-child rect {fill:lime}'
+										}
+									</style>
+									<rect width={32} height={32} />
+								</svg>
+							</span>
 						</AbsoluteFill>
 					),
 			},
@@ -1141,4 +1147,49 @@ test('keeps filtered shadows and structural rules on a gradient SVG', async () =
 	} finally {
 		src.mockRestore();
 	}
+});
+
+test('filters a visible child of a hidden gradient SVG once', async () => {
+	const render = async (gradient: boolean) =>
+		(
+			await renderStillOnWeb({
+				composition: {
+					...repeatingGradients,
+					width: 120,
+					height: 80,
+					component: () => (
+						<AbsoluteFill style={{backgroundColor: 'white'}}>
+							<svg
+								width={120}
+								height={80}
+								style={{
+									visibility: 'hidden',
+									filter: 'drop-shadow(24px 0px 0px red)',
+									backgroundImage: gradient
+										? 'linear-gradient(blue,blue)'
+										: 'none',
+								}}
+							>
+								<rect
+									x={10}
+									y={10}
+									width={20}
+									height={20}
+									visibility="visible"
+									fill="black"
+								/>
+							</svg>
+						</AbsoluteFill>
+					),
+				},
+				frame: 0,
+				inputProps: {},
+				licenseKey: 'free-license',
+				allowHtmlInCanvas: false,
+			})
+		).blob({format: 'png'});
+	expect(
+		(await compareNativePixels(await render(false), await render(true)))
+			.mismatchedPixels,
+	).toBe(0);
 });

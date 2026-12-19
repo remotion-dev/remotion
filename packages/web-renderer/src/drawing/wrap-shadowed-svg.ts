@@ -17,7 +17,9 @@ export const wrapShadowedSvg = ({
 	shadows: ReturnType<typeof parseBoxShadow>;
 }) => {
 	const createLayer = (properties: Record<string, string>) => {
-		const layer = svg.ownerDocument.createElement('div');
+		// Neutral HTML boxes keep authored selectors such as div > svg
+		// from matching an ancestor introduced only for shadow paint.
+		const layer = svg.ownerDocument.createElement('remotionshadowlayer');
 		layer.style.setProperty('all', 'initial', 'important');
 		for (const [key, value] of Object.entries(properties))
 			layer.style.setProperty(key, value, 'important');

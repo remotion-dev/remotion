@@ -681,6 +681,7 @@ const suspendTransitions = (parent: HTMLElement | SVGElement) => {
 };
 
 export const calculateTransforms = ({
+	visibility,
 	textMeasurement,
 	element,
 	rootElement,
@@ -691,6 +692,7 @@ export const calculateTransforms = ({
 	rootElement: HTMLElement | SVGElement;
 	transformStyleCache: TransformStyleCache;
 	isolated: boolean;
+	visibility?: string;
 	textMeasurement: TextMeasurement | null;
 }) => {
 	// Compute the cumulative transform by traversing parent nodes
@@ -804,7 +806,11 @@ export const calculateTransforms = ({
 				needsCjkFilterGroup(element, computedStyle.filter);
 
 			filterForPrecompositing =
-				inlineGradientFilter(element, computedStyle) !== null ||
+				// Hidden SVG roots omit the serialized background. Precompose
+				// their visible children using the authored visibility, since
+				// the capture scaffold itself can also be hidden.
+				((visibility ?? 'visible') === 'visible' &&
+					inlineGradientFilter(element, computedStyle) !== null) ||
 				paintingGradientGroup.has(element) ||
 				(element instanceof SVGSVGElement && svgStylesBeforeFilter.has(element))
 					? null

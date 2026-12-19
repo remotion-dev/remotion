@@ -878,15 +878,20 @@ export const drawDomElement = (
 				? createSvgFilterLayer(contextToDraw, dimensions)
 				: null;
 			const target = filterLayer?.context ?? contextToDraw;
+			// The blob image has no CSS box model. Its nested SVG occupies
+			// the content box, so both inner clips include all of its content.
+			const {backgroundClip} = computedStyle;
+			const innerClip =
+				backgroundClip === 'content-box' || backgroundClip === 'padding-box';
 			const finishFallback =
 				fallbackRadius &&
 				setBorderRadius({
 					ctx: target,
 					rect: dimensions,
 					borderRadius: fallbackRadius,
-					forceClipEvenWhenZero: false,
+					forceClipEvenWhenZero: innerClip,
 					computedStyle,
-					backgroundClip: 'border-box',
+					backgroundClip: innerClip ? backgroundClip : 'border-box',
 				});
 			try {
 				drawSvg({
