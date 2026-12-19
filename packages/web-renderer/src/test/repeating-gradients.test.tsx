@@ -8,7 +8,7 @@ import {getGradientImage} from '../drawing/repeating-gradient';
 import {inlineGradientFilter} from '../drawing/turn-svg-into-drawable';
 import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
-import {expectNativePixels} from './expect-native-pixels';
+import {expectNativePixels, makeNativeGrid} from './expect-native-pixels';
 import {radialOrigin} from './fixtures/radial-origin';
 import {
 	filteredCaption,
@@ -109,7 +109,49 @@ const svgLayerCases = (url: string, missing: string) =>
 		},
 	}));
 
-test('gradient groups preserve selectors, borders, font units, raster layers, blending and zoom', async (t) => {
+const markerCase = {
+	...repeatingGradients,
+	id: 'inherited-markers',
+	width: 120,
+	height: 80,
+	component: () => (
+		<svg
+			width={120}
+			height={80}
+			style={{
+				display: 'block',
+				backgroundImage: 'linear-gradient(white,white)',
+			}}
+		>
+			<style>
+				{
+					':root {marker-start:url(#arrow);marker-mid:url(#arrow);marker-end:url(#arrow)}'
+				}
+			</style>
+			<defs>
+				<marker
+					id="arrow"
+					markerWidth="10"
+					markerHeight="10"
+					refX="5"
+					refY="5"
+					markerUnits="userSpaceOnUse"
+				>
+					<rect width="10" height="10" fill="red" />
+				</marker>
+			</defs>
+			<path d="M10 50H50H90" stroke="black" strokeWidth={2} />
+			<rect
+				style={{mixBlendMode: 'multiply'}}
+				width={8}
+				height={8}
+				fill="black"
+			/>
+		</svg>
+	),
+};
+
+test('gradient groups preserve markers, selectors, borders, font units, raster layers, blending and zoom', async (t) => {
 	const cases = ['selector', 'border', 'font', 'rem'].map((scenario) => {
 		const composition = {
 			...repeatingGradients,
@@ -233,12 +275,113 @@ test('gradient groups preserve selectors, borders, font units, raster layers, bl
 	// child's paint with this engine, including WebKit's hidden SVG behavior.
 	const missing = URL.createObjectURL(new Blob([]));
 	URL.revokeObjectURL(missing);
+	// Pack the small cases separately so each one keeps its own dimensions
+	// without paying for a raster-sized cell in the reference screenshot.
+	const paint = makeNativeGrid(
+		{columns: 3, cases: [...cases, {composition: markerCase, frame: 0}]},
+		'white',
+	);
+	const raster = makeNativeGrid(
+		{columns: 2, cases: svgLayerCases(url, missing)},
+		'white',
+	);
 	await expectNativePixels({
-		columns: 2,
-		cases: [...cases, ...svgLayerCases(url, missing)],
+		columns: 1,
+		cases: [paint, raster].map((composition, index) => ({
+			composition: {...composition, id: index ? 'raster' : 'paint'},
+			frame: 0,
+		})),
 	});
 });
 
+test('preserves layered SVG paint when the computed shorthand is empty', async () => {
+	const still = await renderStillOnWeb({
+		composition: {
+			...repeatingGradients,
+			width: 120,
+			height: 40,
+			component: () => (
+				<svg
+					width={120}
+					height={40}
+					style={{
+						display: 'block',
+						backgroundColor: 'lime',
+						backgroundImage:
+							'linear-gradient(red,red),linear-gradient(blue,blue)',
+						backgroundPosition: 'left top, right top',
+						backgroundSize: '25% 100%',
+						backgroundRepeat: 'no-repeat',
+					}}
+				>
+					<rect width={8} height={8} style={{mixBlendMode: 'multiply'}} />
+				</svg>
+			),
+		},
+		frame: 0,
+		licenseKey: 'free-license',
+		inputProps: {},
+		allowHtmlInCanvas: false,
+	});
+	const expected = new OffscreenCanvas(120, 40);
+	const ctx = expected.getContext('2d')!;
+	ctx.fillStyle = 'lime';
+	ctx.fillRect(0, 0, 120, 40);
+	ctx.fillStyle = 'red';
+	ctx.fillRect(0, 0, 30, 40);
+	ctx.fillStyle = 'blue';
+	ctx.fillRect(90, 0, 30, 40);
+	ctx.fillStyle = 'black';
+	ctx.fillRect(0, 0, 8, 8);
+	const reference = await expected.convertToBlob();
+	const actual = await still.blob({format: 'png'});
+	expect((await compareNativePixels(reference, actual)).mismatchedPixels).toBe(
+		0,
+	);
+});
+
+test('retains root text shadows when an SVG gradient needs a blend group', async () => {
+	const render = async (explicit: boolean) => {
+		const still = await renderStillOnWeb({
+			composition: {
+				...repeatingGradients,
+				width: 140,
+				height: 64,
+				component: () => (
+					<svg
+						width={140}
+						height={64}
+						style={{
+							display: 'block',
+							backgroundImage: 'linear-gradient(white,white)',
+						}}
+					>
+						<style>{':root {text-shadow:6px 0 red}'}</style>
+						<text
+							x={12}
+							y={40}
+							fontSize={32}
+							style={{textShadow: explicit ? '6px 0 red' : undefined}}
+						>
+							Hi
+						</text>
+						<rect width={8} height={8} style={{mixBlendMode: 'multiply'}} />
+					</svg>
+				),
+			},
+			frame: 0,
+			licenseKey: 'free-license',
+			inputProps: {},
+			allowHtmlInCanvas: false,
+		});
+		return still.blob({format: 'png'});
+	};
+
+	expect(
+		(await compareNativePixels(await render(true), await render(false)))
+			.mismatchedPixels,
+	).toBe(0);
+});
 test('renders repeating gradients and radial origins', async (t) => {
 	if (t.task.file.projectName !== 'chromium') {
 		t.skip();
@@ -1067,50 +1210,6 @@ test.for([
 		}
 	},
 );
-
-test('preserves inherited SVG markers inside the gradient blend viewport', async () => {
-	const composition = {
-		...repeatingGradients,
-		width: 120,
-		height: 80,
-		component: () => (
-			<svg
-				width={120}
-				height={80}
-				style={{
-					display: 'block',
-					backgroundImage: 'linear-gradient(white,white)',
-				}}
-			>
-				<style>
-					{
-						':root {marker-start:url(#arrow);marker-mid:url(#arrow);marker-end:url(#arrow)}'
-					}
-				</style>
-				<defs>
-					<marker
-						id="arrow"
-						markerWidth="10"
-						markerHeight="10"
-						refX="5"
-						refY="5"
-						markerUnits="userSpaceOnUse"
-					>
-						<rect width="10" height="10" fill="red" />
-					</marker>
-				</defs>
-				<path d="M10 50H50H90" stroke="black" strokeWidth={2} />
-				<rect
-					style={{mixBlendMode: 'multiply'}}
-					width={8}
-					height={8}
-					fill="black"
-				/>
-			</svg>
-		),
-	};
-	await expectNativePixels({composition, frame: 0, scale: 1});
-});
 
 test('keeps media rules matched to the page when a gradient filter expands the image', async () => {
 	// Blur expands the serialized SVG from 100px to 168px. The live

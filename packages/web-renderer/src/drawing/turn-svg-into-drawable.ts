@@ -658,6 +658,22 @@ const resolveRepeat = (mode: string, length: number, dimension: number) =>
 			? 'no-repeat'
 			: mode;
 
+// Firefox can expose every layer while returning an empty shorthand.
+// Setting that empty value on the clone would erase all of its paint.
+const backgroundProperties = (style: CSSStyleDeclaration) =>
+	style.background
+		? ['background']
+		: [
+				'background-color',
+				'background-image',
+				'background-position',
+				'background-size',
+				'background-repeat',
+				'background-origin',
+				'background-clip',
+				'background-attachment',
+			];
+
 const restoreSvgBox = (
 	root: SVGSVGElement,
 	svg: SVGSVGElement,
@@ -667,12 +683,6 @@ const restoreSvgBox = (
 	const {style} = svg;
 	const rect = new DOMRect(0, 0, box.width, box.height);
 	const content = getContentBox(rect, style, 1);
-	root.style.setProperty('background', style.background, 'important');
-	root.style.setProperty(
-		'background-blend-mode',
-		style.backgroundBlendMode,
-		'important',
-	);
 	// A standalone SVG has no CSS padding box for sizing its background.
 	const images = splitAtTopLevel(style.backgroundImage, ',');
 	if (images.some((image) => image.includes('gradient('))) {
@@ -760,9 +770,22 @@ const restoreSvgBox = (
 			}
 
 			const {tile, area, rx, ry} = entry;
-			sizes.push(tile.width + 'px ' + tile.height + 'px');
+			// Firefox sizes standalone SVG backgrounds against the raster at
+			// CSS zoom. Keep single tiles relative to the viewport. Repeated
+			// tiles need their exact pitch to avoid rounding at each seam.
+			const length = (value: number, basis: number) =>
+				rx === 'no-repeat' && ry === 'no-repeat' && basis !== 0
+					? (value / basis) * 100 + '%'
+					: value + 'px';
+			sizes.push(
+				length(tile.width, viewport.width) +
+					' ' +
+					length(tile.height, viewport.height),
+			);
 			positions.push(
-				tile.x - viewport.x + 'px ' + (tile.y - viewport.y) + 'px',
+				length(tile.x - viewport.x, viewport.width - tile.width) +
+					' ' +
+					length(tile.y - viewport.y, viewport.height - tile.height),
 			);
 			// Round has already fitted the tile to its original positioning area.
 			const horizontal = resolveRepeat(rx, area.width, tile.width);
@@ -1234,11 +1257,10 @@ export const turnSvgWithBackgroundIntoDrawable = (
 			: 'none';
 	const resolvedPaint = inlineBackground
 		? [
-				'background',
+				...backgroundProperties(rootStyle),
 				'background-blend-mode',
 				'image-rendering',
-				// Firefox can omit the shorthand for layered backgrounds.
-				...(rootStyle.background ? [] : ['background-size']),
+				'text-shadow',
 				'box-sizing',
 				'padding',
 				'border-width',
@@ -1943,18 +1965,24 @@ export const turnSvgWithBackgroundIntoDrawable = (
 					// The nested SVG no longer participates in CSS box layout.
 					// Keep its content origin and let the canvas paint the border.
 					if (!borderInImage) svgBoxFallbacks.add(image);
+					const {style} = svgForSerialization;
+					for (const property of backgroundProperties(style))
+						imageRoot.style.setProperty(
+							property,
+							style.getPropertyValue(property),
+							'important',
+						);
+					imageRoot.style.setProperty(
+						'background-blend-mode',
+						style.backgroundBlendMode,
+						'important',
+					);
 					if (box) {
 						restoreSvgBox(
 							imageRoot,
 							svgForSerialization,
 							box,
 							borderInImage ? null : image,
-						);
-					} else {
-						imageRoot.style.setProperty(
-							'background',
-							svgForSerialization.style.background,
-							'important',
 						);
 					}
 
