@@ -508,6 +508,95 @@ export const filterMargin = (
 	};
 };
 
+const wrapFilteredRetry = ({
+	imageRoot,
+	box,
+	filter,
+	margin,
+	style,
+	agent,
+}: {
+	imageRoot: SVGSVGElement;
+	box: {width: number; height: number};
+	filter: string;
+	margin: ReturnType<typeof filterMargin>;
+	style: CSSStyleDeclaration;
+	agent: string;
+}) => {
+	const asImage = (root: SVGSVGElement) =>
+		'data:image/svg+xml;charset=utf-8,' +
+		encodeURIComponent(serializeSvg(root));
+	const pad = {left: 0, right: 0, top: 0, bottom: 0, ...margin};
+	// An edge without shadow ink must clamp to the source edge during resampling.
+	if (
+		margin &&
+		filter.includes('drop-shadow(') &&
+		style.outlineStyle === 'none'
+	) {
+		const bounds = parseFilterOutsets(filter);
+		for (const edge of ['top', 'right', 'bottom', 'left'] as const)
+			if (!bounds[edge]) pad[edge] = 0;
+	}
+
+	const wrapper = imageRoot.ownerDocument.createElementNS(
+		'http://www.w3.org/2000/svg',
+		'svg',
+	);
+	wrapper.setAttribute('width', String(box.width + pad.left + pad.right));
+	wrapper.setAttribute('height', String(box.height + pad.top + pad.bottom));
+	const source = imageRoot.ownerDocument.createElementNS(
+		'http://www.w3.org/2000/svg',
+		'image',
+	);
+	source.setAttribute('width', String(box.width));
+	source.setAttribute('height', String(box.height));
+	source.setAttribute('x', String(pad.left));
+	source.setAttribute('y', String(pad.top));
+	imageRoot.style.setProperty('filter', 'none', 'important');
+	wrapper.style.filter = filter;
+	imageRoot.style.setProperty(
+		'clip-path',
+		'inset(0 round ' + style.borderRadius + ')',
+		'important',
+	);
+	if ('filter' in OffscreenCanvasRenderingContext2D.prototype)
+		source.style.clipPath =
+			'inset(0 round ' + style.borderRadius + ') fill-box';
+	// Firefox clips the gradient and the nested SVG separately. Keep the
+	// two coverage masks independent where the foreground overlaps a corner.
+	if (agent.includes('Firefox') && style.borderRadius !== '0px') {
+		const background = source.cloneNode(false) as SVGImageElement;
+		background.setAttribute(
+			'href',
+			asImage(imageRoot.cloneNode(false) as SVGSVGElement),
+		);
+		wrapper.appendChild(background);
+		imageRoot.style.setProperty('background', 'none', 'important');
+		source.style.clipPath = 'none';
+	}
+
+	source.setAttribute('href', asImage(imageRoot));
+	wrapper.appendChild(source);
+	if (style.outlineStyle === 'solid') {
+		const line = parseFloat(style.outlineWidth);
+		const gap = parseFloat(style.outlineOffset) + line / 2;
+		const outline = imageRoot.ownerDocument.createElementNS(
+			'http://www.w3.org/2000/svg',
+			'rect',
+		);
+		outline.setAttribute('x', String(pad.left - gap));
+		outline.setAttribute('y', String(pad.top - gap));
+		outline.setAttribute('width', String(box.width + 2 * gap));
+		outline.setAttribute('height', String(box.height + 2 * gap));
+		outline.setAttribute('fill', 'none');
+		outline.setAttribute('stroke', style.outlineColor);
+		outline.setAttribute('stroke-width', String(line));
+		wrapper.appendChild(outline);
+	}
+
+	return {wrapper, pad};
+};
+
 // Filter the background, border and SVG together. Canvas applies the
 // filter after restoring the border where supported. WebKit needs CSS.
 const restoreFallbackFilter = (
@@ -2406,6 +2495,13 @@ export const turnSvgWithBackgroundIntoDrawable = (
 					box && insetShadows !== 'none'
 						? await restoreInset(svgForSerialization, box)
 						: null;
+				// restoreSvgBox removes the border after recording its geometry.
+				const hasBorder = [
+					style.borderTopWidth,
+					style.borderRightWidth,
+					style.borderBottomWidth,
+					style.borderLeftWidth,
+				].some((side) => parseFloat(side) > 0);
 				const fractionalRound =
 					box &&
 					restoreSvgBox(imageRoot, svgForSerialization, box, {
@@ -2454,6 +2550,37 @@ export const turnSvgWithBackgroundIntoDrawable = (
 					shadow.style.imageRendering = 'pixelated';
 					insetImage = shadow;
 					imageRoot.insertBefore(shadow, svgForSerialization);
+				}
+
+				// A standalone SVG cannot paint outside its own viewport. Place it
+				// inside the original filter region before applying the CSS filter.
+				// Canvas can reconstruct borders and mixed background clips separately.
+				const canvasFilterAvailable =
+					'filter' in OffscreenCanvasRenderingContext2D.prototype;
+				if (
+					box &&
+					inlineFilter &&
+					(margin || style.outlineStyle === 'solid') &&
+					!shadows.length &&
+					(!canvasFilterAvailable ||
+						(inlineFilter.includes('blur(') &&
+							!style.backgroundClip.includes(',') &&
+							!hasBorder &&
+							style.outlineStyle === 'none'))
+				) {
+					const {wrapper, pad} = wrapFilteredRetry({
+						imageRoot,
+						box,
+						filter: inlineFilter,
+						margin,
+						style,
+						agent,
+					});
+					if (margin) svgFilterMargins.set(image, pad);
+					// The wrapper already clips the source before filtering. A second
+					// clip at draw time would discard the blur and drop-shadow outsets.
+					svgBoxFallbacks.delete(image);
+					return new Blob([serializeSvg(wrapper)], {type: blob.type});
 				}
 
 				return new Blob([serializeSvg(imageRoot)], {type: blob.type});

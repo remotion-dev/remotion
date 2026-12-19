@@ -1756,6 +1756,22 @@ test.for([
 
 test.for([
 	{
+		name: 'blurred border',
+		zoom: 1,
+		style: {border: '4px solid lime', filter: 'blur(3px)'},
+	},
+	{
+		name: 'rounded blur',
+		zoom: 1,
+		style: {borderRadius: '16px', filter: 'blur(3px)'},
+	},
+	{name: 'blur halo', zoom: 1, style: {filter: 'blur(10px)'}},
+	{
+		name: 'offset shadow',
+		zoom: 1,
+		style: {filter: 'drop-shadow(12px 8px 2px blue)'},
+	},
+	{
 		name: 'outer outline',
 		zoom: 1,
 		style: {outline: '4px solid lime', outlineOffset: 2, filter: 'invert(1)'},
@@ -1780,7 +1796,9 @@ test.for([
 		style: {filter: 'drop-shadow(10px 0 0 black)', transform: 'scale(1.5, 1)'},
 	},
 ])('keeps $name on a filtered SVG blob retry', async ({style, zoom}, t) => {
-	if (!('filter' in OffscreenCanvasRenderingContext2D.prototype))
+	// Firefox still rounds overlapping SVG and background edge coverage
+	// differently on the standalone path.
+	if ('borderRadius' in style && t.task.file.projectName === 'firefox')
 		return t.skip();
 	const composition = {
 		...repeatingGradients,
@@ -1816,7 +1834,7 @@ test.for([
 			})
 		).blob({format: 'png'});
 	// The normal SVG keeps the decorations and filter in the same CSS
-	// group. A blob retry must reconstruct that group on the canvas.
+	// group. A blob retry must reconstruct that group without foreignObject.
 	const normal = await render();
 	const src = vi
 		.spyOn(HTMLImageElement.prototype, 'src', 'set')
