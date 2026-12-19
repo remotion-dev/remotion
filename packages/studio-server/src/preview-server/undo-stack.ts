@@ -511,7 +511,6 @@ export function replaySourceHistory(
 				absolutePath: filePath,
 				remappings: nodePathRemappings.map(
 					(remapping): SequenceNodePathRemapping => ({
-						...(remapping.effectsOnly ? {effectsOnly: true as const} : {}),
 						oldNodePath: remapping.newNodePath,
 						newNodePath: remapping.oldNodePath,
 						...(remapping.newJsxName === undefined
