@@ -777,7 +777,7 @@ test('resolves nested SVG instance visibility for each filtered frame', async (t
 	const Component = () => {
 		const frame = useCurrentFrame();
 		return (
-			<div style={{width: 128, height: 32, background: 'white'}}>
+			<div style={{width: 256, height: 32, background: 'white'}}>
 				<style>{'.instance-alias { --show: var(--outer, hidden) }'}</style>
 				<svg style={{position: 'absolute'}} width={0} height={0}>
 					<defs>
@@ -792,7 +792,16 @@ test('resolves nested SVG instance visibility for each filtered frame', async (t
 						</filter>
 					</defs>
 				</svg>
-				{['direct', 'nested', 'override', 'alias'].map((name, index) => (
+				{[
+					'direct',
+					'nested',
+					'override',
+					'alias',
+					'hidden-use',
+					'local',
+					'hidden-group',
+					'hidden-rect',
+				].map((name, index) => (
 					<div
 						key={name}
 						style={{
@@ -813,7 +822,9 @@ test('resolves nested SVG instance visibility for each filtered frame', async (t
 							<defs>
 								<rect
 									id={'icon-' + name}
+									display={name === 'hidden-rect' ? 'none' : undefined}
 									style={{
+										...(name === 'local' ? {'--show': 'hidden'} : {}),
 										visibility:
 											'var(--show, hidden)' as React.CSSProperties['visibility'],
 									}}
@@ -821,7 +832,10 @@ test('resolves nested SVG instance visibility for each filtered frame', async (t
 									height={32}
 									fill="lime"
 								/>
-								<g id={'group-' + name}>
+								<g
+									id={'group-' + name}
+									display={name === 'hidden-group' ? 'none' : undefined}
+								>
 									<use
 										className={name === 'alias' ? 'instance-alias' : undefined}
 										href={'#icon-' + name}
@@ -834,6 +848,7 @@ test('resolves nested SVG instance visibility for each filtered frame', async (t
 								</g>
 							</defs>
 							<use
+								display={name === 'hidden-use' ? 'none' : undefined}
 								href={(index === 0 ? '#icon-' : '#group-') + name}
 								style={
 									{
@@ -851,7 +866,7 @@ test('resolves nested SVG instance visibility for each filtered frame', async (t
 	const composition = {
 		id: 'filter-instances',
 		component: Component,
-		width: 128,
+		width: 256,
 		height: 32,
 		durationInFrames: 3,
 		fps: 30,
@@ -874,4 +889,66 @@ test('resolves nested SVG instance visibility for each filtered frame', async (t
 			await frame.blob({format: 'png'}),
 		);
 	}
+});
+
+test('keeps the expanded filter region under a centered scale in WebKit', async (t) => {
+	if (t.task.file.projectName !== 'webkit') return t.skip();
+	const composition = {
+		id: 'scaled-filter-region',
+		width: 800,
+		height: 400,
+		durationInFrames: 1,
+		fps: 30,
+		component: () => (
+			<div style={{width: 800, height: 400, background: 'white'}}>
+				<svg width={0} height={0} style={{position: 'absolute'}}>
+					<defs>
+						<filter
+							id="scaled-offset"
+							filterUnits="userSpaceOnUse"
+							x={0}
+							y={0}
+							width={140}
+							height={140}
+						>
+							<feOffset dx={40} dy={40} />
+						</filter>
+					</defs>
+				</svg>
+				{['layer', 'parent'].map((target, index) => {
+					const layer = (
+						<div
+							style={{
+								width: 100,
+								height: 100,
+								transform: target === 'layer' ? 'scale(2)' : 'none',
+								backgroundColor: 'red',
+								filter: 'url(#scaled-offset)',
+							}}
+						/>
+					);
+					return (
+						<div
+							key={target}
+							style={{
+								position: 'absolute',
+								left: 100 + 400 * index,
+								top: 100,
+								width: 100,
+								height: 100,
+								opacity: 0.5,
+							}}
+						>
+							{target === 'parent' ? (
+								<div style={{transform: 'scale(2)'}}>{layer}</div>
+							) : (
+								layer
+							)}
+						</div>
+					);
+				})}
+			</div>
+		),
+	};
+	await expectNativePixels({composition, frame: 0, scale: 1});
 });
