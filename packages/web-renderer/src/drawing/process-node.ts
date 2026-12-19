@@ -796,7 +796,9 @@ export const processNode = async ({
 			// the original element dimensions, independent of the layer rect.
 			(filter
 				? filteredGradients || spatialFilter
-				: opacity < 1 || precompositing.needsMaskImage) &&
+				: opacity < 1 ||
+					precompositing.needsMaskImage ||
+					precompositing.needsBlendMode !== null) &&
 			!is3DPrecomposition &&
 			(!precompositing.needsSvgClip ||
 				(spatialFilter && typeof precompositing.needsSvgClip === 'string')) &&
