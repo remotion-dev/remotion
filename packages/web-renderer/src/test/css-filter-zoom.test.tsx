@@ -282,7 +282,7 @@ test.for(['blur(2px)', 'drop-shadow(-4px 0 0 blue)'])(
 	},
 );
 
-test.for(['blur', 'opacity'])(
+test.for(['blur', 'opacity', 'drop-shadow'])(
 	'keeps a rotated shadow inside a zoomed %s layer',
 	async (mode) => {
 		const render = async (rotated: boolean) => {
@@ -306,7 +306,13 @@ test.for(['blur', 'opacity'])(
 								style={
 									mode === 'blur'
 										? {zoom: 2, width: 20, height: 20, filter: 'blur(1px)'}
-										: {width: 40, height: 120, opacity: 0.5}
+										: mode === 'drop-shadow'
+											? {
+													width: 40,
+													height: 120,
+													filter: 'drop-shadow(1px 0 0 green)',
+												}
+											: {width: 40, height: 120, opacity: 0.5}
 								}
 							>
 								<div
