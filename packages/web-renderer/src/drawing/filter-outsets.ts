@@ -1,5 +1,22 @@
 import {splitAtTopLevel} from './background-image-rect';
 
+const shadowLengths = (params: string) =>
+	splitAtTopLevel(params, ' ')
+		.map((value) => parseFloat(value))
+		.filter(Number.isFinite);
+
+export const hasPixelAlignedShadow = (filter: string) => {
+	if (
+		!filter.startsWith('drop-shadow(') ||
+		splitAtTopLevel(filter, ' ').length !== 1
+	)
+		return false;
+	const [x, y, blur = 0] = shadowLengths(
+		filter.slice('drop-shadow('.length, -1),
+	);
+	return blur === 0 && Number.isInteger(x) && Number.isInteger(y);
+};
+
 export const parseFilterOutsets = (
 	filter: string,
 ): {left: number; right: number; top: number; bottom: number} => {
@@ -15,9 +32,7 @@ export const parseFilterOutsets = (
 
 		// Color functions own their channel numbers. Only top-level length
 		// tokens contribute shadow offsets and blur.
-		const numbers = splitAtTopLevel(params, ' ')
-			.map((value) => parseFloat(value))
-			.filter(Number.isFinite);
+		const numbers = shadowLengths(params);
 
 		// drop-shadow takes: offset-x, offset-y, [blur-radius]
 		// Standard order is: offset-x offset-y blur color
