@@ -60,6 +60,18 @@ How the prop is written in the source, as returned by [`getEditorPropStatuses()`
 
 The composition frame to convert.
 
+### schema?
+
+<AvailableFrom v="4.0.551" />
+
+The interactivity schema of the element or of the effect. Pass it together with `key` so that a static prop with the `frame-callback` keyframe syntax, such as `playbackRate`, uses the clock of the callback, as [`getEditorKeyframeToggle()`](/docs/sdk/get-editor-keyframe-toggle) does. Without it, a static prop is converted with the clock of the component.
+
+### key?
+
+<AvailableFrom v="4.0.551" />
+
+The interactivity schema key in dot notation, for example `playbackRate`.
+
 ## Return value
 
 The frame in the clock of the interpolation. For a frame callback, this is the argument passed to the callback. Multiple composition frames can map to the same callback frame across loops. The result is `NaN` outside the visible ranges of that layer.

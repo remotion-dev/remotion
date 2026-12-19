@@ -133,13 +133,38 @@ export const getEditorKeyframes = ({
  */
 export const getEditorKeyframeSourceFrame = ({
 	track,
-	propStatus,
+	propStatus: sourceStatus,
 	frame,
+	schema,
+	key,
 }: {
 	readonly track: EditorKeyframeTrack;
 	readonly propStatus: CanUpdateSequencePropStatus | null;
 	readonly frame: number;
+	/** The interactivity schema of the element or of the effect. Pass it together with `key` so that a static `frame-callback` prop such as `playbackRate` uses the clock of the callback. */
+	readonly schema?: InteractivitySchema;
+	/** The interactivity schema key in dot notation, e.g. `playbackRate`. */
+	readonly key?: string;
 }): number => {
+	// A static callback prop has no keyframes that reveal its syntax, so the
+	// schema tells whether it follows the clock of the callback, like
+	// `getEditorKeyframeToggle()` does.
+	const field =
+		schema === undefined || key === undefined
+			? undefined
+			: Internals.getFlatSchemaWithAllKeys(schema)[key];
+	const timing =
+		sourceStatus?.status === 'static' &&
+		field?.type === 'number' &&
+		field.keyframeSyntax === 'frame-callback' &&
+		'sequence' in track
+			? getLayerKeyframeTiming(track.sequence)?.callback
+			: null;
+	const propStatus =
+		timing && sourceStatus?.status === 'static'
+			? getStaticCallbackStatus(sourceStatus, timing)
+			: sourceStatus;
+
 	if (
 		!propStatus &&
 		'sequence' in track &&
@@ -272,7 +297,13 @@ export const getEditorPropValueAtFrame = ({
 	readonly propStatus: CanUpdateSequencePropStatus;
 	readonly frame: number;
 }): unknown | null => {
-	const sourceFrame = getEditorKeyframeSourceFrame({track, propStatus, frame});
+	const sourceFrame = getEditorKeyframeSourceFrame({
+		track,
+		propStatus,
+		frame,
+		schema,
+		key,
+	});
 	if (!Number.isFinite(sourceFrame)) return null;
 	return getEditorKeyframeValueAtSourceFrame({
 		propStatus,
