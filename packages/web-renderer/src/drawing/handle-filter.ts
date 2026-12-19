@@ -17,18 +17,18 @@ import {needsCjkFilterGroup} from './text/cjk';
  * Expands the element's bounding rect (including all children) to accommodate drop-shadow spread.
  */
 export const getPrecomposeRectForFilter = ({
-	filterRoot = null,
+	filterRoot,
 	element,
 	filter,
 }: {
-	filterRoot?: Element | null;
+	filterRoot: Element | null;
 	element: HTMLElement | SVGElement;
 	filter: string;
 }): DOMRect => {
 	// Use getBiggestBoundingClientRect to include all children that may overflow
 	const elementRect = getBiggestBoundingClientRect(
 		element,
-		{scope: 'subtree', filterRoot},
+		{includePaintOutsets: true, scope: 'subtree', filterRoot},
 		// A stacked background also forces the entire subtree into this layer.
 		element.hasChildNodes() &&
 			getLinearLayers(getComputedStyle(element)) !== null
@@ -129,6 +129,7 @@ export const applySvgFilterToPrecomposedCanvas = ({
 	// Only graphs with qualified geometry use this document-backed stage.
 	// Leave other URL filters on the existing draw path without cropping input.
 	const geometry = getSvgFilterGeometry({
+		zoom: null,
 		filter,
 		ownerDocument,
 		width: sourceRect.width / scale,

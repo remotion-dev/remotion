@@ -14,6 +14,8 @@ import {createSvgClipMask} from './svg-clip-mask';
 
 export const getPrecomposeRectForMask = (element: HTMLElement | SVGElement) => {
 	const boundingRect = getBiggestBoundingClientRect(element, {
+		includePaintOutsets: true,
+		filterRoot: null,
 		scope: 'subtree',
 	});
 

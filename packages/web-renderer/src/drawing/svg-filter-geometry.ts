@@ -33,14 +33,14 @@ const supportsRebasing = (
 };
 
 export const getSvgFilterGeometry = ({
-	zoom = 1,
+	zoom,
 	filter,
 	ownerDocument,
 	width,
 	height,
 }: {
 	filter: string;
-	zoom?: number;
+	zoom: number | null;
 	ownerDocument: Document;
 	width: number;
 	height: number;
@@ -104,7 +104,7 @@ export const getSvgFilterGeometry = ({
 			? (value.baseVal.valueInSpecifiedUnits / 100) * axis
 			: objectBoundingBox
 				? value.baseVal.value * axis
-				: value.baseVal.value * zoom;
+				: value.baseVal.value * (zoom ?? 1);
 	const rect = new DOMRect(
 		length(element.x, width),
 		length(element.y, height),
