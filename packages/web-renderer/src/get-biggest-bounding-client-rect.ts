@@ -472,7 +472,7 @@ export const getBiggestBoundingClientRect = (
 				const expansion = parseFilterOutsets(style.filter);
 				// The child renderer paints into the declared SVG filter region.
 				// Include it once at its owner, before applying ancestor filter outsets.
-				if (ancestor === currentElement && style.filter.startsWith('url(')) {
+				if (ancestor === currentElement && style.filter.includes('url(')) {
 					const {width, height} =
 						(!matrix.isIdentity
 							? measureInkPlane(element, ancestor)?.rect
