@@ -938,7 +938,7 @@ const guardCaptureSize = () => {
 
 test.for(
 	['100000px 0', '-100000px 0', '0 100000px', '0 -100000px'].flatMap((offset) =>
-		['filter', 'mask', 'blend', 'bright blend'].map((group) => ({
+		['filter', 'mask', 'blend', 'bright blend', 'isolation'].map((group) => ({
 			offset,
 			group,
 		})),
@@ -960,6 +960,7 @@ test.for(
 				component: () => (
 					<div
 						style={{
+							isolation: group === 'isolation' ? 'isolate' : undefined,
 							width: group === 'mask' ? 160 : 80,
 							mixBlendMode: group.endsWith('blend') ? 'multiply' : undefined,
 							height: 20,
@@ -978,6 +979,7 @@ test.for(
 					>
 						<div
 							style={{
+								mixBlendMode: group === 'isolation' ? 'multiply' : undefined,
 								width: 5,
 								height: 5,
 								zoom: 2,

@@ -799,7 +799,7 @@ export const processNode = async ({
 				spatialFilter ||
 				opacity < 1 ||
 				precompositing.needsMaskImage ||
-				precompositing.needsBlendMode !== null) &&
+				needsGroup) &&
 			!is3DPrecomposition &&
 			(!precompositing.needsSvgClip ||
 				(spatialFilter && typeof precompositing.needsSvgClip === 'string')) &&
