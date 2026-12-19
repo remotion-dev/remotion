@@ -256,29 +256,38 @@ export const getVisibleLayerGeometry = ({
 	// Filter lengths are scaled in the source canvas before compositing.
 	// For a rightward shadow, the visible output needs samples to its left.
 	const outsets = filter ? parseFilterOutsets(filter) : null;
+	// The SVG fallback insets its source image by the filter's own padding.
+	// Reserve that space in addition to the opposite edge's input halo.
+	const inset = !('filter' in OffscreenCanvasRenderingContext2D.prototype)
+		? outsets
+		: null;
 	const left = Math.max(
 		0,
 		Math.floor((visible.left - rect.left) * xPixelsPerUnit) -
 			padding -
-			Math.ceil((outsets?.right ?? 0) * scale),
+			(Math.ceil((outsets?.right ?? 0) * scale) +
+				Math.ceil((inset?.left ?? 0) * scale)),
 	);
 	const top = Math.max(
 		0,
 		Math.floor((visible.top - rect.top) * yPixelsPerUnit) -
 			padding -
-			Math.ceil((outsets?.bottom ?? 0) * scale),
+			(Math.ceil((outsets?.bottom ?? 0) * scale) +
+				Math.ceil((inset?.top ?? 0) * scale)),
 	);
 	const right = Math.min(
 		width,
 		Math.ceil((visible.right - rect.left) * xPixelsPerUnit) +
 			padding +
-			Math.ceil((outsets?.left ?? 0) * scale),
+			(Math.ceil((outsets?.left ?? 0) * scale) +
+				Math.ceil((inset?.right ?? 0) * scale)),
 	);
 	const bottom = Math.min(
 		height,
 		Math.ceil((visible.bottom - rect.top) * yPixelsPerUnit) +
 			padding +
-			Math.ceil((outsets?.top ?? 0) * scale),
+			(Math.ceil((outsets?.top ?? 0) * scale) +
+				Math.ceil((inset?.bottom ?? 0) * scale)),
 	);
 	// A singular transform has no drawable area and its inverse contains NaNs.
 	if (!(right > left && bottom > top)) return null;

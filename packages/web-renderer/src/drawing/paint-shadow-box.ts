@@ -1,5 +1,5 @@
 import type {VisibilitySnapshot} from '../internal-state';
-import {getShadowOutsets} from './draw-box-shadow';
+import {getShadowOutsets, parseBoxShadow} from './draw-box-shadow';
 import {isSingleBackgroundFill} from './opacity';
 
 const images = new WeakMap<
@@ -90,6 +90,13 @@ export const prepareShadowBox = async ({
 	visibility: VisibilitySnapshot | null;
 }) => {
 	const {width, height} = dimensions;
+	const zoom = element.currentCSSZoom ?? 1;
+	const shape = style.getPropertyValue('corner-shape');
+	const chromium = /Chrome\/|Chromium\//.test(
+		element.ownerDocument.defaultView?.navigator.userAgent ?? '',
+	);
+	const customCorners =
+		shape && shape !== 'round' && shape !== 'superellipse(1)';
 	const left = dimensions.left + totalMatrix.e - parentRect.x;
 	const top = dimensions.top + totalMatrix.f - parentRect.y;
 	if (
@@ -98,6 +105,8 @@ export const prepareShadowBox = async ({
 		) ||
 		width <= 0 ||
 		height <= 0 ||
+		// Ordinary zoomed shadows use the canvas path. It only draws round corners.
+		(zoom !== 1 && !customCorners) ||
 		![width, height, left, top].every(Number.isInteger) ||
 		style.backgroundClip !== 'border-box' ||
 		style.backgroundImage !== 'none' ||
@@ -106,14 +115,22 @@ export const prepareShadowBox = async ({
 		style.clipPath !== 'none' ||
 		style.filter !== 'none' ||
 		style.backdropFilter !== 'none' ||
-		!/Chrome\/|Chromium\//.test(
-			element.ownerDocument.defaultView?.navigator.userAgent ?? '',
-		) ||
+		(!customCorners && !chromium) ||
 		!ctx.getTransform().isIdentity ||
 		ctx.globalAlpha !== 1
 	)
 		return null;
-	const {x, y, right, bottom} = getShadowOutsets(style.boxShadow, 'ordinary');
+	// Layout is already zoomed. Scale absolute CSS lengths exactly once,
+	// leaving percentages relative to the measured border box.
+	const lengths = (value: string) =>
+		zoom === 1
+			? value
+			: value.replace(
+					/(-?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)px/gi,
+					(_, n) => Number(n) * zoom + 'px',
+				);
+	const boxShadow = lengths(style.boxShadow);
+	const {x, y, right, bottom} = getShadowOutsets(boxShadow, 'ordinary');
 	const w = width + x + right;
 	const h = height + y + bottom;
 	if (w > 4096 || h > 4096) return null;
@@ -125,11 +142,38 @@ export const prepareShadowBox = async ({
 		width: width + 'px',
 		height: height + 'px',
 		backgroundColor: style.backgroundColor,
-		borderRadius: style.borderRadius,
-		boxShadow: style.boxShadow,
+		borderRadius: lengths(style.borderRadius),
+		boxShadow: chromium ? boxShadow : 'none',
 		opacity: String(opacity),
 	});
-	box.style.setProperty('corner-shape', style.getPropertyValue('corner-shape'));
+	let behind = '';
+	if (!chromium) {
+		// WebKit paints the Y offset upside down in SVG image shadows. Place
+		// hard silhouettes explicitly, preserving the same authored corners.
+		const shadows = parseBoxShadow(boxShadow);
+		if (
+			opacity !== 1 ||
+			!style.backgroundColor.startsWith('rgb(') ||
+			!shadows.length ||
+			shadows.some(
+				(shadow) => shadow.inset || shadow.blurRadius || shadow.spreadRadius,
+			)
+		)
+			return null;
+
+		for (const {offsetX, offsetY, color} of shadows.reverse()) {
+			const copy = box.cloneNode(false) as HTMLDivElement;
+			copy.style.left = x + offsetX + 'px';
+			copy.style.top = y + offsetY + 'px';
+			copy.style.backgroundColor = color;
+			copy.setAttribute(
+				'style',
+				copy.style.cssText + ';corner-shape:' + shape + ';',
+			);
+			behind += new XMLSerializer().serializeToString(copy);
+		}
+	}
+
 	const fill =
 		visibility && style.overflow === 'hidden' && style.borderRadius !== '0px'
 			? getClippedFill(element, dimensions, visibility)
@@ -139,7 +183,14 @@ export const prepareShadowBox = async ({
 		box.appendChild(fill);
 	}
 
-	const markup = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><foreignObject width="${w}" height="${h}">${new XMLSerializer().serializeToString(box)}</foreignObject></svg>`;
+	// Keep the longhands separate. WebKit can serialize a corner
+	// shorthand that loses the bevel when parsed in an SVG image.
+	if (customCorners)
+		box.setAttribute(
+			'style',
+			box.style.cssText + ';corner-shape:' + shape + ';',
+		);
+	const markup = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><foreignObject width="${w}" height="${h}">${behind}${new XMLSerializer().serializeToString(box)}</foreignObject></svg>`;
 	const prev = images.get(element);
 	let image = prev?.image;
 	if (!image || prev?.markup !== markup) {

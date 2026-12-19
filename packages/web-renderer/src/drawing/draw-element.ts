@@ -208,6 +208,7 @@ export const drawElement = async ({
 		{type: 'circle'}
 	> | null = null;
 	if (
+		internalState.promotedClip !== element &&
 		!decorated &&
 		(computedStyle.clipPath.startsWith('inset(') ||
 			computedStyle.clipPath.startsWith('circle(')) &&
@@ -263,7 +264,10 @@ export const drawElement = async ({
 
 	const finishClipPath = setClipPath({
 		ctx: context,
-		clipPath: fillRect || circle ? 'none' : computedStyle.clipPath,
+		clipPath:
+			fillRect || circle || internalState.promotedClip === element
+				? 'none'
+				: computedStyle.clipPath,
 		element,
 		rect,
 	});
@@ -294,6 +298,7 @@ export const drawElement = async ({
 		// Rounded backdrops already include the shadow on their foreground layer.
 		if (!blurred || radius === 0)
 			drawBorderRadius({
+				element,
 				ctx: context,
 				computedStyle,
 				rect,
@@ -308,6 +313,7 @@ export const drawElement = async ({
 			const layer = layers?.[i] ?? computedStyle;
 			const clip = layers ? layer.backgroundClip : backgroundClip;
 			finishBorderRadius = setBorderRadius({
+				zoom: 1,
 				ctx: context,
 				rect,
 				borderRadius,
@@ -359,6 +365,7 @@ export const drawElement = async ({
 			finishBorderRadius();
 
 			drawBorderRadius({
+				element,
 				ctx: context,
 				computedStyle,
 				rect,
@@ -367,6 +374,7 @@ export const drawElement = async ({
 			});
 
 			finishBorderRadius = setBorderRadius({
+				zoom: 1,
 				ctx: context,
 				rect,
 				borderRadius,
@@ -398,6 +406,7 @@ export const drawElement = async ({
 		// A hidden root suppresses its own box paint, but <use> can resolve
 		// visibility differently in each instance. Let the SVG paint its contents.
 		const finishRadius = setBorderRadius({
+			zoom: 1,
 			ctx: context,
 			rect,
 			borderRadius,

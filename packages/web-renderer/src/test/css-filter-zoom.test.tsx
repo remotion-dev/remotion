@@ -1,0 +1,1053 @@
+import {expect, test, vi} from 'vitest';
+import {renderStillOnWeb} from '../render-still-on-web';
+import '../symbol-dispose';
+import {expectNativePixels} from './expect-native-pixels';
+import {compareNativePixels} from './native-reference';
+
+test('scales drop shadow offsets and blur radii under direct and inherited zoom', async () => {
+	const composition = {
+		id: 'zoomed-drop-shadow',
+		width: 352,
+		height: 216,
+		durationInFrames: 1,
+		fps: 30,
+		component: () => (
+			<div style={{width: 352, height: 216, backgroundColor: 'white'}}>
+				<div style={{position: 'absolute', left: 10, top: 44}}>
+					<div style={{zoom: 2, width: 8, height: 8, filter: 'blur(1px)'}}>
+						<div
+							style={{
+								width: 8,
+								height: 8,
+								backgroundColor: 'red',
+								transform: 'rotate(90deg)',
+								boxShadow: '16px 0 0 blue',
+							}}
+						/>
+					</div>
+				</div>
+				<div style={{position: 'absolute', left: 60, top: 56}}>
+					<div
+						style={{
+							zoom: 2,
+							width: 40,
+							height: 20,
+							filter: 'drop-shadow(1px 0 0 green)',
+						}}
+					>
+						<div
+							style={{
+								width: 5,
+								height: 5,
+								backgroundColor: 'red',
+								filter: 'drop-shadow(40px 0 0 blue)',
+							}}
+						/>
+					</div>
+				</div>
+				<div
+					style={{
+						position: 'absolute',
+						left: 160,
+						top: 92,
+						width: 80,
+						height: 10,
+						filter: 'drop-shadow(1px 0 0 green)',
+					}}
+				>
+					<div
+						style={{
+							zoom: 2,
+							width: 5,
+							height: 5,
+							backgroundColor: 'red',
+							filter: 'drop-shadow(40px 0 0 blue)',
+						}}
+					/>
+				</div>
+				{[0.5, 1, 1.5, 2].map((zoom, i) => (
+					<div
+						key={zoom}
+						style={{position: 'absolute', left: 4 + i * 88, top: 6}}
+					>
+						<div
+							style={{
+								zoom,
+								width: 24,
+								height: 24,
+								backgroundColor: '#245bff',
+								filter: 'drop-shadow(16px 8px 0 #ff7540)',
+							}}
+						/>
+						<div style={{position: 'absolute', left: 24, top: 110}}>
+							<div style={{zoom}}>
+								<div
+									style={{
+										width: 24,
+										height: 24,
+										backgroundColor: '#245bff',
+										transform: 'rotate(90deg)',
+										filter: 'drop-shadow(-16px 8px 0 #ff7540)',
+									}}
+								/>
+							</div>
+						</div>
+						<div style={{position: 'absolute', left: 16, top: 166}}>
+							<div
+								style={{
+									zoom,
+									width: 12,
+									height: 12,
+									backgroundColor: '#245bff',
+									filter: 'blur(2px)',
+								}}
+							/>
+						</div>
+					</div>
+				))}
+			</div>
+		),
+	};
+	await expectNativePixels({composition, frame: 0, scale: 1});
+});
+
+test('keeps child shadow ink and clips the filtered output at CSS zoom', async () => {
+	const composition = {
+		id: 'zoomed-filter-clip',
+		width: 396,
+		height: 80,
+		durationInFrames: 1,
+		fps: 30,
+		component: () => (
+			<div style={{width: 396, height: 80, backgroundColor: 'white'}}>
+				{[
+					'none',
+					'inset(4px)',
+					'circle(50%)',
+					'polygon(0 0,100% 0,0 100%)',
+					'path("M4 4 H16 V16 H4 Z")',
+				].map((clipPath, i) => (
+					<div
+						key={clipPath}
+						style={{
+							position: 'absolute',
+							left: i === 0 ? 16 : 96 + i * 60,
+							top: 20,
+						}}
+					>
+						<div
+							style={{
+								zoom: 2,
+								width: 20,
+								height: 20,
+								backgroundColor: 'red',
+								filter: 'blur(2px)',
+								clipPath,
+							}}
+						>
+							{i === 0 ? (
+								<div
+									style={{
+										width: 20,
+										height: 20,
+										backgroundColor: 'red',
+										filter: 'drop-shadow(40px 0 0 blue)',
+									}}
+								/>
+							) : null}
+						</div>
+					</div>
+				))}
+			</div>
+		),
+	};
+	const result = await renderStillOnWeb({
+		composition,
+		frame: 0,
+		licenseKey: 'free-license',
+		inputProps: {},
+		allowHtmlInCanvas: false,
+	});
+	const canvas = await result.canvas();
+	const ctx = canvas.getContext('2d')!;
+	const pixel = (x: number, y: number) =>
+		Array.from(ctx.getImageData(x, y, 1, 1).data);
+	expect(pixel(116, 40)).toEqual([0, 0, 255, 255]);
+	// The filter sees the full box before the inset clips it.
+	expect(pixel(163, 40)).toEqual([255, 255, 255, 255]);
+	expect(pixel(176, 40)).toEqual([255, 0, 0, 255]);
+	// The 4px inset and path describe identical squares under zoom.
+	expect(ctx.getImageData(332, 16, 48, 48).data).toEqual(
+		ctx.getImageData(152, 16, 48, 48).data,
+	);
+	for (const left of [156, 216, 276, 336]) {
+		expect(pixel(left - 1, 40)).toEqual([255, 255, 255, 255]);
+		expect(pixel(left + 40, 40)).toEqual([255, 255, 255, 255]);
+	}
+
+	expect(pixel(217, 21)).toEqual([255, 255, 255, 255]);
+	expect(pixel(310, 54)).toEqual([255, 255, 255, 255]);
+});
+
+test.for(['blur(2px)', 'drop-shadow(-4px 0 0 blue)'])(
+	'bounds zoomed %s surfaces without dropping offscreen ink',
+	async (filter, t) => {
+		vi.stubGlobal(
+			'OffscreenCanvas',
+			class extends OffscreenCanvas {
+				constructor(width: number, height: number) {
+					if (width > 1024 || height > 1024)
+						throw new Error('Excessive filter surface ' + width + 'x' + height);
+					super(width, height);
+				}
+			},
+		);
+		t.onTestFinished(() => {
+			vi.unstubAllGlobals();
+		});
+		const render = async (distant: boolean, clipPath: string) => {
+			const composition = {
+				id: 'bounded-zoom',
+				width: 160,
+				height: 80,
+				fps: 30,
+				durationInFrames: 1,
+				component: () => (
+					<div
+						style={{position: 'absolute', inset: 0, backgroundColor: 'white'}}
+					>
+						<div
+							style={{
+								position: 'absolute',
+								left: 8,
+								top: 10,
+								width: 20,
+								height: 20,
+								zoom: 2,
+								clipPath,
+								backgroundColor: 'red',
+								filter,
+							}}
+						>
+							<div
+								style={{
+									position: 'absolute',
+									left: 72,
+									top: 0,
+									width: 10,
+									height: 20,
+									backgroundColor: 'blue',
+								}}
+							/>
+							{distant ? (
+								<div
+									style={{
+										position: 'absolute',
+										left: 100000,
+										top: 0,
+										width: 10,
+										height: 10,
+										backgroundColor: 'green',
+									}}
+								/>
+							) : null}
+						</div>
+					</div>
+				),
+			};
+			const result = await renderStillOnWeb({
+				composition,
+				frame: 0,
+				licenseKey: 'free-license',
+				inputProps: {},
+				allowHtmlInCanvas: false,
+			});
+			const canvas = await result.canvas();
+			return canvas.getContext('2d')!.getImageData(0, 0, 160, 80).data;
+		};
+
+		for (const clip of ['none', 'inset(10%)']) {
+			const expected = await render(false, clip);
+			const actual = await render(true, clip);
+			expect(actual.every((value, index) => value === expected[index])).toBe(
+				true,
+			);
+			const center = (40 * 160 + 36) * 4;
+			expect([...actual.slice(center, center + 4)]).toEqual([255, 0, 0, 255]);
+			const edge = (40 * 160 + 159) * 4;
+			if (clip === 'none') expect(actual[edge]).toBeLessThan(actual[edge + 2]);
+			else
+				expect([...actual.slice(edge, edge + 4)]).toEqual([255, 255, 255, 255]);
+		}
+	},
+);
+
+test.for(['blur', 'opacity', 'drop-shadow', 'blend'])(
+	'keeps a rotated shadow inside a zoomed %s layer',
+	async (mode) => {
+		const render = async (rotated: boolean) => {
+			const result = await renderStillOnWeb({
+				composition: {
+					id: 'rotated-shadow',
+					width: 72,
+					height: 232,
+					durationInFrames: 1,
+					fps: 30,
+					component: () => (
+						<div
+							style={{
+								width: 72,
+								height: 232,
+								backgroundColor: 'white',
+								padding: 16,
+							}}
+						>
+							<div
+								style={
+									mode === 'blur'
+										? {zoom: 2, width: 20, height: 20, filter: 'blur(1px)'}
+										: mode === 'drop-shadow'
+											? {
+													width: 40,
+													height: 120,
+													filter: 'drop-shadow(1px 0 0 green)',
+												}
+											: mode === 'blend'
+												? {width: 40, height: 120, mixBlendMode: 'multiply'}
+												: {width: 40, height: 120, opacity: 0.5}
+								}
+							>
+								<div
+									style={{
+										width: 20,
+										height: 20,
+										backgroundColor: 'red',
+										zoom: mode === 'blur' ? 1 : 2,
+										transform: rotated ? 'rotate(90deg)' : 'none',
+										boxShadow: rotated ? '80px 0 0 blue' : '0 80px 0 blue',
+									}}
+								/>
+							</div>
+						</div>
+					),
+				},
+				frame: 0,
+				licenseKey: 'free-license',
+				inputProps: {},
+				allowHtmlInCanvas: false,
+			});
+			const ctx = (await result.canvas()).getContext('2d')!;
+			const pixel = Array.from(ctx.getImageData(36, 196, 1, 1).data);
+			if (mode === 'blur') expect(pixel).toEqual([0, 0, 255, 255]);
+			else {
+				expect(pixel[2]).toBe(255);
+				expect(pixel[0]).toBeLessThan(pixel[2]);
+			}
+
+			return result.blob({format: 'png'});
+		};
+
+		expect(
+			(await compareNativePixels(await render(false), await render(true)))
+				.mismatchedPixels,
+		).toBe(0);
+	},
+);
+
+test('keeps the left bearing of text in a zoomed blur group', async () => {
+	// Keep the same offscreen text rasterization on both sides. Padding
+	// reserves space for the overhang without moving the glyph.
+	const render = async (padding: number) => {
+		const result = await renderStillOnWeb({
+			composition: {
+				id: 'text-ink',
+				width: 200,
+				height: 200,
+				durationInFrames: 1,
+				fps: 30,
+				component: () => (
+					<div style={{width: 200, height: 200, backgroundColor: 'white'}}>
+						<div
+							style={{position: 'absolute', left: 72 - padding * 2, top: 20}}
+						>
+							<div
+								style={{
+									zoom: 2,
+									font: 'italic 64px/1.2 serif',
+									color: 'black',
+									filter: 'blur(0px)',
+									paddingLeft: padding,
+								}}
+							>
+								j
+							</div>
+						</div>
+					</div>
+				),
+			},
+			frame: 0,
+			licenseKey: 'free-license',
+			inputProps: {},
+			allowHtmlInCanvas: false,
+		});
+		return result.blob({format: 'png'});
+	};
+
+	expect(
+		(await compareNativePixels(await render(32), await render(0)))
+			.mismatchedPixels,
+	).toBe(0);
+});
+
+test('keeps the full shadow of a zoomed leaf under an identity blur', async () => {
+	const render = async (filtered: boolean) => {
+		const result = await renderStillOnWeb({
+			composition: {
+				id: 'leaf-shadow',
+				width: 160,
+				height: 160,
+				durationInFrames: 1,
+				fps: 30,
+				component: () => (
+					<div
+						style={{
+							position: 'absolute',
+							left: 30,
+							top: 30,
+							width: 20,
+							height: 20,
+							zoom: 2,
+							boxShadow: '0 0 10px black',
+							filter: filtered ? 'blur(0px)' : 'none',
+						}}
+					/>
+				),
+			},
+			frame: 0,
+			licenseKey: 'free-license',
+			inputProps: {},
+			allowHtmlInCanvas: false,
+		});
+		return result.blob({format: 'png'});
+	};
+
+	expect(
+		(await compareNativePixels(await render(false), await render(true)))
+			.mismatchedPixels,
+	).toBe(0);
+});
+
+test('clips an inset shadow to the zoomed padding box', async () => {
+	const render = async (zoom: number) => {
+		const result = await renderStillOnWeb({
+			composition: {
+				id: 'zoomed-inset',
+				width: 30,
+				height: 30,
+				fps: 30,
+				durationInFrames: 1,
+				component: () => (
+					<div
+						style={{
+							width: 30 / zoom,
+							height: 30 / zoom,
+							boxSizing: 'border-box',
+							zoom,
+							border: 5 / zoom + 'px solid transparent',
+							boxShadow: 'inset ' + 2 / zoom + 'px 0 black',
+						}}
+					/>
+				),
+			},
+			frame: 0,
+			inputProps: {},
+			licenseKey: 'free-license',
+			allowHtmlInCanvas: false,
+		});
+		return result.blob({format: 'png'});
+	};
+
+	expect(
+		(await compareNativePixels(await render(1), await render(0.5)))
+			.mismatchedPixels,
+	).toBe(0);
+});
+test.for(['50%', '16px'])(
+	'preserves bevel corners on zoomed shadows with radius %s',
+	async (radius, t) => {
+		if (!CSS.supports('corner-shape', 'bevel')) return t.skip();
+		const render = async (zoom: number) => {
+			const result = await renderStillOnWeb({
+				composition: {
+					id: 'zoomed-bevel',
+					width: 100,
+					height: 100,
+					fps: 30,
+					durationInFrames: 1,
+					component: () => (
+						<div style={{zoom}}>
+							<div
+								style={{
+									width: 80 / zoom,
+									height: 80 / zoom,
+									backgroundColor: 'red',
+									borderRadius: radius === '50%' ? radius : 16 / zoom + 'px',
+									boxShadow: 8 / zoom + 'px ' + 12 / zoom + 'px 0 blue',
+									...{cornerShape: 'bevel'},
+								}}
+							/>
+						</div>
+					),
+				},
+				frame: 0,
+				inputProps: {},
+				licenseKey: 'free-license',
+				allowHtmlInCanvas: false,
+			});
+			const ctx = (await result.canvas()).getContext('2d')!;
+			expect(Array.from(ctx.getImageData(48, 86, 1, 1).data)).toEqual([
+				0, 0, 255, 255,
+			]);
+			if (radius === '50%')
+				expect(ctx.getImageData(14, 14, 1, 1).data[3]).toBe(0);
+			return result.blob({format: 'png'});
+		};
+
+		expect(
+			(await compareNativePixels(await render(1), await render(2)))
+				.mismatchedPixels,
+		).toBe(0);
+	},
+);
+
+test.for(['visible', 'hidden', 'clip'])(
+	'includes intermediate filters around zoomed shadow ink with overflow %s',
+	async (overflow, t) => {
+		if (!('filter' in CanvasRenderingContext2D.prototype)) return t.skip();
+		const result = await renderStillOnWeb({
+			composition: {
+				id: 'zoomed-chain',
+				width: 100,
+				height: 20,
+				durationInFrames: 1,
+				fps: 30,
+				component: () => (
+					<div
+						style={{
+							width: 80,
+							height: 10,
+							filter: 'drop-shadow(1px 0 0 green)',
+						}}
+					>
+						<div
+							style={{
+								overflow,
+								width: overflow === 'visible' ? 10 : 45,
+								height: 10,
+								filter: 'drop-shadow(40px 0 0 green)',
+							}}
+						>
+							<div
+								style={{
+									width: 5,
+									height: 5,
+									zoom: 2,
+									boxShadow: '20px 0 0 blue',
+								}}
+							/>
+						</div>
+					</div>
+				),
+			},
+			frame: 0,
+			licenseKey: 'free-license',
+			inputProps: {},
+			allowHtmlInCanvas: false,
+		});
+		const ctx = (await result.canvas()).getContext('2d')!;
+		expect(
+			Array.from(
+				ctx.getImageData(overflow === 'visible' ? 88 : 84, 5, 1, 1).data,
+			),
+		).toEqual([0, 128, 0, 255]);
+	},
+);
+test.for(['blend', 'mask'])(
+	'captures zoomed child filters in %s groups',
+	async (mode, t) => {
+		if (!('filter' in OffscreenCanvasRenderingContext2D.prototype))
+			return t.skip();
+		const result = await renderStillOnWeb({
+			composition: {
+				id: 'zoomed-' + mode + '-filter',
+				width: 100,
+				height: 20,
+				fps: 30,
+				durationInFrames: 1,
+				component: () => (
+					<div
+						style={{
+							width: 80,
+							height: 10,
+							...(mode === 'blend'
+								? {mixBlendMode: 'multiply'}
+								: {
+										maskImage: 'linear-gradient(black, black)',
+										maskClip: 'no-clip',
+									}),
+						}}
+					>
+						<div
+							style={{
+								zoom: 2,
+								width: 5,
+								height: 5,
+								background: 'red',
+								filter: 'drop-shadow(40px 0 0 blue)',
+							}}
+						/>
+					</div>
+				),
+			},
+			frame: 0,
+			licenseKey: 'free-license',
+			inputProps: {},
+			allowHtmlInCanvas: false,
+		});
+		const ctx = (await result.canvas()).getContext('2d')!;
+		const expected = new OffscreenCanvas(100, 20).getContext('2d')!;
+		expected.fillStyle = 'red';
+		expected.fillRect(0, 0, 10, 10);
+		expected.fillStyle = 'blue';
+		expected.fillRect(80, 0, 10, 10);
+		expect(ctx.getImageData(0, 0, 100, 20).data).toEqual(
+			expected.getImageData(0, 0, 100, 20).data,
+		);
+	},
+);
+
+test('resolves an inherited clip against each box inside a zoomed blur', async () => {
+	const result = await renderStillOnWeb({
+		composition: {
+			id: 'zoomed-clip-inherit',
+			width: 80,
+			height: 20,
+			fps: 30,
+			durationInFrames: 1,
+			component: () => (
+				<div
+					style={{
+						position: 'relative',
+						zoom: 2,
+						width: 40,
+						height: 10,
+						clipPath: 'inset(0 50% 0 0)',
+						filter: 'blur(0px)',
+					}}
+				>
+					<div
+						style={{
+							position: 'absolute',
+							left: -20,
+							width: 40,
+							height: 10,
+							background: 'red',
+							clipPath: 'inherit',
+						}}
+					/>
+					<div
+						style={{
+							position: 'absolute',
+							left: 10,
+							width: 10,
+							height: 10,
+							background: 'blue',
+							clipPath: 'inherit',
+						}}
+					/>
+				</div>
+			),
+		},
+		frame: 0,
+		licenseKey: 'free-license',
+		inputProps: {},
+		allowHtmlInCanvas: false,
+	});
+	const ctx = (await result.canvas()).getContext('2d')!;
+	const expected = new OffscreenCanvas(80, 20).getContext('2d')!;
+	expected.fillStyle = 'blue';
+	expected.fillRect(20, 0, 10, 20);
+	expect(ctx.getImageData(0, 0, 80, 20).data).toEqual(
+		expected.getImageData(0, 0, 80, 20).data,
+	);
+});
+
+test.for(['stylesheet', 'fill-box'])(
+	'retains %s clips on SVG filter roots',
+	async (kind) => {
+		const result = await renderStillOnWeb({
+			composition: {
+				id: 'filtered-svg-clip',
+				width: 40,
+				height: 20,
+				durationInFrames: 1,
+				fps: 30,
+				component: () => (
+					<>
+						{kind === 'stylesheet' ? (
+							<style>{'.filtered-icon{clip-path:inset(0 50% 0 0)}'}</style>
+						) : null}
+						<svg
+							width={kind === 'stylesheet' ? 40 : 20}
+							height={kind === 'stylesheet' ? 20 : 10}
+							className="filtered-icon"
+							style={
+								kind === 'stylesheet'
+									? {display: 'block', filter: 'drop-shadow(0 0 0 blue)'}
+									: {
+											display: 'block',
+											zoom: 2,
+											filter: 'blur(0px)',
+											clipPath: 'inset(0% 50% 0% 0%) fill-box',
+										}
+							}
+						>
+							<rect
+								width={kind === 'stylesheet' ? 40 : 20}
+								height={kind === 'stylesheet' ? 20 : 10}
+								fill="red"
+							/>
+						</svg>
+					</>
+				),
+			},
+			frame: 0,
+			inputProps: {},
+			licenseKey: 'free-license',
+			allowHtmlInCanvas: false,
+		});
+		const ctx = (await result.canvas()).getContext('2d')!;
+		const expected = new OffscreenCanvas(40, 20).getContext('2d')!;
+		expected.fillStyle = 'red';
+		expected.fillRect(0, 0, 20, 20);
+		expect(ctx.getImageData(0, 0, 40, 20).data).toEqual(
+			expected.getImageData(0, 0, 40, 20).data,
+		);
+	},
+);
+
+test('keeps box shadow ink when path rotation cancels an authored transform', async () => {
+	const render = async (motion: boolean) =>
+		(
+			await renderStillOnWeb({
+				composition: {
+					id: 'motion-shadow',
+					width: 120,
+					height: 120,
+					durationInFrames: 1,
+					fps: 30,
+					component: () => (
+						<div style={{width: 40, height: 120, opacity: 0.5}}>
+							<div
+								style={{
+									width: 20,
+									height: 20,
+									backgroundColor: 'red',
+									boxShadow: '80px 0 0 blue',
+									...(motion
+										? {
+												offsetPath: 'path("M10 10 V110")',
+												transform: 'rotate(-90deg)',
+											}
+										: {}),
+								}}
+							/>
+						</div>
+					),
+				},
+				frame: 0,
+				inputProps: {},
+				licenseKey: 'free-license',
+				allowHtmlInCanvas: false,
+			})
+		).blob({format: 'png'});
+	expect(
+		(await compareNativePixels(await render(false), await render(true)))
+			.mismatchedPixels,
+	).toBe(0);
+});
+
+test('clips a zoomed SVG after blurring the entire source', async () => {
+	const render = async (clip: boolean) =>
+		(
+			await renderStillOnWeb({
+				composition: {
+					id: 'svg-blur-clip',
+					width: 80,
+					height: 40,
+					durationInFrames: 1,
+					fps: 30,
+					component: () => (
+						<svg
+							width={40}
+							height={20}
+							style={{
+								display: 'block',
+								zoom: 2,
+								filter: 'blur(2px)',
+								clipPath: clip ? 'inset(0 50% 0 0)' : 'none',
+							}}
+						>
+							<rect width={40} height={20} fill="red" />
+						</svg>
+					),
+				},
+				frame: 0,
+				inputProps: {},
+				licenseKey: 'free-license',
+				allowHtmlInCanvas: false,
+			})
+		).canvas();
+	const expected = (await render(false)).getContext('2d')!;
+	expected.clearRect(40, 0, 40, 40);
+	const actual = (await render(true)).getContext('2d')!;
+	const pixels = expected.getImageData(0, 0, 80, 40).data;
+	expect(
+		actual.getImageData(0, 0, 80, 40).data.every((v, i) => v === pixels[i]),
+	).toBe(true);
+});
+
+test('includes zoomed filter ink when path rotation cancels a transform', async () => {
+	// Keep the same path origin in the control. Firefox applies zoom
+	// differently to path coordinates. Only the tangent should change.
+	const render = async (path: boolean) =>
+		(
+			await renderStillOnWeb({
+				composition: {
+					id: 'path-zoom',
+					width: 140,
+					height: 120,
+					durationInFrames: 1,
+					fps: 30,
+					component: () => (
+						<div style={{width: 80, height: 120, opacity: 0.5}}>
+							<div
+								style={{
+									zoom: 2,
+									width: 20,
+									height: 20,
+									background: 'red',
+									filter: 'drop-shadow(40px 0 0 blue)',
+									...(path
+										? {
+												offsetPath: 'path("M10 10 V110")',
+												transform: 'rotate(-90deg)',
+											}
+										: {offsetPath: 'path("M10 10 H110")'}),
+								}}
+							/>
+						</div>
+					),
+				},
+				frame: 0,
+				inputProps: {},
+				licenseKey: 'free-license',
+				allowHtmlInCanvas: false,
+			})
+		).canvas();
+	const ref = (await render(false)).getContext('2d')!;
+	expect(ref.getImageData(100, 20, 1, 1).data[3]).toBeGreaterThan(0);
+	const actual = (await render(true)).getContext('2d')!;
+	const pixels = ref.getImageData(0, 0, 140, 120).data;
+	expect(
+		actual.getImageData(0, 0, 140, 120).data.every((v, i) => v === pixels[i]),
+	).toBe(true);
+});
+
+test.for(['visible', 'hidden', 'clip', 'rotated'] as const)(
+	'preserves generated flex ink in a zoomed blur with %s overflow',
+	async (mode) => {
+		const rotated = mode === 'rotated';
+		const overflow = mode === 'rotated' ? 'visible' : mode;
+		const width = rotated ? 200 : 40;
+		const height = rotated ? 40 : 200;
+		const result = await renderStillOnWeb({
+			composition: {
+				id: 'zoomed-generated-flex',
+				width,
+				height,
+				durationInFrames: 1,
+				fps: 30,
+				component: () => (
+					<div style={{width: 20, height: 20, zoom: 2, filter: 'blur(0px)'}}>
+						<style>
+							{
+								'.flex-ink::before {content:"";height:80px;flex:none;background:red}'
+							}
+						</style>
+						<div
+							className="flex-ink"
+							style={{
+								display: 'flex',
+								flexDirection: 'column',
+								width: 20,
+								height: 20,
+								maxHeight: 20,
+								overflow,
+								transform: rotated ? 'rotate(-90deg)' : undefined,
+							}}
+						/>
+					</div>
+				),
+			},
+			frame: 0,
+			licenseKey: 'free-license',
+			inputProps: {},
+			allowHtmlInCanvas: false,
+		});
+		const actual = (await result.canvas())
+			.getContext('2d')!
+			.getImageData(0, 0, width, height).data;
+		const expected = new OffscreenCanvas(width, height).getContext('2d')!;
+		expected.fillStyle = 'red';
+		expected.fillRect(
+			0,
+			0,
+			rotated ? 160 : 40,
+			rotated ? 40 : overflow === 'visible' ? 160 : 40,
+		);
+		const pixels = expected.getImageData(0, 0, width, height).data;
+		expect(
+			actual.reduce((count, v, i) => count + Number(v !== pixels[i]), 0),
+		).toBe(0);
+	},
+);
+
+const guardCaptureSize = () => {
+	vi.stubGlobal(
+		'OffscreenCanvas',
+		class extends OffscreenCanvas {
+			constructor(width: number, height: number) {
+				if (width > 4096 || height > 4096)
+					throw new Error('Oversized parent capture ' + width + 'x' + height);
+				super(width, height);
+			}
+		},
+	);
+};
+
+test.for(
+	['100000px 0', '-100000px 0', '0 100000px', '0 -100000px'].flatMap((offset) =>
+		['filter', 'mask'].map((group) => ({offset, group})),
+	),
+)(
+	'crops a distant zoomed shadow inside an unzoomed $group group ($offset)',
+	async ({offset, group}, t) => {
+		guardCaptureSize();
+		t.onTestFinished(() => {
+			vi.unstubAllGlobals();
+		});
+		const result = await renderStillOnWeb({
+			composition: {
+				id: 'zoomed-child-shadow',
+				width: 80,
+				height: 20,
+				fps: 30,
+				durationInFrames: 1,
+				component: () => (
+					<div
+						style={{
+							width: group === 'mask' ? 160 : 80,
+							height: 20,
+							filter:
+								group === 'filter' ? 'drop-shadow(1px 0 0 green)' : undefined,
+							// The mask uses the full 160px box even when the visible surface is 80px.
+							maskImage:
+								group === 'mask'
+									? 'linear-gradient(to right,black 5%,transparent 5%)'
+									: undefined,
+						}}
+					>
+						<div
+							style={{
+								width: 5,
+								height: 5,
+								zoom: 2,
+								backgroundImage:
+									'linear-gradient(red,red),linear-gradient(blue,blue)',
+								filter: 'drop-shadow(' + offset + ' 0 blue)',
+							}}
+						/>
+					</div>
+				),
+			},
+			frame: 0,
+			inputProps: {},
+			licenseKey: 'free-license',
+			allowHtmlInCanvas: false,
+		});
+		const ctx = (await result.canvas()).getContext('2d')!;
+		const expected = new OffscreenCanvas(80, 20).getContext('2d')!;
+		if (group === 'filter') {
+			expected.fillStyle = 'green';
+			expected.fillRect(1, 0, 10, 10);
+		}
+
+		expected.fillStyle = 'red';
+		expected.fillRect(0, 0, group === 'mask' ? 8 : 10, 10);
+		expect(ctx.getImageData(0, 0, 80, 20).data).toEqual(
+			expected.getImageData(0, 0, 80, 20).data,
+		);
+	},
+);
+
+test('ignores hidden filter subtrees in mask bounds', async (t) => {
+	guardCaptureSize();
+	t.onTestFinished(() => {
+		vi.unstubAllGlobals();
+	});
+	const result = await renderStillOnWeb({
+		composition: {
+			id: 'hidden-mask-filter',
+			width: 100,
+			height: 100,
+			fps: 30,
+			durationInFrames: 1,
+			component: () => (
+				<div
+					style={{
+						width: 100,
+						height: 100,
+						background: 'red',
+						maskImage: 'linear-gradient(black,black)',
+					}}
+				>
+					<div
+						style={{
+							display: 'none',
+							overflow: 'hidden',
+							filter: 'blur(10000px)',
+						}}
+					/>
+					<div style={{display: 'none'}}>
+						<div style={{zoom: 2, filter: 'blur(10000px)'}} />
+					</div>
+					<div style={{width: 10, height: 10, background: 'blue'}} />
+				</div>
+			),
+		},
+		frame: 0,
+		inputProps: {},
+		licenseKey: 'free-license',
+		allowHtmlInCanvas: false,
+	});
+	const ctx = (await result.canvas()).getContext('2d')!;
+	const expected = new OffscreenCanvas(100, 100).getContext('2d')!;
+	expected.fillStyle = 'red';
+	expected.fillRect(0, 0, 100, 100);
+	expected.fillStyle = 'blue';
+	expected.fillRect(0, 0, 10, 10);
+	expect(ctx.getImageData(0, 0, 100, 100).data).toEqual(
+		expected.getImageData(0, 0, 100, 100).data,
+	);
+});
