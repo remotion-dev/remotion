@@ -290,7 +290,9 @@ export const drawText = ({
 				// A translated layer already snapped localY before applying the
 				// CSS translation. Snapping again would discard fractional motion.
 				if (snapUnitBaseline) {
-					return Math.round(localY + ctm.f) - ctm.f;
+					// Restore the layout origin before rounding. A fractional cutout
+					// carries the outer translation of an opacity layer.
+					return Math.round(y + ctm.f) - ctm.f - parentRect.y;
 				}
 
 				return localY;

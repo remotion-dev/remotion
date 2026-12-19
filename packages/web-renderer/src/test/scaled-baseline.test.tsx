@@ -238,3 +238,80 @@ test.for([
 	expect(first).toHaveLength(passes);
 	expect(baselines('B')).toEqual(first.map((y) => y - 0.5));
 });
+
+test.for(['scale', 'opacity'])(
+	'preserves fractional text movement under %s',
+	async (mode, t) => {
+		if (t.task.file.projectName !== 'chromium') return t.skip();
+		const positions: number[] = [];
+		const {prototype} = OffscreenCanvasRenderingContext2D;
+		const fill = prototype.fillText;
+		const paint = vi
+			.spyOn(prototype, 'fillText')
+			.mockImplementation(
+				function (this: OffscreenCanvasRenderingContext2D, text, x, y) {
+					if (text === 'A') {
+						const point = this.getTransform().transformPoint({x, y});
+						positions.push(mode === 'scale' ? point.x : point.y);
+					}
+
+					fill.call(this, text, x, y);
+				},
+			);
+		t.onTestFinished(() => {
+			paint.mockRestore();
+		});
+		for (const offset of [0, 0.5, 1]) {
+			await renderStillOnWeb({
+				composition: {
+					...composition,
+					width: 400,
+					height: 300,
+					component: () => (
+						<div
+							ref={(node) => {
+								if (node && mode === 'scale')
+									Object.defineProperty(node, 'scrollLeft', {
+										value: offset,
+										configurable: true,
+									});
+							}}
+							style={{position: 'absolute', inset: 0, overflow: 'hidden'}}
+						>
+							<div
+								style={{
+									position: 'absolute',
+									left: mode === 'scale' ? 100 - offset : 100,
+									top: 0,
+									width: 180,
+									height: 200,
+									font: '100px/200px Arial',
+									transformOrigin: '0 0',
+									transform:
+										mode === 'scale'
+											? 'scale(2)'
+											: `translateY(${offset / 2}px)`,
+									opacity: mode === 'scale' ? 1 : 0.5,
+								}}
+							>
+								A
+							</div>
+						</div>
+					),
+				},
+				frame: 0,
+				scale: 1,
+				licenseKey: 'free-license',
+				inputProps: {},
+				allowHtmlInCanvas: false,
+			});
+		}
+
+		const [start] = positions;
+		expect(positions).toEqual(
+			mode === 'scale'
+				? [start, start - 0.5, start - 1]
+				: [start, start + 0.25, start + 0.5],
+		);
+	},
+);

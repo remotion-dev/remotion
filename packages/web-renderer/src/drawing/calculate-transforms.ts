@@ -1393,7 +1393,11 @@ export const calculateTransforms = ({
 			element.ownerDocument.defaultView?.navigator.userAgent ?? '',
 		) &&
 		transforms.every((t) => t.matrices.every((m) => m.is2D)) &&
-		!hasFractionalScroll(element, rootElement, 'vertical');
+		!hasFractionalScroll(
+			element,
+			rootElement,
+			hasCssTransform ? 'both' : 'vertical',
+		);
 	if (textMeasurement && hasFilter && !canSnapText(null)) {
 		// Filtered foreground and background-clip masks share a CSS baseline.
 		textMeasurement.preserveFilteredBaseline = true;
