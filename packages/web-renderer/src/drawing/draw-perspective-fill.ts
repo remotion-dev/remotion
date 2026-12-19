@@ -220,8 +220,10 @@ export const drawPerspectiveFill = async ({
 	const parallel = vertical
 		? matrix.m14 === 0 && matrix.b === 0
 		: matrix.c === 0;
-	// A translucent face needs a single coverage calculation even for parallel sides.
-	if (!software && (!parallel || in3DGroup || opacity < 1)) {
+	// The two edges of an almost edge-on rotation can fall within a single
+	// pixel. Splitting parallel sides into strips loses their joint coverage.
+	const orthographic = matrix.m14 === 0 && matrix.m24 === 0 && matrix.m44 === 1;
+	if (!software && (!parallel || in3DGroup || opacity < 1 || orthographic)) {
 		const transform = new DOMMatrix()
 			.scale(scale, scale)
 			.translate(-parentRect.x, -parentRect.y)

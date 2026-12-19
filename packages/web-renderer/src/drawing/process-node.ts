@@ -205,8 +205,8 @@ export const getProjectedFill = (
 	// Orthographic rotation changes the projected edges even though w stays
 	// constant. Pure depth shears leave the rectangle unchanged.
 	if (totalMatrix.m14 === 0 && totalMatrix.m24 === 0) {
-		if (!in3DGroup || hasHardImageEdges()) return null;
-		if (opacity !== 1 && totalMatrix.m44 !== 1) return null;
+		if (hasHardImageEdges()) return null;
+		if ((!in3DGroup || opacity !== 1) && totalMatrix.m44 !== 1) return null;
 		const tilted = totalMatrix.m13 !== 0 || totalMatrix.m23 !== 0;
 		const unchanged =
 			totalMatrix.a === 1 &&

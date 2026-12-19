@@ -1585,3 +1585,57 @@ test('measures the active offset-path when restoring a variable offset shorthand
 	transition.currentTime = 1500;
 	expect(getComputedStyle(el).offsetPath).toBe('none');
 });
+
+test('keeps solid rotations behind a flat ancestor sharp at full and half opacity', async (t) => {
+	if (t.task.file.projectName !== 'chromium' || hasHardImageEdges())
+		return t.skip();
+	const panel = {
+		id: 'flat-rotation',
+		width: 256,
+		height: 256,
+		fps: 30,
+		durationInFrames: 1,
+		component: () => (
+			<div style={{position: 'absolute', inset: 0, perspective: 200}}>
+				<div style={{position: 'absolute', inset: 0}}>
+					{[
+						'rotateY(50deg)',
+						'rotateX(89deg)',
+						'rotateY(45deg) rotateX(-15deg)',
+						'rotateX(30deg)',
+					].map((transform, i) => (
+						<div
+							key={transform}
+							style={{
+								position: 'absolute',
+								left: 14 + 128 * (i % 2),
+								top: 14 + 128 * Math.floor(i / 2),
+								width: 100,
+								height: 100,
+								backgroundColor: i % 2 ? 'blue' : 'red',
+								opacity: i >= 2 ? 0.5 : 1,
+								transform,
+							}}
+						/>
+					))}
+				</div>
+			</div>
+		),
+	} as const;
+	await page.viewport(panel.width, panel.height);
+	const reference = await captureNativeReference(panel, 0, {
+		omitBackground: true,
+	});
+	const actual = await (
+		await renderStillOnWeb({
+			composition: panel,
+			frame: 0,
+			licenseKey: 'free-license',
+			inputProps: {},
+			allowHtmlInCanvas: false,
+		})
+	).blob({format: 'png'});
+	expect((await compareNativePixels(reference, actual)).mismatchedPixels).toBe(
+		0,
+	);
+});
