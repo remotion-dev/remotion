@@ -783,61 +783,81 @@ test('individual translates establish local SVG filter coordinates in WebKit', a
 	await expectNativePixels({composition, frame: 0, scale: 1});
 });
 
-test('retains the lower-layer visibility alias on a nested use', async () => {
-	const composition = {
-		id: 'rollback-instance',
-		width: 48,
-		height: 24,
-		durationInFrames: 1,
-		fps: 30,
-		component: () => (
-			<div style={{backgroundColor: 'white', width: 48, height: 24}}>
-				<style>
-					{
-						'@layer lower, higher; @layer lower {.nested-rollback {--show:var(--outer,hidden)}} @layer higher {.nested-rollback {--show:revert-layer}}'
-					}
-				</style>
-				<svg width={48} height={24}>
-					<defs>
-						<rect
-							id="rollback-shape"
-							width={24}
-							height={24}
-							fill="lime"
-							visibility="var(--show,hidden)"
+test.for(['rollback', 'inline'])(
+	'retains the %s visibility alias on a nested use',
+	async (mode) => {
+		const original = '--show:var(--unused,hidden)';
+		const nodes = new Set<SVGUseElement>();
+		const composition = {
+			id: 'rollback-instance',
+			width: 48,
+			height: 24,
+			durationInFrames: 1,
+			fps: 30,
+			component: () => (
+				<div style={{backgroundColor: 'white', width: 48, height: 24}}>
+					<style>
+						{mode === 'inline'
+							? 'use[style*="--show:var("] {--show:var(--outer,hidden) !important}'
+							: '@layer lower, higher; @layer lower {.nested-rollback {--show:var(--outer,hidden)}} @layer higher {.nested-rollback {--show:revert-layer}}'}
+					</style>
+					<svg width={48} height={24}>
+						<defs>
+							<rect
+								id="rollback-shape"
+								width={24}
+								height={24}
+								fill="lime"
+								visibility="var(--show,hidden)"
+							/>
+							<g id="rollback-group">
+								<use
+									ref={(node) => {
+										if (node && mode === 'inline') {
+											node.setAttribute('style', original);
+											nodes.add(node);
+										}
+									}}
+									className="nested-rollback"
+									href="#rollback-shape"
+								/>
+							</g>
+						</defs>
+						<use
+							href="#rollback-group"
+							style={{'--outer': 'visible'} as React.CSSProperties}
 						/>
-						<g id="rollback-group">
-							<use className="nested-rollback" href="#rollback-shape" />
-						</g>
-					</defs>
-					<use
-						href="#rollback-group"
-						style={{'--outer': 'visible'} as React.CSSProperties}
-					/>
-					<use
-						href="#rollback-group"
-						x={24}
-						style={{'--outer': 'hidden'} as React.CSSProperties}
-					/>
-				</svg>
-			</div>
-		),
-	};
-	const result = await renderStillOnWeb({
-		composition,
-		frame: 0,
-		inputProps: {},
-		licenseKey: 'free-license',
-		allowHtmlInCanvas: false,
-	});
-	const ctx = (await result.canvas()).getContext('2d')!;
-	expect(Array.from(ctx.getImageData(12, 12, 1, 1).data)).toEqual([
-		0, 255, 0, 255,
-	]);
-	expect(Array.from(ctx.getImageData(36, 12, 1, 1).data)).toEqual([
-		255, 255, 255, 255,
-	]);
-});
+						<use
+							href="#rollback-group"
+							x={24}
+							style={{'--outer': 'hidden'} as React.CSSProperties}
+						/>
+					</svg>
+				</div>
+			),
+		};
+		const result = await renderStillOnWeb({
+			composition,
+			frame: 0,
+			inputProps: {},
+			licenseKey: 'free-license',
+			allowHtmlInCanvas: false,
+		});
+		if (mode === 'inline') {
+			expect(nodes.size).toBeGreaterThan(0);
+			for (const node of nodes)
+				expect(node.getAttribute('style')).toBe(original);
+		}
+
+		const ctx = (await result.canvas()).getContext('2d')!;
+		expect(Array.from(ctx.getImageData(12, 12, 1, 1).data)).toEqual([
+			0, 255, 0, 255,
+		]);
+		expect(Array.from(ctx.getImageData(36, 12, 1, 1).data)).toEqual([
+			255, 255, 255, 255,
+		]);
+	},
+);
 
 test('resolves nested SVG instance visibility for each filtered frame', async (t) => {
 	if (t.task.file.projectName !== 'webkit') return t.skip();
