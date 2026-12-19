@@ -4,7 +4,11 @@ import {getWiderRectAndExpand} from './clamp-rect-to-parent-bounds';
 import {makeColorFilter} from './draw-backdrop-filter';
 import {parseFilterOutsets} from './filter-outsets';
 import {getLinearLayers} from './linear-layers';
-import {getSvgFilterGeometry, rebaseSvgFilter} from './svg-filter-geometry';
+import {
+	getSvgFilterZoom,
+	getSvgFilterGeometry,
+	rebaseSvgFilter,
+} from './svg-filter-geometry';
 import {needsCjkFilterGroup} from './text/cjk';
 
 /**
@@ -33,6 +37,7 @@ export const getPrecomposeRectForFilter = ({
 	const expansion = parseFilterOutsets(filter);
 	const bounds = element.getBoundingClientRect();
 	const geometry = getSvgFilterGeometry({
+		zoom: getSvgFilterZoom(element),
 		filter,
 		ownerDocument: element.ownerDocument,
 		width: bounds.width,

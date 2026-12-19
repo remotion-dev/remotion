@@ -59,6 +59,7 @@ import {
 import {roundToExpandRect} from './round-to-expand-rect';
 import {scaleRect} from './scale-rect';
 import {createSvgClipMask, drawWebKitClipFill} from './svg-clip-mask';
+import {getSvgFilterZoom} from './svg-filter-geometry';
 import {setTransform} from './transform';
 import {transformDOMRect} from './transform-rect-with-matrix';
 
@@ -802,7 +803,7 @@ export const processNode = async ({
 			precompositing.needsFilterPrecompositing?.includes('url(')
 				? applySvgFilterToPrecomposedCanvas({
 						source: drawable,
-						scale: layerScale,
+						scale: layerScale * getSvgFilterZoom(element),
 						sourceRect: new DOMRect(
 							(dimensions.left - layerRect.left) * layerScale,
 							(dimensions.top - layerRect.top) * layerScale,

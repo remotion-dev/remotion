@@ -16,7 +16,10 @@ import {
 } from './drawing/has-transform';
 import {makeDOMMatrix} from './drawing/make-dom-matrix';
 import {clipsSubtree, parseOverflowClipMargin} from './drawing/overflow-clip';
-import {getSvgFilterGeometry} from './drawing/svg-filter-geometry';
+import {
+	getSvgFilterZoom,
+	getSvgFilterGeometry,
+} from './drawing/svg-filter-geometry';
 import {cjk} from './drawing/text/cjk';
 import {parseTextShadow} from './drawing/text/parse-text-shadow';
 import {getTextDecorations} from './drawing/text/text-decoration';
@@ -478,6 +481,7 @@ export const getBiggestBoundingClientRect = (
 							? measureInkPlane(element, ancestor)?.rect
 							: null) ?? ancestor.getBoundingClientRect();
 					const geometry = getSvgFilterGeometry({
+						zoom: getSvgFilterZoom(ancestor),
 						filter: style.filter,
 						ownerDocument: ancestor.ownerDocument,
 						width,

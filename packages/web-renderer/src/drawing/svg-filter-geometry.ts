@@ -32,13 +32,22 @@ const supportsRebasing = (
 	);
 };
 
+// Canvas filter lengths use the filtered element's CSS pixel scale.
+// The WebKit fallback without Canvas 2D filters uses unzoomed lengths.
+export const getSvgFilterZoom = (element: Element) =>
+	'filter' in CanvasRenderingContext2D.prototype
+		? (element.currentCSSZoom ?? 1)
+		: 1;
+
 export const getSvgFilterGeometry = ({
+	zoom = 1,
 	filter,
 	ownerDocument,
 	width,
 	height,
 }: {
 	filter: string;
+	zoom?: number;
 	ownerDocument: Document;
 	width: number;
 	height: number;
@@ -102,7 +111,7 @@ export const getSvgFilterGeometry = ({
 			? (value.baseVal.valueInSpecifiedUnits / 100) * axis
 			: objectBoundingBox
 				? value.baseVal.value * axis
-				: value.baseVal.value;
+				: value.baseVal.value * zoom;
 	const rect = new DOMRect(
 		length(element.x, width),
 		length(element.y, height),
