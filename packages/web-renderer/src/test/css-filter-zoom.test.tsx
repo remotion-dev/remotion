@@ -45,6 +45,26 @@ test('scales drop shadow offsets and blur radii under direct and inherited zoom'
 						/>
 					</div>
 				</div>
+				<div
+					style={{
+						position: 'absolute',
+						left: 160,
+						top: 92,
+						width: 80,
+						height: 10,
+						filter: 'drop-shadow(1px 0 0 green)',
+					}}
+				>
+					<div
+						style={{
+							zoom: 2,
+							width: 5,
+							height: 5,
+							backgroundColor: 'red',
+							filter: 'drop-shadow(40px 0 0 blue)',
+						}}
+					/>
+				</div>
 				{[0.5, 1, 1.5, 2].map((zoom, i) => (
 					<div
 						key={zoom}
