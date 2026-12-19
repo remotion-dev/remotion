@@ -39,9 +39,24 @@ const canClipColors = (filter: string) =>
 		return match !== null && Number(match[1]) > 1;
 	});
 
-const needsSubtreeFilter = (element: Element, filter: string) => {
-	if (!(element instanceof HTMLElement) || !element.childElementCount)
-		return false;
+const needsSubtreeFilter = (element: Element, style: CSSStyleDeclaration) => {
+	if (!(element instanceof HTMLElement)) return false;
+	const {filter} = style;
+	if (!element.childElementCount) {
+		// Text, borders and inset shadows are separate paints even on a leaf.
+		// Apply the filter after they have blended with the background.
+		return (
+			(style.backgroundColor !== 'rgba(0, 0, 0, 0)' ||
+				style.backgroundImage !== 'none') &&
+			(element.hasChildNodes() ||
+				style.borderWidth !== '0px' ||
+				style.boxShadow !== 'none' ||
+				element instanceof HTMLImageElement ||
+				element instanceof HTMLCanvasElement ||
+				element instanceof HTMLVideoElement)
+		);
+	}
+
 	if (
 		filter.includes('opacity(') ||
 		canClipColors(filter) ||
@@ -55,10 +70,10 @@ const needsSubtreeFilter = (element: Element, filter: string) => {
 	);
 	while (walker.nextNode()) {
 		const child = walker.currentNode as Element;
-		const style = getComputedStyle(child);
+		const childStyle = getComputedStyle(child);
 		if (
-			style.filter !== 'none' ||
-			(filter === 'blur(0px)' && style.mixBlendMode !== 'normal')
+			childStyle.filter !== 'none' ||
+			(filter === 'blur(0px)' && childStyle.mixBlendMode !== 'normal')
 		)
 			return true;
 	}
@@ -1060,7 +1075,7 @@ export const calculateTransforms = ({
 				// its parent's canvas filter entirely.
 				(computedStyle.filter !== 'none' &&
 					computedStyle.filter !== 'opacity(1)' &&
-					(needsSubtreeFilter(element, computedStyle.filter) ||
+					(needsSubtreeFilter(element, computedStyle) ||
 						getLinearLayers(computedStyle) !== null ||
 						hasGeneratedBoxes(element))) ||
 				// Clip the children before filtering so the blur halo can extend
@@ -1140,7 +1155,9 @@ export const calculateTransforms = ({
 			if (
 				filterForPrecompositing &&
 				(!(element instanceof HTMLElement) ||
-					!element.childElementCount ||
+					(!element.childElementCount &&
+						(computedStyle.backgroundImage !== 'none' ||
+							computedStyle.backgroundColor === 'rgba(0, 0, 0, 0)')) ||
 					filterForPrecompositing.includes('url('))
 			)
 				overrides.push(['filter', 'opacity(1)']);

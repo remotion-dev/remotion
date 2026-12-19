@@ -415,9 +415,10 @@ export const processNode = async ({
 	// Chromium rounds a solid CSS fill like a direct canvas paint. Firefox
 	// instead matches the image composite. The inner layer must not apply
 	// opacity a second time.
-	const userAgent = unfilteredOpacity
-		? (element.ownerDocument.defaultView?.navigator.userAgent ?? '')
-		: '';
+	const userAgent =
+		unfilteredOpacity || precompositing.needsFilterPrecompositing
+			? (element.ownerDocument.defaultView?.navigator.userAgent ?? '')
+			: '';
 	const canDistributeOpacity =
 		plainOpacity &&
 		precompositing.needsIsolation &&
@@ -1046,7 +1047,26 @@ export const processNode = async ({
 			tempContext.restore();
 		}
 
-		if (!strips && !svgFilteredLayer && filter)
+		// Chromium rounds filtered border and text coverage against the backdrop.
+		// An intermediate opacity surface rounds channel values twice.
+		const finalOpacity =
+			filter &&
+			computedStyle.backgroundColor !== 'rgba(0, 0, 0, 0)' &&
+			!strips &&
+			!svgFilteredLayer &&
+			!is3DPrecomposition &&
+			opacity === 1 &&
+			totalMatrix.isIdentity &&
+			element instanceof HTMLElement &&
+			!element.childElementCount &&
+			computedStyle.backgroundImage === 'none' &&
+			!precompositing.needsSvgClip &&
+			!precompositing.needsMaskImage &&
+			!precompositing.needsBlendMode &&
+			/Chrome\/|Chromium\//.test(userAgent)
+				? /^opacity\(([\d.e+-]+)\)$/.exec(filter)
+				: null;
+		if (!strips && !svgFilteredLayer && filter && !finalOpacity)
 			await applyCssFilter(tempContext);
 
 		// A flat, percentage-based clip can use the destination canvas after
@@ -1168,12 +1188,13 @@ export const processNode = async ({
 				return;
 
 			if (
-				plainOpacity &&
-				needsGroup &&
-				// Direct text needs the same group rounding as text inside a span.
-				(element.childElementCount > 0 ||
-					element.textContent?.trim() ||
-					hasGeneratedBoxes(element)) &&
+				(finalOpacity ||
+					(plainOpacity &&
+						needsGroup &&
+						// Direct text needs the same group rounding as text inside a span.
+						(element.childElementCount > 0 ||
+							element.textContent?.trim() ||
+							hasGeneratedBoxes(element)))) &&
 				/Chrome\/|Chromium\//.test(userAgent) &&
 				(scale === 1 ||
 					(scale > 1 &&
@@ -1248,10 +1269,14 @@ export const processNode = async ({
 		}
 
 		const finishOpacity =
-			needsGroup || is3DPrecomposition
+			needsGroup || is3DPrecomposition || finalOpacity
 				? setOpacity({
 						ctx: context,
-						opacity: generatedOpacity?.applied ? 1 : opacity,
+						opacity: finalOpacity
+							? Number(finalOpacity[1])
+							: generatedOpacity?.applied
+								? 1
+								: opacity,
 					})
 				: () => {};
 

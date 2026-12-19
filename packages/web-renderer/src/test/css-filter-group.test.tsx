@@ -835,3 +835,43 @@ test('filters the blended colors of overlapping translucent paints before clampi
 	);
 	await expectNativePixels({columns: 3, cases});
 });
+
+test('filters text, a border and an inset shadow together with the fill', async () => {
+	const cases = ['border', 'shadow', 'text'].flatMap((paint) =>
+		(paint === 'text'
+			? ['brightness(2)', 'saturate(2)']
+			: ['brightness(2)', 'opacity(0.5)']
+		).map((filter, i) => ({
+			frame: 0,
+			composition: {
+				id: 'leaf-' + paint + i,
+				width: 64,
+				height: 64,
+				durationInFrames: 1,
+				fps: 30,
+				component: () => (
+					<div
+						style={{
+							width: 64,
+							height: 64,
+							boxSizing: 'border-box',
+							filter,
+							backgroundColor: 'red',
+							border:
+								paint === 'border' ? '10px solid rgba(0,0,255,0.5)' : undefined,
+							boxShadow:
+								paint === 'shadow'
+									? 'inset 12px 0 0 rgba(0,0,255,0.5)'
+									: undefined,
+							font: 'bold 48px/64px Arial',
+							color: 'rgba(0,0,255,0.5)',
+						}}
+					>
+						{paint === 'text' ? 'M' : null}
+					</div>
+				),
+			},
+		})),
+	);
+	await expectNativePixels({columns: 3, cases});
+});
