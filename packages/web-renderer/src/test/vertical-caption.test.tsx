@@ -8,16 +8,27 @@ import {
 
 // Eight panels per frame cover the writing modes in both directions.
 // Exercise shaping, decoration, scrolling, 3D, font loading and rounded clips.
-test.for([0, 2, 5, 7, 8, 11, 14, 15, 16, 17, 18])(
-	'vertical captions match browser shaping and placement at frame %i',
-	async (frame, t) => {
-		if (t.task.file.projectName !== (frame >= 15 ? 'firefox' : 'chromium')) {
+test.for([
+	{frames: [0, 2, 5]},
+	{frames: [7, 8]},
+	{frames: [11, 14]},
+	{frames: [15, 16]},
+	{frames: [17, 18]},
+])(
+	'vertical captions match browser shaping and placement at frames $frames',
+	async ({frames}, t) => {
+		if (
+			t.task.file.projectName !== (frames[0] >= 15 ? 'firefox' : 'chromium')
+		) {
 			t.skip();
 			return;
 		}
 
 		await verticalTextFontReady;
 
-		await expectNativePixels({composition: verticalCaption, frame, scale: 1});
+		await expectNativePixels({
+			columns: 1,
+			cases: frames.map((frame) => ({composition: verticalCaption, frame})),
+		});
 	},
 );
