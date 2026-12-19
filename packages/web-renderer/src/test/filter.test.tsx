@@ -2143,7 +2143,7 @@ test.for(['invert', 'offset', 'flood'] as const)(
 	async (effect) => {
 		const render = async (explicit: boolean, scale: number) => {
 			const transform =
-				effect === 'flood' ? 'rotateY(30deg)' : 'translateZ(100px)';
+				effect === 'flood' ? 'rotateY(60deg)' : 'translateZ(100px)';
 			const invert = explicit && effect === 'invert';
 			const offset = explicit && effect === 'offset';
 			const flood = explicit && effect === 'flood';
@@ -2159,7 +2159,9 @@ test.for(['invert', 'offset', 'flood'] as const)(
 							width: 180,
 							height: 180,
 							backgroundColor: 'white',
-							perspective: 500,
+							// At 60°, the near and far edges project to x=60 and x=105.
+							// Keep all four corners on pixel boundaries at both scales.
+							perspective: effect === 'flood' ? 60 * Math.sqrt(3) : 500,
 						}}
 					>
 						<svg style={{position: 'absolute'}} width={0} height={0}>
