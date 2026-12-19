@@ -595,14 +595,41 @@ const wrapFilteredRetry = ({
 	if (style.outlineStyle === 'solid') {
 		const line = parseFloat(style.outlineWidth);
 		const gap = parseFloat(style.outlineOffset) + line / 2;
+		// Stroke the centerline of the outline. Resolve percentages against the
+		// unexpanded box, then offset each corner while preserving square corners.
+		const radii = parseBorderRadius({
+			borderRadius: style.borderRadius,
+			width: box.width,
+			height: box.height,
+		});
+		const adjust = (r: number) => (r === 0 ? 0 : Math.max(0, r + gap));
+		const [tl, tr, br, bl] = [
+			radii.topLeft,
+			radii.topRight,
+			radii.bottomRight,
+			radii.bottomLeft,
+		].map(({horizontal, vertical}) => ({
+			x: adjust(horizontal),
+			y: adjust(vertical),
+		}));
+		const x = pad.left - gap;
+		const y = pad.top - gap;
+		const endX = pad.left + box.width + gap;
+		const endY = pad.top + box.height + gap;
 		const outline = imageRoot.ownerDocument.createElementNS(
 			'http://www.w3.org/2000/svg',
-			'rect',
+			'path',
 		);
-		outline.setAttribute('x', String(pad.left - gap));
-		outline.setAttribute('y', String(pad.top - gap));
-		outline.setAttribute('width', String(box.width + 2 * gap));
-		outline.setAttribute('height', String(box.height + 2 * gap));
+		outline.setAttribute(
+			'd',
+			[
+				`M ${x + tl.x} ${y}`,
+				`H ${endX - tr.x} A ${tr.x} ${tr.y} 0 0 1 ${endX} ${y + tr.y}`,
+				`V ${endY - br.y} A ${br.x} ${br.y} 0 0 1 ${endX - br.x} ${endY}`,
+				`H ${x + bl.x} A ${bl.x} ${bl.y} 0 0 1 ${x} ${endY - bl.y}`,
+				`V ${y + tl.y} A ${tl.x} ${tl.y} 0 0 1 ${x + tl.x} ${y} Z`,
+			].join(' '),
+		);
 		outline.setAttribute('fill', 'none');
 		outline.setAttribute('stroke', style.outlineColor);
 		outline.setAttribute('stroke-width', String(line));
@@ -2633,9 +2660,12 @@ export const turnSvgWithBackgroundIntoDrawable = (
 					const copy = imageRoot.cloneNode(false) as SVGSVGElement;
 					bandRoot = copy;
 					back.setAttribute('preserveAspectRatio', 'none');
-					back.style.imageRendering = 'pixelated';
-					back.setAttribute('width', '100%');
-					back.setAttribute('height', '100%');
+					// This image is a paint layer, not authored content. Keep it in
+					// the same viewport for blending while excluding document styles.
+					back.style.setProperty('all', 'initial', 'important');
+					back.style.setProperty('image-rendering', 'pixelated', 'important');
+					back.style.setProperty('width', '100%', 'important');
+					back.style.setProperty('height', '100%', 'important');
 					back.setAttribute(
 						'href',
 						'data:image/svg+xml;charset=utf-8,' +

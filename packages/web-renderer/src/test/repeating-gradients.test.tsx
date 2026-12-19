@@ -1897,6 +1897,32 @@ test.for([
 		zoom: 1,
 		style: {filter: 'drop-shadow(12px 8px 2px blue)'},
 	},
+	// Only the CSS filter fallback reconstructs the outline in SVG.
+	...('filter' in OffscreenCanvasRenderingContext2D.prototype
+		? []
+		: [
+				{
+					name: 'rounded outline',
+					zoom: 1,
+					style: {
+						borderRadius: '16px',
+						outline: '4px solid lime',
+						outlineOffset: 2,
+						filter: 'invert(1)',
+					},
+				},
+				{
+					name: 'mixed outline',
+					zoom: 1,
+					style: {
+						borderRadius: '16px 0 12px 8px',
+						outline: '4px solid lime',
+						outlineOffset: 2,
+						filter: 'invert(1)',
+					},
+				},
+			]),
+	{name: 'background replay', zoom: 1, style: {}},
 	{
 		name: 'outer outline',
 		zoom: 1,
@@ -1946,7 +1972,11 @@ test.for([
 						height={60}
 						style={{backgroundImage: 'linear-gradient(red,red)', ...style}}
 					>
-						{name === 'only child border' ? (
+						{name === 'background replay' ? (
+							<style>
+								{'image {display:none} rect {mix-blend-mode:multiply}'}
+							</style>
+						) : name === 'only child border' ? (
 							<style>
 								{
 									'svg:only-child rect {fill:lime} g rect {fill:blue!important} image {opacity:0!important}'
