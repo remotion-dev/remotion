@@ -595,6 +595,39 @@ test('positions page-relative and inset SVG filter regions in WebKit', async (t)
 						</span>
 					</div>
 				))}
+				{['visible', 'hidden'].map((show, index) => (
+					<div
+						key={show}
+						style={{
+							position: 'absolute',
+							top: 10,
+							left: 148 + index * 42,
+							width: 32,
+							height: 32,
+							visibility: 'hidden',
+							filter: 'url(#hidden-flood)',
+						}}
+					>
+						<svg width={32} height={32} style={{display: 'block'}}>
+							<defs>
+								<rect
+									id={'filter-instance-' + show}
+									width={32}
+									height={32}
+									fill="lime"
+									style={{
+										visibility:
+											'var(--show, hidden)' as React.CSSProperties['visibility'],
+									}}
+								/>
+							</defs>
+							<use
+								href={'#filter-instance-' + show}
+								style={{'--show': show} as React.CSSProperties}
+							/>
+						</svg>
+					</div>
+				))}
 				{/* The two colors distinguish a shifted source from a shifted clip. */}
 				<div
 					style={{

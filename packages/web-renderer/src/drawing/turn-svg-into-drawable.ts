@@ -787,6 +787,7 @@ export const turnSvgIntoDrawable = (
 				// A reset must still win over a carried rule. An empty custom
 				// property declaration would suppress var() fallback instead.
 				useVariables.push({index, name, value: value || 'initial'});
+				if (value === 'visible') visibility?.visibleInstances?.add(source);
 			}
 		}
 	}

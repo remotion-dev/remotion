@@ -314,14 +314,14 @@ export const processNode = async ({
 		: isHiddenInComposition(element, rootElement, computedStyle);
 	// feFlood can generate opaque pixels from a fully transparent layer.
 	// Only WebKit suppresses that output when the entire group is hidden.
-	if (
+	const hiddenFilterSource =
 		hidden &&
 		!('filter' in CanvasRenderingContext2D.prototype) &&
 		precompositing.needsFilterPrecompositing?.includes('url(') &&
-		!hasVisibleFilterContent(element, internalState.visibility)
-	) {
+		!hasVisibleFilterContent(element, internalState.visibility);
+	// A use instance can override visibility inside its inaccessible shadow tree.
+	if (hiddenFilterSource && !element.querySelector('use'))
 		return {type: 'skip-children'};
-	}
 
 	// Non-empty boxes need a separate content pass. Measurement spans draw
 	// their glyphs in the box pass itself, which the shadow image replaces.
@@ -822,6 +822,16 @@ export const processNode = async ({
 		if (waitForPageResponsiveness !== null) {
 			await waitForPageResponsiveness();
 		}
+
+		// The serializer resolves the template's visibility variables while
+		// creating the layer. Even a transparent visible instance can enable feFlood.
+		if (
+			hiddenFilterSource &&
+			!Array.from(element.querySelectorAll('use')).some((use) =>
+				internalState.visibility.visibleInstances.has(use),
+			)
+		)
+			return {type: 'skip-children'};
 
 		let drawable: OffscreenCanvas | null = tempContext.canvas;
 
