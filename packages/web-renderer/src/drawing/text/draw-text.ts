@@ -254,8 +254,7 @@ export const drawText = ({
 			// Token bounds already include the scroll displacement. Rounding a
 			// fractionally scrolled baseline would undo that movement.
 			const snapUnitBaseline =
-				(!onlyBackgroundClipText || !textMeasurement.disableTextSnap) &&
-				!textMeasurement.preserveFilteredBaseline &&
+				!textMeasurement.preserveBaseline &&
 				layerTop === null &&
 				isChromium &&
 				scale === 1 &&

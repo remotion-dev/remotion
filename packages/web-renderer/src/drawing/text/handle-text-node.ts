@@ -48,8 +48,11 @@ export const handleTextNode = async ({
 	span.appendChild(node);
 
 	try {
+		const scrollRoot =
+			internalState.layoutTranslation.scrollRoot ?? rootElement;
 		const textMeasurement = {
-			preserveFilteredBaseline: null,
+			scrollRoot,
+			preserveBaseline: null,
 			layerTop: null,
 			upscaled: scale > 1,
 			disableTextSnap: internalState.disableTextSnap,
@@ -61,7 +64,7 @@ export const handleTextNode = async ({
 			context,
 			element: span,
 			draw: drawText({
-				rootElement: internalState.layoutTranslation.scrollRoot ?? rootElement,
+				rootElement: scrollRoot,
 				textMeasurement,
 				span,
 				logLevel,

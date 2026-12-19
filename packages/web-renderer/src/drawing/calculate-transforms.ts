@@ -118,6 +118,7 @@ type Transform = {
 
 type TransformStyle = Pick<
 	CSSStyleDeclaration,
+	| 'backgroundClip'
 	| 'position'
 	| 'display'
 	| 'filter'
@@ -291,6 +292,7 @@ const snapshotTransformStyle = (
 ): TransformStyle => {
 	return {
 		hasTransitions,
+		backgroundClip: computedStyle.backgroundClip,
 		position: computedStyle.position,
 		display: computedStyle.display,
 		filter: computedStyle.filter,
@@ -567,7 +569,8 @@ const resolveProjectedTransform = (
 };
 
 export type TextMeasurement = {
-	preserveFilteredBaseline: boolean | null;
+	scrollRoot: Element | null;
+	preserveBaseline: boolean | null;
 	layerTop: number | null;
 	disableTextSnap: boolean | null;
 	upscaled: boolean | null;
@@ -930,6 +933,7 @@ export const calculateTransforms = ({
 	let filterRoot: Element | null = null;
 	let hasMotionPath = false;
 	let hasFilter = false;
+	let clipsText = false;
 	let elementComputedStyle: CSSStyleDeclaration | null = null;
 	let maskImageInfo: MaskImageInfo | null = null;
 	let svgClip: ReturnType<typeof getSvgClipForPrecompositing> = null;
@@ -941,6 +945,11 @@ export const calculateTransforms = ({
 		// Each node walks its ancestors, so reuse their immutable transform fields
 		// for the remainder of this composition.
 		const cachedTransformStyle = transformStyleCache.get(parent);
+		if (
+			textMeasurement &&
+			cachedTransformStyle?.backgroundClip.includes('text')
+		)
+			clipsText = true;
 		// Cached ancestors may skip the rest of the transform walk, but a
 		// filter still establishes local coordinates for descendant text.
 		if (cachedTransformStyle && cachedTransformStyle.filter !== 'none')
@@ -990,6 +999,8 @@ export const calculateTransforms = ({
 
 		if (computedStyle !== null) {
 			if (transformStyle.filter !== 'none') hasFilter = true;
+			if (textMeasurement && transformStyle.backgroundClip.includes('text'))
+				clipsText = true;
 			transformStyleCache.set(parent, transformStyle);
 		}
 
@@ -1395,12 +1406,16 @@ export const calculateTransforms = ({
 		transforms.every((t) => t.matrices.every((m) => m.is2D)) &&
 		!hasFractionalScroll(
 			element,
-			rootElement,
+			textMeasurement?.scrollRoot ?? rootElement,
 			hasCssTransform ? 'both' : 'vertical',
 		);
-	if (textMeasurement && hasFilter && !canSnapText(null)) {
+	if (
+		textMeasurement &&
+		(hasFilter || clipsText || textMeasurement.onlyBackgroundClipText) &&
+		!canSnapText(null)
+	) {
 		// Filtered foreground and background-clip masks share a CSS baseline.
-		textMeasurement.preserveFilteredBaseline = true;
+		textMeasurement.preserveBaseline = true;
 	}
 
 	// A translation-only root preserves the CSS baseline even when opacity
@@ -1531,7 +1546,8 @@ export const calculateTransforms = ({
 			const measurement: TextMeasurement = {
 				layerTop: 0,
 				upscaled: null,
-				preserveFilteredBaseline: null,
+				scrollRoot: null,
+				preserveBaseline: null,
 				disableTextSnap: null,
 				onlyBackgroundClipText: null,
 			};
@@ -1545,7 +1561,8 @@ export const calculateTransforms = ({
 				? composeTransforms(transforms, true, {
 						layerTop: null,
 						upscaled: null,
-						preserveFilteredBaseline: null,
+						scrollRoot: null,
+						preserveBaseline: null,
 						disableTextSnap: null,
 						onlyBackgroundClipText: null,
 					}).matrix

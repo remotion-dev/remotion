@@ -157,6 +157,7 @@ test.for([
 	'mask',
 	'opacity group',
 	'filtered mask',
+	'3D mask',
 	'horizontal foreground',
 	'horizontal mask',
 ])('keeps the expected baseline for %s at scale one', async (mode, t) => {
@@ -179,7 +180,7 @@ test.for([
 					<div
 						ref={(node) => {
 							// Model a HiDPI scroll offset even when scrollTop rounds to integers.
-							if (node && mode !== 'filtered mask')
+							if (node && mode !== 'filtered mask' && mode !== '3D mask')
 								Object.defineProperty(
 									node,
 									horizontal ? 'scrollLeft' : 'scrollTop',
@@ -194,13 +195,16 @@ test.for([
 							inset: 0,
 							overflow: 'hidden',
 							font: '200px/300px Arial',
+							transform: mode === '3D mask' ? 'translateZ(1px)' : 'none',
 						}}
 					>
 						<div
 							style={{
 								filter: mode === 'filtered mask' ? 'brightness(1)' : 'none',
 								WebkitTextStroke:
-									mode === 'filtered mask' ? '1px black' : undefined,
+									mode === 'filtered mask' || mode === '3D mask'
+										? '1px black'
+										: undefined,
 								backgroundImage: mode.includes('mask')
 									? 'linear-gradient(red,red)'
 									: 'none',
@@ -239,7 +243,7 @@ test.for([
 	expect(baselines('B')).toEqual(first.map((y) => y - 0.5));
 });
 
-test.for(['scale', 'opacity'])(
+test.for(['scale', 'nested scale', 'opacity'])(
 	'preserves fractional text movement under %s',
 	async (mode, t) => {
 		if (t.task.file.projectName !== 'chromium') return t.skip();
@@ -252,7 +256,7 @@ test.for(['scale', 'opacity'])(
 				function (this: OffscreenCanvasRenderingContext2D, text, x, y) {
 					if (text === 'A') {
 						const point = this.getTransform().transformPoint({x, y});
-						positions.push(mode === 'scale' ? point.x : point.y);
+						positions.push(mode !== 'opacity' ? point.x : point.y);
 					}
 
 					fill.call(this, text, x, y);
@@ -270,7 +274,7 @@ test.for(['scale', 'opacity'])(
 					component: () => (
 						<div
 							ref={(node) => {
-								if (node && mode === 'scale')
+								if (node && mode !== 'opacity')
 									Object.defineProperty(node, 'scrollLeft', {
 										value: offset,
 										configurable: true,
@@ -281,20 +285,28 @@ test.for(['scale', 'opacity'])(
 							<div
 								style={{
 									position: 'absolute',
-									left: mode === 'scale' ? 100 - offset : 100,
-									top: 0,
-									width: 180,
-									height: 200,
-									font: '100px/200px Arial',
-									transformOrigin: '0 0',
-									transform:
-										mode === 'scale'
-											? 'scale(2)'
-											: `translateY(${offset / 2}px)`,
-									opacity: mode === 'scale' ? 1 : 0.5,
+									inset: 0,
+									opacity: mode === 'nested scale' ? 0.5 : 1,
 								}}
 							>
-								A
+								<div
+									style={{
+										position: 'absolute',
+										left: mode !== 'opacity' ? 100 - offset : 100,
+										top: 0,
+										width: 180,
+										height: 200,
+										font: '100px/200px Arial',
+										transformOrigin: '0 0',
+										transform:
+											mode !== 'opacity'
+												? 'scale(2)'
+												: `translateY(${offset / 2}px)`,
+										opacity: mode !== 'opacity' ? 1 : 0.5,
+									}}
+								>
+									A
+								</div>
 							</div>
 						</div>
 					),
@@ -309,7 +321,7 @@ test.for(['scale', 'opacity'])(
 
 		const [start] = positions;
 		expect(positions).toEqual(
-			mode === 'scale'
+			mode !== 'opacity'
 				? [start, start - 0.5, start - 1]
 				: [start, start + 0.25, start + 0.5],
 		);
