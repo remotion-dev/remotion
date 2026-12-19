@@ -2904,6 +2904,21 @@ export const turnSvgWithBackgroundIntoDrawable = (
 		});
 	}
 
+	// The canvas applies the root filter, so the clone loses the value that
+	// direct children can inherit. Resolve it before adding any wrapper nodes.
+	if ((saved || canvasFilter) && rootStyle.filter !== 'none') {
+		const {filter} = rootStyle;
+		for (const [index, child] of Array.from(svg.children).entries()) {
+			const copy = svgForSerialization.children[index];
+			if (
+				copy instanceof SVGElement &&
+				getComputedStyle(child).filter === filter
+			) {
+				copy.style.setProperty('filter', filter, 'important');
+			}
+		}
+	}
+
 	if (foreignObjectSizes) {
 		const children =
 			svgForSerialization.querySelectorAll<HTMLElement>('foreignObject > *');

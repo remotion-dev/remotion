@@ -2378,3 +2378,63 @@ test.for([20, 28, 26])(
 		}
 	},
 );
+
+test('preserves child filters inherited from an SVG gradient group', async () => {
+	const render = async (explicit: boolean) => {
+		const result = await renderStillOnWeb({
+			composition: {
+				id: 'gradient-inherited-filter',
+				width: 100,
+				height: 100,
+				fps: 30,
+				durationInFrames: 1,
+				component: () => (
+					<svg
+						width={100}
+						height={100}
+						style={{
+							filter: 'blur(2px)',
+							boxShadow: '2px 2px red',
+							backgroundImage:
+								'linear-gradient(transparent,transparent),linear-gradient(white,white)',
+						}}
+					>
+						<style>{'rect:not([style]){filter:inherit;fill:red}'}</style>
+						<rect
+							x={25}
+							y={25}
+							width={50}
+							height={50}
+							fill={explicit ? 'red' : 'black'}
+							style={explicit ? {filter: 'blur(2px)'} : undefined}
+						/>
+					</svg>
+				),
+			},
+			frame: 0,
+			licenseKey: 'free-license',
+			inputProps: {},
+			allowHtmlInCanvas: false,
+		});
+		return result.blob({format: 'png'});
+	};
+
+	const control = await render(true);
+	const serializer = vi.spyOn(XMLSerializer.prototype, 'serializeToString');
+	try {
+		const inherited = await render(false);
+		expect(
+			(await compareNativePixels(control, inherited)).mismatchedPixels,
+		).toBe(0);
+		expect(
+			serializer.mock.results.some(
+				({value}) =>
+					new DOMParser()
+						.parseFromString(String(value), 'image/svg+xml')
+						.querySelector('rect')?.style.filter === 'blur(2px)',
+			),
+		).toBe(true);
+	} finally {
+		serializer.mockRestore();
+	}
+});
