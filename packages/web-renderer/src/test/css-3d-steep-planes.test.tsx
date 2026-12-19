@@ -1,16 +1,27 @@
+import React from 'react';
 import {AbsoluteFill} from 'remotion';
-import {expect, test} from 'vitest';
+import {expect, test, vi} from 'vitest';
 import {page} from 'vitest/browser';
 import {hasHardImageEdges} from '../drawing/has-hard-image-edges';
 import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
 import {expectExactPixels, makeNativeGrid} from './expect-native-pixels';
 import {
+	box,
+	preserve3d,
 	clippedWalls,
+	diagonalCrossings,
+	fadingCrossings,
+	perspectiveCrossings,
+	flatFaceCrossings,
+	flatOrthographicCrossings,
+	filteredFractionalCrossings,
+	fractionalCrossings,
 	orthographicFaces,
 	parallelFloors,
 } from './fixtures/preserve-3d';
 import {captureNativeReference, compareNativePixels} from './native-reference';
+import {testCompositionsWithThreshold} from './utils';
 
 const ringColors = [
 	'#dd2222',
@@ -584,6 +595,22 @@ const steepPlaneAtOrigin = {
 // Each scene gets its own timeout and failure report on software CI runners.
 const groups = [nestedTilt, movingParent, ...clippedCards];
 const acceleratedGroups = [
+	// The Canvas fallback rounds coverage differently where a tilted edge overlaps a translucent face.
+	{
+		...makeNativeGrid(
+			{
+				columns: 2,
+				cases: [
+					diagonalCrossings,
+					flatOrthographicCrossings,
+					flatFaceCrossings,
+					filteredFractionalCrossings,
+				].map((composition) => ({composition, frame: 0})),
+			},
+			'white',
+		),
+		id: 'translucent-plane-crossings',
+	},
 	orthographicFaces,
 	// Both axes regressed at 29.969. Keep one control across the snap threshold.
 	...clippedWalls.filter(({id}) =>
@@ -591,14 +618,6 @@ const acceleratedGroups = [
 			'projected-wall-horizontal-29968',
 			'projected-wall-horizontal-29969',
 			'projected-wall-vertical-29969',
-		].includes(id),
-	),
-	...parallelFloors.filter(({id}) =>
-		[
-			'parallel-floors-near-first',
-			'parallel-floors-far-first',
-			'parallel-floors-shared-paint',
-			'parallel-floors-overlap',
 		].includes(id),
 	),
 	...clippedTunnels,
@@ -668,7 +687,8 @@ for (const composition of [
 				return;
 			}
 
-			if (accelerated) await page.viewport(1280, 960);
+			if (accelerated)
+				await page.viewport(1280, Math.max(960, composition.height));
 			const reference = await captureNativeReference(composition, 0, {
 				omitBackground: false,
 			});
@@ -755,5 +775,149 @@ test('keeps filters on projected fills and their parents', async (t) => {
 		expect
 			.soft(Array.from(data), 'column ' + i)
 			.toEqual(Array(4).fill(color).flat());
+	}
+});
+
+test('renders parallel floors in both paint orders and at overlapping depths', async (t) => {
+	if (
+		t.task.file.projectName !== 'chromium' ||
+		hasHardImageEdges() ||
+		!(await navigator.gpu?.requestAdapter())
+	) {
+		t.skip();
+		return;
+	}
+
+	// Keep a separate perspective viewport for each pair of planes.
+	const floors = parallelFloors.filter(({id}) =>
+		[
+			'parallel-floors-near-first',
+			'parallel-floors-far-first',
+			'parallel-floors-shared-paint',
+			'parallel-floors-overlap',
+		].includes(id),
+	);
+	await testCompositionsWithThreshold({
+		cases: floors.map((composition) => ({composition, frame: 0})),
+		columns: 2,
+		testId: 'parallel-floors',
+		// Multisampled edges can differ by a single channel value.
+		threshold: 0,
+		scale: null,
+	});
+});
+
+for (const composition of [
+	fractionalCrossings,
+	fadingCrossings,
+	perspectiveCrossings,
+]) {
+	test(`renders ${composition.id} with and without a WebGPU adapter`, async (t) => {
+		if (t.task.file.projectName !== 'chromium' || hasHardImageEdges()) {
+			t.skip();
+			return;
+		}
+
+		await page.viewport(1280, 960);
+		const reference = await captureNativeReference(composition, 0, {
+			omitBackground: false,
+		});
+		const check = async () => {
+			const actual = await renderStillOnWeb({
+				composition,
+				frame: 0,
+				licenseKey: 'free-license',
+				inputProps: {},
+				allowHtmlInCanvas: false,
+			});
+			await expectExactPixels(
+				composition,
+				reference,
+				await actual.blob({format: 'png'}),
+			);
+		};
+
+		if (await navigator.gpu?.requestAdapter()) {
+			await check();
+		}
+
+		const adapter = navigator.gpu
+			? vi.spyOn(navigator.gpu, 'requestAdapter').mockResolvedValue(null)
+			: null;
+		try {
+			await check();
+			if (adapter) expect(adapter).toHaveBeenCalled();
+		} finally {
+			adapter?.mockRestore();
+		}
+	});
+}
+
+test('keeps fractional depth crossings on the snapped plane without WebGPU', async (t) => {
+	if (t.task.file.projectName !== 'chromium' || hasHardImageEdges()) {
+		t.skip();
+		return;
+	}
+
+	const adapter = navigator.gpu
+		? vi.spyOn(navigator.gpu, 'requestAdapter').mockResolvedValue(null)
+		: null;
+	try {
+		for (const [perspective, transform] of [
+			[500, 'rotateY(30deg) rotateX(20deg)'],
+			[27, 'rotateY(30deg)'],
+			[25.01, 'rotateY(30deg)'],
+			[500, 'rotateY(89.9deg)'],
+		] as const)
+			for (const reverse of [false, true])
+				for (const scale of [1, 2, 4]) {
+					const draw = async (left: number) => {
+						const tilted = box('red', {
+							left,
+							transform,
+							opacity: 0.5,
+						});
+						const flat = box('blue', {transform: 'translateZ(0)'});
+						const composition = {
+							id: 'fractional-perspective',
+							width: 180,
+							height: 180,
+							fps: 30,
+							durationInFrames: 1,
+							component: () => (
+								<div
+									style={{
+										...preserve3d,
+										perspective,
+										backgroundColor: 'white',
+									}}
+								>
+									<div style={reverse ? flat : tilted} />
+									<div style={reverse ? tilted : flat} />
+								</div>
+							),
+						};
+						return (
+							await renderStillOnWeb({
+								composition,
+								frame: 0,
+								scale,
+								licenseKey: 'free-license',
+								inputProps: {},
+								allowHtmlInCanvas: false,
+							})
+						).blob({format: 'png'});
+					};
+
+					const {mismatchedPixels} = await compareNativePixels(
+						await draw(21),
+						await draw(20.5),
+					);
+					expect(mismatchedPixels).toBe(0);
+				}
+
+		if (adapter) expect(adapter).toHaveBeenCalled();
+	} finally {
+		adapter?.mockRestore();
 	}
 });
