@@ -787,7 +787,7 @@ test('resolves nested SVG instance visibility for each filtered frame', async (t
 	const Component = () => {
 		const frame = useCurrentFrame();
 		return (
-			<div style={{width: 704, height: 32, background: 'white'}}>
+			<div style={{width: 768, height: 32, background: 'white'}}>
 				<style>
 					{
 						'.instance-alias { --show: var(--outer, hidden) } #instance-defs { --show: hidden !important }'
@@ -829,6 +829,8 @@ test('resolves nested SVG instance visibility for each filtered frame', async (t
 					'instance-display',
 					'sheet-display',
 					'nested-display',
+					'group-alias',
+					'group-layout',
 				].map((name, index) => (
 					<div
 						key={name}
@@ -912,7 +914,7 @@ test('resolves nested SVG instance visibility for each filtered frame', async (t
 									}
 									id={'icon-' + name}
 									display={
-										name === 'nested-display'
+										name === 'nested-display' || name === 'group-layout'
 											? 'var(--layout,none)'
 											: name === 'instance-display'
 												? 'var(--display,none)'
@@ -936,6 +938,17 @@ test('resolves nested SVG instance visibility for each filtered frame', async (t
 								/>
 								<g
 									id={'group-' + name}
+									style={
+										name === 'group-layout'
+											? ({
+													'--layout': 'var(--outer,none)',
+												} as React.CSSProperties)
+											: name === 'group-alias'
+												? ({
+														'--show': 'var(--outer,hidden)',
+													} as React.CSSProperties)
+												: undefined
+									}
 									display={name === 'hidden-group' ? 'none' : undefined}
 								>
 									<use
@@ -984,6 +997,7 @@ test('resolves nested SVG instance visibility for each filtered frame', async (t
 								}
 								style={
 									{
+										...(name === 'group-layout' ? {'--outer': 'block'} : {}),
 										...(name === 'sheet-display' ? {'--layout': 'block'} : {}),
 										...(name === 'instance-display'
 											? {'--display': frame === 0 ? 'block' : 'none'}
@@ -1002,7 +1016,7 @@ test('resolves nested SVG instance visibility for each filtered frame', async (t
 	const composition = {
 		id: 'filter-instances',
 		component: Component,
-		width: 704,
+		width: 768,
 		height: 32,
 		durationInFrames: 3,
 		fps: 30,

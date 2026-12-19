@@ -887,7 +887,12 @@ export const turnSvgIntoDrawable = (
 			? [svg, ...svg.querySelectorAll('*')]
 			: null;
 	// Snapshot before adding any [style] attribute to the mounted SVG.
-	const useVariables: {index: number; name: string; value: string}[] = [];
+	const useVariables: {
+		index: number;
+		targetIndex: number;
+		name: string;
+		value: string;
+	}[] = [];
 	if (
 		visibilityVariables.size &&
 		(root instanceof Document || root instanceof ShadowRoot)
@@ -898,15 +903,27 @@ export const turnSvgIntoDrawable = (
 		// Iterating the set also visits newly discovered alias dependencies.
 		for (const name of visibilityVariables) {
 			for (const {source, index} of uses) {
+				let targetIndex = index;
 				let value = visibility?.useVariables.get(source)?.get(name) ?? '';
 				const template = getTemplateRoot(source);
 				if (template) {
 					if (inheritsVariable({source, template}, root, name, name) !== false)
 						continue;
+					// An alias is resolved where it is declared. A nested use may
+					// override its inputs without changing the inherited result.
+					let owner = source;
+					while (
+						owner !== template &&
+						owner.parentElement &&
+						inheritsVariable({source, template: owner}, root, name, name)
+					) {
+						owner = owner.parentElement;
+					}
+
 					const declarations = aliases
-						.filter((rule) => matchesRule(source, rule, isReferenced, false))
+						.filter((rule) => matchesRule(owner, rule, isReferenced, false))
 						.map((rule) => rule.style);
-					if (source instanceof SVGElement) declarations.unshift(source.style);
+					if (owner instanceof SVGElement) declarations.unshift(owner.style);
 					// Inline declarations win within the same priority. A stylesheet's
 					// important alias can override a normal inline fallback.
 					declarations.sort(
@@ -924,6 +941,8 @@ export const turnSvgIntoDrawable = (
 						)
 							continue;
 						value = alias;
+						if (owner !== source)
+							targetIndex = authoredElements!.indexOf(owner);
 						for (const input of inputs) visibilityVariables.add(input);
 						break;
 					}
@@ -931,7 +950,12 @@ export const turnSvgIntoDrawable = (
 
 				// A reset must still win over a carried rule. An empty custom
 				// property declaration would suppress var() fallback instead.
-				useVariables.push({index, name, value: value || 'initial'});
+				useVariables.push({
+					index,
+					targetIndex,
+					name,
+					value: value || 'initial',
+				});
 			}
 		}
 	}
@@ -1269,8 +1293,8 @@ export const turnSvgIntoDrawable = (
 			svgForSerialization,
 			...svgForSerialization.querySelectorAll('*'),
 		];
-		for (const {index, name, value} of useVariables) {
-			const target = targets[index];
+		for (const {targetIndex, name, value} of useVariables) {
+			const target = targets[targetIndex];
 			if (target instanceof SVGElement)
 				target.style.setProperty(name, value, 'important');
 		}
