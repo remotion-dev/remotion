@@ -467,21 +467,45 @@ const animatedAlias = (
 				continue;
 			const rule = keyframes.get(animation.animationName);
 			if (!rule) continue;
-			const frames = Array.from(rule.cssRules) as CSSKeyframeRule[];
-			const values = frames
-				.map((frame) => frame.style.getPropertyValue(property).trim())
-				.filter(Boolean);
-			if (!values.length) continue;
-			// Preserve an invariant alias across instances. For changing values
-			// keep the sampled result instead of substituting the inline fallback.
-			const offsets = frames
-				.filter((frame) => frame.style.getPropertyValue(property))
-				.flatMap((frame) => frame.keyText.split(',').map((key) => key.trim()));
-			return offsets.includes('0%') &&
-				offsets.includes('100%') &&
-				new Set(values).size === 1
-				? values[0]
-				: '';
+			const samples = new Map<number, string>();
+			for (const frame of Array.from(rule.cssRules) as CSSKeyframeRule[]) {
+				const value = frame.style.getPropertyValue(property).trim();
+				if (!value) continue;
+				for (const key of frame.keyText.split(',')) {
+					const offset = parseFloat(key) / 100;
+					if (Number.isFinite(offset)) samples.set(offset, value);
+				}
+			}
+
+			if (!samples.size) continue;
+			const progress = effect.getComputedTiming().progress!;
+			const offsets = Array.from(new Set([0, ...samples.keys(), 1])).sort(
+				(a, b) => a - b,
+			);
+			const end = offsets.findIndex((offset) => offset > progress);
+			if (end < 1) return samples.get(end === 0 ? 0 : 1) ?? null;
+			const start = offsets[end - 1];
+			const next = offsets[end];
+			const from = samples.get(start);
+			const to = samples.get(next);
+			if (from === to) return from ?? null;
+			// Visibility tokens are discrete. Let the browser apply the segment's
+			// easing before selecting the declaration so var() resolves per use.
+			const easing =
+				effect.getKeyframes().find((frame) => frame.computedOffset === start)
+					?.easing || 'linear';
+			const fraction = (progress - start) / (next - start);
+			const timing = new KeyframeEffect(null, [], {
+				duration: 1000,
+				fill: 'both',
+				easing,
+			});
+			const probe = new Animation(timing, null);
+			probe.currentTime = fraction * 1000;
+			return (
+				((timing.getComputedTiming().progress ?? fraction) < 0.5 ? from : to) ??
+				null
+			);
 		}
 	}
 
@@ -1159,8 +1183,15 @@ export const turnSvgIntoDrawable = (
 					root,
 					read: () => {
 						const computed = getComputedStyle(nested);
-						for (const key of overrides.keys())
-							values.set(key, computed.getPropertyValue(key).trim());
+						// Measurement may temporarily activate [style] selectors.
+						// Only aliases need reevaluation against the instance.
+						for (const [key, value] of overrides)
+							values.set(
+								key,
+								visibilityInputs(value).length
+									? computed.getPropertyValue(key).trim()
+									: value,
+							);
 					},
 				});
 			} else {

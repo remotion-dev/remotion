@@ -786,6 +786,9 @@ const aliasCases = [
 	'parent-chain',
 	'sheet-chain',
 	'animated',
+	'start',
+	'middle',
+	'ease',
 	'registered',
 	'priority',
 ];
@@ -801,6 +804,11 @@ test.for(aliasCases)(
 						? '--show:var(--mid,hidden);--mid:var(--outer,hidden)'
 						: '--show:var(--unused,hidden)';
 		const rules: Record<string, string> = {
+			start:
+				'@keyframes changing {from {--show:var(--outer,hidden)} to {--show:hidden}} .nested-rollback {animation:changing 1s linear paused}',
+			middle:
+				'@keyframes changing {from,to {--show:hidden} 40% {--show:var(--outer,hidden)}} .nested-rollback {animation:changing 1s linear -0.5s paused}',
+			ease: '@keyframes changing {from {--show:hidden;animation-timing-function:steps(1,start)} to {--show:var(--outer,hidden)}} .nested-rollback {animation:changing 1s linear -0.25s paused}',
 			priority:
 				'@keyframes block-use {from,to {--show:var(--unused,hidden)}} .nested-rollback {animation:block-use 1s linear paused;--show:var(--outer,hidden)!important}',
 			animated:
@@ -1571,4 +1579,85 @@ test('resolves inherited visibility and CSS resets at the painted use', async (t
 		),
 	};
 	await expectNativePixels({composition, frame: 0, scale: 1});
+});
+
+test('keeps captured display inputs alongside nested visibility aliases', async (t) => {
+	if (t.task.file.projectName !== 'webkit') return t.skip();
+	const composition = {
+		id: 'filtered-constant',
+		width: 32,
+		height: 32,
+		durationInFrames: 1,
+		fps: 30,
+		component: () => (
+			<div style={{background: 'white', width: 32, height: 32}}>
+				<style>
+					{
+						'.constant-svg {transform:translateX(1px)} .constant-svg[style] use {--layout:none!important}'
+					}
+				</style>
+				<svg style={{position: 'absolute'}} width={0} height={0}>
+					<defs>
+						<filter
+							id="constant-flood"
+							x="0%"
+							y="0%"
+							width="100%"
+							height="100%"
+						>
+							<feFlood floodColor="blue" />
+						</filter>
+					</defs>
+				</svg>
+				<div
+					style={{
+						position: 'absolute',
+						inset: 0,
+						visibility: 'hidden',
+						filter: 'url(#constant-flood)',
+					}}
+				>
+					<svg className="constant-svg" width={32} height={32}>
+						<defs>
+							<rect
+								id="constant-shape"
+								width={30}
+								height={30}
+								visibility="var(--show,hidden)"
+								display="var(--layout,none)"
+							/>
+							<g id="constant-icon">
+								<use
+									href="#constant-shape"
+									style={
+										{
+											'--layout': 'block',
+											'--show': 'var(--outer,hidden)',
+										} as React.CSSProperties
+									}
+								/>
+							</g>
+						</defs>
+						<use
+							href="#constant-icon"
+							style={{'--outer': 'visible'} as React.CSSProperties}
+						/>
+					</svg>
+				</div>
+			</div>
+		),
+	};
+	const actual = await (
+		await renderStillOnWeb({
+			composition,
+			frame: 0,
+			inputProps: {},
+			licenseKey: 'free-license',
+			allowHtmlInCanvas: false,
+		})
+	).blob({format: 'png'});
+	const ref = await captureNativeReference(composition, 0, {
+		omitBackground: false,
+	});
+	expect((await countNativePixels(ref, actual)).mismatchedPixels).toBe(0);
 });
