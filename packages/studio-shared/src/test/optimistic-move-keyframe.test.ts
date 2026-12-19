@@ -20,7 +20,10 @@ const previous: CanUpdateSequencePropsResponse<number> = {
 				{frame: 20, value: 2},
 				{frame: 40, value: 3},
 			],
-			easing: [{type: 'linear'}, {type: 'linear'}],
+			easing: [
+				{type: 'step1'},
+				{type: 'bezier', x1: 0.42, y1: 0, x2: 1, y2: 1},
+			],
 			clamping: {left: 'extend', right: 'extend'},
 			posterize: undefined,
 			output: undefined,
@@ -76,7 +79,10 @@ test('optimisticMoveSequenceKeyframes moves multiple keyframes in one field', ()
 		{frame: 30, value: 2},
 		{frame: 40, value: 3},
 	]);
-	expect(status.easing).toEqual([{type: 'linear'}, {type: 'linear'}]);
+	expect(status.easing).toEqual([
+		{type: 'step1'},
+		{type: 'bezier', x1: 0.42, y1: 0, x2: 1, y2: 1},
+	]);
 });
 
 test('optimisticMoveSequenceKeyframes resorts when moving past an adjacent keyframe', () => {
@@ -100,7 +106,10 @@ test('optimisticMoveSequenceKeyframes resorts when moving past an adjacent keyfr
 		{frame: 30, value: 1},
 		{frame: 40, value: 3},
 	]);
-	expect(status.easing).toEqual([{type: 'linear'}, {type: 'linear'}]);
+	expect(status.easing).toEqual([
+		{type: 'step1'},
+		{type: 'bezier', x1: 0.42, y1: 0, x2: 1, y2: 1},
+	]);
 });
 
 test('optimisticMoveSequenceKeyframes replaces an existing keyframe', () => {
@@ -123,7 +132,7 @@ test('optimisticMoveSequenceKeyframes replaces an existing keyframe', () => {
 		{frame: 20, value: 1},
 		{frame: 40, value: 3},
 	]);
-	expect(status.easing).toEqual([{type: 'linear'}]);
+	expect(status.easing).toEqual([{type: 'step1'}]);
 });
 
 test('canMoveKeyframesWithoutCollisions allows moving onto a frame vacated by another selected keyframe', () => {
