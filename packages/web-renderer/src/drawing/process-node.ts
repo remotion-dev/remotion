@@ -62,6 +62,7 @@ import {scaleRect} from './scale-rect';
 import {createSvgClipMask, drawWebKitClipFill} from './svg-clip-mask';
 import {setTransform} from './transform';
 import {transformDOMRect} from './transform-rect-with-matrix';
+import {filterMargin, inlineGradientFilter} from './turn-svg-into-drawable';
 
 export type ProcessNodeReturnValue =
 	| {type: 'continue'; cleanupAfterChildren: null | (() => void)}
@@ -455,6 +456,32 @@ export const processNode = async ({
 					),
 				}),
 			);
+		}
+
+		// The SVG already paints its filter. When opacity or another effect
+		// isolates it, reserve the same halo without applying the filter twice.
+		if (
+			!hidden &&
+			element instanceof SVGSVGElement &&
+			!precompositing.needsFilterPrecompositing
+		) {
+			const margin = filterMargin(
+				inlineGradientFilter(element, computedStyle),
+				computedStyle,
+			);
+			if (margin) {
+				precomposeRect = roundToExpandRect(
+					getWiderRectAndExpand({
+						firstRect: precomposeRect,
+						secondRect: new DOMRect(
+							dimensions.left - margin.left,
+							dimensions.top - margin.top,
+							dimensions.width + margin.left + margin.right,
+							dimensions.height + margin.top + margin.bottom,
+						),
+					}),
+				);
+			}
 		}
 
 		if (!precomposeRect) {
