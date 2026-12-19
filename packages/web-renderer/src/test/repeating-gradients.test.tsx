@@ -1199,3 +1199,87 @@ test('filters a visible child of a hidden gradient SVG once', async () => {
 			.mismatchedPixels,
 	).toBe(0);
 });
+
+test.for([
+	'attribute',
+	'inline',
+	'rule',
+	'outline',
+	'outline without blend',
+] as const)(
+	'preserves SVG geometry when grouping gradient paint (%s)',
+	async (mode) => {
+		const render = async (reference: boolean) => {
+			const Component = () => {
+				const length = reference ? window.innerWidth * 0.05 + 'px' : '5vw';
+				return (
+					<AbsoluteFill
+						style={{
+							backgroundColor: 'white',
+							alignItems: 'center',
+							justifyContent: 'center',
+						}}
+					>
+						{mode.startsWith('outline') && reference ? (
+							<style>
+								{
+									'.outlined-svg{outline:8px solid rgba(0,0,255,0.5);outline-offset:-8px}'
+								}
+							</style>
+						) : null}
+						<svg
+							className="outlined-svg"
+							width={100}
+							height={80}
+							style={{
+								backgroundImage: 'linear-gradient(red,red)',
+								...(mode.startsWith('outline')
+									? reference
+										? {}
+										: {
+												outline: '8px solid rgba(0,0,255,0.5)',
+												outlineOffset: -8,
+											}
+									: {filter: 'blur(10px)'}),
+							}}
+						>
+							{mode === 'rule' ? (
+								<style>{'.viewport-rect {width:' + length + '}'}</style>
+							) : null}
+							<rect
+								className="viewport-rect"
+								width={mode === 'attribute' ? length : 40}
+								height={80}
+								fill="black"
+								style={{
+									width: mode === 'inline' ? length : undefined,
+									mixBlendMode: mode === 'outline' ? 'multiply' : 'normal',
+								}}
+							/>
+						</svg>
+					</AbsoluteFill>
+				);
+			};
+
+			return (
+				await renderStillOnWeb({
+					composition: {
+						...repeatingGradients,
+						width: 160,
+						height: 120,
+						component: Component,
+					},
+					frame: 0,
+					licenseKey: 'free-license',
+					inputProps: {},
+					allowHtmlInCanvas: false,
+				})
+			).blob({format: 'png'});
+		};
+
+		expect(
+			(await compareNativePixels(await render(true), await render(false)))
+				.mismatchedPixels,
+		).toBe(0);
+	},
+);

@@ -524,6 +524,74 @@ const restoreFallbackFilter = (
 	return true;
 };
 
+// Filter outsets enlarge the image document. Resolve viewport units
+// against the mounted page before changing its SVG or wrapping the clone.
+// Keep percentage lengths live so each SVG viewport still resolves them.
+const readViewportGeometry = (
+	elements: Element[],
+	sheets: (SVGStyleElement | HTMLStyleElement)[],
+	isReferenced: (element: Element) => boolean,
+) => {
+	const viewportUnit = /[0-9.](?:s|l|d)?v(?:w|h|min|max|i|b)\b/i;
+
+	const geometry = [
+		'width',
+		'height',
+		'x',
+		'y',
+		'cx',
+		'cy',
+		'r',
+		'rx',
+		'ry',
+		'stroke-width',
+	];
+	const fromSheet = new Map<string, CSSStyleRule[]>();
+	const collect = (rules: CSSRuleList) => {
+		for (const rule of rules) {
+			if (rule instanceof CSSStyleRule) {
+				for (const property of geometry) {
+					if (!viewportUnit.test(rule.style.getPropertyValue(property)))
+						continue;
+					const group = fromSheet.get(property) ?? [];
+					group.push(rule);
+					fromSheet.set(property, group);
+				}
+			}
+
+			if ('cssRules' in rule) collect((rule as CSSGroupingRule).cssRules);
+		}
+	};
+
+	for (const sheet of sheets) {
+		if (!sheet.sheet || sheet.sheet.disabled) continue;
+		try {
+			collect(sheet.sheet.cssRules);
+		} catch (error) {
+			if (!(error instanceof DOMException && error.name === 'SecurityError'))
+				throw error;
+		}
+	}
+
+	const result: {index: number; property: string; value: string}[] = [];
+	elements.forEach((element, index) => {
+		if (!index || !(element instanceof SVGElement)) return;
+		for (const property of geometry) {
+			if (
+				!fromSheet
+					.get(property)
+					?.some((rule) => matchesRule(element, rule, isReferenced, true)) &&
+				!viewportUnit.test(element.getAttribute(property) ?? '') &&
+				!viewportUnit.test(element.style.getPropertyValue(property))
+			)
+				continue;
+			const value = getComputedStyle(element).getPropertyValue(property);
+			if (value.endsWith('px')) result.push({index, property, value});
+		}
+	});
+	return result;
+};
+
 const restoreSvgBox = (
 	root: SVGSVGElement,
 	svg: SVGSVGElement,
@@ -971,6 +1039,10 @@ export const turnSvgWithBackgroundIntoDrawable = (
 	// The composer already painted the resolved gradient. Strip it only on the clone.
 	const paintedBackground = visibility?.paintedSvgBackgrounds.has(svg);
 	const inlineFilter = inlineGradientFilter(svg, rootStyle);
+	const canvasOutline =
+		!inlineFilter &&
+		rootStyle.outlineStyle !== 'none' &&
+		rootStyle.backgroundImage.includes('gradient(');
 	const inlineBackground =
 		!paintedBackground &&
 		!visibilityOverrides.has(0) &&
@@ -1131,6 +1203,10 @@ export const turnSvgWithBackgroundIntoDrawable = (
 		authoredElements?.map((element) => element.getAttribute('media')) ?? null;
 	const authoredEmpty =
 		authoredElements?.map((element) => element.matches(':empty')) ?? null;
+	const viewportGeometry =
+		margin && authoredElements
+			? readViewportGeometry(authoredElements, styles, isReferenced)
+			: [];
 	const authoredWidths = needsExplicitDimensions
 		? authoredElements!.map((element) => element.getAttribute('width'))
 		: null;
@@ -1198,6 +1274,7 @@ export const turnSvgWithBackgroundIntoDrawable = (
 	).filter(Boolean);
 	const svgForSerialization =
 		!saved &&
+		!canvasOutline &&
 		!inlineBackground &&
 		!paintedBackground &&
 		properties.length === 0 &&
@@ -1341,6 +1418,11 @@ export const turnSvgWithBackgroundIntoDrawable = (
 		}
 	}
 
+	// The canvas paints the outline, including its inset portion.
+	if (canvasOutline) {
+		svgForSerialization.style.setProperty('outline', 'none', 'important');
+	}
+
 	// Chrome paints a standalone SVG image's document background even when
 	// the outer SVG is hidden. Only the clone should lose this box paint.
 	if (visibilityOverrides.has(0) || paintedBackground) {
@@ -1361,11 +1443,21 @@ export const turnSvgWithBackgroundIntoDrawable = (
 	// canvas still filters the entire blended SVG, including its background.
 	if (saved || canvasFilter)
 		svgForSerialization.style.setProperty('filter', 'none', 'important');
-	if (visibilityOverrides.size || visibilityVariables.size) {
+	if (
+		visibilityOverrides.size ||
+		visibilityVariables.size ||
+		viewportGeometry.length
+	) {
 		const targets = [
 			svgForSerialization,
 			...svgForSerialization.querySelectorAll('*'),
 		];
+		for (const {index, property, value} of viewportGeometry) {
+			const target = targets[index];
+			if (target instanceof SVGElement)
+				target.style.setProperty(property, value, 'important');
+		}
+
 		for (const {index, name, value} of useVariables) {
 			const target = targets[index];
 			if (target instanceof SVGElement)
@@ -1451,12 +1543,14 @@ export const turnSvgWithBackgroundIntoDrawable = (
 			viewport.style.setProperty('width', outerWidth, 'important');
 			viewport.style.setProperty('height', outerHeight, 'important');
 			svgForSerialization.style.display = 'block';
-			if (!inlineFilter)
+			if (!inlineFilter) {
 				svgForSerialization.style.setProperty(
 					'box-shadow',
 					insetShadows,
 					'important',
 				);
+			}
+
 			for (const [property, value] of resolvedPaint) {
 				svgForSerialization.style.setProperty(property, value, 'important');
 			}
