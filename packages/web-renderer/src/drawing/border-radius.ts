@@ -159,6 +159,7 @@ export function parseBorderRadius({
 }
 
 export function setBorderRadius({
+	zoom,
 	ctx,
 	rect,
 	borderRadius,
@@ -170,6 +171,7 @@ export function setBorderRadius({
 	rect: DOMRect;
 	borderRadius: BorderRadiusCorners;
 	forceClipEvenWhenZero: boolean;
+	zoom: number;
 	computedStyle: CSSStyleDeclaration;
 	backgroundClip: string;
 }) {
@@ -193,7 +195,7 @@ export function setBorderRadius({
 		rect,
 		computedStyle,
 		backgroundClip,
-		1,
+		zoom,
 	);
 
 	// See background-clip tests for why this logic matters!

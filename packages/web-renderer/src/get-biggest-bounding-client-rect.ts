@@ -401,8 +401,13 @@ export const getBiggestBoundingClientRect = (
 			}
 		}
 
+		// Opacity groups need the transformed box shadow even when text
+		// overhang is disabled. Keep the text-only padding independent.
+		const transformedBoxShadow =
+			includeDescendantFilters &&
+			shadows.some((shadow) => 'inset' in shadow && !shadow.inset);
 		const shadowMatrix =
-			allowOverhang && shadows.length
+			(allowOverhang || transformedBoxShadow) && shadows.length
 				? getInkMatrix(element, currentElement)
 				: null;
 		if (shadowMatrix && currentElement !== element) {
