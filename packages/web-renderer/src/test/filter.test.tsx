@@ -779,10 +779,13 @@ test('individual translates establish local SVG filter coordinates in WebKit', a
 	await expectNativePixels({composition, frame: 0, scale: 1});
 });
 
-test.for(['rollback', 'inline'])(
+test.for(['rollback', 'inline', 'chain'])(
 	'retains the %s visibility alias on a nested use',
 	async (mode) => {
-		const original = '--show:var(--unused,hidden)';
+		const original =
+			mode === 'chain'
+				? '--show:var(--mid,hidden);--mid:var(--outer,hidden)'
+				: '--show:var(--unused,hidden)';
 		const nodes = new Set<SVGUseElement>();
 		const composition = {
 			id: 'rollback-instance',
@@ -793,9 +796,11 @@ test.for(['rollback', 'inline'])(
 			component: () => (
 				<div style={{backgroundColor: 'white', width: 48, height: 24}}>
 					<style>
-						{mode === 'inline'
-							? `use[style="${original}"] {--show:var(--outer,hidden) !important}`
-							: '@layer lower, higher; @layer lower {.nested-rollback {--show:var(--outer,hidden)}} @layer higher {.nested-rollback {--show:revert-layer}}'}
+						{mode === 'chain'
+							? ''
+							: mode === 'inline'
+								? `use[style="${original}"] {--show:var(--outer,hidden) !important}`
+								: '@layer lower, higher; @layer lower {.nested-rollback {--show:var(--outer,hidden)}} @layer higher {.nested-rollback {--show:revert-layer}}'}
 					</style>
 					<svg width={48} height={24}>
 						<defs>
@@ -809,7 +814,7 @@ test.for(['rollback', 'inline'])(
 							<g id="rollback-group">
 								<use
 									ref={(node) => {
-										if (node && mode === 'inline') {
+										if (node && mode !== 'rollback') {
 											node.setAttribute('style', original);
 											nodes.add(node);
 										}
@@ -839,7 +844,7 @@ test.for(['rollback', 'inline'])(
 			licenseKey: 'free-license',
 			allowHtmlInCanvas: false,
 		});
-		if (mode === 'inline') {
+		if (mode !== 'rollback') {
 			expect(nodes.size).toBeGreaterThan(0);
 			for (const node of nodes)
 				expect(node.getAttribute('style')).toBe(original);
@@ -1404,6 +1409,130 @@ test('matches WebKit flood output when an ancestor suppresses an SVG instance', 
 									style={{'--show': 'visible'} as React.CSSProperties}
 								/>
 							</g>
+						</svg>
+					</div>
+				))}
+			</div>
+		),
+	};
+	await expectNativePixels({composition, frame: 0, scale: 1});
+});
+
+test('resolves inherited visibility and CSS resets at the painted use', async (t) => {
+	if (t.task.file.projectName !== 'webkit') return t.skip();
+	const composition = {
+		id: 'visibility-reset',
+		width: 224,
+		height: 32,
+		fps: 30,
+		durationInFrames: 1,
+		component: () => (
+			<div style={{background: 'white', width: 224, height: 32}}>
+				<svg width={0} height={0} style={{position: 'absolute'}}>
+					<defs>
+						<filter id="reset-flood" x="0%" y="0%" width="100%" height="100%">
+							<feFlood floodColor="blue" />
+						</filter>
+					</defs>
+				</svg>
+				{[
+					'inline',
+					'sheet',
+					'inherit',
+					'fallback',
+					'selector',
+					'chain',
+					'nested',
+				].map((mode, i) => (
+					<div
+						key={mode}
+						style={{
+							position: 'absolute',
+							top: 0,
+							left: i * 32,
+							width: 32,
+							height: 32,
+							visibility: 'hidden',
+							filter: 'url(#reset-flood)',
+						}}
+					>
+						<svg width={32} height={32}>
+							{mode === 'sheet' ? (
+								<style>{'#reset-sheet {all:initial}'}</style>
+							) : null}
+							{mode === 'selector' ? (
+								<style>
+									{
+										'#parent-selector {--show:hidden!important} #parent-selector[style] rect {visibility:hidden!important}'
+									}
+								</style>
+							) : null}
+							<defs
+								id={'parent-' + mode}
+								display="none"
+								style={mode === 'inline' ? {display: 'none'} : undefined}
+								visibility={
+									mode === 'inherit' || mode === 'fallback'
+										? 'visible'
+										: undefined
+								}
+							>
+								{mode === 'inline' || mode === 'sheet' ? (
+									<g
+										id={'reset-' + mode}
+										style={mode === 'inline' ? {all: 'initial'} : undefined}
+									>
+										<rect width={32} height={32} />
+									</g>
+								) : (
+									<rect
+										id={'reset-' + mode}
+										width={32}
+										height={32}
+										visibility={
+											mode === 'inherit' || mode === 'nested'
+												? 'inherit'
+												: mode === 'fallback'
+													? 'var(--absent,inherit)'
+													: 'var(--show,hidden)'
+										}
+									/>
+								)}
+								{mode === 'nested' ? (
+									<use
+										id="visible-nested"
+										visibility="visible"
+										href="#reset-nested"
+									/>
+								) : null}
+								{mode === 'chain' ? (
+									<use
+										id="nested-chain"
+										href="#reset-chain"
+										style={
+											{
+												'--show': 'var(--mid,hidden)',
+												'--mid': 'var(--outer,hidden)',
+											} as React.CSSProperties
+										}
+									/>
+								) : null}
+							</defs>
+							<use
+								href={
+									mode === 'nested'
+										? '#visible-nested'
+										: mode === 'chain'
+											? '#nested-chain'
+											: '#reset-' + mode
+								}
+								style={
+									{
+										'--show': 'visible',
+										'--outer': 'visible',
+									} as React.CSSProperties
+								}
+							/>
 						</svg>
 					</div>
 				))}
