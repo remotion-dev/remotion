@@ -191,8 +191,20 @@ export const preserveSvgAttributeSelectors = ({
 			) {
 				// The viewport is outside the authored tree, even for a scope
 				// whose root matches all SVGs or a list of selectors.
+				// The live document root can legitimately start a scope. Keep it
+				// eligible while excluding the synthetic foreignObject.
+				let exclude = scopeExclusion;
+				try {
+					if (svg.ownerDocument.documentElement.matches(rule.start)) {
+						if (!viewportSelector) return header;
+						exclude = viewportSelector;
+					}
+				} catch {
+					// Namespace-qualified selectors cannot be queried with matches().
+				}
+
 				const end = rule.end ? ` to (${rule.end})` : '';
-				return `@scope (:is(${rule.start}):where(:not(${scopeExclusion})))${end} `;
+				return `@scope (:is(${rule.start}):where(:not(${exclude})))${end} `;
 			}
 
 			if (!(rule instanceof ownerWindow.CSSStyleRule)) return header;

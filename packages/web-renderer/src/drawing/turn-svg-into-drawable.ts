@@ -1933,7 +1933,12 @@ export const turnSvgWithBackgroundIntoDrawable = (
 			authoredWidths,
 			authoredHeights,
 			preserveMediaQueries:
-				Boolean(resizedWithoutViewBox || margin) || carryLiveRules,
+				// A spaced tile can enlarge the blob retry's viewport even without a filter.
+				Boolean(
+					resizedWithoutViewBox ||
+					margin ||
+					(box && rootStyle.backgroundRepeat.includes('space')),
+				) || carryLiveRules,
 		});
 	if (properties.length) {
 		// Reuse a live sheet so structural selectors such as use:last-child
