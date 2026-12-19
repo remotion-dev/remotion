@@ -255,6 +255,132 @@ test('Should render orthographically if no perspective is set', async () => {
 	await testImage({blob, testId: 'orthographic'});
 });
 
+test('keeps solid rotations behind a flat ancestor sharp at full and half opacity', async (t) => {
+	if (t.task.file.projectName !== 'chromium' || hasHardImageEdges())
+		return t.skip();
+	const panel = {
+		id: 'flat-rotation',
+		width: 256,
+		height: 256,
+		fps: 30,
+		durationInFrames: 1,
+		component: () => (
+			<div style={{position: 'absolute', inset: 0, perspective: 200}}>
+				<div style={{position: 'absolute', inset: 0}}>
+					{[
+						'rotateY(50deg)',
+						'rotateX(89deg)',
+						'rotateY(45deg) rotateX(-15deg)',
+						'rotateX(30deg)',
+					].map((transform, i) => (
+						<div
+							key={transform}
+							style={{
+								position: 'absolute',
+								left: 14 + 128 * (i % 2),
+								top: 14 + 128 * Math.floor(i / 2),
+								width: 100,
+								height: 100,
+								backgroundColor: i % 2 ? 'blue' : 'red',
+								opacity: i >= 2 ? 0.5 : 1,
+								transform,
+							}}
+						/>
+					))}
+				</div>
+			</div>
+		),
+	} as const;
+	await page.viewport(panel.width, panel.height);
+	const reference = await captureNativeReference(panel, 0, {
+		omitBackground: true,
+	});
+	const actual = await (
+		await renderStillOnWeb({
+			composition: panel,
+			frame: 0,
+			licenseKey: 'free-license',
+			inputProps: {},
+			allowHtmlInCanvas: false,
+		})
+	).blob({format: 'png'});
+	expect((await compareNativePixels(reference, actual)).mismatchedPixels).toBe(
+		0,
+	);
+});
+
+// Include both shrinking and magnifying planes. A constant perspective
+// divisor can still place the far edge close to a coverage threshold.
+test.for(['flat', 'preserve-3d'] as const)(
+	'projects solid translateZ cards with %s parents',
+	async (transformStyle, t) => {
+		if (t.task.file.projectName !== 'chromium' || hasHardImageEdges())
+			return t.skip();
+		const depths = [
+			-80, -10, -20, -30, -40, -50, -60, -70, -90, -100, 10, 20, 30, 40, 50, 60,
+			70, 80, 90, 100,
+		];
+		await page.viewport(450, 360);
+		for (const opacity of [1, 0.5]) {
+			const composition = {
+				id: 'translated-cards',
+				width: 450,
+				height: 360,
+				fps: 30,
+				durationInFrames: 1,
+				component: () => (
+					<div
+						style={{position: 'absolute', inset: 0, backgroundColor: 'white'}}
+					>
+						{depths.map((z, i) => (
+							<div
+								key={z}
+								style={{
+									position: 'absolute',
+									left: (i % 5) * 90,
+									top: Math.floor(i / 5) * 90,
+									width: 90,
+									height: 90,
+									perspective: 300,
+									transformStyle,
+								}}
+							>
+								<div
+									style={{
+										position: 'absolute',
+										width: 50,
+										height: 50,
+										left: 25,
+										top: 25,
+										backgroundColor: 'blue',
+										opacity,
+										transform: `translateZ(${z}px)`,
+									}}
+								/>
+							</div>
+						))}
+					</div>
+				),
+			};
+			const native = await captureNativeReference(composition, 0, {
+				omitBackground: true,
+			});
+			const actual = await (
+				await renderStillOnWeb({
+					composition,
+					frame: 0,
+					licenseKey: 'free-license',
+					inputProps: {},
+					allowHtmlInCanvas: false,
+				})
+			).blob({format: 'png'});
+			expect((await compareNativePixels(native, actual)).mismatchedPixels).toBe(
+				0,
+			);
+		}
+	},
+);
+
 test('Should render with margin', async () => {
 	await page.viewport(1080, 1080);
 
@@ -1585,129 +1711,3 @@ test('measures the active offset-path when restoring a variable offset shorthand
 	transition.currentTime = 1500;
 	expect(getComputedStyle(el).offsetPath).toBe('none');
 });
-
-test('keeps solid rotations behind a flat ancestor sharp at full and half opacity', async (t) => {
-	if (t.task.file.projectName !== 'chromium' || hasHardImageEdges())
-		return t.skip();
-	const panel = {
-		id: 'flat-rotation',
-		width: 256,
-		height: 256,
-		fps: 30,
-		durationInFrames: 1,
-		component: () => (
-			<div style={{position: 'absolute', inset: 0, perspective: 200}}>
-				<div style={{position: 'absolute', inset: 0}}>
-					{[
-						'rotateY(50deg)',
-						'rotateX(89deg)',
-						'rotateY(45deg) rotateX(-15deg)',
-						'rotateX(30deg)',
-					].map((transform, i) => (
-						<div
-							key={transform}
-							style={{
-								position: 'absolute',
-								left: 14 + 128 * (i % 2),
-								top: 14 + 128 * Math.floor(i / 2),
-								width: 100,
-								height: 100,
-								backgroundColor: i % 2 ? 'blue' : 'red',
-								opacity: i >= 2 ? 0.5 : 1,
-								transform,
-							}}
-						/>
-					))}
-				</div>
-			</div>
-		),
-	} as const;
-	await page.viewport(panel.width, panel.height);
-	const reference = await captureNativeReference(panel, 0, {
-		omitBackground: true,
-	});
-	const actual = await (
-		await renderStillOnWeb({
-			composition: panel,
-			frame: 0,
-			licenseKey: 'free-license',
-			inputProps: {},
-			allowHtmlInCanvas: false,
-		})
-	).blob({format: 'png'});
-	expect((await compareNativePixels(reference, actual)).mismatchedPixels).toBe(
-		0,
-	);
-});
-
-// Include both shrinking and magnifying planes. A constant perspective
-// divisor can still place the far edge close to a coverage threshold.
-test.for(['flat', 'preserve-3d'] as const)(
-	'projects solid translateZ cards with %s parents',
-	async (transformStyle, t) => {
-		if (t.task.file.projectName !== 'chromium' || hasHardImageEdges())
-			return t.skip();
-		const depths = [
-			-80, -10, -20, -30, -40, -50, -60, -70, -90, -100, 10, 20, 30, 40, 50, 60,
-			70, 80, 90, 100,
-		];
-		await page.viewport(450, 360);
-		for (const opacity of [1, 0.5]) {
-			const composition = {
-				id: 'translated-cards',
-				width: 450,
-				height: 360,
-				fps: 30,
-				durationInFrames: 1,
-				component: () => (
-					<div
-						style={{position: 'absolute', inset: 0, backgroundColor: 'white'}}
-					>
-						{depths.map((z, i) => (
-							<div
-								key={z}
-								style={{
-									position: 'absolute',
-									left: (i % 5) * 90,
-									top: Math.floor(i / 5) * 90,
-									width: 90,
-									height: 90,
-									perspective: 300,
-									transformStyle,
-								}}
-							>
-								<div
-									style={{
-										position: 'absolute',
-										width: 50,
-										height: 50,
-										left: 25,
-										top: 25,
-										backgroundColor: 'blue',
-										opacity,
-										transform: `translateZ(${z}px)`,
-									}}
-								/>
-							</div>
-						))}
-					</div>
-				),
-			};
-			const native = await captureNativeReference(composition, 0, {
-				omitBackground: true,
-			});
-			const actual = await (
-				await renderStillOnWeb({
-					composition,
-					frame: 0,
-					licenseKey: 'free-license',
-					inputProps: {},
-					allowHtmlInCanvas: false,
-				})
-			).blob({format: 'png'});
-			expect((await compareNativePixels(native, actual)).mismatchedPixels).toBe(
-				0,
-			);
-		}
-	},
-);
