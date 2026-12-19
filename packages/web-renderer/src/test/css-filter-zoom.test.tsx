@@ -1549,10 +1549,17 @@ test('preserves CSS transforms on a filtered SVG clip resource', async () => {
 						}}
 					>
 						<style>
-							{`#cut { ${transformed} transform-origin:20px 50px }`}
+							{`#cut { ${transformed === 'inline' ? '' : transformed} transform-origin:20px 50px }`}
 						</style>
 						<defs>
-							<clipPath id="cut">
+							<clipPath
+								id="cut"
+								style={
+									transformed === 'inline'
+										? {transform: 'translateX(30px) scale(1.5)'}
+										: undefined
+								}
+							>
 								<circle
 									cx={transformed ? 20 : 50}
 									cy={50}
@@ -1583,6 +1590,7 @@ test('preserves CSS transforms on a filtered SVG clip resource', async () => {
 		expect(ctx.getImageData(50 * zoom, 50 * zoom, 1, 1).data[3]).toBe(255);
 		expect(ctx.getImageData(20 * zoom, 50 * zoom, 1, 1).data[3]).toBe(0);
 		for (const rule of [
+			'inline',
 			'transform:translateX(30px) scale(1.5);',
 			'translate:30px;scale:1.5;',
 		]) {
