@@ -1,0 +1,618 @@
+import {test, expect, vi} from 'vitest';
+import {renderStillOnWeb} from '../render-still-on-web';
+import '../symbol-dispose';
+import {compareNativePixels} from './native-reference';
+
+test.for(['opacity(0.5)', 'opacity(0.4) invert(1)', 'blur(4px)'])(
+	'applies %s once to overlapping siblings',
+	async (filter) => {
+		const render = async (overlap: boolean) => {
+			const result = await renderStillOnWeb({
+				composition: {
+					id: 'filtered-siblings',
+					width: 160,
+					height: 160,
+					durationInFrames: 1,
+					fps: 30,
+					component: () => (
+						<div
+							style={{
+								position: 'absolute',
+								left: 30,
+								top: 30,
+								width: 100,
+								height: 100,
+								filter,
+							}}
+						>
+							{overlap ? (
+								<div
+									style={{
+										position: 'absolute',
+										inset: 0,
+										backgroundColor: 'red',
+									}}
+								/>
+							) : null}
+							<div
+								style={{
+									position: 'absolute',
+									inset: 0,
+									backgroundColor: 'blue',
+								}}
+							/>
+						</div>
+					),
+				},
+				frame: 0,
+				licenseKey: 'free-license',
+				inputProps: {},
+				allowHtmlInCanvas: false,
+			});
+			return result.blob({format: 'png'});
+		};
+
+		expect(
+			(await compareNativePixels(await render(false), await render(true)))
+				.mismatchedPixels,
+		).toBe(0);
+	},
+);
+
+test('includes the child blur halo before inverting the group', async () => {
+	const render = async (padding: number) => {
+		const result = await renderStillOnWeb({
+			composition: {
+				id: 'filtered-halo',
+				width: 180,
+				height: 180,
+				durationInFrames: 1,
+				fps: 30,
+				component: () => (
+					<div
+						style={{
+							position: 'absolute',
+							inset: 40 - padding,
+							filter: 'invert(1)',
+						}}
+					>
+						<div
+							style={{
+								position: 'absolute',
+								inset: padding,
+								backgroundColor: 'red',
+								filter: 'blur(10px)',
+							}}
+						/>
+					</div>
+				),
+			},
+			frame: 0,
+			licenseKey: 'free-license',
+			inputProps: {},
+			allowHtmlInCanvas: false,
+		});
+		return result.blob({format: 'png'});
+	};
+
+	const actual = await render(0);
+	expect(
+		(await compareNativePixels(await render(40), actual)).mismatchedPixels,
+	).toBe(0);
+	const bitmap = await createImageBitmap(actual);
+	try {
+		const ctx = new OffscreenCanvas(180, 180).getContext('2d')!;
+		ctx.drawImage(bitmap, 0, 0);
+		expect(Array.from(ctx.getImageData(90, 90, 1, 1).data)).toEqual([
+			0, 255, 255, 255,
+		]);
+	} finally {
+		bitmap.close();
+	}
+});
+
+test('bounds the source raster for a downscaled filter group', async (t) => {
+	if (!('filter' in OffscreenCanvasRenderingContext2D.prototype))
+		return t.skip();
+	vi.stubGlobal(
+		'OffscreenCanvas',
+		class extends OffscreenCanvas {
+			constructor(width: number, height: number) {
+				if (width > 4096 || height > 4096)
+					throw new Error('Oversized source surface ' + width + 'x' + height);
+				super(width, height);
+			}
+		},
+	);
+	t.onTestFinished(() => {
+		vi.unstubAllGlobals();
+	});
+	const result = await renderStillOnWeb({
+		composition: {
+			id: 'large-scaled-filter',
+			width: 2160,
+			height: 2160,
+			fps: 30,
+			durationInFrames: 1,
+			component: () => (
+				<div
+					style={{
+						position: 'absolute',
+						width: 40000,
+						height: 40000,
+						transformOrigin: '0 0',
+						transform: 'scale(0.05,0.04)',
+						filter: 'blur(0px)',
+						backgroundColor: 'red',
+					}}
+				>
+					<div
+						style={{
+							position: 'absolute',
+							right: 0,
+							bottom: 0,
+							width: 2000,
+							height: 2000,
+							backgroundColor: 'blue',
+						}}
+					/>
+				</div>
+			),
+		},
+		frame: 0,
+		inputProps: {},
+		licenseKey: 'free-license',
+		allowHtmlInCanvas: false,
+	});
+	// The transformed child covers the last 100 by 80 output pixels.
+	const reference = new OffscreenCanvas(2160, 2160);
+	const ctx = reference.getContext('2d')!;
+	ctx.fillStyle = 'red';
+	ctx.fillRect(0, 0, 2000, 1600);
+	ctx.fillStyle = 'blue';
+	ctx.fillRect(1900, 1520, 100, 80);
+	expect(
+		(
+			await compareNativePixels(
+				await reference.convertToBlob(),
+				await result.blob({format: 'png'}),
+			)
+		).mismatchedPixels,
+	).toBe(0);
+});
+
+test.for(['none', 'rotate(90deg)'])(
+	'includes generated flex overflow in filtered groups with %s',
+	async (transform) => {
+		const render = async (filter: string) => {
+			const result = await renderStillOnWeb({
+				composition: {
+					id: 'generated-filter',
+					width: 100,
+					height: 100,
+					durationInFrames: 1,
+					fps: 30,
+					component: () => (
+						<div style={{width: 100, height: 100, backgroundColor: 'white'}}>
+							<style>
+								{
+									'.filtered-flex::before,.filtered-flex::after{content:"";flex:0 0 20px;background:red}.filtered-flex::after{background:blue}'
+								}
+							</style>
+							<div
+								style={{
+									position: 'absolute',
+									left: 40,
+									top: 40,
+									width: 20,
+									height: 20,
+									filter,
+								}}
+							>
+								<div
+									className="filtered-flex"
+									style={{
+										display: 'flex',
+										flexDirection: 'column',
+										width: 20,
+										maxHeight: 20,
+										transform,
+									}}
+								/>
+							</div>
+						</div>
+					),
+				},
+				frame: 0,
+				inputProps: {},
+				licenseKey: 'free-license',
+				allowHtmlInCanvas: false,
+			});
+			const ctx = (await result.canvas()).getContext('2d')!;
+			const [x, y] = transform === 'none' ? [50, 70] : [30, 50];
+			expect(Array.from(ctx.getImageData(x, y, 1, 1).data)).toEqual([
+				0, 0, 255, 255,
+			]);
+			return result.blob({format: 'png'});
+		};
+
+		expect(
+			(
+				await compareNativePixels(
+					await render('none'),
+					await render('blur(0px)'),
+				)
+			).mismatchedPixels,
+		).toBe(0);
+	},
+);
+
+test('applies inherited filters inside a filtered opacity group', async (t) => {
+	if (!('filter' in OffscreenCanvasRenderingContext2D.prototype))
+		return t.skip();
+	const result = await renderStillOnWeb({
+		composition: {
+			id: 'filter-inherit',
+			width: 40,
+			height: 40,
+			fps: 30,
+			durationInFrames: 1,
+			component: () => (
+				<div style={{filter: 'invert(1)'}}>
+					<style>{'.inherit-filter {filter:inherit}'}</style>
+					<div
+						className="inherit-filter"
+						style={{
+							width: 40,
+							height: 40,
+							opacity: 0.5,
+							backgroundColor: 'red',
+						}}
+					/>
+				</div>
+			),
+		},
+		licenseKey: 'free-license',
+		frame: 0,
+		inputProps: {},
+		allowHtmlInCanvas: false,
+	});
+	const ctx = (await result.canvas()).getContext('2d')!;
+	expect(Array.from(ctx.getImageData(20, 20, 1, 1).data)).toEqual([
+		255, 0, 0, 128,
+	]);
+});
+
+test('keeps outer float exclusions when a filter creates a layer', async (t) => {
+	if (!('filter' in OffscreenCanvasRenderingContext2D.prototype))
+		return t.skip();
+	const render = async (filter: string) => {
+		const result = await renderStillOnWeb({
+			composition: {
+				id: 'float-filter',
+				width: 240,
+				height: 144,
+				fps: 30,
+				durationInFrames: 1,
+				component: () => (
+					<div style={{width: 240, height: 144}}>
+						<div
+							style={{
+								float: 'left',
+								width: 110,
+								height: 52,
+								background: 'blue',
+							}}
+						/>
+						<div style={{filter}}>
+							<div style={{font: '20px/24px Arial'}}>
+								This text wraps around the preceding float before filling the
+								full width of the paragraph.
+							</div>
+						</div>
+					</div>
+				),
+			},
+			licenseKey: 'free-license',
+			frame: 0,
+			inputProps: {},
+			allowHtmlInCanvas: false,
+		});
+		return result.blob({format: 'png'});
+	};
+
+	expect(
+		(await compareNativePixels(await render('none'), await render('blur(0px)')))
+			.mismatchedPixels,
+	).toBe(0);
+});
+test('clips inherited shapes at the child size inside a filtered layer', async (t) => {
+	if (!('filter' in OffscreenCanvasRenderingContext2D.prototype))
+		return t.skip();
+	const render = async (clipPath: string) => {
+		const result = await renderStillOnWeb({
+			composition: {
+				id: 'filtered-clip-inheritance',
+				width: 100,
+				height: 100,
+				fps: 30,
+				durationInFrames: 1,
+				component: () => (
+					<div
+						style={{
+							width: 100,
+							height: 100,
+							filter: 'blur(0px)',
+							clipPath: 'circle(50%)',
+							display: 'grid',
+							placeItems: 'center',
+						}}
+					>
+						<div
+							style={{width: 40, height: 40, backgroundColor: 'red', clipPath}}
+						/>
+					</div>
+				),
+			},
+			licenseKey: 'free-license',
+			frame: 0,
+			inputProps: {},
+			allowHtmlInCanvas: false,
+		});
+		const ctx = (await result.canvas()).getContext('2d')!;
+		expect(ctx.getImageData(50, 50, 1, 1).data[3]).toBe(255);
+		expect(ctx.getImageData(31, 31, 1, 1).data[3]).toBe(0);
+		return result.blob({format: 'png'});
+	};
+
+	expect(
+		(
+			await compareNativePixels(
+				await render('circle(50%)'),
+				await render('inherit'),
+			)
+		).mismatchedPixels,
+	).toBe(0);
+});
+
+test.for(['horizontal', 'vertical'])(
+	'keeps both rows of a compressed %s filter strip opaque',
+	async (axis, t) => {
+		const horizontal = axis === 'horizontal';
+		const width = horizontal ? 2160 : 8;
+		const height = horizontal ? 8 : 2160;
+		vi.stubGlobal(
+			'OffscreenCanvas',
+			class extends OffscreenCanvas {
+				constructor(w: number, h: number) {
+					if (Math.max(w, h) > 4096) throw new Error('Oversized filter raster');
+					super(w, h);
+				}
+			},
+		);
+		t.onTestFinished(() => {
+			vi.unstubAllGlobals();
+		});
+		const result = await renderStillOnWeb({
+			composition: {
+				id: 'compressed-strip',
+				width,
+				height,
+				fps: 30,
+				durationInFrames: 1,
+				component: () => (
+					<div
+						style={{
+							position: 'absolute',
+							width: horizontal ? 40000 : 2,
+							height: horizontal ? 2 : 40000,
+							transformOrigin: '0 0',
+							transform: horizontal ? 'scale(0.05,1)' : 'scale(1,0.05)',
+							filter: 'blur(0px)',
+							background: 'red',
+						}}
+					>
+						<div
+							style={{
+								position: 'absolute',
+								right: 0,
+								bottom: 0,
+								width: horizontal ? 2000 : 1,
+								height: horizontal ? 1 : 2000,
+								background: 'blue',
+							}}
+						/>
+					</div>
+				),
+			},
+			frame: 0,
+			licenseKey: 'free-license',
+			inputProps: {},
+			allowHtmlInCanvas: false,
+		});
+		const ctx = (await result.canvas()).getContext('2d')!;
+		const expected = new OffscreenCanvas(width, height).getContext('2d')!;
+		expected.fillStyle = 'red';
+		expected.fillRect(0, 0, horizontal ? 2000 : 2, horizontal ? 2 : 2000);
+		expected.fillStyle = 'blue';
+		expected.fillRect(
+			horizontal ? 1900 : 1,
+			horizontal ? 1 : 1900,
+			horizontal ? 100 : 1,
+			horizontal ? 1 : 100,
+		);
+		const pixels = expected.getImageData(0, 0, width, height).data;
+
+		expect(
+			ctx
+				.getImageData(0, 0, width, height)
+				.data.every((v, i) => v === pixels[i]),
+		).toBe(true);
+	},
+);
+
+test('keeps the shadow cast across a compressed filter strip boundary', async () => {
+	const result = await renderStillOnWeb({
+		composition: {
+			id: 'cross-strip-shadow',
+			width: 2160,
+			height: 8,
+			fps: 30,
+			durationInFrames: 1,
+			component: () => (
+				<div
+					style={{
+						position: 'absolute',
+						width: 40000,
+						height: 2,
+						transformOrigin: '0 0',
+						transform: 'scale(0.05,1)',
+						filter: 'drop-shadow(200px 0 0 blue)',
+					}}
+				>
+					<div
+						style={{
+							position: 'absolute',
+							left: 3600,
+							width: 100,
+							height: 2,
+							background: 'red',
+						}}
+					/>
+				</div>
+			),
+		},
+		frame: 0,
+		licenseKey: 'free-license',
+		inputProps: {},
+		allowHtmlInCanvas: false,
+	});
+	const ctx = (await result.canvas()).getContext('2d')!;
+	const expected = new OffscreenCanvas(2160, 8).getContext('2d')!;
+	expected.fillStyle = 'red';
+	expected.fillRect(180, 0, 5, 2);
+	expected.fillStyle = 'blue';
+	expected.fillRect(190, 0, 5, 2);
+
+	expect(ctx.getImageData(0, 0, 2160, 8).data).toEqual(
+		expected.getImageData(0, 0, 2160, 8).data,
+	);
+});
+
+test.for(['self', 'ancestor'])(
+	'includes motion-path rotation on the filter %s when sizing child ink',
+	async (mode) => {
+		const render = async (motion: boolean) =>
+			(
+				await renderStillOnWeb({
+					composition: {
+						id: 'motion-child-shadow',
+						width: 120,
+						height: 120,
+						durationInFrames: 1,
+						fps: 30,
+						component: () => {
+							const path = motion
+								? {
+										offsetPath: 'path("M10 10 V110")',
+										transform: 'rotate(-90deg)',
+									}
+								: {};
+							return (
+								<div style={{width: 40, height: 120, filter: 'invert(1)'}}>
+									<div
+										style={{
+											width: 20,
+											height: 20,
+											...(mode === 'ancestor' ? path : {}),
+										}}
+									>
+										<div
+											style={{
+												width: 20,
+												height: 20,
+												backgroundColor: 'red',
+												filter: 'drop-shadow(80px 0 0 blue)',
+												...(mode === 'self' ? path : {}),
+											}}
+										/>
+									</div>
+								</div>
+							);
+						},
+					},
+					frame: 0,
+					inputProps: {},
+					licenseKey: 'free-license',
+					allowHtmlInCanvas: false,
+				})
+			).canvas();
+		const expected = (await render(false)).getContext('2d')!;
+		const actual = (await render(true)).getContext('2d')!;
+		expect(expected.getImageData(90, 10, 1, 1).data[3]).toBe(255);
+		const pixels = expected.getImageData(0, 0, 120, 120).data;
+		expect(
+			actual.getImageData(0, 0, 120, 120).data.every((v, i) => v === pixels[i]),
+		).toBe(true);
+	},
+);
+
+test('bounds the source raster for an almost flat skewed filter group', async (t) => {
+	if (!('filter' in OffscreenCanvasRenderingContext2D.prototype))
+		return t.skip();
+	vi.stubGlobal(
+		'OffscreenCanvas',
+		class extends OffscreenCanvas {
+			constructor(width: number, height: number) {
+				if (width > 4096 || height > 4096)
+					throw new Error('Oversized source surface ' + width + 'x' + height);
+				super(width, height);
+			}
+		},
+	);
+	t.onTestFinished(() => {
+		vi.unstubAllGlobals();
+	});
+	const render = (filter: string) =>
+		renderStillOnWeb({
+			composition: {
+				id: 'skewed-filter',
+				width: 2160,
+				height: 2160,
+				fps: 30,
+				durationInFrames: 1,
+				component: () => (
+					<div
+						style={{
+							position: 'absolute',
+							width: 40000,
+							height: 40000,
+							transformOrigin: '0 0',
+							transform: 'matrix(1,0,1,0.001,0,0)',
+							filter,
+						}}
+					>
+						<div
+							style={{width: '100%', height: '100%', backgroundColor: 'red'}}
+						/>
+					</div>
+				),
+			},
+			frame: 0,
+			inputProps: {},
+			licenseKey: 'free-license',
+			allowHtmlInCanvas: false,
+		});
+	const blurred = await render('blur(1px)');
+	expect((await blurred.canvas()).width).toBe(2160);
+	const filtered = await render('blur(0px)');
+	const plain = await render('none');
+	expect(
+		(
+			await compareNativePixels(
+				await plain.blob({format: 'png'}),
+				await filtered.blob({format: 'png'}),
+			)
+		).mismatchedPixels,
+	).toBe(0);
+});

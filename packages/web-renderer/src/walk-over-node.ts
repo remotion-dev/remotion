@@ -120,7 +120,7 @@ export const walkOverNode = async ({
 						snapTranslation: null,
 						block: node,
 						precedingFloats,
-						rootElement,
+						rootElement: internalState.layoutRoot ?? rootElement,
 						parentRect: node.getBoundingClientRect(),
 						contextToDraw: args.contextToDraw,
 						overflow: {...args.backdrop, context},
@@ -155,7 +155,7 @@ export const walkOverNode = async ({
 					paintedText = await drawTextWithSvg({
 						block: node,
 						precedingFloats,
-						rootElement,
+						rootElement: internalState.layoutRoot ?? rootElement,
 						parentRect,
 						contextToDraw: args.contextToDraw,
 						snapTranslation:

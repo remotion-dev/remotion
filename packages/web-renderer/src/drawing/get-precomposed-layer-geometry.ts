@@ -256,29 +256,38 @@ export const getVisibleLayerGeometry = ({
 	// Filter lengths are scaled in the source canvas before compositing.
 	// For a rightward shadow, the visible output needs samples to its left.
 	const outsets = filter ? parseFilterOutsets(filter) : null;
+	// The SVG fallback insets its source image by the filter's own padding.
+	// Reserve that space in addition to the opposite edge's input halo.
+	const inset = !('filter' in OffscreenCanvasRenderingContext2D.prototype)
+		? outsets
+		: null;
 	const left = Math.max(
 		0,
 		Math.floor((visible.left - rect.left) * xPixelsPerUnit) -
 			padding -
-			Math.ceil((outsets?.right ?? 0) * scale),
+			(Math.ceil((outsets?.right ?? 0) * scale) +
+				Math.ceil((inset?.left ?? 0) * scale)),
 	);
 	const top = Math.max(
 		0,
 		Math.floor((visible.top - rect.top) * yPixelsPerUnit) -
 			padding -
-			Math.ceil((outsets?.bottom ?? 0) * scale),
+			(Math.ceil((outsets?.bottom ?? 0) * scale) +
+				Math.ceil((inset?.top ?? 0) * scale)),
 	);
 	const right = Math.min(
 		width,
 		Math.ceil((visible.right - rect.left) * xPixelsPerUnit) +
 			padding +
-			Math.ceil((outsets?.left ?? 0) * scale),
+			(Math.ceil((outsets?.left ?? 0) * scale) +
+				Math.ceil((inset?.right ?? 0) * scale)),
 	);
 	const bottom = Math.min(
 		height,
 		Math.ceil((visible.bottom - rect.top) * yPixelsPerUnit) +
 			padding +
-			Math.ceil((outsets?.top ?? 0) * scale),
+			(Math.ceil((outsets?.top ?? 0) * scale) +
+				Math.ceil((inset?.bottom ?? 0) * scale)),
 	);
 	// A singular transform has no drawable area and its inverse contains NaNs.
 	if (!(right > left && bottom > top)) return null;
@@ -303,5 +312,185 @@ export const getVisibleLayerGeometry = ({
 		scale,
 		pixelWidth,
 		pixelHeight,
+	};
+};
+
+// Crop first. A nonuniform transform can fit an enormous source entirely
+// inside the viewport, in which case cropping alone saves no memory.
+export const boundFilterRaster = (
+	layer: ReturnType<typeof getPrecomposedLayerGeometry>,
+	matrix: DOMMatrix,
+	outputScale: number,
+) => {
+	// Uniform positive scales already capture at the target density.
+	if (matrix.b === 0 && matrix.c === 0 && matrix.a === matrix.d && matrix.a > 0)
+		return layer;
+	const {rect} = layer;
+	const longest = Math.max(rect.width, rect.height);
+	if (longest * layer.scale <= MAX_LAYER_SIZE) return layer;
+	const x = Math.hypot(matrix.a, matrix.b);
+	const y = Math.hypot(matrix.c, matrix.d);
+	// A skew can contract a diagonal even when both basis vectors grow.
+	// A transform preserves or enlarges all lengths only when AᵀA - I
+	// is positive semidefinite. Check its diagonal and determinant.
+	if (!(x > 0 && y > 0)) return layer;
+	const dot = matrix.a * matrix.c + matrix.b * matrix.d;
+	if (x >= 1 && y >= 1 && (x * x - 1) * (y * y - 1) >= dot * dot) return layer;
+	const density = Math.min(
+		outputScale * Math.max(x, y),
+		MAX_LAYER_SIZE / longest,
+	);
+	if (density >= layer.scale) return layer;
+	return {
+		...layer,
+		scale: density,
+		pixelWidth: rect.width * density,
+		pixelHeight: rect.height * density,
+	};
+};
+
+// One very long axis must not force a two-pixel edge on the other axis
+// into a fraction of one sample. Capture strips at a common source density
+// so spatial filters keep their CSS lengths, then shrink only the long axis.
+export const getFilterStrips = ({
+	layer,
+	dimensions,
+	matrix,
+	outputScale,
+	filter,
+}: {
+	dimensions: DOMRect;
+	layer: ReturnType<typeof getPrecomposedLayerGeometry>;
+	matrix: DOMMatrix;
+	outputScale: number;
+	filter: string;
+}) => {
+	const {rect: bounds} = layer;
+	if (Math.max(bounds.width, bounds.height) * layer.scale <= MAX_LAYER_SIZE)
+		return null;
+	const horizontal = bounds.width > bounds.height;
+	const x = Math.hypot(matrix.a, matrix.b);
+	const y = Math.hypot(matrix.c, matrix.d);
+	const along = horizontal ? x : y;
+	const across = horizontal ? y : x;
+	if (!(along > 0 && along < 1 && along < across)) return null;
+	// Align filter padding to the output grid so a fractional outset
+	// cannot shift the entire strip during the final composite.
+	const origin = horizontal ? dimensions.left : dimensions.top;
+	const density = along * outputScale;
+	const firstPixel = Math.floor(
+		Math.fround(((horizontal ? bounds.left : bounds.top) - origin) * density),
+	);
+	const lastPixel = Math.ceil(
+		Math.fround(
+			((horizontal ? bounds.right : bounds.bottom) - origin) * density,
+		),
+	);
+	const extent = (lastPixel - firstPixel) / density;
+	const rect = horizontal
+		? new DOMRect(
+				origin + firstPixel / density,
+				bounds.top,
+				extent,
+				bounds.height,
+			)
+		: new DOMRect(
+				bounds.left,
+				origin + firstPixel / density,
+				bounds.width,
+				extent,
+			);
+	const drawRect = new DOMRect(
+		layer.drawRect.left + rect.left - bounds.left,
+		layer.drawRect.top + rect.top - bounds.top,
+		rect.width,
+		rect.height,
+	);
+	const length = horizontal ? rect.width : rect.height;
+	const thickness = horizontal ? rect.height : rect.width;
+	const scale = Math.min(layer.scale, outputScale * across);
+	const pixels = length * scale;
+	if (pixels <= MAX_LAYER_SIZE || thickness * scale > MAX_LAYER_SIZE)
+		return null;
+	const total = Math.min(MAX_LAYER_SIZE, lastPixel - firstPixel);
+	const outsets = parseFilterOutsets(filter);
+	// Each output strip needs neighboring filter inputs and the bilinear taps.
+	// The SVG fallback also removes the filter padding from its inner viewport.
+	const inset = 'filter' in OffscreenCanvasRenderingContext2D.prototype ? 1 : 2;
+	const halo =
+		inset *
+			Math.ceil(
+				scale *
+					(horizontal
+						? Math.max(outsets.left, outsets.right)
+						: Math.max(outsets.top, outsets.bottom)),
+			) +
+		2;
+	const pitch = pixels / total;
+	const stride = Math.floor((MAX_LAYER_SIZE - 2 * halo - 2) / pitch);
+	// Bound repeated subtree walks on extreme transforms. Fall back to
+	// the uniformly bounded raster if the halo leaves too little room.
+	if (!(stride > 0) || total > 128 * stride) return null;
+	return {
+		scale,
+		rect,
+		drawRect,
+		pixelWidth: horizontal ? total : thickness * scale,
+		pixelHeight: horizontal ? thickness * scale : total,
+		capture: async (
+			draw: (rect: DOMRect) => Promise<OffscreenCanvasRenderingContext2D>,
+		) => {
+			const breadth = Math.ceil(thickness * scale);
+			const canvas = new OffscreenCanvas(
+				horizontal ? total : breadth,
+				horizontal ? breadth : total,
+			);
+			const context = canvas.getContext('2d')!;
+			for (let at = 0; at < total; at += stride) {
+				const end = Math.min(at + stride, total);
+				const left = Math.max(0, Math.floor(at * pitch) - halo);
+				const right = Math.min(pixels, Math.ceil(end * pitch) + halo);
+				const start = left / scale;
+				const size = (right - left) / scale;
+				const source = await draw(
+					horizontal
+						? new DOMRect(rect.left + start, rect.top, size, thickness)
+						: new DOMRect(rect.left, rect.top + start, thickness, size),
+				);
+				try {
+					const offset = at * pitch - left;
+					const span = (end - at) * pitch;
+					if (horizontal)
+						context.drawImage(
+							source.canvas,
+							offset,
+							0,
+							span,
+							breadth,
+							at,
+							0,
+							end - at,
+							breadth,
+						);
+					else
+						context.drawImage(
+							source.canvas,
+							0,
+							offset,
+							breadth,
+							span,
+							0,
+							at,
+							breadth,
+							end - at,
+						);
+				} finally {
+					source.canvas.width = 0;
+					source.canvas.height = 0;
+				}
+			}
+
+			return context;
+		},
 	};
 };

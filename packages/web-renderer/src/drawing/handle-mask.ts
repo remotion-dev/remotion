@@ -13,7 +13,12 @@ import {getRasterImage} from './raster-image-loader';
 import {createSvgClipMask} from './svg-clip-mask';
 
 export const getPrecomposeRectForMask = (element: HTMLElement | SVGElement) => {
-	const boundingRect = getBiggestBoundingClientRect(element, 'subtree');
+	const boundingRect = getBiggestBoundingClientRect(
+		element,
+		'subtree',
+		true,
+		'zoomed',
+	);
 
 	return boundingRect;
 };
@@ -333,6 +338,7 @@ export const handleSvgClip = async ({
 	scale: number;
 }) => {
 	const image = await createSvgClipMask({
+		zoom: element.currentCSSZoom ?? 1,
 		fill: null,
 		ownerDocument: element.ownerDocument,
 		resource,

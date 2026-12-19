@@ -23,6 +23,35 @@ import {hasClippedOverflow} from './overflow-clip';
 import {parseTransformOrigin} from './parse-transform-origin';
 import {needsCjkFilterGroup} from './text/cjk';
 
+// A color-only filter can stay on the drawing context until another
+// filter replaces it. Keeping that path avoids an extra rounding step
+// when compositing translucent planes.
+const needsSubtreeFilter = (element: Element, filter: string) => {
+	if (!(element instanceof HTMLElement) || !element.childElementCount)
+		return false;
+	if (
+		filter.includes('opacity(') ||
+		(filter.includes('blur(') && filter !== 'blur(0px)') ||
+		filter.includes('drop-shadow(')
+	)
+		return true;
+	const walker = element.ownerDocument.createTreeWalker(
+		element,
+		NodeFilter.SHOW_ELEMENT,
+	);
+	while (walker.nextNode()) {
+		const child = walker.currentNode as Element;
+		const style = getComputedStyle(child);
+		if (
+			style.filter !== 'none' ||
+			(filter === 'blur(0px)' && style.mixBlendMode !== 'normal')
+		)
+			return true;
+	}
+
+	return false;
+};
+
 /**
  * CSS filters that affect children and require precompositing.
  * drop-shadow must be applied to the composite of parent + children,
@@ -699,6 +728,7 @@ const suspendTransitions = (parent: HTMLElement | SVGElement) => {
 };
 
 export const calculateTransforms = ({
+	filterHandled,
 	textMeasurement,
 	element,
 	rootElement,
@@ -709,6 +739,7 @@ export const calculateTransforms = ({
 	rootElement: HTMLElement | SVGElement;
 	transformStyleCache: TransformStyleCache;
 	isolated: boolean;
+	filterHandled: boolean | null;
 	textMeasurement: TextMeasurement | null;
 }) => {
 	// Compute the cumulative transform by traversing parent nodes
@@ -796,7 +827,9 @@ export const calculateTransforms = ({
 				? parseMaskImage(maskImageValue, computedStyle, element)
 				: null;
 
-			svgClip = getSvgClipForPrecompositing(computedStyle.clipPath, parent);
+			svgClip = filterHandled
+				? null
+				: getSvgClipForPrecompositing(computedStyle.clipPath, parent);
 			blendMode = getBlendMode(computedStyle.mixBlendMode);
 			// In CSS, an element blends together with its descendants as one group,
 			// and its filter and opacity apply to that group as a whole.
@@ -805,21 +838,37 @@ export const calculateTransforms = ({
 				isolated ||
 				svgClip !== null ||
 				computedStyle.filter.includes('url(') ||
-				// Apply the filter once to the whole stack, even on a leaf element.
+				// Filter the flattened subtree once. Applying opacity to each
+				// paint exposes covered pixels, and a child filter can replace
+				// its parent's canvas filter entirely.
 				(computedStyle.filter !== 'none' &&
 					computedStyle.filter !== 'opacity(1)' &&
-					(getLinearLayers(computedStyle) !== null ||
+					(needsSubtreeFilter(element, computedStyle.filter) ||
+						getLinearLayers(computedStyle) !== null ||
 						hasGeneratedBoxes(element))) ||
 				// Clip the children before filtering so the blur halo can extend
 				// beyond the overflow edge.
 				(computedStyle.filter.includes('blur(') &&
-					hasClippedOverflow(element, computedStyle)) ||
+					((element.currentCSSZoom ?? 1) !== 1 ||
+						hasClippedOverflow(element, computedStyle))) ||
 				needsCjkFilterGroup(element, computedStyle.filter);
 
-			filterForPrecompositing =
-				needsGroup && computedStyle.filter !== 'none'
+			filterForPrecompositing = filterHandled
+				? null
+				: needsGroup && computedStyle.filter !== 'none'
 					? computedStyle.filter
 					: filterRequiresPrecompositing(computedStyle.filter);
+
+			// CSS clips the filtered result. Leave the source uncut so pixels
+			// outside the shape can still contribute to the blur.
+			if (
+				filterForPrecompositing &&
+				!svgClip &&
+				(element instanceof HTMLElement || element instanceof SVGSVGElement) &&
+				/^(inset|polygon|circle|ellipse|path)\(/.test(computedStyle.clipPath)
+			) {
+				svgClip = computedStyle.clipPath;
+			}
 
 			// An authored !important rule must also be neutralized while drawing the
 			// group, then restored with its original inline priority.
@@ -827,7 +876,20 @@ export const calculateTransforms = ({
 			if (maskImageValue)
 				overrides.push(['mask-image', 'none'], ['-webkit-mask-image', 'none']);
 			if (svgClip) {
-				overrides.push(['clip-path', 'none']);
+				// A basic shape can be inherited by a child, where its percentages
+				// resolve against a different box. Skip the parent's clip on the
+				// HTML source canvas without changing the CSS value seen by descendants.
+				// An SVG root is serialized as one image, so its own clip must
+				// be disabled in that image until the outer filter has run.
+				if (
+					!(
+						filterForPrecompositing &&
+						typeof svgClip === 'string' &&
+						element instanceof HTMLElement &&
+						element.childElementCount
+					)
+				)
+					overrides.push(['clip-path', 'none']);
 				// Removing the clip must not reopen a 3D context for the
 				// children while capturing this flattened group.
 				if (computedStyle.transformStyle === 'preserve-3d') {
@@ -840,7 +902,16 @@ export const calculateTransforms = ({
 			}
 
 			// Keep the filter's containing block while removing its visual effect.
-			if (filterForPrecompositing) overrides.push(['filter', 'opacity(1)']);
+			// The DOM walk skips a filter already applied by its outer layer.
+			// Keep the real value for children using filter:inherit. Standalone SVG
+			// serialization must still neutralize the filter inside the image.
+			if (
+				filterForPrecompositing &&
+				(!(element instanceof HTMLElement) ||
+					!element.childElementCount ||
+					filterForPrecompositing.includes('url('))
+			)
+				overrides.push(['filter', 'opacity(1)']);
 			const {style} = parent;
 			const originals = overrides.map(([property]) => ({
 				property,

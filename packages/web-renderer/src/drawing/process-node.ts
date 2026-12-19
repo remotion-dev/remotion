@@ -12,6 +12,7 @@ import {
 	getNarrowerRect,
 	getWiderRectAndExpand,
 } from './clamp-rect-to-parent-bounds';
+import {setClipPath} from './clip-path';
 import {drawCssFilterImage} from './css-filter-image';
 import {doRectsIntersect} from './do-rects-intersect';
 import {drawDepthShear} from './draw-depth-shear';
@@ -21,6 +22,8 @@ import type {DrawFn} from './drawn-fn';
 import {hasGeneratedBoxes} from './generated-boxes';
 import {generatedPlane, drawPaddedPlane} from './generated-plane';
 import {
+	boundFilterRaster,
+	getFilterStrips,
 	getPrecomposedLayerGeometry,
 	getVisibleLayerGeometry,
 } from './get-precomposed-layer-geometry';
@@ -33,6 +36,7 @@ import {
 	applySvgFilterToPrecomposedCanvas,
 	scaleFilterLengths,
 	getPrecomposeRectForFilter,
+	isCanvasFilterSubtree,
 } from './handle-filter';
 import {
 	getPrecomposeRectForMask,
@@ -224,6 +228,7 @@ export const processNode = async ({
 }): Promise<ProcessNodeReturnValue> => {
 	const preserve3d = !isolatedElements.has(element) && preserves3d(element);
 	using transforms = calculateTransforms({
+		filterHandled: internalState.filteredLayer === element,
 		textMeasurement,
 		element,
 		rootElement,
@@ -428,9 +433,34 @@ export const processNode = async ({
 		}
 
 		if (precompositing.needsFilterPrecompositing) {
+			// Computed filter lengths are unzoomed. Use the same layout
+			// coordinates for bounds and drawing before applying export scale.
+			if (precompositing.needsFilterPrecompositing.includes('px')) {
+				precompositing.needsFilterPrecompositing = scaleFilterLengths(
+					precompositing.needsFilterPrecompositing,
+					element.currentCSSZoom ?? 1,
+				);
+			}
+
 			const tentativePrecomposeRect = getPrecomposeRectForFilter({
 				element,
 				filter: precompositing.needsFilterPrecompositing,
+				omitShadow:
+					!('filter' in OffscreenCanvasRenderingContext2D.prototype) &&
+					totalMatrix.is2D
+						? (shadowRect) => {
+								if (
+									doRectsIntersect(
+										transformDOMRect({rect: shadowRect, matrix: totalMatrix}),
+										parentRect,
+									)
+								)
+									return false;
+								// Keep the containing block for the inner walk.
+								precompositing.needsFilterPrecompositing = 'opacity(1)';
+								return true;
+							}
+						: undefined,
 			});
 
 			precomposeRect = roundToExpandRect(
@@ -449,7 +479,9 @@ export const processNode = async ({
 						element,
 						'subtree',
 						true,
-						precompositing.needsSvgClip !== null || opacity < 1,
+						precompositing.needsSvgClip !== null || opacity < 1
+							? true
+							: 'zoomed',
 					),
 				}),
 			);
@@ -504,6 +536,7 @@ export const processNode = async ({
 					? parentRect
 					: precomposeRect;
 			const image = await createSvgClipMask({
+				zoom: null,
 				ownerDocument: element.ownerDocument,
 				maskRect: dimensions,
 				referenceRect: dimensions,
@@ -689,18 +722,27 @@ export const processNode = async ({
 			is3DPrecomposition,
 		});
 
-		// A distant child can make a stacked gradient group exceed the
-		// browser's canvas limit. SVG filter graphs need their full input.
+		// Keep only the viewport and filter halo for large layers. SVG
+		// filter graphs can sample outside this region and need their full input.
+		// Zoomed descendants can enlarge an unzoomed group's filter bounds.
+		// Crop against the parent canvas after including their visible ink.
+		const spatialFilter =
+			(filter?.includes('blur(') || filter?.includes('drop-shadow(')) &&
+			!filter.includes('url(') &&
+			((element.currentCSSZoom ?? 1) !== 1 || element.childElementCount > 0);
+		const boundedFilter =
+			spatialFilter || (filter && isCanvasFilterSubtree(element, filter));
 		const clipToParent =
-			(filter ? filteredGradients : opacity < 1) &&
+			(filter ? filteredGradients || boundedFilter : opacity < 1) &&
 			!is3DPrecomposition &&
 			!precompositing.needsMaskImage &&
-			!precompositing.needsSvgClip &&
+			(!precompositing.needsSvgClip ||
+				(boundedFilter && typeof precompositing.needsSvgClip === 'string')) &&
 			(visibleRect.left < parentRect.left ||
 				visibleRect.top < parentRect.top ||
 				visibleRect.right > parentRect.right ||
 				visibleRect.bottom > parentRect.bottom);
-		const layer = clipToParent
+		const visibleLayer = clipToParent
 			? getVisibleLayerGeometry({
 					layer: fullLayer,
 					filter,
@@ -714,7 +756,33 @@ export const processNode = async ({
 					),
 				})
 			: fullLayer;
-		if (!layer) return {type: 'skip-children'};
+		if (!visibleLayer) return {type: 'skip-children'};
+		const strips =
+			filter &&
+			!filter.includes('url(') &&
+			!is3DPrecomposition &&
+			!precompositing.needsMaskImage &&
+			!precompositing.needsSvgClip
+				? getFilterStrips({
+						layer: visibleLayer,
+						dimensions,
+						matrix: totalMatrix,
+						outputScale: scale,
+						filter,
+					})
+				: null;
+		const layer = strips
+			? {
+					...visibleLayer,
+					rect: strips.rect,
+					drawRect: strips.drawRect,
+					scale: strips.scale,
+					pixelWidth: strips.pixelWidth,
+					pixelHeight: strips.pixelHeight,
+				}
+			: boundedFilter && !is3DPrecomposition
+				? boundFilterRaster(visibleLayer, totalMatrix, scale)
+				: visibleLayer;
 		const {
 			rect: layerRect,
 			scale: layerScale,
@@ -755,34 +823,79 @@ export const processNode = async ({
 			!('filter' in OffscreenCanvasRenderingContext2D.prototype)
 				? filter
 				: null;
-		const tempContext = await createLayer({
-			cssFilterSurface: cssFilter !== null,
-			transparent: true,
-			cutout: layerRect,
-			element,
-			logLevel,
-			internalState:
-				generatedOpacity ||
-				generatedHostMatrix ||
-				inheritedY ||
-				(disableTextSnap && !internalState.disableTextSnap)
-					? {
-							...internalState,
-							disableTextSnap,
-							generatedHostMatrix,
-							generatedOpacity,
-							textAncestorY: internalState.textAncestorY + inheritedY,
-						}
-					: internalState,
-			scale: layerScale,
-			onlyBackgroundClipText: false,
-			waitForPageResponsiveness,
-			onlyRoot: preserve3d,
-		});
-		if (waitForPageResponsiveness !== null) {
-			await waitForPageResponsiveness();
-		}
+		const applyCssFilter = async (
+			sourceContext: OffscreenCanvasRenderingContext2D,
+		) => {
+			if (cssFilter) {
+				await drawCssFilterImage({
+					context: sourceContext,
+					filter: scaleFilterLengths(cssFilter, layerScale),
+					ownerDocument: element.ownerDocument,
+					signal: internalState.rasterImageLoaderState.signal,
+				});
+			} else if (precompositing.needsFilterPrecompositing) {
+				sourceContext.save();
+				sourceContext.resetTransform();
+				sourceContext.globalAlpha = 1;
+				sourceContext.globalCompositeOperation = 'copy';
+				applyFilterToDrawOperation({
+					computedStyle,
+					context: sourceContext,
+					filter: scaleFilterLengths(
+						precompositing.needsFilterPrecompositing,
+						layerScale,
+					),
+					drawFn: () => sourceContext.drawImage(sourceContext.canvas, 0, 0),
+				});
+				sourceContext.restore();
+			}
+		};
 
+		const capture = async (cutout: DOMRect) => {
+			internalState.rasterImageLoaderState.signal?.throwIfAborted();
+			const sourceContext = await createLayer({
+				cssFilterSurface: cssFilter !== null,
+				transparent: true,
+				cutout,
+				element,
+				logLevel,
+				internalState:
+					filter ||
+					!internalState.layoutRoot ||
+					generatedOpacity ||
+					generatedHostMatrix ||
+					inheritedY ||
+					(disableTextSnap && !internalState.disableTextSnap)
+						? {
+								...internalState,
+								layoutRoot: internalState.layoutRoot ?? rootElement,
+								filteredLayer: filter ? element : null,
+								disableTextSnap,
+								generatedHostMatrix,
+								// SVG roots can retain a stylesheet clip on the source canvas.
+								// Only skip clips reapplied to the completed filter layer.
+								promotedClip:
+									filter && precompositing.needsSvgClip ? element : null,
+								generatedOpacity,
+								textAncestorY: internalState.textAncestorY + inheritedY,
+							}
+						: internalState,
+				scale: layerScale,
+				onlyBackgroundClipText: false,
+				waitForPageResponsiveness,
+				onlyRoot: preserve3d,
+			});
+			if (waitForPageResponsiveness !== null) {
+				await waitForPageResponsiveness();
+			}
+
+			if (strips) await applyCssFilter(sourceContext);
+			return sourceContext;
+		};
+
+		const tempContext = strips
+			? await strips.capture(capture)
+			: await capture(layerRect);
 		let drawable: OffscreenCanvas | null = tempContext.canvas;
 
 		const rectAfterTransforms = roundToExpandRect(
@@ -827,31 +940,27 @@ export const processNode = async ({
 			tempContext.restore();
 		}
 
-		if (cssFilter) {
-			await drawCssFilterImage({
-				context: tempContext,
-				filter: scaleFilterLengths(cssFilter, layerScale),
-				ownerDocument: element.ownerDocument,
-				signal: internalState.rasterImageLoaderState.signal,
-			});
-		} else if (precompositing.needsFilterPrecompositing && !svgFilteredLayer) {
-			tempContext.save();
-			tempContext.resetTransform();
-			tempContext.globalAlpha = 1;
-			tempContext.globalCompositeOperation = 'copy';
-			applyFilterToDrawOperation({
-				computedStyle,
-				context: tempContext,
-				filter: scaleFilterLengths(
-					precompositing.needsFilterPrecompositing,
-					layerScale,
-				),
-				drawFn: () => tempContext.drawImage(tempContext.canvas, 0, 0),
-			});
-			tempContext.restore();
-		}
+		if (!strips && !svgFilteredLayer && filter)
+			await applyCssFilter(tempContext);
 
-		if (precompositing.needsSvgClip) {
+		// A flat, percentage-based clip can use the destination canvas after
+		// filtering. Keep projected geometry and CSS lengths in the native
+		// mask, where zoom and fractional offsets are part of the layout.
+		const canvasClip =
+			!is3DPrecomposition &&
+			filter &&
+			typeof clip === 'string' &&
+			// A geometry-box suffix changes the reference rectangle. Only
+			// standalone shapes can be parsed by the destination canvas.
+			clip.endsWith(')') &&
+			!clip.includes('round') &&
+			!clip.includes('px') &&
+			// Path coordinates are unitless but still need the mask's CSS zoom.
+			!clip.startsWith('path(') &&
+			!isWebKit(navigator.userAgent)
+				? clip
+				: null;
+		if (precompositing.needsSvgClip && !canvasClip) {
 			await handleSvgClip({
 				element,
 				resource: precompositing.needsSvgClip,
@@ -1010,6 +1119,19 @@ export const processNode = async ({
 			);
 		};
 
+		const finishClip = canvasClip
+			? setClipPath({
+					ctx: context,
+					element,
+					clipPath: canvasClip,
+					rect: new DOMRect(
+						dimensions.left - parentRect.left,
+						dimensions.top - parentRect.top,
+						dimensions.width,
+						dimensions.height,
+					),
+				})
+			: null;
 		const previousCompositeOperation = context.globalCompositeOperation;
 		if (precompositing.needsBlendMode !== null) {
 			context.globalCompositeOperation = precompositing.needsBlendMode;
@@ -1038,6 +1160,7 @@ export const processNode = async ({
 		}
 
 		finishOpacity();
+		finishClip?.();
 		context.globalCompositeOperation = previousCompositeOperation;
 		context.setTransform(previousTransform);
 		if (waitForPageResponsiveness !== null) {
