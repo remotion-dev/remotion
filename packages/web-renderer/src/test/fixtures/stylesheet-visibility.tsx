@@ -113,7 +113,7 @@ const InstanceVisibility = () => (
 		>
 			<style>
 				{
-					'.winning-alias { --attribute:var(--missing,visible)!important } .instance-var { visibility:var(--show, hidden) } @media not all { rect {visibility:hidden} } @supports (display: invalid-display) { rect {visibility:hidden} }'
+					'.order-group {--attribute:var(--missing,hidden)} .order-group {--attribute:var(--missing,visible)} #specific-group {--attribute:var(--missing,visible)} .specific-group {--attribute:var(--missing,hidden)} .winning-alias { --attribute:var(--missing,visible)!important } .instance-var { visibility:var(--show, hidden) } @media not all { rect {visibility:hidden} } @supports (display: invalid-display) { rect {visibility:hidden} }'
 				}
 			</style>
 			<defs>
@@ -177,6 +177,12 @@ const InstanceVisibility = () => (
 							style={{'--source': 'hidden'} as React.CSSProperties}
 						/>
 					</g>
+				</g>
+				<g id="order-group" className="order-group">
+					<use href="#attribute-square" />
+				</g>
+				<g id="specific-group" className="specific-group">
+					<use href="#attribute-square" />
 				</g>
 				<g id="inline-instance">
 					<use
@@ -247,6 +253,8 @@ const InstanceVisibility = () => (
 				y={80}
 				style={{'--gate': 'visible'} as React.CSSProperties}
 			/>
+			<use href="#order-group" x={56} y={32} />
+			<use href="#specific-group" x={72} y={32} />
 			<use href="#important-instance" x={8} y={84} />
 			<use
 				href="#alias-owner"

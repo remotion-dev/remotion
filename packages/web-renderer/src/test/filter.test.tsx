@@ -787,7 +787,7 @@ test('resolves nested SVG instance visibility for each filtered frame', async (t
 	const Component = () => {
 		const frame = useCurrentFrame();
 		return (
-			<div style={{width: 768, height: 32, background: 'white'}}>
+			<div style={{width: 800, height: 32, background: 'white'}}>
 				<style>
 					{
 						'.instance-alias { --show: var(--outer, hidden) } #instance-defs { --show: hidden !important }'
@@ -831,6 +831,7 @@ test('resolves nested SVG instance visibility for each filtered frame', async (t
 					'nested-display',
 					'group-alias',
 					'group-layout',
+					'suppressed-use',
 				].map((name, index) => (
 					<div
 						key={name}
@@ -886,6 +887,14 @@ test('resolves nested SVG instance visibility for each filtered frame', async (t
 											height={32}
 											fill="lime"
 											visibility="var(--show,hidden)"
+										/>
+									</g>
+								) : null}
+								{name === 'suppressed-use' ? (
+									<g display={frame === 2 ? 'inline' : 'none'}>
+										<use
+											href="#icon-suppressed-use"
+											style={{'--show': 'visible'} as React.CSSProperties}
 										/>
 									</g>
 								) : null}
@@ -970,6 +979,14 @@ test('resolves nested SVG instance visibility for each filtered frame', async (t
 									/>
 								</g>
 							</defs>
+							{name === 'suppressed-use' ? (
+								<g display={frame === 2 ? 'inline' : 'none'}>
+									<use
+										href="#icon-suppressed-use"
+										style={{'--show': 'visible'} as React.CSSProperties}
+									/>
+								</g>
+							) : null}
 							{name === 'outer-template' ? (
 								<use href="#inner-part" display="none" />
 							) : null}
@@ -979,33 +996,38 @@ test('resolves nested SVG instance visibility for each filtered frame', async (t
 							{name === 'enclosing-alias' ? (
 								<use href="#alias-part" display="none" />
 							) : null}
-							<use
-								id={name === 'painted-use' ? 'direct-instance' : undefined}
-								display={name === 'hidden-use' ? 'none' : undefined}
-								href={
-									name === 'enclosing-alias'
-										? '#alias-template'
-										: name === 'outer-template'
-											? '#enclosing-template'
-											: name === 'scoped-alias'
-												? '#alias-parent'
-												: (index === 0 ||
-													name === 'painted-use' ||
-													name === 'instance-display'
-														? '#icon-'
-														: '#group-') + name
-								}
-								style={
-									{
-										...(name === 'group-layout' ? {'--outer': 'block'} : {}),
-										...(name === 'sheet-display' ? {'--layout': 'block'} : {}),
-										...(name === 'instance-display'
-											? {'--display': frame === 0 ? 'block' : 'none'}
-											: {}),
-										[name.endsWith('alias') ? '--outer' : '--show']: 'visible',
-									} as React.CSSProperties
-								}
-							/>
+							{name !== 'suppressed-use' ? (
+								<use
+									id={name === 'painted-use' ? 'direct-instance' : undefined}
+									display={name === 'hidden-use' ? 'none' : undefined}
+									href={
+										name === 'enclosing-alias'
+											? '#alias-template'
+											: name === 'outer-template'
+												? '#enclosing-template'
+												: name === 'scoped-alias'
+													? '#alias-parent'
+													: (index === 0 ||
+														name === 'painted-use' ||
+														name === 'instance-display'
+															? '#icon-'
+															: '#group-') + name
+									}
+									style={
+										{
+											...(name === 'group-layout' ? {'--outer': 'block'} : {}),
+											...(name === 'sheet-display'
+												? {'--layout': 'block'}
+												: {}),
+											...(name === 'instance-display'
+												? {'--display': frame === 0 ? 'block' : 'none'}
+												: {}),
+											[name.endsWith('alias') ? '--outer' : '--show']:
+												'visible',
+										} as React.CSSProperties
+									}
+								/>
+							) : null}
 						</svg>
 					</div>
 				))}
@@ -1016,7 +1038,7 @@ test('resolves nested SVG instance visibility for each filtered frame', async (t
 	const composition = {
 		id: 'filter-instances',
 		component: Component,
-		width: 768,
+		width: 800,
 		height: 32,
 		durationInFrames: 3,
 		fps: 30,
@@ -1205,6 +1227,67 @@ test('cancelling CSS filter encoding leaves the original layer intact', async ()
 	expect(Array.from(context.getImageData(0, 0, 1, 1).data)).toEqual([
 		255, 0, 0, 255,
 	]);
+});
+
+test('matches WebKit flood output when an ancestor suppresses an SVG instance', async (t) => {
+	if (t.task.file.projectName !== 'webkit') return t.skip();
+	const composition = {
+		id: 'suppressed-instance',
+		width: 96,
+		height: 32,
+		durationInFrames: 1,
+		fps: 30,
+		component: () => (
+			<div style={{width: 96, height: 32, background: 'white'}}>
+				<svg width={0} height={0} style={{position: 'absolute'}}>
+					<defs>
+						<filter
+							id="suppressed-flood"
+							x="0%"
+							y="0%"
+							width="100%"
+							height="100%"
+						>
+							<feFlood floodColor="blue" />
+						</filter>
+					</defs>
+				</svg>
+				{['group', 'use', 'visible'].map((mode, index) => (
+					<div
+						key={mode}
+						style={{
+							position: 'absolute',
+							left: index * 32,
+							top: 0,
+							width: 32,
+							height: 32,
+							visibility: 'hidden',
+							filter: 'url(#suppressed-flood)',
+						}}
+					>
+						<svg width={32} height={32} style={{display: 'block'}}>
+							<defs>
+								<rect
+									id={'shape-' + mode}
+									width={32}
+									height={32}
+									visibility="var(--show,hidden)"
+								/>
+							</defs>
+							<g display={mode === 'group' ? 'none' : undefined}>
+								<use
+									display={mode === 'use' ? 'none' : undefined}
+									href={'#shape-' + mode}
+									style={{'--show': 'visible'} as React.CSSProperties}
+								/>
+							</g>
+						</svg>
+					</div>
+				))}
+			</div>
+		),
+	};
+	await expectNativePixels({composition, frame: 0, scale: 1});
 });
 
 // Project the same local pixels with and without a filter. This isolates

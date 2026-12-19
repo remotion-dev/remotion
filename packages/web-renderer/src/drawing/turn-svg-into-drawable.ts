@@ -188,11 +188,7 @@ const collectVisibilitySelectors = (
 			if (style.visibility || style.all) selectors.visibility.push(declaration);
 			if (
 				style.display.includes('var(') ||
-				Array.from(style).some(
-					(name) =>
-						name.startsWith('--') &&
-						style.getPropertyValue(name).includes('var('),
-				)
+				Array.from(style).some((name) => name.startsWith('--'))
 			)
 				selectors.aliases.push(declaration);
 		}
@@ -373,7 +369,7 @@ const trackProbeTransitions = (
 const overrideInlineInputs = (parent: Element, values: Map<string, string>) => {
 	if (!(parent instanceof SVGElement || parent instanceof HTMLElement))
 		return null;
-	const original = parent.getAttribute('style');
+	const original = getRepairedStyle(parent) ?? parent.getAttribute('style');
 	const restore = () => {
 		if (original === null) parent.removeAttribute('style');
 		else parent.setAttribute('style', original);
@@ -428,6 +424,49 @@ const withInstanceInputs = <T>({
 	} finally {
 		root.adoptedStyleSheets = previous;
 		cancelTransitions();
+	}
+};
+
+// Ask the browser to choose between competing rules. A temporary property
+// on each rule retains its original specificity, layer, scope and source order.
+const winningAlias = (
+	owner: Element,
+	name: string,
+	rules: CSSStyleDeclaration[],
+) => {
+	const inline = owner instanceof SVGElement ? owner.style : null;
+	const important = rules.filter(
+		(style) => style.getPropertyPriority(name) === 'important',
+	);
+	if (
+		inline?.getPropertyValue(name) &&
+		(!important.length || inline.getPropertyPriority(name) === 'important')
+	)
+		return inline.getPropertyValue(name).trim();
+	const candidates = [...new Set(important.length ? important : rules)];
+	if (candidates.length < 2)
+		return candidates[0]?.getPropertyValue(name).trim() ?? '';
+	let marker = '--remotion-alias-probe';
+	while (
+		candidates.some((style) => Array.from(style).includes(marker)) ||
+		getComputedStyle(owner).getPropertyValue(marker)
+	)
+		marker += '-';
+	try {
+		candidates.forEach((style, ordinal) =>
+			style.setProperty(
+				marker,
+				String(ordinal),
+				style.getPropertyPriority(name),
+			),
+		);
+		const index = parseInt(
+			getComputedStyle(owner).getPropertyValue(marker),
+			10,
+		);
+		return candidates[index]?.getPropertyValue(name).trim() ?? '';
+	} finally {
+		for (const style of candidates) style.removeProperty(marker);
 	}
 };
 
@@ -921,30 +960,23 @@ export const turnSvgIntoDrawable = (
 					}
 
 					const declarations = aliases
-						.filter((rule) => matchesRule(owner, rule, isReferenced, false))
-						.map((rule) => rule.style);
-					if (owner instanceof SVGElement) declarations.unshift(owner.style);
-					// Inline declarations win within the same priority. A stylesheet's
-					// important alias can override a normal inline fallback.
-					declarations.sort(
-						(a, b) =>
-							Number(b.getPropertyPriority(name) === 'important') -
-							Number(a.getPropertyPriority(name) === 'important'),
-					);
-					for (const declaration of declarations) {
-						const alias = declaration.getPropertyValue(name).trim();
-						const inputs = visibilityInputs(alias);
-						if (
-							!inputs.some((input) =>
-								inheritsVariable({source, template}, root, name, input),
-							)
+						.filter(
+							(rule) =>
+								rule.style.getPropertyValue(name) &&
+								matchesRule(owner, rule, isReferenced, false),
 						)
-							continue;
+						.map((rule) => rule.style);
+					const alias = winningAlias(owner, name, declarations);
+					const inputs = visibilityInputs(alias);
+					if (
+						inputs.some((input) =>
+							inheritsVariable({source, template}, root, name, input),
+						)
+					) {
 						value = alias;
 						if (owner !== source)
 							targetIndex = authoredElements!.indexOf(owner);
 						for (const input of inputs) visibilityVariables.add(input);
-						break;
 					}
 				}
 
@@ -1021,6 +1053,8 @@ export const turnSvgIntoDrawable = (
 						if (use.closest('defs, symbol') || !use.checkVisibility()) continue;
 					}
 
+					// WebKit still paints feFlood for a use inside a display:none group,
+					// but suppresses it when display:none is on the use itself.
 					if (getComputedStyle(use).display === 'none') continue;
 					const values = new Map(locals.get(use));
 					for (const nested of inner) applyInstanceOverrides(nested, values);
