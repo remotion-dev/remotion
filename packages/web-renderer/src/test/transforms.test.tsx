@@ -912,6 +912,9 @@ test.for([
 	{zoom: 2, transform: 'rotate(90deg)', origin: '50% 50%'},
 	{zoom: 1.5, transform: 'scale(1.5,1)', origin: '20px 10px'},
 	{zoom: 0.5, transform: 'rotate(180deg)', origin: '40% 60%'},
+	{zoom: 2, transform: 'translate(20px, 10px)', origin: '0px 0px'},
+	{zoom: 1.5, transform: 'translateX(calc(50% + 10px))', origin: '0px 0px'},
+	{zoom: 0.5, transform: 'rotate(90deg) translateX(20px)', origin: '50% 50%'},
 ])(
 	'resolves the transform origin in layout pixels at CSS zoom $zoom',
 	({zoom, transform, origin}, t) => {
@@ -1015,3 +1018,63 @@ test('matches explicitly doubled boxes when transforming at 2× CSS zoom', async
 			.mismatchedPixels,
 	).toBe(0);
 });
+
+test.for(['translate', 'transform'] as const)(
+	'combines zoomed perspective with %s depth',
+	async (property) => {
+		const render = async (zoom: number) => {
+			const unit = 2 / zoom;
+			const component = () => (
+				<div
+					style={{
+						width: 200 * unit,
+						height: 200 * unit,
+						zoom,
+						perspective: 500 * unit,
+					}}
+				>
+					<div
+						style={{
+							position: 'absolute',
+							left: 60 * unit,
+							top: 60 * unit,
+							width: 80 * unit,
+							height: 80 * unit,
+							backgroundColor: 'red',
+							...(property === 'translate'
+								? {translate: '0px 0px ' + 100 * unit + 'px'}
+								: {
+										transform:
+											'translateX(calc(25% + ' +
+											10 * unit +
+											'px)) translateZ(' +
+											100 * unit +
+											'px)',
+									}),
+						}}
+					/>
+				</div>
+			);
+			const still = await renderStillOnWeb({
+				composition: {
+					id: 'zoomed-depth',
+					width: 400,
+					height: 400,
+					durationInFrames: 1,
+					fps: 30,
+					component,
+				},
+				frame: 0,
+				licenseKey: 'free-license',
+				inputProps: {},
+				allowHtmlInCanvas: false,
+			});
+			return still.blob({format: 'png'});
+		};
+
+		expect(
+			(await compareNativePixels(await render(1), await render(2)))
+				.mismatchedPixels,
+		).toBe(0);
+	},
+);
