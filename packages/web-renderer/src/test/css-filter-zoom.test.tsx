@@ -1482,3 +1482,49 @@ test('keeps stylesheet path data on a filtered SVG clip', async () => {
 	const expected = ctx.getImageData(0, 0, 120, 80).data;
 	expect(actual.findIndex((value, i) => value !== expected[i])).toBe(-1);
 });
+
+test('keeps inner clip definitions on filtered SVGs', async () => {
+	const render = async (nested: boolean) => {
+		const result = await renderStillOnWeb({
+			composition: {
+				id: 'nested-clip',
+				width: 100,
+				height: 100,
+				fps: 30,
+				durationInFrames: 1,
+				component: () => (
+					<svg
+						width={100}
+						height={100}
+						style={{filter: 'drop-shadow(0 0 0 blue)', clipPath: 'url(#outer)'}}
+					>
+						<defs>
+							<clipPath id="inner">
+								<rect x={30} y={30} width={40} height={40} />
+							</clipPath>
+							<clipPath id="outer">
+								{nested ? (
+									<circle cx={50} cy={50} r={45} clipPath="url(#inner)" />
+								) : (
+									<rect x={30} y={30} width={40} height={40} />
+								)}
+							</clipPath>
+						</defs>
+						<rect width={100} height={100} fill="red" />
+					</svg>
+				),
+			},
+			frame: 0,
+			licenseKey: 'free-license',
+			allowHtmlInCanvas: false,
+			inputProps: {},
+		});
+		return result.blob({format: 'png'});
+	};
+
+	const expected = await render(false);
+	const actual = await render(true);
+	expect((await compareNativePixels(expected, actual)).mismatchedPixels).toBe(
+		0,
+	);
+});
