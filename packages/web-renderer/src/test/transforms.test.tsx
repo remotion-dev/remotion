@@ -1451,3 +1451,48 @@ test.for(['sample', 'priority', 'rotated'])(
 		} else expect(el.style.getPropertyPriority('transform')).toBe('important');
 	},
 );
+
+test.for(['clip-path', 'inherit'])(
+	'avoids transition probe side effects for %s',
+	async (mode, t) => {
+		const host = document.createElement('div');
+		const parent = document.createElement('div');
+		const el = document.createElement('div');
+		host.append(parent);
+		parent.append(el);
+		document.body.append(host);
+		t.onTestFinished(() => host.remove());
+		const clip = mode === 'clip-path';
+		const target = clip ? el : parent;
+		target.style.cssText =
+			(clip
+				? 'clip-path: inset(0 round 10px);--t: clip-path 2s allow-discrete;'
+				: 'transform:translateX(5px)!important;--t: transform 2s;') +
+			'transition:var(--t)!important;transition-timing-function:linear!important';
+		el.style.width = '80px';
+		el.style.height = '40px';
+		if (!clip) el.style.translate = 'inherit';
+		const {left} = host.getBoundingClientRect();
+		const events: string[] = [];
+		host.addEventListener('transitionrun', (e) => events.push(e.propertyName));
+		const before = el.getBoundingClientRect().left;
+		{
+			using plan = calculateTransforms({
+				element: el,
+				rootElement: host,
+				isolated: false,
+				textMeasurement: null,
+				transformStyleCache: new WeakMap(),
+			});
+			expect(plan.dimensions.left).toBe(left);
+			expect(plan.totalMatrix.e).toBe(clip ? 0 : 5);
+			if (clip) expect(getComputedStyle(el).clipPath).toBe('none');
+		}
+
+		await new Promise<void>((resolve) =>
+			requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+		);
+		expect(el.getBoundingClientRect().left).toBe(before);
+		expect(events).toEqual([]);
+	},
+);

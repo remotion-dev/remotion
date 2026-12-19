@@ -389,28 +389,8 @@ const resetTransforms = (
 		// Both path measurements must win even against a stylesheet
 		// that pins the transform to identity.
 		const probePath = offsetPath && offsetPath !== 'none';
-		let stuck = Boolean(probePath) || !residual.isIdentity;
-		// A stylesheet can hold a translation in place even while the transform
-		// animation is active. Offset it on the independent translate property.
-		if (
-			stuck &&
-			!probePath &&
-			translate === 'none' &&
-			getTranslation([residual])
-		) {
-			const inverse = {
-				...frame,
-				translate: -residual.e + 'px ' + -residual.f + 'px',
-			};
-			effect.setKeyframes([inverse, inverse]);
-			const applied = getComputedStyle(element).translate;
-			stuck = applied === 'none';
-		}
-
-		if (stuck) {
-			effect.setKeyframes([frame, frame]);
+		if (probePath || !residual.isIdentity)
 			overrides.set('transform', transform);
-		}
 
 		// Individual transform properties participate in the cascade independently.
 		const computed = getComputedStyle(element);
@@ -1034,22 +1014,26 @@ export const calculateTransforms = ({
 				overrides.length && hasTransitions && !restoreTransition
 					? trackProbeTransitions(parent, new Map(overrides))
 					: null;
-			// Mark the filter as animated before writing the important override.
+			// Mark every override as animated before writing the important values.
 			// Cancelling a transition alone still dispatches transitionrun in Chrome.
-			const filterOverride =
-				cancelTransitions && filterForPrecompositing
-					? new Animation(
-							new KeyframeEffect(
-								parent,
-								[{filter: 'opacity(1)'}, {filter: 'opacity(1)'}],
-								{duration: 1, fill: 'both'},
-							),
-							parent.ownerDocument.timeline,
-						)
-					: null;
-			if (filterOverride) {
-				filterOverride.currentTime = 0;
-				getComputedStyle(parent).getPropertyValue('filter');
+			let maskingAnimation: Animation | null = null;
+			if (cancelTransitions) {
+				const frame: Keyframe = {};
+				for (const [name, value] of overrides) {
+					const key = name.replace(/-([a-z])/g, (_, letter: string) =>
+						letter.toUpperCase(),
+					);
+					frame[key] = value;
+				}
+
+				maskingAnimation = new Animation(
+					new KeyframeEffect(parent, [frame, frame], {
+						duration: 1,
+						fill: 'both',
+					}),
+					parent.ownerDocument.timeline,
+				);
+				maskingAnimation.currentTime = 0;
 			}
 
 			const originals = overrides.map(([property]) => ({
@@ -1069,7 +1053,7 @@ export const calculateTransforms = ({
 				}
 
 				cancelTransitions?.();
-				filterOverride?.cancel();
+				maskingAnimation?.cancel();
 				resumeEffects?.();
 			});
 		}
