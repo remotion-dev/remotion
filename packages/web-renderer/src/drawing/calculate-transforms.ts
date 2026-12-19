@@ -1294,14 +1294,15 @@ export const calculateTransforms = ({
 		snapGradientBox: (
 			box: DOMRect,
 			capture: DOMRect,
-			inherited: {x: number; y: number},
+			inherited: {x: number; y: number; scrollRoot: Element | null},
 		) => {
 			// Snap in layout space even when the layer starts between CSS pixels.
 			const local = layoutTranslation(false);
 			let x = local.x + inherited.x - capture.left;
 			let y = local.y + inherited.y - capture.top;
 
-			// The measured box includes scroll offsets up to the layer root.
+			// Measured bounds include scroll offsets outside precomposed layers.
+			const scrollRoot = inherited.scrollRoot ?? rootElement;
 			// Restore the layout origin before rounding either edge.
 			// Positioned descendants skip scroll containers between them and
 			// their containing block. A viewport-fixed element has no offsetParent.
@@ -1310,8 +1311,10 @@ export const calculateTransforms = ({
 			let keepX = false;
 			let keepY = false;
 			let child: Element = element;
-			while (child !== rootElement) {
-				const position = transformStyleCache.get(child)?.position;
+			while (child !== scrollRoot) {
+				const position =
+					transformStyleCache.get(child)?.position ??
+					getComputedStyle(child).position;
 				if (position === 'sticky') {
 					const style = getComputedStyle(child);
 					stickyX ||= style.left !== 'auto' || style.right !== 'auto';
@@ -1325,7 +1328,7 @@ export const calculateTransforms = ({
 						: child.parentElement;
 				if (
 					!node ||
-					(node !== child.parentElement && !rootElement.contains(node))
+					(node !== child.parentElement && !scrollRoot.contains(node))
 				)
 					break;
 				child = node;

@@ -137,13 +137,11 @@ export const drawBackground = async ({
 	if (clippedBox.width <= 0 || clippedBox.height <= 0) return;
 	// Chromium snaps opposite layout edges independently before filtering.
 	// Resolve padding and border insets first so rounding cannot expand empty content.
-	// Avoid walking the ancestor chain for ordinary integral fills.
-	// Inset clip edges can already be fractional in the supplied paint box.
+	// A fractional layout position and paint translation can add up to
+	// an integer. Always separate them before snapping a visible solid.
 	const snapSolid =
-		(!Number.isInteger(clippedBox.left) ||
-			!Number.isInteger(clippedBox.top) ||
-			!Number.isInteger(clippedBox.width) ||
-			!Number.isInteger(clippedBox.height)) &&
+		backgroundColor &&
+		!isColorTransparent(backgroundColor) &&
 		computedStyle.clipPath === 'none' &&
 		!clipText &&
 		!hasCssTransform &&

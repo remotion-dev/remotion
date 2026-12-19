@@ -193,3 +193,99 @@ test('keeps individual translations above a precomposed opacity group', async (t
 	expect(expected[3]).toBeLessThan(127);
 	expect(await render(true)).toEqual(expected);
 });
+
+test('retains fractional motion across an integral measured position', async (t) => {
+	if (t.task.file.projectName !== 'chromium') return t.skip();
+	const result = await renderStillOnWeb({
+		composition: {
+			...backgroundColor,
+			width: 24,
+			height: 24,
+			component: () => (
+				<>
+					{[0.5, 0.625, 0.75].map((x, i) => (
+						<div
+							key={x}
+							style={{
+								position: 'absolute',
+								top: i * 8,
+								left: 0.375,
+								translate: x + 'px',
+								width: 10,
+								height: 8,
+								background: 'red',
+							}}
+						/>
+					))}
+				</>
+			),
+		},
+		frame: 0,
+		licenseKey: 'free-license',
+		inputProps: {},
+		allowHtmlInCanvas: false,
+	});
+	const ctx = (await result.canvas()).getContext('2d')!;
+	const expected = new OffscreenCanvas(24, 24).getContext('2d')!;
+	expected.fillStyle = 'red';
+	for (let i = 0; i < 3; i++) expected.fillRect(0.5 + i / 8, i * 8, 10, 8);
+	expect(ctx.getImageData(0, 0, 24, 24).data).toEqual(
+		expected.getImageData(0, 0, 24, 24).data,
+	);
+});
+
+test('keeps fractional scroll above a precomposed opacity group', async (t) => {
+	if (t.task.file.projectName !== 'chromium') return t.skip();
+	const render = async (scroll: boolean) => {
+		const result = await renderStillOnWeb({
+			composition: {
+				...backgroundColor,
+				width: 32,
+				height: 24,
+				component: () => (
+					<div
+						ref={(node) => {
+							if (!node || !scroll || Object.hasOwn(node, 'scrollLeft')) return;
+							// Model the compositor's fractional displacement on a 1x display.
+							Object.defineProperty(node, 'scrollLeft', {value: 0.25});
+							for (const child of node.querySelectorAll('*')) {
+								const bounds = child.getBoundingClientRect.bind(child);
+								child.getBoundingClientRect = () => {
+									const r = bounds();
+									return new DOMRect(
+										r.x - node.scrollLeft,
+										r.y,
+										r.width,
+										r.height,
+									);
+								};
+							}
+						}}
+						style={{overflow: 'hidden'}}
+					>
+						<div
+							style={{
+								opacity: 0.5,
+								marginLeft: 10,
+								translate: scroll ? 'none' : '-0.25px',
+							}}
+						>
+							<div style={{width: 12, height: 8, background: 'red'}} />
+							<div style={{width: 16, height: 8, background: 'blue'}} />
+						</div>
+					</div>
+				),
+			},
+			frame: 0,
+			licenseKey: 'free-license',
+			inputProps: {},
+			allowHtmlInCanvas: false,
+		});
+		return (await result.canvas()).getContext('2d')!.getImageData(0, 0, 32, 24)
+			.data;
+	};
+
+	const expected = await render(false);
+	expect(expected[9 * 4 + 3]).toBeGreaterThan(0);
+	expect(await render(true)).toEqual(expected);
+});

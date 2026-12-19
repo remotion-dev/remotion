@@ -765,6 +765,7 @@ export const processNode = async ({
 			internalState:
 				generatedOpacity ||
 				generatedHostMatrix ||
+				!internalState.layoutTranslation.scrollRoot ||
 				outer.x ||
 				outer.y ||
 				inheritedY ||
@@ -775,6 +776,8 @@ export const processNode = async ({
 							generatedHostMatrix,
 							generatedOpacity,
 							layoutTranslation: {
+								scrollRoot:
+									internalState.layoutTranslation.scrollRoot ?? rootElement,
 								x: internalState.layoutTranslation.x + outer.x,
 								y: internalState.layoutTranslation.y + outer.y,
 							},
