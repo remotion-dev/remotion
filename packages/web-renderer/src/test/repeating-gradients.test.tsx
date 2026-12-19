@@ -1774,6 +1774,56 @@ test.for([
 
 test.for([
 	{
+		name: 'space viewport',
+		zoom: 1,
+		style: {
+			width: 120,
+			height: 80,
+			padding: 10,
+			backgroundOrigin: 'content-box',
+			backgroundClip: 'content-box',
+			backgroundSize: '30px 20px',
+			backgroundRepeat: 'space no-repeat',
+			filter: 'blur(10px)',
+		},
+	},
+	{
+		name: 'space viewport exposed',
+		zoom: 1,
+		style: {
+			width: 120,
+			height: 80,
+			padding: 10,
+			backgroundOrigin: 'content-box',
+			backgroundSize: '30px 20px',
+			backgroundRepeat: 'space no-repeat',
+			filter: 'blur(10px)',
+		},
+	},
+	{
+		name: 'space viewport vertical',
+		zoom: 1,
+		style: {
+			width: 120,
+			height: 80,
+			padding: 10,
+			backgroundOrigin: 'content-box',
+			backgroundClip: 'content-box',
+			backgroundSize: '30px 18px',
+			backgroundRepeat: 'no-repeat space',
+			filter: 'blur(10px)',
+		},
+	},
+	{
+		name: 'only child border',
+		zoom: 1,
+		style: {
+			border: '4px solid lime',
+			borderColor: 'lime blue yellow black',
+			filter: 'invert(1)',
+		},
+	},
+	{
 		name: 'mixed borders',
 		zoom: 1,
 		style: {
@@ -1871,62 +1921,72 @@ test.for([
 		zoom: 1,
 		style: {filter: 'drop-shadow(10px 0 0 black)', transform: 'scale(1.5, 1)'},
 	},
-])('keeps $name on a filtered SVG blob retry', async ({style, zoom}, t) => {
-	// Firefox still rounds overlapping SVG and background edge coverage
-	// differently on the standalone path.
-	if ('borderRadius' in style && t.task.file.projectName === 'firefox')
-		return t.skip();
-	const composition = {
-		...repeatingGradients,
-		width: 200 * zoom,
-		height: 160 * zoom,
-		component: () => (
-			<AbsoluteFill
-				style={{
-					backgroundColor: 'white',
-					zoom,
-					alignItems: 'center',
-					justifyContent: 'center',
-				}}
-			>
-				<svg
-					width={80}
-					height={60}
-					style={{backgroundImage: 'linear-gradient(red,red)', ...style}}
+])(
+	'keeps $name on a filtered SVG blob retry',
+	async ({name, style, zoom}, t) => {
+		// Firefox still rounds overlapping SVG and background edge coverage
+		// differently on the standalone path.
+		if ('borderRadius' in style && t.task.file.projectName === 'firefox')
+			return t.skip();
+		const composition = {
+			...repeatingGradients,
+			width: 200 * zoom,
+			height: 160 * zoom,
+			component: () => (
+				<AbsoluteFill
+					style={{
+						backgroundColor: 'white',
+						zoom,
+						alignItems: 'center',
+						justifyContent: 'center',
+					}}
 				>
-					<rect width={40} height={60} fill="black" />
-				</svg>
-			</AbsoluteFill>
-		),
-	};
-	const render = async () =>
-		(
-			await renderStillOnWeb({
-				composition,
-				frame: 0,
-				licenseKey: 'free-license',
-				inputProps: {},
-				allowHtmlInCanvas: false,
-			})
-		).blob({format: 'png'});
-	// The normal SVG keeps the decorations and filter in the same CSS
-	// group. A blob retry must reconstruct that group without foreignObject.
-	const normal = await render();
-	const src = vi
-		.spyOn(HTMLImageElement.prototype, 'src', 'set')
-		.mockImplementationOnce(function (this: HTMLImageElement) {
-			this.dispatchEvent(new Event('error'));
-		});
-	try {
-		const actual = await render();
-		expect(src.mock.calls[1][0]).toMatch(/^blob:/);
-		expect((await compareNativePixels(normal, actual)).mismatchedPixels).toBe(
-			0,
-		);
-	} finally {
-		src.mockRestore();
-	}
-});
+					<svg
+						width={80}
+						height={60}
+						style={{backgroundImage: 'linear-gradient(red,red)', ...style}}
+					>
+						{name === 'only child border' ? (
+							<style>
+								{
+									'svg:only-child rect {fill:lime} g rect {fill:blue!important} image {opacity:0!important}'
+								}
+							</style>
+						) : null}
+						<rect width={40} height={60} fill="black" />
+					</svg>
+				</AbsoluteFill>
+			),
+		};
+		const render = async () =>
+			(
+				await renderStillOnWeb({
+					composition,
+					frame: 0,
+					licenseKey: 'free-license',
+					inputProps: {},
+					allowHtmlInCanvas: false,
+				})
+			).blob({format: 'png'});
+		// The normal SVG keeps the decorations and filter in the same CSS
+		// group. A blob retry must reconstruct that group without foreignObject.
+		const normal = await render();
+		const src = vi
+			.spyOn(HTMLImageElement.prototype, 'src', 'set')
+			.mockImplementationOnce(function (this: HTMLImageElement) {
+				this.dispatchEvent(new Event('error'));
+			});
+		try {
+			const actual = await render();
+			expect(src.mock.calls[1][0]).toMatch(/^blob:/);
+			expect((await compareNativePixels(normal, actual)).mismatchedPixels).toBe(
+				0,
+			);
+		} finally {
+			src.mockRestore();
+		}
+	},
+);
 
 test('keeps inherited text alignment inside a blended foreignObject', async () => {
 	const composition = {

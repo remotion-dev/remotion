@@ -510,6 +510,8 @@ export const filterMargin = (
 
 const wrapFilteredRetry = ({
 	imageRoot,
+	viewport,
+	clipBox,
 	box,
 	filter,
 	margin,
@@ -517,6 +519,8 @@ const wrapFilteredRetry = ({
 	agent,
 }: {
 	imageRoot: SVGSVGElement;
+	viewport: ReturnType<typeof svgFilterMargins.get>;
+	clipBox: DOMRect | null;
 	box: {width: number; height: number};
 	filter: string;
 	margin: ReturnType<typeof filterMargin>;
@@ -548,20 +552,31 @@ const wrapFilteredRetry = ({
 		'http://www.w3.org/2000/svg',
 		'image',
 	);
-	source.setAttribute('width', String(box.width));
-	source.setAttribute('height', String(box.height));
-	source.setAttribute('x', String(pad.left));
-	source.setAttribute('y', String(pad.top));
+	// Space tiling may enlarge or crop the source independently of the filter halo.
+	const {left = 0, right = 0, top = 0, bottom = 0} = viewport ?? {};
+	source.setAttribute('width', String(box.width + left + right));
+	source.setAttribute('height', String(box.height + top + bottom));
+	source.setAttribute('x', String(pad.left - left));
+	source.setAttribute('y', String(pad.top - top));
+	const insets = clipBox
+		? [
+				top + clipBox.top,
+				right + box.width - clipBox.right,
+				bottom + box.height - clipBox.bottom,
+				left + clipBox.left,
+			]
+		: [top, right, bottom, left];
+	const clip =
+		'inset(' +
+		insets.map((v) => v + 'px').join(' ') +
+		' round ' +
+		style.borderRadius +
+		')';
 	imageRoot.style.setProperty('filter', 'none', 'important');
 	wrapper.style.filter = filter;
-	imageRoot.style.setProperty(
-		'clip-path',
-		'inset(0 round ' + style.borderRadius + ')',
-		'important',
-	);
+	imageRoot.style.setProperty('clip-path', clip, 'important');
 	if ('filter' in OffscreenCanvasRenderingContext2D.prototype)
-		source.style.clipPath =
-			'inset(0 round ' + style.borderRadius + ') fill-box';
+		source.style.clipPath = clip + ' fill-box';
 	// Firefox clips the gradient and the nested SVG separately. Keep the
 	// two coverage masks independent where the foreground overlaps a corner.
 	if (agent.includes('Firefox') && style.borderRadius !== '0px') {
@@ -2590,6 +2605,12 @@ export const turnSvgWithBackgroundIntoDrawable = (
 					style.borderBottomWidth,
 					style.borderLeftWidth,
 				].some((side) => parseFloat(side) > 0);
+				// The nested SVG already occupies the content box. Clip neighboring
+				// tiles to the requested background area before the blur spreads them.
+				const clipBox =
+					box && !hasBorder && style.backgroundClip === 'content-box'
+						? getContentBox(new DOMRect(0, 0, box.width, box.height), style, 1)
+						: null;
 				const fractionalRound =
 					box &&
 					restoreSvgBox(imageRoot, svgForSerialization, box, {
@@ -2666,6 +2687,32 @@ export const turnSvgWithBackgroundIntoDrawable = (
 					imageRoot.insertBefore(back, svgForSerialization);
 				}
 
+				// Isolate the original SVG so replay images neither change sibling
+				// selectors nor pick up authored image rules.
+				if (
+					styles.length &&
+					typeof borderInImage === 'string' &&
+					borderInImage &&
+					box
+				) {
+					const content = imageRoot.cloneNode(false) as SVGSVGElement;
+					content.style.setProperty('background', 'none', 'important');
+					content.style.setProperty('filter', 'none', 'important');
+					const foreground = imageRoot.ownerDocument.createElementNS(
+						'http://www.w3.org/2000/svg',
+						'image',
+					);
+					foreground.setAttribute('width', String(box.width));
+					foreground.setAttribute('height', String(box.height));
+					svgForSerialization.replaceWith(foreground);
+					content.appendChild(svgForSerialization);
+					foreground.setAttribute(
+						'href',
+						'data:image/svg+xml;charset=utf-8,' +
+							encodeURIComponent(serializeSvg(content)),
+					);
+				}
+
 				// Place the standalone image inside the original filter region.
 				const canvasFilterAvailable =
 					'filter' in OffscreenCanvasRenderingContext2D.prototype;
@@ -2681,6 +2728,8 @@ export const turnSvgWithBackgroundIntoDrawable = (
 							style.outlineStyle === 'none'))
 				) {
 					const {wrapper, pad} = wrapFilteredRetry({
+						clipBox,
+						viewport: svgFilterMargins.get(image),
 						imageRoot,
 						box,
 						filter: inlineFilter,
