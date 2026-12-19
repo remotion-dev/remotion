@@ -1393,7 +1393,10 @@ export const calculateTransforms = ({
 	// fractional, and snap only the layout origins of rotated or scaled layers.
 	// Upscaling and pure translations preserve the CSS baseline inside
 	// a filter. Transformed groups may have their own local origin.
-	const canSnapText = (upscaled: boolean | null) =>
+	const canSnapText = (
+		upscaled: boolean | null,
+		axes: 'both' | 'vertical' = hasCssTransform ? 'both' : 'vertical',
+	) =>
 		!textMeasurement?.disableTextSnap &&
 		(!hasFilter ||
 			((upscaled ?? textMeasurement?.upscaled) === true && !hasCssTransform) ||
@@ -1407,12 +1410,12 @@ export const calculateTransforms = ({
 		!hasFractionalScroll(
 			element,
 			textMeasurement?.scrollRoot ?? rootElement,
-			hasCssTransform ? 'both' : 'vertical',
+			axes,
 		);
 	if (
 		textMeasurement &&
 		(hasFilter || clipsText || textMeasurement.onlyBackgroundClipText) &&
-		!canSnapText(null)
+		!canSnapText(null, 'vertical')
 	) {
 		// Filtered foreground and background-clip masks share a CSS baseline.
 		textMeasurement.preserveBaseline = true;

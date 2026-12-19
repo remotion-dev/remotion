@@ -160,6 +160,7 @@ test.for([
 	'3D mask',
 	'horizontal foreground',
 	'horizontal mask',
+	'horizontal translated mask',
 ])('keeps the expected baseline for %s at scale one', async (mode, t) => {
 	if (t.task.file.projectName !== 'chromium') return t.skip();
 	const paint = vi.spyOn(
@@ -200,6 +201,10 @@ test.for([
 					>
 						<div
 							style={{
+								transform:
+									mode === 'horizontal translated mask'
+										? 'translateX(0.25px)'
+										: 'none',
 								filter: mode === 'filtered mask' ? 'brightness(1)' : 'none',
 								WebkitTextStroke:
 									mode === 'filtered mask' || mode === '3D mask'
@@ -243,7 +248,7 @@ test.for([
 	expect(baselines('B')).toEqual(first.map((y) => y - 0.5));
 });
 
-test.for(['scale', 'nested scale', 'opacity'])(
+test.for(['scale', 'nested scale', 'masked scale', 'opacity'])(
 	'preserves fractional text movement under %s',
 	async (mode, t) => {
 		if (t.task.file.projectName !== 'chromium') return t.skip();
@@ -286,6 +291,12 @@ test.for(['scale', 'nested scale', 'opacity'])(
 								style={{
 									position: 'absolute',
 									inset: 0,
+									backgroundClip:
+										mode === 'masked scale' ? 'text' : 'border-box',
+									backgroundImage:
+										mode === 'masked scale'
+											? 'linear-gradient(red,red)'
+											: 'none',
 									opacity: mode === 'nested scale' ? 0.5 : 1,
 								}}
 							>
@@ -322,7 +333,9 @@ test.for(['scale', 'nested scale', 'opacity'])(
 		const [start] = positions;
 		expect(positions).toEqual(
 			mode !== 'opacity'
-				? [start, start - 0.5, start - 1]
+				? [start, start - 0.5, start - 1].flatMap((x) =>
+						mode === 'masked scale' ? [x, x] : [x],
+					)
 				: [start, start + 0.25, start + 0.5],
 		);
 	},
