@@ -1148,16 +1148,13 @@ export const calculateTransforms = ({
 				overrides.push(['mix-blend-mode', 'normal']);
 			}
 
-			// Keep the filter's containing block while removing its visual effect.
-			// The DOM walk skips a filter already applied by its outer layer.
-			// Keep the real value for children using filter:inherit. Standalone SVG
-			// serialization must still neutralize the filter inside the image.
+			// Only the DOM walk (non-null filterHandled) can suppress an HTML
+			// filter at paint time. Avoid inline overrides there so filter:inherit
+			// and selectors like :not([style]) still see the authored element.
 			if (
 				filterForPrecompositing &&
-				(!(element instanceof HTMLElement) ||
-					(!element.childElementCount &&
-						(computedStyle.backgroundImage !== 'none' ||
-							computedStyle.backgroundColor === 'rgba(0, 0, 0, 0)')) ||
+				(filterHandled === null ||
+					!(element instanceof HTMLElement) ||
 					filterForPrecompositing.includes('url('))
 			)
 				overrides.push(['filter', 'opacity(1)']);
