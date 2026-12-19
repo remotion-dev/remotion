@@ -282,7 +282,7 @@ test.for(['blur(2px)', 'drop-shadow(-4px 0 0 blue)'])(
 	},
 );
 
-test.for(['blur', 'opacity', 'drop-shadow'])(
+test.for(['blur', 'opacity', 'drop-shadow', 'blend'])(
 	'keeps a rotated shadow inside a zoomed %s layer',
 	async (mode) => {
 		const render = async (rotated: boolean) => {
@@ -312,7 +312,9 @@ test.for(['blur', 'opacity', 'drop-shadow'])(
 													height: 120,
 													filter: 'drop-shadow(1px 0 0 green)',
 												}
-											: {width: 40, height: 120, opacity: 0.5}
+											: mode === 'blend'
+												? {width: 40, height: 120, mixBlendMode: 'multiply'}
+												: {width: 40, height: 120, opacity: 0.5}
 								}
 							>
 								<div
@@ -517,3 +519,41 @@ test.for(['50%', '16px'])(
 		).toBe(0);
 	},
 );
+
+test('includes intermediate filters around zoomed shadow ink', async (t) => {
+	if (!('filter' in CanvasRenderingContext2D.prototype)) return t.skip();
+	const result = await renderStillOnWeb({
+		composition: {
+			id: 'zoomed-chain',
+			width: 100,
+			height: 20,
+			durationInFrames: 1,
+			fps: 30,
+			component: () => (
+				<div
+					style={{width: 80, height: 10, filter: 'drop-shadow(1px 0 0 green)'}}
+				>
+					<div
+						style={{
+							width: 10,
+							height: 10,
+							filter: 'drop-shadow(40px 0 0 green)',
+						}}
+					>
+						<div
+							style={{width: 5, height: 5, zoom: 2, boxShadow: '20px 0 0 blue'}}
+						/>
+					</div>
+				</div>
+			),
+		},
+		frame: 0,
+		licenseKey: 'free-license',
+		inputProps: {},
+		allowHtmlInCanvas: false,
+	});
+	const ctx = (await result.canvas()).getContext('2d')!;
+	expect(Array.from(ctx.getImageData(88, 5, 1, 1).data)).toEqual([
+		0, 128, 0, 255,
+	]);
+});
