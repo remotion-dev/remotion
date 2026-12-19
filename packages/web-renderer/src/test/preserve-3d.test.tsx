@@ -8,6 +8,7 @@ import {largePreserve3DContext} from './fixtures/large-preserve-3d-context';
 import {wideFlatPlane} from './fixtures/oversized-flat-plane';
 import {perspectiveHorizon} from './fixtures/perspective-horizon';
 import {
+	flattenedOpacityGroups,
 	preserve3dAxisAligned,
 	preserve3dRotated,
 	viewportZooms,
@@ -54,6 +55,7 @@ test(
 		for (const composition of [
 			largePreserve3DContext,
 			wideFlatPlane,
+			flattenedOpacityGroups,
 			preserve3dAxisAligned,
 			perspectiveHorizon,
 			...viewportZooms,
