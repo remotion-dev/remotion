@@ -804,7 +804,7 @@ export const processNode = async ({
 				boundedFilter ||
 				opacity < 1 ||
 				precompositing.needsMaskImage ||
-				precompositing.needsBlendMode !== null) &&
+				needsGroup) &&
 			!is3DPrecomposition &&
 			(!precompositing.needsSvgClip ||
 				(boundedFilter && typeof precompositing.needsSvgClip === 'string')) &&
