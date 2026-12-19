@@ -99,7 +99,15 @@ export const applyWebGpuMultipass = ({
 		cleanupWebGpuMultipass(state);
 	if (!state.resources) {
 		const format = navigator.gpu.getPreferredCanvasFormat();
-		state.context.configure({device, format, alphaMode: 'premultiplied'});
+		state.context.configure({
+			device,
+			format,
+			alphaMode: 'premultiplied',
+			usage:
+				GPUTextureUsage.RENDER_ATTACHMENT |
+				GPUTextureUsage.TEXTURE_BINDING |
+				GPUTextureUsage.COPY_SRC,
+		});
 		const shared = getSharedWebGpuResources({
 			device,
 			key: 'multipass-layout',
@@ -144,9 +152,10 @@ export const applyWebGpuMultipass = ({
 	}
 
 	const r = state.resources;
-	const contentRect =
-		Internals.getEffectChainLink(state.context.canvas)?.contentRect ?? null;
+	const link = Internals.getEffectChainLink(state.context.canvas);
+	const contentRect = link?.contentRect ?? null;
 	writeEffectGeometry(device, r.geometry, contentRect, width, height);
+	let sourceTexture = link?.inputTexture as GPUTexture | null;
 	const sourceWidth =
 		'displayWidth' in source
 			? source.displayWidth
@@ -169,32 +178,44 @@ export const applyWebGpuMultipass = ({
 						: source.height.baseVal.value;
 	if (
 		r.source &&
-		(r.source.width !== sourceWidth || r.source.height !== sourceHeight)
+		(sourceTexture ||
+			r.source.width !== sourceWidth ||
+			r.source.height !== sourceHeight)
 	) {
 		r.source.texture.destroy();
 		r.source = null;
 	}
 
-	if (!r.source) {
-		r.source = {
-			width: sourceWidth,
-			height: sourceHeight,
-			texture: device.createTexture({
-				size: [sourceWidth, sourceHeight],
-				format: 'rgba8unorm',
-				usage:
-					GPUTextureUsage.TEXTURE_BINDING |
-					GPUTextureUsage.COPY_DST |
-					GPUTextureUsage.RENDER_ATTACHMENT,
-			}),
-		};
+	if (!sourceTexture) {
+		if (!r.source) {
+			r.source = {
+				width: sourceWidth,
+				height: sourceHeight,
+				texture: device.createTexture({
+					size: [sourceWidth, sourceHeight],
+					format: 'rgba8unorm',
+					usage:
+						GPUTextureUsage.TEXTURE_BINDING |
+						GPUTextureUsage.COPY_DST |
+						GPUTextureUsage.RENDER_ATTACHMENT,
+				}),
+			};
+		}
+
+		device.queue.copyExternalImageToTexture(
+			{source: source as GPUCopyExternalImageSource},
+			{texture: r.source.texture, premultipliedAlpha: true},
+			[sourceWidth, sourceHeight],
+		);
+		sourceTexture = r.source.texture;
 	}
 
-	device.queue.copyExternalImageToTexture(
-		{source: source as GPUCopyExternalImageSource},
-		{texture: r.source.texture, premultipliedAlpha: true},
-		[sourceWidth, sourceHeight],
-	);
+	const output = state.context.getCurrentTexture();
+	// Another effect may have reconfigured this pooled canvas since setup.
+	if (link && (output.usage & GPUTextureUsage.TEXTURE_BINDING) !== 0) {
+		link.outputTexture = output;
+	}
+
 	if (
 		r.auxiliary &&
 		(!auxiliarySource ||
@@ -315,7 +336,7 @@ export const applyWebGpuMultipass = ({
 				{
 					binding: 0,
 					resource: (pass.source === -1
-						? r.source.texture
+						? sourceTexture
 						: r.textures[outputSlots[pass.source]]
 					).createView(),
 				},
@@ -327,7 +348,7 @@ export const applyWebGpuMultipass = ({
 					resource: (pass.secondary === -2 && r.auxiliary
 						? r.auxiliary.texture
 						: pass.secondary === -1
-							? r.source.texture
+							? sourceTexture
 							: r.textures[outputSlots[pass.secondary]]
 					).createView(),
 				},
@@ -337,7 +358,7 @@ export const applyWebGpuMultipass = ({
 			colorAttachments: [
 				{
 					view: (index === passes.length - 1
-						? state.context.getCurrentTexture()
+						? output
 						: r.textures[outputSlots[index]]
 					).createView(),
 					clearValue: {r: 0, g: 0, b: 0, a: 0},
