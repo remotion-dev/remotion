@@ -470,14 +470,16 @@ export const processNode = async ({
 				computedStyle,
 			);
 			if (margin) {
+				// Match the zoom used to draw the serialized image into this layer.
+				const zoom = element.currentCSSZoom ?? 1;
 				precomposeRect = roundToExpandRect(
 					getWiderRectAndExpand({
 						firstRect: precomposeRect,
 						secondRect: new DOMRect(
-							dimensions.left - margin.left,
-							dimensions.top - margin.top,
-							dimensions.width + margin.left + margin.right,
-							dimensions.height + margin.top + margin.bottom,
+							dimensions.left - margin.left * zoom,
+							dimensions.top - margin.top * zoom,
+							dimensions.width + (margin.left + margin.right) * zoom,
+							dimensions.height + (margin.top + margin.bottom) * zoom,
 						),
 					}),
 				);

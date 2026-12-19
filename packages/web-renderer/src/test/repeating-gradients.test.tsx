@@ -1904,45 +1904,48 @@ test.for(['50% 100%', 'contain', 'auto 50%'])(
 	},
 );
 
-test('retains the blur halo when isolating a translucent gradient SVG', async () => {
-	const render = async (onSvg: boolean) => {
-		const still = await renderStillOnWeb({
-			composition: {
-				...repeatingGradients,
-				width: 200,
-				height: 200,
-				component: () => (
-					<AbsoluteFill style={{opacity: onSvg ? 1 : 0.5}}>
-						<svg
-							width={100}
-							height={100}
-							style={{
-								position: 'absolute',
-								left: 50,
-								top: 50,
-								opacity: onSvg ? 0.5 : 1,
-								backgroundImage: 'linear-gradient(red,red)',
-								filter: 'blur(10px)',
-							}}
-						>
-							<rect width={50} height={100} fill="blue" />
-						</svg>
-					</AbsoluteFill>
-				),
-			},
-			frame: 0,
-			licenseKey: 'free-license',
-			inputProps: {},
-			allowHtmlInCanvas: false,
-		});
-		return still.blob({format: 'png'});
-	};
+test.for([1, 1.5, 2])(
+	'retains the blur halo when isolating a translucent gradient SVG at zoom %s',
+	async (zoom) => {
+		const render = async (onSvg: boolean) => {
+			const still = await renderStillOnWeb({
+				composition: {
+					...repeatingGradients,
+					width: 200 * zoom,
+					height: 200 * zoom,
+					component: () => (
+						<AbsoluteFill style={{zoom, opacity: onSvg ? 1 : 0.5}}>
+							<svg
+								width={100}
+								height={100}
+								style={{
+									position: 'absolute',
+									left: 50,
+									top: 50,
+									opacity: onSvg ? 0.5 : 1,
+									backgroundImage: 'linear-gradient(red,red)',
+									filter: 'blur(10px)',
+								}}
+							>
+								<rect width={50} height={100} fill="blue" />
+							</svg>
+						</AbsoluteFill>
+					),
+				},
+				frame: 0,
+				licenseKey: 'free-license',
+				inputProps: {},
+				allowHtmlInCanvas: false,
+			});
+			return still.blob({format: 'png'});
+		};
 
-	expect(
-		(await compareNativePixels(await render(false), await render(true)))
-			.mismatchedPixels,
-	).toBe(0);
-});
+		expect(
+			(await compareNativePixels(await render(false), await render(true)))
+				.mismatchedPixels,
+		).toBe(0);
+	},
+);
 test.for(['root scope', 'media rule', 'style media'])(
 	'preserves %s on a spaced SVG retry',
 	async (mode) => {
