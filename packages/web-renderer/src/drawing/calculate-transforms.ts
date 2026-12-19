@@ -805,10 +805,13 @@ export const calculateTransforms = ({
 				isolated ||
 				svgClip !== null ||
 				computedStyle.filter.includes('url(') ||
-				// Apply the filter once to the whole stack, even on a leaf element.
+				// Filter the flattened subtree once. Applying opacity to each
+				// paint exposes covered pixels, and a child filter can replace
+				// its parent's canvas filter entirely.
 				(computedStyle.filter !== 'none' &&
 					computedStyle.filter !== 'opacity(1)' &&
-					(getLinearLayers(computedStyle) !== null ||
+					((element instanceof HTMLElement && element.childElementCount > 0) ||
+						getLinearLayers(computedStyle) !== null ||
 						hasGeneratedBoxes(element))) ||
 				// Clip the children before filtering so the blur halo can extend
 				// beyond the overflow edge.

@@ -26,6 +26,10 @@ export const getPrecomposeRectForFilter = ({
 		// Even a leaf can paint a box-shadow beyond its border box.
 		filter.includes('blur(') ||
 			filter.includes('drop-shadow(') ||
+			// Include descendant filter halos in the flattened source.
+			(element instanceof HTMLElement &&
+				element.childElementCount > 0 &&
+				!filter.includes('url(')) ||
 			(element.hasChildNodes() &&
 				getLinearLayers(getComputedStyle(element)) !== null)
 			? 'stacked-gradient'

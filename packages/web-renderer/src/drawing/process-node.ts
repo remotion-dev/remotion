@@ -702,16 +702,18 @@ export const processNode = async ({
 
 		// Keep only the viewport and filter halo for large layers. SVG
 		// filter graphs can sample outside this region and need their full input.
-		const zoomedFilter =
-			(filter?.includes('blur(') || filter?.includes('drop-shadow(')) &&
+		const boundedFilter =
+			filter &&
 			!filter.includes('url(') &&
-			(element.currentCSSZoom ?? 1) !== 1;
+			((element instanceof HTMLElement && element.childElementCount > 0) ||
+				((filter.includes('blur(') || filter.includes('drop-shadow(')) &&
+					(element.currentCSSZoom ?? 1) !== 1));
 		const clipToParent =
-			(filter ? filteredGradients || zoomedFilter : opacity < 1) &&
+			(filter ? filteredGradients || boundedFilter : opacity < 1) &&
 			!is3DPrecomposition &&
 			!precompositing.needsMaskImage &&
 			(!precompositing.needsSvgClip ||
-				(zoomedFilter && typeof precompositing.needsSvgClip === 'string')) &&
+				(boundedFilter && typeof precompositing.needsSvgClip === 'string')) &&
 			(visibleRect.left < parentRect.left ||
 				visibleRect.top < parentRect.top ||
 				visibleRect.right > parentRect.right ||
