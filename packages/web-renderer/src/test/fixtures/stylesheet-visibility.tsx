@@ -167,6 +167,17 @@ const InstanceVisibility = () => (
 						}
 					/>
 				</g>
+				<g
+					id="alias-owner"
+					style={{'--attribute': 'var(--source,hidden)'} as React.CSSProperties}
+				>
+					<g>
+						<use
+							href="#attribute-square"
+							style={{'--source': 'hidden'} as React.CSSProperties}
+						/>
+					</g>
+				</g>
 				<g id="inline-instance">
 					<use
 						href="#attribute-square"
@@ -237,6 +248,12 @@ const InstanceVisibility = () => (
 				style={{'--gate': 'visible'} as React.CSSProperties}
 			/>
 			<use href="#important-instance" x={8} y={84} />
+			<use
+				href="#alias-owner"
+				x={32}
+				y={88}
+				style={{'--source': 'visible'} as React.CSSProperties}
+			/>
 			<use href="#instance-square" x={56} y={56} />
 			<use href="#reveal-square" x={56} y={8} />
 			<use href="#hidden-square" x={8} y={56} />
