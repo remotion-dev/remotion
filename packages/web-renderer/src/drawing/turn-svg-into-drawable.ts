@@ -794,10 +794,12 @@ const restoreSvgBox = (
 
 			const {tile, area, rx, ry} = entry;
 			// Firefox sizes standalone SVG backgrounds against the raster at
-			// CSS zoom. Keep single tiles relative to the viewport. Repeated
+			// CSS zoom. Keep single or full-area tiles relative to the viewport. Smaller repeated
 			// tiles need their exact pitch to avoid rounding at each seam.
 			const length = (value: number, basis: number) =>
-				rx === 'no-repeat' && ry === 'no-repeat' && basis !== 0
+				((rx === 'no-repeat' && ry === 'no-repeat') ||
+					(tile.width === area.width && tile.height === area.height)) &&
+				basis !== 0
 					? (value / basis) * 100 + '%'
 					: value + 'px';
 			sizes.push(
@@ -854,6 +856,51 @@ const restoreSvgBox = (
 		svg.setAttribute(key, String(value));
 		style.setProperty(key, value + 'px', 'important');
 	}
+};
+
+// A standalone SVG image has no padding or border. Inside the smallest
+// clip all layers participate in blending with the nested SVG. Outside it,
+// keep the same layer indices but omit images that end at the inner edge.
+type BackgroundBand = {clip: string; image: HTMLImageElement};
+export const svgBackgroundBands = new WeakMap<
+	HTMLImageElement,
+	BackgroundBand[]
+>();
+const loadBackgroundBands = async (
+	root: SVGSVGElement,
+	image: HTMLImageElement,
+) => {
+	const clips = splitAtTopLevel(root.style.backgroundClip, ',');
+	if (clips.length < 2) return;
+	const images = splitAtTopLevel(root.style.backgroundImage, ',');
+	const boxes = images.map((_, i) => clips[i % clips.length]);
+	const order = ['content-box', 'padding-box', 'border-box'].filter((box) =>
+		boxes.includes(box),
+	);
+	if (!order.length) return;
+	const bands: BackgroundBand[] = [{clip: order[0], image}];
+	for (let i = 1; i < order.length; i++) {
+		const outer = root.cloneNode(false) as SVGSVGElement;
+		const layers = images.map((value, index) =>
+			order.indexOf(boxes[index]) >= i ? value : 'none',
+		);
+		outer.style.setProperty('background-image', layers.join(', '), 'important');
+		if (order.indexOf(boxes[boxes.length - 1]) < i)
+			outer.style.setProperty('background-color', 'transparent', 'important');
+		const url = URL.createObjectURL(
+			new Blob([serializeSvg(outer)], {type: 'image/svg+xml'}),
+		);
+		try {
+			const background = new Image();
+			background.src = url;
+			await background.decode();
+			bands.push({clip: order[i], image: background});
+		} finally {
+			URL.revokeObjectURL(url);
+		}
+	}
+
+	svgBackgroundBands.set(image, bands);
 };
 
 export const svgBoxFallbacks = new WeakSet<HTMLImageElement>();
@@ -1952,6 +1999,9 @@ export const turnSvgWithBackgroundIntoDrawable = (
 
 			image.onload = function () {
 				if (url !== null) URL.revokeObjectURL(url);
+				const bands = svgBoxFallbacks.has(image)
+					? loadBackgroundBands(imageRoot, image)
+					: null;
 				if (
 					url &&
 					inlineBackground &&
@@ -1960,17 +2010,21 @@ export const turnSvgWithBackgroundIntoDrawable = (
 					margin &&
 					box
 				) {
-					loadFallbackShadow({
-						drawable: image,
-						box,
-						margin,
-						filter: inlineFilter,
-						shadows,
-					}).then(() => resolve(image), reject);
+					Promise.all([
+						bands,
+						loadFallbackShadow({
+							drawable: image,
+							box,
+							margin,
+							filter: inlineFilter,
+							shadows,
+						}),
+					]).then(() => resolve(image), reject);
 					return;
 				}
 
-				resolve(image);
+				if (bands) bands.then(() => resolve(image), reject);
+				else resolve(image);
 			};
 
 			image.onerror = () => {
@@ -2006,6 +2060,11 @@ export const turnSvgWithBackgroundIntoDrawable = (
 					// Keep its content origin and let the canvas paint the border.
 					if (!borderInImage) svgBoxFallbacks.add(image);
 					const {style} = svgForSerialization;
+					imageRoot.style.setProperty(
+						'image-rendering',
+						style.imageRendering,
+						'important',
+					);
 					for (const property of backgroundProperties(style))
 						imageRoot.style.setProperty(
 							property,

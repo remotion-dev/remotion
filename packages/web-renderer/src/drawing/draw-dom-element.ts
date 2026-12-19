@@ -20,6 +20,7 @@ import {
 	filterMargin,
 	inlineGradientFilter,
 	svgBoxFallbacks,
+	svgBackgroundBands,
 	svgFilterMargins,
 	turnSvgWithBackgroundIntoDrawable,
 	needsInlineBackground,
@@ -904,43 +905,68 @@ export const drawDomElement = (
 			const target = filterLayer?.context ?? contextToDraw;
 			// The blob image has no CSS box model. Its nested SVG occupies
 			// the content box, so both inner clips include all of its content.
-			const {backgroundClip} = computedStyle;
-			const innerClip =
-				backgroundClip === 'content-box' || backgroundClip === 'padding-box';
-			const finishFallback =
-				fallbackRadius &&
-				setBorderRadius({
-					zoom,
-					ctx: target,
-					rect: dimensions,
-					borderRadius: fallbackRadius,
-					forceClipEvenWhenZero: innerClip || Boolean(margin),
-					computedStyle,
-					backgroundClip: innerClip ? backgroundClip : 'border-box',
-				});
-			try {
-				drawSvg({
-					drawable,
-					dimensions: margin
-						? new DOMRect(
-								dimensions.left - margin.left * zoom,
-								dimensions.top - margin.top * zoom,
-								dimensions.width + (margin.left + margin.right) * zoom,
-								dimensions.height + (margin.top + margin.bottom) * zoom,
-							)
-						: dimensions,
-					contextToDraw: target,
-					readback:
-						/AppleWebKit/.test(userAgent) &&
-						!/Chrome\/|Chromium\/|Android/.test(userAgent) &&
-						(Boolean(node.querySelector('text, foreignObject')) ||
-							(!visibility.paintedSvgBackgrounds.has(node) &&
-								computedStyle.backgroundImage.includes('gradient('))) &&
-						!tiledBorder &&
-						!node.querySelector('feImage'),
-				});
-			} finally {
-				finishFallback?.();
+			const bands = fallbackRadius ? svgBackgroundBands.get(drawable) : null;
+			for (let index = 0; index < (bands?.length ?? 1); index++) {
+				const backgroundClip =
+					bands?.[index].clip ?? computedStyle.backgroundClip;
+				const innerClip =
+					backgroundClip === 'content-box' || backgroundClip === 'padding-box';
+				const finishFallback =
+					fallbackRadius &&
+					setBorderRadius({
+						zoom,
+						ctx: target,
+						rect: dimensions,
+						borderRadius: fallbackRadius,
+						forceClipEvenWhenZero:
+							Boolean(bands) || innerClip || Boolean(margin),
+						computedStyle,
+						backgroundClip: innerClip ? backgroundClip : 'border-box',
+					});
+				try {
+					if (index > 0 && bands && fallbackRadius) {
+						// restore() restores the clip, but retains the current path.
+						setBorderRadius({
+							zoom,
+							ctx: target,
+							rect: dimensions,
+							borderRadius: fallbackRadius,
+							forceClipEvenWhenZero: true,
+							computedStyle,
+							backgroundClip: bands[index - 1].clip,
+						})();
+						target.rect(
+							dimensions.x,
+							dimensions.y,
+							dimensions.width,
+							dimensions.height,
+						);
+						target.clip('evenodd');
+					}
+
+					drawSvg({
+						drawable: bands?.[index].image ?? drawable,
+						dimensions: margin
+							? new DOMRect(
+									dimensions.left - margin.left * zoom,
+									dimensions.top - margin.top * zoom,
+									dimensions.width + (margin.left + margin.right) * zoom,
+									dimensions.height + (margin.top + margin.bottom) * zoom,
+								)
+							: dimensions,
+						contextToDraw: target,
+						readback:
+							/AppleWebKit/.test(userAgent) &&
+							!/Chrome\/|Chromium\/|Android/.test(userAgent) &&
+							(Boolean(node.querySelector('text, foreignObject')) ||
+								(!visibility.paintedSvgBackgrounds.has(node) &&
+									computedStyle.backgroundImage.includes('gradient('))) &&
+							!tiledBorder &&
+							!node.querySelector('feImage'),
+					});
+				} finally {
+					finishFallback?.();
+				}
 			}
 
 			if (fallbackRadius) {

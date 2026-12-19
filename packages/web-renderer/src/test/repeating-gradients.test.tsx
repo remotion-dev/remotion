@@ -1013,7 +1013,8 @@ test('gradient group captures blurred descendants', (t) => {
 	element.append(child);
 	document.body.append(element);
 	t.onTestFinished(() => element.remove());
-	const bounds = getPrecomposeRectForFilter({element, filter: 'opacity(0.5)'});
+	const options = {element, filter: 'opacity(0.5)', filterRoot: null};
+	const bounds = getPrecomposeRectForFilter(options);
 	expect([bounds.width, bounds.height]).toEqual([160, 160]);
 });
 test.for([
@@ -1189,6 +1190,41 @@ test.for([
 	{name: 'invert', style: {filter: 'invert(1)'}, zoom: 1},
 	{name: 'content-box', style: {backgroundClip: 'content-box'}, zoom: 1},
 	{name: 'padding-box', style: {backgroundClip: 'padding-box'}, zoom: 1},
+	{
+		name: 'repeated content clips',
+		style: {
+			backgroundImage: 'linear-gradient(red,red),linear-gradient(blue,blue)',
+			backgroundClip: 'content-box,content-box',
+		},
+		zoom: 1,
+	},
+	{
+		name: 'three clips with transparent layers',
+		style: {
+			backgroundImage:
+				'linear-gradient(rgba(255,0,0,0.5),rgba(255,0,0,0.5)),linear-gradient(blue,blue),linear-gradient(yellow,yellow)',
+			backgroundClip: 'content-box,padding-box,border-box',
+			borderColor: 'transparent',
+		},
+		zoom: 1,
+	},
+	{
+		name: 'content over padding',
+		style: {
+			backgroundImage: 'linear-gradient(red,red),linear-gradient(blue,blue)',
+			backgroundClip: 'content-box,padding-box',
+		},
+		zoom: 1,
+	},
+	{
+		name: 'padding over content',
+		style: {
+			backgroundImage:
+				'linear-gradient(to right,transparent 50%,red 50%),linear-gradient(blue,blue)',
+			backgroundClip: 'padding-box,content-box',
+		},
+		zoom: 2,
+	},
 	{
 		name: 'two gradient layers',
 		style: {
@@ -1734,6 +1770,11 @@ test.for(['50% 100%', 'contain', 'auto 50%'])(
 		const ctx = canvas.getContext('2d')!;
 		ctx.fillStyle = 'red';
 		ctx.fillRect(0, 0, 8, 8);
+		if (size === '50% 100%') {
+			ctx.fillStyle = 'blue';
+			ctx.fillRect(4, 0, 4, 8);
+		}
+
 		const url = URL.createObjectURL(
 			(await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve)))!,
 		);
@@ -1743,7 +1784,12 @@ test.for(['50% 100%', 'contain', 'auto 50%'])(
 			width: 120,
 			height: 70,
 			component: () => (
-				<AbsoluteFill style={{background: 'white'}}>
+				<AbsoluteFill
+					style={{
+						background: 'white',
+						imageRendering: size === '50% 100%' ? 'pixelated' : 'auto',
+					}}
+				>
 					<svg
 						width={100}
 						height={50}
