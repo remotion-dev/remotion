@@ -1119,3 +1119,42 @@ test('clips a zoomed blur to a single SVG shape after filtering', async () => {
 			.mismatchedPixels,
 	).toBe(0);
 });
+
+test('retains a zoomed shadow and fill with a calculated corner radius', async () => {
+	const render = async (zoom: number) => {
+		const result = await renderStillOnWeb({
+			composition: {
+				id: 'zoomed-calc-corner',
+				width: 120,
+				height: 120,
+				fps: 30,
+				durationInFrames: 1,
+				component: () => (
+					<div
+						style={{
+							zoom,
+							width: 80 / zoom,
+							height: 80 / zoom,
+							borderRadius: zoom === 2 ? 'calc(50% - 5px)' : '30px',
+							backgroundColor: 'red',
+							boxShadow: zoom === 2 ? '10px 10px blue' : '20px 20px blue',
+						}}
+					/>
+				),
+			},
+			frame: 0,
+			inputProps: {},
+			licenseKey: 'free-license',
+			allowHtmlInCanvas: false,
+		});
+		const ctx = (await result.canvas()).getContext('2d')!;
+		expect([...ctx.getImageData(40, 40, 1, 1).data]).toEqual([255, 0, 0, 255]);
+		expect([...ctx.getImageData(90, 60, 1, 1).data]).toEqual([0, 0, 255, 255]);
+		return result.blob({format: 'png'});
+	};
+
+	expect(
+		(await compareNativePixels(await render(1), await render(2)))
+			.mismatchedPixels,
+	).toBe(0);
+});

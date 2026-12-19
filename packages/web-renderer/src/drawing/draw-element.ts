@@ -1,5 +1,6 @@
 import type {LogLevel} from 'remotion';
 import type {InternalState} from '../internal-state';
+import {scalePixelLengths} from './background-image-rect';
 import {parseBorderRadius, setBorderRadius} from './border-radius';
 import {getNarrowerRect} from './clamp-rect-to-parent-bounds';
 import {getInsetRect, parseClipPath, setClipPath} from './clip-path';
@@ -186,8 +187,13 @@ export const drawElement = async ({
 	const backgroundClip = backgroundImage.startsWith('linear-gradient(')
 		? computedStyle.backgroundClip.split(',')[0].trim()
 		: computedStyle.backgroundClip;
+	// The measured box includes CSS zoom. Scale lengths but leave percentage
+	// bases relative to that box, including inside calculated radii.
 	const borderRadius = parseBorderRadius({
-		borderRadius: computedStyle.borderRadius,
+		borderRadius: scalePixelLengths(
+			computedStyle.borderRadius,
+			element.currentCSSZoom ?? 1,
+		),
 		width: rect.width,
 		height: rect.height,
 	});

@@ -1,4 +1,5 @@
 import type {VisibilitySnapshot} from '../internal-state';
+import {scalePixelLengths} from './background-image-rect';
 import {getShadowOutsets, parseBoxShadow} from './draw-box-shadow';
 import {isSingleBackgroundFill} from './opacity';
 
@@ -106,7 +107,7 @@ export const prepareShadowBox = async ({
 		width <= 0 ||
 		height <= 0 ||
 		// Ordinary zoomed shadows use the canvas path. It only draws round corners.
-		(zoom !== 1 && !customCorners) ||
+		(zoom !== 1 && !customCorners && !style.borderRadius.includes('(')) ||
 		![width, height, left, top].every(Number.isInteger) ||
 		style.backgroundClip !== 'border-box' ||
 		style.backgroundImage !== 'none' ||
@@ -122,14 +123,7 @@ export const prepareShadowBox = async ({
 		return null;
 	// Layout is already zoomed. Scale absolute CSS lengths exactly once,
 	// leaving percentages relative to the measured border box.
-	const lengths = (value: string) =>
-		zoom === 1
-			? value
-			: value.replace(
-					/(-?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)px/gi,
-					(_, n) => Number(n) * zoom + 'px',
-				);
-	const boxShadow = lengths(style.boxShadow);
+	const boxShadow = scalePixelLengths(style.boxShadow, zoom);
 	const {x, y, right, bottom} = getShadowOutsets(boxShadow, 'ordinary');
 	const w = width + x + right;
 	const h = height + y + bottom;
@@ -142,7 +136,7 @@ export const prepareShadowBox = async ({
 		width: width + 'px',
 		height: height + 'px',
 		backgroundColor: style.backgroundColor,
-		borderRadius: lengths(style.borderRadius),
+		borderRadius: scalePixelLengths(style.borderRadius, zoom),
 		boxShadow: chromium ? boxShadow : 'none',
 		opacity: String(opacity),
 	});
