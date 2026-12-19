@@ -1283,3 +1283,83 @@ test.for([
 		).toBe(0);
 	},
 );
+
+test.for([
+	{
+		name: 'outer outline',
+		zoom: 1,
+		style: {outline: '4px solid lime', outlineOffset: 2, filter: 'invert(1)'},
+	},
+	{
+		name: 'rotated shadow',
+		zoom: 1,
+		style: {filter: 'drop-shadow(10px 0 0 black)', transform: 'rotate(90deg)'},
+	},
+	{
+		name: 'zoomed inset outline',
+		zoom: 2,
+		style: {
+			outline: '4px solid rgba(0,0,255,0.5)',
+			outlineOffset: -4,
+			filter: 'invert(1)',
+		},
+	},
+	{
+		name: 'scaled shadow',
+		zoom: 1,
+		style: {filter: 'drop-shadow(10px 0 0 black)', transform: 'scale(1.5, 1)'},
+	},
+])('keeps $name on a filtered SVG blob retry', async ({style, zoom}, t) => {
+	if (!('filter' in OffscreenCanvasRenderingContext2D.prototype))
+		return t.skip();
+	const composition = {
+		...repeatingGradients,
+		width: 200 * zoom,
+		height: 160 * zoom,
+		component: () => (
+			<AbsoluteFill
+				style={{
+					backgroundColor: 'white',
+					zoom,
+					alignItems: 'center',
+					justifyContent: 'center',
+				}}
+			>
+				<svg
+					width={80}
+					height={60}
+					style={{backgroundImage: 'linear-gradient(red,red)', ...style}}
+				>
+					<rect width={40} height={60} fill="black" />
+				</svg>
+			</AbsoluteFill>
+		),
+	};
+	const render = async () =>
+		(
+			await renderStillOnWeb({
+				composition,
+				frame: 0,
+				licenseKey: 'free-license',
+				inputProps: {},
+				allowHtmlInCanvas: false,
+			})
+		).blob({format: 'png'});
+	// The normal SVG keeps the decorations and filter in the same CSS
+	// group. A blob retry must reconstruct that group on the canvas.
+	const normal = await render();
+	const src = vi
+		.spyOn(HTMLImageElement.prototype, 'src', 'set')
+		.mockImplementationOnce(function (this: HTMLImageElement) {
+			this.dispatchEvent(new Event('error'));
+		});
+	try {
+		const actual = await render();
+		expect(src.mock.calls[1][0]).toMatch(/^blob:/);
+		expect((await compareNativePixels(normal, actual)).mismatchedPixels).toBe(
+			0,
+		);
+	} finally {
+		src.mockRestore();
+	}
+});

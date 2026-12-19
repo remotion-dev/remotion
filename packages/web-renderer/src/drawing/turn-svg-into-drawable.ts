@@ -469,7 +469,10 @@ const tracksVisibility = ({
 
 // WebKit rounds small blur kernels out beyond three standard deviations.
 // Leave a guard band per pass so the image edge cannot cut off the blur.
-const filterMargin = (filter: string | null, style: CSSStyleDeclaration) => {
+export const filterMargin = (
+	filter: string | null,
+	style: CSSStyleDeclaration,
+) => {
 	if (!filter) return null;
 	const passes = filter.match(/(?:blur|drop-shadow)\(/g)?.length ?? 0;
 	const outline =
@@ -501,7 +504,12 @@ const restoreFallbackFilter = (
 ) => {
 	paint.setProperty('filter', 'none', 'important');
 	paint.setProperty('position', 'static', 'important');
-	if ('filter' in OffscreenCanvasRenderingContext2D.prototype) return false;
+	if ('filter' in OffscreenCanvasRenderingContext2D.prototype) {
+		// Canvas restores the outline after clipping the SVG to its box.
+		paint.setProperty('outline', 'none', 'important');
+		return false;
+	}
+
 	root.style.setProperty('filter', filter, 'important');
 	// A border on the image root expands its intrinsic size. A uniform
 	// inside outline keeps the viewport unchanged and is filtered with it.

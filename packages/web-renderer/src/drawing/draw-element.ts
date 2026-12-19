@@ -458,7 +458,7 @@ export const drawElement = async ({
 
 	if (drawBoxOutline) {
 		const outline = () =>
-			drawOutline({ctx: context, rect, borderRadius, computedStyle});
+			drawOutline({zoom: 1, ctx: context, rect, borderRadius, computedStyle});
 		if (!paintedInset) outline();
 		else {
 			// The replica ends at the border box. Paint only the portion of

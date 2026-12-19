@@ -26,16 +26,18 @@ export const drawOutline = ({
 	rect,
 	borderRadius,
 	computedStyle,
+	zoom,
 }: {
 	ctx: OffscreenCanvasRenderingContext2D;
 	rect: DOMRect;
 	borderRadius: BorderRadiusCorners;
 	computedStyle: CSSStyleDeclaration;
+	zoom: number;
 }) => {
-	const outlineWidth = parseOutlineWidth(computedStyle.outlineWidth);
+	const outlineWidth = parseOutlineWidth(computedStyle.outlineWidth) * zoom;
 	const {outlineStyle} = computedStyle;
 	const outlineColor = computedStyle.outlineColor || 'black';
-	const outlineOffset = parseOutlineOffset(computedStyle.outlineOffset);
+	const outlineOffset = parseOutlineOffset(computedStyle.outlineOffset) * zoom;
 
 	// Check if we have a visible outline
 	if (

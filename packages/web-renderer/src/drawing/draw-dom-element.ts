@@ -5,6 +5,7 @@ import type {ObjectFitResult} from './calculate-object-fit';
 import {calculateObjectFit, parseObjectFit} from './calculate-object-fit';
 import {drawBorder} from './draw-border';
 import {drawCroppedImage, fitsCropBudget} from './draw-cropped-image';
+import {drawOutline} from './draw-outline';
 import {drawRotatedCanvas} from './draw-rotated-canvas';
 import type {DrawFn} from './drawn-fn';
 import {parseFilterOutsets} from './filter-outsets';
@@ -16,6 +17,7 @@ import {hasTranslatedBounds} from './has-translated-bounds';
 import {parseUrlFunction} from './mask-image';
 import {getEmbeddedRasterImage} from './raster-image-loader';
 import {
+	filterMargin,
 	inlineGradientFilter,
 	svgBoxFallbacks,
 	svgFilterMargins,
@@ -218,8 +220,18 @@ export const drawImageThroughReadbackCanvas = ({
 
 const createSvgFilterLayer = (
 	target: OffscreenCanvasRenderingContext2D,
-	rect: DOMRect,
+	box: DOMRect,
+	margin: ReturnType<typeof filterMargin>,
+	zoom: number,
 ) => {
+	const rect = margin
+		? new DOMRect(
+				box.x - margin.left * zoom,
+				box.y - margin.top * zoom,
+				box.width + (margin.left + margin.right) * zoom,
+				box.height + (margin.top + margin.bottom) * zoom,
+			)
+		: box;
 	const {a, b, c, d} = target.getTransform();
 	const scale = Math.max(Math.hypot(a, b), Math.hypot(c, d));
 	if (
@@ -242,7 +254,7 @@ const createSvgFilterLayer = (
 	if (!context) return null;
 	context.scale(density, density);
 	context.translate(-rect.x, -rect.y);
-	return {context, scale, density};
+	return {context, rect, density};
 };
 
 /**
@@ -827,7 +839,7 @@ export const drawDomElement = (
 			const userAgent =
 				node.ownerDocument.defaultView?.navigator.userAgent ?? '';
 			const margin = svgFilterMargins.get(drawable);
-			const zoom = margin ? (node.currentCSSZoom ?? 1) : 1;
+			const zoom = node.currentCSSZoom ?? 1;
 			// WebKit samples repeated tiles across a border using accelerated paint.
 			// Readback changes the color and position of conic gradient stops.
 			const tiledBorder =
@@ -875,7 +887,12 @@ export const drawDomElement = (
 				'filter' in OffscreenCanvasRenderingContext2D.prototype &&
 				inlineGradientFilter(node, computedStyle);
 			const filterLayer = filter
-				? createSvgFilterLayer(contextToDraw, dimensions)
+				? createSvgFilterLayer(
+						contextToDraw,
+						dimensions,
+						filterMargin(filter, computedStyle),
+						zoom,
+					)
 				: null;
 			const target = filterLayer?.context ?? contextToDraw;
 			// The blob image has no CSS box model. Its nested SVG occupies
@@ -886,7 +903,7 @@ export const drawDomElement = (
 			const finishFallback =
 				fallbackRadius &&
 				setBorderRadius({
-					zoom: node.currentCSSZoom ?? 1,
+					zoom,
 					ctx: target,
 					rect: dimensions,
 					borderRadius: fallbackRadius,
@@ -929,24 +946,37 @@ export const drawDomElement = (
 				});
 			}
 
-			if (filterLayer && filter) {
-				const {canvas} = filterLayer.context;
-				contextToDraw.save();
+			if (filterLayer && filter && fallbackRadius) {
+				drawOutline({
+					zoom,
+					ctx: target,
+					rect: dimensions,
+					borderRadius: fallbackRadius,
+					computedStyle,
+				});
+				const {
+					rect,
+					density,
+					context: {canvas},
+				} = filterLayer;
+				// Canvas filter offsets are in bitmap coordinates. Apply them before
+				// the destination transform rotates or stretches the filtered layer.
+				const source = canvas.transferToImageBitmap();
 				try {
-					contextToDraw.filter = scaleFilterLengths(
-						filter,
-						filterLayer.scale * (node.currentCSSZoom ?? 1),
-					);
-					contextToDraw.drawImage(
-						canvas,
-						dimensions.x,
-						dimensions.y,
-						canvas.width / filterLayer.density,
-						canvas.height / filterLayer.density,
-					);
+					target.resetTransform();
+					target.filter = scaleFilterLengths(filter, density * zoom);
+					target.drawImage(source, 0, 0);
 				} finally {
-					contextToDraw.restore();
+					source.close();
 				}
+
+				contextToDraw.drawImage(
+					canvas,
+					rect.x,
+					rect.y,
+					canvas.width / density,
+					canvas.height / density,
+				);
 			}
 
 			return;
