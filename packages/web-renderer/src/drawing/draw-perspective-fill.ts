@@ -229,19 +229,6 @@ export const drawPerspectiveFill = async ({
 			.translate(-parentRect.x, -parentRect.y)
 			.multiply(matrix)
 			.translate(left, top);
-		// A front-facing plane has a constant perspective divisor. Project
-		// it in layer-local coordinates before converting the edges to float32.
-		if (constantW && transform.m44 !== 1 && transform.m44 > 0) {
-			const factor = 1 / transform.m44;
-			transform.a *= factor;
-			transform.b *= factor;
-			transform.c *= factor;
-			transform.d *= factor;
-			transform.e *= factor;
-			transform.f *= factor;
-			transform.m44 = 1;
-		}
-
 		const determinant =
 			transform.a *
 				(transform.d * transform.m44 - transform.f * transform.m24) -
@@ -285,6 +272,21 @@ export const drawPerspectiveFill = async ({
 				)
 					return opacity < 1 && paintPath();
 			}
+		}
+
+		// Crop first. Normalizing earlier can trip the inverse scale limit
+		// in getPreTransformRect() and discard a visible sliver.
+		// A front-facing plane has a constant perspective divisor. Project
+		// it in layer-local coordinates before converting the edges to float32.
+		if (constantW && transform.m44 !== 1 && transform.m44 > 0) {
+			const factor = 1 / transform.m44;
+			transform.a *= factor;
+			transform.b *= factor;
+			transform.c *= factor;
+			transform.d *= factor;
+			transform.e *= factor;
+			transform.f *= factor;
+			transform.m44 = 1;
 		}
 
 		const panel = {

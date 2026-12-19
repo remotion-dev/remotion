@@ -309,6 +309,56 @@ test('keeps solid rotations behind a flat ancestor sharp at full and half opacit
 	);
 });
 
+test('keeps thin offscreen preserve-3d faces visible after perspective division', async (t) => {
+	if (t.task.file.projectName !== 'chromium' || hasHardImageEdges())
+		return t.skip();
+	await page.viewport(64, 64);
+	const composition = {
+		id: 'thin-cropped-face',
+		width: 64,
+		height: 64,
+		fps: 30,
+		durationInFrames: 1,
+		component: () => (
+			<div style={{position: 'absolute', inset: 0, backgroundColor: 'white'}}>
+				<div
+					style={{
+						position: 'absolute',
+						inset: 0,
+						perspective: 300,
+						perspectiveOrigin: '0 0',
+						transformStyle: 'preserve-3d',
+					}}
+				>
+					<div
+						style={{
+							position: 'absolute',
+							width: 1000,
+							height: 100,
+							backgroundColor: 'blue',
+							transformOrigin: '0 0',
+							transform: 'translate3d(-5px, 8px, -300px) scaleX(0.015)',
+						}}
+					/>
+				</div>
+			</div>
+		),
+	};
+	const native = await captureNativeReference(composition, 0, {
+		omitBackground: true,
+	});
+	const actual = await (
+		await renderStillOnWeb({
+			composition,
+			frame: 0,
+			licenseKey: 'free-license',
+			inputProps: {},
+			allowHtmlInCanvas: false,
+		})
+	).blob({format: 'png'});
+	expect((await compareNativePixels(native, actual)).mismatchedPixels).toBe(0);
+});
+
 // Include both shrinking and magnifying planes. A constant perspective
 // divisor can still place the far edge close to a coverage threshold.
 test.for(['flat', 'preserve-3d'] as const)(
