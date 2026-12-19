@@ -911,3 +911,119 @@ test.for(['visible', 'hidden', 'clip', 'rotated'] as const)(
 		).toBe(0);
 	},
 );
+
+const guardCaptureSize = () => {
+	vi.stubGlobal(
+		'OffscreenCanvas',
+		class extends OffscreenCanvas {
+			constructor(width: number, height: number) {
+				if (width > 4096 || height > 4096)
+					throw new Error('Oversized parent capture ' + width + 'x' + height);
+				super(width, height);
+			}
+		},
+	);
+};
+
+test.for(['100000px 0', '-100000px 0', '0 100000px', '0 -100000px'])(
+	'crops a distant zoomed shadow inside an unzoomed filter group (%s)',
+	async (offset, t) => {
+		guardCaptureSize();
+		t.onTestFinished(() => {
+			vi.unstubAllGlobals();
+		});
+		const result = await renderStillOnWeb({
+			composition: {
+				id: 'zoomed-child-shadow',
+				width: 80,
+				height: 20,
+				fps: 30,
+				durationInFrames: 1,
+				component: () => (
+					<div
+						style={{
+							width: 80,
+							height: 20,
+							filter: 'drop-shadow(1px 0 0 green)',
+						}}
+					>
+						<div
+							style={{
+								width: 5,
+								height: 5,
+								zoom: 2,
+								backgroundImage:
+									'linear-gradient(red,red),linear-gradient(blue,blue)',
+								filter: 'drop-shadow(' + offset + ' 0 blue)',
+							}}
+						/>
+					</div>
+				),
+			},
+			frame: 0,
+			inputProps: {},
+			licenseKey: 'free-license',
+			allowHtmlInCanvas: false,
+		});
+		const ctx = (await result.canvas()).getContext('2d')!;
+		const expected = new OffscreenCanvas(80, 20).getContext('2d')!;
+		expected.fillStyle = 'green';
+		expected.fillRect(1, 0, 10, 10);
+		expected.fillStyle = 'red';
+		expected.fillRect(0, 0, 10, 10);
+		expect(ctx.getImageData(0, 0, 80, 20).data).toEqual(
+			expected.getImageData(0, 0, 80, 20).data,
+		);
+	},
+);
+
+test('ignores hidden filter subtrees in mask bounds', async (t) => {
+	guardCaptureSize();
+	t.onTestFinished(() => {
+		vi.unstubAllGlobals();
+	});
+	const result = await renderStillOnWeb({
+		composition: {
+			id: 'hidden-mask-filter',
+			width: 100,
+			height: 100,
+			fps: 30,
+			durationInFrames: 1,
+			component: () => (
+				<div
+					style={{
+						width: 100,
+						height: 100,
+						background: 'red',
+						maskImage: 'linear-gradient(black,black)',
+					}}
+				>
+					<div
+						style={{
+							display: 'none',
+							overflow: 'hidden',
+							filter: 'blur(10000px)',
+						}}
+					/>
+					<div style={{display: 'none'}}>
+						<div style={{zoom: 2, filter: 'blur(10000px)'}} />
+					</div>
+					<div style={{width: 10, height: 10, background: 'blue'}} />
+				</div>
+			),
+		},
+		frame: 0,
+		inputProps: {},
+		licenseKey: 'free-license',
+		allowHtmlInCanvas: false,
+	});
+	const ctx = (await result.canvas()).getContext('2d')!;
+	const expected = new OffscreenCanvas(100, 100).getContext('2d')!;
+	expected.fillStyle = 'red';
+	expected.fillRect(0, 0, 100, 100);
+	expected.fillStyle = 'blue';
+	expected.fillRect(0, 0, 10, 10);
+	expect(ctx.getImageData(0, 0, 100, 100).data).toEqual(
+		expected.getImageData(0, 0, 100, 100).data,
+	);
+});

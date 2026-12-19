@@ -272,7 +272,7 @@ export const getBiggestBoundingClientRect = (
 		// A hidden subtree has no layout box. Its empty client rect would
 		// extend a distant filter surface all the way to the viewport origin.
 		if (
-			includeDescendantFilters === 'stacked-gradient' &&
+			filterMode &&
 			treeWalker.currentNode !== element &&
 			computedStyle.display === 'none'
 		) {
