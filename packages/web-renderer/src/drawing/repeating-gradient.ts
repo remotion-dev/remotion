@@ -161,7 +161,7 @@ export const getGradientImage = async ({
 	if (
 		webkit &&
 		geometry.backgroundRepeat.includes('space') &&
-		splitAtTopLevel(backgroundImage, ',').length > 1
+		backgroundImage.includes('repeating-linear-gradient(')
 	) {
 		// WebKit on macOS 26 can sample spaced CSS gradients differently on
 		// first paint. The first two independent SVG rasters can both differ
@@ -177,19 +177,21 @@ export const getGradientImage = async ({
 				() => null,
 			);
 			if (!frame) return image;
-			const tile = new OffscreenCanvas(w, h);
-			try {
-				const ctx = tile.getContext('2d');
-				if (!ctx) return image;
-				ctx.drawImage(frame, 0, 0);
-				ctx.getImageData(0, 0, 1, 1);
-			} catch (err) {
-				if (err instanceof DOMException && err.name === 'SecurityError')
-					return image;
-				throw err;
-			} finally {
-				tile.width = 0;
-				tile.height = 0;
+			for (const willReadFrequently of [false, true]) {
+				const tile = new OffscreenCanvas(w, h);
+				try {
+					const ctx = tile.getContext('2d', {willReadFrequently});
+					if (!ctx) return image;
+					ctx.drawImage(frame, 0, 0);
+					ctx.getImageData(0, 0, 1, 1);
+				} catch (err) {
+					if (err instanceof DOMException && err.name === 'SecurityError')
+						return image;
+					throw err;
+				} finally {
+					tile.width = 0;
+					tile.height = 0;
+				}
 			}
 		}
 
