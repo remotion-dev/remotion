@@ -1,4 +1,4 @@
-import {getElementSelector} from '../get-element-selector';
+import {selectorFor} from '../get-element-selector';
 import {
 	resolveLengthPercentage,
 	splitAtTopLevel,
@@ -820,8 +820,7 @@ const suspendTransitions = (parent: HTMLElement | SVGElement) => {
 		if (root instanceof Document || root instanceof ShadowRoot) {
 			const sheet = new parent.ownerDocument.defaultView!.CSSStyleSheet();
 			sheet.replaceSync(
-				getElementSelector(parent, root) +
-					'{transition-property:none!important}',
+				selectorFor(parent, root) + '{transition-property:none!important}',
 			);
 			root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
 			const removeSheet = () => {

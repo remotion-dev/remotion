@@ -1,4 +1,4 @@
-import {getElementSelector} from '../get-element-selector';
+import {selectorFor} from '../get-element-selector';
 import type {VisibilitySnapshot} from '../internal-state';
 import {
 	getEmbeddedFontStyleForSvg,
@@ -341,7 +341,7 @@ const inheritsVariable = (
 	if (!parent) return false;
 	const sheet = new source.ownerDocument.defaultView!.CSSStyleSheet();
 	sheet.replaceSync(
-		getElementSelector(parent, root) +
+		selectorFor(parent, root) +
 			' {' +
 			CSS.escape(input) +
 			': remotion-inherited !important}',
@@ -382,7 +382,7 @@ const tracksVisibility = ({
 	const marker =
 		getComputedStyle(element).visibility === 'visible' ? 'hidden' : 'visible';
 	sheet.replaceSync(
-		getElementSelector(source, root) +
+		selectorFor(source, root) +
 			' {' +
 			CSS.escape(property) +
 			':' +
