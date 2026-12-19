@@ -436,18 +436,22 @@ const winningAlias = (
 ) => {
 	const inline = owner instanceof SVGElement ? owner.style : null;
 	const rollback = /^revert(?:-layer)?$/i;
+	// Never put the marker on the live element. Even removing it would
+	// reserialize the style attribute and could change selector matching.
 	const inlineValue = inline?.getPropertyValue(name).trim();
+	const fallback =
+		inlineValue && !rollback.test(inlineValue) ? inlineValue : '';
+	if (fallback && inline?.getPropertyPriority(name) === 'important')
+		return fallback;
+	const candidates = [...new Set(rules)].filter(
+		(style) => !fallback || style.getPropertyPriority(name) === 'important',
+	);
+	if (!candidates.length) return fallback;
 	if (
-		inlineValue &&
-		!rollback.test(inlineValue) &&
-		(inline?.getPropertyPriority(name) === 'important' ||
-			!rules.some((style) => style.getPropertyPriority(name) === 'important'))
+		candidates.length === 1 &&
+		!rollback.test(candidates[0].getPropertyValue(name).trim())
 	)
-		return inlineValue;
-	const candidates = [...new Set(rules)];
-	if (inline && inlineValue) candidates.push(inline);
-	if (candidates.length < 2)
-		return candidates[0]?.getPropertyValue(name).trim() ?? '';
+		return candidates[0].getPropertyValue(name).trim();
 	let marker = '--remotion-alias-probe';
 	while (
 		candidates.some((style) => Array.from(style).includes(marker)) ||
@@ -468,7 +472,7 @@ const winningAlias = (
 			getComputedStyle(owner).getPropertyValue(marker),
 			10,
 		);
-		return candidates[index]?.getPropertyValue(name).trim() ?? '';
+		return candidates[index]?.getPropertyValue(name).trim() ?? fallback;
 	} finally {
 		for (const style of candidates) style.removeProperty(marker);
 	}
