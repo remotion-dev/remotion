@@ -1595,3 +1595,47 @@ test('preserves CSS transforms on a filtered SVG clip resource', async () => {
 		}
 	}
 });
+
+test('keeps the clip rule on a referenced SVG path', async () => {
+	await expectNativePixels({
+		columns: 2,
+		cases: ['style', 'attribute', 'use', 'solid'].map((rule) => ({
+			frame: 0,
+			composition: {
+				id: 'clip-template-' + rule,
+				width: 100,
+				height: 100,
+				fps: 30,
+				durationInFrames: 1,
+				component: () => (
+					<svg
+						width={100}
+						height={100}
+						style={{
+							filter: 'drop-shadow(0 0 0 blue)',
+							clipPath: `url(#cut-${rule})`,
+						}}
+					>
+						<style>
+							{rule === 'style' ? `#shape-${rule} {clip-rule:evenodd}` : ''}
+						</style>
+						<defs>
+							<path
+								id={`shape-${rule}`}
+								clipRule={rule === 'attribute' ? 'evenodd' : undefined}
+								d="M10 10H90V90H10Z M30 30H70V70H30Z"
+							/>
+							<clipPath id={`cut-${rule}`}>
+								<use
+									href={`#shape-${rule}`}
+									clipRule={rule === 'use' ? 'evenodd' : undefined}
+								/>
+							</clipPath>
+						</defs>
+						<rect width={100} height={100} fill="red" />
+					</svg>
+				),
+			},
+		})),
+	});
+});
