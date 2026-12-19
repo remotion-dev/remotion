@@ -557,3 +557,37 @@ test('includes intermediate filters around zoomed shadow ink', async (t) => {
 		0, 128, 0, 255,
 	]);
 });
+test('captures zoomed child filters in blend groups', async (t) => {
+	if (!('filter' in OffscreenCanvasRenderingContext2D.prototype))
+		return t.skip();
+	const result = await renderStillOnWeb({
+		composition: {
+			id: 'zoomed-blend-filter',
+			width: 100,
+			height: 20,
+			fps: 30,
+			durationInFrames: 1,
+			component: () => (
+				<div style={{width: 80, height: 10, mixBlendMode: 'multiply'}}>
+					<div
+						style={{
+							zoom: 2,
+							width: 5,
+							height: 5,
+							background: 'red',
+							filter: 'drop-shadow(40px 0 0 blue)',
+						}}
+					/>
+				</div>
+			),
+		},
+		frame: 0,
+		licenseKey: 'free-license',
+		inputProps: {},
+		allowHtmlInCanvas: false,
+	});
+	const ctx = (await result.canvas()).getContext('2d')!;
+	expect(Array.from(ctx.getImageData(85, 5, 1, 1).data)).toEqual([
+		0, 0, 255, 255,
+	]);
+});
