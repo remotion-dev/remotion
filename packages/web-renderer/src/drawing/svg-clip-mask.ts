@@ -27,6 +27,20 @@ const createInsetDrawable = ({
 
 const copyGeometry = (original: SVGElement, child: SVGElement) => {
 	const style = getComputedStyle(original);
+	// Styles outside the cloned clip (including sibling style elements)
+	// no longer match. Keep the transform in the original coordinate system.
+	for (const property of [
+		'transform',
+		'transform-origin',
+		'transform-box',
+		'translate',
+		'rotate',
+		'scale',
+	]) {
+		const value = style.getPropertyValue(property);
+		if (value) child.style.setProperty(property, value, 'important');
+	}
+
 	const geometry =
 		original instanceof SVGUseElement
 			? ['x', 'y']

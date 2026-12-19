@@ -1291,3 +1291,151 @@ test('scales rounded backdrop shadows before cropping the opacity group', async 
 		(await compareNativePixels(reference, await render(0.5))).mismatchedPixels,
 	).toBe(0);
 });
+
+test('keeps stylesheet transforms and origins on a filtered SVG clip', async () => {
+	const render = async (inline: boolean) => {
+		const result = await renderStillOnWeb({
+			composition: {
+				id: 'transformed-clip',
+				width: 120,
+				height: 80,
+				fps: 30,
+				durationInFrames: 1,
+				component: () => (
+					<svg
+						width={120}
+						height={80}
+						style={{
+							filter: 'drop-shadow(2px 2px blue)',
+							clipPath: 'url(#cutout)',
+						}}
+					>
+						<style>
+							{
+								'.cut{transform:translateX(40px) scale(1.5);transform-origin:20px 40px}'
+							}
+						</style>
+						<defs>
+							<clipPath id="cutout">
+								<circle
+									cx={20}
+									cy={40}
+									r={12}
+									className={inline ? undefined : 'cut'}
+									style={
+										inline
+											? {
+													transform: 'translateX(40px) scale(1.5)',
+													transformOrigin: '20px 40px',
+												}
+											: undefined
+									}
+								/>
+							</clipPath>
+						</defs>
+						<rect width={120} height={80} fill="red" />
+					</svg>
+				),
+			},
+			frame: 0,
+			licenseKey: 'free-license',
+			allowHtmlInCanvas: false,
+			inputProps: {},
+		});
+		return result.blob({format: 'png'});
+	};
+
+	const control = await render(true);
+	const bitmap = await createImageBitmap(control);
+	const ctx = new OffscreenCanvas(120, 80).getContext('2d')!;
+	ctx.drawImage(bitmap, 0, 0);
+	bitmap.close();
+	expect(ctx.getImageData(20, 40, 1, 1).data[3]).toBe(0);
+	expect(ctx.getImageData(60, 40, 1, 1).data[3]).toBe(255);
+	expect(
+		(await compareNativePixels(control, await render(false))).mismatchedPixels,
+	).toBe(0);
+});
+
+test('keeps transitive backdrop samples across z-index order in oversized masks', async (t) => {
+	if (!('filter' in OffscreenCanvasRenderingContext2D.prototype))
+		return t.skip();
+	const render = async (overflow: boolean, second: boolean) => {
+		const result = await renderStillOnWeb({
+			composition: {
+				id: 'overlapping-backdrops',
+				width: 200,
+				height: 80,
+				fps: 30,
+				durationInFrames: 1,
+				component: () => (
+					<div
+						style={{
+							position: 'absolute',
+							left: -60,
+							width: 260,
+							height: 80,
+							maskImage: 'linear-gradient(black,black)',
+							backgroundColor: 'blue',
+						}}
+					>
+						<div
+							style={{
+								position: 'absolute',
+								width: 35,
+								height: 80,
+								backgroundColor: 'red',
+							}}
+						/>
+						<div
+							style={{
+								position: 'absolute',
+								left: 20,
+								width: 100,
+								height: 80,
+								zIndex: 1,
+								backdropFilter: 'blur(20px)',
+							}}
+						/>
+						<div
+							style={{
+								position: 'absolute',
+								left: 0,
+								width: 40,
+								height: 80,
+								zIndex: 0,
+								backdropFilter: second ? 'blur(10px)' : 'none',
+							}}
+						/>
+						{overflow ? (
+							<div
+								style={{
+									position: 'absolute',
+									left: 5000,
+									width: 10,
+									height: 10,
+									backgroundColor: 'lime',
+								}}
+							/>
+						) : null}
+					</div>
+				),
+			},
+			frame: 0,
+			licenseKey: 'free-license',
+			allowHtmlInCanvas: false,
+			inputProps: {},
+		});
+		return result.blob({format: 'png'});
+	};
+
+	const control = await render(false, true);
+	expect(
+		(await compareNativePixels(control, await render(false, false)))
+			.mismatchedPixels,
+	).toBeGreaterThan(0);
+	expect(
+		(await compareNativePixels(control, await render(true, true)))
+			.mismatchedPixels,
+	).toBe(0);
+});
