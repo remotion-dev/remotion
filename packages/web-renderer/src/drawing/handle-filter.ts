@@ -1,6 +1,7 @@
 import {getBiggestBoundingClientRect} from '../get-biggest-bounding-client-rect';
 import {splitAtTopLevel} from './background-image-rect';
 import {getWiderRectAndExpand} from './clamp-rect-to-parent-bounds';
+import {makeColorFilter} from './draw-backdrop-filter';
 import {parseFilterOutsets} from './filter-outsets';
 import {getLinearLayers} from './linear-layers';
 import {getSvgFilterGeometry, rebaseSvgFilter} from './svg-filter-geometry';
@@ -137,7 +138,12 @@ export const applySvgFilterToPrecomposedCanvas = ({
 	try {
 		const context = canvas.getContext('2d');
 		if (!context) throw new Error('Could not get SVG filter context');
-		context.filter = rebased.filter;
+		using color =
+			geometry.operations.length > 1 &&
+			/Chrome\/|Chromium\//.test(navigator.userAgent)
+				? makeColorFilter(ownerDocument, rebased.filter)
+				: null;
+		context.filter = color?.filter ?? rebased.filter;
 		context.drawImage(
 			source,
 			-sourceRect.left - rebased.left,

@@ -155,7 +155,7 @@ The `filter` property is <a style={{color: 'green'}}>supported</a> with the foll
 - `sepia()` is <a style={{color: 'green'}}>supported</a>.
 - Filter-established containing blocks for absolutely and fixed-positioned descendants are supported.
 - Multiple combined filters are <a style={{color: 'green'}}>supported</a>.
-- `url()` can reference a same-document SVG `<filter>` using `feColorMatrix`, `feGaussianBlur`, and `feOffset` with `primitiveUnits="userSpaceOnUse"`. Expanded filter regions, `userSpaceOnUse` and `objectBoundingBox` filter units, and render scaling are supported in Chrome. Color-only filter functions such as `brightness()` can follow the URL effect. External filter documents, inherited filters, other primitives, and percentage primitive subregions are not supported.
+- `url()` can reference a same-document SVG `<filter>` using `feColorMatrix`, `feGaussianBlur`, `feOffset`, `feDropShadow`, `feFlood`, `feComposite`, `feBlend`, and `feMerge` with `primitiveUnits="userSpaceOnUse"`. Expanded filter regions, `userSpaceOnUse` and `objectBoundingBox` filter units, and render scaling are supported in Chrome. Blurred shadow edges can differ slightly from native paint. SVG shadow filters require a browser that supports Canvas 2D filters. Color-only filter functions such as `brightness()` can precede or follow the URL effect. Blur and drop-shadow functions in the same list as a URL effect are not supported. External filter documents, inherited filters, other primitives, and percentage primitive subregions are not supported.
 
 :::warning
 Filters are not supported in Safari/WebKit. Use Chrome or Firefox for filter support.
@@ -213,7 +213,8 @@ Rectangular panels must fit entirely inside the frame, have whole-pixel edges an
 The background can be translucent, but the panel itself must have full opacity.
 Scaling, rotation, masks, clipping, blending and multiple blurs on the same panel are unsupported.
 
-Rounded panels require an opaque backdrop, a solid or transparent background and no shadows.
+Rounded panels require an opaque backdrop and a solid or transparent background.
+The DOM renderer supports inset and outer box shadows if the panel, including its shadows, fits within 4,096 × 4,096 output pixels. Stacked shadows may differ slightly at the edges.
 The DOM renderer supports a uniform solid border in an RGB or RGBA color. Its width must be a whole number of both CSS and output pixels.
 Use the same circular `border-radius` in pixels for all corners. It must resolve to a whole number of output pixels, at most 128 and no more than half the shorter side.
 Rounded edges may differ slightly without WebGPU.

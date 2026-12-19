@@ -6,6 +6,8 @@ import {ancestorSelector} from './fixtures/ancestor-selector';
 import {
 	backdropFilter,
 	borderedBackdrop,
+	shadowedBackdrop,
+	backdropCaption,
 	colorBackdropCases,
 } from './fixtures/backdrop-filter';
 import {backfaceVisibilityMask} from './fixtures/backface-visibility-mask';
@@ -231,6 +233,7 @@ import {
 	fractionalCrossings,
 	orthographicFaces,
 	parallelFloors,
+	flattenedOpacityGroups,
 	preserve3dAxisAligned,
 	preserve3dRotated,
 	viewportZooms,
@@ -318,6 +321,7 @@ import {
 	svgFilterBoundingBoxReference,
 	svgFilterFractionalReference,
 	svgFilterOffsetReference,
+	svgShadowGraphs,
 	svgFilterReviewReference,
 	svgFilterContainingBlockReference,
 } from './fixtures/svg-filter-reference';
@@ -585,6 +589,8 @@ export const Root: React.FC = () => {
 			<Composition {...threeDTransformOpacity} />
 			<Folder name="BackdropColor">
 				<Composition {...borderedBackdrop} />
+				<Composition {...shadowedBackdrop} />
+				<Composition {...backdropCaption} />
 				{colorBackdropCases.map((scene) => (
 					<Composition
 						key={scene.mode}
@@ -687,6 +693,7 @@ export const Root: React.FC = () => {
 				<Composition {...svgFilterBoundingBoxReference} />
 				<Composition {...svgFilterFractionalReference} />
 				<Composition {...svgFilterOffsetReference} />
+				<Composition {...svgShadowGraphs} />
 				<Composition {...svgFilterReviewReference} />
 				<Composition {...svgFilterContainingBlockReference} />
 				<Composition {...filterContainingBlockReference} />
@@ -763,6 +770,7 @@ export const Root: React.FC = () => {
 				<Composition {...largePreserve3DContext} />
 				<Composition {...perspectiveHorizon} />
 				<Composition {...wideFlatPlane} />
+				<Composition {...flattenedOpacityGroups} />
 				<Composition {...preserve3dAxisAligned} />
 				<Composition {...depthEdges} />
 				<Composition {...splitEdges} />

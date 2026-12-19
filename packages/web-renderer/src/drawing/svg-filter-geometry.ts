@@ -1,5 +1,37 @@
-// Geometry for local matrix/blur/offset graphs. Other SVG primitives need their own
-// coordinate mapping before they can use an expanded or scaled Canvas surface.
+import {splitAtTopLevel} from './background-image-rect';
+
+// Reject primitives with unmapped coordinate systems and animated subtrees.
+const supportsRebasing = (
+	primitive: Element,
+): primitive is SVGElement & SVGFilterPrimitiveStandardAttributes => {
+	if (primitive instanceof SVGFEMergeElement) {
+		if (
+			!Array.from(primitive.children).every(
+				(node) =>
+					node instanceof SVGFEMergeNodeElement && !node.childElementCount,
+			)
+		)
+			return false;
+	} else if (
+		!(
+			primitive instanceof SVGFEColorMatrixElement ||
+			primitive instanceof SVGFEGaussianBlurElement ||
+			primitive instanceof SVGFEOffsetElement ||
+			primitive instanceof SVGFEFloodElement ||
+			primitive instanceof SVGFECompositeElement ||
+			primitive instanceof SVGFEBlendElement ||
+			primitive instanceof SVGFEDropShadowElement
+		) ||
+		primitive.childElementCount > 0
+	)
+		return false;
+	return (['x', 'y', 'width', 'height'] as const).every(
+		(key) =>
+			!primitive.hasAttribute(key) ||
+			primitive[key].baseVal.unitType !== SVGLength.SVG_LENGTHTYPE_PERCENTAGE,
+	);
+};
+
 export const getSvgFilterGeometry = ({
 	filter,
 	ownerDocument,
@@ -11,10 +43,25 @@ export const getSvgFilterGeometry = ({
 	width: number;
 	height: number;
 }) => {
-	const match =
-		/^url\(["']?([^"')]+)["']?\)((?:\s+(?:brightness|contrast|grayscale|hue-rotate|invert|opacity|saturate|sepia)\([^()]*\))*)$/.exec(
-			filter,
-		);
+	// Only color operations preserve the filter region on both sides of the
+	// reference. Keep them in order so a leading filter sees the source alone.
+	if (!filter.includes('url(')) return null;
+	const operations = splitAtTopLevel(filter, ' ');
+	const index = operations.findIndex((operation) =>
+		operation.startsWith('url('),
+	);
+	if (
+		index === -1 ||
+		operations.some(
+			(operation, i) =>
+				i !== index &&
+				!/^(?:brightness|contrast|grayscale|hue-rotate|invert|opacity|saturate|sepia)\([^()]*\)$/.test(
+					operation,
+				),
+		)
+	)
+		return null;
+	const match = /^url\(["']?([^"')]+)["']?\)$/.exec(operations[index]);
 	if (!match) return null;
 	let url: URL;
 	try {
@@ -46,26 +93,7 @@ export const getSvgFilterGeometry = ({
 	)
 		return null;
 	const primitives = Array.from(element.children);
-	if (
-		primitives.length === 0 ||
-		primitives.some((p) => {
-			if (
-				!(
-					p instanceof SVGFEColorMatrixElement ||
-					p instanceof SVGFEGaussianBlurElement ||
-					p instanceof SVGFEOffsetElement
-				) ||
-				p.children.length > 0
-			)
-				return true;
-			return (['x', 'y', 'width', 'height'] as const).some(
-				(key) =>
-					p.hasAttribute(key) &&
-					p[key].baseVal.unitType === SVGLength.SVG_LENGTHTYPE_PERCENTAGE,
-			);
-		})
-	)
-		return null;
+	if (!primitives.length || !primitives.every(supportsRebasing)) return null;
 	const objectBoundingBox =
 		element.filterUnits.baseVal ===
 		SVGUnitTypes.SVG_UNIT_TYPE_OBJECTBOUNDINGBOX;
@@ -82,7 +110,7 @@ export const getSvgFilterGeometry = ({
 		length(element.height, height),
 	);
 	if (rect.width <= 0 || rect.height <= 0) return null;
-	return {element, primitives, rect, colorFilters: match[2]};
+	return {element, primitives, rect, operations, index};
 };
 
 export const rebaseSvgFilter = ({
@@ -112,15 +140,21 @@ export const rebaseSvgFilter = ({
 		getComputedStyle(element).colorInterpolationFilters,
 	);
 	for (let i = 0; i < primitives.length; i++) {
-		const primitive = primitives[i] as
-			| SVGFEColorMatrixElement
-			| SVGFEGaussianBlurElement
-			| SVGFEOffsetElement;
-		const target = clone.children[i];
+		const primitive = primitives[i];
+		const target = clone.children[i] as SVGElement;
+		const style = getComputedStyle(primitive);
 		target.setAttribute(
 			'color-interpolation-filters',
-			getComputedStyle(primitive).colorInterpolationFilters,
+			style.colorInterpolationFilters,
 		);
+		if (
+			primitive instanceof SVGFEFloodElement ||
+			primitive instanceof SVGFEDropShadowElement
+		) {
+			target.style.floodColor = style.floodColor;
+			target.style.floodOpacity = style.floodOpacity;
+		}
+
 		for (const key of ['x', 'y', 'width', 'height'] as const) {
 			if (primitive.hasAttribute(key)) {
 				const value = primitive[key].baseVal;
@@ -133,12 +167,18 @@ export const rebaseSvgFilter = ({
 			}
 		}
 
-		if (primitive instanceof SVGFEGaussianBlurElement)
+		if (
+			primitive instanceof SVGFEGaussianBlurElement ||
+			primitive instanceof SVGFEDropShadowElement
+		)
 			target.setAttribute(
 				'stdDeviation',
 				`${primitive.stdDeviationX.baseVal * scale} ${primitive.stdDeviationY.baseVal * scale}`,
 			);
-		if (primitive instanceof SVGFEOffsetElement) {
+		if (
+			primitive instanceof SVGFEOffsetElement ||
+			primitive instanceof SVGFEDropShadowElement
+		) {
 			target.setAttribute('dx', String(primitive.dx.baseVal * scale));
 			target.setAttribute('dy', String(primitive.dy.baseVal * scale));
 		}
@@ -154,7 +194,9 @@ export const rebaseSvgFilter = ({
 	svg.append(clone);
 	ownerDocument.body.append(svg);
 	return {
-		filter: `url(#${id})${geometry.colorFilters}`,
+		filter: geometry.operations
+			.map((operation, i) => (i === geometry.index ? `url(#${id})` : operation))
+			.join(' '),
 		left,
 		top,
 		width,

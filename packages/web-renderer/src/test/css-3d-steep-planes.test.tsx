@@ -595,11 +595,22 @@ const steepPlaneAtOrigin = {
 // Each scene gets its own timeout and failure report on software CI runners.
 const groups = [nestedTilt, movingParent, ...clippedCards];
 const acceleratedGroups = [
-	diagonalCrossings,
 	// The Canvas fallback rounds coverage differently where a tilted edge overlaps a translucent face.
-	flatOrthographicCrossings,
-	flatFaceCrossings,
-	filteredFractionalCrossings,
+	{
+		...makeNativeGrid(
+			{
+				columns: 2,
+				cases: [
+					diagonalCrossings,
+					flatOrthographicCrossings,
+					flatFaceCrossings,
+					filteredFractionalCrossings,
+				].map((composition) => ({composition, frame: 0})),
+			},
+			'white',
+		),
+		id: 'translucent-plane-crossings',
+	},
 	orthographicFaces,
 	// Both axes regressed at 29.969. Keep one control across the snap threshold.
 	...clippedWalls.filter(({id}) =>
@@ -676,7 +687,8 @@ for (const composition of [
 				return;
 			}
 
-			if (accelerated) await page.viewport(1280, 960);
+			if (accelerated)
+				await page.viewport(1280, Math.max(960, composition.height));
 			const reference = await captureNativeReference(composition, 0, {
 				omitBackground: false,
 			});
