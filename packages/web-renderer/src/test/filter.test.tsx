@@ -777,7 +777,7 @@ test('resolves nested SVG instance visibility for each filtered frame', async (t
 	const Component = () => {
 		const frame = useCurrentFrame();
 		return (
-			<div style={{width: 256, height: 32, background: 'white'}}>
+			<div style={{width: 352, height: 32, background: 'white'}}>
 				<style>{'.instance-alias { --show: var(--outer, hidden) }'}</style>
 				<svg style={{position: 'absolute'}} width={0} height={0}>
 					<defs>
@@ -801,6 +801,9 @@ test('resolves nested SVG instance visibility for each filtered frame', async (t
 					'local',
 					'hidden-group',
 					'hidden-rect',
+					'local-alias',
+					'losing-inline',
+					'losing-rule',
 				].map((name, index) => (
 					<div
 						key={name}
@@ -819,14 +822,31 @@ test('resolves nested SVG instance visibility for each filtered frame', async (t
 							height={32}
 							style={{display: frame === 1 ? 'none' : 'block'}}
 						>
+							{name === 'losing-inline' ? (
+								<style>
+									{'#icon-losing-inline{visibility:hidden!important}'}
+								</style>
+							) : null}
+							{name === 'losing-rule' ? (
+								<style>
+									{
+										'#icon-losing-rule{visibility:var(--show,hidden)} #icon-losing-rule{visibility:hidden!important}'
+									}
+								</style>
+							) : null}
 							<defs>
 								<rect
 									id={'icon-' + name}
 									display={name === 'hidden-rect' ? 'none' : undefined}
 									style={{
+										...(name === 'local-alias'
+											? {'--show': 'var(--outer,hidden)'}
+											: {}),
 										...(name === 'local' ? {'--show': 'hidden'} : {}),
 										visibility:
-											'var(--show, hidden)' as React.CSSProperties['visibility'],
+											name === 'losing-rule'
+												? undefined
+												: ('var(--show, hidden)' as React.CSSProperties['visibility']),
 									}}
 									width={32}
 									height={32}
@@ -852,7 +872,7 @@ test('resolves nested SVG instance visibility for each filtered frame', async (t
 								href={(index === 0 ? '#icon-' : '#group-') + name}
 								style={
 									{
-										[name === 'alias' ? '--outer' : '--show']: 'visible',
+										[name.endsWith('alias') ? '--outer' : '--show']: 'visible',
 									} as React.CSSProperties
 								}
 							/>
@@ -866,7 +886,7 @@ test('resolves nested SVG instance visibility for each filtered frame', async (t
 	const composition = {
 		id: 'filter-instances',
 		component: Component,
-		width: 256,
+		width: 352,
 		height: 32,
 		durationInFrames: 3,
 		fps: 30,
