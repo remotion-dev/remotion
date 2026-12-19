@@ -160,10 +160,22 @@ const playAndPause = async (
 			await Promise.resolve();
 		});
 
+		const gainValuesDuringPause = gainValues;
+		if (audioContextMode === 'keep-alive') {
+			act(() => playerRef.current!.seekTo(100));
+			gainValues = [];
+			act(() => {
+				playerRef.current!.play();
+				// The click can wake native audio, but the old position is still queued.
+				expect(gainValues.some((value) => value > 0)).toBe(false);
+			});
+			expect(gainValues.some((value) => value > 0)).toBe(true);
+		}
+
 		return {
 			resumeCallsDuringPlay,
 			suspendCallsDuringPause: nativeSuspendCalls,
-			gainValuesDuringPause: gainValues,
+			gainValuesDuringPause,
 			gainValuesDuringBufferResume,
 		};
 	} finally {

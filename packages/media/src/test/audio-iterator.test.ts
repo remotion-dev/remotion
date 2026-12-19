@@ -53,7 +53,7 @@ const prepare = async (options?: {
 	};
 
 	const unscheduleAudioNode = () => {};
-	const audioSyncAnchor = {value: 0};
+	const audioSyncAnchor = {value: 0, advancing: null};
 	let playbackUnblocks = 0;
 
 	const manager = audioIteratorManager({
