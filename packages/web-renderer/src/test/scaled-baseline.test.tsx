@@ -248,110 +248,111 @@ test.for([
 	expect(baselines('B')).toEqual(first.map((y) => y - 0.5));
 });
 
-test.for(['scale', 'nested scale', 'masked scale', 'translate Y', 'opacity'])(
-	'preserves fractional text movement under %s',
-	async (mode, t) => {
-		if (t.task.file.projectName !== 'chromium') return t.skip();
-		const positions: number[] = [];
-		const {prototype} = OffscreenCanvasRenderingContext2D;
-		const fill = prototype.fillText;
-		const paint = vi
-			.spyOn(prototype, 'fillText')
-			.mockImplementation(
-				function (this: OffscreenCanvasRenderingContext2D, text, x, y) {
-					if (text === 'A') {
-						const point = this.getTransform().transformPoint({x, y});
-						positions.push(
-							mode !== 'opacity' && mode !== 'translate Y' ? point.x : point.y,
-						);
-					}
+test.for([
+	'scale',
+	'nested scale',
+	'masked scale',
+	'translate Y',
+	'3D translation',
+	'opacity',
+])('preserves fractional text movement under %s', async (mode, t) => {
+	if (t.task.file.projectName !== 'chromium') return t.skip();
+	const positions: number[] = [];
+	const movesY = mode === 'opacity' || mode === '3D translation';
+	const {prototype} = OffscreenCanvasRenderingContext2D;
+	const fill = prototype.fillText;
+	const paint = vi
+		.spyOn(prototype, 'fillText')
+		.mockImplementation(
+			function (this: OffscreenCanvasRenderingContext2D, text, x, y) {
+				if (text === 'A') {
+					const point = this.getTransform().transformPoint({x, y});
+					positions.push(mode.includes('scale') ? point.x : point.y);
+				}
 
-					fill.call(this, text, x, y);
-				},
-			);
-		t.onTestFinished(() => {
-			paint.mockRestore();
-		});
-		for (const offset of [0, 0.5, 1]) {
-			await renderStillOnWeb({
-				composition: {
-					...composition,
-					width: 400,
-					height: 300,
-					component: () => (
+				fill.call(this, text, x, y);
+			},
+		);
+	t.onTestFinished(() => {
+		paint.mockRestore();
+	});
+	for (const offset of [0, 0.5, 1]) {
+		await renderStillOnWeb({
+			composition: {
+				...composition,
+				width: 400,
+				height: 300,
+				component: () => (
+					<div
+						ref={(node) => {
+							if (node && !movesY)
+								Object.defineProperty(node, 'scrollLeft', {
+									value: offset,
+									configurable: true,
+								});
+						}}
+						style={{position: 'absolute', inset: 0, overflow: 'hidden'}}
+					>
 						<div
-							ref={(node) => {
-								if (node && mode !== 'opacity')
-									Object.defineProperty(node, 'scrollLeft', {
-										value: offset,
-										configurable: true,
-									});
+							style={{
+								position: 'absolute',
+								inset: 0,
+								backgroundClip: mode === 'masked scale' ? 'text' : 'border-box',
+								backgroundImage:
+									mode === 'masked scale' ? 'linear-gradient(red,red)' : 'none',
+								transform:
+									mode === '3D translation' ? 'translateZ(1px)' : 'none',
+								opacity: mode === 'nested scale' ? 0.5 : 1,
 							}}
-							style={{position: 'absolute', inset: 0, overflow: 'hidden'}}
 						>
 							<div
 								style={{
 									position: 'absolute',
-									inset: 0,
-									backgroundClip:
-										mode === 'masked scale' ? 'text' : 'border-box',
-									backgroundImage:
-										mode === 'masked scale'
-											? 'linear-gradient(red,red)'
-											: 'none',
-									opacity: mode === 'nested scale' ? 0.5 : 1,
+									left: !movesY ? 100 - offset : 100,
+									top: 0,
+									width: 180,
+									height: 200,
+									font: '100px/200px Arial',
+									transformOrigin: '0 0',
+									transform: !movesY
+										? mode === 'translate Y'
+											? 'translateY(0.25px)'
+											: 'scale(2)'
+										: `translateY(${offset / 2}px)`,
+									opacity: mode === 'opacity' ? 0.5 : 1,
 								}}
 							>
-								<div
-									style={{
-										position: 'absolute',
-										left: mode !== 'opacity' ? 100 - offset : 100,
-										top: 0,
-										width: 180,
-										height: 200,
-										font: '100px/200px Arial',
-										transformOrigin: '0 0',
-										transform:
-											mode !== 'opacity'
-												? mode === 'translate Y'
-													? 'translateY(0.25px)'
-													: 'scale(2)'
-												: `translateY(${offset / 2}px)`,
-										opacity: mode !== 'opacity' ? 1 : 0.5,
-									}}
-								>
-									A
-								</div>
+								A
 							</div>
 						</div>
-					),
-				},
-				frame: 0,
-				scale: 1,
-				licenseKey: 'free-license',
-				inputProps: {},
-				allowHtmlInCanvas: false,
-			});
-		}
+					</div>
+				),
+			},
+			frame: 0,
+			scale: 1,
+			licenseKey: 'free-license',
+			inputProps: {},
+			allowHtmlInCanvas: false,
+		});
+	}
 
-		const [start] = positions;
-		if (mode === 'translate Y') {
-			expect(positions).toEqual([start, start, start]);
-			expect(start % 1).toBe(0.25);
-			return;
-		}
+	const [start] = positions;
+	if (mode === 'translate Y') {
+		expect(positions).toEqual([start, start, start]);
+		expect(start % 1).toBe(0.25);
+		return;
+	}
 
-		expect(positions).toEqual(
-			mode !== 'opacity'
-				? [start, start - 0.5, start - 1].flatMap((x) =>
-						mode === 'masked scale' ? [x, x] : [x],
-					)
-				: [start, start + 0.25, start + 0.5],
-		);
-	},
-);
+	expect(positions).toEqual(
+		!movesY
+			? [start, start - 0.5, start - 1].flatMap((x) =>
+					mode === 'masked scale' ? [x, x] : [x],
+				)
+			: [start, start + 0.25, start + 0.5],
+	);
+});
 
-test.for(['sticky', 'fixed'] as const)(
+test.for(['sticky', 'fixed', 'nested fixed'] as const)(
 	'keeps %s glyphs aligned with their scroller mask',
 	async (position, t) => {
 		if (t.task.file.projectName !== 'chromium') return t.skip();
@@ -381,13 +382,34 @@ test.for(['sticky', 'fixed'] as const)(
 								position: 'absolute',
 								inset: 0,
 								overflow: 'auto',
-								backgroundImage: 'linear-gradient(red,blue)',
-								backgroundClip: 'text',
+								backgroundImage:
+									position === 'nested fixed'
+										? undefined
+										: 'linear-gradient(red,blue)',
+								backgroundClip:
+									position === 'nested fixed' ? undefined : 'text',
 								font: '200px/300px Arial',
 							}}
 						>
-							<div style={{position, top: 0}}>
-								<span style={{position: 'relative', top: -0.5}}>B</span>
+							<div
+								style={
+									position === 'nested fixed'
+										? {
+												height: 300,
+												backgroundImage: 'linear-gradient(red,blue)',
+												backgroundClip: 'text',
+											}
+										: undefined
+								}
+							>
+								<div
+									style={{
+										position: position === 'nested fixed' ? 'fixed' : position,
+										top: 0,
+									}}
+								>
+									<span style={{position: 'relative', top: -0.5}}>B</span>
+								</div>
 							</div>
 							<div style={{height: 400}} />
 						</div>

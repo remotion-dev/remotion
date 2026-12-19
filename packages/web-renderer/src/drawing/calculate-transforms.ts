@@ -1393,10 +1393,9 @@ export const calculateTransforms = ({
 	// fractional, and snap only the layout origins of rotated or scaled layers.
 	// Upscaling and pure translations preserve the CSS baseline inside
 	// a filter. Transformed groups may have their own local origin.
-	const canSnapText = (
-		upscaled: boolean | null,
-		axes: 'both' | 'vertical' | null,
-	) =>
+	// Layer restrictions apply to every descendant. Scroll displacement
+	// depends on each glyph's containing block and sticky position.
+	const canSnapLayer = (upscaled: boolean | null) =>
 		!textMeasurement?.disableTextSnap &&
 		(!hasFilter ||
 			((upscaled ?? textMeasurement?.upscaled) === true && !hasCssTransform) ||
@@ -1406,7 +1405,12 @@ export const calculateTransforms = ({
 		/Chrome\/|Chromium\//.test(
 			element.ownerDocument.defaultView?.navigator.userAgent ?? '',
 		) &&
-		transforms.every((t) => t.matrices.every((m) => m.is2D)) &&
+		transforms.every((t) => t.matrices.every((m) => m.is2D));
+	const canSnapText = (
+		upscaled: boolean | null,
+		axes: 'both' | 'vertical' | null,
+	) =>
+		canSnapLayer(upscaled) &&
 		!hasFractionalScroll(
 			element,
 			textMeasurement?.scrollRoot ?? rootElement,
@@ -1525,6 +1529,7 @@ export const calculateTransforms = ({
 
 	return {
 		dimensions,
+		canSnapLayer,
 		canSnapText,
 		getVerticalTextTranslation: () => {
 			const [layer] = transforms;

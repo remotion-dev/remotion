@@ -790,8 +790,7 @@ export const processNode = async ({
 		// The layer walk stops at this element, so preserve exclusions from
 		// scrollers and transforms outside it just as for a text mask.
 		const disableTextSnap =
-			internalState.disableTextSnap ||
-			!transforms.canSnapText(scale > 1, 'vertical');
+			internalState.disableTextSnap || !transforms.canSnapLayer(scale > 1);
 		// The inner root-only walk no longer sees the host transform.
 		const generatedHostMatrix =
 			preserve3d && hasGeneratedBoxes(element) ? totalMatrix : null;
@@ -1239,7 +1238,7 @@ export const processNode = async ({
 					},
 					disableTextSnap:
 						internalState.disableTextSnap ||
-						!transforms.canSnapText(scale > 1, 'vertical'),
+						!transforms.canSnapLayer(scale > 1),
 					textAncestorY:
 						internalState.textAncestorY + transforms.getTextAncestorY(),
 				}
