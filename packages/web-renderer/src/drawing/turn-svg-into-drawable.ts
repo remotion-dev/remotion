@@ -674,11 +674,18 @@ const backgroundProperties = (style: CSSStyleDeclaration) =>
 				'background-attachment',
 			];
 
+type RasterSizes = ReadonlyMap<number, {width: number; height: number}>;
 const restoreSvgBox = (
 	root: SVGSVGElement,
 	svg: SVGSVGElement,
 	box: {width: number; height: number},
-	imageElement: HTMLImageElement | null,
+	{
+		imageElement,
+		rasterSizes,
+	}: {
+		imageElement: HTMLImageElement | null;
+		rasterSizes: RasterSizes | undefined;
+	},
 ) => {
 	const {style} = svg;
 	const rect = new DOMRect(0, 0, box.width, box.height);
@@ -696,14 +703,15 @@ const restoreSvgBox = (
 		const repeat = layer(style.backgroundRepeat);
 		const origin = layer(style.backgroundOrigin);
 		const tiles = images.map((image, index) => {
-			if (!image.includes('gradient(')) return null;
+			const intrinsicSize = rasterSizes?.get(index) ?? null;
+			if (!intrinsicSize && !image.includes('gradient(')) return null;
 			const area = getBoxBasedOnBackgroundClip(rect, style, origin(index), 1);
 			const tile = getBackgroundImageRect({
 				positioningArea: area,
 				backgroundSize: size(index),
 				backgroundPosition: position(index),
 				backgroundRepeat: repeat(index),
-				intrinsicSize: null,
+				intrinsicSize,
 			});
 			const [rx, ry = rx] = repeat(index).trim().split(/\s+/);
 			return {area, tile, rx, ry};
@@ -926,7 +934,7 @@ export const turnSvgWithBackgroundIntoDrawable = (
 	svg: SVGSVGElement,
 	fontSources: Parameters<typeof getEmbeddedFontStyleForSvg>[1],
 	visibility: VisibilitySnapshot | null,
-	embeddedBackground: string | null,
+	embeddedBackground: {image: string; rasterSizes: RasterSizes} | null,
 ) => {
 	const rootStyle = getComputedStyle(svg);
 	const {width, height, opacity} = rootStyle;
@@ -1288,6 +1296,7 @@ export const turnSvgWithBackgroundIntoDrawable = (
 				'letter-spacing',
 				'word-spacing',
 				'font-kerning',
+				'text-align',
 				'text-anchor',
 				'dominant-baseline',
 				'text-rendering',
@@ -1763,7 +1772,7 @@ export const turnSvgWithBackgroundIntoDrawable = (
 			if (embeddedBackground !== null)
 				svgForSerialization.style.setProperty(
 					'background-image',
-					embeddedBackground,
+					embeddedBackground.image,
 					'important',
 				);
 			if (inlineFilter)
@@ -1994,12 +2003,10 @@ export const turnSvgWithBackgroundIntoDrawable = (
 						'important',
 					);
 					if (box) {
-						restoreSvgBox(
-							imageRoot,
-							svgForSerialization,
-							box,
-							borderInImage ? null : image,
-						);
+						restoreSvgBox(imageRoot, svgForSerialization, box, {
+							imageElement: borderInImage ? null : image,
+							rasterSizes: embeddedBackground?.rasterSizes,
+						});
 					}
 
 					const fallback = new Blob([serializeSvg(imageRoot)], {

@@ -808,7 +808,10 @@ export const drawDomElement = (
 			// SVG image documents cannot load the page's raster URLs. Resolve them
 			// through the same loader as canvas backgrounds before serializing the group.
 			const image = computedStyle.backgroundImage;
-			let embedded: string | null = null;
+			let embedded: {
+				image: string;
+				rasterSizes: Map<number, {width: number; height: number}>;
+			} | null = null;
 			if (
 				image.includes('url(') &&
 				image.includes('gradient(') &&
@@ -816,19 +819,22 @@ export const drawDomElement = (
 				!visibility.paintedSvgBackgrounds.has(node) &&
 				needsInlineBackground(node)
 			) {
+				const rasterSizes = new Map<number, {width: number; height: number}>();
 				const layers = splitAtTopLevel(image, ',');
 				for (const [i, layer] of layers.entries()) {
 					const src = parseUrlFunction(layer);
-					if (src === null || src.startsWith('data:')) continue;
+					if (src === null || /^data:image\/svg\+xml/i.test(src)) continue;
 					const raster = await getEmbeddedRasterImage({
 						src,
 						state: rasterImageLoaderState,
 						sourceProperty: 'background-image',
 					});
+					const {width, height} = raster.image;
+					rasterSizes.set(i, {width, height});
 					layers[i] = 'url("' + raster.src + '")';
 				}
 
-				embedded = layers.join(', ');
+				embedded = {image: layers.join(', '), rasterSizes};
 			}
 
 			const drawable = await turnSvgWithBackgroundIntoDrawable(

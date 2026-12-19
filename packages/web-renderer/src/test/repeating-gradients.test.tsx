@@ -1631,3 +1631,122 @@ test.for([
 		src.mockRestore();
 	}
 });
+
+test('keeps inherited text alignment inside a blended foreignObject', async () => {
+	const composition = {
+		...repeatingGradients,
+		width: 120,
+		height: 60,
+		component: () => (
+			<AbsoluteFill style={{background: 'white'}}>
+				<svg
+					width={120}
+					height={60}
+					style={{background: 'linear-gradient(white,white)'}}
+				>
+					<style>{':root {text-align:center}'}</style>
+					<foreignObject
+						width={120}
+						height={60}
+						style={{mixBlendMode: 'multiply'}}
+					>
+						<div style={{lineHeight: 0}}>
+							<span
+								style={{
+									display: 'inline-block',
+									width: 20,
+									height: 20,
+									background: 'red',
+								}}
+							/>
+						</div>
+					</foreignObject>
+				</svg>
+			</AbsoluteFill>
+		),
+	};
+	await expectNativePixels({composition, frame: 0, scale: 1});
+});
+
+test.for(['50% 100%', 'contain', 'auto 50%'])(
+	'keeps raster sizing at %s on a mixed SVG blob retry',
+	async (size, t) => {
+		const canvas = document.createElement('canvas');
+		canvas.width = 8;
+		canvas.height = 8;
+		const ctx = canvas.getContext('2d')!;
+		ctx.fillStyle = 'red';
+		ctx.fillRect(0, 0, 8, 8);
+		const url = URL.createObjectURL(
+			(await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve)))!,
+		);
+		t.onTestFinished(() => URL.revokeObjectURL(url));
+		const composition = {
+			...repeatingGradients,
+			width: 120,
+			height: 70,
+			component: () => (
+				<AbsoluteFill style={{background: 'white'}}>
+					<svg
+						width={100}
+						height={50}
+						style={{
+							boxSizing: 'content-box',
+							padding: 10,
+							backgroundImage:
+								'linear-gradient(transparent,transparent),url("' + url + '")',
+							backgroundOrigin: 'content-box',
+							backgroundSize: size,
+							backgroundRepeat: 'no-repeat',
+						}}
+					>
+						<rect
+							width={10}
+							height={10}
+							fill="black"
+							style={{mixBlendMode: 'multiply'}}
+						/>
+					</svg>
+				</AbsoluteFill>
+			),
+		};
+		const reference = await captureNativeReference(composition, 0, {
+			omitBackground: false,
+		});
+		const set = Object.getOwnPropertyDescriptor(
+			HTMLImageElement.prototype,
+			'src',
+		)!.set!;
+		const src = vi
+			.spyOn(HTMLImageElement.prototype, 'src', 'set')
+			.mockImplementation(function (this: HTMLImageElement, value: string) {
+				if (value.startsWith('data:image/svg+xml'))
+					this.dispatchEvent(new Event('error'));
+				else set.call(this, value);
+			});
+		try {
+			const still = await renderStillOnWeb({
+				composition,
+				frame: 0,
+				inputProps: {},
+				licenseKey: 'free-license',
+				allowHtmlInCanvas: false,
+			});
+			expect(
+				src.mock.calls.some(([value]) =>
+					value.startsWith('data:image/svg+xml'),
+				),
+			).toBe(true);
+			expect(
+				(
+					await compareNativePixels(
+						reference,
+						await still.blob({format: 'png'}),
+					)
+				).mismatchedPixels,
+			).toBe(0);
+		} finally {
+			src.mockRestore();
+		}
+	},
+);
