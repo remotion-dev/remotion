@@ -5,6 +5,7 @@ import {
 } from './background-image-rect';
 import {getSvgClipForPrecompositing} from './clip-path';
 import {hasGeneratedBoxes} from './generated-boxes';
+import {chromiumPadding} from './get-padding-box';
 import {MAX_SCALE_FACTOR} from './get-pretransform-rect';
 import {
 	canApplyCssTransforms,
@@ -76,15 +77,31 @@ export const getBlendMode = (
 	}
 };
 
-const contentInsets = (style: CSSStyleDeclaration) => {
+const contentInsets = (style: CSSStyleDeclaration, element: Element) => {
 	if (style.transformBox !== 'content-box' && style.transformBox !== 'fill-box')
 		return null;
+	// Percentage translations use the same layout grid as the painted content box.
+	const zoom = element.currentCSSZoom ?? 1;
+	const chromium = /Chrome\/|Chromium\//.test(
+		element.ownerDocument.defaultView?.navigator.userAgent ?? '',
+	);
+	const padding = (value: string, property: string) =>
+		chromium
+			? chromiumPadding(element, parseFloat(value), zoom, property) / zoom
+			: parseFloat(value);
 	return {
-		left: parseFloat(style.paddingLeft) + parseFloat(style.borderLeftWidth),
-		top: parseFloat(style.paddingTop) + parseFloat(style.borderTopWidth),
-		right: parseFloat(style.paddingRight) + parseFloat(style.borderRightWidth),
+		left:
+			padding(style.paddingLeft, 'padding-left') +
+			parseFloat(style.borderLeftWidth),
+		top:
+			padding(style.paddingTop, 'padding-top') +
+			parseFloat(style.borderTopWidth),
+		right:
+			padding(style.paddingRight, 'padding-right') +
+			parseFloat(style.borderRightWidth),
 		bottom:
-			parseFloat(style.paddingBottom) + parseFloat(style.borderBottomWidth),
+			padding(style.paddingBottom, 'padding-bottom') +
+			parseFloat(style.borderBottomWidth),
 	};
 };
 
@@ -278,7 +295,7 @@ const snapshotTransformStyle = (
 		display: computedStyle.display,
 		filter: computedStyle.filter,
 		offsetPath: computedStyle.offsetPath,
-		insets: contentInsets(computedStyle),
+		insets: contentInsets(computedStyle, element),
 		rotate: computedStyle.rotate,
 		scale: computedStyle.scale,
 		transform: computedStyle.transform,
@@ -1420,6 +1437,48 @@ export const calculateTransforms = ({
 		Number.isFinite(totalMatrix.inverse().m11);
 	const needs3DTransformViaWebGL = !totalMatrix.is2D && !drawCompressedPlane;
 
+	const layoutTranslation = (ancestorsOnly: boolean) => {
+		let x = 0;
+		let y = 0;
+		for (const {
+			translate,
+			boundingClientRect,
+			insets,
+			element: node,
+		} of transforms) {
+			if (
+				(ancestorsOnly && node === element) ||
+				!translate ||
+				!boundingClientRect
+			)
+				continue;
+
+			const zoom = node.currentCSSZoom ?? 1;
+			const [tx, ty] = splitAtTopLevel(translate, ' ');
+			const width =
+				boundingClientRect.width / zoom -
+				(insets ? insets.left + insets.right : 0);
+			const height =
+				boundingClientRect.height / zoom -
+				(insets ? insets.top + insets.bottom : 0);
+			x +=
+				zoom *
+				resolveLengthPercentage({
+					value: tx,
+					percentageBasis: Math.max(0, width),
+				});
+			if (ty)
+				y +=
+					zoom *
+					resolveLengthPercentage({
+						value: ty,
+						percentageBasis: Math.max(0, height),
+					});
+		}
+
+		return {x, y};
+	};
+
 	return {
 		dimensions,
 		canSnapText,
@@ -1489,42 +1548,20 @@ export const calculateTransforms = ({
 		hasCssTransform,
 		// Individual translations are still present in the measured bounds.
 		// Snap only the layout edges and preserve the fractional paint offset.
-		snapGradientBox: (box: DOMRect, capture: DOMRect) => {
+		// The layer root will measure its own translation again.
+		getOuterTranslation: () => layoutTranslation(true),
+		snapGradientBox: (
+			box: DOMRect,
+			capture: DOMRect,
+			inherited: {x: number; y: number; scrollRoot: Element | null},
+		) => {
 			// Snap in layout space even when the layer starts between CSS pixels.
-			let x = -capture.left;
-			let y = -capture.top;
-			for (const {
-				translate,
-				boundingClientRect,
-				insets,
-				element: node,
-			} of transforms) {
-				if (!translate || !boundingClientRect) continue;
+			const local = layoutTranslation(false);
+			let x = local.x + inherited.x - capture.left;
+			let y = local.y + inherited.y - capture.top;
 
-				const zoom = node.currentCSSZoom ?? 1;
-				const [tx, ty] = splitAtTopLevel(translate, ' ');
-				const width =
-					boundingClientRect.width / zoom -
-					(insets ? insets.left + insets.right : 0);
-				const height =
-					boundingClientRect.height / zoom -
-					(insets ? insets.top + insets.bottom : 0);
-				x +=
-					zoom *
-					resolveLengthPercentage({
-						value: tx,
-						percentageBasis: Math.max(0, width),
-					});
-				if (ty)
-					y +=
-						zoom *
-						resolveLengthPercentage({
-							value: ty,
-							percentageBasis: Math.max(0, height),
-						});
-			}
-
-			// The measured box includes scroll offsets up to the layer root.
+			// Measured bounds include scroll offsets outside precomposed layers.
+			const scrollRoot = inherited.scrollRoot ?? rootElement;
 			// Restore the layout origin before rounding either edge.
 			// Positioned descendants skip scroll containers between them and
 			// their containing block. A viewport-fixed element has no offsetParent.
@@ -1533,8 +1570,10 @@ export const calculateTransforms = ({
 			let keepX = false;
 			let keepY = false;
 			let child: Element = element;
-			while (child !== rootElement) {
-				const position = transformStyleCache.get(child)?.position;
+			while (child !== scrollRoot) {
+				const position =
+					transformStyleCache.get(child)?.position ??
+					getComputedStyle(child).position;
 				if (position === 'sticky') {
 					const style = getComputedStyle(child);
 					stickyX ||= style.left !== 'auto' || style.right !== 'auto';
@@ -1548,7 +1587,7 @@ export const calculateTransforms = ({
 						: child.parentElement;
 				if (
 					!node ||
-					(node !== child.parentElement && !rootElement.contains(node))
+					(node !== child.parentElement && !scrollRoot.contains(node))
 				)
 					break;
 				child = node;
