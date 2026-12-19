@@ -231,17 +231,20 @@ export const getBiggestBoundingClientRect = (
 	element: HTMLElement | SVGElement,
 	scope: 'root' | 'subtree',
 	includePaintOutsets = true,
-	includeDescendantFilters: boolean | 'stacked-gradient' = false,
+	filterMode: boolean | 'stacked-gradient' | 'zoomed' = false,
 ) => {
 	const treeWalker = document.createTreeWalker(
 		element,
 		NodeFilter.SHOW_ELEMENT,
 	);
 	const range = document.createRange();
+	// Even an unzoomed layer can contain filters with zoomed outsets.
+	// Find them in the same walk without adding text padding to ordinary layers.
+	const includeDescendantFilters = filterMode === 'zoomed' ? false : filterMode;
 	const allowOverhang =
 		includeDescendantFilters === 'stacked-gradient' ||
 		(includeDescendantFilters && cjk.test(element.textContent ?? ''));
-	const filteredSubtrees = includeDescendantFilters ? new Set<Element>() : null;
+	const filteredSubtrees = filterMode ? new Set<Element>() : null;
 	let mostLeft = Infinity;
 	let mostTop = Infinity;
 	let mostRight = -Infinity;
@@ -459,7 +462,10 @@ export const getBiggestBoundingClientRect = (
 		if (
 			filteredSubtrees &&
 			currentElement !== element &&
-			((!boxless && computedStyle.filter !== 'none') ||
+			((!boxless &&
+				computedStyle.filter !== 'none' &&
+				(includeDescendantFilters ||
+					(currentElement.currentCSSZoom ?? 1) !== 1)) ||
 				(currentElement.parentElement &&
 					filteredSubtrees.has(currentElement.parentElement)))
 		) {

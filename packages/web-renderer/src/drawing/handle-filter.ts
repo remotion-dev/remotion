@@ -19,19 +19,20 @@ export const getPrecomposeRectForFilter = ({
 	filter: string;
 }): DOMRect => {
 	// Use getBiggestBoundingClientRect to include all children that may overflow
+	const expands = filter.includes('blur(') || filter.includes('drop-shadow(');
 	const elementRect = getBiggestBoundingClientRect(
 		element,
 		'subtree',
 		true,
 		// Include full shadow ink on zoomed filters, even on a leaf. Extra
 		// text padding on ordinary groups can exceed WebKit's filter limit.
-		((filter.includes('blur(') || filter.includes('drop-shadow(')) &&
-			(element.currentCSSZoom ?? 1) !== 1) ||
+		(expands && (element.currentCSSZoom ?? 1) !== 1) ||
 			(element.hasChildNodes() &&
 				getLinearLayers(getComputedStyle(element)) !== null)
 			? 'stacked-gradient'
 			: !('filter' in OffscreenCanvasRenderingContext2D.prototype) ||
-					needsCjkFilterGroup(element, filter),
+					needsCjkFilterGroup(element, filter) ||
+					(expands && element.childElementCount > 0 && 'zoomed'),
 	);
 	const expansion = parseFilterOutsets(filter);
 	const bounds = element.getBoundingClientRect();
