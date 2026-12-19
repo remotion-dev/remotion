@@ -351,3 +351,41 @@ test('keeps the left bearing of text in a zoomed blur group', async () => {
 			.mismatchedPixels,
 	).toBe(0);
 });
+
+test('keeps the full shadow of a zoomed leaf under an identity blur', async () => {
+	const render = async (filtered: boolean) => {
+		const result = await renderStillOnWeb({
+			composition: {
+				id: 'leaf-shadow',
+				width: 160,
+				height: 160,
+				durationInFrames: 1,
+				fps: 30,
+				component: () => (
+					<div
+						style={{
+							position: 'absolute',
+							left: 30,
+							top: 30,
+							width: 20,
+							height: 20,
+							zoom: 2,
+							boxShadow: '0 0 10px black',
+							filter: filtered ? 'blur(0px)' : 'none',
+						}}
+					/>
+				),
+			},
+			frame: 0,
+			licenseKey: 'free-license',
+			inputProps: {},
+			allowHtmlInCanvas: false,
+		});
+		return result.blob({format: 'png'});
+	};
+
+	expect(
+		(await compareNativePixels(await render(false), await render(true)))
+			.mismatchedPixels,
+	).toBe(0);
+});

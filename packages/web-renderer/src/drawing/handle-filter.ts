@@ -23,10 +23,10 @@ export const getPrecomposeRectForFilter = ({
 		element,
 		'subtree',
 		true,
-		// Grouped filters and stacked backgrounds both need transformed ink bounds.
-		element.hasChildNodes() &&
-			(filter.includes('blur(') ||
-				filter.includes('drop-shadow(') ||
+		// Even a leaf can paint a box-shadow beyond its border box.
+		filter.includes('blur(') ||
+			filter.includes('drop-shadow(') ||
+			(element.hasChildNodes() &&
 				getLinearLayers(getComputedStyle(element)) !== null)
 			? 'stacked-gradient'
 			: !('filter' in OffscreenCanvasRenderingContext2D.prototype) ||
