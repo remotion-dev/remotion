@@ -1496,3 +1496,46 @@ test.for(['clip-path', 'inherit'])(
 		expect(events).toEqual([]);
 	},
 );
+test('keeps pseudo-element transition samples during host measurement', async (t) => {
+	const host = document.createElement('div');
+	const el = document.createElement('div');
+	const sheet = document.createElement('style');
+	sheet.textContent = `
+ #pseudo-probe::before {content: ""; display:block; transform:translateX(0px); transition:transform 2s linear}
+ #pseudo-probe.moved::before {transform:translateX(100px)}
+ `;
+	el.id = 'pseudo-probe';
+	el.style.cssText =
+		'width:80px;height:40px;transform:translateX(5px);transition:transform 2s linear';
+	host.append(sheet, el);
+	document.body.append(host);
+	t.onTestFinished(() => host.remove());
+	const position = () =>
+		new DOMMatrix(getComputedStyle(el, '::before').transform).e;
+	expect(position()).toBe(0);
+	el.className = 'moved';
+	const transition = el
+		.getAnimations({subtree: true})
+		.find((a) => a instanceof CSSTransition)!;
+	transition.pause();
+	transition.currentTime = 1000;
+	await transition.ready;
+	expect(position()).toBe(50);
+	// Include the pseudo transition even in engines that only list it for subtree queries.
+	const animations = el.getAnimations.bind(el);
+	el.getAnimations = () => animations({subtree: true});
+	{
+		using plan = calculateTransforms({
+			element: el,
+			rootElement: host,
+			isolated: false,
+			textMeasurement: null,
+			transformStyleCache: new WeakMap(),
+		});
+		expect(plan.totalMatrix.e).toBe(5);
+		expect(position()).toBe(50);
+	}
+
+	transition.currentTime = 500;
+	expect(position()).toBe(25);
+});

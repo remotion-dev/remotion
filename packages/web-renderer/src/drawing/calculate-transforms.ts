@@ -300,6 +300,8 @@ const suspendSamples = (element: Element, properties: string[]) => {
 		if (
 			animation instanceof CSSTransition &&
 			animation.effect instanceof KeyframeEffect &&
+			animation.effect.target === element &&
+			!animation.effect.pseudoElement &&
 			properties.includes(animation.transitionProperty)
 		) {
 			const {effect} = animation;
