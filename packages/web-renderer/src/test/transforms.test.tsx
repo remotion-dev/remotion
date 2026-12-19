@@ -240,6 +240,103 @@ test('Inside 3d transform', async () => {
 	});
 });
 
+test('projects the edges of a solid child filling a transparent 3D wrapper', async (t) => {
+	if (t.task.file.projectName !== 'chromium') {
+		t.skip();
+		return;
+	}
+
+	// Keep the entire projected quad, omitting empty space to its right and below.
+	await page.viewport(512, 520);
+	const composition = {
+		...inside3dTransform,
+		width: 512,
+		height: 520,
+		component: () => (
+			<div
+				style={{
+					position: 'absolute',
+					top: 0,
+					left: 0,
+					width: 1080,
+					height: 1080,
+					transform:
+						'matrix3d(0.304437, -0.106834, 0, 0.00011, 0.135913, 0.347567, 0, 5e-05, 0, 0, 1, 0, 64, 140, 0, 1)',
+					transformOrigin: '0 0',
+				}}
+			>
+				<div
+					style={{
+						position: 'absolute',
+						inset: 0,
+						backgroundColor: 'rgb(10,17,27)',
+					}}
+				/>
+			</div>
+		),
+	};
+	const reference = await captureNativeReference(composition, 0, {
+		omitBackground: true,
+	});
+	const actual = await renderStillOnWeb({
+		composition,
+		frame: 0,
+		inputProps: {},
+		licenseKey: 'free-license',
+		allowHtmlInCanvas: false,
+	});
+	expect(
+		(await compareNativePixels(reference, await actual.blob({format: 'png'})))
+			.mismatchedPixels,
+	).toBe(0);
+});
+
+test.for(['hidden', 'clipped'] as const)(
+	'keeps a %s solid child transparent inside a perspective wrapper',
+	async (mode, t) => {
+		if (t.task.file.projectName !== 'chromium') return t.skip();
+		const composition = {
+			...inside3dTransform,
+			width: 96,
+			height: 96,
+			component: () => (
+				<div
+					style={{
+						position: 'absolute',
+						inset: 0,
+						transform: 'perspective(240px) rotateY(30deg)',
+					}}
+				>
+					<div
+						style={{
+							position: 'absolute',
+							inset: 0,
+							backgroundColor: 'red',
+							visibility: mode === 'hidden' ? 'hidden' : 'visible',
+							clipPath: mode === 'clipped' ? 'inset(100%)' : 'none',
+						}}
+					/>
+				</div>
+			),
+		};
+		await page.viewport(composition.width, composition.height);
+		const reference = await captureNativeReference(composition, 0, {
+			omitBackground: true,
+		});
+		const actual = await renderStillOnWeb({
+			composition,
+			frame: 0,
+			inputProps: {},
+			licenseKey: 'free-license',
+			allowHtmlInCanvas: false,
+		});
+		expect(
+			(await compareNativePixels(reference, await actual.blob({format: 'png'})))
+				.mismatchedPixels,
+		).toBe(0);
+	},
+);
+
 test('Should render orthographically if no perspective is set', async () => {
 	await page.viewport(1080, 1080);
 
@@ -1584,97 +1681,4 @@ test('measures the active offset-path when restoring a variable offset shorthand
 	expect(transition.currentTime).toBe(500);
 	transition.currentTime = 1500;
 	expect(getComputedStyle(el).offsetPath).toBe('none');
-});
-
-test('projects the edges of a solid child filling a transparent 3D wrapper', async (t) => {
-	if (t.task.file.projectName !== 'chromium') {
-		t.skip();
-		return;
-	}
-
-	// Keep the entire projected quad, omitting empty space to its right and below.
-	await page.viewport(512, 520);
-	const composition = {
-		...inside3dTransform,
-		width: 512,
-		height: 520,
-		component: () => (
-			<div
-				style={{
-					position: 'absolute',
-					top: 0,
-					left: 0,
-					width: 1080,
-					height: 1080,
-					transform:
-						'matrix3d(0.304437, -0.106834, 0, 0.00011, 0.135913, 0.347567, 0, 5e-05, 0, 0, 1, 0, 64, 140, 0, 1)',
-					transformOrigin: '0 0',
-				}}
-			>
-				<div
-					style={{
-						position: 'absolute',
-						inset: 0,
-						backgroundColor: 'rgb(10,17,27)',
-					}}
-				/>
-			</div>
-		),
-	};
-	const reference = await captureNativeReference(composition, 0, {
-		omitBackground: true,
-	});
-	const actual = await renderStillOnWeb({
-		composition,
-		frame: 0,
-		inputProps: {},
-		licenseKey: 'free-license',
-		allowHtmlInCanvas: false,
-	});
-	expect(
-		(await compareNativePixels(reference, await actual.blob({format: 'png'})))
-			.mismatchedPixels,
-	).toBe(0);
-});
-
-test('keeps a hidden solid child transparent inside a perspective wrapper', async (t) => {
-	if (t.task.file.projectName !== 'chromium') return t.skip();
-	const composition = {
-		...inside3dTransform,
-		width: 96,
-		height: 96,
-		component: () => (
-			<div
-				style={{
-					position: 'absolute',
-					inset: 0,
-					transform: 'perspective(240px) rotateY(30deg)',
-				}}
-			>
-				<div
-					style={{
-						position: 'absolute',
-						inset: 0,
-						backgroundColor: 'red',
-						visibility: 'hidden',
-					}}
-				/>
-			</div>
-		),
-	};
-	await page.viewport(composition.width, composition.height);
-	const reference = await captureNativeReference(composition, 0, {
-		omitBackground: true,
-	});
-	const actual = await renderStillOnWeb({
-		composition,
-		frame: 0,
-		inputProps: {},
-		licenseKey: 'free-license',
-		allowHtmlInCanvas: false,
-	});
-	expect(
-		(await compareNativePixels(reference, await actual.blob({format: 'png'})))
-			.mismatchedPixels,
-	).toBe(0);
 });
