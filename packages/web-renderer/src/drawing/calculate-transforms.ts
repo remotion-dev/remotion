@@ -84,15 +84,23 @@ const contentInsets = (style: CSSStyleDeclaration, element: Element) => {
 	const chromium = /Chrome\/|Chromium\//.test(
 		element.ownerDocument.defaultView?.navigator.userAgent ?? '',
 	);
-	const padding = (value: string) =>
+	const padding = (value: string, property: string) =>
 		chromium
-			? chromiumPadding(parseFloat(value), zoom) / zoom
+			? chromiumPadding(element, parseFloat(value), zoom, property) / zoom
 			: parseFloat(value);
 	return {
-		left: padding(style.paddingLeft) + parseFloat(style.borderLeftWidth),
-		top: padding(style.paddingTop) + parseFloat(style.borderTopWidth),
-		right: padding(style.paddingRight) + parseFloat(style.borderRightWidth),
-		bottom: padding(style.paddingBottom) + parseFloat(style.borderBottomWidth),
+		left:
+			padding(style.paddingLeft, 'padding-left') +
+			parseFloat(style.borderLeftWidth),
+		top:
+			padding(style.paddingTop, 'padding-top') +
+			parseFloat(style.borderTopWidth),
+		right:
+			padding(style.paddingRight, 'padding-right') +
+			parseFloat(style.borderRightWidth),
+		bottom:
+			padding(style.paddingBottom, 'padding-bottom') +
+			parseFloat(style.borderBottomWidth),
 	};
 };
 

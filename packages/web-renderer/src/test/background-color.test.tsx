@@ -93,6 +93,19 @@ test('snaps the clipped solid background after subtracting fractional padding', 
 							background: 'red',
 						}}
 					/>
+					<div
+						style={{
+							position: 'absolute',
+							left: 0.4375,
+							top: 60,
+							width: 1,
+							height: 1,
+							boxSizing: 'content-box',
+							padding: '0 100.0625px',
+							backgroundColor: 'red',
+							backgroundClip: 'content-box',
+						}}
+					/>
 					{[1, 2].map((zoom) => (
 						<div
 							key={zoom}
@@ -190,6 +203,7 @@ test('snaps the clipped solid background after subtracting fractional padding', 
 	expected.fillRect(16, 48, 1, 1);
 	expected.fillRect(32, 48, 2, 2);
 	expected.fillRect(1, 55, 2, 2);
+	expected.fillRect(101, 60, 1, 1);
 	expect(ctx.getImageData(0, 0, 128, 64).data).toEqual(
 		expected.getImageData(0, 0, 128, 64).data,
 	);

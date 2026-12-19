@@ -143,7 +143,7 @@ export const drawBackground = async ({
 		/Chrome\/|Chromium\//.test(agent);
 	const clippedBox =
 		snapSolid && backgroundClip === 'content-box'
-			? getChromiumContentBox(paintBox, computedStyle, zoom)
+			? getChromiumContentBox(element, paintBox, computedStyle, zoom)
 			: getBoxBasedOnBackgroundClip(
 					paintBox,
 					computedStyle,
