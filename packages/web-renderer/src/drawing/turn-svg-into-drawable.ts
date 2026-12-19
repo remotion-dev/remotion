@@ -353,10 +353,18 @@ const visibilityInputs = (expression: string) => {
 // 'hidden' wins even when a later fallback would restore visibility.
 const instanceIsVisible = (expression: string, values: Map<string, string>) => {
 	let current = expression.trim();
+	const seen = new Set<string>();
 	while (current.startsWith('var(') && current.endsWith(')')) {
 		const [name] = visibilityInputs(current);
 		const value = values.get(name);
-		if (value) return value.trim().toLowerCase() === 'visible';
+		if (value) {
+			// An inner use may alias a variable inherited from the outer instance.
+			if (seen.has(name)) return false;
+			seen.add(name);
+			current = value.trim();
+			continue;
+		}
+
 		const comma = current.indexOf(',');
 		if (comma === -1) return false;
 		current = current.slice(comma + 1, -1).trim();
@@ -570,6 +578,7 @@ export const turnSvgIntoDrawable = (
 	// Preserve visibility changes where external rules disappear from the image.
 	const visibilityOverrides = new Map<number, string>();
 	const visibilityVariables = new Set<string>();
+	const expressions = new Map<Element, string[]>();
 	const recordExpression = (element: Element, expression: string) => {
 		const inputs = visibilityInputs(expression);
 		for (const name of inputs) visibilityVariables.add(name);
@@ -581,11 +590,9 @@ export const turnSvgIntoDrawable = (
 			return;
 		const template = getTemplateRoot(element);
 		if (!template) return;
-		for (const use of referencedTemplates.get(template) ?? []) {
-			const values = visibility.useVariables.get(use);
-			if (values && instanceIsVisible(expression, values))
-				visibility.visibleInstances.add(use);
-		}
+		const list = expressions.get(template) ?? [];
+		list.push(expression);
+		expressions.set(template, list);
 	};
 
 	const templateAliases = new Map<number, {name: string; value: string}>();
@@ -824,6 +831,43 @@ export const turnSvgIntoDrawable = (
 				useVariables.push({index, name, value: value || 'initial'});
 			}
 		}
+	}
+
+	// A nested <use> inherits from its instance chain, not the original
+	// <defs>. The serializer above already separated local overrides from
+	// inherited inputs. Walk out to the painted instance, keeping inner values.
+	if (visibility?.visibleInstances && expressions.size && authoredElements) {
+		const {visibleInstances} = visibility;
+		const locals = new Map<Element, Map<string, string>>();
+		for (const {index, name, value} of useVariables) {
+			const use = authoredElements[index];
+			const values = locals.get(use) ?? new Map<string, string>();
+			values.set(name, value === 'initial' ? '' : value);
+			locals.set(use, values);
+		}
+
+		const visiting = new Set<Element>();
+		const visit = (
+			template: Element,
+			rules: string[],
+			inner: Map<string, string>,
+		) => {
+			if (visiting.has(template)) return;
+			visiting.add(template);
+			for (const use of referencedTemplates.get(template) ?? []) {
+				const values = new Map(locals.get(use));
+				for (const [key, value] of inner) values.set(key, value);
+				const parent = getTemplateRoot(use);
+				if (parent) visit(parent, rules, values);
+				else if (rules.some((rule) => instanceIsVisible(rule, values)))
+					visibleInstances.add(use);
+			}
+
+			visiting.delete(template);
+		};
+
+		for (const [template, rules] of expressions)
+			visit(template, rules, new Map());
 	}
 
 	const elementStylesBeforeSerialization =

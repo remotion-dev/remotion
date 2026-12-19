@@ -282,7 +282,6 @@ export const getElementsNeedingIsolation = ({
 							variables.set(name, value);
 					}
 
-					visibility.visibleInstances?.delete(child);
 					visibility.useVariables.set(child, variables);
 				}
 			}

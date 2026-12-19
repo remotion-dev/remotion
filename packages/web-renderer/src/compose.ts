@@ -142,6 +142,9 @@ export const compose = async ({
 	if (onlyBackgroundClipText) {
 		isolatedElements = new WeakSet<Element>();
 	} else if (element.hasAttribute('data-remotion-scaffold')) {
+		// A skipped subtree (for example display:none) never enters isolation.
+		// Keep markers for nested layers, but never inherit a previous frame's paint.
+		internalState.visibility.visibleInstances = new WeakSet<Element>();
 		// A delayed transition can keep a visible child hidden during the
 		// synchronous read. Cancel only transitions caused by our own toggle.
 		const authored = new Set(element.getAnimations({subtree: true}));

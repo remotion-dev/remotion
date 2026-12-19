@@ -1,3 +1,4 @@
+import {useCurrentFrame} from 'remotion';
 import {expect, test} from 'vitest';
 import {calculateTransforms} from '../drawing/calculate-transforms';
 import {applySvgFilterToPrecomposedCanvas} from '../drawing/handle-filter';
@@ -6,7 +7,7 @@ import {
 	rebaseSvgFilter,
 } from '../drawing/svg-filter-geometry';
 import {drawSvgFilterImage} from '../drawing/svg-filter-image';
-import {renderStillOnWeb} from '../render-still-on-web';
+import {renderStillOnWeb, renderFramesOnWeb} from '../render-still-on-web';
 import {expectExactPixels, expectNativePixels} from './expect-native-pixels';
 import {filter} from './fixtures/filter';
 import '../symbol-dispose';
@@ -769,4 +770,108 @@ test('individual translates establish local SVG filter coordinates in WebKit', a
 		),
 	};
 	await expectNativePixels({composition, frame: 0, scale: 1});
+});
+
+test('resolves nested SVG instance visibility for each filtered frame', async (t) => {
+	if (t.task.file.projectName !== 'webkit') return t.skip();
+	const Component = () => {
+		const frame = useCurrentFrame();
+		return (
+			<div style={{width: 128, height: 32, background: 'white'}}>
+				<style>{'.instance-alias { --show: var(--outer, hidden) }'}</style>
+				<svg style={{position: 'absolute'}} width={0} height={0}>
+					<defs>
+						<filter
+							id="instance-flood"
+							x="0%"
+							y="0%"
+							width="100%"
+							height="100%"
+						>
+							<feFlood floodColor="blue" />
+						</filter>
+					</defs>
+				</svg>
+				{['direct', 'nested', 'override', 'alias'].map((name, index) => (
+					<div
+						key={name}
+						style={{
+							position: 'absolute',
+							top: 0,
+							left: index * 32,
+							width: 32,
+							height: 32,
+							visibility: 'hidden',
+							filter: 'url(#instance-flood)',
+						}}
+					>
+						<svg
+							width={32}
+							height={32}
+							style={{display: frame === 1 ? 'none' : 'block'}}
+						>
+							<defs>
+								<rect
+									id={'icon-' + name}
+									style={{
+										visibility:
+											'var(--show, hidden)' as React.CSSProperties['visibility'],
+									}}
+									width={32}
+									height={32}
+									fill="lime"
+								/>
+								<g id={'group-' + name}>
+									<use
+										className={name === 'alias' ? 'instance-alias' : undefined}
+										href={'#icon-' + name}
+										style={
+											name === 'override'
+												? ({'--show': 'hidden'} as React.CSSProperties)
+												: undefined
+										}
+									/>
+								</g>
+							</defs>
+							<use
+								href={(index === 0 ? '#icon-' : '#group-') + name}
+								style={
+									{
+										[name === 'alias' ? '--outer' : '--show']: 'visible',
+									} as React.CSSProperties
+								}
+							/>
+						</svg>
+					</div>
+				))}
+			</div>
+		);
+	};
+
+	const composition = {
+		id: 'filter-instances',
+		component: Component,
+		width: 128,
+		height: 32,
+		durationInFrames: 3,
+		fps: 30,
+	};
+	const frames = await renderFramesOnWeb({
+		composition,
+		frames: [0, 1, 2],
+		licenseKey: 'free-license',
+		inputProps: {},
+		allowHtmlInCanvas: false,
+	});
+	expect(frames).toHaveLength(3);
+	for (const [i, frame] of frames.entries()) {
+		const reference = await captureNativeReference(composition, i, {
+			omitBackground: false,
+		});
+		await expectExactPixels(
+			composition,
+			reference,
+			await frame.blob({format: 'png'}),
+		);
+	}
 });
