@@ -18,6 +18,7 @@ import {drawDepthShear} from './draw-depth-shear';
 import {drawElement, prepareShadowBox} from './draw-element';
 import {drawPerspectiveFill} from './draw-perspective-fill';
 import type {DrawFn} from './drawn-fn';
+import {getFilterOrigin, getSvgFilterZoom} from './filter-coordinates';
 import {hasGeneratedBoxes} from './generated-boxes';
 import {generatedPlane, drawPaddedPlane} from './generated-plane';
 import {
@@ -59,7 +60,6 @@ import {
 import {roundToExpandRect} from './round-to-expand-rect';
 import {scaleRect} from './scale-rect';
 import {createSvgClipMask, drawWebKitClipFill} from './svg-clip-mask';
-import {getFilterOrigin, getSvgFilterZoom} from './svg-filter-geometry';
 import {drawSvgFilterImage} from './svg-filter-image';
 import {setTransform} from './transform';
 import {transformDOMRect} from './transform-rect-with-matrix';
@@ -509,11 +509,11 @@ export const processNode = async ({
 			precomposeRect = roundToExpandRect(
 				getWiderRectAndExpand({
 					firstRect: precomposeRect,
-					secondRect: getBiggestBoundingClientRect(element, 'subtree', true, {
-						includeDescendantFilters:
-							precompositing.needsSvgClip !== null || opacity < 1,
-						filterRoot,
-					}),
+					secondRect: getBiggestBoundingClientRect(
+						element,
+						{scope: 'subtree', filterRoot},
+						precompositing.needsSvgClip !== null || opacity < 1,
+					),
 				}),
 			);
 		}
@@ -891,7 +891,7 @@ export const processNode = async ({
 		const useImage =
 			svgFilterInput !== null &&
 			!('filter' in CanvasRenderingContext2D.prototype);
-		using svgFilteredLayer =
+		using canvasLayer =
 			svgFilterInput && !useImage
 				? applySvgFilterToPrecomposedCanvas(svgFilterInput)
 				: null;
@@ -903,17 +903,18 @@ export const processNode = async ({
 				origin: getFilterOrigin(dimensions, filterRoot),
 				signal: internalState.rasterImageLoaderState.signal,
 			}));
+		const svgFilteredLayer = Boolean(canvasLayer || paintedFilter);
 		if (paintedFilter || svgFilterSurfaces.has(tempContext.canvas))
 			svgFilterSurfaces.add(context.canvas);
-		if (svgFilteredLayer) {
+		if (canvasLayer) {
 			tempContext.save();
 			tempContext.resetTransform();
 			tempContext.globalAlpha = 1;
 			tempContext.globalCompositeOperation = 'copy';
 			tempContext.drawImage(
-				svgFilteredLayer.canvas,
-				-svgFilteredLayer.sourceX,
-				-svgFilteredLayer.sourceY,
+				canvasLayer.canvas,
+				-canvasLayer.sourceX,
+				-canvasLayer.sourceY,
 			);
 			tempContext.restore();
 		}
@@ -925,11 +926,7 @@ export const processNode = async ({
 				ownerDocument: element.ownerDocument,
 				signal: internalState.rasterImageLoaderState.signal,
 			});
-		} else if (
-			precompositing.needsFilterPrecompositing &&
-			!svgFilteredLayer &&
-			!paintedFilter
-		) {
+		} else if (precompositing.needsFilterPrecompositing && !svgFilteredLayer) {
 			tempContext.save();
 			tempContext.resetTransform();
 			tempContext.globalAlpha = 1;

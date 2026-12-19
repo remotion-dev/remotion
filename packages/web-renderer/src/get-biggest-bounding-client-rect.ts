@@ -8,6 +8,11 @@ import {
 	parseBoxShadow,
 } from './drawing/draw-box-shadow';
 import {parseOutlineOffset, parseOutlineWidth} from './drawing/draw-outline';
+import {
+	getFilterOrigin,
+	localizeFilterRegion,
+	getSvgFilterZoom,
+} from './drawing/filter-coordinates';
 import {parseFilterOutsets} from './drawing/filter-outsets';
 import {MAX_SCALE_FACTOR} from './drawing/get-pretransform-rect';
 import {
@@ -16,12 +21,7 @@ import {
 } from './drawing/has-transform';
 import {makeDOMMatrix} from './drawing/make-dom-matrix';
 import {clipsSubtree, parseOverflowClipMargin} from './drawing/overflow-clip';
-import {
-	getSvgFilterGeometry,
-	getFilterOrigin,
-	localizeFilterRegion,
-	getSvgFilterZoom,
-} from './drawing/svg-filter-geometry';
+import {getSvgFilterGeometry} from './drawing/svg-filter-geometry';
 import {cjk} from './drawing/text/cjk';
 import {parseTextShadow} from './drawing/text/parse-text-shadow';
 import {getTextDecorations} from './drawing/text/text-decoration';
@@ -250,15 +250,16 @@ const hasTransformedAncestorOrSelf = (element: Element) => {
 
 export const getBiggestBoundingClientRect = (
 	element: HTMLElement | SVGElement,
-	scope: 'root' | 'subtree',
-	includePaintOutsets = true,
 	{
-		includeDescendantFilters,
-		filterRoot: inheritedFilterRoot,
+		scope,
+		includePaintOutsets = true,
+		filterRoot: inheritedFilterRoot = null,
 	}: {
-		includeDescendantFilters: boolean | 'stacked-gradient';
-		filterRoot: Element | null;
-	} = {includeDescendantFilters: false, filterRoot: null},
+		scope: 'root' | 'subtree';
+		includePaintOutsets?: boolean;
+		filterRoot?: Element | null;
+	},
+	includeDescendantFilters: boolean | 'stacked-gradient' = false,
 ) => {
 	const treeWalker = document.createTreeWalker(
 		element,

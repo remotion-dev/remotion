@@ -1,10 +1,7 @@
+import {localizeFilterRegion} from './filter-coordinates';
 import type {applySvgFilterToPrecomposedCanvas} from './handle-filter';
 import {imageBlobDataUrl} from './raster-image-loader';
-import {
-	localizeFilterRegion,
-	getSvgFilterGeometry,
-	rebaseSvgFilter,
-} from './svg-filter-geometry';
+import {getSvgFilterGeometry, rebaseSvgFilter} from './svg-filter-geometry';
 import {turnSvgIntoDrawable} from './turn-svg-into-drawable';
 
 // WebKit without Canvas 2D filters still supports SVG filters on HTML.
