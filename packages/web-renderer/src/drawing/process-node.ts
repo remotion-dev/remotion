@@ -460,7 +460,7 @@ export const processNode = async ({
 								precompositing.needsFilterPrecompositing = 'opacity(1)';
 								return true;
 							}
-						: undefined,
+						: null,
 			});
 
 			precomposeRect = roundToExpandRect(
@@ -733,9 +733,12 @@ export const processNode = async ({
 		const boundedFilter =
 			spatialFilter || (filter && isCanvasFilterSubtree(element, filter));
 		const clipToParent =
-			(filter ? filteredGradients || boundedFilter : opacity < 1) &&
+			// Crop the capture only. handleMask positions its tiles against
+			// the original element dimensions, independent of the layer rect.
+			(filter
+				? filteredGradients || boundedFilter
+				: opacity < 1 || precompositing.needsMaskImage) &&
 			!is3DPrecomposition &&
-			!precompositing.needsMaskImage &&
 			(!precompositing.needsSvgClip ||
 				(boundedFilter && typeof precompositing.needsSvgClip === 'string')) &&
 			(visibleRect.left < parentRect.left ||

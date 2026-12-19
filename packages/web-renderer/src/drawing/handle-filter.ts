@@ -26,7 +26,7 @@ export const getPrecomposeRectForFilter = ({
 	filter,
 	omitShadow,
 }: {
-	omitShadow?: (shadow: DOMRect) => boolean;
+	omitShadow: ((shadow: DOMRect) => boolean) | null;
 	element: HTMLElement | SVGElement;
 	filter: string;
 }): DOMRect => {
