@@ -9,6 +9,10 @@ import {
 } from './drawing/draw-box-shadow';
 import {parseOutlineOffset, parseOutlineWidth} from './drawing/draw-outline';
 import {parseFilterOutsets} from './drawing/filter-outsets';
+import {
+	generatedFlexOverflow,
+	hasGeneratedBoxes,
+} from './drawing/generated-boxes';
 import {MAX_SCALE_FACTOR} from './drawing/get-pretransform-rect';
 import {
 	canApplyCssTransforms,
@@ -468,6 +472,24 @@ export const getBiggestBoundingClientRect = (
 				element,
 				currentElement,
 			);
+		}
+
+		if (
+			includePaintOutsets &&
+			currentElement instanceof HTMLDivElement &&
+			!currentElement.hasChildNodes()
+		) {
+			const bottom = generatedFlexOverflow(currentElement, computedStyle);
+			if (bottom && hasGeneratedBoxes(currentElement)) {
+				const ink = transformOutsets(
+					{left: 0, right: 0, top: 0, bottom},
+					getInkMatrix(element, currentElement),
+					element,
+					currentElement,
+				);
+				for (const edge of ['left', 'right', 'top', 'bottom'] as const)
+					outline[edge] = Math.max(outline[edge], ink[edge]);
+			}
 		}
 
 		const filterOutsets = {left: 0, right: 0, top: 0, bottom: 0};
