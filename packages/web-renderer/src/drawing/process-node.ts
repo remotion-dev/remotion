@@ -993,6 +993,64 @@ export const processNode = async ({
 
 		// A viewport-filling plane captured at projected density only needs a translation.
 		if (is3DPrecomposition && !fullLayer.projectedRect) {
+			// The projected quad clips to its own edges. Keep the original
+			// layer for overflow, masks, filters and planes crossing the camera.
+			const x = dimensions.left - layerRect.left;
+			const y = dimensions.top - layerRect.top;
+			const {width, height} = dimensions;
+			if (
+				!hidden &&
+				!preserve3d &&
+				!needsGroup &&
+				!filter &&
+				opacity === 1 &&
+				!precompositing.needsMaskImage &&
+				(totalMatrix.m14 !== 0 || totalMatrix.m24 !== 0) &&
+				scale === 1 &&
+				layerScale === 1 &&
+				context.filter === 'none' &&
+				element instanceof HTMLDivElement &&
+				element.hasChildNodes() &&
+				computedStyle.overflow === 'hidden' &&
+				isPlainBox(element, computedStyle) &&
+				/Chrome\/|Chromium\//.test(navigator.userAgent) &&
+				navigator.gpu &&
+				!hasHardImageEdges() &&
+				[x, y, width, height].every(Number.isInteger) &&
+				width > 0 &&
+				height > 0 &&
+				x >= 0 &&
+				y >= 0 &&
+				x + width <= drawable.width &&
+				y + height <= drawable.height &&
+				dimensions.left * totalMatrix.m14 +
+					dimensions.top * totalMatrix.m24 +
+					totalMatrix.m44 +
+					Math.min(0, width * totalMatrix.m14) +
+					Math.min(0, height * totalMatrix.m24) >
+					0 &&
+				(await internalState.projectedFill.draw(context, [
+					{
+						texture: {canvas: drawable, x, y},
+						matrix: new DOMMatrix()
+							.translate(-parentRect.x, -parentRect.y)
+							.multiply(totalMatrix)
+							.translate(dimensions.x, dimensions.y),
+						dimensions: new DOMRect(0, 0, width, height),
+						opacity: 1,
+						sampleThinStrip: false,
+					},
+				]))
+			) {
+				internalState.addPrecompose({
+					canvasWidth: layerRect.width,
+					canvasHeight: layerRect.height,
+				});
+				if (waitForPageResponsiveness !== null)
+					await waitForPageResponsiveness();
+				return {type: 'skip-children'};
+			}
+
 			const t = handle3dTransform({
 				matrix: totalMatrix,
 				sourceRect: layerRect,

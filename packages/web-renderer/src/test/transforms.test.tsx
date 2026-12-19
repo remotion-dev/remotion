@@ -1,4 +1,4 @@
-import {expect, test} from 'vitest';
+import {expect, test, vi} from 'vitest';
 import {page} from 'vitest/browser';
 import {
 	calculateTransforms,
@@ -9,6 +9,7 @@ import {
 	hasHardImageEdges,
 	supportsProjectedGroups,
 } from '../drawing/has-hard-image-edges';
+import {makeProjectedFill} from '../drawing/projected-fill';
 import {renderFramesOnWeb, renderStillOnWeb} from '../render-still-on-web';
 import {createPaintOrderTraversal} from '../walk-tree';
 import {accumulatedTransforms} from './fixtures/accumulated-transforms';
@@ -1584,4 +1585,84 @@ test('measures the active offset-path when restoring a variable offset shorthand
 	expect(transition.currentTime).toBe(500);
 	transition.currentTime = 1500;
 	expect(getComputedStyle(el).offsetPath).toBe('none');
+});
+
+test('preserves the edges of a perspective panel with clipped text', async (t) => {
+	if (
+		t.task.file.projectName !== 'chromium' ||
+		hasHardImageEdges() ||
+		!navigator.gpu
+	)
+		return t.skip();
+	const panel = {
+		id: 'projected-label',
+		width: 256,
+		height: 256,
+		fps: 30,
+		durationInFrames: 1,
+		component: () => (
+			<div
+				style={{
+					position: 'absolute',
+					width: 256,
+					height: 256,
+					overflow: 'hidden',
+					backgroundColor: 'rgb(10, 17, 27)',
+					color: 'white',
+					display: 'flex',
+					alignItems: 'center',
+					justifyContent: 'center',
+					font: 'bold 44px Arial',
+					transform:
+						'perspective(420px) rotateY(-30deg) rotateX(12deg) scale(0.7)',
+				}}
+			>
+				<div>Title</div>
+			</div>
+		),
+	} as const;
+	await page.viewport(panel.width, panel.height);
+	const reference = await captureNativeReference(panel, 0, {
+		omitBackground: true,
+	});
+	const actual = await (
+		await renderStillOnWeb({
+			composition: panel,
+			frame: 0,
+			licenseKey: 'free-license',
+			inputProps: {},
+			allowHtmlInCanvas: false,
+		})
+	).blob({format: 'png'});
+	expect((await compareNativePixels(reference, actual)).mismatchedPixels).toBe(
+		0,
+	);
+});
+
+test('leaves textured panels for the existing projection path without a WebGPU adapter', async (t) => {
+	if (!navigator.gpu) return t.skip();
+	const adapter = vi
+		.spyOn(navigator.gpu, 'requestAdapter')
+		.mockResolvedValue(null);
+	try {
+		using renderer = makeProjectedFill(null);
+		const context = new OffscreenCanvas(4, 4).getContext('2d')!;
+		context.fillStyle = 'red';
+		context.fillRect(0, 0, 4, 4);
+		const drawn = await renderer.draw(context, [
+			{
+				texture: {canvas: new OffscreenCanvas(4, 4), x: 0, y: 0},
+				dimensions: new DOMRect(0, 0, 4, 4),
+				matrix: new DOMMatrix(),
+				opacity: 1,
+				sampleThinStrip: false,
+			},
+		]);
+		expect(drawn).toBe(false);
+		expect(Array.from(context.getImageData(1, 1, 1, 1).data)).toEqual([
+			255, 0, 0, 255,
+		]);
+	} finally {
+		adapter.mockRestore();
+	}
 });
