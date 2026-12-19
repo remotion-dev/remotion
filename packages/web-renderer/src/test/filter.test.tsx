@@ -1661,83 +1661,200 @@ test('resolves inherited visibility and CSS resets at the painted use', async (t
 	await expectNativePixels({composition, frame: 0, scale: 1});
 });
 
-test('keeps captured display inputs alongside nested visibility aliases', async (t) => {
-	if (t.task.file.projectName !== 'webkit') return t.skip();
-	const composition = {
-		id: 'filtered-constant',
-		width: 32,
-		height: 32,
-		durationInFrames: 1,
-		fps: 30,
-		component: () => (
-			<div style={{background: 'white', width: 32, height: 32}}>
-				<style>
-					{
-						'.constant-svg {transform:translateX(1px)} .constant-svg[style] use {--layout:none!important}'
-					}
-				</style>
-				<svg style={{position: 'absolute'}} width={0} height={0}>
-					<defs>
-						<filter
-							id="constant-flood"
-							x="0%"
-							y="0%"
-							width="100%"
-							height="100%"
-						>
-							<feFlood floodColor="blue" />
-						</filter>
-					</defs>
-				</svg>
-				<div
-					style={{
-						position: 'absolute',
-						inset: 0,
-						visibility: 'hidden',
-						filter: 'url(#constant-flood)',
-					}}
-				>
-					<svg className="constant-svg" width={32} height={32}>
+test.for(['outer', 'fallback'])(
+	'keeps captured inputs for %s visibility aliases',
+	async (mode, t) => {
+		if (t.task.file.projectName !== 'webkit') return t.skip();
+		const composition = {
+			id: 'filtered-constant',
+			width: 32,
+			height: 32,
+			durationInFrames: 1,
+			fps: 30,
+			component: () => (
+				<div style={{background: 'white', width: 32, height: 32}}>
+					<style>
+						{
+							'.constant-svg {transform:translateX(1px)} .constant-svg[style] use {--layout:none!important;--gate:hidden!important}'
+						}
+					</style>
+					<svg style={{position: 'absolute'}} width={0} height={0}>
 						<defs>
-							<rect
-								id="constant-shape"
-								width={30}
-								height={30}
-								visibility="var(--show,hidden)"
-								display="var(--layout,none)"
-							/>
-							<g id="constant-icon">
-								<use
-									href="#constant-shape"
-									style={
-										{
-											'--layout': 'block',
-											'--show': 'var(--outer,hidden)',
-										} as React.CSSProperties
-									}
+							<filter
+								id="constant-flood"
+								x="0%"
+								y="0%"
+								width="100%"
+								height="100%"
+							>
+								<feFlood floodColor="blue" />
+							</filter>
+						</defs>
+					</svg>
+					<div
+						style={{
+							position: 'absolute',
+							inset: 0,
+							visibility: 'hidden',
+							filter: 'url(#constant-flood)',
+						}}
+					>
+						<svg className="constant-svg" width={32} height={32}>
+							<defs>
+								<rect
+									id="constant-shape"
+									width={30}
+									height={30}
+									visibility="var(--show,hidden)"
+									display="var(--layout,none)"
 								/>
+								<g id="constant-icon">
+									<use
+										href="#constant-shape"
+										style={
+											{
+												'--layout': 'block',
+												'--gate': 'visible',
+												'--show':
+													mode === 'fallback'
+														? 'var(--outer,var(--gate,hidden))'
+														: 'var(--outer,hidden)',
+											} as React.CSSProperties
+										}
+									/>
+								</g>
+							</defs>
+							<use
+								href="#constant-icon"
+								style={
+									mode === 'outer'
+										? ({'--outer': 'visible'} as React.CSSProperties)
+										: undefined
+								}
+							/>
+						</svg>
+					</div>
+				</div>
+			),
+		};
+		const actual = await (
+			await renderStillOnWeb({
+				composition,
+				frame: 0,
+				inputProps: {},
+				licenseKey: 'free-license',
+				allowHtmlInCanvas: false,
+			})
+		).blob({format: 'png'});
+		const ref = await captureNativeReference(composition, 0, {
+			omitBackground: false,
+		});
+		expect((await countNativePixels(ref, actual)).mismatchedPixels).toBe(0);
+	},
+);
+
+test.for(['hidden-animation', 'html-owner', 'selector-reset'])(
+	'preserves nested SVG use visibility through %s',
+	async (mode, t) => {
+		const inner = (
+			<use
+				className="alias-inner"
+				href="#alias-box"
+				style={
+					mode === 'html-owner'
+						? undefined
+						: ({
+								'--show':
+									mode === 'hidden-animation'
+										? 'hidden'
+										: 'var(--outer,hidden)',
+							} as React.CSSProperties)
+				}
+			/>
+		);
+		const composition = {
+			id: 'nested-svg-alias',
+			width: 48,
+			height: 24,
+			fps: 30,
+			durationInFrames: 1,
+			component: () => (
+				<div style={{width: 48, height: 24, background: 'white'}}>
+					{mode === 'selector-reset' ? (
+						<style>
+							{
+								'.alias-icon {transform:translateX(0px)} .alias-icon[style] .alias-inner {--show:var(--other,hidden)!important}'
+							}
+						</style>
+					) : null}
+					<svg width={48} height={24} className="alias-icon">
+						{mode === 'hidden-animation' ? (
+							<style>
+								{
+									'@keyframes alias-reveal {from,to {--show:var(--outer,hidden)}} .alias-inner {animation:alias-reveal 1s linear paused}'
+								}
+							</style>
+						) : null}
+						<defs display={mode === 'hidden-animation' ? 'none' : undefined}>
+							<rect
+								id="alias-box"
+								width={24}
+								height={24}
+								fill="lime"
+								visibility="var(--show,hidden)"
+							/>
+							<g id="alias-owner">
+								{mode === 'html-owner' ? (
+									<foreignObject width={24} height={24}>
+										<div
+											style={
+												{'--show': 'var(--outer,hidden)'} as React.CSSProperties
+											}
+										>
+											<svg width={24} height={24}>
+												{inner}
+											</svg>
+										</div>
+									</foreignObject>
+								) : (
+									inner
+								)}
 							</g>
 						</defs>
 						<use
-							href="#constant-icon"
+							href="#alias-owner"
 							style={{'--outer': 'visible'} as React.CSSProperties}
+						/>
+						<use
+							href="#alias-owner"
+							x={24}
+							style={{'--outer': 'hidden'} as React.CSSProperties}
 						/>
 					</svg>
 				</div>
-			</div>
-		),
-	};
-	const actual = await (
-		await renderStillOnWeb({
+			),
+		};
+		const result = await renderStillOnWeb({
 			composition,
 			frame: 0,
-			inputProps: {},
 			licenseKey: 'free-license',
+			inputProps: {},
 			allowHtmlInCanvas: false,
-		})
-	).blob({format: 'png'});
-	const ref = await captureNativeReference(composition, 0, {
-		omitBackground: false,
-	});
-	expect((await countNativePixels(ref, actual)).mismatchedPixels).toBe(0);
-});
+		});
+		const ctx = (await result.canvas()).getContext('2d')!;
+		const expected = new OffscreenCanvas(48, 24).getContext('2d')!;
+		expected.fillStyle = 'white';
+		expected.fillRect(0, 0, 48, 24);
+		// Firefox paints the nested foreignObject. Chromium and WebKit
+		// omit it from the native use instance.
+		if (mode !== 'html-owner' || t.task.file.projectName === 'firefox') {
+			expected.fillStyle = 'lime';
+			expected.fillRect(0, 0, 24, 24);
+		}
+
+		const pixels = expected.getImageData(0, 0, 48, 24).data;
+		expect(
+			ctx.getImageData(0, 0, 48, 24).data.every((v, i) => v === pixels[i]),
+		).toBe(true);
+	},
+);
