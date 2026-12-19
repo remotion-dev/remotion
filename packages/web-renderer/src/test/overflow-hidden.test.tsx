@@ -112,6 +112,7 @@ test('bounds a clipped blur before allocating its canvas', (t) => {
 		const bounds = getPrecomposeRectForFilter({
 			element,
 			omitShadow: null,
+			filterRoot: null,
 			filter: 'blur(4px)',
 		});
 		const expected = 124 + 2 * margin;
@@ -136,6 +137,7 @@ test.each(['x', 'y'])(
 			const bounds = getPrecomposeRectForFilter({
 				element,
 				omitShadow: null,
+				filterRoot: null,
 				filter: 'blur(4px)',
 			});
 			expect([bounds.width, bounds.height]).toEqual(

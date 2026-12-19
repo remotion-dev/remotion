@@ -165,6 +165,8 @@ test('preserves the visibility of an icon revealed by an embedded blob import', 
 		.toBe(1);
 	const visibility = Object.assign(new WeakMap<Element, string>(), {
 		backgrounds: new WeakMap<Element, string>(),
+		svgInstances: null,
+		visibleInstances: null,
 		useVariables: new WeakMap<Element, Map<string, string>>(),
 	});
 	for (const node of [svg, ...svg.querySelectorAll('*')])
