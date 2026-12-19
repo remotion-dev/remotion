@@ -783,7 +783,7 @@ test('resolves nested SVG instance visibility for each filtered frame', async (t
 	const Component = () => {
 		const frame = useCurrentFrame();
 		return (
-			<div style={{width: 640, height: 32, background: 'white'}}>
+			<div style={{width: 704, height: 32, background: 'white'}}>
 				<style>
 					{
 						'.instance-alias { --show: var(--outer, hidden) } #instance-defs { --show: hidden !important }'
@@ -823,6 +823,8 @@ test('resolves nested SVG instance visibility for each filtered frame', async (t
 					'enclosing-alias',
 					'inline-alias',
 					'instance-display',
+					'sheet-display',
+					'nested-display',
 				].map((name, index) => (
 					<div
 						key={name}
@@ -841,6 +843,11 @@ test('resolves nested SVG instance visibility for each filtered frame', async (t
 							height={32}
 							style={{display: frame === 1 ? 'none' : 'block'}}
 						>
+							{name === 'sheet-display' ? (
+								<style>
+									{'#icon-sheet-display {display:var(--layout,none)}'}
+								</style>
+							) : null}
 							{name === 'losing-inline' ? (
 								<style>
 									{'#icon-losing-inline{visibility:hidden!important}'}
@@ -901,11 +908,13 @@ test('resolves nested SVG instance visibility for each filtered frame', async (t
 									}
 									id={'icon-' + name}
 									display={
-										name === 'instance-display'
-											? 'var(--display,none)'
-											: name === 'hidden-rect'
-												? 'none'
-												: undefined
+										name === 'nested-display'
+											? 'var(--layout,none)'
+											: name === 'instance-display'
+												? 'var(--display,none)'
+												: name === 'hidden-rect'
+													? 'none'
+													: undefined
 									}
 									style={{
 										...(name === 'local-alias'
@@ -929,15 +938,17 @@ test('resolves nested SVG instance visibility for each filtered frame', async (t
 										className={name === 'alias' ? 'instance-alias' : undefined}
 										href={'#icon-' + name}
 										style={
-											name === 'inline-alias'
-												? ({
-														'--show': 'var(--outer,hidden)',
-													} as React.CSSProperties)
-												: name === 'scoped-alias'
-													? ({'--outer': 'hidden'} as React.CSSProperties)
-													: name === 'override'
-														? ({'--show': 'hidden'} as React.CSSProperties)
-														: undefined
+											name === 'nested-display'
+												? ({'--layout': 'block'} as React.CSSProperties)
+												: name === 'inline-alias'
+													? ({
+															'--show': 'var(--outer,hidden)',
+														} as React.CSSProperties)
+													: name === 'scoped-alias'
+														? ({'--outer': 'hidden'} as React.CSSProperties)
+														: name === 'override'
+															? ({'--show': 'hidden'} as React.CSSProperties)
+															: undefined
 										}
 									/>
 								</g>
@@ -969,6 +980,7 @@ test('resolves nested SVG instance visibility for each filtered frame', async (t
 								}
 								style={
 									{
+										...(name === 'sheet-display' ? {'--layout': 'block'} : {}),
 										...(name === 'instance-display'
 											? {'--display': frame === 0 ? 'block' : 'none'}
 											: {}),
@@ -986,7 +998,7 @@ test('resolves nested SVG instance visibility for each filtered frame', async (t
 	const composition = {
 		id: 'filter-instances',
 		component: Component,
-		width: 640,
+		width: 704,
 		height: 32,
 		durationInFrames: 3,
 		fps: 30,
