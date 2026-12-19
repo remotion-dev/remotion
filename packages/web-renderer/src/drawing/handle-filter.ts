@@ -7,6 +7,16 @@ import {getLinearLayers} from './linear-layers';
 import {getSvgFilterGeometry, rebaseSvgFilter} from './svg-filter-geometry';
 import {needsCjkFilterGroup} from './text/cjk';
 
+// Native canvas filters need group bounds when painting descendants.
+// Drop shadows, SVG references and the image fallback already have
+// dedicated surface sizing.
+export const isCanvasFilterSubtree = (element: Element, filter: string) =>
+	element instanceof HTMLElement &&
+	element.childElementCount > 0 &&
+	'filter' in OffscreenCanvasRenderingContext2D.prototype &&
+	!filter.includes('url(') &&
+	!filter.includes('drop-shadow(');
+
 /**
  * Gets the precompose rect for an element with a filter that requires precompositing.
  * Expands the element's bounding rect (including all children) to accommodate drop-shadow spread.
@@ -23,13 +33,11 @@ export const getPrecomposeRectForFilter = ({
 		element,
 		'subtree',
 		true,
-		// Even a leaf can paint a box-shadow beyond its border box.
-		filter.includes('blur(') ||
-			filter.includes('drop-shadow(') ||
-			// Include descendant filter halos in the flattened source.
-			(element instanceof HTMLElement &&
-				element.childElementCount > 0 &&
-				!filter.includes('url(')) ||
+		// Include full shadow ink on zoomed filters, even on a leaf. Extra
+		// text padding on ordinary groups can exceed WebKit's filter limit.
+		((filter.includes('blur(') || filter.includes('drop-shadow(')) &&
+			(element.currentCSSZoom ?? 1) !== 1) ||
+			isCanvasFilterSubtree(element, filter) ||
 			(element.hasChildNodes() &&
 				getLinearLayers(getComputedStyle(element)) !== null)
 			? 'stacked-gradient'

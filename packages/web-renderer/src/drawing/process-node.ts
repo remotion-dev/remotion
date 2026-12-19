@@ -34,6 +34,7 @@ import {
 	applySvgFilterToPrecomposedCanvas,
 	scaleFilterLengths,
 	getPrecomposeRectForFilter,
+	isCanvasFilterSubtree,
 } from './handle-filter';
 import {
 	getPrecomposeRectForMask,
@@ -705,7 +706,7 @@ export const processNode = async ({
 		const boundedFilter =
 			filter &&
 			!filter.includes('url(') &&
-			((element instanceof HTMLElement && element.childElementCount > 0) ||
+			(isCanvasFilterSubtree(element, filter) ||
 				((filter.includes('blur(') || filter.includes('drop-shadow(')) &&
 					(element.currentCSSZoom ?? 1) !== 1));
 		const clipToParent =
