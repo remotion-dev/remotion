@@ -16,16 +16,15 @@ export const getPaddingBox = (
 	);
 };
 
-export const getContentBox = (
-	rect: DOMRect,
+const insetPadding = (
+	paddingBox: DOMRect,
 	computedStyle: CSSStyleDeclaration,
-	zoom: number,
-): DOMRect => {
-	const paddingBox = getPaddingBox(rect, computedStyle, zoom);
-	const paddingLeft = parseFloat(computedStyle.paddingLeft) * zoom;
-	const paddingRight = parseFloat(computedStyle.paddingRight) * zoom;
-	const paddingTop = parseFloat(computedStyle.paddingTop) * zoom;
-	const paddingBottom = parseFloat(computedStyle.paddingBottom) * zoom;
+	used: (value: number) => number,
+) => {
+	const paddingLeft = used(parseFloat(computedStyle.paddingLeft));
+	const paddingRight = used(parseFloat(computedStyle.paddingRight));
+	const paddingTop = used(parseFloat(computedStyle.paddingTop));
+	const paddingBottom = used(parseFloat(computedStyle.paddingBottom));
 
 	return new DOMRect(
 		paddingBox.left + paddingLeft,
@@ -34,6 +33,31 @@ export const getContentBox = (
 		paddingBox.height - paddingTop - paddingBottom,
 	);
 };
+
+export const getContentBox = (
+	rect: DOMRect,
+	computedStyle: CSSStyleDeclaration,
+	zoom: number,
+): DOMRect => {
+	return insetPadding(
+		getPaddingBox(rect, computedStyle, zoom),
+		computedStyle,
+		(value) => value * zoom,
+	);
+};
+
+// Chromium truncates each used padding after zoom. Rounding the original
+// CSS value with the final edge can erase a one-pixel content box.
+export const getChromiumContentBox = (
+	rect: DOMRect,
+	computedStyle: CSSStyleDeclaration,
+	zoom: number,
+) =>
+	insetPadding(
+		getPaddingBox(rect, computedStyle, zoom),
+		computedStyle,
+		(value) => Math.floor(Math.fround(value * zoom) * 64) / 64,
+	);
 
 export const getBoxBasedOnBackgroundClip = (
 	rect: DOMRect,

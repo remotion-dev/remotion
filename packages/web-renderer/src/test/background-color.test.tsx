@@ -79,6 +79,24 @@ test('snaps the clipped solid background after subtracting fractional padding', 
 			height: 64,
 			component: () => (
 				<div style={{width: 128, height: 64, background: 'white'}}>
+					{[1, 2].map((zoom) => (
+						<div
+							key={zoom}
+							style={{position: 'absolute', left: zoom * 16, top: 48}}
+						>
+							<div
+								style={{
+									zoom,
+									width: 1,
+									height: 1,
+									boxSizing: 'content-box',
+									padding: zoom === 1 ? '.499px' : '.2495px',
+									backgroundColor: 'red',
+									backgroundClip: 'content-box',
+								}}
+							/>
+						</div>
+					))}
 					{/* Quantized layout leaves a negative content width straddling x=0.5. */}
 					<div
 						style={{
@@ -154,6 +172,9 @@ test('snaps the clipped solid background after subtracting fractional padding', 
 		[114, 8],
 	])
 		expected.fillRect(x, 33, width, 12);
+	// Chromium truncates each inset to 31/64 of a CSS pixel before snapping.
+	expected.fillRect(16, 48, 1, 1);
+	expected.fillRect(32, 48, 2, 2);
 	expect(ctx.getImageData(0, 0, 128, 64).data).toEqual(
 		expected.getImageData(0, 0, 128, 64).data,
 	);

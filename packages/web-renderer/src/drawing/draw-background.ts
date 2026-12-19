@@ -4,7 +4,10 @@ import {createLayer} from '../take-screenshot';
 import {splitAtTopLevel} from './background-image-rect';
 import {getBlendMode} from './calculate-transforms';
 import {getBackgroundFill, isColorTransparent} from './get-background-fill';
-import {getBoxBasedOnBackgroundClip} from './get-padding-box';
+import {
+	getBoxBasedOnBackgroundClip,
+	getChromiumContentBox,
+} from './get-padding-box';
 import {hasPreserve3dParent} from './isolation';
 import type {Layer} from './linear-layers';
 import {parseUrlFunction} from './mask-image';
@@ -125,16 +128,6 @@ export const drawBackground = async ({
 			/Chrome\/|Chromium\//.test(agent)) ||
 			(isWebKit(agent) && computedStyle.filter === 'none'));
 	const paintBox = snapGradient ? snapGradientBox(rect) : backgroundBox;
-	const clippedBox = getBoxBasedOnBackgroundClip(
-		paintBox,
-		computedStyle,
-		backgroundClip,
-		zoom,
-	);
-
-	// DOMRect normalizes the edges of negative sizes. Quantized padding can
-	// otherwise turn an empty content box into a one-pixel stripe.
-	if (clippedBox.width <= 0 || clippedBox.height <= 0) return;
 	// Chromium snaps opposite layout edges independently before filtering.
 	// Resolve padding and border insets first so rounding cannot expand empty content.
 	// A fractional layout position and paint translation can add up to
@@ -148,6 +141,19 @@ export const drawBackground = async ({
 		backgroundImage === 'none' &&
 		computedStyle.borderRadius === '0px' &&
 		/Chrome\/|Chromium\//.test(agent);
+	const clippedBox =
+		snapSolid && backgroundClip === 'content-box'
+			? getChromiumContentBox(paintBox, computedStyle, zoom)
+			: getBoxBasedOnBackgroundClip(
+					paintBox,
+					computedStyle,
+					backgroundClip,
+					zoom,
+				);
+
+	// DOMRect normalizes the edges of negative sizes. Quantized padding can
+	// otherwise turn an empty content box into a one-pixel stripe.
+	if (clippedBox.width <= 0 || clippedBox.height <= 0) return;
 	const boundingRect = snapSolid ? snapGradientBox(clippedBox) : clippedBox;
 	if (boundingRect.width <= 0 || boundingRect.height <= 0) {
 		return;
