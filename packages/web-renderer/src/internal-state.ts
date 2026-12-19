@@ -62,6 +62,9 @@ export const makeInternalState = ({
 
 	return {
 		textAncestorY: 0,
+		// Layer boundaries affect paint, not CSS inheritance or float layout.
+		layoutRoot: null as Element | null,
+		filteredLayer: null as Element | null,
 		disableTextSnap: null as boolean | null,
 		overflowClips: new Set<
 			(

@@ -723,6 +723,7 @@ const suspendTransitions = (parent: HTMLElement | SVGElement) => {
 };
 
 export const calculateTransforms = ({
+	filterHandled = false,
 	textMeasurement,
 	element,
 	rootElement,
@@ -733,6 +734,7 @@ export const calculateTransforms = ({
 	rootElement: HTMLElement | SVGElement;
 	transformStyleCache: TransformStyleCache;
 	isolated: boolean;
+	filterHandled?: boolean;
 	textMeasurement: TextMeasurement | null;
 }) => {
 	// Compute the cumulative transform by traversing parent nodes
@@ -844,8 +846,9 @@ export const calculateTransforms = ({
 						hasClippedOverflow(element, computedStyle))) ||
 				needsCjkFilterGroup(element, computedStyle.filter);
 
-			filterForPrecompositing =
-				needsGroup && computedStyle.filter !== 'none'
+			filterForPrecompositing = filterHandled
+				? null
+				: needsGroup && computedStyle.filter !== 'none'
 					? computedStyle.filter
 					: filterRequiresPrecompositing(computedStyle.filter);
 
@@ -879,7 +882,16 @@ export const calculateTransforms = ({
 			}
 
 			// Keep the filter's containing block while removing its visual effect.
-			if (filterForPrecompositing) overrides.push(['filter', 'opacity(1)']);
+			// The DOM walk skips a filter already applied by its outer layer.
+			// Keep the real value for children using filter:inherit. Standalone SVG
+			// serialization must still neutralize the filter inside the image.
+			if (
+				filterForPrecompositing &&
+				(!(element instanceof HTMLElement) ||
+					!element.childElementCount ||
+					filterForPrecompositing.includes('url('))
+			)
+				overrides.push(['filter', 'opacity(1)']);
 			const {style} = parent;
 			const originals = overrides.map(([property]) => ({
 				property,

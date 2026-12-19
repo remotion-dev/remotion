@@ -246,3 +246,83 @@ test.for(['none', 'rotate(90deg)'])(
 		).toBe(0);
 	},
 );
+
+test('applies inherited filters inside a filtered opacity group', async (t) => {
+	if (!('filter' in OffscreenCanvasRenderingContext2D.prototype))
+		return t.skip();
+	const result = await renderStillOnWeb({
+		composition: {
+			id: 'filter-inherit',
+			width: 40,
+			height: 40,
+			fps: 30,
+			durationInFrames: 1,
+			component: () => (
+				<div style={{filter: 'invert(1)'}}>
+					<style>{'.inherit-filter {filter:inherit}'}</style>
+					<div
+						className="inherit-filter"
+						style={{
+							width: 40,
+							height: 40,
+							opacity: 0.5,
+							backgroundColor: 'red',
+						}}
+					/>
+				</div>
+			),
+		},
+		licenseKey: 'free-license',
+		frame: 0,
+		inputProps: {},
+		allowHtmlInCanvas: false,
+	});
+	const ctx = (await result.canvas()).getContext('2d')!;
+	expect(Array.from(ctx.getImageData(20, 20, 1, 1).data)).toEqual([
+		255, 0, 0, 128,
+	]);
+});
+
+test('keeps outer float exclusions when a filter creates a layer', async (t) => {
+	if (!('filter' in OffscreenCanvasRenderingContext2D.prototype))
+		return t.skip();
+	const render = async (filter: string) => {
+		const result = await renderStillOnWeb({
+			composition: {
+				id: 'float-filter',
+				width: 240,
+				height: 144,
+				fps: 30,
+				durationInFrames: 1,
+				component: () => (
+					<div style={{width: 240, height: 144}}>
+						<div
+							style={{
+								float: 'left',
+								width: 110,
+								height: 52,
+								background: 'blue',
+							}}
+						/>
+						<div style={{filter}}>
+							<div style={{font: '20px/24px Arial'}}>
+								This text wraps around the preceding float before filling the
+								full width of the paragraph.
+							</div>
+						</div>
+					</div>
+				),
+			},
+			licenseKey: 'free-license',
+			frame: 0,
+			inputProps: {},
+			allowHtmlInCanvas: false,
+		});
+		return result.blob({format: 'png'});
+	};
+
+	expect(
+		(await compareNativePixels(await render('none'), await render('blur(0px)')))
+			.mismatchedPixels,
+	).toBe(0);
+});

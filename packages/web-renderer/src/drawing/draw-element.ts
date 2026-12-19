@@ -234,7 +234,8 @@ export const drawElement = async ({
 
 	const finishFilter = setFilter({
 		ctx: context,
-		filter: computedStyle.filter,
+		filter:
+			internalState.filteredLayer === element ? 'none' : computedStyle.filter,
 		scale,
 	});
 
