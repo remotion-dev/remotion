@@ -60,6 +60,7 @@ export const handleTextNode = async ({
 			context,
 			element: span,
 			draw: drawText({
+				rootElement,
 				textMeasurement,
 				span,
 				logLevel,

@@ -812,7 +812,7 @@ export const scrollMovesElement = (element: Element, scroller: Element) => {
 	return true;
 };
 
-const hasFractionalScroll = (element: Element, root: Element) => {
+export const hasFractionalScroll = (element: Element, root: Element) => {
 	for (let node = element.parentElement; node; node = node.parentElement) {
 		if (hasOwnFractionalScroll(node) && scrollMovesElement(element, node))
 			return true;

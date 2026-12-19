@@ -1,4 +1,4 @@
-import {expect, test} from 'vitest';
+import {expect, test, vi} from 'vitest';
 import '../symbol-dispose';
 import {renderStillOnWeb} from '../render-still-on-web';
 import {expectNativePixels} from './expect-native-pixels';
@@ -151,3 +151,50 @@ test.for(['fixed', 'sticky'] as const)(
 		).toBeGreaterThan(0);
 	},
 );
+
+test('retains half-pixel baseline movement under fractional scrolling at scale one', async (t) => {
+	if (t.task.file.projectName !== 'chromium') return t.skip();
+	const paint = vi.spyOn(
+		OffscreenCanvasRenderingContext2D.prototype,
+		'fillText',
+	);
+	t.onTestFinished(() => {
+		paint.mockRestore();
+	});
+	await renderStillOnWeb({
+		composition: {
+			...composition,
+			width: 400,
+			height: 300,
+			component: () => (
+				<div
+					ref={(node) => {
+						// Model a HiDPI scroll offset even when scrollTop rounds to integers.
+						if (node)
+							Object.defineProperty(node, 'scrollTop', {
+								value: 0.5,
+								configurable: true,
+							});
+					}}
+					style={{
+						position: 'absolute',
+						inset: 0,
+						overflow: 'hidden',
+						font: '200px/300px Arial',
+					}}
+				>
+					<span>A</span>
+					<span style={{position: 'relative', top: -0.5}}>B</span>
+				</div>
+			),
+		},
+		frame: 0,
+		scale: 1,
+		licenseKey: 'free-license',
+		inputProps: {},
+		allowHtmlInCanvas: false,
+	});
+	const baseline = (letter: string) =>
+		paint.mock.calls.find(([text]) => text === letter)?.[2];
+	expect(baseline('B')).toBe(baseline('A')! - 0.5);
+});

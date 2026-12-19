@@ -1,6 +1,7 @@
 import type {LogLevel} from 'remotion';
 import {Internals} from 'remotion';
 import {
+	hasFractionalScroll,
 	snapTextOffset,
 	scrollMovesElement,
 	type TextMeasurement,
@@ -21,6 +22,7 @@ const canvasTextRendering: Record<string, CanvasTextRendering> = {
 
 export const drawText = ({
 	textMeasurement,
+	rootElement,
 	span,
 	logLevel,
 	onlyBackgroundClipText,
@@ -28,6 +30,7 @@ export const drawText = ({
 	scale,
 }: {
 	textMeasurement: TextMeasurement;
+	rootElement: Element;
 	span: HTMLSpanElement;
 	logLevel: LogLevel;
 	parentRect: DOMRect;
@@ -248,6 +251,17 @@ export const drawText = ({
 
 			const scrollDeviceY =
 				Math.sign(scrollOrigin) * Math.round(Math.abs(scrollOrigin));
+			// Token bounds already include the scroll displacement. Rounding a
+			// fractionally scrolled baseline would undo that movement.
+			const snapUnitBaseline =
+				layerTop === null &&
+				isChromium &&
+				scale === 1 &&
+				ctm.a === 1 &&
+				ctm.d === 1 &&
+				ctm.b === 0 &&
+				ctm.c === 0 &&
+				!hasFractionalScroll(span, rootElement);
 			const baseline = (token: {rect: DOMRect}) => {
 				const y =
 					token.rect.top +
@@ -273,15 +287,7 @@ export const drawText = ({
 				// Chromium snaps the CSS baseline even for large glyphs.
 				// A translated layer already snapped localY before applying the
 				// CSS translation. Snapping again would discard fractional motion.
-				if (
-					layerTop === null &&
-					isChromium &&
-					scale === 1 &&
-					ctm.a === 1 &&
-					ctm.d === 1 &&
-					ctm.b === 0 &&
-					ctm.c === 0
-				) {
+				if (snapUnitBaseline) {
 					return Math.round(localY + ctm.f) - ctm.f;
 				}
 
