@@ -79,6 +79,21 @@ test('snaps the clipped solid background after subtracting fractional padding', 
 			height: 64,
 			component: () => (
 				<div style={{width: 128, height: 64, background: 'white'}}>
+					{/* Quantized layout leaves a negative content width straddling x=0.5. */}
+					<div
+						style={{
+							position: 'absolute',
+							top: 48,
+							left: 0.25,
+							width: 0.5,
+							height: 14,
+							boxSizing: 'border-box',
+							padding: '0 .26px',
+							backgroundColor: 'red',
+							backgroundClip: 'content-box',
+						}}
+					/>
+
 					{[0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875].map((part, i) => (
 						<div key={part}>
 							{[10.25, 1.25].map((width, row) => (

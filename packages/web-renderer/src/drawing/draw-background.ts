@@ -132,6 +132,9 @@ export const drawBackground = async ({
 		zoom,
 	);
 
+	// DOMRect normalizes the edges of negative sizes. Quantized padding can
+	// otherwise turn an empty content box into a one-pixel stripe.
+	if (clippedBox.width <= 0 || clippedBox.height <= 0) return;
 	// Chromium snaps opposite layout edges independently before filtering.
 	// Resolve padding and border insets first so rounding cannot expand empty content.
 	// Avoid walking the ancestor chain for ordinary integral fills.
