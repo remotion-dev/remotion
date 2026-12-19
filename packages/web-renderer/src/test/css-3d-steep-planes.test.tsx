@@ -3,6 +3,7 @@ import {AbsoluteFill} from 'remotion';
 import {expect, test, vi} from 'vitest';
 import {page} from 'vitest/browser';
 import {hasHardImageEdges} from '../drawing/has-hard-image-edges';
+import {makeProjectedFill} from '../drawing/projected-fill';
 import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
 import {expectExactPixels, makeNativeGrid} from './expect-native-pixels';
@@ -595,23 +596,7 @@ const steepPlaneAtOrigin = {
 // Each scene gets its own timeout and failure report on software CI runners.
 const groups = [nestedTilt, movingParent, ...clippedCards];
 const acceleratedGroups = [
-	// The Canvas fallback rounds coverage differently where a tilted edge overlaps a translucent face.
-	{
-		...makeNativeGrid(
-			{
-				columns: 2,
-				cases: [
-					diagonalCrossings,
-					flatOrthographicCrossings,
-					flatFaceCrossings,
-					filteredFractionalCrossings,
-				].map((composition) => ({composition, frame: 0})),
-			},
-			'white',
-		),
-		id: 'translucent-plane-crossings',
-	},
-	orthographicFaces,
+	filteredFractionalCrossings,
 	// Both axes regressed at 29.969. Keep one control across the snap threshold.
 	...clippedWalls.filter(({id}) =>
 		[
@@ -809,6 +794,10 @@ test('renders parallel floors in both paint orders and at overlapping depths', a
 
 for (const composition of [
 	fractionalCrossings,
+	flatOrthographicCrossings,
+	flatFaceCrossings,
+	orthographicFaces,
+	diagonalCrossings,
 	fadingCrossings,
 	perspectiveCrossings,
 ]) {
@@ -839,6 +828,17 @@ for (const composition of [
 
 		if (await navigator.gpu?.requestAdapter()) {
 			await check();
+			if (composition === orthographicFaces) {
+				const request = vi
+					.spyOn(GPUAdapter.prototype, 'requestDevice')
+					.mockRejectedValue(new Error('Device unavailable'));
+				try {
+					await check();
+					expect(request).toHaveBeenCalled();
+				} finally {
+					request.mockRestore();
+				}
+			}
 		}
 
 		const adapter = navigator.gpu
@@ -847,11 +847,164 @@ for (const composition of [
 		try {
 			await check();
 			if (adapter) expect(adapter).toHaveBeenCalled();
+			if (adapter && composition === orthographicFaces) {
+				adapter.mockRejectedValue(new Error('Adapter unavailable'));
+				await check();
+			}
 		} finally {
 			adapter?.mockRestore();
 		}
 	});
 }
+
+const projectedPanel = {
+	matrix: new DOMMatrix().translate(4, 4),
+	dimensions: new DOMRect(0, 0, 12, 12),
+	sampleThinStrip: false,
+	color: 'rgb(255, 0, 0)',
+	opacity: 1,
+};
+
+test.for(['missing', 'throw', 'abort'] as const)(
+	'releases the device when the projected WebGPU context fails (%s)',
+	async (mode, t) => {
+		if (
+			t.task.file.projectName !== 'chromium' ||
+			!(await navigator.gpu?.requestAdapter())
+		)
+			return t.skip();
+		const ctx = new OffscreenCanvas(24, 24).getContext('2d')!;
+		const controller = new AbortController();
+		const renderer = makeProjectedFill(controller.signal);
+		const destroy = vi.spyOn(GPUDevice.prototype, 'destroy');
+		const contexts = vi.spyOn(OffscreenCanvas.prototype, 'getContext');
+		try {
+			if (mode === 'abort')
+				contexts.mockImplementationOnce(() => {
+					controller.abort();
+					return null;
+				});
+			else if (mode === 'missing') contexts.mockReturnValueOnce(null);
+			else
+				contexts.mockImplementationOnce(() => {
+					throw new Error('Cannot initialize the canvas');
+				});
+			const painted = await renderer.draw(ctx, [projectedPanel]);
+			expect(contexts.mock.calls[0][0]).toBe('webgpu');
+			expect(destroy).toHaveBeenCalledTimes(1);
+			if (mode === 'abort') {
+				expect(painted).toBe(false);
+				expect(contexts).toHaveBeenCalledTimes(1);
+				return;
+			}
+
+			expect(contexts.mock.calls[1][0]).toBe('webgl2');
+			if (!contexts.mock.results[1].value) {
+				expect(painted).toBe(false);
+				return;
+			}
+
+			expect(painted).toBe(true);
+			expect([...ctx.getImageData(8, 8, 1, 1).data]).toEqual([255, 0, 0, 255]);
+		} finally {
+			renderer[Symbol.dispose]();
+			contexts.mockRestore();
+			destroy.mockRestore();
+		}
+	},
+);
+test('keeps projected WebGL backdrops isolated across concurrent exports', async (t) => {
+	if (t.task.file.projectName !== 'chromium') return t.skip();
+	const adapter = navigator.gpu
+		? vi.spyOn(navigator.gpu, 'requestAdapter').mockResolvedValue(null)
+		: null;
+	const contexts = vi.spyOn(OffscreenCanvas.prototype, 'getContext');
+	const first = makeProjectedFill(null);
+	const second = makeProjectedFill(null);
+	const a = new OffscreenCanvas(24, 24).getContext('2d')!;
+	const b = new OffscreenCanvas(73, 37).getContext('2d')!;
+	b.fillStyle = 'blue';
+	b.fillRect(0, 0, 73, 37);
+	const translucent = {...projectedPanel, opacity: 0.5};
+	try {
+		const painted = await Promise.all([
+			first.draw(a, [projectedPanel]),
+			second.draw(b, [translucent]),
+		]);
+		const gl = contexts.mock.calls.flatMap(([type], index) =>
+			type === 'webgl2' ? [contexts.mock.results[index].value] : [],
+		);
+		expect(gl).toHaveLength(2);
+		if (gl.every((context) => context === null)) return t.skip();
+		expect(gl[0]).not.toBe(gl[1]);
+		expect(painted).toEqual([true, true]);
+		expect([...a.getImageData(8, 8, 1, 1).data]).toEqual([255, 0, 0, 255]);
+		expect([...b.getImageData(8, 8, 1, 1).data]).toEqual([127, 0, 128, 255]);
+		first[Symbol.dispose]();
+		expect(
+			await second.draw(b, [
+				{...projectedPanel, matrix: new DOMMatrix().translate(60, 24)},
+			]),
+		).toBe(true);
+		expect([...b.getImageData(8, 8, 1, 1).data]).toEqual([127, 0, 128, 255]);
+		expect([...b.getImageData(64, 28, 1, 1).data]).toEqual([255, 0, 0, 255]);
+		expect([...b.getImageData(72, 36, 1, 1).data]).toEqual([0, 0, 255, 255]);
+	} finally {
+		first[Symbol.dispose]();
+		second[Symbol.dispose]();
+		contexts.mockRestore();
+		adapter?.mockRestore();
+	}
+});
+test.for(['abort', 'dispose', 'lost', 'unavailable'] as const)(
+	'releases the projected WebGL surface on %s without changing the next frame',
+	async (action, t) => {
+		if (t.task.file.projectName !== 'chromium') return t.skip();
+		const controller = new AbortController();
+		const renderer = makeProjectedFill(controller.signal);
+		const ctx = new OffscreenCanvas(24, 24).getContext('2d')!;
+		const adapter = navigator.gpu
+			? vi.spyOn(navigator.gpu, 'requestAdapter').mockResolvedValue(null)
+			: null;
+		const contexts = vi.spyOn(OffscreenCanvas.prototype, 'getContext');
+		try {
+			if (action === 'unavailable') contexts.mockReturnValue(null);
+			const painted = await renderer.draw(ctx, [projectedPanel]);
+			if (action === 'unavailable') {
+				expect(painted).toBe(false);
+			} else {
+				const gl = contexts.mock.results.find(
+					(r) =>
+						typeof WebGL2RenderingContext !== 'undefined' &&
+						r.value instanceof WebGL2RenderingContext,
+				)?.value as WebGL2RenderingContext | undefined;
+				if (!gl) return t.skip();
+				expect(painted).toBe(true);
+				expect([...ctx.getImageData(8, 8, 1, 1).data]).toEqual([
+					255, 0, 0, 255,
+				]);
+				if (action === 'lost') {
+					const extension = gl.getExtension('WEBGL_lose_context');
+					if (!extension) return t.skip();
+					extension.loseContext();
+				} else {
+					if (action === 'abort') controller.abort();
+					else renderer[Symbol.dispose]();
+					expect(gl.canvas.width).toBe(0);
+				}
+			}
+
+			ctx.fillStyle = 'lime';
+			ctx.fillRect(0, 0, 24, 24);
+			expect(await renderer.draw(ctx, [projectedPanel])).toBe(false);
+			expect([...ctx.getImageData(8, 8, 1, 1).data]).toEqual([0, 255, 0, 255]);
+		} finally {
+			contexts.mockRestore();
+			adapter?.mockRestore();
+			renderer[Symbol.dispose]();
+		}
+	},
+);
 
 test('keeps fractional depth crossings on the snapped plane without WebGPU', async (t) => {
 	if (t.task.file.projectName !== 'chromium' || hasHardImageEdges()) {
