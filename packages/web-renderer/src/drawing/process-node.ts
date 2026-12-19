@@ -459,7 +459,9 @@ export const processNode = async ({
 						element,
 						'subtree',
 						true,
-						precompositing.needsSvgClip !== null || opacity < 1,
+						precompositing.needsSvgClip !== null || opacity < 1
+							? true
+							: 'zoomed',
 					),
 				}),
 			);
