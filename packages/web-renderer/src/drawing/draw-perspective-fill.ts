@@ -1,6 +1,6 @@
 import type {InternalState} from '../internal-state';
 import {getNarrowerRect} from './clamp-rect-to-parent-bounds';
-import {getPreTransformRect} from './get-pretransform-rect';
+import {getPreTransformRect, visibleSource} from './get-pretransform-rect';
 import {hasHardImageEdges} from './has-hard-image-edges';
 import type {ProjectedPanel} from './projected-fill';
 import {roundToExpandRect} from './round-to-expand-rect';
@@ -33,7 +33,15 @@ const layerBounds = (rect: DOMRect, source: DOMRect) => {
 // bounds then limit the render pass. A tilted layer can lose additional
 // rows or columns in this second step when the first crop moved a corner.
 const cropGroup = (source: DOMRect, matrix: DOMMatrix, viewport: DOMRect) => {
-	const visible = getPreTransformRect(viewport, matrix, source);
+	// The inverse scale guard limits texture allocation. A solid face needs
+	// no texture, so intersect its finite source with the viewport directly
+	// if the inverse would discard a highly compressed plane.
+	const crop = (clipRect: DOMRect, rect: DOMRect) =>
+		getPreTransformRect(clipRect, matrix, rect) ??
+		(matrix.m14 === 0 && matrix.m24 === 0
+			? visibleSource(rect, clipRect, matrix)
+			: null);
+	const visible = crop(viewport, source);
 	if (!visible) return null;
 
 	const layer = getNarrowerRect({
@@ -46,7 +54,7 @@ const cropGroup = (source: DOMRect, matrix: DOMMatrix, viewport: DOMRect) => {
 		secondRect: roundToExpandRect(transformDOMRect({rect: layer, matrix})),
 	});
 	if (target.width <= 0 || target.height <= 0) return null;
-	const pass = getPreTransformRect(target, matrix, layer);
+	const pass = crop(target, layer);
 	if (!pass) return null;
 
 	const bounds = getNarrowerRect({

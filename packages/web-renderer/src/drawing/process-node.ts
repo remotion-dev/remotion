@@ -457,6 +457,31 @@ export const processNode = async ({
 		// WebKit's native capture still clips these decorations to host visibility.
 		const projectedFace =
 			candidate && !isWebKit(navigator.userAgent) ? candidate : null;
+		const paintSolid = () => {
+			// A rounded plane that could not be rasterized still needs its CSS corners.
+			const generated = candidate?.radius ? null : candidate;
+			const fill =
+				generated ??
+				(!hidden && ((!needsGroup && context.filter === 'none') || opacity < 1)
+					? getProjectedFill(element, transforms)
+					: null);
+			return (
+				fill &&
+				drawPerspectiveFill({
+					panels: null,
+					opacity,
+					in3DGroup: fill.in3DGroup,
+					projectedFill: internalState.projectedFill,
+					context,
+					dimensions: fill.dimensions,
+					matrix: fill.matrix,
+					parentRect,
+					scale,
+					color: generated?.color ?? computedStyle.backgroundColor,
+				})
+			);
+		};
+
 		let precomposeRect: DOMRect | null = null;
 		if (precompositing.needsMaskImage || precompositing.needsSvgClip) {
 			precomposeRect = roundToExpandRect(getPrecomposeRectForMask(element));
@@ -482,6 +507,19 @@ export const processNode = async ({
 					}),
 				);
 			} else if (!precompositing.needsFilterPrecompositing) {
+				// The inverse scale cap protects texture allocation. It can also
+				// reject a long solid plane that still covers several device pixels.
+				if (
+					totalMatrix.m14 === 0 &&
+					totalMatrix.m24 === 0 &&
+					totalMatrix.m44 > 0 &&
+					doRectsIntersect(
+						transformDOMRect({matrix: totalMatrix, rect: dimensions}),
+						parentRect,
+					) &&
+					(await paintSolid())
+				)
+					return {type: 'skip-children'};
 				// Only independently projected children can return to the viewport.
 				return preserve3d
 					? {type: 'continue', cleanupAfterChildren: null}
@@ -713,29 +751,7 @@ export const processNode = async ({
 			(await drawPaddedPlane(context, candidate, parentRect))
 		)
 			return {type: 'skip-children'};
-		// A rounded plane that could not be rasterized still needs its CSS corners.
-		const generated = candidate?.radius ? null : candidate;
-		const fill =
-			generated ??
-			(!hidden && ((!needsGroup && context.filter === 'none') || opacity < 1)
-				? getProjectedFill(element, transforms)
-				: null);
-		if (
-			fill &&
-			(await drawPerspectiveFill({
-				panels: null,
-				opacity,
-				in3DGroup: fill.in3DGroup,
-				projectedFill: internalState.projectedFill,
-				context,
-				dimensions: fill.dimensions,
-				matrix: fill.matrix,
-				parentRect,
-				scale,
-				color: generated?.color ?? computedStyle.backgroundColor,
-			}))
-		)
-			return {type: 'skip-children'};
+		if (await paintSolid()) return {type: 'skip-children'};
 
 		const filter = precompositing.needsFilterPrecompositing;
 		const filteredGradients =
