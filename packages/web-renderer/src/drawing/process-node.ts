@@ -799,11 +799,12 @@ export const processNode = async ({
 		const clipToParent =
 			// Crop the capture only. handleMask positions its tiles against
 			// the original element dimensions, independent of the layer rect.
-			(filter
-				? filteredGradients || boundedFilter
-				: opacity < 1 ||
-					precompositing.needsMaskImage ||
-					precompositing.needsBlendMode !== null) &&
+			!filter?.includes('url(') &&
+			(filteredGradients ||
+				boundedFilter ||
+				opacity < 1 ||
+				precompositing.needsMaskImage ||
+				precompositing.needsBlendMode !== null) &&
 			!is3DPrecomposition &&
 			(!precompositing.needsSvgClip ||
 				(boundedFilter && typeof precompositing.needsSvgClip === 'string')) &&
@@ -997,23 +998,22 @@ export const processNode = async ({
 			}),
 		);
 
-		// Only graphs with qualified coordinate mapping can run at raster scales
-		// other than 1. Projected surfaces still need separate region mapping.
-		const svgFilterInput =
-			!is3DPrecomposition && filter?.includes('url(')
-				? {
-						source: drawable,
-						scale: layerScale * getSvgFilterZoom(element),
-						sourceRect: new DOMRect(
-							(dimensions.left - layerRect.left) * layerScale,
-							(dimensions.top - layerRect.top) * layerScale,
-							dimensions.width * layerScale,
-							dimensions.height * layerScale,
-						),
-						filter,
-						ownerDocument: element.ownerDocument,
-					}
-				: null;
+		// Resolve filter coordinates in the layer's local raster before projection.
+		// The plane's sampling density can differ from the export scale.
+		const svgFilterInput = filter?.includes('url(')
+			? {
+					source: drawable,
+					scale: layerScale * getSvgFilterZoom(element),
+					sourceRect: new DOMRect(
+						(dimensions.left - layerRect.left) * layerScale,
+						(dimensions.top - layerRect.top) * layerScale,
+						dimensions.width * layerScale,
+						dimensions.height * layerScale,
+					),
+					filter,
+					ownerDocument: element.ownerDocument,
+				}
+			: null;
 		const useImage =
 			svgFilterInput !== null &&
 			!('filter' in CanvasRenderingContext2D.prototype);

@@ -343,7 +343,14 @@ export const handleSvgClip = async ({
 	scale: number;
 }) => {
 	const image = await createSvgClipMask({
-		zoom: element.currentCSSZoom ?? 1,
+		// Firefox keeps SVG clipPath user units unzoomed. Basic shapes
+		// resolve in the CSS box in all engines.
+		zoom:
+			typeof resource === 'string' ||
+			(element instanceof SVGSVGElement &&
+				!navigator.userAgent.includes('Firefox/'))
+				? (element.currentCSSZoom ?? 1)
+				: null,
 		fill: null,
 		ownerDocument: element.ownerDocument,
 		resource,

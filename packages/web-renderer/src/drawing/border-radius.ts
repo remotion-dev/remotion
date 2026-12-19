@@ -1,3 +1,7 @@
+import {
+	splitAtTopLevel,
+	resolveLengthPercentage,
+} from './background-image-rect';
 import {drawRoundedRectPath} from './draw-rounded';
 import {getBoxBasedOnBackgroundClip} from './get-padding-box';
 
@@ -27,6 +31,11 @@ function parseValue({
 	reference: number;
 }): number {
 	value = value.trim();
+	if (value.includes('('))
+		return Math.max(
+			0,
+			resolveLengthPercentage({value, percentageBasis: reference}),
+		);
 	if (value.endsWith('%')) {
 		const percentage = parseFloat(value);
 		return (percentage / 100) * reference;
@@ -117,15 +126,15 @@ export function parseBorderRadius({
 	height: number;
 }): BorderRadiusCorners {
 	// Split by '/' to separate horizontal and vertical radii
-	const parts = borderRadius.split('/').map((part) => part.trim());
+	const parts = splitAtTopLevel(borderRadius, '/');
 
 	const horizontalPart = parts[0];
 	const verticalPart = parts[1];
 
 	// Split each part into individual values
-	const horizontalValues = horizontalPart.split(/\s+/).filter((v) => v);
+	const horizontalValues = splitAtTopLevel(horizontalPart, ' ');
 	const verticalValues = verticalPart
-		? verticalPart.split(/\s+/).filter((v) => v)
+		? splitAtTopLevel(verticalPart, ' ')
 		: horizontalValues; // If no '/', use horizontal values for vertical
 
 	// Expand shorthand to 4 values

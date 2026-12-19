@@ -130,7 +130,7 @@ export const createSvgClipMask = ({
 	if (resource.clipPathUnits.animVal !== 2) {
 		clip.setAttribute(
 			'transform',
-			`scale(${scale}) ${resource.getAttribute('transform') ?? ''}`,
+			`scale(${scale * (cssZoom ?? 1)}) ${resource.getAttribute('transform') ?? ''}`,
 		);
 	}
 

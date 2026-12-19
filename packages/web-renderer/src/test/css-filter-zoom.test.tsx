@@ -2,7 +2,7 @@ import {expect, test, vi} from 'vitest';
 import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
 import {expectNativePixels} from './expect-native-pixels';
-import {compareNativePixels} from './native-reference';
+import {captureNativeReference, compareNativePixels} from './native-reference';
 
 test('scales drop shadow offsets and blur radii under direct and inherited zoom', async () => {
 	const composition = {
@@ -945,7 +945,10 @@ const guardCaptureSize = () => {
 
 test.for(
 	['100000px 0', '-100000px 0', '0 100000px', '0 -100000px'].flatMap((offset) =>
-		['filter', 'mask', 'blend'].map((group) => ({offset, group})),
+		['filter', 'mask', 'blend', 'bright blend'].map((group) => ({
+			offset,
+			group,
+		})),
 	),
 )(
 	'crops a distant zoomed shadow inside an unzoomed $group group ($offset)',
@@ -965,10 +968,14 @@ test.for(
 					<div
 						style={{
 							width: group === 'mask' ? 160 : 80,
-							mixBlendMode: group === 'blend' ? 'multiply' : undefined,
+							mixBlendMode: group.endsWith('blend') ? 'multiply' : undefined,
 							height: 20,
 							filter:
-								group === 'filter' ? 'drop-shadow(1px 0 0 green)' : undefined,
+								group === 'filter'
+									? 'drop-shadow(1px 0 0 green)'
+									: group === 'bright blend'
+										? 'brightness(2)'
+										: undefined,
 							// The mask uses the full 160px box even when the visible surface is 80px.
 							maskImage:
 								group === 'mask'
@@ -1058,4 +1065,103 @@ test('ignores hidden filter subtrees in mask bounds', async (t) => {
 	expect(ctx.getImageData(0, 0, 100, 100).data).toEqual(
 		expected.getImageData(0, 0, 100, 100).data,
 	);
+});
+
+test('clips a zoomed blur to a single SVG shape after filtering', async () => {
+	const render = async (duplicate: boolean) => {
+		const composition = {
+			id: 'zoomed-svg-clip',
+			width: 100,
+			height: 100,
+			durationInFrames: 1,
+			fps: 30,
+			component: () => (
+				<>
+					<svg width={0} height={0} style={{position: 'absolute'}}>
+						<defs>
+							<clipPath id="zoom-clip">
+								<rect width={25} height={50} />
+								{duplicate ? <rect width={25} height={50} /> : null}
+							</clipPath>
+						</defs>
+					</svg>
+					<svg
+						width={50}
+						height={50}
+						style={{zoom: 2, filter: 'blur(2px)', clipPath: 'url(#zoom-clip)'}}
+					>
+						<rect width={50} height={50} fill="red" />
+					</svg>
+				</>
+			),
+		};
+		const result = await renderStillOnWeb({
+			composition,
+			frame: 0,
+			inputProps: {},
+			licenseKey: 'free-license',
+			allowHtmlInCanvas: false,
+		});
+		if (!duplicate) {
+			// Compare the hard clip boundary independently of blur sampling on the
+			// outer edges. Firefox and Chromium use different SVG user units at zoom.
+			const reference = await createImageBitmap(
+				await captureNativeReference(composition, 0, {omitBackground: false}),
+			);
+			const sample = new OffscreenCanvas(100, 100).getContext('2d')!;
+			sample.drawImage(reference, 0, 0);
+			reference.close();
+			const row = sample.getImageData(20, 50, 60, 1).data;
+			sample.fillStyle = 'white';
+			sample.fillRect(0, 0, 100, 100);
+			sample.drawImage(await result.canvas(), 0, 0);
+			expect(sample.getImageData(20, 50, 60, 1).data).toEqual(row);
+		}
+
+		return result.blob({format: 'png'});
+	};
+
+	expect(
+		(await compareNativePixels(await render(false), await render(true)))
+			.mismatchedPixels,
+	).toBe(0);
+});
+
+test('retains a zoomed shadow and fill with a calculated corner radius', async () => {
+	const render = async (zoom: number) => {
+		const result = await renderStillOnWeb({
+			composition: {
+				id: 'zoomed-calc-corner',
+				width: 120,
+				height: 120,
+				fps: 30,
+				durationInFrames: 1,
+				component: () => (
+					<div
+						style={{
+							zoom,
+							width: 80 / zoom,
+							height: 80 / zoom,
+							borderRadius: zoom === 2 ? 'calc(50% - 5px)' : '30px',
+							backgroundColor: 'red',
+							boxShadow: zoom === 2 ? '10px 10px blue' : '20px 20px blue',
+						}}
+					/>
+				),
+			},
+			frame: 0,
+			inputProps: {},
+			licenseKey: 'free-license',
+			allowHtmlInCanvas: false,
+		});
+		const ctx = (await result.canvas()).getContext('2d')!;
+		expect([...ctx.getImageData(40, 40, 1, 1).data]).toEqual([255, 0, 0, 255]);
+		expect([...ctx.getImageData(90, 60, 1, 1).data]).toEqual([0, 0, 255, 255]);
+		return result.blob({format: 'png'});
+	};
+
+	expect(
+		(await compareNativePixels(await render(1), await render(2)))
+			.mismatchedPixels,
+	).toBe(0);
 });
