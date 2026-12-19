@@ -784,6 +784,7 @@ test('individual translates establish local SVG filter coordinates in WebKit', a
 });
 
 const aliasCases = [
+	'typed-local',
 	'layers',
 	'shadowed',
 	'empty',
@@ -804,16 +805,20 @@ test.for(aliasCases)(
 	'retains the %s visibility alias on a nested use',
 	async (mode) => {
 		const original =
-			mode === 'shadowed'
-				? '--mid:hidden'
-				: ['space', 'empty', 'animated', 'registered'].includes(mode)
-					? '--show:var(--outer,hidden)'
-					: mode.endsWith('-chain')
-						? '--show:var(--mid,hidden)'
-						: mode === 'chain'
-							? '--show:var(--mid,hidden);--mid:var(--outer,hidden)'
-							: '--show:var(--unused,hidden)';
+			mode === 'typed-local'
+				? '--unused:hidden'
+				: mode === 'shadowed'
+					? '--mid:hidden'
+					: ['space', 'empty', 'animated', 'registered'].includes(mode)
+						? '--show:var(--outer,hidden)'
+						: mode.endsWith('-chain')
+							? '--show:var(--mid,hidden)'
+							: mode === 'chain'
+								? '--show:var(--mid,hidden);--mid:var(--outer,hidden)'
+								: '--show:var(--unused,hidden)';
 		const rules: Record<string, string> = {
+			'typed-local':
+				'@property --outer {syntax:"visible | hidden"; inherits:true; initial-value:hidden} .nested-rollback {--show:var(--outer,hidden);--outer:visible}',
 			layers:
 				'@layer low,high; @layer high {@keyframes reveal {from,to {--show:var(--outer,hidden)}}} @layer low {@keyframes reveal {from,to {--show:hidden}}} .nested-rollback {animation:reveal 1s linear paused}',
 			shadowed:
@@ -917,9 +922,9 @@ test.for(aliasCases)(
 		expect(Array.from(ctx.getImageData(12, 12, 1, 1).data)).toEqual([
 			0, 255, 0, 255,
 		]);
-		expect(Array.from(ctx.getImageData(36, 12, 1, 1).data)).toEqual([
-			255, 255, 255, 255,
-		]);
+		expect(Array.from(ctx.getImageData(36, 12, 1, 1).data)).toEqual(
+			mode === 'typed-local' ? [0, 255, 0, 255] : [255, 255, 255, 255],
+		);
 	},
 );
 
@@ -1485,12 +1490,12 @@ test('resolves inherited visibility and CSS resets at the painted use', async (t
 	if (t.task.file.projectName !== 'webkit') return t.skip();
 	const composition = {
 		id: 'visibility-reset',
-		width: 224,
+		width: 288,
 		height: 32,
 		fps: 30,
 		durationInFrames: 1,
 		component: () => (
-			<div style={{background: 'white', width: 224, height: 32}}>
+			<div style={{background: 'white', width: 288, height: 32}}>
 				<svg width={0} height={0} style={{position: 'absolute'}}>
 					<defs>
 						<filter id="reset-flood" x="0%" y="0%" width="100%" height="100%">
@@ -1506,6 +1511,8 @@ test('resolves inherited visibility and CSS resets at the painted use', async (t
 					'selector',
 					'chain',
 					'nested',
+					'empty',
+					'empty-layout',
 				].map((mode, i) => (
 					<div
 						key={mode}
@@ -1531,6 +1538,10 @@ test('resolves inherited visibility and CSS resets at the painted use', async (t
 								</style>
 							) : null}
 							<defs
+								ref={(node) => {
+									if (mode === 'empty')
+										node?.style.setProperty('--show', 'initial', 'important');
+								}}
 								id={'parent-' + mode}
 								display="none"
 								style={mode === 'inline' ? {display: 'none'} : undefined}
@@ -1550,14 +1561,19 @@ test('resolves inherited visibility and CSS resets at the painted use', async (t
 								) : (
 									<rect
 										id={'reset-' + mode}
+										display={
+											mode === 'empty-layout' ? 'var(--layout,none)' : undefined
+										}
 										width={32}
 										height={32}
 										visibility={
-											mode === 'inherit' || mode === 'nested'
-												? 'inherit'
-												: mode === 'fallback'
-													? 'var(--absent,inherit)'
-													: 'var(--show,hidden)'
+											mode === 'empty'
+												? 'var(--show,visible)'
+												: ['inherit', 'nested'].includes(mode)
+													? 'inherit'
+													: mode === 'fallback'
+														? 'var(--absent,inherit)'
+														: 'var(--show,hidden)'
 										}
 									/>
 								)}
@@ -1566,6 +1582,15 @@ test('resolves inherited visibility and CSS resets at the painted use', async (t
 										id="visible-nested"
 										visibility="visible"
 										href="#reset-nested"
+									/>
+								) : null}
+								{mode === 'empty-layout' ? (
+									<use
+										id="nested-empty-layout"
+										href="#reset-empty-layout"
+										style={
+											{'--layout': 'var(--missing,)'} as React.CSSProperties
+										}
 									/>
 								) : null}
 								{mode === 'chain' ? (
@@ -1583,15 +1608,17 @@ test('resolves inherited visibility and CSS resets at the painted use', async (t
 							</defs>
 							<use
 								href={
-									mode === 'nested'
-										? '#visible-nested'
-										: mode === 'chain'
-											? '#nested-chain'
-											: '#reset-' + mode
+									mode === 'empty-layout'
+										? '#nested-empty-layout'
+										: mode === 'nested'
+											? '#visible-nested'
+											: mode === 'chain'
+												? '#nested-chain'
+												: '#reset-' + mode
 								}
 								style={
 									{
-										'--show': 'visible',
+										'--show': mode === 'empty' ? 'var(--missing,)' : 'visible',
 										'--outer': 'visible',
 									} as React.CSSProperties
 								}

@@ -417,10 +417,45 @@ const trackProbeTransitions = (
 	};
 };
 
+// WebKit can enumerate both reset and defined-empty custom properties.
+// Ask var() whether the fallback runs, without adding a style attribute.
+const instanceInput = (
+	element: Element,
+	root: Document | ShadowRoot,
+	computed: CSSStyleDeclaration,
+	name: string,
+) => {
+	const value = computed.getPropertyValue(name);
+	if (value || !name.startsWith('--')) return value;
+	const sheet = new element.ownerDocument.defaultView!.CSSStyleSheet();
+	const previous = [...root.adoptedStyleSheets];
+	let marker = '--remotion-empty-probe';
+	while (marker === name || computed.getPropertyValue(marker)) marker += '-';
+	sheet.replaceSync(
+		selectorFor(element, root) +
+			' {' +
+			marker +
+			':var(' +
+			CSS.escape(name) +
+			',missing) !important}',
+	);
+	root.adoptedStyleSheets = [...previous, sheet];
+	try {
+		return computed.getPropertyValue(marker).trim() === 'missing' ? '' : ' ';
+	} finally {
+		root.adoptedStyleSheets = previous;
+	}
+};
+
+const normalizedInput = (value: string) => value.trim() || (value ? ' ' : '');
 // A selector on the template parent can outrank even an important probe
 // rule. Override inputs together when needed and restore the exact
 // attribute, including its original absence, on every exit.
-const overrideInlineInputs = (parent: Element, values: Map<string, string>) => {
+const overrideInlineInputs = (
+	parent: Element,
+	values: Map<string, string>,
+	root: Document | ShadowRoot,
+) => {
 	if (!(parent instanceof SVGElement || parent instanceof HTMLElement))
 		return null;
 	const original = getRepairedStyle(parent) ?? parent.getAttribute('style');
@@ -433,7 +468,8 @@ const overrideInlineInputs = (parent: Element, values: Map<string, string>) => {
 	if (
 		[...values].every(
 			([name, value]) =>
-				computed.getPropertyValue(name).trim() === value.trim(),
+				normalizedInput(instanceInput(parent, root, computed, name)) ===
+				normalizedInput(value),
 		)
 	)
 		return null;
@@ -479,7 +515,7 @@ const withInstanceInputs = <T>({
 	);
 	root.adoptedStyleSheets = [...previous, sheet];
 	try {
-		using _inline = overrideInlineInputs(parent, values);
+		using _inline = overrideInlineInputs(parent, values, root);
 		cancelTransitions();
 		return read();
 	} finally {
@@ -619,32 +655,25 @@ const inheritsVariable = (
 	// between the use and the template boundary survives instantiation.
 	const parent = template.parentElement;
 	if (!parent) return false;
-	const sheet = new source.ownerDocument.defaultView!.CSSStyleSheet();
-	sheet.replaceSync(
-		selectorFor(parent, root) +
-			' {' +
-			CSS.escape(input) +
-			': remotion-inherited !important}',
-	);
-	const previous = [...root.adoptedStyleSheets];
-	root.adoptedStyleSheets = [...previous, sheet];
-	try {
-		using _inline = overrideInlineInputs(
-			parent,
-			new Map([[input, 'remotion-inherited']]),
-		);
-		if (
-			getComputedStyle(parent).getPropertyValue(input).trim() !==
-			'remotion-inherited'
-		)
-			return null;
-		return (
-			getComputedStyle(source).getPropertyValue(variable).trim() ===
-			'remotion-inherited'
-		);
-	} finally {
-		root.adoptedStyleSheets = previous;
-	}
+	const probe = (marker: string) =>
+		withInstanceInputs({
+			template,
+			root,
+			values: new Map([[input, marker]]),
+			read: () =>
+				getComputedStyle(parent).getPropertyValue(input).trim() === marker
+					? getComputedStyle(source).getPropertyValue(variable).trim() ===
+						marker
+					: null,
+		});
+	const inherited = probe('remotion-inherited');
+	if (inherited !== null) return inherited;
+	// A registered visibility input can reject arbitrary tokens. Require both
+	// endpoints to track the parent so a constant cannot look inherited.
+	const visible = probe('visible');
+	const hidden = probe('hidden');
+	if (visible === null || hidden === null) return null;
+	return visible && hidden;
 };
 
 // Test whether a declaration actually wins the cascade before copying an
@@ -1258,7 +1287,7 @@ export const turnSvgIntoDrawable = (
 							values.set(
 								key,
 								visibilityInputs(value).length
-									? computed.getPropertyValue(key).trim()
+									? instanceInput(nested, root, computed, key)
 									: value,
 							);
 					},
