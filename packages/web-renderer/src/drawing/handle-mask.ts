@@ -332,32 +332,24 @@ export const handleSvgClip = async ({
 	tempContext: OffscreenCanvasRenderingContext2D;
 	scale: number;
 }) => {
-	// The CSS clip retains its authored lengths. Convert measured bounds
-	// back to layout coordinates and apply zoom once on the mask viewport.
-	const zoom = typeof resource === 'string' ? (element.currentCSSZoom ?? 1) : 1;
-	const toLayout = (rect: DOMRect) =>
-		zoom === 1
-			? rect
-			: new DOMRect(
-					rect.x / zoom,
-					rect.y / zoom,
-					rect.width / zoom,
-					rect.height / zoom,
-				);
 	const image = await createSvgClipMask({
+		zoom: element.currentCSSZoom ?? 1,
 		fill: null,
 		ownerDocument: element.ownerDocument,
 		resource,
-		maskRect: toLayout(maskRect),
-		precomposeRect: toLayout(precomposeRect),
+		maskRect,
+		precomposeRect,
 		// Descendant filters contribute to the native HTML clipping reference in
 		// Firefox. The clipped element's own filter and outline padding do not.
-		referenceRect: toLayout(
-			getBiggestBoundingClientRect(element, 'subtree', false, true),
+		referenceRect: getBiggestBoundingClientRect(
+			element,
+			'subtree',
+			false,
+			true,
 		),
 		width: tempContext.canvas.width,
 		height: tempContext.canvas.height,
-		scale: scale * zoom,
+		scale,
 	});
 	tempContext.globalCompositeOperation = 'destination-in';
 	tempContext.drawImage(image, 0, 0);
