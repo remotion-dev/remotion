@@ -1,5 +1,5 @@
 import type {VisibilitySnapshot} from '../internal-state';
-import {getBoxShadowOutsets} from './draw-box-shadow';
+import {getShadowOutsets} from './draw-box-shadow';
 import {isSingleBackgroundFill} from './opacity';
 
 const images = new WeakMap<
@@ -113,8 +113,7 @@ export const prepareShadowBox = async ({
 		ctx.globalAlpha !== 1
 	)
 		return null;
-	const {left: x, top: y, right, bottom} = getBoxShadowOutsets(style.boxShadow);
-
+	const {x, y, right, bottom} = getShadowOutsets(style.boxShadow, 'ordinary');
 	const w = width + x + right;
 	const h = height + y + bottom;
 	if (w > 4096 || h > 4096) return null;

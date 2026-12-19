@@ -1,6 +1,6 @@
 import type {VisibilitySnapshot} from '../internal-state';
 import {getBackgroundImageRect, splitAtTopLevel} from './background-image-rect';
-import {getBoxShadowOutsets, parseBoxShadow} from './draw-box-shadow';
+import {getShadowOutsets, parseBoxShadow} from './draw-box-shadow';
 import {
 	getEmbeddedFontStyleForSvg,
 	insertFontStyleInSvg,
@@ -483,7 +483,8 @@ export const filterMargin = (
 				);
 	if (!passes && outline <= 0 && style.boxShadow === 'none') return null;
 	// The outline and the outer shadows share a source box before filtering.
-	const shadow = getBoxShadowOutsets(style.boxShadow);
+	const {x, y, right, bottom} = getShadowOutsets(style.boxShadow, 'ordinary');
+	const shadow = {left: x, top: y, right, bottom};
 	const outsets = parseFilterOutsets(filter);
 	const padded = (side: keyof typeof shadow) =>
 		Math.max(outline, shadow[side]) + Math.ceil(outsets[side]) + 4 * passes;
