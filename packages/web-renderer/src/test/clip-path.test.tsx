@@ -10,6 +10,7 @@ import {
 	clipPathShapes,
 	clipPathReferences,
 } from './fixtures/clip-path';
+import {clipPathCircle} from './fixtures/clip-path-circle';
 import {clipPathDescendantFilterObjectBox} from './fixtures/clip-path-descendant-filter';
 import {clipPathPolygonFillRules} from './fixtures/clip-path-polygon-fill-rules';
 import {clipPathRectangleDescendantFilter} from './fixtures/clip-path-rectangle-descendant-filter';
@@ -127,6 +128,34 @@ test('clips empty insets and resolves percentages and math per axis in insets an
 	expect((await compareNativePixels(reference, actual)).mismatchedPixels).toBe(
 		0,
 	);
+});
+
+test('matches an SVG disk at every pixel of a solid circle clip in Chromium', async (t) => {
+	if (t.task.file.projectName !== 'chromium') return t.skip();
+	const still = await renderStillOnWeb({
+		composition: clipPathCircle,
+		frame: 0,
+		inputProps: {},
+		licenseKey: 'free-license',
+		allowHtmlInCanvas: false,
+	});
+	const disk = new Image();
+	disk.src =
+		'data:image/svg+xml;charset=utf-8,' +
+		encodeURIComponent(
+			'<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><circle cx="100" cy="100" r="75" fill="green"/></svg>',
+		);
+	await disk.decode();
+	const expected = new OffscreenCanvas(200, 200);
+	expected.getContext('2d')!.drawImage(disk, 0, 0);
+	expect(
+		(
+			await compareNativePixels(
+				await expected.convertToBlob(),
+				await still.blob({format: 'png'}),
+			)
+		).mismatchedPixels,
+	).toBe(0);
 });
 
 test.for([clipPathShapes, clipPathReferences])(

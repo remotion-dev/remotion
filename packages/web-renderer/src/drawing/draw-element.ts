@@ -202,9 +202,14 @@ export const drawElement = async ({
 	// fill, draw the intersection directly to retain fractional coverage.
 	// An inset must clip the generated paint as well as the background.
 	let fillRect: DOMRect | null = null;
+	let circle: Extract<
+		ReturnType<typeof parseClipPath>,
+		{type: 'circle'}
+	> | null = null;
 	if (
 		!decorated &&
-		computedStyle.clipPath.startsWith('inset(') &&
+		(computedStyle.clipPath.startsWith('inset(') ||
+			computedStyle.clipPath.startsWith('circle(')) &&
 		!computedStyle.clipPath.includes('round') &&
 		element instanceof HTMLDivElement &&
 		!element.hasChildNodes() &&
@@ -216,18 +221,46 @@ export const drawElement = async ({
 		computedStyle.outlineStyle === 'none' &&
 		computedStyle.filter === 'none'
 	) {
-		const inset = parseClipPath(computedStyle.clipPath, rect);
-		if (inset.type === 'inset') {
+		const shape = parseClipPath(computedStyle.clipPath, rect);
+		if (
+			shape.type === 'circle' &&
+			!shadowBox &&
+			!hidden &&
+			!blurred &&
+			totalMatrix.is2D &&
+			totalMatrix.a === 1 &&
+			totalMatrix.d === 1 &&
+			totalMatrix.b === 0 &&
+			totalMatrix.c === 0 &&
+			(!backdropFilter || backdropFilter === 'none') &&
+			/Chrome\/|Chromium\//.test(
+				element.ownerDocument.defaultView?.navigator.userAgent ?? '',
+			)
+		) {
+			const {cx, cy} = shape;
+			// Compare in raster precision so a 50% circle fits an odd-sized square.
+			const r = Math.fround(shape.radius);
+			if (
+				r > 0 &&
+				cx - r >= rect.left &&
+				cy - r >= rect.top &&
+				cx + r <= rect.right &&
+				cy + r <= rect.bottom
+			)
+				circle = {...shape, radius: r};
+		}
+
+		if (shape.type === 'inset') {
 			fillRect = getNarrowerRect({
 				firstRect: rect,
-				secondRect: getInsetRect(rect, inset),
+				secondRect: getInsetRect(rect, shape),
 			});
 		}
 	}
 
 	const finishClipPath = setClipPath({
 		ctx: context,
-		clipPath: fillRect ? 'none' : computedStyle.clipPath,
+		clipPath: fillRect || circle ? 'none' : computedStyle.clipPath,
 		element,
 		rect,
 	});
@@ -279,6 +312,19 @@ export const drawElement = async ({
 				computedStyle,
 				backgroundClip: clip,
 			});
+			// Chromium rasterizes a filled arc differently from a rectangular
+			// fill through an antialiased clip. A fully contained solid circle
+			// needs only the arc, with no second coverage mask.
+			if (circle) {
+				const previous = context.fillStyle;
+				context.fillStyle = backgroundColor;
+				context.beginPath();
+				context.arc(circle.cx, circle.cy, circle.radius, 0, 2 * Math.PI);
+				context.fill();
+				context.fillStyle = previous;
+				continue;
+			}
+
 			await drawBackground({
 				layer,
 				blurred,
