@@ -111,7 +111,7 @@ const getInkMatrix = (root: Element, span: Element) => {
 const measureInkPlane = (
 	root: Element,
 	element: Element,
-	filterRoot?: Element | null,
+	filterRoot: Element | null,
 ) => {
 	if (
 		!(root instanceof HTMLElement || root instanceof SVGElement) ||
@@ -157,7 +157,7 @@ const transformOutsets = (
 	// Under perspective a displacement depends on where it starts.
 	// Project the border box and its ink separately, including the origin.
 	if (!matrix.is2D) {
-		const plane = measureInkPlane(root, node);
+		const plane = measureInkPlane(root, node, null);
 		if (plane) {
 			const {rect} = plane;
 			const before = transformDOMRect(plane);

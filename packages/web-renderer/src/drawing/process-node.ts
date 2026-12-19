@@ -377,12 +377,14 @@ export const processNode = async ({
 		dimensions.height,
 	);
 
-	const plainOpacity =
+	const unfilteredOpacity =
 		opacity < 1 &&
 		!precompositing.needsMaskImage &&
 		!precompositing.needsSvgClip &&
 		!precompositing.needsFilterPrecompositing &&
-		!precompositing.needsBlendMode &&
+		!precompositing.needsBlendMode;
+	const plainOpacity =
+		unfilteredOpacity &&
 		totalMatrix.a === 1 &&
 		totalMatrix.d === 1 &&
 		totalMatrix.b === 0 &&
@@ -393,7 +395,7 @@ export const processNode = async ({
 	// Chromium rounds a solid CSS fill like a direct canvas paint. Firefox
 	// instead matches the image composite. The inner layer must not apply
 	// opacity a second time.
-	const userAgent = plainOpacity
+	const userAgent = unfilteredOpacity
 		? (element.ownerDocument.defaultView?.navigator.userAgent ?? '')
 		: '';
 	const canDistributeOpacity =
@@ -993,6 +995,26 @@ export const processNode = async ({
 		const drawPrecomposedCanvas = () => {
 			const left = destinationRect.left - parentRect.x * parentOffsetScale;
 			const top = destinationRect.top - parentRect.y * parentOffsetScale;
+			// Projected groups are already in device pixels. Match Chromium's
+			// group rounding once, after projecting the overlapping children.
+			if (
+				is3DPrecomposition &&
+				unfilteredOpacity &&
+				element.childElementCount > 0 &&
+				!fullLayer.projectedRect &&
+				/Chrome\/|Chromium\//.test(userAgent) &&
+				destinationRect.width === drawable.width &&
+				destinationRect.height === drawable.height &&
+				drawOpacityGroup(context, drawable, {
+					left,
+					top,
+					scale: 1,
+					generated: false,
+					projection: totalMatrix,
+				})
+			)
+				return;
+
 			if (
 				plainOpacity &&
 				needsGroup &&
@@ -1019,6 +1041,7 @@ export const processNode = async ({
 					// Software Chrome also rounds this composite like a pattern fill.
 					generated:
 						computedStyle.boxShadow === 'none' && hasGeneratedBoxes(element),
+					projection: null,
 				})
 			)
 				return;

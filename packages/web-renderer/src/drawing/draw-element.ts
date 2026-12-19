@@ -156,6 +156,13 @@ export const drawElement = async ({
 					: null,
 			radius,
 			tint: computedStyle.backgroundColor,
+			shadow:
+				radius > 0 && computedStyle.boxShadow !== 'none'
+					? computedStyle.boxShadow.replace(
+							/(-?[\d.]+)px/g,
+							(_, size) => Number(size) * scale + 'px',
+						)
+					: null,
 			border:
 				radius > 0 && computedStyle.borderWidth !== '0px'
 					? `${parseFloat(computedStyle.borderWidth) * scale}px solid ${computedStyle.borderColor}`
@@ -248,14 +255,15 @@ export const drawElement = async ({
 			corners: borderRadius,
 		}));
 	if (!hidden && !paintedRoundedFill && !shadowBox) {
-		// Draw box shadow before border radius clip and background
-		drawBorderRadius({
-			ctx: context,
-			computedStyle,
-			rect,
-			borderRadius,
-			inset: false,
-		});
+		// Rounded backdrops already include the shadow on their foreground layer.
+		if (!blurred || radius === 0)
+			drawBorderRadius({
+				ctx: context,
+				computedStyle,
+				rect,
+				borderRadius,
+				inset: false,
+			});
 		const layers = getLinearLayers(computedStyle);
 		const last = (layers?.length ?? 1) - 1;
 		let finishBorderRadius = () => {};
@@ -295,7 +303,10 @@ export const drawElement = async ({
 			if (i > 0) finishBorderRadius();
 		}
 
-		if (computedStyle.boxShadow.includes('inset')) {
+		if (
+			(!blurred || radius === 0) &&
+			computedStyle.boxShadow.includes('inset')
+		) {
 			finishBorderRadius();
 
 			drawBorderRadius({

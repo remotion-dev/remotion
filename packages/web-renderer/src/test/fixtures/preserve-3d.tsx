@@ -794,3 +794,29 @@ export const parallelFloors = [
 		</AbsoluteFill>
 	),
 }));
+
+export const flattenedOpacityGroups = {
+	id: 'flattened-opacity-groups',
+	...grid(
+		Object.fromEntries(
+			[0.25, 0.5, 0.7, 0.9].flatMap((opacity) =>
+				[
+					'translateZ(1px)',
+					'rotateY(60deg)',
+					'rotateX(-60deg)',
+					'rotateY(180deg)',
+				].map((transform) => [
+					`${transform} at ${opacity}`,
+					<div
+						key={`${transform}-${opacity}`}
+						style={{...flat, opacity, transform}}
+					>
+						<div style={box('red', {})} />
+						<div style={box('blue', {}, true)} />
+					</div>,
+				]),
+			),
+		),
+		4,
+	),
+};

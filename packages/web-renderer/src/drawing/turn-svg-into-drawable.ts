@@ -348,33 +348,61 @@ const visibilityInputs = (expression: string) => {
 	return names;
 };
 
-// Custom properties in the snapshot already have computed values. Only
-// consult a fallback if its preceding variable is missing. A defined
-// 'hidden' wins even when a later fallback would restore visibility.
-const instanceIsVisible = (expression: string, values: Map<string, string>) => {
-	let current = expression.trim();
-	const seen = new Set<string>();
-	while (current.startsWith('var(') && current.endsWith(')')) {
-		const [name] = visibilityInputs(current);
-		const value = values.get(name);
-		if (value) {
-			// An inner use may alias a variable inherited from the outer instance.
-			if (seen.has(name)) return false;
-			seen.add(name);
-			current = value.trim();
-			continue;
+const trackProbeTransitions = (
+	source: Element,
+	affects: (name: string) => boolean,
+) => {
+	const authored = new Set(source.getAnimations({subtree: true}));
+	return () => {
+		for (const animation of source.getAnimations({subtree: true})) {
+			if (
+				animation instanceof CSSTransition &&
+				(animation.transitionProperty === 'visibility' ||
+					affects(animation.transitionProperty)) &&
+				!authored.has(animation)
+			)
+				animation.cancel();
 		}
-
-		const comma = current.indexOf(',');
-		if (comma === -1) return false;
-		current = current.slice(comma + 1, -1).trim();
-	}
-
-	return current.toLowerCase() === 'visible';
+	};
 };
 
-// Only freeze a nested use's own variables. Inherited values come from
-// its instance tree and may differ from those inside the original defs.
+// Replay the instance's inherited values just outside the template. Let
+// the browser resolve local aliases and the winning visibility declaration
+// together, including !important rules, without mutating the SVG.
+const instanceIsVisible = ({
+	template,
+	elements,
+	values,
+	root,
+}: {
+	template: Element;
+	elements: Set<Element>;
+	values: Map<string, string>;
+	root: Document | ShadowRoot;
+}) => {
+	const parent = template.parentElement;
+	if (!parent) return false;
+	const sheet = new template.ownerDocument.defaultView!.CSSStyleSheet();
+	sheet.replaceSync(selectorFor(parent, root) + ' {}');
+	const {style} = sheet.cssRules[0] as CSSStyleRule;
+	for (const [name, value] of values)
+		style.setProperty(name, value || 'initial', 'important');
+	const previous = [...root.adoptedStyleSheets];
+	const cancelTransitions = trackProbeTransitions(parent, (name) =>
+		values.has(name),
+	);
+	root.adoptedStyleSheets = [...previous, sheet];
+	try {
+		cancelTransitions();
+		for (const element of elements)
+			if (getComputedStyle(element).visibility === 'visible') return true;
+		return false;
+	} finally {
+		root.adoptedStyleSheets = previous;
+		cancelTransitions();
+	}
+};
+
 const inheritsVariable = (
 	{source, template}: {source: Element; template: Element},
 	root: Document | ShadowRoot,
@@ -436,19 +464,10 @@ const tracksVisibility = ({
 			' !important}',
 	);
 	const previous = [...root.adoptedStyleSheets];
-	const authored = new Set(source.getAnimations({subtree: true}));
-	const cancelProbeTransitions = () => {
-		for (const animation of source.getAnimations({subtree: true})) {
-			if (
-				animation instanceof CSSTransition &&
-				(animation.transitionProperty === 'visibility' ||
-					animation.transitionProperty === property) &&
-				!authored.has(animation)
-			)
-				animation.cancel();
-		}
-	};
-
+	const cancelProbeTransitions = trackProbeTransitions(
+		source,
+		(name) => name === property,
+	);
 	root.adoptedStyleSheets = [...previous, sheet];
 	try {
 		cancelProbeTransitions();
@@ -579,10 +598,8 @@ export const turnSvgIntoDrawable = (
 	const visibilityOverrides = new Map<number, string>();
 	const visibilityVariables = new Set<string>();
 	const root = svg.getRootNode();
-	const expressions = new Map<
-		Element,
-		{expression: string; overrides: Map<string, string>}[]
-	>();
+	const aliases: VisibilityRule[] = [];
+	const templates = new Map<Element, Set<Element>>();
 	const recordExpression = (element: Element, expression: string) => {
 		const inputs = visibilityInputs(expression);
 		for (const name of inputs) visibilityVariables.add(name);
@@ -594,22 +611,30 @@ export const turnSvgIntoDrawable = (
 			return;
 		const template = getTemplateRoot(element);
 		if (!template || getComputedStyle(element).display === 'none') return;
-		const overrides = new Map<string, string>();
-		if (root instanceof Document || root instanceof ShadowRoot) {
-			for (const name of inputs) {
-				if (
-					inheritsVariable({source: element, template}, root, name, name) !==
-					false
-				)
-					continue;
-				const value = getComputedStyle(element).getPropertyValue(name).trim();
-				overrides.set(name, value);
+		const sources = templates.get(template) ?? new Set<Element>();
+		sources.add(element);
+		templates.set(template, sources);
+		// An alias may depend on an outer instance variable that never appears
+		// in the visibility expression itself.
+		const dependencies = new Set(inputs);
+		for (let node: Element | null = element; node; node = node.parentElement) {
+			const source = node;
+			const declarations = aliases
+				.filter((rule) => matchesRule(source, rule, isReferenced, false))
+				.map((rule) => rule.style);
+			if (node instanceof SVGElement || node instanceof HTMLElement)
+				declarations.push(node.style);
+			for (const name of dependencies) {
+				for (const style of declarations) {
+					for (const input of visibilityInputs(style.getPropertyValue(name))) {
+						dependencies.add(input);
+						visibilityVariables.add(input);
+					}
+				}
 			}
-		}
 
-		const list = expressions.get(template) ?? [];
-		list.push({expression, overrides});
-		expressions.set(template, list);
+			if (node === template) break;
+		}
 	};
 
 	const templateAliases = new Map<number, {name: string; value: string}>();
@@ -619,7 +644,6 @@ export const turnSvgIntoDrawable = (
 	const registrations = new Map<string, string>();
 	const carried: VisibilityRule[] = [];
 	const external: VisibilityRule[] = [];
-	const aliases: VisibilityRule[] = [];
 
 	// External rules disappear when the SVG is serialized. An explicit
 	// declaration can match <defs> yet differ from the inheriting <use>.
@@ -853,7 +877,12 @@ export const turnSvgIntoDrawable = (
 	// A nested <use> inherits from its instance chain, not the original
 	// <defs>. The serializer above already separated local overrides from
 	// inherited inputs. Walk out to the painted instance, keeping inner values.
-	if (visibility?.visibleInstances && expressions.size && authoredElements) {
+	if (
+		visibility?.visibleInstances &&
+		templates.size &&
+		authoredElements &&
+		(root instanceof Document || root instanceof ShadowRoot)
+	) {
 		const {visibleInstances} = visibility;
 		const locals = new Map<Element, Map<string, string>>();
 		for (const {index, name, value} of useVariables) {
@@ -863,32 +892,29 @@ export const turnSvgIntoDrawable = (
 			locals.set(use, values);
 		}
 
-		const visiting = new Set<Element>();
-		const visit = (
-			template: Element,
-			expression: string,
-			inner: Map<string, string>,
-		) => {
-			if (visiting.has(template)) return;
-			visiting.add(template);
-			for (const use of referencedTemplates.get(template) ?? []) {
-				const values = new Map(locals.get(use));
-				for (const [key, value] of inner) values.set(key, value);
-				const parent = getTemplateRoot(use);
-				// WebKit still runs feFlood for a hidden group around a visible
-				// descendant. Only the outer use itself suppresses the instance here.
-				if (!parent && getComputedStyle(use).display === 'none') continue;
-				if (parent) visit(parent, expression, values);
-				else if (instanceIsVisible(expression, values))
-					visibleInstances.add(use);
-			}
+		for (const [template, elements] of templates) {
+			const visiting = new Set<Element>();
+			const visit = (current: Element, inner: Map<string, string>) => {
+				if (visiting.has(current)) return;
+				visiting.add(current);
+				for (const use of referencedTemplates.get(current) ?? []) {
+					const values = new Map(locals.get(use));
+					for (const [key, value] of inner) values.set(key, value);
+					const parent = getTemplateRoot(use);
+					// WebKit can still run feFlood around a hidden group.
+					if (parent) visit(parent, values);
+					else if (
+						getComputedStyle(use).display !== 'none' &&
+						instanceIsVisible({template, elements, values, root})
+					)
+						visibleInstances.add(use);
+				}
 
-			visiting.delete(template);
-		};
+				visiting.delete(current);
+			};
 
-		for (const [template, rules] of expressions)
-			for (const {expression, overrides} of rules)
-				visit(template, expression, overrides);
+			visit(template, new Map());
+		}
 	}
 
 	const elementStylesBeforeSerialization =
