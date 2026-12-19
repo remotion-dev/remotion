@@ -1,4 +1,5 @@
 import {getBiggestBoundingClientRect} from '../get-biggest-bounding-client-rect';
+import {splitAtTopLevel} from './background-image-rect';
 import {getWiderRectAndExpand} from './clamp-rect-to-parent-bounds';
 import {makeColorFilter} from './draw-backdrop-filter';
 import {parseFilterOutsets} from './filter-outsets';
@@ -84,6 +85,21 @@ export const applyFilterToDrawOperation = ({
 	} finally {
 		context.restore();
 	}
+};
+
+// Canvas filter lengths use bitmap pixels independently of the context transform.
+export const scaleFilterLengths = (filter: string, scale: number) => {
+	if (scale === 1) return filter;
+	return splitAtTopLevel(filter, ' ')
+		.map((operation) =>
+			operation.startsWith('url(')
+				? operation
+				: operation.replace(
+						/([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)px/gi,
+						(_, value: string) => `${Number(value) * scale}px`,
+					),
+		)
+		.join(' ');
 };
 
 // OffscreenCanvas cannot resolve DOM SVG filter references. Use a document-backed

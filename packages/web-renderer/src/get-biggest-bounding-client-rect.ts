@@ -8,7 +8,7 @@ import {
 	parseBoxShadow,
 } from './drawing/draw-box-shadow';
 import {parseOutlineOffset, parseOutlineWidth} from './drawing/draw-outline';
-import {getLayoutFilter, parseFilterOutsets} from './drawing/filter-outsets';
+import {parseFilterOutsets} from './drawing/filter-outsets';
 import {MAX_SCALE_FACTOR} from './drawing/get-pretransform-rect';
 import {
 	canApplyCssTransforms,
@@ -469,9 +469,7 @@ export const getBiggestBoundingClientRect = (
 				if (style.display === 'contents') continue;
 				if (canApplyCssTransforms({computedStyle: style, element: ancestor}))
 					matrix = matrix.multiply(localMatrix(style));
-				const expansion = parseFilterOutsets(
-					getLayoutFilter(ancestor, style.filter),
-				);
+				const expansion = parseFilterOutsets(style.filter);
 				// The child renderer paints into the declared SVG filter region.
 				// Include it once at its owner, before applying ancestor filter outsets.
 				if (ancestor === currentElement && style.filter.includes('url(')) {
@@ -491,6 +489,16 @@ export const getBiggestBoundingClientRect = (
 						expansion.right = Math.max(0, geometry.rect.right - width);
 						expansion.bottom = Math.max(0, geometry.rect.bottom - height);
 					}
+				}
+
+				// SVG regions above already use measured bounds. Scale CSS
+				// outsets before transforming the descendant's ink.
+				if (style.filter.includes('px') && !style.filter.includes('url(')) {
+					const zoom = ancestor.currentCSSZoom ?? 1;
+					expansion.left *= zoom;
+					expansion.top *= zoom;
+					expansion.right *= zoom;
+					expansion.bottom *= zoom;
 				}
 
 				const transformed = transformOutsets(

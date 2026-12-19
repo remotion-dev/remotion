@@ -18,7 +18,6 @@ import {drawDepthShear} from './draw-depth-shear';
 import {drawElement, prepareShadowBox} from './draw-element';
 import {drawPerspectiveFill} from './draw-perspective-fill';
 import type {DrawFn} from './drawn-fn';
-import {scaleFilterLengths} from './filter-outsets';
 import {hasGeneratedBoxes} from './generated-boxes';
 import {generatedPlane, drawPaddedPlane} from './generated-plane';
 import {
@@ -32,6 +31,7 @@ import {
 import {
 	applyFilterToDrawOperation,
 	applySvgFilterToPrecomposedCanvas,
+	scaleFilterLengths,
 	getPrecomposeRectForFilter,
 } from './handle-filter';
 import {
@@ -428,6 +428,15 @@ export const processNode = async ({
 		}
 
 		if (precompositing.needsFilterPrecompositing) {
+			// Computed filter lengths are unzoomed. Use the same layout
+			// coordinates for bounds and drawing before applying export scale.
+			if (precompositing.needsFilterPrecompositing.includes('px')) {
+				precompositing.needsFilterPrecompositing = scaleFilterLengths(
+					precompositing.needsFilterPrecompositing,
+					element.currentCSSZoom ?? 1,
+				);
+			}
+
 			const tentativePrecomposeRect = getPrecomposeRectForFilter({
 				element,
 				filter: precompositing.needsFilterPrecompositing,

@@ -1,27 +1,5 @@
 import {splitAtTopLevel} from './background-image-rect';
 
-// Canvas filter lengths use bitmap pixels independently of the context transform.
-export const scaleFilterLengths = (filter: string, scale: number) => {
-	if (scale === 1) return filter;
-	return splitAtTopLevel(filter, ' ')
-		.map((operation) =>
-			operation.startsWith('url(')
-				? operation
-				: operation.replace(
-						/([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)px/gi,
-						(_, value: string) => `${Number(value) * scale}px`,
-					),
-		)
-		.join(' ');
-};
-
-// Computed CSS filter lengths are unzoomed. Measure both the source
-// bounds and shadow offsets in the same layout coordinates before export.
-export const getLayoutFilter = (element: Element, filter: string) =>
-	filter.includes('px')
-		? scaleFilterLengths(filter, element.currentCSSZoom ?? 1)
-		: filter;
-
 export const parseFilterOutsets = (
 	filter: string,
 ): {left: number; right: number; top: number; bottom: number} => {
