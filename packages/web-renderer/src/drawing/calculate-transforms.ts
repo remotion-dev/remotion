@@ -828,7 +828,7 @@ export const calculateTransforms = ({
 				filterForPrecompositing &&
 				!svgClip &&
 				element instanceof HTMLElement &&
-				/^(inset|polygon|circle|ellipse)\(/.test(computedStyle.clipPath)
+				/^(inset|polygon|circle|ellipse|path)\(/.test(computedStyle.clipPath)
 			) {
 				svgClip = computedStyle.clipPath;
 			}

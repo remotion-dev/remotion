@@ -876,6 +876,8 @@ export const processNode = async ({
 			typeof clip === 'string' &&
 			!clip.includes('round') &&
 			!clip.includes('px') &&
+			// Path coordinates are unitless but still need the mask's CSS zoom.
+			!clip.startsWith('path(') &&
 			!isWebKit(navigator.userAgent)
 				? clip
 				: null;

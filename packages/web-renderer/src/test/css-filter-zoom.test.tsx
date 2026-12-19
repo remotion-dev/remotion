@@ -94,17 +94,18 @@ test('scales drop shadow offsets and blur radii under direct and inherited zoom'
 test('keeps child shadow ink and clips the filtered output at CSS zoom', async () => {
 	const composition = {
 		id: 'zoomed-filter-clip',
-		width: 336,
+		width: 396,
 		height: 80,
 		durationInFrames: 1,
 		fps: 30,
 		component: () => (
-			<div style={{width: 336, height: 80, backgroundColor: 'white'}}>
+			<div style={{width: 396, height: 80, backgroundColor: 'white'}}>
 				{[
 					'none',
 					'inset(4px)',
 					'circle(50%)',
 					'polygon(0 0,100% 0,0 100%)',
+					'path("M4 4 H16 V16 H4 Z")',
 				].map((clipPath, i) => (
 					<div
 						key={clipPath}
@@ -155,7 +156,11 @@ test('keeps child shadow ink and clips the filtered output at CSS zoom', async (
 	// The filter sees the full box before the inset clips it.
 	expect(pixel(163, 40)).toEqual([255, 255, 255, 255]);
 	expect(pixel(176, 40)).toEqual([255, 0, 0, 255]);
-	for (const left of [156, 216, 276]) {
+	// The 4px inset and path describe identical squares under zoom.
+	expect(ctx.getImageData(332, 16, 48, 48).data).toEqual(
+		ctx.getImageData(152, 16, 48, 48).data,
+	);
+	for (const left of [156, 216, 276, 336]) {
 		expect(pixel(left - 1, 40)).toEqual([255, 255, 255, 255]);
 		expect(pixel(left + 40, 40)).toEqual([255, 255, 255, 255]);
 	}
