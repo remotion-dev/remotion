@@ -79,6 +79,20 @@ test('snaps the clipped solid background after subtracting fractional padding', 
 			height: 64,
 			component: () => (
 				<div style={{width: 128, height: 64, background: 'white'}}>
+					<div
+						style={{
+							position: 'absolute',
+							left: 0.484375,
+							top: 54.484375,
+							width: 1,
+							height: 1,
+							boxSizing: 'content-box',
+							padding: '.499px',
+							transformBox: 'content-box',
+							translate: '100% 100%',
+							background: 'red',
+						}}
+					/>
 					{[1, 2].map((zoom) => (
 						<div
 							key={zoom}
@@ -175,6 +189,7 @@ test('snaps the clipped solid background after subtracting fractional padding', 
 	// Chromium truncates each inset to 31/64 of a CSS pixel before snapping.
 	expected.fillRect(16, 48, 1, 1);
 	expected.fillRect(32, 48, 2, 2);
+	expected.fillRect(1, 55, 2, 2);
 	expect(ctx.getImageData(0, 0, 128, 64).data).toEqual(
 		expected.getImageData(0, 0, 128, 64).data,
 	);

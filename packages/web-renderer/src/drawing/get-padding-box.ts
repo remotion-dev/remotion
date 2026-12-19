@@ -48,6 +48,9 @@ export const getContentBox = (
 
 // Chromium truncates each used padding after zoom. Rounding the original
 // CSS value with the final edge can erase a one-pixel content box.
+export const chromiumPadding = (value: number, zoom: number) =>
+	Math.floor(Math.fround(value * zoom) * 64) / 64;
+
 export const getChromiumContentBox = (
 	rect: DOMRect,
 	computedStyle: CSSStyleDeclaration,
@@ -56,7 +59,7 @@ export const getChromiumContentBox = (
 	insetPadding(
 		getPaddingBox(rect, computedStyle, zoom),
 		computedStyle,
-		(value) => Math.floor(Math.fround(value * zoom) * 64) / 64,
+		(value) => chromiumPadding(value, zoom),
 	);
 
 export const getBoxBasedOnBackgroundClip = (

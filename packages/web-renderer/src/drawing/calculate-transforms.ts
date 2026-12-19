@@ -4,6 +4,7 @@ import {
 } from './background-image-rect';
 import {getSvgClipForPrecompositing} from './clip-path';
 import {hasGeneratedBoxes} from './generated-boxes';
+import {chromiumPadding} from './get-padding-box';
 import {MAX_SCALE_FACTOR} from './get-pretransform-rect';
 import {
 	canApplyCssTransforms,
@@ -75,15 +76,23 @@ export const getBlendMode = (
 	}
 };
 
-const contentInsets = (style: CSSStyleDeclaration) => {
+const contentInsets = (style: CSSStyleDeclaration, element: Element) => {
 	if (style.transformBox !== 'content-box' && style.transformBox !== 'fill-box')
 		return null;
+	// Percentage translations use the same layout grid as the painted content box.
+	const zoom = element.currentCSSZoom ?? 1;
+	const chromium = /Chrome\/|Chromium\//.test(
+		element.ownerDocument.defaultView?.navigator.userAgent ?? '',
+	);
+	const padding = (value: string) =>
+		chromium
+			? chromiumPadding(parseFloat(value), zoom) / zoom
+			: parseFloat(value);
 	return {
-		left: parseFloat(style.paddingLeft) + parseFloat(style.borderLeftWidth),
-		top: parseFloat(style.paddingTop) + parseFloat(style.borderTopWidth),
-		right: parseFloat(style.paddingRight) + parseFloat(style.borderRightWidth),
-		bottom:
-			parseFloat(style.paddingBottom) + parseFloat(style.borderBottomWidth),
+		left: padding(style.paddingLeft) + parseFloat(style.borderLeftWidth),
+		top: padding(style.paddingTop) + parseFloat(style.borderTopWidth),
+		right: padding(style.paddingRight) + parseFloat(style.borderRightWidth),
+		bottom: padding(style.paddingBottom) + parseFloat(style.borderBottomWidth),
 	};
 };
 
@@ -224,7 +233,7 @@ const snapshotTransformStyle = (
 		display: computedStyle.display,
 		filter: computedStyle.filter,
 		offsetPath: computedStyle.offsetPath,
-		insets: contentInsets(computedStyle),
+		insets: contentInsets(computedStyle, element),
 		rotate: computedStyle.rotate,
 		scale: computedStyle.scale,
 		transform: computedStyle.transform,
