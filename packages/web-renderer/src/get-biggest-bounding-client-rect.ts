@@ -507,8 +507,16 @@ export const getBiggestBoundingClientRect = (
 			for (const ancestor of ancestors.reverse()) {
 				const style = getComputedStyle(ancestor);
 				if (style.display === 'contents') continue;
-				if (canApplyCssTransforms({computedStyle: style, element: ancestor}))
-					matrix = matrix.multiply(localMatrix(style));
+				if (canApplyCssTransforms({computedStyle: style, element: ancestor})) {
+					// A path changes the axes for every filter below it. The measured
+					// plane already includes the chain up to the capture root.
+					const plane =
+						style.offsetPath && style.offsetPath !== 'none'
+							? measureInkPlane(element, ancestor)
+							: null;
+					matrix = plane?.matrix ?? matrix.multiply(localMatrix(style));
+				}
+
 				const expansion = parseFilterOutsets(style.filter);
 				// The child renderer paints into the declared SVG filter region.
 				// Include it once at its owner, before applying ancestor filter outsets.
