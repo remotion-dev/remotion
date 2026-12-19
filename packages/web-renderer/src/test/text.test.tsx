@@ -216,8 +216,8 @@ test('snaps the baseline of large centered text to the Chromium raster grid', as
 
 	const largeCaption = {
 		id: 'largeCaption',
-		width: 1080,
-		height: 1080,
+		width: 400,
+		height: 600,
 		fps: 30,
 		durationInFrames: 1,
 		component: () => (
