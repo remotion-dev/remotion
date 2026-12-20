@@ -948,11 +948,7 @@ export const calculateTransforms = ({
 		// Each node walks its ancestors, so reuse their immutable transform fields
 		// for the remainder of this composition.
 		const cachedTransformStyle = transformStyleCache.get(parent);
-		if (
-			textMeasurement &&
-			cachedTransformStyle?.backgroundClip.includes('text')
-		)
-			clipsText = true;
+		if (cachedTransformStyle?.backgroundClip.includes('text')) clipsText = true;
 		// Cached ancestors may skip the rest of the transform walk, but a
 		// filter still establishes local coordinates for descendant text.
 		if (cachedTransformStyle && cachedTransformStyle.filter !== 'none')
@@ -1002,8 +998,7 @@ export const calculateTransforms = ({
 
 		if (computedStyle !== null) {
 			if (transformStyle.filter !== 'none') hasFilter = true;
-			if (textMeasurement && transformStyle.backgroundClip.includes('text'))
-				clipsText = true;
+			if (transformStyle.backgroundClip.includes('text')) clipsText = true;
 			transformStyleCache.set(parent, transformStyle);
 		}
 
@@ -1425,15 +1420,6 @@ export const calculateTransforms = ({
 					? 'both'
 					: 'vertical'),
 		);
-	if (
-		textMeasurement &&
-		(hasFilter || clipsText || textMeasurement.onlyBackgroundClipText) &&
-		!canSnapText(null, 'vertical')
-	) {
-		// Filtered foreground and background-clip masks share a CSS baseline.
-		textMeasurement.preserveBaseline = true;
-	}
-
 	// A translation-only root preserves the CSS baseline even when opacity
 	// moves plain text or a clipped foreground into its own layer.
 	if (
@@ -1532,6 +1518,7 @@ export const calculateTransforms = ({
 
 	return {
 		dimensions,
+		hasTextEffect: hasFilter || clipsText,
 		canSnapLayer,
 		canSnapText,
 		getVerticalTextTranslation: () => {

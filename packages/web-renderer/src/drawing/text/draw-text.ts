@@ -260,7 +260,9 @@ export const drawText = ({
 				ctm.d === 1 &&
 				ctm.b === 0 &&
 				ctm.c === 0;
-			let scrollY = 0;
+			// Opposing fractional scrollers can cancel while both still disable
+			// transform snapping. Keep that distinction from a stationary layer.
+			let fractionalScroll: number | null = null;
 			if (snapUnitBaseline) {
 				for (let node = span.parentElement; node; node = node.parentElement) {
 					const offset = getScrollOffset(node, 'vertical');
@@ -268,13 +270,14 @@ export const drawText = ({
 						!Number.isInteger(offset) &&
 						scrollMovesElement(span, node, 'vertical')
 					) {
-						scrollY += offset;
+						fractionalScroll = (fractionalScroll ?? 0) + offset;
 					}
 
 					if (node === rootElement) break;
 				}
 			}
 
+			const scrollY = fractionalScroll ?? 0;
 			const baseline = (token: {rect: DOMRect}) => {
 				const y =
 					token.rect.top +
@@ -305,7 +308,7 @@ export const drawText = ({
 					// Snap the local baseline before moving it with the child.
 					const {individualY} = textMeasurement;
 					if (
-						(textMeasurement.disableTextSnap || scrollY !== 0) &&
+						(textMeasurement.disableTextSnap || fractionalScroll !== null) &&
 						(individualY !== 0 || !Number.isInteger(ctm.f))
 					)
 						return (

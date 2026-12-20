@@ -277,6 +277,17 @@ export const processNode = async ({
 		isolated: isolatedElements.has(element),
 	});
 
+	const hasTextEffect = internalState.hasTextEffect || transforms.hasTextEffect;
+	// Foreground opacity layers can start below the filter or text clip
+	// that set the mask baseline. Keep the same exclusion in both walks.
+	if (
+		textMeasurement &&
+		(hasTextEffect || textMeasurement.onlyBackgroundClipText) &&
+		!transforms.canSnapText(null, 'vertical')
+	) {
+		textMeasurement.preserveBaseline = true;
+	}
+
 	if (
 		textMeasurement &&
 		internalState.textAncestorY &&
@@ -837,10 +848,12 @@ export const processNode = async ({
 				outer.x ||
 				outer.y ||
 				inheritedY ||
+				hasTextEffect !== internalState.hasTextEffect ||
 				(disableTextSnap && !internalState.disableTextSnap)
 					? {
 							...internalState,
 							filterRoot,
+							hasTextEffect,
 							disableTextSnap,
 							generatedHostMatrix,
 							generatedOpacity,
@@ -1240,6 +1253,7 @@ export const processNode = async ({
 						scrollRoot:
 							internalState.layoutTranslation.scrollRoot ?? rootElement,
 					},
+					hasTextEffect: true,
 					disableTextSnap:
 						internalState.disableTextSnap ||
 						!transforms.canSnapLayer(scale > 1),

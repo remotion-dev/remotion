@@ -155,10 +155,12 @@ test.for(['fixed', 'sticky'] as const)(
 test.for([
 	'foreground',
 	'scroll translate',
+	'scroll cancel',
 	'scroll individual',
 	'mask',
 	'opacity group',
 	'filtered mask',
+	'filtered opacity mask',
 	'3D mask',
 	'horizontal foreground',
 	'horizontal mask',
@@ -182,6 +184,8 @@ test.for([
 	t.onTestFinished(() => {
 		paint.mockRestore();
 	});
+	const filtered = mode.startsWith('filtered');
+	const cancel = mode === 'scroll cancel';
 	const horizontal = mode.startsWith('horizontal');
 	const scrolling =
 		mode.startsWith('scroll') ||
@@ -197,7 +201,7 @@ test.for([
 					<div
 						ref={(node) => {
 							// Model a HiDPI scroll offset even when scrollTop rounds to integers.
-							if (node && mode !== 'filtered mask' && mode !== '3D mask')
+							if (node && !filtered && mode !== '3D mask')
 								Object.defineProperty(
 									node,
 									horizontal ? 'scrollLeft' : 'scrollTop',
@@ -216,33 +220,43 @@ test.for([
 						}}
 					>
 						<div
+							ref={(node) => {
+								if (node && cancel)
+									Object.defineProperty(node, 'scrollTop', {
+										value: -offset,
+										configurable: true,
+									});
+							}}
 							style={{
+								overflow: cancel ? 'auto' : undefined,
 								transform:
-									mode === 'scroll translate'
+									mode === 'scroll translate' || cancel
 										? 'translateY(0.25px)'
 										: mode === 'horizontal translated mask'
 											? 'translateX(0.25px)'
 											: 'none',
-								filter: mode === 'filtered mask' ? 'brightness(1)' : 'none',
+								filter: filtered ? 'brightness(1)' : 'none',
 								WebkitTextStroke:
-									mode === 'filtered mask' || mode === '3D mask'
-										? '1px black'
-										: undefined,
+									filtered || mode === '3D mask' ? '1px black' : undefined,
 								backgroundImage: mode.includes('mask')
 									? 'linear-gradient(red,red)'
 									: 'none',
 								backgroundClip: mode.includes('mask') ? 'text' : 'border-box',
 								// Mirror the scroll displacement in the measured glyph bounds.
 								position: 'relative',
-								top: scrolling ? -offset : 0,
+								top: scrolling && !cancel ? -offset : 0,
 								translate:
 									mode === 'scroll individual' ? '0 0.25px' : undefined,
 								opacity: mode === 'opacity group' ? 0.5 : 1,
 								color: mode.includes('mask') ? 'transparent' : 'red',
 							}}
 						>
-							<span>A</span>
-							<span style={{position: 'relative', top: -0.5}}>B</span>
+							<div
+								style={{opacity: mode === 'filtered opacity mask' ? 0.5 : 1}}
+							>
+								<span>A</span>
+								<span style={{position: 'relative', top: -0.5}}>B</span>
+							</div>
 						</div>
 					</div>
 				),
@@ -262,7 +276,9 @@ test.for([
 		for (const positions of [first, second]) {
 			const [start] = positions;
 			expect(start % 1).toBe(mode.startsWith('scroll') ? 0.25 : 0);
-			expect(positions).toEqual([start, start - 0.5, start - 1]);
+			expect(positions).toEqual(
+				cancel ? [start, start, start] : [start, start - 0.5, start - 1],
+			);
 		}
 
 		return;
