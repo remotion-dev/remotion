@@ -284,7 +284,7 @@ export const processNode = async ({
 	if (
 		textMeasurement &&
 		(hasTextEffect || textMeasurement.onlyBackgroundClipText) &&
-		!transforms.canSnapLayer(null)
+		!transforms.canSnapLayer(null, internalState.translatedTextLayer)
 	) {
 		textMeasurement.preserveBaseline = true;
 	}
@@ -298,6 +298,14 @@ export const processNode = async ({
 			(textMeasurement.layerTop ?? 0) + internalState.textAncestorY;
 	} else if (textMeasurement?.layerTop === null && scale === 1) {
 		// Individual translations are measured in glyph bounds, outside the canvas matrix.
+		// X scrolling can disable both axes of transform snapping even when
+		// inverse scales cancel to a pure vertical translation.
+		if (
+			transforms.hasCssTransform &&
+			!Number.isInteger(transforms.totalMatrix.f) &&
+			!transforms.canSnapText()
+		)
+			textMeasurement.disableTextSnap = true;
 		textMeasurement.individualY =
 			internalState.textAncestorY + transforms.getTextAncestorY();
 	}
@@ -805,8 +813,13 @@ export const processNode = async ({
 		const outer = transforms.getOuterTranslation();
 		// The layer walk stops at this element, so preserve exclusions from
 		// scrollers and transforms outside it just as for a text mask.
+		// A nested foreground layer no longer sees the outer text mask's translation.
+		const translatedTextLayer = transforms.translatedLayer(
+			internalState.translatedTextLayer,
+		);
 		const disableTextSnap =
-			internalState.disableTextSnap || !transforms.canSnapLayer(scale > 1);
+			internalState.disableTextSnap ||
+			!transforms.canSnapLayer(scale > 1, internalState.translatedTextLayer);
 		// The inner root-only walk no longer sees the host transform.
 		const generatedHostMatrix =
 			preserve3d && hasGeneratedBoxes(element) ? totalMatrix : null;
@@ -849,12 +862,14 @@ export const processNode = async ({
 				outer.x ||
 				outer.y ||
 				inheritedY ||
+				translatedTextLayer !== internalState.translatedTextLayer ||
 				hasTextEffect !== internalState.hasTextEffect ||
 				(disableTextSnap && !internalState.disableTextSnap)
 					? {
 							...internalState,
 							filterRoot,
 							hasTextEffect,
+							translatedTextLayer,
 							disableTextSnap,
 							generatedHostMatrix,
 							generatedOpacity,
@@ -1255,9 +1270,15 @@ export const processNode = async ({
 							internalState.layoutTranslation.scrollRoot ?? rootElement,
 					},
 					hasTextEffect: true,
+					translatedTextLayer: transforms.translatedLayer(
+						internalState.translatedTextLayer,
+					),
 					disableTextSnap:
 						internalState.disableTextSnap ||
-						!transforms.canSnapLayer(scale > 1),
+						!transforms.canSnapLayer(
+							scale > 1,
+							internalState.translatedTextLayer,
+						),
 					textAncestorY:
 						internalState.textAncestorY + transforms.getTextAncestorY(),
 				}

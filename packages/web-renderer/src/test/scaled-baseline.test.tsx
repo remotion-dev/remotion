@@ -165,6 +165,8 @@ test.for([
 	'horizontal foreground',
 	'horizontal mask',
 	'horizontal translated mask',
+	'horizontal inverse',
+	'horizontal translated child filter mask',
 ])('keeps the expected baseline for %s at scale one', async (mode, t) => {
 	if (t.task.file.projectName !== 'chromium') return t.skip();
 	const positionsByLetter: Record<string, number[]> = {A: [], B: []};
@@ -187,6 +189,8 @@ test.for([
 	const filtered = mode.startsWith('filtered');
 	const cancel = mode === 'scroll cancel';
 	const horizontal = mode.startsWith('horizontal');
+	const inverse = mode === 'horizontal inverse';
+	const childFilter = mode === 'horizontal translated child filter mask';
 	const scrolling =
 		mode.startsWith('scroll') ||
 		mode === 'foreground' ||
@@ -217,7 +221,12 @@ test.for([
 							inset: 0,
 							overflow: 'hidden',
 							font: '200px/300px Arial',
-							transform: mode === '3D mask' ? 'translateZ(1px)' : 'none',
+							transformOrigin: '0 0',
+							transform: inverse
+								? 'scale(2)'
+								: mode === '3D mask'
+									? 'translateZ(1px)'
+									: 'none',
 						}}
 					>
 						<div
@@ -230,15 +239,20 @@ test.for([
 							}}
 							style={{
 								overflow: cancel ? 'auto' : undefined,
+								transformOrigin: '0 0',
 								transform:
 									mode === 'scroll translate' || cancel
 										? 'translateY(0.25px)'
-										: mode === 'horizontal translated mask'
-											? 'translateX(0.25px)'
-											: 'none',
+										: inverse
+											? 'scale(0.5) translateY(0.25px)'
+											: mode.startsWith('horizontal translated')
+												? 'translateX(0.25px)'
+												: 'none',
 								filter: filtered ? 'brightness(1)' : 'none',
 								WebkitTextStroke:
-									filtered || mode === '3D mask' ? '1px black' : undefined,
+									childFilter || filtered || mode === '3D mask'
+										? '1px black'
+										: undefined,
 								backgroundImage: mode.includes('mask')
 									? 'linear-gradient(red,red)'
 									: 'none',
@@ -257,7 +271,9 @@ test.for([
 								style={{
 									position: 'relative',
 									top: mode === 'mask' ? -offset : 0,
-									opacity: mode === 'filtered opacity mask' ? 0.5 : 1,
+									filter: childFilter ? 'brightness(1)' : undefined,
+									opacity:
+										childFilter || mode === 'filtered opacity mask' ? 0.5 : 1,
 								}}
 							>
 								<span>A</span>
@@ -295,7 +311,12 @@ test.for([
 
 	if (horizontal) {
 		expect(second).toHaveLength(3 * passes);
-		expect(new Set(second).size).toBe(1);
+		// Stroke padding moves the foreground layer origin by whole pixels.
+		// Compare the half-pixel offset between A and B in each local surface.
+		if (childFilter) {
+			expect(second).toEqual(first);
+			expect(second).toEqual(Array.from({length: 6}, (_, i) => second[i % 2]));
+		} else expect(new Set(second).size).toBe(1);
 		return;
 	}
 

@@ -574,6 +574,7 @@ export type TextMeasurement = {
 	layerTop: number | null;
 	individualY: number;
 	disableTextSnap: boolean | null;
+	translatedTextLayer: boolean;
 	upscaled: boolean | null;
 	onlyBackgroundClipText: boolean | null;
 };
@@ -1393,19 +1394,21 @@ export const calculateTransforms = ({
 	// a filter. Transformed groups may have their own local origin.
 	// Layer restrictions apply to every descendant. Scroll displacement
 	// depends on each glyph's containing block and sticky position.
-	const canSnapLayer = (upscaled: boolean | null) =>
+	const translatedLayer = (inherited: boolean) =>
+		(hasCssTransform || inherited) &&
+		transforms.every((t) => getTranslation(t.matrices) !== null);
+	const canSnapLayer = (upscaled: boolean | null, inherited: boolean) =>
 		!textMeasurement?.disableTextSnap &&
 		(!hasFilter ||
 			((upscaled ?? textMeasurement?.upscaled) === true && !hasCssTransform) ||
-			(hasCssTransform &&
-				transforms.every((t) => getTranslation(t.matrices) !== null))) &&
+			translatedLayer(inherited)) &&
 		(!hasMotionPath || translatedTextPath) &&
 		/Chrome\/|Chromium\//.test(
 			element.ownerDocument.defaultView?.navigator.userAgent ?? '',
 		) &&
 		transforms.every((t) => t.matrices.every((m) => m.is2D));
 	const canSnapText = () =>
-		canSnapLayer(null) &&
+		canSnapLayer(null, textMeasurement?.translatedTextLayer ?? false) &&
 		!hasFractionalScroll(
 			element,
 			textMeasurement?.scrollRoot ?? rootElement,
@@ -1515,6 +1518,7 @@ export const calculateTransforms = ({
 	return {
 		dimensions,
 		hasTextEffect: hasFilter || clipsText,
+		translatedLayer,
 		canSnapLayer,
 		canSnapText,
 		getVerticalTextTranslation: () => {
@@ -1550,6 +1554,7 @@ export const calculateTransforms = ({
 				scrollRoot: null,
 				preserveBaseline: null,
 				disableTextSnap: null,
+				translatedTextLayer: false,
 				onlyBackgroundClipText: null,
 			};
 			composeTransforms(ancestors, true, measurement);
@@ -1566,6 +1571,7 @@ export const calculateTransforms = ({
 						scrollRoot: null,
 						preserveBaseline: null,
 						disableTextSnap: null,
+						translatedTextLayer: false,
 						onlyBackgroundClipText: null,
 					}).matrix
 				: null,

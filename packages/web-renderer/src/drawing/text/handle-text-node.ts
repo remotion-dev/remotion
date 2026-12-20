@@ -57,6 +57,7 @@ export const handleTextNode = async ({
 			individualY: 0,
 			upscaled: scale > 1,
 			disableTextSnap: internalState.disableTextSnap,
+			translatedTextLayer: internalState.translatedTextLayer,
 			onlyBackgroundClipText,
 		};
 		return await processNode({
