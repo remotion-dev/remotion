@@ -13,7 +13,6 @@ import type {
 } from './get-timeline-sequence-sort-key';
 import {
 	getKeyframeDisplayOffset,
-	getKeyframePlaybackRate,
 	getKeyframeSourceFrame,
 	getTimelineKeyframes,
 } from './keyframe-frames';
@@ -24,17 +23,30 @@ import {
 	hasKeyframeAtSourceFrame,
 } from './keyframe-navigation';
 import {
+	getLayerKeyframeTiming,
+	withKeyframeTiming,
+	getStaticCallbackStatus,
+} from './keyframe-ranges';
+import {
 	getEditorKeyframeValueAtSourceFrame,
 	getEditorKeyframeValueToAdd,
 	isEditorKeyframablePropStatus,
 	normalizeFontWeightForKeyframe,
 } from './keyframe-value';
+import type {EditorOptimisticValue} from './optimistic-value';
 
 /** The timing of a track that places its keyframes on the composition timeline. */
-export type EditorKeyframeTrack = Pick<
-	EditorLayer,
-	'keyframeDisplayOffset' | 'keyframePlaybackRate'
->;
+export type EditorKeyframeTrack =
+	| EditorLayer
+	| Pick<EditorLayer, 'keyframeDisplayOffset' | 'keyframePlaybackRate'>;
+
+export const withTrackTiming = <T extends CanUpdateSequencePropStatus | null>(
+	track: EditorKeyframeTrack,
+	status: T,
+): T =>
+	'sequence' in track
+		? withKeyframeTiming(status, getLayerKeyframeTiming(track.sequence))
+		: status;
 
 /** A keyframe of a prop, positioned in composition frames. */
 export type EditorKeyframe = {
@@ -91,9 +103,11 @@ export type EditorKeyframeChange<
 > = {
 	/** The registered source node of the sequence. */
 	readonly nodePathInfo: SequenceNodePathInfo;
+	/** The position in the `effects` array if `key` is a parameter of an effect, `null` for a prop of the element. */
+	readonly effectIndex: number | null;
 	/** The interactivity schema key in dot notation, e.g. `style.opacity`. */
 	readonly key: string;
-	/** The interactivity schema of the element, for the codemods. */
+	/** The interactivity schema of the element or of the effect, for the codemods. */
 	readonly schema: InteractivitySchema;
 	readonly operation: Operation;
 };
@@ -107,7 +121,7 @@ export const getEditorKeyframes = ({
 	readonly propStatus: CanUpdateSequencePropStatus | null;
 }): EditorKeyframe[] => {
 	return getTimelineKeyframes(
-		propStatus,
+		withTrackTiming(track, propStatus),
 		track.keyframeDisplayOffset,
 		track.keyframePlaybackRate,
 	);
@@ -126,6 +140,14 @@ export const getEditorKeyframeSourceFrame = ({
 	readonly propStatus: CanUpdateSequencePropStatus | null;
 	readonly frame: number;
 }): number => {
+	if (
+		!propStatus &&
+		'sequence' in track &&
+		track.sequence.timelineClock?.parent
+	) {
+		return track.sequence.timelineClock.parent.toLocal(frame);
+	}
+
 	return getKeyframeSourceFrame({
 		displayFrame: frame,
 		keyframeDisplayOffset: getKeyframeDisplayOffset({
@@ -134,29 +156,8 @@ export const getEditorKeyframeSourceFrame = ({
 			keyframePlaybackRate: track.keyframePlaybackRate,
 		}),
 		keyframePlaybackRate: track.keyframePlaybackRate,
-		propStatus,
+		propStatus: withTrackTiming(track, propStatus),
 	});
-};
-
-/** Converts a frame of the prop's interpolation to a composition frame. */
-export const getEditorKeyframeDisplayFrame = ({
-	track,
-	propStatus,
-	sourceFrame,
-}: {
-	readonly track: EditorKeyframeTrack;
-	readonly propStatus: CanUpdateSequencePropStatus | null;
-	readonly sourceFrame: number;
-}): number => {
-	return (
-		sourceFrame /
-			getKeyframePlaybackRate(propStatus, track.keyframePlaybackRate) +
-		getKeyframeDisplayOffset({
-			propStatus,
-			keyframeDisplayOffset: track.keyframeDisplayOffset,
-			keyframePlaybackRate: track.keyframePlaybackRate,
-		})
-	);
 };
 
 /** The schema field of a key in dot notation, including fields of enum variants. */
@@ -172,6 +173,7 @@ export const getSchemaField = (
  */
 export const getEditorKeyframeValueChange = ({
 	nodePathInfo,
+	effectIndex,
 	track,
 	schema,
 	key,
@@ -180,6 +182,7 @@ export const getEditorKeyframeValueChange = ({
 	value,
 }: {
 	readonly nodePathInfo: SequenceNodePathInfo;
+	readonly effectIndex: number | null;
 	readonly track: EditorKeyframeTrack;
 	readonly schema: InteractivitySchema;
 	readonly key: string;
@@ -236,6 +239,7 @@ export const getEditorKeyframeValueChange = ({
 
 	return {
 		nodePathInfo,
+		effectIndex,
 		key,
 		schema,
 		operation: {type: 'add', frame: sourceFrame, value: normalizedValue},
@@ -268,9 +272,11 @@ export const getEditorPropValueAtFrame = ({
 	readonly propStatus: CanUpdateSequencePropStatus;
 	readonly frame: number;
 }): unknown | null => {
+	const sourceFrame = getEditorKeyframeSourceFrame({track, propStatus, frame});
+	if (!Number.isFinite(sourceFrame)) return null;
 	return getEditorKeyframeValueAtSourceFrame({
 		propStatus,
-		sourceFrame: getEditorKeyframeSourceFrame({track, propStatus, frame}),
+		sourceFrame,
 		defaultValue: getSchemaFieldDefault(schema, key),
 		dragOverrideValue: undefined,
 	});
@@ -295,28 +301,44 @@ export type EditorKeyframeToggle = {
 /** Describes the keyframe button of a prop at a composition frame. */
 export const getEditorKeyframeToggle = ({
 	nodePathInfo,
+	effectIndex,
 	track,
 	schema,
 	key,
-	propStatus,
+	propStatus: sourceStatus,
+	optimisticValue,
 	frame,
 	durationInFrames,
 }: {
 	readonly nodePathInfo: SequenceNodePathInfo;
+	readonly effectIndex: number | null;
 	readonly track: EditorKeyframeTrack;
 	readonly schema: InteractivitySchema;
 	readonly key: string;
 	readonly propStatus: CanUpdateSequencePropStatus;
+	/** The value that the preview currently shows instead of the source. A new keyframe gets this value. */
+	readonly optimisticValue?: EditorOptimisticValue | null;
 	readonly frame: number;
 	readonly durationInFrames: number;
 }): EditorKeyframeToggle => {
+	const field = getSchemaField(schema, key);
+	const timing =
+		field?.type === 'number' &&
+		field.keyframeSyntax === 'frame-callback' &&
+		'sequence' in track
+			? getLayerKeyframeTiming(track.sequence)?.callback
+			: null;
+	const propStatus =
+		timing && sourceStatus.status === 'static'
+			? getStaticCallbackStatus(sourceStatus, timing)
+			: sourceStatus;
 	const keyframes = getEditorKeyframes({track, propStatus});
 	const sourceFrame = getEditorKeyframeSourceFrame({track, propStatus, frame});
 	const hasKeyframe =
 		propStatus.status === 'keyframed' &&
 		hasKeyframeAtSourceFrame(propStatus.keyframes, sourceFrame);
 	const keyframable = isEditorKeyframablePropStatus({propStatus, schema, key});
-	const base = {nodePathInfo, key, schema};
+	const base = {nodePathInfo, effectIndex, key, schema};
 
 	let change: EditorKeyframeChange | null = null;
 	if (hasKeyframe) {
@@ -328,14 +350,14 @@ export const getEditorKeyframeToggle = ({
 				valueWhenLastKeyframeDeleted: null,
 			},
 		};
-	} else if (keyframable) {
+	} else if (keyframable && Number.isFinite(sourceFrame)) {
 		const value = getEditorKeyframeValueToAdd({
 			propStatus,
 			schema,
 			key,
 			sourceFrame,
 			defaultValue: getSchemaFieldDefault(schema, key),
-			dragOverrideValue: undefined,
+			dragOverrideValue: optimisticValue ?? undefined,
 		});
 		change =
 			value === null

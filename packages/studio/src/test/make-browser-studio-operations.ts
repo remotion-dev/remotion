@@ -43,12 +43,9 @@ export const makeBrowserStudioOperations = (
 		keyframes: {
 			addEffectKeyframe: () => unusedOperation('keyframes'),
 			addKeyframes: () => unusedOperation('keyframes'),
-			addSequenceKeyframe: () => unusedOperation('keyframes'),
 			batchUpdateKeyframeSettings: () => unusedOperation('keyframes'),
 			deleteKeyframes: () => unusedOperation('keyframes'),
 			moveKeyframes: () => unusedOperation('keyframes'),
-			updateEffectKeyframeSettings: () => unusedOperation('keyframes'),
-			updateSequenceKeyframeSettings: () => unusedOperation('keyframes'),
 		},
 		packageInstallation: {
 			installPackages: () => unusedOperation('packageInstallation'),

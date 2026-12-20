@@ -122,7 +122,7 @@ if (track.nodePathInfo) {
 }
 ```
 
-A change of an effect shows on the canvas only after the new code is mounted. An [optimistic value](/docs/sdk/optimistic-updates) cannot preview a parameter of an effect.
+A change of an effect shows on the canvas only after the new code is mounted. Until then, an [optimistic value](/docs/sdk/optimistic-updates) with the `effectIndex` of the effect can preview a parameter.
 
 ## Effects that cannot be edited
 

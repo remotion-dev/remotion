@@ -1,10 +1,16 @@
 import {splitAtTopLevel} from './background-image-rect';
+import {hasGeneratedBoxes} from './generated-boxes';
 import {hasAnyTransformCssValue} from './has-transform';
-import {getMaskImageValue} from './mask-image';
+import {
+	applyMaskComposite,
+	getMaskComposite,
+	getMaskImageValue,
+} from './mask-image';
+import {isWebKit} from './opacity';
 import {withScaffoldVisible} from './with-scaffold-visible';
 
 // Only replay self-contained CSS images. URL layers need the normal loader.
-const hasLocalLayers = (image: string) =>
+export const hasLocalLayers = (image: string) =>
 	splitAtTopLevel(image, ',').every(
 		(layer) =>
 			layer === 'none' ||
@@ -75,6 +81,8 @@ const readBoxes = (
 	group: InsetPaint,
 	root: boolean,
 ): HTMLDivElement[] | null => {
+	// Replaying childNodes alone would drop generated content.
+	if (root && hasGeneratedBoxes(element)) return null;
 	const children: HTMLDivElement[] = [];
 	const parentRect =
 		root && element.hasChildNodes() ? element.getBoundingClientRect() : null;
@@ -82,10 +90,30 @@ const readBoxes = (
 		if (!(child instanceof HTMLDivElement)) return null;
 		const paint = getComputedStyle(child);
 		if (paint.display === 'none') continue;
+		if (hasGeneratedBoxes(child)) return null;
 		if (paint.visibility !== 'visible') {
 			if (child.hasChildNodes()) return null;
 			continue;
 		}
+
+		const maskImage = getMaskImageValue(paint);
+		// WebKit can change mask alpha inside an SVG clip. Only separate a
+		// single solid fill. Falling back for the entire group can lose native
+		// paint on other boxes, including gradients and double borders.
+		if (
+			maskImage &&
+			root &&
+			element.childNodes.length === 1 &&
+			!child.hasChildNodes() &&
+			isPlainBox(child, paint) &&
+			!hasAnyTransformCssValue(paint) &&
+			paint.translate === 'none' &&
+			paint.filter === 'none' &&
+			paint.mixBlendMode === 'normal' &&
+			isWebKit(navigator.userAgent) &&
+			!CSS.supports('mask-composite', paint.maskComposite)
+		)
+			return null;
 
 		if (
 			paint.display === 'contents' ||
@@ -106,7 +134,7 @@ const readBoxes = (
 			paint.order !== '0' ||
 			paint.clipPath !== 'none' ||
 			paint.filter.includes('url(') ||
-			!hasLocalLayers(getMaskImageValue(paint) ?? 'none') ||
+			!hasLocalLayers(maskImage ?? 'none') ||
 			paint.clip !== 'auto' ||
 			paint.offsetPath !== 'none'
 		)
@@ -210,7 +238,6 @@ const readBoxes = (
 			maskOrigin: paint.maskOrigin,
 			maskClip: paint.maskClip,
 			maskMode: paint.maskMode,
-			maskComposite: paint.maskComposite,
 			filter: paint.filter,
 			mixBlendMode: paint.mixBlendMode,
 			opacity: paint.opacity,
@@ -242,6 +269,7 @@ const readBoxes = (
 			}
 		}
 
+		if (maskImage) applyMaskComposite(box, getMaskComposite(paint));
 		children.push(box);
 	}
 

@@ -89,6 +89,8 @@ export const MyComposition = () => (
 );
 ```
 
+Pass a callback to [change playback speed over time](/docs/speed-ramps).
+
 ## `loop`: Repeat an item
 
 `loop` repeats the range selected by `trimBefore` and `durationInFrames` until the parent ends.
@@ -113,6 +115,11 @@ export const MyComposition = () => (
 );
 ```
 
+When `playbackRate` is a [callback](/docs/speed-ramps), `loopBehavior` controls which frame it receives on each pass.
+
+- `"repeat"` (default) resets the callback frame to 0 on each pass.
+- `"extend"` keeps the callback frame increasing across passes.
+
 To loop an item, `durationInFrames` must be set.  
 The following components are exempt: [`<Video>`](/docs/media/video), [`<Audio>`](/docs/media/audio), [`<Lottie>`](/docs/lottie/lottie), [`<Gif>`](/docs/gif/gif), and [`<AnimatedImage>`](/docs/animatedimage), because they have an intrinsic duration.
 
@@ -129,17 +136,19 @@ The timing props apply to the content in this order:
 ## Formula
 
 Timing props affect what child components retrieve when they call [`useCurrentFrame()`](/docs/use-current-frame).  
-The formula is as follows:
+For a constant speed, the child frame is
 
 ```md
 trimBefore + (frame - from) * playbackRate
 ```
 
-If the item loops:
+For a loop at a constant speed, the child frame is
 
 ```md
 trimBefore + ((frame - from) * playbackRate) % durationInFrames
 ```
+
+If [playback speed changes over time](/docs/speed-ramps), replace the multiplication with the sum of the preceding speeds.
 
 ## See also
 

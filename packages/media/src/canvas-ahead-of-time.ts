@@ -1,5 +1,6 @@
 import type {VideoSample, VideoSampleSink, WrappedCanvas} from 'mediabunny';
 import type {EffectsOutputSize} from 'remotion';
+import {hasFrameStarted} from './helpers/has-frame-started';
 import {
 	makePreviewSampleResizer,
 	type PreviewFrameResize,
@@ -209,6 +210,8 @@ export const canvasesAheadOfTime = (
 	} | null = null;
 
 	const buffer: Slot[] = [];
+	let prefetchTarget: number | null = null;
+	let skippedUntil: number | null = null;
 	let chaining = false;
 	let reachedEnd = false;
 	let closed = false;
@@ -240,7 +243,29 @@ export const canvasesAheadOfTime = (
 
 	const fillNext = () => {
 		if (chaining || reachedEnd || closed) return;
-		if (buffer.length >= BUFFER_SIZE) return;
+		if (buffer.length >= BUFFER_SIZE) {
+			if (prefetchTarget === null) return;
+
+			// A high-FPS source can fill every slot before the next output frame.
+			// Keep the sample just before the estimate and one past it for
+			// timestamp-based selection even on variable-frame-rate footage.
+			const first = buffer[0].resolved?.value;
+			const second = buffer[1].resolved?.value;
+			const last = buffer[BUFFER_SIZE - 1].resolved?.value;
+			if (
+				!first ||
+				!second ||
+				!last ||
+				!hasFrameStarted(last.timestamp, prefetchTarget)
+			) {
+				return;
+			}
+
+			buffer.shift();
+			skippedUntil = second.timestamp;
+			unclaimedFrames.delete(first);
+			releaseStableFrame(first);
+		}
 
 		chaining = true;
 		const nextSample = iterator.next();
@@ -346,7 +371,18 @@ export const canvasesAheadOfTime = (
 		await iterator.return();
 	};
 
-	return {next, closeIterator};
+	return {
+		next,
+		closeIterator,
+		prefetch: (time: number) => {
+			prefetchTarget = time;
+			fillNext();
+		},
+		stopPrefetch: () => {
+			prefetchTarget = null;
+			return skippedUntil;
+		},
+	};
 };
 
 export type CanvasAheadOfTimeIterator = ReturnType<typeof canvasesAheadOfTime>;

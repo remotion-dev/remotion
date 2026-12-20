@@ -62,7 +62,7 @@ A `<Series.Sequence />` component accepts the following props:
 
 ### `durationInFrames`
 
-For how many frames of the child timeline the sequence should be displayed. Children are unmounted if they are not within the time range of display. The next sequence starts after `durationInFrames / playbackRate` frames.
+For how many frames of the child timeline the sequence should be displayed. Children are unmounted if they are not within the time range of display. At constant speed, the next sequence starts after `durationInFrames / playbackRate` frames.
 
 To loop within a series scene, put a looping `<Sequence>` inside `<Series.Sequence>`.
 
@@ -83,7 +83,9 @@ Trims frames from the beginning without changing where the sequence starts. See 
 
 ### `playbackRate?`<AvailableFrom v="4.0.528" />
 
-Changes the speed of the children. Defaults to `1` and must remain constant across frames. The next sequence starts after `durationInFrames / playbackRate` frames. See [`playbackRate`](/docs/sequence#playbackrate) on [`<Sequence>`](/docs/sequence).
+Changes the speed of the children. Defaults to `1`.
+
+Pass a callback to [change playback speed over time](/docs/speed-ramps). The next sequence starts when the sum of the speeds reaches `durationInFrames`.
 
 Setting `playbackRate` on `<Series>` speeds up the whole series, including transitions between its sequences.
 

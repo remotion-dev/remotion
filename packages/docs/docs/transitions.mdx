@@ -11,13 +11,9 @@ import { TransitionsDuration } from "../components/TransitionsDuration";
 import { Presentations } from "../components/TableOfContents/transitions/presentations";
 import { Timings } from "../components/TableOfContents/transitions/timings";
 
-The [`<TransitionSeries>`](/docs/transitions/transitionseries) component lets you animate between absolutely positioned scenes. Between any two sequences, you can place a [`<TransitionSeries.Transition>`](/docs/transitions/transitionseries#transitionseriestransition) or a [`<TransitionSeries.Overlay>`](/docs/transitions/transitionseries#transitionseriesoverlay).
+The [`<TransitionSeries>`](/docs/transitions/transitionseries) component lets you animate between absolutely positioned scenes.
 
-The examples use two scene components from [`TransitionScenes.tsx`](https://github.com/remotion-dev/remotion/blob/main/packages/example/src/Transitions/TransitionScenes.tsx). `BuildingScene` shows a blue building and `LandscapeScene` shows a pink landscape. Either component can be replaced with any scene.
-
-## Transitions
-
-A transition animates from one scene to the next. During the transition, both scenes render simultaneously and the total duration is [shortened](/docs/transitions/transitionseries#duration-of-a-transitionseries).
+During a transition, both scenes render simultaneously and the total duration is [shortened](/docs/transitions/transitionseries#duration-of-a-transitionseries).
 
 ```tsx twoslash title="SlideTransition.tsx"
 // @filename: TransitionScenes.tsx

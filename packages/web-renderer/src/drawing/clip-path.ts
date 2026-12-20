@@ -1,4 +1,10 @@
-import {getLocalSvgFragmentId} from './local-svg-fragment';
+import {
+	parsePosition,
+	resolvePosition,
+	resolveLengthPercentage,
+	splitAtTopLevel,
+} from './background-image-rect';
+import {getFragmentTarget, getLocalSvgFragmentId} from './local-svg-fragment';
 type ClipPathNone = {type: 'none'};
 type ClipPathReference = {type: 'url'; source: string};
 type ClipPathPolygon = {
@@ -37,40 +43,8 @@ type ParsedClipPath =
 	| ClipPathEllipse
 	| ClipPathInset;
 
-function resolveLength(value: string, reference: number): number {
-	value = value.trim();
-	if (value.endsWith('%')) {
-		return (parseFloat(value) / 100) * reference;
-	}
-
-	if (value.endsWith('px')) {
-		return parseFloat(value);
-	}
-
-	return parseFloat(value);
-}
-
-function parsePosition(
-	parts: string[],
-	width: number,
-	height: number,
-): {x: number; y: number} {
-	if (parts.length === 0) {
-		return {x: width / 2, y: height / 2};
-	}
-
-	if (parts.length === 1) {
-		return {x: resolveLength(parts[0], width), y: height / 2};
-	}
-
-	return {
-		x: resolveLength(parts[0], width),
-		y: resolveLength(parts[1], height),
-	};
-}
-
 function parsePolygon(args: string, rect: DOMRect): ClipPathPolygon {
-	const pointStrings = args.split(',');
+	const pointStrings = splitAtTopLevel(args, ',');
 	const rule = pointStrings[0].trim();
 	const fillRule: CanvasFillRule = rule === 'evenodd' ? 'evenodd' : 'nonzero';
 	if (rule === 'evenodd' || rule === 'nonzero') {
@@ -78,10 +52,14 @@ function parsePolygon(args: string, rect: DOMRect): ClipPathPolygon {
 	}
 
 	const points = pointStrings.map((pointStr) => {
-		const coords = pointStr.trim().split(/\s+/);
+		const [x, y] = splitAtTopLevel(pointStr.trim(), ' ');
 		return {
-			x: resolveLength(coords[0], rect.width) + rect.left,
-			y: resolveLength(coords[1], rect.height) + rect.top,
+			x:
+				resolveLengthPercentage({value: x, percentageBasis: rect.width}) +
+				rect.left,
+			y:
+				resolveLengthPercentage({value: y, percentageBasis: rect.height}) +
+				rect.top,
 		};
 	});
 
@@ -103,95 +81,80 @@ function parsePath(args: string): ClipPathPath {
 	return {type: 'path', d: match[2], fillRule};
 }
 
+// Computed styles omit the default closest-side radius, including the
+// space before "at". Keep calc() terms intact when separating the axes.
+function parseRadialClip(args: string, rect: DOMRect) {
+	const [size, position = 'center'] = args.split(/\bat\b/);
+	const {x, y} = parsePosition(position.trim());
+	return {
+		radii: splitAtTopLevel(size.trim(), ' '),
+		x: resolvePosition({containerSize: rect.width, imageSize: 0, value: x}),
+		y: resolvePosition({containerSize: rect.height, imageSize: 0, value: y}),
+	};
+}
+
+function resolveClipRadius(
+	value: string | undefined,
+	percentageBasis: number,
+	distances: number[],
+) {
+	if (!value || value === 'closest-side') return Math.min(...distances);
+	if (value === 'farthest-side') return Math.max(...distances);
+	return Math.max(0, resolveLengthPercentage({value, percentageBasis}));
+}
+
 function parseCircle(args: string, rect: DOMRect): ClipPathCircle {
-	const atIndex = args.indexOf(' at ');
-	let radiusStr: string;
-	let positionParts: string[];
-
-	if (atIndex !== -1) {
-		radiusStr = args.slice(0, atIndex).trim();
-		positionParts = args
-			.slice(atIndex + 4)
-			.trim()
-			.split(/\s+/);
-	} else {
-		radiusStr = args.trim();
-		positionParts = [];
-	}
-
-	const closestSide = Math.min(rect.width, rect.height) / 2;
-	const farthestSide = Math.max(rect.width, rect.height) / 2;
-	let radius: number;
-	if (radiusStr === 'closest-side' || radiusStr === '') {
-		radius = closestSide;
-	} else if (radiusStr === 'farthest-side') {
-		radius = farthestSide;
-	} else {
-		const refSize =
-			Math.sqrt(rect.width * rect.width + rect.height * rect.height) /
-			Math.SQRT2;
-		radius = resolveLength(radiusStr, refSize);
-	}
-
-	const position = parsePosition(positionParts, rect.width, rect.height);
-
+	const {x, y, radii} = parseRadialClip(args, rect);
 	return {
 		type: 'circle',
-		radius,
-		cx: position.x + rect.left,
-		cy: position.y + rect.top,
+		cx: rect.left + x,
+		cy: rect.top + y,
+		radius: resolveClipRadius(
+			radii[0],
+			Math.hypot(rect.width, rect.height) / Math.SQRT2,
+			[
+				Math.abs(x),
+				Math.abs(rect.width - x),
+				Math.abs(y),
+				Math.abs(rect.height - y),
+			],
+		),
 	};
 }
 
 function parseEllipse(args: string, rect: DOMRect): ClipPathEllipse {
-	const atIndex = args.indexOf(' at ');
-	let radiiStr: string;
-	let positionParts: string[];
-
-	if (atIndex !== -1) {
-		radiiStr = args.slice(0, atIndex).trim();
-		positionParts = args
-			.slice(atIndex + 4)
-			.trim()
-			.split(/\s+/);
-	} else {
-		radiiStr = args.trim();
-		positionParts = [];
-	}
-
-	const radiiParts = radiiStr.split(/\s+/);
-	let rx: number;
-	let ry: number;
-
-	if (radiiParts.length >= 2) {
-		rx = resolveLength(radiiParts[0], rect.width);
-		ry = resolveLength(radiiParts[1], rect.height);
-	} else {
-		rx = rect.width / 2;
-		ry = rect.height / 2;
-	}
-
-	const position = parsePosition(positionParts, rect.width, rect.height);
-
+	const {x, y, radii} = parseRadialClip(args, rect);
 	return {
 		type: 'ellipse',
-		rx,
-		ry,
-		cx: position.x + rect.left,
-		cy: position.y + rect.top,
+		cx: rect.left + x,
+		cy: rect.top + y,
+		rx: resolveClipRadius(radii[0], rect.width, [
+			Math.abs(x),
+			Math.abs(rect.width - x),
+		]),
+		ry: resolveClipRadius(radii[1], rect.height, [
+			Math.abs(y),
+			Math.abs(rect.height - y),
+		]),
 	};
 }
 
 function parseInset(args: string, rect: DOMRect): ClipPathInset {
 	const [insetPart] = args.split(/\s+round\s+/);
 	// Expand the shorthand before resolving percentages against each axis.
-	const [top, right = top, bottom = top, left = right] = insetPart.split(/\s+/);
+	const [top, right = top, bottom = top, left = right] = splitAtTopLevel(
+		insetPart,
+		' ',
+	);
 	return {
 		type: 'inset',
-		top: resolveLength(top, rect.height),
-		right: resolveLength(right, rect.width),
-		bottom: resolveLength(bottom, rect.height),
-		left: resolveLength(left, rect.width),
+		top: resolveLengthPercentage({value: top, percentageBasis: rect.height}),
+		right: resolveLengthPercentage({value: right, percentageBasis: rect.width}),
+		bottom: resolveLengthPercentage({
+			value: bottom,
+			percentageBasis: rect.height,
+		}),
+		left: resolveLengthPercentage({value: left, percentageBasis: rect.width}),
 	};
 }
 
@@ -220,12 +183,12 @@ export function parseClipPath(clipPath: string, rect: DOMRect): ParsedClipPath {
 		return parsePath(pathMatch[1]);
 	}
 
-	const circleMatch = clipPath.match(/^circle\((.+)\)$/);
+	const circleMatch = clipPath.match(/^circle\((.*)\)$/);
 	if (circleMatch) {
 		return parseCircle(circleMatch[1], rect);
 	}
 
-	const ellipseMatch = clipPath.match(/^ellipse\((.+)\)$/);
+	const ellipseMatch = clipPath.match(/^ellipse\((.*)\)$/);
 	if (ellipseMatch) {
 		return parseEllipse(ellipseMatch[1], rect);
 	}
@@ -325,6 +288,22 @@ const getReferencedShape = (
 	};
 };
 
+const isClipShape = (node: Element): node is SVGGeometryElement =>
+	node instanceof SVGRectElement ||
+	node instanceof SVGCircleElement ||
+	node instanceof SVGEllipseElement ||
+	node instanceof SVGPolygonElement ||
+	node instanceof SVGPolylineElement ||
+	node instanceof SVGPathElement;
+
+// Only direct, same-document geometry is valid here. Do not follow chains of uses.
+export const getClipTemplate = (use: SVGUseElement) => {
+	const id = getLocalSvgFragmentId(use.href.baseVal, use);
+	if (!id) return null;
+	const target = getFragmentTarget(use, id);
+	return target && isClipShape(target) ? target : null;
+};
+
 export const getSvgClipForPrecompositing = (
 	clipPath: string,
 	element: Element,
@@ -345,34 +324,27 @@ export const getSvgClipForPrecompositing = (
 			node instanceof SVGGraphicsElement &&
 			getComputedStyle(node).display !== 'none',
 	);
-	if (children.length > 1) {
+	// HTML targets use an isolated SVG mask. Native clipPath painting
+	// unions overlapping shapes even when their winding directions differ.
+	if (element instanceof HTMLElement) {
 		return children.every(
 			(node) =>
-				node instanceof SVGRectElement &&
-				node.rx.baseVal.valueInSpecifiedUnits === 0 &&
-				node.ry.baseVal.valueInSpecifiedUnits === 0,
+				isClipShape(node) ||
+				(node instanceof SVGUseElement && getClipTemplate(node) !== null),
 		)
 			? resource
 			: null;
 	}
 
-	if (!(element instanceof HTMLElement)) return null;
-	if (
-		children.some((node) => {
-			if (node instanceof SVGRectElement) {
-				return (
-					node.rx.baseVal.valueInSpecifiedUnits > 0 ||
-					node.ry.baseVal.valueInSpecifiedUnits > 0
-				);
-			}
-
-			return !(
-				node instanceof SVGPolygonElement || node instanceof SVGPathElement
-			);
-		})
+	if (children.length < 2) return null;
+	return children.every(
+		(node) =>
+			node instanceof SVGRectElement &&
+			node.rx.baseVal.valueInSpecifiedUnits === 0 &&
+			node.ry.baseVal.valueInSpecifiedUnits === 0,
 	)
-		return null;
-	return resource;
+		? resource
+		: null;
 };
 
 export const getInsetRect = (rect: DOMRect, inset: ClipPathInset) =>

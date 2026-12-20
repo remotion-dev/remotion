@@ -108,15 +108,20 @@ test('Should not support translate with "none"', () => {
 	expect(status.status).toBe('computed');
 });
 
-// Unsupported: percentage values
-test('Should not support translate with percentage values', () => {
+test('Should preserve a single percentage translate', () => {
 	const status = getTranslateStatus('50%');
-	expect(status.status).toBe('computed');
+	expect(status).toMatchObject({
+		status: 'static',
+		codeValue: '50%',
+	});
 });
 
-test('Should not support translate with mixed px and percentage', () => {
+test('Should preserve mixed px and percentage translate', () => {
 	const status = getTranslateStatus('100px 50%');
-	expect(status.status).toBe('computed');
+	expect(status).toMatchObject({
+		status: 'static',
+		codeValue: '100px 50%',
+	});
 });
 
 // Unsupported: other units

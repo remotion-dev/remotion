@@ -92,10 +92,7 @@ export const pasteEffectsHandler: ApiHandler<
 				logLevel,
 				remotionRoot,
 				logLine,
-				description: {
-					undoMessage: `↩️  Pasting of ${effectDescription}`,
-					redoMessage: `↪️  Pasting of ${effectDescription}`,
-				},
+				actionLabel: `Paste ${effectDescription}`,
 				entryType: 'paste-effects',
 				suppressHmrOnFileRestore: false,
 				nodePathRemappings,

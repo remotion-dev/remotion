@@ -1,7 +1,8 @@
 /* eslint-disable @typescript-eslint/no-use-before-define */
-import {Internals, type DelayRenderScope} from 'remotion';
+import {Internals} from 'remotion';
 import {NoReactInternals} from 'remotion/no-react';
 import type {BackgroundKeepalive} from './background-keepalive';
+import type {WebRenderScope} from './create-scaffold';
 import type {InternalState} from './internal-state';
 import {withResolvers} from './with-resolvers';
 
@@ -14,7 +15,7 @@ export const waitForReady = ({
 	keepalive,
 }: {
 	timeoutInMilliseconds: number;
-	scope: DelayRenderScope;
+	scope: WebRenderScope;
 	signal: AbortSignal | null;
 	apiName: 'renderMediaOnWeb' | 'renderStillOnWeb' | 'renderFramesOnWeb';
 	internalState: InternalState | null;
@@ -29,10 +30,33 @@ export const waitForReady = ({
 	let fontLoadFailure: {error: unknown} | null = null;
 	let frame: number | undefined;
 	let deadline: ReturnType<typeof setTimeout> | undefined;
+	let pendingCommit: (() => void) | null = null;
+
+	// A later release supersedes an earlier commit. Only the most recent
+	// one can unblock capture, including when a polling tick wins the race.
+	const onReady = () => {
+		const done = () => {
+			if (pendingCommit !== done) return;
+			pendingCommit = null;
+			check();
+		};
+
+		pendingCommit = done;
+		queueMicrotask(() => {
+			if (pendingCommit !== done) return;
+			if (scope.afterCommit) scope.afterCommit(done);
+			else done();
+		});
+	};
 
 	const finish = () => {
 		settled = true;
 		clearTimeout(deadline);
+		pendingCommit = null;
+		if (scope.remotion_onRenderReady === onReady) {
+			delete scope.remotion_onRenderReady;
+		}
+
 		if (frame !== undefined) {
 			cancelAnimationFrame(frame);
 		}
@@ -80,6 +104,13 @@ export const waitForReady = ({
 			return;
 		}
 
+		// React can unmount the root while an effect still owns a render hold.
+		if (scope.errorHolder?.error) {
+			finish();
+			reject(scope.errorHolder.error);
+			return;
+		}
+
 		const pendingFontLoads = NoReactInternals.getPendingFontLoads();
 		for (const fontLoad of pendingFontLoads) {
 			if (!subscribedFontLoads.has(fontLoad)) {
@@ -97,7 +128,11 @@ export const waitForReady = ({
 			return;
 		}
 
-		if (scope.remotion_renderReady === true && pendingFontLoads.length === 0) {
+		if (
+			scope.remotion_renderReady === true &&
+			pendingFontLoads.length === 0 &&
+			(!pendingCommit || !scope.afterCommit)
+		) {
 			finish();
 			resolve();
 			return;
@@ -151,6 +186,7 @@ export const waitForReady = ({
 	// check immediately first - if already ready, don't wait for RAF
 	check();
 	if (!settled) {
+		scope.remotion_onRenderReady = onReady;
 		signal?.addEventListener('abort', onAbort, {once: true});
 		deadline = setTimeout(checkDeadline, timeRemaining());
 		scheduleNextCheck();

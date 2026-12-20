@@ -31,11 +31,6 @@ import {
 	suppressBundlerUpdateForFile,
 } from './watch-ignore-next-change';
 
-export interface UndoEntryDescription {
-	undoMessage: string;
-	redoMessage: string;
-}
-
 const shouldSkipSequencePropsUpdate = (
 	remappings: readonly SequenceNodePathRemapping[] | null,
 ) => {
@@ -99,7 +94,7 @@ type UndoEntry = SourceHistoryEntry & {
 	/** 1-based source line for terminal/IDE file links (e.g. path:line). */
 	logLine: number;
 	snapshots: UndoEntrySnapshot[];
-	description: UndoEntryDescription;
+	actionLabel: string;
 	/** When true, undo/redo file restores call `suppressBundlerUpdateForFile` (skip HMR refresh). */
 	suppressHmrOnFileRestore: boolean;
 	entryType: UndoEntryType;
@@ -165,7 +160,7 @@ export function pushToUndoStack({
 	logLevel,
 	remotionRoot,
 	logLine,
-	description,
+	actionLabel,
 	entryType,
 	suppressHmrOnFileRestore,
 	nodePathRemappings,
@@ -176,7 +171,7 @@ export function pushToUndoStack({
 	logLevel: LogLevel;
 	remotionRoot: string;
 	logLine: number;
-	description: UndoEntryDescription;
+	actionLabel: string;
 	entryType: UndoEntryType;
 	suppressHmrOnFileRestore: boolean;
 	nodePathRemappings: SequenceNodePathRemapping[] | null;
@@ -193,7 +188,7 @@ export function pushToUndoStack({
 		],
 		logLevel,
 		remotionRoot,
-		description,
+		actionLabel,
 		entryType,
 		suppressHmrOnFileRestore,
 		undoRedoNavigation: null,
@@ -204,7 +199,7 @@ export function pushTransactionToUndoStack({
 	snapshots,
 	logLevel,
 	remotionRoot,
-	description,
+	actionLabel,
 	entryType,
 	suppressHmrOnFileRestore,
 	undoRedoNavigation,
@@ -212,7 +207,7 @@ export function pushTransactionToUndoStack({
 	snapshots: UndoEntrySnapshot[];
 	logLevel: LogLevel;
 	remotionRoot: string;
-	description: UndoEntryDescription;
+	actionLabel: string;
 	entryType: UndoEntryType;
 	suppressHmrOnFileRestore: boolean;
 	undoRedoNavigation: UndoRedoNavigation | null;
@@ -304,7 +299,7 @@ export function pushTransactionToUndoStack({
 			filePath: snapshots[0].filePath,
 			logLine: snapshots[0].logLine,
 			snapshots,
-			description,
+			actionLabel,
 			entryType,
 			suppressHmrOnFileRestore,
 			undoRedoNavigation,
@@ -593,7 +588,7 @@ export function replaySourceHistory(
 					entry.suppressHmrOnFileRestore,
 				);
 	logFileAction(
-		isUndo ? entry.description.undoMessage : entry.description.redoMessage,
+		`${isUndo ? '↩️' : '↪️'}  ${entry.actionLabel}`,
 		entry.filePath,
 		entry.logLine,
 	);

@@ -13,7 +13,6 @@ import {
 	type SequenceControls,
 	useCurrentFrame,
 	useRemotionEnvironment,
-	useVideoConfig,
 } from 'remotion';
 import {
 	createMotionBlurCompositor,
@@ -81,7 +80,6 @@ type MotionBlurSampleProps = {
 	readonly count: number;
 	readonly shutterInFrames: number;
 	readonly firstFrame: number;
-	readonly lastFrame: number;
 	readonly registry: MotionBlurRegistry;
 };
 
@@ -93,20 +91,30 @@ const MotionBlurSample: React.FC<MotionBlurSampleProps> = ({
 	count,
 	shutterInFrames,
 	firstFrame,
-	lastFrame,
 	registry,
 }) => {
 	const frame = useCurrentFrame();
+	const sequence = useContext(Internals.SequenceContext);
 	const isRepresentativeSample = index === 0;
-	const sampleFrame = isRepresentativeSample
-		? frame
-		: Math.max(
-				firstFrame,
-				Math.min(
-					lastFrame,
-					frame + ((index - 0.5) / count - 0.5) * shutterInFrames,
-				),
-			);
+	let sampleFrame = frame;
+	if (!isRepresentativeSample) {
+		const offset = ((index - 0.5) / count - 0.5) * shutterInFrames;
+		const mapping = sequence?.frameMapping;
+		if (sequence && mapping) {
+			// Map both sides of the shutter through the accumulated clock.
+			// A speed change can fall between the first and last sample.
+			const absolute = mapping.toComposition(frame);
+			const end = sequence.getLocalFrameEnd(absolute + 1 + Math.max(0, offset));
+			const last = mapping.toComposition(end) - 1;
+			sampleFrame = mapping.toLocal(Math.min(absolute + offset, last));
+		} else {
+			const rate = sequence?.playbackRate ?? 1;
+			const end = sequence?.getLocalFrameEnd(Infinity) ?? Infinity;
+			sampleFrame = Math.min(frame + offset * rate, end - rate);
+		}
+
+		sampleFrame = Math.max(firstFrame, sampleFrame);
+	}
 
 	return (
 		<div
@@ -154,6 +162,7 @@ const HtmlInCanvasMotionBlurInner: React.FC<
 	trimBefore,
 	playbackRate,
 	loop,
+	loopBehavior,
 	freeze,
 	hidden,
 	name,
@@ -165,10 +174,6 @@ const HtmlInCanvasMotionBlurInner: React.FC<
 	styleWhilePostmounted,
 	controls,
 }) => {
-	const {durationInFrames: compositionDurationInFrames} = useVideoConfig();
-	const parentEnd =
-		useContext(Internals.SequenceContext)?.localFrameEnd ??
-		compositionDurationInFrames;
 	const {isRendering} = useRemotionEnvironment();
 	const videoEnabled = Internals.useVideoEnabled();
 	const preferredBackend = useContext(Internals.PreferredEffectBackendContext);
@@ -208,21 +213,8 @@ const HtmlInCanvasMotionBlurInner: React.FC<
 			? 1
 			: samples;
 	const renderedSampleCount = actualSamples === 1 ? 1 : actualSamples + 1;
-	const shutterInFrames = (shutterAngle / 360) * (playbackRate ?? 1);
+	const shutterInFrames = shutterAngle / 360;
 	const firstFrame = trimBefore ?? 0;
-	const visibleDuration = Math.max(
-		0,
-		Math.min(
-			Internals.resolveSequenceDuration({
-				durationInFrames,
-				playbackRate,
-				loop,
-			}),
-			parentEnd - (from ?? 0),
-		),
-	);
-	const lastFrame =
-		firstFrame + Math.max(0, visibleDuration - 1) * (playbackRate ?? 1);
 
 	const onInit: HtmlInCanvasOnInit = useCallback(async () => {
 		gpuDeviceRef.current = await getMotionBlurGpuDevice();
@@ -330,7 +322,6 @@ const HtmlInCanvasMotionBlurInner: React.FC<
 					count={actualSamples}
 					shutterInFrames={shutterInFrames}
 					firstFrame={firstFrame}
-					lastFrame={lastFrame}
 					registry={registry}
 				>
 					{children}
@@ -350,6 +341,7 @@ const HtmlInCanvasMotionBlurInner: React.FC<
 			trimBefore={trimBefore}
 			playbackRate={playbackRate}
 			loop={loop}
+			loopBehavior={loopBehavior}
 			freeze={freeze}
 			hidden={hidden}
 			name={name ?? '<HtmlInCanvasMotionBlur>'}

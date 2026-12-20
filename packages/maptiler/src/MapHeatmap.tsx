@@ -214,6 +214,7 @@ export const MapHeatmap = (props: MapHeatmapProps) => {
 		trimBefore,
 		playbackRate,
 		loop,
+		loopBehavior,
 	} = props;
 
 	const {
@@ -245,6 +246,7 @@ export const MapHeatmap = (props: MapHeatmapProps) => {
 				trimBefore={trimBefore}
 				playbackRate={playbackRate}
 				loop={loop}
+				loopBehavior={loopBehavior}
 				durationInFrames={durationInFrames ?? Infinity}
 				freeze={freeze}
 				hidden={hidden}
