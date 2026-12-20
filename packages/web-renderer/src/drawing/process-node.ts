@@ -754,6 +754,8 @@ export const processNode = async ({
 			perspectiveShadow: Boolean(
 				is3DPrecomposition &&
 				filter?.startsWith('drop-shadow(') &&
+				!precompositing.needsMaskImage &&
+				!precompositing.needsSvgClip &&
 				!filter.includes('url(') &&
 				isSingleBackgroundFill(element, computedStyle) &&
 				/Chrome\/|Chromium\//.test(navigator.userAgent) &&
