@@ -1597,6 +1597,7 @@ test.for([
 	'translated',
 	'nested',
 	'nested-perspective',
+	'nested-span',
 	'nested-opacity',
 ] as const)(
 	'aligns a fractional %s card with its layout origin',
@@ -1629,6 +1630,7 @@ test.for([
 test.for([
 	['nested-translate', 'nested-transform'],
 	['nested-edge-translate', 'nested-edge-transform'],
+	['nested-opacity-transform', 'nested-opacity-child'],
 	['nested-opacity-parent', 'nested-opacity-child'],
 ] as const)('applies translation once to %s', async ([mode, equivalent], t) => {
 	if (t.task.file.projectName !== 'chromium') return t.skip();

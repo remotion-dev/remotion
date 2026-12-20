@@ -604,6 +604,8 @@ const getIndividualTranslation = (
 export type ProjectedOrigin = {
 	root: Element;
 	includesTranslation: boolean;
+	pendingX?: number;
+	pendingY?: number;
 	x: number;
 	y: number;
 };
@@ -618,8 +620,8 @@ const composeTransforms = (
 	let left = 0;
 	let top = 0;
 	let textParent: DOMRect | null = null;
-	let pendingX = 0;
-	let pendingY = 0;
+	let pendingX = origin?.pendingX ?? 0;
+	let pendingY = origin?.pendingY ?? 0;
 	for (let i = transforms.length - 1; i >= 0; i--) {
 		const transform = transforms[i];
 		const bounds = transform.boundingClientRect!;

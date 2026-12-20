@@ -6,6 +6,8 @@ export const fractionalCard = (
 		| 'orthographic'
 		| 'translated'
 		| 'nested'
+		| 'nested-span'
+		| 'nested-opacity-transform'
 		| 'nested-perspective'
 		| 'nested-opacity'
 		| 'nested-translate'
@@ -17,8 +19,9 @@ export const fractionalCard = (
 ) => {
 	const Card = () => {
 		const edge = mode.startsWith('nested-edge');
+		const Child = mode === 'nested-span' ? 'span' : 'div';
 		const child = (
-			<div
+			<Child
 				style={{
 					position: 'absolute',
 					left: edge ? 29 : 30,
@@ -30,7 +33,7 @@ export const fractionalCard = (
 					backgroundColor: 'white',
 					transform: edge
 						? 'rotateY(80deg)'
-						: mode === 'nested-perspective'
+						: mode === 'nested-perspective' || mode === 'nested-span'
 							? 'perspective(360px) rotateY(25deg)'
 							: mode.startsWith('nested')
 								? 'rotateX(25deg)'
@@ -68,7 +71,8 @@ export const fractionalCard = (
 									? 'translateY(0.5px) rotateX(25deg)'
 									: mode === 'orthographic' ||
 										  (mode.startsWith('nested') &&
-												mode !== 'nested-perspective')
+												mode !== 'nested-perspective' &&
+												mode !== 'nested-span')
 										? 'rotateX(25deg)'
 										: 'perspective(450px) rotateY(25deg)',
 					}}
@@ -81,6 +85,10 @@ export const fractionalCard = (
 								position: 'absolute',
 								inset: 0,
 								opacity: 0.8,
+								transform:
+									mode === 'nested-opacity-transform'
+										? 'translateY(0.25px)'
+										: undefined,
 								translate:
 									mode === 'nested-opacity-parent' ? '0 0.25px' : undefined,
 							}}

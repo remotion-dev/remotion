@@ -232,6 +232,26 @@ export const getProjectedFill = (
 	return {in3DGroup, ...geometry};
 };
 
+// Aligned opacity layers can move the capture by the inverse of a CSS
+// translation. Keep that displacement separate from the layout offset so
+// the next snapped child still moves by the fractional part of the transform.
+const rebaseProjectedOrigin = (
+	root: Element,
+	layer: DOMRect,
+	origin: ProjectedOrigin,
+): ProjectedOrigin => {
+	const x = layer.x - Math.round(layer.x - origin.x);
+	const y = layer.y - Math.round(layer.y - origin.y);
+	return {
+		root,
+		includesTranslation: false,
+		x,
+		y,
+		pendingX: (origin.pendingX ?? 0) + (origin.x - x),
+		pendingY: (origin.pendingY ?? 0) + (origin.y - y),
+	};
+};
+
 // Chromium positions a tilted card at a snapped layout origin. The DOM
 // still measures its contents relative to the original fractional box.
 // Translate between the two spaces once, keeping CSS motion in the matrix.
@@ -356,15 +376,16 @@ export const processNode = async ({
 		scale === 1 && precompositing.needs3DTransformViaWebGL && !preserve3d
 			? getTexturePlacement(element, transforms, origin)
 			: null;
-	const rasterParent =
-		plane && origin
-			? new DOMRect(
-					parentRect.x - origin.x,
-					parentRect.y - origin.y,
-					parentRect.width,
-					parentRect.height,
-				)
-			: parentRect;
+	// A solid face can snap to this grid without needing a texture.
+	const projectedParent = origin
+		? new DOMRect(
+				parentRect.x - origin.x,
+				parentRect.y - origin.y,
+				parentRect.width,
+				parentRect.height,
+			)
+		: parentRect;
+	const rasterParent = plane ? projectedParent : parentRect;
 	const totalMatrix = plane?.matrix ?? measuredMatrix;
 	const filterRoot =
 		'filter' in CanvasRenderingContext2D.prototype
@@ -796,7 +817,7 @@ export const processNode = async ({
 		const fill =
 			generated ??
 			(!hidden && ((!needsGroup && context.filter === 'none') || opacity < 1)
-				? getProjectedFill(element, transforms, plane ? origin : null)
+				? getProjectedFill(element, transforms, origin)
 				: null);
 		if (
 			fill &&
@@ -808,7 +829,10 @@ export const processNode = async ({
 				context,
 				dimensions: fill.dimensions,
 				matrix: fill.matrix,
-				parentRect: rasterParent,
+				parentRect:
+					generated || fill.dimensions === dimensions
+						? rasterParent
+						: projectedParent,
 				scale,
 				color: generated?.color ?? computedStyle.backgroundColor,
 			}))
@@ -934,12 +958,7 @@ export const processNode = async ({
 							projectedOrigin:
 								plane?.origin ??
 								(origin
-									? {
-											root: element,
-											includesTranslation: false,
-											x: layerRect.x - Math.round(layerRect.x - origin.x),
-											y: layerRect.y - Math.round(layerRect.y - origin.y),
-										}
+									? rebaseProjectedOrigin(element, layerRect, origin)
 									: null),
 							textAncestorY: internalState.textAncestorY + inheritedY,
 						}
