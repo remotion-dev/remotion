@@ -3,6 +3,8 @@ import {useCurrentFrame} from 'remotion';
 export const fractionalCard = (
 	mode:
 		| 'isolated-gradient'
+		| 'isolated-text'
+		| 'isolated-span'
 		| 'perspective'
 		| 'orthographic'
 		| 'translated'
@@ -48,7 +50,7 @@ export const fractionalCard = (
 					}}
 				/>
 			);
-		if (mode === 'isolated-gradient')
+		if (mode.startsWith('isolated-'))
 			return (
 				<div
 					style={{
@@ -61,7 +63,13 @@ export const fractionalCard = (
 						backgroundImage: 'linear-gradient(orange,blue)',
 						transform: 'perspective(450px) rotateY(25deg)',
 					}}
-				/>
+				>
+					{mode === 'isolated-text' ? (
+						'Title'
+					) : mode === 'isolated-span' ? (
+						<span>Title</span>
+					) : null}
+				</div>
 			);
 		const edge = mode.startsWith('nested-edge');
 		const edgeSpan = mode === 'nested-edge-span';

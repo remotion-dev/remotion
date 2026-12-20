@@ -1604,6 +1604,8 @@ test.for([
 	'viewport-zoom',
 	'viewport-zoom-y',
 	'isolated-gradient',
+	'isolated-text',
+	'isolated-span',
 	'nested-edge-span',
 	'nested-crossing',
 	'nested-translucent',

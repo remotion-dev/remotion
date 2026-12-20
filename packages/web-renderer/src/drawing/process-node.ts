@@ -713,7 +713,11 @@ export const processNode = async ({
 			// the same raster grid before rounding the texture outwards.
 			const bounds = getBiggestBoundingClientRect(
 				element,
-				{includePaintOutsets: true, scope: 'subtree', filterRoot},
+				{
+					includePaintOutsets: true,
+					scope: plane ? 'projected-subtree' : 'subtree',
+					filterRoot,
+				},
 				precompositing.needsSvgClip !== null || opacity < 1,
 			);
 			precomposeRect = roundToExpandRect(
