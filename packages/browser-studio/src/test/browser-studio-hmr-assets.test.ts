@@ -81,8 +81,11 @@ test('keeps scripts available while the preview catches up with rapid undo', asy
 		]);
 	const manifest = (hash: string) =>
 		manager.bridge.getManifest(`bundle.${hash}.hot-update.json`);
-	const script = (hash: string, element?: HTMLScriptElement) =>
-		manager.bridge.resolveScriptUrl(`bundle.${hash}.hot-update.js`, element);
+	const script = (hash: string, element: HTMLScriptElement | null) =>
+		manager.bridge.resolveScriptUrl(
+			`bundle.${hash}.hot-update.js`,
+			element ?? undefined,
+		);
 	const tag = Object.assign(new EventTarget(), {
 		isConnected: true,
 	}) as HTMLScriptElement;
@@ -99,7 +102,7 @@ test('keeps scripts available while the preview catches up with rapid undo', asy
 	expect(await next).toEqual({c: ['bundle']});
 	expect(revoked).toEqual(['blob:update-1']);
 	expect(await manifest('first')).toBeUndefined();
-	expect(script('second')).toBe('blob:update-2');
+	expect(script('second', null)).toBe('blob:update-2');
 	expect(await manifest('third')).toEqual({c: ['bundle']});
 	expect(revoked).toEqual(['blob:update-1', 'blob:update-2']);
 	expect(script('third', tag)).toBe('blob:update-3');
