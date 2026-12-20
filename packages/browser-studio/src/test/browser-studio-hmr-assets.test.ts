@@ -63,3 +63,49 @@ test('fails clearly when Rspack asks for a missing HMR script', () => {
 		manager.bridge.resolveScriptUrl('missing.hot-update.js'),
 	).toThrow('Missing browser HMR asset: missing.hot-update.js');
 });
+
+test('keeps scripts available while the preview catches up with rapid undo', async () => {
+	const revoked: string[] = [];
+	let count = 0;
+	const manager = createBrowserStudioHmrAssetManager({
+		createObjectUrl: () => `blob:update-${++count}`,
+		revokeObjectUrl: (url) => revoked.push(url),
+	});
+	const build = (hash: string) =>
+		manager.updateAssets([
+			{
+				name: `bundle.${hash}.hot-update.json`,
+				content: JSON.stringify({c: ['bundle']}),
+			},
+			{name: `bundle.${hash}.hot-update.js`, content: hash},
+		]);
+	const manifest = (hash: string) =>
+		manager.bridge.getManifest(`bundle.${hash}.hot-update.json`);
+	const script = (hash: string, element?: HTMLScriptElement) =>
+		manager.bridge.resolveScriptUrl(`bundle.${hash}.hot-update.js`, element);
+	const tag = Object.assign(new EventTarget(), {
+		isConnected: true,
+	}) as HTMLScriptElement;
+	build('first');
+	await manifest('first');
+	build('second');
+	expect(script('first', tag)).toBe('blob:update-1');
+	build('third');
+	expect(revoked).toEqual([]);
+	const next = manifest('second');
+	await Promise.resolve();
+	expect(revoked).toEqual([]);
+	tag.dispatchEvent(new Event('load'));
+	expect(await next).toEqual({c: ['bundle']});
+	expect(revoked).toEqual(['blob:update-1']);
+	expect(await manifest('first')).toBeUndefined();
+	expect(script('second')).toBe('blob:update-2');
+	expect(await manifest('third')).toEqual({c: ['bundle']});
+	expect(revoked).toEqual(['blob:update-1', 'blob:update-2']);
+	expect(script('third', tag)).toBe('blob:update-3');
+	build('fourth');
+	const interrupted = manifest('fourth');
+	manager.dispose();
+	expect(await interrupted).toBeUndefined();
+	expect(revoked).toEqual(['blob:update-1', 'blob:update-2', 'blob:update-3']);
+});

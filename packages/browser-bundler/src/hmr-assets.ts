@@ -5,7 +5,7 @@ export type BrowserHmrAsset = {
 
 export type BrowserHmrBridge = {
 	getManifest: (name: string) => Promise<object | undefined>;
-	resolveScriptUrl: (name: string) => string;
+	resolveScriptUrl: (name: string, script?: HTMLScriptElement) => string;
 };
 
 const getAssetName = (nameOrUrl: string) => {
@@ -20,24 +20,33 @@ export const createBrowserHmrAssetManager = ({
 	createObjectUrl: (blob: Blob) => string;
 	revokeObjectUrl: (url: string) => void;
 }) => {
-	const assets = new Map<string, {content: string; objectUrl: string | null}>();
+	let generation = 0;
+	const pendingLoads = new Set<() => void>();
+	const waitForScript = (script: HTMLScriptElement) =>
+		new Promise<void>((resolve) => {
+			const done = () => {
+				pendingLoads.delete(done);
+				script.removeEventListener('load', done);
+				script.removeEventListener('error', done);
+				resolve();
+			};
+
+			pendingLoads.add(done);
+			script.addEventListener('load', done);
+			script.addEventListener('error', done);
+		});
+	const assets = new Map<
+		string,
+		{
+			content: string;
+			objectUrl: string | null;
+			generation: number;
+			script: HTMLScriptElement | null;
+		}
+	>();
 
 	const updateAssets = (newAssets: BrowserHmrAsset[]) => {
-		const nextAssetNames = new Set(
-			newAssets.map((asset) => getAssetName(asset.name)),
-		);
-		for (const [name, asset] of assets) {
-			if (nextAssetNames.has(name)) {
-				continue;
-			}
-
-			if (asset.objectUrl) {
-				revokeObjectUrl(asset.objectUrl);
-			}
-
-			assets.delete(name);
-		}
-
+		generation++;
 		for (const asset of newAssets) {
 			const name = getAssetName(asset.name);
 			const previous = assets.get(name);
@@ -45,26 +54,55 @@ export const createBrowserHmrAssetManager = ({
 				revokeObjectUrl(previous.objectUrl);
 			}
 
-			assets.set(name, {content: asset.content, objectUrl: null});
+			assets.set(name, {
+				content: asset.content,
+				objectUrl: null,
+				script: null,
+				generation,
+			});
 		}
 	};
 
 	const bridge: BrowserHmrBridge = {
-		getManifest: (name) => {
+		getManifest: async (name) => {
 			const asset = assets.get(getAssetName(name));
 			if (!asset) {
-				return Promise.resolve(undefined);
+				return undefined;
 			}
 
-			return Promise.resolve(JSON.parse(asset.content) as object);
+			// Rspack can request the next update from the current script before
+			// its load handler clears the previous chunk callbacks. Wait for those
+			// handlers before starting another update of the same chunks.
+			const loading: Promise<void>[] = [];
+			for (const previous of assets.values()) {
+				if (previous.generation >= asset.generation) continue;
+				const {script} = previous;
+				if (script?.isConnected) loading.push(waitForScript(script));
+			}
+
+			if (loading.length) {
+				await Promise.all(loading);
+				if (assets.get(getAssetName(name)) !== asset) return undefined;
+			}
+
+			// New builds can arrive while earlier updates are still queued.
+			// Only retire builds the runtime has already consumed.
+			for (const [key, previous] of assets) {
+				if (previous.generation >= asset.generation) continue;
+				if (previous.objectUrl) revokeObjectUrl(previous.objectUrl);
+				assets.delete(key);
+			}
+
+			return JSON.parse(asset.content) as object;
 		},
-		resolveScriptUrl: (name) => {
+		resolveScriptUrl: (name, script) => {
 			const assetName = getAssetName(name);
 			const asset = assets.get(assetName);
 			if (!asset) {
 				throw new Error(`Missing browser HMR asset: ${assetName}`);
 			}
 
+			asset.script = script ?? null;
 			asset.objectUrl ??= createObjectUrl(
 				new Blob([asset.content], {type: 'text/javascript'}),
 			);
@@ -75,6 +113,7 @@ export const createBrowserHmrAssetManager = ({
 	return {
 		bridge,
 		dispose: () => {
+			for (const done of pendingLoads) done();
 			for (const asset of assets.values()) {
 				if (asset.objectUrl) {
 					revokeObjectUrl(asset.objectUrl);
