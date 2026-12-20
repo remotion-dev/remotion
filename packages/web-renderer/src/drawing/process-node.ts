@@ -250,9 +250,9 @@ export const getProjectedFill = (
 	}
 
 	const geometry = transforms.getProjectedFillGeometry(origin);
-	if (opacity !== 1) {
+	if (opacity !== 1 || origin) {
 		// drawPerspectiveFill rejects a face crossing the camera plane. Use
-		// the texture pass's unsnapped geometry for depth splitting too.
+		// layout bounds for both the fallback texture and depth splitting.
 		// The minimum w is at a corner since w is affine on this rectangle.
 		const {matrix, dimensions} = geometry;
 		const x = matrix.m14 < 0 ? dimensions.right : dimensions.left;

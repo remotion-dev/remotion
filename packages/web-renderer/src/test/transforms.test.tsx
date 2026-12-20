@@ -1703,3 +1703,50 @@ test('keeps a flattened face inside its parent brightness filter', async (t) => 
 			.mismatchedPixels,
 	).toBe(0);
 });
+
+test('keeps the layout bounds of a nested span crossing the camera plane', async (t) => {
+	if (t.task.file.projectName !== 'chromium') return t.skip();
+	// Collapsed whitespace forces the texture path without adding visible content.
+	const render = async (withWhitespace: boolean) =>
+		(
+			await renderStillOnWeb({
+				composition: {
+					...fractionalCard('nested-span'),
+					component: () => (
+						<div
+							style={{
+								position: 'absolute',
+								left: 30.375,
+								top: 30,
+								width: 120,
+								height: 120,
+								transform: 'rotateX(25deg)',
+							}}
+						>
+							<span
+								style={{
+									position: 'absolute',
+									left: 30,
+									top: 30,
+									width: 4,
+									height: 48,
+									backgroundColor: 'white',
+									transform: 'matrix3d(4,0,0,0.6,0,1,0,0,0,0,1,0,0,0,0,1)',
+								}}
+							>
+								{withWhitespace ? ' ' : null}
+							</span>
+						</div>
+					),
+				},
+				frame: 0,
+				inputProps: {},
+				allowHtmlInCanvas: false,
+				licenseKey: 'free-license',
+			})
+		).blob({format: 'png'});
+	expect(
+		(await compareNativePixels(await render(true), await render(false)))
+			.mismatchedPixels,
+	).toBe(0);
+});
