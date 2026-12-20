@@ -299,7 +299,9 @@ const getTexturePlacement = (
 		(precompositing.needsSvgClip &&
 			typeof precompositing.needsSvgClip !== 'string') ||
 		precompositing.needsFilterPrecompositing?.includes('url(') ||
-		(totalMatrix.m14 === 0 &&
+		// A flat child inside a projected surface still uses the plane’s pixel grid.
+		(!origin &&
+			totalMatrix.m14 === 0 &&
 			totalMatrix.m24 === 0 &&
 			totalMatrix.m13 === 0 &&
 			totalMatrix.m23 === 0) ||
@@ -1053,7 +1055,8 @@ export const processNode = async ({
 		const inheritedY =
 			transforms.getTextAncestorY() +
 			(plane ? plane.origin.y - (origin?.y ?? 0) : 0);
-		const outer = transforms.getOuterTranslation(origin);
+		// A newly aligned plane already projects the ancestor translations.
+		const outer = plane ? {x: 0, y: 0} : transforms.getOuterTranslation(origin);
 		// The layer walk stops at this element, so preserve exclusions from
 		// scrollers and transforms outside it just as for a text mask.
 		const disableTextSnap =

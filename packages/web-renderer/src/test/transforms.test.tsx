@@ -1941,37 +1941,49 @@ test.for([
 	},
 );
 
-test.for(['translation', 'group', 'width', 'height'] as const)(
-	'keeps projected child %s on the card grid',
-	async (mode, t) => {
-		if (t.task.file.projectName !== 'chromium') return t.skip();
-		const translated = mode === 'translation' || mode === 'group';
-		const child = (alternate: boolean) => (
-			<div
-				style={{
-					position: 'absolute',
-					left: 20,
-					top: 20,
-					width: mode === 'width' ? (alternate ? 40.5 : 41) : 40,
-					height: mode === 'height' ? (alternate ? 40.5 : 41) : 40,
-					background: 'white',
-					transform: translated ? undefined : 'translateZ(1px)',
-				}}
-			/>
-		);
-		const render = async (alternate: boolean) =>
-			(
-				await renderStillOnWeb({
-					composition: {
-						...fractionalCard('orthographic'),
-						width: 240,
-						height: 200,
-						component: () => (
+test.for([
+	'translation',
+	'group',
+	'ancestor-flat',
+	'ancestor',
+	'ancestor-y',
+	'width',
+	'height',
+] as const)('keeps projected child %s on the card grid', async (mode, t) => {
+	if (t.task.file.projectName !== 'chromium') return t.skip();
+	const ancestor = mode.startsWith('ancestor');
+	const offset = mode === 'ancestor-y' ? '0 0.5px' : '0.5px 0';
+	const translated = mode === 'translation' || mode === 'group';
+	const child = (alternate: boolean) => (
+		<div
+			style={{
+				position: 'absolute',
+				left: 20,
+				top: 20,
+				width: mode === 'width' ? (alternate ? 40.5 : 41) : 40,
+				height: mode === 'height' ? (alternate ? 40.5 : 41) : 40,
+				background: 'white',
+				transform:
+					translated || mode === 'ancestor-flat'
+						? undefined
+						: 'translateZ(1px)',
+			}}
+		/>
+	);
+	const render = async (alternate: boolean) =>
+		(
+			await renderStillOnWeb({
+				composition: {
+					...fractionalCard('orthographic'),
+					width: 240,
+					height: 200,
+					component: () => {
+						const card = (
 							<div
 								style={{
 									position: 'absolute',
-									left: translated ? 30.375 : 30,
-									top: 30,
+									left: translated || ancestor ? 30.375 : 30,
+									top: mode === 'ancestor-y' ? 30.375 : 30,
 									width: 160,
 									height: 120,
 									translate: translated && alternate ? '0.5px 0' : undefined,
@@ -1981,11 +1993,11 @@ test.for(['translation', 'group', 'width', 'height'] as const)(
 											: 'rotateX(25deg)',
 								}}
 							>
-								{mode === 'group' ? (
+								{mode === 'group' || ancestor ? (
 									<div
 										style={{
 											position: 'absolute',
-											inset: 0,
+											inset: ancestor ? 20 : 0,
 											opacity: 0.8,
 											background: 'navy',
 										}}
@@ -1996,17 +2008,35 @@ test.for(['translation', 'group', 'width', 'height'] as const)(
 									child(alternate)
 								)}
 							</div>
-						),
+						);
+						return ancestor ? (
+							<div
+								style={{
+									position: 'absolute',
+									inset: 0,
+									translate: alternate ? offset : undefined,
+									transform: alternate
+										? undefined
+										: mode === 'ancestor-y'
+											? 'translateY(0.5px)'
+											: 'translateX(0.5px)',
+								}}
+							>
+								{card}
+							</div>
+						) : (
+							card
+						);
 					},
-					frame: 0,
-					licenseKey: 'free-license',
-					inputProps: {},
-					allowHtmlInCanvas: false,
-				})
-			).blob({format: 'png'});
-		expect(
-			(await compareNativePixels(await render(false), await render(true)))
-				.mismatchedPixels,
-		).toBe(0);
-	},
-);
+				},
+				frame: 0,
+				licenseKey: 'free-license',
+				inputProps: {},
+				allowHtmlInCanvas: false,
+			})
+		).blob({format: 'png'});
+	expect(
+		(await compareNativePixels(await render(false), await render(true)))
+			.mismatchedPixels,
+	).toBe(0);
+});
