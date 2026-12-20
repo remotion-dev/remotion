@@ -312,18 +312,21 @@ test('keeps solid rotations behind a flat ancestor sharp at full and half opacit
 // Project the same 5 x 50 strip on either side of the inverse-scale limit.
 test.for([
 	{
+		generated: false,
 		flat: false,
 		width: 1000,
 		height: 100,
 		transform: 'translate3d(-5px,8px,-300px) scaleX(0.015)',
 	},
 	{
+		generated: false,
 		flat: false,
 		width: 3000,
 		height: 100,
 		transform: 'translate3d(-5px,8px,-300px) scaleX(0.005)',
 	},
 	{
+		generated: false,
 		flat: false,
 		width: 100,
 		height: 3000,
@@ -331,14 +334,30 @@ test.for([
 	},
 	// A singular 3D transform can still have a nonzero projected area.
 	{
+		generated: false,
 		flat: true,
 		width: 3000,
 		height: 50,
 		transform: 'rotateY(45deg) scale3d(0.005,1,0)',
 	},
+
+	{
+		generated: true,
+		flat: true,
+		width: 3000,
+		height: 50,
+		transform: 'translateX(-5px) rotateY(45deg) scale3d(0.005,1,0)',
+	},
+	{
+		generated: true,
+		flat: true,
+		width: 3000,
+		height: 50,
+		transform: 'translateX(-5px) scale3d(0.005,1,1)',
+	},
 ])(
 	'matches native visibility of a compressed solid at $transform',
-	async ({flat, ...plane}, t) => {
+	async ({flat, generated, ...plane}, t) => {
 		if (t.task.file.projectName !== 'chromium' || hasHardImageEdges())
 			return t.skip();
 		await page.viewport(64, 64);
@@ -350,6 +369,13 @@ test.for([
 			durationInFrames: 1,
 			component: () => (
 				<div style={{position: 'absolute', inset: 0, backgroundColor: 'white'}}>
+					{generated ? (
+						<style>
+							{
+								'.thin-face::before { content: ""; position: absolute; inset: 0; background: blue; transform: translateZ(1px); }'
+							}
+						</style>
+					) : null}
 					<div
 						style={{
 							position: 'absolute',
@@ -360,10 +386,12 @@ test.for([
 						}}
 					>
 						<div
+							className={generated ? 'thin-face' : undefined}
 							style={{
 								position: 'absolute',
 								...plane,
-								backgroundColor: 'blue',
+								backgroundColor: generated ? 'transparent' : 'blue',
+								transformStyle: generated ? 'preserve-3d' : 'flat',
 								transformOrigin: '0 0',
 							}}
 						/>

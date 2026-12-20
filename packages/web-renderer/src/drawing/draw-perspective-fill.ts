@@ -35,10 +35,13 @@ const layerBounds = (rect: DOMRect, source: DOMRect) => {
 const cropGroup = (source: DOMRect, matrix: DOMMatrix, viewport: DOMRect) => {
 	// The inverse scale guard limits texture allocation. A solid face needs
 	// no texture, so intersect its finite source with the viewport directly
-	// if the inverse would discard a highly compressed plane.
+	// if the inverse would discard a highly compressed plane. A singular
+	// 3D matrix suppresses generated faces even when their 2D area survives.
 	const crop = (clipRect: DOMRect, rect: DOMRect) =>
 		getPreTransformRect(clipRect, matrix, rect) ??
-		(matrix.m14 === 0 && matrix.m24 === 0
+		(matrix.m14 === 0 &&
+		matrix.m24 === 0 &&
+		Number.isFinite(matrix.inverse().m11)
 			? visibleSource(rect, clipRect, matrix)
 			: null);
 	const visible = crop(viewport, source);
