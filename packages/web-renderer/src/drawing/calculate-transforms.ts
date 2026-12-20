@@ -1430,18 +1430,34 @@ export const calculateTransforms = ({
 		textMeasurement.layerTop = 0;
 	}
 
-	const textLayers =
+	const layerCandidate =
 		textMeasurement &&
 		transforms.length > 1 &&
-		transforms[0].matrices.every((m) => m.isIdentity) &&
-		canSnapText()
-			? textMeasurement
-			: null;
+		transforms[0].matrices.every((m) => m.isIdentity);
+	const textLayers = layerCandidate && canSnapText() ? textMeasurement : null;
 	const {matrix: totalMatrix} = composeTransforms(
 		transforms,
 		Boolean(textLayers),
 		textLayers,
 	);
+
+	// Horizontal scrolling keeps X fractional. Axis-aligned scales still
+	// need the snapped Y pivot and local baseline, even if their product is 1.
+	if (
+		layerCandidate &&
+		!textLayers &&
+		hasCssTransform &&
+		canSnapLayer(null, textMeasurement.translatedTextLayer) &&
+		transforms.every((t) => t.matrices.every((m) => m.b === 0 && m.c === 0)) &&
+		!hasFractionalScroll(
+			element,
+			textMeasurement.scrollRoot ?? rootElement,
+			'vertical',
+		)
+	) {
+		const vertical = composeTransforms(transforms, true, textMeasurement);
+		totalMatrix.f = vertical.matrix.f;
+	}
 
 	if (!elementComputedStyle) {
 		throw new Error('Element computed style not found');

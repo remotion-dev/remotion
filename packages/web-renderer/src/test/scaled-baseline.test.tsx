@@ -167,9 +167,11 @@ test.for([
 	'horizontal translated mask',
 	'horizontal inverse',
 	'horizontal inverse individual',
+	'horizontal inverse pivot',
 	'horizontal translated child filter mask',
 ])('keeps the expected baseline for %s at scale one', async (mode, t) => {
 	if (t.task.file.projectName !== 'chromium') return t.skip();
+	const xPositions: number[] = [];
 	const positionsByLetter: Record<string, number[]> = {A: [], B: []};
 	const {prototype} = OffscreenCanvasRenderingContext2D;
 	const fill = prototype.fillText;
@@ -177,6 +179,8 @@ test.for([
 		.spyOn(prototype, 'fillText')
 		.mockImplementation(
 			function (this: OffscreenCanvasRenderingContext2D, text, x, y) {
+				if (text === 'A')
+					xPositions.push(this.getTransform().transformPoint({x, y}).x);
 				if (text === 'A' || text === 'B')
 					positionsByLetter[text].push(
 						this.getTransform().transformPoint({x, y}).y,
@@ -192,6 +196,7 @@ test.for([
 	const horizontal = mode.startsWith('horizontal');
 	const inverse = mode.startsWith('horizontal inverse');
 	const individual = mode === 'horizontal inverse individual';
+	const pivot = mode === 'horizontal inverse pivot';
 	const childFilter = mode === 'horizontal translated child filter mask';
 	const scrolling =
 		mode.startsWith('scroll') ||
@@ -246,7 +251,7 @@ test.for([
 									mode === 'scroll translate' || cancel
 										? 'translateY(0.25px)'
 										: inverse
-											? individual
+											? individual || pivot
 												? 'scale(0.5)'
 												: 'scale(0.5) translateY(0.25px)'
 											: mode.startsWith('horizontal translated')
@@ -263,7 +268,12 @@ test.for([
 								backgroundClip: mode.includes('mask') ? 'text' : 'border-box',
 								// Mirror the scroll displacement in the measured glyph bounds.
 								position: 'relative',
-								top: scrolling && !cancel && mode !== 'mask' ? -offset : 0,
+								left: pivot ? -offset : 0,
+								top: pivot
+									? 0.25
+									: scrolling && !cancel && mode !== 'mask'
+										? -offset
+										: 0,
 								translate:
 									mode === 'scroll individual' || individual
 										? '0 0.25px'
@@ -322,7 +332,15 @@ test.for([
 		if (childFilter) {
 			expect(second).toEqual(first);
 			expect(second).toEqual(Array.from({length: 6}, (_, i) => second[i % 2]));
-		} else expect(new Set(second).size).toBe(1);
+		} else {
+			expect(new Set(second).size).toBe(1);
+			if (pivot) {
+				expect(new Set(first).size).toBe(1);
+				// The outer scale doubles the horizontal displacement.
+				expect(xPositions.map((x) => x - xPositions[0])).toEqual([0, -1, -2]);
+			}
+		}
+
 		return;
 	}
 
