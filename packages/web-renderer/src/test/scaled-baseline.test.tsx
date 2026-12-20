@@ -756,3 +756,91 @@ test('retains the individual translation when the transform cancels it above opa
 			(await compareNativePixels(ref, await render(shift))).mismatchedPixels,
 		).toBe(0);
 });
+
+test.for([
+	'SVG clip',
+	'inner scroll',
+	'SVG clip with scroll',
+	'opacity with scroll',
+] as const)('keeps scaled text on its local baseline (%s)', async (mode, t) => {
+	if (t.task.file.projectName !== 'chromium') return t.skip();
+	const clip = mode.startsWith('SVG');
+	const scrolling = mode.endsWith('scroll');
+	const render = async (top: number | null, scroll: number) =>
+		(
+			await renderStillOnWeb({
+				composition: {
+					...composition,
+					width: 400,
+					height: 350,
+					component: () =>
+						top === null ? (
+							<div
+								style={{
+									position: 'absolute',
+									inset: 0,
+									font: '200px/300px Arial',
+									transform: 'translateY(' + -scroll + 'px)',
+									opacity: mode === 'opacity with scroll' ? 0.5 : 1,
+								}}
+							>
+								A
+							</div>
+						) : (
+							<div
+								style={{
+									position: 'absolute',
+									inset: 0,
+									font: '200px/300px Arial',
+									transform: 'scale(2)',
+									transformOrigin: '0 0',
+								}}
+							>
+								{clip ? (
+									<svg width={0} height={0} style={{position: 'absolute'}}>
+										<defs>
+											<clipPath id="caption-clip">
+												<rect width={400} height={350} />
+											</clipPath>
+										</defs>
+									</svg>
+								) : null}
+								<div
+									ref={(node) => {
+										if (node && scrolling)
+											Object.defineProperty(node, 'scrollTop', {
+												value: scroll,
+												configurable: true,
+											});
+									}}
+									style={{
+										position: 'relative',
+										top,
+										transform: 'scale(0.5)',
+										transformOrigin: '0 0',
+										clipPath: clip ? 'url(#caption-clip)' : undefined,
+										overflow: scrolling ? 'hidden' : undefined,
+										opacity: mode === 'opacity with scroll' ? 0.5 : 1,
+									}}
+								>
+									{/* Model the range displacement on displays that round scrollTop. */}
+									<div style={{position: 'relative', top: -scroll}}>A</div>
+								</div>
+							</div>
+						),
+				},
+				frame: 0,
+				scale: 1,
+				licenseKey: 'free-license',
+				inputProps: {},
+				allowHtmlInCanvas: false,
+			})
+		).blob({format: 'png'});
+	for (const scroll of scrolling ? [0, 0.5, 1] : [0]) {
+		const ref = await render(null, scroll);
+		expect(
+			(await compareNativePixels(ref, await render(0.25, scroll)))
+				.mismatchedPixels,
+		).toBe(0);
+	}
+});

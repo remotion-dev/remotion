@@ -823,7 +823,9 @@ export const processNode = async ({
 			totalMatrix.c === 0;
 		const pivot =
 			(unitTransform || scaledPivot) &&
-			(unfilteredOpacity || precompositing.needsMaskImage) &&
+			(unfilteredOpacity ||
+				precompositing.needsMaskImage ||
+				precompositing.needsSvgClip !== null) &&
 			scale === 1 &&
 			!internalState.disableTextSnap
 				? transforms.getScaledTextOrigin(internalState.textPivotY)

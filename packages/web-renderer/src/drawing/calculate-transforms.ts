@@ -721,6 +721,9 @@ const composeTransforms = (
 		// The glyph ranges still include individual translate properties.
 		if (textParent) {
 			matrix.translateSelf(left - textParent.left, top - textParent.top);
+			// Scroll below the last scale moves glyphs without moving its pivot.
+			if (scrollBetween && parentLayer)
+				pendingY -= scrollBetween(transforms[0].element, parentLayer);
 			text.layerTop = textParent.top + pendingY;
 		} else if (
 			text.layerTop !== null ||
@@ -1445,7 +1448,10 @@ export const calculateTransforms = ({
 			!hasCssTransform ||
 			transforms.every((t) => getTranslation(t.matrices) !== null)
 		)
-			return !hasFractionalScroll(element, verticalRoot, 'vertical');
+			return (
+				(textMeasurement && textMeasurement.pivotY !== null) ||
+				!hasFractionalScroll(element, verticalRoot, 'vertical')
+			);
 		const horizontalRoot = textMeasurement?.scrollRoot ?? rootElement;
 		if (horizontalRoot === verticalRoot)
 			return !hasFractionalScroll(element, verticalRoot, 'both');
@@ -1478,6 +1484,36 @@ export const calculateTransforms = ({
 		null,
 	);
 
+	const scrollBetween = (child: Element, ancestor: Element | null) => {
+		const boundary = ancestor ?? verticalRoot;
+		if (child === boundary) return 0;
+		let y = 0;
+		for (let node = child.parentElement; node; node = node.parentElement) {
+			const displacement = getScrollOffset(node, 'vertical');
+			if (
+				!Number.isInteger(displacement) &&
+				scrollMovesElement(child, node, 'vertical')
+			)
+				y += displacement;
+			if (node === boundary) break;
+		}
+
+		return y;
+	};
+
+	// A precomposed scale can leave only translations in this walk.
+	// Scroll inside the surface still displaces the local text origin.
+	if (
+		textMeasurement &&
+		textMeasurement.pivotY !== null &&
+		canSnapText() &&
+		transforms.every((t) => getTranslation(t.matrices) !== null)
+	) {
+		textMeasurement.layerTop =
+			(textMeasurement.layerTop ?? textMeasurement.pivotY) -
+			scrollBetween(element, null);
+	}
+
 	// Horizontal scrolling keeps X fractional. Axis-aligned scales still
 	// need the snapped Y pivot and local baseline, even if their product is 1.
 	const snappedYOnly = Boolean(
@@ -1486,10 +1522,18 @@ export const calculateTransforms = ({
 		hasCssTransform &&
 		canSnapLayer(null, textMeasurement.translatedTextLayer) &&
 		transforms.every((t) => t.matrices.every((m) => m.b === 0 && m.c === 0)) &&
-		!hasFractionalScroll(element, verticalRoot, 'vertical'),
+		(!hasFractionalScroll(element, verticalRoot, 'vertical') ||
+			(totalMatrix.a === 1 &&
+				totalMatrix.d === 1 &&
+				transforms.some((t) => t.matrices.some((m) => m.d !== 1)))),
 	);
 	if (snappedYOnly) {
-		const vertical = composeTransforms(transforms, true, textMeasurement, null);
+		const vertical = composeTransforms(
+			transforms,
+			true,
+			textMeasurement,
+			scrollBetween,
+		);
 		totalMatrix.f = vertical.matrix.f;
 	}
 
@@ -1602,23 +1646,6 @@ export const calculateTransforms = ({
 				)
 			)
 				return null;
-			const scrollBetween = (child: Element, ancestor: Element | null) => {
-				const boundary = ancestor ?? rootElement;
-				if (child === boundary) return 0;
-				let y = 0;
-				for (let node = child.parentElement; node; node = node.parentElement) {
-					const displacement = getScrollOffset(node, 'vertical');
-					if (
-						!Number.isInteger(displacement) &&
-						scrollMovesElement(child, node, 'vertical')
-					)
-						y += displacement;
-					if (node === boundary) break;
-				}
-
-				return y;
-			};
-
 			const measurement = textOrigin(pivotY);
 			const {matrix} = composeTransforms(
 				transforms,
