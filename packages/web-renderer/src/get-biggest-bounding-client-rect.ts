@@ -1,9 +1,31 @@
+import {
+	calculateTransforms,
+	getIndividualTranslateZ,
+} from './drawing/calculate-transforms';
 import {getWiderRectAndExpand} from './drawing/clamp-rect-to-parent-bounds';
-import {parseBoxShadow} from './drawing/draw-box-shadow';
+import {
+	getBoxShadowBlurMargin,
+	parseBoxShadow,
+} from './drawing/draw-box-shadow';
 import {parseOutlineOffset, parseOutlineWidth} from './drawing/draw-outline';
+import {
+	getFilterOrigin,
+	localizeFilterRegion,
+	getSvgFilterZoom,
+} from './drawing/filter-coordinates';
 import {parseFilterOutsets} from './drawing/filter-outsets';
+import {MAX_SCALE_FACTOR} from './drawing/get-pretransform-rect';
+import {
+	canApplyCssTransforms,
+	hasAnyTransformCssValue,
+} from './drawing/has-transform';
 import {makeDOMMatrix} from './drawing/make-dom-matrix';
+import {clipsSubtree, parseOverflowClipMargin} from './drawing/overflow-clip';
+import {getSvgFilterGeometry} from './drawing/svg-filter-geometry';
+import {cjk} from './drawing/text/cjk';
 import {parseTextShadow} from './drawing/text/parse-text-shadow';
+import {getTextDecorations} from './drawing/text/text-decoration';
+import {transformDOMRect} from './drawing/transform-rect-with-matrix';
 import {skipToNextNonDescendant} from './walk-tree';
 
 /**
@@ -50,48 +72,319 @@ const getTextOverflowForLineHeight = (
 	return {top: overflow, bottom: overflow};
 };
 
+const establishesFilterCoordinates = (style: CSSStyleDeclaration) =>
+	hasAnyTransformCssValue(style) ||
+	Boolean(style.translate && style.translate !== 'none') ||
+	Boolean(style.offsetPath && style.offsetPath !== 'none');
+
+const localMatrix = (style: CSSStyleDeclaration) => {
+	let local = makeDOMMatrix(
+		style.transform === 'none' ? undefined : style.transform,
+	);
+	if (style.scale !== 'none')
+		local = makeDOMMatrix(`scale(${style.scale})`).multiply(local);
+	if (style.rotate !== 'none')
+		local = makeDOMMatrix(`rotate(${style.rotate})`).multiply(local);
+
+	// Client rects include X and Y translation. Z changes the projected
+	// size of the ink even when the other transforms are two-dimensional.
+	const z = getIndividualTranslateZ(style.translate);
+	return z ? new DOMMatrix().translate(0, 0, z).multiply(local) : local;
+};
+
+const getInkMatrix = (root: Element, span: Element) => {
+	let matrix = new DOMMatrix();
+	for (
+		let node: Element | null = span;
+		node && node !== root;
+		node = node.parentElement
+	) {
+		const style = getComputedStyle(node);
+		if (canApplyCssTransforms({element: node, computedStyle: style}))
+			matrix = localMatrix(style).multiply(matrix);
+	}
+
+	return matrix;
+};
+
+// Include only transforms below the capture root. Measuring the actual
+// local border box also handles auto-sized inline boxes and fractional sizes.
+const measureInkPlane = (
+	root: Element,
+	element: Element,
+	filterRoot: Element | null,
+) => {
+	if (
+		!(root instanceof HTMLElement || root instanceof SVGElement) ||
+		!(element instanceof HTMLElement || element instanceof SVGElement)
+	)
+		return null;
+	// The layer transform is applied when the capture is composited. Its
+	// perspective still projects children, so include the root in the walk.
+	const style = getComputedStyle(root);
+	using _rootTransform =
+		hasAnyTransformCssValue(style) || style.translate !== 'none'
+			? calculateTransforms({
+					textMeasurement: null,
+					element: root,
+					rootElement: root,
+					transformStyleCache: new WeakMap(),
+					isolated: false,
+				})
+			: null;
+	using measurement = calculateTransforms({
+		textMeasurement: null,
+		element,
+		rootElement: root,
+		transformStyleCache: new WeakMap(),
+		isolated: false,
+	});
+	// Sample both rectangles before disposing the transform measurements.
+	return {
+		rect: measurement.dimensions,
+		matrix: measurement.totalMatrix,
+		origin: filterRoot
+			? getFilterOrigin(measurement.dimensions, filterRoot)
+			: null,
+	};
+};
+
+const transformOutsets = (
+	expansion: {left: number; right: number; top: number; bottom: number},
+	matrix: DOMMatrix,
+	root: Element,
+	node: Element,
+) => {
+	// Under perspective a displacement depends on where it starts.
+	// Project the border box and its ink separately, including the origin.
+	if (!matrix.is2D) {
+		const plane = measureInkPlane(root, node, null);
+		if (plane) {
+			const {rect} = plane;
+			const before = transformDOMRect(plane);
+			const after = transformDOMRect({
+				matrix: plane.matrix,
+				rect: new DOMRect(
+					rect.left - expansion.left,
+					rect.top - expansion.top,
+					rect.width + expansion.left + expansion.right,
+					rect.height + expansion.top + expansion.bottom,
+				),
+			});
+			// A plane crossing the camera can have an unbounded projection.
+			const limit = MAX_SCALE_FACTOR * Math.max(...Object.values(expansion));
+			const bound = (value: number) => Math.max(0, Math.min(limit, value));
+			return {
+				left: bound(before.left - after.left),
+				right: bound(after.right - before.right),
+				top: bound(before.top - after.top),
+				bottom: bound(after.bottom - before.bottom),
+			};
+		}
+	}
+
+	const transformed = {left: 0, right: 0, top: 0, bottom: 0};
+	for (const x of [-expansion.left, expansion.right]) {
+		for (const y of [-expansion.top, expansion.bottom]) {
+			const point = new DOMPoint(x, y, 0, 0).matrixTransform(matrix);
+			transformed.left = Math.max(transformed.left, -point.x);
+			transformed.right = Math.max(transformed.right, point.x);
+			transformed.top = Math.max(transformed.top, -point.y);
+			transformed.bottom = Math.max(transformed.bottom, point.y);
+		}
+	}
+
+	return transformed;
+};
+
+// Range boxes are already in capture coordinates. Map only the missing
+// ink through transforms below the root of the layer.
+const getInkPadding = (
+	root: Element,
+	span: Element,
+	computedStyle: CSSStyleDeclaration,
+	allowOverhang: boolean,
+) => {
+	const {before, after} = getTextDecorations({
+		span,
+		computedStyle,
+		onlyBackgroundClipText: false,
+	});
+	// A range measures advances. A glyph (e.g. italic f) may paint
+	// past its advance on either edge even without a stroke.
+	let padding =
+		(parseFloat(computedStyle.webkitTextStrokeWidth) || 0) +
+		(allowOverhang ? parseFloat(computedStyle.fontSize) || 0 : 0);
+	for (const d of [...before, ...after]) {
+		padding = Math.max(
+			padding,
+			Math.abs(d.underlineOffset ?? 0) +
+				3 * Math.max(d.underlineThickness, d.thickness),
+		);
+	}
+
+	if (!padding) return null;
+	const matrix = getInkMatrix(root, span);
+	const ink = transformOutsets(
+		{left: padding, right: padding, top: padding, bottom: padding},
+		matrix,
+		root,
+		span,
+	);
+	return {
+		x: Math.ceil(Math.max(ink.left, ink.right)),
+		y: Math.ceil(Math.max(ink.top, ink.bottom)),
+	};
+};
+
+// A local axis need not line up with the capture axes under transforms.
+const hasTransformedAncestorOrSelf = (element: Element) => {
+	for (let node: Element | null = element; node; node = node.parentElement) {
+		const style = getComputedStyle(node);
+		if (hasAnyTransformCssValue(style) || style.perspective !== 'none')
+			return true;
+	}
+
+	return false;
+};
+
 export const getBiggestBoundingClientRect = (
 	element: HTMLElement | SVGElement,
-	scope: 'root' | 'subtree',
-	includePaintOutsets = true,
-	includeDescendantFilters = false,
+	{
+		scope,
+		includePaintOutsets,
+		filterRoot: inheritedFilterRoot,
+	}: {
+		scope: 'root' | 'subtree';
+		includePaintOutsets: boolean;
+		filterRoot: Element | null;
+	},
+	includeDescendantFilters: boolean | 'stacked-gradient' = false,
 ) => {
 	const treeWalker = document.createTreeWalker(
 		element,
 		NodeFilter.SHOW_ELEMENT,
 	);
 	const range = document.createRange();
+	const allowOverhang =
+		includeDescendantFilters === 'stacked-gradient' ||
+		(includeDescendantFilters && cjk.test(element.textContent ?? ''));
 	const filteredSubtrees = includeDescendantFilters ? new Set<Element>() : null;
+	let rootFilterSpace = inheritedFilterRoot;
 	let mostLeft = Infinity;
 	let mostTop = Infinity;
 	let mostRight = -Infinity;
 	let mostBottom = -Infinity;
+	let xClipAncestor: Element | null = null;
+	let yClipAncestor: Element | null = null;
 
 	while (true) {
 		const computedStyle = getComputedStyle(treeWalker.currentNode as Element);
-		let outlineWidth = includePaintOutsets
-			? parseOutlineWidth(computedStyle.outlineWidth)
-			: 0;
-		let outlineOffset = includePaintOutsets
-			? parseOutlineOffset(computedStyle.outlineOffset)
-			: 0;
-		// An entirely inward outline must not shrink the bounds of the element.
-		if (outlineWidth + outlineOffset < 0) {
-			outlineWidth = 0;
-			outlineOffset = 0;
+		// The capture root establishes filter coordinates, but its matrix is
+		// already accounted for outside the descendant outsets.
+		if (filteredSubtrees && treeWalker.currentNode === element) {
+			if (
+				establishesFilterCoordinates(computedStyle) &&
+				canApplyCssTransforms({computedStyle, element})
+			)
+				rootFilterSpace = element;
 		}
 
+		// A hidden subtree has no layout box. Its empty client rect would
+		// extend a distant filter surface all the way to the viewport origin.
+		if (
+			includeDescendantFilters === 'stacked-gradient' &&
+			treeWalker.currentNode !== element &&
+			computedStyle.display === 'none'
+		) {
+			if (!skipToNextNonDescendant(treeWalker)) break;
+			continue;
+		}
+
+		// A contents wrapper has no box or paint outsets, but its direct
+		// text and descendant boxes still contribute to the filter surface.
+		const boxless =
+			includeDescendantFilters === 'stacked-gradient' &&
+			computedStyle.display === 'contents' &&
+			treeWalker.currentNode !== element;
+		// Keep existing layer bounds for other captures. Filtered text and stacked gradients
+		// project local outline padding through descendant transforms.
+		const extent =
+			!boxless &&
+			includePaintOutsets &&
+			(!allowOverhang ||
+				(computedStyle.outlineStyle !== 'none' &&
+					computedStyle.outlineStyle !== 'hidden'))
+				? Math.max(
+						0,
+						parseOutlineWidth(computedStyle.outlineWidth) +
+							parseOutlineOffset(computedStyle.outlineOffset),
+					)
+				: 0;
+		let outline = {left: extent, right: extent, top: extent, bottom: extent};
 		const currentElement = treeWalker.currentNode as Element;
-		let rect = currentElement.getBoundingClientRect();
-		if (includePaintOutsets && computedStyle.overflow !== 'hidden') {
+		let rect = boxless ? null : currentElement.getBoundingClientRect();
+		// Bound source pixels before expanding for the filter. A single-axis
+		// clip still allows descendants to extend in the other direction.
+		const clipped =
+			!boxless &&
+			computedStyle.overflow === 'clip' &&
+			clipsSubtree(currentElement, computedStyle, null);
+		if (clipped && rect) {
+			const {margin} = parseOverflowClipMargin(computedStyle, 'clip');
+			if (margin) {
+				const outsets = transformOutsets(
+					{left: margin, right: margin, top: margin, bottom: margin},
+					getInkMatrix(element, currentElement),
+					element,
+					currentElement,
+				);
+				rect = new DOMRect(
+					rect.left - outsets.left,
+					rect.top - outsets.top,
+					rect.width + outsets.left + outsets.right,
+					rect.height + outsets.top + outsets.bottom,
+				);
+			}
+		}
+
+		if (
+			includePaintOutsets &&
+			!clipped &&
+			(boxless || computedStyle.overflow !== 'hidden')
+		) {
 			for (const child of currentElement.childNodes) {
 				if (!(child instanceof Text)) continue;
 				range.selectNodeContents(child);
 				const textRect = range.getBoundingClientRect();
 				if (textRect.width > 0 && textRect.height > 0) {
-					rect = getWiderRectAndExpand({firstRect: rect, secondRect: textRect});
+					const pad = getInkPadding(
+						element,
+						currentElement,
+						computedStyle,
+						allowOverhang,
+					);
+					const ink = pad
+						? new DOMRect(
+								textRect.left - pad.x,
+								textRect.top - pad.y,
+								textRect.width + 2 * pad.x,
+								textRect.height + 2 * pad.y,
+							)
+						: textRect;
+					rect = rect
+						? getWiderRectAndExpand({firstRect: rect, secondRect: ink})
+						: ink;
 				}
 			}
+		}
+
+		if (!rect) {
+			const parent = currentElement.parentElement;
+			if (parent && filteredSubtrees?.has(parent))
+				filteredSubtrees.add(currentElement);
+			if (!treeWalker.nextNode()) break;
+			continue;
 		}
 
 		// Calculate text overflow for elements with line-height < 1
@@ -100,12 +393,14 @@ export const getBiggestBoundingClientRect = (
 			: {top: 0, bottom: 0};
 
 		// Include ink outside the element's layout box.
-		const shadows = includePaintOutsets
-			? [
-					...parseBoxShadow(computedStyle.boxShadow),
-					...parseTextShadow(computedStyle.textShadow),
-				]
+		const textShadows = includePaintOutsets
+			? parseTextShadow(computedStyle.textShadow)
 			: [];
+		const shadows = boxless
+			? textShadows
+			: includePaintOutsets
+				? [...parseBoxShadow(computedStyle.boxShadow), ...textShadows]
+				: [];
 		let shadowLeft = 0;
 		let shadowRight = 0;
 		let shadowTop = 0;
@@ -113,31 +408,80 @@ export const getBiggestBoundingClientRect = (
 
 		for (const shadow of shadows) {
 			if (!('inset' in shadow && shadow.inset)) {
+				// Group opacity can expose faint pixels beyond one blur radius,
+				// regardless of whether the subtree contains CJK text.
+				const blur =
+					includeDescendantFilters && 'inset' in shadow
+						? getBoxShadowBlurMargin(shadow.blurRadius)
+						: shadow.blurRadius;
 				shadowLeft = Math.max(
 					shadowLeft,
 					Math.abs(Math.min(shadow.offsetX, 0)) +
-						shadow.blurRadius +
+						blur +
 						Math.max(0, shadow.spreadRadius),
 				);
 				shadowRight = Math.max(
 					shadowRight,
-					Math.max(shadow.offsetX, 0) +
-						shadow.blurRadius +
-						Math.max(0, shadow.spreadRadius),
+					Math.max(shadow.offsetX, 0) + blur + Math.max(0, shadow.spreadRadius),
 				);
 				shadowTop = Math.max(
 					shadowTop,
 					Math.abs(Math.min(shadow.offsetY, 0)) +
-						shadow.blurRadius +
+						blur +
 						Math.max(0, shadow.spreadRadius),
 				);
 				shadowBottom = Math.max(
 					shadowBottom,
-					Math.max(shadow.offsetY, 0) +
-						shadow.blurRadius +
-						Math.max(0, shadow.spreadRadius),
+					Math.max(shadow.offsetY, 0) + blur + Math.max(0, shadow.spreadRadius),
 				);
 			}
+		}
+
+		const shadowMatrix =
+			allowOverhang && shadows.length
+				? getInkMatrix(element, currentElement)
+				: null;
+		if (shadowMatrix && currentElement !== element) {
+			const transformed = transformOutsets(
+				{
+					left: shadowLeft,
+					right: shadowRight,
+					top: shadowTop,
+					bottom: shadowBottom,
+				},
+				shadowMatrix,
+				element,
+				currentElement,
+			);
+			shadowLeft = transformed.left;
+			shadowRight = transformed.right;
+			shadowTop = transformed.top;
+			shadowBottom = transformed.bottom;
+		}
+
+		if (shadowMatrix && textShadows.length) {
+			const matrix = shadowMatrix;
+			// drawText transforms offsets as vectors but uses a single bitmap-space
+			// blur in both directions, including under nonuniform scaling.
+			const blurScale = Math.hypot(matrix.a, matrix.b);
+			for (const shadow of textShadows) {
+				const offsetX = shadow.offsetX * matrix.a + shadow.offsetY * matrix.c;
+				const offsetY = shadow.offsetX * matrix.b + shadow.offsetY * matrix.d;
+				const margin = Math.ceil(2 * shadow.blurRadius * blurScale);
+				shadowLeft = Math.max(shadowLeft, margin - offsetX);
+				shadowRight = Math.max(shadowRight, margin + offsetX);
+				shadowTop = Math.max(shadowTop, margin - offsetY);
+				shadowBottom = Math.max(shadowBottom, margin + offsetY);
+			}
+		}
+
+		if (extent && allowOverhang && currentElement !== element) {
+			outline = transformOutsets(
+				outline,
+				getInkMatrix(element, currentElement),
+				element,
+				currentElement,
+			);
 		}
 
 		const filterOutsets = {left: 0, right: 0, top: 0, bottom: 0};
@@ -146,7 +490,7 @@ export const getBiggestBoundingClientRect = (
 		if (
 			filteredSubtrees &&
 			currentElement !== element &&
-			(computedStyle.filter !== 'none' ||
+			((!boxless && computedStyle.filter !== 'none') ||
 				(currentElement.parentElement &&
 					filteredSubtrees.has(currentElement.parentElement)))
 		) {
@@ -159,28 +503,52 @@ export const getBiggestBoundingClientRect = (
 			)
 				ancestors.push(ancestor);
 			let matrix = new DOMMatrix();
+			let filterRoot = rootFilterSpace;
 			for (const ancestor of ancestors.reverse()) {
 				const style = getComputedStyle(ancestor);
-				let local = makeDOMMatrix(
-					style.transform === 'none' ? undefined : style.transform,
-				);
-				if (style.scale !== 'none')
-					local = makeDOMMatrix(`scale(${style.scale})`).multiply(local);
-				if (style.rotate !== 'none')
-					local = makeDOMMatrix(`rotate(${style.rotate})`).multiply(local);
-				matrix = matrix.multiply(local);
+				if (style.display === 'contents') continue;
+				if (canApplyCssTransforms({computedStyle: style, element: ancestor})) {
+					matrix = matrix.multiply(localMatrix(style));
+					if (establishesFilterCoordinates(style)) filterRoot = ancestor;
+				}
+
 				const expansion = parseFilterOutsets(style.filter);
-				const transformed = {left: 0, right: 0, top: 0, bottom: 0};
-				for (const x of [-expansion.left, expansion.right]) {
-					for (const y of [-expansion.top, expansion.bottom]) {
-						const point = new DOMPoint(x, y, 0, 0).matrixTransform(matrix);
-						transformed.left = Math.max(transformed.left, -point.x);
-						transformed.right = Math.max(transformed.right, point.x);
-						transformed.top = Math.max(transformed.top, -point.y);
-						transformed.bottom = Math.max(transformed.bottom, point.y);
+				// The child renderer paints into the declared SVG filter region.
+				// Include it once at its owner, before applying ancestor filter outsets.
+				if (ancestor === currentElement && style.filter.includes('url(')) {
+					const localize = !('filter' in CanvasRenderingContext2D.prototype);
+					const plane = !matrix.isIdentity
+						? measureInkPlane(element, ancestor, localize ? filterRoot : null)
+						: null;
+					const bounds = plane?.rect ?? ancestor.getBoundingClientRect();
+					const {width, height} = bounds;
+					const geometry = getSvgFilterGeometry({
+						zoom: getSvgFilterZoom(ancestor),
+						filter: style.filter,
+						ownerDocument: ancestor.ownerDocument,
+						width,
+						height,
+					});
+					if (geometry) {
+						// Match the child layer's page-relative region before sizing the parent.
+						if (localize)
+							localizeFilterRegion(
+								geometry,
+								plane?.origin ?? getFilterOrigin(bounds, filterRoot),
+							);
+						expansion.left = Math.max(0, -geometry.rect.left);
+						expansion.top = Math.max(0, -geometry.rect.top);
+						expansion.right = Math.max(0, geometry.rect.right - width);
+						expansion.bottom = Math.max(0, geometry.rect.bottom - height);
 					}
 				}
 
+				const transformed = transformOutsets(
+					expansion,
+					matrix,
+					element,
+					ancestor,
+				);
 				filterOutsets.left += transformed.left;
 				filterOutsets.right += transformed.right;
 				filterOutsets.top += transformed.top;
@@ -188,44 +556,61 @@ export const getBiggestBoundingClientRect = (
 			}
 		}
 
-		mostLeft = Math.min(
-			mostLeft,
-			rect.left -
-				outlineOffset -
-				outlineWidth -
-				shadowLeft -
-				filterOutsets.left,
-		);
-		mostTop = Math.min(
-			mostTop,
-			rect.top -
-				outlineOffset -
-				outlineWidth -
-				shadowTop -
-				textOverflow.top -
-				filterOutsets.top,
-		);
-		mostRight = Math.max(
-			mostRight,
-			rect.right +
-				outlineOffset +
-				outlineWidth +
-				shadowRight +
-				filterOutsets.right,
-		);
-		mostBottom = Math.max(
-			mostBottom,
-			rect.bottom +
-				outlineOffset +
-				outlineWidth +
-				shadowBottom +
-				textOverflow.bottom +
-				filterOutsets.bottom,
-		);
+		// The clipping box already includes its own ink. Descendants can only
+		// extend the bounds along the visible axis until we leave that subtree.
+		if (xClipAncestor && !xClipAncestor.contains(currentElement))
+			xClipAncestor = null;
+		if (yClipAncestor && !yClipAncestor.contains(currentElement))
+			yClipAncestor = null;
+		if (!xClipAncestor) {
+			mostLeft = Math.min(
+				mostLeft,
+				rect.left - outline.left - shadowLeft - filterOutsets.left,
+			);
+			mostRight = Math.max(
+				mostRight,
+				rect.right + outline.right + shadowRight + filterOutsets.right,
+			);
+		}
+
+		if (!yClipAncestor) {
+			mostTop = Math.min(
+				mostTop,
+				rect.top -
+					outline.top -
+					shadowTop -
+					textOverflow.top -
+					filterOutsets.top,
+			);
+			mostBottom = Math.max(
+				mostBottom,
+				rect.bottom +
+					outline.bottom +
+					shadowBottom +
+					textOverflow.bottom +
+					filterOutsets.bottom,
+			);
+		}
 
 		if (scope === 'root') break;
 
-		if (computedStyle.overflow === 'hidden') {
+		const clipsX = !boxless && computedStyle.overflowX === 'clip';
+		const clipsY = !boxless && computedStyle.overflowY === 'clip';
+		if (
+			clipsX !== clipsY &&
+			!(clipsX ? xClipAncestor : yClipAncestor) &&
+			clipsSubtree(currentElement, computedStyle, null) &&
+			!hasTransformedAncestorOrSelf(currentElement)
+		) {
+			if (clipsX) xClipAncestor = currentElement;
+			else yClipAncestor = currentElement;
+		}
+
+		if (
+			(xClipAncestor && yClipAncestor) ||
+			clipped ||
+			(!boxless && computedStyle.overflow === 'hidden')
+		) {
 			if (!skipToNextNonDescendant(treeWalker)) {
 				break;
 			}

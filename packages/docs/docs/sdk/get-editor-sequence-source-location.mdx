@@ -27,7 +27,7 @@ import type {SequencePropsSubscriptionKey} from 'remotion';
 
 export const resolveNodePaths = () => {
   const nodePaths: Record<string, SequencePropsSubscriptionKey> = {};
-  for (const track of controller.timeline.getSnapshot()) {
+  for (const track of controller.layers.getSnapshot()) {
     const overrideId = track.sequence.controls?.overrideId;
     const location = getEditorSequenceSourceLocation(track);
     if (!overrideId || !location) {
@@ -62,7 +62,7 @@ The function reads the mounted sequence's current location. After applying a Fas
 
 ### track
 
-A `TimelineTrackData` from [`controller.timeline`](/docs/sdk/create-editor-controller#timeline).
+A `EditorLayer` from [`controller.layers`](/docs/sdk/create-editor-controller#layers).
 
 ## Return value
 

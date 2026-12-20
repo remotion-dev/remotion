@@ -338,7 +338,7 @@ export const ColorField: React.FC<{
       <label
         className={cn(
           "border-border relative size-7 shrink-0 overflow-hidden rounded-md border",
-          disabled ? "opacity-50" : "cursor-pointer",
+          disabled ? "opacity-50" : "cursor-default",
         )}
         style={{
           background: value || placeholder || "transparent",
@@ -352,7 +352,7 @@ export const ColorField: React.FC<{
           type="color"
           aria-label={`${ariaLabel} picker`}
           disabled={disabled}
-          className="absolute inset-0 size-full cursor-pointer opacity-0"
+          className="absolute inset-0 size-full cursor-default opacity-0"
           value={hex}
           onChange={(event) => {
             // The picker fires continuously while a color is being chosen.

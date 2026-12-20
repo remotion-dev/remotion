@@ -1,6 +1,7 @@
 import {expect, test} from 'vitest';
-import '../symbol-dispose';
 import {turnSvgIntoDrawable} from '../drawing/turn-svg-into-drawable';
+import '../symbol-dispose';
+import {makeInternalState} from '../internal-state';
 
 test('repairing a corner shorthand keeps the original SVG style selector active', async () => {
 	const host = document.createElement('div');
@@ -23,7 +24,7 @@ test('repairing a corner shorthand keeps the original SVG style selector active'
 		svg.querySelector('style')!.textContent =
 			`[style=${JSON.stringify(authored)}] {background-color: blue !important}`;
 		expect(getComputedStyle(box).backgroundColor).toBe('rgb(0, 0, 255)');
-		const image = await turnSvgIntoDrawable(svg, null);
+		const image = await turnSvgIntoDrawable(svg, null, null);
 		const canvas = document.createElement('canvas');
 		canvas.width = 160;
 		canvas.height = 120;
@@ -36,4 +37,32 @@ test('repairing a corner shorthand keeps the original SVG style selector active'
 	} finally {
 		host.remove();
 	}
+});
+
+test('keeps SVG corners after probing an important instance input', async (t) => {
+	const host = document.createElement('div');
+	host.innerHTML =
+		'<svg width="40" height="40"><rect id="corner-instance" width="20" height="20" visibility="var(--show,hidden)"/><use href="#corner-instance" style="--show:visible"/></svg>';
+	document.body.append(host);
+	t.onTestFinished(() => host.remove());
+	const svg = host.querySelector('svg')!;
+	const use = host.querySelector('use')!;
+	svg.style.borderRadius = '8px';
+	svg.style.setProperty('corner-shape', 'bevel');
+	svg.style.setProperty('--show', 'hidden', 'important');
+	const state = () =>
+		['border-top-left-radius', 'corner-top-left-shape', '--show'].map(
+			(name) => [
+				svg.style.getPropertyValue(name),
+				svg.style.getPropertyPriority(name),
+			],
+		);
+	const before = state();
+	using stateForRender = makeInternalState();
+	const {visibility} = stateForRender;
+	visibility.useVariables.set(use, new Map([['--show', 'visible']]));
+	for (const node of [svg, ...svg.querySelectorAll('*')])
+		visibility.set(node, getComputedStyle(node).visibility);
+	await turnSvgIntoDrawable(svg, null, visibility);
+	expect(state()).toEqual(before);
 });

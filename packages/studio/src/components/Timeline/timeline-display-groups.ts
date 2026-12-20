@@ -1,4 +1,4 @@
-import type {TimelineTrackData} from '../../helpers/get-timeline-sequence-sort-key';
+import type {EditorLayer} from '../../helpers/get-timeline-sequence-sort-key';
 import {timelineSequenceNodePathToKey} from '../../helpers/timeline-node-path-key';
 
 export type TimelineDisplayGroup = {
@@ -6,12 +6,12 @@ export type TimelineDisplayGroup = {
 	readonly numberOfSequences: number;
 };
 
-export type TimelineTrackWithDisplayGroup = TimelineTrackData & {
+export type TimelineTrackWithDisplayGroup = EditorLayer & {
 	readonly displayGroup: TimelineDisplayGroup | null;
 };
 
 export const addTimelineDisplayGroups = (
-	tracks: readonly TimelineTrackData[],
+	tracks: readonly EditorLayer[],
 ): TimelineTrackWithDisplayGroup[] => {
 	const stacksBySequenceId = new Map<string, string | null>();
 	const resolvedNodePathKeysByStack = new Map<string, Set<string>>();

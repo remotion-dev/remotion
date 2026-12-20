@@ -10,6 +10,7 @@ import {
 import {
 	FOCUS_VISIBLE_ONLY_CLASS_NAME,
 	HOVERABLE_CLASS_NAME,
+	NO_HOVER_BACKGROUND_STYLE,
 	hoverableStyle,
 } from '../helpers/hoverable';
 
@@ -40,6 +41,12 @@ const row: React.CSSProperties = {
 	userSelect: 'none',
 	WebkitUserSelect: 'none',
 	width: 'calc(100% + 16px)',
+};
+
+const compactRow: React.CSSProperties = {
+	...row,
+	...NO_HOVER_BACKGROUND_STYLE,
+	margin: '0 -8px',
 };
 
 const circle: React.CSSProperties = {
@@ -76,10 +83,11 @@ const label: React.CSSProperties = {
 
 export const RadioButton: React.FC<{
 	readonly checked: boolean;
+	readonly compact: boolean;
 	readonly disabled: boolean;
 	readonly children: React.ReactNode;
 	readonly onClick: () => void;
-}> = ({checked, disabled, children, onClick}) => {
+}> = ({checked, compact, disabled, children, onClick}) => {
 	return (
 		<button
 			aria-checked={checked}
@@ -87,7 +95,7 @@ export const RadioButton: React.FC<{
 			className={`${HOVERABLE_CLASS_NAME} ${FOCUS_VISIBLE_ONLY_CLASS_NAME}`}
 			onClick={onClick}
 			role="radio"
-			style={row}
+			style={compact ? compactRow : row}
 			type="button"
 		>
 			<span style={disabled ? disabledCircle : circle}>

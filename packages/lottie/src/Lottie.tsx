@@ -155,6 +155,7 @@ export const Lottie = ({
 	trimBefore,
 	playbackRate,
 	loop,
+	loopBehavior,
 	freeze,
 	hidden,
 	name,
@@ -220,6 +221,7 @@ export const Lottie = ({
 				trimBefore={trimBefore}
 				playbackRate={playbackRate}
 				loop={loop}
+				loopBehavior={loopBehavior}
 				freeze={freeze}
 				hidden={hidden}
 				name={name ?? '<Lottie>'}

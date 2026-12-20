@@ -48,16 +48,14 @@ type SaveMultipleEffectPropsOptions = {
 	changes: SaveMultipleEffectPropChange[];
 	setPropStatuses: SetPropStatuses;
 	clientId: string;
-	undoLabel: string;
-	redoLabel: string;
+	actionLabel: string;
 };
 
 export const saveMultipleEffectProps = ({
 	changes,
 	setPropStatuses,
 	clientId,
-	undoLabel,
-	redoLabel,
+	actionLabel,
 }: SaveMultipleEffectPropsOptions): Promise<void> => {
 	if (changes.length === 0) {
 		return Promise.resolve();
@@ -122,8 +120,7 @@ export const saveMultipleEffectProps = ({
 								},
 				),
 				clientId,
-				undoLabel,
-				redoLabel,
+				actionLabel,
 			},
 			updates,
 		),

@@ -110,15 +110,15 @@ export const SelectedOutlineRotationCornerHandle: React.FC<{
 
 			const interaction = getOutlineSelectionInteraction(event);
 			const shouldUpdateSelection =
-				(!selected && !containsSelection) || interaction.toggleKey;
+				(!selected && !containsSelection) || interaction.mode === 'toggle';
 			if (shouldUpdateSelection && target !== undefined) {
-				onSelect(target.selection, {
-					shiftKey: false,
-					toggleKey: interaction.toggleKey,
-				});
+				onSelect(
+					target.selection,
+					interaction.mode === 'toggle' ? interaction : {mode: 'replace'},
+				);
 			}
 
-			if (interaction.toggleKey) {
+			if (interaction.mode === 'toggle') {
 				return;
 			}
 
@@ -295,14 +295,10 @@ export const SelectedOutlineRotationCornerHandle: React.FC<{
 					movedKeyframes: null,
 					setPropStatuses: preview.setPropStatuses,
 					clientId: rotationDrag.clientId,
-					undoLabel:
+					actionLabel:
 						changes.length > 1
 							? 'Rotate selected sequences'
 							: 'Rotate sequence',
-					redoLabel:
-						changes.length > 1
-							? 'Rotate selected sequences back'
-							: 'Rotate sequence back',
 				})
 					.then((response) => {
 						if (response && !response.canUpdate) {

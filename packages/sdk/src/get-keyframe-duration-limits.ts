@@ -6,7 +6,7 @@ import {
 	type VideoConfigValues,
 } from 'remotion';
 import {NoReactInternals} from 'remotion/no-react';
-import type {TimelineTrackData} from './get-timeline-sequence-sort-key';
+import type {EditorLayer} from './get-timeline-sequence-sort-key';
 import type {TimelineTrimLimitReason} from './timeline-trim-limit-reason';
 
 const getDurationCoefficients = (
@@ -79,11 +79,11 @@ export const getKeyframeDurationLimits = ({
 }: {
 	readonly sequence: TSequence;
 	readonly sequences: readonly TSequence[];
-	readonly tracks: readonly TimelineTrackData[];
+	readonly tracks: readonly EditorLayer[];
 	readonly propStatuses: PropStatuses;
 }) => {
 	let sequencesById: Map<string, TSequence> | null = null;
-	let tracksById: Map<string, TimelineTrackData> | null = null;
+	let tracksById: Map<string, EditorLayer> | null = null;
 	const visited = new Set<string>();
 	let minimumEnd = -Infinity;
 	let maximumEnd = Infinity;
@@ -188,7 +188,10 @@ export const getKeyframeDurationLimits = ({
 					: child.unclippedDuration === undefined ||
 						  child.unclippedDuration === null
 						? Infinity
-						: child.unclippedDuration * child.sequencePlaybackRate;
+						: NoReactInternals.getPlaybackPosition(
+								child.playbackRateCurve?.rate ?? child.sequencePlaybackRate,
+								child.unclippedDuration,
+							);
 			const timingFields =
 				child.type === 'sequence'
 					? ['durationInFrames']
@@ -248,8 +251,10 @@ export const getKeyframeDurationLimits = ({
 				// Partial loops and duration-dependent child timings are not affine
 				// in the ancestor's end. Preserve the current safe duration.
 				minimum =
-					sequence.duration * sequence.sequencePlaybackRate +
-					(sequence.trimBefore ?? 0);
+					NoReactInternals.getPlaybackPosition(
+						sequence.playbackRateCurve?.rate ?? sequence.sequencePlaybackRate,
+						sequence.duration,
+					) + (sequence.trimBefore ?? 0);
 				maximum = minimum;
 				break;
 			}
@@ -258,10 +263,21 @@ export const getKeyframeDurationLimits = ({
 			// Once a child's explicit duration caps its clock, extending an
 			// ancestor cannot cross the child's upper interpolation bound.
 			if (ownDuration + trimBefore <= maximum) maximum = Infinity;
+			const rate = child.playbackRateCurve?.rate ?? child.sequencePlaybackRate;
 			minimum =
-				child.from + (minimum - trimBefore) / child.sequencePlaybackRate;
+				child.from +
+				NoReactInternals.getPlaybackDuration(
+					rate,
+					minimum - trimBefore,
+					child.duration,
+				);
 			maximum =
-				child.from + (maximum - trimBefore) / child.sequencePlaybackRate;
+				child.from +
+				NoReactInternals.getPlaybackDuration(
+					rate,
+					maximum - trimBefore,
+					child.duration,
+				);
 		}
 
 		if (timingBoundaries.length === 0) {

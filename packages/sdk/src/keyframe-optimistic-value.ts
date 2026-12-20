@@ -4,8 +4,9 @@ import {
 	moveKeyframesInPropStatus,
 	removeKeyframeFromPropStatus,
 } from '@remotion/studio-shared';
-import type {CanUpdateSequencePropStatus, DragOverrideValue} from 'remotion';
+import type {CanUpdateSequencePropStatus} from 'remotion';
 import type {EditorKeyframeChange} from './keyframes';
+import type {EditorOptimisticValue} from './optimistic-value';
 
 /**
  * Shows a keyframe change on the canvas before the source is updated: how the
@@ -19,7 +20,7 @@ export const getEditorKeyframeChangeOptimisticValue = ({
 }: {
 	readonly propStatus: CanUpdateSequencePropStatus;
 	readonly change: EditorKeyframeChange;
-}): DragOverrideValue | null => {
+}): EditorOptimisticValue | null => {
 	const {operation} = change;
 	if (operation.type === 'add') {
 		const status = addKeyframeToPropStatus({

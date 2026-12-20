@@ -1,4 +1,5 @@
 export {
+	BrowserBundleReloadRequiredError,
 	createBrowserBundleRuntime,
 	type BrowserBundleRuntime,
 } from './create-browser-bundle-runtime';

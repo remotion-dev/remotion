@@ -53,9 +53,16 @@ export type EditorSelectionSnapshot = {
 	readonly anchor: EditorSelectionItem | null;
 };
 
+export type EditorSelectionMode = 'replace' | 'range' | 'toggle';
+
 export type EditorSelectionInteraction = {
-	readonly shiftKey: boolean;
-	readonly toggleKey: boolean;
+	readonly mode: EditorSelectionMode;
+};
+
+export type EditorSelectionSelectOptions = {
+	readonly item: EditorSelectionItem;
+	readonly mode: EditorSelectionMode;
+	readonly allSelectableItems: readonly EditorSelectionItem[];
 };
 
 export const EMPTY_CANVAS_SELECTION: EditorSelectionSnapshot = {
@@ -202,6 +209,7 @@ export const getEditorSelectionAfterInteraction = ({
 	readonly interaction: EditorSelectionInteraction;
 	readonly allSelectableItems: readonly EditorSelectionItem[];
 }): EditorSelectionSnapshot => {
+	const {mode} = interaction;
 	const {selectedItems, anchor: previousAnchor} = currentState;
 	const clickedType = getEditorSelectionType(clickedItem);
 	if (clickedType === 'guide') {
@@ -218,7 +226,7 @@ export const getEditorSelectionAfterInteraction = ({
 	);
 	const clickedKey = getEditorSelectionItemKey(clickedItem);
 
-	if (interaction.shiftKey && nextAnchor) {
+	if (mode === 'range' && nextAnchor) {
 		return {
 			selectedItems: getEditorRangeSelection({
 				anchor: nextAnchor,
@@ -229,7 +237,7 @@ export const getEditorSelectionAfterInteraction = ({
 		};
 	}
 
-	if (interaction.toggleKey) {
+	if (mode === 'toggle') {
 		const compatibleItems = selectedItems.filter((item) =>
 			isEditorSelectionCompatibleWithType(item, clickedType),
 		);
@@ -276,11 +284,7 @@ export const getEditorSelectionAfterInteraction = ({
 export type EditorSelectionController = {
 	readonly getSnapshot: () => EditorSelectionSnapshot;
 	readonly subscribe: (listener: () => void) => () => void;
-	readonly select: (
-		item: EditorSelectionItem,
-		interaction: EditorSelectionInteraction,
-		allSelectableItems: readonly EditorSelectionItem[],
-	) => void;
+	readonly select: (options: EditorSelectionSelectOptions) => void;
 	readonly setSelectedItems: (items: readonly EditorSelectionItem[]) => void;
 	readonly setSnapshot: (snapshot: EditorSelectionSnapshot) => void;
 	readonly clear: () => void;
@@ -304,12 +308,12 @@ export const createEditorSelectionController =
 				listeners.add(listener);
 				return () => listeners.delete(listener);
 			},
-			select: (item, interaction, allSelectableItems) => {
+			select: ({item, mode, allSelectableItems}) => {
 				setSnapshot(
 					getEditorSelectionAfterInteraction({
 						currentState: snapshot,
 						clickedItem: item,
-						interaction,
+						interaction: {mode},
 						allSelectableItems,
 					}),
 				);

@@ -1,4 +1,7 @@
+import type {VisibilitySnapshot} from '../internal-state';
 import {drawImageThroughReadbackCanvas} from './draw-dom-element';
+import {hasGeneratedBoxes} from './generated-boxes';
+import {hasHardImageEdges} from './has-hard-image-edges';
 
 // Accelerated Chromium rounds half-transparent black on white to 128
 // for CSS groups and pattern fills, but to 127 for drawImage. Software
@@ -27,15 +30,43 @@ const preferPattern = () => {
 export const drawOpacityGroup = (
 	context: OffscreenCanvasRenderingContext2D,
 	drawable: OffscreenCanvas,
-	left: number,
-	top: number,
+	{
+		left,
+		top,
+		scale,
+		generated,
+		projection,
+	}: {
+		left: number;
+		top: number;
+		scale: number;
+		generated: boolean;
+		projection: DOMMatrix | null;
+	},
 ) => {
-	if (!Number.isInteger(left) || !Number.isInteger(top) || !preferPattern())
+	if (
+		!Number.isInteger(left * scale) ||
+		!Number.isInteger(top * scale) ||
+		(!generated && !projection && !preferPattern())
+	)
 		return false;
 	const pattern = context.createPattern(drawable, 'no-repeat');
 	if (!pattern) return false;
 	context.save();
+	// Software Chromium truncates the alpha of a transformed render pass
+	// to a byte. A pure translation instead uses ordinary layer opacity.
+	if (
+		projection &&
+		hasHardImageEdges() &&
+		!projection.translate(-projection.m41, -projection.m42, -projection.m43)
+			.isIdentity
+	) {
+		context.globalAlpha = Math.floor(context.globalAlpha * 255) / 255;
+	}
+
 	context.translate(left, top);
+	// The pattern already contains device pixels at the export scale.
+	if (scale !== 1) context.scale(1 / scale, 1 / scale);
 	context.fillStyle = pattern;
 	context.fillRect(0, 0, drawable.width, drawable.height);
 	context.restore();
@@ -57,11 +88,13 @@ export const setOpacity = ({
 	};
 };
 
-const isPlainBox = (element: Element, style: CSSStyleDeclaration) =>
+export const hasPlainBoxPaint = (
+	element: Element,
+	style: CSSStyleDeclaration,
+) =>
 	(element instanceof HTMLDivElement || element instanceof HTMLSpanElement) &&
 	style.backgroundImage === 'none' &&
 	style.backgroundClip === 'border-box' &&
-	style.borderRadius === '0px' &&
 	style.borderWidth === '0px' &&
 	style.boxShadow === 'none' &&
 	style.outlineStyle === 'none' &&
@@ -69,50 +102,53 @@ const isPlainBox = (element: Element, style: CSSStyleDeclaration) =>
 	style.backdropFilter === 'none' &&
 	style.willChange === 'auto';
 
+export const isPlainBox = (element: Element, style: CSSStyleDeclaration) =>
+	style.borderRadius === '0px' && hasPlainBoxPaint(element, style);
+
 export const isSingleBackgroundFill = (
 	element: Element,
 	style: CSSStyleDeclaration,
-) => !element.hasChildNodes() && isPlainBox(element, style);
+) =>
+	!element.hasChildNodes() &&
+	isPlainBox(element, style) &&
+	!hasGeneratedBoxes(element);
 
 // Chromium can distribute opacity to a single paint operation. An
 // overflow clip or a second paint still needs an isolated group.
 export const wrapsSingleFill = (
 	element: Element,
 	style: CSSStyleDeclaration,
+	visibility: VisibilitySnapshot,
 ) => {
-	const child = element.firstElementChild;
-	if (
-		!child ||
-		element.childNodes.length !== 1 ||
-		style.backgroundColor !== 'rgba(0, 0, 0, 0)' ||
-		style.overflow !== 'visible' ||
-		!isPlainBox(element, style)
-	)
-		return false;
-	const fill = getComputedStyle(child);
-	return (
-		isSingleBackgroundFill(child, fill) &&
-		fill.opacity === '1' &&
-		fill.mixBlendMode === 'normal' &&
-		fill.filter === 'none' &&
-		fill.maskImage === 'none' &&
-		fill.transform === 'none' &&
-		fill.translate === 'none' &&
-		fill.rotate === 'none' &&
-		fill.scale === 'none' &&
-		fill.overflow === 'visible'
-	);
-};
-
-// Individual X/Y translations stay in the measured bounds. A precomposed
-// leaf can also inherit a translation from outside its own layer.
-export const hasTranslatedBounds = (element: Element) => {
-	let node: Element | null = element;
-	while (node && !node.hasAttribute('data-remotion-scaffold')) {
-		const {translate, transform} = getComputedStyle(node);
-		if ((translate && translate !== 'none') || transform !== 'none')
-			return true;
-		node = node.parentElement;
+	let wrapper = element;
+	let box = style;
+	while (wrapper.childNodes.length === 1) {
+		const child = wrapper.firstElementChild;
+		if (!child || box.overflow !== 'visible' || !isPlainBox(wrapper, box))
+			return false;
+		// A hidden wrapper contributes no background, but a descendant can
+		// explicitly restore visibility and paint through the opacity group.
+		if (
+			box.backgroundColor !== 'rgba(0, 0, 0, 0)' &&
+			visibility.get(wrapper) !== 'hidden'
+		)
+			return false;
+		const fill = getComputedStyle(child);
+		if (
+			fill.opacity !== '1' ||
+			fill.mixBlendMode !== 'normal' ||
+			fill.filter !== 'none' ||
+			fill.maskImage !== 'none' ||
+			fill.transform !== 'none' ||
+			fill.translate !== 'none' ||
+			fill.rotate !== 'none' ||
+			fill.scale !== 'none' ||
+			fill.overflow !== 'visible'
+		)
+			return false;
+		if (!child.hasChildNodes()) return isSingleBackgroundFill(child, fill);
+		wrapper = child;
+		box = fill;
 	}
 
 	return false;
@@ -121,7 +157,7 @@ export const hasTranslatedBounds = (element: Element) => {
 // WebKit doesn't expose getContextAttributes() on OffscreenCanvas.
 export const solidFillSurfaces = new WeakSet<OffscreenCanvas>();
 
-const isWebKit = (agent: string) =>
+export const isWebKit = (agent: string) =>
 	/AppleWebKit/.test(agent) && !/Chrome|Chromium|Android/.test(agent);
 
 // WebKit's accelerated image blend rounds translucent fills differently

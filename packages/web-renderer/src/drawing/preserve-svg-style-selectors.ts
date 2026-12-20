@@ -5,10 +5,11 @@ import {
 
 // Match authored attribute and emptiness predicates, skipping quoted values and escapes.
 const attributeSelector =
-	/"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|\\[\s\S]|\[([\t\n\f\r ]*(?:(?:\*\||\|)[\t\n\f\r ]*)?)(style|media|width|height)(?=[\t\n\f\r \]~^$*=]|\|=)|(:empty)(?![\w-])/g;
+	/"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|\\[\s\S]|\[([\t\n\f\r ]*(?:(?:\*\||\|)[\t\n\f\r ]*)?)(style|media|width|height|x|y)(?=[\t\n\f\r \]~^$*=]|\|=)|(:empty)(?![\w-])/g;
 
 export const preserveSvgAttributeSelectors = ({
 	svg,
+	authoredGeometry,
 	authoredStyles,
 	authoredEmpty,
 	authoredMedia,
@@ -17,6 +18,10 @@ export const preserveSvgAttributeSelectors = ({
 	preserveMediaQueries,
 }: {
 	svg: SVGSVGElement;
+	authoredGeometry: Record<
+		'width' | 'height' | 'x' | 'y',
+		string | null
+	> | null;
 	authoredStyles: (string | null)[] | null;
 	authoredEmpty: boolean[] | null;
 	authoredMedia: (string | null)[] | null;
@@ -27,6 +32,8 @@ export const preserveSvgAttributeSelectors = ({
 	const ownerWindow = svg.ownerDocument.defaultView ?? window;
 	if (typeof ownerWindow.CSSStyleSheet.prototype.replaceSync !== 'function')
 		return;
+	// A synthetic viewport must not count as an authored SVG ancestor.
+	const wrapped = authoredGeometry !== null;
 	const styles = Array.from(svg.querySelectorAll('style'));
 	// Authored selectors may spell an attribute name using CSS escapes.
 	const stylesheetText = styles
@@ -46,11 +53,22 @@ export const preserveSvgAttributeSelectors = ({
 				);
 			},
 		);
+	const geometry = (name: 'width' | 'height' | 'x' | 'y') =>
+		authoredGeometry
+			? [
+					authoredGeometry[name],
+					...Array.from(svg.querySelectorAll('*'), (child) =>
+						child.getAttribute(name),
+					),
+				]
+			: null;
 	const attributes = [
 		['style', authoredStyles],
 		['media', authoredMedia],
-		['width', authoredWidths],
-		['height', authoredHeights],
+		['width', authoredWidths ?? geometry('width')],
+		['height', authoredHeights ?? geometry('height')],
+		['x', geometry('x')],
+		['y', geometry('y')],
 	] as const;
 	const aliases = attributes.map(([name, values]) => {
 		let alias = `data-remotion-authored-${name}`;
@@ -85,14 +103,17 @@ export const preserveSvgAttributeSelectors = ({
 		// pseudo-classes before deciding whether the parsed selector needs rewriting.
 		if (
 			!text ||
-			(!preserveMediaQueries &&
+			(!wrapped &&
+				!preserveMediaQueries &&
 				!text.includes('[') &&
 				!text.includes('\\') &&
 				!/:empty/i.test(text))
 		)
 			continue;
 		// Constructed sheets discard @import and do not expose writable @scope selectors.
-		if (hasExcludedSvgStyleAtRule(text)) continue;
+		// A synthetic viewport must never become a matching SVG ancestor.
+		// Header rewriting keeps the original at-rules and their declarations.
+		if (!wrapped && hasExcludedSvgStyleAtRule(text)) continue;
 		const sheet = new ownerWindow.CSSStyleSheet();
 		sheet.replaceSync(text);
 
@@ -130,8 +151,20 @@ export const preserveSvgAttributeSelectors = ({
 				return `@media ${ownerWindow.matchMedia(rule.conditionText).matches ? 'all' : 'not all'} `;
 			}
 
+			if (
+				wrapped &&
+				ownerWindow.CSSScopeRule &&
+				rule instanceof ownerWindow.CSSScopeRule &&
+				rule.start
+			) {
+				// The viewport is outside the authored tree, even for a scope
+				// whose root matches all SVGs or a list of selectors.
+				const end = rule.end ? ` to (${rule.end})` : '';
+				return `@scope (:is(${rule.start}):where(:not(:root)))${end} `;
+			}
+
 			if (!(rule instanceof ownerWindow.CSSStyleRule)) return header;
-			const selector = rule.selectorText.replace(
+			let selector = rule.selectorText.replace(
 				attributeSelector,
 				(
 					match,
@@ -145,6 +178,21 @@ export const preserveSvgAttributeSelectors = ({
 					return original?.values ? `[${prefix}${original.alias}` : match;
 				},
 			);
+			if (wrapped) {
+				// Restrict SVG type selectors without adding specificity. Skip
+				// attribute values, escaped characters and class or ID names.
+				selector = selector.replace(
+					/"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|\\[\s\S]|(:root)(?=\s*>)|(^|[\s>+~,(|])svg(?![\w|-])/g,
+					(match, root: string | undefined, prefix: string | undefined) => {
+						// A direct child of the synthetic viewport was not a
+						// direct child of the document root. Keep inherited :root
+						// declarations and descendant combinators intact.
+						if (root) return ':root:not(*)';
+						return prefix === undefined ? match : match + ':where(:not(:root))';
+					},
+				);
+			}
+
 			if (selector === rule.selectorText) return header;
 			return /^\s*[>+~]/.test(header)
 				? selector.replace(/^&\s*/, '')

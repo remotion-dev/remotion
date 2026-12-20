@@ -12,7 +12,7 @@ import {RemotionInput} from '../NewComposition/RemInput';
 import {draggerStyle} from './timeline-field-utils';
 import {TimelineNumberField} from './TimelineNumberField';
 
-const FONT_WEIGHT_KEYWORDS = ['normal', 'bold', 'bolder', 'lighter'] as const;
+const FONT_WEIGHT_KEYWORDS = ['normal', 'bold'] as const;
 
 export const TimelineFontWeightField: React.FC<{
 	readonly field: SchemaFieldInfo;

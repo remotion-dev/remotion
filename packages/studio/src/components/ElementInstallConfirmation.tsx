@@ -965,6 +965,7 @@ export const ElementInstallConfirmation: React.FC<{
 							>
 								<RadioButton
 									checked={!overwriteExisting}
+									compact={false}
 									disabled={submitting}
 									onClick={() =>
 										setInput((previous) => ({...previous, overwritePlan: null}))
@@ -1011,6 +1012,7 @@ export const ElementInstallConfirmation: React.FC<{
 								<div style={sectionStyle}>
 									<RadioButton
 										checked={overwriteExisting}
+										compact={false}
 										disabled={submitting}
 										onClick={() =>
 											setInput((previous) => ({

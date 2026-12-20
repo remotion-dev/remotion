@@ -1,20 +1,19 @@
-import {hasSequenceTimingTraits} from '@remotion/studio-shared';
-import type {
-	CanUpdateSequencePropStatus,
-	PropStatuses,
-	TSequence,
-} from 'remotion';
+import {
+	findEditorLayers,
+	getEditorSequenceSplit,
+	type EditorSequenceSplitReason,
+} from '@remotion/sdk';
+import type {PropStatuses} from 'remotion';
 import {Internals} from 'remotion';
 import {getBrowserStudioOperations} from '../../helpers/browser-studio-operations';
 import type {
 	SequenceNodePathInfo,
-	TimelineTrackData,
+	EditorLayer,
 } from '../../helpers/get-timeline-sequence-sort-key';
 import {isStudioSelectionEnabled} from '../../helpers/interactivity-enabled';
 import {getPreviewServerConnectionState} from '../../helpers/preview-server-events';
 import {showNotification} from '../Notifications/NotificationCenter';
 import {splitSequences as splitSequencesApi} from '../split-sequences-api';
-import {findTrackForNodePathInfo} from './find-track-for-node-path-info';
 import {
 	acknowledgePendingSequenceSplit,
 	beginPendingSequenceSplit,
@@ -23,167 +22,20 @@ import {
 } from './pending-sequence-splits';
 import type {TimelineSelection} from './TimelineSelection';
 
-export type SplitTimelineSequenceEligibility =
-	| {
-			canSplit: true;
-			nodePathInfo: SequenceNodePathInfo;
-	  }
-	| {
-			canSplit: false;
-			reason: string;
-	  };
-
-type SplitPropStatuses = Partial<
-	Record<
-		'from' | 'durationInFrames' | 'trimBefore',
-		CanUpdateSequencePropStatus
-	>
->;
-
-export const getSequenceSourceSplitFrame = ({
-	timelineFrame,
-	keyframeDisplayOffset,
-	keyframePlaybackRate,
-}: {
-	readonly timelineFrame: number;
-	readonly keyframeDisplayOffset: TimelineTrackData['keyframeDisplayOffset'];
-	readonly keyframePlaybackRate: TimelineTrackData['keyframePlaybackRate'];
-}): number => {
-	return (timelineFrame - keyframeDisplayOffset) * keyframePlaybackRate;
-};
-
-const staticNumberish = (
-	status: CanUpdateSequencePropStatus | undefined,
-): boolean => {
-	if (!status) {
-		return true;
-	}
-
-	return (
-		status.status === 'static' &&
-		(typeof status.codeValue === 'number' || status.codeValue === undefined)
-	);
-};
-
-export const getTimelineSequenceSplitEligibility = ({
-	selection,
-	sequence,
-	splitFrame,
-	propStatuses,
-}: {
-	selection: TimelineSelection;
-	sequence: TSequence | null;
-	splitFrame: number;
-	propStatuses?: SplitPropStatuses;
-}): SplitTimelineSequenceEligibility => {
-	if (selection.type !== 'sequence') {
-		return {
-			canSplit: false,
-			reason: 'Select one sequence to split',
-		};
-	}
-
-	if (!sequence) {
-		return {
-			canSplit: false,
-			reason: 'Could not find selected sequence',
-		};
-	}
-
-	if (
-		sequence.timelineTrack?.role === 'track' ||
-		sequence.controls?.componentIdentity === 'dev.remotion.remotion.Track'
-	) {
-		return {
-			canSplit: false,
-			reason: 'Track containers cannot be split from the Studio',
-		};
-	}
-
-	if (!Number.isInteger(splitFrame)) {
-		return {
-			canSplit: false,
-			reason: 'Split frame must be an integer',
-		};
-	}
-
-	if (sequence.isInsideSeries) {
-		return {
-			canSplit: false,
-			reason: 'Series.Sequence clips cannot be split from source',
-		};
-	}
-
-	// `trimBefore` is both where playback starts and where the loop restarts,
-	// so the right half could not resume mid-cycle.
-	if (sequence.loopDisplay) {
-		return {
-			canSplit: false,
-			reason: 'Looping sequences cannot be split',
-		};
-	}
-
-	if (
-		!hasSequenceTimingTraits(
-			selection.nodePathInfo.sequenceSubscriptionKey.sequenceKeys,
-		)
-	) {
-		return {
-			canSplit: false,
-			reason: 'Sequence does not expose timing traits that can be split',
-		};
-	}
-
-	const {nodePathInfo} = selection;
-	if (!nodePathInfo.sequenceSubscriptionKey.nodePath) {
-		return {
-			canSplit: false,
-			reason: 'Sequence has no editable source node',
-		};
-	}
-
-	if (nodePathInfo.numberOfSequencesWithThisNodePath > 1) {
-		return {
-			canSplit: false,
-			reason: 'Programmatically duplicated sequences cannot be split',
-		};
-	}
-
-	if (
-		!staticNumberish(propStatuses?.from) ||
-		!staticNumberish(propStatuses?.durationInFrames) ||
-		!staticNumberish(propStatuses?.trimBefore)
-	) {
-		return {
-			canSplit: false,
-			reason: 'Sequence timing props must be static numbers',
-		};
-	}
-
-	const start = sequence.from;
-	const end =
-		sequence.duration === Infinity
-			? Infinity
-			: sequence.from + sequence.duration;
-
-	if (splitFrame <= start) {
-		return {
-			canSplit: false,
-			reason: 'Cannot split at the sequence start',
-		};
-	}
-
-	if (splitFrame >= end) {
-		return {
-			canSplit: false,
-			reason: 'Cannot split at the sequence end',
-		};
-	}
-
-	return {
-		canSplit: true,
-		nodePathInfo,
-	};
+export const sequenceSplitReasonTexts: Record<
+	EditorSequenceSplitReason,
+	string
+> = {
+	'track-container': 'Track containers cannot be split from the Studio',
+	'frame-not-an-integer': 'Split frame must be an integer',
+	'inside-series': 'Series.Sequence clips cannot be split from source',
+	looped: 'Looping sequences cannot be split',
+	'not-linked-to-source': 'Sequence has no editable source node',
+	'no-timing-props': 'Sequence does not expose timing traits that can be split',
+	'repeated-element': 'Programmatically duplicated sequences cannot be split',
+	'timing-props-not-static': 'Sequence timing props must be static numbers',
+	'at-or-before-start': 'Cannot split at the sequence start',
+	'at-or-after-end': 'Cannot split at the sequence end',
 };
 
 export type SequenceSplitResult = {
@@ -287,11 +139,11 @@ export const splitTimelineSequenceFromSource = (
 
 type SelectedSplitOptions = {
 	selections: readonly TimelineSelection[];
-	tracks: readonly TimelineTrackData[];
+	tracks: readonly EditorLayer[];
 	propStatuses: PropStatuses | undefined;
 	splitFrame: number;
 };
-const prepareSelectedSplits = (
+export const prepareSelectedSplits = (
 	{selections, tracks, propStatuses, splitFrame}: SelectedSplitOptions,
 	requirePropStatuses: boolean,
 ) => {
@@ -299,46 +151,48 @@ const prepareSelectedSplits = (
 	const skipped: SequenceSplitResult['skipped'] = [];
 	for (const selection of selections) {
 		if (selection.type !== 'sequence') continue;
-		const track = findTrackForNodePathInfo({
-			tracks,
-			nodePathInfo: selection.nodePathInfo,
+		const {nodePathInfo} = selection;
+		const [track] = findEditorLayers({
+			layers: tracks,
+			nodePathInfos: [nodePathInfo],
 		});
 		const sequencePropStatuses = propStatuses
 			? Internals.getPropStatusesCtx(
 					propStatuses,
-					selection.nodePathInfo.sequenceSubscriptionKey,
+					nodePathInfo.sequenceSubscriptionKey,
 				)
 			: undefined;
 		if (requirePropStatuses && sequencePropStatuses === undefined) {
 			skipped.push({
-				nodePathInfo: selection.nodePathInfo,
+				nodePathInfo,
 				reason: 'Waiting for sequence prop status',
 			});
 			continue;
 		}
 
-		const eligibility = getTimelineSequenceSplitEligibility({
-			selection,
-			sequence: track?.sequence ?? null,
-			splitFrame,
-			propStatuses: sequencePropStatuses,
+		if (!track) {
+			skipped.push({
+				nodePathInfo,
+				reason: 'Could not find selected sequence',
+			});
+			continue;
+		}
+
+		const split = getEditorSequenceSplit({
+			track: {...track, nodePathInfo},
+			propStatuses: sequencePropStatuses ?? {},
+			frame: splitFrame,
 		});
-		if (eligibility.canSplit && track) {
+		if (split.canSplit) {
 			eligible.push({
-				nodePathInfo: eligibility.nodePathInfo,
-				splitFrame: getSequenceSourceSplitFrame({
-					timelineFrame: splitFrame,
-					keyframeDisplayOffset: track.keyframeDisplayOffset,
-					keyframePlaybackRate: track.keyframePlaybackRate,
-				}),
+				nodePathInfo,
+				splitFrame: split.sourceFrame,
 				expectedDuration: splitFrame - track.sequence.from,
 			});
 		} else {
 			skipped.push({
-				nodePathInfo: selection.nodePathInfo,
-				reason: eligibility.canSplit
-					? 'Could not find selected sequence'
-					: eligibility.reason,
+				nodePathInfo,
+				reason: sequenceSplitReasonTexts[split.reason],
 			});
 		}
 	}

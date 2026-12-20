@@ -274,7 +274,7 @@ const AgentPanel: React.FC<{
                     <li key={suggestion}>
                       <button
                         type="button"
-                        className="text-muted-foreground hover:text-foreground w-full cursor-pointer py-1 text-left text-xs/5"
+                        className="text-muted-foreground hover:text-foreground w-full cursor-default py-1 text-left text-xs/5"
                         onClick={() => send(suggestion)}
                       >
                         {suggestion}

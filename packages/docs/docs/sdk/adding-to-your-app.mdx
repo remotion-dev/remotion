@@ -44,7 +44,7 @@ A project is a `Record<string, string>` that maps file paths to their contents. 
 
 The video is not a component of your application. [`@remotion/browser-bundler`](/docs/browser-bundler) compiles `files` in the browser, and [`createBrowserBundleRuntime()`](/docs/browser-bundler/create-browser-bundle-runtime) reports the component of a composition together with its props and dimensions.
 
-The compiled code runs in a preview document: a same-origin iframe that uses a development build of React. The rest of the editor stays in the parent page.
+The compiled code runs in a preview document: an iframe that uses a development build of React. The rest of the editor stays in the parent page. A sandboxed iframe keeps the code of the project away from the editor, see [Security of project code](/docs/sdk/security#isolating-the-preview).
 
 [Compiling projects](/docs/sdk/compiling-projects) covers the setup and the `compile()` function that the examples below call.
 
@@ -52,7 +52,7 @@ The compiled code runs in a preview document: a same-origin iframe that uses a d
 
 In the preview document, render a [`<Player>`](/docs/player/player) with the reported composition and wrap it in a [`<Canvas>`](/docs/sdk/canvas), which takes a controller.
 
-Create the controller in the preview document with [`createEditorController()`](/docs/sdk/create-editor-controller) and hand it to the parent page. Both documents have the same origin, so they share the object.
+Create a controller in each document with [`createEditorController()`](/docs/sdk/create-editor-controller) and keep the two in sync with [`connectEditorController()`](/docs/sdk/connect-editor-controller).
 
 ```tsx title="Preview.tsx"
 import type {BrowserComposition} from '@remotion/browser-bundler/runtime';
@@ -83,7 +83,7 @@ export const Preview: React.FC<{
 
 The [controller](/docs/sdk/create-editor-controller) is the shared state of the editor. Pass the same one to the `<Canvas>` and to your panels.
 
-- [`controller.timeline`](/docs/sdk/create-editor-controller#timeline) lists the mounted layers.
+- [`controller.layers`](/docs/sdk/create-editor-controller#layers) lists the mounted layers.
 - [`controller.selection`](/docs/sdk/create-editor-controller#selection) and [`controller.hover`](/docs/sdk/create-editor-controller#hover) stay in sync between the canvas and the panels.
 - [`sequence.controls`](/docs/sdk/create-editor-controller#sequencecontrols) holds the schema and the current prop values of a layer, for an inspector.
 
@@ -112,7 +112,7 @@ import type {SequencePropsSubscriptionKey} from 'remotion';
 export const linkLayers = () => {
   const nodePaths: Record<string, SequencePropsSubscriptionKey> = {};
 
-  for (const track of controller.timeline.getSnapshot()) {
+  for (const track of controller.layers.getSnapshot()) {
     const controls = track.sequence.controls;
     const location = getEditorSequenceSourceLocation(track);
     if (!controls || !location) {
@@ -145,7 +145,7 @@ export const linkLayers = () => {
 };
 
 // Run it whenever the mounted layers change
-controller.timeline.subscribe(linkLayers);
+controller.layers.subscribe(linkLayers);
 ```
 
 ## Write changes to source code

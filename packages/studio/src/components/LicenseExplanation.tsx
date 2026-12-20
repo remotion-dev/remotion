@@ -9,6 +9,11 @@ const description: React.CSSProperties = {
 	margin: 0,
 };
 
+const freeLicenseDescription: React.CSSProperties = {
+	...description,
+	lineHeight: '18px',
+};
+
 const descriptionLink: React.CSSProperties = {
 	color: LIGHT_TEXT,
 	fontFamily: 'sans-serif',
@@ -33,6 +38,8 @@ const people: React.CSSProperties = {
 	gridTemplateColumns: 'repeat(4, 9px)',
 	gap: 3,
 	flexShrink: 0,
+	position: 'relative',
+	left: 1,
 };
 
 const person: React.CSSProperties = {
@@ -60,7 +67,7 @@ const PersonIcon: React.FC<{
 			/>
 			{handsUp ? (
 				<path
-					d="M10.667 192 0 -32 M181.333 192 192 -32"
+					d="M16 192V-32 M176 192V-32"
 					fill="none"
 					stroke={LIGHT_TEXT}
 					strokeWidth="32"
@@ -79,9 +86,12 @@ export const LicenseExplanation: React.FC = () => {
 					<PersonIcon handsUp opacity={1} />
 					<PersonIcon handsUp opacity={1} />
 				</div>
-				<p style={description}>
-					Remotion is free to use if you are an individual or company of 3 or
-					less.
+				<p style={freeLicenseDescription}>
+					Remotion is free to use if you are an individual or organization of 3
+					or less.
+					<br />
+					Non-profits, not-for-profits and publicly funded schools are also
+					eligible.
 				</p>
 			</div>
 			<div style={licenseExplanationRow}>
@@ -96,6 +106,8 @@ export const LicenseExplanation: React.FC = () => {
 					<a
 						style={descriptionLink}
 						href="https://www.remotion.dev/docs/license/pricing"
+						target="_blank"
+						rel="noopener noreferrer"
 					>
 						Company License
 					</a>

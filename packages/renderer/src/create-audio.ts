@@ -164,9 +164,10 @@ export const createAudio = async ({
 					inlineAudioTrackToPreprocessedAudioTrack({
 						track: mergedInlineAudio,
 						relativeToInSamples: 0,
-						padToDurationInSamples: Math.round(
-							chunkLengthInSeconds * sampleRate,
-						),
+						padToDurationInSamples:
+							downloadMap.inlineAudioMixing.getOutputLengthInSamples(
+								chunkLengthInSeconds,
+							),
 					}),
 				]
 			: []),

@@ -1,10 +1,11 @@
 "use client";
 
-import { Internals } from "remotion";
-
 import {
   getEditorKeyframeSourceFrame,
   getEditorKeyframeToggle,
+  getEditorPropEdit,
+  getEditorPropReset,
+  getEditorPropStatuses,
   getEditorPropValueAtFrame,
   parseEditorRotation,
   parseEditorTranslateWithUnits,
@@ -22,7 +23,7 @@ import { Button } from "../../components/ui/button";
 import { cn } from "../../lib/utils";
 import { usePlaybackFrame } from "../playback/use-playback";
 import { getFileName } from "../project/project-files";
-import { getLayerLabel, getNodeReference, type Layer } from "../layers/layers";
+import { getLayerLabel, getNodeReference, type ResolvedLayer } from "../layers/layers";
 import {
   fieldGroupLabels,
   fieldGroupOrder,
@@ -36,6 +37,7 @@ import { parseNumber } from "./values";
 import { useEditor } from "../editor/editor-context";
 import { KeyframeDiamond } from "../timeline/keyframe-diamond";
 import { LayerActionBar } from "../layers/layer-actions";
+import { getMoveReasonText } from "../layers/move-reason";
 import {
   BooleanField,
   ColorField,
@@ -53,7 +55,7 @@ const keyframeNavButtonClass =
   "text-muted-foreground-dim hover:text-foreground disabled:hover:text-muted-foreground-dim flex h-5 w-2 items-center justify-center disabled:opacity-30";
 
 const KeyframeControls: React.FC<{
-  readonly layer: Layer;
+  readonly layer: ResolvedLayer;
   readonly fieldKey: string;
   readonly schema: InteractivitySchema;
   readonly status: CanUpdateSequencePropStatus;
@@ -62,6 +64,7 @@ const KeyframeControls: React.FC<{
   const frame = usePlaybackFrame(playback);
   const toggle = getEditorKeyframeToggle({
     nodePathInfo: layer.nodePathInfo,
+    effectIndex: null,
     track: layer.track,
     schema,
     key: fieldKey,
@@ -158,7 +161,7 @@ type PropFieldEditorProps = {
 };
 
 const PropEditor: React.FC<{
-  readonly layer: Layer;
+  readonly layer: ResolvedLayer;
   readonly schema: InteractivitySchema;
   readonly fieldKey: string;
   readonly field: VisibleField["field"];
@@ -176,6 +179,7 @@ const PropEditor: React.FC<{
   onPreview,
   onCancelPreview,
 }) => {
+  const { actions } = useEditor();
   const label = getFieldLabel(fieldKey, field);
 
   if (status?.status === "computed") {
@@ -199,6 +203,34 @@ const PropEditor: React.FC<{
       />
     );
 
+  const reset = getEditorPropReset({
+    target: "layer",
+    schema,
+    field,
+    key: fieldKey,
+    propStatus: status ?? null,
+  });
+  const resetButton = reset.canReset ? (
+    <Button
+      variant="ghost"
+      size="icon-xs"
+      aria-label={`Reset ${label}`}
+      title="Reset to default"
+      onClick={() =>
+        onUpdate(
+          reset.updates.map((update) => ({
+            ...update,
+            value: update.value === null ? undefined : update.value,
+          })),
+        )
+      }
+    >
+      <RotateCcwIcon />
+    </Button>
+  ) : (
+    <span className="size-6 shrink-0" />
+  );
+
   if (status?.status === "keyframed") {
     return (
       <KeyframedPropEditor
@@ -207,6 +239,12 @@ const PropEditor: React.FC<{
         fieldKey={fieldKey}
         field={field}
         status={status}
+        badge={
+          <>
+            <StatusBadge status="keyframed" />
+            {resetButton}
+          </>
+        }
         keyframe={keyframe}
         onPreview={onPreview}
         onCancelPreview={onCancelPreview}
@@ -214,34 +252,38 @@ const PropEditor: React.FC<{
     );
   }
 
-  const codeValue = status?.status === "static" ? status.codeValue : undefined;
-  const schemaDefault = "default" in field ? field.default : undefined;
-  const defaultValue = schemaDefault === undefined ? null : schemaDefault;
-  const reset =
-    codeValue === undefined ? (
-      <span className="size-6 shrink-0" />
-    ) : (
-      <Button
-        variant="ghost"
-        size="icon-xs"
-        aria-label={`Reset ${label}`}
-        title="Reset to default"
-        onClick={() =>
-          onUpdate([{ key: fieldKey, value: undefined, defaultValue: null }])
-        }
-      >
-        <RotateCcwIcon />
-      </Button>
-    );
+  const commit = (value: unknown) => {
+    if (status === undefined) {
+      onCancelPreview();
+      actions.notifyError(
+        new Error(
+          getMoveReasonText("source-unknown", getLayerLabel(layer)),
+        ),
+      );
+      return;
+    }
+
+    const { update, unchanged } = getEditorPropEdit({
+      field,
+      key: fieldKey,
+      propStatus: status,
+      value,
+    });
+    if (unchanged) {
+      onCancelPreview();
+    } else {
+      onUpdate([update]);
+    }
+  };
 
   return (
     <PropFieldEditor
       fieldKey={fieldKey}
       field={field}
-      codeValue={codeValue}
-      badge={reset}
+      codeValue={status?.codeValue}
+      badge={resetButton}
       keyframe={keyframe}
-      onCommit={(value) => onUpdate([{ key: fieldKey, value, defaultValue }])}
+      onCommit={commit}
       onPreview={onPreview}
       onCancelPreview={onCancelPreview}
     />
@@ -249,11 +291,12 @@ const PropEditor: React.FC<{
 };
 
 const KeyframedPropEditor: React.FC<{
-  readonly layer: Layer;
+  readonly layer: ResolvedLayer;
   readonly schema: InteractivitySchema;
   readonly fieldKey: string;
   readonly field: VisibleField["field"];
   readonly status: Extract<PropStatus, { status: "keyframed" }>;
+  readonly badge: React.ReactNode;
   readonly keyframe: React.ReactNode;
   readonly onPreview: (values: Record<string, unknown>) => void;
   readonly onCancelPreview: () => void;
@@ -263,6 +306,7 @@ const KeyframedPropEditor: React.FC<{
   fieldKey,
   field,
   status,
+  badge,
   keyframe,
   onPreview,
   onCancelPreview,
@@ -278,6 +322,17 @@ const KeyframedPropEditor: React.FC<{
   });
 
   const [editorRevision, setEditorRevision] = useState(0);
+  if (value === null && status.keyframeSyntax === "frame-callback") {
+    return (
+      <FieldRow label={getFieldLabel(fieldKey, field)} keyframe={keyframe}>
+        <div className="text-muted-foreground-dim flex h-7 flex-1 items-center truncate text-[11px]">
+          Outside layer
+        </div>
+        {badge}
+      </FieldRow>
+    );
+  }
+
   const commit = async (next: unknown) => {
     if (next === undefined || next === value) {
       onCancelPreview();
@@ -287,6 +342,7 @@ const KeyframedPropEditor: React.FC<{
     const changed = actions.commitKeyframeChanges([
       {
         nodePathInfo: layer.nodePathInfo,
+        effectIndex: null,
         key: fieldKey,
         schema,
         operation: {
@@ -309,7 +365,7 @@ const KeyframedPropEditor: React.FC<{
       fieldKey={fieldKey}
       codeValue={value ?? undefined}
       field={field}
-      badge={<StatusBadge status="keyframed" />}
+      badge={badge}
       keyframe={keyframe}
       onCommit={(next) => void commit(next)}
       onPreview={onPreview}
@@ -399,10 +455,20 @@ export const PropFieldEditor: React.FC<PropFieldEditorProps> = ({
             unit="X"
             step={field.step ?? 1}
             onCommit={(x) =>
-              commit(serializeEditorTranslate([x ?? 0, current.y, null], 2))
+              commit(
+                serializeEditorTranslate({
+                  translate: [x ?? 0, current.y, null],
+                  decimalPlaces: 2,
+                }),
+              )
             }
             onLiveChange={(x) =>
-              preview(serializeEditorTranslate([x, current.y, null], 2))
+              preview(
+                serializeEditorTranslate({
+                  translate: [x, current.y, null],
+                  decimalPlaces: 2,
+                }),
+              )
             }
             onCancel={onCancelPreview}
           />
@@ -412,10 +478,20 @@ export const PropFieldEditor: React.FC<PropFieldEditorProps> = ({
             unit="Y"
             step={field.step ?? 1}
             onCommit={(y) =>
-              commit(serializeEditorTranslate([current.x, y ?? 0, null], 2))
+              commit(
+                serializeEditorTranslate({
+                  translate: [current.x, y ?? 0, null],
+                  decimalPlaces: 2,
+                }),
+              )
             }
             onLiveChange={(y) =>
-              preview(serializeEditorTranslate([current.x, y, null], 2))
+              preview(
+                serializeEditorTranslate({
+                  translate: [current.x, y, null],
+                  decimalPlaces: 2,
+                }),
+              )
             }
             onCancel={onCancelPreview}
           />
@@ -490,8 +566,19 @@ export const PropFieldEditor: React.FC<PropFieldEditorProps> = ({
             }
             unit="°"
             step={field.step ?? 1}
-            onCommit={(value) => commit(serializeEditorRotation(value ?? 0, 2))}
-            onLiveChange={(value) => preview(serializeEditorRotation(value, 2))}
+            onCommit={(value) =>
+              commit(
+                serializeEditorRotation({
+                  degrees: value ?? 0,
+                  decimalPlaces: 2,
+                }),
+              )
+            }
+            onLiveChange={(value) =>
+              preview(
+                serializeEditorRotation({ degrees: value, decimalPlaces: 2 }),
+              )
+            }
             onCancel={onCancelPreview}
           />
         </FieldRow>
@@ -617,7 +704,7 @@ export const PropFieldEditor: React.FC<PropFieldEditorProps> = ({
   }
 };
 
-export const LayerInspector: React.FC<{ readonly layer: Layer }> = ({
+export const LayerInspector: React.FC<{ readonly layer: ResolvedLayer }> = ({
   layer,
 }) => {
   const { project, actions, composition } = useEditor();
@@ -636,14 +723,18 @@ export const LayerInspector: React.FC<{ readonly layer: Layer }> = ({
     const keys = visible.map(({ key }) => key);
     let props: Record<string, CanUpdateSequencePropStatus> | null = null;
     try {
-      props = Internals.evaluateSourcePropStatuses(
-        getNodeProps({
+      props = getEditorPropStatuses({
+        props: getNodeProps({
           project,
           node,
           keys,
         }).props,
-        layer.track.sequence.controls?.videoConfigValues ?? composition ?? null,
-      );
+        videoConfig:
+          layer.track.sequence.controls?.videoConfigValues ??
+          composition ??
+          null,
+        includeCallbackKeyframes: true,
+      });
     } catch {
       return { fields: visible, statuses: null };
     }
@@ -659,16 +750,18 @@ export const LayerInspector: React.FC<{ readonly layer: Layer }> = ({
       if (variantFields.length > 0) {
         visible = [...visible, ...variantFields];
         try {
-          const extra = Internals.evaluateSourcePropStatuses(
-            getNodeProps({
+          const extra = getEditorPropStatuses({
+            props: getNodeProps({
               project,
               node,
               keys: variantFields.map((item) => item.key),
             }).props,
-            layer.track.sequence.controls?.videoConfigValues ??
+            videoConfig:
+              layer.track.sequence.controls?.videoConfigValues ??
               composition ??
               null,
-          );
+            includeCallbackKeyframes: true,
+          });
           props = { ...props, ...extra };
         } catch {
           // Leave the variant fields without status.

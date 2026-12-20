@@ -23,8 +23,8 @@ test('keeps foreignObject used sizes detached and refreshes them after layout ch
 		const child = svg.querySelector('div')!;
 		const mounted = svg.outerHTML;
 		const {height} = getComputedStyle(child);
-		const first = turnSvgIntoDrawable(svg, null);
-		expect(turnSvgIntoDrawable(svg, null)).toBe(first);
+		const first = turnSvgIntoDrawable(svg, null, null);
+		expect(turnSvgIntoDrawable(svg, null, null)).toBe(first);
 		const canvas = new OffscreenCanvas(160, 50);
 		const context = canvas.getContext('2d')!;
 		context.drawImage(await first, 0, 0);
@@ -35,7 +35,7 @@ test('keeps foreignObject used sizes detached and refreshes them after layout ch
 		expect(getComputedStyle(child).height).toBe(height);
 		host.style.height = '100px';
 		const nextHeight = getComputedStyle(child).height;
-		const next = turnSvgIntoDrawable(svg, null);
+		const next = turnSvgIntoDrawable(svg, null, null);
 		expect(next === first).toBe(nextHeight === height);
 		await next;
 		expect(svg.outerHTML).toBe(mounted);
@@ -81,6 +81,7 @@ test('preserves pending shorthands and priorities in native declaration order', 
 		expect(before[1][0]).toBe('30px');
 		expect(before[2][0]).toBe('12px');
 		preserveSvgAttributeSelectors({
+			authoredGeometry: null,
 			svg,
 			authoredStyles: null,
 			authoredEmpty: null,
@@ -105,6 +106,7 @@ test('preserves an authored physical radius override after a logical radius', ()
 		const element = svg.querySelector('div')!;
 		expect(getComputedStyle(element).borderTopRightRadius).toBe('12px');
 		preserveSvgAttributeSelectors({
+			authoredGeometry: null,
 			svg,
 			authoredStyles: null,
 			authoredEmpty: null,
@@ -136,6 +138,7 @@ test('preserves unquoted URL tokens while expanding stylesheet corner declaratio
 		expect(before[0]).toContain('];corner:2px;');
 		expect(before[1]).not.toBe('none');
 		preserveSvgAttributeSelectors({
+			authoredGeometry: null,
 			svg,
 			authoredStyles: null,
 			authoredEmpty: null,
@@ -171,7 +174,7 @@ test('retains unrelated declarations while freezing nested SVG media queries', (
 		authoredHeights: null,
 		preserveMediaQueries: true,
 	};
-	preserveSvgAttributeSelectors(options);
+	preserveSvgAttributeSelectors({...options, authoredGeometry: null});
 	const text = svg.querySelector('style')!.textContent!;
 	expect(text).toContain('@media all');
 	expect(text).toContain('@media not all');
@@ -216,6 +219,7 @@ test('preserves logical corner precedence when expanding SVG declarations', () =
 		}
 
 		preserveSvgAttributeSelectors({
+			authoredGeometry: null,
 			svg,
 			authoredStyles: null,
 			authoredEmpty: null,
@@ -266,6 +270,7 @@ test('preserves blockless nested SVG declarations with custom-property braces', 
 		expect(expected[0]).toContain('a:b');
 		expect(expected[1]).toBe('rgb(255, 0, 0)');
 		preserveSvgAttributeSelectors({
+			authoredGeometry: null,
 			svg,
 			authoredStyles: null,
 			authoredEmpty: null,
@@ -300,8 +305,8 @@ test('keeps resized SVG media state detached and refreshes the drawable cache', 
 		const style = svg.querySelector('style')!;
 		const {sheet} = style;
 		const mounted = svg.outerHTML;
-		const first = turnSvgIntoDrawable(svg, null);
-		expect(turnSvgIntoDrawable(svg, null)).toBe(first);
+		const first = turnSvgIntoDrawable(svg, null, null);
+		expect(turnSvgIntoDrawable(svg, null, null)).toBe(first);
 		const canvas = new OffscreenCanvas(160, 50);
 		const context = canvas.getContext('2d')!;
 		context.drawImage(await first, 0, 0);
@@ -315,7 +320,7 @@ test('keeps resized SVG media state detached and refreshes the drawable cache', 
 			'max-width: 200px',
 		);
 		const changed = svg.outerHTML;
-		const second = turnSvgIntoDrawable(svg, null);
+		const second = turnSvgIntoDrawable(svg, null, null);
 		expect(second).not.toBe(first);
 		context.clearRect(0, 0, 160, 50);
 		context.drawImage(await second, 0, 0);
@@ -419,6 +424,7 @@ test('preserves a relative nested selector after adding inline font styles', () 
 		expect(getComputedStyle(text).fill).toBe('rgb(0, 255, 0)');
 		text.style.fontFamily = 'serif';
 		preserveSvgAttributeSelectors({
+			authoredGeometry: null,
 			svg,
 			authoredStyles,
 			authoredEmpty: null,
@@ -446,7 +452,7 @@ test('keeps an auto-height foreignObject wrapper indefinite after resizing', asy
 		expect(getComputedStyle(child).height).toBe('200px');
 		const canvas = new OffscreenCanvas(160, 50);
 		const ctx = canvas.getContext('2d')!;
-		ctx.drawImage(await turnSvgIntoDrawable(svg, null), 0, 0);
+		ctx.drawImage(await turnSvgIntoDrawable(svg, null, null), 0, 0);
 		expect(Array.from(ctx.getImageData(30, 40, 1, 1).data)).toEqual([
 			0, 255, 0, 255,
 		]);

@@ -3,10 +3,52 @@ import type {TransformStyleCache} from './drawing/calculate-transforms';
 import {drawDomElement} from './drawing/draw-dom-element';
 import type {ProcessNodeReturnValue} from './drawing/process-node';
 import {processNode} from './drawing/process-node';
+import {cjk} from './drawing/text/cjk';
+import {
+	drawTextWithSvg,
+	hasUnderlineGaps,
+} from './drawing/text/draw-text-with-svg';
 import {handleTextNode} from './drawing/text/handle-text-node';
+import {setTransform} from './drawing/transform';
 import type {InternalState} from './internal-state';
 
-export const walkOverNode = ({
+// Measuring and painting one word at a time loses the browser's fractional
+// glyph positions and justification across soft wraps. Keep the text in one
+// layout when there are no nested runs or generated siblings to reconstruct.
+const isWrappedText = (node: HTMLElement, style: CSSStyleDeclaration) => {
+	if (
+		style.display !== 'block' ||
+		style.webkitLineClamp !== 'none' ||
+		style.columnCount !== 'auto' ||
+		style.columnWidth !== 'auto'
+	)
+		return false;
+	if (!(node.firstChild instanceof Text) || node.firstChild !== node.lastChild)
+		return false;
+	// Firefox already matches ordinary wrapped words with fillText. Going
+	// through SVG can introduce rounding in antialiased edge pixels.
+	if (
+		/Firefox\//.test(
+			node.ownerDocument.defaultView?.navigator.userAgent ?? '',
+		) &&
+		style.textAlign !== 'justify' &&
+		style.textAlignLast !== 'justify' &&
+		!cjk.test(node.firstChild.data)
+	)
+		return false;
+
+	const range = node.ownerDocument.createRange();
+	range.selectNodeContents(node.firstChild);
+	const rects = range.getClientRects();
+	return (
+		rects.length > 1 &&
+		rects[0].top !== rects[rects.length - 1].top &&
+		getComputedStyle(node, '::before').content === 'none' &&
+		getComputedStyle(node, '::after').content === 'none'
+	);
+};
+
+export const walkOverNode = async ({
 	node,
 	context,
 	logLevel,
@@ -17,6 +59,7 @@ export const walkOverNode = ({
 	scale,
 	waitForPageResponsiveness,
 	transformStyleCache,
+	precedingFloats,
 	isolatedElements,
 	splitAcrossPaint,
 }: {
@@ -30,15 +73,16 @@ export const walkOverNode = ({
 	scale: number;
 	waitForPageResponsiveness: (() => Promise<void>) | null;
 	transformStyleCache: TransformStyleCache;
+	precedingFloats: WeakMap<Element, boolean>;
 	isolatedElements: WeakSet<Element>;
 	splitAcrossPaint: boolean;
 }): Promise<ProcessNodeReturnValue> => {
 	if (node instanceof HTMLElement || node instanceof SVGElement) {
-		return processNode({
+		const options = {
 			element: node,
 			splitAcrossPaint,
 			context,
-			draw: drawDomElement(node),
+			draw: drawDomElement(node, internalState),
 			logLevel,
 			parentRect,
 			internalState,
@@ -47,7 +91,90 @@ export const walkOverNode = ({
 			waitForPageResponsiveness,
 			transformStyleCache,
 			isolatedElements,
+		};
+		if (
+			!(node instanceof HTMLElement) ||
+			!node.hasChildNodes() ||
+			onlyBackgroundClipText
+		) {
+			return processNode({
+				textMeasurement: null,
+				...options,
+				drawContent: null,
+			});
+		}
+
+		let paintedText = false;
+		const result = await processNode({
+			textMeasurement: null,
+			...options,
+			drawContent: async (args) => {
+				if (paintedText) return;
+				if (args.backdrop) {
+					if (
+						getComputedStyle(node, '::before').content !== 'none' ||
+						getComputedStyle(node, '::after').content !== 'none'
+					)
+						return;
+					paintedText = await drawTextWithSvg({
+						snapTranslation: null,
+						block: node,
+						precedingFloats,
+						rootElement,
+						parentRect: node.getBoundingClientRect(),
+						contextToDraw: args.contextToDraw,
+						overflow: {...args.backdrop, context},
+					});
+					return;
+				}
+
+				if (
+					args.computedStyle.backgroundClip !== 'text' &&
+					!node.matches('canvas,video,audio,iframe,object,select,textarea') &&
+					(['block', 'inline-block', 'flow-root'].includes(
+						args.computedStyle.display,
+					) ||
+						(['flex', 'inline-flex'].includes(args.computedStyle.display) &&
+							Array.from(node.children).every(
+								(child) => getComputedStyle(child).display === 'none',
+							))) &&
+					(args.computedStyle.writingMode !== 'horizontal-tb' ||
+						isWrappedText(node, args.computedStyle) ||
+						hasUnderlineGaps(node, args.computedStyle))
+				) {
+					const transform =
+						args.computedStyle.writingMode === 'horizontal-tb'
+							? args.getTextMatrix()
+							: null;
+					const previous = transform ? context.getTransform() : null;
+					using _restore = previous
+						? {[Symbol.dispose]: () => context.setTransform(previous)}
+						: null;
+					if (transform)
+						setTransform({ctx: context, transform, parentRect, scale});
+					paintedText = await drawTextWithSvg({
+						block: node,
+						precedingFloats,
+						rootElement,
+						parentRect,
+						contextToDraw: args.contextToDraw,
+						snapTranslation:
+							scale === 1 &&
+							args.computedStyle.writingMode !== 'horizontal-tb' &&
+							/Firefox\//.test(navigator.userAgent)
+								? args.getVerticalTextTranslation()
+								: null,
+						overflow: null,
+					});
+				}
+			},
 		});
+		if (paintedText && result.type === 'continue') {
+			result.cleanupAfterChildren?.();
+			return {type: 'captured-subtree'};
+		}
+
+		return result;
 	}
 
 	if (node instanceof Text) {

@@ -1,5 +1,5 @@
 import type {CSSProperties} from 'react';
-import {AbsoluteFill, useCurrentFrame} from 'remotion';
+import {AbsoluteFill, Img, useCurrentFrame} from 'remotion';
 
 const box = (
 	color: string,
@@ -287,4 +287,566 @@ export const stackingContextSiblings = {
 	height: 540,
 	fps: 30,
 	durationInFrames: 2,
+} as const;
+
+const MixedLayers = () => {
+	const frame = useCurrentFrame();
+	const layer: CSSProperties = {
+		width: 110,
+		height: 110,
+		backgroundColor: '#176bdd',
+	};
+	const caption: CSSProperties = {
+		position: 'absolute',
+		left: 24,
+		top: 38,
+		width: 102,
+		height: 45,
+		backgroundColor: '#fec540',
+	};
+	const image =
+		'data:image/svg+xml,' +
+		encodeURIComponent(
+			'<svg xmlns="http://www.w3.org/2000/svg" width="110" height="110"><path fill="#176bdd" d="M0 0h110v110H0z"/><circle cx="55" cy="55" r="42" fill="#83dbef"/></svg>',
+		);
+	const scenes = {
+		staticParent: (
+			<div style={{display: ['block', 'flex', 'grid', 'inline-flex'][frame]}}>
+				<div
+					style={{
+						...caption,
+						font: 'bold 18px/45px Arial',
+						textAlign: 'center',
+						willChange: frame === 3 ? 'opacity' : 'auto',
+					}}
+				>
+					{frame === 1 ? (
+						<span>
+							<strong>Title</strong>
+						</span>
+					) : (
+						'Title'
+					)}
+				</div>
+				{frame === 2 ? (
+					<div>
+						<Img style={layer} src={image} />
+					</div>
+				) : (
+					<Img style={layer} src={image} />
+				)}
+			</div>
+		),
+		hinted: (
+			<>
+				<div
+					style={{
+						...layer,
+						willChange: ['z-index', 'position', 'contain', 'z-index, opacity'][
+							frame
+						],
+					}}
+				/>
+				<div style={{...caption, position: 'static', marginTop: -80}} />
+			</>
+		),
+		animated: (
+			<>
+				<div style={{...layer, transform: 'translateX(0)'}} />
+				<div
+					ref={(node) => {
+						if (!node) return;
+						const animation = node.animate(
+							frame === 3
+								? [
+										{transform: 'translateX(4px)'},
+										{transform: 'none', offset: 0.4},
+										{transform: 'none'},
+									]
+								: frame === 2
+									? [
+											{filter: 'blur(4px)'},
+											{filter: 'none', offset: 0.4},
+											{filter: 'none'},
+										]
+									: [{opacity: 0}, {opacity: 1, offset: 0.4}, {opacity: 1}],
+							{duration: 1000, fill: 'forwards'},
+						);
+						animation.pause();
+						animation.currentTime = frame ? 500 : 2000;
+					}}
+					style={{...caption, position: 'static', marginTop: -80}}
+				/>
+			</>
+		),
+		fade: (
+			<>
+				<div style={{...layer, transform: 'translateX(0)'}} />
+				<div
+					style={{
+						...caption,
+						position: 'static',
+						marginTop: -80,
+						animation: [
+							'caption-fade 1s -2s paused forwards',
+							'caption-fade 1s -.5s paused forwards',
+							'caption-out 1s 1s paused backwards',
+							'caption-out 1s 1s paused none',
+						][frame],
+					}}
+				/>
+			</>
+		),
+		transitionName: (
+			<>
+				<div style={{...layer, transform: 'translateX(0)'}} />
+				<div
+					style={{
+						...caption,
+						position: 'static',
+						marginTop: -80,
+						viewTransitionName: 'caption-card',
+					}}
+				/>
+			</>
+		),
+		motionPath: (
+			<>
+				<div style={{...layer, transform: 'translateX(0)'}} />
+				<div
+					style={{
+						width: 90,
+						height: 50,
+						marginTop: -60,
+						backgroundColor: 'orange',
+						offsetPath: 'path("M45 75 H55")',
+						offsetRotate: '0deg',
+						offsetDistance: frame ? '100%' : '0%',
+					}}
+				/>
+			</>
+		),
+		svgContainment: (
+			<>
+				<div style={{...caption, zIndex: 1}} />
+				<svg style={{contain: 'paint'}} width={110} height={110}>
+					<rect width={110} height={110} fill="blue" />
+				</svg>
+			</>
+		),
+		absoluteOrder: (
+			<>
+				<div
+					style={{...layer, position: 'absolute', left: 0, top: 0, order: 1}}
+				/>
+				<div style={{...caption, order: 0}} />
+			</>
+		),
+		preserved: (
+			<div style={{font: 'bold 18px/30px Arial'}}>
+				<span style={{transformStyle: 'preserve-3d'}}>
+					Inline <span>text</span>
+				</span>
+			</div>
+		),
+		contained: (
+			<>
+				<div style={{...layer, transform: 'translateX(0)'}} />
+				<div
+					style={{
+						width: 90,
+						height: 50,
+						marginTop: -60,
+						backgroundColor: 'orange',
+						contentVisibility: 'auto',
+					}}
+				/>
+			</>
+		),
+		caption: (
+			<>
+				<div
+					style={{
+						...caption,
+						zIndex: frame ? 2 : 'auto',
+						font: 'bold 18px/45px Arial',
+						textAlign: 'center',
+					}}
+				>
+					Caption
+				</div>
+				<Img style={layer} src={image} />
+			</>
+		),
+		negative: (
+			<>
+				<div style={layer} />
+				<div style={{...caption, zIndex: -1}} />
+			</>
+		),
+		positive: (
+			<>
+				<div style={{...caption, zIndex: 1}} />
+				<div style={{...layer, position: 'absolute'}} />
+			</>
+		),
+		inline: (
+			<>
+				<span
+					style={{
+						background: 'red',
+						padding: '0 30px',
+						...(frame
+							? {contentVisibility: 'auto'}
+							: {transform: 'translateX(0)'}),
+					}}
+				>
+					{'\u2003'}
+				</span>
+				<span style={{background: 'blue', padding: '0 30px', marginLeft: -45}}>
+					{'\u2003'}
+				</span>
+			</>
+		),
+		fallback: (
+			<>
+				<div style={{gridArea: '1 / 1'}}>
+					<span />
+				</div>
+				<div style={{display: 'contents'}}>
+					<div style={{...layer, zIndex: -1, gridArea: '1 / 1'}} />
+					<div style={{...caption, position: 'static', gridArea: '1 / 1'}} />
+				</div>
+			</>
+		),
+		flattened: (
+			<>
+				<div
+					style={{...layer, gridArea: '1 / 1', transform: 'translateX(0)'}}
+				/>
+				<div style={{display: 'contents'}}>
+					<div
+						style={{
+							...caption,
+							position: 'static',
+							gridArea: '1 / 1',
+							zIndex: 0,
+						}}
+					/>
+				</div>
+			</>
+		),
+		grid: (
+			<>
+				<div style={{...layer, order: 2, gridArea: '1 / 1'}} />
+				<div
+					style={{...caption, position: 'static', gridArea: '1 / 1', order: 1}}
+				/>
+			</>
+		),
+	};
+	return (
+		<AbsoluteFill style={{backgroundColor: 'white'}}>
+			<style>
+				{
+					'@keyframes caption-out { from {opacity:1} to {opacity:0} } @keyframes caption-fade { from {opacity:0} 40%,to {opacity:1} }'
+				}
+			</style>
+			{Object.entries(scenes).map(([id, children], i) => (
+				<div
+					key={id}
+					style={{
+						position: 'absolute',
+						isolation: 'isolate',
+						top: 10 + 130 * Math.floor(i / 6),
+						left: 10 + 140 * (i % 6),
+						width: 130,
+						height: 110,
+						display:
+							id === 'absoluteOrder'
+								? frame
+									? 'flex'
+									: 'grid'
+								: id === 'fallback' || id === 'grid' || id === 'flattened'
+									? 'grid'
+									: 'block',
+					}}
+				>
+					{id === 'caption' && !frame ? (
+						<div style={{position: 'relative'}}>{children}</div>
+					) : (
+						children
+					)}
+				</div>
+			))}
+		</AbsoluteFill>
+	);
+};
+
+export const mixedLayers = {
+	component: MixedLayers,
+	id: 'mixed-layers',
+	width: 840,
+	height: 390,
+	fps: 30,
+	durationInFrames: 4,
+} as const;
+
+const PositiveLayers: React.FC = () => {
+	const frame = useCurrentFrame();
+	if (frame === 20) {
+		return (
+			<AbsoluteFill style={{isolation: 'isolate', backgroundColor: 'white'}}>
+				<div
+					style={{
+						position: 'absolute',
+						left: 10,
+						top: 16,
+						font: 'bold 24px/40px Arial',
+						textDecoration: 'underline',
+					}}
+				>
+					<span style={{backgroundColor: 'rgba(255,170,0,0.5)'}}>Playing</span>
+				</div>
+				<div style={{position: 'absolute', top: 100}}>
+					<div
+						style={{
+							position: 'absolute',
+							zIndex: 2,
+							width: 120,
+							height: 30,
+							backgroundColor: '#176bdd',
+						}}
+					/>
+				</div>
+			</AbsoluteFill>
+		);
+	}
+
+	if (frame >= 24) {
+		const overlay = <div style={box('#dd4957', frame === 24 ? -1 : 1)} />;
+		const layer = (
+			<div style={{display: 'contents'}}>
+				<div style={{display: 'contents'}}>{overlay}</div>
+			</div>
+		);
+		const gradient = (
+			<div
+				style={{
+					...box('blue', 'auto', true),
+					background: 'linear-gradient(blue, blue)',
+				}}
+			>
+				<span />
+			</div>
+		);
+		return (
+			<AbsoluteFill style={{isolation: 'isolate', backgroundColor: 'white'}}>
+				{frame === 24 ? gradient : layer}
+				{frame === 24 ? layer : gradient}
+			</AbsoluteFill>
+		);
+	}
+
+	if (frame >= 21) {
+		return (
+			<AbsoluteFill style={{isolation: 'isolate', backgroundColor: 'white'}}>
+				<div
+					style={{
+						position: 'absolute',
+						left: 14,
+						top: 8,
+						width: 64,
+						height: 86,
+						backgroundColor: '#dd4957',
+						zIndex: 1,
+					}}
+				/>
+				<div
+					style={{
+						position: 'absolute',
+						width: 190,
+						height: 120,
+						background: 'linear-gradient(blue, blue)',
+						display: frame === 21 ? 'block' : frame === 22 ? 'flex' : 'grid',
+					}}
+				>
+					<div
+						style={{
+							zIndex: 1,
+							display: frame === 21 ? 'block' : 'contents',
+							width: 90,
+							height: 100,
+							backgroundColor: 'orange',
+						}}
+					/>
+				</div>
+			</AbsoluteFill>
+		);
+	}
+
+	if (frame >= 16) {
+		const stripe = (
+			<div
+				style={{
+					position: 'absolute',
+					left: 14,
+					top: 8,
+					width: 64,
+					height: 86,
+					backgroundColor: '#dd4957',
+					zIndex: 1,
+				}}
+			/>
+		);
+		const badge = (
+			<div
+				style={{
+					position: 'absolute',
+					left: 36,
+					top: 15,
+					width: 78,
+					height: 24,
+					backgroundColor: 'orange',
+					zIndex: frame === 18 ? -1 : 2,
+				}}
+			/>
+		);
+		const title =
+			frame === 16 ? (
+				<>Hello{badge}</>
+			) : (
+				<div
+					style={{
+						position: 'absolute',
+						width: 190,
+						height: 120,
+						backgroundColor: '#176bdd',
+						color: 'white',
+					}}
+				>
+					Caption{badge} Two
+				</div>
+			);
+		return (
+			<AbsoluteFill
+				style={{
+					display: 'block',
+					backgroundColor: 'white',
+					font: 'bold 24px/44px Arial',
+				}}
+			>
+				{frame === 19 ? title : stripe}
+				{frame === 19 ? stripe : title}
+			</AbsoluteFill>
+		);
+	}
+
+	if (frame >= 10) {
+		const overlay = (
+			<div
+				style={{
+					position: 'absolute',
+					left: 80,
+					top: 40,
+					width: 140,
+					height: 100,
+					backgroundColor: '#dd4957',
+					zIndex: 1,
+				}}
+			/>
+		);
+		const wrapper = (
+			<div
+				style={{
+					position: 'absolute',
+					left: 40,
+					top: 20,
+					width: 120,
+					height: 100,
+					backgroundColor: '#176bdd',
+					opacity: frame === 14 ? 0.5 : 1,
+					overflow: frame === 15 ? 'hidden' : 'visible',
+					isolation: frame === 15 ? 'isolate' : 'auto',
+				}}
+			>
+				<div
+					style={{
+						position: 'absolute',
+						left: 30,
+						top: 40,
+						width: 130,
+						height: 40,
+						backgroundColor: 'orange',
+						zIndex: frame === 12 || frame === 13 ? -1 : 2,
+					}}
+				/>
+			</div>
+		);
+		return (
+			<AbsoluteFill
+				style={{
+					backgroundColor: 'white',
+					isolation: frame === 13 ? 'isolate' : 'auto',
+				}}
+			>
+				{frame === 11 ? wrapper : overlay}
+				{frame === 11 ? overlay : wrapper}
+			</AbsoluteFill>
+		);
+	}
+
+	const front = frame === 2 ? 2 : frame === 4 ? 0 : 1;
+	const back = (['auto', 0, 1, 1, 1] as const)[frame] ?? 'auto';
+	return (
+		<AbsoluteFill style={{backgroundColor: 'white'}}>
+			<div
+				style={{
+					position: 'absolute',
+					left: 40,
+					top: 30,
+					width: 160,
+					height: 100,
+					backgroundColor: '#dd4957',
+					zIndex: front,
+				}}
+			/>
+			<div
+				style={{
+					position: frame === 8 ? 'static' : 'absolute',
+					marginLeft: frame === 8 ? 110 : 0,
+					marginTop: frame === 8 ? 60 : 0,
+					left: 110,
+					top: 60,
+					width: 160,
+					height: 100,
+					backgroundColor: '#176bdd',
+					zIndex: back,
+					isolation: frame === 5 ? 'isolate' : 'auto',
+				}}
+			>
+				{frame >= 5 ? (
+					<div
+						style={{
+							position: 'absolute',
+							width: 90,
+							height: 70,
+							backgroundColor: 'orange',
+							opacity: frame === 6 ? 0.5 : 1,
+							zIndex: frame === 5 || frame === 9 ? 3 : frame === 7 ? 0 : 'auto',
+						}}
+					/>
+				) : null}
+			</div>
+		</AbsoluteFill>
+	);
+};
+
+export const positiveLayers = {
+	component: PositiveLayers,
+	id: 'positive-layers',
+	width: 320,
+	height: 180,
+	fps: 30,
+	durationInFrames: 26,
 } as const;

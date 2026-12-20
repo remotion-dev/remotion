@@ -2,7 +2,7 @@ import type {TSequence} from 'remotion';
 
 export const getParentSequencePlaybackRate = (
 	sequence: TSequence,
-	sequences: TSequence[],
+	sequences: readonly TSequence[],
 ): number => {
 	if (sequence.parent === null) {
 		return 1;

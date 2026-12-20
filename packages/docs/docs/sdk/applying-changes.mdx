@@ -27,14 +27,15 @@ The optimistic value stays until step 5, so that the canvas does not show the ol
 
 The SDK reports two types of changes, and both edit the props of one layer.
 
-| Gesture                                                                   | Reported by                                                                                  | Type                       |
-| ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | -------------------------- |
-| Moving a layer on the canvas (drag or arrow keys, `style.translate` only) | [`onChangeCommitted`](/docs/sdk/canvas#onchangecommitted) of `<Canvas>`                      | `EditorSequencePropChange` |
-| Dragging keyframes in a timeline                                          | [`onDragEnd`](/docs/sdk/start-editor-keyframe-drag#ondragend) of `startEditorKeyframeDrag()` | `EditorKeyframeChange`     |
+| Gesture                                                                   | Reported by                                                                                      | Type                       |
+| ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ | -------------------------- |
+| Moving a layer on the canvas (drag or arrow keys, `style.translate` only) | [`onChangeCommitted`](/docs/sdk/canvas#onchangecommitted) of `<Canvas>`                          | `EditorSequencePropChange` |
+| Dragging keyframes in a timeline                                          | [`onDragEnd`](/docs/sdk/start-timeline-keyframe-drag#ondragend) of `startTimelineKeyframeDrag()` | `EditorKeyframeChange`     |
 
 The keyframe controls of the application, such as a button that adds a keyframe or a field for its value, build an `EditorKeyframeChange` with SDK functions and apply it like a reported change:
 
 - [`getEditorKeyframeToggle()`](/docs/sdk/get-editor-keyframe-toggle) adds or removes a keyframe.
+- [`getTimelineKeyframeDeletions()`](/docs/sdk/get-timeline-keyframe-deletions) deletes the selected keyframes.
 - [`getEditorKeyframeValueChange()`](/docs/sdk/get-editor-keyframe-value-change) changes the value of a keyframe.
 - [`getEditorKeyframeEasingChange()`](/docs/sdk/get-editor-keyframe-easing-change) changes an easing.
 - [`getEditorKeyframeSettingsChange()`](/docs/sdk/get-editor-keyframe-settings-change) changes extrapolation, output or posterize.
@@ -49,12 +50,15 @@ A move has `type: 'keyframe'` when the prop is animated with keyframes in the so
 | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
 | `EditorSequencePropChange` with `type: 'static'`              | [`updateNodeProps()`](/docs/codemods/update-node-props)                                                       |
 | `EditorSequencePropChange` with `type: 'keyframe'`            | [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes)                                               |
-| `EditorKeyframeChange`                                        | [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes)                                               |
+| `EditorKeyframeChange` with `effectIndex: null`               | [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes)                                               |
+| `EditorKeyframeChange` with a number as `effectIndex`         | [`updateEffectKeyframes()`](/docs/codemods/update-effect-keyframes)                                           |
 | [Inserting an element](/docs/sdk/adding-elements) or captions | [`addElement()`](/docs/codemods/add-element), [`insertBasicCaptions()`](/docs/codemods/insert-basic-captions) |
 | Reordering layers                                             | [`reorderNodes()`](/docs/codemods/reorder-nodes)                                                              |
 | Deleting layers                                               | [`deleteNodes()`](/docs/codemods/delete-nodes)                                                                |
 | Duplicating layers                                            | [`duplicateNodes()`](/docs/codemods/duplicate-nodes)                                                          |
 | Splitting layers                                              | [`splitSequences()`](/docs/codemods/split-sequences)                                                          |
+
+[`getEditorSequenceSplit()`](/docs/sdk/get-editor-sequence-split) returns the frame that `splitSequences()` needs to split a layer at the playhead. [`getTimelineLayerMove()`](/docs/sdk/get-timeline-layer-move) returns all changes that move layers to another time.
 
 Other codemods, for example for effects, compositions and folders, are listed in [`@remotion/codemods`](/docs/codemods).
 
@@ -114,7 +118,7 @@ The files that changed, each with `filePath`, `previousContents` and `nextConten
 
 How the edit moved JSX elements. Deleting a layer shifts the node paths of its later siblings, for example.
 
-Pass them to [`controller.queueSequenceNodePathRemappings()`](/docs/sdk/create-editor-controller#queuesequencenodepathremappings) before compiling the new files. The selection then follows the layers to their new paths at the moment the new code is mounted.
+Pass them to [`controller.queueSequenceNodePathRemappings()`](/docs/sdk/create-editor-controller#queuesequencenodepathremappings) before compiling the new files. The selection then follows the layers to their new paths at the moment the new code is mounted. [`remapEditorSelection()`](/docs/sdk/remap-editor-selection) does the same for a selection that the application keeps itself.
 
 ### insertedNode
 

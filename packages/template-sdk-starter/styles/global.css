@@ -107,6 +107,5 @@
 
 /* Number fields in the inspector can be scrubbed by dragging their label. */
 .scrub-label {
-  cursor: ew-resize;
   user-select: none;
 }

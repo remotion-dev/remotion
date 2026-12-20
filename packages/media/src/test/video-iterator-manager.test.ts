@@ -1,4 +1,4 @@
-import {ALL_FORMATS, Input, UrlSource} from 'mediabunny';
+import {ALL_FORMATS, Input, UrlSource, VideoSampleSink} from 'mediabunny';
 import {expect, onTestFinished, test, vi} from 'vitest';
 import type {NonceManager} from '../nonce-manager';
 import {makeNonceManager} from '../nonce-manager';
@@ -176,6 +176,69 @@ test('preview crosses keyframes on the same decoder during playback and restarts
 		}
 	} finally {
 		manager.destroy();
+	}
+});
+
+test('a fractional loop wrap advances the warm decoder and paints only the requested frame', async () => {
+	using input = new Input({
+		source: new UrlSource('/2997fps.webm'),
+		formats: ALL_FORMATS,
+	});
+	const videoTrack = await input.getPrimaryVideoTrack();
+	if (!videoTrack) throw new Error('Expected a video track');
+	const samples = vi.spyOn(VideoSampleSink.prototype, 'samples');
+	const canvas = new OffscreenCanvas(128, 72);
+	const context = canvas.getContext('2d')!;
+	const frames: Uint8ClampedArray[] = [];
+	const manager = await videoIteratorManager({
+		videoTrack,
+		canvas,
+		context,
+		getIsDisposed: () => false,
+		getCatchesUp: () => false,
+		getIsPlaying: () => true,
+		delayPlaybackHandleIfNotPremounting: () => ({
+			unblock: () => {},
+			[Symbol.dispose]: () => {},
+		}),
+		getOnVideoFrameCallback: () => () => {
+			frames.push(context.getImageData(0, 0, 128, 72).data);
+		},
+		logLevel: 'error',
+		drawDebugOverlay: () => {},
+		getLoopSegmentMediaEndTimestamp: () => 1,
+		getStartTime: () => 0,
+		getIsLooping: () => true,
+		getEffects: () => [],
+		getEffectChainState: () => null,
+		maxCanvasSinkFrameSize: null,
+	});
+	const nonceManager = makeNonceManager();
+	try {
+		await startPausedAtZero(manager, nonceManager);
+		// The same sample is reached by playing forward and by a ramp
+		// crossing the loop boundary seven frames into the next pass.
+		for (const frame of [7, 29, 7]) {
+			await manager.seek({
+				newTime: frame / 30,
+				continuousPlayback: true,
+				nonce: nonceManager.createAsyncOperation(),
+				fps: 30,
+				isPlaying: true,
+				seekRevision: 0,
+			});
+		}
+
+		expect(frames).toHaveLength(4);
+		expect(frames[3]).toEqual(frames[1]);
+		expect(frames[3]).not.toEqual(frames[0]);
+		// Only the trim point should open a decoder, never the wrapped time.
+		const starts = samples.mock.calls.map(([time]) => time);
+		expect(starts.length).toBeGreaterThan(1);
+		expect(new Set(starts).size).toBe(1);
+	} finally {
+		manager.destroy();
+		samples.mockRestore();
 	}
 });
 

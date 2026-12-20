@@ -492,6 +492,7 @@ const RemotionRiveCanvasInnerForwardRefFunction: React.ForwardRefRenderFunction<
 		trimBefore,
 		playbackRate,
 		loop,
+		loopBehavior,
 		freeze,
 		showInTimeline,
 		hidden,
@@ -551,6 +552,7 @@ const RemotionRiveCanvasInnerForwardRefFunction: React.ForwardRefRenderFunction<
 				trimBefore={trimBefore}
 				playbackRate={playbackRate}
 				loop={loop}
+				loopBehavior={loopBehavior}
 				freeze={freeze}
 				hidden={hidden}
 				showInTimeline={showInTimeline}

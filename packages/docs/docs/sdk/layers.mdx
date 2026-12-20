@@ -4,9 +4,9 @@ title: Layers
 crumb: SDK
 ---
 
-[`controller.timeline`](/docs/sdk/create-editor-controller#timeline) reports the layers of the composition as a flat, ordered list. An application builds its layer list or timeline from it: it decides which layers to show, how to arrange them, and which actions each layer offers.
+[`controller.layers`](/docs/sdk/create-editor-controller#layers) reports the layers of the composition as a flat, ordered list. An application builds its layer list or timeline from it: it decides which layers to show, how to arrange them, and which actions each layer offers.
 
-One entry of the list has the type `TimelineTrackData`. Despite the name, it is one layer and not a row of a timeline. The code examples on this page call it `track`.
+One entry of the list has the type `EditorLayer`. The code examples on this page call an entry `track`, matching the parameter names of the SDK helpers.
 
 :::warning
 
@@ -25,7 +25,7 @@ The list also contains layers that are hidden with `showInTimeline={false}` and 
 import type {EditorController} from '@remotion/sdk';
 declare const controller: EditorController;
 // ---cut---
-const layers = controller.timeline.getSnapshot().filter((track) => {
+const layers = controller.layers.getSnapshot().filter((track) => {
   return track.sequence.showInTimeline && track.sequence.duration > 0;
 });
 ```
@@ -70,8 +70,8 @@ Do not use `track.sequence.id` as a key. It belongs to the mounted element and c
 
 ```ts twoslash title="layer-key.ts"
 // @moduleResolution: bundler
-import type {TimelineTrackData} from '@remotion/sdk';
-declare const track: TimelineTrackData;
+import type {EditorLayer} from '@remotion/sdk';
+declare const track: EditorLayer;
 // ---cut---
 import {getEditorSelectionItemKey, getEditorSequenceNodePathInfo} from '@remotion/sdk';
 
@@ -83,22 +83,24 @@ const key = getEditorSelectionItemKey({
 
 `type: 'sequence'` is the type of the [selection item](/docs/sdk/selectable-items) and applies to every layer, whatever its `sequence.type` is.
 
+To find the layer of a selection item, use [`findEditorLayers()`](/docs/sdk/find-editor-layers).
+
 Several layers can come from one JSX element, for example from a `.map()` loop. `track.nodePathInfo.numberOfSequencesWithThisNodePath` is then greater than `1`, and an edit of the element changes all of them.
 
 ## Which actions a layer allows
 
-[`getEditorSequenceActions()`](/docs/sdk/get-editor-sequence-actions) reports whether a layer can be moved in time, trimmed, duplicated, deleted and reordered.
+[`getEditorSequenceActions()`](/docs/sdk/get-editor-sequence-actions) reports whether a layer can be moved in time, trimmed, duplicated, deleted, reordered and split.
 
 ```ts twoslash title="layer-actions.ts"
 // @moduleResolution: bundler
 import type {CanUpdateSequencePropSource} from 'remotion';
-import type {TimelineTrackData} from '@remotion/sdk';
-declare const track: TimelineTrackData;
+import type {EditorLayer} from '@remotion/sdk';
+declare const track: EditorLayer;
 declare const propStatuses: Record<string, CanUpdateSequencePropSource> | null;
 // ---cut---
 import {getEditorSequenceActions} from '@remotion/sdk';
 
-const {canMove, canTrimStart, canTrimEnd} = getEditorSequenceActions({track, propStatuses});
+const {canMove, canTrimStart, canTrimEnd, canSplit} = getEditorSequenceActions({track, propStatuses});
 ```
 
 Other conditions are read from the track:
@@ -126,9 +128,59 @@ The SDK does not list the places where a layer can be dropped. `reorderNodes()` 
 
 Moving a layer in time is not a reorder. It changes the `from` prop, see [Turning changes into code](/docs/sdk/applying-changes).
 
+## Splitting layers
+
+Splitting a layer at the playhead replaces its JSX element with two adjacent ones. Two functions take part:
+
+| Step                                                                                              | Function                                                          |
+| ------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| Check that the layer can be split at the playhead, and convert the playhead to the source's clock | [`getEditorSequenceSplit()`](/docs/sdk/get-editor-sequence-split) |
+| Split the JSX elements                                                                            | [`splitSequences()`](/docs/codemods/split-sequences)              |
+
+This function splits all layers of a selection that can be split, in one edit:
+
+```ts twoslash title="split-layers.ts"
+// @moduleResolution: bundler
+import type {CanUpdateSequencePropSource} from 'remotion';
+import type {EditorLayer} from '@remotion/sdk';
+declare const getTimingPropStatuses: (track: EditorLayer) => Record<string, CanUpdateSequencePropSource> | null;
+// ---cut---
+import {splitSequences, type CodemodProject} from '@remotion/codemods';
+import {getEditorSequenceSplit} from '@remotion/sdk';
+
+export const splitLayers = (project: CodemodProject, tracks: EditorLayer[], playhead: number) => {
+  const splits = tracks.flatMap((track) => {
+    const split = getEditorSequenceSplit({
+      track,
+      propStatuses: getTimingPropStatuses(track),
+      frame: playhead,
+    });
+    if (!split.canSplit || !track.nodePathInfo) {
+      return [];
+    }
+
+    const {absolutePath, nodePath, sequenceKeys} = track.nodePathInfo.sequenceSubscriptionKey;
+    return [
+      {
+        node: {filePath: absolutePath, nodePath},
+        frame: split.sourceFrame,
+        sequenceKeys,
+        videoConfig: track.sequence.controls?.videoConfigValues ?? undefined,
+      },
+    ];
+  });
+
+  return splits.length > 0 ? splitSequences({project, splits}) : null;
+};
+```
+
+`getTimingPropStatuses()` is a function of your application that reads the `from`, `durationInFrames`, `trimBefore` and `playbackRate` props with [`getNodeProps()`](/docs/codemods/get-node-props). `sequenceKeys` lets the codemod split layers of every component with [timing props](/docs/timing), such as [`<Solid>`](/docs/solid). `videoConfig` lets it split a layer whose timing uses [`useVideoConfig()`](/docs/use-video-config), for example `durationInFrames={4 * fps}`.
+
+For a layer that cannot be split, `getEditorSequenceSplit()` returns a [`reason`](/docs/sdk/get-editor-sequence-split#reason), a code that an application can turn into a text. To find out whether to offer splitting for a layer at all, independent of the playhead, use `canSplit` of [`getEditorSequenceActions()`](/docs/sdk/get-editor-sequence-actions#cansplit).
+
 ## See also
 
-- [`controller.timeline`](/docs/sdk/create-editor-controller#timeline)
+- [`controller.layers`](/docs/sdk/create-editor-controller#layers)
 - [Source mapping](/docs/sdk/source-mapping)
 - [Selection and pointer events](/docs/sdk/pointer-events-and-selection)
 - [Turning changes into code](/docs/sdk/applying-changes)

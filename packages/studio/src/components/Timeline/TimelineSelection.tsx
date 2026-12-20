@@ -6,12 +6,12 @@ import type {
 import {
 	EditorInternals,
 	getEditorSelectionItemKey,
+	remapEditorSelection,
 	useEditorSelection,
 } from '@remotion/sdk';
 import {
 	stringifySequenceExpandedRowKey,
 	type SequenceNodePathMutation,
-	type SequenceNodePathRemapping,
 } from '@remotion/studio-shared';
 import React, {
 	createContext,
@@ -52,7 +52,7 @@ import {
 import {cancelActivePointerSessions} from '../../helpers/escape-cancelable-pointer-session';
 import type {
 	SequenceNodePathInfo,
-	TimelineTrackData,
+	EditorLayer,
 } from '../../helpers/get-timeline-sequence-sort-key';
 import {
 	isStudioInteractivityEnabled,
@@ -127,7 +127,7 @@ const getDragOverrideSnapshot = (overrides: Record<string, unknown>): object =>
 	Object.keys(overrides).length === 0 ? emptyDragOverrideSnapshot : overrides;
 
 type SelectableTrackCache = {
-	readonly track: TimelineTrackData;
+	readonly track: EditorLayer;
 	readonly expanded: boolean;
 	readonly dragOverride: object | null;
 	readonly effectOverrides: readonly object[];
@@ -204,12 +204,37 @@ export const TIMELINE_TICKS_BACKGROUND = BACKGROUND;
 
 export type TimelineSelection = EditorSelectionItem;
 
+export type TimelineKeyframeSelection = Extract<
+	TimelineSelection,
+	{type: 'keyframe'}
+>;
+
 export type TimelineEasingSelection = Extract<
 	TimelineSelection,
 	{type: 'easing'}
 >;
 
 export type TimelineSelectionInteraction = EditorSelectionInteraction;
+
+export const getTimelineSelectionInteraction = ({
+	shiftKey,
+	metaKey,
+	ctrlKey,
+}: {
+	readonly shiftKey: boolean;
+	readonly metaKey: boolean;
+	readonly ctrlKey: boolean;
+}): TimelineSelectionInteraction => {
+	if (shiftKey) {
+		return {mode: 'range'};
+	}
+
+	if (metaKey || ctrlKey) {
+		return {mode: 'toggle'};
+	}
+
+	return {mode: 'replace'};
+};
 
 export const isTimelineSelectionModifierEvent = ({
 	shiftKey,
@@ -765,7 +790,7 @@ const timelineRowContainsSelection = (
 };
 
 export const getSelectableTimelineSequenceSelections = (
-	tracks: readonly Pick<TimelineTrackData, 'nodePathInfo'>[],
+	tracks: readonly Pick<EditorLayer, 'nodePathInfo'>[],
 ): TimelineSelection[] => {
 	return tracks.flatMap((track): TimelineSelection[] => {
 		if (
@@ -793,7 +818,7 @@ const getSelectableTimelineItemsForTrack = ({
 	readonly getIsExpanded: GetIsExpanded;
 	readonly propStatuses: PropStatuses;
 	readonly selectedRowKeys: ReadonlySet<string>;
-	readonly track: TimelineTrackData;
+	readonly track: EditorLayer;
 	readonly timelinePosition: number;
 }): TimelineSelection[] => {
 	const {nodePathInfo} = track;
@@ -906,7 +931,7 @@ export const getSelectableTimelineItems = ({
 	readonly getIsExpanded: GetIsExpanded;
 	readonly propStatuses: PropStatuses;
 	readonly selectedItems: readonly TimelineSelection[];
-	readonly timeline: readonly TimelineTrackData[];
+	readonly timeline: readonly EditorLayer[];
 	readonly timelinePosition: number;
 }): TimelineSelection[] => {
 	const selectedRowKeys = getSelectedTimelineExpandedRowKeys(selectedItems);
@@ -926,7 +951,7 @@ export const getSelectableTimelineItems = ({
 export const getTimelineSequenceSelectionKey = getEditorSequenceSelectionKey;
 
 export const TimelineSelectAllKeybindings: React.FC<{
-	readonly timeline: readonly TimelineTrackData[];
+	readonly timeline: readonly EditorLayer[];
 }> = ({timeline}) => {
 	const keybindings = useKeybinding();
 	const canSelect = useTimelineSelectionCanSelect();
@@ -1004,7 +1029,7 @@ const TimelineEscapeKeybindings: React.FC = () => {
 
 export const TimelineSelectableItemsProvider: React.FC<{
 	readonly children: React.ReactNode;
-	readonly timeline: readonly TimelineTrackData[];
+	readonly timeline: readonly EditorLayer[];
 }> = ({children, timeline}) => {
 	const optimisticEffects = useOptimisticEffectSnapshot();
 	const {getIsExpanded} = useContext(ExpandedTracksGetterContext);
@@ -1015,7 +1040,7 @@ export const TimelineSelectableItemsProvider: React.FC<{
 	const {selectedItems} = useTimelineSelection();
 	const previousSelectionRef = useRef<{
 		readonly optimisticEffects: typeof optimisticEffects;
-		readonly timeline: readonly TimelineTrackData[];
+		readonly timeline: readonly EditorLayer[];
 		readonly propStatuses: PropStatuses;
 		readonly selectedItems: readonly TimelineSelection[];
 		readonly getIsExpanded: GetIsExpanded;
@@ -1514,10 +1539,7 @@ export const TimelineSelectionProvider: React.FC<{
 	const selectItem = useCallback(
 		(
 			item: TimelineSelection,
-			interaction: TimelineSelectionInteraction = {
-				shiftKey: false,
-				toggleKey: false,
-			},
+			interaction: TimelineSelectionInteraction = {mode: 'replace'},
 			allSelectableItems: readonly TimelineSelection[] = [],
 			options: TimelineSelectionOptions = {},
 		) => {
@@ -1550,7 +1572,11 @@ export const TimelineSelectionProvider: React.FC<{
 			}
 
 			selectionScope.current = timelineSelectionScope;
-			selectionController.select(item, interaction, allSelectableItems);
+			selectionController.select({
+				item,
+				mode: interaction.mode,
+				allSelectableItems,
+			});
 		},
 		[
 			canSelectItem,
@@ -1728,104 +1754,21 @@ export const TimelineSelectionProvider: React.FC<{
 
 	const remapSelectionNodePaths = useCallback(
 		(mutations: readonly SequenceNodePathMutation[]) => {
-			const remappingIndexes = new Map<
-				SequenceNodePathMutation['files'][number],
-				{
-					nextIndex: number;
-					byOldPath: Map<string, SequenceNodePathRemapping>;
-				}
-			>();
-			const remapItem = (
-				item: TimelineSelection | null,
-			): TimelineSelection | null => {
-				if (item === null || item.type === 'guide') {
-					return item;
-				}
-
-				const {sequenceSubscriptionKey} = item.nodePathInfo;
-				let {nodePath} = sequenceSubscriptionKey;
-				let wasRemapped = false;
-
-				for (const mutation of mutations) {
-					const file = mutation.files.find(
-						(candidate) =>
-							candidate.absolutePath === sequenceSubscriptionKey.absolutePath,
-					);
-					if (!file) {
-						continue;
-					}
-
-					const nodePathString = JSON.stringify(nodePath);
-					let index = remappingIndexes.get(file);
-					if (index === undefined) {
-						index = {nextIndex: 0, byOldPath: new Map()};
-						remappingIndexes.set(file, index);
-					}
-
-					let remapping = index.byOldPath.get(nodePathString);
-					// Share each scanned prefix across selected items and the anchor.
-					while (
-						remapping === undefined &&
-						index.nextIndex < file.remappings.length
-					) {
-						const candidate = file.remappings[index.nextIndex++];
-						if (candidate.oldNodePath === null) {
-							continue;
-						}
-
-						const oldPath = JSON.stringify(candidate.oldNodePath);
-						// Keep the original first-match behavior for duplicate paths.
-						if (!index.byOldPath.has(oldPath)) {
-							index.byOldPath.set(oldPath, candidate);
-						}
-
-						if (oldPath === nodePathString) {
-							remapping = candidate;
-						}
-					}
-
-					if (!remapping) {
-						continue;
-					}
-
-					wasRemapped = true;
-					if (remapping.newNodePath === null) {
-						return null;
-					}
-
-					nodePath = remapping.newNodePath;
-				}
-
-				if (!wasRemapped) {
-					return item;
-				}
-
-				return {
-					...item,
-					nodePathInfo: {
-						...item.nodePathInfo,
-						sequenceSubscriptionKey: {
-							...sequenceSubscriptionKey,
-							nodePath,
-						},
-					},
-				};
-			};
-
-			const snapshot = selectionController.getSnapshot();
-			const selectedItems = snapshot.selectedItems
-				.map(remapItem)
-				.filter((item): item is TimelineSelection => item !== null);
-			const anchor = remapItem(snapshot.anchor);
-
-			if (
-				selectedItems.some(
-					(item, index) => item !== snapshot.selectedItems[index],
-				) ||
-				selectedItems.length !== snapshot.selectedItems.length ||
-				anchor !== snapshot.anchor
-			) {
-				selectionController.setSnapshot({selectedItems, anchor});
+			const selection = selectionController.getSnapshot();
+			const nextSelection = remapEditorSelection({
+				selection,
+				edits: mutations.map(({files}) => ({
+					nodePathRemappings: files.flatMap(({absolutePath, remappings}) =>
+						remappings.map(({oldNodePath, newNodePath}) => ({
+							filePath: absolutePath,
+							oldNodePath,
+							newNodePath,
+						})),
+					),
+				})),
+			});
+			if (nextSelection !== selection) {
+				selectionController.setSnapshot(nextSelection);
 			}
 		},
 		[selectionController],
@@ -2374,7 +2317,7 @@ export const useTimelineKeyframeSelection = (
 	frame: number,
 ) => {
 	const selectionItem = useMemo(
-		(): TimelineSelection => ({
+		(): TimelineKeyframeSelection => ({
 			type: 'keyframe',
 			nodePathInfo,
 			frame,

@@ -1,0 +1,102 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-connect-editor-controller.png
+title: connectEditorController()
+crumb: '@remotion/sdk'
+---
+
+# connectEditorController()
+
+Keeps two [`EditorController`](/docs/sdk/create-editor-controller) objects in sync over a [`MessagePort`](https://developer.mozilla.org/en-US/docs/Web/API/MessagePort): one in the document that renders [`<Canvas>`](/docs/sdk/canvas), one in the document that renders the editor interface.
+
+Use it when the preview runs in a sandboxed iframe or on another origin, so that the code of a project cannot reach the editor. See [Security of project code](/docs/sdk/security).
+
+:::warning
+
+_Experimental API_: This package is not stable. Its public API may change without a major version bump.
+
+:::
+
+```ts twoslash title="editor.ts"
+import {connectEditorController, createEditorController} from '@remotion/sdk';
+
+declare const iframe: HTMLIFrameElement;
+// ---cut---
+export const controller = createEditorController();
+
+iframe.addEventListener('load', () => {
+  const {port1, port2} = new MessageChannel();
+  connectEditorController({controller, port: port1, side: 'editor'});
+  iframe.contentWindow?.postMessage('connect', '*', [port2]);
+});
+```
+
+```ts twoslash title="preview.ts"
+import {connectEditorController, createEditorController} from '@remotion/sdk';
+
+// ---cut---
+// Pass this controller to <Canvas>.
+export const controller = createEditorController();
+
+window.addEventListener('message', (event) => {
+  const [port] = event.ports;
+  if (event.source === window.parent && event.data === 'connect' && port) {
+    connectEditorController({controller, port, side: 'preview'});
+  }
+});
+```
+
+A sandboxed iframe without `allow-same-origin` has an opaque origin, which is why the editor posts to `'*'`. For a preview on another origin, pass that origin instead.
+
+## What is synchronized
+
+The controller of the editor behaves like one that shares a document with the canvas:
+
+- `timeline` reports the sequences that are mounted in the preview. Runtime values and the frame of each sequence follow while the video plays.
+- `selection` and `hover` can be read and changed on both sides.
+- `setSequenceNodePaths()` can be called on either side.
+- `optimisticValues`, `queueSequenceNodePathRemappings()` and `remapSequenceNodePaths()` are forwarded to the preview.
+
+Only data that [`postMessage()`](https://developer.mozilla.org/en-US/docs/Web/API/Window/postMessage) can copy crosses the port. On the side of the editor, `sequence.refForOutline` is `null`, `sequence.singleChildComponent` is an opaque string and functions inside effect definitions are left out.
+
+When both sides change the selection or the hover at the same time, the change of the editor wins.
+
+## Untrusted messages
+
+The preview runs the code of a project, so the editor does not trust what arrives on the port. It checks the shape of every message and ignores malformed ones. A project can still report sequences, a selection or node paths that do not match its source, so the editor should validate node paths against the project before it edits files.
+
+The [`<Player>`](/docs/player/player), compiled bundles and renders are not part of the connection. Send them with your own messages.
+
+## Arguments
+
+An object with the following properties:
+
+### controller
+
+The [`EditorController`](/docs/sdk/create-editor-controller) of this document.
+
+### port
+
+A `MessagePort`, or an object with `postMessage()`, `addEventListener()`, `removeEventListener()` and optionally `start()`. Wrapping a port allows you to send your own messages over the same port, which keeps them in order with the messages of the controller.
+
+### side
+
+`'preview'` in the document that renders `<Canvas>`, `'editor'` in the other one.
+
+## Return value
+
+An object with the following property:
+
+### disconnect()
+
+Stops the synchronization. On the side of the editor, it also clears the timeline.
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs="" bun="" serverlessFunctions="" clientSideRendering={false} serverSideRendering player studio="" hideServers />
+
+## See also
+
+- [Source code for this function](https://github.com/remotion-dev/remotion/blob/main/packages/sdk/src/connect-editor-controller.ts)
+- [Security of project code](/docs/sdk/security)
+- [`createEditorController()`](/docs/sdk/create-editor-controller)
+- [`<Canvas>`](/docs/sdk/canvas)

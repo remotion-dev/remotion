@@ -1,4 +1,5 @@
 import {isColorTransparent} from './get-background-fill';
+import {hasHardImageEdges} from './has-hard-image-edges';
 
 // A shear along Z changes the raster density of a layer even when it
 // leaves the screen-space rectangle unchanged.
@@ -63,6 +64,10 @@ export const drawDepthShear = ({
 	const pixels = Math.ceil(extent);
 	if (pixels > 4096 || pixels === extent) return false;
 
+	// Software Chrome keeps the original opaque bounds and samples the
+	// translucent raster at pixel centers without interpolating its edge.
+	const hardEdges = hasHardImageEdges();
+	if (opaque && hardEdges) return false;
 	const projected = pixels / density;
 	if (opaque) {
 		context.save();
@@ -106,7 +111,9 @@ export const drawDepthShear = ({
 		const remainder = projected - length;
 		// Canvas can cull an image edge short of the next pixel center.
 		// Draw that fractional strip from the last texel in its own pass.
-		if (remainder > 0 && remainder < 0.5) {
+		if (hardEdges) {
+			context.imageSmoothingEnabled = false;
+		} else if (remainder > 0 && remainder < 0.5) {
 			context.drawImage(
 				strip,
 				horizontal ? pixels - 1 : 0,
