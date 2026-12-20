@@ -95,7 +95,7 @@ export const updatePlayer = (composition: BrowserComposition) => {
 
 Receives a [`BrowserComposition`](/docs/browser-bundler/get-browser-composition#return-value) after [`selectComposition()`](#selectcomposition) resolved a composition. It can run again when the composition or its input props change, including during Fast Refresh.
 
-The result contains the registered video component, merged and calculated props, dimensions, frame rate, and duration. The component wrapper remains stable while the composition stays registered. Selecting a different composition can reset video state.
+The result contains the registered video component, its [schema](/docs/browser-bundler/get-browser-composition#schema), merged and calculated props, dimensions, frame rate, and duration. The component wrapper remains stable while the composition stays registered. Selecting a different composition can reset video state.
 
 ### onCompositionError
 

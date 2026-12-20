@@ -89,7 +89,7 @@ export const Since2021: React.FC = () => (
 
 export const GitHubStars: React.FC = () => (
 	<StatItem
-		value="79K"
+		value="80K"
 		label="stars"
 		icon={
 			<svg

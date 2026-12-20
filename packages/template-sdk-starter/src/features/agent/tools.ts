@@ -1,5 +1,5 @@
 import {
-  getEditorSelectionItemKey,
+  findEditorLayers,
   getEditorSequenceSourceLocation,
 } from "@remotion/sdk";
 import type { SourceFileEdit } from "../project/source-files";
@@ -181,30 +181,28 @@ export const createAgentTools = (
       readOnly: true,
       execute: async () => {
         const { host, state, layers, playback } = getContext();
+        const items = (
+          host?.controller.selection.getSnapshot().selectedItems ?? []
+        ).filter((item) => item.type !== "guide");
+        const selectedLayers = findEditorLayers({
+          layers,
+          nodePathInfos: items.map((item) => item.nodePathInfo),
+        });
         return json({
           frame: playback.getSnapshot().frame,
           compositionId: state.compositionId,
           previewUpToDate: state.appliedFiles === state.files,
-          items: (host?.controller.selection.getSnapshot().selectedItems ?? [])
-            .filter((item) => item.type !== "guide")
-            .map((item) => {
-              const key = getEditorSelectionItemKey({
-                type: "sequence",
-                nodePathInfo: item.nodePathInfo,
-              });
-              const layer = layers.find(
-                (candidate) =>
-                  getEditorSelectionItemKey(candidate.selectionItem) === key,
-              );
-              return {
-                type: item.type,
-                ...("key" in item ? { fieldKey: item.key } : {}),
-                ...("frame" in item ? { keyframe: item.frame } : {}),
-                ...(layer
-                  ? describeLayer(layer)
-                  : { sequenceId: null, name: null, source: null }),
-              };
-            }),
+          items: items.map((item, index) => {
+            const layer = selectedLayers[index];
+            return {
+              type: item.type,
+              ...("key" in item ? { fieldKey: item.key } : {}),
+              ...("frame" in item ? { keyframe: item.frame } : {}),
+              ...(layer
+                ? describeLayer(layer)
+                : { sequenceId: null, name: null, source: null }),
+            };
+          }),
         });
       },
     },

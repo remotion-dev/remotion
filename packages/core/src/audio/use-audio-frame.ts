@@ -1,6 +1,6 @@
 import {createContext, useContext} from 'react';
-import {Loop, LoopTimelineContext} from '../loop/index.js';
-import {SequenceContext} from '../SequenceContext.js';
+import {LoopContext, type LoopContextType} from '../loop/loop-context.js';
+import {SequenceContext, type SequenceContextType} from '../SequenceContext.js';
 import {useCurrentFrame} from '../use-current-frame.js';
 
 // A media trim is a source-frame offset, unlike elapsed time inherited from a Sequence.
@@ -13,28 +13,26 @@ export const useMediaStartsAt = () => {
 
 export type LoopVolumeCurveBehavior = 'repeat' | 'extend';
 
-/**
- * When passing a function as the prop for `volume`,
- * we calculate the way more intuitive value for currentFrame
- */
+// How far callback time has advanced in an enclosing loop. The source clock
+// of the child still starts at the trim point on every pass.
+export const getLoopCallbackOffset = (
+	behavior: LoopVolumeCurveBehavior,
+	loop: LoopContextType | null,
+	sequence: SequenceContextType | null,
+) => {
+	if (behavior === 'repeat' || !loop?.iteration) return 0;
+	return loop.iteration * (sequence?.loopDuration ?? loop.durationInFrames);
+};
+
+export const useLoopCallbackOffset = (behavior: LoopVolumeCurveBehavior) => {
+	const loop = useContext(LoopContext);
+	const sequence = useContext(SequenceContext);
+	return getLoopCallbackOffset(behavior, loop, sequence);
+};
+
 export const useFrameForVolumeProp = (behavior: LoopVolumeCurveBehavior) => {
-	const loop = Loop.useLoop();
-	const loopTimeline = useContext(LoopTimelineContext);
-	const sequenceContext = useContext(SequenceContext);
 	const frame = useCurrentFrame();
 	const startsAt = useMediaStartsAt();
-	if (behavior === 'repeat' || loop === null) {
-		return frame + startsAt;
-	}
-
-	// Loop durations use the parent's clock, while volume callbacks use the
-	// media's clock, including rates applied inside the loop.
-	return (
-		frame +
-		startsAt +
-		(loop.durationInFrames *
-			loop.iteration *
-			(sequenceContext?.playbackRate ?? 1)) /
-			(loopTimeline?.playbackRate ?? 1)
-	);
+	const extension = useLoopCallbackOffset(behavior);
+	return frame + startsAt + extension;
 };

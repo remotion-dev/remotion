@@ -465,6 +465,7 @@ test("previewing a sequence again keeps its optimistic value when the older edit
   tracker.optimisticValues.clearAtSourceVersion(info(file, path(0)), 2);
   tracker.optimisticValues.set({
     nodePathInfo: info(file, path(0)),
+    effectIndex: null,
     key: "style.opacity",
     value: { type: "static", value: 0.5 },
   });

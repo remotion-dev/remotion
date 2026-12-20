@@ -201,13 +201,13 @@ const expectCompositionEditUndoRedo = async <
 	handler,
 	request,
 	assertApplied,
-	expectedUndoMessage,
+	expectedActionLabel,
 	expectedLogMessage,
 }: {
 	handler: ApiHandler<Request, CompositionEditResponse>;
 	request: Request;
 	assertApplied: (contents: string) => void;
-	expectedUndoMessage: string;
+	expectedActionLabel: string;
 	expectedLogMessage: string | null;
 }) => {
 	const remotionRoot = mkdtempSync(path.join(tmpdir(), 'remotion-codemod-'));
@@ -252,7 +252,7 @@ const expectCompositionEditUndoRedo = async <
 		expect(applyResponse.success).toBe(true);
 		assertApplied(readFileSync(entryPoint, 'utf-8'));
 		expect(getUndoStack().length).toBe(1);
-		expect(getUndoStack()[0].description.undoMessage).toBe(expectedUndoMessage);
+		expect(getUndoStack()[0].actionLabel).toBe(expectedActionLabel);
 		expect(getRedoStack().length).toBe(0);
 		if (expectedLogMessage) {
 			const logOutput = consoleSpy?.mock.calls.flat().join(' ');
@@ -305,7 +305,7 @@ test('deleteCompositionHandler pushes composition deletions to undo and redo sta
 			expect(contents).not.toContain('id="DeleteMe"');
 			expect(contents).toContain('id="KeepMe"');
 		},
-		expectedUndoMessage: '↩️  Deletion of composition "DeleteMe"',
+		expectedActionLabel: 'Delete composition "DeleteMe"',
 		expectedLogMessage: null,
 	});
 });
@@ -324,7 +324,7 @@ test('renameCompositionHandler logs composition renames and pushes them to the u
 			expect(contents).toContain('id="Renamed"');
 			expect(contents).toContain('id="KeepMe"');
 		},
-		expectedUndoMessage: '↩️  Rename of composition "DeleteMe" to "Renamed"',
+		expectedActionLabel: 'Rename composition "DeleteMe" to "Renamed"',
 		expectedLogMessage: 'Renamed composition "DeleteMe" to "Renamed"',
 	});
 });
@@ -355,8 +355,7 @@ test('duplicateCompositionHandler pushes composition and still duplications to u
 					expect(still).not.toContain('durationInFrames=');
 				}
 			},
-			expectedUndoMessage:
-				'↩️  Duplication of composition "DeleteMe" to "Duplicated"',
+			expectedActionLabel: 'Duplicate composition "DeleteMe" as "Duplicated"',
 			expectedLogMessage: null,
 		});
 	}
@@ -375,7 +374,7 @@ test('addFolderHandler pushes folder creations to undo and redo stacks', async (
 			expect(contents).toContain('<Folder name="FreshFolder" />');
 			expect(contents).toContain('id="KeepMe"');
 		},
-		expectedUndoMessage: '↩️  Creation of folder "FreshFolder"',
+		expectedActionLabel: 'Create folder "FreshFolder"',
 		expectedLogMessage: null,
 	});
 });
@@ -458,9 +457,7 @@ export const Destination = () => <Folder name="Destination"><Component /></Folde
 		);
 		expect(movedContents).toContain('component={Component2}');
 		expect(contents).toContain("import {Component} from './Component';");
-		expect(getUndoStack()[0].description.undoMessage).toBe(
-			'↩️  Move of composition "NestedA"',
-		);
+		expect(getUndoStack()[0].actionLabel).toBe('Move composition "NestedA"');
 
 		const undoResponse = await undoHandler(
 			getHandlerOptions({
@@ -539,9 +536,7 @@ test('moveCompositionHandler pushes composition moves to root to undo and redo s
 		expect(contents.indexOf('id="NestedB"')).toBeLessThan(
 			contents.indexOf('id="NestedA"'),
 		);
-		expect(getUndoStack()[0].description.undoMessage).toBe(
-			'↩️  Move of composition "NestedA"',
-		);
+		expect(getUndoStack()[0].actionLabel).toBe('Move composition "NestedA"');
 
 		const undoResponse = await undoHandler(
 			getHandlerOptions({

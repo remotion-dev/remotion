@@ -1,6 +1,6 @@
-import {parseEditorTranslate, serializeEditorTranslate} from '@remotion/sdk';
+import {getCanvasLayerMove, getCanvasLayerMoveChanges} from '@remotion/sdk';
 import React, {useCallback, useContext, useMemo} from 'react';
-import {Internals, type CanUpdateSequencePropStatus} from 'remotion';
+import {Internals} from 'remotion';
 import {StudioServerConnectionCtx} from '../../helpers/client-id';
 import type {EditorLayer} from '../../helpers/get-timeline-sequence-sort-key';
 import {isStudioInteractivityEnabled} from '../../helpers/interactivity-enabled';
@@ -14,29 +14,16 @@ import {ActionTooltip} from '../ActionTooltip';
 import {createCanvasDragPreview} from '../canvas-drag-preview';
 import {InlineAction} from '../InlineAction';
 import {showNotification} from '../Notifications/NotificationCenter';
-import {getSelectedOutlineActiveSchema} from '../selected-outline-drag';
+import {saveSelectedOutlineMove} from '../selected-outline-move';
 import {translateFieldKey} from '../selected-outline-types';
-import {
-	getKeyframeDisplayOffset,
-	getKeyframeSourceFrame,
-} from '../Timeline/get-timeline-keyframes';
 import {
 	getCurrentDimensions,
 	getCurrentFrame,
 } from '../Timeline/imperative-state';
-import {saveSequencePropsWithResult} from '../Timeline/save-sequence-prop';
-import {computeAlignedTranslate} from './alignment-controls';
-
-const isPropStatusDraggable = (
-	propStatus: CanUpdateSequencePropStatus | undefined,
-) => {
-	return (
-		!propStatus ||
-		propStatus.status === 'static' ||
-		(propStatus.status === 'keyframed' &&
-			propStatus.interpolationFunction === 'interpolate')
-	);
-};
+import {
+	computeAlignmentDelta,
+	type AlignmentDirection,
+} from './alignment-controls';
 
 const container: React.CSSProperties = {
 	display: 'flex',
@@ -100,9 +87,7 @@ const AlignmentControlsUnmemoized: React.FC<{
 	}, [canvasContent, compositions]);
 
 	const handleAlign = useCallback(
-		(
-			direction: 'left' | 'center-h' | 'right' | 'top' | 'center-v' | 'bottom',
-		) => {
+		(direction: AlignmentDirection) => {
 			if (
 				!isStudioInteractivityEnabled() ||
 				previewServerState.type !== 'connected' ||
@@ -113,39 +98,22 @@ const AlignmentControlsUnmemoized: React.FC<{
 				return;
 			}
 
-			const timelinePosition = getCurrentFrame();
-			const runtimeValues = track.sequence.controls.runtimeValues.getSnapshot();
-			const nodePath = track.nodePathInfo.sequenceSubscriptionKey;
-			const nodePropStatuses = Internals.getPropStatusesCtx(
-				propStatusesRef.current,
-				nodePath,
-			);
-			const dragOverrides = dragOverridesRef.current.getDragOverrides(nodePath);
-
-			const activeSchema = getSelectedOutlineActiveSchema({
-				schema: track.sequence.controls.schema,
-				currentRuntimeValueDotNotation: runtimeValues,
-				dragOverrides,
-				propStatus: nodePropStatuses,
-				frame:
-					(timelinePosition - track.keyframeDisplayOffset) *
-					track.keyframePlaybackRate,
+			const move = getCanvasLayerMove({
+				layers: [track],
+				frame: getCurrentFrame(),
+				getSequencePropStatuses: ({sequenceSubscriptionKey}) =>
+					Internals.getPropStatusesCtx(
+						propStatusesRef.current,
+						sequenceSubscriptionKey,
+					) ?? null,
+				getOptimisticValues: ({sequenceSubscriptionKey}) =>
+					dragOverridesRef.current.getDragOverrides(sequenceSubscriptionKey),
 			});
-
-			const fieldSchema = activeSchema?.[translateFieldKey];
-			const propStatus = nodePropStatuses?.[translateFieldKey];
-
-			if (fieldSchema?.type !== 'translate') {
+			if (move.layers.length === 0) {
 				showNotification(
-					'This sequence does not support alignment at the current frame.',
-					1000,
-				);
-				return;
-			}
-
-			if (!isPropStatusDraggable(propStatus)) {
-				showNotification(
-					'Cannot align this sequence because its translate property is not editable.',
+					move.reasons[0] === 'not-in-pixels'
+						? 'Could not resolve the offset of this sequence in pixels.'
+						: 'This sequence does not support alignment at the current frame.',
 					1000,
 				);
 				return;
@@ -171,8 +139,8 @@ const AlignmentControlsUnmemoized: React.FC<{
 				return;
 			}
 
-			const {width} = getCurrentDimensions();
-			if (!width) {
+			const {width, height} = getCurrentDimensions();
+			if (!width || !height) {
 				showNotification(
 					'Composition dimensions are unavailable for alignment.',
 					1000,
@@ -189,42 +157,22 @@ const AlignmentControlsUnmemoized: React.FC<{
 				return;
 			}
 
-			const scale = compositionRect.width / width;
-
-			const currentTranslate = propStatus
-				? String(
-						Internals.getEffectiveVisualModeValue({
-							// eslint-disable-next-line @typescript-eslint/no-explicit-any
-							propStatus: propStatus as any,
-							dragOverrideValue: dragOverrides[translateFieldKey],
-							defaultValue: fieldSchema.default,
-							frame:
-								(timelinePosition - track.keyframeDisplayOffset) *
-								track.keyframePlaybackRate,
-							shouldResortToDefaultValueIfUndefined: true,
-						}) ??
-							fieldSchema.default ??
-							'0px 0px',
-					)
-				: String(fieldSchema.default ?? '0px 0px');
-
-			const [currentX, currentY, currentZ] =
-				parseEditorTranslate(currentTranslate);
-
-			const {x: newX, y: newY} = computeAlignedTranslate({
-				direction,
-				elementRect,
-				compositionRect,
-				currentTranslateX: currentX,
-				currentTranslateY: currentY,
-				scale,
+			const {changes, optimisticValues} = getCanvasLayerMoveChanges({
+				move,
+				...computeAlignmentDelta({
+					direction,
+					elementRect,
+					compositionRect,
+					scaleX: compositionRect.width / width,
+					scaleY: compositionRect.height / height,
+					start: move.layers[0],
+				}),
 			});
+			if (changes.length === 0) {
+				return;
+			}
 
-			const newValue = serializeEditorTranslate({
-				translate: [newX, newY, currentZ],
-			});
-
-			const undoLabels = {
+			const actionLabels = {
 				left: 'Align left',
 				'center-h': 'Align center horizontally',
 				right: 'Align right',
@@ -232,8 +180,6 @@ const AlignmentControlsUnmemoized: React.FC<{
 				'center-v': 'Align center vertically',
 				bottom: 'Align bottom',
 			};
-
-			const label = undoLabels[direction];
 
 			const preview = createCanvasDragPreview({
 				updateDragOverrides,
@@ -244,72 +190,20 @@ const AlignmentControlsUnmemoized: React.FC<{
 						Internals.makeSequencePropsSubscriptionKey(path)
 					],
 			});
-			const sourceFrame =
-				propStatus?.status === 'keyframed'
-					? getKeyframeSourceFrame({
-							displayFrame: timelinePosition,
-							keyframeDisplayOffset: getKeyframeDisplayOffset({
-								propStatus,
-								keyframeDisplayOffset: track.keyframeDisplayOffset,
-								keyframePlaybackRate: track.keyframePlaybackRate,
-							}),
-							keyframePlaybackRate: track.keyframePlaybackRate,
-							propStatus,
-						})
-					: null;
-			preview.setDragOverrides(
-				nodePath,
-				translateFieldKey,
-				propStatus?.status === 'keyframed' && sourceFrame !== null
-					? Internals.makeKeyframedDragOverride({
-							status: propStatus,
-							frame: sourceFrame,
-							value: newValue,
-						})
-					: Internals.makeStaticDragOverride(newValue),
-			);
-			const change = {
-				fileName: nodePath.absolutePath,
-				nodePath,
-				fieldKey: translateFieldKey,
-				value: newValue,
-				schema: track.sequence.controls.schema,
-			};
-			saveSequencePropsWithResult({
-				changes:
-					sourceFrame === null
-						? [
-								{
-									...change,
-									defaultValue:
-										fieldSchema.default !== undefined
-											? JSON.stringify(fieldSchema.default)
-											: null,
-								},
-							]
-						: [],
-				addedKeyframes:
-					sourceFrame === null ? null : [{...change, sourceFrame}],
-				movedKeyframes: null,
-				setPropStatuses: preview.setPropStatuses,
+			for (const {nodePathInfo, key, value} of optimisticValues) {
+				preview.setDragOverrides(
+					nodePathInfo.sequenceSubscriptionKey,
+					key,
+					value,
+				);
+			}
+
+			saveSelectedOutlineMove({
+				changes,
+				preview,
 				clientId: previewServerState.clientId,
-				undoLabel: label,
-				redoLabel: label,
-			})
-				.then((response) => {
-					if (response && !response.canUpdate)
-						throw new Error(
-							'The layer could not be updated. Try the edit again.',
-						);
-					preview.acknowledge(response);
-				})
-				.catch((error) => {
-					preview.fail();
-					showNotification(
-						`Could not align sequence: ${error instanceof Error ? error.message : String(error)}`,
-						4000,
-					);
-				});
+				actionLabel: actionLabels[direction],
+			});
 		},
 		[
 			previewServerState,
@@ -332,8 +226,6 @@ const AlignmentControlsUnmemoized: React.FC<{
 	}
 
 	const {schema} = track.sequence.controls;
-	// Enum variants may change eligibility with the frame. Keep the action
-	// available in that case and resolve the active schema when clicked.
 	const hasSchemaVariants = Object.values(schema).some(
 		(field) => field.type === 'enum',
 	);
@@ -341,13 +233,14 @@ const AlignmentControlsUnmemoized: React.FC<{
 		return null;
 	}
 
-	const renderNodePropStatuses = Internals.getPropStatusesCtx(
+	const translateStatus = Internals.getPropStatusesCtx(
 		propStatuses,
 		track.nodePathInfo.sequenceSubscriptionKey,
-	);
-	const alignmentDisabled =
-		!hasSchemaVariants &&
-		!isPropStatusDraggable(renderNodePropStatuses?.[translateFieldKey]);
+	)?.[translateFieldKey];
+	const canAlign =
+		translateStatus?.status === 'static' ||
+		(translateStatus?.status === 'keyframed' &&
+			translateStatus.interpolationFunction === 'interpolate');
 
 	return (
 		<div style={container}>
@@ -355,38 +248,38 @@ const AlignmentControlsUnmemoized: React.FC<{
 				aria-label="Align left"
 				onClick={() => handleAlign('left')}
 				Icon={AlignLeftIcon}
-				disabled={alignmentDisabled}
+				disabled={!canAlign}
 			/>
 			<AlignmentButton
 				aria-label="Align center horizontally"
 				onClick={() => handleAlign('center-h')}
 				Icon={AlignCenterHorizontalIcon}
-				disabled={alignmentDisabled}
+				disabled={!canAlign}
 			/>
 			<AlignmentButton
 				aria-label="Align right"
 				onClick={() => handleAlign('right')}
 				Icon={AlignRightIcon}
-				disabled={alignmentDisabled}
+				disabled={!canAlign}
 			/>
 			<div style={verticalSpacer} />
 			<AlignmentButton
 				aria-label="Align top"
 				onClick={() => handleAlign('top')}
 				Icon={AlignTopIcon}
-				disabled={alignmentDisabled}
+				disabled={!canAlign}
 			/>
 			<AlignmentButton
 				aria-label="Align center vertically"
 				onClick={() => handleAlign('center-v')}
 				Icon={AlignCenterVerticalIcon}
-				disabled={alignmentDisabled}
+				disabled={!canAlign}
 			/>
 			<AlignmentButton
 				aria-label="Align bottom"
 				onClick={() => handleAlign('bottom')}
 				Icon={AlignBottomIcon}
-				disabled={alignmentDisabled}
+				disabled={!canAlign}
 			/>
 		</div>
 	);

@@ -3,8 +3,9 @@ import {findWords} from '../drawing/text/find-line-breaks.text';
 import {handleTextNode} from '../drawing/text/handle-text-node';
 import {makeInternalState} from '../internal-state';
 
-test('handleTextNode restores the original text node if drawing throws', async () => {
+const checkTextCleanup = async () => {
 	const container = document.createElement('div');
+	container.id = 'text-node-cleanup';
 	container.style.width = '200px';
 	container.style.height = '50px';
 	const textNode = document.createTextNode('Hello world');
@@ -47,6 +48,20 @@ test('handleTextNode restores the original text node if drawing throws', async (
 		internalState[Symbol.dispose]();
 		container.remove();
 	}
+};
+
+test(
+	'handleTextNode restores the original text node if drawing throws',
+	checkTextCleanup,
+);
+
+test('a box shadow on the measurement span still invokes the text renderer', async (t) => {
+	const style = document.createElement('style');
+	style.textContent =
+		'#text-node-cleanup > span {display:block;width:200px;height:50px;box-shadow:0 0 8px black}';
+	document.head.appendChild(style);
+	t.onTestFinished(() => style.remove());
+	await checkTextCleanup();
 });
 
 test('findWords restores span textContent if measurement throws', () => {

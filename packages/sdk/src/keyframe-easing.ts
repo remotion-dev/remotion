@@ -155,6 +155,7 @@ export const getEditorKeyframeEasingSegments = ({
  */
 export const getEditorKeyframeEasingChange = ({
 	nodePathInfo,
+	effectIndex,
 	schema,
 	key,
 	propStatus,
@@ -162,6 +163,7 @@ export const getEditorKeyframeEasingChange = ({
 	easing,
 }: {
 	readonly nodePathInfo: SequenceNodePathInfo;
+	readonly effectIndex: number | null;
 	readonly schema: InteractivitySchema;
 	readonly key: string;
 	readonly propStatus: CanUpdateSequencePropStatus;
@@ -182,6 +184,7 @@ export const getEditorKeyframeEasingChange = ({
 
 	return {
 		nodePathInfo,
+		effectIndex,
 		key,
 		schema,
 		operation: {type: 'easing', segmentIndex, easing},

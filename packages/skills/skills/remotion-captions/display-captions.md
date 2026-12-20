@@ -19,14 +19,7 @@ Use the [Basic Captions](https://www.remotion.dev/elements/captions/basic-captio
 
 Alternatives are available at [Remotion Captions Elements](https://www.remotion.dev/elements/captions), but use Basic Captions unless there are more precise specifications.
 
-Install it into the composition with [`remotion elements use`](https://www.remotion.dev/docs/cli/elements/use.md):
-
-```bash
-npx remotion elements use https://www.remotion.dev/elements/captions/basic-captions/ --composition <composition-id> --yes # If project uses npm
-bunx remotion elements use https://www.remotion.dev/elements/captions/basic-captions/ --composition <composition-id> --yes # If project uses bun
-yarn remotion elements use https://www.remotion.dev/elements/captions/basic-captions/ --composition <composition-id> --yes # If project uses yarn
-pnpm exec remotion elements use https://www.remotion.dev/elements/captions/basic-captions/ --composition <composition-id> --yes # If project uses pnpm
-```
+If the project already contains Basic Captions, reuse it. Otherwise, follow [Elements](../remotion-elements/SKILL.md) to dry-run the installation using the Basic Captions URL above. Show the user the proposed changes and wait for their approval before installing.
 
 This installs `@remotion/captions` if it is missing, writes `basic-captions.element.tsx` next to the composition's component, and inserts a `<BasicCaptions>` with sample captions at frame 0 at the top level of the composition.
 Do not edit `basic-captions.element.tsx`.

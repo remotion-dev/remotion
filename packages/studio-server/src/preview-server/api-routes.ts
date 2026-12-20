@@ -7,7 +7,6 @@ import {addEffectKeyframeHandler} from './routes/add-effect-keyframe';
 import {addFolderHandler} from './routes/add-folder';
 import {addKeyframesHandler} from './routes/add-keyframes';
 import {handleAddRender} from './routes/add-render';
-import {addSequenceKeyframeHandler} from './routes/add-sequence-keyframe';
 import {appInfoHandler} from './routes/app-info';
 import {batchUpdateKeyframeSettingsHandler} from './routes/batch-update-keyframe-settings';
 import {handleCancelRender} from './routes/cancel-render';
@@ -85,9 +84,7 @@ import {unwrapNodeHandler} from './routes/unwrap-node';
 import {handleUpdate} from './routes/update-available';
 import {updateCompositionMetadataHandler} from './routes/update-composition-metadata';
 import {updateDefaultPropsHandler} from './routes/update-default-props';
-import {updateEffectKeyframeSettingsHandler} from './routes/update-effect-keyframe-settings';
 import {updateElementInstallTargetHandler} from './routes/update-element-install-target';
-import {updateSequenceKeyframeSettingsHandler} from './routes/update-sequence-keyframe-settings';
 import {updateSequencePropsSubscriptions} from './routes/update-sequence-props-subscription';
 import {handleUpgradeRemotion} from './routes/upgrade-remotion';
 import {wrapNodeHandler} from './routes/wrap-node';
@@ -150,12 +147,8 @@ export const allApiRoutes: {
 	'/api/reorder-sequence': reorderSequenceHandler,
 	'/api/delete-keyframes': deleteKeyframesHandler,
 	'/api/move-keyframes': moveKeyframesHandler,
-	'/api/add-sequence-keyframe': addSequenceKeyframeHandler,
 	'/api/add-effect-keyframe': addEffectKeyframeHandler,
 	'/api/add-keyframes': addKeyframesHandler,
-	'/api/update-sequence-keyframe-settings':
-		updateSequenceKeyframeSettingsHandler,
-	'/api/update-effect-keyframe-settings': updateEffectKeyframeSettingsHandler,
 	'/api/batch-update-keyframe-settings': batchUpdateKeyframeSettingsHandler,
 	'/api/delete-effect': deleteEffectHandler,
 	'/api/paste-effects': pasteEffectsHandler,

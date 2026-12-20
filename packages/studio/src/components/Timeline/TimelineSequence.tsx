@@ -85,6 +85,10 @@ import {getCurrentFrame} from './imperative-state';
 import {LoopedTimelineIndicator} from './LoopedTimelineIndicators';
 import {isSequenceSplitPending} from './pending-sequence-splits';
 import {
+	getStudioSequencePropStatus,
+	getLayerKeyframeTiming,
+} from './sequence-keyframe-timing';
+import {
 	canSplitTimelineSequences,
 	splitSelectedTimelineItems,
 } from './split-selected-timeline-item';
@@ -151,10 +155,6 @@ import {
 	useTimelineSequenceNaturalDuration,
 	useTimelineSequenceRegistry,
 } from './use-timeline-sequence-registry';
-import {
-	getStudioSequencePropStatus,
-	getTrackVolumeKeyframeRanges,
-} from './volume-callback-keyframes';
 
 const {
 	isCascadingSequence,
@@ -363,7 +363,7 @@ const TimelineSequenceNegativeStart = React.memo(
 );
 
 const TimelineSequenceBar: React.FC<{
-	readonly s: TSequence;
+	readonly s: EditorLayer['sequence'];
 	readonly labelOffset: number;
 	readonly captionLabelBounds: {
 		readonly left: number;
@@ -1386,7 +1386,7 @@ const useTimelineSequenceState = (props: TimelineSequenceProps) => {
 			: undefined;
 	}, [propStatuses, nodePath]);
 	const volumeDragOverride = dragOverrides.volume;
-	const volumeKeyframeRanges = getTrackVolumeKeyframeRanges(s);
+	const keyframeTiming = getLayerKeyframeTiming(s);
 	const waveformVolume = useMemo(() => {
 		if (volumeDragOverride?.type === 'static') {
 			return typeof volumeDragOverride.value === 'number'
@@ -1403,7 +1403,7 @@ const useTimelineSequenceState = (props: TimelineSequenceProps) => {
 					propStatuses,
 					nodePath,
 					'volume',
-					volumeKeyframeRanges,
+					keyframeTiming,
 				)
 			: null;
 		if (volumeStatus?.status === 'static') {
@@ -1413,7 +1413,7 @@ const useTimelineSequenceState = (props: TimelineSequenceProps) => {
 		}
 
 		return volumeStatus?.status === 'keyframed' ? volumeStatus : null;
-	}, [nodePath, propStatuses, volumeDragOverride, volumeKeyframeRanges]);
+	}, [nodePath, propStatuses, volumeDragOverride, keyframeTiming]);
 	const sequenceActions = getEditorSequenceActions({
 		track: {sequence: s, nodePathInfo},
 		propStatuses: propStatusesForOverride ?? null,
@@ -1826,8 +1826,13 @@ const useTimelineSequenceState = (props: TimelineSequenceProps) => {
 				explicitDurationInFrames:
 					explicitDurationInFrames === null
 						? null
-						: explicitDurationInFrames / s.playbackRate,
-				naturalMediaDuration,
+						: s.timelineClock
+							? s.duration + s.from - cascadedStart
+							: explicitDurationInFrames / s.playbackRate,
+				naturalMediaDuration:
+					s.timelineClock && naturalMediaDuration === Infinity
+						? video.durationInFrames - s.from
+						: naturalMediaDuration,
 				timelineDurationInFrames: video.durationInFrames,
 			})
 		: null;
@@ -2142,7 +2147,7 @@ const TimelineSequenceLayoutInner: React.FC<{
 	]);
 	const mediaVisible =
 		isMedia && visibleLayout !== null && visibleLayout.media !== null;
-	const volumeKeyframeRanges = getTrackVolumeKeyframeRanges(s);
+	const keyframeTiming = getLayerKeyframeTiming(s);
 	const timelineVolume = useMemo(() => {
 		if (!mediaVisible) {
 			return {type: 'constant' as const, value: 1};
@@ -2150,7 +2155,7 @@ const TimelineSequenceLayoutInner: React.FC<{
 
 		return getTimelineVolume({
 			volume: waveformVolume,
-			volumeKeyframeRanges,
+			keyframeTiming,
 			displayDurationInFrames,
 			firstDisplayFrame: s.from + (s.loopDisplay?.startOffset ?? 0),
 			keyframeDisplayOffset,
@@ -2163,18 +2168,49 @@ const TimelineSequenceLayoutInner: React.FC<{
 		mediaVisible,
 		s.from,
 		s.loopDisplay?.startOffset,
-		volumeKeyframeRanges,
+		keyframeTiming,
 		waveformVolume,
 	]);
+	const frameIncrement =
+		(windowWidth - TIMELINE_PADDING * 2) / video.durationInFrames;
 	const mediaVisualizationStyle = useMemo((): React.CSSProperties => {
-		return {
-			width: visibleLayout?.media?.width ?? 0,
-			marginLeft: visibleLayout?.media?.left ?? 0,
+		const media = visibleLayout?.media;
+		const mediaStyle: React.CSSProperties = {
+			width: media?.width ?? 0,
+			marginLeft: media?.left ?? 0,
 			height: hasTimelineTrackMediaLabel(s)
 				? getTimelineLayerHeight(s.type)
 				: '100%',
 		};
-	}, [s, visibleLayout]);
+		if (
+			!media ||
+			!s.timelineClock ||
+			!s.loopDisplay ||
+			(s.type !== 'video' && s.type !== 'image')
+		)
+			return mediaStyle;
+
+		// A child may only be present for part of each loop. Clip one
+		// filmstrip to those passes so they share the same canvas and decoder.
+		const start = s.from + s.loopDisplay.startOffset;
+		const passes = s.timelineClock.loopPasses();
+		const gaps: string[] = [];
+		for (let i = 1; i < passes.length; i++) {
+			const from = (passes[i - 1].end - start) * frameIncrement - media.offset;
+			if (from >= media.width) break;
+			const end = (passes[i].from - start) * frameIncrement - media.offset;
+			if (end <= 0 || end <= from) continue;
+			gaps.push(
+				`black ${from}px, transparent ${from}px ${end}px, black ${end}px`,
+			);
+		}
+
+		if (gaps.length) {
+			mediaStyle.maskImage = `linear-gradient(to right, ${gaps.join(', ')})`;
+		}
+
+		return mediaStyle;
+	}, [s, visibleLayout, frameIncrement]);
 	useLayoutEffect(() => {
 		if (
 			(maxMediaDuration === null && !s.loopDisplay) ||
@@ -2225,8 +2261,6 @@ const TimelineSequenceLayoutInner: React.FC<{
 
 	const parentStart = parentVisibleStart;
 	const parentEnd = parentVisibleEnd ?? video.durationInFrames;
-	const frameIncrement =
-		(windowWidth - TIMELINE_PADDING * 2) / video.durationInFrames;
 	const outgoingTransitionStart = isTransitionSeriesSequence(s)
 		? (sceneRange?.transitionOutStart ?? null)
 		: null;
@@ -2728,19 +2762,16 @@ const TimelineSequenceLayoutInner: React.FC<{
 						displayDurationInFrames={mediaDisplayDurationInFrames}
 						volume={timelineVolume}
 						playbackRate={s.playbackRate * s.sequencePlaybackRate}
-						loopDisplay={s.loopDisplay}
-						loopDisplayOffsetInFrames={s.loopDisplay?.phaseOffsetInFrames ?? 0}
+						timelineClock={s.timelineClock}
+						loopDisplay={s.timelineClock ? undefined : s.loopDisplay}
+						loopDisplayOffsetInFrames={
+							s.timelineClock ? 0 : (s.loopDisplay?.phaseOffsetInFrames ?? 0)
+						}
 					/>
 				</div>
 			) : null}
 			{s.type === 'video' && visibleLayout.media ? (
-				<div
-					style={{
-						height: hasTimelineTrackMediaLabel(s)
-							? getTimelineLayerHeight(s.type)
-							: '100%',
-					}}
-				>
+				<div style={mediaVisualizationStyle}>
 					<TimelineVideoInfo
 						src={s.src}
 						visualizationWidth={visibleLayout.media.width}
@@ -2750,11 +2781,13 @@ const TimelineSequenceLayoutInner: React.FC<{
 						mediaFrameAtSequenceZero={mediaLoopStartFrame}
 						sequenceFrameOffset={0}
 						playbackRate={s.playbackRate * s.sequencePlaybackRate}
+						timelineClock={s.timelineClock}
 						volume={timelineVolume}
 						muted={s.muted}
-						marginLeft={visibleLayout.media.left}
-						loopDisplay={s.loopDisplay}
-						loopDisplayOffsetInFrames={s.loopDisplay?.phaseOffsetInFrames ?? 0}
+						loopDisplay={s.timelineClock ? undefined : s.loopDisplay}
+						loopDisplayOffsetInFrames={
+							s.timelineClock ? 0 : (s.loopDisplay?.phaseOffsetInFrames ?? 0)
+						}
 						frozenMediaFrame={s.frozenMediaFrame}
 						extendLastFrame={extendVideoLastFrame}
 					/>
@@ -2782,12 +2815,11 @@ const TimelineSequenceLayoutInner: React.FC<{
 			) : null}
 			{s.loopDisplay === undefined ? null : (
 				<LoopedTimelineIndicator
-					loops={s.loopDisplay.numberOfTimes}
-					phase={
-						s.loopDisplay.phaseOffsetInFrames / s.loopDisplay.durationInFrames
+					sequence={s}
+					pixelsPerFrame={frameIncrement}
+					visibleOffset={
+						visibleLayout.cropLeft - negativeStartWidth - (premountWidth ?? 0)
 					}
-					fullWidth={width}
-					visibleOffset={visibleLayout.cropLeft}
 					visibleWidth={visibleLayout.width}
 				/>
 			)}
