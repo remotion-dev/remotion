@@ -1567,7 +1567,7 @@ export const processNode = async ({
 			? (args) =>
 					drawContent({
 						...args,
-						getTextMatrix: transforms.getTextMatrix,
+						getTextMatrix: () => transforms.getTextMatrix(origin),
 						getVerticalTextTranslation: transforms.getVerticalTextTranslation,
 					})
 			: null,
@@ -1578,6 +1578,7 @@ export const processNode = async ({
 				box,
 				projectedParent,
 				internalState.layoutTranslation,
+				origin,
 			),
 		parentRect,
 		logLevel,

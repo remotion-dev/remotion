@@ -1820,6 +1820,8 @@ test.for(['ancestor', 'card', 'tilted parent'] as const)(
 );
 
 test.for([
+	{name: 'wrapped text', wrapped: true},
+	{name: 'translated ancestor', ancestor: true, groupBackground: 'red'},
 	{name: 'solid group', groupBackground: 'red'},
 	{name: 'gradient group', groupBackground: 'linear-gradient(90deg,red,blue)'},
 	{name: 'mask', maskImage: 'linear-gradient(90deg,transparent,#000 40%)'},
@@ -1828,9 +1830,9 @@ test.for([
 	{name: 'shadow', filter: 'drop-shadow(8px 10px 4px black)'},
 ])(
 	'keeps a projected $name aligned with its card',
-	async ({groupBackground, ...effect}, t) => {
+	async ({ancestor, wrapped, groupBackground, ...effect}, t) => {
 		if (t.task.file.projectName !== 'chromium') return t.skip();
-		const render = async (left: number, top: number) =>
+		const render = async (left: number, top: number, shift = 0) =>
 			(
 				await renderStillOnWeb({
 					composition: {
@@ -1855,19 +1857,50 @@ test.for([
 									...effect,
 								}}
 							>
-								{groupBackground ? (
+								{wrapped ? (
 									<div
 										style={{
 											position: 'absolute',
-											left: 20,
-											top: 16,
-											width: 40,
-											height: 48,
-											opacity: 0.8,
-											background: groupBackground,
+											left: 30,
+											top: 8,
+											width: 76,
+											font: '18px/22px Arial',
+											transform: 'rotate(30deg)',
+											transformOrigin: '0 0',
 										}}
 									>
-										<div style={{width: 16, height: 16, background: 'lime'}} />
+										Tilted title card
+									</div>
+								) : groupBackground ? (
+									<div
+										style={{
+											transform:
+												ancestor && shift
+													? 'translateX(' + shift + 'px)'
+													: undefined,
+											position: 'absolute',
+											inset: 0,
+										}}
+									>
+										<div
+											style={{
+												position: 'absolute',
+												left: 20,
+												top: 16,
+												width: 40,
+												height: 48,
+												opacity: 0.8,
+												background: groupBackground,
+												transform:
+													!ancestor && shift
+														? 'translateX(' + shift + 'px)'
+														: undefined,
+											}}
+										>
+											<div
+												style={{width: 16, height: 16, background: 'lime'}}
+											/>
+										</div>
 									</div>
 								) : (
 									'Title card'
@@ -1882,6 +1915,17 @@ test.for([
 				})
 			).blob({format: 'png'});
 		const ref = await render(39, 52);
+		if (groupBackground) {
+			const moved = await render(39.375, 52, 0.25);
+			expect(
+				(await compareNativePixels(ref, moved)).mismatchedPixels,
+			).toBeGreaterThan(0);
+			expect(
+				(await compareNativePixels(moved, await render(39, 52, 0.25)))
+					.mismatchedPixels,
+			).toBe(0);
+		}
+
 		for (const [x, y] of [
 			[39.375, 52],
 			[38.75, 52.375],

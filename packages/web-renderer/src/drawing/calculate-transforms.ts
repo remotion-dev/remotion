@@ -718,6 +718,11 @@ const composeTransforms = (
 		// The glyph ranges still include individual translate properties.
 		if (textParent) {
 			matrix.translateSelf(left - textParent.left, top - textParent.top);
+			if (origin) {
+				matrix.e += origin.x;
+				matrix.f += origin.y;
+			}
+
 			text.layerTop = textParent.top + pendingY;
 		} else if (
 			text.layerTop !== null ||
@@ -1550,7 +1555,7 @@ export const calculateTransforms = ({
 		},
 		// Wrapped text is painted as block content without a measurement span.
 		// Resolve its layer origin only when the SVG text path is actually used.
-		getTextMatrix: () =>
+		getTextMatrix: (origin: ProjectedOrigin | null = null) =>
 			hasCssTransform && canSnapText(null)
 				? composeTransforms(
 						transforms,
@@ -1561,7 +1566,7 @@ export const calculateTransforms = ({
 							disableTextSnap: null,
 							onlyBackgroundClipText: null,
 						},
-						null,
+						origin,
 					).matrix
 				: null,
 		hasIndividualTranslation: () =>
@@ -1597,11 +1602,14 @@ export const calculateTransforms = ({
 			box: DOMRect,
 			capture: DOMRect,
 			inherited: {x: number; y: number; scrollRoot: Element | null},
+			origin: ProjectedOrigin | null = null,
 		) => {
 			// Snap in layout space even when the layer starts between CSS pixels.
 			const local = layoutTranslation(false);
-			let x = local.x + inherited.x - capture.left;
-			let y = local.y + inherited.y - capture.top;
+			// Capturing an opacity layer can absorb a fractional transform
+			// into its cutout. Preserve that displacement after snapping.
+			let x = local.x + inherited.x + (origin?.pendingX ?? 0) - capture.left;
+			let y = local.y + inherited.y + (origin?.pendingY ?? 0) - capture.top;
 
 			// Measured bounds include scroll offsets outside precomposed layers.
 			const scrollRoot = inherited.scrollRoot ?? rootElement;
