@@ -10,6 +10,7 @@ import {
 } from './expect-native-pixels';
 import {
 	backdropFilter,
+	nestedBackdrop,
 	borderedBackdrop,
 	shadowedBackdrop,
 	backdropCaption,
@@ -177,5 +178,18 @@ test.runIf(server.browser === 'chromium')(
 			reference,
 			await actual.blob({format: 'png'}),
 		);
+	},
+);
+
+test.runIf(server.browser === 'chromium')(
+	'samples parent paint and earlier siblings inside nested backdrop roots',
+	async () => {
+		await expectNativePixels({
+			columns: 4,
+			cases: Array.from(
+				{length: nestedBackdrop.durationInFrames},
+				(_, frame) => ({composition: nestedBackdrop, frame}),
+			),
+		});
 	},
 );

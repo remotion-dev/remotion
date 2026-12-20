@@ -332,3 +332,71 @@ export const backdropCaption = {
 	fps: 30,
 	component: BackdropCaption,
 };
+
+const NestedBackdrop = () => {
+	const frame = useCurrentFrame();
+	const child = (
+		<div
+			style={{
+				position: 'absolute',
+				left: frame === 6 ? -16 : 48,
+				top: 36,
+				width: 128,
+				height: 52,
+				backdropFilter: 'invert(1)',
+			}}
+		>
+			{frame === 5 ? (
+				<div style={{width: 48, height: 32, backdropFilter: 'invert(1)'}} />
+			) : null}
+		</div>
+	);
+	return (
+		<AbsoluteFill style={{background: '#204060'}}>
+			<div
+				style={{
+					position: 'absolute',
+					left: 148,
+					width: 24,
+					height: 180,
+					background: 'white',
+				}}
+			/>
+			<div
+				style={{
+					position: 'absolute',
+					left: frame === 7 ? 48.375 : 48,
+					top: 28,
+					width: 224,
+					height: 124,
+					background: frame === 0 ? 'transparent' : '#ff000080',
+					backdropFilter: frame === 4 ? 'invert(1)' : 'blur(8px)',
+					borderRadius: frame === 3 ? 20 : 0,
+				}}
+			>
+				{frame === 2 ? (
+					<div
+						style={{
+							position: 'absolute',
+							left: 16,
+							top: 12,
+							width: 82,
+							height: 76,
+							background: 'gold',
+						}}
+					/>
+				) : null}
+				{frame === 1 ? <div>{child}</div> : child}
+			</div>
+		</AbsoluteFill>
+	);
+};
+
+export const nestedBackdrop = {
+	id: 'nested-backdrop',
+	component: NestedBackdrop,
+	width: 320,
+	height: 180,
+	fps: 30,
+	durationInFrames: 8,
+} as const;

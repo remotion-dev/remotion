@@ -1201,7 +1201,8 @@ export const processNode = async ({
 	using _fillOpacity = applyOpacityToFill
 		? {[Symbol.dispose]: setOpacity({ctx: context, opacity: fillOpacity})}
 		: null;
-	const {cleanupAfterChildren} = await drawElement({
+	const {cleanupAfterChildren, backdrop} = await drawElement({
+		waitForPageResponsiveness,
 		shadowBox: shadowBox?.draw ?? null,
 		rect,
 		computedStyle,
@@ -1242,6 +1243,39 @@ export const processNode = async ({
 		scale,
 		hidden,
 	});
+
+	if (backdrop === 'painted') return {type: 'captured-subtree'};
+	if (backdrop) {
+		const layer = await createLayer({
+			element,
+			cutout: backdrop,
+			transparent: true,
+			cssFilterSurface: false,
+			logLevel,
+			internalState: {
+				...internalState,
+				backdropRoot: {element, tinted: false},
+			},
+			onlyBackgroundClipText: false,
+			scale,
+			waitForPageResponsiveness,
+			onlyRoot: false,
+		});
+		context.save();
+		try {
+			context.resetTransform();
+			context.drawImage(
+				layer.canvas,
+				Math.round((backdrop.x - parentRect.x) * scale),
+				Math.round((backdrop.y - parentRect.y) * scale),
+			);
+		} finally {
+			context.restore();
+			layer.canvas.width = 0;
+		}
+
+		return {type: 'captured-subtree'};
+	}
 
 	if (applyOpacityToChild) {
 		const restore = setOpacity({ctx: context, opacity});

@@ -1,4 +1,6 @@
 import type {LogLevel} from 'remotion';
+import {compose} from '../compose';
+import {getBiggestBoundingClientRect} from '../get-biggest-bounding-client-rect';
 import type {InternalState} from '../internal-state';
 import {parseBorderRadius, setBorderRadius} from './border-radius';
 import {getNarrowerRect} from './clamp-rect-to-parent-bounds';
@@ -47,7 +49,67 @@ const clipBox = (
 	};
 };
 
+// A child filter samples the current backdrop root's foreground, including
+// previous siblings, but never the already filtered scene behind the root.
+const nestedBounds = (
+	element: HTMLElement | SVGElement,
+	parent: DOMRect,
+	state: InternalState,
+	scale: number,
+) => {
+	if (!element.firstElementChild) return null;
+	const descendants = element.getElementsByTagName('*');
+	for (let i = 0; i < descendants.length; i++) {
+		const style = getComputedStyle(descendants[i]);
+		if (
+			!style.backdropFilter ||
+			style.backdropFilter === 'none' ||
+			style.display === 'none'
+		)
+			continue;
+		const bounds = getBiggestBoundingClientRect(
+			element,
+			{
+				scope: 'subtree',
+				includePaintOutsets: true,
+				filterRoot: state.filterRoot,
+			},
+			'stacked-gradient',
+		);
+		// Snap outwards on the destination grid, preserving visible overflow.
+		const x = Math.max(0, Math.floor((bounds.left - parent.left) * scale));
+		const y = Math.max(0, Math.floor((bounds.top - parent.top) * scale));
+		const right = Math.ceil(
+			(Math.min(bounds.right, parent.right) - parent.left) * scale,
+		);
+		const bottom = Math.ceil(
+			(Math.min(bounds.bottom, parent.bottom) - parent.top) * scale,
+		);
+		const width = right - x;
+		const height = bottom - y;
+		if (
+			!(
+				width > 0 &&
+				height > 0 &&
+				width <= 16384 &&
+				height <= 16384 &&
+				width * height <= 16 * 1024 ** 2
+			)
+		)
+			return null;
+		return new DOMRect(
+			parent.left + x / scale,
+			parent.top + y / scale,
+			width / scale,
+			height / scale,
+		);
+	}
+
+	return null;
+};
+
 export const drawElement = async ({
+	waitForPageResponsiveness,
 	shadowBox,
 	rect,
 	computedStyle,
@@ -79,6 +141,9 @@ export const drawElement = async ({
 	internalState: InternalState;
 	scale: number;
 	hidden?: boolean;
+	waitForPageResponsiveness: Parameters<
+		typeof compose
+	>[0]['waitForPageResponsiveness'];
 }) => {
 	// A pseudo-element may explicitly restore visibility on a hidden host.
 	const decorated = hasGeneratedBoxes(element);
@@ -97,8 +162,13 @@ export const drawElement = async ({
 			return {cleanupAfterChildren: null};
 	}
 
-	let blurred = false;
-	const {backdropFilter} = computedStyle;
+	let blurred =
+		internalState.backdropRoot?.element === element &&
+		internalState.backdropRoot.tinted;
+	const backdropFilter =
+		internalState.backdropRoot?.element === element
+			? 'none'
+			: computedStyle.backdropFilter;
 	// Skip the user-agent check and list parsing on ordinary elements.
 	const chromiumBackdrop =
 		backdropFilter &&
@@ -129,17 +199,65 @@ export const drawElement = async ({
 		context.globalCompositeOperation === 'source-over'
 	) {
 		const drawBackdrop = colorFilter ? drawBackdropColor : drawBackdropBlur;
+		const bounds =
+			chromiumBackdrop &&
+			totalMatrix.isIdentity &&
+			computedStyle.boxShadow === 'none' &&
+			computedStyle.borderWidth === '0px' &&
+			!shadowBox
+				? nestedBounds(element, parentRect, internalState, scale)
+				: null;
+		// The rounded helper already owns a tinted foreground layer. Reuse
+		// it when all descendant paint fits, preserving its corner coverage.
+		const panel =
+			(bounds || internalState.backdropRoot) && scale === 1 && !hasCssTransform
+				? snapGradientBox(rect)
+				: rect;
+		const box =
+			bounds && radius > 0
+				? new DOMRect(
+						panel.x + parentRect.x,
+						panel.y + parentRect.y,
+						panel.width,
+						panel.height,
+					)
+				: null;
+		const contained =
+			bounds &&
+			box &&
+			bounds.left >= box.left &&
+			bounds.top >= box.top &&
+			bounds.right <= box.right &&
+			bounds.bottom <= box.bottom;
 		blurred = await drawBackdrop({
 			colorState: chromiumBackdrop ? internalState : null,
-			paintCaption:
-				drawContent &&
-				scale === 1 &&
-				element instanceof HTMLDivElement &&
-				computedStyle.overflow === 'visible' &&
-				computedStyle.display === 'block' &&
-				computedStyle.writingMode === 'horizontal-tb' &&
-				element.firstChild instanceof Text &&
-				element.firstChild === element.lastChild
+			paintCaption: contained
+				? {
+						element,
+						draw: (ctx) =>
+							compose({
+								element,
+								context: ctx,
+								parentRect: box,
+								scale,
+								internalState: {
+									...internalState,
+									backdropRoot: {element, tinted: true},
+								},
+								logLevel,
+								onlyBackgroundClipText: false,
+								onlyRoot: false,
+								waitForPageResponsiveness,
+							}),
+					}
+				: drawContent &&
+					  scale === 1 &&
+					  element instanceof HTMLDivElement &&
+					  computedStyle.overflow === 'visible' &&
+					  computedStyle.display === 'block' &&
+					  computedStyle.writingMode === 'horizontal-tb' &&
+					  element.firstChild instanceof Text &&
+					  element.firstChild === element.lastChild
 					? {
 							element,
 							draw: (ctx) =>
@@ -156,7 +274,10 @@ export const drawElement = async ({
 						}
 					: null,
 			radius,
-			tint: computedStyle.backgroundColor,
+			tint:
+				bounds && !contained
+					? 'rgba(0, 0, 0, 0)'
+					: computedStyle.backgroundColor,
 			shadow:
 				radius > 0 && computedStyle.boxShadow !== 'none'
 					? computedStyle.boxShadow.replace(
@@ -171,13 +292,18 @@ export const drawElement = async ({
 			context,
 			ownerDocument: element.ownerDocument,
 			filter: computedStyle.backdropFilter,
-			left: (rect.x + totalMatrix.e) * scale,
-			top: (rect.y + totalMatrix.f) * scale,
-			width: rect.width * scale,
-			height: rect.height * scale,
+			left: (panel.x + totalMatrix.e) * scale,
+			top: (panel.y + totalMatrix.f) * scale,
+			width: panel.width * scale,
+			height: panel.height * scale,
 			scale,
 		});
 		if (!blurred) internalState.onBackdropBlurFailure?.();
+		if (bounds && blurred)
+			return {
+				cleanupAfterChildren: null,
+				backdrop: contained ? ('painted' as const) : bounds,
+			};
 	}
 
 	const {backgroundImage, backgroundColor} = computedStyle;
