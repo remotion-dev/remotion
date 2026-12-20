@@ -1088,14 +1088,15 @@ test.for([
 	'inverse mask',
 	'vertical cancellation',
 	'reflected',
+	'reflected mask',
 ] as const)(
 	'retains the %s caption across a fractional layout shift',
 	async (mode, t) => {
 		if (t.task.file.projectName !== 'chromium') return t.skip();
 		const vertical = mode === 'vertical cancellation';
-		const reflected = mode === 'reflected';
+		const reflected = mode === 'reflected' || mode === 'reflected mask';
 		const inverse = mode !== 'mask' && !vertical && !reflected;
-		const masked = mode !== 'inverse' && !vertical && !reflected;
+		const masked = mode !== 'inverse' && !vertical && mode !== 'reflected';
 		// The quarter-pixel shift becomes 32px in the outer layer, larger than the caption.
 		const scene = (top: number) => ({
 			...composition,
@@ -1173,9 +1174,10 @@ test.for([
 	},
 );
 
-test.for([90, 45, 30])(
-	'keeps a %i degree opacity caption on its local baseline',
-	async (angle, t) => {
+test.for([90, 45, 30, 'clip'] as const)(
+	'keeps a rotated %s caption on its local baseline',
+	async (mode, t) => {
+		const angle = mode === 'clip' ? 90 : mode;
 		if (t.task.file.projectName !== 'chromium') return t.skip();
 		const render = async (
 			top: number,
@@ -1189,20 +1191,33 @@ test.for([90, 45, 30])(
 						width: 520,
 						height: 400,
 						component: () => (
-							<div
-								style={{
-									position: 'relative',
-									top,
-									left: left ?? undefined,
-									translate: translate ?? undefined,
-									opacity: 0.5,
-									font: '200px/300px Arial',
-									transform: 'translateX(400px) rotate(' + angle + 'deg)',
-									transformOrigin: '0 0',
-								}}
-							>
-								A
-							</div>
+							<>
+								{mode === 'clip' ? (
+									<svg width={0} height={0} style={{position: 'absolute'}}>
+										<defs>
+											<clipPath id="caption-window">
+												<rect width={520} height={400} />
+											</clipPath>
+										</defs>
+									</svg>
+								) : null}
+								<div
+									style={{
+										position: 'relative',
+										top,
+										left: left ?? undefined,
+										translate: translate ?? undefined,
+										opacity: mode === 'clip' ? 1 : 0.5,
+										clipPath:
+											mode === 'clip' ? 'url(#caption-window)' : undefined,
+										font: '200px/300px Arial',
+										transform: 'translateX(400px) rotate(' + angle + 'deg)',
+										transformOrigin: '0 0',
+									}}
+								>
+									A
+								</div>
+							</>
 						),
 					},
 					frame: 0,

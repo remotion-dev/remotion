@@ -439,12 +439,12 @@ export const processNode = async ({
 		dimensions.height,
 	);
 
-	const unfilteredOpacity =
-		opacity < 1 &&
+	const unfilteredGroup =
 		!precompositing.needsMaskImage &&
-		!precompositing.needsSvgClip &&
 		!precompositing.needsFilterPrecompositing &&
 		!precompositing.needsBlendMode;
+	const unfilteredOpacity =
+		unfilteredGroup && opacity < 1 && !precompositing.needsSvgClip;
 	const unitTransform =
 		totalMatrix.a === 1 &&
 		totalMatrix.d === 1 &&
@@ -457,9 +457,10 @@ export const processNode = async ({
 	// Chromium rounds a solid CSS fill like a direct canvas paint. Firefox
 	// instead matches the image composite. The inner layer must not apply
 	// opacity a second time.
-	const userAgent = unfilteredOpacity
-		? (element.ownerDocument.defaultView?.navigator.userAgent ?? '')
-		: '';
+	const userAgent =
+		unfilteredOpacity || precompositing.needsSvgClip !== null
+			? (element.ownerDocument.defaultView?.navigator.userAgent ?? '')
+			: '';
 	const canDistributeOpacity =
 		plainOpacity &&
 		precompositing.needsIsolation &&
@@ -555,9 +556,10 @@ export const processNode = async ({
 		let rotatedTop = internalState.textPivotY;
 		if (needsGroup) {
 			const rotated = Boolean(
-				!precomposeRect &&
 				scale === 1 &&
-				unfilteredOpacity &&
+				unfilteredGroup &&
+				((!precomposeRect && unfilteredOpacity) ||
+					precompositing.needsSvgClip !== null) &&
 				totalMatrix.is2D &&
 				(totalMatrix.b || totalMatrix.c) &&
 				rotatedTop === null &&
@@ -585,9 +587,15 @@ export const processNode = async ({
 				const dx = dimensions.left - snapped.left;
 				const dy = dimensions.top - snapped.top;
 
-				bounds.x -= dx;
-				bounds.y -= dy;
-				precomposeRect = roundToExpandRect(bounds);
+				const capture = precomposeRect
+					? getWiderRectAndExpand({
+							firstRect: precomposeRect,
+							secondRect: bounds,
+						})
+					: bounds;
+				capture.x -= dx;
+				capture.y -= dy;
+				precomposeRect = roundToExpandRect(capture);
 				precomposeRect.x += dx;
 				precomposeRect.y += dy;
 				totalMatrix.e -= dx;
@@ -1382,7 +1390,7 @@ export const processNode = async ({
 		computedStyle.backgroundClip.includes('text') &&
 		(unitTransform ||
 			(totalMatrix.is2D &&
-				totalMatrix.a > 0 &&
+				totalMatrix.a !== 0 &&
 				totalMatrix.d > 0 &&
 				totalMatrix.d !== 1 &&
 				totalMatrix.b === 0 &&
