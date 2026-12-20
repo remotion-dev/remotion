@@ -2040,3 +2040,74 @@ test.for([
 			.mismatchedPixels,
 	).toBe(0);
 });
+
+test.for([
+	{axis: 'x', solid: false},
+	{axis: 'y', solid: false},
+	{axis: 'x', solid: true},
+	{axis: 'y', solid: true},
+] as const)(
+	'retains outer $axis translation when capturing an opacity group before a tilted card (solid=$solid)',
+	async ({axis, solid}, t) => {
+		if (t.task.file.projectName !== 'chromium') return t.skip();
+		const render = async (individual: boolean) =>
+			(
+				await renderStillOnWeb({
+					composition: {
+						...fractionalCard('orthographic'),
+						width: 240,
+						height: 200,
+						component: () => (
+							<div
+								style={{
+									position: 'absolute',
+									inset: 0,
+									translate: individual
+										? axis === 'x'
+											? '0.5px 0'
+											: '0 0.5px'
+										: undefined,
+									transform: individual
+										? undefined
+										: axis === 'x'
+											? 'translateX(0.5px)'
+											: 'translateY(0.5px)',
+								}}
+							>
+								<div
+									style={{
+										position: 'absolute',
+										inset: 0,
+										background: 'navy',
+										opacity: 0.8,
+									}}
+								>
+									<div
+										style={{
+											position: 'absolute',
+											left: 30.375,
+											top: 30.375,
+											width: 160,
+											height: 120,
+											background: solid
+												? 'red'
+												: 'linear-gradient(90deg,red,blue)',
+											transform: 'rotateX(25deg)',
+										}}
+									/>
+								</div>
+							</div>
+						),
+					},
+					frame: 0,
+					licenseKey: 'free-license',
+					inputProps: {},
+					allowHtmlInCanvas: false,
+				})
+			).blob({format: 'png'});
+		expect(
+			(await compareNativePixels(await render(false), await render(true)))
+				.mismatchedPixels,
+		).toBe(0);
+	},
+);

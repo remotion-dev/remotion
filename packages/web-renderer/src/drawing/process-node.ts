@@ -443,15 +443,32 @@ export const processNode = async ({
 		internalState.projectedOrigin?.root === rootElement
 			? internalState.projectedOrigin
 			: null;
+	const inherited = internalState.layoutTranslation;
+	// An opacity capture can leave an outer translation in the measured
+	// bounds after the translating ancestor has left the transform chain.
+	// Rebase the plane and its parent together so the offset survives snapping.
+	const alignment =
+		origin ??
+		(precompositing.needs3DTransformViaWebGL && (inherited.x || inherited.y)
+			? {
+					root: rootElement,
+					includesTranslation: false,
+					pendingX: null,
+					pendingY: null,
+					x: inherited.x,
+					y: inherited.y,
+				}
+			: null);
 	const plane =
 		scale === 1 && precompositing.needs3DTransformViaWebGL && !preserve3d
-			? getTexturePlacement(element, transforms, origin)
+			? getTexturePlacement(element, transforms, alignment)
 			: null;
 	// A solid face can snap to this grid without needing a texture.
-	const projectedParent = origin
+	const grid = plane ? alignment : origin;
+	const projectedParent = grid
 		? new DOMRect(
-				parentRect.x - origin.x,
-				parentRect.y - origin.y,
+				parentRect.x - grid.x,
+				parentRect.y - grid.y,
 				parentRect.width,
 				parentRect.height,
 			)
@@ -667,7 +684,7 @@ export const processNode = async ({
 		const fill =
 			generated ??
 			(!hidden && ((!needsGroup && context.filter === 'none') || opacity < 1)
-				? getProjectedFill(element, transforms, origin)
+				? getProjectedFill(element, transforms, grid)
 				: null);
 		const snappedFill =
 			origin && !plane && !candidate && fill && fill.dimensions !== dimensions
@@ -1177,8 +1194,8 @@ export const processNode = async ({
 							layoutTranslation: {
 								scrollRoot:
 									internalState.layoutTranslation.scrollRoot ?? rootElement,
-								x: internalState.layoutTranslation.x + outer.x,
-								y: internalState.layoutTranslation.y + outer.y,
+								x: plane ? 0 : inherited.x + outer.x,
+								y: plane ? 0 : inherited.y + outer.y,
 							},
 							// Intermediate layers keep the parent grid when their
 							// capture is aligned with the enclosing raster.
