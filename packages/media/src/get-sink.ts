@@ -1,6 +1,10 @@
 import type {LogLevel} from 'remotion';
 import {Internals} from 'remotion';
 import {
+	getMaxSourceCacheSize,
+	getMaxSourceCacheSizeFromBudget,
+} from './max-cache-size';
+import {
 	getMediaRequestInitFingerprint,
 	normalizeMediaRequestInit,
 	type MediaRequestInit,
@@ -141,8 +145,17 @@ export const makeSinkManager = ({
 					{logLevel, tag: '@remotion/media'},
 					`Sink for ${src} was not found, creating new sink`,
 				);
+				const windowLimit = getMaxSourceCacheSize(logLevel);
+				// Web renders can set a smaller budget through React context.
+				// Keep the existing limit for direct network URLs to avoid extra fetches.
 				sink = makeSinks({
 					src,
+					maxSourceCacheSize: src.startsWith('blob:')
+						? Math.min(
+								windowLimit,
+								getMaxSourceCacheSizeFromBudget(maxCacheSize),
+							)
+						: windowLimit,
 					logLevel,
 					credentials,
 					requestInit: normalizedRequestInit,

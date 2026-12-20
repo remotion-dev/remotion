@@ -15,7 +15,6 @@ import {canBrowserUseWebGl2} from '../browser-can-use-webgl2';
 import {getDurationOrCompute} from '../get-duration-or-compute';
 import {resolveAudioTrack} from '../helpers/resolve-audio-track';
 import {isNetworkError} from '../is-type-of-error';
-import {getMaxSourceCacheSize} from '../max-cache-size';
 import {makeOfflineMediaFetch} from '../offline-media-fetch';
 import type {MediaRequestInit} from '../request-init';
 import {resolveRequestInit} from '../request-init';
@@ -51,6 +50,7 @@ export type VideoSinkResult =
 
 export const makeSinks = ({
 	src,
+	maxSourceCacheSize,
 	logLevel,
 	credentials,
 	requestInit,
@@ -58,6 +58,7 @@ export const makeSinks = ({
 	onReadCacheBytesChanged,
 }: {
 	src: string;
+	maxSourceCacheSize: number;
 	logLevel: LogLevel;
 	credentials: RequestCredentials | undefined;
 	requestInit: MediaRequestInit | undefined;
@@ -66,7 +67,6 @@ export const makeSinks = ({
 }) => {
 	const resolvedRequestInit = resolveRequestInit({credentials, requestInit});
 	const recovery = makeOfflineMediaFetch(onOfflineWait);
-	const maxSourceCacheSize = getMaxSourceCacheSize(logLevel);
 	const input = new Input({
 		formats: ALL_FORMATS,
 		source: new UrlSource(src, {
