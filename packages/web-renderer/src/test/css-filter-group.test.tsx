@@ -1297,3 +1297,59 @@ test('reserves the full text shadow fade on a filtered caption', (t) => {
 		),
 	).toBeGreaterThanOrEqual(60);
 });
+
+test.for(['rows', 'columns'])(
+	'keeps enlarged filtered %s sharp',
+	async (axis, t) => {
+		if (!('filter' in OffscreenCanvasRenderingContext2D.prototype))
+			return t.skip();
+		const rows = axis === 'rows';
+		const result = await renderStillOnWeb({
+			composition: {
+				id: 'scaled-filter-' + axis,
+				width: 40,
+				height: 40,
+				durationInFrames: 1,
+				fps: 30,
+				component: () => (
+					<div
+						style={{
+							width: rows ? 40 : 20,
+							height: rows ? 20 : 40,
+							filter: 'brightness(2)',
+							transformOrigin: '0 0',
+							transform: rows ? 'scale(1,2)' : 'scale(2,1)',
+						}}
+					>
+						{Array.from({length: 20}, (_, i) => (
+							<div
+								key={i}
+								style={{
+									position: 'absolute',
+									left: rows ? 0 : i,
+									top: rows ? i : 0,
+									width: rows ? 40 : 1,
+									height: rows ? 1 : 40,
+									backgroundColor: i % 2 ? 'white' : 'black',
+								}}
+							/>
+						))}
+					</div>
+				),
+			},
+			frame: 0,
+			licenseKey: 'free-license',
+			inputProps: {},
+			allowHtmlInCanvas: false,
+		});
+		const ctx = (await result.canvas()).getContext('2d')!;
+		const actual = ctx.getImageData(0, 0, 40, 40).data;
+		const expected = new Uint8ClampedArray(actual.length);
+		for (let i = 0; i < 1600; i++) {
+			const at = rows ? Math.floor(i / 40) : i % 40;
+			expected.set(at % 4 < 2 ? [0, 0, 0, 255] : [255, 255, 255, 255], 4 * i);
+		}
+
+		expect(actual).toEqual(expected);
+	},
+);

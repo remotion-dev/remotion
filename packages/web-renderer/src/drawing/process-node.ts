@@ -787,13 +787,16 @@ export const processNode = async ({
 			filter &&
 			!filter.includes('url(') &&
 			getLinearLayers(computedStyle) !== null;
+		const canvasGroup = filter && isCanvasFilterGroup(element, filter);
 		const fullLayer = getPrecomposedLayerGeometry({
 			dimensions,
 			precomposeRect,
 			totalMatrix,
 			parentRect,
 			scale,
-			preserveGradientDensity: Boolean(filteredGradients),
+			// A stretched filter surface can soften hard edges between children
+			// in the same way as hard stops in a gradient.
+			preserveGradientDensity: Boolean(filteredGradients || canvasGroup),
 			is3DPrecomposition,
 		});
 
@@ -805,8 +808,7 @@ export const processNode = async ({
 			(filter?.includes('blur(') || filter?.includes('drop-shadow(')) &&
 			!filter.includes('url(') &&
 			((element.currentCSSZoom ?? 1) !== 1 || element.childElementCount > 0);
-		const boundedFilter =
-			spatialFilter || (filter && isCanvasFilterGroup(element, filter));
+		const boundedFilter = spatialFilter || canvasGroup;
 		const clipToParent =
 			// Crop the capture only. handleMask positions its tiles against
 			// the original element dimensions, independent of the layer rect.
