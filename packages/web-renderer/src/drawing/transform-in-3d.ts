@@ -169,7 +169,7 @@ const createHelperCanvas = ({
 export const transformIn3d = ({
 	matrix,
 	sourceCanvas,
-	requireTexture = false,
+	requireTexture,
 	adjustment,
 	sourceRect,
 	destRect,
@@ -179,7 +179,7 @@ export const transformIn3d = ({
 	sourceRect: DOMRect;
 	matrix: DOMMatrix;
 	sourceCanvas: OffscreenCanvas | HTMLCanvasElement;
-	requireTexture?: boolean;
+	requireTexture: boolean;
 	adjustment: Float32Array | null;
 	destRect: DOMRect;
 	internalState: InternalState;

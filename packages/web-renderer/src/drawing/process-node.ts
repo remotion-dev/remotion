@@ -743,6 +743,25 @@ export const processNode = async ({
 			filter &&
 			!filter.includes('url(') &&
 			getLinearLayers(computedStyle) !== null;
+		// A rounded backdrop needs the original border box for its mask.
+		// Cropping the box before painting creates corners at the viewport edge.
+		if (
+			is3DPrecomposition &&
+			scale === 1 &&
+			computedStyle.backdropFilter &&
+			computedStyle.backdropFilter !== 'none' &&
+			parseFloat(computedStyle.borderRadius) > 0
+		) {
+			const expanded = roundToExpandRect(
+				getWiderRectAndExpand({
+					firstRect: precomposeRect,
+					secondRect: dimensions,
+				}),
+			);
+			if (expanded.width <= 4096 && expanded.height <= 4096)
+				precomposeRect = expanded;
+		}
+
 		const fullLayer = getPrecomposedLayerGeometry({
 			dimensions,
 			precomposeRect,

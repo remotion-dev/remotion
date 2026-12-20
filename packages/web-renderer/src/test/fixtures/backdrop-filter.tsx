@@ -335,6 +335,25 @@ export const backdropCaption = {
 
 const ProjectedBackdrop = () => {
 	const frame = useCurrentFrame();
+	if (frame === 2) {
+		return (
+			<AbsoluteFill style={{backgroundColor: 'black'}}>
+				<div
+					style={{
+						position: 'absolute',
+						left: -20,
+						top: 12,
+						width: 112,
+						height: 72,
+						transform: 'translateZ(1px)',
+						borderRadius: 12,
+						backdropFilter: 'invert(1)',
+					}}
+				/>
+			</AbsoluteFill>
+		);
+	}
+
 	return (
 		<AbsoluteFill style={{backgroundColor: 'black'}}>
 			{[4, 52, 65, 86, 98, 152].map((left, index) => {
@@ -377,6 +396,6 @@ export const projectedBackdrop = {
 	width: 160,
 	height: 96,
 	fps: 30,
-	durationInFrames: 2,
+	durationInFrames: 3,
 	component: ProjectedBackdrop,
 };

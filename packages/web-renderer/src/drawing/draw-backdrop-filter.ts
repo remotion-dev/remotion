@@ -263,7 +263,7 @@ export const getBackdropBlurPlan = ({
 };
 
 type BackdropOptions = {
-	plane?: InternalState['projectedBackdrop'];
+	plane: InternalState['projectedBackdrop'];
 	colorState: InternalState | null;
 	context: OffscreenCanvasRenderingContext2D;
 	ownerDocument: Document;
@@ -653,6 +653,7 @@ export const drawBackdropBlur = async ({
 		if (adjustment && colorState && after) {
 			try {
 				resized = transformIn3d({
+					requireTexture: false,
 					sourceCanvas: backdrop,
 					sourceRect: new DOMRect(
 						-padding,

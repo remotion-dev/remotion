@@ -135,7 +135,7 @@ export const drawElement = async ({
 				: null;
 		// The projection can crop a panel that extends beyond the viewport.
 		const panel =
-			plane && scale === 1
+			plane && scale === 1 && !radius
 				? getNarrowerRect({
 						firstRect: snapGradientBox(rect),
 						secondRect: new DOMRect(

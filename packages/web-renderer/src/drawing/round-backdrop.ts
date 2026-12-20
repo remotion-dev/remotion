@@ -199,7 +199,7 @@ const maskCorners = ({
 				const coverage = softwareMask
 					? softwareMask[offset + 3] / 255
 					: cornerCoverage(x, y, radius, clip);
-				if (coverage >= 1) continue;
+				if (coverage >= 1 || data[offset + 3] === 0) continue;
 				if (data[offset + 3] !== 255) return false;
 				const alpha = Math.round(255 * Math.max(0, coverage));
 				data[offset + 3] = alpha;

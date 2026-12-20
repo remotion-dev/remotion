@@ -187,3 +187,12 @@ test.runIf(server.browser === 'chromium')(
 		);
 	},
 );
+test.runIf(server.browser === 'chromium')(
+	'clips the projected panel without creating new corners',
+	async () => {
+		await expectNativePixels({
+			columns: 1,
+			cases: [{composition: projectedBackdrop, frame: 2}],
+		});
+	},
+);
