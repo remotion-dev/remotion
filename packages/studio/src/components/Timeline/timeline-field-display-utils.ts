@@ -1,8 +1,4 @@
-import {
-	parseEditorScale,
-	parseEditorTranslateWithUnits,
-	serializeEditorTranslateWithUnits,
-} from '@remotion/sdk';
+import {parseEditorScale, parseEditorTranslateWithUnits} from '@remotion/sdk';
 import type {InteractivitySchemaField} from 'remotion';
 import {
 	formatTimelineNumber,
@@ -11,7 +7,10 @@ import {
 	normalizeTimelineNumber,
 	roundToDecimalPlaces,
 } from './timeline-field-utils';
-import {parseCssRotationToDegrees} from './timeline-rotation-utils';
+import {
+	parseCssRotationToDegrees,
+	parseCssRotationToEuler,
+} from './timeline-rotation-utils';
 import {parseTransformOrigin} from './transform-origin-utils';
 
 const DISPLAY_FALLBACK_DECIMAL_PLACES = 3;
@@ -117,153 +116,128 @@ const formatNumberTimelineFieldValueForDisplay = ({
 		: normalizedValue.toFixed(stepDecimals);
 };
 
+type DisplayMode = 'text' | '2d' | '3d';
+
+export type TimelineDisplayValue =
+	| string
+	| {
+			readonly type:
+				| 'translate'
+				| 'transform-origin'
+				| 'scale'
+				| 'uv-coordinate'
+				| 'rotation-css';
+			readonly values: readonly string[];
+	  };
+
 const formatRotationTimelineFieldValueForDisplay = ({
+	mode,
 	fieldSchema,
 	value,
 }: {
+	readonly mode: DisplayMode;
 	readonly fieldSchema: Extract<
 		InteractivitySchemaField,
 		{type: 'rotation-css'} | {type: 'rotation-degrees'}
 	>;
 	readonly value: unknown;
-}): string | null => {
-	const configuredStep =
-		fieldSchema.type === 'rotation-css' ||
-		fieldSchema.type === 'rotation-degrees'
-			? fieldSchema.step
-			: undefined;
+}): TimelineDisplayValue | null => {
 	const decimalPlaces = getTimelineDisplayDecimalPlaces({
 		defaultDecimalPlaces: 1,
-		step: configuredStep,
+		step: fieldSchema.step,
 	});
+	const formatAngle = (angle: number) =>
+		`${formatTimelineNumber({decimalPlaces, fixed: false, value: angle})}°`;
+	if (fieldSchema.type === 'rotation-css' && mode !== 'text') {
+		const angles = parseCssRotationToEuler(String(value ?? '0deg'));
+		return mode === '3d' || angles[0] !== 0 || angles[1] !== 0
+			? {type: fieldSchema.type, values: angles.map(formatAngle)}
+			: formatAngle(angles[2]);
+	}
+
 	const degrees =
 		fieldSchema.type === 'rotation-css'
 			? parseCssRotationToDegrees(String(value ?? '0deg'))
 			: getFiniteNumericValue(value);
-
-	if (degrees === null || !Number.isFinite(degrees)) {
-		return null;
-	}
-
-	return `${formatTimelineNumber({
-		decimalPlaces,
-		fixed: false,
-		value: normalizeTimelineNumber(degrees),
-	})}\u00B0`;
+	return degrees === null || !Number.isFinite(degrees)
+		? null
+		: formatAngle(degrees);
 };
 
 const formatScaleTimelineFieldValueForDisplay = ({
 	fieldSchema,
 	value,
+	mode,
 }: {
 	readonly fieldSchema: Extract<InteractivitySchemaField, {type: 'scale'}>;
 	readonly value: unknown;
-}): string => {
+	readonly mode: DisplayMode;
+}): TimelineDisplayValue => {
 	const decimalPlaces = getTimelineDisplayDecimalPlaces({
 		defaultDecimalPlaces: 3,
 		step: fieldSchema.step,
 	});
 	const formatScalePart = (part: number) =>
-		formatTimelineNumber({
-			decimalPlaces,
-			fixed: true,
-			value: part,
-		});
+		formatTimelineNumber({decimalPlaces, fixed: true, value: part});
 	const [x, y, z] = parseEditorScale(value);
-	const parts = x === y && z === 1 ? [x] : z === 1 ? [x, y] : [x, y, z];
-
-	return parts.map(formatScalePart).join(' ');
-};
-
-const formatTranslateCoordinateForDisplay = (
-	value: number,
-	decimalPlaces: number,
-) =>
-	`${formatTimelineNumber({
-		decimalPlaces,
-		fixed: false,
-		value,
-	})}px`;
-
-const formatTranslateTimelineFieldValueForDisplay = ({
-	fieldSchema,
-	value,
-}: {
-	readonly fieldSchema: Extract<InteractivitySchemaField, {type: 'translate'}>;
-	readonly value: unknown;
-}): string | null => {
-	const decimalPlaces = getTimelineDisplayDecimalPlaces({
-		defaultDecimalPlaces: 1,
-		step: fieldSchema.step,
-	});
-	const numericValue = getFiniteNumericValue(value);
-
-	if (numericValue !== null) {
-		return formatTranslateCoordinateForDisplay(numericValue, decimalPlaces);
+	if (mode === 'text' && x === y && z === 1) {
+		return formatScalePart(x);
 	}
 
-	const translate = parseEditorTranslateWithUnits(String(value ?? '0px 0px'));
-	return translate === null
-		? null
-		: serializeEditorTranslateWithUnits({translate, decimalPlaces});
+	const axes = mode === '3d' || z !== 1 ? [x, y, z] : [x, y];
+	return {type: fieldSchema.type, values: axes.map(formatScalePart)};
 };
 
-const formatTransformOriginAxisValueForDisplay = ({
-	decimalPlaces,
-	unit,
-	value,
-}: {
-	readonly decimalPlaces: number;
-	readonly unit: '%' | 'px';
-	readonly value: number;
-}) => {
-	return `${formatTimelineNumber({
-		decimalPlaces,
-		fixed: false,
-		value,
-	})}${unit}`;
-};
-
-const formatTransformOriginTimelineFieldValueForDisplay = ({
+const formatPositionTimelineFieldValueForDisplay = ({
 	fieldSchema,
 	value,
+	mode,
 }: {
 	readonly fieldSchema: Extract<
 		InteractivitySchemaField,
-		{type: 'transform-origin'}
+		{type: 'translate'} | {type: 'transform-origin'}
 	>;
 	readonly value: unknown;
-}): string | null => {
+	readonly mode: DisplayMode;
+}): TimelineDisplayValue | null => {
+	const {type} = fieldSchema;
 	const decimalPlaces = getTimelineDisplayDecimalPlaces({
-		defaultDecimalPlaces: 2,
+		defaultDecimalPlaces: type === 'translate' ? 1 : 2,
 		step: fieldSchema.step,
 	});
+	const formatAxis = ({value: n, unit}: {value: number; unit: 'px' | '%'}) =>
+		`${formatTimelineNumber({decimalPlaces, fixed: false, value: n})}${unit}`;
 	const numericValue = getFiniteNumericValue(value);
-
-	if (numericValue !== null) {
-		return formatTransformOriginAxisValueForDisplay({
-			decimalPlaces,
-			unit: '%',
+	if (
+		numericValue !== null &&
+		(mode === 'text' || numericValue !== 0 || type === 'transform-origin')
+	) {
+		return formatAxis({
 			value: numericValue,
+			unit: type === 'translate' ? 'px' : '%',
 		});
 	}
 
-	const parsed = parseTransformOrigin(value);
-	if (parsed === null) {
-		return null;
+	if (type === 'translate') {
+		const translate = parseEditorTranslateWithUnits(String(value ?? '0px 0px'));
+		if (translate === null) return null;
+		const [x, y, z] = translate;
+		const showZ =
+			mode === '3d' || (z !== null && (mode === 'text' || z.value !== 0));
+		const xy = [formatAxis(x), formatAxis(y)];
+		return {
+			type,
+			values: showZ ? [...xy, z === null ? '0px' : formatAxis(z)] : xy,
+		};
 	}
 
-	const xy = `${formatTransformOriginAxisValueForDisplay({
-		decimalPlaces,
-		unit: parsed.x.unit,
-		value: parsed.x.value,
-	})} ${formatTransformOriginAxisValueForDisplay({
-		decimalPlaces,
-		unit: parsed.y.unit,
-		value: parsed.y.value,
-	})}`;
-
-	return parsed.z === null ? xy : `${xy} ${parsed.z}`;
+	const parsed = parseTransformOrigin(value);
+	if (parsed === null) return null;
+	const showDepth =
+		mode === '3d' ||
+		(parsed.z !== null && (mode === 'text' || parseFloat(parsed.z) !== 0));
+	const axes = [formatAxis(parsed.x), formatAxis(parsed.y)];
+	return {type, values: showDepth ? [...axes, parsed.z ?? '0px'] : axes};
 };
 
 const formatUvCoordinatePartForDisplay = (
@@ -285,7 +259,7 @@ const formatUvCoordinateTimelineFieldValueForDisplay = ({
 		{type: 'uv-coordinate'}
 	>;
 	readonly value: unknown;
-}): string | null => {
+}): TimelineDisplayValue | null => {
 	const decimalPlaces = getTimelineDisplayDecimalPlaces({
 		defaultDecimalPlaces: 2,
 		step: fieldSchema.step,
@@ -304,19 +278,23 @@ const formatUvCoordinateTimelineFieldValueForDisplay = ({
 		return null;
 	}
 
-	return `${formatUvCoordinatePartForDisplay(
-		value[0],
-		decimalPlaces,
-	)}, ${formatUvCoordinatePartForDisplay(value[1], decimalPlaces)}`;
+	return {
+		type: fieldSchema.type,
+		values: value.map((axis) =>
+			formatUvCoordinatePartForDisplay(axis, decimalPlaces),
+		),
+	};
 };
 
-export const formatTimelineFieldValueForDisplay = ({
+export const getTimelineFieldDisplayValue = ({
+	mode,
 	fieldSchema,
 	value,
 }: {
+	readonly mode: DisplayMode;
 	readonly fieldSchema: InteractivitySchemaField | undefined;
 	readonly value: unknown;
-}): string => {
+}): TimelineDisplayValue => {
 	if (!fieldSchema) {
 		return formatUnknownTimelineValueForDisplay(value);
 	}
@@ -335,24 +313,27 @@ export const formatTimelineFieldValueForDisplay = ({
 		case 'rotation-css':
 		case 'rotation-degrees':
 			return (
-				formatRotationTimelineFieldValueForDisplay({fieldSchema, value}) ??
-				formatUnknownTimelineValueForDisplay(value)
+				formatRotationTimelineFieldValueForDisplay({
+					fieldSchema,
+					value,
+					mode,
+				}) ?? formatUnknownTimelineValueForDisplay(value)
 			);
 
 		case 'scale':
-			return formatScaleTimelineFieldValueForDisplay({fieldSchema, value});
+			return formatScaleTimelineFieldValueForDisplay({
+				fieldSchema,
+				value,
+				mode,
+			});
 
 		case 'translate':
-			return (
-				formatTranslateTimelineFieldValueForDisplay({fieldSchema, value}) ??
-				formatUnknownTimelineValueForDisplay(value)
-			);
-
 		case 'transform-origin':
 			return (
-				formatTransformOriginTimelineFieldValueForDisplay({
+				formatPositionTimelineFieldValueForDisplay({
 					fieldSchema,
 					value,
+					mode,
 				}) ?? formatUnknownTimelineValueForDisplay(value)
 			);
 
@@ -383,3 +364,16 @@ export const formatTimelineFieldValueForDisplay = ({
 			throw new Error(`Unsupported field type: ${fieldSchema satisfies never}`);
 	}
 };
+
+export const getTimelineDisplayText = (label: TimelineDisplayValue): string =>
+	typeof label === 'string'
+		? label
+		: label.values.join(label.type === 'uv-coordinate' ? ', ' : ' ');
+
+export const formatTimelineFieldValueForDisplay = (options: {
+	readonly fieldSchema: InteractivitySchemaField | undefined;
+	readonly value: unknown;
+}): string =>
+	getTimelineDisplayText(
+		getTimelineFieldDisplayValue({...options, mode: 'text'}),
+	);

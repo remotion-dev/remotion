@@ -88,10 +88,7 @@ export const duplicateCompositionHandler: ApiHandler<
 					})),
 					logLevel,
 					remotionRoot,
-					description: {
-						undoMessage: `↩️  Duplication of composition "${request.idToDuplicate}" to "${request.newId}"`,
-						redoMessage: `↪️  Duplication of composition "${request.idToDuplicate}" to "${request.newId}"`,
-					},
+					actionLabel: `Duplicate composition "${request.idToDuplicate}" as "${request.newId}"`,
 					entryType: 'duplicate-composition',
 					suppressHmrOnFileRestore: false,
 					undoRedoNavigation: request.undoRedoNavigation,

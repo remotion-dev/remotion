@@ -76,6 +76,7 @@ export const computeCanUpdateDefaultProps = async ({
 		const result = computeCanUpdateDefaultPropsFromContent(
 			input,
 			compositionId,
+			symbolicatedStack,
 		);
 
 		if (
@@ -89,7 +90,7 @@ export const computeCanUpdateDefaultProps = async ({
 			return {
 				result: {
 					canUpdate: false,
-					reason: `Could not determine which file registers this composition, checked the root file: ${result.reason}`,
+					reason: `Studio checked the root file because it couldn’t locate the registration file. ${result.reason}`,
 				},
 				compositionFile,
 			};

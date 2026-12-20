@@ -77,5 +77,8 @@ export const makeRenderResourceManager = (
 	};
 };
 
-export const RenderResourceManagerContext =
-	React.createContext<RenderResourceManager | null>(null);
+export const RenderResourceManagerContext = React.createContext<{
+	readonly manager: RenderResourceManager | null;
+	// Inclusive composition frames shared by all tabs, including audio-only padding.
+	readonly frameRange: readonly [number, number] | null;
+}>({manager: null, frameRange: null});

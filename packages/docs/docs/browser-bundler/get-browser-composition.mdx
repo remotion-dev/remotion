@@ -99,7 +99,7 @@ try {
 
 A `Promise<BrowserComposition>`. Import the `BrowserComposition` type from `@remotion/browser-bundler/runtime`.
 
-The result extends `VideoConfig` from `remotion` with a `component` field. It includes the following values for playback:
+The result extends `VideoConfig` from `remotion` with a `component` and a `schema` field. It includes the following values:
 
 ### component
 
@@ -108,6 +108,12 @@ The selected composition's video component, compatible with [`<Player>`](/docs/p
 Pass this value to the Player's `component` prop, not the registered root or `<Composition>` itself.
 
 Providers wrapped around `<Composition>` in the root are used for registration only. They are not included around the returned video component. Put providers needed for playback inside the video component or in the host UI around your Player.
+
+### schema
+
+The [Zod schema](/docs/schemas) passed to the [`schema`](/docs/composition#schema) prop of the selected composition, or `null` if it has none. Use it to build typed controls for [`defaultProps`](#defaultprops).
+
+The schema is created by the Zod version that the project bundles. It contains functions, so it is not usable after being sent with [`postMessage()`](https://developer.mozilla.org/en-US/docs/Web/API/Window/postMessage). If the controls are in a different document, read the schema in the document that runs the bundle and send a plain description of the fields.
 
 ### id
 

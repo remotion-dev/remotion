@@ -21,6 +21,7 @@ import {
   type PreviewRequest,
   type PreviewSnapshot,
 } from "./bridge";
+import { observeGestures } from "./gestures";
 import { createRemoteSourceVersionTracker } from "./source-versions";
 
 type PlayerListener = (event: { detail: unknown }) => void;
@@ -52,6 +53,7 @@ export const createRemotePreviewHost = ({
   onReady,
   onError,
   onKeyDown,
+  onArrowKeyReleased,
   onChangeCommitted,
 }: {
   hub: MessageHub;
@@ -59,6 +61,8 @@ export const createRemotePreviewHost = ({
   onReady: () => void;
   onError: (message: string) => void;
   onKeyDown: (event: PreviewKeyEvent) => void;
+  /** In the editor or in the preview. */
+  onArrowKeyReleased: () => void;
   onChangeCommitted: (changes: readonly EditorSequencePropChange[]) => void;
 }): PreviewHost => {
   const port = hub.channel("preview");
@@ -179,36 +183,7 @@ export const createRemotePreviewHost = ({
     },
   };
 
-  // A source edit must not swap the preview in the middle of a gesture in
-  // the editor, such as scrubbing a value.
-  let pointerDown = false;
-  let releaseWaiters: (() => void)[] = [];
-  const onPointerDown = () => {
-    pointerDown = true;
-  };
-  const onPointerUpdate = (event: PointerEvent) => {
-    // Also a move without buttons: the release may have happened outside.
-    if (!pointerDown || event.buttons !== 0) {
-      return;
-    }
-
-    pointerDown = false;
-    window.setTimeout(() => {
-      if (pointerDown) {
-        return;
-      }
-
-      const pending = releaseWaiters;
-      releaseWaiters = [];
-      for (const resolve of pending) {
-        resolve();
-      }
-    });
-  };
-  window.addEventListener("pointerdown", onPointerDown, true);
-  window.addEventListener("pointerup", onPointerUpdate, true);
-  window.addEventListener("pointercancel", onPointerUpdate, true);
-  window.addEventListener("pointermove", onPointerUpdate, true);
+  const gestures = observeGestures({ onArrowKeyReleased });
 
   const onMessage = ({ data }: { readonly data: unknown }) => {
     if (disposed) {
@@ -271,6 +246,9 @@ export const createRemotePreviewHost = ({
       case "key-down":
         onKeyDown(message.event);
         break;
+      case "arrow-key-released":
+        onArrowKeyReleased();
+        break;
       case "change-committed":
         onChangeCommitted(message.changes);
         break;
@@ -286,12 +264,7 @@ export const createRemotePreviewHost = ({
     controller,
     sourceVersions: sourceVersions.tracker,
     applyBundle: async (bundle, version) => {
-      if (pointerDown) {
-        await new Promise<void>((resolve) => {
-          releaseWaiters.push(resolve);
-        });
-      }
-
+      await gestures.waitForRelease();
       const result = previewApplyBundleResultSchema.safeParse(
         await request({ method: "apply-bundle", bundle, version }, null).result,
       );
@@ -369,14 +342,7 @@ export const createRemotePreviewHost = ({
 
       disposed = true;
       port.removeEventListener("message", onMessage);
-      window.removeEventListener("pointerdown", onPointerDown, true);
-      window.removeEventListener("pointerup", onPointerUpdate, true);
-      window.removeEventListener("pointercancel", onPointerUpdate, true);
-      window.removeEventListener("pointermove", onPointerUpdate, true);
-      for (const resolve of releaseWaiters) {
-        resolve();
-      }
-
+      gestures.dispose();
       for (const pending of requests.values()) {
         pending.reject(new Error("The preview was disposed."));
       }

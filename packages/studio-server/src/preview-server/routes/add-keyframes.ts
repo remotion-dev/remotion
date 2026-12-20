@@ -25,7 +25,10 @@ import {
 	suppressUndoStackInvalidation,
 } from '../undo-stack';
 import {suppressBundlerUpdateForFile} from '../watch-ignore-next-change';
-import {getKeyframeMutationResults} from './get-keyframe-mutation-results';
+import {
+	getKeyframeMutationResults,
+	type KeyframeMutationTarget,
+} from './get-keyframe-mutation-results';
 import {logEffectUpdate} from './log-updates/log-effect-update';
 import {logUpdate} from './log-updates/log-update';
 import {withSourceFileWriteQueue} from './source-file-write-queue';
@@ -85,26 +88,6 @@ const groupBy = <T>(items: T[], getKey: (item: T) => string): T[][] => {
 	}
 
 	return [...groups.values()];
-};
-
-const getBatchDescription = ({
-	totalKeyframes,
-	firstKeyframe,
-}: {
-	readonly totalKeyframes: number;
-	readonly firstKeyframe: {readonly key: string; readonly frame: number};
-}) => {
-	if (totalKeyframes === 1) {
-		return {
-			undoMessage: `↩️  ${firstKeyframe.key} keyframe removed at frame ${firstKeyframe.frame}`,
-			redoMessage: `↪️  ${firstKeyframe.key} keyframe added at frame ${firstKeyframe.frame}`,
-		};
-	}
-
-	return {
-		undoMessage: `↩️  ${totalKeyframes} keyframes removed`,
-		redoMessage: `↪️  ${totalKeyframes} keyframes added`,
-	};
 };
 
 export const addKeyframes = ({
@@ -223,9 +206,7 @@ export const addKeyframes = ({
 		let output = fileContents;
 		let firstLogLine = Number.POSITIVE_INFINITY;
 		const originalNodes = captureJsxNodePaths(fileContents);
-		const targets: Parameters<
-			typeof getKeyframeMutationResults
-		>[0]['targets'][number][] = [];
+		const targets: KeyframeMutationTarget[] = [];
 
 		// Keyframe codemods may wrap a concise arrow in a return statement.
 		// JSX nodes remain in order, but their node paths can all change.
@@ -393,6 +374,7 @@ export const addKeyframes = ({
 			absolutePath: snapshot.filePath,
 			remappings: snapshot.nodePathRemappings,
 		}));
+	const action = paste === null ? 'Add' : 'Paste';
 	pushTransactionToUndoStack({
 		snapshots: snapshots.map((snapshot) => ({
 			...snapshot,
@@ -402,7 +384,10 @@ export const addKeyframes = ({
 		})),
 		logLevel,
 		remotionRoot,
-		description: getBatchDescription({totalKeyframes, firstKeyframe}),
+		actionLabel:
+			totalKeyframes === 1
+				? `${action} ${firstKeyframe.key} keyframe at frame ${firstKeyframe.frame}`
+				: `${action} ${totalKeyframes} keyframes`,
 		entryType:
 			sequenceKeyframes.length > 0 && effectKeyframes.length > 0
 				? // Dead code for now: sequence props and effect props cannot be selected

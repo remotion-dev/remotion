@@ -227,6 +227,15 @@ test('client rendering resamples nested Sequence media at the combined rate', as
 							data-testid="rendered-nested"
 						/>
 					</Sequence>
+					{/* On the flat part of this ramp, 2 × 0.625 × 0.6 is also
+					    0.75. Crossing a local frame must not change the samples. */}
+					<Sequence from={12} playbackRate={0.625}>
+						<Audio
+							src="/bigbuckbunny.mp4"
+							playbackRate={(f) => (f < 30 ? 0.6 : 1)}
+							trimBefore={15}
+						/>
+					</Sequence>
 				</Sequence>
 				<Audio
 					src="/bigbuckbunny.mp4"
@@ -272,11 +281,11 @@ test('client rendering resamples nested Sequence media at the combined rate', as
 
 			await expect
 				.poll(() => assets.map((asset) => asset.frame), {timeout: 5000})
-				.toEqual([frame, frame, frame]);
+				.toEqual([frame, frame, frame, frame]);
 			const audioAssets = assets.filter(
 				(asset) => asset.type === 'inline-audio',
 			);
-			expect(audioAssets).toHaveLength(3);
+			expect(audioAssets).toHaveLength(4);
 			for (const asset of audioAssets) {
 				// Codec sample boundaries may add one stereo sample when resampling.
 				expect(Math.abs(asset.audio.length - 3200)).toBeLessThanOrEqual(2);
@@ -378,11 +387,11 @@ test('client rendering reads the next trimmed audio loop within a frame', async 
 		};
 		const beforeWrap = await extractAudio({
 			...referenceOptions,
-			timeInSeconds: 17 / 30,
+			sourceTimeInSeconds: 34 / 30,
 		});
 		const afterWrap = await extractAudio({
 			...referenceOptions,
-			timeInSeconds: 2 / 30,
+			sourceTimeInSeconds: 4 / 30,
 		});
 		assert(typeof beforeWrap === 'object' && beforeWrap.data);
 		assert(typeof afterWrap === 'object' && afterWrap.data);
@@ -521,6 +530,180 @@ test('trimmed loop volume matches live playback for repeat and extend', async ()
 				Math.min((frame - 10) * 2, (70 + (frame - 10) * 2) % (27 / 0.7)),
 			);
 		}
+	} finally {
+		root.unmount();
+		container.remove();
+	}
+});
+
+test('seeking across a speed ramp shows the correct source pixels and callback frame on both loop clocks', async () => {
+	const src = '/bigbuckbunny.mp4';
+	const container = document.createElement('div');
+	document.body.appendChild(container);
+	const root = createRoot(container);
+	const ref = React.createRef<PlayerRef>();
+	const draws = [0, 0, 0, 0];
+	const volumes = [0, 0];
+	const pitches = [0, 0];
+	const Composition = () => {
+		const frame = useCurrentFrame();
+		return (['repeat', 'extend'] as const).map((behavior, i) => {
+			// Three frames at 1x and three at 2x cover the nine kept frames.
+			const elapsed = behavior === 'repeat' ? frame % 6 : frame;
+			const distance = elapsed <= 3 ? elapsed : 3 + (elapsed - 3) * 2;
+			return (
+				<React.Fragment key={behavior}>
+					<Video
+						src={src}
+						loop
+						trimBefore={30}
+						durationInFrames={9}
+						muted
+						loopBehavior={behavior}
+						playbackRate={(f) => (f < 3 ? 1 : 2)}
+						volume={(f) => {
+							volumes[i] = f;
+							return 1;
+						}}
+						toneFrequency={(f) => {
+							pitches[i] = f;
+							return 1;
+						}}
+						data-testid={behavior}
+						onVideoFrame={() => draws[2 * i]++}
+					/>
+					<Freeze frame={30 + (distance % 9)}>
+						<Video
+							src={src}
+							muted
+							data-testid={behavior + '-source'}
+							onVideoFrame={() => draws[2 * i + 1]++}
+						/>
+					</Freeze>
+				</React.Fragment>
+			);
+		});
+	};
+
+	try {
+		root.render(
+			<Player
+				ref={ref}
+				acknowledgeRemotionLicense
+				component={Composition}
+				compositionHeight={720}
+				compositionWidth={1280}
+				durationInFrames={60}
+				fps={30}
+			/>,
+		);
+		await expect.poll(() => draws.every((n) => n > 0)).toBe(true);
+		for (const frame of [5, 6, 7, 14, 3, 24, 2]) {
+			const before = [...draws];
+			ref.current!.seekTo(frame);
+			await expect
+				.poll(() => draws.every((n, i) => n > before[i]), {
+					message: 'Draw at frame ' + frame,
+					timeout: 10000,
+				})
+				.toBe(true);
+			for (const behavior of ['repeat', 'extend']) {
+				const pixels = (name: string) =>
+					container
+						.querySelector<HTMLCanvasElement>('[data-testid="' + name + '"]')!
+						.toDataURL();
+				expect(
+					pixels(behavior) === pixels(behavior + '-source'),
+					behavior + ' at ' + frame,
+				).toBe(true);
+			}
+
+			expect(volumes).toEqual([frame % 6, frame]);
+			expect(pitches).toEqual(volumes);
+		}
+	} finally {
+		root.unmount();
+		container.remove();
+	}
+}, 30000);
+
+test('Studio registers the frozen frame shown by a ramp that first wraps on a later pass', async () => {
+	const container = document.createElement('div');
+	document.body.appendChild(container);
+	const root = createRoot(container);
+	const ref = React.createRef<PlayerRef>();
+	let sequences: ReturnType<typeof Internals.useSequenceManagerSequences> = [];
+	const ObserveSequences = () => {
+		sequences = Internals.useSequenceManagerSequences();
+		return null;
+	};
+
+	const draws = [0, 0];
+	const src = '/bigbuckbunny.mp4';
+	const Composition = () => (
+		<Internals.SequenceManagerProvider>
+			<Internals.SequenceRegistrationContext.Provider value>
+				<Sequence durationInFrames={8} loop>
+					<Video
+						src={src}
+						name="ramp"
+						trimBefore={30}
+						durationInFrames={6}
+						playbackRate={(f) => (f < 8 ? 0.5 : 2)}
+						loopBehavior="extend"
+						loop
+						freeze={7}
+						muted
+						data-testid="ramp"
+						onVideoFrame={() => draws[0]++}
+					/>
+				</Sequence>
+				<Video
+					src={src}
+					freeze={32}
+					muted
+					data-testid="reference"
+					onVideoFrame={() => draws[1]++}
+				/>
+				<ObserveSequences />
+			</Internals.SequenceRegistrationContext.Provider>
+		</Internals.SequenceManagerProvider>
+	);
+	try {
+		root.render(
+			<Player
+				ref={ref}
+				acknowledgeRemotionLicense
+				component={Composition}
+				compositionHeight={720}
+				compositionWidth={1280}
+				durationInFrames={48}
+				initialFrame={11}
+				fps={30}
+			/>,
+		);
+		await expect.poll(() => draws.every((n) => n > 0)).toBe(true);
+		const pixels = (id: string) =>
+			container
+				.querySelector<HTMLCanvasElement>('[data-testid="' + id + '"]')!
+				.toDataURL();
+		// The first pass covers four frames. In the next pass frame 7
+		// has advanced by 14, reaching frame 2 of the six-frame source.
+		expect(pixels('ramp') === pixels('reference')).toBe(true);
+		const registered = () => {
+			const item = sequences.find(
+				(sequence) => sequence.displayName === 'ramp',
+			);
+			assert(item?.type === 'video');
+			return item;
+		};
+
+		expect(registered().loopDisplay?.sourceDurationInFrames).toBe(6);
+		expect(registered().frozenMediaFrame).toBe(32);
+		ref.current!.seekTo(3);
+		await expect.poll(() => registered().frozenMediaFrame).toBe(33.5);
+		ref.current!.seekTo(20);
+		await expect.poll(() => registered().frozenMediaFrame).toBe(32);
 	} finally {
 		root.unmount();
 		container.remove();

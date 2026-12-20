@@ -12,7 +12,7 @@ test('Extract accuracy over 100 frames with playback rate 2', async () => {
 		const audio = await extractAudio({
 			sampleRate: 48000,
 			audioStreamIndex: 0,
-			timeInSeconds,
+			sourceTimeInSeconds: timeInSeconds * PLAYBACK_RATE,
 			durationInSeconds: 1 / FPS,
 			playbackRate: PLAYBACK_RATE,
 			fps: FPS,

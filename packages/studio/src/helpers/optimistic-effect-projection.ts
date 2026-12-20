@@ -1,3 +1,4 @@
+import type {getTimelineLayerMove} from '@remotion/sdk';
 import {
 	Internals,
 	type PropStatuses,
@@ -214,3 +215,66 @@ export const getProjectedEffectPropStatuses = (
 		...args,
 		propStatuses: projectEffectPropStatuses(args.propStatuses, args.nodePath),
 	});
+
+export const getProjectedEffects = ({
+	nodePath: sourceNodePath,
+	sequence,
+	propStatuses,
+}: {
+	readonly nodePath: SequencePropsSubscriptionKey;
+	readonly sequence: TSequence;
+	readonly propStatuses: PropStatuses;
+}): {
+	readonly effects: ReturnType<typeof Internals.OptimisticEffects.getItems>;
+	readonly propStatuses: PropStatuses;
+} => {
+	const nodePath = {
+		...sourceNodePath,
+		videoConfigValues: sequence.controls?.videoConfigValues ?? null,
+	};
+	// Registers the effects of the node, which the projection then reads.
+	const effects = Internals.OptimisticEffects.getItems(
+		nodePath,
+		sequence.effects,
+	);
+	return {
+		effects,
+		propStatuses: projectEffectPropStatuses(propStatuses, nodePath),
+	};
+};
+
+export const getSequenceMoveSourceStatus = ({
+	nodePathInfo,
+	sequence,
+	isNested,
+	propStatuses: sourceStatuses,
+}: Omit<
+	Parameters<Parameters<typeof getTimelineLayerMove>[0]['getSourceStatus']>[0],
+	'keys'
+> & {
+	readonly propStatuses: PropStatuses;
+}): ReturnType<
+	Parameters<typeof getTimelineLayerMove>[0]['getSourceStatus']
+> => {
+	const nodePath = nodePathInfo.sequenceSubscriptionKey;
+	const key = Internals.makeSequencePropsSubscriptionKey(nodePath);
+	// The projection can keep an older status while the source is loading.
+	// Only the keyframes of nested layers may use it.
+	if (!isNested && !sourceStatuses[key]?.canUpdate) {
+		return null;
+	}
+
+	const {effects, propStatuses} = getProjectedEffects({
+		nodePath,
+		sequence,
+		propStatuses: sourceStatuses,
+	});
+	const status = propStatuses[key];
+	return status?.canUpdate
+		? {
+				props: status.props,
+				effects: status.effects,
+				effectSchemas: effects.map(({definition}) => definition.schema),
+			}
+		: null;
+};

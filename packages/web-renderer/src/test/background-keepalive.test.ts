@@ -71,6 +71,8 @@ test.for(['ready', 'abort'] as const)(
 			vi.fn(() => 1),
 		);
 		const scope = {
+			afterCommit: null,
+			errorHolder: null,
 			remotion_renderReady: false,
 			remotion_delayRenderHandles: [],
 			remotion_delayRenderTimeouts: {},
@@ -168,6 +170,8 @@ test.for(['url', 'constructor', 'start'] as const)(
 				vi.fn(() => 1),
 			);
 			const scope = {
+				afterCommit: null,
+				errorHolder: null,
 				remotion_renderReady: false,
 				remotion_delayRenderHandles: [],
 				remotion_delayRenderTimeouts: {},

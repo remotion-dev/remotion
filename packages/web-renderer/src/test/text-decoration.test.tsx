@@ -1,11 +1,13 @@
-import {test} from 'vitest';
+import {expect, test} from 'vitest';
 import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
 import {
 	textDecoration,
 	textDecorationStyles,
 	textDecorationWavy,
+	underlineInk,
 } from './fixtures/text/text-decoration';
+import {captureNativeReference, compareNativePixels} from './native-reference';
 import {testImage} from './utils';
 
 test('should render text-decoration', async () => {
@@ -60,4 +62,27 @@ test('should render text-decoration-wavy', async () => {
 		threshold: 0,
 		allowedMismatchedPixelRatio: 0.01,
 	});
+});
+
+test('leaves underline gaps around descenders and punctuation', async (t) => {
+	if (t.task.file.projectName !== 'chromium') {
+		t.skip();
+		return;
+	}
+
+	const reference = await captureNativeReference(underlineInk, 0, {
+		omitBackground: false,
+	});
+	const actual = await (
+		await renderStillOnWeb({
+			composition: underlineInk,
+			frame: 0,
+			licenseKey: 'free-license',
+			inputProps: {},
+			allowHtmlInCanvas: false,
+		})
+	).blob({format: 'png'});
+	expect((await compareNativePixels(reference, actual)).mismatchedPixels).toBe(
+		0,
+	);
 });
