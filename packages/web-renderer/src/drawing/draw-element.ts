@@ -115,7 +115,8 @@ export const drawElement = async ({
 		(totalMatrix.a !== 1 || totalMatrix.b !== 0) &&
 		totalMatrix.a === totalMatrix.d &&
 		totalMatrix.b === -totalMatrix.c &&
-		Math.abs(Math.hypot(totalMatrix.a, totalMatrix.b) - 1) < 1e-7;
+		// Percentage translations can force a CSSOM matrix rounded to six digits.
+		Math.abs(Math.hypot(totalMatrix.a, totalMatrix.b) - 1) < 1e-6;
 	const radius = parseFloat(computedStyle.borderRadius) * scale;
 	if (
 		!hidden &&
@@ -192,7 +193,7 @@ export const drawElement = async ({
 					options,
 					totalMatrix,
 					parentRect,
-					drawBackdrop,
+					Boolean(colorFilter),
 				)
 			: await drawBackdrop(options);
 		if (!blurred) internalState.onBackdropBlurFailure?.();

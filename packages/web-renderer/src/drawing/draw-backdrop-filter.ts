@@ -704,7 +704,7 @@ export const drawRotatedBackdrop = async (
 	options: BackdropOptions,
 	matrix: DOMMatrix,
 	parent: DOMRect,
-	paint: typeof drawBackdropBlur,
+	colorFilter: boolean,
 ) => {
 	const {context, width, height, scale, left, top} = options;
 	if (
@@ -723,6 +723,40 @@ export const drawRotatedBackdrop = async (
 		.multiply(matrix)
 		.translate(parent.x + left / scale, parent.y + top / scale)
 		.scale(1 / scale);
+	// Color filters are pointwise. Clip the filtered screen pixels instead of
+	// interpolating them twice on the way into and out of panel coordinates.
+	if (colorFilter) {
+		const corners = [
+			[0, 0],
+			[width, 0],
+			[width, height],
+			[0, height],
+		].map(([px, py]) => panel.transformPoint({x: px, y: py}));
+		const xs = corners.map((point) => point.x);
+		const ys = corners.map((point) => point.y);
+		const x = Math.max(0, Math.floor(Math.min(...xs)));
+		const y = Math.max(0, Math.floor(Math.min(...ys)));
+		const right = Math.min(context.canvas.width, Math.ceil(Math.max(...xs)));
+		const bottom = Math.min(context.canvas.height, Math.ceil(Math.max(...ys)));
+		if (right <= x || bottom <= y) return true;
+		context.save();
+		try {
+			context.setTransform(panel);
+			const clip = new Path2D();
+			clip.rect(0, 0, width, height);
+			context.clip(clip);
+			return await drawBackdropColor({
+				...options,
+				left: x,
+				top: y,
+				width: right - x,
+				height: bottom - y,
+			});
+		} finally {
+			context.restore();
+		}
+	}
+
 	const layer = new OffscreenCanvas(width, height);
 	try {
 		const ctx = layer.getContext('2d');
@@ -733,7 +767,7 @@ export const drawRotatedBackdrop = async (
 		// The source is already present on the destination canvas. Keep only
 		// the filtered result here to avoid blending translucent pixels twice.
 		ctx.globalCompositeOperation = 'copy';
-		if (!(await paint({...options, context: ctx, left: 0, top: 0})))
+		if (!(await drawBackdropBlur({...options, context: ctx, left: 0, top: 0})))
 			return false;
 		context.save();
 		try {

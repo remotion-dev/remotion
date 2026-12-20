@@ -335,7 +335,7 @@ export const backdropCaption = {
 
 const RotatedGlass = () => {
 	const frame = useCurrentFrame();
-	const degrees = [90, -90, 180, 90, 7, 30][frame];
+	const degrees = [90, -90, 180, 90, 7, 30, 30, 30, 30][frame];
 	return (
 		<AbsoluteFill style={{background: '#152344'}}>
 			<div
@@ -360,13 +360,23 @@ const RotatedGlass = () => {
 			<div
 				style={{
 					position: 'absolute',
-					left: 90,
-					top: 54,
+					left: frame === 7 ? 160 : 90,
+					top: frame === 7 ? 90 : 54,
 					width: 140,
 					height: 72,
-					backdropFilter: frame === 3 ? 'invert(1)' : 'blur(8px)',
+					backdropFilter:
+						frame === 6
+							? 'brightness(1)'
+							: frame === 8
+								? 'none'
+								: frame === 3
+									? 'invert(1)'
+									: 'blur(8px)',
 					background: frame === 1 ? '#fff4' : 'transparent',
-					transform: 'rotate(' + degrees + 'deg)',
+					transform:
+						frame === 7
+							? 'translate(-50%, -50%) rotate(30deg)'
+							: 'rotate(' + degrees + 'deg)',
 				}}
 			/>
 		</AbsoluteFill>
@@ -378,6 +388,6 @@ export const rotatedGlass = {
 	width: 320,
 	height: 180,
 	fps: 30,
-	durationInFrames: 6,
+	durationInFrames: 9,
 	component: RotatedGlass,
 } as const;
