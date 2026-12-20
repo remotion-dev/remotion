@@ -511,9 +511,19 @@ export const processNode = async ({
 				Number.isInteger(dimensions.x) &&
 				Number.isInteger(dimensions.y)))
 	) {
+		// Match the snapped fill of the unpromoted leaf. The fallback
+		// above requires integer origins, so rounding each size snaps its far edge.
+		const paintBounds = plane
+			? rasterDimensions
+			: new DOMRect(
+					dimensions.x,
+					dimensions.y,
+					Math.round(dimensions.width),
+					Math.round(dimensions.height),
+				);
 		target.solid = {
 			rect: transformDOMRect({
-				rect: rasterDimensions,
+				rect: paintBounds,
 				matrix: totalMatrix,
 			}),
 			color: computedStyle.backgroundColor,

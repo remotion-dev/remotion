@@ -1940,3 +1940,58 @@ test.for([
 		).toBeGreaterThan(0);
 	},
 );
+
+test.for(['translation', 'width', 'height'] as const)(
+	'keeps projected child %s on the card grid',
+	async (mode, t) => {
+		if (t.task.file.projectName !== 'chromium') return t.skip();
+		const render = async (alternate: boolean) =>
+			(
+				await renderStillOnWeb({
+					composition: {
+						...fractionalCard('orthographic'),
+						width: 240,
+						height: 200,
+						component: () => (
+							<div
+								style={{
+									position: 'absolute',
+									left: mode === 'translation' ? 30.375 : 30,
+									top: 30,
+									width: 160,
+									height: 120,
+									translate:
+										mode === 'translation' && alternate ? '0.5px 0' : undefined,
+									transform:
+										mode === 'translation' && !alternate
+											? 'translateX(0.5px) rotateX(25deg)'
+											: 'rotateX(25deg)',
+								}}
+							>
+								<div
+									style={{
+										position: 'absolute',
+										left: 20,
+										top: 20,
+										width: mode === 'width' ? (alternate ? 40.5 : 41) : 40,
+										height: mode === 'height' ? (alternate ? 40.5 : 41) : 40,
+										background: 'white',
+										transform:
+											mode === 'translation' ? undefined : 'translateZ(1px)',
+									}}
+								/>
+							</div>
+						),
+					},
+					frame: 0,
+					licenseKey: 'free-license',
+					inputProps: {},
+					allowHtmlInCanvas: false,
+				})
+			).blob({format: 'png'});
+		expect(
+			(await compareNativePixels(await render(false), await render(true)))
+				.mismatchedPixels,
+		).toBe(0);
+	},
+);

@@ -1473,7 +1473,10 @@ export const calculateTransforms = ({
 		Number.isFinite(totalMatrix.inverse().m11);
 	const needs3DTransformViaWebGL = !totalMatrix.is2D && !drawCompressedPlane;
 
-	const layoutTranslation = (ancestorsOnly: boolean) => {
+	const layoutTranslation = (
+		ancestorsOnly: boolean,
+		capturedRoot: Element | null,
+	) => {
 		let x = 0;
 		let y = 0;
 		for (const {
@@ -1484,6 +1487,7 @@ export const calculateTransforms = ({
 		} of transforms) {
 			if (
 				(ancestorsOnly && node === element) ||
+				node === capturedRoot ||
 				!translate ||
 				!boundingClientRect
 			)
@@ -1597,7 +1601,7 @@ export const calculateTransforms = ({
 		// Individual translations are still present in the measured bounds.
 		// Snap only the layout edges and preserve the fractional paint offset.
 		// The layer root will measure its own translation again.
-		getOuterTranslation: () => layoutTranslation(true),
+		getOuterTranslation: () => layoutTranslation(true, null),
 		snapGradientBox: (
 			box: DOMRect,
 			capture: DOMRect,
@@ -1605,7 +1609,10 @@ export const calculateTransforms = ({
 			origin: ProjectedOrigin | null = null,
 		) => {
 			// Snap in layout space even when the layer starts between CSS pixels.
-			const local = layoutTranslation(false);
+			const local = layoutTranslation(
+				false,
+				origin?.includesTranslation ? origin.root : null,
+			);
 			// Capturing an opacity layer can absorb a fractional transform
 			// into its cutout. Preserve that displacement after snapping.
 			let x = local.x + inherited.x + (origin?.pendingX ?? 0) - capture.left;
