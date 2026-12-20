@@ -190,6 +190,13 @@ export {
 } from './get-markers';
 export {updateMarker, type UpdateMarkerOptions} from './update-marker';
 export {deleteMarkers, type DeleteMarkersOptions} from './delete-markers';
+export {
+	getTransitionTiming,
+	updateTransitionTiming,
+	type GetTransitionTimingOptions,
+	type TransitionTiming,
+	type UpdateTransitionTimingOptions,
+} from './update-transition-timing';
 export {canUnwrapNode, unwrapNode, type UnwrapNodeOptions} from './unwrap-node';
 export {canWrapNode, wrapNode, type WrapNodeOptions} from './wrap-node';
 export {

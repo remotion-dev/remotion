@@ -11,7 +11,6 @@ import type {
 	Expression,
 	File,
 } from '@babel/types';
-import {isKeyframeEasing} from '@remotion/studio-shared';
 import type {
 	EffectClipboardParam,
 	GoogleFontSourceEdit,
@@ -58,17 +57,12 @@ import {
 } from './sequence-props/css-shorthand-properties';
 import {addGoogleFontLoadsToAst} from './sequence-props/google-font-loads';
 import {removeUnusedGoogleFontLoadsFromAst} from './sequence-props/google-font-usage';
-import {
-	ensureOfficialNamedImport,
-	ensureStaticFileBinding,
-} from './sequence-props/imports';
+import {ensureStaticFileBinding} from './sequence-props/imports';
 import {getJsxComponentIdentity} from './sequence-props/jsx-component-identity';
 import {
-	getLinearTimingDurationLiteral,
-	getLinearTimingEasing,
 	transitionComponentIdentity,
+	updateLinearTimingOption,
 } from './sequence-props/linear-timing-options';
-import {makeEasingExpression} from './sequence-props/make-easing-expression';
 import {parseAst, serializeAst} from './sequence-props/parse-ast';
 import {
 	parseVideoConfigNumericExpression,
@@ -522,69 +516,19 @@ const updateSequencePropsNode = ({
 		let oldValueString = '';
 
 		if (
-			key === 'durationInFrames' &&
+			(key === 'durationInFrames' || key === 'easing') &&
 			getJsxComponentIdentity({ast, jsxElement: node}) ===
 				transitionComponentIdentity
 		) {
-			const path = findJsxElementPathAtNodePath(ast, nodePath);
-			const duration = path && getLinearTimingDurationLiteral(path);
-			if (
-				!duration ||
-				clipboardParam ||
-				typeof value !== 'number' ||
-				!Number.isSafeInteger(value) ||
-				value < 1
-			) {
-				throw new Error(
-					'Expected an editable linearTiming duration and a positive whole number of frames.',
-				);
-			}
-
-			oldValueStrings.push(String(duration.value));
-			duration.value = value;
-			transitionDuration = duration;
-			continue;
-		}
-
-		if (
-			key === 'easing' &&
-			getJsxComponentIdentity({ast, jsxElement: node}) ===
-				transitionComponentIdentity
-		) {
-			const path = findJsxElementPathAtNodePath(ast, nodePath);
-			const option = path && getLinearTimingEasing(path);
-			const easing = value === undefined ? {type: 'linear'} : value;
-			if (!option || clipboardParam || !isKeyframeEasing(easing)) {
-				throw new Error('Expected an editable linearTiming easing.');
-			}
-
-			oldValueStrings.push(
-				option.property
-					? recast.print(option.property.value).code
-					: 'undefined',
-			);
-			if (!option.property && easing.type === 'linear') continue;
-			const expression = makeEasingExpression({
-				easing,
-				easingLocalName: ensureOfficialNamedImport({
-					ast,
-					sourcePath: 'remotion',
-					importedName: 'Easing',
-					preferredLocalName: 'Easing',
-				}),
+			const edit = updateLinearTimingOption({
+				ast,
+				jsxPath: findJsxElementPathAtNodePath(ast, nodePath),
+				key,
+				value,
+				clipboardParam: Boolean(clipboardParam),
 			});
-			if (option.property) {
-				option.property.value = expression as Expression;
-				option.property.shorthand = false;
-			} else {
-				option.options.properties.push(
-					b.objectProperty(
-						b.identifier('easing'),
-						expression,
-					) as ObjectProperty,
-				);
-			}
-
+			oldValueStrings.push(edit.oldValueString);
+			transitionDuration = edit.duration ?? transitionDuration;
 			continue;
 		}
 

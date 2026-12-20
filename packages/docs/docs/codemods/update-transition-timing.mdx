@@ -1,0 +1,97 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-codemods-update-transition-timing.png
+title: 'updateTransitionTiming()'
+crumb: '@remotion/codemods'
+---
+
+# updateTransitionTiming()
+
+Changes the duration, the easing or both in the [`linearTiming()`](/docs/transitions/timings/lineartiming) call of a [`<TransitionSeries.Transition>`](/docs/transitions/transitionseries#transitionseriestransition).
+
+:::warning
+
+_Draft API_: This API is experimental and may change.
+
+:::
+
+```ts twoslash title="update-transition-timing.ts"
+import {updateTransitionTiming, type CodemodProject, type NodeReference} from '@remotion/codemods';
+
+declare const project: CodemodProject;
+declare const transition: NodeReference;
+
+const result = updateTransitionTiming({
+  project,
+  node: transition,
+  durationInFrames: 20,
+  easing: undefined,
+  prettierConfigOverride: null,
+});
+
+console.log(result.changes);
+```
+
+```diff title="src/Video.tsx"
+  <TransitionSeries.Transition
+    presentation={fade()}
+-   timing={linearTiming({durationInFrames: 30, easing: myEasing})}
++   timing={linearTiming({durationInFrames: 20, easing: myEasing})}
+  />
+```
+
+This example changes the duration and keeps the easing.
+
+## Options
+
+Pass all options explicitly. Use `undefined` for each timing option you want to keep. Provide at least one of `durationInFrames` or `easing`.
+
+### project
+
+An in-memory [`CodemodProject`](/docs/codemods#project-model). The input project is not mutated.
+
+### node
+
+A [`NodeReference`](/docs/codemods#node-references) of a `<TransitionSeries.Transition>`. It contains `filePath` and `nodePath`.
+
+### durationInFrames
+
+The new duration in frames. Must be a positive safe integer.
+
+### easing
+
+The new easing, such as `{type: 'step1'}`, `{type: 'bezier', x1: 0.42, y1: 0, x2: 0.58, y2: 1}` or `{type: 'linear'}`. It is written as an [`Easing`](/docs/easing) expression, and `Easing` is imported from `remotion` if needed. Pass `{type: 'linear'}` to restore linear easing, or `undefined` to keep the current easing.
+
+### prettierConfigOverride
+
+Formatting options for generated source. Pass `null` to follow the existing source style.
+
+## Return value
+
+The same object as [`updateNodeProps()`](/docs/codemods/update-node-props#return-value) returns, including the following properties.
+
+### changes
+
+An array of `{filePath, previousContents, nextContents}` file changes.
+
+### nodePathRemappings
+
+An array of `{filePath, oldNodePath, newNodePath}` mappings. See [node references](/docs/codemods#node-references).
+
+### updatedNode
+
+The reference of the edited `<TransitionSeries.Transition>` in the new project.
+
+## Errors
+
+Throws when both timing options are `undefined`, the reference does not point to a `<TransitionSeries.Transition>`, an option is invalid, or an option to change is [reported as computed](/docs/codemods/get-transition-timing) by `getTransitionTiming()`. Options you pass as `undefined` may be computed. Failed edits leave the input project unchanged.
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs bun serverlessFunctions clientSideRendering serverSideRendering player studio />
+
+## See also
+
+- [Source code for this function](https://github.com/remotion-dev/remotion/blob/main/packages/codemods/src/update-transition-timing.ts)
+- [`getTransitionTiming()`](/docs/codemods/get-transition-timing)
+- [`updateNodeProps()`](/docs/codemods/update-node-props#transition-timing)
+- [Transitions in the SDK](/docs/sdk/transitions)

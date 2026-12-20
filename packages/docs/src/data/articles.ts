@@ -1710,6 +1710,15 @@ export const articles = [
 		slug: 'codemods/get-nodes',
 	},
 	{
+		id: 'codemods/get-transition-timing',
+		title: 'getTransitionTiming()',
+		relativePath: 'docs/codemods/get-transition-timing.mdx',
+		compId: 'articles-docs-codemods-get-transition-timing',
+		crumb: '@remotion/codemods',
+		noAi: false,
+		slug: 'codemods/get-transition-timing',
+	},
+	{
 		id: 'codemods/index',
 		title: '@remotion/codemods',
 		relativePath: 'docs/codemods/index.mdx',
@@ -1942,6 +1951,15 @@ export const articles = [
 		crumb: '@remotion/codemods',
 		noAi: false,
 		slug: 'codemods/update-node-props',
+	},
+	{
+		id: 'codemods/update-transition-timing',
+		title: 'updateTransitionTiming()',
+		relativePath: 'docs/codemods/update-transition-timing.mdx',
+		compId: 'articles-docs-codemods-update-transition-timing',
+		crumb: '@remotion/codemods',
+		noAi: false,
+		slug: 'codemods/update-transition-timing',
 	},
 	{
 		id: 'codemods/update-visual-controls',

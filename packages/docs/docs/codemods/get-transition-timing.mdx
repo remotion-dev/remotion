@@ -1,0 +1,62 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-codemods-get-transition-timing.png
+title: 'getTransitionTiming()'
+crumb: '@remotion/codemods'
+---
+
+# getTransitionTiming()
+
+Reads the duration and the easing in the [`linearTiming()`](/docs/transitions/timings/lineartiming) call of a [`<TransitionSeries.Transition>`](/docs/transitions/transitionseries#transitionseriestransition) without executing the project.
+
+:::warning
+
+_Draft API_: This API is experimental and may change.
+
+:::
+
+```ts twoslash title="get-transition-timing.ts"
+import {getTransitionTiming, type CodemodProject, type NodeReference} from '@remotion/codemods';
+
+declare const project: CodemodProject;
+declare const transition: NodeReference;
+
+const {durationInFrames, easing} = getTransitionTiming({
+  project,
+  node: transition,
+});
+
+console.log(durationInFrames.status, easing.status);
+```
+
+## Options
+
+### project
+
+An in-memory [`CodemodProject`](/docs/codemods#project-model). The input project is not mutated.
+
+### node
+
+A [`NodeReference`](/docs/codemods#node-references) of a `<TransitionSeries.Transition>`. It contains `filePath` and `nodePath`.
+
+## Return value
+
+An object with a `durationInFrames` and an `easing` property. Each has the same shape as a prop that [`getNodeProps()`](/docs/codemods/get-node-props#transition-timing) returns.
+
+The two options are inspected independently. For `linearTiming({durationInFrames: 20, easing: customEasing})`, the duration has `status: 'static'` and `codeValue: 20`, and the easing has `status: 'computed'`. Omitting `easing` gives `codeValue: {type: 'linear'}`. A custom timing function or [`springTiming()`](/docs/transitions/timings/springtiming) makes both options computed.
+
+Only an option with `status: 'static'` can be changed with [`updateTransitionTiming()`](/docs/codemods/update-transition-timing).
+
+## Errors
+
+Throws when the reference does not point to a `<TransitionSeries.Transition>`.
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs bun serverlessFunctions clientSideRendering serverSideRendering player studio />
+
+## See also
+
+- [Source code for this function](https://github.com/remotion-dev/remotion/blob/main/packages/codemods/src/update-transition-timing.ts)
+- [`updateTransitionTiming()`](/docs/codemods/update-transition-timing)
+- [`getNodeProps()`](/docs/codemods/get-node-props#transition-timing)
+- [Transitions in the SDK](/docs/sdk/transitions)

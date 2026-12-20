@@ -17,6 +17,7 @@ import {
 	getMarkers,
 	getNodeProps,
 	getNodes,
+	getTransitionTiming,
 	moveComposition,
 	moveFolder,
 	renameComposition,
@@ -34,6 +35,7 @@ import {
 	updateMarker,
 	updateNodeKeyframes,
 	updateNodeProps,
+	updateTransitionTiming,
 	updateMultipleNodeProps,
 	wrapNode,
 	type CodemodProject,
@@ -112,6 +114,152 @@ test('round-trips a marker range and restores the one-frame default', () => {
 		durationInFrames: 1,
 		name: 'Intro',
 	});
+});
+
+test('edits transition timing options on their own or together', () => {
+	const transitionFile = 'src/Transitions.tsx';
+	const project = {
+		rootDir: '/',
+		files: {
+			[transitionFile]: `import {TransitionSeries, linearTiming} from '@remotion/transitions';
+const customEasing = (t: number) => t;
+export const Transitions = () => (
+	<TransitionSeries>
+		<TransitionSeries.Transition timing={linearTiming({durationInFrames: 30})} />
+		<TransitionSeries.Transition timing={linearTiming({durationInFrames: 30, easing: customEasing})} />
+	</TransitionSeries>
+);
+`,
+		},
+	};
+	const [plain, withComputedEasing] = getNodes({
+		project,
+		filePath: transitionFile,
+	}).filter((node) => node.tagName === 'TransitionSeries.Transition');
+	expect(getTransitionTiming({project, node: plain})).toMatchObject({
+		durationInFrames: {status: 'static', codeValue: 30},
+		easing: {status: 'static', codeValue: {type: 'linear'}},
+	});
+	expect(
+		getTransitionTiming({project, node: withComputedEasing}),
+	).toMatchObject({
+		durationInFrames: {status: 'static', codeValue: 30},
+		easing: {status: 'computed'},
+	});
+	const edit = {
+		project,
+		node: plain,
+		durationInFrames: undefined,
+		easing: undefined,
+		prettierConfigOverride: null,
+	};
+	expect(() => updateTransitionTiming(edit)).toThrow('at least one');
+	expect(() => updateTransitionTiming({...edit, durationInFrames: 0})).toThrow(
+		'positive whole number',
+	);
+	expect(() =>
+		updateTransitionTiming({
+			...edit,
+			node: findNode(project, 'TransitionSeries', transitionFile),
+			durationInFrames: 20,
+		}),
+	).toThrow('Could not find a <TransitionSeries.Transition>');
+
+	const durationOnly = getChangedContents(
+		updateTransitionTiming({...edit, durationInFrames: 20}),
+		transitionFile,
+	);
+	expect(durationOnly).toContain('linearTiming({durationInFrames: 20})');
+	expect(durationOnly).not.toContain("from 'remotion'");
+	expect(
+		getChangedContents(
+			updateNodeProps({project, node: plain, props: {durationInFrames: 20}}),
+			transitionFile,
+		),
+	).toBe(durationOnly);
+
+	const easingOnly = getChangedContents(
+		updateTransitionTiming({...edit, easing: {type: 'step1'}}),
+		transitionFile,
+	);
+	expect(easingOnly).toContain("import {Easing} from 'remotion';");
+	// The edited element is reprinted on multiple lines.
+	expect(easingOnly.replace(/\s/g, '')).toContain(
+		'linearTiming({durationInFrames:30,easing:Easing.step1})',
+	);
+
+	const both = getChangedContents(
+		updateTransitionTiming({
+			...edit,
+			durationInFrames: 45,
+			easing: {type: 'step1'},
+		}),
+		transitionFile,
+	);
+	expect(both.replace(/\s/g, '')).toContain(
+		'linearTiming({durationInFrames:45,easing:Easing.step1})',
+	);
+
+	const keepsComputedEasing = getChangedContents(
+		updateTransitionTiming({
+			...edit,
+			node: withComputedEasing,
+			durationInFrames: 12,
+		}),
+		transitionFile,
+	);
+	expect(keepsComputedEasing).toContain(
+		'linearTiming({durationInFrames: 12, easing: customEasing})',
+	);
+	expect(keepsComputedEasing).not.toContain('Easing.');
+	expect(() =>
+		updateTransitionTiming({
+			...edit,
+			node: withComputedEasing,
+			easing: {type: 'linear'},
+		}),
+	).toThrow('Cannot update computed prop "easing"');
+
+	const existingFile = 'src/Existing.tsx';
+	const existing = {
+		rootDir: '/',
+		files: {
+			[existingFile]: `import {Easing} from 'remotion';
+import {TransitionSeries, linearTiming} from '@remotion/transitions';
+const frames = 30;
+export const Existing = () => (
+	<TransitionSeries>
+		<TransitionSeries.Transition timing={linearTiming({durationInFrames: frames, easing: Easing.linear})} />
+	</TransitionSeries>
+);
+`,
+		},
+	};
+	const [withComputedDuration] = getNodes({
+		project: existing,
+		filePath: existingFile,
+	}).filter((node) => node.tagName === 'TransitionSeries.Transition');
+	expect(
+		getTransitionTiming({project: existing, node: withComputedDuration}),
+	).toMatchObject({
+		durationInFrames: {status: 'computed'},
+		easing: {status: 'static', codeValue: {type: 'linear'}},
+	});
+	const existingEdit = {...edit, project: existing, node: withComputedDuration};
+	expect(() =>
+		updateTransitionTiming({...existingEdit, durationInFrames: 20}),
+	).toThrow('Cannot update computed prop "durationInFrames"');
+	expect(() =>
+		updateTransitionTiming({...existingEdit, easing: {type: 'nope'} as never}),
+	).toThrow('Expected an editable linearTiming easing.');
+	const replacedEasing = getChangedContents(
+		updateTransitionTiming({...existingEdit, easing: {type: 'step1'}}),
+		existingFile,
+	);
+	expect(replacedEasing.replace(/\s/g, '')).toContain(
+		'linearTiming({durationInFrames:frames,easing:Easing.step1})',
+	);
+	expect(replacedEasing.match(/from 'remotion'/g)).toHaveLength(1);
 });
 
 test('discover, inspect, edit, animate, and remove JSX through the public API', () => {

@@ -116,6 +116,13 @@ export const TableOfContents: React.FC = () => {
 				<strong>getNodes()</strong>
 				<div>Lists the nodes in a project file in source order.</div>
 			</TOCItem>
+			<TOCItem link="/docs/codemods/get-transition-timing">
+				<strong>getTransitionTiming()</strong>
+				<div>
+					Reads the duration and easing of a
+					&lt;TransitionSeries.Transition&gt;.
+				</div>
+			</TOCItem>
 			<TOCItem link="/docs/codemods/insert-basic-captions">
 				<strong>insertBasicCaptions()</strong>
 				<div>
@@ -253,6 +260,13 @@ export const TableOfContents: React.FC = () => {
 				<div>
 					Updates node props, nested object properties, and supported text
 					children.
+				</div>
+			</TOCItem>
+			<TOCItem link="/docs/codemods/update-transition-timing">
+				<strong>updateTransitionTiming()</strong>
+				<div>
+					Changes the duration, easing, or both of a
+					&lt;TransitionSeries.Transition&gt;.
 				</div>
 			</TOCItem>
 			<TOCItem link="/docs/codemods/update-visual-controls">

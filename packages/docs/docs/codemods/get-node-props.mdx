@@ -81,6 +81,8 @@ For a [`<TransitionSeries.Transition>`](/docs/transitions/transitionseries#trans
 
 The two options are inspected independently. For `linearTiming({durationInFrames: 20, easing: customEasing})`, the duration is static with `codeValue: 20` and the easing is computed. Omitting `easing` gives `codeValue: {type: 'linear'}`. A custom timing function or [`springTiming()`](/docs/transitions/timings/springtiming) makes both options computed.
 
+[`getTransitionTiming()`](/docs/codemods/get-transition-timing) returns the same two statuses.
+
 ### effects
 
 An array of effect descriptions. Editable entries include `canUpdate: true`, `effectIndex`, `callee`, `importPath`, and prop statuses. Unsupported entries include `canUpdate: false` and a `reason`. Automatically discovering effects requires an inline array.

@@ -51,6 +51,8 @@ For a [`<TransitionSeries.Transition>`](/docs/transitions/transitionseries#trans
 
 A new duration must be a positive safe integer. Setting `easing` to `undefined` restores linear easing. Both the `props` and `updates` forms reject edits to a timing option that [`getNodeProps()` reports as computed](/docs/codemods/get-node-props#transition-timing).
 
+[`updateTransitionTiming()`](/docs/codemods/update-transition-timing) makes the same edit with typed options and checks that the node is a transition. Unlike `updateNodeProps()`, it keeps an option you pass as `undefined`. To restore linear easing with it, pass `easing: {type: 'linear'}`.
+
 ### updates?
 
 A non-empty array of explicit prop edits. Use this form to remove a value when it matches a known default or to paste a structured animation. Unlike `props`, this form permits replacing computed prop values.

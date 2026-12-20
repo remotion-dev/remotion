@@ -1,16 +1,23 @@
 import type {
 	Expression,
+	File,
 	ImportDeclaration,
 	ImportSpecifier,
 	JSXOpeningElement,
 	Node,
+	NumericLiteral,
 	ObjectExpression,
 	ObjectProperty,
 } from '@babel/types';
+import {isKeyframeEasing} from '@remotion/studio-shared';
 import {LINEAR_KEYFRAME_EASING} from '@remotion/studio-shared/keyframe-easing-presets';
 import type {NodePath} from 'ast-types';
-import {getImportedName} from './imports';
+import * as recast from 'recast';
+import {ensureOfficialNamedImport, getImportedName} from './imports';
+import {makeEasingExpression} from './make-easing-expression';
 import {parseKeyframeEasingExpression} from './parse-keyframe-easing-expression';
+
+const b = recast.types.builders;
 
 export const transitionComponentIdentity =
 	'dev.remotion.transitions.TransitionSeries.Transition';
@@ -112,4 +119,73 @@ export const getLinearTimingEasing = (jsxPath: NodePath) => {
 			)
 		: LINEAR_KEYFRAME_EASING;
 	return easing ? {...option, easing} : null;
+};
+
+// Edits one option of an inline linearTiming() call in place, adding an Easing
+// import if needed. updateTransitionTiming() reaches it through updateNodeProps().
+// `easing: undefined` restores linear easing here.
+export const updateLinearTimingOption = ({
+	ast,
+	jsxPath,
+	key,
+	value,
+	clipboardParam,
+}: {
+	ast: File;
+	jsxPath: NodePath | null;
+	key: 'durationInFrames' | 'easing';
+	value: unknown;
+	clipboardParam: boolean;
+}): {oldValueString: string; duration: NumericLiteral | null} => {
+	if (key === 'durationInFrames') {
+		const duration = jsxPath && getLinearTimingDurationLiteral(jsxPath);
+		if (
+			!duration ||
+			clipboardParam ||
+			typeof value !== 'number' ||
+			!Number.isSafeInteger(value) ||
+			value < 1
+		) {
+			throw new Error(
+				'Expected an editable linearTiming duration and a positive whole number of frames.',
+			);
+		}
+
+		const previous = duration.value;
+		duration.value = value;
+		return {oldValueString: String(previous), duration};
+	}
+
+	const option = jsxPath && getLinearTimingEasing(jsxPath);
+	const easing = value === undefined ? {type: 'linear'} : value;
+	if (!option || clipboardParam || !isKeyframeEasing(easing)) {
+		throw new Error('Expected an editable linearTiming easing.');
+	}
+
+	const oldValueString = option.property
+		? recast.print(option.property.value).code
+		: 'undefined';
+	if (!option.property && easing.type === 'linear') {
+		return {oldValueString, duration: null};
+	}
+
+	const expression = makeEasingExpression({
+		easing,
+		easingLocalName: ensureOfficialNamedImport({
+			ast,
+			sourcePath: 'remotion',
+			importedName: 'Easing',
+			preferredLocalName: 'Easing',
+		}),
+	});
+	if (option.property) {
+		option.property.value = expression as Expression;
+		option.property.shorthand = false;
+	} else {
+		option.options.properties.push(
+			b.objectProperty(b.identifier('easing'), expression) as ObjectProperty,
+		);
+	}
+
+	return {oldValueString, duration: null};
 };

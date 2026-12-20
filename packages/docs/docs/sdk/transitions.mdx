@@ -4,7 +4,7 @@ title: Transitions
 crumb: SDK
 ---
 
-A transition is a [`<TransitionSeries.Transition>`](/docs/transitions/transitionseries) in the code of the project. The SDK has no transition API of its own. It reports each transition as a timeline track, and [`@remotion/codemods`](/docs/codemods) changes its duration and easing.
+A transition is a [`<TransitionSeries.Transition>`](/docs/transitions/transitionseries) in the code of the project. The SDK has no transition API of its own. It reports each transition as a timeline track, and [`updateTransitionTiming()`](/docs/codemods/update-transition-timing) from [`@remotion/codemods`](/docs/codemods) changes its duration and easing.
 
 :::warning
 
@@ -30,7 +30,7 @@ How a transition is drawn between its two clips is up to your timeline.
 
 ## Changing the duration or easing
 
-Pass `durationInFrames` or `easing` to [`updateNodeProps()`](/docs/codemods/update-node-props#transition-timing). It requires a transition that is [linked to its source](/docs/sdk/adding-to-your-app#link-layers-to-source-code).
+Call [`updateTransitionTiming()`](/docs/codemods/update-transition-timing) with a new `durationInFrames`, a new `easing` or both. Pass `undefined` for an option to keep it. It requires a transition that is [linked to its source](/docs/sdk/adding-to-your-app#link-layers-to-source-code).
 
 ```ts twoslash title="set-transition-duration.ts"
 // @moduleResolution: bundler
@@ -39,7 +39,7 @@ import type {EditorLayer} from '@remotion/sdk';
 declare const getProject: () => CodemodProject;
 declare const commit: (project: CodemodProject) => Promise<void>;
 // ---cut---
-import {applyCodemodChanges, updateNodeProps} from '@remotion/codemods';
+import {applyCodemodChanges, updateTransitionTiming} from '@remotion/codemods';
 
 export const setTransitionDuration = async (track: EditorLayer, durationInFrames: number) => {
   if (!track.nodePathInfo) {
@@ -48,10 +48,12 @@ export const setTransitionDuration = async (track: EditorLayer, durationInFrames
 
   const project = getProject();
   const {absolutePath, nodePath} = track.nodePathInfo.sequenceSubscriptionKey;
-  const result = updateNodeProps({
+  const result = updateTransitionTiming({
     project,
     node: {filePath: absolutePath, nodePath},
-    props: {durationInFrames},
+    durationInFrames,
+    easing: undefined,
+    prettierConfigOverride: null,
   });
 
   await commit(applyCodemodChanges(project, result.changes));
@@ -66,13 +68,15 @@ export const setTransitionDuration = async (track: EditorLayer, durationInFrames
   />
 ```
 
+To change the easing as well, pass for example `easing: {type: 'step1'}`. It is written as `easing: Easing.step1`, and `Easing` is imported from `remotion` if needed.
+
 `getProject()` and `commit()` are functions of your application, as in [Turning changes into code](/docs/sdk/applying-changes#example).
 
 ## Transitions that cannot be edited
 
-Only a duration or easing that is written inline in a [`linearTiming()`](/docs/transitions/timings/lineartiming) call can be changed. `updateNodeProps()` throws for a transition with [`springTiming()`](/docs/transitions/timings/springtiming), a custom timing or an easing that is stored in a variable.
+Only a duration or easing that is written inline in a [`linearTiming()`](/docs/transitions/timings/lineartiming) call can be changed. The two options are independent: if the easing is stored in a variable, the duration can still be changed and the easing stays as it is. `updateTransitionTiming()` throws when you change an option that cannot be edited, such as any option of a transition with [`springTiming()`](/docs/transitions/timings/springtiming) or a custom timing.
 
-To disable the field beforehand, call [`getNodeProps()`](/docs/codemods/get-node-props#transition-timing) with `keys: ['durationInFrames', 'easing']`. An option that cannot be changed has `status: 'computed'`.
+To disable a field beforehand, call [`getTransitionTiming()`](/docs/codemods/get-transition-timing). An option that cannot be changed has `status: 'computed'`.
 
 ## What your application builds
 
@@ -82,6 +86,6 @@ To disable the field beforehand, call [`getNodeProps()`](/docs/codemods/get-node
 ## See also
 
 - [`<TransitionSeries>`](/docs/transitions/transitionseries)
-- [`updateNodeProps()`](/docs/codemods/update-node-props)
-- [`getNodeProps()`](/docs/codemods/get-node-props)
+- [`updateTransitionTiming()`](/docs/codemods/update-transition-timing)
+- [`getTransitionTiming()`](/docs/codemods/get-transition-timing)
 - [Editing properties](/docs/sdk/editing-properties)
