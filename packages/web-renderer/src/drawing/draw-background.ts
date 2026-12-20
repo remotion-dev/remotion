@@ -121,7 +121,7 @@ export const drawBackground = async ({
 		context.getTransform().d !== scale;
 	const backgroundBox = scaledMask
 		? new DOMRect(
-				rect.x,
+				rect.x + internalState.textPivotOffsetX,
 				rect.y + internalState.textPivotOffsetY,
 				rect.width,
 				rect.height,

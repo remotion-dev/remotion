@@ -996,7 +996,7 @@ test.for(['vertical', 'animated', 'fractional'] as const)(
 	},
 );
 
-test.for(['cancel', 90, 45, -90, 30, 60, 120] as const)(
+test.for(['cancel', 'rotated mask', 90, 45, -90, 30, 60, 120] as const)(
 	'preserves the nested %s pivot',
 	async (mode, t) => {
 		if (t.task.file.projectName !== 'chromium') return t.skip();
@@ -1033,13 +1033,32 @@ test.for(['cancel', 90, 45, -90, 30, 60, 120] as const)(
 											scale: cancel ? '2' : undefined,
 											transform:
 												mode !== 'cancel'
-													? 'translate(400px, 180px) rotate(' + mode + 'deg)'
+													? 'translate(400px, 180px) rotate(' +
+														(mode === 'rotated mask' ? 90 : mode) +
+														'deg)'
 													: cancel
 														? 'scale(0.5)'
 														: undefined,
 										}}
 									>
-										A
+										{mode === 'rotated mask' ? (
+											<div
+												style={{
+													width: 160,
+													font: '96px/120px Arial',
+													transform: 'scale(2)',
+													transformOrigin: '0 0',
+													backgroundImage: 'linear-gradient(red,blue)',
+													backgroundClip: 'text',
+													color: 'transparent',
+													WebkitTextStroke: '2px green',
+												}}
+											>
+												A
+											</div>
+										) : (
+											'A'
+										)}
 									</div>
 								</div>
 							</div>

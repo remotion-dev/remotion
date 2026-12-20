@@ -229,6 +229,26 @@ export const getProjectedFill = (
 	return {in3DGroup, ...geometry};
 };
 
+const localTextOffset = (
+	totalMatrix: DOMMatrixReadOnly,
+	internalState: {textPivotOffsetX: number; textPivotOffsetY: number},
+	pivotOffset: number,
+) => {
+	// The correction is a displacement in the parent surface. Invert
+	// only the linear part so the layer translation is applied once.
+	let offsetX = internalState.textPivotOffsetX;
+	let offsetY = internalState.textPivotOffsetY + pivotOffset;
+	const {a, b, c, d} = totalMatrix;
+	const determinant = a * d - b * c;
+	if ((offsetX || offsetY) && totalMatrix.is2D && determinant !== 0) {
+		const x = (d * offsetX - c * offsetY) / determinant;
+		offsetY = (a * offsetY - b * offsetX) / determinant;
+		offsetX = x;
+	}
+
+	return {textPivotOffsetX: offsetX, textPivotOffsetY: offsetY};
+};
+
 export const processNode = async ({
 	textMeasurement,
 	element,
@@ -572,18 +592,9 @@ export const processNode = async ({
 			!internalState.disableTextSnap
 				? transforms.getScaledTextOrigin(internalState.textPivotY)
 				: null;
-		// The correction is a displacement in the parent surface. Invert
-		// only the linear part so the layer translation is applied once.
-		let offsetX = internalState.textPivotOffsetX;
-		let offsetY = internalState.textPivotOffsetY + (pivot?.offset ?? 0);
 		const {a, b, c, d} = totalMatrix;
-		const determinant = a * d - b * c;
-		if ((offsetX || offsetY) && totalMatrix.is2D && determinant !== 0) {
-			const x = (d * offsetX - c * offsetY) / determinant;
-			offsetY = (a * offsetY - b * offsetX) / determinant;
-			offsetX = x;
-		}
-
+		const {textPivotOffsetX: offsetX, textPivotOffsetY: offsetY} =
+			localTextOffset(totalMatrix, internalState, pivot?.offset ?? 0);
 		const textPivotY = pivot?.top ?? internalState.textPivotY;
 		// A correction can span many local pixels after inverse scaling.
 		// Include both ink positions before viewport culling. Subpixel
@@ -1380,10 +1391,11 @@ export const processNode = async ({
 					hasTextEffect: true,
 					textPivotRoot: maskPivot ? element : internalState.textPivotRoot,
 					textPivotY: maskPivot?.top ?? internalState.textPivotY,
-					textPivotOffsetY: maskPivot
-						? (internalState.textPivotOffsetY + maskPivot.offset) /
-							totalMatrix.d
-						: internalState.textPivotOffsetY,
+					...localTextOffset(
+						totalMatrix,
+						internalState,
+						maskPivot?.offset ?? 0,
+					),
 					translatedTextLayer: transforms.translatedLayer(
 						internalState.translatedTextLayer,
 					),
