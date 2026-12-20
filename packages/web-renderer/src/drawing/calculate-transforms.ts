@@ -1636,6 +1636,10 @@ export const calculateTransforms = ({
 				layer.element.currentCSSZoom ?? 1,
 			);
 		},
+		// Starting a new surface cuts the ancestor walk short. Carry any
+		// intervening scroll even if this surface has no transform of its own.
+		rebaseTextPivot: (pivotY: number | null) =>
+			pivotY === null ? null : pivotY - scrollBetween(element, null),
 		getScaledTextOrigin: (pivotY: number | null) => {
 			if (
 				!hasCssTransform ||

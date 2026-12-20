@@ -812,10 +812,9 @@ export const processNode = async ({
 			pixelHeight: layerPixelHeight,
 		} = layer;
 
-		// An opacity or mask surface uses the unsnapped box transform. Retain the
+		// Precomposed surfaces use the unsnapped box transform. Retain the
 		// text pivot separately so it still rounds as it did outside the group.
 		const scaledPivot =
-			internalState.textPivotY !== null &&
 			layerScale !== scale &&
 			totalMatrix.is2D &&
 			layerScale === scale * totalMatrix.d &&
@@ -823,10 +822,7 @@ export const processNode = async ({
 			totalMatrix.c === 0;
 		const pivot =
 			(unitTransform || scaledPivot) &&
-			(unfilteredOpacity ||
-				precompositing.needsMaskImage ||
-				precompositing.needsSvgClip !== null) &&
-			scale === 1 &&
+			(scale === 1 || internalState.textPivotY !== null) &&
 			!internalState.disableTextSnap
 				? transforms.getScaledTextOrigin(internalState.textPivotY)
 				: null;
@@ -835,6 +831,8 @@ export const processNode = async ({
 		const pivotOffset =
 			(internalState.textPivotOffset + (pivot?.offset ?? 0)) *
 			(scaledPivot ? scale / layerScale : 1);
+		const textPivotY =
+			pivot?.top ?? transforms.rebaseTextPivot(internalState.textPivotY);
 		const inheritedY = pivot ? 0 : transforms.getTextAncestorY();
 		const outer = transforms.getOuterTranslation();
 		// The layer walk stops at this element, so preserve exclusions from
@@ -888,6 +886,7 @@ export const processNode = async ({
 				outer.x ||
 				outer.y ||
 				scaledPivot ||
+				textPivotY !== internalState.textPivotY ||
 				pivot ||
 				inheritedY ||
 				translatedTextLayer !== internalState.translatedTextLayer ||
@@ -908,7 +907,7 @@ export const processNode = async ({
 								y: internalState.layoutTranslation.y + outer.y,
 							},
 							textAncestorY: internalState.textAncestorY + inheritedY,
-							textPivotY: pivot?.top ?? internalState.textPivotY,
+							textPivotY,
 							textPivotOffset: pivotOffset,
 						}
 					: internalState,

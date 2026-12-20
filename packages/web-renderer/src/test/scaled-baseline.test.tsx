@@ -762,8 +762,13 @@ test.for([
 	'inner scroll',
 	'SVG clip with scroll',
 	'opacity with scroll',
+	'isolated blend child',
+	'nested opacity with scroll',
+	'blend mode',
 ] as const)('keeps scaled text on its local baseline (%s)', async (mode, t) => {
 	if (t.task.file.projectName !== 'chromium') return t.skip();
+	const nested = mode === 'nested opacity with scroll';
+	const opacity = mode.includes('opacity') ? 0.5 : 1;
 	const clip = mode.startsWith('SVG');
 	const scrolling = mode.endsWith('scroll');
 	const render = async (top: number | null, scroll: number) =>
@@ -781,10 +786,10 @@ test.for([
 									inset: 0,
 									font: '200px/300px Arial',
 									transform: 'translateY(' + -scroll + 'px)',
-									opacity: mode === 'opacity with scroll' ? 0.5 : 1,
+									opacity,
 								}}
 							>
-								A
+								{nested ? <div style={{opacity: 0.5}}>A</div> : 'A'}
 							</div>
 						) : (
 							<div
@@ -817,14 +822,34 @@ test.for([
 										position: 'relative',
 										top,
 										transform: 'scale(0.5)',
+										mixBlendMode:
+											mode === 'blend mode' ? 'multiply' : undefined,
 										transformOrigin: '0 0',
 										clipPath: clip ? 'url(#caption-clip)' : undefined,
 										overflow: scrolling ? 'hidden' : undefined,
-										opacity: mode === 'opacity with scroll' ? 0.5 : 1,
+										opacity,
 									}}
 								>
 									{/* Model the range displacement on displays that round scrollTop. */}
-									<div style={{position: 'relative', top: -scroll}}>A</div>
+									{mode === 'isolated blend child' ? (
+										<div
+											style={{
+												position: 'absolute',
+												width: 1,
+												height: 1,
+												mixBlendMode: 'multiply',
+											}}
+										/>
+									) : null}
+									<div
+										style={{
+											position: 'relative',
+											top: -scroll,
+											opacity: nested ? 0.5 : 1,
+										}}
+									>
+										A
+									</div>
 								</div>
 							</div>
 						),
