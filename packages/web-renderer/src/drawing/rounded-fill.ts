@@ -85,6 +85,8 @@ export const drawRoundedFill = async ({
 				),
 			)
 		: 0;
+	// Fractional outline padding would move the image off the device pixel grid.
+	if (!Number.isInteger(outset * matrix.a)) return false;
 	const paintWidth = width + 2 * outset;
 	const paintHeight = height + 2 * outset;
 	const w = paintWidth * matrix.a;
