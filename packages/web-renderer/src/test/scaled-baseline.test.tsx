@@ -991,3 +991,70 @@ test.for(['vertical', 'animated', 'fractional'] as const)(
 		}
 	},
 );
+
+test.for(['cancel', 90, 45, -90, 30, 60, 120] as const)(
+	'preserves the nested %s pivot',
+	async (mode, t) => {
+		if (t.task.file.projectName !== 'chromium') return t.skip();
+		const render = async (top: number, cancel: boolean) =>
+			(
+				await renderStillOnWeb({
+					composition: {
+						...composition,
+						width: 640,
+						height: 540,
+						component: () => (
+							<div
+								style={{
+									position: 'absolute',
+									inset: 0,
+									font: '200px/300px Arial',
+									transform: 'scale(2)',
+									transformOrigin: '0 0',
+								}}
+							>
+								<div
+									style={{
+										position: 'relative',
+										top,
+										opacity: 0.5,
+										transform: 'scale(0.5)',
+										transformOrigin: '0 0',
+									}}
+								>
+									<div
+										style={{
+											opacity: 0.5,
+											transformOrigin: '0 0',
+											scale: cancel ? '2' : undefined,
+											transform:
+												mode !== 'cancel'
+													? 'translate(400px, 180px) rotate(' + mode + 'deg)'
+													: cancel
+														? 'scale(0.5)'
+														: undefined,
+										}}
+									>
+										A
+									</div>
+								</div>
+							</div>
+						),
+					},
+					frame: 0,
+					inputProps: {},
+					allowHtmlInCanvas: false,
+					licenseKey: 'free-license',
+				})
+			).blob({format: 'png'});
+		const ref = await render(mode === 'cancel' ? 0.25 : 0, false);
+		expect(
+			(await compareNativePixels(ref, await render(0.25, mode === 'cancel')))
+				.mismatchedPixels,
+		).toBe(0);
+		expect(
+			(await compareNativePixels(ref, await render(1, mode === 'cancel')))
+				.mismatchedPixels,
+		).toBeGreaterThan(0);
+	},
+);

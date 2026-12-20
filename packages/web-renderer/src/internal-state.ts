@@ -63,7 +63,8 @@ export const makeInternalState = ({
 
 	return {
 		textAncestorY: 0,
-		textPivotOffset: 0,
+		textPivotOffsetX: 0,
+		textPivotOffsetY: 0,
 		textPivotRoot: null as Element | null,
 		textPivotY: null as number | null,
 		filterRoot: null as Element | null,

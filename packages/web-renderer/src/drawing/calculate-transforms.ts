@@ -1658,7 +1658,8 @@ export const calculateTransforms = ({
 					? scrollBetween
 					: null,
 			);
-			return {top: measurement.layerTop ?? 0, offset: matrix.f - totalMatrix.f};
+			if (measurement.layerTop === null) return null;
+			return {top: measurement.layerTop, offset: matrix.f - totalMatrix.f};
 		},
 		getTextAncestorY: () => {
 			if (!transforms.some((t) => t.element !== element && t.translate))

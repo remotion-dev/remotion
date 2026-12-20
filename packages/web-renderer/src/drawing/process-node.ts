@@ -294,7 +294,8 @@ export const processNode = async ({
 		(internalState.textAncestorY || internalState.textPivotY !== null) &&
 		(transforms.snappedYOnly || transforms.canSnapText())
 	) {
-		transforms.totalMatrix.f += internalState.textPivotOffset;
+		transforms.totalMatrix.e += internalState.textPivotOffsetX;
+		transforms.totalMatrix.f += internalState.textPivotOffsetY;
 		textMeasurement.layerTop =
 			(textMeasurement.layerTop ?? internalState.textPivotY ?? 0) +
 			internalState.textAncestorY;
@@ -788,17 +789,44 @@ export const processNode = async ({
 			!internalState.disableTextSnap
 				? transforms.getScaledTextOrigin(internalState.textPivotY)
 				: null;
-		// Convert the correction to local CSS pixels. A non-uniform layer
-		// applies the vertical scale when compositing its texture.
-		const pivotOffset =
-			(internalState.textPivotOffset + (pivot?.offset ?? 0)) *
-			(scaledPivot ? 1 / totalMatrix.d : 1);
+		// The correction is a displacement in the parent surface. Invert
+		// only the linear part so the layer translation is applied once.
+		let offsetX = internalState.textPivotOffsetX;
+		let offsetY = internalState.textPivotOffsetY + (pivot?.offset ?? 0);
+		const {a, b, c, d} = totalMatrix;
+		const determinant = a * d - b * c;
+		if ((offsetX || offsetY) && totalMatrix.is2D && determinant !== 0) {
+			const x = (d * offsetX - c * offsetY) / determinant;
+			offsetY = (a * offsetY - b * offsetX) / determinant;
+			offsetX = x;
+		}
+
 		const textPivotY = pivot?.top ?? internalState.textPivotY;
-		// Non-uniform opacity layers rasterize at unit density before
+		// Rotated and non-uniform opacity layers rasterize at unit density before
 		// resampling. Align that grid to the corrected baseline and expand
 		// outwards so moving its origin never cuts off the original ink.
-		if (pivot && scaledPivot && totalMatrix.a !== totalMatrix.d) {
-			const originY = pivot.top + pivotOffset;
+		const rotatedPivot =
+			textPivotY !== null &&
+			totalMatrix.is2D &&
+			(b !== 0 || c !== 0) &&
+			needsGroup;
+		if (rotatedPivot) {
+			// The bounds already round outwards. Take the first and last
+			// pivot-aligned rows inside them so fractional motion doesn't
+			// add a row and change the texture's bilinear sampling.
+			const top = Math.ceil(precomposeRect.top - textPivotY);
+			const bottom = Math.floor(precomposeRect.bottom - textPivotY);
+			// Cover the discarded partial rows plus the subpixel correction.
+			precomposeRect = new DOMRect(
+				precomposeRect.x - 1 + (offsetX - Math.round(offsetX)),
+				top - 2 + textPivotY + (offsetY - Math.round(offsetY)),
+				precomposeRect.width + 2,
+				bottom - top + 4,
+			);
+		}
+
+		if (pivot && scaledPivot && a !== d) {
+			const originY = pivot.top + offsetY;
 			const y = Math.floor(precomposeRect.top - originY) + originY;
 			precomposeRect = new DOMRect(
 				precomposeRect.x,
@@ -904,6 +932,8 @@ export const processNode = async ({
 				outer.x ||
 				outer.y ||
 				scaledPivot ||
+				offsetX !== internalState.textPivotOffsetX ||
+				offsetY !== internalState.textPivotOffsetY ||
 				pivot ||
 				inheritedY ||
 				translatedTextLayer !== internalState.translatedTextLayer ||
@@ -926,7 +956,8 @@ export const processNode = async ({
 							textAncestorY: internalState.textAncestorY + inheritedY,
 							textPivotY,
 							textPivotRoot: pivot ? element : internalState.textPivotRoot,
-							textPivotOffset: pivotOffset,
+							textPivotOffsetX: offsetX,
+							textPivotOffsetY: offsetY,
 						}
 					: internalState,
 			scale: layerScale,
@@ -1328,8 +1359,8 @@ export const processNode = async ({
 					hasTextEffect: true,
 					textPivotRoot: maskPivot ? element : internalState.textPivotRoot,
 					textPivotY: maskPivot?.top ?? internalState.textPivotY,
-					textPivotOffset:
-						internalState.textPivotOffset + (maskPivot?.offset ?? 0),
+					textPivotOffsetY:
+						internalState.textPivotOffsetY + (maskPivot?.offset ?? 0),
 					translatedTextLayer: transforms.translatedLayer(
 						internalState.translatedTextLayer,
 					),
