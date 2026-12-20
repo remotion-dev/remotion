@@ -17,19 +17,24 @@ export const fractionalCard = (
 		| 'nested-transform'
 		| 'nested-opacity-parent'
 		| 'nested-opacity-child'
+		| 'nested-edge-span'
 		| 'nested-edge-translate'
 		| 'nested-edge-transform',
 ) => {
 	const Card = () => {
 		const edge = mode.startsWith('nested-edge');
-		const Child = mode === 'nested-span' ? 'span' : 'div';
+		const edgeSpan = mode === 'nested-edge-span';
+		const Child = edgeSpan || mode === 'nested-span' ? 'span' : 'div';
+		const offset = [0, 0.375, -0.5, 0.5][useCurrentFrame()];
+		// The first frame uses the snapped child position as a control. A steep
+		// tilt and parent scale expose the remaining sliver at the viewport edge.
 		const child = (
 			<Child
 				style={{
 					position: 'absolute',
-					left: edge ? 29 : 30,
+					left: edgeSpan ? (offset === 0 ? 30 : 29.5) : edge ? 29 : 30,
 					top: 20,
-					width: edge ? 4 : 160,
+					width: edgeSpan ? 40 : edge ? 4 : 160,
 					translate: mode === 'nested-opacity-child' ? '0 0.25px' : undefined,
 					transformOrigin: edge ? 'left center' : undefined,
 					height: 48,
@@ -42,7 +47,9 @@ export const fractionalCard = (
 						mode === 'nested-zoom'
 							? 'matrix3d(1.5,0,0.5,0,0,1.5,0,0,0,0,1,0,0,0,0,1)'
 							: edge
-								? 'rotateY(80deg)'
+								? edgeSpan
+									? 'perspective(360px) rotateY(89.3deg)'
+									: 'rotateY(80deg)'
 								: mode === 'nested-perspective' || mode === 'nested-span'
 									? 'perspective(360px) rotateY(25deg)'
 									: mode.startsWith('nested')
@@ -51,13 +58,13 @@ export const fractionalCard = (
 				}}
 			/>
 		);
-		const offset = [0, 0.375, -0.5, 0.5][useCurrentFrame()];
+
 		return (
 			<div style={{position: 'absolute', inset: 0, backgroundColor: '#ed9043'}}>
 				<div
 					style={{
 						position: 'absolute',
-						left: edge ? -29.625 : 30 + offset,
+						left: edgeSpan ? -30 + offset : edge ? -29.625 : 30 + offset,
 						top: 36 + offset,
 						width: 220,
 						height: 88,
@@ -87,7 +94,19 @@ export const fractionalCard = (
 										: 'perspective(450px) rotateY(25deg)',
 					}}
 				>
-					{mode === 'perspective' ? (
+					{edgeSpan ? (
+						<div
+							style={{
+								position: 'absolute',
+								inset: 0,
+								transform: 'scaleX(4)',
+								transformOrigin: '30px 0',
+								transformStyle: 'preserve-3d',
+							}}
+						>
+							{child}
+						</div>
+					) : mode === 'perspective' ? (
 						'Title card'
 					) : mode === 'nested-crossing' || mode === 'nested-translucent' ? (
 						<div

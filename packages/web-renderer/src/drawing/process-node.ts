@@ -613,9 +613,21 @@ export const processNode = async ({
 			(context.filter ?? 'none') === 'none'
 				? generatedPlane(element, computedStyle, dimensions, totalMatrix)
 				: null;
+		// A nested solid may use a snapped grid without allocating a texture.
+		// Cull the same projected bounds that will be painted below.
+		const generated = candidate?.radius ? null : candidate;
+		const fill =
+			generated ??
+			(!hidden && ((!needsGroup && context.filter === 'none') || opacity < 1)
+				? getProjectedFill(element, transforms, origin)
+				: null);
+		const snappedFill =
+			origin && !plane && !candidate && fill && fill.dimensions !== dimensions
+				? fill
+				: null;
 		// WebKit's native capture still clips these decorations to host visibility.
 		const projectedFace =
-			candidate && !isWebKit(navigator.userAgent) ? candidate : null;
+			candidate && !isWebKit(navigator.userAgent) ? candidate : snappedFill;
 		let precomposeRect: DOMRect | null = null;
 		if (precompositing.needsMaskImage || precompositing.needsSvgClip) {
 			precomposeRect = roundToExpandRect(getPrecomposeRectForMask(element));
@@ -688,7 +700,12 @@ export const processNode = async ({
 			rect: projectedFace?.dimensions ?? precomposeRect,
 			matrix: projectedFace?.matrix ?? totalMatrix,
 		});
-		if (!doRectsIntersect(visibleRect, rasterParent)) {
+		if (
+			!doRectsIntersect(
+				visibleRect,
+				snappedFill ? projectedParent : rasterParent,
+			)
+		) {
 			return totalMatrix.is2D
 				? {type: 'skip-children'}
 				: {type: 'continue', cleanupAfterChildren: null};
@@ -872,13 +889,6 @@ export const processNode = async ({
 			(await drawPaddedPlane(context, candidate, parentRect))
 		)
 			return {type: 'skip-children'};
-		// A rounded plane that could not be rasterized still needs its CSS corners.
-		const generated = candidate?.radius ? null : candidate;
-		const fill =
-			generated ??
-			(!hidden && ((!needsGroup && context.filter === 'none') || opacity < 1)
-				? getProjectedFill(element, transforms, origin)
-				: null);
 		if (
 			fill &&
 			!generated &&
