@@ -145,6 +145,7 @@ export const flattenedSolid = (
 	vertical: boolean,
 	size: number,
 	offset: number,
+	paint: 'white' | 'black' | 'filtered',
 ) => ({
 	id: `flattened-${vertical ? 'column' : 'row'}-${size}-${offset * 8}`,
 	width: 160,
@@ -166,6 +167,7 @@ export const flattenedSolid = (
 					top: 20 + offset,
 					width: 120,
 					height: 120,
+					filter: paint === 'white' ? undefined : 'brightness(0)',
 					translate:
 						offset === 0 ? undefined : vertical ? '0.375px 0' : '0 0.375px',
 					transform: vertical ? 'rotateX(25deg)' : 'rotateY(25deg)',
@@ -178,7 +180,7 @@ export const flattenedSolid = (
 						top: 30,
 						width: vertical ? size : 48,
 						height: vertical ? 48 : size,
-						backgroundColor: 'white',
+						backgroundColor: paint === 'black' ? 'black' : 'white',
 						transformOrigin: 'left top',
 						transform: vertical ? 'rotateY(80deg)' : 'rotateX(80deg)',
 					}}

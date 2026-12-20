@@ -1017,6 +1017,7 @@ export const processNode = async ({
 			!preserve3d &&
 			!needsGroup &&
 			!filter &&
+			computedStyle.filter === 'none' &&
 			!precompositing.needsMaskImage &&
 			!fullLayer.projectedRect &&
 			scale === 1 &&

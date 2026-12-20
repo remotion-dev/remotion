@@ -1664,9 +1664,28 @@ test('samples flattened solid edges once across the parent raster grid', async (
 			[4, 40].flatMap((size) =>
 				[0, 0.375].map((offset) => ({
 					frame: 0,
-					composition: flattenedSolid(vertical, size, offset),
+					composition: flattenedSolid(vertical, size, offset, 'white'),
 				})),
 			),
 		),
 	});
+});
+
+test('keeps a flattened face inside its parent brightness filter', async (t) => {
+	if (t.task.file.projectName !== 'chromium' || hasHardImageEdges())
+		return t.skip();
+	const render = async (paint: 'black' | 'filtered') =>
+		(
+			await renderStillOnWeb({
+				composition: flattenedSolid(true, 40, 0.375, paint),
+				frame: 0,
+				inputProps: {},
+				allowHtmlInCanvas: false,
+				licenseKey: 'free-license',
+			})
+		).blob({format: 'png'});
+	expect(
+		(await compareNativePixels(await render('black'), await render('filtered')))
+			.mismatchedPixels,
+	).toBe(0);
 });
