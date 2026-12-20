@@ -48,27 +48,31 @@ export const handleTextNode = async ({
 	span.appendChild(node);
 
 	try {
-		const gradient = internalState.textGradients.get(node);
-		if (gradient) internalState.textGradients.delete(node);
 		const textMeasurement = {
 			layerTop: null,
 			upscaled: scale > 1,
 			disableTextSnap: internalState.disableTextSnap,
 			onlyBackgroundClipText,
 		};
+		// A nested mask walk must leave the foreground gradient for the
+		// original text run.
+		const gradient = onlyBackgroundClipText
+			? null
+			: (internalState.textGradients.get(node) ?? null);
+		if (gradient) internalState.textGradients.delete(node);
 		return await processNode({
 			splitAcrossPaint: false,
 			textMeasurement,
 			context,
 			element: span,
 			draw: drawText({
-				gradient: gradient ?? null,
 				textMeasurement,
 				span,
 				logLevel,
 				onlyBackgroundClipText,
 				parentRect,
 				scale,
+				gradient,
 			}),
 			logLevel,
 			drawContent: null,
