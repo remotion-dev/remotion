@@ -607,6 +607,17 @@ const getIndividualTranslation = (
 	return {dx: dx * zoom, dy: dy * zoom};
 };
 
+const textOrigin = (): TextMeasurement => ({
+	layerTop: null,
+	individualY: 0,
+	upscaled: null,
+	scrollRoot: null,
+	preserveBaseline: null,
+	disableTextSnap: null,
+	translatedTextLayer: false,
+	onlyBackgroundClipText: null,
+});
+
 const composeTransforms = (
 	transforms: Transform[],
 	snapLayers: boolean,
@@ -1557,22 +1568,28 @@ export const calculateTransforms = ({
 				layer.element.currentCSSZoom ?? 1,
 			);
 		},
+		getScaledTextOrigin: () => {
+			if (
+				!hasCssTransform ||
+				!canSnapLayer(null, false) ||
+				!transforms.some((t) => t.matrices.some((m) => m.d !== 1)) ||
+				!transforms.every((t) =>
+					t.matrices.every((m) => m.b === 0 && m.c === 0),
+				) ||
+				hasFractionalScroll(element, rootElement, 'vertical')
+			)
+				return null;
+			const measurement = textOrigin();
+			const {matrix} = composeTransforms(transforms, true, measurement);
+			return {top: measurement.layerTop ?? 0, offset: matrix.f - totalMatrix.f};
+		},
 		getTextAncestorY: () => {
 			if (!transforms.some((t) => t.element !== element && t.translate))
 				return 0;
 			const ancestors = transforms.filter((t) => t.element !== element);
 			if (!ancestors.every((t) => getTranslation(t.matrices) !== null))
 				return 0;
-			const measurement: TextMeasurement = {
-				layerTop: 0,
-				individualY: 0,
-				upscaled: null,
-				scrollRoot: null,
-				preserveBaseline: null,
-				disableTextSnap: null,
-				translatedTextLayer: false,
-				onlyBackgroundClipText: null,
-			};
+			const measurement = textOrigin();
 			composeTransforms(ancestors, true, measurement);
 			return measurement.layerTop ?? 0;
 		},
@@ -1580,16 +1597,7 @@ export const calculateTransforms = ({
 		// Resolve its layer origin only when the SVG text path is actually used.
 		getTextMatrix: () =>
 			hasCssTransform && canSnapText()
-				? composeTransforms(transforms, true, {
-						layerTop: null,
-						individualY: 0,
-						upscaled: null,
-						scrollRoot: null,
-						preserveBaseline: null,
-						disableTextSnap: null,
-						translatedTextLayer: false,
-						onlyBackgroundClipText: null,
-					}).matrix
+				? composeTransforms(transforms, true, textOrigin()).matrix
 				: null,
 		getProjectedFillGeometry: () =>
 			// Preserve fractional motion on the card and its ancestors.

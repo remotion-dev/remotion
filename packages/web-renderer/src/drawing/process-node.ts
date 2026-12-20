@@ -291,9 +291,10 @@ export const processNode = async ({
 
 	if (
 		textMeasurement &&
-		internalState.textAncestorY &&
+		(internalState.textAncestorY || internalState.textPivotOffset) &&
 		transforms.canSnapText()
 	) {
+		transforms.totalMatrix.f += internalState.textPivotOffset;
 		textMeasurement.layerTop =
 			(textMeasurement.layerTop ?? 0) + internalState.textAncestorY;
 	} else if (textMeasurement?.layerTop === null && scale === 1) {
@@ -810,7 +811,13 @@ export const processNode = async ({
 			pixelHeight: layerPixelHeight,
 		} = layer;
 
-		const inheritedY = transforms.getTextAncestorY();
+		// The opacity surface uses the unsnapped box transform. Retain the
+		// text pivot separately so it still rounds as it did outside the group.
+		const pivot =
+			plainOpacity && scale === 1 && !internalState.disableTextSnap
+				? transforms.getScaledTextOrigin()
+				: null;
+		const inheritedY = pivot?.top ?? transforms.getTextAncestorY();
 		const outer = transforms.getOuterTranslation();
 		// The layer walk stops at this element, so preserve exclusions from
 		// scrollers and transforms outside it just as for a text mask.
@@ -862,6 +869,7 @@ export const processNode = async ({
 				!internalState.layoutTranslation.scrollRoot ||
 				outer.x ||
 				outer.y ||
+				pivot ||
 				inheritedY ||
 				translatedTextLayer !== internalState.translatedTextLayer ||
 				hasTextEffect !== internalState.hasTextEffect ||
@@ -881,6 +889,8 @@ export const processNode = async ({
 								y: internalState.layoutTranslation.y + outer.y,
 							},
 							textAncestorY: internalState.textAncestorY + inheritedY,
+							textPivotOffset:
+								internalState.textPivotOffset + (pivot?.offset ?? 0),
 						}
 					: internalState,
 			scale: layerScale,

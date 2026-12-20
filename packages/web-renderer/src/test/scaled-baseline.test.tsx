@@ -551,3 +551,56 @@ test.for(['sticky', 'fixed', 'nested fixed'] as const)(
 		expect(new Set(ys).size).toBe(1);
 	},
 );
+
+test('keeps scaled baselines in place when opacity creates a layer', async (t) => {
+	if (t.task.file.projectName !== 'chromium') return t.skip();
+	const render = async (top: number) =>
+		(
+			await renderStillOnWeb({
+				composition: {
+					...composition,
+					width: 400,
+					height: 300,
+					component: () => (
+						<div
+							style={{
+								position: 'absolute',
+								inset: 0,
+								font: '200px/300px Arial',
+								transform: 'scale(2)',
+								transformOrigin: '0 0',
+							}}
+						>
+							<div
+								style={{
+									position: 'relative',
+									top,
+									opacity: 0.5,
+									transform: 'scale(0.5)',
+									transformOrigin: '0 0',
+								}}
+							>
+								<span>A</span>
+								<span style={{position: 'relative', top: -0.5}}>B</span>
+							</div>
+						</div>
+					),
+				},
+				frame: 0,
+				scale: 1,
+				licenseKey: 'free-license',
+				inputProps: {},
+				allowHtmlInCanvas: false,
+			})
+		).blob({format: 'png'});
+	const ref = await render(0);
+	for (const top of [0.25, 0.375, -0.375]) {
+		const actual = await render(top);
+		expect((await compareNativePixels(ref, actual)).mismatchedPixels).toBe(0);
+	}
+
+	// Crossing the next layout pixel must still move the text.
+	expect(
+		(await countNativePixels(ref, await render(0.5))).mismatchedPixels,
+	).toBeGreaterThan(0);
+});
