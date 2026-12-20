@@ -12,6 +12,7 @@ import {hasPreserve3dParent} from './isolation';
 import type {Layer} from './linear-layers';
 import {parseUrlFunction} from './mask-image';
 import {isWebKit} from './opacity';
+import {parseLinearGradient} from './parse-linear-gradient';
 
 // Snap the edges in output pixels. Drawing a text mask back at a fractional
 // origin resamples the glyphs and shifts the gradient underneath them.
@@ -157,6 +158,43 @@ export const drawBackground = async ({
 	const boundingRect = snapSolid ? snapGradientBox(clippedBox) : clippedBox;
 	if (boundingRect.width <= 0 || boundingRect.height <= 0) {
 		return;
+	}
+
+	// Defer a single transparent text run until its final glyph transform
+	// is available. Multiple runs and layered backgrounds still need one
+	// shared mask for the entire element.
+	if (
+		clipText &&
+		computedStyle.backgroundOrigin !== 'content-box' &&
+		computedStyle.backgroundAttachment === 'scroll' &&
+		computedStyle.boxShadow === 'none' &&
+		scale === 1 &&
+		textMatrix &&
+		(textMatrix.b || textMatrix.c) &&
+		element.firstChild instanceof Text &&
+		element.firstChild === element.lastChild &&
+		computedStyle.backgroundImage === backgroundImage &&
+		computedStyle.backgroundSize === 'auto' &&
+		computedStyle.backgroundPosition === '0% 0%' &&
+		computedStyle.backgroundBlendMode === 'normal' &&
+		computedStyle.writingMode === 'horizontal-tb' &&
+		computedStyle.textShadow === 'none' &&
+		computedStyle.textDecorationLine === 'none' &&
+		parseFloat(computedStyle.webkitTextStrokeWidth) === 0 &&
+		isColorTransparent(computedStyle.webkitTextFillColor) &&
+		isColorTransparent(backgroundColor) &&
+		computedStyle.borderWidth === '0px' &&
+		computedStyle.borderRadius === '0px' &&
+		zoom === 1
+	) {
+		const gradientInfo = parseLinearGradient(backgroundImage);
+		if (gradientInfo) {
+			internalState.textGradients.set(element.firstChild, {
+				rect: boundingRect,
+				gradientInfo,
+			});
+			return;
+		}
 	}
 
 	if (clipText) {

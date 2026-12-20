@@ -48,6 +48,8 @@ export const handleTextNode = async ({
 	span.appendChild(node);
 
 	try {
+		const gradient = internalState.textGradients.get(node);
+		if (gradient) internalState.textGradients.delete(node);
 		const textMeasurement = {
 			layerTop: null,
 			upscaled: scale > 1,
@@ -60,6 +62,7 @@ export const handleTextNode = async ({
 			context,
 			element: span,
 			draw: drawText({
+				gradient: gradient ?? null,
 				textMeasurement,
 				span,
 				logLevel,
