@@ -1053,7 +1053,7 @@ export const processNode = async ({
 		const inheritedY =
 			transforms.getTextAncestorY() +
 			(plane ? plane.origin.y - (origin?.y ?? 0) : 0);
-		const outer = transforms.getOuterTranslation();
+		const outer = transforms.getOuterTranslation(origin);
 		// The layer walk stops at this element, so preserve exclusions from
 		// scrollers and transforms outside it just as for a text mask.
 		const disableTextSnap =

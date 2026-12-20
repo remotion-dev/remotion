@@ -1941,10 +1941,24 @@ test.for([
 	},
 );
 
-test.for(['translation', 'width', 'height'] as const)(
+test.for(['translation', 'group', 'width', 'height'] as const)(
 	'keeps projected child %s on the card grid',
 	async (mode, t) => {
 		if (t.task.file.projectName !== 'chromium') return t.skip();
+		const translated = mode === 'translation' || mode === 'group';
+		const child = (alternate: boolean) => (
+			<div
+				style={{
+					position: 'absolute',
+					left: 20,
+					top: 20,
+					width: mode === 'width' ? (alternate ? 40.5 : 41) : 40,
+					height: mode === 'height' ? (alternate ? 40.5 : 41) : 40,
+					background: 'white',
+					transform: translated ? undefined : 'translateZ(1px)',
+				}}
+			/>
+		);
 		const render = async (alternate: boolean) =>
 			(
 				await renderStillOnWeb({
@@ -1956,30 +1970,31 @@ test.for(['translation', 'width', 'height'] as const)(
 							<div
 								style={{
 									position: 'absolute',
-									left: mode === 'translation' ? 30.375 : 30,
+									left: translated ? 30.375 : 30,
 									top: 30,
 									width: 160,
 									height: 120,
-									translate:
-										mode === 'translation' && alternate ? '0.5px 0' : undefined,
+									translate: translated && alternate ? '0.5px 0' : undefined,
 									transform:
-										mode === 'translation' && !alternate
+										translated && !alternate
 											? 'translateX(0.5px) rotateX(25deg)'
 											: 'rotateX(25deg)',
 								}}
 							>
-								<div
-									style={{
-										position: 'absolute',
-										left: 20,
-										top: 20,
-										width: mode === 'width' ? (alternate ? 40.5 : 41) : 40,
-										height: mode === 'height' ? (alternate ? 40.5 : 41) : 40,
-										background: 'white',
-										transform:
-											mode === 'translation' ? undefined : 'translateZ(1px)',
-									}}
-								/>
+								{mode === 'group' ? (
+									<div
+										style={{
+											position: 'absolute',
+											inset: 0,
+											opacity: 0.8,
+											background: 'navy',
+										}}
+									>
+										{child(alternate)}
+									</div>
+								) : (
+									child(alternate)
+								)}
 							</div>
 						),
 					},
