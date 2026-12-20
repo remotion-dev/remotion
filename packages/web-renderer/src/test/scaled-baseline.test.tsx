@@ -1241,6 +1241,15 @@ test.for([90, 45, 30, 'clip', 'mask', 'diagonal mask'] as const)(
 			[0.25, 0],
 			[0, 0.375],
 			[-0.25, -0.25],
+			...(mode === 'diagonal mask'
+				? [
+						[0.4375, 0.3125],
+						[-0.375, 0.375],
+						[0.125, 0.25],
+						[0.1875, -0.4375],
+						[-0.46875, -0.125],
+					]
+				: []),
 		])
 			expect(
 				(await compareNativePixels(a, await render(y, x, null)))

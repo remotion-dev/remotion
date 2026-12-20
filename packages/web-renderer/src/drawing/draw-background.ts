@@ -27,6 +27,7 @@ const snapTextBox = (rect: DOMRect, scale: number) => {
 };
 
 export const drawBackground = async ({
+	maskTransform,
 	layer,
 	blurred,
 	hasCssTransform,
@@ -44,6 +45,7 @@ export const drawBackground = async ({
 	offsetTop: parentOffsetTop,
 	scale,
 }: {
+	maskTransform: DOMMatrixReadOnly | null;
 	layer: Layer;
 	blurred: boolean;
 	hasCssTransform: boolean;
@@ -77,6 +79,24 @@ export const drawBackground = async ({
 		[Symbol.dispose]: () => {
 			context.globalCompositeOperation = originalCompositeOperation;
 			if (context !== contextToDraw) {
+				if (maskTransform) {
+					// Compose the mask origin before Canvas converts the transform to
+					// single precision. Cancelling the fractional layout offset afterwards
+					// can change edge coverage on diagonal glyphs.
+					const matrix = new DOMMatrix()
+						.translate(-parentOffsetLeft, -parentOffsetTop)
+						.multiply(maskTransform)
+						.translate(
+							parentOffsetLeft + offsetLeft,
+							parentOffsetTop + offsetTop,
+						);
+					context.save();
+					context.setTransform(matrix);
+					context.drawImage(contextToDraw.canvas, 0, 0);
+					context.restore();
+					return;
+				}
+
 				context.drawImage(
 					contextToDraw.canvas,
 					offsetLeft,

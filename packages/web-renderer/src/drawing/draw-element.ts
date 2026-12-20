@@ -329,6 +329,13 @@ export const drawElement = async ({
 			}
 
 			await drawBackground({
+				maskTransform:
+					internalState.textPivotRoot === element &&
+					scale === 1 &&
+					totalMatrix.is2D &&
+					(totalMatrix.b || totalMatrix.c)
+						? totalMatrix
+						: null,
 				layer,
 				blurred,
 				hasCssTransform,
