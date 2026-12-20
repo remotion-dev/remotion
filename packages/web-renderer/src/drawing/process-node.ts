@@ -279,11 +279,12 @@ export const processNode = async ({
 
 	const hasTextEffect = internalState.hasTextEffect || transforms.hasTextEffect;
 	// Foreground opacity layers can start below the filter or text clip
-	// that set the mask baseline. Keep the same exclusion in both walks.
+	// that set the mask baseline. Keep the same layer exclusions in both walks.
+	// drawText restores scroll displacement after rounding the local baseline.
 	if (
 		textMeasurement &&
 		(hasTextEffect || textMeasurement.onlyBackgroundClipText) &&
-		!transforms.canSnapText(null, 'vertical')
+		!transforms.canSnapLayer(null)
 	) {
 		textMeasurement.preserveBaseline = true;
 	}
@@ -291,7 +292,7 @@ export const processNode = async ({
 	if (
 		textMeasurement &&
 		internalState.textAncestorY &&
-		transforms.canSnapText(null, null)
+		transforms.canSnapText()
 	) {
 		textMeasurement.layerTop =
 			(textMeasurement.layerTop ?? 0) + internalState.textAncestorY;

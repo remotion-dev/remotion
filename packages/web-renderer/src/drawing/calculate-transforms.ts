@@ -1404,21 +1404,17 @@ export const calculateTransforms = ({
 			element.ownerDocument.defaultView?.navigator.userAgent ?? '',
 		) &&
 		transforms.every((t) => t.matrices.every((m) => m.is2D));
-	const canSnapText = (
-		upscaled: boolean | null,
-		axes: 'both' | 'vertical' | null,
-	) =>
-		canSnapLayer(upscaled) &&
+	const canSnapText = () =>
+		canSnapLayer(null) &&
 		!hasFractionalScroll(
 			element,
 			textMeasurement?.scrollRoot ?? rootElement,
 			// Pure translations leave the horizontal glyph origin fractional.
 			// Scrolling on X must not suppress the pre-translation Y baseline.
-			axes ??
-				(hasCssTransform &&
+			hasCssTransform &&
 				!transforms.every((t) => getTranslation(t.matrices) !== null)
-					? 'both'
-					: 'vertical'),
+				? 'both'
+				: 'vertical',
 		);
 	// A translation-only root preserves the CSS baseline even when opacity
 	// moves plain text or a clipped foreground into its own layer.
@@ -1426,7 +1422,7 @@ export const calculateTransforms = ({
 		textMeasurement?.upscaled &&
 		(!hasCssTransform ||
 			transforms.every((t) => getTranslation(t.matrices) !== null)) &&
-		canSnapText(null, null)
+		canSnapText()
 	) {
 		textMeasurement.layerTop = 0;
 	}
@@ -1435,7 +1431,7 @@ export const calculateTransforms = ({
 		textMeasurement &&
 		transforms.length > 1 &&
 		transforms[0].matrices.every((m) => m.isIdentity) &&
-		canSnapText(null, null)
+		canSnapText()
 			? textMeasurement
 			: null;
 	const {matrix: totalMatrix} = composeTransforms(
@@ -1562,7 +1558,7 @@ export const calculateTransforms = ({
 		// Wrapped text is painted as block content without a measurement span.
 		// Resolve its layer origin only when the SVG text path is actually used.
 		getTextMatrix: () =>
-			hasCssTransform && canSnapText(null, null)
+			hasCssTransform && canSnapText()
 				? composeTransforms(transforms, true, {
 						layerTop: null,
 						individualY: 0,

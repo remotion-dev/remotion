@@ -190,6 +190,7 @@ test.for([
 	const scrolling =
 		mode.startsWith('scroll') ||
 		mode === 'foreground' ||
+		mode === 'mask' ||
 		mode === 'opacity group';
 	for (const offset of horizontal || scrolling ? [0, 0.5, 1] : [0.5]) {
 		await renderStillOnWeb({
@@ -244,7 +245,7 @@ test.for([
 								backgroundClip: mode.includes('mask') ? 'text' : 'border-box',
 								// Mirror the scroll displacement in the measured glyph bounds.
 								position: 'relative',
-								top: scrolling && !cancel ? -offset : 0,
+								top: scrolling && !cancel && mode !== 'mask' ? -offset : 0,
 								translate:
 									mode === 'scroll individual' ? '0 0.25px' : undefined,
 								opacity: mode === 'opacity group' ? 0.5 : 1,
@@ -252,7 +253,12 @@ test.for([
 							}}
 						>
 							<div
-								style={{opacity: mode === 'filtered opacity mask' ? 0.5 : 1}}
+								// Keep the mask canvas stationary so both passes use the same origin.
+								style={{
+									position: 'relative',
+									top: mode === 'mask' ? -offset : 0,
+									opacity: mode === 'filtered opacity mask' ? 0.5 : 1,
+								}}
 							>
 								<span>A</span>
 								<span style={{position: 'relative', top: -0.5}}>B</span>
@@ -277,7 +283,10 @@ test.for([
 			const [start] = positions;
 			expect(start % 1).toBe(mode.startsWith('scroll') ? 0.25 : 0);
 			expect(positions).toEqual(
-				cancel ? [start, start, start] : [start, start - 0.5, start - 1],
+				(cancel
+					? [start, start, start]
+					: [start, start - 0.5, start - 1]
+				).flatMap((y) => (passes === 2 ? [y, y] : [y])),
 			);
 		}
 
