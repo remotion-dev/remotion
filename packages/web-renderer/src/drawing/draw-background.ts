@@ -27,6 +27,20 @@ const snapTextBox = (rect: DOMRect, scale: number) => {
 	);
 };
 
+// Text decorations propagate without changing a descendant's computed
+// text-decoration-line. Keep their foreground colors outside the mask.
+const hasAncestorDecoration = (element: Element) => {
+	for (
+		let parent = element.parentElement;
+		parent;
+		parent = parent.parentElement
+	) {
+		if (getComputedStyle(parent).textDecorationLine !== 'none') return true;
+	}
+
+	return false;
+};
+
 export const drawBackground = async ({
 	layer,
 	blurred,
@@ -185,7 +199,8 @@ export const drawBackground = async ({
 		isColorTransparent(backgroundColor) &&
 		computedStyle.borderWidth === '0px' &&
 		computedStyle.borderRadius === '0px' &&
-		zoom === 1
+		zoom === 1 &&
+		!hasAncestorDecoration(element)
 	) {
 		const gradientInfo = parseLinearGradient(backgroundImage);
 		if (gradientInfo) {
