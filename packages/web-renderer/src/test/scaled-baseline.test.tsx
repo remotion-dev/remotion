@@ -1174,10 +1174,11 @@ test.for([
 	},
 );
 
-test.for([90, 45, 30, 'clip'] as const)(
+test.for([90, 45, 30, 'clip', 'mask', 'diagonal mask'] as const)(
 	'keeps a rotated %s caption on its local baseline',
 	async (mode, t) => {
-		const angle = mode === 'clip' ? 90 : mode;
+		const angle =
+			typeof mode === 'number' ? mode : mode === 'diagonal mask' ? 45 : 90;
 		if (t.task.file.projectName !== 'chromium') return t.skip();
 		const render = async (
 			top: number,
@@ -1207,7 +1208,15 @@ test.for([90, 45, 30, 'clip'] as const)(
 										top,
 										left: left ?? undefined,
 										translate: translate ?? undefined,
-										opacity: mode === 'clip' ? 1 : 0.5,
+										opacity: typeof mode === 'number' ? 0.5 : 1,
+										...(mode === 'mask' || mode === 'diagonal mask'
+											? {
+													backgroundImage: 'linear-gradient(90deg,red,blue)',
+													backgroundClip: 'text',
+													color: 'transparent',
+													WebkitTextStroke: '2px green',
+												}
+											: {}),
 										clipPath:
 											mode === 'clip' ? 'url(#caption-window)' : undefined,
 										font: '200px/300px Arial',

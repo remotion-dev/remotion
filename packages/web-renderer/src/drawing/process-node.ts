@@ -1386,7 +1386,7 @@ export const processNode = async ({
 		: null;
 	// A text mask starts a separate glyph walk at the clip host. Preserve
 	// the same scaled origin and baseline correction as the foreground.
-	const maskPivot =
+	const scaledMaskPivot =
 		computedStyle.backgroundClip.includes('text') &&
 		(unitTransform ||
 			(totalMatrix.is2D &&
@@ -1399,6 +1399,33 @@ export const processNode = async ({
 		!internalState.disableTextSnap
 			? transforms.getScaledTextOrigin(internalState.textPivotY)
 			: null;
+	// A rotated mask starts a new walk without the host rotation. Keep
+	// the glyph baseline relative to the same host as the foreground stroke.
+	const maskPivot =
+		scaledMaskPivot ??
+		(computedStyle.backgroundClip.includes('text') &&
+		scale === 1 &&
+		totalMatrix.is2D &&
+		(totalMatrix.b || totalMatrix.c) &&
+		internalState.textPivotY === null &&
+		!internalState.disableTextSnap &&
+		/Chrome\/|Chromium\//.test(
+			element.ownerDocument.defaultView?.navigator.userAgent ?? '',
+		)
+			? {top: dimensions.top, offset: 0}
+			: null);
+	let paintMatrix = totalMatrix;
+	if (maskPivot && !scaledMaskPivot) {
+		const snapped = transforms.snapGradientBox(
+			dimensions,
+			new DOMRect(),
+			internalState.layoutTranslation,
+		);
+		paintMatrix = DOMMatrix.fromMatrix(totalMatrix);
+		paintMatrix.e += snapped.left - dimensions.left;
+		paintMatrix.f += snapped.top - dimensions.top;
+	}
+
 	const {cleanupAfterChildren} = await drawElement({
 		shadowBox: shadowBox?.draw ?? null,
 		rect,
@@ -1413,7 +1440,7 @@ export const processNode = async ({
 						getVerticalTextTranslation: transforms.getVerticalTextTranslation,
 					})
 			: null,
-		totalMatrix,
+		totalMatrix: paintMatrix,
 		hasCssTransform: transforms.hasCssTransform,
 		snapGradientBox: (box) =>
 			transforms.snapGradientBox(
