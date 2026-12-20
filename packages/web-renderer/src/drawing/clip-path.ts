@@ -304,6 +304,27 @@ export const getClipTemplate = (use: SVGUseElement) => {
 	return target && isClipShape(target) ? target : null;
 };
 
+// A shape can itself be clipped. Only move its clip into an isolated
+// mask when the referenced geometry is self-contained.
+export const getInnerClip = (node: Element, value: string) => {
+	if (!value.startsWith('url(') || !isClipShape(node)) return null;
+	const parsed = parseClipPath(value, new DOMRect());
+	if (parsed.type !== 'url') return null;
+	const inner = getReferencedClipPath(parsed.source, node);
+	if (
+		!inner ||
+		inner.ownerSVGElement !== node.ownerSVGElement ||
+		getComputedStyle(inner).clipPath !== 'none'
+	)
+		return null;
+	return Array.from(inner.children).every(
+		(child) =>
+			isClipShape(child) && getComputedStyle(child).clipPath === 'none',
+	)
+		? inner
+		: null;
+};
+
 export const getSvgClipForPrecompositing = (
 	clipPath: string,
 	element: Element,
@@ -325,7 +346,7 @@ export const getSvgClipForPrecompositing = (
 			node instanceof SVGGraphicsElement &&
 			getComputedStyle(node).display !== 'none',
 	);
-	// The isolated mask only carries one clip resource. Keep dependent clips
+	// The isolated mask carries one level of geometry dependencies. Keep deeper clips
 	// in the source SVG, where their sibling definitions remain available.
 	if (filteredSvg && !(element instanceof HTMLElement)) {
 		// A local use inherits clip-rule from the instance unless the template
@@ -344,7 +365,8 @@ export const getSvgClipForPrecompositing = (
 		if (
 			hasClip(resource) ||
 			children.some((node) => {
-				if (hasClip(node)) return true;
+				const value = getComputedStyle(node).clipPath;
+				if (value !== 'none') return !getInnerClip(node, value);
 				const template =
 					node instanceof SVGUseElement ? getClipTemplate(node) : null;
 				return template !== null && hasClip(template);

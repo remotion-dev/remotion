@@ -1842,3 +1842,69 @@ test('retains backdrop blur when zoom produces a fractional corner radius', asyn
 	};
 	await expectNativePixels({composition, frame: 0, scale: 1});
 });
+
+test.for(['userSpaceOnUse', 'objectBoundingBox'] as const)(
+	'clips a zoomed blur after resolving a dependent %s clip',
+	async (units, t) => {
+		// Gecko paints the full outer rectangle for an objectBoundingBox clip
+		// on a shape inside a second objectBoundingBox clip.
+		const bottom =
+			units === 'objectBoundingBox' && t.task.file.projectName === 'firefox'
+				? 1
+				: 0.5;
+		const render = async (nested: boolean, use = false) => {
+			const result = await renderStillOnWeb({
+				composition: {
+					id: 'nested-zoom-clip',
+					width: 100,
+					height: 100,
+					fps: 30,
+					durationInFrames: 1,
+					component: () => (
+						<svg
+							width={50}
+							height={50}
+							style={{zoom: 2, filter: 'blur(2px)', clipPath: 'url(#outer)'}}
+						>
+							<defs>
+								{use ? <rect id="inner-shape" width={1} height={1} /> : null}
+								<clipPath id="inner" clipPathUnits={units}>
+									{use ? (
+										<use href="#inner-shape" />
+									) : (
+										<rect width={1} height={0.5} />
+									)}
+								</clipPath>
+								<clipPath id="outer" clipPathUnits="objectBoundingBox">
+									<rect
+										width={0.5}
+										height={nested ? 1 : bottom}
+										clipPath={nested ? 'url(#inner)' : undefined}
+									/>
+								</clipPath>
+							</defs>
+							<rect width={50} height={50} fill="red" />
+						</svg>
+					),
+				},
+				frame: 0,
+				licenseKey: 'free-license',
+				allowHtmlInCanvas: false,
+				inputProps: {},
+			});
+			const ctx = (await result.canvas()).getContext('2d')!;
+			expect(ctx.getImageData(25, 25, 1, 1).data[3]).toBe(255);
+			expect(ctx.getImageData(50, 25, 1, 1).data[3]).toBe(0);
+			return result.blob({format: 'png'});
+		};
+
+		// A use inside the inner clip stays in the source SVG. The outer
+		// rectangle still has to clip the composited blur.
+		if (units === 'userSpaceOnUse') await render(true, true);
+		const expected = await render(false);
+		const actual = await render(true);
+		expect((await compareNativePixels(expected, actual)).mismatchedPixels).toBe(
+			0,
+		);
+	},
+);

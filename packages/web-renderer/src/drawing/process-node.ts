@@ -1269,11 +1269,22 @@ export const processNode = async ({
 			);
 		};
 
-		const finishClip = canvasClip
+		// A dependent SVG clip that could not be isolated still clips the source.
+		// Keep its outer canvas path active when compositing the filter halo too.
+		const destinationClip =
+			canvasClip ??
+			(filter &&
+			!clip &&
+			!is3DPrecomposition &&
+			element instanceof SVGSVGElement &&
+			computedStyle.clipPath.startsWith('url(')
+				? computedStyle.clipPath
+				: null);
+		const finishClip = destinationClip
 			? setClipPath({
 					ctx: context,
 					element,
-					clipPath: canvasClip,
+					clipPath: destinationClip,
 					rect: new DOMRect(
 						dimensions.left - parentRect.left,
 						dimensions.top - parentRect.top,

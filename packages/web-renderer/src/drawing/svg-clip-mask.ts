@@ -1,5 +1,5 @@
 import {splitAtTopLevel} from './background-image-rect';
-import {getClipTemplate} from './clip-path';
+import {getClipTemplate, getInnerClip} from './clip-path';
 import type {InsetPaint} from './inset-paint';
 import {appendResourceDefs, createNativeMaskSvg} from './native-mask-svg';
 import {turnSvgIntoDrawable} from './turn-svg-into-drawable';
@@ -167,6 +167,7 @@ export const createSvgClipMask = ({
 	}
 
 	const defs = resource.ownerDocument.createElementNS(namespace, 'defs');
+	const innerClips = new Map<SVGClipPathElement, string>();
 	const templates = new Map<SVGGeometryElement, string>();
 	const originals = Array.from(resource.children);
 	withScaffoldVisible(resource, () => {
@@ -178,6 +179,30 @@ export const createSvgClipMask = ({
 			child.style.display = style.display;
 			child.style.visibility = style.visibility;
 			copyGeometry(original, child);
+			const inner = getInnerClip(original, style.clipPath);
+			if (inner) {
+				let id = innerClips.get(inner);
+				if (!id) {
+					id = `remotion-inner-clip-${innerClips.size}`;
+					const copy = inner.cloneNode(true) as SVGClipPathElement;
+					copy.id = id;
+					copyGeometry(inner, copy);
+					for (const [index, shape] of Array.from(inner.children).entries()) {
+						const copiedShape = copy.children[index] as SVGElement;
+						copyGeometry(shape as SVGElement, copiedShape);
+						const computed = getComputedStyle(shape);
+						copiedShape.style.clipRule = computed.clipRule;
+						copiedShape.style.visibility = computed.visibility;
+						copiedShape.style.display = computed.display;
+					}
+
+					defs.appendChild(copy);
+					innerClips.set(inner, id);
+				}
+
+				child.style.setProperty('clip-path', `url(#${id})`, 'important');
+			}
+
 			if (original instanceof SVGUseElement) {
 				const template = getClipTemplate(original);
 				child.removeAttributeNS('http://www.w3.org/1999/xlink', 'href');
