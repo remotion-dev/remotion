@@ -17,6 +17,8 @@ export type NumberFieldSchema = {
 	hiddenFromList: boolean;
 	keyframable?: boolean;
 	defaultKeyframeOutput?: InterpolateOutputOption;
+	/** Author local callback keyframes instead of reading the React clock. */
+	keyframeSyntax?: 'frame-callback';
 };
 
 export type BooleanFieldSchema = {
@@ -685,7 +687,8 @@ const playbackRateField = {
 	step: 0.1,
 	description: 'Playback rate',
 	hiddenFromList: false,
-	keyframable: false,
+	keyframable: true,
+	keyframeSyntax: 'frame-callback',
 } as const satisfies InteractivitySchemaField;
 
 export const baseSchema = {

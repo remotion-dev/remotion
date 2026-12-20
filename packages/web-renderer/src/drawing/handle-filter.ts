@@ -1,31 +1,53 @@
 import {getBiggestBoundingClientRect} from '../get-biggest-bounding-client-rect';
 import {splitAtTopLevel} from './background-image-rect';
 import {getWiderRectAndExpand} from './clamp-rect-to-parent-bounds';
+import {makeColorFilter} from './draw-backdrop-filter';
+import {
+	getFilterOrigin,
+	localizeFilterRegion,
+	getSvgFilterZoom,
+} from './filter-coordinates';
 import {parseFilterOutsets} from './filter-outsets';
+import {getLinearLayers} from './linear-layers';
 import {getSvgFilterGeometry, rebaseSvgFilter} from './svg-filter-geometry';
+import {needsCjkFilterGroup} from './text/cjk';
 
 /**
  * Gets the precompose rect for an element with a filter that requires precompositing.
  * Expands the element's bounding rect (including all children) to accommodate drop-shadow spread.
  */
 export const getPrecomposeRectForFilter = ({
+	filterRoot,
 	element,
 	filter,
 }: {
+	filterRoot: Element | null;
 	element: HTMLElement | SVGElement;
 	filter: string;
 }): DOMRect => {
 	// Use getBiggestBoundingClientRect to include all children that may overflow
-	const elementRect = getBiggestBoundingClientRect(element);
+	const elementRect = getBiggestBoundingClientRect(
+		element,
+		{includePaintOutsets: true, scope: 'subtree', filterRoot},
+		// A stacked background also forces the entire subtree into this layer.
+		element.hasChildNodes() &&
+			getLinearLayers(getComputedStyle(element)) !== null
+			? 'stacked-gradient'
+			: !('filter' in OffscreenCanvasRenderingContext2D.prototype) ||
+					needsCjkFilterGroup(element, filter),
+	);
 	const expansion = parseFilterOutsets(filter);
 	const bounds = element.getBoundingClientRect();
 	const geometry = getSvgFilterGeometry({
+		zoom: getSvgFilterZoom(element),
 		filter,
 		ownerDocument: element.ownerDocument,
 		width: bounds.width,
 		height: bounds.height,
 	});
 	if (geometry) {
+		if (!('filter' in CanvasRenderingContext2D.prototype))
+			localizeFilterRegion(geometry, getFilterOrigin(bounds, filterRoot));
 		return getWiderRectAndExpand({
 			firstRect: elementRect,
 			secondRect: new DOMRect(
@@ -49,18 +71,29 @@ export const getPrecomposeRectForFilter = ({
  * Applies a filter when drawing a precomposed canvas to the main context.
  */
 export const applyFilterToDrawOperation = ({
+	computedStyle,
 	context,
 	filter,
 	drawFn,
 }: {
+	computedStyle: CSSStyleDeclaration;
 	context: OffscreenCanvasRenderingContext2D;
 	filter: string;
 	drawFn: () => void;
 }) => {
-	const previousFilter = context.filter;
-	context.filter = filter;
-	drawFn();
-	context.filter = previousFilter;
+	// Canvas filter opacity truncates half alpha to 127. Group alpha
+	// rounds to 128 for stacked gradients. Keep the original filter
+	// for other content, including positioned glyphs.
+	const opacity = /^opacity\(([\d.e+-]+)\)$/.exec(filter);
+	context.save();
+	try {
+		if (opacity && getLinearLayers(computedStyle) !== null)
+			context.globalAlpha *= Math.min(1, Number(opacity[1]));
+		else context.filter = filter;
+		drawFn();
+	} finally {
+		context.restore();
+	}
 };
 
 // Canvas filter lengths use bitmap pixels independently of the context transform.
@@ -96,13 +129,20 @@ export const applySvgFilterToPrecomposedCanvas = ({
 	// Only graphs with qualified geometry use this document-backed stage.
 	// Leave other URL filters on the existing draw path without cropping input.
 	const geometry = getSvgFilterGeometry({
+		zoom: null,
 		filter,
 		ownerDocument,
 		width: sourceRect.width / scale,
 		height: sourceRect.height / scale,
 	});
 	if (!geometry) return null;
-	const rebased = rebaseSvgFilter({geometry, scale, ownerDocument});
+	const rebased = rebaseSvgFilter({
+		geometry,
+		scale,
+		ownerDocument,
+		primitiveOrigin: null,
+		detached: false,
+	});
 	const canvas = ownerDocument.createElement('canvas');
 	canvas.width = rebased.width;
 	canvas.height = rebased.height;
@@ -115,7 +155,12 @@ export const applySvgFilterToPrecomposedCanvas = ({
 	try {
 		const context = canvas.getContext('2d');
 		if (!context) throw new Error('Could not get SVG filter context');
-		context.filter = rebased.filter;
+		using color =
+			geometry.operations.length > 1 &&
+			/Chrome\/|Chromium\//.test(navigator.userAgent)
+				? makeColorFilter(ownerDocument, rebased.filter)
+				: null;
+		context.filter = color?.filter ?? rebased.filter;
 		context.drawImage(
 			source,
 			-sourceRect.left - rebased.left,

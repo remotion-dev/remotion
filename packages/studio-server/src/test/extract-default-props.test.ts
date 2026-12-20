@@ -179,7 +179,11 @@ export const RemotionRoot: React.FC = () => {
   );
 };
 `;
-	const result = computeCanUpdateDefaultPropsFromContent(content, 'Audiogram');
+	const result = computeCanUpdateDefaultPropsFromContent(
+		content,
+		'Audiogram',
+		null,
+	);
 	expect(result).toEqual({
 		canUpdate: true,
 		currentDefaultProps: {

@@ -69,6 +69,8 @@ Not using HTML-in-canvas: drawElementImage failed (...); falling back to the bui
 
 If HTML-in-canvas is unavailable, disabled, or would require a nested capture in a browser without nesting support, the built-in DOM composer is selected.
 
+To avoid a Chromium crash, the renderer also uses the built-in DOM composer for frames with `backface-visibility: hidden`. Native capture can resume when the hidden backface is gone.
+
 ## Compatibility
 
 <CompatibilityTable

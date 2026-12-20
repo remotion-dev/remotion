@@ -1,3 +1,4 @@
+import {findEditorLayers} from '@remotion/sdk';
 import {
 	isKeyframeClipboardFieldType,
 	isKeyframeInterpolationFunction,
@@ -11,14 +12,14 @@ import {
 	type PropStatuses,
 	type SequencePropsSubscriptionKey,
 } from 'remotion';
-import type {TimelineTrackData} from '../../helpers/get-timeline-sequence-sort-key';
-import {findTrackForNodePathInfo} from './find-track-for-node-path-info';
-import {isKeyframeValueCompatible} from './keyframe-clipboard';
-import type {TimelineSelection} from './TimelineSelection';
+import type {EditorLayer} from '../../helpers/get-timeline-sequence-sort-key';
+import {isClipboardValueCompatible} from './keyframe-clipboard';
 import {
+	isCallbackKey,
 	getStudioSequencePropStatus,
-	getTrackVolumeKeyframeRanges,
-} from './volume-callback-keyframes';
+	getLayerKeyframeTiming,
+} from './sequence-keyframe-timing';
+import type {TimelineSelection} from './TimelineSelection';
 
 export const propStatusToClipboardParam = (
 	prop: CanUpdateSequencePropStatus,
@@ -62,15 +63,15 @@ export const getSequencePropClipboardDataFromSelection = ({
 }: {
 	readonly selection: TimelineSelection;
 	readonly propStatuses: PropStatuses;
-	readonly tracks: readonly TimelineTrackData[];
+	readonly tracks: readonly EditorLayer[];
 }): SequencePropClipboardData | null => {
 	if (selection.type !== 'sequence-prop') {
 		return null;
 	}
 
-	const track = findTrackForNodePathInfo({
-		tracks,
-		nodePathInfo: selection.nodePathInfo,
+	const [track] = findEditorLayers({
+		layers: tracks,
+		nodePathInfos: [selection.nodePathInfo],
 	});
 	if (!track?.sequence.controls) {
 		return null;
@@ -88,7 +89,7 @@ export const getSequencePropClipboardDataFromSelection = ({
 		track.nodePathInfo?.sequenceSubscriptionKey ??
 			selection.nodePathInfo.sequenceSubscriptionKey,
 		selection.key,
-		getTrackVolumeKeyframeRanges(track.sequence),
+		getLayerKeyframeTiming(track.sequence),
 	);
 	if (!propStatus) {
 		return null;
@@ -135,7 +136,7 @@ const getPasteTargetForSelection = ({
 	readonly selection: TimelineSelection;
 	readonly payload: SequencePropClipboardData;
 	readonly propStatuses: PropStatuses;
-	readonly tracks: readonly TimelineTrackData[];
+	readonly tracks: readonly EditorLayer[];
 }):
 	| {type: 'valid'; target: PasteSequencePropEditTarget}
 	| Exclude<PasteSequencePropTarget, {type: 'valid'}> => {
@@ -149,9 +150,9 @@ const getPasteTargetForSelection = ({
 		return {type: 'prop-mismatch'};
 	}
 
-	const track = findTrackForNodePathInfo({
-		tracks,
-		nodePathInfo: selection.nodePathInfo,
+	const [track] = findEditorLayers({
+		layers: tracks,
+		nodePathInfos: [selection.nodePathInfo],
 	});
 	if (!track?.sequence.controls || !track.nodePathInfo) {
 		return {type: 'uncopyable'};
@@ -166,7 +167,8 @@ const getPasteTargetForSelection = ({
 	if (
 		payload.param.type === 'keyframed' &&
 		payload.param.keyframeSyntax === 'frame-callback' &&
-		(fieldKey !== 'volume' || !getTrackVolumeKeyframeRanges(track.sequence))
+		(!isCallbackKey(fieldKey) ||
+			!getLayerKeyframeTiming(track.sequence)?.callback)
 	)
 		return {type: 'incompatible'};
 	const nodePath = track.nodePathInfo.sequenceSubscriptionKey;
@@ -174,9 +176,15 @@ const getPasteTargetForSelection = ({
 		propStatuses,
 		nodePath,
 		fieldKey,
-		getTrackVolumeKeyframeRanges(track.sequence),
+		getLayerKeyframeTiming(track.sequence),
 	);
-	if (!propStatus || propStatus.status === 'computed') {
+	if (
+		!propStatus ||
+		propStatus.status === 'computed' ||
+		(payload.param.type === 'keyframed' &&
+			propStatus.status === 'static' &&
+			propStatus.canKeyframe === false)
+	) {
 		return {type: 'uncopyable'};
 	}
 
@@ -187,7 +195,11 @@ const getPasteTargetForSelection = ({
 	if (
 		values.some(
 			(value) =>
-				!isKeyframeValueCompatible({value, fieldType: payload.fieldType}),
+				!isClipboardValueCompatible({
+					value,
+					fieldType: payload.fieldType,
+					keyframed: payload.param.type === 'keyframed',
+				}),
 		)
 	) {
 		return {type: 'incompatible'};
@@ -215,7 +227,7 @@ export const getPasteSequencePropTarget = ({
 	readonly selectedItems: readonly TimelineSelection[];
 	readonly payload: SequencePropClipboardData;
 	readonly propStatuses: PropStatuses;
-	readonly tracks: readonly TimelineTrackData[];
+	readonly tracks: readonly EditorLayer[];
 }): PasteSequencePropTarget => {
 	if (selectedItems.length === 0) {
 		return {type: 'none'};

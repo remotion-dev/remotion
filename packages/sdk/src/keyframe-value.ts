@@ -1,11 +1,8 @@
 import {isSchemaFieldKeyframable} from '@remotion/studio-shared';
-import type {
-	CanUpdateSequencePropStatus,
-	DragOverrideValue,
-	InteractivitySchema,
-} from 'remotion';
+import type {CanUpdateSequencePropStatus, InteractivitySchema} from 'remotion';
 import {Internals} from 'remotion';
 import {getKeyframeLocalFrame} from './keyframe-frames';
+import type {EditorOptimisticValue} from './optimistic-value';
 
 export const normalizeFontWeightForKeyframe = (
 	value: unknown,
@@ -68,7 +65,7 @@ export const getEditorKeyframeValueAtSourceFrame = ({
 	readonly propStatus: CanUpdateSequencePropStatus;
 	readonly sourceFrame: number;
 	readonly defaultValue: unknown;
-	readonly dragOverrideValue: DragOverrideValue | undefined;
+	readonly dragOverrideValue: EditorOptimisticValue | undefined;
 }): unknown | null => {
 	if (propStatus.status === 'computed') {
 		return null;
@@ -102,7 +99,7 @@ export const getEditorKeyframeValueToAdd = ({
 	readonly key: string;
 	readonly sourceFrame: number;
 	readonly defaultValue: unknown;
-	readonly dragOverrideValue: DragOverrideValue | undefined;
+	readonly dragOverrideValue: EditorOptimisticValue | undefined;
 }): unknown | null => {
 	const value = getEditorKeyframeValueAtSourceFrame({
 		propStatus,

@@ -10,6 +10,7 @@ import {TimelineRowLayoutContext} from './TimelineRowLayoutContext';
 import type {TimelineSelectionInteraction} from './TimelineSelection';
 import {
 	getTimelineRowHighlightBackground,
+	getTimelineSelectionInteraction,
 	isTimelineSelectionModifierEvent,
 	TIMELINE_SELECTED_BACKGROUND,
 } from './TimelineSelection';
@@ -136,10 +137,7 @@ export const TimelineRowChrome: React.FC<{
 			if (e.button === 0) {
 				e.stopPropagation();
 				if (isTimelineSelectionModifierEvent(e)) {
-					onSelect({
-						shiftKey: e.shiftKey,
-						toggleKey: e.metaKey || e.ctrlKey,
-					});
+					onSelect(getTimelineSelectionInteraction(e));
 				}
 			}
 		},

@@ -6,20 +6,28 @@ import {
 	BACKGROUND,
 	BORDER_BLACK,
 	TIMELINE_BACKGROUND_COLOR,
+	WARNING_COLOR,
 	WHITE,
 } from '../helpers/colors';
+import {FOCUS_VISIBLE_ONLY_CLASS_NAME} from '../helpers/hoverable';
 import {useMobileLayout} from '../helpers/mobile-layout';
 import {noop} from '../helpers/noop';
+import {canEditStudioConfig} from '../helpers/settings-tab-availability';
 import {getStudioExperimentalNewLayout} from '../helpers/studio-runtime-config';
 import {useToolbarMenuStructure} from '../helpers/use-menu-structure';
 import {useResponsiveSidebarStatus} from '../helpers/use-responsive-sidebar-status';
+import {DeclareLicenseIcon} from '../icons/declare-license';
+import {SelectedModalContext, SetSelectedModalContext} from '../state/modals';
+import {ActionTooltip} from './ActionTooltip';
 import {CanvasTabs} from './CanvasTabs';
+import {InlineAction} from './InlineAction';
 import {Row} from './layout';
 import {MENU_TOOLBAR_HEIGHT} from './menu-toolbar-height';
 import type {MenuId} from './Menu/MenuItem';
 import {MenuItem} from './Menu/MenuItem';
 import {MenuBuildIndicator} from './MenuBuildIndicator';
 import {SettingsButton} from './SettingsButton';
+import {useSettings} from './SettingsContext';
 import {SidebarCollapserControl} from './SidebarCollapserControls';
 import {SidebarPanelButtons} from './SidebarPanelButtons';
 import {SplitterContext} from './Splitter/SplitterContext';
@@ -30,6 +38,8 @@ import {
 	MobileToolbarMenuItem,
 } from './ToolbarMenuItems';
 import {UndoRedoButtons} from './UndoRedoButtons';
+
+const ENABLE_DECLARE_LICENSE_BUTTON = false;
 
 const row: React.CSSProperties = {
 	alignItems: 'center',
@@ -63,6 +73,49 @@ const flex: React.CSSProperties = {
 const menuItems: React.CSSProperties = {
 	display: 'inline-flex',
 	height: 24,
+};
+
+const DeclareLicenseButton: React.FC = () => {
+	const {studioRuntimeConfig} = useSettings();
+	const settingsOpen = useContext(SelectedModalContext)?.type === 'settings';
+	const {setSelectedModal} = useContext(SetSelectedModalContext);
+
+	if (settingsOpen || studioRuntimeConfig?.publicLicenseKey !== null) {
+		return null;
+	}
+
+	return (
+		<ActionTooltip
+			label="Declare License"
+			shortcut={null}
+			delay={800}
+			dismissOnClick
+		>
+			<InlineAction
+				variant={null}
+				className={FOCUS_VISIBLE_ONLY_CLASS_NAME}
+				aria-label="Declare License"
+				aria-haspopup="dialog"
+				unhoveredColor={WARNING_COLOR}
+				hoveredColor={WARNING_COLOR}
+				renderAction={(color) => (
+					<DeclareLicenseIcon
+						color={color}
+						width={20}
+						height={20}
+						style={{marginTop: getStudioExperimentalNewLayout() ? 0 : 1}}
+					/>
+				)}
+				onClick={() => {
+					setSelectedModal({
+						type: 'settings',
+						initialTab: 'license',
+						initialPublicLicenseKey: null,
+					});
+				}}
+			/>
+		</ActionTooltip>
+	);
 };
 
 const StudioNavigation: React.FC<{
@@ -241,6 +294,13 @@ export const MenuToolbar: React.FC<{
 		isBrowserStudio: browserStudioOperations !== null,
 		readOnlyStudio,
 	});
+	const showDeclareLicenseButton =
+		ENABLE_DECLARE_LICENSE_BUTTON &&
+		canEditStudioConfig({
+			previewServerConnected: previewServerState.type === 'connected',
+			isBrowserStudio: browserStudioOperations !== null,
+			readOnlyStudio,
+		});
 
 	const mobileLayout = useMobileLayout();
 	const experimentalLayout = getStudioExperimentalNewLayout();
@@ -289,6 +349,7 @@ export const MenuToolbar: React.FC<{
 				</div>
 				<div style={{display: 'flex', flexShrink: 0, alignItems: 'center'}}>
 					<UndoRedoButtons sourceAvailable={sourceAvailable} />
+					{showDeclareLicenseButton ? <DeclareLicenseButton /> : null}
 					<MenuBuildIndicator mobileLayout={mobileLayout} />
 					<SidebarCollapserControl side="right" />
 				</div>
@@ -315,6 +376,7 @@ export const MenuToolbar: React.FC<{
 			<div style={flex} />
 			<div style={fixedWidthRight}>
 				<UndoRedoButtons sourceAvailable={sourceAvailable} />
+				{showDeclareLicenseButton ? <DeclareLicenseButton /> : null}
 				<SettingsButton showUpdates={showUpdates} />
 				<SidebarCollapserControl side="right" />
 			</div>

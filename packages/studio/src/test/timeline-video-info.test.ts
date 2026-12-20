@@ -317,6 +317,7 @@ test('filmstrips and waveform peaks follow nested sequence rates and trims', () 
 		marker: null,
 		refForOutline: null,
 		sequencePlaybackRate: 1.5,
+		playbackRateCurve: null,
 		showInTimeline: true,
 		timelineOrder: null,
 		trimBefore: 6,
@@ -338,6 +339,7 @@ test('filmstrips and waveform peaks follow nested sequence rates and trims', () 
 		from: 0,
 		duration: 180,
 		sequencePlaybackRate: 1,
+		playbackRateCurve: null,
 		trimBefore: null,
 		type: 'video',
 		src: 'video.mp4',
@@ -416,6 +418,7 @@ test('filmstrips and waveform peaks follow nested sequence rates and trims', () 
 				iteration === null
 					? {
 							durationInFrames: cycle,
+							sourceDurationInFrames: cycle * 0.7,
 							numberOfTimes: 255 / cycle,
 							startOffset: 0,
 						}
@@ -428,9 +431,11 @@ test('filmstrips and waveform peaks follow nested sequence rates and trims', () 
 			from: (iteration ?? 0) * cycle,
 			duration: cycle,
 			sequencePlaybackRate: 1,
+			playbackRateCurve: null,
 			trimBefore: null,
 			loopDisplay: {
 				durationInFrames: cycle,
+				sourceDurationInFrames: cycle,
 				numberOfTimes: 255 / cycle,
 				startOffset: -(iteration ?? 0) * cycle,
 			},

@@ -7,6 +7,7 @@ type RenderResource<T> = {
 };
 
 export type RenderResourceManager = {
+	readonly isSparseFrameRender: boolean;
 	getOrCreateResource: <T>({
 		key,
 		create,
@@ -18,11 +19,14 @@ export type RenderResourceManager = {
 	dispose: () => void;
 };
 
-export const makeRenderResourceManager = (): RenderResourceManager => {
+export const makeRenderResourceManager = (
+	isSparseFrameRender: boolean,
+): RenderResourceManager => {
 	const resources = new Map<string, RenderResource<unknown>>();
 	let disposed = false;
 
 	return {
+		isSparseFrameRender,
 		getOrCreateResource: <T>({
 			key,
 			create,
@@ -73,5 +77,8 @@ export const makeRenderResourceManager = (): RenderResourceManager => {
 	};
 };
 
-export const RenderResourceManagerContext =
-	React.createContext<RenderResourceManager | null>(null);
+export const RenderResourceManagerContext = React.createContext<{
+	readonly manager: RenderResourceManager | null;
+	// Inclusive composition frames shared by all tabs, including audio-only padding.
+	readonly frameRange: readonly [number, number] | null;
+}>({manager: null, frameRange: null});

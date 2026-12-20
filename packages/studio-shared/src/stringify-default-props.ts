@@ -2,103 +2,84 @@ import {NoReactInternals} from 'remotion/no-react';
 
 export type EnumPath = (string | number)[];
 
-function replacerWithPath(
-	replacer: (
-		this: Record<string, unknown>,
-		field: string,
-		value: unknown,
-		path: (string | number)[],
-	) => unknown,
-) {
-	const m = new Map();
+export const stringifyDefaultProps = (
+	{
+		props,
+		enumPaths,
+	}: {
+		props: unknown;
+		enumPaths: EnumPath[];
+	},
+	getEnumType: ((path: EnumPath, value: string) => string | null) | null = null,
+) => {
+	const exactPaths = new Set<string>();
+	const wildcardPaths: EnumPath[] = [];
+	for (const path of enumPaths) {
+		if (path.includes('[]') || path.includes('{}')) {
+			wildcardPaths.push(path);
+		} else {
+			exactPaths.add(JSON.stringify(path));
+		}
+	}
 
-	return function (
-		this: Record<string, unknown>,
-		field: string,
-		value: unknown,
-	) {
-		const path = [m.get(this), field].flat(1);
-		if (value === Object(value)) {
-			m.set(value, path);
+	const serialize = (value: unknown, path: EnumPath): string => {
+		if (value === undefined || value === NoReactInternals.UNDEFINED_TOKEN) {
+			return 'undefined';
 		}
 
-		return replacer.call(
-			this,
-			field,
-			value,
-			path.filter((item) => typeof item !== 'undefined' && item !== ''),
-		);
+		if (
+			value === null ||
+			(typeof value === 'number' && !Number.isFinite(value))
+		) {
+			return 'null';
+		}
+
+		if (typeof value === 'string') {
+			const {FILE_TOKEN, DATE_TOKEN, UNDEFINED_TOKEN} = NoReactInternals;
+			if (value.startsWith(FILE_TOKEN)) {
+				return `staticFile(${JSON.stringify(decodeURIComponent(value.slice(FILE_TOKEN.length)))})`;
+			}
+
+			if (value.startsWith(DATE_TOKEN)) {
+				return `new Date(${JSON.stringify(decodeURIComponent(value.slice(DATE_TOKEN.length)))})`;
+			}
+
+			if (value.startsWith(UNDEFINED_TOKEN + UNDEFINED_TOKEN)) {
+				value = value.slice(UNDEFINED_TOKEN.length);
+			}
+		}
+
+		const asConst =
+			(exactPaths.size > 0 && exactPaths.has(JSON.stringify(path))) ||
+			wildcardPaths.some(
+				(pattern) =>
+					pattern.length === path.length &&
+					path.every(
+						(item, i) =>
+							item === pattern[i] ||
+							(pattern[i] === '[]' && typeof item === 'number') ||
+							(pattern[i] === '{}' && typeof item === 'string'),
+					),
+			);
+
+		if (Array.isArray(value)) {
+			const items = value.map((item, i) => serialize(item, [...path, i]));
+			return `[${items.join(',')}]${asConst ? ' as const' : ''}`;
+		}
+
+		if (typeof value === 'object' && value !== null) {
+			const entries = Object.entries(value).map(
+				([key, child]) =>
+					`${JSON.stringify(key)}:${serialize(child, [...path, key])}`,
+			);
+			return `{${entries.join(',')}}`;
+		}
+
+		if (!asConst) return JSON.stringify(value);
+		const enumType =
+			typeof value === 'string' ? getEnumType?.(path, value) : null;
+		return `${JSON.stringify(value)} as ${enumType ?? 'const'}`;
 	};
-}
 
-const doesMatchPath = (path1: EnumPath, enumPaths: EnumPath[]) => {
-	return enumPaths.some(
-		(p) =>
-			// especially 0 for root!
-			path1.length === p.length &&
-			path1.every((item, index) => {
-				if (p[index] === '[]' && !Number.isNaN(Number(item))) {
-					return true;
-				}
-
-				if (p[index] === '{}' && typeof item === 'string') {
-					return true;
-				}
-
-				return item === p[index];
-			}),
-	);
-};
-
-export const stringifyDefaultProps = ({
-	props,
-	enumPaths,
-}: {
-	props: unknown;
-	enumPaths: EnumPath[];
-}) => {
-	return JSON.stringify(
-		props,
-		replacerWithPath(function (key, value, path) {
-			/* Don't replace with arrow function! This function uses `this` */
-			const item = this[key];
-
-			if (typeof item === 'string' && doesMatchPath(path, enumPaths)) {
-				return `${item}__ADD_AS_CONST__`;
-			}
-
-			// For zMatrix()
-			if (doesMatchPath(path, enumPaths)) {
-				return `__REMOVEQUOTE__${JSON.stringify(item)}__ADD_AS_LITERAL_CONST__`;
-			}
-
-			if (
-				typeof item === 'string' &&
-				item.startsWith(NoReactInternals.FILE_TOKEN)
-			) {
-				return `__REMOVEQUOTE____WRAP_IN_STATIC_FILE_START__${decodeURIComponent(
-					item.replace(NoReactInternals.FILE_TOKEN, ''),
-				)}__WRAP_IN_STATIC_FILE_END____REMOVEQUOTE__`;
-			}
-
-			if (
-				typeof item === 'string' &&
-				item.startsWith(NoReactInternals.DATE_TOKEN)
-			) {
-				return `__REMOVEQUOTE____WRAP_IN_DATE_START__${decodeURIComponent(
-					item.replace(NoReactInternals.DATE_TOKEN, ''),
-				)}__WRAP_IN_DATE_END____REMOVEQUOTE__`;
-			}
-
-			return value;
-		}),
-	)
-		.replace(/"__REMOVEQUOTE__/g, '')
-		.replace(/__REMOVEQUOTE__"/g, '')
-		.replace(/__ADD_AS_CONST__"/g, '" as const')
-		.replace(/__ADD_AS_LITERAL_CONST__"/g, ' as const')
-		.replace(/__WRAP_IN_STATIC_FILE_START__/g, 'staticFile("')
-		.replace(/__WRAP_IN_STATIC_FILE_END__/g, '")')
-		.replace(/__WRAP_IN_DATE_START__/g, 'new Date("')
-		.replace(/__WRAP_IN_DATE_END__/g, '")');
+	return serialize(props, []);
 };

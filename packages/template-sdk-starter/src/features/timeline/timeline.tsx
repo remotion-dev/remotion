@@ -1,21 +1,21 @@
 "use client";
 
-import { Internals } from "remotion";
-
 import {
   areEditorSequenceNodesJsxSiblings,
   editorKeyframeEasingPresets,
+  findEditorLayers,
+  getEditorPropStatuses,
   getEditorSelectionItemKey,
   getEditorSequenceActions,
   getEditorSequenceReorderInsertionIndex,
   getEditorSequenceReorderSelection,
   getEditorSequenceTimingLimits,
-  startEditorKeyframeDrag,
+  startTimelineKeyframeDrag,
   useEditorSelection,
   useEditorSequenceHover,
-  type EditorKeyframeDragTarget,
   type EditorKeyframeEasingSegment,
   type EditorSelectionInteraction,
+  type TimelineLayerMoveResult,
 } from "@remotion/sdk";
 import { getNodeProps } from "@remotion/codemods";
 import type { NodeReference } from "@remotion/codemods";
@@ -51,26 +51,40 @@ import {
   getEasingSelectionItem,
   getKeyframeSelectionItem,
   getSelectedEasings,
-  getSelectedKeyframes,
+  type EasingSelectionItem,
   type KeyframedProp,
   type KeyframeSelectionItem,
 } from "./keyframes";
-import { getLayerLabel, getNodeReference, type Layer } from "../layers/layers";
-import {
-  getFieldLabel,
-  getLayerSchema,
-  hasTimingProps,
-} from "../inspector/schemas";
+import { getLayerLabel, getNodeReference, type ResolvedLayer } from "../layers/layers";
+import { getMoveReasonText } from "../layers/move-reason";
+import { getLayerSchema, hasTimingProps } from "../inspector/schemas";
 import { clamp, formatTimecode } from "../inspector/values";
 import { useEditor } from "../editor/editor-context";
 import { fallbackSelectionController } from "../layers/fallback-selection";
 import { EasingCurve } from "./easing-curve";
 import { LayerContextMenu } from "../layers/layer-actions";
+import { KeyframeControls } from "./keyframe-controls";
 import { KeyframeDiamond } from "./keyframe-diamond";
 import { ToolbarButton } from "../editor/top-bar";
 
-const LABEL_WIDTH = 220;
-const RULER_HEIGHT = 26;
+const getSelectionInteraction = (event: {
+  shiftKey: boolean;
+  metaKey: boolean;
+  ctrlKey: boolean;
+}): EditorSelectionInteraction => {
+  if (event.shiftKey) {
+    return { mode: "range" };
+  }
+
+  if (event.metaKey || event.ctrlKey) {
+    return { mode: "toggle" };
+  }
+
+  return { mode: "replace" };
+};
+
+const LABEL_WIDTH = 240;
+const RULER_HEIGHT = 40;
 const ROW_HEIGHT = 30;
 const KEYFRAME_ROW_HEIGHT = 22;
 const EDGE_WIDTH = 7;
@@ -94,6 +108,11 @@ type KeyframeDragState = {
   delta: number;
 };
 
+type KeyframePointerDownHandler = (
+  event: React.PointerEvent<HTMLButtonElement>,
+  item: KeyframeSelectionItem | EasingSelectionItem,
+) => void;
+
 const getTickInterval = (pxPerFrame: number, fps: number) => {
   const candidates = [
     1,
@@ -114,7 +133,7 @@ const getTickInterval = (pxPerFrame: number, fps: number) => {
   );
 };
 
-const TypeIcon: React.FC<{ readonly layer: Layer }> = ({ layer }) => {
+const TypeIcon: React.FC<{ readonly layer: ResolvedLayer }> = ({ layer }) => {
   const className = "size-3 shrink-0 opacity-70";
   switch (layer.track.sequence.type) {
     case "video":
@@ -128,6 +147,52 @@ const TypeIcon: React.FC<{ readonly layer: Layer }> = ({ layer }) => {
   }
 };
 
+const FrameInput: React.FC = () => {
+  const { playback, actions, composition } = useEditor();
+  const frame = usePlaybackFrame(playback);
+  const [draft, setDraft] = useState<string | null>(null);
+  const fps = composition?.fps ?? 30;
+  const duration = composition?.durationInFrames ?? 1;
+
+  return (
+    <div className="flex items-center gap-1 text-[10px] tabular-nums">
+      <input
+        data-frame-input
+        aria-label="Current frame"
+        className="bg-input border-border focus-visible:border-ring h-6 w-12 rounded border px-1 text-right tabular-nums outline-none"
+        value={draft ?? String(frame)}
+        onFocus={(event) => {
+          setDraft(String(frame));
+          event.target.select();
+        }}
+        onChange={(event) => setDraft(event.target.value)}
+        onBlur={() => {
+          if (draft !== null && draft.trim() !== "") {
+            actions.seek(Number(draft));
+          }
+
+          setDraft(null);
+        }}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") {
+            event.currentTarget.blur();
+          } else if (event.key === "Escape") {
+            setDraft(null);
+            event.currentTarget.blur();
+          }
+        }}
+      />
+      <span className="text-muted-foreground tabular-nums">
+        {formatTimecode(frame, fps)}
+      </span>
+      <span className="text-muted-foreground-dim">/</span>
+      <span className="text-muted-foreground-dim tabular-nums">
+        {formatTimecode(Math.max(0, duration - 1), fps)}
+      </span>
+    </div>
+  );
+};
+
 const Playhead: React.FC<{
   readonly pxPerFrame: number;
   readonly height: number;
@@ -137,7 +202,7 @@ const Playhead: React.FC<{
 
   return (
     <div
-      className="pointer-events-none absolute top-0 z-30"
+      className="pointer-events-none absolute top-0 z-[45]"
       style={{
         left: LABEL_WIDTH + frame * pxPerFrame,
         height,
@@ -169,7 +234,7 @@ const TrackRow = memo(function TrackRow({
   onDropLabel,
   onDragEndLabel,
 }: {
-  readonly layer: Layer;
+  readonly layer: ResolvedLayer;
   readonly index: number;
   readonly pxPerFrame: number;
   readonly durationInFrames: number;
@@ -177,23 +242,23 @@ const TrackRow = memo(function TrackRow({
   readonly drag: DragState | null;
   readonly keyframeRows: "none" | "expanded" | "collapsed";
   readonly reorderDropPosition: "before" | "after" | null;
-  readonly onToggleKeyframeRows: (layer: Layer) => void;
+  readonly onToggleKeyframeRows: (layer: ResolvedLayer) => void;
   readonly onPointerDownBar: (
     event: React.PointerEvent,
-    layer: Layer,
+    layer: ResolvedLayer,
     mode: DragState["mode"],
   ) => void;
-  readonly onDragStartLabel: (event: React.DragEvent, layer: Layer) => void;
-  readonly onDragOverLabel: (event: React.DragEvent, layer: Layer) => void;
-  readonly onDropLabel: (event: React.DragEvent, layer: Layer) => void;
+  readonly onDragStartLabel: (event: React.DragEvent, layer: ResolvedLayer) => void;
+  readonly onDragOverLabel: (event: React.DragEvent, layer: ResolvedLayer) => void;
+  readonly onDropLabel: (event: React.DragEvent, layer: ResolvedLayer) => void;
   readonly onDragEndLabel: () => void;
 }) {
   const { host, actions } = useEditor();
-  const { hovered, onPointerEnter, onPointerLeave } = useEditorSequenceHover(
-    host!.controller.hover,
-    layer.nodePathInfo,
-    "timeline",
-  );
+  const { hovered, onPointerEnter, onPointerLeave } = useEditorSequenceHover({
+    controller: host!.controller.hover,
+    nodePathInfo: layer.nodePathInfo,
+    source: "timeline",
+  });
   const { sequence, depth } = layer.track;
   const schema = getLayerSchema(layer);
   const editable = layer.source !== null && hasTimingProps(schema);
@@ -205,10 +270,7 @@ const TrackRow = memo(function TrackRow({
   const { from, duration } = sequence;
   const label = getLayerLabel(layer);
   const select = (event: React.MouseEvent) =>
-    actions.selectLayer(layer, {
-      shiftKey: event.shiftKey,
-      toggleKey: event.metaKey || event.ctrlKey,
-    });
+    actions.selectLayer(layer, getSelectionInteraction(event));
 
   return (
     <LayerContextMenu layer={layer}>
@@ -226,7 +288,6 @@ const TrackRow = memo(function TrackRow({
         <div
           className={cn(
             "bg-background-panel border-border-dim sticky left-0 z-20 flex shrink-0 items-center gap-1.5 border-r border-b pr-2 text-xs",
-            canReorder && "cursor-grab",
             selected && "bg-[#141a2a]",
           )}
           style={{ width: LABEL_WIDTH, paddingLeft: 6 + depth * 14 }}
@@ -310,9 +371,6 @@ const TrackRow = memo(function TrackRow({
             aria-label={`${label}: from frame ${from}, ${duration} frames`}
             className={cn(
               "absolute top-[5px] flex h-[20px] items-center overflow-hidden rounded-[4px] text-[10px] whitespace-nowrap select-none",
-              editable
-                ? "cursor-grab active:cursor-grabbing"
-                : "cursor-default",
               selected
                 ? "bg-selection text-white"
                 : hovered
@@ -352,8 +410,8 @@ const TrackRow = memo(function TrackRow({
           >
             {editable ? (
               <>
-                <div className="absolute top-0 left-0 h-full w-[7px] cursor-ew-resize" />
-                <div className="absolute top-0 right-0 h-full w-[7px] cursor-ew-resize" />
+                <div className="absolute top-0 left-0 h-full w-[7px]" />
+                <div className="absolute top-0 right-0 h-full w-[7px]" />
               </>
             ) : null}
             <span className="truncate px-2">
@@ -373,11 +431,18 @@ const TrackRow = memo(function TrackRow({
 const EasingSegment: React.FC<{
   readonly prop: KeyframedProp;
   readonly segment: EditorKeyframeEasingSegment;
-  readonly label: string;
   readonly pxPerFrame: number;
   readonly selectedKeys: ReadonlySet<string>;
   readonly keyframeDrag: KeyframeDragState | null;
-}> = ({ prop, segment, label, pxPerFrame, selectedKeys, keyframeDrag }) => {
+  readonly onPointerDownKeyframe: KeyframePointerDownHandler;
+}> = ({
+  prop,
+  segment,
+  pxPerFrame,
+  selectedKeys,
+  keyframeDrag,
+  onPointerDownKeyframe,
+}) => {
   const { host, actions } = useEditor();
   const item = getEasingSelectionItem(prop, segment);
   const selected = selectedKeys.has(getEditorSelectionItemKey(item));
@@ -395,25 +460,14 @@ const EasingSegment: React.FC<{
       <ContextMenuTrigger asChild>
         <button
           type="button"
-          aria-label={`${label} easing from frame ${segment.fromFrame} to ${segment.toFrame}`}
+          aria-label={`${prop.label} easing from frame ${segment.fromFrame} to ${segment.toFrame}`}
           aria-pressed={selected}
           className="group/easing absolute top-1/2 flex h-3 -translate-y-1/2 items-center px-1"
           style={{
             left: Math.min(from, to) * pxPerFrame,
             width: Math.abs(to - from) * pxPerFrame,
           }}
-          onPointerDown={(event) => {
-            if (event.button !== 0) {
-              return;
-            }
-
-            event.preventDefault();
-            event.stopPropagation();
-            actions.selectKeyframes([item], {
-              shiftKey: event.shiftKey,
-              toggleKey: event.metaKey || event.ctrlKey,
-            });
-          }}
+          onPointerDown={(event) => onPointerDownKeyframe(event, item)}
         >
           <div
             className={cn(
@@ -466,14 +520,10 @@ const KeyframeRow = memo(function KeyframeRow({
   readonly durationInFrames: number;
   readonly selectedKeys: ReadonlySet<string>;
   readonly keyframeDrag: KeyframeDragState | null;
-  readonly onPointerDownKeyframe: (
-    event: React.PointerEvent<HTMLButtonElement>,
-    prop: KeyframedProp,
-    frame: number,
-  ) => void;
+  readonly onPointerDownKeyframe: KeyframePointerDownHandler;
 }) {
   const { actions } = useEditor();
-  const label = getFieldLabel(prop.key, prop.field);
+  const { label } = prop;
   const layerSelected = selectedKeys.has(
     getEditorSelectionItemKey(prop.layer.selectionItem),
   );
@@ -491,7 +541,7 @@ const KeyframeRow = memo(function KeyframeRow({
           paddingLeft: 24 + (prop.layer.track.depth + 1) * 14,
         }}
       >
-        <KeyframeDiamond filled size={7} />
+        <KeyframeControls prop={prop} />
         <span className="min-w-0 flex-1 truncate">{label}</span>
       </div>
       <div
@@ -504,10 +554,10 @@ const KeyframeRow = memo(function KeyframeRow({
             key={segment.segmentIndex}
             prop={prop}
             segment={segment}
-            label={label}
             pxPerFrame={pxPerFrame}
             selectedKeys={selectedKeys}
             keyframeDrag={keyframeDrag}
+            onPointerDownKeyframe={onPointerDownKeyframe}
           />
         ))}
         {prop.keyframes.map((keyframe) => {
@@ -515,9 +565,8 @@ const KeyframeRow = memo(function KeyframeRow({
             return null;
           }
 
-          const itemKey = getEditorSelectionItemKey(
-            getKeyframeSelectionItem(prop, keyframe.frame),
-          );
+          const item = getKeyframeSelectionItem(prop, keyframe.frame);
+          const itemKey = getEditorSelectionItemKey(item);
           const dragging = keyframeDrag?.keys.has(itemKey) === true;
           const frame = keyframe.frame + (dragging ? keyframeDrag.delta : 0);
           const selected = selectedKeys.has(itemKey);
@@ -532,12 +581,9 @@ const KeyframeRow = memo(function KeyframeRow({
                 selected || dragging
                   ? "text-primary"
                   : "text-muted-foreground hover:text-foreground",
-                dragging ? "cursor-grabbing" : "cursor-grab",
               )}
               style={{ left: frame * pxPerFrame }}
-              onPointerDown={(event) =>
-                onPointerDownKeyframe(event, prop, keyframe.frame)
-              }
+              onPointerDown={(event) => onPointerDownKeyframe(event, item)}
               onDoubleClick={() => actions.seek(keyframe.frame)}
             >
               <KeyframeDiamond filled size={10} />
@@ -566,6 +612,8 @@ export const Timeline: React.FC = () => {
   const [zoom, setZoom] = useState(1);
   const [drag, setDrag] = useState<DragState | null>(null);
   const dragRef = useRef<DragState | null>(null);
+  const [snapFrame, setSnapFrame] = useState<number | null>(null);
+  const layersDraggedRef = useRef(false);
   const [reorderDrag, setReorderDrag] = useState<ReorderDragState | null>(null);
   const [keyframeDrag, setKeyframeDrag] = useState<KeyframeDragState | null>(
     null,
@@ -612,13 +660,13 @@ export const Timeline: React.FC = () => {
 
     return byLayer;
   }, [keyframedProps]);
-  const getVisibleKeyframeRows = (layer: Layer): KeyframedProp[] => {
+  const getVisibleKeyframeRows = (layer: ResolvedLayer): KeyframedProp[] => {
     const key = getEditorSelectionItemKey(layer.selectionItem);
     return collapsedLayers.has(key)
       ? []
       : (keyframedPropsByLayer.get(key) ?? []);
   };
-  const toggleKeyframeRows = useCallback((layer: Layer) => {
+  const toggleKeyframeRows = useCallback((layer: ResolvedLayer) => {
     const key = getEditorSelectionItemKey(layer.selectionItem);
     setCollapsedLayers((current) => {
       const next = new Set(current);
@@ -633,7 +681,7 @@ export const Timeline: React.FC = () => {
   }, []);
 
   const onDragStartLabel = useCallback(
-    (event: React.DragEvent, layer: Layer) => {
+    (event: React.DragEvent, layer: ResolvedLayer) => {
       if (!layer.source || !host) {
         event.preventDefault();
         return;
@@ -643,22 +691,19 @@ export const Timeline: React.FC = () => {
         draggedItem: layer.selectionItem,
         selectedItems: host.controller.selection.getSnapshot().selectedItems,
       });
-      const sourceLayers = selected.map((info) =>
-        layers.find(
-          (candidate) =>
-            getEditorSelectionItemKey(candidate.selectionItem) ===
-            getEditorSelectionItemKey({ type: "sequence", nodePathInfo: info }),
-        ),
-      );
+      const sourceLayers = findEditorLayers({
+        layers,
+        nodePathInfos: selected,
+      });
       if (
         sourceLayers.some(
           (sourceLayer) =>
             !sourceLayer?.source ||
             sourceLayer.nodePathInfo.numberOfSequencesWithThisNodePath !== 1 ||
-            !areEditorSequenceNodesJsxSiblings(
-              sourceLayer.nodePathInfo.sequenceSubscriptionKey,
-              layer.nodePathInfo.sequenceSubscriptionKey,
-            ),
+            !areEditorSequenceNodesJsxSiblings({
+              source: sourceLayer.nodePathInfo.sequenceSubscriptionKey,
+              target: layer.nodePathInfo.sequenceSubscriptionKey,
+            }),
         )
       ) {
         event.preventDefault();
@@ -741,7 +786,7 @@ export const Timeline: React.FC = () => {
   );
 
   const onDragOverLabel = useCallback(
-    (event: React.DragEvent, layer: Layer) => {
+    (event: React.DragEvent, layer: ResolvedLayer) => {
       if (!reorderDrag || !layer.source) {
         return;
       }
@@ -749,10 +794,10 @@ export const Timeline: React.FC = () => {
       const siblings = layers.filter(
         (candidate) =>
           candidate.source &&
-          areEditorSequenceNodesJsxSiblings(
-            candidate.nodePathInfo.sequenceSubscriptionKey,
-            layer.nodePathInfo.sequenceSubscriptionKey,
-          ),
+          areEditorSequenceNodesJsxSiblings({
+            source: candidate.nodePathInfo.sequenceSubscriptionKey,
+            target: layer.nodePathInfo.sequenceSubscriptionKey,
+          }),
       );
       const sourceIndexes = reorderDrag.nodes.map((node) =>
         siblings.findIndex(
@@ -799,7 +844,7 @@ export const Timeline: React.FC = () => {
   );
 
   const onDropLabel = useCallback(
-    (event: React.DragEvent, layer: Layer) => {
+    (event: React.DragEvent, layer: ResolvedLayer) => {
       if (
         !reorderDrag ||
         !layer.source ||
@@ -842,17 +887,134 @@ export const Timeline: React.FC = () => {
     [actions, frameFromClientX, playback],
   );
 
+  const moveLayers = useCallback(
+    (event: React.PointerEvent, layer: ResolvedLayer) => {
+      const move = actions.getLayerMove(layer);
+      if (!move) {
+        return;
+      }
+
+      try {
+        event.currentTarget.setPointerCapture(event.pointerId);
+      } catch {
+        // Capture is an optimization; the window listeners below track the
+        // pointer either way.
+      }
+
+      const startX = event.clientX;
+      const listeners = new AbortController();
+      let deltaFrames = 0;
+      let result: TimelineLayerMoveResult | null = null;
+
+      const onMove = (moveEvent: PointerEvent) => {
+        const nextDelta = Math.round((moveEvent.clientX - startX) / pxPerFrame);
+        if (nextDelta === deltaFrames) {
+          return;
+        }
+
+        deltaFrames = nextDelta;
+        if (!layersDraggedRef.current) {
+          layersDraggedRef.current = true;
+          if (
+            !selectedKeys.has(getEditorSelectionItemKey(layer.selectionItem))
+          ) {
+            actions.selectLayer(layer, { mode: "replace" });
+          }
+        }
+
+        setDrag({
+          layerId: layer.track.sequence.id,
+          mode: "move",
+          startX,
+          deltaFrames,
+        });
+        if (move.canMove) {
+          result = move.getResult({
+            delta: deltaFrames,
+            snapping: { pixelsPerFrame: pxPerFrame },
+          });
+          setSnapFrame(result.snapFrame);
+          actions.previewLayerMove(result);
+        }
+      };
+
+      const end = (released: boolean) => {
+        listeners.abort();
+        setDrag(null);
+        setSnapFrame(null);
+        if (!move.canMove) {
+          if (released && deltaFrames !== 0) {
+            const [blockingLayer] = findEditorLayers({
+              layers,
+              nodePathInfos: [move.nodePathInfo],
+            });
+            actions.notifyError(
+              new Error(
+                getMoveReasonText(
+                  move.reason,
+                  getLayerLabel(blockingLayer ?? layer),
+                ),
+              ),
+            );
+          }
+        } else if (result && released && result.delta !== 0) {
+          void actions.commitLayerMove(result);
+        } else if (result) {
+          actions.cancelLayerMove(result);
+        }
+      };
+
+      const { signal } = listeners;
+      window.addEventListener("pointermove", onMove, { signal });
+      window.addEventListener("pointerup", () => end(true), { signal });
+      window.addEventListener("pointercancel", () => end(false), { signal });
+      window.addEventListener(
+        "keydown",
+        (keyEvent) => {
+          if (keyEvent.key === "Escape") {
+            // Otherwise the shortcut of the editor clears the selection.
+            keyEvent.stopImmediatePropagation();
+            keyEvent.preventDefault();
+            end(false);
+          }
+        },
+        { capture: true, signal },
+      );
+
+      // Escape ends the move before the pointer is released.
+      const release = new AbortController();
+      const onRelease = () => {
+        release.abort();
+        // The click of the release comes directly after this event.
+        setTimeout(() => {
+          layersDraggedRef.current = false;
+        });
+      };
+
+      window.addEventListener("pointerup", onRelease, {
+        signal: release.signal,
+      });
+      window.addEventListener("pointercancel", onRelease, {
+        signal: release.signal,
+      });
+    },
+    [actions, layers, pxPerFrame, selectedKeys],
+  );
+
   const onPointerDownBar = useCallback(
-    (event: React.PointerEvent, layer: Layer, mode: DragState["mode"]) => {
+    (event: React.PointerEvent, layer: ResolvedLayer, mode: DragState["mode"]) => {
+      if (mode === "move") {
+        moveLayers(event, layer);
+        return;
+      }
+
       const node = getNodeReference(layer.selectionItem);
       const limits = host
         ? getEditorSequenceTimingLimits({
             track: layer.track,
-            tracks: host.controller.timeline.getSnapshot(),
-            sequences: host.controller.timeline.getSequences(),
-            compositionDurationInFrames:
-              mode === "move" ? Infinity : durationInFrames,
-            movingSequenceIds: null,
+            tracks: host.controller.layers.getSnapshot(),
+            sequences: host.controller.layers.getSequences(),
+            compositionDurationInFrames: durationInFrames,
             getSequencePropStatuses: (_, keys) => {
               if (!node) {
                 return null;
@@ -889,13 +1051,11 @@ export const Timeline: React.FC = () => {
       const { sequence } = layer.track;
       const runtimeValues =
         sequence.controls?.runtimeValues.getSnapshot() ?? {};
-      const parentPlaybackRate = layer.track.keyframePlaybackRate;
-      const playbackRate = parentPlaybackRate * limits.playbackRate;
-      let visibleSourceDuration =
-        (sequence.from + sequence.duration - layer.track.cascadedStart) *
-        playbackRate;
+      const parentOffset = (frame: number) =>
+        limits.getParentFrame(frame) - layer.track.localStart;
+      const end = sequence.from + sequence.duration;
+      const visibleDuration = parentOffset(end);
       let sourceFrom = 0;
-      let sourceDuration = visibleSourceDuration;
       let sourceTrimBefore =
         typeof runtimeValues.trimBefore === "number"
           ? runtimeValues.trimBefore
@@ -903,38 +1063,30 @@ export const Timeline: React.FC = () => {
       let blocked: string | null = null;
       if (node) {
         try {
-          const props = Internals.evaluateSourcePropStatuses(
-            getNodeProps({
+          const props = getEditorPropStatuses({
+            props: getNodeProps({
               project,
               node,
               keys: ["from", "durationInFrames", "trimBefore"],
             }).props,
-            sequence.controls?.videoConfigValues ?? null,
-          );
+            videoConfig: sequence.controls?.videoConfigValues ?? null,
+            includeCallbackKeyframes: false,
+          });
           const fromStatus = props.from;
-          const durationStatus = props.durationInFrames;
           const trimBeforeStatus = props.trimBefore;
           const allowed = getEditorSequenceActions({
             track: layer.track,
             propStatuses: props,
           });
-          if (
-            !(mode === "move"
-              ? allowed.canMove
-              : mode === "start"
-                ? allowed.canTrimStart
-                : allowed.canTrimEnd)
-          ) {
+          if (!(mode === "start" ? allowed.canTrimStart : allowed.canTrimEnd)) {
             const computedKey = (
-              mode === "move"
-                ? ["from"]
-                : mode === "end"
-                  ? ["durationInFrames"]
-                  : ["from", "durationInFrames", "trimBefore"]
+              mode === "end"
+                ? ["durationInFrames"]
+                : ["from", "durationInFrames", "trimBefore"]
             ).find((key) => props[key]?.status === "computed");
             blocked = computedKey
               ? `The "${computedKey}" prop of ${getLayerLabel(layer)} is computed. Edit it in the code instead.`
-              : `${getLayerLabel(layer)} cannot be ${mode === "move" ? "moved" : "trimmed"} on the timeline.`;
+              : `${getLayerLabel(layer)} cannot be trimmed on the timeline.`;
           }
 
           if (
@@ -942,25 +1094,6 @@ export const Timeline: React.FC = () => {
             typeof fromStatus.codeValue === "number"
           ) {
             sourceFrom = fromStatus.codeValue;
-          }
-
-          if (
-            durationStatus?.status === "static" &&
-            typeof durationStatus.codeValue === "number"
-          ) {
-            sourceDuration = durationStatus.codeValue;
-            if (
-              Math.abs(visibleSourceDuration - sourceDuration) <=
-              Number.EPSILON *
-                Math.max(
-                  1,
-                  Math.abs(visibleSourceDuration),
-                  Math.abs(sourceDuration),
-                ) *
-                8
-            ) {
-              visibleSourceDuration = sourceDuration;
-            }
           }
 
           if (
@@ -981,74 +1114,40 @@ export const Timeline: React.FC = () => {
       };
 
       const getUpdates = (deltaFrames: number) => {
-        if (mode === "move") {
-          return [
-            {
-              key: "from",
-              value: normalizeSourceFrame(
-                sourceFrom +
-                  Math.max(
-                    limits.minimumFrom - layer.track.localStart,
-                    Math.min(
-                      limits.maximumFrom - layer.track.localStart,
-                      deltaFrames * parentPlaybackRate,
-                    ),
-                  ),
-              ),
-              defaultValue: 0,
-            },
-          ];
-        }
-
         if (mode === "end") {
           return [
             {
               key: "durationInFrames",
               value: normalizeSourceFrame(
-                visibleSourceDuration +
-                  Math.max(
-                    Math.min(
-                      0,
-                      limits.minimumDuration * limits.playbackRate -
-                        visibleSourceDuration,
-                    ),
-                    Math.min(
-                      Math.max(
-                        0,
-                        limits.maximumDuration * limits.playbackRate -
-                          visibleSourceDuration,
-                      ),
-                      deltaFrames * playbackRate,
-                    ),
+                limits.getSourceDuration(
+                  clamp(
+                    parentOffset(end + deltaFrames),
+                    Math.min(visibleDuration, limits.minimumDuration),
+                    Math.max(visibleDuration, limits.maximumDuration),
                   ),
+                ),
               ),
               defaultValue: null,
             },
           ];
         }
 
-        const hiddenStart =
-          (sequence.from - layer.track.cascadedStart) * parentPlaybackRate;
-        const parentDeltaFrames = Math.max(
-          limits.minimumFrom - layer.track.localStart,
-          (layer.track.parentVisibleStart - layer.track.cascadedStart) *
-            parentPlaybackRate,
-          Math.min(
-            hiddenStart +
-              Math.max(
-                0,
-                Math.min(
-                  sourceDuration,
-                  visibleSourceDuration,
-                  (durationInFrames - layer.track.cascadedStart) * playbackRate,
-                ) /
-                  limits.playbackRate -
-                  limits.minimumDuration,
-              ),
-            hiddenStart + deltaFrames * parentPlaybackRate,
+        const hiddenStart = parentOffset(sequence.from);
+        const parentDeltaFrames = clamp(
+          parentOffset(sequence.from + deltaFrames),
+          Math.max(
+            limits.minimumFrom - layer.track.localStart,
+            parentOffset(layer.track.parentVisibleStart),
+          ),
+          Math.max(
+            hiddenStart,
+            Math.min(limits.initialDuration, visibleDuration) -
+              limits.minimumDuration,
           ),
         );
-        const childDeltaFrames = parentDeltaFrames * limits.playbackRate;
+        // The ramp starts over at the new left edge. The skipped prefix and
+        // the remaining duration can cover different parts of the curve.
+        const childDeltaFrames = limits.getSourceDuration(parentDeltaFrames);
         return [
           {
             key: "from",
@@ -1057,7 +1156,11 @@ export const Timeline: React.FC = () => {
           },
           {
             key: "durationInFrames",
-            value: normalizeSourceFrame(sourceDuration - childDeltaFrames),
+            value: normalizeSourceFrame(
+              limits.getSourceDuration(
+                limits.initialDuration - parentDeltaFrames,
+              ),
+            ),
             defaultValue: null,
           },
           {
@@ -1124,98 +1227,61 @@ export const Timeline: React.FC = () => {
       window.addEventListener("pointerup", onUp);
       window.addEventListener("pointercancel", onUp);
     },
-    [actions, durationInFrames, host, project, pxPerFrame],
+    [actions, durationInFrames, host, moveLayers, project, pxPerFrame],
   );
 
   const keyframedPropsRef = useRef(keyframedProps);
   keyframedPropsRef.current = keyframedProps;
+  const cancelKeyframeDragRef = useRef<(() => void) | null>(null);
+  useEffect(() => () => cancelKeyframeDragRef.current?.(), []);
   const onPointerDownKeyframe = useCallback(
     (
       event: React.PointerEvent<HTMLButtonElement>,
-      prop: KeyframedProp,
-      frame: number,
+      item: KeyframeSelectionItem | EasingSelectionItem,
     ) => {
-      if (event.button !== 0 || !host) {
+      if (!host) {
         return;
       }
 
-      event.preventDefault();
-      event.stopPropagation();
-      const interaction: EditorSelectionInteraction = {
-        shiftKey: event.shiftKey,
-        toggleKey: event.metaKey || event.ctrlKey,
-      };
-      const item = getKeyframeSelectionItem(prop, frame);
-      const itemKey = getEditorSelectionItemKey(item);
-      const selectionBefore = host.controller.selection.getSnapshot();
-      const selectedKeyframes = getSelectedKeyframes(
-        selectionBefore.selectedItems,
-      );
-      const selected = selectedKeyframes.some(
-        (keyframe) => getEditorSelectionItemKey(keyframe) === itemKey,
-      );
-      const modifier = interaction.shiftKey || interaction.toggleKey;
-      const dragExistingSelection = selected && !modifier;
-      const selectOnRelease = !selected && !modifier;
-      if (modifier) {
-        actions.selectKeyframes([item], interaction);
+      // The press does not move the focus. If it is inside of the preview, the
+      // preview would receive Escape instead of the drag.
+      if (document.activeElement instanceof HTMLIFrameElement) {
+        document.activeElement.blur();
       }
 
-      const keyframesToDrag: KeyframeSelectionItem[] =
-        dragExistingSelection && selectedKeyframes.length > 0
-          ? selectedKeyframes
-          : [item];
-      const targets = keyframesToDrag.flatMap(
-        (keyframe): EditorKeyframeDragTarget[] => {
-          const target = findKeyframedProp(keyframedPropsRef.current, keyframe);
-          return target
-            ? [
-                {
-                  nodePathInfo: target.layer.nodePathInfo,
-                  track: target.layer.track,
-                  schema: target.schema,
-                  key: target.key,
-                  propStatus: target.propStatus,
-                  frame: keyframe.frame,
-                },
-              ]
-            : [];
-        },
-      );
-      const dragKeys = new Set(keyframesToDrag.map(getEditorSelectionItemKey));
-
-      startEditorKeyframeDrag({
+      const { selection } = host.controller;
+      cancelKeyframeDragRef.current = startTimelineKeyframeDrag({
         event,
         captureTarget: event.currentTarget,
-        targets,
-        pixelsPerFrame: pxPerFrame,
+        item,
+        getSelectedItems: () => selection.getSnapshot().selectedItems,
+        onSelect: (interaction) => actions.selectKeyframe(item, interaction),
+        getKeyframeProp: (keyframe) =>
+          findKeyframedProp(keyframedPropsRef.current, keyframe),
+        timelineWidth,
         durationInFrames,
         optimisticValues: host.sourceVersions.optimisticValues,
-        onDragStart: null,
-        onDragMove: (delta) => setKeyframeDrag({ keys: dragKeys, delta }),
-        onDragEnd: ({ changes, delta, dragged, released }) => {
+        onDragStart: (keyframes) =>
+          setKeyframeDrag({
+            keys: new Set(keyframes.map(getEditorSelectionItemKey)),
+            delta: 0,
+          }),
+        onDragMove: (delta) =>
+          setKeyframeDrag((current) => current && { ...current, delta }),
+        onDragEnd: ({ changes, selectedItems }) => {
+          cancelKeyframeDragRef.current = null;
           setKeyframeDrag(null);
-          if (changes.length === 0) {
-            if (!dragged && released && selectOnRelease) {
-              actions.selectKeyframes([item], interaction);
-            }
-
-            return;
-          }
-
-          if (actions.commitKeyframeChanges(changes)) {
-            actions.selectKeyframes(
-              keyframesToDrag.map((keyframe) => ({
-                ...keyframe,
-                frame: keyframe.frame + delta,
-              })),
-              null,
-            );
+          if (
+            changes.length > 0 &&
+            actions.commitKeyframeChanges(changes) &&
+            selectedItems !== null
+          ) {
+            selection.setSelectedItems(selectedItems);
           }
         },
       });
     },
-    [actions, durationInFrames, host, pxPerFrame],
+    [actions, durationInFrames, host, timelineWidth],
   );
 
   const ticks = useMemo(() => {
@@ -1247,28 +1313,18 @@ export const Timeline: React.FC = () => {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="border-border flex h-8 shrink-0 items-center gap-2 border-b px-3 text-xs">
-        <span className="font-medium">Timeline</span>
-        <span className="flex-1" />
-        <ToolbarButton
-          size="icon-xs"
-          label="Zoom out timeline"
-          onClick={() => setZoom((value) => Math.max(1, value / 1.5))}
-          disabled={zoom <= 1}
-        >
-          <ZoomOutIcon />
-        </ToolbarButton>
-        <ToolbarButton
-          size="icon-xs"
-          label="Zoom in timeline"
-          onClick={() => setZoom((value) => Math.min(40, value * 1.5))}
-        >
-          <ZoomInIcon />
-        </ToolbarButton>
-      </div>
       <div
         ref={scrollRef}
         className="relative min-h-0 flex-1 overflow-auto"
+        onPointerDownCapture={() => {
+          layersDraggedRef.current = false;
+        }}
+        onClickCapture={(event) => {
+          // The click at the end of a move would select only one layer.
+          if (layersDraggedRef.current) {
+            event.stopPropagation();
+          }
+        }}
         onWheel={(event) => {
           if (event.altKey || event.ctrlKey) {
             event.preventDefault();
@@ -1302,9 +1358,27 @@ export const Timeline: React.FC = () => {
             style={{ height: RULER_HEIGHT }}
           >
             <div
-              className="bg-background-panel border-border sticky left-0 z-50 shrink-0 border-r border-b"
+              className="bg-background-panel border-border sticky left-0 z-50 flex shrink-0 items-center gap-1 border-r border-b px-2"
               style={{ width: LABEL_WIDTH }}
-            />
+            >
+              <FrameInput />
+              <span className="flex-1" />
+              <ToolbarButton
+                size="icon-xs"
+                label="Zoom out timeline"
+                onClick={() => setZoom((value) => Math.max(1, value / 1.5))}
+                disabled={zoom <= 1}
+              >
+                <ZoomOutIcon />
+              </ToolbarButton>
+              <ToolbarButton
+                size="icon-xs"
+                label="Zoom in timeline"
+                onClick={() => setZoom((value) => Math.min(40, value * 1.5))}
+              >
+                <ZoomInIcon />
+              </ToolbarButton>
+            </div>
             <div
               role="slider"
               aria-label="Timeline ruler"
@@ -1312,7 +1386,7 @@ export const Timeline: React.FC = () => {
               aria-valuemax={durationInFrames - 1}
               aria-valuenow={playback.getSnapshot().frame}
               tabIndex={-1}
-              className="border-border relative flex-1 cursor-col-resize border-b select-none"
+              className="border-border relative flex-1 border-b select-none"
               style={{ width: timelineWidth }}
               onPointerDown={(event) => {
                 if (event.button !== 0) {
@@ -1417,7 +1491,7 @@ export const Timeline: React.FC = () => {
                 />
                 {getVisibleKeyframeRows(layer).map((prop) => (
                   <KeyframeRow
-                    key={prop.key}
+                    key={prop.rowNodePathInfo.auxiliaryKeys.join(".")}
                     prop={prop}
                     pxPerFrame={pxPerFrame}
                     durationInFrames={durationInFrames}
@@ -1450,6 +1524,15 @@ export const Timeline: React.FC = () => {
             />
           ) : null}
           <Playhead pxPerFrame={pxPerFrame} height={contentHeight} />
+          {snapFrame === null ? null : (
+            <div
+              className="bg-primary pointer-events-none absolute top-0 z-[45] w-px"
+              style={{
+                left: LABEL_WIDTH + snapFrame * pxPerFrame,
+                height: contentHeight,
+              }}
+            />
+          )}
         </div>
       </div>
       {state.layout.showTimeline && layers.some((layer) => !layer.source) ? (
@@ -1483,7 +1566,7 @@ const InOutHandle: React.FC<{
     aria-label={kind === "in" ? "In point" : "Out point"}
     aria-valuenow={frame}
     tabIndex={-1}
-    className="absolute top-0 z-10 flex h-full w-3 cursor-ew-resize items-end"
+    className="absolute top-0 z-10 flex h-full w-3 items-end"
     style={{
       left: kind === "in" ? frame * pxPerFrame : (frame + 1) * pxPerFrame - 12,
       justifyContent: kind === "in" ? "flex-start" : "flex-end",

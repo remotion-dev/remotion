@@ -335,7 +335,39 @@ export const computeEffectiveSchemaValuesDotNotation = ({
 		}
 
 		let value: unknown;
-		if (status === null) {
+		const override = overrideValues[key];
+		const authoredCallback =
+			field?.type === 'number' && field.keyframeSyntax === 'frame-callback';
+		const callbackStatus =
+			override?.type === 'keyframed' ? override.status : status;
+		if (
+			isKeyframedStatus(callbackStatus) &&
+			(callbackStatus.keyframeSyntax === 'frame-callback' ||
+				(authoredCallback && override?.type === 'keyframed'))
+		) {
+			const original = currentValue[key];
+			if (override?.type === 'static') {
+				value = override.value;
+			} else if (
+				authoredCallback ||
+				(key === 'volume' && typeof original === 'function')
+			) {
+				const curve = prepareNumericKeyframedStatus({
+					status: callbackStatus,
+					forceSpringAllowTail: null,
+				});
+				value =
+					curve === null
+						? original
+						: (callbackFrame: number) =>
+								curve(callbackFrame) ??
+								(typeof original === 'function'
+									? original(callbackFrame)
+									: original);
+			} else {
+				value = original;
+			}
+		} else if (status === null) {
 			// Without a source status (for example outside the Studio), an
 			// override still previews on top of the runtime value.
 			const dragOverride = resolveDragOverrideValue({
@@ -346,27 +378,6 @@ export const computeEffectiveSchemaValuesDotNotation = ({
 				dragOverride.type === 'resolved'
 					? dragOverride.value
 					: currentValue[key];
-		} else if (
-			isKeyframedStatus(status) &&
-			status.keyframeSyntax === 'frame-callback'
-		) {
-			const override = overrideValues[key];
-			const original = currentValue[key];
-			if (key === 'volume' && typeof original === 'function') {
-				const curve = prepareNumericKeyframedStatus({
-					status: override?.type === 'keyframed' ? override.status : status,
-					forceSpringAllowTail: null,
-				});
-				value =
-					override?.type === 'static'
-						? override.value
-						: curve === null
-							? original
-							: (callbackFrame: number) =>
-									curve(callbackFrame) ?? original(callbackFrame);
-			} else {
-				value = currentValue[key];
-			}
 		} else if (isKeyframedStatus(status)) {
 			// keyframable controls authoring new keyframes in Studio. Existing
 			// keyframes still need to follow the preview clock and drag overrides.

@@ -4,10 +4,10 @@ import {
 } from '@remotion/sdk';
 import {stringifySequenceSubscriptionKey} from '@remotion/studio-shared';
 import {useCallback, useContext, useRef} from 'react';
-import type {SequencePropsSubscriptionKey} from 'remotion';
+import type {InteractivitySchema, SequencePropsSubscriptionKey} from 'remotion';
 import {Internals} from 'remotion';
 import {useTimelineCalculator} from '../../helpers/calculate-timeline';
-import type {TimelineTrackData} from '../../helpers/get-timeline-sequence-sort-key';
+import type {EditorLayer} from '../../helpers/get-timeline-sequence-sort-key';
 import {getCachedMediaDurationInSeconds} from '../../helpers/use-media-metadata';
 import {OverrideIdToNodePathMappingsRefContext} from '../SequencePropsSubscriptionProvider';
 import {getKeyframeTrimConstraints} from './get-keyframe-trim-constraints';
@@ -31,8 +31,8 @@ export const useClampSequenceTimingValue = () => {
 	const video = Internals.useVideo();
 	const limitsRef = useRef(new Map<string, TimelineSequenceTimingLimits>());
 	const tracksBySourceRef = useRef<{
-		tracks: readonly TimelineTrackData[];
-		bySource: Map<string, TimelineTrackData[]>;
+		tracks: readonly EditorLayer[];
+		bySource: Map<string, EditorLayer[]>;
 	} | null>(null);
 	const clearTimingLimits = useCallback(() => {
 		limitsRef.current.clear();
@@ -124,7 +124,7 @@ export const useClampSequenceTimingValue = () => {
 								affectedNodePaths: [nodePath],
 							});
 				if (tracksBySourceRef.current?.tracks !== tracks) {
-					const bySource = new Map<string, TimelineTrackData[]>();
+					const bySource = new Map<string, EditorLayer[]>();
 					for (const track of tracks) {
 						if (!track.nodePathInfo) continue;
 						const sourceKey = stringifySequenceSubscriptionKey(
@@ -191,8 +191,8 @@ export const useClampSequenceTimingValue = () => {
 					? [limits.minimumFrom, limits.maximumFrom]
 					: fieldKey === 'durationInFrames'
 						? [
-								limits.minimumDuration * limits.playbackRate,
-								limits.maximumDuration * limits.playbackRate,
+								limits.sourceDuration(limits.minimumDuration),
+								limits.sourceDuration(limits.maximumDuration),
 							]
 						: fieldKey === 'trimBefore'
 							? [limits.minimumTrimBefore, limits.maximumTrimBefore]
@@ -217,5 +217,62 @@ export const useClampSequenceTimingValue = () => {
 			video?.durationInFrames,
 		],
 	);
-	return {clampTimingValue, clearTimingLimits, getLoopToggleError};
+	// Items without an intrinsic duration need a finite loop range. Filling it
+	// with the current end keeps the output unchanged until the clip is extended.
+	const getLoopDurationChange = useCallback(
+		({
+			nodePath,
+			fieldKey,
+			value,
+			schema,
+		}: {
+			readonly nodePath: SequencePropsSubscriptionKey;
+			readonly fieldKey: string;
+			readonly value: unknown;
+			readonly schema: InteractivitySchema;
+		}): number | null => {
+			if (fieldKey !== 'loop' || value !== true || !schema.durationInFrames) {
+				return null;
+			}
+
+			const durationStatus = Internals.getPropStatusesCtx(
+				propStatusesRef.current,
+				nodePath,
+			)?.durationInFrames;
+			if (
+				durationStatus?.status !== 'static' ||
+				durationStatus.codeValue !== undefined
+			) {
+				return null;
+			}
+
+			const key = stringifySequenceSubscriptionKey(nodePath);
+			const overrideIdToNodePathMappings = mappingsRef.current;
+			const sequence = sequencesRef.current.find((candidate) => {
+				const overrideId = candidate.controls?.overrideId;
+				const path = overrideId
+					? overrideIdToNodePathMappings[overrideId]
+					: undefined;
+				return path && stringifySequenceSubscriptionKey(path) === key;
+			});
+			if (
+				!sequence ||
+				sequence.type === 'audio' ||
+				sequence.type === 'video' ||
+				!Number.isFinite(sequence.duration) ||
+				sequence.duration <= 0
+			) {
+				return null;
+			}
+
+			return sequence.duration * sequence.sequencePlaybackRate;
+		},
+		[mappingsRef, propStatusesRef, sequencesRef],
+	);
+	return {
+		clampTimingValue,
+		clearTimingLimits,
+		getLoopDurationChange,
+		getLoopToggleError,
+	};
 };

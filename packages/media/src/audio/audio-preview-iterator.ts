@@ -17,6 +17,7 @@ export type QueuedPeriod = {
 };
 
 export type MakeAudioIteratorOptions = {
+	controller: AbortController;
 	startFromSecond: number;
 	iterator: AsyncGenerator<AudioBufferSlice, void, unknown>;
 	scheduleChunk: (chunk: PreparedAudioChunk) => AudioBufferSourceNode | null;
@@ -24,6 +25,7 @@ export type MakeAudioIteratorOptions = {
 };
 
 export const makeAudioIterator = ({
+	controller,
 	startFromSecond,
 	iterator,
 	scheduleChunk,
@@ -99,6 +101,7 @@ export const makeAudioIterator = ({
 		destroy: () => {
 			clearSchedule();
 			destroyed = true;
+			controller.abort();
 			// Returning an async generator can reject if its underlying media input
 			// was disposed. Destruction is fire-and-forget and has no caller to
 			// propagate to, so intentionally consume that teardown-only rejection.

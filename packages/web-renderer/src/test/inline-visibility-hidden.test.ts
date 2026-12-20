@@ -37,8 +37,11 @@ test('processNode skips drawing inline visibility: hidden elements but draws vis
 	try {
 		const drawHidden = vi.fn();
 		const hiddenResult = await processNode({
+			textMeasurement: null,
+			splitAcrossPaint: false,
 			element: hiddenParent,
 			context,
+			drawContent: null,
 			draw: drawHidden,
 			logLevel: 'error',
 			parentRect: root.getBoundingClientRect(),
@@ -58,8 +61,11 @@ test('processNode skips drawing inline visibility: hidden elements but draws vis
 
 		const drawVisible = vi.fn();
 		await processNode({
+			textMeasurement: null,
+			splitAcrossPaint: false,
 			element: visibleChild,
 			context,
+			drawContent: null,
 			draw: drawVisible,
 			logLevel: 'error',
 			parentRect: root.getBoundingClientRect(),

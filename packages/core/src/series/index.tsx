@@ -16,9 +16,12 @@ import {
 	OptimisticSequenceDeletion,
 	usePendingSequenceDeletions,
 } from '../optimistic-sequence-deletion.js';
+import {getPlaybackDuration} from '../playback-rate.js';
 import type {LayoutAndStyle, SequenceProps} from '../Sequence.js';
 import {SequenceWithoutSchema} from '../Sequence.js';
+import {SequenceContext, type SequenceContextType} from '../SequenceContext.js';
 import {TrackWithoutSchema, type TrackWithoutSchemaProps} from '../Track.js';
+import {useUnsafeVideoConfig} from '../use-unsafe-video-config.js';
 import {validateDurationInFrames} from '../validation/validate-duration-in-frames.js';
 import {withInteractivitySchema} from '../with-interactivity-schema.js';
 import {flattenChildren} from './flatten-children.js';
@@ -57,6 +60,7 @@ type InternalSeriesSequenceProps = ResolvedSeriesSequenceProps & {
 		| ((
 				props: ResolvedSeriesSequenceProps,
 				ref: React.ForwardedRef<HTMLDivElement>,
+				parent: SequenceContextType | null,
 		  ) => React.ReactNode)
 		| null;
 };
@@ -81,10 +85,12 @@ const SeriesSequenceInner = forwardRef<
 		ref,
 	) => {
 		useRequireToBeInsideSeries();
+		const parent = React.useContext(SequenceContext);
 		if (_remotionInternalRender) {
 			return _remotionInternalRender(
 				{...props, offset, className: className || undefined},
 				ref,
+				parent,
 			);
 		}
 
@@ -157,6 +163,7 @@ const validateSeriesSequenceProps = ({
 
 const SeriesInner: FC<SeriesProps> = (props) => {
 	const pendingDeletions = usePendingSequenceDeletions();
+	const parentDuration = useUnsafeVideoConfig()?.durationInFrames ?? 0;
 	const childrenValue = useMemo(() => {
 		const flattenedChildren = flattenChildren(props.children).filter(
 			(child) =>
@@ -203,10 +210,9 @@ const SeriesInner: FC<SeriesProps> = (props) => {
 			});
 
 			return React.cloneElement(castedElement, {
-				_remotionInternalRender: (resolvedProps, ref) => {
+				_remotionInternalRender: (resolvedProps, ref, parent) => {
 					const durationInFramesProp = resolvedProps.durationInFrames;
-					const timelineDurationInFrames =
-						durationInFramesProp / (resolvedProps.playbackRate ?? 1);
+
 					if ((resolvedProps as {readonly loop?: boolean}).loop) {
 						throw new Error(
 							'<Series.Sequence> does not accept `loop`. Put a looping <Sequence> inside the <Series.Sequence> instead.',
@@ -231,7 +237,19 @@ const SeriesInner: FC<SeriesProps> = (props) => {
 					});
 
 					const currentStartFrame = startFrame + offset;
-					const nextStartFrame = startFrame + timelineDurationInFrames + offset;
+					const duration = getPlaybackDuration(
+						resolvedProps.playbackRate ?? 1,
+						durationInFramesProp,
+						() =>
+							Math.max(
+								0,
+								(parent?.getLocalFrameEnd(Infinity) ?? parentDuration) -
+									currentStartFrame,
+							),
+					);
+					const nextStartFrame = Number.isFinite(duration)
+						? currentStartFrame + duration
+						: (parent?.getLocalFrameEnd(Infinity) ?? parentDuration) + 1;
 
 					return (
 						<>
@@ -260,7 +278,7 @@ const SeriesInner: FC<SeriesProps> = (props) => {
 		};
 
 		return renderChildren(0, 0);
-	}, [props.children, pendingDeletions]);
+	}, [props.children, pendingDeletions, parentDuration]);
 
 	return (
 		<TrackWithoutSchema

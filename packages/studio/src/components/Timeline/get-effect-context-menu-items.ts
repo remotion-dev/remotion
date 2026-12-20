@@ -1,13 +1,13 @@
+import {findEditorLayers} from '@remotion/sdk';
 import {NoReactInternals} from 'remotion/no-react';
 import type {CodePosition} from '../../error-overlay/react-overlay/utils/get-source-map';
 import {formatContextForAgents} from '../../helpers/format-file-location';
-import type {TimelineTrackData} from '../../helpers/get-timeline-sequence-sort-key';
+import type {EditorLayer} from '../../helpers/get-timeline-sequence-sort-key';
 import {resolveSourceLocation} from '../../helpers/open-in-editor';
 import {projectEffectSequence} from '../../helpers/optimistic-effect-projection';
 import {getPrimaryKeyboardShortcutLabel} from '../keyboard-shortcuts';
 import type {ComboboxValue} from '../NewComposition/ComboBox';
 import {isDuplicatableEffectSelection} from './duplicate-selected-timeline-item';
-import {findTrackForNodePathInfo} from './find-track-for-node-path-info';
 import {getCopyContextForAgentsMenuItem} from './get-copy-context-for-agents-menu-item';
 import type {TimelineSelection} from './TimelineSelection';
 import {getOriginalLocationFromStack} from './TimelineStack/get-stack';
@@ -51,11 +51,14 @@ export const getEffectsContextForAgents = async ({
 	tracks,
 }: {
 	readonly effects: readonly EffectSelection[];
-	readonly tracks: readonly TimelineTrackData[];
+	readonly tracks: readonly EditorLayer[];
 }): Promise<string | null> => {
 	const contexts = await Promise.all(
 		effects.map(async ({nodePathInfo, i}) => {
-			const track = findTrackForNodePathInfo({tracks, nodePathInfo});
+			const [track] = findEditorLayers({
+				layers: tracks,
+				nodePathInfos: [nodePathInfo],
+			});
 			if (!track) {
 				return null;
 			}

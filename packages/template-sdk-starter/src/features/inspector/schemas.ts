@@ -3,7 +3,7 @@ import {
   type InteractivitySchema,
   type InteractivitySchemaField,
 } from "remotion";
-import type { Layer } from "../layers/layers";
+import type { ResolvedLayer } from "../layers/layers";
 
 const assetSchema = (
   assetType: "image" | "video" | "audio",
@@ -195,7 +195,7 @@ export const getSchemaForTag = (
   return null;
 };
 
-export const getLayerSchema = (layer: Layer): InteractivitySchema | null => {
+export const getLayerSchema = (layer: ResolvedLayer): InteractivitySchema | null => {
   return (
     layer.track.sequence.controls?.schema ??
     (layer.source ? getSchemaForTag(layer.source.tagName) : null)

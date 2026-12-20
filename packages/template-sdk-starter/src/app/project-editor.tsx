@@ -43,7 +43,8 @@ export const ProjectEditor: React.FC<{
   readonly initialState: ProjectFiles;
   readonly entryPoint: string;
   readonly search: string | null;
-}> = ({ initialState, entryPoint, search }) => {
+  readonly previewOrigin: string | null;
+}> = ({ initialState, entryPoint, search, previewOrigin }) => {
   const [choice, setChoice] = useState(() =>
     search === null ? null : getHostFromQuery(search, initialState),
   );
@@ -174,6 +175,7 @@ export const ProjectEditor: React.FC<{
         document={session.document}
         writeOutside={session.host.writeOutside}
         entryPoint={entryPoint}
+        previewOrigin={previewOrigin}
         projects={projects}
         agentPanel={AgentPanel}
       />

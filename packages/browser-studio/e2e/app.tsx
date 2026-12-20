@@ -55,6 +55,15 @@ import {SourceSubscriptionChurn} from './Composition';
 export const RemotionRoot = () => <Composition id="SourceSubscriptionChurn" component={SourceSubscriptionChurn} durationInFrames={600} fps={30} width={1280} height={720} />;`;
 	}
 
+	Object.assign(
+		project.files,
+		(
+			window as typeof window & {
+				__browserStudioFixtureFiles?: Record<string, string>;
+			}
+		).__browserStudioFixtureFiles,
+	);
+
 	const root = document.getElementById('root');
 	if (!root) {
 		throw new Error('Could not find root element');

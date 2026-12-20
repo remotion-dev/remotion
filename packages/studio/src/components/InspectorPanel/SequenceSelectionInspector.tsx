@@ -1,8 +1,9 @@
+import {getEditorSequenceSplit} from '@remotion/sdk';
 import React, {useCallback, useContext, useMemo} from 'react';
 import {Internals} from 'remotion';
 import {getBrowserStudioOperations} from '../../helpers/browser-studio-operations';
 import {StudioServerConnectionCtx} from '../../helpers/client-id';
-import type {TimelineTrackData} from '../../helpers/get-timeline-sequence-sort-key';
+import type {EditorLayer} from '../../helpers/get-timeline-sequence-sort-key';
 import {isStudioInteractivityEnabled} from '../../helpers/interactivity-enabled';
 import {
 	getMediaDurationInFrames,
@@ -35,8 +36,7 @@ import {
 import {useIsSplittingSequence} from '../Timeline/pending-sequence-splits';
 import {
 	canSplitTimelineSequences,
-	getSequenceSourceSplitFrame,
-	getTimelineSequenceSplitEligibility,
+	sequenceSplitReasonTexts,
 	splitTimelineSequenceFromSource,
 } from '../Timeline/split-selected-timeline-item';
 import type {TimelineSelection} from '../Timeline/TimelineSelection';
@@ -68,7 +68,7 @@ import {useTrackForSelection} from './use-track-for-selection';
 
 const SplitSequenceQuickAction: React.FC<{
 	readonly selection: Extract<TimelineSelection, {type: 'sequence'}>;
-	readonly track: TimelineTrackData;
+	readonly track: EditorLayer;
 }> = ({selection, track}) => {
 	const timelinePosition = Internals.Timeline.useTimelinePosition();
 	const isSplitting = useIsSplittingSequence(selection.nodePathInfo);
@@ -81,45 +81,40 @@ const SplitSequenceQuickAction: React.FC<{
 			),
 		[propStatuses, selection],
 	);
-	const eligibility = useMemo(
+	const split = useMemo(
 		() =>
-			getTimelineSequenceSplitEligibility({
-				selection,
-				sequence: track.sequence,
-				splitFrame: timelinePosition,
-				propStatuses: sequencePropStatuses,
+			getEditorSequenceSplit({
+				track: {...track, nodePathInfo: selection.nodePathInfo},
+				propStatuses: sequencePropStatuses ?? null,
+				frame: timelinePosition,
 			}),
-		[selection, sequencePropStatuses, timelinePosition, track.sequence],
+		[selection, sequencePropStatuses, timelinePosition, track],
 	);
 	const canSplit =
 		!isSplitting &&
 		canSplitTimelineSequences() &&
 		sequencePropStatuses !== undefined &&
-		eligibility.canSplit;
+		split.canSplit;
 	const onSplit = useCallback(() => {
-		if (!canSplit || !eligibility.canSplit) {
+		if (!canSplit || !split.canSplit) {
 			return;
 		}
 
 		splitTimelineSequenceFromSource({
-			nodePathInfo: eligibility.nodePathInfo,
+			nodePathInfo: selection.nodePathInfo,
 			expectedDuration: timelinePosition - track.sequence.from,
-			splitFrame: getSequenceSourceSplitFrame({
-				timelineFrame: timelinePosition,
-				keyframeDisplayOffset: track.keyframeDisplayOffset,
-				keyframePlaybackRate: track.keyframePlaybackRate,
-			}),
+			splitFrame: split.sourceFrame,
 		}).catch(() => undefined);
-	}, [canSplit, eligibility, timelinePosition, track]);
+	}, [canSplit, selection, split, timelinePosition, track]);
 	const disabledReason = isSplitting
 		? 'Splitting…'
 		: !canSplitTimelineSequences()
 			? 'Studio source editing is unavailable'
 			: sequencePropStatuses === undefined
 				? 'Waiting for sequence prop status'
-				: eligibility.canSplit
+				: split.canSplit
 					? undefined
-					: eligibility.reason;
+					: sequenceSplitReasonTexts[split.reason];
 
 	return (
 		<InspectorQuickAction
@@ -138,7 +133,7 @@ const SplitSequenceQuickAction: React.FC<{
 
 const SequenceSourceQuickActions: React.FC<{
 	readonly selection: Extract<TimelineSelection, {type: 'sequence'}>;
-	readonly track: TimelineTrackData;
+	readonly track: EditorLayer;
 	readonly validatedLocation: {
 		readonly source: string;
 		readonly line: number;
@@ -475,7 +470,7 @@ const SequenceSourceQuickActions: React.FC<{
 };
 
 const SequenceExpandedInspector: React.FC<{
-	readonly track: TimelineTrackData;
+	readonly track: EditorLayer;
 	readonly readOnlyStudio: boolean;
 	readonly selection:
 		| SequenceSectionSelection

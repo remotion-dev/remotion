@@ -10,7 +10,9 @@ export type Plane<T> = {
 	clip: ClipLine[];
 };
 
-const EPSILON = 0.01;
+// Match Chromium’s single-precision coplanar threshold for projected planes.
+const EPSILON = Math.fround(0.05);
+const MIN_CLIP_LENGTH = 0.01;
 
 export const splitPolygon = (polygon: number[][], distances: number[]) => {
 	const front: number[][] = [];
@@ -68,16 +70,22 @@ export const sortPlanes = <T>(planes: Plane<T>[]): Plane<T>[] => {
 	for (const candidate of planes) {
 		const equation = getEquation(candidate.polygon);
 		if (!equation) continue;
-		const distances = planes.map(({polygon}) =>
-			polygon.map(([x, y, z]) => {
+		const distances: number[][] = [];
+		let splits = 0;
+		for (const {polygon} of planes) {
+			const row = polygon.map(([x, y, z]) => {
 				const distance =
 					equation[0] * x + equation[1] * y + equation[2] * z + equation[3];
 				return Math.abs(distance) <= EPSILON ? 0 : distance;
-			}),
-		);
-		const splits = distances.filter(
-			(d) => d.some((value) => value > 0) && d.some((value) => value < 0),
-		).length;
+			});
+			distances.push(row);
+			if (row.some((value) => value > 0) && row.some((value) => value < 0)) {
+				splits++;
+				// Ties keep the earlier candidate, so this candidate cannot win.
+				if (best && splits >= best.splits) break;
+			}
+		}
+
 		if (!best || splits < best.splits) best = {distances, splits};
 		if (splits === 0) break;
 	}
@@ -107,7 +115,7 @@ export const sortPlanes = <T>(planes: Plane<T>[]): Plane<T>[] => {
 				item: plane.item,
 				polygon,
 				clip:
-					Math.hypot(to[0] - from[0], to[1] - from[1]) > EPSILON
+					Math.hypot(to[0] - from[0], to[1] - from[1]) > MIN_CLIP_LENGTH
 						? [
 								...plane.clip,
 								{

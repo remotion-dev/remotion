@@ -21,11 +21,11 @@ const removeClient = (compositionId: string, clientId: string) => {
 		return;
 	}
 
-	for (const [file, watcher] of compositionWatchers) {
+	for (const [key, watcher] of compositionWatchers) {
 		watcher.clientIds.delete(clientId);
 		if (watcher.clientIds.size === 0) {
 			watcher.unwatch();
-			compositionWatchers.delete(file);
+			compositionWatchers.delete(key);
 		}
 	}
 
@@ -63,7 +63,12 @@ export const subscribeToDefaultPropsWatchers = async ({
 
 	watchers[compositionId] ??= new Map();
 	const compositionWatchers = watchers[compositionId];
-	if (!compositionWatchers.has(compositionFile)) {
+	const key = JSON.stringify([
+		compositionFile,
+		symbolicatedStack?.originalLineNumber,
+		symbolicatedStack?.originalColumnNumber,
+	]);
+	if (!compositionWatchers.has(key)) {
 		const clientIds = new Set<string>();
 		const {unwatch} = installFileWatcher({
 			file: compositionFile,
@@ -76,6 +81,7 @@ export const subscribeToDefaultPropsWatchers = async ({
 				const newResult = computeCanUpdateDefaultPropsFromContent(
 					event.content,
 					compositionId,
+					symbolicatedStack,
 				);
 				const subscribedClientIds = [...clientIds];
 				waitForLiveEventsListener().then((listener) => {
@@ -90,10 +96,10 @@ export const subscribeToDefaultPropsWatchers = async ({
 				});
 			},
 		});
-		compositionWatchers.set(compositionFile, {unwatch, clientIds});
+		compositionWatchers.set(key, {unwatch, clientIds});
 	}
 
-	compositionWatchers.get(compositionFile)!.clientIds.add(clientId);
+	compositionWatchers.get(key)!.clientIds.add(clientId);
 
 	return result;
 };

@@ -24,10 +24,10 @@ import {
 declare const dragged: SequenceNodePathInfo;
 declare const dropTarget: SequenceNodePathInfo;
 
-const canReorder = areEditorSequenceNodesJsxSiblings(
-  dragged.sequenceSubscriptionKey,
-  dropTarget.sequenceSubscriptionKey,
-);
+const canReorder = areEditorSequenceNodesJsxSiblings({
+  source: dragged.sequenceSubscriptionKey,
+  target: dropTarget.sequenceSubscriptionKey,
+});
 ```
 
 Two nodes are siblings if they have the same `absolutePath` and their `nodePath` values only differ in the child index of the JSX element. A node is also a sibling of itself.
@@ -35,6 +35,8 @@ Two nodes are siblings if they have the same `absolutePath` and their `nodePath`
 The check compares node paths and does not read source code. [`reorderNodes()`](/docs/codemods/reorder-nodes) validates a move against the source.
 
 ## Parameters
+
+An object with the following properties:
 
 ### source
 

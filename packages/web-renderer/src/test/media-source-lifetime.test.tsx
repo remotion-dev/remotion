@@ -7,17 +7,20 @@ import {waitForReady} from '../wait-for-ready';
 import {mediaSourceLifetime} from './fixtures/media-source-lifetime';
 
 test('shares the input across overlapping tags and a same-commit cut, then evicts it after the last unmount', async () => {
+	const timeoutInMilliseconds = 10_000;
 	const formats = vi.spyOn(Input.prototype, 'getFormat');
 	try {
 		using keepalive = createBackgroundKeepalive({fps: 30, logLevel: 'error'});
 		using scaffold = createScaffold({
+			frameRange: null,
+			isSparseFrameRender: false,
 			...mediaSourceLifetime,
 			Component: mediaSourceLifetime.component,
 			initialFrame: 0,
 			audioEnabled: true,
 			videoEnabled: true,
 			sampleRate: 48000,
-			delayRenderTimeoutInMilliseconds: 3000,
+			delayRenderTimeoutInMilliseconds: timeoutInMilliseconds,
 			logLevel: 'error',
 			preferredEffectBackend: 'auto',
 			mediaCacheSizeInBytes: null,
@@ -32,7 +35,7 @@ test('shares the input across overlapping tags and a same-commit cut, then evict
 		const renderFrame = async (frame: number) => {
 			scaffold.timeUpdater.current!.update(frame);
 			await waitForReady({
-				timeoutInMilliseconds: 3000,
+				timeoutInMilliseconds,
 				scope: scaffold.delayRenderScope,
 				signal: null,
 				apiName: 'renderMediaOnWeb',

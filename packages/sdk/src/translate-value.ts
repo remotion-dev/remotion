@@ -87,26 +87,36 @@ const formatTranslateCoordinate = (
 	return String(Object.is(rounded, -0) ? 0 : rounded);
 };
 
-export const serializeEditorTranslateWithUnits = (
-	[x, y, z]: ParsedTranslateWithUnits,
+export type SerializeEditorTranslateWithUnitsOptions = {
+	readonly translate: ParsedTranslateWithUnits;
+	readonly decimalPlaces?: number;
+};
+
+export const serializeEditorTranslateWithUnits = ({
+	translate: [x, y, z],
 	decimalPlaces = translateDecimalPlaces,
-): string => {
+}: SerializeEditorTranslateWithUnitsOptions): string => {
 	const xy = `${formatTranslateCoordinate(x.value, decimalPlaces)}${x.unit} ${formatTranslateCoordinate(y.value, decimalPlaces)}${y.unit}`;
 	return z === null
 		? xy
 		: `${xy} ${formatTranslateCoordinate(z.value, decimalPlaces)}${z.unit}`;
 };
 
-export const serializeEditorTranslate = (
-	[x, y, z]: ParsedTranslate,
+export type SerializeEditorTranslateOptions = {
+	readonly translate: ParsedTranslate;
+	readonly decimalPlaces?: number;
+};
+
+export const serializeEditorTranslate = ({
+	translate: [x, y, z],
 	decimalPlaces = translateDecimalPlaces,
-): string => {
-	return serializeEditorTranslateWithUnits(
-		[
+}: SerializeEditorTranslateOptions): string => {
+	return serializeEditorTranslateWithUnits({
+		translate: [
 			{value: x, unit: 'px'},
 			{value: y, unit: 'px'},
 			z === null ? null : {value: z, unit: 'px'},
 		],
 		decimalPlaces,
-	);
+	});
 };

@@ -560,6 +560,7 @@ export const appendMaskResources = async (
 
 		const elements = [svg, ...svg.querySelectorAll<SVGElement>('*')];
 		preserveSvgAttributeSelectors({
+			authoredGeometry: null,
 			svg,
 			authoredStyles: elements.map((el) =>
 				(originals.get(el) ?? el).getAttribute('style'),
@@ -568,6 +569,9 @@ export const appendMaskResources = async (
 				(originals.get(el) ?? el).getAttribute('media'),
 			),
 			authoredEmpty: null,
+			authoredWidths: null,
+			authoredHeights: null,
+			preserveMediaQueries: false,
 		});
 	}
 

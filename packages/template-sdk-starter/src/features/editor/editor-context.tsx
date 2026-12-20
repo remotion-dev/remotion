@@ -1,11 +1,10 @@
 "use client";
 
-import type { BrowserComposition } from "@remotion/browser-bundler/runtime";
 import type { CodemodProject } from "@remotion/codemods";
 import { createContext, useContext } from "react";
 import type { AgentTool } from "../agent/tools";
 import type { ProjectLibrary } from "../project/hosts/types";
-import type { PreviewHost } from "../preview/bridge";
+import type { PreviewComposition, PreviewHost } from "../preview/bridge";
 import type { EditorActions } from "./use-editor-actions";
 import type { PlaybackStore } from "../playback/use-playback";
 import type {
@@ -13,7 +12,7 @@ import type {
   Registrations,
 } from "../compositions/compositions";
 import type { KeyframedProp } from "../timeline/keyframes";
-import type { Layer } from "../layers/layers";
+import type { ResolvedLayer } from "../layers/layers";
 import type { EditorAction, EditorState } from "./editor-store";
 
 export type AgentPanelComponent = React.ComponentType<{
@@ -28,7 +27,7 @@ export type EditorContextValue = {
   host: PreviewHost | null;
   hostError: string | null;
   playback: PlaybackStore;
-  layers: Layer[];
+  layers: ResolvedLayer[];
   keyframedProps: KeyframedProp[];
   project: CodemodProject;
   registrations: Registrations;
@@ -36,7 +35,7 @@ export type EditorContextValue = {
   compositionFile: string | null;
   mainFile: string | null;
   activeComposition: CompositionInfo | null;
-  composition: BrowserComposition | null;
+  composition: PreviewComposition | null;
   actions: EditorActions;
   projects: ProjectLibrary | null;
   agent: { Panel: AgentPanelComponent; tools: readonly AgentTool[] } | null;

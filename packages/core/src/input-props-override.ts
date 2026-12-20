@@ -3,9 +3,16 @@ const getKey = () => {
 };
 
 export const getInputPropsOverride = (): Record<string, unknown> | null => {
-	if (typeof localStorage === 'undefined') return null;
+	let override: string | null;
+	try {
+		if (typeof localStorage === 'undefined') return null;
+		override = localStorage.getItem(getKey());
+	} catch {
+		// Reading the storage throws in a document without one, such as a
+		// sandboxed iframe.
+		return null;
+	}
 
-	const override = localStorage.getItem(getKey());
 	if (!override) return null;
 
 	return JSON.parse(override);

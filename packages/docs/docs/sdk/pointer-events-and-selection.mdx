@@ -19,7 +19,7 @@ _Experimental API_: The SDK packages are not stable. Their public API may change
 A click selects the element under the pointer. This is the default behavior of `<Canvas>`, [`interaction="select"`](/docs/sdk/canvas#interaction).
 
 - The whole box of an element can be clicked, including its transparent pixels.
-- A click on empty space clears the selection. So does Escape while the canvas has focus.
+- A click on empty space clears the selection. So does Escape while the canvas has focus and nothing is dragged.
 - Only the primary mouse button selects.
 
 If [`onChangeCommitted`](/docs/sdk/canvas#onchangecommitted) is passed, a press inside an element that is already selected does not change the selection, so that the selection [can be dragged](/docs/sdk/dragging-elements).
@@ -59,15 +59,15 @@ The [`interaction`](/docs/sdk/canvas#interaction) prop of `<Canvas>` switches be
 
 ## Selecting from a layer list or timeline
 
-For a panel to select like the canvas, pass the clicked item, the modifier keys and the items of the panel in the order they are displayed:
+For a panel to select like the canvas, pass the clicked item, the selection mode and the items of the panel in the order they are displayed:
 
 ```tsx twoslash title="layer-list.tsx"
 // @moduleResolution: bundler
 import React from 'react';
 import {getEditorSequenceNodePathInfo} from '@remotion/sdk';
-import type {EditorController, EditorSelectionItem, TimelineTrackData} from '@remotion/sdk';
+import type {EditorController, EditorSelectionItem, EditorLayer} from '@remotion/sdk';
 declare const controller: EditorController;
-declare const tracks: readonly TimelineTrackData[];
+declare const tracks: readonly EditorLayer[];
 // ---cut---
 const items: EditorSelectionItem[] = tracks.map((track) => ({
   type: 'sequence',
@@ -75,7 +75,16 @@ const items: EditorSelectionItem[] = tracks.map((track) => ({
 }));
 
 const onClick = (event: React.MouseEvent, index: number) => {
-  controller.selection.select(items[index], {shiftKey: event.shiftKey, toggleKey: event.metaKey || event.ctrlKey}, items);
+  const mode = event.shiftKey
+    ? 'range'
+    : event.metaKey || event.ctrlKey
+      ? 'toggle'
+      : 'replace';
+  controller.selection.select({
+    item: items[index],
+    mode,
+    allSelectableItems: items,
+  });
 };
 ```
 
@@ -89,12 +98,15 @@ The [SDK overview](/docs/sdk/api) contains a complete layer list with this handl
 | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Moving on the canvas                | [`<Canvas>`](/docs/sdk/dragging-elements) moves all selected elements together.                                                                                            |
 | Reordering in a timeline            | [`getEditorSequenceReorderSelection()`](/docs/sdk/get-editor-sequence-reorder-selection) returns all selected sequences if the dragged one is among them.                  |
-| Moving keyframes                    | [`startEditorKeyframeDrag()`](/docs/sdk/start-editor-keyframe-drag) takes a list of keyframes.                                                                             |
+| Moving keyframes                    | [`startTimelineKeyframeDrag()`](/docs/sdk/start-timeline-keyframe-drag) moves all selected keyframes together.                                                             |
+| Deleting keyframes                  | [`getTimelineKeyframeDeletions()`](/docs/sdk/get-timeline-keyframe-deletions) takes a list of keyframes.                                                                   |
 | Duplicating, splitting and deleting | [`duplicateNodes()`](/docs/codemods/duplicate-nodes), [`splitSequences()`](/docs/codemods/split-sequences) and [`deleteNodes()`](/docs/codemods/delete-nodes) take a list. |
+
+[Splitting layers](/docs/sdk/layers#splitting-layers) shows how to leave out the selected layers that cannot be split at the playhead.
 
 ## Keeping the selection after an edit
 
-An edit can change the node path of a layer. Pass the remappings of the codemod to [`queueSequenceNodePathRemappings()`](/docs/sdk/create-editor-controller#queuesequencenodepathremappings). Selected items then follow their layer, and items whose layer was removed leave the selection.
+An edit can change the node path of a layer. Pass the remappings of the codemod to [`queueSequenceNodePathRemappings()`](/docs/sdk/create-editor-controller#queuesequencenodepathremappings). Selected items then follow their layer, and items whose layer was removed leave the selection. For a selection that your application keeps itself, use [`remapEditorSelection()`](/docs/sdk/remap-editor-selection).
 
 ## See also
 

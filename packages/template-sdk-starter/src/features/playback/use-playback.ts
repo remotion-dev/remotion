@@ -1,8 +1,7 @@
 "use client";
 
-import type { PlayerRef } from "@remotion/player";
 import { useEffect, useMemo, useSyncExternalStore } from "react";
-import type { PreviewHost } from "../preview/bridge";
+import type { PreviewHost, PreviewPlayer } from "../preview/bridge";
 
 export type PlaybackSnapshot = {
   frame: number;
@@ -15,7 +14,7 @@ export type PlaybackSnapshot = {
 export type PlaybackStore = {
   subscribe: (listener: () => void) => () => void;
   getSnapshot: () => PlaybackSnapshot;
-  getPlayer: () => PlayerRef | null;
+  getPlayer: () => PreviewPlayer | null;
 };
 
 const initialSnapshot: PlaybackSnapshot = {
@@ -35,7 +34,7 @@ export const usePlaybackStore = ({
 }): PlaybackStore => {
   const store = useMemo(() => {
     let snapshot = initialSnapshot;
-    let player: PlayerRef | null = null;
+    let player: PreviewPlayer | null = null;
     const listeners = new Set<() => void>();
     const emit = () => {
       for (const listener of listeners) {
@@ -56,7 +55,7 @@ export const usePlaybackStore = ({
       },
       getSnapshot: () => snapshot,
       getPlayer: () => player,
-      setPlayer: (next: PlayerRef | null) => {
+      setPlayer: (next: PreviewPlayer | null) => {
         player = next;
         if (next) {
           update({
@@ -80,10 +79,10 @@ export const usePlaybackStore = ({
       return;
     }
 
-    let attached: PlayerRef | null = null;
+    let attached: PreviewPlayer | null = null;
     let detach = () => {};
 
-    const attach = (player: PlayerRef) => {
+    const attach = (player: PreviewPlayer) => {
       const onFrame = (event: { detail: { frame: number } }) =>
         store.update({ frame: event.detail.frame });
       const onPlay = () => store.update({ playing: true });

@@ -3,8 +3,10 @@ import {useContext, useLayoutEffect, useRef} from 'react';
 import type {LogLevel} from 'remotion';
 import {Internals} from 'remotion';
 import type {MediaPlayer} from './media-player';
+import type {MediaTiming} from './media-timing';
 
 export const useCommonEffects = ({
+	ramp,
 	mediaPlayerRef,
 	mediaPlayerReady,
 	currentTimeRef,
@@ -28,6 +30,7 @@ export const useCommonEffects = ({
 	logLevel,
 	label,
 }: {
+	readonly ramp: MediaTiming | null;
 	readonly mediaPlayerRef: React.RefObject<MediaPlayer | null>;
 	readonly mediaPlayerReady: boolean;
 	readonly currentTimeRef: React.RefObject<number>;
@@ -113,8 +116,8 @@ export const useCommonEffects = ({
 			return;
 		}
 
-		mediaPlayer.setPlaybackRate(playbackRate, currentTimeRef.current);
-	}, [playbackRate, mediaPlayerReady, mediaPlayerRef, currentTimeRef]);
+		mediaPlayer.setPlaybackRate(playbackRate, currentTimeRef.current, ramp);
+	}, [playbackRate, ramp, mediaPlayerReady, mediaPlayerRef, currentTimeRef]);
 
 	useLayoutEffect(() => {
 		const mediaPlayer = mediaPlayerRef.current;

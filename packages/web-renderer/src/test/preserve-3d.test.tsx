@@ -1,22 +1,80 @@
 import {expect, test} from 'vitest';
 import {page} from 'vitest/browser';
+import {sortPlanes} from '../drawing/sort-planes';
 import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
+import {expectExactPixels, makeNativeGrid} from './expect-native-pixels';
+import {independentPlane} from './fixtures/independent-plane';
 import {largePreserve3DContext} from './fixtures/large-preserve-3d-context';
-import {preserve3dAxisAligned, preserve3dRotated} from './fixtures/preserve-3d';
+import {wideFlatPlane} from './fixtures/oversized-flat-plane';
+import {perspectiveHorizon} from './fixtures/perspective-horizon';
+import {
+	flattenedOpacityGroups,
+	preserve3dAxisAligned,
+	preserve3dRotated,
+	viewportZooms,
+} from './fixtures/preserve-3d';
 import {captureNativeReference, compareNativePixels} from './native-reference';
 import {testImage} from './utils';
+
+const [fractionalZoom, ...croppedZooms] = viewportZooms;
+
+test('sizes a preserve-3d plane independently of its distant child', async (t) => {
+	if (t.task.file.projectName !== 'chromium') {
+		t.skip();
+		return;
+	}
+
+	const reference = await captureNativeReference(independentPlane, 0, {
+		omitBackground: false,
+	});
+	const still = await renderStillOnWeb({
+		composition: independentPlane,
+		frame: 0,
+		licenseKey: 'free-license',
+		inputProps: {},
+		allowHtmlInCanvas: false,
+	});
+	const actual = await still.blob({format: 'png'});
+	expect((await compareNativePixels(reference, actual)).mismatchedPixels).toBe(
+		0,
+	);
+	// Allow padding around the two planes, but no texture spanning the gap.
+	expect(still.internalState.getDrawn3dPixels()).toBeLessThan(1300000);
+});
 
 test(
 	'orders preserve-3d planes like native paint',
 	{timeout: 60_000},
 	async (t) => {
+		const {innerWidth, innerHeight} = window;
+		t.onTestFinished(() => page.viewport(innerWidth, innerHeight));
 		if (t.task.file.projectName !== 'chromium') {
 			t.skip();
 			return;
 		}
 
-		for (const composition of [largePreserve3DContext, preserve3dAxisAligned]) {
+		await page.viewport(1280, Math.max(720, preserve3dAxisAligned.height));
+		for (const composition of [
+			largePreserve3DContext,
+			wideFlatPlane,
+			flattenedOpacityGroups,
+			preserve3dAxisAligned,
+			perspectiveHorizon,
+			fractionalZoom,
+		]) {
+			// Chromium culls composited planes outside the viewport even when
+			// the screenshot includes the entire element.
+			if (
+				composition.width > window.innerWidth ||
+				composition.height > window.innerHeight
+			) {
+				await page.viewport(
+					Math.max(window.innerWidth, composition.width),
+					Math.max(window.innerHeight, composition.height),
+				);
+			}
+
 			const reference = await captureNativeReference(composition, 0, {
 				omitBackground: false,
 			});
@@ -51,4 +109,66 @@ test('renders rotated preserve-3d scenes and perspective', async () => {
 	).blob({format: 'png'});
 
 	await testImage({blob, testId: 'preserve-3d-rotated'});
+});
+
+test('keeps short clip lines when a thin plane crosses another plane', () => {
+	const plane = (item: string, depth: number) => ({
+		item,
+		polygon: [
+			[0, 0, -depth],
+			[100, 0, depth],
+			[100, 0.03, depth],
+			[0, 0.03, -depth],
+		],
+		clip: [],
+	});
+	const sorted = sortPlanes([plane('flat', 0), plane('tilted', 1)]);
+	expect(sorted.map(({item, clip}) => [item, clip.length])).toEqual([
+		['tilted', 1],
+		['flat', 0],
+		['tilted', 1],
+	]);
+});
+
+test('preserves stripe edges at the viewport boundary across 3D zoom levels', async (t) => {
+	if (t.task.file.projectName !== 'chromium') {
+		t.skip();
+		return;
+	}
+
+	const grid = makeNativeGrid(
+		{
+			columns: 4,
+			cases: croppedZooms.map((composition) => ({composition, frame: 0})),
+		},
+		'white',
+	);
+	const reference = await captureNativeReference(grid, 0, {
+		omitBackground: false,
+	});
+	// Each export must still crop its projected plane against its own viewport.
+	// Only the browser reference and the final pixel comparison share a grid.
+	const actual = new OffscreenCanvas(grid.width, grid.height);
+	const context = actual.getContext('2d')!;
+	for (const [index, composition] of croppedZooms.entries()) {
+		const still = await renderStillOnWeb({
+			composition,
+			frame: 0,
+			licenseKey: 'free-license',
+			inputProps: {},
+			allowHtmlInCanvas: false,
+		});
+		const canvas = await still.canvas();
+		expect([canvas.width, canvas.height], composition.id).toEqual([
+			grid.cellWidth,
+			grid.cellHeight,
+		]);
+		context.drawImage(
+			canvas,
+			(index % grid.columns) * grid.cellWidth,
+			Math.floor(index / grid.columns) * grid.cellHeight,
+		);
+	}
+
+	await expectExactPixels(grid, reference, await actual.convertToBlob());
 });

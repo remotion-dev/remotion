@@ -71,7 +71,7 @@ const SelectionInspector: React.FC = () => {
     );
   }
 
-  const nodes = getSelectedNodes(host, layers, null);
+  const splitNodes = getSelectedNodes(host, layers, "canSplit");
   const duplicableNodes = getSelectedNodes(host, layers, "canDuplicate");
   const deletableNodes = getSelectedNodes(host, layers, "canDelete");
   return (
@@ -98,7 +98,7 @@ const SelectionInspector: React.FC = () => {
         <Button
           size="xs"
           variant="secondary"
-          disabled={nodes.length === 0}
+          disabled={splitNodes.length === 0}
           onClick={() => void actions.splitLayersAtPlayhead(selectedLayers)}
         >
           Split at playhead

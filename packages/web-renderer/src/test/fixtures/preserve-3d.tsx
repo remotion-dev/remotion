@@ -4,7 +4,7 @@ import {AbsoluteFill} from 'remotion';
 
 const cell = 180;
 
-const box = (
+export const box = (
 	color: string,
 	extra: CSSProperties,
 	second = false,
@@ -18,13 +18,20 @@ const box = (
 	...extra,
 });
 
-const preserve3d: CSSProperties = {
+export const preserve3d: CSSProperties = {
 	position: 'absolute',
 	inset: 0,
 	transformStyle: 'preserve-3d',
 };
 
 const flat: CSSProperties = {position: 'absolute', inset: 0};
+
+const translucentPlanes = (
+	<>
+		<div style={box('rgba(0, 0, 255, 0.5)', {})} />
+		<div style={box('rgba(0, 128, 0, 0.5)', {}, true)} />
+	</>
+);
 
 const cube = (faces: [string, string][]) =>
 	faces.map(([color, transform]) => (
@@ -51,7 +58,87 @@ const cubeFaces: [string, string][] = [
 	['black', 'rotateX(-90deg) translateZ(50px)'],
 ];
 
+export const horizontalSplit = (depth: number) => (
+	<div style={preserve3d}>
+		<div
+			style={box('blue', {
+				transform: 'matrix3d(1,0,0,0,0,1,1,0,0,0,1,0,0,0,0,1)',
+			})}
+		/>
+		<div style={box('green', {transform: `translateZ(${depth}px)`})} />
+	</div>
+);
+
+const stripedPlane = (transform: string, left = 26, top = 42) => (
+	<div
+		style={{
+			position: 'absolute',
+			left,
+			top,
+			width: 128,
+			height: 96,
+			backgroundColor: 'navy',
+			transform,
+		}}
+	>
+		{Array.from({length: 8}, (_, i) => (
+			<div
+				key={i}
+				style={{
+					position: 'absolute',
+					left: i * 16,
+					top: 8,
+					width: 8,
+					height: 80,
+					backgroundColor: 'cyan',
+				}}
+			/>
+		))}
+	</div>
+);
+
+const diagonalSplit = (slope: number) => (
+	<div style={preserve3d}>
+		<div
+			style={box('red', {
+				transform: `matrix3d(1,0,${slope},0,0,1,1,0,0,0,1,0,0,0,0,1)`,
+			})}
+		/>
+		<div style={box('blue', {})} />
+	</div>
+);
+
 const axisAlignedScenes: Record<string, React.ReactNode> = {
+	'compressed planes stay visible along either axis': (
+		<div style={preserve3d}>
+			<div
+				style={box('red', {
+					width: 16384,
+					height: 32,
+					top: 80,
+					transformOrigin: '0 0',
+					transform: 'scale3d(0.0078125, 1, 0)',
+				})}
+			/>
+			<div
+				style={box('navy', {
+					width: 16384,
+					height: 32,
+					transformOrigin: '0 0',
+					transform: 'translateZ(1px) scaleX(0.0078125)',
+				})}
+			/>
+			<div
+				style={box('cyan', {
+					width: 16,
+					height: 16384,
+					left: 152,
+					transformOrigin: '0 0',
+					transform: 'translateZ(1px) scaleY(0.0078125)',
+				})}
+			/>
+		</div>
+	),
 	'nearer plane first in DOM': (
 		<div style={preserve3d}>
 			<div style={box('red', {transform: 'translateZ(20px)'})} />
@@ -64,10 +151,35 @@ const axisAlignedScenes: Record<string, React.ReactNode> = {
 			<div style={box('blue', {transform: 'translateZ(-10px)'}, true)} />
 		</div>
 	),
+	'planes beyond the coplanar tolerance sort by depth': (
+		<div style={preserve3d}>
+			<div style={box('red', {transform: 'translateZ(0.051px)'})} />
+			<div style={box('blue', {transform: 'translateZ(0px)'}, true)} />
+		</div>
+	),
+	'nearly coplanar planes keep DOM order': (
+		<div style={preserve3d}>
+			<div style={box('red', {transform: 'translateZ(0.05px)'})} />
+			<div style={box('blue', {transform: 'translateZ(0px)'}, true)} />
+		</div>
+	),
 	'coplanar planes keep DOM order': (
 		<div style={preserve3d}>
 			<div style={box('red', {transform: 'translateZ(5px)'})} />
 			<div style={box('blue', {transform: 'translateZ(5px)'}, true)} />
+		</div>
+	),
+	'translucent planes blend as separate layers': (
+		<div style={preserve3d}>{translucentPlanes}</div>
+	),
+	'a boxless wrapper cannot establish a 3D context': (
+		<div style={{display: 'contents', transformStyle: 'preserve-3d'}}>
+			{translucentPlanes}
+		</div>
+	),
+	'a boxless wrapper passes through the 3D context': (
+		<div style={preserve3d}>
+			<div style={{display: 'contents'}}>{translucentPlanes}</div>
 		</div>
 	),
 	'parent seen from behind': (
@@ -82,6 +194,33 @@ const axisAlignedScenes: Record<string, React.ReactNode> = {
 			<div style={box('blue', {translate: '0 0 1px'}, true)} />
 		</div>
 	),
+	'vertical split on a pixel boundary': (
+		<div style={preserve3d}>
+			<div
+				style={box('blue', {
+					transform: 'matrix3d(1,0,-1,0,0,1,0,0,0,0,1,0,0,0,0,1)',
+				})}
+			/>
+			<div style={box('green', {})} />
+		</div>
+	),
+	'diagonal split through pixel centers': diagonalSplit(1),
+	'diagonal split through opposite corners': diagonalSplit(-1),
+	'steep diagonal split': diagonalSplit(2),
+	'shallow diagonal split': diagonalSplit(-0.5),
+	'translucent plane crossing diagonally': (
+		<div style={preserve3d}>
+			<div style={box('blue', {})} />
+			<div
+				style={box('rgba(255, 0, 0, 0.5)', {
+					transform: 'rotate3d(1, 1, 0, 0.002rad)',
+				})}
+			/>
+		</div>
+	),
+	'horizontal split through pixel centers': horizontalSplit(0.5),
+	'horizontal split just past pixel centers': horizontalSplit(0.501),
+	'horizontal split beyond subpixel rounding': horizontalSplit(0.503),
 	'overflow flattens the context': (
 		<div style={{...preserve3d, overflow: 'hidden'}}>
 			<div style={box('red', {transform: 'translateZ(20px)'})} />
@@ -110,6 +249,82 @@ const axisAlignedScenes: Record<string, React.ReactNode> = {
 			</div>
 		</div>
 	),
+	'opaque plane crossing a painted parent': (
+		<div style={{...preserve3d, backgroundColor: 'white'}}>
+			<div
+				style={box('blue', {
+					transform: 'matrix3d(1,0,0.02,0,0,1,0,0,0,0,1,0,0,0,0,1)',
+				})}
+			/>
+		</div>
+	),
+	'opaque plane crossing an earlier sibling': (
+		<div style={preserve3d}>
+			<div style={box('red', {})} />
+			<div
+				style={box('blue', {
+					transform: 'matrix3d(1,0,0,0,0,1,0.02,0,0,0,1,0,0,0,0,1)',
+				})}
+			/>
+		</div>
+	),
+	'opaque plane before a sibling in paint order': (
+		<div style={preserve3d}>
+			<div style={box('red', {zIndex: 1})} />
+			<div
+				style={box('blue', {
+					transform: 'matrix3d(1,0,0,0,0,1,0.02,0,0,0,1,0,0,0,0,1)',
+				})}
+			/>
+		</div>
+	),
+	'opaque plane crossing a transparent parent': (
+		<div style={preserve3d}>
+			<div
+				style={box('blue', {
+					transform: 'matrix3d(1,0,0.02,0,0,1,0,0,0,0,1,0,0,0,0,1)',
+				})}
+			/>
+		</div>
+	),
+	'opaque plane wholly above a painted parent': (
+		<div style={{...preserve3d, backgroundColor: 'white'}}>
+			<div
+				style={box('blue', {
+					transform: 'matrix3d(1,0,0.02,0,0,1,0,0,0,0,1,0,0,0,150,1)',
+				})}
+			/>
+		</div>
+	),
+	'translucent plane with depth increasing across its width': (
+		<div style={preserve3d}>
+			<div
+				style={box('rgba(0, 0, 255, 0.5)', {
+					transform: 'matrix3d(1,0,1,0,0,1,0,0,0,0,1,0,0,0,150,1)',
+				})}
+			/>
+		</div>
+	),
+	'partial edge on a wider translucent plane': (
+		<div style={preserve3d}>
+			<div
+				style={box('rgba(0, 0, 255, 0.5)', {
+					width: 128,
+					height: 128,
+					transform: 'matrix3d(1,0,0.3,0,0,1,0,0,0,0,1,0,0,0,150,1)',
+				})}
+			/>
+		</div>
+	),
+	'translucent plane with depth decreasing across its height': (
+		<div style={preserve3d}>
+			<div
+				style={box('rgba(0, 0, 255, 0.5)', {
+					transform: 'matrix3d(1,0,0,0,0,1,-0.02,0,0,0,1,0,0,0,150,1)',
+				})}
+			/>
+		</div>
+	),
 	'child behind its parent': (
 		<div style={preserve3d}>
 			<div style={{...box('red', {}), transformStyle: 'preserve-3d'}}>
@@ -130,6 +345,27 @@ const axisAlignedScenes: Record<string, React.ReactNode> = {
 				/>
 			</div>
 			<div style={box('blue', {transform: 'translateZ(30px)'}, true)} />
+		</div>
+	),
+	'child shadow extends past the transformed plane': (
+		<div
+			style={{
+				position: 'absolute',
+				left: 8,
+				top: 58,
+				width: 64,
+				height: 64,
+				transform: 'translateZ(1px)',
+			}}
+		>
+			<div
+				style={{
+					position: 'absolute',
+					inset: 0,
+					backgroundColor: 'navy',
+					filter: 'drop-shadow(96px 0 0 red)',
+				}}
+			/>
 		</div>
 	),
 };
@@ -341,7 +577,12 @@ const rotatedScenes: Record<string, React.ReactNode> = {
 	),
 };
 
-const grid = (scenes: Record<string, React.ReactNode>, columns: number) => {
+export const grid = (
+	scenes: Record<string, React.ReactNode>,
+	columns: number,
+	stride: number | null,
+) => {
+	const spacing = stride ?? cell;
 	const entries = Object.entries(scenes);
 	return {
 		component: () => (
@@ -351,8 +592,8 @@ const grid = (scenes: Record<string, React.ReactNode>, columns: number) => {
 						key={name}
 						style={{
 							position: 'absolute',
-							left: (index % columns) * cell,
-							top: Math.floor(index / columns) * cell,
+							left: (index % columns) * spacing,
+							top: Math.floor(index / columns) * spacing,
 							width: cell,
 							height: cell,
 						}}
@@ -362,19 +603,390 @@ const grid = (scenes: Record<string, React.ReactNode>, columns: number) => {
 				))}
 			</AbsoluteFill>
 		),
-		width: columns * cell,
-		height: Math.ceil(entries.length / columns) * cell,
+		width: columns * spacing,
+		height: Math.ceil(entries.length / columns) * spacing,
 		fps: 30,
 		durationInFrames: 1,
 	};
 };
 
 export const preserve3dAxisAligned = {
-	...grid(axisAlignedScenes, 5),
+	...grid(axisAlignedScenes, 5, null),
 	id: 'preserve-3d-axis-aligned',
 } as const;
 
+const faceTransforms = [5, 30, 60].flatMap((angle) => [
+	`rotateX(${angle}deg)`,
+	`rotateY(${angle}deg)`,
+	`rotate3d(1, 1, 0, ${angle}deg)`,
+	`rotate3d(1, -2, 0, ${angle}deg)`,
+]);
+
+export const fadingCrossings = {
+	...grid(
+		Object.fromEntries([
+			...[0.1, 0.25, 0.49, 0.5, 0.51, 0.7, 0.9, 1].flatMap((opacity) =>
+				['X', 'Y'].map((axis) => {
+					const transform = `rotate${axis}(${Math.atan(1 / 50)}rad)`;
+					return [
+						`${axis}-${opacity}`,
+						<div key={axis} style={preserve3d}>
+							<div style={box('red', {transform, opacity})} />
+							<div style={box('blue', {transform: 'translateZ(0)'})} />
+						</div>,
+					];
+				}),
+			),
+			...[0.1, 0.25, 0.49, 0.5, 0.51, 0.7, 0.9, 0.99999].map((opacity, i) => {
+				const transform = i % 2 === 0 ? 'rotateY(30deg)' : 'rotateX(60deg)';
+				return [
+					'direct-' + opacity,
+					<div key={opacity} style={{...flat, perspective: 500}}>
+						<div
+							style={box(i < 4 ? 'blue' : '#cf6325', {transform, opacity})}
+						/>
+					</div>,
+				];
+			}),
+		]),
+		4,
+		144,
+	),
+	id: 'fading-crossings',
+} as const;
+
+// Pack these 100px faces closer together without resizing their 180px
+// perspective containing blocks or changing their local pixel coordinates.
+const crossingStride = 136;
+
+const crossingGrid = (
+	id: string,
+	fadeFlat: boolean,
+	perspective: number | null,
+) =>
+	({
+		...grid(
+			Object.fromEntries(
+				['X', 'Y'].flatMap((axis) =>
+					[0.1, 0.25, 0.49, 0.5, 0.51, 0.7, 0.9, 1].map((opacity) => {
+						const name = axis + '-' + opacity;
+						return [
+							name,
+							<div
+								key={name}
+								style={{...preserve3d, perspective: perspective ?? undefined}}
+							>
+								<div
+									style={box('red', {
+										transform: 'rotate' + axis + '(30deg)',
+										opacity: fadeFlat ? (axis === 'X' ? 1 : 0.5) : opacity,
+									})}
+								/>
+								<div
+									style={box('blue', {
+										transform: 'translateZ(0)',
+										opacity: fadeFlat ? opacity : 1,
+									})}
+								/>
+							</div>,
+						];
+					}),
+				),
+			),
+			4,
+			crossingStride,
+		),
+		id,
+	}) as const;
+
+// Two tilted faces meet close to pixel centers on a diagonal.
+export const diagonalCrossings = {
+	...grid(
+		Object.fromEntries(
+			['X', 'Y'].flatMap((axis) =>
+				[0.5, 1].map((opacity) => {
+					const name = axis + '-' + opacity;
+					const other = axis === 'X' ? 'Y' : 'X';
+					return [
+						name,
+						<div key={name} style={{...preserve3d, perspective: 1600}}>
+							<div
+								style={box('red', {
+									transform: 'rotate' + axis + '(5deg)',
+									opacity,
+								})}
+							/>
+							<div
+								style={box('blue', {
+									transform: 'rotate' + other + '(5deg)',
+									opacity: 0.5,
+								})}
+							/>
+						</div>,
+					];
+				}),
+			),
+		),
+		4,
+		crossingStride,
+	),
+	id: 'diagonal-crossings',
+} as const;
+
+export const perspectiveCrossings = crossingGrid(
+	'perspective-crossings',
+	false,
+	200,
+);
+export const flatFaceCrossings = crossingGrid('flat-face-crossings', true, 200);
+export const flatOrthographicCrossings = crossingGrid(
+	'flat-orthographic-crossings',
+	true,
+	null,
+);
+
+export const fractionalCrossings = {
+	...grid(
+		Object.fromEntries(
+			[20.25, 20.5, 20.75, 21].flatMap((offset) =>
+				['X', 'Y'].flatMap((axis) =>
+					[false, true].map((reverse) => {
+						const transform = `rotate${axis}(30deg)`;
+						const tilted = box('red', {
+							left: offset,
+							top: offset,
+							transform,
+							opacity: 0.5,
+						});
+						const flatFace = box('blue', {transform: 'translateZ(0)'});
+						const name = `${axis}-${offset}-${reverse}`;
+						return [
+							name,
+							<div key={name} style={preserve3d}>
+								<div style={reverse ? flatFace : tilted} />
+								<div style={reverse ? tilted : flatFace} />
+							</div>,
+						];
+					}),
+				),
+			),
+		),
+		4,
+		crossingStride,
+	),
+	id: 'fractional-crossings',
+} as const;
+
+export const filteredFractionalCrossings = {
+	...fractionalCrossings,
+	id: 'filtered-fractional-crossings',
+	component: () => (
+		<AbsoluteFill style={{filter: 'brightness(0.8)'}}>
+			<fractionalCrossings.component />
+		</AbsoluteFill>
+	),
+} as const;
+
+export const orthographicFaces = {
+	...grid(
+		Object.fromEntries(
+			faceTransforms.map((transform) => [
+				transform,
+				<div key={transform} style={preserve3d}>
+					<div style={box('red', {transform})} />
+				</div>,
+			]),
+		),
+		4,
+		null,
+	),
+	id: 'orthographic-faces',
+} as const;
+
 export const preserve3dRotated = {
-	...grid(rotatedScenes, 5),
+	...grid(rotatedScenes, 5, null),
 	id: 'preserve-3d-rotated',
 } as const;
+
+const croppedZooms = [1.1, 1.2, 1.3, 1.6].flatMap((zoom) =>
+	[true, false].map((perspective) => ({
+		id:
+			(perspective ? 'perspective-zoom-' : 'scale-zoom-') +
+			Math.round(zoom * 100),
+		width: 128,
+		height: 96,
+		durationInFrames: 1,
+		fps: 30,
+		component: () => (
+			<div
+				style={{
+					...preserve3d,
+					backgroundColor: 'white',
+					perspective: perspective ? 500 : undefined,
+				}}
+			>
+				{stripedPlane(
+					perspective
+						? `translateZ(${500 - 500 / zoom}px)`
+						: `translateZ(1px) scale(${zoom})`,
+					0,
+					0,
+				)}
+			</div>
+		),
+	})),
+);
+
+// Adding these planes to the main grid changes how software Chromium
+// composites other scenes in the native reference.
+export const viewportZooms = [
+	{
+		...grid(
+			{
+				'fractional zoom keeps stripe edges sharp': (
+					<div style={preserve3d}>
+						{stripedPlane('translateZ(1px) scale(1.25)')}
+					</div>
+				),
+				'perspective produces the same 1.25x zoom': (
+					<div style={{...preserve3d, perspective: 500}}>
+						{stripedPlane('translateZ(100px)')}
+					</div>
+				),
+				'perspective keeps stripes sharp across a rounded CSS matrix': (
+					<div style={{...preserve3d, perspective: 500}}>
+						{stripedPlane('translateZ(55.5555555556px)')}
+					</div>
+				),
+			},
+			3,
+			null,
+		),
+		id: 'preserve-3d-fractional-zoom',
+	},
+	...croppedZooms,
+];
+
+// The far crop is just above an integer in layer space. Exercise both
+// sides of the snap threshold and the opposite edge of the viewport.
+export const clippedWalls = [29.969, 29.968, 30].flatMap((depth) =>
+	[false, true].map((vertical) => ({
+		id: `projected-wall-${vertical ? 'vertical' : 'horizontal'}-${Math.round(depth * 1000)}`,
+		width: vertical ? 540 : 640,
+		height: vertical ? 640 : 540,
+		fps: 30,
+		durationInFrames: 1,
+		component: () => (
+			<AbsoluteFill style={{backgroundColor: '#101820', perspective: 400}}>
+				<div
+					style={{
+						position: 'absolute',
+						left: '50%',
+						top: '50%',
+						width: 0,
+						height: 0,
+						transformStyle: 'preserve-3d',
+					}}
+				>
+					{(vertical
+						? ['rotateX(-90deg)', 'rotateX(90deg)']
+						: ['rotateY(90deg)', 'rotateY(-90deg)']
+					).map((rotation, i) => (
+						<div
+							key={rotation}
+							style={{
+								position: 'absolute',
+								left: vertical ? -90 : -200,
+								top: -200,
+								width: vertical ? 180 : 400,
+								height: vertical ? 400 : 180,
+								backgroundColor: vertical
+									? ['#2244dd', '#dddd22'][i]
+									: ['#dd2222', '#22dd44'][i],
+								transform: `translateZ(${depth}px) ${rotation} translateZ(-200px)`,
+							}}
+						/>
+					))}
+				</div>
+			</AbsoluteFill>
+		),
+	})),
+);
+
+export const parallelFloors = [
+	{id: 'near-first'},
+	{id: 'far-first', reverse: true},
+	{id: 'shared-paint', ceiling: '#ff0033'},
+	{id: 'shared-paint-reversed', ceiling: '#dddd22', reverse: true},
+	{id: 'close-edges', farZ: -160},
+	{id: 'overlap', ceiling: '#ff0033', farZ: -140},
+].map(({id, reverse, ceiling = '#2244dd', farZ = -170}) => ({
+	id: 'parallel-floors-' + id,
+	width: 960,
+	height: 540,
+	fps: 30,
+	durationInFrames: 1,
+	component: () => (
+		<AbsoluteFill style={{backgroundColor: '#101820', perspective: 400}}>
+			<div
+				style={{
+					position: 'absolute',
+					left: '50%',
+					top: '50%',
+					width: 0,
+					height: 0,
+					transformStyle: 'preserve-3d',
+				}}
+			>
+				{['ceiling', ...(reverse ? ['far', 'near'] : ['near', 'far'])].map(
+					(face) => (
+						<div
+							key={face}
+							style={{
+								position: 'absolute',
+								left: -200,
+								top: -200,
+								width: 400,
+								height: 180,
+								backgroundColor:
+									face === 'ceiling'
+										? ceiling
+										: face === 'far'
+											? '#ff0033'
+											: '#dddd22',
+								transform: `translateZ(${face === 'far' ? farZ : 30}px) rotateX(${face === 'ceiling' ? -90 : 90}deg) translateZ(-200px)`,
+							}}
+						/>
+					),
+				)}
+			</div>
+		</AbsoluteFill>
+	),
+}));
+
+export const flattenedOpacityGroups = {
+	id: 'flattened-opacity-groups',
+	...grid(
+		Object.fromEntries(
+			[0.25, 0.5, 0.7, 0.9].flatMap((opacity) =>
+				[
+					'translateZ(1px)',
+					'rotateY(60deg)',
+					'rotateX(-60deg)',
+					'rotateY(180deg)',
+				].map((transform) => [
+					`${transform} at ${opacity}`,
+					<div
+						key={`${transform}-${opacity}`}
+						style={{...flat, opacity, transform}}
+					>
+						<div style={box('red', {})} />
+						<div style={box('blue', {}, true)} />
+					</div>,
+				]),
+			),
+		),
+		4,
+		null,
+	),
+};

@@ -12,6 +12,7 @@ import type {
 	SequencePropsSubscriptionKey,
 } from 'remotion';
 import {Internals} from 'remotion';
+import {normalizeSourceFileName} from '../helpers/rebase-source-request';
 import {
 	acceptSequencePropsSourceVersion,
 	getSequencePropsSourceSession,
@@ -619,7 +620,7 @@ export const createCanvasDragPreview = ({
 	};
 };
 
-export const resetCanvasDragPreviewsForSourceSession = (
+export const resetCanvasDragPreviews = (
 	setters: Pick<
 		Setters,
 		| 'updateDragOverrides'
@@ -627,12 +628,18 @@ export const resetCanvasDragPreviewsForSourceSession = (
 		| 'updateEffectDragOverridesBatch'
 		| 'setPropStatusesBatch'
 	>,
-	sessionId: string | null,
+	change:
+		| {type: 'session'; sessionId: string | null}
+		| {type: 'file'; file: string},
 ) => {
 	const store = stores.get(setters.updateDragOverrides);
-	if (!store || sessionId === null || store.sourceSessionId === sessionId)
-		return;
-	store.sourceSessionId = sessionId;
+	if (!store) return;
+	if (change.type === 'session') {
+		if (change.sessionId === null || store.sourceSessionId === change.sessionId)
+			return;
+		store.sourceSessionId = change.sessionId;
+	}
+
 	const statuses: Parameters<Setters['setPropStatusesBatch']>[0][number][] = [];
 	const sequenceUpdates: Parameters<
 		Setters['updateDragOverridesBatch']
@@ -640,7 +647,15 @@ export const resetCanvasDragPreviewsForSourceSession = (
 	const effectUpdates: Parameters<
 		Setters['updateEffectDragOverridesBatch']
 	>[0][number][] = [];
-	for (const field of store.fields.values()) {
+	for (const [key, field] of store.fields) {
+		if (
+			change.type === 'file' &&
+			normalizeSourceFileName(field.nodePath.absolutePath, '') !== change.file
+		)
+			continue;
+		// Retire ownership as well as the visible override. A response or
+		// rollback from the previous source can still arrive after this edit.
+		store.fields.delete(key);
 		field.layers = [];
 		statuses.push(getFieldStatusRestoration(field));
 		const {effectIndex} = field;
@@ -654,7 +669,6 @@ export const resetCanvasDragPreviewsForSourceSession = (
 		);
 	}
 
-	store.fields.clear();
 	unstable_batchedUpdates(() => {
 		if (sequenceUpdates.length)
 			setters.updateDragOverridesBatch(sequenceUpdates);

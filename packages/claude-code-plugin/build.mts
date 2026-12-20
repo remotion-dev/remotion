@@ -63,12 +63,6 @@ if (existsSync(packagesSkillsDir)) {
 	for (const file of files) {
 		const extension = extname(file);
 		if (
-			['.png', '.jpg', '.jpeg', '.gif', '.webp', '.ico'].includes(extension)
-		) {
-			continue;
-		}
-
-		if (
 			![
 				'.md',
 				'.markdown',

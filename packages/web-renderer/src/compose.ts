@@ -1,10 +1,85 @@
 import type {LogLevel} from 'remotion';
 import type {TransformStyleCache} from './drawing/calculate-transforms';
+import {drawProjectedGroup} from './drawing/draw-perspective-fill';
+import {hasHardImageEdges} from './drawing/has-hard-image-edges';
 import {getElementsNeedingIsolation} from './drawing/isolation';
+import type {ClipLine} from './drawing/sort-planes';
+import {withScaffoldVisible} from './drawing/with-scaffold-visible';
+import type {VisibilitySnapshot} from './internal-state';
 import type {InternalState} from './internal-state';
 import {createTreeWalkerCleanupAfterChildren} from './tree-walker-cleanup-after-children';
 import {walkOverNode} from './walk-over-node';
 import {createPaintOrderTraversal} from './walk-tree';
+
+// Straight splits use opposite tie rules for hard and blended edges.
+const snapSplit = (coordinate: number) => {
+	if (hasHardImageEdges()) return Math.round(coordinate);
+	// Chrome's accelerated rasterizer snaps nearby edges to a 1/256px
+	// grid. Only snap to a tie when it survives float32 projection roundoff.
+	const center = Math.floor(coordinate) + 0.5;
+	const roundoff = Math.abs(coordinate) * 2 ** -23;
+	if (Math.abs(coordinate - center) + roundoff < 0.5 / 256) {
+		return Math.floor(coordinate);
+	}
+
+	return Math.ceil(Math.fround(coordinate) - 0.5);
+};
+
+const clipPlane = (
+	context: OffscreenCanvasRenderingContext2D,
+	{from, to, inside}: ClipLine,
+	parentRect: DOMRect,
+	scale: number,
+) => {
+	const {width, height} = context.canvas;
+	const dx = to[0] - from[0];
+	const dy = to[1] - from[1];
+	const x = (from[0] - parentRect.x) * scale;
+	const y = (from[1] - parentRect.y) * scale;
+	const tolerance = Math.hypot(dx, dy) * 1e-10;
+	context.beginPath();
+	if (Math.abs(dx) < tolerance) {
+		const edge = Math.min(width, Math.max(0, snapSplit(x)));
+		const outside = inside[0] > from[0] ? width : 0;
+		context.rect(edge, 0, outside - edge, height);
+	} else if (Math.abs(dy) < tolerance) {
+		const edge = Math.min(height, Math.max(0, snapSplit(y)));
+		const outside = inside[1] > from[1] ? height : 0;
+		context.rect(0, edge, width, outside - edge);
+	} else {
+		// Canvas antialiases diagonal clips. Follow the boundary at pixel
+		// centers so the two fragments never paint the same pixel.
+		// Accelerated Chromium snaps the endpoints to its subpixel grid
+		// before rasterizing. Snapping each row independently changes which
+		// translucent face owns a pixel at shallow diagonal intersections.
+		const snap = (v: number) => Math.round(v * 256) / 256;
+		const x0 = snap(x);
+		const y0 = snap(y);
+		const deltaX = snap((to[0] - parentRect.x) * scale) - x0;
+		const deltaY = snap((to[1] - parentRect.y) * scale) - y0;
+		const useGrid = deltaY !== 0 && !hasHardImageEdges();
+		const slope = dx / dy;
+		const right = inside[0] - from[0] > (inside[1] - from[1]) * slope;
+		const outside = right ? width : 0;
+		context.moveTo(outside, 0);
+		let previous = outside;
+		for (let row = 0; row < height; row++) {
+			const cut = useGrid
+				? Math.ceil(x0 + ((row + 0.5 - y0) * deltaX) / deltaY - 0.5)
+				: snapSplit(x + (row + 0.5 - y) * slope);
+			const edge = Math.min(width, Math.max(0, cut));
+			if (edge === previous) continue;
+			context.lineTo(previous, row);
+			context.lineTo(edge, row);
+			previous = edge;
+		}
+
+		context.lineTo(previous, height);
+		context.lineTo(outside, height);
+	}
+
+	context.clip();
+};
 
 const getFilterFunction = (node: Node) => {
 	if (!(node instanceof Element)) {
@@ -62,15 +137,56 @@ export const compose = async ({
 		getFilterFunction,
 	);
 	const transformStyleCache: TransformStyleCache = new WeakMap();
-	const isolatedElements = onlyBackgroundClipText
-		? new WeakSet<Element>()
-		: getElementsNeedingIsolation({
-				rootElement: element,
-				acceptNode: getFilterFunction,
+	const precedingFloats = new WeakMap<Element, boolean>();
+	// Read authored visibility once per frame during the isolation walk.
+	// Restore the scaffold before any asynchronous drawing. Nested layers
+	// reuse the same snapshot, including visibility inherited outside them.
+	const interleavedGroups = new WeakSet<Element>();
+	const inspect = (visibility: VisibilitySnapshot | null) =>
+		getElementsNeedingIsolation({
+			interleavedGroups,
+			rootElement: element,
+			acceptNode: getFilterFunction,
+			visibility,
+		});
+	let isolatedElements: WeakSet<Element>;
+	if (onlyBackgroundClipText) {
+		isolatedElements = new WeakSet<Element>();
+	} else if (element.hasAttribute('data-remotion-scaffold')) {
+		// A skipped subtree (for example display:none) never enters isolation.
+		// Keep markers for nested layers, but never inherit a previous frame's paint.
+		internalState.visibility.visibleInstances = new WeakSet<Element>();
+		// A delayed transition can keep a visible child hidden during the
+		// synchronous read. Cancel only transitions caused by our own toggle.
+		const authored = new Set(element.getAnimations({subtree: true}));
+		const cancelVisibilityTransitions = () => {
+			for (const animation of element.getAnimations({subtree: true})) {
+				if (
+					animation instanceof CSSTransition &&
+					animation.transitionProperty === 'visibility' &&
+					!authored.has(animation)
+				)
+					animation.cancel();
+			}
+		};
+
+		try {
+			isolatedElements = withScaffoldVisible(element, () => {
+				cancelVisibilityTransitions();
+				return inspect(internalState.visibility);
 			});
+		} finally {
+			cancelVisibilityTransitions();
+		}
+	} else {
+		isolatedElements = inspect(null);
+	}
+
 	if (onlyRoot) {
 		await walkOverNode({
+			precedingFloats,
 			node: element,
+			splitAcrossPaint: false,
 			context,
 			logLevel,
 			parentRect,
@@ -86,7 +202,10 @@ export const compose = async ({
 	}
 
 	const {nextNode, skipChildren, takeEnteredPlane} = createPaintOrderTraversal({
+		interleavedGroups,
+		visibility: internalState.visibility,
 		treeWalker,
+		parentRect,
 		rootElement: element,
 		acceptNode: getFilterFunction,
 		onlyBackgroundClipText,
@@ -114,39 +233,27 @@ export const compose = async ({
 			const transform = context.getTransform();
 			context.save();
 			context.resetTransform();
-			for (const {from, to, inside} of plane.clip) {
-				const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
-				const along = [(to[0] - from[0]) / length, (to[1] - from[1]) / length];
-				const side =
-					(inside[0] - from[0]) * -along[1] + (inside[1] - from[1]) * along[0] >
-					0
-						? 1
-						: -1;
-				const across = [-along[1] * side, along[0] * side];
-				const seamOverlap = 0.5;
-				const x = (from[0] - parentRect.x) * scale - across[0] * seamOverlap;
-				const y = (from[1] - parentRect.y) * scale - across[1] * seamOverlap;
-				const far = 1e5;
-				context.beginPath();
-				context.moveTo(x - along[0] * far, y - along[1] * far);
-				context.lineTo(x + along[0] * far, y + along[1] * far);
-				context.lineTo(
-					x + (along[0] + across[0]) * far,
-					y + (along[1] + across[1]) * far,
-				);
-				context.lineTo(
-					x + (across[0] - along[0]) * far,
-					y + (across[1] - along[1]) * far,
-				);
-				context.clip();
+			for (const line of plane.clip) {
+				clipPlane(context, line, parentRect, scale);
 			}
 
 			context.setTransform(transform);
 			addCleanup(treeWalker.currentNode, () => context.restore());
 		}
 
+		if (internalState.overflowClips.size) {
+			for (const clip of internalState.overflowClips) {
+				const restore = clip(context, treeWalker.currentNode, 'subtree');
+				if (restore) addCleanup(treeWalker.currentNode, restore);
+			}
+		}
+
 		const val = await walkOverNode({
+			precedingFloats,
 			node: treeWalker.currentNode,
+			splitAcrossPaint: Boolean(
+				plane?.paintedBackdrop && plane.clip.length > 0,
+			),
 			context,
 			logLevel,
 			parentRect,
@@ -158,8 +265,24 @@ export const compose = async ({
 			transformStyleCache,
 			isolatedElements,
 		});
-		if (val.type === 'skip-children') {
-			if (!skipChildren()) {
+		if (
+			plane?.faces &&
+			val.type === 'continue' &&
+			!val.cleanupAfterChildren &&
+			(await drawProjectedGroup({
+				faces: plane.faces,
+				context,
+				parentRect,
+				scale,
+				projectedFill: internalState.projectedFill,
+			}))
+		) {
+			if (!skipChildren(true)) break;
+		} else if (
+			val.type === 'skip-children' ||
+			val.type === 'captured-subtree'
+		) {
+			if (!skipChildren(val.type === 'captured-subtree')) {
 				break;
 			}
 		} else {
