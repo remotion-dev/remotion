@@ -234,6 +234,7 @@ const maskCorners = ({
 };
 
 export const drawRoundedBackdrop = async ({
+	clipFarEdges = false,
 	paint,
 	context,
 	left,
@@ -254,6 +255,7 @@ export const drawRoundedBackdrop = async ({
 	border: string | null;
 	shadow: string | null;
 	sampleEdges: SampleEdges | null;
+	clipFarEdges?: boolean;
 	paintCaption: BackdropCaption | null;
 }) => {
 	const {width, height} = paint.canvas;
@@ -336,7 +338,13 @@ export const drawRoundedBackdrop = async ({
 				sampleEdges,
 			});
 		// Software reuses the foreground canvas as a temporary coverage mask.
-		if (software && !applyClip()) return false;
+		if (clipFarEdges && layer) {
+			// The blur already has partial alpha along the clipped edges.
+			// Multiply by the rounded mask instead of replacing that alpha.
+			paint.globalCompositeOperation = 'destination-in';
+			paint.drawImage(layer, 0, 0);
+			paint.globalCompositeOperation = 'source-over';
+		} else if (software && !applyClip()) return false;
 		if ((tinted || paintCaption) && ctx && layer) {
 			if (tinted) {
 				if (software) ctx.clearRect(0, 0, width, height);

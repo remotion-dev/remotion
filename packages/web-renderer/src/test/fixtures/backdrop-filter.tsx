@@ -332,3 +332,45 @@ export const backdropCaption = {
 	fps: 30,
 	component: BackdropCaption,
 };
+
+const ScaledBackdrop = () => {
+	const frame = useCurrentFrame();
+	return (
+		<AbsoluteFill style={{backgroundColor: '#c64329'}}>
+			<div
+				style={{
+					position: 'absolute',
+					left: 162,
+					top: 0,
+					width: 36,
+					height: 200,
+					backgroundColor: '#318adc',
+				}}
+			/>
+			<div
+				style={{
+					position: 'absolute',
+					left: 100,
+					top: 60,
+					width: 160,
+					height: 80,
+					transform: 'scale(' + [0.5, 1.25, 1.5, 2][frame] + ')',
+					borderRadius: frame % 2 === 1 ? 0 : 16,
+					backgroundColor: frame % 2 === 1 ? 'transparent' : '#ffffff40',
+					backdropFilter: ['blur(8px)', 'invert(1)', 'invert(1)', 'blur(8px)'][
+						frame
+					],
+				}}
+			/>
+		</AbsoluteFill>
+	);
+};
+
+export const scaledBackdrop = {
+	id: 'scaled-backdrop',
+	width: 360,
+	height: 200,
+	durationInFrames: 4,
+	fps: 30,
+	component: ScaledBackdrop,
+};

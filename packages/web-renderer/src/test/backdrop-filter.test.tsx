@@ -13,6 +13,7 @@ import {
 	borderedBackdrop,
 	shadowedBackdrop,
 	backdropCaption,
+	scaledBackdrop,
 	backdropFilterCases,
 	colorBackdropCases,
 	roundedBackdropCases,
@@ -177,5 +178,18 @@ test.runIf(server.browser === 'chromium')(
 			reference,
 			await actual.blob({format: 'png'}),
 		);
+	},
+);
+
+test.runIf(server.browser === 'chromium')(
+	'samples the transformed backdrop and scales its blur and corners',
+	async () => {
+		await expectNativePixels({
+			columns: 2,
+			cases: [0, 1, 2, 3].map((frame) => ({
+				composition: scaledBackdrop,
+				frame,
+			})),
+		});
 	},
 );

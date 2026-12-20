@@ -107,7 +107,14 @@ export const drawElement = async ({
 			element.ownerDocument.defaultView?.navigator.userAgent ?? '',
 		);
 	const colorFilter = chromiumBackdrop && isBackdropColorFilter(backdropFilter);
-	const radius = parseFloat(computedStyle.borderRadius) * scale;
+	const scaledBackdrop =
+		chromiumBackdrop &&
+		totalMatrix.a > 0 &&
+		totalMatrix.a !== 1 &&
+		totalMatrix.a === totalMatrix.d;
+	const paintScale = scaledBackdrop ? scale * totalMatrix.a : scale;
+	const rawRadius = parseFloat(computedStyle.borderRadius) * paintScale;
+	const radius = scaledBackdrop ? Math.round(rawRadius) : rawRadius;
 	if (
 		!hidden &&
 		(colorFilter ||
@@ -117,21 +124,34 @@ export const drawElement = async ({
 		computedStyle.opacity === '1' &&
 		computedStyle.clipPath === 'none' &&
 		(computedStyle.borderRadius === '0px' ||
-			(chromiumBackdrop && canRoundBackdrop(computedStyle, radius, scale))) &&
+			(chromiumBackdrop &&
+				canRoundBackdrop(computedStyle, radius, paintScale))) &&
 		computedStyle.filter === 'none' &&
 		computedStyle.mixBlendMode === 'normal' &&
 		totalMatrix.is2D &&
-		totalMatrix.a === 1 &&
-		totalMatrix.d === 1 &&
+		(scaledBackdrop || (totalMatrix.a === 1 && totalMatrix.d === 1)) &&
 		totalMatrix.b === 0 &&
 		totalMatrix.c === 0 &&
 		context.globalAlpha === 1 &&
 		context.globalCompositeOperation === 'source-over'
 	) {
 		const drawBackdrop = colorFilter ? drawBackdropColor : drawBackdropBlur;
+		// The input is sampled from the parent canvas before setTransform.
+		// Map the box around the parent's origin and round each edge once.
+		const left =
+			(rect.x + totalMatrix.e + (totalMatrix.a - 1) * (parentRect.x + rect.x)) *
+			scale;
+		const top =
+			(rect.y + totalMatrix.f + (totalMatrix.d - 1) * (parentRect.y + rect.y)) *
+			scale;
+		const x = scaledBackdrop ? Math.round(left) : left;
+		const y = scaledBackdrop ? Math.round(top) : top;
 		blurred = await drawBackdrop({
+			enlarged: totalMatrix.a > 1,
 			colorState: chromiumBackdrop ? internalState : null,
+			// Scaled captions still use their own text transform.
 			paintCaption:
+				!scaledBackdrop &&
 				drawContent &&
 				scale === 1 &&
 				element instanceof HTMLDivElement &&
@@ -161,21 +181,25 @@ export const drawElement = async ({
 				radius > 0 && computedStyle.boxShadow !== 'none'
 					? computedStyle.boxShadow.replace(
 							/(-?[\d.]+)px/g,
-							(_, size) => Number(size) * scale + 'px',
+							(_, size) => Number(size) * paintScale + 'px',
 						)
 					: null,
 			border:
 				radius > 0 && computedStyle.borderWidth !== '0px'
-					? `${parseFloat(computedStyle.borderWidth) * scale}px solid ${computedStyle.borderColor}`
+					? `${parseFloat(computedStyle.borderWidth) * paintScale}px solid ${computedStyle.borderColor}`
 					: null,
 			context,
 			ownerDocument: element.ownerDocument,
 			filter: computedStyle.backdropFilter,
-			left: (rect.x + totalMatrix.e) * scale,
-			top: (rect.y + totalMatrix.f) * scale,
-			width: rect.width * scale,
-			height: rect.height * scale,
-			scale,
+			left: x,
+			top: y,
+			width: scaledBackdrop
+				? Math.round(left + rect.width * paintScale) - x
+				: rect.width * scale,
+			height: scaledBackdrop
+				? Math.round(top + rect.height * paintScale) - y
+				: rect.height * scale,
+			scale: paintScale,
 		});
 		if (!blurred) internalState.onBackdropBlurFailure?.();
 	}
