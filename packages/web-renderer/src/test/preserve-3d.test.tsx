@@ -1,5 +1,6 @@
 import {expect, test} from 'vitest';
 import {page} from 'vitest/browser';
+import {hasHardImageEdges} from '../drawing/has-hard-image-edges';
 import {sortPlanes} from '../drawing/sort-planes';
 import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
@@ -12,6 +13,7 @@ import {
 	flattenedOpacityGroups,
 	preserve3dAxisAligned,
 	preserve3dRotated,
+	translucentFaces,
 	viewportZooms,
 } from './fixtures/preserve-3d';
 import {captureNativeReference, compareNativePixels} from './native-reference';
@@ -62,6 +64,7 @@ test(
 			preserve3dAxisAligned,
 			perspectiveHorizon,
 			fractionalZoom,
+			...(!hasHardImageEdges() ? [translucentFaces] : []),
 		]) {
 			// Chromium culls composited planes outside the viewport even when
 			// the screenshot includes the entire element.
