@@ -1820,13 +1820,15 @@ test.for(['ancestor', 'card', 'tilted parent'] as const)(
 );
 
 test.for([
+	{name: 'solid group', groupBackground: 'red'},
+	{name: 'gradient group', groupBackground: 'linear-gradient(90deg,red,blue)'},
 	{name: 'mask', maskImage: 'linear-gradient(90deg,transparent,#000 40%)'},
 	{name: 'clip', clipPath: 'inset(0 10% round 12px)'},
 	{name: 'blur', filter: 'blur(1.5px)', overflow: 'hidden' as const},
 	{name: 'shadow', filter: 'drop-shadow(8px 10px 4px black)'},
 ])(
 	'keeps a projected $name aligned with its card',
-	async ({name, ...effect}, t) => {
+	async ({groupBackground, ...effect}, t) => {
 		if (t.task.file.projectName !== 'chromium') return t.skip();
 		const render = async (left: number, top: number) =>
 			(
@@ -1853,7 +1855,23 @@ test.for([
 									...effect,
 								}}
 							>
-								Title card
+								{groupBackground ? (
+									<div
+										style={{
+											position: 'absolute',
+											left: 20,
+											top: 16,
+											width: 40,
+											height: 48,
+											opacity: 0.8,
+											background: groupBackground,
+										}}
+									>
+										<div style={{width: 16, height: 16, background: 'lime'}} />
+									</div>
+								) : (
+									'Title card'
+								)}
 							</div>
 						),
 					},

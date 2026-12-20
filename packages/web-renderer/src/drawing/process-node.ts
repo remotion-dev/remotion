@@ -728,12 +728,16 @@ export const processNode = async ({
 				},
 				precompositing.needsSvgClip !== null || opacity < 1,
 			);
-			precomposeRect = roundToExpandRect(
-				getWiderRectAndExpand({
-					firstRect: precomposeRect,
-					secondRect: plane?.toRaster(bounds) ?? bounds,
-				}),
-			);
+			// A plain opacity group is rounded to the parent's device grid by
+			// getPrecomposedLayerGeometry. Rounding to layout pixels first can
+			// shift the gradient's dither pattern inside a stationary card.
+			precomposeRect =
+				origin && plainOpacity && !plane && !precomposeRect
+					? bounds
+					: getWiderRectAndExpand({
+							firstRect: precomposeRect,
+							secondRect: plane?.toRaster(bounds) ?? bounds,
+						});
 		}
 
 		if (!precomposeRect) {
@@ -1572,7 +1576,7 @@ export const processNode = async ({
 		snapGradientBox: (box) =>
 			transforms.snapGradientBox(
 				box,
-				parentRect,
+				projectedParent,
 				internalState.layoutTranslation,
 			),
 		parentRect,
