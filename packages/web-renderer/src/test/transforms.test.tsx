@@ -1753,3 +1753,46 @@ test('keeps the layout bounds of a nested span crossing the camera plane', async
 			.mismatchedPixels,
 	).toBe(0);
 });
+
+test('keeps a tilted gradient stable across an integral translated position', async (t) => {
+	if (t.task.file.projectName !== 'chromium') return t.skip();
+	const render = async (left: number) =>
+		(
+			await renderStillOnWeb({
+				composition: {
+					...fractionalCard('orthographic'),
+					component: () => (
+						<div style={{translate: '0.25px 0'}}>
+							<div
+								style={{
+									position: 'absolute',
+									left,
+									top: 32,
+									width: 160,
+									height: 80,
+									background: 'linear-gradient(90deg,red 50%,blue 50%)',
+									transform: 'rotateX(25deg)',
+								}}
+							/>
+						</div>
+					),
+				},
+				frame: 0,
+				inputProps: {},
+				allowHtmlInCanvas: false,
+				licenseKey: 'free-license',
+			})
+		).blob({format: 'png'});
+	const reference = await render(30.625);
+	for (const left of [30.75, 30.875]) {
+		expect(
+			(await compareNativePixels(reference, await render(left)))
+				.mismatchedPixels,
+		).toBe(0);
+	}
+
+	expect(
+		(await compareNativePixels(reference, await render(31.625)))
+			.mismatchedPixels,
+	).toBeGreaterThan(0);
+});

@@ -291,7 +291,7 @@ const getTexturePlacement = (
 	transforms: ReturnType<typeof calculateTransforms>,
 	origin: ProjectedOrigin | null,
 ) => {
-	const {precompositing, dimensions, totalMatrix, computedStyle} = transforms;
+	const {precompositing, dimensions, totalMatrix} = transforms;
 	if (
 		precompositing.needsMaskImage ||
 		precompositing.needsSvgClip ||
@@ -303,7 +303,7 @@ const getTexturePlacement = (
 		(!origin &&
 			Number.isInteger(dimensions.x) &&
 			Number.isInteger(dimensions.y) &&
-			computedStyle.translate === 'none') ||
+			!transforms.hasIndividualTranslation()) ||
 		!Number.isInteger(dimensions.width) ||
 		!Number.isInteger(dimensions.height) ||
 		!(element instanceof HTMLDivElement) ||
