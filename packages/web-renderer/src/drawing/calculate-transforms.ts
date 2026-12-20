@@ -608,9 +608,9 @@ const getIndividualTranslation = (
 	return {dx: dx * zoom, dy: dy * zoom};
 };
 
-const textOrigin = (): TextMeasurement => ({
+const textOrigin = (pivotY: number | null = null): TextMeasurement => ({
 	layerTop: null,
-	pivotY: null,
+	pivotY,
 	individualY: 0,
 	upscaled: null,
 	scrollRoot: null,
@@ -1459,7 +1459,7 @@ export const calculateTransforms = ({
 
 	// Horizontal scrolling keeps X fractional. Axis-aligned scales still
 	// need the snapped Y pivot and local baseline, even if their product is 1.
-	if (
+	const snappedYOnly = Boolean(
 		layerCandidate &&
 		!textLayers &&
 		hasCssTransform &&
@@ -1469,8 +1469,9 @@ export const calculateTransforms = ({
 			element,
 			textMeasurement.scrollRoot ?? rootElement,
 			'vertical',
-		)
-	) {
+		),
+	);
+	if (snappedYOnly) {
 		const vertical = composeTransforms(transforms, true, textMeasurement);
 		totalMatrix.f = vertical.matrix.f;
 	}
@@ -1552,6 +1553,7 @@ export const calculateTransforms = ({
 		hasTextEffect: hasFilter || clipsText,
 		translatedLayer,
 		canSnapLayer,
+		snappedYOnly,
 		canSnapText,
 		getVerticalTextTranslation: () => {
 			const [layer] = transforms;
@@ -1573,7 +1575,7 @@ export const calculateTransforms = ({
 				layer.element.currentCSSZoom ?? 1,
 			);
 		},
-		getScaledTextOrigin: () => {
+		getScaledTextOrigin: (pivotY: number | null) => {
 			if (
 				!hasCssTransform ||
 				!canSnapLayer(null, false) ||
@@ -1584,7 +1586,7 @@ export const calculateTransforms = ({
 				hasFractionalScroll(element, rootElement, 'vertical')
 			)
 				return null;
-			const measurement = textOrigin();
+			const measurement = textOrigin(pivotY);
 			const {matrix} = composeTransforms(transforms, true, measurement);
 			return {top: measurement.layerTop ?? 0, offset: matrix.f - totalMatrix.f};
 		},

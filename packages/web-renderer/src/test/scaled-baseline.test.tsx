@@ -552,11 +552,17 @@ test.for(['sticky', 'fixed', 'nested fixed'] as const)(
 	},
 );
 
-test.for(['opacity', 'mask', 'scaled child'] as const)(
+test.for([
+	'opacity',
+	'mask',
+	'scaled child',
+	'horizontal scroll',
+	'nested opacity',
+] as const)(
 	'keeps scaled baselines in place across a %s layer',
 	async (mode, t) => {
 		if (t.task.file.projectName !== 'chromium') return t.skip();
-		const render = async (top: number) =>
+		const render = async (top: number, scrollLeft = 0) =>
 			(
 				await renderStillOnWeb({
 					composition: {
@@ -565,8 +571,16 @@ test.for(['opacity', 'mask', 'scaled child'] as const)(
 						height: 600,
 						component: () => (
 							<div
+								ref={(node) => {
+									if (node && mode === 'horizontal scroll')
+										Object.defineProperty(node, 'scrollLeft', {
+											value: scrollLeft,
+											configurable: true,
+										});
+								}}
 								style={{
 									position: 'absolute',
+									overflow: mode === 'horizontal scroll' ? 'hidden' : undefined,
 									inset: 0,
 									font: '200px/300px Arial',
 									transform: 'scale(2)',
@@ -590,11 +604,31 @@ test.for(['opacity', 'mask', 'scaled child'] as const)(
 										style={{
 											transformOrigin: '0 0',
 											transform:
-												mode === 'scaled child' ? 'scale(2)' : undefined,
+												mode === 'scaled child' ||
+												mode === 'horizontal scroll' ||
+												mode === 'nested opacity'
+													? 'scale(2)'
+													: undefined,
 										}}
 									>
-										<span>A</span>
-										<span style={{position: 'relative', top: -0.5}}>B</span>
+										{mode === 'nested opacity' ? (
+											<div
+												style={{
+													transform: 'scale(0.5)',
+													transformOrigin: '0 0',
+													opacity: 0.5,
+													position: 'relative',
+													top,
+												}}
+											>
+												A
+											</div>
+										) : (
+											<>
+												<span>A</span>
+												<span style={{position: 'relative', top: -0.5}}>B</span>
+											</>
+										)}
 									</div>
 								</div>
 							</div>
@@ -607,8 +641,22 @@ test.for(['opacity', 'mask', 'scaled child'] as const)(
 					allowHtmlInCanvas: false,
 				})
 			).blob({format: 'png'});
+		if (mode === 'horizontal scroll') {
+			const stationary = await render(0.25);
+			for (const offset of [0.5, 1]) {
+				expect(
+					(await compareNativePixels(stationary, await render(0.25, offset)))
+						.mismatchedPixels,
+				).toBe(0);
+			}
+
+			return;
+		}
+
 		const ref = await render(0);
-		for (const top of [0.25, 0.375, -0.375]) {
+		for (const top of mode === 'nested opacity'
+			? [0.125]
+			: [0.25, 0.375, -0.375]) {
 			const actual = await render(top);
 			expect((await compareNativePixels(ref, actual)).mismatchedPixels).toBe(0);
 		}

@@ -292,7 +292,7 @@ export const processNode = async ({
 	if (
 		textMeasurement &&
 		(internalState.textAncestorY || internalState.textPivotY !== null) &&
-		transforms.canSnapText()
+		(transforms.snappedYOnly || transforms.canSnapText())
 	) {
 		transforms.totalMatrix.f += internalState.textPivotOffset;
 		textMeasurement.layerTop =
@@ -819,7 +819,7 @@ export const processNode = async ({
 			(unfilteredOpacity || precompositing.needsMaskImage) &&
 			scale === 1 &&
 			!internalState.disableTextSnap
-				? transforms.getScaledTextOrigin()
+				? transforms.getScaledTextOrigin(internalState.textPivotY)
 				: null;
 		const inheritedY = pivot ? 0 : transforms.getTextAncestorY();
 		const outer = transforms.getOuterTranslation();
