@@ -556,12 +556,23 @@ test.for([
 	'opacity',
 	'mask',
 	'scaled child',
+	'scaled opacity child',
+	'reduced opacity child',
+	'fractional opacity child',
 	'horizontal scroll',
 	'nested opacity',
 ] as const)(
 	'keeps scaled baselines in place across a %s layer',
 	async (mode, t) => {
 		if (t.task.file.projectName !== 'chromium') return t.skip();
+		const childScale =
+			mode === 'reduced opacity child'
+				? 0.5
+				: mode === 'fractional opacity child'
+					? 1.5
+					: mode === 'scaled opacity child'
+						? 2
+						: null;
 		const render = async (top: number, scrollLeft = 0) =>
 			(
 				await renderStillOnWeb({
@@ -602,13 +613,16 @@ test.for([
 								>
 									<div
 										style={{
+											opacity: childScale === null ? 1 : 0.5,
 											transformOrigin: '0 0',
 											transform:
-												mode === 'scaled child' ||
-												mode === 'horizontal scroll' ||
-												mode === 'nested opacity'
-													? 'scale(2)'
-													: undefined,
+												childScale !== null
+													? 'scale(' + childScale + ')'
+													: mode === 'scaled child' ||
+														  mode === 'horizontal scroll' ||
+														  mode === 'nested opacity'
+														? 'scale(2)'
+														: undefined,
 										}}
 									>
 										{mode === 'nested opacity' ? (

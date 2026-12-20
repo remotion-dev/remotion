@@ -814,13 +814,25 @@ export const processNode = async ({
 
 		// An opacity or mask surface uses the unsnapped box transform. Retain the
 		// text pivot separately so it still rounds as it did outside the group.
+		const scaledPivot =
+			internalState.textPivotY !== null &&
+			layerScale !== scale &&
+			totalMatrix.is2D &&
+			layerScale === scale * totalMatrix.d &&
+			totalMatrix.b === 0 &&
+			totalMatrix.c === 0;
 		const pivot =
-			unitTransform &&
+			(unitTransform || scaledPivot) &&
 			(unfilteredOpacity || precompositing.needsMaskImage) &&
 			scale === 1 &&
 			!internalState.disableTextSnap
 				? transforms.getScaledTextOrigin(internalState.textPivotY)
 				: null;
+		// The next surface applies layerScale when painting glyphs. Express
+		// the parent's correction in local CSS pixels to avoid scaling it twice.
+		const pivotOffset =
+			(internalState.textPivotOffset + (pivot?.offset ?? 0)) *
+			(scaledPivot ? scale / layerScale : 1);
 		const inheritedY = pivot ? 0 : transforms.getTextAncestorY();
 		const outer = transforms.getOuterTranslation();
 		// The layer walk stops at this element, so preserve exclusions from
@@ -873,6 +885,7 @@ export const processNode = async ({
 				!internalState.layoutTranslation.scrollRoot ||
 				outer.x ||
 				outer.y ||
+				scaledPivot ||
 				pivot ||
 				inheritedY ||
 				translatedTextLayer !== internalState.translatedTextLayer ||
@@ -894,8 +907,7 @@ export const processNode = async ({
 							},
 							textAncestorY: internalState.textAncestorY + inheritedY,
 							textPivotY: pivot?.top ?? internalState.textPivotY,
-							textPivotOffset:
-								internalState.textPivotOffset + (pivot?.offset ?? 0),
+							textPivotOffset: pivotOffset,
 						}
 					: internalState,
 			scale: layerScale,

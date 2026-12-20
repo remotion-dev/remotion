@@ -608,7 +608,7 @@ const getIndividualTranslation = (
 	return {dx: dx * zoom, dy: dy * zoom};
 };
 
-const textOrigin = (pivotY: number | null = null): TextMeasurement => ({
+const textOrigin = (pivotY: number | null): TextMeasurement => ({
 	layerTop: null,
 	pivotY,
 	individualY: 0,
@@ -1596,7 +1596,7 @@ export const calculateTransforms = ({
 			const ancestors = transforms.filter((t) => t.element !== element);
 			if (!ancestors.every((t) => getTranslation(t.matrices) !== null))
 				return 0;
-			const measurement = textOrigin();
+			const measurement = textOrigin(null);
 			composeTransforms(ancestors, true, measurement);
 			return measurement.layerTop ?? 0;
 		},
@@ -1604,7 +1604,7 @@ export const calculateTransforms = ({
 		// Resolve its layer origin only when the SVG text path is actually used.
 		getTextMatrix: () =>
 			hasCssTransform && canSnapText()
-				? composeTransforms(transforms, true, textOrigin()).matrix
+				? composeTransforms(transforms, true, textOrigin(null)).matrix
 				: null,
 		getProjectedFillGeometry: () =>
 			// Preserve fractional motion on the card and its ancestors.
