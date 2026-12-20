@@ -55,6 +55,7 @@ export const handleTextNode = async ({
 			preserveBaseline: null,
 			layerTop: null,
 			pivotY: internalState.textPivotY,
+			pivotRoot: internalState.textPivotRoot,
 			individualY: 0,
 			upscaled: scale > 1,
 			disableTextSnap: internalState.disableTextSnap,

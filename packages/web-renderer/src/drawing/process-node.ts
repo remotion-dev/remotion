@@ -831,8 +831,7 @@ export const processNode = async ({
 		const pivotOffset =
 			(internalState.textPivotOffset + (pivot?.offset ?? 0)) *
 			(scaledPivot ? scale / layerScale : 1);
-		const textPivotY =
-			pivot?.top ?? transforms.rebaseTextPivot(internalState.textPivotY);
+		const textPivotY = pivot?.top ?? internalState.textPivotY;
 		const inheritedY = pivot ? 0 : transforms.getTextAncestorY();
 		const outer = transforms.getOuterTranslation();
 		// The layer walk stops at this element, so preserve exclusions from
@@ -886,7 +885,6 @@ export const processNode = async ({
 				outer.x ||
 				outer.y ||
 				scaledPivot ||
-				textPivotY !== internalState.textPivotY ||
 				pivot ||
 				inheritedY ||
 				translatedTextLayer !== internalState.translatedTextLayer ||
@@ -908,6 +906,7 @@ export const processNode = async ({
 							},
 							textAncestorY: internalState.textAncestorY + inheritedY,
 							textPivotY,
+							textPivotRoot: pivot ? element : internalState.textPivotRoot,
 							textPivotOffset: pivotOffset,
 						}
 					: internalState,
@@ -1262,6 +1261,15 @@ export const processNode = async ({
 	using _fillOpacity = applyOpacityToFill
 		? {[Symbol.dispose]: setOpacity({ctx: context, opacity: fillOpacity})}
 		: null;
+	// A text mask starts a separate glyph walk at the clip host. Preserve
+	// the same scaled origin and baseline correction as the foreground.
+	const maskPivot =
+		computedStyle.backgroundClip.includes('text') &&
+		unitTransform &&
+		scale === 1 &&
+		!internalState.disableTextSnap
+			? transforms.getScaledTextOrigin(internalState.textPivotY)
+			: null;
 	const {cleanupAfterChildren} = await drawElement({
 		shadowBox: shadowBox?.draw ?? null,
 		rect,
@@ -1299,6 +1307,10 @@ export const processNode = async ({
 							internalState.layoutTranslation.scrollRoot ?? rootElement,
 					},
 					hasTextEffect: true,
+					textPivotRoot: maskPivot ? element : internalState.textPivotRoot,
+					textPivotY: maskPivot?.top ?? internalState.textPivotY,
+					textPivotOffset:
+						internalState.textPivotOffset + (maskPivot?.offset ?? 0),
 					translatedTextLayer: transforms.translatedLayer(
 						internalState.translatedTextLayer,
 					),
@@ -1309,7 +1321,8 @@ export const processNode = async ({
 							internalState.translatedTextLayer,
 						),
 					textAncestorY:
-						internalState.textAncestorY + transforms.getTextAncestorY(),
+						internalState.textAncestorY +
+						(maskPivot ? 0 : transforms.getTextAncestorY()),
 				}
 			: internalState,
 		scale,

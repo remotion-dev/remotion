@@ -764,13 +764,22 @@ test.for([
 	'opacity with scroll',
 	'isolated blend child',
 	'nested opacity with scroll',
+	'fixed in opacity with scroll',
+	'text mask with scroll',
 	'blend mode',
 ] as const)('keeps scaled text on its local baseline (%s)', async (mode, t) => {
 	if (t.task.file.projectName !== 'chromium') return t.skip();
-	const nested = mode === 'nested opacity with scroll';
+	const fixed = mode === 'fixed in opacity with scroll';
+	const mask = mode === 'text mask with scroll';
+	const nested = fixed || mode === 'nested opacity with scroll';
 	const opacity = mode.includes('opacity') ? 0.5 : 1;
 	const clip = mode.startsWith('SVG');
 	const scrolling = mode.endsWith('scroll');
+	const setScroll = (value: number) => (node: HTMLDivElement | null) => {
+		if (node)
+			Object.defineProperty(node, 'scrollTop', {value, configurable: true});
+	};
+
 	const render = async (top: number | null, scroll: number) =>
 		(
 			await renderStillOnWeb({
@@ -785,7 +794,7 @@ test.for([
 									position: 'absolute',
 									inset: 0,
 									font: '200px/300px Arial',
-									transform: 'translateY(' + -scroll + 'px)',
+									transform: 'translateY(' + (fixed ? 0 : -scroll) + 'px)',
 									opacity,
 								}}
 							>
@@ -811,13 +820,7 @@ test.for([
 									</svg>
 								) : null}
 								<div
-									ref={(node) => {
-										if (node && scrolling)
-											Object.defineProperty(node, 'scrollTop', {
-												value: scroll,
-												configurable: true,
-											});
-									}}
+									ref={scrolling && !fixed ? setScroll(scroll) : undefined}
 									style={{
 										position: 'relative',
 										top,
@@ -826,7 +829,12 @@ test.for([
 											mode === 'blend mode' ? 'multiply' : undefined,
 										transformOrigin: '0 0',
 										clipPath: clip ? 'url(#caption-clip)' : undefined,
-										overflow: scrolling ? 'hidden' : undefined,
+										overflow: scrolling && !fixed ? 'hidden' : undefined,
+										backgroundImage: mask
+											? 'linear-gradient(black,black)'
+											: undefined,
+										backgroundClip: mask ? 'text' : undefined,
+										color: mask ? 'transparent' : undefined,
 										opacity,
 									}}
 								>
@@ -841,15 +849,30 @@ test.for([
 											}}
 										/>
 									) : null}
-									<div
-										style={{
-											position: 'relative',
-											top: -scroll,
-											opacity: nested ? 0.5 : 1,
-										}}
-									>
-										A
-									</div>
+									{fixed ? (
+										<div ref={setScroll(scroll)} style={{overflow: 'hidden'}}>
+											<div
+												style={{
+													opacity: 0.5,
+													position: 'relative',
+													top: -scroll,
+													height: 300,
+												}}
+											>
+												<div style={{position: 'fixed', top: 0}}>A</div>
+											</div>
+										</div>
+									) : (
+										<div
+											style={{
+												position: 'relative',
+												top: -scroll,
+												opacity: nested ? 0.5 : 1,
+											}}
+										>
+											A
+										</div>
+									)}
 								</div>
 							</div>
 						),

@@ -573,6 +573,7 @@ export type TextMeasurement = {
 	preserveBaseline: boolean | null;
 	layerTop: number | null;
 	pivotY: number | null;
+	pivotRoot: Element | null;
 	individualY: number;
 	disableTextSnap: boolean | null;
 	translatedTextLayer: boolean;
@@ -610,6 +611,7 @@ const getIndividualTranslation = (
 
 const textOrigin = (pivotY: number | null): TextMeasurement => ({
 	layerTop: null,
+	pivotRoot: null,
 	pivotY,
 	individualY: 0,
 	upscaled: null,
@@ -1435,11 +1437,12 @@ export const calculateTransforms = ({
 			element.ownerDocument.defaultView?.navigator.userAgent ?? '',
 		) &&
 		transforms.every((t) => t.matrices.every((m) => m.is2D));
-	// A carried pivot includes outer Y displacement. X still depends on
+	// Keep the scale origin across intermediate surfaces. Only the glyph
+	// knows whether it escapes a scroller through fixed positioning. X depends on
 	// every horizontal scroller between the glyph and the capture root.
 	const verticalRoot =
 		textMeasurement && textMeasurement.pivotY !== null
-			? rootElement
+			? (textMeasurement.pivotRoot ?? rootElement)
 			: (textMeasurement?.scrollRoot ?? rootElement);
 	const canSnapText = () => {
 		if (!canSnapLayer(null, textMeasurement?.translatedTextLayer ?? false))
@@ -1636,10 +1639,6 @@ export const calculateTransforms = ({
 				layer.element.currentCSSZoom ?? 1,
 			);
 		},
-		// Starting a new surface cuts the ancestor walk short. Carry any
-		// intervening scroll even if this surface has no transform of its own.
-		rebaseTextPivot: (pivotY: number | null) =>
-			pivotY === null ? null : pivotY - scrollBetween(element, null),
 		getScaledTextOrigin: (pivotY: number | null) => {
 			if (
 				!hasCssTransform ||

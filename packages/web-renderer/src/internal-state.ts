@@ -64,6 +64,7 @@ export const makeInternalState = ({
 	return {
 		textAncestorY: 0,
 		textPivotOffset: 0,
+		textPivotRoot: null as Element | null,
 		textPivotY: null as number | null,
 		filterRoot: null as Element | null,
 		layoutTranslation: {x: 0, y: 0, scrollRoot: null as Element | null},

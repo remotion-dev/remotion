@@ -192,6 +192,7 @@ export const drawBackground = async ({
 			offsetLeft + parentOffsetLeft,
 			(Number.isInteger(scale) &&
 			!internalState.disableTextSnap &&
+			internalState.textPivotY === null &&
 			!hasOwnFractionalScroll(element, 'vertical') &&
 			!translateY &&
 			!internalState.textAncestorY
