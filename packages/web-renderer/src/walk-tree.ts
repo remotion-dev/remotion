@@ -317,7 +317,7 @@ export const createPaintOrderTraversal = ({
 			const fill =
 				isolatedElements.has(element) && transforms.opacity === 1
 					? null
-					: getProjectedFill(element, transforms);
+					: getProjectedFill(element, transforms, null);
 			const style = transforms.computedStyle;
 			if (
 				fill?.in3DGroup &&

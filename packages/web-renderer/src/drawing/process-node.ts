@@ -5,6 +5,7 @@ import {createLayer} from '../take-screenshot';
 import {
 	calculateTransforms,
 	hasOwnFractionalScroll,
+	type ProjectedOrigin,
 	type TextMeasurement,
 	type TransformStyleCache,
 } from './calculate-transforms';
@@ -192,6 +193,7 @@ const isProjectedSolid = (
 export const getProjectedFill = (
 	element: HTMLElement | SVGElement,
 	transforms: ReturnType<typeof calculateTransforms>,
+	origin: ProjectedOrigin | null,
 ) => {
 	if (!isProjectedSolid(element, transforms)) return null;
 	const {totalMatrix, opacity} = transforms;
@@ -216,7 +218,7 @@ export const getProjectedFill = (
 		if (totalMatrix.m44 === 1 && (!tilted || unchanged)) return null;
 	}
 
-	const geometry = transforms.getProjectedFillGeometry();
+	const geometry = transforms.getProjectedFillGeometry(origin);
 	if (opacity !== 1) {
 		// drawPerspectiveFill rejects a face crossing the camera plane. Use
 		// the texture pass's unsnapped geometry for depth splitting too.
@@ -236,7 +238,7 @@ export const getProjectedFill = (
 const getTexturePlacement = (
 	element: HTMLElement | SVGElement,
 	transforms: ReturnType<typeof calculateTransforms>,
-	origin: {x: number; y: number} | null,
+	origin: ProjectedOrigin | null,
 ) => {
 	const {precompositing, dimensions, totalMatrix, computedStyle} = transforms;
 	if (
@@ -794,7 +796,7 @@ export const processNode = async ({
 		const fill =
 			generated ??
 			(!hidden && ((!needsGroup && context.filter === 'none') || opacity < 1)
-				? getProjectedFill(element, transforms)
+				? getProjectedFill(element, transforms, plane ? origin : null)
 				: null);
 		if (
 			fill &&
@@ -806,7 +808,7 @@ export const processNode = async ({
 				context,
 				dimensions: fill.dimensions,
 				matrix: fill.matrix,
-				parentRect,
+				parentRect: rasterParent,
 				scale,
 				color: generated?.color ?? computedStyle.backgroundColor,
 			}))
@@ -912,6 +914,7 @@ export const processNode = async ({
 				outer.x ||
 				outer.y ||
 				plane ||
+				origin ||
 				inheritedY ||
 				(disableTextSnap && !internalState.disableTextSnap)
 					? {
@@ -926,7 +929,17 @@ export const processNode = async ({
 								x: internalState.layoutTranslation.x + outer.x,
 								y: internalState.layoutTranslation.y + outer.y,
 							},
-							projectedOrigin: plane?.origin ?? null,
+							// Intermediate layers keep the parent grid when their
+							// capture is aligned with the enclosing raster.
+							projectedOrigin:
+								plane?.origin ??
+								(origin
+									? {
+											root: element,
+											x: layerRect.x - Math.round(layerRect.x - origin.x),
+											y: layerRect.y - Math.round(layerRect.y - origin.y),
+										}
+									: null),
 							textAncestorY: internalState.textAncestorY + inheritedY,
 						}
 					: internalState,

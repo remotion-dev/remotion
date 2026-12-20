@@ -1,9 +1,35 @@
 import {useCurrentFrame} from 'remotion';
 
 export const fractionalCard = (
-	mode: 'perspective' | 'orthographic' | 'translated' | 'nested',
+	mode:
+		| 'perspective'
+		| 'orthographic'
+		| 'translated'
+		| 'nested'
+		| 'nested-perspective'
+		| 'nested-opacity'
+		| 'nested-translate'
+		| 'nested-transform',
 ) => {
 	const Card = () => {
+		const child = (
+			<div
+				style={{
+					position: 'absolute',
+					left: 30,
+					top: 20,
+					width: 160,
+					height: 48,
+					backgroundColor: 'white',
+					transform:
+						mode === 'nested-perspective'
+							? 'perspective(360px) rotateY(25deg)'
+							: mode.startsWith('nested')
+								? 'rotateX(25deg)'
+								: undefined,
+				}}
+			/>
+		);
 		const offset = [0, 0.375, -0.5, 0.5][useCurrentFrame()];
 		return (
 			<div style={{position: 'absolute', inset: 0, backgroundColor: '#ed9043'}}>
@@ -19,27 +45,29 @@ export const fractionalCard = (
 						color: 'white',
 						font: 'bold 28px/88px Arial',
 						textAlign: 'center',
-						translate: mode === 'translated' ? '0.25px 0.5px' : undefined,
+						translate:
+							mode === 'nested-translate'
+								? '0px 0.5px'
+								: mode === 'translated'
+									? '0.25px 0.5px'
+									: undefined,
 						transform:
-							mode === 'orthographic' || mode === 'nested'
-								? 'rotateX(25deg)'
-								: 'perspective(450px) rotateY(25deg)',
+							mode === 'nested-transform'
+								? 'translateY(0.5px) rotateX(25deg)'
+								: mode === 'orthographic' ||
+									  (mode.startsWith('nested') && mode !== 'nested-perspective')
+									? 'rotateX(25deg)'
+									: 'perspective(450px) rotateY(25deg)',
 					}}
 				>
 					{mode === 'perspective' ? (
 						'Title card'
+					) : mode === 'nested-opacity' ? (
+						<div style={{position: 'absolute', inset: 0, opacity: 0.8}}>
+							{child}
+						</div>
 					) : (
-						<div
-							style={{
-								position: 'absolute',
-								left: 30,
-								top: 20,
-								width: 160,
-								height: 48,
-								backgroundColor: 'white',
-								transform: mode === 'nested' ? 'rotateX(25deg)' : undefined,
-							}}
-						/>
+						child
 					)}
 				</div>
 			</div>

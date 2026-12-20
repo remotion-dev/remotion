@@ -709,7 +709,7 @@ test('a motion path on display contents leaves fractional projected geometry unc
 			transformStyleCache: new WeakMap(),
 			isolated: false,
 		});
-		const {dimensions, matrix} = plan.getProjectedFillGeometry();
+		const {dimensions, matrix} = plan.getProjectedFillGeometry(null);
 		return [dimensions.toJSON(), matrix.toJSON()];
 	};
 
@@ -742,7 +742,7 @@ test('fractional scroll displacement is retained in projected bounds', (t) => {
 		transformStyleCache: new WeakMap(),
 		isolated: false,
 	});
-	expect(plan.getProjectedFillGeometry().dimensions.top).toBe(119.5);
+	expect(plan.getProjectedFillGeometry(null).dimensions.top).toBe(119.5);
 });
 
 test('intersecting solid cards split at the painted axis', (t) => {
@@ -1591,7 +1591,14 @@ test('measures the active offset-path when restoring a variable offset shorthand
 	expect(getComputedStyle(el).offsetPath).toBe('none');
 });
 
-test.for(['perspective', 'orthographic', 'translated', 'nested'] as const)(
+test.for([
+	'perspective',
+	'orthographic',
+	'translated',
+	'nested',
+	'nested-perspective',
+	'nested-opacity',
+] as const)(
 	'aligns a fractional %s card with its layout origin',
 	async (mode, t) => {
 		if (t.task.file.projectName !== 'chromium') return t.skip();
@@ -1618,3 +1625,22 @@ test.for(['perspective', 'orthographic', 'translated', 'nested'] as const)(
 		).toBeGreaterThan(0);
 	},
 );
+
+test('applies parent translation once to a nested plane', async (t) => {
+	if (t.task.file.projectName !== 'chromium') return t.skip();
+	const render = async (mode: 'nested-translate' | 'nested-transform') =>
+		(
+			await renderStillOnWeb({
+				composition: fractionalCard(mode),
+				frame: 1,
+				inputProps: {},
+				allowHtmlInCanvas: false,
+				licenseKey: 'free-license',
+			})
+		).blob({format: 'png'});
+	const translated = await render('nested-translate');
+	const control = await render('nested-transform');
+	expect(
+		(await compareNativePixels(control, translated)).mismatchedPixels,
+	).toBe(0);
+});

@@ -601,11 +601,13 @@ const getIndividualTranslation = (
 	return {dx: dx * zoom, dy: dy * zoom};
 };
 
+export type ProjectedOrigin = {root: Element; x: number; y: number};
+
 const composeTransforms = (
 	transforms: Transform[],
 	snapLayers: boolean,
 	text: TextMeasurement | null,
-	origin?: {x: number; y: number} | null,
+	origin: ProjectedOrigin | null,
 ) => {
 	const matrix = new DOMMatrix();
 	let left = 0;
@@ -655,8 +657,12 @@ const composeTransforms = (
 			);
 			// Individual translations are already in the measured bounds. Carry
 			// them through translation-only wrappers until the next snapped layer.
-			pendingX += dx;
-			pendingY += dy;
+			// The capture root's translation is already in its cutout.
+			if (transform.element !== origin?.root) {
+				pendingX += dx;
+				pendingY += dy;
+			}
+
 			const translation = text ? getTranslation(operations) : null;
 			if (translation) {
 				matrix.translateSelf(translation.e, translation.f);
@@ -1413,6 +1419,7 @@ export const calculateTransforms = ({
 		transforms,
 		Boolean(textLayers),
 		textLayers,
+		null,
 	);
 
 	if (!elementComputedStyle) {
@@ -1522,21 +1529,26 @@ export const calculateTransforms = ({
 				disableTextSnap: null,
 				onlyBackgroundClipText: null,
 			};
-			composeTransforms(ancestors, true, measurement);
+			composeTransforms(ancestors, true, measurement, null);
 			return measurement.layerTop ?? 0;
 		},
 		// Wrapped text is painted as block content without a measurement span.
 		// Resolve its layer origin only when the SVG text path is actually used.
 		getTextMatrix: () =>
 			hasCssTransform && canSnapText(null)
-				? composeTransforms(transforms, true, {
-						layerTop: null,
-						upscaled: null,
-						disableTextSnap: null,
-						onlyBackgroundClipText: null,
-					}).matrix
+				? composeTransforms(
+						transforms,
+						true,
+						{
+							layerTop: null,
+							upscaled: null,
+							disableTextSnap: null,
+							onlyBackgroundClipText: null,
+						},
+						null,
+					).matrix
 				: null,
-		getProjectedFillGeometry: (origin?: {x: number; y: number} | null) =>
+		getProjectedFillGeometry: (origin: ProjectedOrigin | null) =>
 			// Preserve fractional motion on the card and its ancestors.
 			!hasMotionPath &&
 			(origin ||
