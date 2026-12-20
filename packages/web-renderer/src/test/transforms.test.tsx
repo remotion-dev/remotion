@@ -1600,6 +1600,7 @@ test.for([
 	'nested',
 	'nested-perspective',
 	'nested-span',
+	'nested-zoom',
 	'nested-crossing',
 	'nested-translucent',
 	'nested-opacity',

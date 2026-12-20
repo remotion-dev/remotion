@@ -6,6 +6,7 @@ export const fractionalCard = (
 		| 'orthographic'
 		| 'translated'
 		| 'nested'
+		| 'nested-zoom'
 		| 'nested-span'
 		| 'nested-crossing'
 		| 'nested-translucent'
@@ -33,13 +34,20 @@ export const fractionalCard = (
 					transformOrigin: edge ? 'left center' : undefined,
 					height: 48,
 					backgroundColor: 'white',
-					transform: edge
-						? 'rotateY(80deg)'
-						: mode === 'nested-perspective' || mode === 'nested-span'
-							? 'perspective(360px) rotateY(25deg)'
-							: mode.startsWith('nested')
-								? 'rotateX(25deg)'
-								: undefined,
+					backgroundImage:
+						mode === 'nested-zoom'
+							? 'linear-gradient(90deg, red 50%, blue 50%)'
+							: undefined,
+					transform:
+						mode === 'nested-zoom'
+							? 'matrix3d(1.5,0,0.5,0,0,1.5,0,0,0,0,1,0,0,0,0,1)'
+							: edge
+								? 'rotateY(80deg)'
+								: mode === 'nested-perspective' || mode === 'nested-span'
+									? 'perspective(360px) rotateY(25deg)'
+									: mode.startsWith('nested')
+										? 'rotateX(25deg)'
+										: undefined,
 				}}
 			/>
 		);

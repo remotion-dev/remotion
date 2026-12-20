@@ -934,7 +934,7 @@ export const processNode = async ({
 			dimensions,
 			precomposeRect,
 			totalMatrix,
-			parentRect,
+			parentRect: rasterParent,
 			scale,
 			preserveGradientDensity: Boolean(filteredGradients),
 			is3DPrecomposition,
