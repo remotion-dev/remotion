@@ -150,7 +150,7 @@ test('a downward glyph shadow stays behind the solid underline', async () => {
 	).blob({format: 'png'});
 	const bitmap = await createImageBitmap(actual);
 	const context = new OffscreenCanvas(80, 64).getContext('2d')!;
-	// The last cell has an 8px blue shadow and a 2px red underline.
+	// The shadow cell has an 8px blue shadow and a 2px red underline.
 	// Check the interior of both rows without depending on font descent.
 	context.drawImage(bitmap, 254, 320, 80, 64, 0, 0, 80, 64);
 	bitmap.close();

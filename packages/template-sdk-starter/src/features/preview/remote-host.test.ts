@@ -62,6 +62,7 @@ const createHost = () => {
     onReady: () => undefined,
     onError: () => undefined,
     onKeyDown: () => undefined,
+    onArrowKeyReleased: () => undefined,
     onChangeCommitted: () => undefined,
   });
 

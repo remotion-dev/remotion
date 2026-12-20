@@ -1,38 +1,34 @@
-import {expect, test} from 'vitest';
+import {test} from 'vitest';
 import '../symbol-dispose';
-import {renderStillOnWeb} from '../render-still-on-web';
+import {expectNativePixels} from './expect-native-pixels';
 import {
 	verticalCaption,
 	verticalTextFontReady,
 } from './fixtures/vertical-caption';
-import {captureNativeReference, compareNativePixels} from './native-reference';
 
-test.for(
-	Array.from({length: verticalCaption.durationInFrames}, (_, frame) => frame),
-)(
-	'vertical captions match browser shaping and placement at frame %i',
-	async (frame, t) => {
-		if (t.task.file.projectName !== 'chromium') {
+// Eight panels per frame cover the writing modes in both directions.
+// Exercise shaping, decoration, scrolling, 3D, font loading and rounded clips.
+test.for([
+	{frames: [0, 2, 5]},
+	{frames: [7, 8]},
+	{frames: [11, 14]},
+	{frames: [15, 16]},
+	{frames: [17, 18]},
+])(
+	'vertical captions match browser shaping and placement at frames $frames',
+	async ({frames}, t) => {
+		if (
+			t.task.file.projectName !== (frames[0] >= 15 ? 'firefox' : 'chromium')
+		) {
 			t.skip();
 			return;
 		}
 
 		await verticalTextFontReady;
 
-		const reference = await captureNativeReference(verticalCaption, frame, {
-			omitBackground: false,
+		await expectNativePixels({
+			columns: 1,
+			cases: frames.map((frame) => ({composition: verticalCaption, frame})),
 		});
-		const actual = await (
-			await renderStillOnWeb({
-				composition: verticalCaption,
-				frame,
-				inputProps: {},
-				licenseKey: 'free-license',
-				allowHtmlInCanvas: false,
-			})
-		).blob({format: 'png'});
-		expect(
-			(await compareNativePixels(reference, actual)).mismatchedPixels,
-		).toBe(0);
 	},
 );

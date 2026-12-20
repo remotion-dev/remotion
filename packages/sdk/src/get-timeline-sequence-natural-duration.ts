@@ -1,4 +1,5 @@
 import type {TSequence} from 'remotion';
+import {NoReactInternals} from 'remotion/no-react';
 
 // Returns the full child end in the wrapper's parent clock, independently of
 // its current trim. Resizing and the available-content outline share this end.
@@ -35,14 +36,13 @@ export const getTimelineSequenceNaturalDuration = ({
 		return null;
 	}
 
-	const duration = Math.max(
-		...children.map(
-			(child) =>
-				(child.from -
-					(sequence.trimBefore ?? 0) +
-					(child.unclippedDuration ?? 0)) /
-				sequence.sequencePlaybackRate,
-		),
+	const sourceEnd = Math.max(
+		...children.map((child) => child.from + (child.unclippedDuration ?? 0)),
+	);
+	const duration = NoReactInternals.getPlaybackDuration(
+		sequence.playbackRateCurve?.rate ?? sequence.sequencePlaybackRate,
+		sourceEnd - (sequence.trimBefore ?? 0),
+		sequence.duration,
 	);
 
 	return Number.isFinite(duration) ? duration : null;

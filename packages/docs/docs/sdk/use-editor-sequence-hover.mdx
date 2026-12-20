@@ -26,11 +26,11 @@ export const LayerRow = ({controller, track}: {
   controller: EditorController;
   track: EditorLayer;
 }) => {
-  const {hovered, onPointerEnter, onPointerLeave} = useEditorSequenceHover(
-    controller.hover,
-    getEditorSequenceNodePathInfo(track),
-    'timeline',
-  );
+  const {hovered, onPointerEnter, onPointerLeave} = useEditorSequenceHover({
+    controller: controller.hover,
+    nodePathInfo: getEditorSequenceNodePathInfo(track),
+    source: 'timeline',
+  });
   return (
     <button
       onPointerEnter={onPointerEnter}
@@ -46,6 +46,8 @@ export const LayerRow = ({controller, track}: {
 ```
 
 ## Parameters
+
+An object with the following properties:
 
 ### controller
 

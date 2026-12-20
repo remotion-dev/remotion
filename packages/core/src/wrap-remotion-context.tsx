@@ -18,6 +18,7 @@ import {EffectPreviewContext} from './effects/effect-preview.js';
 import {LogLevelContext} from './log-level-context.js';
 import {PreloadContext} from './prefetch-state.js';
 import {RemotionEnvironmentContext} from './remotion-environment-context.js';
+import {RenderResourceManagerContext} from './render-resource-manager.js';
 import {RenderAssetManager} from './RenderAssetManager.js';
 import {ResolveCompositionContext} from './ResolveCompositionConfig.js';
 import {SequenceActivityContext} from './sequence-activity-context.js';
@@ -56,6 +57,9 @@ export function useRemotionContexts() {
 	const preloadContext = React.useContext(PreloadContext);
 	const resolveCompositionContext = React.useContext(ResolveCompositionContext);
 	const renderAssetManagerContext = React.useContext(RenderAssetManager);
+	const renderResourceManagerContext = React.useContext(
+		RenderResourceManagerContext,
+	);
 	const sequenceManagerActionsContext = React.useContext(
 		SequenceManagerActionsContext,
 	);
@@ -96,6 +100,7 @@ export function useRemotionContexts() {
 			preloadContext,
 			resolveCompositionContext,
 			renderAssetManagerContext,
+			renderResourceManagerContext,
 			sequenceManagerActionsContext,
 			sequenceManagerRefContext,
 			sequenceRegistryContext,
@@ -123,6 +128,7 @@ export function useRemotionContexts() {
 			preloadContext,
 			resolveCompositionContext,
 			renderAssetManagerContext,
+			renderResourceManagerContext,
 			sequenceManagerActionsContext,
 			sequenceManagerRefContext,
 			sequenceRegistryContext,
@@ -331,7 +337,13 @@ export const RemotionContextProvider = (
 																									<SequenceActivityContext.Provider
 																										value={false}
 																									>
-																										{children}
+																										<RenderResourceManagerContext.Provider
+																											value={
+																												contexts.renderResourceManagerContext
+																											}
+																										>
+																											{children}
+																										</RenderResourceManagerContext.Provider>
 																									</SequenceActivityContext.Provider>
 																								</EffectPreviewContext.Provider>
 																							</MediaEnabledContext.Provider>

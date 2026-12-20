@@ -1,5 +1,6 @@
 import { Internals } from "remotion";
 import {
+  getEditorPropStatuses,
   getEditorSequenceNodePathInfo,
   getEditorSequenceSourceLocation,
   type EditorSelectionItem,
@@ -25,7 +26,15 @@ export type ResolvedLayer = {
   source: CodemodNode | null;
   nodePathInfo: SequenceNodePathInfo;
   selectionItem: Extract<EditorSelectionItem, { type: "sequence" }>;
+  timingPropStatuses: Record<string, CanUpdateSequencePropStatus> | null;
 };
+
+export const SPLIT_TIMING_KEYS = [
+  "from",
+  "durationInFrames",
+  "trimBefore",
+  "playbackRate",
+] as const;
 
 const getJsxNodesSafe = (
   project: CodemodProject,
@@ -78,10 +87,13 @@ export const resolveSequenceNodePaths = (
       continue;
     }
 
+    const schema = track.sequence.controls?.schema;
     nodePaths[overrideId] = {
       absolutePath: node.filePath,
       nodePath: node.nodePath,
-      sequenceKeys: [],
+      sequenceKeys: schema
+        ? Object.keys(Internals.getFlatSchemaWithAllKeys(schema))
+        : [],
       effectKeys: [],
       videoConfigValues: null,
     };
@@ -115,6 +127,14 @@ export const buildLayers = (
       source,
       nodePathInfo,
       selectionItem: { type: "sequence", nodePathInfo },
+      timingPropStatuses: key
+        ? getSequencePropStatuses({
+            project,
+            node: { filePath: key.absolutePath, nodePath: key.nodePath },
+            keys: SPLIT_TIMING_KEYS,
+            videoConfig: key.videoConfigValues ?? null,
+          })
+        : null,
     };
   });
 };
@@ -169,17 +189,18 @@ export const getSequencePropStatuses = ({
   project: CodemodProject;
   node: NodeReference | null;
   keys: readonly string[];
-  videoConfig: VideoConfigValues;
+  videoConfig: VideoConfigValues | null;
 }): Record<string, CanUpdateSequencePropStatus> | null => {
   if (!node) {
     return null;
   }
 
   try {
-    return Internals.evaluateSourcePropStatuses(
-      getNodeProps({ project, node, keys: [...keys] }).props,
+    return getEditorPropStatuses({
+      props: getNodeProps({ project, node, keys: [...keys] }).props,
       videoConfig,
-    );
+      includeCallbackKeyframes: false,
+    });
   } catch {
     return null;
   }

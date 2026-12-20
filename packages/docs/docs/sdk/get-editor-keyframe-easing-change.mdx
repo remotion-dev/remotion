@@ -38,6 +38,7 @@ export const EasingPicker = () => {
           onClick={() => {
             const change = getEditorKeyframeEasingChange({
               nodePathInfo,
+              effectIndex: null,
               schema,
               key: 'style.opacity',
               propStatus,
@@ -65,9 +66,13 @@ An object with the following properties:
 
 The `SequenceNodePathInfo` of the sequence, from a track or a selection item. It is passed through to the returned change.
 
+### effectIndex
+
+The position of the [effect](/docs/effects) in the `effects` array of the element if the prop is a parameter of an effect. `null` for a prop of the element. It is passed through to the returned change.
+
 ### schema
 
-The interactivity schema of the element, from [`track.sequence.controls`](/docs/sdk/create-editor-controller#sequencecontrols).
+The interactivity schema of the element, from [`track.sequence.controls`](/docs/sdk/create-editor-controller#sequencecontrols), or of the effect.
 
 ### key
 
@@ -75,7 +80,7 @@ The schema key of the prop in dot notation, for example `'style.opacity'`.
 
 ### propStatus
 
-How the prop is written in the source, as the `props` of [`getNodeProps()`](/docs/codemods/get-node-props) report it.
+How the prop is written in the source, as returned by [`getEditorPropStatuses()`](/docs/sdk/get-editor-prop-statuses).
 
 ### segmentIndex
 
@@ -87,7 +92,7 @@ The new `EditorKeyframeEasing`: `{type: 'linear'}`, `{type: 'step1'}` for a hold
 
 ## Return value
 
-A `EditorKeyframeChange` whose `operation` is `{type: 'easing', segmentIndex, easing}`, or `null` when the prop is not keyframed, its easing cannot be edited or the segment does not exist. Persist it with [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes) like the changes of [`getEditorKeyframeToggle()`](/docs/sdk/get-editor-keyframe-toggle#change).
+A `EditorKeyframeChange` whose `operation` is `{type: 'easing', segmentIndex, easing}`, or `null` when the prop is not keyframed, its easing cannot be edited or the segment does not exist. Persist it with [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes), or with [`updateEffectKeyframes()`](/docs/codemods/update-effect-keyframes) if `effectIndex` is not `null`, like the changes of [`getEditorKeyframeToggle()`](/docs/sdk/get-editor-keyframe-toggle#change).
 
 To show the easing on the canvas before the source is updated, for example while a bezier handle is being dragged, pass the change to [`getEditorKeyframeChangeOptimisticValue()`](/docs/sdk/get-editor-keyframe-change-optimistic-value).
 
@@ -105,3 +110,4 @@ To show the easing on the canvas before the source is updated, for example while
 - [`getEditorKeyframeChangeOptimisticValue()`](/docs/sdk/get-editor-keyframe-change-optimistic-value)
 - [`getEditorKeyframeSettingsChange()`](/docs/sdk/get-editor-keyframe-settings-change)
 - [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes)
+- [`updateEffectKeyframes()`](/docs/codemods/update-effect-keyframes)

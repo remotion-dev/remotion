@@ -28,7 +28,7 @@ export const useVideoConfig = (): VideoConfig => {
 		}
 
 		throw new Error(
-			'No video config found. You are probably calling useVideoConfig() from a component which has not been registered as a <Composition />. See https://www.remotion.dev/docs/the-fundamentals#defining-compositions for more information.',
+			'No video config found. You are probably calling useVideoConfig() from a component which has not been registered as a <Composition />. See https://www.remotion.dev/docs/compositions for more information.',
 		);
 	}
 

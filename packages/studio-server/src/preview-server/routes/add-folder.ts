@@ -79,10 +79,7 @@ export const addFolderHandler: ApiHandler<
 					})),
 					logLevel,
 					remotionRoot,
-					description: {
-						undoMessage: `↩️  Creation of folder "${folderPath}"`,
-						redoMessage: `↪️  Creation of folder "${folderPath}"`,
-					},
+					actionLabel: `Create folder "${folderPath}"`,
 					entryType: 'new-folder',
 					suppressHmrOnFileRestore: false,
 					undoRedoNavigation: request.undoRedoNavigation,

@@ -24,11 +24,15 @@ export const setX = (translate: string, x: number) => {
     return translate;
   }
 
-  return serializeEditorTranslateWithUnits([{value: x, unit: parsed[0].unit}, parsed[1], parsed[2]]);
+  return serializeEditorTranslateWithUnits({
+    translate: [{value: x, unit: parsed[0].unit}, parsed[1], parsed[2]],
+  });
 };
 ```
 
 ## Parameters
+
+An object with the following properties:
 
 ### translate
 

@@ -21,7 +21,10 @@ import {
 	suppressUndoStackInvalidation,
 } from '../undo-stack';
 import {suppressBundlerUpdateForFile} from '../watch-ignore-next-change';
-import {getKeyframeMutationResults} from './get-keyframe-mutation-results';
+import {
+	getKeyframeMutationResults,
+	type KeyframeMutationTarget,
+} from './get-keyframe-mutation-results';
 import {logEffectUpdate} from './log-updates/log-effect-update';
 import {logUpdate} from './log-updates/log-update';
 import {withSourceFileWriteQueue} from './source-file-write-queue';
@@ -80,26 +83,6 @@ const groupBy = <T>(items: T[], getKey: (item: T) => string): T[][] => {
 	}
 
 	return [...groups.values()];
-};
-
-const getBatchDescription = ({
-	totalKeyframes,
-	firstKeyframe,
-}: {
-	totalKeyframes: number;
-	firstKeyframe: {key: string; fromFrame: number; toFrame: number};
-}) => {
-	if (totalKeyframes === 1) {
-		return {
-			undoMessage: `↩️  ${firstKeyframe.key} keyframe moved back to frame ${firstKeyframe.fromFrame}`,
-			redoMessage: `↪️  ${firstKeyframe.key} keyframe moved to frame ${firstKeyframe.toFrame}`,
-		};
-	}
-
-	return {
-		undoMessage: `↩️  ${totalKeyframes} keyframes moved back`,
-		redoMessage: `↪️  ${totalKeyframes} keyframes moved`,
-	};
 };
 
 export const moveKeyframes = ({
@@ -169,9 +152,7 @@ export const moveKeyframes = ({
 		const fileContents = readFileSync(absolutePath, 'utf-8');
 		let output = fileContents;
 		let firstLogLine = Number.POSITIVE_INFINITY;
-		const targets: Parameters<
-			typeof getKeyframeMutationResults
-		>[0]['targets'][number][] = [];
+		const targets: KeyframeMutationTarget[] = [];
 
 		for (const keyframeGroup of groupBy(group.sequenceKeyframes, (keyframe) =>
 			JSON.stringify(keyframe.nodePath.nodePath),
@@ -326,7 +307,10 @@ export const moveKeyframes = ({
 		})),
 		logLevel,
 		remotionRoot,
-		description: getBatchDescription({totalKeyframes, firstKeyframe}),
+		actionLabel:
+			totalKeyframes === 1
+				? `Move ${firstKeyframe.key} keyframe from frame ${firstKeyframe.fromFrame} to frame ${firstKeyframe.toFrame}`
+				: `Move ${totalKeyframes} keyframes`,
 		entryType:
 			sequenceKeyframes.length > 0 && effectKeyframes.length > 0
 				? 'keyframe-delete'

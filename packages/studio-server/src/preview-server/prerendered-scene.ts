@@ -109,7 +109,8 @@ export const replaceWithPrerenderedVideo = async ({
 					props: {src: staticFileValue(src)},
 				}),
 			}),
-		label: 'Rendered and replaced scene',
+		actionLabel: 'Render and replace scene',
+		logMessage: 'Rendered and replaced scene',
 		entryType: 'prerender',
 	});
 

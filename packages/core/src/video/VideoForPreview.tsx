@@ -190,7 +190,8 @@ const VideoForDevelopmentRefForwardingFunction: React.ForwardRefRenderFunction<
 	});
 
 	const actualFrom = parentSequence ? parentSequence.relativeFrom : 0;
-	const duration = parentSequence?.localFrameEnd ?? durationInFrames;
+	const duration =
+		parentSequence?.getLocalFrameEnd(Infinity) ?? durationInFrames;
 
 	const preloadedSrc = usePreload(src as string);
 

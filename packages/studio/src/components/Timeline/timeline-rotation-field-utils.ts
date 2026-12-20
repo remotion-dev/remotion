@@ -17,7 +17,7 @@ export const formatTimelineRotationFieldValue = ({
 			fieldSchema.type === 'rotation-css' &&
 			typeof value === 'number' &&
 			Number.isFinite(value)
-				? serializeEditorRotation(value, decimalPlaces)
+				? serializeEditorRotation({degrees: value, decimalPlaces})
 				: value,
 	});
 };

@@ -1,3 +1,4 @@
+import {parseFilterOutsets} from './filter-outsets';
 import {transformDOMRect} from './transform-rect-with-matrix';
 
 const MAX_LAYER_SIZE = 4096;
@@ -9,6 +10,7 @@ export const getPrecomposedLayerGeometry = ({
 	parentRect,
 	scale,
 	is3DPrecomposition,
+	preserveGradientDensity,
 }: {
 	precomposeRect: DOMRect;
 	dimensions: DOMRect;
@@ -16,6 +18,7 @@ export const getPrecomposedLayerGeometry = ({
 	parentRect: DOMRect;
 	scale: number;
 	is3DPrecomposition: boolean;
+	preserveGradientDensity: boolean | null;
 }) => {
 	if (is3DPrecomposition) {
 		// Browsers rasterize a plane at the size it is projected to.
@@ -164,10 +167,24 @@ export const getPrecomposedLayerGeometry = ({
 		!(totalMatrix.a > 0) ||
 		totalMatrix.a !== totalMatrix.d
 	) {
+		// A single canvas scale must cover both axes to keep hard stops sharp.
+		// Bound extra sampling for large groups and extreme transforms.
+		const density =
+			preserveGradientDensity && totalMatrix.b === 0 && totalMatrix.c === 0
+				? Math.max(
+						scale,
+						Math.min(
+							scale *
+								Math.max(Math.abs(totalMatrix.a), Math.abs(totalMatrix.d)),
+							MAX_LAYER_SIZE /
+								Math.max(precomposeRect.width, precomposeRect.height),
+						),
+					)
+				: scale;
 		return {
 			rect: precomposeRect,
 			drawRect: precomposeRect,
-			scale,
+			scale: density,
 			pixelWidth: null,
 			pixelHeight: null,
 		};
@@ -212,14 +229,15 @@ export const getPrecomposedLayerGeometry = ({
 	};
 };
 
-// A filter can bring offscreen samples into view. For a plain opacity layer,
-// only the pixels sampled by the parent canvas need a backing store.
+// Only capture source pixels that can affect the parent canvas.
 export const getVisibleLayerGeometry = ({
 	layer,
+	filter,
 	totalMatrix,
 	parentRect,
 }: {
 	layer: ReturnType<typeof getPrecomposedLayerGeometry>;
+	filter: string | null;
 	totalMatrix: DOMMatrix;
 	parentRect: DOMRect;
 }) => {
@@ -235,21 +253,32 @@ export const getVisibleLayerGeometry = ({
 	// The uniform-scale path is already aligned to the destination device
 	// pixels. Other affine transforms resample the edges of the source image.
 	const padding = layer.pixelWidth === null ? 1 : 0;
+	// Filter lengths are scaled in the source canvas before compositing.
+	// For a rightward shadow, the visible output needs samples to its left.
+	const outsets = filter ? parseFilterOutsets(filter) : null;
 	const left = Math.max(
 		0,
-		Math.floor((visible.left - rect.left) * xPixelsPerUnit) - padding,
+		Math.floor((visible.left - rect.left) * xPixelsPerUnit) -
+			padding -
+			Math.ceil((outsets?.right ?? 0) * scale),
 	);
 	const top = Math.max(
 		0,
-		Math.floor((visible.top - rect.top) * yPixelsPerUnit) - padding,
+		Math.floor((visible.top - rect.top) * yPixelsPerUnit) -
+			padding -
+			Math.ceil((outsets?.bottom ?? 0) * scale),
 	);
 	const right = Math.min(
 		width,
-		Math.ceil((visible.right - rect.left) * xPixelsPerUnit) + padding,
+		Math.ceil((visible.right - rect.left) * xPixelsPerUnit) +
+			padding +
+			Math.ceil((outsets?.left ?? 0) * scale),
 	);
 	const bottom = Math.min(
 		height,
-		Math.ceil((visible.bottom - rect.top) * yPixelsPerUnit) + padding,
+		Math.ceil((visible.bottom - rect.top) * yPixelsPerUnit) +
+			padding +
+			Math.ceil((outsets?.top ?? 0) * scale),
 	);
 	// A singular transform has no drawable area and its inverse contains NaNs.
 	if (!(right > left && bottom > top)) return null;

@@ -27,12 +27,16 @@ test.for([
 		});
 		document.body.appendChild(element);
 		try {
-			const paintBounds = getBiggestBoundingClientRect(element, 'subtree');
-			const layoutBounds = getBiggestBoundingClientRect(
-				element,
-				'subtree',
-				false,
-			);
+			const paintBounds = getBiggestBoundingClientRect(element, {
+				includePaintOutsets: true,
+				filterRoot: null,
+				scope: 'subtree',
+			});
+			const layoutBounds = getBiggestBoundingClientRect(element, {
+				filterRoot: null,
+				scope: 'subtree',
+				includePaintOutsets: false,
+			});
 			expect([
 				layoutBounds.left,
 				layoutBounds.top,

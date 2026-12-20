@@ -216,11 +216,9 @@ export const SelectedOutlineTransformOriginHandle: React.FC<{
 					uv: nextUv,
 					z: parsed.z,
 				});
-				const translate = serializeEditorTranslate([
-					nextTranslateX,
-					nextTranslateY,
-					startTranslate[2],
-				]);
+				const translate = serializeEditorTranslate({
+					translate: [nextTranslateX, nextTranslateY, startTranslate[2]],
+				});
 				last = {uv: nextUv, origin, translate};
 
 				preview.setDragOverrides(
@@ -262,15 +260,17 @@ export const SelectedOutlineTransformOriginHandle: React.FC<{
 													);
 													return {
 														...keyframe,
-														value: serializeEditorTranslate([
-															keyframeTranslate[0] +
-																nextTranslateX -
-																startTranslate[0],
-															keyframeTranslate[1] +
-																nextTranslateY -
-																startTranslate[1],
-															keyframeTranslate[2],
-														]),
+														value: serializeEditorTranslate({
+															translate: [
+																keyframeTranslate[0] +
+																	nextTranslateX -
+																	startTranslate[0],
+																keyframeTranslate[1] +
+																	nextTranslateY -
+																	startTranslate[1],
+																keyframeTranslate[2],
+															],
+														}),
 													};
 												},
 											),
@@ -342,8 +342,7 @@ export const SelectedOutlineTransformOriginHandle: React.FC<{
 					movedKeyframes: null,
 					setPropStatuses: preview.setPropStatuses,
 					clientId: transformOriginDrag.clientId,
-					undoLabel: 'Move transform origin',
-					redoLabel: 'Move transform origin back',
+					actionLabel: 'Move transform origin',
 				})
 					.then((response) => {
 						if (response && !response.canUpdate) {

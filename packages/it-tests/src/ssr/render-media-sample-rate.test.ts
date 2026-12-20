@@ -667,3 +667,151 @@ test(
 	},
 	{timeout: 30000},
 );
+
+test(
+	'mixes simultaneous ramps of the same source consistently across workers and partial exports',
+	async () => {
+		const puppeteerInstance = await openBrowser('chrome');
+		const directory = mkdtempSync(path.join(os.tmpdir(), 'speed-ramp-'));
+		try {
+			const inputProps = {harmony: true};
+			const composition = await selectComposition({
+				id: 'speed-ramp',
+				serveUrl: exampleBuild,
+				inputProps,
+				puppeteerInstance,
+			});
+			const render = async ({
+				clip,
+				concurrency,
+				frameRange,
+				fps,
+				forSeamlessAacConcatenation,
+			}: {
+				clip: typeof composition;
+				concurrency: number;
+				frameRange: [number, number] | null;
+				fps: number;
+				forSeamlessAacConcatenation: boolean;
+			}) => {
+				const outputLocation = path.join(
+					directory,
+					`${clip.id}-${concurrency}-${frameRange?.join('-') ?? 'full'}.wav`,
+				);
+				await renderMedia({
+					codec: 'wav',
+					composition: {...clip, fps},
+					concurrency,
+					frameRange,
+					forSeamlessAacConcatenation,
+					inputProps: clip.props,
+					outputLocation,
+					puppeteerInstance,
+					sampleRate: 48000,
+					serveUrl: exampleBuild,
+					logLevel: 'error',
+				});
+				return readPcmWav(outputLocation);
+			};
+
+			const full = {
+				clip: composition,
+				concurrency: 1,
+				frameRange: null,
+				fps: composition.fps,
+				forSeamlessAacConcatenation: false,
+			};
+			const {samples, channels, sampleRate} = await render(full);
+			expect(samples.length).toBe(3 * sampleRate * channels);
+			// Measure the two pitches independently, before and after the ramp.
+			// A lost layer, or pitch following the changing speed, loses a peak.
+			const amplitude = (seconds: number, hz: number) => {
+				const start = Math.round(seconds * sampleRate);
+				const length = Math.round(sampleRate / 10);
+				let real = 0;
+				let imaginary = 0;
+				for (let i = 0; i < length; i++) {
+					const phase = (2 * Math.PI * i * hz) / sampleRate;
+					const sample = samples[(start + i) * channels];
+					real += sample * Math.cos(phase);
+					imaginary += sample * Math.sin(phase);
+				}
+
+				return Math.hypot(real, imaginary) / length;
+			};
+			expect(amplitude(0.4, 220)).toBeGreaterThan(500);
+			expect(amplitude(0.4, 440)).toBeGreaterThan(500);
+			expect(amplitude(2.4, 220)).toBeGreaterThan(500);
+			expect(amplitude(2.4, 660)).toBeGreaterThan(500);
+
+			const parallel = await render({...full, concurrency: 4});
+			expect(parallel.samples.length).toBe(samples.length);
+			expect(
+				samples.findIndex((value, i) => value !== parallel.samples[i]),
+			).toBe(-1);
+
+			// A separate worker rendering only the middle of a ramp must
+			// produce the same PCM, including the samples at both cuts.
+			const middle = await render({
+				...full,
+				concurrency: 3,
+				frameRange: [37, 74],
+			});
+			const samplesPerFrame = (sampleRate * channels) / composition.fps;
+			expect(middle.samples.length).toBe(38 * samplesPerFrame);
+			expect(
+				middle.samples.findIndex(
+					(value, i) => value !== samples[37 * samplesPerFrame + i],
+				),
+			).toBe(-1);
+
+			// At 59.94 fps frame 30 straddles a pitch overlap. It owns
+			// samples [24024, 24824), even in a single-frame export.
+			const reference = await render({
+				...full,
+				concurrency: 2,
+				frameRange: [0, 31],
+				fps: 59.94,
+			});
+			const single = await render({...full, frameRange: [30, 30], fps: 59.94});
+			expect(single.samples).toEqual(
+				reference.samples.subarray(24024 * channels, 24824 * channels),
+			);
+
+			// Inspect the lossless input to the AAC encoder. Frame 80 starts at
+			// sample 128000, an AAC packet boundary. The encoder gets two packets
+			// of context on the left and silence past the end of the composition.
+			const padded = await render({
+				...full,
+				frameRange: [80, 89],
+				forSeamlessAacConcatenation: true,
+			});
+			const tail = samples.subarray((128000 - 2 * 1024) * channels);
+			expect(padded.samples.length).toBeGreaterThan(tail.length);
+			expect(padded.samples.findIndex((v, i) => v !== (tail[i] ?? 0))).toBe(-1);
+
+			// The nested speed change at frame 8 falls exactly halfway
+			// between two samples. Seeking past it must reconstruct the
+			// same pitch history on both sides of the overlap at frame 15.
+			const nested = await selectComposition({
+				id: 'nested-ramp-audio',
+				serveUrl: exampleBuild,
+				inputProps: {},
+				puppeteerInstance,
+			});
+			const whole = await render({...full, clip: nested});
+			const cut = await render({...full, clip: nested, frameRange: [14, 15]});
+			expect(cut.samples.length).toBe(2 * samplesPerFrame);
+			expect(cut.samples.some((v) => v !== 0)).toBe(true);
+			expect(
+				cut.samples.findIndex(
+					(v, i) => v !== whole.samples[14 * samplesPerFrame + i],
+				),
+			).toBe(-1);
+		} finally {
+			await puppeteerInstance.close({silent: true});
+			rmSync(directory, {recursive: true, force: true});
+		}
+	},
+	{timeout: 60000},
+);

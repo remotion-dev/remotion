@@ -2,9 +2,9 @@ import React from 'react';
 import type {TSequence} from 'remotion';
 import {areSequenceNodePathInfosEqual} from '../../helpers/are-sequence-node-path-infos-equal';
 import type {SequenceNodePathInfo} from '../../helpers/get-timeline-sequence-sort-key';
+import {getLayerKeyframeTiming} from './sequence-keyframe-timing';
 import {TimelineExpandedKeyframeRow} from './TimelineExpandedKeyframeRow';
 import {useExpandedTrackKeyframeRows} from './use-expanded-track-keyframe-rows';
-import {getTrackVolumeKeyframeRanges} from './volume-callback-keyframes';
 
 type TimelineExpandedTrackKeyframesProps = {
 	readonly sequence: TSequence;
@@ -46,8 +46,8 @@ const areTimelineExpandedTrackKeyframesPropsEqual = (
 	return (
 		first.keyframeDisplayOffset === second.keyframeDisplayOffset &&
 		first.keyframePlaybackRate === second.keyframePlaybackRate &&
-		getTrackVolumeKeyframeRanges(first.sequence) ===
-			getTrackVolumeKeyframeRanges(second.sequence) &&
+		getLayerKeyframeTiming(first.sequence) ===
+			getLayerKeyframeTiming(second.sequence) &&
 		first.sequence.controls?.schema === second.sequence.controls?.schema &&
 		first.sequence.controls?.runtimeValues ===
 			second.sequence.controls?.runtimeValues &&

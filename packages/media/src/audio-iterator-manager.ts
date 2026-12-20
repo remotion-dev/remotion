@@ -14,6 +14,7 @@ import {
 } from './audio/audio-preview-iterator';
 import {getScheduledTime} from './audio/get-scheduled-time';
 import {pitchShiftAudioIterator} from './audio/pitch-shift';
+import {rampAudioIterator} from './audio/ramp-audio';
 import {
 	processNext,
 	StaleWaiterError,
@@ -25,6 +26,7 @@ import {
 	makeLoopingIterator,
 	type AudioBufferSlice,
 } from './make-iterator-with-priming';
+import type {MediaTiming} from './media-timing';
 import type {Nonce} from './nonce-manager';
 import type {SharedAudioContextForMediaPlayer} from './shared-audio-context-for-media-player';
 
@@ -75,6 +77,7 @@ export const anchorToContinuousTime = ({
 };
 
 export const audioIteratorManager = ({
+	getTiming,
 	audioTrack,
 	delayPlaybackHandleIfNotPremounting,
 	sharedAudioContext,
@@ -89,6 +92,7 @@ export const audioIteratorManager = ({
 	drawDebugOverlay,
 	onError,
 }: {
+	getTiming: () => MediaTiming | null;
 	audioTrack: InputAudioTrack;
 	delayPlaybackHandleIfNotPremounting: () => DelayPlaybackIfNotPremounting;
 	sharedAudioContext: SharedAudioContextForMediaPlayer;
@@ -216,7 +220,7 @@ export const audioIteratorManager = ({
 			return;
 		}
 
-		const startTime = getStartTime();
+		const startTime = getTiming() ? 0 : getStartTime();
 		const sequenceEndTime = getSequenceEndTimestamp();
 
 		// Skip chunks entirely outside the range
@@ -299,7 +303,7 @@ export const audioIteratorManager = ({
 					mediaTimestamp: guessedNextTimestamp,
 					targetTime,
 					currentTime,
-					sequenceStartTime: getStartTime(),
+					sequenceStartTime: getTiming() ? 0 : getStartTime(),
 				});
 
 				// Always finish the initial prebuffer, even for future or very slow clips.
@@ -415,11 +419,20 @@ export const audioIteratorManager = ({
 			return;
 		}
 
+		const timing = getTiming();
+		const sourceStart = timing
+			? getStartTime() +
+				timing.positionAt(
+					unloopedStartFromSecond * timing.fps,
+					getMediaEndTimestamp(),
+				).sourceFrame /
+					timing.fps
+			: startFromSecond;
 		const maximumTimestamp =
-			loop || currentToneFrequency !== 1
+			timing || loop || currentToneFrequency !== 1
 				? getMediaEndTimestamp()
 				: Math.min(getMediaEndTimestamp(), getSequenceEndTimestamp());
-		if (startFromSecond >= maximumTimestamp) {
+		if (sourceStart >= maximumTimestamp) {
 			return;
 		}
 
@@ -431,28 +444,41 @@ export const audioIteratorManager = ({
 			mediaStartInSeconds: startFromSecond,
 		};
 
-		const maximumContinuousTimestamp =
-			startFromSecond + getSequenceDurationInSeconds() * playbackRate;
+		const maximumContinuousTimestamp = timing
+			? Infinity
+			: startFromSecond + getSequenceDurationInSeconds() * playbackRate;
 		const controller = new AbortController();
-		const unshiftedSource = loop
-			? makeLoopingIterator({
+		const openSource = (start: number) =>
+			loop
+				? makeLoopingIterator({
+						signal: controller.signal,
+						audioSink,
+						seekTimeInSeconds: start,
+						loopStartInSeconds: getStartTime(),
+						segmentEndInSeconds: maximumTimestamp,
+						maximumContinuousTimestamp,
+					})
+				: makeIteratorWithPriming({
+						signal: controller.signal,
+						audioSink,
+						timeToSeek: start,
+						maximumTimestamp,
+					});
+		const source = timing
+			? rampAudioIterator({
+					openSource,
+					trimStart: getStartTime(),
 					signal: controller.signal,
-					audioSink,
-					seekTimeInSeconds: startFromSecond,
-					loopStartInSeconds: getStartTime(),
-					segmentEndInSeconds: maximumTimestamp,
-					maximumContinuousTimestamp,
+					start: unloopedStartFromSecond,
+					sourceStart,
+					mediaDuration: getMediaEndTimestamp(),
+					getTiming,
+					globalPitch: currentToneFrequency,
 				})
-			: makeIteratorWithPriming({
-					signal: controller.signal,
-					audioSink,
-					timeToSeek: startFromSecond,
-					maximumTimestamp,
+			: pitchShiftAudioIterator({
+					iterator: openSource(sourceStart),
+					toneFrequency: currentToneFrequency,
 				});
-		const source = pitchShiftAudioIterator({
-			iterator: unshiftedSource,
-			toneFrequency: currentToneFrequency,
-		});
 		const iterator = makeAudioIterator({
 			controller,
 			startFromSecond,

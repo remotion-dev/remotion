@@ -27,14 +27,18 @@ type VisualModeSetters = React.ContextType<
 	typeof Internals.VisualModeSettersContext
 >;
 
+export type EditorOptimisticValuesSetOptions = {
+	readonly nodePathInfo: SequenceNodePathInfo;
+	/** The position in the `effects` array if `key` is a parameter of an effect, `null` for a prop of the element. */
+	readonly effectIndex: number | null;
+	readonly key: string;
+	readonly value: EditorOptimisticValue;
+};
+
 export type EditorOptimisticValuesController = {
 	/** Preview a prop value on the mounted sequence without changing the source. */
-	readonly set: (
-		nodePathInfo: SequenceNodePathInfo,
-		key: string,
-		value: EditorOptimisticValue,
-	) => void;
-	/** Remove every optimistic value of the sequence. */
+	readonly set: (options: EditorOptimisticValuesSetOptions) => void;
+	/** Remove every optimistic value of the sequence, including those of its effects. */
 	readonly clear: (nodePathInfo: SequenceNodePathInfo) => void;
 };
 
@@ -127,6 +131,9 @@ export const createEditorController = (): EditorController => {
 	// One entry per source edit: the remappings of an edit must not be chained
 	// with each other, only with those of earlier edits.
 	let queuedRemappings: (readonly EditorSequenceNodePathRemapping[])[] = [];
+	// `effectKeys` can be empty, so a node path does not say how many effects
+	// there are to clear.
+	const previewedEffects = new Map<string, Set<number>>();
 	const layersListeners = new Set<() => void>();
 	const nodePathListeners = new Set<() => void>();
 
@@ -169,11 +176,12 @@ export const createEditorController = (): EditorController => {
 			setNodePaths(nextNodePaths);
 		}
 
-		const nextSelection = remapEditorSelection(
-			selection.getSnapshot(),
-			remappings,
-		);
-		if (nextSelection !== null) {
+		const currentSelection = selection.getSnapshot();
+		const nextSelection = remapEditorSelection({
+			selection: currentSelection,
+			edits: [{nodePathRemappings: remappings}],
+		});
+		if (nextSelection !== currentSelection) {
 			selection.setSnapshot(nextSelection);
 		}
 
@@ -193,14 +201,26 @@ export const createEditorController = (): EditorController => {
 		selection,
 		hover,
 		optimisticValues: {
-			set: (nodePathInfo, key, value) => {
+			set: (options) => {
 				if (remote) {
-					remote.setOptimisticValue(nodePathInfo, key, value);
+					remote.setOptimisticValue(options);
 					return;
 				}
 
-				visualModeSetters?.setDragOverrides(
-					nodePathInfo.sequenceSubscriptionKey,
+				const {nodePathInfo, effectIndex, key, value} = options;
+				const nodePath = nodePathInfo.sequenceSubscriptionKey;
+				if (effectIndex === null) {
+					visualModeSetters?.setDragOverrides(nodePath, key, value);
+					return;
+				}
+
+				const nodeKey = Internals.makeSequencePropsSubscriptionKey(nodePath);
+				const effectIndexes =
+					previewedEffects.get(nodeKey) ?? new Set<number>();
+				previewedEffects.set(nodeKey, effectIndexes.add(effectIndex));
+				visualModeSetters?.setEffectDragOverrides(
+					nodePath,
+					effectIndex,
 					key,
 					value,
 				);
@@ -211,9 +231,14 @@ export const createEditorController = (): EditorController => {
 					return;
 				}
 
-				visualModeSetters?.clearDragOverrides(
-					nodePathInfo.sequenceSubscriptionKey,
-				);
+				const nodePath = nodePathInfo.sequenceSubscriptionKey;
+				visualModeSetters?.clearDragOverrides(nodePath);
+				const nodeKey = Internals.makeSequencePropsSubscriptionKey(nodePath);
+				for (const effectIndex of previewedEffects.get(nodeKey) ?? []) {
+					visualModeSetters?.clearEffectDragOverrides(nodePath, effectIndex);
+				}
+
+				previewedEffects.delete(nodeKey);
 			},
 		},
 		setSequenceNodePaths: (nextNodePaths) => {

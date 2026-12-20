@@ -25,9 +25,9 @@ export const useSetTimelineSequenceHover = () => {
 export const useTimelineSequenceHover = (
 	nodePathInfo: SequenceNodePathInfo | null,
 ) => {
-	return useEditorSequenceHover(
-		useContext(TimelineSequenceHoverContext),
+	return useEditorSequenceHover({
+		controller: useContext(TimelineSequenceHoverContext),
 		nodePathInfo,
-		'timeline',
-	);
+		source: 'timeline',
+	});
 };

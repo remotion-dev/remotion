@@ -12,16 +12,20 @@ export type SerializedJSONWithCustomFields = {
 
 export const DATE_TOKEN = 'remotion-date:';
 export const FILE_TOKEN = 'remotion-file:';
+export const UNDEFINED_TOKEN = 'remotion-undefined:';
 
-export const serializeJSONWithSpecialTypes = ({
-	data,
-	indent,
-	staticBase,
-}: {
-	data: Record<string, unknown>;
-	indent: number | undefined;
-	staticBase: string | null;
-}): SerializedJSONWithCustomFields => {
+export const serializeJSONWithSpecialTypes = (
+	{
+		data,
+		indent,
+		staticBase,
+	}: {
+		data: Record<string, unknown>;
+		indent: number | undefined;
+		staticBase: string | null;
+	},
+	preserveUndefined = false,
+): SerializedJSONWithCustomFields => {
 	let customDateUsed = false;
 	let customFileUsed = false;
 	let mapUsed = false;
@@ -32,6 +36,16 @@ export const serializeJSONWithSpecialTypes = ({
 			data,
 			function (key, value) {
 				const item = (this as Record<string, unknown>)[key];
+				if (preserveUndefined) {
+					if (item === undefined) {
+						return UNDEFINED_TOKEN;
+					}
+
+					if (typeof item === 'string' && item.startsWith(UNDEFINED_TOKEN)) {
+						return UNDEFINED_TOKEN + item;
+					}
+				}
+
 				if (item instanceof Date) {
 					customDateUsed = true;
 					return `${DATE_TOKEN}${item.toISOString()}`;
@@ -91,8 +105,21 @@ export const resolveFileTokenToUrl = (value: string) => {
 
 export const deserializeJSONWithSpecialTypes = <T = Record<string, unknown>>(
 	data: string,
+	preserveUndefined = false,
 ): T => {
-	return JSON.parse(data, (_, value) => {
+	const undefinedValues: {parent: Record<string, unknown>; key: string}[] = [];
+	const result = JSON.parse(data, function (key, value) {
+		if (preserveUndefined && typeof value === 'string') {
+			if (value === UNDEFINED_TOKEN) {
+				undefinedValues.push({parent: this, key});
+				return null;
+			}
+
+			if (value.startsWith(UNDEFINED_TOKEN + UNDEFINED_TOKEN)) {
+				return value.slice(UNDEFINED_TOKEN.length);
+			}
+		}
+
 		if (typeof value === 'string' && value.startsWith(DATE_TOKEN)) {
 			return new Date(value.replace(DATE_TOKEN, ''));
 		}
@@ -103,15 +130,25 @@ export const deserializeJSONWithSpecialTypes = <T = Record<string, unknown>>(
 
 		return value;
 	});
+
+	for (const {parent, key} of undefinedValues) {
+		parent[key] = undefined;
+	}
+
+	return result;
 };
 
 export const serializeThenDeserialize = (props: Record<string, unknown>) => {
 	return deserializeJSONWithSpecialTypes(
-		serializeJSONWithSpecialTypes({
-			data: props,
-			indent: 2,
-			staticBase: window.remotion_staticBase,
-		}).serializedString,
+		serializeJSONWithSpecialTypes(
+			{
+				data: props,
+				indent: 2,
+				staticBase: window.remotion_staticBase,
+			},
+			true,
+		).serializedString,
+		true,
 	);
 };
 

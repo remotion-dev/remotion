@@ -5,6 +5,7 @@ import {
 	continueRenderInternal,
 	delayRender,
 	delayRenderInternal,
+	disposeDelayRenderScope,
 	getDelayRenderSuspendedTime,
 	suspendDelayRenderTimeout,
 } from '../delay-render.js';
@@ -157,35 +158,40 @@ test('nested timeout suspension leaves other render scopes running', async () =>
 	}
 });
 
-test('clearing a suspended handle prevents its resume from reviving the timeout', async () => {
-	const environment = {
-		isClientSideRendering: true,
-		isPlayer: false,
-		isReadOnlyStudio: false,
-		isRendering: true,
-		isStudio: false,
-	};
-	const scope: DelayRenderScope = {
-		remotion_attempt: 1,
-		remotion_delayRenderHandles: [],
-		remotion_delayRenderTimeouts: {},
-		remotion_puppeteerTimeout: 2000,
-		remotion_renderReady: true,
-	};
-	const handle = delayRenderInternal({
-		scope,
-		environment,
-		label: null,
-		options: {},
-	});
-	const resume = suspendDelayRenderTimeout(scope, handle);
-	continueRenderInternal({scope, handle, environment, logLevel: 'error'});
-	const elapsed = getDelayRenderSuspendedTime(scope);
-	resume();
-	resume();
-	await new Promise((resolve) => setTimeout(resolve, 20));
-	expect(scope.remotion_renderReady).toBe(true);
-	expect(scope.remotion_cancelledError).toBeUndefined();
-	expect(scope.remotion_delayRenderTimeouts[handle]).toBeUndefined();
-	expect(getDelayRenderSuspendedTime(scope)).toBe(elapsed);
-});
+test.each(['release', 'dispose'])(
+	'%s prevents timeout revival',
+	async (mode) => {
+		const environment = {
+			isClientSideRendering: true,
+			isPlayer: false,
+			isReadOnlyStudio: false,
+			isRendering: true,
+			isStudio: false,
+		};
+		const scope: DelayRenderScope = {
+			remotion_attempt: 1,
+			remotion_delayRenderHandles: [],
+			remotion_delayRenderTimeouts: {},
+			remotion_puppeteerTimeout: 2000,
+			remotion_renderReady: true,
+		};
+		const handle = delayRenderInternal({
+			scope,
+			environment,
+			label: null,
+			options: {},
+		});
+		const resume = suspendDelayRenderTimeout(scope, handle);
+		if (mode === 'dispose') disposeDelayRenderScope(scope);
+		else
+			continueRenderInternal({scope, handle, environment, logLevel: 'error'});
+		const elapsed = getDelayRenderSuspendedTime(scope);
+		resume();
+		resume();
+		await new Promise((resolve) => setTimeout(resolve, 20));
+		expect(scope.remotion_renderReady).toBe(mode === 'release');
+		expect(scope.remotion_cancelledError).toBeUndefined();
+		expect(scope.remotion_delayRenderTimeouts[handle]).toBeUndefined();
+		expect(getDelayRenderSuspendedTime(scope)).toBe(elapsed);
+	},
+);

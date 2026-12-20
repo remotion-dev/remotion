@@ -20,13 +20,15 @@ import {parseEditorRotation, serializeEditorRotation} from '@remotion/sdk';
 
 export const rotateBy = (rotate: string, delta: number) => {
   const degrees = parseEditorRotation(rotate)?.degrees ?? 0;
-  return serializeEditorRotation(degrees + delta);
+  return serializeEditorRotation({degrees: degrees + delta});
 };
 
 console.log(rotateBy('0.25turn', 15)); // '105deg'
 ```
 
 ## Parameters
+
+An object with the following properties:
 
 ### degrees
 

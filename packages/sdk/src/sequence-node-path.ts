@@ -4,10 +4,10 @@ import type {
 	EditorLayer,
 } from './get-timeline-sequence-sort-key';
 
-export type EditorSequenceNodePathResolver = (
-	track: EditorLayer,
-	index: number,
-) => SequenceNodePathInfo | null;
+export type EditorSequenceNodePathResolver = (options: {
+	readonly track: EditorLayer;
+	readonly index: number;
+}) => SequenceNodePathInfo | null;
 
 export type EditorSequenceSourceLocation = {
 	/** The file the JSX element was compiled from. */

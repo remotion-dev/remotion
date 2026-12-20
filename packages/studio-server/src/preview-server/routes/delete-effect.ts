@@ -118,10 +118,7 @@ export const deleteEffectHandler: ApiHandler<
 				})),
 				logLevel,
 				remotionRoot,
-				description: {
-					undoMessage: `↩️  Deletion of ${effectDescription}`,
-					redoMessage: `↪️  Deletion of ${effectDescription}`,
-				},
+				actionLabel: `Delete ${effectDescription}`,
 				entryType: 'delete-effect',
 				suppressHmrOnFileRestore: false,
 				undoRedoNavigation: null,
