@@ -336,6 +336,38 @@ export const backdropCaption = {
 const MovingBackdrop = () => {
 	const frame = useCurrentFrame();
 	const offset = frame * 3.25;
+	if (frame === 4) {
+		return (
+			<AbsoluteFill style={{backgroundColor: 'white'}}>
+				<div
+					style={{
+						position: 'absolute',
+						left: 19.5,
+						translate: '0.5px',
+						top: 20,
+						width: 140,
+						height: 80,
+						backdropFilter: 'brightness(0.5)',
+					}}
+				/>
+				<div
+					style={{
+						position: 'absolute',
+						left: 20.25,
+						top: 105,
+						width: 0.5,
+						height: 20,
+						boxSizing: 'border-box',
+						padding: '0 0.25px',
+						backgroundClip: 'content-box',
+						backgroundColor: 'red',
+						backdropFilter: 'brightness(1)',
+					}}
+				/>
+			</AbsoluteFill>
+		);
+	}
+
 	return (
 		<AbsoluteFill style={{backgroundColor: '#122848'}}>
 			<div
@@ -374,6 +406,6 @@ export const movingBackdrop = {
 	width: 200,
 	height: 140,
 	fps: 30,
-	durationInFrames: 4,
+	durationInFrames: 5,
 	component: MovingBackdrop,
 };

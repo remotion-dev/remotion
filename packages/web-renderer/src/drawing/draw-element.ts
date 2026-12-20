@@ -98,7 +98,7 @@ export const drawElement = async ({
 	}
 
 	let blurred = false;
-	let paintBox = rect;
+	let borderBox = rect;
 	const {backdropFilter} = computedStyle;
 	// Skip the user-agent check and list parsing on ordinary elements.
 	const chromiumBackdrop =
@@ -133,7 +133,16 @@ export const drawElement = async ({
 		// Chromium snaps layout edges before sampling the backdrop. Keep CSS
 		// transforms separate so subpixel translations retain their displacement.
 		const panel =
-			chromiumBackdrop && !hasCssTransform && scale === 1
+			chromiumBackdrop &&
+			!hasCssTransform &&
+			scale === 1 &&
+			// Individual translations can already land on an integral sample box.
+			![
+				rect.x + totalMatrix.e,
+				rect.y + totalMatrix.f,
+				rect.width,
+				rect.height,
+			].every(Number.isInteger)
 				? snapGradientBox(rect)
 				: rect;
 		const left = panel.x + totalMatrix.e;
@@ -188,7 +197,7 @@ export const drawElement = async ({
 			height: panel.height * scale,
 			scale,
 		});
-		if (blurred && radius === 0) paintBox = panel;
+		if (blurred && radius === 0) borderBox = panel;
 		if (!blurred) internalState.onBackdropBlurFailure?.();
 	}
 
@@ -347,7 +356,8 @@ export const drawElement = async ({
 				snapGradientBox,
 				backgroundImage: layer.backgroundImage,
 				context,
-				rect: fillRect ?? paintBox,
+				// Resolve padding and content insets before snapping the fill.
+				rect: fillRect ?? rect,
 				backgroundColor:
 					i === last && !(blurred && radius > 0)
 						? backgroundColor
@@ -402,7 +412,7 @@ export const drawElement = async ({
 			drawBorder({
 				element,
 				ctx: context,
-				rect: paintBox,
+				rect: borderBox,
 				borderRadius,
 				computedStyle,
 			});
