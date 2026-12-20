@@ -709,14 +709,17 @@ export const processNode = async ({
 		}
 
 		if (needsGroup) {
+			// The subtree is measured in layout coordinates. Merge both boxes on
+			// the same raster grid before rounding the texture outwards.
+			const bounds = getBiggestBoundingClientRect(
+				element,
+				{includePaintOutsets: true, scope: 'subtree', filterRoot},
+				precompositing.needsSvgClip !== null || opacity < 1,
+			);
 			precomposeRect = roundToExpandRect(
 				getWiderRectAndExpand({
 					firstRect: precomposeRect,
-					secondRect: getBiggestBoundingClientRect(
-						element,
-						{includePaintOutsets: true, scope: 'subtree', filterRoot},
-						precompositing.needsSvgClip !== null || opacity < 1,
-					),
+					secondRect: plane?.toRaster(bounds) ?? bounds,
 				}),
 			);
 		}

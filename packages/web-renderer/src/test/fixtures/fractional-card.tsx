@@ -2,6 +2,7 @@ import {useCurrentFrame} from 'remotion';
 
 export const fractionalCard = (
 	mode:
+		| 'isolated-gradient'
 		| 'perspective'
 		| 'orthographic'
 		| 'translated'
@@ -44,6 +45,21 @@ export const fractionalCard = (
 						backgroundImage: vertical
 							? 'linear-gradient(red 20%,blue 20%)'
 							: 'linear-gradient(90deg,red 20%,blue 20%)',
+					}}
+				/>
+			);
+		if (mode === 'isolated-gradient')
+			return (
+				<div
+					style={{
+						position: 'absolute',
+						left: 30 + offset,
+						top: 36 + offset,
+						width: 100,
+						height: 100,
+						opacity: 0.8,
+						backgroundImage: 'linear-gradient(orange,blue)',
+						transform: 'perspective(450px) rotateY(25deg)',
 					}}
 				/>
 			);

@@ -1603,6 +1603,7 @@ test.for([
 	'nested-zoom',
 	'viewport-zoom',
 	'viewport-zoom-y',
+	'isolated-gradient',
 	'nested-edge-span',
 	'nested-crossing',
 	'nested-translucent',
