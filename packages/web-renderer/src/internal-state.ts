@@ -87,6 +87,13 @@ export const makeInternalState = ({
 			value: number;
 			applied: boolean;
 		} | null,
+		projectedBackdrop: null as {
+			element: Element;
+			canvas: OffscreenCanvas;
+			parent: DOMRect;
+			rect: DOMRect;
+			matrix: DOMMatrix;
+		} | null,
 		generatedHostMatrix: null as DOMMatrix | null,
 		onBackdropBlurFailure: null as (() => void) | null,
 		getDrawn3dPixels: () => drawnPrecomposedPixels,

@@ -820,6 +820,22 @@ export const processNode = async ({
 			!('filter' in OffscreenCanvasRenderingContext2D.prototype)
 				? filter
 				: null;
+		// The isolated layer is initially transparent. Its root must sample the
+		// paint behind the plane before filtering in local coordinates.
+		const projectedBackdrop =
+			is3DPrecomposition &&
+			computedStyle.backdropFilter &&
+			computedStyle.backdropFilter !== 'none' &&
+			!fullLayer.projectedRect &&
+			scale === layerScale
+				? {
+						element,
+						canvas: context.canvas,
+						parent: parentRect,
+						rect: layerRect,
+						matrix: totalMatrix,
+					}
+				: null;
 		const tempContext = await createLayer({
 			cssFilterSurface: cssFilter !== null,
 			transparent: true,
@@ -830,6 +846,7 @@ export const processNode = async ({
 				filterRoot !== internalState.filterRoot ||
 				generatedOpacity ||
 				generatedHostMatrix ||
+				projectedBackdrop ||
 				!internalState.layoutTranslation.scrollRoot ||
 				outer.x ||
 				outer.y ||
@@ -840,6 +857,7 @@ export const processNode = async ({
 							filterRoot,
 							disableTextSnap,
 							generatedHostMatrix,
+							projectedBackdrop,
 							generatedOpacity,
 							layoutTranslation: {
 								scrollRoot:

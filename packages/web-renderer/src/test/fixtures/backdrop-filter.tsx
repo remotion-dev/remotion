@@ -332,3 +332,51 @@ export const backdropCaption = {
 	fps: 30,
 	component: BackdropCaption,
 };
+
+const ProjectedBackdrop = () => {
+	const frame = useCurrentFrame();
+	return (
+		<AbsoluteFill style={{backgroundColor: 'black'}}>
+			{[4, 52, 65, 86, 98, 152].map((left, index) => {
+				const stripe = index % 2 === 1;
+				return (
+					<div
+						key={left}
+						style={{
+							position: 'absolute',
+							left,
+							top: 40,
+							width: stripe ? 2 : 10,
+							height: 16,
+							backgroundColor: stripe && frame === 1 ? 'white' : '#530020',
+						}}
+					/>
+				);
+			})}
+			<div
+				style={{
+					position: 'absolute',
+					left: 24,
+					top: 12,
+					width: 112,
+					height: 72,
+					transform:
+						frame === 0
+							? 'perspective(500px) rotateY(15deg)'
+							: 'perspective(500px) rotateX(-25deg)',
+					// Contrast preserves the white stripes unless the blur spreads their light first.
+					backdropFilter: frame === 0 ? 'contrast(3)' : 'blur(4px) contrast(3)',
+				}}
+			/>
+		</AbsoluteFill>
+	);
+};
+
+export const projectedBackdrop = {
+	id: 'projected-backdrop',
+	width: 160,
+	height: 96,
+	fps: 30,
+	durationInFrames: 2,
+	component: ProjectedBackdrop,
+};

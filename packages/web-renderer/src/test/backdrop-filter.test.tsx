@@ -17,6 +17,7 @@ import {
 	colorBackdropCases,
 	roundedBackdropCases,
 	filteredParent,
+	projectedBackdrop,
 } from './fixtures/backdrop-filter';
 import {
 	captureNativeReference,
@@ -54,7 +55,14 @@ test.runIf(server.browser === 'chromium').for([
 		});
 	await expectNativePixels({
 		columns: card ? 3 : 5,
-		cases: card ? [...cases, {composition: filteredParent, frame: 0}] : cases,
+		cases: card
+			? [
+					...cases,
+					{composition: filteredParent, frame: 0},
+					{composition: projectedBackdrop, frame: 0},
+					{composition: projectedBackdrop, frame: 1},
+				]
+			: cases,
 	});
 });
 

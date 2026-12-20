@@ -169,6 +169,7 @@ const createHelperCanvas = ({
 export const transformIn3d = ({
 	matrix,
 	sourceCanvas,
+	requireTexture = false,
 	adjustment,
 	sourceRect,
 	destRect,
@@ -178,6 +179,7 @@ export const transformIn3d = ({
 	sourceRect: DOMRect;
 	matrix: DOMMatrix;
 	sourceCanvas: OffscreenCanvas | HTMLCanvasElement;
+	requireTexture?: boolean;
 	adjustment: Float32Array | null;
 	destRect: DOMRect;
 	internalState: InternalState;
@@ -192,7 +194,7 @@ export const transformIn3d = ({
 	// An affine draw alone would silently discard the color adjustment.
 	// Let the backdrop renderer apply its complete Canvas 2D filter instead.
 	if (
-		adjustment &&
+		(adjustment || requireTexture) &&
 		(gl.isContextLost() ||
 			gl.drawingBufferWidth !== canvas.width ||
 			gl.drawingBufferHeight !== canvas.height ||
