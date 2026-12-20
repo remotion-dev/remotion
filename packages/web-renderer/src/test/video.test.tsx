@@ -1,3 +1,4 @@
+import {invert} from '@remotion/effects/invert';
 import {Video} from '@remotion/media';
 import {TransitionSeries, linearTiming} from '@remotion/transitions';
 import {Input} from 'mediabunny';
@@ -156,8 +157,10 @@ test('closes the decoded frame when onVideoFrame throws', async ({
 	expect(close).toHaveBeenCalledTimes(1);
 });
 
-for (const nested of [false, true]) {
-	test(`frame cap preserves fitting, nested=${nested}`, async (t) => {
+for (const mode of ['plain', 'nested', 'frame callback', 'effect']) {
+	test(`frame cap preserves fitting for ${mode} video`, async (t) => {
+		const nested = mode === 'nested';
+		const onFrame = vi.fn();
 		if (nested && !supportsNativeHtmlInCanvas()) {
 			t.skip();
 			return;
@@ -173,6 +176,8 @@ for (const nested of [false, true]) {
 					src={staticFile('2997fps.webm')}
 					muted
 					className="capped-video"
+					onVideoFrame={mode === 'frame callback' ? onFrame : undefined}
+					effects={mode === 'effect' ? [invert()] : undefined}
 					maxCanvasSinkFrameSize={{width: 64}}
 					style={{width: 432, height: 300}}
 				/>
@@ -205,11 +210,12 @@ for (const nested of [false, true]) {
 			c.classList.contains('capped-video'),
 		)!;
 		expect([canvas.width, canvas.height]).toEqual(
-			nested ? [128, 72] : [64, 36],
+			mode === 'plain' ? [64, 36] : [128, 72],
 		);
 		expect(Internals.videoCanvasFrameSizes.get(canvas)).toEqual(
-			nested ? undefined : {width: 128, height: 72},
+			mode === 'plain' ? {width: 128, height: 72} : undefined,
 		);
+		if (mode === 'frame callback') expect(onFrame).toHaveBeenCalled();
 	});
 }
 
