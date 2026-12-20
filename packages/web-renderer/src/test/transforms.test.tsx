@@ -11,6 +11,7 @@ import {
 } from '../drawing/has-hard-image-edges';
 import {renderFramesOnWeb, renderStillOnWeb} from '../render-still-on-web';
 import {createPaintOrderTraversal} from '../walk-tree';
+import {makeNativeGrid, expectExactPixels} from './expect-native-pixels';
 import {accumulatedTransforms} from './fixtures/accumulated-transforms';
 import {complexNestedSvg} from './fixtures/complex-nested-svg';
 import '../symbol-dispose';
@@ -310,59 +311,57 @@ test('keeps solid rotations behind a flat ancestor sharp at full and half opacit
 });
 
 // Project the same 5 x 50 strip on either side of the inverse-scale limit.
-test.for([
-	{
-		generated: false,
-		flat: false,
-		width: 1000,
-		height: 100,
-		transform: 'translate3d(-5px,8px,-300px) scaleX(0.015)',
-	},
-	{
-		generated: false,
-		flat: false,
-		width: 3000,
-		height: 100,
-		transform: 'translate3d(-5px,8px,-300px) scaleX(0.005)',
-	},
-	{
-		generated: false,
-		flat: false,
-		width: 100,
-		height: 3000,
-		transform: 'translate3d(8px,-5px,-300px) scaleY(0.005)',
-	},
-	// A singular 3D transform can still have a nonzero projected area.
-	{
-		generated: false,
-		flat: true,
-		width: 3000,
-		height: 50,
-		transform: 'rotateY(45deg) scale3d(0.005,1,0)',
-	},
+test('matches native visibility of compressed solids', async (t) => {
+	if (t.task.file.projectName !== 'chromium' || hasHardImageEdges())
+		return t.skip();
+	const cases = [
+		{
+			generated: false,
+			flat: false,
+			width: 1000,
+			height: 100,
+			transform: 'translate3d(-5px,8px,-300px) scaleX(0.015)',
+		},
+		{
+			generated: false,
+			flat: false,
+			width: 3000,
+			height: 100,
+			transform: 'translate3d(-5px,8px,-300px) scaleX(0.005)',
+		},
+		{
+			generated: false,
+			flat: false,
+			width: 100,
+			height: 3000,
+			transform: 'translate3d(8px,-5px,-300px) scaleY(0.005)',
+		},
+		// A singular 3D transform can still have a nonzero projected area.
+		{
+			generated: false,
+			flat: true,
+			width: 3000,
+			height: 50,
+			transform: 'rotateY(45deg) scale3d(0.005,1,0)',
+		},
 
-	{
-		generated: true,
-		flat: true,
-		width: 3000,
-		height: 50,
-		transform: 'translateX(-5px) rotateY(45deg) scale3d(0.005,1,0)',
-	},
-	{
-		generated: true,
-		flat: true,
-		width: 3000,
-		height: 50,
-		transform: 'translateX(-5px) scale3d(0.005,1,1)',
-	},
-])(
-	'matches native visibility of a compressed solid at $transform',
-	async ({flat, generated, ...plane}, t) => {
-		if (t.task.file.projectName !== 'chromium' || hasHardImageEdges())
-			return t.skip();
-		await page.viewport(64, 64);
+		{
+			generated: true,
+			flat: true,
+			width: 3000,
+			height: 50,
+			transform: 'translateX(-5px) rotateY(45deg) scale3d(0.005,1,0)',
+		},
+		{
+			generated: true,
+			flat: true,
+			width: 3000,
+			height: 50,
+			transform: 'translateX(-5px) scale3d(0.005,1,1)',
+		},
+	].map(({flat, generated, ...plane}, i) => {
 		const composition = {
-			id: 'thin-cropped-face',
+			id: 'thin-cropped-face-' + i,
 			width: 64,
 			height: 64,
 			fps: 30,
@@ -399,23 +398,33 @@ test.for([
 				</div>
 			),
 		};
-		const native = await captureNativeReference(composition, 0, {
-			omitBackground: true,
+
+		return {composition, frame: 0};
+	});
+	// Capture one native grid, but keep each export's own 64px viewport.
+	// The crop fallback depends on the plane crossing the viewport edge.
+	const {innerWidth, innerHeight} = window;
+	t.onTestFinished(() => page.viewport(innerWidth, innerHeight));
+	const grid = makeNativeGrid({cases, columns: 3}, 'white');
+	await page.viewport(grid.width, grid.height);
+	const native = await captureNativeReference(grid, 0, {omitBackground: false});
+	const ctx = new OffscreenCanvas(grid.width, grid.height).getContext('2d')!;
+	await page.viewport(grid.cellWidth, grid.cellHeight);
+	for (const [index, {composition, frame}] of cases.entries()) {
+		const x = (index % grid.columns) * grid.cellWidth;
+		const y = Math.floor(index / grid.columns) * grid.cellHeight;
+		const result = await renderStillOnWeb({
+			composition,
+			frame,
+			licenseKey: 'free-license',
+			inputProps: {},
+			allowHtmlInCanvas: false,
 		});
-		const actual = await (
-			await renderStillOnWeb({
-				composition,
-				frame: 0,
-				licenseKey: 'free-license',
-				inputProps: {},
-				allowHtmlInCanvas: false,
-			})
-		).blob({format: 'png'});
-		expect((await compareNativePixels(native, actual)).mismatchedPixels).toBe(
-			0,
-		);
-	},
-);
+		ctx.drawImage(await result.canvas(), x, y);
+	}
+
+	await expectExactPixels(grid, native, await ctx.canvas.convertToBlob());
+});
 
 // Include both shrinking and magnifying planes. A constant perspective
 // divisor can still place the far edge close to a coverage threshold.
