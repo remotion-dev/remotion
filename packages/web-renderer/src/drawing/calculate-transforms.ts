@@ -678,12 +678,15 @@ const composeTransforms = (
 			}
 
 			if (text) textParent = bounds;
-			const snap = text ? snapTextOffset : Math.round;
+			// Recover layout units only on axes where a measured translation
+			// was subtracted. Preserve unsnapped precision on the other axis.
+			const snapX = text || pendingX ? snapTextOffset : Math.round;
+			const snapY = text || pendingY ? snapTextOffset : Math.round;
 			left +=
-				snap(bounds.left - (parent?.left ?? origin?.x ?? 0) - pendingX) +
+				snapX(bounds.left - (parent?.left ?? origin?.x ?? 0) - pendingX) +
 				pendingX;
 			top +=
-				snap(bounds.top - (parent?.top ?? origin?.y ?? 0) - pendingY) +
+				snapY(bounds.top - (parent?.top ?? origin?.y ?? 0) - pendingY) +
 				pendingY;
 			pendingX = 0;
 			pendingY = 0;
