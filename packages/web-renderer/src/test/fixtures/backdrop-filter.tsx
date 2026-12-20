@@ -339,11 +339,17 @@ const NestedBackdrop = () => {
 		<div
 			style={{
 				position: 'absolute',
-				left: frame === 6 ? -16 : 48,
+				left:
+					frame === 6 || frame === 8 || frame === 12
+						? -16
+						: frame === 9
+							? 120
+							: 48,
+				borderRadius: frame >= 10 && frame !== 12 ? 12 : 0,
 				top: 36,
 				width: 128,
 				height: 52,
-				backdropFilter: 'invert(1)',
+				backdropFilter: frame === 12 ? 'blur(4px)' : 'invert(1)',
 			}}
 		>
 			{frame === 5 ? (
@@ -369,9 +375,22 @@ const NestedBackdrop = () => {
 					top: 28,
 					width: 224,
 					height: 124,
-					background: frame === 0 ? 'transparent' : '#ff000080',
+					background:
+						frame === 0 || frame === 13
+							? 'transparent'
+							: frame === 14
+								? '#2596ba40'
+								: frame === 15
+									? '#ff0000bf'
+									: '#ff000080',
 					backdropFilter: frame === 4 ? 'invert(1)' : 'blur(8px)',
-					borderRadius: frame === 3 ? 20 : 0,
+					borderRadius: frame === 3 || frame === 11 ? 20 : 0,
+					overflow:
+						frame === 8 || frame === 12
+							? 'hidden'
+							: frame === 9
+								? 'clip'
+								: 'visible',
 				}}
 			>
 				{frame === 2 ? (
@@ -398,5 +417,5 @@ export const nestedBackdrop = {
 	width: 320,
 	height: 180,
 	fps: 30,
-	durationInFrames: 8,
+	durationInFrames: 16,
 } as const;

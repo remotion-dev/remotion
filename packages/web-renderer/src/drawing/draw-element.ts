@@ -58,6 +58,7 @@ const nestedBounds = (
 	scale: number,
 ) => {
 	if (!element.firstElementChild) return null;
+	let bounds: DOMRect | null = null;
 	const descendants = element.getElementsByTagName('*');
 	for (let i = 0; i < descendants.length; i++) {
 		const style = getComputedStyle(descendants[i]);
@@ -67,7 +68,7 @@ const nestedBounds = (
 			style.display === 'none'
 		)
 			continue;
-		const bounds = getBiggestBoundingClientRect(
+		bounds ??= getBiggestBoundingClientRect(
 			element,
 			{
 				scope: 'subtree',
@@ -76,36 +77,47 @@ const nestedBounds = (
 			},
 			'stacked-gradient',
 		);
-		// Snap outwards on the destination grid, preserving visible overflow.
-		const x = Math.max(0, Math.floor((bounds.left - parent.left) * scale));
-		const y = Math.max(0, Math.floor((bounds.top - parent.top) * scale));
-		const right = Math.ceil(
-			(Math.min(bounds.right, parent.right) - parent.left) * scale,
-		);
-		const bottom = Math.ceil(
-			(Math.min(bounds.bottom, parent.bottom) - parent.top) * scale,
-		);
-		const width = right - x;
-		const height = bottom - y;
-		if (
-			!(
-				width > 0 &&
-				height > 0 &&
-				width <= 16384 &&
-				height <= 16384 &&
-				width * height <= 16 * 1024 ** 2
-			)
-		)
-			return null;
-		return new DOMRect(
-			parent.left + x / scale,
-			parent.top + y / scale,
-			width / scale,
-			height / scale,
+		// Overflow clips the output, but each filter needs its full input box.
+		const box = descendants[i].getBoundingClientRect();
+		if (!box.width || !box.height) continue;
+		const left = Math.min(box.left, bounds.left);
+		const top = Math.min(box.top, bounds.top);
+		bounds = new DOMRect(
+			left,
+			top,
+			Math.max(box.right, bounds.right) - left,
+			Math.max(box.bottom, bounds.bottom) - top,
 		);
 	}
 
-	return null;
+	if (!bounds) return null;
+	// Snap outwards on the destination grid, preserving visible overflow.
+	const x = Math.max(0, Math.floor((bounds.left - parent.left) * scale));
+	const y = Math.max(0, Math.floor((bounds.top - parent.top) * scale));
+	const right = Math.ceil(
+		(Math.min(bounds.right, parent.right) - parent.left) * scale,
+	);
+	const bottom = Math.ceil(
+		(Math.min(bounds.bottom, parent.bottom) - parent.top) * scale,
+	);
+	const width = right - x;
+	const height = bottom - y;
+	if (
+		!(
+			width > 0 &&
+			height > 0 &&
+			width <= 16384 &&
+			height <= 16384 &&
+			width * height <= 16 * 1024 ** 2
+		)
+	)
+		return null;
+	return new DOMRect(
+		parent.left + x / scale,
+		parent.top + y / scale,
+		width / scale,
+		height / scale,
+	);
 };
 
 export const drawElement = async ({
@@ -229,6 +241,33 @@ export const drawElement = async ({
 			bounds.top >= box.top &&
 			bounds.right <= box.right &&
 			bounds.bottom <= box.bottom;
+		// Chromium mirrors blur samples at a clipping backdrop root's edge.
+		// Transparent padding outside that edge would fade the visible tint.
+		let sample = panel;
+		const root = internalState.backdropRoot?.element;
+		if (
+			root &&
+			root === element.parentElement &&
+			!colorFilter &&
+			!radius &&
+			totalMatrix.isIdentity &&
+			scale === 1
+		) {
+			const style = getComputedStyle(root);
+			if (style.overflow === 'hidden' || style.overflow === 'clip') {
+				const clip = root.getBoundingClientRect();
+				sample = getNarrowerRect({
+					firstRect: panel,
+					secondRect: new DOMRect(
+						Math.round(clip.left - parentRect.left),
+						Math.round(clip.top - parentRect.top),
+						Math.round(clip.right) - Math.round(clip.left),
+						Math.round(clip.bottom) - Math.round(clip.top),
+					),
+				});
+			}
+		}
+
 		blurred = await drawBackdrop({
 			colorState: chromiumBackdrop ? internalState : null,
 			paintCaption: contained
@@ -292,10 +331,10 @@ export const drawElement = async ({
 			context,
 			ownerDocument: element.ownerDocument,
 			filter: computedStyle.backdropFilter,
-			left: (panel.x + totalMatrix.e) * scale,
-			top: (panel.y + totalMatrix.f) * scale,
-			width: panel.width * scale,
-			height: panel.height * scale,
+			left: (sample.x + totalMatrix.e) * scale,
+			top: (sample.y + totalMatrix.f) * scale,
+			width: sample.width * scale,
+			height: sample.height * scale,
 			scale,
 		});
 		if (!blurred) internalState.onBackdropBlurFailure?.();

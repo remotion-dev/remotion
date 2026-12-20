@@ -200,16 +200,24 @@ const maskCorners = ({
 					? softwareMask[offset + 3] / 255
 					: cornerCoverage(x, y, radius, clip);
 				if (coverage >= 1) continue;
-				if (data[offset + 3] !== 255) return false;
-				const alpha = Math.round(255 * Math.max(0, coverage));
+				const sourceAlpha = data[offset + 3];
+				// ImageData exposes straight color. Apply coverage to premultiplied
+				// channels and alpha before returning to straight color.
+				const maskAlpha = Math.round(255 * Math.max(0, coverage));
+				// Software uses an integer multiplier from 1 to 256.
+				const cover = (value: number) =>
+					softwareMask
+						? (value * (maskAlpha + 1)) >> 8
+						: Math.round(255 * fround(fround(value / 255) * coverage));
+				const alpha = sourceAlpha === 255 ? maskAlpha : cover(sourceAlpha);
 				data[offset + 3] = alpha;
 				if (!alpha) continue;
 				for (let channel = offset; channel < offset + 3; channel++) {
-					// Software uses an integer multiplier from 1 to 256.
-					const value = softwareMask
-						? (data[channel] * (alpha + 1)) >> 8
-						: Math.round(255 * fround(fround(data[channel] / 255) * coverage));
-					data[channel] = (255 * value) / alpha;
+					const value =
+						sourceAlpha === 255
+							? data[channel]
+							: Math.round((data[channel] * sourceAlpha) / 255);
+					data[channel] = (255 * cover(value)) / alpha;
 				}
 			}
 
