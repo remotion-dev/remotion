@@ -287,6 +287,16 @@ export const drawText = ({
 					(layerTop === null ? y : snapTextOffset(y - layerTop) + layerTop) -
 					parentRect.y;
 				if (m && m.d === scale && m.b === 0 && m.c === 0 && m.a === scale) {
+					if (textMeasurement.pivotY !== null && layerTop !== null) {
+						// Quantize the distance from the pivot before adding the surface translation.
+						const local = snapTextOffset(y - layerTop);
+						return (
+							Math.round(Math.fround(local * scale)) / scale +
+							layerTop -
+							parentRect.y
+						);
+					}
+
 					const device = localY * scale + m.f;
 					// Round at canvas float precision in the original device space.
 					// Subtracting a fractional cutout can otherwise shift exact half pixels.

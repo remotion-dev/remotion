@@ -892,3 +892,102 @@ test.for([
 		).toBe(0);
 	}
 });
+
+test.for(['vertical', 'animated', 'fractional'] as const)(
+	'preserves the %s scale pivot across opacity',
+	async (mode, t) => {
+		if (t.task.file.projectName !== 'chromium') return t.skip();
+		const baselines: number[] = [];
+		const proto = OffscreenCanvasRenderingContext2D.prototype;
+		const paint = proto.fillText;
+		const spy = vi.spyOn(proto, 'fillText').mockImplementation(function (
+			this: OffscreenCanvasRenderingContext2D,
+			...args: Parameters<typeof paint>
+		) {
+			const [text, , y] = args;
+			if (text === 'A') {
+				const m = this.getTransform();
+				baselines.push(m.d * y + m.f);
+			}
+
+			paint.apply(this, args);
+		});
+		t.onTestFinished(() => {
+			spy.mockRestore();
+		});
+		const vertical = mode === 'vertical';
+		const render = async (top: number, dy: number) =>
+			(
+				await renderStillOnWeb({
+					composition: {
+						...composition,
+						width: 640,
+						height: 540,
+						component: () => (
+							<div
+								style={{
+									position: 'absolute',
+									inset: 0,
+									font: '200px/300px Arial',
+									transform: vertical ? undefined : 'scale(2)',
+									transformOrigin: '0 0',
+								}}
+							>
+								<div
+									style={{
+										position: 'relative',
+										top,
+										transform: vertical ? 'scaleY(0.5)' : 'scale(0.5)',
+										transformOrigin: '0 0',
+										opacity: 0.5,
+									}}
+								>
+									<div
+										style={{
+											opacity: vertical ? 1 : 0.5,
+											transform: vertical
+												? undefined
+												: 'scale(' +
+													(mode === 'fractional' ? 1.5 : 2) +
+													') translateY(' +
+													dy +
+													'px)',
+											transformOrigin: '0 0',
+										}}
+									>
+										A
+									</div>
+								</div>
+							</div>
+						),
+					},
+					frame: 0,
+					scale: 1,
+					licenseKey: 'free-license',
+					inputProps: {},
+					allowHtmlInCanvas: false,
+				})
+			).blob({format: 'png'});
+		for (const dy of vertical ? [0] : [0, 0.125, 0.25]) {
+			const ref = await render(0, dy);
+			expect(
+				(await compareNativePixels(ref, await render(0.25, dy)))
+					.mismatchedPixels,
+			).toBe(0);
+		}
+
+		// Matching two stationary frames would also pass the pixel comparison.
+		if (!vertical) {
+			const step = (mode === 'fractional' ? 1.5 : 2) * 0.125;
+			const [first] = baselines;
+			expect(baselines).toEqual([
+				first,
+				first,
+				first + step,
+				first + step,
+				first + 2 * step,
+				first + 2 * step,
+			]);
+		}
+	},
+);

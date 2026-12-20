@@ -769,6 +769,45 @@ export const processNode = async ({
 			filter &&
 			!filter.includes('url(') &&
 			getLinearLayers(computedStyle) !== null;
+		// Precomposed surfaces use the unsnapped box transform. Retain the
+		// text pivot separately so it still rounds as it did outside the group.
+		const scaledPivot =
+			totalMatrix.d !== 1 &&
+			totalMatrix.is2D &&
+			totalMatrix.d > 0 &&
+			totalMatrix.a > 0 &&
+			(totalMatrix.a === totalMatrix.d ||
+				(scale === 1 &&
+					unfilteredOpacity &&
+					Boolean(element.textContent?.trim()))) &&
+			totalMatrix.b === 0 &&
+			totalMatrix.c === 0;
+		const pivot =
+			(unitTransform || scaledPivot) &&
+			(scale === 1 || internalState.textPivotY !== null) &&
+			!internalState.disableTextSnap
+				? transforms.getScaledTextOrigin(internalState.textPivotY)
+				: null;
+		// Convert the correction to local CSS pixels. A non-uniform layer
+		// applies the vertical scale when compositing its texture.
+		const pivotOffset =
+			(internalState.textPivotOffset + (pivot?.offset ?? 0)) *
+			(scaledPivot ? 1 / totalMatrix.d : 1);
+		const textPivotY = pivot?.top ?? internalState.textPivotY;
+		// Non-uniform opacity layers rasterize at unit density before
+		// resampling. Align that grid to the corrected baseline and expand
+		// outwards so moving its origin never cuts off the original ink.
+		if (pivot && scaledPivot && totalMatrix.a !== totalMatrix.d) {
+			const originY = pivot.top + pivotOffset;
+			const y = Math.floor(precomposeRect.top - originY) + originY;
+			precomposeRect = new DOMRect(
+				precomposeRect.x,
+				y,
+				precomposeRect.width,
+				Math.ceil(precomposeRect.bottom - y),
+			);
+		}
+
 		const fullLayer = getPrecomposedLayerGeometry({
 			dimensions,
 			precomposeRect,
@@ -812,26 +851,6 @@ export const processNode = async ({
 			pixelHeight: layerPixelHeight,
 		} = layer;
 
-		// Precomposed surfaces use the unsnapped box transform. Retain the
-		// text pivot separately so it still rounds as it did outside the group.
-		const scaledPivot =
-			layerScale !== scale &&
-			totalMatrix.is2D &&
-			layerScale === scale * totalMatrix.d &&
-			totalMatrix.b === 0 &&
-			totalMatrix.c === 0;
-		const pivot =
-			(unitTransform || scaledPivot) &&
-			(scale === 1 || internalState.textPivotY !== null) &&
-			!internalState.disableTextSnap
-				? transforms.getScaledTextOrigin(internalState.textPivotY)
-				: null;
-		// The next surface applies layerScale when painting glyphs. Express
-		// the parent's correction in local CSS pixels to avoid scaling it twice.
-		const pivotOffset =
-			(internalState.textPivotOffset + (pivot?.offset ?? 0)) *
-			(scaledPivot ? scale / layerScale : 1);
-		const textPivotY = pivot?.top ?? internalState.textPivotY;
 		const inheritedY = pivot ? 0 : transforms.getTextAncestorY();
 		const outer = transforms.getOuterTranslation();
 		// The layer walk stops at this element, so preserve exclusions from
@@ -1118,7 +1137,7 @@ export const processNode = async ({
 				needsGroup &&
 				// Direct text needs the same group rounding as text inside a span.
 				(element.childElementCount > 0 ||
-					element.textContent?.trim() ||
+					Boolean(element.textContent?.trim()) ||
 					hasGeneratedBoxes(element)) &&
 				/Chrome\/|Chromium\//.test(userAgent) &&
 				(scale === 1 ||
