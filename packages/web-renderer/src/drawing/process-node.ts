@@ -2,6 +2,7 @@ import {Internals, type LogLevel} from 'remotion';
 import {getBiggestBoundingClientRect} from '../get-biggest-bounding-client-rect';
 import type {InternalState} from '../internal-state';
 import {createLayer} from '../take-screenshot';
+import {splitAtTopLevel} from './background-image-rect';
 import {
 	calculateTransforms,
 	hasOwnFractionalScroll,
@@ -59,6 +60,7 @@ import {
 	wrapsSingleFill,
 	setOpacity,
 } from './opacity';
+import {parseLinearGradient} from './parse-linear-gradient';
 import {roundToExpandRect} from './round-to-expand-rect';
 import {scaleRect} from './scale-rect';
 import {createSvgClipMask, drawWebKitClipFill} from './svg-clip-mask';
@@ -227,7 +229,9 @@ export const getProjectedFill = (
 			return {in3DGroup, ...snapped};
 	}
 
-	if (in3DGroup && !supportsProjectedGroups(agent)) return null;
+	// A nested face is composited into its parent's local surface. Even on
+	// software Chrome it must use the same grid for depth sorting and paint.
+	if (in3DGroup && !origin && !supportsProjectedGroups(agent)) return null;
 	// Accelerated Chromium applies solid face opacity before edge
 	// coverage, including when perspective makes the divisor vary by pixel.
 	if (opacity !== 1 && hasHardImageEdges()) return null;
@@ -336,6 +340,34 @@ const getTexturePlacement = (
 	};
 };
 
+// A single axial gradient is constant across the other axis. It can use
+// the depth-adjusted sampling rate without stretching unrelated content.
+const gradientDepth = (
+	element: Element,
+	style: CSSStyleDeclaration,
+	matrix: DOMMatrix,
+) => {
+	if (
+		(!matrix.m13 && !matrix.m23) ||
+		matrix.m44 !== 1 ||
+		element.hasChildNodes() ||
+		!style.backgroundImage.startsWith('linear-gradient(') ||
+		splitAtTopLevel(style.backgroundImage, ',').length !== 1 ||
+		style.backgroundSize !== 'auto' ||
+		style.borderWidth !== '0px' ||
+		style.borderRadius !== '0px' ||
+		style.boxShadow !== 'none' ||
+		style.outlineStyle !== 'none' ||
+		style.filter !== 'none' ||
+		!/Chrome\/|Chromium\//.test(navigator.userAgent) ||
+		hasGeneratedBoxes(element)
+	)
+		return null;
+	const gradient = parseLinearGradient(style.backgroundImage);
+	if (!gradient || gradient.angle % 90 !== 0) return null;
+	return gradient.angle % 180 === 0 ? matrix.m23 : matrix.m13;
+};
+
 export const processNode = async ({
 	textMeasurement,
 	element,
@@ -420,6 +452,7 @@ export const processNode = async ({
 			)
 		: parentRect;
 	const rasterParent = plane ? projectedParent : parentRect;
+	const rasterDimensions = plane?.toRaster(dimensions) ?? dimensions;
 	const totalMatrix = plane?.matrix ?? measuredMatrix;
 	const filterRoot =
 		'filter' in CanvasRenderingContext2D.prototype
@@ -477,7 +510,7 @@ export const processNode = async ({
 	) {
 		target.solid = {
 			rect: transformDOMRect({
-				rect: plane?.toRaster(dimensions) ?? dimensions,
+				rect: rasterDimensions,
 				matrix: totalMatrix,
 			}),
 			color: computedStyle.backgroundColor,
@@ -544,8 +577,8 @@ export const processNode = async ({
 	}
 
 	const rect = new DOMRect(
-		dimensions.left - parentRect.x,
-		dimensions.top - parentRect.y,
+		rasterDimensions.left - rasterParent.x,
+		rasterDimensions.top - rasterParent.y,
 		dimensions.width,
 		dimensions.height,
 	);
@@ -940,8 +973,12 @@ export const processNode = async ({
 			filter &&
 			!filter.includes('url(') &&
 			getLinearLayers(computedStyle) !== null;
+		const depth = is3DPrecomposition
+			? gradientDepth(element, computedStyle, totalMatrix)
+			: null;
 		const fullLayer = getPrecomposedLayerGeometry({
-			dimensions,
+			gradientDepth: depth,
+			dimensions: rasterDimensions,
 			precomposeRect,
 			totalMatrix,
 			parentRect: rasterParent,
@@ -1402,7 +1439,12 @@ export const processNode = async ({
 
 		// Chrome samples an explicitly scaled layer with finer interpolation
 		// than a layer enlarged by perspective division at the same zoom.
-		if (fullLayer.projectedRect && totalMatrix.m44 === 1) {
+		// Software Chrome uses the lower-precision sampler for depth shear.
+		if (
+			fullLayer.projectedRect &&
+			totalMatrix.m44 === 1 &&
+			!(depth && hasHardImageEdges())
+		) {
 			const quality = context.imageSmoothingQuality;
 			try {
 				context.imageSmoothingQuality = 'medium';

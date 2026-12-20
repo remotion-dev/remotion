@@ -20,6 +20,7 @@ test.each([
 			parentRect: new DOMRect(0, 0, 5000, 5000),
 			scale: 1,
 			is3DPrecomposition: true,
+			gradientDepth: null,
 			preserveGradientDensity: null,
 		});
 		expect(layer.scale).toBe(expected);

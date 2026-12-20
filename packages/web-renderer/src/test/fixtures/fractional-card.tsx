@@ -7,6 +7,10 @@ export const fractionalCard = (
 		| 'translated'
 		| 'nested'
 		| 'nested-zoom'
+		| 'nested-shear-transform'
+		| 'nested-shear-translate'
+		| 'viewport-zoom'
+		| 'viewport-zoom-y'
 		| 'nested-span'
 		| 'nested-crossing'
 		| 'nested-translucent'
@@ -22,10 +26,31 @@ export const fractionalCard = (
 		| 'nested-edge-transform',
 ) => {
 	const Card = () => {
+		const vertical = mode === 'viewport-zoom-y';
+		const offset = [0, 0.375, -0.5, 0.5][useCurrentFrame()];
+		if (mode.startsWith('viewport-zoom'))
+			return (
+				<div
+					style={{
+						position: 'absolute',
+						left: -30 + offset,
+						top: -30 + offset,
+						width: 221,
+						height: 221,
+						transform: vertical
+							? 'matrix3d(1.5,0,0,0,0,1.5,0.5,0,0,0,1,0,0,0,0,1)'
+							: 'matrix3d(1.5,0,0.5,0,0,1.5,0,0,0,0,1,0,0,0,0,1)',
+						transformOrigin: '0 0',
+						backgroundImage: vertical
+							? 'linear-gradient(red 20%,blue 20%)'
+							: 'linear-gradient(90deg,red 20%,blue 20%)',
+					}}
+				/>
+			);
 		const edge = mode.startsWith('nested-edge');
 		const edgeSpan = mode === 'nested-edge-span';
 		const Child = edgeSpan || mode === 'nested-span' ? 'span' : 'div';
-		const offset = [0, 0.375, -0.5, 0.5][useCurrentFrame()];
+
 		// The first frame uses the snapped child position as a control. A steep
 		// tilt and parent scale expose the remaining sliver at the viewport edge.
 		const child = (
@@ -94,7 +119,25 @@ export const fractionalCard = (
 										: 'perspective(450px) rotateY(25deg)',
 					}}
 				>
-					{edgeSpan ? (
+					{mode === 'nested-shear-transform' ||
+					mode === 'nested-shear-translate' ? (
+						<div
+							style={{
+								position: 'absolute',
+								left: 30,
+								top: 20,
+								width: 160,
+								height: 48,
+								backgroundColor: 'rgba(255,255,255,0.5)',
+								translate:
+									mode === 'nested-shear-translate' ? '0.5px 0' : undefined,
+								transform:
+									(mode === 'nested-shear-transform'
+										? 'translateX(0.5px) '
+										: '') + 'matrix3d(1,0,0.5,0,0,1,0,0,0,0,1,0,0,0,0,1)',
+							}}
+						/>
+					) : edgeSpan ? (
 						<div
 							style={{
 								position: 'absolute',
@@ -160,8 +203,8 @@ export const fractionalCard = (
 
 	return {
 		id: 'fractional-card-' + mode,
-		width: 280,
-		height: 160,
+		width: mode.startsWith('viewport-zoom') ? 100 : 280,
+		height: mode.startsWith('viewport-zoom') ? 100 : 160,
 		fps: 30,
 		durationInFrames: 4,
 		component: Card,

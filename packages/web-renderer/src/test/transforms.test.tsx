@@ -1601,6 +1601,8 @@ test.for([
 	'nested-perspective',
 	'nested-span',
 	'nested-zoom',
+	'viewport-zoom',
+	'viewport-zoom-y',
 	'nested-edge-span',
 	'nested-crossing',
 	'nested-translucent',
@@ -1619,6 +1621,15 @@ test.for([
 		const [reference, near, half, moved] = await Promise.all(
 			frames.map((frame) => frame.blob({format: 'png'})),
 		);
+		if (mode.startsWith('viewport-zoom')) {
+			const native = await captureNativeReference(fractionalCard(mode), 1, {
+				omitBackground: true,
+			});
+			expect((await compareNativePixels(native, near)).mismatchedPixels).toBe(
+				0,
+			);
+		}
+
 		// Chrome paints these three layout offsets on the same plane. Once the
 		// origin crosses the next pixel the card must actually move.
 		for (const actual of [near, half]) {
@@ -1635,6 +1646,7 @@ test.for([
 
 test.for([
 	['nested-translate', 'nested-transform'],
+	['nested-shear-translate', 'nested-shear-transform'],
 	['nested-edge-translate', 'nested-edge-transform'],
 	['nested-opacity-transform', 'nested-opacity-child'],
 	['nested-opacity-parent', 'nested-opacity-child'],
