@@ -236,6 +236,7 @@ export const getProjectedFill = (
 const getTexturePlacement = (
 	element: HTMLElement | SVGElement,
 	transforms: ReturnType<typeof calculateTransforms>,
+	origin: {x: number; y: number} | null,
 ) => {
 	const {precompositing, dimensions, totalMatrix, computedStyle} = transforms;
 	if (
@@ -246,7 +247,8 @@ const getTexturePlacement = (
 			totalMatrix.m24 === 0 &&
 			totalMatrix.m13 === 0 &&
 			totalMatrix.m23 === 0) ||
-		(Number.isInteger(dimensions.x) &&
+		(!origin &&
+			Number.isInteger(dimensions.x) &&
 			Number.isInteger(dimensions.y) &&
 			computedStyle.translate === 'none') ||
 		!Number.isInteger(dimensions.width) ||
@@ -256,7 +258,7 @@ const getTexturePlacement = (
 		!/Chrome\/|Chromium\//.test(navigator.userAgent)
 	)
 		return null;
-	const projected = transforms.getProjectedFillGeometry();
+	const projected = transforms.getProjectedFillGeometry(origin);
 	// Motion paths and fractional scrollers retain the original measurement.
 	if (projected.dimensions === dimensions) return null;
 	const left = Math.round(projected.dimensions.x);
@@ -270,7 +272,7 @@ const getTexturePlacement = (
 	return {
 		matrix,
 		measure: matrix.translate(dx, dy),
-		textOriginY: -dy,
+		origin: {root: element, x: -dx, y: -dy},
 		toRaster: (rect: DOMRect) =>
 			new DOMRect(rect.x + dx, rect.y + dy, rect.width, rect.height),
 		toLayout: (rect: DOMRect) =>
@@ -342,10 +344,25 @@ export const processNode = async ({
 		dimensions,
 		precompositing,
 	} = transforms;
+	// Each tilted surface has an integer raster grid and a fractional layout
+	// cutout. Resolve child offsets against the grid of their owning surface.
+	const origin =
+		internalState.projectedOrigin?.root === rootElement
+			? internalState.projectedOrigin
+			: null;
 	const plane =
 		scale === 1 && precompositing.needs3DTransformViaWebGL && !preserve3d
-			? getTexturePlacement(element, transforms)
+			? getTexturePlacement(element, transforms, origin)
 			: null;
+	const rasterParent =
+		plane && origin
+			? new DOMRect(
+					parentRect.x - origin.x,
+					parentRect.y - origin.y,
+					parentRect.width,
+					parentRect.height,
+				)
+			: parentRect;
 	const totalMatrix = plane?.matrix ?? measuredMatrix;
 	const filterRoot =
 		'filter' in CanvasRenderingContext2D.prototype
@@ -588,7 +605,7 @@ export const processNode = async ({
 			rect: projectedFace?.dimensions ?? precomposeRect,
 			matrix: projectedFace?.matrix ?? totalMatrix,
 		});
-		if (!doRectsIntersect(visibleRect, parentRect)) {
+		if (!doRectsIntersect(visibleRect, rasterParent)) {
 			return totalMatrix.is2D
 				? {type: 'skip-children'}
 				: {type: 'continue', cleanupAfterChildren: null};
@@ -846,7 +863,8 @@ export const processNode = async ({
 
 		// Snap glyph baselines relative to the same raster origin as the plane.
 		const inheritedY =
-			transforms.getTextAncestorY() + (plane?.textOriginY ?? 0);
+			transforms.getTextAncestorY() +
+			(plane ? plane.origin.y - (origin?.y ?? 0) : 0);
 		const outer = transforms.getOuterTranslation();
 		// The layer walk stops at this element, so preserve exclusions from
 		// scrollers and transforms outside it just as for a text mask.
@@ -893,6 +911,7 @@ export const processNode = async ({
 				!internalState.layoutTranslation.scrollRoot ||
 				outer.x ||
 				outer.y ||
+				plane ||
 				inheritedY ||
 				(disableTextSnap && !internalState.disableTextSnap)
 					? {
@@ -907,6 +926,7 @@ export const processNode = async ({
 								x: internalState.layoutTranslation.x + outer.x,
 								y: internalState.layoutTranslation.y + outer.y,
 							},
+							projectedOrigin: plane?.origin ?? null,
 							textAncestorY: internalState.textAncestorY + inheritedY,
 						}
 					: internalState,
@@ -936,7 +956,7 @@ export const processNode = async ({
 				scale,
 				rect: getNarrowerRect({
 					firstRect: visibleRect,
-					secondRect: parentRect,
+					secondRect: rasterParent,
 				}),
 			}),
 		);
@@ -1091,8 +1111,8 @@ export const processNode = async ({
 		const parentOffsetScale = is3DPrecomposition ? scale : 1;
 
 		const drawPrecomposedCanvas = () => {
-			const left = destinationRect.left - parentRect.x * parentOffsetScale;
-			const top = destinationRect.top - parentRect.y * parentOffsetScale;
+			const left = destinationRect.left - rasterParent.x * parentOffsetScale;
+			const top = destinationRect.top - rasterParent.y * parentOffsetScale;
 			// Projected groups are already in device pixels. Match Chromium's
 			// group rounding once, after projecting the overlapping children.
 			if (

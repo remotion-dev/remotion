@@ -605,6 +605,7 @@ const composeTransforms = (
 	transforms: Transform[],
 	snapLayers: boolean,
 	text: TextMeasurement | null,
+	origin?: {x: number; y: number} | null,
 ) => {
 	const matrix = new DOMMatrix();
 	let left = 0;
@@ -664,8 +665,12 @@ const composeTransforms = (
 
 			if (text) textParent = bounds;
 			const snap = text ? snapTextOffset : Math.round;
-			left += snap(bounds.left - (parent?.left ?? 0) - pendingX) + pendingX;
-			top += snap(bounds.top - (parent?.top ?? 0) - pendingY) + pendingY;
+			left +=
+				snap(bounds.left - (parent?.left ?? origin?.x ?? 0) - pendingX) +
+				pendingX;
+			top +=
+				snap(bounds.top - (parent?.top ?? origin?.y ?? 0) - pendingY) +
+				pendingY;
 			pendingX = 0;
 			pendingY = 0;
 		} else {
@@ -1531,21 +1536,24 @@ export const calculateTransforms = ({
 						onlyBackgroundClipText: null,
 					}).matrix
 				: null,
-		getProjectedFillGeometry: () =>
+		getProjectedFillGeometry: (origin?: {x: number; y: number} | null) =>
 			// Preserve fractional motion on the card and its ancestors.
 			!hasMotionPath &&
-			transforms.some(({boundingClientRect, translate, unresolved, insets}) => {
-				if (unresolved || translate || insets) return true;
-				const {x, y, width, height} = boundingClientRect!;
-				return (
-					!Number.isInteger(x) ||
-					!Number.isInteger(y) ||
-					!Number.isInteger(width) ||
-					!Number.isInteger(height)
-				);
-			}) &&
+			(origin ||
+				transforms.some(
+					({boundingClientRect, translate, unresolved, insets}) => {
+						if (unresolved || translate || insets) return true;
+						const {x, y, width, height} = boundingClientRect!;
+						return (
+							!Number.isInteger(x) ||
+							!Number.isInteger(y) ||
+							!Number.isInteger(width) ||
+							!Number.isInteger(height)
+						);
+					},
+				)) &&
 			!hasFractionalScroll(element, rootElement)
-				? composeTransforms(transforms, true, null)
+				? composeTransforms(transforms, true, null, origin)
 				: {matrix: totalMatrix, dimensions},
 		totalMatrix,
 		hasCssTransform,

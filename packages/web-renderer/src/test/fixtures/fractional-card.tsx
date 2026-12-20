@@ -1,7 +1,7 @@
 import {useCurrentFrame} from 'remotion';
 
 export const fractionalCard = (
-	mode: 'perspective' | 'orthographic' | 'translated',
+	mode: 'perspective' | 'orthographic' | 'translated' | 'nested',
 ) => {
 	const Card = () => {
 		const offset = [0, 0.375, -0.5, 0.5][useCurrentFrame()];
@@ -21,7 +21,7 @@ export const fractionalCard = (
 						textAlign: 'center',
 						translate: mode === 'translated' ? '0.25px 0.5px' : undefined,
 						transform:
-							mode === 'orthographic'
+							mode === 'orthographic' || mode === 'nested'
 								? 'rotateX(25deg)'
 								: 'perspective(450px) rotateY(25deg)',
 					}}
@@ -37,6 +37,7 @@ export const fractionalCard = (
 								width: 160,
 								height: 48,
 								backgroundColor: 'white',
+								transform: mode === 'nested' ? 'rotateX(25deg)' : undefined,
 							}}
 						/>
 					)}

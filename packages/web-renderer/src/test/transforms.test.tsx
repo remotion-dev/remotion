@@ -1591,7 +1591,7 @@ test('measures the active offset-path when restoring a variable offset shorthand
 	expect(getComputedStyle(el).offsetPath).toBe('none');
 });
 
-test.for(['perspective', 'orthographic', 'translated'] as const)(
+test.for(['perspective', 'orthographic', 'translated', 'nested'] as const)(
 	'aligns a fractional %s card with its layout origin',
 	async (mode, t) => {
 		if (t.task.file.projectName !== 'chromium') return t.skip();
