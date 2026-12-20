@@ -12,11 +12,14 @@ import {isWebKit} from './opacity';
 import {getRasterImage} from './raster-image-loader';
 import {createSvgClipMask} from './svg-clip-mask';
 
-export const getPrecomposeRectForMask = (element: HTMLElement | SVGElement) => {
+export const getPrecomposeRectForMask = (
+	element: HTMLElement | SVGElement,
+	projected: boolean,
+) => {
 	const boundingRect = getBiggestBoundingClientRect(element, {
 		includePaintOutsets: true,
 		filterRoot: null,
-		scope: 'subtree',
+		scope: projected ? 'projected-subtree' : 'subtree',
 	});
 
 	return boundingRect;

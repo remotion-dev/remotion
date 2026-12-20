@@ -1806,3 +1806,63 @@ test.for(['ancestor', 'card'] as const)(
 		).toBeGreaterThan(0);
 	},
 );
+
+test.for([
+	{name: 'mask', maskImage: 'linear-gradient(90deg,transparent,#000 40%)'},
+	{name: 'clip', clipPath: 'inset(0 10% round 12px)'},
+	{name: 'blur', filter: 'blur(1.5px)', overflow: 'hidden' as const},
+	{name: 'shadow', filter: 'drop-shadow(8px 10px 4px black)'},
+])(
+	'keeps a projected $name aligned with its card',
+	async ({name, ...effect}, t) => {
+		if (t.task.file.projectName !== 'chromium') return t.skip();
+		const render = async (left: number, top: number) =>
+			(
+				await renderStillOnWeb({
+					composition: {
+						...fractionalCard('perspective'),
+						width: 360,
+						height: 200,
+						component: () => (
+							<div
+								style={{
+									position: 'absolute',
+									left,
+									top,
+									width: 220,
+									height: 88,
+									borderRadius: 16,
+									background: '#172034',
+									color: 'white',
+									font: 'bold 28px Arial',
+									lineHeight: '88px',
+									textAlign: 'center',
+									transform: 'perspective(450px) rotateY(-11deg)',
+									...effect,
+								}}
+							>
+								Title card
+							</div>
+						),
+					},
+					frame: 0,
+					inputProps: {},
+					allowHtmlInCanvas: false,
+					licenseKey: 'free-license',
+				})
+			).blob({format: 'png'});
+		const ref = await render(39, 52);
+		for (const [x, y] of [
+			[39.375, 52],
+			[38.75, 52.375],
+		]) {
+			expect(
+				(await compareNativePixels(ref, await render(x, y))).mismatchedPixels,
+			).toBe(0);
+		}
+
+		expect(
+			(await compareNativePixels(ref, await render(39.5, 52))).mismatchedPixels,
+		).toBeGreaterThan(0);
+	},
+);

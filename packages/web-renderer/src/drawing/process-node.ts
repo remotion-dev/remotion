@@ -292,10 +292,13 @@ const getTexturePlacement = (
 	origin: ProjectedOrigin | null,
 ) => {
 	const {precompositing, dimensions, totalMatrix} = transforms;
+	const mask = precompositing.needsMaskImage;
 	if (
-		precompositing.needsMaskImage ||
-		precompositing.needsSvgClip ||
-		precompositing.needsFilterPrecompositing ||
+		(mask?.type === 'layers' &&
+			mask.layers.some((layer) => layer?.type === 'svg-mask')) ||
+		(precompositing.needsSvgClip &&
+			typeof precompositing.needsSvgClip !== 'string') ||
+		precompositing.needsFilterPrecompositing?.includes('url(') ||
 		(totalMatrix.m14 === 0 &&
 			totalMatrix.m24 === 0 &&
 			totalMatrix.m13 === 0 &&
@@ -663,7 +666,10 @@ export const processNode = async ({
 			candidate && !isWebKit(navigator.userAgent) ? candidate : snappedFill;
 		let precomposeRect: DOMRect | null = null;
 		if (precompositing.needsMaskImage || precompositing.needsSvgClip) {
-			precomposeRect = roundToExpandRect(getPrecomposeRectForMask(element));
+			const maskBounds = getPrecomposeRectForMask(element, plane !== null);
+			precomposeRect = roundToExpandRect(
+				plane?.toRaster(maskBounds) ?? maskBounds,
+			);
 		}
 
 		if (precompositing.needs3DTransformViaWebGL) {
@@ -695,6 +701,7 @@ export const processNode = async ({
 
 		if (precompositing.needsFilterPrecompositing) {
 			const tentativePrecomposeRect = getPrecomposeRectForFilter({
+				projected: plane !== null,
 				filterRoot,
 				element,
 				filter: precompositing.needsFilterPrecompositing,
@@ -703,7 +710,8 @@ export const processNode = async ({
 			precomposeRect = roundToExpandRect(
 				getWiderRectAndExpand({
 					firstRect: precomposeRect,
-					secondRect: tentativePrecomposeRect,
+					secondRect:
+						plane?.toRaster(tentativePrecomposeRect) ?? tentativePrecomposeRect,
 				}),
 			);
 		}
@@ -1273,7 +1281,7 @@ export const processNode = async ({
 				filterRoot,
 				element,
 				resource: precompositing.needsSvgClip,
-				maskRect: dimensions,
+				maskRect: rasterDimensions,
 				precomposeRect: layerRect,
 				tempContext,
 				scale: layerScale,
@@ -1296,7 +1304,7 @@ export const processNode = async ({
 				parentCanvas: context.canvas,
 				parentRect,
 				maskImageInfo: precompositing.needsMaskImage,
-				maskRect: dimensions,
+				maskRect: rasterDimensions,
 				precomposeRect: layerRect,
 				tempContext,
 				scale: layerScale,
