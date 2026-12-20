@@ -601,7 +601,12 @@ const getIndividualTranslation = (
 	return {dx: dx * zoom, dy: dy * zoom};
 };
 
-export type ProjectedOrigin = {root: Element; x: number; y: number};
+export type ProjectedOrigin = {
+	root: Element;
+	includesTranslation: boolean;
+	x: number;
+	y: number;
+};
 
 const composeTransforms = (
 	transforms: Transform[],
@@ -657,8 +662,9 @@ const composeTransforms = (
 			);
 			// Individual translations are already in the measured bounds. Carry
 			// them through translation-only wrappers until the next snapped layer.
-			// The capture root's translation is already in its cutout.
-			if (transform.element !== origin?.root) {
+			// A tilted plane already includes its translation in the cutout.
+			// An intermediate opacity layer only inherits the raster grid.
+			if (!origin?.includesTranslation || transform.element !== origin.root) {
 				pendingX += dx;
 				pendingY += dy;
 			}

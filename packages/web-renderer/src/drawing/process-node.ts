@@ -274,7 +274,7 @@ const getTexturePlacement = (
 	return {
 		matrix,
 		measure: matrix.translate(dx, dy),
-		origin: {root: element, x: -dx, y: -dy},
+		origin: {root: element, includesTranslation: true, x: -dx, y: -dy},
 		toRaster: (rect: DOMRect) =>
 			new DOMRect(rect.x + dx, rect.y + dy, rect.width, rect.height),
 		toLayout: (rect: DOMRect) =>
@@ -550,7 +550,7 @@ export const processNode = async ({
 					filterRoot,
 					onlyRoot: preserve3d,
 					element,
-					parentRect,
+					parentRect: rasterParent,
 					matrix: plane?.measure ?? totalMatrix,
 				});
 			if (tentativePrecomposeRect) {
@@ -936,6 +936,7 @@ export const processNode = async ({
 								(origin
 									? {
 											root: element,
+											includesTranslation: false,
 											x: layerRect.x - Math.round(layerRect.x - origin.x),
 											y: layerRect.y - Math.round(layerRect.y - origin.y),
 										}

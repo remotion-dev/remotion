@@ -9,20 +9,28 @@ export const fractionalCard = (
 		| 'nested-perspective'
 		| 'nested-opacity'
 		| 'nested-translate'
-		| 'nested-transform',
+		| 'nested-transform'
+		| 'nested-opacity-parent'
+		| 'nested-opacity-child'
+		| 'nested-edge-translate'
+		| 'nested-edge-transform',
 ) => {
 	const Card = () => {
+		const edge = mode.startsWith('nested-edge');
 		const child = (
 			<div
 				style={{
 					position: 'absolute',
-					left: 30,
+					left: edge ? 29 : 30,
 					top: 20,
-					width: 160,
+					width: edge ? 4 : 160,
+					translate: mode === 'nested-opacity-child' ? '0 0.25px' : undefined,
+					transformOrigin: edge ? 'left center' : undefined,
 					height: 48,
 					backgroundColor: 'white',
-					transform:
-						mode === 'nested-perspective'
+					transform: edge
+						? 'rotateY(80deg)'
+						: mode === 'nested-perspective'
 							? 'perspective(360px) rotateY(25deg)'
 							: mode.startsWith('nested')
 								? 'rotateX(25deg)'
@@ -36,7 +44,7 @@ export const fractionalCard = (
 				<div
 					style={{
 						position: 'absolute',
-						left: 30 + offset,
+						left: edge ? -29.625 : 30 + offset,
 						top: 36 + offset,
 						width: 220,
 						height: 88,
@@ -46,24 +54,37 @@ export const fractionalCard = (
 						font: 'bold 28px/88px Arial',
 						textAlign: 'center',
 						translate:
-							mode === 'nested-translate'
-								? '0px 0.5px'
-								: mode === 'translated'
-									? '0.25px 0.5px'
-									: undefined,
+							mode === 'nested-edge-translate'
+								? '0.375px 0'
+								: mode === 'nested-translate'
+									? '0px 0.5px'
+									: mode === 'translated'
+										? '0.25px 0.5px'
+										: undefined,
 						transform:
-							mode === 'nested-transform'
-								? 'translateY(0.5px) rotateX(25deg)'
-								: mode === 'orthographic' ||
-									  (mode.startsWith('nested') && mode !== 'nested-perspective')
-									? 'rotateX(25deg)'
-									: 'perspective(450px) rotateY(25deg)',
+							mode === 'nested-edge-transform'
+								? 'translateX(0.375px) rotateX(25deg)'
+								: mode === 'nested-transform'
+									? 'translateY(0.5px) rotateX(25deg)'
+									: mode === 'orthographic' ||
+										  (mode.startsWith('nested') &&
+												mode !== 'nested-perspective')
+										? 'rotateX(25deg)'
+										: 'perspective(450px) rotateY(25deg)',
 					}}
 				>
 					{mode === 'perspective' ? (
 						'Title card'
-					) : mode === 'nested-opacity' ? (
-						<div style={{position: 'absolute', inset: 0, opacity: 0.8}}>
+					) : mode.startsWith('nested-opacity') ? (
+						<div
+							style={{
+								position: 'absolute',
+								inset: 0,
+								opacity: 0.8,
+								translate:
+									mode === 'nested-opacity-parent' ? '0 0.25px' : undefined,
+							}}
+						>
 							{child}
 						</div>
 					) : (

@@ -1626,20 +1626,24 @@ test.for([
 	},
 );
 
-test('applies parent translation once to a nested plane', async (t) => {
+test.for([
+	['nested-translate', 'nested-transform'],
+	['nested-edge-translate', 'nested-edge-transform'],
+	['nested-opacity-parent', 'nested-opacity-child'],
+] as const)('applies translation once to %s', async ([mode, equivalent], t) => {
 	if (t.task.file.projectName !== 'chromium') return t.skip();
-	const render = async (mode: 'nested-translate' | 'nested-transform') =>
+	const render = async (kind: Parameters<typeof fractionalCard>[0]) =>
 		(
 			await renderStillOnWeb({
-				composition: fractionalCard(mode),
+				composition: fractionalCard(kind),
 				frame: 1,
 				inputProps: {},
 				allowHtmlInCanvas: false,
 				licenseKey: 'free-license',
 			})
 		).blob({format: 'png'});
-	const translated = await render('nested-translate');
-	const control = await render('nested-transform');
+	const translated = await render(mode);
+	const control = await render(equivalent);
 	expect(
 		(await compareNativePixels(control, translated)).mismatchedPixels,
 	).toBe(0);
