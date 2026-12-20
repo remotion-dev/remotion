@@ -1082,11 +1082,12 @@ test.for(['cancel', 'rotated mask', 90, 45, -90, 30, 60, 120] as const)(
 	},
 );
 
-test.for(['inverse', 'mask'] as const)(
+test.for(['inverse', 'mask', 'inverse mask'] as const)(
 	'retains the %s caption across a fractional layout shift',
 	async (mode, t) => {
 		if (t.task.file.projectName !== 'chromium') return t.skip();
-		const inverse = mode === 'inverse';
+		const inverse = mode !== 'mask';
+		const masked = mode !== 'inverse';
 		// The quarter-pixel shift becomes 32px in the outer layer, larger than the caption.
 		const scene = (top: number) => ({
 			...composition,
@@ -1107,14 +1108,14 @@ test.for(['inverse', 'mask'] as const)(
 						style={{
 							position: 'relative',
 							top,
-							opacity: inverse ? 0.5 : 1,
+							opacity: masked ? 1 : 0.5,
 							transform: inverse ? 'scale(0.0078125)' : 'scaleY(0.5)',
 							transformOrigin: '0 0',
-							backgroundImage: inverse
+							backgroundImage: !masked
 								? undefined
 								: 'linear-gradient(90deg,red,blue)',
-							backgroundClip: inverse ? undefined : 'text',
-							color: inverse ? 'black' : 'transparent',
+							backgroundClip: !masked ? undefined : 'text',
+							color: !masked ? 'black' : 'transparent',
 							WebkitTextStroke: inverse ? undefined : '2px green',
 						}}
 					>
@@ -1136,7 +1137,7 @@ test.for(['inverse', 'mask'] as const)(
 		const ref = await render(0);
 		for (const top of [0.25, -0.25]) {
 			const actual = await render(top);
-			if (inverse) {
+			if (inverse && !masked) {
 				const native = await captureNativeReference(scene(top), 0, {
 					omitBackground: true,
 				});
@@ -1150,6 +1151,60 @@ test.for(['inverse', 'mask'] as const)(
 
 		expect(
 			(await compareNativePixels(ref, await render(1))).mismatchedPixels,
+		).toBeGreaterThan(0);
+	},
+);
+
+test.for([90, 45, 30])(
+	'keeps a %i degree opacity caption on its local baseline',
+	async (angle, t) => {
+		if (t.task.file.projectName !== 'chromium') return t.skip();
+		const render = async (top: number, left?: number, translate?: string) =>
+			(
+				await renderStillOnWeb({
+					composition: {
+						...composition,
+						width: 520,
+						height: 400,
+						component: () => (
+							<div
+								style={{
+									position: 'relative',
+									top,
+									left,
+									translate,
+									opacity: 0.5,
+									font: '200px/300px Arial',
+									transform: 'translateX(400px) rotate(' + angle + 'deg)',
+									transformOrigin: '0 0',
+								}}
+							>
+								A
+							</div>
+						),
+					},
+					frame: 0,
+					inputProps: {},
+					allowHtmlInCanvas: false,
+					licenseKey: 'free-license',
+				})
+			).blob({format: 'png'});
+		const a = await render(0);
+		for (const [y, x] of [
+			[-0.25, 0],
+			[0.25, 0],
+			[0, 0.375],
+			[-0.25, -0.25],
+		])
+			expect(
+				(await compareNativePixels(a, await render(y, x))).mismatchedPixels,
+			).toBe(0);
+		expect(
+			(await compareNativePixels(a, await render(1))).mismatchedPixels,
+		).toBeGreaterThan(0);
+		expect(
+			(await compareNativePixels(a, await render(0, 0, '0 0.375px')))
+				.mismatchedPixels,
 		).toBeGreaterThan(0);
 	},
 );

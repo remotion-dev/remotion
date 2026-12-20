@@ -552,17 +552,52 @@ export const processNode = async ({
 			);
 		}
 
+		let rotatedTop = internalState.textPivotY;
 		if (needsGroup) {
-			precomposeRect = roundToExpandRect(
-				getWiderRectAndExpand({
-					firstRect: precomposeRect,
-					secondRect: getBiggestBoundingClientRect(
-						element,
-						{includePaintOutsets: true, scope: 'subtree', filterRoot},
-						precompositing.needsSvgClip !== null || opacity < 1,
-					),
-				}),
+			const rotated = Boolean(
+				!precomposeRect &&
+				scale === 1 &&
+				unfilteredOpacity &&
+				totalMatrix.is2D &&
+				(totalMatrix.b || totalMatrix.c) &&
+				rotatedTop === null &&
+				/Chrome\/|Chromium\//.test(userAgent) &&
+				element.textContent?.trim(),
 			);
+			const bounds = getBiggestBoundingClientRect(
+				element,
+				{
+					includePaintOutsets: true,
+					scope: rotated ? 'rotated-subtree' : 'subtree',
+					filterRoot,
+				},
+				precompositing.needsSvgClip !== null || opacity < 1,
+			);
+			if (rotated) {
+				// The layer capture removes the rotation. Keep its baseline local
+				// so a fractional top cannot shift the glyphs along the rotated axis.
+				rotatedTop = dimensions.top;
+				const snapped = transforms.snapGradientBox(
+					dimensions,
+					new DOMRect(),
+					internalState.layoutTranslation,
+				);
+				const dx = dimensions.left - snapped.left;
+				const dy = dimensions.top - snapped.top;
+
+				bounds.x -= dx;
+				bounds.y -= dy;
+				precomposeRect = roundToExpandRect(bounds);
+				precomposeRect.x += dx;
+				precomposeRect.y += dy;
+				totalMatrix.e -= dx;
+				totalMatrix.f -= dy;
+			} else {
+				precomposeRect = getWiderRectAndExpand({
+					firstRect: precomposeRect,
+					secondRect: bounds,
+				});
+			}
 		}
 
 		if (!precomposeRect) {
@@ -595,7 +630,7 @@ export const processNode = async ({
 		const {a, b, c, d} = totalMatrix;
 		const {textPivotOffsetX: offsetX, textPivotOffsetY: offsetY} =
 			localTextOffset(totalMatrix, internalState, pivot?.offset ?? 0);
-		const textPivotY = pivot?.top ?? internalState.textPivotY;
+		const textPivotY = pivot?.top ?? rotatedTop;
 		// A correction can span many local pixels after inverse scaling.
 		// Include both ink positions before viewport culling. Subpixel
 		// shifts stay on the existing padded grid to avoid resampling.
@@ -958,6 +993,7 @@ export const processNode = async ({
 				outer.x ||
 				outer.y ||
 				scaledPivot ||
+				rotatedTop !== internalState.textPivotY ||
 				offsetX !== internalState.textPivotOffsetX ||
 				offsetY !== internalState.textPivotOffsetY ||
 				pivot ||

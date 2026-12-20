@@ -2,7 +2,10 @@ import {
 	calculateTransforms,
 	getIndividualTranslateZ,
 } from './drawing/calculate-transforms';
-import {getWiderRectAndExpand} from './drawing/clamp-rect-to-parent-bounds';
+import {
+	getWiderRect,
+	getWiderRectAndExpand,
+} from './drawing/clamp-rect-to-parent-bounds';
 import {
 	getBoxShadowBlurMargin,
 	parseBoxShadow,
@@ -255,7 +258,7 @@ export const getBiggestBoundingClientRect = (
 		includePaintOutsets,
 		filterRoot: inheritedFilterRoot,
 	}: {
-		scope: 'root' | 'subtree';
+		scope: 'root' | 'subtree' | 'rotated-subtree';
 		includePaintOutsets: boolean;
 		filterRoot: Element | null;
 	},
@@ -373,7 +376,9 @@ export const getBiggestBoundingClientRect = (
 							)
 						: textRect;
 					rect = rect
-						? getWiderRectAndExpand({firstRect: rect, secondRect: ink})
+						? scope === 'rotated-subtree'
+							? getWiderRect({firstRect: rect, secondRect: ink})
+							: getWiderRectAndExpand({firstRect: rect, secondRect: ink})
 						: ink;
 				}
 			}

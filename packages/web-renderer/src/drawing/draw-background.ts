@@ -118,7 +118,9 @@ export const drawBackground = async ({
 		clipText &&
 		internalState.textPivotRoot === element &&
 		hasCssTransform &&
-		context.getTransform().d !== scale;
+		(context.getTransform().d !== scale ||
+			Math.abs(internalState.textPivotOffsetX) >= 1 ||
+			Math.abs(internalState.textPivotOffsetY) >= 1);
 	const backgroundBox = scaledMask
 		? new DOMRect(
 				rect.x + internalState.textPivotOffsetX,
