@@ -55,6 +55,15 @@ const cases = [
 	{...fractional, objectFit: 'cover', transform: 'translate(-4px, 7px)'},
 	...transformed,
 	{...transformed[2], transformOrigin: '0 0'},
+	{...transformed[2], transformOrigin: '0 0'},
+	{...transformed[2], transformOrigin: '0 0', borderRadius: 24},
+	{
+		...transformed[2],
+		transformOrigin: '0 0',
+		borderRadius: 24,
+		left: 16,
+		top: 17,
+	},
 ] as const;
 
 export const ImageDownscale = ({
@@ -67,7 +76,12 @@ export const ImageDownscale = ({
 	const frame = useCurrentFrame();
 	const src = useMemo(() => source ?? makeImage(), [source]);
 	return (
-		<AbsoluteFill style={{backgroundColor: 'white'}}>
+		<AbsoluteFill
+			style={{
+				backgroundColor: 'white',
+				transform: frame === 22 ? 'rotate(180deg)' : undefined,
+			}}
+		>
 			<Img
 				src={src}
 				style={{

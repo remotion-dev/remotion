@@ -1,6 +1,5 @@
 import type {LogLevel} from 'remotion';
 import type {TransformStyleCache} from './drawing/calculate-transforms';
-import {drawDomElement} from './drawing/draw-dom-element';
 import type {ProcessNodeReturnValue} from './drawing/process-node';
 import {processNode} from './drawing/process-node';
 import {cjk} from './drawing/text/cjk';
@@ -82,7 +81,7 @@ export const walkOverNode = async ({
 			element: node,
 			splitAcrossPaint,
 			context,
-			draw: drawDomElement(node, internalState, scale),
+			draw: null,
 			logLevel,
 			parentRect,
 			internalState,
