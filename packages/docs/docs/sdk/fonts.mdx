@@ -61,6 +61,7 @@ export const previewFont = async (font: Font) => {
 
   controller.optimisticValues.set({
     nodePathInfo: track.nodePathInfo,
+    effectIndex: null,
     key: 'style.fontFamily',
     value: {
       type: 'static',
@@ -132,7 +133,6 @@ The codemod adds this code to the file of the layer:
 ```tsx title="src/Video.tsx"
 import {loadFont as loadRoboto} from '@remotion/google-fonts/Roboto';
 
-// Remotion Studio generated Google Font loading
 loadRoboto('normal', {
   weights: ['400'],
   subsets: ['latin'],
@@ -141,11 +141,20 @@ loadRoboto('normal', {
 
 The project gets `@remotion/google-fonts` like its other [dependencies](/docs/sdk/dependencies), without an installation step.
 
-When the user picks another font, the codemod removes the loading code that it added for the previous one, unless the file still uses that font. A `loadFont()` call without the comment is never removed.
+When the font family changes, the codemod checks the current file for unused Google Fonts. It can remove standalone [`loadFont()`](/docs/google-fonts/load-font) calls at the top level with literal arguments or no arguments, including calls written by hand, along with imports they leave unused.
+
+It keeps all weights and styles of a family used in the file, including in fallback lists. A mention of a family in a string or JSX text can also keep its loading call. If the codemod cannot determine a font family statically, it skips cleanup.
+
+The codemod does not check other files. To load a font for several files, put the call in a shared module.
+
+## Editing font loads separately
+
+Use [`getGoogleFontLoads()`](/docs/codemods/get-google-font-loads) to list loading calls in a file and [`addGoogleFontLoad()`](/docs/codemods/add-google-font-load) to add a call without changing a layer.
+After a batch of edits, [`removeUnusedGoogleFontLoads()`](/docs/codemods/remove-unused-google-font-loads) can clean up unused calls in that file.
 
 ## Other fonts
 
-The `googleFont` option is the only way for a codemod to add the loading code of a font. For a font from another source, such as a file that the user uploaded, your application has to write the loading code into the project itself.
+For fonts from other sources, such as uploaded files, the application needs to write its own loading code into the project.
 
 ## See also
 

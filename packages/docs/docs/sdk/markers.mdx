@@ -31,7 +31,7 @@ export const useMarkers = (controller: EditorController) => {
 };
 ```
 
-Place each marker at its `from` position in composition frames. Use its `color` for the flag and its `children` for the tooltip. For a marker longer than one frame, draw the end at `from + (durationInFrames - 1) / track.keyframePlaybackRate`. This puts the end flag on the last marked frame, including when an enclosing sequence changes the playback rate.
+Place each marker at its `from` position in composition frames. Use its `color` for the flag and its `children` for the tooltip. For a range marker, draw the end flag at `marker.endFrame`. The two positions account for changes in playback speed between the flags.
 
 The timeline snapshot contains marker tracks alongside [layers](/docs/sdk/layers). Filtering the layer list by `track.sequence.showInTimeline` leaves markers on the ruler.
 

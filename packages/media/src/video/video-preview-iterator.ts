@@ -113,6 +113,15 @@ export const createVideoIterator = async (
 			};
 		}
 
+		// A scrub or a timing edit can request a frame skipped during lookahead.
+		const skippedUntil = iterator.stopPrefetch();
+		if (skippedUntil !== null && !hasFrameStarted(skippedUntil, time)) {
+			return {
+				type: 'not-satisfied',
+				reason: 'seek is before the prefetched samples',
+			};
+		}
+
 		const timestamp = roundTo4Digits(time);
 		if (lastReturnedFrame) {
 			const frameTimestamp = roundTo4Digits(lastReturnedFrame.timestamp);
@@ -206,6 +215,8 @@ export const createVideoIterator = async (
 
 	return {
 		destroy,
+		prefetch: iterator.prefetch,
+		stopPrefetch: iterator.stopPrefetch,
 		isWaitingForFrame: () => cancelWait !== null,
 		initialFrame,
 		isDestroyed: () => {

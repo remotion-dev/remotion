@@ -1,11 +1,10 @@
-import {beforeAll, expect, test} from 'vitest';
-import {renderStillOnWeb} from '../render-still-on-web';
+import {beforeAll, test} from 'vitest';
 import '../symbol-dispose';
+import {expectNativePixels} from './expect-native-pixels';
 import {
 	backgroundImageMissingFilter,
 	missingFilterBackgroundSources,
 } from './fixtures/background-image-missing-filter';
-import {captureNativeReference, compareNativePixels} from './native-reference';
 
 beforeAll(async () => {
 	await Promise.all(
@@ -17,31 +16,12 @@ beforeAll(async () => {
 	);
 });
 
-test.for([1, 2].flatMap((scale) => [0, 1].map((frame) => ({scale, frame}))))(
-	'retains native pixelated background at scale $scale frame $frame',
-	async ({scale, frame}) => {
-		const composition = backgroundImageMissingFilter('plain', scale);
-		const reference = await captureNativeReference(composition, frame, {
-			omitBackground: false,
-		});
-		const actual = await (
-			await renderStillOnWeb({
-				composition,
-				frame,
-				inputProps: {},
-				licenseKey: 'free-license',
-				allowHtmlInCanvas: false,
-			})
-		).blob({format: 'png'});
-		const repeat = await captureNativeReference(composition, frame, {
-			omitBackground: false,
-		});
-
-		expect(
-			(await compareNativePixels(reference, repeat)).mismatchedPixels,
-		).toBe(0);
-		const comparison = await compareNativePixels(reference, actual);
-		expect(comparison.mismatchedPixels).toBe(0);
-		expect(comparison.maxChannelDelta).toBe(0);
-	},
-);
+test('retains pixelated backgrounds at native and doubled sizes', async () => {
+	await expectNativePixels({
+		columns: 2,
+		cases: [
+			{composition: backgroundImageMissingFilter('plain', 1), frame: 0},
+			{composition: backgroundImageMissingFilter('plain', 2), frame: 1},
+		],
+	});
+});

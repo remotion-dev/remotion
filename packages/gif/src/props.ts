@@ -1,4 +1,4 @@
-import type {EffectsOutputSize} from 'remotion';
+import type {EffectsOutputSize, PlaybackRate} from 'remotion';
 export type GifLoopBehavior =
 	| 'loop'
 	| 'pause-after-finish'
@@ -17,7 +17,8 @@ export type RemotionGifProps = {
 	}) => void;
 	onError?: (error: Error) => void;
 	fit?: GifFillMode;
-	playbackRate?: number;
+	playbackRate?: PlaybackRate;
+
 	style?: React.CSSProperties;
 	loopBehavior?: GifLoopBehavior;
 	id?: string;

@@ -2,6 +2,7 @@ import {cjk} from './cjk';
 type Token = {
 	text: string;
 	rect: DOMRect;
+	mirror: boolean;
 };
 
 const wordSegmenter = new Intl.Segmenter('en', {granularity: 'word'});
@@ -113,6 +114,21 @@ export const ellipsizePlainSingleLine = (
 	}
 };
 
+// Canvas resolves each token independently. The caret moves left across
+// mirrored punctuation in an RTL run, even inside an LTR paragraph.
+const shouldMirror = (node: Node, index: number, text: string) => {
+	if (!/^\p{Bidi_Mirrored}$/u.test(text)) return false;
+
+	const caret = document.createRange();
+	caret.setStart(node, index);
+	caret.collapse(true);
+	const start = caret.getBoundingClientRect().left;
+	caret.setStart(node, index + text.length);
+	caret.collapse(true);
+
+	return caret.getBoundingClientRect().left < start;
+};
+
 // A word segment can include both CJK and joining scripts, for example
 // a Japanese identifier followed by an underscore and Arabic text.
 const bidiControl = /\p{Bidi_Control}/u;
@@ -169,7 +185,7 @@ const measureCjk = (node: Text, segments: Intl.SegmentData[]) => {
 		range.setStart(node, index);
 		range.setEnd(node, index + segment.length);
 		for (const rect of range.getClientRects())
-			decorationTokens.push({text: segment, rect});
+			decorationTokens.push({text: segment, rect, mirror: false});
 		for (const part of splitCjk(segment)) {
 			range.setStart(node, index + part.index);
 			range.setEnd(node, index + part.index + part.segment.length);
@@ -204,6 +220,7 @@ const measureCjk = (node: Text, segments: Intl.SegmentData[]) => {
 			) {
 				tokens[tokens.length - 1] = {
 					text: last.text + part.segment,
+					mirror: false,
 					rect: new DOMRect(
 						previous.x,
 						previous.y,
@@ -240,7 +257,11 @@ const measureCjk = (node: Text, segments: Intl.SegmentData[]) => {
 				lineFor(previous) !== lineFor(rect)
 			)
 				wordEnds.push(tokens.length);
-			tokens.push({text: part.segment, rect});
+			tokens.push({
+				text: part.segment,
+				rect,
+				mirror: shouldMirror(node, index + part.index, part.segment),
+			});
 		}
 
 		if (tokens.length > wordStart) wordEnds.push(tokens.length);
@@ -299,6 +320,7 @@ export const findWords = (span: HTMLSpanElement) => {
 						range.setEnd(textNode, graphemeIndex);
 						tokens.push({
 							text: segment.slice(lineStart, graphemeIndex),
+							mirror: false,
 							rect: range.getBoundingClientRect(),
 						});
 						lineStart = graphemeIndex;
@@ -311,11 +333,13 @@ export const findWords = (span: HTMLSpanElement) => {
 				range.setEnd(textNode, segment.length);
 				tokens.push({
 					text: segment.slice(lineStart),
+					mirror: false,
 					rect: range.getBoundingClientRect(),
 				});
 			} else {
 				tokens.push({
 					text: segment,
+					mirror: shouldMirror(interstitialNode.firstChild!, 0, segment),
 					rect: interstitialNode.getBoundingClientRect(),
 				});
 			}

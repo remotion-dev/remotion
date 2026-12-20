@@ -140,7 +140,11 @@ const ObserveMetadata: React.FC<{
 				(videoConfig) => {
 					if (!controller.signal.aborted) {
 						onChange(
-							{...videoConfig, component: composition.component},
+							{
+								...videoConfig,
+								component: composition.component,
+								schema: composition.schema ?? null,
+							},
 							revision,
 						);
 					}

@@ -247,7 +247,7 @@ const translatedBox = {
 } as const;
 export const translatedOpacity = {
 	id: 'translated-opacity',
-	width: 240,
+	width: 416,
 	height: 48,
 	fps: 30,
 	durationInFrames: 1,
@@ -270,6 +270,34 @@ export const translatedOpacity = {
 			>
 				<div style={translatedBox} />
 			</div>
+			<div
+				style={{
+					position: 'absolute',
+					left: 296,
+					width: 112,
+					height: 48,
+					backgroundColor: '#176bdd',
+				}}
+			/>
+			{['#fec540', 'transparent', 'rgba(249, 76, 126, 0.7)'].map(
+				(backgroundColor, i) => (
+					<div
+						key={backgroundColor}
+						style={{
+							position: 'absolute',
+							translate: `${240 + 56 * i}px 4px`,
+							width: 56,
+							height: 40,
+							font: 'bold 16px/40px Arial',
+							color: i === 0 ? 'black' : 'white',
+							backgroundColor,
+							opacity: 0.5,
+						}}
+					>
+						Title
+					</div>
+				),
+			)}
 		</AbsoluteFill>
 	),
 } as const;
@@ -308,4 +336,62 @@ export const mixedOpacity = {
 			/>
 		</AbsoluteFill>
 	),
+} as const;
+
+const NestedFillOpacity = () => {
+	const frame = useCurrentFrame();
+	return (
+		<AbsoluteFill style={{backgroundColor: frame ? '#1e3559' : 'white'}}>
+			{[0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.95].map(
+				(opacity, index) => (
+					<div
+						key={opacity}
+						style={{
+							position: 'absolute',
+							left: index * 32,
+							top: 0,
+							width: 32,
+							height: 160,
+						}}
+					>
+						{[false, true].map((hidden) => (
+							<div
+								key={String(hidden)}
+								style={{
+									height: 80,
+									opacity,
+									visibility: hidden ? 'hidden' : undefined,
+									backgroundColor: hidden ? 'red' : undefined,
+								}}
+							>
+								<div
+									style={{
+										backgroundColor: hidden ? 'green' : undefined,
+									}}
+								>
+									<div
+										style={{
+											visibility: 'visible',
+											width: 28,
+											height: 72,
+											backgroundColor: frame ? '#ef8d25' : 'blue',
+										}}
+									/>
+								</div>
+							</div>
+						))}
+					</div>
+				),
+			)}
+		</AbsoluteFill>
+	);
+};
+
+export const nestedFillOpacity = {
+	id: 'nested-fill-opacity',
+	width: 320,
+	height: 160,
+	fps: 30,
+	durationInFrames: 2,
+	component: NestedFillOpacity,
 } as const;

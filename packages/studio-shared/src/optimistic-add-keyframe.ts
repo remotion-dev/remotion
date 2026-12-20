@@ -16,6 +16,30 @@ import {
 } from './keyframe-interpolation-function';
 import {updateSourcePropStatus} from './update-source-prop-status';
 
+const findFieldInSchema = (
+	schema: InteractivitySchema,
+	key: string,
+): InteractivitySchemaField | undefined => {
+	if (key in schema) {
+		return schema[key];
+	}
+
+	for (const field of Object.values(schema)) {
+		if (field.type !== 'enum') {
+			continue;
+		}
+
+		for (const variant of Object.values(field.variants)) {
+			const found = findFieldInSchema(variant, key);
+			if (found) {
+				return found;
+			}
+		}
+	}
+
+	return undefined;
+};
+
 const getEasingIndexToDuplicate = ({
 	insertedKeyframeIndex,
 	easingLength,
@@ -103,10 +127,14 @@ export const addKeyframeToPropStatus = ({
 
 	if (status.status === 'static') {
 		const staticValue = status.codeValue ?? value;
+		const field = schema ? findFieldInSchema(schema, fieldKey) : undefined;
 
 		return {
 			status: 'keyframed',
-			keyframeSyntax: 'expression',
+			keyframeSyntax:
+				field?.type === 'number'
+					? (field.keyframeSyntax ?? 'expression')
+					: 'expression',
 			keyframeDisplayOffsetAdjustment: status.keyframeDisplayOffsetAdjustment,
 			...(status.keyframePlaybackRateAdjustment === undefined
 				? {}
@@ -129,30 +157,6 @@ export const addKeyframeToPropStatus = ({
 	}
 
 	return status;
-};
-
-const findFieldInSchema = (
-	schema: InteractivitySchema,
-	key: string,
-): InteractivitySchemaField | undefined => {
-	if (key in schema) {
-		return schema[key];
-	}
-
-	for (const field of Object.values(schema)) {
-		if (field.type !== 'enum') {
-			continue;
-		}
-
-		for (const variant of Object.values(field.variants)) {
-			const found = findFieldInSchema(variant, key);
-			if (found) {
-				return found;
-			}
-		}
-	}
-
-	return undefined;
 };
 
 const getMissingPropStatus = ({

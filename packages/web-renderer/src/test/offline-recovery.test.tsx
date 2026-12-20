@@ -11,6 +11,16 @@ test('resumes the same export after an outage longer than both deadlines', async
 		return;
 	}
 
+	// Both the delay-render handles (Date) and the outer deadline (performance)
+	// must see the outage. Keep real animation frames and media decoding.
+	vi.useFakeTimers({
+		toFake: ['Date', 'performance', 'setTimeout', 'clearTimeout'],
+		shouldAdvanceTime: true,
+	});
+	t.onTestFinished(() => {
+		vi.useRealTimers();
+	});
+
 	let offline = true;
 	let failedRequests = 0;
 	const online = vi
@@ -52,7 +62,7 @@ test('resumes the same export after an outage longer than both deadlines', async
 	);
 	try {
 		await vi.waitFor(() => expect(failedRequests).toBeGreaterThanOrEqual(2));
-		await new Promise((resolve) => setTimeout(resolve, 6500));
+		await vi.advanceTimersByTimeAsync(6500);
 		expect(settled).toBe(false);
 		offline = false;
 		window.dispatchEvent(new Event('online'));

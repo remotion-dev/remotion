@@ -27,7 +27,7 @@ The selection is a list of items. Every item has a `type`:
 | `sequence-effect-prop` | A prop of the effect at index `i` | `i`, `key`                             |
 | `guide`                | A guide                           | `guideId`                              |
 
-Every item except a `guide` also has the `nodePathInfo` of its layer.
+Every item except a `guide` also has the `nodePathInfo` of its layer. [`findEditorLayers()`](/docs/sdk/find-editor-layers) finds the layer.
 
 A click on the [`<Canvas>`](/docs/sdk/canvas) only selects layers. The other items are selected by the panels of your application, for example a keyframe in your timeline, with [`controller.selection.select()`](/docs/sdk/create-editor-selection-controller#select).
 
@@ -63,3 +63,4 @@ The item types cannot be extended. To select other things, such as captions or a
 - [Selection and pointer events](/docs/sdk/pointer-events-and-selection)
 - [`createEditorSelectionController()`](/docs/sdk/create-editor-selection-controller)
 - [`getEditorSelectionItemKey()`](/docs/sdk/get-editor-selection-item-key)
+- [`findEditorLayers()`](/docs/sdk/find-editor-layers)

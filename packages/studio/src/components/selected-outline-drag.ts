@@ -1,8 +1,5 @@
 import {
 	EditorInternals,
-	type CanvasOutlineDragChange,
-	type CanvasOutlineKeyframedDragChange,
-	type CanvasOutlineStaticDragChange,
 	parseEditorTranslate,
 	serializeEditorTranslate,
 	serializeEditorRotation,
@@ -11,12 +8,7 @@ import {
 	type ParsedTranslate,
 	type ParsedRotation,
 } from '@remotion/sdk';
-import type {
-	CanUpdateSequencePropStatus,
-	DragOverrideValue,
-	GetDragOverrides,
-	InteractivitySchema,
-} from 'remotion';
+import type {GetDragOverrides} from 'remotion';
 import {Internals} from 'remotion';
 import {
 	clamp,
@@ -69,42 +61,22 @@ import {
 	serializeTransformOrigin,
 } from './Timeline/transform-origin-utils';
 
-export const getSelectedOutlineActiveSchema = ({
-	schema,
-	currentRuntimeValueDotNotation,
-	dragOverrides,
-	propStatus,
-	frame,
-}: {
-	readonly schema: InteractivitySchema;
-	readonly currentRuntimeValueDotNotation: Record<string, unknown>;
-	readonly dragOverrides: Record<string, DragOverrideValue>;
-	readonly propStatus: Record<string, CanUpdateSequencePropStatus> | undefined;
-	readonly frame: number | null;
-}): InteractivitySchema => {
-	const {merged: valuesDotNotation} =
-		Internals.computeEffectiveSchemaValuesDotNotation({
-			schema,
-			currentValue: currentRuntimeValueDotNotation,
-			overrideValues: dragOverrides,
-			propStatus,
-			frame,
-		});
-
-	return Internals.flattenActiveSchema(schema, (key) => valuesDotNotation[key]);
-};
-
 // Moving outlines is shared with @remotion/sdk; the Studio adds scale,
 // rotation, crop and transform-origin editing on top.
 export const {
 	isCanvasOutlineDragPastThreshold: isSelectedOutlineDragPastThreshold,
-	clearCanvasOutlineOptimisticValues: clearSelectedOutlineDragOverrides,
+	getSelectedOutlineActiveSchema,
 }: typeof EditorInternals = EditorInternals;
 
-export type SelectedOutlineStaticDragChange = CanvasOutlineStaticDragChange;
-export type SelectedOutlineKeyframedDragChange =
-	CanvasOutlineKeyframedDragChange;
-export type SelectedOutlineDragChange = CanvasOutlineDragChange;
+export type SelectedOutlineStaticDragChange = SaveSequencePropChange & {
+	readonly type: 'static';
+};
+export type SelectedOutlineKeyframedDragChange = AddSequenceKeyframeChange & {
+	readonly type: 'keyframed';
+};
+export type SelectedOutlineDragChange =
+	| SelectedOutlineStaticDragChange
+	| SelectedOutlineKeyframedDragChange;
 
 export type SelectedOutlineCropValues = Record<
 	SelectedOutlineCropFieldKey,

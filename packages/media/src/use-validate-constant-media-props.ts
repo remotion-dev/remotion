@@ -1,10 +1,11 @@
 import {useContext, useLayoutEffect, useRef, type RefObject} from 'react';
-import type {LoopVolumeCurveBehavior} from 'remotion';
+import type {LoopVolumeCurveBehavior, PlaybackRate} from 'remotion';
 import {Internals, useRemotionEnvironment} from 'remotion';
+import type {ToneFrequency} from './validate-tone-frequency';
 
 type ConstantMediaProps = {
-	readonly playbackRate: number;
-	readonly toneFrequency: number;
+	readonly playbackRate: PlaybackRate;
+	readonly toneFrequency: ToneFrequency;
 	readonly preservePitch: boolean | null;
 	readonly loopVolumeCurveBehavior: LoopVolumeCurveBehavior;
 };
@@ -36,19 +37,39 @@ const previewHistory = new WeakMap<
 export const useValidateConstantMediaProps = ({
 	component,
 	src,
-	props,
+	props: input,
 }: {
 	component: 'Audio' | 'Video';
 	src: string;
 	props: ConstantMediaProps;
 }) => {
+	// Callback identity may change on every render. Only the change between
+	// a fixed value and a callback is a change of the authored prop.
+	const props = {
+		...input,
+		playbackRate:
+			typeof input.playbackRate === 'function'
+				? 'callback'
+				: input.playbackRate,
+		toneFrequency:
+			typeof input.toneFrequency === 'function'
+				? 'callback'
+				: input.toneFrequency,
+	};
+	if (
+		props.loopVolumeCurveBehavior !== 'repeat' &&
+		props.loopVolumeCurveBehavior !== 'extend'
+	) {
+		throw new TypeError('The loop behavior must be "repeat" or "extend".');
+	}
+
 	const {isRendering} = useRemotionEnvironment();
 	const frame = Internals.useTimelinePosition();
 	const {frameRef} = useContext(Internals.SetTimelineContext);
 	const committed = useRef<{
 		frame: number;
 		src: string;
-		props: ConstantMediaProps;
+		props: typeof props;
 	} | null>(null);
 
 	const mediaId = `${component}|${src}`;

@@ -17,15 +17,10 @@ textured architecture.
 For `landscape`, replace `YOUR_API_KEY` in both `api.maptiler.com` URLs in
 `assets/CesiumFlythrough.tsx` with a MapTiler key.
 
-Create a MapTiler key at https://cloud.maptiler.com/account/keys/.
-
 For `city`, replace `YOUR_API_KEY` in the `tile.googleapis.com` URL in
 `assets/CesiumFlythrough.tsx` with a Google Map Tiles API key.
 
-Create a billing-enabled Google Map Tiles API key by following
-https://developers.google.com/maps/documentation/tile/get-api-key. Enable the **Map Tiles API** and
-restrict the key to that API. Ensure its application restriction permits local headless Remotion
-requests.
+See [Flyover data sources](references/3d-data-sources.md) for each provider's key requirements.
 
 ## Build the flight
 

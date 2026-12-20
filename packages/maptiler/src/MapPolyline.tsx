@@ -448,6 +448,7 @@ export const MapPolyline = (props: MapPolylineProps) => {
 		trimBefore,
 		playbackRate,
 		loop,
+		loopBehavior,
 	} = props;
 
 	const {
@@ -479,6 +480,7 @@ export const MapPolyline = (props: MapPolylineProps) => {
 				trimBefore={trimBefore}
 				playbackRate={playbackRate}
 				loop={loop}
+				loopBehavior={loopBehavior}
 				durationInFrames={durationInFrames ?? Infinity}
 				freeze={freeze}
 				hidden={hidden}

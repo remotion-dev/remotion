@@ -4,9 +4,10 @@ import {
 	type LoopVolumeCurveBehavior,
 	useMediaStartsAt,
 } from './audio/use-audio-frame.js';
-import type {LoopDisplay, TSequence} from './CompositionManager.js';
+import type {TSequence} from './CompositionManager.js';
 import {getAssetDisplayName} from './get-asset-file-name.js';
 import {getTimelineDuration} from './get-timeline-duration.js';
+import type {PlaybackRate} from './playback-rate.js';
 import {
 	SequenceOutlineContext,
 	SequenceOutlineInternals,
@@ -35,7 +36,7 @@ export const useBasicMediaInTimeline = ({
 	displayName: string | null;
 	trimBefore: number | undefined;
 	trimAfter: number | undefined;
-	playbackRate: number;
+	playbackRate: PlaybackRate;
 	sequenceDurationInFrames: number;
 	mediaStartsAt: number;
 	loop: boolean;
@@ -47,14 +48,19 @@ export const useBasicMediaInTimeline = ({
 
 	const parentSequence = useContext(SequenceContext);
 
-	const duration = getTimelineDuration({
-		compositionDurationInFrames: sequenceDurationInFrames,
-		playbackRate,
-		trimBefore,
-		trimAfter,
-		parentSequenceDurationInFrames: parentSequence?.localFrameEnd ?? null,
-		loop,
-	});
+	const duration =
+		typeof playbackRate === 'function'
+			? sequenceDurationInFrames
+			: getTimelineDuration({
+					compositionDurationInFrames: sequenceDurationInFrames,
+					playbackRate,
+					trimBefore,
+					trimAfter,
+					parentSequenceDurationInFrames: parentSequence?.frameMapping
+						? null
+						: (parentSequence?.getLocalFrameEnd(Infinity) ?? null),
+					loop,
+				});
 
 	const startMediaFrom = 0 - mediaStartsAt + (trimBefore ?? 0);
 
@@ -100,7 +106,7 @@ export const useMediaInTimelineRegistration = ({
 	showInTimeline: boolean;
 	premountDisplay: number | null;
 	postmountDisplay: number | null;
-	loopDisplay: LoopDisplay | undefined;
+	loopDisplay: TSequence['loopDisplay'];
 	loopVolumeCurveBehavior: LoopVolumeCurveBehavior;
 	documentationLink: string | null;
 	muted: boolean;
@@ -129,7 +135,8 @@ export const useMediaInTimelineRegistration = ({
 		trimAfter: undefined,
 		trimBefore: undefined,
 		playbackRate,
-		sequenceDurationInFrames: parentSequence?.localFrameEnd ?? durationInFrames,
+		sequenceDurationInFrames:
+			parentSequence?.getLocalFrameEnd(Infinity) ?? durationInFrames,
 		mediaStartsAt,
 		loop: false,
 		muted,
@@ -168,6 +175,7 @@ export const useMediaInTimelineRegistration = ({
 			loopVolumeCurveBehavior,
 			playbackRate,
 			sequencePlaybackRate: 1,
+			playbackRateCurve: null,
 			getStack: getStackForRegistration,
 			premountDisplay,
 			postmountDisplay,

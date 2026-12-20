@@ -378,6 +378,7 @@ export const MapPolygon = (props: MapPolygonProps) => {
 		trimBefore,
 		playbackRate,
 		loop,
+		loopBehavior,
 	} = props;
 
 	const {
@@ -409,6 +410,7 @@ export const MapPolygon = (props: MapPolygonProps) => {
 				trimBefore={trimBefore}
 				playbackRate={playbackRate}
 				loop={loop}
+				loopBehavior={loopBehavior}
 				durationInFrames={durationInFrames ?? Infinity}
 				freeze={freeze}
 				hidden={hidden}

@@ -24,12 +24,12 @@ import {getSourceDoubleClickHandler} from './get-source-double-click-handler';
 import {useSelectComposition} from './InitialCompositionLoader';
 import {showNotification} from './Notifications/NotificationCenter';
 import type {SelectedOutline} from './selected-outline-geometry';
+import type {GetSelectedOutlineMove} from './selected-outline-move';
 import {type SelectedOutlineSnapPoint} from './selected-outline-snap';
 import {
 	cropFieldKeys,
 	rotateFieldKey,
 	type SelectedOutlineContextMenuOpenHandler,
-	type SelectedOutlineDragTarget,
 	type SelectedOutlineLayoutTarget,
 	type SelectedOutlineTarget,
 } from './selected-outline-types';
@@ -65,10 +65,10 @@ type SelectedOutlineElementProps = {
 	readonly compositionWidth: number;
 	readonly dragging: boolean;
 	readonly getAllDragOutlines: () => readonly SelectedOutline[];
-	readonly getAllDragTargets: () => readonly SelectedOutlineDragTarget[];
 	readonly getLatestTargetByKey: (
 		key: string,
 	) => SelectedOutlineTarget | undefined;
+	readonly getOutlineMove: GetSelectedOutlineMove;
 	readonly layoutTarget: SelectedOutlineLayoutTarget | undefined;
 	readonly outline: SelectedOutline;
 	readonly onDraggingChange: (dragging: boolean) => void;
@@ -93,8 +93,8 @@ const SelectedOutlineElementUnmemoized: React.FC<
 	compositionWidth,
 	dragging,
 	getAllDragOutlines,
-	getAllDragTargets,
 	getLatestTargetByKey,
+	getOutlineMove,
 	layoutTarget,
 	outline,
 	onDraggingChange,
@@ -580,8 +580,8 @@ const SelectedOutlineElementUnmemoized: React.FC<
 				directlySelected={layoutTarget?.selected === true}
 				dragging={dragging}
 				getAllDragOutlines={getAllDragOutlines}
-				getAllDragTargets={getAllDragTargets}
 				getLayoutTarget={getLayoutTarget}
+				getOutlineMove={getOutlineMove}
 				getTarget={getTarget}
 				hasTarget={layoutTarget !== undefined}
 				hovered={hovered}

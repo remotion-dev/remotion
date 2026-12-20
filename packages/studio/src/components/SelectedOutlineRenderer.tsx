@@ -11,10 +11,10 @@ import {timelineSequenceNodePathToKey} from '../helpers/timeline-node-path-key';
 import {TimelineSequenceHoverContext} from '../state/timeline-sequence-hover';
 import {ContextMenuForTarget} from './ContextMenu';
 import type {SelectedOutline} from './selected-outline-geometry';
+import type {GetSelectedOutlineMove} from './selected-outline-move';
 import type {orderOutlinesForRendering} from './selected-outline-order';
 import type {
 	SelectedOutlineContextMenuOpenHandler,
-	SelectedOutlineDragTarget,
 	SelectedOutlineLayoutTarget,
 	SelectedOutlineTarget,
 } from './selected-outline-types';
@@ -50,10 +50,10 @@ const SelectedOutlineRendererUnmemoized: React.FC<{
 	readonly compositionHeight: number;
 	readonly compositionWidth: number;
 	readonly dragging: boolean;
-	readonly getAllDragTargets: () => readonly SelectedOutlineDragTarget[];
 	readonly getLatestOutlineTargetByKey: (
 		key: string,
 	) => SelectedOutlineTarget | undefined;
+	readonly getOutlineMove: GetSelectedOutlineMove;
 	readonly outlineTargets: readonly SelectedOutlineLayoutTarget[];
 	readonly onDraggingChange: (dragging: boolean) => void;
 	readonly onContextMenuOpenChange: (open: boolean) => void;
@@ -69,8 +69,8 @@ const SelectedOutlineRendererUnmemoized: React.FC<{
 	compositionHeight,
 	compositionWidth,
 	dragging,
-	getAllDragTargets,
 	getLatestOutlineTargetByKey,
+	getOutlineMove,
 	outlineTargets,
 	onDraggingChange,
 	onContextMenuOpenChange,
@@ -176,11 +176,12 @@ const SelectedOutlineRendererUnmemoized: React.FC<{
 	const getAllDragOutlines = useCallback(
 		() =>
 			targetsRef.current.flatMap((target) => {
-				if (
-					(!target.selected && !target.containsSelection) ||
-					getLatestOutlineTargetByKey(target.key)?.translation.type !==
-						'editable'
-				) {
+				if (!target.selected && !target.containsSelection) {
+					return [];
+				}
+
+				const outlineMove = getOutlineMove(target.key);
+				if (outlineMove === null || outlineMove.move.layers.length === 0) {
 					return [];
 				}
 
@@ -189,7 +190,7 @@ const SelectedOutlineRendererUnmemoized: React.FC<{
 					? []
 					: [scaleCanvasOutline(outline, scaleRef.current)];
 			}),
-		[getLatestOutlineTargetByKey],
+		[getOutlineMove],
 	);
 	const getAllScaleDragTargets = useCallback(
 		() =>
@@ -257,8 +258,8 @@ const SelectedOutlineRendererUnmemoized: React.FC<{
 					compositionWidth={compositionWidth}
 					dragging={dragging}
 					getAllDragOutlines={getAllDragOutlines}
-					getAllDragTargets={getAllDragTargets}
 					getLatestTargetByKey={getLatestOutlineTargetByKey}
+					getOutlineMove={getOutlineMove}
 					outline={scaleCanvasOutline(outline, scale)}
 					onDraggingChange={onDraggingChange}
 					onSnapPointsChange={onSnapPointsChange}

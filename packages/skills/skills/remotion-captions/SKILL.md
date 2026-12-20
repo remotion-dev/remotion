@@ -1,6 +1,6 @@
 ---
 name: remotion-captions
-description: Transcribing, displaying and animating captions
+description: Add and style captions
 version: 4.0.550
 ---
 

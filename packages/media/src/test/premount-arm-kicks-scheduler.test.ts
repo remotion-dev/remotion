@@ -11,6 +11,7 @@ const makePlayer = ({
 	isPostmounting: boolean;
 }) => {
 	return new MediaPlayer({
+		ramp: null,
 		canvas: null,
 		src: '/bigbuckbunny.mp4',
 		logLevel: 'info',
