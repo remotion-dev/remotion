@@ -1,3 +1,4 @@
+import {hasSequenceTimingTraits} from '@remotion/studio-shared';
 import type {CanUpdateSequencePropSource, TSequence} from 'remotion';
 import type {SequenceNodePathInfo} from './get-timeline-sequence-sort-key';
 
@@ -8,7 +9,38 @@ export type EditorSequenceActions = {
 	readonly canDuplicate: boolean;
 	readonly canDelete: boolean;
 	readonly canReorder: boolean;
+	readonly canSplit: boolean;
 };
+
+export type EditorSequenceSplitReason =
+	| 'track-container'
+	| 'frame-not-an-integer'
+	| 'inside-series'
+	| 'looped'
+	| 'not-linked-to-source'
+	| 'no-timing-props'
+	| 'repeated-element'
+	| 'timing-props-not-static'
+	| 'at-or-before-start'
+	| 'at-or-after-end';
+
+export type TimelineLayerMoveReason =
+	| 'mixed-selection'
+	| 'not-linked-to-source'
+	| 'inside-series'
+	| 'track-container'
+	| 'source-unknown'
+	| 'no-from-prop'
+	| 'from-not-static';
+
+type EditorSequenceSplitEligibility =
+	| {
+			readonly canSplit: true;
+	  }
+	| {
+			readonly canSplit: false;
+			readonly reason: EditorSequenceSplitReason;
+	  };
 
 export const isTransitionSeriesSequence = (sequence: TSequence) =>
 	sequence.controls?.componentIdentity ===
@@ -49,6 +81,171 @@ export const isTimelineSequenceLeftEdgeDraggable = (sequence: TSequence) => {
 	);
 };
 
+const staticNumberish = (
+	status: CanUpdateSequencePropSource | undefined,
+): boolean => {
+	if (!status) {
+		return true;
+	}
+
+	return (
+		status.status === 'static' &&
+		(typeof status.codeValue === 'number' || status.codeValue === undefined)
+	);
+};
+
+/** Whether the source code of a layer allows splitting it, and at which frame. */
+export const getEditorSequenceSplitEligibility = ({
+	track,
+	propStatuses,
+	splitFrame = null,
+}: {
+	readonly track: {
+		readonly sequence: TSequence;
+		readonly nodePathInfo: SequenceNodePathInfo | null;
+	};
+	readonly propStatuses: Readonly<
+		Record<string, CanUpdateSequencePropSource>
+	> | null;
+	readonly splitFrame?: number | null;
+}): EditorSequenceSplitEligibility => {
+	const {sequence, nodePathInfo} = track;
+
+	if (
+		sequence.timelineTrack?.role === 'track' ||
+		sequence.controls?.componentIdentity === 'dev.remotion.remotion.Track'
+	) {
+		return {
+			canSplit: false,
+			reason: 'track-container',
+		};
+	}
+
+	if (splitFrame !== null && !Number.isInteger(splitFrame)) {
+		return {
+			canSplit: false,
+			reason: 'frame-not-an-integer',
+		};
+	}
+
+	if (sequence.isInsideSeries) {
+		return {
+			canSplit: false,
+			reason: 'inside-series',
+		};
+	}
+
+	// `trimBefore` is both where playback starts and where the loop restarts,
+	// so the right half could not resume mid-cycle.
+	if (sequence.loopDisplay) {
+		return {
+			canSplit: false,
+			reason: 'looped',
+		};
+	}
+
+	if (!nodePathInfo || !sequence.controls) {
+		return {
+			canSplit: false,
+			reason: 'not-linked-to-source',
+		};
+	}
+
+	if (
+		!hasSequenceTimingTraits(nodePathInfo.sequenceSubscriptionKey.sequenceKeys)
+	) {
+		return {
+			canSplit: false,
+			reason: 'no-timing-props',
+		};
+	}
+
+	if (nodePathInfo.numberOfSequencesWithThisNodePath > 1) {
+		return {
+			canSplit: false,
+			reason: 'repeated-element',
+		};
+	}
+
+	if (propStatuses === null) {
+		return {
+			canSplit: false,
+			reason: 'timing-props-not-static',
+		};
+	}
+
+	if (
+		!staticNumberish(propStatuses.from) ||
+		!staticNumberish(propStatuses.durationInFrames) ||
+		!staticNumberish(propStatuses.trimBefore) ||
+		!staticNumberish(propStatuses.playbackRate)
+	) {
+		return {
+			canSplit: false,
+			reason: 'timing-props-not-static',
+		};
+	}
+
+	if (splitFrame !== null) {
+		const start = sequence.from;
+		const end =
+			sequence.duration === Infinity
+				? Infinity
+				: sequence.from + sequence.duration;
+
+		if (splitFrame <= start) {
+			return {
+				canSplit: false,
+				reason: 'at-or-before-start',
+			};
+		}
+
+		if (splitFrame >= end) {
+			return {
+				canSplit: false,
+				reason: 'at-or-after-end',
+			};
+		}
+	}
+
+	return {canSplit: true};
+};
+
+export const getTimelineLayerMoveReason = ({
+	track: {sequence, nodePathInfo},
+	propStatuses,
+}: {
+	readonly track: {
+		readonly sequence: TSequence;
+		readonly nodePathInfo: SequenceNodePathInfo | null;
+	};
+	readonly propStatuses: Readonly<
+		Record<string, CanUpdateSequencePropSource>
+	> | null;
+}): TimelineLayerMoveReason | null => {
+	if (nodePathInfo === null || !sequence.controls) {
+		return 'not-linked-to-source';
+	}
+
+	if (sequence.isInsideSeries) {
+		return 'inside-series';
+	}
+
+	if (sequence.timelineTrack?.role === 'track') {
+		return 'track-container';
+	}
+
+	if (propStatuses === null) {
+		return 'source-unknown';
+	}
+
+	if (!propStatuses.from) {
+		return 'no-from-prop';
+	}
+
+	return propStatuses.from.status === 'static' ? null : 'from-not-static';
+};
+
 /** The actions that the source code of a layer allows. */
 export const getEditorSequenceActions = ({
 	track,
@@ -69,12 +266,7 @@ export const getEditorSequenceActions = ({
 	const canDelete = Boolean(sequence.controls) && nodePathInfo !== null;
 
 	return {
-		canMove:
-			nodePathInfo !== null &&
-			!sequence.isInsideSeries &&
-			sequence.timelineTrack?.role !== 'track' &&
-			Boolean(sequence.controls) &&
-			fromCanUpdate,
+		canMove: getTimelineLayerMoveReason({track, propStatuses}) === null,
 		canTrimStart:
 			nodePathInfo !== null &&
 			isTimelineSequenceLeftEdgeDraggable(sequence) &&
@@ -89,5 +281,9 @@ export const getEditorSequenceActions = ({
 			canDelete && nodePathInfo.numberOfSequencesWithThisNodePath <= 1,
 		canDelete,
 		canReorder: nodePathInfo?.numberOfSequencesWithThisNodePath === 1,
+		canSplit: getEditorSequenceSplitEligibility({
+			track,
+			propStatuses,
+		}).canSplit,
 	};
 };

@@ -1,9 +1,6 @@
 "use client";
 
-import type {
-  EditorSequencePropChange,
-  EditorSequencePropStatusResolver,
-} from "@remotion/sdk";
+import type { EditorSequencePropChange } from "@remotion/sdk";
 import { resolveCompositionComponent } from "@remotion/codemods";
 import type { SourceFileEdit } from "../project/source-files";
 import React, {
@@ -17,7 +14,11 @@ import React, {
 import { useAgentTools } from "../agent/use-agent-tools";
 import type { ProjectDocument } from "../project/project-document";
 import type { ProjectLibrary } from "../project/hosts/types";
-import type { PreviewKeyEvent } from "../preview/bridge";
+import {
+  getPreviewPropStatusesKey,
+  type PreviewKeyEvent,
+  type PreviewPropStatuses,
+} from "../preview/bridge";
 import { TooltipProvider } from "../../components/ui/tooltip";
 import { EditorLayout } from "./editor-layout";
 import { Notices } from "./notices";
@@ -28,13 +29,13 @@ import { useEditorActions } from "./use-editor-actions";
 import { useEditorShortcuts } from "../shortcuts/use-editor-shortcuts";
 import { useLayers } from "../layers/use-layers";
 import { usePlaybackStore } from "../playback/use-playback";
+import { getLayerPropStatuses } from "../preview/prop-statuses";
 import { usePreviewHost } from "../preview/use-preview-host";
 import {
   findCompositionFile,
   getRegistrations,
 } from "../compositions/compositions";
 import { getKeyframedProps } from "../timeline/keyframes";
-import { getNodeReference, getSequencePropStatuses } from "../layers/layers";
 import { toCodemodProject, type ProjectFiles } from "../project/project-files";
 import {
   type AgentPanelComponent,
@@ -55,9 +56,17 @@ export const Editor: React.FC<{
   readonly document: ProjectDocument;
   readonly writeOutside: (changes: readonly SourceFileEdit[]) => Promise<void>;
   readonly entryPoint: string;
+  readonly previewOrigin: string | null;
   readonly projects: ProjectLibrary | null;
   readonly agentPanel: AgentPanelComponent | null;
-}> = ({ document, writeOutside, entryPoint, projects, agentPanel }) => {
+}> = ({
+  document,
+  writeOutside,
+  entryPoint,
+  previewOrigin,
+  projects,
+  agentPanel,
+}) => {
   const [state, dispatch] = useReducer(editorReducer, document, (source) => {
     const snapshot = source.getSnapshot();
     const { files } = snapshot;
@@ -146,13 +155,15 @@ export const Editor: React.FC<{
   const onPreviewError = useCallback((message: string) => {
     dispatch({ type: "set-runtime-error", message });
   }, []);
-  const shortcutHandlerRef = useRef<(event: PreviewKeyEvent) => boolean>(
-    () => false,
+  const shortcutsRef = useRef<ReturnType<typeof useEditorShortcuts> | null>(
+    null,
   );
-  const onPreviewKeyDown = useCallback(
-    (event: PreviewKeyEvent) => shortcutHandlerRef.current(event),
-    [],
-  );
+  const onPreviewKeyDown = useCallback((event: PreviewKeyEvent) => {
+    shortcutsRef.current?.handleKey(event, true);
+  }, []);
+  const onArrowKeyReleased = useCallback(() => {
+    shortcutsRef.current?.finishNudge();
+  }, []);
   const changeCommittedHandlerRef = useRef<
     (changes: readonly EditorSequencePropChange[]) => void
   >(() => undefined);
@@ -161,21 +172,18 @@ export const Editor: React.FC<{
       changeCommittedHandlerRef.current(changes),
     [],
   );
-  const sequencePropStatusResolverRef =
-    useRef<EditorSequencePropStatusResolver>(() => null);
-  const getPreviewSequencePropStatuses =
-    useCallback<EditorSequencePropStatusResolver>(
-      (nodePathInfo, keys) =>
-        sequencePropStatusResolverRef.current(nodePathInfo, keys),
-      [],
-    );
 
-  const { host, error: hostError } = usePreviewHost({
+  const {
+    host,
+    error: hostError,
+    reloadPreview,
+  } = usePreviewHost({
     iframeRef,
+    previewOrigin,
     onError: onPreviewError,
     onKeyDown: onPreviewKeyDown,
+    onArrowKeyReleased,
     onChangeCommitted: onPreviewChangeCommitted,
-    getSequencePropStatuses: getPreviewSequencePropStatuses,
   });
   const playback = usePlaybackStore({ host, onError: onPreviewError });
   const composition = useSyncExternalStore(
@@ -307,6 +315,7 @@ export const Editor: React.FC<{
 
   useCompiler({
     host,
+    reloadPreview,
     files: state.files,
     sourceRevision: state.sourceRevision,
     entryPoint,
@@ -314,31 +323,41 @@ export const Editor: React.FC<{
     dispatch,
   });
 
-  shortcutHandlerRef.current = useEditorShortcuts({
+  shortcutsRef.current = useEditorShortcuts({
     actions,
     playback,
-    context: { state, host, layers, compositions, fps: compositionFps },
+    context: {
+      state,
+      host,
+      layers,
+      project,
+      compositions,
+      fps: compositionFps,
+    },
   });
   changeCommittedHandlerRef.current = (changes) => {
     void actions.commitSequencePropChanges(changes);
   };
-  sequencePropStatusResolverRef.current = (nodePathInfo, keys) => {
-    const node = getNodeReference({ type: "sequence", nodePathInfo });
-    const current =
-      node && host ? host.sourceVersions.getCurrentNode(node) : null;
-    return getSequencePropStatuses({
-      project,
-      node:
-        current === null ? node : current.type === "ok" ? current.node : null,
-      keys,
-      videoConfig: nodePathInfo.sequenceSubscriptionKey.videoConfigValues ?? {
-        width: compositionWidth,
-        height: compositionHeight,
-        fps: compositionFps,
-        durationInFrames: compositionDurationInFrames,
-      },
-    });
-  };
+  // The canvas asks how the props of a layer are written when a gesture
+  // starts. The answer cannot wait for a message, so the preview gets it for
+  // every layer ahead of time.
+  useEffect(() => {
+    if (!host) {
+      return;
+    }
+
+    const statuses: PreviewPropStatuses = {};
+    for (const { nodePathInfo } of layers) {
+      const key = getPreviewPropStatusesKey(nodePathInfo);
+      const layerStatuses =
+        statuses[key] ?? getLayerPropStatuses({ host, project, nodePathInfo });
+      if (layerStatuses !== null) {
+        statuses[key] = layerStatuses;
+      }
+    }
+
+    host.setPropStatuses(statuses);
+  }, [host, layers, project]);
 
   useEffect(() => {
     if (state.notices.length === 0) {

@@ -33,11 +33,11 @@ test('Should stringify default props correctly', () => {
 	});
 	const enumPaths = extractEnumJsonPaths({
 		schema,
-		zodRuntime: z,
+		value: values,
 		currentPath: [],
 		zodTypes,
 	});
-	expect(enumPaths).toStrictEqual([['abc'], ['array', '[]']]);
+	expect(enumPaths).toStrictEqual([['abc'], ['array', 0]]);
 
 	const result = stringifyDefaultProps({
 		props: values,

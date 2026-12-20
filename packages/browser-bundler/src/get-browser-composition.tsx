@@ -6,6 +6,7 @@ import {Internals} from 'remotion';
 
 export type BrowserComposition = VideoConfig & {
 	component: AnyComposition['component'];
+	schema: AnyComposition['schema'];
 };
 
 class RegistrationErrorBoundary extends React.Component<
@@ -138,7 +139,11 @@ export const getBrowserComposition = async ({
 							}
 
 							finished = true;
-							resolve({...videoConfig, component: composition.component});
+							resolve({
+								...videoConfig,
+								component: composition.component,
+								schema: composition.schema ?? null,
+							});
 						}, onError);
 					} catch (error) {
 						onError(error);

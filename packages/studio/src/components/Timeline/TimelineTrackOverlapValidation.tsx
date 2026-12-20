@@ -10,7 +10,7 @@ import {
 	removeErrorFromOverlay,
 } from '../../error-overlay/runtime-error-store';
 import {FastRefreshContext} from '../../fast-refresh-context';
-import type {TimelineTrackData} from '../../helpers/get-timeline-sequence-sort-key';
+import type {EditorLayer} from '../../helpers/get-timeline-sequence-sort-key';
 import {getTimelineTrackOverlapError} from '../../helpers/get-timeline-track-overlap-error';
 import {isVideoWithLastFrameHold} from '../../helpers/is-video-with-last-frame-hold';
 import {
@@ -32,7 +32,7 @@ const TrackMediaMetadata: React.FC<{
 });
 
 export const TimelineTrackOverlapValidation: React.FC<{
-	timeline: readonly TimelineTrackData[];
+	timeline: readonly EditorLayer[];
 	durationInFrames: number;
 	fps: number;
 }> = React.memo(({timeline, durationInFrames, fps}) => {

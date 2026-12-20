@@ -18,28 +18,31 @@ test('parseEditorTranslate normalizes floating point noise', () => {
 });
 
 test('serializeEditorTranslate normalizes floating point noise', () => {
-	expect(serializeEditorTranslate([0.1 + 0.2, 10.020000000000001, null])).toBe(
-		'0.3px 10px',
-	);
 	expect(
-		serializeEditorTranslate([
-			0.1 + 0.2,
-			10.020000000000001,
-			20.030000000000001,
-		]),
+		serializeEditorTranslate({
+			translate: [0.1 + 0.2, 10.020000000000001, null],
+		}),
+	).toBe('0.3px 10px');
+	expect(
+		serializeEditorTranslate({
+			translate: [0.1 + 0.2, 10.020000000000001, 20.030000000000001],
+		}),
 	).toBe('0.3px 10px 20px');
 });
 
 test('serializeEditorTranslate limits coordinates to one decimal place', () => {
-	expect(serializeEditorTranslate([254.854512, 393.565342, null])).toBe(
-		'254.9px 393.6px',
-	);
+	expect(
+		serializeEditorTranslate({translate: [254.854512, 393.565342, null]}),
+	).toBe('254.9px 393.6px');
 });
 
 test('serializeEditorTranslate respects more precise steps', () => {
-	expect(serializeEditorTranslate([254.854512, 393.565342, 12.3456], 2)).toBe(
-		'254.85px 393.57px 12.35px',
-	);
+	expect(
+		serializeEditorTranslate({
+			translate: [254.854512, 393.565342, 12.3456],
+			decimalPlaces: 2,
+		}),
+	).toBe('254.85px 393.57px 12.35px');
 });
 
 test('parseEditorTranslateWithUnits preserves percentage units', () => {
@@ -76,10 +79,12 @@ test('parseEditorTranslateWithUnits rejects non-zero unitless coordinates', () =
 
 test('serializeEditorTranslateWithUnits preserves percentage units', () => {
 	expect(
-		serializeEditorTranslateWithUnits([
-			{value: 71.44625, unit: '%'},
-			{value: 2.164444, unit: '%'},
-			null,
-		]),
+		serializeEditorTranslateWithUnits({
+			translate: [
+				{value: 71.44625, unit: '%'},
+				{value: 2.164444, unit: '%'},
+				null,
+			],
+		}),
 	).toBe('71.4% 2.2%');
 });

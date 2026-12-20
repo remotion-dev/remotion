@@ -16,6 +16,9 @@ export const CanvasPanel: React.FC<{
       <iframe
         ref={iframeRef}
         title="Composition preview"
+        // The preview runs the code of the project. `usePreviewHost()` sets
+        // the final value before it loads the document.
+        sandbox="allow-scripts"
         allow="autoplay; fullscreen"
         className="absolute inset-0 h-full w-full border-0"
       />

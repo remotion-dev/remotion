@@ -289,8 +289,7 @@ export const SelectedOutlineCanvasRotation: React.FC<{
 					movedKeyframes: null,
 					setPropStatuses: preview.setPropStatuses,
 					clientId: rotationDrag.clientId,
-					undoLabel: 'Rotate sequence',
-					redoLabel: 'Rotate sequence back',
+					actionLabel: 'Rotate sequence',
 				})
 					.then((response) => {
 						if (response && !response.canUpdate) {

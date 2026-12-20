@@ -55,28 +55,30 @@ test('stores Studio-compatible heterogeneous multi-selection state', () => {
 		segmentIndex: 0,
 	};
 
-	controller.select(
-		sequences[0],
-		{shiftKey: false, toggleKey: false},
-		sequences,
-	);
-	controller.select(
-		sequences[2],
-		{shiftKey: true, toggleKey: false},
-		sequences,
-	);
+	controller.select({
+		item: sequences[0],
+		mode: 'replace',
+		allSelectableItems: sequences,
+	});
+	controller.select({
+		item: sequences[2],
+		mode: 'range',
+		allSelectableItems: sequences,
+	});
 	expect(controller.getSnapshot()).toEqual({
 		selectedItems: sequences,
 		anchor: sequences[0],
 	});
-	controller.select(sequenceProperty, {shiftKey: false, toggleKey: false}, [
-		sequenceProperty,
-		effectProperty,
-	]);
-	controller.select(effectProperty, {shiftKey: false, toggleKey: true}, [
-		sequenceProperty,
-		effectProperty,
-	]);
+	controller.select({
+		item: sequenceProperty,
+		mode: 'replace',
+		allSelectableItems: [sequenceProperty, effectProperty],
+	});
+	controller.select({
+		item: effectProperty,
+		mode: 'toggle',
+		allSelectableItems: [sequenceProperty, effectProperty],
+	});
 
 	expect(controller.getSnapshot()).toEqual({
 		selectedItems: [sequenceProperty, effectProperty],

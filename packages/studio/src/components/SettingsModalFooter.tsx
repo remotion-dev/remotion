@@ -51,7 +51,7 @@ const externalLinkIndicator: React.CSSProperties = {
 export const SettingsModalFooter: React.FC<{
 	readonly showLicenseFaq: boolean;
 }> = ({showLicenseFaq}) => {
-	const experimentalLayout = getStudioExperimentalNewLayout();
+	const allowWrapping = getStudioExperimentalNewLayout() || showLicenseFaq;
 	const {restartRequired} = useContext(StudioServerConnectionCtx);
 	const {studioRuntimeConfig} = useSettings();
 	const [restarting, setRestarting] = useState(false);
@@ -79,11 +79,11 @@ export const SettingsModalFooter: React.FC<{
 
 	return (
 		<ModalFooterContainer
-			style={experimentalLayout ? {...footer, minWidth: 0} : footer}
+			style={allowWrapping ? {...footer, minWidth: 0} : footer}
 		>
 			<div
 				style={
-					experimentalLayout
+					allowWrapping
 						? {
 								...footerRow,
 								flexWrap: 'wrap',
@@ -96,7 +96,7 @@ export const SettingsModalFooter: React.FC<{
 			>
 				<div
 					style={
-						experimentalLayout
+						allowWrapping
 							? {...configFileHint, flexWrap: 'wrap', whiteSpace: 'normal'}
 							: configFileHint
 					}

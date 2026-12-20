@@ -11,7 +11,7 @@ import {
 	WHITE,
 } from '../../helpers/colors';
 import {getTimelineNaturalMediaDuration} from '../../helpers/get-timeline-natural-media-duration';
-import type {TimelineTrackData} from '../../helpers/get-timeline-sequence-sort-key';
+import type {EditorLayer} from '../../helpers/get-timeline-sequence-sort-key';
 import {isVideoWithLastFrameHold} from '../../helpers/is-video-with-last-frame-hold';
 import {getPendingSequenceNodePathMutations} from '../../helpers/sequence-node-path-mutations';
 import {TIMELINE_PADDING} from '../../helpers/timeline-layout';
@@ -27,12 +27,12 @@ import {
 } from './timeline-refs';
 import {getTimelineContentWidth} from './timeline-scroll-logic';
 
-export type TrackDropTarget = {element: HTMLElement; track: TimelineTrackData};
+export type TrackDropTarget = {element: HTMLElement; track: EditorLayer};
 
 export const getTrackDropTarget = (
 	clientX: number,
 	clientY: number,
-	tracks: readonly TimelineTrackData[],
+	tracks: readonly EditorLayer[],
 ): TrackDropTarget | null => {
 	const scrollable = scrollableRef.current;
 	const timeline = timelineVerticalScroll.current;
@@ -78,7 +78,7 @@ export const getTrackDropTarget = (
 	return track ? {element, track} : null;
 };
 
-export const getTrackClipDuration = (track: TimelineTrackData, fps: number) => {
+export const getTrackClipDuration = (track: EditorLayer, fps: number) => {
 	const {sequence} = track;
 	if (sequence.loopDisplay)
 		return (
@@ -128,7 +128,7 @@ export const isTrackDropValid = ({
 	fps,
 }: {
 	target: TrackDropTarget;
-	tracks: readonly TimelineTrackData[];
+	tracks: readonly EditorLayer[];
 	spans: readonly {from: number; duration: number}[];
 	excludedIds: ReadonlySet<string>;
 	fps: number;
@@ -321,7 +321,7 @@ export const insertElementIntoTimelineTrack = async ({
 	compositionId,
 }: {
 	target: TrackDropTarget;
-	tracks: readonly TimelineTrackData[];
+	tracks: readonly EditorLayer[];
 	element: InsertableCompositionElement;
 	from: number;
 	fps: number;
@@ -386,7 +386,7 @@ export const createTrackMove = ({
 	clientId,
 	snappingEnabled,
 }: {
-	tracks: readonly TimelineTrackData[];
+	tracks: readonly EditorLayer[];
 	sources: readonly SequencePropsSubscriptionKey[];
 	fps: number;
 	durationInFrames: number;
@@ -416,12 +416,12 @@ export const createTrackMove = ({
 		)
 	)
 		return null;
-	const moving = items as TimelineTrackData[];
+	const moving = items as EditorLayer[];
 	const byId = new Map(tracks.map((track) => [track.sequence.id, track]));
 	const excludedIds = new Set(
 		tracks
 			.filter((track) => {
-				let current: TimelineTrackData | undefined = track;
+				let current: EditorLayer | undefined = track;
 				while (current) {
 					if (moving.includes(current)) return true;
 					current =

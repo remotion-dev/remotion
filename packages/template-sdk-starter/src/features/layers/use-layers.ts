@@ -1,12 +1,12 @@
 "use client";
 
-import type { TimelineTrackData } from "@remotion/sdk";
+import type { EditorLayer } from "@remotion/sdk";
 import type { CodemodProject } from "@remotion/codemods";
 import { useEffect, useMemo, useSyncExternalStore } from "react";
 import type { PreviewHost } from "../preview/bridge";
-import { buildLayers, resolveSequenceNodePaths, type Layer } from "./layers";
+import { buildLayers, resolveSequenceNodePaths, type ResolvedLayer } from "./layers";
 
-const emptyTracks: readonly TimelineTrackData[] = [];
+const emptyTracks: readonly EditorLayer[] = [];
 const noopSubscribe = () => () => {};
 
 export const useLayers = ({
@@ -15,10 +15,10 @@ export const useLayers = ({
 }: {
   host: PreviewHost | null;
   compiledProject: CodemodProject;
-}): Layer[] => {
+}): ResolvedLayer[] => {
   const tracks = useSyncExternalStore(
-    host?.controller.timeline.subscribe ?? noopSubscribe,
-    () => host?.controller.timeline.getSnapshot() ?? emptyTracks,
+    host?.controller.layers.subscribe ?? noopSubscribe,
+    () => host?.controller.layers.getSnapshot() ?? emptyTracks,
     () => emptyTracks,
   );
 
@@ -27,7 +27,7 @@ export const useLayers = ({
       return;
     }
 
-    // Registering node paths republishes the timeline. The controller ignores an
+    // Registering node paths republishes the layers. The controller ignores an
     // unchanged mapping, so the resulting update does not loop.
     host.sourceVersions.setSequenceNodePaths(
       resolveSequenceNodePaths(tracks, compiledProject),

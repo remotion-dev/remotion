@@ -526,7 +526,14 @@ const PlayerUI: React.ForwardRefRenderFunction<
 		scale,
 	]);
 
-	const VideoComponent = video ? video.component : null;
+	const VideoComponent = video?.component;
+	const composition = useMemo(
+		() =>
+			VideoComponent ? (
+				<VideoComponent {...video?.props} {...inputProps} />
+			) : null,
+		[VideoComponent, video?.props, inputProps],
+	);
 
 	const outerStyle: React.CSSProperties = useMemo(() => {
 		return calculateOuterStyle({
@@ -690,7 +697,7 @@ const PlayerUI: React.ForwardRefRenderFunction<
 					style={containerStyle}
 					className={playerCssClassname(overrideInternalClassName)}
 				>
-					{VideoComponent ? (
+					{composition ? (
 						<ErrorBoundary
 							onError={onError}
 							errorFallback={errorFallback}
@@ -699,10 +706,7 @@ const PlayerUI: React.ForwardRefRenderFunction<
 						>
 							<Internals.CurrentScaleContext.Provider value={currentScale}>
 								<CanvasOverlayContext.Provider value={null}>
-									<VideoComponent
-										{...(video?.props ?? {})}
-										{...(inputProps ?? {})}
-									/>
+									{composition}
 								</CanvasOverlayContext.Provider>
 							</Internals.CurrentScaleContext.Provider>
 						</ErrorBoundary>

@@ -2,7 +2,7 @@ import type {NodeWrapper} from '@remotion/studio-shared';
 import React, {useCallback, useState} from 'react';
 import type {
 	SequenceNodePathInfo,
-	TimelineTrackData,
+	EditorLayer,
 } from '../../helpers/get-timeline-sequence-sort-key';
 import {installRequiredPackages} from '../../helpers/install-required-package';
 import {HtmlInCanvasIcon} from '../../icons/html-in-canvas';
@@ -28,7 +28,7 @@ const htmlInCanvasComponentIdentities = new Set([
 
 export const SequenceWrapAction: React.FC<{
 	readonly nodePathInfo: SequenceNodePathInfo;
-	readonly track: TimelineTrackData;
+	readonly track: EditorLayer;
 	readonly sourceActionsDisabled: boolean;
 	readonly sourceLocation: {
 		readonly source: string;

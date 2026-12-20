@@ -1,14 +1,16 @@
+import {findEditorLayers} from '@remotion/sdk';
 import {useCallback, useContext} from 'react';
 import {Internals} from 'remotion';
 import {formatContextForAgents} from '../../helpers/format-file-location';
 import type {ComboboxValue} from '../NewComposition/ComboBox';
-import {createTrackLookupForNodePathInfo} from './find-track-for-node-path-info';
 import {getCopyContextForAgentsMenuItem} from './get-copy-context-for-agents-menu-item';
 import {getKeyframeContextName} from './get-keyframe-context-name';
 import {useTimelineKeyframeTracksRef} from './TimelineKeyframeTracksContext';
 import {
 	getTimelineSelectionKey,
+	getTimelineSelectionInteraction,
 	useCurrentTimelineSelectionStateAsRef,
+	type useTimelineEasingSelection,
 	type useTimelineKeyframeSelection,
 } from './TimelineSelection';
 import {getOriginalLocationFromStack} from './TimelineStack/get-stack';
@@ -18,7 +20,9 @@ export const useKeyframeCopyContextMenu = ({
 	selectable,
 	selected,
 	selectionItem,
-}: ReturnType<typeof useTimelineKeyframeSelection>) => {
+}: ReturnType<
+	typeof useTimelineKeyframeSelection | typeof useTimelineEasingSelection
+>) => {
 	const tracks = useTimelineKeyframeTracksRef();
 	const propStatuses = useContext(Internals.VisualModePropStatusesRefContext);
 	const currentSelection = useCurrentTimelineSelectionStateAsRef();
@@ -30,10 +34,7 @@ export const useKeyframeCopyContextMenu = ({
 			}
 
 			if (!selected) {
-				onSelect({
-					shiftKey: event.shiftKey,
-					toggleKey: event.metaKey || event.ctrlKey,
-				});
+				onSelect(getTimelineSelectionInteraction(event));
 			}
 
 			const {selectedItems} = currentSelection.current.getSnapshot();
@@ -43,13 +44,18 @@ export const useKeyframeCopyContextMenu = ({
 			)
 				? selectedItems
 				: [selectionItem];
-			const findTrack = createTrackLookupForNodePathInfo(tracks.current);
-			const entries = targets.flatMap((item) => {
+			const targetTracks = findEditorLayers({
+				layers: tracks.current,
+				nodePathInfos: targets.map((item) =>
+					item.type === 'guide' ? null : item.nodePathInfo,
+				),
+			});
+			const entries = targets.flatMap((item, index) => {
 				if (item.type !== 'keyframe' && item.type !== 'easing') {
 					return [];
 				}
 
-				const track = findTrack(item.nodePathInfo);
+				const track = targetTracks[index];
 				const stack = track?.sequence.getStack();
 				if (!track || !stack) return [];
 				const name = getKeyframeContextName(item, track, propStatuses.current);

@@ -58,6 +58,8 @@ const title: React.CSSProperties = {
 	minWidth: 0,
 	overflow: 'hidden',
 	textOverflow: 'ellipsis',
+	userSelect: 'none',
+	WebkitUserSelect: 'none',
 	whiteSpace: 'nowrap',
 };
 
@@ -74,6 +76,7 @@ const backButton: React.CSSProperties = {
 
 export const StudioPanel: React.FC<{
 	readonly placement: 'workspace' | 'fullscreen';
+	readonly className: string | null;
 	readonly children: React.ReactNode;
 	readonly ariaLabel: string;
 	readonly headerContent: React.ReactNode;
@@ -81,6 +84,7 @@ export const StudioPanel: React.FC<{
 	readonly sidebarWidth: number | null;
 }> = ({
 	placement,
+	className,
 	children,
 	ariaLabel,
 	headerContent,
@@ -101,7 +105,7 @@ export const StudioPanel: React.FC<{
 
 	const content = (
 		<div
-			className="css-reset"
+			className={className ? `css-reset ${className}` : 'css-reset'}
 			role="dialog"
 			aria-label={ariaLabel}
 			style={placement === 'fullscreen' ? fullscreenPanel : workspacePanel}

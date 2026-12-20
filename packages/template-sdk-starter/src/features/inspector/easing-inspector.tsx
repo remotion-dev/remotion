@@ -18,7 +18,6 @@ import {
   type KeyframedProp,
 } from "../timeline/keyframes";
 import { getLayerLabel } from "../layers/layers";
-import { getFieldLabel } from "./schemas";
 import { useEditor } from "../editor/editor-context";
 import { EasingCurve } from "../timeline/easing-curve";
 import { BooleanField, FieldRow, NumberField, SelectField } from "./fields";
@@ -159,7 +158,8 @@ const InterpolationSettings: React.FC<{ readonly prop: KeyframedProp }> = ({
   const apply = (next: EditorKeyframeSettings) => {
     void actions.applyKeyframeChanges([
       getEditorKeyframeSettingsChange({
-        nodePathInfo: prop.layer.nodePathInfo,
+        nodePathInfo: prop.nodePathInfo,
+        effectIndex: prop.effectIndex,
         schema: prop.schema,
         key: prop.key,
         propStatus: prop.propStatus,
@@ -291,17 +291,14 @@ export const EasingInspector: React.FC<{
           type="button"
           className="text-muted-foreground hover:text-foreground flex items-center gap-1 self-start text-[11px]"
           onClick={() =>
-            actions.selectLayer(prop.layer, {
-              shiftKey: false,
-              toggleKey: false,
-            })
+            actions.selectLayer(prop.layer, { mode: "replace" })
           }
         >
           <ChevronLeftIcon className="size-3" />
           {getLayerLabel(prop.layer)}
         </button>
         <div className="text-sm font-medium">
-          {getFieldLabel(prop.key, prop.field)} easing
+          {prop.label} easing
         </div>
         <div className="text-muted-foreground-dim text-[10px]">
           Frames {segment.fromFrame} – {segment.toFrame}

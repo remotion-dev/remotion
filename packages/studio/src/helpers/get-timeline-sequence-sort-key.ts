@@ -1,1 +1,1 @@
-export type {SequenceNodePathInfo, TimelineTrackData} from '@remotion/sdk';
+export type {SequenceNodePathInfo, EditorLayer} from '@remotion/sdk';

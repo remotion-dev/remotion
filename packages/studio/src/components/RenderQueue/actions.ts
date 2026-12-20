@@ -16,7 +16,6 @@ import type {
 	AddRenderRequest,
 	DeleteCompositionRequest,
 	DuplicateCompositionRequest,
-	EnumPath,
 	MoveCompositionRequest,
 	MoveFolderRequest,
 	OpenInFileExplorerRequest,
@@ -33,6 +32,9 @@ import type {_InternalTypes} from 'remotion';
 import {NoReactInternals} from 'remotion/no-react';
 import {getBrowserStudioOperations} from '../../helpers/browser-studio-operations';
 import {callApi} from '../call-api';
+import type {ZodTypesType} from '../get-zod-if-possible';
+import {extractEnumJsonPaths} from '../RenderModal/SchemaEditor/extract-enum-json-paths';
+import type {AnyZodSchema} from '../RenderModal/SchemaEditor/zod-schema-type';
 
 export const addStillRenderJob = ({
 	compositionId,
@@ -489,20 +491,41 @@ export const getReleaseNotes = (
 	return callApi('/api/release-notes', {currentVersion, latestVersion}, signal);
 };
 
+export const serializeDefaultProps = ({
+	defaultProps,
+	schema,
+	zodTypes,
+}: {
+	defaultProps: Record<string, unknown>;
+	schema: AnyZodSchema | null;
+	zodTypes: ZodTypesType | null;
+}) => ({
+	defaultProps: NoReactInternals.serializeJSONWithSpecialTypes(
+		{
+			data: defaultProps,
+			indent: undefined,
+			staticBase: window.remotion_staticBase,
+		},
+		true,
+	).serializedString,
+	enumPaths: schema
+		? extractEnumJsonPaths({
+				schema,
+				value: defaultProps,
+				currentPath: [],
+				zodTypes,
+			})
+		: [],
+});
+
 export const callUpdateDefaultPropsApi = (
 	compositionId: string,
-	defaultProps: Record<string, unknown>,
-	enumPaths: EnumPath[],
+	props: ReturnType<typeof serializeDefaultProps>,
 	symbolicatedStack: SymbolicatedStackFrame | null,
 ) => {
 	const body = {
 		compositionId,
-		defaultProps: NoReactInternals.serializeJSONWithSpecialTypes({
-			data: defaultProps,
-			indent: undefined,
-			staticBase: window.remotion_staticBase,
-		}).serializedString,
-		enumPaths,
+		...props,
 		symbolicatedStack,
 	};
 	const browserStudioOperations = getBrowserStudioOperations();

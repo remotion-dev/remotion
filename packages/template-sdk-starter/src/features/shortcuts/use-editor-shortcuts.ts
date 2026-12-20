@@ -1,15 +1,23 @@
 "use client";
 
 import {
+  findEditorLayers,
+  getCanvasLayerMove,
+  getCanvasLayerMoveChanges,
+  getCanvasNudgeDelta,
   getEditorSelectionItemKey,
   getEditorSequenceActions,
+  getEditorSequenceSplit,
   type EditorSequenceActions,
 } from "@remotion/sdk";
 import { useCallback, useEffect, useRef } from "react";
+import type { CodemodProject } from "@remotion/codemods";
 import type { PreviewHost, PreviewKeyEvent } from "../preview/bridge";
+import { getLayerPropStatuses } from "../preview/prop-statuses";
+import { getSourceVersion } from "../project/project-files";
 import type { CompositionInfo } from "../compositions/compositions";
 import { getSelectedEasings } from "../timeline/keyframes";
-import { getNodeReference, type Layer } from "../layers/layers";
+import { getNodeReference, type ResolvedLayer } from "../layers/layers";
 import type { EditorState } from "../editor/editor-store";
 import type { EditorActions } from "../editor/use-editor-actions";
 import type { PlaybackStore } from "../playback/use-playback";
@@ -33,7 +41,8 @@ export const useEditorShortcuts = ({
   context: {
     state: EditorState;
     host: PreviewHost | null;
-    layers: Layer[];
+    layers: ResolvedLayer[];
+    project: CodemodProject;
     compositions: CompositionInfo[];
     fps: number;
   };
@@ -41,8 +50,82 @@ export const useEditorShortcuts = ({
   const ref = useRef(context);
   ref.current = context;
 
+  // The distance adds up while an arrow key is held, and is written as one
+  // edit when it is released.
+  const nudgeRef = useRef<
+    Parameters<typeof getCanvasLayerMoveChanges>[0] | null
+  >(null);
+
+  const nudge = useCallback(
+    (delta: NonNullable<ReturnType<typeof getCanvasNudgeDelta>>): boolean => {
+      const { state, host, layers, project } = ref.current;
+      if (
+        !host ||
+        !state.playback.showOutlines ||
+        playback.getPlayer()?.isFullscreen()
+      ) {
+        return false;
+      }
+
+      const previous = nudgeRef.current ?? {
+        move: getCanvasLayerMove({
+          layers: getLayersContainingSelection(host, layers),
+          frame: playback.getSnapshot().frame,
+          getSequencePropStatuses: (nodePathInfo) =>
+            getLayerPropStatuses({ host, project, nodePathInfo }),
+          getOptimisticValues: null,
+        }),
+        deltaX: 0,
+        deltaY: 0,
+      };
+      if (previous.move.layers.length === 0) {
+        // The layer has a position that cannot be changed. Do not seek
+        // instead, as in Remotion Studio.
+        return previous.move.reasons.some(
+          (reason) => reason === "computed" || reason === "not-in-pixels",
+        );
+      }
+
+      nudgeRef.current = {
+        move: previous.move,
+        deltaX: previous.deltaX + delta.deltaX,
+        deltaY: previous.deltaY + delta.deltaY,
+      };
+      for (const value of getCanvasLayerMoveChanges(nudgeRef.current)
+        .optimisticValues) {
+        host.sourceVersions.optimisticValues.set(value);
+      }
+
+      return true;
+    },
+    [playback],
+  );
+
+  const finishNudge = useCallback(() => {
+    const { state, host } = ref.current;
+    const finished = nudgeRef.current;
+    if (finished === null) {
+      return;
+    }
+
+    nudgeRef.current = null;
+    const { changes } = getCanvasLayerMoveChanges(finished);
+    for (const { nodePathInfo } of finished.move.layers) {
+      if (!changes.some((change) => change.nodePathInfo === nodePathInfo)) {
+        host?.sourceVersions.optimisticValues.clearAtSourceVersion(
+          nodePathInfo,
+          getSourceVersion(state.files),
+        );
+      }
+    }
+
+    if (changes.length > 0) {
+      actions.commitSequencePropChanges(changes);
+    }
+  }, [actions]);
+
   const handleKey = useCallback(
-    (event: PreviewKeyEvent): boolean => {
+    (event: PreviewKeyEvent, canNudge: boolean): boolean => {
       const { state, host, layers, compositions, fps } = ref.current;
       const mod = event.metaKey || event.ctrlKey;
       const key = event.key;
@@ -79,10 +162,19 @@ export const useEditorShortcuts = ({
 
         if (lower === "d") {
           if (event.shiftKey) {
-            if (getSelectedNodes(host, layers, null).length > 0) {
-              void actions.splitLayersAtPlayhead(
-                getSelectedLayers(host, layers),
-              );
+            const selectedLayers = getSelectedLayers(host, layers);
+            const { frame } = playback.getSnapshot();
+            if (
+              selectedLayers.some(
+                (layer) =>
+                  getEditorSequenceSplit({
+                    track: layer.track,
+                    propStatuses: layer.timingPropStatuses,
+                    frame,
+                  }).canSplit,
+              )
+            ) {
+              void actions.splitLayersAtPlayhead(selectedLayers);
             }
 
             return true;
@@ -157,6 +249,11 @@ export const useEditorShortcuts = ({
         }
 
         return false;
+      }
+
+      const nudgeDelta = canNudge ? getCanvasNudgeDelta(event) : null;
+      if (nudgeDelta !== null && nudge(nudgeDelta)) {
+        return true;
       }
 
       switch (key) {
@@ -311,21 +408,31 @@ export const useEditorShortcuts = ({
           return false;
       }
     },
-    [actions, playback],
+    [actions, nudge, playback],
   );
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      const handled = handleKey({
-        key: event.key,
-        code: event.code,
-        shiftKey: event.shiftKey,
-        metaKey: event.metaKey,
-        ctrlKey: event.ctrlKey,
-        altKey: event.altKey,
-        repeat: event.repeat,
-        isEditable: isEditableElement(event.target),
-      });
+      const handled = handleKey(
+        {
+          key: event.key,
+          code: event.code,
+          shiftKey: event.shiftKey,
+          metaKey: event.metaKey,
+          ctrlKey: event.ctrlKey,
+          altKey: event.altKey,
+          repeat: event.repeat,
+          isEditable: isEditableElement(event.target),
+        },
+        // Tabs, menus and dialogs use the arrow keys themselves.
+        !event.defaultPrevented &&
+          !(
+            event.target instanceof Element &&
+            event.target.closest(
+              '[role="menu"], [role="listbox"], [role="dialog"]',
+            )
+          ),
+      );
       if (handled) {
         event.preventDefault();
       }
@@ -335,10 +442,35 @@ export const useEditorShortcuts = ({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [handleKey]);
 
-  return handleKey;
+  return { handleKey, finishNudge };
 };
 
-const getSelectedLayers = (host: PreviewHost | null, layers: Layer[]) => {
+/** Also a layer of which only a keyframe or an easing is selected. */
+const getLayersContainingSelection = (
+  host: PreviewHost,
+  layers: ResolvedLayer[],
+) => {
+  const selected = new Set(
+    findEditorLayers({
+      layers,
+      nodePathInfos: host.controller.selection
+        .getSnapshot()
+        .selectedItems.flatMap((item) =>
+          item.type === "guide" || item.type === "marker"
+            ? []
+            : [item.nodePathInfo],
+        ),
+    }),
+  );
+  return layers
+    .filter((layer) => selected.has(layer))
+    .map(({ track }) => track);
+};
+
+const getSelectedLayers = (
+  host: PreviewHost | null,
+  layers: ResolvedLayer[],
+) => {
   if (!host) {
     return [];
   }
@@ -355,7 +487,7 @@ const getSelectedLayers = (host: PreviewHost | null, layers: Layer[]) => {
 
 export const getSelectedNodes = (
   host: PreviewHost | null,
-  layers: Layer[],
+  layers: ResolvedLayer[],
   action: keyof EditorSequenceActions | null,
 ) => {
   const nodes = new Map<string, ReturnType<typeof getNodeReference>>();
@@ -364,9 +496,10 @@ export const getSelectedNodes = (
     if (
       node &&
       (action === null ||
-        getEditorSequenceActions({ track: layer.track, propStatuses: null })[
-          action
-        ])
+        getEditorSequenceActions({
+          track: layer.track,
+          propStatuses: layer.timingPropStatuses,
+        })[action])
     ) {
       nodes.set(JSON.stringify(node), node);
     }

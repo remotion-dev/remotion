@@ -1,6 +1,6 @@
 interface:
   display_name: '/remotion-elements'
-  short_description: 'Add Elements from Element libraries'
+  short_description: 'Find and import elements other people have shared'
   icon_small: './assets/remotion-icon.svg'
   icon_large: './assets/remotion-icon.svg'
   brand_color: '#0B84F3'

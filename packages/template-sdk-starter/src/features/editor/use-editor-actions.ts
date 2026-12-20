@@ -14,7 +14,7 @@ import { createFileActions } from "../code-editor/actions";
 import { createCompositionActions } from "../compositions/actions";
 import type { CompositionInfo } from "../compositions/compositions";
 import { createLayerActions } from "../layers/actions";
-import type { Layer } from "../layers/layers";
+import type { ResolvedLayer } from "../layers/layers";
 import { createPlaybackActions } from "../playback/actions";
 import type { PlaybackStore } from "../playback/use-playback";
 import type { PreviewHost } from "../preview/bridge";
@@ -39,7 +39,7 @@ export type ActionContext = {
   state: EditorState;
   entryPoint: string;
   host: PreviewHost | null;
-  layers: Layer[];
+  layers: ResolvedLayer[];
   keyframedProps: KeyframedProp[];
   compositions: CompositionInfo[];
   compositionFile: string | null;

@@ -37,24 +37,21 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu";
-import { getNodeReference, type Layer } from "./layers";
-import { getLayerSchema, hasTimingProps } from "../inspector/schemas";
+import { getNodeReference, type ResolvedLayer } from "./layers";
 import { useEditor } from "../editor/editor-context";
 import { ToolbarButton } from "../editor/top-bar";
 
-export const useLayerCommands = (layer: Layer) => {
+export const useLayerCommands = (layer: ResolvedLayer) => {
   const { actions } = useEditor();
   const node = getNodeReference(layer.selectionItem);
-  const schema = getLayerSchema(layer);
   const source = layer.source;
 
   return {
     node,
     allowed: getEditorSequenceActions({
       track: layer.track,
-      propStatuses: null,
+      propStatuses: layer.timingPropStatuses,
     }),
-    canSplit: node !== null && hasTimingProps(schema),
     reveal: () => {
       if (source) {
         actions.reveal(
@@ -76,7 +73,7 @@ export const useLayerCommands = (layer: Layer) => {
 };
 
 export const LayerContextMenu: React.FC<{
-  readonly layer: Layer;
+  readonly layer: ResolvedLayer;
   readonly children: React.ReactNode;
 }> = ({ layer, children }) => {
   const commands = useLayerCommands(layer);
@@ -92,7 +89,7 @@ export const LayerContextMenu: React.FC<{
       >
         <ContextMenuItem
           onSelect={() =>
-            actions.selectLayer(layer, { shiftKey: false, toggleKey: false })
+            actions.selectLayer(layer, { mode: "replace" })
           }
         >
           Select
@@ -109,7 +106,7 @@ export const LayerContextMenu: React.FC<{
           <ContextMenuShortcut>⌘D</ContextMenuShortcut>
         </ContextMenuItem>
         <ContextMenuItem
-          disabled={!commands.canSplit}
+          disabled={!commands.allowed.canSplit}
           onSelect={commands.split}
         >
           <ScissorsIcon /> Split at playhead
@@ -157,7 +154,7 @@ export const LayerContextMenu: React.FC<{
   );
 };
 
-export const LayerActionBar: React.FC<{ readonly layer: Layer }> = ({
+export const LayerActionBar: React.FC<{ readonly layer: ResolvedLayer }> = ({
   layer,
 }) => {
   const commands = useLayerCommands(layer);
@@ -187,7 +184,7 @@ export const LayerActionBar: React.FC<{ readonly layer: Layer }> = ({
         label="Split at playhead"
         shortcut="⌘⇧D"
         onClick={commands.split}
-        disabled={!commands.canSplit}
+        disabled={!commands.allowed.canSplit}
       >
         <ScissorsIcon />
       </ToolbarButton>

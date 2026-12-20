@@ -14,6 +14,8 @@ import type {BrowserComposition} from './get-browser-composition';
 import {createBrowserHmrAssetManager} from './hmr-assets';
 import type {BrowserBundle} from './types';
 
+export class BrowserBundleReloadRequiredError extends Error {}
+
 export type BrowserBundleRuntime = {
 	applyBundle: (bundle: BrowserBundle) => Promise<void>;
 	selectComposition: (selection: BrowserCompositionSelection) => void;
@@ -44,7 +46,6 @@ export const createBrowserBundleRuntime = ({
 		revokeObjectUrl: (url) => URL.revokeObjectURL(url),
 	});
 	let hotRuntime: BrowserBundleHotRuntime | null = null;
-	let scope: ReturnType<typeof createBrowserModuleScope> | null = null;
 	let sessionId: string | null = null;
 	let disposed = false;
 	let ownsComponentIdentityResolver = false;
@@ -111,7 +112,13 @@ export const createBrowserBundleRuntime = ({
 					);
 				}
 
-				if (scope === null) {
+				if (root === null) {
+					if (Internals.getRoot() !== null) {
+						throw new BrowserBundleReloadRequiredError(
+							'This document already has a registered root. Load the bundle in a fresh preview document.',
+						);
+					}
+
 					const hook: unknown = Reflect.get(
 						globalThis,
 						'__REACT_DEVTOOLS_GLOBAL_HOOK__',
@@ -163,13 +170,17 @@ export const createBrowserBundleRuntime = ({
 						value: initialScope.resolveModule,
 					});
 					initialScope.evaluate(bundle.code);
-					initialScope.getRoot();
-					scope = initialScope;
+					root = Internals.getRoot();
+					if (root === null) {
+						throw new Error(
+							'The browser bundle did not call registerRoot(). Use a normal Remotion project entry point.',
+						);
+					}
+
 					sessionId = update.sessionId;
 				} else {
 					const hot = getHotRuntime();
 					if (hot.getHash() === update.hash) {
-						root = scope.getRoot();
 						return;
 					}
 
@@ -186,7 +197,6 @@ export const createBrowserBundleRuntime = ({
 					}
 
 					assets.updateAssets(update.assets);
-					scope.beginUpdate();
 					const changedModules = await hot.check();
 					if (disposed) {
 						throw new Error('The browser bundle runtime was disposed.');
@@ -196,7 +206,25 @@ export const createBrowserBundleRuntime = ({
 						throw new Error('Rspack could not find the Fast Refresh update.');
 					}
 
-					await hot.apply();
+					// If no module accepts the update, Rspack aborts before running
+					// the entry point again. Only the host can replace the document.
+					let unaccepted = false;
+					try {
+						await hot.apply({
+							onUnaccepted: () => {
+								unaccepted = true;
+							},
+						});
+					} catch (error) {
+						if (unaccepted) {
+							throw new BrowserBundleReloadRequiredError(
+								'The update reached the entry point. Reload the preview document.',
+							);
+						}
+
+						throw error;
+					}
+
 					if (disposed) {
 						throw new Error('The browser bundle runtime was disposed.');
 					}
@@ -222,8 +250,6 @@ export const createBrowserBundleRuntime = ({
 						'Rspack did not apply the expected Fast Refresh update.',
 					);
 				}
-
-				root = scope.getRoot();
 			});
 			queue = run.then(
 				() => undefined,

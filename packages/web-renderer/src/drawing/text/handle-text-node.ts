@@ -37,15 +37,38 @@ export const handleTextNode = async ({
 		throw new Error('Text node has no parent');
 	}
 
+	// The measurement span was not present during the visibility walk.
+	if (
+		node.parentElement &&
+		(internalState.visibility.get(node.parentElement) ?? 'visible') !==
+			'visible'
+	)
+		return {type: 'skip-children'};
 	parent.insertBefore(span, node);
 	span.appendChild(node);
 
 	try {
+		const textMeasurement = {
+			layerTop: null,
+			upscaled: scale > 1,
+			disableTextSnap: internalState.disableTextSnap,
+			onlyBackgroundClipText,
+		};
 		return await processNode({
+			splitAcrossPaint: false,
+			textMeasurement,
 			context,
 			element: span,
-			draw: drawText({span, logLevel, onlyBackgroundClipText, parentRect}),
+			draw: drawText({
+				textMeasurement,
+				span,
+				logLevel,
+				onlyBackgroundClipText,
+				parentRect,
+				scale,
+			}),
 			logLevel,
+			drawContent: null,
 			parentRect,
 			internalState,
 			rootElement,

@@ -45,3 +45,27 @@ export const textFixture = {
 	fps: 30,
 	durationInFrames: 100,
 } as const;
+
+const RtlPunctuation = () => (
+	<AbsoluteFill
+		style={{
+			backgroundColor: 'white',
+			font: '32px/48px Arial',
+			color: '#213345',
+		}}
+	>
+		<div dir="rtl">שלום (עולם)</div>
+		<div dir="rtl">مرحبا (2026)</div>
+		<div dir="rtl">Hello (world)</div>
+		<div dir="ltr">שלום [מחר]!</div>
+	</AbsoluteFill>
+);
+
+export const rtlPunctuation = {
+	component: RtlPunctuation,
+	id: 'rtl-punctuation',
+	width: 300,
+	height: 192,
+	fps: 30,
+	durationInFrames: 1,
+} as const;

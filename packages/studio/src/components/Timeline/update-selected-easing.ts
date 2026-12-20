@@ -1,5 +1,6 @@
 import {
 	EditorInternals,
+	findEditorLayers,
 	getEditorKeyframeChangeOptimisticValue,
 	type EditorKeyframeEasing,
 } from '@remotion/sdk';
@@ -13,19 +14,18 @@ import type {
 import {Internals} from 'remotion';
 import type {
 	SequenceNodePathInfo,
-	TimelineTrackData,
+	EditorLayer,
 } from '../../helpers/get-timeline-sequence-sort-key';
 import {getProjectedEffectPropStatuses} from '../../helpers/optimistic-effect-projection';
 import {callBatchUpdateKeyframeSettings} from './call-update-keyframe-settings';
-import {findTrackForNodePathInfo} from './find-track-for-node-path-info';
 import {parseKeyframeFieldFromNodePath} from './parse-keyframe-field-from-node-path';
-import type {SetPropStatuses} from './save-sequence-prop';
+import type {KeyframePreviewContext} from './preview-keyframe-changes';
+import {getLayerKeyframeTiming} from './sequence-keyframe-timing';
+import {getStudioSequencePropStatus} from './sequence-keyframe-timing';
 import type {
 	TimelineEasingSelection,
 	TimelineSelection,
 } from './TimelineSelection';
-import {getTrackVolumeKeyframeRanges} from './volume-callback-keyframes';
-import {getStudioSequencePropStatus} from './volume-callback-keyframes';
 
 const {canEditKeyframeEasing, getKeyframeSegmentEasing, getSchemaField} =
 	EditorInternals;
@@ -67,7 +67,7 @@ export const getSelectedEasingUpdate = ({
 	propStatuses,
 }: {
 	selection: EasingSelection;
-	tracks: readonly TimelineTrackData[];
+	tracks: readonly EditorLayer[];
 	propStatuses: PropStatuses;
 }): SelectedEasingUpdate | null => {
 	const field = parseKeyframeFieldFromNodePath(
@@ -77,9 +77,9 @@ export const getSelectedEasingUpdate = ({
 		return null;
 	}
 
-	const track = findTrackForNodePathInfo({
-		tracks,
-		nodePathInfo: selection.nodePathInfo,
+	const [track] = findEditorLayers({
+		layers: tracks,
+		nodePathInfos: [selection.nodePathInfo],
 	});
 	const sequence = track?.sequence ?? null;
 	if (!sequence) {
@@ -98,7 +98,7 @@ export const getSelectedEasingUpdate = ({
 			propStatuses,
 			nodePath,
 			field.fieldKey,
-			getTrackVolumeKeyframeRanges(sequence),
+			getLayerKeyframeTiming(sequence),
 		);
 		if (
 			sequencePropStatus?.status !== 'keyframed' ||
@@ -176,7 +176,7 @@ export const getSelectedEasingUpdates = ({
 	propStatuses,
 }: {
 	readonly selections: readonly TimelineSelection[];
-	readonly tracks: readonly TimelineTrackData[];
+	readonly tracks: readonly EditorLayer[];
 	readonly propStatuses: PropStatuses;
 }): SelectedEasingUpdate[] => {
 	return getEasingSelections(selections)
@@ -202,6 +202,7 @@ export const makeEasingDragOverride = ({
 		propStatus: update.propStatus,
 		change: {
 			nodePathInfo: update.nodePathInfo,
+			effectIndex: update.type === 'effect' ? update.effectIndex : null,
 			key: update.fieldKey,
 			schema: update.schema,
 			operation: {
@@ -223,7 +224,7 @@ export const getTimelineEasingValueForSelection = ({
 	propStatuses,
 }: {
 	selection: EasingSelection;
-	tracks: readonly TimelineTrackData[];
+	tracks: readonly EditorLayer[];
 	propStatuses: PropStatuses;
 }): TimelineEasingValue | null => {
 	return (
@@ -236,31 +237,16 @@ export const getTimelineEasingValueForSelection = ({
 };
 
 export const updateSelectedTimelineEasings = ({
-	selections,
-	tracks,
-	propStatuses,
-	setPropStatuses,
+	updates,
+	setters,
+	getSnapshot,
 	clientId,
 	easing,
-}: {
-	selections: readonly TimelineSelection[];
-	tracks: readonly TimelineTrackData[];
-	propStatuses: PropStatuses;
-	setPropStatuses: SetPropStatuses;
+}: KeyframePreviewContext & {
+	updates: readonly SelectedEasingUpdate[];
 	clientId: string;
 	easing: TimelineEasingValue;
 }): Promise<void> | null => {
-	const easingSelections = getEasingSelections(selections);
-	if (easingSelections.length === 0) {
-		return null;
-	}
-
-	const updates = getSelectedEasingUpdates({
-		selections: easingSelections,
-		tracks,
-		propStatuses,
-	});
-
 	if (updates.length === 0) {
 		return null;
 	}
@@ -293,7 +279,8 @@ export const updateSelectedTimelineEasings = ({
 				},
 				schema: update.schema,
 			})),
-		setPropStatuses,
+		setters,
+		getSnapshot,
 		clientId,
 	});
 };

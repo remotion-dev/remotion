@@ -1,5 +1,5 @@
 import React from 'react';
-import {AbsoluteFill} from 'remotion';
+import {AbsoluteFill, useCurrentFrame} from 'remotion';
 
 const row: React.CSSProperties = {
 	fontFamily: 'Arial, sans-serif',
@@ -278,4 +278,43 @@ export const textDecorationWavy = {
 	height: 420,
 	fps: 30,
 	durationInFrames: 1,
+} as const;
+
+const UnderlineInk = () => {
+	const frame = useCurrentFrame();
+	return (
+		<AbsoluteFill
+			style={{
+				backgroundColor: 'white',
+				color: '#213345',
+				font: '32px/48px Arial',
+				padding: '8px 16px',
+			}}
+		>
+			<div style={{textDecoration: 'underline'}}>
+				{frame === 0 ? 'playing jazz' : <div>playing jazz</div>}
+			</div>
+			<div dir="rtl" style={{textDecoration: 'underline'}}>
+				שלום (עולם)
+			</div>
+			<div style={{textDecoration: 'underline double'}}>
+				{frame === 0 ? (
+					'Fly high'
+				) : (
+					<>
+						Fly <strong>high</strong> today
+					</>
+				)}
+			</div>
+		</AbsoluteFill>
+	);
+};
+
+export const underlineInk = {
+	id: 'underline-ink',
+	width: 320,
+	height: 168,
+	fps: 30,
+	durationInFrames: 2,
+	component: UnderlineInk,
 } as const;

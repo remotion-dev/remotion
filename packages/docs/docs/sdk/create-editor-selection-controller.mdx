@@ -27,7 +27,7 @@ The function takes no arguments. The initial snapshot is `{selectedItems: [], an
 
 ### select()
 
-`select(item, interaction, allSelectableItems)` applies a click. The interaction has `shiftKey` and `toggleKey` booleans; the ordered `allSelectableItems` array defines Shift selection ranges. A plain click replaces selection, Shift selects a range of the same item type, and toggle adds or removes compatible items.
+`select({item, mode, allSelectableItems})` applies one selection interaction. `item` is the clicked item. `mode` is `'replace'` to replace the selection, `'range'` to select the range from the anchor to the item, or `'toggle'` to add or remove compatible items. The ordered `allSelectableItems` array defines range selection. Your application decides which keys map to which mode; for example, map Shift to `'range'` and Command/Ctrl to `'toggle'`.
 
 ### setSelectedItems()
 

@@ -28,56 +28,9 @@ import {
   SelectValue,
 } from "../../components/ui/select";
 import { cn } from "../../lib/utils";
-import { usePlaybackFrame, usePlaybackValue } from "./use-playback";
-import { formatTimecode } from "../inspector/values";
+import { usePlaybackValue } from "./use-playback";
 import { useEditor } from "../editor/editor-context";
 import { ToolbarButton } from "../editor/top-bar";
-
-const FrameInput: React.FC = () => {
-  const { playback, actions, composition } = useEditor();
-  const frame = usePlaybackFrame(playback);
-  const [draft, setDraft] = useState<string | null>(null);
-  const fps = composition?.fps ?? 30;
-  const duration = composition?.durationInFrames ?? 1;
-
-  return (
-    <div className="flex items-center gap-1.5 text-[11px] tabular-nums">
-      <input
-        data-frame-input
-        aria-label="Current frame"
-        className="bg-input border-border focus-visible:border-ring h-6 w-14 rounded border px-1.5 text-right tabular-nums outline-none"
-        value={draft ?? String(frame)}
-        onFocus={(event) => {
-          setDraft(String(frame));
-          event.target.select();
-        }}
-        onChange={(event) => setDraft(event.target.value)}
-        onBlur={() => {
-          if (draft !== null && draft.trim() !== "") {
-            actions.seek(Number(draft));
-          }
-
-          setDraft(null);
-        }}
-        onKeyDown={(event) => {
-          if (event.key === "Enter") {
-            event.currentTarget.blur();
-          } else if (event.key === "Escape") {
-            setDraft(null);
-            event.currentTarget.blur();
-          }
-        }}
-      />
-      <span className="text-muted-foreground tabular-nums">
-        {formatTimecode(frame, fps)}
-      </span>
-      <span className="text-muted-foreground-dim">/</span>
-      <span className="text-muted-foreground-dim tabular-nums">
-        {formatTimecode(Math.max(0, duration - 1), fps)}
-      </span>
-    </div>
-  );
-};
 
 const PlayButton: React.FC = () => {
   const { playback, actions } = useEditor();
@@ -173,154 +126,159 @@ export const Transport: React.FC = () => {
 
   return (
     <div className="border-border bg-background-elevated flex h-10 shrink-0 items-center gap-1 border-t px-2">
-      <ToolbarButton
-        label="Jump to start"
-        shortcut="A"
-        onClick={actions.seekToStart}
-        disabled={!hasPlayer}
-      >
-        <ChevronFirstIcon />
-      </ToolbarButton>
-      <ToolbarButton
-        label="Previous frame"
-        shortcut="←"
-        onClick={() => actions.step(-1)}
-        disabled={!hasPlayer}
-      >
-        <StepBackIcon />
-      </ToolbarButton>
-      <PlayButton />
-      <ToolbarButton
-        label="Next frame"
-        shortcut="→"
-        onClick={() => actions.step(1)}
-        disabled={!hasPlayer}
-      >
-        <StepForwardIcon />
-      </ToolbarButton>
-      <ToolbarButton
-        label="Jump to end"
-        shortcut="E"
-        onClick={actions.seekToEnd}
-        disabled={!hasPlayer}
-      >
-        <ChevronLastIcon />
-      </ToolbarButton>
-      <div className="bg-border mx-1 h-5 w-px" />
-      <FrameInput />
-      <div className="bg-border mx-1 h-5 w-px" />
-      <ToolbarButton
-        label="Set in point"
-        shortcut="I"
-        onClick={actions.setInPoint}
-        pressed={settings.inFrame !== null}
-      >
-        <BracketsIcon className="[&>path:last-child]:opacity-30" />
-      </ToolbarButton>
-      <ToolbarButton
-        label="Set out point"
-        shortcut="O"
-        onClick={actions.setOutPoint}
-        pressed={settings.outFrame !== null}
-      >
-        <BracketsIcon className="[&>path:first-child]:opacity-30" />
-      </ToolbarButton>
-      {settings.inFrame !== null || settings.outFrame !== null ? (
-        <ToolbarButton
-          label="Clear in / out"
-          shortcut="X"
-          onClick={actions.clearInOut}
-          size="icon-xs"
-        >
-          <XIcon />
+      <div className="flex min-w-0 flex-1 items-center gap-1">
+        <ToolbarButton label="Zoom out" shortcut="−" onClick={actions.zoomOut}>
+          <ZoomOutIcon />
         </ToolbarButton>
-      ) : null}
-      <ToolbarButton
-        label={settings.loop ? "Looping" : "Loop"}
-        shortcut="⇧L"
-        onClick={actions.toggleLoop}
-        pressed={settings.loop}
-      >
-        <Repeat2Icon />
-      </ToolbarButton>
-      <Select
-        value={String(settings.playbackRate)}
-        onValueChange={(value) => actions.setPlaybackRate(Number(value))}
-      >
-        <SelectTrigger
-          size="sm"
-          aria-label="Playback rate"
-          className="w-[62px] border-transparent bg-transparent text-[11px] tabular-nums hover:bg-accent"
+        <Select
+          value={zoomValue}
+          onValueChange={(value) =>
+            actions.setZoom(value === "fit" ? "fit" : Number(value))
+          }
         >
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {[0.25, 0.5, 1, 1.5, 2, 4].map((rate) => (
-            <SelectItem key={rate} value={String(rate)}>
-              {rate}×
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-      <MuteButton />
-      <div className="flex-1" />
-      <ToolbarButton
-        label={
-          settings.showOutlines
-            ? "Select mode: click layers to select them"
-            : "Interact mode: use the composition's own UI"
-        }
-        shortcut="⇧O"
-        onClick={actions.toggleOutlines}
-        pressed={settings.showOutlines}
-      >
-        {settings.showOutlines ? <MousePointer2Icon /> : <HandIcon />}
-      </ToolbarButton>
-      <ToolbarButton
-        label="Checkerboard background"
-        shortcut="T"
-        onClick={actions.toggleCheckerboard}
-        pressed={settings.checkerboard}
-      >
-        <Grid2x2Icon />
-      </ToolbarButton>
-      <div className="bg-border mx-1 h-5 w-px" />
-      <ToolbarButton label="Zoom out" shortcut="−" onClick={actions.zoomOut}>
-        <ZoomOutIcon />
-      </ToolbarButton>
-      <Select
-        value={zoomValue}
-        onValueChange={(value) =>
-          actions.setZoom(value === "fit" ? "fit" : Number(value))
-        }
-      >
-        <SelectTrigger
-          size="sm"
-          aria-label="Zoom"
-          className="w-[92px] border-transparent bg-transparent text-[11px] tabular-nums hover:bg-accent"
+          <SelectTrigger
+            size="sm"
+            aria-label="Zoom"
+            className="w-[92px] border-transparent bg-transparent text-[11px] tabular-nums hover:bg-accent"
+          >
+            <span className="truncate">{zoomLabel}</span>
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="fit">Fit</SelectItem>
+            {[0.25, 0.5, 0.75, 1, 1.5, 2, 3].map((zoom) => (
+              <SelectItem key={zoom} value={String(zoom)}>
+                {Math.round(zoom * 100)}%
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <ToolbarButton label="Zoom in" shortcut="+" onClick={actions.zoomIn}>
+          <ZoomInIcon />
+        </ToolbarButton>
+        <div className="bg-border mx-1 h-5 w-px" />
+        <Select
+          value={String(settings.playbackRate)}
+          onValueChange={(value) => actions.setPlaybackRate(Number(value))}
         >
-          <span className="truncate">{zoomLabel}</span>
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value="fit">Fit</SelectItem>
-          {[0.25, 0.5, 0.75, 1, 1.5, 2, 3].map((zoom) => (
-            <SelectItem key={zoom} value={String(zoom)}>
-              {Math.round(zoom * 100)}%
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-      <ToolbarButton label="Zoom in" shortcut="+" onClick={actions.zoomIn}>
-        <ZoomInIcon />
-      </ToolbarButton>
-      <ToolbarButton
-        label="Fullscreen"
-        shortcut="F"
-        onClick={actions.toggleFullscreen}
-        disabled={!hasPlayer}
-      >
-        <MaximizeIcon />
-      </ToolbarButton>
+          <SelectTrigger
+            size="sm"
+            aria-label="Playback rate"
+            className="w-[62px] border-transparent bg-transparent text-[11px] tabular-nums hover:bg-accent"
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {[0.25, 0.5, 1, 1.5, 2, 4].map((rate) => (
+              <SelectItem key={rate} value={String(rate)}>
+                {rate}×
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+      <div className="flex shrink-0 items-center gap-1">
+        <ToolbarButton
+          label={settings.loop ? "Looping" : "Loop"}
+          shortcut="⇧L"
+          onClick={actions.toggleLoop}
+          pressed={settings.loop}
+        >
+          <Repeat2Icon />
+        </ToolbarButton>
+        <MuteButton />
+        <ToolbarButton
+          label="Set in point"
+          shortcut="I"
+          onClick={actions.setInPoint}
+          pressed={settings.inFrame !== null}
+        >
+          <BracketsIcon className="[&>path:last-child]:opacity-30" />
+        </ToolbarButton>
+        <ToolbarButton
+          label="Set out point"
+          shortcut="O"
+          onClick={actions.setOutPoint}
+          pressed={settings.outFrame !== null}
+        >
+          <BracketsIcon className="[&>path:first-child]:opacity-30" />
+        </ToolbarButton>
+        {settings.inFrame !== null || settings.outFrame !== null ? (
+          <ToolbarButton
+            label="Clear in / out"
+            shortcut="X"
+            onClick={actions.clearInOut}
+            size="icon-xs"
+          >
+            <XIcon />
+          </ToolbarButton>
+        ) : null}
+        <div className="bg-border mx-1 h-5 w-px" />
+        <ToolbarButton
+          label="Jump to start"
+          shortcut="A"
+          onClick={actions.seekToStart}
+          disabled={!hasPlayer}
+        >
+          <ChevronFirstIcon />
+        </ToolbarButton>
+        <ToolbarButton
+          label="Previous frame"
+          shortcut="←"
+          onClick={() => actions.step(-1)}
+          disabled={!hasPlayer}
+        >
+          <StepBackIcon />
+        </ToolbarButton>
+        <PlayButton />
+        <ToolbarButton
+          label="Next frame"
+          shortcut="→"
+          onClick={() => actions.step(1)}
+          disabled={!hasPlayer}
+        >
+          <StepForwardIcon />
+        </ToolbarButton>
+        <ToolbarButton
+          label="Jump to end"
+          shortcut="E"
+          onClick={actions.seekToEnd}
+          disabled={!hasPlayer}
+        >
+          <ChevronLastIcon />
+        </ToolbarButton>
+      </div>
+      <div className="flex min-w-0 flex-1 items-center justify-end gap-1">
+        <ToolbarButton
+          label={
+            settings.showOutlines
+              ? "Select mode: click layers to select them"
+              : "Interact mode: use the composition's own UI"
+          }
+          shortcut="⇧O"
+          onClick={actions.toggleOutlines}
+          pressed={settings.showOutlines}
+        >
+          {settings.showOutlines ? <MousePointer2Icon /> : <HandIcon />}
+        </ToolbarButton>
+        <ToolbarButton
+          label="Checkerboard background"
+          shortcut="T"
+          onClick={actions.toggleCheckerboard}
+          pressed={settings.checkerboard}
+        >
+          <Grid2x2Icon />
+        </ToolbarButton>
+        <div className="bg-border mx-1 h-5 w-px" />
+        <ToolbarButton
+          label="Fullscreen"
+          shortcut="F"
+          onClick={actions.toggleFullscreen}
+          disabled={!hasPlayer}
+        >
+          <MaximizeIcon />
+        </ToolbarButton>
+      </div>
     </div>
   );
 };
+

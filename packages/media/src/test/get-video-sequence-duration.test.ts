@@ -15,6 +15,8 @@ const getDuration = ({
 	readonly trimBefore?: number;
 }) => {
 	return getVideoSequenceDuration({
+		maxFrames: 300,
+		startsAt: 0,
 		durationInFrames,
 		loop,
 		playbackRate,

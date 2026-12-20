@@ -1,3 +1,4 @@
+import {findEditorLayers, getEditorPropStatuses} from '@remotion/sdk';
 import {
 	parseKeyframeClipboardDataResult,
 	parseEasingClipboardDataResult,
@@ -32,7 +33,7 @@ import {hasClipboardSvgMarkup} from '../../helpers/clipboard-svg';
 import {copyText} from '../../helpers/copy-text';
 import type {
 	SequenceNodePathInfo,
-	TimelineTrackData,
+	EditorLayer,
 } from '../../helpers/get-timeline-sequence-sort-key';
 import {projectEffectPropStatuses} from '../../helpers/optimistic-effect-projection';
 import {
@@ -52,7 +53,6 @@ import {
 	writeEffectsClipboardEnvelope,
 	type EffectsClipboardEnvelope,
 } from './effects-clipboard';
-import {findTrackForNodePathInfo} from './find-track-for-node-path-info';
 import {getCurrentFrame} from './imperative-state';
 import {
 	getKeyframeClipboardDataFromSelections,
@@ -73,6 +73,7 @@ import {
 import {
 	getEasingSelections,
 	getTimelineEasingValueForSelection,
+	getSelectedEasingUpdates,
 	updateSelectedTimelineEasings,
 	type EasingSelection,
 } from './update-selected-easing';
@@ -228,7 +229,11 @@ const effectStatusToSnapshot = (
 
 	const params: Record<string, EffectClipboardParam> = {};
 	for (const [key, prop] of Object.entries(
-		Internals.evaluateSourcePropStatuses(effect.props, videoConfigValues),
+		getEditorPropStatuses({
+			props: effect.props,
+			videoConfig: videoConfigValues,
+			includeCallbackKeyframes: false,
+		}),
 	)) {
 		if (prop.status === 'static' && prop.codeValue === undefined) {
 			continue;
@@ -458,10 +463,12 @@ export const getEffectPropClipboardDataFromSelection = ({
 		return null;
 	}
 
-	const prop = Internals.evaluateSourcePropStatuses(
-		effect.props,
-		selection.nodePathInfo.sequenceSubscriptionKey.videoConfigValues,
-	)[selection.key];
+	const prop = getEditorPropStatuses({
+		props: effect.props,
+		videoConfig:
+			selection.nodePathInfo.sequenceSubscriptionKey.videoConfigValues,
+		includeCallbackKeyframes: false,
+	})[selection.key];
 	if (!prop) {
 		return null;
 	}
@@ -490,7 +497,7 @@ export const getEasingClipboardDataFromSelection = ({
 	propStatuses,
 }: {
 	selection: EasingSelection;
-	tracks: readonly TimelineTrackData[];
+	tracks: readonly EditorLayer[];
 	propStatuses: PropStatuses;
 }): EasingClipboardData | null => {
 	const easing = getTimelineEasingValueForSelection({
@@ -519,7 +526,7 @@ const getPasteEffectPropTargetForSelection = ({
 	readonly selection: TimelineSelection;
 	readonly payload: EffectPropClipboardData;
 	readonly propStatuses: PropStatuses;
-	readonly tracks: readonly TimelineTrackData[];
+	readonly tracks: readonly EditorLayer[];
 }):
 	| {type: 'valid'; target: PasteEffectPropEditTarget}
 	| Exclude<PasteEffectPropTarget, {type: 'valid'}> => {
@@ -552,9 +559,9 @@ const getPasteEffectPropTargetForSelection = ({
 		return {type: 'prop-mismatch'};
 	}
 
-	const track = findTrackForNodePathInfo({
-		tracks,
-		nodePathInfo: selection.nodePathInfo,
+	const [track] = findEditorLayers({
+		layers: tracks,
+		nodePathInfos: [selection.nodePathInfo],
 	});
 	const sequence = track?.sequence ?? null;
 	if (!sequence) {
@@ -623,7 +630,7 @@ export const getPasteEffectPropTarget = ({
 	readonly selectedItems: readonly TimelineSelection[];
 	readonly payload: EffectPropClipboardData;
 	readonly propStatuses: PropStatuses;
-	readonly tracks: readonly TimelineTrackData[];
+	readonly tracks: readonly EditorLayer[];
 }): PasteEffectPropTarget => {
 	if (selectedItems.length === 0) {
 		return {type: 'none'};
@@ -701,9 +708,9 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 					(selection) => {
 						if (selection.type === 'guide') return selection;
 
-						const track = findTrackForNodePathInfo({
-							tracks,
-							nodePathInfo: selection.nodePathInfo,
+						const [track] = findEditorLayers({
+							layers: tracks,
+							nodePathInfos: [selection.nodePathInfo],
 						});
 						return track?.nodePathInfo
 							? {
@@ -1105,10 +1112,13 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 						}
 
 						const updatePromise = updateSelectedTimelineEasings({
-							selections: easingSelections,
-							tracks,
-							propStatuses,
-							setPropStatuses,
+							updates: getSelectedEasingUpdates({
+								selections: easingSelections,
+								tracks,
+								propStatuses,
+							}),
+							setters,
+							getSnapshot,
 							clientId,
 							easing: easingResult.data.easing,
 						});
@@ -1201,14 +1211,10 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 							movedKeyframes: null,
 							setPropStatuses,
 							clientId,
-							undoLabel:
+							actionLabel:
 								sequencePropTarget.targets.length > 1
 									? 'Paste property onto selected sequences'
 									: 'Paste property',
-							redoLabel:
-								sequencePropTarget.targets.length > 1
-									? 'Reapply property paste onto selected sequences'
-									: 'Reapply property paste',
 						});
 					}
 
@@ -1289,14 +1295,10 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 							})),
 							setPropStatuses,
 							clientId,
-							undoLabel:
+							actionLabel:
 								effectPropTarget.targets.length > 1
 									? 'Paste effect prop onto selected effects'
 									: 'Paste effect prop',
-							redoLabel:
-								effectPropTarget.targets.length > 1
-									? 'Reapply effect prop paste onto selected effects'
-									: 'Reapply effect prop paste',
 						}).then(() => {
 							if (effectPropTarget.targets.length > 1) {
 								showNotification(

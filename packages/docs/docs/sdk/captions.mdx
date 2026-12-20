@@ -18,10 +18,10 @@ Transcribe the media file of the layer. The result is an array of [`Caption`](/d
 
 ```ts twoslash title="transcribe-layer.ts"
 // @moduleResolution: bundler
-import type {TimelineTrackData} from '@remotion/sdk';
+import type {EditorLayer} from '@remotion/sdk';
 import {canUseWhisperWebGpu, downloadWhisperModel, resampleTo16Khz, toCaptions, transcribe} from '@remotion/whisper-webgpu';
 
-export const transcribeLayer = async (track: TimelineTrackData) => {
+export const transcribeLayer = async (track: EditorLayer) => {
   if (track.sequence.type !== 'video' && track.sequence.type !== 'audio') {
     throw new Error('Only a video or audio layer can be transcribed');
   }
@@ -50,14 +50,14 @@ The transcription runs on the device of the user and needs a browser with WebGPU
 // @moduleResolution: bundler
 import type {Caption} from '@remotion/captions';
 import type {CodemodProject} from '@remotion/codemods';
-import type {EditorController, TimelineTrackData} from '@remotion/sdk';
+import type {EditorController, EditorLayer} from '@remotion/sdk';
 declare const controller: EditorController;
 declare const getProject: () => CodemodProject;
 declare const commit: (project: CodemodProject) => Promise<void>;
 // ---cut---
 import {applyCodemodChanges, insertBasicCaptions} from '@remotion/codemods';
 
-export const addCaptions = async (track: TimelineTrackData, captions: Caption[]) => {
+export const addCaptions = async (track: EditorLayer, captions: Caption[]) => {
   if (!track.nodePathInfo) {
     return;
   }
@@ -119,9 +119,9 @@ A captions layer has a field of the type `remotion-captions` in its schema. The 
 ```ts twoslash title="get-captions.ts"
 // @moduleResolution: bundler
 import type {Caption} from '@remotion/captions';
-import type {TimelineTrackData} from '@remotion/sdk';
+import type {EditorLayer} from '@remotion/sdk';
 
-export const getCaptions = (track: TimelineTrackData): Caption[] | null => {
+export const getCaptions = (track: EditorLayer): Caption[] | null => {
   const controls = track.sequence.controls;
   if (!controls) {
     return null;
