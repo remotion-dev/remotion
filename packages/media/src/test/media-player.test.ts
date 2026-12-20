@@ -1147,3 +1147,58 @@ test.each(['audio', 'video'] as const)(
 		}
 	},
 );
+
+test.each([false, true])(
+	'retains the pending first sample across a new seek revision at the same time (playing=%s)',
+	async (playing) => {
+		const player = makeAudioPlayer(null, null, 'video', {
+			src: '/millisecond-keyframe.webm',
+			canvas: null,
+			onVideoFrameCallback: null,
+		});
+		let release!: () => void;
+		const gate = new Promise<void>((resolve) => {
+			release = resolve;
+		});
+		let started!: () => void;
+		const reading = new Promise<void>((resolve) => {
+			started = resolve;
+		});
+		const {samples} = VideoSampleSink.prototype;
+		const read = vi.spyOn(VideoSampleSink.prototype, 'samples');
+		try {
+			expect((await player.initialize(0, false, 1, 0)).type).toBe('success');
+			read.mockClear();
+			read.mockImplementationOnce(function (this: VideoSampleSink, ...args) {
+				const iterator = samples.apply(this, args);
+				const next = iterator.next.bind(iterator);
+				iterator.next = async (...nextArgs) => {
+					const result = await next(...nextArgs);
+					started();
+					await gate;
+					return result;
+				};
+
+				return iterator;
+			});
+			// Cross a keyframe so the seek must open a fresh iterator.
+			const first = player.seekTo(2.2, {revision: 1, playing: false});
+			await reading;
+			if (playing) player.play();
+			const second = player.seekTo(2.2, {revision: 2, playing});
+			// Keep the read pending beyond the paused scrub cancellation window.
+			await new Promise((resolve) => setTimeout(resolve, 160));
+			release();
+			await Promise.all([first, second]);
+			expect(read).toHaveBeenCalledTimes(1);
+			const frame =
+				player.videoIteratorManager!.getVideoFrameIterator()!.initialFrame!;
+			expect(frame.timestamp).toBeLessThanOrEqual(2.2);
+			expect(frame.timestamp + frame.duration).toBeGreaterThan(2.2);
+		} finally {
+			release();
+			read.mockRestore();
+			await player.dispose();
+		}
+	},
+);
