@@ -844,13 +844,14 @@ export const scrollMovesElement = (
 export const hasFractionalScroll = (
 	element: Element,
 	root: Element,
-	axes: 'vertical' | 'both',
+	axes: ScrollAxis | 'both',
 ) => {
 	for (let node = element.parentElement; node; node = node.parentElement) {
 		if (
-			(hasOwnFractionalScroll(node, 'vertical') &&
+			(axes !== 'horizontal' &&
+				hasOwnFractionalScroll(node, 'vertical') &&
 				scrollMovesElement(element, node, 'vertical')) ||
-			(axes === 'both' &&
+			(axes !== 'vertical' &&
 				hasOwnFractionalScroll(node, 'horizontal') &&
 				scrollMovesElement(element, node, 'horizontal'))
 		)
@@ -1431,18 +1432,29 @@ export const calculateTransforms = ({
 			element.ownerDocument.defaultView?.navigator.userAgent ?? '',
 		) &&
 		transforms.every((t) => t.matrices.every((m) => m.is2D));
-	const canSnapText = () =>
-		canSnapLayer(null, textMeasurement?.translatedTextLayer ?? false) &&
-		!hasFractionalScroll(
-			element,
-			textMeasurement?.scrollRoot ?? rootElement,
-			// Pure translations leave the horizontal glyph origin fractional.
-			// Scrolling on X must not suppress the pre-translation Y baseline.
-			hasCssTransform &&
-				!transforms.every((t) => getTranslation(t.matrices) !== null)
-				? 'both'
-				: 'vertical',
+	// A carried pivot includes outer Y displacement. X still depends on
+	// every horizontal scroller between the glyph and the capture root.
+	const verticalRoot =
+		textMeasurement && textMeasurement.pivotY !== null
+			? rootElement
+			: (textMeasurement?.scrollRoot ?? rootElement);
+	const canSnapText = () => {
+		if (!canSnapLayer(null, textMeasurement?.translatedTextLayer ?? false))
+			return false;
+		if (
+			!hasCssTransform ||
+			transforms.every((t) => getTranslation(t.matrices) !== null)
+		)
+			return !hasFractionalScroll(element, verticalRoot, 'vertical');
+		const horizontalRoot = textMeasurement?.scrollRoot ?? rootElement;
+		if (horizontalRoot === verticalRoot)
+			return !hasFractionalScroll(element, verticalRoot, 'both');
+		return (
+			!hasFractionalScroll(element, verticalRoot, 'vertical') &&
+			!hasFractionalScroll(element, horizontalRoot, 'horizontal')
 		);
+	};
+
 	// A translation-only root preserves the CSS baseline even when opacity
 	// moves plain text or a clipped foreground into its own layer.
 	if (
@@ -1474,11 +1486,7 @@ export const calculateTransforms = ({
 		hasCssTransform &&
 		canSnapLayer(null, textMeasurement.translatedTextLayer) &&
 		transforms.every((t) => t.matrices.every((m) => m.b === 0 && m.c === 0)) &&
-		!hasFractionalScroll(
-			element,
-			textMeasurement.scrollRoot ?? rootElement,
-			'vertical',
-		),
+		!hasFractionalScroll(element, verticalRoot, 'vertical'),
 	);
 	if (snappedYOnly) {
 		const vertical = composeTransforms(transforms, true, textMeasurement, null);
@@ -1629,6 +1637,9 @@ export const calculateTransforms = ({
 			if (!ancestors.every((t) => getTranslation(t.matrices) !== null))
 				return 0;
 			const measurement = textOrigin(null);
+			// A cancelling transform can leave zero net motion while glyph
+			// bounds still include the individual translate.
+			measurement.layerTop = 0;
 			composeTransforms(ancestors, true, measurement, null);
 			return measurement.layerTop ?? 0;
 		},

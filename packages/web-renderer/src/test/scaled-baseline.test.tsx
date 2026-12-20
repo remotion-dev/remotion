@@ -560,6 +560,7 @@ test.for([
 	'reduced opacity child',
 	'fractional opacity child',
 	'horizontal scroll',
+	'moving horizontal scroll',
 	'vertical scroll',
 	'nested opacity',
 ] as const)(
@@ -598,6 +599,10 @@ test.for([
 									position: 'absolute',
 									overflow: mode.endsWith('scroll') ? 'hidden' : undefined,
 									inset: 0,
+									left:
+										mode === 'moving horizontal scroll' && offset === null
+											? -2 * top
+											: 0,
 									top:
 										mode === 'vertical scroll' && offset === null
 											? -2 * top
@@ -610,12 +615,18 @@ test.for([
 								<div
 									style={{
 										position: 'relative',
+										left:
+											mode === 'moving horizontal scroll'
+												? 50 - (offset ?? 0)
+												: 0,
 										top:
-											mode === 'vertical scroll'
-												? offset === null
-													? 0
-													: top - offset
-												: top,
+											mode === 'moving horizontal scroll'
+												? 0.25
+												: mode === 'vertical scroll'
+													? offset === null
+														? 0
+														: top - offset
+													: top,
 										opacity: mode === 'mask' ? 1 : 0.5,
 										maskImage:
 											mode === 'mask'
@@ -633,7 +644,7 @@ test.for([
 												childScale !== null
 													? 'scale(' + childScale + ')'
 													: mode === 'scaled child' ||
-														  mode === 'horizontal scroll' ||
+														  mode.endsWith('horizontal scroll') ||
 														  mode === 'nested opacity'
 														? 'scale(2)'
 														: undefined,
@@ -669,8 +680,8 @@ test.for([
 					allowHtmlInCanvas: false,
 				})
 			).blob({format: 'png'});
-		if (mode === 'vertical scroll') {
-			// Model the measured displacement on displays that round scrollTop.
+		if (mode === 'vertical scroll' || mode === 'moving horizontal scroll') {
+			// Model scroll displacement on displays that round scroll offsets.
 			for (const offset of [0, 0.5, 1]) {
 				const expected = await render(offset, null);
 				const actual = await render(0.25, offset);
@@ -708,3 +719,40 @@ test.for([
 		).toBeGreaterThan(0);
 	},
 );
+
+test('retains the individual translation when the transform cancels it above opacity', async (t) => {
+	if (t.task.file.projectName !== 'chromium') return t.skip();
+	const render = async (shift: number) =>
+		(
+			await renderStillOnWeb({
+				composition: {
+					...composition,
+					width: 400,
+					height: 350,
+					component: () => (
+						<div
+							style={{
+								position: 'absolute',
+								inset: 0,
+								font: '200px/300px Arial',
+								translate: '0 ' + shift + 'px',
+								transform: 'translateY(' + -shift + 'px)',
+							}}
+						>
+							<div style={{opacity: 0.5}}>A</div>
+						</div>
+					),
+				},
+				frame: 0,
+				scale: 1,
+				licenseKey: 'free-license',
+				inputProps: {},
+				allowHtmlInCanvas: false,
+			})
+		).blob({format: 'png'});
+	const ref = await render(0);
+	for (const shift of [0.25, -0.25, 0.5])
+		expect(
+			(await compareNativePixels(ref, await render(shift))).mismatchedPixels,
+		).toBe(0);
+});

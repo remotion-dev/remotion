@@ -51,8 +51,7 @@ export const handleTextNode = async ({
 		const scrollRoot =
 			internalState.layoutTranslation.scrollRoot ?? rootElement;
 		const textMeasurement = {
-			// A carried pivot already accounts for scrolling outside this layer.
-			scrollRoot: internalState.textPivotY === null ? scrollRoot : rootElement,
+			scrollRoot,
 			preserveBaseline: null,
 			layerTop: null,
 			pivotY: internalState.textPivotY,
