@@ -560,6 +560,7 @@ test.for([
 	'reduced opacity child',
 	'fractional opacity child',
 	'horizontal scroll',
+	'vertical scroll',
 	'nested opacity',
 ] as const)(
 	'keeps scaled baselines in place across a %s layer',
@@ -573,7 +574,7 @@ test.for([
 					: mode === 'scaled opacity child'
 						? 2
 						: null;
-		const render = async (top: number, scrollLeft = 0) =>
+		const render = async (top: number, offset: number | null) =>
 			(
 				await renderStillOnWeb({
 					composition: {
@@ -583,16 +584,24 @@ test.for([
 						component: () => (
 							<div
 								ref={(node) => {
-									if (node && mode === 'horizontal scroll')
-										Object.defineProperty(node, 'scrollLeft', {
-											value: scrollLeft,
-											configurable: true,
-										});
+									if (node && offset !== null)
+										Object.defineProperty(
+											node,
+											mode === 'vertical scroll' ? 'scrollTop' : 'scrollLeft',
+											{
+												value: offset,
+												configurable: true,
+											},
+										);
 								}}
 								style={{
 									position: 'absolute',
-									overflow: mode === 'horizontal scroll' ? 'hidden' : undefined,
+									overflow: mode.endsWith('scroll') ? 'hidden' : undefined,
 									inset: 0,
+									top:
+										mode === 'vertical scroll' && offset === null
+											? -2 * top
+											: 0,
 									font: '200px/300px Arial',
 									transform: 'scale(2)',
 									transformOrigin: '0 0',
@@ -601,7 +610,12 @@ test.for([
 								<div
 									style={{
 										position: 'relative',
-										top,
+										top:
+											mode === 'vertical scroll'
+												? offset === null
+													? 0
+													: top - offset
+												: top,
 										opacity: mode === 'mask' ? 1 : 0.5,
 										maskImage:
 											mode === 'mask'
@@ -655,8 +669,21 @@ test.for([
 					allowHtmlInCanvas: false,
 				})
 			).blob({format: 'png'});
+		if (mode === 'vertical scroll') {
+			// Model the measured displacement on displays that round scrollTop.
+			for (const offset of [0, 0.5, 1]) {
+				const expected = await render(offset, null);
+				const actual = await render(0.25, offset);
+				expect(
+					(await compareNativePixels(expected, actual)).mismatchedPixels,
+				).toBe(0);
+			}
+
+			return;
+		}
+
 		if (mode === 'horizontal scroll') {
-			const stationary = await render(0.25);
+			const stationary = await render(0.25, null);
 			for (const offset of [0.5, 1]) {
 				expect(
 					(await compareNativePixels(stationary, await render(0.25, offset)))
@@ -667,17 +694,17 @@ test.for([
 			return;
 		}
 
-		const ref = await render(0);
+		const ref = await render(0, null);
 		for (const top of mode === 'nested opacity'
 			? [0.125]
 			: [0.25, 0.375, -0.375]) {
-			const actual = await render(top);
+			const actual = await render(top, null);
 			expect((await compareNativePixels(ref, actual)).mismatchedPixels).toBe(0);
 		}
 
 		// Crossing the next layout pixel must still move the text.
 		expect(
-			(await countNativePixels(ref, await render(0.5))).mismatchedPixels,
+			(await countNativePixels(ref, await render(0.5, null))).mismatchedPixels,
 		).toBeGreaterThan(0);
 	},
 );

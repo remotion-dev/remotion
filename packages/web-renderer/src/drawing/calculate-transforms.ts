@@ -624,6 +624,7 @@ const composeTransforms = (
 	transforms: Transform[],
 	snapLayers: boolean,
 	text: TextMeasurement | null,
+	scrollBetween: ((child: Element, parent: Element | null) => number) | null,
 ) => {
 	const matrix = new DOMMatrix();
 	let left = 0;
@@ -632,6 +633,7 @@ const composeTransforms = (
 	const baseY = text?.pivotY ?? 0;
 	let top = baseY;
 	let textParent: DOMRect | null = null;
+	let parentLayer: Element | null = null;
 	let pendingX = 0;
 	let pendingY = 0;
 	for (let i = transforms.length - 1; i >= 0; i--) {
@@ -682,6 +684,12 @@ const composeTransforms = (
 			if (translation) {
 				matrix.translateSelf(translation.e, translation.f);
 				continue;
+			}
+
+			// Scroll moves a scaled layer after its layout offset has snapped.
+			if (scrollBetween) {
+				pendingY -= scrollBetween(transform.element, parentLayer);
+				parentLayer = transform.element;
 			}
 
 			if (text) textParent = bounds;
@@ -1455,6 +1463,7 @@ export const calculateTransforms = ({
 		transforms,
 		Boolean(textLayers),
 		textLayers,
+		null,
 	);
 
 	// Horizontal scrolling keeps X fractional. Axis-aligned scales still
@@ -1472,7 +1481,7 @@ export const calculateTransforms = ({
 		),
 	);
 	if (snappedYOnly) {
-		const vertical = composeTransforms(transforms, true, textMeasurement);
+		const vertical = composeTransforms(transforms, true, textMeasurement, null);
 		totalMatrix.f = vertical.matrix.f;
 	}
 
@@ -1582,12 +1591,35 @@ export const calculateTransforms = ({
 				!transforms.some((t) => t.matrices.some((m) => m.d !== 1)) ||
 				!transforms.every((t) =>
 					t.matrices.every((m) => m.b === 0 && m.c === 0),
-				) ||
-				hasFractionalScroll(element, rootElement, 'vertical')
+				)
 			)
 				return null;
+			const scrollBetween = (child: Element, ancestor: Element | null) => {
+				const boundary = ancestor ?? rootElement;
+				if (child === boundary) return 0;
+				let y = 0;
+				for (let node = child.parentElement; node; node = node.parentElement) {
+					const displacement = getScrollOffset(node, 'vertical');
+					if (
+						!Number.isInteger(displacement) &&
+						scrollMovesElement(child, node, 'vertical')
+					)
+						y += displacement;
+					if (node === boundary) break;
+				}
+
+				return y;
+			};
+
 			const measurement = textOrigin(pivotY);
-			const {matrix} = composeTransforms(transforms, true, measurement);
+			const {matrix} = composeTransforms(
+				transforms,
+				true,
+				measurement,
+				hasFractionalScroll(element, rootElement, 'vertical')
+					? scrollBetween
+					: null,
+			);
 			return {top: measurement.layerTop ?? 0, offset: matrix.f - totalMatrix.f};
 		},
 		getTextAncestorY: () => {
@@ -1597,14 +1629,14 @@ export const calculateTransforms = ({
 			if (!ancestors.every((t) => getTranslation(t.matrices) !== null))
 				return 0;
 			const measurement = textOrigin(null);
-			composeTransforms(ancestors, true, measurement);
+			composeTransforms(ancestors, true, measurement, null);
 			return measurement.layerTop ?? 0;
 		},
 		// Wrapped text is painted as block content without a measurement span.
 		// Resolve its layer origin only when the SVG text path is actually used.
 		getTextMatrix: () =>
 			hasCssTransform && canSnapText()
-				? composeTransforms(transforms, true, textOrigin(null)).matrix
+				? composeTransforms(transforms, true, textOrigin(null), null).matrix
 				: null,
 		getProjectedFillGeometry: () =>
 			// Preserve fractional motion on the card and its ancestors.
@@ -1620,7 +1652,7 @@ export const calculateTransforms = ({
 				);
 			}) &&
 			!hasFractionalScroll(element, rootElement, 'both')
-				? composeTransforms(transforms, true, null)
+				? composeTransforms(transforms, true, null, null)
 				: {matrix: totalMatrix, dimensions},
 		totalMatrix,
 		hasCssTransform,
