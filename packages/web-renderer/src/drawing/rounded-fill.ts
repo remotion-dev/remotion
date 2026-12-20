@@ -18,7 +18,7 @@ export const drawRoundedFill = async ({
 	style: CSSStyleDeclaration;
 	rect: DOMRect;
 	corners: BorderRadiusCorners;
-	filtered?: boolean;
+	filtered: boolean | null;
 }) => {
 	const {width, height, left, top} = rect;
 	const {horizontal: rx, vertical: ry} = corners.topLeft;
@@ -97,11 +97,14 @@ export const drawRoundedFill = async ({
 	const color = style.backgroundColor;
 	const simple = !gradient && uniform && /^rgb\(\d+, \d+, \d+\)$/.test(color);
 	// Keep the CSS paint origin for gradients to preserve edge rounding.
+	// The measured rect includes CSS zoom. The serialized padding, radii and
+	// gradient lengths are still CSS pixels, so let the box apply zoom once.
+	const zoom = element.currentCSSZoom ?? 1;
 	const layers = gradient
 		? {
 				position: 'absolute',
-				left: left + 'px',
-				top: top + 'px',
+				left: left / zoom + 'px',
+				top: top / zoom + 'px',
 				color: style.color,
 				backgroundImage: style.backgroundImage,
 				backgroundSize: style.backgroundSize,
@@ -116,7 +119,7 @@ export const drawRoundedFill = async ({
 		: null;
 	const key = simple
 		? `rect:${width}:${height}:${rx}:${ry}:${color}`
-		: `box:${width}:${height}:${color}:${style.borderRadius}:${shape}:${w}:${h}:${JSON.stringify(layers)}`;
+		: `box:${zoom}:${width}:${height}:${color}:${style.borderRadius}:${shape}:${w}:${h}:${JSON.stringify(layers)}`;
 	const previous = cache.get(element);
 	let image = previous?.image;
 	if (!image || previous?.key !== key) {
@@ -128,8 +131,9 @@ export const drawRoundedFill = async ({
 			// Serialize only the computed paint, never the element or its children.
 			const box = document.createElement('div');
 			Object.assign(box.style, {
-				width: width + 'px',
-				height: height + 'px',
+				zoom,
+				width: width / zoom + 'px',
+				height: height / zoom + 'px',
 				...layers,
 				backgroundColor: color,
 				borderRadius: style.borderRadius,

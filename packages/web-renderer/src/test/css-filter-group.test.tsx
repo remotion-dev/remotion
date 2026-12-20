@@ -1205,6 +1205,40 @@ test('filters overlapping shadows and retains blur outside rounded edges', async
 		columns: 2,
 		cases: [
 			...cards,
+			...(t.task.file.projectName === 'chromium'
+				? [
+						{
+							frame: 0,
+							composition: {
+								id: 'zoomed-rounded-gradient',
+								width: 112,
+								height: 88,
+								durationInFrames: 1,
+								fps: 30,
+								component: () => (
+									<div
+										style={{
+											position: 'absolute',
+											left: 4,
+											top: 4,
+											zoom: 2,
+											width: 48,
+											height: 36,
+											boxSizing: 'border-box',
+											borderRadius: 8,
+											padding: 5,
+											backgroundColor: 'red',
+											backgroundImage: 'linear-gradient(blue, blue)',
+											backgroundRepeat: 'no-repeat',
+											backgroundOrigin: 'content-box',
+											filter: 'blur(0px)',
+										}}
+									/>
+								),
+							},
+						},
+					]
+				: []),
 			...['opacity(0.5)', 'brightness(2)'].map((filter, i) => ({
 				frame: 0,
 				composition: {

@@ -70,6 +70,7 @@ test('avoids image resampling for a fractional device-space origin', async (t) =
 		});
 		const paint = (x: number, y: number) =>
 			drawRoundedFill({
+				filtered: null,
 				ctx,
 				element,
 				style,
