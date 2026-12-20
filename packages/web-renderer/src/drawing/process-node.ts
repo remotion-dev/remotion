@@ -968,6 +968,8 @@ export const processNode = async ({
 								filterRoot,
 								disableTextSnap,
 								generatedHostMatrix,
+								// Floats outside this paint layer can still affect its line breaks.
+								layoutRoot: internalState.layoutRoot ?? rootElement,
 								filteredLayer: filter ? element : null,
 								// SVG roots can retain a stylesheet clip on the source canvas.
 								// Only skip clips reapplied to the completed filter layer.

@@ -1430,3 +1430,48 @@ test.for(['rows', 'columns'])(
 		expect(actual).toEqual(expected);
 	},
 );
+
+test('keeps filtered captions wrapped around a float outside the layer', async () => {
+	const render = async (filter: string) =>
+		(
+			await renderStillOnWeb({
+				composition: {
+					id: 'caption-float',
+					width: 240,
+					height: 156,
+					fps: 30,
+					durationInFrames: 1,
+					component: () => (
+						<div
+							style={{position: 'absolute', inset: 0, font: '20px/24px Arial'}}
+						>
+							<div
+								style={{
+									float: 'left',
+									width: 120,
+									height: 48,
+									backgroundColor: 'red',
+								}}
+							/>
+							<div style={{filter}}>
+								<div style={{textDecoration: 'underline', color: 'black'}}>
+									This caption wraps around a floating image.
+								</div>
+							</div>
+						</div>
+					),
+				},
+				frame: 0,
+				licenseKey: 'free-license',
+				inputProps: {},
+				allowHtmlInCanvas: false,
+			})
+		).blob({format: 'png'});
+	// Black text is invariant under brightness. The filter must keep the
+	// caption's measured line breaks even when it creates a separate surface.
+	const reference = await render('none');
+	const filtered = await render('brightness(2)');
+	expect(
+		(await compareNativePixels(reference, filtered)).mismatchedPixels,
+	).toBe(0);
+});
