@@ -2,6 +2,7 @@ import {splitAtTopLevel} from './background-image-rect';
 import {getClipTemplate, getInnerClip} from './clip-path';
 import type {InsetPaint} from './inset-paint';
 import {appendResourceDefs, createNativeMaskSvg} from './native-mask-svg';
+import {svgInheritedEffects} from './svg-inherited-effects';
 import {turnSvgIntoDrawable} from './turn-svg-into-drawable';
 import {withScaffoldVisible} from './with-scaffold-visible';
 
@@ -65,6 +66,22 @@ const copyGeometry = (original: SVGElement, child: SVGElement) => {
 
 // Keep the original resource viewport and let the native HTML clipping driver
 // interpret its geometry, visibility and reflected contours.
+// The filter capture temporarily changes the root's inline style. Selectors
+// such as svg:not([style]) must still match when copying the clip's geometry.
+const restoreClipSelectors = (root: SVGSVGElement | null) => {
+	if (!root) return null;
+	const inherited = svgInheritedEffects.get(root);
+	if (!inherited) return null;
+	const previous = root.getAttribute('style');
+	const setStyle = (value: string | null) => {
+		if (value === null) root.removeAttribute('style');
+		else root.setAttribute('style', value);
+	};
+
+	setStyle(inherited.rootStyle);
+	return {[Symbol.dispose]: () => setStyle(previous)};
+};
+
 export const createSvgClipMask = ({
 	zoom: cssZoom,
 	ownerDocument,
@@ -142,6 +159,7 @@ export const createSvgClipMask = ({
 
 	target.style.clipPath = 'url(#remotion-svg-clip)';
 
+	using _selectors = restoreClipSelectors(resource.ownerSVGElement);
 	const clip = resource.cloneNode(true) as SVGClipPathElement;
 	clip.id = 'remotion-svg-clip';
 	copyGeometry(resource, clip);

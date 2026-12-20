@@ -1244,7 +1244,7 @@ export const calculateTransforms = ({
 					({child, property, value}) =>
 						getComputedStyle(child).getPropertyValue(property) !== value,
 				);
-				if (inherited.length || element.querySelector('style')) {
+				if (inherited.length || element.querySelector('style, clipPath')) {
 					const previous = svgInheritedEffects.get(element);
 					svgInheritedEffects.set(element, {
 						rootStyle: previous ? previous.rootStyle : originalSvgStyle,

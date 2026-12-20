@@ -1475,3 +1475,56 @@ test('keeps filtered captions wrapped around a float outside the layer', async (
 		(await compareNativePixels(reference, filtered)).mismatchedPixels,
 	).toBe(0);
 });
+
+test.for(['internal', 'external'])(
+	'measures a promoted SVG clip with %s root selectors',
+	async (sheet) => {
+		const render = async (selector: string) => {
+			const rules = (
+				<style>
+					{'.zoomed-clip {zoom:2;filter:blur(0px);clip-path:url(#promoted)} svg' +
+						selector +
+						' #disc {r:20px}'}
+				</style>
+			);
+			return (
+				await renderStillOnWeb({
+					composition: {
+						id: 'filteredSvgClip',
+						width: 120,
+						height: 120,
+						durationInFrames: 1,
+						fps: 30,
+						component: () => (
+							<>
+								{sheet === 'external' ? rules : null}
+								<svg className="zoomed-clip" width="60" height="60">
+									{sheet === 'internal' ? rules : null}
+									<defs>
+										<clipPath id="promoted">
+											<circle id="disc" cx="30" cy="30" r="5" />
+										</clipPath>
+									</defs>
+									<rect width="60" height="60" fill="red" />
+								</svg>
+							</>
+						),
+					},
+					frame: 0,
+					licenseKey: 'free-license',
+					allowHtmlInCanvas: false,
+					inputProps: {},
+				})
+			).blob({format: 'png'});
+		};
+
+		expect(
+			(
+				await compareNativePixels(
+					await render(''),
+					await render(':not([style])'),
+				)
+			).mismatchedPixels,
+		).toBe(0);
+	},
+);
