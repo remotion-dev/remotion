@@ -23,6 +23,21 @@ export const magnifiedCrops = [
 	{objectFit: 'cover', objectPosition: 'left top', width: 400, height: 320},
 ] as const;
 
+const transformed = [
+	'scale(0.5)',
+	'scale(0.75)',
+	'scale(1.25)',
+	'scale(1.5)',
+	'rotate(90deg)',
+	'rotate(-90deg)',
+	'rotate(180deg)',
+].map((transform) => ({
+	left: 16.375,
+	top: 16.625,
+	objectFit: 'cover' as const,
+	transform,
+}));
+
 const cases = [
 	{width: 128, height: 80},
 	{},
@@ -38,6 +53,8 @@ const cases = [
 	{...fractional, transform: 'translateX(1px)'},
 	{...fractional, objectFit: 'contain', transform: 'translateY(-6px)'},
 	{...fractional, objectFit: 'cover', transform: 'translate(-4px, 7px)'},
+	...transformed,
+	{...transformed[2], transformOrigin: '0 0'},
 ] as const;
 
 export const ImageDownscale = ({

@@ -439,6 +439,7 @@ const drawVisibleCrop = (
  * Draw an image or canvas element using the object-fit CSS property.
  */
 const drawReplacedElement = async ({
+	scale,
 	imageCropBuffer,
 	drawable,
 	dimensions: borderBox,
@@ -446,6 +447,7 @@ const drawReplacedElement = async ({
 	computedStyle,
 	contextToDraw,
 }: {
+	scale: number;
 	imageCropBuffer: InternalState['imageCropBuffer'];
 	drawable: HTMLImageElement | HTMLCanvasElement;
 	snapLayoutBox: Parameters<DrawFn>[0]['snapLayoutBox'];
@@ -508,23 +510,69 @@ const drawReplacedElement = async ({
 		contextToDraw.imageSmoothingEnabled &&
 		previousQuality === 'low' &&
 		isChromium;
-	const snapImage =
+	// Chromium snaps a cover crop before applying the CSS transform.
+	// Use the measured layout origin, not the transformed canvas bounds.
+	const downscaled =
 		chromiumImage &&
 		dimensions.width < intrinsicSize.width &&
-		dimensions.height < intrinsicSize.height &&
-		preservesPixelGrid(contextToDraw.getTransform()) &&
+		dimensions.height < intrinsicSize.height;
+	const matrix = downscaled ? contextToDraw.getTransform() : null;
+	const transformedCover =
+		downscaled &&
+		matrix &&
+		scale === 1 &&
+		!inset &&
+		zoom === 1 &&
+		objectFit === 'cover' &&
+		computedStyle.transform !== 'none' &&
+		!drawable.srcset &&
+		!(drawable.parentElement instanceof HTMLPictureElement) &&
+		Number.isInteger(dimensions.width) &&
+		Number.isInteger(dimensions.height) &&
+		(matrix.a !== 1 || matrix.b !== 0 || matrix.c !== 0 || matrix.d !== 1) &&
+		matrix.a === matrix.d &&
+		matrix.b === -matrix.c &&
+		Math.hypot(matrix.a, matrix.b) > 0;
+	const snapImage =
+		matrix &&
+		(transformedCover || preservesPixelGrid(matrix)) &&
 		!hasTranslatedBounds(drawable, {
 			allowIdentityTransform: true,
 			checkScroll: true,
 		});
+	const bounds = snapImage ? drawable.getBoundingClientRect() : null;
+	// Moving the fitted edges also moves the transform origin. Account for
+	// that displacement once, including when the origin is not centered.
+	using _restorePivot =
+		bounds && transformedCover
+			? {
+					[Symbol.dispose]: () => {
+						contextToDraw.setTransform(matrix);
+					},
+				}
+			: null;
+	if (bounds && transformedCover) {
+		const dx = Math.round(bounds.left) - bounds.left;
+		const dy = Math.round(bounds.top) - bounds.top;
+		const {a, b, c, d, e, f} = matrix;
+		contextToDraw.setTransform(
+			a,
+			b,
+			c,
+			d,
+			e + (1 - a) * dx - c * dy,
+			f + (1 - d) * dy - b * dx,
+		);
+	}
+
 	const result = calculateObjectFit({
-		quantizePosition: snapImage,
+		quantizePosition: Boolean(snapImage),
 		objectFit,
 		objectPosition: computedStyle.objectPosition,
 		snapOrigin:
-			(chromiumCanvas && needsSnapOrigin) || snapFirefoxCanvas || snapImage
+			(chromiumCanvas && needsSnapOrigin) || snapFirefoxCanvas
 				? drawable.getBoundingClientRect()
-				: null,
+				: bounds,
 		containerSize: {
 			width: dimensions.width,
 			height: dimensions.height,
@@ -684,7 +732,7 @@ const drawReplacedElement = async ({
 			image: drawable,
 			fit: result,
 			buffers: imageCropBuffer,
-			snapped: snapImage,
+			snapped: Boolean(snapImage),
 		}))
 	)
 		return;
@@ -712,6 +760,7 @@ const drawReplacedElement = async ({
 export const drawDomElement = (
 	node: HTMLElement | SVGElement,
 	{visibility, imageCropBuffer}: InternalState,
+	scale = 1,
 ) => {
 	const domDrawFn: DrawFn = async ({
 		snapLayoutBox,
@@ -741,6 +790,7 @@ export const drawDomElement = (
 		if (node instanceof HTMLImageElement || node instanceof HTMLCanvasElement) {
 			try {
 				await drawReplacedElement({
+					scale,
 					imageCropBuffer,
 					snapLayoutBox,
 					drawable: node,
