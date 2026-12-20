@@ -112,11 +112,25 @@ export const drawBackground = async ({
 		textMatrix.c === 0
 			? textMatrix
 			: null;
-	const backgroundBox = translated
-		? snapTextBox(rect, 1)
-		: clipText && !hasCssTransform && computedStyle.filter === 'none'
-			? snapTextBox(rect, scale)
-			: rect;
+	// A scaled mask and its gradient share the foreground's corrected
+	// local origin. Shifting just the glyphs would resample the fill.
+	const scaledMask =
+		clipText &&
+		internalState.textPivotRoot === element &&
+		hasCssTransform &&
+		context.getTransform().d !== scale;
+	const backgroundBox = scaledMask
+		? new DOMRect(
+				rect.x,
+				rect.y + internalState.textPivotOffsetY,
+				rect.width,
+				rect.height,
+			)
+		: translated
+			? snapTextBox(rect, 1)
+			: clipText && !hasCssTransform && computedStyle.filter === 'none'
+				? snapTextBox(rect, scale)
+				: rect;
 	// Align the clip and the tile to the same layout edges before scaling.
 	// WebKit also aligns the gradient under rounded, transparent borders.
 	const agent = element.ownerDocument.defaultView?.navigator.userAgent ?? '';

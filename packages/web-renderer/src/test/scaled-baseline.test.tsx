@@ -3,7 +3,11 @@ import '../symbol-dispose';
 import {renderStillOnWeb} from '../render-still-on-web';
 import {expectNativePixels} from './expect-native-pixels';
 import {scaledBaseline as composition} from './fixtures/scaled-baseline';
-import {compareNativePixels, countNativePixels} from './native-reference';
+import {
+	captureNativeReference,
+	compareNativePixels,
+	countNativePixels,
+} from './native-reference';
 
 // Each frame already spans four font sizes and four fractional baselines.
 // Pair each regression with a scale that exposes the rounding error.
@@ -1055,6 +1059,78 @@ test.for(['cancel', 90, 45, -90, 30, 60, 120] as const)(
 		expect(
 			(await compareNativePixels(ref, await render(1, mode === 'cancel')))
 				.mismatchedPixels,
+		).toBeGreaterThan(0);
+	},
+);
+
+test.for(['inverse', 'mask'] as const)(
+	'retains the %s caption across a fractional layout shift',
+	async (mode, t) => {
+		if (t.task.file.projectName !== 'chromium') return t.skip();
+		const inverse = mode === 'inverse';
+		// The quarter-pixel shift becomes 32px in the outer layer, larger than the caption.
+		const scene = (top: number) => ({
+			...composition,
+			width: 360,
+			height: inverse ? 28 : 220,
+			component: () => (
+				<div
+					style={{
+						position: 'absolute',
+						inset: 0,
+
+						font: inverse ? '16px/26px Arial' : '200px/300px Arial',
+						transform: inverse ? 'scale(128)' : undefined,
+						transformOrigin: '0 0',
+					}}
+				>
+					<div
+						style={{
+							position: 'relative',
+							top,
+							opacity: inverse ? 0.5 : 1,
+							transform: inverse ? 'scale(0.0078125)' : 'scaleY(0.5)',
+							transformOrigin: '0 0',
+							backgroundImage: inverse
+								? undefined
+								: 'linear-gradient(90deg,red,blue)',
+							backgroundClip: inverse ? undefined : 'text',
+							color: inverse ? 'black' : 'transparent',
+							WebkitTextStroke: inverse ? undefined : '2px green',
+						}}
+					>
+						A
+					</div>
+				</div>
+			),
+		});
+		const render = async (top: number) =>
+			(
+				await renderStillOnWeb({
+					composition: scene(top),
+					frame: 0,
+					inputProps: {},
+					allowHtmlInCanvas: false,
+					licenseKey: 'free-license',
+				})
+			).blob({format: 'png'});
+		const ref = await render(0);
+		for (const top of [0.25, -0.25]) {
+			const actual = await render(top);
+			if (inverse) {
+				const native = await captureNativeReference(scene(top), 0, {
+					omitBackground: true,
+				});
+				expect(
+					(await compareNativePixels(native, actual)).mismatchedPixels,
+				).toBe(0);
+			}
+
+			expect((await compareNativePixels(ref, actual)).mismatchedPixels).toBe(0);
+		}
+
+		expect(
+			(await compareNativePixels(ref, await render(1))).mismatchedPixels,
 		).toBeGreaterThan(0);
 	},
 );

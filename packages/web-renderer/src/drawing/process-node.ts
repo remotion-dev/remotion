@@ -553,6 +553,53 @@ export const processNode = async ({
 			return {type: 'continue', cleanupAfterChildren: null};
 		}
 
+		// Precomposed surfaces use the unsnapped box transform. Retain the
+		// text pivot separately so it still rounds as it did outside the group.
+		const scaledPivot =
+			totalMatrix.d !== 1 &&
+			totalMatrix.is2D &&
+			totalMatrix.d > 0 &&
+			totalMatrix.a > 0 &&
+			(totalMatrix.a === totalMatrix.d ||
+				(scale === 1 &&
+					unfilteredOpacity &&
+					Boolean(element.textContent?.trim()))) &&
+			totalMatrix.b === 0 &&
+			totalMatrix.c === 0;
+		const pivot =
+			(unitTransform || scaledPivot) &&
+			(scale === 1 || internalState.textPivotY !== null) &&
+			!internalState.disableTextSnap
+				? transforms.getScaledTextOrigin(internalState.textPivotY)
+				: null;
+		// The correction is a displacement in the parent surface. Invert
+		// only the linear part so the layer translation is applied once.
+		let offsetX = internalState.textPivotOffsetX;
+		let offsetY = internalState.textPivotOffsetY + (pivot?.offset ?? 0);
+		const {a, b, c, d} = totalMatrix;
+		const determinant = a * d - b * c;
+		if ((offsetX || offsetY) && totalMatrix.is2D && determinant !== 0) {
+			const x = (d * offsetX - c * offsetY) / determinant;
+			offsetY = (a * offsetY - b * offsetX) / determinant;
+			offsetX = x;
+		}
+
+		const textPivotY = pivot?.top ?? internalState.textPivotY;
+		// A correction can span many local pixels after inverse scaling.
+		// Include both ink positions before viewport culling. Subpixel
+		// shifts stay on the existing padded grid to avoid resampling.
+		if (
+			(Math.abs(offsetX) >= 1 || Math.abs(offsetY) >= 1) &&
+			element.textContent?.trim()
+		) {
+			precomposeRect = new DOMRect(
+				precomposeRect.x + Math.min(0, Math.floor(offsetX)),
+				precomposeRect.y + Math.min(0, Math.floor(offsetY)),
+				precomposeRect.width + Math.ceil(Math.abs(offsetX)),
+				precomposeRect.height + Math.ceil(Math.abs(offsetY)),
+			);
+		}
+
 		const visibleRect = transformDOMRect({
 			rect: projectedFace?.dimensions ?? precomposeRect,
 			matrix: projectedFace?.matrix ?? totalMatrix,
@@ -770,38 +817,6 @@ export const processNode = async ({
 			filter &&
 			!filter.includes('url(') &&
 			getLinearLayers(computedStyle) !== null;
-		// Precomposed surfaces use the unsnapped box transform. Retain the
-		// text pivot separately so it still rounds as it did outside the group.
-		const scaledPivot =
-			totalMatrix.d !== 1 &&
-			totalMatrix.is2D &&
-			totalMatrix.d > 0 &&
-			totalMatrix.a > 0 &&
-			(totalMatrix.a === totalMatrix.d ||
-				(scale === 1 &&
-					unfilteredOpacity &&
-					Boolean(element.textContent?.trim()))) &&
-			totalMatrix.b === 0 &&
-			totalMatrix.c === 0;
-		const pivot =
-			(unitTransform || scaledPivot) &&
-			(scale === 1 || internalState.textPivotY !== null) &&
-			!internalState.disableTextSnap
-				? transforms.getScaledTextOrigin(internalState.textPivotY)
-				: null;
-		// The correction is a displacement in the parent surface. Invert
-		// only the linear part so the layer translation is applied once.
-		let offsetX = internalState.textPivotOffsetX;
-		let offsetY = internalState.textPivotOffsetY + (pivot?.offset ?? 0);
-		const {a, b, c, d} = totalMatrix;
-		const determinant = a * d - b * c;
-		if ((offsetX || offsetY) && totalMatrix.is2D && determinant !== 0) {
-			const x = (d * offsetX - c * offsetY) / determinant;
-			offsetY = (a * offsetY - b * offsetX) / determinant;
-			offsetX = x;
-		}
-
-		const textPivotY = pivot?.top ?? internalState.textPivotY;
 		// Rotated and non-uniform opacity layers rasterize at unit density before
 		// resampling. Align that grid to the corrected baseline and expand
 		// outwards so moving its origin never cuts off the original ink.
@@ -1315,7 +1330,13 @@ export const processNode = async ({
 	// the same scaled origin and baseline correction as the foreground.
 	const maskPivot =
 		computedStyle.backgroundClip.includes('text') &&
-		unitTransform &&
+		(unitTransform ||
+			(totalMatrix.is2D &&
+				totalMatrix.a > 0 &&
+				totalMatrix.d > 0 &&
+				totalMatrix.d !== 1 &&
+				totalMatrix.b === 0 &&
+				totalMatrix.c === 0)) &&
 		scale === 1 &&
 		!internalState.disableTextSnap
 			? transforms.getScaledTextOrigin(internalState.textPivotY)
@@ -1359,8 +1380,10 @@ export const processNode = async ({
 					hasTextEffect: true,
 					textPivotRoot: maskPivot ? element : internalState.textPivotRoot,
 					textPivotY: maskPivot?.top ?? internalState.textPivotY,
-					textPivotOffsetY:
-						internalState.textPivotOffsetY + (maskPivot?.offset ?? 0),
+					textPivotOffsetY: maskPivot
+						? (internalState.textPivotOffsetY + maskPivot.offset) /
+							totalMatrix.d
+						: internalState.textPivotOffsetY,
 					translatedTextLayer: transforms.translatedLayer(
 						internalState.translatedTextLayer,
 					),
