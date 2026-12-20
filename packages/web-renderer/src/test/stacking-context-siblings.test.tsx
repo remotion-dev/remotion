@@ -6,6 +6,7 @@ import {renderStillOnWeb} from '../render-still-on-web';
 import {expectNativePixels} from './expect-native-pixels';
 import {
 	mixedLayers,
+	nestedOrder,
 	positiveLayers,
 	stackingContextSiblings,
 } from './fixtures/stacking-context-siblings';
@@ -107,4 +108,14 @@ test('applies will-change z-index only where a z-index would take effect', (t) =
 		container.style.display = display;
 		expect(createsStackingContext(child)).toBe(true);
 	}
+});
+
+test('respects nested order only for in-flow flex and grid items', async () => {
+	await expectNativePixels({
+		columns: 3,
+		cases: Array.from({length: nestedOrder.durationInFrames}, (_, frame) => ({
+			composition: nestedOrder,
+			frame,
+		})),
+	});
 });

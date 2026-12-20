@@ -12,7 +12,7 @@ import {
 	createsStackingContext,
 	preserves3d,
 } from './drawing/isolation';
-import {isPlainBox} from './drawing/opacity';
+import {isPlainBox, isWebKit} from './drawing/opacity';
 import {getProjectedFill, isHiddenInComposition} from './drawing/process-node';
 import {
 	sortPlanes,
@@ -101,6 +101,19 @@ export const createPaintOrderTraversal = ({
 		return children;
 	};
 
+	// Out-of-flow children do not participate as flex or grid items.
+	// WebKit breaks ties between positioned or z-indexed descendants
+	// in DOM order when they are lifted out of a split wrapper.
+	const itemOrder = (style: CSSStyleDeclaration, nested: boolean) =>
+		style.position === 'absolute' ||
+		style.position === 'fixed' ||
+		(nested &&
+			(style.position !== 'static' || style.zIndex !== 'auto') &&
+			style.order !== '0' &&
+			isWebKit(navigator.userAgent))
+			? 0
+			: Number(style.order);
+
 	const getChildren = (parent: Node): Node[] | null => {
 		if (orderedChildren.has(parent)) return orderedChildren.get(parent)!;
 		orderedChildren.set(parent, null);
@@ -167,11 +180,7 @@ export const createPaintOrderTraversal = ({
 			if (outsideContext && level < 0) return null;
 			levels.set(child, {
 				level,
-				// Out-of-flow children do not participate as flex or grid items.
-				order:
-					childStyle.position === 'absolute' || childStyle.position === 'fixed'
-						? 0
-						: Number(childStyle.order),
+				order: itemOrder(childStyle, false),
 				inFlow: !preserve3d && !atomic && childStyle.position === 'static',
 			});
 		}
@@ -255,7 +264,21 @@ export const createPaintOrderTraversal = ({
 				)
 					return false;
 				split.push(node);
-				for (const child of collectBoxChildren(node, [])) {
+				// Visit each wrapper in its own order-modified document order.
+				// The stable stack-level sort then keeps that order for ties without
+				// comparing local item orders across unrelated containers.
+				const nested = collectBoxChildren(node, []);
+				if (nested.length > 1 && isFlexOrGridContainer(node)) {
+					const orders = new Map<Node, number>();
+					for (const child of nested) {
+						if (child instanceof HTMLElement)
+							orders.set(child, itemOrder(getComputedStyle(child), true));
+					}
+
+					nested.sort((a, b) => (orders.get(a) ?? 0) - (orders.get(b) ?? 0));
+				}
+
+				for (const child of nested) {
 					if (child instanceof Text) {
 						// Keep the original DOM parent for font and range measurement.
 						group.push(child);
@@ -264,7 +287,7 @@ export const createPaintOrderTraversal = ({
 
 					if (!(child instanceof HTMLElement)) return false;
 					const paint = getComputedStyle(child);
-					if (paint.float !== 'none' || paint.order !== '0') return false;
+					if (paint.float !== 'none') return false;
 					const ordinary =
 						paint.position === 'static' && !createsStackingContext(child);
 					if (!ordinary) {

@@ -850,3 +850,55 @@ export const positiveLayers = {
 	fps: 30,
 	durationInFrames: 26,
 } as const;
+
+const NestedOrder = () => {
+	const frame = useCurrentFrame();
+	const layout = frame % 3;
+	const item = frame >= 3;
+	const display = layout === 0 ? 'block' : layout === 1 ? 'flex' : 'grid';
+	const tile = (first: boolean) => (
+		<div
+			style={{
+				...box(
+					first ? '#ff6347' : '#2a5bd7',
+					frame >= 9 ? 'auto' : item ? 2 : first ? 2 : 1,
+					!first,
+				),
+				position: frame >= 6 ? 'static' : item ? 'relative' : 'absolute',
+				order: first ? 1 : 0,
+				...(item
+					? {
+							flexShrink: 0,
+							gridArea: '1 / 1',
+							marginTop: layout === 0 && !first ? -100 : 0,
+							marginRight: layout === 1 ? -100 : 0,
+						}
+					: {}),
+			}}
+		/>
+	);
+	return (
+		<AbsoluteFill
+			style={{display: 'block', background: 'white', isolation: 'isolate'}}
+		>
+			<div style={{display}}>
+				{tile(true)}
+				{item ? tile(false) : null}
+			</div>
+			{item ? (
+				<div style={{...box('gold', 1), left: 80, top: 70}} />
+			) : (
+				tile(false)
+			)}
+		</AbsoluteFill>
+	);
+};
+
+export const nestedOrder = {
+	component: NestedOrder,
+	id: 'nested-order',
+	width: 200,
+	height: 180,
+	fps: 30,
+	durationInFrames: 12,
+} as const;
