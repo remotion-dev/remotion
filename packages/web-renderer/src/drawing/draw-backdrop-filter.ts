@@ -1,5 +1,8 @@
 import type {InternalState} from '../internal-state';
-import {hasHardImageEdges} from './has-hard-image-edges';
+import {
+	hasHardImageEdges,
+	supportsProjectedGroups,
+} from './has-hard-image-edges';
 import {type BackdropCaption, drawRoundedBackdrop} from './round-backdrop';
 import {transformIn3d, WebGLUnavailableError} from './transform-in-3d';
 let nextFilterId = 0;
@@ -270,7 +273,7 @@ export const getBackdropBlurPlan = ({
 };
 
 type BackdropOptions = {
-	enlarged?: boolean;
+	enlarged: boolean | null;
 	colorState: InternalState | null;
 	context: OffscreenCanvasRenderingContext2D;
 	ownerDocument: Document;
@@ -452,6 +455,7 @@ export const drawBackdropColor = async ({
 		paint.filter = 'none';
 		if (radius > 0)
 			return await drawRoundedBackdrop({
+				clipFarEdges: null,
 				paint,
 				sampleEdges: (points) => {
 					const strip = ownerDocument.createElement('canvas');
@@ -517,7 +521,7 @@ const splitBackdropBlur = (filter: string) => {
 };
 
 export const drawBackdropBlur = async ({
-	enlarged = false,
+	enlarged,
 	colorState,
 	radius,
 	tint,
@@ -566,9 +570,13 @@ export const drawBackdropBlur = async ({
 		color:
 			reduceColor && before ? {ownerDocument, filter: before.filter} : null,
 	});
-	// On enlarged layers the software compositor samples transparent
-	// pixels beyond the right and bottom edges of the captured input.
-	const clipFarEdges = enlarged && hasHardImageEdges();
+	// Before Chrome 161 the software compositor samples transparent
+	// render-pass padding at the right and bottom of enlarged layers.
+	const clipFarEdges =
+		enlarged === true &&
+		!supportsProjectedGroups(
+			ownerDocument.defaultView?.navigator.userAgent ?? navigator.userAgent,
+		);
 	using mirrored = mirrorBackdrop({
 		clipFarEdges,
 		source: reduced.input,

@@ -234,7 +234,7 @@ const maskCorners = ({
 };
 
 export const drawRoundedBackdrop = async ({
-	clipFarEdges = false,
+	clipFarEdges,
 	paint,
 	context,
 	left,
@@ -255,7 +255,7 @@ export const drawRoundedBackdrop = async ({
 	border: string | null;
 	shadow: string | null;
 	sampleEdges: SampleEdges | null;
-	clipFarEdges?: boolean;
+	clipFarEdges: boolean | null;
 	paintCaption: BackdropCaption | null;
 }) => {
 	const {width, height} = paint.canvas;
