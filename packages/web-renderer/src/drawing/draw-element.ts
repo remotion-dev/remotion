@@ -277,17 +277,27 @@ export const drawElement = async ({
 	const restoreBoxClip = shadowBox
 		? null
 		: clipBox(context, element, internalState);
+	const outlined = computedStyle.outlineStyle !== 'none';
 	const paintedRoundedFill =
 		!shadowBox &&
 		!hidden &&
-		computedStyle.borderRadius !== '0px' &&
+		// Generated children can cover inset outlines. Keep their paint order
+		// in the generated box pass.
+		(outlined ? !decorated : computedStyle.borderRadius !== '0px') &&
 		// Measurement spans draw glyphs in the box pass that this replaces.
 		(!element.hasChildNodes() || drawContent !== null) &&
 		(await drawRoundedFill({
 			ctx: context,
 			element,
 			style: computedStyle,
-			rect,
+			// Snap the outline and fill together without shifting the glyphs.
+			rect:
+				outlined &&
+				!hasCssTransform &&
+				scale === 1 &&
+				![rect.left, rect.top, rect.width, rect.height].every(Number.isInteger)
+					? snapGradientBox(rect)
+					: rect,
 			corners: borderRadius,
 		}));
 	if (!hidden && !paintedRoundedFill && !shadowBox) {
@@ -416,10 +426,7 @@ export const drawElement = async ({
 	}
 
 	const drawBoxOutline =
-		!hidden &&
-		!paintedRoundedFill &&
-		!shadowBox &&
-		computedStyle.outlineStyle !== 'none';
+		!hidden && !paintedRoundedFill && !shadowBox && outlined;
 	let paintedInset = false;
 	if (decorated && element instanceof HTMLDivElement) {
 		paintedInset =
