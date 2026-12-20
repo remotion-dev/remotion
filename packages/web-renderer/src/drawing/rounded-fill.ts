@@ -11,12 +11,14 @@ export const drawRoundedFill = async ({
 	style,
 	rect,
 	corners,
+	filtered,
 }: {
 	ctx: OffscreenCanvasRenderingContext2D;
 	element: Element;
 	style: CSSStyleDeclaration;
 	rect: DOMRect;
 	corners: BorderRadiusCorners;
+	filtered?: boolean;
 }) => {
 	const {width, height, left, top} = rect;
 	const {horizontal: rx, vertical: ry} = corners.topLeft;
@@ -29,7 +31,7 @@ export const drawRoundedFill = async ({
 		style.boxShadow !== 'none' ||
 		style.outlineStyle !== 'none' ||
 		style.clipPath !== 'none' ||
-		style.filter !== 'none' ||
+		(!filtered && style.filter !== 'none') ||
 		style.backdropFilter !== 'none' ||
 		style.maskImage !== 'none' ||
 		style.opacity !== '1' ||

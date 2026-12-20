@@ -1160,32 +1160,75 @@ test.for(['none', 'circle(50%)'])(
 	},
 );
 
-test('filters overlapping shadows together on transparent elements', async () => {
+test('filters overlapping shadows and retains blur outside rounded edges', async (t) => {
+	const cards =
+		t.task.file.projectName === 'chromium'
+			? [0.5, 3.5].flatMap((radius) =>
+					[true, false].map((empty) => ({
+						frame: 0,
+						composition: {
+							id: 'blur-card-' + radius * 10 + '-' + empty,
+							width: 112,
+							height: 88,
+							fps: 30,
+							durationInFrames: 1,
+							component: () => (
+								<div
+									style={{
+										position: 'absolute',
+										left: 16.375,
+										top: 16,
+										width: 80,
+										height: 56,
+										backgroundColor: '#172034',
+										borderRadius: 16,
+										filter: 'blur(' + radius + 'px)',
+									}}
+								>
+									{empty ? null : (
+										<div
+											style={{
+												position: 'absolute',
+												inset: 18,
+												background: 'white',
+											}}
+										/>
+									)}
+								</div>
+							),
+						},
+					})),
+				)
+			: [];
+
 	await expectNativePixels({
 		columns: 2,
-		cases: ['opacity(0.5)', 'brightness(2)'].map((filter, i) => ({
-			frame: 0,
-			composition: {
-				id: 'shadow-overlap-' + i,
-				width: 72,
-				height: 72,
-				fps: 30,
-				durationInFrames: 1,
-				component: () => (
-					<div
-						style={{
-							position: 'absolute',
-							top: 8,
-							left: 8,
-							width: 32,
-							height: 32,
-							filter,
-							boxShadow: '16px 8px 0 rgba(0,0,255,0.5), 8px 16px 0 red',
-						}}
-					/>
-				),
-			},
-		})),
+		cases: [
+			...cards,
+			...['opacity(0.5)', 'brightness(2)'].map((filter, i) => ({
+				frame: 0,
+				composition: {
+					id: 'shadow-overlap-' + i,
+					width: 72,
+					height: 72,
+					fps: 30,
+					durationInFrames: 1,
+					component: () => (
+						<div
+							style={{
+								position: 'absolute',
+								top: 8,
+								left: 8,
+								width: 32,
+								height: 32,
+								filter,
+								boxShadow: '16px 8px 0 rgba(0,0,255,0.5), 8px 16px 0 red',
+							}}
+						/>
+					),
+				},
+			})),
+		],
 	});
 });
 

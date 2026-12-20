@@ -43,6 +43,14 @@ const needsSubtreeFilter = (element: Element, style: CSSStyleDeclaration) => {
 	if (!(element instanceof HTMLElement)) return false;
 	const {filter} = style;
 	if (!element.childElementCount) {
+		// Blur samples beyond the rounded clip. Paint the shape before filtering
+		// so the clip cannot cut off the halo on a childless card.
+		if (
+			filter.includes('blur(') &&
+			style.borderRadius !== '0px' &&
+			style.backgroundColor !== 'rgba(0, 0, 0, 0)'
+		)
+			return true;
 		// Even a transparent box can paint overlapping shadows. CSS applies
 		// the filter to the combined result, including their overlap.
 		if (

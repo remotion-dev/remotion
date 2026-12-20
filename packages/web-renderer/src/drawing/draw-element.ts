@@ -290,6 +290,9 @@ export const drawElement = async ({
 	const restoreBoxClip = shadowBox
 		? null
 		: clipBox(context, element, internalState);
+	const filtered =
+		internalState.filteredLayer === element &&
+		computedStyle.filter.includes('blur(');
 	const paintedRoundedFill =
 		!shadowBox &&
 		!hidden &&
@@ -300,7 +303,11 @@ export const drawElement = async ({
 			ctx: context,
 			element,
 			style: computedStyle,
-			rect,
+			filtered,
+			rect:
+				filtered && !hasCssTransform && scale === 1
+					? snapGradientBox(rect)
+					: rect,
 			corners: borderRadius,
 		}));
 	if (!hidden && !paintedRoundedFill && !shadowBox) {
