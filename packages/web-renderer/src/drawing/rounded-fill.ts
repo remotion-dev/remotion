@@ -32,13 +32,14 @@ export const drawRoundedFill = async ({
 		style.filter !== 'none' ||
 		style.backdropFilter !== 'none' ||
 		style.maskImage !== 'none' ||
-		style.opacity !== '1' ||
 		style.mixBlendMode !== 'normal' ||
 		!/^rgba?\(/.test(style.backgroundColor) ||
 		![width, height, left, top].every(Number.isInteger) ||
 		!/Chrome\/|Chromium\//.test(
 			element.ownerDocument.defaultView?.navigator.userAgent ?? '',
 		) ||
+		// The compositor applies group opacity after painting the fill and text.
+		// Only reject opacity that is already on this canvas.
 		ctx.globalAlpha !== 1
 	)
 		return false;
