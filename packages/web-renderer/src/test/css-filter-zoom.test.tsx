@@ -1852,7 +1852,7 @@ test.for(['userSpaceOnUse', 'objectBoundingBox'] as const)(
 			units === 'objectBoundingBox' && t.task.file.projectName === 'firefox'
 				? 1
 				: 0.5;
-		const render = async (nested: boolean, use = false) => {
+		const render = async (nested: boolean, use: boolean | null) => {
 			const result = await renderStillOnWeb({
 				composition: {
 					id: 'nested-zoom-clip',
@@ -1901,8 +1901,8 @@ test.for(['userSpaceOnUse', 'objectBoundingBox'] as const)(
 		// A use inside the inner clip stays in the source SVG. The outer
 		// rectangle still has to clip the composited blur.
 		if (units === 'userSpaceOnUse') await render(true, true);
-		const expected = await render(false);
-		const actual = await render(true);
+		const expected = await render(false, null);
+		const actual = await render(true, null);
 		expect((await compareNativePixels(expected, actual)).mismatchedPixels).toBe(
 			0,
 		);

@@ -1,5 +1,6 @@
 import {useCurrentFrame} from 'remotion';
 import {test, expect, vi} from 'vitest';
+import {getPrecomposeRectForFilter} from '../drawing/handle-filter';
 import {renderMediaOnWeb} from '../render-media-on-web';
 import {renderStillOnWeb} from '../render-still-on-web';
 import {expectNativePixels} from './expect-native-pixels';
@@ -1258,4 +1259,41 @@ test('does not expose a style attribute on the caption measurement span', async 
 			)
 		).mismatchedPixels,
 	).toBe(0);
+});
+
+test('reserves the full text shadow fade on a filtered caption', (t) => {
+	if (!('filter' in OffscreenCanvasRenderingContext2D.prototype))
+		return t.skip();
+	const element = document.createElement('div');
+	element.textContent = 'Caption';
+	const filter = 'brightness(2)';
+	Object.assign(element.style, {
+		position: 'absolute',
+		left: '100px',
+		top: '100px',
+		width: '400px',
+		height: '16px',
+		font: '16px/16px Arial',
+		background: 'red',
+		filter,
+		textShadow: Array(8).fill('0 0 30px blue').join(', '),
+	});
+	document.body.appendChild(element);
+	t.onTestFinished(() => element.remove());
+	const box = element.getBoundingClientRect();
+	const capture = getPrecomposeRectForFilter({
+		element,
+		filter,
+		filterRoot: null,
+		omitShadow: null,
+	});
+	// The canvas shadow can extend beyond the CSS blur radius on every side.
+	expect(
+		Math.min(
+			box.left - capture.left,
+			box.top - capture.top,
+			capture.right - box.right,
+			capture.bottom - box.bottom,
+		),
+	).toBeGreaterThanOrEqual(60);
 });
