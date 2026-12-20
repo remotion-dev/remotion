@@ -611,7 +611,7 @@ export const processNode = async ({
 		// Precomposed surfaces use the unsnapped box transform. Retain the
 		// text pivot separately so it still rounds as it did outside the group.
 		const scaledPivot =
-			totalMatrix.d !== 1 &&
+			(totalMatrix.d !== 1 || totalMatrix.a !== 1) &&
 			totalMatrix.is2D &&
 			totalMatrix.d > 0 &&
 			totalMatrix.a > 0 &&
@@ -1017,7 +1017,10 @@ export const processNode = async ({
 							},
 							textAncestorY: internalState.textAncestorY + inheritedY,
 							textPivotY,
-							textPivotRoot: pivot ? element : internalState.textPivotRoot,
+							textPivotRoot:
+								pivot || rotatedTop !== internalState.textPivotY
+									? element
+									: internalState.textPivotRoot,
 							textPivotOffsetX: offsetX,
 							textPivotOffsetY: offsetY,
 						}

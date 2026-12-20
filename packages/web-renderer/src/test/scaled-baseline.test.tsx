@@ -1082,12 +1082,13 @@ test.for(['cancel', 'rotated mask', 90, 45, -90, 30, 60, 120] as const)(
 	},
 );
 
-test.for(['inverse', 'mask', 'inverse mask'] as const)(
+test.for(['inverse', 'mask', 'inverse mask', 'vertical cancellation'] as const)(
 	'retains the %s caption across a fractional layout shift',
 	async (mode, t) => {
 		if (t.task.file.projectName !== 'chromium') return t.skip();
-		const inverse = mode !== 'mask';
-		const masked = mode !== 'inverse';
+		const vertical = mode === 'vertical cancellation';
+		const inverse = mode !== 'mask' && !vertical;
+		const masked = mode !== 'inverse' && !vertical;
 		// The quarter-pixel shift becomes 32px in the outer layer, larger than the caption.
 		const scene = (top: number) => ({
 			...composition,
@@ -1100,7 +1101,11 @@ test.for(['inverse', 'mask', 'inverse mask'] as const)(
 						inset: 0,
 
 						font: inverse ? '16px/26px Arial' : '200px/300px Arial',
-						transform: inverse ? 'scale(128)' : undefined,
+						transform: vertical
+							? 'scale(2)'
+							: inverse
+								? 'scale(128)'
+								: undefined,
 						transformOrigin: '0 0',
 					}}
 				>
@@ -1109,7 +1114,11 @@ test.for(['inverse', 'mask', 'inverse mask'] as const)(
 							position: 'relative',
 							top,
 							opacity: masked ? 1 : 0.5,
-							transform: inverse ? 'scale(0.0078125)' : 'scaleY(0.5)',
+							transform: vertical
+								? 'scale(0.25,0.5)'
+								: inverse
+									? 'scale(0.0078125)'
+									: 'scaleY(0.5)',
 							transformOrigin: '0 0',
 							backgroundImage: !masked
 								? undefined
@@ -1159,7 +1168,11 @@ test.for([90, 45, 30])(
 	'keeps a %i degree opacity caption on its local baseline',
 	async (angle, t) => {
 		if (t.task.file.projectName !== 'chromium') return t.skip();
-		const render = async (top: number, left?: number, translate?: string) =>
+		const render = async (
+			top: number,
+			left: number | null,
+			translate: string | null,
+		) =>
 			(
 				await renderStillOnWeb({
 					composition: {
@@ -1171,8 +1184,8 @@ test.for([90, 45, 30])(
 								style={{
 									position: 'relative',
 									top,
-									left,
-									translate,
+									left: left ?? undefined,
+									translate: translate ?? undefined,
 									opacity: 0.5,
 									font: '200px/300px Arial',
 									transform: 'translateX(400px) rotate(' + angle + 'deg)',
@@ -1189,7 +1202,7 @@ test.for([90, 45, 30])(
 					licenseKey: 'free-license',
 				})
 			).blob({format: 'png'});
-		const a = await render(0);
+		const a = await render(0, null, null);
 		for (const [y, x] of [
 			[-0.25, 0],
 			[0.25, 0],
@@ -1197,10 +1210,12 @@ test.for([90, 45, 30])(
 			[-0.25, -0.25],
 		])
 			expect(
-				(await compareNativePixels(a, await render(y, x))).mismatchedPixels,
+				(await compareNativePixels(a, await render(y, x, null)))
+					.mismatchedPixels,
 			).toBe(0);
 		expect(
-			(await compareNativePixels(a, await render(1))).mismatchedPixels,
+			(await compareNativePixels(a, await render(1, null, null)))
+				.mismatchedPixels,
 		).toBeGreaterThan(0);
 		expect(
 			(await compareNativePixels(a, await render(0, 0, '0 0.375px')))
@@ -1208,3 +1223,62 @@ test.for([90, 45, 30])(
 		).toBeGreaterThan(0);
 	},
 );
+
+test('carries the rotated pivot past a scroller and nested opacity', async (t) => {
+	if (t.task.file.projectName !== 'chromium') return t.skip();
+	const render = async (scroll: number, measured: boolean) =>
+		(
+			await renderStillOnWeb({
+				composition: {
+					...composition,
+					width: 520,
+					height: 400,
+					component: () => (
+						<div
+							style={{
+								position: 'relative',
+								top: 0.25,
+								opacity: 0.5,
+								font: '200px/300px Arial',
+								transform: 'translateX(400px) rotate(90deg)',
+								transformOrigin: '0 0',
+							}}
+						>
+							<div
+								ref={(node) => {
+									if (node && measured)
+										Object.defineProperty(node, 'scrollTop', {
+											value: scroll,
+											configurable: true,
+										});
+								}}
+								style={{overflow: 'hidden', height: 300}}
+							>
+								<div
+									style={{
+										opacity: 0.5,
+										position: 'relative',
+										top: measured ? -scroll : 0,
+										transform: measured
+											? undefined
+											: 'translateY(' + -scroll + 'px)',
+									}}
+								>
+									A
+								</div>
+							</div>
+						</div>
+					),
+				},
+				frame: 0,
+				licenseKey: 'free-license',
+				inputProps: {},
+				allowHtmlInCanvas: false,
+			})
+		).blob({format: 'png'});
+	for (const y of [0, 0.5, 1])
+		expect(
+			(await compareNativePixels(await render(y, true), await render(y, false)))
+				.mismatchedPixels,
+		).toBe(0);
+});
