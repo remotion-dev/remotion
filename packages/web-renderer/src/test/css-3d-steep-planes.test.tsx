@@ -1074,3 +1074,38 @@ test('keeps fractional depth crossings on the snapped plane without WebGPU', asy
 		adapter?.mockRestore();
 	}
 });
+
+test('retries a rejected WebGPU draw before touching the destination', async (t) => {
+	if (
+		t.task.file.projectName !== 'chromium' ||
+		!(await navigator.gpu?.requestAdapter())
+	)
+		return t.skip();
+	const ctx = new OffscreenCanvas(24, 24).getContext('2d')!;
+	ctx.fillStyle = 'blue';
+	ctx.fillRect(0, 0, 24, 24);
+	const renderer = makeProjectedFill(null);
+	const pop = GPUDevice.prototype.popErrorScope;
+	const scopes = vi
+		.spyOn(GPUDevice.prototype, 'popErrorScope')
+		.mockImplementationOnce(async function (this: GPUDevice) {
+			await pop.call(this);
+			return new GPUValidationError('Rejected projected draw');
+		});
+	const contexts = vi.spyOn(OffscreenCanvas.prototype, 'getContext');
+	try {
+		const painted = await renderer.draw(ctx, [projectedPanel]);
+		expect(scopes).toHaveBeenCalledTimes(2);
+		const gl = contexts.mock.calls.findIndex(([type]) => type === 'webgl2');
+		expect(gl).toBeGreaterThanOrEqual(0);
+		expect(painted).toBe(Boolean(contexts.mock.results[gl].value));
+		expect([...ctx.getImageData(0, 0, 1, 1).data]).toEqual([0, 0, 255, 255]);
+		expect([...ctx.getImageData(8, 8, 1, 1).data]).toEqual(
+			painted ? [255, 0, 0, 255] : [0, 0, 255, 255],
+		);
+	} finally {
+		contexts.mockRestore();
+		scopes.mockRestore();
+		renderer[Symbol.dispose]();
+	}
+});
