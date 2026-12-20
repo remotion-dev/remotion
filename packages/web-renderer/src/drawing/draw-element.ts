@@ -98,6 +98,7 @@ export const drawElement = async ({
 	}
 
 	let blurred = false;
+	let paintBox = rect;
 	const {backdropFilter} = computedStyle;
 	// Skip the user-agent check and list parsing on ordinary elements.
 	const chromiumBackdrop =
@@ -129,6 +130,14 @@ export const drawElement = async ({
 		context.globalCompositeOperation === 'source-over'
 	) {
 		const drawBackdrop = colorFilter ? drawBackdropColor : drawBackdropBlur;
+		// Chromium snaps layout edges before sampling the backdrop. Keep CSS
+		// transforms separate so subpixel translations retain their displacement.
+		const panel =
+			chromiumBackdrop && !hasCssTransform && scale === 1
+				? snapGradientBox(rect)
+				: rect;
+		const left = panel.x + totalMatrix.e;
+		const top = panel.y + totalMatrix.f;
 		blurred = await drawBackdrop({
 			colorState: chromiumBackdrop ? internalState : null,
 			paintCaption:
@@ -149,8 +158,10 @@ export const drawElement = async ({
 									contextToDraw: ctx,
 									snapLayoutBox: null,
 									backdrop: {
-										left: rect.x + totalMatrix.e,
-										top: rect.y + totalMatrix.f,
+										dx: panel.x - rect.x,
+										dy: panel.y - rect.y,
+										left,
+										top,
 									},
 								}),
 						}
@@ -171,12 +182,13 @@ export const drawElement = async ({
 			context,
 			ownerDocument: element.ownerDocument,
 			filter: computedStyle.backdropFilter,
-			left: (rect.x + totalMatrix.e) * scale,
-			top: (rect.y + totalMatrix.f) * scale,
-			width: rect.width * scale,
-			height: rect.height * scale,
+			left: left * scale,
+			top: top * scale,
+			width: panel.width * scale,
+			height: panel.height * scale,
 			scale,
 		});
+		if (blurred && radius === 0) paintBox = panel;
 		if (!blurred) internalState.onBackdropBlurFailure?.();
 	}
 
@@ -335,7 +347,7 @@ export const drawElement = async ({
 				snapGradientBox,
 				backgroundImage: layer.backgroundImage,
 				context,
-				rect: fillRect ?? rect,
+				rect: fillRect ?? paintBox,
 				backgroundColor:
 					i === last && !(blurred && radius > 0)
 						? backgroundColor
@@ -390,7 +402,7 @@ export const drawElement = async ({
 			drawBorder({
 				element,
 				ctx: context,
-				rect,
+				rect: paintBox,
 				borderRadius,
 				computedStyle,
 			});
