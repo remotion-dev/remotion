@@ -65,6 +65,10 @@ export const makeInternalState = ({
 	return {
 		textAncestorY: 0,
 		projectedOrigin: null as ProjectedOrigin | null,
+		flatProjection: null as {
+			root: Element;
+			solid: {rect: DOMRect; color: string} | null;
+		} | null,
 		filterRoot: null as Element | null,
 		layoutTranslation: {x: 0, y: 0, scrollRoot: null as Element | null},
 		disableTextSnap: null as boolean | null,

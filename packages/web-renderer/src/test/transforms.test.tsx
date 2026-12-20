@@ -11,11 +11,12 @@ import {
 } from '../drawing/has-hard-image-edges';
 import {renderFramesOnWeb, renderStillOnWeb} from '../render-still-on-web';
 import {createPaintOrderTraversal} from '../walk-tree';
+import {expectNativePixels} from './expect-native-pixels';
 import {accumulatedTransforms} from './fixtures/accumulated-transforms';
 import {complexNestedSvg} from './fixtures/complex-nested-svg';
 import '../symbol-dispose';
 import {flexPositionedScaled} from './fixtures/flex-positioned-scaled';
-import {fractionalCard} from './fixtures/fractional-card';
+import {fractionalCard, flattenedSolid} from './fixtures/fractional-card';
 import {inside3dTransform} from './fixtures/inside-3d-transform';
 import {multiLevelTransformOrigins} from './fixtures/multi-level-transform-origins';
 import {nestedTranslateScale} from './fixtures/nested-translate-scale';
@@ -1649,4 +1650,20 @@ test.for([
 	expect(
 		(await compareNativePixels(control, translated)).mismatchedPixels,
 	).toBe(0);
+});
+
+test('samples flattened solid edges once across the parent raster grid', async (t) => {
+	if (t.task.file.projectName !== 'chromium' || hasHardImageEdges())
+		return t.skip();
+	await expectNativePixels({
+		columns: 4,
+		cases: [true, false].flatMap((vertical) =>
+			[4, 40].flatMap((size) =>
+				[0, 0.375].map((offset) => ({
+					frame: 0,
+					composition: flattenedSolid(vertical, size, offset),
+				})),
+			),
+		),
+	});
 });

@@ -54,6 +54,7 @@ import {
 	isWebKit,
 	drawOpacityGroup,
 	isSingleBackgroundFill,
+	hasPlainBoxPaint,
 	isPlainBox,
 	wrapsSingleFill,
 	setOpacity,
@@ -302,6 +303,18 @@ const getTexturePlacement = (
 	};
 };
 
+// Without perspective or in-plane rotation, flattening a solid child drops
+// its depth but keeps a rectangle. Rasterize its edges once in device space.
+const projectsToRect = (m: DOMMatrix) =>
+	m.b === 0 &&
+	m.c === 0 &&
+	m.m14 === 0 &&
+	m.m24 === 0 &&
+	m.m44 === 1 &&
+	m.a !== 0 &&
+	m.d !== 0 &&
+	[m.a, m.d, m.e, m.f].every(Number.isFinite);
+
 export const processNode = async ({
 	textMeasurement,
 	element,
@@ -425,6 +438,32 @@ export const processNode = async ({
 	const hidden = internalState.visibility.has(element)
 		? internalState.visibility.get(element) !== 'visible'
 		: isHiddenInComposition(element, rootElement, computedStyle);
+	const target = internalState.flatProjection;
+	if (
+		target &&
+		target.root === rootElement &&
+		element.parentElement === rootElement &&
+		!hidden &&
+		opacity === 1 &&
+		!preserve3d &&
+		scale === 1 &&
+		isProjectedSolid(element, transforms) &&
+		projectsToRect(totalMatrix) &&
+		(plane ||
+			(!origin &&
+				Number.isInteger(dimensions.x) &&
+				Number.isInteger(dimensions.y)))
+	) {
+		target.solid = {
+			rect: transformDOMRect({
+				rect: plane?.toRaster(dimensions) ?? dimensions,
+				matrix: totalMatrix,
+			}),
+			color: computedStyle.backgroundColor,
+		};
+		return {type: 'skip-children'};
+	}
+
 	// feFlood can generate opaque pixels from a fully transparent layer.
 	// Only WebKit suppresses that output when the entire group is hidden.
 	const hiddenFilterSource =
@@ -924,6 +963,38 @@ export const processNode = async ({
 			!('filter' in OffscreenCanvasRenderingContext2D.prototype)
 				? filter
 				: null;
+		// Only a lone child can be moved past the parent's background without
+		// changing paint order. Group effects must still see the complete texture.
+		const flatProjection: typeof internalState.flatProjection =
+			is3DPrecomposition &&
+			!preserve3d &&
+			!needsGroup &&
+			!filter &&
+			!precompositing.needsMaskImage &&
+			!fullLayer.projectedRect &&
+			scale === 1 &&
+			layerScale === 1 &&
+			opacity === 1 &&
+			(plane ||
+				(!origin &&
+					Number.isInteger(dimensions.x) &&
+					Number.isInteger(dimensions.y) &&
+					computedStyle.translate === 'none' &&
+					!hasPreserve3dParent(element))) &&
+			child &&
+			element.childNodes.length === 1 &&
+			projectsToRect(totalMatrix) &&
+			computedStyle.overflow === 'visible' &&
+			computedStyle.transformStyle === 'flat' &&
+			hasPlainBoxPaint(element, computedStyle) &&
+			!hasGeneratedBoxes(element) &&
+			context.filter === 'none' &&
+			context.globalAlpha === 1 &&
+			context.globalCompositeOperation === 'source-over' &&
+			/Chrome\/|Chromium\//.test(navigator.userAgent) &&
+			!hasHardImageEdges()
+				? {root: element, solid: null}
+				: null;
 		const tempContext = await createLayer({
 			cssFilterSurface: cssFilter !== null,
 			transparent: true,
@@ -932,6 +1003,8 @@ export const processNode = async ({
 			logLevel,
 			internalState:
 				filterRoot !== internalState.filterRoot ||
+				flatProjection ||
+				internalState.flatProjection ||
 				generatedOpacity ||
 				generatedHostMatrix ||
 				!internalState.layoutTranslation.scrollRoot ||
@@ -945,6 +1018,7 @@ export const processNode = async ({
 							...internalState,
 							filterRoot,
 							disableTextSnap,
+							flatProjection,
 							generatedHostMatrix,
 							generatedOpacity,
 							layoutTranslation: {
@@ -1253,6 +1327,29 @@ export const processNode = async ({
 			}
 		} else {
 			drawPrecomposedCanvas();
+		}
+
+		if (flatProjection?.solid) {
+			const {rect: face, color} = flatProjection.solid;
+			const box = transformDOMRect({rect: face, matrix: totalMatrix});
+			const x = box.x - rasterParent.x;
+			const y = box.y - rasterParent.y;
+			if (
+				!(await internalState.projectedFill.draw(context, [
+					{
+						color,
+						opacity: 1,
+						sampleThinStrip: false,
+						dimensions: new DOMRect(0, 0, box.width, box.height),
+						matrix: new DOMMatrix().translate(x, y),
+					},
+				]))
+			) {
+				context.save();
+				context.fillStyle = color;
+				context.fillRect(x, y, box.width, box.height);
+				context.restore();
+			}
 		}
 
 		finishOpacity();

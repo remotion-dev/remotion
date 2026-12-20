@@ -112,3 +112,50 @@ export const fractionalCard = (
 		component: Card,
 	};
 };
+
+export const flattenedSolid = (
+	vertical: boolean,
+	size: number,
+	offset: number,
+) => ({
+	id: `flattened-${vertical ? 'column' : 'row'}-${size}-${offset * 8}`,
+	width: 160,
+	height: 160,
+	fps: 30,
+	durationInFrames: 1,
+	component: () => (
+		<div
+			style={{
+				position: 'absolute',
+				inset: 0,
+				backgroundColor: '#172034',
+			}}
+		>
+			<div
+				style={{
+					position: 'absolute',
+					left: 20 + offset,
+					top: 20 + offset,
+					width: 120,
+					height: 120,
+					translate:
+						offset === 0 ? undefined : vertical ? '0.375px 0' : '0 0.375px',
+					transform: vertical ? 'rotateX(25deg)' : 'rotateY(25deg)',
+				}}
+			>
+				<div
+					style={{
+						position: 'absolute',
+						left: 30,
+						top: 30,
+						width: vertical ? size : 48,
+						height: vertical ? 48 : size,
+						backgroundColor: 'white',
+						transformOrigin: 'left top',
+						transform: vertical ? 'rotateY(80deg)' : 'rotateX(80deg)',
+					}}
+				/>
+			</div>
+		</div>
+	),
+});
