@@ -1,5 +1,6 @@
 import {
 	EditorInternals,
+	findEditorLayers,
 	getEditorKeyframeChangeOptimisticValue,
 	type EditorKeyframeEasing,
 } from '@remotion/sdk';
@@ -17,7 +18,6 @@ import type {
 } from '../../helpers/get-timeline-sequence-sort-key';
 import {getProjectedEffectPropStatuses} from '../../helpers/optimistic-effect-projection';
 import {callBatchUpdateKeyframeSettings} from './call-update-keyframe-settings';
-import {findTrackForNodePathInfo} from './find-track-for-node-path-info';
 import {parseKeyframeFieldFromNodePath} from './parse-keyframe-field-from-node-path';
 import type {KeyframePreviewContext} from './preview-keyframe-changes';
 import {getLayerKeyframeTiming} from './sequence-keyframe-timing';
@@ -77,9 +77,9 @@ export const getSelectedEasingUpdate = ({
 		return null;
 	}
 
-	const track = findTrackForNodePathInfo({
-		tracks,
-		nodePathInfo: selection.nodePathInfo,
+	const [track] = findEditorLayers({
+		layers: tracks,
+		nodePathInfos: [selection.nodePathInfo],
 	});
 	const sequence = track?.sequence ?? null;
 	if (!sequence) {
@@ -202,6 +202,7 @@ export const makeEasingDragOverride = ({
 		propStatus: update.propStatus,
 		change: {
 			nodePathInfo: update.nodePathInfo,
+			effectIndex: update.type === 'effect' ? update.effectIndex : null,
 			key: update.fieldKey,
 			schema: update.schema,
 			operation: {

@@ -1,3 +1,4 @@
+import {findEditorLayers} from '@remotion/sdk';
 import {
 	isKeyframeClipboardFieldType,
 	isKeyframeInterpolationFunction,
@@ -12,8 +13,7 @@ import {
 	type SequencePropsSubscriptionKey,
 } from 'remotion';
 import type {EditorLayer} from '../../helpers/get-timeline-sequence-sort-key';
-import {findTrackForNodePathInfo} from './find-track-for-node-path-info';
-import {isKeyframeValueCompatible} from './keyframe-clipboard';
+import {isClipboardValueCompatible} from './keyframe-clipboard';
 import {
 	isCallbackKey,
 	getStudioSequencePropStatus,
@@ -69,9 +69,9 @@ export const getSequencePropClipboardDataFromSelection = ({
 		return null;
 	}
 
-	const track = findTrackForNodePathInfo({
-		tracks,
-		nodePathInfo: selection.nodePathInfo,
+	const [track] = findEditorLayers({
+		layers: tracks,
+		nodePathInfos: [selection.nodePathInfo],
 	});
 	if (!track?.sequence.controls) {
 		return null;
@@ -150,9 +150,9 @@ const getPasteTargetForSelection = ({
 		return {type: 'prop-mismatch'};
 	}
 
-	const track = findTrackForNodePathInfo({
-		tracks,
-		nodePathInfo: selection.nodePathInfo,
+	const [track] = findEditorLayers({
+		layers: tracks,
+		nodePathInfos: [selection.nodePathInfo],
 	});
 	if (!track?.sequence.controls || !track.nodePathInfo) {
 		return {type: 'uncopyable'};
@@ -178,7 +178,13 @@ const getPasteTargetForSelection = ({
 		fieldKey,
 		getLayerKeyframeTiming(track.sequence),
 	);
-	if (!propStatus || propStatus.status === 'computed') {
+	if (
+		!propStatus ||
+		propStatus.status === 'computed' ||
+		(payload.param.type === 'keyframed' &&
+			propStatus.status === 'static' &&
+			propStatus.canKeyframe === false)
+	) {
 		return {type: 'uncopyable'};
 	}
 
@@ -189,7 +195,11 @@ const getPasteTargetForSelection = ({
 	if (
 		values.some(
 			(value) =>
-				!isKeyframeValueCompatible({value, fieldType: payload.fieldType}),
+				!isClipboardValueCompatible({
+					value,
+					fieldType: payload.fieldType,
+					keyframed: payload.param.type === 'keyframed',
+				}),
 		)
 	) {
 		return {type: 'incompatible'};

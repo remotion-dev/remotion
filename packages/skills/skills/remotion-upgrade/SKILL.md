@@ -1,6 +1,6 @@
 ---
 name: remotion-upgrade
-description: Upgrade Remotion and related project dependencies on request
+description: Upgrade Remotion and skills
 version: 4.0.550
 ---
 

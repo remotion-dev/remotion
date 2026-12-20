@@ -1,4 +1,8 @@
-import {getEditorMarkers, type EditorMarker} from '@remotion/sdk';
+import {
+	EditorInternals,
+	getEditorMarkers,
+	type EditorMarker,
+} from '@remotion/sdk';
 import React, {
 	useCallback,
 	useContext,
@@ -50,11 +54,6 @@ import {
 	saveSequencePropsWithResult,
 	type SaveSequencePropChange,
 } from './save-sequence-prop';
-import {
-	getParentClock,
-	toParentDelta,
-	toCompositionDelta,
-} from './timeline-drag-clock';
 import {scrollableRef} from './timeline-refs';
 import {
 	getTimelineSelectionKey,
@@ -67,6 +66,8 @@ import {TIMELINE_TIME_INDICATOR_HEIGHT} from './TimelineTimeIndicators';
 import {TimelineWidthContext} from './TimelineWidthProvider';
 import {useDeleteTimelineItems} from './use-delete-timeline-items';
 import {TimelineRulerGestureContext} from './use-timeline-ruler-gesture';
+
+const {getParentClock, toCompositionDelta, toParentDelta} = EditorInternals;
 
 const FLAG_WIDTH = 15;
 const FLAG_HEIGHT = 15;
@@ -480,7 +481,7 @@ const TimelineMarkerFlag = React.memo<{
 								}
 
 								const action = mode === 'move' ? 'Move' : 'Resize';
-								const label =
+								const actionLabel =
 									targets.length > 1
 										? action + ' selected markers'
 										: action + ' marker';
@@ -490,8 +491,7 @@ const TimelineMarkerFlag = React.memo<{
 									movedKeyframes: null,
 									changes,
 									clientId: previewServerState.clientId,
-									undoLabel: label,
-									redoLabel: label + ' back',
+									actionLabel,
 								});
 							},
 						};
@@ -558,10 +558,10 @@ const TimelineMarkerFlag = React.memo<{
 			const {controls} = track.sequence;
 			const saveChanges = async (
 				changes: SaveSequencePropChange[],
-				undoLabel: string,
+				actionLabel: string,
 			) => {
 				if (!canEditSource || previewServerState.type !== 'connected') return;
-				const errorLabel = `Could not ${undoLabel.toLowerCase()}`;
+				const errorLabel = `Could not ${actionLabel.toLowerCase()}`;
 				try {
 					const response = await saveSequencePropsWithResult({
 						changes,
@@ -569,8 +569,7 @@ const TimelineMarkerFlag = React.memo<{
 						movedKeyframes: null,
 						setPropStatuses,
 						clientId: previewServerState.clientId,
-						undoLabel,
-						redoLabel: `${undoLabel} again`,
+						actionLabel,
 					});
 					if (response && !response.canUpdate) {
 						showNotification(`${errorLabel}.`, 3000);

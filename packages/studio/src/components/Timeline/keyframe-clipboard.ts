@@ -1,4 +1,4 @@
-import {getEditorKeyframes} from '@remotion/sdk';
+import {findEditorLayers, getEditorKeyframes} from '@remotion/sdk';
 import type {
 	AddKeyframesRequest,
 	KeyframeClipboardData,
@@ -17,7 +17,6 @@ import {
 } from 'remotion';
 import type {EditorLayer} from '../../helpers/get-timeline-sequence-sort-key';
 import {getProjectedEffectPropStatuses} from '../../helpers/optimistic-effect-projection';
-import {findTrackForNodePathInfo} from './find-track-for-node-path-info';
 import {
 	getEasingSegmentIndex,
 	getKeyframeAtDisplayFrameInRanges,
@@ -110,9 +109,9 @@ const resolveKeyframeField = ({
 		return null;
 	}
 
-	const track = findTrackForNodePathInfo({
-		tracks,
-		nodePathInfo: selection.nodePathInfo,
+	const [track] = findEditorLayers({
+		layers: tracks,
+		nodePathInfos: [selection.nodePathInfo],
 	});
 	if (!track || track.nodePathInfo === null) {
 		return null;
@@ -130,7 +129,12 @@ const resolveKeyframeField = ({
 			identity.fieldKey,
 			getLayerKeyframeTiming(track.sequence),
 		);
-		if (!sequencePropStatus || sequencePropStatus.status === 'computed') {
+		if (
+			!sequencePropStatus ||
+			sequencePropStatus.status === 'computed' ||
+			(sequencePropStatus.status === 'static' &&
+				sequencePropStatus.canKeyframe === false)
+		) {
 			return null;
 		}
 
@@ -342,12 +346,14 @@ export type PasteKeyframeTarget =
 			readonly type: 'none' | 'multiple' | 'uncopyable' | 'incompatible';
 	  };
 
-export const isKeyframeValueCompatible = ({
+export const isClipboardValueCompatible = ({
 	value,
 	fieldType,
+	keyframed,
 }: {
 	readonly value: unknown;
 	readonly fieldType: KeyframeClipboardFieldType | null;
+	readonly keyframed: boolean;
 }): boolean => {
 	if (fieldType === null) {
 		return true;
@@ -362,6 +368,10 @@ export const isKeyframeValueCompatible = ({
 			(typeof value === 'number' && Number.isFinite(value)) ||
 			typeof value === 'string'
 		);
+	}
+
+	if (fieldType === 'translate' && keyframed) {
+		return typeof value === 'string' && !value.includes('%');
 	}
 
 	if (fieldType === 'uv-coordinate') {
@@ -443,9 +453,10 @@ export const getPasteKeyframeTarget = ({
 		resolved.fieldType !== payload.fieldType ||
 		payload.keyframes.some(
 			(keyframe) =>
-				!isKeyframeValueCompatible({
+				!isClipboardValueCompatible({
 					value: keyframe.value,
 					fieldType: payload.fieldType,
+					keyframed: true,
 				}),
 		)
 	) {

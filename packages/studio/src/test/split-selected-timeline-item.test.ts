@@ -9,7 +9,7 @@ import type {
 } from 'remotion';
 import {Internals} from 'remotion';
 import {
-	getTimelineSequenceSplitEligibility,
+	prepareSelectedSplits,
 	splitSelectedTimelineItems,
 } from '../components/Timeline/split-selected-timeline-item';
 import type {SequenceNodePathInfo} from '../helpers/get-timeline-sequence-sort-key';
@@ -75,143 +75,6 @@ const staticNumber = (value: number): CanUpdateSequencePropStatus => ({
 	status: 'static',
 	keyframeDisplayOffsetAdjustment: null,
 	codeValue: value,
-});
-
-test('getTimelineSequenceSplitEligibility accepts an editable sequence in range', () => {
-	const nodePathInfo = makeNodePathInfo(['body', 0]);
-
-	expect(
-		getTimelineSequenceSplitEligibility({
-			selection: {type: 'sequence', nodePathInfo},
-			sequence: makeSequence(),
-			splitFrame: 30,
-			propStatuses: {
-				from: staticNumber(10),
-				durationInFrames: staticNumber(50),
-				trimBefore: staticNumber(0),
-			},
-		}),
-	).toEqual({
-		canSplit: true,
-		nodePathInfo,
-	});
-});
-
-test('getTimelineSequenceSplitEligibility rejects unsupported split positions', () => {
-	const nodePathInfo = makeNodePathInfo(['body', 0]);
-	const selection = {type: 'sequence' as const, nodePathInfo};
-
-	expect(
-		getTimelineSequenceSplitEligibility({
-			selection,
-			sequence: makeSequence(),
-			splitFrame: 10,
-		}).canSplit,
-	).toBe(false);
-	expect(
-		getTimelineSequenceSplitEligibility({
-			selection,
-			sequence: makeSequence(),
-			splitFrame: 60,
-		}).canSplit,
-	).toBe(false);
-	expect(
-		getTimelineSequenceSplitEligibility({
-			selection,
-			sequence: makeSequence(),
-			splitFrame: 9,
-		}).canSplit,
-	).toBe(false);
-	expect(
-		getTimelineSequenceSplitEligibility({
-			selection,
-			sequence: makeSequence(),
-			splitFrame: 10.5,
-		}).canSplit,
-	).toBe(false);
-});
-
-test('getTimelineSequenceSplitEligibility rejects non-editable sequence shapes', () => {
-	const nodePathInfo = makeNodePathInfo(['body', 0], 2);
-	const selection = {type: 'sequence' as const, nodePathInfo};
-
-	expect(
-		getTimelineSequenceSplitEligibility({
-			selection,
-			sequence: makeSequence(),
-			splitFrame: 30,
-		}).canSplit,
-	).toBe(false);
-	expect(
-		getTimelineSequenceSplitEligibility({
-			selection: {
-				type: 'sequence',
-				nodePathInfo: makeNodePathInfo(['body', 1]),
-			},
-			sequence: makeSequence({isInsideSeries: true}),
-			splitFrame: 30,
-		}).canSplit,
-	).toBe(false);
-	expect(
-		getTimelineSequenceSplitEligibility({
-			selection: {
-				type: 'sequence',
-				nodePathInfo: makeNodePathInfo(['body', 2]),
-			},
-			sequence: makeSequence({
-				controls: {
-					schema: {},
-					runtimeValues: makeRuntimeValueStore({}),
-					videoConfigValues: null,
-					overrideId: 'override',
-					supportsEffects: true,
-					componentIdentity: 'dev.remotion.remotion.Solid',
-					componentName: '<Solid>',
-				},
-			}),
-			splitFrame: 30,
-		}),
-	).toEqual({
-		canSplit: true,
-		nodePathInfo: makeNodePathInfo(['body', 2]),
-	});
-});
-
-test('getTimelineSequenceSplitEligibility derives timing support from schema keys', () => {
-	const nodePathInfo = makeNodePathInfo(['body', 0]);
-	const withoutFrom = {
-		...nodePathInfo,
-		sequenceSubscriptionKey: {
-			...nodePathInfo.sequenceSubscriptionKey,
-			sequenceKeys: ['durationInFrames', 'trimBefore'],
-		},
-	};
-
-	expect(
-		getTimelineSequenceSplitEligibility({
-			selection: {type: 'sequence', nodePathInfo: withoutFrom},
-			sequence: makeSequence(),
-			splitFrame: 30,
-		}),
-	).toEqual({
-		canSplit: false,
-		reason: 'Sequence does not expose timing traits that can be split',
-	});
-});
-
-test('getTimelineSequenceSplitEligibility rejects dynamic timing props', () => {
-	const nodePathInfo = makeNodePathInfo(['body', 0]);
-
-	expect(
-		getTimelineSequenceSplitEligibility({
-			selection: {type: 'sequence', nodePathInfo},
-			sequence: makeSequence(),
-			splitFrame: 30,
-			propStatuses: {
-				from: {status: 'computed'},
-			},
-		}).canSplit,
-	).toBe(false);
 });
 
 test('splitSelectedTimelineItems splits the selected sequence at the playhead', async () => {
@@ -332,6 +195,126 @@ test('splitSelectedTimelineItems skips ineligible clips and reports the partial 
 		'Split 1 clip. Skipped 1 clip that could not be split.',
 	]);
 });
+
+test('prepareSelectedSplits() sorts a selection into layers that can be split and skipped ones', () => {
+	const {tracks} = EditorInternals.createTimelineCalculator()({
+		sequences: [
+			makeSequence({id: 'ready'}, 'ready'),
+			makeSequence({id: 'late', from: 40}, 'late'),
+			makeSequence({id: 'loading'}, 'loading'),
+		],
+		overrideIdsToNodePaths: {
+			ready: makeKey(['body', 'ready']),
+			late: makeKey(['body', 'late']),
+			loading: makeKey(['body', 'loading']),
+		},
+	});
+	const [ready, late, loading] = tracks.map((item) => item.nodePathInfo!);
+	const missing = {
+		...ready,
+		sequenceSubscriptionKey: makeKey(['body', 'missing']),
+	};
+	const otherInstance = {...ready, index: ready.index + 1};
+	const propStatuses: PropStatuses = Object.fromEntries(
+		[ready, late, missing].map((item) => [
+			Internals.makeSequencePropsSubscriptionKey(item.sequenceSubscriptionKey),
+			{
+				canUpdate: true,
+				props: {},
+				effects: [],
+				durationDependentKeyframes: null,
+			},
+		]),
+	);
+	const selections = [
+		{type: 'guide' as const, guideId: 'guide'},
+		...[ready, late, loading, missing, otherInstance].map((item) => ({
+			type: 'sequence' as const,
+			nodePathInfo: item,
+		})),
+	];
+	const eligible = {nodePathInfo: ready, splitFrame: 30, expectedDuration: 20};
+	const notFound = 'Could not find selected sequence';
+	const skipped = [
+		{nodePathInfo: late, reason: 'Cannot split at the sequence start'},
+		{nodePathInfo: loading, reason: 'Waiting for sequence prop status'},
+		{nodePathInfo: missing, reason: notFound},
+		{nodePathInfo: otherInstance, reason: notFound},
+	];
+
+	expect(
+		prepareSelectedSplits(
+			{selections, tracks, propStatuses, splitFrame: 30},
+			true,
+		),
+	).toEqual({eligible: [eligible], skipped});
+	expect(
+		prepareSelectedSplits(
+			{selections, tracks, propStatuses: undefined, splitFrame: 30},
+			false,
+		),
+	).toEqual({
+		eligible: [eligible, {...eligible, nodePathInfo: loading}],
+		skipped: skipped.filter(({nodePathInfo: item}) => item !== loading),
+	});
+});
+
+test.each<{
+	reason: string;
+	hasControls: boolean;
+	sequenceKeys: string[];
+	splitFrame: number;
+}>([
+	{
+		reason: 'Split frame must be an integer',
+		hasControls: true,
+		sequenceKeys: ['from', 'durationInFrames', 'trimBefore'],
+		splitFrame: 30.5,
+	},
+	{
+		reason: 'Sequence has no editable source node',
+		hasControls: false,
+		sequenceKeys: ['from', 'durationInFrames', 'trimBefore'],
+		splitFrame: 30,
+	},
+	{
+		reason: 'Sequence does not expose timing traits that can be split',
+		hasControls: true,
+		sequenceKeys: ['durationInFrames', 'trimBefore'],
+		splitFrame: 30,
+	},
+])(
+	'splitSelectedTimelineItems reports: $reason',
+	async ({reason, hasControls, sequenceKeys, splitFrame}) => {
+		const [track] = EditorInternals.createTimelineCalculator()({
+			sequences: [makeSequence()],
+			overrideIdsToNodePaths: {
+				override: {...makeKey(['body', 0]), sequenceKeys},
+			},
+		}).tracks;
+		const notifications: string[] = [];
+
+		const result = await splitSelectedTimelineItems({
+			selections: [{type: 'sequence', nodePathInfo: track.nodePathInfo!}],
+			tracks: [
+				{
+					...track,
+					sequence: {
+						...track.sequence,
+						controls: hasControls ? track.sequence.controls : null,
+					},
+				},
+			],
+			propStatuses: undefined,
+			splitFrame,
+			splitSequences: () => Promise.resolve(true),
+			notify: (message) => notifications.push(message),
+		});
+
+		expect(result).toBe(false);
+		expect(notifications).toEqual([reason]);
+	},
+);
 
 test('a split at the playhead follows the trimmed parent ramp and keeps fractional frames', async () => {
 	const nodePathInfo = makeNodePathInfo(['body', 0]);

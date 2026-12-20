@@ -202,6 +202,8 @@ const siteConfig: VercelConfig = {
 			['/opentimeline', '/docs/opentimeline'],
 			['/markers', '/docs/studio/markers'],
 			['/speed-ramps', '/docs/speed-ramps'],
+			['/docs/idea', '/docs/basics'],
+			['/docs/the-fundamentals', '/docs/basics'],
 			['/docs/import-opentimeline', '/docs/opentimeline/import'],
 			['/docs/export-opentimeline', '/docs/opentimeline/export'],
 			['/docs/elements/why', '/docs/elements'],
@@ -228,7 +230,11 @@ const siteConfig: VercelConfig = {
 			],
 			[
 				'/docs/sdk/get-canvas-keyframe-display-frame',
+				'/docs/sdk/get-editor-keyframes',
+			],
+			[
 				'/docs/sdk/get-editor-keyframe-display-frame',
+				'/docs/sdk/get-editor-keyframes',
 			],
 			[
 				'/docs/sdk/get-canvas-keyframe-easing-change',
@@ -285,7 +291,11 @@ const siteConfig: VercelConfig = {
 			],
 			[
 				'/docs/sdk/start-canvas-keyframe-drag',
+				'/docs/sdk/start-timeline-keyframe-drag',
+			],
+			[
 				'/docs/sdk/start-editor-keyframe-drag',
+				'/docs/sdk/start-timeline-keyframe-drag',
 			],
 			['/docs/sdk/use-canvas-controller', '/docs/sdk/use-editor-controller'],
 			[
@@ -387,12 +397,6 @@ const siteConfig: VercelConfig = {
 			permanent: true,
 		}),
 		routes.redirect('/docs/reusability.md', '/docs/composing.md', {
-			permanent: true,
-		}),
-		routes.redirect('/docs/the-fundamentals', '/docs/idea', {
-			permanent: true,
-		}),
-		routes.redirect('/docs/the-fundamentals.md', '/docs/idea.md', {
 			permanent: true,
 		}),
 		routes.redirect('/docs/preview', '/docs/your-first-video', {

@@ -13,7 +13,6 @@ import {
   type KeyframeSelectionItem,
 } from "../timeline/keyframes";
 import { getLayerLabel } from "../layers/layers";
-import { getFieldLabel } from "./schemas";
 import { formatNumber } from "./values";
 import { useEditor } from "../editor/editor-context";
 import { PropFieldEditor } from "./layer-inspector";
@@ -47,7 +46,7 @@ export const KeyframeInspector: React.FC<{
   const prop = findKeyframedProp(keyframedProps, item);
   const sourceFrame = prop
     ? getEditorKeyframeSourceFrame({
-        track: prop.layer.track,
+        track: prop.track,
         propStatus: prop.propStatus,
         frame: item.frame,
       })
@@ -61,7 +60,7 @@ export const KeyframeInspector: React.FC<{
       <div className="flex flex-col gap-1">
         <div className="text-sm font-medium">
           {single && prop
-            ? `${getFieldLabel(prop.key, prop.field)} keyframe`
+            ? `${prop.label} keyframe`
             : `${items.length} keyframes selected`}
         </div>
         {single && prop ? (
@@ -75,7 +74,7 @@ export const KeyframeInspector: React.FC<{
               return (
                 <li key={getEditorSelectionItemKey(selected)}>
                   {target
-                    ? `${getLayerLabel(target.layer)} · ${getFieldLabel(target.key, target.field)}`
+                    ? `${getLayerLabel(target.layer)} · ${target.label}`
                     : "Keyframe"}{" "}
                   · Frame {formatNumber(selected.frame, 4)}
                 </li>
@@ -102,8 +101,9 @@ export const KeyframeInspector: React.FC<{
             onCommit={(value) => void commit(value)}
             onPreview={(values) => {
               const change = getEditorKeyframeValueChange({
-                nodePathInfo: prop.layer.nodePathInfo,
-                track: prop.layer.track,
+                nodePathInfo: prop.nodePathInfo,
+                effectIndex: prop.effectIndex,
+                track: prop.track,
                 schema: prop.schema,
                 key: prop.key,
                 propStatus: prop.propStatus,

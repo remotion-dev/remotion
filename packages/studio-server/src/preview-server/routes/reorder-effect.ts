@@ -86,10 +86,7 @@ export const reorderEffectHandler: ApiHandler<
 				logLevel,
 				remotionRoot,
 				logLine,
-				description: {
-					undoMessage: `↩️  Reordering of ${effectLabel}`,
-					redoMessage: `↪️  Reordering of ${effectLabel}`,
-				},
+				actionLabel: `Reorder ${effectLabel}`,
 				entryType: 'reorder-effect',
 				suppressHmrOnFileRestore: sourceUnchanged,
 				nodePathRemappings: result.nodePathRemappings,

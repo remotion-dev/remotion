@@ -49,7 +49,7 @@ export const getBoundedKeyframeDragDelta = ({
 };
 
 /** Converts a movement in composition frames into a move of the source keyframe. */
-export const getEditorKeyframeMove = (
+const getEditorKeyframeMove = (
 	target: EditorKeyframeMoveTarget,
 	delta: number,
 ): EditorKeyframeMove => {
@@ -118,7 +118,7 @@ export const canMoveEditorKeyframes = ({
 };
 
 /** The keyframed status of a prop after moving some of its keyframes. */
-export const getMovedEditorKeyframeStatus = ({
+const getMovedEditorKeyframeStatus = ({
 	targets,
 	delta,
 }: {
@@ -149,7 +149,11 @@ export const getMovedEditorKeyframeOptimisticValue = ({
 }: {
 	readonly targets: readonly EditorKeyframeMoveTarget[];
 	readonly delta: number;
-}): EditorOptimisticValue => ({
-	type: 'keyframed',
-	status: getMovedEditorKeyframeStatus({targets, delta}),
-});
+}): EditorOptimisticValue => {
+	// The timing of a layer is a function, which cannot be sent to an isolated preview.
+	const {keyframeRanges: _, ...status} = {
+		keyframeRanges: null,
+		...getMovedEditorKeyframeStatus({targets, delta}),
+	};
+	return {type: 'keyframed', status};
+};

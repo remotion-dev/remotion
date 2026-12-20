@@ -134,10 +134,7 @@ export const moveCompositionHandler: ApiHandler<
 					})),
 					logLevel,
 					remotionRoot,
-					description: {
-						undoMessage: `↩️  Move of composition "${request.compositionId}"`,
-						redoMessage: `↪️  Move of composition "${request.compositionId}"`,
-					},
+					actionLabel: `Move composition "${request.compositionId}"`,
 					entryType: 'move-composition-or-folder',
 					suppressHmrOnFileRestore: false,
 					undoRedoNavigation: request.undoRedoNavigation,

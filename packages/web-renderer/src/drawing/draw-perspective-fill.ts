@@ -2,19 +2,30 @@ import type {InternalState} from '../internal-state';
 import {getNarrowerRect} from './clamp-rect-to-parent-bounds';
 import {getPreTransformRect} from './get-pretransform-rect';
 import {hasHardImageEdges} from './has-hard-image-edges';
+import type {ProjectedPanel} from './projected-fill';
 import {roundToExpandRect} from './round-to-expand-rect';
+import {splitPolygon} from './sort-planes';
 import {transformDOMRect} from './transform-rect-with-matrix';
 
-// The compositor stores layer coordinates as floats. A tiny double
-// precision error at an integer edge must not add a whole column.
-const layerBounds = (rect: DOMRect) => {
+// In accelerated Chromium the far edges of a projected layer clip
+// snap down within 1/32 of a layer pixel. Keeping one extra column or
+// row moves the antialiasing ramp beyond the viewport. The near edges
+// still round down even when just shy of an integer.
+const layerEnd = (edge: number, limit: number) => {
+	if (edge >= limit) return Math.ceil(Math.fround(edge));
+	const value = Math.fround(edge);
+	const start = Math.floor(value);
+	return value - start < 1 / 32 ? start : Math.ceil(value);
+};
+
+const layerBounds = (rect: DOMRect, source: DOMRect) => {
 	const left = Math.floor(Math.fround(rect.left));
 	const top = Math.floor(Math.fround(rect.top));
 	return new DOMRect(
 		left,
 		top,
-		Math.ceil(Math.fround(rect.right)) - left,
-		Math.ceil(Math.fround(rect.bottom)) - top,
+		layerEnd(rect.right, source.right) - left,
+		layerEnd(rect.bottom, source.bottom) - top,
 	);
 };
 
@@ -27,7 +38,7 @@ const cropGroup = (source: DOMRect, matrix: DOMMatrix, viewport: DOMRect) => {
 
 	const layer = getNarrowerRect({
 		firstRect: source,
-		secondRect: layerBounds(visible),
+		secondRect: layerBounds(visible, source),
 	});
 	if (layer.width <= 0 || layer.height <= 0) return null;
 	const target = getNarrowerRect({
@@ -40,7 +51,7 @@ const cropGroup = (source: DOMRect, matrix: DOMMatrix, viewport: DOMRect) => {
 
 	const bounds = getNarrowerRect({
 		firstRect: layer,
-		secondRect: layerBounds(pass),
+		secondRect: layerBounds(pass, layer),
 	});
 	return bounds.width > 0 && bounds.height > 0 ? bounds : null;
 };
@@ -101,6 +112,8 @@ const drawSoftwareGroup = (
 // Chromium smooths each outer edge like a transformed rectangle. Projecting
 // a texture through WebGL instead quantizes coverage to its MSAA samples.
 export const drawPerspectiveFill = async ({
+	panels,
+	opacity,
 	in3DGroup,
 	projectedFill,
 	context,
@@ -111,6 +124,8 @@ export const drawPerspectiveFill = async ({
 	color,
 }: {
 	in3DGroup: boolean;
+	opacity: number;
+	panels: ProjectedPanel[] | null;
 	projectedFill: InternalState['projectedFill'];
 	context: OffscreenCanvasRenderingContext2D;
 	matrix: DOMMatrix;
@@ -119,6 +134,10 @@ export const drawPerspectiveFill = async ({
 	scale: number;
 	color: string;
 }) => {
+	// Expanding the edges of an empty source box for antialiasing
+	// would paint a line at fractional positions, even for a single face.
+	if (dimensions.width === 0 || dimensions.height === 0) return true;
+
 	// Only the two-strip fallback requires parallel sides.
 	// Software Chromium can paint the entire projected quadrilateral.
 	const vertical = matrix.m24 !== 0;
@@ -162,10 +181,47 @@ export const drawPerspectiveFill = async ({
 		(p) => Math.abs(p.x) <= 2 * width && Math.abs(p.y) <= 2 * height,
 	);
 	if (oversized && (software || !in3DGroup)) return false;
+	const [a, b, c, d] = corners;
+	const paintPath = () => {
+		const path = new Path2D();
+		let polygon = [a, b, d, c].map(({x, y}) => [x, y]);
+		if (oversized) {
+			// Keep near-horizon coordinates out of Path2D. Leave a pixel
+			// beyond each canvas edge so clipping adds no visible seam.
+			for (const [axis, limit] of [width, height].entries()) {
+				polygon = splitPolygon(
+					polygon,
+					polygon.map((p) => p[axis] + 1),
+				).front;
+				polygon = splitPolygon(
+					polygon,
+					polygon.map((p) => limit + 1 - p[axis]),
+				).front;
+			}
+		}
+
+		for (const [x, y] of polygon) path.lineTo(x, y);
+		path.closePath();
+		context.save();
+		try {
+			context.resetTransform();
+			if (opacity < 1) context.globalAlpha *= Math.floor(opacity * 255) / 255;
+			if (software && in3DGroup)
+				return drawSoftwareGroup(context, path, corners, color);
+			context.fillStyle = color;
+			context.fill(path);
+		} finally {
+			context.restore();
+		}
+
+		return true;
+	};
+
 	const parallel = vertical
 		? matrix.m14 === 0 && matrix.b === 0
 		: matrix.c === 0;
-	if (!software && (!parallel || in3DGroup)) {
+	// A translucent face needs a single coverage calculation even for parallel sides.
+	if (!software && (!parallel || in3DGroup || opacity < 1)) {
 		const transform = new DOMMatrix()
 			.scale(scale, scale)
 			.translate(-parentRect.x, -parentRect.y)
@@ -212,50 +268,72 @@ export const drawPerspectiveFill = async ({
 					projected.right > 2 * width ||
 					projected.bottom > 2 * height
 				)
-					return false;
+					return opacity < 1 && paintPath();
 			}
 		}
 
-		const painted = await projectedFill.draw({
-			context,
+		const panel = {
 			matrix: transform,
 			dimensions: bounds,
 			sampleThinStrip,
+			opacity,
 			color,
-		});
-		// The two-strip fallback relies on a varying perspective divisor.
-		if (
-			painted ||
-			!parallel ||
-			oversized ||
-			(matrix.m14 === 0 && matrix.m24 === 0)
-		)
-			return painted;
-	}
-
-	const [a, b, c, d] = corners;
-	// Software Chromium rasterizes a projected quad as a single path.
-	if (software) {
-		const path = new Path2D();
-		for (const point of [a, b, d, c]) path.lineTo(point.x, point.y);
-		path.closePath();
-		context.save();
-		try {
-			context.resetTransform();
-			if (in3DGroup) return drawSoftwareGroup(context, path, corners, color);
-			context.fillStyle = color;
-			context.fill(path);
-		} finally {
-			context.restore();
+		};
+		if (panels) {
+			panels.push(panel);
+			return true;
 		}
 
-		return true;
+		// An ancestor filter must act on the projected face, not the whole
+		// WebGPU surface. Use the affine fallback for filtered translucent faces.
+		const painted =
+			context.filter === 'none' && (await projectedFill.draw(context, [panel]));
+		// Paint the same snapped orthographic plane used to
+		// split the group. A texture of the unsnapped box can cross at a
+		// different depth. No perspective divide is needed for this affine map.
+		if (
+			!painted &&
+			opacity < 1 &&
+			transform.m14 === 0 &&
+			transform.m24 === 0 &&
+			transform.m44 === 1
+		) {
+			context.save();
+			try {
+				context.setTransform(
+					transform.a,
+					transform.b,
+					transform.c,
+					transform.d,
+					transform.e,
+					transform.f,
+				);
+				context.globalAlpha *= Math.floor(opacity * 255) / 255;
+				context.fillStyle = color;
+				context.fillRect(bounds.x, bounds.y, bounds.width, bounds.height);
+			} finally {
+				context.restore();
+			}
+
+			return true;
+		}
+
+		// A texture of the original box would move the depth crossing back
+		// off the snapped plane. Use one path when we cannot split the fill
+		// into parallel strips, or when a filter would expose the seam.
+		if (painted) return true;
+		if (oversized) return opacity < 1 && paintPath();
+		if (!parallel && opacity === 1) return false;
+		if (matrix.m14 === 0 && matrix.m24 === 0) return false;
 	}
+
+	if (software || (opacity < 1 && (!parallel || context.filter !== 'none')))
+		return paintPath();
 
 	const first = vertical ? c : b;
 	const second = vertical ? b : c;
 	const span = vertical ? first.y - a.y : first.x - a.x;
-	if (Math.abs(span) < 2) return false;
+	if (Math.abs(span) < 2) return opacity < 1 && paintPath();
 	const near = vertical ? Math.max(a.x, first.x) : Math.max(a.y, first.y);
 	const far = vertical ? Math.min(second.x, d.x) : Math.min(second.y, d.y);
 	// Split inside the fill at a whole device pixel so the clips share
@@ -268,7 +346,7 @@ export const drawPerspectiveFill = async ({
 		split - near < 1 ||
 		far - split < 1
 	)
-		return false;
+		return opacity < 1 && paintPath();
 	for (const [from, to, direction] of [
 		[a, first, 1],
 		[second, d, -1],
@@ -289,6 +367,8 @@ export const drawPerspectiveFill = async ({
 		try {
 			context.resetTransform();
 			context.clip(clip);
+			// The two clips are disjoint. Apply the same byte opacity as WebGPU.
+			if (opacity < 1) context.globalAlpha *= Math.floor(opacity * 255) / 255;
 			context.fillStyle = color;
 			if (vertical) {
 				context.setTransform(direction, 0, dx, dy, from.x, from.y);
@@ -303,4 +383,47 @@ export const drawPerspectiveFill = async ({
 	}
 
 	return true;
+};
+
+export type GroupFace = {matrix: DOMMatrix; dimensions: DOMRect; color: string};
+
+export const drawProjectedGroup = async ({
+	faces,
+	context,
+	parentRect,
+	scale,
+	projectedFill,
+}: {
+	faces: GroupFace[];
+	context: OffscreenCanvasRenderingContext2D;
+	parentRect: DOMRect;
+	scale: number;
+	projectedFill: InternalState['projectedFill'];
+}) => {
+	if (hasHardImageEdges() || !navigator.gpu || context.filter !== 'none')
+		return false;
+	const panels: ProjectedPanel[] = [];
+	for (const face of faces) {
+		if (
+			!(await drawPerspectiveFill({
+				...face,
+				opacity: 1,
+				context,
+				parentRect,
+				scale,
+				projectedFill,
+				in3DGroup: true,
+				panels,
+			}))
+		)
+			return false;
+	}
+
+	// A clipped sliver forces multisampling for the whole render target.
+	// Ordinary groups must keep analytic coverage on their original surface.
+	return (
+		panels.length > 1 &&
+		panels.some((panel) => panel.sampleThinStrip) &&
+		projectedFill.draw(context, panels)
+	);
 };

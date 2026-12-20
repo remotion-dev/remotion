@@ -5,22 +5,17 @@ import React, {
 	useMemo,
 	useState,
 } from 'react';
-import type {SequenceNodePathInfo} from '../../helpers/get-timeline-sequence-sort-key';
-import {timelineNodePathInfoToKey} from '../../helpers/timeline-node-path-key';
+import {
+	getTimelineSelectionKey,
+	type TimelineKeyframeSelection,
+} from './TimelineSelection';
 
-export type TimelineDraggedKeyframe = {
-	readonly nodePathInfo: SequenceNodePathInfo;
-	readonly frame: number;
-};
+type TimelineDraggedKeyframe = Omit<TimelineKeyframeSelection, 'type'>;
+
+const getDraggedKeyframeKey = (keyframe: TimelineDraggedKeyframe) =>
+	getTimelineSelectionKey({type: 'keyframe', ...keyframe});
 
 const emptyDraggedKeyframes = new Set<string>();
-
-export const getTimelineKeyframeDragKey = ({
-	nodePathInfo,
-	frame,
-}: TimelineDraggedKeyframe): string => {
-	return `${timelineNodePathInfoToKey(nodePathInfo)}.keyframe.${frame}`;
-};
 
 type TimelineKeyframeDragStateContextValue = {
 	readonly clearDraggedKeyframes: () => void;
@@ -46,7 +41,7 @@ export const TimelineKeyframeDragStateProvider: React.FC<{
 
 	const setDraggedKeyframes = useCallback(
 		(keyframes: readonly TimelineDraggedKeyframe[]) => {
-			setDraggedKeys(new Set(keyframes.map(getTimelineKeyframeDragKey)));
+			setDraggedKeys(new Set(keyframes.map(getDraggedKeyframeKey)));
 		},
 		[],
 	);
@@ -57,7 +52,7 @@ export const TimelineKeyframeDragStateProvider: React.FC<{
 
 	const isKeyframeDragging = useCallback(
 		(keyframe: TimelineDraggedKeyframe) => {
-			return draggedKeys.has(getTimelineKeyframeDragKey(keyframe));
+			return draggedKeys.has(getDraggedKeyframeKey(keyframe));
 		},
 		[draggedKeys],
 	);

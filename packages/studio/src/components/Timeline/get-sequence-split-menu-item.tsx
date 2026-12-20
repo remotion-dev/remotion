@@ -1,10 +1,10 @@
-import {EditorInternals, type EditorLayer} from '@remotion/sdk';
+import {getEditorSequenceSplit, type EditorLayer} from '@remotion/sdk';
 import type {CanUpdateSequencePropStatus} from 'remotion';
 import type {SequenceNodePathInfo} from '../../helpers/get-timeline-sequence-sort-key';
 import type {ComboboxValue} from '../NewComposition/ComboBox';
 import {isSequenceSplitPending} from './pending-sequence-splits';
 import {
-	getTimelineSequenceSplitEligibility,
+	sequenceSplitReasonTexts,
 	splitTimelineSequenceFromSource,
 } from './split-selected-timeline-item';
 
@@ -33,16 +33,20 @@ export const getSequenceSplitMenuItem = ({
 		return null;
 	}
 
-	const eligibility = nodePathInfo
-		? getTimelineSequenceSplitEligibility({
-				selection: {type: 'sequence', nodePathInfo},
-				sequence,
-				propStatuses,
-				splitFrame,
+	const split = nodePathInfo
+		? getEditorSequenceSplit({
+				track: {
+					sequence,
+					nodePathInfo,
+					keyframeDisplayOffset,
+					keyframePlaybackRate,
+				},
+				propStatuses: propStatuses ?? null,
+				frame: splitFrame,
 			})
 		: {
 				canSplit: false as const,
-				reason: 'Sequence has no editable source node',
+				reason: 'not-linked-to-source' as const,
 			};
 	const isSplitting =
 		nodePathInfo !== null && isSequenceSplitPending(nodePathInfo);
@@ -52,9 +56,9 @@ export const getSequenceSplitMenuItem = ({
 			? 'Sequence source is unavailable'
 			: propStatuses === undefined
 				? 'Waiting for sequence prop status'
-				: eligibility.canSplit
+				: split.canSplit
 					? null
-					: eligibility.reason;
+					: sequenceSplitReasonTexts[split.reason];
 
 	return {
 		type: 'item',
@@ -82,20 +86,18 @@ export const getSequenceSplitMenuItem = ({
 		onClick: () => {
 			if (
 				disabledReason !== null ||
-				!eligibility.canSplit ||
-				isSequenceSplitPending(eligibility.nodePathInfo)
+				nodePathInfo === null ||
+				!split.canSplit ||
+				isSequenceSplitPending(nodePathInfo)
 			) {
 				return;
 			}
 
 			// Keep the frame used to enable the menu item, even during playback.
 			splitTimelineSequenceFromSource({
-				nodePathInfo: eligibility.nodePathInfo,
+				nodePathInfo,
 				expectedDuration: splitFrame - sequence.from,
-				splitFrame: EditorInternals.getTimelineParentFrame({
-					track: {sequence, keyframeDisplayOffset, keyframePlaybackRate},
-					frame: splitFrame,
-				}),
+				splitFrame: split.sourceFrame,
 			}).catch(() => undefined);
 		},
 	};

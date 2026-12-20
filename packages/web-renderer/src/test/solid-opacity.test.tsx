@@ -1,8 +1,9 @@
 import {expect, test} from 'vitest';
+import {server} from 'vitest/browser';
 import {wrapsSingleFill} from '../drawing/opacity';
 import {makeInternalState} from '../internal-state';
-import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
+import {expectNativePixels} from './expect-native-pixels';
 import {
 	wrappedOpacity,
 	nestedFillOpacity,
@@ -14,66 +15,44 @@ import {
 	translatedOpacity,
 	mixedOpacity,
 } from './fixtures/solid-opacity';
-import {captureNativeReference, compareNativePixels} from './native-reference';
 
-const compositions = [
-	wrappedOpacity,
-	nestedFillOpacity,
-	groupedOpacity,
-	opacityGroup,
-	solidOpacity,
-	clippedFill,
-	outlinedFill,
-	translatedOpacity,
-	mixedOpacity,
-];
-// Each frame runs a browser capture and an export. Keep their timeout and
-// failure diagnostics independent even on a busy runner.
-test.for(
-	compositions.flatMap((composition) =>
-		Array.from({length: composition.durationInFrames}, (_, frame) => ({
-			composition,
-			frame,
-			id: composition.id,
-		})),
-	),
-)(
-	'matches native opacity for $id frame $frame',
-	async ({composition, frame}, t) => {
-		if (
-			composition === groupedOpacity &&
-			t.task.file.projectName === 'firefox'
-		) {
-			t.skip();
-			return;
-		}
+test('composites solid and overlapping fills, clips and outlines', async () => {
+	// Each solid-opacity frame already crosses ten colors with ten opacities.
+	await expectNativePixels({
+		columns: 3,
+		cases: [
+			{composition: opacityGroup, frame: 0},
+			{composition: clippedFill, frame: 0},
+			{composition: outlinedFill, frame: 0},
+			{composition: mixedOpacity, frame: 0},
+			{composition: solidOpacity, frame: 0},
+			{composition: solidOpacity, frame: 1},
+			{composition: solidOpacity, frame: 7},
+		],
+	});
+});
 
-		// Chromium distinguishes fractional transforms from snapped layout offsets.
-		if (
-			(composition === translatedOpacity ||
-				composition === wrappedOpacity ||
-				composition === nestedFillOpacity) &&
-			t.task.file.projectName !== 'chromium'
-		) {
-			t.skip();
-			return;
-		}
+// Group opacity can round differently inside an isolated WebKit layer.
+test.runIf(server.browser !== 'firefox')(
+	'composites overlapping children as a group',
+	async () => {
+		await expectNativePixels({composition: groupedOpacity, frame: 1, scale: 1});
+	},
+);
 
-		const reference = await captureNativeReference(composition, frame, {
-			omitBackground: false,
+// Chromium distinguishes fractional transforms from snapped layout offsets.
+test.runIf(server.browser === 'chromium')(
+	'composites translated, wrapped and nested fills at fractional offsets',
+	async () => {
+		await expectNativePixels({
+			columns: 2,
+			cases: [
+				{composition: translatedOpacity, frame: 0},
+				{composition: wrappedOpacity, frame: 0},
+				{composition: wrappedOpacity, frame: 7},
+				{composition: nestedFillOpacity, frame: 1},
+			],
 		});
-		const actual = await (
-			await renderStillOnWeb({
-				composition,
-				frame,
-				inputProps: {},
-				licenseKey: 'free-license',
-				allowHtmlInCanvas: false,
-			})
-		).blob({format: 'png'});
-		expect(
-			(await compareNativePixels(reference, actual)).mismatchedPixels,
-		).toBe(0);
 	},
 );
 

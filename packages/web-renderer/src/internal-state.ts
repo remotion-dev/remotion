@@ -1,5 +1,8 @@
+import {releaseCrop} from './drawing/draw-cropped-image';
+import type {ImageCropBuffer} from './drawing/draw-cropped-image';
 import {makeProjectedFill} from './drawing/projected-fill';
 import {makeRasterImageLoaderState} from './drawing/raster-image-loader';
+import type {captureSvgVisibility} from './drawing/turn-svg-into-drawable';
 
 type HelperCanvas = {
 	canvas: OffscreenCanvas;
@@ -13,6 +16,9 @@ type HelperCanvas = {
 		uResolution: WebGLUniformLocation | null;
 		uOffset: WebGLUniformLocation | null;
 		uTexture: WebGLUniformLocation | null;
+		uSampleRect: WebGLUniformLocation | null;
+		uColor: WebGLUniformLocation | null;
+		uOutputHeight: WebGLUniformLocation | null;
 	};
 	cleanup: () => void;
 };
@@ -29,6 +35,14 @@ export const makeInternalState = ({
 	maskImageTimeoutInMilliseconds?: number;
 } = {}) => {
 	let backgroundPixel: OffscreenCanvasRenderingContext2D | null = null;
+	let maskSurface: OffscreenCanvasRenderingContext2D | null = null;
+	const releaseMaskSurface = () => {
+		if (!maskSurface) return;
+		maskSurface.canvas.width = 0;
+		maskSurface.canvas.height = 0;
+		maskSurface = null;
+	};
+
 	let drawnPrecomposedPixels = 0;
 	let precomposedTextures = 0;
 
@@ -38,6 +52,7 @@ export const makeInternalState = ({
 	let audioMixingTime = 0;
 
 	const projectedFill = makeProjectedFill(signal);
+	const imageCropBuffer: ImageCropBuffer = new Map();
 	const helperCanvasState: HelperCanvasState = {
 		current: null,
 	};
@@ -47,10 +62,33 @@ export const makeInternalState = ({
 	});
 
 	return {
+		textAncestorY: 0,
+		filterRoot: null as Element | null,
+		layoutTranslation: {x: 0, y: 0, scrollRoot: null as Element | null},
+		disableTextSnap: null as boolean | null,
+		overflowClips: new Set<
+			(
+				context: OffscreenCanvasRenderingContext2D,
+				node: Node,
+				scope: 'box' | 'subtree',
+			) => (() => void) | null
+		>(),
 		visibility: Object.assign(new WeakMap<Element, string>(), {
 			backgrounds: new WeakMap<Element, string>(),
+			svgInstances: new WeakMap<
+				SVGSVGElement,
+				ReturnType<typeof captureSvgVisibility>
+			>(),
 			useVariables: new WeakMap<Element, Map<string, string>>(),
+			visibleInstances: new WeakSet<Element>(),
 		}),
+		generatedOpacity: null as {
+			host: Element;
+			value: number;
+			applied: boolean;
+		} | null,
+		generatedHostMatrix: null as DOMMatrix | null,
+		onBackdropBlurFailure: null as (() => void) | null,
 		getDrawn3dPixels: () => drawnPrecomposedPixels,
 		getPrecomposedTiles: () => precomposedTextures,
 		addPrecompose: ({
@@ -63,6 +101,18 @@ export const makeInternalState = ({
 			drawnPrecomposedPixels += canvasWidth * canvasHeight;
 			precomposedTextures++;
 		},
+		getMaskSurface: (width: number, height: number) => {
+			if (
+				maskSurface?.canvas.width === width &&
+				maskSurface.canvas.height === height
+			)
+				return maskSurface;
+			releaseMaskSurface();
+			maskSurface = new OffscreenCanvas(width, height).getContext('2d', {
+				willReadFrequently: true,
+			});
+			return maskSurface;
+		},
 		getBackgroundPixel: () => {
 			if (!backgroundPixel) {
 				backgroundPixel = new OffscreenCanvas(1, 1).getContext('2d');
@@ -74,10 +124,15 @@ export const makeInternalState = ({
 		},
 		projectedFill,
 		helperCanvasState,
+		imageCropBuffer,
 		rasterImageLoaderState,
 		[Symbol.dispose]: () => {
 			projectedFill[Symbol.dispose]();
 			backgroundPixel = null;
+			releaseMaskSurface();
+			for (const image of imageCropBuffer.keys())
+				releaseCrop(imageCropBuffer, image);
+
 			if (helperCanvasState.current) {
 				helperCanvasState.current.cleanup();
 			}
@@ -107,5 +162,10 @@ export type InternalState = ReturnType<typeof makeInternalState>;
 
 export type VisibilitySnapshot = WeakMap<Element, string> & {
 	backgrounds: WeakMap<Element, string>;
+	svgInstances: WeakMap<
+		SVGSVGElement,
+		ReturnType<typeof captureSvgVisibility>
+	> | null;
 	useVariables: WeakMap<Element, Map<string, string>>;
+	visibleInstances: WeakSet<Element> | null;
 };

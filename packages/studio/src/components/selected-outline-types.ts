@@ -1,23 +1,18 @@
-import {
-	EditorInternals,
-	type CanvasOutlineCrop,
-	type CanvasOutlineLayoutTarget,
-	type CanvasOutlineTranslateDragState,
-	type CanvasOutlineTranslatePropStatus,
-	type CanvasOutlineTranslateSession,
-	type CanvasOutlineTranslateTarget,
-	type CanvasSelectableOutline,
+import type {
+	CanvasOutlineCrop,
+	CanvasOutlineLayoutTarget,
+	CanvasSelectableOutline,
 } from '@remotion/sdk';
-import {
-	Internals,
-	type CanUpdateSequencePropStatus,
-	type CanUpdateSequencePropStatusKeyframed,
-	type CanUpdateSequencePropStatusStatic,
-	type InteractivitySchema,
-	type InteractivitySchemaField,
-	type SequencePropsSubscriptionKey,
+import type {
+	CanUpdateSequencePropStatus,
+	CanUpdateSequencePropStatusKeyframed,
+	CanUpdateSequencePropStatusStatic,
+	InteractivitySchema,
+	InteractivitySchemaField,
+	SequencePropsSubscriptionKey,
 } from 'remotion';
 import type {ComboboxValue} from './NewComposition/ComboBox';
+import type {SelectedOutlineMove} from './selected-outline-move';
 import type {KeyframeSourceFrame} from './Timeline/get-timeline-keyframes';
 
 export type SelectedOutlineContextMenuOpenResult =
@@ -41,7 +36,6 @@ export type SelectedOutlineTarget = SelectedOutlineLayoutTarget & {
 	readonly canCrop: boolean;
 	readonly pathDrag: SelectedOutlinePathDragTarget | null;
 	readonly cropDrag: SelectedOutlineCropDragTarget | null;
-	readonly translation: SelectedOutlineTranslation;
 	readonly scaleDrag: SelectedOutlineScaleDragTarget | null;
 	readonly rotationDrag: SelectedOutlineRotationDragTarget | null;
 	readonly transformOriginDrag: SelectedOutlineTransformOriginDragTarget | null;
@@ -133,22 +127,6 @@ export type SelectedOutlineCropDragTarget = {
 	} | null;
 };
 
-// The Studio knows how every translate prop is written, so the source status
-// is always available and the changes are saved through its connected client.
-export type SelectedOutlineDragTarget = CanvasOutlineTranslateTarget & {
-	readonly propStatus: CanvasOutlineTranslatePropStatus;
-	readonly clientId: string;
-};
-
-export type SelectedOutlineTranslation =
-	| {readonly type: 'not-connected'}
-	| {readonly type: 'interactivity-disabled'}
-	| {readonly type: 'no-translate-control'}
-	| {readonly type: 'loading'}
-	| {readonly type: 'computed'}
-	| {readonly type: 'unsupported-keyframes'}
-	| {readonly type: 'editable'; readonly target: SelectedOutlineDragTarget};
-
 export type SelectedOutlineSelection =
 	| {readonly type: 'empty'}
 	| {readonly type: 'guides-only'}
@@ -157,31 +135,8 @@ export type SelectedOutlineSelection =
 	| {readonly type: 'preview-unavailable'}
 	| {readonly type: 'outlines-hidden'}
 	| {readonly type: 'non-visual'}
-	| {
-			readonly type: 'visual';
-			readonly targets: readonly SelectedOutlineTarget[];
-	  };
-
-export const getEditableOutlineDragTargets = (
-	targets: readonly SelectedOutlineTarget[],
-): SelectedOutlineDragTarget[] => {
-	const dragTargets = new Map<string, SelectedOutlineDragTarget>();
-	for (const {translation} of targets) {
-		if (translation.type !== 'editable') {
-			continue;
-		}
-
-		const {target} = translation;
-		const sourceNodeKey = Internals.makeSequencePropsSubscriptionKey(
-			target.nodePath,
-		);
-		if (!dragTargets.has(sourceNodeKey)) {
-			dragTargets.set(sourceNodeKey, target);
-		}
-	}
-
-	return [...dragTargets.values()];
-};
+	| {readonly type: 'not-editable'}
+	| ({readonly type: 'visual'} & SelectedOutlineMove);
 
 export type SelectedOutlineTransformOriginDragTarget = {
 	readonly clientId: string;
@@ -242,9 +197,6 @@ export type SelectedOutlineRotationDragTarget = {
 	readonly transformOriginValue: string;
 };
 
-export type SelectedOutlineDragState =
-	CanvasOutlineTranslateDragState<SelectedOutlineDragTarget>;
-
 export type SelectedOutlineScaleDragState = {
 	readonly defaultValue: string | null;
 	readonly key: string;
@@ -267,9 +219,7 @@ export type SelectedOutlineRotationDragState = {
 
 export type SequenceWithSelectedOutline = CanvasSelectableOutline;
 
-export const {
-	editorTranslateFieldKey: translateFieldKey,
-}: typeof EditorInternals = EditorInternals;
+export const translateFieldKey = 'style.translate';
 export const scaleFieldKey = 'style.scale';
 export const rotateFieldKey = 'style.rotate';
 export const transformOriginFieldKey = 'style.transformOrigin';
@@ -280,6 +230,3 @@ export const outlineContainer: React.CSSProperties = {
 	pointerEvents: 'none',
 	overflow: 'visible',
 };
-
-export type SelectedOutlineKeyboardNudgeSession =
-	CanvasOutlineTranslateSession<SelectedOutlineDragTarget>;

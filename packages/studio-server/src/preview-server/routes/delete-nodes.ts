@@ -125,10 +125,7 @@ export const deleteNodesHandler: ApiHandler<
 				})),
 				logLevel,
 				remotionRoot,
-				description: {
-					undoMessage: `↩️  Deletion of ${description}`,
-					redoMessage: `↪️  Deletion of ${description}`,
-				},
+				actionLabel: `Delete ${description}`,
 				entryType: 'delete-nodes',
 				suppressHmrOnFileRestore: false,
 				undoRedoNavigation: null,
