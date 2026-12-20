@@ -1,4 +1,6 @@
+import {useCurrentFrame} from 'remotion';
 import {test, expect, vi} from 'vitest';
+import {renderMediaOnWeb} from '../render-media-on-web';
 import {renderStillOnWeb} from '../render-still-on-web';
 import {expectNativePixels} from './expect-native-pixels';
 import '../symbol-dispose';
@@ -757,56 +759,98 @@ test('preserves SVG root style selectors when capturing a filter group', async (
 	).toBe(0);
 });
 
-test('keeps a gradient stroke selected by the filtered SVG root', async () => {
-	const render = async (mode: 'selector' | 'explicit' | 'empty') =>
+const GradientStroke = ({mode}: {readonly mode: 'selector' | 'explicit'}) => {
+	const hidden = useCurrentFrame() === 1;
+	return (
+		<svg
+			className={hidden ? 'hidden-stroke' : undefined}
+			width={80}
+			height={60}
+		>
+			<style>
+				{'svg {zoom:2;filter:blur(1px)}' +
+					(mode === 'selector'
+						? 'svg:not([style]):not(.hidden-stroke) ellipse {stroke:url(#arc)}'
+						: '')}
+			</style>
+			<defs>
+				<linearGradient id="arc">
+					<stop offset="0" stopColor="red" />
+					<stop offset="1" stopColor="blue" />
+				</linearGradient>
+			</defs>
+			<ellipse
+				cx={40}
+				cy={30}
+				rx={30}
+				ry={20}
+				strokeWidth={6}
+				fill="none"
+				stroke={mode === 'explicit' && !hidden ? 'url(#arc)' : 'none'}
+			/>
+		</svg>
+	);
+};
+
+const strokeComposition = (mode: 'selector' | 'explicit') => ({
+	id: 'stroke-selector',
+	width: 160,
+	height: 120,
+	fps: 30,
+	durationInFrames: 3,
+	component: () => <GradientStroke mode={mode} />,
+});
+
+test('keeps a gradient stroke selected by the filtered SVG root across frames', async (t) => {
+	const render = async (mode: 'selector' | 'explicit', frame: number) =>
 		(
 			await renderStillOnWeb({
-				composition: {
-					id: 'stroke-selector',
-					width: 160,
-					height: 120,
-					fps: 30,
-					durationInFrames: 1,
-					component: () => (
-						<svg width={80} height={60}>
-							<style>
-								{'svg {zoom:2;filter:blur(1px)}' +
-									(mode === 'selector'
-										? 'svg:not([style]) ellipse {stroke:url(#arc)}'
-										: '')}
-							</style>
-							<defs>
-								<linearGradient id="arc">
-									<stop offset="0" stopColor="red" />
-									<stop offset="1" stopColor="blue" />
-								</linearGradient>
-							</defs>
-							<ellipse
-								cx={40}
-								cy={30}
-								rx={30}
-								ry={20}
-								strokeWidth={6}
-								fill="none"
-								stroke={mode === 'explicit' ? 'url(#arc)' : 'none'}
-							/>
-						</svg>
-					),
-				},
-				frame: 0,
+				composition: strokeComposition(mode),
+				frame,
 				licenseKey: 'free-license',
 				allowHtmlInCanvas: false,
 				inputProps: {},
 			})
 		).blob({format: 'png'});
-	const expected = await render('explicit');
+	const painted = await render('explicit', 0);
+	const empty = await render('explicit', 1);
 	expect(
-		(await countNativePixels(expected, await render('empty'))).mismatchedPixels,
+		(await countNativePixels(painted, empty)).mismatchedPixels,
 	).toBeGreaterThan(0);
-	expect(
-		(await compareNativePixels(expected, await render('selector')))
-			.mismatchedPixels,
-	).toBe(0);
+
+	const expected = [painted, empty, painted];
+	const frames: Blob[] = [];
+	if (t.task.file.projectName === 'webkit') {
+		for (const frame of [0, 1, 2]) frames.push(await render('selector', frame));
+	} else {
+		const still = await render('selector', 0);
+		expect((await compareNativePixels(painted, still)).mismatchedPixels).toBe(
+			0,
+		);
+		// Capture before encoding and keep the same transparent backdrop as the stills.
+		await renderMediaOnWeb({
+			transparent: true,
+			container: 'webm',
+			composition: strokeComposition('selector'),
+			inputProps: {},
+			licenseKey: 'free-license',
+			allowHtmlInCanvas: false,
+			onFrame: async (frame) => {
+				const canvas = new OffscreenCanvas(160, 120);
+				const ctx = canvas.getContext('2d')!;
+				ctx.drawImage(frame, 0, 0);
+				frames.push(await canvas.convertToBlob());
+				return frame;
+			},
+		});
+	}
+
+	expect(frames).toHaveLength(3);
+	for (const [index, frame] of frames.entries()) {
+		expect(
+			(await compareNativePixels(expected[index], frame)).mismatchedPixels,
+		).toBe(0);
+	}
 });
 
 test('bounds a uniform group with a filter halo larger than the canvas limit', async (t) => {
