@@ -270,6 +270,7 @@ const getTexturePlacement = (
 	return {
 		matrix,
 		measure: matrix.translate(dx, dy),
+		textOriginY: -dy,
 		toRaster: (rect: DOMRect) =>
 			new DOMRect(rect.x + dx, rect.y + dy, rect.width, rect.height),
 		toLayout: (rect: DOMRect) =>
@@ -843,7 +844,9 @@ export const processNode = async ({
 			pixelHeight: layerPixelHeight,
 		} = layer;
 
-		const inheritedY = transforms.getTextAncestorY();
+		// Snap glyph baselines relative to the same raster origin as the plane.
+		const inheritedY =
+			transforms.getTextAncestorY() + (plane?.textOriginY ?? 0);
 		const outer = transforms.getOuterTranslation();
 		// The layer walk stops at this element, so preserve exclusions from
 		// scrollers and transforms outside it just as for a text mask.
