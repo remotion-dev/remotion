@@ -166,6 +166,7 @@ test.for([
 	'horizontal mask',
 	'horizontal translated mask',
 	'horizontal inverse',
+	'horizontal inverse individual',
 	'horizontal translated child filter mask',
 ])('keeps the expected baseline for %s at scale one', async (mode, t) => {
 	if (t.task.file.projectName !== 'chromium') return t.skip();
@@ -189,7 +190,8 @@ test.for([
 	const filtered = mode.startsWith('filtered');
 	const cancel = mode === 'scroll cancel';
 	const horizontal = mode.startsWith('horizontal');
-	const inverse = mode === 'horizontal inverse';
+	const inverse = mode.startsWith('horizontal inverse');
+	const individual = mode === 'horizontal inverse individual';
 	const childFilter = mode === 'horizontal translated child filter mask';
 	const scrolling =
 		mode.startsWith('scroll') ||
@@ -244,7 +246,9 @@ test.for([
 									mode === 'scroll translate' || cancel
 										? 'translateY(0.25px)'
 										: inverse
-											? 'scale(0.5) translateY(0.25px)'
+											? individual
+												? 'scale(0.5)'
+												: 'scale(0.5) translateY(0.25px)'
 											: mode.startsWith('horizontal translated')
 												? 'translateX(0.25px)'
 												: 'none',
@@ -261,7 +265,9 @@ test.for([
 								position: 'relative',
 								top: scrolling && !cancel && mode !== 'mask' ? -offset : 0,
 								translate:
-									mode === 'scroll individual' ? '0 0.25px' : undefined,
+									mode === 'scroll individual' || individual
+										? '0 0.25px'
+										: undefined,
 								opacity: mode === 'opacity group' ? 0.5 : 1,
 								color: mode.includes('mask') ? 'transparent' : 'red',
 							}}

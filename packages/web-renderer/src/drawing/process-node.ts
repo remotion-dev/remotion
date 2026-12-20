@@ -300,14 +300,15 @@ export const processNode = async ({
 		// Individual translations are measured in glyph bounds, outside the canvas matrix.
 		// X scrolling can disable both axes of transform snapping even when
 		// inverse scales cancel to a pure vertical translation.
+		textMeasurement.individualY =
+			internalState.textAncestorY + transforms.getOuterTranslation().y;
 		if (
 			transforms.hasCssTransform &&
-			!Number.isInteger(transforms.totalMatrix.f) &&
+			(textMeasurement.individualY !== 0 ||
+				!Number.isInteger(transforms.totalMatrix.f)) &&
 			!transforms.canSnapText()
 		)
 			textMeasurement.disableTextSnap = true;
-		textMeasurement.individualY =
-			internalState.textAncestorY + transforms.getTextAncestorY();
 	}
 
 	const {opacity, computedStyle, totalMatrix, dimensions, precompositing} =
