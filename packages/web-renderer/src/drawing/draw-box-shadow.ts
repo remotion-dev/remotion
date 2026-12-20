@@ -1,5 +1,6 @@
 import {
 	clampBorderRadius,
+	getOutsetRadius,
 	setBorderRadius,
 	type BorderRadiusCorners,
 } from './border-radius';
@@ -61,9 +62,14 @@ export const drawBorderRadius = ({
 			continue;
 		}
 
+		// Precomposed filter groups retain opacity(1) as a containing block.
+		// Painting a sharp shadow via a scaled bitmap would soften its edges.
+		const sharp =
+			shadow.blurRadius === 0 &&
+			(!ctx.filter || ctx.filter === 'none' || ctx.filter === 'opacity(1)');
 		const spread = shadow.spreadRadius;
 		if (shadow.inset) {
-			const paddingRect = getPaddingBox(rect, computedStyle);
+			const paddingRect = getPaddingBox(rect, computedStyle, 1);
 			if (paddingRect.width <= 0 || paddingRect.height <= 0) continue;
 			const innerWidth = paddingRect.width - 2 * spread;
 			const innerHeight = paddingRect.height - 2 * spread;
@@ -117,7 +123,7 @@ export const drawBorderRadius = ({
 				forceClipEvenWhenZero: true,
 			});
 			try {
-				if (shadow.blurRadius === 0 && (!ctx.filter || ctx.filter === 'none')) {
+				if (sharp) {
 					ctx.fillStyle = shadow.color;
 					ctx.beginPath();
 					ctx.rect(
@@ -206,19 +212,11 @@ export const drawBorderRadius = ({
 		const shadowRadius = clampBorderRadius({
 			borderRadius: Object.fromEntries(
 				Object.entries(borderRadius).map(([corner, radius]) => {
-					const outerRadius = (value: number) =>
-						Math.max(
-							0,
-							value +
-								(spread > 0 && value < spread
-									? spread * (1 + (value / spread - 1) ** 3)
-									: spread),
-						);
 					return [
 						corner,
 						{
-							horizontal: outerRadius(radius.horizontal),
-							vertical: outerRadius(radius.vertical),
+							horizontal: getOutsetRadius(radius.horizontal, spread),
+							vertical: getOutsetRadius(radius.vertical, spread),
 						},
 					];
 				}),
@@ -226,7 +224,7 @@ export const drawBorderRadius = ({
 			width,
 			height,
 		});
-		if (shadow.blurRadius === 0 && (!ctx.filter || ctx.filter === 'none')) {
+		if (sharp) {
 			const shadowLeft = rect.left - spread + shadow.offsetX;
 			const shadowTop = rect.top - spread + shadow.offsetY;
 			const unionLeft = Math.floor(Math.min(rect.left, shadowLeft));
@@ -328,4 +326,30 @@ export const drawBorderRadius = ({
 			newCanvas.height = 0;
 		}
 	}
+};
+
+// Ordinary boxes can reserve extra space. A backdrop needs the CSS ink bounds.
+export const getShadowOutsets = (
+	boxShadow: string,
+	mode: 'backdrop' | 'ordinary',
+) => {
+	let x = 0;
+	let y = 0;
+	let right = 0;
+	let bottom = 0;
+	for (const shadow of parseBoxShadow(boxShadow)) {
+		if (shadow.inset) continue;
+		// A backdrop clip exposes tangent pixels only within CSS ink overflow.
+		// Chromium expands the blur by three standard deviations (sigma = blur / 2).
+		const extent =
+			mode === 'backdrop'
+				? 1.5 * shadow.blurRadius + shadow.spreadRadius
+				: 2 * shadow.blurRadius + Math.max(0, shadow.spreadRadius);
+		x = Math.max(x, Math.ceil(extent - shadow.offsetX));
+		y = Math.max(y, Math.ceil(extent - shadow.offsetY));
+		right = Math.max(right, Math.ceil(extent + shadow.offsetX));
+		bottom = Math.max(bottom, Math.ceil(extent + shadow.offsetY));
+	}
+
+	return {x, y, right, bottom};
 };

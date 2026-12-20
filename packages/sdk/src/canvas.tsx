@@ -38,7 +38,8 @@ export type CanvasProps = {
 	/**
 	 * How the props of a sequence are written in the source. Computed values
 	 * cannot be moved, keyframed values receive a keyframe at the current frame.
-	 * Without it, every value is treated as a static value.
+	 * A sequence without a status for the prop cannot be moved either.
+	 * Without the callback, every value is treated as a static value.
 	 */
 	readonly getSequencePropStatuses?: EditorSequencePropStatusResolver;
 };

@@ -1,6 +1,7 @@
 import {linearTiming, TransitionSeries} from '@remotion/transitions';
 import React from 'react';
 import {Composition, Folder, Solid} from 'remotion';
+import {SpeedRampComposition} from './AudioTesting/SpeedRamp';
 import {BarChart} from './BarChart';
 import {
 	CAPTIONS_DURATION_IN_FRAMES,
@@ -21,7 +22,11 @@ import {MacCursorsExample} from './MacCursors';
 import {MovingPillCaptionsComposition} from './MovingPillCaptionsComposition';
 import {NewVideoComp} from './NewVideo';
 import {SchemaTest, schemaTestSchema} from './SchemaTest';
-import {SequencePlaybackRateE2e} from './SequencePlaybackRateE2e';
+import {
+	RampedLoopWaveformE2e,
+	SequencePlaybackRateE2e,
+	SequenceSpeedRampE2e,
+} from './SequencePlaybackRateE2e';
 import {SourceSubscriptionChurn} from './SourceSubscriptionChurn';
 import {TimelineNegativeFromResize} from './TimelineNegativeFromResize';
 import {VisualMode3D} from './VisualMode3D';
@@ -71,6 +76,23 @@ export const E2eTestRoot: React.FC = () => {
 				fps={30}
 				width={1280}
 				height={720}
+			/>
+			<SpeedRampComposition />
+			<Composition
+				id="ramped-loop-waveform"
+				component={RampedLoopWaveformE2e}
+				durationInFrames={600}
+				fps={30}
+				width={1280}
+				height={720}
+			/>
+			<Composition
+				id="nested-speed-ramps"
+				component={SequenceSpeedRampE2e}
+				width={1200}
+				height={630}
+				fps={30}
+				durationInFrames={100}
 			/>
 			<Composition
 				id="sequence-playback-rate"

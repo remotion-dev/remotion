@@ -105,6 +105,7 @@ export const MapSource = ({
 	trimBefore,
 	playbackRate,
 	loop,
+	loopBehavior,
 	freeze,
 	hidden,
 	name,
@@ -144,6 +145,7 @@ export const MapSource = ({
 				trimBefore={trimBefore}
 				playbackRate={playbackRate}
 				loop={loop}
+				loopBehavior={loopBehavior}
 				freeze={freeze}
 				hidden={hidden}
 				showInTimeline={showInTimeline ?? false}

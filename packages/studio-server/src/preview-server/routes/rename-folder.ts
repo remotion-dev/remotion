@@ -83,10 +83,7 @@ export const renameFolderHandler: ApiHandler<
 					})),
 					logLevel,
 					remotionRoot,
-					description: {
-						undoMessage: `↩️  Rename of folder "${oldPath}" to "${newPath}"`,
-						redoMessage: `↪️  Rename of folder "${oldPath}" to "${newPath}"`,
-					},
+					actionLabel: `Rename folder "${oldPath}" to "${newPath}"`,
 					entryType: 'rename-folder',
 					suppressHmrOnFileRestore: false,
 					undoRedoNavigation: request.undoRedoNavigation,

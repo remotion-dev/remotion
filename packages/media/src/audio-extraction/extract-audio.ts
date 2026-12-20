@@ -8,7 +8,7 @@ import {
 	type PcmS16AudioData,
 	type UnresampledPcmS16AudioData,
 } from '../convert-audiodata/convert-audiodata';
-import {getTimeInSeconds} from '../get-time-in-seconds';
+import {getMediaWindowInSeconds} from '../get-time-in-seconds';
 import {
 	isNetworkError,
 	isUnsupportedConfigurationError,
@@ -20,7 +20,7 @@ type ExtractAudioReturnType = Awaited<ReturnType<typeof extractAudioInternal>>;
 type ExtractAudioParams = {
 	sampleRate: number;
 	src: string;
-	timeInSeconds: number;
+	sourceTimeInSeconds: number;
 	durationInSeconds: number;
 	logLevel: LogLevel;
 	loop: boolean;
@@ -38,7 +38,7 @@ type ExtractAudioParams = {
 const extractAudioInternal = async ({
 	sampleRate,
 	src,
-	timeInSeconds: unloopedTimeInSeconds,
+	sourceTimeInSeconds: unloopedTimeInSeconds,
 	durationInSeconds: durationNotYetApplyingPlaybackRate,
 	logLevel,
 	loop,
@@ -93,41 +93,33 @@ const extractAudioInternal = async ({
 		return 'unknown-container-format';
 	}
 
-	const timeInSeconds = getTimeInSeconds({
+	const durationInSeconds = durationNotYetApplyingPlaybackRate * playbackRate;
+	const segments = getMediaWindowInSeconds({
+		durationInSeconds,
 		loop,
 		mediaDurationInSeconds,
 		unloopedTimeInSeconds,
 		src,
 		trimAfter,
-		playbackRate,
+		playbackRate: 1,
 		trimBefore,
 		fps,
 		ifNoMediaDuration: 'fail',
 	});
-	if (timeInSeconds === null) {
+	if (segments.length === 0) {
 		return {data: null, durationInSeconds: mediaDurationInSeconds};
 	}
 
 	try {
-		const durationInSeconds = durationNotYetApplyingPlaybackRate * playbackRate;
-		const loopStartInSeconds = (trimBefore ?? 0) / fps;
-		const loopEndInSeconds =
-			trimAfter === undefined
-				? (mediaDurationInSeconds ?? Infinity)
-				: trimAfter / fps;
-		if (loop && loopEndInSeconds <= loopStartInSeconds) {
-			throw new Error(
-				`Cannot loop audio over an empty range (${loopStartInSeconds} to ${loopEndInSeconds})`,
-			);
-		}
-
+		const timeInSeconds = segments[0].from;
 		const audioDataArray: UnresampledPcmS16AudioData[] = [];
-		let remainingDurationInSeconds =
-			!loop && trimAfter !== undefined
-				? Math.min(durationInSeconds, loopEndInSeconds - timeInSeconds)
-				: durationInSeconds;
-		const trimmedTailInSeconds = durationInSeconds - remainingDurationInSeconds;
-		let segmentStartInSeconds = timeInSeconds;
+		const trimmedTailInSeconds = loop
+			? 0
+			: Math.max(
+					0,
+					durationInSeconds -
+						segments.reduce((sum, segment) => sum + segment.duration, 0),
+				);
 		let pendingSilenceInSeconds = 0;
 		const appendSilence = (
 			silenceDurationInSeconds: number,
@@ -150,18 +142,10 @@ const extractAudioInternal = async ({
 			}
 		};
 
-		while (remainingDurationInSeconds > 0.0000000001) {
-			const segmentDurationInSeconds = loop
-				? Math.min(
-						remainingDurationInSeconds,
-						loopEndInSeconds - segmentStartInSeconds,
-					)
-				: remainingDurationInSeconds;
-			if (segmentDurationInSeconds <= 0) {
-				segmentStartInSeconds = loopStartInSeconds;
-				continue;
-			}
-
+		for (const {
+			from: segmentStartInSeconds,
+			duration: segmentDurationInSeconds,
+		} of segments) {
 			const sampleIterator = await mediaCache.audioManager.getIterator({
 				src,
 				timeInSeconds: segmentStartInSeconds,
@@ -282,9 +266,6 @@ const extractAudioInternal = async ({
 			} else {
 				pendingSilenceInSeconds += segmentDurationInSeconds;
 			}
-
-			remainingDurationInSeconds -= segmentDurationInSeconds;
-			segmentStartInSeconds = loopStartInSeconds;
 		}
 
 		if (audioDataArray.length === 0) {

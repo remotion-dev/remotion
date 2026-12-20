@@ -12,6 +12,7 @@ export type TextDecoration = {
 	lines: TextDecorationLine[];
 	underlineOffset: number | null;
 	underlineThickness: number;
+	doubleUnderlineGap: number;
 	color: string;
 	thickness: number;
 	style: TextDecorationStyle;
@@ -89,9 +90,10 @@ export const parseTextDecoration = ({
 				})
 			: null;
 	let underlineThickness = thickness;
+	let doubleUnderlineGap = 1;
 	if (
 		lines.includes('underline') &&
-		textDecorationStyle === 'solid' &&
+		(textDecorationStyle === 'solid' || textDecorationStyle === 'double') &&
 		style.getPropertyValue('text-underline-position') === 'auto' &&
 		textDecorationThickness !== 'from-font'
 	) {
@@ -102,6 +104,9 @@ export const parseTextDecoration = ({
 				? Math.max(1, parseFloat(style.fontSize) / 10)
 				: Math.max(1, Math.round(thickness));
 		underlineThickness = Math.floor(used);
+		// Chrome rounds the distance between the two top edges before
+		// truncating the individual strokes to whole pixels.
+		doubleUnderlineGap = Math.round(used) + 1 - underlineThickness;
 		underlineOffset ??= Math.ceil(used / 2);
 	}
 
@@ -120,6 +125,7 @@ export const parseTextDecoration = ({
 				: textDecorationColor,
 		thickness,
 		underlineThickness,
+		doubleUnderlineGap,
 		style: textDecorationStyle,
 	};
 };
@@ -356,10 +362,11 @@ export const drawTextDecoration = ({
 					textDecoration.thickness,
 				);
 				if (textDecoration.style === 'double') {
-					// Leave one CSS pixel between the two strokes.
 					contextToDraw.fillRect(
 						startX,
-						lineY + textDecoration.thickness / 2 + 1,
+						lineY +
+							textDecoration.thickness / 2 +
+							textDecoration.doubleUnderlineGap,
 						endX - startX,
 						textDecoration.thickness,
 					);

@@ -2,8 +2,10 @@ import type {InternalState} from '../internal-state';
 import {getBackgroundImageRect} from './background-image-rect';
 import {getNarrowerRect} from './clamp-rect-to-parent-bounds';
 import {parseUrlFunction} from './mask-image';
+import {isWebKit} from './opacity';
 import {
 	createCanvasGradient,
+	type LinearGradientInfo,
 	getCanvasGradientRange,
 	parseLinearGradient,
 	resolveColorStops,
@@ -245,7 +247,169 @@ const parseRadialShapeClause = (
 	};
 };
 
+const getPatternRepeat = (backgroundRepeat: string) => {
+	const repeatStyle = backgroundRepeat.replace(/round/g, 'repeat');
+	return (
+		(
+			{
+				'repeat repeat': 'repeat',
+				'no-repeat no-repeat': 'no-repeat',
+				'repeat no-repeat': 'repeat-x',
+				'no-repeat repeat': 'repeat-y',
+			} as Record<string, string>
+		)[repeatStyle] ?? repeatStyle
+	);
+};
+
+// Chromium allocates gaps in 1/64 CSS pixel layout units.
+const tileStride = (
+	size: number,
+	area: number,
+	count: number,
+	chromium: boolean,
+) => {
+	if (count < 2) return size;
+	const gap = (area - size * count) / (count - 1);
+	return size + (chromium ? Math.floor(gap * 64) / 64 : gap);
+};
+
+// Crop on the original tile's pixel grid so that resampling preserves
+// both the phase of the repeat and the color of hard stops.
+const gradientAxis = ({
+	start,
+	length,
+	scale,
+	translation,
+	viewport,
+	repeat,
+	extent,
+	aligned,
+	reduction,
+}: {
+	start: number;
+	length: number;
+	scale: number;
+	translation: number;
+	viewport: number;
+	repeat: boolean;
+	extent: number;
+	aligned: boolean;
+	reduction: number;
+}) => {
+	const pixels = Math.ceil(length * scale * reduction);
+	const size = Math.max(1, Math.min(extent, pixels));
+	const full = {
+		repeat,
+		origin: start,
+		pixels: size,
+		density: size / length,
+		offsets: [0],
+	};
+	if (
+		aligned &&
+		length * scale > extent &&
+		length * scale >= viewport &&
+		Number.isFinite(pixels) &&
+		pixels > 0 &&
+		viewport > 0 &&
+		viewport <= 4096
+	) {
+		const density = pixels / length;
+		const visible = (-translation / scale - start) * density;
+		// One extra texel at each end supplies bilinear neighbors.
+		const from = Math.floor(visible) - 1;
+		const to = Math.ceil(visible + (viewport * density) / scale) + 1;
+		// Include the sampling border in the allocation limit.
+		if (
+			!Number.isSafeInteger(from) ||
+			!Number.isSafeInteger(to) ||
+			to - from > 4096
+		)
+			return full;
+		const first = repeat ? Math.floor(from / pixels) : 0;
+		const last = repeat ? Math.ceil(to / pixels) - 1 : 0;
+		return {
+			repeat: false,
+			origin: start + from / density,
+			pixels: to - from,
+			density,
+			offsets: Array.from(
+				{length: last - first + 1},
+				(_, i) => (first + i) * length,
+			),
+		};
+	}
+
+	return full;
+};
+
+// WebKit dithers CanvasGradient fills even across constant-color runs.
+// Paint solid bands only when every transition lands on a device pixel.
+const getSolidBands = ({
+	gradient,
+	rect,
+	clip,
+	ctx,
+	offsetLeft,
+	offsetTop,
+}: {
+	gradient: LinearGradientInfo;
+	rect: DOMRect;
+	clip: DOMRect;
+	ctx: OffscreenCanvasRenderingContext2D;
+	offsetLeft: number;
+	offsetTop: number;
+}) => {
+	const matrix = ctx.getTransform();
+	if (
+		matrix.b !== 0 ||
+		matrix.c !== 0 ||
+		ctx.globalCompositeOperation !== 'source-over' ||
+		(ctx.filter && ctx.filter !== 'none')
+	)
+		return null;
+	const angle = ((gradient.angle % 360) + 360) % 360;
+	const horizontal = angle === 90 || angle === 270;
+	const extent = horizontal ? rect.width : rect.height;
+	const start = horizontal ? rect.left : rect.top;
+	const reverse = angle === 0 || angle === 270;
+	const stops = resolveColorStops(gradient.colorStops, extent);
+	const bands: {rect: DOMRect; color: string}[] = [];
+	let previous = 0;
+	for (let i = 0; i < stops.length; i++) {
+		const stop = stops[i];
+		const next = stops[i + 1];
+		if (next && next.color === stop.color) continue;
+		if (next && next.position !== stop.position) return null;
+		const end = next
+			? Math.max(0, Math.min(extent, stop.position * extent))
+			: extent;
+		if (end <= previous) continue;
+		const edge = start + (reverse ? extent - end : end);
+		if (
+			end < extent &&
+			!Number.isInteger(
+				horizontal
+					? (edge - offsetLeft) * matrix.a + matrix.e
+					: (edge - offsetTop) * matrix.d + matrix.f,
+			)
+		)
+			return null;
+		const origin = start + (reverse ? extent - end : previous);
+		const band = horizontal
+			? new DOMRect(origin, rect.top, end - previous, rect.height)
+			: new DOMRect(rect.left, origin, rect.width, end - previous);
+		const visible = getNarrowerRect({firstRect: band, secondRect: clip});
+		if (visible.width > 0 && visible.height > 0)
+			bands.push({rect: visible, color: stop.color});
+		previous = end;
+	}
+
+	return bands;
+};
+
 export const getBackgroundFill = async ({
+	pixelated,
 	backgroundImage,
 	backgroundPosition,
 	backgroundSize,
@@ -258,6 +422,7 @@ export const getBackgroundFill = async ({
 	offsetTop,
 }: {
 	backgroundImage: string;
+	pixelated: boolean;
 	backgroundPosition: string;
 	backgroundSize: string;
 	backgroundRepeat: string;
@@ -269,7 +434,9 @@ export const getBackgroundFill = async ({
 	offsetTop: number;
 }): Promise<
 	| CanvasGradient
+	| {bands: {rect: DOMRect; color: string}[]}
 	| CanvasPattern
+	| {pattern: CanvasPattern; clip: DOMRect}
 	| {image: ImageBitmap; rects: Iterable<DOMRect>}
 	| null
 > => {
@@ -328,16 +495,7 @@ export const getBackgroundFill = async ({
 				};
 			}
 
-			const repeatStyle = backgroundRepeat.replace(/round/g, 'repeat');
-			const repetition =
-				(
-					{
-						'repeat repeat': 'repeat',
-						'no-repeat no-repeat': 'no-repeat',
-						'repeat no-repeat': 'repeat-x',
-						'no-repeat repeat': 'repeat-y',
-					} as Record<string, string>
-				)[repeatStyle] ?? repeatStyle;
+			const repetition = getPatternRepeat(backgroundRepeat);
 			if (!['repeat', 'repeat-x', 'repeat-y', 'no-repeat'].includes(repetition))
 				throw new Error(`Unsupported background-repeat: ${backgroundRepeat}`);
 			// A single round tile with no overflow uses edge-clamped image sampling.
@@ -354,13 +512,36 @@ export const getBackgroundFill = async ({
 					boundingRect.height === positioningArea.height)
 			)
 				return {image, rects: [rect]};
-			const pattern = contextToDraw.createPattern(image, repetition);
+			// WebKit interpolates a scaled CanvasPattern even with smoothing disabled.
+			// Pre-scale only when enlarging. Shrinking in CSS pixels would discard
+			// source detail that a transform or render scale can make visible.
+			let tile: ImageBitmap | OffscreenCanvas = image;
+			if (
+				pixelated &&
+				isWebKit(navigator.userAgent) &&
+				rect.width >= image.width &&
+				rect.height >= image.height &&
+				(rect.width > image.width || rect.height > image.height) &&
+				Number.isInteger(rect.width) &&
+				Number.isInteger(rect.height) &&
+				rect.width <= 4096 &&
+				rect.height <= 4096 &&
+				rect.width * rect.height <= 4194304
+			) {
+				tile = new OffscreenCanvas(rect.width, rect.height);
+				const ctx = tile.getContext('2d');
+				if (!ctx) throw new Error('Could not create background tile context');
+				ctx.imageSmoothingEnabled = false;
+				ctx.drawImage(image, 0, 0, rect.width, rect.height);
+			}
+
+			const pattern = contextToDraw.createPattern(tile, repetition);
 			if (!pattern)
 				throw new Error('Could not create raster background pattern');
 			pattern.setTransform(
 				new DOMMatrix()
 					.translate(rect.left - offsetLeft, rect.top - offsetTop)
-					.scale(rect.width / image.width, rect.height / image.height),
+					.scale(rect.width / tile.width, rect.height / tile.height),
 			);
 			return pattern;
 		}
@@ -534,15 +715,200 @@ export const getBackgroundFill = async ({
 
 		const gradientInfo = parseLinearGradient(backgroundImage);
 		if (gradientInfo) {
-			const backgroundImageRect = getBackgroundImageRect({
+			const layerRepeat = backgroundRepeat.split(',')[0].trim();
+			const rect = getBackgroundImageRect({
+				backgroundRepeat: layerRepeat,
 				backgroundPosition,
 				backgroundSize,
-				positioningArea: boundingRect,
+				positioningArea,
 				intrinsicSize: null,
 			});
+
+			if (!(rect.width > 0 && rect.height > 0)) return null;
+			// Each space tile includes a transparent gutter. Two or more tiles
+			// anchor to the positioning area and ignore background-position.
+			const [rx, ry = rx] = layerRepeat.split(/\s+/);
+			const columns =
+				rx === 'space' ? Math.floor(positioningArea.width / rect.width) : 0;
+			const rows =
+				ry === 'space' ? Math.floor(positioningArea.height / rect.height) : 0;
+			const chromium = /Chrome\/|Chromium\//.test(navigator.userAgent);
+			const strideX = tileStride(
+				rect.width,
+				positioningArea.width,
+				columns,
+				chromium,
+			);
+			const strideY = tileStride(
+				rect.height,
+				positioningArea.height,
+				rows,
+				chromium,
+			);
+			if (columns > 1) rect.x = positioningArea.left;
+			if (rows > 1) rect.y = positioningArea.top;
+
+			// The origin sizes the tile. The clip may expose adjacent tiles
+			// underneath a transparent border. Keep the direct gradient when
+			// the paint area fits within a single tile.
+			if (
+				rect.left > boundingRect.left ||
+				rect.right < boundingRect.right ||
+				rect.top > boundingRect.top ||
+				rect.bottom < boundingRect.bottom
+			) {
+				const repeat = getPatternRepeat(
+					layerRepeat.includes('space')
+						? [
+								rx === 'space' ? (columns > 1 ? 'repeat' : 'no-repeat') : rx,
+								ry === 'space' ? (rows > 1 ? 'repeat' : 'no-repeat') : ry,
+							].join(' ')
+						: layerRepeat,
+				);
+				const matrix = contextToDraw.getTransform();
+				const extent = Math.min(
+					4096,
+					Math.max(contextToDraw.canvas.width, contextToDraw.canvas.height),
+				);
+				const aligned =
+					matrix.b === 0 && matrix.c === 0 && matrix.a > 0 && matrix.d > 0;
+				// Chromium caps repeated picture tiles at 2048² pixels before
+				// rounding each dimension up. A single non-repeating fill stays sharp.
+				const area = strideX * strideY * matrix.a * matrix.d;
+				const reduction =
+					aligned &&
+					repeat !== 'no-repeat' &&
+					area > 2048 ** 2 &&
+					(strideX * matrix.a > extent || strideY * matrix.d > extent) &&
+					chromium
+						? 2048 / Math.sqrt(area)
+						: 1;
+				const x = gradientAxis({
+					reduction,
+					start: rect.left - offsetLeft,
+					length: strideX,
+					scale: Math.hypot(matrix.a, matrix.b),
+					translation: matrix.e,
+					viewport: contextToDraw.canvas.width,
+					repeat: repeat === 'repeat' || repeat === 'repeat-x',
+					extent,
+					aligned,
+				});
+				const y = gradientAxis({
+					reduction,
+					start: rect.top - offsetTop,
+					length: strideY,
+					scale: Math.hypot(matrix.c, matrix.d),
+					translation: matrix.f,
+					viewport: contextToDraw.canvas.height,
+					repeat: repeat === 'repeat' || repeat === 'repeat-y',
+					extent,
+					aligned,
+				});
+				const canvas = new OffscreenCanvas(x.pixels, y.pixels);
+				const ctx = canvas.getContext('2d');
+				if (!ctx) throw new Error('Could not get linear gradient context');
+				ctx.scale(x.density, y.density);
+				for (const dx of x.offsets) {
+					for (const dy of y.offsets) {
+						const left = offsetLeft + x.origin - dx;
+						const top = offsetTop + y.origin - dy;
+						ctx.fillStyle = createCanvasGradient({
+							tileEngine: chromium
+								? 'chromium'
+								: isWebKit(navigator.userAgent)
+									? 'webkit'
+									: null,
+							ctx,
+							rect,
+							gradientInfo,
+							offsetLeft: left,
+							offsetTop: top,
+							cssPixelsPerUnit: 1,
+						});
+						ctx.fillRect(
+							rect.left - left,
+							rect.top - top,
+							rect.width,
+							rect.height,
+						);
+					}
+				}
+
+				// A one-axis CanvasPattern changes interpolation at fractional gaps.
+				// Repeat in both directions and limit the fill to one tile on the
+				// non-repeating axis when its edges are device-pixel aligned.
+				const clipAxis =
+					chromium &&
+					aligned &&
+					layerRepeat.includes('space') &&
+					((repeat === 'repeat-x' &&
+						x.repeat &&
+						y.density === matrix.d &&
+						Number.isInteger(y.origin * matrix.d + matrix.f)) ||
+						(repeat === 'repeat-y' &&
+							y.repeat &&
+							x.density === matrix.a &&
+							Number.isInteger(x.origin * matrix.a + matrix.e)));
+
+				// Cropped axes already include neighboring tiles at the viewport edges.
+				const pattern = contextToDraw.createPattern(
+					canvas,
+					clipAxis
+						? 'repeat'
+						: x.repeat
+							? y.repeat
+								? 'repeat'
+								: 'repeat-x'
+							: y.repeat
+								? 'repeat-y'
+								: 'no-repeat',
+				);
+				pattern?.setTransform(
+					new DOMMatrix()
+						.translate(x.origin, y.origin)
+						.scale(1 / x.density, 1 / y.density),
+				);
+				if (clipAxis && pattern) {
+					const clip = getNarrowerRect({
+						firstRect: boundingRect,
+						secondRect: x.repeat
+							? new DOMRect(
+									boundingRect.left,
+									rect.top,
+									boundingRect.width,
+									rect.height,
+								)
+							: new DOMRect(
+									rect.left,
+									boundingRect.top,
+									rect.width,
+									boundingRect.height,
+								),
+					});
+					if (clip.width <= 0 || clip.height <= 0) return null;
+					return {pattern, clip};
+				}
+
+				return pattern;
+			}
+
+			if (gradientInfo.angle % 90 === 0 && isWebKit(navigator.userAgent)) {
+				const bands = getSolidBands({
+					gradient: gradientInfo,
+					rect,
+					clip: boundingRect,
+					ctx: contextToDraw,
+					offsetLeft,
+					offsetTop,
+				});
+				if (bands) return {bands};
+			}
+
 			const gradient = createCanvasGradient({
+				tileEngine: null,
 				ctx: contextToDraw,
-				rect: backgroundImageRect,
+				rect,
 				gradientInfo,
 				offsetLeft,
 				offsetTop,

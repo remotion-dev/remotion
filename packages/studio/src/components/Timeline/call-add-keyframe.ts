@@ -3,7 +3,6 @@ import {
 	optimisticAddSequenceKeyframe,
 	type AddEffectKeyframeRequest,
 	type AddKeyframesRequest,
-	type AddSequenceKeyframeRequest,
 } from '@remotion/studio-shared';
 import type {SequencePropsSubscriptionKey, InteractivitySchema} from 'remotion';
 import {getBrowserStudioOperations} from '../../helpers/browser-studio-operations';
@@ -12,6 +11,10 @@ import {
 	attachOptimisticEffectPropHistory,
 } from '../../helpers/optimistic-effect-props';
 import {callApi} from '../call-api';
+import {
+	commitKeyframeChanges,
+	type KeyframePreviewContext,
+} from './preview-keyframe-changes';
 import {enqueueSavePropChange} from './save-prop-queue';
 import type {SetPropStatuses} from './save-sequence-prop';
 
@@ -26,17 +29,6 @@ export type AddSequenceKeyframeChange = {
 
 export type AddEffectKeyframeChange = AddSequenceKeyframeChange & {
 	effectIndex: number;
-};
-
-const addSequenceKeyframe = (request: AddSequenceKeyframeRequest) => {
-	const browserStudioOperations = getBrowserStudioOperations();
-	if (!browserStudioOperations) {
-		return callApi('/api/add-sequence-keyframe', request);
-	}
-
-	return browserStudioOperations.keyframes
-		? browserStudioOperations.keyframes.addSequenceKeyframe(request)
-		: Promise.reject(new Error('Keyframe editing is unavailable'));
 };
 
 const addEffectKeyframe = (request: AddEffectKeyframeRequest) => {
@@ -61,170 +53,64 @@ export const addKeyframes = (request: AddKeyframesRequest) => {
 		: Promise.reject(new Error('Keyframe editing is unavailable'));
 };
 
-const groupByNodePath = <T extends {nodePath: SequencePropsSubscriptionKey}>(
-	keyframes: T[],
-): T[][] => {
-	const groups = new Map<string, T[]>();
-	for (const keyframe of keyframes) {
-		const key = JSON.stringify([
-			keyframe.nodePath,
-			'effectIndex' in keyframe ? keyframe.effectIndex : null,
-		]);
-		const group = groups.get(key) ?? [];
-		group.push(keyframe);
-		groups.set(key, group);
-	}
-
-	return [...groups.values()];
-};
-
-export const callAddSequenceKeyframe = ({
-	fileName,
-	nodePath,
-	fieldKey,
-	sourceFrame,
-	value,
-	schema,
-	setPropStatuses,
-	clientId,
-}: {
-	fileName: string;
-	nodePath: SequencePropsSubscriptionKey;
-	fieldKey: string;
-	sourceFrame: number;
-	value: unknown;
-	schema: InteractivitySchema;
-	setPropStatuses: SetPropStatuses;
-	clientId: string;
-}): Promise<void> => {
-	return enqueueSavePropChange({
-		nodePath,
-		setPropStatuses,
-		applyOptimistic: (prev) =>
-			optimisticAddSequenceKeyframe({
-				videoConfigValues: nodePath.videoConfigValues,
-				previous: prev,
-				fieldKey,
-				frame: sourceFrame,
-				value,
-				schema,
-			}),
-		apiCall: () =>
-			addSequenceKeyframe({
-				fileName,
-				nodePath,
-				key: fieldKey,
-				frame: sourceFrame,
-				value: JSON.stringify(value),
-				schema,
-				clientId,
-			}),
-		errorLabel: 'Could not add keyframe',
-	});
-};
-
 export const callAddKeyframes = ({
 	sequenceKeyframes,
 	effectKeyframes,
-	setPropStatuses,
+	setters,
+	getSnapshot,
 	clientId,
 }: {
 	sequenceKeyframes: AddSequenceKeyframeChange[];
 	effectKeyframes: AddEffectKeyframeChange[];
-	setPropStatuses: SetPropStatuses;
 	clientId: string;
-}): Promise<void> => {
-	if (sequenceKeyframes.length === 0 && effectKeyframes.length === 0) {
-		return Promise.resolve();
-	}
-
-	for (const keyframes of groupByNodePath(sequenceKeyframes)) {
-		const [firstKeyframe] = keyframes;
-		if (!firstKeyframe) {
-			continue;
-		}
-
-		setPropStatuses(firstKeyframe.nodePath, (prev) =>
-			keyframes.reduce(
-				(current, keyframe) =>
-					optimisticAddSequenceKeyframe({
-						videoConfigValues: keyframe.nodePath.videoConfigValues,
-						previous: current,
-						fieldKey: keyframe.fieldKey,
-						frame: keyframe.sourceFrame,
-						value: keyframe.value,
-						schema: keyframe.schema,
-					}),
-				prev,
-			),
-		);
-	}
-
-	const effectUpdates: ReturnType<typeof createOptimisticEffectPropUpdate>[] =
-		[];
-	for (const keyframes of groupByNodePath(effectKeyframes)) {
-		const [firstKeyframe] = keyframes;
-		if (!firstKeyframe) {
-			continue;
-		}
-
-		const update = createOptimisticEffectPropUpdate({
-			nodePath: firstKeyframe.nodePath,
-			effectIndex: firstKeyframe.effectIndex,
-			fieldKey: firstKeyframe.fieldKey,
-			schema: firstKeyframe.schema,
-			applyOptimistic: (prev) =>
-				keyframes.reduce(
-					(current, keyframe) =>
-						optimisticAddEffectKeyframe({
-							videoConfigValues: keyframe.nodePath.videoConfigValues,
-							previous: current,
-							effectIndex: keyframe.effectIndex,
-							fieldKey: keyframe.fieldKey,
-							frame: keyframe.sourceFrame,
-							value: keyframe.value,
-							schema: keyframe.schema,
-						}),
-					prev,
-				),
-		});
-		setPropStatuses(firstKeyframe.nodePath, update.applyOptimistic);
-		effectUpdates.push(update);
-	}
-
-	return addKeyframes(
-		attachOptimisticEffectPropHistory(
-			{
-				paste: null,
-				sequenceKeyframes: sequenceKeyframes.map((keyframe) => ({
-					fileName: keyframe.fileName,
-					nodePath: keyframe.nodePath,
-					key: keyframe.fieldKey,
-					frame: keyframe.sourceFrame,
-					value: JSON.stringify(keyframe.value),
-					schema: keyframe.schema,
-				})),
-				effectKeyframes: effectKeyframes.map((keyframe) => ({
-					fileName: keyframe.fileName,
-					sequenceNodePath: keyframe.nodePath,
-					effectIndex: keyframe.effectIndex,
-					key: keyframe.fieldKey,
-					frame: keyframe.sourceFrame,
-					value: JSON.stringify(keyframe.value),
-					schema: keyframe.schema,
-				})),
-				clientId,
-			},
-			effectUpdates,
-		),
-	)
-		.then(() => {
-			for (const update of effectUpdates) update.acknowledge();
-		})
-		.catch((error) => {
-			for (const update of effectUpdates) update.rollback();
-			throw error;
-		});
+} & KeyframePreviewContext): Promise<void> => {
+	return commitKeyframeChanges({
+		setters,
+		getSnapshot,
+		sequenceKeyframes,
+		effectKeyframes,
+		applySequence: (previous, keyframe) =>
+			optimisticAddSequenceKeyframe({
+				previous,
+				fieldKey: keyframe.fieldKey,
+				frame: keyframe.sourceFrame,
+				value: keyframe.value,
+				schema: keyframe.schema,
+				videoConfigValues: keyframe.nodePath.videoConfigValues,
+			}),
+		applyEffect: (previous, keyframe) =>
+			optimisticAddEffectKeyframe({
+				previous,
+				fieldKey: keyframe.fieldKey,
+				effectIndex: keyframe.effectIndex,
+				frame: keyframe.sourceFrame,
+				value: keyframe.value,
+				schema: keyframe.schema,
+				videoConfigValues: keyframe.nodePath.videoConfigValues,
+			}),
+		save: addKeyframes,
+		request: {
+			paste: null,
+			sequenceKeyframes: sequenceKeyframes.map((keyframe) => ({
+				fileName: keyframe.fileName,
+				nodePath: keyframe.nodePath,
+				key: keyframe.fieldKey,
+				frame: keyframe.sourceFrame,
+				value: JSON.stringify(keyframe.value),
+				schema: keyframe.schema,
+			})),
+			effectKeyframes: effectKeyframes.map((keyframe) => ({
+				fileName: keyframe.fileName,
+				sequenceNodePath: keyframe.nodePath,
+				effectIndex: keyframe.effectIndex,
+				key: keyframe.fieldKey,
+				frame: keyframe.sourceFrame,
+				value: JSON.stringify(keyframe.value),
+				schema: keyframe.schema,
+			})),
+			clientId,
+		},
+	});
 };
 
 export const callAddEffectKeyframe = ({
