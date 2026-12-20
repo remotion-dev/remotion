@@ -738,12 +738,15 @@ const hasGeneratedDepth = (element: Element, style: CSSStyleDeclaration) =>
 // Scroll displacement is already in the measured bounds. Snapping it as
 // layout would make a continuously scrolled plane jump between CSS pixels.
 type ScrollAxis = 'vertical' | 'horizontal';
-export const hasOwnFractionalScroll = (node: Element, axis: ScrollAxis) => {
+export const getScrollOffset = (node: Element, axis: ScrollAxis) => {
 	const offset = axis === 'vertical' ? node.scrollTop : node.scrollLeft;
-	if (!offset) return false;
+	if (!offset) return 0;
 	// Chromium stores the displacement in zoomed layout coordinates as a float.
-	return !Number.isInteger(Math.fround(offset * (node.currentCSSZoom ?? 1)));
+	return Math.fround(offset * (node.currentCSSZoom ?? 1));
 };
+
+export const hasOwnFractionalScroll = (node: Element, axis: ScrollAxis) =>
+	!Number.isInteger(getScrollOffset(node, axis));
 
 // A sticky box only cancels scrolling at its nearest scrollport, and
 // only on the axis that reached an inset. Keep normal flow before that.

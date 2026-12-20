@@ -277,17 +277,17 @@ export const processNode = async ({
 		isolated: isolatedElements.has(element),
 	});
 
-	if (textMeasurement?.disableTextSnap && scale === 1) {
-		// Individual translations are measured in glyph bounds, outside the canvas matrix.
-		textMeasurement.individualY =
-			internalState.textAncestorY + transforms.getTextAncestorY();
-	} else if (
+	if (
 		textMeasurement &&
 		internalState.textAncestorY &&
 		transforms.canSnapText(null, null)
 	) {
 		textMeasurement.layerTop =
 			(textMeasurement.layerTop ?? 0) + internalState.textAncestorY;
+	} else if (textMeasurement?.layerTop === null && scale === 1) {
+		// Individual translations are measured in glyph bounds, outside the canvas matrix.
+		textMeasurement.individualY =
+			internalState.textAncestorY + transforms.getTextAncestorY();
 	}
 
 	const {opacity, computedStyle, totalMatrix, dimensions, precompositing} =

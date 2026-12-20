@@ -154,6 +154,8 @@ test.for(['fixed', 'sticky'] as const)(
 
 test.for([
 	'foreground',
+	'scroll translate',
+	'scroll individual',
 	'mask',
 	'opacity group',
 	'filtered mask',
@@ -163,15 +165,29 @@ test.for([
 	'horizontal translated mask',
 ])('keeps the expected baseline for %s at scale one', async (mode, t) => {
 	if (t.task.file.projectName !== 'chromium') return t.skip();
-	const paint = vi.spyOn(
-		OffscreenCanvasRenderingContext2D.prototype,
-		'fillText',
-	);
+	const positionsByLetter: Record<string, number[]> = {A: [], B: []};
+	const {prototype} = OffscreenCanvasRenderingContext2D;
+	const fill = prototype.fillText;
+	const paint = vi
+		.spyOn(prototype, 'fillText')
+		.mockImplementation(
+			function (this: OffscreenCanvasRenderingContext2D, text, x, y) {
+				if (text === 'A' || text === 'B')
+					positionsByLetter[text].push(
+						this.getTransform().transformPoint({x, y}).y,
+					);
+				fill.call(this, text, x, y);
+			},
+		);
 	t.onTestFinished(() => {
 		paint.mockRestore();
 	});
 	const horizontal = mode.startsWith('horizontal');
-	for (const offset of horizontal ? [0, 0.5, 1] : [0.5]) {
+	const scrolling =
+		mode.startsWith('scroll') ||
+		mode === 'foreground' ||
+		mode === 'opacity group';
+	for (const offset of horizontal || scrolling ? [0, 0.5, 1] : [0.5]) {
 		await renderStillOnWeb({
 			composition: {
 				...composition,
@@ -202,9 +218,11 @@ test.for([
 						<div
 							style={{
 								transform:
-									mode === 'horizontal translated mask'
-										? 'translateX(0.25px)'
-										: 'none',
+									mode === 'scroll translate'
+										? 'translateY(0.25px)'
+										: mode === 'horizontal translated mask'
+											? 'translateX(0.25px)'
+											: 'none',
 								filter: mode === 'filtered mask' ? 'brightness(1)' : 'none',
 								WebkitTextStroke:
 									mode === 'filtered mask' || mode === '3D mask'
@@ -214,6 +232,11 @@ test.for([
 									? 'linear-gradient(red,red)'
 									: 'none',
 								backgroundClip: mode.includes('mask') ? 'text' : 'border-box',
+								// Mirror the scroll displacement in the measured glyph bounds.
+								position: 'relative',
+								top: scrolling ? -offset : 0,
+								translate:
+									mode === 'scroll individual' ? '0 0.25px' : undefined,
 								opacity: mode === 'opacity group' ? 0.5 : 1,
 								color: mode.includes('mask') ? 'transparent' : 'red',
 							}}
@@ -233,19 +256,26 @@ test.for([
 	}
 
 	// Check both the mask and the transparent foreground pass.
-	const baselines = (letter: string) =>
-		paint.mock.calls.filter(([text]) => text === letter).map(([, , y]) => y);
-	const first = baselines('A');
+	const {A: first, B: second} = positionsByLetter;
 	const passes = mode.includes('mask') ? 2 : 1;
+	if (scrolling) {
+		for (const positions of [first, second]) {
+			const [start] = positions;
+			expect(start % 1).toBe(mode.startsWith('scroll') ? 0.25 : 0);
+			expect(positions).toEqual([start, start - 0.5, start - 1]);
+		}
+
+		return;
+	}
+
 	if (horizontal) {
-		const ys = baselines('B');
-		expect(ys).toHaveLength(3 * passes);
-		expect(new Set(ys).size).toBe(1);
+		expect(second).toHaveLength(3 * passes);
+		expect(new Set(second).size).toBe(1);
 		return;
 	}
 
 	expect(first).toHaveLength(passes);
-	expect(baselines('B')).toEqual(first.map((y) => y - 0.5));
+	expect(second).toEqual(first.map((y) => y - 0.5));
 });
 
 test.for([

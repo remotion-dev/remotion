@@ -1,7 +1,7 @@
 import type {LogLevel} from 'remotion';
 import {Internals} from 'remotion';
 import {
-	hasFractionalScroll,
+	getScrollOffset,
 	snapTextOffset,
 	scrollMovesElement,
 	type TextMeasurement,
@@ -238,11 +238,8 @@ export const drawText = ({
 					node && !node.hasAttribute('data-remotion-scaffold');
 					node = node.parentElement
 				) {
-					if (!node.scrollTop || !scrollMovesElement(span, node, 'vertical'))
-						continue;
-					const offset = Math.fround(
-						node.scrollTop * (node.currentCSSZoom ?? 1),
-					);
+					const offset = getScrollOffset(node, 'vertical');
+					if (!offset || !scrollMovesElement(span, node, 'vertical')) continue;
 					scrollOrigin =
 						(snapTextOffset(node.getBoundingClientRect().top) - offset) * scale;
 					break;
@@ -252,8 +249,8 @@ export const drawText = ({
 
 			const scrollDeviceY =
 				Math.sign(scrollOrigin) * Math.round(Math.abs(scrollOrigin));
-			// Token bounds already include the scroll displacement. Rounding a
-			// fractionally scrolled baseline would undo that movement.
+			// Round in the unscrolled layer, then move the snapped baseline.
+			// Otherwise a half-pixel baseline jumps as scrollTop crosses an integer.
 			const snapUnitBaseline =
 				!textMeasurement.preserveBaseline &&
 				layerTop === null &&
@@ -262,8 +259,22 @@ export const drawText = ({
 				ctm.a === 1 &&
 				ctm.d === 1 &&
 				ctm.b === 0 &&
-				ctm.c === 0 &&
-				!hasFractionalScroll(span, rootElement, 'vertical');
+				ctm.c === 0;
+			let scrollY = 0;
+			if (snapUnitBaseline) {
+				for (let node = span.parentElement; node; node = node.parentElement) {
+					const offset = getScrollOffset(node, 'vertical');
+					if (
+						!Number.isInteger(offset) &&
+						scrollMovesElement(span, node, 'vertical')
+					) {
+						scrollY += offset;
+					}
+
+					if (node === rootElement) break;
+				}
+			}
+
 			const baseline = (token: {rect: DOMRect}) => {
 				const y =
 					token.rect.top +
@@ -290,17 +301,24 @@ export const drawText = ({
 				// A translated layer already snapped localY before applying the
 				// CSS translation. Snapping again would discard fractional motion.
 				if (snapUnitBaseline) {
-					// A 3D ancestor disables transform snapping in this layer.
+					// A 3D ancestor or fractional scroll disables transform snapping.
 					// Snap the local baseline before moving it with the child.
 					const {individualY} = textMeasurement;
 					if (
-						textMeasurement.disableTextSnap &&
+						(textMeasurement.disableTextSnap || scrollY !== 0) &&
 						(individualY !== 0 || !Number.isInteger(ctm.f))
 					)
-						return snapTextOffset(y - individualY) + individualY - parentRect.y;
+						return (
+							snapTextOffset(y + scrollY - individualY) +
+							individualY -
+							scrollY -
+							parentRect.y
+						);
 					// Restore the layout origin before rounding. A fractional cutout
 					// carries the outer translation of an opacity layer.
-					return Math.round(y + ctm.f) - ctm.f - parentRect.y;
+					return (
+						Math.round(y + scrollY + ctm.f) - scrollY - ctm.f - parentRect.y
+					);
 				}
 
 				return localY;
