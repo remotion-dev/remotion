@@ -7,6 +7,8 @@ export const fractionalCard = (
 		| 'translated'
 		| 'nested'
 		| 'nested-span'
+		| 'nested-crossing'
+		| 'nested-translucent'
 		| 'nested-opacity-transform'
 		| 'nested-perspective'
 		| 'nested-opacity'
@@ -79,6 +81,32 @@ export const fractionalCard = (
 				>
 					{mode === 'perspective' ? (
 						'Title card'
+					) : mode === 'nested-crossing' || mode === 'nested-translucent' ? (
+						<div
+							style={{
+								position: 'absolute',
+								inset: 0,
+								transformStyle: 'preserve-3d',
+								translate: '0.75px 0',
+							}}
+						>
+							{[-30, 30].map((angle) => (
+								<div
+									key={angle}
+									style={{
+										position: 'absolute',
+										left: 30,
+										top: 20,
+										width: 80,
+										height: 48,
+										transform: 'rotateY(' + angle + 'deg)',
+										backgroundColor: angle > 0 ? 'red' : 'blue',
+										opacity:
+											angle > 0 && mode === 'nested-translucent' ? 0.5 : 1,
+									}}
+								/>
+							))}
+						</div>
 					) : mode.startsWith('nested-opacity') ? (
 						<div
 							style={{

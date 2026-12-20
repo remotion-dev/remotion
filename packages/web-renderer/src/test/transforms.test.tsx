@@ -772,6 +772,7 @@ test('intersecting solid cards split at the painted axis', (t) => {
 	t.onTestFinished(() => root.remove());
 	const getSplits = () => {
 		const traversal = createPaintOrderTraversal({
+			projectedOrigin: null,
 			interleavedGroups: new WeakSet(),
 			visibility: Object.assign(new WeakMap<Element, string>(), {
 				backgrounds: new WeakMap(),
@@ -1599,6 +1600,8 @@ test.for([
 	'nested',
 	'nested-perspective',
 	'nested-span',
+	'nested-crossing',
+	'nested-translucent',
 	'nested-opacity',
 ] as const)(
 	'aligns a fractional %s card with its layout origin',

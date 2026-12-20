@@ -189,6 +189,18 @@ const isProjectedSolid = (
 	return true;
 };
 
+// Without perspective or in-plane rotation, flattening a solid child drops
+// its depth but keeps a rectangle. Rasterize its edges once in device space.
+const projectsToRect = (m: DOMMatrix) =>
+	m.b === 0 &&
+	m.c === 0 &&
+	m.m14 === 0 &&
+	m.m24 === 0 &&
+	m.m44 === 1 &&
+	m.a !== 0 &&
+	m.d !== 0 &&
+	[m.a, m.d, m.e, m.f].every(Number.isFinite);
+
 // Depth partitioning and painting must use the same plane. Otherwise
 // the split can cut through the wrong card after snapping a layer origin.
 export const getProjectedFill = (
@@ -201,6 +213,20 @@ export const getProjectedFill = (
 	const agent = element.ownerDocument.defaultView?.navigator.userAgent ?? '';
 	if (!/Chrome\/|Chromium\//.test(agent)) return null;
 	const in3DGroup = hasPreserve3dParent(element);
+	// Inside a flattened software layer an orthographic face remains a
+	// rectangle. Use its snapped bounds for both the split and the fill.
+	if (
+		origin &&
+		in3DGroup &&
+		hasHardImageEdges() &&
+		projectsToRect(totalMatrix) &&
+		(totalMatrix.m13 !== 0 || totalMatrix.m23 !== 0)
+	) {
+		const snapped = transforms.getProjectedFillGeometry(origin);
+		if (snapped.dimensions !== transforms.dimensions)
+			return {in3DGroup, ...snapped};
+	}
+
 	if (in3DGroup && !supportsProjectedGroups(agent)) return null;
 	// Accelerated Chromium applies solid face opacity before edge
 	// coverage, including when perspective makes the divisor vary by pixel.
@@ -295,25 +321,20 @@ const getTexturePlacement = (
 	return {
 		matrix,
 		measure: matrix.translate(dx, dy),
-		origin: {root: element, includesTranslation: true, x: -dx, y: -dy},
+		origin: {
+			root: element,
+			includesTranslation: true,
+			pendingX: null,
+			pendingY: null,
+			x: -dx,
+			y: -dy,
+		},
 		toRaster: (rect: DOMRect) =>
 			new DOMRect(rect.x + dx, rect.y + dy, rect.width, rect.height),
 		toLayout: (rect: DOMRect) =>
 			new DOMRect(rect.x - dx, rect.y - dy, rect.width, rect.height),
 	};
 };
-
-// Without perspective or in-plane rotation, flattening a solid child drops
-// its depth but keeps a rectangle. Rasterize its edges once in device space.
-const projectsToRect = (m: DOMMatrix) =>
-	m.b === 0 &&
-	m.c === 0 &&
-	m.m14 === 0 &&
-	m.m24 === 0 &&
-	m.m44 === 1 &&
-	m.a !== 0 &&
-	m.d !== 0 &&
-	[m.a, m.d, m.e, m.f].every(Number.isFinite);
 
 export const processNode = async ({
 	textMeasurement,
@@ -860,6 +881,32 @@ export const processNode = async ({
 				: null);
 		if (
 			fill &&
+			!generated &&
+			origin &&
+			fill.in3DGroup &&
+			hasHardImageEdges() &&
+			projectsToRect(fill.matrix)
+		) {
+			const face = transformDOMRect({
+				rect: fill.dimensions,
+				matrix: fill.matrix,
+			});
+			context.save();
+			context.resetTransform();
+			context.fillStyle = computedStyle.backgroundColor;
+			context.globalAlpha *= opacity;
+			context.fillRect(
+				(face.x - projectedParent.x) * scale,
+				(face.y - projectedParent.y) * scale,
+				face.width * scale,
+				face.height * scale,
+			);
+			context.restore();
+			return {type: 'skip-children'};
+		}
+
+		if (
+			fill &&
 			(await drawPerspectiveFill({
 				panels: null,
 				opacity,
@@ -995,6 +1042,31 @@ export const processNode = async ({
 			!hasHardImageEdges()
 				? {root: element, solid: null}
 				: null;
+		// Even when the cutout is integral, software rasterization needs the
+		// same face path on both sides of an animated layout pixel boundary.
+		const softwareOrigin: ProjectedOrigin | null =
+			!plane &&
+			!origin &&
+			is3DPrecomposition &&
+			!preserve3d &&
+			scale === 1 &&
+			layerScale === 1 &&
+			child &&
+			projectsToRect(totalMatrix) &&
+			Number.isInteger(dimensions.x) &&
+			Number.isInteger(dimensions.y) &&
+			!hasPreserve3dParent(element) &&
+			/Chrome\/|Chromium\//.test(navigator.userAgent) &&
+			hasHardImageEdges()
+				? {
+						root: element,
+						includesTranslation: true,
+						x: 0,
+						y: 0,
+						pendingX: null,
+						pendingY: null,
+					}
+				: null;
 		const tempContext = await createLayer({
 			cssFilterSurface: cssFilter !== null,
 			transparent: true,
@@ -1003,6 +1075,7 @@ export const processNode = async ({
 			logLevel,
 			internalState:
 				filterRoot !== internalState.filterRoot ||
+				softwareOrigin ||
 				flatProjection ||
 				internalState.flatProjection ||
 				generatedOpacity ||
@@ -1031,6 +1104,7 @@ export const processNode = async ({
 							// capture is aligned with the enclosing raster.
 							projectedOrigin:
 								plane?.origin ??
+								softwareOrigin ??
 								(origin
 									? rebaseProjectedOrigin(element, layerRect, origin)
 									: null),

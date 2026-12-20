@@ -604,8 +604,8 @@ const getIndividualTranslation = (
 export type ProjectedOrigin = {
 	root: Element;
 	includesTranslation: boolean;
-	pendingX?: number;
-	pendingY?: number;
+	pendingX: number | null;
+	pendingY: number | null;
 	x: number;
 	y: number;
 };
