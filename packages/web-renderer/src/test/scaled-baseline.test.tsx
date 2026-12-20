@@ -1082,13 +1082,20 @@ test.for(['cancel', 'rotated mask', 90, 45, -90, 30, 60, 120] as const)(
 	},
 );
 
-test.for(['inverse', 'mask', 'inverse mask', 'vertical cancellation'] as const)(
+test.for([
+	'inverse',
+	'mask',
+	'inverse mask',
+	'vertical cancellation',
+	'reflected',
+] as const)(
 	'retains the %s caption across a fractional layout shift',
 	async (mode, t) => {
 		if (t.task.file.projectName !== 'chromium') return t.skip();
 		const vertical = mode === 'vertical cancellation';
-		const inverse = mode !== 'mask' && !vertical;
-		const masked = mode !== 'inverse' && !vertical;
+		const reflected = mode === 'reflected';
+		const inverse = mode !== 'mask' && !vertical && !reflected;
+		const masked = mode !== 'inverse' && !vertical && !reflected;
 		// The quarter-pixel shift becomes 32px in the outer layer, larger than the caption.
 		const scene = (top: number) => ({
 			...composition,
@@ -1114,11 +1121,13 @@ test.for(['inverse', 'mask', 'inverse mask', 'vertical cancellation'] as const)(
 							position: 'relative',
 							top,
 							opacity: masked ? 1 : 0.5,
-							transform: vertical
-								? 'scale(0.25,0.5)'
-								: inverse
-									? 'scale(0.0078125)'
-									: 'scaleY(0.5)',
+							transform: reflected
+								? 'translateX(360px) scale(-1, 0.5)'
+								: vertical
+									? 'scale(0.25,0.5)'
+									: inverse
+										? 'scale(0.0078125)'
+										: 'scaleY(0.5)',
 							transformOrigin: '0 0',
 							backgroundImage: !masked
 								? undefined

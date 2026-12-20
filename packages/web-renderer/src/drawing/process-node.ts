@@ -614,7 +614,7 @@ export const processNode = async ({
 			(totalMatrix.d !== 1 || totalMatrix.a !== 1) &&
 			totalMatrix.is2D &&
 			totalMatrix.d > 0 &&
-			totalMatrix.a > 0 &&
+			totalMatrix.a !== 0 &&
 			(totalMatrix.a === totalMatrix.d ||
 				(scale === 1 &&
 					unfilteredOpacity &&
