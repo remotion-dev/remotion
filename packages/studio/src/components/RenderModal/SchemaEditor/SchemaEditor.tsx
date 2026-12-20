@@ -1,7 +1,11 @@
 import React from 'react';
+import {noop} from '../../../helpers/noop';
 import {useZodIfPossible} from '../../get-zod-if-possible';
 import {VERTICAL_SCROLLBAR_CLASSNAME} from '../../Menu/is-menu-item';
-import {SCHEMA_EDITOR_FIELDSET_PADDING} from './Fieldset';
+import {
+	SCHEMA_EDITOR_FIELDSET_PADDING,
+	SchemaReadOnlyContext,
+} from './Fieldset';
 import {TopLevelZodValue, type SchemaErrorMode} from './SchemaErrorMessages';
 import {defaultPropsEditorScrollableAreaRef} from './scroll-to-default-props-path';
 import type {AnyZodSchema} from './zod-schema-type';
@@ -46,7 +50,7 @@ const getContainerStyle = ({
 export const SchemaEditor: React.FC<{
 	readonly schema: AnyZodSchema;
 	readonly value: Record<string, unknown>;
-	readonly setValue: UpdaterFunction<Record<string, unknown>>;
+	readonly setValue: UpdaterFunction<Record<string, unknown>> | null;
 	readonly scrollableContainer?: boolean;
 	readonly contentInset?: number;
 	readonly errorMode?: SchemaErrorMode;
@@ -74,26 +78,14 @@ export const SchemaEditor: React.FC<{
 		scrollableContainer,
 	});
 
-	if (typeName === 'discriminatedUnion') {
-		return (
-			<div
-				ref={defaultPropsEditorScrollableAreaRef}
-				style={containerStyle}
-				className={
-					scrollableContainer ? VERTICAL_SCROLLBAR_CLASSNAME : undefined
-				}
-			>
-				<ZodDiscriminatedUnionEditor
-					schema={schema}
-					setValue={setValue}
-					value={value}
-					mayPad
-					jsonPath={[]}
-					onRemove={null}
-				/>
-			</div>
-		);
-	}
+	const editorProps = {
+		schema,
+		setValue: setValue ?? noop,
+		value,
+		mayPad: true,
+		jsonPath: [],
+		onRemove: null,
+	};
 
 	return (
 		<div
@@ -101,15 +93,16 @@ export const SchemaEditor: React.FC<{
 			style={containerStyle}
 			className={scrollableContainer ? VERTICAL_SCROLLBAR_CLASSNAME : undefined}
 		>
-			<ZodObjectEditor
-				discriminatedUnionReplacement={null}
-				value={value as Record<string, unknown>}
-				setValue={setValue}
-				jsonPath={[]}
-				schema={schema}
-				onRemove={null}
-				mayPad
-			/>
+			<SchemaReadOnlyContext.Provider value={setValue === null}>
+				{typeName === 'discriminatedUnion' ? (
+					<ZodDiscriminatedUnionEditor {...editorProps} />
+				) : (
+					<ZodObjectEditor
+						{...editorProps}
+						discriminatedUnionReplacement={null}
+					/>
+				)}
+			</SchemaReadOnlyContext.Provider>
 		</div>
 	);
 };

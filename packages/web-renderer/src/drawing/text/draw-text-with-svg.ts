@@ -285,7 +285,9 @@ export const drawTextWithSvg = async ({
 	parentRect,
 	contextToDraw,
 	overflow,
+	snapTranslation,
 }: {
+	snapTranslation: {dx: number; dy: number} | null;
 	overflow: {
 		context: OffscreenCanvasRenderingContext2D;
 		left: number;
@@ -396,20 +398,50 @@ export const drawTextWithSvg = async ({
 		outer = wrapper;
 	}
 
-	const left = Math.floor(bounds.left - parentRect.left) - pad;
-	const top = Math.floor(bounds.top - parentRect.top) - pad;
+	// Gecko snaps the layer origin before applying the CSS translation.
+	// Keep its fractional remainder inside the SVG so the canvas doesn't
+	// interpolate an already rasterized glyph a second time.
+	const translation = snapTranslation ? contextToDraw.getTransform() : null;
+	const dx = translation ? translation.e - Math.round(translation.e) : 0;
+	const dy = translation ? translation.f - Math.round(translation.f) : 0;
+	const localLeft = Math.floor(bounds.left - parentRect.left) - pad - dx;
+	const top = Math.floor(bounds.top - parentRect.top) - pad - dy;
 	const width = Math.ceil(bounds.width) + 2 * pad + 1;
 	const height = Math.ceil(bounds.height) + 2 * pad + 1;
 	const svg = doc.createElementNS(svgNamespace, 'svg');
-	svg.setAttribute('width', String(width));
+	// Gecko positions sideways glyphs relative to the opacity group's
+	// horizontal origin. Preserve that coordinate in the SVG and crop the
+	// transparent prefix when drawing it back into the layer.
+	const grouped = snapTranslation !== null && Number(style.opacity) < 1;
+	const prefix = grouped
+		? Math.max(0, Math.round(parentRect.x + localLeft))
+		: 0;
+	const inset =
+		width + prefix <= 16384 && (width + prefix) * height <= 16_777_216
+			? prefix
+			: 0;
+	const left = localLeft - inset;
+	if (grouped) {
+		// Blending against transparent black isolates the text without
+		// applying the composer's group opacity twice.
+		outer.style.mixBlendMode = 'multiply';
+	}
+
+	svg.setAttribute('width', String(width + inset));
 	svg.setAttribute('height', String(height));
 	const carrier = doc.createElementNS(svgNamespace, 'foreignObject');
 	carrier.setAttribute('width', '100%');
 	carrier.setAttribute('height', '100%');
+	// Recover Gecko's 1/60px layout units after subtracting percentage
+	// translations from floating-point client rect coordinates.
+	const origin = (position: number, offset: number | undefined) =>
+		offset === undefined
+			? position
+			: Math.round(Math.round((position - offset) * 60) / 60) + offset;
 	Object.assign(outer.style, {
 		position: 'absolute',
-		left: rect.left - parentRect.x - left + 'px',
-		top: rect.top - parentRect.y - top + 'px',
+		left: origin(rect.left, snapTranslation?.dx) - parentRect.x - left + 'px',
+		top: origin(rect.top, snapTranslation?.dy) - parentRect.y - top + 'px',
 		width: rect.width + 'px',
 		height: rect.height + 'px',
 	});
@@ -501,14 +533,17 @@ export const drawTextWithSvg = async ({
 	// same text image outside its bounds so overhanging glyphs survive.
 	if (overflow) {
 		const {context} = overflow;
+		// Shadow padding moves the foreground surface, but the text image
+		// remains relative to the original panel.
+		const {e, f} = contextToDraw.getTransform();
 		context.save();
 		try {
 			context.resetTransform();
 			const path = new Path2D();
 			path.rect(0, 0, context.canvas.width, context.canvas.height);
 			path.rect(
-				overflow.left,
-				overflow.top,
+				overflow.left - e,
+				overflow.top - f,
 				contextToDraw.canvas.width,
 				contextToDraw.canvas.height,
 			);
