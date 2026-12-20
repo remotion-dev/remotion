@@ -333,6 +333,93 @@ export const backdropCaption = {
 	component: BackdropCaption,
 };
 
+const NestedBackdrop = () => {
+	const frame = useCurrentFrame();
+	const child = (
+		<div
+			style={{
+				position: 'absolute',
+				left:
+					frame === 6 || frame === 8 || frame === 12
+						? -16
+						: frame === 9
+							? 80
+							: 32,
+				borderRadius: frame >= 10 && frame !== 12 ? 12 : 0,
+				top: 24,
+				width: 80,
+				height: 40,
+				backdropFilter: frame === 12 ? 'blur(4px)' : 'invert(1)',
+			}}
+		>
+			{frame === 5 ? (
+				<div style={{width: 32, height: 32, backdropFilter: 'invert(1)'}} />
+			) : null}
+		</div>
+	);
+	return (
+		<AbsoluteFill style={{background: '#204060'}}>
+			<div
+				style={{
+					position: 'absolute',
+					left: 84,
+					width: 24,
+					height: 112,
+					background: 'white',
+				}}
+			/>
+			<div
+				style={{
+					position: 'absolute',
+					left: frame === 7 ? 24.375 : 24,
+					top: 12,
+					width: 144,
+					height: 88,
+					background:
+						frame === 0 || frame === 13
+							? 'transparent'
+							: frame === 14
+								? '#2596ba40'
+								: frame === 15
+									? '#ff0000bf'
+									: '#ff000080',
+					backdropFilter: frame === 4 ? 'invert(1)' : 'blur(8px)',
+					borderRadius: frame === 3 || frame === 11 ? 20 : 0,
+					overflow:
+						frame === 8 || frame === 12
+							? 'hidden'
+							: frame === 9
+								? 'clip'
+								: 'visible',
+				}}
+			>
+				{frame === 2 ? (
+					<div
+						style={{
+							position: 'absolute',
+							left: 16,
+							top: 12,
+							width: 56,
+							height: 52,
+							background: 'gold',
+						}}
+					/>
+				) : null}
+				{frame === 1 ? <div>{child}</div> : child}
+			</div>
+		</AbsoluteFill>
+	);
+};
+
+export const nestedBackdrop = {
+	id: 'nested-backdrop',
+	component: NestedBackdrop,
+	width: 192,
+	height: 112,
+	fps: 30,
+	durationInFrames: 16,
+} as const;
+
 const MovingBackdrop = () => {
 	const frame = useCurrentFrame();
 	const offset = frame * 3.25;
