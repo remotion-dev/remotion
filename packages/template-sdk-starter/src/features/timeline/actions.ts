@@ -12,8 +12,8 @@ import { commitNodeChanges } from "../layers/node-changes";
 import {
   findKeyframedProp,
   getEasingChanges,
-  getEasingSelectionItem,
-  getKeyframeSelectionItem,
+  getKeyframeSelectableItems,
+  getKeyframeSelectionAfterInteraction,
   getKeyframeValueChange,
   getSelectedKeyframes,
   type EasingSelectionItem,
@@ -159,21 +159,18 @@ export const createKeyframeActions = (core: ActionCore) => {
       interaction: EditorSelectionInteraction,
     ) => {
       const { host, keyframedProps } = ref.current;
-      host?.controller.selection.select({
-        item,
-        mode: interaction.mode,
-        allSelectableItems: keyframedProps.flatMap((prop) =>
-          prop.keyframes.flatMap((keyframe, index) => {
-            const segment = prop.easingSegments.find(
-              (candidate) => candidate.segmentIndex === index,
-            );
-            return [
-              getKeyframeSelectionItem(prop, keyframe.frame),
-              ...(segment ? [getEasingSelectionItem(prop, segment)] : []),
-            ];
-          }),
-        ),
-      });
+      if (!host) {
+        return;
+      }
+
+      host.controller.selection.setSnapshot(
+        getKeyframeSelectionAfterInteraction({
+          currentState: host.controller.selection.getSnapshot(),
+          clickedItem: item,
+          interaction,
+          allSelectableItems: getKeyframeSelectableItems(keyframedProps),
+        }),
+      );
     },
   };
 };

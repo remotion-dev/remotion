@@ -222,7 +222,10 @@ export const EasingInspector: React.FC<{
   const targets = items.flatMap((item) => {
     const prop = findKeyframedProp(keyframedProps, item);
     const segment = prop?.easingSegments.find(
-      (candidate) => candidate.segmentIndex === item.segmentIndex,
+      (candidate) =>
+        candidate.segmentIndex === item.segmentIndex &&
+        candidate.fromFrame === item.fromFrame &&
+        candidate.toFrame === item.toFrame,
     );
     const current =
       prop &&

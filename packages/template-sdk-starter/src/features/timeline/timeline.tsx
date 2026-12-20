@@ -15,6 +15,7 @@ import {
   useEditorSequenceHover,
   type EditorKeyframeEasingSegment,
   type EditorSelectionInteraction,
+  type EditorSelectionItem,
   type TimelineLayerMoveResult,
 } from "@remotion/sdk";
 import { getNodeProps } from "@remotion/codemods";
@@ -47,6 +48,7 @@ import { cn } from "../../lib/utils";
 import { usePlaybackFrame } from "../playback/use-playback";
 import { getErrorMessage } from "../preview/use-preview-host";
 import {
+  areKeyframeSelectableItemsEqual,
   findKeyframedProp,
   getEasingSelectionItem,
   getKeyframeSelectionItem,
@@ -432,20 +434,24 @@ const EasingSegment: React.FC<{
   readonly prop: KeyframedProp;
   readonly segment: EditorKeyframeEasingSegment;
   readonly pxPerFrame: number;
-  readonly selectedKeys: ReadonlySet<string>;
+  readonly selectedItems: readonly EditorSelectionItem[];
   readonly keyframeDrag: KeyframeDragState | null;
   readonly onPointerDownKeyframe: KeyframePointerDownHandler;
 }> = ({
   prop,
   segment,
   pxPerFrame,
-  selectedKeys,
+  selectedItems,
   keyframeDrag,
   onPointerDownKeyframe,
 }) => {
   const { host, actions } = useEditor();
   const item = getEasingSelectionItem(prop, segment);
-  const selected = selectedKeys.has(getEditorSelectionItemKey(item));
+  const selected = selectedItems.some(
+    (selectedItem) =>
+      selectedItem.type === "easing" &&
+      areKeyframeSelectableItemsEqual(selectedItem, item),
+  );
   const shift = (frame: number) =>
     keyframeDrag?.keys.has(
       getEditorSelectionItemKey(getKeyframeSelectionItem(prop, frame)),
@@ -512,6 +518,7 @@ const KeyframeRow = memo(function KeyframeRow({
   pxPerFrame,
   durationInFrames,
   selectedKeys,
+  selectedItems,
   keyframeDrag,
   onPointerDownKeyframe,
 }: {
@@ -519,6 +526,7 @@ const KeyframeRow = memo(function KeyframeRow({
   readonly pxPerFrame: number;
   readonly durationInFrames: number;
   readonly selectedKeys: ReadonlySet<string>;
+  readonly selectedItems: readonly EditorSelectionItem[];
   readonly keyframeDrag: KeyframeDragState | null;
   readonly onPointerDownKeyframe: KeyframePointerDownHandler;
 }) {
@@ -551,11 +559,11 @@ const KeyframeRow = memo(function KeyframeRow({
       >
         {prop.easingSegments.map((segment) => (
           <EasingSegment
-            key={segment.segmentIndex}
+            key={`${segment.segmentIndex}-${segment.fromFrame}-${segment.toFrame}`}
             prop={prop}
             segment={segment}
             pxPerFrame={pxPerFrame}
-            selectedKeys={selectedKeys}
+            selectedItems={selectedItems}
             keyframeDrag={keyframeDrag}
             onPointerDownKeyframe={onPointerDownKeyframe}
           />
@@ -1496,6 +1504,7 @@ export const Timeline: React.FC = () => {
                     pxPerFrame={pxPerFrame}
                     durationInFrames={durationInFrames}
                     selectedKeys={selectedKeys}
+                    selectedItems={selection.selectedItems}
                     keyframeDrag={keyframeDrag}
                     onPointerDownKeyframe={onPointerDownKeyframe}
                   />
