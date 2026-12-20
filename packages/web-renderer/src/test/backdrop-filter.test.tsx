@@ -10,6 +10,7 @@ import {
 } from './expect-native-pixels';
 import {
 	backdropFilter,
+	rotatedGlass,
 	borderedBackdrop,
 	shadowedBackdrop,
 	backdropCaption,
@@ -177,5 +178,15 @@ test.runIf(server.browser === 'chromium')(
 			reference,
 			await actual.blob({format: 'png'}),
 		);
+	},
+);
+
+test.runIf(server.browser === 'chromium')(
+	'rotates the backdrop sampling region with its panel',
+	async () => {
+		await expectNativePixels({
+			columns: 2,
+			cases: [0, 1, 2, 3].map((frame) => ({composition: rotatedGlass, frame})),
+		});
 	},
 );

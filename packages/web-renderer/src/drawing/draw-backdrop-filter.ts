@@ -697,3 +697,55 @@ export const drawBackdropBlur = async ({
 		backdrop.height = 0;
 	}
 };
+
+// Sample in panel coordinates so blur mirrors the panel edges, not the
+// axis-aligned bounds of the rotated rectangle.
+export const drawRotatedBackdrop = async (
+	options: BackdropOptions,
+	matrix: DOMMatrix,
+	parent: DOMRect,
+	paint: typeof drawBackdropBlur,
+) => {
+	const {context, width, height, scale, left, top} = options;
+	if (
+		!Number.isInteger(width) ||
+		!Number.isInteger(height) ||
+		width <= 0 ||
+		height <= 0 ||
+		width > 16384 ||
+		height > 16384 ||
+		width * height > 16 * 1024 ** 2
+	)
+		return false;
+	const panel = new DOMMatrix()
+		.translate(-parent.x * scale, -parent.y * scale)
+		.scale(scale)
+		.multiply(matrix)
+		.translate(parent.x + left / scale, parent.y + top / scale)
+		.scale(1 / scale);
+	const layer = new OffscreenCanvas(width, height);
+	try {
+		const ctx = layer.getContext('2d');
+		if (!ctx) return false;
+		ctx.setTransform(panel.inverse());
+		ctx.drawImage(context.canvas, 0, 0);
+		ctx.resetTransform();
+		// The source is already present on the destination canvas. Keep only
+		// the filtered result here to avoid blending translucent pixels twice.
+		ctx.globalCompositeOperation = 'copy';
+		if (!(await paint({...options, context: ctx, left: 0, top: 0})))
+			return false;
+		context.save();
+		try {
+			context.setTransform(panel);
+			context.drawImage(layer, 0, 0);
+		} finally {
+			context.restore();
+		}
+
+		return true;
+	} finally {
+		layer.width = 0;
+		layer.height = 0;
+	}
+};
