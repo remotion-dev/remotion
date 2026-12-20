@@ -63,6 +63,7 @@ export const makeInternalState = ({
 
 	return {
 		textAncestorY: 0,
+		textMaskLayer: null as {host: Element; factor: number} | null,
 		filterRoot: null as Element | null,
 		layoutTranslation: {x: 0, y: 0, scrollRoot: null as Element | null},
 		disableTextSnap: null as boolean | null,

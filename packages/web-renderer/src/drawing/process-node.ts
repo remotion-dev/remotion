@@ -786,6 +786,18 @@ export const processNode = async ({
 			pixelHeight: layerPixelHeight,
 		} = layer;
 
+		const textMaskLayer =
+			layerScale !== scale &&
+			layerScale === scale * totalMatrix.a &&
+			totalMatrix.is2D &&
+			totalMatrix.a === totalMatrix.d &&
+			totalMatrix.b === 0 &&
+			totalMatrix.c === 0 &&
+			unfilteredOpacity &&
+			computedStyle.backgroundClip.includes('text') &&
+			/Chrome\/|Chromium\//.test(userAgent)
+				? {host: element, factor: layerScale / scale}
+				: null;
 		const inheritedY = transforms.getTextAncestorY();
 		const outer = transforms.getOuterTranslation();
 		// The layer walk stops at this element, so preserve exclusions from
@@ -827,6 +839,7 @@ export const processNode = async ({
 			element,
 			logLevel,
 			internalState:
+				textMaskLayer ||
 				filterRoot !== internalState.filterRoot ||
 				generatedOpacity ||
 				generatedHostMatrix ||
@@ -840,6 +853,7 @@ export const processNode = async ({
 							filterRoot,
 							disableTextSnap,
 							generatedHostMatrix,
+							textMaskLayer,
 							generatedOpacity,
 							layoutTranslation: {
 								scrollRoot:
@@ -1031,6 +1045,32 @@ export const processNode = async ({
 		const parentOffsetScale = is3DPrecomposition ? scale : 1;
 
 		const drawPrecomposedCanvas = () => {
+			// The scaled opacity surface already spans complete device pixels.
+			// Mapping it through the fractional layer width can resample the mask.
+			if (
+				textMaskLayer &&
+				layerPixelWidth === drawable.width &&
+				layerPixelHeight === drawable.height
+			) {
+				context.resetTransform();
+				context.drawImage(
+					drawable,
+					Math.round(
+						(destinationRect.left * totalMatrix.a +
+							totalMatrix.e -
+							parentRect.x) *
+							scale,
+					),
+					Math.round(
+						(destinationRect.top * totalMatrix.d +
+							totalMatrix.f -
+							parentRect.y) *
+							scale,
+					),
+				);
+				return;
+			}
+
 			const left = destinationRect.left - parentRect.x * parentOffsetScale;
 			const top = destinationRect.top - parentRect.y * parentOffsetScale;
 			// Projected groups are already in device pixels. Match Chromium's
