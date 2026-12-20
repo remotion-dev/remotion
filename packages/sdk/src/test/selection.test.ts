@@ -1,6 +1,7 @@
 import {expect, test} from 'bun:test';
 import {
 	createEditorSelectionController,
+	getEditorSelectionItemKey,
 	type EditorSelectionItem,
 	type SequenceNodePathInfo,
 } from '../index';
@@ -98,4 +99,62 @@ test('stores Studio-compatible heterogeneous multi-selection state', () => {
 	});
 	expect(updates).toBe(6);
 	unsubscribe();
+});
+
+test('looped easing items with the same segmentIndex select independently', () => {
+	const nodePathInfo = makeNodePathInfo('intro', ['controls', 'style.opacity']);
+	const easing = (
+		fromFrame: number,
+		toFrame: number,
+	): Extract<EditorSelectionItem, {type: 'easing'}> => ({
+		type: 'easing',
+		nodePathInfo,
+		fromFrame,
+		toFrame,
+		segmentIndex: 0,
+	});
+	const items = [easing(5, 25), easing(35, 55), easing(65, 85)];
+
+	expect(getEditorSelectionItemKey(items[0])).not.toBe(
+		getEditorSelectionItemKey(items[1]),
+	);
+	expect(getEditorSelectionItemKey(items[1])).not.toBe(
+		getEditorSelectionItemKey(items[2]),
+	);
+
+	const controller = createEditorSelectionController();
+	controller.select({
+		item: items[0],
+		mode: 'replace',
+		allSelectableItems: items,
+	});
+	controller.select({
+		item: items[2],
+		mode: 'range',
+		allSelectableItems: items,
+	});
+	expect(controller.getSnapshot()).toEqual({
+		selectedItems: items,
+		anchor: items[0],
+	});
+
+	controller.select({
+		item: items[1],
+		mode: 'toggle',
+		allSelectableItems: items,
+	});
+	expect(controller.getSnapshot()).toEqual({
+		selectedItems: [items[0], items[2]],
+		anchor: items[1],
+	});
+
+	controller.select({
+		item: items[2],
+		mode: 'replace',
+		allSelectableItems: items,
+	});
+	expect(controller.getSnapshot()).toEqual({
+		selectedItems: [items[2]],
+		anchor: items[2],
+	});
 });

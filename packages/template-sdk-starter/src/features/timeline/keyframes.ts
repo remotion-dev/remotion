@@ -12,9 +12,7 @@ import {
   type EditorKeyframeEasing,
   type EditorKeyframeEasingSegment,
   type EditorOptimisticValue,
-  type EditorSelectionInteraction,
   type EditorSelectionItem,
-  type EditorSelectionSnapshot,
   type SequenceNodePathInfo,
   type TimelineKeyframeProp,
 } from "@remotion/sdk";
@@ -82,35 +80,6 @@ export type KeyframeSelectableItem =
   | KeyframeSelectionItem
   | EasingSelectionItem;
 
-const getKeyframeRowKey = (nodePathInfo: SequenceNodePathInfo) =>
-  getEditorSelectionItemKey(
-    getKeyframeSelectionItem({ rowNodePathInfo: nodePathInfo }, 0),
-  );
-
-export const areKeyframeSelectableItemsEqual = (
-  a: KeyframeSelectableItem,
-  b: KeyframeSelectableItem,
-): boolean => {
-  if (
-    a.type !== b.type ||
-    getKeyframeRowKey(a.nodePathInfo) !== getKeyframeRowKey(b.nodePathInfo)
-  ) {
-    return false;
-  }
-
-  if (a.type === "keyframe" && b.type === "keyframe") {
-    return a.frame === b.frame;
-  }
-
-  return (
-    a.type === "easing" &&
-    b.type === "easing" &&
-    a.fromFrame === b.fromFrame &&
-    a.toFrame === b.toFrame &&
-    a.segmentIndex === b.segmentIndex
-  );
-};
-
 export const getKeyframeSelectableItems = (
   keyframedProps: readonly Pick<
     KeyframedProp,
@@ -134,124 +103,6 @@ export const getKeyframeSelectableItems = (
       ];
     }),
   );
-
-const areKeyframeSelectionTypesCompatible = (
-  firstType: EditorSelectionItem["type"],
-  secondType: EditorSelectionItem["type"],
-) =>
-  firstType === secondType ||
-  (firstType === "keyframe" && secondType === "easing") ||
-  (firstType === "easing" && secondType === "keyframe");
-
-const getKeyframeSelectionAnchor = (
-  selectedItems: readonly EditorSelectionItem[],
-  previousAnchor: EditorSelectionItem | null,
-  targetType: EditorSelectionItem["type"],
-): KeyframeSelectableItem | null => {
-  if (
-    previousAnchor &&
-    previousAnchor.type === targetType &&
-    (previousAnchor.type === "keyframe" || previousAnchor.type === "easing")
-  ) {
-    return previousAnchor;
-  }
-
-  for (let i = selectedItems.length - 1; i >= 0; i--) {
-    const candidate = selectedItems[i];
-    if (
-      candidate.type === targetType &&
-      (candidate.type === "keyframe" || candidate.type === "easing")
-    ) {
-      return candidate;
-    }
-  }
-
-  return null;
-};
-
-export const getKeyframeSelectionAfterInteraction = ({
-  currentState,
-  clickedItem,
-  interaction,
-  allSelectableItems,
-}: {
-  readonly currentState: EditorSelectionSnapshot;
-  readonly clickedItem: KeyframeSelectableItem;
-  readonly interaction: EditorSelectionInteraction;
-  readonly allSelectableItems: readonly KeyframeSelectableItem[];
-}): EditorSelectionSnapshot => {
-  const { selectedItems, anchor: previousAnchor } = currentState;
-  const nextAnchor = getKeyframeSelectionAnchor(
-    selectedItems,
-    previousAnchor,
-    clickedItem.type,
-  );
-
-  if (interaction.mode === "range" && nextAnchor) {
-    const orderedOfType = allSelectableItems.filter(
-      (item) => item.type === clickedItem.type,
-    );
-    const anchorIndex = orderedOfType.findIndex((item) =>
-      areKeyframeSelectableItemsEqual(item, nextAnchor),
-    );
-    const clickedIndex = orderedOfType.findIndex((item) =>
-      areKeyframeSelectableItemsEqual(item, clickedItem),
-    );
-    if (anchorIndex === -1 || clickedIndex === -1) {
-      return { selectedItems: [clickedItem], anchor: nextAnchor };
-    }
-
-    const [from, to] =
-      anchorIndex < clickedIndex
-        ? [anchorIndex, clickedIndex]
-        : [clickedIndex, anchorIndex];
-    return {
-      selectedItems: orderedOfType.slice(from, to + 1),
-      anchor: nextAnchor,
-    };
-  }
-
-  if (interaction.mode === "toggle") {
-    const compatibleItems = selectedItems.filter(
-      (item): item is KeyframeSelectableItem =>
-        (item.type === "keyframe" || item.type === "easing") &&
-        areKeyframeSelectionTypesCompatible(item.type, clickedItem.type),
-    );
-    if (
-      compatibleItems.some((item) =>
-        areKeyframeSelectableItemsEqual(item, clickedItem),
-      )
-    ) {
-      const toggledSelection = compatibleItems.filter(
-        (item) => !areKeyframeSelectableItemsEqual(item, clickedItem),
-      );
-      return {
-        selectedItems: toggledSelection,
-        anchor: toggledSelection.length === 0 ? null : clickedItem,
-      };
-    }
-
-    const orderedCompatibleItems = allSelectableItems.filter((item) =>
-      areKeyframeSelectionTypesCompatible(item.type, clickedItem.type),
-    );
-    const getSelectableIndex = (item: KeyframeSelectableItem) =>
-      orderedCompatibleItems.findIndex((candidate) =>
-        areKeyframeSelectableItemsEqual(candidate, item),
-      );
-    const extendedSelection = [...compatibleItems, clickedItem].sort(
-      (a, b) => getSelectableIndex(a) - getSelectableIndex(b),
-    );
-    return {
-      selectedItems: extendedSelection,
-      anchor: clickedItem,
-    };
-  }
-
-  return {
-    selectedItems: [clickedItem],
-    anchor: clickedItem,
-  };
-};
 
 const findField = (
   schema: InteractivitySchema,

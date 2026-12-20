@@ -9251,9 +9251,26 @@ test('Selecting an easing segment replaces keyframe selection with the new type'
 	});
 });
 
-test('Easing selection keys follow segment identity while frames move', () => {
+test('Easing selection keys distinguish loop passes that share a segmentIndex', () => {
 	const nodePathInfo = makeNodePathInfo(['body', 0], ['controls', 'opacity']);
 
+	expect(
+		getTimelineSelectionKey({
+			type: 'easing',
+			nodePathInfo,
+			fromFrame: 10,
+			toFrame: 20,
+			segmentIndex: 0,
+		}),
+	).not.toBe(
+		getTimelineSelectionKey({
+			type: 'easing',
+			nodePathInfo,
+			fromFrame: 40,
+			toFrame: 50,
+			segmentIndex: 0,
+		}),
+	);
 	expect(
 		getTimelineSelectionKey({
 			type: 'easing',
@@ -9266,8 +9283,8 @@ test('Easing selection keys follow segment identity while frames move', () => {
 		getTimelineSelectionKey({
 			type: 'easing',
 			nodePathInfo,
-			fromFrame: 15,
-			toFrame: 25,
+			fromFrame: 10,
+			toFrame: 20,
 			segmentIndex: 0,
 		}),
 	);

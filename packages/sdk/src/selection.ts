@@ -116,7 +116,7 @@ export const getEditorSelectionItemKey = (
 		case 'easing':
 			return `${getEditorNodePathInfoKey(item.nodePathInfo)}.easing.${
 				item.segmentIndex
-			}`;
+			}.${item.fromFrame}-${item.toFrame}`;
 		default:
 			throw new Error(
 				`Unexpected editor selection type: ${item satisfies never}`,

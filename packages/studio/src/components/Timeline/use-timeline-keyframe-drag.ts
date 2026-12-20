@@ -204,7 +204,7 @@ export const useTimelineKeyframeDrag = ({
 					forceSpecificCursor('default');
 				},
 				onDragMove: (delta) => {
-					if (marksKeyframes) {
+					if (marksKeyframes || item.type === 'easing') {
 						setDraggedKeyframes(
 							movedKeyframes.map(({nodePathInfo, frame}) => ({
 								nodePathInfo,
