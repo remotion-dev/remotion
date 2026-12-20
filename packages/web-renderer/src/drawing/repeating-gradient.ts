@@ -35,6 +35,7 @@ export const needsGradientGroup = (element: Node, style: CSSStyleDeclaration) =>
 	(needsGradientImage(style.backgroundImage) ||
 		style.backgroundImage.startsWith('radial-gradient('));
 
+const initializedTileSampling = new WeakSet<Document>();
 const spacedLayers = new WeakSet<HTMLImageElement>();
 const images = new WeakMap<Element, {key: string; image: HTMLImageElement}>();
 
@@ -163,39 +164,41 @@ export const getGradientImage = async ({
 		geometry.backgroundRepeat.includes('space') &&
 		backgroundImage.includes('repeating-linear-gradient(')
 	) {
-		// WebKit on macOS 26 can sample spaced CSS gradients differently on
-		// first paint. The first two independent SVG rasters can both differ
-		// from subsequent paints. A group gives each raster a separate image
-		// cache entry without changing layout. Flush each before continuing.
-		let child: SVGElement = foreign;
-		for (let pass = 0; pass < 2; pass++) {
-			const group = document.createElementNS(ns, 'g');
-			group.appendChild(child);
-			svg.appendChild(group);
-			child = group;
-			const frame = await turnSvgIntoDrawable(svg, new Set(), null).catch(
-				() => null,
-			);
-			if (!frame) return image;
-			for (const willReadFrequently of [false, true]) {
-				const tile = new OffscreenCanvas(w, h);
-				try {
-					const ctx = tile.getContext('2d', {willReadFrequently});
-					if (!ctx) return image;
-					ctx.drawImage(frame, 0, 0);
-					ctx.getImageData(0, 0, 1, 1);
-				} catch (err) {
-					if (err instanceof DOMException && err.name === 'SecurityError')
-						return image;
-					throw err;
-				} finally {
-					tile.width = 0;
-					tile.height = 0;
+		spacedLayers.add(image);
+		if (!initializedTileSampling.has(element.ownerDocument)) {
+			// The first SVG paints on WebKit can use different sampling until the
+			// accelerated and readback paths have both initialized. Prime them
+			// once per document, including when the tile changes on every frame.
+			let child: SVGElement = foreign;
+			for (let pass = 0; pass < 4; pass++) {
+				const group = document.createElementNS(ns, 'g');
+				group.appendChild(child);
+				svg.appendChild(group);
+				child = group;
+				const frame = await turnSvgIntoDrawable(svg, new Set(), null).catch(
+					() => null,
+				);
+				if (!frame) return image;
+				for (const willReadFrequently of [false, true]) {
+					const tile = new OffscreenCanvas(Math.min(w, 256), Math.min(h, 256));
+					try {
+						const ctx = tile.getContext('2d', {willReadFrequently});
+						if (!ctx) return image;
+						ctx.drawImage(frame, 0, 0);
+						ctx.getImageData(0, 0, 1, 1);
+					} catch (err) {
+						if (err instanceof DOMException && err.name === 'SecurityError')
+							return image;
+						throw err;
+					} finally {
+						tile.width = 0;
+						tile.height = 0;
+					}
 				}
 			}
-		}
 
-		spacedLayers.add(image);
+			initializedTileSampling.add(element.ownerDocument);
+		}
 	}
 
 	images.set(element, {key, image});
