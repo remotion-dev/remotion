@@ -552,55 +552,70 @@ test.for(['sticky', 'fixed', 'nested fixed'] as const)(
 	},
 );
 
-test('keeps scaled baselines in place when opacity creates a layer', async (t) => {
-	if (t.task.file.projectName !== 'chromium') return t.skip();
-	const render = async (top: number) =>
-		(
-			await renderStillOnWeb({
-				composition: {
-					...composition,
-					width: 400,
-					height: 300,
-					component: () => (
-						<div
-							style={{
-								position: 'absolute',
-								inset: 0,
-								font: '200px/300px Arial',
-								transform: 'scale(2)',
-								transformOrigin: '0 0',
-							}}
-						>
+test.for(['opacity', 'mask', 'scaled child'] as const)(
+	'keeps scaled baselines in place across a %s layer',
+	async (mode, t) => {
+		if (t.task.file.projectName !== 'chromium') return t.skip();
+		const render = async (top: number) =>
+			(
+				await renderStillOnWeb({
+					composition: {
+						...composition,
+						width: 800,
+						height: 600,
+						component: () => (
 							<div
 								style={{
-									position: 'relative',
-									top,
-									opacity: 0.5,
-									transform: 'scale(0.5)',
+									position: 'absolute',
+									inset: 0,
+									font: '200px/300px Arial',
+									transform: 'scale(2)',
 									transformOrigin: '0 0',
 								}}
 							>
-								<span>A</span>
-								<span style={{position: 'relative', top: -0.5}}>B</span>
+								<div
+									style={{
+										position: 'relative',
+										top,
+										opacity: mode === 'mask' ? 1 : 0.5,
+										maskImage:
+											mode === 'mask'
+												? 'linear-gradient(black, black)'
+												: undefined,
+										transform: 'scale(0.5)',
+										transformOrigin: '0 0',
+									}}
+								>
+									<div
+										style={{
+											transformOrigin: '0 0',
+											transform:
+												mode === 'scaled child' ? 'scale(2)' : undefined,
+										}}
+									>
+										<span>A</span>
+										<span style={{position: 'relative', top: -0.5}}>B</span>
+									</div>
+								</div>
 							</div>
-						</div>
-					),
-				},
-				frame: 0,
-				scale: 1,
-				licenseKey: 'free-license',
-				inputProps: {},
-				allowHtmlInCanvas: false,
-			})
-		).blob({format: 'png'});
-	const ref = await render(0);
-	for (const top of [0.25, 0.375, -0.375]) {
-		const actual = await render(top);
-		expect((await compareNativePixels(ref, actual)).mismatchedPixels).toBe(0);
-	}
+						),
+					},
+					frame: 0,
+					scale: 1,
+					licenseKey: 'free-license',
+					inputProps: {},
+					allowHtmlInCanvas: false,
+				})
+			).blob({format: 'png'});
+		const ref = await render(0);
+		for (const top of [0.25, 0.375, -0.375]) {
+			const actual = await render(top);
+			expect((await compareNativePixels(ref, actual)).mismatchedPixels).toBe(0);
+		}
 
-	// Crossing the next layout pixel must still move the text.
-	expect(
-		(await countNativePixels(ref, await render(0.5))).mismatchedPixels,
-	).toBeGreaterThan(0);
-});
+		// Crossing the next layout pixel must still move the text.
+		expect(
+			(await countNativePixels(ref, await render(0.5))).mismatchedPixels,
+		).toBeGreaterThan(0);
+	},
+);

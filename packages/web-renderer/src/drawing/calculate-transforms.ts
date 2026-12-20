@@ -572,6 +572,7 @@ export type TextMeasurement = {
 	scrollRoot: Element | null;
 	preserveBaseline: boolean | null;
 	layerTop: number | null;
+	pivotY: number | null;
 	individualY: number;
 	disableTextSnap: boolean | null;
 	translatedTextLayer: boolean;
@@ -609,6 +610,7 @@ const getIndividualTranslation = (
 
 const textOrigin = (): TextMeasurement => ({
 	layerTop: null,
+	pivotY: null,
 	individualY: 0,
 	upscaled: null,
 	scrollRoot: null,
@@ -625,7 +627,10 @@ const composeTransforms = (
 ) => {
 	const matrix = new DOMMatrix();
 	let left = 0;
-	let top = 0;
+	// A child scale snaps relative to the enclosing layer. Its measured
+	// bounds already contain that origin, so only subtract it on the first step.
+	const baseY = text?.pivotY ?? 0;
+	let top = baseY;
 	let textParent: DOMRect | null = null;
 	let pendingX = 0;
 	let pendingY = 0;
@@ -682,7 +687,7 @@ const composeTransforms = (
 			if (text) textParent = bounds;
 			const snap = text ? snapTextOffset : Math.round;
 			left += snap(bounds.left - (parent?.left ?? 0) - pendingX) + pendingX;
-			top += snap(bounds.top - (parent?.top ?? 0) - pendingY) + pendingY;
+			top += snap(bounds.top - (parent?.top ?? baseY) - pendingY) + pendingY;
 			pendingX = 0;
 			pendingY = 0;
 		} else {
@@ -714,7 +719,7 @@ const composeTransforms = (
 			!Number.isInteger(matrix.f + pendingY)
 		) {
 			// Individual translations already appear in the measured glyph rect.
-			text.layerTop = pendingY;
+			text.layerTop = baseY + pendingY;
 		}
 
 		return {matrix, dimensions: sourceRect};
