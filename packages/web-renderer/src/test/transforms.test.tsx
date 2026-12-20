@@ -1754,7 +1754,7 @@ test('keeps the layout bounds of a nested span crossing the camera plane', async
 	).toBe(0);
 });
 
-test.for(['ancestor', 'card'] as const)(
+test.for(['ancestor', 'card', 'tilted parent'] as const)(
 	'keeps a tilted gradient aligned with a translated %s',
 	async (mode, t) => {
 		if (t.task.file.projectName !== 'chromium') return t.skip();
@@ -1766,7 +1766,19 @@ test.for(['ancestor', 'card'] as const)(
 						component: () => (
 							<div
 								style={{
-									translate: mode === 'ancestor' ? '0.25px 0' : undefined,
+									...(mode === 'tilted parent'
+										? {
+												position: 'absolute',
+												left: 30,
+												top: 0,
+												width: 220,
+												height: 140,
+												translate: '0.6px 0',
+												transform: 'rotateX(25deg)',
+											}
+										: {
+												translate: mode === 'ancestor' ? '0.25px 0' : undefined,
+											}),
 								}}
 							>
 								<div

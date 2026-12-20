@@ -678,16 +678,21 @@ const composeTransforms = (
 			}
 
 			if (text) textParent = bounds;
-			// Recover layout units only on axes where a measured translation
-			// was subtracted. Preserve unsnapped precision on the other axis.
-			const snapX = text || pendingX ? snapTextOffset : Math.round;
-			const snapY = text || pendingY ? snapTextOffset : Math.round;
-			left +=
-				snapX(bounds.left - (parent?.left ?? origin?.x ?? 0) - pendingX) +
-				pendingX;
-			top +=
-				snapY(bounds.top - (parent?.top ?? origin?.y ?? 0) - pendingY) +
-				pendingY;
+			// Subtracting two float bounds with a shared translation can put
+			// a half-pixel layout offset just below the rounding boundary, even
+			// when the parent's translation is already part of the cutout.
+			const parentX = parent?.left ?? origin?.x ?? 0;
+			const parentY = parent?.top ?? origin?.y ?? 0;
+			const snapX =
+				text || pendingX || !Number.isInteger(parentX * 64)
+					? snapTextOffset
+					: Math.round;
+			const snapY =
+				text || pendingY || !Number.isInteger(parentY * 64)
+					? snapTextOffset
+					: Math.round;
+			left += snapX(bounds.left - parentX - pendingX) + pendingX;
+			top += snapY(bounds.top - parentY - pendingY) + pendingY;
 			pendingX = 0;
 			pendingY = 0;
 		} else {
