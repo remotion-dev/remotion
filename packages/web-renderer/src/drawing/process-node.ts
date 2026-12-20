@@ -230,6 +230,53 @@ export const getProjectedFill = (
 	return {in3DGroup, ...geometry};
 };
 
+// Chromium positions a tilted card at a snapped layout origin. The DOM
+// still measures its contents relative to the original fractional box.
+// Translate between the two spaces once, keeping CSS motion in the matrix.
+const getTexturePlacement = (
+	element: HTMLElement | SVGElement,
+	transforms: ReturnType<typeof calculateTransforms>,
+) => {
+	const {precompositing, dimensions, totalMatrix, computedStyle} = transforms;
+	if (
+		precompositing.needsMaskImage ||
+		precompositing.needsSvgClip ||
+		precompositing.needsFilterPrecompositing ||
+		(totalMatrix.m14 === 0 &&
+			totalMatrix.m24 === 0 &&
+			totalMatrix.m13 === 0 &&
+			totalMatrix.m23 === 0) ||
+		(Number.isInteger(dimensions.x) &&
+			Number.isInteger(dimensions.y) &&
+			computedStyle.translate === 'none') ||
+		!Number.isInteger(dimensions.width) ||
+		!Number.isInteger(dimensions.height) ||
+		!(element instanceof HTMLDivElement) ||
+		hasPreserve3dParent(element) ||
+		!/Chrome\/|Chromium\//.test(navigator.userAgent)
+	)
+		return null;
+	const projected = transforms.getProjectedFillGeometry();
+	// Motion paths and fractional scrollers retain the original measurement.
+	if (projected.dimensions === dimensions) return null;
+	const left = Math.round(projected.dimensions.x);
+	const top = Math.round(projected.dimensions.y);
+	const dx = left - dimensions.x;
+	const dy = top - dimensions.y;
+	const matrix = projected.matrix.translate(
+		projected.dimensions.x - left,
+		projected.dimensions.y - top,
+	);
+	return {
+		matrix,
+		measure: matrix.translate(dx, dy),
+		toRaster: (rect: DOMRect) =>
+			new DOMRect(rect.x + dx, rect.y + dy, rect.width, rect.height),
+		toLayout: (rect: DOMRect) =>
+			new DOMRect(rect.x - dx, rect.y - dy, rect.width, rect.height),
+	};
+};
+
 export const processNode = async ({
 	textMeasurement,
 	element,
@@ -287,8 +334,18 @@ export const processNode = async ({
 			(textMeasurement.layerTop ?? 0) + internalState.textAncestorY;
 	}
 
-	const {opacity, computedStyle, totalMatrix, dimensions, precompositing} =
-		transforms;
+	const {
+		opacity,
+		computedStyle,
+		totalMatrix: measuredMatrix,
+		dimensions,
+		precompositing,
+	} = transforms;
+	const plane =
+		scale === 1 && precompositing.needs3DTransformViaWebGL && !preserve3d
+			? getTexturePlacement(element, transforms)
+			: null;
+	const totalMatrix = plane?.matrix ?? measuredMatrix;
 	const filterRoot =
 		'filter' in CanvasRenderingContext2D.prototype
 			? null
@@ -469,19 +526,19 @@ export const processNode = async ({
 			const tentativePrecomposeRect =
 				projectedFace?.dimensions ??
 				getPrecomposeRectFor3DTransform({
+					projected: plane !== null,
 					filterRoot,
 					onlyRoot: preserve3d,
 					element,
 					parentRect,
-					matrix: totalMatrix,
+					matrix: plane?.measure ?? totalMatrix,
 				});
 			if (tentativePrecomposeRect) {
-				precomposeRect = roundToExpandRect(
-					getWiderRectAndExpand({
-						firstRect: precomposeRect,
-						secondRect: tentativePrecomposeRect,
-					}),
-				);
+				precomposeRect = getWiderRectAndExpand({
+					firstRect: precomposeRect,
+					secondRect:
+						plane?.toRaster(tentativePrecomposeRect) ?? tentativePrecomposeRect,
+				});
 			} else if (!precompositing.needsFilterPrecompositing) {
 				// Only independently projected children can return to the viewport.
 				return preserve3d
@@ -823,7 +880,7 @@ export const processNode = async ({
 		const tempContext = await createLayer({
 			cssFilterSurface: cssFilter !== null,
 			transparent: true,
-			cutout: layerRect,
+			cutout: plane?.toLayout(layerRect) ?? layerRect,
 			element,
 			logLevel,
 			internalState:

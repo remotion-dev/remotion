@@ -8,10 +8,12 @@ export const getPrecomposeRectFor3DTransform = ({
 	filterRoot,
 	element,
 	onlyRoot,
+	projected,
 	parentRect,
 	matrix,
 }: {
 	onlyRoot: boolean;
+	projected: boolean;
 	filterRoot: Element | null;
 	element: HTMLElement | SVGElement;
 	parentRect: DOMRect;
@@ -21,7 +23,7 @@ export const getPrecomposeRectFor3DTransform = ({
 		element,
 		{
 			includePaintOutsets: true,
-			scope: onlyRoot ? 'root' : 'subtree',
+			scope: onlyRoot ? 'root' : projected ? 'projected-subtree' : 'subtree',
 			filterRoot,
 		},
 		true,

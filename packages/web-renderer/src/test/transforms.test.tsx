@@ -15,6 +15,7 @@ import {accumulatedTransforms} from './fixtures/accumulated-transforms';
 import {complexNestedSvg} from './fixtures/complex-nested-svg';
 import '../symbol-dispose';
 import {flexPositionedScaled} from './fixtures/flex-positioned-scaled';
+import {fractionalCard} from './fixtures/fractional-card';
 import {inside3dTransform} from './fixtures/inside-3d-transform';
 import {multiLevelTransformOrigins} from './fixtures/multi-level-transform-origins';
 import {nestedTranslateScale} from './fixtures/nested-translate-scale';
@@ -39,7 +40,11 @@ import {orthographic} from './fixtures/transforms/orthographic';
 import {withMargin} from './fixtures/transforms/with-margin';
 import {withNegativeMargin} from './fixtures/transforms/with-negative-margin';
 import {unwrapped} from './fixtures/unwrapped';
-import {captureNativeReference, compareNativePixels} from './native-reference';
+import {
+	captureNativeReference,
+	compareNativePixels,
+	countNativePixels,
+} from './native-reference';
 import {testImage} from './utils';
 
 test('should be able to deal with a simple transform directly on the element', async () => {
@@ -1585,3 +1590,31 @@ test('measures the active offset-path when restoring a variable offset shorthand
 	transition.currentTime = 1500;
 	expect(getComputedStyle(el).offsetPath).toBe('none');
 });
+
+test.for(['perspective', 'orthographic', 'translated'] as const)(
+	'aligns a fractional %s card with its layout origin',
+	async (mode, t) => {
+		if (t.task.file.projectName !== 'chromium') return t.skip();
+		const frames = await renderFramesOnWeb({
+			composition: fractionalCard(mode),
+			frames: [0, 1, 2, 3],
+			inputProps: {},
+			allowHtmlInCanvas: false,
+			licenseKey: 'free-license',
+		});
+		const [reference, near, half, moved] = await Promise.all(
+			frames.map((frame) => frame.blob({format: 'png'})),
+		);
+		// Chrome paints these three layout offsets on the same plane. Once the
+		// origin crosses the next pixel the card must actually move.
+		for (const actual of [near, half]) {
+			expect(
+				(await compareNativePixels(reference, actual)).mismatchedPixels,
+			).toBe(0);
+		}
+
+		expect(
+			(await countNativePixels(reference, moved)).mismatchedPixels,
+		).toBeGreaterThan(0);
+	},
+);
