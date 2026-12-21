@@ -164,7 +164,7 @@ export const getLayerReorder = ({
       return drop;
     }
 
-    if (!drop.changesOrder || !drop.item?.nodePathInfo) {
+    if (drop.target === null) {
       return { canDrop: false, reason: "no-change" };
     }
 
@@ -174,7 +174,7 @@ export const getLayerReorder = ({
         nodes: sources.sources.sourceInfos.map((info) =>
           toNode(info.sequenceSubscriptionKey),
         ),
-        target: toNode(drop.item.nodePathInfo.sequenceSubscriptionKey),
+        target: toNode(drop.target.sequenceSubscriptionKey),
         position: drop.position,
       },
     };

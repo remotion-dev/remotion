@@ -487,9 +487,12 @@ test('getTimelineSeriesReorderTarget() keeps a clip without an end last', () => 
 		return target.canDrop
 			? {
 					canDrop: true,
-					item: target.item?.sequence.id ?? null,
+					target:
+						target.target === null
+							? null
+							: items.find((item) => item.nodePathInfo === target.target)
+									?.sequence.id,
 					position: target.position,
-					changesOrder: target.changesOrder,
 				}
 			: target;
 	};
@@ -498,39 +501,33 @@ test('getTimelineSeriesReorderTarget() keeps a clip without an end last', () => 
 	const infinite = seriesItems({durationInFrames: Infinity});
 	expect(drop(finite, 's1', [], 2)).toEqual({
 		canDrop: true,
-		item: 's3',
+		target: 's3',
 		position: 'before',
-		changesOrder: true,
 	});
 	expect(drop(finite, 's1', [], 3)).toEqual({
 		canDrop: true,
-		item: 's3',
+		target: 's3',
 		position: 'after',
-		changesOrder: true,
 	});
 	expect(drop(finite, 's1', [], 0)).toEqual({
 		canDrop: true,
-		item: 's2',
+		target: null,
 		position: 'before',
-		changesOrder: false,
 	});
 	expect(drop(finite, 's1', [], 1)).toEqual({
 		canDrop: true,
-		item: 's2',
+		target: null,
 		position: 'before',
-		changesOrder: false,
 	});
 	expect(drop(finite, 's3', [s1, s3], 1)).toEqual({
 		canDrop: true,
-		item: 's2',
+		target: 's2',
 		position: 'before',
-		changesOrder: true,
 	});
 	expect(drop(infinite, 's1', [], 2)).toEqual({
 		canDrop: true,
-		item: 's3',
+		target: 's3',
 		position: 'before',
-		changesOrder: true,
 	});
 	expect(drop(infinite, 's1', [], 3)).toEqual({
 		canDrop: false,
@@ -542,9 +539,8 @@ test('getTimelineSeriesReorderTarget() keeps a clip without an end last', () => 
 	});
 	expect(drop(infinite, 's3', [], 2)).toEqual({
 		canDrop: true,
-		item: 's2',
+		target: null,
 		position: 'after',
-		changesOrder: false,
 	});
 
 	const repeatedLast = seriesItems({durationInFrames: 30, count: 2});
@@ -554,9 +550,8 @@ test('getTimelineSeriesReorderTarget() keeps a clip without an end last', () => 
 	});
 	expect(drop(repeatedLast, 's1', [], 1)).toEqual({
 		canDrop: true,
-		item: 's2',
+		target: null,
 		position: 'before',
-		changesOrder: false,
 	});
 
 	const notSibling = [

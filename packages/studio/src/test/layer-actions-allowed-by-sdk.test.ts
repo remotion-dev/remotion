@@ -645,13 +645,13 @@ test(
 					});
 					if (!drop.canDrop) {
 						count(`series drop: ${drop.reason}`);
-					} else if (!drop.changesOrder || drop.item === null) {
+					} else if (drop.target === null) {
 						count('series drop: no change');
 					} else {
 						const result = reorderNodes({
 							project,
 							nodes: sourceInfos.map(nodeOf),
-							target: nodeOf(drop.item.nodePathInfo),
+							target: nodeOf(drop.target),
 							position: drop.position,
 						});
 						const after = applyCodemodChanges(project, result.changes).files[

@@ -27,7 +27,7 @@ export const getSeriesDropIndicator = ({
   seamIndex: number;
 }) => {
   const drop = getTimelineSeriesReorderTarget({sources, seamIndex});
-  return drop.canDrop && drop.changesOrder ? seamIndex : null;
+  return drop.canDrop && drop.target !== null ? seamIndex : null;
 };
 ```
 
@@ -57,17 +57,13 @@ A `TimelineSeriesReorderTarget` object with the following properties:
 
 Whether the clips can be dropped at this seam.
 
-### item
+### target
 
-Only set if `canDrop` is `true`. The clip that is not moved and that the moved clips are dropped next to, as the `target` of [`reorderNodes()`](/docs/codemods/reorder-nodes). `null` if all clips of the series move.
+Only set if `canDrop` is `true`. The `nodePathInfo` of the clip that is not moved and that the moved clips are dropped next to, as the `target` of [`reorderNodes()`](/docs/codemods/reorder-nodes). `null` if the clips are already in this order. Do not change the source code then.
 
 ### position
 
-Only set if `canDrop` is `true`. `'before'` or `'after'` `item`.
-
-### changesOrder
-
-Only set if `canDrop` is `true`. `false` if the clips are already in this order. Do not change the source code then.
+Only set if `canDrop` is `true`. `'before'` or `'after'` `target`.
 
 ### reason
 
