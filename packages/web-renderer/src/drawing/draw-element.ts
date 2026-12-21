@@ -16,6 +16,7 @@ import {drawBackground} from './draw-background';
 import {drawBorder} from './draw-border';
 import {drawBorderRadius} from './draw-box-shadow';
 import {
+	drawInlineOutline,
 	drawOutline,
 	parseOutlineWidth,
 	parseOutlineOffset,
@@ -742,13 +743,18 @@ export const drawElement = async ({
 	const filtered =
 		internalState.filteredLayer === element &&
 		computedStyle.filter.includes('blur(');
-	const slices =
+	const needsInlinePath = outlined
+		? computedStyle.outlineStyle === 'solid' &&
+			computedStyle.borderRadius === '0px' &&
+			computedStyle.backgroundImage === 'none' &&
+			computedStyle.writingMode === 'horizontal-tb'
+		: computedStyle.borderRadius !== '0px' ||
+			computedStyle.backgroundImage !== 'none';
+	const lines =
 		inlineFragments &&
 		inlineFragments.length > 1 &&
-		!outlined &&
 		!decorated &&
-		(computedStyle.borderRadius !== '0px' ||
-			computedStyle.backgroundImage !== 'none')
+		needsInlinePath
 			? Array.from(inlineFragments, (line) =>
 					snapGradientBox(
 						new DOMRect(
@@ -760,7 +766,10 @@ export const drawElement = async ({
 					),
 				)
 			: null;
+	const outlineLines = outlined ? lines : null;
+	const slices = outlined ? null : lines;
 	const paintedRoundedFill =
+		!outlineLines &&
 		!shadowBox &&
 		!hidden &&
 		// Generated children can cover inset outlines. Keep their paint order
@@ -941,7 +950,10 @@ export const drawElement = async ({
 			})) === true;
 	}
 
-	if (drawBoxOutline) {
+	// Negative offsets can cover glyphs. Paint after the children in this element's coordinate space.
+	const outlineTransform =
+		drawBoxOutline && outlineLines ? context.getTransform() : null;
+	if (drawBoxOutline && !outlineLines) {
 		const outline = () =>
 			drawOutline({ctx: context, rect, borderRadius, computedStyle});
 		if (!paintedInset) outline();
@@ -1005,6 +1017,11 @@ export const drawElement = async ({
 			// overflow: hidden saves the canvas state after the filter is set.
 			// Restore it first so it does not reapply the filter after it is reset.
 			finishOverflow();
+			if (outlineTransform && outlineLines) {
+				context.setTransform(outlineTransform);
+				drawInlineOutline(context, outlineLines, computedStyle, rect);
+			}
+
 			finishFilter();
 			finishClipPath();
 			// Both clips save the canvas state while this element's transform is

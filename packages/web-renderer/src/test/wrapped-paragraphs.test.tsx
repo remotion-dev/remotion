@@ -36,7 +36,7 @@ test('a wrapped highlight follows the text on each line', async (t) => {
 		composition: {
 			id: 'WrappedHighlight',
 			width: chromium ? 1172 : 360,
-			height: 192,
+			height: chromium ? 384 : 192,
 			fps: 30,
 			durationInFrames: 1,
 			component: () => (
@@ -90,6 +90,34 @@ test('a wrapped highlight follows the text on each line', async (t) => {
 											backgroundImage:
 												'linear-gradient(90deg, red 50%, blue 50%)',
 											boxDecorationBreak: mode,
+										}}
+									>
+										moment deserves
+									</span>{' '}
+									a second look
+								</div>
+							))
+						: null}
+					{chromium
+						? [0, -2].map((offset, index) => (
+								<div
+									key={offset}
+									style={{
+										position: 'absolute',
+										top: 200,
+										left: 40 + index * 460,
+										width: 400,
+										color: 'white',
+										font: 'bold 40px/46px Arial',
+										textAlign: 'center',
+									}}
+								>
+									Every{' '}
+									<span
+										style={{
+											outline: '2px solid #66ff66',
+											outlineOffset: offset,
+											backgroundColor: offset === 0 ? 'transparent' : '#d63626',
 										}}
 									>
 										moment deserves
