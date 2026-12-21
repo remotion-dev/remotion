@@ -217,7 +217,6 @@ export const getKeyframeOutputTypeForSchemaField = ({
 	return field ? KEYFRAME_FIELD_TYPE_OUTPUT_TYPE[field.type] : null;
 };
 
-/** The `output` option written when a static field gets its first keyframe. */
 export const getDefaultKeyframeOutput = ({
 	schema,
 	key,

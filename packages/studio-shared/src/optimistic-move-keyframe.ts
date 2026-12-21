@@ -3,6 +3,7 @@ import type {
 	CanUpdateSequencePropsResponse,
 	CanUpdateSequencePropStatus,
 } from 'remotion';
+import {getEasingIndexToRemove} from './optimistic-delete-keyframe';
 import {updateSourcePropStatus} from './update-source-prop-status';
 
 export type OptimisticKeyframeMove = {
@@ -119,15 +120,13 @@ const removeEasingForRemovedKeyframes = ({
 			break;
 		}
 
-		// Same as the codemod: drop the segment after the removed keyframe,
-		// or the one before it if it was the last keyframe.
-		const keyframeCountBeforeRemoval = keyframeCount - removalIndex;
-		const easingIndexToRemove =
-			removedKeyframeIndex > 0 &&
-			removedKeyframeIndex === keyframeCountBeforeRemoval - 1
-				? removedKeyframeIndex - 1
-				: removedKeyframeIndex;
-		nextEasing.splice(easingIndexToRemove, 1);
+		nextEasing.splice(
+			getEasingIndexToRemove({
+				removedKeyframeIndex,
+				keyframeCountBeforeRemoval: keyframeCount - removalIndex,
+			}),
+			1,
+		);
 	}
 
 	return nextEasing;

@@ -13,9 +13,6 @@ import {
 } from '../update-keyframes';
 import {lineContainingToNodePath} from './node-path-test-utils';
 
-// While a keyframe change saves, Studio and the SDK show an optimistic value.
-// It must be the value that is read from the written code afterwards.
-
 const readStatus = ({
 	source,
 	element,
