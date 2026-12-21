@@ -707,7 +707,13 @@ const composeTransforms = (
 			text.layerTop = pendingY;
 		}
 
-		return {matrix, dimensions: sourceRect};
+		return {
+			matrix,
+			dimensions: sourceRect,
+			layerOffset: textParent
+				? {x: textParent.left - left, y: textParent.top - top}
+				: null,
+		};
 	}
 
 	const dimensions = snapLayers
@@ -1519,6 +1525,19 @@ export const calculateTransforms = ({
 		return {x, y};
 	};
 
+	// Both text and isolated opacity layers use the layout origin before
+	// applying CSS scale. Keep the original client rect for the layer walk.
+	const getSnappedLayer = (inherited: {x: number; y: number} | null) => {
+		if (!hasCssTransform || !canSnapText(null)) return null;
+		const measurement: TextMeasurement = {
+			layerTop: null,
+			upscaled: null,
+			disableTextSnap: null,
+			onlyBackgroundClipText: null,
+		};
+		return composeTransforms(transforms, true, measurement, inherited);
+	};
+
 	return {
 		dimensions: snapSvg ? paintBox : dimensions,
 		canSnapText,
@@ -1559,20 +1578,8 @@ export const calculateTransforms = ({
 		},
 		// Wrapped text is painted as block content without a measurement span.
 		// Resolve its layer origin only when the SVG text path is actually used.
-		getTextMatrix: () =>
-			hasCssTransform && canSnapText(null)
-				? composeTransforms(
-						transforms,
-						true,
-						{
-							layerTop: null,
-							upscaled: null,
-							disableTextSnap: null,
-							onlyBackgroundClipText: null,
-						},
-						null,
-					).matrix
-				: null,
+		getTextMatrix: () => getSnappedLayer(null)?.matrix ?? null,
+		getSnappedLayer,
 		getProjectedFillGeometry: () =>
 			// Preserve fractional motion on the card and its ancestors.
 			!hasMotionPath &&

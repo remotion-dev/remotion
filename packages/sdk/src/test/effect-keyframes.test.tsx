@@ -184,16 +184,28 @@ test('changes of an effect parameter name the effect', () => {
 	for (const effectIndex of [null, 0, 1]) {
 		const field = target(effectIndex);
 		const changes: (EditorKeyframeChange | null)[] = [
-			getEditorKeyframeToggle({...field, frame: 10, durationInFrames: 100})
-				.change,
-			getEditorKeyframeToggle({...field, frame: 15, durationInFrames: 100})
-				.change,
-			getEditorKeyframeValueChange({...field, frame: 10, value: 7}),
-			getEditorKeyframeEasingChange({
+			getEditorKeyframeToggle({
 				...field,
-				segmentIndex: 0,
-				easing: {type: 'linear'},
-			}),
+				optimisticValue: null,
+				defaultValue: null,
+				frame: 10,
+				durationInFrames: 100,
+			}).change,
+			getEditorKeyframeToggle({
+				...field,
+				optimisticValue: null,
+				defaultValue: null,
+				frame: 15,
+				durationInFrames: 100,
+			}).change,
+			getEditorKeyframeValueChange({...field, sourceFrame: 10, value: 7}),
+			((result) => (result.canEdit ? result.change : null))(
+				getEditorKeyframeEasingChange({
+					...field,
+					segmentIndex: 0,
+					easing: {type: 'linear'},
+				}),
+			),
 			getEditorKeyframeSettingsChange({
 				...field,
 				settings: getEditorKeyframeSettings(propStatus),

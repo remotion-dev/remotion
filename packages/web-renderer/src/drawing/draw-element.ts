@@ -26,10 +26,11 @@ import {getBoxBasedOnBackgroundClip} from './get-padding-box';
 import {hasPreserve3dParent} from './isolation';
 import {getLinearLayers} from './linear-layers';
 import {setOverflow} from './overflow';
-import {parseOverflowClipMargin} from './overflow-clip';
+import {hasScrollableOverflow, parseOverflowClipMargin} from './overflow-clip';
 import {canRoundBackdrop} from './round-backdrop';
 import {drawRoundedFill} from './rounded-fill';
 import {setTransform} from './transform';
+import {transformDOMRect} from './transform-rect-with-matrix';
 
 export {prepareShadowBox} from './paint-shadow-box';
 
@@ -428,10 +429,17 @@ export const drawElement = async ({
 			);
 		}
 
-		if (root && root.contains(element) && !colorFilter) {
+		if (
+			root &&
+			root.contains(element) &&
+			!colorFilter &&
+			(totalMatrix.a === 0 || totalMatrix.b === 0)
+		) {
 			const style = getComputedStyle(root);
-			const clipX = style.overflowX === 'clip' || style.overflowX === 'hidden';
-			const clipY = style.overflowY === 'clip' || style.overflowY === 'hidden';
+			const clipBoth =
+				style.overflow === 'hidden' || hasScrollableOverflow(style);
+			const clipX = clipBoth || style.overflowX === 'clip';
+			const clipY = clipBoth || style.overflowY === 'clip';
 			if (clipX || clipY) {
 				const {box: clipBoxType, margin} = parseOverflowClipMargin(
 					style,
@@ -452,21 +460,28 @@ export const drawElement = async ({
 					),
 				);
 
-				// The reference browser snaps layout edges before scaling.
-				// Intersect in panel space. The sample is translated when drawn.
-				const originX = parentRect.left + totalMatrix.e;
-				const originY = parentRect.top + totalMatrix.f;
-				const x = clipX ? clip.left - originX : panel.x;
-				const y = clipY ? clip.top - originY : panel.y;
-				sample = getNarrowerRect({
-					firstRect: panel,
+				const matrix = totalMatrix.translate(parentRect.left, parentRect.top);
+				const viewport = transformDOMRect({rect: panel, matrix});
+				if (rotated) {
+					viewport.x = Math.round(viewport.x * scale) / scale;
+					viewport.y = Math.round(viewport.y * scale) / scale;
+				}
+
+				const intersection = getNarrowerRect({
+					firstRect: viewport,
 					secondRect: new DOMRect(
-						x,
-						y,
-						clipX ? clip.right - originX - x : panel.width,
-						clipY ? clip.bottom - originY - y : panel.height,
+						clipX ? clip.left : viewport.left,
+						clipY ? clip.top : viewport.top,
+						clipX ? clip.width : viewport.width,
+						clipY ? clip.height : viewport.height,
 					),
 				});
+				if (intersection.width > 0 && intersection.height > 0) {
+					sample = transformDOMRect({
+						rect: intersection,
+						matrix: matrix.inverse(),
+					});
+				}
 			}
 		}
 
@@ -699,7 +714,7 @@ export const drawElement = async ({
 			drawBorderRadius({
 				ctx: context,
 				computedStyle,
-				rect,
+				rect: borderBox,
 				borderRadius,
 				inset: false,
 			});
@@ -766,7 +781,7 @@ export const drawElement = async ({
 			drawBorderRadius({
 				ctx: context,
 				computedStyle,
-				rect,
+				rect: borderBox,
 				borderRadius,
 				inset: true,
 			});
