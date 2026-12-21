@@ -1605,7 +1605,37 @@ export const processNode = async ({
 		rect.y = cover.dimensions.y - parentRect.y;
 	}
 
-	const {cleanupAfterChildren} = await drawElement({
+	const getBackdropState = (tinted: boolean) => {
+		const outer = transforms.getOuterTranslation();
+		// Each new transform walk must include translations above the panel.
+		return {
+			...internalState,
+			disableTextSnap:
+				internalState.disableTextSnap || !transforms.canSnapText(scale > 1),
+			backdropRoot: {
+				element,
+				tinted,
+				// The clip is measured in viewport coordinates before the child cutout.
+				snapClip: (box: DOMRect) =>
+					transforms.snapGradientBox(
+						box,
+						new DOMRect(),
+						internalState.layoutTranslation,
+					),
+			},
+			textAncestorY:
+				internalState.textAncestorY + transforms.getTextAncestorY(),
+			layoutTranslation: {
+				scrollRoot: internalState.layoutTranslation.scrollRoot ?? rootElement,
+				x: internalState.layoutTranslation.x + outer.x,
+				y: internalState.layoutTranslation.y + outer.y,
+			},
+		};
+	};
+
+	const {cleanupAfterChildren, backdrop} = await drawElement({
+		getBackdropState,
+		waitForPageResponsiveness,
 		shadowBox: shadowBox?.draw ?? null,
 		rect,
 		computedStyle,
@@ -1646,6 +1676,36 @@ export const processNode = async ({
 		scale,
 		hidden,
 	});
+
+	if (backdrop === 'painted') return {type: 'captured-subtree'};
+	if (backdrop) {
+		const layer = await createLayer({
+			element,
+			cutout: backdrop,
+			transparent: true,
+			cssFilterSurface: false,
+			logLevel,
+			internalState: getBackdropState(false),
+			onlyBackgroundClipText: false,
+			scale,
+			waitForPageResponsiveness,
+			onlyRoot: false,
+		});
+		context.save();
+		try {
+			context.resetTransform();
+			context.drawImage(
+				layer.canvas,
+				Math.round((backdrop.x - parentRect.x) * scale),
+				Math.round((backdrop.y - parentRect.y) * scale),
+			);
+		} finally {
+			context.restore();
+			layer.canvas.width = 0;
+		}
+
+		return {type: 'captured-subtree'};
+	}
 
 	if (applyOpacityToChild) {
 		const restore = setOpacity({ctx: context, opacity});
