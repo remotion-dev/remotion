@@ -115,3 +115,58 @@ test.runIf(server.browser === 'chromium')(
 		});
 	},
 );
+const ClipEligibility = () => {
+	const boxless = useCurrentFrame() === 1;
+	return (
+		<div style={{position: 'absolute', inset: 0, background: 'blue'}}>
+			<div style={{transform: 'scale(4)', transformOrigin: '0 0'}}>
+				<svg width={1} height={1} style={{position: 'absolute'}} />
+				<div
+					style={{
+						position: 'absolute',
+						left: 2.25,
+						top: 1,
+						width: 6,
+						height: 4,
+						display: boxless ? 'contents' : 'block',
+						overflow: 'hidden',
+						background: 'red',
+					}}
+				>
+					{!boxless && (
+						<div style={{position: 'absolute', inset: 0, background: 'blue'}} />
+					)}
+					<canvas
+						ref={(node) => {
+							if (node) node.getContext('2d')!.fillRect(0, 0, 6, 4);
+						}}
+						width={6}
+						height={4}
+						style={{
+							display: boxless ? 'block' : 'none',
+							imageRendering: 'pixelated',
+						}}
+					/>
+				</div>
+			</div>
+		</div>
+	);
+};
+
+test.runIf(server.browser === 'chromium')(
+	'ignores hidden canvases and boxless clips when aligning wrappers',
+	async () => {
+		const clip = {
+			...composition,
+			id: 'ClipEligibility',
+			width: 40,
+			height: 24,
+			component: ClipEligibility,
+			durationInFrames: 2,
+		};
+		await expectNativePixels({
+			columns: 2,
+			cases: [0, 1].map((frame) => ({composition: clip, frame})),
+		});
+	},
+);

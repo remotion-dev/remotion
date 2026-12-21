@@ -57,6 +57,7 @@ import {
 	wrapsSingleFill,
 	setOpacity,
 } from './opacity';
+import {canApplyOverflowClip} from './overflow-clip';
 import {roundToExpandRect} from './round-to-expand-rect';
 import {scaleRect} from './scale-rect';
 import {createSvgClipMask, drawWebKitClipFill} from './svg-clip-mask';
@@ -319,7 +320,16 @@ export const processNode = async ({
 			: (computedStyle.overflow === 'hidden' ||
 					computedStyle.overflowX === 'clip' ||
 					computedStyle.overflowY === 'clip') &&
-				element.querySelector('canvas') !== null) &&
+				element.childNodes.length === 1 &&
+				element.firstElementChild instanceof HTMLCanvasElement &&
+				canApplyOverflowClip(
+					element,
+					computedStyle,
+					computedStyle.overflowX === 'visible'
+						? computedStyle.overflowY
+						: computedStyle.overflowX,
+				) &&
+				element.firstElementChild.getClientRects().length > 0) &&
 		!hasTranslatedBounds(element, {
 			allowIdentityTransform: true,
 			checkScroll: true,
