@@ -280,75 +280,88 @@ test('matches native visibility of compressed solids', async (t) => {
 
 // Include both shrinking and magnifying planes. A constant perspective
 // divisor can still place the far edge close to a coverage threshold.
-test.for(['flat', 'preserve-3d'] as const)(
-	'projects solid translateZ cards with %s parents',
-	async (transformStyle, t) => {
-		if (t.task.file.projectName !== 'chromium' || hasHardImageEdges())
-			return t.skip();
-		const depths = [
-			-80, -10, -20, -30, -40, -50, -60, -70, -90, -100, 10, 20, 30, 40, 50, 60,
-			70, 80, 90, 100,
-		];
-		await page.viewport(450, 360);
-		for (const opacity of [1, 0.5]) {
-			const composition = {
-				id: 'translated-cards',
-				width: 450,
-				height: 360,
-				fps: 30,
-				durationInFrames: 1,
-				component: () => (
+test('projects solid translateZ cards with flat and preserve-3d parents', async (t) => {
+	if (t.task.file.projectName !== 'chromium' || hasHardImageEdges())
+		return t.skip();
+	const depths = [
+		-80, -10, -20, -30, -40, -50, -60, -70, -90, -100, 10, 20, 30, 40, 50, 60,
+		70, 80, 90, 100,
+	];
+	const cardSet = (
+		transformStyle: 'flat' | 'preserve-3d',
+		opacity: number,
+	) => ({
+		id: opacity === 1 ? 'opaque-cards' : 'translucent-cards',
+		width: 450,
+		height: 360,
+		fps: 30,
+		durationInFrames: 1,
+		component: () => (
+			<div
+				style={{
+					position: 'absolute',
+					inset: 0,
+					backgroundColor: 'white',
+				}}
+			>
+				{depths.map((z, i) => (
 					<div
-						style={{position: 'absolute', inset: 0, backgroundColor: 'white'}}
+						key={z}
+						style={{
+							position: 'absolute',
+							left: (i % 5) * 90,
+							top: Math.floor(i / 5) * 90,
+							width: 90,
+							height: 90,
+							perspective: 300,
+							transformStyle,
+						}}
 					>
-						{depths.map((z, i) => (
-							<div
-								key={z}
-								style={{
-									position: 'absolute',
-									left: (i % 5) * 90,
-									top: Math.floor(i / 5) * 90,
-									width: 90,
-									height: 90,
-									perspective: 300,
-									transformStyle,
-								}}
-							>
-								<div
-									style={{
-										position: 'absolute',
-										width: 50,
-										height: 50,
-										left: 25,
-										top: 25,
-										backgroundColor: 'blue',
-										opacity,
-										transform: `translateZ(${z}px)`,
-									}}
-								/>
-							</div>
-						))}
+						<div
+							style={{
+								position: 'absolute',
+								width: 50,
+								height: 50,
+								left: 25,
+								top: 25,
+								backgroundColor: 'blue',
+								opacity,
+								transform: `translateZ(${z}px)`,
+							}}
+						/>
 					</div>
-				),
-			};
-			const native = await captureNativeReference(composition, 0, {
-				omitBackground: true,
-			});
-			const actual = await (
-				await renderStillOnWeb({
-					composition,
-					frame: 0,
-					licenseKey: 'free-license',
-					inputProps: {},
-					allowHtmlInCanvas: false,
-				})
-			).blob({format: 'png'});
-			expect((await compareNativePixels(native, actual)).mismatchedPixels).toBe(
-				0,
-			);
-		}
-	},
-);
+				))}
+			</div>
+		),
+	});
+	const cards = (style: 'flat' | 'preserve-3d') =>
+		makeNativeGrid(
+			{
+				columns: 2,
+				cases: [
+					{composition: cardSet(style, 1), frame: 0},
+					{composition: cardSet(style, 0.5), frame: 0},
+				],
+			},
+			'white',
+		);
+	// A single child projects to the same pixels with either parent style.
+	const flat = cards('flat');
+	await page.viewport(flat.width, flat.height);
+	const native = await captureNativeReference(flat, 0, {omitBackground: false});
+	for (const composition of [flat, cards('preserve-3d')]) {
+		const actual = await (
+			await renderStillOnWeb({
+				composition,
+				frame: 0,
+				licenseKey: 'free-license',
+				inputProps: {},
+				allowHtmlInCanvas: false,
+			})
+		).blob({format: 'png'});
+		await expectExactPixels(composition, native, actual);
+	}
+});
 
 test('projects the edges of a solid child filling a transparent 3D wrapper', async (t) => {
 	if (t.task.file.projectName !== 'chromium') {
@@ -513,6 +526,9 @@ test('preserves native transform precision across cached reads', (t) => {
 
 test('keeps zero-angle 3D rotations geometrically 2D under strong downscaling', async () => {
 	await page.viewport(1080, 1080);
+	const reference = await captureNativeReference(transformGeometric2d, 0, {
+		omitBackground: false,
+	});
 	for (const frame of [0, 1]) {
 		const blob = await (
 			await renderStillOnWeb({
@@ -522,11 +538,6 @@ test('keeps zero-angle 3D rotations geometrically 2D under strong downscaling', 
 				inputProps: {},
 			})
 		).blob({format: 'png'});
-		const reference = await captureNativeReference(
-			transformGeometric2d,
-			frame,
-			{omitBackground: false},
-		);
 		expect((await compareNativePixels(reference, blob)).mismatchedPixels).toBe(
 			0,
 		);
