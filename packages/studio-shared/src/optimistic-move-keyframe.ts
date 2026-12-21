@@ -42,6 +42,7 @@ const getMovedKeyframes = ({
 		{status: 'keyframed'}
 	>['keyframes'];
 	removedKeyframeIndexes: number[];
+	sortedKeyframeIndexes: number[];
 } | null => {
 	if (status.status !== 'keyframed') {
 		return null;
@@ -53,7 +54,11 @@ const getMovedKeyframes = ({
 	}
 
 	if (moveMap.size === 0) {
-		return {keyframes: status.keyframes, removedKeyframeIndexes: []};
+		return {
+			keyframes: status.keyframes,
+			removedKeyframeIndexes: [],
+			sortedKeyframeIndexes: status.keyframes.map((_, index) => index),
+		};
 	}
 
 	const frames = new Set(status.keyframes.map((keyframe) => keyframe.frame));
@@ -92,9 +97,14 @@ const getMovedKeyframes = ({
 		nextFrames.add(keyframe.frame);
 	}
 
+	const sortedKeyframeIndexes = nextKeyframes
+		.map((_, index) => index)
+		.sort((a, b) => nextKeyframes[a].frame - nextKeyframes[b].frame);
+
 	return {
-		keyframes: nextKeyframes.sort((a, b) => a.frame - b.frame),
+		keyframes: sortedKeyframeIndexes.map((index) => nextKeyframes[index]),
 		removedKeyframeIndexes,
+		sortedKeyframeIndexes,
 	};
 };
 
@@ -156,10 +166,33 @@ export const moveKeyframesInPropStatus = ({
 		removedKeyframeIndexes: moved.removedKeyframeIndexes,
 	});
 
+	// Same as the move codemod: an easing stays with its line if both
+	// keyframes of the line are still next to each other after sorting.
+	const {sortedKeyframeIndexes} = moved;
+	const keptSegmentIndexes = new Set(
+		sortedKeyframeIndexes.filter(
+			(keyframeIndex, sortedIndex) =>
+				sortedKeyframeIndexes[sortedIndex + 1] === keyframeIndex + 1,
+		),
+	);
+	const otherEasings = easing.filter(
+		(_, segmentIndex) => !keptSegmentIndexes.has(segmentIndex),
+	);
+	const sortedEasing =
+		easing.length === sortedKeyframeIndexes.length - 1
+			? sortedKeyframeIndexes
+					.slice(0, -1)
+					.map((keyframeIndex) =>
+						keptSegmentIndexes.has(keyframeIndex)
+							? easing[keyframeIndex]
+							: otherEasings.shift()!,
+					)
+			: easing;
+
 	return {
 		...status,
 		keyframes: moved.keyframes,
-		easing,
+		easing: sortedEasing,
 	};
 };
 
