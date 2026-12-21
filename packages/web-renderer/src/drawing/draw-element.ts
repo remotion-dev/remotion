@@ -140,7 +140,25 @@ export const drawElement = async ({
 		context.globalCompositeOperation === 'source-over'
 	) {
 		const drawBackdrop = colorFilter ? drawBackdropColor : drawBackdropBlur;
+		const plane =
+			chromiumBackdrop && internalState.projectedBackdrop?.element === element
+				? internalState.projectedBackdrop
+				: null;
+		// The projection can crop a panel that extends beyond the viewport.
+		const panel =
+			plane && scale === 1 && !radius
+				? getNarrowerRect({
+						firstRect: snapGradientBox(rect),
+						secondRect: new DOMRect(
+							0,
+							0,
+							context.canvas.width,
+							context.canvas.height,
+						),
+					})
+				: rect;
 		const options: Parameters<typeof drawBackdrop>[0] = {
+			plane,
 			colorState: chromiumBackdrop ? internalState : null,
 			paintCaption:
 				drawContent &&
@@ -182,10 +200,10 @@ export const drawElement = async ({
 			context,
 			ownerDocument: element.ownerDocument,
 			filter: computedStyle.backdropFilter,
-			left: (rect.x + (rotated ? 0 : totalMatrix.e)) * scale,
-			top: (rect.y + (rotated ? 0 : totalMatrix.f)) * scale,
-			width: rect.width * scale,
-			height: rect.height * scale,
+			left: (panel.x + (rotated ? 0 : totalMatrix.e)) * scale,
+			top: (panel.y + (rotated ? 0 : totalMatrix.f)) * scale,
+			width: panel.width * scale,
+			height: panel.height * scale,
 			scale,
 		};
 		blurred = rotated

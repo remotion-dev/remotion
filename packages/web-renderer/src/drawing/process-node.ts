@@ -869,6 +869,25 @@ export const processNode = async ({
 			filter &&
 			!filter.includes('url(') &&
 			getLinearLayers(computedStyle) !== null;
+		// A rounded backdrop needs the original border box for its mask.
+		// Cropping the box before painting creates corners at the viewport edge.
+		if (
+			is3DPrecomposition &&
+			scale === 1 &&
+			computedStyle.backdropFilter &&
+			computedStyle.backdropFilter !== 'none' &&
+			parseFloat(computedStyle.borderRadius) > 0
+		) {
+			const expanded = roundToExpandRect(
+				getWiderRectAndExpand({
+					firstRect: precomposeRect,
+					secondRect: dimensions,
+				}),
+			);
+			if (expanded.width <= 4096 && expanded.height <= 4096)
+				precomposeRect = expanded;
+		}
+
 		const fullLayer = getPrecomposedLayerGeometry({
 			dimensions,
 			precomposeRect,
@@ -969,6 +988,22 @@ export const processNode = async ({
 			!('filter' in OffscreenCanvasRenderingContext2D.prototype)
 				? filter
 				: null;
+		// The isolated layer is initially transparent. Its root must sample the
+		// paint behind the plane before filtering in local coordinates.
+		const projectedBackdrop =
+			is3DPrecomposition &&
+			computedStyle.backdropFilter &&
+			computedStyle.backdropFilter !== 'none' &&
+			!fullLayer.projectedRect &&
+			scale === layerScale
+				? {
+						element,
+						canvas: context.canvas,
+						parent: parentRect,
+						rect: layerRect,
+						matrix: totalMatrix,
+					}
+				: null;
 		const tempContext = await createLayer({
 			cssFilterSurface: cssFilter !== null,
 			transparent: true,
@@ -981,6 +1016,7 @@ export const processNode = async ({
 				generatedOpacity ||
 				textMaskLayer ||
 				generatedHostMatrix ||
+				projectedBackdrop ||
 				!internalState.layoutTranslation.scrollRoot ||
 				outer.x ||
 				outer.y ||
@@ -990,6 +1026,7 @@ export const processNode = async ({
 							...internalState,
 							filterRoot,
 							disableTextSnap,
+							projectedBackdrop,
 							generatedHostMatrix,
 							textMaskLayer,
 							generatedOpacity,
