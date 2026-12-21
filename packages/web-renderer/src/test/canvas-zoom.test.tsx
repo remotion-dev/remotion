@@ -114,8 +114,47 @@ const FittedChart = ({identity = false}: {readonly identity?: boolean}) => {
 	);
 };
 
+const PaintedZoom = () => (
+	<div style={{position: 'absolute', inset: 0, background: '#152344'}}>
+		{[1.25, 1.5].map((scale, i) => (
+			<div
+				key={scale}
+				style={{
+					position: 'absolute',
+					left: 2,
+					top: 2 + i * 16,
+					width: 32,
+					height: 8,
+					background: '#122242',
+					transformOrigin: '0 0',
+					transform: 'scale(' + scale + ')',
+				}}
+			>
+				<canvas
+					ref={(canvas) => {
+						if (!canvas) return;
+						const ctx = canvas.getContext('2d')!;
+						ctx.fillStyle = '#26387c';
+						ctx.fillRect(0, 0, 128, 32);
+						ctx.fillStyle = '#fb5';
+						for (let x = 0; x < 128; x += 13) ctx.fillRect(x, 0, 4, 32);
+					}}
+					width={128}
+					height={32}
+					style={{
+						display: 'block',
+						width: '100%',
+						height: '100%',
+						objectFit: 'cover',
+					}}
+				/>
+			</div>
+		))}
+	</div>
+);
+
 test.runIf(server.browser === 'chromium')(
-	'keeps fitted canvas edges aligned when a zoom starts at scale(1)',
+	'keeps fitted canvases aligned at scale(1) and over painted zoom layers',
 	async () => {
 		const initial = {
 			...composition,
@@ -126,8 +165,14 @@ test.runIf(server.browser === 'chromium')(
 			component: () => <FittedChart identity />,
 		};
 		await expectNativePixels({
-			columns: 2,
-			cases: [0, 1].map((frame) => ({composition: initial, frame})),
+			columns: 3,
+			cases: [
+				...[0, 1].map((frame) => ({composition: initial, frame})),
+				{
+					composition: {...initial, id: 'PaintedZoom', component: PaintedZoom},
+					frame: 0,
+				},
+			],
 		});
 	},
 );

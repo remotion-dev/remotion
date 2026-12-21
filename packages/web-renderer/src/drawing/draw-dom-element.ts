@@ -1,7 +1,11 @@
 import type {InternalState} from '../internal-state';
 import type {ObjectFitResult} from './calculate-object-fit';
 import {calculateObjectFit, parseObjectFit} from './calculate-object-fit';
-import {drawCroppedImage, fitsCropBudget} from './draw-cropped-image';
+import {
+	drawCroppedImage,
+	drawPaintedZoom,
+	fitsCropBudget,
+} from './draw-cropped-image';
 import {drawRotatedCanvas} from './draw-rotated-canvas';
 import type {DrawFn} from './drawn-fn';
 import {parseFilterOutsets} from './filter-outsets';
@@ -489,6 +493,7 @@ export const canSnapCover = ({
 const drawReplacedElement = async ({
 	snappedCover,
 	canvasLayout,
+	parentZoom,
 	imageCropBuffer,
 	drawable,
 	dimensions: borderBox,
@@ -498,6 +503,7 @@ const drawReplacedElement = async ({
 }: {
 	snappedCover: boolean;
 	canvasLayout: DOMRect | null;
+	parentZoom: boolean;
 	imageCropBuffer: InternalState['imageCropBuffer'];
 	drawable: HTMLImageElement | HTMLCanvasElement;
 	snapLayoutBox: Parameters<DrawFn>[0]['snapLayoutBox'];
@@ -619,6 +625,16 @@ const drawReplacedElement = async ({
 	if (result.destWidth === 0 || result.destHeight === 0) {
 		return;
 	}
+
+	if (
+		parentZoom &&
+		isChromium &&
+		fitted &&
+		drawable instanceof HTMLCanvasElement &&
+		computedStyle.imageRendering === 'auto' &&
+		drawPaintedZoom(contextToDraw, drawable, result, imageCropBuffer)
+	)
+		return;
 
 	// Responsive sources have density-corrected natural sizes. Like SVGs,
 	// crop the destination to avoid indexing decoded pixels with CSS units.
@@ -789,6 +805,7 @@ export const drawDomElement = (
 	{visibility, imageCropBuffer}: InternalState,
 	snappedCover: boolean,
 	canvasLayout: DOMRect | null = null,
+	parentZoom = false,
 ) => {
 	const domDrawFn: DrawFn = async ({
 		snapLayoutBox,
@@ -820,6 +837,7 @@ export const drawDomElement = (
 				await drawReplacedElement({
 					snappedCover,
 					canvasLayout,
+					parentZoom,
 					imageCropBuffer,
 					snapLayoutBox,
 					drawable: node,

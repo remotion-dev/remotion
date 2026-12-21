@@ -19,12 +19,10 @@ export const fitsCropBudget = (width: number, height: number) =>
 	height <= 8192 &&
 	width * height <= maxPixels;
 
-export type ImageCropBuffer = Map<HTMLImageElement, Crop>;
+type Source = HTMLImageElement | HTMLCanvasElement;
+export type ImageCropBuffer = Map<Source, Crop>;
 
-export const releaseCrop = (
-	buffers: ImageCropBuffer,
-	image: HTMLImageElement,
-) => {
+export const releaseCrop = (buffers: ImageCropBuffer, image: Source) => {
 	const crop = buffers.get(image);
 	if (!crop) return;
 	crop.cached?.clear();
@@ -36,7 +34,7 @@ export const releaseCrop = (
 // Also cap the number of DOM nodes retained for very small thumbnails.
 const acquireCrop = (
 	buffers: ImageCropBuffer,
-	image: HTMLImageElement,
+	image: Source,
 	width: number,
 	height: number,
 ) => {
@@ -205,6 +203,55 @@ export const drawCroppedImage = async ({
 		destY,
 		destWidth,
 		destHeight,
+	);
+	return true;
+};
+
+// With a painted parent, Chromium can rasterize a zoomed canvas at twice
+// its layout size before compositing. Keep the full fitted bitmap on this
+// grid so that a cover crop doesn't change the sampling phase.
+export const drawPaintedZoom = (
+	ctx: OffscreenCanvasRenderingContext2D,
+	canvas: HTMLCanvasElement,
+	fit: ObjectFitResult,
+	buffers: ImageCropBuffer,
+) => {
+	const {a, b, c, d} = ctx.getTransform();
+	const parent = canvas.parentElement;
+	if (
+		!parent ||
+		a <= 1 ||
+		a >= 2 ||
+		a !== d ||
+		b !== 0 ||
+		c !== 0 ||
+		!ctx.imageSmoothingEnabled ||
+		ctx.imageSmoothingQuality !== 'low' ||
+		ctx.filter !== 'none' ||
+		typeof ctx.isContextLost !== 'function' ||
+		getComputedStyle(parent).backgroundColor === 'rgba(0, 0, 0, 0)'
+	)
+		return false;
+
+	const width = Math.round(fit.bitmap.width * 2);
+	const height = Math.round(fit.bitmap.height * 2);
+	if (!fitsCropBudget(width, height)) return false;
+	const layer = acquireCrop(buffers, canvas, width, height)?.current;
+	if (!layer) return false;
+	layer.clearRect(0, 0, width, height);
+	layer.drawImage(canvas, 0, 0, width, height);
+	const sx = width / canvas.width;
+	const sy = height / canvas.height;
+	ctx.drawImage(
+		layer.canvas,
+		fit.sourceX * sx,
+		fit.sourceY * sy,
+		fit.sourceWidth * sx,
+		fit.sourceHeight * sy,
+		fit.destX,
+		fit.destY,
+		fit.destWidth,
+		fit.destHeight,
 	);
 	return true;
 };
