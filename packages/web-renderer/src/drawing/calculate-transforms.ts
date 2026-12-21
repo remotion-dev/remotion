@@ -1763,10 +1763,10 @@ export const calculateTransforms = ({
 		// Their union includes the space between lines and text outside the span.
 		inlineFragments:
 			elementComputedStyle.display === 'inline' &&
-			elementComputedStyle.backgroundColor !== 'rgba(0, 0, 0, 0)' &&
-			elementComputedStyle.backgroundImage === 'none' &&
+			((elementComputedStyle.backgroundColor !== 'rgba(0, 0, 0, 0)' &&
+				elementComputedStyle.backgroundImage === 'none') ||
+				elementComputedStyle.backgroundImage.startsWith('linear-gradient(')) &&
 			elementComputedStyle.backgroundClip === 'border-box' &&
-			elementComputedStyle.borderRadius === '0px' &&
 			elementComputedStyle.borderWidth === '0px'
 				? element.getClientRects()
 				: null,

@@ -742,15 +742,35 @@ export const drawElement = async ({
 	const filtered =
 		internalState.filteredLayer === element &&
 		computedStyle.filter.includes('blur(');
+	const slices =
+		inlineFragments &&
+		inlineFragments.length > 1 &&
+		!outlined &&
+		!decorated &&
+		(computedStyle.borderRadius !== '0px' ||
+			computedStyle.backgroundImage !== 'none')
+			? Array.from(inlineFragments, (line) =>
+					snapGradientBox(
+						new DOMRect(
+							line.left - parentRect.x,
+							line.top - parentRect.y,
+							line.width,
+							line.height,
+						),
+					),
+				)
+			: null;
 	const paintedRoundedFill =
 		!shadowBox &&
 		!hidden &&
 		// Generated children can cover inset outlines. Keep their paint order
 		// in the generated box pass.
-		(outlined ? !decorated : computedStyle.borderRadius !== '0px') &&
+		(slices ||
+			(outlined ? !decorated : computedStyle.borderRadius !== '0px')) &&
 		// Measurement spans draw glyphs in the box pass that this replaces.
 		(!element.hasChildNodes() || drawContent !== null) &&
 		(await drawRoundedFill({
+			slices,
 			ctx: context,
 			element,
 			style: computedStyle,
@@ -814,7 +834,10 @@ export const drawElement = async ({
 				context,
 				// Resolve padding and content insets before snapping the fill.
 				rect: fillRect ?? rect,
-				inlineFragments,
+				inlineFragments:
+					computedStyle.borderRadius === '0px' && backgroundImage === 'none'
+						? inlineFragments
+						: null,
 				backgroundColor:
 					i === last && !(blurred && radius > 0)
 						? backgroundColor

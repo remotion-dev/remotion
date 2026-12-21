@@ -30,11 +30,12 @@ test('paints wrapped paragraphs at the browser’s glyph positions', async (t) =
 	);
 });
 
-test('a wrapped highlight follows the text on each line', async () => {
+test('a wrapped highlight follows the text on each line', async (t) => {
+	const chromium = t.task.file.projectName === 'chromium';
 	await expectNativePixels({
 		composition: {
 			id: 'WrappedHighlight',
-			width: 360,
+			width: chromium ? 1172 : 360,
 			height: 192,
 			fps: 30,
 			durationInFrames: 1,
@@ -65,6 +66,38 @@ test('a wrapped highlight follows the text on each line', async () => {
 						<span style={{backgroundColor: 'blue'}}>here and continue</span>{' '}
 						today
 					</div>
+					{chromium
+						? (['slice', 'clone'] as const).map((mode, index) => (
+								<div
+									key={mode}
+									style={{
+										position: 'absolute',
+										top: 0,
+										left: 360 + index * 412,
+										color: 'white',
+										background: 'black',
+										width: 400,
+										font: 'bold 40px/64px Arial',
+										textAlign: 'center',
+									}}
+								>
+									Every{' '}
+									<span
+										style={{
+											borderRadius: 8,
+											backgroundColor: 'transparent',
+											// The color boundary restarts on each cloned line.
+											backgroundImage:
+												'linear-gradient(90deg, red 50%, blue 50%)',
+											boxDecorationBreak: mode,
+										}}
+									>
+										moment deserves
+									</span>{' '}
+									a second look
+								</div>
+							))
+						: null}
 				</div>
 			),
 		},
