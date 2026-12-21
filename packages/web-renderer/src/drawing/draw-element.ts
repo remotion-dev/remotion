@@ -199,6 +199,7 @@ const nestedBounds = ({
 };
 
 export const drawElement = async ({
+	inlineFragments,
 	getBackdropState,
 	waitForPageResponsiveness,
 	shadowBox,
@@ -217,6 +218,7 @@ export const drawElement = async ({
 	scale,
 	hidden = false,
 }: {
+	inlineFragments: DOMRectList | null;
 	getBackdropState: (tinted: boolean) => InternalState;
 	shadowBox: (() => void) | null;
 	rect: DOMRect;
@@ -812,6 +814,7 @@ export const drawElement = async ({
 				context,
 				// Resolve padding and content insets before snapping the fill.
 				rect: fillRect ?? rect,
+				inlineFragments,
 				backgroundColor:
 					i === last && !(blurred && radius > 0)
 						? backgroundColor

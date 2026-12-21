@@ -1759,6 +1759,17 @@ export const calculateTransforms = ({
 
 	return {
 		dimensions: snapSvg ? paintBox : dimensions,
+		// Measure the separate line boxes while ancestor transforms are removed.
+		// Their union includes the space between lines and text outside the span.
+		inlineFragments:
+			elementComputedStyle.display === 'inline' &&
+			elementComputedStyle.backgroundColor !== 'rgba(0, 0, 0, 0)' &&
+			elementComputedStyle.backgroundImage === 'none' &&
+			elementComputedStyle.backgroundClip === 'border-box' &&
+			elementComputedStyle.borderRadius === '0px' &&
+			elementComputedStyle.borderWidth === '0px'
+				? element.getClientRects()
+				: null,
 		canSnapText,
 		getVerticalTextTranslation: () => {
 			const [layer] = transforms;

@@ -2238,6 +2238,7 @@ export const processNode = async ({
 	};
 
 	const {cleanupAfterChildren, backdrop} = await drawElement({
+		inlineFragments: transforms.inlineFragments,
 		getBackdropState,
 		waitForPageResponsiveness,
 		shadowBox: shadowBox?.draw ?? null,

@@ -41,7 +41,22 @@ const hasAncestorDecoration = (element: Element) => {
 	return false;
 };
 
+// Firefox snaps each line in device pixels after scaling. Rotated
+// fragments have no single pair of horizontal and vertical edges.
+const devicePixelBox = (box: DOMRect, {a, b, c, d, e, f}: DOMMatrix) => {
+	if (b !== 0 || c !== 0 || a <= 0 || d <= 0) return box;
+	const left = Math.round(box.left * a + e);
+	const top = Math.round(box.top * d + f);
+	return new DOMRect(
+		(left - e) / a,
+		(top - f) / d,
+		(Math.round(box.right * a + e) - left) / a,
+		(Math.round(box.bottom * d + f) - top) / d,
+	);
+};
+
 export const drawBackground = async ({
+	inlineFragments,
 	layer,
 	blurred,
 	hasCssTransform,
@@ -60,6 +75,7 @@ export const drawBackground = async ({
 	scale: exportScale,
 }: {
 	layer: Layer;
+	inlineFragments: DOMRectList | null;
 	blurred: boolean;
 	hasCssTransform: boolean;
 	snapGradientBox: (box: DOMRect) => DOMRect;
@@ -473,7 +489,27 @@ export const drawBackground = async ({
 		} else {
 			const previous = contextToDraw.fillStyle;
 			contextToDraw.fillStyle = backgroundColor;
-			contextToDraw.fillRect(x, y, boundingRect.width, boundingRect.height);
+			if (inlineFragments && inlineFragments.length > 1) {
+				const matrix = /Firefox\//.test(agent) ? context.getTransform() : null;
+				for (const line of inlineFragments) {
+					const box = new DOMRect(
+						line.x - parentOffsetLeft,
+						line.y - parentOffsetTop,
+						line.width,
+						line.height,
+					);
+					const area = matrix
+						? devicePixelBox(box, matrix)
+						: snapGradientBox(box);
+					contextToDraw.fillRect(
+						area.left - offsetLeft,
+						area.top - offsetTop,
+						area.width,
+						area.height,
+					);
+				}
+			} else
+				contextToDraw.fillRect(x, y, boundingRect.width, boundingRect.height);
 			contextToDraw.fillStyle = previous;
 		}
 	}
