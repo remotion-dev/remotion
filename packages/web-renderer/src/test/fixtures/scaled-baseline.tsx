@@ -42,7 +42,12 @@ const ScrolledCaptions = () => (
 	</AbsoluteFill>
 );
 
-const Component = ({rowHeight = 60}: {readonly rowHeight?: number}) => {
+const Component = ({
+	rowHeight: height,
+}: {
+	readonly rowHeight: number | null;
+}) => {
+	const rowHeight = height ?? 60;
 	const frame = useCurrentFrame();
 	if (frame === 19) return <ScrolledCaptions />;
 
@@ -175,7 +180,7 @@ export const scaledBaseline = {
 	id: 'scaled-baseline',
 	fps: 30,
 	durationInFrames: 23,
-	component: Component,
+	component: () => <Component rowHeight={null} />,
 } as const;
 
 const compactRowHeight = 44;
