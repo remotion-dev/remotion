@@ -117,6 +117,24 @@ test('bounds a clipped blur before allocating its canvas', (t) => {
 		const expected = 124 + 2 * margin;
 		expect([bounds.width, bounds.height]).toEqual([expected, expected]);
 	}
+
+	// A parent captures the filtered scrollport, not its unbounded contents.
+	const parent = document.createElement('div');
+	parent.style.cssText = 'position:absolute;width:100px;height:100px;outline:0';
+	document.body.append(parent);
+	t.onTestFinished(() => parent.remove());
+	parent.append(element);
+	element.style.filter = 'blur(4px)';
+	element.style.background = 'red';
+	for (const overflow of ['auto', 'scroll']) {
+		element.style.overflow = overflow;
+		const outer = getPrecomposeRectForFilter({
+			element: parent,
+			filterRoot: null,
+			filter: 'brightness(0.5)',
+		});
+		expect([outer.width, outer.height]).toEqual([124, 124]);
+	}
 });
 
 test.each(['x', 'y'])(

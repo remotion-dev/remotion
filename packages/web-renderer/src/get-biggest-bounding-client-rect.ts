@@ -496,13 +496,15 @@ export const getBiggestBoundingClientRect = (
 		// The walker visits parents first. Only build the transform chain for
 		// elements affected by a filter below the capture root.
 		if (
-			filteredSubtrees &&
+			// Scrolling clips the source, then the element's own filter can
+			// extend beyond the viewport. Account for it before pruning.
+			(filteredSubtrees || (clipped && hasScrollableOverflow(computedStyle))) &&
 			currentElement !== element &&
 			((!boxless && computedStyle.filter !== 'none') ||
 				(currentElement.parentElement &&
-					filteredSubtrees.has(currentElement.parentElement)))
+					filteredSubtrees?.has(currentElement.parentElement)))
 		) {
-			filteredSubtrees.add(currentElement);
+			filteredSubtrees?.add(currentElement);
 			const ancestors: Element[] = [];
 			for (
 				let ancestor = treeWalker.currentNode as Element;
