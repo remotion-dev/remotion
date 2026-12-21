@@ -112,12 +112,15 @@ const nestedBounds = (
 		)
 	)
 		return null;
-	return new DOMRect(
-		parent.left + x / scale,
-		parent.top + y / scale,
-		width / scale,
-		height / scale,
-	);
+	return {
+		raw: bounds,
+		cutout: new DOMRect(
+			parent.left + x / scale,
+			parent.top + y / scale,
+			width / scale,
+			height / scale,
+		),
+	};
 };
 
 export const drawElement = async ({
@@ -212,7 +215,7 @@ export const drawElement = async ({
 		context.globalCompositeOperation === 'source-over'
 	) {
 		const drawBackdrop = colorFilter ? drawBackdropColor : drawBackdropBlur;
-		const bounds =
+		const nested =
 			chromiumBackdrop &&
 			totalMatrix.isIdentity &&
 			computedStyle.boxShadow === 'none' &&
@@ -220,6 +223,7 @@ export const drawElement = async ({
 			!shadowBox
 				? nestedBounds(element, parentRect, internalState, scale)
 				: null;
+		const bounds = nested?.cutout ?? null;
 		// Chromium snaps layout edges before sampling the backdrop. Keep CSS
 		// transforms separate so subpixel translations retain their displacement.
 		const panel =
@@ -248,17 +252,37 @@ export const drawElement = async ({
 						panel.height,
 					)
 				: null;
+		// Outward rounding adds transparent padding to the cutout. Test actual
+		// paint bounds before deciding to draw the tint in a separate layer.
 		const contained =
-			bounds &&
+			nested &&
 			box &&
-			bounds.left >= box.left &&
-			bounds.top >= box.top &&
-			bounds.right <= box.right &&
-			bounds.bottom <= box.bottom;
+			nested.raw.left >= parentRect.left + rect.left &&
+			nested.raw.top >= parentRect.top + rect.top &&
+			nested.raw.right <= parentRect.left + rect.right &&
+			nested.raw.bottom <= parentRect.top + rect.bottom;
 		// Chromium mirrors blur samples at a clipping backdrop root's edge.
 		// Transparent padding outside that edge would fade the visible tint.
 		let sample = panel;
 		const root = internalState.backdropRoot?.element;
+		// The filter surface can clip a snapped edge that extends past the
+		// rounded CSS size. Keep the box used to paint the element unchanged.
+		if (
+			root &&
+			colorFilter &&
+			!radius &&
+			totalMatrix.isIdentity &&
+			scale === 1 &&
+			!hasCssTransform
+		) {
+			sample = new DOMRect(
+				panel.x,
+				panel.y,
+				Math.min(panel.width, Math.round(rect.width)),
+				Math.min(panel.height, Math.round(rect.height)),
+			);
+		}
+
 		if (
 			root &&
 			root === element.parentElement &&

@@ -423,6 +423,37 @@ export const nestedBackdrop = {
 const MovingBackdrop = () => {
 	const frame = useCurrentFrame();
 	const offset = frame * 3.25;
+	if (frame === 5 || frame === 6) {
+		const position = frame === 5 ? 12.25 : 12.625;
+		return (
+			<AbsoluteFill style={{backgroundColor: '#122848'}}>
+				<div
+					style={{
+						position: 'absolute',
+						left: position,
+						top: position,
+						width: 170,
+						height: 110,
+						borderRadius: 18,
+						backgroundColor: '#ffffff55',
+						backdropFilter: 'blur(8px)',
+					}}
+				>
+					<div
+						style={{
+							position: 'absolute',
+							left: 20,
+							top: 20,
+							width: 120.25,
+							height: 60.25,
+							backdropFilter: 'invert(1)',
+						}}
+					/>
+				</div>
+			</AbsoluteFill>
+		);
+	}
+
 	if (frame === 4) {
 		return (
 			<AbsoluteFill style={{backgroundColor: 'white'}}>
@@ -493,6 +524,6 @@ export const movingBackdrop = {
 	width: 200,
 	height: 140,
 	fps: 30,
-	durationInFrames: 5,
+	durationInFrames: 7,
 	component: MovingBackdrop,
 };
