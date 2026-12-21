@@ -39,8 +39,10 @@ const ScaledFade = ({
 	integral,
 	translate,
 	inherited,
+	direct,
 }: {
 	readonly integral: boolean;
+	readonly direct: boolean;
 	readonly inherited: boolean;
 	readonly translate: string;
 }) => {
@@ -57,7 +59,7 @@ const ScaledFade = ({
 				height: 24,
 				opacity: 0.8,
 				transform: 'scale(2)',
-				translate: inherited ? 'none' : translate,
+				translate: inherited || direct ? 'none' : translate,
 				font: 'bold 20px/24px Arial',
 				color: 'white',
 			}}
@@ -67,7 +69,9 @@ const ScaledFade = ({
 	);
 	return (
 		<AbsoluteFill style={{backgroundColor: 'black'}}>
-			{inherited ? (
+			{direct ? (
+				<AbsoluteFill style={{translate}}>{caption}</AbsoluteFill>
+			) : inherited ? (
 				<AbsoluteFill style={{translate}}>
 					<AbsoluteFill style={{opacity: 0.8}}>{caption}</AbsoluteFill>
 				</AbsoluteFill>
@@ -80,7 +84,12 @@ const ScaledFade = ({
 
 export const scaledFade = {
 	component: ScaledFade,
-	defaultProps: {integral: false, translate: 'none', inherited: false},
+	defaultProps: {
+		integral: false,
+		translate: 'none',
+		inherited: false,
+		direct: false,
+	},
 	id: 'scaled-fade',
 	width: 104,
 	height: 56,

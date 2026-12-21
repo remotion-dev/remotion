@@ -32,6 +32,7 @@ test.runIf(server.browser === 'chromium')(
 			frame: number,
 			integral: boolean,
 			translate: string,
+			direct = false,
 		) =>
 			(
 				await renderStillOnWeb({
@@ -39,6 +40,7 @@ test.runIf(server.browser === 'chromium')(
 					frame,
 					inputProps: {
 						integral,
+						direct,
 						translate,
 						inherited: frame === 1 || frame === 6,
 					},
@@ -46,6 +48,11 @@ test.runIf(server.browser === 'chromium')(
 					allowHtmlInCanvas: false,
 				})
 			).blob({format: 'png'});
+		// Moving the same translation to a parent must preserve the glyph baseline.
+		const shift = '0 0.5px';
+		const parent = await render(0, true, shift, true);
+		const self = await render(0, true, shift);
+		expect((await countNativePixels(self, parent)).mismatchedPixels).toBe(0);
 		// Match the whole-pixel layout control while retaining CSS translations.
 		for (const frame of [1, 2, 3, 5, 6, 7]) {
 			const translate =

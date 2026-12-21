@@ -807,9 +807,10 @@ export const processNode = async ({
 		// A restarted walk cannot see the scaled ancestor. Preserve its
 		// fractional origin so the glyph baseline snaps in layer coordinates.
 		const offset = scaledLayer?.layerOffset;
-		const textAncestorY = offset
+		const originY = offset
 			? offset.y + internalState.layoutTranslation.y
-			: internalState.textAncestorY + transforms.getTextAncestorY();
+			: internalState.textAncestorY;
+		const textAncestorY = originY + transforms.getTextAncestorY();
 		const outer = transforms.getOuterTranslation();
 		// Layout edges in the bitmap must retain the displacement already
 		// applied by the layer matrix, or a child can snap a second time.
