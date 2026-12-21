@@ -105,7 +105,7 @@ test('a wrapped highlight follows the text on each line', async (t) => {
 									style={{
 										position: 'absolute',
 										top: 200,
-										left: 40 + index * 460,
+										left: 10 + index * 380,
 										width: 400,
 										color: 'white',
 										font: 'bold 40px/46px Arial',
@@ -126,6 +126,33 @@ test('a wrapped highlight follows the text on each line', async (t) => {
 								</div>
 							))
 						: null}
+					{chromium ? (
+						<div
+							style={{
+								position: 'absolute',
+								top: 192,
+								left: 770,
+								width: 400,
+								color: 'white',
+								font: 'bold 40px/64px Arial',
+								textAlign: 'center',
+							}}
+						>
+							Every{' '}
+							<span
+								style={{
+									backgroundImage:
+										'linear-gradient(90deg, red 140px, blue 140px)',
+									backgroundOrigin: 'content-box',
+									padding: '3px 6px',
+									backgroundRepeat: 'no-repeat',
+								}}
+							>
+								moment deserves
+							</span>{' '}
+							a second look
+						</div>
+					) : null}
 				</div>
 			),
 		},

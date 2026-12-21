@@ -6,7 +6,7 @@ const cache = new WeakMap<Element, {key: string; image: HTMLImageElement}>();
 // Chromium rasterizes a clipped canvas fill differently from a rounded
 // CSS box. An SVG image paints the curve and the color in a single pass.
 export const drawRoundedFill = async ({
-	slices = null,
+	slices,
 	ctx,
 	element,
 	style,
@@ -14,7 +14,7 @@ export const drawRoundedFill = async ({
 	corners,
 	filtered,
 }: {
-	slices?: readonly DOMRect[] | null;
+	slices: readonly DOMRect[] | null;
 	ctx: OffscreenCanvasRenderingContext2D;
 	element: Element;
 	style: CSSStyleDeclaration;
@@ -205,6 +205,19 @@ export const drawRoundedFill = async ({
 					? [...clone].reverse()
 					: clone) ?? [rect]) {
 					const child = box.cloneNode(false) as HTMLDivElement;
+					// A spacer has no content height. Preserve the real padding and
+					// positioning area for gradients sized relative to the content box.
+					if (style.backgroundOrigin.includes('content-box')) {
+						Object.assign(child.style, {
+							position: 'static',
+							display: 'inline-block',
+							width: line.width + 'px',
+							verticalAlign: 'top',
+						});
+						root.appendChild(child);
+						continue;
+					}
+
 					Object.assign(child.style, {
 						position: 'static',
 						display: 'inline',
