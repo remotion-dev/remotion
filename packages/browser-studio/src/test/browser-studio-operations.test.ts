@@ -2011,6 +2011,74 @@ export const Root = () => {
 	});
 });
 
+test('edits default props in the file that registered the composition, not in an unused file with the same ID', async () => {
+	const makeComposition = (
+		title: string,
+	) => `import {Composition} from 'remotion';
+
+const Title = (props: {title: string}) => null;
+
+export const Main = () => (
+	<Composition
+		id="Main"
+		component={Title}
+		defaultProps={{title: '${title}'}}
+		durationInFrames={60}
+		fps={30}
+		width={1280}
+		height={720}
+	/>
+);
+`;
+	const {operations, getProject} = makeOperationsForProject({
+		rootDir: '/project',
+		entryPoint: '/project/src/index.ts',
+		files: {
+			'/project/src/index.ts': `import {registerRoot} from 'remotion';
+import {Root} from './Root';
+registerRoot(Root);
+`,
+			'/project/src/Root.tsx': `import {Main} from './Video';
+
+export const Root = () => <Main />;
+`,
+			'/project/src/Archive.tsx': makeComposition('Old'),
+			'/project/src/Video.tsx': makeComposition('Hello'),
+		},
+	});
+	const symbolicatedStack = {
+		originalFileName: '/project/src/Video.tsx',
+		originalLineNumber: 6,
+		originalColumnNumber: 1,
+		originalFunctionName: 'Main',
+		originalScriptCode: null,
+	};
+
+	const subscription = await operations.subscribeToDefaultProps({
+		clientId: 'browser-studio',
+		compositionId: 'Main',
+		symbolicatedStack,
+	});
+	expect(subscription).toEqual({
+		canUpdate: true,
+		currentDefaultProps: {title: 'Hello'},
+	});
+
+	const result = await operations.updateDefaultProps({
+		compositionId: 'Main',
+		defaultProps: JSON.stringify({title: 'World'}),
+		enumPaths: [],
+		symbolicatedStack,
+	});
+	expect(result).toEqual({success: true});
+	expect(getProject().files['/project/src/Video.tsx']).toContain(
+		`defaultProps={{title: 'World'}}`,
+	);
+	expect(getProject().files['/project/src/Archive.tsx']).toBe(
+		makeComposition('Old'),
+	);
+});
+
 test('formats wrapped default props with spaces', async () => {
 	const fileName = '/project/src/Root.tsx';
 	const {operations, getProject} = makeOperationsForProject({
