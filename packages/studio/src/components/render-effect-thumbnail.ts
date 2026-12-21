@@ -1,6 +1,5 @@
-import type {EffectCatalogItem} from '@remotion/studio-shared';
+import type {EffectCatalogItem} from '@remotion/sdk';
 import {Internals} from 'remotion';
-import {getEffectPickerConfig} from './effect-picker-config';
 import type {EffectPreviewFactory} from './effect-preview-loaders';
 
 const thumbnails = new WeakMap<
@@ -82,7 +81,7 @@ export const renderEffectThumbnail = ({
 			thumbnails.set(snapshot, cache);
 		}
 
-		const effect = factory(getEffectPickerConfig(item));
+		const effect = factory(item.effect.config);
 		const {width, height} = snapshot;
 		const geometry = Internals.effectCanvasGeometries.get(snapshot);
 		const state = Internals.createEffectChainState(

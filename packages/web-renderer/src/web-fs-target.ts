@@ -33,7 +33,11 @@ export const createWebFsTarget = async () => {
 	const fileHandle = await directoryHandle.getFileHandle(filename, {
 		create: true,
 	});
-	const writable = await fileHandle.createWritable();
+	const remove = () => directoryHandle.removeEntry(filename).catch(() => {});
+	const writable = await fileHandle.createWritable().catch(async (error) => {
+		await remove();
+		throw error;
+	});
 
 	const stream = new WritableStream({
 		async write(chunk: StreamTargetChunk) {
@@ -47,7 +51,22 @@ export const createWebFsTarget = async () => {
 		return handle.getFile();
 	};
 
-	const close = () => writable.close();
+	let committed = false;
+	const close = async () => {
+		await writable.close();
+		committed = true;
+	};
 
-	return {stream, getBlob, close};
+	return {
+		stream,
+		getBlob,
+		close,
+		[Symbol.asyncDispose]: async () => {
+			// A successful render still needs the file for getBlob(). Cancelling
+			// the muxer's stream alone does not release the underlying writer.
+			if (committed) return;
+			await writable.abort().catch(() => {});
+			await remove();
+		},
+	};
 };
