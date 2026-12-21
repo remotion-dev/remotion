@@ -2251,7 +2251,12 @@ export const processNode = async ({
 		context,
 		draw:
 			draw ??
-			drawDomElement(element, internalState, snappedCover || snappedCanvas),
+			drawDomElement(
+				element,
+				internalState,
+				snappedCover || snappedCanvas,
+				snappedCanvas ? transforms.dimensions : null,
+			),
 		drawContent: drawContent
 			? (args) =>
 					drawContent({

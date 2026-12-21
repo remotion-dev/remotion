@@ -270,13 +270,13 @@ const drawCanvasAtFractionalEdges = (
 	ctx: OffscreenCanvasRenderingContext2D,
 	canvas: HTMLCanvasElement,
 	fit: ObjectFitResult,
+	fractionalFit: boolean,
 ) => {
 	const m = ctx.getTransform();
 	if (
 		m.a !== m.d ||
 		m.a <= 0 ||
-		Number.isInteger(m.a) ||
-		!Number.isInteger(m.a * 4) ||
+		(!fractionalFit && (Number.isInteger(m.a) || !Number.isInteger(m.a * 4))) ||
 		m.b !== 0 ||
 		m.c !== 0 ||
 		!ctx.imageSmoothingEnabled ||
@@ -292,10 +292,12 @@ const drawCanvasAtFractionalEdges = (
 	const y = Math.fround(m.d * fit.destY + m.f);
 	const width = m.a * fit.destWidth;
 	const height = m.d * fit.destHeight;
+	// A projected fitted canvas already has its layout origin snapped.
+	// Its device edges can fall between quarter pixels at any zoom.
 	const edges = [x, y, x + width, y + height];
 	if (
 		edges.every(Number.isInteger) ||
-		!edges.every((edge) => Number.isInteger(edge * 4))
+		(!fractionalFit && !edges.every((edge) => Number.isInteger(edge * 4)))
 	) {
 		return false;
 	}
@@ -486,6 +488,7 @@ export const canSnapCover = ({
  */
 const drawReplacedElement = async ({
 	snappedCover,
+	canvasLayout,
 	imageCropBuffer,
 	drawable,
 	dimensions: borderBox,
@@ -494,6 +497,7 @@ const drawReplacedElement = async ({
 	contextToDraw,
 }: {
 	snappedCover: boolean;
+	canvasLayout: DOMRect | null;
 	imageCropBuffer: InternalState['imageCropBuffer'];
 	drawable: HTMLImageElement | HTMLCanvasElement;
 	snapLayoutBox: Parameters<DrawFn>[0]['snapLayoutBox'];
@@ -572,6 +576,14 @@ const drawReplacedElement = async ({
 				allowIdentityTransform: true,
 				checkScroll: true,
 			}));
+	// Resolve the aspect ratio and percentage position before snapping the
+	// fitted edges. A rounded layout width can move a cover crop by a pixel.
+	const fitSize = canvasLayout ?? dimensions;
+	const fractionalFit =
+		drawable instanceof HTMLCanvasElement &&
+		canvasLayout !== null &&
+		(fitSize.width !== dimensions.width ||
+			fitSize.height !== dimensions.height);
 	const result = calculateObjectFit({
 		quantizePosition: snapImage,
 		objectFit,
@@ -582,8 +594,8 @@ const drawReplacedElement = async ({
 				? drawable.getBoundingClientRect()
 				: null,
 		containerSize: {
-			width: dimensions.width,
-			height: dimensions.height,
+			width: fitSize.width,
+			height: fitSize.height,
 			left: dimensions.left,
 			top: dimensions.top,
 		},
@@ -726,8 +738,8 @@ const drawReplacedElement = async ({
 	}
 
 	if (
-		chromiumCanvas &&
-		drawCanvasAtFractionalEdges(contextToDraw, drawable, result)
+		(chromiumCanvas || fractionalFit) &&
+		drawCanvasAtFractionalEdges(contextToDraw, drawable, result, fractionalFit)
 	) {
 		return;
 	}
@@ -769,6 +781,7 @@ export const drawDomElement = (
 	node: HTMLElement | SVGElement,
 	{visibility, imageCropBuffer}: InternalState,
 	snappedCover: boolean,
+	canvasLayout: DOMRect | null = null,
 ) => {
 	const domDrawFn: DrawFn = async ({
 		snapLayoutBox,
@@ -799,6 +812,7 @@ export const drawDomElement = (
 			try {
 				await drawReplacedElement({
 					snappedCover,
+					canvasLayout,
 					imageCropBuffer,
 					snapLayoutBox,
 					drawable: node,

@@ -70,7 +70,9 @@ test.runIf(server.browser === 'chromium')(
 );
 
 const FittedChart = () => {
-	const frame = useCurrentFrame();
+	const index = useCurrentFrame();
+	const frame = index % 5;
+	const fractional = index >= 5;
 	const transform = 'scale(' + [1.125, 1.25, 1.5, 2, 2][frame] + ')';
 	return (
 		<div style={{position: 'absolute', inset: 0, background: '#152344'}}>
@@ -79,9 +81,9 @@ const FittedChart = () => {
 					position: 'absolute',
 					left: 32.375,
 					top: 16.625,
-					width: 48,
-					height: 32,
-					overflow: frame === 2 ? 'hidden' : 'visible',
+					width: fractional ? 47.5 : 48,
+					height: fractional ? 31.75 : 32,
+					overflow: index === 2 ? 'hidden' : 'visible',
 					transform: frame === 0 ? undefined : transform,
 				}}
 			>
@@ -283,7 +285,7 @@ test.runIf(server.browser === 'chromium')(
 			...clipped,
 			id: 'FittedChart',
 			component: FittedChart,
-			durationInFrames: 5,
+			durationInFrames: 10,
 		};
 		const clip = {
 			...composition,

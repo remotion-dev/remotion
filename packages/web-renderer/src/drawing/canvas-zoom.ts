@@ -6,7 +6,6 @@ import {canApplyOverflowClip} from './overflow-clip';
 type Transforms = ReturnType<typeof calculateTransforms>;
 
 // Cover and contain use a percentage of the space left after fitting.
-// Keep fractional fitted sizes on the existing edge rounding path.
 const canZoomCanvas = (
 	style: CSSStyleDeclaration,
 	transforms: Transforms | null,
@@ -14,9 +13,7 @@ const canZoomCanvas = (
 	(style.objectFit === 'fill' ||
 		(transforms !== null &&
 			(style.objectFit === 'cover' || style.objectFit === 'contain') &&
-			!transforms.hasMatrixTranslation() &&
-			Number.isInteger(parseFloat(style.width)) &&
-			Number.isInteger(parseFloat(style.height)))) &&
+			!transforms.hasMatrixTranslation())) &&
 	/^-?[\d.]+% -?[\d.]+%$/.test(style.objectPosition) &&
 	style.padding === '0px' &&
 	style.borderWidth === '0px';
