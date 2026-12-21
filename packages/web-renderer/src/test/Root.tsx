@@ -217,7 +217,7 @@ import {opacitySimple} from './fixtures/opacity-simple';
 import {opacityZero} from './fixtures/opacity-zero';
 import {opaqueLayerOverFadingLayer} from './fixtures/opaque-layer-over-fading-layer';
 import {opaqueTargetText, opaqueTargetGroup} from './fixtures/opaque-target';
-import {outline} from './fixtures/outline';
+import {outline, outlineCases} from './fixtures/outline';
 import {outlineCaptureBounds} from './fixtures/outline-capture-bounds';
 import {overflowClip} from './fixtures/overflow-clip';
 import {overflowHidden} from './fixtures/overflow-hidden';
@@ -245,6 +245,7 @@ import {
 	flattenedOpacityGroups,
 	preserve3dAxisAligned,
 	preserve3dRotated,
+	translucentFaces,
 	viewportZooms,
 } from './fixtures/preserve-3d';
 import {queuedFrameCapturePreview} from './fixtures/queued-frame-capture';
@@ -261,7 +262,7 @@ import {
 	rotatingFullFrameCanvas,
 } from './fixtures/rotated-canvas';
 import {scaleFixture} from './fixtures/scale';
-import {scalePrecomposeFixture} from './fixtures/scale-precompose';
+import {scaledFade, scalePrecomposeFixture} from './fixtures/scale-precompose';
 import {scaledBaseline} from './fixtures/scaled-baseline';
 import {scaledTranslatedSvg} from './fixtures/scaled-translated-svg';
 import {selfTransformOrigin} from './fixtures/self-transform-origin';
@@ -354,6 +355,7 @@ import {
 	svgInactiveTitleModes,
 	svgInactiveTitledFont,
 } from './fixtures/svg-inactive-titled-font';
+import {svgLayoutOffset} from './fixtures/svg-layout-offset';
 import {svgLayoutViewport} from './fixtures/svg-layout-viewport';
 import {svgViewportLengthValues} from './fixtures/svg-layout-viewport-lengths';
 import {
@@ -406,6 +408,7 @@ import {textShadow} from './fixtures/text/text-shadow';
 import {textShadowScale} from './fixtures/text/text-shadow-scale';
 import {captionCases, textTransform} from './fixtures/text/text-transform';
 import {transformedCaption} from './fixtures/text/transformed-caption';
+import {transformedGradient} from './fixtures/text/transformed-gradient';
 import {webkitTextFillColor} from './fixtures/text/webkit-text-fill-color';
 import {webkitTextStroke} from './fixtures/text/webkit-text-stroke';
 import {threeDoverflow} from './fixtures/three-d-overflow';
@@ -469,6 +472,7 @@ export const Root: React.FC = () => {
 			<Composition {...threeLevelTransformOrigins} />
 			<Composition {...pixelTransformOrigin} />
 			<Composition {...positionedSvg} />
+			<Composition {...svgLayoutOffset} />
 			<Composition {...complexNestedSvg} />
 			<Composition {...threeDoverflow} />
 			<Composition {...threeDTransformOutOfBounds} />
@@ -585,6 +589,7 @@ export const Root: React.FC = () => {
 			<Composition {...scaleFixture} />
 			<Composition {...scaledBaseline} />
 			<Composition {...scalePrecomposeFixture} />
+			<Composition {...scaledFade} />
 			<Composition {...svgDisabledStyles} />
 			<Composition {...svgDisabledStylesOpaque} />
 			<Folder name="Opacity">
@@ -687,6 +692,7 @@ export const Root: React.FC = () => {
 				<Composition {...issue9736BackgroundPosition} />
 			</Folder>
 			<Composition {...outline} />
+			<Composition {...outlineCases} />
 			<Composition {...outlineCaptureBounds} />
 			<Composition {...inlineScaleAfterOutline} />
 			<Composition {...shadowCard} />
@@ -751,6 +757,7 @@ export const Root: React.FC = () => {
 				<Composition {...gradientOrigin} />
 				<Composition {...rasterLayers} />
 				<Composition {...backgroundClipText} />
+				<Composition {...transformedGradient} />
 				<Composition {...clippedCaption} />
 				<Composition {...backgroundClipText3dTransform} />
 				<Composition {...captionShadow} />
@@ -791,6 +798,7 @@ export const Root: React.FC = () => {
 				<Composition {...depthEdges} />
 				<Composition {...splitEdges} />
 				<Composition {...preserve3dRotated} />
+				<Composition {...translucentFaces} />
 				<Composition {...diagonalCrossings} />
 				<Composition {...fadingCrossings} />
 				<Composition {...perspectiveCrossings} />

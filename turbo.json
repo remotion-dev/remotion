@@ -63,7 +63,8 @@
 			"dependsOn": ["^make"]
 		},
 		"@remotion/example#teste2e": {
-			"dependsOn": ["^make", "template-sdk-starter#make"]
+			"dependsOn": ["^make", "template-sdk-starter#make"],
+			"env": ["RUNNER_OS", "RUNNER_ARCH"]
 		},
 		"testwebrenderer": {
 			"cache": false,
@@ -74,7 +75,8 @@
 			"dependsOn": ["^make"]
 		},
 		"testbrowserstudio": {
-			"dependsOn": ["@remotion/browser-studio#make"]
+			"dependsOn": ["@remotion/browser-studio#make"],
+			"env": ["RUNNER_OS", "RUNNER_ARCH"]
 		},
 		"testlayoututils": {
 			"dependsOn": ["@remotion/layout-utils#make"]
