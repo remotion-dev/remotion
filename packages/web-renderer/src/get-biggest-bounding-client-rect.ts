@@ -125,6 +125,7 @@ const measureInkPlane = (
 	using _rootTransform =
 		hasAnyTransformCssValue(style) || style.translate !== 'none'
 			? calculateTransforms({
+					layoutTranslation: null,
 					textMeasurement: null,
 					element: root,
 					rootElement: root,
@@ -133,6 +134,7 @@ const measureInkPlane = (
 				})
 			: null;
 	using measurement = calculateTransforms({
+		layoutTranslation: null,
 		textMeasurement: null,
 		element,
 		rootElement: root,

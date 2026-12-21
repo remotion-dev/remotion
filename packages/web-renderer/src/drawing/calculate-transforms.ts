@@ -1,4 +1,5 @@
 import {selectorFor} from '../get-element-selector';
+import type {InternalState} from '../internal-state';
 import {
 	resolveLengthPercentage,
 	splitAtTopLevel,
@@ -606,7 +607,7 @@ const composeTransforms = (
 	transforms: Transform[],
 	snapLayers: boolean,
 	text: TextMeasurement | null,
-	inherited: {x: number; y: number} | null = null,
+	inherited: {x: number; y: number} | null,
 ) => {
 	const matrix = new DOMMatrix();
 	let left = 0;
@@ -905,7 +906,7 @@ const suspendTransitions = (parent: HTMLElement | SVGElement) => {
 };
 
 export const calculateTransforms = ({
-	layoutTranslation: inheritedTranslation = null,
+	layoutTranslation: inheritedTranslation,
 	textMeasurement,
 	element,
 	rootElement,
@@ -916,7 +917,7 @@ export const calculateTransforms = ({
 	rootElement: HTMLElement | SVGElement;
 	transformStyleCache: TransformStyleCache;
 	isolated: boolean;
-	layoutTranslation?: {x: number; y: number} | null;
+	layoutTranslation: InternalState['layoutTranslation'] | null;
 	textMeasurement: TextMeasurement | null;
 }) => {
 	// Compute the cumulative transform by traversing parent nodes
@@ -1445,7 +1446,10 @@ export const calculateTransforms = ({
 					(box && (!Number.isInteger(box.x) || !Number.isInteger(box.y))),
 			)) &&
 		transforms.every((t) => t.matrices.every((m) => m.is2D)) &&
-		!hasFractionalScroll(element, rootElement);
+		!hasFractionalScroll(
+			element,
+			inheritedTranslation?.scrollRoot ?? rootElement,
+		);
 	const {matrix: totalMatrix, dimensions: paintBox} = composeTransforms(
 		transforms,
 		Boolean(textLayers) || snapSvg,
@@ -1550,19 +1554,24 @@ export const calculateTransforms = ({
 				disableTextSnap: null,
 				onlyBackgroundClipText: null,
 			};
-			composeTransforms(ancestors, true, measurement);
+			composeTransforms(ancestors, true, measurement, null);
 			return measurement.layerTop ?? 0;
 		},
 		// Wrapped text is painted as block content without a measurement span.
 		// Resolve its layer origin only when the SVG text path is actually used.
 		getTextMatrix: () =>
 			hasCssTransform && canSnapText(null)
-				? composeTransforms(transforms, true, {
-						layerTop: null,
-						upscaled: null,
-						disableTextSnap: null,
-						onlyBackgroundClipText: null,
-					}).matrix
+				? composeTransforms(
+						transforms,
+						true,
+						{
+							layerTop: null,
+							upscaled: null,
+							disableTextSnap: null,
+							onlyBackgroundClipText: null,
+						},
+						null,
+					).matrix
 				: null,
 		getProjectedFillGeometry: () =>
 			// Preserve fractional motion on the card and its ancestors.
@@ -1578,7 +1587,7 @@ export const calculateTransforms = ({
 				);
 			}) &&
 			!hasFractionalScroll(element, rootElement)
-				? composeTransforms(transforms, true, null)
+				? composeTransforms(transforms, true, null, null)
 				: {matrix: totalMatrix, dimensions},
 		totalMatrix,
 		hasCssTransform,
