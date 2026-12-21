@@ -79,12 +79,19 @@ const hasLeadingDecoration = (element: Element, style: CSSStyleDeclaration) => {
 
 // A child filter samples the current backdrop root's foreground, including
 // previous siblings, but never the already filtered scene behind the root.
-const nestedBounds = (
-	element: HTMLElement | SVGElement,
-	parent: DOMRect,
-	state: InternalState,
-	scale: number,
-) => {
+const nestedBounds = ({
+	element,
+	parent,
+	state,
+	scale,
+	getPaintBox,
+}: {
+	element: HTMLElement | SVGElement;
+	parent: DOMRect;
+	state: InternalState;
+	scale: number;
+	getPaintBox: () => DOMRect;
+}) => {
 	if (!element.firstElementChild) return null;
 	let bounds: DOMRect | null = null;
 	const descendants = element.getElementsByTagName('*');
@@ -135,27 +142,21 @@ const nestedBounds = (
 
 	// Include the root's snapped layout edges as well as overflowing paint.
 	// At double resolution a half CSS pixel can add a whole device column.
-	const root = element.getBoundingClientRect();
+	const root = getPaintBox();
 	const x = Math.max(
 		0,
-		Math.floor(
-			(Math.min(bounds.left, Math.round(root.left)) - parent.left) * scale,
-		),
+		Math.floor(Math.min(bounds.left - parent.left, root.left) * scale),
 	);
 	const y = Math.max(
 		0,
-		Math.floor(
-			(Math.min(bounds.top, Math.round(root.top)) - parent.top) * scale,
-		),
+		Math.floor(Math.min(bounds.top - parent.top, root.top) * scale),
 	);
 	const right = Math.ceil(
-		(Math.min(Math.max(bounds.right, Math.round(root.right)), parent.right) -
-			parent.left) *
+		Math.min(Math.max(bounds.right - parent.left, root.right), parent.width) *
 			scale,
 	);
 	const bottom = Math.ceil(
-		(Math.min(Math.max(bounds.bottom, Math.round(root.bottom)), parent.bottom) -
-			parent.top) *
+		Math.min(Math.max(bounds.bottom - parent.top, root.bottom), parent.height) *
 			scale,
 	);
 	const width = right - x;
@@ -172,6 +173,7 @@ const nestedBounds = (
 		return null;
 	return {
 		raw: bounds,
+		panel: root,
 		cutout: new DOMRect(
 			parent.left + x / scale,
 			parent.top + y / scale,
@@ -291,16 +293,25 @@ export const drawElement = async ({
 			computedStyle.boxShadow === 'none' &&
 			computedStyle.borderWidth === '0px' &&
 			!shadowBox
-				? nestedBounds(element, parentRect, internalState, scale)
+				? nestedBounds({
+						element,
+						parent: parentRect,
+						state: internalState,
+						scale,
+						getPaintBox: () => (hasCssTransform ? rect : snapGradientBox(rect)),
+					})
 				: null;
 		const bounds = nested?.cutout ?? null;
 		// Chromium snaps layout edges before sampling the backdrop. Keep CSS
 		// transforms separate so subpixel translations retain their displacement.
 		const panel =
-			!hasCssTransform &&
-			(scale === 1 || (bounds && totalMatrix.isIdentity)) &&
-			(bounds ||
-				internalState.backdropRoot ||
+			nested?.panel ??
+			(!hasCssTransform &&
+			(scale === 1 ||
+				(internalState.backdropRoot &&
+					colorFilter &&
+					totalMatrix.isIdentity)) &&
+			(internalState.backdropRoot ||
 				(chromiumBackdrop &&
 					// Individual translations can already land on an integral sample box.
 					![
@@ -310,7 +321,7 @@ export const drawElement = async ({
 						rect.height,
 					].every(Number.isInteger)))
 				? snapGradientBox(rect)
-				: rect;
+				: rect);
 		const left = panel.x + totalMatrix.e;
 		const top = panel.y + totalMatrix.f;
 		const box =
@@ -354,12 +365,7 @@ export const drawElement = async ({
 			);
 		}
 
-		if (
-			root &&
-			root.contains(element) &&
-			!colorFilter &&
-			totalMatrix.isIdentity
-		) {
+		if (root && root.contains(element) && !colorFilter) {
 			const style = getComputedStyle(root);
 			const clipX = style.overflowX === 'clip' || style.overflowX === 'hidden';
 			const clipY = style.overflowY === 'clip' || style.overflowY === 'hidden';
@@ -384,15 +390,18 @@ export const drawElement = async ({
 				);
 
 				// The reference browser snaps layout edges before scaling.
-				const x = clipX ? clip.left - parentRect.left : panel.x;
-				const y = clipY ? clip.top - parentRect.top : panel.y;
+				// Intersect in panel space. The sample is translated when drawn.
+				const originX = parentRect.left + totalMatrix.e;
+				const originY = parentRect.top + totalMatrix.f;
+				const x = clipX ? clip.left - originX : panel.x;
+				const y = clipY ? clip.top - originY : panel.y;
 				sample = getNarrowerRect({
 					firstRect: panel,
 					secondRect: new DOMRect(
 						x,
 						y,
-						clipX ? clip.right - parentRect.left - x : panel.width,
-						clipY ? clip.bottom - parentRect.top - y : panel.height,
+						clipX ? clip.right - originX - x : panel.width,
+						clipY ? clip.bottom - originY - y : panel.height,
 					),
 				});
 			}

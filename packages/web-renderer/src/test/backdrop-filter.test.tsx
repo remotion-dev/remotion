@@ -293,11 +293,13 @@ const Edge = ({
 	rounded,
 	translated,
 	offset,
+	shift,
 	height,
 }: {
 	readonly rounded: boolean;
 	readonly translated: boolean;
 	readonly offset: number;
+	readonly shift: boolean;
 	readonly height: number;
 }) => (
 	<div style={{position: 'absolute', inset: 0, background: '#13579b'}}>
@@ -318,6 +320,7 @@ const Edge = ({
 				style={{
 					position: 'absolute',
 					left: offset,
+					transform: shift ? 'translateX(1px)' : 'none',
 					top: 2,
 					width: 40,
 					height: height - 4,
@@ -329,9 +332,15 @@ const Edge = ({
 	</div>
 );
 const RoundedEdge = () => (
-	<Edge translated={false} rounded offset={-16} height={32} />
+	<>
+		<div style={{position: 'absolute', inset: '0 0 auto', height: 32}}>
+			<Edge translated={false} shift={false} rounded offset={-16} height={32} />
+		</div>
+		<div style={{position: 'absolute', inset: '32px 0 auto', height: 32}}>
+			<Edge rounded={false} translated={false} offset={-16} height={32} shift />
+		</div>
+	</>
 );
-// Both layout offsets clip at x=25. The individual translation keeps x=24.5.
 const HalfEdge = () => (
 	<>
 		{[false, true, false].map((translated, index) => (
@@ -339,18 +348,53 @@ const HalfEdge = () => (
 				key={index === 2 ? 'integer' : translated ? 'translated' : 'fractional'}
 				style={{
 					position: 'absolute',
-					inset: index * 16 + 'px 0 auto',
-					height: 16,
+					inset: index * 12 + 'px 0 auto',
+					height: 12,
 				}}
 			>
 				<Edge
 					rounded={false}
 					translated={translated}
+					shift={false}
 					offset={index === 2 ? -15 : -15.5}
-					height={16}
+					height={12}
 				/>
 			</div>
 		))}
+		<div
+			style={{
+				position: 'absolute',
+				top: 36,
+				left: 0,
+				width: 48,
+				height: 12,
+				background: 'white',
+			}}
+		>
+			<div
+				style={{
+					position: 'absolute',
+					top: 0,
+					left: 23.5,
+					translate: '0.5px',
+					width: 23,
+					height: 12,
+					background: 'red',
+					backdropFilter: 'invert(1)',
+				}}
+			>
+				<div
+					style={{
+						position: 'absolute',
+						top: 2,
+						left: 2,
+						width: 8,
+						height: 8,
+						backdropFilter: 'invert(1)',
+					}}
+				/>
+			</div>
+		</div>
 	</>
 );
 test.runIf(server.browser === 'chromium')(
