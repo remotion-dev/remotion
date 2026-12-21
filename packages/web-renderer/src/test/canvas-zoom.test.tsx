@@ -69,7 +69,7 @@ test.runIf(server.browser === 'chromium')(
 	},
 );
 
-const FittedChart = ({identity = false}: {readonly identity?: boolean}) => {
+const FittedChart = ({identity}: {readonly identity: boolean | null}) => {
 	const index = useCurrentFrame();
 	const frame = index % 5;
 	const fractional = identity || index >= 5;
@@ -116,16 +116,16 @@ const FittedChart = ({identity = false}: {readonly identity?: boolean}) => {
 
 const PaintedZoom = () => (
 	<div style={{position: 'absolute', inset: 0, background: '#152344'}}>
-		{[1.25, 1.5].map((scale, i) => (
+		{[1.25, 1.5, 1.1, 1.2].map((scale, i) => (
 			<div
 				key={scale}
 				style={{
 					position: 'absolute',
-					left: 2,
-					top: 2 + i * 16,
-					width: 32,
-					height: 8,
-					background: '#122242',
+					left: i === 3 ? 24 : 2,
+					top: i < 2 ? 2 + i * 16 : 12,
+					width: i < 2 ? 32 : 16,
+					height: i < 2 ? 8 : 4,
+					background: i < 2 ? '#122242' : '#152344',
 					transformOrigin: '0 0',
 					transform: 'scale(' + scale + ')',
 				}}
@@ -137,7 +137,12 @@ const PaintedZoom = () => (
 						ctx.fillStyle = '#26387c';
 						ctx.fillRect(0, 0, 128, 32);
 						ctx.fillStyle = '#fb5';
-						for (let x = 0; x < 128; x += 13) ctx.fillRect(x, 0, 4, 32);
+						if (i < 2) {
+							for (let x = 0; x < 128; x += 13) ctx.fillRect(x, 0, 4, 32);
+						} else {
+							// Different colors on opposite edges expose any texture wrapping.
+							ctx.fillRect(0, 0, 80, 32);
+						}
 					}}
 					width={128}
 					height={32}
@@ -349,7 +354,7 @@ test.runIf(server.browser === 'chromium')(
 		const fitted = {
 			...clipped,
 			id: 'FittedChart',
-			component: FittedChart,
+			component: () => <FittedChart identity={null} />,
 			durationInFrames: 10,
 		};
 		const clip = {

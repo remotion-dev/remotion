@@ -207,6 +207,82 @@ export const drawCroppedImage = async ({
 	return true;
 };
 
+// A cropped drawImage can snap fractional edges to whole pixels. Paint the
+// same bitmap through a rectangle to preserve partial pixel coverage.
+// Clamp the outer samples with a one-layout-pixel gutter at 2x resolution.
+const drawZoomEdges = (
+	ctx: OffscreenCanvasRenderingContext2D,
+	canvas: HTMLCanvasElement,
+	fit: ObjectFitResult,
+	buffers: ImageCropBuffer,
+) => {
+	const width = fit.destWidth * 2;
+	const height = fit.destHeight * 2;
+	if (
+		!Number.isInteger(width) ||
+		!Number.isInteger(height) ||
+		!fitsCropBudget(width + 4, height + 4)
+	)
+		return false;
+	const layer = acquireCrop(buffers, canvas, width + 4, height + 4)?.current;
+	if (!layer) return false;
+	layer.clearRect(0, 0, width + 4, height + 4);
+	layer.save();
+	try {
+		const clip = new Path2D();
+		clip.rect(2, 2, width, height);
+		layer.clip(clip);
+		layer.drawImage(
+			canvas,
+			(fit.bitmap.x - fit.destX) * 2 + 2,
+			(fit.bitmap.y - fit.destY) * 2 + 2,
+			fit.bitmap.width * 2,
+			fit.bitmap.height * 2,
+		);
+	} finally {
+		layer.restore();
+	}
+
+	// Copy the sides first so the top and bottom include the corners.
+	layer.drawImage(layer.canvas, 2, 2, 1, height, 0, 2, 2, height);
+	layer.drawImage(
+		layer.canvas,
+		width + 1,
+		2,
+		1,
+		height,
+		width + 2,
+		2,
+		2,
+		height,
+	);
+	layer.drawImage(layer.canvas, 0, 2, width + 4, 1, 0, 0, width + 4, 2);
+	layer.drawImage(
+		layer.canvas,
+		0,
+		height + 1,
+		width + 4,
+		1,
+		0,
+		height + 2,
+		width + 4,
+		2,
+	);
+	const pattern = ctx.createPattern(layer.canvas, 'no-repeat');
+	if (!pattern) return false;
+	ctx.save();
+	try {
+		ctx.translate(fit.destX - 1, fit.destY - 1);
+		ctx.scale(0.5, 0.5);
+		ctx.fillStyle = pattern;
+		ctx.fillRect(2, 2, width, height);
+	} finally {
+		ctx.restore();
+	}
+
+	return true;
+};
+
 // With a painted parent, Chromium can rasterize a zoomed canvas at twice
 // its layout size before compositing. Keep the full fitted bitmap on this
 // grid so that a cover crop doesn't change the sampling phase.
@@ -216,7 +292,7 @@ export const drawPaintedZoom = (
 	fit: ObjectFitResult,
 	buffers: ImageCropBuffer,
 ) => {
-	const {a, b, c, d} = ctx.getTransform();
+	const {a, b, c, d, e, f} = ctx.getTransform();
 	const parent = canvas.parentElement;
 	if (
 		!parent ||
@@ -228,10 +304,24 @@ export const drawPaintedZoom = (
 		!ctx.imageSmoothingEnabled ||
 		ctx.imageSmoothingQuality !== 'low' ||
 		ctx.filter !== 'none' ||
-		typeof ctx.isContextLost !== 'function' ||
-		getComputedStyle(parent).backgroundColor === 'rgba(0, 0, 0, 0)'
+		typeof ctx.isContextLost !== 'function'
 	)
 		return false;
+
+	const style = getComputedStyle(parent);
+	if (style.backgroundColor === 'rgba(0, 0, 0, 0)') return false;
+	const x = Math.fround(a * fit.destX + e);
+	const y = Math.fround(d * fit.destY + f);
+	const edges = [x, y, x + a * fit.destWidth, y + d * fit.destHeight];
+	// Keep the direct texture lookup on the half-pixel grid and when
+	// the parent paints an additional border or padding around the bitmap.
+	if (
+		style.padding === '0px' &&
+		style.borderWidth === '0px' &&
+		edges.some((edge) => !Number.isInteger(edge * 2)) &&
+		drawZoomEdges(ctx, canvas, fit, buffers)
+	)
+		return true;
 
 	const width = Math.round(fit.bitmap.width * 2);
 	const height = Math.round(fit.bitmap.height * 2);
