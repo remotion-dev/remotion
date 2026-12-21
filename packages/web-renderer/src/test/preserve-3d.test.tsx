@@ -278,7 +278,7 @@ test('Firefox keeps a motion path on its own face behind a hidden card', async (
 	});
 });
 
-test('a paused transform animation can promote a visible child during a none interval', async (t) => {
+test('keeps animated and generated planes behind a hidden card', async (t) => {
 	if (t.task.file.projectName === 'webkit') return t.skip();
 	const tile = {
 		position: 'absolute',
@@ -295,6 +295,11 @@ test('a paused transform animation can promote a visible child during a none int
 			durationInFrames: 1,
 			component: () => (
 				<div style={{...preserve3d, background: 'black'}}>
+					<style>
+						{
+							'.projected-badge::before { content:"";position:absolute;left:18px;top:0;width:12px;height:12px;background:red;transform:rotateY(180deg); }'
+						}
+					</style>
 					<div
 						style={{
 							...preserve3d,
@@ -329,6 +334,17 @@ test('a paused transform animation can promote a visible child during a none int
 								animation.currentTime = 250;
 							}}
 							style={{...tile, left: 16}}
+						/>
+						<div
+							className="projected-badge"
+							style={{
+								...tile,
+								left: 0,
+								width: 48,
+								top: 12,
+								background: 'transparent',
+								perspective: 100,
+							}}
 						/>
 					</div>
 				</div>

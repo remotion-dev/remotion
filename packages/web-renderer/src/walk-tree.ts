@@ -4,6 +4,7 @@ import {
 	type ProjectedOrigin,
 } from './drawing/calculate-transforms';
 import type {GroupFace} from './drawing/draw-perspective-fill';
+import {hasGeneratedBoxes} from './drawing/generated-boxes';
 import {generatedPlane} from './drawing/generated-plane';
 import {isColorTransparent} from './drawing/get-background-fill';
 import {supportsProjectedGroups} from './drawing/has-hard-image-edges';
@@ -36,7 +37,10 @@ const hasIndependentFace = (element: HTMLElement | SVGElement) => {
 	if (!canApplyCssTransforms({element, computedStyle: style})) return false;
 	if (preserves3d(element, style) || hasTransformCssValue(style)) return true;
 	// A perspective container may project an independently visible descendant.
-	if (style.perspective !== 'none' && element.childElementCount > 0)
+	if (
+		style.perspective !== 'none' &&
+		(element.childElementCount > 0 || hasGeneratedBoxes(element))
+	)
 		return true;
 	// Firefox also promotes individual transforms and motion paths.
 	const firefox = /Firefox\//.test(navigator.userAgent);
