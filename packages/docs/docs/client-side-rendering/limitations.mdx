@@ -93,6 +93,9 @@ Text pixels may differ on transparent output, including LCD text on Linux Chromi
 
 ### Inline SVG viewport sizing
 
+Chromium supports fractional layout positions for inline SVGs with whole-pixel viewport dimensions at normal CSS zoom, including 2D transforms.
+Fractional viewport sizes and filtered SVGs can still differ from the browser.
+
 Flex resizing is supported for inline SVGs without a `viewBox` when both `width` and `height` are fixed numbers or use `px`, `cm`, `mm`, `in`, `pt` or `pc`.
 For these SVGs, embedded media queries, stylesheet `media` attributes and the sizes of direct HTML children of `<foreignObject>` are supported. Stylesheets with `@import` or `@scope` may render differently, as may rounded corners.
 

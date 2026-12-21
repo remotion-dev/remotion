@@ -2,36 +2,44 @@ import {expect, test} from 'vitest';
 import '../symbol-dispose';
 import {renderStillOnWeb} from '../render-still-on-web';
 import {expectNativePixels, makeNativeGrid} from './expect-native-pixels';
-import {scaledBaseline as composition} from './fixtures/scaled-baseline';
+import {
+	baselineForFrame,
+	scaledBaseline as composition,
+} from './fixtures/scaled-baseline';
 import {compareNativePixels, countNativePixels} from './native-reference';
 
 // Each frame already spans four font sizes and four fractional baselines.
 // Pair each regression with a scale that exposes the rounding error.
 test.for([
-	{frames: [0, 1], scale: 2}, // Plain text and gradient mask
+	// Plain, masked, filtered, faded, and translated captions share a viewport.
+	{frames: [0, 1, 9, 14, 17, 20], scale: 2},
 	{frames: [4], scale: 1.25}, // Translated hard stop
-	{frames: [8, 12], scale: 1.5}, // Below a half pixel and translated ancestor
-	// Keep the root filter at the composition boundary.
-	{frames: [9], scale: 2},
-	{frames: [14], scale: 2}, // Faded gradient
-	{frames: [16, 17], scale: 2}, // Nested motion path and faded plain text
-	{frames: [19, 20], scale: 2}, // Scrolling at CSS zoom and descendant translation
+	{frames: [8, 12], scale: 1.5}, // Fractional baseline and translated ancestor
+	{frames: [16], scale: 2}, // Nested motion path
+	{frames: [19], scale: 2}, // CSS zoom and scrolling
 	{frames: [22], scale: 3}, // Percentage translation
 ])(
 	'snaps text baselines at scale $scale, frames $frames',
 	async ({frames, scale}, t) => {
-		if (t.task.file.projectName !== 'chromium') {
-			t.skip();
-			return;
-		}
-
+		if (t.task.file.projectName !== 'chromium') return t.skip();
+		const [frame] = frames;
 		if (frames.length === 1) {
-			await expectNativePixels({composition, frame: frames[0], scale});
+			await expectNativePixels({
+				composition: baselineForFrame(frame),
+				frame,
+				scale,
+			});
 			return;
 		}
 
 		const grid = makeNativeGrid(
-			{columns: 1, cases: frames.map((frame) => ({composition, frame}))},
+			{
+				columns: 2,
+				cases: frames.map((f) => ({
+					composition: baselineForFrame(f),
+					frame: f,
+				})),
+			},
 			'white',
 		);
 		await expectNativePixels({composition: grid, frame: 0, scale});

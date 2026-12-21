@@ -1,12 +1,13 @@
 import {expect, test} from 'vitest';
-import '../symbol-dispose';
 import {
 	calculateTransforms,
 	type TransformStyleCache,
 } from '../drawing/calculate-transforms';
+import '../symbol-dispose';
 import {renderFramesOnWeb} from '../render-still-on-web';
+import {captureOpaqueCells} from './expect-native-pixels';
 import {ancestorSelector} from './fixtures/ancestor-selector';
-import {captureNativeReference, compareNativePixels} from './native-reference';
+import {compareNativePixels} from './native-reference';
 
 test('measurement preserves element and ancestor attribute selectors', async () => {
 	// The last frame requires a full-precision Typed OM matrix.
@@ -21,10 +22,12 @@ test('measurement preserves element and ancestor attribute selectors', async () 
 		licenseKey: 'free-license',
 		allowHtmlInCanvas: false,
 	});
+	const references = await captureOpaqueCells(
+		frames.map((_, frame) => ({composition: ancestorSelector, frame})),
+		length,
+	);
 	for (const [frame, result] of frames.entries()) {
-		const native = await captureNativeReference(ancestorSelector, frame, {
-			omitBackground: false,
-		});
+		const native = references[frame];
 		const actual = await result.blob({format: 'png'});
 		expect((await compareNativePixels(native, actual)).mismatchedPixels).toBe(
 			0,
@@ -47,11 +50,13 @@ for (const mode of ['flat', 'preserve-3d', 'contents'] as const) {
 		t.onTestFinished(() => root.remove());
 		const transformStyleCache: TransformStyleCache = new WeakMap();
 		const options = {
+			layoutTranslation: null,
 			element: child,
 			rootElement: root,
 			transformStyleCache,
 			isolated: false,
 			visibility: null,
+			filterHandled: null,
 			textMeasurement: null,
 		};
 		const measure = () => {

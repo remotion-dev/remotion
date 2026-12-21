@@ -39,8 +39,9 @@ const Canvas: React.FC<{
 
 const Component: React.FC<{
 	readonly padded: boolean;
+	readonly compact?: boolean;
 	readonly positionCases: readonly (readonly [ObjectFit, string])[];
-}> = ({positionCases, padded}) => {
+}> = ({positionCases, padded, compact}) => {
 	const frame = useCurrentFrame();
 	if (padded && frame >= 2) {
 		return (
@@ -48,7 +49,9 @@ const Component: React.FC<{
 				style={{
 					backgroundColor: 'white',
 					display: 'grid',
-					gridTemplateColumns: 'repeat(4,120px)',
+					gridTemplateColumns: compact
+						? '64px 64px 112px 112px'
+						: 'repeat(4,120px)',
 					gridTemplateRows: '240px',
 				}}
 			>
@@ -155,6 +158,14 @@ export const objectPositionPadded = {
 	component: () => <Component positionCases={cases} padded />,
 	id: 'object-position-padded',
 	durationInFrames: 9,
+};
+
+// The zoomed columns occupy at most 52, 52, 104 and 104 CSS pixels.
+// Only frames 2–8 use this layout.
+export const compactPadded = {
+	...objectPositionPadded,
+	width: 352,
+	component: () => <Component positionCases={cases} padded compact />,
 };
 
 const mathCases = [

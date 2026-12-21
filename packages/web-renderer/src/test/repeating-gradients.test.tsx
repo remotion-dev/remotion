@@ -3,13 +3,14 @@ import {AbsoluteFill} from 'remotion';
 import {expect, test, vi} from 'vitest';
 import {page} from 'vitest/browser';
 import {calculateTransforms} from '../drawing/calculate-transforms';
-import {getPrecomposeRectForFilter} from '../drawing/handle-filter';
+import {getFilterRects} from '../drawing/handle-filter';
 import {hasHardImageEdges} from '../drawing/has-hard-image-edges';
 import {getGradientImage} from '../drawing/repeating-gradient';
 import {inlineGradientFilter} from '../drawing/turn-svg-into-drawable';
 import '../symbol-dispose';
 import {renderStillOnWeb} from '../render-still-on-web';
 import {
+	captureOpaqueCells,
 	expectExactPixels,
 	expectNativePixels,
 	makeNativeGrid,
@@ -535,6 +536,8 @@ test.for([null, 'color:blue'])(
 		{
 			using plan = calculateTransforms({
 				visibility: null,
+				layoutTranslation: null,
+				filterHandled: null,
 				element,
 				rootElement: host,
 				transformStyleCache: new WeakMap(),
@@ -1065,7 +1068,11 @@ test('gradient group captures blurred descendants', (t) => {
 	document.body.append(element);
 	t.onTestFinished(() => element.remove());
 	const options = {element, filter: 'opacity(0.5)', filterRoot: null};
-	const bounds = getPrecomposeRectForFilter(options);
+	const bounds = getFilterRects({
+		...options,
+		projected: false,
+		omitShadow: null,
+	}).input;
 	expect([bounds.width, bounds.height]).toEqual([160, 160]);
 });
 test.for([
@@ -2099,61 +2106,65 @@ test('keeps inherited text alignment inside a blended foreignObject', async () =
 	await expectNativePixels({composition, frame: 0, scale: 1});
 });
 
-test.for(['50% 100%', 'contain', 'auto 50%'])(
-	'keeps raster sizing at %s on a mixed SVG blob retry',
-	async (size, t) => {
-		const canvas = document.createElement('canvas');
-		canvas.width = 8;
-		canvas.height = 8;
-		const ctx = canvas.getContext('2d')!;
-		ctx.fillStyle = 'red';
-		ctx.fillRect(0, 0, 8, 8);
-		if (size === '50% 100%') {
-			ctx.fillStyle = 'blue';
-			ctx.fillRect(4, 0, 4, 8);
-		}
+test('keeps raster sizing on mixed SVG blob retries', async (t) => {
+	const cases = await Promise.all(
+		['50% 100%', 'contain', 'auto 50%'].map(async (size) => {
+			const canvas = document.createElement('canvas');
+			canvas.width = 8;
+			canvas.height = 8;
+			const ctx = canvas.getContext('2d')!;
+			ctx.fillStyle = 'red';
+			ctx.fillRect(0, 0, 8, 8);
+			if (size === '50% 100%') {
+				ctx.fillStyle = 'blue';
+				ctx.fillRect(4, 0, 4, 8);
+			}
 
-		const url = URL.createObjectURL(
-			(await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve)))!,
-		);
-		t.onTestFinished(() => URL.revokeObjectURL(url));
-		const composition = {
-			...repeatingGradients,
-			width: 120,
-			height: 70,
-			component: () => (
-				<AbsoluteFill
-					style={{
-						background: 'white',
-						imageRendering: size === '50% 100%' ? 'pixelated' : 'auto',
-					}}
-				>
-					<svg
-						width={100}
-						height={50}
+			const url = URL.createObjectURL(
+				(await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve)))!,
+			);
+			t.onTestFinished(() => URL.revokeObjectURL(url));
+			const composition = {
+				...repeatingGradients,
+				id: size,
+				width: 120,
+				height: 70,
+				component: () => (
+					<AbsoluteFill
 						style={{
-							boxSizing: 'content-box',
-							padding: 10,
-							backgroundImage:
-								'linear-gradient(transparent,transparent),url("' + url + '")',
-							backgroundOrigin: 'content-box',
-							backgroundSize: size,
-							backgroundRepeat: 'no-repeat',
+							background: 'white',
+							imageRendering: size === '50% 100%' ? 'pixelated' : 'auto',
 						}}
 					>
-						<rect
-							width={10}
-							height={10}
-							fill="black"
-							style={{mixBlendMode: 'multiply'}}
-						/>
-					</svg>
-				</AbsoluteFill>
-			),
-		};
-		const reference = await captureNativeReference(composition, 0, {
-			omitBackground: false,
-		});
+						<svg
+							width={100}
+							height={50}
+							style={{
+								boxSizing: 'content-box',
+								padding: 10,
+								backgroundImage:
+									'linear-gradient(transparent,transparent),url("' + url + '")',
+								backgroundOrigin: 'content-box',
+								backgroundSize: size,
+								backgroundRepeat: 'no-repeat',
+							}}
+						>
+							<rect
+								width={10}
+								height={10}
+								fill="black"
+								style={{mixBlendMode: 'multiply'}}
+							/>
+						</svg>
+					</AbsoluteFill>
+				),
+			};
+			return {composition, frame: 0};
+		}),
+	);
+	const references = await captureOpaqueCells(cases, 3);
+	for (const [index, {composition}] of cases.entries()) {
+		const reference = references[index];
 		const set = Object.getOwnPropertyDescriptor(
 			HTMLImageElement.prototype,
 			'src',
@@ -2189,8 +2200,8 @@ test.for(['50% 100%', 'contain', 'auto 50%'])(
 		} finally {
 			src.mockRestore();
 		}
-	},
-);
+	}
+});
 
 test.for([1, 1.5, 2])(
 	'retains the blur halo when isolating a translucent gradient SVG at zoom %s',

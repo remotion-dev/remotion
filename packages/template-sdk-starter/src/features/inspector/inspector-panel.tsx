@@ -30,7 +30,13 @@ const SelectionInspector: React.FC = () => {
   );
   const selectedLayers = useMemo(() => {
     const keys = new Set(
-      selection.selectedItems.map(getEditorSelectionItemKey),
+      selection.selectedItems.map((item) =>
+        getEditorSelectionItemKey(
+          item.type === "sequence-effect"
+            ? { type: "sequence", nodePathInfo: item.nodePathInfo }
+            : item,
+        ),
+      ),
     );
     return layers.filter((layer) =>
       keys.has(getEditorSelectionItemKey(layer.selectionItem)),

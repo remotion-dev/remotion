@@ -1,14 +1,19 @@
 import {Img} from 'remotion';
 import {expect, test} from 'vitest';
 import {renderFramesOnWeb} from '../index';
+import {captureOpaqueCells} from './expect-native-pixels';
 import {pixelatedRaster} from './fixtures/background-image-url-pixelated';
 import '../symbol-dispose';
 import {rasterLayers} from './fixtures/raster-layers';
 import {captureNativeReference, compareNativePixels} from './native-reference';
 
-test.for([0, 1, 2, 3])(
-	'paints mixed raster and gradient layers at frame %i',
-	async (frame) => {
+test('paints mixed raster and gradient layers', async () => {
+	const cases = [0, 1, 2, 3].map((frame) => ({
+		composition: rasterLayers,
+		frame,
+	}));
+	const references = await captureOpaqueCells(cases, 2);
+	for (const {frame} of cases) {
 		const [result] = await renderFramesOnWeb({
 			composition: rasterLayers,
 			frames: [frame],
@@ -16,15 +21,13 @@ test.for([0, 1, 2, 3])(
 			inputProps: {},
 			allowHtmlInCanvas: false,
 		});
-		const reference = await captureNativeReference(rasterLayers, frame, {
-			omitBackground: false,
-		});
+		const reference = references[frame];
 		const actual = await result.blob({format: 'png'});
 		expect(
 			(await compareNativePixels(reference, actual)).mismatchedPixels,
 		).toBe(0);
-	},
-);
+	}
+});
 
 test.for([1, 2])(
 	'preserves pixelated tile detail at render scale %i',

@@ -1,7 +1,7 @@
 ---
 name: remotion-elements
 description: Find and import elements other people have shared
-version: 4.0.550
+version: 4.0.551
 ---
 
 # Elements

@@ -151,3 +151,46 @@ export const expectNativePixels = async (
 		await actual.blob({format: 'png'}),
 	);
 };
+
+// Pack only opaque references. Keep the actual exports independent so each
+// render still exercises its own frame, viewport, and resource lifetime.
+export const captureOpaqueCells = async (
+	cases: NativeCase[],
+	columns: number,
+) => {
+	const grid = makeNativeGrid({cases, columns}, 'white');
+	const {width, height} = cases[0].composition;
+	if (
+		cases.some(({composition: c}) => c.width !== width || c.height !== height)
+	)
+		throw new Error('Reference cells must share dimensions');
+	const {innerWidth, innerHeight} = window;
+	const resize = grid.width > innerWidth || grid.height > innerHeight;
+	let image: ImageBitmap | undefined;
+	try {
+		if (resize)
+			await page.viewport(
+				Math.max(innerWidth, grid.width),
+				Math.max(innerHeight, grid.height),
+			);
+		image = await createImageBitmap(
+			await captureNativeReference(grid, 0, {omitBackground: false}),
+		);
+		const canvas = new OffscreenCanvas(width, height);
+		const ctx = canvas.getContext('2d')!;
+		const cells: Blob[] = [];
+		for (let i = 0; i < cases.length; i++) {
+			ctx.drawImage(
+				image,
+				-(i % columns) * width,
+				-Math.floor(i / columns) * height,
+			);
+			cells.push(await canvas.convertToBlob());
+		}
+
+		return cells;
+	} finally {
+		image?.close();
+		if (resize) await page.viewport(innerWidth, innerHeight);
+	}
+};

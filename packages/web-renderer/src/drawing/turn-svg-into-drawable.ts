@@ -25,6 +25,7 @@ import {
 	svgStylesBeforeFilter,
 } from './preserve-svg-style-selectors';
 import {imageBlobDataUrl} from './raster-image-loader';
+import {svgInheritedEffects} from './svg-inherited-effects';
 import {instanceInput} from './svg-instance-input';
 import {loadFallbackShadow, wrapShadowedSvg} from './wrap-shadowed-svg';
 
@@ -2663,6 +2664,7 @@ export const turnSvgWithBackgroundIntoDrawable = (
 		textElements,
 	} = visibility?.svgInstances?.get(svg) ??
 	captureSvgVisibility(svg, visibility);
+	const inherited = svgInheritedEffects.get(svg);
 	const textStyles = textElements.map((element) => {
 		if (element.closest('defs, symbol') || isReferenced(element)) return null;
 		return (
@@ -2780,13 +2782,18 @@ export const turnSvgWithBackgroundIntoDrawable = (
 		: [];
 	const authoredElements =
 		capturedElements ??
-		(inlineBackground || saved || paintedBackground || needsExplicitDimensions
+		(inherited ||
+		inlineBackground ||
+		saved ||
+		paintedBackground ||
+		needsExplicitDimensions
 			? [svg, ...svg.querySelectorAll('*')]
 			: null);
 	const elementStylesBeforeSerialization =
 		authoredElements?.map((element) => {
 			if (element === svg && svgStylesBeforeFilter.has(svg))
 				return svgStylesBeforeFilter.get(svg)?.attribute ?? null;
+			if (element === svg && inherited) return inherited.rootStyle;
 			return element.getAttribute('style');
 		}) ?? null;
 	// Repairing corner shorthands changes the serialized style attribute.
@@ -2883,6 +2890,7 @@ export const turnSvgWithBackgroundIntoDrawable = (
 		!canvasOutline &&
 		!inlineBackground &&
 		!paintedBackground &&
+		!inherited &&
 		properties.length === 0 &&
 		textStyles.length === 0 &&
 		embeddedFontStyle === null &&
@@ -2916,6 +2924,14 @@ export const turnSvgWithBackgroundIntoDrawable = (
 			) {
 				copy.style.setProperty('filter', filter, 'important');
 			}
+		}
+	}
+
+	if (inherited) {
+		for (const {index, property, value} of inherited.children) {
+			const child = svgForSerialization.children[index];
+			if (child instanceof SVGElement)
+				child.style.setProperty(property, value, 'important');
 		}
 	}
 

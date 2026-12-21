@@ -138,7 +138,7 @@ export const drawBorderRadius = ({
 				]),
 			) as BorderRadiusCorners;
 			const finishClip = setBorderRadius({
-				zoom: 1,
+				zoom: element.currentCSSZoom ?? 1,
 				ctx,
 				rect,
 				borderRadius,

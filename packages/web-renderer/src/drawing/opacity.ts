@@ -27,15 +27,15 @@ const preferPattern = () => {
 	return usePattern;
 };
 
-export const prepareOpacityGroup = (
+export const drawOpacityGroup = (
 	context: OffscreenCanvasRenderingContext2D,
 	drawable: OffscreenCanvas,
 	{
 		left,
 		top,
 		scale,
-		projection,
 		generated,
+		projection,
 	}: {
 		left: number;
 		top: number;
@@ -47,35 +47,30 @@ export const prepareOpacityGroup = (
 	if (
 		!Number.isInteger(left * scale) ||
 		!Number.isInteger(top * scale) ||
-		(!projection && !generated && !preferPattern())
+		(!generated && !projection && !preferPattern())
 	)
-		return null;
+		return false;
 	const pattern = context.createPattern(drawable, 'no-repeat');
-	if (!pattern) return null;
-	return (alpha: number) => {
-		context.save();
-		try {
-			context.globalAlpha *= alpha;
-			// Software Chromium truncates the alpha of a transformed render pass
-			// to a byte. A pure translation instead uses ordinary layer opacity.
-			if (
-				projection &&
-				hasHardImageEdges() &&
-				!projection.translate(-projection.m41, -projection.m42, -projection.m43)
-					.isIdentity
-			) {
-				context.globalAlpha = Math.floor(context.globalAlpha * 255) / 255;
-			}
+	if (!pattern) return false;
+	context.save();
+	// Software Chromium truncates the alpha of a transformed render pass
+	// to a byte. A pure translation instead uses ordinary layer opacity.
+	if (
+		projection &&
+		hasHardImageEdges() &&
+		!projection.translate(-projection.m41, -projection.m42, -projection.m43)
+			.isIdentity
+	) {
+		context.globalAlpha = Math.floor(context.globalAlpha * 255) / 255;
+	}
 
-			context.translate(left, top);
-			// The pattern already contains device pixels at the export scale.
-			if (scale !== 1) context.scale(1 / scale, 1 / scale);
-			context.fillStyle = pattern;
-			context.fillRect(0, 0, drawable.width, drawable.height);
-		} finally {
-			context.restore();
-		}
-	};
+	context.translate(left, top);
+	// The pattern already contains device pixels at the export scale.
+	if (scale !== 1) context.scale(1 / scale, 1 / scale);
+	context.fillStyle = pattern;
+	context.fillRect(0, 0, drawable.width, drawable.height);
+	context.restore();
+	return true;
 };
 
 export const setOpacity = ({

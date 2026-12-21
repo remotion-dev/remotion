@@ -1,6 +1,8 @@
 import {expect, test} from 'vitest';
 import {renderStillOnWeb} from '../render-still-on-web';
+import {captureOpaqueCells} from './expect-native-pixels';
 import {
+	compactPadded,
 	objectPositionMath,
 	objectPositionPadded,
 	portraitCanvasFit,
@@ -13,7 +15,7 @@ import {
 	createReplacedSamplerSibling,
 	createSvgSamplerInvariant,
 } from './fixtures/replaced-element-sampler-controls';
-import {compareNativePixels, captureNativeReference} from './native-reference';
+import {compareNativePixels} from './native-reference';
 import {testCompositions} from './utils';
 
 test('renders calculated object positions and pixelated images', async () => {
@@ -78,22 +80,33 @@ for (const composition of [objectPositionPadded, portraitCanvasFit]) {
 			return;
 		}
 
-		for (let frame = 0; frame < composition.durationInFrames; frame++) {
-			const reference = await captureNativeReference(composition, frame, {
-				omitBackground: false,
-			});
-			const actual = await (
-				await renderStillOnWeb({
-					composition,
-					frame,
-					licenseKey: 'free-license',
-					inputProps: {},
-					allowHtmlInCanvas: false,
-				})
-			).blob({format: 'png'});
-			expect(
-				(await compareNativePixels(reference, actual)).mismatchedPixels,
-			).toBe(0);
+		const groups =
+			composition === objectPositionPadded
+				? [
+						{fixture: composition, frames: [0, 1]},
+						{fixture: compactPadded, frames: [2, 3, 4, 5, 6, 7, 8]},
+					]
+				: [{fixture: composition, frames: [0, 1]}];
+		for (const {fixture, frames} of groups) {
+			const references = await captureOpaqueCells(
+				frames.map((frame) => ({composition: fixture, frame})),
+				1,
+			);
+			for (const [index, frame] of frames.entries()) {
+				const reference = references[index];
+				const actual = await (
+					await renderStillOnWeb({
+						composition: fixture,
+						frame,
+						licenseKey: 'free-license',
+						inputProps: {},
+						allowHtmlInCanvas: false,
+					})
+				).blob({format: 'png'});
+				expect(
+					(await compareNativePixels(reference, actual)).mismatchedPixels,
+				).toBe(0);
+			}
 		}
 	});
 }
