@@ -1,7 +1,6 @@
 import {editorKeyframeEasingPresets} from '@remotion/sdk';
 import React, {useCallback, useContext, useMemo, useRef} from 'react';
 import {Internals, useVideoConfig} from 'remotion';
-import {areSequenceNodePathInfosEqual} from '../../helpers/are-sequence-node-path-infos-equal';
 import {useTimelineCalculator} from '../../helpers/calculate-timeline';
 import {StudioServerConnectionCtx} from '../../helpers/client-id';
 import {BLUE, LIGHT_TEXT, WHITE_ALPHA_10} from '../../helpers/colors';
@@ -95,19 +94,11 @@ const TimelineKeyframeEasingLineInteraction: React.FC<
 		toFrame,
 		segmentIndex,
 	});
-	const {selected, onSelect, selectable, selectionItem, selectedItems} =
-		selection;
-	const {isKeyframeDragging} = useTimelineKeyframeDragState();
+	const {selected, onSelect, selectable, selectionItem} = selection;
+	const {isEasingDragging} = useTimelineKeyframeDragState();
 	const visuallySelected =
 		selected ||
-		((isKeyframeDragging({nodePathInfo, frame: fromFrame}) ||
-			isKeyframeDragging({nodePathInfo, frame: toFrame})) &&
-			selectedItems.some(
-				(item) =>
-					item.type === 'easing' &&
-					item.segmentIndex === segmentIndex &&
-					areSequenceNodePathInfosEqual(item.nodePathInfo, nodePathInfo),
-			));
+		isEasingDragging({nodePathInfo, fromFrame, toFrame, segmentIndex});
 	const getCopyContextItems = useKeyframeCopyContextMenu(selection);
 	useTimelineMarqueeSelectableItem(selectionItem, buttonRef, null);
 	const interactiveStyle = useMemo(
@@ -226,7 +217,6 @@ const TimelineKeyframeEasingLineInteraction: React.FC<
 				type="button"
 				style={interactiveStyle}
 				aria-label={`Select easing from frame ${fromFrame} to ${toFrame}`}
-				aria-pressed={visuallySelected}
 				onPointerDown={selectable ? onPointerDown : undefined}
 			>
 				<TimelineKeyframeEasingLineVisual selected={visuallySelected} />

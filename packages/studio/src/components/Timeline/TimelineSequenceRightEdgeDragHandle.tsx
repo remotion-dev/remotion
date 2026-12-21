@@ -2526,7 +2526,7 @@ export const useTimelineSequenceFromDrag = ({
 	);
 	const {previewServerState} = useContext(StudioServerConnectionCtx);
 	const currentSelection = useCurrentTimelineSelectionStateAsRef();
-	const {setDraggedKeyframes, clearDraggedKeyframes} =
+	const {setDraggedEasings, setDraggedKeyframes, clearDraggedKeyframes} =
 		useTimelineKeyframeDragState();
 	const {editorSnapping} = useContext(EditorSnappingContext);
 	const updateSnapFrameRef = useContext(TimelineSnapIndicatorContext);
@@ -2901,6 +2901,20 @@ export const useTimelineSequenceFromDrag = ({
 										: [],
 								),
 							);
+							setDraggedEasings(
+								dragState.animationSelections.flatMap((selection) =>
+									selection.type === 'easing'
+										? [
+												{
+													nodePathInfo: selection.nodePathInfo,
+													segmentIndex: selection.segmentIndex,
+													fromFrame: selection.fromFrame + deltaFrames,
+													toFrame: selection.toFrame + deltaFrames,
+												},
+											]
+										: [],
+								),
+							);
 						}
 
 						dragState.preview.setDragOverridesBatch(
@@ -2946,6 +2960,7 @@ export const useTimelineSequenceFromDrag = ({
 			finishDrag,
 			propStatusesRef,
 			sequencesRef,
+			setDraggedEasings,
 			setDraggedKeyframes,
 			timelineDurationInFrames,
 			updateSnapFrameRef,

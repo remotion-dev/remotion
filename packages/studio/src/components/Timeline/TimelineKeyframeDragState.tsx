@@ -7,19 +7,28 @@ import React, {
 } from 'react';
 import {
 	getTimelineSelectionKey,
+	type TimelineEasingSelection,
 	type TimelineKeyframeSelection,
 } from './TimelineSelection';
 
 type TimelineDraggedKeyframe = Omit<TimelineKeyframeSelection, 'type'>;
+type TimelineDraggedEasing = Omit<TimelineEasingSelection, 'type'>;
 
 const getDraggedKeyframeKey = (keyframe: TimelineDraggedKeyframe) =>
 	getTimelineSelectionKey({type: 'keyframe', ...keyframe});
 
-const emptyDraggedKeyframes = new Set<string>();
+const getDraggedEasingKey = (easing: TimelineDraggedEasing) =>
+	getTimelineSelectionKey({type: 'easing', ...easing});
+
+const emptyDraggedKeys = new Set<string>();
 
 type TimelineKeyframeDragStateContextValue = {
 	readonly clearDraggedKeyframes: () => void;
+	readonly isEasingDragging: (easing: TimelineDraggedEasing) => boolean;
 	readonly isKeyframeDragging: (keyframe: TimelineDraggedKeyframe) => boolean;
+	readonly setDraggedEasings: (
+		easings: readonly TimelineDraggedEasing[],
+	) => void;
 	readonly setDraggedKeyframes: (
 		keyframes: readonly TimelineDraggedKeyframe[],
 	) => void;
@@ -28,16 +37,19 @@ type TimelineKeyframeDragStateContextValue = {
 const TimelineKeyframeDragStateContext =
 	createContext<TimelineKeyframeDragStateContextValue>({
 		clearDraggedKeyframes: () => undefined,
+		isEasingDragging: () => false,
 		isKeyframeDragging: () => false,
+		setDraggedEasings: () => undefined,
 		setDraggedKeyframes: () => undefined,
 	});
 
 export const TimelineKeyframeDragStateProvider: React.FC<{
 	readonly children: React.ReactNode;
 }> = ({children}) => {
-	const [draggedKeys, setDraggedKeys] = useState<ReadonlySet<string>>(
-		emptyDraggedKeyframes,
-	);
+	const [draggedKeys, setDraggedKeys] =
+		useState<ReadonlySet<string>>(emptyDraggedKeys);
+	const [draggedEasingKeys, setDraggedEasingKeys] =
+		useState<ReadonlySet<string>>(emptyDraggedKeys);
 
 	const setDraggedKeyframes = useCallback(
 		(keyframes: readonly TimelineDraggedKeyframe[]) => {
@@ -46,8 +58,16 @@ export const TimelineKeyframeDragStateProvider: React.FC<{
 		[],
 	);
 
+	const setDraggedEasings = useCallback(
+		(easings: readonly TimelineDraggedEasing[]) => {
+			setDraggedEasingKeys(new Set(easings.map(getDraggedEasingKey)));
+		},
+		[],
+	);
+
 	const clearDraggedKeyframes = useCallback(() => {
-		setDraggedKeys(emptyDraggedKeyframes);
+		setDraggedKeys(emptyDraggedKeys);
+		setDraggedEasingKeys(emptyDraggedKeys);
 	}, []);
 
 	const isKeyframeDragging = useCallback(
@@ -57,13 +77,28 @@ export const TimelineKeyframeDragStateProvider: React.FC<{
 		[draggedKeys],
 	);
 
+	const isEasingDragging = useCallback(
+		(easing: TimelineDraggedEasing) => {
+			return draggedEasingKeys.has(getDraggedEasingKey(easing));
+		},
+		[draggedEasingKeys],
+	);
+
 	const value = useMemo(
 		(): TimelineKeyframeDragStateContextValue => ({
 			clearDraggedKeyframes,
+			isEasingDragging,
 			isKeyframeDragging,
+			setDraggedEasings,
 			setDraggedKeyframes,
 		}),
-		[clearDraggedKeyframes, isKeyframeDragging, setDraggedKeyframes],
+		[
+			clearDraggedKeyframes,
+			isEasingDragging,
+			isKeyframeDragging,
+			setDraggedEasings,
+			setDraggedKeyframes,
+		],
 	);
 
 	return (

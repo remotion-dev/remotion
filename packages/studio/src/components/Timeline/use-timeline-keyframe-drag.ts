@@ -25,6 +25,7 @@ import {getTimelineKeyframeProp} from './get-timeline-keyframe-prop';
 import {useTimelineKeyframeDragState} from './TimelineKeyframeDragState';
 import {
 	getTimelineSelectionInteraction,
+	getTimelineSelectionKey,
 	useCurrentTimelineSelectionStateAsRef,
 	type TimelineEasingSelection,
 	type TimelineKeyframeSelection,
@@ -119,7 +120,7 @@ export const useTimelineKeyframeDrag = ({
 		Internals.VisualModePropStatusesSubscriptionContext,
 	);
 	const currentSelection = useCurrentTimelineSelectionStateAsRef();
-	const {clearDraggedKeyframes, setDraggedKeyframes} =
+	const {clearDraggedKeyframes, setDraggedEasings, setDraggedKeyframes} =
 		useTimelineKeyframeDragState();
 
 	return useCallback(
@@ -204,7 +205,7 @@ export const useTimelineKeyframeDrag = ({
 					forceSpecificCursor('default');
 				},
 				onDragMove: (delta) => {
-					if (marksKeyframes || item.type === 'easing') {
+					if (marksKeyframes) {
 						setDraggedKeyframes(
 							movedKeyframes.map(({nodePathInfo, frame}) => ({
 								nodePathInfo,
@@ -212,6 +213,44 @@ export const useTimelineKeyframeDrag = ({
 							})),
 						);
 					}
+
+					const movedKeyframeKeys = new Set(
+						movedKeyframes.map(getTimelineSelectionKey),
+					);
+					setDraggedEasings(
+						currentSelection.current.selectedItems.flatMap((selection) => {
+							if (selection.type !== 'easing') {
+								return [];
+							}
+
+							const fromMoved = movedKeyframeKeys.has(
+								getTimelineSelectionKey({
+									type: 'keyframe',
+									nodePathInfo: selection.nodePathInfo,
+									frame: selection.fromFrame,
+								}),
+							);
+							const toMoved = movedKeyframeKeys.has(
+								getTimelineSelectionKey({
+									type: 'keyframe',
+									nodePathInfo: selection.nodePathInfo,
+									frame: selection.toFrame,
+								}),
+							);
+							if (!fromMoved && !toMoved) {
+								return [];
+							}
+
+							return [
+								{
+									nodePathInfo: selection.nodePathInfo,
+									segmentIndex: selection.segmentIndex,
+									fromFrame: selection.fromFrame + (fromMoved ? delta : 0),
+									toFrame: selection.toFrame + (toMoved ? delta : 0),
+								},
+							];
+						}),
+					);
 				},
 				onDragEnd: ({changes, selectedItems}) => {
 					onSessionEnd?.();
@@ -297,6 +336,7 @@ export const useTimelineKeyframeDrag = ({
 			selectable,
 			selected,
 			sequencesRef,
+			setDraggedEasings,
 			setDraggedKeyframes,
 			takePreview,
 			timelineWidth,
