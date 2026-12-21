@@ -12,7 +12,6 @@ export const canRoundBackdrop = (
 	scale: number,
 ) =>
 	/^\d+(?:\.\d+)?px$/.test(style.borderRadius) &&
-	Number.isInteger(radius) &&
 	radius > 0 &&
 	radius <= maxBackdropRadius &&
 	style.backgroundImage === 'none' &&
@@ -60,6 +59,7 @@ const cornerCoverage = (
 
 	const distance = radius * radius - dx * dx - dy * dy;
 	const gradient = 2 * (dx + dy);
+	if (gradient === 0) return 1;
 	const {fround} = Math;
 	const inverse = gradients?.[dx + dy - 1] ?? fround(1 / gradient);
 	const inside = fround(0.5 + distance * inverse);
@@ -79,7 +79,7 @@ type SampleEdges = (
 
 const maskCorners = ({
 	paint,
-	radius,
+	radius: curve,
 	mask,
 	clip,
 	foreground,
@@ -97,12 +97,16 @@ const maskCorners = ({
 	sampleEdges: SampleEdges | null;
 }) => {
 	const {width, height} = paint.canvas;
+	// The corner atlas needs whole pixels. Measure coverage against the
+	// original curve, reflecting each corner into the top-left quadrant.
+	const radius = Math.ceil(curve);
 	const size = 2 * radius;
 
 	const corners = new OffscreenCanvas(size, size);
 	const atlas = corners.getContext('2d');
 	if (!atlas) return false;
 	const offsets = [0, radius];
+	const coordinate = (i: number) => Math.min(i, size - 1 - i, curve - 0.5);
 	try {
 		const readCorners = (source: OffscreenCanvas | HTMLCanvasElement) => {
 			atlas.clearRect(0, 0, size, size);
@@ -145,7 +149,7 @@ const maskCorners = ({
 			!mask &&
 			(foreground.canvas.width > width || foreground.canvas.height > height)
 		) {
-			const coverage = cornerCoverage(-1, radius - 1, radius, clip);
+			const coverage = cornerCoverage(-1, coordinate(radius - 1), curve, clip);
 			const points = [
 				[-1, radius - 1],
 				[width - radius, -1],
@@ -199,7 +203,7 @@ const maskCorners = ({
 				const offset = 4 * (y * size + x);
 				const coverage = softwareMask
 					? softwareMask[offset + 3] / 255
-					: cornerCoverage(x, y, radius, clip);
+					: cornerCoverage(coordinate(x), coordinate(y), curve, clip);
 				if (coverage >= 1) continue;
 				const sourceAlpha = data[offset + 3];
 				// ImageData exposes straight color. Apply coverage to premultiplied
@@ -337,7 +341,10 @@ export const drawRoundedBackdrop = async ({
 			ctx.fill();
 		}
 
-		const gradients = software ? null : await getBackdropGradients();
+		const gradients =
+			software || !Number.isInteger(radius)
+				? null
+				: await getBackdropGradients();
 		const applyClip = () =>
 			maskCorners({
 				paint,

@@ -7,7 +7,6 @@ import {
 	type TextMeasurement,
 } from '../calculate-transforms';
 import type {DrawFn} from '../drawn-fn';
-import {setFilter} from '../filter';
 import {ellipsizePlainSingleLine, findWords} from './find-line-breaks.text';
 import {getCanvasFontStretch} from './get-canvas-font-stretch';
 import {parsePaintOrder} from './parse-paint-order';
@@ -60,7 +59,6 @@ export const drawText = ({
 			webkitTextStrokeColor,
 			textShadow: textShadowValue,
 			paintOrder,
-			filter,
 		} = computedStyle;
 		const isVertical = writingMode !== 'horizontal-tb';
 		if (isVertical) {
@@ -77,17 +75,10 @@ export const drawText = ({
 
 		contextToDraw.save();
 
-		let finishFilter: (() => void) | null = null;
 		let originalText: string | null = null;
 		let hasMutatedText = false;
 
 		try {
-			finishFilter = setFilter({
-				ctx: contextToDraw,
-				filter,
-				scale,
-			});
-
 			const fontSizePx = parseFloat(fontSize);
 
 			contextToDraw.font = `${fontStyle} ${fontWeight} ${fontSizePx}px ${fontFamily}`;
@@ -439,7 +430,6 @@ export const drawText = ({
 				span.textContent = originalText;
 			}
 
-			finishFilter?.();
 			contextToDraw.restore();
 		}
 	};
