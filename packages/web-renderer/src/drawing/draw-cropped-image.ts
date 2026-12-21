@@ -1,5 +1,6 @@
 import type {ObjectFitResult} from './calculate-object-fit';
 import {isColorTransparent} from './get-background-fill';
+import {hasHardImageEdges} from './has-hard-image-edges';
 
 type Crop = {
 	cached: {
@@ -308,6 +309,10 @@ export const drawPaintedZoom = (
 		typeof ctx.isContextLost !== 'function'
 	)
 		return false;
+
+	// Software Chromium samples the fitted bitmap directly. A pattern would
+	// blend the outer pixels, and the 2x layer changes interior samples.
+	if (hasHardImageEdges()) return false;
 
 	const style = getComputedStyle(parent);
 	if (isColorTransparent(style.backgroundColor)) return false;
