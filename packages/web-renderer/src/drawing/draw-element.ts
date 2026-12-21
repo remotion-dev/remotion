@@ -318,6 +318,7 @@ export const drawElement = async ({
 					: rect,
 			corners: borderRadius,
 		}));
+	let overflowRect = rect;
 	if (!hidden && !paintedRoundedFill && !shadowBox) {
 		// Rounded backdrops already include the shadow on their foreground layer.
 		if (!blurred || radius === 0)
@@ -356,7 +357,7 @@ export const drawElement = async ({
 				continue;
 			}
 
-			await drawBackground({
+			const snappedBox = await drawBackground({
 				layer,
 				blurred,
 				hasCssTransform,
@@ -377,6 +378,7 @@ export const drawElement = async ({
 				offsetTop: parentRect.top,
 				scale,
 			});
+			if (!layers && snappedBox) overflowRect = snappedBox;
 			if (i > 0) finishBorderRadius();
 		}
 
@@ -497,7 +499,7 @@ export const drawElement = async ({
 		setOverflow({
 			overflowClips: internalState.overflowClips,
 			ctx: context,
-			rect,
+			rect: overflowRect,
 			borderRadius,
 			element,
 			computedStyle,

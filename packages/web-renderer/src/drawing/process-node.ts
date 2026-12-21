@@ -8,6 +8,7 @@ import {
 	type TextMeasurement,
 	type TransformStyleCache,
 } from './calculate-transforms';
+import {drawZoomedOpacityGroup, getCanvasZoom} from './canvas-zoom';
 import {
 	getNarrowerRect,
 	getWiderRectAndExpand,
@@ -349,8 +350,16 @@ export const processNode = async ({
 			(textMeasurement.layerTop ?? 0) + internalState.textAncestorY;
 	}
 
-	const {opacity, computedStyle, totalMatrix, dimensions, precompositing} =
-		transforms;
+	const {opacity, computedStyle, precompositing} = transforms;
+	const canvasGeometry = getCanvasZoom(
+		element,
+		transforms,
+		scale,
+		internalState.zoomedCanvas,
+	);
+	const totalMatrix = canvasGeometry?.matrix ?? transforms.totalMatrix;
+	const dimensions = canvasGeometry?.dimensions ?? transforms.dimensions;
+	const opacityCanvas = canvasGeometry?.opacityCanvas ?? null;
 	const filterRoot =
 		'filter' in CanvasRenderingContext2D.prototype
 			? null
@@ -379,6 +388,8 @@ export const processNode = async ({
 	// CSS flattens overflowing children into the plane of an empty element.
 	if (
 		(dimensions.width <= 0 || dimensions.height <= 0) &&
+		// A collapsed overflow wrapper still needs to install its empty clip.
+		(!canvasGeometry || element instanceof HTMLCanvasElement) &&
 		!canPaintVerticalText &&
 		!precompositing.needsIsolation &&
 		(preserve3d || !precompositing.needs3DTransformViaWebGL)
@@ -953,6 +964,7 @@ export const processNode = async ({
 			element,
 			logLevel,
 			internalState:
+				opacityCanvas ||
 				filterRoot !== internalState.filterRoot ||
 				generatedOpacity ||
 				generatedHostMatrix ||
@@ -967,6 +979,7 @@ export const processNode = async ({
 							disableTextSnap,
 							generatedHostMatrix,
 							generatedOpacity,
+							zoomedCanvas: opacityCanvas,
 							layoutTranslation: {
 								scrollRoot:
 									internalState.layoutTranslation.scrollRoot ?? rootElement,
@@ -1221,6 +1234,18 @@ export const processNode = async ({
 		const drawPrecomposedCanvas = () => {
 			const left = destinationRect.left - parentRect.x * parentOffsetScale;
 			const top = destinationRect.top - parentRect.y * parentOffsetScale;
+			if (
+				opacityCanvas &&
+				layerPixelWidth === drawable.width &&
+				layerPixelHeight === drawable.height &&
+				drawZoomedOpacityGroup(context, drawable, {
+					left,
+					top,
+					projection: totalMatrix,
+				})
+			)
+				return;
+
 			// Projected groups are already in device pixels. Match Chromium's
 			// group rounding once, after projecting the overlapping children.
 			if (

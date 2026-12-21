@@ -472,4 +472,9 @@ export const drawBackground = async ({
 		offsetTop,
 	});
 	paintFill(contextToDraw, backgroundFill, offsetLeft, offsetTop);
+
+	// Clip children to the same snapped edges as the borderless fill.
+	// Scaling a fractional clip can expose a strip of the background.
+	if (snapSolid && hasCssTransform && backgroundClip === 'border-box')
+		return boundingRect;
 };
