@@ -287,8 +287,32 @@ export const processNode = async ({
 			(textMeasurement.layerTop ?? 0) + internalState.textAncestorY;
 	}
 
-	const {opacity, computedStyle, totalMatrix, dimensions, precompositing} =
-		transforms;
+	const {
+		opacity,
+		computedStyle,
+		totalMatrix: measured,
+		dimensions,
+		precompositing,
+	} = transforms;
+	const unfilteredOpacity =
+		opacity < 1 &&
+		!precompositing.needsMaskImage &&
+		!precompositing.needsSvgClip &&
+		!precompositing.needsFilterPrecompositing &&
+		!precompositing.needsBlendMode;
+	const scaledLayer =
+		unfilteredOpacity &&
+		precompositing.needsIsolation &&
+		!internalState.disableTextSnap &&
+		measured.is2D &&
+		measured.a > 0 &&
+		measured.d > 0 &&
+		measured.b === 0 &&
+		measured.c === 0 &&
+		(measured.a !== 1 || measured.d !== 1)
+			? transforms.getSnappedLayer()
+			: null;
+	const totalMatrix = scaledLayer?.matrix ?? measured;
 	const filterRoot =
 		'filter' in CanvasRenderingContext2D.prototype
 			? null
@@ -392,12 +416,6 @@ export const processNode = async ({
 		dimensions.height,
 	);
 
-	const unfilteredOpacity =
-		opacity < 1 &&
-		!precompositing.needsMaskImage &&
-		!precompositing.needsSvgClip &&
-		!precompositing.needsFilterPrecompositing &&
-		!precompositing.needsBlendMode;
 	const plainOpacity =
 		unfilteredOpacity &&
 		totalMatrix.a === 1 &&
@@ -786,7 +804,13 @@ export const processNode = async ({
 			pixelHeight: layerPixelHeight,
 		} = layer;
 
-		const inheritedY = transforms.getTextAncestorY();
+		// A restarted walk cannot see the scaled ancestor. Preserve its
+		// fractional origin so the glyph baseline snaps in layer coordinates.
+		const layerTop = scaledLayer?.layerTop ?? null;
+		const textAncestorY =
+			layerTop === null
+				? internalState.textAncestorY + transforms.getTextAncestorY()
+				: layerTop - Math.round(layerTop);
 		const outer = transforms.getOuterTranslation();
 		// The layer walk stops at this element, so preserve exclusions from
 		// scrollers and transforms outside it just as for a text mask.
@@ -833,7 +857,7 @@ export const processNode = async ({
 				!internalState.layoutTranslation.scrollRoot ||
 				outer.x ||
 				outer.y ||
-				inheritedY ||
+				textAncestorY !== internalState.textAncestorY ||
 				(disableTextSnap && !internalState.disableTextSnap)
 					? {
 							...internalState,
@@ -847,7 +871,7 @@ export const processNode = async ({
 								x: internalState.layoutTranslation.x + outer.x,
 								y: internalState.layoutTranslation.y + outer.y,
 							},
-							textAncestorY: internalState.textAncestorY + inheritedY,
+							textAncestorY,
 						}
 					: internalState,
 			scale: layerScale,
@@ -1064,7 +1088,7 @@ export const processNode = async ({
 				(scale === 1 ||
 					(scale > 1 &&
 						(computedStyle.backgroundClip.includes('text') ||
-							inheritedY !== 0 ||
+							textAncestorY !== internalState.textAncestorY ||
 							element.childElementCount === 0) &&
 						totalMatrix.isIdentity)) &&
 				destinationRect.width * scale === drawable.width &&

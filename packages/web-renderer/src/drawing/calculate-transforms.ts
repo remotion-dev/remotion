@@ -1482,6 +1482,29 @@ export const calculateTransforms = ({
 		return {x, y};
 	};
 
+	// Both text and isolated opacity layers use the layout origin before
+	// applying CSS scale. Keep the original client rect for the layer walk.
+	const getSnappedLayer = () => {
+		if (!hasCssTransform || !canSnapText(null)) return null;
+		const measurement: TextMeasurement = {
+			layerTop: null,
+			upscaled: null,
+			disableTextSnap: null,
+			onlyBackgroundClipText: null,
+		};
+		const {matrix} = composeTransforms(transforms, true, measurement);
+		return {
+			matrix,
+			get layerTop() {
+				// Client rects include individual translate. Keep it out of the
+				// baseline adjustment because the layer already carries it.
+				return measurement.layerTop === null
+					? null
+					: measurement.layerTop - layoutTranslation(false).y;
+			},
+		};
+	};
+
 	return {
 		dimensions,
 		canSnapText,
@@ -1522,15 +1545,8 @@ export const calculateTransforms = ({
 		},
 		// Wrapped text is painted as block content without a measurement span.
 		// Resolve its layer origin only when the SVG text path is actually used.
-		getTextMatrix: () =>
-			hasCssTransform && canSnapText(null)
-				? composeTransforms(transforms, true, {
-						layerTop: null,
-						upscaled: null,
-						disableTextSnap: null,
-						onlyBackgroundClipText: null,
-					}).matrix
-				: null,
+		getTextMatrix: () => getSnappedLayer()?.matrix ?? null,
+		getSnappedLayer,
 		getProjectedFillGeometry: () =>
 			// Preserve fractional motion on the card and its ancestors.
 			!hasMotionPath &&

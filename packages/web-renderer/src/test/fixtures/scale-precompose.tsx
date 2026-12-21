@@ -1,4 +1,4 @@
-import {AbsoluteFill} from 'remotion';
+import {AbsoluteFill, useCurrentFrame} from 'remotion';
 
 const Component: React.FC = () => {
 	return (
@@ -33,4 +33,46 @@ export const scalePrecomposeFixture = {
 	height: 80,
 	fps: 30,
 	durationInFrames: 1,
+} as const;
+
+const ScaledFade = ({
+	integral,
+	translate,
+}: {
+	readonly integral: boolean;
+	readonly translate: string;
+}) => {
+	const frame = useCurrentFrame();
+	const offset = [0, 0.25, 0.5, 0.75][frame % 4];
+	const position = integral ? Math.round(offset) : offset;
+	return (
+		<AbsoluteFill style={{backgroundColor: 'black'}}>
+			<div
+				style={{
+					position: 'absolute',
+					left: 28 + (frame < 4 ? position : 0),
+					top: 16 + (frame < 4 ? 0 : position),
+					width: 48,
+					height: 24,
+					opacity: 0.8,
+					transform: 'scale(2)',
+					translate,
+					font: 'bold 20px/24px Arial',
+					color: 'white',
+				}}
+			>
+				<span>Hi</span>
+			</div>
+		</AbsoluteFill>
+	);
+};
+
+export const scaledFade = {
+	component: ScaledFade,
+	defaultProps: {integral: false, translate: 'none'},
+	id: 'scaled-fade',
+	width: 104,
+	height: 56,
+	fps: 30,
+	durationInFrames: 8,
 } as const;

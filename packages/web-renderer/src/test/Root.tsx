@@ -257,7 +257,7 @@ import {
 	rotatingFullFrameCanvas,
 } from './fixtures/rotated-canvas';
 import {scaleFixture} from './fixtures/scale';
-import {scalePrecomposeFixture} from './fixtures/scale-precompose';
+import {scaledFade, scalePrecomposeFixture} from './fixtures/scale-precompose';
 import {scaledBaseline} from './fixtures/scaled-baseline';
 import {scaledTranslatedSvg} from './fixtures/scaled-translated-svg';
 import {selfTransformOrigin} from './fixtures/self-transform-origin';
@@ -579,6 +579,7 @@ export const Root: React.FC = () => {
 			<Composition {...scaleFixture} />
 			<Composition {...scaledBaseline} />
 			<Composition {...scalePrecomposeFixture} />
+			<Composition {...scaledFade} />
 			<Composition {...svgDisabledStyles} />
 			<Composition {...svgDisabledStylesOpaque} />
 			<Folder name="Opacity">
