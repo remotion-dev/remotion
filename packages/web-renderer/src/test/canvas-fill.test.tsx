@@ -22,7 +22,13 @@ const Bars = () => {
 				height={92}
 				style={{
 					position: 'absolute',
-					left: 20.25 + frame * 1.5,
+					left: 20.25 + (frame % 4) * 1.5,
+					objectPosition: [
+						'0.75px 0px',
+						'-0.5px 0.75px',
+						'calc(50% + 0.75px) 50%',
+						'0% 100%',
+					][frame - 4],
 					top: 20.75,
 					width: 156,
 					height: 92,
@@ -37,7 +43,7 @@ const composition = {
 	width: 200,
 	height: 140,
 	fps: 30,
-	durationInFrames: 4,
+	durationInFrames: 8,
 	component: Bars,
 };
 
@@ -46,7 +52,7 @@ test.runIf(server.browser === 'chromium')(
 	async () => {
 		await expectNativePixels({
 			columns: 2,
-			cases: [0, 1].map((frame) => ({composition, frame})),
+			cases: [0, 1, 4, 5, 6, 7].map((frame) => ({composition, frame})),
 		});
 	},
 );
