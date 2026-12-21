@@ -11,6 +11,7 @@ import {getCanvasFontStretch} from './get-canvas-font-stretch';
 import {parsePaintOrder} from './parse-paint-order';
 import {parseTextShadow} from './parse-text-shadow';
 import {drawTextDecoration, getTextDecorations} from './text-decoration';
+import {withTextGradient, type TextGradient} from './transformed-gradient';
 
 const canvasTextRendering: Record<string, CanvasTextRendering> = {
 	geometricprecision: 'geometricPrecision',
@@ -19,6 +20,7 @@ const canvasTextRendering: Record<string, CanvasTextRendering> = {
 };
 
 export const drawText = ({
+	gradient,
 	textMeasurement,
 	span,
 	logLevel,
@@ -26,6 +28,7 @@ export const drawText = ({
 	parentRect,
 	scale,
 }: {
+	gradient: TextGradient | null;
 	textMeasurement: TextMeasurement;
 	span: HTMLSpanElement;
 	logLevel: LogLevel;
@@ -86,7 +89,7 @@ export const drawText = ({
 			contextToDraw.fillStyle =
 				// If text is being applied with backgroundClipText, we need to use a solid color otherwise it won't get
 				// applied in canvas
-				onlyBackgroundClipText
+				onlyBackgroundClipText || gradient
 					? 'black'
 					: // -webkit-text-fill-color overrides color, and defaults to the value of `color`
 						webkitTextFillColor;
@@ -362,5 +365,5 @@ export const drawText = ({
 		}
 	};
 
-	return drawFn;
+	return gradient ? withTextGradient(drawFn, gradient) : drawFn;
 };

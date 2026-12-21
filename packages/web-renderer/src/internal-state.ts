@@ -1,7 +1,9 @@
+import type {ProjectedOrigin} from './drawing/calculate-transforms';
 import {releaseCrop} from './drawing/draw-cropped-image';
 import type {ImageCropBuffer} from './drawing/draw-cropped-image';
 import {makeProjectedFill} from './drawing/projected-fill';
 import {makeRasterImageLoaderState} from './drawing/raster-image-loader';
+import type {TextGradient} from './drawing/text/transformed-gradient';
 import type {captureSvgVisibility} from './drawing/turn-svg-into-drawable';
 
 type HelperCanvas = {
@@ -34,6 +36,7 @@ export const makeInternalState = ({
 	signal?: AbortSignal | null;
 	maskImageTimeoutInMilliseconds?: number;
 } = {}) => {
+	let shadowViewport: {width: number; height: number} | null = null;
 	let backgroundPixel: OffscreenCanvasRenderingContext2D | null = null;
 	let maskSurface: OffscreenCanvasRenderingContext2D | null = null;
 	const releaseMaskSurface = () => {
@@ -62,7 +65,21 @@ export const makeInternalState = ({
 	});
 
 	return {
+		// Keep a resize during a media export from changing the shadow grid.
+		getShadowViewport: () => {
+			shadowViewport ??= {
+				width: window.innerWidth,
+				height: window.innerHeight,
+			};
+			return shadowViewport;
+		},
 		textAncestorY: 0,
+		zoomedCanvas: null as HTMLCanvasElement | null,
+		projectedOrigin: null as ProjectedOrigin | null,
+		flatProjection: null as {
+			root: Element;
+			solid: {rect: DOMRect; color: string} | null;
+		} | null,
 		// Layer boundaries affect paint, not CSS inheritance or float layout.
 		layoutRoot: null as Element | null,
 		filteredLayer: null as Element | null,
@@ -70,6 +87,7 @@ export const makeInternalState = ({
 		filterRoot: null as Element | null,
 		layoutTranslation: {x: 0, y: 0, scrollRoot: null as Element | null},
 		disableTextSnap: null as boolean | null,
+		textMaskLayer: null as {host: Element; factor: number} | null,
 		overflowClips: new Set<
 			(
 				context: OffscreenCanvasRenderingContext2D,
@@ -77,6 +95,7 @@ export const makeInternalState = ({
 				scope: 'box' | 'subtree',
 			) => (() => void) | null
 		>(),
+		textGradients: new WeakMap<Text, TextGradient>(),
 		visibility: Object.assign(new WeakMap<Element, string>(), {
 			backgrounds: new WeakMap<Element, string>(),
 			svgInstances: new WeakMap<
@@ -91,7 +110,19 @@ export const makeInternalState = ({
 			value: number;
 			applied: boolean;
 		} | null,
+		projectedBackdrop: null as {
+			element: Element;
+			canvas: OffscreenCanvas;
+			parent: DOMRect;
+			rect: DOMRect;
+			matrix: DOMMatrix;
+		} | null,
 		generatedHostMatrix: null as DOMMatrix | null,
+		backdropRoot: null as {
+			element: Element;
+			tinted: boolean;
+			snapClip: (box: DOMRect) => DOMRect;
+		} | null,
 		onBackdropBlurFailure: null as (() => void) | null,
 		getDrawn3dPixels: () => drawnPrecomposedPixels,
 		getPrecomposedTiles: () => precomposedTextures,

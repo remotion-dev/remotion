@@ -206,3 +206,48 @@ test.for(['url', 'constructor', 'start'] as const)(
 			expect(revoke).toHaveBeenCalledWith(createUrl.mock.results[0].value);
 	},
 );
+
+test('creates no worker or object URL when a render never needs a tick', () => {
+	const create = vi.spyOn(URL, 'createObjectURL');
+	const start = vi.fn();
+	vi.stubGlobal(
+		'Worker',
+		class {
+			constructor() {
+				start();
+			}
+
+			postMessage() {}
+			terminate() {}
+		},
+	);
+	const keepalive = createBackgroundKeepalive({fps: 30, logLevel: 'error'});
+	keepalive[Symbol.dispose]();
+	expect(start).not.toHaveBeenCalled();
+	expect(create).not.toHaveBeenCalled();
+});
+
+test('starts one worker on demand and releases pending waits on disposal', async () => {
+	const postMessage = vi.fn();
+	const terminate = vi.fn();
+	const revoke = vi.spyOn(URL, 'revokeObjectURL');
+	vi.stubGlobal(
+		'Worker',
+		class {
+			postMessage = postMessage;
+			terminate = terminate;
+		},
+	);
+	const keepalive = createBackgroundKeepalive({fps: 25, logLevel: 'error'});
+	expect(postMessage).not.toHaveBeenCalled();
+	const waiting = Promise.all([
+		keepalive.waitForTick(),
+		keepalive.waitForTick(),
+	]);
+	expect(postMessage.mock.calls).toEqual([[{type: 'start', intervalMs: 40}]]);
+	keepalive[Symbol.dispose]();
+	keepalive[Symbol.dispose]();
+	await waiting;
+	expect(terminate).toHaveBeenCalledTimes(1);
+	expect(revoke).toHaveBeenCalledTimes(1);
+});

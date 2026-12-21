@@ -1,7 +1,11 @@
 import {expect, test, vi} from 'vitest';
 import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
-import {expectNativePixels} from './expect-native-pixels';
+import {
+	expectExactPixels,
+	expectNativePixels,
+	makeNativeGrid,
+} from './expect-native-pixels';
 import {captureNativeReference, compareNativePixels} from './native-reference';
 
 test('scales drop shadow offsets and blur radii under direct and inherited zoom', async () => {
@@ -1606,50 +1610,6 @@ test('preserves CSS transforms on a filtered SVG clip resource', async () => {
 	}
 });
 
-test('keeps the clip rule on a referenced SVG path', async () => {
-	await expectNativePixels({
-		columns: 2,
-		cases: ['style', 'attribute', 'use', 'solid'].map((rule) => ({
-			frame: 0,
-			composition: {
-				id: 'clip-template-' + rule,
-				width: 100,
-				height: 100,
-				fps: 30,
-				durationInFrames: 1,
-				component: () => (
-					<svg
-						width={100}
-						height={100}
-						style={{
-							filter: 'drop-shadow(0 0 0 blue)',
-							clipPath: `url(#cut-${rule})`,
-						}}
-					>
-						<style>
-							{rule === 'style' ? `#shape-${rule} {clip-rule:evenodd}` : ''}
-						</style>
-						<defs>
-							<path
-								id={`shape-${rule}`}
-								clipRule={rule === 'attribute' ? 'evenodd' : undefined}
-								d="M10 10H90V90H10Z M30 30H70V70H30Z"
-							/>
-							<clipPath id={`cut-${rule}`}>
-								<use
-									href={`#shape-${rule}`}
-									clipRule={rule === 'use' ? 'evenodd' : undefined}
-								/>
-							</clipPath>
-						</defs>
-						<rect width={100} height={100} fill="red" />
-					</svg>
-				),
-			},
-		})),
-	});
-});
-
 test('keeps a filtered root clip in viewport coordinates under viewBox and CSS zoom', async () => {
 	// On black the red channel measures circle coverage directly, independently
 	// of backdrop rounding. Exercise hard edges on white as well.
@@ -1698,71 +1658,155 @@ test('keeps a filtered root clip in viewport coordinates under viewBox and CSS z
 	await expectNativePixels({columns: 4, cases});
 });
 
-test.for(['userSpaceOnUse', 'objectBoundingBox'] as const)(
-	'preserves %s URL clip bounds around a distant zoomed shadow',
-	async (units, t) => {
-		guardCaptureSize();
-		t.onTestFinished(() => {
-			vi.unstubAllGlobals();
-		});
-		const relative = units === 'objectBoundingBox';
-		const composition = {
-			id: 'zoomed-url-clip',
-			width: 80,
-			height: 20,
+test('retains clip geometry and rounded backdrops under zoom', async (t) => {
+	guardCaptureSize();
+	t.onTestFinished(() => {
+		vi.unstubAllGlobals();
+	});
+	const templates = ['style', 'attribute', 'use', 'solid'].map((rule) => ({
+		frame: 0,
+		composition: {
+			id: 'clip-template-' + rule,
+			width: 100,
+			height: 100,
 			fps: 30,
 			durationInFrames: 1,
 			component: () => (
-				<div style={{position: 'absolute', inset: 0, background: 'white'}}>
-					<svg width={0} height={0} style={{position: 'absolute'}}>
-						<defs>
-							<clipPath id="cut" clipPathUnits={units}>
-								<rect width={relative ? 0.05 : 8} height={relative ? 1 : 20} />
-							</clipPath>
-						</defs>
-					</svg>
-					<div
-						style={{
-							position: 'absolute',
-							width: relative ? 160 : 80,
-							height: 20,
-							clipPath: 'url(#cut)',
-						}}
-					>
+				<svg
+					width={100}
+					height={100}
+					style={{
+						filter: 'drop-shadow(0 0 0 blue)',
+						clipPath: `url(#cut-${rule})`,
+					}}
+				>
+					<style>
+						{rule === 'style' ? `#shape-${rule} {clip-rule:evenodd}` : ''}
+					</style>
+					<defs>
+						<path
+							id={`shape-${rule}`}
+							clipRule={rule === 'attribute' ? 'evenodd' : undefined}
+							d="M10 10H90V90H10Z M30 30H70V70H30Z"
+						/>
+						<clipPath id={`cut-${rule}`}>
+							<use
+								href={`#shape-${rule}`}
+								clipRule={rule === 'use' ? 'evenodd' : undefined}
+							/>
+						</clipPath>
+					</defs>
+					<rect width={100} height={100} fill="red" />
+				</svg>
+			),
+		},
+	}));
+	const clips = (['userSpaceOnUse', 'objectBoundingBox'] as const).map(
+		(units) => {
+			const relative = units === 'objectBoundingBox';
+			const id = 'zoomed-url-clip-' + units;
+			const clip = {
+				id,
+				width: 80,
+				height: 20,
+				fps: 30,
+				durationInFrames: 1,
+				component: () => (
+					<div style={{position: 'absolute', inset: 0, background: 'white'}}>
+						<svg width={0} height={0} style={{position: 'absolute'}}>
+							<defs>
+								<clipPath id={id} clipPathUnits={units}>
+									<rect
+										width={relative ? 0.05 : 8}
+										height={relative ? 1 : 20}
+									/>
+								</clipPath>
+							</defs>
+						</svg>
 						<div
 							style={{
-								width: 5,
-								height: 5,
-								zoom: 2,
-								backgroundImage:
-									'linear-gradient(red,red),linear-gradient(white,white)',
-								filter: 'drop-shadow(20000px 0 0 blue)',
+								position: 'absolute',
+								width: relative ? 160 : 80,
+								height: 20,
+								clipPath: `url(#${id})`,
 							}}
-						/>
+						>
+							<div
+								style={{
+									width: 5,
+									height: 5,
+									zoom: 2,
+									backgroundImage:
+										'linear-gradient(red,red),linear-gradient(white,white)',
+									filter: 'drop-shadow(20000px 0 0 blue)',
+								}}
+							/>
+						</div>
 					</div>
-				</div>
-			),
-		};
-		const reference = await captureNativeReference(composition, 0, {
-			omitBackground: false,
-		});
-		const result = await renderStillOnWeb({
-			composition,
-			frame: 0,
-			inputProps: {},
-			licenseKey: 'free-license',
-			allowHtmlInCanvas: false,
-		});
-		const ctx = (await result.canvas()).getContext('2d')!;
-		expect(Array.from(ctx.getImageData(1, 1, 1, 1).data)).toEqual([
-			255, 0, 0, 255,
-		]);
+				),
+			};
+			return {composition: clip, frame: 0};
+		},
+	);
+	const backdrop = {
+		id: 'roundedBackdropZoom',
+		width: 96,
+		height: 96,
+		durationInFrames: 1,
+		fps: 30,
+		component: () => (
+			<div style={{position: 'absolute', inset: 0, background: 'white'}}>
+				<div style={{width: 48, height: 96, background: 'black'}} />
+				<div
+					style={{
+						position: 'absolute',
+						left: 14,
+						top: 0,
+						width: 12,
+						height: 96,
+						background: 'white',
+					}}
+				/>
+				<div
+					style={{
+						position: 'absolute',
+						left: 8,
+						top: 8,
+						width: 48,
+						height: 48,
+						zoom: 1.5,
+						borderRadius: 3,
+						backdropFilter: 'blur(2px)',
+					}}
+				/>
+			</div>
+		),
+	};
+	const cases = [...templates, ...clips];
+	if (t.task.file.projectName === 'chromium')
+		cases.push({composition: backdrop, frame: 0});
+	const composition = makeNativeGrid({cases, columns: 4}, 'white');
+	const reference = await captureNativeReference(composition, 0, {
+		omitBackground: false,
+	});
+	const result = await renderStillOnWeb({
+		composition,
+		frame: 0,
+		inputProps: {},
+		licenseKey: 'free-license',
+		allowHtmlInCanvas: false,
+	});
+	const ctx = (await result.canvas()).getContext('2d')!;
+	for (const x of [1, composition.cellWidth + 1])
 		expect(
-			(await compareNativePixels(reference, await result.blob({format: 'png'})))
-				.mismatchedPixels,
-		).toBe(0);
-	},
-);
+			Array.from(ctx.getImageData(x, composition.cellHeight + 1, 1, 1).data),
+		).toEqual([255, 0, 0, 255]);
+	await expectExactPixels(
+		composition,
+		reference,
+		await result.blob({format: 'png'}),
+	);
+});
 
 test('keeps inherited blur on children of a zoomed filter group', async () => {
 	const render = async (filter: string) =>
@@ -1802,45 +1846,6 @@ test('keeps inherited blur on children of a zoomed filter group', async () => {
 			)
 		).mismatchedPixels,
 	).toBe(0);
-});
-
-test('retains backdrop blur when zoom produces a fractional corner radius', async (t) => {
-	if (t.task.file.projectName !== 'chromium') return t.skip();
-	const composition = {
-		id: 'roundedBackdropZoom',
-		width: 96,
-		height: 96,
-		durationInFrames: 1,
-		fps: 30,
-		component: () => (
-			<div style={{position: 'absolute', inset: 0, background: 'white'}}>
-				<div style={{width: 48, height: 96, background: 'black'}} />
-				<div
-					style={{
-						position: 'absolute',
-						left: 14,
-						top: 0,
-						width: 12,
-						height: 96,
-						background: 'white',
-					}}
-				/>
-				<div
-					style={{
-						position: 'absolute',
-						left: 8,
-						top: 8,
-						width: 48,
-						height: 48,
-						zoom: 1.5,
-						borderRadius: 3,
-						backdropFilter: 'blur(2px)',
-					}}
-				/>
-			</div>
-		),
-	};
-	await expectNativePixels({composition, frame: 0, scale: 1});
 });
 
 test.for(['userSpaceOnUse', 'objectBoundingBox'] as const)(

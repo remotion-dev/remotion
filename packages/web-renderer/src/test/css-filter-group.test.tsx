@@ -1,6 +1,6 @@
 import {useCurrentFrame} from 'remotion';
 import {test, expect, vi} from 'vitest';
-import {getPrecomposeRectForFilter} from '../drawing/handle-filter';
+import {getFilterRects} from '../drawing/handle-filter';
 import {renderMediaOnWeb} from '../render-media-on-web';
 import {renderStillOnWeb} from '../render-still-on-web';
 import {expectNativePixels} from './expect-native-pixels';
@@ -895,83 +895,6 @@ test('bounds a uniform group with a filter halo larger than the canvas limit', a
 	expect(pixels.some((value) => value !== 0)).toBe(false);
 });
 
-test('filters the blended colors of overlapping translucent paints before clamping', async () => {
-	const cases = ['brightness(2)', 'saturate(2)', 'hue-rotate(90deg)'].flatMap(
-		(filter, i) =>
-			[true, false].map((opaque) => ({
-				frame: 0,
-				composition: {
-					id: 'color-group-' + i + '-' + opaque,
-					width: 80,
-					height: 80,
-					durationInFrames: 1,
-					fps: 30,
-					component: () => (
-						<div
-							style={{
-								width: 80,
-								height: 80,
-								filter,
-								background: 'red',
-								display: 'flex',
-							}}
-						>
-							<div
-								style={{
-									margin: 10,
-									width: 60,
-									height: 60,
-									background: opaque ? 'blue' : 'rgba(0,0,255,0.5)',
-									opacity: opaque ? 0.5 : 1,
-								}}
-							/>
-						</div>
-					),
-				},
-			})),
-	);
-	await expectNativePixels({columns: 3, cases});
-});
-
-test('filters text, a border and an inset shadow together with the fill', async () => {
-	const cases = ['border', 'shadow', 'text'].flatMap((paint) =>
-		(paint === 'text'
-			? ['brightness(2)', 'saturate(2)']
-			: ['brightness(2)', 'opacity(0.5)']
-		).map((filter, i) => ({
-			frame: 0,
-			composition: {
-				id: 'leaf-' + paint + i,
-				width: 64,
-				height: 64,
-				durationInFrames: 1,
-				fps: 30,
-				component: () => (
-					<div
-						style={{
-							width: 64,
-							height: 64,
-							boxSizing: 'border-box',
-							filter,
-							backgroundColor: 'red',
-							border:
-								paint === 'border' ? '10px solid rgba(0,0,255,0.5)' : undefined,
-							boxShadow:
-								paint === 'shadow'
-									? 'inset 12px 0 0 rgba(0,0,255,0.5)'
-									: undefined,
-							font: 'bold 48px/64px Arial',
-							color: 'rgba(0,0,255,0.5)',
-						}}
-					>
-						{paint === 'text' ? 'M' : null}
-					</div>
-				),
-			},
-		})),
-	);
-	await expectNativePixels({columns: 3, cases});
-});
 test.for(['horizontal', 'vertical'])(
 	'preserves one-pixel destination detail in a wide %s filtered export',
 	async (axis, t) => {
@@ -1160,7 +1083,78 @@ test.for(['none', 'circle(50%)'])(
 	},
 );
 
-test('filters overlapping shadows and retains blur outside rounded edges', async (t) => {
+test('filters overlapping colors, leaf paints, shadows and rounded cards together', async (t) => {
+	const colors = ['brightness(2)', 'saturate(2)', 'hue-rotate(90deg)'].flatMap(
+		(filter, i) =>
+			[true, false].map((opaque) => ({
+				frame: 0,
+				composition: {
+					id: 'color-group-' + i + '-' + opaque,
+					width: 80,
+					height: 80,
+					durationInFrames: 1,
+					fps: 30,
+					component: () => (
+						<div
+							style={{
+								width: 80,
+								height: 80,
+								filter,
+								background: 'red',
+								display: 'flex',
+							}}
+						>
+							<div
+								style={{
+									margin: 10,
+									width: 60,
+									height: 60,
+									background: opaque ? 'blue' : 'rgba(0,0,255,0.5)',
+									opacity: opaque ? 0.5 : 1,
+								}}
+							/>
+						</div>
+					),
+				},
+			})),
+	);
+	const leaves = ['border', 'shadow', 'text'].flatMap((paint) =>
+		(paint === 'text'
+			? ['brightness(2)', 'saturate(2)']
+			: ['brightness(2)', 'opacity(0.5)']
+		).map((filter, i) => ({
+			frame: 0,
+			composition: {
+				id: 'leaf-' + paint + i,
+				width: 64,
+				height: 64,
+				durationInFrames: 1,
+				fps: 30,
+				component: () => (
+					<div
+						style={{
+							width: 64,
+							height: 64,
+							boxSizing: 'border-box',
+							filter,
+							backgroundColor: 'red',
+							border:
+								paint === 'border' ? '10px solid rgba(0,0,255,0.5)' : undefined,
+							boxShadow:
+								paint === 'shadow'
+									? 'inset 12px 0 0 rgba(0,0,255,0.5)'
+									: undefined,
+							font: 'bold 48px/64px Arial',
+							color: 'rgba(0,0,255,0.5)',
+						}}
+					>
+						{paint === 'text' ? 'M' : null}
+					</div>
+				),
+			},
+		})),
+	);
+
 	const cards =
 		t.task.file.projectName === 'chromium'
 			? [0.5, 3.5].flatMap((radius) =>
@@ -1202,8 +1196,10 @@ test('filters overlapping shadows and retains blur outside rounded edges', async
 			: [];
 
 	await expectNativePixels({
-		columns: 2,
+		columns: 5,
 		cases: [
+			...colors,
+			...leaves,
 			...cards,
 			...(t.task.file.projectName === 'chromium'
 				? [
@@ -1358,7 +1354,8 @@ test('reserves the full text shadow fade on a filtered caption', (t) => {
 	document.body.appendChild(element);
 	t.onTestFinished(() => element.remove());
 	const box = element.getBoundingClientRect();
-	const capture = getPrecomposeRectForFilter({
+	const {output: capture} = getFilterRects({
+		projected: false,
 		element,
 		filter,
 		filterRoot: null,

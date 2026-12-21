@@ -1,4 +1,5 @@
 import {parseFilterOutsets} from './filter-outsets';
+import {visibleSource} from './get-pretransform-rect';
 import {transformDOMRect} from './transform-rect-with-matrix';
 
 export const MAX_LAYER_SIZE = 4096;
@@ -10,7 +11,9 @@ export const getPrecomposedLayerGeometry = ({
 	parentRect,
 	scale,
 	is3DPrecomposition,
+	gradientDepth,
 	preserveGradientDensity,
+	perspectiveShadow,
 }: {
 	precomposeRect: DOMRect;
 	dimensions: DOMRect;
@@ -18,6 +21,8 @@ export const getPrecomposedLayerGeometry = ({
 	parentRect: DOMRect;
 	scale: number;
 	is3DPrecomposition: boolean;
+	perspectiveShadow: boolean;
+	gradientDepth: number | null;
 	preserveGradientDensity: boolean | null;
 }) => {
 	if (is3DPrecomposition) {
@@ -29,6 +34,59 @@ export const getPrecomposedLayerGeometry = ({
 			[right, bottom],
 			[left, bottom],
 		].map(([x, y]) => totalMatrix.transformPoint({x, y}));
+		if (
+			perspectiveShadow &&
+			(totalMatrix.m14 || totalMatrix.m24) &&
+			corners.every((c) => c.w > 0)
+		) {
+			const {a, b, c, d, e, f, m14, m24, m44} = totalMatrix;
+			// The local area scale of a homography is |det(H) / w³|. Skia
+			// samples filters at an isotropic scale around the content center.
+			// The shadow extent affects allocation but must not move that center.
+			const det =
+				a * (d * m44 - f * m24) -
+				c * (b * m44 - f * m14) +
+				e * (b * m24 - d * m14);
+			const w =
+				m14 * (dimensions.left + dimensions.width / 2) +
+				m24 * (dimensions.top + dimensions.height / 2) +
+				m44;
+			const density = scale * Math.sqrt(Math.abs(det) / (w * w * w));
+			// Align the source to texels and leave a transparent border for
+			// bilinear sampling on both sides of the projected shadow.
+			const x = Math.floor((left - dimensions.left) * density) - 1;
+			const y = Math.floor((top - dimensions.top) * density) - 1;
+			const textureWidth =
+				Math.ceil((right - dimensions.left) * density) - x + 1;
+			const textureHeight =
+				Math.ceil((bottom - dimensions.top) * density) - y + 1;
+			// Keep the original geometry when even the extra sampling border
+			// would cross the camera plane.
+			const minW = Math.min(...corners.map((corner) => corner.w));
+			if (
+				minW * density > 2 * (Math.abs(m14) + Math.abs(m24)) &&
+				density > 0 &&
+				Number.isFinite(density) &&
+				Math.max(textureWidth, textureHeight) <= MAX_LAYER_SIZE
+			) {
+				// createLayer rounds up. Avoid an extra texel if dividing by
+				// density and multiplying back crosses the integer boundary.
+				const capture = new DOMRect(
+					dimensions.left + x / density,
+					dimensions.top + y / density,
+					(textureWidth * (1 - Number.EPSILON)) / density,
+					(textureHeight * (1 - Number.EPSILON)) / density,
+				);
+				return {
+					rect: capture,
+					drawRect: capture,
+					scale: density,
+					pixelWidth: null,
+					pixelHeight: null,
+				};
+			}
+		}
+
 		const magnification = corners.some((corner) => corner.w <= 0)
 			? Infinity
 			: Math.max(
@@ -83,30 +141,36 @@ export const getPrecomposedLayerGeometry = ({
 				planeY + dimensions.height * density >= parentRect.height * scale + 1
 			) {
 				// Include both taps of the bilinear sampler at the crop boundary.
-				const startX = Math.floor((left - dimensions.left) * density) - 1;
-				const startY = Math.floor((top - dimensions.top) * density) - 1;
+				// The source texel spacing follows the 3D axis length, while
+				// the destination still covers its projected 2D extent.
+				const sampling = gradientDepth
+					? scale * Math.hypot(zoom, gradientDepth)
+					: density;
+				const ratio = density / sampling;
+				const startX = Math.floor((left - dimensions.left) * sampling) - 1;
+				const startY = Math.floor((top - dimensions.top) * sampling) - 1;
 				const cropWidth =
-					Math.ceil((right - dimensions.left) * density) + 1 - startX;
+					Math.ceil((right - dimensions.left) * sampling) + 1 - startX;
 				const cropHeight =
-					Math.ceil((bottom - dimensions.top) * density) + 1 - startY;
+					Math.ceil((bottom - dimensions.top) * sampling) + 1 - startY;
 				if (Math.max(cropWidth, cropHeight) <= MAX_LAYER_SIZE) {
 					const capture = new DOMRect(
-						dimensions.left + startX / density,
-						dimensions.top + startY / density,
-						cropWidth / density,
-						cropHeight / density,
+						dimensions.left + startX / sampling,
+						dimensions.top + startY / sampling,
+						cropWidth / sampling,
+						cropHeight / sampling,
 					);
 					return {
 						rect: capture,
 						drawRect: capture,
-						scale: density,
+						scale: sampling,
 						pixelWidth: cropWidth,
 						pixelHeight: cropHeight,
 						projectedRect: new DOMRect(
-							planeX + startX + parentRect.x * scale,
-							planeY + startY + parentRect.y * scale,
-							cropWidth,
-							cropHeight,
+							planeX + startX * ratio + parentRect.x * scale,
+							planeY + startY * ratio + parentRect.y * scale,
+							cropWidth * ratio,
+							cropHeight * ratio,
 						),
 					};
 				}
@@ -244,10 +308,11 @@ export const getVisibleLayerGeometry = ({
 	parentRect: DOMRect;
 }) => {
 	const {rect, scale} = layer;
-	const visible = transformDOMRect({
-		rect: parentRect,
-		matrix: totalMatrix.inverse(),
-	});
+	// A plane's inverse must account for perspective division at z = 0.
+	const visible = totalMatrix.is2D
+		? transformDOMRect({rect: parentRect, matrix: totalMatrix.inverse()})
+		: visibleSource(rect, parentRect, totalMatrix);
+	if (!visible) return null;
 	const width = layer.pixelWidth ?? Math.ceil(rect.width * scale);
 	const height = layer.pixelHeight ?? Math.ceil(rect.height * scale);
 	const xPixelsPerUnit = width / rect.width;
@@ -385,7 +450,7 @@ export const boundFilterRaster = (
 	// Even an identity transform can have a filter halo many times larger
 	// than the destination. Bound the source after the visible crop and
 	// scale the filter lengths with the same density as its content.
-	if (!(x > 0 && y > 0)) return layer;
+	if (matrix.is2D && !(x > 0 && y > 0)) return layer;
 	// Preserve full resolution when the requested output itself is larger
 	// than the default layer budget. Only extra offscreen input needs a cap.
 	const maxWidth = Math.max(MAX_LAYER_SIZE, destination.width);
@@ -396,7 +461,7 @@ export const boundFilterRaster = (
 	)
 		return layer;
 	const density = Math.min(
-		outputScale * Math.max(x, y),
+		matrix.is2D ? outputScale * Math.max(x, y) : layer.scale,
 		maxWidth / rect.width,
 		maxHeight / rect.height,
 	);

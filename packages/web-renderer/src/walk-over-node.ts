@@ -1,6 +1,5 @@
 import type {LogLevel} from 'remotion';
 import type {TransformStyleCache} from './drawing/calculate-transforms';
-import {drawDomElement} from './drawing/draw-dom-element';
 import type {ProcessNodeReturnValue} from './drawing/process-node';
 import {processNode} from './drawing/process-node';
 import {cjk} from './drawing/text/cjk';
@@ -82,7 +81,7 @@ export const walkOverNode = async ({
 			element: node,
 			splitAcrossPaint,
 			context,
-			draw: drawDomElement(node, internalState),
+			draw: null,
 			logLevel,
 			parentRect,
 			internalState,
@@ -116,12 +115,15 @@ export const walkOverNode = async ({
 						getComputedStyle(node, '::after').content !== 'none'
 					)
 						return;
+					const bounds = node.getBoundingClientRect();
+					bounds.x += args.backdrop.dx;
+					bounds.y += args.backdrop.dy;
 					paintedText = await drawTextWithSvg({
 						snapTranslation: null,
 						block: node,
 						precedingFloats,
 						rootElement: internalState.layoutRoot ?? rootElement,
-						parentRect: node.getBoundingClientRect(),
+						parentRect: bounds,
 						contextToDraw: args.contextToDraw,
 						overflow: {...args.backdrop, context},
 					});

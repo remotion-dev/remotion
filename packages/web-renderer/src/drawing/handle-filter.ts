@@ -26,22 +26,28 @@ export const isCanvasFilterGroup = (element: Element, filter: string) =>
  * Gets the precompose rect for an element with a filter that requires precompositing.
  * Expands the element's bounding rect (including all children) to accommodate drop-shadow spread.
  */
-export const getPrecomposeRectForFilter = ({
+export const getFilterRects = ({
+	projected,
 	filterRoot,
 	element,
 	filter,
 	omitShadow,
 }: {
+	projected: boolean;
 	omitShadow: ((shadow: DOMRect) => boolean) | null;
 	filterRoot: Element | null;
 	element: HTMLElement | SVGElement;
 	filter: string;
-}): DOMRect => {
+}) => {
 	// Use getBiggestBoundingClientRect to include all children that may overflow
 	const expands = filter.includes('blur(') || filter.includes('drop-shadow(');
 	const elementRect = getBiggestBoundingClientRect(
 		element,
-		{includePaintOutsets: true, scope: 'subtree', filterRoot},
+		{
+			includePaintOutsets: true,
+			scope: projected ? 'projected-subtree' : 'subtree',
+			filterRoot,
+		},
 		// Include full shadow ink on zoomed filters, even on a leaf. Extra
 		// text padding on ordinary groups can exceed WebKit's filter limit.
 		isCanvasFilterGroup(element, filter) ||
@@ -80,7 +86,7 @@ export const getPrecomposeRectForFilter = ({
 				),
 			)
 		)
-			return elementRect;
+			return {input: elementRect, output: elementRect};
 	}
 
 	const expansion = parseFilterOutsets(filter);
@@ -95,23 +101,29 @@ export const getPrecomposeRectForFilter = ({
 	if (geometry) {
 		if (!('filter' in CanvasRenderingContext2D.prototype))
 			localizeFilterRegion(geometry, getFilterOrigin(bounds, filterRoot));
-		return getWiderRectAndExpand({
-			firstRect: elementRect,
-			secondRect: new DOMRect(
-				bounds.left + geometry.rect.left,
-				bounds.top + geometry.rect.top,
-				geometry.rect.width,
-				geometry.rect.height,
-			),
-		});
+		return {
+			input: elementRect,
+			output: getWiderRectAndExpand({
+				firstRect: elementRect,
+				secondRect: new DOMRect(
+					bounds.left + geometry.rect.left,
+					bounds.top + geometry.rect.top,
+					geometry.rect.width,
+					geometry.rect.height,
+				),
+			}),
+		};
 	}
 
-	return new DOMRect(
-		elementRect.left - expansion.left,
-		elementRect.top - expansion.top,
-		elementRect.width + expansion.left + expansion.right,
-		elementRect.height + expansion.top + expansion.bottom,
-	);
+	return {
+		input: elementRect,
+		output: new DOMRect(
+			elementRect.left - expansion.left,
+			elementRect.top - expansion.top,
+			elementRect.width + expansion.left + expansion.right,
+			elementRect.height + expansion.top + expansion.bottom,
+		),
+	};
 };
 
 /**

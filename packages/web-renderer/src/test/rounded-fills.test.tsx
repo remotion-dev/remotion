@@ -9,7 +9,7 @@ import {captureNativeReference, compareNativePixels} from './native-reference';
 
 // The batch below already exercises the translucent shape changes at 5–7.
 // Isolation changes antialiasing on these edges, so keep the remaining cases separate.
-test.for([0, 2, 3, 4])(
+test.for([0, 2, 3, 4, 8])(
 	'matches native rounded background edges at frame %i',
 	async (frame, t) => {
 		if (t.task.file.projectName !== 'chromium') {
@@ -80,6 +80,11 @@ test('avoids image resampling for a fractional device-space origin', async (t) =
 		expect(await paint(2, 2)).toBe(true);
 		expect(await paint(1, 2)).toBe(false);
 		expect(await paint(2, 1)).toBe(false);
+
+		element.style.outline = '1px solid black';
+		expect(await paint(2, 2)).toBe(false);
+		element.style.outlineOffset = '1px';
+		expect(await paint(2, 2)).toBe(true);
 	} finally {
 		element.remove();
 	}

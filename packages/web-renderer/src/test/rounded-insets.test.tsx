@@ -65,6 +65,7 @@ test('keeps an inset group flat during capture and restores authored priorities'
 		const clip = element.style.clipPath;
 		{
 			using transforms = calculateTransforms({
+				layoutTranslation: null,
 				filterHandled: null,
 				textMeasurement: null,
 				element,
