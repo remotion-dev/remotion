@@ -22,7 +22,6 @@ export type TimelineLayerReorderReason =
 /** The layers that a drag moves, as `getTimelineLayerReorderSources()` returns them. */
 export type TimelineLayerReorderSources = {
 	readonly sourceNodePaths: readonly SequencePropsSubscriptionKey[];
-	readonly sourceNodePathKeys: readonly string[];
 	readonly siblingIndexes: readonly number[];
 	readonly parentId: string | null;
 	readonly fileName: string;
@@ -146,11 +145,6 @@ export const getTimelineLayerReorderSources = <
 			sourceNodePaths: selectedNodePathInfos.map(
 				(info) => info.sequenceSubscriptionKey,
 			),
-			sourceNodePathKeys: selectedNodePathInfos.map((info) =>
-				Internals.makeSequencePropsSubscriptionKey(
-					info.sequenceSubscriptionKey,
-				),
-			),
 			parentId,
 			siblingIndexes: sourceRows.map((row) => row!.siblingIndex),
 		},
@@ -185,9 +179,12 @@ export const getTimelineLayerReorderTarget = ({
 	}
 
 	const nodePath = nodePathInfo.sequenceSubscriptionKey;
+	const nodePathKey = Internals.makeSequencePropsSubscriptionKey(nodePath);
 	if (
-		sources.sourceNodePathKeys.includes(
-			Internals.makeSequencePropsSubscriptionKey(nodePath),
+		sources.sourceNodePaths.some(
+			(sourceNodePath) =>
+				Internals.makeSequencePropsSubscriptionKey(sourceNodePath) ===
+				nodePathKey,
 		)
 	) {
 		return {canDrop: false, reason: 'is-source'};

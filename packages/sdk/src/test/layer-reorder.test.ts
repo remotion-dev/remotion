@@ -1,5 +1,5 @@
 import {expect, test} from 'bun:test';
-import {Internals, type SequenceNodePath} from 'remotion';
+import type {SequenceNodePath} from 'remotion';
 import {
 	getEditorSequenceActions,
 	getEditorSequenceReorderInsertionIndex,
@@ -35,11 +35,6 @@ const sequenceItem = (
 	type: 'sequence',
 	nodePathInfo,
 });
-
-const keyOf = (nodePathInfo: SequenceNodePathInfo) =>
-	Internals.makeSequencePropsSubscriptionKey(
-		nodePathInfo.sequenceSubscriptionKey,
-	);
 
 const a = info(child(0));
 const b = info(child(1));
@@ -236,7 +231,6 @@ test('getTimelineLayerReorderSources() starts a drag of unique layers of one par
 		sources: {
 			fileName: 'Comp.tsx',
 			sourceNodePaths: [b.sequenceSubscriptionKey],
-			sourceNodePathKeys: [keyOf(b)],
 			parentId: null,
 			siblingIndexes: [1],
 		},
@@ -247,7 +241,6 @@ test('getTimelineLayerReorderSources() starts a drag of unique layers of one par
 		sources: {
 			fileName: 'Comp.tsx',
 			sourceNodePaths: [c.sequenceSubscriptionKey, a.sequenceSubscriptionKey],
-			sourceNodePathKeys: [keyOf(c), keyOf(a)],
 			parentId: null,
 			siblingIndexes: [2, 0],
 		},
@@ -281,7 +274,6 @@ test('getTimelineLayerReorderTarget() refuses drops onto the moved layers, other
 	const sources: TimelineLayerReorderSources = {
 		fileName: 'Comp.tsx',
 		sourceNodePaths: [a.sequenceSubscriptionKey],
-		sourceNodePathKeys: [keyOf(a)],
 		parentId: null,
 		siblingIndexes: [0],
 	};
