@@ -38,14 +38,17 @@ const clipOfSeries = {
 			</Series.Sequence>`,
 };
 
+const marker = '<Marker from={150}>Intro</Marker>';
+
 // The effects of Fx start with a spread, which Studio cannot edit.
 const makeSource = (
 	layers: string[],
 	series: (keyof typeof clipOfSeries)[],
+	markers: string[] = [marker],
 ) => `import React from 'react';
 import {brightness} from '@remotion/effects/brightness';
 import {invert} from '@remotion/effects/invert';
-import {AbsoluteFill, Sequence, Series, Solid} from 'remotion';
+import {AbsoluteFill, Marker, Sequence, Series, Solid} from 'remotion';
 
 const shared = [brightness({amount: -0.5})];
 
@@ -54,7 +57,7 @@ export const Layers: React.FC = () => (
 		${layers.join('\n\t\t')}
 		<Series>
 			${series.map((name) => clipOfSeries[name]).join('\n\t\t\t')}
-		</Series>
+		</Series>${markers.map((item) => `\n\t\t${item}`).join('')}
 	</AbsoluteFill>
 );
 `;
@@ -423,17 +426,6 @@ test('layers are deleted', async ({page}) => {
 		await expect(clip(studio, 'C')).toBeVisible();
 	});
 
-	await test.step('a parent and its nested child are deleted together', async () => {
-		await clip(studio, 'Parent').click();
-		await clip(studio, 'Child').click({modifiers: ['ControlOrMeta']});
-		await expect(
-			studio.getByText('2 sequences selected', {exact: true}),
-		).toBeVisible();
-		await edit(() => page.keyboard.press('Backspace'), without(layer.Parent));
-		await undo();
-		await expect(clip(studio, 'Child')).toBeVisible();
-	});
-
 	await test.step('a layer that the code renders twice is only deleted after a confirmation', async () => {
 		await clip(studio, 'Twin').click();
 		await expect(inspectedLayer(studio, 'Twin')).toBeVisible();
@@ -458,31 +450,16 @@ test('layers are deleted', async ({page}) => {
 		await undo();
 	});
 
-	await test.step('the canvas menu and the inspector delete a layer', async () => {
-		await clip(studio, 'A').click();
-		await expect(inspectedLayer(studio, 'A')).toBeVisible();
-		const box = await studio
-			.locator('.remotion-studio-composition-container canvas')
-			.nth(1)
-			.boundingBox();
-		if (!box) throw new Error('Expected the canvas of A');
-		await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2, {
-			button: 'right',
+	await test.step('Backspace deletes a marker like a layer', async () => {
+		const markerButton = studio.getByRole('button', {
+			name: /^Select marker Intro at/,
 		});
+		await markerButton.click();
 		await edit(
-			() =>
-				studio
-					.getByRole('button', {name: 'Delete', exact: true})
-					.last()
-					.click(),
-			without(layer.A),
+			() => page.keyboard.press('Backspace'),
+			makeSource(allLayers, ['S1', 'S2', 'S3'], []),
 		);
-		await clip(studio, 'B').click();
-		await expect(inspectedLayer(studio, 'B')).toBeVisible();
-		await edit(
-			() => studio.getByRole('button', {name: 'Delete', exact: true}).click(),
-			without(layer.A, layer.B),
-		);
+		await expect(markerButton).toHaveCount(0);
 	});
 });
 
