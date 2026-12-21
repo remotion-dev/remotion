@@ -40,7 +40,8 @@ const Chart = () => {
 const composition = {
 	id: 'Chart',
 	width: 240,
-	height: 180,
+	// The tallest chart ends at y=152, including the zoom.
+	height: 156,
 	fps: 30,
 	durationInFrames: 12,
 	component: Chart,
@@ -58,13 +59,19 @@ test.runIf(server.browser === 'chromium')(
 
 const ClippedChart = () => {
 	const index = useCurrentFrame();
-	const frame = index % 24;
+	const frame = index < 26 ? index % 24 : [0, 4, 8, 20][index - 26];
 	const reveal =
 		frame < 8 ? null : [0.25, 5 / 64, 1 / 16, 0][Math.floor((frame - 8) / 4)];
 	const horizontal = frame % 2 === 0;
 	return (
 		<div style={{position: 'absolute', inset: 0, background: '#152344'}}>
-			<div style={{transform: 'scale(4)', transformOrigin: '0 0'}}>
+			<div
+				style={{
+					opacity: index === 26 || index === 29 ? 0.5 : 1,
+					transform: 'scale(4)',
+					transformOrigin: '0 0',
+				}}
+			>
 				<div
 					style={{
 						position: 'absolute',
@@ -74,6 +81,7 @@ const ClippedChart = () => {
 							reveal !== null && horizontal ? reveal : frame < 4 ? 16 : 15.5,
 						height:
 							reveal !== null && !horizontal ? reveal : frame < 4 ? 8 : 7.75,
+						opacity: index === 27 || index === 28 ? 0.5 : 1,
 						overflow: frame % 4 < 2 ? 'hidden' : 'clip',
 					}}
 				>
@@ -139,8 +147,42 @@ const ClipEligibility = () => {
 	);
 };
 
+const FadingChart = () => {
+	const frame = useCurrentFrame();
+	const chart = (
+		<canvas
+			ref={(node) => {
+				if (!node) return;
+				const ctx = node.getContext('2d')!;
+				ctx.fillStyle = 'white';
+				for (let x = 0; x < 40; x += 4) ctx.fillRect(x, x % 12, 2, 20);
+			}}
+			width={40}
+			height={20}
+			style={{display: 'block', imageRendering: 'pixelated'}}
+		/>
+	);
+	return (
+		<div style={{position: 'absolute', inset: 0, background: '#152344'}}>
+			<div
+				style={{
+					position: 'absolute',
+					left: 24.375 + (frame % 4) * 1.25,
+					top: 16.625,
+					width: 40,
+					height: 20,
+					opacity: [0.25, 0.5, 0.75, 0.875][frame % 4],
+					transform: 'scale(2)',
+				}}
+			>
+				{frame < 4 ? chart : <div>{chart}</div>}
+			</div>
+		</div>
+	);
+};
+
 test.runIf(server.browser === 'chromium')(
-	'aligns scaled canvas clips and ignores hidden canvases and boxless wrappers',
+	'aligns scaled canvas clips and fades through opacity layers',
 	async () => {
 		const clipped = {
 			...composition,
@@ -148,7 +190,7 @@ test.runIf(server.browser === 'chromium')(
 			width: 112,
 			height: 64,
 			component: ClippedChart,
-			durationInFrames: 26,
+			durationInFrames: 30,
 		};
 		const clip = {
 			...composition,
@@ -158,11 +200,23 @@ test.runIf(server.browser === 'chromium')(
 			component: ClipEligibility,
 			durationInFrames: 2,
 		};
+		const fading = {
+			...composition,
+			id: 'FadingChart',
+			width: 96,
+			height: 56,
+			durationInFrames: 8,
+			component: FadingChart,
+		};
 		await expectNativePixels({
-			columns: 2,
+			columns: 5,
 			cases: [
-				...Array.from({length: 26}, (_, frame) => ({
+				...Array.from({length: 30}, (_, frame) => ({
 					composition: clipped,
+					frame,
+				})),
+				...Array.from({length: 8}, (_, frame) => ({
+					composition: fading,
 					frame,
 				})),
 				...[0, 1].map((frame) => ({composition: clip, frame})),

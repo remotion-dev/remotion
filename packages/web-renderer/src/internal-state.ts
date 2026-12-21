@@ -63,6 +63,7 @@ export const makeInternalState = ({
 
 	return {
 		textAncestorY: 0,
+		zoomedCanvas: null as HTMLCanvasElement | null,
 		filterRoot: null as Element | null,
 		layoutTranslation: {x: 0, y: 0, scrollRoot: null as Element | null},
 		disableTextSnap: null as boolean | null,

@@ -8,6 +8,7 @@ import {
 	type TextMeasurement,
 	type TransformStyleCache,
 } from './calculate-transforms';
+import {drawZoomedOpacityGroup, getCanvasZoom} from './canvas-zoom';
 import {
 	getNarrowerRect,
 	getWiderRectAndExpand,
@@ -57,7 +58,6 @@ import {
 	wrapsSingleFill,
 	setOpacity,
 } from './opacity';
-import {canApplyOverflowClip} from './overflow-clip';
 import {roundToExpandRect} from './round-to-expand-rect';
 import {scaleRect} from './scale-rect';
 import {createSvgClipMask, drawWebKitClipFill} from './svg-clip-mask';
@@ -231,41 +231,6 @@ export const getProjectedFill = (
 	return {in3DGroup, ...geometry};
 };
 
-// A percentage position has no effect when fill leaves no unused space.
-const isFillCanvas = (style: CSSStyleDeclaration) =>
-	style.objectFit === 'fill' &&
-	/^-?[\d.]+% -?[\d.]+%$/.test(style.objectPosition) &&
-	style.padding === '0px' &&
-	style.borderWidth === '0px';
-
-const hasAlignedCanvasChild = (wrapper: Element) => {
-	const child = wrapper.firstElementChild;
-	if (
-		wrapper.childNodes.length !== 1 ||
-		!(child instanceof HTMLCanvasElement) ||
-		(child.currentCSSZoom ?? 1) !== 1 ||
-		!child.getClientRects().length
-	)
-		return false;
-	const style = getComputedStyle(child);
-	// A separate transform or effect can put the child on another pixel grid.
-	return (
-		isFillCanvas(style) &&
-		Number.isInteger(parseFloat(style.width)) &&
-		Number.isInteger(parseFloat(style.height)) &&
-		style.transform === 'none' &&
-		style.translate === 'none' &&
-		style.rotate === 'none' &&
-		style.scale === 'none' &&
-		style.opacity === '1' &&
-		style.filter === 'none' &&
-		style.maskImage === 'none' &&
-		style.clipPath === 'none' &&
-		style.mixBlendMode === 'normal' &&
-		style.isolation === 'auto'
-	);
-};
-
 export const processNode = async ({
 	textMeasurement,
 	element,
@@ -323,66 +288,16 @@ export const processNode = async ({
 			(textMeasurement.layerTop ?? 0) + internalState.textAncestorY;
 	}
 
-	const {
-		opacity,
-		computedStyle,
-		precompositing,
-		totalMatrix: layoutMatrix,
-	} = transforms;
-	// Chromium snaps the canvas and the zoom origin in layout space.
-	// Align overflow clips in the same space so they cannot cut off bars
-	// at either edge when an ancestor scales the wrapper.
-	const canvasGeometry =
-		scale === 1 &&
-		!precompositing.needsPrecompositing &&
-		layoutMatrix.is2D &&
-		layoutMatrix.a > 0 &&
-		layoutMatrix.a !== 1 &&
-		layoutMatrix.a === layoutMatrix.d &&
-		layoutMatrix.b === 0 &&
-		layoutMatrix.c === 0 &&
-		(element.currentCSSZoom ?? 1) === 1 &&
-		/Chrome\/|Chromium\//.test(
-			element.ownerDocument.defaultView?.navigator.userAgent ?? '',
-		) &&
-		(element instanceof HTMLCanvasElement
-			? Number.isInteger(transforms.dimensions.width) &&
-				Number.isInteger(transforms.dimensions.height) &&
-				isFillCanvas(computedStyle)
-			: (computedStyle.overflow === 'hidden' ||
-					computedStyle.overflowX === 'clip' ||
-					computedStyle.overflowY === 'clip') &&
-				canApplyOverflowClip(
-					element,
-					computedStyle,
-					computedStyle.overflowX === 'visible'
-						? computedStyle.overflowY
-						: computedStyle.overflowX,
-				) &&
-				hasAlignedCanvasChild(element)) &&
-		!hasTranslatedBounds(element, {
-			allowIdentityTransform: true,
-			checkScroll: true,
-		})
-			? transforms.getProjectedFillGeometry()
-			: null;
-	const totalMatrix = canvasGeometry?.matrix ?? layoutMatrix;
+	const {opacity, computedStyle, precompositing} = transforms;
+	const canvasGeometry = getCanvasZoom(
+		element,
+		transforms,
+		scale,
+		internalState.zoomedCanvas,
+	);
+	const totalMatrix = canvasGeometry?.matrix ?? transforms.totalMatrix;
 	const dimensions = canvasGeometry?.dimensions ?? transforms.dimensions;
-	if (canvasGeometry && dimensions !== transforms.dimensions) {
-		// Snap both clip edges independently. Rounding a fractional width
-		// alone can expose the last column of an overflowing canvas.
-		const box = transforms.dimensions;
-		// Chromium preserves a one-pixel strip above four 1/64px layout units.
-		dimensions.width = Math.max(
-			box.width > 1 / 16 ? 1 : 0,
-			Math.round(box.right) - Math.round(box.left),
-		);
-		dimensions.height = Math.max(
-			box.height > 1 / 16 ? 1 : 0,
-			Math.round(box.bottom) - Math.round(box.top),
-		);
-	}
-
+	const opacityCanvas = canvasGeometry?.opacityCanvas ?? null;
 	const filterRoot =
 		'filter' in CanvasRenderingContext2D.prototype
 			? null
@@ -923,6 +838,7 @@ export const processNode = async ({
 			element,
 			logLevel,
 			internalState:
+				opacityCanvas ||
 				filterRoot !== internalState.filterRoot ||
 				generatedOpacity ||
 				generatedHostMatrix ||
@@ -937,6 +853,7 @@ export const processNode = async ({
 							disableTextSnap,
 							generatedHostMatrix,
 							generatedOpacity,
+							zoomedCanvas: opacityCanvas,
 							layoutTranslation: {
 								scrollRoot:
 									internalState.layoutTranslation.scrollRoot ?? rootElement,
@@ -1129,6 +1046,18 @@ export const processNode = async ({
 		const drawPrecomposedCanvas = () => {
 			const left = destinationRect.left - parentRect.x * parentOffsetScale;
 			const top = destinationRect.top - parentRect.y * parentOffsetScale;
+			if (
+				opacityCanvas &&
+				layerPixelWidth === drawable.width &&
+				layerPixelHeight === drawable.height &&
+				drawZoomedOpacityGroup(context, drawable, {
+					left,
+					top,
+					projection: totalMatrix,
+				})
+			)
+				return;
+
 			// Projected groups are already in device pixels. Match Chromium's
 			// group rounding once, after projecting the overlapping children.
 			if (
