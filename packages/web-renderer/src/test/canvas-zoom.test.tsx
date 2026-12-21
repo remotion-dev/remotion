@@ -69,6 +69,47 @@ test.runIf(server.browser === 'chromium')(
 	},
 );
 
+const FittedChart = () => {
+	const frame = useCurrentFrame();
+	const transform = 'scale(' + [1.125, 1.25, 1.5, 2, 2][frame] + ')';
+	return (
+		<div style={{position: 'absolute', inset: 0, background: '#152344'}}>
+			<div
+				style={{
+					position: 'absolute',
+					left: 32.375,
+					top: 16.625,
+					width: 48,
+					height: 32,
+					overflow: frame === 2 ? 'hidden' : 'visible',
+					transform: frame === 0 ? undefined : transform,
+				}}
+			>
+				<canvas
+					ref={(canvas) => {
+						if (!canvas) return;
+						const ctx = canvas.getContext('2d')!;
+						ctx.fillStyle = '#26387c';
+						ctx.fillRect(0, 0, 64, 32);
+						ctx.fillStyle = '#fb5';
+						for (let x = 0; x < 64; x += 4) ctx.fillRect(x, x % 12, 2, 32);
+					}}
+					width={64}
+					height={32}
+					style={{
+						display: 'block',
+						width: '100%',
+						height: '100%',
+						objectFit: frame === 4 ? 'contain' : 'cover',
+						objectPosition: frame === 3 ? '25% 50%' : '50% 50%',
+						transform: frame === 0 ? transform : undefined,
+					}}
+				/>
+			</div>
+		</div>
+	);
+};
+
 const ClippedChart = () => {
 	const index = useCurrentFrame();
 	const frame = index < 26 ? index % 24 : [0, 4, 8, 20][index - 26];
@@ -238,6 +279,12 @@ test.runIf(server.browser === 'chromium')(
 			component: ClippedChart,
 			durationInFrames: 30,
 		};
+		const fitted = {
+			...clipped,
+			id: 'FittedChart',
+			component: FittedChart,
+			durationInFrames: 5,
+		};
 		const clip = {
 			...composition,
 			id: 'ClipEligibility',
@@ -273,6 +320,10 @@ test.runIf(server.browser === 'chromium')(
 				})),
 				...[0, 1].map((frame) => ({composition: clip, frame})),
 				...[0, 1].map((frame) => ({composition: painted, frame})),
+				...Array.from({length: fitted.durationInFrames}, (_, frame) => ({
+					composition: fitted,
+					frame,
+				})),
 			],
 		});
 	},

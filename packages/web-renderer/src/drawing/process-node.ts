@@ -2202,6 +2202,11 @@ export const processNode = async ({
 			matrix: totalMatrix,
 			context,
 		});
+	// A fitted canvas uses the same pre-transform origin for its crop and its clip.
+	const snappedCanvas =
+		canvasGeometry !== null &&
+		element instanceof HTMLCanvasElement &&
+		computedStyle.objectFit !== 'fill';
 	const cover = snappedCover ? transforms.getProjectedFillGeometry(null) : null;
 	if (cover) {
 		rect.x = cover.dimensions.x - parentRect.x;
@@ -2244,7 +2249,9 @@ export const processNode = async ({
 		rect,
 		computedStyle,
 		context,
-		draw: draw ?? drawDomElement(element, internalState, snappedCover),
+		draw:
+			draw ??
+			drawDomElement(element, internalState, snappedCover || snappedCanvas),
 		drawContent: drawContent
 			? (args) =>
 					drawContent({

@@ -3,9 +3,20 @@ import {hasTranslatedBounds} from './has-translated-bounds';
 import {drawOpacityGroup, isPlainBox} from './opacity';
 import {canApplyOverflowClip} from './overflow-clip';
 
-// A percentage position has no effect when fill leaves no unused space.
-const isFillCanvas = (style: CSSStyleDeclaration) =>
-	style.objectFit === 'fill' &&
+type Transforms = ReturnType<typeof calculateTransforms>;
+
+// Cover and contain use a percentage of the space left after fitting.
+// Keep fractional fitted sizes on the existing edge rounding path.
+const canZoomCanvas = (
+	style: CSSStyleDeclaration,
+	transforms: Transforms | null,
+) =>
+	(style.objectFit === 'fill' ||
+		(transforms !== null &&
+			(style.objectFit === 'cover' || style.objectFit === 'contain') &&
+			!transforms.hasMatrixTranslation() &&
+			Number.isInteger(parseFloat(style.width)) &&
+			Number.isInteger(parseFloat(style.height)))) &&
 	/^-?[\d.]+% -?[\d.]+%$/.test(style.objectPosition) &&
 	style.padding === '0px' &&
 	style.borderWidth === '0px';
@@ -14,13 +25,14 @@ const isFillCanvas = (style: CSSStyleDeclaration) =>
 // Keep the layout origin of a lone bitmap even through plain wrappers.
 const findCanvas = (
 	root: Element,
-	throughWrappers: boolean,
+	transforms: Transforms | null,
 ): HTMLCanvasElement | null => {
 	let node = root;
 	while (node.childNodes.length === 1) {
 		const child = node.firstElementChild;
 		if (!child) return null;
-		if (!throughWrappers && !(child instanceof HTMLCanvasElement)) return null;
+		if (transforms !== null && !(child instanceof HTMLCanvasElement))
+			return null;
 		const style = getComputedStyle(child);
 		if (
 			style.opacity !== '1' ||
@@ -38,7 +50,7 @@ const findCanvas = (
 			return null;
 
 		if (child instanceof HTMLCanvasElement) {
-			return isFillCanvas(style) &&
+			return canZoomCanvas(style, transforms) &&
 				parseFloat(style.width) >= 1 &&
 				parseFloat(style.height) >= 1 &&
 				child.getClientRects().length > 0
@@ -59,7 +71,7 @@ const findCanvas = (
 
 export const getCanvasZoom = (
 	element: Element,
-	transforms: ReturnType<typeof calculateTransforms>,
+	transforms: Transforms,
 	scale: number,
 	zoomedCanvas: HTMLCanvasElement | null,
 ) => {
@@ -105,8 +117,8 @@ export const getCanvasZoom = (
 			precompositing.needsBlendMode
 		)
 			return null;
-		// Only a single bitmap may inherit the projection of its opacity layer.
-		opacityCanvas = findCanvas(element, true);
+		// Opacity restarts the transform walk. Only fill can inherit that projection.
+		opacityCanvas = findCanvas(element, null);
 		if (
 			!opacityCanvas ||
 			style.backdropFilter !== 'none' ||
@@ -116,7 +128,8 @@ export const getCanvasZoom = (
 		)
 			return null;
 	} else if (element instanceof HTMLCanvasElement) {
-		if (box.width < 1 || box.height < 1 || !isFillCanvas(style)) return null;
+		if (box.width < 1 || box.height < 1 || !canZoomCanvas(style, transforms))
+			return null;
 	} else if (inherited && style.borderRadius === '0px') {
 		// Align the opacity host background even without an overflow clip.
 		if (!element.getClientRects().length) return null;
@@ -129,7 +142,7 @@ export const getCanvasZoom = (
 				element,
 				style,
 				style.overflowX === 'visible' ? style.overflowY : style.overflowX,
-			) && findCanvas(element, false)
+			) && findCanvas(element, transforms)
 		)
 	)
 		return null;

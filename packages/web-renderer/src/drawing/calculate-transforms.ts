@@ -1800,6 +1800,10 @@ export const calculateTransforms = ({
 		getTextMatrix: (origin: ProjectedOrigin | null = null) =>
 			getSnappedLayer(origin)?.matrix ?? null,
 		getSnappedLayer,
+		hasMatrixTranslation: () =>
+			transforms.some(({matrices}) =>
+				matrices.some(({e, f}) => e !== 0 || f !== 0),
+			),
 		hasIndividualTranslation: () =>
 			transforms.some((layer) => Boolean(layer.translate)),
 		getProjectedFillGeometry: (origin: ProjectedOrigin | null) =>
