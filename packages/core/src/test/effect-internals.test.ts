@@ -10,6 +10,7 @@ import type {
 import {
 	cleanupEffectChainState,
 	createEffectChainState,
+	getEffectChainLink,
 	runEffectChain,
 } from '../effects/run-effect-chain.js';
 
@@ -126,6 +127,62 @@ test('groupByBackend returns one run per backend transition', () => {
 	const runs = groupByBackend(memoizeEffects(effects));
 	expect(runs).toHaveLength(4);
 	expect(runs.map((r) => r.backend)).toEqual(['2d', 'webgl2', '2d', 'webgl2']);
+});
+
+test('precise output follows the next resolved implementation when targets are reused', async () => {
+	const proto = HTMLCanvasElement.prototype;
+	const original = Object.getOwnPropertyDescriptor(proto, 'getContext');
+	const state = createEffectChainState(4, 4);
+	const source = document.createElement('canvas');
+	const output = document.createElement('canvas');
+	const seen: (boolean | undefined)[] = [];
+	const producer = makeDesc('producer', '2d');
+	const consumer = makeDesc('consumer', '2d');
+	const render = (canvasOnly: boolean) =>
+		runEffectChain({
+			state,
+			source,
+			output,
+			width: 4,
+			height: 4,
+			effects: memoizeEffects([
+				{
+					...producer,
+					definition: {
+						...producer.definition,
+						apply: ({target}) => {
+							seen.push(getEffectChainLink(target)?.needsPreciseOutput);
+						},
+					},
+				},
+				{
+					...consumer,
+					definition: {
+						...consumer.definition,
+						implementations: {
+							'2d': {
+								...consumer.definition,
+								...(canvasOnly ? {readsCanvasOnly: true} : {}),
+							},
+						},
+					},
+				},
+			]),
+		});
+	Object.defineProperty(proto, 'getContext', {
+		configurable: true,
+		value: () => ({clearRect: () => undefined, drawImage: () => undefined}),
+	});
+	try {
+		await render(false);
+		await render(true);
+		await render(false);
+		expect(seen).toEqual([true, false, true]);
+	} finally {
+		cleanupEffectChainState(state);
+		if (original) Object.defineProperty(proto, 'getContext', original);
+		else Reflect.deleteProperty(proto, 'getContext');
+	}
 });
 
 test.each(['2d', 'webgl2'] as const)(
