@@ -2,7 +2,7 @@ import {expect, test} from 'bun:test';
 import {mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
-import {Internals} from 'remotion';
+import {Internals, interpolate} from 'remotion';
 import {NoReactInternals} from 'remotion/no-react';
 import {parseAst} from '../codemods/parse-ast';
 import {JsxElementIdentityMismatchError} from '../preview-server/jsx-component-identity';
@@ -1983,6 +1983,48 @@ export const Example: React.FC = () => {
 		posterize: undefined,
 		output: 'perceptual-scale',
 	});
+});
+
+test('computeSequencePropsStatus should keep outputType so font weight keywords interpolate', () => {
+	const input = `import React from 'react';
+import {Sequence, interpolate, useCurrentFrame} from 'remotion';
+
+export const Example: React.FC = () => {
+\tconst frame = useCurrentFrame();
+\treturn (
+\t\t<Sequence style={{fontWeight: interpolate(frame, [0, 30], ['bold', 'normal'], {outputType: 'font-weight'})}} />
+\t);
+};
+`;
+
+	const result = computeSequencePropsStatusFromContent({
+		fileContents: input,
+		nodePath: getNodePathFromContent(input, 7),
+		componentIdentity: null,
+		keys: ['style.fontWeight'],
+		effects: [],
+	});
+
+	expect(result.canUpdate).toBe(true);
+	if (!result.canUpdate) throw new Error('Expected canUpdate to be true');
+
+	const status = NoReactInternals.evaluateSourcePropStatuses(
+		result.props,
+		null,
+	)['style.fontWeight'];
+	if (status.status !== 'keyframed') {
+		throw new Error('Expected a keyframed status');
+	}
+
+	expect(
+		Internals.interpolateKeyframedStatus({
+			frame: 5,
+			forceSpringAllowTail: null,
+			status,
+		}),
+	).toBe(
+		interpolate(5, [0, 30], ['bold', 'normal'], {outputType: 'font-weight'}),
+	);
 });
 
 test('computeSequencePropsStatus should parse posterize on interpolated color props', () => {

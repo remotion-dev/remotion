@@ -16,7 +16,11 @@ import {
 	interpolateKeyframedStatus,
 	prepareNumericKeyframedStatus,
 } from './interpolate-keyframed-status.js';
-import type {ExtrapolateType, InterpolateOutputOption} from './interpolate.js';
+import type {
+	ExtrapolateType,
+	InterpolateOutputOption,
+	InterpolateOutputType,
+} from './interpolate.js';
 import type {
 	CanUpdateSequencePropsResponse,
 	SequencePropsSubscriptionKey,
@@ -165,6 +169,8 @@ export type CanUpdateSequencePropStatusKeyframed<Numeric = number> = {
 	clamping: CanUpdateSequencePropStatusClamping;
 	posterize: number | undefined;
 	output: InterpolateOutputOption | undefined;
+	/** Set when the interpolate() call passes an outputType option. */
+	outputType?: InterpolateOutputType;
 };
 
 export type CanUpdateSequencePropStatusFalse =
