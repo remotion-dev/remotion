@@ -58,7 +58,7 @@ const Caption = () => {
 
 export const rotatedCaption = {
 	id: 'rotated-caption',
-	width: 280,
+	width: 240,
 	height: 240,
 	fps: 30,
 	durationInFrames: 9,
