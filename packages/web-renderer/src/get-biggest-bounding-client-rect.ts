@@ -129,6 +129,7 @@ const measureInkPlane = (
 	using _rootTransform =
 		hasAnyTransformCssValue(style) || style.translate !== 'none'
 			? calculateTransforms({
+					layoutTranslation: null,
 					textMeasurement: null,
 					element: root,
 					rootElement: root,
@@ -137,6 +138,7 @@ const measureInkPlane = (
 				})
 			: null;
 	using measurement = calculateTransforms({
+		layoutTranslation: null,
 		textMeasurement: null,
 		element,
 		rootElement: root,
@@ -328,6 +330,34 @@ export const getBiggestBoundingClientRect = (
 		let outline = {left: extent, right: extent, top: extent, bottom: extent};
 		const currentElement = treeWalker.currentNode as Element;
 		let rect = boxless ? null : currentElement.getBoundingClientRect();
+		// A scaled SVG can paint beyond its layout bounds when Chromium
+		// aligns the viewport before applying a descendant transform.
+		if (
+			rect &&
+			includePaintOutsets &&
+			currentElement !== element &&
+			currentElement instanceof SVGSVGElement &&
+			!currentElement.ownerSVGElement &&
+			/Chrome\/|Chromium\//.test(
+				currentElement.ownerDocument.defaultView?.navigator.userAgent ?? '',
+			) &&
+			(rect.width > parseFloat(computedStyle.width) ||
+				rect.height > parseFloat(computedStyle.height))
+		) {
+			const plane = measureInkPlane(element, currentElement, null);
+			if (plane?.matrix.is2D) {
+				const painted = transformDOMRect(plane);
+				if (
+					painted.left < rect.left ||
+					painted.top < rect.top ||
+					painted.right > rect.right ||
+					painted.bottom > rect.bottom
+				) {
+					rect = getWiderRectAndExpand({firstRect: rect, secondRect: painted});
+				}
+			}
+		}
+
 		// Bound source pixels before expanding for the filter. A single-axis
 		// clip still allows descendants to extend in the other direction.
 		const clipped =
