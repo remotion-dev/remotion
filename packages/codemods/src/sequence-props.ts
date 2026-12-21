@@ -177,6 +177,9 @@ export const isStaticValue = (
 			return (node as ObjectExpression).properties.every(
 				(prop) =>
 					prop.type === 'ObjectProperty' &&
+					(!prop.computed ||
+						prop.key.type === 'StringLiteral' ||
+						prop.key.type === 'NumericLiteral') &&
 					isStaticValue((prop as ObjectProperty).value as Expression, options),
 			);
 		default:

@@ -214,6 +214,7 @@ export const getRegistrations = (
           "durationInFrames",
           "defaultProps",
         ],
+        assetKeys: ["defaultProps"],
       });
       const id = readStatic(props, "id", isString);
       if (!id) {
