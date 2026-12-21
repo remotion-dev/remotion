@@ -288,7 +288,18 @@ export const drawElement = async ({
 		totalMatrix.b === -totalMatrix.c &&
 		// Percentage translations can force a CSSOM matrix rounded to six digits.
 		Math.abs(Math.hypot(totalMatrix.a, totalMatrix.b) - 1) < 1e-6;
-	const radius = parseFloat(computedStyle.borderRadius) * scale;
+	const scaledBackdrop =
+		chromiumBackdrop &&
+		!rotated &&
+		internalState.projectedBackdrop?.element !== element &&
+		totalMatrix.a > 0 &&
+		totalMatrix.a !== 1 &&
+		totalMatrix.a === totalMatrix.d &&
+		totalMatrix.b === 0 &&
+		totalMatrix.c === 0;
+	const paintScale = scaledBackdrop ? scale * totalMatrix.a : scale;
+	const rawRadius = parseFloat(computedStyle.borderRadius) * paintScale;
+	const radius = scaledBackdrop ? Math.round(rawRadius) : rawRadius;
 	if (
 		!hidden &&
 		(colorFilter ||
@@ -298,11 +309,13 @@ export const drawElement = async ({
 		computedStyle.opacity === '1' &&
 		computedStyle.clipPath === 'none' &&
 		(computedStyle.borderRadius === '0px' ||
-			(chromiumBackdrop && canRoundBackdrop(computedStyle, radius, scale))) &&
+			(chromiumBackdrop &&
+				canRoundBackdrop(computedStyle, radius, paintScale))) &&
 		computedStyle.filter === 'none' &&
 		computedStyle.mixBlendMode === 'normal' &&
 		totalMatrix.is2D &&
 		(rotated ||
+			scaledBackdrop ||
 			(totalMatrix.a === 1 &&
 				totalMatrix.d === 1 &&
 				totalMatrix.b === 0 &&
@@ -343,9 +356,19 @@ export const drawElement = async ({
 					})
 				: null;
 		const bounds = nested?.cutout ?? null;
+		// Map the panel around the parent origin before clipping the sample.
+		const scaledPanel = scaledBackdrop
+			? new DOMRect(
+					rect.x + (totalMatrix.a - 1) * (parentRect.x + rect.x),
+					rect.y + (totalMatrix.d - 1) * (parentRect.y + rect.y),
+					rect.width * totalMatrix.a,
+					rect.height * totalMatrix.d,
+				)
+			: null;
 		// Chromium snaps layout edges before sampling the backdrop. Keep CSS
 		// transforms separate so subpixel translations retain their displacement.
 		const panel =
+			scaledPanel ??
 			projectedPanel ??
 			nested?.panel ??
 			(!hasCssTransform &&
@@ -460,7 +483,13 @@ export const drawElement = async ({
 					),
 				);
 
-				const matrix = totalMatrix.translate(parentRect.left, parentRect.top);
+				// The scaled panel already includes the scale about the parent origin.
+				const matrix = scaledBackdrop
+					? new DOMMatrix().translate(
+							parentRect.left + totalMatrix.e,
+							parentRect.top + totalMatrix.f,
+						)
+					: totalMatrix.translate(parentRect.left, parentRect.top);
 				const viewport = transformDOMRect({rect: panel, matrix});
 				if (rotated) {
 					viewport.x = Math.round(viewport.x * scale) / scale;
@@ -485,17 +514,25 @@ export const drawElement = async ({
 			}
 		}
 
+		const deviceBox = (region: DOMRect) => {
+			const x = (region.x + (rotated ? 0 : totalMatrix.e)) * scale;
+			const y = (region.y + (rotated ? 0 : totalMatrix.f)) * scale;
+			const width = region.width * scale;
+			const height = region.height * scale;
+			if (!scaledBackdrop) return new DOMRect(x, y, width, height);
+			return new DOMRect(
+				Math.round(x),
+				Math.round(y),
+				Math.round(x + width) - Math.round(x),
+				Math.round(y + height) - Math.round(y),
+			);
+		};
+
+		const input = deviceBox(sample);
 		const options: Parameters<typeof drawBackdrop>[0] = {
 			plane,
-			roundedBox:
-				radius > 0 && sample !== panel
-					? new DOMRect(
-							left * scale,
-							top * scale,
-							panel.width * scale,
-							panel.height * scale,
-						)
-					: null,
+			enlarged: Boolean(scaledBackdrop && totalMatrix.a > 1),
+			roundedBox: radius > 0 && sample !== panel ? deviceBox(panel) : null,
 			colorState: chromiumBackdrop ? internalState : null,
 			paintCaption:
 				overflow && box
@@ -520,7 +557,8 @@ export const drawElement = async ({
 									waitForPageResponsiveness,
 								}),
 						}
-					: drawContent &&
+					: !scaledBackdrop &&
+						  drawContent &&
 						  scale === 1 &&
 						  element instanceof HTMLDivElement &&
 						  computedStyle.overflow === 'visible' &&
@@ -555,21 +593,21 @@ export const drawElement = async ({
 				radius > 0 && computedStyle.boxShadow !== 'none'
 					? computedStyle.boxShadow.replace(
 							/(-?[\d.]+)px/g,
-							(_, size) => Number(size) * scale + 'px',
+							(_, size) => Number(size) * paintScale + 'px',
 						)
 					: null,
 			border:
 				radius > 0 && computedStyle.borderWidth !== '0px'
-					? `${parseFloat(computedStyle.borderWidth) * scale}px solid ${computedStyle.borderColor}`
+					? `${parseFloat(computedStyle.borderWidth) * paintScale}px solid ${computedStyle.borderColor}`
 					: null,
 			context,
 			ownerDocument: element.ownerDocument,
 			filter: computedStyle.backdropFilter,
-			left: (sample.x + (rotated ? 0 : totalMatrix.e)) * scale,
-			top: (sample.y + (rotated ? 0 : totalMatrix.f)) * scale,
-			width: sample.width * scale,
-			height: sample.height * scale,
-			scale,
+			left: input.x,
+			top: input.y,
+			width: input.width,
+			height: input.height,
+			scale: paintScale,
 		};
 		blurred = rotated
 			? await drawRotatedBackdrop(
@@ -579,7 +617,8 @@ export const drawElement = async ({
 					Boolean(colorFilter),
 				)
 			: await drawBackdrop(options);
-		if (blurred && !rotated && radius === 0) borderBox = panel;
+		if (blurred && !rotated && !scaledBackdrop && radius === 0)
+			borderBox = panel;
 		if (!blurred) internalState.onBackdropBlurFailure?.();
 		if (bounds && blurred)
 			return {
