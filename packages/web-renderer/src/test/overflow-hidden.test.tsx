@@ -51,11 +51,11 @@ test('Should render overflow: hidden correctly with 3D transform', async () => {
 });
 
 test.runIf(server.browser === 'chromium')(
-	'clips both axes, individual axes, margins and rotated boxes',
+	'clips both axes, individual axes, margins, rotations and scroll containers',
 	async () => {
 		await expectNativePixels({
 			columns: 3,
-			cases: [0, 1, 2, 3, 4, 5, 6, 7, 8].map((frame) => ({
+			cases: [0, 1, 2, 3, 4, 5, 6, 7, 8, 29, 30, 31].map((frame) => ({
 				composition: overflowClip,
 				frame,
 			})),

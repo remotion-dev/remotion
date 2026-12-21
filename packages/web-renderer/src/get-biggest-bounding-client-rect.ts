@@ -20,7 +20,11 @@ import {
 	hasAnyTransformCssValue,
 } from './drawing/has-transform';
 import {makeDOMMatrix} from './drawing/make-dom-matrix';
-import {clipsSubtree, parseOverflowClipMargin} from './drawing/overflow-clip';
+import {
+	hasScrollableOverflow,
+	clipsSubtree,
+	parseOverflowClipMargin,
+} from './drawing/overflow-clip';
 import {getSvgFilterGeometry} from './drawing/svg-filter-geometry';
 import {cjk} from './drawing/text/cjk';
 import {parseTextShadow} from './drawing/text/parse-text-shadow';
@@ -328,10 +332,14 @@ export const getBiggestBoundingClientRect = (
 		// clip still allows descendants to extend in the other direction.
 		const clipped =
 			!boxless &&
-			computedStyle.overflow === 'clip' &&
+			(computedStyle.overflow === 'clip' ||
+				hasScrollableOverflow(computedStyle)) &&
 			clipsSubtree(currentElement, computedStyle, null);
 		if (clipped && rect) {
-			const {margin} = parseOverflowClipMargin(computedStyle, 'clip');
+			const {margin} = parseOverflowClipMargin(
+				computedStyle,
+				computedStyle.overflow,
+			);
 			if (margin) {
 				const outsets = transformOutsets(
 					{left: margin, right: margin, top: margin, bottom: margin},
