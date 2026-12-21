@@ -1,8 +1,11 @@
 import {expect, test, vi} from 'vitest';
 import '../symbol-dispose';
 import {renderStillOnWeb} from '../render-still-on-web';
-import {expectNativePixels} from './expect-native-pixels';
-import {scaledBaseline as composition} from './fixtures/scaled-baseline';
+import {expectNativePixels, makeNativeGrid} from './expect-native-pixels';
+import {
+	baselineForFrame,
+	scaledBaseline as composition,
+} from './fixtures/scaled-baseline';
 import {
 	captureNativeReference,
 	compareNativePixels,
@@ -12,27 +15,38 @@ import {
 // Each frame already spans four font sizes and four fractional baselines.
 // Pair each regression with a scale that exposes the rounding error.
 test.for([
-	{frame: 0, scale: 2}, // Plain text
-	{frame: 1, scale: 2}, // Gradient mask
-	{frame: 4, scale: 1.25}, // Translated hard stop
-	{frame: 8, scale: 1.5}, // Just below a half pixel
-	{frame: 9, scale: 2}, // Filtered foreground
-	{frame: 12, scale: 1.5}, // Translated ancestor
-	{frame: 14, scale: 2}, // Faded gradient
-	{frame: 16, scale: 2}, // Nested motion path
-	{frame: 17, scale: 2}, // Faded plain text
-	{frame: 19, scale: 2}, // CSS zoom and scrolling
-	{frame: 20, scale: 2}, // Independent descendant translation
-	{frame: 22, scale: 3}, // Percentage translation
+	// Plain, masked, filtered, faded, and translated captions share a viewport.
+	{frames: [0, 1, 9, 14, 17, 20], scale: 2},
+	{frames: [4], scale: 1.25}, // Translated hard stop
+	{frames: [8, 12], scale: 1.5}, // Fractional baseline and translated ancestor
+	{frames: [16], scale: 2}, // Nested motion path
+	{frames: [19], scale: 2}, // CSS zoom and scrolling
+	{frames: [22], scale: 3}, // Percentage translation
 ])(
-	'snaps text baselines at scale $scale, frame $frame',
-	async ({frame, scale}, t) => {
-		if (t.task.file.projectName !== 'chromium') {
-			t.skip();
+	'snaps text baselines at scale $scale, frames $frames',
+	async ({frames, scale}, t) => {
+		if (t.task.file.projectName !== 'chromium') return t.skip();
+		const [frame] = frames;
+		if (frames.length === 1) {
+			await expectNativePixels({
+				composition: baselineForFrame(frame),
+				frame,
+				scale,
+			});
 			return;
 		}
 
-		await expectNativePixels({composition, frame, scale});
+		const grid = makeNativeGrid(
+			{
+				columns: 2,
+				cases: frames.map((f) => ({
+					composition: baselineForFrame(f),
+					frame: f,
+				})),
+			},
+			'white',
+		);
+		await expectNativePixels({composition: grid, frame: 0, scale});
 	},
 );
 

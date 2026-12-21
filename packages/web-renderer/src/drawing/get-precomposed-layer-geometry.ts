@@ -1,7 +1,7 @@
 import {parseFilterOutsets} from './filter-outsets';
 import {transformDOMRect} from './transform-rect-with-matrix';
 
-const MAX_LAYER_SIZE = 4096;
+export const MAX_LAYER_SIZE = 4096;
 
 export const getPrecomposedLayerGeometry = ({
 	precomposeRect,
@@ -11,6 +11,7 @@ export const getPrecomposedLayerGeometry = ({
 	scale,
 	is3DPrecomposition,
 	preserveGradientDensity,
+	perspectiveShadow,
 }: {
 	precomposeRect: DOMRect;
 	dimensions: DOMRect;
@@ -18,6 +19,7 @@ export const getPrecomposedLayerGeometry = ({
 	parentRect: DOMRect;
 	scale: number;
 	is3DPrecomposition: boolean;
+	perspectiveShadow: boolean;
 	preserveGradientDensity: boolean | null;
 }) => {
 	if (is3DPrecomposition) {
@@ -29,6 +31,59 @@ export const getPrecomposedLayerGeometry = ({
 			[right, bottom],
 			[left, bottom],
 		].map(([x, y]) => totalMatrix.transformPoint({x, y}));
+		if (
+			perspectiveShadow &&
+			(totalMatrix.m14 || totalMatrix.m24) &&
+			corners.every((c) => c.w > 0)
+		) {
+			const {a, b, c, d, e, f, m14, m24, m44} = totalMatrix;
+			// The local area scale of a homography is |det(H) / w³|. Skia
+			// samples filters at an isotropic scale around the content center.
+			// The shadow extent affects allocation but must not move that center.
+			const det =
+				a * (d * m44 - f * m24) -
+				c * (b * m44 - f * m14) +
+				e * (b * m24 - d * m14);
+			const w =
+				m14 * (dimensions.left + dimensions.width / 2) +
+				m24 * (dimensions.top + dimensions.height / 2) +
+				m44;
+			const density = scale * Math.sqrt(Math.abs(det) / (w * w * w));
+			// Align the source to texels and leave a transparent border for
+			// bilinear sampling on both sides of the projected shadow.
+			const x = Math.floor((left - dimensions.left) * density) - 1;
+			const y = Math.floor((top - dimensions.top) * density) - 1;
+			const textureWidth =
+				Math.ceil((right - dimensions.left) * density) - x + 1;
+			const textureHeight =
+				Math.ceil((bottom - dimensions.top) * density) - y + 1;
+			// Keep the original geometry when even the extra sampling border
+			// would cross the camera plane.
+			const minW = Math.min(...corners.map((corner) => corner.w));
+			if (
+				minW * density > 2 * (Math.abs(m14) + Math.abs(m24)) &&
+				density > 0 &&
+				Number.isFinite(density) &&
+				Math.max(textureWidth, textureHeight) <= MAX_LAYER_SIZE
+			) {
+				// createLayer rounds up. Avoid an extra texel if dividing by
+				// density and multiplying back crosses the integer boundary.
+				const capture = new DOMRect(
+					dimensions.left + x / density,
+					dimensions.top + y / density,
+					(textureWidth * (1 - Number.EPSILON)) / density,
+					(textureHeight * (1 - Number.EPSILON)) / density,
+				);
+				return {
+					rect: capture,
+					drawRect: capture,
+					scale: density,
+					pixelWidth: null,
+					pixelHeight: null,
+				};
+			}
+		}
+
 		const magnification = corners.some((corner) => corner.w <= 0)
 			? Infinity
 			: Math.max(

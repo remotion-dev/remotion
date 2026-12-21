@@ -263,6 +263,7 @@ export const getBackdropBlurPlan = ({
 };
 
 type BackdropOptions = {
+	plane: InternalState['projectedBackdrop'];
 	colorState: InternalState | null;
 	context: OffscreenCanvasRenderingContext2D;
 	ownerDocument: Document;
@@ -392,7 +393,61 @@ export const makeColorFilter = (ownerDocument: Document, value: string) => {
 	return {filter, [Symbol.dispose]: () => svg.remove()};
 };
 
+const projectBackdrop = (
+	plane: BackdropOptions['plane'],
+	state: InternalState | null,
+	source: OffscreenCanvas,
+	scale: number,
+) => {
+	if (!plane || !state) return source;
+	// The CSS plane lies at z=0. Invert its screen projection, dropping depth
+	// first so that a rotation about X or Y does not shrink the input twice.
+	const m = plane.matrix;
+	const inverse = new DOMMatrix([
+		m.m11,
+		m.m12,
+		0,
+		m.m14,
+		m.m21,
+		m.m22,
+		0,
+		m.m24,
+		0,
+		0,
+		1,
+		0,
+		m.m41,
+		m.m42,
+		0,
+		m.m44,
+	]).inverse();
+	if (!Number.isFinite(inverse.m11)) return null;
+	try {
+		return transformIn3d({
+			matrix: inverse,
+			sourceCanvas: plane.canvas,
+			sourceRect: plane.parent,
+			adjustment: null,
+			requireTexture: true,
+			internalState: state,
+			scale,
+			destRect: new DOMRect(
+				plane.rect.x * scale,
+				plane.rect.y * scale,
+				source.width,
+				source.height,
+			),
+		});
+	} catch (error) {
+		if (error instanceof WebGLUnavailableError) return null;
+		throw error;
+	}
+};
+
 export const drawBackdropColor = async ({
+	plane,
+	colorState,
+	scale,
 	context,
 	ownerDocument,
 	filter,
@@ -420,6 +475,8 @@ export const drawBackdropColor = async ({
 	)
 		return false;
 
+	const source = projectBackdrop(plane, colorState, context.canvas, scale);
+	if (!source) return false;
 	using color = makeColorFilter(ownerDocument, filter);
 	// SVG fragment references resolve against the canvas's document.
 	const layer = ownerDocument.createElement('canvas');
@@ -430,17 +487,7 @@ export const drawBackdropColor = async ({
 		if (!paint || typeof paint.filter !== 'string') return false;
 		paint.filter = color.filter;
 		if (paint.filter === 'none') return false;
-		paint.drawImage(
-			context.canvas,
-			left,
-			top,
-			width,
-			height,
-			0,
-			0,
-			width,
-			height,
-		);
+		paint.drawImage(source, left, top, width, height, 0, 0, width, height);
 		paint.filter = 'none';
 		if (radius > 0)
 			return await drawRoundedBackdrop({
@@ -453,17 +500,7 @@ export const drawBackdropColor = async ({
 					if (!pixels) return null;
 					pixels.filter = color.filter;
 					for (const [index, [x, y]] of points.entries()) {
-						pixels.drawImage(
-							context.canvas,
-							left + x,
-							top + y,
-							1,
-							1,
-							index,
-							0,
-							1,
-							1,
-						);
+						pixels.drawImage(source, left + x, top + y, 1, 1, index, 0, 1, 1);
 					}
 
 					return pixels.getImageData(0, 0, points.length, 1).data;
@@ -515,6 +552,7 @@ export const drawBackdropBlur = async ({
 	border,
 	shadow,
 	paintCaption,
+	plane,
 	context,
 	ownerDocument,
 	filter,
@@ -525,7 +563,7 @@ export const drawBackdropBlur = async ({
 	scale,
 }: BackdropOptions) => {
 	if (typeof context.filter !== 'string') return false;
-	const source = context.canvas;
+
 	const chain = colorState
 		? splitBackdropBlur(filter)
 		: {before: '', blur: filter, after: ''};
@@ -537,9 +575,11 @@ export const drawBackdropBlur = async ({
 		width,
 		height,
 		scale,
-		source,
+		source: context.canvas,
 	});
 	if (!plan) return false;
+	const source = projectBackdrop(plane, colorState, context.canvas, scale);
+	if (!source) return false;
 	const {x, y, padding} = plan;
 	// Apply leading color operations before the first downsampling step.
 	using before = chain.before
@@ -613,6 +653,7 @@ export const drawBackdropBlur = async ({
 		if (adjustment && colorState && after) {
 			try {
 				resized = transformIn3d({
+					requireTexture: false,
 					sourceCanvas: backdrop,
 					sourceRect: new DOMRect(
 						-padding,
@@ -695,5 +736,91 @@ export const drawBackdropBlur = async ({
 	} finally {
 		backdrop.width = 0;
 		backdrop.height = 0;
+	}
+};
+
+// Sample in panel coordinates so blur mirrors the panel edges, not the
+// axis-aligned bounds of the rotated rectangle.
+export const drawRotatedBackdrop = async (
+	options: BackdropOptions,
+	matrix: DOMMatrix,
+	parent: DOMRect,
+	colorFilter: boolean,
+) => {
+	const {context, width, height, scale, left, top} = options;
+	if (
+		!Number.isInteger(width) ||
+		!Number.isInteger(height) ||
+		width <= 0 ||
+		height <= 0 ||
+		width > 16384 ||
+		height > 16384 ||
+		width * height > 16 * 1024 ** 2
+	)
+		return false;
+	const panel = new DOMMatrix()
+		.translate(-parent.x * scale, -parent.y * scale)
+		.scale(scale)
+		.multiply(matrix)
+		.translate(parent.x + left / scale, parent.y + top / scale)
+		.scale(1 / scale);
+	// Color filters are pointwise. Clip the filtered screen pixels instead of
+	// interpolating them twice on the way into and out of panel coordinates.
+	if (colorFilter) {
+		const corners = [
+			[0, 0],
+			[width, 0],
+			[width, height],
+			[0, height],
+		].map(([px, py]) => panel.transformPoint({x: px, y: py}));
+		const xs = corners.map((point) => point.x);
+		const ys = corners.map((point) => point.y);
+		const x = Math.max(0, Math.floor(Math.min(...xs)));
+		const y = Math.max(0, Math.floor(Math.min(...ys)));
+		const right = Math.min(context.canvas.width, Math.ceil(Math.max(...xs)));
+		const bottom = Math.min(context.canvas.height, Math.ceil(Math.max(...ys)));
+		if (right <= x || bottom <= y) return true;
+		context.save();
+		try {
+			context.setTransform(panel);
+			const clip = new Path2D();
+			clip.rect(0, 0, width, height);
+			context.clip(clip);
+			return await drawBackdropColor({
+				...options,
+				left: x,
+				top: y,
+				width: right - x,
+				height: bottom - y,
+			});
+		} finally {
+			context.restore();
+		}
+	}
+
+	const layer = new OffscreenCanvas(width, height);
+	try {
+		const ctx = layer.getContext('2d');
+		if (!ctx) return false;
+		ctx.setTransform(panel.inverse());
+		ctx.drawImage(context.canvas, 0, 0);
+		ctx.resetTransform();
+		// The source is already present on the destination canvas. Keep only
+		// the filtered result here to avoid blending translucent pixels twice.
+		ctx.globalCompositeOperation = 'copy';
+		if (!(await drawBackdropBlur({...options, context: ctx, left: 0, top: 0})))
+			return false;
+		context.save();
+		try {
+			context.setTransform(panel);
+			context.drawImage(layer, 0, 0);
+		} finally {
+			context.restore();
+		}
+
+		return true;
+	} finally {
+		layer.width = 0;
+		layer.height = 0;
 	}
 };

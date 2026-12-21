@@ -1,0 +1,57 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-get-timeline-keyframe-easing-function.png
+title: getTimelineKeyframeEasingFunction()
+crumb: '@remotion/sdk'
+---
+
+# getTimelineKeyframeEasingFunction()
+
+Returns an easing between keyframes as a function from progress to eased progress, as [`interpolate()`](/docs/interpolate) applies it. Use it to draw the curve of an easing.
+
+:::warning
+
+_Experimental API_: This package is not stable. Its public API may change without a major version bump.
+
+:::
+
+```tsx twoslash title="EasingCurve.tsx"
+// @moduleResolution: bundler
+import {
+  getTimelineKeyframeEasingFunction,
+  type EditorKeyframeEasing,
+} from '@remotion/sdk';
+declare const easing: EditorKeyframeEasing;
+// ---cut---
+export const EasingCurve = () => {
+  const fn = getTimelineKeyframeEasingFunction(easing);
+  const points = Array.from({length: 41}, (_, i) => {
+    const progress = i / 40;
+    return `${progress * 100},${100 - fn(progress) * 100}`;
+  });
+
+  return (
+    <svg viewBox="0 -50 100 200" width={100} height={200}>
+      <polyline points={points.join(' ')} fill="none" stroke="currentColor" />
+    </svg>
+  );
+};
+```
+
+## Parameters
+
+### easing
+
+An `EditorKeyframeEasing`.
+
+## Return value
+
+A function `(progress: number) => number`. `progress` goes from 0 at the first keyframe of the segment to 1 at the second. A spring and a bezier can return values outside of 0 to 1. A hold returns 0 until the end of the segment.
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs="" bun="" serverlessFunctions="" clientSideRendering={false} serverSideRendering player studio="" hideServers />
+
+## See also
+
+- [`Easing`](/docs/easing)
+- [`getTimelineKeyframeEasingFields()`](/docs/sdk/get-timeline-keyframe-easing-fields)

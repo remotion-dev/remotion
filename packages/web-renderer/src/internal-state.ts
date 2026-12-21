@@ -2,6 +2,7 @@ import {releaseCrop} from './drawing/draw-cropped-image';
 import type {ImageCropBuffer} from './drawing/draw-cropped-image';
 import {makeProjectedFill} from './drawing/projected-fill';
 import {makeRasterImageLoaderState} from './drawing/raster-image-loader';
+import type {TextGradient} from './drawing/text/transformed-gradient';
 import type {captureSvgVisibility} from './drawing/turn-svg-into-drawable';
 
 type HelperCanvas = {
@@ -34,6 +35,7 @@ export const makeInternalState = ({
 	signal?: AbortSignal | null;
 	maskImageTimeoutInMilliseconds?: number;
 } = {}) => {
+	let shadowViewport: {width: number; height: number} | null = null;
 	let backgroundPixel: OffscreenCanvasRenderingContext2D | null = null;
 	let maskSurface: OffscreenCanvasRenderingContext2D | null = null;
 	const releaseMaskSurface = () => {
@@ -62,7 +64,16 @@ export const makeInternalState = ({
 	});
 
 	return {
+		// Keep a resize during a media export from changing the shadow grid.
+		getShadowViewport: () => {
+			shadowViewport ??= {
+				width: window.innerWidth,
+				height: window.innerHeight,
+			};
+			return shadowViewport;
+		},
 		textAncestorY: 0,
+		rotatedTextLayer: false,
 		textPivotOffsetX: 0,
 		textPivotOffsetY: 0,
 		textPivotRoot: null as Element | null,
@@ -72,6 +83,8 @@ export const makeInternalState = ({
 		disableTextSnap: null as boolean | null,
 		hasTextEffect: false,
 		translatedTextLayer: false,
+		zoomedCanvas: null as HTMLCanvasElement | null,
+		textMaskLayer: null as {host: Element; factor: number} | null,
 		overflowClips: new Set<
 			(
 				context: OffscreenCanvasRenderingContext2D,
@@ -79,6 +92,7 @@ export const makeInternalState = ({
 				scope: 'box' | 'subtree',
 			) => (() => void) | null
 		>(),
+		textGradients: new WeakMap<Text, TextGradient>(),
 		visibility: Object.assign(new WeakMap<Element, string>(), {
 			backgrounds: new WeakMap<Element, string>(),
 			svgInstances: new WeakMap<
@@ -92,6 +106,13 @@ export const makeInternalState = ({
 			host: Element;
 			value: number;
 			applied: boolean;
+		} | null,
+		projectedBackdrop: null as {
+			element: Element;
+			canvas: OffscreenCanvas;
+			parent: DOMRect;
+			rect: DOMRect;
+			matrix: DOMMatrix;
 		} | null,
 		generatedHostMatrix: null as DOMMatrix | null,
 		onBackdropBlurFailure: null as (() => void) | null,

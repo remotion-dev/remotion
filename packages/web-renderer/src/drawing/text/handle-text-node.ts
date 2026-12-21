@@ -62,6 +62,12 @@ export const handleTextNode = async ({
 			translatedTextLayer: internalState.translatedTextLayer,
 			onlyBackgroundClipText,
 		};
+		// A nested mask walk must leave the foreground gradient for the
+		// original text run.
+		const gradient = onlyBackgroundClipText
+			? null
+			: (internalState.textGradients.get(node) ?? null);
+		if (gradient) internalState.textGradients.delete(node);
 		return await processNode({
 			splitAcrossPaint: false,
 			textMeasurement,
@@ -75,6 +81,7 @@ export const handleTextNode = async ({
 				onlyBackgroundClipText,
 				parentRect,
 				scale,
+				gradient,
 			}),
 			logLevel,
 			drawContent: null,
