@@ -906,15 +906,18 @@ export const processNode = async ({
 				precomposeRect = expanded;
 		}
 
-		// Software Chromium samples the original layer at its compositor scale.
-		const perspectiveShadow = Boolean(
+		const projectedDropShadow =
 			is3DPrecomposition &&
+			(totalMatrix.m14 !== 0 || totalMatrix.m24 !== 0) &&
 			filter?.startsWith('drop-shadow(') &&
 			!precompositing.needsMaskImage &&
 			!precompositing.needsSvgClip &&
 			!filter.includes('url(') &&
+			/Chrome\/|Chromium\//.test(navigator.userAgent);
+		// Software Chromium samples the original layer at its compositor scale.
+		const perspectiveShadow = Boolean(
+			projectedDropShadow &&
 			isSingleBackgroundFill(element, computedStyle) &&
-			/Chrome\/|Chromium\//.test(navigator.userAgent) &&
 			!hasHardImageEdges(),
 		);
 		const fullLayer = getPrecomposedLayerGeometry({
@@ -962,13 +965,10 @@ export const processNode = async ({
 		} = layer;
 
 		const shadowInput =
+			projectedDropShadow &&
 			!perspectiveShadow &&
-			is3DPrecomposition &&
 			!fullLayer.projectedRect &&
-			Math.max(layerRect.width, layerRect.height) <= MAX_LAYER_SIZE &&
-			(totalMatrix.m14 || totalMatrix.m24) &&
-			filter?.startsWith('drop-shadow(') &&
-			/Chrome\/|Chromium\//.test(navigator.userAgent)
+			Math.max(layerRect.width, layerRect.height) <= MAX_LAYER_SIZE
 				? filterInput
 				: null;
 		const layerScale = shadowInput
