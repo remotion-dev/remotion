@@ -171,7 +171,12 @@ const FadingChart = () => {
 			}}
 			width={40}
 			height={20}
-			style={{display: 'block', imageRendering: 'pixelated'}}
+			style={{
+				display: 'block',
+				imageRendering: 'pixelated',
+				width: frame >= 8 ? 39.75 : undefined,
+				height: frame >= 8 ? 19.75 : undefined,
+			}}
 		/>
 	);
 	return (
@@ -188,7 +193,7 @@ const FadingChart = () => {
 					transform: 'scale(2)',
 				}}
 			>
-				{frame < 4 ? chart : <div>{chart}</div>}
+				{frame % 8 < 4 ? chart : <div>{chart}</div>}
 			</div>
 		</div>
 	);
@@ -218,7 +223,7 @@ test.runIf(server.browser === 'chromium')(
 			id: 'FadingChart',
 			width: 96,
 			height: 56,
-			durationInFrames: 8,
+			durationInFrames: 16,
 			component: FadingChart,
 		};
 		await expectNativePixels({
@@ -228,7 +233,7 @@ test.runIf(server.browser === 'chromium')(
 					composition: clipped,
 					frame,
 				})),
-				...Array.from({length: 8}, (_, frame) => ({
+				...Array.from({length: fading.durationInFrames}, (_, frame) => ({
 					composition: fading,
 					frame,
 				})),
