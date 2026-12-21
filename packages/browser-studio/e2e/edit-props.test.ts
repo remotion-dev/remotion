@@ -310,8 +310,13 @@ export const RemotionRoot = () => (
 		await clip(studio, 'Second').click();
 		await expect(await openResetMenu(studio, 'Gain')).toBeDisabled();
 		await page.keyboard.press('Escape');
+		await expect(await openResetMenu(studio, 'Volume')).toBeDisabled();
+		await page.keyboard.press('Escape');
 		await (await openResetMenu(studio, 'Opacity')).click();
 		layers.second = `<Card name="Second" label="Second" ${computedGain} ${helloCaption} />`;
+		await expectSource();
+		await (await openResetMenu(studio, 'Caption')).click();
+		layers.second = `<Card name="Second" label="Second" ${computedGain} />`;
 		await expectSource();
 
 		await clip(studio, 'Third').click();
@@ -353,6 +358,8 @@ export const RemotionRoot = () => (
 		layers.last = getLast([0.5, null]);
 		await expectSource();
 		await expectGray(192);
+		await expect(await openResetMenu(studio, 'Amount')).toBeDisabled();
+		await page.keyboard.press('Escape');
 		await studio.getByText('Amount', {exact: true}).first().click();
 		await page.keyboard.press('Backspace');
 		layers.last = getLast([null, null]);

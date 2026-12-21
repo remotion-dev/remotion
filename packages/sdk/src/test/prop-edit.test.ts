@@ -15,7 +15,7 @@ type VisibleField = Exclude<InteractivitySchemaField, {type: 'hidden'}>;
 type StaticStatus = Extract<CanUpdateSequencePropStatus, {status: 'static'}>;
 
 const number = (
-	defaultValue: number | undefined,
+	defaultValue: number | null | undefined,
 ): Extract<VisibleField, {type: 'number'}> => ({
 	type: 'number',
 	default: defaultValue,
@@ -220,15 +220,8 @@ describe('getEditorPropReset()', () => {
 		['no-default', number(undefined), 'fontSize', keyframed],
 		['keyframed', premountFor, 'premountFor', keyframed],
 		['already-default', number(1), 'opacity', unset],
-		['already-default', number(1), 'opacity', inCode(1)],
-		['already-default', number(1), 'opacity', inCode(null)],
+		['already-default', number(null), 'amount', unset],
 		['already-default', premountFor, 'premountFor', unset],
-		[
-			'already-default',
-			{type: 'uv-coordinate', default: [0.5, 0.5]},
-			'center',
-			inCode([0.5, 0.5]),
-		],
 	])('%s: %o as %s with %o', (reason, field, key, propStatus) => {
 		expect(
 			getEditorPropReset({
@@ -244,6 +237,16 @@ describe('getEditorPropReset()', () => {
 	test.each<[VisibleField, string, CanUpdateSequencePropStatus, unknown]>([
 		[number(1), 'opacity', inCode(0.5), 1],
 		[number(1), 'opacity', keyframed, 1],
+		[number(1), 'opacity', inCode(1), 1],
+		[number(1), 'opacity', inCode(null), 1],
+		[
+			{type: 'uv-coordinate', default: [0.5, 0.5]},
+			'center',
+			inCode([0.5, 0.5]),
+			[0.5, 0.5],
+		],
+		[number(null), 'amount', inCode(3), undefined],
+		[number(null), 'amount', inCode(null), undefined],
 		[{type: 'string', default: 'Title'}, 'title', inCode('Other'), 'Title'],
 		[{type: 'string', default: 'Title'}, 'title', inCode(''), 'Title'],
 		[premountFor, 'premountFor', inCode(30), undefined],

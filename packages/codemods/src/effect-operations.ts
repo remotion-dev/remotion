@@ -1031,8 +1031,9 @@ const applyEffectPropUpdate = ({
 	const {call, callee: effectCallee} = found;
 	const isDefault =
 		!isEffectParamUpdate(update) &&
-		update.defaultValue !== null &&
-		JSON.stringify(update.value) === JSON.stringify(update.defaultValue);
+		((update.defaultValue === null && update.value === undefined) ||
+			(update.defaultValue !== null &&
+				JSON.stringify(update.value) === JSON.stringify(update.defaultValue)));
 	let object: ObjectExpression;
 	if (call.arguments.length === 0) {
 		if (isDefault) {
