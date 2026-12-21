@@ -382,6 +382,7 @@ test('a reset removes the prop from the code, also if its default is null or it 
 	const schema = {
 		amount: {type: 'number', default: null, hiddenFromList: false},
 		'style.opacity': {type: 'number', default: 1, hiddenFromList: false},
+		children: {type: 'string', default: ''},
 	} satisfies InteractivitySchema;
 	const reset = (
 		source: string,
@@ -453,6 +454,12 @@ test('a reset removes the prop from the code, also if its default is null or it 
 		'already-default',
 	);
 	expect(reset(printLayer('Custom', {}, ''), false, 'style.opacity')).toBe(
+		'already-default',
+	);
+	expect(
+		reset(printLayer('Custom', {amount: '3'}, 'Hello'), false, 'children'),
+	).toBe(printLayer('Custom', {amount: '3'}, ''));
+	expect(reset(printLayer('Custom', {}, ''), false, 'children')).toBe(
 		'already-default',
 	);
 });

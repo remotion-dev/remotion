@@ -170,7 +170,7 @@ Only set if `canReset` is `false`. A code that says why the prop cannot be reset
 | `computed`        | The value is an expression that cannot be edited.                                                                                     |
 | `no-default`      | The [`default`](/docs/interactivity-schema#default) of the field is `undefined`. An exception is `premountFor` of a layer, see below. |
 | `keyframed`       | `premountFor` of a layer has keyframes.                                                                                               |
-| `already-default` | The prop is not set in the source code.                                                                                               |
+| `already-default` | The prop is not set in the source code, or the `children` text of a layer is already the default.                                     |
 
 `premountFor` of a layer has no default in the schema, because an element without this prop uses the default of the preview. It is reset by removing it.
 

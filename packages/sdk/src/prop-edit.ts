@@ -143,7 +143,13 @@ export const getEditorPropReset = ({
 		}
 	}
 
-	if (propStatus.status === 'static' && propStatus.codeValue === undefined) {
+	if (
+		propStatus.status === 'static' &&
+		(propStatus.codeValue === undefined ||
+			(target === 'layer' &&
+				key === 'children' &&
+				propStatus.codeValue === field.default))
+	) {
 		return {canReset: false, reason: 'already-default'};
 	}
 

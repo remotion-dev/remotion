@@ -201,6 +201,7 @@ describe('getEditorPropEdit()', () => {
 
 describe('getEditorPropReset()', () => {
 	const premountFor = Interactive.premountSchema.premountFor as VisibleField;
+	const children = Interactive.childrenSchema.children as VisibleField;
 
 	test.each<
 		[
@@ -222,6 +223,7 @@ describe('getEditorPropReset()', () => {
 		['already-default', number(1), 'opacity', unset],
 		['already-default', number(null), 'amount', unset],
 		['already-default', premountFor, 'premountFor', unset],
+		['already-default', children, 'children', inCode('')],
 	])('%s: %o as %s with %o', (reason, field, key, propStatus) => {
 		expect(
 			getEditorPropReset({
@@ -249,6 +251,7 @@ describe('getEditorPropReset()', () => {
 		[number(null), 'amount', inCode(null), undefined],
 		[{type: 'string', default: 'Title'}, 'title', inCode('Other'), 'Title'],
 		[{type: 'string', default: 'Title'}, 'title', inCode(''), 'Title'],
+		[children, 'children', inCode('Hello'), ''],
 		[premountFor, 'premountFor', inCode(30), undefined],
 		[premountFor, 'premountFor', inCode(0), undefined],
 		[premountFor, 'premountFor', inCode(null), undefined],
