@@ -68,6 +68,7 @@ export const makeInternalState = ({
 		filterRoot: null as Element | null,
 		layoutTranslation: {x: 0, y: 0, scrollRoot: null as Element | null},
 		disableTextSnap: null as boolean | null,
+		textMaskLayer: null as {host: Element; factor: number} | null,
 		overflowClips: new Set<
 			(
 				context: OffscreenCanvasRenderingContext2D,

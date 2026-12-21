@@ -183,10 +183,10 @@ export const scaledBaseline = {
 	component: () => <Component rowHeight={null} />,
 } as const;
 
-const compactRowHeight = 44;
+const compactRowHeight = 36;
 
 // Keep the original motion path and scroll viewports. The other frames
-// can drop eight blank CSS pixels above and below each row. This moves
+// can drop twelve blank CSS pixels above and below each row. This moves
 // each baseline by whole device pixels at every tested scale.
 export const baselineForFrame = (frame: number) =>
 	frame === 16 || frame === 19
