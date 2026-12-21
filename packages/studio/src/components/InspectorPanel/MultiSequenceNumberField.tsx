@@ -99,6 +99,11 @@ const NumericAxis: React.FC<{
 				}
 			}}
 			onPointerCancelCapture={clear}
+			// Typing the value that is already shown fires no change event, but
+			// must still commit it to every layer.
+			onInputCapture={() => {
+				initialValues.current ??= values;
+			}}
 			onBlurCapture={(event) => {
 				if (
 					event.target instanceof HTMLInputElement &&
