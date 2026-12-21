@@ -56,13 +56,11 @@ export const createLayerActions = (core: ActionCore) => {
     currentFrame,
   } = core;
 
-  // The copies of the last duplication, selected once the preview shows them.
   let duplicatedNodes: {
     files: ProjectFiles;
     nodes: NodeReference[];
   } | null = null;
 
-  // Layers without source code are left out, the others are still edited.
   const getEditableNodes = (nodePathInfos: readonly SequenceNodePathInfo[]) => {
     const nodes = new Map<string, NodeReference>();
     for (const layer of findEditorLayers({
@@ -114,7 +112,6 @@ export const createLayerActions = (core: ActionCore) => {
   return {
     deleteLayers: (
       selectedItems: readonly EditorSelectionItem[],
-      // `false` for a layer that a menu deletes: the selection keeps the other layers.
       isSelection: boolean,
     ) => {
       const deletion = getTimelineDeletion({ selectedItems });
@@ -187,7 +184,6 @@ export const createLayerActions = (core: ActionCore) => {
         return;
       }
 
-      // Another edit came first. Its node paths no longer match the copies.
       if (state.files !== duplicatedNodes.files) {
         duplicatedNodes = null;
         return;

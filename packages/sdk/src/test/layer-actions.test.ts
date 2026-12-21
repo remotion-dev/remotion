@@ -287,7 +287,6 @@ test('getTimelineDuplicatedSelection() selects the copies once all of them are i
 			nodePathInfo: {...copy, auxiliaryKeys: ['effects', '2']},
 		},
 	]);
-	// The copy of the third effect is not rendered yet.
 	expect(
 		getTimelineDuplicatedSelection({
 			layers,

@@ -46,10 +46,6 @@ const toNode = ({
   nodePath,
 });
 
-/**
- * The layers that move with `layer`: the selected clips of its `<Series>`,
- * or the selected layers next to it.
- */
 export const getLayerReorderSources = ({
   layers,
   layer,
@@ -62,7 +58,6 @@ export const getLayerReorderSources = ({
   | {
       canReorder: true;
       sources: LayerReorderSources;
-      /** The moved layers, in timeline order. */
       movedLayers: ResolvedLayer[];
     }
   | { canReorder: false; reason: TimelineLayerReorderReason } => {
@@ -106,7 +101,6 @@ export const getLayerReorderSources = ({
   };
 };
 
-/** The layer next to the moved layers, `null` at the end of their parent. */
 export const getNeighborLayer = ({
   layers,
   sources,
@@ -136,7 +130,6 @@ export const getNeighborLayer = ({
   );
 };
 
-/** Whether the moved layers can be dropped before or after `target`. */
 export const getLayerReorder = ({
   layers,
   sources,

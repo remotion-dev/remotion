@@ -47,7 +47,6 @@ const getName = (contents: string, node: CodemodNode) => {
   return match[1];
 };
 
-// The layers that the preview would report, built from the source instead.
 const getLayers = (project: CodemodProject) => {
   const contents = project.files[filePath];
   const nodes = getNodes({ project, filePath }).filter(
@@ -56,7 +55,6 @@ const getLayers = (project: CodemodProject) => {
   return nodes.flatMap((node) => {
     const name = getName(contents, node);
     const count = node.nodePath.includes("arguments") ? 2 : 1;
-    // Node paths end with 'openingElement', the path of the element is one shorter.
     const parent = nodes.findLast(
       (candidate) =>
         candidate.nodePath.length < node.nodePath.length &&

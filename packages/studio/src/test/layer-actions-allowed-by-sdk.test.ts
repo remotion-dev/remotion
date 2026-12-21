@@ -156,7 +156,6 @@ const getName = (source: string, node: CodemodNode) => {
 	return match[1];
 };
 
-/** The layers that Studio would show, built from the source instead of rendering it. */
 const getLayers = (project: CodemodProject): Layer[] => {
 	const source = project.files[filePath];
 	const nodes = getNodes({project, filePath});
@@ -255,7 +254,6 @@ const getLayers = (project: CodemodProject): Layer[] => {
 	});
 };
 
-/** Studio's rows: one per repeated element, no <Series.Sequence> clips. */
 const getRows = (layers: readonly Layer[]) => {
 	const rows = layers.filter(
 		(layer, index) =>
@@ -274,7 +272,6 @@ const nodeOf = (nodePathInfo: SequenceNodePathInfo) => ({
 	nodePath: nodePathInfo.sequenceSubscriptionKey.nodePath,
 });
 
-// Node paths end with 'openingElement', the path of the element is one shorter.
 const isAncestor = (ancestor: SequenceNodePath, path: SequenceNodePath) =>
 	ancestor.length < path.length &&
 	ancestor.slice(0, -1).every((segment, index) => segment === path[index]);
@@ -320,7 +317,6 @@ const randomSelection = (random: Random, layers: readonly Layer[]) => {
 	return items;
 };
 
-// A selection holds each item once, and a repeated element has one row.
 const randomEffectSelection = (random: Random, layers: readonly Layer[]) =>
 	layers.flatMap((layer, layerIndex): EditorSelectionItem[] =>
 		layers.findIndex((other) => other.node === layer.node) === layerIndex &&
@@ -361,7 +357,6 @@ test(
 			const layers = getLayers(project);
 			const context = `${source}\n`;
 
-			// Duplicating layers
 			const duplication = getTimelineLayerDuplication({
 				selectedItems: randomSelection(random, layers),
 			});
@@ -427,7 +422,6 @@ test(
 				}
 			}
 
-			// Duplicating effects
 			const effectSelection = randomEffectSelection(random, layers);
 			const effectDuplication = getTimelineEffectDuplication({
 				selectedItems: effectSelection,
@@ -479,7 +473,6 @@ test(
 				);
 			}
 
-			// Deleting
 			const deletion = getTimelineDeletion({
 				selectedItems: randomSelection(random, layers),
 			});
@@ -523,7 +516,6 @@ test(
 				);
 			}
 
-			// Reordering rows
 			const rows = getRows(layers);
 			if (rows.length > 0) {
 				const dragged = random.pick(rows);
@@ -607,7 +599,6 @@ test(
 				}
 			}
 
-			// Reordering <Series> clips
 			const clips = layers.filter(
 				(layer) =>
 					layer.sequence.controls?.componentIdentity === SERIES_SEQUENCE,

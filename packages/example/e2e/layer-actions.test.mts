@@ -61,8 +61,6 @@ test('layers are duplicated, deleted and reordered with the playhead inside them
 	test.setTimeout(120_000);
 	const original = fs.readFileSync(effectKeyframeE2eFile, 'utf-8');
 	const body = page.locator('body');
-	// Waits for the file and for Fast Refresh, so that the next action
-	// targets the new layers.
 	const edit = async (action: () => Promise<void>, source: string) => {
 		await body.evaluate((element, event) => {
 			element.removeAttribute('data-layers-refreshed');

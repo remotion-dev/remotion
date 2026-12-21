@@ -115,7 +115,6 @@ export const createEffectActions = ({
             effectIndex,
           })),
         });
-        // Only effects changed, so each layer keeps its node path.
         for (const copy of result.insertedEffects) {
           const source = effects.find(
             ({ node }) =>

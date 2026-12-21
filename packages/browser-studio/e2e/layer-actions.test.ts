@@ -40,7 +40,6 @@ const clipOfSeries = {
 
 const marker = '<Marker from={150}>Intro</Marker>';
 
-// The effects of Fx start with a spread, which Studio cannot edit.
 const makeSource = (
 	layers: string[],
 	series: (keyof typeof clipOfSeries)[],
@@ -102,7 +101,6 @@ const colors = {
 	C: '0000ff',
 };
 
-// The canvases in document order are the paint order of the preview.
 const readColors = (studio: FrameLocator) =>
 	studio
 		.locator('.remotion-studio-composition-container canvas')
@@ -132,7 +130,6 @@ type Operations = {
 	gates: Record<string, Promise<void>>;
 };
 
-// Counts the edits that reach the project files, and can hold the next one.
 const instrument = async (studio: FrameLocator) => {
 	const body = studio.locator('body');
 	await expect
@@ -228,8 +225,6 @@ export const RemotionRoot = () => (
 	await expect(clip(studio, 'S3')).toBeVisible();
 	const operations = await instrument(studio);
 	const body = studio.locator('body');
-	// Waits for the code and for Fast Refresh: a menu that opens while the
-	// layers are replaced closes again.
 	const edit = async (action: () => Promise<void>, source: string) => {
 		await body.evaluate((element) => {
 			element.removeAttribute('data-layers-refreshed');
@@ -300,7 +295,6 @@ test('layers and effects are duplicated', async ({page}) => {
 		await expect(
 			studio.getByText('2 sequences selected', {exact: true}),
 		).toBeVisible();
-		// Deleting the selection removes the copies, not the originals.
 		await edit(() => page.keyboard.press('Backspace'), initialSource);
 	});
 
@@ -483,7 +477,6 @@ const dragRow = async (
 	await page.mouse.move(x, y);
 };
 
-// The lines that show where the dragged rows would be inserted.
 const readDropLines = (studio: FrameLocator) =>
 	studio
 		.locator('[data-remotion-sequence-reorder-row]')
@@ -581,7 +574,6 @@ test('layers are reordered', async ({page}) => {
 	});
 
 	const indicator = studio.locator('[data-series-reorder-indicator]');
-	// Start and duration in frames, sorted by start.
 	const readSeries = async () => {
 		const full = await clip(studio, 'Fx').boundingBox();
 		if (!full) throw new Error('Expected the layer Fx');

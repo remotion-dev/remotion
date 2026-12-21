@@ -184,7 +184,6 @@ export const useEditorShortcuts = ({
 
           const selectedItems =
             host?.controller.selection.getSnapshot().selectedItems ?? [];
-          // Selected layers are duplicated, otherwise the selected effects.
           if (getTimelineLayerDuplication({ selectedItems }).canDuplicate) {
             actions.duplicateLayers(selectedItems);
           } else {
@@ -295,7 +294,6 @@ export const useEditorShortcuts = ({
             return true;
           }
 
-          // A selection of different kinds of items is not deleted.
           const deletion = getTimelineDeletion({ selectedItems });
           if (!deletion.canDelete) {
             return true;

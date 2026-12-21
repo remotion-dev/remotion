@@ -78,7 +78,6 @@ const SelectionInspector: React.FC = () => {
   }
 
   const splitNodes = getSelectedNodes(host, layers, "canSplit");
-  // Layers that the code renders more than once are duplicated after a confirmation.
   const editableNodes = getSelectedNodes(host, layers, "canDelete");
   return (
     <div className="flex flex-col gap-3 p-3">

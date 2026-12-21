@@ -20,7 +20,6 @@ export const getReorderReasonText = (reason: TimelineLayerReorderReason) => {
   return texts[reason];
 };
 
-/** Asks before layers that the code renders more than once are duplicated or deleted. */
 export const getRepeatedLayersConfirmation = (
   action: "duplicate" | "delete",
   layers: readonly SequenceNodePathInfo[],
