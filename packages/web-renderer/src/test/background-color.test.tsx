@@ -253,20 +253,24 @@ test('retains fractional motion across an integral measured position', async (t)
 			height: 24,
 			component: () => (
 				<>
-					{[0.5, 0.625, 0.75].map((x, i) => (
-						<div
-							key={x}
-							style={{
-								position: 'absolute',
-								top: i * 8,
-								left: 0.375,
-								translate: x + 'px',
-								width: 10,
-								height: 8,
-								background: 'red',
-							}}
-						/>
-					))}
+					{[0.5, 0.625, 0.75].map((x, i) =>
+						[{translate: x + 'px'}, {transform: 'translateX(' + x + 'px)'}].map(
+							(motion, column) => (
+								<div
+									key={motion.translate ?? motion.transform}
+									style={{
+										position: 'absolute',
+										top: i * 8,
+										left: 0.375 + 12 * column,
+										...motion,
+										width: 10,
+										height: 8,
+										background: 'red',
+									}}
+								/>
+							),
+						),
+					)}
 				</>
 			),
 		},
@@ -278,7 +282,11 @@ test('retains fractional motion across an integral measured position', async (t)
 	const ctx = (await result.canvas()).getContext('2d')!;
 	const expected = new OffscreenCanvas(24, 24).getContext('2d')!;
 	expected.fillStyle = 'red';
-	for (let i = 0; i < 3; i++) expected.fillRect(0.5 + i / 8, i * 8, 10, 8);
+	for (let i = 0; i < 3; i++) {
+		expected.fillRect(0.5 + i / 8, i * 8, 10, 8);
+		expected.fillRect(12.5 + i / 8, i * 8, 10, 8);
+	}
+
 	expect(ctx.getImageData(0, 0, 24, 24).data).toEqual(
 		expected.getImageData(0, 0, 24, 24).data,
 	);
