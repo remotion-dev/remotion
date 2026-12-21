@@ -77,7 +77,9 @@ export const handleTextNode = async ({
 			logLevel,
 			drawContent: null,
 			parentRect,
-			internalState,
+			// Ignore filters targeting the measurement span without changing
+			// its attributes or the selectors that match it.
+			internalState: {...internalState, filteredLayer: span},
 			rootElement,
 			scale,
 			waitForPageResponsiveness,

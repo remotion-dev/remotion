@@ -140,6 +140,7 @@ test('preserves SVG filter containing-block geometry and priority during capture
 		{
 			using capture = calculateTransforms({
 				layoutTranslation: null,
+				filterHandled: null,
 				textMeasurement: null,
 				element: parent,
 				rootElement: root,
@@ -180,6 +181,7 @@ test('preserves filter containing-block geometry and priority during capture', (
 		{
 			using capture = calculateTransforms({
 				layoutTranslation: null,
+				filterHandled: null,
 				textMeasurement: null,
 				element: parent,
 				rootElement: root,

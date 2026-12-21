@@ -513,6 +513,7 @@ test('preserves native transform precision across cached reads', (t) => {
 			for (let read = 0; read < 2; read++) {
 				using plan = calculateTransforms({
 					layoutTranslation: null,
+					filterHandled: null,
 					textMeasurement: null,
 					element: child,
 					rootElement: element,
@@ -588,6 +589,7 @@ test.for([null, ''])(
 			for (let read = 0; read < 2; read++) {
 				const plan = calculateTransforms({
 					layoutTranslation: null,
+					filterHandled: null,
 					textMeasurement: null,
 					element,
 					rootElement: host,
@@ -636,6 +638,7 @@ test('restores transform measurement style ownership including priorities', () =
 	try {
 		const plan = calculateTransforms({
 			layoutTranslation: null,
+			filterHandled: null,
 			textMeasurement: null,
 			element,
 			rootElement: host,
@@ -691,6 +694,7 @@ for (const {name, transition, priority} of [
 			for (let read = 0; read < 2; read++) {
 				const plan = calculateTransforms({
 					layoutTranslation: null,
+					filterHandled: null,
 					textMeasurement: null,
 					element,
 					rootElement: host,
@@ -722,6 +726,7 @@ test('restores transform measurement style ownership without erasing unrelated a
 	try {
 		const plan = calculateTransforms({
 			layoutTranslation: null,
+			filterHandled: null,
 			textMeasurement: null,
 			element,
 			rootElement: host,
@@ -816,6 +821,7 @@ for (const mixed of [false, true, 'important'])
 			{
 				using plan = calculateTransforms({
 					layoutTranslation: null,
+					filterHandled: null,
 					textMeasurement: null,
 					element: child,
 					rootElement: parent,
@@ -873,6 +879,7 @@ test('a motion path on display contents leaves fractional projected geometry unc
 	const read = () => {
 		using plan = calculateTransforms({
 			layoutTranslation: null,
+			filterHandled: null,
 			textMeasurement: null,
 			element: card,
 			rootElement: root,
@@ -907,6 +914,7 @@ test('fractional scroll displacement is retained in projected bounds', (t) => {
 
 	using plan = calculateTransforms({
 		layoutTranslation: null,
+		filterHandled: null,
 		textMeasurement: null,
 		element: card,
 		rootElement: root,
@@ -1010,6 +1018,7 @@ test('keeps nested motion in measured bounds when an important parent path survi
 		{
 			using plan = calculateTransforms({
 				layoutTranslation: null,
+				filterHandled: null,
 				textMeasurement: null,
 				element: child,
 				rootElement: parent,
@@ -1154,6 +1163,7 @@ test.for([
 		const native = card.getBoundingClientRect();
 		using plan = calculateTransforms({
 			layoutTranslation: null,
+			filterHandled: null,
 			element: card,
 			rootElement: root,
 			transformStyleCache: new WeakMap(),
@@ -1367,6 +1377,7 @@ for (const priority of ['', '!important', 'sheet'])
 						element,
 						rootElement: host,
 						transformStyleCache: cache,
+						filterHandled: null,
 						isolated: false,
 						textMeasurement: null,
 					});
@@ -1501,6 +1512,7 @@ for (const scenario of [
 					layoutTranslation: null,
 					element: el,
 					rootElement: host,
+					filterHandled: null,
 					isolated: false,
 					textMeasurement: null,
 					transformStyleCache: cache,
@@ -1568,6 +1580,7 @@ test.for(['duration', 'delay'])(
 				layoutTranslation: null,
 				element: el,
 				rootElement: host,
+				filterHandled: null,
 				isolated: false,
 				textMeasurement: null,
 				transformStyleCache: new WeakMap(),
@@ -1637,6 +1650,7 @@ test.for(['sample', 'priority', 'rotated'])(
 				layoutTranslation: null,
 				element: el,
 				rootElement: host,
+				filterHandled: null,
 				isolated: false,
 				textMeasurement: null,
 				transformStyleCache: new WeakMap(),
@@ -1688,6 +1702,7 @@ test.for(['clip-path', 'inherit'])(
 				layoutTranslation: null,
 				element: el,
 				rootElement: host,
+				filterHandled: null,
 				isolated: false,
 				textMeasurement: null,
 				transformStyleCache: new WeakMap(),
@@ -1737,6 +1752,7 @@ test('keeps pseudo-element transition samples during host measurement', async (t
 			layoutTranslation: null,
 			element: el,
 			rootElement: host,
+			filterHandled: null,
 			isolated: false,
 			textMeasurement: null,
 			transformStyleCache: new WeakMap(),
@@ -1779,6 +1795,7 @@ test('measures the active offset-path when restoring a variable offset shorthand
 			layoutTranslation: null,
 			element: el,
 			rootElement: host,
+			filterHandled: null,
 			isolated: false,
 			textMeasurement: null,
 			transformStyleCache: new WeakMap(),

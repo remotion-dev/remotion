@@ -59,6 +59,7 @@ const applyOverflow = ({
 				vertical: getOutsetRadius(corner.vertical, margin),
 			});
 			return setBorderRadius({
+				zoom: 1,
 				ctx,
 				rect: expanded,
 				borderRadius: margin
@@ -90,6 +91,7 @@ const applyOverflow = ({
 	}
 
 	return setBorderRadius({
+		zoom: 1,
 		ctx,
 		rect,
 		borderRadius,
