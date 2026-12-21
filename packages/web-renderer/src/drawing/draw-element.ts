@@ -745,13 +745,13 @@ export const drawElement = async ({
 	// paints only its own background, so children can still paint separately.
 	const nativeGradient =
 		backgroundImage !== 'none' &&
+		!decorated &&
 		!hasCssTransform &&
 		!outlined &&
 		computedStyle.borderRadius === '0px' &&
 		computedStyle.borderWidth === '0px' &&
 		computedStyle.backgroundClip === 'border-box' &&
-		needsPremultipliedGradient(backgroundImage) &&
-		!decorated;
+		needsPremultipliedGradient(backgroundImage);
 	const paintedRoundedFill =
 		!shadowBox &&
 		!hidden &&
