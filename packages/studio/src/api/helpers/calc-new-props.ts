@@ -1,5 +1,24 @@
 import type {AnyComposition, AnyZodObject} from 'remotion';
 import {Internals, getRemotionEnvironment} from 'remotion';
+import {deepEqual} from '../../components/RenderModal/SchemaEditor/deep-equal';
+
+const lastSavedDefaultProps = new Map<
+	string,
+	{
+		codeDefaultProps: Record<string, unknown>;
+		props: Record<string, unknown>;
+	}
+>();
+
+export const rememberSavedDefaultProps = (
+	composition: AnyComposition,
+	props: Record<string, unknown>,
+) => {
+	lastSavedDefaultProps.set(composition.id, {
+		codeDefaultProps: composition.defaultProps ?? {},
+		props,
+	});
+};
 
 export type UpdateDefaultPropsFunction = (currentValues: {
 	schema: AnyZodObject | null;
@@ -37,12 +56,12 @@ export const calcNewProps = (
 		);
 	}
 
-	// Saving default props does not hot-reload the file, so
-	// composition.defaultProps can be older than the last saved props.
+	const lastSave = lastSavedDefaultProps.get(compositionId);
 	const savedDefaultProps =
-		Internals.editorPropsRef.current?.getProps()[compositionId] ??
-		composition.defaultProps ??
-		{};
+		lastSave &&
+		deepEqual(lastSave.codeDefaultProps, composition.defaultProps ?? {})
+			? lastSave.props
+			: (composition.defaultProps ?? {});
 
 	const generatedDefaultProps = defaultProps({
 		schema: composition.schema,

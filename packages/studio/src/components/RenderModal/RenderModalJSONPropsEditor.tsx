@@ -112,8 +112,6 @@ export const RenderModalJSONPropsEditor: React.FC<{
 		return parseJSON(serializedJSON.serializedString, schema);
 	});
 	const previousValue = useRef({compositionId, value});
-	// Saving does not hot-reload the file, so the defaultProps prop can be
-	// older than the saved props. Track edits since the last save instead.
 	const hasUnsavedEdit = useRef(false);
 
 	useEffect(() => {

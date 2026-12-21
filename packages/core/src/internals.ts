@@ -66,7 +66,6 @@ import {disposeMediabunnyInput} from './dispose-mediabunny-input.js';
 import {
 	EditorPropsContext,
 	EditorPropsProvider,
-	editorPropsRef,
 	timeValueRef,
 } from './EditorProps.js';
 import {captureEffectPreviewSnapshot} from './effects/capture-effect-preview-snapshot.js';
@@ -555,7 +554,6 @@ export const Internals = {
 	useIsPlayer,
 	EditorPropsProvider,
 	EditorPropsContext,
-	editorPropsRef,
 	usePreload,
 	resolveVideoConfig,
 	resolveVideoConfigOrCatch,

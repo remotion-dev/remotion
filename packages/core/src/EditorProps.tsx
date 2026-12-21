@@ -1,10 +1,5 @@
 import type {SyntheticEvent} from 'react';
-import React, {
-	createContext,
-	useCallback,
-	useImperativeHandle,
-	useMemo,
-} from 'react';
+import React, {createContext, useCallback, useMemo} from 'react';
 
 // Key: Composition ID, Value: initialized defaultProps
 type Props = Record<string, Record<string, unknown>>;
@@ -26,13 +21,6 @@ export const EditorPropsContext = createContext<EditorPropsContextType>({
 		throw new Error('Not implemented');
 	},
 });
-
-// Lets code outside of React, like saveDefaultProps(), read the props as
-// they were last edited in the Studio. composition.defaultProps can lag
-// behind them, because saving does not hot-reload the file.
-export const editorPropsRef = React.createRef<{
-	getProps: () => Props;
-}>();
 
 export const timeValueRef = React.createRef<{
 	goToFrame: () => void;
@@ -69,8 +57,6 @@ export const EditorPropsProvider: React.FC<{
 		},
 		[],
 	);
-
-	useImperativeHandle(editorPropsRef, () => ({getProps: () => props}), [props]);
 
 	const ctx = useMemo((): EditorPropsContextType => {
 		return {props, updateProps};
