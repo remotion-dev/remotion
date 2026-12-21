@@ -910,9 +910,9 @@ export const processNode = async ({
 			element,
 			logLevel,
 			internalState:
-				textMaskLayer ||
 				filterRoot !== internalState.filterRoot ||
 				generatedOpacity ||
+				textMaskLayer ||
 				generatedHostMatrix ||
 				!internalState.layoutTranslation.scrollRoot ||
 				outer.x ||
