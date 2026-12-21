@@ -146,19 +146,47 @@ export const parseSrt = ({
 		return {captions};
 	}
 
+	const parseTimingLine = (line: string): {startMs: number; endMs: number} | null => {
+		const split = line.split(' --> ');
+		if (split.length < 2) {
+			return null;
+		}
+
+		try {
+			return {
+				startMs: toMilliseconds((split[0] as string).trim()),
+				endMs: toMilliseconds((split[1] as string).trim()),
+			};
+		} catch {
+			return null;
+		}
+	};
+
 	for (let i = 0; i < inputLines.length; i++) {
 		const line = inputLines[i];
 		const nextLine = inputLines[i + 1];
-		if (line?.match(/^\s*\d+\s*$/) && nextLine?.includes(' --> ')) {
-			const nextLineSplit = nextLine.split(' --> ');
-			const start = toMilliseconds((nextLineSplit[0] as string).trim());
-			const end = toMilliseconds((nextLineSplit[1] as string).trim());
+		const previousLine = inputLines[i - 1];
+		const cueIndex = line?.trim();
+		const timing = nextLine === undefined ? null : parseTimingLine(nextLine);
+
+		// A line only starts a cue when the line after it is a real timestamp line and the
+		// number can be a cue index. Text like "2026\nDubai --> London" therefore stays text
+		// instead of being read as a cue index followed by a broken timestamp.
+		const startsCue =
+			cueIndex !== undefined &&
+			/^\d+$/.test(cueIndex) &&
+			timing !== null &&
+			(captions.length === 0 ||
+				previousLine?.trim() === '' ||
+				Number(cueIndex) === captions.length + 1);
+
+		if (startsCue && timing) {
 			captions.push({
 				text: '',
-				startMs: start,
-				endMs: end,
+				startMs: timing.startMs,
+				endMs: timing.endMs,
 				confidence: 1,
-				timestampMs: (start + end) / 2,
+				timestampMs: (timing.startMs + timing.endMs) / 2,
 			});
 			i++;
 		} else if (line?.trim() === '') {
