@@ -605,13 +605,15 @@ const composeTransforms = (
 	transforms: Transform[],
 	snapLayers: boolean,
 	text: TextMeasurement | null,
+	inherited: {x: number; y: number} | null = null,
 ) => {
 	const matrix = new DOMMatrix();
 	let left = 0;
 	let top = 0;
 	let textParent: DOMRect | null = null;
-	let pendingX = 0;
-	let pendingY = 0;
+	// A restarted walk still measures translations above the capture root.
+	let pendingX = inherited?.x ?? 0;
+	let pendingY = inherited?.y ?? 0;
 	for (let i = transforms.length - 1; i >= 0; i--) {
 		const transform = transforms[i];
 		const bounds = transform.boundingClientRect!;
@@ -700,7 +702,13 @@ const composeTransforms = (
 			text.layerTop = pendingY;
 		}
 
-		return {matrix, dimensions: sourceRect};
+		return {
+			matrix,
+			dimensions: sourceRect,
+			layerOffset: textParent
+				? {x: textParent.left - left, y: textParent.top - top}
+				: null,
+		};
 	}
 
 	const dimensions = snapLayers
@@ -1484,7 +1492,7 @@ export const calculateTransforms = ({
 
 	// Both text and isolated opacity layers use the layout origin before
 	// applying CSS scale. Keep the original client rect for the layer walk.
-	const getSnappedLayer = () => {
+	const getSnappedLayer = (inherited: {x: number; y: number} | null) => {
 		if (!hasCssTransform || !canSnapText(null)) return null;
 		const measurement: TextMeasurement = {
 			layerTop: null,
@@ -1492,17 +1500,7 @@ export const calculateTransforms = ({
 			disableTextSnap: null,
 			onlyBackgroundClipText: null,
 		};
-		const {matrix} = composeTransforms(transforms, true, measurement);
-		return {
-			matrix,
-			get layerTop() {
-				// Client rects include individual translate. Keep it out of the
-				// baseline adjustment because the layer already carries it.
-				return measurement.layerTop === null
-					? null
-					: measurement.layerTop - layoutTranslation(false).y;
-			},
-		};
+		return composeTransforms(transforms, true, measurement, inherited);
 	};
 
 	return {
@@ -1545,7 +1543,7 @@ export const calculateTransforms = ({
 		},
 		// Wrapped text is painted as block content without a measurement span.
 		// Resolve its layer origin only when the SVG text path is actually used.
-		getTextMatrix: () => getSnappedLayer()?.matrix ?? null,
+		getTextMatrix: () => getSnappedLayer(null)?.matrix ?? null,
 		getSnappedLayer,
 		getProjectedFillGeometry: () =>
 			// Preserve fractional motion on the card and its ancestors.

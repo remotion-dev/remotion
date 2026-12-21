@@ -310,7 +310,7 @@ export const processNode = async ({
 		measured.b === 0 &&
 		measured.c === 0 &&
 		(measured.a !== 1 || measured.d !== 1)
-			? transforms.getSnappedLayer()
+			? transforms.getSnappedLayer(internalState.layoutTranslation)
 			: null;
 	const totalMatrix = scaledLayer?.matrix ?? measured;
 	const filterRoot =
@@ -806,12 +806,18 @@ export const processNode = async ({
 
 		// A restarted walk cannot see the scaled ancestor. Preserve its
 		// fractional origin so the glyph baseline snaps in layer coordinates.
-		const layerTop = scaledLayer?.layerTop ?? null;
-		const textAncestorY =
-			layerTop === null
-				? internalState.textAncestorY + transforms.getTextAncestorY()
-				: layerTop - Math.round(layerTop);
+		const offset = scaledLayer?.layerOffset;
+		const textAncestorY = offset
+			? offset.y + internalState.layoutTranslation.y
+			: internalState.textAncestorY + transforms.getTextAncestorY();
 		const outer = transforms.getOuterTranslation();
+		// Layout edges in the bitmap must retain the displacement already
+		// applied by the layer matrix, or a child can snap a second time.
+		if (offset) {
+			outer.x += offset.x;
+			outer.y += offset.y;
+		}
+
 		// The layer walk stops at this element, so preserve exclusions from
 		// scrollers and transforms outside it just as for a text mask.
 		const disableTextSnap =

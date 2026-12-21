@@ -38,38 +38,49 @@ export const scalePrecomposeFixture = {
 const ScaledFade = ({
 	integral,
 	translate,
+	inherited,
 }: {
 	readonly integral: boolean;
+	readonly inherited: boolean;
 	readonly translate: string;
 }) => {
 	const frame = useCurrentFrame();
 	const offset = [0, 0.25, 0.5, 0.75][frame % 4];
 	const position = integral ? Math.round(offset) : offset;
+	const caption = (
+		<div
+			style={{
+				position: 'absolute',
+				left: 28 + (frame < 4 ? position : 0),
+				top: 16 + (frame < 4 ? 0 : position),
+				width: 48,
+				height: 24,
+				opacity: 0.8,
+				transform: 'scale(2)',
+				translate: inherited ? 'none' : translate,
+				font: 'bold 20px/24px Arial',
+				color: 'white',
+			}}
+		>
+			<span>Hi</span>
+		</div>
+	);
 	return (
 		<AbsoluteFill style={{backgroundColor: 'black'}}>
-			<div
-				style={{
-					position: 'absolute',
-					left: 28 + (frame < 4 ? position : 0),
-					top: 16 + (frame < 4 ? 0 : position),
-					width: 48,
-					height: 24,
-					opacity: 0.8,
-					transform: 'scale(2)',
-					translate,
-					font: 'bold 20px/24px Arial',
-					color: 'white',
-				}}
-			>
-				<span>Hi</span>
-			</div>
+			{inherited ? (
+				<AbsoluteFill style={{translate}}>
+					<AbsoluteFill style={{opacity: 0.8}}>{caption}</AbsoluteFill>
+				</AbsoluteFill>
+			) : (
+				caption
+			)}
 		</AbsoluteFill>
 	);
 };
 
 export const scaledFade = {
 	component: ScaledFade,
-	defaultProps: {integral: false, translate: 'none'},
+	defaultProps: {integral: false, translate: 'none', inherited: false},
 	id: 'scaled-fade',
 	width: 104,
 	height: 56,

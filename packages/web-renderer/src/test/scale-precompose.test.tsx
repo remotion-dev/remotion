@@ -37,14 +37,23 @@ test.runIf(server.browser === 'chromium')(
 				await renderStillOnWeb({
 					composition: scaledFade,
 					frame,
-					inputProps: {integral, translate},
+					inputProps: {
+						integral,
+						translate,
+						inherited: frame === 1 || frame === 6,
+					},
 					licenseKey: 'free-license',
 					allowHtmlInCanvas: false,
 				})
 			).blob({format: 'png'});
 		// Match the whole-pixel layout control while retaining CSS translations.
 		for (const frame of [1, 2, 3, 5, 6, 7]) {
-			const translate = frame === 3 || frame === 5 ? '0.4px 0.4px' : 'none';
+			const translate =
+				frame === 6
+					? '0.5px 0.5px'
+					: [1, 3, 5].includes(frame)
+						? '0.4px 0.4px'
+						: 'none';
 			const expected = await render(frame, true, translate);
 			const actual = await render(frame, false, translate);
 			expect(
