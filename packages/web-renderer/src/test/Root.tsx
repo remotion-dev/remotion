@@ -196,6 +196,7 @@ import {nativeReferenceControl} from './fixtures/native-reference-control';
 import {nestedTranslateScale} from './fixtures/nested-translate-scale';
 import {objectFit} from './fixtures/object-fit';
 import {
+	objectOverflow,
 	objectPosition,
 	objectPositionMath,
 	objectPositionPadded,
@@ -495,6 +496,7 @@ export const Root: React.FC = () => {
 			<Composition {...pixelatedBackgroundSampler} />
 			<Composition {...pixelatedBackgroundSamplerControl} />
 			<Composition {...backgroundImageRound} />
+			<Composition {...objectOverflow} />
 			<Composition {...objectPosition} />
 			<Composition {...objectPositionMath} />
 			<Composition {...objectPositionPadded} />

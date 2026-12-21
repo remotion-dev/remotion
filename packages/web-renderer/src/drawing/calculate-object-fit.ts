@@ -46,6 +46,7 @@ const resolveObjectPosition = ({
 	});
 
 export const calculateObjectFit = ({
+	visibleOverflow,
 	objectFit,
 	quantizePosition,
 	objectPosition,
@@ -56,6 +57,7 @@ export const calculateObjectFit = ({
 	intrinsicSize,
 }: {
 	objectFit: ObjectFit;
+	visibleOverflow?: {x: boolean; y: boolean};
 	quantizePosition: boolean | null;
 	objectPosition: string;
 	snapOrigin: {left: number; top: number} | null;
@@ -136,10 +138,14 @@ export const calculateObjectFit = ({
 		top = startY - boxY;
 	}
 
-	const clippedLeft = Math.max(0, left);
-	const clippedTop = Math.max(0, top);
-	const clippedRight = Math.min(boxWidth, left + width);
-	const clippedBottom = Math.min(boxHeight, top + height);
+	const clippedLeft = visibleOverflow?.x ? left : Math.max(0, left);
+	const clippedTop = visibleOverflow?.y ? top : Math.max(0, top);
+	const clippedRight = visibleOverflow?.x
+		? left + width
+		: Math.min(boxWidth, left + width);
+	const clippedBottom = visibleOverflow?.y
+		? top + height
+		: Math.min(boxHeight, top + height);
 	const destWidth = Math.max(0, clippedRight - clippedLeft);
 	const destHeight = Math.max(0, clippedBottom - clippedTop);
 

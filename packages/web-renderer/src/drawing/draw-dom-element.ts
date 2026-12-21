@@ -573,6 +573,14 @@ const drawReplacedElement = async ({
 				checkScroll: true,
 			}));
 	const result = calculateObjectFit({
+		// WebKit reports visible overflow even when it clips replaced content.
+		visibleOverflow:
+			isChromium || /Firefox\//.test(userAgent)
+				? {
+						x: computedStyle.overflowX === 'visible',
+						y: computedStyle.overflowY === 'visible',
+					}
+				: undefined,
 		quantizePosition: snapImage,
 		objectFit,
 		objectPosition: computedStyle.objectPosition,
