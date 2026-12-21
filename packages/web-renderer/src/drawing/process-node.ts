@@ -19,6 +19,7 @@ import {drawElement, prepareShadowBox} from './draw-element';
 import {drawPerspectiveFill} from './draw-perspective-fill';
 import type {DrawFn} from './drawn-fn';
 import {getFilterOrigin, getSvgFilterZoom} from './filter-coordinates';
+import {hasPixelAlignedShadow} from './filter-outsets';
 import {hasGeneratedBoxes} from './generated-boxes';
 import {generatedPlane, drawPaddedPlane} from './generated-plane';
 import {
@@ -1314,9 +1315,45 @@ export const processNode = async ({
 					})
 				: () => {};
 
-		// Chrome samples an explicitly scaled layer with finer interpolation
-		// than a layer enlarged by perspective division at the same zoom.
-		if (fullLayer.projectedRect && totalMatrix.m44 === 1) {
+		if (
+			filter &&
+			!cssFilter &&
+			(element.currentCSSZoom ?? 1) === 1 &&
+			!is3DPrecomposition &&
+			scale === 1 &&
+			totalMatrix.b === 0 &&
+			totalMatrix.c === 0 &&
+			totalMatrix.a !== totalMatrix.d &&
+			totalMatrix.a >= 1 &&
+			totalMatrix.d >= 1 &&
+			// Check the painted edges. Decimal CSS scales such as 1.2 are
+			// stored at float precision, even for a whole-pixel output size.
+			[
+				dimensions.left * totalMatrix.a + totalMatrix.e - parentRect.x,
+				dimensions.top * totalMatrix.d + totalMatrix.f - parentRect.y,
+				Math.fround(dimensions.width * totalMatrix.a),
+				Math.fround(dimensions.height * totalMatrix.d),
+				dimensions.left,
+				dimensions.top,
+				dimensions.width,
+				dimensions.height,
+			].every(Number.isInteger) &&
+			!precompositing.needsMaskImage &&
+			hasPixelAlignedShadow(filter, totalMatrix) &&
+			isSingleBackgroundFill(element, computedStyle)
+		) {
+			// Replicate whole pixels for a sharp rectangle and its offset copy.
+			// Bilinear sampling blends both edges into the transparent filter padding.
+			const smoothing = context.imageSmoothingEnabled;
+			try {
+				context.imageSmoothingEnabled = false;
+				drawPrecomposedCanvas();
+			} finally {
+				context.imageSmoothingEnabled = smoothing;
+			}
+		} else if (fullLayer.projectedRect && totalMatrix.m44 === 1) {
+			// Chrome samples an explicitly scaled layer with finer interpolation
+			// than a layer enlarged by perspective division at the same zoom.
 			const quality = context.imageSmoothingQuality;
 			try {
 				context.imageSmoothingQuality = 'medium';
