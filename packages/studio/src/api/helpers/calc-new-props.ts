@@ -37,7 +37,12 @@ export const calcNewProps = (
 		);
 	}
 
-	const savedDefaultProps = composition.defaultProps ?? {};
+	// Saving default props does not hot-reload the file, so
+	// composition.defaultProps can be older than the last saved props.
+	const savedDefaultProps =
+		Internals.editorPropsRef.current?.getProps()[compositionId] ??
+		composition.defaultProps ??
+		{};
 
 	const generatedDefaultProps = defaultProps({
 		schema: composition.schema,
