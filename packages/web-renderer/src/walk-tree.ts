@@ -37,12 +37,13 @@ const hasIndependentFace = (element: HTMLElement | SVGElement) => {
 	// A perspective container may project an independently visible descendant.
 	if (style.perspective !== 'none' && element.childElementCount > 0)
 		return true;
-	// Firefox also promotes individual transform properties.
+	// Firefox also promotes individual transforms and motion paths.
 	const firefox = /Firefox\//.test(navigator.userAgent);
 	if (
 		firefox &&
 		(hasAnyTransformCssValue(style) ||
 			style.translate !== 'none' ||
+			style.offsetPath !== 'none' ||
 			style.transformStyle === 'preserve-3d')
 	)
 		return true;
@@ -51,6 +52,7 @@ const hasIndependentFace = (element: HTMLElement | SVGElement) => {
 		.some(
 			(token) =>
 				token.trim() === 'transform' ||
+				token.trim() === 'offset-path' ||
 				(firefox && ['rotate', 'scale', 'translate'].includes(token.trim())),
 		);
 };
