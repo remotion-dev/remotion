@@ -1,10 +1,15 @@
 import {afterEach, expect, test} from 'bun:test';
-import type {UpdateDefaultPropsRequest} from '@remotion/studio-shared';
-import {cleanup, render, waitFor} from '@testing-library/react';
+import type {
+	EventSourceEvent,
+	UpdateDefaultPropsRequest,
+} from '@remotion/studio-shared';
+import {act, cleanup, render, waitFor} from '@testing-library/react';
 import {Composition, Internals} from 'remotion';
 // eslint-disable-next-line @typescript-eslint/no-restricted-imports
 import {z} from 'zod';
 import {saveDefaultProps} from '../api/save-default-props';
+import {ObserveDefaultProps} from '../components/ObserveDefaultPropsContext';
+import {StudioServerConnectionCtx} from '../helpers/client-id';
 import {makeBrowserStudioOperations} from './make-browser-studio-operations';
 
 const originalIsStudio = window.remotion_isStudio;
@@ -28,7 +33,28 @@ const renderComposition = async (id: string) => {
 					: {success: false, reason: 'Rejected', stack: ''},
 			);
 		},
+		subscribeToDefaultProps: () =>
+			Promise.resolve({
+				canUpdate: true,
+				currentDefaultProps: {title: 'Hello', color: 'blue'},
+			}),
+		unsubscribeFromDefaultProps: () => Promise.resolve(undefined),
 	});
+	const listeners = new Set<(event: EventSourceEvent) => void>();
+	const connection = {
+		previewServerState: {type: 'connected', clientId: 'test'} as const,
+		configFileChangeRevision: 0,
+		restartRequired: false,
+		subscribeToEvent: (
+			type: EventSourceEvent['type'],
+			listener: (event: EventSourceEvent) => void,
+		) => {
+			if (type === 'default-props-updatable-changed') listeners.add(listener);
+			return () => {
+				listeners.delete(listener);
+			};
+		},
+	};
 
 	const tree = (title: string) => (
 		<Internals.RemotionEnvironmentContext.Provider
@@ -40,23 +66,31 @@ const renderComposition = async (id: string) => {
 				isStudio: true,
 			}}
 		>
-			<Internals.CompositionManagerProvider
-				currentCompositionMetadata={null}
-				initialCanvasContent={null}
-				initialCompositions={[]}
-				onlyRenderComposition={null}
-			>
-				<Composition
-					id={id}
-					component={() => null}
-					durationInFrames={30}
-					fps={30}
-					width={100}
-					height={100}
-					schema={z.object({title: z.string(), color: z.string()})}
-					defaultProps={{title, color: 'blue'}}
-				/>
-			</Internals.CompositionManagerProvider>
+			<StudioServerConnectionCtx.Provider value={connection}>
+				<Internals.EditorPropsContext.Provider
+					value={{props: {}, updateProps: () => undefined}}
+				>
+					<Internals.CompositionManagerProvider
+						currentCompositionMetadata={null}
+						initialCanvasContent={null}
+						initialCompositions={[]}
+						onlyRenderComposition={null}
+					>
+						<ObserveDefaultProps compositionId={id} readOnlyStudio={false}>
+							<Composition
+								id={id}
+								component={() => null}
+								durationInFrames={30}
+								fps={30}
+								width={100}
+								height={100}
+								schema={z.object({title: z.string(), color: z.string()})}
+								defaultProps={{title, color: 'blue'}}
+							/>
+						</ObserveDefaultProps>
+					</Internals.CompositionManagerProvider>
+				</Internals.EditorPropsContext.Provider>
+			</StudioServerConnectionCtx.Provider>
 		</Internals.RemotionEnvironmentContext.Provider>
 	);
 
@@ -83,6 +117,17 @@ const renderComposition = async (id: string) => {
 		},
 		succeedSaves: () => {
 			saveSucceeds = true;
+		},
+		fileChanged: (props: Record<string, unknown>) => {
+			act(() => {
+				for (const listener of listeners) {
+					listener({
+						type: 'default-props-updatable-changed',
+						compositionId: id,
+						result: {canUpdate: true, currentDefaultProps: props},
+					});
+				}
+			});
 		},
 		hotReload: async (title: string) => {
 			rerender(tree(title));
@@ -117,6 +162,16 @@ test('saveDefaultProps() does not write a value whose save failed', async () => 
 	comp.failSaves();
 	await expect(comp.save({title: 'World'})).rejects.toThrow('Rejected');
 	comp.succeedSaves();
+	await comp.save({color: 'red'});
+
+	expect(comp.lastWritten()).toEqual({title: 'Hello', color: 'red'});
+});
+
+test('saveDefaultProps() keeps a file reverted to the props in code', async () => {
+	const comp = await renderComposition('Reverted');
+	await comp.save({title: 'World'});
+	comp.fileChanged({title: 'World', color: 'blue'});
+	comp.fileChanged({title: 'Hello', color: 'blue'});
 	await comp.save({color: 'red'});
 
 	expect(comp.lastWritten()).toEqual({title: 'Hello', color: 'red'});

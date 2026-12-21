@@ -9,6 +9,7 @@ import React, {
 } from 'react';
 import {Internals} from 'remotion';
 import {NoReactInternals} from 'remotion/no-react';
+import {updateSavedDefaultPropsFromFile} from '../api/helpers/calc-new-props';
 import {getBrowserStudioOperations} from '../helpers/browser-studio-operations';
 import {StudioServerConnectionCtx} from '../helpers/client-id';
 import {resolvedStackToSymbolicated} from '../helpers/resolved-stack-to-symbolicated';
@@ -68,19 +69,21 @@ export const ObserveDefaultProps: React.FC<{
 				new Map(prev).set(compId, result.canUpdate ? null : result.reason),
 			);
 			if (result.canUpdate) {
-				// Fast Refresh resubscribes and gets the same file contents again.
-				// Applying them again would discard edits made since the last change.
 				const serialized = JSON.stringify(result.currentDefaultProps);
-				if (lastAppliedDefaultProps.current[compId] === serialized) {
-					return;
-				}
-
-				lastAppliedDefaultProps.current[compId] = serialized;
 				// Resolve `remotion-file:` and `remotion-date:` tokens that the
 				// server emits for staticFile() and new Date() values
 				const deserialized = NoReactInternals.deserializeJSONWithSpecialTypes<
 					Record<string, unknown>
 				>(serialized, true);
+				updateSavedDefaultPropsFromFile(compId, deserialized);
+
+				// Fast Refresh resubscribes and gets the same file contents again.
+				// Applying them again would discard edits made since the last change.
+				if (lastAppliedDefaultProps.current[compId] === serialized) {
+					return;
+				}
+
+				lastAppliedDefaultProps.current[compId] = serialized;
 				updateProps({
 					id: compId,
 					defaultProps: deserialized,

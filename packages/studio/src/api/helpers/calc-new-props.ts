@@ -20,6 +20,21 @@ export const rememberSavedDefaultProps = (
 	});
 };
 
+// The file can change without a hot reload, for example when it is reverted
+// to the props that were in code at the time of the last save.
+export const updateSavedDefaultPropsFromFile = (
+	compositionId: string,
+	fileDefaultProps: Record<string, unknown>,
+) => {
+	const lastSave = lastSavedDefaultProps.get(compositionId);
+	if (lastSave) {
+		lastSavedDefaultProps.set(compositionId, {
+			...lastSave,
+			props: fileDefaultProps,
+		});
+	}
+};
+
 export type UpdateDefaultPropsFunction = (currentValues: {
 	schema: AnyZodObject | null;
 	savedDefaultProps: Record<string, unknown>;
