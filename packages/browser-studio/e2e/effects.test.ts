@@ -150,6 +150,38 @@ const pressAndMove = async (
 	await page.mouse.move(to.x, to.y);
 };
 
+const layerRow = (studio: FrameLocator, name: string) =>
+	studio
+		.locator('[data-remotion-sequence-reorder-row]')
+		.getByText(name, {exact: true});
+
+const dropEffect = (
+	target: ReturnType<FrameLocator['locator']>,
+	effect: {name: string; config: Record<string, unknown>},
+) => {
+	const {mimeType, payload} = StudioProtocolInternals.makeDragData({
+		type: 'effect',
+		importPath: `@remotion/effects/${effect.name}`,
+		...effect,
+	});
+	return target.evaluate(
+		(dropTarget, data) => {
+			const dataTransfer = new DataTransfer();
+			dataTransfer.setData(data.mimeType, data.payload);
+			for (const type of ['dragenter', 'dragover', 'drop']) {
+				dropTarget.dispatchEvent(
+					new DragEvent(type, {
+						bubbles: true,
+						cancelable: true,
+						dataTransfer,
+					}),
+				);
+			}
+		},
+		{mimeType, payload},
+	);
+};
+
 const rowPoint = async (locator: ReturnType<FrameLocator['locator']>) => {
 	const box = await locator.boundingBox();
 	if (!box) throw new Error('Expected a row');
@@ -401,6 +433,63 @@ export const Layers: React.FC = () => (
 			.poll(async () => (await readSource(page)).replace(/\s+/g, ''))
 			.toContain('effects={[blur({radius:2}),invert({}),...shared]}');
 	});
+
+	await test.step('menus, the e key and drops do not add an effect to a shared array', async () => {
+		const menuItem = studio.locator(
+			'.__remotion-studio-menu-item[aria-label="Add effect"]',
+		);
+		const canvasDropTarget = studio.locator(
+			'polygon[data-remotion-lut-effect-drop-target="true"]',
+		);
+		const contrast = {name: 'contrast', config: {amount: 1.6}};
+
+		await layerRow(studio, 'SharedArray').click({button: 'right'});
+		await expect(menuItem).toHaveAttribute('aria-disabled', 'true');
+		await page.keyboard.press('Escape');
+
+		await clip(studio, 'Spread').click();
+		await expect(canvasDropTarget).toHaveCount(1);
+		await clip(studio, 'SharedArray').click();
+		await expect(canvasDropTarget).toHaveCount(0);
+
+		const box = await studio
+			.locator('.remotion-studio-composition-container canvas')
+			.last()
+			.boundingBox();
+		if (!box) throw new Error('Expected the layer SharedArray on the canvas');
+		await page.mouse.click(box.x + 20, box.y + 20, {button: 'right'});
+		await expect(menuItem).toHaveAttribute('aria-disabled', 'true');
+		await page.keyboard.press('Escape');
+
+		await clip(studio, 'SharedArray').click();
+		await page.keyboard.press('e');
+		await expect(studio.getByText('00:03.09', {exact: true})).toBeVisible();
+
+		await dropEffect(layerRow(studio, 'Spread'), contrast);
+		await expect
+			.poll(async () => (await readSource(page)).replace(/\s+/g, ''))
+			.toContain('...shared,contrast({amount:1.6})]}');
+		const sourceBeforeRefusedDrop = await readSource(page);
+		await dropEffect(layerRow(studio, 'SharedArray'), contrast);
+		await page.waitForTimeout(1000);
+		expect(
+			await studio.getByText('Effects must be an inline array').count(),
+		).toBe(0);
+		expect(await readSource(page)).toBe(sourceBeforeRefusedDrop);
+
+		await studio
+			.locator('[data-remotion-sequence-reorder-row]')
+			.filter({hasText: 'SharedArray'})
+			.getByRole('button', {name: 'Expand track properties'})
+			.click();
+		await studio.getByText('Effects', {exact: true}).last().click();
+		await expect(
+			studio.getByText('Adding effects is unavailable'),
+		).toBeVisible();
+		expect(
+			await studio.getByRole('textbox', {name: 'Search effects'}).count(),
+		).toBe(0);
+	});
 });
 
 test('effects are added from menus, drops and agents', async ({page}) => {
@@ -424,39 +513,9 @@ test('effects are added from menus, drops and agents', async ({page}) => {
 	const menuItem = studio.locator(
 		'.__remotion-studio-menu-item[aria-label="Add effect"]',
 	);
-	const layerRow = (name: string) =>
-		studio
-			.locator('[data-remotion-sequence-reorder-row]')
-			.getByText(name, {exact: true});
-	const drop = (
-		target: ReturnType<FrameLocator['locator']>,
-		effect: {name: string; config: Record<string, unknown>},
-	) => {
-		const {mimeType, payload} = StudioProtocolInternals.makeDragData({
-			type: 'effect',
-			importPath: `@remotion/effects/${effect.name}`,
-			...effect,
-		});
-		return target.evaluate(
-			(dropTarget, data) => {
-				const dataTransfer = new DataTransfer();
-				dataTransfer.setData(data.mimeType, data.payload);
-				for (const type of ['dragenter', 'dragover', 'drop']) {
-					dropTarget.dispatchEvent(
-						new DragEvent(type, {
-							bubbles: true,
-							cancelable: true,
-							dataTransfer,
-						}),
-					);
-				}
-			},
-			{mimeType, payload},
-		);
-	};
 
 	await test.step('the menu of a layer in the timeline opens the picker', async () => {
-		await layerRow('Single').click({button: 'right'});
+		await layerRow(studio, 'Single').click({button: 'right'});
 		await expect(menuItem).not.toHaveAttribute('aria-disabled', 'true');
 		await menuItem.click();
 		await expect(search).toBeFocused();
@@ -478,14 +537,17 @@ test('effects are added from menus, drops and agents', async ({page}) => {
 	});
 
 	await test.step('an effect dropped on a layer in the timeline is added', async () => {
-		await drop(layerRow('Single'), {name: 'contrast', config: {amount: 1.6}});
+		await dropEffect(layerRow(studio, 'Single'), {
+			name: 'contrast',
+			config: {amount: 1.6},
+		});
 		state.single = [...initial.single, 'contrast({amount: 1.6})'];
 		await expectSource();
 	});
 
 	await test.step('an effect dropped on the outline of a layer is added', async () => {
 		await clip(studio, 'Child').click();
-		await drop(
+		await dropEffect(
 			studio.locator('polygon[data-remotion-lut-effect-drop-target="true"]'),
 			{name: 'contrast', config: {amount: 1.6}},
 		);
@@ -522,7 +584,7 @@ test('effects are added from menus, drops and agents', async ({page}) => {
 	});
 
 	await test.step('an effect added to an element without effects wraps it in <HtmlInCanvas>', async () => {
-		await layerRow('Plain').click();
+		await layerRow(studio, 'Plain').click();
 		await page.keyboard.press('e');
 		await search.fill('contrast');
 		await page.keyboard.press('Enter');

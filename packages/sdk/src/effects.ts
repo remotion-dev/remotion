@@ -67,8 +67,6 @@ export const getEffectAddition = ({
 		return {canAdd: false, reason: 'transition'};
 	}
 
-	// A layer that cannot show effects gets them on a new wrapper, its own
-	// `effects` prop stays unchanged.
 	if (
 		nodePathInfo.supportsEffects &&
 		effectsSource !== null &&

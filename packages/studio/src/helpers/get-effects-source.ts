@@ -5,7 +5,6 @@ import {
 	type SequencePropsSubscriptionKey,
 } from 'remotion';
 
-// `null` until the source of the layer has been read.
 export const getEffectsSource = (
 	propStatuses: PropStatuses,
 	nodePath: SequencePropsSubscriptionKey | null,
