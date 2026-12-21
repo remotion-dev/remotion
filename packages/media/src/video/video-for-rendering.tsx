@@ -145,7 +145,7 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 
 	const environment = useRemotionEnvironment();
 
-	const onTransitionVideoFrame = useContext(Internals.TransitionVideoContext);
+	const onVideoFramePaint = useContext(Internals.VideoFramePaintContext);
 	const {delayRender, continueRender, cancelRender} = useDelayRender();
 
 	const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -433,7 +433,7 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 
 				if (canvasRef.current) {
 					onCanvasUpdated?.(canvasRef.current);
-					onTransitionVideoFrame?.();
+					onVideoFramePaint?.();
 				}
 
 				if (asset) registerRenderAsset(asset);
@@ -471,7 +471,7 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 		loop,
 		shouldUseAudio,
 		onVideoFrame,
-		onTransitionVideoFrame,
+		onVideoFramePaint,
 		onCanvasUpdated,
 		registerRenderAsset,
 		src,

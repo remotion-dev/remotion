@@ -47,6 +47,8 @@ import {
 	sceneAColor,
 	sceneBColor,
 	transitionHtmlInCanvasFrames,
+	transitionWithVideo,
+	canvasWithVideo,
 } from './fixtures/transition-html-in-canvas-frames';
 import {captureNativeReference, compareNativePixels} from './native-reference';
 
@@ -380,62 +382,68 @@ for (const allowHtmlInCanvas of [false, true]) {
 		);
 	}
 
-	test(`waits for transition video after the first paint, native=${allowHtmlInCanvas}`, async (t) => {
-		if (!HtmlInCanvas.isSupported()) return t.skip();
-		const originalFetch = globalThis.fetch.bind(globalThis);
-		let painted = false;
-		const spy = vi
-			.spyOn(globalThis, 'fetch')
-			.mockImplementation(async (input, init) => {
-				if (
-					String(input instanceof Request ? input.url : input).includes(
-						'?transition-video',
-					)
-				) {
-					// Let the transition capture its empty canvas before the first video read.
-					const canvas = document.querySelector<HTMLCanvasElement>(
-						'canvas[content="drawable"]',
-					)!;
-					await new Promise<void>((resolve) => {
-						canvas.addEventListener(
-							'paint',
-							() => {
-								painted = true;
-								resolve();
-							},
-							{once: true},
-						);
-						canvas.requestPaint?.();
-					});
+	for (const composition of [transitionWithVideo, canvasWithVideo]) {
+		test(`waits for ${composition.id} after the first paint, native=${allowHtmlInCanvas}`, async (t) => {
+			if (!HtmlInCanvas.isSupported()) return t.skip();
+			const originalFetch = globalThis.fetch.bind(globalThis);
+			let painted = false;
+			const spy = vi
+				.spyOn(globalThis, 'fetch')
+				.mockImplementation(async (input, init) => {
+					if (
+						String(input instanceof Request ? input.url : input).includes(
+							'?late-video-',
+						)
+					) {
+						// Let the canvas paint before the first video read.
+						await new Promise(requestAnimationFrame);
+						const canvas = document
+							.querySelector('canvas.late-video')!
+							.parentElement!.closest('canvas')!;
+						await new Promise<void>((resolve) => {
+							canvas.addEventListener(
+								'paint',
+								() => {
+									painted = true;
+									resolve();
+								},
+								{once: true},
+							);
+							canvas.requestPaint?.();
+						});
+					}
+
+					return originalFetch(input, init);
+				});
+			try {
+				const still = await renderStillOnWeb({
+					composition,
+					inputProps: {},
+					allowHtmlInCanvas,
+					frame: 25,
+					licenseKey: 'free-license',
+				});
+				const {width, height} = composition;
+				expect(painted).toBe(true);
+				const expected = new OffscreenCanvas(width, height);
+				const ctx = expected.getContext('2d')!;
+				ctx.fillStyle = 'white';
+				ctx.fillRect(0, 0, width, height);
+				if (composition === transitionWithVideo) {
+					ctx.fillStyle = 'rgb(' + sceneAColor(25) + ', 0, 0)';
+					ctx.fillRect(width / 2, 0, width / 2, height);
 				}
 
-				return originalFetch(input, init);
-			});
-		try {
-			const still = await renderStillOnWeb({
-				composition: transitionHtmlInCanvasFrames,
-				inputProps: {video: true},
-				allowHtmlInCanvas,
-				frame: 25,
-				licenseKey: 'free-license',
-			});
-			const {width, height} = transitionHtmlInCanvasFrames;
-			expect(painted).toBe(true);
-			const expected = new OffscreenCanvas(width, height);
-			const ctx = expected.getContext('2d')!;
-			ctx.fillStyle = 'white';
-			ctx.fillRect(0, 0, width / 2, height);
-			ctx.fillStyle = 'rgb(' + sceneAColor(25) + ', 0, 0)';
-			ctx.fillRect(width / 2, 0, width / 2, height);
-			await expectExactPixels(
-				transitionHtmlInCanvasFrames,
-				await expected.convertToBlob(),
-				await still.blob({format: 'png'}),
-			);
-		} finally {
-			spy.mockRestore();
-		}
-	});
+				await expectExactPixels(
+					composition,
+					await expected.convertToBlob(),
+					await still.blob({format: 'png'}),
+				);
+			} finally {
+				spy.mockRestore();
+			}
+		});
+	}
 
 	test(
 		`captures current scenes in every HTML-in-canvas transition frame, native=${allowHtmlInCanvas} (#12559)`,

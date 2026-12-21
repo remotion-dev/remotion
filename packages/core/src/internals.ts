@@ -301,7 +301,6 @@ import {
 	type TimelineContextValue,
 } from './TimelineContext.js';
 import {TrackWithoutSchema} from './Track.js';
-import {TransitionVideoContext} from './transition-video-context.js';
 import {truthy} from './truthy.js';
 import {useBuffering} from './use-buffering.js';
 import {useCropStyle} from './use-crop-style.js';
@@ -369,6 +368,7 @@ import {
 	invalidFolderNameErrorMessage,
 	isFolderNameValid,
 } from './validation/validate-folder-name.js';
+import {VideoFramePaintContext} from './video-frame-paint-context.js';
 import {DurationsContextProvider} from './video/duration-state.js';
 import {useEmitVideoFrame} from './video/emit-video-frame.js';
 import {InnerOffthreadVideo} from './video/OffthreadVideo.js';
@@ -418,7 +418,7 @@ export const Internals = {
 	playbackDiagnostics,
 	registerMediabunnySink,
 	HtmlInCanvasFallback,
-	TransitionVideoContext,
+	VideoFramePaintContext,
 	canPremountInHtmlInCanvas,
 	useHtmlInCanvasUnsupportedMessage,
 	OptimisticEffects,

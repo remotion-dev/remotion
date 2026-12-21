@@ -46,6 +46,7 @@ import {useDelayRender, useReportRenderError} from './use-delay-render.js';
 import {useVideoEnabled} from './use-media-enabled.js';
 import {usePremounting} from './use-premounting.js';
 import {useRemotionEnvironment} from './use-remotion-environment.js';
+import {VideoFramePaintContext} from './video-frame-paint-context.js';
 import {withInteractivitySchema} from './with-interactivity-schema.js';
 
 // IDL: https://github.com/WICG/html-in-canvas#idl-changes
@@ -594,6 +595,14 @@ const HtmlInCanvasContent = forwardRef<
 			return state;
 		}, [continueRender, delayRender, ancestorPaintState]);
 
+		const parentVideoPaint = useContext(VideoFramePaintContext);
+		const onVideoFramePaint = useCallback(() => {
+			// Decoding has finished. Invalidate any in-flight paint and wait for
+			// the new pixels just as we would for a completed nested canvas.
+			const ready = paintState.blockPaint();
+			ready();
+		}, [paintState]);
+
 		const setVisibleCanvasRef = useCallback(
 			(node: HTMLCanvasElement | null) => {
 				if (paintTargetMode === 'copied') {
@@ -1044,6 +1053,7 @@ const HtmlInCanvasContent = forwardRef<
 				) {
 					const {release} = paintState;
 					paintState.release = null;
+					if (release && !ancestorPaintState) parentVideoPaint?.();
 					release?.();
 				}
 
@@ -1071,6 +1081,7 @@ const HtmlInCanvasContent = forwardRef<
 			paintTargetMode,
 			isRendering,
 			paintState,
+			parentVideoPaint,
 			ancestorPaintState,
 		]);
 
@@ -1288,7 +1299,11 @@ const HtmlInCanvasContent = forwardRef<
 									: innerStyle
 							}
 						>
-							{children}
+							<VideoFramePaintContext.Provider
+								value={isRendering ? onVideoFramePaint : null}
+							>
+								{children}
+							</VideoFramePaintContext.Provider>
 						</div>
 						{canvasSiblings}
 					</DefaultPremountContext.Provider>
