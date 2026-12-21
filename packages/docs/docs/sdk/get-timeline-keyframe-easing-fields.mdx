@@ -72,7 +72,7 @@ An `EditorKeyframeEasing`, for example from [`getTimelineKeyframeEasing()`](/doc
 
 ## Return value
 
-A `TimelineKeyframeEasingFields` object. The values of the spring are clamped to [`timelineKeyframeEasingLimits`](/docs/sdk/timeline-keyframe-easing-limits). The control points of the bezier are kept as written, also outside of the limits.
+A `TimelineKeyframeEasingFields` object. The values of the spring are clamped to [`timelineKeyframeEasingLimits`](/docs/sdk/timeline-keyframe-easing-limits). The x values of the bezier are clamped to 0 to 1, as [`Easing.bezier()`](/docs/easing) requires. The y values are kept as written, also outside of the limits.
 
 ### mode
 

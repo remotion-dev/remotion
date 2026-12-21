@@ -53,7 +53,6 @@ test('typing one bezier value keeps the other values outside the graph as writte
 	});
 	expect(view.getByRole('button', {name: 'Y1: -4'})).toBeTruthy();
 	expect(view.getByRole('button', {name: 'Y2: 5'})).toBeTruthy();
-	// The handles are drawn at the edge of the graph.
 	expect(handleTops()).toEqual(edgeTops);
 
 	fireEvent.click(view.getByRole('button', {name: 'X1: 0.2'}));
@@ -66,6 +65,38 @@ test('typing one bezier value keeps the other values outside the graph as writte
 	expect(commitEasing).toHaveBeenLastCalledWith({
 		type: 'bezier',
 		x1: 0.3,
+		y1: -4,
+		x2: 0.8,
+		y2: 5,
+	});
+});
+
+test('confirming a bezier value outside the graph without changing it keeps it', async () => {
+	const {view, commitEasing} = renderEditor({
+		type: 'bezier',
+		x1: 0.2,
+		y1: -4,
+		x2: 0.8,
+		y2: 5,
+	});
+
+	fireEvent.click(view.getByRole('button', {name: 'Y1: -4'}));
+	await act(async () => {});
+	fireEvent.keyDown(view.getByRole('textbox', {name: 'Y1'}), {key: 'Enter'});
+	await act(async () => {});
+	expect(view.queryByRole('textbox', {name: 'Y1'})).toBeNull();
+
+	fireEvent.click(view.getByRole('button', {name: 'Y2: 5'}));
+	await act(async () => {});
+	const input = view.getByRole('textbox', {name: 'Y2'});
+	fireEvent.keyDown(input, {key: 'ArrowUp'});
+	fireEvent.keyDown(input, {key: 'Enter'});
+	await act(async () => {});
+
+	expect(view.queryByRole('textbox', {name: 'Y2'})).toBeNull();
+	expect(commitEasing).toHaveBeenLastCalledWith({
+		type: 'bezier',
+		x1: 0.2,
 		y1: -4,
 		x2: 0.8,
 		y2: 5,

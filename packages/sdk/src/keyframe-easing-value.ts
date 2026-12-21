@@ -56,8 +56,9 @@ const getSpringLimit = (key: SpringNumberKey) => ({
  * The values that the Remotion Studio allows for a bezier or spring easing.
  * Spring values outside are clamped by `getTimelineKeyframeEasingFields()` and
  * `getTimelineKeyframeEasingToWrite()`, and rounded to `decimalPlaces`.
- * Bezier control points are only rounded: an editor clamps the coordinate that
- * the user edits, and draws a control point outside at the edge of the graph.
+ * Bezier x values are clamped to 0 to 1 and y values are only rounded: an
+ * editor clamps the y that the user edits, and draws a control point outside
+ * at the edge of the graph.
  */
 export const timelineKeyframeEasingLimits = {
 	bezier: {
@@ -95,9 +96,16 @@ const isBezierEasing = (
 	return easing.type === 'bezier';
 };
 
+const clampBezierX = (bezier: CubicBezierTuple): CubicBezierTuple => [
+	clamp(bezier[0], 0, 1),
+	bezier[1],
+	clamp(bezier[2], 0, 1),
+	bezier[3],
+];
+
 const easingToBezier = (easing: EditorKeyframeEasing): CubicBezierTuple => {
 	return isBezierEasing(easing)
-		? [easing.x1, easing.y1, easing.x2, easing.y2]
+		? clampBezierX([easing.x1, easing.y1, easing.x2, easing.y2])
 		: LINEAR_BEZIER;
 };
 
@@ -115,7 +123,7 @@ const roundCoordinate = (value: number) =>
 	roundToDecimalPlaces(value, BEZIER_DECIMAL_PLACES);
 
 const serializeBezier = (bezier: CubicBezierTuple): EditorKeyframeEasing => {
-	const rounded = bezier.map(roundCoordinate) as CubicBezierTuple;
+	const rounded = clampBezierX(bezier).map(roundCoordinate) as CubicBezierTuple;
 	if (rounded[0] === rounded[1] && rounded[2] === rounded[3]) {
 		return LINEAR_EASING;
 	}
@@ -182,7 +190,7 @@ type TimelineKeyframeEasingMode = 'bezier' | 'hold' | 'spring';
 /** The fields of an easing editor for one easing. */
 export type TimelineKeyframeEasingFields = {
 	readonly mode: TimelineKeyframeEasingMode;
-	/** The control points `[x1, y1, x2, y2]`, as written, also outside the limits. Linear for an easing that is not a bezier. */
+	/** The control points `[x1, y1, x2, y2]`, with x clamped to 0 to 1 and y as written, also outside the limits. Linear for an easing that is not a bezier. */
 	readonly bezier: [number, number, number, number];
 	/** The spring, clamped to the limits and rounded. The default spring for an easing that is not a spring. */
 	readonly spring: SpringEasing;
@@ -202,8 +210,8 @@ export const getTimelineKeyframeEasingFields = (
 
 /**
  * The easing to write into the source: spring values are clamped to the limits
- * and rounded, bezier control points are rounded, and a bezier on the diagonal
- * becomes linear.
+ * and rounded, bezier x values are clamped to 0 to 1, bezier control points
+ * are rounded, and a bezier on the diagonal becomes linear.
  */
 export const getTimelineKeyframeEasingToWrite = (
 	easing: EditorKeyframeEasing,

@@ -382,7 +382,6 @@ export const EasingPresetPreview: React.FC<{
 const pointFromBezier = (bezier: CubicBezierTuple, handle: HandleIndex) => {
 	const x = handle === 0 ? bezier[0] : bezier[2];
 	const y = handle === 0 ? bezier[1] : bezier[3];
-	// A control point outside the graph is drawn at its edge.
 	return {
 		x: xToSvg(clamp(x, 0, 1)),
 		y: yToSvg(clamp(y, Y_MIN, Y_MAX)),
@@ -642,7 +641,11 @@ export const EasingCurveEditor: React.FC<{
 						? 2
 						: 3;
 			next[index] =
-				coordinate === 'x' ? clamp(value, 0, 1) : clamp(value, Y_MIN, Y_MAX);
+				value === next[index]
+					? value
+					: coordinate === 'x'
+						? clamp(value, 0, 1)
+						: clamp(value, Y_MIN, Y_MAX);
 			setBezierAndPreview(next);
 
 			if (commit) {
@@ -1075,8 +1078,8 @@ export const EasingCurveEditor: React.FC<{
 										setCoordinate(0, 'y', value, true)
 									}
 									onTextChange={() => undefined}
-									min={Y_MIN}
-									max={Y_MAX}
+									min={Math.min(Y_MIN, bezier[1])}
+									max={Math.max(Y_MAX, bezier[1])}
 									step={0.01}
 									formatter={formatNumber}
 									rightAlign={false}
@@ -1125,8 +1128,8 @@ export const EasingCurveEditor: React.FC<{
 										setCoordinate(1, 'y', value, true)
 									}
 									onTextChange={() => undefined}
-									min={Y_MIN}
-									max={Y_MAX}
+									min={Math.min(Y_MIN, bezier[3])}
+									max={Math.max(Y_MAX, bezier[3])}
 									step={0.01}
 									formatter={formatNumber}
 									rightAlign={false}
