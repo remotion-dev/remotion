@@ -19,12 +19,10 @@ export const fitsCropBudget = (width: number, height: number) =>
 	height <= 8192 &&
 	width * height <= maxPixels;
 
-export type ImageCropBuffer = Map<HTMLImageElement, Crop>;
+type Source = HTMLImageElement | HTMLCanvasElement;
+export type ImageCropBuffer = Map<Source, Crop>;
 
-export const releaseCrop = (
-	buffers: ImageCropBuffer,
-	image: HTMLImageElement,
-) => {
+export const releaseCrop = (buffers: ImageCropBuffer, image: Source) => {
 	const crop = buffers.get(image);
 	if (!crop) return;
 	crop.cached?.clear();
@@ -36,7 +34,7 @@ export const releaseCrop = (
 // Also cap the number of DOM nodes retained for very small thumbnails.
 const acquireCrop = (
 	buffers: ImageCropBuffer,
-	image: HTMLImageElement,
+	image: Source,
 	width: number,
 	height: number,
 ) => {
@@ -70,6 +68,73 @@ const acquireCrop = (
 	const crop: Crop = {current: context, cached: null};
 	buffers.set(image, crop);
 	return crop;
+};
+
+// A rounded clip can force Chromium to rasterize a scaled canvas before
+// rotating it. A rectangular clip keeps the direct texture sampling path.
+export const drawRoundedCanvas = ({
+	ctx,
+	canvas,
+	fit,
+	style,
+	buffers,
+}: {
+	ctx: OffscreenCanvasRenderingContext2D;
+	canvas: HTMLCanvasElement;
+	fit: ObjectFitResult;
+	style: CSSStyleDeclaration;
+	buffers: ImageCropBuffer;
+}) => {
+	const {destWidth, destHeight, destX, destY} = fit;
+	if (
+		destWidth >= canvas.width ||
+		destHeight >= canvas.height ||
+		style.imageRendering !== 'auto' ||
+		!ctx.imageSmoothingEnabled ||
+		ctx.imageSmoothingQuality !== 'low' ||
+		style.padding !== '0px' ||
+		style.borderWidth !== '0px' ||
+		ctx.filter !== 'none'
+	)
+		return false;
+	const {a, b, c, d} = ctx.getTransform();
+	if (!a || !b || a !== d || b !== -c) return false;
+	if (style.borderRadius === '0px') {
+		const parent = canvas.parentElement;
+		if (!parent) return false;
+		const outer = getComputedStyle(parent);
+		if (
+			outer.borderRadius === '0px' ||
+			outer.overflow !== 'hidden' ||
+			outer.padding !== '0px' ||
+			outer.borderWidth !== '0px'
+		)
+			return false;
+		const child = canvas.getBoundingClientRect();
+		const clip = parent.getBoundingClientRect();
+		if (
+			child.x !== clip.x ||
+			child.y !== clip.y ||
+			child.width !== clip.width ||
+			child.height !== clip.height
+		)
+			return false;
+	}
+
+	const length = Math.hypot(a, b);
+	const scale = Math.abs(length - 1) < 1e-6 ? 1 : length;
+	const width = destWidth * scale;
+	const height = destHeight * scale;
+	const w = Math.ceil(width);
+	const h = Math.ceil(height);
+	if (!fitsCropBudget(w, h)) return false;
+	const layer = acquireCrop(buffers, canvas, w, h)?.current;
+	if (!layer) return false;
+	// Only reuse the backing allocation. A canvas can change every frame.
+	layer.clearRect(0, 0, w, h);
+	layer.drawImage(canvas, 0, 0, width, height);
+	ctx.drawImage(layer.canvas, destX, destY, w / scale, h / scale);
+	return true;
 };
 
 // Chromium samples a clipped CSS image differently from a whole image

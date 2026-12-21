@@ -257,6 +257,7 @@ import {
 	rotatedCanvas,
 	rotatingFullFrameCanvas,
 } from './fixtures/rotated-canvas';
+import {roundedChart} from './fixtures/rounded-chart';
 import {scaleFixture} from './fixtures/scale';
 import {scaledFade, scalePrecomposeFixture} from './fixtures/scale-precompose';
 import {scaledBaseline} from './fixtures/scaled-baseline';
@@ -482,6 +483,7 @@ export const Root: React.FC = () => {
 			<Composition {...htmlInCanvasNestedFrames} />
 			<Composition {...htmlInCanvasResize} />
 			<Composition {...imageDownscale} />
+			<Composition {...roundedChart} />
 			<Composition {...objectFit} />
 			<Composition {...offlineRecovery} />
 			<Composition {...mediaSourceLifetime} />
