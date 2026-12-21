@@ -6,6 +6,7 @@ import {
 	getBoundedKeyframeDragDelta,
 	getEditorKeyframeMoves,
 	getMovedEditorKeyframeOptimisticValue,
+	getMovedEditorKeyframeStatus,
 	type EditorKeyframeMoveTarget,
 } from './keyframe-move';
 import {hasKeyframeAtSourceFrame} from './keyframe-navigation';
@@ -24,7 +25,7 @@ import type {
 	EditorSelectionInteraction,
 	EditorSelectionItem,
 } from './selection';
-import {getEditorSelectionItemKey} from './selection';
+import {getEditorNodePathInfoKey, getEditorSelectionItemKey} from './selection';
 
 const DRAG_THRESHOLD_PX = 3;
 
@@ -121,10 +122,12 @@ const getKeyframesToDrag = ({
 const getSelectionAfterDrag = ({
 	delta,
 	keyframes,
+	groupsByNodePath,
 	selectedItems,
 }: {
 	readonly delta: number;
 	readonly keyframes: readonly KeyframeSelection[];
+	readonly groupsByNodePath: ReadonlyMap<string, DragGroup>;
 	readonly selectedItems: readonly EditorSelectionItem[];
 }): EditorSelectionItem[] | null => {
 	const movedKeys = new Set(keyframes.map(getEditorSelectionItemKey));
@@ -144,24 +147,53 @@ const getSelectionAfterDrag = ({
 	};
 
 	const items = new Map(
-		selectedItems.map((selection) => {
-			const item =
-				selection.type === 'keyframe'
-					? {
-							...selection,
-							frame: getFrame(selection.nodePathInfo, selection.frame),
-						}
-					: selection.type === 'easing'
-						? {
-								...selection,
-								fromFrame: getFrame(
-									selection.nodePathInfo,
-									selection.fromFrame,
-								),
-								toFrame: getFrame(selection.nodePathInfo, selection.toFrame),
-							}
-						: selection;
-			return [getEditorSelectionItemKey(item), item];
+		selectedItems.map((selection): [string, EditorSelectionItem] => {
+			if (selection.type === 'keyframe') {
+				const keyframe = {
+					...selection,
+					frame: getFrame(selection.nodePathInfo, selection.frame),
+				};
+				return [getEditorSelectionItemKey(keyframe), keyframe];
+			}
+
+			if (selection.type !== 'easing') {
+				return [getEditorSelectionItemKey(selection), selection];
+			}
+
+			// The segment index follows the order of the keyframes, which changes
+			// when a keyframe is moved past another one.
+			let {segmentIndex} = selection;
+			const group = groupsByNodePath.get(
+				getEditorNodePathInfoKey(selection.nodePathInfo),
+			);
+			if (group !== undefined) {
+				const {propStatus} = group.targets[0];
+				const sourceFrame = getEditorKeyframeSourceFrame({
+					track: group.prop.track,
+					propStatus,
+					frame: selection.fromFrame,
+				});
+				const movedSourceFrame =
+					getEditorKeyframeMoves(group.targets, delta).find(
+						(move) => move.fromFrame === sourceFrame,
+					)?.toFrame ?? sourceFrame;
+				const index = getMovedEditorKeyframeStatus({
+					targets: group.targets,
+					delta,
+				}).keyframes.findIndex(({frame}) => frame === movedSourceFrame);
+				if (index !== -1 && index !== segmentIndex) {
+					segmentIndex = index;
+					changed = true;
+				}
+			}
+
+			const easing = {
+				...selection,
+				fromFrame: getFrame(selection.nodePathInfo, selection.fromFrame),
+				toFrame: getFrame(selection.nodePathInfo, selection.toFrame),
+				segmentIndex,
+			};
+			return [getEditorSelectionItemKey(easing), easing];
 		}),
 	);
 
@@ -259,6 +291,7 @@ export const startTimelineKeyframeDrag = ({
 
 	const startClientX = event.clientX;
 	const movedKeyframes: KeyframeSelection[] = [];
+	const groupsByNodePath = new Map<string, DragGroup>();
 	let groups: DragGroup[] | null = null;
 	let dragged = false;
 	let delta = 0;
@@ -299,6 +332,10 @@ export const startTimelineKeyframeDrag = ({
 				sourceFrame,
 				keyframePlaybackRate: prop.track.keyframePlaybackRate,
 			});
+			groupsByNodePath.set(
+				getEditorNodePathInfoKey(keyframe.nodePathInfo),
+				group,
+			);
 			movedKeyframes.push(keyframe);
 		}
 
@@ -403,6 +440,7 @@ export const startTimelineKeyframeDrag = ({
 					selectedItems: getSelectionAfterDrag({
 						delta,
 						keyframes: movedKeyframes,
+						groupsByNodePath,
 						selectedItems: getSelectedItems().filter(
 							(selection) =>
 								!isKeyframe ||
