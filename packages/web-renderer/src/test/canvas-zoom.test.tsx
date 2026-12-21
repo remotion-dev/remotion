@@ -96,6 +96,8 @@ test.runIf(server.browser === 'chromium')(
 		const clipped = {
 			...composition,
 			id: 'ClippedChart',
+			width: 192,
+			height: 108,
 			component: ClippedChart,
 			durationInFrames: 8,
 		};
