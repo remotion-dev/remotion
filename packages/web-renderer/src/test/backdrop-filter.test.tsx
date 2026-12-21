@@ -195,7 +195,8 @@ test.runIf(server.browser === 'chromium')(
 	'samples parent paint and earlier siblings inside nested backdrop roots',
 	async () => {
 		await expectNativePixels({
-			columns: 4,
+			// Two columns fit all 22 frames without allocating blank cells.
+			columns: 2,
 			cases: Array.from(
 				{length: nestedBackdrop.durationInFrames},
 				(_, frame) => ({composition: nestedBackdrop, frame}),

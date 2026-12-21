@@ -470,7 +470,7 @@ const NestedBackdrop = () => {
 export const nestedBackdrop = {
 	id: 'nested-backdrop',
 	component: NestedBackdrop,
-	width: 192,
+	width: 188,
 	height: 112,
 	fps: 30,
 	durationInFrames: 22,
