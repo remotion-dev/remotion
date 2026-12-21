@@ -57,7 +57,7 @@ export const calculateObjectFit = ({
 	intrinsicSize,
 }: {
 	objectFit: ObjectFit;
-	visibleOverflow?: {x: boolean; y: boolean};
+	visibleOverflow: {x: boolean; y: boolean} | null;
 	quantizePosition: boolean | null;
 	objectPosition: string;
 	snapOrigin: {left: number; top: number} | null;

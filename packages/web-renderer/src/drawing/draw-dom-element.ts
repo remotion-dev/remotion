@@ -580,7 +580,7 @@ const drawReplacedElement = async ({
 						x: computedStyle.overflowX === 'visible',
 						y: computedStyle.overflowY === 'visible',
 					}
-				: undefined,
+				: null,
 		quantizePosition: snapImage,
 		objectFit,
 		objectPosition: computedStyle.objectPosition,
