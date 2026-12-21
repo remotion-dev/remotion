@@ -1,9 +1,14 @@
 import {expect, test, vi} from 'vitest';
+import {page} from 'vitest/browser';
 import {drawDomElement} from '../drawing/draw-dom-element';
 import {makeInternalState} from '../internal-state';
 import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
-import {expectNativePixels} from './expect-native-pixels';
+import {
+	expectExactPixels,
+	expectNativePixels,
+	makeNativeGrid,
+} from './expect-native-pixels';
 import {
 	ImageDownscale,
 	imageDownscale,
@@ -22,34 +27,39 @@ test('matches native downscaled raster images', async (t) => {
 	// later still. Give each reference a fresh URL for identical PNG bytes.
 	// Keep the export URL unchanged across sizes and revisit frame zero.
 	const png = await (await fetch(makeImage())).blob();
-	// Include each fit, an off-center crop, and fractional placement.
-	for (const frame of [0, 2, 5, 6, 7, 9, 10, 13, 22, 0]) {
+	const cases = [0, 2, 5, 6, 7, 9, 10, 13, 22, 0].map((frame, index) => {
 		const source = URL.createObjectURL(png);
 		t.onTestFinished(() => URL.revokeObjectURL(source));
-		const reference = await captureNativeReference(
-			{
+		return {
+			composition: {
 				...imageDownscale,
+				id: 'image-downscale-' + index,
 				component: () => <ImageDownscale source={source} magnified={null} />,
 			},
 			frame,
-			{
-				omitBackground: false,
-			},
-		);
-		const actual = await (
-			await renderStillOnWeb({
-				composition: imageDownscale,
-				frame,
-				licenseKey: 'free-license',
-				inputProps: {},
-				allowHtmlInCanvas: false,
-			})
-		).blob({format: 'png'});
-		expect(
-			(await compareNativePixels(reference, actual)).mismatchedPixels,
-			`image-downscale frame ${frame}`,
-		).toBe(0);
+		};
+	});
+	// An extra row shifts Chromium's fractional image sampling along Y.
+	const grid = makeNativeGrid({columns: cases.length, cases}, 'white');
+	const {innerWidth, innerHeight} = window;
+	t.onTestFinished(() => page.viewport(innerWidth, innerHeight));
+	await page.viewport(grid.width, grid.height);
+	const reference = await captureNativeReference(grid, 0, {
+		omitBackground: false,
+	});
+	const actual = new OffscreenCanvas(grid.width, grid.height).getContext('2d')!;
+	for (const [index, {frame}] of cases.entries()) {
+		const still = await renderStillOnWeb({
+			composition: imageDownscale,
+			frame,
+			licenseKey: 'free-license',
+			inputProps: {},
+			allowHtmlInCanvas: false,
+		});
+		actual.drawImage(await still.canvas(), index * grid.cellWidth, 0);
 	}
+
+	await expectExactPixels(grid, reference, await actual.canvas.convertToBlob());
 });
 
 test('magnified crops do not sample across the visible source edges', async (t) => {
@@ -58,50 +68,19 @@ test('magnified crops do not sample across the visible source edges', async (t) 
 		return;
 	}
 
-	const composition = {
-		...imageDownscale,
-		width: 450,
-		height: 340,
-		durationInFrames: magnifiedCrops.length,
-		component: () => <ImageDownscale magnified source={null} />,
-	};
-	for (let frame = 0; frame < composition.durationInFrames; frame++) {
-		const reference = await captureNativeReference(
-			{
-				...composition,
-				width: composition.width * 2,
-				height: composition.height * 2,
-				component: () => (
-					<div
-						style={{
-							position: 'absolute',
-							width: composition.width,
-							height: composition.height,
-							transform: 'scale(2)',
-							transformOrigin: 'top left',
-						}}
-					>
-						<ImageDownscale magnified source={null} />
-					</div>
-				),
+	// Keep two CSS pixels of white beyond the image at (16, 16).
+	for (const [frame, crop] of magnifiedCrops.entries()) {
+		await expectNativePixels({
+			composition: {
+				...imageDownscale,
+				width: ('width' in crop ? crop.width : 160) + 18,
+				height: ('height' in crop ? crop.height : 120) + 18,
+				durationInFrames: magnifiedCrops.length,
+				component: () => <ImageDownscale magnified source={null} />,
 			},
 			frame,
-			{omitBackground: false},
-		);
-		const actual = await (
-			await renderStillOnWeb({
-				composition,
-				frame,
-				scale: 2,
-				licenseKey: 'free-license',
-				inputProps: {},
-				allowHtmlInCanvas: false,
-			})
-		).blob({format: 'png'});
-		expect(
-			(await compareNativePixels(reference, actual)).mismatchedPixels,
-			`magnified crop frame ${frame}`,
-		).toBe(0);
+			scale: 2,
+		});
 	}
 });
 
@@ -561,13 +540,9 @@ test('moves the rounded image clip and crop on the same layout grid', async (t) 
 
 test('matches cover images when the image or its wrapper scales or rotates', async (t) => {
 	if (t.task.file.projectName !== 'chromium') return t.skip();
-	for (const frames of [
-		[14, 15, 16, 17, 18, 19, 20, 21],
-		[25, 26, 27, 28, 29, 30, 31],
-	]) {
-		await expectNativePixels({
-			columns: 4,
-			cases: frames.map((frame) => ({composition: imageDownscale, frame})),
-		});
-	}
+	const frames = [14, 15, 16, 17, 18, 19, 20, 21, 25, 26, 27, 28, 29, 30, 31];
+	await expectNativePixels({
+		columns: 5,
+		cases: frames.map((frame) => ({composition: imageDownscale, frame})),
+	});
 });
