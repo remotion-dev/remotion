@@ -309,8 +309,20 @@ export const TimelineEffectPropValue: React.FC<{
 			);
 		}
 
-		if (effectStatus.reason === 'not-call-expression') {
+		if (
+			effectStatus.reason === 'not-call-expression' ||
+			effectStatus.reason === 'effects-not-inline'
+		) {
 			return <UnsupportedStatus label="not inline" formattedValue={false} />;
+		}
+
+		if (effectStatus.reason === 'overridden-by-spread') {
+			return (
+				<UnsupportedStatus
+					label="overridden by spread"
+					formattedValue={false}
+				/>
+			);
 		}
 
 		if (effectStatus.reason === 'not-found') {

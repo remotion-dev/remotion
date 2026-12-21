@@ -106,7 +106,11 @@ const readPixels = (studio: FrameLocator) =>
 			}),
 		);
 
-const openLayers = async (page: Page) => {
+const openLayers = async (
+	page: Page,
+	layersSource = makeSource(initial),
+	firstLayer = 'Single',
+) => {
 	await page.addInitScript(
 		(files) => {
 			(
@@ -123,13 +127,13 @@ export const RemotionRoot = () => (
 	<Composition id="Layers" component={Layers} durationInFrames={100} fps={30} width={1280} height={720} />
 );
 `,
-			'/project/src/Layers.tsx': makeSource(initial),
+			'/project/src/Layers.tsx': layersSource,
 		},
 	);
 	await page.goto('/');
 	const studio = page.frameLocator('iframe');
 	await studio.locator('[data-compname="Layers"]').click();
-	await expect(clip(studio, 'Single')).toBeVisible();
+	await expect(clip(studio, firstLayer)).toBeVisible();
 	return studio;
 };
 
@@ -332,6 +336,70 @@ test('effects of several layers are deleted and reordered', async ({page}) => {
 		state.twin = [];
 		await expectSource();
 		await expectPixels([0.75, 1, 1, 0, 0]);
+	});
+});
+
+test('effects that the source does not let change are not offered for editing', async ({
+	page,
+}) => {
+	const source = `import React from 'react';
+import {blur} from '@remotion/effects/blur';
+import {brightness} from '@remotion/effects/brightness';
+import {invert} from '@remotion/effects/invert';
+import {Solid} from 'remotion';
+
+const shared = [brightness({amount: 0.5})];
+const rest = {};
+
+export const Layers: React.FC = () => (
+	<>
+		<Solid name="Spread" width={100} height={100} color="black" effects={[invert({}), ...shared, blur({radius: 2})]} />
+		<Solid name="SpreadAfter" width={100} height={100} color="black" effects={[invert({})]} {...rest} />
+		<Solid name="SharedArray" width={100} height={100} color="black" effects={shared} />
+	</>
+);
+`;
+	const studio = await openLayers(page, source, 'Spread');
+	const addEffect = studio.getByRole('button', {
+		name: 'Add effect',
+		exact: true,
+	});
+
+	await test.step('Add effect is disabled for effects after a spread and for a shared array', async () => {
+		await clip(studio, 'Spread').click();
+		await expect(addEffect).toBeEnabled();
+		await clip(studio, 'SpreadAfter').click();
+		await expect(addEffect).toBeDisabled();
+		await clip(studio, 'SharedArray').click();
+		await expect(addEffect).toBeDisabled();
+	});
+
+	await test.step('a selection that includes an effect from a spread is not dragged, a movable effect is', async () => {
+		await clip(studio, 'Spread').click();
+		await page.keyboard.press('e');
+		await page.keyboard.press('Escape');
+		await studio
+			.locator('[aria-label="Expand Effects section"]')
+			.first()
+			.click();
+		await timelineEffect(studio, 'brightness()').click();
+		await timelineEffect(studio, 'blur()').click({
+			modifiers: ['ControlOrMeta'],
+		});
+		const from = await rowPoint(timelineEffect(studio, 'blur()'));
+		const to = await rowPoint(timelineEffect(studio, 'invert()'));
+		await pressAndMove(page, from, {x: to.x, y: to.top + 3});
+		await expect(
+			studio.locator('[data-remotion-effect-drop-indicator]'),
+		).toHaveCount(0);
+		await page.mouse.up();
+
+		await timelineEffect(studio, 'blur()').click();
+		await pressAndMove(page, from, {x: to.x, y: to.top + 3});
+		await page.mouse.up();
+		await expect
+			.poll(async () => (await readSource(page)).replace(/\s+/g, ''))
+			.toContain('effects={[blur({radius:2}),invert({}),...shared]}');
 	});
 });
 

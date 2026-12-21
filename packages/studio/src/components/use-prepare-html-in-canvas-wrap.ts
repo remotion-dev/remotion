@@ -165,7 +165,12 @@ export const usePrepareHtmlInCanvasWrap = () => {
 			});
 			if (
 				!track ||
-				!getEffectAddition({sequence: track.sequence, nodePathInfo}).canAdd
+				// The wrapper gets new effects, the effects of the layer stay unchanged.
+				!getEffectAddition({
+					sequence: track.sequence,
+					nodePathInfo,
+					effectsSource: null,
+				}).canAdd
 			) {
 				return null;
 			}

@@ -10,6 +10,7 @@ import type {
 import type {
 	CanUpdateEffectPropsResponse,
 	CanUpdateSequencePropSource,
+	EffectsSource,
 	SequenceNodePath,
 	InteractivitySchema,
 } from 'remotion';
@@ -50,6 +51,31 @@ export const findEffectsAttr = (
 	}
 
 	return null;
+};
+
+export const getEffectsSource = (
+	attributes: JSXOpeningElement['attributes'],
+): EffectsSource => {
+	const attr = findEffectsAttr(attributes);
+	if (attr === null) {
+		return 'editable';
+	}
+
+	const lastSpread = attributes
+		.map((attribute) => attribute.type === 'JSXSpreadAttribute')
+		.lastIndexOf(true);
+	if (attributes.indexOf(attr) < lastSpread) {
+		return 'overridden-by-spread';
+	}
+
+	if (
+		attr.value?.type !== 'JSXExpressionContainer' ||
+		attr.value.expression.type !== 'ArrayExpression'
+	) {
+		return 'effects-not-inline';
+	}
+
+	return 'editable';
 };
 
 export const findEffectCallExpression = ({
@@ -253,6 +279,11 @@ export const computeEffectPropStatus = ({
 	keys: string[];
 	videoConfigValues: VideoConfigIdentifierValues;
 }): CanUpdateEffectPropsResponse => {
+	const effectsSource = getEffectsSource(jsx.attributes);
+	if (effectsSource !== 'editable') {
+		return {canUpdate: false, effectIndex, reason: effectsSource};
+	}
+
 	const attr = findEffectsAttr(jsx.attributes);
 	const elements = getEffectsArrayElements(attr);
 

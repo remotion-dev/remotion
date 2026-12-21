@@ -23,6 +23,7 @@ import {
 	WHITE,
 	WHITE_ALPHA_06,
 } from '../helpers/colors';
+import {getEffectsSource} from '../helpers/get-effects-source';
 import {
 	FOCUS_VISIBLE_ONLY_CLASS_NAME,
 	HOVERABLE_CLASS_NAME,
@@ -268,6 +269,9 @@ export const EffectPicker: React.FC<{
 	const propStatuses = useContext(
 		Internals.VisualModePropStatusesSubscriptionContext,
 	);
+	const {propStatuses: visualModePropStatuses} = useContext(
+		Internals.VisualModePropStatusesContext,
+	);
 	const {previewServerState} = useContext(StudioServerConnectionCtx);
 	const {selectItems} = useTimelineSelection();
 	const addEffect = useAddEffect();
@@ -285,7 +289,14 @@ export const EffectPicker: React.FC<{
 		isStudioSelectionEnabled() &&
 		canUseEffectOperations() &&
 		track !== null &&
-		getEffectAddition({sequence: track.sequence, nodePathInfo}).canAdd;
+		getEffectAddition({
+			sequence: track.sequence,
+			nodePathInfo,
+			effectsSource: getEffectsSource(
+				visualModePropStatuses,
+				nodePathInfo.sequenceSubscriptionKey,
+			),
+		}).canAdd;
 	const runtimeValues =
 		canAddEffects && nodePathInfo.supportsEffects
 			? (track?.sequence.controls?.runtimeValues ?? null)

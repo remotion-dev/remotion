@@ -13,6 +13,7 @@ import {Internals, type TSequence} from 'remotion';
 import type {CodePosition} from '../error-overlay/react-overlay/utils/get-source-map';
 import {StudioServerConnectionCtx} from '../helpers/client-id';
 import {BLUE, LIGHT_TEXT, WHITE} from '../helpers/colors';
+import {getEffectsSource} from '../helpers/get-effects-source';
 import {getPreviewFileType} from '../helpers/get-preview-file-type';
 import type {SequenceNodePathInfo} from '../helpers/get-timeline-sequence-sort-key';
 import {NO_HOVER_BACKGROUND_STYLE} from '../helpers/hoverable';
@@ -1010,10 +1011,21 @@ export const InspectorSequenceSection: React.FC<{
 		revealPendingCaption();
 	}, [inlineCaptions, revealPendingCaption]);
 
-	const canApplyEffects = getEffectAddition({sequence, nodePathInfo}).canAdd;
+	const canApplyEffects = getEffectAddition({
+		sequence,
+		nodePathInfo,
+		effectsSource: null,
+	}).canAdd;
 	const showEffectsSection = canApplyEffects || hasEffects;
 	const canAddEffect =
-		canApplyEffects &&
+		getEffectAddition({
+			sequence,
+			nodePathInfo,
+			effectsSource: getEffectsSource(
+				propStatuses,
+				nodePathInfo.sequenceSubscriptionKey,
+			),
+		}).canAdd &&
 		previewServerState.type === 'connected' &&
 		isStudioInteractivityEnabled() &&
 		Boolean(validatedLocation.source);

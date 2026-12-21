@@ -691,7 +691,20 @@ export const TimelineEffectItem: React.FC<{
 			const effectIndices = getTimelineEffectReorderSelection({
 				draggedItem: {type: 'sequence-effect', nodePathInfo, i: effectIndex},
 				selectedItems: currentSelection.current.selectedItems,
+				effects: effects.map((_, i) => ({
+					canReorder:
+						getProjectedEffectPropStatuses({
+							propStatuses,
+							nodePath,
+							effectIndex: i,
+						}).type === 'can-update-effect',
+				})),
 			});
+			if (effectIndices === null) {
+				e.preventDefault();
+				return;
+			}
+
 			const dragData = {nodePathKey, effectIndices};
 			clearEffectDropIndicator();
 			currentEffectDrag = dragData;
@@ -702,7 +715,16 @@ export const TimelineEffectItem: React.FC<{
 			);
 			e.stopPropagation();
 		},
-		[canReorder, currentSelection, effectIndex, nodePathInfo, nodePathKey],
+		[
+			canReorder,
+			currentSelection,
+			effectIndex,
+			effects,
+			nodePath,
+			nodePathInfo,
+			nodePathKey,
+			propStatuses,
+		],
 	);
 
 	const onDragEnd = useCallback(() => {

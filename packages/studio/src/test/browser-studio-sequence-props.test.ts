@@ -61,6 +61,7 @@ test('routes sequence prop operations through remotion.new', async () => {
 				nodePath,
 				status: {
 					durationDependentKeyframes: null,
+					effectsSource: 'editable',
 					canUpdate: true,
 					props: {
 						from: {
@@ -165,6 +166,7 @@ test('batches server sequence prop subscriptions into one request', async () => 
 							},
 							status: {
 								durationDependentKeyframes: null,
+								effectsSource: 'editable',
 								canUpdate: true,
 								props: {
 									from: {

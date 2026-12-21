@@ -393,6 +393,7 @@ test('queued property undo stays visible when the earlier save response arrives'
 		canUpdate: true,
 		props: {},
 		durationDependentKeyframes: null,
+		effectsSource: 'editable',
 		effects: [
 			{
 				canUpdate: true,
@@ -748,6 +749,7 @@ test('animated paste and duplication preserve keyframes through settlement', asy
 		canUpdate: true,
 		props: {},
 		durationDependentKeyframes: null,
+		effectsSource: 'editable',
 		effects: [0, 1].map((effectIndex) => ({
 			canUpdate: true,
 			effectIndex,
