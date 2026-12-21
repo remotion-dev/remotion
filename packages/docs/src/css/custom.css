@@ -16,7 +16,8 @@
 	-moz-osx-font-smoothing: grayscale; /* Firefox */
 }
 
-:where(.license-quiz, .license-quiz *) {
+:where(.license-quiz, .expert-application),
+:where(.license-quiz, .expert-application) * {
 	font-feature-settings:
 		'kern' 1,
 		'ss02' 1,
