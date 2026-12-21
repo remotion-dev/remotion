@@ -287,7 +287,13 @@ export const drawElement = async ({
 			ctx: context,
 			element,
 			style: computedStyle,
-			rect,
+			// Snap the background independently of the caption's glyph positions.
+			rect:
+				!hasCssTransform &&
+				scale === 1 &&
+				![rect.left, rect.top, rect.width, rect.height].every(Number.isInteger)
+					? snapGradientBox(rect)
+					: rect,
 			corners: borderRadius,
 		}));
 	if (!hidden && !paintedRoundedFill && !shadowBox) {
