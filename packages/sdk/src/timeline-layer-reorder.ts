@@ -59,6 +59,26 @@ export type TimelineLayerReorderTarget =
 	  };
 
 /**
+ * The position of each layer among the layers of the same parent, in the
+ * order of `layers`. This is the `siblingIndex` that
+ * `getTimelineLayerReorderSources()` and `getTimelineLayerReorderTarget()`
+ * take.
+ */
+export const getTimelineLayerSiblingIndexes = ({
+	layers,
+}: {
+	/** The layers of the timeline, in the order of their rows. */
+	readonly layers: readonly EditorLayer[];
+}): number[] => {
+	const counts = new Map<string | null, number>();
+	return layers.map(({sequence}) => {
+		const index = counts.get(sequence.parent) ?? 0;
+		counts.set(sequence.parent, index + 1);
+		return index;
+	});
+};
+
+/**
  * The layers that move when a layer row is dragged: the selected layers if
  * the dragged layer is one of them, otherwise only the dragged layer. They
  * must be in `rows`, share the parent and the file of the dragged layer, and

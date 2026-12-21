@@ -31,14 +31,15 @@ export type TimelineSeriesReorderSourcesResult<Item extends EditorLayer> =
 			readonly reason: TimelineLayerReorderReason;
 	  };
 
-export type TimelineSeriesReorderTarget<Item extends EditorLayer> =
+export type TimelineSeriesReorderTarget =
 	| {
 			readonly canDrop: true;
-			/** The clip to drop before or after, `null` if the series has no other clip. */
-			readonly item: Item | null;
+			/**
+			 * The clip to drop before or after, `null` if the clips are already
+			 * in this order and nothing is written.
+			 */
+			readonly target: SequenceNodePathInfo | null;
 			readonly position: 'before' | 'after';
-			/** `false` if the clips are already in this order. */
-			readonly changesOrder: boolean;
 	  }
 	| {
 			readonly canDrop: false;
@@ -126,7 +127,7 @@ export const getTimelineSeriesReorderTarget = <Item extends EditorLayer>({
 }: {
 	readonly sources: TimelineSeriesReorderSources<Item>;
 	readonly seamIndex: number;
-}): TimelineSeriesReorderTarget<Item> => {
+}): TimelineSeriesReorderTarget => {
 	const candidates = siblings.flatMap((item, index) =>
 		sourceIndexes.includes(index) ? [] : [{item, index}],
 	);
@@ -153,34 +154,31 @@ export const getTimelineSeriesReorderTarget = <Item extends EditorLayer>({
 		(item, index) => item !== siblings[index],
 	);
 	const next = candidates[insertionIndex];
-	const candidate = next ?? candidates.at(-1);
-	const candidateNodePathInfo = candidate?.item.nodePathInfo;
-	if (changesOrder) {
-		if (!candidateNodePathInfo) {
-			return {canDrop: false, reason: 'not-linked-to-source'};
-		}
-
-		if (candidateNodePathInfo.numberOfSequencesWithThisNodePath !== 1) {
-			return {canDrop: false, reason: 'repeated'};
-		}
-
-		if (
-			sourceInfos.some(
-				(info) =>
-					!areEditorSequenceNodesJsxSiblings({
-						source: info.sequenceSubscriptionKey,
-						target: candidateNodePathInfo.sequenceSubscriptionKey,
-					}),
-			)
-		) {
-			return {canDrop: false, reason: 'not-sibling'};
-		}
+	const position = next ? 'before' : 'after';
+	if (!changesOrder) {
+		return {canDrop: true, target: null, position};
 	}
 
-	return {
-		canDrop: true,
-		item: candidate?.item ?? null,
-		position: next ? 'before' : 'after',
-		changesOrder,
-	};
+	const candidateNodePathInfo = (next ?? candidates.at(-1))?.item.nodePathInfo;
+	if (!candidateNodePathInfo) {
+		return {canDrop: false, reason: 'not-linked-to-source'};
+	}
+
+	if (candidateNodePathInfo.numberOfSequencesWithThisNodePath !== 1) {
+		return {canDrop: false, reason: 'repeated'};
+	}
+
+	if (
+		sourceInfos.some(
+			(info) =>
+				!areEditorSequenceNodesJsxSiblings({
+					source: info.sequenceSubscriptionKey,
+					target: candidateNodePathInfo.sequenceSubscriptionKey,
+				}),
+		)
+	) {
+		return {canDrop: false, reason: 'not-sibling'};
+	}
+
+	return {canDrop: true, target: candidateNodePathInfo, position};
 };

@@ -1,6 +1,7 @@
 import {
 	getTimelineSeriesReorderSources,
 	getTimelineSeriesReorderTarget,
+	type SequenceNodePathInfo,
 } from '@remotion/sdk';
 import type {ReorderSequencePosition} from '@remotion/studio-shared';
 import {useCallback, useContext, useEffect, useRef, useState} from 'react';
@@ -98,9 +99,8 @@ export const useSeriesReorder = (
 			let previousUserSelect = '';
 			let previousWebkitUserSelect = '';
 			let dropTarget: {
-				item: TimelineTrackWithDisplayGroup | null;
+				target: SequenceNodePathInfo | null;
 				position: ReorderSequencePosition;
-				changesOrder: boolean;
 			} | null = null;
 
 			const updateDropTarget = () => {
@@ -237,11 +237,7 @@ export const useSeriesReorder = (
 					setTimeout(() => {
 						suppressNextClick.current = false;
 					}, 0);
-					if (
-						!released ||
-						!dropTarget?.changesOrder ||
-						!dropTarget.item?.nodePathInfo
-					) {
+					if (!released || !dropTarget?.target) {
 						return;
 					}
 
@@ -250,8 +246,7 @@ export const useSeriesReorder = (
 						sourceNodePaths: sourceInfos.map(
 							(info) => info.sequenceSubscriptionKey,
 						),
-						targetNodePath:
-							dropTarget.item.nodePathInfo.sequenceSubscriptionKey,
+						targetNodePath: dropTarget.target.sequenceSubscriptionKey,
 						position: dropTarget.position,
 						clientId: previewServerState.clientId,
 					})

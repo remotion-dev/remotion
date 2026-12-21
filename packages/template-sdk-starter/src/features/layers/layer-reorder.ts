@@ -1,6 +1,7 @@
 import {
   getTimelineLayerReorderSources,
   getTimelineLayerReorderTarget,
+  getTimelineLayerSiblingIndexes,
   getTimelineSeriesReorderSources,
   getTimelineSeriesReorderTarget,
   type EditorLayer,
@@ -26,14 +27,15 @@ export type LayerReorder = {
   readonly position: "before" | "after";
 };
 
-// Like the timeline of Remotion Studio, a row counts among the rows of its parent.
 const getRows = (layers: readonly ResolvedLayer[]) => {
-  const counts = new Map<string | null, number>();
-  return layers.map((layer) => {
-    const siblingIndex = counts.get(layer.track.sequence.parent) ?? 0;
-    counts.set(layer.track.sequence.parent, siblingIndex + 1);
-    return { layer, track: layer.track, siblingIndex };
+  const siblingIndexes = getTimelineLayerSiblingIndexes({
+    layers: layers.map(({ track }) => track),
   });
+  return layers.map((layer, index) => ({
+    layer,
+    track: layer.track,
+    siblingIndex: siblingIndexes[index],
+  }));
 };
 
 const toNode = ({
@@ -162,7 +164,7 @@ export const getLayerReorder = ({
       return drop;
     }
 
-    if (!drop.changesOrder || !drop.item?.nodePathInfo) {
+    if (drop.target === null) {
       return { canDrop: false, reason: "no-change" };
     }
 
@@ -172,7 +174,7 @@ export const getLayerReorder = ({
         nodes: sources.sources.sourceInfos.map((info) =>
           toNode(info.sequenceSubscriptionKey),
         ),
-        target: toNode(drop.item.nodePathInfo.sequenceSubscriptionKey),
+        target: toNode(drop.target.sequenceSubscriptionKey),
         position: drop.position,
       },
     };
