@@ -491,7 +491,11 @@ const drawReplacedElement = async ({
 	// Chromium aligns the content edges in layout space before painting.
 	// Keep the fitted canvas path below responsible for its own snapping.
 	const dimensions =
-		inset && isChromium && snapLayoutBox && !(chromiumCanvas && needsSnapOrigin)
+		(inset ||
+			(drawable instanceof HTMLCanvasElement && objectFit === 'fill')) &&
+		isChromium &&
+		snapLayoutBox &&
+		!(chromiumCanvas && needsSnapOrigin)
 			? snapLayoutBox(content)
 			: content;
 	if (dimensions.width <= 0 || dimensions.height <= 0) return;

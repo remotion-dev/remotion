@@ -1,0 +1,52 @@
+import {useCurrentFrame} from 'remotion';
+import '../symbol-dispose';
+import {test} from 'vitest';
+import {server} from 'vitest/browser';
+import {expectNativePixels} from './expect-native-pixels';
+
+const Bars = () => {
+	const frame = useCurrentFrame();
+	return (
+		<div style={{position: 'absolute', inset: 0, background: '#14213a'}}>
+			<canvas
+				ref={(canvas) => {
+					if (!canvas) return;
+					const context = canvas.getContext('2d')!;
+					context.fillStyle = '#ffcf42';
+					for (let x = 0; x < 156; x += 4) {
+						const height = 20 + ((x * 7) % 71);
+						context.fillRect(x, 92 - height, 2, height);
+					}
+				}}
+				width={156}
+				height={92}
+				style={{
+					position: 'absolute',
+					left: 20.25 + frame * 1.5,
+					top: 20.75,
+					width: 156,
+					height: 92,
+				}}
+			/>
+		</div>
+	);
+};
+
+const composition = {
+	id: 'Bars',
+	width: 200,
+	height: 140,
+	fps: 30,
+	durationInFrames: 4,
+	component: Bars,
+};
+
+test.runIf(server.browser === 'chromium')(
+	'aligns canvas fills at fractional layout positions',
+	async () => {
+		await expectNativePixels({
+			columns: 2,
+			cases: [0, 1].map((frame) => ({composition, frame})),
+		});
+	},
+);
