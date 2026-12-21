@@ -27,8 +27,6 @@ type Layer = {
 	savedStatus: CanUpdateSequencePropSource | null;
 	acknowledged: boolean;
 	allowEquivalentSource: boolean;
-	// Statuses of other props that the optimistic update removed, such as the
-	// fields of the previous enum variant. A failed edit puts them back.
 	removedStatuses: Record<string, CanUpdateSequencePropSource>;
 };
 type Field = {
@@ -181,7 +179,19 @@ export const reconcileCanvasDragPreviewStatuses = (
 	response: CanUpdateSequencePropsResponse,
 ): CanUpdateSequencePropsResponse => {
 	const store = stores.get(update);
-	if (!store || !response.canUpdate) return response;
+	if (!store) return response;
+	const subscriptionKey = Internals.makeSequencePropsSubscriptionKey(nodePath);
+	for (const field of store.fields.values()) {
+		if (
+			field.effectIndex !== null ||
+			Internals.makeSequencePropsSubscriptionKey(field.nodePath) !==
+				subscriptionKey
+		)
+			continue;
+		for (const layer of field.layers) layer.removedStatuses = {};
+	}
+
+	if (!response.canUpdate) return response;
 	const reconcileProps = (
 		source: typeof response.props,
 		effectIndex: number | null,
