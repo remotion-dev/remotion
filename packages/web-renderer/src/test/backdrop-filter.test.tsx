@@ -24,6 +24,7 @@ import {
 	projectedBackdrop,
 } from './fixtures/backdrop-filter';
 import {
+	type NativeFixture,
 	captureNativeReference,
 	compareNativePixels,
 	countNativePixels,
@@ -36,56 +37,74 @@ const scenes = [
 	...colorBackdropCases,
 ];
 
-test.runIf(server.browser === 'chromium')(
-	'samples projected backdrops at the viewport edge',
-	async () => {
-		await expectNativePixels({
-			columns: 3,
-			cases: [
-				// Keep the clipped panel at the viewport's left edge.
-				{composition: projectedBackdrop, frame: 2},
-				{composition: projectedBackdrop, frame: 0},
-				{composition: projectedBackdrop, frame: 1},
-			],
-		});
-	},
-);
+// Trim the margins without changing the position or size of the filter
+// relative to its input. Each isolated grid cell clips its own scene.
+const crop = (
+	fixture: NativeFixture,
+	[left, top, width, height]: [number, number, number, number],
+): NativeFixture => ({
+	...fixture,
+	width,
+	height,
+	component: () => (
+		<div
+			style={{
+				position: 'absolute',
+				left: -left,
+				top: -top,
+				width: fixture.width,
+				height: fixture.height,
+			}}
+		>
+			<fixture.component />
+		</div>
+	),
+});
 
-test.runIf(server.browser === 'chromium').for([
-	{card: true, name: 'backdrop filters on cards and inside a filtered parent'},
-	{
-		card: false,
-		name: 'backdrop blurs, color filters and chains on crossed bars',
-	},
-])('matches $name', async ({card}) => {
-	const cases = scenes
+const filterCases = (card: boolean) =>
+	scenes
 		.filter((scene) => scene.mode.startsWith('card') === card)
 		.flatMap((scene) => {
 			expect(CSS.supports('backdrop-filter', scene.filter)).toBe(true);
 			const composition = backdropFilter({scene, enabled: true});
-			// The panel on the crossed bars ends at (148, 102).
 			const viewport = card
-				? composition
-				: {...composition, width: 150, height: 104};
+				? crop(composition, [12, 16, 176, 116])
+				: crop(composition, [40, 35, 110, 69]);
 			return (scene.mode === 'visibility' ? [0, 1] : [0]).map((frame) => ({
 				composition: viewport,
 				frame,
 			}));
 		});
-	await expectNativePixels({
-		columns: card ? 3 : 5,
-		cases: card
-			? [
-					...cases,
-					{composition: filteredParent, frame: 0},
-					...Array.from(
-						{length: movingBackdrop.durationInFrames},
-						(_, frame) => ({composition: movingBackdrop, frame}),
-					),
-				]
-			: cases,
-	});
-});
+
+test.runIf(server.browser === 'chromium')(
+	'samples projected, moving and nested backdrops on cards',
+	async () => {
+		await expectNativePixels({
+			columns: 7,
+			cases: [
+				// Keep the clipped panel at the viewport's left edge.
+				{composition: projectedBackdrop, frame: 2},
+				{composition: projectedBackdrop, frame: 0},
+				{composition: projectedBackdrop, frame: 1},
+				...filterCases(true),
+				{composition: crop(filteredParent, [12, 12, 176, 116]), frame: 0},
+				...Array.from(
+					{length: movingBackdrop.durationInFrames},
+					(_, frame) => ({
+						composition: crop(movingBackdrop, [10, 10, 176, 116]),
+						frame,
+					}),
+				),
+				...Array.from(
+					{length: nestedBackdrop.durationInFrames},
+					(_, frame) => ({composition: {...nestedBackdrop, width: 176}, frame}),
+				),
+				// The 180° panel fits the landscape grid. The quarter turns are portrait.
+				{composition: crop(rotatedGlass, [88, 52, 144, 76]), frame: 2},
+			],
+		});
+	},
+);
 
 test.runIf(server.browser === 'chromium')(
 	'paints uniform solid borders over rounded backdrop filters',
@@ -164,23 +183,6 @@ test.runIf(server.browser === 'chromium')(
 );
 
 test.runIf(server.browser === 'chromium')(
-	'paints shadows on rounded backdrop filters',
-	async () => {
-		await expectNativePixels({
-			columns: 4,
-			cases: Array.from(
-				{length: shadowedBackdrop.durationInFrames},
-				(_, frame) => ({
-					// Preserve the radius and shadow margins in a smaller reference grid.
-					composition: {...shadowedBackdrop, width: 96, height: 80},
-					frame,
-				}),
-			),
-		});
-	},
-);
-
-test.runIf(server.browser === 'chromium')(
 	'preserves overflowing captions and text over transparent backdrops',
 	async () => {
 		const composition = makeNativeGrid(
@@ -206,31 +208,6 @@ test.runIf(server.browser === 'chromium')(
 			reference,
 			await actual.blob({format: 'png'}),
 		);
-	},
-);
-
-test.runIf(server.browser === 'chromium')(
-	'samples parent paint and earlier siblings inside nested backdrop roots',
-	async () => {
-		await expectNativePixels({
-			// Two columns fit all 22 frames without allocating blank cells.
-			columns: 2,
-			cases: Array.from(
-				{length: nestedBackdrop.durationInFrames},
-				(_, frame) => ({composition: nestedBackdrop, frame}),
-			),
-		});
-	},
-);
-
-test.runIf(server.browser === 'chromium')(
-	'clips nested backdrop blur at double resolution',
-	async () => {
-		await expectNativePixels({
-			composition: nestedBackdrop,
-			frame: 12,
-			scale: 2,
-		});
 	},
 );
 
@@ -481,40 +458,62 @@ const HalfEdge = () => (
 	</>
 );
 test.runIf(server.browser === 'chromium')(
-	'preserves translation, visibility and rounded clips in nested backdrop roots',
+	'paints filter chains, shadows, translations and nested clips',
 	async () => {
 		await expectNativePixels({
-			columns: 2,
-			cases: [TranslatedPanel, HiddenPanel, RoundedPanel, RoundedEdge].map(
-				(component) => ({
-					composition: {
-						id: component.name,
-						width: 88,
-						height: 64,
-						fps: 30,
-						durationInFrames: 1,
-						component,
-					},
-					frame: 0,
-				}),
-			),
+			columns: 7,
+			cases: [
+				...filterCases(false),
+				...Array.from(
+					{length: shadowedBackdrop.durationInFrames},
+					(_, frame) => ({
+						composition: {...shadowedBackdrop, width: 96, height: 80},
+						frame,
+					}),
+				),
+				...[TranslatedPanel, HiddenPanel, RoundedPanel, RoundedEdge].map(
+					(component) => ({
+						composition: {
+							id: component.name,
+							width: 88,
+							height: 64,
+							fps: 30,
+							durationInFrames: 1,
+							component,
+						},
+						frame: 0,
+					}),
+				),
+			],
 		});
 	},
 );
 
 test.runIf(server.browser === 'chromium')(
-	'aligns both edges of a fractional backdrop root at double resolution',
+	'clips nested blur and aligns fractional backdrop edges at double resolution',
 	async () => {
 		await expectNativePixels({
 			composition: {
-				id: 'HalfEdge',
-				width: 48,
-				height: 48,
-				fps: 30,
-				durationInFrames: 1,
-				component: HalfEdge,
+				...nestedBackdrop,
+				width: nestedBackdrop.width + 48,
+				component: () => (
+					<>
+						<nestedBackdrop.component />
+						<div
+							style={{
+								position: 'absolute',
+								left: nestedBackdrop.width,
+								top: 0,
+								width: 48,
+								height: 48,
+							}}
+						>
+							<HalfEdge />
+						</div>
+					</>
+				),
 			},
-			frame: 0,
+			frame: 12,
 			scale: 2,
 		});
 	},
@@ -676,8 +675,11 @@ test.runIf(server.browser === 'chromium')(
 	'rotates the backdrop sampling region with its panel',
 	async () => {
 		await expectNativePixels({
-			columns: 2,
-			cases: [0, 1, 2, 3].map((frame) => ({composition: rotatedGlass, frame})),
+			columns: 3,
+			cases: [0, 1, 3].map((frame) => ({
+				composition: crop(rotatedGlass, [122, 18, 76, 144]),
+				frame,
+			})),
 		});
 	},
 );
