@@ -221,7 +221,13 @@ export const createZodValues = (
 		}
 
 		case 'template_literal': {
-			return '';
+			return (getZodDef(schema).parts as unknown[])
+				.map((part) =>
+					typeof part === 'object' && part !== null
+						? `${createZodValues(part as AnyZodSchema, zodRuntime, zodTypes)}`
+						: `${part}`,
+				)
+				.join('');
 		}
 
 		case 'default':

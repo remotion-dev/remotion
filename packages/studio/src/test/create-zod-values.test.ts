@@ -297,13 +297,15 @@ test('Zod prefault, nonoptional and template literal', async () => {
 	const schema = z.object({
 		mode: z.enum(['a', 'b']).prefault('b'),
 		required: z.string().optional().nonoptional(),
-		id: z.templateLiteral(['id-', z.number()]),
+		id: z.templateLiteral(['id-', z.number(), '-', z.enum(['a', 'b'])]),
 	});
-	expect(createZodValues(schema, z, zodTypes)).toEqual({
+	const value = createZodValues(schema, z, zodTypes);
+	expect(value).toEqual({
 		mode: 'b',
 		required: '',
-		id: '',
+		id: 'id-0-a',
 	});
+	expect(schema.safeParse(value).success).toBe(true);
 });
 
 test('Zod branded', async () => {
