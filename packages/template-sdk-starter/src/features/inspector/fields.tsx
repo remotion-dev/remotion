@@ -93,8 +93,7 @@ export const NumberField: React.FC<{
   allowEmpty = false,
 }) => {
   const [draft, setDraft] = useState<string | null>(null);
-  // Escape blurs the input synchronously, before React re-renders without the
-  // draft, so the blur handler has to be told not to commit it.
+  // blur() runs the blur handler synchronously, before React applies setDraft(null).
   const cancelledRef = useRef(false);
   const dragRef = useRef<{
     startX: number;

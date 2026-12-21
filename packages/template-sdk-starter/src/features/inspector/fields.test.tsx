@@ -53,7 +53,34 @@ const mount = async (element: React.ReactElement) => {
     await GlobalRegistrator.unregister();
   };
 
-  return { input, type, press, unmount };
+  const drag = (label: string, pixels: number) =>
+    act(() => {
+      const handle = input(label).parentElement?.querySelector(
+        '[title="Drag to change"]',
+      );
+      if (!handle) throw new Error(`No drag handle for ${label}`);
+      // happy-dom has no pointer capture.
+      Object.assign(handle, {
+        setPointerCapture: () => undefined,
+        releasePointerCapture: () => undefined,
+      });
+      handle.dispatchEvent(
+        new PointerEvent("pointerdown", {
+          clientX: 100,
+          pointerId: 1,
+          bubbles: true,
+        }),
+      );
+      handle.dispatchEvent(
+        new PointerEvent("pointerup", {
+          clientX: 100 + pixels,
+          pointerId: 1,
+          bubbles: true,
+        }),
+      );
+    });
+
+  return { input, type, press, drag, unmount };
 };
 
 test("Escape in a number or text field cancels the typed value", async () => {
@@ -102,11 +129,12 @@ test("dragging or stepping an unset Opacity starts from its default of 1", async
     />,
   );
 
+  await view.drag("Opacity", -10);
   await act(() => view.input("Opacity").focus());
   await view.press("Opacity", "ArrowDown");
   await view.unmount();
 
-  expect(commits).toEqual([0.99]);
+  expect(commits).toEqual([0.9, 0.99]);
 });
 
 test("typed decimals are kept unless the field is an integer field", async () => {
