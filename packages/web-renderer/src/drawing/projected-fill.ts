@@ -128,7 +128,14 @@ export type ProjectedPanel = {
 	sampleThinStrip: boolean;
 } & (
 	| {color: string; texture?: never}
-	| {texture: {canvas: OffscreenCanvas; x: number; y: number}; color?: never}
+	| {
+			texture: {
+				canvas: OffscreenCanvas | HTMLCanvasElement;
+				x: number;
+				y: number;
+			};
+			color?: never;
+	  }
 );
 type PanelInput = ProjectedPanel & {rgb: number[]};
 

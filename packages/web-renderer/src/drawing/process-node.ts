@@ -34,6 +34,7 @@ import {
 	getVisibleLayerGeometry,
 	MAX_LAYER_SIZE,
 } from './get-precomposed-layer-geometry';
+import {getProjectedCanvas} from './get-projected-canvas';
 import {
 	getPrecomposeRectFor3DTransform,
 	handle3dTransform,
@@ -1810,27 +1811,47 @@ export const processNode = async ({
 					(computedStyle.overflow === 'visible' &&
 						x === y &&
 						x === parseFloat(computedStyle.outlineWidth) &&
-						hasEmptyOutlinePadding(drawable, rasterDimensions, x))) &&
-				(await internalState.projectedFill.draw(context, [
-					{
-						texture: {canvas: drawable, x, y},
-						matrix: new DOMMatrix()
-							.translate(-rasterParent.x, -rasterParent.y)
-							.multiply(totalMatrix)
-							.translate(rasterDimensions.x, rasterDimensions.y),
-						dimensions: new DOMRect(0, 0, width, height),
-						opacity: 1,
-						sampleThinStrip: false,
-					},
-				]))
+						hasEmptyOutlinePadding(drawable, rasterDimensions, x)))
 			) {
-				internalState.addPrecompose({
-					canvasWidth: layerRect.width,
-					canvasHeight: layerRect.height,
-				});
-				if (waitForPageResponsiveness !== null)
-					await waitForPageResponsiveness();
-				return {type: 'skip-children'};
+				const bitmap = getProjectedCanvas(
+					element,
+					computedStyle,
+					rasterDimensions,
+					internalState.visibility,
+				);
+				if (
+					await internalState.projectedFill.draw(context, [
+						{
+							texture: bitmap
+								? {canvas: bitmap, x: 0, y: 0}
+								: {canvas: drawable, x, y},
+							matrix: new DOMMatrix()
+								.translate(-rasterParent.x, -rasterParent.y)
+								.multiply(totalMatrix)
+								.translate(rasterDimensions.x, rasterDimensions.y)
+								.scale(
+									bitmap ? width / bitmap.width : 1,
+									bitmap ? height / bitmap.height : 1,
+								),
+							dimensions: new DOMRect(
+								0,
+								0,
+								bitmap?.width ?? width,
+								bitmap?.height ?? height,
+							),
+							opacity: 1,
+							sampleThinStrip: false,
+						},
+					])
+				) {
+					internalState.addPrecompose({
+						canvasWidth: layerRect.width,
+						canvasHeight: layerRect.height,
+					});
+					if (waitForPageResponsiveness !== null)
+						await waitForPageResponsiveness();
+					return {type: 'skip-children'};
+				}
 			}
 
 			using shadow = shadowInput
