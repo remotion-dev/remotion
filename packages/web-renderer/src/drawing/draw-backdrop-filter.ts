@@ -1,5 +1,8 @@
 import type {InternalState} from '../internal-state';
-import {hasHardImageEdges} from './has-hard-image-edges';
+import {
+	hasHardImageEdges,
+	supportsProjectedGroups,
+} from './has-hard-image-edges';
 import {type BackdropCaption, drawRoundedBackdrop} from './round-backdrop';
 import {transformIn3d, WebGLUnavailableError} from './transform-in-3d';
 let nextFilterId = 0;
@@ -43,6 +46,7 @@ const makeAxisBlur = ({
 };
 
 const mirrorBackdrop = ({
+	clipFarEdges,
 	source,
 	left,
 	top,
@@ -56,6 +60,7 @@ const mirrorBackdrop = ({
 	width: number;
 	height: number;
 	padding: number;
+	clipFarEdges: boolean;
 }) => {
 	const input = new OffscreenCanvas(width + 2 * padding, height + 2 * padding);
 	const dispose = () => {
@@ -75,8 +80,12 @@ const mirrorBackdrop = ({
 		// box with alternate axes flipped, including at the corners.
 		const rows = Math.ceil(padding / height);
 		const columns = Math.ceil(padding / width);
-		for (let row = -rows; row <= rows; row++) {
-			for (let column = -columns; column <= columns; column++) {
+		for (let row = -rows; row <= (clipFarEdges ? 0 : rows); row++) {
+			for (
+				let column = -columns;
+				column <= (clipFarEdges ? 0 : columns);
+				column++
+			) {
 				const flipX = column % 2 !== 0;
 				const flipY = row % 2 !== 0;
 				ctx.setTransform(
@@ -166,6 +175,7 @@ const reduceBackdrop = ({
 							width: inputWidth,
 							height: inputHeight,
 							padding: 2,
+							clipFarEdges: false,
 						})
 					: null;
 			const step: HTMLCanvasElement | OffscreenCanvas =
@@ -263,6 +273,8 @@ export const getBackdropBlurPlan = ({
 };
 
 type BackdropOptions = {
+	enlarged: boolean | null;
+	roundedBox: DOMRect | null;
 	plane: InternalState['projectedBackdrop'];
 	colorState: InternalState | null;
 	context: OffscreenCanvasRenderingContext2D;
@@ -491,6 +503,7 @@ export const drawBackdropColor = async ({
 		paint.filter = 'none';
 		if (radius > 0)
 			return await drawRoundedBackdrop({
+				clipFarEdges: null,
 				paint,
 				sampleEdges: (points) => {
 					const strip = ownerDocument.createElement('canvas');
@@ -546,6 +559,8 @@ const splitBackdropBlur = (filter: string) => {
 };
 
 export const drawBackdropBlur = async ({
+	enlarged,
+	roundedBox,
 	colorState,
 	radius,
 	tint,
@@ -597,7 +612,15 @@ export const drawBackdropBlur = async ({
 		color:
 			reduceColor && before ? {ownerDocument, filter: before.filter} : null,
 	});
+	// Before Chrome 161 the software compositor samples transparent
+	// render-pass padding at the right and bottom of enlarged layers.
+	const clipFarEdges =
+		enlarged === true &&
+		!supportsProjectedGroups(
+			ownerDocument.defaultView?.navigator.userAgent ?? navigator.userAgent,
+		);
 	using mirrored = mirrorBackdrop({
+		clipFarEdges,
 		source: reduced.input,
 		left: reduced.input === source ? left : 0,
 		top: reduced.input === source ? top : 0,
@@ -677,11 +700,23 @@ export const drawBackdropBlur = async ({
 		}
 
 		if (radius > 0) {
-			const layer = new OffscreenCanvas(width, height);
+			// Clip the blur input without moving the rounded corners of the original panel.
+			const box = roundedBox ?? new DOMRect(left, top, width, height);
+			if (
+				roundedBox &&
+				(![box.left, box.top, box.width, box.height].every(Number.isInteger) ||
+					box.width + 4 > 16384 ||
+					box.height + 4 > 16384 ||
+					(box.width + 4) * (box.height + 4) > 16 * 1024 ** 2)
+			)
+				return false;
+			const layer = new OffscreenCanvas(box.width, box.height);
 			try {
 				const paint = layer.getContext('2d');
 				if (!paint) return false;
-				if (resized) paint.drawImage(resized, 0, 0);
+				const dx = left - box.left;
+				const dy = top - box.top;
+				if (resized) paint.drawImage(resized, dx, dy);
 				else
 					paint.drawImage(
 						backdrop,
@@ -689,17 +724,18 @@ export const drawBackdropBlur = async ({
 						padding,
 						x.size,
 						y.size,
-						0,
-						0,
+						dx,
+						dy,
 						width,
 						height,
 					);
 				return await drawRoundedBackdrop({
 					paint,
 					sampleEdges: null,
+					clipFarEdges,
 					context,
-					left,
-					top,
+					left: box.left,
+					top: box.top,
 					radius,
 					tint,
 					border,

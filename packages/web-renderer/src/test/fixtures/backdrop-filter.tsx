@@ -333,6 +333,257 @@ export const backdropCaption = {
 	component: BackdropCaption,
 };
 
+const NestedBackdrop = () => {
+	const frame = useCurrentFrame();
+	const clippedBlur =
+		frame === 12 ||
+		frame === 16 ||
+		frame === 17 ||
+		frame === 20 ||
+		frame === 21;
+	if (frame === 18 || frame === 19) {
+		return (
+			<AbsoluteFill style={{background: '#204060'}}>
+				<style>
+					{
+						'.overflow-badge::before {content:"";flex:none;width:32px;height:100px;background:gold;}'
+					}
+				</style>
+				<div
+					className={frame === 19 ? 'overflow-badge' : undefined}
+					style={{
+						position: 'absolute',
+						left: 16,
+						top: 4,
+						display: 'flex',
+						width: 144,
+						height: frame === 18 ? 50 : undefined,
+						maxHeight: 50,
+						backdropFilter: 'invert(1)',
+					}}
+				>
+					{frame === 18 ? (
+						<div
+							className="overflow-badge"
+							style={{display: 'flex', maxHeight: 50, width: 32}}
+						/>
+					) : null}
+					<div style={{width: 48, height: 32, backdropFilter: 'invert(1)'}} />
+				</div>
+			</AbsoluteFill>
+		);
+	}
+
+	const child = (
+		<div
+			style={{
+				position: 'absolute',
+				left:
+					frame === 6 || frame === 8 || clippedBlur
+						? -16
+						: frame === 9
+							? 80
+							: 32,
+				borderRadius: frame >= 10 && !clippedBlur ? 12 : 0,
+				top: frame === 21 ? -12 : 24,
+				width: 80,
+				height: 40,
+				backdropFilter: clippedBlur ? 'blur(4px)' : 'invert(1)',
+			}}
+		>
+			{frame === 5 ? (
+				<div style={{width: 32, height: 32, backdropFilter: 'invert(1)'}} />
+			) : null}
+		</div>
+	);
+	return (
+		<AbsoluteFill style={{background: '#204060'}}>
+			<div
+				style={{
+					position: 'absolute',
+					left: 84,
+					width: 24,
+					height: 112,
+					background: 'white',
+				}}
+			/>
+			<div
+				style={{
+					position: 'absolute',
+					left: frame === 7 ? 24.375 : 24,
+					top: 12,
+					width: 144,
+					height: 88,
+					background:
+						frame === 0 || frame === 13
+							? 'transparent'
+							: frame === 14
+								? '#2596ba40'
+								: frame === 15
+									? '#ff0000bf'
+									: '#ff000080',
+					backdropFilter: frame === 4 ? 'invert(1)' : 'blur(8px)',
+					borderRadius: frame === 3 || frame === 11 ? 20 : 0,
+					overflowClipMargin: frame === 17 ? '20px' : undefined,
+					overflow:
+						frame === 8 || frame === 12 || frame === 16
+							? 'hidden'
+							: frame === 20
+								? 'clip visible'
+								: frame === 21
+									? 'visible clip'
+									: frame === 9 || frame === 17
+										? 'clip'
+										: 'visible',
+				}}
+			>
+				{frame === 2 ? (
+					<div
+						style={{
+							position: 'absolute',
+							left: 16,
+							top: 12,
+							width: 56,
+							height: 52,
+							background: 'gold',
+						}}
+					/>
+				) : null}
+				{frame === 17 ? (
+					<div
+						style={{
+							position: 'absolute',
+							left: -20,
+							top: 16,
+							width: 12,
+							height: 60,
+							background: 'gold',
+						}}
+					/>
+				) : null}
+				{frame === 1 || frame === 16 ? <div>{child}</div> : child}
+			</div>
+		</AbsoluteFill>
+	);
+};
+
+export const nestedBackdrop = {
+	id: 'nested-backdrop',
+	component: NestedBackdrop,
+	width: 188,
+	height: 112,
+	fps: 30,
+	durationInFrames: 22,
+} as const;
+
+const MovingBackdrop = () => {
+	const frame = useCurrentFrame();
+	const offset = frame * 3.25;
+	if (frame === 5 || frame === 6) {
+		const position = frame === 5 ? 12.25 : 12.625;
+		return (
+			<AbsoluteFill style={{backgroundColor: '#122848'}}>
+				<div
+					style={{
+						position: 'absolute',
+						left: position,
+						top: position,
+						width: 170,
+						height: 110,
+						borderRadius: 18,
+						backgroundColor: '#ffffff55',
+						backdropFilter: 'blur(8px)',
+					}}
+				>
+					<div
+						style={{
+							position: 'absolute',
+							left: 20,
+							top: 20,
+							width: 120.25,
+							height: 60.25,
+							backdropFilter: 'invert(1)',
+						}}
+					/>
+				</div>
+			</AbsoluteFill>
+		);
+	}
+
+	if (frame === 4) {
+		return (
+			<AbsoluteFill style={{backgroundColor: 'white'}}>
+				<div
+					style={{
+						position: 'absolute',
+						left: 19.5,
+						translate: '0.5px',
+						top: 20,
+						width: 140,
+						height: 80,
+						backdropFilter: 'brightness(0.5)',
+					}}
+				/>
+				<div
+					style={{
+						position: 'absolute',
+						left: 20.25,
+						top: 105,
+						width: 0.5,
+						height: 20,
+						boxSizing: 'border-box',
+						padding: '0 0.25px',
+						backgroundClip: 'content-box',
+						backgroundColor: 'red',
+						backdropFilter: 'brightness(1)',
+					}}
+				/>
+			</AbsoluteFill>
+		);
+	}
+
+	return (
+		<AbsoluteFill style={{backgroundColor: '#122848'}}>
+			<div
+				style={{
+					position: 'absolute',
+					left: 80,
+					width: 30,
+					height: '100%',
+					backgroundColor: 'white',
+				}}
+			/>
+			<div
+				style={{
+					position: 'absolute',
+					left: 20 + offset,
+					top: 20 + offset,
+					width: 146,
+					height: 86,
+					backgroundColor: '#ffffff55',
+					color: 'white',
+					font: 'bold 24px/86px Arial',
+					textAlign: 'center',
+					borderRadius: frame === 3 ? 0 : 16,
+					backdropFilter: 'blur(8px)',
+					border: '2px solid white',
+				}}
+			>
+				{frame === 3 ? null : 'Title card'}
+			</div>
+		</AbsoluteFill>
+	);
+};
+
+export const movingBackdrop = {
+	id: 'moving-backdrop',
+	width: 200,
+	height: 140,
+	fps: 30,
+	durationInFrames: 7,
+	component: MovingBackdrop,
+};
+
 const RotatedGlass = () => {
 	const frame = useCurrentFrame();
 	const degrees = [90, -90, 180, 90, 7, 30, 30, 30, 30][frame];
@@ -457,4 +708,46 @@ export const projectedBackdrop = {
 	fps: 30,
 	durationInFrames: 3,
 	component: ProjectedBackdrop,
+};
+
+const ScaledBackdrop = () => {
+	const frame = useCurrentFrame();
+	return (
+		<AbsoluteFill style={{backgroundColor: '#c64329'}}>
+			<div
+				style={{
+					position: 'absolute',
+					left: 162,
+					top: 0,
+					width: 36,
+					height: 200,
+					backgroundColor: '#318adc',
+				}}
+			/>
+			<div
+				style={{
+					position: 'absolute',
+					left: 100,
+					top: 60,
+					width: 160,
+					height: 80,
+					transform: 'scale(' + [0.5, 1.25, 1.5, 2][frame] + ')',
+					borderRadius: frame % 2 === 1 ? 0 : 16,
+					backgroundColor: frame % 2 === 1 ? 'transparent' : '#ffffff40',
+					backdropFilter: ['blur(8px)', 'invert(1)', 'invert(1)', 'blur(8px)'][
+						frame
+					],
+				}}
+			/>
+		</AbsoluteFill>
+	);
+};
+
+export const scaledBackdrop = {
+	id: 'scaled-backdrop',
+	width: 360,
+	height: 200,
+	durationInFrames: 4,
+	fps: 30,
+	component: ScaledBackdrop,
 };

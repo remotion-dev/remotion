@@ -1167,18 +1167,37 @@ test.for([
 					licenseKey: 'free-license',
 				})
 			).blob({format: 'png'});
+		if (inverse && !masked) {
+			// Compare both sides of the layout origin on a single transparent sheet.
+			const grid = makeNativeGrid(
+				{
+					columns: 2,
+					cases: [0.25, -0.25].map((top) => ({
+						composition: scene(top),
+						frame: 0,
+					})),
+				},
+				'transparent',
+			);
+			const native = await captureNativeReference(grid, 0, {
+				omitBackground: true,
+			});
+			const sheet = await renderStillOnWeb({
+				composition: grid,
+				frame: 0,
+				inputProps: {},
+				licenseKey: 'free-license',
+				allowHtmlInCanvas: false,
+			});
+			expect(
+				(await compareNativePixels(native, await sheet.blob({format: 'png'})))
+					.mismatchedPixels,
+			).toBe(0);
+		}
+
 		const ref = await render(0);
 		for (const top of [0.25, -0.25]) {
 			const actual = await render(top);
-			if (inverse && !masked) {
-				const native = await captureNativeReference(scene(top), 0, {
-					omitBackground: true,
-				});
-				expect(
-					(await compareNativePixels(native, actual)).mismatchedPixels,
-				).toBe(0);
-			}
-
 			expect((await compareNativePixels(ref, actual)).mismatchedPixels).toBe(0);
 		}
 

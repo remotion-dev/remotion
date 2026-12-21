@@ -290,7 +290,12 @@ export const drawText = ({
 					(layerTop === null ? y : snapTextOffset(y - layerTop) + layerTop) -
 					parentRect.y;
 				if (m && m.d === scale && m.b === 0 && m.c === 0 && m.a === scale) {
-					if (textMeasurement.pivotY !== null && layerTop !== null) {
+					// Text clips already have their own device-aligned mask surface.
+					if (
+						!onlyBackgroundClipText &&
+						textMeasurement.pivotY !== null &&
+						layerTop !== null
+					) {
 						// Quantize the distance from the pivot before adding the surface translation.
 						const local = snapTextOffset(y - layerTop);
 						return (

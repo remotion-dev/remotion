@@ -268,8 +268,7 @@ export const getProjectedFill = (
 	// Orthographic rotation changes the projected edges even though w stays
 	// constant. Pure depth shears leave the rectangle unchanged.
 	if (totalMatrix.m14 === 0 && totalMatrix.m24 === 0) {
-		if (!in3DGroup || hasHardImageEdges()) return null;
-		if (opacity !== 1 && totalMatrix.m44 !== 1) return null;
+		if (hasHardImageEdges()) return null;
 		const tilted = totalMatrix.m13 !== 0 || totalMatrix.m23 !== 0;
 		const unchanged =
 			totalMatrix.a === 1 &&
@@ -603,6 +602,39 @@ export const processNode = async ({
 		// WebKit's native capture still clips these decorations to host visibility.
 		const projectedFace =
 			candidate && !isWebKit(navigator.userAgent) ? candidate : null;
+		const paintSolid = (childColor: string | null) => {
+			// A rounded plane that could not be rasterized still needs its CSS corners.
+			const generated = candidate?.radius ? null : candidate;
+			const fill =
+				(generated ? {...generated, opacity} : null) ??
+				(childColor
+					? {
+							...transforms.getProjectedFillGeometry(),
+							in3DGroup: false,
+							color: childColor,
+							opacity,
+						}
+					: null) ??
+				(!hidden && ((!needsGroup && context.filter === 'none') || opacity < 1)
+					? getProjectedFill(element, transforms)
+					: null);
+			return (
+				fill &&
+				drawPerspectiveFill({
+					panels: null,
+					opacity: fill.opacity,
+					in3DGroup: fill.in3DGroup,
+					projectedFill: internalState.projectedFill,
+					context,
+					dimensions: fill.dimensions,
+					matrix: fill.matrix,
+					parentRect,
+					scale,
+					color: fill.color,
+				})
+			);
+		};
+
 		let precomposeRect: DOMRect | null = null;
 		let filterInput: DOMRect | null = null;
 		if (precompositing.needsMaskImage || precompositing.needsSvgClip) {
@@ -629,6 +661,22 @@ export const processNode = async ({
 					}),
 				);
 			} else if (!precompositing.needsFilterPrecompositing) {
+				// The inverse scale cap protects texture allocation. It can also
+				// reject a long solid plane that still covers several device pixels.
+				if (
+					totalMatrix.m14 === 0 &&
+					totalMatrix.m24 === 0 &&
+					totalMatrix.m44 > 0 &&
+					doRectsIntersect(
+						transformDOMRect({matrix: totalMatrix, rect: dimensions}),
+						parentRect,
+					) &&
+					// A collapsed Z axis still projects a rectangle, but CSS
+					// suppresses the entire face for a singular 3D transform.
+					Number.isFinite(totalMatrix.inverse().m11) &&
+					(await paintSolid(null))
+				)
+					return {type: 'skip-children'};
 				// Only independently projected children can return to the viewport.
 				return preserve3d
 					? {type: 'continue', cleanupAfterChildren: null}
@@ -728,8 +776,15 @@ export const processNode = async ({
 					Boolean(element.textContent?.trim()))) &&
 			totalMatrix.b === 0 &&
 			totalMatrix.c === 0;
+		// An enlarged uniform mask snaps glyphs on the mask bitmap grid.
+		// Applying the CSS pivot too would shift the ink inside that mask.
+		const enlargedMask =
+			precompositing.needsMaskImage &&
+			totalMatrix.a > 1 &&
+			totalMatrix.a === totalMatrix.d;
 		const pivot =
 			!scaledLayer &&
+			!enlargedMask &&
 			(unitTransform || scaledPivot) &&
 			(scale === 1 || internalState.textPivotY !== null) &&
 			!internalState.disableTextSnap
@@ -943,8 +998,6 @@ export const processNode = async ({
 			(await drawPaddedPlane(context, candidate, parentRect))
 		)
 			return {type: 'skip-children'};
-		// A rounded plane that could not be rasterized still needs its CSS corners.
-		const generated = candidate?.radius ? null : candidate;
 		// A transparent projective wrapper with a single coincident solid child
 		// paints one quad. Sampling an intermediate texture changes edge coverage.
 		let wrappedColor: string | null = null;
@@ -989,35 +1042,7 @@ export const processNode = async ({
 				wrappedColor = style.backgroundColor;
 		}
 
-		const fill =
-			(generated ? {...generated, opacity} : null) ??
-			(wrappedColor
-				? {
-						...transforms.getProjectedFillGeometry(),
-						in3DGroup: false,
-						color: wrappedColor,
-						opacity,
-					}
-				: null) ??
-			(!hidden && ((!needsGroup && context.filter === 'none') || opacity < 1)
-				? getProjectedFill(element, transforms)
-				: null);
-		if (
-			fill &&
-			(await drawPerspectiveFill({
-				panels: null,
-				opacity: fill.opacity,
-				in3DGroup: fill.in3DGroup,
-				projectedFill: internalState.projectedFill,
-				context,
-				dimensions: fill.dimensions,
-				matrix: fill.matrix,
-				parentRect,
-				scale,
-				color: fill.color,
-			}))
-		)
-			return {type: 'skip-children'};
+		if (await paintSolid(wrappedColor)) return {type: 'skip-children'};
 
 		const filter = precompositing.needsFilterPrecompositing;
 		const filteredGradients =
@@ -1842,7 +1867,38 @@ export const processNode = async ({
 		rect.y = cover.dimensions.y - parentRect.y;
 	}
 
-	const {cleanupAfterChildren} = await drawElement({
+	const getBackdropState = (tinted: boolean) => {
+		const outer = transforms.getOuterTranslation();
+		// Each new transform walk must include translations above the panel.
+		return {
+			...internalState,
+			disableTextSnap:
+				internalState.disableTextSnap ||
+				!transforms.canSnapLayer(scale > 1, internalState.translatedTextLayer),
+			backdropRoot: {
+				element,
+				tinted,
+				// The clip is measured in viewport coordinates before the child cutout.
+				snapClip: (box: DOMRect) =>
+					transforms.snapGradientBox(
+						box,
+						new DOMRect(),
+						internalState.layoutTranslation,
+					),
+			},
+			textAncestorY:
+				internalState.textAncestorY + transforms.getTextAncestorY(),
+			layoutTranslation: {
+				scrollRoot: internalState.layoutTranslation.scrollRoot ?? rootElement,
+				x: internalState.layoutTranslation.x + outer.x,
+				y: internalState.layoutTranslation.y + outer.y,
+			},
+		};
+	};
+
+	const {cleanupAfterChildren, backdrop} = await drawElement({
+		getBackdropState,
+		waitForPageResponsiveness,
 		shadowBox: shadowBox?.draw ?? null,
 		rect,
 		computedStyle,
@@ -1903,6 +1959,36 @@ export const processNode = async ({
 		scale,
 		hidden,
 	});
+
+	if (backdrop === 'painted') return {type: 'captured-subtree'};
+	if (backdrop) {
+		const layer = await createLayer({
+			element,
+			cutout: backdrop,
+			transparent: true,
+			cssFilterSurface: false,
+			logLevel,
+			internalState: getBackdropState(false),
+			onlyBackgroundClipText: false,
+			scale,
+			waitForPageResponsiveness,
+			onlyRoot: false,
+		});
+		context.save();
+		try {
+			context.resetTransform();
+			context.drawImage(
+				layer.canvas,
+				Math.round((backdrop.x - parentRect.x) * scale),
+				Math.round((backdrop.y - parentRect.y) * scale),
+			);
+		} finally {
+			context.restore();
+			layer.canvas.width = 0;
+		}
+
+		return {type: 'captured-subtree'};
+	}
 
 	if (applyOpacityToChild) {
 		const restore = setOpacity({ctx: context, opacity});
