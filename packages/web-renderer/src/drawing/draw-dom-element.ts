@@ -570,8 +570,10 @@ const drawReplacedElement = async ({
 	const snapImage =
 		snappedCover ||
 		(chromiumImage &&
-			dimensions.width < intrinsicSize.width &&
-			dimensions.height < intrinsicSize.height &&
+			((dimensions.width < intrinsicSize.width &&
+				dimensions.height < intrinsicSize.height) ||
+				(dimensions.width === intrinsicSize.width &&
+					dimensions.height === intrinsicSize.height)) &&
 			preservesPixelGrid(contextToDraw.getTransform()) &&
 			!hasTranslatedBounds(drawable, {
 				allowIdentityTransform: true,

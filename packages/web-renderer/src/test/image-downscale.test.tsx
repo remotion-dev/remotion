@@ -550,3 +550,13 @@ test('matches cover images when the image or its wrapper scales or rotates', asy
 		});
 	}
 });
+
+test('aligns a natural-size image without a transform', async (t) => {
+	if (t.task.file.projectName !== 'chromium') return t.skip();
+	// Include both fractional edges and the interior stripe pattern.
+	await expectNativePixels({
+		composition: {...imageDownscale, width: 64, height: 40},
+		frame: 41,
+		scale: 1,
+	});
+});

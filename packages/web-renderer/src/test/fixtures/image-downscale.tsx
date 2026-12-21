@@ -58,6 +58,7 @@ const fractionalCovers = [
 		objectFit: 'cover' as const,
 		transform: 'rotate(90deg)',
 	},
+	{left: 4.5, top: 4.25, width: 512, height: 320},
 ];
 
 const cases = [
