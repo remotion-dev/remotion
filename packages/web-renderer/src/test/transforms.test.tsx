@@ -1043,7 +1043,7 @@ test('keeps nested motion in measured bounds when an important parent path survi
 test('rotates the snapped canvas and its pivot together across fractional offsets', async (t) => {
 	if (t.task.file.projectName !== 'chromium') return t.skip();
 	await expectNativePixels({
-		columns: 4,
+		columns: 3,
 		cases: Array.from(
 			{length: fractionalCanvasRotation.durationInFrames},
 			(_, frame) => ({composition: fractionalCanvasRotation, frame}),

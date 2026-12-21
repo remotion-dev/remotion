@@ -93,13 +93,15 @@ export const rotatingFullFrameCanvas = {
 const FractionalCanvasRotation = () => {
 	const frame = useCurrentFrame();
 	const offset = (frame % 4) / 4;
-	const nested = frame >= 4;
+	const nested = frame >= 4 && frame < 8;
+	// Fractional bitmap size with an integral layout origin.
+	const fractionalSize = frame === 8;
 	const style: React.CSSProperties = {
 		position: 'absolute',
 		left: -96 + offset,
 		top: -112 + offset,
-		width: 320,
-		height: 320,
+		width: fractionalSize ? 320.25 : 320,
+		height: fractionalSize ? 319.75 : 320,
 		transform: nested
 			? 'translate(0.25px,0.5px) rotate(-90deg)'
 			: 'rotate(90deg)',
@@ -128,6 +130,6 @@ export const fractionalCanvasRotation = {
 	component: FractionalCanvasRotation,
 	width: 128,
 	height: 96,
-	durationInFrames: 8,
+	durationInFrames: 9,
 	fps: 30,
 } as const;
