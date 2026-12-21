@@ -156,24 +156,40 @@ const hasEscapingChild = (
 	return escapes;
 };
 
+// CSS computes visible to auto and clip to hidden on the other axis
+// when either axis scrolls. Both axes then clip to the padding box.
+export const hasScrollableOverflow = (style: CSSStyleDeclaration) =>
+	style.overflowX === 'auto' ||
+	style.overflowX === 'scroll' ||
+	style.overflowY === 'auto' ||
+	style.overflowY === 'scroll';
+
 export const clipsSubtree = (
 	element: Element,
 	style: CSSStyleDeclaration,
 	branches: Map<Node, 'mixed' | 'outside'> | null,
 ) =>
 	element instanceof HTMLElement &&
-	canApplyOverflowClip(element, style, 'clip') &&
+	canApplyOverflowClip(
+		element,
+		style,
+		hasScrollableOverflow(style) ? 'auto' : 'clip',
+	) &&
 	(establishesFixedContainingBlock(element, style) ||
 		!hasEscapingChild(element, style.position !== 'static', branches));
+
+export const needsOverflowClip = (style: CSSStyleDeclaration) =>
+	style.overflowX === 'clip' ||
+	style.overflowY === 'clip' ||
+	hasScrollableOverflow(style);
 
 export const hasClippedOverflow = (
 	element: Element,
 	style: CSSStyleDeclaration,
 ) => {
-	if (style.overflowX === 'clip' || style.overflowY === 'clip') return true;
+	if (needsOverflowClip(style)) return true;
 	for (const child of element.querySelectorAll('*')) {
-		const layout = getComputedStyle(child);
-		if (layout.overflowX === 'clip' || layout.overflowY === 'clip') return true;
+		if (needsOverflowClip(getComputedStyle(child))) return true;
 	}
 
 	return false;

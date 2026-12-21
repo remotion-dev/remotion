@@ -6,6 +6,7 @@ import {getInsetRect, parseClipPath, setClipPath} from './clip-path';
 import {
 	drawBackdropBlur,
 	drawBackdropColor,
+	drawRotatedBackdrop,
 	isBackdropColorFilter,
 } from './draw-backdrop-filter';
 import {drawBackground} from './draw-background';
@@ -107,6 +108,15 @@ export const drawElement = async ({
 			element.ownerDocument.defaultView?.navigator.userAgent ?? '',
 		);
 	const colorFilter = chromiumBackdrop && isBackdropColorFilter(backdropFilter);
+	const rotated =
+		chromiumBackdrop &&
+		computedStyle.borderRadius === '0px' &&
+		totalMatrix.is2D &&
+		(totalMatrix.a !== 1 || totalMatrix.b !== 0) &&
+		totalMatrix.a === totalMatrix.d &&
+		totalMatrix.b === -totalMatrix.c &&
+		// Percentage translations can force a CSSOM matrix rounded to six digits.
+		Math.abs(Math.hypot(totalMatrix.a, totalMatrix.b) - 1) < 1e-6;
 	const radius = parseFloat(computedStyle.borderRadius) * scale;
 	if (
 		!hidden &&
@@ -121,10 +131,11 @@ export const drawElement = async ({
 		computedStyle.filter === 'none' &&
 		computedStyle.mixBlendMode === 'normal' &&
 		totalMatrix.is2D &&
-		totalMatrix.a === 1 &&
-		totalMatrix.d === 1 &&
-		totalMatrix.b === 0 &&
-		totalMatrix.c === 0 &&
+		(rotated ||
+			(totalMatrix.a === 1 &&
+				totalMatrix.d === 1 &&
+				totalMatrix.b === 0 &&
+				totalMatrix.c === 0)) &&
 		context.globalAlpha === 1 &&
 		context.globalCompositeOperation === 'source-over'
 	) {
@@ -146,7 +157,7 @@ export const drawElement = async ({
 						),
 					})
 				: rect;
-		blurred = await drawBackdrop({
+		const options: Parameters<typeof drawBackdrop>[0] = {
 			plane,
 			colorState: chromiumBackdrop ? internalState : null,
 			paintCaption:
@@ -189,12 +200,20 @@ export const drawElement = async ({
 			context,
 			ownerDocument: element.ownerDocument,
 			filter: computedStyle.backdropFilter,
-			left: (panel.x + totalMatrix.e) * scale,
-			top: (panel.y + totalMatrix.f) * scale,
+			left: (panel.x + (rotated ? 0 : totalMatrix.e)) * scale,
+			top: (panel.y + (rotated ? 0 : totalMatrix.f)) * scale,
 			width: panel.width * scale,
 			height: panel.height * scale,
 			scale,
-		});
+		};
+		blurred = rotated
+			? await drawRotatedBackdrop(
+					options,
+					totalMatrix,
+					parentRect,
+					Boolean(colorFilter),
+				)
+			: await drawBackdrop(options);
 		if (!blurred) internalState.onBackdropBlurFailure?.();
 	}
 
@@ -305,7 +324,13 @@ export const drawElement = async ({
 			ctx: context,
 			element,
 			style: computedStyle,
-			rect,
+			// Snap the background independently of the caption's glyph positions.
+			rect:
+				!hasCssTransform &&
+				scale === 1 &&
+				![rect.left, rect.top, rect.width, rect.height].every(Number.isInteger)
+					? snapGradientBox(rect)
+					: rect,
 			corners: borderRadius,
 		}));
 	if (!hidden && !paintedRoundedFill && !shadowBox) {

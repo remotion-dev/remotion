@@ -241,6 +241,7 @@ import {
 	flattenedOpacityGroups,
 	preserve3dAxisAligned,
 	preserve3dRotated,
+	translucentFaces,
 	viewportZooms,
 } from './fixtures/preserve-3d';
 import {queuedFrameCapturePreview} from './fixtures/queued-frame-capture';
@@ -402,6 +403,7 @@ import {textShadow} from './fixtures/text/text-shadow';
 import {textShadowScale} from './fixtures/text/text-shadow-scale';
 import {captionCases, textTransform} from './fixtures/text/text-transform';
 import {transformedCaption} from './fixtures/text/transformed-caption';
+import {transformedGradient} from './fixtures/text/transformed-gradient';
 import {webkitTextFillColor} from './fixtures/text/webkit-text-fill-color';
 import {webkitTextStroke} from './fixtures/text/webkit-text-stroke';
 import {threeDoverflow} from './fixtures/three-d-overflow';
@@ -745,6 +747,7 @@ export const Root: React.FC = () => {
 				<Composition {...gradientOrigin} />
 				<Composition {...rasterLayers} />
 				<Composition {...backgroundClipText} />
+				<Composition {...transformedGradient} />
 				<Composition {...clippedCaption} />
 				<Composition {...backgroundClipText3dTransform} />
 				<Composition {...captionShadow} />
@@ -785,6 +788,7 @@ export const Root: React.FC = () => {
 				<Composition {...depthEdges} />
 				<Composition {...splitEdges} />
 				<Composition {...preserve3dRotated} />
+				<Composition {...translucentFaces} />
 				<Composition {...diagonalCrossings} />
 				<Composition {...fadingCrossings} />
 				<Composition {...perspectiveCrossings} />

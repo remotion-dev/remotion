@@ -1,4 +1,5 @@
 import {splitAtTopLevel} from './background-image-rect';
+import {isColorTransparent} from './get-background-fill';
 
 export const parseFilterOutsets = (
 	filter: string,
@@ -15,7 +16,11 @@ export const parseFilterOutsets = (
 
 		// Color functions own their channel numbers. Only top-level length
 		// tokens contribute shadow offsets and blur.
-		const numbers = splitAtTopLevel(params, ' ')
+		const tokens = splitAtTopLevel(params, ' ');
+		// A transparent shadow adds no ink. Growing the texture anyway can
+		// change the projected edge samples of an earlier visible shadow.
+		if (tokens.some(isColorTransparent)) continue;
+		const numbers = tokens
 			.map((value) => parseFloat(value))
 			.filter(Number.isFinite);
 
