@@ -148,6 +148,18 @@ export const ImageDownscale = ({
 							fractionalCovers[frame - cases.length - transformed.length])),
 				}}
 			/>
+			{/* The default-fit image starts halfway across the last cover case. */}
+			{frame === 40 ? (
+				<Img
+					src={src}
+					style={{
+						position: 'absolute',
+						left: 0.5,
+						top: -83.5,
+						transform: 'rotate(90deg)',
+					}}
+				/>
+			) : null}
 		</AbsoluteFill>
 	);
 };

@@ -454,7 +454,7 @@ export const canSnapCover = ({
 	matrix: DOMMatrix;
 	context: OffscreenCanvasRenderingContext2D;
 }) =>
-	style.objectFit === 'cover' &&
+	(style.objectFit === 'cover' || style.objectFit === 'fill') &&
 	matrix.is2D &&
 	(matrix.a !== 1 || matrix.b !== 0 || matrix.c !== 0 || matrix.d !== 1) &&
 	matrix.a === matrix.d &&
@@ -467,7 +467,10 @@ export const canSnapCover = ({
 	// Keep subpixel slivers out of this path because they can round to zero.
 	box.width >= 1 &&
 	box.height >= 1 &&
-	((box.width < image.naturalWidth && box.height < image.naturalHeight) ||
+	// At natural size the default fill uses the same bitmap bounds as cover.
+	((style.objectFit === 'cover' &&
+		box.width < image.naturalWidth &&
+		box.height < image.naturalHeight) ||
 		(box.width === image.naturalWidth && box.height === image.naturalHeight)) &&
 	!image.srcset &&
 	!(image.parentElement instanceof HTMLPictureElement) &&
