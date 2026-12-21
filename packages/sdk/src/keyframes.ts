@@ -126,19 +126,71 @@ export const getEditorKeyframes = ({
 	);
 };
 
+/** The schema field of a key in dot notation, including fields of enum variants. */
+export const getSchemaField = (
+	schema: InteractivitySchema,
+	key: string,
+): InteractivitySchemaField | undefined =>
+	Internals.getFlatSchemaWithAllKeys(schema)[key];
+
+// A static number written into a frame callback, such as `playbackRate={1}`,
+// gets its keyframes in the clock of the callback once it is keyframed.
+const withStaticCallbackTiming = <
+	T extends CanUpdateSequencePropStatus | null,
+>({
+	track,
+	schema,
+	key,
+	propStatus,
+}: {
+	readonly track: EditorKeyframeTrack;
+	readonly schema: InteractivitySchema | null;
+	readonly key: string | null;
+	readonly propStatus: T;
+}): T | ReturnType<typeof getStaticCallbackStatus> => {
+	if (
+		propStatus?.status !== 'static' ||
+		schema === null ||
+		key === null ||
+		!('sequence' in track)
+	) {
+		return propStatus;
+	}
+
+	const field = getSchemaField(schema, key);
+	const timing =
+		field?.type === 'number' && field.keyframeSyntax === 'frame-callback'
+			? getLayerKeyframeTiming(track.sequence)?.callback
+			: null;
+	return timing ? getStaticCallbackStatus(propStatus, timing) : propStatus;
+};
+
 /**
  * Converts a composition frame to the frame clock of the prop's
  * interpolation, in which keyframe operations are expressed.
  */
 export const getEditorKeyframeSourceFrame = ({
 	track,
-	propStatus,
+	propStatus: givenStatus,
 	frame,
+	schema,
+	key,
 }: {
 	readonly track: EditorKeyframeTrack;
 	readonly propStatus: CanUpdateSequencePropStatus | null;
 	readonly frame: number;
+	/** The interactivity schema of the element or of the effect. With `key`, a static prop that is written into a frame callback gets the frame of the callback. */
+	readonly schema?: InteractivitySchema | null;
+	/** The interactivity schema key in dot notation, e.g. `playbackRate`. */
+	readonly key?: string | null;
 }): number => {
+	const propStatus = withStaticCallbackTiming({
+		track,
+		schema: schema ?? null,
+		key: key ?? null,
+		propStatus: givenStatus,
+	});
+
 	if (
 		!propStatus &&
 		'sequence' in track &&
@@ -158,13 +210,6 @@ export const getEditorKeyframeSourceFrame = ({
 		propStatus: withTrackTiming(track, propStatus),
 	});
 };
-
-/** The schema field of a key in dot notation, including fields of enum variants. */
-export const getSchemaField = (
-	schema: InteractivitySchema,
-	key: string,
-): InteractivitySchemaField | undefined =>
-	Internals.getFlatSchemaWithAllKeys(schema)[key];
 
 /**
  * Sets the value of a keyframed prop at a frame of its source clock: replaces
@@ -285,17 +330,12 @@ export const getEditorKeyframeToggle = ({
 		givenStatus.status === 'static' && givenStatus.codeValue === undefined
 			? {...givenStatus, codeValue: defaultValue}
 			: givenStatus;
-	const field = getSchemaField(schema, key);
-	const timing =
-		field?.type === 'number' &&
-		field.keyframeSyntax === 'frame-callback' &&
-		'sequence' in track
-			? getLayerKeyframeTiming(track.sequence)?.callback
-			: null;
-	const propStatus =
-		timing && sourceStatus.status === 'static'
-			? getStaticCallbackStatus(sourceStatus, timing)
-			: sourceStatus;
+	const propStatus = withStaticCallbackTiming({
+		track,
+		schema,
+		key,
+		propStatus: sourceStatus,
+	});
 	const keyframes = getEditorKeyframes({track, propStatus});
 	const sourceFrame = getEditorKeyframeSourceFrame({track, propStatus, frame});
 	const hasKeyframe =
