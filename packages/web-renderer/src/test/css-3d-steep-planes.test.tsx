@@ -603,19 +603,27 @@ const steepPlaneAtOrigin = {
 // still reaches the original bottom edge.
 const cropCard = (
 	card: typeof tiltedCard,
-	{x = 112, y = 76, width = 256, height = 224} = {},
-) => ({
-	...card,
-	width,
-	height,
-	component: () => (
-		<AbsoluteFill
-			style={{left: -x, top: -y, width: card.width, height: card.height}}
-		>
-			<card.component />
-		</AbsoluteFill>
-	),
-});
+	crop: {x: number; y: number; width: number; height: number} | null,
+) => {
+	const {x, y, width, height} = crop ?? {
+		x: 112,
+		y: 76,
+		width: 256,
+		height: 224,
+	};
+	return {
+		...card,
+		width,
+		height,
+		component: () => (
+			<AbsoluteFill
+				style={{left: -x, top: -y, width: card.width, height: card.height}}
+			>
+				<card.component />
+			</AbsoluteFill>
+		),
+	};
+};
 
 const cardRow = (id: string, fixtures: (typeof tiltedCard)[]) => ({
 	...makeNativeGrid(
@@ -630,8 +638,8 @@ const cardRow = (id: string, fixtures: (typeof tiltedCard)[]) => ({
 
 const groups = [
 	cardRow('nested-and-moving', [
-		cropCard(nestedTilt, {y: 64, height: 240}),
-		cropCard(movingParent, {x: 176, y: 100, height: 240}),
+		cropCard(nestedTilt, {x: 112, y: 64, width: 256, height: 240}),
+		cropCard(movingParent, {x: 176, y: 100, width: 256, height: 240}),
 	]),
 	...clippedCards,
 ];
@@ -652,7 +660,7 @@ const cards = [
 	cardRow(
 		'tilt-and-translation',
 		[compoundTilt, fractionalTilt, ...centeredCards, translatedPerspective].map(
-			(card) => cropCard(card),
+			(card) => cropCard(card, null),
 		),
 	),
 	cropCard(motionPathCard, {x: 288, y: 184, width: 192, height: 176}),
@@ -671,7 +679,7 @@ for (const composition of [
 	...acceleratedGroups,
 	perspectiveParentVsTransform,
 	steepPlaneAtOrigin,
-	cropCard(tiltedCard),
+	cropCard(tiltedCard, null),
 	...cards,
 ]) {
 	test(
