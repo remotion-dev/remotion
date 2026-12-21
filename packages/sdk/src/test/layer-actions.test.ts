@@ -91,7 +91,7 @@ test('Cmd+D duplicates selected timeline sequence and effect rows', () => {
 	expect(
 		getTimelineEffectDuplication({
 			selectedItems,
-			canDuplicateEffect: () => true,
+			getEffects: () => [{canDuplicate: true}],
 		}),
 	).toEqual({
 		canDuplicate: true,
@@ -148,25 +148,25 @@ test('getTimelineLayerDuplication() asks before copying a layer that the code re
 test('getTimelineEffectDuplication() leaves out effects that cannot be duplicated', () => {
 	const a = makeNodePathInfo(['body', 0], []);
 	const b = makeNodePathInfo(['body', 1], []);
-	const editable = new Set(['0:1', '1:0', '1:2']);
-	const asked: string[] = [];
-	const canDuplicateEffect = ({
-		sequenceSubscriptionKey,
-		effectIndex,
-	}: {
-		sequenceSubscriptionKey: SequencePropsSubscriptionKey;
-		effectIndex: number;
-	}) => {
-		const key = `${sequenceSubscriptionKey.nodePath[1]}:${effectIndex}`;
-		asked.push(key);
-		return editable.has(key);
+	const missing = makeNodePathInfo(['body', 2], []);
+	const effectsOfLayers = new Map([
+		[0, [{canDuplicate: false}, {canDuplicate: true}]],
+		[1, [{canDuplicate: true}, {canDuplicate: false}, {canDuplicate: true}]],
+	]);
+	const asked: number[] = [];
+	const getEffects = (
+		sequenceSubscriptionKey: SequencePropsSubscriptionKey,
+	) => {
+		const index = sequenceSubscriptionKey.nodePath[1] as number;
+		asked.push(index);
+		return effectsOfLayers.get(index) ?? null;
 	};
 
 	const rows: [
 		string,
 		TimelineSelection[],
 		TimelineEffectDuplication,
-		string[],
+		number[],
 	][] = [
 		['nothing', [], {canDuplicate: false, reason: 'nothing-selected'}, []],
 		[
@@ -179,7 +179,19 @@ test('getTimelineEffectDuplication() leaves out effects that cannot be duplicate
 			'an effect that cannot be edited',
 			[effect(a, 0)],
 			{canDuplicate: false, reason: 'not-editable'},
-			['0:0'],
+			[0],
+		],
+		[
+			'an effect after the last effect of its layer',
+			[effect(a, 2)],
+			{canDuplicate: false, reason: 'not-editable'},
+			[0],
+		],
+		[
+			'an effect of a layer that is not found',
+			[effect(missing, 0)],
+			{canDuplicate: false, reason: 'nothing-selected'},
+			[2],
 		],
 		[
 			'one editable effect',
@@ -188,7 +200,7 @@ test('getTimelineEffectDuplication() leaves out effects that cannot be duplicate
 				canDuplicate: true,
 				effects: [{nodePathInfo: effect(a, 1).nodePathInfo, effectIndex: 1}],
 			},
-			['0:1'],
+			[0],
 		],
 		[
 			'effects of two layers in selection order, one not editable',
@@ -201,14 +213,14 @@ test('getTimelineEffectDuplication() leaves out effects that cannot be duplicate
 					{nodePathInfo: effect(b, 2).nodePathInfo, effectIndex: 2},
 				],
 			},
-			['1:2', '0:0', '1:0', '1:2'],
+			[1, 0, 1, 1],
 		],
 	];
 	for (const [name, selectedItems, expected, expectedAsked] of rows) {
 		asked.length = 0;
 		expect({
 			name,
-			result: getTimelineEffectDuplication({selectedItems, canDuplicateEffect}),
+			result: getTimelineEffectDuplication({selectedItems, getEffects}),
 			asked: [...asked],
 		}).toEqual({name, result: expected, asked: expectedAsked});
 	}

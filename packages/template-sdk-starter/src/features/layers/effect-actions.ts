@@ -83,20 +83,15 @@ export const createEffectActions = ({
     duplicateEffects: (selectedItems: readonly EditorSelectionItem[]) => {
       const duplication = getTimelineEffectDuplication({
         selectedItems,
-        canDuplicateEffect: ({
-          sequenceSubscriptionKey: { absolutePath, nodePath },
-          effectIndex,
-        }) => {
+        getEffects: ({ absolutePath, nodePath }) => {
           try {
-            return (
-              getNodeProps({
-                project: getProject(),
-                node: resolveNode({ filePath: absolutePath, nodePath }),
-                keys: [],
-              }).effects[effectIndex]?.canUpdate ?? false
-            );
+            return getNodeProps({
+              project: getProject(),
+              node: resolveNode({ filePath: absolutePath, nodePath }),
+              keys: [],
+            }).effects.map((effect) => ({ canDuplicate: effect.canUpdate }));
           } catch {
-            return false;
+            return null;
           }
         },
       });

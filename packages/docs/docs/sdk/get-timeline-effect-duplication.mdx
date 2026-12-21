@@ -22,16 +22,16 @@ import {getTimelineEffectDuplication, type EditorSelectionItem} from '@remotion/
 export const duplicateSelectedEffects = (project: CodemodProject, selectedItems: readonly EditorSelectionItem[]) => {
   const duplication = getTimelineEffectDuplication({
     selectedItems,
-    canDuplicateEffect: ({sequenceSubscriptionKey, effectIndex}) => {
+    getEffects: ({absolutePath, nodePath}) => {
       try {
         const {effects} = getNodeProps({
           project,
-          node: {filePath: sequenceSubscriptionKey.absolutePath, nodePath: sequenceSubscriptionKey.nodePath},
+          node: {filePath: absolutePath, nodePath},
           keys: [],
         });
-        return effects[effectIndex]?.canUpdate ?? false;
+        return effects.map((effect) => ({canDuplicate: effect.canUpdate}));
       } catch {
-        return false;
+        return null;
       }
     },
   });
@@ -64,9 +64,15 @@ An object with the following properties. Its type is exported as `TimelineEffect
 
 The current selection, such as `controller.selection.getSnapshot().selectedItems`. Items of the type `sequence-effect` are duplicated, other items are ignored. A `sequence-all-effects` item does not duplicate the effects of its layer.
 
-### canDuplicateEffect
+### getEffects
 
-A function that receives an object with the `sequenceSubscriptionKey` of a layer and the `effectIndex` of a selected effect, and returns whether that effect can be duplicated. Return `false` if the layer or the effect is not found.
+A function that receives the `sequenceSubscriptionKey` of a selected effect and returns the effects of its layer in order, as the application shows them. Each entry is an object with the following property:
+
+#### canDuplicate
+
+Whether the effect can be duplicated.
+
+Return `null` if the layer is not found. Its selected effects are then left out.
 
 ## Return value
 
@@ -84,10 +90,10 @@ Only set if `canDuplicate` is `true`. The effects to pass to [`duplicateEffects(
 
 Only set if `canDuplicate` is `false`. A code that says why nothing is duplicated. It is not meant to be shown to users, the application writes the text. The type of the codes is exported as `TimelineEffectDuplicationReason`.
 
-| Code               | Nothing is duplicated because                                   |
-| ------------------ | --------------------------------------------------------------- |
-| `nothing-selected` | No effect is selected.                                          |
-| `not-editable`     | `canDuplicateEffect()` returned `false` for every selected one. |
+| Code               | Nothing is duplicated because                                                                                          |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------- |
+| `nothing-selected` | No effect is selected, or `getEffects()` returned `null` for the layers of all selected effects.                       |
+| `not-editable`     | None of the selected effects can be duplicated, or a selected effect does not exist in the result of `getEffects()`. |
 
 ## Compatibility
 

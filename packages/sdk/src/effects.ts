@@ -184,11 +184,13 @@ export type TimelineEffectDuplication =
 
 export type TimelineEffectDuplicationOptions = {
 	readonly selectedItems: readonly EditorSelectionItem[];
-	/** Whether the code of this effect can be changed. */
-	readonly canDuplicateEffect: (effect: {
-		readonly sequenceSubscriptionKey: SequencePropsSubscriptionKey;
-		readonly effectIndex: number;
-	}) => boolean;
+	/**
+	 * The effects of a layer as the application shows them. `null` if the
+	 * layer is not found, then its selected effects are left out.
+	 */
+	readonly getEffects: (
+		sequenceSubscriptionKey: SequencePropsSubscriptionKey,
+	) => readonly {readonly canDuplicate: boolean}[] | null;
 };
 
 /**
@@ -198,7 +200,7 @@ export type TimelineEffectDuplicationOptions = {
  */
 export const getTimelineEffectDuplication = ({
 	selectedItems,
-	canDuplicateEffect,
+	getEffects,
 }: TimelineEffectDuplicationOptions): TimelineEffectDuplication => {
 	const selectedEffects = selectedItems.flatMap((item) =>
 		item.type === 'sequence-effect' ? [item] : [],
@@ -207,16 +209,27 @@ export const getTimelineEffectDuplication = ({
 		return {canDuplicate: false, reason: 'nothing-selected'};
 	}
 
-	const effects = selectedEffects.flatMap((item) =>
-		canDuplicateEffect({
-			sequenceSubscriptionKey: item.nodePathInfo.sequenceSubscriptionKey,
-			effectIndex: item.i,
-		})
-			? [{nodePathInfo: item.nodePathInfo, effectIndex: item.i}]
-			: [],
-	);
+	let hasEffectsThatCannotBeDuplicated = false;
+	const effects = selectedEffects.flatMap((item) => {
+		const layerEffects = getEffects(item.nodePathInfo.sequenceSubscriptionKey);
+		if (layerEffects === null) {
+			return [];
+		}
+
+		if (layerEffects[item.i]?.canDuplicate !== true) {
+			hasEffectsThatCannotBeDuplicated = true;
+			return [];
+		}
+
+		return [{nodePathInfo: item.nodePathInfo, effectIndex: item.i}];
+	});
 	if (effects.length === 0) {
-		return {canDuplicate: false, reason: 'not-editable'};
+		return {
+			canDuplicate: false,
+			reason: hasEffectsThatCannotBeDuplicated
+				? 'not-editable'
+				: 'nothing-selected',
+		};
 	}
 
 	return {canDuplicate: true, effects};

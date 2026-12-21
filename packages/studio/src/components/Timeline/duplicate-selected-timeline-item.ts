@@ -12,7 +12,10 @@ import {
 	resolveDuplicatedElementSelection,
 } from '../../helpers/duplicated-element-selection';
 import type {SequenceNodePathInfo} from '../../helpers/get-timeline-sequence-sort-key';
-import {getProjectedEffectPropStatuses} from '../../helpers/optimistic-effect-projection';
+import {
+	getProjectedEffectPropStatuses,
+	projectEffectPropStatuses,
+} from '../../helpers/optimistic-effect-projection';
 import {selectOptimisticEffects} from '../../helpers/optimistic-effect-selection';
 import {subscribeToSequenceNodePathMutations} from '../../helpers/sequence-node-path-mutations';
 import {useSyncExternalStore} from '../../helpers/use-sync-external-store';
@@ -256,12 +259,21 @@ const getEffectDuplication = (
 ): TimelineEffectDuplication =>
 	getTimelineEffectDuplication({
 		selectedItems,
-		canDuplicateEffect: ({sequenceSubscriptionKey, effectIndex}) =>
-			getProjectedEffectPropStatuses({
-				propStatuses,
-				nodePath: sequenceSubscriptionKey,
-				effectIndex,
-			}).type === 'can-update-effect',
+		getEffects: (nodePath) => {
+			const status = projectEffectPropStatuses(propStatuses, nodePath)[
+				Internals.makeSequencePropsSubscriptionKey(nodePath)
+			];
+			return (status?.canUpdate ? status.effects : []).map(
+				(_, effectIndex) => ({
+					canDuplicate:
+						getProjectedEffectPropStatuses({
+							propStatuses,
+							nodePath,
+							effectIndex,
+						}).type === 'can-update-effect',
+				}),
+			);
+		},
 	});
 
 const duplicateEffectsOfDuplication = (

@@ -432,9 +432,10 @@ test(
 			const effectSelection = randomEffectSelection(random, layers);
 			const effectDuplication = getTimelineEffectDuplication({
 				selectedItems: effectSelection,
-				canDuplicateEffect: ({sequenceSubscriptionKey, effectIndex}) =>
-					getEffectsOf(project, sequenceSubscriptionKey.nodePath)[effectIndex]
-						?.canUpdate === true,
+				getEffects: ({nodePath}) =>
+					getEffectsOf(project, nodePath).map((effect) => ({
+						canDuplicate: effect.canUpdate,
+					})),
 			});
 			if (!effectDuplication.canDuplicate) {
 				count(`duplicate effects: ${effectDuplication.reason}`);
