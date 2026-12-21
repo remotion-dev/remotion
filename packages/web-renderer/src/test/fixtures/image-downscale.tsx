@@ -39,15 +39,26 @@ const transformed = [
 }));
 
 // Move a half-scale crop, then vary the width of a quarter-turn crop.
-const fractionalCovers = Array.from({length: 8}, (_, index) => ({
-	left: index < 4 ? 16 + index / 4 : 144.625,
-	top: 16.625,
-	width: index < 4 ? 159.5 : 159 + (index % 4) / 4,
-	height: index < 4 ? 120 : 119.75,
-	objectFit: 'cover' as const,
-	transform: index < 4 ? 'scale(0.5)' : 'rotate(90deg)',
-	transformOrigin: '0 0',
-}));
+const fractionalCovers = [
+	...Array.from({length: 8}, (_, index) => ({
+		left: index < 4 ? 16 + index / 4 : 144.625,
+		top: 16.625,
+		width: index < 4 ? 159.5 : 159 + (index % 4) / 4,
+		height: index < 4 ? 120 : 119.75,
+		objectFit: 'cover' as const,
+		transform: index < 4 ? 'scale(0.5)' : 'rotate(90deg)',
+		transformOrigin: '0 0',
+	})),
+	// A natural-size image can still move between layout pixels.
+	{
+		left: -159.5,
+		top: -83.5,
+		width: 512,
+		height: 320,
+		objectFit: 'cover' as const,
+		transform: 'rotate(90deg)',
+	},
+];
 
 const cases = [
 	{width: 128, height: 80},

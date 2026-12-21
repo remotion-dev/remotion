@@ -467,8 +467,8 @@ export const canSnapCover = ({
 	// Keep subpixel slivers out of this path because they can round to zero.
 	box.width >= 1 &&
 	box.height >= 1 &&
-	box.width < image.naturalWidth &&
-	box.height < image.naturalHeight &&
+	((box.width < image.naturalWidth && box.height < image.naturalHeight) ||
+		(box.width === image.naturalWidth && box.height === image.naturalHeight)) &&
 	!image.srcset &&
 	!(image.parentElement instanceof HTMLPictureElement) &&
 	style.imageRendering === 'auto' &&
