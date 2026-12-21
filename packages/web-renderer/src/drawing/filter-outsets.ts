@@ -1,9 +1,8 @@
 import {splitAtTopLevel} from './background-image-rect';
+import {isColorTransparent} from './get-background-fill';
 
-const shadowLengths = (params: string) =>
-	splitAtTopLevel(params, ' ')
-		.map((value) => parseFloat(value))
-		.filter(Number.isFinite);
+const shadowLengths = (tokens: string[]) =>
+	tokens.map((value) => parseFloat(value)).filter(Number.isFinite);
 
 export const hasPixelAlignedShadow = (
 	filter: string,
@@ -15,7 +14,7 @@ export const hasPixelAlignedShadow = (
 	)
 		return false;
 	const [x, y, blur = 0] = shadowLengths(
-		filter.slice('drop-shadow('.length, -1),
+		splitAtTopLevel(filter.slice('drop-shadow('.length, -1), ' '),
 	);
 	return (
 		blur === 0 &&
@@ -41,7 +40,11 @@ export const parseFilterOutsets = (
 
 		// Color functions own their channel numbers. Only top-level length
 		// tokens contribute shadow offsets and blur.
-		const numbers = shadowLengths(params);
+		const tokens = splitAtTopLevel(params, ' ');
+		// A transparent shadow adds no ink. Growing the texture anyway can
+		// change the projected edge samples of an earlier visible shadow.
+		if (tokens.some(isColorTransparent)) continue;
+		const numbers = shadowLengths(tokens);
 
 		// drop-shadow takes: offset-x, offset-y, [blur-radius]
 		// Standard order is: offset-x offset-y blur color
