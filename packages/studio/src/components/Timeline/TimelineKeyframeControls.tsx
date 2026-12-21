@@ -36,7 +36,10 @@ import {useDeleteKeyframes} from './call-delete-keyframe';
 import {getKeyframeRequests} from './get-keyframe-requests';
 import {getCurrentFrame} from './imperative-state';
 import {getLayerKeyframeTiming} from './sequence-keyframe-timing';
-import {getStudioSequencePropStatus} from './sequence-keyframe-timing';
+import {
+	getStudioSequencePropStatus,
+	withKeyframeTiming,
+} from './sequence-keyframe-timing';
 import {ensureFrameIsInViewport} from './timeline-scroll-logic';
 import {TimelineKeyframeDiamondIcon} from './TimelineKeyframeDiamondIcon';
 import {useTimelineKeyframeTracksRef} from './TimelineKeyframeTracksContext';
@@ -269,10 +272,12 @@ const resolveKeyframeControlTarget = ({
 		nodePath,
 		effectIndex,
 	});
-	const effectPropStatus =
+	const effectPropStatus = withKeyframeTiming(
 		effectStatus.type === 'can-update-effect'
 			? (effectStatus.props?.[field.key] ?? null)
-			: null;
+			: null,
+		fieldNode.keyframeTiming,
+	);
 	return effectPropStatus === null
 		? null
 		: {

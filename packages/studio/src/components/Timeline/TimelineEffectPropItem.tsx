@@ -37,6 +37,10 @@ import {getPropValueAtFrame} from './get-timeline-prop-value';
 import {getCurrentFrame} from './imperative-state';
 import {propUpdateToSaveChange} from './prop-update-to-save-change';
 import {saveEffectProp} from './save-effect-prop';
+import {
+	withKeyframeTiming,
+	type LayerKeyframeTiming,
+} from './sequence-keyframe-timing';
 import {TimelineExpandArrowSpacer} from './TimelineExpandArrowButton';
 import {TimelineFieldRowContent} from './TimelineFieldRowContent';
 import {
@@ -435,6 +439,7 @@ const TimelineEffectPropValueAtCurrentFrame: React.FC<{
 };
 
 export const TimelineEffectPropItem: React.FC<{
+	readonly keyframeTiming: LayerKeyframeTiming | null;
 	readonly field: EffectSchemaFieldInfo;
 	readonly validatedLocation: CodePosition;
 	readonly rowDepth: number;
@@ -446,6 +451,7 @@ export const TimelineEffectPropItem: React.FC<{
 	readonly revealInInspector: boolean;
 	readonly runtimeValueStore: RuntimeValueStore | null;
 }> = ({
+	keyframeTiming,
 	field,
 	validatedLocation,
 	rowDepth,
@@ -493,10 +499,12 @@ export const TimelineEffectPropItem: React.FC<{
 		effectIndex: field.effectIndex,
 	});
 
-	const propStatus =
+	const propStatus = withKeyframeTiming(
 		effectStatus.type === 'can-update-effect'
 			? (effectStatus.props?.[field.key] ?? null)
-			: null;
+			: null,
+		keyframeTiming,
+	);
 	const resolvedKeyframeDisplayOffset = getKeyframeDisplayOffset({
 		propStatus,
 		keyframeDisplayOffset,

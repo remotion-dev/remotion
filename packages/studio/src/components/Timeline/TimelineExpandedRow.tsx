@@ -154,6 +154,7 @@ const TimelineExpandedRowInner: React.FC<TimelineExpandedRowProps> = ({
 		if (node.field.kind === 'effect-field') {
 			return (
 				<TimelineEffectPropItem
+					keyframeTiming={node.keyframeTiming}
 					field={node.field}
 					validatedLocation={validatedLocation}
 					rowDepth={isInspector ? rowDepth - 1 : rowDepth}
