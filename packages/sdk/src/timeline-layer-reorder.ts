@@ -58,6 +58,18 @@ export type TimelineLayerReorderTarget =
 			readonly reason: TimelineLayerReorderReason;
 	  };
 
+export const getTimelineLayerSiblingIndexes = (
+	rows: readonly {readonly track: EditorLayer}[],
+): number[] => {
+	const siblingCounts = new Map<string | null, number>();
+	const siblingIndexes = rows.map(({track}) => {
+		const index = siblingCounts.get(track.sequence.parent) ?? 0;
+		siblingCounts.set(track.sequence.parent, index + 1);
+		return index;
+	});
+	return siblingIndexes;
+};
+
 /**
  * The layers that move when a layer row is dragged: the selected layers if
  * the dragged layer is one of them, otherwise only the dragged layer. They

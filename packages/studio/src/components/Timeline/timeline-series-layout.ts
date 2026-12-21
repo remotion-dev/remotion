@@ -1,3 +1,4 @@
+import {EditorInternals} from '@remotion/sdk';
 import type {TSequence} from 'remotion';
 import {getTimelineSceneRange} from './get-timeline-scene-range';
 import {
@@ -218,12 +219,7 @@ export const getTimelineSeriesLayout = ({
 
 	// Reordering still follows the actual sequence hierarchy, even when adjacent
 	// visual rows belong to different scenes or have different nesting depths.
-	const siblingCounts = new Map<string | null, number>();
-	const siblingIndexes = rows.map(({track}) => {
-		const index = siblingCounts.get(track.sequence.parent) ?? 0;
-		siblingCounts.set(track.sequence.parent, index + 1);
-		return index;
-	});
+	const siblingIndexes = EditorInternals.getTimelineLayerSiblingIndexes(rows);
 	const subtreeEnds = offsets.map(
 		(offset, index) => offset + rowHeights[index],
 	);
