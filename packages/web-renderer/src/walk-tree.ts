@@ -142,7 +142,10 @@ export const createPaintOrderTraversal = ({
 			? 0
 			: Number(style.order);
 
-	const getChildren = (parent: Node): Node[] | null => {
+	const getChildren = (
+		parent: Node,
+		flattenContents: boolean | null,
+	): Node[] | null => {
 		if (orderedChildren.has(parent)) return orderedChildren.get(parent)!;
 		orderedChildren.set(parent, null);
 		if (
@@ -167,11 +170,12 @@ export const createPaintOrderTraversal = ({
 		)
 			return null;
 		if (!preserve3d && style.perspective !== 'none') return null;
-		const children = preserve3d
-			? Array.from(parent.childNodes).filter(
-					(node) => acceptNode(node) === NodeFilter.FILTER_ACCEPT,
-				)
-			: collectBoxChildren(parent, []);
+		const children =
+			preserve3d && !flattenContents
+				? Array.from(parent.childNodes).filter(
+						(node) => acceptNode(node) === NodeFilter.FILTER_ACCEPT,
+					)
+				: collectBoxChildren(parent, []);
 		if (!preserve3d && children.length === 1 && children[0] instanceof Text)
 			return null;
 		const flexOrGrid = isFlexOrGridContainer(parent);
@@ -465,10 +469,9 @@ export const createPaintOrderTraversal = ({
 			clip: [],
 		});
 		if (!preserve3d) return;
-		// A display: contents wrapper has no face of its own.
-		const children = hideContent
-			? collectBoxChildren(element, [])
-			: getChildren(element);
+		// A display: contents wrapper has no face. Flatten it before sorting
+		// so independently transformed children still honor z-index and order.
+		const children = getChildren(element, hideContent);
 		for (const child of children ?? []) {
 			if (child instanceof HTMLElement || child instanceof SVGElement) {
 				if (!hideContent || hasIndependentFace(child))
@@ -612,7 +615,7 @@ export const createPaintOrderTraversal = ({
 		if (treeWalker.currentNode === rootElement) return null;
 		const node = treeWalker.currentNode;
 		const parent = paintParents.get(node) ?? node.parentNode!;
-		const children = getChildren(parent);
+		const children = getChildren(parent, null);
 		if (children === null) return treeWalker.nextSibling();
 		const index = children.indexOf(treeWalker.currentNode);
 		if (index === children.length - 1) return null;
@@ -697,7 +700,7 @@ export const createPaintOrderTraversal = ({
 
 			const parent = treeWalker.currentNode;
 			if (!treeWalker.firstChild()) return skipChildren();
-			const children = getChildren(parent);
+			const children = getChildren(parent, null);
 			if (children === null) return arrive();
 			if (children.length === 0) {
 				treeWalker.currentNode = parent;

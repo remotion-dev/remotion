@@ -252,12 +252,23 @@ const axisAlignedScenes: Record<string, React.ReactNode> = {
 				<div style={{display: 'contents'}}>
 					<div
 						style={box('green', {
+							zIndex: 2,
 							left: 40,
 							width: 36,
 							transform: 'rotateY(180deg)',
 						})}
 					/>
 				</div>
+				<div
+					style={box('purple', {
+						left: 40,
+						top: 70,
+						width: 36,
+						height: 70,
+						zIndex: 1,
+						transform: 'rotateY(180deg)',
+					})}
+				/>
 			</div>
 		</div>
 	),
