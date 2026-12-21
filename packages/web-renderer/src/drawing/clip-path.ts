@@ -304,9 +304,31 @@ export const getClipTemplate = (use: SVGUseElement) => {
 	return target && isClipShape(target) ? target : null;
 };
 
+// A shape can itself be clipped. Only move its clip into an isolated
+// mask when the referenced geometry is self-contained.
+export const getInnerClip = (node: Element, value: string) => {
+	if (!value.startsWith('url(') || !isClipShape(node)) return null;
+	const parsed = parseClipPath(value, new DOMRect());
+	if (parsed.type !== 'url') return null;
+	const inner = getReferencedClipPath(parsed.source, node);
+	if (
+		!inner ||
+		inner.ownerSVGElement !== node.ownerSVGElement ||
+		getComputedStyle(inner).clipPath !== 'none'
+	)
+		return null;
+	return Array.from(inner.children).every(
+		(child) =>
+			isClipShape(child) && getComputedStyle(child).clipPath === 'none',
+	)
+		? inner
+		: null;
+};
+
 export const getSvgClipForPrecompositing = (
 	clipPath: string,
 	element: Element,
+	filteredSvg: boolean,
 ): SVGClipPathElement | string | null => {
 	if (
 		element instanceof HTMLElement &&
@@ -324,9 +346,41 @@ export const getSvgClipForPrecompositing = (
 			node instanceof SVGGraphicsElement &&
 			getComputedStyle(node).display !== 'none',
 	);
+	// The isolated mask carries one level of geometry dependencies. Keep deeper clips
+	// in the source SVG, where their sibling definitions remain available.
+	if (filteredSvg && !(element instanceof HTMLElement)) {
+		// A local use inherits clip-rule from the instance unless the template
+		// supplies its own rule. Keep both in the original stylesheet cascade.
+		if (
+			element.contains(resource) &&
+			children.some(
+				(child) =>
+					child instanceof SVGUseElement &&
+					element.contains(getClipTemplate(child)),
+			)
+		)
+			return null;
+		const hasClip = (node: Element) =>
+			getComputedStyle(node).clipPath !== 'none';
+		if (
+			hasClip(resource) ||
+			children.some((node) => {
+				const value = getComputedStyle(node).clipPath;
+				if (value !== 'none') return !getInnerClip(node, value);
+				const template =
+					node instanceof SVGUseElement ? getClipTemplate(node) : null;
+				return template !== null && hasClip(template);
+			})
+		)
+			return null;
+	}
+
 	// HTML targets use an isolated SVG mask. Native clipPath painting
 	// unions overlapping shapes even when their winding directions differ.
-	if (element instanceof HTMLElement) {
+	if (
+		element instanceof HTMLElement ||
+		(filteredSvg && children.length === 1)
+	) {
 		return children.every(
 			(node) =>
 				isClipShape(node) ||

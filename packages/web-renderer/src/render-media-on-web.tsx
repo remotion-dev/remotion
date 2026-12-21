@@ -39,6 +39,7 @@ import {
 	isAudioOnlyContainer,
 	type WebRendererVideoCodec,
 } from './mediabunny-mappings';
+import {createMp4AacTrack} from './mp4-aac-track';
 import type {WebRendererOutputTarget} from './output-target';
 import {
 	createPageResponsivenessController,
@@ -470,7 +471,7 @@ const internalRenderMediaOnWeb = async <
 
 	const artifactsHandler = handleArtifacts();
 
-	const webFsTarget =
+	await using webFsTarget =
 		outputTarget === 'web-fs' ? await createWebFsTarget() : null;
 
 	const target = outputWritable
@@ -561,24 +562,42 @@ const internalRenderMediaOnWeb = async <
 			});
 		}
 
-		const audioSampleSource = createAudioSampleSource({
-			muted,
-			codec: finalAudioCodec
-				? audioCodecToMediabunnyAudioCodec(finalAudioCodec)
-				: null,
-			bitrate: resolvedAudioBitrate,
-		});
+		await using mp4Aac =
+			container === 'mp4' && finalAudioCodec === 'aac'
+				? createMp4AacTrack({
+						bitrate: resolvedAudioBitrate,
+						sampleRate,
+						// Match the mixer's absolute sample boundaries for partial ranges.
+						sampleCount:
+							Math.round(
+								((realFrameRange[1] + 1) * sampleRate) / resolved.fps,
+							) - Math.round((realFrameRange[0] * sampleRate) / resolved.fps),
+					})
+				: null;
+		if (mp4Aac) await mp4Aac.start();
+		const audioSampleSource =
+			mp4Aac?.source ??
+			createAudioSampleSource({
+				muted,
+				codec: finalAudioCodec
+					? audioCodecToMediabunnyAudioCodec(finalAudioCodec)
+					: null,
+				bitrate: resolvedAudioBitrate,
+			});
 
 		if (audioSampleSource) {
-			outputWithCleanup.output.addAudioTrack(audioSampleSource, {
-				// ~1 packet per 10ms, + 33% buffer; short AAC renders
-				// need room for encoder flush packets beyond their duration.
-				// https://mediabunny.dev/api/BaseTrackMetadata#maximumpacketcount
-				maximumPacketCount: Math.max(
-					8,
-					Math.ceil(durationInSeconds * 100 * 1.33),
-				),
-			});
+			outputWithCleanup.output.addAudioTrack(
+				mp4Aac?.packets ?? audioSampleSource,
+				{
+					// ~1 packet per 10ms, + 33% buffer; short AAC renders
+					// need room for encoder flush packets beyond their duration.
+					// https://mediabunny.dev/api/BaseTrackMetadata#maximumpacketcount
+					maximumPacketCount: Math.max(
+						8,
+						Math.ceil(durationInSeconds * 100 * 1.33),
+					),
+				},
+			);
 		}
 
 		await outputWithCleanup.output.start();
@@ -601,6 +620,7 @@ const internalRenderMediaOnWeb = async <
 			while ((audio = audioMixer.getReadyAudio())) {
 				try {
 					await addAudioSample(audio, audioSampleSource);
+					if (mp4Aac) await mp4Aac.drain();
 				} finally {
 					audio.close();
 				}
@@ -803,6 +823,7 @@ const internalRenderMediaOnWeb = async <
 
 		videoSampleSource?.close();
 		audioSampleSource?.close();
+		if (mp4Aac) await mp4Aac.finish();
 		await outputWithCleanup.output.finalize();
 
 		Internals.Log.verbose(
@@ -828,6 +849,7 @@ const internalRenderMediaOnWeb = async <
 		}
 
 		if (webFsTarget) {
+			await webFsTarget.close();
 			sendUsageEvent({
 				licenseKey: licenseKey ?? null,
 				succeeded: true,
@@ -835,7 +857,6 @@ const internalRenderMediaOnWeb = async <
 				isProduction: isProduction ?? true,
 			});
 
-			await webFsTarget.close();
 			return {
 				getBlob: async () => {
 					const file = await webFsTarget.getBlob();

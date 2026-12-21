@@ -558,8 +558,8 @@ const MixedLayers = () => {
 					style={{
 						position: 'absolute',
 						isolation: 'isolate',
-						top: 10 + 130 * Math.floor(i / 6),
-						left: 10 + 140 * (i % 6),
+						top: 2 + 114 * Math.floor(i / 6),
+						left: 2 + 132 * (i % 6),
 						width: 130,
 						height: 110,
 						display:
@@ -586,11 +586,13 @@ const MixedLayers = () => {
 export const mixedLayers = {
 	component: MixedLayers,
 	id: 'mixed-layers',
-	width: 840,
-	height: 390,
+	width: 792,
+	height: 342,
 	fps: 30,
 	durationInFrames: 4,
 } as const;
+
+const tileSize = {width: 60, height: 60};
 
 const PositiveLayers: React.FC = () => {
 	const frame = useCurrentFrame();
@@ -608,7 +610,7 @@ const PositiveLayers: React.FC = () => {
 				>
 					<span style={{backgroundColor: 'rgba(255,170,0,0.5)'}}>Playing</span>
 				</div>
-				<div style={{position: 'absolute', top: 100}}>
+				<div style={{position: 'absolute', top: 80}}>
 					<div
 						style={{
 							position: 'absolute',
@@ -624,7 +626,9 @@ const PositiveLayers: React.FC = () => {
 	}
 
 	if (frame >= 24) {
-		const overlay = <div style={box('#dd4957', frame === 24 ? -1 : 1)} />;
+		const overlay = (
+			<div style={{...box('#dd4957', frame === 24 ? -1 : 1), ...tileSize}} />
+		);
 		const layer = (
 			<div style={{display: 'contents'}}>
 				<div style={{display: 'contents'}}>{overlay}</div>
@@ -634,6 +638,7 @@ const PositiveLayers: React.FC = () => {
 			<div
 				style={{
 					...box('blue', 'auto', true),
+					...tileSize,
 					background: 'linear-gradient(blue, blue)',
 				}}
 			>
@@ -665,8 +670,8 @@ const PositiveLayers: React.FC = () => {
 				<div
 					style={{
 						position: 'absolute',
-						width: 190,
-						height: 120,
+						width: 156,
+						height: 116,
 						background: 'linear-gradient(blue, blue)',
 						display: frame === 21 ? 'block' : frame === 22 ? 'flex' : 'grid',
 					}}
@@ -719,8 +724,8 @@ const PositiveLayers: React.FC = () => {
 				<div
 					style={{
 						position: 'absolute',
-						width: 190,
-						height: 120,
+						width: 156,
+						height: 116,
 						backgroundColor: '#176bdd',
 						color: 'white',
 					}}
@@ -747,10 +752,10 @@ const PositiveLayers: React.FC = () => {
 			<div
 				style={{
 					position: 'absolute',
-					left: 80,
-					top: 40,
-					width: 140,
-					height: 100,
+					left: 40,
+					top: 20,
+					width: 100,
+					height: 70,
 					backgroundColor: '#dd4957',
 					zIndex: 1,
 				}}
@@ -760,10 +765,10 @@ const PositiveLayers: React.FC = () => {
 			<div
 				style={{
 					position: 'absolute',
-					left: 40,
-					top: 20,
-					width: 120,
-					height: 100,
+					left: 20,
+					top: 10,
+					width: 80,
+					height: 70,
 					backgroundColor: '#176bdd',
 					opacity: frame === 14 ? 0.5 : 1,
 					overflow: frame === 15 ? 'hidden' : 'visible',
@@ -773,10 +778,10 @@ const PositiveLayers: React.FC = () => {
 				<div
 					style={{
 						position: 'absolute',
-						left: 30,
-						top: 40,
-						width: 130,
-						height: 40,
+						left: 15,
+						top: 30,
+						width: 90,
+						height: 30,
 						backgroundColor: 'orange',
 						zIndex: frame === 12 || frame === 13 ? -1 : 2,
 					}}
@@ -803,10 +808,10 @@ const PositiveLayers: React.FC = () => {
 			<div
 				style={{
 					position: 'absolute',
-					left: 40,
-					top: 30,
-					width: 160,
-					height: 100,
+					left: 20,
+					top: 15,
+					width: 90,
+					height: 60,
 					backgroundColor: '#dd4957',
 					zIndex: front,
 				}}
@@ -814,12 +819,12 @@ const PositiveLayers: React.FC = () => {
 			<div
 				style={{
 					position: frame === 8 ? 'static' : 'absolute',
-					marginLeft: frame === 8 ? 110 : 0,
-					marginTop: frame === 8 ? 60 : 0,
-					left: 110,
-					top: 60,
-					width: 160,
-					height: 100,
+					marginLeft: frame === 8 ? 60 : 0,
+					marginTop: frame === 8 ? 30 : 0,
+					left: 60,
+					top: 30,
+					width: 90,
+					height: 60,
 					backgroundColor: '#176bdd',
 					zIndex: back,
 					isolation: frame === 5 ? 'isolate' : 'auto',
@@ -829,8 +834,8 @@ const PositiveLayers: React.FC = () => {
 					<div
 						style={{
 							position: 'absolute',
-							width: 90,
-							height: 70,
+							width: 50,
+							height: 40,
 							backgroundColor: 'orange',
 							opacity: frame === 6 ? 0.5 : 1,
 							zIndex: frame === 5 || frame === 9 ? 3 : frame === 7 ? 0 : 'auto',
@@ -845,8 +850,61 @@ const PositiveLayers: React.FC = () => {
 export const positiveLayers = {
 	component: PositiveLayers,
 	id: 'positive-layers',
-	width: 320,
-	height: 180,
+	width: 160,
+	height: 120,
 	fps: 30,
 	durationInFrames: 26,
+} as const;
+
+const NestedOrder = () => {
+	const frame = useCurrentFrame();
+	const layout = frame % 3;
+	const item = frame >= 3;
+	const display = layout === 0 ? 'block' : layout === 1 ? 'flex' : 'grid';
+	const tile = (first: boolean) => (
+		<div
+			style={{
+				...box(
+					first ? '#ff6347' : '#2a5bd7',
+					frame >= 9 ? 'auto' : item ? 2 : first ? 2 : 1,
+					!first,
+				),
+				...tileSize,
+				position: frame >= 6 ? 'static' : item ? 'relative' : 'absolute',
+				order: first ? 1 : 0,
+				...(item
+					? {
+							flexShrink: 0,
+							gridArea: '1 / 1',
+							marginTop: layout === 0 && !first ? -tileSize.height : 0,
+							marginRight: layout === 1 ? -tileSize.width : 0,
+						}
+					: {}),
+			}}
+		/>
+	);
+	return (
+		<AbsoluteFill
+			style={{display: 'block', background: 'white', isolation: 'isolate'}}
+		>
+			<div style={{display}}>
+				{tile(true)}
+				{item ? tile(false) : null}
+			</div>
+			{item ? (
+				<div style={{...box('gold', 1), ...tileSize, left: 45, top: 40}} />
+			) : (
+				tile(false)
+			)}
+		</AbsoluteFill>
+	);
+};
+
+export const nestedOrder = {
+	component: NestedOrder,
+	id: 'nested-order',
+	width: 160,
+	height: 120,
+	fps: 30,
+	durationInFrames: 12,
 } as const;
