@@ -1,12 +1,14 @@
 import {
   getEditorSelectionItemKey,
   getTimelineEffectDeletion,
+  getTimelineEffectDuplication,
   type EditorSelectionItem,
   type EffectCatalogItem,
 } from "@remotion/sdk";
 import {
   addEffect as addEffectCodemod,
   deleteEffects as deleteEffectsCodemod,
+  duplicateEffects as duplicateEffectsCodemod,
   getNodeProps,
   reorderEffects as reorderEffectsCodemod,
 } from "@remotion/codemods";
@@ -77,6 +79,70 @@ export const createEffectActions = ({
       });
       if (reordered) selectEffects(layer, updated.effectIndices);
       return reordered;
+    },
+    duplicateEffects: (selectedItems: readonly EditorSelectionItem[]) => {
+      const duplication = getTimelineEffectDuplication({
+        selectedItems,
+        canDuplicateEffect: ({
+          sequenceSubscriptionKey: { absolutePath, nodePath },
+          effectIndex,
+        }) => {
+          try {
+            return (
+              getNodeProps({
+                project: getProject(),
+                node: resolveNode({ filePath: absolutePath, nodePath }),
+                keys: [],
+              }).effects[effectIndex]?.canUpdate ?? false
+            );
+          } catch {
+            return false;
+          }
+        },
+      });
+      if (!duplication.canDuplicate) return false;
+      const copies: EditorSelectionItem[] = [];
+      const duplicated = applyCodemod((project) => {
+        const effects = duplication.effects.map(
+          ({ nodePathInfo, effectIndex }) => ({
+            nodePathInfo,
+            node: resolveNode({
+              filePath: nodePathInfo.sequenceSubscriptionKey.absolutePath,
+              nodePath: nodePathInfo.sequenceSubscriptionKey.nodePath,
+            }),
+            effectIndex,
+          }),
+        );
+        const result = duplicateEffectsCodemod({
+          project,
+          effects: effects.map(({ node, effectIndex }) => ({
+            ...node,
+            effectIndex,
+          })),
+        });
+        // Only effects changed, so each layer keeps its node path.
+        for (const copy of result.insertedEffects) {
+          const source = effects.find(
+            ({ node }) =>
+              node.filePath === copy.filePath &&
+              JSON.stringify(node.nodePath) === JSON.stringify(copy.nodePath),
+          );
+          if (source) {
+            copies.push({
+              type: "sequence-effect",
+              nodePathInfo: source.nodePathInfo,
+              i: copy.effectIndex,
+            });
+          }
+        }
+
+        return result;
+      });
+      if (duplicated) {
+        ref.current.host?.controller.selection.setSelectedItems(copies);
+      }
+
+      return duplicated;
     },
     deleteEffects: (selectedItems: readonly EditorSelectionItem[]) => {
       const deletion = getTimelineEffectDeletion({
