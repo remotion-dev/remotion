@@ -159,7 +159,7 @@ export const acquireSequencePropsSubscription = ({
 	clientId,
 	applyOnce,
 	applyEach,
-
+	onCancelled,
 	stack,
 }: {
 	fileName: string;
@@ -173,7 +173,7 @@ export const acquireSequencePropsSubscription = ({
 	clientId: string;
 	applyOnce: ApplyResult;
 	applyEach: ApplyResult;
-
+	onCancelled: () => void;
 	stack: string | null;
 }): {release: () => void; updateMetadata: (metadata: Metadata) => void} => {
 	const sequenceKeys = getAllSchemaKeys(schema);
@@ -256,7 +256,10 @@ export const acquireSequencePropsSubscription = ({
 		.then((result) => {
 			if (!released && !acquired.updating) listener.applyEach(result);
 		})
-		.catch(() => {});
+		.catch((err) => {
+			if (!released && err instanceof SequenceSourceReadCancelledError)
+				onCancelled();
+		});
 
 	return {
 		updateMetadata: (metadata) => {

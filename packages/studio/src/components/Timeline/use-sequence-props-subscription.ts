@@ -21,7 +21,10 @@ import type {OriginalPosition} from '../../error-overlay/react-overlay/utils/get
 import {getBrowserStudioOperations} from '../../helpers/browser-studio-operations';
 import {StudioServerConnectionCtx} from '../../helpers/client-id';
 import {copySourcePathProvenance} from '../../helpers/rebase-source-request';
-import {hasSourceOnlyRemappings} from '../../helpers/sequence-node-path-mutations';
+import {
+	getPendingSequenceNodePathMutations,
+	hasSourceOnlyRemappings,
+} from '../../helpers/sequence-node-path-mutations';
 import {acceptSequencePropsSourceVersion} from '../../helpers/sequence-props-source-version';
 import {reconcileCanvasDragPreviewStatuses} from '../canvas-drag-preview';
 import {ExpandedTracksSetterContext} from '../ExpandedTracksProvider';
@@ -314,6 +317,13 @@ export const useSequencePropsSubscription = ({
 
 				previousNodePathRef.current = newNodePath;
 				setOverrideIdToNodePath(overrideId, newNodePath);
+			},
+			onCancelled: () => {
+				if (subscription.current?.handle !== handle) return;
+				handle.release();
+				subscription.current = null;
+				if (getPendingSequenceNodePathMutations().length === 0)
+					setRefreshToken((token) => token + 1);
 			},
 		});
 
