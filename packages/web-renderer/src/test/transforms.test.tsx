@@ -12,7 +12,7 @@ import {
 import {makeProjectedFill} from '../drawing/projected-fill';
 import {renderFramesOnWeb, renderStillOnWeb} from '../render-still-on-web';
 import {createPaintOrderTraversal} from '../walk-tree';
-import {makeNativeGrid} from './expect-native-pixels';
+import {makeNativeGrid, expectExactPixels} from './expect-native-pixels';
 import {accumulatedTransforms} from './fixtures/accumulated-transforms';
 import '../symbol-dispose';
 import {complexNestedSvg} from './fixtures/complex-nested-svg';
@@ -107,6 +107,262 @@ test.for([
 		await testImage({blob, testId: `transform-fixtures-${name}`});
 	},
 );
+
+test('keeps solid rotations behind a flat ancestor sharp at full and half opacity', async (t) => {
+	if (t.task.file.projectName !== 'chromium' || hasHardImageEdges())
+		return t.skip();
+	const panel = {
+		id: 'flat-rotation',
+		width: 256,
+		height: 256,
+		fps: 30,
+		durationInFrames: 1,
+		component: () => (
+			<div style={{position: 'absolute', inset: 0, perspective: 200}}>
+				<div style={{position: 'absolute', inset: 0}}>
+					{[
+						'rotateY(50deg)',
+						'rotateX(89deg)',
+						'rotateY(45deg) rotateX(-15deg)',
+						'rotateX(30deg)',
+					].map((transform, i) => (
+						<div
+							key={transform}
+							style={{
+								position: 'absolute',
+								left: 14 + 128 * (i % 2),
+								top: 14 + 128 * Math.floor(i / 2),
+								width: 100,
+								height: 100,
+								backgroundColor: i % 2 ? 'blue' : 'red',
+								opacity: i >= 2 ? 0.5 : 1,
+								transform,
+							}}
+						/>
+					))}
+				</div>
+			</div>
+		),
+	} as const;
+	await page.viewport(panel.width, panel.height);
+	const reference = await captureNativeReference(panel, 0, {
+		omitBackground: true,
+	});
+	const actual = await (
+		await renderStillOnWeb({
+			composition: panel,
+			frame: 0,
+			licenseKey: 'free-license',
+			inputProps: {},
+			allowHtmlInCanvas: false,
+		})
+	).blob({format: 'png'});
+	expect((await compareNativePixels(reference, actual)).mismatchedPixels).toBe(
+		0,
+	);
+});
+
+// Project the same 5 x 50 strip on either side of the inverse-scale limit.
+test('matches native visibility of compressed solids', async (t) => {
+	if (t.task.file.projectName !== 'chromium' || hasHardImageEdges())
+		return t.skip();
+	const cases = [
+		{
+			generated: false,
+			flat: false,
+			width: 1000,
+			height: 100,
+			transform: 'translate3d(-5px,8px,-300px) scaleX(0.015)',
+		},
+		{
+			generated: false,
+			flat: false,
+			width: 3000,
+			height: 100,
+			transform: 'translate3d(-5px,8px,-300px) scaleX(0.005)',
+		},
+		{
+			generated: false,
+			flat: false,
+			width: 100,
+			height: 3000,
+			transform: 'translate3d(8px,-5px,-300px) scaleY(0.005)',
+		},
+		// A singular 3D transform can still have a nonzero projected area.
+		{
+			generated: false,
+			flat: true,
+			width: 3000,
+			height: 50,
+			transform: 'rotateY(45deg) scale3d(0.005,1,0)',
+		},
+
+		{
+			generated: true,
+			flat: true,
+			width: 3000,
+			height: 50,
+			transform: 'translateX(-5px) rotateY(45deg) scale3d(0.005,1,0)',
+		},
+		{
+			generated: true,
+			flat: true,
+			width: 3000,
+			height: 50,
+			transform: 'translateX(-5px) scale3d(0.005,1,1)',
+		},
+	].map(({flat, generated, ...plane}, i) => {
+		const composition = {
+			id: 'thin-cropped-face-' + i,
+			width: 64,
+			height: 64,
+			fps: 30,
+			durationInFrames: 1,
+			component: () => (
+				<div style={{position: 'absolute', inset: 0, backgroundColor: 'white'}}>
+					{generated ? (
+						<style>
+							{
+								'.thin-face::before { content: ""; position: absolute; inset: 0; background: blue; transform: translateZ(1px); }'
+							}
+						</style>
+					) : null}
+					<div
+						style={{
+							position: 'absolute',
+							inset: 0,
+							perspective: flat ? undefined : 300,
+							perspectiveOrigin: '0 0',
+							transformStyle: flat ? 'flat' : 'preserve-3d',
+						}}
+					>
+						<div
+							className={generated ? 'thin-face' : undefined}
+							style={{
+								position: 'absolute',
+								...plane,
+								backgroundColor: generated ? 'transparent' : 'blue',
+								transformStyle: generated ? 'preserve-3d' : 'flat',
+								transformOrigin: '0 0',
+							}}
+						/>
+					</div>
+				</div>
+			),
+		};
+
+		return {composition, frame: 0};
+	});
+	// Capture one native grid, but keep each export's own 64px viewport.
+	// The crop fallback depends on the plane crossing the viewport edge.
+	const {innerWidth, innerHeight} = window;
+	t.onTestFinished(() => page.viewport(innerWidth, innerHeight));
+	const grid = makeNativeGrid({cases, columns: 3}, 'white');
+	await page.viewport(grid.width, grid.height);
+	const native = await captureNativeReference(grid, 0, {omitBackground: false});
+	const ctx = new OffscreenCanvas(grid.width, grid.height).getContext('2d')!;
+	await page.viewport(grid.cellWidth, grid.cellHeight);
+	for (const [index, {composition, frame}] of cases.entries()) {
+		const x = (index % grid.columns) * grid.cellWidth;
+		const y = Math.floor(index / grid.columns) * grid.cellHeight;
+		const result = await renderStillOnWeb({
+			composition,
+			frame,
+			licenseKey: 'free-license',
+			inputProps: {},
+			allowHtmlInCanvas: false,
+		});
+		ctx.drawImage(await result.canvas(), x, y);
+	}
+
+	await expectExactPixels(grid, native, await ctx.canvas.convertToBlob());
+});
+
+// Include both shrinking and magnifying planes. A constant perspective
+// divisor can still place the far edge close to a coverage threshold.
+test('projects solid translateZ cards with flat and preserve-3d parents', async (t) => {
+	if (t.task.file.projectName !== 'chromium' || hasHardImageEdges())
+		return t.skip();
+	const depths = [
+		-80, -10, -20, -30, -40, -50, -60, -70, -90, -100, 10, 20, 30, 40, 50, 60,
+		70, 80, 90, 100,
+	];
+	const cardSet = (
+		transformStyle: 'flat' | 'preserve-3d',
+		opacity: number,
+	) => ({
+		id: opacity === 1 ? 'opaque-cards' : 'translucent-cards',
+		width: 450,
+		height: 360,
+		fps: 30,
+		durationInFrames: 1,
+		component: () => (
+			<div
+				style={{
+					position: 'absolute',
+					inset: 0,
+					backgroundColor: 'white',
+				}}
+			>
+				{depths.map((z, i) => (
+					<div
+						key={z}
+						style={{
+							position: 'absolute',
+							left: (i % 5) * 90,
+							top: Math.floor(i / 5) * 90,
+							width: 90,
+							height: 90,
+							perspective: 300,
+							transformStyle,
+						}}
+					>
+						<div
+							style={{
+								position: 'absolute',
+								width: 50,
+								height: 50,
+								left: 25,
+								top: 25,
+								backgroundColor: 'blue',
+								opacity,
+								transform: `translateZ(${z}px)`,
+							}}
+						/>
+					</div>
+				))}
+			</div>
+		),
+	});
+	const cards = (style: 'flat' | 'preserve-3d') =>
+		makeNativeGrid(
+			{
+				columns: 2,
+				cases: [
+					{composition: cardSet(style, 1), frame: 0},
+					{composition: cardSet(style, 0.5), frame: 0},
+				],
+			},
+			'white',
+		);
+	// A single child projects to the same pixels with either parent style.
+	const flat = cards('flat');
+	await page.viewport(flat.width, flat.height);
+	const native = await captureNativeReference(flat, 0, {omitBackground: false});
+	for (const composition of [flat, cards('preserve-3d')]) {
+		const actual = await (
+			await renderStillOnWeb({
+				composition,
+				frame: 0,
+				licenseKey: 'free-license',
+				inputProps: {},
+				allowHtmlInCanvas: false,
+			})
+		).blob({format: 'png'});
+		await expectExactPixels(composition, native, actual);
+	}
+});
+
 test('projects the edges of a solid child filling a transparent 3D wrapper', async (t) => {
 	if (t.task.file.projectName !== 'chromium') {
 		t.skip();
@@ -270,6 +526,9 @@ test('preserves native transform precision across cached reads', (t) => {
 
 test('keeps zero-angle 3D rotations geometrically 2D under strong downscaling', async () => {
 	await page.viewport(1080, 1080);
+	const reference = await captureNativeReference(transformGeometric2d, 0, {
+		omitBackground: false,
+	});
 	for (const frame of [0, 1]) {
 		const blob = await (
 			await renderStillOnWeb({
@@ -279,11 +538,6 @@ test('keeps zero-angle 3D rotations geometrically 2D under strong downscaling', 
 				inputProps: {},
 			})
 		).blob({format: 'png'});
-		const reference = await captureNativeReference(
-			transformGeometric2d,
-			frame,
-			{omitBackground: false},
-		);
 		expect((await compareNativePixels(reference, blob)).mismatchedPixels).toBe(
 			0,
 		);
