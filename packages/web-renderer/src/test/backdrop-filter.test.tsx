@@ -203,3 +203,14 @@ test.runIf(server.browser === 'chromium')(
 		});
 	},
 );
+
+test.runIf(server.browser === 'chromium')(
+	'clips nested backdrop blur at double resolution',
+	async () => {
+		await expectNativePixels({
+			composition: nestedBackdrop,
+			frame: 12,
+			scale: 2,
+		});
+	},
+);

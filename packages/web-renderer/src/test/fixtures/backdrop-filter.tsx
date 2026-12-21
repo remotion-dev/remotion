@@ -335,7 +335,12 @@ export const backdropCaption = {
 
 const NestedBackdrop = () => {
 	const frame = useCurrentFrame();
-	const clippedBlur = frame === 12 || frame === 16 || frame === 17;
+	const clippedBlur =
+		frame === 12 ||
+		frame === 16 ||
+		frame === 17 ||
+		frame === 20 ||
+		frame === 21;
 	if (frame === 18 || frame === 19) {
 		return (
 			<AbsoluteFill style={{background: '#204060'}}>
@@ -380,7 +385,7 @@ const NestedBackdrop = () => {
 							? 80
 							: 32,
 				borderRadius: frame >= 10 && !clippedBlur ? 12 : 0,
-				top: 24,
+				top: frame === 21 ? -12 : 24,
 				width: 80,
 				height: 40,
 				backdropFilter: clippedBlur ? 'blur(4px)' : 'invert(1)',
@@ -423,9 +428,13 @@ const NestedBackdrop = () => {
 					overflow:
 						frame === 8 || frame === 12 || frame === 16
 							? 'hidden'
-							: frame === 9 || frame === 17
-								? 'clip'
-								: 'visible',
+							: frame === 20
+								? 'clip visible'
+								: frame === 21
+									? 'visible clip'
+									: frame === 9 || frame === 17
+										? 'clip'
+										: 'visible',
 				}}
 			>
 				{frame === 2 ? (
@@ -464,7 +473,7 @@ export const nestedBackdrop = {
 	width: 192,
 	height: 112,
 	fps: 30,
-	durationInFrames: 20,
+	durationInFrames: 22,
 } as const;
 
 const MovingBackdrop = () => {

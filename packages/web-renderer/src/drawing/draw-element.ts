@@ -332,11 +332,12 @@ export const drawElement = async ({
 			root.contains(element) &&
 			!colorFilter &&
 			!radius &&
-			totalMatrix.isIdentity &&
-			scale === 1
+			totalMatrix.isIdentity
 		) {
 			const style = getComputedStyle(root);
-			if (style.overflow === 'hidden' || style.overflow === 'clip') {
+			const clipX = style.overflowX === 'clip' || style.overflowX === 'hidden';
+			const clipY = style.overflowY === 'clip' || style.overflowY === 'hidden';
+			if (clipX || clipY) {
 				const {box: clipBoxType, margin} = parseOverflowClipMargin(
 					style,
 					style.overflow,
@@ -356,10 +357,14 @@ export const drawElement = async ({
 				sample = getNarrowerRect({
 					firstRect: panel,
 					secondRect: new DOMRect(
-						Math.round(clip.left - parentRect.left),
-						Math.round(clip.top - parentRect.top),
-						Math.round(clip.right) - Math.round(clip.left),
-						Math.round(clip.bottom) - Math.round(clip.top),
+						clipX ? Math.round(clip.left - parentRect.left) : panel.x,
+						clipY ? Math.round(clip.top - parentRect.top) : panel.y,
+						clipX
+							? Math.round(clip.right) - Math.round(clip.left)
+							: panel.width,
+						clipY
+							? Math.round(clip.bottom) - Math.round(clip.top)
+							: panel.height,
 					),
 				});
 			}
