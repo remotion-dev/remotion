@@ -68,13 +68,22 @@ const move = (from: number | null, to: number | null) => ({
 const setup = () => {
   const cleared: SequenceNodePath[] = [];
   const remapped: (readonly EditorSequenceNodePathRemapping[])[] = [];
+  // What the canvas previews, by the node path index of the mounted sequence.
+  const shown: Record<string, Record<string, unknown>> = {};
   const canvas = createEditorController();
   const controller: EditorController = {
     ...canvas,
     optimisticValues: {
-      set: () => undefined,
+      set: ({ nodePathInfo, effectIndex, key, value }) => {
+        const node = String(nodePathInfo.sequenceSubscriptionKey.nodePath[1]);
+        shown[node] = {
+          ...shown[node],
+          [effectIndex === null ? key : `effects.${effectIndex}.${key}`]: value,
+        };
+      },
       clear: (nodePathInfo) => {
         cleared.push(nodePathInfo.sequenceSubscriptionKey.nodePath);
+        delete shown[String(nodePathInfo.sequenceSubscriptionKey.nodePath[1])];
       },
     },
     remapSequenceNodePaths: (remappings) => {
@@ -87,8 +96,23 @@ const setup = () => {
     tracker: createSourceVersionTracker(controller),
     cleared,
     remapped,
+    shown,
   };
 };
+
+const opacity = (nodePath: SequenceNodePath, value: number) => ({
+  nodePathInfo: info(file, nodePath),
+  effectIndex: null,
+  key: "style.opacity",
+  value: { type: "static" as const, value },
+});
+
+const translate = (nodePath: SequenceNodePath, value: string) => ({
+  nodePathInfo: info(file, nodePath),
+  effectIndex: null,
+  key: "style.translate",
+  value: { type: "static" as const, value },
+});
 
 test("a node is followed through the queued changes, one change after another", () => {
   const { tracker } = setup();
@@ -455,7 +479,7 @@ test("an optimistic value of a version that is not queued is cleared right away"
 });
 
 test("previewing a sequence again keeps its optimistic value when the older edit is mounted", () => {
-  const { tracker, cleared } = setup();
+  const { tracker, shown } = setup();
   tracker.setMounted(1);
   tracker.queueChange({
     version: 2,
@@ -463,12 +487,66 @@ test("previewing a sequence again keeps its optimistic value when the older edit
     rewrittenFiles: [],
   });
   tracker.optimisticValues.clearAtSourceVersion(info(file, path(0)), 2);
-  tracker.optimisticValues.set({
-    nodePathInfo: info(file, path(0)),
-    effectIndex: null,
-    key: "style.opacity",
-    value: { type: "static", value: 0.5 },
-  });
+  tracker.optimisticValues.set(opacity(path(0), 0.5));
   tracker.setMounted(2);
-  expect(cleared).toEqual([]);
+  expect(shown).toEqual({
+    0: { "style.opacity": { type: "static", value: 0.5 } },
+  });
+});
+
+test("cancelling a later preview keeps the optimistic value of an earlier edit until its version is mounted", () => {
+  const { tracker, shown } = setup();
+  tracker.setMounted(1);
+  // Shift+ArrowRight: previewed, written as version 2, cleared once 2 is mounted.
+  tracker.optimisticValues.set(translate(path(0), "30px 0px"));
+  tracker.queueChange({
+    version: 2,
+    nodePathRemappings: [],
+    rewrittenFiles: [],
+  });
+  tracker.optimisticValues.clearAtSourceVersion(info(file, path(0)), 2);
+
+  // A keyframe drag of another prop is cancelled.
+  tracker.optimisticValues.set(opacity(path(0), 0.8));
+  tracker.optimisticValues.clear(info(file, path(0)));
+  expect(shown).toEqual({
+    0: { "style.translate": { type: "static", value: "30px 0px" } },
+  });
+
+  // A drag of the same prop is cancelled.
+  tracker.optimisticValues.set(translate(path(0), "50px 0px"));
+  tracker.optimisticValues.clear(info(file, path(0)));
+  expect(shown).toEqual({
+    0: { "style.translate": { type: "static", value: "30px 0px" } },
+  });
+
+  tracker.setMounted(2);
+  expect(shown).toEqual({});
+});
+
+test("an optimistic value follows its node when a move is mounted", () => {
+  const { tracker, shown } = setup();
+  tracker.setMounted(1);
+  // Move down: the node at 0 swaps places with the one at 1.
+  tracker.queueChange({
+    version: 2,
+    nodePathRemappings: [move(0, 1), move(1, 0)],
+    rewrittenFiles: [],
+  });
+  // The opacity of the node that the preview still shows at 0 is changed.
+  tracker.optimisticValues.set(opacity(path(0), 0.13));
+  tracker.queueChange({
+    version: 3,
+    nodePathRemappings: [],
+    rewrittenFiles: [],
+  });
+  tracker.optimisticValues.clearAtSourceVersion(info(file, path(0)), 3);
+
+  tracker.setMounted(2);
+  expect(shown).toEqual({
+    1: { "style.opacity": { type: "static", value: 0.13 } },
+  });
+
+  tracker.setMounted(3);
+  expect(shown).toEqual({});
 });
