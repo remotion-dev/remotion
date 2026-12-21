@@ -1,8 +1,10 @@
 import {useCurrentFrame} from 'remotion';
 import '../symbol-dispose';
-import {test} from 'vitest';
+import {expect, test} from 'vitest';
 import {server} from 'vitest/browser';
+import {renderStillOnWeb} from '../render-still-on-web';
 import {expectNativePixels} from './expect-native-pixels';
+import {compareNativePixels} from './native-reference';
 
 const Chart = () => {
 	const frame = useCurrentFrame();
@@ -114,7 +116,7 @@ const FittedChart = ({identity}: {readonly identity: boolean | null}) => {
 	);
 };
 
-const PaintedZoom = () => (
+const PaintedZoom = ({background}: {readonly background: string | null}) => (
 	<div style={{position: 'absolute', inset: 0, background: '#152344'}}>
 		{(
 			[
@@ -135,7 +137,7 @@ const PaintedZoom = () => (
 					overflow,
 					width: i < 2 ? 32 : 16,
 					height: i < 2 ? 8 : 4,
-					background: i < 2 ? '#122242' : '#152344',
+					background: background ?? (i < 2 ? '#122242' : '#152344'),
 					transformOrigin: '0 0',
 					transform: 'scale(' + scale + ')',
 				}}
@@ -184,11 +186,41 @@ test.runIf(server.browser === 'chromium')(
 			cases: [
 				...[0, 1].map((frame) => ({composition: initial, frame})),
 				{
-					composition: {...initial, id: 'PaintedZoom', component: PaintedZoom},
+					composition: {
+						...initial,
+						id: 'PaintedZoom',
+						component: () => <PaintedZoom background={null} />,
+					},
 					frame: 0,
 				},
 			],
 		});
+	},
+);
+
+test.runIf(server.browser === 'chromium')(
+	'ignores the RGB channels of fully transparent zoom backgrounds',
+	async () => {
+		const render = async (background: string) =>
+			(
+				await renderStillOnWeb({
+					composition: {
+						...composition,
+						width: 52,
+						height: 36,
+						component: () => <PaintedZoom background={background} />,
+					},
+					frame: 0,
+					licenseKey: 'free-license',
+					inputProps: {},
+					allowHtmlInCanvas: false,
+				})
+			).blob({format: 'png'});
+		const reference = await render('transparent');
+		const actual = await render('rgba(255,0,0,0)');
+		expect(
+			(await compareNativePixels(reference, actual)).mismatchedPixels,
+		).toBe(0);
 	},
 );
 

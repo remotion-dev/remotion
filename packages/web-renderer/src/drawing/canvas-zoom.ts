@@ -1,4 +1,5 @@
 import type {calculateTransforms} from './calculate-transforms';
+import {isColorTransparent} from './get-background-fill';
 import {hasTranslatedBounds} from './has-translated-bounds';
 import {drawOpacityGroup, isPlainBox} from './opacity';
 import {canApplyOverflowClip} from './overflow-clip';
@@ -55,10 +56,7 @@ const findCanvas = (
 				: null;
 		}
 
-		if (
-			!isPlainBox(child, style) ||
-			style.backgroundColor !== 'rgba(0, 0, 0, 0)'
-		)
+		if (!isPlainBox(child, style) || !isColorTransparent(style.backgroundColor))
 			return null;
 		node = child;
 	}
@@ -231,7 +229,7 @@ export const hasMatchingCanvasClip = (
 		totalMatrix.a <= 1 ||
 		totalMatrix.a >= 2 ||
 		(style.overflow !== 'hidden' && style.overflow !== 'clip') ||
-		style.backgroundColor === 'rgba(0, 0, 0, 0)' ||
+		isColorTransparent(style.backgroundColor) ||
 		style.borderRadius !== '0px' ||
 		style.padding !== '0px' ||
 		style.borderWidth !== '0px' ||

@@ -1,4 +1,5 @@
 import type {ObjectFitResult} from './calculate-object-fit';
+import {isColorTransparent} from './get-background-fill';
 
 type Crop = {
 	cached: {
@@ -309,7 +310,7 @@ export const drawPaintedZoom = (
 		return false;
 
 	const style = getComputedStyle(parent);
-	if (style.backgroundColor === 'rgba(0, 0, 0, 0)') return false;
+	if (isColorTransparent(style.backgroundColor)) return false;
 	const x = Math.fround(a * fit.destX + e);
 	const y = Math.fround(d * fit.destY + f);
 	const edges = [x, y, x + a * fit.destWidth, y + d * fit.destHeight];
