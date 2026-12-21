@@ -5,20 +5,25 @@ import {getPreTransformRect} from './get-pretransform-rect';
 import {transformIn3d} from './transform-in-3d';
 
 export const getPrecomposeRectFor3DTransform = ({
+	filterRoot,
 	element,
 	onlyRoot,
 	parentRect,
 	matrix,
 }: {
 	onlyRoot: boolean;
+	filterRoot: Element | null;
 	element: HTMLElement | SVGElement;
 	parentRect: DOMRect;
 	matrix: DOMMatrix;
 }) => {
 	const unclampedBiggestBoundingClientRect = getBiggestBoundingClientRect(
 		element,
-		onlyRoot ? 'root' : 'subtree',
-		true,
+		{
+			includePaintOutsets: true,
+			scope: onlyRoot ? 'root' : 'subtree',
+			filterRoot,
+		},
 		true,
 	);
 
@@ -77,6 +82,8 @@ export const handle3dTransform = ({
 	}
 
 	const transformed = transformIn3d({
+		requireTexture: false,
+		adjustment: null,
 		sourceRect,
 		matrix,
 		sourceCanvas: tempCanvas,

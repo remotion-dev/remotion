@@ -1,0 +1,77 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-get-effect-addition.png
+title: getEffectAddition()
+crumb: '@remotion/sdk'
+---
+
+# getEffectAddition()
+
+Checks whether an [effect](/docs/sdk/effects) can be added to a [layer](/docs/sdk/layers), for example to enable an "Add effect" button.
+
+:::warning
+
+_Experimental API_: This package is not stable. Its public API may change without a major version bump.
+
+:::
+
+```ts twoslash title="add-effect-button.ts"
+// @moduleResolution: bundler
+import {getEffectAddition, type EditorLayer, type EffectAdditionReason} from '@remotion/sdk';
+
+const reasons: Record<EffectAdditionReason, string> = {
+  'not-linked-to-source': 'This layer is not linked to its source code.',
+  audio: 'Audio cannot have effects.',
+  marker: 'A marker cannot have effects.',
+  transition: 'A transition cannot have effects.',
+};
+
+export const getAddEffectDisabledReason = (track: EditorLayer): string | null => {
+  const addition = getEffectAddition(track);
+  return addition.canAdd ? null : reasons[addition.reason];
+};
+```
+
+An effect can also be added to a layer whose `nodePathInfo.supportsEffects` is `false`. [`addEffect()`](/docs/codemods/add-effect) then has to wrap the layer in an [`<HtmlInCanvas>`](/docs/remotion/html-in-canvas), see [Layers that cannot show effects](/docs/sdk/effects#adding-an-effect). An application that does not wrap layers checks `supportsEffects` as well.
+
+## Parameters
+
+An object with the following properties. An `EditorLayer` from [`controller.layers`](/docs/sdk/create-editor-controller#layers) has both.
+
+### sequence
+
+The `sequence` of the layer.
+
+### nodePathInfo
+
+The `nodePathInfo` of the layer, or `null` if the layer is not linked to its source code.
+
+## Return value
+
+An `EffectAddition` object with the following properties:
+
+### canAdd
+
+Whether an effect can be added to the layer.
+
+### reason
+
+Only set if `canAdd` is `false`. A code that says why no effect can be added. It is not meant to be shown to users, the application writes the text. The type of the codes is exported as `EffectAdditionReason`.
+
+| Code                   | No effect can be added because                                                             |
+| ---------------------- | ------------------------------------------------------------------------------------------ |
+| `not-linked-to-source` | The layer is not [linked to its source code](/docs/sdk/source-mapping).                    |
+| `audio`                | The layer is audio.                                                                        |
+| `marker`               | The layer is a [marker](/docs/sdk/markers).                                                |
+| `transition`           | The layer is a transition of a [`<TransitionSeries>`](/docs/transitions/transitionseries). |
+
+If several reasons apply, the first one in the order of this table is returned.
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs="" bun="" serverlessFunctions="" clientSideRendering={false} serverSideRendering player studio="" hideServers />
+
+## See also
+
+- [Effects](/docs/sdk/effects)
+- [`getEffectCatalog()`](/docs/sdk/get-effect-catalog)
+- [`addEffect()`](/docs/codemods/add-effect)

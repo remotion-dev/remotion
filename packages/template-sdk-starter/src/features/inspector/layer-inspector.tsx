@@ -35,6 +35,7 @@ import {
   type FieldGroup,
 } from "./schemas";
 import { parseNumber } from "./values";
+import { EffectsSection } from "./effects-section";
 import { useEditor } from "../editor/editor-context";
 import { KeyframeDiamond } from "../timeline/keyframe-diamond";
 import { LayerActionBar } from "../layers/layer-actions";
@@ -852,6 +853,7 @@ export const LayerInspector: React.FC<{ readonly layer: ResolvedLayer }> = ({
           code” to jump there.
         </p>
       ) : null}
+      <EffectsSection layer={layer} />
       {grouped.map(({ group, items }) => (
         <section key={group} className="flex flex-col gap-2">
           <h3 className="text-muted-foreground text-[11px] font-medium">

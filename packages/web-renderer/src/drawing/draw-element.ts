@@ -6,14 +6,21 @@ import {getInsetRect, parseClipPath, setClipPath} from './clip-path';
 import {
 	drawBackdropBlur,
 	drawBackdropColor,
+	drawRotatedBackdrop,
 	isBackdropColorFilter,
 } from './draw-backdrop-filter';
 import {drawBackground} from './draw-background';
 import {drawBorder} from './draw-border';
 import {drawBorderRadius} from './draw-box-shadow';
-import {drawOutline} from './draw-outline';
+import {
+	drawOutline,
+	parseOutlineWidth,
+	parseOutlineOffset,
+} from './draw-outline';
 import type {DrawFn} from './drawn-fn';
 import {setFilter} from './filter';
+import {drawGeneratedBoxes, hasGeneratedBoxes} from './generated-boxes';
+import {hasPreserve3dParent} from './isolation';
 import {getLinearLayers} from './linear-layers';
 import {setOverflow} from './overflow';
 import {canRoundBackdrop} from './round-backdrop';
@@ -74,6 +81,8 @@ export const drawElement = async ({
 	scale: number;
 	hidden?: boolean;
 }) => {
+	// A pseudo-element may explicitly restore visibility on a hidden host.
+	const decorated = hasGeneratedBoxes(element);
 	if (shadowBox) {
 		if (!hidden) {
 			const restore = clipBox(context, element, internalState);
@@ -84,8 +93,9 @@ export const drawElement = async ({
 			}
 		}
 
-		// Continue through the transform and overflow clip for text and children.
-		if (!element.hasChildNodes()) return {cleanupAfterChildren: null};
+		// Continue through the transform and overflow clip for generated boxes, text and children.
+		if (!decorated && !element.hasChildNodes())
+			return {cleanupAfterChildren: null};
 	}
 
 	let blurred = false;
@@ -98,27 +108,58 @@ export const drawElement = async ({
 			element.ownerDocument.defaultView?.navigator.userAgent ?? '',
 		);
 	const colorFilter = chromiumBackdrop && isBackdropColorFilter(backdropFilter);
+	const rotated =
+		chromiumBackdrop &&
+		computedStyle.borderRadius === '0px' &&
+		totalMatrix.is2D &&
+		(totalMatrix.a !== 1 || totalMatrix.b !== 0) &&
+		totalMatrix.a === totalMatrix.d &&
+		totalMatrix.b === -totalMatrix.c &&
+		// Percentage translations can force a CSSOM matrix rounded to six digits.
+		Math.abs(Math.hypot(totalMatrix.a, totalMatrix.b) - 1) < 1e-6;
 	const radius = parseFloat(computedStyle.borderRadius) * scale;
 	if (
 		!hidden &&
-		(colorFilter || backdropFilter?.startsWith('blur(')) &&
+		(colorFilter ||
+			backdropFilter?.startsWith('blur(') ||
+			(chromiumBackdrop && backdropFilter.includes('blur('))) &&
 		context.filter === 'none' &&
 		computedStyle.opacity === '1' &&
 		computedStyle.clipPath === 'none' &&
 		(computedStyle.borderRadius === '0px' ||
-			(chromiumBackdrop && canRoundBackdrop(computedStyle, radius))) &&
+			(chromiumBackdrop && canRoundBackdrop(computedStyle, radius, scale))) &&
 		computedStyle.filter === 'none' &&
 		computedStyle.mixBlendMode === 'normal' &&
 		totalMatrix.is2D &&
-		totalMatrix.a === 1 &&
-		totalMatrix.d === 1 &&
-		totalMatrix.b === 0 &&
-		totalMatrix.c === 0 &&
+		(rotated ||
+			(totalMatrix.a === 1 &&
+				totalMatrix.d === 1 &&
+				totalMatrix.b === 0 &&
+				totalMatrix.c === 0)) &&
 		context.globalAlpha === 1 &&
 		context.globalCompositeOperation === 'source-over'
 	) {
 		const drawBackdrop = colorFilter ? drawBackdropColor : drawBackdropBlur;
-		blurred = await drawBackdrop({
+		const plane =
+			chromiumBackdrop && internalState.projectedBackdrop?.element === element
+				? internalState.projectedBackdrop
+				: null;
+		// The projection can crop a panel that extends beyond the viewport.
+		const panel =
+			plane && scale === 1 && !radius
+				? getNarrowerRect({
+						firstRect: snapGradientBox(rect),
+						secondRect: new DOMRect(
+							0,
+							0,
+							context.canvas.width,
+							context.canvas.height,
+						),
+					})
+				: rect;
+		const options: Parameters<typeof drawBackdrop>[0] = {
+			plane,
+			colorState: chromiumBackdrop ? internalState : null,
 			paintCaption:
 				drawContent &&
 				scale === 1 &&
@@ -145,15 +186,34 @@ export const drawElement = async ({
 					: null,
 			radius,
 			tint: computedStyle.backgroundColor,
+			shadow:
+				radius > 0 && computedStyle.boxShadow !== 'none'
+					? computedStyle.boxShadow.replace(
+							/(-?[\d.]+)px/g,
+							(_, size) => Number(size) * scale + 'px',
+						)
+					: null,
+			border:
+				radius > 0 && computedStyle.borderWidth !== '0px'
+					? `${parseFloat(computedStyle.borderWidth) * scale}px solid ${computedStyle.borderColor}`
+					: null,
 			context,
 			ownerDocument: element.ownerDocument,
 			filter: computedStyle.backdropFilter,
-			left: (rect.x + totalMatrix.e) * scale,
-			top: (rect.y + totalMatrix.f) * scale,
-			width: rect.width * scale,
-			height: rect.height * scale,
+			left: (panel.x + (rotated ? 0 : totalMatrix.e)) * scale,
+			top: (panel.y + (rotated ? 0 : totalMatrix.f)) * scale,
+			width: panel.width * scale,
+			height: panel.height * scale,
 			scale,
-		});
+		};
+		blurred = rotated
+			? await drawRotatedBackdrop(
+					options,
+					totalMatrix,
+					parentRect,
+					Boolean(colorFilter),
+				)
+			: await drawBackdrop(options);
 		if (!blurred) internalState.onBackdropBlurFailure?.();
 	}
 
@@ -178,9 +238,16 @@ export const drawElement = async ({
 
 	// Canvas clips snap rectangular edges to pixels. For a plain color
 	// fill, draw the intersection directly to retain fractional coverage.
+	// An inset must clip the generated paint as well as the background.
 	let fillRect: DOMRect | null = null;
+	let circle: Extract<
+		ReturnType<typeof parseClipPath>,
+		{type: 'circle'}
+	> | null = null;
 	if (
-		computedStyle.clipPath.startsWith('inset(') &&
+		!decorated &&
+		(computedStyle.clipPath.startsWith('inset(') ||
+			computedStyle.clipPath.startsWith('circle(')) &&
 		!computedStyle.clipPath.includes('round') &&
 		element instanceof HTMLDivElement &&
 		!element.hasChildNodes() &&
@@ -192,18 +259,48 @@ export const drawElement = async ({
 		computedStyle.outlineStyle === 'none' &&
 		computedStyle.filter === 'none'
 	) {
-		const inset = parseClipPath(computedStyle.clipPath, rect);
-		if (inset.type === 'inset') {
+		const shape = parseClipPath(computedStyle.clipPath, rect);
+		if (
+			shape.type === 'circle' &&
+			// drawBackground composites translucent 3D planes from a premultiplied pixel.
+			!(backgroundColor.startsWith('rgba(') && hasPreserve3dParent(element)) &&
+			!shadowBox &&
+			!hidden &&
+			!blurred &&
+			totalMatrix.is2D &&
+			totalMatrix.a === 1 &&
+			totalMatrix.d === 1 &&
+			totalMatrix.b === 0 &&
+			totalMatrix.c === 0 &&
+			(!backdropFilter || backdropFilter === 'none') &&
+			/Chrome\/|Chromium\//.test(
+				element.ownerDocument.defaultView?.navigator.userAgent ?? '',
+			)
+		) {
+			const {cx, cy} = shape;
+			// Compare in raster precision so a 50% circle fits an odd-sized square.
+			const r = Math.fround(shape.radius);
+			if (
+				r > 0 &&
+				cx - r >= rect.left &&
+				cy - r >= rect.top &&
+				cx + r <= rect.right &&
+				cy + r <= rect.bottom
+			)
+				circle = {...shape, radius: r};
+		}
+
+		if (shape.type === 'inset') {
 			fillRect = getNarrowerRect({
 				firstRect: rect,
-				secondRect: getInsetRect(rect, inset),
+				secondRect: getInsetRect(rect, shape),
 			});
 		}
 	}
 
 	const finishClipPath = setClipPath({
 		ctx: context,
-		clipPath: fillRect ? 'none' : computedStyle.clipPath,
+		clipPath: fillRect || circle ? 'none' : computedStyle.clipPath,
 		element,
 		rect,
 	});
@@ -217,28 +314,39 @@ export const drawElement = async ({
 	const restoreBoxClip = shadowBox
 		? null
 		: clipBox(context, element, internalState);
+	const outlined = computedStyle.outlineStyle !== 'none';
 	const paintedRoundedFill =
 		!shadowBox &&
 		!hidden &&
-		computedStyle.borderRadius !== '0px' &&
+		// Generated children can cover inset outlines. Keep their paint order
+		// in the generated box pass.
+		(outlined ? !decorated : computedStyle.borderRadius !== '0px') &&
 		// Measurement spans draw glyphs in the box pass that this replaces.
 		(!element.hasChildNodes() || drawContent !== null) &&
 		(await drawRoundedFill({
 			ctx: context,
 			element,
 			style: computedStyle,
-			rect,
+			// Snap the outline and fill together without shifting the glyphs.
+			rect:
+				!hasCssTransform &&
+				scale === 1 &&
+				![rect.left, rect.top, rect.width, rect.height].every(Number.isInteger)
+					? snapGradientBox(rect)
+					: rect,
 			corners: borderRadius,
 		}));
+	let overflowRect = rect;
 	if (!hidden && !paintedRoundedFill && !shadowBox) {
-		// Draw box shadow before border radius clip and background
-		drawBorderRadius({
-			ctx: context,
-			computedStyle,
-			rect,
-			borderRadius,
-			inset: false,
-		});
+		// Rounded backdrops already include the shadow on their foreground layer.
+		if (!blurred || radius === 0)
+			drawBorderRadius({
+				ctx: context,
+				computedStyle,
+				rect,
+				borderRadius,
+				inset: false,
+			});
 		const layers = getLinearLayers(computedStyle);
 		const last = (layers?.length ?? 1) - 1;
 		let finishBorderRadius = () => {};
@@ -254,7 +362,20 @@ export const drawElement = async ({
 				computedStyle,
 				backgroundClip: clip,
 			});
-			await drawBackground({
+			// Chromium rasterizes a filled arc differently from a rectangular
+			// fill through an antialiased clip. A fully contained solid circle
+			// needs only the arc, with no second coverage mask.
+			if (circle) {
+				const previous = context.fillStyle;
+				context.fillStyle = backgroundColor;
+				context.beginPath();
+				context.arc(circle.cx, circle.cy, circle.radius, 0, 2 * Math.PI);
+				context.fill();
+				context.fillStyle = previous;
+				continue;
+			}
+
+			const snappedBox = await drawBackground({
 				layer,
 				blurred,
 				hasCssTransform,
@@ -275,10 +396,14 @@ export const drawElement = async ({
 				offsetTop: parentRect.top,
 				scale,
 			});
+			if (!layers && snappedBox) overflowRect = snappedBox;
 			if (i > 0) finishBorderRadius();
 		}
 
-		if (computedStyle.boxShadow.includes('inset')) {
+		if (
+			(!blurred || radius === 0) &&
+			computedStyle.boxShadow.includes('inset')
+		) {
 			finishBorderRadius();
 
 			drawBorderRadius({
@@ -309,21 +434,14 @@ export const drawElement = async ({
 
 		finishBorderRadius();
 
-		drawBorder({
-			element,
-			ctx: context,
-			rect,
-			borderRadius,
-			computedStyle,
-		});
-
-		// Drawing outline ignores overflow: hidden, finishing it and starting a new one for the outline
-		drawOutline({
-			ctx: context,
-			rect,
-			borderRadius,
-			computedStyle,
-		});
+		if (!blurred || radius === 0)
+			drawBorder({
+				element,
+				ctx: context,
+				rect,
+				borderRadius,
+				computedStyle,
+			});
 	} else if (element instanceof SVGSVGElement) {
 		// A hidden root suppresses its own box paint, but <use> can resolve
 		// visibility differently in each instance. Let the SVG paint its contents.
@@ -345,13 +463,61 @@ export const drawElement = async ({
 		finishRadius();
 	}
 
+	const drawBoxOutline =
+		!hidden && !paintedRoundedFill && !shadowBox && outlined;
+	let paintedInset = false;
+	if (decorated && element instanceof HTMLDivElement) {
+		paintedInset =
+			(await drawGeneratedBoxes({
+				paintInsetOutline:
+					drawBoxOutline && parseOutlineOffset(computedStyle.outlineOffset) < 0,
+				generatedOpacity: internalState.generatedOpacity,
+				projectedFill: internalState.projectedFill,
+				parentRect,
+				hostMatrix: internalState.generatedHostMatrix ?? totalMatrix,
+				element,
+				context,
+				style: computedStyle,
+				rect,
+				scale,
+			})) === true;
+	}
+
+	if (drawBoxOutline) {
+		const outline = () =>
+			drawOutline({ctx: context, rect, borderRadius, computedStyle});
+		if (!paintedInset) outline();
+		else {
+			// The replica ends at the border box. Paint only the portion of
+			// a partially inset outline that extends outside that box.
+			const width = parseOutlineWidth(computedStyle.outlineWidth);
+			if (width + parseOutlineOffset(computedStyle.outlineOffset) > 0) {
+				const exterior = new Path2D();
+				exterior.rect(
+					rect.left - width,
+					rect.top - width,
+					rect.width + 2 * width,
+					rect.height + 2 * width,
+				);
+				exterior.rect(rect.left, rect.top, rect.width, rect.height);
+				context.save();
+				try {
+					context.clip(exterior, 'evenodd');
+					outline();
+				} finally {
+					context.restore();
+				}
+			}
+		}
+	}
+
 	restoreBoxClip?.();
 
 	const applyOverflow = () =>
 		setOverflow({
 			overflowClips: internalState.overflowClips,
 			ctx: context,
-			rect,
+			rect: overflowRect,
 			borderRadius,
 			element,
 			computedStyle,
