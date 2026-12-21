@@ -214,11 +214,18 @@ export const createZodValues = (
 
 		case 'optional':
 		case 'nullable':
-		case 'catch': {
+		case 'catch':
+		case 'readonly':
+		case 'nonoptional': {
 			return createZodValues(getInnerType(schema), zodRuntime, zodTypes);
 		}
 
-		case 'default': {
+		case 'template_literal': {
+			return '';
+		}
+
+		case 'default':
+		case 'prefault': {
 			return getDefaultValue(schema);
 		}
 
