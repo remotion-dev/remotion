@@ -1,7 +1,7 @@
 import {expect, test} from 'vitest';
 import {server} from 'vitest/browser';
 import {getOutsetRadius} from '../drawing/border-radius';
-import {getPrecomposeRectForFilter} from '../drawing/handle-filter';
+import {getFilterRects} from '../drawing/handle-filter';
 import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
 import {expectNativePixels} from './expect-native-pixels';
@@ -109,7 +109,7 @@ test('bounds a clipped blur before allocating its canvas', (t) => {
 	for (const margin of [0, 8]) {
 		if (margin && !CSS.supports('overflow-clip-margin', '8px')) continue;
 		element.style.overflowClipMargin = margin + 'px';
-		const bounds = getPrecomposeRectForFilter({
+		const {output: bounds} = getFilterRects({
 			filterRoot: null,
 			element,
 			filter: 'blur(4px)',
@@ -133,7 +133,7 @@ test.each(['x', 'y'])(
 		element.append(child);
 		document.body.append(element);
 		try {
-			const bounds = getPrecomposeRectForFilter({
+			const {output: bounds} = getFilterRects({
 				filterRoot: null,
 				element,
 				filter: 'blur(4px)',

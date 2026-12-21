@@ -33,7 +33,7 @@ import {
 	applyFilterToDrawOperation,
 	applySvgFilterToPrecomposedCanvas,
 	scaleFilterLengths,
-	getPrecomposeRectForFilter,
+	getFilterRects,
 } from './handle-filter';
 import {
 	getPrecomposeRectForMask,
@@ -57,6 +57,7 @@ import {
 	wrapsSingleFill,
 	setOpacity,
 } from './opacity';
+import {projectedShadow} from './projected-shadow';
 import {roundToExpandRect} from './round-to-expand-rect';
 import {scaleRect} from './scale-rect';
 import {createSvgClipMask, drawWebKitClipFill} from './svg-clip-mask';
@@ -459,6 +460,7 @@ export const processNode = async ({
 		const projectedFace =
 			candidate && !isWebKit(navigator.userAgent) ? candidate : null;
 		let precomposeRect: DOMRect | null = null;
+		let filterInput: DOMRect | null = null;
 		if (precompositing.needsMaskImage || precompositing.needsSvgClip) {
 			precomposeRect = roundToExpandRect(getPrecomposeRectForMask(element));
 		}
@@ -491,16 +493,17 @@ export const processNode = async ({
 		}
 
 		if (precompositing.needsFilterPrecompositing) {
-			const tentativePrecomposeRect = getPrecomposeRectForFilter({
+			const rects = getFilterRects({
 				filterRoot,
 				element,
 				filter: precompositing.needsFilterPrecompositing,
 			});
 
+			filterInput = rects.input;
 			precomposeRect = roundToExpandRect(
 				getWiderRectAndExpand({
 					firstRect: precomposeRect,
-					secondRect: tentativePrecomposeRect,
+					secondRect: rects.output,
 				}),
 			);
 		}
@@ -993,10 +996,24 @@ export const processNode = async ({
 
 		// A viewport-filling plane captured at projected density only needs a translation.
 		if (is3DPrecomposition && !fullLayer.projectedRect) {
+			using shadow =
+				filterInput &&
+				filter?.startsWith('drop-shadow(') &&
+				/Chrome\/|Chromium\//.test(navigator.userAgent)
+					? projectedShadow({
+							matrix: totalMatrix,
+							input: filterInput,
+							dimensions,
+							layerRect,
+							layerScale,
+							scale,
+							canvas: drawable,
+						})
+					: null;
 			const t = handle3dTransform({
 				matrix: totalMatrix,
-				sourceRect: layerRect,
-				tempCanvas: drawable,
+				sourceRect: shadow?.rect ?? layerRect,
+				tempCanvas: shadow?.canvas ?? drawable,
 				rectAfterTransforms,
 				internalState,
 				scale,
