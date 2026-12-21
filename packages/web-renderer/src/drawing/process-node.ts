@@ -1207,6 +1207,8 @@ export const processNode = async ({
 		return {
 			...internalState,
 			backdropRoot: {element, tinted},
+			textAncestorY:
+				internalState.textAncestorY + transforms.getTextAncestorY(),
 			layoutTranslation: {
 				scrollRoot: internalState.layoutTranslation.scrollRoot ?? rootElement,
 				x: internalState.layoutTranslation.x + outer.x,

@@ -217,11 +217,13 @@ test.runIf(server.browser === 'chromium')(
 );
 
 const Translated = ({rounded}: {readonly rounded: boolean}) => (
-	<div style={{position: 'absolute', translate: '0.5px', left: 4, top: 4}}>
+	<div
+		style={{position: 'absolute', translate: '0.5px 0.5px', left: 4, top: 4}}
+	>
 		<div
 			style={{
 				position: 'absolute',
-				translate: '0.5px',
+				translate: '0.5px 0.5px',
 				width: 80,
 				height: 56,
 				borderRadius: rounded ? 8 : 0,
@@ -239,6 +241,19 @@ const Translated = ({rounded}: {readonly rounded: boolean}) => (
 					backdropFilter: 'invert(1)',
 				}}
 			/>
+			{!rounded && (
+				<span
+					style={{
+						position: 'absolute',
+						left: 62,
+						top: 20,
+						color: 'white',
+						font: '14px/16px Arial',
+					}}
+				>
+					Hi
+				</span>
+			)}
 		</div>
 	</div>
 );
@@ -274,7 +289,15 @@ const RoundedPanel = () => (
 		<Translated rounded />
 	</div>
 );
-const Edge = ({rounded}: {readonly rounded: boolean}) => (
+const Edge = ({
+	rounded,
+	offset,
+	height,
+}: {
+	readonly rounded: boolean;
+	readonly offset: number;
+	readonly height: number;
+}) => (
 	<div style={{position: 'absolute', inset: 0, background: '#13579b'}}>
 		<div
 			style={{
@@ -282,7 +305,7 @@ const Edge = ({rounded}: {readonly rounded: boolean}) => (
 				left: rounded ? 20 : 24.5,
 				top: 0,
 				width: 23,
-				height: 32,
+				height,
 				overflow: 'hidden',
 				background: '#13579b',
 				backdropFilter: 'invert(1)',
@@ -291,10 +314,10 @@ const Edge = ({rounded}: {readonly rounded: boolean}) => (
 			<div
 				style={{
 					position: 'absolute',
-					left: rounded ? -16 : -15.5,
+					left: offset,
 					top: 2,
 					width: 40,
-					height: 28,
+					height: height - 4,
 					borderRadius: rounded ? 6 : 0,
 					backdropFilter: 'blur(4px) invert(1)',
 				}}
@@ -302,8 +325,18 @@ const Edge = ({rounded}: {readonly rounded: boolean}) => (
 		</div>
 	</div>
 );
-const RoundedEdge = () => <Edge rounded />;
-const HalfEdge = () => <Edge rounded={false} />;
+const RoundedEdge = () => <Edge rounded offset={-16} height={32} />;
+// The two cutouts start at x=9 and x=9.5. Both clips start at x=25.
+const HalfEdge = () => (
+	<>
+		<div style={{position: 'absolute', inset: '0 0 auto', height: 32}}>
+			<Edge rounded={false} offset={-15.5} height={32} />
+		</div>
+		<div style={{position: 'absolute', inset: '32px 0 auto', height: 20}}>
+			<Edge rounded={false} offset={-15} height={20} />
+		</div>
+	</>
+);
 test.runIf(server.browser === 'chromium')(
 	'preserves translation, visibility and rounded clips in nested backdrop roots',
 	async () => {
@@ -333,7 +366,7 @@ test.runIf(server.browser === 'chromium')(
 			composition: {
 				id: 'HalfEdge',
 				width: 48,
-				height: 32,
+				height: 52,
 				fps: 30,
 				durationInFrames: 1,
 				component: HalfEdge,

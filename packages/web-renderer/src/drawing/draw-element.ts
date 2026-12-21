@@ -381,15 +381,15 @@ export const drawElement = async ({
 				);
 
 				// The reference browser snaps layout edges before scaling.
-				const x = clipX ? Math.round(clip.left - parentRect.left) : panel.x;
-				const y = clipY ? Math.round(clip.top - parentRect.top) : panel.y;
+				const x = clipX ? Math.round(clip.left) - parentRect.left : panel.x;
+				const y = clipY ? Math.round(clip.top) - parentRect.top : panel.y;
 				sample = getNarrowerRect({
 					firstRect: panel,
 					secondRect: new DOMRect(
 						x,
 						y,
-						clipX ? Math.round(clip.right - parentRect.left) - x : panel.width,
-						clipY ? Math.round(clip.bottom - parentRect.top) - y : panel.height,
+						clipX ? Math.round(clip.right) - parentRect.left - x : panel.width,
+						clipY ? Math.round(clip.bottom) - parentRect.top - y : panel.height,
 					),
 				});
 			}
