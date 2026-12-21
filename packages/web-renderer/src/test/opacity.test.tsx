@@ -132,7 +132,7 @@ for (const frame of [0, 1]) {
 test('rotated captions and cover images keep sharp edges while fading', async (t) => {
 	if (t.task.file.projectName !== 'chromium') return t.skip();
 	await expectNativePixels({
-		columns: 3,
+		columns: 5,
 		cases: Array.from(
 			{length: rotatedCaption.durationInFrames},
 			(_, frame) => ({composition: rotatedCaption, frame}),

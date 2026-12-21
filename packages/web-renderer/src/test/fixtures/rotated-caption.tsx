@@ -3,6 +3,7 @@ import {AbsoluteFill, Img, useCurrentFrame} from 'remotion';
 import {makeImage} from './image-downscale';
 
 const Cover = () => {
+	const frame = useCurrentFrame();
 	const source = useMemo(makeImage, []);
 	return (
 		<AbsoluteFill style={{backgroundColor: '#152344'}}>
@@ -14,7 +15,7 @@ const Cover = () => {
 					width: 120,
 					height: 80,
 					opacity: 0.75,
-					transform: 'rotate(90deg)',
+					transform: frame === 8 ? 'rotate(90deg)' : 'scale(0.5)',
 				}}
 			>
 				<Img
@@ -34,7 +35,7 @@ const Cover = () => {
 
 const Caption = () => {
 	const frame = useCurrentFrame();
-	if (frame === 8) return <Cover />;
+	if (frame >= 8) return <Cover />;
 	return (
 		<AbsoluteFill style={{backgroundColor: 'black'}}>
 			<div
@@ -59,8 +60,8 @@ const Caption = () => {
 export const rotatedCaption = {
 	id: 'rotated-caption',
 	width: 240,
-	height: 240,
+	height: 208,
 	fps: 30,
-	durationInFrames: 9,
+	durationInFrames: 10,
 	component: Caption,
 } as const;

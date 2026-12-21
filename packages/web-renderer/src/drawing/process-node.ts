@@ -1258,9 +1258,9 @@ export const processNode = async ({
 			: null;
 		const canvasGroup = filter && isCanvasFilterGroup(element, filter);
 		// Rasterize rotated text and aligned cover images before applying opacity.
-		// The inner walk must see the rotation, so only move a transform
+		// The inner walk must see the transform, so only move a transform
 		// owned by the layer root. Ancestors are outside that walk.
-		const canRotateLayer =
+		const canTransformLayer =
 			unfilteredOpacity &&
 			needsGroup &&
 			!preserve3d &&
@@ -1268,23 +1268,23 @@ export const processNode = async ({
 			!canvasGeometry &&
 			scale === 1 &&
 			totalMatrix.is2D &&
-			totalMatrix.b !== 0 &&
+			(totalMatrix.b !== 0 || (totalMatrix.a > 0 && totalMatrix.a !== 1)) &&
 			totalMatrix.a === totalMatrix.d &&
 			totalMatrix.b === -totalMatrix.c &&
 			transforms.ownTransformOnly &&
 			/Chrome\/|Chromium\//.test(userAgent) &&
 			element instanceof HTMLElement;
 		const coverChild =
-			canRotateLayer && element.childElementCount === 1
+			canTransformLayer && element.childElementCount === 1
 				? element.firstElementChild
 				: null;
 		const coverStyle =
 			coverChild instanceof HTMLImageElement
 				? getComputedStyle(coverChild)
 				: null;
-		const rotatedLayer =
-			canRotateLayer &&
-			(Boolean(element.textContent?.trim()) ||
+		const rasterizeInDeviceSpace =
+			canTransformLayer &&
+			((totalMatrix.b !== 0 && Boolean(element.textContent?.trim())) ||
 				(coverChild instanceof HTMLImageElement &&
 					coverStyle !== null &&
 					coverStyle.transform === 'none' &&
@@ -1297,7 +1297,7 @@ export const processNode = async ({
 						matrix: totalMatrix,
 						context,
 					})));
-		if (rotatedLayer) {
+		if (rasterizeInDeviceSpace) {
 			transforms.restore();
 			precomposeRect = roundToExpandRect(visibleRect);
 			totalMatrix = new DOMMatrix();
@@ -1993,7 +1993,7 @@ export const processNode = async ({
 
 			if (
 				(finalOpacity ||
-					rotatedLayer ||
+					rasterizeInDeviceSpace ||
 					(plainOpacity &&
 						needsGroup &&
 						// Direct text needs the same group rounding as text inside a span.
