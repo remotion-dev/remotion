@@ -45,7 +45,9 @@ export const applyKeyframeSettingsToStatus = <Numeric>(
 			? {clamping: settings.clamping}
 			: {}),
 		...(settings.type === 'settings' ? {posterize: settings.posterize} : {}),
-		...(settings.type === 'settings' ? {output: settings.output} : {}),
+		...(settings.type === 'settings' && settings.output !== undefined
+			? {output: settings.output}
+			: {}),
 		...(settings.type === 'easing'
 			? {
 					easing: updateEasing({

@@ -100,21 +100,33 @@ const getMovedKeyframes = ({
 
 const removeEasingForRemovedKeyframes = ({
 	easing,
+	keyframeCount,
 	removedKeyframeIndexes,
 }: {
 	easing: Extract<CanUpdateSequencePropStatus, {status: 'keyframed'}>['easing'];
+	keyframeCount: number;
 	removedKeyframeIndexes: number[];
 }) => {
 	const nextEasing = [...easing];
-	for (const removedKeyframeIndex of [...removedKeyframeIndexes].sort(
+	const sortedRemovedKeyframeIndexes = [...removedKeyframeIndexes].sort(
 		(a, b) => b - a,
-	)) {
+	);
+	for (const [
+		removalIndex,
+		removedKeyframeIndex,
+	] of sortedRemovedKeyframeIndexes.entries()) {
 		if (nextEasing.length === 0) {
 			break;
 		}
 
+		// Same as the codemod: drop the segment after the removed keyframe,
+		// or the one before it if it was the last keyframe.
+		const keyframeCountBeforeRemoval = keyframeCount - removalIndex;
 		const easingIndexToRemove =
-			removedKeyframeIndex === 0 ? 0 : removedKeyframeIndex - 1;
+			removedKeyframeIndex > 0 &&
+			removedKeyframeIndex === keyframeCountBeforeRemoval - 1
+				? removedKeyframeIndex - 1
+				: removedKeyframeIndex;
 		nextEasing.splice(easingIndexToRemove, 1);
 	}
 
@@ -153,6 +165,7 @@ export const moveKeyframesInPropStatus = ({
 
 	const easing = removeEasingForRemovedKeyframes({
 		easing: status.easing,
+		keyframeCount: status.keyframes.length,
 		removedKeyframeIndexes: moved.removedKeyframeIndexes,
 	});
 
