@@ -110,13 +110,32 @@ export const enqueueSavePropChangeWithResult = <TResponse>({
 // owners additionally need the result to roll back only their own preview.
 export const enqueueSavePropChange = <TResponse>(
 	options: EnqueueSaveOptions<TResponse>,
-): Promise<void> =>
-	enqueueSavePropChangeWithResult(options).then(
+): Promise<void> => {
+	let previous: CanUpdateSequencePropsResponse | null = null;
+	let optimistic: CanUpdateSequencePropsResponse | null = null;
+	return enqueueSavePropChangeWithResult({
+		...options,
+		applyOptimistic: (prev) => {
+			previous = prev;
+			optimistic = options.applyOptimistic(prev);
+			return optimistic;
+		},
+	}).then(
 		() => undefined,
 		(err) => {
+			// Restore the status from before the edit, unless a newer edit or a
+			// source update replaced it in the meantime.
+			if (previous !== null) {
+				const restored = previous;
+				options.setPropStatuses(options.nodePath, (current) =>
+					current === optimistic ? restored : current,
+				);
+			}
+
 			showNotification(
 				`${options.errorLabel}: ${err instanceof Error ? err.message : String(err)}`,
 				4000,
 			);
 		},
 	);
+};

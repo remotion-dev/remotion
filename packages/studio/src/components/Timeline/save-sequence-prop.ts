@@ -10,7 +10,9 @@ import type {
 	SequencePropsSubscriptionKey,
 	InteractivitySchema,
 } from 'remotion';
+import {Internals} from 'remotion';
 import {attachOptimisticEffectPropHistory} from '../../helpers/optimistic-effect-props';
+import {showNotification} from '../Notifications/NotificationCenter';
 import {saveSequenceProps as saveSequencePropsApi} from '../sequence-props-api';
 import type {AddSequenceKeyframeChange} from './call-add-keyframe';
 import {
@@ -180,14 +182,39 @@ const saveSequencePropsInternal = (
 		});
 	}
 
+	// Like the single-change queue, callers without a result get a notification
+	// and their optimistic statuses restored on failure. Callers that need the
+	// result roll back their own preview.
+	const snapshots = new Map<
+		string,
+		{
+			nodePath: SequencePropsSubscriptionKey;
+			previous: CanUpdateSequencePropsResponse;
+			optimistic: CanUpdateSequencePropsResponse;
+		}
+	>();
+	const setOptimisticPropStatuses: SetPropStatuses = reportResult
+		? setPropStatuses
+		: (nodePath, update) =>
+				setPropStatuses(nodePath, (prev) => {
+					const next = update(prev);
+					const key = Internals.makeSequencePropsSubscriptionKey(nodePath);
+					snapshots.set(key, {
+						nodePath,
+						previous: snapshots.get(key)?.previous ?? prev,
+						optimistic: next,
+					});
+					return next;
+				});
+
 	const effectUpdates = applyOptimisticKeyframeMoves({
 		sequenceKeyframes,
 		effectKeyframes,
-		setPropStatuses,
+		setPropStatuses: setOptimisticPropStatuses,
 	});
 
 	for (const keyframe of keyframesToAdd) {
-		setPropStatuses(keyframe.nodePath, (prev) =>
+		setOptimisticPropStatuses(keyframe.nodePath, (prev) =>
 			optimisticAddSequenceKeyframe({
 				videoConfigValues: keyframe.nodePath.videoConfigValues,
 				previous: prev,
@@ -207,7 +234,7 @@ const saveSequencePropsInternal = (
 			continue;
 		}
 
-		setPropStatuses(change.nodePath, (prev) =>
+		setOptimisticPropStatuses(change.nodePath, (prev) =>
 			optimisticUpdateForPropStatuses({
 				previous: prev,
 				fieldKey: change.fieldKey,
@@ -277,7 +304,20 @@ const saveSequencePropsInternal = (
 		})
 		.catch((error) => {
 			for (const update of effectUpdates) update.rollback();
-			throw error;
+			if (reportResult) {
+				throw error;
+			}
+
+			for (const {nodePath, previous, optimistic} of snapshots.values()) {
+				setPropStatuses(nodePath, (current) =>
+					current === optimistic ? previous : current,
+				);
+			}
+
+			showNotification(
+				`Could not save sequence props: ${error instanceof Error ? error.message : String(error)}`,
+				4000,
+			);
 		});
 };
 
