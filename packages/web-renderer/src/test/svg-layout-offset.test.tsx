@@ -44,3 +44,52 @@ test.runIf(server.browser === 'chromium').each([
 		expect((await countNativePixels(reference, blob)).mismatchedPixels).toBe(0);
 	},
 );
+
+test.runIf(server.browser === 'chromium')(
+	'separates an inherited translate from the SVG layout origin inside an opacity layer',
+	async () => {
+		const render = async (offset: number) =>
+			(
+				await renderStillOnWeb({
+					composition: {
+						id: 'TranslatedIcon',
+						fps: 30,
+						durationInFrames: 1,
+						width: 64,
+						height: 40,
+						component: () => (
+							<div
+								style={{
+									position: 'absolute',
+									inset: 0,
+									translate: '0.5px 0.5px',
+								}}
+							>
+								<div style={{position: 'absolute', inset: 0, opacity: 0.8}}>
+									<svg
+										width={48}
+										height={24}
+										style={{position: 'absolute', left: offset, top: offset}}
+									>
+										<rect x={6} y={4} width={30} height={16} fill="white" />
+									</svg>
+								</div>
+							</div>
+						),
+					},
+					frame: 0,
+					inputProps: {},
+					licenseKey: 'free-license',
+					allowHtmlInCanvas: false,
+				})
+			).blob({format: 'png'});
+		// The client rect at 0.5px is integral, but Chrome snaps before translation.
+		const reference = await render(1);
+		for (const offset of [0.5, 0.75]) {
+			expect(
+				(await countNativePixels(reference, await render(offset)))
+					.mismatchedPixels,
+			).toBe(0);
+		}
+	},
+);

@@ -606,13 +606,15 @@ const composeTransforms = (
 	transforms: Transform[],
 	snapLayers: boolean,
 	text: TextMeasurement | null,
+	inherited: {x: number; y: number} | null = null,
 ) => {
 	const matrix = new DOMMatrix();
 	let left = 0;
 	let top = 0;
 	let textParent: DOMRect | null = null;
-	let pendingX = 0;
-	let pendingY = 0;
+	// A restarted walk still measures translations above the capture root.
+	let pendingX = inherited?.x ?? 0;
+	let pendingY = inherited?.y ?? 0;
 	for (let i = transforms.length - 1; i >= 0; i--) {
 		const transform = transforms[i];
 		const bounds = transform.boundingClientRect!;
@@ -903,6 +905,7 @@ const suspendTransitions = (parent: HTMLElement | SVGElement) => {
 };
 
 export const calculateTransforms = ({
+	layoutTranslation: inheritedTranslation = null,
 	textMeasurement,
 	element,
 	rootElement,
@@ -913,6 +916,7 @@ export const calculateTransforms = ({
 	rootElement: HTMLElement | SVGElement;
 	transformStyleCache: TransformStyleCache;
 	isolated: boolean;
+	layoutTranslation?: {x: number; y: number} | null;
 	textMeasurement: TextMeasurement | null;
 }) => {
 	// Compute the cumulative transform by traversing parent nodes
@@ -1431,16 +1435,22 @@ export const calculateTransforms = ({
 		/Chrome\/|Chromium\//.test(
 			element.ownerDocument.defaultView?.navigator.userAgent ?? '',
 		) &&
-		transforms.some(
-			({boundingClientRect: box}) =>
-				box && (!Number.isInteger(box.x) || !Number.isInteger(box.y)),
-		) &&
+		// An inherited fractional translation can make a fractional layout
+		// origin appear integral in the client rect.
+		(!Number.isInteger(inheritedTranslation?.x ?? 0) ||
+			!Number.isInteger(inheritedTranslation?.y ?? 0) ||
+			transforms.some(
+				({boundingClientRect: box, translate}) =>
+					translate ||
+					(box && (!Number.isInteger(box.x) || !Number.isInteger(box.y))),
+			)) &&
 		transforms.every((t) => t.matrices.every((m) => m.is2D)) &&
 		!hasFractionalScroll(element, rootElement);
 	const {matrix: totalMatrix, dimensions: paintBox} = composeTransforms(
 		transforms,
 		Boolean(textLayers) || snapSvg,
 		textLayers,
+		snapSvg ? inheritedTranslation : null,
 	);
 
 	// A long, flat plane can still cover many pixels after the inverse scale
