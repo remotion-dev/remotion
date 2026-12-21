@@ -75,6 +75,36 @@ export const ImageDownscale = ({
 }) => {
 	const frame = useCurrentFrame();
 	const src = useMemo(() => source ?? makeImage(), [source]);
+	// Repeat the transforms on a wrapper around an otherwise untransformed image.
+	const parent = transformed[frame - cases.length];
+	if (parent) {
+		return (
+			<AbsoluteFill style={{backgroundColor: 'white'}}>
+				<div
+					style={{
+						position: 'absolute',
+						left: parent.left,
+						top: parent.top,
+						width: 160,
+						height: 120,
+						transform: parent.transform,
+					}}
+				>
+					<Img
+						src={src}
+						style={{
+							position: 'absolute',
+							inset: 0,
+							width: '100%',
+							height: '100%',
+							objectFit: 'cover',
+						}}
+					/>
+				</div>
+			</AbsoluteFill>
+		);
+	}
+
 	return (
 		<AbsoluteFill
 			style={{
@@ -103,5 +133,5 @@ export const imageDownscale = {
 	width: 192,
 	height: 152,
 	fps: 30,
-	durationInFrames: cases.length,
+	durationInFrames: cases.length + transformed.length,
 } as const;

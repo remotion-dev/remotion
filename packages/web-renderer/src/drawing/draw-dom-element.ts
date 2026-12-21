@@ -455,7 +455,6 @@ export const canSnapCover = ({
 	context: OffscreenCanvasRenderingContext2D;
 }) =>
 	style.objectFit === 'cover' &&
-	style.transform !== 'none' &&
 	matrix.is2D &&
 	(matrix.a !== 1 || matrix.b !== 0 || matrix.c !== 0 || matrix.d !== 1) &&
 	matrix.a === matrix.d &&

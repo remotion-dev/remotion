@@ -3,6 +3,7 @@ import {drawDomElement} from '../drawing/draw-dom-element';
 import {makeInternalState} from '../internal-state';
 import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
+import {expectNativePixels} from './expect-native-pixels';
 import {
 	ImageDownscale,
 	imageDownscale,
@@ -21,10 +22,8 @@ test('matches native downscaled raster images', async (t) => {
 	// later still. Give each reference a fresh URL for identical PNG bytes.
 	// Keep the export URL unchanged across sizes and revisit frame zero.
 	const png = await (await fetch(makeImage())).blob();
-	// Include each fit, an off-center crop, fractional placement, zoom and rotation.
-	for (const frame of [
-		0, 2, 5, 6, 7, 9, 10, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 0,
-	]) {
+	// Include each fit, an off-center crop, and fractional placement.
+	for (const frame of [0, 2, 5, 6, 7, 9, 10, 13, 22, 0]) {
 		const source = URL.createObjectURL(png);
 		t.onTestFinished(() => URL.revokeObjectURL(source));
 		const reference = await captureNativeReference(
@@ -558,4 +557,17 @@ test('moves the rounded image clip and crop on the same layout grid', async (t) 
 		(await compareNativePixels(await render(23), await render(24)))
 			.mismatchedPixels,
 	).toBe(0);
+});
+
+test('matches cover images when the image or its wrapper scales or rotates', async (t) => {
+	if (t.task.file.projectName !== 'chromium') return t.skip();
+	for (const frames of [
+		[14, 15, 16, 17, 18, 19, 20, 21],
+		[25, 26, 27, 28, 29, 30, 31],
+	]) {
+		await expectNativePixels({
+			columns: 4,
+			cases: frames.map((frame) => ({composition: imageDownscale, frame})),
+		});
+	}
 });
