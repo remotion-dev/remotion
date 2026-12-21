@@ -760,7 +760,7 @@ export const drawElement = async ({
 		(nativeGradient ||
 			(outlined ? !decorated : computedStyle.borderRadius !== '0px')) &&
 		// Measurement spans draw glyphs in the box pass that this replaces.
-		(nativeGradient || !element.hasChildNodes() || drawContent !== null) &&
+		(!element.hasChildNodes() || drawContent !== null) &&
 		(await drawRoundedFill({
 			ctx: context,
 			element,
