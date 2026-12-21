@@ -1,5 +1,6 @@
 import {
 	optimisticAddSequenceKeyframe,
+	optimisticUpdateForEffectPropStatuses,
 	optimisticUpdateForPropStatuses,
 	type CaptionPatch,
 	type SaveSequencePropSourceEdit,
@@ -10,7 +11,10 @@ import type {
 	SequencePropsSubscriptionKey,
 	InteractivitySchema,
 } from 'remotion';
-import {attachOptimisticEffectPropHistory} from '../../helpers/optimistic-effect-props';
+import {
+	attachOptimisticEffectPropHistory,
+	createOptimisticEffectPropUpdate,
+} from '../../helpers/optimistic-effect-props';
 import {showNotification} from '../Notifications/NotificationCenter';
 import {saveSequenceProps as saveSequencePropsApi} from '../sequence-props-api';
 import type {AddSequenceKeyframeChange} from './call-add-keyframe';
@@ -46,6 +50,18 @@ export type SaveSequencePropChange = {
 
 type SaveSequencePropsOptions = {
 	changes: SaveSequencePropChange[];
+	// Saved in the same request, so that one undo brings back both.
+	effectChanges:
+		| {
+				fileName: string;
+				nodePath: SequencePropsSubscriptionKey;
+				effectIndex: number;
+				fieldKey: string;
+				value: unknown;
+				defaultValue: string | null;
+				schema: InteractivitySchema;
+		  }[]
+		| null;
 	addedKeyframes: AddSequenceKeyframeChange[] | null;
 	movedKeyframes: {
 		sequenceKeyframes: MoveSequenceKeyframeChange[];
@@ -98,6 +114,7 @@ export const saveInlineCaptionPatches = ({
 			saveSequencePropsApi({
 				edits: [],
 				captionPatches: [{fileName, nodePath, schema, patches}],
+				effectEdits: null,
 				addedKeyframes: null,
 				movedKeyframes: null,
 				clientId,
@@ -110,6 +127,7 @@ export const saveInlineCaptionPatches = ({
 const saveSequencePropsInternal = (
 	{
 		changes,
+		effectChanges,
 		addedKeyframes,
 		movedKeyframes,
 		setPropStatuses,
@@ -118,6 +136,7 @@ const saveSequencePropsInternal = (
 	}: SaveSequencePropsOptions,
 	reportResult: boolean,
 ): Promise<SaveSequencePropsResponse | void> => {
+	const effectChangesToSave = effectChanges ?? [];
 	const keyframesToAdd = addedKeyframes === null ? [] : addedKeyframes;
 	const sequenceKeyframes =
 		movedKeyframes === null ? [] : movedKeyframes.sequenceKeyframes;
@@ -125,6 +144,7 @@ const saveSequencePropsInternal = (
 		movedKeyframes === null ? [] : movedKeyframes.effectKeyframes;
 	if (
 		changes.length === 0 &&
+		effectChangesToSave.length === 0 &&
 		keyframesToAdd.length === 0 &&
 		sequenceKeyframes.length === 0 &&
 		effectKeyframes.length === 0
@@ -134,6 +154,7 @@ const saveSequencePropsInternal = (
 
 	if (
 		changes.length === 1 &&
+		effectChangesToSave.length === 0 &&
 		keyframesToAdd.length === 0 &&
 		sequenceKeyframes.length === 0 &&
 		effectKeyframes.length === 0
@@ -175,6 +196,7 @@ const saveSequencePropsInternal = (
 							sourceEdit: change.sourceEdit ?? null,
 						},
 					],
+					effectEdits: null,
 					addedKeyframes: null,
 					movedKeyframes: null,
 					clientId,
@@ -205,6 +227,24 @@ const saveSequencePropsInternal = (
 		effectKeyframes,
 		setPropStatuses: setOptimisticPropStatuses,
 	});
+	for (const change of effectChangesToSave) {
+		const update = createOptimisticEffectPropUpdate({
+			nodePath: change.nodePath,
+			effectIndex: change.effectIndex,
+			fieldKey: change.fieldKey,
+			schema: change.schema,
+			applyOptimistic: (previous) =>
+				optimisticUpdateForEffectPropStatuses({
+					previous,
+					effectIndex: change.effectIndex,
+					fieldKey: change.fieldKey,
+					value: change.value,
+					schema: change.schema,
+				}),
+		});
+		setPropStatuses(change.nodePath, update.applyOptimistic);
+		effectUpdates.push(update);
+	}
 
 	for (const keyframe of keyframesToAdd) {
 		setOptimisticPropStatuses(keyframe.nodePath, (prev) =>
@@ -252,6 +292,19 @@ const saveSequencePropsInternal = (
 						sourceEdit: change.sourceEdit ?? null,
 					};
 				}),
+				effectEdits:
+					effectChanges === null
+						? null
+						: effectChanges.map((change) => ({
+								type: 'value' as const,
+								fileName: change.fileName,
+								sequenceNodePath: change.nodePath,
+								effectIndex: change.effectIndex,
+								key: change.fieldKey,
+								value: JSON.stringify(change.value),
+								defaultValue: change.defaultValue,
+								schema: change.schema,
+							})),
 				addedKeyframes:
 					addedKeyframes === null
 						? null

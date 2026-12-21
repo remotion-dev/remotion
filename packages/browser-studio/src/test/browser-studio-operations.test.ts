@@ -737,6 +737,7 @@ export const Root = () => <Composition id="MyComp" component={Component} duratio
 				sourceEdit: null,
 			},
 		],
+		effectEdits: null,
 		addedKeyframes: null,
 		movedKeyframes: null,
 		clientId: request.clientId,
@@ -800,6 +801,7 @@ export const Root = () => <Composition id="MyComp" component={Component} duratio
 				},
 			},
 		],
+		effectEdits: null,
 		addedKeyframes: null,
 		movedKeyframes: null,
 		clientId: request.clientId,
@@ -1344,6 +1346,7 @@ export const Comp = () => {
 	await operations.saveSequenceProps({
 		edits: [],
 		captionPatches: [],
+		effectEdits: null,
 		addedKeyframes: [
 			{
 				fileName: 'src/Comp.tsx',

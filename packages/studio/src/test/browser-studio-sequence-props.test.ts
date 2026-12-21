@@ -117,6 +117,7 @@ test('routes sequence prop operations through remotion.new', async () => {
 				sourceEdit: null,
 			},
 		],
+		effectEdits: null,
 		addedKeyframes: null,
 		movedKeyframes: null,
 		clientId: 'browser-studio',

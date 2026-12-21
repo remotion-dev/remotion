@@ -1111,6 +1111,7 @@ const TimelineSequenceItemInner: React.FC<{
 					: null;
 
 			saveSequenceProps({
+				effectChanges: null,
 				addedKeyframes: null,
 				movedKeyframes: null,
 				changes: [

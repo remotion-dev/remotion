@@ -1046,6 +1046,7 @@ export const InspectorSequenceSection: React.FC<{
 
 		saveSequenceProps({
 			changes,
+			effectChanges: null,
 			addedKeyframes: null,
 			movedKeyframes: null,
 			setPropStatuses,

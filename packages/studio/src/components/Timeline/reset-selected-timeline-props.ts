@@ -263,6 +263,23 @@ export const resetSelectedTimelineProps = ({
 	);
 
 	const resetPromises: Promise<void>[] = [];
+	const effectChanges = effectPropTargets.flatMap((target) =>
+		target.updates.map((update) => {
+			const {fieldKey, value, defaultValue} = propUpdateToSaveChange(
+				update,
+				null,
+			);
+			return {
+				fileName: target.fileName,
+				nodePath: target.nodePath,
+				effectIndex: target.effectIndex,
+				fieldKey,
+				value,
+				defaultValue,
+				schema: target.schema,
+			};
+		}),
+	);
 
 	if (sequencePropTargets.length > 0) {
 		const changes = [
@@ -286,13 +303,17 @@ export const resetSelectedTimelineProps = ({
 			).values(),
 		];
 		const options = {
+			// Effect params go in the same request, so that one undo brings back all.
+			effectChanges: effectChanges.length > 0 ? effectChanges : null,
 			addedKeyframes: null,
 			movedKeyframes: null,
 			clientId,
 			actionLabel:
-				sequencePropTargets.length > 1
-					? 'Reset selected sequence props'
-					: 'Reset sequence prop',
+				effectChanges.length > 0
+					? 'Reset selected props'
+					: sequencePropTargets.length > 1
+						? 'Reset selected sequence props'
+						: 'Reset sequence prop',
 		};
 		if (changes.some((change) => change.sourceEdit?.type === 'playback-rate')) {
 			const preview = takePreview();
@@ -350,27 +371,13 @@ export const resetSelectedTimelineProps = ({
 		}
 	}
 
-	if (effectPropTargets.length > 0) {
+	if (sequencePropTargets.length === 0) {
 		resetPromises.push(
 			saveMultipleEffectProps({
-				changes: effectPropTargets.flatMap((target) =>
-					target.updates.map((update) => {
-						const {fieldKey, value, defaultValue} = propUpdateToSaveChange(
-							update,
-							null,
-						);
-						return {
-							type: 'value',
-							fileName: target.fileName,
-							nodePath: target.nodePath,
-							effectIndex: target.effectIndex,
-							fieldKey,
-							value,
-							defaultValue,
-							schema: target.schema,
-						};
-					}),
-				),
+				changes: effectChanges.map((change) => ({
+					type: 'value',
+					...change,
+				})),
 				setPropStatuses,
 				clientId,
 				actionLabel:
