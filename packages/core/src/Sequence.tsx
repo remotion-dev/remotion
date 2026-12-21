@@ -1277,8 +1277,7 @@ const RegularSequenceRefForwardingFunction: React.ForwardRefRenderFunction<
 		frame: absoluteFrame,
 	});
 	if (parentDormant) {
-		// A hidden Activity runs no layout effects, so a Studio edit made while
-		// dormant would otherwise count as a change when the sequence wakes up.
+		// React does not run layout effects inside a hidden <Activity>.
 		lastPlaybackRate.current = {
 			playbackRate,
 			loopBehavior,

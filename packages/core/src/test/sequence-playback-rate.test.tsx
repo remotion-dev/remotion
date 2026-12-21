@@ -197,15 +197,12 @@ test('a Studio edit can change the playbackRate of a parent and a nested dormant
 			</WrapSequenceContext>
 		</Internals.RemotionEnvironmentContext>
 	);
-	// Studio keeps sequences outside their window mounted in a hidden Activity
-	// once the commit observer is installed.
 	const previousHook = Reflect.get(window, '__REACT_DEVTOOLS_GLOBAL_HOOK__');
 	Reflect.set(window, '__REACT_DEVTOOLS_GLOBAL_HOOK__', {
 		[CommittedMetadataInternals.installationMarker]: true,
 	});
 	try {
 		const view = render(content(0, 2));
-		// Mounted ahead of its window, hidden by Activity.
 		expect(view.container.textContent).toBe('Frame 0, duration 60');
 		view.rerender(content(0, 1));
 		view.rerender(content(30, 1));
