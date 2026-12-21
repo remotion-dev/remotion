@@ -159,6 +159,34 @@ const ClipEligibility = () => {
 	);
 };
 
+// Independent edge rounding would shrink the painted wrapper by one CSS pixel.
+const PaintedClip = () => {
+	const vertical = useCurrentFrame() === 1;
+	return (
+		<div style={{position: 'absolute', inset: 0, background: '#152344'}}>
+			<div
+				style={{
+					position: 'absolute',
+					left: 17.625,
+					top: 8.625,
+					width: vertical ? 40 : 39.5,
+					height: vertical ? 19.5 : 20,
+					background: 'red',
+					overflow: 'hidden',
+					transform: 'scale(2)',
+					transformOrigin: '0 0',
+				}}
+			>
+				<canvas
+					width={40}
+					height={20}
+					style={{display: 'block', width: '100%', height: '100%'}}
+				/>
+			</div>
+		</div>
+	);
+};
+
 const FadingChart = () => {
 	const frame = useCurrentFrame();
 	const chart = (
@@ -218,6 +246,12 @@ test.runIf(server.browser === 'chromium')(
 			component: ClipEligibility,
 			durationInFrames: 2,
 		};
+		const painted = {
+			...clipped,
+			id: 'PaintedClip',
+			component: PaintedClip,
+			durationInFrames: 2,
+		};
 		const fading = {
 			...composition,
 			id: 'FadingChart',
@@ -238,6 +272,7 @@ test.runIf(server.browser === 'chromium')(
 					frame,
 				})),
 				...[0, 1].map((frame) => ({composition: clip, frame})),
+				...[0, 1].map((frame) => ({composition: painted, frame})),
 			],
 		});
 	},
