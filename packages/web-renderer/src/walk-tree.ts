@@ -337,6 +337,7 @@ export const createPaintOrderTraversal = ({
 		{
 			using transforms = calculateTransforms({
 				layoutTranslation: null,
+				filterHandled: null,
 				textMeasurement: null,
 				element,
 				rootElement,
