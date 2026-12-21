@@ -1,5 +1,5 @@
 import {useCallback, useMemo} from 'react';
-import {Internals, type SequenceNodePath} from 'remotion';
+import {Internals, type PropStatuses, type SequenceNodePath} from 'remotion';
 import {canUseEffectOperations} from '../../helpers/browser-studio-operations';
 import {
 	beginDuplicatedElementSelection,
@@ -7,6 +7,7 @@ import {
 	resolveDuplicatedElementSelection,
 } from '../../helpers/duplicated-element-selection';
 import type {SequenceNodePathInfo} from '../../helpers/get-timeline-sequence-sort-key';
+import {getProjectedEffectPropStatuses} from '../../helpers/optimistic-effect-projection';
 import {selectOptimisticEffects} from '../../helpers/optimistic-effect-selection';
 import {subscribeToSequenceNodePathMutations} from '../../helpers/sequence-node-path-mutations';
 import {useSyncExternalStore} from '../../helpers/use-sync-external-store';
@@ -248,8 +249,21 @@ export const isDuplicatableEffectSelection = (
 } => selection.type === 'sequence-effect';
 
 export const duplicateEffectsFromSource = (
-	effects: readonly (TimelineSelection & {type: 'sequence-effect'})[],
+	selectedEffects: readonly (TimelineSelection & {type: 'sequence-effect'})[],
+	propStatuses: PropStatuses,
 ): Promise<void> => {
+	const effects = selectedEffects.filter(
+		(effect) =>
+			getProjectedEffectPropStatuses({
+				propStatuses,
+				nodePath: effect.nodePathInfo.sequenceSubscriptionKey,
+				effectIndex: effect.i,
+			}).type === 'can-update-effect',
+	);
+	if (effects.length === 0) {
+		return Promise.resolve();
+	}
+
 	const chains = new Map(
 		effects.map(({nodePathInfo}) => {
 			const nodePath = nodePathInfo.sequenceSubscriptionKey;
@@ -318,9 +332,11 @@ export const duplicateEffectsFromSource = (
 export const duplicateSelectedTimelineItems = ({
 	selections,
 	confirm,
+	propStatuses,
 }: {
 	selections: readonly TimelineSelection[];
 	confirm: ConfirmationDialogFunction;
+	propStatuses: PropStatuses;
 }): Promise<void | SequenceDuplicationResult> | null => {
 	const sequenceSelections = selections.filter(
 		isDuplicatableSequenceRowSelection,
@@ -337,5 +353,5 @@ export const duplicateSelectedTimelineItems = ({
 		return null;
 	}
 
-	return duplicateEffectsFromSource(effectSelections);
+	return duplicateEffectsFromSource(effectSelections, propStatuses);
 };
