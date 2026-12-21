@@ -95,26 +95,6 @@ const ClippedChart = () => {
 	);
 };
 
-test.runIf(server.browser === 'chromium')(
-	'aligns scaled canvas edges with the wrapper clip',
-	async () => {
-		const clipped = {
-			...composition,
-			id: 'ClippedChart',
-			width: 112,
-			height: 64,
-			component: ClippedChart,
-			durationInFrames: 24,
-		};
-		await expectNativePixels({
-			columns: 4,
-			cases: Array.from({length: 24}, (_, frame) => ({
-				composition: clipped,
-				frame,
-			})),
-		});
-	},
-);
 const ClipEligibility = () => {
 	const boxless = useCurrentFrame() === 1;
 	return (
@@ -154,8 +134,16 @@ const ClipEligibility = () => {
 };
 
 test.runIf(server.browser === 'chromium')(
-	'ignores hidden canvases and boxless clips when aligning wrappers',
+	'aligns scaled canvas clips and ignores hidden canvases and boxless wrappers',
 	async () => {
+		const clipped = {
+			...composition,
+			id: 'ClippedChart',
+			width: 112,
+			height: 64,
+			component: ClippedChart,
+			durationInFrames: 24,
+		};
 		const clip = {
 			...composition,
 			id: 'ClipEligibility',
@@ -166,7 +154,13 @@ test.runIf(server.browser === 'chromium')(
 		};
 		await expectNativePixels({
 			columns: 2,
-			cases: [0, 1].map((frame) => ({composition: clip, frame})),
+			cases: [
+				...Array.from({length: 24}, (_, frame) => ({
+					composition: clipped,
+					frame,
+				})),
+				...[0, 1].map((frame) => ({composition: clip, frame})),
+			],
 		});
 	},
 );
