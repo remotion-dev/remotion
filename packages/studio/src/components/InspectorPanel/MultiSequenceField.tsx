@@ -44,8 +44,9 @@ export type MultiSequenceTarget = {
 export const MultiSequenceField: React.FC<{
 	readonly field: SchemaFieldInfo;
 	readonly targets: MultiSequenceTarget[];
+	readonly runtimeValues: readonly Readonly<Record<string, unknown>>[];
 	readonly readOnlyStudio: boolean;
-}> = ({field, targets, readOnlyStudio}) => {
+}> = ({field, targets, runtimeValues, readOnlyStudio}) => {
 	const {
 		clampTimingValue,
 		clearTimingLimits,
@@ -73,23 +74,31 @@ export const MultiSequenceField: React.FC<{
 			target.keyframeTiming,
 		),
 	);
-	const values = statuses.map((status) =>
-		status?.status === 'static'
-			? Internals.getEffectiveVisualModeValue({
-					propStatus: status,
-					dragOverrideValue: undefined,
-					defaultValue: field.fieldSchema.default,
-					shouldResortToDefaultValueIfUndefined: true,
-				})
-			: undefined,
-	);
+	const values = readOnlyStudio
+		? targets.map((_, index) => {
+				const runtimeValue = runtimeValues[index]?.[field.key];
+				return runtimeValue === undefined
+					? field.fieldSchema.default
+					: runtimeValue;
+			})
+		: statuses.map((status) =>
+				status?.status === 'static'
+					? Internals.getEffectiveVisualModeValue({
+							propStatus: status,
+							dragOverrideValue: undefined,
+							defaultValue: field.fieldSchema.default,
+							shouldResortToDefaultValueIfUndefined: true,
+						})
+					: undefined,
+			);
 	const mixed = values.some(
 		(value) => JSON.stringify(value) !== JSON.stringify(values[0]),
 	);
 	const staticStatuses = statuses.flatMap((status) =>
 		status?.status === 'static' ? [status] : [],
 	);
-	const staticValues = staticStatuses.length === statuses.length;
+	const staticValues =
+		readOnlyStudio || staticStatuses.length === statuses.length;
 	const pixelOffsets =
 		field.typeName === 'translate' &&
 		values.every(
