@@ -540,9 +540,13 @@ test('moves the rounded image clip and crop on the same layout grid', async (t) 
 
 test('matches cover images when the image or its wrapper scales or rotates', async (t) => {
 	if (t.task.file.projectName !== 'chromium') return t.skip();
-	const frames = [14, 15, 16, 17, 18, 19, 20, 21, 25, 26, 27, 28, 29, 30, 31];
-	await expectNativePixels({
-		columns: 5,
-		cases: frames.map((frame) => ({composition: imageDownscale, frame})),
-	});
+	for (const frames of [
+		[14, 15, 16, 17, 18, 19, 20, 21],
+		[25, 26, 27, 28, 29, 30, 31],
+	]) {
+		await expectNativePixels({
+			columns: 4,
+			cases: frames.map((frame) => ({composition: imageDownscale, frame})),
+		});
+	}
 });
