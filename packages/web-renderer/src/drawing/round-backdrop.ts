@@ -68,6 +68,7 @@ const cornerCoverage = (
 };
 
 export type BackdropCaption = {
+	overflow: {left: number; top: number; right: number; bottom: number} | null;
 	element: Element;
 	draw: (context: OffscreenCanvasRenderingContext2D) => Promise<void> | void;
 };
@@ -313,11 +314,14 @@ export const drawRoundedBackdrop = async ({
 				context.canvas.height - top,
 			)
 		: 0;
+	const overflow = paintCaption?.overflow;
+	const dx = overflow?.left ?? 0;
+	const dy = overflow?.top ?? 0;
 	const layer =
 		software || tinted || paintCaption
 			? new OffscreenCanvas(
-					width + extraX + padding + x + right,
-					height + extraY + padding + y + bottom,
+					width + extraX + padding + x + right + dx + (overflow?.right ?? 0),
+					height + extraY + padding + y + bottom + dy + (overflow?.bottom ?? 0),
 				)
 			: null;
 	try {
@@ -338,16 +342,19 @@ export const drawRoundedBackdrop = async ({
 				radius,
 				mask: software ? layer : null,
 				clip: {gradients, radial: usesRadialClip()},
-				foreground: ctx ?? null,
+				// Fractional layout padding is not scroll overflow and must not
+				// extend the analytic mask beyond the panel.
+				foreground: overflow && !extraX && !extraY ? null : (ctx ?? null),
 				offsetX: x,
 				offsetY: y,
 				sampleEdges,
 			});
 		// Software reuses the foreground canvas as a temporary coverage mask.
 		if (software && !applyClip()) return false;
+		if (software && ctx) ctx.clearRect(0, 0, width, height);
+		if (ctx && (dx || dy)) ctx.translate(dx, dy);
 		if ((tinted || paintCaption) && ctx && layer) {
 			if (tinted) {
-				if (software) ctx.clearRect(0, 0, width, height);
 				// Rasterize the rounded CSS color as its own layer. Drawing an SVG
 				// straight onto the blur changes rounding where both layers fade.
 				// CSS paints the shadows, tint and border with a shared rounded clip.
@@ -384,7 +391,7 @@ export const drawRoundedBackdrop = async ({
 				}
 
 				ctx.drawImage(img, 0, 0);
-			} else if (software) ctx.clearRect(0, 0, width, height);
+			}
 		}
 
 		// A rejected clip must still allow the regular text pass. Drawing a
@@ -399,7 +406,7 @@ export const drawRoundedBackdrop = async ({
 		// Painting glyphs over the finished blur rounds edge pixels twice.
 		if (paintCaption && ctx) {
 			ctx.save();
-			ctx.translate(x, y);
+			ctx.translate(x - dx, y - dy);
 			try {
 				await paintCaption.draw(ctx);
 			} finally {
@@ -419,7 +426,7 @@ export const drawRoundedBackdrop = async ({
 			// destination. Accelerated Chromium blends both on the same layer.
 			if (software || !layer) context.drawImage(paint.canvas, left, top);
 			if (layer && (tinted || paintCaption))
-				context.drawImage(layer, left - x, top - y);
+				context.drawImage(layer, left - x - dx, top - y - dy);
 		} finally {
 			context.restore();
 		}

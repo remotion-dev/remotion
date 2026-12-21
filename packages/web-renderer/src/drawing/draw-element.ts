@@ -342,6 +342,19 @@ export const drawElement = async ({
 			nested.raw.top >= parentRect.top + rect.top &&
 			nested.raw.right <= parentRect.left + rect.right &&
 			nested.raw.bottom <= parentRect.top + rect.bottom;
+		// Contained paint can still cross a snapped edge by half a CSS pixel.
+		// Pad only the foreground. Changing the blur box changes corner coverage.
+		const overflow = contained
+			? {
+					left: Math.max(0, Math.ceil((box.left - nested.raw.left) * scale)),
+					top: Math.max(0, Math.ceil((box.top - nested.raw.top) * scale)),
+					right: Math.max(0, Math.ceil((nested.raw.right - box.right) * scale)),
+					bottom: Math.max(
+						0,
+						Math.ceil((nested.raw.bottom - box.bottom) * scale),
+					),
+				}
+			: null;
 		// Chromium mirrors blur samples at a clipping backdrop root's edge.
 		// Transparent padding outside that edge would fade the visible tint.
 		let sample = panel;
@@ -418,47 +431,55 @@ export const drawElement = async ({
 						)
 					: null,
 			colorState: chromiumBackdrop ? internalState : null,
-			paintCaption: contained
-				? {
-						element,
-						draw: (ctx) =>
-							compose({
-								element,
-								context: ctx,
-								parentRect: box,
-								scale,
-								internalState: getBackdropState(true),
-								logLevel,
-								onlyBackgroundClipText: false,
-								onlyRoot: false,
-								waitForPageResponsiveness,
-							}),
-					}
-				: drawContent &&
-					  scale === 1 &&
-					  element instanceof HTMLDivElement &&
-					  computedStyle.overflow === 'visible' &&
-					  computedStyle.display === 'block' &&
-					  computedStyle.writingMode === 'horizontal-tb' &&
-					  element.firstChild instanceof Text &&
-					  element.firstChild === element.lastChild
+			paintCaption:
+				overflow && box
 					? {
 							element,
+							overflow,
 							draw: (ctx) =>
-								drawContent({
-									computedStyle,
-									dimensions: rect,
-									contextToDraw: ctx,
-									snapLayoutBox: null,
-									backdrop: {
-										dx: panel.x - rect.x,
-										dy: panel.y - rect.y,
-										left,
-										top,
-									},
+								compose({
+									element,
+									context: ctx,
+									parentRect: new DOMRect(
+										box.x - overflow.left / scale,
+										box.y - overflow.top / scale,
+										ctx.canvas.width / scale,
+										ctx.canvas.height / scale,
+									),
+									scale,
+									internalState: getBackdropState(true),
+									logLevel,
+									onlyBackgroundClipText: false,
+									onlyRoot: false,
+									waitForPageResponsiveness,
 								}),
 						}
-					: null,
+					: drawContent &&
+						  scale === 1 &&
+						  element instanceof HTMLDivElement &&
+						  computedStyle.overflow === 'visible' &&
+						  computedStyle.display === 'block' &&
+						  computedStyle.writingMode === 'horizontal-tb' &&
+						  element.firstChild instanceof Text &&
+						  element.firstChild === element.lastChild
+						? {
+								element,
+								overflow: null,
+								draw: (ctx) =>
+									drawContent({
+										computedStyle,
+										dimensions: rect,
+										contextToDraw: ctx,
+										snapLayoutBox: null,
+										backdrop: {
+											dx: panel.x - rect.x,
+											dy: panel.y - rect.y,
+											left,
+											top,
+										},
+									}),
+							}
+						: null,
 			radius,
 			tint:
 				bounds && !contained

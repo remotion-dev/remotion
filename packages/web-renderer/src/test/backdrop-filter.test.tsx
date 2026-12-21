@@ -348,8 +348,8 @@ const HalfEdge = () => (
 				key={index === 2 ? 'integer' : translated ? 'translated' : 'fractional'}
 				style={{
 					position: 'absolute',
-					inset: index * 12 + 'px 0 auto',
-					height: 12,
+					inset: index * 9 + 'px 0 auto',
+					height: 9,
 				}}
 			>
 				<Edge
@@ -357,17 +357,17 @@ const HalfEdge = () => (
 					translated={translated}
 					shift={false}
 					offset={index === 2 ? -15 : -15.5}
-					height={12}
+					height={9}
 				/>
 			</div>
 		))}
 		<div
 			style={{
 				position: 'absolute',
-				top: 36,
+				top: 27,
 				left: 0,
 				width: 48,
-				height: 12,
+				height: 9,
 				background: 'white',
 			}}
 		>
@@ -378,7 +378,7 @@ const HalfEdge = () => (
 					left: 23.5,
 					translate: '0.5px',
 					width: 23,
-					height: 12,
+					height: 9,
 					background: 'red',
 					backdropFilter: 'invert(1)',
 				}}
@@ -389,8 +389,44 @@ const HalfEdge = () => (
 						top: 2,
 						left: 2,
 						width: 8,
-						height: 8,
+						height: 5,
 						backdropFilter: 'invert(1)',
+					}}
+				/>
+			</div>
+		</div>
+		<div
+			style={{
+				position: 'absolute',
+				top: 36,
+				left: 0,
+				width: 48,
+				height: 12,
+				background: '#13579b',
+			}}
+		>
+			<div
+				style={{
+					position: 'absolute',
+					left: 24,
+					width: 23,
+					height: 12,
+					boxSizing: 'border-box',
+					overflow: 'clip',
+					overflowClipMargin: 'content-box 0px',
+					padding: 0.5,
+					background: '#13579b',
+					backdropFilter: 'invert(1)',
+				}}
+			>
+				<div
+					style={{
+						position: 'absolute',
+						left: -16,
+						top: 2,
+						width: 32,
+						height: 7,
+						backdropFilter: 'blur(4px) invert(1)',
 					}}
 				/>
 			</div>
@@ -509,5 +545,79 @@ test.runIf(server.browser === 'chromium')(
 		const plain = await render(false);
 		const layered = await render(true);
 		expect((await countNativePixels(plain, layered)).mismatchedPixels).toBe(0);
+	},
+);
+
+test.runIf(server.browser === 'chromium')(
+	'preserves the final device column of a translated child outside a rounded panel',
+	async () => {
+		const blob = await (
+			await renderStillOnWeb({
+				composition: {
+					id: 'RoundedOverflow',
+					width: 112,
+					height: 64,
+					durationInFrames: 1,
+					fps: 30,
+					component: () => (
+						<div style={{position: 'absolute', inset: 0, background: 'white'}}>
+							<div
+								style={{
+									position: 'absolute',
+									left: 20.25,
+									top: 12,
+									width: 80,
+									height: 42,
+									borderRadius: 6,
+									background: '#13579b',
+									backdropFilter: 'invert(1)',
+								}}
+							>
+								<div
+									style={{
+										position: 'absolute',
+										left: 14,
+										top: 8,
+										width: 24,
+										height: 22,
+										backdropFilter: 'invert(1)',
+									}}
+								/>
+								<div
+									style={{
+										position: 'absolute',
+										left: 75.75,
+										top: 12,
+										width: 4,
+										height: 20,
+										transform: 'translateX(0.25px)',
+										background: 'red',
+									}}
+								/>
+							</div>
+						</div>
+					),
+				},
+				frame: 0,
+				scale: 4,
+				inputProps: {},
+				licenseKey: 'free-license',
+				allowHtmlInCanvas: false,
+			})
+		).blob({format: 'png'});
+		const image = await createImageBitmap(blob);
+		try {
+			// Native Chrome paints through x=400. The adjacent column stays white.
+			const ctx = new OffscreenCanvas(2, 80).getContext('2d')!;
+			ctx.drawImage(image, -400, -96);
+			const pixels = ctx.getImageData(0, 0, 2, 80).data;
+			for (let row = 0; row < 80; row++) {
+				expect(Array.from(pixels.subarray(row * 8, row * 8 + 8))).toEqual([
+					255, 0, 0, 255, 255, 255, 255, 255,
+				]);
+			}
+		} finally {
+			image.close();
+		}
 	},
 );
