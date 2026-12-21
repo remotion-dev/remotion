@@ -503,7 +503,7 @@ const drawReplacedElement = async ({
 }: {
 	snappedCover: boolean;
 	canvasLayout: DOMRect | null;
-	parentZoom: boolean;
+	parentZoom: boolean | null;
 	imageCropBuffer: InternalState['imageCropBuffer'];
 	drawable: HTMLImageElement | HTMLCanvasElement;
 	snapLayoutBox: Parameters<DrawFn>[0]['snapLayoutBox'];
@@ -804,8 +804,8 @@ export const drawDomElement = (
 	node: HTMLElement | SVGElement,
 	{visibility, imageCropBuffer}: InternalState,
 	snappedCover: boolean,
-	canvasLayout: DOMRect | null = null,
-	parentZoom = false,
+	canvasLayout: DOMRect | null,
+	parentZoom: boolean | null,
 ) => {
 	const domDrawFn: DrawFn = async ({
 		snapLayoutBox,
