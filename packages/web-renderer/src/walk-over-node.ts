@@ -115,12 +115,15 @@ export const walkOverNode = async ({
 						getComputedStyle(node, '::after').content !== 'none'
 					)
 						return;
+					const bounds = node.getBoundingClientRect();
+					bounds.x += args.backdrop.dx;
+					bounds.y += args.backdrop.dy;
 					paintedText = await drawTextWithSvg({
 						snapTranslation: null,
 						block: node,
 						precedingFloats,
-						rootElement,
-						parentRect: node.getBoundingClientRect(),
+						rootElement: internalState.layoutRoot ?? rootElement,
+						parentRect: bounds,
 						contextToDraw: args.contextToDraw,
 						overflow: {...args.backdrop, context},
 					});
@@ -154,7 +157,7 @@ export const walkOverNode = async ({
 					paintedText = await drawTextWithSvg({
 						block: node,
 						precedingFloats,
-						rootElement,
+						rootElement: internalState.layoutRoot ?? rootElement,
 						parentRect,
 						contextToDraw: args.contextToDraw,
 						snapTranslation:

@@ -85,7 +85,9 @@ export const getOverlayBlur = (root: HTMLElement, scale: number) => {
 					!(await drawBackdropBlur({
 						plane: null,
 						...options,
+						enlarged: null,
 						context,
+						roundedBox: null,
 						colorState: null,
 						paintCaption: null,
 					}))

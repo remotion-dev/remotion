@@ -12,30 +12,83 @@ import {getLinearLayers} from './linear-layers';
 import {getSvgFilterGeometry, rebaseSvgFilter} from './svg-filter-geometry';
 import {needsCjkFilterGroup} from './text/cjk';
 
+// A precomposed leaf can contain multiple paints even without element children.
+// Give it the same raster budget and shadow padding as a subtree.
+// Drop shadows, SVG references and the image fallback already have
+// dedicated surface sizing.
+export const isCanvasFilterGroup = (element: Element, filter: string) =>
+	element instanceof HTMLElement &&
+	'filter' in OffscreenCanvasRenderingContext2D.prototype &&
+	!filter.includes('url(') &&
+	!filter.includes('drop-shadow(');
+
 /**
  * Gets the precompose rect for an element with a filter that requires precompositing.
  * Expands the element's bounding rect (including all children) to accommodate drop-shadow spread.
  */
 export const getFilterRects = ({
+	projected,
 	filterRoot,
 	element,
 	filter,
+	omitShadow,
 }: {
+	projected: boolean;
+	omitShadow: ((shadow: DOMRect) => boolean) | null;
 	filterRoot: Element | null;
 	element: HTMLElement | SVGElement;
 	filter: string;
 }) => {
 	// Use getBiggestBoundingClientRect to include all children that may overflow
+	const expands = filter.includes('blur(') || filter.includes('drop-shadow(');
 	const elementRect = getBiggestBoundingClientRect(
 		element,
-		{includePaintOutsets: true, scope: 'subtree', filterRoot},
-		// A stacked background also forces the entire subtree into this layer.
-		element.hasChildNodes() &&
-			getLinearLayers(getComputedStyle(element)) !== null
+		{
+			includePaintOutsets: true,
+			scope: projected ? 'projected-subtree' : 'subtree',
+			filterRoot,
+		},
+		// Include full shadow ink on zoomed filters, even on a leaf. Extra
+		// text padding on ordinary groups can exceed WebKit's filter limit.
+		isCanvasFilterGroup(element, filter) ||
+			(expands && (element.currentCSSZoom ?? 1) !== 1) ||
+			(element.hasChildNodes() &&
+				getLinearLayers(getComputedStyle(element)) !== null)
 			? 'stacked-gradient'
 			: !('filter' in OffscreenCanvasRenderingContext2D.prototype) ||
-					needsCjkFilterGroup(element, filter),
+					needsCjkFilterGroup(element, filter) ||
+					(expands && element.childElementCount > 0 && 'zoomed'),
 	);
+	// WebKit pads its filter bitmap even after cropping. Avoid reserving
+	// the gap to an entirely offscreen sharp shadow. A filter chain may
+	// move that shadow back into view, so only consider a single operation.
+	if (
+		omitShadow &&
+		filter.startsWith('drop-shadow(') &&
+		splitAtTopLevel(filter, ' ').length === 1
+	) {
+		const [dx, dy, blur = 0] = splitAtTopLevel(
+			filter.slice('drop-shadow('.length, -1),
+			' ',
+		)
+			.filter((value) => value.endsWith('px'))
+			.map((value) => parseFloat(value));
+		if (
+			blur === 0 &&
+			Number.isFinite(dx) &&
+			Number.isFinite(dy) &&
+			omitShadow(
+				new DOMRect(
+					elementRect.left + dx,
+					elementRect.top + dy,
+					elementRect.width,
+					elementRect.height,
+				),
+			)
+		)
+			return {input: elementRect, output: elementRect};
+	}
+
 	const expansion = parseFilterOutsets(filter);
 	const bounds = element.getBoundingClientRect();
 	const geometry = getSvgFilterGeometry({

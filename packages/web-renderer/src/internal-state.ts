@@ -1,3 +1,4 @@
+import type {ProjectedOrigin} from './drawing/calculate-transforms';
 import {releaseCrop} from './drawing/draw-cropped-image';
 import type {ImageCropBuffer} from './drawing/draw-cropped-image';
 import {makeProjectedFill} from './drawing/projected-fill';
@@ -74,6 +75,15 @@ export const makeInternalState = ({
 		},
 		textAncestorY: 0,
 		zoomedCanvas: null as HTMLCanvasElement | null,
+		projectedOrigin: null as ProjectedOrigin | null,
+		flatProjection: null as {
+			root: Element;
+			solid: {rect: DOMRect; color: string} | null;
+		} | null,
+		// Layer boundaries affect paint, not CSS inheritance or float layout.
+		layoutRoot: null as Element | null,
+		filteredLayer: null as Element | null,
+		promotedClip: null as Element | null,
 		filterRoot: null as Element | null,
 		layoutTranslation: {x: 0, y: 0, scrollRoot: null as Element | null},
 		disableTextSnap: null as boolean | null,
@@ -108,6 +118,11 @@ export const makeInternalState = ({
 			matrix: DOMMatrix;
 		} | null,
 		generatedHostMatrix: null as DOMMatrix | null,
+		backdropRoot: null as {
+			element: Element;
+			tinted: boolean;
+			snapClip: (box: DOMRect) => DOMRect;
+		} | null,
 		onBackdropBlurFailure: null as (() => void) | null,
 		getDrawn3dPixels: () => drawnPrecomposedPixels,
 		getPrecomposedTiles: () => precomposedTextures,

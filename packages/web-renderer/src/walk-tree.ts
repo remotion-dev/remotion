@@ -1,6 +1,7 @@
 import {
 	calculateTransforms,
 	type TransformStyleCache,
+	type ProjectedOrigin,
 } from './drawing/calculate-transforms';
 import type {GroupFace} from './drawing/draw-perspective-fill';
 import {generatedPlane} from './drawing/generated-plane';
@@ -12,7 +13,7 @@ import {
 	createsStackingContext,
 	preserves3d,
 } from './drawing/isolation';
-import {isPlainBox} from './drawing/opacity';
+import {isPlainBox, isWebKit} from './drawing/opacity';
 import {getProjectedFill, isHiddenInComposition} from './drawing/process-node';
 import {
 	sortPlanes,
@@ -52,6 +53,7 @@ type Fragment = {
 };
 
 export const createPaintOrderTraversal = ({
+	projectedOrigin,
 	interleavedGroups,
 	visibility,
 	treeWalker,
@@ -62,6 +64,7 @@ export const createPaintOrderTraversal = ({
 	transformStyleCache,
 	isolatedElements,
 }: {
+	projectedOrigin: ProjectedOrigin | null;
 	interleavedGroups: WeakSet<Element>;
 	visibility: VisibilitySnapshot;
 	treeWalker: TreeWalker;
@@ -100,6 +103,12 @@ export const createPaintOrderTraversal = ({
 
 		return children;
 	};
+
+	// Out-of-flow children do not participate as flex or grid items.
+	const itemOrder = (style: CSSStyleDeclaration) =>
+		style.position === 'absolute' || style.position === 'fixed'
+			? 0
+			: Number(style.order);
 
 	const getChildren = (parent: Node): Node[] | null => {
 		if (orderedChildren.has(parent)) return orderedChildren.get(parent)!;
@@ -167,11 +176,7 @@ export const createPaintOrderTraversal = ({
 			if (outsideContext && level < 0) return null;
 			levels.set(child, {
 				level,
-				// Out-of-flow children do not participate as flex or grid items.
-				order:
-					childStyle.position === 'absolute' || childStyle.position === 'fixed'
-						? 0
-						: Number(childStyle.order),
+				order: itemOrder(childStyle),
 				inFlow: !preserve3d && !atomic && childStyle.position === 'static',
 			});
 		}
@@ -255,7 +260,21 @@ export const createPaintOrderTraversal = ({
 				)
 					return false;
 				split.push(node);
-				for (const child of collectBoxChildren(node, [])) {
+				// Visit each wrapper in its own order-modified document order.
+				// The stable stack-level sort then keeps that order for ties without
+				// comparing local item orders across unrelated containers.
+				const nested = collectBoxChildren(node, []);
+				if (nested.length > 1 && isFlexOrGridContainer(node)) {
+					const orders = new Map<Node, number>();
+					for (const child of nested) {
+						if (child instanceof HTMLElement)
+							orders.set(child, itemOrder(getComputedStyle(child)));
+					}
+
+					nested.sort((a, b) => (orders.get(a) ?? 0) - (orders.get(b) ?? 0));
+				}
+
+				for (const child of nested) {
 					if (child instanceof Text) {
 						// Keep the original DOM parent for font and range measurement.
 						group.push(child);
@@ -264,7 +283,7 @@ export const createPaintOrderTraversal = ({
 
 					if (!(child instanceof HTMLElement)) return false;
 					const paint = getComputedStyle(child);
-					if (paint.float !== 'none' || paint.order !== '0') return false;
+					if (paint.float !== 'none') return false;
 					const ordinary =
 						paint.position === 'static' && !createsStackingContext(child);
 					if (!ordinary) {
@@ -283,7 +302,18 @@ export const createPaintOrderTraversal = ({
 				if (!append(child, levels.get(child)?.order ?? 0, null)) return null;
 			// Commit only after every subtree can be split safely.
 			for (const wrapper of split) orderedChildren.set(wrapper, []);
-			sorted = groups.sort((a, b) => compare(a[0], b[0])).flat();
+			// WebKit breaks ties between lifted layers in DOM order, even
+			// when a flex or grid item wrapping a layer has its own order.
+			const webKit = isWebKit(navigator.userAgent);
+			sorted = groups
+				.sort(([a], [b]) => {
+					const order = compare(a, b);
+					if (order || !webKit || a === b) return order;
+					return a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING
+						? -1
+						: 1;
+				})
+				.flat();
 		} else {
 			sorted = children.sort(compare);
 		}
@@ -307,6 +337,7 @@ export const createPaintOrderTraversal = ({
 		{
 			using transforms = calculateTransforms({
 				layoutTranslation: null,
+				filterHandled: null,
 				textMeasurement: null,
 				element,
 				rootElement,
@@ -318,7 +349,20 @@ export const createPaintOrderTraversal = ({
 			const fill =
 				isolatedElements.has(element) && transforms.opacity === 1
 					? null
-					: getProjectedFill(element, transforms);
+					: getProjectedFill(element, transforms, projectedOrigin);
+			// Depth sorting, partition clips and batched draws use layout coordinates.
+			// Move only snapped faces back from their raster grid before mixing them
+			// with measured polygons. Apply the offset after perspective projection.
+			if (
+				fill &&
+				projectedOrigin &&
+				fill.dimensions !== transforms.dimensions
+			) {
+				fill.matrix = new DOMMatrix()
+					.translate(projectedOrigin.x, projectedOrigin.y)
+					.multiply(fill.matrix);
+			}
+
 			const style = transforms.computedStyle;
 			if (
 				fill?.in3DGroup &&

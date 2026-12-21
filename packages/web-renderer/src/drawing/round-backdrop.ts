@@ -12,7 +12,6 @@ export const canRoundBackdrop = (
 	scale: number,
 ) =>
 	/^\d+(?:\.\d+)?px$/.test(style.borderRadius) &&
-	Number.isInteger(radius) &&
 	radius > 0 &&
 	radius <= maxBackdropRadius &&
 	style.backgroundImage === 'none' &&
@@ -60,6 +59,7 @@ const cornerCoverage = (
 
 	const distance = radius * radius - dx * dx - dy * dy;
 	const gradient = 2 * (dx + dy);
+	if (gradient === 0) return 1;
 	const {fround} = Math;
 	const inverse = gradients?.[dx + dy - 1] ?? fround(1 / gradient);
 	const inside = fround(0.5 + distance * inverse);
@@ -68,6 +68,7 @@ const cornerCoverage = (
 };
 
 export type BackdropCaption = {
+	overflow: {left: number; top: number; right: number; bottom: number} | null;
 	element: Element;
 	draw: (context: OffscreenCanvasRenderingContext2D) => Promise<void> | void;
 };
@@ -78,7 +79,7 @@ type SampleEdges = (
 
 const maskCorners = ({
 	paint,
-	radius,
+	radius: curve,
 	mask,
 	clip,
 	foreground,
@@ -96,12 +97,16 @@ const maskCorners = ({
 	sampleEdges: SampleEdges | null;
 }) => {
 	const {width, height} = paint.canvas;
+	// The corner atlas needs whole pixels. Measure coverage against the
+	// original curve, reflecting each corner into the top-left quadrant.
+	const radius = Math.ceil(curve);
 	const size = 2 * radius;
 
 	const corners = new OffscreenCanvas(size, size);
 	const atlas = corners.getContext('2d');
 	if (!atlas) return false;
 	const offsets = [0, radius];
+	const coordinate = (i: number) => Math.min(i, size - 1 - i, curve - 0.5);
 	try {
 		const readCorners = (source: OffscreenCanvas | HTMLCanvasElement) => {
 			atlas.clearRect(0, 0, size, size);
@@ -144,7 +149,7 @@ const maskCorners = ({
 			!mask &&
 			(foreground.canvas.width > width || foreground.canvas.height > height)
 		) {
-			const coverage = cornerCoverage(-1, radius - 1, radius, clip);
+			const coverage = cornerCoverage(-1, coordinate(radius - 1), curve, clip);
 			const points = [
 				[-1, radius - 1],
 				[width - radius, -1],
@@ -198,18 +203,26 @@ const maskCorners = ({
 				const offset = 4 * (y * size + x);
 				const coverage = softwareMask
 					? softwareMask[offset + 3] / 255
-					: cornerCoverage(x, y, radius, clip);
-				if (coverage >= 1 || data[offset + 3] === 0) continue;
-				if (data[offset + 3] !== 255) return false;
-				const alpha = Math.round(255 * Math.max(0, coverage));
+					: cornerCoverage(coordinate(x), coordinate(y), curve, clip);
+				if (coverage >= 1) continue;
+				const sourceAlpha = data[offset + 3];
+				// ImageData exposes straight color. Apply coverage to premultiplied
+				// channels and alpha before returning to straight color.
+				const maskAlpha = Math.round(255 * Math.max(0, coverage));
+				// Software uses an integer multiplier from 1 to 256.
+				const cover = (value: number) =>
+					softwareMask
+						? (value * (maskAlpha + 1)) >> 8
+						: Math.round(255 * fround(fround(value / 255) * coverage));
+				const alpha = sourceAlpha === 255 ? maskAlpha : cover(sourceAlpha);
 				data[offset + 3] = alpha;
 				if (!alpha) continue;
 				for (let channel = offset; channel < offset + 3; channel++) {
-					// Software uses an integer multiplier from 1 to 256.
-					const value = softwareMask
-						? (data[channel] * (alpha + 1)) >> 8
-						: Math.round(255 * fround(fround(data[channel] / 255) * coverage));
-					data[channel] = (255 * value) / alpha;
+					const value =
+						sourceAlpha === 255
+							? data[channel]
+							: Math.round((data[channel] * sourceAlpha) / 255);
+					data[channel] = (255 * cover(value)) / alpha;
 				}
 			}
 
@@ -234,6 +247,7 @@ const maskCorners = ({
 };
 
 export const drawRoundedBackdrop = async ({
+	clipFarEdges,
 	paint,
 	context,
 	left,
@@ -254,6 +268,7 @@ export const drawRoundedBackdrop = async ({
 	border: string | null;
 	shadow: string | null;
 	sampleEdges: SampleEdges | null;
+	clipFarEdges: boolean | null;
 	paintCaption: BackdropCaption | null;
 }) => {
 	const {width, height} = paint.canvas;
@@ -305,11 +320,14 @@ export const drawRoundedBackdrop = async ({
 				context.canvas.height - top,
 			)
 		: 0;
+	const overflow = paintCaption?.overflow;
+	const dx = overflow?.left ?? 0;
+	const dy = overflow?.top ?? 0;
 	const layer =
 		software || tinted || paintCaption
 			? new OffscreenCanvas(
-					width + extraX + padding + x + right,
-					height + extraY + padding + y + bottom,
+					width + extraX + padding + x + right + dx + (overflow?.right ?? 0),
+					height + extraY + padding + y + bottom + dy + (overflow?.bottom ?? 0),
 				)
 			: null;
 	try {
@@ -323,23 +341,35 @@ export const drawRoundedBackdrop = async ({
 			ctx.fill();
 		}
 
-		const gradients = software ? null : await getBackdropGradients();
+		const gradients =
+			software || !Number.isInteger(radius)
+				? null
+				: await getBackdropGradients();
 		const applyClip = () =>
 			maskCorners({
 				paint,
 				radius,
 				mask: software ? layer : null,
 				clip: {gradients, radial: usesRadialClip()},
-				foreground: ctx ?? null,
+				// Fractional layout padding is not scroll overflow and must not
+				// extend the analytic mask beyond the panel.
+				foreground: overflow && !extraX && !extraY ? null : (ctx ?? null),
 				offsetX: x,
 				offsetY: y,
 				sampleEdges,
 			});
 		// Software reuses the foreground canvas as a temporary coverage mask.
-		if (software && !applyClip()) return false;
+		if (clipFarEdges && layer) {
+			// The blur already has partial alpha along the clipped edges.
+			// Multiply by the rounded mask instead of replacing that alpha.
+			paint.globalCompositeOperation = 'destination-in';
+			paint.drawImage(layer, 0, 0);
+			paint.globalCompositeOperation = 'source-over';
+		} else if (software && !applyClip()) return false;
+		if (software && ctx) ctx.clearRect(0, 0, width, height);
+		if (ctx && (dx || dy)) ctx.translate(dx, dy);
 		if ((tinted || paintCaption) && ctx && layer) {
 			if (tinted) {
-				if (software) ctx.clearRect(0, 0, width, height);
 				// Rasterize the rounded CSS color as its own layer. Drawing an SVG
 				// straight onto the blur changes rounding where both layers fade.
 				// CSS paints the shadows, tint and border with a shared rounded clip.
@@ -376,7 +406,7 @@ export const drawRoundedBackdrop = async ({
 				}
 
 				ctx.drawImage(img, 0, 0);
-			} else if (software) ctx.clearRect(0, 0, width, height);
+			}
 		}
 
 		// A rejected clip must still allow the regular text pass. Drawing a
@@ -391,7 +421,7 @@ export const drawRoundedBackdrop = async ({
 		// Painting glyphs over the finished blur rounds edge pixels twice.
 		if (paintCaption && ctx) {
 			ctx.save();
-			ctx.translate(x, y);
+			ctx.translate(x - dx, y - dy);
 			try {
 				await paintCaption.draw(ctx);
 			} finally {
@@ -411,7 +441,7 @@ export const drawRoundedBackdrop = async ({
 			// destination. Accelerated Chromium blends both on the same layer.
 			if (software || !layer) context.drawImage(paint.canvas, left, top);
 			if (layer && (tinted || paintCaption))
-				context.drawImage(layer, left - x, top - y);
+				context.drawImage(layer, left - x - dx, top - y - dy);
 		} finally {
 			context.restore();
 		}
