@@ -68,6 +68,10 @@ const hasLeadingDecoration = (element: Element, style: CSSStyleDeclaration) => {
 	const before = getComputedStyle(element, '::before');
 	return (
 		before.content === '""' &&
+		// A sibling can move the shared flex baseline in either direction.
+		!(
+			before.alignSelf === 'auto' ? style.alignItems : before.alignSelf
+		).includes('baseline') &&
 		before.flexGrow === '0' &&
 		before.flexShrink === '0' &&
 		before.position === 'static' &&
@@ -142,22 +146,29 @@ const nestedBounds = ({
 
 	// Include the root's snapped layout edges as well as overflowing paint.
 	// At double resolution a half CSS pixel can add a whole device column.
+	// A descendant can round its layout edge by half a CSS pixel before
+	// its translation is applied, even if the root itself is integral.
+	const outset = scale > 1 ? 0.5 : 0;
 	const root = getPaintBox();
 	const x = Math.max(
 		0,
-		Math.floor(Math.min(bounds.left - parent.left, root.left) * scale),
+		Math.floor(Math.min(bounds.left - outset - parent.left, root.left) * scale),
 	);
 	const y = Math.max(
 		0,
-		Math.floor(Math.min(bounds.top - parent.top, root.top) * scale),
+		Math.floor(Math.min(bounds.top - outset - parent.top, root.top) * scale),
 	);
 	const right = Math.ceil(
-		Math.min(Math.max(bounds.right - parent.left, root.right), parent.width) *
-			scale,
+		Math.min(
+			Math.max(bounds.right + outset - parent.left, root.right),
+			parent.width,
+		) * scale,
 	);
 	const bottom = Math.ceil(
-		Math.min(Math.max(bounds.bottom - parent.top, root.bottom), parent.height) *
-			scale,
+		Math.min(
+			Math.max(bounds.bottom + outset - parent.top, root.bottom),
+			parent.height,
+		) * scale,
 	);
 	const width = right - x;
 	const height = bottom - y;
@@ -173,6 +184,7 @@ const nestedBounds = ({
 		return null;
 	return {
 		raw: bounds,
+		outset,
 		panel: root,
 		cutout: new DOMRect(
 			parent.left + x / scale,
@@ -346,12 +358,21 @@ export const drawElement = async ({
 		// Pad only the foreground. Changing the blur box changes corner coverage.
 		const overflow = contained
 			? {
-					left: Math.max(0, Math.ceil((box.left - nested.raw.left) * scale)),
-					top: Math.max(0, Math.ceil((box.top - nested.raw.top) * scale)),
-					right: Math.max(0, Math.ceil((nested.raw.right - box.right) * scale)),
+					left: Math.max(
+						0,
+						Math.ceil((box.left - nested.raw.left + nested.outset) * scale),
+					),
+					top: Math.max(
+						0,
+						Math.ceil((box.top - nested.raw.top + nested.outset) * scale),
+					),
+					right: Math.max(
+						0,
+						Math.ceil((nested.raw.right - box.right + nested.outset) * scale),
+					),
 					bottom: Math.max(
 						0,
-						Math.ceil((nested.raw.bottom - box.bottom) * scale),
+						Math.ceil((nested.raw.bottom - box.bottom + nested.outset) * scale),
 					),
 				}
 			: null;

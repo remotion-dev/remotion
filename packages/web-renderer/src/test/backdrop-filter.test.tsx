@@ -280,6 +280,35 @@ const HiddenPanel = () => (
 		>
 			<div style={{width: 32, height: 40, backdropFilter: 'invert(1)'}} />
 		</div>
+		{/* The 40px sibling puts the baseline at y=40. The gold decoration
+		    starts at y=30, entirely outside this visible strip. */}
+		<style>
+			{
+				'.baseline-panel::before {content:"";flex:none;width:24px;height:10px;background:gold;}'
+			}
+		</style>
+		<div
+			style={{
+				position: 'absolute',
+				left: 4,
+				top: 4,
+				width: 80,
+				height: 20,
+				overflow: 'hidden',
+			}}
+		>
+			<div
+				className="baseline-panel"
+				style={{
+					display: 'flex',
+					alignItems: 'baseline',
+					height: 40,
+					backdropFilter: 'invert(1)',
+				}}
+			>
+				<div style={{width: 32, height: 40, backdropFilter: 'invert(1)'}} />
+			</div>
+		</div>
 	</>
 );
 
@@ -548,9 +577,10 @@ test.runIf(server.browser === 'chromium')(
 	},
 );
 
-test.runIf(server.browser === 'chromium')(
-	'preserves the final device column of a translated child outside a rounded panel',
-	async () => {
+test.runIf(server.browser === 'chromium').each([2, 4])(
+	'preserves the final device column of a translated child outside a backdrop panel at %ix',
+	async (scale) => {
+		const shift = 1 / scale;
 		const blob = await (
 			await renderStillOnWeb({
 				composition: {
@@ -564,11 +594,11 @@ test.runIf(server.browser === 'chromium')(
 							<div
 								style={{
 									position: 'absolute',
-									left: 20.25,
+									left: scale === 4 ? 20.25 : 20,
 									top: 12,
 									width: 80,
 									height: 42,
-									borderRadius: 6,
+									borderRadius: scale === 4 ? 6 : 0,
 									background: '#13579b',
 									backdropFilter: 'invert(1)',
 								}}
@@ -586,11 +616,13 @@ test.runIf(server.browser === 'chromium')(
 								<div
 									style={{
 										position: 'absolute',
-										left: 75.75,
+										left: 76 - shift,
 										top: 12,
 										width: 4,
 										height: 20,
-										transform: 'translateX(0.25px)',
+										...(scale === 4
+											? {transform: 'translateX(0.25px)'}
+											: {translate: '0.5px'}),
 										background: 'red',
 									}}
 								/>
@@ -599,7 +631,7 @@ test.runIf(server.browser === 'chromium')(
 					),
 				},
 				frame: 0,
-				scale: 4,
+				scale,
 				inputProps: {},
 				licenseKey: 'free-license',
 				allowHtmlInCanvas: false,
@@ -607,11 +639,11 @@ test.runIf(server.browser === 'chromium')(
 		).blob({format: 'png'});
 		const image = await createImageBitmap(blob);
 		try {
-			// Native Chrome paints through x=400. The adjacent column stays white.
-			const ctx = new OffscreenCanvas(2, 80).getContext('2d')!;
-			ctx.drawImage(image, -400, -96);
-			const pixels = ctx.getImageData(0, 0, 2, 80).data;
-			for (let row = 0; row < 80; row++) {
+			// Native Chrome paints one device pixel past the snapped right edge. The adjacent column stays white.
+			const ctx = new OffscreenCanvas(2, 20 * scale).getContext('2d')!;
+			ctx.drawImage(image, -100 * scale, -24 * scale);
+			const pixels = ctx.getImageData(0, 0, 2, 20 * scale).data;
+			for (let row = 0; row < 20 * scale; row++) {
 				expect(Array.from(pixels.subarray(row * 8, row * 8 + 8))).toEqual([
 					255, 0, 0, 255, 255, 255, 255, 255,
 				]);
