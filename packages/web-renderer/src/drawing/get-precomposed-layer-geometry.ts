@@ -1,7 +1,7 @@
 import {parseFilterOutsets} from './filter-outsets';
 import {transformDOMRect} from './transform-rect-with-matrix';
 
-const MAX_LAYER_SIZE = 4096;
+export const MAX_LAYER_SIZE = 4096;
 
 export const getPrecomposedLayerGeometry = ({
 	precomposeRect,

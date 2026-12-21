@@ -1,5 +1,11 @@
 import {expect, test} from 'vitest';
 import {getPrecomposedLayerGeometry} from '../drawing/get-precomposed-layer-geometry';
+import {
+	projectedShadow,
+	projectedShadowScale,
+	shadowSourceScale,
+	usesShadowSurface,
+} from '../drawing/projected-shadow';
 
 test.each([
 	{width: 128, height: 96, projectedWidth: 160.0005, expected: 1.25},
@@ -26,6 +32,75 @@ test.each([
 		expect(layer.scale).toBe(expected);
 	},
 );
+
+test('samples perspective shadows at the projected density of the filter input', () => {
+	const matrix = new DOMMatrix();
+	matrix.a = 0.25;
+	const input = new DOMRect(-50, -20, 100, 40);
+	expect(projectedShadowScale(matrix, input)).toBeNull();
+	matrix.m14 = 1 / 100;
+	expect(projectedShadowScale(matrix, input)).toBe(0.5);
+
+	// Overflowing content shifts the center to x=25. The two derivatives
+	// there are 0.25 / w² and 1 / w, where w=1.25.
+	expect(
+		projectedShadowScale(matrix, new DOMRect(-50, -20, 150, 40)),
+	).toBeCloseTo(Math.sqrt(0.25 / 1.25 ** 3), 12);
+	expect(projectedShadowScale(matrix.translate(-100, 0), input)).toBeNull();
+});
+
+test('keeps the perspective sample grid aligned when the shadow adds padding', () => {
+	const matrix = new DOMMatrix();
+	matrix.a = 0.25;
+	matrix.m14 = 0.01;
+	const canvas = new OffscreenCanvas(10, 4);
+	const ctx = canvas.getContext('2d')!;
+	ctx.fillStyle = 'black';
+	ctx.fillRect(0, 0, 10, 4);
+	ctx.fillStyle = 'rgb(200, 100, 40)';
+	for (let x = 1; x < 9; x += 2) ctx.fillRect(x, 0, 1, 4);
+
+	const bounds = new DOMRect(-4, -2, 8, 4);
+	using shadow = projectedShadow({
+		matrix,
+		input: bounds,
+		viewport: {width: 1280, height: 720},
+		dimensions: bounds,
+		layerRect: new DOMRect(-5, -2, 10, 4),
+		layerScale: 1,
+		scale: 1,
+		canvas,
+	});
+	if (!shadow) throw new Error('Expected a reduced shadow surface');
+	expect(shadow.rect.toJSON()).toEqual(new DOMRect(-6, -2, 12, 4).toJSON());
+	const pixels = shadow.canvas.getContext('2d')!.getImageData(1, 0, 4, 2);
+	expect([...pixels.data]).toEqual(Array(8).fill([100, 50, 20, 255]).flat());
+});
+
+test('rounds the projected source density in output pixels before filtering', () => {
+	const matrix = new DOMMatrix().scale(1.45);
+	matrix.m14 = 0.001;
+	const dimensions = new DOMRect(0, 0, 100, 60);
+	const options = {matrix, dimensions, layerRect: dimensions};
+	expect(shadowSourceScale({...options, scale: 1})).toBe(1);
+	expect(shadowSourceScale({...options, scale: 2})).toBe(3);
+	expect(
+		shadowSourceScale({
+			...options,
+			scale: 2,
+			layerRect: new DOMRect(0, 0, 1800, 2000),
+		}),
+	).toBe(2);
+});
+
+test('retains a single tile at the aligned GPU boundary', () => {
+	const viewport = {width: 1280, height: 720};
+	const layer = {width: 588, height: 384};
+	expect(usesShadowSurface({...layer, viewport})).toBe(false);
+	expect(usesShadowSurface({...layer, viewport, height: 385})).toBe(true);
+	expect(usesShadowSurface({...layer, viewport, width: 641})).toBe(true);
+	expect(usesShadowSurface({...layer, viewport: null})).toBe(true);
+});
 
 test.each([0, 150])(
 	'anchors the perspective filter grid to the source for a %dpx shadow',

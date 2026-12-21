@@ -27,6 +27,7 @@ import {generatedPlane, drawPaddedPlane} from './generated-plane';
 import {
 	getPrecomposedLayerGeometry,
 	getVisibleLayerGeometry,
+	MAX_LAYER_SIZE,
 } from './get-precomposed-layer-geometry';
 import {
 	getPrecomposeRectFor3DTransform,
@@ -36,7 +37,7 @@ import {
 	applyFilterToDrawOperation,
 	applySvgFilterToPrecomposedCanvas,
 	scaleFilterLengths,
-	getPrecomposeRectForFilter,
+	getFilterRects,
 } from './handle-filter';
 import {
 	getPrecomposeRectForMask,
@@ -60,6 +61,7 @@ import {
 	wrapsSingleFill,
 	setOpacity,
 } from './opacity';
+import {projectedShadow, shadowSourceScale} from './projected-shadow';
 import {roundToExpandRect} from './round-to-expand-rect';
 import {scaleRect} from './scale-rect';
 import {createSvgClipMask, drawWebKitClipFill} from './svg-clip-mask';
@@ -546,6 +548,7 @@ export const processNode = async ({
 		const projectedFace =
 			candidate && !isWebKit(navigator.userAgent) ? candidate : null;
 		let precomposeRect: DOMRect | null = null;
+		let filterInput: DOMRect | null = null;
 		if (precompositing.needsMaskImage || precompositing.needsSvgClip) {
 			precomposeRect = roundToExpandRect(getPrecomposeRectForMask(element));
 		}
@@ -578,16 +581,17 @@ export const processNode = async ({
 		}
 
 		if (precompositing.needsFilterPrecompositing) {
-			const tentativePrecomposeRect = getPrecomposeRectForFilter({
+			const rects = getFilterRects({
 				filterRoot,
 				element,
 				filter: precompositing.needsFilterPrecompositing,
 			});
 
+			filterInput = rects.input;
 			precomposeRect = roundToExpandRect(
 				getWiderRectAndExpand({
 					firstRect: precomposeRect,
-					secondRect: tentativePrecomposeRect,
+					secondRect: rects.output,
 				}),
 			);
 		}
@@ -902,6 +906,20 @@ export const processNode = async ({
 				precomposeRect = expanded;
 		}
 
+		const projectedDropShadow =
+			is3DPrecomposition &&
+			(totalMatrix.m14 !== 0 || totalMatrix.m24 !== 0) &&
+			filter?.startsWith('drop-shadow(') &&
+			!precompositing.needsMaskImage &&
+			!precompositing.needsSvgClip &&
+			!filter.includes('url(') &&
+			/Chrome\/|Chromium\//.test(navigator.userAgent);
+		// Software Chromium samples the original layer at its compositor scale.
+		const perspectiveShadow = Boolean(
+			projectedDropShadow &&
+			isSingleBackgroundFill(element, computedStyle) &&
+			!hasHardImageEdges(),
+		);
 		const fullLayer = getPrecomposedLayerGeometry({
 			dimensions,
 			precomposeRect,
@@ -909,17 +927,7 @@ export const processNode = async ({
 			parentRect,
 			scale,
 			preserveGradientDensity: Boolean(filteredGradients),
-			// Software Chromium samples the original layer at its compositor scale.
-			perspectiveShadow: Boolean(
-				is3DPrecomposition &&
-				filter?.startsWith('drop-shadow(') &&
-				!precompositing.needsMaskImage &&
-				!precompositing.needsSvgClip &&
-				!filter.includes('url(') &&
-				isSingleBackgroundFill(element, computedStyle) &&
-				/Chrome\/|Chromium\//.test(navigator.userAgent) &&
-				!hasHardImageEdges(),
-			),
+			perspectiveShadow,
 			is3DPrecomposition,
 		});
 
@@ -951,10 +959,21 @@ export const processNode = async ({
 		if (!layer) return {type: 'skip-children'};
 		const {
 			rect: layerRect,
-			scale: layerScale,
+			scale: defaultScale,
 			pixelWidth: layerPixelWidth,
 			pixelHeight: layerPixelHeight,
 		} = layer;
+
+		const shadowInput =
+			projectedDropShadow &&
+			!perspectiveShadow &&
+			!fullLayer.projectedRect &&
+			Math.max(layerRect.width, layerRect.height) <= MAX_LAYER_SIZE
+				? filterInput
+				: null;
+		const layerScale = shadowInput
+			? shadowSourceScale({matrix: totalMatrix, dimensions, layerRect, scale})
+			: defaultScale;
 
 		const textMaskLayer =
 			layerScale !== scale &&
@@ -1272,10 +1291,24 @@ export const processNode = async ({
 				return {type: 'skip-children'};
 			}
 
+			using shadow = shadowInput
+				? projectedShadow({
+						matrix: totalMatrix,
+						input: shadowInput,
+						viewport: hasHardImageEdges()
+							? null
+							: internalState.getShadowViewport(),
+						dimensions,
+						layerRect,
+						layerScale,
+						scale,
+						canvas: drawable,
+					})
+				: null;
 			const t = handle3dTransform({
 				matrix: totalMatrix,
-				sourceRect: layerRect,
-				tempCanvas: drawable,
+				sourceRect: shadow?.rect ?? layerRect,
+				tempCanvas: shadow?.canvas ?? drawable,
 				rectAfterTransforms,
 				internalState,
 				scale,
