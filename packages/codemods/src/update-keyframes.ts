@@ -1071,9 +1071,6 @@ const normalizeEasingAfterMovingKeyframes = ({
 		easing.push(LINEAR_KEYFRAME_EASING);
 	}
 
-	// An easing belongs to the line between two keyframes. If both keyframes
-	// are still next to each other after sorting, the easing moves with them.
-	// The other lines take the remaining easings in their previous order.
 	const keptSegmentIndexes = new Set(
 		sortedKeyframeIndexes.filter(
 			(keyframeIndex, sortedIndex) =>

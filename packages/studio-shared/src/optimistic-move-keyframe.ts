@@ -166,8 +166,6 @@ export const moveKeyframesInPropStatus = ({
 		removedKeyframeIndexes: moved.removedKeyframeIndexes,
 	});
 
-	// Same as the move codemod: an easing stays with its line if both
-	// keyframes of the line are still next to each other after sorting.
 	const {sortedKeyframeIndexes} = moved;
 	const keptSegmentIndexes = new Set(
 		sortedKeyframeIndexes.filter(
