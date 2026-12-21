@@ -332,8 +332,15 @@ export const processNode = async ({
 		// Snap both clip edges independently. Rounding a fractional width
 		// alone can expose the last column of an overflowing canvas.
 		const box = transforms.dimensions;
-		dimensions.width = Math.round(box.right) - Math.round(box.left);
-		dimensions.height = Math.round(box.bottom) - Math.round(box.top);
+		// Chromium preserves a one-pixel strip above four 1/64px layout units.
+		dimensions.width = Math.max(
+			box.width > 1 / 16 ? 1 : 0,
+			Math.round(box.right) - Math.round(box.left),
+		);
+		dimensions.height = Math.max(
+			box.height > 1 / 16 ? 1 : 0,
+			Math.round(box.bottom) - Math.round(box.top),
+		);
 	}
 
 	const filterRoot =
@@ -364,6 +371,8 @@ export const processNode = async ({
 	// CSS flattens overflowing children into the plane of an empty element.
 	if (
 		(dimensions.width <= 0 || dimensions.height <= 0) &&
+		// A collapsed overflow wrapper still needs to install its empty clip.
+		(!canvasGeometry || element instanceof HTMLCanvasElement) &&
 		!canPaintVerticalText &&
 		!precompositing.needsIsolation &&
 		(preserve3d || !precompositing.needs3DTransformViaWebGL)

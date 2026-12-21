@@ -58,16 +58,21 @@ test.runIf(server.browser === 'chromium')(
 
 const ClippedChart = () => {
 	const frame = useCurrentFrame();
+	const reveal =
+		frame < 8 ? null : [0.25, 5 / 64, 1 / 16, 0][Math.floor((frame - 8) / 4)];
+	const horizontal = frame % 2 === 0;
 	return (
 		<div style={{position: 'absolute', inset: 0, background: '#152344'}}>
 			<div style={{transform: 'scale(4)', transformOrigin: '0 0'}}>
 				<div
 					style={{
 						position: 'absolute',
-						left: 10.375 + (frame % 2) * 0.25,
-						top: 5.625,
-						width: frame < 4 ? 36 : 35.5,
-						height: frame < 4 ? 20 : 19.75,
+						left: reveal !== null ? 10 : 10.375 + (frame % 2) * 0.25,
+						top: reveal !== null ? 6 : 5.625,
+						width:
+							reveal !== null && horizontal ? reveal : frame < 4 ? 16 : 15.5,
+						height:
+							reveal !== null && !horizontal ? reveal : frame < 4 ? 8 : 7.75,
 						overflow: frame % 4 < 2 ? 'hidden' : 'clip',
 					}}
 				>
@@ -76,12 +81,12 @@ const ClippedChart = () => {
 							if (!canvas) return;
 							const ctx = canvas.getContext('2d')!;
 							ctx.fillStyle = '#fff';
-							ctx.fillRect(0, 0, 36, 20);
+							ctx.fillRect(0, 0, 16, 8);
 							ctx.fillStyle = '#fc2';
-							ctx.fillRect(1, 1, 34, 18);
+							ctx.fillRect(1, 1, 14, 6);
 						}}
-						width={36}
-						height={20}
+						width={16}
+						height={8}
 						style={{display: 'block', imageRendering: 'pixelated'}}
 					/>
 				</div>
@@ -96,14 +101,14 @@ test.runIf(server.browser === 'chromium')(
 		const clipped = {
 			...composition,
 			id: 'ClippedChart',
-			width: 192,
-			height: 108,
+			width: 112,
+			height: 64,
 			component: ClippedChart,
-			durationInFrames: 8,
+			durationInFrames: 24,
 		};
 		await expectNativePixels({
-			columns: 2,
-			cases: Array.from({length: 8}, (_, frame) => ({
+			columns: 4,
+			cases: Array.from({length: 24}, (_, frame) => ({
 				composition: clipped,
 				frame,
 			})),
