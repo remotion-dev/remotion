@@ -17,10 +17,12 @@ import {needsCjkFilterGroup} from './text/cjk';
  * Expands the element's bounding rect (including all children) to accommodate drop-shadow spread.
  */
 export const getFilterRects = ({
+	projected,
 	filterRoot,
 	element,
 	filter,
 }: {
+	projected: boolean;
 	filterRoot: Element | null;
 	element: HTMLElement | SVGElement;
 	filter: string;
@@ -28,7 +30,11 @@ export const getFilterRects = ({
 	// Use getBiggestBoundingClientRect to include all children that may overflow
 	const elementRect = getBiggestBoundingClientRect(
 		element,
-		{includePaintOutsets: true, scope: 'subtree', filterRoot},
+		{
+			includePaintOutsets: true,
+			scope: projected ? 'projected-subtree' : 'subtree',
+			filterRoot,
+		},
 		// A stacked background also forces the entire subtree into this layer.
 		element.hasChildNodes() &&
 			getLinearLayers(getComputedStyle(element)) !== null

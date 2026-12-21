@@ -147,7 +147,7 @@ export const getCanvasZoom = (
 		return null;
 
 	// The opacity layer owns the transform. Its child owns the bitmap bounds.
-	const {matrix, dimensions} = transforms.getProjectedFillGeometry();
+	const {matrix, dimensions} = transforms.getProjectedFillGeometry(null);
 	if (opacityCanvas) return {matrix, dimensions: box, opacityCanvas};
 
 	if (dimensions !== box) {

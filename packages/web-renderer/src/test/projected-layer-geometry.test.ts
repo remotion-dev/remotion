@@ -26,6 +26,7 @@ test.each([
 			parentRect: new DOMRect(0, 0, 5000, 5000),
 			scale: 1,
 			is3DPrecomposition: true,
+			gradientDepth: null,
 			preserveGradientDensity: null,
 			perspectiveShadow: false,
 		});
@@ -118,6 +119,7 @@ test.each([0, 150])(
 			scale: 1,
 			is3DPrecomposition: true,
 			preserveGradientDensity: false,
+			gradientDepth: null,
 			perspectiveShadow: true,
 		});
 		expect(layer.scale).toBe(Math.sqrt(1.5));
@@ -141,6 +143,7 @@ test('keeps the original texture when the filter guard pixel crosses the camera'
 		scale: 1,
 		is3DPrecomposition: true,
 		preserveGradientDensity: false,
+		gradientDepth: null,
 	};
 	expect(
 		getPrecomposedLayerGeometry({...options, perspectiveShadow: true}),

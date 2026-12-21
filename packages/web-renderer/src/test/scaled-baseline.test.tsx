@@ -1114,6 +1114,7 @@ test.for([
 		// The quarter-pixel shift becomes 32px in the outer layer, larger than the caption.
 		const scene = (top: number) => ({
 			...composition,
+			id: top < 0 ? 'baseline-above' : 'baseline-below',
 			width: 360,
 			height: inverse ? 28 : 220,
 			component: () => (

@@ -313,22 +313,25 @@ const createRenderer = async (signal: AbortSignal) => {
 		return null;
 	}
 
-	if (!webGpu) {
-		// Keep setup lazy. A multisampled group or thin strip still needs
-		// the existing Canvas fallback when no adapter is available.
-		let render: ReturnType<typeof makeProjectedGl> | undefined;
-		return (ctx: OffscreenCanvasRenderingContext2D, panels: PanelInput[]) => {
-			if (
-				signal.aborted ||
-				panels.length !== 1 ||
-				panels[0].texture ||
-				panels[0].sampleThinStrip
-			)
-				return false;
-			if (render === undefined) render = makeProjectedGl(signal, quadIndices);
-			return render?.(ctx, panels[0]) ?? false;
-		};
-	}
+	// Keep setup lazy. A multisampled group or thin strip still needs
+	// the existing Canvas fallback when no adapter is available.
+	let render: ReturnType<typeof makeProjectedGl> | undefined;
+	const fallback = (
+		ctx: OffscreenCanvasRenderingContext2D,
+		panels: PanelInput[],
+	) => {
+		if (
+			signal.aborted ||
+			panels.length !== 1 ||
+			panels[0].texture ||
+			panels[0].sampleThinStrip
+		)
+			return false;
+		if (render === undefined) render = makeProjectedGl(signal, quadIndices);
+		return render?.(ctx, panels[0]) ?? false;
+	};
+
+	if (!webGpu) return fallback;
 
 	const {device, canvas, gpu} = webGpu;
 	const cleanup = () => {
@@ -375,7 +378,7 @@ const createRenderer = async (signal: AbortSignal) => {
 		const prepared = await pending;
 		if (!prepared) return false;
 		const {pipeline, indices, params, group, count, copy} = prepared;
-		if (signal.aborted || lost) return false;
+		if (signal.aborted || lost) return fallback(ctx, panels);
 		const {width, height} = ctx.canvas;
 		// Chromium rounds its compositor backing size up to whole tiles.
 		// The viewport scale affects subpixel rounding in the vertex stage.
@@ -554,7 +557,7 @@ const createRenderer = async (signal: AbortSignal) => {
 			failed = errors.some(Boolean);
 		}
 
-		if (failed || lost || signal.aborted) return false;
+		if (failed || lost || signal.aborted) return fallback(ctx, panels);
 		ctx.save();
 		try {
 			ctx.resetTransform();

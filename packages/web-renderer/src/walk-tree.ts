@@ -1,6 +1,7 @@
 import {
 	calculateTransforms,
 	type TransformStyleCache,
+	type ProjectedOrigin,
 } from './drawing/calculate-transforms';
 import type {GroupFace} from './drawing/draw-perspective-fill';
 import {generatedPlane} from './drawing/generated-plane';
@@ -52,6 +53,7 @@ type Fragment = {
 };
 
 export const createPaintOrderTraversal = ({
+	projectedOrigin,
 	interleavedGroups,
 	visibility,
 	treeWalker,
@@ -62,6 +64,7 @@ export const createPaintOrderTraversal = ({
 	transformStyleCache,
 	isolatedElements,
 }: {
+	projectedOrigin: ProjectedOrigin | null;
 	interleavedGroups: WeakSet<Element>;
 	visibility: VisibilitySnapshot;
 	treeWalker: TreeWalker;
@@ -345,7 +348,20 @@ export const createPaintOrderTraversal = ({
 			const fill =
 				isolatedElements.has(element) && transforms.opacity === 1
 					? null
-					: getProjectedFill(element, transforms);
+					: getProjectedFill(element, transforms, projectedOrigin);
+			// Depth sorting, partition clips and batched draws use layout coordinates.
+			// Move only snapped faces back from their raster grid before mixing them
+			// with measured polygons. Apply the offset after perspective projection.
+			if (
+				fill &&
+				projectedOrigin &&
+				fill.dimensions !== transforms.dimensions
+			) {
+				fill.matrix = new DOMMatrix()
+					.translate(projectedOrigin.x, projectedOrigin.y)
+					.multiply(fill.matrix);
+			}
+
 			const style = transforms.computedStyle;
 			if (
 				fill?.in3DGroup &&
