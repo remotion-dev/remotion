@@ -113,3 +113,35 @@ test('Should parse CRLF and dot timestamps with leading blank lines', () => {
 		},
 	]);
 });
+
+test('Keeps a numeric line followed by an arrow line inside the cue text', () => {
+	const srt = '1\n00:00:01,234 --> 00:00:02,050\n2026\nDubai --> London';
+	const {captions} = parseSrt({input: srt});
+
+	expect(captions).toHaveLength(1);
+	expect(captions[0]).toMatchObject({
+		startMs: 1234,
+		endMs: 2050,
+		text: '2026\nDubai --> London',
+	});
+	expect(serializeSrt({lines: [captions]})).toBe(srt);
+});
+
+test('Keeps a numeric line followed by a timestamp-looking line inside the cue text', () => {
+	const srt =
+		'1\n00:00:01,234 --> 00:00:02,050\n2026\n00:00:10,000 --> 00:00:11,000';
+	const {captions} = parseSrt({input: srt});
+
+	expect(captions).toHaveLength(1);
+	expect(captions[0].text).toBe('2026\n00:00:10,000 --> 00:00:11,000');
+});
+
+test('Should split cues that follow each other without a blank line', () => {
+	const srt =
+		'1\n00:00:00,000 --> 00:00:01,000\nFirst\n2\n00:00:02,000 --> 00:00:03,000\nSecond';
+	const {captions} = parseSrt({input: srt});
+
+	expect(captions).toHaveLength(2);
+	expect(captions[0].text).toBe('First');
+	expect(captions[1].text).toBe('Second');
+});
