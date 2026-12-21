@@ -64,9 +64,11 @@ export const makeInternalState = ({
 
 	return {
 		textAncestorY: 0,
+		zoomedCanvas: null as HTMLCanvasElement | null,
 		filterRoot: null as Element | null,
 		layoutTranslation: {x: 0, y: 0, scrollRoot: null as Element | null},
 		disableTextSnap: null as boolean | null,
+		textMaskLayer: null as {host: Element; factor: number} | null,
 		overflowClips: new Set<
 			(
 				context: OffscreenCanvasRenderingContext2D,
@@ -88,6 +90,13 @@ export const makeInternalState = ({
 			host: Element;
 			value: number;
 			applied: boolean;
+		} | null,
+		projectedBackdrop: null as {
+			element: Element;
+			canvas: OffscreenCanvas;
+			parent: DOMRect;
+			rect: DOMRect;
+			matrix: DOMMatrix;
 		} | null,
 		generatedHostMatrix: null as DOMMatrix | null,
 		backdropRoot: null as {

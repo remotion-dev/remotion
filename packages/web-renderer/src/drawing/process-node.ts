@@ -8,6 +8,7 @@ import {
 	type TextMeasurement,
 	type TransformStyleCache,
 } from './calculate-transforms';
+import {drawZoomedOpacityGroup, getCanvasZoom} from './canvas-zoom';
 import {
 	getNarrowerRect,
 	getWiderRectAndExpand,
@@ -15,10 +16,12 @@ import {
 import {drawCssFilterImage} from './css-filter-image';
 import {doRectsIntersect} from './do-rects-intersect';
 import {drawDepthShear} from './draw-depth-shear';
+import {canSnapCover, drawDomElement} from './draw-dom-element';
 import {drawElement, prepareShadowBox} from './draw-element';
 import {drawPerspectiveFill} from './draw-perspective-fill';
 import type {DrawFn} from './drawn-fn';
 import {getFilterOrigin, getSvgFilterZoom} from './filter-coordinates';
+import {hasPixelAlignedShadow} from './filter-outsets';
 import {hasGeneratedBoxes} from './generated-boxes';
 import {generatedPlane, drawPaddedPlane} from './generated-plane';
 import {
@@ -307,7 +310,7 @@ export const processNode = async ({
 }: {
 	element: HTMLElement | SVGElement;
 	context: OffscreenCanvasRenderingContext2D;
-	draw: DrawFn;
+	draw: DrawFn | null;
 	drawContent:
 		| ((
 				args: Parameters<DrawFn>[0] &
@@ -347,8 +350,16 @@ export const processNode = async ({
 			(textMeasurement.layerTop ?? 0) + internalState.textAncestorY;
 	}
 
-	const {opacity, computedStyle, totalMatrix, dimensions, precompositing} =
-		transforms;
+	const {opacity, computedStyle, precompositing} = transforms;
+	const canvasGeometry = getCanvasZoom(
+		element,
+		transforms,
+		scale,
+		internalState.zoomedCanvas,
+	);
+	const totalMatrix = canvasGeometry?.matrix ?? transforms.totalMatrix;
+	const dimensions = canvasGeometry?.dimensions ?? transforms.dimensions;
+	const opacityCanvas = canvasGeometry?.opacityCanvas ?? null;
 	const filterRoot =
 		'filter' in CanvasRenderingContext2D.prototype
 			? null
@@ -377,6 +388,8 @@ export const processNode = async ({
 	// CSS flattens overflowing children into the plane of an empty element.
 	if (
 		(dimensions.width <= 0 || dimensions.height <= 0) &&
+		// A collapsed overflow wrapper still needs to install its empty clip.
+		(!canvasGeometry || element instanceof HTMLCanvasElement) &&
 		!canPaintVerticalText &&
 		!precompositing.needsIsolation &&
 		(preserve3d || !precompositing.needs3DTransformViaWebGL)
@@ -777,8 +790,60 @@ export const processNode = async ({
 			return {type: 'skip-children'};
 		// A rounded plane that could not be rasterized still needs its CSS corners.
 		const generated = candidate?.radius ? null : candidate;
+		// A transparent projective wrapper with a single coincident solid child
+		// paints one quad. Sampling an intermediate texture changes edge coverage.
+		let wrappedColor: string | null = null;
+		const face = element.firstElementChild;
+		if (
+			!hidden &&
+			!needsGroup &&
+			!preserve3d &&
+			opacity === 1 &&
+			precompositing.needs3DTransformViaWebGL &&
+			!precompositing.needsMaskImage &&
+			(totalMatrix.m14 !== 0 || totalMatrix.m24 !== 0) &&
+			face instanceof HTMLDivElement &&
+			!face.hasChildNodes() &&
+			context.filter === 'none' &&
+			computedStyle.filter === 'none' &&
+			computedStyle.contentVisibility === 'visible' &&
+			computedStyle.clip === 'auto' &&
+			computedStyle.display !== 'list-item' &&
+			!hasPreserve3dParent(element) &&
+			/Chrome\/|Chromium\//.test(navigator.userAgent) &&
+			!hasGeneratedBoxes(element) &&
+			wrapsSingleFill(element, computedStyle, internalState.visibility)
+		) {
+			const style = getComputedStyle(face);
+			const bounds = face.getBoundingClientRect();
+			if (
+				style.backgroundColor.startsWith('rgb(') &&
+				style.backfaceVisibility === 'visible' &&
+				style.clip === 'auto' &&
+				style.offsetPath === 'none' &&
+				style.display !== 'contents' &&
+				style.display !== 'list-item' &&
+				(internalState.visibility.has(face)
+					? internalState.visibility.get(face) === 'visible'
+					: !isHiddenInComposition(face, rootElement, style)) &&
+				bounds.x === dimensions.x &&
+				bounds.y === dimensions.y &&
+				bounds.width === dimensions.width &&
+				bounds.height === dimensions.height
+			)
+				wrappedColor = style.backgroundColor;
+		}
+
 		const fill =
 			(generated ? {...generated, opacity} : null) ??
+			(wrappedColor
+				? {
+						...transforms.getProjectedFillGeometry(),
+						in3DGroup: false,
+						color: wrappedColor,
+						opacity,
+					}
+				: null) ??
 			(!hidden && ((!needsGroup && context.filter === 'none') || opacity < 1)
 				? getProjectedFill(element, transforms)
 				: null);
@@ -804,6 +869,25 @@ export const processNode = async ({
 			filter &&
 			!filter.includes('url(') &&
 			getLinearLayers(computedStyle) !== null;
+		// A rounded backdrop needs the original border box for its mask.
+		// Cropping the box before painting creates corners at the viewport edge.
+		if (
+			is3DPrecomposition &&
+			scale === 1 &&
+			computedStyle.backdropFilter &&
+			computedStyle.backdropFilter !== 'none' &&
+			parseFloat(computedStyle.borderRadius) > 0
+		) {
+			const expanded = roundToExpandRect(
+				getWiderRectAndExpand({
+					firstRect: precomposeRect,
+					secondRect: dimensions,
+				}),
+			);
+			if (expanded.width <= 4096 && expanded.height <= 4096)
+				precomposeRect = expanded;
+		}
+
 		const fullLayer = getPrecomposedLayerGeometry({
 			dimensions,
 			precomposeRect,
@@ -858,6 +942,18 @@ export const processNode = async ({
 			pixelHeight: layerPixelHeight,
 		} = layer;
 
+		const textMaskLayer =
+			layerScale !== scale &&
+			layerScale === scale * totalMatrix.a &&
+			totalMatrix.is2D &&
+			totalMatrix.a === totalMatrix.d &&
+			totalMatrix.b === 0 &&
+			totalMatrix.c === 0 &&
+			unfilteredOpacity &&
+			computedStyle.backgroundClip.includes('text') &&
+			/Chrome\/|Chromium\//.test(userAgent)
+				? {host: element, factor: layerScale / scale}
+				: null;
 		const inheritedY = transforms.getTextAncestorY();
 		const outer = transforms.getOuterTranslation();
 		// The layer walk stops at this element, so preserve exclusions from
@@ -892,6 +988,22 @@ export const processNode = async ({
 			!('filter' in OffscreenCanvasRenderingContext2D.prototype)
 				? filter
 				: null;
+		// The isolated layer is initially transparent. Its root must sample the
+		// paint behind the plane before filtering in local coordinates.
+		const projectedBackdrop =
+			is3DPrecomposition &&
+			computedStyle.backdropFilter &&
+			computedStyle.backdropFilter !== 'none' &&
+			!fullLayer.projectedRect &&
+			scale === layerScale
+				? {
+						element,
+						canvas: context.canvas,
+						parent: parentRect,
+						rect: layerRect,
+						matrix: totalMatrix,
+					}
+				: null;
 		const tempContext = await createLayer({
 			cssFilterSurface: cssFilter !== null,
 			transparent: true,
@@ -899,9 +1011,12 @@ export const processNode = async ({
 			element,
 			logLevel,
 			internalState:
+				opacityCanvas ||
 				filterRoot !== internalState.filterRoot ||
 				generatedOpacity ||
+				textMaskLayer ||
 				generatedHostMatrix ||
+				projectedBackdrop ||
 				!internalState.layoutTranslation.scrollRoot ||
 				outer.x ||
 				outer.y ||
@@ -911,8 +1026,11 @@ export const processNode = async ({
 							...internalState,
 							filterRoot,
 							disableTextSnap,
+							projectedBackdrop,
 							generatedHostMatrix,
+							textMaskLayer,
 							generatedOpacity,
+							zoomedCanvas: opacityCanvas,
 							layoutTranslation: {
 								scrollRoot:
 									internalState.layoutTranslation.scrollRoot ?? rootElement,
@@ -1165,8 +1283,46 @@ export const processNode = async ({
 		const parentOffsetScale = is3DPrecomposition ? scale : 1;
 
 		const drawPrecomposedCanvas = () => {
+			// The scaled opacity surface already spans complete device pixels.
+			// Mapping it through the fractional layer width can resample the mask.
+			if (
+				textMaskLayer &&
+				layerPixelWidth === drawable.width &&
+				layerPixelHeight === drawable.height
+			) {
+				context.resetTransform();
+				context.drawImage(
+					drawable,
+					Math.round(
+						(destinationRect.left * totalMatrix.a +
+							totalMatrix.e -
+							parentRect.x) *
+							scale,
+					),
+					Math.round(
+						(destinationRect.top * totalMatrix.d +
+							totalMatrix.f -
+							parentRect.y) *
+							scale,
+					),
+				);
+				return;
+			}
+
 			const left = destinationRect.left - parentRect.x * parentOffsetScale;
 			const top = destinationRect.top - parentRect.y * parentOffsetScale;
+			if (
+				opacityCanvas &&
+				layerPixelWidth === drawable.width &&
+				layerPixelHeight === drawable.height &&
+				drawZoomedOpacityGroup(context, drawable, {
+					left,
+					top,
+					projection: totalMatrix,
+				})
+			)
+				return;
+
 			// Projected groups are already in device pixels. Match Chromium's
 			// group rounding once, after projecting the overlapping children.
 			if (
@@ -1262,9 +1418,45 @@ export const processNode = async ({
 					})
 				: () => {};
 
-		// Chrome samples an explicitly scaled layer with finer interpolation
-		// than a layer enlarged by perspective division at the same zoom.
-		if (fullLayer.projectedRect && totalMatrix.m44 === 1) {
+		if (
+			filter &&
+			!cssFilter &&
+			(element.currentCSSZoom ?? 1) === 1 &&
+			!is3DPrecomposition &&
+			scale === 1 &&
+			totalMatrix.b === 0 &&
+			totalMatrix.c === 0 &&
+			totalMatrix.a !== totalMatrix.d &&
+			totalMatrix.a >= 1 &&
+			totalMatrix.d >= 1 &&
+			// Check the painted edges. Decimal CSS scales such as 1.2 are
+			// stored at float precision, even for a whole-pixel output size.
+			[
+				dimensions.left * totalMatrix.a + totalMatrix.e - parentRect.x,
+				dimensions.top * totalMatrix.d + totalMatrix.f - parentRect.y,
+				Math.fround(dimensions.width * totalMatrix.a),
+				Math.fround(dimensions.height * totalMatrix.d),
+				dimensions.left,
+				dimensions.top,
+				dimensions.width,
+				dimensions.height,
+			].every(Number.isInteger) &&
+			!precompositing.needsMaskImage &&
+			hasPixelAlignedShadow(filter, totalMatrix) &&
+			isSingleBackgroundFill(element, computedStyle)
+		) {
+			// Replicate whole pixels for a sharp rectangle and its offset copy.
+			// Bilinear sampling blends both edges into the transparent filter padding.
+			const smoothing = context.imageSmoothingEnabled;
+			try {
+				context.imageSmoothingEnabled = false;
+				drawPrecomposedCanvas();
+			} finally {
+				context.imageSmoothingEnabled = smoothing;
+			}
+		} else if (fullLayer.projectedRect && totalMatrix.m44 === 1) {
+			// Chrome samples an explicitly scaled layer with finer interpolation
+			// than a layer enlarged by perspective division at the same zoom.
 			const quality = context.imageSmoothingQuality;
 			try {
 				context.imageSmoothingQuality = 'medium';
@@ -1335,6 +1527,24 @@ export const processNode = async ({
 	using _fillOpacity = applyOpacityToFill
 		? {[Symbol.dispose]: setOpacity({ctx: context, opacity: fillOpacity})}
 		: null;
+	// Snap in the image's own layout space before composing ancestor
+	// transforms. The rounded clip, background and bitmap share this geometry.
+	const snappedCover =
+		scale === 1 &&
+		element instanceof HTMLImageElement &&
+		canSnapCover({
+			image: element,
+			style: computedStyle,
+			box: dimensions,
+			matrix: totalMatrix,
+			context,
+		});
+	const cover = snappedCover ? transforms.getProjectedFillGeometry() : null;
+	if (cover) {
+		rect.x = cover.dimensions.x - parentRect.x;
+		rect.y = cover.dimensions.y - parentRect.y;
+	}
+
 	const getBackdropState = (tinted: boolean) => {
 		const outer = transforms.getOuterTranslation();
 		// Each new transform walk must include translations above the panel.
@@ -1370,7 +1580,7 @@ export const processNode = async ({
 		rect,
 		computedStyle,
 		context,
-		draw,
+		draw: draw ?? drawDomElement(element, internalState, snappedCover),
 		drawContent: drawContent
 			? (args) =>
 					drawContent({
@@ -1379,7 +1589,7 @@ export const processNode = async ({
 						getVerticalTextTranslation: transforms.getVerticalTextTranslation,
 					})
 			: null,
-		totalMatrix,
+		totalMatrix: cover?.matrix ?? totalMatrix,
 		hasCssTransform: transforms.hasCssTransform,
 		snapGradientBox: (box) =>
 			transforms.snapGradientBox(

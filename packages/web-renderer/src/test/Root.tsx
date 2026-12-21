@@ -213,7 +213,7 @@ import {opacitySimple} from './fixtures/opacity-simple';
 import {opacityZero} from './fixtures/opacity-zero';
 import {opaqueLayerOverFadingLayer} from './fixtures/opaque-layer-over-fading-layer';
 import {opaqueTargetText, opaqueTargetGroup} from './fixtures/opaque-target';
-import {outline} from './fixtures/outline';
+import {outline, outlineCases} from './fixtures/outline';
 import {outlineCaptureBounds} from './fixtures/outline-capture-bounds';
 import {overflowClip} from './fixtures/overflow-clip';
 import {overflowHidden} from './fixtures/overflow-hidden';
@@ -685,6 +685,7 @@ export const Root: React.FC = () => {
 				<Composition {...issue9736BackgroundPosition} />
 			</Folder>
 			<Composition {...outline} />
+			<Composition {...outlineCases} />
 			<Composition {...outlineCaptureBounds} />
 			<Composition {...inlineScaleAfterOutline} />
 			<Composition {...shadowCard} />

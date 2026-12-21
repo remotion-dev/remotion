@@ -20,6 +20,7 @@ export const drawRoundedFill = async ({
 }) => {
 	const {width, height, left, top} = rect;
 	const bordered = style.borderWidth !== '0px';
+	const outlined = style.outlineStyle !== 'none';
 	const {horizontal: rx, vertical: ry} = corners.topLeft;
 	if (
 		!(width > 0 && height > 0) ||
@@ -32,7 +33,8 @@ export const drawRoundedFill = async ({
 				!style.border ||
 				(element.currentCSSZoom ?? 1) !== 1)) ||
 		style.boxShadow !== 'none' ||
-		style.outlineStyle !== 'none' ||
+		(outlined &&
+			(style.outlineStyle === 'auto' || (element.currentCSSZoom ?? 1) !== 1)) ||
 		style.clipPath !== 'none' ||
 		style.filter !== 'none' ||
 		style.backdropFilter !== 'none' ||
@@ -76,13 +78,26 @@ export const drawRoundedFill = async ({
 	} else if (
 		matrix.a !== 1 ||
 		style.backgroundClip !== 'border-box' ||
-		(!bordered && style.backgroundColor === 'rgba(0, 0, 0, 0)')
+		(!bordered && !outlined && style.backgroundColor === 'rgba(0, 0, 0, 0)')
 	)
 		return false;
-	// Borders need the same CSS paint origin and surface limits as gradients.
-	const cssBox = gradient || bordered;
-	const w = width * matrix.a;
-	const h = height * matrix.a;
+	// The outline extends beyond the border box. Expand only the SVG viewport
+	// so the corner radii and background keep their original dimensions.
+	const outset = outlined
+		? Math.max(
+				0,
+				Math.ceil(
+					parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset),
+				),
+			)
+		: 0;
+	// Fractional outline padding would move the image off the device pixel grid.
+	if (!Number.isInteger(outset * matrix.a)) return false;
+	const cssBox = gradient || bordered || outlined;
+	const paintWidth = width + 2 * outset;
+	const paintHeight = height + 2 * outset;
+	const w = paintWidth * matrix.a;
+	const h = paintHeight * matrix.a;
 	if (
 		cssBox &&
 		(!Number.isInteger(w) ||
@@ -102,7 +117,7 @@ export const drawRoundedFill = async ({
 		);
 	const color = style.backgroundColor;
 	const simple = !cssBox && uniform && /^rgb\(\d+, \d+, \d+\)$/.test(color);
-	// Paint the border and fill together so they share antialiased edges.
+	// Paint the border, outline and fill together so they share antialiased edges.
 	const layers = cssBox
 		? {
 				position: 'absolute',
@@ -110,6 +125,8 @@ export const drawRoundedFill = async ({
 				top: top + 'px',
 				color: style.color,
 				border: bordered ? style.border : undefined,
+				outline: style.outline,
+				outlineOffset: style.outlineOffset,
 				backgroundImage: style.backgroundImage,
 				backgroundSize: style.backgroundSize,
 				backgroundPosition: style.backgroundPosition,
@@ -145,7 +162,7 @@ export const drawRoundedFill = async ({
 			paint = `<foreignObject overflow="visible" width="${width}" height="${height}">${new XMLSerializer().serializeToString(box)}</foreignObject>`;
 		}
 
-		const markup = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${cssBox ? left : 0} ${cssBox ? top : 0} ${width} ${height}">${paint}</svg>`;
+		const markup = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${cssBox ? left - outset : 0} ${cssBox ? top - outset : 0} ${paintWidth} ${paintHeight}">${paint}</svg>`;
 		image = new Image();
 		image.src = 'data:image/svg+xml,' + encodeURIComponent(markup);
 		try {
@@ -157,6 +174,6 @@ export const drawRoundedFill = async ({
 		cache.set(element, {key, image});
 	}
 
-	ctx.drawImage(image, left, top, width, height);
+	ctx.drawImage(image, left - outset, top - outset, paintWidth, paintHeight);
 	return true;
 };

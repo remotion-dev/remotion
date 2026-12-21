@@ -83,6 +83,7 @@ export const getOverlayBlur = (root: HTMLElement, scale: number) => {
 			async paint(context: OffscreenCanvasRenderingContext2D) {
 				if (
 					!(await drawBackdropBlur({
+						plane: null,
 						...options,
 						context,
 						roundedBox: null,

@@ -435,10 +435,57 @@ const drawVisibleCrop = (
 	}
 };
 
+const isSvgImage = (drawable: HTMLImageElement | HTMLCanvasElement) =>
+	drawable instanceof HTMLImageElement &&
+	(/^data:image\/svg\+xml[\t\n\f\r ]*[;,]/i.test(drawable.currentSrc) ||
+		(drawable.currentSrc !== '' &&
+			new URL(drawable.currentSrc).pathname.toLowerCase().endsWith('.svg')));
+
+export const canSnapCover = ({
+	image,
+	style,
+	box,
+	matrix,
+	context,
+}: {
+	image: HTMLImageElement;
+	style: CSSStyleDeclaration;
+	box: DOMRect;
+	matrix: DOMMatrix;
+	context: OffscreenCanvasRenderingContext2D;
+}) =>
+	style.objectFit === 'cover' &&
+	matrix.is2D &&
+	(matrix.a !== 1 || matrix.b !== 0 || matrix.c !== 0 || matrix.d !== 1) &&
+	matrix.a === matrix.d &&
+	matrix.b === -matrix.c &&
+	Math.hypot(matrix.a, matrix.b) > 0 &&
+	style.padding === '0px' &&
+	style.borderWidth === '0px' &&
+	(image.currentCSSZoom ?? 1) === 1 &&
+	Number.isInteger(box.width) &&
+	Number.isInteger(box.height) &&
+	box.width < image.naturalWidth &&
+	box.height < image.naturalHeight &&
+	!image.srcset &&
+	!(image.parentElement instanceof HTMLPictureElement) &&
+	style.imageRendering === 'auto' &&
+	context.imageSmoothingEnabled &&
+	context.imageSmoothingQuality === 'low' &&
+	/Chrome\/|Chromium\//.test(
+		image.ownerDocument.defaultView?.navigator.userAgent ?? '',
+	) &&
+	!isSvgImage(image) &&
+	!hasTranslatedBounds(image, {
+		allowIdentityTransform: true,
+		checkScroll: true,
+	});
+
 /**
  * Draw an image or canvas element using the object-fit CSS property.
  */
 const drawReplacedElement = async ({
+	snappedCover,
 	imageCropBuffer,
 	drawable,
 	dimensions: borderBox,
@@ -446,6 +493,7 @@ const drawReplacedElement = async ({
 	computedStyle,
 	contextToDraw,
 }: {
+	snappedCover: boolean;
 	imageCropBuffer: InternalState['imageCropBuffer'];
 	drawable: HTMLImageElement | HTMLCanvasElement;
 	snapLayoutBox: Parameters<DrawFn>[0]['snapLayoutBox'];
@@ -505,11 +553,7 @@ const drawReplacedElement = async ({
 			? snapLayoutBox(content)
 			: content;
 	if (dimensions.width <= 0 || dimensions.height <= 0) return;
-	const svgImage =
-		drawable instanceof HTMLImageElement &&
-		(/^data:image\/svg\+xml[\t\n\f\r ]*[;,]/i.test(drawable.currentSrc) ||
-			(drawable.currentSrc !== '' &&
-				new URL(drawable.currentSrc).pathname.toLowerCase().endsWith('.svg')));
+	const svgImage = isSvgImage(drawable);
 	const previousQuality = contextToDraw.imageSmoothingQuality;
 	const chromiumImage =
 		drawable instanceof HTMLImageElement &&
@@ -519,20 +563,22 @@ const drawReplacedElement = async ({
 		previousQuality === 'low' &&
 		isChromium;
 	const snapImage =
-		chromiumImage &&
-		dimensions.width < intrinsicSize.width &&
-		dimensions.height < intrinsicSize.height &&
-		preservesPixelGrid(contextToDraw.getTransform()) &&
-		!hasTranslatedBounds(drawable, {
-			allowIdentityTransform: true,
-			checkScroll: true,
-		});
+		snappedCover ||
+		(chromiumImage &&
+			dimensions.width < intrinsicSize.width &&
+			dimensions.height < intrinsicSize.height &&
+			preservesPixelGrid(contextToDraw.getTransform()) &&
+			!hasTranslatedBounds(drawable, {
+				allowIdentityTransform: true,
+				checkScroll: true,
+			}));
 	const result = calculateObjectFit({
 		quantizePosition: snapImage,
 		objectFit,
 		objectPosition: computedStyle.objectPosition,
-		snapOrigin:
-			(chromiumCanvas && needsSnapOrigin) || snapFirefoxCanvas || snapImage
+		snapOrigin: snappedCover
+			? dimensions
+			: (chromiumCanvas && needsSnapOrigin) || snapFirefoxCanvas || snapImage
 				? drawable.getBoundingClientRect()
 				: null,
 		containerSize: {
@@ -722,6 +768,7 @@ const drawReplacedElement = async ({
 export const drawDomElement = (
 	node: HTMLElement | SVGElement,
 	{visibility, imageCropBuffer}: InternalState,
+	snappedCover: boolean,
 ) => {
 	const domDrawFn: DrawFn = async ({
 		snapLayoutBox,
@@ -751,6 +798,7 @@ export const drawDomElement = (
 		if (node instanceof HTMLImageElement || node instanceof HTMLCanvasElement) {
 			try {
 				await drawReplacedElement({
+					snappedCover,
 					imageCropBuffer,
 					snapLayoutBox,
 					drawable: node,

@@ -20,6 +20,7 @@ import {
 	roundedBackdropCases,
 	filteredParent,
 	movingBackdrop,
+	projectedBackdrop,
 } from './fixtures/backdrop-filter';
 import {
 	captureNativeReference,
@@ -33,6 +34,21 @@ const scenes = [
 	...roundedBackdropCases,
 	...colorBackdropCases,
 ];
+
+test.runIf(server.browser === 'chromium')(
+	'samples projected backdrops at the viewport edge',
+	async () => {
+		await expectNativePixels({
+			columns: 3,
+			cases: [
+				// Keep the clipped panel at the viewport's left edge.
+				{composition: projectedBackdrop, frame: 2},
+				{composition: projectedBackdrop, frame: 0},
+				{composition: projectedBackdrop, frame: 1},
+			],
+		});
+	},
+);
 
 test.runIf(server.browser === 'chromium').for([
 	{card: true, name: 'backdrop filters on cards and inside a filtered parent'},

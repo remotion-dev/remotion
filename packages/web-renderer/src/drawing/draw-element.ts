@@ -310,6 +310,23 @@ export const drawElement = async ({
 		context.globalCompositeOperation === 'source-over'
 	) {
 		const drawBackdrop = colorFilter ? drawBackdropColor : drawBackdropBlur;
+		const plane =
+			chromiumBackdrop && internalState.projectedBackdrop?.element === element
+				? internalState.projectedBackdrop
+				: null;
+		// The projection can crop a panel that extends beyond the viewport.
+		const projectedPanel =
+			plane && scale === 1 && !radius
+				? getNarrowerRect({
+						firstRect: snapGradientBox(rect),
+						secondRect: new DOMRect(
+							0,
+							0,
+							context.canvas.width,
+							context.canvas.height,
+						),
+					})
+				: null;
 		const nested =
 			chromiumBackdrop &&
 			totalMatrix.isIdentity &&
@@ -328,6 +345,7 @@ export const drawElement = async ({
 		// Chromium snaps layout edges before sampling the backdrop. Keep CSS
 		// transforms separate so subpixel translations retain their displacement.
 		const panel =
+			projectedPanel ??
 			nested?.panel ??
 			(!hasCssTransform &&
 			(scale === 1 ||
@@ -453,6 +471,7 @@ export const drawElement = async ({
 		}
 
 		const options: Parameters<typeof drawBackdrop>[0] = {
+			plane,
 			roundedBox:
 				radius > 0 && sample !== panel
 					? new DOMRect(
@@ -651,17 +670,20 @@ export const drawElement = async ({
 	const restoreBoxClip = shadowBox
 		? null
 		: clipBox(context, element, internalState);
+	const outlined = computedStyle.outlineStyle !== 'none';
 	const paintedRoundedFill =
 		!shadowBox &&
 		!hidden &&
-		computedStyle.borderRadius !== '0px' &&
+		// Generated children can cover inset outlines. Keep their paint order
+		// in the generated box pass.
+		(outlined ? !decorated : computedStyle.borderRadius !== '0px') &&
 		// Measurement spans draw glyphs in the box pass that this replaces.
 		(!element.hasChildNodes() || drawContent !== null) &&
 		(await drawRoundedFill({
 			ctx: context,
 			element,
 			style: computedStyle,
-			// Snap the background independently of the caption's glyph positions.
+			// Snap the outline and fill together without shifting the glyphs.
 			rect:
 				!hasCssTransform &&
 				scale === 1 &&
@@ -670,6 +692,7 @@ export const drawElement = async ({
 					: rect,
 			corners: borderRadius,
 		}));
+	let overflowRect = rect;
 	if (!hidden && !paintedRoundedFill && !shadowBox) {
 		// Rounded backdrops already include the shadow on their foreground layer.
 		if (!blurred || radius === 0)
@@ -708,7 +731,7 @@ export const drawElement = async ({
 				continue;
 			}
 
-			await drawBackground({
+			const snappedBox = await drawBackground({
 				layer,
 				blurred,
 				hasCssTransform,
@@ -730,6 +753,7 @@ export const drawElement = async ({
 				offsetTop: parentRect.top,
 				scale,
 			});
+			if (!layers && snappedBox) overflowRect = snappedBox;
 			if (i > 0) finishBorderRadius();
 		}
 
@@ -797,10 +821,7 @@ export const drawElement = async ({
 	}
 
 	const drawBoxOutline =
-		!hidden &&
-		!paintedRoundedFill &&
-		!shadowBox &&
-		computedStyle.outlineStyle !== 'none';
+		!hidden && !paintedRoundedFill && !shadowBox && outlined;
 	let paintedInset = false;
 	if (decorated && element instanceof HTMLDivElement) {
 		paintedInset =
@@ -853,7 +874,7 @@ export const drawElement = async ({
 		setOverflow({
 			overflowClips: internalState.overflowClips,
 			ctx: context,
-			rect,
+			rect: overflowRect,
 			borderRadius,
 			element,
 			computedStyle,
