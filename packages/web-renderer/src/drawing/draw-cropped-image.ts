@@ -128,6 +128,7 @@ export const drawRoundedCanvas = ({
 	const w = Math.ceil(width);
 	const h = Math.ceil(height);
 	if (!fitsCropBudget(w, h)) return false;
+	if (typeof ctx.isContextLost !== 'function') return false;
 	const layer = acquireCrop(buffers, canvas, w, h)?.current;
 	if (!layer) return false;
 	// Only reuse the backing allocation. A canvas can change every frame.

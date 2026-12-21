@@ -85,7 +85,7 @@ test('magnified crops do not sample across the visible source edges', async (t) 
 });
 
 const getDrawArgs = (
-	image: HTMLImageElement,
+	image: HTMLImageElement | HTMLCanvasElement,
 	contextToDraw: OffscreenCanvasRenderingContext2D,
 ) => ({
 	contextToDraw,
@@ -141,6 +141,31 @@ test('draws directly when 2D context loss detection is unavailable', async (t) =
 	await drawDomElement(image, state, false)(getDrawArgs(image, ctx));
 	expect(state.imageCropBuffer.size).toBe(0);
 	expect(ctx.getImageData(80, 60, 1, 1).data[3]).toBe(255);
+});
+
+test('draws each rounded canvas frame without loss detection', async (t) => {
+	if (t.task.file.projectName !== 'chromium') {
+		t.skip();
+		return;
+	}
+
+	const canvas = document.createElement('canvas');
+	canvas.style.borderRadius = '8px';
+	document.body.append(canvas);
+	t.onTestFinished(() => canvas.remove());
+	const source = canvas.getContext('2d');
+	const ctx = new OffscreenCanvas(120, 80).getContext('2d');
+	if (!source || !ctx) throw new Error('Missing 2D context');
+	Object.defineProperty(ctx, 'isContextLost', {value: undefined});
+	ctx.rotate(0.1);
+	using state = makeInternalState();
+	for (const red of [255, 0]) {
+		source.fillStyle = `rgb(${red}, 0, 0)`;
+		source.fillRect(0, 0, canvas.width, canvas.height);
+		await drawDomElement(canvas, state, false)(getDrawArgs(canvas, ctx));
+		expect(state.imageCropBuffer.size).toBe(0);
+		expect([...ctx.getImageData(60, 40, 1, 1).data]).toEqual([red, 0, 0, 255]);
+	}
 });
 
 test('a transparent replacement clears the previous crop', async (t) => {
