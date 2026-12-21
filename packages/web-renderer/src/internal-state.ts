@@ -1,3 +1,4 @@
+import type {ProjectedOrigin} from './drawing/calculate-transforms';
 import {releaseCrop} from './drawing/draw-cropped-image';
 import type {ImageCropBuffer} from './drawing/draw-cropped-image';
 import {makeProjectedFill} from './drawing/projected-fill';
@@ -74,6 +75,11 @@ export const makeInternalState = ({
 		},
 		textAncestorY: 0,
 		zoomedCanvas: null as HTMLCanvasElement | null,
+		projectedOrigin: null as ProjectedOrigin | null,
+		flatProjection: null as {
+			root: Element;
+			solid: {rect: DOMRect; color: string} | null;
+		} | null,
 		filterRoot: null as Element | null,
 		layoutTranslation: {x: 0, y: 0, scrollRoot: null as Element | null},
 		disableTextSnap: null as boolean | null,

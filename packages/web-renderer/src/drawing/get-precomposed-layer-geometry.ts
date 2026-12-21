@@ -10,6 +10,7 @@ export const getPrecomposedLayerGeometry = ({
 	parentRect,
 	scale,
 	is3DPrecomposition,
+	gradientDepth,
 	preserveGradientDensity,
 	perspectiveShadow,
 }: {
@@ -20,6 +21,7 @@ export const getPrecomposedLayerGeometry = ({
 	scale: number;
 	is3DPrecomposition: boolean;
 	perspectiveShadow: boolean;
+	gradientDepth: number | null;
 	preserveGradientDensity: boolean | null;
 }) => {
 	if (is3DPrecomposition) {
@@ -138,30 +140,36 @@ export const getPrecomposedLayerGeometry = ({
 				planeY + dimensions.height * density >= parentRect.height * scale + 1
 			) {
 				// Include both taps of the bilinear sampler at the crop boundary.
-				const startX = Math.floor((left - dimensions.left) * density) - 1;
-				const startY = Math.floor((top - dimensions.top) * density) - 1;
+				// The source texel spacing follows the 3D axis length, while
+				// the destination still covers its projected 2D extent.
+				const sampling = gradientDepth
+					? scale * Math.hypot(zoom, gradientDepth)
+					: density;
+				const ratio = density / sampling;
+				const startX = Math.floor((left - dimensions.left) * sampling) - 1;
+				const startY = Math.floor((top - dimensions.top) * sampling) - 1;
 				const cropWidth =
-					Math.ceil((right - dimensions.left) * density) + 1 - startX;
+					Math.ceil((right - dimensions.left) * sampling) + 1 - startX;
 				const cropHeight =
-					Math.ceil((bottom - dimensions.top) * density) + 1 - startY;
+					Math.ceil((bottom - dimensions.top) * sampling) + 1 - startY;
 				if (Math.max(cropWidth, cropHeight) <= MAX_LAYER_SIZE) {
 					const capture = new DOMRect(
-						dimensions.left + startX / density,
-						dimensions.top + startY / density,
-						cropWidth / density,
-						cropHeight / density,
+						dimensions.left + startX / sampling,
+						dimensions.top + startY / sampling,
+						cropWidth / sampling,
+						cropHeight / sampling,
 					);
 					return {
 						rect: capture,
 						drawRect: capture,
-						scale: density,
+						scale: sampling,
 						pixelWidth: cropWidth,
 						pixelHeight: cropHeight,
 						projectedRect: new DOMRect(
-							planeX + startX + parentRect.x * scale,
-							planeY + startY + parentRect.y * scale,
-							cropWidth,
-							cropHeight,
+							planeX + startX * ratio + parentRect.x * scale,
+							planeY + startY * ratio + parentRect.y * scale,
+							cropWidth * ratio,
+							cropHeight * ratio,
 						),
 					};
 				}

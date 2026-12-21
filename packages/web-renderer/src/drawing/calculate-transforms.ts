@@ -603,19 +603,29 @@ const getIndividualTranslation = (
 	return {dx: dx * zoom, dy: dy * zoom};
 };
 
+export type ProjectedOrigin = {
+	root: Element;
+	includesTranslation: boolean;
+	pendingX: number | null;
+	pendingY: number | null;
+	x: number;
+	y: number;
+};
+
 const composeTransforms = (
 	transforms: Transform[],
 	snapLayers: boolean,
 	text: TextMeasurement | null,
-	inherited: {x: number; y: number} | null,
+	offset: {x: number; y: number} | ProjectedOrigin | null,
 ) => {
 	const matrix = new DOMMatrix();
 	let left = 0;
 	let top = 0;
 	let textParent: DOMRect | null = null;
 	// A restarted walk still measures translations above the capture root.
-	let pendingX = inherited?.x ?? 0;
-	let pendingY = inherited?.y ?? 0;
+	const origin = offset && 'pendingX' in offset ? offset : null;
+	let pendingX = origin ? (origin.pendingX ?? 0) : (offset?.x ?? 0);
+	let pendingY = origin ? (origin.pendingY ?? 0) : (offset?.y ?? 0);
 	for (let i = transforms.length - 1; i >= 0; i--) {
 		const transform = transforms[i];
 		const bounds = transform.boundingClientRect!;
@@ -658,8 +668,13 @@ const composeTransforms = (
 			);
 			// Individual translations are already in the measured bounds. Carry
 			// them through translation-only wrappers until the next snapped layer.
-			pendingX += dx;
-			pendingY += dy;
+			// A tilted plane already includes its translation in the cutout.
+			// An intermediate opacity layer only inherits the raster grid.
+			if (!origin?.includesTranslation || transform.element !== origin.root) {
+				pendingX += dx;
+				pendingY += dy;
+			}
+
 			const translation = text ? getTranslation(operations) : null;
 			if (translation) {
 				matrix.translateSelf(translation.e, translation.f);
@@ -667,12 +682,22 @@ const composeTransforms = (
 			}
 
 			if (text) textParent = bounds;
-			const snap =
-				text || transforms[0].element instanceof SVGSVGElement
+			// Subtracting two float bounds with a shared translation can put
+			// a half-pixel layout offset just below the rounding boundary, even
+			// when the parent's translation is already part of the cutout.
+			const parentX = parent?.left ?? origin?.x ?? 0;
+			const parentY = parent?.top ?? origin?.y ?? 0;
+			const precise = text || transforms[0].element instanceof SVGSVGElement;
+			const snapX =
+				precise || pendingX || !Number.isInteger(parentX * 64)
 					? snapTextOffset
 					: Math.round;
-			left += snap(bounds.left - (parent?.left ?? 0) - pendingX) + pendingX;
-			top += snap(bounds.top - (parent?.top ?? 0) - pendingY) + pendingY;
+			const snapY =
+				precise || pendingY || !Number.isInteger(parentY * 64)
+					? snapTextOffset
+					: Math.round;
+			left += snapX(bounds.left - parentX - pendingX) + pendingX;
+			top += snapY(bounds.top - parentY - pendingY) + pendingY;
 			pendingX = 0;
 			pendingY = 0;
 		} else {
@@ -698,6 +723,11 @@ const composeTransforms = (
 		// The glyph ranges still include individual translate properties.
 		if (textParent) {
 			matrix.translateSelf(left - textParent.left, top - textParent.top);
+			if (origin) {
+				matrix.e += origin.x;
+				matrix.f += origin.y;
+			}
+
 			text.layerTop = textParent.top + pendingY;
 		} else if (
 			text.layerTop !== null ||
@@ -1483,7 +1513,10 @@ export const calculateTransforms = ({
 		Number.isFinite(totalMatrix.inverse().m11);
 	const needs3DTransformViaWebGL = !totalMatrix.is2D && !drawCompressedPlane;
 
-	const layoutTranslation = (ancestorsOnly: boolean) => {
+	const layoutTranslation = (
+		ancestorsOnly: boolean,
+		capturedRoot: Element | null,
+	) => {
 		let x = 0;
 		let y = 0;
 		for (const {
@@ -1494,6 +1527,7 @@ export const calculateTransforms = ({
 		} of transforms) {
 			if (
 				(ancestorsOnly && node === element) ||
+				node === capturedRoot ||
 				!translate ||
 				!boundingClientRect
 			)
@@ -1527,7 +1561,9 @@ export const calculateTransforms = ({
 
 	// Both text and isolated opacity layers use the layout origin before
 	// applying CSS scale. Keep the original client rect for the layer walk.
-	const getSnappedLayer = (inherited: {x: number; y: number} | null) => {
+	const getSnappedLayer = (
+		offset: {x: number; y: number} | ProjectedOrigin | null,
+	) => {
 		if (!hasCssTransform || !canSnapText(null)) return null;
 		const measurement: TextMeasurement = {
 			layerTop: null,
@@ -1535,7 +1571,7 @@ export const calculateTransforms = ({
 			disableTextSnap: null,
 			onlyBackgroundClipText: null,
 		};
-		return composeTransforms(transforms, true, measurement, inherited);
+		return composeTransforms(transforms, true, measurement, offset);
 	};
 
 	return {
@@ -1578,23 +1614,29 @@ export const calculateTransforms = ({
 		},
 		// Wrapped text is painted as block content without a measurement span.
 		// Resolve its layer origin only when the SVG text path is actually used.
-		getTextMatrix: () => getSnappedLayer(null)?.matrix ?? null,
+		getTextMatrix: (origin: ProjectedOrigin | null = null) =>
+			getSnappedLayer(origin)?.matrix ?? null,
 		getSnappedLayer,
-		getProjectedFillGeometry: () =>
+		hasIndividualTranslation: () =>
+			transforms.some((layer) => Boolean(layer.translate)),
+		getProjectedFillGeometry: (origin: ProjectedOrigin | null) =>
 			// Preserve fractional motion on the card and its ancestors.
 			!hasMotionPath &&
-			transforms.some(({boundingClientRect, translate, unresolved, insets}) => {
-				if (unresolved || translate || insets) return true;
-				const {x, y, width, height} = boundingClientRect!;
-				return (
-					!Number.isInteger(x) ||
-					!Number.isInteger(y) ||
-					!Number.isInteger(width) ||
-					!Number.isInteger(height)
-				);
-			}) &&
+			(origin ||
+				transforms.some(
+					({boundingClientRect, translate, unresolved, insets}) => {
+						if (unresolved || translate || insets) return true;
+						const {x, y, width, height} = boundingClientRect!;
+						return (
+							!Number.isInteger(x) ||
+							!Number.isInteger(y) ||
+							!Number.isInteger(width) ||
+							!Number.isInteger(height)
+						);
+					},
+				)) &&
 			!hasFractionalScroll(element, rootElement)
-				? composeTransforms(transforms, true, null, null)
+				? composeTransforms(transforms, true, null, origin)
 				: {matrix: totalMatrix, dimensions},
 		totalMatrix,
 		hasCssTransform,
@@ -1603,16 +1645,23 @@ export const calculateTransforms = ({
 		// Individual translations are still present in the measured bounds.
 		// Snap only the layout edges and preserve the fractional paint offset.
 		// The layer root will measure its own translation again.
-		getOuterTranslation: () => layoutTranslation(true),
+		getOuterTranslation: (origin: ProjectedOrigin | null) =>
+			layoutTranslation(true, origin?.includesTranslation ? origin.root : null),
 		snapGradientBox: (
 			box: DOMRect,
 			capture: DOMRect,
 			inherited: {x: number; y: number; scrollRoot: Element | null},
+			origin: ProjectedOrigin | null = null,
 		) => {
 			// Snap in layout space even when the layer starts between CSS pixels.
-			const local = layoutTranslation(false);
-			let x = local.x + inherited.x - capture.left;
-			let y = local.y + inherited.y - capture.top;
+			const local = layoutTranslation(
+				false,
+				origin?.includesTranslation ? origin.root : null,
+			);
+			// Capturing an opacity layer can absorb a fractional transform
+			// into its cutout. Preserve that displacement after snapping.
+			let x = local.x + inherited.x + (origin?.pendingX ?? 0) - capture.left;
+			let y = local.y + inherited.y + (origin?.pendingY ?? 0) - capture.top;
 
 			// Measured bounds include scroll offsets outside precomposed layers.
 			const scrollRoot = inherited.scrollRoot ?? rootElement;

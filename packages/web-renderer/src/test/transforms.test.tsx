@@ -12,11 +12,16 @@ import {
 import {makeProjectedFill} from '../drawing/projected-fill';
 import {renderFramesOnWeb, renderStillOnWeb} from '../render-still-on-web';
 import {createPaintOrderTraversal} from '../walk-tree';
-import {makeNativeGrid, expectExactPixels} from './expect-native-pixels';
+import {
+	expectNativePixels,
+	makeNativeGrid,
+	expectExactPixels,
+} from './expect-native-pixels';
 import {accumulatedTransforms} from './fixtures/accumulated-transforms';
 import '../symbol-dispose';
 import {complexNestedSvg} from './fixtures/complex-nested-svg';
 import {flexPositionedScaled} from './fixtures/flex-positioned-scaled';
+import {fractionalCard, flattenedSolid} from './fixtures/fractional-card';
 import {inside3dTransform} from './fixtures/inside-3d-transform';
 import {multiLevelTransformOrigins} from './fixtures/multi-level-transform-origins';
 import {nestedTranslateScale} from './fixtures/nested-translate-scale';
@@ -41,7 +46,11 @@ import {orthographic} from './fixtures/transforms/orthographic';
 import {withMargin} from './fixtures/transforms/with-margin';
 import {withNegativeMargin} from './fixtures/transforms/with-negative-margin';
 import {unwrapped} from './fixtures/unwrapped';
-import {captureNativeReference, compareNativePixels} from './native-reference';
+import {
+	captureNativeReference,
+	compareNativePixels,
+	countNativePixels,
+} from './native-reference';
 import {testImage} from './utils';
 
 test.for([
@@ -870,7 +879,7 @@ test('a motion path on display contents leaves fractional projected geometry unc
 			transformStyleCache: new WeakMap(),
 			isolated: false,
 		});
-		const {dimensions, matrix} = plan.getProjectedFillGeometry();
+		const {dimensions, matrix} = plan.getProjectedFillGeometry(null);
 		return [dimensions.toJSON(), matrix.toJSON()];
 	};
 
@@ -904,7 +913,7 @@ test('fractional scroll displacement is retained in projected bounds', (t) => {
 		transformStyleCache: new WeakMap(),
 		isolated: false,
 	});
-	expect(plan.getProjectedFillGeometry().dimensions.top).toBe(119.5);
+	expect(plan.getProjectedFillGeometry(null).dimensions.top).toBe(119.5);
 });
 
 test('intersecting solid cards split at the painted axis', (t) => {
@@ -933,6 +942,7 @@ test('intersecting solid cards split at the painted axis', (t) => {
 	t.onTestFinished(() => root.remove());
 	const getSplits = () => {
 		const traversal = createPaintOrderTraversal({
+			projectedOrigin: null,
 			interleavedGroups: new WeakSet(),
 			visibility: Object.assign(new WeakMap<Element, string>(), {
 				backgrounds: new WeakMap(),
@@ -1030,7 +1040,13 @@ test('preserves pixel-center coverage on rotated full-frame canvases', async (t)
 	// Frame 3 also exercises a separate 30-degree texture interpolation difference.
 	// Render together to reuse the same source for the opaque, empty and
 	// translucent frames, then vary both source dimensions and each axis alone.
-	const frames = [0, 1, 2, 4, 5, 6, 7, 8, 9];
+	// Keep the 6x canvas at the viewport origin. Moving it to the third
+	// row changes Chromium's interpolation by a few pixels.
+	const groups = [
+		[0, 1, 2, 4, 5, 6],
+		[7, 8, 9],
+	];
+	const frames = groups.flat();
 	const outputs = await renderFramesOnWeb({
 		composition,
 		frames,
@@ -1038,14 +1054,30 @@ test('preserves pixel-center coverage on rotated full-frame canvases', async (t)
 		licenseKey: 'free-license',
 		allowHtmlInCanvas: false,
 	});
-	for (const [index, frame] of frames.entries()) {
-		const reference = await captureNativeReference(composition, frame, {
+	const {innerWidth, innerHeight} = window;
+	t.onTestFinished(() => page.viewport(innerWidth, innerHeight));
+	for (const group of groups) {
+		const grid = makeNativeGrid(
+			{
+				columns: 3,
+				cases: group.map((frame) => ({composition, frame})),
+			},
+			'white',
+		);
+		await page.viewport(grid.width, grid.height);
+		const reference = await captureNativeReference(grid, 0, {
 			omitBackground: false,
 		});
-		const actual = await outputs[index].blob({format: 'png'});
-		expect(
-			(await compareNativePixels(reference, actual)).mismatchedPixels,
-		).toBe(0);
+		const ctx = new OffscreenCanvas(grid.width, grid.height).getContext('2d')!;
+		for (const [index, frame] of group.entries()) {
+			ctx.drawImage(
+				await outputs[frames.indexOf(frame)].canvas(),
+				(index % grid.columns) * grid.cellWidth,
+				Math.floor(index / grid.columns) * grid.cellHeight,
+			);
+		}
+
+		await expectExactPixels(grid, reference, await ctx.canvas.convertToBlob());
 	}
 });
 
@@ -1973,5 +2005,540 @@ test.for([
 		expect(Array.from(ctx.getImageData(x, y, 1, 1).data)).toEqual([
 			255, 0, 0, 255,
 		]);
+	},
+);
+
+test.for([
+	'perspective',
+	'orthographic',
+	'translated',
+	'nested',
+	'nested-perspective',
+	'nested-span',
+	'nested-zoom',
+	'viewport-zoom',
+	'viewport-zoom-y',
+	'isolated-gradient',
+	'isolated-text',
+	'isolated-span',
+	'nested-edge-span',
+	'nested-crossing',
+	'nested-translucent',
+	'nested-opacity',
+] as const)(
+	'aligns a fractional %s card with its layout origin',
+	async (mode, t) => {
+		if (t.task.file.projectName !== 'chromium') return t.skip();
+		const frames = await renderFramesOnWeb({
+			composition: fractionalCard(mode),
+			frames: [0, 1, 2, 3],
+			inputProps: {},
+			allowHtmlInCanvas: false,
+			licenseKey: 'free-license',
+		});
+		const [reference, near, half, moved] = await Promise.all(
+			frames.map((frame) => frame.blob({format: 'png'})),
+		);
+		// Chrome paints these three layout offsets on the same plane. Once the
+		// origin crosses the next pixel the card must actually move.
+		for (const actual of [near, half]) {
+			expect(
+				(await compareNativePixels(reference, actual)).mismatchedPixels,
+			).toBe(0);
+		}
+
+		expect(
+			(await countNativePixels(reference, moved)).mismatchedPixels,
+		).toBeGreaterThan(0);
+	},
+);
+
+test.for([
+	['nested-translate', 'nested-transform'],
+	['nested-shear-translate', 'nested-shear-transform'],
+	['nested-edge-translate', 'nested-edge-transform'],
+	['nested-opacity-transform', 'nested-opacity-child'],
+	['nested-opacity-parent', 'nested-opacity-child'],
+] as const)('applies translation once to %s', async ([mode, equivalent], t) => {
+	if (t.task.file.projectName !== 'chromium') return t.skip();
+	const render = async (kind: Parameters<typeof fractionalCard>[0]) =>
+		(
+			await renderStillOnWeb({
+				composition: fractionalCard(kind),
+				frame: 1,
+				inputProps: {},
+				allowHtmlInCanvas: false,
+				licenseKey: 'free-license',
+			})
+		).blob({format: 'png'});
+	const translated = await render(mode);
+	const control = await render(equivalent);
+	expect(
+		(await compareNativePixels(control, translated)).mismatchedPixels,
+	).toBe(0);
+});
+
+test('samples projected gradients and flattened solid edges on their raster grids', async (t) => {
+	if (t.task.file.projectName !== 'chromium') return t.skip();
+	// The viewport determines the gradient crop. Share a native reference
+	// while keeping each exported plane in its own 100px viewport.
+	const cases = (['viewport-zoom', 'viewport-zoom-y'] as const).map((mode) => ({
+		composition: fractionalCard(mode),
+		frame: 1,
+	}));
+	const grid = makeNativeGrid({cases, columns: 2}, 'transparent');
+	const {innerWidth, innerHeight} = window;
+	t.onTestFinished(() => page.viewport(innerWidth, innerHeight));
+	await page.viewport(grid.width, grid.height);
+	const native = await captureNativeReference(grid, 0);
+	const ctx = new OffscreenCanvas(grid.width, grid.height).getContext('2d')!;
+	await page.viewport(grid.cellWidth, grid.cellHeight);
+	for (const [index, {composition, frame}] of cases.entries()) {
+		const result = await renderStillOnWeb({
+			composition,
+			frame,
+			licenseKey: 'free-license',
+			inputProps: {},
+			allowHtmlInCanvas: false,
+		});
+		ctx.drawImage(await result.canvas(), index * grid.cellWidth, 0);
+	}
+
+	await expectExactPixels(grid, native, await ctx.canvas.convertToBlob());
+	if (hasHardImageEdges()) return;
+	await expectNativePixels({
+		columns: 4,
+		cases: [true, false].flatMap((vertical) =>
+			[4, 40].flatMap((size) =>
+				[0, 0.375].map((offset) => ({
+					frame: 0,
+					composition: flattenedSolid(vertical, size, offset, 'white'),
+				})),
+			),
+		),
+	});
+});
+
+test('keeps a flattened face inside its parent brightness filter', async (t) => {
+	if (t.task.file.projectName !== 'chromium' || hasHardImageEdges())
+		return t.skip();
+	const render = async (paint: 'black' | 'filtered') =>
+		(
+			await renderStillOnWeb({
+				composition: flattenedSolid(true, 40, 0.375, paint),
+				frame: 0,
+				inputProps: {},
+				allowHtmlInCanvas: false,
+				licenseKey: 'free-license',
+			})
+		).blob({format: 'png'});
+	expect(
+		(await compareNativePixels(await render('black'), await render('filtered')))
+			.mismatchedPixels,
+	).toBe(0);
+});
+
+test('keeps the layout bounds of a nested span crossing the camera plane', async (t) => {
+	if (t.task.file.projectName !== 'chromium') return t.skip();
+	// Collapsed whitespace forces the texture path without adding visible content.
+	const render = async (withWhitespace: boolean) =>
+		(
+			await renderStillOnWeb({
+				composition: {
+					...fractionalCard('nested-span'),
+					component: () => (
+						<div
+							style={{
+								position: 'absolute',
+								left: 30.375,
+								top: 30,
+								width: 120,
+								height: 120,
+								transform: 'rotateX(25deg)',
+							}}
+						>
+							<span
+								style={{
+									position: 'absolute',
+									left: 30,
+									top: 30,
+									width: 4,
+									height: 48,
+									backgroundColor: 'white',
+									transform: 'matrix3d(4,0,0,0.6,0,1,0,0,0,0,1,0,0,0,0,1)',
+								}}
+							>
+								{withWhitespace ? ' ' : null}
+							</span>
+						</div>
+					),
+				},
+				frame: 0,
+				inputProps: {},
+				allowHtmlInCanvas: false,
+				licenseKey: 'free-license',
+			})
+		).blob({format: 'png'});
+	expect(
+		(await compareNativePixels(await render(true), await render(false)))
+			.mismatchedPixels,
+	).toBe(0);
+});
+
+test.for(['ancestor', 'card', 'tilted parent'] as const)(
+	'keeps a tilted gradient aligned with a translated %s',
+	async (mode, t) => {
+		if (t.task.file.projectName !== 'chromium') return t.skip();
+		const render = async (left: number) =>
+			(
+				await renderStillOnWeb({
+					composition: {
+						...fractionalCard('orthographic'),
+						component: () => (
+							<div
+								style={{
+									...(mode === 'tilted parent'
+										? {
+												position: 'absolute',
+												left: 30,
+												top: 0,
+												width: 220,
+												height: 140,
+												translate: '0.6px 0',
+												transform: 'rotateX(25deg)',
+											}
+										: {
+												translate: mode === 'ancestor' ? '0.25px 0' : undefined,
+											}),
+								}}
+							>
+								<div
+									style={{
+										position: 'absolute',
+										left,
+										translate: mode === 'card' ? '0.4px 0' : undefined,
+										top: 32,
+										width: 160,
+										height: 80,
+										background: 'linear-gradient(90deg,red 50%,blue 50%)',
+										transform: 'rotateX(25deg)',
+									}}
+								/>
+							</div>
+						),
+					},
+					frame: 0,
+					inputProps: {},
+					allowHtmlInCanvas: false,
+					licenseKey: 'free-license',
+				})
+			).blob({format: 'png'});
+		const reference = await render(30.625);
+		for (const left of mode === 'ancestor'
+			? [30.75, 30.875]
+			: [30.5, 30.5 + 1 / 64]) {
+			expect(
+				(await compareNativePixels(reference, await render(left)))
+					.mismatchedPixels,
+			).toBe(0);
+		}
+
+		expect(
+			(await compareNativePixels(reference, await render(30.5 - 1 / 64)))
+				.mismatchedPixels,
+		).toBeGreaterThan(0);
+	},
+);
+
+test.for([
+	{name: 'wrapped text', wrapped: true},
+	{name: 'translated ancestor', ancestor: true, groupBackground: 'red'},
+	{name: 'solid group', groupBackground: 'red'},
+	{name: 'gradient group', groupBackground: 'linear-gradient(90deg,red,blue)'},
+	{name: 'mask', maskImage: 'linear-gradient(90deg,transparent,#000 40%)'},
+	{name: 'clip', clipPath: 'inset(0 10% round 12px)'},
+	{name: 'blur', filter: 'blur(1.5px)', overflow: 'hidden' as const},
+	{name: 'shadow', filter: 'drop-shadow(8px 10px 4px black)'},
+])(
+	'keeps a projected $name aligned with its card',
+	async ({ancestor, wrapped, groupBackground, ...effect}, t) => {
+		if (t.task.file.projectName !== 'chromium') return t.skip();
+		const render = async (left: number, top: number, shift = 0) =>
+			(
+				await renderStillOnWeb({
+					composition: {
+						...fractionalCard('perspective'),
+						width: 360,
+						height: 200,
+						component: () => (
+							<div
+								style={{
+									position: 'absolute',
+									left,
+									top,
+									width: 220,
+									height: 88,
+									borderRadius: 16,
+									background: '#172034',
+									color: 'white',
+									font: 'bold 28px Arial',
+									lineHeight: '88px',
+									textAlign: 'center',
+									transform: 'perspective(450px) rotateY(-11deg)',
+									...effect,
+								}}
+							>
+								{wrapped ? (
+									<div
+										style={{
+											position: 'absolute',
+											left: 30,
+											top: 8,
+											width: 76,
+											font: '18px/22px Arial',
+											transform: 'rotate(30deg)',
+											transformOrigin: '0 0',
+										}}
+									>
+										Tilted title card
+									</div>
+								) : groupBackground ? (
+									<div
+										style={{
+											transform:
+												ancestor && shift
+													? 'translateX(' + shift + 'px)'
+													: undefined,
+											position: 'absolute',
+											inset: 0,
+										}}
+									>
+										<div
+											style={{
+												position: 'absolute',
+												left: 20,
+												top: 16,
+												width: 40,
+												height: 48,
+												opacity: 0.8,
+												background: groupBackground,
+												transform:
+													!ancestor && shift
+														? 'translateX(' + shift + 'px)'
+														: undefined,
+											}}
+										>
+											<div
+												style={{width: 16, height: 16, background: 'lime'}}
+											/>
+										</div>
+									</div>
+								) : (
+									'Title card'
+								)}
+							</div>
+						),
+					},
+					frame: 0,
+					inputProps: {},
+					allowHtmlInCanvas: false,
+					licenseKey: 'free-license',
+				})
+			).blob({format: 'png'});
+		const ref = await render(39, 52);
+		if (groupBackground) {
+			const moved = await render(39.375, 52, 0.25);
+			expect(
+				(await compareNativePixels(ref, moved)).mismatchedPixels,
+			).toBeGreaterThan(0);
+			expect(
+				(await compareNativePixels(moved, await render(39, 52, 0.25)))
+					.mismatchedPixels,
+			).toBe(0);
+		}
+
+		for (const [x, y] of [
+			[39.375, 52],
+			[38.75, 52.375],
+		]) {
+			expect(
+				(await compareNativePixels(ref, await render(x, y))).mismatchedPixels,
+			).toBe(0);
+		}
+
+		expect(
+			(await compareNativePixels(ref, await render(39.5, 52))).mismatchedPixels,
+		).toBeGreaterThan(0);
+	},
+);
+
+test.for([
+	'translation',
+	'group',
+	'ancestor-flat',
+	'ancestor',
+	'ancestor-y',
+	'width',
+	'height',
+] as const)('keeps projected child %s on the card grid', async (mode, t) => {
+	if (t.task.file.projectName !== 'chromium') return t.skip();
+	const ancestor = mode.startsWith('ancestor');
+	const offset = mode === 'ancestor-y' ? '0 0.5px' : '0.5px 0';
+	const translated = mode === 'translation' || mode === 'group';
+	const child = (alternate: boolean) => (
+		<div
+			style={{
+				position: 'absolute',
+				left: 20,
+				top: 20,
+				width: mode === 'width' ? (alternate ? 40.5 : 41) : 40,
+				height: mode === 'height' ? (alternate ? 40.5 : 41) : 40,
+				background: 'white',
+				transform:
+					translated || mode === 'ancestor-flat'
+						? undefined
+						: 'translateZ(1px)',
+			}}
+		/>
+	);
+	const render = async (alternate: boolean) =>
+		(
+			await renderStillOnWeb({
+				composition: {
+					...fractionalCard('orthographic'),
+					width: 240,
+					height: 200,
+					component: () => {
+						const card = (
+							<div
+								style={{
+									position: 'absolute',
+									left: translated || ancestor ? 30.375 : 30,
+									top: mode === 'ancestor-y' ? 30.375 : 30,
+									width: 160,
+									height: 120,
+									translate: translated && alternate ? '0.5px 0' : undefined,
+									transform:
+										translated && !alternate
+											? 'translateX(0.5px) rotateX(25deg)'
+											: 'rotateX(25deg)',
+								}}
+							>
+								{mode === 'group' || ancestor ? (
+									<div
+										style={{
+											position: 'absolute',
+											inset: ancestor ? 20 : 0,
+											opacity: 0.8,
+											background: 'navy',
+										}}
+									>
+										{child(alternate)}
+									</div>
+								) : (
+									child(alternate)
+								)}
+							</div>
+						);
+						return ancestor ? (
+							<div
+								style={{
+									position: 'absolute',
+									inset: 0,
+									translate: alternate ? offset : undefined,
+									transform: alternate
+										? undefined
+										: mode === 'ancestor-y'
+											? 'translateY(0.5px)'
+											: 'translateX(0.5px)',
+								}}
+							>
+								{card}
+							</div>
+						) : (
+							card
+						);
+					},
+				},
+				frame: 0,
+				licenseKey: 'free-license',
+				inputProps: {},
+				allowHtmlInCanvas: false,
+			})
+		).blob({format: 'png'});
+	expect(
+		(await compareNativePixels(await render(false), await render(true)))
+			.mismatchedPixels,
+	).toBe(0);
+});
+
+test.for([
+	{axis: 'x', solid: false},
+	{axis: 'y', solid: false},
+	{axis: 'x', solid: true},
+	{axis: 'y', solid: true},
+] as const)(
+	'retains outer $axis translation when capturing an opacity group before a tilted card (solid=$solid)',
+	async ({axis, solid}, t) => {
+		if (t.task.file.projectName !== 'chromium') return t.skip();
+		const render = async (individual: boolean) =>
+			(
+				await renderStillOnWeb({
+					composition: {
+						...fractionalCard('orthographic'),
+						width: 240,
+						height: 200,
+						component: () => (
+							<div
+								style={{
+									position: 'absolute',
+									inset: 0,
+									translate: individual
+										? axis === 'x'
+											? '0.5px 0'
+											: '0 0.5px'
+										: undefined,
+									transform: individual
+										? undefined
+										: axis === 'x'
+											? 'translateX(0.5px)'
+											: 'translateY(0.5px)',
+								}}
+							>
+								<div
+									style={{
+										position: 'absolute',
+										inset: 0,
+										background: 'navy',
+										opacity: 0.8,
+									}}
+								>
+									<div
+										style={{
+											position: 'absolute',
+											left: 30.375,
+											top: 30.375,
+											width: 160,
+											height: 120,
+											background: solid
+												? 'red'
+												: 'linear-gradient(90deg,red,blue)',
+											transform: 'rotateX(25deg)',
+										}}
+									/>
+								</div>
+							</div>
+						),
+					},
+					frame: 0,
+					licenseKey: 'free-license',
+					inputProps: {},
+					allowHtmlInCanvas: false,
+				})
+			).blob({format: 'png'});
+		expect(
+			(await compareNativePixels(await render(false), await render(true)))
+				.mismatchedPixels,
+		).toBe(0);
 	},
 );
