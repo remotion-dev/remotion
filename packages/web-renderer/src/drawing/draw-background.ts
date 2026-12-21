@@ -131,13 +131,16 @@ export const drawBackground = async ({
 	// Chromium snaps opposite layout edges independently before filtering.
 	// Resolve padding and border insets first so rounding cannot expand empty content.
 	// A fractional layout position and paint translation can add up to
-	// an integer. Always separate them before snapping a visible solid.
+	// an integer. Snap the fill in layout space even when the canvas
+	// will then apply a CSS transform to the box.
+	// A transformed border still uses the original rectangle. Keep its
+	// background on the same edges so the fill cannot escape the stroke.
 	const snapSolid =
 		backgroundColor &&
 		!isColorTransparent(backgroundColor) &&
 		computedStyle.clipPath === 'none' &&
 		!clipText &&
-		!hasCssTransform &&
+		(!hasCssTransform || computedStyle.borderWidth === '0px') &&
 		backgroundImage === 'none' &&
 		computedStyle.borderRadius === '0px' &&
 		/Chrome\/|Chromium\//.test(agent);
