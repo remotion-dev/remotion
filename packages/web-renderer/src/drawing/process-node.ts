@@ -567,7 +567,7 @@ export const processNode = async ({
 		: parentRect;
 	const rasterParent = plane ? projectedParent : parentRect;
 	const rasterDimensions = plane?.toRaster(dimensions) ?? dimensions;
-	const totalMatrix =
+	let totalMatrix =
 		canvasGeometry?.matrix ?? scaledLayer?.matrix ?? plane?.matrix ?? measured;
 	const filterRoot =
 		'filter' in CanvasRenderingContext2D.prototype
@@ -1257,6 +1257,30 @@ export const processNode = async ({
 			? gradientDepth(element, computedStyle, totalMatrix)
 			: null;
 		const canvasGroup = filter && isCanvasFilterGroup(element, filter);
+		// Rasterize rotated text in device space before applying group opacity.
+		// The inner walk must see the rotation, so only move a transform
+		// owned by the layer root. Ancestors are outside that walk.
+		const rotatedText =
+			unfilteredOpacity &&
+			needsGroup &&
+			!preserve3d &&
+			!origin &&
+			!canvasGeometry &&
+			scale === 1 &&
+			totalMatrix.is2D &&
+			totalMatrix.b !== 0 &&
+			totalMatrix.a === totalMatrix.d &&
+			totalMatrix.b === -totalMatrix.c &&
+			transforms.ownTransformOnly &&
+			/Chrome\/|Chromium\//.test(userAgent) &&
+			element instanceof HTMLElement &&
+			Boolean(element.textContent?.trim());
+		if (rotatedText) {
+			transforms.restore();
+			precomposeRect = roundToExpandRect(visibleRect);
+			totalMatrix = new DOMMatrix();
+		}
+
 		const fullLayer = getPrecomposedLayerGeometry({
 			gradientDepth: depth,
 			dimensions: rasterDimensions,
@@ -1947,6 +1971,7 @@ export const processNode = async ({
 
 			if (
 				(finalOpacity ||
+					rotatedText ||
 					(plainOpacity &&
 						needsGroup &&
 						// Direct text needs the same group rounding as text inside a span.
