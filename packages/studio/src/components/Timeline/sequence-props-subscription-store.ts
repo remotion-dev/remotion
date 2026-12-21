@@ -56,6 +56,7 @@ type Subscriber = {applyOnce: ApplyResult; applyEach: ApplyResult};
 type Metadata = {effects: string[][]; sourceRevision: string | null};
 
 type Entry = {
+	key: Key;
 	promise: Promise<SubscribeResult>;
 	subscription: Promise<UnsubscribeFromSequencePropsRequest | null>;
 	listeners: Set<Subscriber>;
@@ -72,6 +73,7 @@ const applyResult = (entry: Entry, result: SubscribeResult) => {
 };
 
 const entries = new Map<Key, Entry>();
+let detachedEntries = 0;
 export const getSequencePropsForEffectEdit = (
 	nodes: {nodePath: SequencePropsSubscriptionKey; effects: string[][]}[],
 ): UpdateSequencePropsSubscriptionRequest[] => {
@@ -175,7 +177,11 @@ export const acquireSequencePropsSubscription = ({
 	applyEach: ApplyResult;
 
 	stack: string | null;
-}): {release: () => void; updateMetadata: (metadata: Metadata) => void} => {
+}): {
+	release: () => void;
+	updateMetadata: (metadata: Metadata) => void;
+	detach: () => void;
+} => {
 	const sequenceKeys = getAllSchemaKeys(schema);
 	const assetKeys = getAssetSchemaKeys(schema);
 	const effectKeys = effects.map((effect) => getAllSchemaKeys(effect));
@@ -208,6 +214,7 @@ export const acquireSequencePropsSubscription = ({
 			stack,
 		);
 		const created: Entry = {
+			key,
 			promise,
 			subscription: promise.then((result) =>
 				result.success
@@ -236,8 +243,8 @@ export const acquireSequencePropsSubscription = ({
 					created.listeners.values().next().value?.applyOnce(result);
 			})
 			.catch((err) => {
-				if (entries.get(key) !== created) return;
-				entries.delete(key);
+				if (entries.get(created.key) !== created) return;
+				entries.delete(created.key);
 				if (err instanceof SequenceSourceReadCancelledError) return;
 				Internals.Log.error({logLevel: 'error', tag: null}, err);
 			});
@@ -325,12 +332,20 @@ export const acquireSequencePropsSubscription = ({
 				Internals.Log.error({logLevel: 'error', tag: null}, err);
 			});
 		},
+		// A subscription kept across a source edit still has the location of the
+		// old source. Another node may now be at that location, so it must not join.
+		detach: () => {
+			if (entries.get(key) !== acquired) return;
+			entries.delete(key);
+			acquired.key = `detached\0${++detachedEntries}`;
+			entries.set(acquired.key, acquired);
+		},
 		release: () => {
 			if (released) return;
 			released = true;
 			acquired.listeners.delete(listener);
 			if (acquired.listeners.size > 0) return;
-			if (entries.get(key) === acquired) entries.delete(key);
+			if (entries.get(acquired.key) === acquired) entries.delete(acquired.key);
 			acquired.subscription
 				.then((subscription) => {
 					if (subscription) return unsubscribeFromSequenceProps(subscription);

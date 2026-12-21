@@ -467,3 +467,54 @@ test('effects are added from menus, drops and agents', async ({page}) => {
 		expect(await readSource(page)).toMatch(/effects=\{\[contrast\(/);
 	});
 });
+
+test('an effect added to the second of two layers stays on that layer', async ({
+	page,
+}) => {
+	await page.addInitScript(
+		(files) => {
+			(
+				window as typeof window & {
+					__browserStudioFixtureFiles: Record<string, string>;
+				}
+			).__browserStudioFixtureFiles = files;
+		},
+		{
+			'/project/src/Root.tsx': `import {Composition} from 'remotion';
+import {Layers} from './Layers';
+
+export const RemotionRoot = () => (
+	<Composition id="Layers" component={Layers} durationInFrames={100} fps={30} width={1280} height={720} />
+);
+`,
+			'/project/src/Layers.tsx': `import React from 'react';
+import {AbsoluteFill, Solid} from 'remotion';
+
+export const Layers: React.FC = () => (
+	<AbsoluteFill>
+		<Solid name="First" durationInFrames={60} width={200} height={200} color="red" />
+		<Solid name="Second" durationInFrames={60} width={200} height={200} color="green" />
+	</AbsoluteFill>
+);
+`,
+		},
+	);
+	await page.goto('/');
+	const studio = page.frameLocator('iframe');
+	await studio.locator('[data-compname="Layers"]').click();
+	await clip(studio, 'Second').click();
+	await page.keyboard.press('e');
+	await studio
+		.getByRole('textbox', {name: 'Search effects'})
+		.fill('brightness');
+	await page.keyboard.press('Enter');
+	await expect
+		.poll(() => readSource(page))
+		.toMatch(/name="Second"[^>]*effects=\{\[brightness\(/);
+
+	await expect(inspectorEffect(studio, 'brightness()')).toBeVisible();
+	await clip(studio, 'First').click();
+	await expect(studio.locator('section[aria-label="Effects"]')).toBeVisible();
+	await expect(inspectorEffect(studio, 'brightness()')).toHaveCount(0);
+	await expect(studio.getByText(/Maximum update depth/)).toHaveCount(0);
+});
