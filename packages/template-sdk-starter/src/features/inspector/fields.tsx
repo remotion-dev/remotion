@@ -61,6 +61,7 @@ export const StatusBadge: React.FC<{
 
 export const NumberField: React.FC<{
   readonly value: number | null;
+  readonly fallbackValue: number | null;
   readonly placeholder?: string;
   readonly min?: number;
   readonly max?: number;
@@ -76,6 +77,7 @@ export const NumberField: React.FC<{
   readonly allowEmpty?: boolean;
 }> = ({
   value,
+  fallbackValue,
   placeholder,
   min,
   max,
@@ -91,6 +93,9 @@ export const NumberField: React.FC<{
   allowEmpty = false,
 }) => {
   const [draft, setDraft] = useState<string | null>(null);
+  // Escape blurs the input synchronously, before React re-renders without the
+  // draft, so the blur handler has to be told not to commit it.
+  const cancelledRef = useRef(false);
   const dragRef = useRef<{
     startX: number;
     startValue: number;
@@ -101,11 +106,16 @@ export const NumberField: React.FC<{
     let next = raw;
     if (min !== undefined) next = Math.max(min, next);
     if (max !== undefined) next = Math.min(max, next);
-    if (integer || step >= 1) next = Math.round(next);
+    if (integer) next = Math.round(next);
     return Number(next.toFixed(4));
   };
 
   const commitDraft = () => {
+    if (cancelledRef.current) {
+      cancelledRef.current = false;
+      return;
+    }
+
     if (draft === null) {
       return;
     }
@@ -147,7 +157,7 @@ export const NumberField: React.FC<{
           event.preventDefault();
           dragRef.current = {
             startX: event.clientX,
-            startValue: value ?? 0,
+            startValue: value ?? fallbackValue ?? 0,
             previewed: false,
           };
           event.currentTarget.setPointerCapture(event.pointerId);
@@ -197,6 +207,7 @@ export const NumberField: React.FC<{
           if (event.key === "Enter") {
             event.currentTarget.blur();
           } else if (event.key === "Escape") {
+            cancelledRef.current = true;
             setDraft(null);
             event.currentTarget.blur();
           } else if (event.key === "ArrowUp" || event.key === "ArrowDown") {
@@ -204,7 +215,9 @@ export const NumberField: React.FC<{
             const direction = event.key === "ArrowUp" ? 1 : -1;
             const multiplier = event.shiftKey ? 10 : 1;
             const base =
-              draft !== null && draft !== "" ? Number(draft) : (value ?? 0);
+              draft !== null && draft !== ""
+                ? Number(draft)
+                : (value ?? fallbackValue ?? 0);
             const next = normalize(base + direction * step * multiplier);
             setDraft(String(next));
             onCommit(next);
@@ -238,8 +251,14 @@ export const TextField: React.FC<{
   onCommit,
 }) => {
   const [draft, setDraft] = useState(value);
+  const cancelledRef = useRef(false);
   useEffect(() => setDraft(value), [value]);
   const commit = () => {
+    if (cancelledRef.current) {
+      cancelledRef.current = false;
+      return;
+    }
+
     if (draft !== value) {
       onCommit(draft);
     }
@@ -281,6 +300,7 @@ export const TextField: React.FC<{
         if (event.key === "Enter") {
           event.currentTarget.blur();
         } else if (event.key === "Escape") {
+          cancelledRef.current = true;
           setDraft(value);
           event.currentTarget.blur();
         }
