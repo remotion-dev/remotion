@@ -777,8 +777,60 @@ export const processNode = async ({
 			return {type: 'skip-children'};
 		// A rounded plane that could not be rasterized still needs its CSS corners.
 		const generated = candidate?.radius ? null : candidate;
+		// A transparent projective wrapper with a single coincident solid child
+		// paints one quad. Sampling an intermediate texture changes edge coverage.
+		let wrappedColor: string | null = null;
+		const face = element.firstElementChild;
+		if (
+			!hidden &&
+			!needsGroup &&
+			!preserve3d &&
+			opacity === 1 &&
+			precompositing.needs3DTransformViaWebGL &&
+			!precompositing.needsMaskImage &&
+			(totalMatrix.m14 !== 0 || totalMatrix.m24 !== 0) &&
+			face instanceof HTMLDivElement &&
+			!face.hasChildNodes() &&
+			context.filter === 'none' &&
+			computedStyle.filter === 'none' &&
+			computedStyle.contentVisibility === 'visible' &&
+			computedStyle.clip === 'auto' &&
+			computedStyle.display !== 'list-item' &&
+			!hasPreserve3dParent(element) &&
+			/Chrome\/|Chromium\//.test(navigator.userAgent) &&
+			!hasGeneratedBoxes(element) &&
+			wrapsSingleFill(element, computedStyle, internalState.visibility)
+		) {
+			const style = getComputedStyle(face);
+			const bounds = face.getBoundingClientRect();
+			if (
+				style.backgroundColor.startsWith('rgb(') &&
+				style.backfaceVisibility === 'visible' &&
+				style.clip === 'auto' &&
+				style.offsetPath === 'none' &&
+				style.display !== 'contents' &&
+				style.display !== 'list-item' &&
+				(internalState.visibility.has(face)
+					? internalState.visibility.get(face) === 'visible'
+					: !isHiddenInComposition(face, rootElement, style)) &&
+				bounds.x === dimensions.x &&
+				bounds.y === dimensions.y &&
+				bounds.width === dimensions.width &&
+				bounds.height === dimensions.height
+			)
+				wrappedColor = style.backgroundColor;
+		}
+
 		const fill =
 			(generated ? {...generated, opacity} : null) ??
+			(wrappedColor
+				? {
+						...transforms.getProjectedFillGeometry(),
+						in3DGroup: false,
+						color: wrappedColor,
+						opacity,
+					}
+				: null) ??
 			(!hidden && ((!needsGroup && context.filter === 'none') || opacity < 1)
 				? getProjectedFill(element, transforms)
 				: null);

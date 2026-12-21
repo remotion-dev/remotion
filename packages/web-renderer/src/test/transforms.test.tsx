@@ -241,6 +241,103 @@ test('Inside 3d transform', async () => {
 	});
 });
 
+test('projects the edges of a solid child filling a transparent 3D wrapper', async (t) => {
+	if (t.task.file.projectName !== 'chromium') {
+		t.skip();
+		return;
+	}
+
+	// Keep the entire projected quad, omitting empty space to its right and below.
+	await page.viewport(464, 496);
+	const composition = {
+		...inside3dTransform,
+		width: 464,
+		height: 496,
+		component: () => (
+			<div
+				style={{
+					position: 'absolute',
+					top: 0,
+					left: 0,
+					width: 1080,
+					height: 1080,
+					transform:
+						'matrix3d(0.304437, -0.106834, 0, 0.00011, 0.135913, 0.347567, 0, 5e-05, 0, 0, 1, 0, 64, 140, 0, 1)',
+					transformOrigin: '0 0',
+				}}
+			>
+				<div
+					style={{
+						position: 'absolute',
+						inset: 0,
+						backgroundColor: 'rgb(10,17,27)',
+					}}
+				/>
+			</div>
+		),
+	};
+	const reference = await captureNativeReference(composition, 0, {
+		omitBackground: true,
+	});
+	const actual = await renderStillOnWeb({
+		composition,
+		frame: 0,
+		inputProps: {},
+		licenseKey: 'free-license',
+		allowHtmlInCanvas: false,
+	});
+	expect(
+		(await compareNativePixels(reference, await actual.blob({format: 'png'})))
+			.mismatchedPixels,
+	).toBe(0);
+});
+
+test.for(['hidden', 'clipped'] as const)(
+	'keeps a %s solid child transparent inside a perspective wrapper',
+	async (mode, t) => {
+		if (t.task.file.projectName !== 'chromium') return t.skip();
+		const composition = {
+			...inside3dTransform,
+			width: 96,
+			height: 96,
+			component: () => (
+				<div
+					style={{
+						position: 'absolute',
+						inset: 0,
+						transform: 'perspective(240px) rotateY(30deg)',
+					}}
+				>
+					<div
+						style={{
+							position: 'absolute',
+							inset: 0,
+							backgroundColor: 'red',
+							visibility: mode === 'hidden' ? 'hidden' : 'visible',
+							clipPath: mode === 'clipped' ? 'inset(100%)' : 'none',
+						}}
+					/>
+				</div>
+			),
+		};
+		await page.viewport(composition.width, composition.height);
+		const actual = await renderStillOnWeb({
+			composition,
+			frame: 0,
+			inputProps: {},
+			licenseKey: 'free-license',
+			allowHtmlInCanvas: false,
+		});
+		const canvas = await actual.canvas();
+		expect(canvas.width).toBe(composition.width);
+		expect(canvas.height).toBe(composition.height);
+		const pixels = canvas
+			.getContext('2d')!
+			.getImageData(0, 0, canvas.width, canvas.height);
+		expect(pixels.data.every((channel) => channel === 0)).toBe(true);
+	},
+);
+
 test('Should render orthographically if no perspective is set', async () => {
 	await page.viewport(1080, 1080);
 
@@ -1606,71 +1703,86 @@ test('measures the active offset-path when restoring a variable offset shorthand
 
 // Chromium still paints a translucent line when a nearly edge-on panel
 // straddles pixel centers. Four-sample coverage drops that line entirely.
-test.for([
-	'perspective(420px) rotateY(-30deg) rotateX(12deg) scale(0.7)',
-	'translateX(.5px) perspective(420px) rotateY(89.99deg) scale(.7)',
-	'translateY(.5px) perspective(420px) rotateX(89.99deg) scale(.7)',
-])(
-	'preserves the edges of a perspective panel with and without text clipping at %s',
-	async (transform, t) => {
-		if (
-			t.task.file.projectName !== 'chromium' ||
-			hasHardImageEdges() ||
-			!(await navigator.gpu?.requestAdapter())
-		)
-			return t.skip();
-		const Label = ({overflow}: {readonly overflow: 'hidden' | 'visible'}) => (
-			<div
-				style={{
-					position: 'absolute',
-					width: 256,
-					height: 256,
-					overflow,
-					backgroundColor: 'rgb(10, 17, 27)',
-					color: 'white',
-					display: 'flex',
-					alignItems: 'center',
-					justifyContent: 'center',
-					font: 'bold 44px Arial',
-					transform,
-				}}
-			>
-				<div>Title</div>
-			</div>
-		);
-		const panel = {
-			id: 'projected-label',
-			width: 256,
-			height: 256,
-			fps: 30,
-			durationInFrames: 1,
-			component: () => <Label overflow="hidden" />,
-		} as const;
-		await page.viewport(panel.width, panel.height);
-		const reference = await captureNativeReference(panel, 0, {
-			omitBackground: true,
-		});
-		// Without clipping, the same label still fits within the panel.
-		for (const overflow of ['hidden', 'visible'] as const) {
-			const actual = await (
-				await renderStillOnWeb({
-					composition: {
-						...panel,
-						component: () => <Label overflow={overflow} />,
+test('preserves the edges of perspective panels with and without text clipping', async (t) => {
+	if (
+		t.task.file.projectName !== 'chromium' ||
+		hasHardImageEdges() ||
+		!(await navigator.gpu?.requestAdapter())
+	)
+		return t.skip();
+
+	const panels = (overflow: 'hidden' | 'visible') => ({
+		id: 'projected-labels',
+		width: 256,
+		height: 264,
+		fps: 30,
+		durationInFrames: 1,
+		component: () => (
+			<>
+				{[
+					{
+						left: 0,
+						top: 0,
+						transform:
+							'perspective(420px) rotateY(-30deg) rotateX(12deg) scale(0.7)',
 					},
-					frame: 0,
-					licenseKey: 'free-license',
-					inputProps: {},
-					allowHtmlInCanvas: false,
-				})
-			).blob({format: 'png'});
-			expect(
-				(await compareNativePixels(reference, actual)).mismatchedPixels,
-				overflow,
-			).toBe(0);
-		}
-	},
-);
+					// Place the edge-on lines at x=8 and y=256 in the clear margins.
+					{
+						left: -120,
+						top: 0,
+						transform:
+							'translateX(.5px) perspective(420px) rotateY(89.99deg) scale(.7)',
+					},
+					{
+						left: 0,
+						top: 128,
+						transform:
+							'translateY(.5px) perspective(420px) rotateX(89.99deg) scale(.7)',
+					},
+				].map((style) => (
+					<div
+						key={style.transform}
+						style={{
+							position: 'absolute',
+							width: 256,
+							height: 256,
+							overflow,
+							backgroundColor: 'rgb(10, 17, 27)',
+							color: 'white',
+							display: 'flex',
+							alignItems: 'center',
+							justifyContent: 'center',
+							font: 'bold 44px Arial',
+							...style,
+						}}
+					>
+						<div>Title</div>
+					</div>
+				))}
+			</>
+		),
+	});
+	const panel = panels('hidden');
+	await page.viewport(panel.width, panel.height);
+	const reference = await captureNativeReference(panel, 0, {
+		omitBackground: true,
+	});
+	// Without clipping, the same labels still fit within the panels.
+	for (const overflow of ['hidden', 'visible'] as const) {
+		const actual = await renderStillOnWeb({
+			composition: panels(overflow),
+			frame: 0,
+			licenseKey: 'free-license',
+			inputProps: {},
+			allowHtmlInCanvas: false,
+		});
+		expect(
+			(await compareNativePixels(reference, await actual.blob({format: 'png'})))
+				.mismatchedPixels,
+			overflow,
+		).toBe(0);
+	}
+});
 
 test('alternates cropped textures and solid panels in one export', async (t) => {
 	if (
