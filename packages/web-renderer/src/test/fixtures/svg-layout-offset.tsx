@@ -53,3 +53,61 @@ export const svgLayoutOffset = {
 	fps: 30,
 	durationInFrames: 4,
 } as const;
+
+const SvgLayerEdges = () => {
+	const frame = useCurrentFrame();
+	return (
+		<div style={{position: 'absolute', inset: 0, background: 'white'}}>
+			<div
+				style={{
+					position: 'absolute',
+					left: 20,
+					top: 2,
+					width: 17,
+					height: 16,
+					opacity: 0.5,
+				}}
+			>
+				<div
+					style={{
+						position: 'absolute',
+						left: 0.375,
+						width: 16,
+						height: 16,
+						transform: 'scaleX(12)',
+						transformOrigin: '0 0',
+					}}
+				>
+					<svg
+						style={{position: 'absolute', left: 0.625, display: 'block'}}
+						width={16}
+						height={16}
+					>
+						<rect width={16} height={16} fill="black" />
+					</svg>
+				</div>
+			</div>
+			<svg
+				width={16}
+				height={16}
+				style={{
+					position: 'absolute',
+					left: 0.5,
+					translate: [0.4, 0.2, 0.3, 0.6][frame] + 'px',
+					top: 20,
+				}}
+			>
+				<rect width={16} height={16} fill="black" />
+			</svg>
+		</div>
+	);
+};
+
+export const svgLayerEdges = {
+	component: SvgLayerEdges,
+	id: 'svg-edge',
+	width: 240,
+	height: 38,
+	durationInFrames: 4,
+	fps: 30,
+};

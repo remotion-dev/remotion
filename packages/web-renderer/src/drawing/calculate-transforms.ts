@@ -579,8 +579,9 @@ export type TextMeasurement = {
 // Client rects include the individual translate as a float. Recover
 // Blink's 1/64px layout units before snapping, or 0.9px - 0.4px can
 // land just below the 0.5px boundary and shift the entire text layer.
+const layoutPixels = (value: number) => Math.round(value * 64) / 64;
 export const snapTextOffset = (offset: number) =>
-	Math.round(Math.round(offset * 64) / 64);
+	Math.round(layoutPixels(offset));
 
 const getIndividualTranslation = (
 	translate: string | null,
@@ -663,7 +664,10 @@ const composeTransforms = (
 			}
 
 			if (text) textParent = bounds;
-			const snap = text ? snapTextOffset : Math.round;
+			const snap =
+				text || transforms[0].element instanceof SVGSVGElement
+					? snapTextOffset
+					: Math.round;
 			left += snap(bounds.left - (parent?.left ?? 0) - pendingX) + pendingX;
 			top += snap(bounds.top - (parent?.top ?? 0) - pendingY) + pendingY;
 			pendingX = 0;
@@ -1422,8 +1426,8 @@ export const calculateTransforms = ({
 		!needsEffectPrecomposition &&
 		!hasMotionPath &&
 		(element.currentCSSZoom ?? 1) === 1 &&
-		Number.isInteger(dimensions.width) &&
-		Number.isInteger(dimensions.height) &&
+		Number.isInteger(layoutPixels(dimensions.width)) &&
+		Number.isInteger(layoutPixels(dimensions.height)) &&
 		/Chrome\/|Chromium\//.test(
 			element.ownerDocument.defaultView?.navigator.userAgent ?? '',
 		) &&
