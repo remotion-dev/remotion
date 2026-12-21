@@ -1,3 +1,30 @@
+import {MAX_LAYER_SIZE} from './get-precomposed-layer-geometry';
+import {transformDOMRect} from './transform-rect-with-matrix';
+
+// The foreground is painted before the filter pass. Chromium selects
+// its integer raster scale from a projected unit square at the layer origin.
+export const shadowSourceScale = ({
+	matrix,
+	dimensions,
+	layerRect,
+	scale,
+}: {
+	matrix: DOMMatrix;
+	dimensions: DOMRect;
+	layerRect: DOMRect;
+	scale: number;
+}) => {
+	const unit = transformDOMRect({
+		matrix,
+		rect: new DOMRect(dimensions.left, dimensions.top, 1, 1),
+	});
+	const ideal = Math.round(Math.max(unit.width, unit.height) * scale);
+	const limit = Math.floor(
+		MAX_LAYER_SIZE / Math.max(layerRect.width, layerRect.height),
+	);
+	return Number.isFinite(ideal) ? Math.max(1, Math.min(ideal, limit)) : scale;
+};
+
 // Chromium samples a perspective drop-shadow's foreground on an intermediate
 // grid. Its linear density is the square root of the local projected area
 // scale at the center of the filter input, before adding the shadow outsets.
@@ -18,6 +45,30 @@ export const projectedShadowScale = (matrix: DOMMatrix, input: DOMRect) => {
 	return Math.sqrt(Math.abs(area)) / point.w;
 };
 
+type Viewport = {width: number; height: number};
+
+// A single GPU tile can bypass the render surface. With several tiles,
+// Chromium composites them at unit density before filtering the plane.
+// Model the default GPU tiles (cc/layers/tile_size_calculator.cc), including
+// the two border texels and the 32-pixel allocation alignment.
+export const usesShadowSurface = ({
+	viewport,
+	width,
+	height,
+}: {
+	viewport: Viewport | null;
+	width: number;
+	height: number;
+}) => {
+	if (!viewport) return true;
+	const rows =
+		width <= viewport.width / 4 ? 1 : width <= viewport.width / 2 ? 2 : 4;
+	const extent = (size: number) => Math.ceil((size + 2) / 32) * 32;
+	return (
+		width > extent(viewport.width) || height > extent(viewport.height / rows)
+	);
+};
+
 export const projectedShadow = ({
 	matrix,
 	input,
@@ -26,6 +77,7 @@ export const projectedShadow = ({
 	layerScale,
 	scale,
 	canvas,
+	viewport,
 }: {
 	matrix: DOMMatrix;
 	input: DOMRect;
@@ -34,12 +86,23 @@ export const projectedShadow = ({
 	layerScale: number;
 	scale: number;
 	canvas: OffscreenCanvas;
+	viewport: Viewport | null;
 }) => {
 	const zoom = projectedShadowScale(matrix, input);
 	if (!zoom) return null;
-	const density = scale * zoom;
+	const density = usesShadowSurface({
+		viewport,
+		width: dimensions.width * layerScale,
+		height: dimensions.height * layerScale,
+	})
+		? 1
+		: scale * zoom;
 	const factor = density / layerScale;
-	if (factor >= 1) return null;
+	if (
+		factor === 1 ||
+		Math.max(canvas.width, canvas.height) * factor + 1 > MAX_LAYER_SIZE
+	)
+		return null;
 
 	// Anchor the sample grid to the element, independent of shadow padding.
 	const x = (layerRect.left - dimensions.left) * density;

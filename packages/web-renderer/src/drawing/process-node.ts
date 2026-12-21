@@ -57,7 +57,7 @@ import {
 	wrapsSingleFill,
 	setOpacity,
 } from './opacity';
-import {projectedShadow} from './projected-shadow';
+import {projectedShadow, shadowSourceScale} from './projected-shadow';
 import {roundToExpandRect} from './round-to-expand-rect';
 import {scaleRect} from './scale-rect';
 import {createSvgClipMask, drawWebKitClipFill} from './svg-clip-mask';
@@ -784,10 +784,22 @@ export const processNode = async ({
 		if (!layer) return {type: 'skip-children'};
 		const {
 			rect: layerRect,
-			scale: layerScale,
+			scale: defaultScale,
 			pixelWidth: layerPixelWidth,
 			pixelHeight: layerPixelHeight,
 		} = layer;
+
+		const shadowInput =
+			is3DPrecomposition &&
+			!fullLayer.projectedRect &&
+			(totalMatrix.m14 || totalMatrix.m24) &&
+			filter?.startsWith('drop-shadow(') &&
+			/Chrome\/|Chromium\//.test(navigator.userAgent)
+				? filterInput
+				: null;
+		const layerScale = shadowInput
+			? shadowSourceScale({matrix: totalMatrix, dimensions, layerRect, scale})
+			: defaultScale;
 
 		const inheritedY = transforms.getTextAncestorY();
 		const outer = transforms.getOuterTranslation();
@@ -996,20 +1008,20 @@ export const processNode = async ({
 
 		// A viewport-filling plane captured at projected density only needs a translation.
 		if (is3DPrecomposition && !fullLayer.projectedRect) {
-			using shadow =
-				filterInput &&
-				filter?.startsWith('drop-shadow(') &&
-				/Chrome\/|Chromium\//.test(navigator.userAgent)
-					? projectedShadow({
-							matrix: totalMatrix,
-							input: filterInput,
-							dimensions,
-							layerRect,
-							layerScale,
-							scale,
-							canvas: drawable,
-						})
-					: null;
+			using shadow = shadowInput
+				? projectedShadow({
+						matrix: totalMatrix,
+						input: shadowInput,
+						viewport: hasHardImageEdges()
+							? null
+							: internalState.getShadowViewport(),
+						dimensions,
+						layerRect,
+						layerScale,
+						scale,
+						canvas: drawable,
+					})
+				: null;
 			const t = handle3dTransform({
 				matrix: totalMatrix,
 				sourceRect: shadow?.rect ?? layerRect,

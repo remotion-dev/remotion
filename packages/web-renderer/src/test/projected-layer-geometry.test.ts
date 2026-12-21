@@ -3,6 +3,8 @@ import {getPrecomposedLayerGeometry} from '../drawing/get-precomposed-layer-geom
 import {
 	projectedShadow,
 	projectedShadowScale,
+	shadowSourceScale,
+	usesShadowSurface,
 } from '../drawing/projected-shadow';
 
 test.each([
@@ -61,6 +63,7 @@ test('keeps the perspective sample grid aligned when the shadow adds padding', (
 	using shadow = projectedShadow({
 		matrix,
 		input: bounds,
+		viewport: {width: 1280, height: 720},
 		dimensions: bounds,
 		layerRect: new DOMRect(-5, -2, 10, 4),
 		layerScale: 1,
@@ -71,4 +74,29 @@ test('keeps the perspective sample grid aligned when the shadow adds padding', (
 	expect(shadow.rect.toJSON()).toEqual(new DOMRect(-6, -2, 12, 4).toJSON());
 	const pixels = shadow.canvas.getContext('2d')!.getImageData(1, 0, 4, 2);
 	expect([...pixels.data]).toEqual(Array(8).fill([100, 50, 20, 255]).flat());
+});
+
+test('rounds the projected source density in output pixels before filtering', () => {
+	const matrix = new DOMMatrix().scale(1.45);
+	matrix.m14 = 0.001;
+	const dimensions = new DOMRect(0, 0, 100, 60);
+	const options = {matrix, dimensions, layerRect: dimensions};
+	expect(shadowSourceScale({...options, scale: 1})).toBe(1);
+	expect(shadowSourceScale({...options, scale: 2})).toBe(3);
+	expect(
+		shadowSourceScale({
+			...options,
+			scale: 2,
+			layerRect: new DOMRect(0, 0, 1800, 2000),
+		}),
+	).toBe(2);
+});
+
+test('retains a single tile at the aligned GPU boundary', () => {
+	const viewport = {width: 1280, height: 720};
+	const layer = {width: 588, height: 384};
+	expect(usesShadowSurface({...layer, viewport})).toBe(false);
+	expect(usesShadowSurface({...layer, viewport, height: 385})).toBe(true);
+	expect(usesShadowSurface({...layer, viewport, width: 641})).toBe(true);
+	expect(usesShadowSurface({...layer, viewport: null})).toBe(true);
 });

@@ -34,6 +34,7 @@ export const makeInternalState = ({
 	signal?: AbortSignal | null;
 	maskImageTimeoutInMilliseconds?: number;
 } = {}) => {
+	let shadowViewport: {width: number; height: number} | null = null;
 	let backgroundPixel: OffscreenCanvasRenderingContext2D | null = null;
 	let maskSurface: OffscreenCanvasRenderingContext2D | null = null;
 	const releaseMaskSurface = () => {
@@ -62,6 +63,14 @@ export const makeInternalState = ({
 	});
 
 	return {
+		// Keep a resize during a media export from changing the shadow grid.
+		getShadowViewport: () => {
+			shadowViewport ??= {
+				width: window.innerWidth,
+				height: window.innerHeight,
+			};
+			return shadowViewport;
+		},
 		textAncestorY: 0,
 		filterRoot: null as Element | null,
 		layoutTranslation: {x: 0, y: 0, scrollRoot: null as Element | null},
