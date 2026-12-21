@@ -363,3 +363,63 @@ test('after a failed caption save, the next caption edit saves against the sourc
 	await editCaption('Hey');
 	expect(savedPatches).toEqual([null, 'Hello']);
 });
+
+test('a failed save does not hide a later save on the same layer', async () => {
+	let failRename: (() => void) | null = null;
+	let saveFreeze: (() => void) | null = null;
+	window.remotion_browserStudio = makeBrowserStudioOperations({
+		saveSequenceProps: (request) =>
+			new Promise((resolve, reject) => {
+				if (request.edits[0]?.key === 'name') {
+					failRename = () => reject(new Error('EACCES: permission denied'));
+				} else {
+					saveFreeze = () => resolve({canUpdate: true, results: []});
+				}
+			}),
+	});
+	const save = (fieldKey: string, value: unknown) =>
+		saveSequenceProps({
+			changes: [
+				{
+					fileName: 'src/Layers.tsx',
+					nodePath,
+					fieldKey,
+					value,
+					defaultValue: null,
+					schema,
+				},
+			],
+			addedKeyframes: null,
+			movedKeyframes: null,
+			setPropStatuses,
+			clientId: 'browser-studio',
+			actionLabel: 'Change prop',
+		});
+	const waitForRequest = async (getSettle: () => (() => void) | null) => {
+		while (getSettle() === null) {
+			await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+		}
+
+		return getSettle() as () => void;
+	};
+
+	const rename = save('name', 'Renamed');
+	const freeze = save('freeze', 12);
+	const rejectRename = await waitForRequest(() => failRename);
+	await act(async () => {
+		rejectRename();
+		await rename;
+	});
+
+	expect(readProp('name')).toEqual(staticStatus('Moved'));
+	expect(readProp('freeze')).toEqual(staticStatus(12));
+
+	const resolveFreeze = await waitForRequest(() => saveFreeze);
+	await act(async () => {
+		resolveFreeze();
+		await freeze;
+	});
+
+	expect(readProp('name')).toEqual(staticStatus('Moved'));
+	expect(readProp('freeze')).toEqual(staticStatus(12));
+});

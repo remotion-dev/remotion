@@ -24,6 +24,7 @@ import {
 	enqueueSavePropChangeWithResult,
 	settleUnsavedStatus,
 	trackUnsavedStatus,
+	type UnsavedEdit,
 } from './save-prop-queue';
 
 export type SetPropStatuses = (
@@ -185,15 +186,17 @@ const saveSequencePropsInternal = (
 
 	const tracked: {
 		nodePath: SequencePropsSubscriptionKey;
-		optimistic: CanUpdateSequencePropsResponse;
+		edit: UnsavedEdit;
 	}[] = [];
 	const setOptimisticPropStatuses: SetPropStatuses = reportResult
 		? setPropStatuses
 		: (nodePath, update) =>
 				setPropStatuses(nodePath, (prev) => {
 					const optimistic = update(prev);
-					trackUnsavedStatus(nodePath, prev, optimistic);
-					tracked.push({nodePath, optimistic});
+					tracked.push({
+						nodePath,
+						edit: trackUnsavedStatus(nodePath, prev, optimistic),
+					});
 					return optimistic;
 				});
 
@@ -290,10 +293,10 @@ const saveSequencePropsInternal = (
 	)
 		.then((response) => {
 			for (const update of effectUpdates) update.acknowledge();
-			for (const {nodePath, optimistic} of tracked) {
+			for (const {nodePath, edit} of tracked) {
 				settleUnsavedStatus({
 					nodePath,
-					optimistic,
+					edit,
 					setPropStatuses,
 					failed: false,
 				});
@@ -307,10 +310,10 @@ const saveSequencePropsInternal = (
 				throw error;
 			}
 
-			for (const {nodePath, optimistic} of tracked) {
+			for (const {nodePath, edit} of tracked) {
 				settleUnsavedStatus({
 					nodePath,
-					optimistic,
+					edit,
 					setPropStatuses,
 					failed: true,
 				});

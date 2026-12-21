@@ -41,61 +41,149 @@ const dropQueue = (
 	}
 };
 
-const unsavedStatuses = new Map<
-	string,
-	{
-		baseline: CanUpdateSequencePropsResponse;
-		latest: CanUpdateSequencePropsResponse;
-		pending: number;
+export type UnsavedEdit = {
+	previous: CanUpdateSequencePropsResponse;
+	optimistic: CanUpdateSequencePropsResponse;
+	pending: boolean;
+};
+
+// A field is either a top-level status field or one entry of `props`.
+type StatusField = {prop: boolean; key: string};
+
+const readField = (
+	status: CanUpdateSequencePropsResponse,
+	field: StatusField,
+): {value: unknown} | null => {
+	const source = (
+		field.prop ? (status as {props?: Record<string, unknown>}).props : status
+	) as Record<string, unknown> | undefined;
+	return source !== undefined && field.key in source
+		? {value: source[field.key]}
+		: null;
+};
+
+const writeField = (
+	status: CanUpdateSequencePropsResponse,
+	field: StatusField,
+	entry: {value: unknown} | null,
+): CanUpdateSequencePropsResponse => {
+	const target: Record<string, unknown> = field.prop
+		? {...(status as {props: Record<string, unknown>}).props}
+		: {...status};
+	if (entry === null) {
+		delete target[field.key];
+	} else {
+		target[field.key] = entry.value;
 	}
->();
+
+	return (
+		field.prop ? {...status, props: target} : target
+	) as CanUpdateSequencePropsResponse;
+};
+
+const sameField = (a: {value: unknown} | null, b: {value: unknown} | null) =>
+	a === null ? b === null : b !== null && a.value === b.value;
+
+const changedFields = ({previous, optimistic}: UnsavedEdit): StatusField[] => {
+	const keysOf = (a: object | undefined, b: object | undefined) => [
+		...new Set([...Object.keys(a ?? {}), ...Object.keys(b ?? {})]),
+	];
+	const previousProps = readField(previous, {prop: false, key: 'props'});
+	const optimisticProps = readField(optimistic, {prop: false, key: 'props'});
+	// Compare props one by one so that edits to different props stay separate.
+	const fields =
+		previousProps !== null && optimisticProps !== null
+			? [
+					...keysOf(previous, optimistic)
+						.filter((key) => key !== 'props')
+						.map((key) => ({prop: false, key})),
+					...keysOf(
+						previousProps.value as object,
+						optimisticProps.value as object,
+					).map((key) => ({prop: true, key})),
+				]
+			: keysOf(previous, optimistic).map((key) => ({prop: false, key}));
+	return fields.filter(
+		(field) =>
+			!sameField(readField(previous, field), readField(optimistic, field)),
+	);
+};
+
+const unsavedEdits = new Map<string, UnsavedEdit[]>();
 
 export const trackUnsavedStatus = (
 	nodePath: SequencePropsSubscriptionKey,
 	previous: CanUpdateSequencePropsResponse,
 	optimistic: CanUpdateSequencePropsResponse,
-): void => {
+): UnsavedEdit => {
 	const key = Internals.makeSequencePropsSubscriptionKey(nodePath);
-	const entry = unsavedStatuses.get(key);
-	unsavedStatuses.set(key, {
-		baseline:
-			entry !== undefined && entry.latest === previous
-				? entry.baseline
-				: previous,
-		latest: optimistic,
-		pending: (entry?.pending ?? 0) + 1,
-	});
+	const edit: UnsavedEdit = {previous, optimistic, pending: true};
+	unsavedEdits.set(key, [...(unsavedEdits.get(key) ?? []), edit]);
+	return edit;
 };
 
+// A failed edit reverts only the fields it changed. If a newer edit on the
+// same layer changed a field too, that edit's value stays and, should it fail
+// later, it reverts to the value from before the failed edit.
 export const settleUnsavedStatus = ({
 	nodePath,
-	optimistic,
+	edit,
 	setPropStatuses,
 	failed,
 }: {
 	nodePath: SequencePropsSubscriptionKey;
-	optimistic: CanUpdateSequencePropsResponse;
+	edit: UnsavedEdit;
 	setPropStatuses: SetPropStatuses;
 	failed: boolean;
 }): void => {
 	const key = Internals.makeSequencePropsSubscriptionKey(nodePath);
-	const entry = unsavedStatuses.get(key);
-	if (entry === undefined) {
+	const edits = unsavedEdits.get(key);
+	const index = edits === undefined ? -1 : edits.indexOf(edit);
+	if (edits === undefined || index === -1) {
 		return;
 	}
 
+	edit.pending = false;
 	if (failed) {
-		const {baseline, latest} = entry;
-		setPropStatuses(nodePath, (current) =>
-			current === latest ? baseline : current,
-		);
-	} else {
-		entry.baseline = optimistic;
+		edits.splice(index, 1);
+		const fieldsToRestore: StatusField[] = [];
+		for (const field of changedFields(edit)) {
+			const newer = edits
+				.slice(index)
+				.find((other) =>
+					changedFields(other).some(
+						(f) => f.prop === field.prop && f.key === field.key,
+					),
+				);
+			if (newer === undefined) {
+				fieldsToRestore.push(field);
+			} else if (newer.pending) {
+				newer.previous = writeField(
+					newer.previous,
+					field,
+					readField(edit.previous, field),
+				);
+			}
+		}
+
+		if (fieldsToRestore.length > 0) {
+			setPropStatuses(nodePath, (current) =>
+				fieldsToRestore.reduce(
+					(status, field) =>
+						sameField(
+							readField(status, field),
+							readField(edit.optimistic, field),
+						)
+							? writeField(status, field, readField(edit.previous, field))
+							: status,
+					current,
+				),
+			);
+		}
 	}
 
-	entry.pending--;
-	if (entry.pending === 0) {
-		unsavedStatuses.delete(key);
+	if (edits.every((other) => !other.pending)) {
+		unsavedEdits.delete(key);
 	}
 };
 
@@ -169,30 +257,30 @@ export const enqueueSavePropChangeWithResult = <TResponse>({
 export const enqueueSavePropChange = <TResponse>(
 	options: EnqueueSaveOptions<TResponse>,
 ): Promise<void> => {
-	let optimistic: CanUpdateSequencePropsResponse | null = null;
+	let edit: UnsavedEdit | null = null;
 	return enqueueSavePropChangeWithResult({
 		...options,
 		applyOptimistic: (prev) => {
-			optimistic = options.applyOptimistic(prev);
-			trackUnsavedStatus(options.nodePath, prev, optimistic);
+			const optimistic = options.applyOptimistic(prev);
+			edit = trackUnsavedStatus(options.nodePath, prev, optimistic);
 			return optimistic;
 		},
 	}).then(
 		() => {
-			if (optimistic !== null) {
+			if (edit !== null) {
 				settleUnsavedStatus({
 					nodePath: options.nodePath,
-					optimistic,
+					edit,
 					setPropStatuses: options.setPropStatuses,
 					failed: false,
 				});
 			}
 		},
 		(err) => {
-			if (optimistic !== null) {
+			if (edit !== null) {
 				settleUnsavedStatus({
 					nodePath: options.nodePath,
-					optimistic,
+					edit,
 					setPropStatuses: options.setPropStatuses,
 					failed: true,
 				});
