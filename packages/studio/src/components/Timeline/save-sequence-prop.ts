@@ -50,7 +50,6 @@ export type SaveSequencePropChange = {
 
 type SaveSequencePropsOptions = {
 	changes: SaveSequencePropChange[];
-	// Saved in the same request, so that one undo brings back both.
 	effectChanges:
 		| {
 				fileName: string;
@@ -242,7 +241,7 @@ const saveSequencePropsInternal = (
 					schema: change.schema,
 				}),
 		});
-		setPropStatuses(change.nodePath, update.applyOptimistic);
+		setOptimisticPropStatuses(change.nodePath, update.applyOptimistic);
 		effectUpdates.push(update);
 	}
 

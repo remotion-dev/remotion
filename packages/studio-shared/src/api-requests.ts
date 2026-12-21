@@ -652,7 +652,6 @@ export type SaveInlineCaptionPatchesRequest = {
 export type SaveSequencePropsRequest = {
 	edits: SaveSequencePropEdit[];
 	captionPatches?: SaveInlineCaptionPatchesRequest[];
-	// Saved with the sequence edits, so that they are undone together.
 	effectEdits: SaveMultipleEffectPropsEdit[] | null;
 	addedKeyframes: AddSequenceKeyframe[] | null;
 	movedKeyframes: {

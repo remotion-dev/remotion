@@ -247,7 +247,7 @@ export const saveSequencePropsHandler: ApiHandler<
 
 		RenderInternals.Log.trace(
 			{indent: false, logLevel},
-			`[save-sequence-props] Received request with ${edits.length} edit(s), ${effectEditsToSave.length} effect edit(s), ${captionPatches.length} caption patch request(s),${keyframesToAdd.length} added keyframe(s), and ${totalKeyframeMoves} moved keyframe(s)`,
+			`[save-sequence-props] Received request with ${edits.length} edit(s), ${effectEditsToSave.length} effect edit(s), ${captionPatches.length} caption patch request(s), ${keyframesToAdd.length} added keyframe(s), and ${totalKeyframeMoves} moved keyframe(s)`,
 		);
 
 		const editGroups = new Map<string, SequencePropEditGroup>();

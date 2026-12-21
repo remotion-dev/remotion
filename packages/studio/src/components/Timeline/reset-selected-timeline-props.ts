@@ -263,6 +263,7 @@ export const resetSelectedTimelineProps = ({
 	);
 
 	const resetPromises: Promise<void>[] = [];
+	let effectChangesSaved = false;
 	const effectChanges = effectPropTargets.flatMap((target) =>
 		target.updates.map((update) => {
 			const {fieldKey, value, defaultValue} = propUpdateToSaveChange(
@@ -303,7 +304,6 @@ export const resetSelectedTimelineProps = ({
 			).values(),
 		];
 		const options = {
-			// Effect params go in the same request, so that one undo brings back all.
 			effectChanges: effectChanges.length > 0 ? effectChanges : null,
 			addedKeyframes: null,
 			movedKeyframes: null,
@@ -331,6 +331,7 @@ export const resetSelectedTimelineProps = ({
 			if (retiming === null) {
 				preview.cancel();
 			} else {
+				effectChangesSaved = true;
 				for (const change of changes)
 					preview.setDragOverrides(
 						change.nodePath,
@@ -365,13 +366,14 @@ export const resetSelectedTimelineProps = ({
 				);
 			}
 		} else {
+			effectChangesSaved = true;
 			resetPromises.push(
 				saveSequenceProps({...options, changes, setPropStatuses}),
 			);
 		}
 	}
 
-	if (sequencePropTargets.length === 0) {
+	if (!effectChangesSaved && effectChanges.length > 0) {
 		resetPromises.push(
 			saveMultipleEffectProps({
 				changes: effectChanges.map((change) => ({
