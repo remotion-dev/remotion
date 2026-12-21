@@ -321,7 +321,7 @@ export const createPaintOrderTraversal = ({
 			const style = transforms.computedStyle;
 			if (
 				fill?.in3DGroup &&
-				transforms.opacity === 1 &&
+				fill.opacity === 1 &&
 				!preserve3d &&
 				style.backfaceVisibility === 'visible' &&
 				(visibility.has(element)

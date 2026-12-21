@@ -2,6 +2,7 @@ import {releaseCrop} from './drawing/draw-cropped-image';
 import type {ImageCropBuffer} from './drawing/draw-cropped-image';
 import {makeProjectedFill} from './drawing/projected-fill';
 import {makeRasterImageLoaderState} from './drawing/raster-image-loader';
+import type {TextGradient} from './drawing/text/transformed-gradient';
 import type {captureSvgVisibility} from './drawing/turn-svg-into-drawable';
 
 type HelperCanvas = {
@@ -74,6 +75,7 @@ export const makeInternalState = ({
 				scope: 'box' | 'subtree',
 			) => (() => void) | null
 		>(),
+		textGradients: new WeakMap<Text, TextGradient>(),
 		visibility: Object.assign(new WeakMap<Element, string>(), {
 			backgrounds: new WeakMap<Element, string>(),
 			svgInstances: new WeakMap<

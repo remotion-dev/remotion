@@ -10,6 +10,7 @@ import {
 } from './expect-native-pixels';
 import {
 	backdropFilter,
+	rotatedGlass,
 	borderedBackdrop,
 	shadowedBackdrop,
 	backdropCaption,
@@ -177,5 +178,43 @@ test.runIf(server.browser === 'chromium')(
 			reference,
 			await actual.blob({format: 'png'}),
 		);
+	},
+);
+
+test.runIf(server.browser === 'chromium')(
+	'rotates the backdrop sampling region with its panel',
+	async () => {
+		await expectNativePixels({
+			columns: 2,
+			cases: [0, 1, 2, 3].map((frame) => ({composition: rotatedGlass, frame})),
+		});
+	},
+);
+
+test.runIf(server.browser === 'chromium')(
+	'keeps a neutral rotated filter sharp and resolves percentage centering',
+	async () => {
+		const render = async (frame: number) =>
+			(
+				await renderStillOnWeb({
+					composition: rotatedGlass,
+					frame,
+					licenseKey: 'free-license',
+					inputProps: {},
+					allowHtmlInCanvas: false,
+				})
+			).blob({format: 'png'});
+		const original = await render(8);
+		const neutral = await render(6);
+		const centered = await render(7);
+		expect(
+			(await compareNativePixels(await render(5), centered)).mismatchedPixels,
+		).toBe(0);
+		expect
+			.soft((await compareNativePixels(original, neutral)).mismatchedPixels)
+			.toBe(0);
+		expect(
+			(await compareNativePixels(original, centered)).mismatchedPixels,
+		).toBeGreaterThan(0);
 	},
 );
