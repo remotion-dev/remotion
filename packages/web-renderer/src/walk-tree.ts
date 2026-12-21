@@ -8,6 +8,11 @@ import {generatedPlane} from './drawing/generated-plane';
 import {isColorTransparent} from './drawing/get-background-fill';
 import {supportsProjectedGroups} from './drawing/has-hard-image-edges';
 import {
+	canApplyCssTransforms,
+	hasTransformCssValue,
+	hasAnyTransformCssValue,
+} from './drawing/has-transform';
+import {
 	getStackLevel,
 	isFlexOrGridContainer,
 	createsStackingContext,
@@ -22,6 +27,33 @@ import {
 	type Plane,
 } from './drawing/sort-planes';
 import type {VisibilitySnapshot} from './internal-state';
+
+// A transformed child can show its own front face even when the parent
+// faces away. Ordinary content is painted on the parent's hidden face.
+const hasIndependentFace = (element: HTMLElement | SVGElement) => {
+	const style = getComputedStyle(element);
+	if (!canApplyCssTransforms({element, computedStyle: style})) return false;
+	if (preserves3d(element, style) || hasTransformCssValue(style)) return true;
+	// A perspective container may project an independently visible descendant.
+	if (style.perspective !== 'none' && element.childElementCount > 0)
+		return true;
+	// Firefox also promotes individual transform properties.
+	const firefox = /Firefox\//.test(navigator.userAgent);
+	if (
+		firefox &&
+		(hasAnyTransformCssValue(style) ||
+			style.translate !== 'none' ||
+			style.transformStyle === 'preserve-3d')
+	)
+		return true;
+	return style.willChange
+		.split(',')
+		.some(
+			(token) =>
+				token.trim() === 'transform' ||
+				(firefox && ['rotate', 'scale', 'translate'].includes(token.trim())),
+		);
+};
 
 export function skipToNextNonDescendant(
 	treeWalker: TreeWalker,
@@ -331,6 +363,7 @@ export const createPaintOrderTraversal = ({
 		planes: Plane<Fragment>[],
 	) => {
 		const preserve3d = is3dContext(element);
+		let hideContent: boolean;
 		let polygon: number[][];
 		let projected: boolean;
 		let face: GroupFace | null = null;
@@ -364,6 +397,11 @@ export const createPaintOrderTraversal = ({
 			}
 
 			const style = transforms.computedStyle;
+			hideContent =
+				preserve3d &&
+				style.backfaceVisibility === 'hidden' &&
+				!isWebKit(navigator.userAgent) &&
+				transforms.totalMatrix.inverse().m33 < 0;
 			if (
 				fill?.in3DGroup &&
 				fill.opacity === 1 &&
@@ -427,10 +465,15 @@ export const createPaintOrderTraversal = ({
 			clip: [],
 		});
 		if (!preserve3d) return;
-		for (const child of getChildren(element) ?? []) {
+		// A display: contents wrapper has no face of its own.
+		const children = hideContent
+			? collectBoxChildren(element, [])
+			: getChildren(element);
+		for (const child of children ?? []) {
 			if (child instanceof HTMLElement || child instanceof SVGElement) {
-				collectPlanes(child, planes);
-			} else {
+				if (!hideContent || hasIndependentFace(child))
+					collectPlanes(child, planes);
+			} else if (!hideContent) {
 				planes.push({
 					item: {
 						face: null,

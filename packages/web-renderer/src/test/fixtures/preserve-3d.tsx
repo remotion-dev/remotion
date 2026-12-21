@@ -239,6 +239,26 @@ const axisAlignedScenes: Record<string, React.ReactNode> = {
 					width: 60,
 				}}
 			/>
+			<div
+				style={{
+					...preserve3d,
+					left: 90,
+					width: 80,
+					backfaceVisibility: 'hidden',
+				}}
+			>
+				A
+				<div style={box('red', {left: 0, width: 36})} />
+				<div style={{display: 'contents'}}>
+					<div
+						style={box('green', {
+							left: 40,
+							width: 36,
+							transform: 'rotateY(180deg)',
+						})}
+					/>
+				</div>
+			</div>
 		</div>
 	),
 	'nested preserve-3d': (
