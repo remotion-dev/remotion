@@ -111,8 +111,13 @@ export const RemotionRoot = () => (
 		// The timeline shows a prop without keyframes while it is selected.
 		const toggles = timeline.getByRole('button', {name: 'Add keyframe'});
 		await expect(toggles).toHaveCount(3);
-		await toggles.first().click();
-		// Edits are saved in order, so this one would show the edit before it.
+		await expect(toggles.first()).toBeDisabled();
+		await toggles.first().hover();
+		await expect(
+			studio.getByText('This property has no value to keyframe', {
+				exact: true,
+			}),
+		).toBeVisible();
 		await toggles.last().click();
 		await expectSource(
 			getSource(left, 'interpolate(frame, [0, 20, 100], [-20, 0, 80])'),

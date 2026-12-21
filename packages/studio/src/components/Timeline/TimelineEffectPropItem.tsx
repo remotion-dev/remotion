@@ -509,7 +509,11 @@ export const TimelineEffectPropItem: React.FC<{
 	}, [getEffectDragOverrides, nodePath, field.effectIndex, field.key]);
 
 	const keyframable =
-		!(propStatus?.status === 'static' && propStatus.canKeyframe === false) &&
+		!(
+			propStatus?.status === 'static' &&
+			propStatus.canKeyframe === false &&
+			propStatus.keyframeUnavailableReason === undefined
+		) &&
 		isSchemaFieldKeyframable({
 			schema: field.effectSchema,
 			key: field.key,

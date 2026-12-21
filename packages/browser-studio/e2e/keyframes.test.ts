@@ -385,6 +385,95 @@ export const Layers: React.FC = () => {
 	});
 });
 
+test('the diamond of an element outside a component, and of rows that share a source', async ({
+	page,
+}) => {
+	let opacity: Keyframes = [
+		[20, 0],
+		[60, 1],
+		[100, 0],
+	];
+	const {expectRows, expectSource, studio, timeline} = await openTimeline({
+		page,
+		getSource: () => `import React from 'react';
+import {AbsoluteFill, interpolate, Sequence, Track, useCurrentFrame} from 'remotion';
+
+const outside = <AbsoluteFill name="Outside" style={{opacity: 0.5}} />;
+
+const Box: React.FC = () => {
+	const frame = useCurrentFrame();
+	return <AbsoluteFill
+		name="Box"
+		style={{
+			opacity: ${formatValue(opacity)}
+		}}
+	/>;
+};
+
+export const Layers: React.FC = () => (
+	<>
+		{outside}
+		<Track name="Top">
+			<Sequence name="First">
+				<Box />
+			</Sequence>
+		</Track>
+		<Track name="Bottom">
+			<Sequence name="Second">
+				<Box />
+			</Sequence>
+		</Track>
+	</>
+);
+`,
+		firstLayer: 'Outside',
+		playhead: 60,
+	});
+
+	await test.step('the diamond of an element outside a component is disabled and says why', async () => {
+		await timeline.getByText('Outside', {exact: true}).click();
+		const toggle = studio
+			.locator('div')
+			.filter({has: studio.getByRole('group', {name: 'Opacity', exact: true})})
+			.filter({has: studio.getByRole('button', {name: 'Add keyframe'})})
+			.last()
+			.getByRole('button', {name: 'Add keyframe'});
+		await expect(toggle).toBeDisabled();
+		await toggle.hover();
+		await expect(
+			studio.getByText(
+				'Keyframes need the element inside a component function',
+				{exact: true},
+			),
+		).toBeVisible();
+		await expectSource();
+	});
+
+	await test.step('the keyframe of two selected rows of the same line is removed once', async () => {
+		for (let i = 0; i < 2; i++) {
+			await timeline
+				.getByRole('button', {name: 'Expand track properties'})
+				.first()
+				.click();
+		}
+
+		await expectRows(['20 60 100', '20 60 100']);
+		const opacityRows = timeline.getByText('Opacity', {exact: true});
+		await opacityRows.first().click();
+		await opacityRows.last().click({modifiers: ['ControlOrMeta']});
+		await timeline
+			.getByRole('button', {name: 'Remove keyframe', exact: true})
+			.first()
+			.click();
+		opacity = [
+			[20, 0],
+			[100, 0],
+		];
+		await expectSource();
+		await expectRows(['20 100', '20 100']);
+	});
+});
+
 test('keyframes of two effects and of a layer in a faster parent', async ({
 	page,
 }) => {

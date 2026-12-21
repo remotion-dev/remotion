@@ -926,9 +926,7 @@ export const getDefaultFrameDisplayOffsetAdjustment = ({
 	const functionPath = findEnclosingFunctionPath(jsxPath);
 
 	if (!functionPath) {
-		// Module-level JSX still has editable static props. There is no local
-		// frame clock to adjust; keyframe insertion validates its own hook scope.
-		return {adjustment: 0, playbackRateAdjustment: 1, canKeyframe: true};
+		return {adjustment: 0, playbackRateAdjustment: 1, canKeyframe: false};
 	}
 
 	let current: recast.types.NodePath | null = jsxPath;
@@ -2444,7 +2442,13 @@ const computeSequencePropsStatusFromAstAndIdentifiers = ({
 		}
 
 		if (!defaultKeyframeDisplayOffsetAdjustment.canKeyframe) {
-			return {...status, canKeyframe: false};
+			return findEnclosingFunctionPath(jsxPath)
+				? {...status, canKeyframe: false}
+				: {
+						...status,
+						canKeyframe: false,
+						keyframeUnavailableReason: 'outside-component-function',
+					};
 		}
 
 		if (
