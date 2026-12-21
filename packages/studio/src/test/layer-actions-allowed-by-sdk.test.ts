@@ -33,13 +33,13 @@ const SERIES_SEQUENCE = 'dev.remotion.remotion.Series.Sequence';
 // Left out of the generated code, because the codemods or the preview break
 // on them today:
 // - <TransitionSeries.Transition>: duplicating one writes two transitions in
-//   a row (L2, issue to be filed).
+//   a row (#14538).
 // - `key` on repeated elements: duplicating a `.map()` element copies the key
-//   (L6, issue to be filed).
+//   (#14542).
 // - A JSX spread after `effects` (#14355).
 // Left out of the generated selections, see `isKnownDuplicationBug()`:
-// - duplicating the last <Series.Sequence> with an infinite duration (L3),
-// - duplicating a layer together with its nested child (L4).
+// - duplicating the last <Series.Sequence> with an infinite duration (#14539),
+// - duplicating a layer together with its nested child (#14540).
 const effectSources = [
 	'brightness({amount: 0.5})',
 	'invert()',
@@ -392,9 +392,9 @@ test(
 				if (
 					paths.some((path) => paths.some((other) => isAncestor(other, path)))
 				) {
-					count('duplicate: left out, parent and child (L4)');
+					count('duplicate: left out, parent and child (#14540)');
 				} else if (infinite) {
-					count('duplicate: left out, infinite Series clip (L3)');
+					count('duplicate: left out, infinite Series clip (#14539)');
 				} else if (unique.length > 0) {
 					const result = duplicateNodes({
 						project,
@@ -686,8 +686,8 @@ test(
 			'duplicate: nothing-selected',
 			'duplicate: written, 1 nodes',
 			'duplicate: written, 2 nodes',
-			'duplicate: left out, parent and child (L4)',
-			'duplicate: left out, infinite Series clip (L3)',
+			'duplicate: left out, parent and child (#14540)',
+			'duplicate: left out, infinite Series clip (#14539)',
 			'duplicate effects: nothing-selected',
 			'duplicate effects: not-editable',
 			'duplicate effects: written, all',
