@@ -216,7 +216,7 @@ test.runIf(server.browser === 'chromium')(
 	},
 );
 
-const TranslatedPanel = () => (
+const TranslatedPanel = ({rounded = false}: {readonly rounded?: boolean}) => (
 	<div style={{position: 'absolute', translate: '0.5px', left: 4, top: 4}}>
 		<div
 			style={{
@@ -224,6 +224,7 @@ const TranslatedPanel = () => (
 				translate: '0.5px',
 				width: 80,
 				height: 56,
+				borderRadius: rounded ? 8 : 0,
 				background: '#13579b',
 				backdropFilter: 'invert(1)',
 			}}
@@ -267,22 +268,77 @@ const HiddenPanel = () => (
 	</>
 );
 
+const RoundedPanel = () => (
+	<div style={{position: 'absolute', inset: 0, background: 'white'}}>
+		<TranslatedPanel rounded />
+	</div>
+);
+const Edge = ({rounded = false}: {readonly rounded?: boolean}) => (
+	<div style={{position: 'absolute', inset: 0, background: '#13579b'}}>
+		<div
+			style={{
+				position: 'absolute',
+				left: rounded ? 20 : 24.5,
+				top: 0,
+				width: 23,
+				height: 32,
+				overflow: 'hidden',
+				background: '#13579b',
+				backdropFilter: 'invert(1)',
+			}}
+		>
+			<div
+				style={{
+					position: 'absolute',
+					left: rounded ? -16 : -15.5,
+					top: 2,
+					width: 40,
+					height: 28,
+					borderRadius: rounded ? 6 : 0,
+					backdropFilter: 'blur(4px) invert(1)',
+				}}
+			/>
+		</div>
+	</div>
+);
+const RoundedEdge = () => <Edge rounded />;
+const HalfEdge = () => <Edge />;
 test.runIf(server.browser === 'chromium')(
-	'preserves ancestor translations and hidden content in nested backdrop roots',
+	'preserves translation, visibility and rounded clips in nested backdrop roots',
 	async () => {
 		await expectNativePixels({
 			columns: 2,
-			cases: [TranslatedPanel, HiddenPanel].map((component) => ({
-				composition: {
-					id: component.name,
-					width: 96,
-					height: 72,
-					fps: 30,
-					durationInFrames: 1,
-					component,
-				},
-				frame: 0,
-			})),
+			cases: [TranslatedPanel, HiddenPanel, RoundedPanel, RoundedEdge].map(
+				(component) => ({
+					composition: {
+						id: component.name,
+						width: 88,
+						height: 64,
+						fps: 30,
+						durationInFrames: 1,
+						component,
+					},
+					frame: 0,
+				}),
+			),
+		});
+	},
+);
+
+test.runIf(server.browser === 'chromium')(
+	'aligns both edges of a fractional backdrop root at double resolution',
+	async () => {
+		await expectNativePixels({
+			composition: {
+				id: 'HalfEdge',
+				width: 48,
+				height: 32,
+				fps: 30,
+				durationInFrames: 1,
+				component: HalfEdge,
+			},
+			frame: 0,
+			scale: 2,
 		});
 	},
 );

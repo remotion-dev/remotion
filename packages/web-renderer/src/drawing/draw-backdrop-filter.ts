@@ -263,6 +263,7 @@ export const getBackdropBlurPlan = ({
 };
 
 type BackdropOptions = {
+	roundedBox?: DOMRect;
 	colorState: InternalState | null;
 	context: OffscreenCanvasRenderingContext2D;
 	ownerDocument: Document;
@@ -509,6 +510,7 @@ const splitBackdropBlur = (filter: string) => {
 };
 
 export const drawBackdropBlur = async ({
+	roundedBox,
 	colorState,
 	radius,
 	tint,
@@ -636,11 +638,23 @@ export const drawBackdropBlur = async ({
 		}
 
 		if (radius > 0) {
-			const layer = new OffscreenCanvas(width, height);
+			// Clip the blur input without moving the rounded corners of the original panel.
+			const box = roundedBox ?? new DOMRect(left, top, width, height);
+			if (
+				roundedBox &&
+				(![box.left, box.top, box.width, box.height].every(Number.isInteger) ||
+					box.width + 4 > 16384 ||
+					box.height + 4 > 16384 ||
+					(box.width + 4) * (box.height + 4) > 16 * 1024 ** 2)
+			)
+				return false;
+			const layer = new OffscreenCanvas(box.width, box.height);
 			try {
 				const paint = layer.getContext('2d');
 				if (!paint) return false;
-				if (resized) paint.drawImage(resized, 0, 0);
+				const dx = left - box.left;
+				const dy = top - box.top;
+				if (resized) paint.drawImage(resized, dx, dy);
 				else
 					paint.drawImage(
 						backdrop,
@@ -648,8 +662,8 @@ export const drawBackdropBlur = async ({
 						padding,
 						x.size,
 						y.size,
-						0,
-						0,
+						dx,
+						dy,
 						width,
 						height,
 					);
@@ -657,8 +671,8 @@ export const drawBackdropBlur = async ({
 					paint,
 					sampleEdges: null,
 					context,
-					left,
-					top,
+					left: box.left,
+					top: box.top,
 					radius,
 					tint,
 					border,

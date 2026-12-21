@@ -133,14 +133,30 @@ const nestedBounds = (
 		bounds.height = Math.max(bounds.height, paintBottom - bounds.top);
 	}
 
-	// Snap outwards on the destination grid, preserving visible overflow.
-	const x = Math.max(0, Math.floor((bounds.left - parent.left) * scale));
-	const y = Math.max(0, Math.floor((bounds.top - parent.top) * scale));
+	// Include the root's snapped layout edges as well as overflowing paint.
+	// At double resolution a half CSS pixel can add a whole device column.
+	const root = element.getBoundingClientRect();
+	const x = Math.max(
+		0,
+		Math.floor(
+			(Math.min(bounds.left, Math.round(root.left)) - parent.left) * scale,
+		),
+	);
+	const y = Math.max(
+		0,
+		Math.floor(
+			(Math.min(bounds.top, Math.round(root.top)) - parent.top) * scale,
+		),
+	);
 	const right = Math.ceil(
-		(Math.min(bounds.right, parent.right) - parent.left) * scale,
+		(Math.min(Math.max(bounds.right, Math.round(root.right)), parent.right) -
+			parent.left) *
+			scale,
 	);
 	const bottom = Math.ceil(
-		(Math.min(bounds.bottom, parent.bottom) - parent.top) * scale,
+		(Math.min(Math.max(bounds.bottom, Math.round(root.bottom)), parent.bottom) -
+			parent.top) *
+			scale,
 	);
 	const width = right - x;
 	const height = bottom - y;
@@ -166,6 +182,7 @@ const nestedBounds = (
 };
 
 export const drawElement = async ({
+	getBackdropState,
 	waitForPageResponsiveness,
 	shadowBox,
 	rect,
@@ -183,6 +200,7 @@ export const drawElement = async ({
 	scale,
 	hidden = false,
 }: {
+	getBackdropState: (tinted: boolean) => InternalState;
 	shadowBox: (() => void) | null;
 	rect: DOMRect;
 	computedStyle: CSSStyleDeclaration;
@@ -222,6 +240,13 @@ export const drawElement = async ({
 			return {cleanupAfterChildren: null};
 	}
 
+	if (
+		scale > 1 &&
+		internalState.backdropRoot?.element === element &&
+		totalMatrix.isIdentity &&
+		!hasCssTransform
+	)
+		rect = snapGradientBox(rect);
 	let borderBox = rect;
 	let blurred =
 		internalState.backdropRoot?.element === element &&
@@ -273,7 +298,7 @@ export const drawElement = async ({
 		// transforms separate so subpixel translations retain their displacement.
 		const panel =
 			!hasCssTransform &&
-			scale === 1 &&
+			(scale === 1 || (bounds && totalMatrix.isIdentity)) &&
 			(bounds ||
 				internalState.backdropRoot ||
 				(chromiumBackdrop &&
@@ -332,7 +357,6 @@ export const drawElement = async ({
 			root &&
 			root.contains(element) &&
 			!colorFilter &&
-			!radius &&
 			totalMatrix.isIdentity
 		) {
 			const style = getComputedStyle(root);
@@ -355,23 +379,32 @@ export const drawElement = async ({
 					edge.width + 2 * margin,
 					edge.height + 2 * margin,
 				);
+
+				// The reference browser snaps layout edges before scaling.
+				const x = clipX ? Math.round(clip.left - parentRect.left) : panel.x;
+				const y = clipY ? Math.round(clip.top - parentRect.top) : panel.y;
 				sample = getNarrowerRect({
 					firstRect: panel,
 					secondRect: new DOMRect(
-						clipX ? Math.round(clip.left - parentRect.left) : panel.x,
-						clipY ? Math.round(clip.top - parentRect.top) : panel.y,
-						clipX
-							? Math.round(clip.right) - Math.round(clip.left)
-							: panel.width,
-						clipY
-							? Math.round(clip.bottom) - Math.round(clip.top)
-							: panel.height,
+						x,
+						y,
+						clipX ? Math.round(clip.right - parentRect.left) - x : panel.width,
+						clipY ? Math.round(clip.bottom - parentRect.top) - y : panel.height,
 					),
 				});
 			}
 		}
 
 		blurred = await drawBackdrop({
+			roundedBox:
+				radius > 0 && sample !== panel
+					? new DOMRect(
+							left * scale,
+							top * scale,
+							panel.width * scale,
+							panel.height * scale,
+						)
+					: undefined,
 			colorState: chromiumBackdrop ? internalState : null,
 			paintCaption: contained
 				? {
@@ -382,10 +415,7 @@ export const drawElement = async ({
 								context: ctx,
 								parentRect: box,
 								scale,
-								internalState: {
-									...internalState,
-									backdropRoot: {element, tinted: true},
-								},
+								internalState: getBackdropState(true),
 								logLevel,
 								onlyBackgroundClipText: false,
 								onlyRoot: false,
