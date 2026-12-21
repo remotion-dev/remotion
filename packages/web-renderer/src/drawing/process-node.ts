@@ -1257,10 +1257,10 @@ export const processNode = async ({
 			? gradientDepth(element, computedStyle, totalMatrix)
 			: null;
 		const canvasGroup = filter && isCanvasFilterGroup(element, filter);
-		// Rasterize rotated text in device space before applying group opacity.
+		// Rasterize rotated text and aligned cover images before applying opacity.
 		// The inner walk must see the rotation, so only move a transform
 		// owned by the layer root. Ancestors are outside that walk.
-		const rotatedText =
+		const canRotateLayer =
 			unfilteredOpacity &&
 			needsGroup &&
 			!preserve3d &&
@@ -1273,9 +1273,31 @@ export const processNode = async ({
 			totalMatrix.b === -totalMatrix.c &&
 			transforms.ownTransformOnly &&
 			/Chrome\/|Chromium\//.test(userAgent) &&
-			element instanceof HTMLElement &&
-			Boolean(element.textContent?.trim());
-		if (rotatedText) {
+			element instanceof HTMLElement;
+		const coverChild =
+			canRotateLayer && element.childElementCount === 1
+				? element.firstElementChild
+				: null;
+		const coverStyle =
+			coverChild instanceof HTMLImageElement
+				? getComputedStyle(coverChild)
+				: null;
+		const rotatedLayer =
+			canRotateLayer &&
+			(Boolean(element.textContent?.trim()) ||
+				(coverChild instanceof HTMLImageElement &&
+					coverStyle !== null &&
+					coverStyle.transform === 'none' &&
+					coverStyle.rotate === 'none' &&
+					coverStyle.scale === 'none' &&
+					canSnapCover({
+						image: coverChild,
+						style: coverStyle,
+						box: coverChild.getBoundingClientRect(),
+						matrix: totalMatrix,
+						context,
+					})));
+		if (rotatedLayer) {
 			transforms.restore();
 			precomposeRect = roundToExpandRect(visibleRect);
 			totalMatrix = new DOMMatrix();
@@ -1971,7 +1993,7 @@ export const processNode = async ({
 
 			if (
 				(finalOpacity ||
-					rotatedText ||
+					rotatedLayer ||
 					(plainOpacity &&
 						needsGroup &&
 						// Direct text needs the same group rounding as text inside a span.

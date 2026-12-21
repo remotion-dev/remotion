@@ -129,10 +129,10 @@ for (const frame of [0, 1]) {
 	});
 }
 
-test('rotated captions keep glyph coverage while fading', async (t) => {
+test('rotated captions and cover images keep sharp edges while fading', async (t) => {
 	if (t.task.file.projectName !== 'chromium') return t.skip();
 	await expectNativePixels({
-		columns: 4,
+		columns: 3,
 		cases: Array.from(
 			{length: rotatedCaption.durationInFrames},
 			(_, frame) => ({composition: rotatedCaption, frame}),
