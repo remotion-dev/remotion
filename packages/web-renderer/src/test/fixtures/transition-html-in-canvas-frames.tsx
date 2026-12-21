@@ -1,10 +1,11 @@
+import {Video} from '@remotion/media';
 import {
 	linearTiming,
 	makeHtmlInCanvasPresentation,
 	TransitionSeries,
 } from '@remotion/transitions';
 import React from 'react';
-import {AbsoluteFill, useCurrentFrame} from 'remotion';
+import {AbsoluteFill, staticFile, useCurrentFrame} from 'remotion';
 
 export const sceneAColor = (frame: number) => (frame * 37 + 17) % 255;
 export const sceneBColor = (frame: number) => (frame * 53 + 29) % 255;
@@ -61,7 +62,7 @@ const SceneB: React.FC = () => {
 	);
 };
 
-const Component: React.FC = () => {
+const Component: React.FC<{readonly video?: boolean}> = ({video = false}) => {
 	return (
 		<TransitionSeries>
 			<TransitionSeries.Sequence durationInFrames={30}>
@@ -72,7 +73,21 @@ const Component: React.FC = () => {
 				timing={linearTiming({durationInFrames: 10})}
 			/>
 			<TransitionSeries.Sequence durationInFrames={30}>
-				<SceneB />
+				{video ? (
+					<Video
+						objectFit="cover"
+						muted
+						src={staticFile('video.mp4') + '?transition-video'}
+						style={{
+							width: '100%',
+							height: '100%',
+							// Make any decoded picture white, leaving an empty canvas transparent.
+							filter: 'brightness(0) invert(1)',
+						}}
+					/>
+				) : (
+					<SceneB />
+				)}
 			</TransitionSeries.Sequence>
 		</TransitionSeries>
 	);
@@ -80,6 +95,7 @@ const Component: React.FC = () => {
 
 export const transitionHtmlInCanvasFrames = {
 	component: Component,
+	defaultProps: {video: false},
 	id: 'transition-html-in-canvas-frames',
 	width: 200,
 	height: 100,
