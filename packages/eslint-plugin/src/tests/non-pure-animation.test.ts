@@ -26,6 +26,11 @@ ruleTester.run('non-pure-animation', rule, {
 		`<div className="translate-x-4 rotate-45" />`,
 		`<div className="duration-300" />`, // duration without transition is fine
 		`<div className="ease-in-out" />`, // easing without transition is fine,
+		// Destructured bindings are not style properties
+		`const pick = ({transition}) => transition`,
+		`const {transition: t} = props`,
+		`const {transition = 'none'} = props`,
+		`const {style: {transition}} = props`,
 	],
 	invalid: [
 		{

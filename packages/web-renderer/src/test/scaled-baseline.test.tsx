@@ -2,7 +2,10 @@ import {expect, test} from 'vitest';
 import '../symbol-dispose';
 import {renderStillOnWeb} from '../render-still-on-web';
 import {expectNativePixels} from './expect-native-pixels';
-import {scaledBaseline as composition} from './fixtures/scaled-baseline';
+import {
+	baselineForFrame,
+	scaledBaseline as composition,
+} from './fixtures/scaled-baseline';
 import {compareNativePixels, countNativePixels} from './native-reference';
 
 // Each frame already spans four font sizes and four fractional baselines.
@@ -28,7 +31,11 @@ test.for([
 			return;
 		}
 
-		await expectNativePixels({composition, frame, scale});
+		await expectNativePixels({
+			composition: baselineForFrame(frame),
+			frame,
+			scale,
+		});
 	},
 );
 

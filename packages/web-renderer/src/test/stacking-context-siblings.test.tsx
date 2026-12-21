@@ -47,19 +47,16 @@ test.runIf(server.browser === 'chromium')(
 	},
 );
 
-test.for(
-	Array.from({length: mixedLayers.durationInFrames}, (_, frame) => frame),
-)(
-	'paints captions above in-flow images and respects negative and grid layers at frame %i',
-	async (frame, t) => {
-		if (t.task.file.projectName !== 'chromium') {
-			t.skip();
-			return;
-		}
-
-		await page.viewport(mixedLayers.width, mixedLayers.height);
-
-		await expectNativePixels({composition: mixedLayers, frame, scale: 1});
+test.runIf(server.browser === 'chromium')(
+	'paints captions above in-flow images and respects negative and grid layers',
+	async () => {
+		await expectNativePixels({
+			columns: 2,
+			cases: Array.from({length: mixedLayers.durationInFrames}, (_, frame) => ({
+				composition: mixedLayers,
+				frame,
+			})),
+		});
 	},
 );
 

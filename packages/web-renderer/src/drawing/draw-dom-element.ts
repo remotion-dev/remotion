@@ -471,7 +471,7 @@ const drawReplacedElement = async ({
 			? {width: drawable.naturalWidth, height: drawable.naturalHeight}
 			: {width: drawable.width, height: drawable.height};
 
-	const needsSnapOrigin =
+	const fitted =
 		objectFit === 'contain' ||
 		objectFit === 'cover' ||
 		objectFit === 'scale-down';
@@ -479,10 +479,17 @@ const drawReplacedElement = async ({
 	// Keep fractional-scale sampling and transformed bounds unchanged.
 	const snapFirefoxCanvas =
 		drawable instanceof HTMLCanvasElement &&
-		needsSnapOrigin &&
+		fitted &&
 		/Firefox\//.test(userAgent) &&
 		preservesPixelGrid(contextToDraw.getTransform()) &&
 		!hasTranslatedBounds(drawable, null);
+	// Resolve length offsets against the unsnapped fill box, then align
+	// the bitmap and its clip together in layout space.
+	const fillCanvas =
+		drawable instanceof HTMLCanvasElement && objectFit === 'fill';
+	const defaultFill = fillCanvas && computedStyle.objectPosition === '50% 50%';
+	const needsSnapOrigin =
+		fitted || (fillCanvas && !defaultFill && Boolean(snapLayoutBox));
 	const chromiumCanvas =
 		drawable instanceof HTMLCanvasElement &&
 		isChromium &&
@@ -491,7 +498,10 @@ const drawReplacedElement = async ({
 	// Chromium aligns the content edges in layout space before painting.
 	// Keep the fitted canvas path below responsible for its own snapping.
 	const dimensions =
-		inset && isChromium && snapLayoutBox && !(chromiumCanvas && needsSnapOrigin)
+		(inset || defaultFill) &&
+		isChromium &&
+		snapLayoutBox &&
+		!(chromiumCanvas && needsSnapOrigin)
 			? snapLayoutBox(content)
 			: content;
 	if (dimensions.width <= 0 || dimensions.height <= 0) return;

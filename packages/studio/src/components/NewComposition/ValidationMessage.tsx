@@ -1,6 +1,11 @@
 import type {SVGProps} from 'react';
 import React, {useMemo} from 'react';
-import {FAIL_COLOR, WARNING_COLOR, WHITE} from '../../helpers/colors';
+import {
+	FAIL_COLOR,
+	LIGHT_TEXT,
+	WARNING_COLOR,
+	WHITE,
+} from '../../helpers/colors';
 import {Row, Spacing} from '../layout';
 
 export const WarningTriangle: React.FC<SVGProps<SVGSVGElement>> = (props) => {
@@ -47,6 +52,11 @@ const compactLabel: React.CSSProperties = {
 	fontSize: 12,
 };
 
+const compactWarningLabel: React.CSSProperties = {
+	...compactLabel,
+	color: LIGHT_TEXT,
+};
+
 type ValidationMessageSize = 'default' | 'compact';
 
 export const ValidationMessage: React.FC<{
@@ -57,7 +67,12 @@ export const ValidationMessage: React.FC<{
 	readonly size?: ValidationMessageSize;
 }> = ({message, align, type, action, size = 'default'}) => {
 	const iconStyle = size === 'compact' ? compactStyle : style;
-	const labelStyle = size === 'compact' ? compactLabel : label;
+	const labelStyle =
+		size === 'default'
+			? label
+			: type === 'warning'
+				? compactWarningLabel
+				: compactLabel;
 	const finalStyle = useMemo(() => {
 		return {
 			...iconStyle,

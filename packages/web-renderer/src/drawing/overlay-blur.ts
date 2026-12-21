@@ -44,6 +44,8 @@ export const getOverlayBlur = (root: HTMLElement, scale: number) => {
 	const options = {
 		radius: parseFloat(style.borderRadius) * scale,
 		tint: style.backgroundColor,
+		border: null,
+		shadow: null,
 		ownerDocument: panel.ownerDocument,
 		filter: style.backdropFilter,
 		left: (box.x - frame.x) * scale,
@@ -80,7 +82,12 @@ export const getOverlayBlur = (root: HTMLElement, scale: number) => {
 			},
 			async paint(context: OffscreenCanvasRenderingContext2D) {
 				if (
-					!(await drawBackdropBlur({...options, context, paintCaption: null}))
+					!(await drawBackdropBlur({
+						...options,
+						context,
+						colorState: null,
+						paintCaption: null,
+					}))
 				)
 					throw new Error('Unable to apply the backdrop blur');
 			},

@@ -1,6 +1,8 @@
 import type {VisibilitySnapshot} from '../internal-state';
 import {canApplyCssTransforms, isReplacedElement} from './has-transform';
 import {getMaskImageValue} from './mask-image';
+import {instanceInput} from './svg-instance-input';
+import {captureSvgVisibility} from './turn-svg-into-drawable';
 
 const willChangeStackingContextProperties = new Set([
 	'opacity',
@@ -90,17 +92,6 @@ const hasStackingAnimation = (element: Element, style: CSSStyleDeclaration) => {
 	});
 };
 
-// A boxless wrapper never participates as a flex or grid item.
-export const getStackLevel = (element: Element, style: CSSStyleDeclaration) => {
-	if (style.zIndex === 'auto' || style.display === 'contents') return 0;
-	if (
-		style.position === 'static' &&
-		!isFlexOrGridContainer(element.parentElement)
-	)
-		return 0;
-	return Number(style.zIndex);
-};
-
 // https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_positioned_layout/Stacking_context#features_creating_stacking_contexts
 // Every stacking context is an isolated group for mix-blend-mode.
 export const createsStackingContext = (element: Element) => {
@@ -145,6 +136,57 @@ export const createsStackingContext = (element: Element) => {
 			return willChangeStackingContextProperties.has(property);
 		})
 	);
+};
+
+// A transparent host with no other paint can travel with its generated
+// boxes when they all participate at the same positive stack level.
+const generatedStackLevel = (element: Element, style: CSSStyleDeclaration) => {
+	if (
+		!(element instanceof HTMLDivElement) ||
+		element.hasChildNodes() ||
+		style.position === 'static' ||
+		style.display === 'contents' ||
+		style.backgroundImage !== 'none' ||
+		style.borderWidth !== '0px' ||
+		style.boxShadow !== 'none' ||
+		style.outlineStyle !== 'none' ||
+		style.overflow !== 'visible' ||
+		style.backgroundColor !== 'rgba(0, 0, 0, 0)'
+	)
+		return 0;
+	let level = 0;
+	for (const selector of ['::before', '::after']) {
+		const pseudo = getComputedStyle(element, selector);
+		if (
+			pseudo.content === 'none' ||
+			pseudo.content === 'normal' ||
+			pseudo.display === 'none'
+		)
+			continue;
+		const z = Number(pseudo.zIndex);
+		if (
+			pseudo.content !== '""' ||
+			pseudo.position === 'static' ||
+			!(z > 0) ||
+			(level !== 0 && level !== z)
+		)
+			return 0;
+		level = z;
+	}
+
+	return level && !createsStackingContext(element) ? level : 0;
+};
+
+// A boxless wrapper never participates as a flex or grid item.
+export const getStackLevel = (element: Element, style: CSSStyleDeclaration) => {
+	if (style.zIndex === 'auto') return generatedStackLevel(element, style);
+	if (style.display === 'contents') return 0;
+	if (
+		style.position === 'static' &&
+		!isFlexOrGridContainer(element.parentElement)
+	)
+		return 0;
+	return Number(style.zIndex);
 };
 
 // Grouping properties force the used value of transform-style to flat.
@@ -235,16 +277,31 @@ export const getElementsNeedingIsolation = ({
 				// Layout overrides can activate selectors such as svg[style] use.
 				if (child.localName === 'use') {
 					const variables = new Map<string, string>();
+					const root = child.getRootNode();
 					for (const name of computed) {
 						if (!name.startsWith('--')) continue;
-						const value = computed.getPropertyValue(name).trim();
-						if (['visible', 'hidden', 'collapse'].includes(value))
-							variables.set(name, value);
+						// A visibility alias can reference a paint variable in an
+						// unused fallback. Capture its value before layout overrides.
+						// Serialization only copies inputs used by the template.
+						const value =
+							root instanceof Document || root instanceof ShadowRoot
+								? instanceInput(child, root, computed, name)
+								: computed.getPropertyValue(name);
+						if (value) variables.set(name, value);
 					}
 
 					visibility.useVariables.set(child, variables);
 				}
 			}
+
+			// Resolve nested aliases while selectors still see authored attributes.
+			// Transform measurement can add a temporary style to the root SVG.
+			if (element.querySelector('use'))
+				visibility.svgInstances?.set(
+					element,
+					captureSvgVisibility(element, visibility),
+				);
+			else visibility.svgInstances?.delete(element);
 		}
 
 		const opacity = parseFloat(style.opacity);

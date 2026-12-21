@@ -1,4 +1,4 @@
-import {expect, test} from 'vitest';
+import {expect, test, vi} from 'vitest';
 import {page} from 'vitest/browser';
 import {
 	calculateTransforms,
@@ -9,6 +9,7 @@ import {
 	hasHardImageEdges,
 	supportsProjectedGroups,
 } from '../drawing/has-hard-image-edges';
+import {makeProjectedFill} from '../drawing/projected-fill';
 import {renderFramesOnWeb, renderStillOnWeb} from '../render-still-on-web';
 import {createPaintOrderTraversal} from '../walk-tree';
 import {accumulatedTransforms} from './fixtures/accumulated-transforms';
@@ -764,28 +765,48 @@ test('intersecting solid cards split at the painted axis', (t) => {
 	root.append(group);
 	document.body.append(root);
 	t.onTestFinished(() => root.remove());
-	const traversal = createPaintOrderTraversal({
-		interleavedGroups: new WeakSet(),
-		visibility: Object.assign(new WeakMap<Element, string>(), {
-			backgrounds: new WeakMap(),
-			useVariables: new WeakMap(),
-		}),
-		treeWalker: document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT),
-		parentRect: root.getBoundingClientRect(),
-		rootElement: root,
-		acceptNode: () => NodeFilter.FILTER_ACCEPT,
-		onlyBackgroundClipText: false,
-		transformStyleCache: new WeakMap(),
-		isolatedElements: new WeakSet(),
-	});
-	const splits: number[] = [];
-	while (traversal.nextNode()) {
-		for (const line of traversal.takeEnteredPlane()?.clip ?? [])
-			splits.push(line.from[0], line.to[0]);
-	}
+	const getSplits = () => {
+		const traversal = createPaintOrderTraversal({
+			interleavedGroups: new WeakSet(),
+			visibility: Object.assign(new WeakMap<Element, string>(), {
+				backgrounds: new WeakMap(),
+				svgInstances: null,
+				visibleInstances: null,
+				useVariables: new WeakMap(),
+			}),
+			treeWalker: document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT),
+			parentRect: root.getBoundingClientRect(),
+			rootElement: root,
+			acceptNode: () => NodeFilter.FILTER_ACCEPT,
+			onlyBackgroundClipText: false,
+			transformStyleCache: new WeakMap(),
+			isolatedElements: new WeakSet(),
+		});
+		const splits: number[] = [];
+		while (traversal.nextNode()) {
+			for (const line of traversal.takeEnteredPlane()?.clip ?? [])
+				splits.push(line.from[0], line.to[0]);
+		}
 
-	expect(splits.length).toBeGreaterThan(0);
-	for (const x of splits) expect(x).toBeCloseTo(244, 4);
+		return splits;
+	};
+
+	const snapped = getSplits();
+	expect(snapped.length).toBeGreaterThan(0);
+	for (const x of snapped) expect(x).toBeCloseTo(244, 4);
+	// With one edge behind the camera the texture pass uses unsnapped geometry.
+	root.style.perspective = '20px';
+	root.style.width = '160px';
+	root.style.height = '120px';
+	group.style.transform = 'none';
+	const [tilted, flat] = Array.from(group.children) as HTMLElement[];
+	tilted.style.cssText =
+		'position:absolute;left:20.5px;top:30px;width:100px;height:60px;background:red;opacity:0.5;transform:rotateY(30deg)';
+	flat.style.cssText =
+		'position:absolute;inset:0;background:blue;transform:translateZ(0)';
+	const clipped = getSplits();
+	expect(clipped.length).toBeGreaterThan(0);
+	for (const x of clipped) expect(x).toBeCloseTo(70.5, 4);
 });
 
 test('keeps nested motion in measured bounds when an important parent path survives reset', (t) => {
@@ -907,3 +928,860 @@ test('rotated canvas clips paint each covered pixel exactly once', () => {
 		expect(wrong).toBe(0);
 	}
 });
+
+test.for([
+	{zoom: 2, transform: 'rotate(90deg)', origin: '50% 50%'},
+	{zoom: 1.5, transform: 'scale(1.5,1)', origin: '20px 10px'},
+	{zoom: 0.5, transform: 'rotate(180deg)', origin: '40% 60%'},
+	{zoom: 2, transform: 'translate(20px, 10px)', origin: '0px 0px'},
+	{zoom: 1.5, transform: 'translateX(calc(50% + 10px))', origin: '0px 0px'},
+	{zoom: 0.5, transform: 'rotate(90deg) translateX(20px)', origin: '50% 50%'},
+])(
+	'resolves the transform origin in layout pixels at CSS zoom $zoom',
+	({zoom, transform, origin}, t) => {
+		const root = document.createElement('div');
+		root.style.cssText = 'position:fixed;inset:0';
+		const wrapper = document.createElement('div');
+		wrapper.style.zoom = String(zoom);
+		const card = document.createElement('div');
+		card.style.cssText =
+			'position:relative;width:80px;height:60px;left:100px;top:100px';
+		card.style.transform = transform;
+		card.style.transformOrigin = origin;
+		wrapper.append(card);
+		root.append(wrapper);
+		document.body.append(root);
+		t.onTestFinished(() => root.remove());
+		const native = card.getBoundingClientRect();
+		using plan = calculateTransforms({
+			element: card,
+			rootElement: root,
+			transformStyleCache: new WeakMap(),
+			textMeasurement: null,
+			isolated: false,
+		});
+		const {left, top, right, bottom} = plan.dimensions;
+		const points = [
+			[left, top],
+			[right, top],
+			[left, bottom],
+			[right, bottom],
+		].map(([x, y]) => plan.totalMatrix.transformPoint({x, y}));
+		expect(Math.min(...points.map((p) => p.x))).toBe(native.left);
+		expect(Math.min(...points.map((p) => p.y))).toBe(native.top);
+		expect(Math.max(...points.map((p) => p.x))).toBe(native.right);
+		expect(Math.max(...points.map((p) => p.y))).toBe(native.bottom);
+	},
+);
+
+test('matches explicitly doubled boxes when transforming at 2× CSS zoom', async () => {
+	const render = async (zoom: number) => {
+		const unit = 2 / zoom;
+		const component = () => (
+			<div style={{width: 560, height: 300, backgroundColor: 'white'}}>
+				{['rotate(90deg)', 'scale(1.5, 1)', 'rotate(180deg)'].map(
+					(transform, i) => (
+						<div
+							key={transform}
+							style={{
+								position: 'absolute',
+								top: 0,
+								left: 10 + i * 180,
+								width: 180,
+								height: 300,
+							}}
+						>
+							<div
+								style={{
+									zoom,
+									position: 'absolute',
+									left: 20 * unit,
+									top: 45 * unit,
+									width: 50 * unit,
+									height: 60 * unit,
+									backgroundColor: '#245bff',
+									transform,
+									transformOrigin: i === 2 ? '40% 60%' : '50% 50%',
+								}}
+							>
+								<div
+									style={{
+										width: 20 * unit,
+										height: 40 * unit,
+										backgroundColor: '#ffac36',
+									}}
+								/>
+							</div>
+						</div>
+					),
+				)}
+			</div>
+		);
+		const still = await renderStillOnWeb({
+			composition: {
+				id: 'zoomed-origins',
+				width: 560,
+				height: 300,
+				durationInFrames: 1,
+				fps: 30,
+				component,
+			},
+			frame: 0,
+			licenseKey: 'free-license',
+			inputProps: {},
+			allowHtmlInCanvas: false,
+		});
+		return still.blob({format: 'png'});
+	};
+
+	expect(
+		(await compareNativePixels(await render(1), await render(2)))
+			.mismatchedPixels,
+	).toBe(0);
+});
+
+test.for(['translate', 'transform'] as const)(
+	'combines zoomed perspective with %s depth',
+	async (property) => {
+		const render = async (zoom: number) => {
+			const unit = 2 / zoom;
+			const component = () => (
+				<div
+					style={{
+						width: 200 * unit,
+						height: 200 * unit,
+						zoom,
+						perspective: 500 * unit,
+					}}
+				>
+					<div
+						style={{
+							position: 'absolute',
+							left: 60 * unit,
+							top: 60 * unit,
+							width: 80 * unit,
+							height: 80 * unit,
+							backgroundColor: 'red',
+							...(property === 'translate'
+								? {translate: '0px 0px ' + 100 * unit + 'px'}
+								: {
+										transform:
+											'translateX(calc(25% + ' +
+											10 * unit +
+											'px)) translateZ(' +
+											100 * unit +
+											'px)',
+									}),
+						}}
+					/>
+				</div>
+			);
+			const still = await renderStillOnWeb({
+				composition: {
+					id: 'zoomed-depth',
+					width: 400,
+					height: 400,
+					durationInFrames: 1,
+					fps: 30,
+					component,
+				},
+				frame: 0,
+				licenseKey: 'free-license',
+				inputProps: {},
+				allowHtmlInCanvas: false,
+			});
+			return still.blob({format: 'png'});
+		};
+
+		// Both zoom levels can share a sampling defect. Check each against
+		// the projected bounds as well as comparing the two exports.
+		const unzoomed = await render(1);
+		const zoomed = await render(2);
+		expect((await compareNativePixels(unzoomed, zoomed)).mismatchedPixels).toBe(
+			0,
+		);
+		// Perspective scales by 1000 / (1000 - 200) around (200, 200).
+		// The transform list also shifts the face by 60 * 1.25 pixels.
+		const expected = new OffscreenCanvas(400, 400);
+		const ctx = expected.getContext('2d')!;
+		ctx.fillStyle = 'red';
+		ctx.fillRect(property === 'translate' ? 100 : 175, 100, 200, 200);
+		const square = await expected.convertToBlob();
+		for (const frame of [unzoomed, zoomed]) {
+			const {mismatchedPixels, evidence} = await compareNativePixels(
+				square,
+				frame,
+			);
+			expect(mismatchedPixels, evidence ?? property).toBe(0);
+		}
+	},
+);
+
+for (const priority of ['', '!important', 'sheet'])
+	for (const override of [
+		'property: transform',
+		'duration: 3s',
+		'delay: 0.25s',
+		'timing-function: ease-in',
+	]) {
+		test(`preserves variable transitions with an individual ${override} override ${priority}`, async () => {
+			const {host, element} = mountStyleOwnershipSvg();
+			const cache: TransformStyleCache = new WeakMap();
+			const targets = [host, element];
+			if (priority === 'sheet') {
+				const rule = document.createElement('style');
+				rule.textContent =
+					'.important-transform { transform: translateX(5px) !important }';
+				host.append(rule);
+				for (const target of targets)
+					target.classList.add('important-transform');
+			}
+
+			const events: string[] = [];
+			host.addEventListener('transitionrun', (event) =>
+				events.push(event.propertyName),
+			);
+			const sheets = [...document.adoptedStyleSheets];
+			const snapshot = () =>
+				targets.map((target) => {
+					const style = getComputedStyle(target);
+					return [
+						style.transitionProperty,
+						style.transitionDuration,
+						style.transitionDelay,
+						style.transitionTimingFunction,
+						style.transform,
+						target.style.getPropertyPriority('transform'),
+						target.style.getPropertyPriority(
+							'transition-' + override.split(':')[0],
+						),
+					];
+				});
+			try {
+				for (const target of targets)
+					target.style.cssText = `${priority === 'sheet' ? '' : 'transform:translateX(5px) !important;'} --motion: transform 2s linear; transition:var(--motion) ${priority === 'sheet' ? '!important' : priority}; transition-${override} !important`;
+				for (let read = 0; read < 2; read++) {
+					const before = snapshot();
+					const plan = calculateTransforms({
+						element,
+						rootElement: host,
+						transformStyleCache: cache,
+						isolated: false,
+						textMeasurement: null,
+					});
+					try {
+						element.style.setProperty('--unrelated', 'blue', 'important');
+						for (const target of targets)
+							expect(
+								target
+									.getAnimations()
+									.filter((animation) => animation instanceof CSSTransition),
+							).toHaveLength(0);
+					} finally {
+						plan[Symbol.dispose]();
+					}
+
+					expect(snapshot()).toEqual(before);
+					expect(element.style.getPropertyValue('--unrelated').trim()).toBe(
+						'blue',
+					);
+					for (const target of targets) {
+						expect(target.getAnimations()).toHaveLength(0);
+						target.style.setProperty('--motion', 'opacity 4s ease-out');
+					}
+				}
+
+				await new Promise<void>((resolve) =>
+					requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+				);
+				expect(events).toEqual([]);
+				expect([...document.adoptedStyleSheets]).toEqual(sheets);
+				expect(getComputedStyle(element).transitionDuration).toBe(
+					override.startsWith('duration') ? '3s' : '4s',
+				);
+			} finally {
+				host.remove();
+			}
+		});
+	}
+
+for (const scenario of [
+	'path',
+	'path-all',
+	'path-sheet',
+	'path-rule',
+	'path-distance',
+	'translate-inline',
+	'translate-inline-z',
+	'path-identity',
+	'filter',
+	'filter-sheet',
+	'property-rule',
+	'scale',
+	'rotate',
+	'translate-z',
+] as const) {
+	test(`neutralizes ${scenario} with a partially overridden transition`, async (t) => {
+		const host = document.createElement('div');
+		const el = document.createElement('div');
+		const sheet = document.createElement('style');
+		host.append(sheet, el);
+		document.body.append(host);
+		t.onTestFinished(() => host.remove());
+		el.id = 'motion-probe';
+		const cascade = scenario === 'property-rule';
+		sheet.textContent =
+			'#motion-probe {' +
+			{
+				path: '',
+				'path-all': '',
+				'path-identity': 'transform: translateX(0px) !important;',
+				'path-distance': 'offset-distance:80px!important;',
+				'path-rule': 'offset-path:path("M 0 0 V 100") !important;',
+				'translate-inline': 'translate:100px !important;',
+				'translate-inline-z': 'translate:100px !important;',
+				'path-sheet': 'transform: translateX(5px) !important;',
+				filter: 'filter:opacity(0.5);',
+				'filter-sheet': 'filter:opacity(0.5) !important;',
+				'property-rule': 'transition-property:transform !important;',
+				scale: 'scale:2 !important;',
+				rotate: 'rotate:90deg !important;',
+				'translate-z': 'translate:0px 0px 15px !important;',
+			}[scenario] +
+			'}';
+		el.style.cssText = `width:80px;height:40px;transform:translateX(6px);--t:${scenario === 'path' ? 'opacity' : 'all'} 2s;transition:var(--t) ${cascade ? '' : '!important'};transition-timing-function:linear!important`;
+		if (scenario.startsWith('translate-inline'))
+			el.style.setProperty(
+				'translate',
+				scenario === 'translate-inline' ? '5px' : '5px 0px 10px',
+				'important',
+			);
+		if (scenario.startsWith('filter'))
+			el.style.backgroundImage =
+				'linear-gradient(red,red),linear-gradient(blue,blue)';
+		if (scenario.startsWith('path')) {
+			if (scenario !== 'path-rule') el.style.offsetPath = 'path("M 0 0 V 100")';
+			el.style.offsetDistance = '20px';
+			if (scenario === 'path-distance') {
+				el.style.setProperty('--motion', 'path("M 0 0 V 100") 20px auto');
+				el.style.setProperty('offset', 'var(--motion)', 'important');
+			}
+
+			if (
+				!getComputedStyle(el).offsetPath ||
+				getComputedStyle(el).offsetPath === 'none'
+			)
+				return t.skip();
+		}
+
+		const state = () =>
+			[
+				'transform',
+				'offset-path',
+				'filter',
+				'scale',
+				'rotate',
+				'translate',
+				'transition-property',
+			].map((key) => [
+				el.style.getPropertyValue(key),
+				el.style.getPropertyPriority(key),
+				getComputedStyle(el).getPropertyValue(key),
+			]);
+		const original = state();
+		const events: string[] = [];
+		el.addEventListener('transitionrun', (event) =>
+			events.push(event.propertyName),
+		);
+		const cache: TransformStyleCache = new WeakMap();
+		for (let pass = 0; pass < 2; pass++) {
+			{
+				using plan = calculateTransforms({
+					element: el,
+					rootElement: host,
+					isolated: false,
+					textMeasurement: null,
+					transformStyleCache: cache,
+				});
+				expect([plan.dimensions.width, plan.dimensions.height]).toEqual([
+					80, 40,
+				]);
+				expect(new DOMMatrix(getComputedStyle(el).transform).isIdentity).toBe(
+					true,
+				);
+				if (scenario.startsWith('filter')) {
+					expect(plan.precompositing.needsFilterPrecompositing).toBe(
+						'opacity(0.5)',
+					);
+					expect(getComputedStyle(el).filter).toBe('opacity(1)');
+				}
+
+				if (scenario.startsWith('translate-inline'))
+					expect(getComputedStyle(el).translate).toBe('5px');
+				if (scenario === 'translate-z')
+					expect(
+						parseFloat(getComputedStyle(el).translate.split(' ')[2] ?? '0'),
+					).toBe(0);
+				if (scenario.startsWith('path')) expect(plan.totalMatrix.b).toBe(1);
+				if (scenario === 'path-distance')
+					expect(getComputedStyle(el).offsetDistance).toBe('20px');
+			}
+
+			expect(state()).toEqual(original);
+			expect(el.getAnimations()).toHaveLength(0);
+		}
+
+		await new Promise<void>((resolve) =>
+			requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+		);
+		expect(events).toEqual([]);
+	});
+}
+
+test.for(['duration', 'delay'])(
+	'neutralizes an active filter while overriding transition %s',
+	async (mode, t) => {
+		const host = document.createElement('div');
+		const el = document.createElement('div');
+		host.append(el);
+		document.body.append(host);
+		t.onTestFinished(() => host.remove());
+		el.style.cssText = `width:80px;height:40px;background-image:linear-gradient(red,red),linear-gradient(blue,blue);filter:opacity(0);--t:filter 3s linear;transition:var(--t)!important;transition-${mode}:${mode === 'duration' ? '3s' : '0s'}!important`;
+		expect(getComputedStyle(el).filter).toBe('opacity(0)');
+		el.style.filter = 'opacity(1)';
+		const transition = el
+			.getAnimations()
+			.find((a) => a instanceof CSSTransition)!;
+		transition.pause();
+		transition.currentTime = 1500;
+		await transition.ready;
+		const before = getComputedStyle(el).filter;
+		const finished: string[] = [];
+		el.addEventListener('transitionend', (event) =>
+			finished.push(event.propertyName),
+		);
+		expect(before).toBe('opacity(0.5)');
+		{
+			using plan = calculateTransforms({
+				element: el,
+				rootElement: host,
+				isolated: false,
+				textMeasurement: null,
+				transformStyleCache: new WeakMap(),
+			});
+			await new Promise<void>((resolve) =>
+				requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+			);
+			expect(plan.precompositing.needsFilterPrecompositing).toBe(before);
+			expect(getComputedStyle(el).filter).toBe('opacity(1)');
+		}
+
+		expect(getComputedStyle(el).filter).toBe(before);
+		expect(el.getAnimations()).toContain(transition);
+		expect(transition.currentTime).toBe(1500);
+		expect(finished).toEqual([]);
+		transition.currentTime = 750;
+		expect(getComputedStyle(el).filter).toBe('opacity(0.25)');
+	},
+);
+
+test.for(['sample', 'priority', 'rotated'])(
+	'preserves transform transition %s during measurement',
+	async (mode, t) => {
+		const host = document.createElement('div');
+		const el = document.createElement('div');
+		const sheet = document.createElement('style');
+		host.append(sheet, el);
+		document.body.append(host);
+		t.onTestFinished(() => host.remove());
+		el.id = 'transition-probe';
+		const active = mode === 'sample';
+		if (mode === 'priority')
+			sheet.textContent =
+				'#transition-probe { transform:translateX(100px)!important }';
+		el.style.cssText =
+			'width:80px;height:40px;transform-origin:0 0;--t:transform 2s linear;transition:var(--t)!important;' +
+			(active
+				? 'transition-duration:2s!important;transform:translateX(100px)'
+				: 'transition-timing-function:linear!important;transform:translateX(5px)!important');
+		if (mode === 'rotated')
+			el.style.setProperty(
+				'transform',
+				'translateX(5px) rotate(90deg)',
+				'important',
+			);
+		let transition: CSSTransition | undefined;
+		if (active) {
+			expect(new DOMMatrix(getComputedStyle(el).transform).e).toBe(100);
+			el.style.transform = 'translateX(0px)';
+			transition = el.getAnimations().find((a) => a instanceof CSSTransition)!;
+			transition.pause();
+			transition.currentTime = 1000;
+			await transition.ready;
+			// Let the authored transitionrun fire before watching for measurement events.
+			await new Promise<void>((resolve) =>
+				requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+			);
+		}
+
+		const events: string[] = [];
+		el.addEventListener('transitionrun', (e) => events.push(e.propertyName));
+		const expected = active ? 50 : 5;
+		expect(new DOMMatrix(getComputedStyle(el).transform).e).toBe(expected);
+		const {left} = host.getBoundingClientRect();
+		{
+			using plan = calculateTransforms({
+				element: el,
+				rootElement: host,
+				isolated: false,
+				textMeasurement: null,
+				transformStyleCache: new WeakMap(),
+			});
+			expect([plan.dimensions.width, plan.dimensions.height]).toEqual([80, 40]);
+			expect(plan.dimensions.left).toBe(left);
+			expect(plan.totalMatrix.e).toBe(expected);
+		}
+
+		await new Promise<void>((resolve) =>
+			requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+		);
+		expect(events).toEqual([]);
+		expect(new DOMMatrix(getComputedStyle(el).transform).e).toBe(expected);
+		if (transition) {
+			expect(el.getAnimations()).toContain(transition);
+			transition.currentTime = 500;
+			expect(new DOMMatrix(getComputedStyle(el).transform).e).toBe(75);
+		} else expect(el.style.getPropertyPriority('transform')).toBe('important');
+	},
+);
+
+test.for(['clip-path', 'inherit'])(
+	'avoids transition probe side effects for %s',
+	async (mode, t) => {
+		const host = document.createElement('div');
+		const parent = document.createElement('div');
+		const el = document.createElement('div');
+		host.append(parent);
+		parent.append(el);
+		document.body.append(host);
+		t.onTestFinished(() => host.remove());
+		const clip = mode === 'clip-path';
+		const target = clip ? el : parent;
+		target.style.cssText =
+			(clip
+				? 'clip-path: inset(0 round 10px);--t: clip-path 2s allow-discrete;'
+				: 'transform:translateX(5px)!important;--t: transform 2s;') +
+			'transition:var(--t)!important;transition-timing-function:linear!important';
+		el.style.width = '80px';
+		el.style.height = '40px';
+		if (!clip) el.style.translate = 'inherit';
+		const {left} = host.getBoundingClientRect();
+		const events: string[] = [];
+		host.addEventListener('transitionrun', (e) => events.push(e.propertyName));
+		const before = el.getBoundingClientRect().left;
+		{
+			using plan = calculateTransforms({
+				element: el,
+				rootElement: host,
+				isolated: false,
+				textMeasurement: null,
+				transformStyleCache: new WeakMap(),
+			});
+			expect(plan.dimensions.left).toBe(left);
+			expect(plan.totalMatrix.e).toBe(clip ? 0 : 5);
+			if (clip) expect(getComputedStyle(el).clipPath).toBe('none');
+		}
+
+		await new Promise<void>((resolve) =>
+			requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+		);
+		expect(el.getBoundingClientRect().left).toBe(before);
+		expect(events).toEqual([]);
+	},
+);
+test('keeps pseudo-element transition samples during host measurement', async (t) => {
+	const host = document.createElement('div');
+	const el = document.createElement('div');
+	const sheet = document.createElement('style');
+	sheet.textContent = `
+ #pseudo-probe::before {content: ""; display:block; transform:translateX(0px); transition:transform 2s linear}
+ #pseudo-probe.moved::before {transform:translateX(100px)}
+ `;
+	el.id = 'pseudo-probe';
+	el.style.cssText =
+		'width:80px;height:40px;transform:translateX(5px);transition:transform 2s linear';
+	host.append(sheet, el);
+	document.body.append(host);
+	t.onTestFinished(() => host.remove());
+	const position = () =>
+		new DOMMatrix(getComputedStyle(el, '::before').transform).e;
+	expect(position()).toBe(0);
+	el.className = 'moved';
+	const transition = el
+		.getAnimations({subtree: true})
+		.find((a) => a instanceof CSSTransition)!;
+	transition.pause();
+	transition.currentTime = 1000;
+	await transition.ready;
+	expect(position()).toBe(50);
+	// Include the pseudo transition even in engines that only list it for subtree queries.
+	const animations = el.getAnimations.bind(el);
+	el.getAnimations = () => animations({subtree: true});
+	{
+		using plan = calculateTransforms({
+			element: el,
+			rootElement: host,
+			isolated: false,
+			textMeasurement: null,
+			transformStyleCache: new WeakMap(),
+		});
+		expect(plan.totalMatrix.e).toBe(5);
+		expect(position()).toBe(50);
+	}
+
+	transition.currentTime = 500;
+	expect(position()).toBe(25);
+});
+
+test('measures the active offset-path when restoring a variable offset shorthand', async (t) => {
+	if (!CSS.supports('transition-behavior', 'allow-discrete')) return t.skip();
+	const host = document.createElement('div');
+	const el = document.createElement('div');
+	host.append(el);
+	document.body.append(host);
+	t.onTestFinished(() => host.remove());
+	el.style.cssText =
+		'width:80px;height:40px;--path:path("M 80 20 H 120");offset:var(--path);--t:offset-path 2s linear allow-discrete;transition:var(--t)!important;transition-duration:2s!important';
+	const path = getComputedStyle(el).offsetPath;
+	expect(path).not.toBe('none');
+	el.style.setProperty('--path', 'none');
+	const transition = el
+		.getAnimations()
+		.find(
+			(a) =>
+				a instanceof CSSTransition && a.transitionProperty === 'offset-path',
+		);
+	if (!transition) throw new Error('Expected an offset-path transition');
+	transition.pause();
+	transition.currentTime = 500;
+	await transition.ready;
+	expect(getComputedStyle(el).offsetPath).toBe(path);
+	const {left} = host.getBoundingClientRect();
+	expect(el.getBoundingClientRect().left - left).toBe(40);
+	{
+		using plan = calculateTransforms({
+			element: el,
+			rootElement: host,
+			isolated: false,
+			textMeasurement: null,
+			transformStyleCache: new WeakMap(),
+		});
+		expect(plan.totalMatrix.e).toBe(40);
+	}
+
+	expect(el.style.getPropertyValue('offset')).toBe('var(--path)');
+	expect(getComputedStyle(el).offsetPath).toBe(path);
+	expect(el.getAnimations()).toContain(transition);
+	expect(transition.currentTime).toBe(500);
+	transition.currentTime = 1500;
+	expect(getComputedStyle(el).offsetPath).toBe('none');
+});
+
+// Chromium still paints a translucent line when a nearly edge-on panel
+// straddles pixel centers. Four-sample coverage drops that line entirely.
+test.for([
+	'perspective(420px) rotateY(-30deg) rotateX(12deg) scale(0.7)',
+	'translateX(.5px) perspective(420px) rotateY(89.99deg) scale(.7)',
+	'translateY(.5px) perspective(420px) rotateX(89.99deg) scale(.7)',
+])(
+	'preserves the edges of a perspective panel with and without text clipping at %s',
+	async (transform, t) => {
+		if (
+			t.task.file.projectName !== 'chromium' ||
+			hasHardImageEdges() ||
+			!(await navigator.gpu?.requestAdapter())
+		)
+			return t.skip();
+		const Label = ({overflow}: {readonly overflow: 'hidden' | 'visible'}) => (
+			<div
+				style={{
+					position: 'absolute',
+					width: 256,
+					height: 256,
+					overflow,
+					backgroundColor: 'rgb(10, 17, 27)',
+					color: 'white',
+					display: 'flex',
+					alignItems: 'center',
+					justifyContent: 'center',
+					font: 'bold 44px Arial',
+					transform,
+				}}
+			>
+				<div>Title</div>
+			</div>
+		);
+		const panel = {
+			id: 'projected-label',
+			width: 256,
+			height: 256,
+			fps: 30,
+			durationInFrames: 1,
+			component: () => <Label overflow="hidden" />,
+		} as const;
+		await page.viewport(panel.width, panel.height);
+		const reference = await captureNativeReference(panel, 0, {
+			omitBackground: true,
+		});
+		// Without clipping, the same label still fits within the panel.
+		for (const overflow of ['hidden', 'visible'] as const) {
+			const actual = await (
+				await renderStillOnWeb({
+					composition: {
+						...panel,
+						component: () => <Label overflow={overflow} />,
+					},
+					frame: 0,
+					licenseKey: 'free-license',
+					inputProps: {},
+					allowHtmlInCanvas: false,
+				})
+			).blob({format: 'png'});
+			expect(
+				(await compareNativePixels(reference, actual)).mismatchedPixels,
+				overflow,
+			).toBe(0);
+		}
+	},
+);
+
+test('alternates cropped textures and solid panels in one export', async (t) => {
+	if (
+		t.task.file.projectName !== 'chromium' ||
+		!(await navigator.gpu?.requestAdapter())
+	)
+		return t.skip();
+	const controller = new AbortController();
+	using renderer = makeProjectedFill(controller.signal);
+	const target = new OffscreenCanvas(12, 4).getContext('2d')!;
+	const source = new OffscreenCanvas(6, 6).getContext('2d')!;
+	const panel = (x: number) => ({
+		dimensions: new DOMRect(0, 0, 4, 4),
+		matrix: new DOMMatrix().translate(x, 0),
+		opacity: 1,
+		sampleThinStrip: false,
+	});
+	const texture = {canvas: source.canvas, x: 1, y: 1};
+	source.fillStyle = 'red';
+	source.fillRect(1, 1, 4, 4);
+	expect(await renderer.draw(target, [{...panel(0), texture}])).toBe(true);
+	expect(
+		await renderer.draw(target, [{...panel(4), color: 'rgb(0, 255, 0)'}]),
+	).toBe(true);
+	source.fillStyle = 'blue';
+	source.fillRect(1, 1, 4, 4);
+	expect(await renderer.draw(target, [{...panel(8), texture}])).toBe(true);
+	controller.abort();
+	expect(await renderer.draw(target, [{...panel(0), texture}])).toBe(false);
+	const expected = new OffscreenCanvas(12, 4).getContext('2d')!;
+	for (const [i, color] of ['red', 'lime', 'blue'].entries()) {
+		expected.fillStyle = color;
+		expected.fillRect(i * 4, 0, 4, 4);
+	}
+
+	expect(target.getImageData(0, 0, 12, 4).data).toEqual(
+		expected.getImageData(0, 0, 12, 4).data,
+	);
+});
+
+test('leaves textured panels for the existing projection path without a WebGPU adapter', async (t) => {
+	if (!navigator.gpu) return t.skip();
+	const adapter = vi
+		.spyOn(navigator.gpu, 'requestAdapter')
+		.mockResolvedValue(null);
+	try {
+		using renderer = makeProjectedFill(null);
+		const context = new OffscreenCanvas(4, 4).getContext('2d')!;
+		context.fillStyle = 'red';
+		context.fillRect(0, 0, 4, 4);
+		const drawn = await renderer.draw(context, [
+			{
+				texture: {canvas: new OffscreenCanvas(4, 4), x: 0, y: 0},
+				dimensions: new DOMRect(0, 0, 4, 4),
+				matrix: new DOMMatrix(),
+				opacity: 1,
+				sampleThinStrip: false,
+			},
+		]);
+		expect(drawn).toBe(false);
+		expect(Array.from(context.getImageData(1, 1, 1, 1).data)).toEqual([
+			255, 0, 0, 255,
+		]);
+	} finally {
+		adapter.mockRestore();
+	}
+});
+
+test.for([
+	{shadow: '0 -2px red', x: 128, y: 63},
+	{shadow: '0 2px red', x: 128, y: 192},
+	{shadow: '-2px 0 red', x: 63, y: 128},
+	{shadow: '2px 0 red', x: 192, y: 128},
+])(
+	'keeps the $shadow shadow outside a projected panel',
+	async ({shadow, x, y}, t) => {
+		if (
+			t.task.file.projectName !== 'chromium' ||
+			hasHardImageEdges() ||
+			!navigator.gpu
+		)
+			return t.skip();
+		const actual = await (
+			await renderStillOnWeb({
+				composition: {
+					id: 'projected-overflow',
+					width: 256,
+					height: 256,
+					fps: 30,
+					durationInFrames: 1,
+					component: () => (
+						<div
+							style={{
+								position: 'absolute',
+								left: 64,
+								top: 64,
+								width: 128,
+								height: 128,
+								backgroundColor: 'blue',
+								transform:
+									x === 128
+										? 'perspective(600px) rotateY(1deg)'
+										: 'perspective(600px) rotateX(1deg)',
+							}}
+						>
+							<div
+								style={{
+									position: 'absolute',
+									inset: 0,
+									boxShadow: shadow,
+									outlineWidth: 0,
+								}}
+							/>
+						</div>
+					),
+				},
+				frame: 0,
+				licenseKey: 'free-license',
+				inputProps: {},
+				allowHtmlInCanvas: false,
+			})
+		).blob({format: 'png'});
+		const bmp = await createImageBitmap(actual);
+		const ctx = new OffscreenCanvas(256, 256).getContext('2d')!;
+		ctx.drawImage(bmp, 0, 0);
+		bmp.close();
+		expect(Array.from(ctx.getImageData(x, y, 1, 1).data)).toEqual([
+			255, 0, 0, 255,
+		]);
+	},
+);
