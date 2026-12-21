@@ -1,4 +1,4 @@
-import {expect, test} from 'vitest';
+import {expect, test, vi} from 'vitest';
 import {page} from 'vitest/browser';
 import {
 	calculateTransforms,
@@ -9,6 +9,7 @@ import {
 	hasHardImageEdges,
 	supportsProjectedGroups,
 } from '../drawing/has-hard-image-edges';
+import {makeProjectedFill} from '../drawing/projected-fill';
 import {renderFramesOnWeb, renderStillOnWeb} from '../render-still-on-web';
 import {createPaintOrderTraversal} from '../walk-tree';
 import {accumulatedTransforms} from './fixtures/accumulated-transforms';
@@ -1585,3 +1586,202 @@ test('measures the active offset-path when restoring a variable offset shorthand
 	transition.currentTime = 1500;
 	expect(getComputedStyle(el).offsetPath).toBe('none');
 });
+
+// Chromium still paints a translucent line when a nearly edge-on panel
+// straddles pixel centers. Four-sample coverage drops that line entirely.
+test.for([
+	'perspective(420px) rotateY(-30deg) rotateX(12deg) scale(0.7)',
+	'translateX(.5px) perspective(420px) rotateY(89.99deg) scale(.7)',
+	'translateY(.5px) perspective(420px) rotateX(89.99deg) scale(.7)',
+])(
+	'preserves the edges of a perspective panel with and without text clipping at %s',
+	async (transform, t) => {
+		if (
+			t.task.file.projectName !== 'chromium' ||
+			hasHardImageEdges() ||
+			!(await navigator.gpu?.requestAdapter())
+		)
+			return t.skip();
+		const Label = ({overflow}: {readonly overflow: 'hidden' | 'visible'}) => (
+			<div
+				style={{
+					position: 'absolute',
+					width: 256,
+					height: 256,
+					overflow,
+					backgroundColor: 'rgb(10, 17, 27)',
+					color: 'white',
+					display: 'flex',
+					alignItems: 'center',
+					justifyContent: 'center',
+					font: 'bold 44px Arial',
+					transform,
+				}}
+			>
+				<div>Title</div>
+			</div>
+		);
+		const panel = {
+			id: 'projected-label',
+			width: 256,
+			height: 256,
+			fps: 30,
+			durationInFrames: 1,
+			component: () => <Label overflow="hidden" />,
+		} as const;
+		await page.viewport(panel.width, panel.height);
+		const reference = await captureNativeReference(panel, 0, {
+			omitBackground: true,
+		});
+		// Without clipping, the same label still fits within the panel.
+		for (const overflow of ['hidden', 'visible'] as const) {
+			const actual = await (
+				await renderStillOnWeb({
+					composition: {
+						...panel,
+						component: () => <Label overflow={overflow} />,
+					},
+					frame: 0,
+					licenseKey: 'free-license',
+					inputProps: {},
+					allowHtmlInCanvas: false,
+				})
+			).blob({format: 'png'});
+			expect(
+				(await compareNativePixels(reference, actual)).mismatchedPixels,
+				overflow,
+			).toBe(0);
+		}
+	},
+);
+
+test('alternates cropped textures and solid panels in one export', async (t) => {
+	if (
+		t.task.file.projectName !== 'chromium' ||
+		!(await navigator.gpu?.requestAdapter())
+	)
+		return t.skip();
+	const controller = new AbortController();
+	using renderer = makeProjectedFill(controller.signal);
+	const target = new OffscreenCanvas(12, 4).getContext('2d')!;
+	const source = new OffscreenCanvas(6, 6).getContext('2d')!;
+	const panel = (x: number) => ({
+		dimensions: new DOMRect(0, 0, 4, 4),
+		matrix: new DOMMatrix().translate(x, 0),
+		opacity: 1,
+		sampleThinStrip: false,
+	});
+	const texture = {canvas: source.canvas, x: 1, y: 1};
+	source.fillStyle = 'red';
+	source.fillRect(1, 1, 4, 4);
+	expect(await renderer.draw(target, [{...panel(0), texture}])).toBe(true);
+	expect(
+		await renderer.draw(target, [{...panel(4), color: 'rgb(0, 255, 0)'}]),
+	).toBe(true);
+	source.fillStyle = 'blue';
+	source.fillRect(1, 1, 4, 4);
+	expect(await renderer.draw(target, [{...panel(8), texture}])).toBe(true);
+	controller.abort();
+	expect(await renderer.draw(target, [{...panel(0), texture}])).toBe(false);
+	const expected = new OffscreenCanvas(12, 4).getContext('2d')!;
+	for (const [i, color] of ['red', 'lime', 'blue'].entries()) {
+		expected.fillStyle = color;
+		expected.fillRect(i * 4, 0, 4, 4);
+	}
+
+	expect(target.getImageData(0, 0, 12, 4).data).toEqual(
+		expected.getImageData(0, 0, 12, 4).data,
+	);
+});
+
+test('leaves textured panels for the existing projection path without a WebGPU adapter', async (t) => {
+	if (!navigator.gpu) return t.skip();
+	const adapter = vi
+		.spyOn(navigator.gpu, 'requestAdapter')
+		.mockResolvedValue(null);
+	try {
+		using renderer = makeProjectedFill(null);
+		const context = new OffscreenCanvas(4, 4).getContext('2d')!;
+		context.fillStyle = 'red';
+		context.fillRect(0, 0, 4, 4);
+		const drawn = await renderer.draw(context, [
+			{
+				texture: {canvas: new OffscreenCanvas(4, 4), x: 0, y: 0},
+				dimensions: new DOMRect(0, 0, 4, 4),
+				matrix: new DOMMatrix(),
+				opacity: 1,
+				sampleThinStrip: false,
+			},
+		]);
+		expect(drawn).toBe(false);
+		expect(Array.from(context.getImageData(1, 1, 1, 1).data)).toEqual([
+			255, 0, 0, 255,
+		]);
+	} finally {
+		adapter.mockRestore();
+	}
+});
+
+test.for([
+	{shadow: '0 -2px red', x: 128, y: 63},
+	{shadow: '0 2px red', x: 128, y: 192},
+	{shadow: '-2px 0 red', x: 63, y: 128},
+	{shadow: '2px 0 red', x: 192, y: 128},
+])(
+	'keeps the $shadow shadow outside a projected panel',
+	async ({shadow, x, y}, t) => {
+		if (
+			t.task.file.projectName !== 'chromium' ||
+			hasHardImageEdges() ||
+			!navigator.gpu
+		)
+			return t.skip();
+		const actual = await (
+			await renderStillOnWeb({
+				composition: {
+					id: 'projected-overflow',
+					width: 256,
+					height: 256,
+					fps: 30,
+					durationInFrames: 1,
+					component: () => (
+						<div
+							style={{
+								position: 'absolute',
+								left: 64,
+								top: 64,
+								width: 128,
+								height: 128,
+								backgroundColor: 'blue',
+								transform:
+									x === 128
+										? 'perspective(600px) rotateY(1deg)'
+										: 'perspective(600px) rotateX(1deg)',
+							}}
+						>
+							<div
+								style={{
+									position: 'absolute',
+									inset: 0,
+									boxShadow: shadow,
+									outlineWidth: 0,
+								}}
+							/>
+						</div>
+					),
+				},
+				frame: 0,
+				licenseKey: 'free-license',
+				inputProps: {},
+				allowHtmlInCanvas: false,
+			})
+		).blob({format: 'png'});
+		const bmp = await createImageBitmap(actual);
+		const ctx = new OffscreenCanvas(256, 256).getContext('2d')!;
+		ctx.drawImage(bmp, 0, 0);
+		bmp.close();
+		expect(Array.from(ctx.getImageData(x, y, 1, 1).data)).toEqual([
+			255, 0, 0, 255,
+		]);
+	},
+);
