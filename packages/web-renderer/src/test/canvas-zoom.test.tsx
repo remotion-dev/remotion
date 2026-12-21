@@ -69,18 +69,20 @@ test.runIf(server.browser === 'chromium')(
 	},
 );
 
-const FittedChart = () => {
+const FittedChart = ({identity = false}: {readonly identity?: boolean}) => {
 	const index = useCurrentFrame();
 	const frame = index % 5;
-	const fractional = index >= 5;
-	const transform = 'scale(' + [1.125, 1.25, 1.5, 2, 2][frame] + ')';
+	const fractional = identity || index >= 5;
+	const transform = identity
+		? 'scale(1)'
+		: 'scale(' + [1.125, 1.25, 1.5, 2, 2][frame] + ')';
 	return (
 		<div style={{position: 'absolute', inset: 0, background: '#152344'}}>
 			<div
 				style={{
 					position: 'absolute',
-					left: 32.375,
-					top: 16.625,
+					left: identity ? 2.375 : 32.375,
+					top: identity ? 2.625 : 16.625,
 					width: fractional ? 47.5 : 48,
 					height: fractional ? 31.75 : 32,
 					overflow: index === 2 ? 'hidden' : 'visible',
@@ -111,6 +113,24 @@ const FittedChart = () => {
 		</div>
 	);
 };
+
+test.runIf(server.browser === 'chromium')(
+	'keeps fitted canvas edges aligned when a zoom starts at scale(1)',
+	async () => {
+		const initial = {
+			...composition,
+			id: 'InitialZoom',
+			width: 52,
+			height: 36,
+			durationInFrames: 2,
+			component: () => <FittedChart identity />,
+		};
+		await expectNativePixels({
+			columns: 2,
+			cases: [0, 1].map((frame) => ({composition: initial, frame})),
+		});
+	},
+);
 
 const ClippedChart = () => {
 	const index = useCurrentFrame();

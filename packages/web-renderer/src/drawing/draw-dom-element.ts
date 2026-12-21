@@ -542,11 +542,18 @@ const drawReplacedElement = async ({
 	const defaultFill = fillCanvas && computedStyle.objectPosition === '50% 50%';
 	const needsSnapOrigin =
 		fitted || (fillCanvas && !defaultFill && Boolean(snapLayoutBox));
+	// At the start of a zoom the canvas or its parent can have scale(1).
+	// That identity matrix leaves the fitted edges on the layout grid.
 	const chromiumCanvas =
 		drawable instanceof HTMLCanvasElement &&
 		isChromium &&
 		(needsSnapOrigin || !Number.isInteger(contextToDraw.getTransform().a)) &&
-		!hasTranslatedBounds(drawable, null);
+		!hasTranslatedBounds(
+			drawable,
+			fitted && contextToDraw.getTransform().isIdentity
+				? {allowIdentityTransform: true, checkScroll: true}
+				: null,
+		);
 	// Chromium aligns the content edges in layout space before painting.
 	// Keep the fitted canvas path below responsible for its own snapping.
 	const dimensions =
