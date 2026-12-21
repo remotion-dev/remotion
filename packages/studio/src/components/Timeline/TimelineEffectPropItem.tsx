@@ -1,4 +1,4 @@
-import {getEditorPropReset} from '@remotion/sdk';
+import {getEditorKeyframeValueChange, getEditorPropReset} from '@remotion/sdk';
 import {
 	isSchemaFieldHoldOnly,
 	isSchemaFieldKeyframable,
@@ -96,10 +96,18 @@ const TimelineComputedEffectPropValue: React.FC<{
 export const TimelineEffectPropValue: React.FC<{
 	readonly field: EffectSchemaFieldInfo;
 	readonly nodePath: SequencePropsSubscriptionKey;
+	readonly nodePathInfo: SequenceNodePathInfo;
 	readonly validatedLocation: CodePosition;
 	readonly sourceFrame: number;
 	readonly runtimeValueStore: RuntimeValueStore | null;
-}> = ({field, nodePath, validatedLocation, sourceFrame, runtimeValueStore}) => {
+}> = ({
+	field,
+	nodePath,
+	nodePathInfo,
+	validatedLocation,
+	sourceFrame,
+	runtimeValueStore,
+}) => {
 	Internals.useOptimisticEffects(nodePath);
 	const {setEffectDragOverrides, clearEffectDragOverrides, setPropStatuses} =
 		useContext(Internals.VisualModeSettersContext);
@@ -261,13 +269,26 @@ export const TimelineEffectPropValue: React.FC<{
 				return Promise.reject(new Error('Not connected to studio server'));
 			}
 
+			const change = getEditorKeyframeValueChange({
+				nodePathInfo,
+				effectIndex: field.effectIndex,
+				schema: field.effectSchema,
+				key: field.key,
+				propStatus,
+				sourceFrame: frame,
+				value,
+			});
+			if (change === null) {
+				return Promise.reject(new Error('Cannot save'));
+			}
+
 			return callAddEffectKeyframe({
 				fileName: validatedLocation.source,
 				nodePath,
 				effectIndex: field.effectIndex,
 				fieldKey: field.key,
-				sourceFrame: frame,
-				value,
+				sourceFrame: change.operation.frame,
+				value: change.operation.value,
 				schema: field.effectSchema,
 				setPropStatuses,
 				clientId,
@@ -279,6 +300,8 @@ export const TimelineEffectPropValue: React.FC<{
 			field.effectSchema,
 			field.key,
 			nodePath,
+			nodePathInfo,
+			propStatus,
 			setPropStatuses,
 			validatedLocation,
 		],
@@ -389,6 +412,7 @@ export const TimelineEffectPropValue: React.FC<{
 const TimelineEffectPropValueAtCurrentFrame: React.FC<{
 	readonly field: EffectSchemaFieldInfo;
 	readonly nodePath: SequencePropsSubscriptionKey;
+	readonly nodePathInfo: SequenceNodePathInfo;
 	readonly validatedLocation: CodePosition;
 	readonly keyframeDisplayOffset: number;
 	readonly keyframePlaybackRate: number;
@@ -398,6 +422,7 @@ const TimelineEffectPropValueAtCurrentFrame: React.FC<{
 }> = ({
 	field,
 	nodePath,
+	nodePathInfo,
 	validatedLocation,
 	keyframeDisplayOffset,
 	keyframePlaybackRate,
@@ -414,6 +439,7 @@ const TimelineEffectPropValueAtCurrentFrame: React.FC<{
 		<TimelineEffectPropValue
 			field={field}
 			nodePath={nodePath}
+			nodePathInfo={nodePathInfo}
 			validatedLocation={validatedLocation}
 			sourceFrame={getKeyframeSourceFrame({
 				displayFrame: timelinePosition,
@@ -679,6 +705,7 @@ export const TimelineEffectPropItem: React.FC<{
 				<TimelineEffectPropValueAtCurrentFrame
 					field={field}
 					nodePath={nodePath}
+					nodePathInfo={nodePathInfo}
 					validatedLocation={validatedLocation}
 					keyframeDisplayOffset={resolvedKeyframeDisplayOffset}
 					keyframePlaybackRate={keyframePlaybackRate}

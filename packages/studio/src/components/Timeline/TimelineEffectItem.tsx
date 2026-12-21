@@ -1,5 +1,8 @@
 import type {DefaultCodingAgent} from '@remotion/renderer';
-import {getEditorSequenceReorderInsertionIndex} from '@remotion/sdk';
+import {
+	getEditorSequenceReorderInsertionIndex,
+	getTimelineEffectReorderSelection,
+} from '@remotion/sdk';
 import type {EditorPickerId} from '@remotion/studio-shared';
 import React, {
 	createContext,
@@ -347,10 +350,27 @@ export const TimelineEffectItem: React.FC<{
 			return;
 		}
 
-		await deleteEffectsFromSource([
-			{nodePath, effectIndices: [effectIndex], effects},
-		]);
-	}, [deleteDisabled, deleteEffectsFromSource, effectIndex, effects, nodePath]);
+		await deleteEffectsFromSource(
+			[{type: 'sequence-effect', nodePathInfo, i: effectIndex}],
+			() =>
+				effects.map((_, i) => ({
+					canDelete:
+						getProjectedEffectPropStatuses({
+							propStatuses,
+							nodePath,
+							effectIndex: i,
+						}).type === 'can-update-effect',
+				})),
+		);
+	}, [
+		deleteDisabled,
+		deleteEffectsFromSource,
+		effectIndex,
+		effects,
+		nodePath,
+		nodePathInfo,
+		propStatuses,
+	]);
 
 	const onDuplicateEffectFromSource = useCallback(() => {
 		if (deleteDisabled) {
@@ -668,18 +688,10 @@ export const TimelineEffectItem: React.FC<{
 				return;
 			}
 
-			const selectedIndices = currentSelection.current.selectedItems.flatMap(
-				(item) =>
-					item.type === 'sequence-effect' &&
-					timelineSequenceNodePathToKey(
-						item.nodePathInfo.sequenceSubscriptionKey,
-					) === nodePathKey
-						? [item.i]
-						: [],
-			);
-			const effectIndices = selectedIndices.includes(effectIndex)
-				? [...new Set(selectedIndices)].sort((a, b) => a - b)
-				: [effectIndex];
+			const effectIndices = getTimelineEffectReorderSelection({
+				draggedItem: {type: 'sequence-effect', nodePathInfo, i: effectIndex},
+				selectedItems: currentSelection.current.selectedItems,
+			});
 			const dragData = {nodePathKey, effectIndices};
 			clearEffectDropIndicator();
 			currentEffectDrag = dragData;
@@ -690,7 +702,7 @@ export const TimelineEffectItem: React.FC<{
 			);
 			e.stopPropagation();
 		},
-		[canReorder, currentSelection, effectIndex, nodePathKey],
+		[canReorder, currentSelection, effectIndex, nodePathInfo, nodePathKey],
 	);
 
 	const onDragEnd = useCallback(() => {

@@ -1,6 +1,8 @@
-import type { EditorKeyframeEasing } from "@remotion/sdk";
+import {
+  getTimelineKeyframeEasingFunction,
+  type EditorKeyframeEasing,
+} from "@remotion/sdk";
 import React, { useMemo } from "react";
-import { Easing } from "remotion";
 import { cn } from "../../lib/utils";
 import { clamp } from "../inspector/values";
 
@@ -8,32 +10,6 @@ import { clamp } from "../inspector/values";
 const Y_MIN = -0.35;
 const Y_MAX = 1.45;
 const SAMPLES = 48;
-
-const getEasingFunction = (
-  easing: EditorKeyframeEasing,
-): ((progress: number) => number) => {
-  switch (easing.type) {
-    case "linear":
-      return Easing.linear;
-    case "step1":
-      return Easing.step1;
-    case "bezier":
-      return Easing.bezier(easing.x1, easing.y1, easing.x2, easing.y2);
-    case "spring":
-      return Easing.spring({
-        allowTail: easing.allowTail ?? undefined,
-        damping: easing.damping,
-        durationRestThreshold: easing.durationRestThreshold ?? undefined,
-        mass: easing.mass,
-        overshootClamping: easing.overshootClamping,
-        stiffness: easing.stiffness,
-      });
-    default:
-      throw new Error(
-        `Unsupported easing: ${JSON.stringify(easing satisfies never)}`,
-      );
-  }
-};
 
 const getEasingPath = (
   easing: EditorKeyframeEasing,
@@ -51,7 +27,7 @@ const getEasingPath = (
     return `M ${x(0)} ${y(0)} L ${x(1)} ${y(0)} L ${x(1)} ${y(1)}`;
   }
 
-  const fn = getEasingFunction(easing);
+  const fn = getTimelineKeyframeEasingFunction(easing);
   return Array.from({ length: SAMPLES + 1 }, (_, index) => {
     const progress = index / SAMPLES;
     return `${index === 0 ? "M" : "L"} ${x(progress)} ${y(fn(progress))}`;
