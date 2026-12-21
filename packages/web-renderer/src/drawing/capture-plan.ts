@@ -75,7 +75,7 @@ const supportsBlur = (
 	)
 		return false;
 	const radius = parseFloat(style.borderRadius) * scale;
-	if (style.borderRadius !== '0px' && !canRoundBackdrop(style, radius))
+	if (style.borderRadius !== '0px' && !canRoundBackdrop(style, radius, scale))
 		return false;
 	let seekingContainingBlock = false;
 	for (

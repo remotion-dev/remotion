@@ -20,7 +20,10 @@ for (const [i, slope] of [0.02, 0.1, 0.25, 0.3, 0.5, 0.75, 1, 1.2].entries()) {
 	}
 }
 
-export const depthEdges = {...grid(shearCases, 4), id: 'depth-edges'} as const;
+export const depthEdges = {
+	...grid(shearCases, 4, null),
+	id: 'depth-edges',
+} as const;
 
 // Exercise both sides of the pixel-center tie and the subpixel snapping boundary.
 const splitCases: Record<string, React.ReactNode> = {};
@@ -29,4 +32,7 @@ for (const d of [
 	0.507, 0.51, 0.52, 0.55,
 ])
 	splitCases[String(d)] = horizontalSplit(d);
-export const splitEdges = {...grid(splitCases, 4), id: 'split-edges'} as const;
+export const splitEdges = {
+	...grid(splitCases, 4, null),
+	id: 'split-edges',
+} as const;

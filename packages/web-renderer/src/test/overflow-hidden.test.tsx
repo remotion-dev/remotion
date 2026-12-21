@@ -51,11 +51,11 @@ test('Should render overflow: hidden correctly with 3D transform', async () => {
 });
 
 test.runIf(server.browser === 'chromium')(
-	'clips both axes, individual axes, margins and rotated boxes',
+	'clips both axes, individual axes, margins, rotations and scroll containers',
 	async () => {
 		await expectNativePixels({
 			columns: 3,
-			cases: [0, 1, 2, 3, 4, 5, 6, 7, 8].map((frame) => ({
+			cases: [0, 1, 2, 3, 4, 5, 6, 7, 8, 29, 30, 31].map((frame) => ({
 				composition: overflowClip,
 				frame,
 			})),
@@ -109,9 +109,31 @@ test('bounds a clipped blur before allocating its canvas', (t) => {
 	for (const margin of [0, 8]) {
 		if (margin && !CSS.supports('overflow-clip-margin', '8px')) continue;
 		element.style.overflowClipMargin = margin + 'px';
-		const bounds = getPrecomposeRectForFilter({element, filter: 'blur(4px)'});
+		const bounds = getPrecomposeRectForFilter({
+			filterRoot: null,
+			element,
+			filter: 'blur(4px)',
+		});
 		const expected = 124 + 2 * margin;
 		expect([bounds.width, bounds.height]).toEqual([expected, expected]);
+	}
+
+	// A parent captures the filtered scrollport, not its unbounded contents.
+	const parent = document.createElement('div');
+	parent.style.cssText = 'position:absolute;width:100px;height:100px;outline:0';
+	document.body.append(parent);
+	t.onTestFinished(() => parent.remove());
+	parent.append(element);
+	element.style.filter = 'blur(4px)';
+	element.style.background = 'red';
+	for (const overflow of ['auto', 'scroll']) {
+		element.style.overflow = overflow;
+		const outer = getPrecomposeRectForFilter({
+			element: parent,
+			filterRoot: null,
+			filter: 'brightness(0.5)',
+		});
+		expect([outer.width, outer.height]).toEqual([124, 124]);
 	}
 });
 
@@ -129,7 +151,11 @@ test.each(['x', 'y'])(
 		element.append(child);
 		document.body.append(element);
 		try {
-			const bounds = getPrecomposeRectForFilter({element, filter: 'blur(4px)'});
+			const bounds = getPrecomposeRectForFilter({
+				filterRoot: null,
+				element,
+				filter: 'blur(4px)',
+			});
 			expect([bounds.width, bounds.height]).toEqual(
 				axis === 'x' ? [124, 204] : [204, 124],
 			);
