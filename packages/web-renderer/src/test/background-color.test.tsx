@@ -250,23 +250,41 @@ test('retains fractional motion across an integral measured position', async (t)
 		composition: {
 			...backgroundColor,
 			width: 24,
-			height: 24,
+			height: 88,
 			component: () => (
 				<>
-					{[0.5, 0.625, 0.75].map((x, i) => (
-						<div
-							key={x}
-							style={{
-								position: 'absolute',
-								top: i * 8,
-								left: 0.375,
-								translate: x + 'px',
-								width: 10,
-								height: 8,
-								background: 'red',
-							}}
-						/>
-					))}
+					{[0.5, 0.625, 0.75].map((x, i) =>
+						[{translate: x + 'px'}, {transform: 'translateX(' + x + 'px)'}].map(
+							(motion, column) => (
+								<div
+									key={motion.translate ?? motion.transform}
+									style={{
+										position: 'absolute',
+										top: i * 8,
+										left: 0.375 + 12 * column,
+										...motion,
+										width: 10,
+										height: 8,
+										background: 'red',
+									}}
+								/>
+							),
+						),
+					)}
+					<div
+						style={{
+							position: 'absolute',
+							left: 6.375,
+							boxSizing: 'border-box',
+							top: 24,
+							width: 4,
+							height: 4,
+							border: '1px solid black',
+							background: 'red',
+							transformOrigin: '0 0',
+							transform: 'scale(16)',
+						}}
+					/>
 				</>
 			),
 		},
@@ -276,11 +294,20 @@ test('retains fractional motion across an integral measured position', async (t)
 		allowHtmlInCanvas: false,
 	});
 	const ctx = (await result.canvas()).getContext('2d')!;
-	const expected = new OffscreenCanvas(24, 24).getContext('2d')!;
+	const expected = new OffscreenCanvas(24, 88).getContext('2d')!;
 	expected.fillStyle = 'red';
-	for (let i = 0; i < 3; i++) expected.fillRect(0.5 + i / 8, i * 8, 10, 8);
-	expect(ctx.getImageData(0, 0, 24, 24).data).toEqual(
-		expected.getImageData(0, 0, 24, 24).data,
+	for (let i = 0; i < 3; i++) {
+		expected.fillRect(0.5 + i / 8, i * 8, 10, 8);
+		expected.fillRect(12.5 + i / 8, i * 8, 10, 8);
+	}
+
+	// The scaled fill must start at the same fractional edge as its border.
+	expected.translate(6.375, 24);
+	expected.scale(16, 16);
+	expected.fillRect(0, 0, 4, 4);
+	expected.strokeRect(0.5, 0.5, 3, 3);
+	expect(ctx.getImageData(0, 0, 24, 88).data).toEqual(
+		expected.getImageData(0, 0, 24, 88).data,
 	);
 });
 

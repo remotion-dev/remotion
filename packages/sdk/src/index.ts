@@ -125,6 +125,20 @@ export {
 export type {EditorKeyframeSettings} from './keyframe-settings';
 export {getEditorKeyframeChangeOptimisticValue} from './keyframe-optimistic-value';
 export {getTimelineKeyframeDeletions} from './timeline-keyframe-deletion';
+export {
+	getEffectAddition,
+	getEffectCatalog,
+	getTimelineEffectDeletion,
+	getTimelineEffectReorderSelection,
+} from './effects';
+export type {
+	EffectAddition,
+	EffectAdditionReason,
+	TimelineEffectDeletion,
+	TimelineEffectDeletionOptions,
+	TimelineEffectDeletionReason,
+} from './effects';
+export type {EffectCatalogItem} from '@remotion/studio-shared';
 export {startTimelineKeyframeDrag} from './timeline-keyframe-drag';
 export type {
 	TimelineKeyframeDragEnd,

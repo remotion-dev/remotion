@@ -2,6 +2,7 @@ import {releaseCrop} from './drawing/draw-cropped-image';
 import type {ImageCropBuffer} from './drawing/draw-cropped-image';
 import {makeProjectedFill} from './drawing/projected-fill';
 import {makeRasterImageLoaderState} from './drawing/raster-image-loader';
+import type {TextGradient} from './drawing/text/transformed-gradient';
 import type {captureSvgVisibility} from './drawing/turn-svg-into-drawable';
 
 type HelperCanvas = {
@@ -63,9 +64,11 @@ export const makeInternalState = ({
 
 	return {
 		textAncestorY: 0,
+		zoomedCanvas: null as HTMLCanvasElement | null,
 		filterRoot: null as Element | null,
 		layoutTranslation: {x: 0, y: 0, scrollRoot: null as Element | null},
 		disableTextSnap: null as boolean | null,
+		textMaskLayer: null as {host: Element; factor: number} | null,
 		overflowClips: new Set<
 			(
 				context: OffscreenCanvasRenderingContext2D,
@@ -73,6 +76,7 @@ export const makeInternalState = ({
 				scope: 'box' | 'subtree',
 			) => (() => void) | null
 		>(),
+		textGradients: new WeakMap<Text, TextGradient>(),
 		visibility: Object.assign(new WeakMap<Element, string>(), {
 			backgrounds: new WeakMap<Element, string>(),
 			svgInstances: new WeakMap<
@@ -86,6 +90,13 @@ export const makeInternalState = ({
 			host: Element;
 			value: number;
 			applied: boolean;
+		} | null,
+		projectedBackdrop: null as {
+			element: Element;
+			canvas: OffscreenCanvas;
+			parent: DOMRect;
+			rect: DOMRect;
+			matrix: DOMMatrix;
 		} | null,
 		generatedHostMatrix: null as DOMMatrix | null,
 		onBackdropBlurFailure: null as (() => void) | null,
