@@ -36,17 +36,22 @@ test('orders atomic stacking-context siblings', async () => {
 	}
 });
 
-test.runIf(server.browser === 'chromium')(
-	'orders positive z-index layers across wrappers and stacking contexts',
-	async () => {
-		await expectNativePixels({
-			columns: 4,
-			cases: [0, 2, 3, 5, 6, 9, 10, 12, 13, 15, 17, 18, 20, 22, 24, 25].map(
-				(frame) => ({composition: positiveLayers, frame}),
-			),
-		});
-	},
-);
+test('orders stacked layers across wrappers and nested flex and grid items', async () => {
+	const positiveFrames =
+		server.browser === 'chromium'
+			? [0, 2, 3, 5, 6, 9, 10, 12, 13, 15, 17, 18, 20, 22, 24, 25]
+			: [];
+	await expectNativePixels({
+		columns: server.browser === 'chromium' ? 7 : 3,
+		cases: [
+			...positiveFrames.map((frame) => ({composition: positiveLayers, frame})),
+			...Array.from({length: nestedOrder.durationInFrames}, (_, frame) => ({
+				composition: nestedOrder,
+				frame,
+			})),
+		],
+	});
+});
 
 test.runIf(server.browser === 'chromium')(
 	'paints captions above in-flow images and respects negative and grid layers',
@@ -108,14 +113,4 @@ test('applies will-change z-index only where a z-index would take effect', (t) =
 		container.style.display = display;
 		expect(createsStackingContext(child)).toBe(true);
 	}
-});
-
-test('respects nested order only for in-flow flex and grid items', async () => {
-	await expectNativePixels({
-		columns: 3,
-		cases: Array.from({length: nestedOrder.durationInFrames}, (_, frame) => ({
-			composition: nestedOrder,
-			frame,
-		})),
-	});
 });
