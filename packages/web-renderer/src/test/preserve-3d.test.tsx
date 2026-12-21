@@ -13,6 +13,7 @@ import {
 	flattenedOpacityGroups,
 	preserve3dAxisAligned,
 	preserve3dRotated,
+	translucentFaces,
 	viewportZooms,
 } from './fixtures/preserve-3d';
 import {captureNativeReference, compareNativePixels} from './native-reference';
@@ -63,6 +64,7 @@ test(
 			preserve3dAxisAligned,
 			perspectiveHorizon,
 			fractionalZoom,
+			...(!hasHardImageEdges() ? [translucentFaces] : []),
 		]) {
 			// Chromium culls composited planes outside the viewport even when
 			// the screenshot includes the entire element.

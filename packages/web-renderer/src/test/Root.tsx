@@ -241,6 +241,7 @@ import {
 	flattenedOpacityGroups,
 	preserve3dAxisAligned,
 	preserve3dRotated,
+	translucentFaces,
 	viewportZooms,
 } from './fixtures/preserve-3d';
 import {queuedFrameCapturePreview} from './fixtures/queued-frame-capture';
@@ -787,6 +788,7 @@ export const Root: React.FC = () => {
 				<Composition {...depthEdges} />
 				<Composition {...splitEdges} />
 				<Composition {...preserve3dRotated} />
+				<Composition {...translucentFaces} />
 				<Composition {...diagonalCrossings} />
 				<Composition {...fadingCrossings} />
 				<Composition {...perspectiveCrossings} />
