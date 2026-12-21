@@ -215,3 +215,74 @@ test.runIf(server.browser === 'chromium')(
 		});
 	},
 );
+
+const TranslatedPanel = () => (
+	<div style={{position: 'absolute', translate: '0.5px', left: 4, top: 4}}>
+		<div
+			style={{
+				position: 'absolute',
+				translate: '0.5px',
+				width: 80,
+				height: 56,
+				background: '#13579b',
+				backdropFilter: 'invert(1)',
+			}}
+		>
+			<div
+				style={{
+					position: 'absolute',
+					left: 12,
+					top: 8,
+					width: 48,
+					height: 36,
+					backdropFilter: 'invert(1)',
+				}}
+			/>
+		</div>
+	</div>
+);
+
+const HiddenPanel = () => (
+	<>
+		<style>
+			{
+				'.hidden-panel::before {content:"";flex:none;width:24px;height:40px;background:gold;}'
+			}
+		</style>
+		<div
+			className="hidden-panel"
+			style={{
+				position: 'absolute',
+				left: 4,
+				top: 4,
+				width: 80,
+				height: 56,
+				display: 'flex',
+				contentVisibility: 'hidden',
+				backdropFilter: 'invert(1)',
+			}}
+		>
+			<div style={{width: 32, height: 40, backdropFilter: 'invert(1)'}} />
+		</div>
+	</>
+);
+
+test.runIf(server.browser === 'chromium')(
+	'preserves ancestor translations and hidden content in nested backdrop roots',
+	async () => {
+		await expectNativePixels({
+			columns: 2,
+			cases: [TranslatedPanel, HiddenPanel].map((component) => ({
+				composition: {
+					id: component.name,
+					width: 96,
+					height: 72,
+					fps: 30,
+					durationInFrames: 1,
+					component,
+				},
+				frame: 0,
+			})),
+		});
+	},
+);

@@ -56,6 +56,7 @@ const clipBox = (
 const hasLeadingDecoration = (element: Element, style: CSSStyleDeclaration) => {
 	if (
 		!(element instanceof HTMLDivElement) ||
+		style.contentVisibility === 'hidden' ||
 		style.display !== 'flex' ||
 		style.flexDirection !== 'row' ||
 		style.flexWrap !== 'nowrap' ||

@@ -1246,6 +1246,7 @@ export const processNode = async ({
 
 	if (backdrop === 'painted') return {type: 'captured-subtree'};
 	if (backdrop) {
+		const outer = transforms.getOuterTranslation();
 		const layer = await createLayer({
 			element,
 			cutout: backdrop,
@@ -1255,6 +1256,13 @@ export const processNode = async ({
 			internalState: {
 				...internalState,
 				backdropRoot: {element, tinted: false},
+				// This layer starts a new transform walk at the panel. Retain the
+				// translation above it so descendants snap in the same layout space.
+				layoutTranslation: {
+					scrollRoot: internalState.layoutTranslation.scrollRoot ?? rootElement,
+					x: internalState.layoutTranslation.x + outer.x,
+					y: internalState.layoutTranslation.y + outer.y,
+				},
 			},
 			onlyBackgroundClipText: false,
 			scale,
