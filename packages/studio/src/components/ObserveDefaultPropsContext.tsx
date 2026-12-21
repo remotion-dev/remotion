@@ -9,7 +9,10 @@ import React, {
 } from 'react';
 import {Internals} from 'remotion';
 import {NoReactInternals} from 'remotion/no-react';
-import {updateSavedDefaultPropsFromFile} from '../api/helpers/calc-new-props';
+import {
+	getDefaultPropsSaveCount,
+	updateSavedDefaultPropsFromFile,
+} from '../api/helpers/calc-new-props';
 import {getBrowserStudioOperations} from '../helpers/browser-studio-operations';
 import {StudioServerConnectionCtx} from '../helpers/client-id';
 import {resolvedStackToSymbolicated} from '../helpers/resolved-stack-to-symbolicated';
@@ -64,7 +67,11 @@ export const ObserveDefaultProps: React.FC<{
 	const lastAppliedDefaultProps = useRef<Record<string, string>>({});
 
 	const applyResult = useCallback(
-		(compId: string, result: CanUpdateDefaultPropsResponse) => {
+		(
+			compId: string,
+			result: CanUpdateDefaultPropsResponse,
+			saveCountWhenRequested: number,
+		) => {
 			setReasonById((prev) =>
 				new Map(prev).set(compId, result.canUpdate ? null : result.reason),
 			);
@@ -75,7 +82,11 @@ export const ObserveDefaultProps: React.FC<{
 				const deserialized = NoReactInternals.deserializeJSONWithSpecialTypes<
 					Record<string, unknown>
 				>(serialized, true);
-				updateSavedDefaultPropsFromFile(compId, deserialized);
+				updateSavedDefaultPropsFromFile(
+					compId,
+					deserialized,
+					saveCountWhenRequested,
+				);
 
 				// Fast Refresh resubscribes and gets the same file contents again.
 				// Applying them again would discard edits made since the last change.
@@ -104,15 +115,20 @@ export const ObserveDefaultProps: React.FC<{
 			return;
 		}
 
+		const saveCountWhenRequested = getDefaultPropsSaveCount();
 		subscribeToDefaultProps({compositionId, clientId, symbolicatedStack})
 			.then((can) => {
-				applyResult(compositionId, can);
+				applyResult(compositionId, can, saveCountWhenRequested);
 			})
 			.catch((err) => {
-				applyResult(compositionId, {
-					canUpdate: false,
-					reason: (err as Error).message,
-				});
+				applyResult(
+					compositionId,
+					{
+						canUpdate: false,
+						reason: (err as Error).message,
+					},
+					saveCountWhenRequested,
+				);
 			});
 
 		return () => {
@@ -142,7 +158,7 @@ export const ObserveDefaultProps: React.FC<{
 				return;
 			}
 
-			applyResult(e.compositionId, e.result);
+			applyResult(e.compositionId, e.result, getDefaultPropsSaveCount());
 		});
 
 		return () => {

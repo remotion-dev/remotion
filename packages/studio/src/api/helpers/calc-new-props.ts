@@ -7,16 +7,23 @@ const lastSavedDefaultProps = new Map<
 	{
 		codeDefaultProps: Record<string, unknown>;
 		props: Record<string, unknown>;
+		saveCount: number;
 	}
 >();
+
+let saveCount = 0;
+
+export const getDefaultPropsSaveCount = () => saveCount;
 
 export const rememberSavedDefaultProps = (
 	composition: AnyComposition,
 	props: Record<string, unknown>,
 ) => {
+	saveCount++;
 	lastSavedDefaultProps.set(composition.id, {
 		codeDefaultProps: composition.defaultProps ?? {},
 		props,
+		saveCount,
 	});
 };
 
@@ -25,9 +32,10 @@ export const rememberSavedDefaultProps = (
 export const updateSavedDefaultPropsFromFile = (
 	compositionId: string,
 	fileDefaultProps: Record<string, unknown>,
+	saveCountWhenRequested: number,
 ) => {
 	const lastSave = lastSavedDefaultProps.get(compositionId);
-	if (lastSave) {
+	if (lastSave && lastSave.saveCount <= saveCountWhenRequested) {
 		lastSavedDefaultProps.set(compositionId, {
 			...lastSave,
 			props: fileDefaultProps,

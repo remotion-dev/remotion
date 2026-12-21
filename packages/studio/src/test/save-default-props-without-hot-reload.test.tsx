@@ -24,6 +24,10 @@ const renderComposition = async (id: string) => {
 	window.remotion_isStudio = true;
 	const requests: UpdateDefaultPropsRequest[] = [];
 	let saveSucceeds = true;
+	let answerSubscribe: (props: Record<string, unknown>) => void = () => {
+		throw new Error('Not subscribed');
+	};
+
 	window.remotion_browserStudio = makeBrowserStudioOperations({
 		updateDefaultProps: (request) => {
 			requests.push(request);
@@ -34,9 +38,9 @@ const renderComposition = async (id: string) => {
 			);
 		},
 		subscribeToDefaultProps: () =>
-			Promise.resolve({
-				canUpdate: true,
-				currentDefaultProps: {title: 'Hello', color: 'blue'},
+			new Promise((resolve) => {
+				answerSubscribe = (props) =>
+					resolve({canUpdate: true, currentDefaultProps: props});
 			}),
 		unsubscribeFromDefaultProps: () => Promise.resolve(undefined),
 	});
@@ -118,6 +122,12 @@ const renderComposition = async (id: string) => {
 		succeedSaves: () => {
 			saveSucceeds = true;
 		},
+		answerSubscribe: async (props: Record<string, unknown>) => {
+			await act(async () => {
+				answerSubscribe(props);
+				await Promise.resolve();
+			});
+		},
 		fileChanged: (props: Record<string, unknown>) => {
 			act(() => {
 				for (const listener of listeners) {
@@ -175,4 +185,13 @@ test('saveDefaultProps() keeps a file reverted to the props in code', async () =
 	await comp.save({color: 'red'});
 
 	expect(comp.lastWritten()).toEqual({title: 'Hello', color: 'red'});
+});
+
+test('saveDefaultProps() ignores file contents read before the last save', async () => {
+	const comp = await renderComposition('LateSubscribe');
+	await comp.save({title: 'World'});
+	await comp.answerSubscribe({title: 'Hello', color: 'blue'});
+	await comp.save({color: 'red'});
+
+	expect(comp.lastWritten()).toEqual({title: 'World', color: 'red'});
 });
