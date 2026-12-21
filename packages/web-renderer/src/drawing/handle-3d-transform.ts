@@ -84,6 +84,7 @@ export const handle3dTransform = ({
 	}
 
 	const transformed = transformIn3d({
+		requireTexture: false,
 		adjustment: null,
 		sourceRect,
 		matrix,

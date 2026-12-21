@@ -16,7 +16,7 @@ import {needsCjkFilterGroup} from './text/cjk';
  * Gets the precompose rect for an element with a filter that requires precompositing.
  * Expands the element's bounding rect (including all children) to accommodate drop-shadow spread.
  */
-export const getPrecomposeRectForFilter = ({
+export const getFilterRects = ({
 	projected,
 	filterRoot,
 	element,
@@ -26,7 +26,7 @@ export const getPrecomposeRectForFilter = ({
 	filterRoot: Element | null;
 	element: HTMLElement | SVGElement;
 	filter: string;
-}): DOMRect => {
+}) => {
 	// Use getBiggestBoundingClientRect to include all children that may overflow
 	const elementRect = getBiggestBoundingClientRect(
 		element,
@@ -54,23 +54,29 @@ export const getPrecomposeRectForFilter = ({
 	if (geometry) {
 		if (!('filter' in CanvasRenderingContext2D.prototype))
 			localizeFilterRegion(geometry, getFilterOrigin(bounds, filterRoot));
-		return getWiderRectAndExpand({
-			firstRect: elementRect,
-			secondRect: new DOMRect(
-				bounds.left + geometry.rect.left,
-				bounds.top + geometry.rect.top,
-				geometry.rect.width,
-				geometry.rect.height,
-			),
-		});
+		return {
+			input: elementRect,
+			output: getWiderRectAndExpand({
+				firstRect: elementRect,
+				secondRect: new DOMRect(
+					bounds.left + geometry.rect.left,
+					bounds.top + geometry.rect.top,
+					geometry.rect.width,
+					geometry.rect.height,
+				),
+			}),
+		};
 	}
 
-	return new DOMRect(
-		elementRect.left - expansion.left,
-		elementRect.top - expansion.top,
-		elementRect.width + expansion.left + expansion.right,
-		elementRect.height + expansion.top + expansion.bottom,
-	);
+	return {
+		input: elementRect,
+		output: new DOMRect(
+			elementRect.left - expansion.left,
+			elementRect.top - expansion.top,
+			elementRect.width + expansion.left + expansion.right,
+			elementRect.height + expansion.top + expansion.bottom,
+		),
+	};
 };
 
 /**

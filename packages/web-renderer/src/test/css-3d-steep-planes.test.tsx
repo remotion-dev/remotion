@@ -202,11 +202,15 @@ const onScreenStrips = [0, 12].map((angle) => ({
 const overlappingCeilings = {
 	id: 'matrix3d-overlapping-ceilings',
 	width: 960,
-	height: 540,
+	// Keep the perspective origin and the zero-size faces near the center.
+	// The last rows below them contain only the background.
+	height: 352,
 	fps: 30,
 	durationInFrames: 1,
 	component: () => (
-		<AbsoluteFill style={{backgroundColor: '#101820', perspective: 400}}>
+		<AbsoluteFill
+			style={{backgroundColor: '#101820', perspective: 400, height: 540}}
+		>
 			<div
 				style={{
 					position: 'absolute',
@@ -565,8 +569,9 @@ const translatedPerspective = {
 
 const steepPlaneAtOrigin = {
 	id: 'steep-plane-at-origin',
-	width: 640,
-	height: 480,
+	// With both origins at (0, 0), the projected face ends at x=200, y=300.
+	width: 256,
+	height: 352,
 	fps: 30,
 	durationInFrames: 1,
 	component: () => (

@@ -242,8 +242,8 @@ export const flattenedSolid = (
 	paint: 'white' | 'black' | 'filtered',
 ) => ({
 	id: `flattened-${vertical ? 'column' : 'row'}-${size}-${offset * 8}`,
-	width: 160,
-	height: 160,
+	width: 100,
+	height: 100,
 	fps: 30,
 	durationInFrames: 1,
 	component: () => (

@@ -1,4 +1,7 @@
-import {editorKeyframeEasingPresets} from '@remotion/sdk';
+import {
+	areTimelineKeyframeEasingsEqual,
+	editorKeyframeEasingPresets,
+} from '@remotion/sdk';
 import {
 	isKeyframeEasing,
 	LINEAR_KEYFRAME_EASING,
@@ -13,12 +16,12 @@ import type {
 	TimelineFieldOnDragValueChange,
 	TimelineFieldOnSave,
 } from '../../helpers/timeline-layout';
-import {areEasingsEqual, EasingCurveEditor} from './EasingEditorModal';
+import {EasingCurveEditor} from './EasingEditorModal';
 
 export const getTransitionEasingLabel = (value: unknown): string => {
 	const easing = isKeyframeEasing(value) ? value : LINEAR_KEYFRAME_EASING;
 	const preset = editorKeyframeEasingPresets.find((item) =>
-		areEasingsEqual(easing, item.easing),
+		areTimelineKeyframeEasingsEqual({first: easing, second: item.easing}),
 	);
 	return preset?.label ?? (easing.type === 'spring' ? 'Spring' : 'Bézier');
 };
@@ -37,7 +40,10 @@ export const TimelineTransitionEasingField: React.FC<{
 		(next: CanUpdateSequencePropStatusEasing) => {
 			if (
 				isKeyframeEasing(propStatus.codeValue) &&
-				areEasingsEqual(propStatus.codeValue, next)
+				areTimelineKeyframeEasingsEqual({
+					first: propStatus.codeValue,
+					second: next,
+				})
 			) {
 				cancelPreview();
 				return;
