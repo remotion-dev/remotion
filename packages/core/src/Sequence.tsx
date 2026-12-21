@@ -1276,6 +1276,16 @@ const RegularSequenceRefForwardingFunction: React.ForwardRefRenderFunction<
 		loopBehavior,
 		frame: absoluteFrame,
 	});
+	if (parentDormant) {
+		// A hidden Activity runs no layout effects, so a Studio edit made while
+		// dormant would otherwise count as a change when the sequence wakes up.
+		lastPlaybackRate.current = {
+			playbackRate,
+			loopBehavior,
+			frame: absoluteFrame,
+		};
+	}
+
 	if (loopBehavior !== 'repeat' && loopBehavior !== 'extend') {
 		throw new TypeError(
 			'The "loopBehavior" prop must be "repeat" or "extend".',

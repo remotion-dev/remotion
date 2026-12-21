@@ -1,6 +1,7 @@
 import {afterEach, expect, spyOn, test} from 'bun:test';
 import {cleanup, render} from '@testing-library/react';
 import type {ReactNode} from 'react';
+import {CommittedMetadataInternals} from '../committed-metadata.js';
 import type {TSequence} from '../CompositionManager.js';
 import {Freeze} from '../freeze.js';
 import {Internals} from '../internals.js';
@@ -164,6 +165,61 @@ test('playbackRate rejects invalid values and animation while allowing a paused 
 	view.rerender(content(6, 2));
 	expect(view.getByText('Frame 12, duration 20')).toBeTruthy();
 	expect(() => view.rerender(content(7, 3))).toThrow(/must be constant/);
+});
+
+test('a Studio edit can change the playbackRate of a parent and a nested dormant sequence together', () => {
+	const content = (frame: number, playbackRate: number) => (
+		<Internals.RemotionEnvironmentContext
+			value={{
+				isRendering: false,
+				isClientSideRendering: false,
+				isPlayer: false,
+				isStudio: true,
+				isReadOnlyStudio: false,
+			}}
+		>
+			<WrapSequenceContext currentFrame={frame}>
+				<Sequence
+					name="Parent"
+					from={20}
+					durationInFrames={100}
+					playbackRate={playbackRate}
+				>
+					<Sequence
+						name="Child"
+						from={10}
+						durationInFrames={60}
+						playbackRate={playbackRate}
+					>
+						<Clock />
+					</Sequence>
+				</Sequence>
+			</WrapSequenceContext>
+		</Internals.RemotionEnvironmentContext>
+	);
+	// Studio keeps sequences outside their window mounted in a hidden Activity
+	// once the commit observer is installed.
+	const previousHook = Reflect.get(window, '__REACT_DEVTOOLS_GLOBAL_HOOK__');
+	Reflect.set(window, '__REACT_DEVTOOLS_GLOBAL_HOOK__', {
+		[CommittedMetadataInternals.installationMarker]: true,
+	});
+	try {
+		const view = render(content(0, 2));
+		// Mounted ahead of its window, hidden by Activity.
+		expect(view.container.textContent).toBe('Frame 0, duration 60');
+		view.rerender(content(0, 1));
+		view.rerender(content(30, 1));
+		expect(view.getByText('Frame 0, duration 60')).toBeTruthy();
+		view.rerender(content(40, 1));
+		expect(view.getByText('Frame 10, duration 60')).toBeTruthy();
+	} finally {
+		cleanup();
+		if (previousHook === undefined) {
+			Reflect.deleteProperty(window, '__REACT_DEVTOOLS_GLOBAL_HOOK__');
+		} else {
+			Reflect.set(window, '__REACT_DEVTOOLS_GLOBAL_HOOK__', previousHook);
+		}
+	}
 });
 
 // Sequence boundary stability: frame updates must reach children and registration
