@@ -463,8 +463,10 @@ export const canSnapCover = ({
 	style.padding === '0px' &&
 	style.borderWidth === '0px' &&
 	(image.currentCSSZoom ?? 1) === 1 &&
-	Number.isInteger(box.width) &&
-	Number.isInteger(box.height) &&
+	// The fitted bitmap and crop are snapped after resolving object-position.
+	// Keep subpixel slivers out of this path because they can round to zero.
+	box.width >= 1 &&
+	box.height >= 1 &&
 	box.width < image.naturalWidth &&
 	box.height < image.naturalHeight &&
 	!image.srcset &&
