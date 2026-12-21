@@ -57,7 +57,8 @@ test.runIf(server.browser === 'chromium')(
 );
 
 const ClippedChart = () => {
-	const frame = useCurrentFrame();
+	const index = useCurrentFrame();
+	const frame = index % 24;
 	const reveal =
 		frame < 8 ? null : [0.25, 5 / 64, 1 / 16, 0][Math.floor((frame - 8) / 4)];
 	const horizontal = frame % 2 === 0;
@@ -87,7 +88,12 @@ const ClippedChart = () => {
 						}}
 						width={16}
 						height={8}
-						style={{display: 'block', imageRendering: 'pixelated'}}
+						style={{
+							display: 'block',
+							imageRendering: 'pixelated',
+							objectPosition:
+								index === 24 ? '0% 0%' : index === 25 ? '100% 100%' : undefined,
+						}}
 					/>
 				</div>
 			</div>
@@ -142,7 +148,7 @@ test.runIf(server.browser === 'chromium')(
 			width: 112,
 			height: 64,
 			component: ClippedChart,
-			durationInFrames: 24,
+			durationInFrames: 26,
 		};
 		const clip = {
 			...composition,
@@ -155,7 +161,7 @@ test.runIf(server.browser === 'chromium')(
 		await expectNativePixels({
 			columns: 2,
 			cases: [
-				...Array.from({length: 24}, (_, frame) => ({
+				...Array.from({length: 26}, (_, frame) => ({
 					composition: clipped,
 					frame,
 				})),

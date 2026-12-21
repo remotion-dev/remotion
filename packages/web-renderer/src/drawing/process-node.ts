@@ -231,6 +231,41 @@ export const getProjectedFill = (
 	return {in3DGroup, ...geometry};
 };
 
+// A percentage position has no effect when fill leaves no unused space.
+const isFillCanvas = (style: CSSStyleDeclaration) =>
+	style.objectFit === 'fill' &&
+	/^-?[\d.]+% -?[\d.]+%$/.test(style.objectPosition) &&
+	style.padding === '0px' &&
+	style.borderWidth === '0px';
+
+const hasAlignedCanvasChild = (wrapper: Element) => {
+	const child = wrapper.firstElementChild;
+	if (
+		wrapper.childNodes.length !== 1 ||
+		!(child instanceof HTMLCanvasElement) ||
+		(child.currentCSSZoom ?? 1) !== 1 ||
+		!child.getClientRects().length
+	)
+		return false;
+	const style = getComputedStyle(child);
+	// A separate transform or effect can put the child on another pixel grid.
+	return (
+		isFillCanvas(style) &&
+		Number.isInteger(parseFloat(style.width)) &&
+		Number.isInteger(parseFloat(style.height)) &&
+		style.transform === 'none' &&
+		style.translate === 'none' &&
+		style.rotate === 'none' &&
+		style.scale === 'none' &&
+		style.opacity === '1' &&
+		style.filter === 'none' &&
+		style.maskImage === 'none' &&
+		style.clipPath === 'none' &&
+		style.mixBlendMode === 'normal' &&
+		style.isolation === 'auto'
+	);
+};
+
 export const processNode = async ({
 	textMeasurement,
 	element,
@@ -313,15 +348,10 @@ export const processNode = async ({
 		(element instanceof HTMLCanvasElement
 			? Number.isInteger(transforms.dimensions.width) &&
 				Number.isInteger(transforms.dimensions.height) &&
-				computedStyle.objectFit === 'fill' &&
-				computedStyle.objectPosition === '50% 50%' &&
-				computedStyle.padding === '0px' &&
-				computedStyle.borderWidth === '0px'
+				isFillCanvas(computedStyle)
 			: (computedStyle.overflow === 'hidden' ||
 					computedStyle.overflowX === 'clip' ||
 					computedStyle.overflowY === 'clip') &&
-				element.childNodes.length === 1 &&
-				element.firstElementChild instanceof HTMLCanvasElement &&
 				canApplyOverflowClip(
 					element,
 					computedStyle,
@@ -329,7 +359,7 @@ export const processNode = async ({
 						? computedStyle.overflowY
 						: computedStyle.overflowX,
 				) &&
-				element.firstElementChild.getClientRects().length > 0) &&
+				hasAlignedCanvasChild(element)) &&
 		!hasTranslatedBounds(element, {
 			allowIdentityTransform: true,
 			checkScroll: true,
