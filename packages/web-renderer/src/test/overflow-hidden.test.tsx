@@ -111,8 +111,9 @@ test('bounds a clipped blur before allocating its canvas', (t) => {
 		element.style.overflowClipMargin = margin + 'px';
 		const {output: bounds} = getFilterRects({
 			projected: false,
-			filterRoot: null,
 			element,
+			omitShadow: null,
+			filterRoot: null,
 			filter: 'blur(4px)',
 		});
 		const expected = 124 + 2 * margin;
@@ -132,6 +133,7 @@ test('bounds a clipped blur before allocating its canvas', (t) => {
 		const {output: outer} = getFilterRects({
 			projected: false,
 			element: parent,
+			omitShadow: null,
 			filterRoot: null,
 			filter: 'brightness(0.5)',
 		});
@@ -155,8 +157,9 @@ test.each(['x', 'y'])(
 		try {
 			const {output: bounds} = getFilterRects({
 				projected: false,
-				filterRoot: null,
 				element,
+				omitShadow: null,
+				filterRoot: null,
 				filter: 'blur(4px)',
 			});
 			expect([bounds.width, bounds.height]).toEqual(

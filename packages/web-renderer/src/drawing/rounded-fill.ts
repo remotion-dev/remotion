@@ -11,12 +11,14 @@ export const drawRoundedFill = async ({
 	style,
 	rect,
 	corners,
+	filtered,
 }: {
 	ctx: OffscreenCanvasRenderingContext2D;
 	element: Element;
 	style: CSSStyleDeclaration;
 	rect: DOMRect;
 	corners: BorderRadiusCorners;
+	filtered: boolean | null;
 }) => {
 	const {width, height, left, top} = rect;
 	const bordered = style.borderWidth !== '0px';
@@ -36,7 +38,7 @@ export const drawRoundedFill = async ({
 		(outlined &&
 			(style.outlineStyle === 'auto' || (element.currentCSSZoom ?? 1) !== 1)) ||
 		style.clipPath !== 'none' ||
-		style.filter !== 'none' ||
+		(!filtered && style.filter !== 'none') ||
 		style.backdropFilter !== 'none' ||
 		style.maskImage !== 'none' ||
 		style.mixBlendMode !== 'normal' ||
@@ -116,13 +118,14 @@ export const drawRoundedFill = async ({
 			(c) => c.horizontal === rx && c.vertical === ry,
 		);
 	const color = style.backgroundColor;
+	const zoom = element.currentCSSZoom ?? 1;
 	const simple = !cssBox && uniform && /^rgb\(\d+, \d+, \d+\)$/.test(color);
 	// Paint the border, outline and fill together so they share antialiased edges.
 	const layers = cssBox
 		? {
 				position: 'absolute',
-				left: left + 'px',
-				top: top + 'px',
+				left: left / zoom + 'px',
+				top: top / zoom + 'px',
 				color: style.color,
 				border: bordered ? style.border : undefined,
 				outline: style.outline,
@@ -140,7 +143,7 @@ export const drawRoundedFill = async ({
 		: null;
 	const key = simple
 		? `rect:${width}:${height}:${rx}:${ry}:${color}`
-		: `box:${width}:${height}:${color}:${style.borderRadius}:${shape}:${w}:${h}:${JSON.stringify(layers)}`;
+		: `box:${zoom}:${width}:${height}:${color}:${style.borderRadius}:${shape}:${w}:${h}:${JSON.stringify(layers)}`;
 	const previous = cache.get(element);
 	let image = previous?.image;
 	if (!image || previous?.key !== key) {
@@ -152,8 +155,9 @@ export const drawRoundedFill = async ({
 			// Serialize only the computed paint, never the element or its children.
 			const box = document.createElement('div');
 			Object.assign(box.style, {
-				width: width + 'px',
-				height: height + 'px',
+				zoom,
+				width: width / zoom + 'px',
+				height: height / zoom + 'px',
 				...layers,
 				backgroundColor: color,
 				borderRadius: style.borderRadius,

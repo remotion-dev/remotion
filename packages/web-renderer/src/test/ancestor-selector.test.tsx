@@ -52,6 +52,7 @@ for (const mode of ['flat', 'preserve-3d', 'contents'] as const) {
 			rootElement: root,
 			transformStyleCache,
 			isolated: false,
+			filterHandled: null,
 			textMeasurement: null,
 		};
 		const measure = () => {
