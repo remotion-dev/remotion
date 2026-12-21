@@ -1,9 +1,11 @@
 import {Internals} from 'remotion';
+import {NoReactInternals} from 'remotion/no-react';
 import type {SequenceNodePathInfo} from './get-timeline-sequence-sort-key';
 import {
 	getKeyframeDisplayOffset,
 	getKeyframePlaybackRate,
 } from './keyframe-frames';
+import {hasKeyframeAtSourceFrame} from './keyframe-navigation';
 import {getKeyframeRanges} from './keyframe-ranges';
 import type {EditorKeyframeChange, EditorKeyframeOperation} from './keyframes';
 import {getEditorKeyframeSourceFrame, withTrackTiming} from './keyframes';
@@ -31,13 +33,45 @@ const getValueAtPlayhead = (
 						keyframePlaybackRate,
 					})) *
 				getKeyframePlaybackRate(propStatus, keyframePlaybackRate);
-	return Number.isFinite(frame)
-		? (Internals.interpolateKeyframedStatus({
-				forceSpringAllowTail: null,
-				frame,
-				status: propStatus,
-			}) ?? null)
-		: null;
+	if (!Number.isFinite(frame)) {
+		return null;
+	}
+
+	const value =
+		Internals.interpolateKeyframedStatus({
+			forceSpringAllowTail: null,
+			frame,
+			status: propStatus,
+		}) ?? null;
+	if (
+		propStatus.interpolationFunction !== 'interpolateColors' ||
+		typeof value !== 'string'
+	) {
+		return value;
+	}
+
+	// interpolateColors() returns rgba(). On a keyframe, or clamped to the
+	// first or the last one, the color is kept as the code writes it.
+	const keyframes = [...propStatus.keyframes].sort((a, b) => a.frame - b.frame);
+	const writtenKeyframe =
+		frame <= keyframes[0].frame
+			? keyframes[0]
+			: frame >= keyframes[keyframes.length - 1].frame
+				? keyframes[keyframes.length - 1]
+				: keyframes.find((keyframe) => keyframe.frame === frame);
+	if (writtenKeyframe) {
+		return writtenKeyframe.value;
+	}
+
+	return keyframes.every(
+		(keyframe) =>
+			typeof keyframe.value === 'string' &&
+			/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(keyframe.value),
+	)
+		? `#${(NoReactInternals.processColor(value) & 0xffffff)
+				.toString(16)
+				.padStart(6, '0')}`
+		: value;
 };
 
 /**
@@ -87,6 +121,14 @@ export const getTimelineKeyframeDeletions = ({
 			frame,
 		]);
 		if (!Number.isFinite(frame) || changes.has(changeKey)) {
+			continue;
+		}
+
+		// The code can change after a keyframe was selected.
+		if (
+			prop.propStatus?.status === 'keyframed' &&
+			!hasKeyframeAtSourceFrame(prop.propStatus.keyframes, frame)
+		) {
 			continue;
 		}
 
