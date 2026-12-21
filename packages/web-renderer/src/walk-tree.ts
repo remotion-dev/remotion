@@ -102,15 +102,8 @@ export const createPaintOrderTraversal = ({
 	};
 
 	// Out-of-flow children do not participate as flex or grid items.
-	// WebKit breaks ties between positioned or z-indexed descendants
-	// in DOM order when they are lifted out of a split wrapper.
-	const itemOrder = (style: CSSStyleDeclaration, nested: boolean) =>
-		style.position === 'absolute' ||
-		style.position === 'fixed' ||
-		(nested &&
-			(style.position !== 'static' || style.zIndex !== 'auto') &&
-			style.order !== '0' &&
-			isWebKit(navigator.userAgent))
+	const itemOrder = (style: CSSStyleDeclaration) =>
+		style.position === 'absolute' || style.position === 'fixed'
 			? 0
 			: Number(style.order);
 
@@ -180,7 +173,7 @@ export const createPaintOrderTraversal = ({
 			if (outsideContext && level < 0) return null;
 			levels.set(child, {
 				level,
-				order: itemOrder(childStyle, false),
+				order: itemOrder(childStyle),
 				inFlow: !preserve3d && !atomic && childStyle.position === 'static',
 			});
 		}
@@ -272,7 +265,7 @@ export const createPaintOrderTraversal = ({
 					const orders = new Map<Node, number>();
 					for (const child of nested) {
 						if (child instanceof HTMLElement)
-							orders.set(child, itemOrder(getComputedStyle(child), true));
+							orders.set(child, itemOrder(getComputedStyle(child)));
 					}
 
 					nested.sort((a, b) => (orders.get(a) ?? 0) - (orders.get(b) ?? 0));
@@ -306,7 +299,18 @@ export const createPaintOrderTraversal = ({
 				if (!append(child, levels.get(child)?.order ?? 0, null)) return null;
 			// Commit only after every subtree can be split safely.
 			for (const wrapper of split) orderedChildren.set(wrapper, []);
-			sorted = groups.sort((a, b) => compare(a[0], b[0])).flat();
+			// WebKit breaks ties between lifted layers in DOM order, even
+			// when a flex or grid item wrapping a layer has its own order.
+			const webKit = isWebKit(navigator.userAgent);
+			sorted = groups
+				.sort(([a], [b]) => {
+					const order = compare(a, b);
+					if (order || !webKit || a === b) return order;
+					return a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING
+						? -1
+						: 1;
+				})
+				.flat();
 		} else {
 			sorted = children.sort(compare);
 		}
@@ -329,6 +333,7 @@ export const createPaintOrderTraversal = ({
 		let face: GroupFace | null = null;
 		{
 			using transforms = calculateTransforms({
+				layoutTranslation: null,
 				textMeasurement: null,
 				element,
 				rootElement,
@@ -344,7 +349,7 @@ export const createPaintOrderTraversal = ({
 			const style = transforms.computedStyle;
 			if (
 				fill?.in3DGroup &&
-				transforms.opacity === 1 &&
+				fill.opacity === 1 &&
 				!preserve3d &&
 				style.backfaceVisibility === 'visible' &&
 				(visibility.has(element)

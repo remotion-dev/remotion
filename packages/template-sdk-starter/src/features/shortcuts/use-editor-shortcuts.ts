@@ -295,6 +295,11 @@ export const useEditorShortcuts = ({
             return true;
           }
 
+          if (selectedItems.some((item) => item.type === "sequence-effect")) {
+            actions.deleteEffects(selectedItems);
+            return true;
+          }
+
           const selectedNodes = getSelectedNodes(host, layers, "canDelete");
           if (selectedNodes.length > 0) {
             void actions.deleteNodes(selectedNodes);

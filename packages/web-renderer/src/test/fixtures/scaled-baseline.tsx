@@ -42,7 +42,12 @@ const ScrolledCaptions = () => (
 	</AbsoluteFill>
 );
 
-const Component = () => {
+const Component = ({
+	rowHeight: height,
+}: {
+	readonly rowHeight: number | null;
+}) => {
+	const rowHeight = height ?? 60;
 	const frame = useCurrentFrame();
 	if (frame === 19) return <ScrolledCaptions />;
 
@@ -70,11 +75,11 @@ const Component = () => {
 							position: 'absolute',
 							left: (i % 4) * 140 + (frame === 6 ? 0.75 : 0),
 							top:
-								Math.floor(i / 4) * 60 +
+								Math.floor(i / 4) * rowHeight +
 								(i % 4) / 4 +
 								(frame >= 12 && frame < 20 ? 0.125 : 0),
 							width: 140,
-							height: 60,
+							height: rowHeight,
 							opacity:
 								frame === 14 || frame === 15 || frame === 17 ? 0.5 : undefined,
 							display: 'flex',
@@ -125,7 +130,7 @@ const Component = () => {
 												? 'linear-gradient(90deg,red,red)'
 												: frame === 3
 													? 'linear-gradient(90deg,red 48px,blue 48px)'
-													: 'linear-gradient(180deg,red 30px,blue 30px)',
+													: `linear-gradient(180deg,red ${rowHeight / 2}px,blue ${rowHeight / 2}px)`,
 										backgroundClip: 'text',
 										color:
 											frame === 5 || frame === 7 || frame >= 9
@@ -175,5 +180,19 @@ export const scaledBaseline = {
 	id: 'scaled-baseline',
 	fps: 30,
 	durationInFrames: 23,
-	component: Component,
+	component: () => <Component rowHeight={null} />,
 } as const;
+
+const compactRowHeight = 36;
+
+// Keep the original motion path and scroll viewports. The other frames
+// can drop twelve blank CSS pixels above and below each row. This moves
+// each baseline by whole device pixels at every tested scale.
+export const baselineForFrame = (frame: number) =>
+	frame === 16 || frame === 19
+		? scaledBaseline
+		: {
+				...scaledBaseline,
+				height: compactRowHeight * 4,
+				component: () => <Component rowHeight={compactRowHeight} />,
+			};
