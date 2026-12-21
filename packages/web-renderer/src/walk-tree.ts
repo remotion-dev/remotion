@@ -306,6 +306,7 @@ export const createPaintOrderTraversal = ({
 		let face: GroupFace | null = null;
 		{
 			using transforms = calculateTransforms({
+				layoutTranslation: null,
 				textMeasurement: null,
 				element,
 				rootElement,
@@ -321,7 +322,7 @@ export const createPaintOrderTraversal = ({
 			const style = transforms.computedStyle;
 			if (
 				fill?.in3DGroup &&
-				transforms.opacity === 1 &&
+				fill.opacity === 1 &&
 				!preserve3d &&
 				style.backfaceVisibility === 'visible' &&
 				(visibility.has(element)

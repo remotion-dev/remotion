@@ -990,3 +990,33 @@ export const flattenedOpacityGroups = {
 		null,
 	),
 };
+
+const translucentFace = (
+	color: string,
+	perspective: number | null,
+	opacity: number,
+) => (
+	<div style={{...preserve3d, perspective: perspective ?? undefined}}>
+		<div
+			style={box(color, {
+				left: 40,
+				top: 40,
+				transform: 'rotateY(50deg) translateZ(1px)',
+				opacity,
+			})}
+		/>
+	</div>
+);
+export const translucentFaces = {
+	...grid(
+		{
+			orthographic: translucentFace('rgba(255, 0, 0, 0.25)', null, 1),
+			perspective: translucentFace('rgba(0, 0, 255, 0.5)', 300, 1),
+			dark: translucentFace('rgba(0, 0, 0, 0.8)', 300, 1),
+			combined: translucentFace('rgba(255, 0, 0, 0.5)', 300, 0.5),
+		},
+		2,
+		null,
+	),
+	id: 'translucent-faces',
+} as const;
