@@ -56,7 +56,6 @@ type Subscriber = {applyOnce: ApplyResult; applyEach: ApplyResult};
 type Metadata = {effects: string[][]; sourceRevision: string | null};
 
 type Entry = {
-	key: Key;
 	promise: Promise<SubscribeResult>;
 	subscription: Promise<UnsubscribeFromSequencePropsRequest | null>;
 	listeners: Set<Subscriber>;
@@ -72,13 +71,13 @@ const applyResult = (entry: Entry, result: SubscribeResult) => {
 	for (const listener of entry.listeners) listener.applyEach(result);
 };
 
-const entries = new Map<Key, Entry>();
-let detachedEntries = 0;
+const entries = new Set<Entry>();
+const entriesByLocationSinceRefresh = new Map<Key, Entry>();
 export const getSequencePropsForEffectEdit = (
 	nodes: {nodePath: SequencePropsSubscriptionKey; effects: string[][]}[],
 ): UpdateSequencePropsSubscriptionRequest[] => {
 	if (nodes.length === 0) return [];
-	const requests = [...entries.values()].map((entry) => {
+	const requests = [...entries].map((entry) => {
 		const subscription = entry.resolvedSubscription;
 		if (!subscription || entry.listeners.size === 0) return null;
 		const node = nodes.find(
@@ -96,7 +95,7 @@ export const receiveSequencePropsFromEffectEdit = (
 	mutationId: string,
 	updates: SequencePropsSubscriptionUpdate[],
 ) => {
-	for (const entry of entries.values()) {
+	for (const entry of entries) {
 		const subscription = entry.resolvedSubscription;
 		if (!subscription || entry.listeners.size === 0) continue;
 		const update = updates.find(
@@ -140,6 +139,8 @@ export const refreshSequencePropsSubscription = (
 	overrideId: string | null,
 	refresh: SequencePropsRefresh,
 ): void => {
+	if (refresh.type !== 'refresh-finished')
+		entriesByLocationSinceRefresh.clear();
 	const listenerSets =
 		overrideId === null
 			? refreshListeners.values()
@@ -177,11 +178,7 @@ export const acquireSequencePropsSubscription = ({
 	applyEach: ApplyResult;
 
 	stack: string | null;
-}): {
-	release: () => void;
-	updateMetadata: (metadata: Metadata) => void;
-	detach: () => void;
-} => {
+}): {release: () => void; updateMetadata: (metadata: Metadata) => void} => {
 	const sequenceKeys = getAllSchemaKeys(schema);
 	const assetKeys = getAssetSchemaKeys(schema);
 	const effectKeys = effects.map((effect) => getAllSchemaKeys(effect));
@@ -196,7 +193,7 @@ export const acquireSequencePropsSubscription = ({
 		effectKeys,
 		stack,
 	});
-	let entry = entries.get(key);
+	let entry = entriesByLocationSinceRefresh.get(key);
 
 	if (!entry) {
 		const promise = subscribeToSequenceProps(
@@ -214,7 +211,6 @@ export const acquireSequencePropsSubscription = ({
 			stack,
 		);
 		const created: Entry = {
-			key,
 			promise,
 			subscription: promise.then((result) =>
 				result.success
@@ -235,7 +231,8 @@ export const acquireSequencePropsSubscription = ({
 			updating: false,
 			editResults: new Map(),
 		};
-		entries.set(key, created);
+		entries.add(created);
+		entriesByLocationSinceRefresh.set(key, created);
 		entry = created;
 		promise
 			.then((result) => {
@@ -243,8 +240,9 @@ export const acquireSequencePropsSubscription = ({
 					created.listeners.values().next().value?.applyOnce(result);
 			})
 			.catch((err) => {
-				if (entries.get(created.key) !== created) return;
-				entries.delete(created.key);
+				if (!entries.delete(created)) return;
+				if (entriesByLocationSinceRefresh.get(key) === created)
+					entriesByLocationSinceRefresh.delete(key);
 				if (err instanceof SequenceSourceReadCancelledError) return;
 				Internals.Log.error({logLevel: 'error', tag: null}, err);
 			});
@@ -332,20 +330,14 @@ export const acquireSequencePropsSubscription = ({
 				Internals.Log.error({logLevel: 'error', tag: null}, err);
 			});
 		},
-		// A subscription kept across a source edit still has the location of the
-		// old source. Another node may now be at that location, so it must not join.
-		detach: () => {
-			if (entries.get(key) !== acquired) return;
-			entries.delete(key);
-			acquired.key = `detached\0${++detachedEntries}`;
-			entries.set(acquired.key, acquired);
-		},
 		release: () => {
 			if (released) return;
 			released = true;
 			acquired.listeners.delete(listener);
 			if (acquired.listeners.size > 0) return;
-			if (entries.get(acquired.key) === acquired) entries.delete(acquired.key);
+			entries.delete(acquired);
+			if (entriesByLocationSinceRefresh.get(key) === acquired)
+				entriesByLocationSinceRefresh.delete(key);
 			acquired.subscription
 				.then((subscription) => {
 					if (subscription) return unsubscribeFromSequenceProps(subscription);

@@ -318,6 +318,59 @@ test('runtime hook immediately follows chained insert, property edit, duplicate 
 	expect(view.getByTestId('effects').textContent).toBe('3');
 });
 
+test('instances of one node with different runtime effects do not reconcile against each other', () => {
+	OptimisticEffects.getItems(nodePath, [definitions[0]]);
+	const RenderEffects = ({
+		effects,
+		testId,
+	}: {
+		readonly effects: EffectDescriptor<unknown>[];
+		readonly testId: string;
+	}) => {
+		const projected = useMemoizedEffects({
+			effects,
+			runtimeValues: null,
+			overrideId: 'video',
+			videoConfigValues: null,
+		});
+		return (
+			<div data-testid={testId}>
+				{projected
+					.map((item) => (item.params as {amount: number}).amount)
+					.join(',')}
+			</div>
+		);
+	};
+
+	const withEffects = [descriptors[0]];
+	const withoutEffects: EffectDescriptor<unknown>[] = [];
+	const view = render(
+		<CanUseRemotionHooks value>
+			<RemotionEnvironmentContext
+				value={{
+					isStudio: true,
+					isRendering: false,
+					isPlayer: false,
+					isReadOnlyStudio: false,
+					isClientSideRendering: false,
+				}}
+			>
+				<OverrideIdsToNodePathsGettersContext
+					value={{overrideIdToNodePathMappings: {video: nodePath}}}
+				>
+					<RenderEffects effects={withEffects} testId="first" />
+					<RenderEffects effects={withoutEffects} testId="second" />
+				</OverrideIdsToNodePathsGettersContext>
+			</RemotionEnvironmentContext>
+		</CanUseRemotionHooks>,
+	);
+	expect(view.getByTestId('first').textContent).toBe('1');
+	expect(view.getByTestId('second').textContent).toBe('');
+	expect(
+		OptimisticEffects.getItems(nodePath, null).map((item) => item.definition),
+	).toEqual([definitions[0]]);
+});
+
 test('HMR before HTTP keeps surviving effects and resumes live parameters with a queued tail', () => {
 	const [first, second] = OptimisticEffects.getItems(nodePath, definitions);
 	const history = new Map<string, EffectDescriptor<unknown>>();
@@ -518,12 +571,11 @@ test('resolved add definitions propagate through duplicates queued before the fa
 	const ids = getIds();
 	OptimisticEffects.acknowledgeOperations([add, copy, nested], 'all');
 	OptimisticEffects.settle(['all']);
-	OptimisticEffects.reconcile(nodePath, [
-		...definitions,
-		loaded.definition,
-		loaded.definition,
-		loaded.definition,
-	]);
+	OptimisticEffects.reconcile(
+		nodePath,
+		[...definitions, loaded.definition, loaded.definition, loaded.definition],
+		{},
+	);
 	expect(getIds()).toEqual(ids);
 });
 
@@ -594,11 +646,11 @@ test('compiled definitions replace preview definitions without changing settled 
 	);
 	OptimisticEffects.acknowledgeOperations([add, duplicate], 'installed');
 	OptimisticEffects.settle(['installed']);
-	OptimisticEffects.reconcile(nodePath, [
-		definitions[0],
-		definitions[0],
-		definitions[0],
-	]);
+	OptimisticEffects.reconcile(
+		nodePath,
+		[definitions[0], definitions[0], definitions[0]],
+		{},
+	);
 	expect(getIds()).toEqual(ids);
 	expect(
 		OptimisticEffects.getItems(nodePath, null).map((item) => item.definition),
@@ -612,7 +664,11 @@ test('recreated effect definitions update schemas while retaining each same-type
 	const originals = OptimisticEffects.getItems(nodePath, definitions);
 	const firstDefinition = {...definitions[0], label: 'Updated first schema'};
 	const secondDefinition = {...definitions[1], label: 'Updated second schema'};
-	OptimisticEffects.reconcile(nodePath, [firstDefinition, secondDefinition]);
+	OptimisticEffects.reconcile(
+		nodePath,
+		[firstDefinition, secondDefinition],
+		{},
+	);
 	const reconciled = OptimisticEffects.getItems(nodePath, null);
 	expect(reconciled.map((item) => item.id)).toEqual(
 		originals.map((item) => item.id),

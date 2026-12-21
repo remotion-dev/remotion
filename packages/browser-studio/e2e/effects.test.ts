@@ -468,7 +468,7 @@ test('effects are added from menus, drops and agents', async ({page}) => {
 	});
 });
 
-test('an effect added to the second of two layers stays on that layer', async ({
+test('an effect added to the last of three layers stays on that layer', async ({
 	page,
 }) => {
 	await page.addInitScript(
@@ -494,6 +494,7 @@ export const Layers: React.FC = () => (
 	<AbsoluteFill>
 		<Solid name="First" durationInFrames={60} width={200} height={200} color="red" />
 		<Solid name="Second" durationInFrames={60} width={200} height={200} color="green" />
+		<Solid name="Third" durationInFrames={60} width={200} height={200} color="blue" />
 	</AbsoluteFill>
 );
 `,
@@ -502,7 +503,7 @@ export const Layers: React.FC = () => (
 	await page.goto('/');
 	const studio = page.frameLocator('iframe');
 	await studio.locator('[data-compname="Layers"]').click();
-	await clip(studio, 'Second').click();
+	await clip(studio, 'Third').click();
 	await page.keyboard.press('e');
 	await studio
 		.getByRole('textbox', {name: 'Search effects'})
@@ -510,11 +511,54 @@ export const Layers: React.FC = () => (
 	await page.keyboard.press('Enter');
 	await expect
 		.poll(() => readSource(page))
-		.toMatch(/name="Second"[^>]*effects=\{\[brightness\(/);
+		.toMatch(/name="Third"[^>]*effects=\{\[brightness\(/);
 
 	await expect(inspectorEffect(studio, 'brightness()')).toBeVisible();
-	await clip(studio, 'First').click();
-	await expect(studio.locator('section[aria-label="Effects"]')).toBeVisible();
-	await expect(inspectorEffect(studio, 'brightness()')).toHaveCount(0);
+	for (const name of ['First', 'Second']) {
+		await clip(studio, name).click();
+		await expect(studio.locator('section[aria-label="Effects"]')).toBeVisible();
+		await expect(inspectorEffect(studio, 'brightness()')).toHaveCount(0);
+	}
+
+	await expect(studio.getByText(/Maximum update depth/)).toHaveCount(0);
+});
+
+test('instances of one layer with different effects open without an error', async ({
+	page,
+}) => {
+	await page.addInitScript(
+		(files) => {
+			(
+				window as typeof window & {
+					__browserStudioFixtureFiles: Record<string, string>;
+				}
+			).__browserStudioFixtureFiles = files;
+		},
+		{
+			'/project/src/Root.tsx': `import {Composition} from 'remotion';
+import {Layers} from './Layers';
+
+export const RemotionRoot = () => (
+	<Composition id="Layers" component={Layers} durationInFrames={100} fps={30} width={1280} height={720} />
+);
+`,
+			'/project/src/Layers.tsx': `import React from 'react';
+import {brightness} from '@remotion/effects/brightness';
+import {AbsoluteFill, Solid} from 'remotion';
+
+export const Layers: React.FC = () => (
+	<AbsoluteFill>
+		{[0, 1].map((i) => (
+			<Solid key={i} name="Twin" durationInFrames={60} width={200} height={200} color="red" effects={i === 0 ? [brightness({amount: 0.5})] : []} />
+		))}
+	</AbsoluteFill>
+);
+`,
+		},
+	);
+	await page.goto('/');
+	const studio = page.frameLocator('iframe');
+	await studio.locator('[data-compname="Layers"]').click();
+	await expect(clip(studio, 'Twin').first()).toBeVisible();
 	await expect(studio.getByText(/Maximum update depth/)).toHaveCount(0);
 });

@@ -80,6 +80,7 @@ type Entry = {
 	refreshPending: boolean;
 	refreshMutationIds: Set<string>;
 	refreshSourceRevision: number | null;
+	reconcileOwner: object | null;
 	snapshot: OptimisticEffectSnapshot;
 };
 
@@ -337,6 +338,7 @@ const ensure = (
 		refreshPending: false,
 		refreshMutationIds: new Set(),
 		refreshSourceRevision: null,
+		reconcileOwner: null,
 		snapshot: {
 			nodePath,
 			compiledItems: [],
@@ -703,10 +705,16 @@ export const OptimisticEffects = {
 
 		if (keys.length > 0) publish(keys);
 	},
-	reconcile: (nodePath: NodePath, definitions: readonly Definition[]) => {
+	reconcile: (
+		nodePath: NodePath,
+		definitions: readonly Definition[],
+		owner: object,
+	) => {
 		const entry = entries.get(keyForNode(nodePath));
+		if (!entry) return;
+		entry.reconcileOwner ??= owner;
 		if (
-			!entry ||
+			entry.reconcileOwner !== owner ||
 			entry.operations.some(
 				(operation) =>
 					operation.status === 'queued' || operation.status === 'acknowledged',
@@ -744,6 +752,10 @@ export const OptimisticEffects = {
 		entry.recipes = new Map(entry.compiled.map((item) => [item.id, item]));
 		update(entry);
 		publish([keyForNode(entry.nodePath)]);
+	},
+	releaseReconcileOwner: (owner: object) => {
+		for (const entry of entries.values())
+			if (entry.reconcileOwner === owner) entry.reconcileOwner = null;
 	},
 	projectEffects: (
 		nodePath: NodePath | null,

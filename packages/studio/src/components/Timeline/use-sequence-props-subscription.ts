@@ -191,8 +191,6 @@ export const useSequencePropsSubscription = ({
 		}
 
 		if (subscription.current) {
-			if (subscription.current.sourceKey !== sourceKey)
-				subscription.current.handle.detach();
 			subscription.current.sourceKey = sourceKey;
 			subscription.current.effects = effects;
 			if (
