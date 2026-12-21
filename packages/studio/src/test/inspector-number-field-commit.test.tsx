@@ -1,6 +1,7 @@
 import {afterEach, expect, test} from 'bun:test';
 import type {SchemaFieldInfo} from '@remotion/studio-shared';
 import {act, cleanup, fireEvent, render} from '@testing-library/react';
+import {useState} from 'react';
 import {MultiSequenceNumberField} from '../components/InspectorPanel/MultiSequenceNumberField';
 import {TimelineTranslateField} from '../components/Timeline/TimelineTranslateField';
 
@@ -35,9 +36,12 @@ test('focusing and leaving an Offset axis does not rewrite translate', async () 
 		fieldSchema: {type: 'translate', default: '0px 0px', description: 'Offset'},
 		group: 'transforms',
 	};
-	for (const code of ['10.25px 5px', '10px']) {
-		const saves: unknown[] = [];
-		render(
+	const Field: React.FC<{
+		readonly code: string;
+		readonly saves: unknown[];
+	}> = ({code, saves}) => {
+		const [preview, setPreview] = useState<unknown>(null);
+		return (
 			<TimelineTranslateField
 				field={field}
 				propStatus={{
@@ -45,15 +49,24 @@ test('focusing and leaving an Offset axis does not rewrite translate', async () 
 					codeValue: code,
 					keyframeDisplayOffsetAdjustment: null,
 				}}
-				effectiveValue={code}
+				effectiveValue={preview ?? code}
 				onSave={(value) => {
 					saves.push(value);
 					return Promise.resolve();
 				}}
-				onDragValueChange={() => undefined}
-				onDragEnd={() => undefined}
-			/>,
+				onDragValueChange={setPreview}
+				onDragEnd={(reason) => {
+					if (reason === 'cancel') {
+						setPreview(null);
+					}
+				}}
+			/>
 		);
+	};
+
+	for (const code of ['10.25px 5px', '10px']) {
+		const saves: unknown[] = [];
+		render(<Field code={code} saves={saves} />);
 		expect(await editAxis('Offset X', null)).toBe(code.split('px')[0]);
 		await editAxis('Offset Y', null);
 		expect(saves).toEqual([]);
