@@ -327,3 +327,49 @@ test.for(['error', 'cancel'] as const)(
 		}
 	},
 );
+
+test('removes the temporary file when cancelled at final progress', async (t) => {
+	if (t.task.file.projectName === 'webkit') {
+		t.skip();
+		return;
+	}
+
+	const root = await navigator.storage.getDirectory();
+	const opened = vi.spyOn(FileSystemDirectoryHandle.prototype, 'getFileHandle');
+	try {
+		const controller = new AbortController();
+		const result = renderMediaOnWeb({
+			licenseKey: 'free-license',
+			composition: {
+				component: () => null,
+				id: 'abort-at-final-progress',
+				width: 64,
+				height: 64,
+				fps: 30,
+				durationInFrames: 1,
+			},
+			inputProps: {},
+			container: 'webm',
+			videoCodec: 'vp8',
+			outputTarget: 'web-fs',
+			signal: controller.signal,
+			onProgress: ({encodedFrames}) => {
+				if (encodedFrames === 1) {
+					controller.abort();
+				}
+			},
+		});
+		await expect(result).rejects.toThrow('renderMediaOnWeb() was cancelled');
+		expect(controller.signal.aborted).toBe(true);
+		const created = opened.mock.calls.filter(
+			([name, options]) =>
+				name.startsWith('__remotion_render:') && options?.create,
+		);
+		expect(created).toHaveLength(1);
+		await expect(root.getFileHandle(created[0][0])).rejects.toMatchObject({
+			name: 'NotFoundError',
+		});
+	} finally {
+		opened.mockRestore();
+	}
+});

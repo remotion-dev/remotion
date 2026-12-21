@@ -1,7 +1,7 @@
 ---
 name: remotion-license
 description: Learn about Remotion's License and buy a Company License
-version: 4.0.550
+version: 4.0.551
 ---
 
 # Remotion License

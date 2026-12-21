@@ -332,3 +332,129 @@ export const backdropCaption = {
 	fps: 30,
 	component: BackdropCaption,
 };
+
+const RotatedGlass = () => {
+	const frame = useCurrentFrame();
+	const degrees = [90, -90, 180, 90, 7, 30, 30, 30, 30][frame];
+	return (
+		<AbsoluteFill style={{background: '#152344'}}>
+			<div
+				style={{
+					position: 'absolute',
+					left: 135,
+					width: 25,
+					top: 0,
+					height: 180,
+					background: 'white',
+				}}
+			/>
+			<div
+				style={{
+					position: 'absolute',
+					top: 62,
+					height: 32,
+					width: 320,
+					background: '#f45',
+				}}
+			/>
+			<div
+				style={{
+					position: 'absolute',
+					left: frame === 7 ? 160 : 90,
+					top: frame === 7 ? 90 : 54,
+					width: 140,
+					height: 72,
+					backdropFilter:
+						frame === 6
+							? 'brightness(1)'
+							: frame === 8
+								? 'none'
+								: frame === 3
+									? 'invert(1)'
+									: 'blur(8px)',
+					background: frame === 1 ? '#fff4' : 'transparent',
+					transform:
+						frame === 7
+							? 'translate(-50%, -50%) rotate(30deg)'
+							: 'rotate(' + degrees + 'deg)',
+				}}
+			/>
+		</AbsoluteFill>
+	);
+};
+
+export const rotatedGlass = {
+	id: 'rotated-glass',
+	width: 320,
+	height: 180,
+	fps: 30,
+	durationInFrames: 9,
+	component: RotatedGlass,
+} as const;
+
+const ProjectedBackdrop = () => {
+	const frame = useCurrentFrame();
+	if (frame === 2) {
+		return (
+			<AbsoluteFill style={{backgroundColor: 'black'}}>
+				<div
+					style={{
+						position: 'absolute',
+						left: -20,
+						top: 12,
+						width: 112,
+						height: 72,
+						transform: 'translateZ(1px)',
+						borderRadius: 12,
+						backdropFilter: 'invert(1)',
+					}}
+				/>
+			</AbsoluteFill>
+		);
+	}
+
+	return (
+		<AbsoluteFill style={{backgroundColor: 'black'}}>
+			{[4, 52, 65, 86, 98, 152].map((left, index) => {
+				const stripe = index % 2 === 1;
+				return (
+					<div
+						key={left}
+						style={{
+							position: 'absolute',
+							left,
+							top: 40,
+							width: stripe ? 2 : 10,
+							height: 16,
+							backgroundColor: stripe && frame === 1 ? 'white' : '#530020',
+						}}
+					/>
+				);
+			})}
+			<div
+				style={{
+					position: 'absolute',
+					left: 24,
+					top: 12,
+					width: 112,
+					height: 72,
+					transform:
+						frame === 0
+							? 'perspective(500px) rotateY(15deg)'
+							: 'perspective(500px) rotateX(-25deg)',
+					// Contrast preserves the white stripes unless the blur spreads their light first.
+					backdropFilter: frame === 0 ? 'contrast(3)' : 'blur(4px) contrast(3)',
+				}}
+			/>
+		</AbsoluteFill>
+	);
+};
+
+export const projectedBackdrop = {
+	id: 'projected-backdrop',
+	width: 160,
+	height: 96,
+	fps: 30,
+	durationInFrames: 3,
+	component: ProjectedBackdrop,
+};

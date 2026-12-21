@@ -20,7 +20,11 @@ import {
 	hasAnyTransformCssValue,
 } from './drawing/has-transform';
 import {makeDOMMatrix} from './drawing/make-dom-matrix';
-import {clipsSubtree, parseOverflowClipMargin} from './drawing/overflow-clip';
+import {
+	hasScrollableOverflow,
+	clipsSubtree,
+	parseOverflowClipMargin,
+} from './drawing/overflow-clip';
 import {getSvgFilterGeometry} from './drawing/svg-filter-geometry';
 import {cjk} from './drawing/text/cjk';
 import {parseTextShadow} from './drawing/text/parse-text-shadow';
@@ -125,6 +129,7 @@ const measureInkPlane = (
 	using _rootTransform =
 		hasAnyTransformCssValue(style) || style.translate !== 'none'
 			? calculateTransforms({
+					layoutTranslation: null,
 					textMeasurement: null,
 					element: root,
 					rootElement: root,
@@ -133,6 +138,7 @@ const measureInkPlane = (
 				})
 			: null;
 	using measurement = calculateTransforms({
+		layoutTranslation: null,
 		textMeasurement: null,
 		element,
 		rootElement: root,
@@ -324,14 +330,46 @@ export const getBiggestBoundingClientRect = (
 		let outline = {left: extent, right: extent, top: extent, bottom: extent};
 		const currentElement = treeWalker.currentNode as Element;
 		let rect = boxless ? null : currentElement.getBoundingClientRect();
+		// A scaled SVG can paint beyond its layout bounds when Chromium
+		// aligns the viewport before applying a descendant transform.
+		if (
+			rect &&
+			includePaintOutsets &&
+			currentElement !== element &&
+			currentElement instanceof SVGSVGElement &&
+			!currentElement.ownerSVGElement &&
+			/Chrome\/|Chromium\//.test(
+				currentElement.ownerDocument.defaultView?.navigator.userAgent ?? '',
+			) &&
+			(rect.width > parseFloat(computedStyle.width) ||
+				rect.height > parseFloat(computedStyle.height))
+		) {
+			const plane = measureInkPlane(element, currentElement, null);
+			if (plane?.matrix.is2D) {
+				const painted = transformDOMRect(plane);
+				if (
+					painted.left < rect.left ||
+					painted.top < rect.top ||
+					painted.right > rect.right ||
+					painted.bottom > rect.bottom
+				) {
+					rect = getWiderRectAndExpand({firstRect: rect, secondRect: painted});
+				}
+			}
+		}
+
 		// Bound source pixels before expanding for the filter. A single-axis
 		// clip still allows descendants to extend in the other direction.
 		const clipped =
 			!boxless &&
-			computedStyle.overflow === 'clip' &&
+			(computedStyle.overflow === 'clip' ||
+				hasScrollableOverflow(computedStyle)) &&
 			clipsSubtree(currentElement, computedStyle, null);
 		if (clipped && rect) {
-			const {margin} = parseOverflowClipMargin(computedStyle, 'clip');
+			const {margin} = parseOverflowClipMargin(
+				computedStyle,
+				computedStyle.overflow,
+			);
 			if (margin) {
 				const outsets = transformOutsets(
 					{left: margin, right: margin, top: margin, bottom: margin},
@@ -488,13 +526,15 @@ export const getBiggestBoundingClientRect = (
 		// The walker visits parents first. Only build the transform chain for
 		// elements affected by a filter below the capture root.
 		if (
-			filteredSubtrees &&
+			// Scrolling clips the source, then the element's own filter can
+			// extend beyond the viewport. Account for it before pruning.
+			(filteredSubtrees || (clipped && hasScrollableOverflow(computedStyle))) &&
 			currentElement !== element &&
 			((!boxless && computedStyle.filter !== 'none') ||
 				(currentElement.parentElement &&
-					filteredSubtrees.has(currentElement.parentElement)))
+					filteredSubtrees?.has(currentElement.parentElement)))
 		) {
-			filteredSubtrees.add(currentElement);
+			filteredSubtrees?.add(currentElement);
 			const ancestors: Element[] = [];
 			for (
 				let ancestor = treeWalker.currentNode as Element;
