@@ -1447,9 +1447,14 @@ export const processNode = async ({
 		// The isolated layer is initially transparent. Its root must sample the
 		// paint behind the plane before filtering in local coordinates.
 		const projectedBackdrop =
-			is3DPrecomposition &&
 			computedStyle.backdropFilter &&
 			computedStyle.backdropFilter !== 'none' &&
+			(is3DPrecomposition ||
+				(precompositing.needsMaskImage &&
+					computedStyle.backdropFilter.startsWith('blur(') &&
+					totalMatrix.isIdentity &&
+					scale === 1 &&
+					computedStyle.borderRadius === '0px')) &&
 			!fullLayer.projectedRect &&
 			scale === layerScale
 				? {
