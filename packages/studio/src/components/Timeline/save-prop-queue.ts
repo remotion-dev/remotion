@@ -41,6 +41,64 @@ const dropQueue = (
 	}
 };
 
+const unsavedStatuses = new Map<
+	string,
+	{
+		baseline: CanUpdateSequencePropsResponse;
+		latest: CanUpdateSequencePropsResponse;
+		pending: number;
+	}
+>();
+
+export const trackUnsavedStatus = (
+	nodePath: SequencePropsSubscriptionKey,
+	previous: CanUpdateSequencePropsResponse,
+	optimistic: CanUpdateSequencePropsResponse,
+): void => {
+	const key = Internals.makeSequencePropsSubscriptionKey(nodePath);
+	const entry = unsavedStatuses.get(key);
+	unsavedStatuses.set(key, {
+		baseline:
+			entry !== undefined && entry.latest === previous
+				? entry.baseline
+				: previous,
+		latest: optimistic,
+		pending: (entry?.pending ?? 0) + 1,
+	});
+};
+
+export const settleUnsavedStatus = ({
+	nodePath,
+	optimistic,
+	setPropStatuses,
+	failed,
+}: {
+	nodePath: SequencePropsSubscriptionKey;
+	optimistic: CanUpdateSequencePropsResponse;
+	setPropStatuses: SetPropStatuses;
+	failed: boolean;
+}): void => {
+	const key = Internals.makeSequencePropsSubscriptionKey(nodePath);
+	const entry = unsavedStatuses.get(key);
+	if (entry === undefined) {
+		return;
+	}
+
+	if (failed) {
+		const {baseline, latest} = entry;
+		setPropStatuses(nodePath, (current) =>
+			current === latest ? baseline : current,
+		);
+	} else {
+		entry.baseline = optimistic;
+	}
+
+	entry.pending--;
+	if (entry.pending === 0) {
+		unsavedStatuses.delete(key);
+	}
+};
+
 export type EnqueueSaveOptions<TResponse> = {
 	nodePath: SequencePropsSubscriptionKey;
 	setPropStatuses: SetPropStatuses;
@@ -111,25 +169,33 @@ export const enqueueSavePropChangeWithResult = <TResponse>({
 export const enqueueSavePropChange = <TResponse>(
 	options: EnqueueSaveOptions<TResponse>,
 ): Promise<void> => {
-	let previous: CanUpdateSequencePropsResponse | null = null;
 	let optimistic: CanUpdateSequencePropsResponse | null = null;
 	return enqueueSavePropChangeWithResult({
 		...options,
 		applyOptimistic: (prev) => {
-			previous = prev;
 			optimistic = options.applyOptimistic(prev);
+			trackUnsavedStatus(options.nodePath, prev, optimistic);
 			return optimistic;
 		},
 	}).then(
-		() => undefined,
+		() => {
+			if (optimistic !== null) {
+				settleUnsavedStatus({
+					nodePath: options.nodePath,
+					optimistic,
+					setPropStatuses: options.setPropStatuses,
+					failed: false,
+				});
+			}
+		},
 		(err) => {
-			// Restore the status from before the edit, unless a newer edit or a
-			// source update replaced it in the meantime.
-			if (previous !== null) {
-				const restored = previous;
-				options.setPropStatuses(options.nodePath, (current) =>
-					current === optimistic ? restored : current,
-				);
+			if (optimistic !== null) {
+				settleUnsavedStatus({
+					nodePath: options.nodePath,
+					optimistic,
+					setPropStatuses: options.setPropStatuses,
+					failed: true,
+				});
 			}
 
 			showNotification(

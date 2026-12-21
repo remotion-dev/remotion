@@ -1,17 +1,25 @@
 import {afterEach, beforeEach, expect, test} from 'bun:test';
-import {act, cleanup, render, screen} from '@testing-library/react';
+import type {Caption} from '@remotion/captions';
+import {act, cleanup, fireEvent, render, screen} from '@testing-library/react';
+import type {ContextType} from 'react';
+import {useMemo, useState} from 'react';
 import type {
 	CanUpdateSequencePropsResponse,
 	InteractivitySchema,
 	SequencePropsSubscriptionKey,
+	SequenceRegistrationControls,
 } from 'remotion';
 import {Internals} from 'remotion';
+import {InlineCaptionInspector} from '../components/InlineCaptionInspector';
 import {portals} from '../components/Menu/portals';
 import {NotificationCenter} from '../components/Notifications/NotificationCenter';
 import {
 	saveInlineCaptionPatches,
 	saveSequenceProps,
 } from '../components/Timeline/save-sequence-prop';
+import {TimelineSelectionProvider} from '../components/Timeline/TimelineSelection';
+import {StudioServerConnectionCtx} from '../helpers/client-id';
+import {KeybindingContextProvider} from '../state/keybindings';
 import {makeBrowserStudioOperations} from './make-browser-studio-operations';
 
 const nodePath: SequencePropsSubscriptionKey = {
@@ -149,8 +157,53 @@ test('a failed rename or freeze shows the error and restores the previous value'
 	).toHaveLength(2);
 });
 
+test('two failed saves in flight on the same layer restore the value from before both', async () => {
+	await act(() =>
+		Promise.all([
+			saveSequenceProps({
+				changes: [
+					{
+						fileName: 'src/Layers.tsx',
+						nodePath,
+						fieldKey: 'name',
+						value: 'Renamed',
+						defaultValue: null,
+						schema,
+					},
+				],
+				addedKeyframes: null,
+				movedKeyframes: null,
+				setPropStatuses,
+				clientId: 'browser-studio',
+				actionLabel: 'Rename sequence',
+			}),
+			saveSequenceProps({
+				changes: [
+					{key: 'freeze', value: 12},
+					{key: 'borderRadius', value: 20},
+				].map(({key, value}) => ({
+					fileName: 'src/Layers.tsx',
+					nodePath,
+					fieldKey: key,
+					value,
+					defaultValue: null,
+					schema,
+				})),
+				addedKeyframes: null,
+				movedKeyframes: null,
+				setPropStatuses,
+				clientId: 'browser-studio',
+				actionLabel: 'Change props',
+			}),
+		]),
+	);
+
+	expect(readProp('name')).toEqual(staticStatus('Moved'));
+	expect(readProp('freeze')).toEqual(staticStatus(undefined));
+	expect(readProp('borderRadius')).toEqual(staticStatus(10));
+});
+
 test('a failed save of several props shows the error and restores all of them', async () => {
-	// Converting the border radius to individual corners saves several props at once.
 	await act(() =>
 		saveSequenceProps({
 			changes: [
@@ -208,4 +261,105 @@ test('a failed caption save restores the saved captions', async () => {
 	expect(
 		screen.getByText('Could not save captions: EACCES: permission denied'),
 	).toBeDefined();
+});
+
+test('after a failed caption save, the next caption edit saves against the source captions', async () => {
+	const savedPatches: unknown[] = [];
+	window.remotion_browserStudio = makeBrowserStudioOperations({
+		saveSequenceProps: (request) => {
+			if (savedPatches.length === 0) {
+				savedPatches.push(null);
+				return Promise.reject(new Error('EACCES: permission denied'));
+			}
+
+			savedPatches.push(request.captionPatches?.[0]?.patches[0]?.before.text);
+			return Promise.resolve({canUpdate: true, results: []});
+		},
+	});
+
+	const connection = {
+		previewServerState: {type: 'connected', clientId: 'browser-studio'},
+	} as never;
+	const timeline = {frame: {}} as never;
+
+	const Inspector: React.FC = () => {
+		const [propStatuses, setLocalPropStatuses] = useState(statuses);
+		const captionStatus = readProp('captions');
+		const propStatusesContext = useMemo(
+			() => ({propStatuses}) as never,
+			[propStatuses],
+		);
+		const setters = useMemo(
+			() =>
+				({
+					setPropStatuses: (
+						path: SequencePropsSubscriptionKey,
+						update: (
+							prev: CanUpdateSequencePropsResponse,
+						) => CanUpdateSequencePropsResponse,
+					) => {
+						setPropStatuses(path, update);
+						setLocalPropStatuses(statuses);
+					},
+					setDragOverrides: () => undefined,
+					clearDragOverrides: () => undefined,
+				}) as unknown as ContextType<typeof Internals.VisualModeSettersContext>,
+			[],
+		);
+
+		return (
+			<StudioServerConnectionCtx.Provider value={connection}>
+				<Internals.VisualModePropStatusesContext.Provider
+					value={propStatusesContext}
+				>
+					<Internals.VisualModeSettersContext.Provider value={setters}>
+						<Internals.TimelineContext.Provider value={timeline}>
+							<KeybindingContextProvider>
+								<TimelineSelectionProvider>
+									<InlineCaptionInspector
+										captions={
+											captionStatus.status === 'static'
+												? (captionStatus.codeValue as Caption[])
+												: []
+										}
+										controls={{schema} as SequenceRegistrationControls}
+										expanded
+										getSequenceFrame={() => 0}
+										nodePath={nodePath}
+										onCaptionsRendered={() => undefined}
+										onInitialCaptionScrollRef={{current: null}}
+										onToggle={() => undefined}
+										readOnlyStudio={false}
+										validatedLocation={{
+											source: 'src/Layers.tsx',
+											line: 1,
+											column: 1,
+										}}
+									/>
+								</TimelineSelectionProvider>
+							</KeybindingContextProvider>
+						</Internals.TimelineContext.Provider>
+					</Internals.VisualModeSettersContext.Provider>
+				</Internals.VisualModePropStatusesContext.Provider>
+			</StudioServerConnectionCtx.Provider>
+		);
+	};
+
+	render(<Inspector />);
+	const editCaption = async (text: string) => {
+		const input = screen.getByLabelText('Caption 1');
+		fireEvent.change(input, {target: {value: text}});
+		await act(async () => {
+			fireEvent.blur(input);
+			await new Promise((resolve) => setTimeout(resolve, 0));
+		});
+	};
+
+	await editCaption('Hi');
+	expect((screen.getByLabelText('Caption 1') as HTMLInputElement).value).toBe(
+		'Hello',
+	);
+
+	await editCaption('Hey');
+	expect(savedPatches).toEqual([null, 'Hello']);
 });

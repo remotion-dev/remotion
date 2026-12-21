@@ -10,7 +10,6 @@ import type {
 	SequencePropsSubscriptionKey,
 	InteractivitySchema,
 } from 'remotion';
-import {Internals} from 'remotion';
 import {attachOptimisticEffectPropHistory} from '../../helpers/optimistic-effect-props';
 import {showNotification} from '../Notifications/NotificationCenter';
 import {saveSequenceProps as saveSequencePropsApi} from '../sequence-props-api';
@@ -23,6 +22,8 @@ import {
 import {
 	enqueueSavePropChange,
 	enqueueSavePropChangeWithResult,
+	settleUnsavedStatus,
+	trackUnsavedStatus,
 } from './save-prop-queue';
 
 export type SetPropStatuses = (
@@ -182,29 +183,18 @@ const saveSequencePropsInternal = (
 		});
 	}
 
-	// Like the single-change queue, callers without a result get a notification
-	// and their optimistic statuses restored on failure. Callers that need the
-	// result roll back their own preview.
-	const snapshots = new Map<
-		string,
-		{
-			nodePath: SequencePropsSubscriptionKey;
-			previous: CanUpdateSequencePropsResponse;
-			optimistic: CanUpdateSequencePropsResponse;
-		}
-	>();
+	const tracked: {
+		nodePath: SequencePropsSubscriptionKey;
+		optimistic: CanUpdateSequencePropsResponse;
+	}[] = [];
 	const setOptimisticPropStatuses: SetPropStatuses = reportResult
 		? setPropStatuses
 		: (nodePath, update) =>
 				setPropStatuses(nodePath, (prev) => {
-					const next = update(prev);
-					const key = Internals.makeSequencePropsSubscriptionKey(nodePath);
-					snapshots.set(key, {
-						nodePath,
-						previous: snapshots.get(key)?.previous ?? prev,
-						optimistic: next,
-					});
-					return next;
+					const optimistic = update(prev);
+					trackUnsavedStatus(nodePath, prev, optimistic);
+					tracked.push({nodePath, optimistic});
+					return optimistic;
 				});
 
 	const effectUpdates = applyOptimisticKeyframeMoves({
@@ -300,6 +290,15 @@ const saveSequencePropsInternal = (
 	)
 		.then((response) => {
 			for (const update of effectUpdates) update.acknowledge();
+			for (const {nodePath, optimistic} of tracked) {
+				settleUnsavedStatus({
+					nodePath,
+					optimistic,
+					setPropStatuses,
+					failed: false,
+				});
+			}
+
 			return response;
 		})
 		.catch((error) => {
@@ -308,10 +307,13 @@ const saveSequencePropsInternal = (
 				throw error;
 			}
 
-			for (const {nodePath, previous, optimistic} of snapshots.values()) {
-				setPropStatuses(nodePath, (current) =>
-					current === optimistic ? previous : current,
-				);
+			for (const {nodePath, optimistic} of tracked) {
+				settleUnsavedStatus({
+					nodePath,
+					optimistic,
+					setPropStatuses,
+					failed: true,
+				});
 			}
 
 			showNotification(
