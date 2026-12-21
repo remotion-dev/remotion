@@ -15,6 +15,7 @@ import {
 import {drawCssFilterImage} from './css-filter-image';
 import {doRectsIntersect} from './do-rects-intersect';
 import {drawDepthShear} from './draw-depth-shear';
+import {canSnapCover, drawDomElement} from './draw-dom-element';
 import {drawElement, prepareShadowBox} from './draw-element';
 import {drawPerspectiveFill} from './draw-perspective-fill';
 import type {DrawFn} from './drawn-fn';
@@ -308,7 +309,7 @@ export const processNode = async ({
 }: {
 	element: HTMLElement | SVGElement;
 	context: OffscreenCanvasRenderingContext2D;
-	draw: DrawFn;
+	draw: DrawFn | null;
 	drawContent:
 		| ((
 				args: Parameters<DrawFn>[0] &
@@ -1424,12 +1425,30 @@ export const processNode = async ({
 	using _fillOpacity = applyOpacityToFill
 		? {[Symbol.dispose]: setOpacity({ctx: context, opacity: fillOpacity})}
 		: null;
+	// Snap in the image's own layout space before composing ancestor
+	// transforms. The rounded clip, background and bitmap share this geometry.
+	const snappedCover =
+		scale === 1 &&
+		element instanceof HTMLImageElement &&
+		canSnapCover({
+			image: element,
+			style: computedStyle,
+			box: dimensions,
+			matrix: totalMatrix,
+			context,
+		});
+	const cover = snappedCover ? transforms.getProjectedFillGeometry() : null;
+	if (cover) {
+		rect.x = cover.dimensions.x - parentRect.x;
+		rect.y = cover.dimensions.y - parentRect.y;
+	}
+
 	const {cleanupAfterChildren} = await drawElement({
 		shadowBox: shadowBox?.draw ?? null,
 		rect,
 		computedStyle,
 		context,
-		draw,
+		draw: draw ?? drawDomElement(element, internalState, snappedCover),
 		drawContent: drawContent
 			? (args) =>
 					drawContent({
@@ -1438,7 +1457,7 @@ export const processNode = async ({
 						getVerticalTextTranslation: transforms.getVerticalTextTranslation,
 					})
 			: null,
-		totalMatrix,
+		totalMatrix: cover?.matrix ?? totalMatrix,
 		hasCssTransform: transforms.hasCssTransform,
 		snapGradientBox: (box) =>
 			transforms.snapGradientBox(

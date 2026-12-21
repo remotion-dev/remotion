@@ -23,6 +23,21 @@ export const magnifiedCrops = [
 	{objectFit: 'cover', objectPosition: 'left top', width: 400, height: 320},
 ] as const;
 
+const transformed = [
+	'scale(0.5)',
+	'scale(0.75)',
+	'scale(1.25)',
+	'scale(1.5)',
+	'rotate(90deg)',
+	'rotate(-90deg)',
+	'rotate(180deg)',
+].map((transform) => ({
+	left: 16.375,
+	top: 16.625,
+	objectFit: 'cover' as const,
+	transform,
+}));
+
 const cases = [
 	{width: 128, height: 80},
 	{},
@@ -38,6 +53,17 @@ const cases = [
 	{...fractional, transform: 'translateX(1px)'},
 	{...fractional, objectFit: 'contain', transform: 'translateY(-6px)'},
 	{...fractional, objectFit: 'cover', transform: 'translate(-4px, 7px)'},
+	...transformed,
+	{...transformed[2], transformOrigin: '0 0'},
+	{...transformed[2], transformOrigin: '0 0'},
+	{...transformed[2], transformOrigin: '0 0', borderRadius: 24},
+	{
+		...transformed[2],
+		transformOrigin: '0 0',
+		borderRadius: 24,
+		left: 16,
+		top: 17,
+	},
 ] as const;
 
 export const ImageDownscale = ({
@@ -49,8 +75,43 @@ export const ImageDownscale = ({
 }) => {
 	const frame = useCurrentFrame();
 	const src = useMemo(() => source ?? makeImage(), [source]);
+	// Repeat the transforms on a wrapper around an otherwise untransformed image.
+	const parent = transformed[frame - cases.length];
+	if (parent) {
+		return (
+			<AbsoluteFill style={{backgroundColor: 'white'}}>
+				<div
+					style={{
+						position: 'absolute',
+						left: parent.left,
+						top: parent.top,
+						width: 160,
+						height: 120,
+						transform: parent.transform,
+					}}
+				>
+					<Img
+						src={src}
+						style={{
+							position: 'absolute',
+							inset: 0,
+							width: '100%',
+							height: '100%',
+							objectFit: 'cover',
+						}}
+					/>
+				</div>
+			</AbsoluteFill>
+		);
+	}
+
 	return (
-		<AbsoluteFill style={{backgroundColor: 'white'}}>
+		<AbsoluteFill
+			style={{
+				backgroundColor: 'white',
+				transform: frame === 22 ? 'rotate(180deg)' : undefined,
+			}}
+		>
 			<Img
 				src={src}
 				style={{
@@ -72,5 +133,5 @@ export const imageDownscale = {
 	width: 192,
 	height: 152,
 	fps: 30,
-	durationInFrames: cases.length,
+	durationInFrames: cases.length + transformed.length,
 } as const;
