@@ -113,9 +113,23 @@ Other conditions are read from the track:
 
 A codemod throws and leaves the project unchanged if an edit is not possible in the source code.
 
+## Duplicating and deleting layers
+
+| Action                                                         | Function                                                                                                                                     |
+| -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Find the selected layers to duplicate                          | [`getTimelineLayerDuplication()`](/docs/sdk/get-timeline-layer-duplication), then [`duplicateNodes()`](/docs/codemods/duplicate-nodes)       |
+| Find the selected effects to duplicate if no layer is selected | [`getTimelineEffectDuplication()`](/docs/sdk/get-timeline-effect-duplication), then [`duplicateEffects()`](/docs/codemods/duplicate-effects) |
+| Select the copies                                              | [`getTimelineDuplicatedSelection()`](/docs/sdk/get-timeline-duplicated-selection)                                                            |
+| Find what the Delete key deletes                               | [`getTimelineDeletion()`](/docs/sdk/get-timeline-deletion), then [`deleteNodes()`](/docs/codemods/delete-nodes) for layers                   |
+| Set the selection after deleting                               | [`getTimelineSelectionAfterDeletion()`](/docs/sdk/get-timeline-selection-after-deletion)                                                     |
+
+Duplicating or deleting a layer that the code renders more than once changes every instance, so both functions list such layers apart for the application to ask the user first.
+
 ## Reordering layers
 
-Reordering layers moves their JSX elements in the source code. Four functions take part:
+Dragging a layer row moves the JSX elements of the layers in the source code. [`getTimelineLayerReorderSources()`](/docs/sdk/get-timeline-layer-reorder-sources) returns the layers that move when the drag starts, and [`getTimelineLayerReorderTarget()`](/docs/sdk/get-timeline-layer-reorder-target) whether they can be dropped before or after the row under the pointer. The clips of a `<Series>` are dragged sideways instead, with [`getTimelineSeriesReorderSources()`](/docs/sdk/get-timeline-series-reorder-sources) and [`getTimelineSeriesReorderTarget()`](/docs/sdk/get-timeline-series-reorder-target).
+
+These functions build on four smaller ones, which can also be used on their own:
 
 | Step                                                                                                                             | Function                                                                                            |
 | -------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
@@ -124,7 +138,7 @@ Reordering layers moves their JSX elements in the source code. Four functions ta
 | Find where the layers land among their siblings                                                                                  | [`getEditorSequenceReorderInsertionIndex()`](/docs/sdk/get-editor-sequence-reorder-insertion-index) |
 | Move the JSX elements                                                                                                            | [`reorderNodes()`](/docs/codemods/reorder-nodes)                                                    |
 
-The SDK does not list the places where a layer can be dropped. `reorderNodes()` throws for a target that is not valid. To place a layer before or after another one, both have to be siblings in the same file, which [`areEditorSequenceNodesJsxSiblings()`](/docs/sdk/are-editor-sequence-nodes-jsx-siblings) checks.
+`reorderNodes()` throws for a target that is not valid. To place a layer before or after another one, both have to be siblings in the same file, which [`areEditorSequenceNodesJsxSiblings()`](/docs/sdk/are-editor-sequence-nodes-jsx-siblings) checks.
 
 Moving a layer in time is not a reorder. It changes the `from` prop, see [Turning changes into code](/docs/sdk/applying-changes).
 

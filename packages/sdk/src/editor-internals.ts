@@ -133,31 +133,3 @@ export {
 	isKeyframeInSequenceSource,
 } from './get-keyframed-sequence-drag-targets';
 export {getTimelineSelectionFromNodePathInfo} from './selection';
-export {
-	getDuplicatedElementSelectionItems,
-	getDuplicationKey,
-	getEffectDuplicationRequest,
-	getSelectedTimelineItemsDuplication,
-	getSequenceDuplicationNodes,
-	getSequenceDuplicationPartition,
-	isDuplicatableEffectSelection,
-	isDuplicatableSequenceRowSelection,
-} from './duplicate-selected-timeline-item';
-export {
-	getDuplicatedNodePathInfos,
-	getSelectedTimelineItemsDeletion,
-	getSequenceDeletionNodes,
-	getTimelineSelectionAfterDeletingItems,
-} from './delete-selected-timeline-item';
-export {
-	getSequenceDropTarget,
-	getSequenceReorderDragData,
-} from './timeline-sequence-item-reorder';
-export type {
-	SequenceDropTarget,
-	SequenceReorderDragData,
-} from './timeline-sequence-item-reorder';
-export {
-	getSeriesReorderDropTarget,
-	getSeriesReorderSources,
-} from './series-reorder';

@@ -1,4 +1,7 @@
-import {EditorInternals} from '@remotion/sdk';
+import {
+	getTimelineSeriesReorderSources,
+	getTimelineSeriesReorderTarget,
+} from '@remotion/sdk';
 import type {ReorderSequencePosition} from '@remotion/studio-shared';
 import {useCallback, useContext, useEffect, useRef, useState} from 'react';
 import {Internals} from 'remotion';
@@ -62,27 +65,21 @@ export const useSeriesReorder = (
 			const itemId = clipElement?.closest<HTMLElement>(
 				'[data-timeline-track-item-id]',
 			)?.dataset.timelineTrackItemId;
-			if (!clipElement) {
+			if (!clipElement || itemId === undefined) {
 				return;
 			}
 
-			const reorderSources = EditorInternals.getSeriesReorderSources({
+			const reorderSources = getTimelineSeriesReorderSources({
 				items,
-				itemId,
+				draggedItemId: itemId,
 				selectedItems: currentSelection.current.selectedItems,
 			});
-			if (reorderSources === null) {
+			if (!reorderSources.canReorder) {
 				return;
 			}
 
-			const {
-				siblings,
-				sourceInfos,
-				sourceIndexes,
-				fileName,
-				candidates,
-				sources,
-			} = reorderSources;
+			const {sources} = reorderSources;
+			const {siblings, sourceInfos, fileName} = sources;
 			const frameIncrement =
 				(timelineWidth - TIMELINE_PADDING * 2) / video.durationInFrames;
 			if (!Number.isFinite(frameIncrement) || frameIncrement <= 0) {
@@ -143,15 +140,11 @@ export const useSeriesReorder = (
 				// the rest of the gesture, even if the pointer leaves the seam.
 				preview?.remove();
 				preview = null;
-				const nextDropTarget = EditorInternals.getSeriesReorderDropTarget({
-					seamIndex,
-					siblings,
-					sourceInfos,
-					sourceIndexes,
-					candidates,
+				const nextDropTarget = getTimelineSeriesReorderTarget({
 					sources,
+					seamIndex,
 				});
-				if (nextDropTarget === null) {
+				if (!nextDropTarget.canDrop) {
 					setDropIndicatorLeft(null);
 					return;
 				}

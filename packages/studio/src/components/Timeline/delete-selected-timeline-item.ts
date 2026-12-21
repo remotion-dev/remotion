@@ -1,4 +1,4 @@
-import {EditorInternals} from '@remotion/sdk';
+import {getTimelineDeletion} from '@remotion/sdk';
 import type {PropStatuses} from 'remotion';
 import type {
 	SequenceNodePathInfo,
@@ -20,17 +20,10 @@ import type {
 	useCurrentTimelineSelectionStateAsRef,
 } from './TimelineSelection';
 
-const {
-	getDuplicatedNodePathInfos,
-	getSelectedTimelineItemsDeletion,
-	getSequenceDeletionNodes,
-} = EditorInternals;
-
 const confirmDeletingDuplicatedSequences = (
-	nodePathInfos: SequenceNodePathInfo[],
+	duplicatedNodePathInfos: readonly SequenceNodePathInfo[],
 	confirm: ConfirmationDialogFunction,
 ): Promise<boolean> => {
-	const duplicatedNodePathInfos = getDuplicatedNodePathInfos(nodePathInfos);
 	if (duplicatedNodePathInfos.length === 0) {
 		return Promise.resolve(true);
 	}
@@ -57,15 +50,28 @@ const confirmDeletingDuplicatedSequences = (
 };
 
 export const deleteSequencesFromSource = async (
-	nodePathInfos: SequenceNodePathInfo[],
+	{
+		layers,
+		needsConfirmation,
+	}: {
+		readonly layers: readonly SequenceNodePathInfo[];
+		readonly needsConfirmation: readonly SequenceNodePathInfo[];
+	},
 	confirm: ConfirmationDialogFunction,
 ): Promise<boolean> => {
-	if (!(await confirmDeletingDuplicatedSequences(nodePathInfos, confirm))) {
+	if (!(await confirmDeletingDuplicatedSequences(needsConfirmation, confirm))) {
 		return false;
 	}
 
 	const deletion = deleteNodes({
-		nodes: getSequenceDeletionNodes(nodePathInfos),
+		nodes: layers.map((nodePathInfo) => {
+			const nodePath = nodePathInfo.sequenceSubscriptionKey;
+
+			return {
+				fileName: nodePath.absolutePath,
+				nodePath: nodePath.nodePath,
+			};
+		}),
 	});
 	const revision = getSourceMutationRevision();
 	return deletion
@@ -103,15 +109,15 @@ export const deleteSelectedTimelineItems = ({
 	propStatuses: PropStatuses;
 	timelinePosition: number;
 }): Promise<boolean> | null => {
-	const deletion = getSelectedTimelineItemsDeletion({selections});
-	if (deletion === null) {
+	const deletion = getTimelineDeletion({selectedItems: selections});
+	if (!deletion.canDelete) {
 		return null;
 	}
 
 	switch (deletion.type) {
 		case 'keyframes': {
 			const promise = deleteSelectedKeyframes({
-				keyframes: deletion.keyframes,
+				keyframes: [...deletion.keyframes],
 				tracks,
 				deleteKeyframes,
 				clientId,
@@ -121,11 +127,11 @@ export const deleteSelectedTimelineItems = ({
 			return promise?.then(() => true) ?? null;
 		}
 
-		case 'sequences':
-			return deleteSequencesFromSource(deletion.nodePathInfos, confirm);
+		case 'layers':
+			return deleteSequencesFromSource(deletion, confirm);
 		case 'effects': {
 			return deleteEffectsFromSource(
-				deletion.selections,
+				selections,
 				(source) => {
 					const track = tracks.find(
 						(item) =>

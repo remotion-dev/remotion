@@ -1,4 +1,4 @@
-import {EditorInternals} from '@remotion/sdk';
+import {getTimelineSelectionAfterDeletion} from '@remotion/sdk';
 import {LINEAR_KEYFRAME_EASING} from '@remotion/studio-shared';
 import {useCallback, useContext} from 'react';
 import {Internals} from 'remotion';
@@ -98,10 +98,9 @@ export const useDeleteTimelineItems = () => {
 				}
 
 				const updateSelectionAfterDeletion = () => {
-					const nextSelection =
-						EditorInternals.getTimelineSelectionAfterDeletingItems({
-							selections: selectedItems,
-						});
+					const nextSelection = getTimelineSelectionAfterDeletion({
+						selectedItems,
+					});
 					if (nextSelection.length === 0) {
 						clearSelection();
 					} else {

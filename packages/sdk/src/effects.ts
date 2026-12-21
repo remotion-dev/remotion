@@ -160,6 +160,68 @@ export const getTimelineEffectDeletion = ({
 	};
 };
 
+export type TimelineEffectDuplicationReason =
+	| 'nothing-selected'
+	| 'not-editable';
+
+export type TimelineEffectDuplication =
+	| {
+			readonly canDuplicate: true;
+			/**
+			 * The selected effects that can be duplicated, in the order of the
+			 * selection. `nodePathInfo` is the one of the selected effect.
+			 */
+			readonly effects: readonly {
+				readonly nodePathInfo: SequenceNodePathInfo;
+				readonly effectIndex: number;
+			}[];
+	  }
+	| {
+			readonly canDuplicate: false;
+			/** Why nothing is duplicated. The application writes the text. */
+			readonly reason: TimelineEffectDuplicationReason;
+	  };
+
+export type TimelineEffectDuplicationOptions = {
+	readonly selectedItems: readonly EditorSelectionItem[];
+	/** Whether the code of this effect can be changed. */
+	readonly canDuplicateEffect: (effect: {
+		readonly sequenceSubscriptionKey: SequencePropsSubscriptionKey;
+		readonly effectIndex: number;
+	}) => boolean;
+};
+
+/**
+ * The effects that the Duplicate action copies. Only selected single effects
+ * count. Selected effects that cannot be duplicated are left out, the others
+ * are still duplicated.
+ */
+export const getTimelineEffectDuplication = ({
+	selectedItems,
+	canDuplicateEffect,
+}: TimelineEffectDuplicationOptions): TimelineEffectDuplication => {
+	const selectedEffects = selectedItems.flatMap((item) =>
+		item.type === 'sequence-effect' ? [item] : [],
+	);
+	if (selectedEffects.length === 0) {
+		return {canDuplicate: false, reason: 'nothing-selected'};
+	}
+
+	const effects = selectedEffects.flatMap((item) =>
+		canDuplicateEffect({
+			sequenceSubscriptionKey: item.nodePathInfo.sequenceSubscriptionKey,
+			effectIndex: item.i,
+		})
+			? [{nodePathInfo: item.nodePathInfo, effectIndex: item.i}]
+			: [],
+	);
+	if (effects.length === 0) {
+		return {canDuplicate: false, reason: 'not-editable'};
+	}
+
+	return {canDuplicate: true, effects};
+};
+
 /**
  * The positions of the effects that move together when one effect is
  * dragged: the selected effects of its layer if it is one of them, otherwise

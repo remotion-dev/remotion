@@ -1,4 +1,8 @@
-import {EditorInternals} from '@remotion/sdk';
+import {
+	getTimelineEffectDuplication,
+	getTimelineLayerDuplication,
+	type TimelineEffectDuplication,
+} from '@remotion/sdk';
 import {useCallback, useMemo} from 'react';
 import {Internals, type PropStatuses, type SequenceNodePath} from 'remotion';
 import {canUseEffectOperations} from '../../helpers/browser-studio-operations';
@@ -17,14 +21,6 @@ import {duplicateNodes} from '../duplicate-nodes-api';
 import {duplicateEffects} from '../effect-operations-api';
 import {showNotification} from '../Notifications/NotificationCenter';
 import type {TimelineSelection} from './TimelineSelection';
-
-const {
-	getDuplicationKey,
-	getEffectDuplicationRequest,
-	getSelectedTimelineItemsDuplication,
-	getSequenceDuplicationNodes,
-	getSequenceDuplicationPartition,
-} = EditorInternals;
 
 const pendingDuplications = new Set<{
 	keys: Set<string>;
@@ -46,6 +42,11 @@ export const getPendingSequenceDuplications = () =>
 	[...pendingDuplications].flatMap((pending) =>
 		pending.nodes.map(({absolutePath, nodePath}) => ({absolutePath, nodePath})),
 	);
+
+const getDuplicationKey = (nodePathInfo: SequenceNodePathInfo): string => {
+	const {absolutePath, nodePath} = nodePathInfo.sequenceSubscriptionKey;
+	return JSON.stringify([absolutePath, nodePath]);
+};
 
 export const isSequenceDuplicationPending = (
 	nodePathInfo: SequenceNodePathInfo,
@@ -181,19 +182,29 @@ export const duplicateSequencesFromSource = async (
 
 	let notification: ReturnType<typeof showNotification> | null = null;
 	try {
-		const {programmaticallyDuplicated, regular} =
-			getSequenceDuplicationPartition(nodePathInfos);
+		const duplication = getTimelineLayerDuplication({
+			selectedItems: nodePathInfos.map((nodePathInfo) => ({
+				type: 'sequence' as const,
+				nodePathInfo,
+			})),
+		});
+		const {duplicate, needsConfirmation} = duplication.canDuplicate
+			? duplication
+			: {duplicate: [], needsConfirmation: []};
 		const shouldDuplicateProgrammaticSequences =
 			await confirmDuplicatingProgrammaticallyDuplicatedSequences(
-				programmaticallyDuplicated,
+				needsConfirmation,
 				confirm,
 			);
-		const nodes = getSequenceDuplicationNodes({
-			pendingNodes: pending.nodes,
-			regular,
-			programmaticallyDuplicated,
-			shouldDuplicateProgrammaticSequences,
-		});
+		const toDuplicate = [...duplicate];
+		if (shouldDuplicateProgrammaticSequences) {
+			toDuplicate.push(...needsConfirmation);
+		}
+
+		const selectedKeys = new Set(toDuplicate.map(getDuplicationKey));
+		const nodes = pending.nodes
+			.filter((node) => selectedKeys.has(node.originalKey))
+			.map(({absolutePath, nodePath}) => ({fileName: absolutePath, nodePath}));
 		if (nodes.length === 0) {
 			return {status: 'cancelled'};
 		}
@@ -233,23 +244,34 @@ export const duplicateSequencesFromSource = async (
 	}
 };
 
-export const duplicateEffectsFromSource = (
-	selectedEffects: readonly (TimelineSelection & {type: 'sequence-effect'})[],
+export const isDuplicatableEffectSelection = (
+	selection: TimelineSelection,
+): selection is TimelineSelection & {
+	type: 'sequence-effect';
+} => selection.type === 'sequence-effect';
+
+const getEffectDuplication = (
+	selectedItems: readonly TimelineSelection[],
 	propStatuses: PropStatuses,
-): Promise<void> => {
-	const {effects, request} = getEffectDuplicationRequest({
-		selectedEffects,
-		canDuplicateEffect: (nodePath, effectIndex) =>
+): TimelineEffectDuplication =>
+	getTimelineEffectDuplication({
+		selectedItems,
+		canDuplicateEffect: ({sequenceSubscriptionKey, effectIndex}) =>
 			getProjectedEffectPropStatuses({
 				propStatuses,
-				nodePath,
+				nodePath: sequenceSubscriptionKey,
 				effectIndex,
 			}).type === 'can-update-effect',
 	});
-	if (effects.length === 0) {
+
+const duplicateEffectsOfDuplication = (
+	duplication: TimelineEffectDuplication,
+): Promise<void> => {
+	if (!duplication.canDuplicate) {
 		return Promise.resolve();
 	}
 
+	const {effects} = duplication;
 	const chains = new Map(
 		effects.map(({nodePathInfo}) => {
 			const nodePath = nodePathInfo.sequenceSubscriptionKey;
@@ -267,7 +289,16 @@ export const duplicateEffectsFromSource = (
 		}),
 	);
 	const selectionRequest = beginDuplicatedElementSelection();
-	const promise = duplicateEffects(request);
+	const promise = duplicateEffects(
+		effects.map(({nodePathInfo, effectIndex}) => {
+			const nodePath = nodePathInfo.sequenceSubscriptionKey;
+			return {
+				fileName: nodePath.absolutePath,
+				sequenceNodePath: nodePath,
+				effectIndex,
+			};
+		}),
+	);
 	const inserted = [...chains.values()].flatMap(({nodePathInfo, before}) =>
 		Internals.OptimisticEffects.getItems(
 			nodePathInfo.sequenceSubscriptionKey,
@@ -306,6 +337,14 @@ export const duplicateEffectsFromSource = (
 		});
 };
 
+export const duplicateEffectsFromSource = (
+	selectedEffects: readonly (TimelineSelection & {type: 'sequence-effect'})[],
+	propStatuses: PropStatuses,
+): Promise<void> =>
+	duplicateEffectsOfDuplication(
+		getEffectDuplication(selectedEffects, propStatuses),
+	);
+
 export const duplicateSelectedTimelineItems = ({
 	selections,
 	confirm,
@@ -315,17 +354,26 @@ export const duplicateSelectedTimelineItems = ({
 	confirm: ConfirmationDialogFunction;
 	propStatuses: PropStatuses;
 }): Promise<void | SequenceDuplicationResult> | null => {
-	const duplication = getSelectedTimelineItemsDuplication({
-		selections,
-		canUseEffectOperations: canUseEffectOperations(),
-	});
-	if (duplication === null) {
+	if (getTimelineLayerDuplication({selectedItems: selections}).canDuplicate) {
+		return duplicateSequencesFromSource(
+			selections.flatMap((selection) =>
+				selection.type === 'sequence' ? [selection.nodePathInfo] : [],
+			),
+			confirm,
+		);
+	}
+
+	if (!canUseEffectOperations()) {
 		return null;
 	}
 
-	if (duplication.type === 'sequences') {
-		return duplicateSequencesFromSource(duplication.nodePathInfos, confirm);
+	const effectDuplication = getEffectDuplication(selections, propStatuses);
+	if (
+		!effectDuplication.canDuplicate &&
+		effectDuplication.reason === 'nothing-selected'
+	) {
+		return null;
 	}
 
-	return duplicateEffectsFromSource(duplication.effects, propStatuses);
+	return duplicateEffectsOfDuplication(effectDuplication);
 };

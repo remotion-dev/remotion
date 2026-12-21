@@ -1,10 +1,10 @@
 import {
 	type EditorLayer,
-	EditorInternals,
 	getEditorSequenceActions,
 	getEffectAddition,
-	type SequenceDropTarget,
-	type SequenceReorderDragData,
+	getTimelineLayerReorderSources,
+	getTimelineLayerReorderTarget,
+	type TimelineLayerReorderSources,
 } from '@remotion/sdk';
 import {type ReorderSequencePosition} from '@remotion/studio-shared';
 import React, {
@@ -296,16 +296,19 @@ const sequenceReorderAfterLine: React.CSSProperties = {
 	top: -1,
 };
 
+type SequenceDrop = {
+	readonly sources: TimelineLayerReorderSources;
+	readonly position: ReorderSequencePosition;
+};
+
 type SequencePointerDropTarget = {
 	readonly nodePathKey: string | null;
 	readonly getDropTarget: (
 		clientY: number,
-		dragData: SequenceReorderDragData,
-	) => SequenceDropTarget | null;
+		sources: TimelineLayerReorderSources,
+	) => SequenceDrop | null;
 	readonly setDropIndicator: (position: ReorderSequencePosition | null) => void;
-	readonly reorder: (
-		dropTarget: Extract<SequenceDropTarget, {type: 'valid'}>,
-	) => void;
+	readonly reorder: (drop: SequenceDrop) => void;
 };
 
 const sequencePointerDropTargets = new Map<
@@ -615,34 +618,29 @@ const TimelineSequenceItemInner: React.FC<{
 	const getSequenceDropTarget = useCallback(
 		(
 			clientY: number,
-			dragData: SequenceReorderDragData,
-		): SequenceDropTarget | null => {
+			sources: TimelineLayerReorderSources,
+		): SequenceDrop | null => {
 			const element = sequenceReorderWrapperRef.current;
-			const rect = element ? element.getBoundingClientRect() : null;
-			return EditorInternals.getSequenceDropTarget({
-				nodePath,
-				nodePathKey,
-				source: validatedLocation?.source ?? null,
-				numberOfSequencesWithThisNodePath:
-					nodePathInfo?.numberOfSequencesWithThisNodePath ?? null,
+			if (!element) {
+				return null;
+			}
+
+			const rect = element.getBoundingClientRect();
+			const target = getTimelineLayerReorderTarget({
+				sources,
+				nodePathInfo,
 				parentId,
+				fileName: validatedLocation?.source ?? null,
 				siblingIndex,
-				dragData,
-				before: rect ? clientY < rect.top + rect.height / 2 : null,
+				position: clientY < rect.top + rect.height / 2 ? 'before' : 'after',
 			});
+			return target.canDrop ? {sources, position: target.position} : null;
 		},
-		[
-			nodePath,
-			nodePathInfo?.numberOfSequencesWithThisNodePath,
-			nodePathKey,
-			parentId,
-			siblingIndex,
-			validatedLocation?.source,
-		],
+		[nodePathInfo, parentId, siblingIndex, validatedLocation?.source],
 	);
 
 	const reorderSequenceFromPointer = useCallback(
-		async (dropTarget: Extract<SequenceDropTarget, {type: 'valid'}>) => {
+		async (dropTarget: SequenceDrop) => {
 			if (
 				!canReorderSequence ||
 				previewServerState.type !== 'connected' ||
@@ -655,7 +653,7 @@ const TimelineSequenceItemInner: React.FC<{
 			try {
 				const result = await reorderSequence({
 					fileName: validatedLocation.source,
-					sourceNodePaths: [...dropTarget.dragData.sourceNodePaths],
+					sourceNodePaths: [...dropTarget.sources.sourceNodePaths],
 					targetNodePath: nodePath,
 					position: dropTarget.position,
 					clientId: previewServerState.clientId,
@@ -732,19 +730,18 @@ const TimelineSequenceItemInner: React.FC<{
 
 			stopPointerSession.current?.();
 
-			const reorderDrag = EditorInternals.getSequenceReorderDragData({
+			const reorderSources = getTimelineLayerReorderSources({
 				nodePathInfo,
+				parentId,
+				fileName: validatedLocation.source,
 				selectedItems,
 				rows: timelineRowsRef.current,
-				parentId,
-				nodePath,
-				source: validatedLocation.source,
 			});
-			if (reorderDrag === null) {
+			if (!reorderSources.canReorder) {
 				return;
 			}
 
-			const {dragData, orderedSourceRows} = reorderDrag;
+			const {sources, rows: orderedSourceRows} = reorderSources;
 			const sourceElement = e.currentTarget;
 			const sourceRect = sourceElement.getBoundingClientRect();
 			const startX = e.clientX;
@@ -752,8 +749,7 @@ const TimelineSequenceItemInner: React.FC<{
 			let currentClientY = startY;
 			let dragPreview: HTMLDivElement | null = null;
 			let activeDropTarget: SequencePointerDropTarget | null = null;
-			let activeDrop: Extract<SequenceDropTarget, {type: 'valid'}> | null =
-				null;
+			let activeDrop: SequenceDrop | null = null;
 			let didDrag = false;
 			let previousUserSelect = '';
 			let previousWebkitUserSelect = '';
@@ -763,14 +759,14 @@ const TimelineSequenceItemInner: React.FC<{
 					clientX: startX,
 					clientY,
 				});
-				const dropTarget = pointerDropTarget?.getDropTarget(clientY, dragData);
+				const dropTarget = pointerDropTarget?.getDropTarget(clientY, sources);
 
 				if (activeDropTarget !== pointerDropTarget) {
 					activeDropTarget?.setDropIndicator(null);
 				}
 
 				activeDropTarget = pointerDropTarget;
-				activeDrop = dropTarget?.type === 'valid' ? dropTarget : null;
+				activeDrop = dropTarget ?? null;
 				activeDropTarget?.setDropIndicator(activeDrop?.position ?? null);
 			};
 

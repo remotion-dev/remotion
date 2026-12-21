@@ -141,6 +141,7 @@ export {
 	getEffectAddition,
 	getEffectCatalog,
 	getTimelineEffectDeletion,
+	getTimelineEffectDuplication,
 	getTimelineEffectReorderSelection,
 } from './effects';
 export type {
@@ -149,7 +150,46 @@ export type {
 	TimelineEffectDeletion,
 	TimelineEffectDeletionOptions,
 	TimelineEffectDeletionReason,
+	TimelineEffectDuplication,
+	TimelineEffectDuplicationOptions,
+	TimelineEffectDuplicationReason,
 } from './effects';
+export {
+	getTimelineDuplicatedSelection,
+	getTimelineLayerDuplication,
+} from './timeline-layer-duplication';
+export type {
+	TimelineLayerDuplication,
+	TimelineLayerDuplicationReason,
+} from './timeline-layer-duplication';
+export {
+	getTimelineDeletion,
+	getTimelineSelectionAfterDeletion,
+} from './timeline-deletion';
+export type {
+	TimelineDeletion,
+	TimelineDeletionReason,
+} from './timeline-deletion';
+export {
+	getTimelineLayerReorderSources,
+	getTimelineLayerReorderTarget,
+} from './timeline-layer-reorder';
+export type {
+	TimelineLayerReorderReason,
+	TimelineLayerReorderRow,
+	TimelineLayerReorderSources,
+	TimelineLayerReorderSourcesResult,
+	TimelineLayerReorderTarget,
+} from './timeline-layer-reorder';
+export {
+	getTimelineSeriesReorderSources,
+	getTimelineSeriesReorderTarget,
+} from './timeline-series-reorder';
+export type {
+	TimelineSeriesReorderSources,
+	TimelineSeriesReorderSourcesResult,
+	TimelineSeriesReorderTarget,
+} from './timeline-series-reorder';
 export type {EffectCatalogItem} from '@remotion/studio-shared';
 export {startTimelineKeyframeDrag} from './timeline-keyframe-drag';
 export type {
@@ -196,6 +236,4 @@ export type {
 	CanvasOutlineSnapPoint,
 	TimelineSequenceTimingLimits,
 	TimelineTrimLimitReason,
-	SequenceDropTarget,
-	SequenceReorderDragData,
 } from './editor-internals';

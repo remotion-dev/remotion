@@ -1,6 +1,6 @@
 import {
-	EditorInternals,
 	getEditorMarkers,
+	getTimelineDuplicatedSelection,
 	type EditorMarker,
 } from '@remotion/sdk';
 import type {InsertCompositionElementRequest} from '@remotion/studio-shared';
@@ -855,8 +855,8 @@ const TimelineInner: React.FC = () => {
 			return;
 		}
 
-		const items = EditorInternals.getDuplicatedElementSelectionItems({
-			timeline,
+		const items = getTimelineDuplicatedSelection({
+			layers: timeline,
 			nodes: duplicatedSelection.nodes,
 			effectIndices: duplicatedSelection.effectIndices,
 		});
