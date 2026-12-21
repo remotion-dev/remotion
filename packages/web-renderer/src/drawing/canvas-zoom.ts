@@ -219,3 +219,41 @@ export const drawZoomedOpacityGroup = (
 		context.setTransform(matrix);
 	}
 };
+
+// The bitmap already supplies fractional edge coverage. A second clip
+// through its pixel centers can discard a partially painted row or column.
+export const hasMatchingCanvasClip = (
+	element: Element,
+	transforms: Transforms,
+) => {
+	const {computedStyle: style, totalMatrix, dimensions: box} = transforms;
+	if (
+		totalMatrix.a <= 1 ||
+		totalMatrix.a >= 2 ||
+		(style.overflow !== 'hidden' && style.overflow !== 'clip') ||
+		style.backgroundColor === 'rgba(0, 0, 0, 0)' ||
+		style.borderRadius !== '0px' ||
+		style.padding !== '0px' ||
+		style.borderWidth !== '0px' ||
+		style.opacity !== '1' ||
+		element.childNodes.length !== 1
+	)
+		return false;
+	const canvas = element.firstElementChild;
+	if (!(canvas instanceof HTMLCanvasElement)) return false;
+	const child = getComputedStyle(canvas);
+	if (
+		(child.objectFit !== 'cover' && child.objectFit !== 'contain') ||
+		child.boxShadow !== 'none' ||
+		child.outlineStyle !== 'none' ||
+		child.imageRendering !== 'auto'
+	)
+		return false;
+	const bitmap = canvas.getBoundingClientRect();
+	return (
+		bitmap.left === box.left &&
+		bitmap.top === box.top &&
+		bitmap.width === box.width &&
+		bitmap.height === box.height
+	);
+};

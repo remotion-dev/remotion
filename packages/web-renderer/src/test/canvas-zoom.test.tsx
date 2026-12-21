@@ -116,13 +116,23 @@ const FittedChart = ({identity}: {readonly identity: boolean | null}) => {
 
 const PaintedZoom = () => (
 	<div style={{position: 'absolute', inset: 0, background: '#152344'}}>
-		{[1.25, 1.5, 1.1, 1.2].map((scale, i) => (
+		{(
+			[
+				{scale: 1.25, top: 2, left: 2, overflow: 'visible'},
+				{scale: 1.5, top: 18, left: 2, overflow: 'visible'},
+				{scale: 1.1, top: 12, left: 2, overflow: 'visible'},
+				{scale: 1.2, top: 12, left: 24, overflow: 'visible'},
+				{scale: 1.1, top: 31, left: 2, overflow: 'hidden'},
+				{scale: 1.2, top: 31, left: 24, overflow: 'clip'},
+			] as const
+		).map(({scale, top, left, overflow}, i) => (
 			<div
-				key={scale}
+				key={scale + '-' + overflow}
 				style={{
 					position: 'absolute',
-					left: i === 3 ? 24 : 2,
-					top: i < 2 ? 2 + i * 16 : 12,
+					left,
+					top,
+					overflow,
 					width: i < 2 ? 32 : 16,
 					height: i < 2 ? 8 : 4,
 					background: i < 2 ? '#122242' : '#152344',

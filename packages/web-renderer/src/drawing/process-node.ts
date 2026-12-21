@@ -10,7 +10,11 @@ import {
 	type TextMeasurement,
 	type TransformStyleCache,
 } from './calculate-transforms';
-import {drawZoomedOpacityGroup, getCanvasZoom} from './canvas-zoom';
+import {
+	drawZoomedOpacityGroup,
+	getCanvasZoom,
+	hasMatchingCanvasClip,
+} from './canvas-zoom';
 import {
 	getNarrowerRect,
 	getWiderRectAndExpand,
@@ -2243,6 +2247,8 @@ export const processNode = async ({
 	};
 
 	const {cleanupAfterChildren, backdrop} = await drawElement({
+		encloseCanvas:
+			canvasGeometry !== null && hasMatchingCanvasClip(element, transforms),
 		getBackdropState,
 		waitForPageResponsiveness,
 		shadowBox: shadowBox?.draw ?? null,

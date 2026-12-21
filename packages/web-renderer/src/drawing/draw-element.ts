@@ -199,6 +199,7 @@ const nestedBounds = ({
 };
 
 export const drawElement = async ({
+	encloseCanvas,
 	getBackdropState,
 	waitForPageResponsiveness,
 	shadowBox,
@@ -217,6 +218,7 @@ export const drawElement = async ({
 	scale,
 	hidden = false,
 }: {
+	encloseCanvas: boolean;
 	getBackdropState: (tinted: boolean) => InternalState;
 	shadowBox: (() => void) | null;
 	rect: DOMRect;
@@ -944,6 +946,24 @@ export const drawElement = async ({
 	}
 
 	restoreBoxClip?.();
+
+	if (encloseCanvas && !decorated) {
+		const {a, b, c, d, e, f} = context.getTransform();
+		if (a > 1 && a < 2 && a === d && b === 0 && c === 0) {
+			const x = Math.floor(overflowRect.left * a + e);
+			const y = Math.floor(overflowRect.top * d + f);
+			const right = Math.ceil(overflowRect.right * a + e);
+			const bottom = Math.ceil(overflowRect.bottom * d + f);
+			// Keep the parent clip, including its original transform, but
+			// let the canvas paint the coverage of its own boundary pixels.
+			overflowRect = new DOMRect(
+				(x - e) / a,
+				(y - f) / d,
+				(right - x) / a,
+				(bottom - y) / d,
+			);
+		}
+	}
 
 	const applyOverflow = () =>
 		setOverflow({
