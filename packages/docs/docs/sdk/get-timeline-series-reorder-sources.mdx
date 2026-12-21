@@ -45,11 +45,11 @@ export const reorderSeriesClips = ({
   }
 
   const drop = getTimelineSeriesReorderTarget({sources: reorder.sources, seamIndex});
-  if (!drop.canDrop || drop.target === null) {
+  if (!drop.canDrop || !drop.changesOrder || !drop.item?.nodePathInfo) {
     return null;
   }
 
-  const {absolutePath, nodePath} = drop.target.sequenceSubscriptionKey;
+  const {absolutePath, nodePath} = drop.item.nodePathInfo.sequenceSubscriptionKey;
   return reorderNodes({
     project,
     nodes: reorder.sources.sourceInfos.map(({sequenceSubscriptionKey}) => ({

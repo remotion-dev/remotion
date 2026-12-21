@@ -8579,15 +8579,6 @@ export const articles = [
 		slug: 'sdk/get-timeline-layer-reorder-target',
 	},
 	{
-		id: 'sdk/get-timeline-layer-sibling-indexes',
-		title: 'getTimelineLayerSiblingIndexes()',
-		relativePath: 'docs/sdk/get-timeline-layer-sibling-indexes.mdx',
-		compId: 'articles-docs-sdk-get-timeline-layer-sibling-indexes',
-		crumb: '@remotion/sdk',
-		noAi: false,
-		slug: 'sdk/get-timeline-layer-sibling-indexes',
-	},
-	{
 		id: 'sdk/get-timeline-selection-after-deletion',
 		title: 'getTimelineSelectionAfterDeletion()',
 		relativePath: 'docs/sdk/get-timeline-selection-after-deletion.mdx',

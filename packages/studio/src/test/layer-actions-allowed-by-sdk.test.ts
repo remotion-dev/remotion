@@ -16,7 +16,6 @@ import {
 	getTimelineLayerDuplication,
 	getTimelineLayerReorderSources,
 	getTimelineLayerReorderTarget,
-	getTimelineLayerSiblingIndexes,
 	getTimelineSeriesReorderSources,
 	getTimelineSeriesReorderTarget,
 	type EditorLayer,
@@ -257,16 +256,18 @@ const getLayers = (project: CodemodProject): Layer[] => {
 
 /** Studio's rows: one per repeated element, no <Series.Sequence> clips. */
 const getRows = (layers: readonly Layer[]) => {
-	const rows = layers.filter(
-		(layer, index) =>
-			layer.sequence.controls?.componentIdentity !== SERIES_SEQUENCE &&
-			layers.findIndex((other) => other.node === layer.node) === index,
-	);
-	const siblingIndexes = getTimelineLayerSiblingIndexes({layers: rows});
-	return rows.map((layer, index) => ({
-		track: layer,
-		siblingIndex: siblingIndexes[index],
-	}));
+	const counts = new Map<string | null, number>();
+	return layers
+		.filter(
+			(layer, index) =>
+				layer.sequence.controls?.componentIdentity !== SERIES_SEQUENCE &&
+				layers.findIndex((other) => other.node === layer.node) === index,
+		)
+		.map((layer) => {
+			const siblingIndex = counts.get(layer.sequence.parent) ?? 0;
+			counts.set(layer.sequence.parent, siblingIndex + 1);
+			return {track: layer, siblingIndex};
+		});
 };
 
 const nodeOf = (nodePathInfo: SequenceNodePathInfo) => ({
@@ -645,13 +646,13 @@ test(
 					});
 					if (!drop.canDrop) {
 						count(`series drop: ${drop.reason}`);
-					} else if (drop.target === null) {
+					} else if (!drop.changesOrder || drop.item === null) {
 						count('series drop: no change');
 					} else {
 						const result = reorderNodes({
 							project,
 							nodes: sourceInfos.map(nodeOf),
-							target: nodeOf(drop.target),
+							target: nodeOf(drop.item.nodePathInfo),
 							position: drop.position,
 						});
 						const after = applyCodemodChanges(project, result.changes).files[
