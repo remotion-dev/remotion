@@ -357,9 +357,29 @@ export const processNode = async ({
 		scale,
 		internalState.zoomedCanvas,
 	);
-	const totalMatrix = canvasGeometry?.matrix ?? transforms.totalMatrix;
+	const measured = transforms.totalMatrix;
 	const dimensions = canvasGeometry?.dimensions ?? transforms.dimensions;
 	const opacityCanvas = canvasGeometry?.opacityCanvas ?? null;
+	const unfilteredOpacity =
+		opacity < 1 &&
+		!precompositing.needsMaskImage &&
+		!precompositing.needsSvgClip &&
+		!precompositing.needsFilterPrecompositing &&
+		!precompositing.needsBlendMode;
+	const scaledLayer =
+		!canvasGeometry &&
+		unfilteredOpacity &&
+		precompositing.needsIsolation &&
+		!internalState.disableTextSnap &&
+		measured.is2D &&
+		measured.a > 0 &&
+		measured.d > 0 &&
+		measured.b === 0 &&
+		measured.c === 0 &&
+		(measured.a !== 1 || measured.d !== 1)
+			? transforms.getSnappedLayer(internalState.layoutTranslation)
+			: null;
+	const totalMatrix = canvasGeometry?.matrix ?? scaledLayer?.matrix ?? measured;
 	const filterRoot =
 		'filter' in CanvasRenderingContext2D.prototype
 			? null
@@ -465,12 +485,6 @@ export const processNode = async ({
 		dimensions.height,
 	);
 
-	const unfilteredOpacity =
-		opacity < 1 &&
-		!precompositing.needsMaskImage &&
-		!precompositing.needsSvgClip &&
-		!precompositing.needsFilterPrecompositing &&
-		!precompositing.needsBlendMode;
 	const plainOpacity =
 		unfilteredOpacity &&
 		totalMatrix.a === 1 &&
@@ -954,8 +968,21 @@ export const processNode = async ({
 			/Chrome\/|Chromium\//.test(userAgent)
 				? {host: element, factor: layerScale / scale}
 				: null;
-		const inheritedY = transforms.getTextAncestorY();
+		// A restarted walk cannot see the scaled ancestor. Preserve its
+		// fractional origin so the glyph baseline snaps in layer coordinates.
+		const offset = scaledLayer?.layerOffset;
+		const originY = offset
+			? offset.y + internalState.layoutTranslation.y
+			: internalState.textAncestorY;
+		const textAncestorY = originY + transforms.getTextAncestorY();
 		const outer = transforms.getOuterTranslation();
+		// Layout edges in the bitmap must retain the displacement already
+		// applied by the layer matrix, or a child can snap a second time.
+		if (offset) {
+			outer.x += offset.x;
+			outer.y += offset.y;
+		}
+
 		// The layer walk stops at this element, so preserve exclusions from
 		// scrollers and transforms outside it just as for a text mask.
 		const disableTextSnap =
@@ -1020,7 +1047,7 @@ export const processNode = async ({
 				!internalState.layoutTranslation.scrollRoot ||
 				outer.x ||
 				outer.y ||
-				inheritedY ||
+				textAncestorY !== internalState.textAncestorY ||
 				(disableTextSnap && !internalState.disableTextSnap)
 					? {
 							...internalState,
@@ -1037,7 +1064,7 @@ export const processNode = async ({
 								x: internalState.layoutTranslation.x + outer.x,
 								y: internalState.layoutTranslation.y + outer.y,
 							},
-							textAncestorY: internalState.textAncestorY + inheritedY,
+							textAncestorY,
 						}
 					: internalState,
 			scale: layerScale,
@@ -1354,7 +1381,7 @@ export const processNode = async ({
 				(scale === 1 ||
 					(scale > 1 &&
 						(computedStyle.backgroundClip.includes('text') ||
-							inheritedY !== 0 ||
+							textAncestorY !== internalState.textAncestorY ||
 							element.childElementCount === 0) &&
 						totalMatrix.isIdentity)) &&
 				destinationRect.width * scale === drawable.width &&
