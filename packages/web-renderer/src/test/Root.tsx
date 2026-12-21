@@ -350,6 +350,7 @@ import {
 	svgInactiveTitleModes,
 	svgInactiveTitledFont,
 } from './fixtures/svg-inactive-titled-font';
+import {svgLayoutOffset} from './fixtures/svg-layout-offset';
 import {svgLayoutViewport} from './fixtures/svg-layout-viewport';
 import {svgViewportLengthValues} from './fixtures/svg-layout-viewport-lengths';
 import {
@@ -465,6 +466,7 @@ export const Root: React.FC = () => {
 			<Composition {...threeLevelTransformOrigins} />
 			<Composition {...pixelTransformOrigin} />
 			<Composition {...positionedSvg} />
+			<Composition {...svgLayoutOffset} />
 			<Composition {...complexNestedSvg} />
 			<Composition {...threeDoverflow} />
 			<Composition {...threeDTransformOutOfBounds} />

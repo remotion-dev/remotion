@@ -1404,12 +1404,6 @@ export const calculateTransforms = ({
 		canSnapText(null)
 			? textMeasurement
 			: null;
-	const {matrix: totalMatrix} = composeTransforms(
-		transforms,
-		Boolean(textLayers),
-		textLayers,
-	);
-
 	if (!elementComputedStyle) {
 		throw new Error('Element computed style not found');
 	}
@@ -1420,6 +1414,31 @@ export const calculateTransforms = ({
 		filterForPrecompositing !== null ||
 		blendMode !== null ||
 		isolated;
+	// Chromium paints the outer SVG viewport at its layout origin before
+	// applying CSS transforms. Keep the viewBox and fractional translations intact.
+	const snapSvg =
+		element instanceof SVGSVGElement &&
+		!element.ownerSVGElement &&
+		!needsEffectPrecomposition &&
+		!hasMotionPath &&
+		(element.currentCSSZoom ?? 1) === 1 &&
+		Number.isInteger(dimensions.width) &&
+		Number.isInteger(dimensions.height) &&
+		/Chrome\/|Chromium\//.test(
+			element.ownerDocument.defaultView?.navigator.userAgent ?? '',
+		) &&
+		transforms.some(
+			({boundingClientRect: box}) =>
+				box && (!Number.isInteger(box.x) || !Number.isInteger(box.y)),
+		) &&
+		transforms.every((t) => t.matrices.every((m) => m.is2D)) &&
+		!hasFractionalScroll(element, rootElement);
+	const {matrix: totalMatrix, dimensions: paintBox} = composeTransforms(
+		transforms,
+		Boolean(textLayers) || snapSvg,
+		textLayers,
+	);
+
 	// A long, flat plane can still cover many pixels after the inverse scale
 	// limit is exceeded. Draw it directly without allocating an unscaled
 	// texture. Keep tilted planes and groups on the precomposition path.
@@ -1483,7 +1502,7 @@ export const calculateTransforms = ({
 	};
 
 	return {
-		dimensions,
+		dimensions: snapSvg ? paintBox : dimensions,
 		canSnapText,
 		getVerticalTextTranslation: () => {
 			const [layer] = transforms;
