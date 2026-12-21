@@ -277,3 +277,64 @@ test('Firefox keeps a motion path on its own face behind a hidden card', async (
 		scale: 1,
 	});
 });
+
+test('a paused transform animation can promote a visible child during a none interval', async (t) => {
+	if (t.task.file.projectName === 'webkit') return t.skip();
+	const tile = {
+		position: 'absolute',
+		width: 12,
+		height: 12,
+		background: 'lime',
+	} as const;
+	await expectNativePixels({
+		composition: {
+			id: 'AnimatedFace',
+			width: 48,
+			height: 24,
+			fps: 30,
+			durationInFrames: 1,
+			component: () => (
+				<div style={{...preserve3d, background: 'black'}}>
+					<div
+						style={{
+							...preserve3d,
+							transform: 'rotateY(180deg)',
+							backfaceVisibility: 'hidden',
+						}}
+					>
+						<div
+							ref={(node) => {
+								if (!node) return;
+								const animation = node.animate(
+									[
+										{transform: 'none'},
+										{transform: 'none'},
+										{transform: 'translateX(2px)'},
+									],
+									1000,
+								);
+								animation.pause();
+								animation.currentTime = 250;
+							}}
+							style={tile}
+						/>
+						<div
+							ref={(node) => {
+								if (!node) return;
+								const animation = node.animate(
+									[{opacity: 1}, {opacity: 0.5}],
+									1000,
+								);
+								animation.pause();
+								animation.currentTime = 250;
+							}}
+							style={{...tile, left: 16}}
+						/>
+					</div>
+				</div>
+			),
+		},
+		frame: 0,
+		scale: 1,
+	});
+});

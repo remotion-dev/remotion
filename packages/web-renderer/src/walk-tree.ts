@@ -13,6 +13,7 @@ import {
 	hasAnyTransformCssValue,
 } from './drawing/has-transform';
 import {
+	hasApplicableAnimation,
 	getStackLevel,
 	isFlexOrGridContainer,
 	createsStackingContext,
@@ -46,6 +47,10 @@ const hasIndependentFace = (element: HTMLElement | SVGElement) => {
 			style.offsetPath !== 'none' ||
 			style.transformStyle === 'preserve-3d')
 	)
+		return true;
+	// During a none-to-none interval the computed transform can be absent
+	// while an applicable animation still promotes the face.
+	if (hasApplicableAnimation(element, (keyframe) => 'transform' in keyframe))
 		return true;
 	return style.willChange
 		.split(',')
