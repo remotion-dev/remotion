@@ -171,6 +171,7 @@ const FadingChart = () => {
 					top: 16.625,
 					width: 40,
 					height: 20,
+					backgroundColor: frame % 2 ? 'red' : 'transparent',
 					opacity: [0.25, 0.5, 0.75, 0.875][frame % 4],
 					transform: 'scale(2)',
 				}}

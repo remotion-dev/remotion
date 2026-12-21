@@ -122,6 +122,9 @@ export const getCanvasZoom = (
 			!isFillCanvas(style)
 		)
 			return null;
+	} else if (inherited && style.borderRadius === '0px') {
+		// Align the opacity host background even without an overflow clip.
+		if (!element.getClientRects().length) return null;
 	} else if (
 		(style.overflow !== 'hidden' &&
 			style.overflowX !== 'clip' &&
