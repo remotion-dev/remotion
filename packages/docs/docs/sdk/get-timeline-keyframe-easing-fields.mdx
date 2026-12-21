@@ -1,0 +1,93 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-get-timeline-keyframe-easing-fields.png
+title: getTimelineKeyframeEasingFields()
+crumb: '@remotion/sdk'
+---
+
+# getTimelineKeyframeEasingFields()
+
+Reads an easing into the fields of an easing editor: the kind of easing, the control points of a bezier and the options of a spring. An editor keeps the bezier and the spring, so that switching between them brings back the previous values.
+
+:::warning
+
+_Experimental API_: This package is not stable. Its public API may change without a major version bump.
+
+:::
+
+```tsx twoslash title="EasingEditor.tsx"
+// @moduleResolution: bundler
+import {
+  getTimelineKeyframeEasingFields,
+  getTimelineKeyframeEasingToWrite,
+  type EditorKeyframeEasing,
+} from '@remotion/sdk';
+import {useState} from 'react';
+declare const easing: EditorKeyframeEasing;
+declare const onCommit: (easing: EditorKeyframeEasing) => void;
+// ---cut---
+export const EasingEditor = () => {
+  const [fields, setFields] = useState(() =>
+    getTimelineKeyframeEasingFields(easing),
+  );
+  const [x1, y1, x2, y2] = fields.bezier;
+
+  return (
+    <input
+      type="number"
+      value={y1}
+      onChange={(e) => {
+        const next = getTimelineKeyframeEasingFields({
+          type: 'bezier',
+          x1,
+          y1: Number(e.target.value),
+          x2,
+          y2,
+        });
+        setFields(next);
+        const [nx1, ny1, nx2, ny2] = next.bezier;
+        onCommit(
+          getTimelineKeyframeEasingToWrite({
+            type: 'bezier',
+            x1: nx1,
+            y1: ny1,
+            x2: nx2,
+            y2: ny2,
+          }),
+        );
+      }}
+    />
+  );
+};
+```
+
+## Parameters
+
+### easing
+
+An `EditorKeyframeEasing`, for example from [`getTimelineKeyframeEasing()`](/docs/sdk/get-timeline-keyframe-easing).
+
+## Return value
+
+A `TimelineKeyframeEasingFields` object. Its values are clamped to [`timelineKeyframeEasingLimits`](/docs/sdk/timeline-keyframe-easing-limits), see [#14291](https://github.com/remotion-dev/remotion/issues/14291).
+
+### mode
+
+`'bezier'` for a bezier and for linear, `'hold'` for `{type: 'step1'}`, `'spring'` for a spring.
+
+### bezier
+
+The control points `[x1, y1, x2, y2]`. For an easing that is not a bezier: `[0.25, 0.25, 0.75, 0.75]`, a straight line.
+
+### spring
+
+The spring, with its values rounded to the `decimalPlaces` of the limits. A value that is not a finite number gets the `default` of the limits. For an easing that is not a spring: the default spring, `{type: 'spring', damping: 10, mass: 1, stiffness: 100, overshootClamping: false, allowTail: true, durationRestThreshold: 0.02}`.
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs="" bun="" serverlessFunctions="" clientSideRendering={false} serverSideRendering player studio="" hideServers />
+
+## See also
+
+- [`getTimelineKeyframeEasingToWrite()`](/docs/sdk/get-timeline-keyframe-easing-to-write)
+- [`timelineKeyframeEasingLimits`](/docs/sdk/timeline-keyframe-easing-limits)
+- [`getTimelineKeyframeEasing()`](/docs/sdk/get-timeline-keyframe-easing)

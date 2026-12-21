@@ -1,5 +1,6 @@
 import {expect, test, vi} from 'vitest';
 import {renderStillOnWeb} from '../render-still-on-web';
+import {expectNativePixels} from './expect-native-pixels';
 import '../symbol-dispose';
 import {
 	borderRadius,
@@ -225,4 +226,40 @@ test('preserves exact Canvas clipping when an SVG fill cannot decode', async () 
 		canvas.width = 0;
 		canvas.height = 0;
 	}
+});
+
+test('paints solid borders and rounded fills with shared edge coverage', async (t) => {
+	if (t.task.file.projectName !== 'chromium') return t.skip();
+	const cases = ['999px', '50%', '22px / 10px', '4px 24px', '12px'].map(
+		(radius, index) => ({
+			frame: 0,
+			composition: {
+				...borderRadiusPill,
+				id: 'rounded-border-' + index,
+				component: () => (
+					<div
+						style={{
+							position: 'absolute',
+							left: 45,
+							top: 30,
+							width: 201,
+							height: 51,
+							boxSizing: 'border-box',
+							borderRadius: radius,
+							border: index + 1 + 'px solid #ff6dae',
+							backgroundColor: index === 3 ? 'transparent' : 'teal',
+							backgroundImage:
+								index === 4
+									? 'linear-gradient(to right, red 50%, blue 50%)'
+									: 'none',
+						}}
+					/>
+				),
+			},
+		}),
+	);
+	await expectNativePixels({
+		columns: 3,
+		cases: [{composition: borderRadiusPill, frame: 0}, ...cases],
+	});
 });
