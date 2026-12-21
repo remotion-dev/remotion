@@ -470,7 +470,7 @@ const internalRenderMediaOnWeb = async <
 
 	const artifactsHandler = handleArtifacts();
 
-	const webFsTarget =
+	await using webFsTarget =
 		outputTarget === 'web-fs' ? await createWebFsTarget() : null;
 
 	const target = outputWritable
@@ -828,6 +828,7 @@ const internalRenderMediaOnWeb = async <
 		}
 
 		if (webFsTarget) {
+			await webFsTarget.close();
 			sendUsageEvent({
 				licenseKey: licenseKey ?? null,
 				succeeded: true,
@@ -835,7 +836,6 @@ const internalRenderMediaOnWeb = async <
 				isProduction: isProduction ?? true,
 			});
 
-			await webFsTarget.close();
 			return {
 				getBlob: async () => {
 					const file = await webFsTarget.getBlob();
