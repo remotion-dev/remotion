@@ -382,7 +382,11 @@ export const EasingPresetPreview: React.FC<{
 const pointFromBezier = (bezier: CubicBezierTuple, handle: HandleIndex) => {
 	const x = handle === 0 ? bezier[0] : bezier[2];
 	const y = handle === 0 ? bezier[1] : bezier[3];
-	return {x: xToSvg(x), y: yToSvg(y)};
+	// A control point outside the graph is drawn at its edge.
+	return {
+		x: xToSvg(clamp(x, 0, 1)),
+		y: yToSvg(clamp(y, Y_MIN, Y_MAX)),
+	};
 };
 
 const getEasingGraphLabelWidth = (label: string) => {
@@ -604,17 +608,9 @@ export const EasingCurveEditor: React.FC<{
 
 	const setBezierAndPreview = useCallback(
 		(nextBezier: CubicBezierTuple) => {
-			const [x1, y1, x2, y2] = nextBezier;
-			const sanitized = getTimelineKeyframeEasingFields({
-				type: 'bezier',
-				x1,
-				y1,
-				x2,
-				y2,
-			}).bezier;
-			bezierRef.current = sanitized;
-			setBezier(sanitized);
-			return applyLiveEasing(serializeBezier(sanitized));
+			bezierRef.current = nextBezier;
+			setBezier(nextBezier);
+			return applyLiveEasing(serializeBezier(nextBezier));
 		},
 		[applyLiveEasing],
 	);

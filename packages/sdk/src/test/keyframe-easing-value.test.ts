@@ -55,9 +55,9 @@ test.each([
 		expected: {mode: 'bezier', bezier: [0.42, 0, 0.58, 1], spring},
 	},
 	{
-		name: 'a bezier outside the limits is clamped',
-		easing: {type: 'bezier', x1: -1, y1: -5, x2: 2, y2: 7},
-		expected: {mode: 'bezier', bezier: [0, -2, 1, 3], spring},
+		name: 'a bezier outside the limits keeps its control points',
+		easing: {type: 'bezier', x1: 0.2, y1: -4, x2: 0.8, y2: 5},
+		expected: {mode: 'bezier', bezier: [0.2, -4, 0.8, 5], spring},
 	},
 	{
 		name: 'a spring is clamped and rounded',
@@ -121,9 +121,9 @@ test.each([
 		expected: {type: 'bezier', x1: 0.1235, y1: -0.9877, x2: 0.5, y2: 1},
 	},
 	{
-		name: 'a bezier is clamped',
-		easing: {type: 'bezier', x1: 1.5, y1: 4, x2: -0.5, y2: -3},
-		expected: {type: 'bezier', x1: 1, y1: 3, x2: 0, y2: -2},
+		name: 'a bezier outside the limits is written as it is',
+		easing: {type: 'bezier', x1: 0.3, y1: -4, x2: 0.8, y2: 5.00001},
+		expected: {type: 'bezier', x1: 0.3, y1: -4, x2: 0.8, y2: 5},
 	},
 	{
 		name: 'a bezier on the diagonal becomes linear',
