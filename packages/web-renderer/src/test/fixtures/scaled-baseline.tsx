@@ -42,7 +42,17 @@ const ScrolledCaptions = () => (
 	</AbsoluteFill>
 );
 
-const Component = () => {
+// Remove extra whitespace from the 16px and 22px rows only. The row
+// centers shift by 8, 20, 24 and 24 CSS pixels, integral at all test scales.
+const compactRows = [20, 28, 36, 36];
+
+const Component = ({compact}: {readonly compact: boolean}) => {
+	const rowHeight = (i: number) =>
+		compact ? compactRows[Math.floor(i / 4)] : 60;
+	const rowTop = (i: number) =>
+		compact
+			? compactRows.slice(0, Math.floor(i / 4)).reduce((sum, h) => sum + h, 0)
+			: Math.floor(i / 4) * 60;
 	const frame = useCurrentFrame();
 	if (frame === 19) return <ScrolledCaptions />;
 
@@ -70,11 +80,11 @@ const Component = () => {
 							position: 'absolute',
 							left: (i % 4) * 140 + (frame === 6 ? 0.75 : 0),
 							top:
-								Math.floor(i / 4) * 60 +
+								rowTop(i) +
 								(i % 4) / 4 +
 								(frame >= 12 && frame < 20 ? 0.125 : 0),
 							width: 140,
-							height: 60,
+							height: rowHeight(i),
 							opacity:
 								frame === 14 || frame === 15 || frame === 17 ? 0.5 : undefined,
 							display: 'flex',
@@ -125,7 +135,7 @@ const Component = () => {
 												? 'linear-gradient(90deg,red,red)'
 												: frame === 3
 													? 'linear-gradient(90deg,red 48px,blue 48px)'
-													: 'linear-gradient(180deg,red 30px,blue 30px)',
+													: `linear-gradient(180deg,red ${rowHeight(i) / 2}px,blue ${rowHeight(i) / 2}px)`,
 										backgroundClip: 'text',
 										color:
 											frame === 5 || frame === 7 || frame >= 9
@@ -175,5 +185,14 @@ export const scaledBaseline = {
 	id: 'scaled-baseline',
 	fps: 30,
 	durationInFrames: 23,
-	component: Component,
+	component: () => <Component compact={false} />,
 } as const;
+
+export const baselineForFrame = (frame: number) =>
+	frame === 16 || frame === 19
+		? scaledBaseline
+		: {
+				...scaledBaseline,
+				height: compactRows.reduce((sum, h) => sum + h, 0),
+				component: () => <Component compact />,
+			};

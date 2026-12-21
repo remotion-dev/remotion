@@ -3,7 +3,10 @@ import type {
 	SequenceNodePathInfo,
 	EditorLayer,
 } from '../../helpers/get-timeline-sequence-sort-key';
-import {projectEffectSequence} from '../../helpers/optimistic-effect-projection';
+import {
+	getProjectedEffectPropStatuses,
+	projectEffectSequence,
+} from '../../helpers/optimistic-effect-projection';
 import {getSourceMutationRevision} from '../../helpers/source-mutation-queue';
 import type {ConfirmationDialogFunction} from '../ConfirmationDialog-types';
 import {deleteNodes} from '../delete-nodes-api';
@@ -88,18 +91,6 @@ const isSequenceRowSelection = (
 ): selection is TimelineSelection & {
 	type: 'sequence';
 } => selection.type === 'sequence';
-
-const isSequenceEffectSelection = (
-	selection: TimelineSelection,
-): selection is TimelineSelection & {
-	type: 'sequence-effect';
-} => selection.type === 'sequence-effect';
-
-const isSequenceAllEffectsSelection = (
-	selection: TimelineSelection,
-): selection is TimelineSelection & {
-	type: 'sequence-all-effects';
-} => selection.type === 'sequence-all-effects';
 
 const isKeyframeSelection = (
 	selection: TimelineSelection,
@@ -252,14 +243,9 @@ export const deleteSelectedTimelineItems = ({
 			);
 		case 'sequence-effect':
 		case 'sequence-all-effects': {
-			const targets = selections
-				.filter(
-					(item) =>
-						isSequenceEffectSelection(item) ||
-						isSequenceAllEffectsSelection(item),
-				)
-				.flatMap((selection) => {
-					const source = selection.nodePathInfo.sequenceSubscriptionKey;
+			return deleteEffectsFromSource(
+				selections,
+				(source) => {
 					const track = tracks.find(
 						(item) =>
 							item.nodePathInfo?.sequenceSubscriptionKey.absolutePath ===
@@ -268,22 +254,22 @@ export const deleteSelectedTimelineItems = ({
 								item.nodePathInfo.sequenceSubscriptionKey.nodePath,
 							) === JSON.stringify(source.nodePath),
 					);
-					if (!track) return [];
-					const sequence = projectEffectSequence(track.sequence, source, null);
-					return [
-						{
-							nodePath: source,
-							effects: sequence.effects,
-							effectIndices:
-								selection.type === 'sequence-effect'
-									? [selection.i]
-									: sequence.effects.map((_, index) => index),
-						},
-					];
-				});
-			return deleteEffectsFromSource(targets, currentSelection).then(
-				(result) => result.status === 'success',
-			);
+					if (!track) return null;
+					return projectEffectSequence(
+						track.sequence,
+						source,
+						null,
+					).effects.map((_, effectIndex) => ({
+						canDelete:
+							getProjectedEffectPropStatuses({
+								propStatuses,
+								nodePath: source,
+								effectIndex,
+							}).type === 'can-update-effect',
+					}));
+				},
+				currentSelection,
+			).then((result) => result.status === 'success');
 		}
 
 		case 'keyframe':

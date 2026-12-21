@@ -68,6 +68,7 @@ const cornerCoverage = (
 };
 
 export type BackdropCaption = {
+	overflow: {left: number; top: number; right: number; bottom: number} | null;
 	element: Element;
 	draw: (context: OffscreenCanvasRenderingContext2D) => Promise<void> | void;
 };
@@ -200,16 +201,24 @@ const maskCorners = ({
 					? softwareMask[offset + 3] / 255
 					: cornerCoverage(x, y, radius, clip);
 				if (coverage >= 1) continue;
-				if (data[offset + 3] !== 255) return false;
-				const alpha = Math.round(255 * Math.max(0, coverage));
+				const sourceAlpha = data[offset + 3];
+				// ImageData exposes straight color. Apply coverage to premultiplied
+				// channels and alpha before returning to straight color.
+				const maskAlpha = Math.round(255 * Math.max(0, coverage));
+				// Software uses an integer multiplier from 1 to 256.
+				const cover = (value: number) =>
+					softwareMask
+						? (value * (maskAlpha + 1)) >> 8
+						: Math.round(255 * fround(fround(value / 255) * coverage));
+				const alpha = sourceAlpha === 255 ? maskAlpha : cover(sourceAlpha);
 				data[offset + 3] = alpha;
 				if (!alpha) continue;
 				for (let channel = offset; channel < offset + 3; channel++) {
-					// Software uses an integer multiplier from 1 to 256.
-					const value = softwareMask
-						? (data[channel] * (alpha + 1)) >> 8
-						: Math.round(255 * fround(fround(data[channel] / 255) * coverage));
-					data[channel] = (255 * value) / alpha;
+					const value =
+						sourceAlpha === 255
+							? data[channel]
+							: Math.round((data[channel] * sourceAlpha) / 255);
+					data[channel] = (255 * cover(value)) / alpha;
 				}
 			}
 
@@ -307,11 +316,14 @@ export const drawRoundedBackdrop = async ({
 				context.canvas.height - top,
 			)
 		: 0;
+	const overflow = paintCaption?.overflow;
+	const dx = overflow?.left ?? 0;
+	const dy = overflow?.top ?? 0;
 	const layer =
 		software || tinted || paintCaption
 			? new OffscreenCanvas(
-					width + extraX + padding + x + right,
-					height + extraY + padding + y + bottom,
+					width + extraX + padding + x + right + dx + (overflow?.right ?? 0),
+					height + extraY + padding + y + bottom + dy + (overflow?.bottom ?? 0),
 				)
 			: null;
 	try {
@@ -332,7 +344,9 @@ export const drawRoundedBackdrop = async ({
 				radius,
 				mask: software ? layer : null,
 				clip: {gradients, radial: usesRadialClip()},
-				foreground: ctx ?? null,
+				// Fractional layout padding is not scroll overflow and must not
+				// extend the analytic mask beyond the panel.
+				foreground: overflow && !extraX && !extraY ? null : (ctx ?? null),
 				offsetX: x,
 				offsetY: y,
 				sampleEdges,
@@ -345,9 +359,10 @@ export const drawRoundedBackdrop = async ({
 			paint.drawImage(layer, 0, 0);
 			paint.globalCompositeOperation = 'source-over';
 		} else if (software && !applyClip()) return false;
+		if (software && ctx) ctx.clearRect(0, 0, width, height);
+		if (ctx && (dx || dy)) ctx.translate(dx, dy);
 		if ((tinted || paintCaption) && ctx && layer) {
 			if (tinted) {
-				if (software) ctx.clearRect(0, 0, width, height);
 				// Rasterize the rounded CSS color as its own layer. Drawing an SVG
 				// straight onto the blur changes rounding where both layers fade.
 				// CSS paints the shadows, tint and border with a shared rounded clip.
@@ -384,7 +399,7 @@ export const drawRoundedBackdrop = async ({
 				}
 
 				ctx.drawImage(img, 0, 0);
-			} else if (software) ctx.clearRect(0, 0, width, height);
+			}
 		}
 
 		// A rejected clip must still allow the regular text pass. Drawing a
@@ -399,7 +414,7 @@ export const drawRoundedBackdrop = async ({
 		// Painting glyphs over the finished blur rounds edge pixels twice.
 		if (paintCaption && ctx) {
 			ctx.save();
-			ctx.translate(x, y);
+			ctx.translate(x - dx, y - dy);
 			try {
 				await paintCaption.draw(ctx);
 			} finally {
@@ -419,7 +434,7 @@ export const drawRoundedBackdrop = async ({
 			// destination. Accelerated Chromium blends both on the same layer.
 			if (software || !layer) context.drawImage(paint.canvas, left, top);
 			if (layer && (tinted || paintCaption))
-				context.drawImage(layer, left - x, top - y);
+				context.drawImage(layer, left - x - dx, top - y - dy);
 		} finally {
 			context.restore();
 		}

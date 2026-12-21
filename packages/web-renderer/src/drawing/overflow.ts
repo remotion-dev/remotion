@@ -2,7 +2,12 @@ import type {InternalState} from '../internal-state';
 import type {BorderRadiusCorners} from './border-radius';
 import {getOutsetRadius, setBorderRadius} from './border-radius';
 import {getPaddingBox} from './get-padding-box';
-import {clipsSubtree, parseOverflowClipMargin} from './overflow-clip';
+import {
+	hasScrollableOverflow,
+	needsOverflowClip,
+	clipsSubtree,
+	parseOverflowClipMargin,
+} from './overflow-clip';
 
 // Bound the visible axis by the canvas in local coordinates. This also
 // covers clips under rotation or scale without an arbitrary large rectangle.
@@ -31,7 +36,10 @@ const applyOverflow = ({
 	borderRadius: BorderRadiusCorners;
 	computedStyle: CSSStyleDeclaration;
 }) => {
-	if (computedStyle.overflow !== 'hidden') {
+	if (
+		computedStyle.overflow !== 'hidden' &&
+		!hasScrollableOverflow(computedStyle)
+	) {
 		const clipX = computedStyle.overflowX === 'clip';
 		const clipY = computedStyle.overflowY === 'clip';
 		// Chromium applies the clip margin and corner radii only when
@@ -101,8 +109,7 @@ export const setOverflow = ({
 }) => {
 	const {ctx, computedStyle} = options;
 	if (computedStyle.overflow === 'hidden') return applyOverflow(options);
-	if (computedStyle.overflowX !== 'clip' && computedStyle.overflowY !== 'clip')
-		return () => {};
+	if (!needsOverflowClip(computedStyle)) return () => {};
 
 	const branches = new Map<Node, 'mixed' | 'outside'>();
 	if (clipsSubtree(element, computedStyle, branches))
