@@ -47,67 +47,99 @@ export type UnsavedEdit = {
 	pending: boolean;
 };
 
-// A field is either a top-level status field or one entry of `props`.
-type StatusField = {prop: boolean; key: string};
+type StatusField = string[];
 
 const readField = (
-	status: CanUpdateSequencePropsResponse,
+	status: unknown,
 	field: StatusField,
 ): {value: unknown} | null => {
-	const source = (
-		field.prop ? (status as {props?: Record<string, unknown>}).props : status
-	) as Record<string, unknown> | undefined;
-	return source !== undefined && field.key in source
-		? {value: source[field.key]}
-		: null;
-};
+	let value = status;
+	for (const key of field) {
+		if (typeof value !== 'object' || value === null || !(key in value)) {
+			return null;
+		}
 
-const writeField = (
-	status: CanUpdateSequencePropsResponse,
-	field: StatusField,
-	entry: {value: unknown} | null,
-): CanUpdateSequencePropsResponse => {
-	const target: Record<string, unknown> = field.prop
-		? {...(status as {props: Record<string, unknown>}).props}
-		: {...status};
-	if (entry === null) {
-		delete target[field.key];
-	} else {
-		target[field.key] = entry.value;
+		value = (value as Record<string, unknown>)[key];
 	}
 
-	return (
-		field.prop ? {...status, props: target} : target
-	) as CanUpdateSequencePropsResponse;
+	return {value};
+};
+
+const writeField = <T>(
+	status: T,
+	field: StatusField,
+	entry: {value: unknown} | null,
+): T => {
+	const [key, ...rest] = field;
+	const target = (Array.isArray(status) ? [...status] : {...status}) as Record<
+		string,
+		unknown
+	>;
+	if (rest.length > 0) {
+		target[key] = writeField(target[key], rest, entry);
+	} else if (entry === null) {
+		delete target[key];
+	} else {
+		target[key] = entry.value;
+	}
+
+	return target as T;
 };
 
 const sameField = (a: {value: unknown} | null, b: {value: unknown} | null) =>
 	a === null ? b === null : b !== null && a.value === b.value;
 
-const changedFields = ({previous, optimistic}: UnsavedEdit): StatusField[] => {
-	const keysOf = (a: object | undefined, b: object | undefined) => [
-		...new Set([...Object.keys(a ?? {}), ...Object.keys(b ?? {})]),
-	];
-	const previousProps = readField(previous, {prop: false, key: 'props'});
-	const optimisticProps = readField(optimistic, {prop: false, key: 'props'});
-	// Compare props one by one so that edits to different props stay separate.
-	const fields =
-		previousProps !== null && optimisticProps !== null
-			? [
-					...keysOf(previous, optimistic)
-						.filter((key) => key !== 'props')
-						.map((key) => ({prop: false, key})),
-					...keysOf(
-						previousProps.value as object,
-						optimisticProps.value as object,
-					).map((key) => ({prop: true, key})),
-				]
-			: keysOf(previous, optimistic).map((key) => ({prop: false, key}));
-	return fields.filter(
-		(field) =>
-			!sameField(readField(previous, field), readField(optimistic, field)),
+const comparesEntries = (field: StatusField, a: unknown, b: unknown) => {
+	if (
+		typeof a !== 'object' ||
+		a === null ||
+		typeof b !== 'object' ||
+		b === null
+	) {
+		return false;
+	}
+
+	const path = field.join('/');
+	return (
+		path === 'props' ||
+		(path === 'effects' &&
+			Array.isArray(a) &&
+			Array.isArray(b) &&
+			a.length === b.length) ||
+		/^effects\/\d+(\/props)?$/.test(path)
 	);
 };
+
+const changedFields = (
+	previous: unknown,
+	optimistic: unknown,
+	parent: StatusField,
+): StatusField[] =>
+	[
+		...new Set([
+			...Object.keys(previous ?? {}),
+			...Object.keys(optimistic ?? {}),
+		]),
+	].flatMap((key) => {
+		const field = [...parent, key];
+		const before = readField(previous, [key]);
+		const after = readField(optimistic, [key]);
+		if (sameField(before, after)) {
+			return [];
+		}
+
+		return before !== null &&
+			after !== null &&
+			comparesEntries(field, before.value, after.value)
+			? changedFields(before.value, after.value, field)
+			: [field];
+	});
+
+const changedFieldsOf = (edit: UnsavedEdit) =>
+	changedFields(edit.previous, edit.optimistic, []);
+
+const overlaps = (a: StatusField, b: StatusField) =>
+	a.slice(0, b.length).every((key, i) => key === b[i]);
 
 const unsavedEdits = new Map<string, UnsavedEdit[]>();
 
@@ -122,9 +154,6 @@ export const trackUnsavedStatus = (
 	return edit;
 };
 
-// A failed edit reverts only the fields it changed. If a newer edit on the
-// same layer changed a field too, that edit's value stays and, should it fail
-// later, it reverts to the value from before the failed edit.
 export const settleUnsavedStatus = ({
 	nodePath,
 	edit,
@@ -147,13 +176,11 @@ export const settleUnsavedStatus = ({
 	if (failed) {
 		edits.splice(index, 1);
 		const fieldsToRestore: StatusField[] = [];
-		for (const field of changedFields(edit)) {
+		for (const field of changedFieldsOf(edit)) {
 			const newer = edits
 				.slice(index)
 				.find((other) =>
-					changedFields(other).some(
-						(f) => f.prop === field.prop && f.key === field.key,
-					),
+					changedFieldsOf(other).some((f) => overlaps(f, field)),
 				);
 			if (newer === undefined) {
 				fieldsToRestore.push(field);
@@ -168,16 +195,18 @@ export const settleUnsavedStatus = ({
 
 		if (fieldsToRestore.length > 0) {
 			setPropStatuses(nodePath, (current) =>
-				fieldsToRestore.reduce(
-					(status, field) =>
-						sameField(
-							readField(status, field),
-							readField(edit.optimistic, field),
-						)
-							? writeField(status, field, readField(edit.previous, field))
-							: status,
-					current,
-				),
+				current === undefined || !current.canUpdate
+					? current
+					: fieldsToRestore.reduce(
+							(status, field) =>
+								sameField(
+									readField(status, field),
+									readField(edit.optimistic, field),
+								)
+									? writeField(status, field, readField(edit.previous, field))
+									: status,
+							current,
+						),
 			);
 		}
 	}

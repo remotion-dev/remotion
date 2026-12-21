@@ -13,6 +13,7 @@ import {Internals} from 'remotion';
 import {InlineCaptionInspector} from '../components/InlineCaptionInspector';
 import {portals} from '../components/Menu/portals';
 import {NotificationCenter} from '../components/Notifications/NotificationCenter';
+import {saveEffectProp} from '../components/Timeline/save-effect-prop';
 import {
 	saveInlineCaptionPatches,
 	saveSequenceProps,
@@ -422,4 +423,183 @@ test('a failed save does not hide a later save on the same layer', async () => {
 
 	expect(readProp('name')).toEqual(staticStatus('Moved'));
 	expect(readProp('freeze')).toEqual(staticStatus(12));
+});
+
+test('when two saves of the same prop fail, the prop goes back to the value from before both', async () => {
+	const settlers: (() => void)[] = [];
+	window.remotion_browserStudio = makeBrowserStudioOperations({
+		saveSequenceProps: () =>
+			new Promise((_, reject) => {
+				settlers.push(() => reject(new Error('EACCES: permission denied')));
+			}),
+	});
+	const saveFreeze = (value: number) =>
+		saveSequenceProps({
+			changes: [
+				{
+					fileName: 'src/Layers.tsx',
+					nodePath,
+					fieldKey: 'freeze',
+					value,
+					defaultValue: null,
+					schema,
+				},
+			],
+			addedKeyframes: null,
+			movedKeyframes: null,
+			setPropStatuses,
+			clientId: 'browser-studio',
+			actionLabel: 'Freeze',
+		});
+
+	const waitForRequest = async (count: number) => {
+		while (settlers.length < count) {
+			await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+		}
+	};
+
+	const first = saveFreeze(12);
+	const second = saveFreeze(20);
+	await waitForRequest(1);
+	await act(async () => {
+		settlers[0]();
+		await first;
+	});
+	expect(readProp('freeze')).toEqual(staticStatus(20));
+
+	await waitForRequest(2);
+	await act(async () => {
+		settlers[1]();
+		await second;
+	});
+	expect(readProp('freeze')).toEqual(staticStatus(undefined));
+});
+
+test('a failed save of one effect does not keep its value when a save of another effect succeeds', async () => {
+	const effectSchema = {
+		amount: {type: 'number', default: 0, description: 'Amount'},
+	} as unknown as InteractivitySchema;
+	const effect = (effectIndex: number, amount: number) => ({
+		canUpdate: true as const,
+		callee: `effect${effectIndex}`,
+		importPath: null,
+		effectIndex,
+		props: {amount: staticStatus(amount)},
+	});
+	statuses = {
+		[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
+			canUpdate: true,
+			props: {},
+			effects: [effect(0, 1), effect(1, 3)],
+			durationDependentKeyframes: null,
+		} as unknown as CanUpdateSequencePropsResponse,
+	};
+	const settlers = new Map<number, () => void>();
+	window.remotion_browserStudio = makeBrowserStudioOperations({
+		effects: {
+			...makeBrowserStudioOperations({}).effects,
+			saveEffectProps: (request) =>
+				new Promise((resolve, reject) => {
+					settlers.set(request.effectIndex, () =>
+						request.effectIndex === 0
+							? reject(new Error('EACCES: permission denied'))
+							: resolve(effect(1, 4)),
+					);
+				}),
+		},
+	});
+	const save = (effectIndex: number, value: number) =>
+		saveEffectProp({
+			type: 'value',
+			fileName: 'src/Layers.tsx',
+			nodePath,
+			effectIndex,
+			fieldKey: 'amount',
+			value,
+			defaultValue: null,
+			schema: effectSchema,
+			setPropStatuses,
+			clientId: 'browser-studio',
+		});
+	const readAmount = (effectIndex: number) => {
+		const status =
+			statuses[Internals.makeSequencePropsSubscriptionKey(nodePath)];
+		if (!status?.canUpdate) {
+			throw new Error('Expected an updatable status');
+		}
+
+		const found = status.effects[effectIndex];
+		return found.canUpdate ? found.props.amount : null;
+	};
+
+	const waitForRequest = async (effectIndex: number) => {
+		while (!settlers.has(effectIndex)) {
+			await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+		}
+
+		return settlers.get(effectIndex) as () => void;
+	};
+
+	const failed = save(0, 2);
+	const saved = save(1, 4);
+	const rejectFirst = await waitForRequest(0);
+	await act(async () => {
+		rejectFirst();
+		await failed;
+	});
+	const resolveSecond = await waitForRequest(1);
+	await act(async () => {
+		resolveSecond();
+		await saved;
+	});
+
+	expect(readAmount(0)).toEqual(staticStatus(1));
+	expect(readAmount(1)).toEqual(staticStatus(4));
+	expect(
+		screen.getByText('Could not save effect prop: EACCES: permission denied'),
+	).toBeDefined();
+});
+
+test('a save that fails after its layer was removed still shows the error', async () => {
+	const settlers: (() => void)[] = [];
+	window.remotion_browserStudio = makeBrowserStudioOperations({
+		saveSequenceProps: () =>
+			new Promise((_, reject) => {
+				settlers.push(() => reject(new Error('Could not find node')));
+			}),
+	});
+
+	const save = saveSequenceProps({
+		changes: [
+			{
+				fileName: 'src/Layers.tsx',
+				nodePath,
+				fieldKey: 'name',
+				value: 'Renamed',
+				defaultValue: null,
+				schema,
+			},
+		],
+		addedKeyframes: null,
+		movedKeyframes: null,
+		setPropStatuses,
+		clientId: 'browser-studio',
+		actionLabel: 'Rename sequence',
+	});
+	while (settlers.length === 0) {
+		await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+	}
+
+	statuses = {};
+	await act(async () => {
+		settlers[0]();
+		await save;
+	});
+
+	expect(
+		statuses[Internals.makeSequencePropsSubscriptionKey(nodePath)],
+	).toBeUndefined();
+	expect(
+		screen.getByText('Could not save sequence prop: Could not find node'),
+	).toBeDefined();
 });
