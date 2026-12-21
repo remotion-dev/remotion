@@ -494,18 +494,26 @@ const ObjectOverflow = () => (
 		{['visible', 'visible clip', 'clip visible', 'clip'].map((overflow, i) => {
 			const style: React.CSSProperties = {
 				position: 'absolute',
-				left: i * 88 + 24,
+				left: 0,
+				opacity: i === 1 ? 0.8 : 1,
 				width: 40,
 				height: i === 0 ? 40 : 20,
 				objectFit: i === 0 ? 'cover' : 'none',
 				overflow,
 			};
 			return (
-				<React.Fragment key={overflow}>
-					<Img
-						src={objectPositionPng}
-						style={{...style, top: i === 0 ? 0 : 10}}
-					/>
+				<div
+					key={overflow}
+					style={{
+						position: 'absolute',
+						left: i * 88 + 24,
+						top: i === 0 ? 0 : 10,
+						width: 40,
+						height: i === 0 ? 80 : 60,
+						opacity: i === 2 ? 0.8 : 1,
+					}}
+				>
+					<Img src={objectPositionPng} style={{...style, top: 0}} />
 					<canvas
 						ref={(node) => {
 							const ctx = node?.getContext('2d');
@@ -515,9 +523,9 @@ const ObjectOverflow = () => (
 						}}
 						width={80}
 						height={40}
-						style={{...style, top: i === 0 ? 40 : 50}}
+						style={{...style, top: 40}}
 					/>
-				</React.Fragment>
+				</div>
 			);
 		})}
 	</AbsoluteFill>

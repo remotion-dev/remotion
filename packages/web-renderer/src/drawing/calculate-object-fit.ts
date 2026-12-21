@@ -194,3 +194,15 @@ export const parseObjectFit = (value: string | null | undefined): ObjectFit => {
 			return 'fill';
 	}
 };
+
+// WebKit reports visible overflow even when it clips replaced content.
+export const getVisibleOverflow = (
+	style: CSSStyleDeclaration,
+	userAgent: string,
+) => {
+	const x = style.overflowX === 'visible';
+	const y = style.overflowY === 'visible';
+	return (x || y) && /Chrome\/|Chromium\/|Firefox\//.test(userAgent)
+		? {x, y}
+		: null;
+};
