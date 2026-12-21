@@ -55,3 +55,56 @@ test.runIf(server.browser === 'chromium')(
 		});
 	},
 );
+
+const ClippedChart = () => {
+	const frame = useCurrentFrame();
+	return (
+		<div style={{position: 'absolute', inset: 0, background: '#152344'}}>
+			<div style={{transform: 'scale(4)', transformOrigin: '0 0'}}>
+				<div
+					style={{
+						position: 'absolute',
+						left: 10.375 + (frame % 2) * 0.25,
+						top: 5.625,
+						width: frame < 4 ? 36 : 35.5,
+						height: frame < 4 ? 20 : 19.75,
+						overflow: frame % 4 < 2 ? 'hidden' : 'clip',
+					}}
+				>
+					<canvas
+						ref={(canvas) => {
+							if (!canvas) return;
+							const ctx = canvas.getContext('2d')!;
+							ctx.fillStyle = '#fff';
+							ctx.fillRect(0, 0, 36, 20);
+							ctx.fillStyle = '#fc2';
+							ctx.fillRect(1, 1, 34, 18);
+						}}
+						width={36}
+						height={20}
+						style={{display: 'block', imageRendering: 'pixelated'}}
+					/>
+				</div>
+			</div>
+		</div>
+	);
+};
+
+test.runIf(server.browser === 'chromium')(
+	'aligns scaled canvas edges with the wrapper clip',
+	async () => {
+		const clipped = {
+			...composition,
+			id: 'ClippedChart',
+			component: ClippedChart,
+			durationInFrames: 8,
+		};
+		await expectNativePixels({
+			columns: 2,
+			cases: Array.from({length: 8}, (_, frame) => ({
+				composition: clipped,
+				frame,
+			})),
+		});
+	},
+);

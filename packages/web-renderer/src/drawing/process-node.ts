@@ -294,9 +294,9 @@ export const processNode = async ({
 		totalMatrix: layoutMatrix,
 	} = transforms;
 	// Chromium snaps the canvas and the zoom origin in layout space.
-	// Rounding just the destination after scaling shifts the chart's bars.
-	const canvas =
-		element instanceof HTMLCanvasElement &&
+	// Align overflow clips in the same space so they cannot cut off bars
+	// at either edge when an ancestor scales the wrapper.
+	const canvasGeometry =
 		scale === 1 &&
 		!precompositing.needsPrecompositing &&
 		layoutMatrix.is2D &&
@@ -305,24 +305,37 @@ export const processNode = async ({
 		layoutMatrix.a === layoutMatrix.d &&
 		layoutMatrix.b === 0 &&
 		layoutMatrix.c === 0 &&
-		computedStyle.objectFit === 'fill' &&
-		computedStyle.objectPosition === '50% 50%' &&
-		computedStyle.padding === '0px' &&
-		computedStyle.borderWidth === '0px' &&
 		(element.currentCSSZoom ?? 1) === 1 &&
-		Number.isInteger(transforms.dimensions.width) &&
-		Number.isInteger(transforms.dimensions.height) &&
 		/Chrome\/|Chromium\//.test(
 			element.ownerDocument.defaultView?.navigator.userAgent ?? '',
 		) &&
+		(element instanceof HTMLCanvasElement
+			? Number.isInteger(transforms.dimensions.width) &&
+				Number.isInteger(transforms.dimensions.height) &&
+				computedStyle.objectFit === 'fill' &&
+				computedStyle.objectPosition === '50% 50%' &&
+				computedStyle.padding === '0px' &&
+				computedStyle.borderWidth === '0px'
+			: (computedStyle.overflow === 'hidden' ||
+					computedStyle.overflowX === 'clip' ||
+					computedStyle.overflowY === 'clip') &&
+				element.querySelector('canvas') !== null) &&
 		!hasTranslatedBounds(element, {
 			allowIdentityTransform: true,
 			checkScroll: true,
 		})
 			? transforms.getProjectedFillGeometry()
 			: null;
-	const totalMatrix = canvas?.matrix ?? layoutMatrix;
-	const dimensions = canvas?.dimensions ?? transforms.dimensions;
+	const totalMatrix = canvasGeometry?.matrix ?? layoutMatrix;
+	const dimensions = canvasGeometry?.dimensions ?? transforms.dimensions;
+	if (canvasGeometry && dimensions !== transforms.dimensions) {
+		// Snap both clip edges independently. Rounding a fractional width
+		// alone can expose the last column of an overflowing canvas.
+		const box = transforms.dimensions;
+		dimensions.width = Math.round(box.right) - Math.round(box.left);
+		dimensions.height = Math.round(box.bottom) - Math.round(box.top);
+	}
+
 	const filterRoot =
 		'filter' in CanvasRenderingContext2D.prototype
 			? null
