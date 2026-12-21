@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { Input } from "../../components/ui/input";
 import {
   Select,
@@ -197,7 +198,7 @@ export const NumberField: React.FC<{
           if (event.key === "Enter") {
             event.currentTarget.blur();
           } else if (event.key === "Escape") {
-            setDraft(null);
+            flushSync(() => setDraft(null));
             event.currentTarget.blur();
           } else if (event.key === "ArrowUp" || event.key === "ArrowDown") {
             event.preventDefault();
@@ -281,7 +282,7 @@ export const TextField: React.FC<{
         if (event.key === "Enter") {
           event.currentTarget.blur();
         } else if (event.key === "Escape") {
-          setDraft(value);
+          flushSync(() => setDraft(value));
           event.currentTarget.blur();
         }
       }}
