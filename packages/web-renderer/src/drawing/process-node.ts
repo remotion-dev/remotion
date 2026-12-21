@@ -168,7 +168,7 @@ export const isHiddenInComposition = (
 	return false;
 };
 
-const isProjectedSolid = (
+const isProjectedBox = (
 	element: HTMLElement | SVGElement,
 	transforms: ReturnType<typeof calculateTransforms>,
 ) => {
@@ -181,11 +181,27 @@ const isProjectedSolid = (
 		precompositing.needsSvgClip ||
 		(precompositing.needsIsolation && opacity === 1) ||
 		computedStyle.filter !== 'none' ||
-		!isSingleBackgroundFill(element, computedStyle) ||
-		!computedStyle.backgroundColor.startsWith('rgb(')
+		!isSingleBackgroundFill(element, computedStyle)
 	)
 		return false;
 	return true;
+};
+
+// A translucent CSS color is rasterized to premultiplied bytes before
+// layer opacity is applied. The projected shader expects straight RGB and
+// multiplies by opacity before computing fractional edge coverage.
+const projectedPaint = (background: string, opacity: number) => {
+	if (background.startsWith('rgb(')) return {color: background, opacity};
+	const rgba = /^rgba\((\d+, \d+, \d+), ([0-9.]+)\)$/.exec(background);
+	if (!rgba) return null;
+	const alpha = Math.round(Number(rgba[2]) * 255);
+	const combined = Math.round(alpha * opacity);
+	if (!combined) return null;
+	const channels = rgba[1].split(', ').map((value) => {
+		const premultiplied = Math.round((Number(value) * alpha) / 255);
+		return Math.round((Math.round(premultiplied * opacity) * 255) / combined);
+	});
+	return {color: 'rgb(' + channels.join(', ') + ')', opacity: combined / 255};
 };
 
 // Depth partitioning and painting must use the same plane. Otherwise
@@ -194,10 +210,16 @@ export const getProjectedFill = (
 	element: HTMLElement | SVGElement,
 	transforms: ReturnType<typeof calculateTransforms>,
 ) => {
-	if (!isProjectedSolid(element, transforms)) return null;
-	const {totalMatrix, opacity} = transforms;
+	if (!isProjectedBox(element, transforms)) return null;
+	const {totalMatrix, computedStyle} = transforms;
 	const agent = element.ownerDocument.defaultView?.navigator.userAgent ?? '';
 	if (!/Chrome\/|Chromium\//.test(agent)) return null;
+	const paint = projectedPaint(
+		computedStyle.backgroundColor,
+		transforms.opacity,
+	);
+	if (!paint) return null;
+	const {color, opacity} = paint;
 	const in3DGroup = hasPreserve3dParent(element);
 	if (in3DGroup && !supportsProjectedGroups(agent)) return null;
 	// Accelerated Chromium applies solid face opacity before edge
@@ -228,7 +250,7 @@ export const getProjectedFill = (
 		if (matrix.transformPoint({x, y}).w <= 0) return null;
 	}
 
-	return {in3DGroup, ...geometry};
+	return {in3DGroup, ...geometry, opacity, color};
 };
 
 export const processNode = async ({
@@ -672,7 +694,8 @@ export const processNode = async ({
 			!hidden &&
 			context.filter === 'none' &&
 			/Firefox\//.test(navigator.userAgent) &&
-			isProjectedSolid(element, transforms) &&
+			isProjectedBox(element, transforms) &&
+			computedStyle.backgroundColor.startsWith('rgb(') &&
 			totalMatrix.m44 > 0 &&
 			!totalMatrix.b &&
 			!totalMatrix.c &&
@@ -728,7 +751,7 @@ export const processNode = async ({
 		// A rounded plane that could not be rasterized still needs its CSS corners.
 		const generated = candidate?.radius ? null : candidate;
 		const fill =
-			generated ??
+			(generated ? {...generated, opacity} : null) ??
 			(!hidden && ((!needsGroup && context.filter === 'none') || opacity < 1)
 				? getProjectedFill(element, transforms)
 				: null);
@@ -736,7 +759,7 @@ export const processNode = async ({
 			fill &&
 			(await drawPerspectiveFill({
 				panels: null,
-				opacity,
+				opacity: fill.opacity,
 				in3DGroup: fill.in3DGroup,
 				projectedFill: internalState.projectedFill,
 				context,
@@ -744,7 +767,7 @@ export const processNode = async ({
 				matrix: fill.matrix,
 				parentRect,
 				scale,
-				color: generated?.color ?? computedStyle.backgroundColor,
+				color: fill.color,
 			}))
 		)
 			return {type: 'skip-children'};
@@ -761,6 +784,17 @@ export const processNode = async ({
 			parentRect,
 			scale,
 			preserveGradientDensity: Boolean(filteredGradients),
+			// Software Chromium samples the original layer at its compositor scale.
+			perspectiveShadow: Boolean(
+				is3DPrecomposition &&
+				filter?.startsWith('drop-shadow(') &&
+				!precompositing.needsMaskImage &&
+				!precompositing.needsSvgClip &&
+				!filter.includes('url(') &&
+				isSingleBackgroundFill(element, computedStyle) &&
+				/Chrome\/|Chromium\//.test(navigator.userAgent) &&
+				!hasHardImageEdges(),
+			),
 			is3DPrecomposition,
 		});
 
