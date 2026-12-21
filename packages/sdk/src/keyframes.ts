@@ -133,8 +133,6 @@ export const getSchemaField = (
 ): InteractivitySchemaField | undefined =>
 	Internals.getFlatSchemaWithAllKeys(schema)[key];
 
-// A static number written into a frame callback, such as `playbackRate={1}`,
-// gets its keyframes in the clock of the callback once it is keyframed.
 const withStaticCallbackTiming = <
 	T extends CanUpdateSequencePropStatus | null,
 >({
