@@ -291,10 +291,12 @@ const RoundedPanel = () => (
 );
 const Edge = ({
 	rounded,
+	translated,
 	offset,
 	height,
 }: {
 	readonly rounded: boolean;
+	readonly translated: boolean;
 	readonly offset: number;
 	readonly height: number;
 }) => (
@@ -302,7 +304,8 @@ const Edge = ({
 		<div
 			style={{
 				position: 'absolute',
-				left: rounded ? 20 : 24.5,
+				left: rounded ? 20 : translated ? 24 : 24.5,
+				translate: translated ? '0.5px' : 'none',
 				top: 0,
 				width: 23,
 				height,
@@ -325,16 +328,29 @@ const Edge = ({
 		</div>
 	</div>
 );
-const RoundedEdge = () => <Edge rounded offset={-16} height={32} />;
-// The two cutouts start at x=9 and x=9.5. Both clips start at x=25.
+const RoundedEdge = () => (
+	<Edge translated={false} rounded offset={-16} height={32} />
+);
+// Both layout offsets clip at x=25. The individual translation keeps x=24.5.
 const HalfEdge = () => (
 	<>
-		<div style={{position: 'absolute', inset: '0 0 auto', height: 32}}>
-			<Edge rounded={false} offset={-15.5} height={32} />
-		</div>
-		<div style={{position: 'absolute', inset: '32px 0 auto', height: 20}}>
-			<Edge rounded={false} offset={-15} height={20} />
-		</div>
+		{[false, true, false].map((translated, index) => (
+			<div
+				key={index === 2 ? 'integer' : translated ? 'translated' : 'fractional'}
+				style={{
+					position: 'absolute',
+					inset: index * 16 + 'px 0 auto',
+					height: 16,
+				}}
+			>
+				<Edge
+					rounded={false}
+					translated={translated}
+					offset={index === 2 ? -15 : -15.5}
+					height={16}
+				/>
+			</div>
+		))}
 	</>
 );
 test.runIf(server.browser === 'chromium')(
@@ -366,7 +382,7 @@ test.runIf(server.browser === 'chromium')(
 			composition: {
 				id: 'HalfEdge',
 				width: 48,
-				height: 52,
+				height: 48,
 				fps: 30,
 				durationInFrames: 1,
 				component: HalfEdge,
@@ -374,5 +390,80 @@ test.runIf(server.browser === 'chromium')(
 			frame: 0,
 			scale: 2,
 		});
+	},
+);
+
+test.runIf(server.browser === 'chromium')(
+	'keeps the fractional scroll baseline when a nested backdrop starts a new layer',
+	async () => {
+		const render = async (nested: boolean) =>
+			(
+				await renderStillOnWeb({
+					composition: {
+						id: 'ScrolledPanel',
+						width: 160,
+						height: 64,
+						durationInFrames: 1,
+						fps: 30,
+						component: () => (
+							<div
+								ref={(node) => {
+									// Model a half-pixel displacement on hosts that round scrollTop.
+									if (node)
+										Object.defineProperty(node, 'scrollTop', {
+											value: 0.5,
+											configurable: true,
+										});
+								}}
+								style={{
+									position: 'absolute',
+									inset: 0,
+									overflow: 'hidden',
+									background: 'white',
+								}}
+							>
+								<div
+									style={{
+										position: 'relative',
+										width: 140,
+										height: 56,
+										backdropFilter: nested ? 'brightness(1)' : 'none',
+									}}
+								>
+									<div
+										style={{
+											position: 'absolute',
+											left: 4,
+											top: 4,
+											width: 20,
+											height: 12,
+											backdropFilter: 'brightness(1)',
+										}}
+									/>
+									<span
+										style={{
+											position: 'absolute',
+											left: 10,
+											top: 22.5,
+											font: 'bold 16px/24px Arial',
+											color: 'red',
+										}}
+									>
+										HELLO
+									</span>
+								</div>
+							</div>
+						),
+					},
+					scale: 2,
+					frame: 0,
+					inputProps: {},
+					allowHtmlInCanvas: false,
+					licenseKey: 'free-license',
+				})
+			).blob({format: 'png'});
+		const plain = await render(false);
+		const layered = await render(true);
+		expect((await countNativePixels(plain, layered)).mismatchedPixels).toBe(0);
 	},
 );

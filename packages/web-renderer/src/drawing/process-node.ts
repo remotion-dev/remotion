@@ -1206,7 +1206,19 @@ export const processNode = async ({
 		// Each new transform walk must include translations above the panel.
 		return {
 			...internalState,
-			backdropRoot: {element, tinted},
+			disableTextSnap:
+				internalState.disableTextSnap || !transforms.canSnapText(scale > 1),
+			backdropRoot: {
+				element,
+				tinted,
+				// The clip is measured in viewport coordinates before the child cutout.
+				snapClip: (box: DOMRect) =>
+					transforms.snapGradientBox(
+						box,
+						new DOMRect(),
+						internalState.layoutTranslation,
+					),
+			},
 			textAncestorY:
 				internalState.textAncestorY + transforms.getTextAncestorY(),
 			layoutTranslation: {

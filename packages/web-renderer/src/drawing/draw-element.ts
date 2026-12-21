@@ -334,7 +334,8 @@ export const drawElement = async ({
 		// Chromium mirrors blur samples at a clipping backdrop root's edge.
 		// Transparent padding outside that edge would fade the visible tint.
 		let sample = panel;
-		const root = internalState.backdropRoot?.element;
+		const {backdropRoot} = internalState;
+		const root = backdropRoot?.element;
 		// The filter surface can clip a snapped edge that extends past the
 		// rounded CSS size. Keep the box used to paint the element unchanged.
 		if (
@@ -373,23 +374,25 @@ export const drawElement = async ({
 					clipBoxType,
 					1,
 				);
-				const clip = new DOMRect(
-					edge.left - margin,
-					edge.top - margin,
-					edge.width + 2 * margin,
-					edge.height + 2 * margin,
+				const clip = backdropRoot.snapClip(
+					new DOMRect(
+						edge.left - margin,
+						edge.top - margin,
+						edge.width + 2 * margin,
+						edge.height + 2 * margin,
+					),
 				);
 
 				// The reference browser snaps layout edges before scaling.
-				const x = clipX ? Math.round(clip.left) - parentRect.left : panel.x;
-				const y = clipY ? Math.round(clip.top) - parentRect.top : panel.y;
+				const x = clipX ? clip.left - parentRect.left : panel.x;
+				const y = clipY ? clip.top - parentRect.top : panel.y;
 				sample = getNarrowerRect({
 					firstRect: panel,
 					secondRect: new DOMRect(
 						x,
 						y,
-						clipX ? Math.round(clip.right) - parentRect.left - x : panel.width,
-						clipY ? Math.round(clip.bottom) - parentRect.top - y : panel.height,
+						clipX ? clip.right - parentRect.left - x : panel.width,
+						clipY ? clip.bottom - parentRect.top - y : panel.height,
 					),
 				});
 			}

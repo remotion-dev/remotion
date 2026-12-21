@@ -88,7 +88,11 @@ export const makeInternalState = ({
 			applied: boolean;
 		} | null,
 		generatedHostMatrix: null as DOMMatrix | null,
-		backdropRoot: null as {element: Element; tinted: boolean} | null,
+		backdropRoot: null as {
+			element: Element;
+			tinted: boolean;
+			snapClip: (box: DOMRect) => DOMRect;
+		} | null,
 		onBackdropBlurFailure: null as (() => void) | null,
 		getDrawn3dPixels: () => drawnPrecomposedPixels,
 		getPrecomposedTiles: () => precomposedTextures,
