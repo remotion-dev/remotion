@@ -50,8 +50,6 @@ const getValueAtPlayhead = (
 		return value;
 	}
 
-	// interpolateColors() returns rgba(). On a keyframe, or clamped to the
-	// first or the last one, the color is kept as the code writes it.
 	const keyframes = [...propStatus.keyframes].sort((a, b) => a.frame - b.frame);
 	const writtenKeyframe =
 		frame <= keyframes[0].frame
@@ -66,7 +64,7 @@ const getValueAtPlayhead = (
 	return keyframes.every(
 		(keyframe) =>
 			typeof keyframe.value === 'string' &&
-			/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(keyframe.value),
+			/^#([0-9a-f]{3}f?|[0-9a-f]{6}(ff)?)$/i.test(keyframe.value),
 	)
 		? `#${(NoReactInternals.processColor(value) & 0xffffff)
 				.toString(16)
@@ -124,9 +122,8 @@ export const getTimelineKeyframeDeletions = ({
 			continue;
 		}
 
-		// The code can change after a keyframe was selected.
 		if (
-			prop.propStatus?.status === 'keyframed' &&
+			prop.propStatus?.status !== 'keyframed' ||
 			!hasKeyframeAtSourceFrame(prop.propStatus.keyframes, frame)
 		) {
 			continue;

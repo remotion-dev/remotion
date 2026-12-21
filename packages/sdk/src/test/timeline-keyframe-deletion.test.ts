@@ -149,7 +149,6 @@ test.each<{
 		],
 	},
 	{
-		// The code changed after the keyframe at 12 was selected.
 		name: 'only the selected keyframes that the source still has',
 		options: {frames: [12, 20]},
 		expected: [[null, 20, 15]],
@@ -164,7 +163,7 @@ test.each<{
 				keyframeDisplayOffsetAdjustment: null,
 			},
 		},
-		expected: [[null, 10, null]],
+		expected: [],
 	},
 ])('deletes $name', ({options, expected}) => {
 	expect(getDeletions(options)).toEqual(expected);
@@ -198,6 +197,12 @@ test.each<{
 	{
 		name: 'between opaque hex keyframes as hex',
 		values: ['#f00', '#0000ff'],
+		playheadFrame: 15,
+		expected: '#800080',
+	},
+	{
+		name: 'between hex keyframes with an opaque alpha as hex',
+		values: ['#f00f', '#0000ffff'],
 		playheadFrame: 15,
 		expected: '#800080',
 	},
