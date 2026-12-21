@@ -1,5 +1,6 @@
 import {expect, test} from 'vitest';
 import {page} from 'vitest/browser';
+import {hasHardImageEdges} from '../drawing/has-hard-image-edges';
 import {sortPlanes} from '../drawing/sort-planes';
 import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
@@ -172,3 +173,63 @@ test('preserves stripe edges at the viewport boundary across 3D zoom levels', as
 
 	await expectExactPixels(grid, reference, await actual.convertToBlob());
 });
+
+test.for(['transparent padding', 'striped mask'] as const)(
+	'keeps projected shadow edges stable with %s',
+	async (mode, t) => {
+		const masked = mode === 'striped mask';
+		if (t.task.file.projectName !== 'chromium' || hasHardImageEdges())
+			return t.skip();
+		const render = async (control: boolean) =>
+			(
+				await renderStillOnWeb({
+					composition: {
+						...preserve3dRotated,
+						width: 180,
+						height: 180,
+						component: () => (
+							<div
+								style={{
+									position: 'absolute',
+									inset: 0,
+									background: 'white',
+									perspective: 400,
+								}}
+							>
+								<div
+									style={{
+										position: 'absolute',
+										left: 40,
+										top: 60,
+										width: 48,
+										height: 50,
+										background: 'red',
+										transform: masked
+											? 'scaleX(3) rotateY(-15deg)'
+											: 'scaleX(1.5) rotateY(-15deg)',
+										maskImage: masked
+											? 'repeating-linear-gradient(90deg, black 0 1px, transparent 1px 2px)'
+											: undefined,
+										// A neutral leading filter forces the general texture path.
+										filter: masked
+											? control
+												? 'brightness(1) drop-shadow(-12px 12px blue)'
+												: 'drop-shadow(-12px 12px blue)'
+											: `drop-shadow(-12px 12px blue) drop-shadow(${control ? 0 : 200}px 0 transparent)`,
+									}}
+								/>
+							</div>
+						),
+					},
+					frame: 0,
+					inputProps: {},
+					licenseKey: 'free-license',
+					allowHtmlInCanvas: false,
+				})
+			).blob({format: 'png'});
+		expect(
+			(await compareNativePixels(await render(true), await render(false)))
+				.mismatchedPixels,
+		).toBe(0);
+	},
+);

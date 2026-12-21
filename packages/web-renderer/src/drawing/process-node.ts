@@ -750,6 +750,17 @@ export const processNode = async ({
 			parentRect,
 			scale,
 			preserveGradientDensity: Boolean(filteredGradients),
+			// Software Chromium samples the original layer at its compositor scale.
+			perspectiveShadow: Boolean(
+				is3DPrecomposition &&
+				filter?.startsWith('drop-shadow(') &&
+				!precompositing.needsMaskImage &&
+				!precompositing.needsSvgClip &&
+				!filter.includes('url(') &&
+				isSingleBackgroundFill(element, computedStyle) &&
+				/Chrome\/|Chromium\//.test(navigator.userAgent) &&
+				!hasHardImageEdges(),
+			),
 			is3DPrecomposition,
 		});
 
