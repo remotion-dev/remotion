@@ -254,6 +254,7 @@ import {
 	svgSamplerAuto,
 } from './fixtures/replaced-element-sampler-controls';
 import {
+	fractionalCanvasRotation,
 	rotatedCanvas,
 	rotatingFullFrameCanvas,
 } from './fixtures/rotated-canvas';
@@ -463,6 +464,7 @@ export const Root: React.FC = () => {
 			<Composition {...pixelDensity} />
 			<Composition {...accumulatedTransforms} />
 			<Composition {...rotatedCanvas} />
+			<Composition {...fractionalCanvasRotation} />
 			<Composition {...rotatingFullFrameCanvas} />
 			<Composition {...multiLevelTransformOrigins} />
 			<Composition {...threeLevelTransformOrigins} />
