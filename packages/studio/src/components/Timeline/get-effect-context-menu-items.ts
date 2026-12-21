@@ -1,4 +1,4 @@
-import {findEditorLayers} from '@remotion/sdk';
+import {EditorInternals, findEditorLayers} from '@remotion/sdk';
 import {NoReactInternals} from 'remotion/no-react';
 import type {CodePosition} from '../../error-overlay/react-overlay/utils/get-source-map';
 import {formatContextForAgents} from '../../helpers/format-file-location';
@@ -7,7 +7,6 @@ import {resolveSourceLocation} from '../../helpers/open-in-editor';
 import {projectEffectSequence} from '../../helpers/optimistic-effect-projection';
 import {getPrimaryKeyboardShortcutLabel} from '../keyboard-shortcuts';
 import type {ComboboxValue} from '../NewComposition/ComboBox';
-import {isDuplicatableEffectSelection} from './duplicate-selected-timeline-item';
 import {getCopyContextForAgentsMenuItem} from './get-copy-context-for-agents-menu-item';
 import type {TimelineSelection} from './TimelineSelection';
 import {getOriginalLocationFromStack} from './TimelineStack/get-stack';
@@ -17,7 +16,9 @@ type EffectSelection = TimelineSelection & {type: 'sequence-effect'};
 export const getMultiSelectedEffects = (
 	selectedItems: readonly TimelineSelection[],
 ): readonly EffectSelection[] | null => {
-	const effects = selectedItems.filter(isDuplicatableEffectSelection);
+	const effects = selectedItems.filter(
+		EditorInternals.isDuplicatableEffectSelection,
+	);
 	return effects.length < 2 || effects.length !== selectedItems.length
 		? null
 		: effects;

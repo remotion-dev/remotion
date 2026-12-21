@@ -1,10 +1,10 @@
 import {
 	type EditorLayer,
+	EditorInternals,
 	getEditorSequenceActions,
 	getEffectAddition,
-	areEditorSequenceNodesJsxSiblings,
-	getEditorSequenceReorderInsertionIndex,
-	getEditorSequenceReorderSelection,
+	type SequenceDropTarget,
+	type SequenceReorderDragData,
 } from '@remotion/sdk';
 import {type ReorderSequencePosition} from '@remotion/studio-shared';
 import React, {
@@ -15,11 +15,7 @@ import React, {
 	useRef,
 	useState,
 } from 'react';
-import type {
-	_InternalTypes,
-	SequencePropsSubscriptionKey,
-	TSequence,
-} from 'remotion';
+import type {_InternalTypes, TSequence} from 'remotion';
 import {Internals} from 'remotion';
 import {areSequenceNodePathInfosEqual} from '../../helpers/are-sequence-node-path-infos-equal';
 import {canUseEffectOperations} from '../../helpers/browser-studio-operations';
@@ -151,14 +147,6 @@ const effectDropHighlight: React.CSSProperties = {
 	backgroundColor: TIMELINE_DROP_BLUE_ALPHA_16,
 	outline: BORDER_TIMELINE_DROP_BLUE,
 	outlineOffset: -1,
-};
-
-type SequenceReorderDragData = {
-	readonly sourceNodePaths: readonly SequencePropsSubscriptionKey[];
-	readonly sourceNodePathKeys: readonly string[];
-	readonly siblingIndexes: readonly number[];
-	readonly parentId: string | null;
-	readonly fileName: string;
 };
 
 type TimelineSequenceLabelProps = {
@@ -307,17 +295,6 @@ const sequenceReorderAfterLine: React.CSSProperties = {
 	...sequenceReorderLineBase,
 	top: -1,
 };
-
-type SequenceDropTarget =
-	| {
-			readonly type: 'valid';
-			readonly dragData: SequenceReorderDragData;
-			readonly position: ReorderSequencePosition;
-	  }
-	| {
-			readonly type: 'invalid';
-			readonly reason: string;
-	  };
 
 type SequencePointerDropTarget = {
 	readonly nodePathKey: string | null;
@@ -640,69 +617,19 @@ const TimelineSequenceItemInner: React.FC<{
 			clientY: number,
 			dragData: SequenceReorderDragData,
 		): SequenceDropTarget | null => {
-			if (!nodePath || !nodePathKey || !validatedLocation?.source) {
-				return {
-					type: 'invalid',
-					reason: 'This sequence cannot be reordered from source.',
-				};
-			}
-
-			if (dragData.sourceNodePathKeys.includes(nodePathKey)) {
-				return {
-					type: 'invalid',
-					reason: 'Drop onto another sequence to reorder.',
-				};
-			}
-
-			if (nodePathInfo?.numberOfSequencesWithThisNodePath !== 1) {
-				return {
-					type: 'invalid',
-					reason: 'Programmatically duplicated sequences cannot be reordered.',
-				};
-			}
-
-			if (
-				dragData.parentId !== parentId ||
-				dragData.fileName !== validatedLocation.source ||
-				dragData.sourceNodePaths.some(
-					(source) =>
-						!areEditorSequenceNodesJsxSiblings({
-							source,
-							target: nodePath,
-						}),
-				)
-			) {
-				return {
-					type: 'invalid',
-					reason: 'Sequences can only be reordered with direct JSX siblings.',
-				};
-			}
-
 			const element = sequenceReorderWrapperRef.current;
-			if (!element) {
-				return null;
-			}
-
-			const rect = element.getBoundingClientRect();
-			const before = clientY < rect.top + rect.height / 2;
-			const insertionIndex = getEditorSequenceReorderInsertionIndex({
-				sourceIndexes: dragData.siblingIndexes,
-				targetIndex: siblingIndex,
-				position: before ? 'before' : 'after',
-			});
-
-			if (insertionIndex === null) {
-				return {
-					type: 'invalid',
-					reason: 'This sequence is already in that position.',
-				};
-			}
-
-			return {
-				type: 'valid',
+			const rect = element ? element.getBoundingClientRect() : null;
+			return EditorInternals.getSequenceDropTarget({
+				nodePath,
+				nodePathKey,
+				source: validatedLocation?.source ?? null,
+				numberOfSequencesWithThisNodePath:
+					nodePathInfo?.numberOfSequencesWithThisNodePath ?? null,
+				parentId,
+				siblingIndex,
 				dragData,
-				position: before ? ('before' as const) : ('after' as const),
-			};
+				before: rect ? clientY < rect.top + rect.height / 2 : null,
+			});
 		},
 		[
 			nodePath,
@@ -805,53 +732,19 @@ const TimelineSequenceItemInner: React.FC<{
 
 			stopPointerSession.current?.();
 
-			const selectedNodePathInfos = getEditorSequenceReorderSelection({
-				draggedItem: {type: 'sequence', nodePathInfo},
+			const reorderDrag = EditorInternals.getSequenceReorderDragData({
+				nodePathInfo,
 				selectedItems,
+				rows: timelineRowsRef.current,
+				parentId,
+				nodePath,
+				source: validatedLocation.source,
 			});
-			const sourceRows = selectedNodePathInfos.map((info) => {
-				const key = Internals.makeSequencePropsSubscriptionKey(
-					info.sequenceSubscriptionKey,
-				);
-				return timelineRowsRef.current.find(
-					(row) =>
-						row.track.nodePathInfo !== null &&
-						Internals.makeSequencePropsSubscriptionKey(
-							row.track.nodePathInfo.sequenceSubscriptionKey,
-						) === key,
-				);
-			});
-			if (
-				sourceRows.some(
-					(row, index) =>
-						!row ||
-						row.track.sequence.parent !== parentId ||
-						selectedNodePathInfos[index].numberOfSequencesWithThisNodePath !==
-							1 ||
-						selectedNodePathInfos[index].sequenceSubscriptionKey
-							.absolutePath !== nodePath.absolutePath,
-				)
-			) {
+			if (reorderDrag === null) {
 				return;
 			}
 
-			const orderedSourceRows = sourceRows
-				.map((row) => row!)
-				.sort((left, right) => left.siblingIndex - right.siblingIndex);
-
-			const dragData: SequenceReorderDragData = {
-				fileName: validatedLocation.source,
-				sourceNodePaths: selectedNodePathInfos.map(
-					(info) => info.sequenceSubscriptionKey,
-				),
-				sourceNodePathKeys: selectedNodePathInfos.map((info) =>
-					Internals.makeSequencePropsSubscriptionKey(
-						info.sequenceSubscriptionKey,
-					),
-				),
-				parentId,
-				siblingIndexes: sourceRows.map((row) => row!.siblingIndex),
-			};
+			const {dragData, orderedSourceRows} = reorderDrag;
 			const sourceElement = e.currentTarget;
 			const sourceRect = sourceElement.getBoundingClientRect();
 			const startX = e.clientX;

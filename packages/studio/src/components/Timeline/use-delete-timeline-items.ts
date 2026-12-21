@@ -1,3 +1,4 @@
+import {EditorInternals} from '@remotion/sdk';
 import {LINEAR_KEYFRAME_EASING} from '@remotion/studio-shared';
 import {useCallback, useContext} from 'react';
 import {Internals} from 'remotion';
@@ -7,10 +8,7 @@ import {useConfirmationDialog} from '../ConfirmationDialog';
 import {useRemoveGuide} from '../EditorGuides/use-remove-guide';
 import {OverrideIdToNodePathMappingsRefContext} from '../SequencePropsSubscriptionProvider';
 import {useDeleteKeyframes} from './call-delete-keyframe';
-import {
-	deleteSelectedTimelineItems,
-	getTimelineSelectionAfterDeletingItems,
-} from './delete-selected-timeline-item';
+import {deleteSelectedTimelineItems} from './delete-selected-timeline-item';
 import {getCurrentFrame} from './imperative-state';
 import {resetSelectedTimelineProps} from './reset-selected-timeline-props';
 import {
@@ -100,9 +98,10 @@ export const useDeleteTimelineItems = () => {
 				}
 
 				const updateSelectionAfterDeletion = () => {
-					const nextSelection = getTimelineSelectionAfterDeletingItems({
-						selections: selectedItems,
-					});
+					const nextSelection =
+						EditorInternals.getTimelineSelectionAfterDeletingItems({
+							selections: selectedItems,
+						});
 					if (nextSelection.length === 0) {
 						clearSelection();
 					} else {

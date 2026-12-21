@@ -1,4 +1,8 @@
-import {getEditorMarkers, type EditorMarker} from '@remotion/sdk';
+import {
+	EditorInternals,
+	getEditorMarkers,
+	type EditorMarker,
+} from '@remotion/sdk';
 import type {InsertCompositionElementRequest} from '@remotion/studio-shared';
 import React, {
 	createContext,
@@ -83,7 +87,6 @@ import {TimelinePinchZoom} from './TimelinePinchZoom';
 import {TimelinePlayCursorSyncer} from './TimelinePlayCursorSyncer';
 import {TimelineScrollable} from './TimelineScrollable';
 import {
-	type TimelineSelection,
 	TimelineSelectableItemsProvider,
 	TimelineSelectAllKeybindings,
 	useCurrentTimelineSelectionStateAsRef,
@@ -852,51 +855,12 @@ const TimelineInner: React.FC = () => {
 			return;
 		}
 
-		const targetKeys = new Set(
-			duplicatedSelection.nodes.map((node, index) =>
-				JSON.stringify([
-					node.absolutePath,
-					node.nodePath,
-					duplicatedSelection.effectIndices?.[index] ?? null,
-				]),
-			),
-		);
-		const foundKeys = new Set<string>();
-		const items = timeline.flatMap((track): TimelineSelection[] => {
-			if (track.nodePathInfo === null) {
-				return [];
-			}
-
-			const {absolutePath, nodePath} =
-				track.nodePathInfo.sequenceSubscriptionKey;
-			if (duplicatedSelection.effectIndices === null) {
-				const key = JSON.stringify([absolutePath, nodePath, null]);
-				if (!targetKeys.has(key)) return [];
-				foundKeys.add(key);
-				return [{type: 'sequence', nodePathInfo: track.nodePathInfo}];
-			}
-
-			const {nodePathInfo} = track;
-			return [...new Set(duplicatedSelection.effectIndices)].flatMap(
-				(effectIndex): TimelineSelection[] => {
-					const key = JSON.stringify([absolutePath, nodePath, effectIndex]);
-					if (!targetKeys.has(key) || !track.sequence.effects[effectIndex])
-						return [];
-					foundKeys.add(key);
-					return [
-						{
-							type: 'sequence-effect',
-							i: effectIndex,
-							nodePathInfo: {
-								...nodePathInfo,
-								auxiliaryKeys: ['effects', String(effectIndex)],
-							},
-						},
-					];
-				},
-			);
+		const items = EditorInternals.getDuplicatedElementSelectionItems({
+			timeline,
+			nodes: duplicatedSelection.nodes,
+			effectIndices: duplicatedSelection.effectIndices,
 		});
-		if (foundKeys.size !== targetKeys.size) {
+		if (items === null) {
 			return;
 		}
 

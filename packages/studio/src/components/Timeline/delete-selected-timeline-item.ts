@@ -1,3 +1,4 @@
+import {EditorInternals} from '@remotion/sdk';
 import type {PropStatuses} from 'remotion';
 import type {
 	SequenceNodePathInfo,
@@ -14,20 +15,22 @@ import {showNotification} from '../Notifications/NotificationCenter';
 import type {useDeleteKeyframes} from './call-delete-keyframe';
 import {deleteEffectsFromSource} from './delete-effects-from-source';
 import {deleteSelectedKeyframes} from './delete-selected-keyframe';
-import type {useCurrentTimelineSelectionStateAsRef} from './TimelineSelection';
-import {
-	getTimelineSelectionFromNodePathInfo,
-	getTimelineSelectionKey,
-	type TimelineSelection,
+import type {
+	TimelineSelection,
+	useCurrentTimelineSelectionStateAsRef,
 } from './TimelineSelection';
+
+const {
+	getDuplicatedNodePathInfos,
+	getSelectedTimelineItemsDeletion,
+	getSequenceDeletionNodes,
+} = EditorInternals;
 
 const confirmDeletingDuplicatedSequences = (
 	nodePathInfos: SequenceNodePathInfo[],
 	confirm: ConfirmationDialogFunction,
 ): Promise<boolean> => {
-	const duplicatedNodePathInfos = nodePathInfos.filter(
-		(nodePathInfo) => nodePathInfo.numberOfSequencesWithThisNodePath > 1,
-	);
+	const duplicatedNodePathInfos = getDuplicatedNodePathInfos(nodePathInfos);
 	if (duplicatedNodePathInfos.length === 0) {
 		return Promise.resolve(true);
 	}
@@ -62,14 +65,7 @@ export const deleteSequencesFromSource = async (
 	}
 
 	const deletion = deleteNodes({
-		nodes: nodePathInfos.map((nodePathInfo) => {
-			const nodePath = nodePathInfo.sequenceSubscriptionKey;
-
-			return {
-				fileName: nodePath.absolutePath,
-				nodePath: nodePath.nodePath,
-			};
-		}),
+		nodes: getSequenceDeletionNodes(nodePathInfos),
 	});
 	const revision = getSourceMutationRevision();
 	return deletion
@@ -85,92 +81,6 @@ export const deleteSequencesFromSource = async (
 			return false;
 		});
 };
-
-const isSequenceRowSelection = (
-	selection: TimelineSelection,
-): selection is TimelineSelection & {
-	type: 'sequence';
-} => selection.type === 'sequence';
-
-const isKeyframeSelection = (
-	selection: TimelineSelection,
-): selection is TimelineSelection & {
-	type: 'keyframe';
-} => selection.type === 'keyframe';
-
-const getSequenceSelectionAfterDeletingEffect = (
-	selection: TimelineSelection,
-): TimelineSelection | null => {
-	if (
-		selection.type !== 'sequence-effect' &&
-		selection.type !== 'sequence-all-effects'
-	) {
-		return null;
-	}
-
-	return {
-		type: 'sequence',
-		nodePathInfo: {
-			...selection.nodePathInfo,
-			auxiliaryKeys: [],
-		},
-	};
-};
-
-export const getTimelineSelectionAfterDeletingItems = ({
-	selections,
-}: {
-	readonly selections: readonly TimelineSelection[];
-}): readonly TimelineSelection[] => {
-	const nextSelections = new Map<string, TimelineSelection>();
-
-	for (const selection of selections) {
-		if (selection.type === 'easing') {
-			continue;
-		}
-
-		const nextSelection =
-			selection.type === 'keyframe'
-				? getTimelineSelectionFromNodePathInfo(selection.nodePathInfo)
-				: getSequenceSelectionAfterDeletingEffect(selection);
-		if (!nextSelection) {
-			return [];
-		}
-
-		nextSelections.set(getTimelineSelectionKey(nextSelection), nextSelection);
-	}
-
-	return Array.from(nextSelections.values());
-};
-
-const areSelectionsOnlyOfType = (
-	selections: readonly TimelineSelection[],
-	type: TimelineSelection['type'],
-): boolean => selections.every((selection) => selection.type === type);
-
-const assertTimelineSelectionsHaveSameType = (
-	selections: readonly TimelineSelection[],
-): void => {
-	const firstSelection = selections[0];
-	if (!firstSelection) {
-		return;
-	}
-
-	for (const selection of selections) {
-		if (selection.type !== firstSelection.type) {
-			throw new Error(
-				`Assertion failed: Cannot delete timeline selections of different types (${firstSelection.type}, ${selection.type})`,
-			);
-		}
-	}
-};
-
-const containsOnlyKeyframesAndEasings = (
-	selections: readonly TimelineSelection[],
-): boolean =>
-	selections.every(
-		(selection) => selection.type === 'keyframe' || selection.type === 'easing',
-	);
 
 export const deleteSelectedTimelineItems = ({
 	selections,
@@ -193,58 +103,29 @@ export const deleteSelectedTimelineItems = ({
 	propStatuses: PropStatuses;
 	timelinePosition: number;
 }): Promise<boolean> | null => {
-	const firstSelection = selections[0];
-	if (!firstSelection) {
+	const deletion = getSelectedTimelineItemsDeletion({selections});
+	if (deletion === null) {
 		return null;
 	}
 
-	if (containsOnlyKeyframesAndEasings(selections)) {
-		const keyframes = selections.filter(isKeyframeSelection);
-		if (keyframes.length === 0) {
-			return null;
+	switch (deletion.type) {
+		case 'keyframes': {
+			const promise = deleteSelectedKeyframes({
+				keyframes: deletion.keyframes,
+				tracks,
+				deleteKeyframes,
+				clientId,
+				propStatuses,
+				timelinePosition,
+			});
+			return promise?.then(() => true) ?? null;
 		}
 
-		const promise = deleteSelectedKeyframes({
-			keyframes: keyframes.map((selection) => ({
-				nodePathInfo: selection.nodePathInfo,
-				frame: selection.frame,
-			})),
-			tracks,
-			deleteKeyframes,
-			clientId,
-			propStatuses,
-			timelinePosition,
-		});
-		return promise?.then(() => true) ?? null;
-	}
-
-	if (!areSelectionsOnlyOfType(selections, firstSelection.type)) {
-		return null;
-	}
-
-	assertTimelineSelectionsHaveSameType(selections);
-
-	switch (firstSelection.type) {
-		case 'guide':
-			return null;
-		case 'sequence':
-			return deleteSequencesFromSource(
-				selections
-					.filter(isSequenceRowSelection)
-					.map((selection) => selection.nodePathInfo),
-				confirm,
-			);
-		case 'marker':
-			return deleteSequencesFromSource(
-				selections.flatMap((selection) =>
-					selection.type === 'marker' ? [selection.nodePathInfo] : [],
-				),
-				confirm,
-			);
-		case 'sequence-effect':
-		case 'sequence-all-effects': {
+		case 'sequences':
+			return deleteSequencesFromSource(deletion.nodePathInfos, confirm);
+		case 'effects': {
 			return deleteEffectsFromSource(
-				selections,
+				deletion.selections,
 				(source) => {
 					const track = tracks.find(
 						(item) =>
@@ -272,14 +153,9 @@ export const deleteSelectedTimelineItems = ({
 			).then((result) => result.status === 'success');
 		}
 
-		case 'keyframe':
-		case 'sequence-prop':
-		case 'sequence-effect-prop':
-		case 'easing':
-			return null;
 		default:
 			throw new Error(
-				`Unexpected timeline selection type: ${firstSelection satisfies never}`,
+				`Unexpected timeline item deletion: ${deletion satisfies never}`,
 			);
 	}
 };

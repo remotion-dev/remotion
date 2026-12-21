@@ -1,3 +1,4 @@
+import {EditorInternals} from '@remotion/sdk';
 import {useCallback, useMemo} from 'react';
 import {Internals, type PropStatuses, type SequenceNodePath} from 'remotion';
 import {canUseEffectOperations} from '../../helpers/browser-studio-operations';
@@ -16,6 +17,14 @@ import {duplicateNodes} from '../duplicate-nodes-api';
 import {duplicateEffects} from '../effect-operations-api';
 import {showNotification} from '../Notifications/NotificationCenter';
 import type {TimelineSelection} from './TimelineSelection';
+
+const {
+	getDuplicationKey,
+	getEffectDuplicationRequest,
+	getSelectedTimelineItemsDuplication,
+	getSequenceDuplicationNodes,
+	getSequenceDuplicationPartition,
+} = EditorInternals;
 
 const pendingDuplications = new Set<{
 	keys: Set<string>;
@@ -37,11 +46,6 @@ export const getPendingSequenceDuplications = () =>
 	[...pendingDuplications].flatMap((pending) =>
 		pending.nodes.map(({absolutePath, nodePath}) => ({absolutePath, nodePath})),
 	);
-
-const getDuplicationKey = (nodePathInfo: SequenceNodePathInfo): string => {
-	const {absolutePath, nodePath} = nodePathInfo.sequenceSubscriptionKey;
-	return JSON.stringify([absolutePath, nodePath]);
-};
 
 export const isSequenceDuplicationPending = (
 	nodePathInfo: SequenceNodePathInfo,
@@ -177,26 +181,19 @@ export const duplicateSequencesFromSource = async (
 
 	let notification: ReturnType<typeof showNotification> | null = null;
 	try {
-		const programmaticallyDuplicated = nodePathInfos.filter(
-			(nodePathInfo) => nodePathInfo.numberOfSequencesWithThisNodePath > 1,
-		);
-		const regular = nodePathInfos.filter(
-			(nodePathInfo) => nodePathInfo.numberOfSequencesWithThisNodePath <= 1,
-		);
+		const {programmaticallyDuplicated, regular} =
+			getSequenceDuplicationPartition(nodePathInfos);
 		const shouldDuplicateProgrammaticSequences =
 			await confirmDuplicatingProgrammaticallyDuplicatedSequences(
 				programmaticallyDuplicated,
 				confirm,
 			);
-		const toDuplicate = [...regular];
-		if (shouldDuplicateProgrammaticSequences) {
-			toDuplicate.push(...programmaticallyDuplicated);
-		}
-
-		const selectedKeys = new Set(toDuplicate.map(getDuplicationKey));
-		const nodes = pending.nodes
-			.filter((node) => selectedKeys.has(node.originalKey))
-			.map(({absolutePath, nodePath}) => ({fileName: absolutePath, nodePath}));
+		const nodes = getSequenceDuplicationNodes({
+			pendingNodes: pending.nodes,
+			regular,
+			programmaticallyDuplicated,
+			shouldDuplicateProgrammaticSequences,
+		});
 		if (nodes.length === 0) {
 			return {status: 'cancelled'};
 		}
@@ -236,30 +233,19 @@ export const duplicateSequencesFromSource = async (
 	}
 };
 
-export const isDuplicatableSequenceRowSelection = (
-	selection: TimelineSelection,
-): selection is TimelineSelection & {
-	type: 'sequence';
-} => selection.type === 'sequence';
-
-export const isDuplicatableEffectSelection = (
-	selection: TimelineSelection,
-): selection is TimelineSelection & {
-	type: 'sequence-effect';
-} => selection.type === 'sequence-effect';
-
 export const duplicateEffectsFromSource = (
 	selectedEffects: readonly (TimelineSelection & {type: 'sequence-effect'})[],
 	propStatuses: PropStatuses,
 ): Promise<void> => {
-	const effects = selectedEffects.filter(
-		(effect) =>
+	const {effects, request} = getEffectDuplicationRequest({
+		selectedEffects,
+		canDuplicateEffect: (nodePath, effectIndex) =>
 			getProjectedEffectPropStatuses({
 				propStatuses,
-				nodePath: effect.nodePathInfo.sequenceSubscriptionKey,
-				effectIndex: effect.i,
+				nodePath,
+				effectIndex,
 			}).type === 'can-update-effect',
-	);
+	});
 	if (effects.length === 0) {
 		return Promise.resolve();
 	}
@@ -281,16 +267,7 @@ export const duplicateEffectsFromSource = (
 		}),
 	);
 	const selectionRequest = beginDuplicatedElementSelection();
-	const promise = duplicateEffects(
-		effects.map((effect) => {
-			const nodePath = effect.nodePathInfo.sequenceSubscriptionKey;
-			return {
-				fileName: nodePath.absolutePath,
-				sequenceNodePath: nodePath,
-				effectIndex: effect.i,
-			};
-		}),
-	);
+	const promise = duplicateEffects(request);
 	const inserted = [...chains.values()].flatMap(({nodePathInfo, before}) =>
 		Internals.OptimisticEffects.getItems(
 			nodePathInfo.sequenceSubscriptionKey,
@@ -338,20 +315,17 @@ export const duplicateSelectedTimelineItems = ({
 	confirm: ConfirmationDialogFunction;
 	propStatuses: PropStatuses;
 }): Promise<void | SequenceDuplicationResult> | null => {
-	const sequenceSelections = selections.filter(
-		isDuplicatableSequenceRowSelection,
-	);
-	if (sequenceSelections.length > 0) {
-		return duplicateSequencesFromSource(
-			sequenceSelections.map((selection) => selection.nodePathInfo),
-			confirm,
-		);
-	}
-
-	const effectSelections = selections.filter(isDuplicatableEffectSelection);
-	if (effectSelections.length === 0 || !canUseEffectOperations()) {
+	const duplication = getSelectedTimelineItemsDuplication({
+		selections,
+		canUseEffectOperations: canUseEffectOperations(),
+	});
+	if (duplication === null) {
 		return null;
 	}
 
-	return duplicateEffectsFromSource(effectSelections, propStatuses);
+	if (duplication.type === 'sequences') {
+		return duplicateSequencesFromSource(duplication.nodePathInfos, confirm);
+	}
+
+	return duplicateEffectsFromSource(duplication.effects, propStatuses);
 };

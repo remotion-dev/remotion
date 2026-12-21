@@ -196,4 +196,6 @@ export type {
 	CanvasOutlineSnapPoint,
 	TimelineSequenceTimingLimits,
 	TimelineTrimLimitReason,
+	SequenceDropTarget,
+	SequenceReorderDragData,
 } from './editor-internals';
