@@ -263,7 +263,7 @@ export const getBackdropBlurPlan = ({
 };
 
 type BackdropOptions = {
-	roundedBox?: DOMRect;
+	roundedBox: DOMRect | null;
 	colorState: InternalState | null;
 	context: OffscreenCanvasRenderingContext2D;
 	ownerDocument: Document;

@@ -216,7 +216,7 @@ test.runIf(server.browser === 'chromium')(
 	},
 );
 
-const TranslatedPanel = ({rounded = false}: {readonly rounded?: boolean}) => (
+const Translated = ({rounded}: {readonly rounded: boolean}) => (
 	<div style={{position: 'absolute', translate: '0.5px', left: 4, top: 4}}>
 		<div
 			style={{
@@ -268,12 +268,13 @@ const HiddenPanel = () => (
 	</>
 );
 
+const TranslatedPanel = () => <Translated rounded={false} />;
 const RoundedPanel = () => (
 	<div style={{position: 'absolute', inset: 0, background: 'white'}}>
-		<TranslatedPanel rounded />
+		<Translated rounded />
 	</div>
 );
-const Edge = ({rounded = false}: {readonly rounded?: boolean}) => (
+const Edge = ({rounded}: {readonly rounded: boolean}) => (
 	<div style={{position: 'absolute', inset: 0, background: '#13579b'}}>
 		<div
 			style={{
@@ -302,7 +303,7 @@ const Edge = ({rounded = false}: {readonly rounded?: boolean}) => (
 	</div>
 );
 const RoundedEdge = () => <Edge rounded />;
-const HalfEdge = () => <Edge />;
+const HalfEdge = () => <Edge rounded={false} />;
 test.runIf(server.browser === 'chromium')(
 	'preserves translation, visibility and rounded clips in nested backdrop roots',
 	async () => {

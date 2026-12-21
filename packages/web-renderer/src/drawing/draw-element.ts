@@ -404,7 +404,7 @@ export const drawElement = async ({
 							panel.width * scale,
 							panel.height * scale,
 						)
-					: undefined,
+					: null,
 			colorState: chromiumBackdrop ? internalState : null,
 			paintCaption: contained
 				? {
