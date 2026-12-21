@@ -133,11 +133,14 @@ export const drawBackground = async ({
 	// A fractional layout position and paint translation can add up to
 	// an integer. Snap the fill in layout space even when the canvas
 	// will then apply a CSS transform to the box.
+	// A transformed border still uses the original rectangle. Keep its
+	// background on the same edges so the fill cannot escape the stroke.
 	const snapSolid =
 		backgroundColor &&
 		!isColorTransparent(backgroundColor) &&
 		computedStyle.clipPath === 'none' &&
 		!clipText &&
+		(!hasCssTransform || computedStyle.borderWidth === '0px') &&
 		backgroundImage === 'none' &&
 		computedStyle.borderRadius === '0px' &&
 		/Chrome\/|Chromium\//.test(agent);

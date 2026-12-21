@@ -250,7 +250,7 @@ test('retains fractional motion across an integral measured position', async (t)
 		composition: {
 			...backgroundColor,
 			width: 24,
-			height: 24,
+			height: 88,
 			component: () => (
 				<>
 					{[0.5, 0.625, 0.75].map((x, i) =>
@@ -271,6 +271,20 @@ test('retains fractional motion across an integral measured position', async (t)
 							),
 						),
 					)}
+					<div
+						style={{
+							position: 'absolute',
+							left: 6.375,
+							boxSizing: 'border-box',
+							top: 24,
+							width: 4,
+							height: 4,
+							border: '1px solid black',
+							background: 'red',
+							transformOrigin: '0 0',
+							transform: 'scale(16)',
+						}}
+					/>
 				</>
 			),
 		},
@@ -280,15 +294,20 @@ test('retains fractional motion across an integral measured position', async (t)
 		allowHtmlInCanvas: false,
 	});
 	const ctx = (await result.canvas()).getContext('2d')!;
-	const expected = new OffscreenCanvas(24, 24).getContext('2d')!;
+	const expected = new OffscreenCanvas(24, 88).getContext('2d')!;
 	expected.fillStyle = 'red';
 	for (let i = 0; i < 3; i++) {
 		expected.fillRect(0.5 + i / 8, i * 8, 10, 8);
 		expected.fillRect(12.5 + i / 8, i * 8, 10, 8);
 	}
 
-	expect(ctx.getImageData(0, 0, 24, 24).data).toEqual(
-		expected.getImageData(0, 0, 24, 24).data,
+	// The scaled fill must start at the same fractional edge as its border.
+	expected.translate(6.375, 24);
+	expected.scale(16, 16);
+	expected.fillRect(0, 0, 4, 4);
+	expected.strokeRect(0.5, 0.5, 3, 3);
+	expect(ctx.getImageData(0, 0, 24, 88).data).toEqual(
+		expected.getImageData(0, 0, 24, 88).data,
 	);
 });
 
