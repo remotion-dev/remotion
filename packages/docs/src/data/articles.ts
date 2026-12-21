@@ -8066,15 +8066,6 @@ export const articles = [
 		slug: 'sdk/applying-changes',
 	},
 	{
-		id: 'sdk/are-editor-sequence-nodes-jsx-siblings',
-		title: 'areEditorSequenceNodesJsxSiblings()',
-		relativePath: 'docs/sdk/are-editor-sequence-nodes-jsx-siblings.mdx',
-		compId: 'articles-docs-sdk-are-editor-sequence-nodes-jsx-siblings',
-		crumb: '@remotion/sdk',
-		noAi: false,
-		slug: 'sdk/are-editor-sequence-nodes-jsx-siblings',
-	},
-	{
 		id: 'sdk/are-timeline-keyframe-easings-equal',
 		title: 'areTimelineKeyframeEasingsEqual()',
 		relativePath: 'docs/sdk/are-timeline-keyframe-easings-equal.mdx',
@@ -8415,15 +8406,6 @@ export const articles = [
 		crumb: '@remotion/sdk',
 		noAi: false,
 		slug: 'sdk/get-editor-sequence-actions',
-	},
-	{
-		id: 'sdk/get-editor-sequence-reorder-selection',
-		title: 'getEditorSequenceReorderSelection()',
-		relativePath: 'docs/sdk/get-editor-sequence-reorder-selection.mdx',
-		compId: 'articles-docs-sdk-get-editor-sequence-reorder-selection',
-		crumb: '@remotion/sdk',
-		noAi: false,
-		slug: 'sdk/get-editor-sequence-reorder-selection',
 	},
 	{
 		id: 'sdk/get-editor-sequence-source-location',

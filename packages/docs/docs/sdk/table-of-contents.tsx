@@ -122,17 +122,9 @@ export const TableOfContents: React.FC = () => {
 					<strong>getTimelineSeriesReorderTarget()</strong>
 					<div>Check where dragged clips of a series can be dropped</div>
 				</TOCItem>
-				<TOCItem link="/docs/sdk/get-editor-sequence-reorder-selection">
-					<strong>getEditorSequenceReorderSelection()</strong>
-					<div>Choose the sequence group when a drag starts</div>
-				</TOCItem>
 				<TOCItem link="/docs/sdk/get-editor-sequence-reorder-insertion-index">
 					<strong>getEditorSequenceReorderInsertionIndex()</strong>
 					<div>Locate a group drop in the sibling list</div>
-				</TOCItem>
-				<TOCItem link="/docs/sdk/are-editor-sequence-nodes-jsx-siblings">
-					<strong>areEditorSequenceNodesJsxSiblings()</strong>
-					<div>Check whether two sequences are JSX siblings</div>
 				</TOCItem>
 				<TOCItem link="/docs/sdk/get-editor-sequence-timing-limits">
 					<strong>getEditorSequenceTimingLimits()</strong>

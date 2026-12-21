@@ -51,10 +51,7 @@ export type {
 	EditorSelectionSelectOptions,
 	EditorSelectionSnapshot,
 } from './selection';
-export {
-	getEditorSequenceReorderInsertionIndex,
-	getEditorSequenceReorderSelection,
-} from './sequence-reorder';
+export {getEditorSequenceReorderInsertionIndex} from './sequence-reorder';
 export {getEditorSequenceActions} from './sequence-actions';
 export type {EditorSequenceActions} from './sequence-actions';
 export {getEditorSequenceSplit} from './sequence-split';
@@ -73,7 +70,6 @@ export {
 } from './canvas-layer-move';
 export type {CanvasLayerMove, CanvasLayerMoveReason} from './canvas-layer-move';
 export {startCanvasLayerDrag} from './canvas-layer-drag';
-export {areEditorSequenceNodesJsxSiblings} from './sequence-jsx-siblings';
 export {getEditorSequenceTimingLimits} from './sequence-timing-limits';
 export type {EditorSequenceTimingLimits} from './sequence-timing-limits';
 export type {

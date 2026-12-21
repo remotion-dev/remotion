@@ -1,10 +1,8 @@
 import {expect, test} from 'bun:test';
 import {Internals, type SequenceNodePath} from 'remotion';
 import {
-	areEditorSequenceNodesJsxSiblings,
 	getEditorSequenceActions,
 	getEditorSequenceReorderInsertionIndex,
-	getEditorSequenceReorderSelection,
 	getTimelineLayerReorderSources,
 	getTimelineLayerReorderTarget,
 	getTimelineSeriesReorderSources,
@@ -14,6 +12,8 @@ import {
 	type SequenceNodePathInfo,
 	type TimelineLayerReorderSources,
 } from '../index';
+import {areEditorSequenceNodesJsxSiblings} from '../sequence-jsx-siblings';
+import {getEditorSequenceReorderSelection} from '../sequence-reorder';
 import {makeLayer, makeNodePathInfo} from './layer-fixtures';
 
 const child = (index: number, parent: SequenceNodePath = ['root']) => [
