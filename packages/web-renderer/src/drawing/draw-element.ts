@@ -21,9 +21,11 @@ import {
 import type {DrawFn} from './drawn-fn';
 import {setFilter} from './filter';
 import {drawGeneratedBoxes, hasGeneratedBoxes} from './generated-boxes';
+import {getBoxBasedOnBackgroundClip} from './get-padding-box';
 import {hasPreserve3dParent} from './isolation';
 import {getLinearLayers} from './linear-layers';
 import {setOverflow} from './overflow';
+import {parseOverflowClipMargin} from './overflow-clip';
 import {canRoundBackdrop} from './round-backdrop';
 import {drawRoundedFill} from './rounded-fill';
 import {setTransform} from './transform';
@@ -47,6 +49,31 @@ const clipBox = (
 	return () => {
 		for (const restore of restores.reverse()) restore();
 	};
+};
+
+// The leading flex item paints before the child filter. Its position and
+// size must not depend on the sibling omitted by the generated-box painter.
+const hasLeadingDecoration = (element: Element, style: CSSStyleDeclaration) => {
+	if (
+		!(element instanceof HTMLDivElement) ||
+		style.display !== 'flex' ||
+		style.flexDirection !== 'row' ||
+		style.flexWrap !== 'nowrap' ||
+		!['normal', 'flex-start', 'start'].includes(style.justifyContent) ||
+		element.childNodes.length !== 1 ||
+		!element.firstElementChild
+	)
+		return false;
+	const before = getComputedStyle(element, '::before');
+	return (
+		before.content === '""' &&
+		before.flexGrow === '0' &&
+		before.flexShrink === '0' &&
+		before.position === 'static' &&
+		before.order === '0' &&
+		getComputedStyle(element.firstElementChild).order === '0' &&
+		getComputedStyle(element, '::after').content === 'none'
+	);
 };
 
 // A child filter samples the current backdrop root's foreground, including
@@ -91,6 +118,20 @@ const nestedBounds = (
 	}
 
 	if (!bounds) return null;
+	// Generated flex items can extend below a max-height without adding
+	// any DOM rectangles to the subtree measurement.
+	if (
+		element instanceof HTMLElement &&
+		getComputedStyle(element).overflowY === 'visible' &&
+		element.scrollHeight > element.clientHeight
+	) {
+		const paintBottom =
+			element.getBoundingClientRect().bottom +
+			(element.scrollHeight - element.clientHeight) *
+				(element.currentCSSZoom ?? 1);
+		bounds.height = Math.max(bounds.height, paintBottom - bounds.top);
+	}
+
 	// Snap outwards on the destination grid, preserving visible overflow.
 	const x = Math.max(0, Math.floor((bounds.left - parent.left) * scale));
 	const y = Math.max(0, Math.floor((bounds.top - parent.top) * scale));
@@ -161,7 +202,10 @@ export const drawElement = async ({
 	>[0]['waitForPageResponsiveness'];
 }) => {
 	// A pseudo-element may explicitly restore visibility on a hidden host.
-	const decorated = hasGeneratedBoxes(element);
+	const decorated =
+		hasGeneratedBoxes(element) ||
+		(internalState.backdropRoot?.element === element &&
+			hasLeadingDecoration(element, computedStyle));
 	if (shadowBox) {
 		if (!hidden) {
 			const restore = clipBox(context, element, internalState);
@@ -285,7 +329,7 @@ export const drawElement = async ({
 
 		if (
 			root &&
-			root === element.parentElement &&
+			root.contains(element) &&
 			!colorFilter &&
 			!radius &&
 			totalMatrix.isIdentity &&
@@ -293,7 +337,22 @@ export const drawElement = async ({
 		) {
 			const style = getComputedStyle(root);
 			if (style.overflow === 'hidden' || style.overflow === 'clip') {
-				const clip = root.getBoundingClientRect();
+				const {box: clipBoxType, margin} = parseOverflowClipMargin(
+					style,
+					style.overflow,
+				);
+				const edge = getBoxBasedOnBackgroundClip(
+					root.getBoundingClientRect(),
+					style,
+					clipBoxType,
+					1,
+				);
+				const clip = new DOMRect(
+					edge.left - margin,
+					edge.top - margin,
+					edge.width + 2 * margin,
+					edge.height + 2 * margin,
+				);
 				sample = getNarrowerRect({
 					firstRect: panel,
 					secondRect: new DOMRect(

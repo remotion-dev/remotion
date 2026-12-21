@@ -335,21 +335,55 @@ export const backdropCaption = {
 
 const NestedBackdrop = () => {
 	const frame = useCurrentFrame();
+	const clippedBlur = frame === 12 || frame === 16 || frame === 17;
+	if (frame === 18 || frame === 19) {
+		return (
+			<AbsoluteFill style={{background: '#204060'}}>
+				<style>
+					{
+						'.overflow-badge::before {content:"";flex:none;width:32px;height:100px;background:gold;}'
+					}
+				</style>
+				<div
+					className={frame === 19 ? 'overflow-badge' : undefined}
+					style={{
+						position: 'absolute',
+						left: 16,
+						top: 4,
+						display: 'flex',
+						width: 144,
+						height: frame === 18 ? 50 : undefined,
+						maxHeight: 50,
+						backdropFilter: 'invert(1)',
+					}}
+				>
+					{frame === 18 ? (
+						<div
+							className="overflow-badge"
+							style={{display: 'flex', maxHeight: 50, width: 32}}
+						/>
+					) : null}
+					<div style={{width: 48, height: 32, backdropFilter: 'invert(1)'}} />
+				</div>
+			</AbsoluteFill>
+		);
+	}
+
 	const child = (
 		<div
 			style={{
 				position: 'absolute',
 				left:
-					frame === 6 || frame === 8 || frame === 12
+					frame === 6 || frame === 8 || clippedBlur
 						? -16
 						: frame === 9
 							? 80
 							: 32,
-				borderRadius: frame >= 10 && frame !== 12 ? 12 : 0,
+				borderRadius: frame >= 10 && !clippedBlur ? 12 : 0,
 				top: 24,
 				width: 80,
 				height: 40,
-				backdropFilter: frame === 12 ? 'blur(4px)' : 'invert(1)',
+				backdropFilter: clippedBlur ? 'blur(4px)' : 'invert(1)',
 			}}
 		>
 			{frame === 5 ? (
@@ -385,10 +419,11 @@ const NestedBackdrop = () => {
 									: '#ff000080',
 					backdropFilter: frame === 4 ? 'invert(1)' : 'blur(8px)',
 					borderRadius: frame === 3 || frame === 11 ? 20 : 0,
+					overflowClipMargin: frame === 17 ? '20px' : undefined,
 					overflow:
-						frame === 8 || frame === 12
+						frame === 8 || frame === 12 || frame === 16
 							? 'hidden'
-							: frame === 9
+							: frame === 9 || frame === 17
 								? 'clip'
 								: 'visible',
 				}}
@@ -405,7 +440,19 @@ const NestedBackdrop = () => {
 						}}
 					/>
 				) : null}
-				{frame === 1 ? <div>{child}</div> : child}
+				{frame === 17 ? (
+					<div
+						style={{
+							position: 'absolute',
+							left: -20,
+							top: 16,
+							width: 12,
+							height: 60,
+							background: 'gold',
+						}}
+					/>
+				) : null}
+				{frame === 1 || frame === 16 ? <div>{child}</div> : child}
 			</div>
 		</AbsoluteFill>
 	);
@@ -417,7 +464,7 @@ export const nestedBackdrop = {
 	width: 192,
 	height: 112,
 	fps: 30,
-	durationInFrames: 16,
+	durationInFrames: 20,
 } as const;
 
 const MovingBackdrop = () => {
