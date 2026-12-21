@@ -114,6 +114,10 @@ export const TableOfContents: React.FC = () => {
 					<strong>getTimelineLayerReorderTarget()</strong>
 					<div>Check where dragged layer rows can be dropped</div>
 				</TOCItem>
+				<TOCItem link="/docs/sdk/get-timeline-layer-sibling-indexes">
+					<strong>getTimelineLayerSiblingIndexes()</strong>
+					<div>Number the layer rows of each parent</div>
+				</TOCItem>
 				<TOCItem link="/docs/sdk/get-timeline-series-reorder-sources">
 					<strong>getTimelineSeriesReorderSources()</strong>
 					<div>Start dragging clips of a series</div>

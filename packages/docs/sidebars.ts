@@ -2221,6 +2221,7 @@ const sidebars: SidebarsConfig = {
 				'sdk/get-timeline-selection-after-deletion',
 				'sdk/get-timeline-layer-reorder-sources',
 				'sdk/get-timeline-layer-reorder-target',
+				'sdk/get-timeline-layer-sibling-indexes',
 				'sdk/get-timeline-series-reorder-sources',
 				'sdk/get-timeline-series-reorder-target',
 				'sdk/get-editor-sequence-reorder-insertion-index',

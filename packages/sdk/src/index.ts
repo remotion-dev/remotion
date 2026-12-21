@@ -169,6 +169,7 @@ export type {
 export {
 	getTimelineLayerReorderSources,
 	getTimelineLayerReorderTarget,
+	getTimelineLayerSiblingIndexes,
 } from './timeline-layer-reorder';
 export type {
 	TimelineLayerReorderReason,

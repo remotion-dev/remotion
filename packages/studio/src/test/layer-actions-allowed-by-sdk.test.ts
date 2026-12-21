@@ -16,6 +16,7 @@ import {
 	getTimelineLayerDuplication,
 	getTimelineLayerReorderSources,
 	getTimelineLayerReorderTarget,
+	getTimelineLayerSiblingIndexes,
 	getTimelineSeriesReorderSources,
 	getTimelineSeriesReorderTarget,
 	type EditorLayer,
@@ -256,18 +257,16 @@ const getLayers = (project: CodemodProject): Layer[] => {
 
 /** Studio's rows: one per repeated element, no <Series.Sequence> clips. */
 const getRows = (layers: readonly Layer[]) => {
-	const counts = new Map<string | null, number>();
-	return layers
-		.filter(
-			(layer, index) =>
-				layer.sequence.controls?.componentIdentity !== SERIES_SEQUENCE &&
-				layers.findIndex((other) => other.node === layer.node) === index,
-		)
-		.map((layer) => {
-			const siblingIndex = counts.get(layer.sequence.parent) ?? 0;
-			counts.set(layer.sequence.parent, siblingIndex + 1);
-			return {track: layer, siblingIndex};
-		});
+	const rows = layers.filter(
+		(layer, index) =>
+			layer.sequence.controls?.componentIdentity !== SERIES_SEQUENCE &&
+			layers.findIndex((other) => other.node === layer.node) === index,
+	);
+	const siblingIndexes = getTimelineLayerSiblingIndexes({layers: rows});
+	return rows.map((layer, index) => ({
+		track: layer,
+		siblingIndex: siblingIndexes[index],
+	}));
 };
 
 const nodeOf = (nodePathInfo: SequenceNodePathInfo) => ({

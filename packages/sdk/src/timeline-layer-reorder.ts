@@ -58,16 +58,24 @@ export type TimelineLayerReorderTarget =
 			readonly reason: TimelineLayerReorderReason;
 	  };
 
-export const getTimelineLayerSiblingIndexes = (
-	rows: readonly {readonly track: EditorLayer}[],
-): number[] => {
-	const siblingCounts = new Map<string | null, number>();
-	const siblingIndexes = rows.map(({track}) => {
-		const index = siblingCounts.get(track.sequence.parent) ?? 0;
-		siblingCounts.set(track.sequence.parent, index + 1);
+/**
+ * The position of each layer among the layers of the same parent, in the
+ * order of `layers`. This is the `siblingIndex` that
+ * `getTimelineLayerReorderSources()` and `getTimelineLayerReorderTarget()`
+ * take.
+ */
+export const getTimelineLayerSiblingIndexes = ({
+	layers,
+}: {
+	/** The layers of the timeline, in the order of their rows. */
+	readonly layers: readonly EditorLayer[];
+}): number[] => {
+	const counts = new Map<string | null, number>();
+	return layers.map(({sequence}) => {
+		const index = counts.get(sequence.parent) ?? 0;
+		counts.set(sequence.parent, index + 1);
 		return index;
 	});
-	return siblingIndexes;
 };
 
 /**

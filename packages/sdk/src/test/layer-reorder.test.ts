@@ -5,6 +5,7 @@ import {
 	getEditorSequenceReorderInsertionIndex,
 	getTimelineLayerReorderSources,
 	getTimelineLayerReorderTarget,
+	getTimelineLayerSiblingIndexes,
 	getTimelineSeriesReorderSources,
 	getTimelineSeriesReorderTarget,
 	type EditorLayer,
@@ -448,6 +449,19 @@ test('getTimelineSeriesReorderSources() starts a drag of clips of one series', (
 			selectedItems: [sequenceItem(s1), sequenceItem(otherFileClip)],
 		}),
 	).toEqual({canReorder: false, reason: 'not-sibling'});
+});
+
+test('getTimelineLayerSiblingIndexes() counts each layer among the layers of its parent', () => {
+	const layers = [
+		makeLayer({id: 'root-a', nodePathInfo: null}),
+		makeLayer({id: 'child-a', nodePathInfo: null, parent: 'root-a'}),
+		makeLayer({id: 'root-b', nodePathInfo: null}),
+		makeLayer({id: 'child-b', nodePathInfo: null, parent: 'root-a'}),
+		makeLayer({id: 'grandchild', nodePathInfo: null, parent: 'child-b'}),
+		makeLayer({id: 'root-c', nodePathInfo: null}),
+	];
+	expect(getTimelineLayerSiblingIndexes({layers})).toEqual([0, 0, 1, 1, 0, 2]);
+	expect(getTimelineLayerSiblingIndexes({layers: []})).toEqual([]);
 });
 
 test('getTimelineSeriesReorderTarget() keeps a clip without an end last', () => {

@@ -130,4 +130,3 @@ export {
 	isKeyframeInSequenceSource,
 } from './get-keyframed-sequence-drag-targets';
 export {getTimelineSelectionFromNodePathInfo} from './selection';
-export {getTimelineLayerSiblingIndexes} from './timeline-layer-reorder';
