@@ -402,6 +402,7 @@ import {textShadow} from './fixtures/text/text-shadow';
 import {textShadowScale} from './fixtures/text/text-shadow-scale';
 import {captionCases, textTransform} from './fixtures/text/text-transform';
 import {transformedCaption} from './fixtures/text/transformed-caption';
+import {transformedGradient} from './fixtures/text/transformed-gradient';
 import {webkitTextFillColor} from './fixtures/text/webkit-text-fill-color';
 import {webkitTextStroke} from './fixtures/text/webkit-text-stroke';
 import {threeDoverflow} from './fixtures/three-d-overflow';
@@ -745,6 +746,7 @@ export const Root: React.FC = () => {
 				<Composition {...gradientOrigin} />
 				<Composition {...rasterLayers} />
 				<Composition {...backgroundClipText} />
+				<Composition {...transformedGradient} />
 				<Composition {...clippedCaption} />
 				<Composition {...backgroundClipText3dTransform} />
 				<Composition {...captionShadow} />
