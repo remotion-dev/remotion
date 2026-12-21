@@ -408,11 +408,11 @@ const HtmlInCanvasPresentationWithSupport = <
 					value={canPremount ? inheritedPremountInSeconds : 0}
 				>
 					<div style={{...canvasSubtreeStyle, visibility: 'visible'}}>
-						<Internals.VideoFramePaintContext.Provider
+						<Internals.RequestCanvasPaintContext.Provider
 							value={isRendering && !inactive ? requestTransitionPaint : null}
 						>
 							{children}
-						</Internals.VideoFramePaintContext.Provider>
+						</Internals.RequestCanvasPaintContext.Provider>
 					</div>
 				</Internals.DefaultPremountContext.Provider>
 			</canvas>

@@ -133,3 +133,17 @@ export const canvasWithVideo = {
 		</HtmlInCanvas>
 	),
 } as const;
+
+export const transitionWithCanvasVideo = {
+	...transitionHtmlInCanvasFrames,
+	id: 'transition-with-canvas-video',
+	component: () => (
+		<Component
+			incoming={
+				<HtmlInCanvas width={200} height={100}>
+					<WhiteVideo source="nested" />
+				</HtmlInCanvas>
+			}
+		/>
+	),
+} as const;

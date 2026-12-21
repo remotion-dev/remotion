@@ -218,6 +218,7 @@ import {
 	RenderAssetManager,
 	RenderAssetManagerProvider,
 } from './RenderAssetManager.js';
+import {RequestCanvasPaintContext} from './request-canvas-paint-context.js';
 import {resolveSequenceDuration} from './resolve-sequence-duration.js';
 import {
 	resolveVideoConfig,
@@ -368,7 +369,6 @@ import {
 	invalidFolderNameErrorMessage,
 	isFolderNameValid,
 } from './validation/validate-folder-name.js';
-import {VideoFramePaintContext} from './video-frame-paint-context.js';
 import {DurationsContextProvider} from './video/duration-state.js';
 import {useEmitVideoFrame} from './video/emit-video-frame.js';
 import {InnerOffthreadVideo} from './video/OffthreadVideo.js';
@@ -418,7 +418,7 @@ export const Internals = {
 	playbackDiagnostics,
 	registerMediabunnySink,
 	HtmlInCanvasFallback,
-	VideoFramePaintContext,
+	RequestCanvasPaintContext,
 	canPremountInHtmlInCanvas,
 	useHtmlInCanvasUnsupportedMessage,
 	OptimisticEffects,

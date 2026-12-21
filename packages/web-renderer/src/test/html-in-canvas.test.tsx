@@ -49,6 +49,7 @@ import {
 	transitionHtmlInCanvasFrames,
 	transitionWithVideo,
 	canvasWithVideo,
+	transitionWithCanvasVideo,
 } from './fixtures/transition-html-in-canvas-frames';
 import {captureNativeReference, compareNativePixels} from './native-reference';
 
@@ -382,7 +383,11 @@ for (const allowHtmlInCanvas of [false, true]) {
 		);
 	}
 
-	for (const composition of [transitionWithVideo, canvasWithVideo]) {
+	for (const composition of [
+		transitionWithVideo,
+		canvasWithVideo,
+		transitionWithCanvasVideo,
+	]) {
 		test(`waits for ${composition.id} after the first paint, native=${allowHtmlInCanvas}`, async (t) => {
 			if (!HtmlInCanvas.isSupported()) return t.skip();
 			const originalFetch = globalThis.fetch.bind(globalThis);
@@ -429,7 +434,7 @@ for (const allowHtmlInCanvas of [false, true]) {
 				const ctx = expected.getContext('2d')!;
 				ctx.fillStyle = 'white';
 				ctx.fillRect(0, 0, width, height);
-				if (composition === transitionWithVideo) {
+				if (composition !== canvasWithVideo) {
 					ctx.fillStyle = 'rgb(' + sceneAColor(25) + ', 0, 0)';
 					ctx.fillRect(width / 2, 0, width / 2, height);
 				}
