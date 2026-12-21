@@ -160,8 +160,6 @@ const getSelectionAfterDrag = ({
 				return [getEditorSelectionItemKey(selection), selection];
 			}
 
-			// The segment index follows the order of the keyframes, which changes
-			// when a keyframe is moved past another one.
 			let {segmentIndex} = selection;
 			const group = groupsByNodePath.get(
 				getEditorNodePathInfoKey(selection.nodePathInfo),
