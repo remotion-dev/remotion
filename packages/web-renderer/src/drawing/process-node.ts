@@ -287,8 +287,42 @@ export const processNode = async ({
 			(textMeasurement.layerTop ?? 0) + internalState.textAncestorY;
 	}
 
-	const {opacity, computedStyle, totalMatrix, dimensions, precompositing} =
-		transforms;
+	const {
+		opacity,
+		computedStyle,
+		precompositing,
+		totalMatrix: layoutMatrix,
+	} = transforms;
+	// Chromium snaps the canvas and the zoom origin in layout space.
+	// Rounding just the destination after scaling shifts the chart's bars.
+	const canvas =
+		element instanceof HTMLCanvasElement &&
+		scale === 1 &&
+		!precompositing.needsPrecompositing &&
+		layoutMatrix.is2D &&
+		layoutMatrix.a > 0 &&
+		layoutMatrix.a !== 1 &&
+		layoutMatrix.a === layoutMatrix.d &&
+		layoutMatrix.b === 0 &&
+		layoutMatrix.c === 0 &&
+		computedStyle.objectFit === 'fill' &&
+		computedStyle.objectPosition === '50% 50%' &&
+		computedStyle.padding === '0px' &&
+		computedStyle.borderWidth === '0px' &&
+		(element.currentCSSZoom ?? 1) === 1 &&
+		Number.isInteger(transforms.dimensions.width) &&
+		Number.isInteger(transforms.dimensions.height) &&
+		/Chrome\/|Chromium\//.test(
+			element.ownerDocument.defaultView?.navigator.userAgent ?? '',
+		) &&
+		!hasTranslatedBounds(element, {
+			allowIdentityTransform: true,
+			checkScroll: true,
+		})
+			? transforms.getProjectedFillGeometry()
+			: null;
+	const totalMatrix = canvas?.matrix ?? layoutMatrix;
+	const dimensions = canvas?.dimensions ?? transforms.dimensions;
 	const filterRoot =
 		'filter' in CanvasRenderingContext2D.prototype
 			? null
