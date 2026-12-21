@@ -130,6 +130,27 @@ export const parseTextDecoration = ({
 	};
 };
 
+const stopsAtFloat = (element: Element) => {
+	// Firefox keeps the computed float on flex and grid items but still propagates lines. WebKit computes it as none.
+	if (!/Firefox\//.test(navigator.userAgent)) return true;
+	for (
+		let parent = element.parentElement;
+		parent;
+		parent = parent.parentElement
+	) {
+		const {display} = getComputedStyle(parent);
+		if (display === 'contents') continue;
+		return (
+			display !== 'flex' &&
+			display !== 'inline-flex' &&
+			display !== 'grid' &&
+			display !== 'inline-grid'
+		);
+	}
+
+	return true;
+};
+
 export const getTextDecorations = ({
 	computedStyle,
 	onlyBackgroundClipText,
@@ -141,8 +162,11 @@ export const getTextDecorations = ({
 }) => {
 	const before: TextDecoration[] = [];
 	const after: TextDecoration[] = [];
-	const collect = (style: CSSStyleDeclaration) => {
-		const decoration = parseTextDecoration({onlyBackgroundClipText, style});
+	const collect = (source: CSSStyleDeclaration) => {
+		const decoration = parseTextDecoration({
+			onlyBackgroundClipText,
+			style: source,
+		});
 		if (!decoration) return;
 		if (decoration.underlineOffset === null) {
 			after.push(decoration);
@@ -160,11 +184,26 @@ export const getTextDecorations = ({
 		if (remaining.length) after.push({...decoration, lines: remaining});
 	};
 
-	collect(computedStyle);
-	let parent = span.parentElement;
-	while (parent) {
-		collect(getComputedStyle(parent));
-		parent = parent.parentElement;
+	let node: Element | null = span;
+	let style = computedStyle;
+	while (node) {
+		// Keep the box's own decoration. An ancestor's lines do not reach
+		// inside an atomic inline box or an out-of-flow descendant.
+		collect(style);
+		const {display, position} = style;
+		if (
+			display !== 'contents' &&
+			(position === 'absolute' ||
+				position === 'fixed' ||
+				(style.cssFloat !== 'none' && stopsAtFloat(node)) ||
+				display === 'inline-block' ||
+				display === 'inline-flex' ||
+				display === 'inline-grid' ||
+				display === 'inline-table')
+		)
+			break;
+		node = node.parentElement;
+		if (node) style = getComputedStyle(node);
 	}
 
 	return {before, after};

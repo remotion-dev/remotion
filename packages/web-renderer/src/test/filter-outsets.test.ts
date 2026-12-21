@@ -55,3 +55,11 @@ test('scales a per-draw blur in a magnified layer and restores its filter', () =
 	restore();
 	expect(ctx.filter).toBe('contrast(2)');
 });
+
+test('excludes transparent padding without losing an earlier visible shadow', () => {
+	expect(
+		parseFilterOutsets(
+			'drop-shadow(blue -12px 12px) drop-shadow(rgba(0, 0, 0, 0) 200px 0px)',
+		),
+	).toEqual({left: 12, right: 0, top: 0, bottom: 12});
+});
