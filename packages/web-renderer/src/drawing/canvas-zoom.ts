@@ -39,8 +39,8 @@ const findCanvas = (
 
 		if (child instanceof HTMLCanvasElement) {
 			return isFillCanvas(style) &&
-				Number.isInteger(parseFloat(style.width)) &&
-				Number.isInteger(parseFloat(style.height)) &&
+				parseFloat(style.width) >= 1 &&
+				parseFloat(style.height) >= 1 &&
 				child.getClientRects().length > 0
 				? child
 				: null;
@@ -116,12 +116,7 @@ export const getCanvasZoom = (
 		)
 			return null;
 	} else if (element instanceof HTMLCanvasElement) {
-		if (
-			!Number.isInteger(box.width) ||
-			!Number.isInteger(box.height) ||
-			!isFillCanvas(style)
-		)
-			return null;
+		if (box.width < 1 || box.height < 1 || !isFillCanvas(style)) return null;
 	} else if (inherited && style.borderRadius === '0px') {
 		// Align the opacity host background even without an overflow clip.
 		if (!element.getClientRects().length) return null;
@@ -150,19 +145,38 @@ export const getCanvasZoom = (
 	const {matrix, dimensions} = transforms.getProjectedFillGeometry(null);
 	if (opacityCanvas) return {matrix, dimensions: box, opacityCanvas};
 
-	if (dimensions !== box) {
-		// Snap both clip edges independently. Rounding a fractional width
-		// alone can expose the last column of an overflowing canvas.
-		// Chromium preserves a one-pixel strip above four 1/64px layout units.
-		dimensions.width = Math.max(
-			box.width > 1 / 16 ? 1 : 0,
-			Math.round(box.right) - Math.round(box.left),
-		);
-		dimensions.height = Math.max(
-			box.height > 1 / 16 ? 1 : 0,
-			Math.round(box.bottom) - Math.round(box.top),
-		);
+	// Chromium rounds the bitmap size independently of its layout origin.
+	// Use that same size for a matching clip to avoid losing a row or column.
+	if (dimensions === box || element instanceof HTMLCanvasElement) {
+		return {matrix, dimensions, opacityCanvas: null};
 	}
+
+	if (!Number.isInteger(box.width) || !Number.isInteger(box.height)) {
+		const child = element.firstElementChild;
+		if (child instanceof HTMLCanvasElement) {
+			const bitmap = child.getBoundingClientRect();
+			if (
+				bitmap.left === box.left &&
+				bitmap.top === box.top &&
+				bitmap.width === box.width &&
+				bitmap.height === box.height
+			) {
+				return {matrix, dimensions, opacityCanvas: null};
+			}
+		}
+	}
+
+	// Snap both clip edges independently. Rounding a fractional width
+	// alone can expose the last column of an overflowing canvas.
+	// Chromium preserves a one-pixel strip above four 1/64px layout units.
+	dimensions.width = Math.max(
+		box.width > 1 / 16 ? 1 : 0,
+		Math.round(box.right) - Math.round(box.left),
+	);
+	dimensions.height = Math.max(
+		box.height > 1 / 16 ? 1 : 0,
+		Math.round(box.bottom) - Math.round(box.top),
+	);
 
 	return {matrix, dimensions, opacityCanvas: null};
 };

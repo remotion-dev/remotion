@@ -7,18 +7,21 @@ import {expectNativePixels} from './expect-native-pixels';
 const Chart = () => {
 	const frame = useCurrentFrame();
 	const transform = 'scale(' + [1.125, 1.25, 1.5, 2][frame % 4] + ')';
-	const direct = frame >= 8;
+	const fractional = frame >= 12;
+	const direct = frame >= 8 && frame < 16;
+	const origin = fractional ? '0 0' : undefined;
 	return (
 		<div style={{position: 'absolute', inset: 0, background: '#152344'}}>
 			<div
 				style={{
 					position: 'absolute',
-					left: 56.375 + (frame % 4) * 1.25,
-					top: 55.625,
-					width: 96,
-					height: 64,
+					left: (fractional ? 16.375 : 56.375) + (frame % 4) * 1.25,
+					top: fractional ? 16.625 : 55.625,
+					width: fractional ? 95.5 : 96,
+					height: fractional ? 63.75 : 64,
+					overflow: frame >= 16 ? 'hidden' : 'visible',
 					transform: direct ? undefined : transform,
-					transformOrigin: frame < 4 ? 'center' : '25% 75%',
+					transformOrigin: origin ?? (frame < 4 ? 'center' : '25% 75%'),
 				}}
 			>
 				<canvas
@@ -30,7 +33,13 @@ const Chart = () => {
 					}}
 					width={96}
 					height={64}
-					style={{display: 'block', transform: direct ? transform : undefined}}
+					style={{
+						display: 'block',
+						width: fractional ? '100%' : undefined,
+						height: fractional ? '100%' : undefined,
+						transformOrigin: origin,
+						transform: direct ? transform : undefined,
+					}}
 				/>
 			</div>
 		</div>
@@ -43,7 +52,7 @@ const composition = {
 	// The tallest chart ends at y=152, including the zoom.
 	height: 156,
 	fps: 30,
-	durationInFrames: 12,
+	durationInFrames: 20,
 	component: Chart,
 };
 
@@ -52,7 +61,10 @@ test.runIf(server.browser === 'chromium')(
 	async () => {
 		await expectNativePixels({
 			columns: 4,
-			cases: Array.from({length: 12}, (_, frame) => ({composition, frame})),
+			cases: Array.from({length: composition.durationInFrames}, (_, frame) => ({
+				composition,
+				frame,
+			})),
 		});
 	},
 );
