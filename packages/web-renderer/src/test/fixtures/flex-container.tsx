@@ -33,7 +33,7 @@ export const anonymousItem = {
 	id: 'anonymous-item',
 	width: 240,
 	height: 128,
-	component: ({split = true}: {split?: boolean}) => {
+	component: ({split}: {split: boolean | null}) => {
 		const index = 3;
 		return (
 			<div
@@ -55,7 +55,7 @@ export const anonymousItem = {
 							gap: 16,
 						}}
 					>
-						{split ? <>Part {index}</> : 'Part ' + index}
+						{(split ?? true) ? <>Part {index}</> : 'Part ' + index}
 						<div style={{width: 16, height: 16, background: 'red'}} />
 					</div>
 				))}
