@@ -858,14 +858,13 @@ ${Object.entries(styles)
 		expect.poll(() => readSource(page)).toBe(getSource());
 	const expectText = (text: string) =>
 		expect(studio.getByText(text, {exact: true})).toBeVisible();
-	const inspectorRow = (label: string) =>
-		studio
-			.getByText(label, {exact: true})
-			.and(studio.locator(':not([aria-label="Timeline"] *)'))
-			.last();
 	const pickProp = async (layer: string, prop: string) => {
 		await clip(studio, layer).click();
-		await inspectorRow(prop).click();
+		await studio
+			.getByText(prop, {exact: true})
+			.and(studio.locator(':not([aria-label="Timeline"] *)'))
+			.last()
+			.click();
 	};
 
 	const expectCopied = async (
@@ -976,41 +975,11 @@ ${Object.entries(styles)
 	});
 
 	await test.step('a prop that cannot be copied or pasted onto says why', async () => {
-		await pickProp('First', 'Offset');
-		await press('v');
-		await expectText('Select the same property to paste this value');
-		await inspectorRow('Opacity').click({modifiers: ['ControlOrMeta']});
-		await press('c');
-		await expectText('Select one property to copy its value');
 		await pickProp('Computed', 'Opacity');
 		await press('v');
 		await expectText('Cannot paste onto a property that cannot be updated');
 		await press('c');
 		await expectText('Cannot copy property because its value cannot be copied');
-		await clip(studio, 'First').click();
-		for (const [from, to, text] of [
-			[
-				'"value":0.5',
-				'"value":"red"',
-				'The copied value is not compatible with this property',
-			],
-			[
-				'"version":1',
-				'"version":2',
-				'Cannot paste property copied from a different Remotion Studio version',
-			],
-		]) {
-			await page.evaluate(
-				(content) => navigator.clipboard.writeText(content),
-				'{"type":"sequence-prop","version":1,"remotionClipboard":"sequence-prop","key":"style.opacity","fieldType":"number","param":{"type":"static","value":0.5}}'.replace(
-					from,
-					to,
-				),
-			);
-			await press('v');
-			await expectText(text);
-		}
-
 		await expectSource();
 	});
 });

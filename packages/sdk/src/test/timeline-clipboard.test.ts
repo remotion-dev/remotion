@@ -307,6 +307,9 @@ test('cut effects keep the order of the source and return to their place', () =>
 	expect(
 		pasteCut(second, copy([propItem(first, 'style.opacity')]).text).type,
 	).toBe('layer-prop');
+	expect(
+		pasteCut(second, copy([effectPropItem(first, 0, 'intensity')]).text).type,
+	).toBe('effect-prop');
 	expect(pasteCut(first, copy([effectItem(first, 1)]).text)).toMatchObject({
 		insertAtIndices: [0, 1],
 	});
@@ -396,14 +399,23 @@ test('copies and pastes a parameter of an effect', () => {
 		'source-unknown',
 	);
 
-	// The same import path is not enough.
+	// The same import path or the same name is not enough.
+	for (const [from, to] of [
+		['"halftone"', '"motionBlur"'],
+		['effects/halftone', 'effects/dither'],
+	]) {
+		expect(
+			getReason(paste(copied.text.replace(from, to), [effectItem(first, 0)])),
+		).toBe('different-effect');
+	}
+
 	expect(
 		getReason(
-			paste(copied.text.replace('"halftone"', '"motionBlur"'), [
-				effectItem(first, 0),
+			paste(staticText.replace('"value":5', '"value":"high"'), [
+				effectItem(first, 1),
 			]),
 		),
-	).toBe('different-effect');
+	).toBe('incompatible');
 	expect(getReason(paste(copied.text, []))).toBe('nothing-selected');
 });
 

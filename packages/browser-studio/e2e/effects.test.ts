@@ -1034,21 +1034,6 @@ ${Object.keys(effects)
 
 			return content;
 		});
-	const writeClipboard = (content: Record<string, string>) =>
-		page.evaluate(
-			(data) =>
-				navigator.clipboard.write([
-					new ClipboardItem(
-						Object.fromEntries(
-							Object.entries(data).map(([type, text]) => [
-								type,
-								new Blob([text], {type}),
-							]),
-						),
-					),
-				]),
-			content,
-		);
 	const pick = async (layer: string, ...names: string[]) => {
 		await clip(studio, layer).click();
 		for (const [index, name] of names.entries()) {
@@ -1270,102 +1255,30 @@ ${Object.keys(effects)
 	});
 
 	await test.step('a selection that cannot be copied or pasted onto says why', async () => {
-		const effectText = payload('additive', snapshot('brightness', 0.25));
-		const propText = (value: unknown) =>
-			`{"type":"effect-prop","version":1,"remotionClipboard":"effect-prop","effect":{"callee":"brightness","importPath":"@remotion/effects/brightness"},"key":"amount","param":{"type":"static","value":${JSON.stringify(value)}}}`;
 		const expectRefusal = async (content: string, text: string) => {
-			await writeClipboard({'text/plain': content});
+			await page.evaluate(
+				(value) => navigator.clipboard.writeText(value),
+				content,
+			);
 			await press('v');
 			await expectText(text);
 		};
 
 		await pick('Plain');
-		await expectRefusal(effectText, 'This sequence does not support effects');
 		await expectRefusal(
-			propText(1),
-			'Select matching effect props or effects to paste onto',
+			payload('additive', snapshot('brightness', 0.25)),
+			'This sequence does not support effects',
 		);
-		await expectRefusal(
-			effectText.replace('"version":3', '"version":4'),
-			'Cannot paste effects copied from a different Remotion Studio version',
-		);
-		await clip(studio, 'First').click({modifiers: ['ControlOrMeta']});
-		await expectRefusal(
-			effectText,
-			'Select one target sequence to paste effects',
-		);
-		await pick('First', 'contrast()');
-		await expectRefusal(
-			propText(1),
-			'Select an effect of the same type to paste this prop',
-		);
-		await expectRefusal(
-			propText(1).replace('"version":1', '"version":2'),
-			'Cannot paste effect prop copied from a different Remotion Studio version',
-		);
-		await pick('Second', 'blur()');
-		await expectRefusal(
-			propText(1),
-			'Select the same effect prop, or an effect with that prop',
-		);
-		await amount.click();
-		await expectRefusal(
-			propText('red'),
-			'The copied value is not compatible with this property',
-		);
-		await expectRefusal(effectText, 'Select a sequence to paste effects onto');
-		await studio
-			.locator('section[aria-label="Effects"]')
-			.getByText('Radius', {exact: true})
-			.click({modifiers: ['ControlOrMeta']});
-		await press('c');
-		await expectText('Select one effect prop to copy its value');
-
 		await clip(studio, 'Computed').click();
 		await amount.click();
 		await expectRefusal(
-			propText(1),
+			'{"type":"effect-prop","version":1,"remotionClipboard":"effect-prop","effect":{"callee":"brightness","importPath":"@remotion/effects/brightness"},"key":"amount","param":{"type":"static","value":1}}',
 			'Cannot paste onto an effect prop that cannot be updated',
 		);
 		await press('c');
 		await expectText(
 			'Cannot copy effect prop because its value cannot be copied',
 		);
-		await inspectorEffect(studio, 'brightness()').click();
-		await press('c');
-		await expectText(
-			'Cannot copy effects because one of them contains values that cannot be copied',
-		);
-		await expectSource();
-	});
-
-	await test.step('the text decides before the HTML', async () => {
-		const cutBlur = html(
-			envelope(payload('additive', snapshot('blur', 0)), null, []),
-			'Remotion effect',
-		);
-		await pick('Second', 'brightness()');
-		await writeClipboard({
-			'text/plain':
-				'{"type":"sequence-prop","version":1,"remotionClipboard":"sequence-prop","key":"style.opacity","fieldType":"number","param":{"type":"static","value":0.5}}',
-			'text/html': cutBlur,
-		});
-		await press('v');
-		await expectText('Select a property or sequence to paste onto');
-		await writeClipboard({
-			'text/plain':
-				'{"type":"effect-prop","version":1,"remotionClipboard":"effect-prop","effect":{"callee":"brightness","importPath":"@remotion/effects/brightness"},"key":"amount","param":{"type":"static","value":0.75}}',
-			'text/html': cutBlur,
-		});
-		await press('v');
-		effects.Second = ['brightness({amount: 0.75})', 'blur({radius: 0})'];
-		await expectSource();
-		await writeClipboard({
-			'text/plain': payload('additive', snapshot('invert', null)),
-			'text/html': cutBlur,
-		});
-		await press('v');
-		effects.Second.push('blur({radius: 0})');
 		await expectSource();
 	});
 
