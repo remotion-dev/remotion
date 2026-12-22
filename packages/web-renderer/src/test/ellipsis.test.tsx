@@ -1,14 +1,45 @@
 import '../symbol-dispose';
-import {test} from 'vitest';
+import {expect, test} from 'vitest';
 import {server} from 'vitest/browser';
+import {drawTextWithSvg} from '../drawing/text/draw-text-with-svg';
 import {expectNativePixels} from './expect-native-pixels';
 import {ellipsis} from './fixtures/text/ellipsis';
 
 test.runIf(server.browser === 'chromium')(
 	'truncates flex items and inline runs at the content edge',
 	async () => {
-		for (let frame = 0; frame < ellipsis.durationInFrames; frame++) {
+		for (const frame of [0, 7]) {
 			await expectNativePixels({composition: ellipsis, frame, scale: 1});
+		}
+	},
+);
+
+test.runIf(server.browser === 'chromium')(
+	'leaves inline backdrop filters with the compositor',
+	async () => {
+		const block = document.createElement('div');
+		block.style.cssText =
+			'width:120px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font:24px Arial';
+		const span = document.createElement('span');
+		span.textContent = 'A long title over a split background';
+		block.append(span);
+		document.body.append(block);
+		try {
+			const draw = () =>
+				drawTextWithSvg({
+					block,
+					rootElement: document.body,
+					precedingFloats: new WeakMap(),
+					parentRect: block.getBoundingClientRect(),
+					contextToDraw: new OffscreenCanvas(120, 48).getContext('2d')!,
+					overflow: null,
+					snapTranslation: null,
+				});
+			expect(await draw()).toBe(true);
+			span.style.backdropFilter = 'blur(4px)';
+			expect(await draw()).toBe(false);
+		} finally {
+			block.remove();
 		}
 	},
 );

@@ -21,14 +21,16 @@ const Ellipsis = () => {
 					style={{
 						width: 360 + (frame % 4) * 10,
 						display: kind === 'flex' || kind === 'grid' ? kind : 'block',
-						justifyItems: 'start',
+						justifyItems: kind === 'grid' ? 'start' : undefined,
 						backgroundColor: '#3156aa',
 					}}
 				>
 					<div
 						style={{
 							display: kind === 'inline-block' ? 'inline-block' : 'block',
-							maxWidth: frame >= 4 ? '100%' : undefined,
+							width:
+								kind === 'link' || kind === 'inline-block' ? '100%' : undefined,
+							maxWidth: kind === 'grid' ? '100%' : undefined,
 							boxSizing: 'border-box',
 							font: 'bold 34px/48px Arial',
 							overflow: 'hidden',
