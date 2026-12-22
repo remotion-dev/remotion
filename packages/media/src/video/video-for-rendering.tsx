@@ -80,6 +80,11 @@ type FallbackToOffthreadVideo = {
 const needsOriginalCanvas = (canvas: HTMLCanvasElement) => {
 	const style = getComputedStyle(canvas);
 	return (
+		// The proxy's translation changes the containing block for fixed backgrounds.
+		(style.backgroundImage !== 'none' &&
+			style.backgroundAttachment
+				.split(',')
+				.some((value) => value.trim() === 'fixed')) ||
 		((style.objectFit === 'cover' || style.objectPosition !== '50% 50%') &&
 			(style.overflowX === 'visible' || style.overflowY === 'visible')) ||
 		canvas.getAnimations().length > 0

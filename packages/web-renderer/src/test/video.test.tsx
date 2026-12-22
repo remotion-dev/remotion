@@ -163,6 +163,7 @@ for (const mode of [
 	'frame callback',
 	'effect',
 	'visible overflow',
+	'fixed background',
 ]) {
 	test(`frame cap preserves fitting for ${mode} video`, async (t) => {
 		const nested = mode === 'nested';
@@ -190,6 +191,10 @@ for (const mode of [
 						width: 432,
 						height: 300,
 						overflow: mode === 'visible overflow' ? 'visible' : undefined,
+						background:
+							mode === 'fixed background'
+								? 'linear-gradient(red, blue) fixed'
+								: undefined,
 					}}
 				/>
 			);
