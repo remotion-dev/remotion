@@ -154,11 +154,10 @@ ${chromeRows.join('\n')}`,
 );
 
 await replaceSection(
-	'whisper.cpp',
+	'Whisper.cpp',
 	`### Windows
 
 For version ${whisper.version}, [\`installWhisperCpp()\`](/docs/install-whisper-cpp/install-whisper-cpp) downloads this ZIP.
-For other versions, it downloads \`whisper-bin-x64.zip\` from [whisper.cpp releases on GitHub](https://github.com/ggml-org/whisper.cpp/releases).
 
 | ZIP download | SHA-256 |
 | --- | --- |
@@ -172,6 +171,8 @@ For other versions, it downloads \`whisper-bin-x64.zip\` from [whisper.cpp relea
 ${whisperRows.join('\n')}
 
 </details>
+
+For other versions, it downloads \`whisper-bin-x64.zip\` from [whisper.cpp releases on GitHub](https://github.com/ggml-org/whisper.cpp/releases).
 
 ### macOS and Linux
 
