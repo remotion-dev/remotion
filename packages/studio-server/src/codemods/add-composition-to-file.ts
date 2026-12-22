@@ -6,7 +6,7 @@ import {
 	addCanvasCaptureComposition,
 	addOpenTimelineComposition,
 	addComposition,
-	type CodemodResult,
+	type CodemodNodeResult,
 } from '@remotion/codemods';
 import type {NewCompositionOptions} from '@remotion/studio-shared';
 import {
@@ -29,7 +29,7 @@ export const addCompositionToFile = async ({
 	remotionRoot: string;
 	publicDir: string;
 	binariesDirectory: string | null;
-}): Promise<CodemodResult & {copiedAssetPaths: string[]}> => {
+}): Promise<CodemodNodeResult & {copiedAssetPaths: string[]}> => {
 	checkIfTypeScriptFile(filePath);
 	const input = await readFile(filePath, 'utf-8');
 	const componentFilePath = path.join(

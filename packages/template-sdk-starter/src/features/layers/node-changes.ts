@@ -96,6 +96,14 @@ export const commitNodeChanges = (
         value: change.value,
         defaultValue: change.defaultValue,
       });
+      // The canvas shows its changes without the tracker. Tell it the values,
+      // so that cancelling a later preview of the layer keeps them.
+      optimisticValues?.set({
+        nodePathInfo: change.nodePathInfo,
+        effectIndex,
+        key: change.key,
+        value: { type: "static", value: change.value },
+      });
     }
   }
 
@@ -227,6 +235,14 @@ export const commitNodeChanges = (
                 optimisticValue = getEditorKeyframeChangeOptimisticValue({
                   propStatus: status,
                   change,
+                });
+              }
+              if (optimisticValue !== null) {
+                optimisticValues?.set({
+                  nodePathInfo,
+                  effectIndex,
+                  key,
+                  value: optimisticValue,
                 });
               }
               if (optimisticValue?.type === "keyframed") {

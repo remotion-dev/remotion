@@ -4,9 +4,17 @@ import {createRoot} from 'react-dom/client';
 import type {AnyComposition, VideoConfig} from 'remotion';
 import {Internals} from 'remotion';
 
+type MetadataSource = 'calculate-metadata' | 'composition';
+
 export type BrowserComposition = VideoConfig & {
 	component: AnyComposition['component'];
 	schema: AnyComposition['schema'];
+	metadataSource: {
+		width: MetadataSource;
+		height: MetadataSource;
+		fps: MetadataSource;
+		durationInFrames: MetadataSource;
+	};
 };
 
 class RegistrationErrorBoundary extends React.Component<
@@ -120,7 +128,7 @@ export const getBrowserComposition = async ({
 						}
 
 						const defaultProps = composition.defaultProps ?? {};
-						const config = Internals.resolveVideoConfig({
+						const config = Internals.resolveVideoConfigWithMetadataOrCatch({
 							compositionId,
 							compositionWidth: composition.width ?? null,
 							compositionHeight: composition.height ?? null,
@@ -133,18 +141,26 @@ export const getBrowserComposition = async ({
 							schema: composition.schema ?? null,
 						});
 
-						Promise.resolve(config).then((videoConfig) => {
-							if (finished) {
-								return;
-							}
+						if (config.type === 'error') {
+							throw config.error;
+						}
 
-							finished = true;
-							resolve({
-								...videoConfig,
-								component: composition.component,
-								schema: composition.schema ?? null,
-							});
-						}, onError);
+						Promise.resolve(config.result).then(
+							({videoConfig, metadataSource}) => {
+								if (finished) {
+									return;
+								}
+
+								finished = true;
+								resolve({
+									...videoConfig,
+									component: composition.component,
+									schema: composition.schema ?? null,
+									metadataSource,
+								});
+							},
+							onError,
+						);
 					} catch (error) {
 						onError(error);
 					}

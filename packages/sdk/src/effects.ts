@@ -83,6 +83,8 @@ export type TimelineEffectDeletionOptions = {
 	/**
 	 * The effects of a layer as the application shows them. `null` if the
 	 * layer is not found, then its selected effects are left out.
+	 * `canDelete` is `false` only for an effect that is known to be
+	 * uneditable. An effect whose status is not known yet counts as `true`.
 	 */
 	readonly getEffects: (
 		sequenceSubscriptionKey: SequencePropsSubscriptionKey,

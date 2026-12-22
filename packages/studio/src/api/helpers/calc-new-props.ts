@@ -1,5 +1,47 @@
 import type {AnyComposition, AnyZodObject} from 'remotion';
 import {Internals, getRemotionEnvironment} from 'remotion';
+import {deepEqual} from '../../components/RenderModal/SchemaEditor/deep-equal';
+
+const lastSavedDefaultProps = new Map<
+	string,
+	{
+		codeDefaultProps: Record<string, unknown>;
+		props: Record<string, unknown>;
+		saveCount: number;
+	}
+>();
+
+let saveCount = 0;
+
+export const getDefaultPropsSaveCount = () => saveCount;
+
+export const rememberSavedDefaultProps = (
+	composition: AnyComposition,
+	props: Record<string, unknown>,
+) => {
+	saveCount++;
+	lastSavedDefaultProps.set(composition.id, {
+		codeDefaultProps: composition.defaultProps ?? {},
+		props,
+		saveCount,
+	});
+};
+
+// The file can change without a hot reload, for example when it is reverted
+// to the props that were in code at the time of the last save.
+export const updateSavedDefaultPropsFromFile = (
+	compositionId: string,
+	fileDefaultProps: Record<string, unknown>,
+	saveCountWhenRequested: number,
+) => {
+	const lastSave = lastSavedDefaultProps.get(compositionId);
+	if (lastSave && lastSave.saveCount <= saveCountWhenRequested) {
+		lastSavedDefaultProps.set(compositionId, {
+			...lastSave,
+			props: fileDefaultProps,
+		});
+	}
+};
 
 export type UpdateDefaultPropsFunction = (currentValues: {
 	schema: AnyZodObject | null;
@@ -37,7 +79,12 @@ export const calcNewProps = (
 		);
 	}
 
-	const savedDefaultProps = composition.defaultProps ?? {};
+	const lastSave = lastSavedDefaultProps.get(compositionId);
+	const savedDefaultProps =
+		lastSave &&
+		deepEqual(lastSave.codeDefaultProps, composition.defaultProps ?? {})
+			? lastSave.props
+			: (composition.defaultProps ?? {});
 
 	const generatedDefaultProps = defaultProps({
 		schema: composition.schema,

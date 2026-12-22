@@ -19,6 +19,7 @@ import type {
 	AddKeyframesRequest,
 } from '@remotion/studio-shared';
 import {
+	getDefaultKeyframeOutput,
 	getKeyframeInterpolationFunction,
 	getKeyframeInterpolationFunctionForSchemaField,
 	getKeyframeOutputTypeForSchemaField,
@@ -918,7 +919,8 @@ const normalizeEasingAfterAddingKeyframe = ({
 		getExistingEasingArrayOrNull({
 			options,
 			segmentCount: previousSegmentCount,
-		}) ?? Array.from({length: previousSegmentCount}, () => defaultEasing);
+		}) ??
+		Array.from({length: previousSegmentCount}, () => LINEAR_KEYFRAME_EASING);
 
 	if (easing.length < nextSegmentCount) {
 		const isSplittingExistingSegment =
@@ -1991,24 +1993,6 @@ const findFieldInSchema = (
 	}
 
 	return undefined;
-};
-
-const getDefaultKeyframeOutput = ({
-	schema,
-	key,
-}: {
-	schema: InteractivitySchema | null;
-	key: string;
-}): InterpolateOutputOption | null => {
-	const field = schema ? findFieldInSchema(schema, key) : undefined;
-	if (
-		(field?.type === 'number' || field?.type === 'scale') &&
-		field.defaultKeyframeOutput !== undefined
-	) {
-		return field.defaultKeyframeOutput;
-	}
-
-	return key === 'style.scale' ? 'perceptual-scale' : null;
 };
 
 const getInitialValueForMissingProp = ({

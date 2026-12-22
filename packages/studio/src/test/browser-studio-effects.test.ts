@@ -76,6 +76,8 @@ test('routes effect mutations through the explicit remotion.new capability', asy
 			calls.push(`save:${request.key}`);
 			return Promise.resolve({
 				canUpdate: true,
+				sequenceNodePath: request.sequenceNodePath,
+				nodePathMutation: null,
 				callee: 'brightness',
 				importPath: '@remotion/effects/brightness',
 				effectIndex: request.effectIndex,
@@ -84,7 +86,7 @@ test('routes effect mutations through the explicit remotion.new capability', asy
 		},
 		saveMultipleEffectProps: (request) => {
 			calls.push(`save-multiple:${request.edits.length}`);
-			return Promise.resolve({results: []});
+			return Promise.resolve({results: [], nodePathMutation: null});
 		},
 	};
 	Object.defineProperty(globalThis, 'window', {
