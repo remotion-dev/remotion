@@ -47,10 +47,12 @@ for (const mode of ['flat', 'preserve-3d', 'contents'] as const) {
 		t.onTestFinished(() => root.remove());
 		const transformStyleCache: TransformStyleCache = new WeakMap();
 		const options = {
+			layoutTranslation: null,
 			element: child,
 			rootElement: root,
 			transformStyleCache,
 			isolated: false,
+			filterHandled: null,
 			textMeasurement: null,
 		};
 		const measure = () => {

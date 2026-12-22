@@ -1,3 +1,4 @@
+import {getEffectAddition} from '@remotion/sdk';
 import React, {useContext, useLayoutEffect} from 'react';
 import type {ResolvedStackLocation} from 'remotion';
 import {Internals} from 'remotion';
@@ -56,10 +57,10 @@ import {
 	useDefaultCodingAgentInfo,
 	useEditorOpening,
 } from './use-default-editor-info';
-import {canApplyEffects} from './use-prepare-html-in-canvas-wrap';
 import {useSelectAsset} from './use-select-asset';
 import {useSelectEffects} from './use-select-effects';
 import {useSelectedOutlineControlTarget} from './use-selected-outline-control-target';
+
 type SelectedOutlineElementProps = {
 	readonly compositionHeight: number;
 	readonly compositionWidth: number;
@@ -326,10 +327,7 @@ const SelectedOutlineElementUnmemoized: React.FC<
 		const isProgrammaticallyDuplicated =
 			contextMenuTarget.nodePathInfo.numberOfSequencesWithThisNodePath > 1;
 		const canAddEffect =
-			canApplyEffects(
-				contextMenuTarget.sequence,
-				contextMenuTarget.nodePathInfo,
-			) &&
+			getEffectAddition(contextMenuTarget).canAdd &&
 			!sourceEditDisabled &&
 			previewServerState.type === 'connected';
 		const canCrop = contextMenuTarget.canCrop && !sourceEditDisabled;
@@ -509,10 +507,7 @@ const SelectedOutlineElementUnmemoized: React.FC<
 								subMenu: null,
 								value: 'rotate',
 							},
-							...(canApplyEffects(
-								contextMenuTarget.sequence,
-								contextMenuTarget.nodePathInfo,
-							)
+							...(getEffectAddition(contextMenuTarget).canAdd
 								? [
 										{
 											type: 'item' as const,

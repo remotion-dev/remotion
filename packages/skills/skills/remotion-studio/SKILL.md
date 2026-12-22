@@ -1,7 +1,7 @@
 ---
 name: remotion-studio
 description: Preview and edit your video
-version: 4.0.550
+version: 4.0.551
 ---
 
 When creating or editing a video, you SHOULD open Studio once the project can run, so the user can preview changes and steer.

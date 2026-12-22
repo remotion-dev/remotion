@@ -4,7 +4,7 @@ import {compose} from './compose';
 import {splitAtTopLevel} from './drawing/background-image-rect';
 import {is2dMatrix} from './drawing/calculate-transforms';
 import {getCapturePlan} from './drawing/capture-plan';
-import {parseBoxShadow} from './drawing/draw-box-shadow';
+import {getLayoutShadows} from './drawing/draw-box-shadow';
 import {parseOutlineOffset, parseOutlineWidth} from './drawing/draw-outline';
 import {canApplyCssTransforms} from './drawing/has-transform';
 import {makeDOMMatrix} from './drawing/make-dom-matrix';
@@ -368,7 +368,7 @@ const contains3dTransform = (element: HTMLElement) => {
 			hasOutsetInk = true;
 		}
 
-		for (const shadow of parseBoxShadow(style.boxShadow)) {
+		for (const shadow of getLayoutShadows(node, style.boxShadow)) {
 			if (
 				!shadow.inset &&
 				maxWidth + shadow.spreadRadius * 2 > 0 &&

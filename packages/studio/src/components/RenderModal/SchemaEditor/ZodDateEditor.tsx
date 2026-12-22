@@ -66,7 +66,12 @@ export const ZodDateEditor: React.FC<{
 	const onChange: React.ChangeEventHandler<HTMLInputElement> = useCallback(
 		(e) => {
 			// React does not support e.target.valueAsDate :(
-			setValue(() => new Date(e.target.value), {shouldSave: false});
+			const date = new Date(e.target.value);
+			if (Number.isNaN(date.getTime())) {
+				return;
+			}
+
+			setValue(() => date, {shouldSave: false});
 		},
 		[setValue],
 	);
