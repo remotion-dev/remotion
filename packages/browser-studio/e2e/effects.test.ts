@@ -1,5 +1,6 @@
 import {expect, test, type FrameLocator, type Page} from '@playwright/test';
 import {StudioProtocolInternals} from '@remotion/studio-protocol';
+import type {BrowserStudioOperations} from '@remotion/studio-shared';
 
 test.use({viewport: {width: 1920, height: 1200}});
 
@@ -482,6 +483,7 @@ test('effects are copied, cut and pasted', async ({context, page}) => {
 	};
 	const getSource = () => `import React from 'react';
 import {zigzag} from '@remotion/effects';
+import {blur} from '@remotion/effects/blur';
 import {brightness} from '@remotion/effects/brightness';
 import {halftone} from '@remotion/effects/halftone';
 import {invert} from '@remotion/effects/invert';
@@ -676,5 +678,64 @@ export const RemotionRoot = () => (
 		await page.keyboard.press('ControlOrMeta+v');
 		effects.Target = [invert, 'brightness({amount: 0.5})'];
 		await expectSource();
+	});
+
+	await test.step('an effect is copied and cut while the edit that added it is still being saved', async () => {
+		await studio.locator('body').evaluate(() => {
+			const studioWindow = window as typeof window & {
+				remotion_browserStudio: BrowserStudioOperations;
+				__releaseSaves: () => void;
+			};
+			const operations = studioWindow.remotion_browserStudio;
+			const {withHistoryId} = operations;
+			const gate = new Promise<void>((resolve) => {
+				studioWindow.__releaseSaves = resolve;
+			});
+			operations.withHistoryId = (id) => {
+				const scoped = withHistoryId(id);
+				if (!scoped.effects) throw new Error('Expected effect operations');
+				const {addEffect, deleteEffects, pasteEffects} = scoped.effects;
+				scoped.effects.addEffect = (request) =>
+					gate.then(() => addEffect(request));
+				scoped.effects.deleteEffects = (request) =>
+					gate.then(() => deleteEffects(request));
+				scoped.effects.pasteEffects = (request) =>
+					gate.then(() => pasteEffects(request));
+				return scoped;
+			};
+		});
+		const readClipboard = () =>
+			page.evaluate(() => navigator.clipboard.readText());
+		await clip(studio, 'Source').click();
+		await page.keyboard.press('e');
+		await studio.getByRole('textbox', {name: 'Search effects'}).fill('blur');
+		await page.keyboard.press('Enter');
+		await inspectorEffect(studio, 'blur()').click();
+		await copy('"blur"');
+		const added = await readClipboard();
+
+		await clip(studio, 'Target').click();
+		await page.keyboard.press('ControlOrMeta+v');
+		await inspectorEffect(studio, 'blur()').click();
+		await copy('"blur"');
+		expect(await readClipboard()).toBe(added);
+		await page.keyboard.press('ControlOrMeta+x');
+		await expect(inspectorEffect(studio, 'blur()')).toHaveCount(0);
+		await clip(studio, 'RedDots').click();
+		await page.keyboard.press('ControlOrMeta+v');
+		await expect(inspectorEffect(studio, 'blur()')).toHaveCount(1);
+		await expectSource();
+
+		await studio.locator('body').evaluate(() => {
+			(window as unknown as {__releaseSaves: () => void}).__releaseSaves();
+		});
+		effects.Source = ['blur({radius: 40})'];
+		effects.RedDots.push('blur({radius: 40})');
+		await expectSource();
+		await clip(studio, 'Source').click();
+		await inspectorEffect(studio, 'blur()').click();
+		await page.evaluate(() => navigator.clipboard.writeText(''));
+		await copy('"blur"');
+		expect(await readClipboard()).toBe(added);
 	});
 });
