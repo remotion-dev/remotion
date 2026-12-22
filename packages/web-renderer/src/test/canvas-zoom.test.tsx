@@ -71,6 +71,40 @@ test.runIf(server.browser === 'chromium')(
 	},
 );
 
+const MaskedChart = () => {
+	const frame = useCurrentFrame();
+	return (
+		<div style={{position: 'absolute', inset: 0, background: '#152344'}}>
+			<div
+				style={{
+					position: 'absolute',
+					left: 32.375,
+					top: 16.125,
+					width: 48,
+					height: 32,
+					transform: frame % 2 === 0 ? 'scale(1.5)' : 'scale(2)',
+					maskImage:
+						frame < 2
+							? 'linear-gradient(90deg, transparent 50%, black 50%)'
+							: 'linear-gradient(180deg, transparent 25%, black 25% 75%, transparent 75%)',
+				}}
+			>
+				<canvas
+					ref={(canvas) => {
+						if (!canvas) return;
+						const ctx = canvas.getContext('2d')!;
+						ctx.fillStyle = '#ffcc22';
+						for (let x = 0; x < 48; x += 4) ctx.fillRect(x, x % 12, 2, 32);
+					}}
+					width={48}
+					height={32}
+					style={{display: 'block'}}
+				/>
+			</div>
+		</div>
+	);
+};
+
 const FittedChart = ({identity}: {readonly identity: boolean | null}) => {
 	const index = useCurrentFrame();
 	const frame = index % 5;
@@ -393,6 +427,12 @@ test.runIf(server.browser === 'chromium')(
 			component: ClippedChart,
 			durationInFrames: 30,
 		};
+		const masked = {
+			...clipped,
+			id: 'MaskedChart',
+			component: MaskedChart,
+			durationInFrames: 4,
+		};
 		const fitted = {
 			...clipped,
 			id: 'FittedChart',
@@ -436,6 +476,10 @@ test.runIf(server.browser === 'chromium')(
 				...[0, 1].map((frame) => ({composition: painted, frame})),
 				...Array.from({length: fitted.durationInFrames}, (_, frame) => ({
 					composition: fitted,
+					frame,
+				})),
+				...Array.from({length: masked.durationInFrames}, (_, frame) => ({
+					composition: masked,
 					frame,
 				})),
 			],

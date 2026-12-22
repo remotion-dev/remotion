@@ -104,15 +104,18 @@ export const getCanvasZoom = (
 	let opacityCanvas: HTMLCanvasElement | null = null;
 	if (precompositing.needsPrecompositing) {
 		if (
-			opacity >= 1 ||
-			!precompositing.needsIsolation ||
-			precompositing.needsMaskImage ||
+			(precompositing.needsMaskImage
+				? opacity !== 1 ||
+					precompositing.needsMaskImage.type !== 'layers' ||
+					precompositing.needsMaskImage.layers.length !== 1 ||
+					precompositing.needsMaskImage.layers[0]?.type !== 'gradient'
+				: opacity >= 1 || !precompositing.needsIsolation) ||
 			precompositing.needsSvgClip ||
 			precompositing.needsFilterPrecompositing ||
 			precompositing.needsBlendMode
 		)
 			return null;
-		// Opacity restarts the transform walk. Only fill can inherit that projection.
+		// Isolation restarts the transform walk. Only fill can inherit that projection.
 		opacityCanvas = findCanvas(element, null);
 		if (
 			!opacityCanvas ||
@@ -149,9 +152,15 @@ export const getCanvasZoom = (
 	)
 		return null;
 
-	// The opacity layer owns the transform. Its child owns the bitmap bounds.
+	// Snap a gradient mask with its bitmap before scaling. Opacity alone
+	// preserves the host bounds because it has no mask to align.
 	const {matrix, dimensions} = transforms.getProjectedFillGeometry(null);
-	if (opacityCanvas) return {matrix, dimensions: box, opacityCanvas};
+	if (opacityCanvas)
+		return {
+			matrix,
+			dimensions: precompositing.needsMaskImage ? dimensions : box,
+			opacityCanvas,
+		};
 
 	// Chromium rounds the bitmap size independently of its layout origin.
 	// Use that same size for a matching clip to avoid losing a row or column.

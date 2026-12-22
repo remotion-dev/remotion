@@ -1919,6 +1919,7 @@ export const processNode = async ({
 			const top = destinationRect.top - rasterParent.y * parentOffsetScale;
 			if (
 				opacityCanvas &&
+				!precompositing.needsMaskImage &&
 				layerPixelWidth === drawable.width &&
 				layerPixelHeight === drawable.height &&
 				drawZoomedOpacityGroup(context, drawable, {
