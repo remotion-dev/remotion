@@ -32,7 +32,7 @@ import {findJsxElementAtNodePath} from './can-update-sequence-props';
 import {logEffectUpdate} from './log-updates/log-effect-update';
 import {withSourceFileWriteQueue} from './source-file-write-queue';
 
-type ResolvedEffectPropEdit = {
+export type ResolvedEffectPropEdit = {
 	index: number;
 	edit: SaveMultipleEffectPropsEdit;
 	update: EffectPropUpdate;
@@ -44,12 +44,12 @@ type EffectPropEditGroup = {
 	edits: ResolvedEffectPropEdit[];
 };
 
-type EffectPropEditResult = UpdateEffectPropsResult & {
+export type EffectPropEditResult = UpdateEffectPropsResult & {
 	edit: ResolvedEffectPropEdit;
 	fileRelativeToRoot: string;
 };
 
-const resolveEdit = ({
+export const resolveEffectPropEdit = ({
 	edit,
 	index,
 }: {
@@ -105,7 +105,7 @@ export const saveMultipleEffectPropsHandler: ApiHandler<
 				fileRelativeToRoot,
 				edits: [],
 			};
-			group.edits.push(resolveEdit({edit, index}));
+			group.edits.push(resolveEffectPropEdit({edit, index}));
 			editGroups.set(absolutePath, group);
 		}
 

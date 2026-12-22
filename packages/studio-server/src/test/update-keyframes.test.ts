@@ -1710,6 +1710,75 @@ test('updateSequenceKeyframes resorts keyframes when moving past an adjacent key
 	);
 });
 
+test('updateSequenceKeyframes keeps the easing with its line when the line moves past a keyframe', () => {
+	const input = sequenceInput
+		.replace(
+			"import {AbsoluteFill, interpolate, useCurrentFrame} from 'remotion';",
+			"import {AbsoluteFill, Easing, interpolate, useCurrentFrame} from 'remotion';",
+		)
+		.replace(
+			'interpolate(frame, [0, 100], [2, 4])',
+			'interpolate(frame, [0, 20, 60, 100], [0, 30, 60, 100], {easing: [Easing.bezier(0.42, 0, 1, 1), Easing.linear, Easing.linear]})',
+		);
+	const {output} = updateSequenceKeyframes({
+		videoConfigValues: null,
+		input,
+		nodePath: lineColumnToNodePath(input, getLine(input, 'scale')),
+		updates: [
+			{
+				key: 'style.scale',
+				operation: {
+					type: 'move',
+					moves: [
+						{fromFrame: 0, toFrame: 70},
+						{fromFrame: 20, toFrame: 90},
+					],
+				},
+			},
+		],
+	});
+
+	expect(output).toContain(
+		'interpolate(frame, [60, 70, 90, 100], [60, 0, 30, 100], {',
+	);
+	expect(output).toContain(
+		'easing: [Easing.linear, Easing.bezier(0.42, 0, 1, 1), Easing.linear]',
+	);
+});
+
+test('updateSequenceKeyframes keeps the easing of a line that did not move when the last keyframe moves to the front', () => {
+	const input = sequenceInput
+		.replace(
+			"import {AbsoluteFill, interpolate, useCurrentFrame} from 'remotion';",
+			"import {AbsoluteFill, Easing, interpolate, useCurrentFrame} from 'remotion';",
+		)
+		.replace(
+			'interpolate(frame, [0, 100], [2, 4])',
+			'interpolate(frame, [0, 20, 60, 100], [0, 30, 60, 100], {easing: [Easing.bezier(0.1, 0, 1, 1), Easing.bezier(0.2, 0, 1, 1), Easing.bezier(0.3, 0, 1, 1)]})',
+		);
+	const {output} = updateSequenceKeyframes({
+		videoConfigValues: null,
+		input,
+		nodePath: lineColumnToNodePath(input, getLine(input, 'scale')),
+		updates: [
+			{
+				key: 'style.scale',
+				operation: {
+					type: 'move',
+					moves: [{fromFrame: 100, toFrame: 10}],
+				},
+			},
+		],
+	});
+
+	expect(output).toContain(
+		'interpolate(frame, [0, 10, 20, 60], [0, 100, 30, 60], {',
+	);
+	expect(output.replace(/\s+/g, ' ')).toContain(
+		'easing: [ Easing.bezier(0.1, 0, 1, 1), Easing.bezier(0.3, 0, 1, 1), Easing.bezier(0.2, 0, 1, 1) ]',
+	);
+});
+
 test('updateSequenceKeyframes replaces an existing keyframe when moving onto it', () => {
 	const input = sequenceInput
 		.replace(

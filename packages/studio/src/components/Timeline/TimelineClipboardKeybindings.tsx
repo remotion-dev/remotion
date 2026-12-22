@@ -1421,6 +1421,7 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 						clearTimingLimits();
 						const saveOptions = {
 							changes,
+							effectChanges: null,
 							addedKeyframes: null,
 							movedKeyframes: null,
 							clientId,

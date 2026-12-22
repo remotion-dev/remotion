@@ -8,6 +8,7 @@ import {
 	startTimelineKeyframeDrag,
 	type EditorSelectionItem,
 	type SequenceNodePathInfo,
+	type TimelineKeyframeDragEnd,
 } from '../index';
 import {withKeyframeTiming} from '../keyframe-ranges';
 
@@ -463,6 +464,30 @@ test.each<{
 		drag.read();
 		drag.release();
 		expect(drag.read()[1]).toBe(`selected ${selected}`);
+	},
+);
+
+test.each([
+	{
+		name: 'right',
+		item: easing(10, 20, 0),
+		deltaX: 250,
+		selected: easing(35, 45, 1),
+	},
+	{
+		name: 'left',
+		item: easing(30, 60, 2),
+		deltaX: -250,
+		selected: easing(5, 35, 0),
+	},
+])(
+	'a line that is dragged $name past a keyframe stays selected',
+	({item, deltaX, selected}) => {
+		const ends: TimelineKeyframeDragEnd[] = [];
+		const drag = press({item, onDragEnd: (end) => ends.push(end)});
+		drag.moveBy(deltaX);
+		drag.release();
+		expect(ends.map((end) => end.selectedItems)).toEqual([[selected]]);
 	},
 );
 

@@ -755,3 +755,60 @@ export const Layers: React.FC = () => {
 		await undo();
 	});
 });
+
+// Undos pressed with no gap between them rarely hit the race.
+for (const gap of [10, 20]) {
+	test(`two undos ${gap} ms apart keep the selected layers editable`, async ({
+		page,
+	}) => {
+		const getSource = (names: string[]) =>
+			makeSource(
+				names
+					.map(
+						(name) =>
+							`		<Solid name="${name}" durationInFrames={60} width={200} height={200} color="red" />`,
+					)
+					.join('\n'),
+			);
+		const allLayers = ['First', 'Second', 'Third', 'Last'];
+		const studio = await openLayers(page, getSource(allLayers), 20);
+		const select = (name: string) =>
+			expect(async () => {
+				await clip(studio, name).click();
+				await expect(inspectedLayer(studio, name)).toBeVisible({timeout: 500});
+			}).toPass();
+
+		for (const name of ['First', 'Second']) {
+			await select(name);
+			await page.keyboard.press('Delete');
+			await expect(clip(studio, name)).toHaveCount(0);
+		}
+
+		await expect
+			.poll(() => readSource(page))
+			.toBe(getSource(['Third', 'Last']));
+		await select('Third');
+		await clip(studio, 'Last').click({modifiers: ['ControlOrMeta']});
+		await expect(
+			studio.getByText('2 sequences selected', {exact: true}),
+		).toBeVisible();
+		await page.keyboard.press('ControlOrMeta+z');
+		await page.waitForTimeout(gap);
+		await page.keyboard.press('ControlOrMeta+z');
+		await expect.poll(() => readSource(page)).toBe(getSource(allLayers));
+		await expect(clip(studio, 'First')).toBeVisible();
+
+		await inspectorField(studio, 'Width').click();
+		await studio.locator('input:focus').fill('300');
+		await studio.locator('input:focus').press('Enter');
+		await expect
+			.poll(async () =>
+				[
+					...(await readSource(page)).matchAll(
+						/name="(\w+)"\s+durationInFrames=\{60\}\s+width=\{(\d+)\}/g,
+					),
+				].map(([, name, width]) => `${name} ${width}`),
+			)
+			.toEqual(['First 200', 'Second 200', 'Third 300', 'Last 300']);
+	});
+}
