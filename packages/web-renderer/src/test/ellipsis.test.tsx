@@ -15,7 +15,7 @@ test.runIf(server.browser === 'chromium')(
 );
 
 test.runIf(server.browser === 'chromium')(
-	'leaves inline backdrop filters with the compositor',
+	'leaves inline backdrop filters and stacking contexts with the compositor',
 	async () => {
 		const block = document.createElement('div');
 		block.style.cssText =
@@ -36,6 +36,9 @@ test.runIf(server.browser === 'chromium')(
 					snapTranslation: null,
 				});
 			expect(await draw()).toBe(true);
+			span.style.willChange = 'opacity';
+			expect(await draw()).toBe(false);
+			span.style.willChange = 'auto';
 			span.style.backdropFilter = 'blur(4px)';
 			expect(await draw()).toBe(false);
 		} finally {
