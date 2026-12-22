@@ -5,6 +5,8 @@ crumb: 'Miscellaneous'
 hide_table_of_contents: true
 ---
 
+## Chrome Headless Shell
+
 These hashes apply to the [Chrome Headless Shell](/docs/miscellaneous/chrome-headless-shell) ZIP files for `158.0.8127.2-remotion-v3` hosted on `remotion.media`.
 
 | ZIP download                                                                                                    | SHA-256                                                            |
@@ -15,3 +17,10 @@ These hashes apply to the [Chrome Headless Shell](/docs/miscellaneous/chrome-hea
 | [Linux (arm64)](https://remotion.media/chromium-headless-shell-linux-arm64-158.0.8127.2.zip)                    | `9d48943eb88a60d34d0c4213f59ceebc807b182fb28cbb4ee5283c047b81b26b` |
 | [Amazon Linux 2023 (x64)](https://remotion.media/chromium-headless-shell-amazon-linux-x64-158.0.8127.2.zip)     | `6ddba099a234c3c584caee4e0d52f95838e2acd8d1186552c83dff1bd88fcddb` |
 | [Amazon Linux 2023 (arm64)](https://remotion.media/chromium-headless-shell-amazon-linux-arm64-158.0.8127.2.zip) | `eaf6b3e0f4d7f1771656ab03fa30cefa854e15c98c4142be9b7c62111fab131c` |
+
+## FFmpeg, FFprobe and the Remotion compositor
+
+You can find `ffmpeg`, `ffprobe` and `remotion` (the compositor) in the [Remotion Git repository](https://github.com/remotion-dev/remotion/tree/main/packages).
+Select the tag for your installed Remotion version and open the `packages/compositor-*` folder for your platform, for example [v4.0.549 for macOS on Apple silicon](https://github.com/remotion-dev/remotion/tree/v4.0.549/packages/compositor-darwin-arm64).
+
+On Windows, signed `.exe` files from npm have different SHA-256 hashes from the unsigned files in Git.
