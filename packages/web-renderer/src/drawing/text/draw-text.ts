@@ -20,6 +20,19 @@ const canvasTextRendering: Record<string, CanvasTextRendering> = {
 	optimizespeed: 'optimizeSpeed',
 };
 
+// One strong direction only. Mixed runs and punctuation need DOM ordering.
+const isRtlCaption = (text: string) =>
+	/^[\p{Script=Hebrew}\p{Script=Arabic} ]+$/u.test(text) &&
+	!/[^\p{Letter} ]/u.test(text);
+
+const hasOverride = (span: Element) => {
+	for (let box: Element | null = span; box; box = box.parentElement) {
+		if (getComputedStyle(box).unicodeBidi.includes('override')) return true;
+	}
+
+	return false;
+};
+
 // Measure the intact run. Inserting one span per word can change the
 // line breaks, and separate fillText calls round away fractional advances.
 const measureLines = (
@@ -27,11 +40,6 @@ const measureLines = (
 	rects: DOMRectList,
 	ctx: OffscreenCanvasRenderingContext2D,
 ) => {
-	// An ancestor can reverse the inline run even with computed direction LTR.
-	for (let box = node.parentElement; box; box = box.parentElement) {
-		if (getComputedStyle(box).unicodeBidi.includes('override')) return null;
-	}
-
 	const range = node.ownerDocument.createRange();
 	const tokens = [];
 	let start = 0;
@@ -56,7 +64,7 @@ const measureLines = (
 		const text = node.data.slice(start, end).trimEnd();
 		// A punctuation-only line can inherit mirroring from a neighboring RTL run.
 		if (
-			!/\p{Script=Latin}/u.test(text) ||
+			!/[\p{Script=Latin}\p{Script=Arabic}\p{Script=Hebrew}]/u.test(text) ||
 			Math.abs(ctx.measureText(text).width - rect.width) > 1 / 64
 		)
 			return null;
@@ -196,15 +204,16 @@ export const drawText = ({
 				!before.length &&
 				!after.length &&
 				computedStyle.display === 'inline' &&
-				direction === 'ltr' &&
-				// Punctuation alone can inherit RTL ordering from adjacent runs
-				// even when the span's computed direction is LTR.
-				/[0-9\p{Script=Latin}]/u.test(caption) &&
-				// Printable ASCII, Latin letters with accents, currency and
-				// common quote and dash forms can share a left-to-right run.
-				/^[\x20-\x7e\p{Script=Latin}\u0300-\u036f\p{Sc}¡¿«»‘’“”–—…]+$/u.test(
-					caption,
-				) &&
+				(isRTL
+					? isRtlCaption(caption)
+					: // Punctuation alone can inherit RTL ordering from adjacent runs
+						// even when the span's computed direction is LTR.
+						/[0-9\p{Script=Latin}]/u.test(caption) &&
+						// Printable ASCII, Latin letters with accents, currency and
+						// common quote and dash forms can share a left-to-right run.
+						/^[\x20-\x7e\p{Script=Latin}\u0300-\u036f\p{Sc}¡¿«»‘’“”–—…]+$/u.test(
+							caption,
+						)) &&
 				// Let the word path handle whitespace collapsed by CSS.
 				!/^ | $| {2}/.test(caption) &&
 				computedStyle.textAlign !== 'justify' &&
@@ -213,8 +222,10 @@ export const drawText = ({
 				const range = span.ownerDocument.createRange();
 				range.selectNodeContents(span);
 				const fragments = range.getClientRects();
+				const priorDirection = contextToDraw.direction;
+				if (isRTL) contextToDraw.direction = 'rtl';
 				if (fontKerning === 'auto') contextToDraw.fontKerning = 'normal';
-				if (fragments.length === 1) {
+				if (fragments.length === 1 && (!isRTL || !hasOverride(span))) {
 					const rect = fragments[0];
 					const metrics = contextToDraw.measureText(caption);
 					// Blink stores layout widths in 1/64 CSS pixel units.
@@ -225,11 +236,16 @@ export const drawText = ({
 				} else if (
 					fragments.length > 1 &&
 					span.firstChild instanceof Text &&
-					computedStyle.whiteSpace === 'normal'
+					computedStyle.whiteSpace === 'normal' &&
+					!hasOverride(span)
 				) {
 					lines = measureLines(span.firstChild, fragments, contextToDraw);
 				}
 
+				// Anchor intact RTL lines to their measured left edge. Reconstructing
+				// it from the rounded right edge shifts some glyphs by one pixel.
+				if (lines && isRTL) contextToDraw.textAlign = 'left';
+				else if (isRTL) contextToDraw.direction = priorDirection;
 				if (!lines && fontKerning === 'auto')
 					contextToDraw.fontKerning = 'auto';
 			}
@@ -413,7 +429,8 @@ export const drawText = ({
 
 			const originalDirection = contextToDraw.direction;
 			const paint = (token: Token, stroke: boolean) => {
-				const x = (isRTL ? token.rect.right : token.rect.left) - parentRect.x;
+				const x =
+					(isRTL && !lines ? token.rect.right : token.rect.left) - parentRect.x;
 				if (token.mirror) contextToDraw.direction = 'rtl';
 				if (stroke) contextToDraw.strokeText(token.text, x, baseline(token));
 				else contextToDraw.fillText(token.text, x, baseline(token));

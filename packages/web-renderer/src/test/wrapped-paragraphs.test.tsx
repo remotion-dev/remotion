@@ -264,6 +264,24 @@ test('a wrapped highlight follows the text on each line', async (t) => {
 							<span style={{direction: 'ltr'}}>a b c d e f</span>
 						</div>
 					) : null}
+					{chromium
+						? [320, 205].map((width) => (
+								<div
+									key={width}
+									dir="rtl"
+									style={{
+										position: 'absolute',
+										left: width === 320 ? 12 : 380,
+										top: 340,
+										width,
+										color: 'white',
+										font: 'bold 34px/42px Arial',
+									}}
+								>
+									<span>حركة سريعة مع نص قصير</span>
+								</div>
+							))
+						: null}
 					{chromium ? (
 						<div
 							style={{
