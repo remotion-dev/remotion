@@ -472,6 +472,7 @@ test('a layer that React removes after a deletion does not share its node with t
 			]),
 		);
 
+		// The observer drops the mapping of "single" while React unmounts it.
 		expect(mappingsRef.current).toEqual({
 			first: layerAt(1),
 			target: layerAt(3),

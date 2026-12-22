@@ -531,7 +531,9 @@ export const SequencePropsObserver = ({
 				overrideId,
 				nodePath: runtimeNodePathExists ? previousNodePath : nextNodePath,
 			});
-			if (!runtimeNodePathExists) unmountingOverrideIds.add(overrideId);
+			// Without Fast Refresh, React re-renders nothing and unmounts no one.
+			if (!runtimeNodePathExists && !onlyWithoutFastRefresh)
+				unmountingOverrideIds.add(overrideId);
 			if (
 				updateMutationId &&
 				!structuralRefresh &&
