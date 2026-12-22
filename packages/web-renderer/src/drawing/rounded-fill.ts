@@ -62,7 +62,15 @@ export const drawRoundedFill = async ({
 		style.boxShadow !== 'none' ||
 		(outlined &&
 			(style.outlineStyle === 'auto' || (element.currentCSSZoom ?? 1) !== 1)) ||
-		style.clipPath !== 'none' ||
+		// A rectangular gradient is drawn through the caller's inset clip.
+		(style.clipPath !== 'none' &&
+			!(
+				style.clipPath.startsWith('inset(') &&
+				!outlined &&
+				!bordered &&
+				style.borderRadius === '0px' &&
+				style.backgroundImage.startsWith('linear-gradient(')
+			)) ||
 		(!filtered && style.filter !== 'none') ||
 		style.backdropFilter !== 'none' ||
 		style.maskImage !== 'none' ||

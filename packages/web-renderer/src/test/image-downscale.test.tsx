@@ -85,7 +85,7 @@ test('magnified crops do not sample across the visible source edges', async (t) 
 });
 
 const getDrawArgs = (
-	image: HTMLImageElement,
+	image: HTMLImageElement | HTMLCanvasElement,
 	contextToDraw: OffscreenCanvasRenderingContext2D,
 ) => ({
 	contextToDraw,
@@ -114,7 +114,7 @@ test('restores the sampling quality after drawing a downscaled image', async (t)
 	const contextToDraw = new OffscreenCanvas(128, 80).getContext('2d');
 	if (!contextToDraw) throw new Error('Missing 2D context');
 	using state = makeInternalState();
-	const draw = drawDomElement(image, state, false);
+	const draw = drawDomElement(image, state, false, null, null);
 	for (const quality of ['low', 'high'] as const) {
 		contextToDraw.imageSmoothingQuality = quality;
 		await draw(getDrawArgs(image, contextToDraw));
@@ -138,10 +138,61 @@ test('draws directly when 2D context loss detection is unavailable', async (t) =
 	if (!ctx) throw new Error('Missing 2D context');
 	Object.defineProperty(ctx, 'isContextLost', {value: undefined});
 	using state = makeInternalState();
-	await drawDomElement(image, state, false)(getDrawArgs(image, ctx));
+	await drawDomElement(
+		image,
+		state,
+		false,
+		null,
+		null,
+	)(getDrawArgs(image, ctx));
 	expect(state.imageCropBuffer.size).toBe(0);
 	expect(ctx.getImageData(80, 60, 1, 1).data[3]).toBe(255);
 });
+
+for (const detectLoss of [true, false]) {
+	test(`clears transparent pixels between rounded canvas frames (loss detection: ${detectLoss})`, async (t) => {
+		if (t.task.file.projectName !== 'chromium') {
+			t.skip();
+			return;
+		}
+
+		const canvas = document.createElement('canvas');
+		canvas.style.borderRadius = '8px';
+		document.body.append(canvas);
+		t.onTestFinished(() => canvas.remove());
+		const source = canvas.getContext('2d');
+		const ctx = new OffscreenCanvas(120, 80).getContext('2d');
+		if (!source || !ctx) throw new Error('Missing 2D context');
+		if (!detectLoss)
+			Object.defineProperty(ctx, 'isContextLost', {value: undefined});
+		ctx.rotate(0.1);
+		using state = makeInternalState();
+		source.fillStyle = 'red';
+		source.fillRect(0, 0, canvas.width, canvas.height);
+		const draw = () =>
+			drawDomElement(
+				canvas,
+				state,
+				false,
+				null,
+				null,
+			)(getDrawArgs(canvas, ctx));
+		await draw();
+		const scratch = state.imageCropBuffer.get(canvas);
+		expect(Boolean(scratch)).toBe(detectLoss);
+		expect([...ctx.getImageData(60, 40, 1, 1).data]).toEqual([255, 0, 0, 255]);
+
+		// A partially transparent second frame must replace the cached pixels.
+		source.clearRect(0, 0, canvas.width, canvas.height);
+		source.fillStyle = 'blue';
+		source.fillRect(0, 0, canvas.width / 2, canvas.height);
+		ctx.clearRect(0, 0, 120, 80);
+		await draw();
+		expect(state.imageCropBuffer.get(canvas)).toBe(scratch);
+		expect([...ctx.getImageData(25, 40, 1, 1).data]).toEqual([0, 0, 255, 255]);
+		expect([...ctx.getImageData(90, 40, 1, 1).data]).toEqual([0, 0, 0, 0]);
+	});
+}
 
 test('a transparent replacement clears the previous crop', async (t) => {
 	if (t.task.file.projectName !== 'chromium') {
@@ -157,7 +208,7 @@ test('a transparent replacement clears the previous crop', async (t) => {
 	const contextToDraw = new OffscreenCanvas(160, 120).getContext('2d');
 	if (!contextToDraw) throw new Error('Missing 2D context');
 	using state = makeInternalState();
-	const draw = drawDomElement(image, state, false);
+	const draw = drawDomElement(image, state, false, null, null);
 	let first: OffscreenCanvasRenderingContext2D | null = null;
 	const blank = document.createElement('canvas');
 	blank.width = 512;
@@ -239,7 +290,13 @@ test.for([
 		await Promise.all(photos.map((image) => image.decode()));
 		const state = makeInternalState();
 		const paint = (image: HTMLImageElement) =>
-			drawDomElement(image, state, false)(getDrawArgs(image, contextToDraw));
+			drawDomElement(
+				image,
+				state,
+				false,
+				null,
+				null,
+			)(getDrawArgs(image, contextToDraw));
 		const cache = state.imageCropBuffer;
 		try {
 			for (const photo of photos.slice(0, limit)) await paint(photo);
@@ -389,6 +446,8 @@ test('keeps fractional scroll displacement in the downscaled destination', async
 		image,
 		state,
 		false,
+		null,
+		null,
 	)({...getDrawArgs(image, actual), dimensions: rect});
 	expected.imageSmoothingQuality = 'medium';
 	expected.drawImage(image, rect.x, rect.y, rect.width, rect.height);
@@ -423,7 +482,7 @@ test('bounds scratch allocations for magnified responsive crops', async (t) => {
 	const context = new OffscreenCanvas(64, 64).getContext('2d');
 	if (!context) throw new Error('Missing 2D context');
 	using state = makeInternalState();
-	const draw = drawDomElement(image, state, false);
+	const draw = drawDomElement(image, state, false, null, null);
 	// Reject oversized requests before allocating any backing store.
 	vi.stubGlobal(
 		'OffscreenCanvas',
@@ -542,11 +601,21 @@ test('matches cover images when the image or its wrapper scales or rotates', asy
 	if (t.task.file.projectName !== 'chromium') return t.skip();
 	for (const frames of [
 		[14, 15, 16, 17, 18, 19, 20, 21],
-		[25, 26, 27, 28, 29, 30, 31],
+		[25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40],
 	]) {
 		await expectNativePixels({
 			columns: 4,
 			cases: frames.map((frame) => ({composition: imageDownscale, frame})),
 		});
 	}
+});
+
+test('aligns a natural-size image without a transform', async (t) => {
+	if (t.task.file.projectName !== 'chromium') return t.skip();
+	// Include both fractional edges and the interior stripe pattern.
+	await expectNativePixels({
+		composition: {...imageDownscale, width: 64, height: 40},
+		frame: 41,
+		scale: 1,
+	});
 });
