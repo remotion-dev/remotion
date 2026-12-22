@@ -138,6 +138,7 @@ const copyRuns = (
 			'border-left',
 			'border-radius',
 			'corner-shape',
+			'isolation',
 			'outline',
 			'outline-offset',
 			'margin',

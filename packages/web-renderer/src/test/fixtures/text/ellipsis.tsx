@@ -55,7 +55,14 @@ const Ellipsis = () => {
 							</span>
 						) : kind === 'link' ? (
 							<a href="#title" style={{color: 'white'}}>
-								{title}
+								<span
+									style={{isolation: 'isolate', backgroundColor: '#ab4079'}}
+								>
+									New
+								</span>
+								<span style={{marginLeft: -16, backgroundColor: '#167391'}}>
+									{title}
+								</span>
 							</a>
 						) : (
 							title
