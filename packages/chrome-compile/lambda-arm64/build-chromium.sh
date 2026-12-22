@@ -2,13 +2,15 @@
 set -euo pipefail
 
 # =============================================================================
-# build-chromium.sh — Build Chromium 158.0.8127.2 headless_shell (ARM64)
+# build-chromium.sh — Build Chromium 159.0.8154.112 headless_shell (ARM64)
 #
 # Runs INSIDE the Docker container.
 # Adapted from V2.md (Chrome 123) for Chrome 157.
 # =============================================================================
 
-CHROME_VERSION="158.0.8127.2"
+CHROME_VERSION="159.0.8154.112"
+CHROMIUM_COMMIT="320e043c27115e490236803d38a3bac84239eff5"
+DEPOT_TOOLS_COMMIT="4f03b64de807e57fa0c1168cb3e272237bc21511"
 
 echo "========================================="
 echo "Building Chromium $CHROME_VERSION headless_shell"
@@ -74,18 +76,15 @@ retry_git git -c protocol.version=2 clone \
   --no-tags \
   https://chromium.googlesource.com/chromium/src.git src
 cd src
-git checkout --quiet "$CHROME_VERSION"
+test "$(git rev-parse HEAD)" = "$CHROMIUM_COMMIT"
+git log -1 --oneline
 
 # =============================================================================
-# 3. Sync depot_tools to match the Chromium commit date
+# 3. Pin depot_tools to the same revision as the macOS and Windows builds
 # =============================================================================
-echo ">>> Step 3: Sync depot_tools to matching date"
-COMMIT_DATE=$(git log -n 1 --pretty=format:%ci)
-# Also capture the date (YYYY-MM-DD) so we can pick a matching Rust nightly later.
-CHROMIUM_COMMIT_YMD=$(git log -n 1 --pretty=format:%cd --date=format:%Y-%m-%d)
-echo "Chromium $CHROME_VERSION commit date: $COMMIT_DATE ($CHROMIUM_COMMIT_YMD)"
+echo ">>> Step 3: Check out depot_tools $DEPOT_TOOLS_COMMIT"
 cd /root/depot_tools
-git checkout $(git rev-list -n 1 --before="$COMMIT_DATE" main)
+git checkout "$DEPOT_TOOLS_COMMIT"
 export DEPOT_TOOLS_UPDATE=0
 
 # =============================================================================

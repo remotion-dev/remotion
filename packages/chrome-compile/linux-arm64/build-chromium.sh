@@ -2,13 +2,15 @@
 set -euo pipefail
 
 # =============================================================================
-# build-chromium.sh — Build Chromium 158.0.8127.2 headless_shell (ARM64)
+# build-chromium.sh — Build Chromium 159.0.8154.112 headless_shell (ARM64)
 #
 # Runs INSIDE the Docker container (Ubuntu 22.04 ARM64).
 # Targets regular Linux distros (Debian/Ubuntu) — no system libs bundled.
 # =============================================================================
 
-CHROME_VERSION="158.0.8127.2"
+CHROME_VERSION="159.0.8154.112"
+CHROMIUM_COMMIT="320e043c27115e490236803d38a3bac84239eff5"
+DEPOT_TOOLS_COMMIT="4f03b64de807e57fa0c1168cb3e272237bc21511"
 
 echo "========================================="
 echo "Building Chromium $CHROME_VERSION headless_shell (Linux ARM64)"
@@ -42,17 +44,15 @@ cd /root/chromium
 git clone --depth 1 --branch "$CHROME_VERSION" \
   https://chromium.googlesource.com/chromium/src.git src
 cd src
+test "$(git rev-parse HEAD)" = "$CHROMIUM_COMMIT"
 git log -1 --oneline
 
 # =============================================================================
-# 3. Sync depot_tools to match the Chromium commit date
+# 3. Pin depot_tools to the same revision as the macOS and Windows builds
 # =============================================================================
-echo ">>> Step 3: Sync depot_tools to matching date"
-COMMIT_DATE=$(git log -n 1 --pretty=format:%ci)
-CHROMIUM_COMMIT_YMD=$(git log -n 1 --pretty=format:%cd --date=format:%Y-%m-%d)
-echo "Chromium $CHROME_VERSION commit date: $COMMIT_DATE ($CHROMIUM_COMMIT_YMD)"
+echo ">>> Step 3: Check out depot_tools $DEPOT_TOOLS_COMMIT"
 cd /root/depot_tools
-git checkout $(git rev-list -n 1 --before="$COMMIT_DATE" main)
+git checkout "$DEPOT_TOOLS_COMMIT"
 export DEPOT_TOOLS_UPDATE=0
 
 # =============================================================================
@@ -538,6 +538,9 @@ export LIBCLANG_PATH=/root/chromium/src/third_party/rust-toolchain/lib
 export LD_LIBRARY_PATH="${LIBCLANG_PATH}:${LD_LIBRARY_PATH:-}"
 
 gn gen out/Headless
+gn args out/Headless --list --short > /root/gn-args-resolved.txt
+grep -Fx 'angle_enable_gl = true' /root/gn-args-resolved.txt
+grep -Fx 'angle_enable_swiftshader = true' /root/gn-args-resolved.txt
 
 # Compile the patched capture source first so a patch error surfaces within
 # minutes instead of after the full browser compile. Ninja reuses the generated
