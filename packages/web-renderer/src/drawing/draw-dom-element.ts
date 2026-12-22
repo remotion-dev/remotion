@@ -295,9 +295,17 @@ const canvasLayer = (
 				// Layout canvases may have real text ranges. Only their bitmap paints.
 				if (node instanceof HTMLCanvasElement || node instanceof SVGSVGElement)
 					return NodeFilter.FILTER_REJECT;
-				return node instanceof Text
-					? NodeFilter.FILTER_ACCEPT
-					: NodeFilter.FILTER_SKIP;
+				if (node instanceof Text) return NodeFilter.FILTER_ACCEPT;
+				if (node instanceof Element) {
+					const style = getComputedStyle(node);
+					if (
+						style.display === 'none' ||
+						(style.opacity === '0' && style.display !== 'contents')
+					)
+						return NodeFilter.FILTER_REJECT;
+				}
+
+				return NodeFilter.FILTER_SKIP;
 			},
 		},
 	);
@@ -317,7 +325,11 @@ const canvasLayer = (
 	for (const child of parent.children) {
 		if (child === canvas) continue;
 		const style = getComputedStyle(child);
-		if (style.display === 'none' || visibility.get(child) === 'hidden')
+		if (
+			style.display === 'none' ||
+			(style.opacity === '0' && style.display !== 'contents') ||
+			visibility.get(child) === 'hidden'
+		)
 			continue;
 		if (
 			!isColorTransparent(style.backgroundColor) ||
