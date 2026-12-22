@@ -96,7 +96,8 @@ export const CancelMediaRenderButton = ({controller}: {controller: WebRendererCo
 
 ## Detecting if a render was cancelled
 
-With either method of cancelling, the `controller.signal.aborted` as well as `signal.aborted` turn `true`.
+With either method of cancelling, the `controller.signal.aborted` signal becomes `true`.  
+If using an `AbortController`, `signal.aborted` becomes `true` as well.
 
 ```ts twoslash title="Handle cancellation of a media render"
 declare const composition: Parameters<typeof renderMediaOnWeb>[0]['composition'];
