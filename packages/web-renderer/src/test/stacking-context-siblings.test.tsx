@@ -118,7 +118,10 @@ test('applies will-change z-index only where a z-index would take effect', (t) =
 
 test('keeps the overflow clip when ordering a single positioned child', async () => {
 	await expectNativePixels({
-		columns: 2,
-		cases: [0, 1, 2, 3].map((frame) => ({composition: clippedLayer, frame})),
+		columns: 4,
+		cases: Array.from({length: clippedLayer.durationInFrames}, (_, frame) => ({
+			composition: clippedLayer,
+			frame,
+		})),
 	});
 });

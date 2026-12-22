@@ -21,6 +21,7 @@ import {
 	preserves3d,
 } from './drawing/isolation';
 import {hasPlainBoxPaint, isPlainBox, isWebKit} from './drawing/opacity';
+import {needsOverflowClip} from './drawing/overflow-clip';
 import {getProjectedFill, isHiddenInComposition} from './drawing/process-node';
 import {
 	sortPlanes,
@@ -302,7 +303,7 @@ export const createPaintOrderTraversal = ({
 				const only = node.firstChild;
 				if (
 					!flow &&
-					(layout.overflow === 'hidden' || layout.overflow === 'clip') &&
+					(layout.overflow === 'hidden' || needsOverflowClip(layout)) &&
 					only instanceof HTMLElement &&
 					!only.nextSibling &&
 					hasPlainBoxPaint(node, layout) &&

@@ -909,6 +909,17 @@ export const nestedOrder = {
 	durationInFrames: 12,
 } as const;
 
+const clipModes = [
+	'hidden',
+	'clip',
+	'hidden',
+	'hidden',
+	'auto',
+	'hidden scroll',
+	'clip visible',
+	'visible clip',
+] as const;
+
 const ClippedLayer = () => {
 	const frame = useCurrentFrame();
 	const behind = frame === 2;
@@ -916,10 +927,10 @@ const ClippedLayer = () => {
 		<div
 			style={{
 				position: 'absolute',
-				left: 90,
-				top: 30,
-				width: 192,
-				height: 130,
+				left: 45,
+				top: 15,
+				width: 96,
+				height: 65,
 				backgroundColor: '#ef476f',
 				zIndex: behind ? 0 : 1,
 			}}
@@ -931,18 +942,19 @@ const ClippedLayer = () => {
 			<div
 				style={{
 					position: 'relative',
-					width: 228,
-					height: 126,
-					overflow: frame === 1 ? 'clip' : 'hidden',
+					width: 114,
+					height: 63,
+					overflow: clipModes[frame],
+					scrollbarWidth: 'none',
 				}}
 			>
 				<div
 					style={{
 						position: 'absolute',
-						left: 32,
-						top: 66,
-						width: 246,
-						height: 80,
+						left: 16,
+						top: 33,
+						width: 123,
+						height: 40,
 						zIndex: behind ? -1 : 2,
 						backgroundColor: frame === 3 ? 'transparent' : '#ffcc48',
 					}}
@@ -950,10 +962,10 @@ const ClippedLayer = () => {
 					<div
 						style={{
 							position: 'absolute',
-							left: 64,
-							top: 20,
-							width: 128,
-							height: 16,
+							left: 32,
+							top: 10,
+							width: 64,
+							height: 8,
 							backgroundColor: '#152344',
 						}}
 					/>
@@ -967,8 +979,8 @@ const ClippedLayer = () => {
 export const clippedLayer = {
 	component: ClippedLayer,
 	id: 'clipped-layer',
-	width: 320,
-	height: 180,
+	width: 144,
+	height: 81,
 	fps: 30,
-	durationInFrames: 4,
+	durationInFrames: clipModes.length,
 } as const;
