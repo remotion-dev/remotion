@@ -20,102 +20,14 @@ These hashes apply to the [Chrome Headless Shell](/docs/miscellaneous/chrome-hea
 
 ## FFmpeg, FFprobe and the Remotion compositor
 
-These hashes apply to `ffmpeg`, `ffprobe` and `remotion` (the compositor) in the npm packages for Remotion `4.0.551`.
+To find `ffmpeg`, `ffprobe` and `remotion` (the compositor), open the folder for your platform on GitHub and select the tag that matches your installed Remotion version.
 
-Each package name links to the binaries in the Remotion Git repository. To find another version, switch to its release tag.
+- macOS ([Apple silicon](https://github.com/remotion-dev/remotion/tree/main/packages/compositor-darwin-arm64), [Intel](https://github.com/remotion-dev/remotion/tree/main/packages/compositor-darwin-x64))
+- [Windows (x64)](https://github.com/remotion-dev/remotion/tree/main/packages/compositor-win32-x64-msvc)
+- Linux with glibc ([x64](https://github.com/remotion-dev/remotion/tree/main/packages/compositor-linux-x64-gnu), [arm64](https://github.com/remotion-dev/remotion/tree/main/packages/compositor-linux-arm64-gnu))
+- Linux with musl ([x64](https://github.com/remotion-dev/remotion/tree/main/packages/compositor-linux-x64-musl), [arm64](https://github.com/remotion-dev/remotion/tree/main/packages/compositor-linux-arm64-musl))
 
-<details>
-<summary>macOS (Apple silicon)</summary>
-
-[`@remotion/compositor-darwin-arm64`](https://github.com/remotion-dev/remotion/tree/v4.0.551/packages/compositor-darwin-arm64)
-
-| File       | SHA-256                                                            |
-| ---------- | ------------------------------------------------------------------ |
-| `ffmpeg`   | `e42e6d848f26ccb237b5a857ccdc45f6b905f298eeb7a5317a26b53ee7c6450c` |
-| `ffprobe`  | `4b2af08065612761322d9f90e5a03aee239572e83d30a07aa88ceb24a894df98` |
-| `remotion` | `38ae91a3022a9fe9a47a09678e7681c164cace8d10a7f6b40744f5fca5d54ff1` |
-
-</details>
-
-<details>
-<summary>macOS (Intel)</summary>
-
-[`@remotion/compositor-darwin-x64`](https://github.com/remotion-dev/remotion/tree/v4.0.551/packages/compositor-darwin-x64)
-
-| File       | SHA-256                                                            |
-| ---------- | ------------------------------------------------------------------ |
-| `ffmpeg`   | `d45df41ff3367d67c9b4721161d738f9e3e88a44b19d6c2fc91c0887b5000aeb` |
-| `ffprobe`  | `bba0bb4a8feb3bddd92646ff2bbce8bc3d4da1afb6e8c52a3a5dfd782d782c74` |
-| `remotion` | `dc0d5798b533662dd8ea765032adaf402596dd4f3c1713c955298b94d76fc39e` |
-
-</details>
-
-<details>
-<summary>Windows (x64)</summary>
-
-[`@remotion/compositor-win32-x64-msvc`](https://github.com/remotion-dev/remotion/tree/v4.0.551/packages/compositor-win32-x64-msvc)
-
-| File           | SHA-256                                                            |
-| -------------- | ------------------------------------------------------------------ |
-| `ffmpeg.exe`   | `5d1aa3706022b2f1814993c7108ca689a0a2e6fe9af91ec15dbf0bc05d6d39e4` |
-| `ffprobe.exe`  | `66468651d02cec1beac8003fcb4aec42363390810ca4435165ef3cf1439c7261` |
-| `remotion.exe` | `2b1f9a80266f303836401e736ec8cc63e9c5d7d17c4828a969471a7aec11e262` |
-
-Remotion `4.0.551` shipped unsigned Windows executables. Signed `.exe` files have different hashes from the unsigned copies in Git.
-
-</details>
-
-<details>
-<summary>Linux (x64, glibc)</summary>
-
-[`@remotion/compositor-linux-x64-gnu`](https://github.com/remotion-dev/remotion/tree/v4.0.551/packages/compositor-linux-x64-gnu)
-
-| File       | SHA-256                                                            |
-| ---------- | ------------------------------------------------------------------ |
-| `ffmpeg`   | `461169f4f3286904fbfa18212873073869b03c29ebbe99f415c50fdc7dd41113` |
-| `ffprobe`  | `3bad619e6da4abbd8fc13f46b08e869c28f38852a8a4f168579eef23b96eae1d` |
-| `remotion` | `987b641ee4a175b596da1b1fd5a46cf460471869b98c59facfa4199f2d00a1f5` |
-
-</details>
-
-<details>
-<summary>Linux (arm64, glibc)</summary>
-
-[`@remotion/compositor-linux-arm64-gnu`](https://github.com/remotion-dev/remotion/tree/v4.0.551/packages/compositor-linux-arm64-gnu)
-
-| File       | SHA-256                                                            |
-| ---------- | ------------------------------------------------------------------ |
-| `ffmpeg`   | `93cac43f6ca0c301b1ca62d120f971d9d6ee1a09a94bb655cfcc7ddc9d0cdde2` |
-| `ffprobe`  | `c54e809fd6415c7ba1e6d89c062ced0ad4434820bb89654eec36268b3f132be2` |
-| `remotion` | `8fc227dc302f537269f709790b846386f47147ffcca073bb468158c143ff6c2a` |
-
-</details>
-
-<details>
-<summary>Linux (x64, musl)</summary>
-
-[`@remotion/compositor-linux-x64-musl`](https://github.com/remotion-dev/remotion/tree/v4.0.551/packages/compositor-linux-x64-musl)
-
-| File       | SHA-256                                                            |
-| ---------- | ------------------------------------------------------------------ |
-| `ffmpeg`   | `b310006d6722633bf818d51fba32070135ca47dd48fda5380417b98ca0759dcb` |
-| `ffprobe`  | `0d714979e89975edc5439b29f06ceca09c0d91ef8e3ae778feb00ac1e03da820` |
-| `remotion` | `0f63825cc3b2205c9c0531b07d5d23f7148372c9a6c231c66096bd50e87305d5` |
-
-</details>
-
-<details>
-<summary>Linux (arm64, musl)</summary>
-
-[`@remotion/compositor-linux-arm64-musl`](https://github.com/remotion-dev/remotion/tree/v4.0.551/packages/compositor-linux-arm64-musl)
-
-| File       | SHA-256                                                            |
-| ---------- | ------------------------------------------------------------------ |
-| `ffmpeg`   | `4d870c91066f3ba048dec3388869776cbcfb23b0285d8d9855730f27cb9d7f5c` |
-| `ffprobe`  | `90a7fbfc51a0cb2d9191a230b1ee3165f50d4221be59a71d0dc9befaccf50cc7` |
-| `remotion` | `ef9a682fec62feb5a00719d9a9f71d7e5fcd2d929b2fed31d1f03d1baf65e2eb` |
-
-</details>
+Signed Windows executables have different SHA-256 hashes from the unsigned files in Git.
 
 ## whisper.cpp
 
