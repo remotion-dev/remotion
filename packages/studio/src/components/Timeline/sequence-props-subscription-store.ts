@@ -443,7 +443,11 @@ export const acquireSequencePropsSubscription = ({
 		}));
 		const created: Entry = {
 			promise,
-			subscription: answer.then(({subscription}) => subscription),
+			// A cancelled read has subscribed to nothing.
+			subscription: answer.then(
+				({subscription}) => subscription,
+				() => null,
+			),
 			listeners: new Set(),
 			componentIdentity,
 			state: 'pending',
