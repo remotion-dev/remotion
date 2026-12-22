@@ -58,6 +58,17 @@ test.runIf(server.browser === 'chromium')(
 					snapTranslation: null,
 				});
 			expect(await draw()).toBe(true);
+			const animation = span.animate(
+				[{opacity: 1}, {opacity: 1}, {opacity: 0}],
+				1000,
+			);
+			animation.pause();
+			animation.currentTime = 100;
+			expect(getComputedStyle(span).opacity).toBe('1');
+			expect(await draw()).toBe(false);
+			animation.cancel();
+			span.style.willChange = 'color';
+			expect(await draw()).toBe(true);
 			span.style.willChange = 'opacity';
 			expect(await draw()).toBe(false);
 			block.style.writingMode = 'vertical-rl';
