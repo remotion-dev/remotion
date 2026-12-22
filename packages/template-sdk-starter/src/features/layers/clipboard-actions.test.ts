@@ -303,6 +303,26 @@ test("a second cut while the clipboard is written does not delete the next effec
   expect(project.deleted).toEqual([items]);
 });
 
+test("an edit while the clipboard is written does not make the cut delete another effect", async () => {
+  const project = openProject();
+  let finish = () => {};
+  writing = new Promise((resolve) => {
+    finish = resolve;
+  });
+  const items = [project.effect("A", 0)];
+  const cut = project.actions.cutItems(items, project.deleteEffects);
+  project.deleteEffects(items);
+  const afterDelete = project.file();
+  finish();
+  await cut;
+  expect(project.edits()).toBe(1);
+  expect(project.file()).toBe(afterDelete);
+  expect(clipboard.text).not.toBe("");
+  expect(project.notices).toEqual([
+    "The project changed during the cut. The effects are in the clipboard.",
+  ]);
+});
+
 test("a paste while the clipboard is written waits for the cut and pastes it", async () => {
   const project = openProject();
   await project.actions.cutItems([project.effect("A", 0)], project.deleteItems);

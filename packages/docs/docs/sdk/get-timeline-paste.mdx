@@ -50,10 +50,13 @@ export const pasteLayerProp = (clipboardData: DataTransfer, controller: EditorCo
       },
       updates: [update],
       schema,
+      videoConfig: nodePathInfo.sequenceSubscriptionKey.videoConfigValues ?? undefined,
     })),
   });
 };
 ```
+
+`videoConfig` lets the codemods move keyframes whose frames use [`useVideoConfig()`](/docs/use-video-config) when a `playbackRate` is pasted.
 
 [Copying and pasting](/docs/sdk/copying-and-pasting#pasting) shows how to apply every type of content and save it as one undoable step.
 

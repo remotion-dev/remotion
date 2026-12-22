@@ -30,6 +30,7 @@ export const createClipboardActions = (core: ActionCore) => {
     notifyError,
     applyCodemod,
     applyPreviewedCodemod,
+    getProject,
     resolveNode,
   } = core;
   const getSourceStatus = createGetSourceStatus(core);
@@ -91,6 +92,7 @@ export const createClipboardActions = (core: ActionCore) => {
       }
 
       const { text, html } = cut;
+      const { files } = getProject();
       const writeAndDelete = async () => {
         try {
           await navigator.clipboard.write([
@@ -99,7 +101,15 @@ export const createClipboardActions = (core: ActionCore) => {
               "text/html": new Blob([html], { type: "text/html" }),
             }),
           ]);
-          deleteItems(cut.selectedItems);
+          // Another edit can move the effects, and they are deleted by index.
+          if (getChangedFiles(files, getProject().files).length > 0) {
+            notify(
+              "The project changed during the cut. The effects are in the clipboard.",
+            );
+          } else {
+            deleteItems(cut.selectedItems);
+          }
+
           return { items: selectedItems, clipboard: { text, html } };
         } catch (error) {
           notifyError(new Error(`Could not cut: ${getErrorMessage(error)}`));
