@@ -47,6 +47,7 @@ type ResolvedKeyframeField = {
 	readonly schema: InteractivitySchema;
 	readonly fieldType: KeyframeClipboardFieldType | null;
 	readonly propStatus: CanUpdateSequencePropStatus;
+	readonly isCallback: boolean;
 	readonly keyframeDisplayOffset: number;
 	readonly keyframePlaybackRate: number;
 };
@@ -120,6 +121,7 @@ const resolveKeyframeField = ({
 	}
 
 	const nodePath = track.nodePathInfo.sequenceSubscriptionKey;
+	const timing = getLayerKeyframeTiming(track.sequence);
 	if (identity.type === 'sequence') {
 		if (!track.sequence.controls) {
 			return null;
@@ -129,7 +131,7 @@ const resolveKeyframeField = ({
 			propStatuses,
 			nodePath,
 			identity.fieldKey,
-			getLayerKeyframeTiming(track.sequence),
+			timing,
 		);
 		if (
 			!sequencePropStatus ||
@@ -152,6 +154,7 @@ const resolveKeyframeField = ({
 				fieldKey: identity.fieldKey,
 			}),
 			propStatus: sequencePropStatus,
+			isCallback: getKeyframeRanges(sequencePropStatus) === timing?.callback,
 			keyframePlaybackRate: track.keyframePlaybackRate,
 			keyframeDisplayOffset: track.keyframeDisplayOffset,
 		};
@@ -170,7 +173,7 @@ const resolveKeyframeField = ({
 		effectStatus.type === 'can-update-effect'
 			? (effectStatus.props?.[identity.fieldKey] ?? null)
 			: null,
-		getLayerKeyframeTiming(track.sequence),
+		timing,
 	);
 	if (!effect || !effectPropStatus || effectPropStatus.status === 'computed') {
 		return null;
@@ -187,6 +190,7 @@ const resolveKeyframeField = ({
 			fieldKey: identity.fieldKey,
 		}),
 		propStatus: effectPropStatus,
+		isCallback: getKeyframeRanges(effectPropStatus) === timing?.callback,
 		keyframePlaybackRate: track.keyframePlaybackRate,
 		keyframeDisplayOffset: track.keyframeDisplayOffset,
 	};
@@ -334,6 +338,7 @@ export type PasteKeyframeTarget =
 			readonly nodePath: SequencePropsSubscriptionKey;
 			readonly fieldKey: string;
 			readonly effectIndex: number | null;
+			readonly isCallback: boolean;
 			readonly callbackRanges: NonNullable<
 				AddKeyframesRequest['paste']
 			>['callbackRanges'];
@@ -486,6 +491,7 @@ export const getPasteKeyframeTarget = ({
 
 	return {
 		type: 'valid',
+		isCallback: resolved.isCallback,
 		callbackRanges,
 		sequenceId: resolved.sequenceId,
 		fileName: resolved.fileName,

@@ -1115,6 +1115,7 @@ test('copy and paste keep an easing across speed changes on the parent clock', (
 			}),
 		).toMatchObject({
 			type: 'valid',
+			isCallback: true,
 			callbackRanges: [{startIndex: 0, frames: [6, 22]}],
 			easing: [ease],
 		});
@@ -1476,6 +1477,7 @@ test('pasting keyframes targets one selected property at the playhead', () => {
 		nodePath,
 		fieldKey: 'opacity',
 		effectIndex: null,
+		isCallback: false,
 		callbackRanges: null,
 		sequenceId: 'sequence',
 		keyframeDisplayOffset: 0,
@@ -1556,6 +1558,7 @@ test('pasting keyframes prepares display-clock values and copied easing', () => 
 		nodePath,
 		fieldKey: 'opacity',
 		effectIndex: null,
+		isCallback: false,
 		callbackRanges: null,
 		sequenceId: 'sequence',
 		keyframeDisplayOffset: 0,

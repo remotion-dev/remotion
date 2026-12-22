@@ -391,6 +391,7 @@ export type SourceKeyframeUpdate = {
 		| KeyframeOperation
 		| {
 				type: 'paste';
+				isCallback: boolean;
 				callbackFrames: readonly number[] | null;
 				keyframes: {displayFrame: number; value: unknown}[];
 				keyframeDisplayOffset: number;
@@ -426,6 +427,7 @@ export const getKeyframeUpdatesForAddRequest = (
 				key: points[0].key,
 				operation: {
 					type: 'paste',
+					isCallback: paste.isCallback,
 					callbackFrames: frames,
 					keyframeDisplayOffset: paste.keyframeDisplayOffset,
 					keyframePlaybackRate: paste.keyframePlaybackRate,
@@ -2408,8 +2410,7 @@ export const updateSequenceKeyframesAst = ({
 			field.keyframeSyntax === 'frame-callback';
 		if (
 			update.operation.type === 'paste' &&
-			(callback !== null || introduceCallback) !==
-				Array.isArray(update.operation.callbackFrames)
+			(callback !== null || introduceCallback) !== update.operation.isCallback
 		) {
 			throw new Error(
 				'The keyframe syntax changed before the paste could be applied',

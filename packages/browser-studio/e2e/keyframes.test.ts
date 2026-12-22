@@ -710,15 +710,22 @@ export const Layers: React.FC = () => {
 	});
 });
 
-test('effect params in a parent with a playbackRate callback use the parent clock', async ({
+test('props in a parent with a playbackRate callback use the parent clock', async ({
+	context,
 	page,
 }) => {
+	await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+	let opacity: Keyframes = [
+		[0, 0],
+		[10, 0.5],
+		[30, 1],
+	];
 	let amount: Keyframes = [
 		[0, 0],
 		[10, 0.25],
 		[30, 0.5],
 	];
-	const {expectRows, expectSource, studio, timeline, toggles} =
+	const {expectRows, expectSource, keyframe, studio, timeline, toggles} =
 		await openTimeline({
 			page,
 			getSource: () => `import React from 'react';
@@ -733,7 +740,9 @@ const Child: React.FC = () => {
 			width={400}
 			height={400}
 			color="gray"
-			style={{opacity: interpolate(frame, [0, 10, 30], [0, 0.5, 1])}}
+			style={{
+				opacity: ${formatValue(opacity)}
+			}}
 			effects={[brightness({
 				amount: ${formatValue(amount)}
 			})]}
@@ -810,18 +819,41 @@ export const Layers: React.FC = () => (
 	await page.keyboard.press('Delete');
 	await expectSource();
 
+	// Frame 32 of the composition is the child's frame 44.
+	await page.keyboard.press('g');
+	await studio.locator('input:focus').fill('32');
+	await studio.locator('input:focus').press('Enter');
+	await keyframe(0).first().click();
+	await keyframe(10)
+		.first()
+		.click({modifiers: ['ControlOrMeta']});
+	await page.keyboard.press('ControlOrMeta+c');
+	await expect
+		.poll(() => page.evaluate(() => navigator.clipboard.readText()))
+		.toContain('"keyframe"');
+	await page.keyboard.press('ControlOrMeta+v');
+	opacity = [
+		[0, 0],
+		[10, 0.5],
+		[30, 1],
+		[44, 0],
+		[64, 0.5],
+	];
+	await expectSource();
+	await expectRows(['0* 10* 25 32 42', '0 10 25']);
+
 	// The inspector of the selected easing goes to the keyframe of the row.
 	await easing.click();
-	await expectRows(['0 10 25', '0 10 25 10-25*']);
+	await expectRows(['0 10 25 32 42', '0 10 25 10-25*']);
 	await studio
 		.getByRole('button', {name: 'Next animation item', exact: true})
 		.click();
-	await expectRows(['0 10 25', '0 10 25*']);
+	await expectRows(['0 10 25 32 42', '0 10 25*']);
 	await page.keyboard.press('Delete');
 	amount = [
 		[0, 0],
 		[10, 0.25],
 	];
 	await expectSource();
-	await expectRows(['0 10 25', '0 10']);
+	await expectRows(['0 10 25 32 42', '0 10']);
 });

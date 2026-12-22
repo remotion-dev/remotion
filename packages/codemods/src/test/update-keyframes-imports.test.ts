@@ -82,6 +82,7 @@ export const Scene = () => <Sequence from={30} playbackRate={1}><div /></Sequenc
 				key: 'playbackRate',
 				operation: {
 					type: 'paste',
+					isCallback: true,
 					callbackFrames: [6, 22],
 					keyframeDisplayOffset: 10,
 					keyframePlaybackRate: 1,
@@ -99,6 +100,54 @@ export const Scene = () => <Sequence from={30} playbackRate={1}><div /></Sequenc
 	);
 	expect(pasted).toContain('Easing.bezier(0.2, 0.1, 0.4, 0.5)');
 	expect(pasted).not.toContain('useCurrentFrame');
+});
+
+test('pasted keyframes with converted frames need the syntax that they were converted for', () => {
+	const paste = (value: string, isCallback: boolean) => {
+		const input = `import {interpolate, Interactive, useCurrentFrame} from 'remotion';
+export const Example = () => {
+	const frame = useCurrentFrame();
+	return <Interactive.Div ${value} />;
+};
+`;
+		return () =>
+			updateSequenceKeyframesAst({
+				videoConfigValues: null,
+				input,
+				nodePath: lineColumnToNodePath(input, getLine(input, '<Interactive')),
+				updates: [
+					{
+						key: 'opacity',
+						operation: {
+							type: 'paste',
+							isCallback,
+							callbackFrames: [40, 50],
+							keyframeDisplayOffset: 0,
+							keyframePlaybackRate: 1,
+							keyframes: [
+								{displayFrame: 30, value: 0},
+								{displayFrame: 35, value: 1},
+							],
+							easing: [{type: 'linear'}],
+						},
+					},
+				],
+			}).serialized;
+	};
+
+	const expression = 'opacity={interpolate(frame, [0, 10], [0, 1])}';
+	const callback = 'opacity={(f) => interpolate(f, [0, 10], [0, 1])}';
+	expect(paste('opacity={1}', false)()).toContain(
+		'interpolate(frame, [40, 50], [0, 1]',
+	);
+	expect(paste(expression, false)()).toContain(
+		'interpolate(frame, [0, 10, 40, 50], [0, 1, 0, 1]',
+	);
+	expect(paste(callback, true)()).toContain(
+		'interpolate(f, [0, 10, 40, 50], [0, 1, 0, 1]',
+	);
+	expect(paste(expression, true)).toThrow('The keyframe syntax changed');
+	expect(paste(callback, false)).toThrow('The keyframe syntax changed');
 });
 
 test('adds missing interpolate and useCurrentFrame imports when converting static prop', () => {
