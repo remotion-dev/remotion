@@ -30,7 +30,7 @@ export const CompositionInspector: React.FC = () => {
   useEffect(() => {
     setPropsDraft(null);
     setPropsError(null);
-  }, [propsJson]);
+  }, [propsJson, activeComposition?.id]);
 
   if (!activeComposition) {
     return (
