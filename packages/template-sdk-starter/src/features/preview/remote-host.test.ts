@@ -136,6 +136,12 @@ test("a malformed message does not change the snapshot", () => {
         height: 1080,
         fps: 30,
         durationInFrames: 150,
+        computedByCalculateMetadata: {
+          width: false,
+          height: false,
+          fps: false,
+          durationInFrames: false,
+        },
       },
       playerReady: false,
     });
