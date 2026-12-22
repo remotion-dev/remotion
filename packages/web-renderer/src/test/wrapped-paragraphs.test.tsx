@@ -252,6 +252,22 @@ test('a wrapped highlight follows the text on each line', async (t) => {
 						<div
 							style={{
 								position: 'absolute',
+								left: 206,
+								top: 78,
+								width: '5ch',
+								font: '16px monospace',
+								color: 'white',
+								direction: 'rtl',
+								unicodeBidi: 'bidi-override',
+							}}
+						>
+							<span style={{direction: 'ltr'}}>a b c d e f</span>
+						</div>
+					) : null}
+					{chromium ? (
+						<div
+							style={{
+								position: 'absolute',
 								top: 388,
 								left: 650,
 								width: 500,

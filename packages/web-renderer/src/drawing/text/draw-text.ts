@@ -27,6 +27,11 @@ const measureLines = (
 	rects: DOMRectList,
 	ctx: OffscreenCanvasRenderingContext2D,
 ) => {
+	// An ancestor can reverse the inline run even with computed direction LTR.
+	for (let box = node.parentElement; box; box = box.parentElement) {
+		if (getComputedStyle(box).unicodeBidi.includes('override')) return null;
+	}
+
 	const range = node.ownerDocument.createRange();
 	const tokens = [];
 	let start = 0;
