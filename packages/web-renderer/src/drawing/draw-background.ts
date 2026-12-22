@@ -455,7 +455,18 @@ export const drawBackground = async ({
 			backgroundImage === 'none' &&
 			contextToDraw === context &&
 			backgroundColor.startsWith('rgba(') &&
-			(blurred || hasPreserve3dParent(element))
+			(blurred ||
+				hasPreserve3dParent(element) ||
+				// Chromium composites the overlay separately above a canvas.
+				// WebKit also uses premultiplied colors above ordinary boxes.
+				(!hasCssTransform &&
+					!clipText &&
+					computedStyle.position === 'absolute' &&
+					element.previousElementSibling !== null &&
+					(isWebKit(agent) ||
+						(element.previousElementSibling instanceof HTMLCanvasElement &&
+							/Chrome\/|Chromium\//.test(agent))) &&
+					contextToDraw.getTransform().isIdentity))
 		) {
 			// Composited planes blend premultiplied pixels. A direct fill rounds
 			// translucent channels differently when layers overlap.
