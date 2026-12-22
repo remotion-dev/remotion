@@ -139,7 +139,9 @@ export const drawInlineOutline = (
 	// Fill the union once so translucent outlines don't darken where lines meet.
 	// Clip interiors separately because overlapping holes would cancel under evenodd.
 	const path = new Path2D();
-	const pad = Math.max(0, outset) + 1;
+	// Clamping can reduce a negative inset on either axis. Reserve the
+	// full stroke plus any positive offset and one pixel for snapping.
+	const pad = outlineWidth + Math.max(0, offset) + 1;
 	const exclude = (x: number, y: number, width: number, height: number) => {
 		if (width <= 0 || height <= 0) return;
 		const outside = new Path2D();

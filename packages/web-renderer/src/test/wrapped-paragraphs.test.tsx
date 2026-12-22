@@ -205,23 +205,34 @@ test('a wrapped highlight follows the text on each line', async (t) => {
 							today
 						</div>
 					) : null}
-					{chromium ? (
-						<div
-							style={{
-								position: 'absolute',
-								top: 384,
-								left: 300,
-								width: 126,
-								font: 'bold 16px/24px Arial',
-							}}
-						>
-							Start{' '}
-							<span style={{outline: '4px solid lime', outlineOffset: -16}}>
-								here and continue
-							</span>{' '}
-							today
-						</div>
-					) : null}
+					{chromium
+						? [4, 12].map((width) => (
+								<div
+									key={width}
+									style={{
+										position: 'absolute',
+										top: 384,
+										left: width === 4 ? 300 : 480,
+										width: 126,
+										font:
+											width === 4
+												? 'bold 16px/24px Arial'
+												: 'bold 17px/28px Arial',
+									}}
+								>
+									Start{' '}
+									<span
+										style={{
+											outline: width + 'px solid lime',
+											outlineOffset: -16,
+										}}
+									>
+										here and continue
+									</span>{' '}
+									today
+								</div>
+							))
+						: null}
 				</div>
 			),
 		},
