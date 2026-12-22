@@ -4,7 +4,7 @@ import type {
 	EditorLayer,
 } from '../../helpers/get-timeline-sequence-sort-key';
 import {
-	getProjectedEffectPropStatuses,
+	isEffectKnownUneditable,
 	projectEffectSequence,
 } from '../../helpers/optimistic-effect-projection';
 import {getSourceMutationRevision} from '../../helpers/source-mutation-queue';
@@ -259,21 +259,13 @@ export const deleteSelectedTimelineItems = ({
 						track.sequence,
 						source,
 						null,
-					).effects.map((_, effectIndex) => {
-						// A copy that is still being saved has no status yet. Only an
-						// effect that is known to be uneditable cannot be deleted.
-						const status = getProjectedEffectPropStatuses({
+					).effects.map((_, effectIndex) => ({
+						canDelete: !isEffectKnownUneditable({
 							propStatuses,
 							nodePath: source,
 							effectIndex,
-						});
-						return {
-							canDelete: !(
-								status.type === 'cannot-update-effect' &&
-								status.reason !== 'not-found'
-							),
-						};
-					});
+						}),
+					}));
 				},
 				currentSelection,
 			).then((result) => result.status === 'success');

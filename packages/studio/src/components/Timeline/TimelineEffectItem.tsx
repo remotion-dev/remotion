@@ -34,7 +34,10 @@ import {
 	openInCodingAgent as openCodingAgent,
 	openSourceInEditor,
 } from '../../helpers/open-in-editor';
-import {getProjectedEffectPropStatuses} from '../../helpers/optimistic-effect-projection';
+import {
+	getProjectedEffectPropStatuses,
+	isEffectKnownUneditable,
+} from '../../helpers/optimistic-effect-projection';
 import {
 	EXPANDED_SECTION_PADDING_RIGHT,
 	TREE_GROUP_ROW_HEIGHT,
@@ -692,12 +695,11 @@ export const TimelineEffectItem: React.FC<{
 				draggedItem: {type: 'sequence-effect', nodePathInfo, i: effectIndex},
 				selectedItems: currentSelection.current.selectedItems,
 				effects: effects.map((_, i) => ({
-					canReorder:
-						getProjectedEffectPropStatuses({
-							propStatuses,
-							nodePath,
-							effectIndex: i,
-						}).type === 'can-update-effect',
+					canReorder: !isEffectKnownUneditable({
+						propStatuses,
+						nodePath,
+						effectIndex: i,
+					}),
 				})),
 			});
 			if (effectIndices === null) {

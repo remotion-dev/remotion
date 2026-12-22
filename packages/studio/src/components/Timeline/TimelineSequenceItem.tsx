@@ -32,7 +32,7 @@ import {
 	WHITE,
 } from '../../helpers/colors';
 import {startEscapeCancelableDeferredPointerSession} from '../../helpers/escape-cancelable-pointer-session';
-import {getEffectsSource} from '../../helpers/get-effects-source';
+import {useEffectsSource} from '../../helpers/get-effects-source';
 import {
 	getConnectedCompositionFrame,
 	getSequenceDoubleClickAction,
@@ -1330,8 +1330,7 @@ const TimelineSequenceItemInner: React.FC<{
 		setIsRenaming(true);
 	}, [canRenameThisSequence]);
 
-	const {propStatuses} = useContext(Internals.VisualModePropStatusesContext);
-	const effectsSource = getEffectsSource(propStatuses, nodePath);
+	const effectsSource = useEffectsSource(nodePath);
 	const canAddEffect =
 		getEffectAddition({sequence, nodePathInfo, effectsSource}).canAdd &&
 		canMutateEffects &&

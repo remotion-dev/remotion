@@ -23,7 +23,7 @@ import {
 	WHITE,
 	WHITE_ALPHA_06,
 } from '../helpers/colors';
-import {getEffectsSource} from '../helpers/get-effects-source';
+import {useEffectsSource} from '../helpers/get-effects-source';
 import {
 	FOCUS_VISIBLE_ONLY_CLASS_NAME,
 	HOVERABLE_CLASS_NAME,
@@ -269,9 +269,6 @@ export const EffectPicker: React.FC<{
 	const propStatuses = useContext(
 		Internals.VisualModePropStatusesSubscriptionContext,
 	);
-	const {propStatuses: visualModePropStatuses} = useContext(
-		Internals.VisualModePropStatusesContext,
-	);
 	const {previewServerState} = useContext(StudioServerConnectionCtx);
 	const {selectItems} = useTimelineSelection();
 	const addEffect = useAddEffect();
@@ -279,6 +276,7 @@ export const EffectPicker: React.FC<{
 		() => ({...selection.nodePathInfo, auxiliaryKeys: []}),
 		[selection.nodePathInfo],
 	);
+	const effectsSource = useEffectsSource(nodePathInfo.sequenceSubscriptionKey);
 	const onBack = useCallback(
 		() => selectItems([{type: 'sequence', nodePathInfo}]),
 		[nodePathInfo, selectItems],
@@ -290,10 +288,7 @@ export const EffectPicker: React.FC<{
 			: getEffectAddition({
 					sequence: track.sequence,
 					nodePathInfo,
-					effectsSource: getEffectsSource(
-						visualModePropStatuses,
-						nodePathInfo.sequenceSubscriptionKey,
-					),
+					effectsSource,
 				});
 	const canAddEffects =
 		previewServerState.type === 'connected' &&
