@@ -23,7 +23,6 @@ type EffectPropChange = Extract<
 	{canPaste: true}
 >['changes'][number];
 
-/** The effect prop to copy, or why it cannot be. */
 export const getEffectPropClipboardData = (
 	source: ClipboardSource,
 	selection: Extract<EditorSelectionItem, {type: 'sequence-effect-prop'}>,
@@ -93,7 +92,6 @@ const getChange = (
 	const isUnknown = isClipboardSourceUnknown(selection, status);
 	const effect = findClipboardEffect(status, selection.i);
 	if (!schema && effectSchemas === null && (isUnknown || effect !== null)) {
-		// The effect is not mounted yet.
 		return 'source-unknown';
 	}
 

@@ -59,7 +59,6 @@ const pasteTexts: {
   },
 };
 
-/** `null` if there is nothing to copy, which is not worth a message. */
 export const getCopyReasonText = (copy: RefusedCopy): string | null => {
   if (copy.type === null) return null;
   return copy.type === "effects"

@@ -11,7 +11,6 @@ import {
 } from "../../components/ui/context-menu";
 import { useEditor } from "../editor/editor-context";
 
-/** Copies the value of a prop from the context menu of `children`. */
 export const CopyMenu: React.FC<{
   readonly props: readonly { label: string; item: EditorSelectionItem }[];
   readonly children: React.ReactNode;

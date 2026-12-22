@@ -278,7 +278,6 @@ test('cut effects keep the order of the source and return to their place', () =>
 		selectedItems: [
 			effectItem(first, 1),
 			effectItem(first, 0),
-			// Another row of the same line of code
 			effectItem({...first, index: 1}, 1),
 		],
 	});
@@ -347,7 +346,6 @@ test('copies and pastes a parameter of an effect', () => {
 		effectParam: keyframedParam([10, 20]),
 		defaultValue: 0,
 	};
-	// The parameter is not written in the second layer.
 	expect(
 		paste(copied.text, [
 			effectItem(second, 0),
@@ -385,7 +383,6 @@ test('copies and pastes a parameter of an effect', () => {
 			effectItem({...first, supportsEffects: false}, 0),
 			'effects-not-supported',
 		],
-		// This effect does not exist.
 		[effectItem(second, 1), 'different-prop'],
 	] as const) {
 		expect(getReason(paste(copied.text, [item]))).toBe(reason);
@@ -567,7 +564,6 @@ test('says why a selection cannot be copied or cut', () => {
 		]).toEqual([copyReason, cutReason]);
 	}
 
-	// The type of the field cannot be copied.
 	expect(
 		getTimelineCopy({...source, selectedItems: [propItem(first, 'name')]}),
 	).toEqual({canCopy: false, type: 'layer-prop', reason: 'not-copyable'});

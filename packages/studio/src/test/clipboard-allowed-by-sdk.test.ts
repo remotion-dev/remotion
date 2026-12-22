@@ -345,7 +345,6 @@ test('the codemods accept every copy, cut and paste that the SDK allows', () => 
 					}).effects.map((effect) => ({canDelete: effect.canUpdate})),
 			});
 			if (!effects.canDelete) {
-				// Everything is selected, and there is no effect.
 				expect(effects.reason, context).toBe('nothing-selected');
 				count('cut: a layer without effects');
 			} else {
@@ -462,7 +461,6 @@ test('the codemods accept every copy, cut and paste that the SDK allows', () => 
 				continue;
 			}
 
-			// Copying each target again gives the same value.
 			for (const change of paste.changes) {
 				const again = getTimelineCopy({
 					...afterSource,

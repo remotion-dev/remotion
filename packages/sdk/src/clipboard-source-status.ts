@@ -74,7 +74,6 @@ export const findClipboardEffect = (
 			null)
 		: null;
 
-/** Whether the selected item is not known yet, which is not the same as uneditable. */
 export const isClipboardSourceUnknown = (
 	selection: LayerSelectionItem,
 	status: ClipboardSourceStatus | null,

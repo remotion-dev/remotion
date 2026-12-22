@@ -77,7 +77,6 @@ export const getClipboardErrorText = (
 	error: unknown,
 ): string => `Could not ${failedActions[action]}: ${(error as Error).message}`;
 
-// `null` if nothing happens because the action does not apply.
 export const getCopyReasonText = (copy: RefusedCopy): string | null => {
 	if (copy.type === null) return null;
 	return copy.type === 'effects'

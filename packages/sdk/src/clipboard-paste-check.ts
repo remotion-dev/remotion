@@ -14,8 +14,6 @@ import {
 import {normalizeFontWeightForKeyframe} from './keyframe-value';
 import type {EditorSelectionItem} from './selection';
 
-// Returns the statuses with the effects of the layer as the application shows
-// them, also if they are not saved yet.
 export type ProjectEffectPropStatuses = (
 	propStatuses: PropStatuses,
 	nodePath: SequencePropsSubscriptionKey,

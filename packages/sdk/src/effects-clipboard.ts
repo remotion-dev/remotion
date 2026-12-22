@@ -32,7 +32,6 @@ export type EffectsClipboardEnvelope = {
 	readonly originalEffectIndices: number[];
 };
 
-// Also the text inside the HTML, which is part of the clipboard format.
 export const getClipboardLabel = (effects: number): string =>
 	effects === 1 ? 'Remotion effect' : `${effects} Remotion effects`;
 
@@ -140,7 +139,6 @@ export const getEffectsPaste = ({
 	selectedItems,
 }: {
 	readonly payload: EffectClipboardData;
-	/** `null` if the effects were copied and not cut. */
 	readonly envelope: EffectsClipboardEnvelope | null;
 	readonly selectedItems: readonly EditorSelectionItem[];
 }): Extract<TimelinePaste, {type: 'effects'}> => {
@@ -266,7 +264,6 @@ const getUniqueEffectSelections = <T extends EffectSelection>(
 	).values(),
 ];
 
-/** The effects to copy or cut, or why they cannot be. */
 export const getEffectsClipboardData = (
 	source: ClipboardSource,
 	selectedItems: readonly EditorSelectionItem[],

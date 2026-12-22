@@ -92,7 +92,6 @@ const getPropStatus = (
 	);
 };
 
-/** The layer prop to copy, or why it cannot be. */
 export const getSequencePropClipboardData = (
 	source: ClipboardSource,
 	selection: Extract<EditorSelectionItem, {type: 'sequence-prop'}>,
