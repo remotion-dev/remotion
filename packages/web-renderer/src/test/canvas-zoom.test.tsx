@@ -584,6 +584,11 @@ test.runIf(server.browser === 'chromium')(
 				})
 			).blob({format: 'png'});
 		await expectExactPixels(captionedCanvas, await render(8), await render(9));
+		await expectExactPixels(
+			captionedCanvas,
+			await render(10),
+			await render(11),
+		);
 		const tint = await render(5);
 		for (const frame of [6, 7])
 			await expectExactPixels(captionedCanvas, tint, await render(frame));

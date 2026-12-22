@@ -32,6 +32,23 @@ const CaptionedCanvas = () => {
 				{frame >= 5 && frame < 8 ? (
 					<AbsoluteFill style={{backgroundColor: '#16264b55'}} />
 				) : null}
+				{frame >= 10 ? (
+					<canvas
+						ref={(node) => {
+							if (!node) return;
+							node.setAttribute('content', 'drawable');
+							node.firstElementChild?.setAttribute('drawable', '');
+							(
+								node as HTMLCanvasElement & {layoutSubtree?: boolean}
+							).layoutSubtree = true;
+						}}
+						style={{position: 'absolute', visibility: 'hidden'}}
+					>
+						<div style={{visibility: 'visible'}}>
+							{frame === 11 ? 'Source only' : null}
+						</div>
+					</canvas>
+				) : null}
 				{frame === 9 ? <span style={{display: 'none'}}>Hidden</span> : null}
 				{frame !== 5 && frame < 8 ? (
 					<div
@@ -58,6 +75,6 @@ export const captionedCanvas = {
 	width: 640,
 	height: 360,
 	fps: 30,
-	durationInFrames: 10,
+	durationInFrames: 12,
 	component: CaptionedCanvas,
 } as const;

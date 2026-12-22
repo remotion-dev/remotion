@@ -289,14 +289,23 @@ const canvasLayer = (
 	if (parent.childNodes.length === 1) return 'alone';
 	const walker = canvas.ownerDocument.createTreeWalker(
 		parent,
-		NodeFilter.SHOW_TEXT,
+		NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT,
+		{
+			acceptNode(node) {
+				// Layout canvases may have real text ranges. Only their bitmap paints.
+				if (node instanceof HTMLCanvasElement || node instanceof SVGSVGElement)
+					return NodeFilter.FILTER_REJECT;
+				return node instanceof Text
+					? NodeFilter.FILTER_ACCEPT
+					: NodeFilter.FILTER_SKIP;
+			},
+		},
 	);
 	for (let node = walker.nextNode(); node; node = walker.nextNode()) {
 		const host = node.parentElement;
 		if (
 			!node.nodeValue?.trim() ||
 			!(host instanceof HTMLElement) ||
-			host === canvas ||
 			visibility.get(host) === 'hidden'
 		)
 			continue;
