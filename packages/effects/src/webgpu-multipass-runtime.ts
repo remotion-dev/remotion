@@ -176,11 +176,12 @@ export const applyWebGpuMultipass = ({
 					: typeof source.height === 'number'
 						? source.height
 						: source.height.baseVal.value;
+	// The first and third effects can share this state. Borrowing the
+	// second effect's texture must leave the next frame's upload intact.
 	if (
+		!sourceTexture &&
 		r.source &&
-		(sourceTexture ||
-			r.source.width !== sourceWidth ||
-			r.source.height !== sourceHeight)
+		(r.source.width !== sourceWidth || r.source.height !== sourceHeight)
 	) {
 		r.source.texture.destroy();
 		r.source = null;

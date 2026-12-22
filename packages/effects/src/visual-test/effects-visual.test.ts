@@ -1,4 +1,5 @@
-import {expect, test} from 'vitest';
+import {Internals} from 'remotion';
+import {expect, test, vi} from 'vitest';
 import {blur} from '../blur.js';
 import {colorCorrection} from '../color-correction.js';
 import {contrast} from '../contrast.js';
@@ -861,4 +862,59 @@ test('pixelDissolve() smoothly fades to full transparency with feather', async (
 
 	const doneAlpha = await maxAlphaForPixelDissolveProgress(1);
 	expect(doneAlpha).toBe(0);
+});
+
+test('a pooled blur keeps its upload texture across frames', async (t) => {
+	if (!(await navigator.gpu?.requestAdapter())) {
+		t.skip();
+		return;
+	}
+
+	const width = 128;
+	const height = 72;
+	const source = document.createElement('canvas');
+	source.width = width;
+	source.height = height;
+	const output = document.createElement('canvas');
+	output.width = width;
+	output.height = height;
+	const state = Internals.createEffectChainState(width, height);
+	const effects = descriptorsToMemoizedEffects([
+		blur({radius: 4}),
+		blur({radius: 4}),
+		blur({radius: 4}),
+	]);
+	const textures = vi.spyOn(GPUDevice.prototype, 'createTexture');
+	const uploads = vi.spyOn(GPUQueue.prototype, 'copyExternalImageToTexture');
+	try {
+		for (const color of ['red', 'blue']) {
+			const ctx = source.getContext('2d')!;
+			ctx.fillStyle = color;
+			ctx.fillRect(0, 0, width, height);
+			textures.mockClear();
+			uploads.mockClear();
+			expect(
+				await Internals.runEffectChain({
+					state,
+					source,
+					effects,
+					output,
+					width,
+					height,
+				}),
+			).toBe(true);
+			const center = output
+				.getContext('2d')!
+				.getImageData(width / 2, height / 2, 1, 1);
+			expect([...center.data]).toEqual(
+				color === 'red' ? [255, 0, 0, 255] : [0, 0, 255, 255],
+			);
+			expect(uploads).toHaveBeenCalledTimes(1);
+			if (color === 'blue') expect(textures).not.toHaveBeenCalled();
+		}
+	} finally {
+		uploads.mockRestore();
+		textures.mockRestore();
+		Internals.cleanupEffectChainState(state);
+	}
 });
