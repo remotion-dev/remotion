@@ -54,7 +54,7 @@ const schema = {
 		type: 'number',
 		default: 3,
 		min: 0,
-		step: 1,
+		step: 0.1,
 		description: 'Amount',
 		hiddenFromList: false,
 	},
@@ -176,7 +176,7 @@ test('read-only Studio shows the runtime values of several selected layers inste
 	await waitFor(() => {
 		expect(screen.getByText('2 sequences selected')).toBeTruthy();
 	});
-	expect(getShownRows()).toEqual(['Volume', 'Mixed', 'Amount', '3']);
+	expect(getShownRows()).toEqual(['Volume', 'Mixed', 'Amount', '3.0']);
 	expect(screen.queryByText('Loading…')).toBeNull();
 	expect(
 		screen.getByText(
@@ -212,7 +212,7 @@ test('read-only Studio shows the runtime values of one selected layer', async ()
 	await waitFor(() => {
 		expect(screen.getByText('Controls')).toBeTruthy();
 	});
-	expect(getShownRows()).toEqual(['Volume', '0.50', 'Amount', '3']);
+	expect(getShownRows()).toEqual(['Volume', '0.50', 'Amount', '3.0']);
 });
 
 test('read-only Studio shows the runtime values in the expanded timeline rows of a layer', async () => {
@@ -253,6 +253,6 @@ test('read-only Studio shows the runtime values in the expanded timeline rows of
 	));
 
 	await waitFor(() => {
-		expect(getShownRows()).toEqual(['Volume', '0.50', 'Amount', '3']);
+		expect(getShownRows()).toEqual(['Volume', '0.50', 'Amount', '3.0']);
 	});
 });

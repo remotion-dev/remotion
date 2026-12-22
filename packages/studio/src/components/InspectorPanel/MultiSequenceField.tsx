@@ -20,6 +20,7 @@ import {
 	getStudioSequencePropStatus,
 	type LayerKeyframeTiming,
 } from '../Timeline/sequence-keyframe-timing';
+import {getTimelineFieldDisplayValue} from '../Timeline/timeline-field-display-utils';
 import {TimelineExpandArrowSpacer} from '../Timeline/TimelineExpandArrowButton';
 import {TimelineFieldRowContent} from '../Timeline/TimelineFieldRowContent';
 import {TimelineLayerEyeSpacer} from '../Timeline/TimelineLayerEye';
@@ -29,6 +30,7 @@ import {
 	UnsupportedStatus,
 } from '../Timeline/TimelineSchemaField';
 import {getTransitionEasingLabel} from '../Timeline/TimelineTransitionEasingField';
+import {Transform3DModeContext} from '../Timeline/Transform3DModeContext';
 import {useClampSequenceTimingValue} from '../Timeline/use-clamp-sequence-timing-value';
 import {usePlaybackRatePreview} from '../Timeline/use-playback-rate-preview';
 import {useSequencePropPreview} from '../Timeline/use-sequence-prop-preview';
@@ -65,6 +67,7 @@ export const MultiSequenceField: React.FC<{
 	} = usePlaybackRatePreview();
 	const {markEdit, finishEdit} = useTimelineFieldEdit();
 	const {previewServerState} = useContext(StudioServerConnectionCtx);
+	const transform3DMode = useContext(Transform3DModeContext);
 	const [editingMixed, setEditingMixed] = useState(false);
 	const statuses = targets.map((target) =>
 		getStudioSequencePropStatus(
@@ -352,7 +355,11 @@ export const MultiSequenceField: React.FC<{
 							? 'Mixed'
 							: field.typeName === 'transition-easing'
 								? getTransitionEasingLabel(values[0])
-								: String(values[0] ?? '')
+								: getTimelineFieldDisplayValue({
+										fieldSchema: field.fieldSchema,
+										value: values[0],
+										mode: transform3DMode ? '3d' : '2d',
+									})
 				}
 			/>
 		);
