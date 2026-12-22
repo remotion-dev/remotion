@@ -10,7 +10,11 @@ import {
 	type TextMeasurement,
 	type TransformStyleCache,
 } from './calculate-transforms';
-import {drawZoomedOpacityGroup, getCanvasZoom} from './canvas-zoom';
+import {
+	drawZoomedOpacityGroup,
+	getCanvasZoom,
+	hasMatchingCanvasClip,
+} from './canvas-zoom';
 import {
 	getNarrowerRect,
 	getWiderRectAndExpand,
@@ -1304,13 +1308,45 @@ export const processNode = async ({
 			totalMatrix = new DOMMatrix();
 		}
 
+		// The mask is applied before rotating the bitmap. Rasterize both at
+		// the zoomed size and align the capture padding to the bitmap origin.
+		let rasterScale = scale;
+		if (opacityCanvas && precompositing.needsMaskImage && totalMatrix.b !== 0) {
+			const density = scale * Math.hypot(totalMatrix.a, totalMatrix.b);
+			if (
+				density > scale &&
+				Math.max(precomposeRect.width, precomposeRect.height) * density + 2 <=
+					MAX_LAYER_SIZE
+			) {
+				const left = Math.floor(
+					(precomposeRect.left - rasterDimensions.left) * density,
+				);
+				const top = Math.floor(
+					(precomposeRect.top - rasterDimensions.top) * density,
+				);
+				const right = Math.ceil(
+					(precomposeRect.right - rasterDimensions.left) * density,
+				);
+				const bottom = Math.ceil(
+					(precomposeRect.bottom - rasterDimensions.top) * density,
+				);
+				precomposeRect = new DOMRect(
+					rasterDimensions.left + left / density,
+					rasterDimensions.top + top / density,
+					(right - left) / density,
+					(bottom - top) / density,
+				);
+				rasterScale = density;
+			}
+		}
+
 		const fullLayer = getPrecomposedLayerGeometry({
 			gradientDepth: depth,
 			dimensions: rasterDimensions,
 			precomposeRect,
 			totalMatrix,
 			parentRect: rasterParent,
-			scale,
+			scale: rasterScale,
 			// A stretched filter surface can soften hard edges between children
 			// in the same way as hard stops in a gradient.
 			preserveGradientDensity: Boolean(filteredGradients || canvasGroup),
@@ -1991,6 +2027,7 @@ export const processNode = async ({
 			const top = destinationRect.top - rasterParent.y * parentOffsetScale;
 			if (
 				opacityCanvas &&
+				!precompositing.needsMaskImage &&
 				layerPixelWidth === drawable.width &&
 				layerPixelHeight === drawable.height &&
 				drawZoomedOpacityGroup(context, drawable, {
@@ -2279,6 +2316,11 @@ export const processNode = async ({
 			matrix: totalMatrix,
 			context,
 		});
+	// A fitted canvas uses the same pre-transform origin for its crop and its clip.
+	const snappedCanvas =
+		canvasGeometry !== null &&
+		element instanceof HTMLCanvasElement &&
+		computedStyle.objectFit !== 'fill';
 	const cover = snappedCover ? transforms.getProjectedFillGeometry(null) : null;
 	if (cover) {
 		rect.x = cover.dimensions.x - parentRect.x;
@@ -2315,13 +2357,23 @@ export const processNode = async ({
 	};
 
 	const {cleanupAfterChildren, backdrop} = await drawElement({
+		encloseCanvas:
+			canvasGeometry !== null && hasMatchingCanvasClip(element, transforms),
 		getBackdropState,
 		waitForPageResponsiveness,
 		shadowBox: shadowBox?.draw ?? null,
 		rect,
 		computedStyle,
 		context,
-		draw: draw ?? drawDomElement(element, internalState, snappedCover),
+		draw:
+			draw ??
+			drawDomElement(
+				element,
+				internalState,
+				snappedCover || snappedCanvas,
+				snappedCanvas ? transforms.dimensions : null,
+				snappedCanvas && transforms.hasCanvasParentZoom(),
+			),
 		drawContent: drawContent
 			? (args) =>
 					drawContent({

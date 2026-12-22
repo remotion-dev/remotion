@@ -7,6 +7,7 @@ import {
 } from './calculate-object-fit';
 import {
 	drawCroppedImage,
+	drawPaintedZoom,
 	drawRoundedCanvas,
 	fitsCropBudget,
 } from './draw-cropped-image';
@@ -14,7 +15,9 @@ import {drawRotatedCanvas} from './draw-rotated-canvas';
 import type {DrawFn} from './drawn-fn';
 import {parseFilterOutsets} from './filter-outsets';
 import {fitSvgIntoItsContainer} from './fit-svg-into-its-dimensions';
+import {isColorTransparent} from './get-background-fill';
 import {getContentBox} from './get-padding-box';
+import {hasHardImageEdges} from './has-hard-image-edges';
 import {hasTranslatedBounds} from './has-translated-bounds';
 import {turnSvgIntoDrawable} from './turn-svg-into-drawable';
 
@@ -278,13 +281,13 @@ const drawCanvasAtFractionalEdges = (
 	ctx: OffscreenCanvasRenderingContext2D,
 	canvas: HTMLCanvasElement,
 	fit: ObjectFitResult,
+	projectedFit: boolean,
 ) => {
 	const m = ctx.getTransform();
 	if (
 		m.a !== m.d ||
 		m.a <= 0 ||
-		Number.isInteger(m.a) ||
-		!Number.isInteger(m.a * 4) ||
+		(!projectedFit && (Number.isInteger(m.a) || !Number.isInteger(m.a * 4))) ||
 		m.b !== 0 ||
 		m.c !== 0 ||
 		!ctx.imageSmoothingEnabled ||
@@ -300,10 +303,12 @@ const drawCanvasAtFractionalEdges = (
 	const y = Math.fround(m.d * fit.destY + m.f);
 	const width = m.a * fit.destWidth;
 	const height = m.d * fit.destHeight;
+	// A projected fitted canvas already has its layout origin snapped.
+	// Its device edges can fall between quarter pixels at any zoom.
 	const edges = [x, y, x + width, y + height];
 	if (
 		edges.every(Number.isInteger) ||
-		!edges.every((edge) => Number.isInteger(edge * 4))
+		(!projectedFit && !edges.every((edge) => Number.isInteger(edge * 4)))
 	) {
 		return false;
 	}
@@ -499,6 +504,8 @@ export const canSnapCover = ({
  */
 const drawReplacedElement = async ({
 	snappedCover,
+	canvasLayout,
+	parentZoom,
 	imageCropBuffer,
 	drawable,
 	dimensions: borderBox,
@@ -507,6 +514,8 @@ const drawReplacedElement = async ({
 	contextToDraw,
 }: {
 	snappedCover: boolean;
+	canvasLayout: DOMRect | null;
+	parentZoom: boolean | null;
 	imageCropBuffer: InternalState['imageCropBuffer'];
 	drawable: HTMLImageElement | HTMLCanvasElement;
 	snapLayoutBox: Parameters<DrawFn>[0]['snapLayoutBox'];
@@ -551,11 +560,18 @@ const drawReplacedElement = async ({
 	const defaultFill = fillCanvas && computedStyle.objectPosition === '50% 50%';
 	const needsSnapOrigin =
 		fitted || (fillCanvas && !defaultFill && Boolean(snapLayoutBox));
+	// At the start of a zoom the canvas or its parent can have scale(1).
+	// That identity matrix leaves the fitted edges on the layout grid.
 	const chromiumCanvas =
 		drawable instanceof HTMLCanvasElement &&
 		isChromium &&
 		(needsSnapOrigin || !Number.isInteger(contextToDraw.getTransform().a)) &&
-		!hasTranslatedBounds(drawable, null);
+		!hasTranslatedBounds(
+			drawable,
+			fitted && contextToDraw.getTransform().isIdentity
+				? {allowIdentityTransform: true, checkScroll: true}
+				: null,
+		);
 	// Chromium aligns the content edges in layout space before painting.
 	// Keep the fitted canvas path below responsible for its own snapping.
 	const dimensions =
@@ -587,6 +603,20 @@ const drawReplacedElement = async ({
 				allowIdentityTransform: true,
 				checkScroll: true,
 			}));
+	// Resolve the aspect ratio and percentage position before snapping the
+	// fitted edges. A rounded layout width can move a cover crop by a pixel.
+	const fitSize = canvasLayout ?? dimensions;
+	// A parent zoom moves the fitted edges off the layout grid even when
+	// the canvas has whole CSS dimensions. Sample the edge pixel centers
+	// instead of blending the outer rows with the background a second time.
+	const projectedFit =
+		drawable instanceof HTMLCanvasElement &&
+		canvasLayout !== null &&
+		// A sibling overlay can flatten the canvas into the parent surface,
+		// where the existing draw already supplies the edge coverage.
+		((parentZoom && drawable.parentElement?.childNodes.length === 1) ||
+			fitSize.width !== dimensions.width ||
+			fitSize.height !== dimensions.height);
 	const result = calculateObjectFit({
 		visibleOverflow: getVisibleOverflow(computedStyle, userAgent),
 		quantizePosition: snapImage,
@@ -598,8 +628,8 @@ const drawReplacedElement = async ({
 				? drawable.getBoundingClientRect()
 				: null,
 		containerSize: {
-			width: dimensions.width,
-			height: dimensions.height,
+			width: fitSize.width,
+			height: fitSize.height,
 			left: dimensions.left,
 			top: dimensions.top,
 		},
@@ -616,6 +646,16 @@ const drawReplacedElement = async ({
 	if (result.destWidth === 0 || result.destHeight === 0) {
 		return;
 	}
+
+	if (
+		parentZoom &&
+		isChromium &&
+		fitted &&
+		drawable instanceof HTMLCanvasElement &&
+		computedStyle.imageRendering === 'auto' &&
+		drawPaintedZoom(contextToDraw, drawable, result, imageCropBuffer)
+	)
+		return;
 
 	// Responsive sources have density-corrected natural sizes. Like SVGs,
 	// crop the destination to avoid indexing decoded pixels with CSS units.
@@ -759,8 +799,19 @@ const drawReplacedElement = async ({
 	)
 		return;
 	if (
-		chromiumCanvas &&
-		drawCanvasAtFractionalEdges(contextToDraw, drawable, result)
+		(chromiumCanvas || projectedFit) &&
+		// A painted parent in software Chromium clips the crop at pixel centers.
+		// Leave transparent parents on the existing bitmap sampling path.
+		!(
+			projectedFit &&
+			parentZoom &&
+			hasHardImageEdges() &&
+			drawable.parentElement &&
+			!isColorTransparent(
+				getComputedStyle(drawable.parentElement).backgroundColor,
+			)
+		) &&
+		drawCanvasAtFractionalEdges(contextToDraw, drawable, result, projectedFit)
 	) {
 		return;
 	}
@@ -802,6 +853,8 @@ export const drawDomElement = (
 	node: HTMLElement | SVGElement,
 	{visibility, imageCropBuffer}: InternalState,
 	snappedCover: boolean,
+	canvasLayout: DOMRect | null,
+	parentZoom: boolean | null,
 ) => {
 	const domDrawFn: DrawFn = async ({
 		snapLayoutBox,
@@ -832,6 +885,8 @@ export const drawDomElement = (
 			try {
 				await drawReplacedElement({
 					snappedCover,
+					canvasLayout,
+					parentZoom,
 					imageCropBuffer,
 					snapLayoutBox,
 					drawable: node,
