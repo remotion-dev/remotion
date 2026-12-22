@@ -9,7 +9,7 @@ import type {
 	UndoRequest,
 } from '@remotion/studio-shared';
 import {optimisticUpdateForEffectPropStatuses} from '@remotion/studio-shared';
-import {cleanup, render, screen} from '@testing-library/react';
+import {act, cleanup, render, screen} from '@testing-library/react';
 import {createElement} from 'react';
 import type {
 	CanUpdateSequencePropsResponse,
@@ -791,8 +791,12 @@ test('animated paste and duplication preserve keyframes through settlement', asy
 		duplicate(0),
 		'duplicate',
 	);
-	await pasted.prepare();
-	window.remotion_installedPackages = originalInstalledPackages;
+	try {
+		await pasted.prepare();
+	} finally {
+		window.remotion_installedPackages = originalInstalledPackages;
+	}
+
 	const expected = {
 		status: 'keyframed' as const,
 		keyframeSyntax: 'expression' as const,
@@ -873,6 +877,7 @@ test('pasting an effect installs its package before the paste is saved', async (
 		document.body.appendChild(element);
 		return element;
 	});
+	const originalPortals = [...portals];
 	portals.splice(0, portals.length, ...testPortals);
 	render(createElement(NotificationCenter));
 	globalThis.fetch = ((endpoint: string, init: RequestInit) => {
@@ -881,26 +886,28 @@ test('pasting an effect installs its package before the paste is saved', async (
 	}) as typeof fetch;
 	try {
 		Internals.OptimisticEffects.getItems(nodePath, []);
-		await enqueueStudioSourceMutation(
-			'/api/paste-effects',
-			{
-				targetFileName: nodePath.absolutePath,
-				targetSequenceNodePath: nodePath,
-				type: 'effects-additive',
-				effects: [
-					{
-						callee: 'brightness',
-						importPath: '@remotion/effects/brightness',
-						params: {},
-					},
-				],
-				clientId: 'client',
-				insertAtIndices: null,
-			},
-			() => {
-				requests.push('/api/paste-effects');
-				return Promise.resolve(success('paste'));
-			},
+		await act(() =>
+			enqueueStudioSourceMutation(
+				'/api/paste-effects',
+				{
+					targetFileName: nodePath.absolutePath,
+					targetSequenceNodePath: nodePath,
+					type: 'effects-additive',
+					effects: [
+						{
+							callee: 'brightness',
+							importPath: '@remotion/effects/brightness',
+							params: {},
+						},
+					],
+					clientId: 'client',
+					insertAtIndices: null,
+				},
+				() => {
+					requests.push('/api/paste-effects');
+					return Promise.resolve(success('paste'));
+				},
+			),
 		);
 		expect(requests).toEqual([
 			expect.stringMatching(
@@ -909,12 +916,11 @@ test('pasting an effect installs its package before the paste is saved', async (
 			'/api/paste-effects',
 		]);
 		expect(window.remotion_installedPackages).toContain('@remotion/effects');
-		expect(
-			await screen.findByText('Installed @remotion/effects'),
-		).toBeDefined();
+		expect(screen.getByText('Installed @remotion/effects')).toBeDefined();
 	} finally {
 		cleanup();
 		for (const portal of testPortals) portal.remove();
+		portals.splice(0, portals.length, ...originalPortals);
 		globalThis.fetch = originalFetch;
 		window.remotion_installedPackages = originalInstalledPackages;
 		window.remotion_isStudio = originalIsStudio;
