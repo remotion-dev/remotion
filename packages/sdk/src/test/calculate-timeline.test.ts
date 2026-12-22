@@ -519,6 +519,8 @@ test('projects, toggles and drags callback keyframes under speed changes and loo
 			durationInFrames: 100,
 			nodePathInfo,
 			effectIndex: null,
+			optimisticValue: null,
+			defaultValue: null,
 		});
 	expect(toggle(16).change?.operation).toMatchObject({
 		type: 'remove',
@@ -536,6 +538,8 @@ test('projects, toggles and drags callback keyframes under speed changes and loo
 			durationInFrames: 100,
 			nodePathInfo,
 			effectIndex: null,
+			optimisticValue: null,
+			defaultValue: null,
 			propStatus: {
 				status: 'static',
 				codeValue: 1,
