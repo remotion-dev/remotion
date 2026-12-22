@@ -2,17 +2,18 @@ import {AbsoluteFill, useCurrentFrame} from 'remotion';
 
 const Caption = () => {
 	const frame = useCurrentFrame();
+	const plain = frame === 4;
 	return (
 		<AbsoluteFill style={{backgroundColor: 'black', color: 'white'}}>
 			<div
 				style={{
 					position: 'absolute',
-					left: 96,
-					top: 87,
+					left: plain ? 16.75 : 16,
+					top: plain ? 17.25 : 17,
 					width: 448,
 					height: 182,
-					opacity: 0.5,
-					transform: `scale(${1 + frame * 0.09})`,
+					opacity: plain ? 1 : 0.5,
+					transform: plain ? undefined : `scale(${1 + frame * 0.09})`,
 					display: 'flex',
 					alignItems: 'center',
 					justifyContent: 'center',
@@ -34,9 +35,9 @@ const Caption = () => {
 
 export const scaledWrappedCaption = {
 	id: 'scaled-wrapped-caption',
-	width: 640,
-	height: 360,
+	width: 480,
+	height: 220,
 	fps: 30,
-	durationInFrames: 4,
+	durationInFrames: 5,
 	component: Caption,
 } as const;
