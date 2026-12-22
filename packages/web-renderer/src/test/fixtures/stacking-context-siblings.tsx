@@ -908,3 +908,67 @@ export const nestedOrder = {
 	fps: 30,
 	durationInFrames: 12,
 } as const;
+
+const ClippedLayer = () => {
+	const frame = useCurrentFrame();
+	const behind = frame === 2;
+	const panel = (
+		<div
+			style={{
+				position: 'absolute',
+				left: 90,
+				top: 30,
+				width: 192,
+				height: 130,
+				backgroundColor: '#ef476f',
+				zIndex: behind ? 0 : 1,
+			}}
+		/>
+	);
+	return (
+		<AbsoluteFill style={{isolation: 'isolate', backgroundColor: '#152344'}}>
+			{behind ? panel : null}
+			<div
+				style={{
+					position: 'relative',
+					width: 228,
+					height: 126,
+					overflow: frame === 1 ? 'clip' : 'hidden',
+				}}
+			>
+				<div
+					style={{
+						position: 'absolute',
+						left: 32,
+						top: 66,
+						width: 246,
+						height: 80,
+						zIndex: behind ? -1 : 2,
+						backgroundColor: frame === 3 ? 'transparent' : '#ffcc48',
+					}}
+				>
+					<div
+						style={{
+							position: 'absolute',
+							left: 64,
+							top: 20,
+							width: 128,
+							height: 16,
+							backgroundColor: '#152344',
+						}}
+					/>
+				</div>
+			</div>
+			{behind ? null : panel}
+		</AbsoluteFill>
+	);
+};
+
+export const clippedLayer = {
+	component: ClippedLayer,
+	id: 'clipped-layer',
+	width: 320,
+	height: 180,
+	fps: 30,
+	durationInFrames: 4,
+} as const;

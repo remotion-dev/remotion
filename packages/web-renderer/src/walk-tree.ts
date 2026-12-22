@@ -20,7 +20,7 @@ import {
 	createsStackingContext,
 	preserves3d,
 } from './drawing/isolation';
-import {isPlainBox, isWebKit} from './drawing/opacity';
+import {hasPlainBoxPaint, isPlainBox, isWebKit} from './drawing/opacity';
 import {getProjectedFill, isHiddenInComposition} from './drawing/process-node';
 import {
 	sortPlanes,
@@ -297,6 +297,34 @@ export const createPaintOrderTraversal = ({
 				// A split wrapper cannot carry a clip or a compositing effect
 				// across intervening siblings.
 				const layout = getComputedStyle(node);
+				// A transparent clip with one positioned layer can move as a unit.
+				// Sorting the wrapper retains the overflow clip on the child.
+				const only = node.firstChild;
+				if (
+					!flow &&
+					(layout.overflow === 'hidden' || layout.overflow === 'clip') &&
+					only instanceof HTMLElement &&
+					!only.nextSibling &&
+					hasPlainBoxPaint(node, layout) &&
+					isColorTransparent(layout.backgroundColor) &&
+					!hasGeneratedBoxes(node) &&
+					!isolatedElements.has(node) &&
+					(visibility.get(node) ?? layout.visibility) === 'visible'
+				) {
+					const paint = getComputedStyle(only);
+					if (
+						paint.position === 'absolute' &&
+						paint.zIndex !== 'auto' &&
+						createsStackingContext(only)
+					) {
+						const level = getStackLevel(only, paint);
+						if (level && !(outsideContext && level < 0)) {
+							levels.set(node, {level, order, inFlow: false});
+							return true;
+						}
+					}
+				}
+
 				if (
 					!isPlainBox(node, layout) ||
 					layout.overflow !== 'visible' ||

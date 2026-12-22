@@ -5,6 +5,7 @@ import '../symbol-dispose';
 import {renderStillOnWeb} from '../render-still-on-web';
 import {expectNativePixels} from './expect-native-pixels';
 import {
+	clippedLayer,
 	mixedLayers,
 	nestedOrder,
 	positiveLayers,
@@ -113,4 +114,11 @@ test('applies will-change z-index only where a z-index would take effect', (t) =
 		container.style.display = display;
 		expect(createsStackingContext(child)).toBe(true);
 	}
+});
+
+test('keeps the overflow clip when ordering a single positioned child', async () => {
+	await expectNativePixels({
+		columns: 2,
+		cases: [0, 1, 2, 3].map((frame) => ({composition: clippedLayer, frame})),
+	});
 });
