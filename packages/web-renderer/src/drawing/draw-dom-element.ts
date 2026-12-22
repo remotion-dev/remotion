@@ -280,14 +280,11 @@ const getCanvasSpans = ({
 
 // A painted overlay can flatten the canvas into the parent. Use rendered
 // text so hidden captions and metadata do not change the edge sampling.
-const canvasLayer = (
-	canvas: HTMLCanvasElement,
+const inspectCanvasParent = (
+	parent: Element,
 	visibility: InternalState['visibility'],
 ) => {
-	const parent = canvas.parentElement;
-	if (!parent) return 'flat';
-	if (parent.childNodes.length === 1) return 'alone';
-	const walker = canvas.ownerDocument.createTreeWalker(
+	const walker = parent.ownerDocument.createTreeWalker(
 		parent,
 		NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT,
 		{
@@ -317,13 +314,22 @@ const canvasLayer = (
 			(visibility.get(host) ?? 'visible') !== 'visible'
 		)
 			continue;
-		const range = canvas.ownerDocument.createRange();
+		const text = getComputedStyle(host);
+		if (
+			isColorTransparent(text.webkitTextFillColor) &&
+			text.textShadow === 'none' &&
+			text.textDecorationLine === 'none' &&
+			text.webkitTextStrokeWidth === '0px' &&
+			!text.backgroundClip.includes('text')
+		)
+			continue;
+		const range = parent.ownerDocument.createRange();
 		range.selectNodeContents(node);
 		if (range.getClientRects().length) return 'caption';
 	}
 
+	let painted: Element | null = null;
 	for (const child of parent.children) {
-		if (child === canvas) continue;
 		const style = getComputedStyle(child);
 		if (
 			style.display === 'none' ||
@@ -334,11 +340,32 @@ const canvasLayer = (
 		if (
 			!isColorTransparent(style.backgroundColor) ||
 			!isSingleBackgroundFill(child, style)
-		)
-			return 'flat';
+		) {
+			if (painted) return 'flat';
+			painted = child;
+		}
 	}
 
-	return 'alone';
+	return painted;
+};
+
+// Cache the only painted child, if any, so each canvas can exclude itself
+// without walking the same parent again during this frame.
+const canvasLayer = (
+	canvas: HTMLCanvasElement,
+	visibility: InternalState['visibility'],
+) => {
+	const parent = canvas.parentElement;
+	if (!parent) return 'flat';
+	if (parent.childNodes.length === 1) return 'alone';
+	let layer = visibility.canvasLayers.get(parent);
+	if (layer === undefined) {
+		layer = inspectCanvasParent(parent, visibility);
+		visibility.canvasLayers.set(parent, layer);
+	}
+
+	if (layer === 'caption') return layer;
+	return layer === null || layer === canvas ? 'alone' : 'flat';
 };
 
 const drawCanvasAtFractionalEdges = (

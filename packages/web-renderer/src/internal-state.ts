@@ -105,6 +105,7 @@ export const makeInternalState = ({
 		textGradients: new WeakMap<Text, TextGradient>(),
 		visibility: Object.assign(new WeakMap<Element, string>(), {
 			backgrounds: new WeakMap<Element, string>(),
+			canvasLayers: new WeakMap<Element, 'caption' | 'flat' | Element | null>(),
 			svgInstances: new WeakMap<
 				SVGSVGElement,
 				ReturnType<typeof captureSvgVisibility>

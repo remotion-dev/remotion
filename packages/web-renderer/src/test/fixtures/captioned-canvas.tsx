@@ -59,6 +59,18 @@ const CaptionedCanvas = () => {
 						</div>
 					</canvas>
 				) : null}
+				{frame === 16 || frame === 17 ? (
+					<span
+						style={{
+							position: 'absolute',
+							...(frame === 16
+								? {color: 'transparent'}
+								: {WebkitTextFillColor: 'transparent'}),
+						}}
+					>
+						Transparent
+					</span>
+				) : null}
 				{frame === 15 ? (
 					<span style={{position: 'absolute', visibility: 'collapse'}}>
 						Hidden
@@ -96,6 +108,6 @@ export const captionedCanvas = {
 	width: 640,
 	height: 360,
 	fps: 30,
-	durationInFrames: 16,
+	durationInFrames: 18,
 	component: CaptionedCanvas,
 } as const;
