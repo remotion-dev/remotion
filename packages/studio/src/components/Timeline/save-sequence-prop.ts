@@ -11,6 +11,7 @@ import type {
 	InteractivitySchema,
 } from 'remotion';
 import {attachOptimisticEffectPropHistory} from '../../helpers/optimistic-effect-props';
+import {showNotification} from '../Notifications/NotificationCenter';
 import {saveSequenceProps as saveSequencePropsApi} from '../sequence-props-api';
 import type {AddSequenceKeyframeChange} from './call-add-keyframe';
 import {
@@ -21,6 +22,9 @@ import {
 import {
 	enqueueSavePropChange,
 	enqueueSavePropChangeWithResult,
+	settleUnsavedStatus,
+	trackUnsavedStatus,
+	type UnsavedEdit,
 } from './save-prop-queue';
 
 export type SetPropStatuses = (
@@ -180,14 +184,30 @@ const saveSequencePropsInternal = (
 		});
 	}
 
+	const tracked: {
+		nodePath: SequencePropsSubscriptionKey;
+		edit: UnsavedEdit;
+	}[] = [];
+	const setOptimisticPropStatuses: SetPropStatuses = reportResult
+		? setPropStatuses
+		: (nodePath, update) =>
+				setPropStatuses(nodePath, (prev) => {
+					const optimistic = update(prev);
+					tracked.push({
+						nodePath,
+						edit: trackUnsavedStatus(nodePath, prev, optimistic),
+					});
+					return optimistic;
+				});
+
 	const effectUpdates = applyOptimisticKeyframeMoves({
 		sequenceKeyframes,
 		effectKeyframes,
-		setPropStatuses,
+		setPropStatuses: setOptimisticPropStatuses,
 	});
 
 	for (const keyframe of keyframesToAdd) {
-		setPropStatuses(keyframe.nodePath, (prev) =>
+		setOptimisticPropStatuses(keyframe.nodePath, (prev) =>
 			optimisticAddSequenceKeyframe({
 				videoConfigValues: keyframe.nodePath.videoConfigValues,
 				previous: prev,
@@ -207,7 +227,7 @@ const saveSequencePropsInternal = (
 			continue;
 		}
 
-		setPropStatuses(change.nodePath, (prev) =>
+		setOptimisticPropStatuses(change.nodePath, (prev) =>
 			optimisticUpdateForPropStatuses({
 				previous: prev,
 				fieldKey: change.fieldKey,
@@ -273,11 +293,36 @@ const saveSequencePropsInternal = (
 	)
 		.then((response) => {
 			for (const update of effectUpdates) update.acknowledge();
+			for (const {nodePath, edit} of tracked) {
+				settleUnsavedStatus({
+					nodePath,
+					edit,
+					setPropStatuses,
+					failed: false,
+				});
+			}
+
 			return response;
 		})
 		.catch((error) => {
 			for (const update of effectUpdates) update.rollback();
-			throw error;
+			if (reportResult) {
+				throw error;
+			}
+
+			for (const {nodePath, edit} of tracked) {
+				settleUnsavedStatus({
+					nodePath,
+					edit,
+					setPropStatuses,
+					failed: true,
+				});
+			}
+
+			showNotification(
+				`Could not save sequence props: ${error instanceof Error ? error.message : String(error)}`,
+				4000,
+			);
 		});
 };
 

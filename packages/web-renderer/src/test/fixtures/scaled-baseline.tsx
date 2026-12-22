@@ -52,11 +52,20 @@ const ScrolledCaptions = ({
 
 // Remove extra whitespace from the 16px and 22px rows only. The row
 // centers shift by 8, 20, 24 and 24 CSS pixels, integral at all test scales.
-const compactColumn = 132;
+// Keep each column on integral device pixels at the tested scale. The
+// percentage translation needs extra room to the right of the glyphs.
+const columnFor = (frame: number) =>
+	frame === 22 ? 132 : frame === 4 ? 124 : 122;
+
 const compactRows = [20, 28, 36, 36];
 
-const Component = ({compact}: {readonly compact: boolean}) => {
-	const column = compact ? compactColumn : 140;
+const Component = ({
+	compact,
+	column = 140,
+}: {
+	readonly compact: boolean;
+	readonly column?: number;
+}) => {
 	const rowHeight = (i: number) =>
 		compact ? compactRows[Math.floor(i / 4)] : 60;
 	const rowTop = (i: number) =>
@@ -204,15 +213,17 @@ export const scaledBaseline = {
 	component: () => <Component compact={false} />,
 } as const;
 
-export const baselineForFrame = (frame: number) =>
-	frame === 16
-		? scaledBaseline
-		: {
-				...scaledBaseline,
-				width: 4 * (frame === 19 ? scrollColumn : compactColumn),
-				height:
-					frame === 19
-						? 4 * scrollRow
-						: compactRows.reduce((sum, h) => sum + h, 0),
-				component: () => <Component compact />,
-			};
+export const baselineForFrame = (frame: number) => {
+	const column = frame === 19 ? scrollColumn : columnFor(frame);
+	return {
+		...scaledBaseline,
+		width: 4 * column,
+		height:
+			frame === 16
+				? scaledBaseline.height
+				: frame === 19
+					? 4 * scrollRow
+					: compactRows.reduce((sum, h) => sum + h, 0),
+		component: () => <Component compact={frame !== 16} column={column} />,
+	};
+};

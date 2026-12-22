@@ -53,6 +53,12 @@ export const previewCompositionSchema = z.object({
   height: z.number().positive(),
   fps: z.number().positive(),
   durationInFrames: z.number().positive(),
+  computedByCalculateMetadata: z.object({
+    width: z.boolean(),
+    height: z.boolean(),
+    fps: z.boolean(),
+    durationInFrames: z.boolean(),
+  }),
 });
 
 export type PreviewComposition = z.infer<typeof previewCompositionSchema>;

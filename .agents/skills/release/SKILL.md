@@ -3,6 +3,7 @@ name: release
 description: Release a new Remotion version
 ---
 
+- Run the [Windows signing preflight](../sign-windows/SKILL.md#before-signing) for the compositor before creating an npm token or release tag. Stop if the check fails. Use the same signing environment for the tagged publish and any Windows package retry. The publish script signs automatically.
 - Kill any `turbo` processes that might be running with SIGKILL
 - Before beginning the release, verify that gcloud is logged in by running `gcloud auth print-access-token >/dev/null`. If it fails, run `gcloud auth login`, then repeat the check. Do not continue with the release until the check succeeds.
 - Verify `aws sts get-caller-identity` uses the Lambda publishing account `678892195805`. If the session expired or uses another account, run `aws login` and select that account. The example project's `.env` uses the separate consumer account and cannot publish artifacts. The artifact publisher reads credentials from the AWS CLI; do not print or save exported credentials.

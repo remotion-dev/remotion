@@ -400,6 +400,9 @@ export const PropFieldEditor: React.FC<PropFieldEditorProps> = ({
           <NumberField
             ariaLabel={ariaLabel}
             value={current}
+            fallbackValue={
+              typeof schemaDefault === "number" ? schemaDefault : null
+            }
             placeholder={
               typeof schemaDefault === "number" ? String(schemaDefault) : "auto"
             }
@@ -455,6 +458,7 @@ export const PropFieldEditor: React.FC<PropFieldEditorProps> = ({
           <NumberField
             ariaLabel={`${label} X`}
             value={current.x}
+            fallbackValue={null}
             unit="X"
             step={field.step ?? 1}
             onCommit={(x) =>
@@ -478,6 +482,7 @@ export const PropFieldEditor: React.FC<PropFieldEditorProps> = ({
           <NumberField
             ariaLabel={`${label} Y`}
             value={current.y}
+            fallbackValue={null}
             unit="Y"
             step={field.step ?? 1}
             onCommit={(y) =>
@@ -527,6 +532,7 @@ export const PropFieldEditor: React.FC<PropFieldEditorProps> = ({
           <NumberField
             ariaLabel={ariaLabel}
             value={scalar}
+            fallbackValue={null}
             min={field.min}
             max={field.max}
             step={field.step ?? 0.01}
@@ -567,6 +573,7 @@ export const PropFieldEditor: React.FC<PropFieldEditorProps> = ({
             value={
               parsed?.degrees ?? (typeof rotation === "number" ? rotation : 0)
             }
+            fallbackValue={null}
             unit="°"
             step={field.step ?? 1}
             onCommit={(value) =>
@@ -594,6 +601,7 @@ export const PropFieldEditor: React.FC<PropFieldEditorProps> = ({
           <NumberField
             ariaLabel={ariaLabel}
             value={parseNumber(codeValue ?? schemaDefault) ?? 0}
+            fallbackValue={null}
             unit="°"
             min={field.min}
             max={field.max}
