@@ -587,7 +587,7 @@ test('effect params in a parent with a playbackRate callback use the parent cloc
 		[10, 0.25],
 		[30, 0.5],
 	];
-	const {expectRows, expectSource, keyframe, timeline, toggles} =
+	const {expectRows, expectSource, studio, timeline, toggles} =
 		await openTimeline({
 			page,
 			getSource: () => `import React from 'react';
@@ -650,7 +650,42 @@ export const Layers: React.FC = () => (
 	];
 	await expectSource();
 
-	await keyframe(25).last().click();
+	// Frame 22 of the composition is the child's frame 24.
+	await page.keyboard.press('g');
+	await studio.locator('input:focus').fill('22');
+	await studio.locator('input:focus').press('Enter');
+	const easing = timeline
+		.getByRole('button', {
+			name: 'Select easing from frame 10 to 25',
+			exact: true,
+		})
+		.last();
+	await easing.click();
+	await expectRows(['0 10 25', '0 10 25 10-25*']);
+	await studio.getByRole('button', {name: /^Add keyframe at /}).click();
+	await expectRows(['0 10 25', '0 10 22* 25']);
+	await expect
+		.poll(() =>
+			page.evaluate(
+				() =>
+					(
+						window as typeof window & {
+							__browserStudioProject: {files: Record<string, string>};
+						}
+					).__browserStudioProject.files['/project/src/Layers.tsx'],
+			),
+		)
+		.toContain('interpolate(frame, [0, 10, 24, 30]');
+	await page.keyboard.press('Delete');
+	await expectSource();
+
+	// The inspector of the selected easing goes to the keyframe of the row.
+	await easing.click();
+	await expectRows(['0 10 25', '0 10 25 10-25*']);
+	await studio
+		.getByRole('button', {name: 'Next animation item', exact: true})
+		.click();
+	await expectRows(['0 10 25', '0 10 25*']);
 	await page.keyboard.press('Delete');
 	amount = [
 		[0, 0],
