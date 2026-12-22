@@ -122,8 +122,6 @@ export const getKeyframedProps = ({
         node,
         keys: fields.map(({ key }) => key),
       });
-      // Like the inspector, also read the fields of the current enum variant,
-      // such as `style` under the `layout` of a `<Sequence>`.
       const statuses = getEditorPropStatuses({
         props: source.props,
         videoConfig: layerVideoConfig,

@@ -268,8 +268,6 @@ export const createLayerActions = (core: ActionCore) => {
 
       const layerKey = getEditorSelectionItemKey(layer.selectionItem);
       for (const [key, value] of Object.entries(values)) {
-        // An animated prop previews the value as a keyframe at the current
-        // frame, as it is written on release, so the other frames keep animating.
         const prop = ref.current.keyframedProps.find(
           (item) =>
             item.key === key &&
