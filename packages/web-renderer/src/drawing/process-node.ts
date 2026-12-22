@@ -2614,6 +2614,7 @@ export const processNode = async ({
 	const {cleanupAfterChildren, backdrop} = await drawElement({
 		encloseCanvas:
 			canvasGeometry !== null && hasMatchingCanvasClip(element, transforms),
+		inlineFragments: transforms.inlineFragments,
 		getBackdropState,
 		waitForPageResponsiveness,
 		shadowBox: shadowBox?.draw ?? null,

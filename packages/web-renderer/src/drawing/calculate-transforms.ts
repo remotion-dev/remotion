@@ -1924,6 +1924,18 @@ export const calculateTransforms = ({
 		translatedLayer,
 		canSnapLayer,
 		snappedYOnly,
+		// Measure the separate line boxes while ancestor transforms are removed.
+		// Their union includes the space between lines and text outside the span.
+		inlineFragments:
+			elementComputedStyle.display === 'inline' &&
+			(((elementComputedStyle.backgroundColor !== 'rgba(0, 0, 0, 0)' ||
+				elementComputedStyle.outlineStyle === 'solid') &&
+				elementComputedStyle.backgroundImage === 'none') ||
+				elementComputedStyle.backgroundImage.startsWith('linear-gradient(')) &&
+			elementComputedStyle.backgroundClip === 'border-box' &&
+			elementComputedStyle.borderWidth === '0px'
+				? element.getClientRects()
+				: null,
 		canSnapText,
 		getVerticalTextTranslation: () => {
 			const [layer] = transforms;
