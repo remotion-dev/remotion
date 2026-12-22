@@ -568,7 +568,7 @@ test("a canvas drag of a node that a queued move moved stays on that node", () =
     rewrittenFiles: [],
   });
   controller.optimisticValues.set(translate(path(0), "40px 0px"));
-  tracker.keepOptimisticValues(info(file, path(0)));
+  tracker.optimisticValues.set(translate(path(0), "40px 0px"));
   tracker.queueChange({
     version: 3,
     nodePathRemappings: [],
@@ -611,7 +611,49 @@ test("the optimistic value of a removed node is dropped with its pending clear",
   });
 });
 
-test("cancelling a preview after a canvas commit does not bring back an older pending value", () => {
+test("cancelling a preview after a canvas commit keeps the committed value and earlier edits of other props", () => {
+  const { tracker, controller, shown } = setup();
+  tracker.setMounted(1);
+  tracker.optimisticValues.set(opacity(path(0), 0.5));
+  tracker.queueChange({
+    version: 2,
+    nodePathRemappings: [],
+    rewrittenFiles: [],
+  });
+  tracker.optimisticValues.clearAtSourceVersion(info(file, path(0)), 2);
+  tracker.optimisticValues.set(translate(path(0), "30px 0px"));
+  tracker.queueChange({
+    version: 3,
+    nodePathRemappings: [],
+    rewrittenFiles: [],
+  });
+  tracker.optimisticValues.clearAtSourceVersion(info(file, path(0)), 3);
+
+  // The canvas shows its value itself, then the editor reports it when it
+  // writes the change.
+  controller.optimisticValues.set(translate(path(0), "40px 0px"));
+  tracker.optimisticValues.set(translate(path(0), "40px 0px"));
+  tracker.queueChange({
+    version: 4,
+    nodePathRemappings: [],
+    rewrittenFiles: [],
+  });
+  tracker.optimisticValues.clearAtSourceVersion(info(file, path(0)), 4);
+
+  tracker.optimisticValues.set(opacity(path(0), 0.8));
+  tracker.optimisticValues.clear(info(file, path(0)));
+  expect(shown).toEqual({
+    0: {
+      "style.opacity": { type: "static", value: 0.5 },
+      "style.translate": { type: "static", value: "40px 0px" },
+    },
+  });
+
+  tracker.setMounted(4);
+  expect(shown).toEqual({});
+});
+
+test("a canvas commit that is not written gives way to the pending value of the earlier edit", () => {
   const { tracker, controller, shown } = setup();
   tracker.setMounted(1);
   tracker.optimisticValues.set(translate(path(0), "30px 0px"));
@@ -623,11 +665,12 @@ test("cancelling a preview after a canvas commit does not bring back an older pe
   tracker.optimisticValues.clearAtSourceVersion(info(file, path(0)), 2);
 
   controller.optimisticValues.set(translate(path(0), "40px 0px"));
-  tracker.keepOptimisticValues(info(file, path(0)));
-  tracker.optimisticValues.set(opacity(path(0), 0.8));
+  tracker.optimisticValues.set(translate(path(0), "40px 0px"));
   tracker.optimisticValues.clear(info(file, path(0)));
-  expect(shown[0]?.["style.translate"]).not.toEqual({
-    type: "static",
-    value: "30px 0px",
+  expect(shown).toEqual({
+    0: { "style.translate": { type: "static", value: "30px 0px" } },
   });
+
+  tracker.setMounted(2);
+  expect(shown).toEqual({});
 });

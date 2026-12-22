@@ -348,10 +348,6 @@ export const startPreview = (hub: MessageHub) => {
       controller={controller}
       onReady={onReady}
       onChangeCommitted={(changes) => {
-        for (const { nodePathInfo } of changes) {
-          sourceVersions.keepOptimisticValues(nodePathInfo);
-        }
-
         send({ type: "change-committed", changes: [...changes] });
       }}
       getSequencePropStatuses={getSequencePropStatuses}

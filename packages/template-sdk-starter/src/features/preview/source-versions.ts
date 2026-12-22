@@ -216,13 +216,7 @@ const itemsAreEqual = (
 
 export const createSourceVersionTracker = (
   controller: EditorController,
-): SourceVersionTracker & {
-  /**
-   * The canvas set newer optimistic values of the sequence. A clear that
-   * still waits for a version must not remove them.
-   */
-  readonly keepOptimisticValues: (nodePathInfo: SequenceNodePathInfo) => void;
-} => {
+): SourceVersionTracker => {
   const { selection } = controller;
   let mountedVersion: SourceVersion | null = null;
   let changes: SourceChange[] = [];
@@ -465,14 +459,6 @@ export const createSourceVersionTracker = (
         selectedItems: snapshot.selectedItems.filter(isMounted),
         anchor: isMounted(snapshot.anchor) ? snapshot.anchor : null,
       });
-    },
-    keepOptimisticValues: (nodePathInfo) => {
-      cancelOptimisticValueClear(nodePathInfo);
-      const key = getSequenceKey(nodePathInfo);
-      optimisticValues = optimisticValues.filter(
-        (value) =>
-          !value.pending || getSequenceKey(value.options.nodePathInfo) !== key,
-      );
     },
     optimisticValues: {
       set: (options) => {
