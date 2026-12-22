@@ -248,6 +248,16 @@ export const getProjectedEffectPropStatuses = (
 		propStatuses: projectEffectPropStatuses(args.propStatuses, args.nodePath),
 	});
 
+export const isEffectKnownUneditable = (
+	args: Parameters<typeof getProjectedEffectPropStatuses>[0],
+): boolean => {
+	// A copy that is still being saved has no status yet.
+	const status = getProjectedEffectPropStatuses(args);
+	return (
+		status.type === 'cannot-update-effect' && status.reason !== 'not-found'
+	);
+};
+
 export const getProjectedEffects = ({
 	nodePath: sourceNodePath,
 	sequence,

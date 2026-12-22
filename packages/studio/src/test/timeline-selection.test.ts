@@ -1157,6 +1157,7 @@ test('copying effect keyframes in a parent with a playbackRate callback uses the
 			durationDependentKeyframes: null,
 			effectsSource: 'editable',
 			canUpdate: true,
+			effectsSource: 'editable',
 			props: {},
 			effects: [
 				{
@@ -6603,6 +6604,7 @@ test('UV handles in a parent with a playbackRate callback use the parent clock',
 			durationDependentKeyframes: null,
 			effectsSource: 'editable',
 			canUpdate: true,
+			effectsSource: 'editable',
 			props: {},
 			effects: [
 				{
@@ -8714,6 +8716,7 @@ test('Deleting selected keyframes ignores selected easings', async () => {
 			durationDependentKeyframes: null,
 			effectsSource: 'editable',
 			canUpdate: true,
+			effectsSource: 'editable',
 			props: {
 				opacity: {
 					status: 'keyframed',
