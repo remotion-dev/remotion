@@ -41,6 +41,23 @@ const hasAncestorDecoration = (element: Element) => {
 	return false;
 };
 
+const isVisibleCanvas = (element: Element, state: InternalState) => {
+	if (
+		!(element instanceof HTMLCanvasElement) ||
+		!element.width ||
+		!element.height
+	)
+		return false;
+	const style = getComputedStyle(element);
+	return (
+		style.display !== 'none' &&
+		(state.visibility.get(element) ?? element.style.visibility) !== 'hidden' &&
+		style.opacity !== '0' &&
+		element.clientWidth > 0 &&
+		element.clientHeight > 0
+	);
+};
+
 export const drawBackground = async ({
 	layer,
 	blurred,
@@ -451,36 +468,47 @@ export const drawBackground = async ({
 	if (backgroundColor && !isColorTransparent(backgroundColor)) {
 		const x = boundingRect.left - offsetLeft;
 		const y = boundingRect.top - offsetTop;
-		if (
+		const solid =
 			backgroundImage === 'none' &&
 			contextToDraw === context &&
-			backgroundColor.startsWith('rgba(') &&
-			(blurred ||
-				hasPreserve3dParent(element) ||
-				// Chromium composites the overlay separately above a canvas.
-				// WebKit also uses premultiplied colors above ordinary boxes.
-				(!hasCssTransform &&
-					!clipText &&
-					computedStyle.position === 'absolute' &&
-					element.previousElementSibling !== null &&
-					(isWebKit(agent) ||
-						(element.previousElementSibling instanceof HTMLCanvasElement &&
-							/Chrome\/|Chromium\//.test(agent))) &&
-					contextToDraw.getTransform().isIdentity))
-		) {
+			backgroundColor.startsWith('rgba(');
+		const overlay =
+			solid &&
+			!hasCssTransform &&
+			!clipText &&
+			computedStyle.position === 'absolute' &&
+			element.previousElementSibling !== null &&
+			(isWebKit(agent) ||
+				(/Chrome\/|Chromium\//.test(agent) &&
+					isVisibleCanvas(element.previousElementSibling, internalState))) &&
+			contextToDraw.getTransform().isIdentity;
+		if (solid && (blurred || hasPreserve3dParent(element) || overlay)) {
 			// Composited planes blend premultiplied pixels. A direct fill rounds
 			// translucent channels differently when layers overlap.
 			const ctx = internalState.getBackgroundPixel();
 			ctx.clearRect(0, 0, 1, 1);
 			ctx.fillStyle = backgroundColor;
-			ctx.fillRect(0, 0, 1, 1);
-			contextToDraw.drawImage(
-				ctx.canvas,
-				x,
-				y,
-				boundingRect.width,
-				boundingRect.height,
-			);
+			// Chromium combines color alpha and layer opacity before rounding
+			// the overlay pixel. WebKit applies opacity when compositing it.
+			const alpha = contextToDraw.globalAlpha;
+			const combine = overlay && alpha !== 1 && !isWebKit(agent);
+			if (combine) ctx.globalAlpha = alpha;
+			try {
+				ctx.fillRect(0, 0, 1, 1);
+				if (combine) contextToDraw.globalAlpha = 1;
+				contextToDraw.drawImage(
+					ctx.canvas,
+					x,
+					y,
+					boundingRect.width,
+					boundingRect.height,
+				);
+			} finally {
+				if (combine) {
+					ctx.globalAlpha = 1;
+					contextToDraw.globalAlpha = alpha;
+				}
+			}
 		} else {
 			const previous = contextToDraw.fillStyle;
 			contextToDraw.fillStyle = backgroundColor;

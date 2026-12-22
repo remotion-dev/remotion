@@ -397,7 +397,8 @@ export const nestedFillOpacity = {
 } as const;
 
 const CanvasTint = () => {
-	const canvas = useCurrentFrame() === 0;
+	const frame = useCurrentFrame();
+	const canvas = frame === 0 || frame === 2 || frame === 4;
 	return (
 		<AbsoluteFill>
 			{[0.125, 0.33, 0.5, 0.75].map((alpha) => (
@@ -419,8 +420,12 @@ const CanvasTint = () => {
 					) : (
 						<AbsoluteFill style={{backgroundColor: '#3561b4'}} />
 					)}
+					{frame === 3 && <canvas style={{display: 'none'}} />}
 					<AbsoluteFill
-						style={{backgroundColor: 'rgba(102,34,54,' + alpha + ')'}}
+						style={{
+							opacity: frame === 2 ? 0.6 : frame === 4 ? 0.35 : 1,
+							backgroundColor: 'rgba(102,34,54,' + alpha + ')',
+						}}
 					/>
 				</div>
 			))}
@@ -431,6 +436,6 @@ const CanvasTint = () => {
 export const canvasTint = {
 	...solidOpacity,
 	id: 'canvas-tint',
-	durationInFrames: 2,
+	durationInFrames: 5,
 	component: CanvasTint,
 } as const;
