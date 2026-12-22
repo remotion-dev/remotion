@@ -5,10 +5,45 @@ import {
 	type EffectClipboardParam,
 	type KeyframeClipboardData,
 } from '@remotion/studio-shared';
-import type {
-	CanUpdateSequencePropSource,
-	InteractivitySchemaField,
+import {
+	Internals,
+	type CanUpdateSequencePropSource,
+	type InteractivitySchemaField,
+	type PropStatuses,
 } from 'remotion';
+import {projectEffectPropStatuses} from '../../helpers/optimistic-effect-projection';
+import type {TimelineSelection} from './TimelineSelection';
+
+export const statusUnknownMessage =
+	'This layer is still being saved. Try again in a moment.';
+
+export const isStatusUnknown = (
+	selection: TimelineSelection,
+	propStatuses: PropStatuses,
+): boolean => {
+	if (selection.type === 'guide') return false;
+	const {sequenceSubscriptionKey: nodePath, auxiliaryKeys} =
+		selection.nodePathInfo;
+	const key = Internals.makeSequencePropsSubscriptionKey(nodePath);
+	if (propStatuses[key]) return false;
+	const effectIndex =
+		'i' in selection
+			? selection.i
+			: auxiliaryKeys[0] === 'effects'
+				? Number(auxiliaryKeys[1])
+				: null;
+	const status = projectEffectPropStatuses(propStatuses, nodePath)[key];
+	// The projection invents effects without an import path for such a layer.
+	return !(
+		status?.canUpdate &&
+		status.effects.some(
+			(effect) =>
+				effect.effectIndex === effectIndex &&
+				effect.canUpdate &&
+				effect.importPath !== null,
+		)
+	);
+};
 
 const isFiniteNumber = (value: unknown): boolean =>
 	typeof value === 'number' && Number.isFinite(value);

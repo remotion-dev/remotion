@@ -52,6 +52,8 @@ import {callPasteKeyframes} from './call-paste-keyframes';
 import {
 	getClipboardParamValues,
 	getClipboardPasteProblem,
+	isStatusUnknown,
+	statusUnknownMessage,
 } from './clipboard-paste-check';
 import {deleteSelectedTimelineItems} from './delete-selected-timeline-item';
 import {
@@ -144,6 +146,7 @@ export type PasteEffectPropTarget =
 				| 'unsupported'
 				| 'effect-type-mismatch'
 				| 'prop-mismatch'
+				| 'status-unknown'
 				| 'uncopyable'
 				| 'incompatible';
 	  };
@@ -634,6 +637,10 @@ const getPasteEffectPropTargetForSelection = ({
 			selection.nodePathInfo.sequenceSubscriptionKey,
 		)
 	];
+	if (isStatusUnknown(selection, propStatuses)) {
+		return {type: 'status-unknown'};
+	}
+
 	if (!sequenceStatus?.canUpdate) {
 		return {type: 'uncopyable'};
 	}
@@ -807,6 +814,9 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 					return;
 				}
 
+				const isUnknown = selectedItems.some((item) =>
+					isStatusUnknown(item, propStatuses),
+				);
 				const keyframeSelections = selectedItems.filter(
 					(selection) => selection.type === 'keyframe',
 				);
@@ -829,7 +839,9 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 					});
 					if (payload === null) {
 						showNotification(
-							'Select a continuous keyframe range from one property to copy',
+							isUnknown
+								? statusUnknownMessage
+								: 'Select a continuous keyframe range from one property to copy',
 							3000,
 						);
 						return;
@@ -910,7 +922,9 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 					});
 					if (payload === null) {
 						showNotification(
-							'Cannot copy property because its value cannot be copied',
+							isUnknown
+								? statusUnknownMessage
+								: 'Cannot copy property because its value cannot be copied',
 							3000,
 						);
 						return;
@@ -949,7 +963,9 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 					});
 					if (payload === null) {
 						showNotification(
-							'Cannot copy effect prop because its value cannot be copied',
+							isUnknown
+								? statusUnknownMessage
+								: 'Cannot copy effect prop because its value cannot be copied',
 							3000,
 						);
 						return;
@@ -988,7 +1004,9 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 				if (effectClipboardData.type === 'uncopyable') {
 					e.preventDefault();
 					showNotification(
-						'Cannot copy effects because one of them contains values that cannot be copied',
+						isUnknown
+							? statusUnknownMessage
+							: 'Cannot copy effects because one of them contains values that cannot be copied',
 						3000,
 					);
 					return;
@@ -1059,7 +1077,11 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 
 				if (effectClipboardData.type === 'uncopyable') {
 					showNotification(
-						'Cannot cut effects because one of them contains values that cannot be copied',
+						selectedItems.some((item) =>
+							isStatusUnknown(item, propStatusesRef.current),
+						)
+							? statusUnknownMessage
+							: 'Cannot cut effects because one of them contains values that cannot be copied',
 						3000,
 					);
 					return;
@@ -1176,6 +1198,9 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 										'Select one property or keyframe to paste onto',
 										3000,
 									);
+									return;
+								case 'status-unknown':
+									showNotification(statusUnknownMessage, 3000);
 									return;
 								case 'uncopyable':
 									showNotification(
@@ -1296,6 +1321,9 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 										'Select the same property to paste this value',
 										3000,
 									);
+									return;
+								case 'status-unknown':
+									showNotification(statusUnknownMessage, 3000);
 									return;
 								case 'uncopyable':
 									showNotification(
@@ -1482,6 +1510,9 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 										'Select the same effect prop, or an effect with that prop',
 										3000,
 									);
+									return;
+								case 'status-unknown':
+									showNotification(statusUnknownMessage, 3000);
 									return;
 								case 'uncopyable':
 									showNotification(

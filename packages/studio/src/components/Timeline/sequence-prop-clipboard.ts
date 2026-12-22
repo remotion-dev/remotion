@@ -16,6 +16,7 @@ import type {EditorLayer} from '../../helpers/get-timeline-sequence-sort-key';
 import {
 	getClipboardParamValues,
 	getClipboardPasteProblem,
+	isStatusUnknown,
 } from './clipboard-paste-check';
 import {
 	isCallbackKey,
@@ -127,7 +128,12 @@ export type PasteSequencePropTarget =
 			readonly targets: PasteSequencePropEditTarget[];
 	  }
 	| {
-			readonly type: 'none' | 'prop-mismatch' | 'uncopyable' | 'incompatible';
+			readonly type:
+				| 'none'
+				| 'prop-mismatch'
+				| 'status-unknown'
+				| 'uncopyable'
+				| 'incompatible';
 	  };
 
 const getPasteTargetForSelection = ({
@@ -181,6 +187,10 @@ const getPasteTargetForSelection = ({
 		fieldKey,
 		getLayerKeyframeTiming(track.sequence),
 	);
+	if (isStatusUnknown(selection, propStatuses)) {
+		return {type: 'status-unknown'};
+	}
+
 	if (
 		!propStatus ||
 		propStatus.status === 'computed' ||

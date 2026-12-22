@@ -17,7 +17,10 @@ import {
 } from 'remotion';
 import type {EditorLayer} from '../../helpers/get-timeline-sequence-sort-key';
 import {getProjectedEffectPropStatuses} from '../../helpers/optimistic-effect-projection';
-import {getClipboardPasteProblem} from './clipboard-paste-check';
+import {
+	getClipboardPasteProblem,
+	isStatusUnknown,
+} from './clipboard-paste-check';
 import {
 	getEasingSegmentIndex,
 	getKeyframeAtDisplayFrameInRanges,
@@ -352,7 +355,12 @@ export type PasteKeyframeTarget =
 			readonly schema: InteractivitySchema;
 	  }
 	| {
-			readonly type: 'none' | 'multiple' | 'uncopyable' | 'incompatible';
+			readonly type:
+				| 'none'
+				| 'multiple'
+				| 'status-unknown'
+				| 'uncopyable'
+				| 'incompatible';
 	  };
 
 export const getPasteKeyframeTarget = ({
@@ -389,6 +397,12 @@ export const getPasteKeyframeTarget = ({
 	const selection = resolvedSelectedItems[0];
 	if (!selection || getKeyframeFieldIdentity(selection) === null) {
 		return {type: 'none'};
+	}
+
+	if (
+		resolvedSelectedItems.some((item) => isStatusUnknown(item, propStatuses))
+	) {
+		return {type: 'status-unknown'};
 	}
 
 	const resolvedFields = resolvedSelectedItems.map((item) =>
