@@ -207,7 +207,7 @@ The packages of pasted effects have to be [available to the project](/docs/sdk/d
 
 ## Edits that are still being saved
 
-Users copy a layer that they have added a moment ago, or paste right after cutting. `getSourceStatus()` should therefore read the latest files, including edits that are not compiled yet.
+Users copy an effect that they have added a moment ago, or paste right after cutting. `getSourceStatus()` should therefore read the latest files, including edits that are not compiled yet.
 
 If the source of a layer is not known yet, return `null`. The functions then refuse with the reason `source-unknown`, which is different from an effect or a prop that cannot be edited. Suggest trying again in this case.
 
