@@ -12,6 +12,7 @@ import type {
 } from "@remotion/sdk";
 import type { ActionCore } from "../editor/use-editor-actions";
 import { createClipboardActions } from "./clipboard-actions";
+import { createEffectActions } from "./effect-actions";
 
 const filePath = "/Layers.tsx";
 
@@ -161,6 +162,7 @@ const openProject = () => {
           controller: {
             layers: { getSnapshot: getLayers },
             selection: {
+              getSnapshot: () => ({ selectedItems }),
               setSelectedItems: (items: readonly EditorSelectionItem[]) => {
                 selectedItems = items;
               },
@@ -189,6 +191,10 @@ const openProject = () => {
 
   return {
     actions: createClipboardActions(core),
+    deleteEffects: createEffectActions(core).deleteEffects,
+    select: (items: readonly EditorSelectionItem[]) => {
+      selectedItems = items;
+    },
     layer: (name: string): EditorSelectionItem => ({
       type: "sequence",
       nodePathInfo: nodePathInfo(name),
@@ -230,9 +236,9 @@ test("copied effects are appended to a layer in one edit", async () => {
   expect(project.notices).toEqual(["Copied 2 effects."]);
   expect(clipboard.html).toBe("");
 
-  expect(project.actions.pasteOntoItems([project.layer("B")], clipboard)).toBe(
-    true,
-  );
+  expect(
+    await project.actions.pasteOntoItems([project.layer("B")], clipboard),
+  ).toBe(true);
   expect(project.edits()).toBe(1);
   expect(project.compactFile()).toContain(
     'name="B"width={300}effects={[brightness({amount:0.2}),invert({})]}',
@@ -247,7 +253,7 @@ test("cut effects return to their place, and the selected effect stays selected"
   expect(project.deleted).toEqual([items]);
   expect(project.file()).toBe(source);
 
-  project.actions.pasteOntoItems([project.effect("A", 1)], clipboard);
+  await project.actions.pasteOntoItems([project.effect("A", 1)], clipboard);
   expect(project.edits()).toBe(1);
   expect(project.compactFile()).toContain(
     "effects={[brightness({amount:0.2}),brightness({amount:0.2}),invert()",
@@ -297,13 +303,77 @@ test("a second cut while the clipboard is written does not delete the next effec
   expect(project.deleted).toEqual([items]);
 });
 
+test("a paste while the clipboard is written waits for the cut and pastes it", async () => {
+  const project = openProject();
+  await project.actions.cutItems([project.effect("A", 0)], project.deleteItems);
+  const older = clipboard;
+  let finish = () => {};
+  writing = new Promise((resolve) => {
+    finish = resolve;
+  });
+
+  const items = [project.effect("A", 1)];
+  project.select(items);
+  const cut = project.actions.cutItems(items, project.deleteEffects);
+  const paste = project.actions.pasteOntoItems(items, older);
+  expect(project.edits()).toBe(0);
+  finish();
+  await cut;
+  expect(await paste).toBe(true);
+  expect(project.edits()).toBe(2);
+  expect(project.compactFile()).toContain(
+    "effects={[brightness({amount:0.2}),invert({}),brightness({amount:interpolate(",
+  );
+  expect(project.selection()).toEqual([project.layer("A")]);
+
+  // The layer that was selected after the shortcut is still the target.
+  const cutAgain = project.actions.cutItems(items, project.deleteEffects);
+  const pasteOntoB = project.actions.pasteOntoItems(
+    [project.layer("B")],
+    older,
+  );
+  await cutAgain;
+  expect(await pasteOntoB).toBe(true);
+  expect(project.compactFile()).toContain(
+    'name="B"width={300}effects={[invert({})]}',
+  );
+  expect(project.selection()).toEqual([project.layer("B")]);
+});
+
+test("a paste while a cut fails uses the clipboard that is still there", async () => {
+  const project = openProject();
+  await project.actions.copyItems([project.effect("D", 0)]);
+  const older = clipboard;
+  const items = [project.effect("A", 1)];
+  writing = Promise.reject(new Error("Denied"));
+  const cut = project.actions.cutItems(items, project.deleteEffects);
+  const paste = project.actions.pasteOntoItems([project.layer("B")], older);
+  await cut;
+  expect(await paste).toBe(true);
+  expect(project.edits()).toBe(1);
+  expect(project.compactFile()).toContain(
+    'name="B"width={300}effects={[brightness({amount:0.5})]}',
+  );
+});
+
+test("copying says what was copied, or why it failed", async () => {
+  const project = openProject();
+  await project.actions.copyItems([project.effect("A", 0)]);
+  writing = Promise.reject(new Error("Denied"));
+  await project.actions.copyItems([project.effect("A", 0)]);
+  expect(project.notices).toEqual([
+    "Copied the effect.",
+    "Error: Could not copy: Denied",
+  ]);
+});
+
 test("a value is pasted onto several layers in one edit", async () => {
   const project = openProject();
   await project.actions.copyItems([project.prop("B", "width")]);
   expect(project.notices).toEqual(["Copied the value."]);
 
   expect(
-    project.actions.pasteOntoItems(
+    await project.actions.pasteOntoItems(
       [project.layer("A"), project.layer("C")],
       clipboard,
     ),
@@ -316,7 +386,7 @@ test("keyframes are pasted onto effects of several layers although the first one
   const project = openProject();
   await project.actions.copyItems([project.effectProp("A", 2)]);
   expect(
-    project.actions.pasteOntoItems(
+    await project.actions.pasteOntoItems(
       [project.effect("C", 0), project.effect("C", 1), project.effect("D", 0)],
       clipboard,
     ),
@@ -330,7 +400,7 @@ test("a refused paste changes nothing and says why", async () => {
   const project = openProject();
   await project.actions.copyItems([project.effect("A", 0)]);
   expect(
-    project.actions.pasteOntoItems(
+    await project.actions.pasteOntoItems(
       [project.layer("B"), project.layer("C")],
       clipboard,
     ),
@@ -341,7 +411,7 @@ test("a refused paste changes nothing and says why", async () => {
 
   const { length } = project.notices;
   expect(
-    project.actions.pasteOntoItems([project.layer("B")], {
+    await project.actions.pasteOntoItems([project.layer("B")], {
       text: "Some text",
       html: "",
     }),

@@ -75,6 +75,8 @@ export const cutSelection = async (controller: EditorController, project: Codemo
 
 Delete only after the clipboard was written. If writing fails, nothing is lost. Effects are deleted by their position, so ignore the shortcut while an earlier cut is still being written.
 
+A paste in the meantime has to wait until the cut effects are deleted, and then use the `text` and the `html` of the cut. The `paste` event may still contain the older content of the clipboard.
+
 When cut effects are pasted onto the layer that they come from, [`getTimelinePaste()`](/docs/sdk/get-timeline-paste) returns them to their former positions.
 
 `getTimelineCut()` does not change the source code.

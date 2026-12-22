@@ -446,7 +446,7 @@ export const useEditorShortcuts = ({
           void actions.cutItems(selectedItems, deleteItems);
           break;
         case "paste":
-          actions.pasteOntoItems(selectedItems, event);
+          void actions.pasteOntoItems(selectedItems, event);
           break;
         default:
           throw new Error(`Unexpected event: ${event satisfies never}`);

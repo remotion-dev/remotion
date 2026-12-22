@@ -41,7 +41,11 @@ export const createClipboardActions = (core: ActionCore) => {
       nodePath: sequenceSubscriptionKey.nodePath,
     });
 
-  let isWritingCut = false;
+  /** The cut that is being written to the clipboard. `null` once it failed. */
+  let writingCut: Promise<{
+    items: readonly EditorSelectionItem[];
+    clipboard: { text: string; html: string };
+  } | null> | null = null;
 
   return {
     copyItems: async (selectedItems: readonly EditorSelectionItem[]) => {
@@ -74,7 +78,7 @@ export const createClipboardActions = (core: ActionCore) => {
       deleteItems: (items: readonly EditorSelectionItem[]) => void,
     ) => {
       // Effects are deleted by index, so a second cut would delete the next one.
-      if (isWritingCut) return;
+      if (writingCut !== null) return;
       const cut = getTimelineCut({
         selectedItems,
         layers: getLayers(),
@@ -86,25 +90,40 @@ export const createClipboardActions = (core: ActionCore) => {
         return;
       }
 
-      isWritingCut = true;
-      try {
-        await navigator.clipboard.write([
-          new ClipboardItem({
-            "text/plain": new Blob([cut.text], { type: "text/plain" }),
-            "text/html": new Blob([cut.html], { type: "text/html" }),
-          }),
-        ]);
-        deleteItems(cut.selectedItems);
-      } catch (error) {
-        notifyError(new Error(`Could not cut: ${getErrorMessage(error)}`));
-      } finally {
-        isWritingCut = false;
-      }
+      const { text, html } = cut;
+      const writeAndDelete = async () => {
+        try {
+          await navigator.clipboard.write([
+            new ClipboardItem({
+              "text/plain": new Blob([text], { type: "text/plain" }),
+              "text/html": new Blob([html], { type: "text/html" }),
+            }),
+          ]);
+          deleteItems(cut.selectedItems);
+          return { items: selectedItems, clipboard: { text, html } };
+        } catch (error) {
+          notifyError(new Error(`Could not cut: ${getErrorMessage(error)}`));
+          return null;
+        }
+      };
+      writingCut = writeAndDelete().finally(() => {
+        writingCut = null;
+      });
+      await writingCut;
     },
-    pasteOntoItems: (
-      selectedItems: readonly EditorSelectionItem[],
-      clipboard: { text: string; html: string },
+    pasteOntoItems: async (
+      itemsAtPaste: readonly EditorSelectionItem[],
+      clipboardAtPaste: { text: string; html: string },
     ) => {
+      // The event still has the older clipboard, and the cut deletes by index.
+      const cut = writingCut === null ? null : await writingCut;
+      const clipboard = cut?.clipboard ?? clipboardAtPaste;
+      // The cut selected the layer instead of the deleted effects.
+      const selectedItems =
+        cut?.items === itemsAtPaste
+          ? (ref.current.host?.controller.selection.getSnapshot()
+              .selectedItems ?? [])
+          : itemsAtPaste;
       const paste = getTimelinePaste({
         ...clipboard,
         selectedItems,
