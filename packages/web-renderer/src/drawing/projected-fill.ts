@@ -138,7 +138,7 @@ export type ProjectedPanel = {
 				x: number;
 				y: number;
 			};
-			color?: string;
+			color: string | null;
 	  }
 );
 type PanelInput = ProjectedPanel & {rgb: number[]};
@@ -608,7 +608,7 @@ export const makeProjectedFill = (signal: AbortSignal | null) => {
 				return false;
 			const inputs: PanelInput[] = [];
 			for (const panel of panels) {
-				if (panel.color === undefined) {
+				if (panel.color === null) {
 					inputs.push({...panel, opacity: 0, rgb: [0, 0, 0]});
 					continue;
 				}

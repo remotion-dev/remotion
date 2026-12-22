@@ -1825,7 +1825,7 @@ export const processNode = async ({
 							color:
 								bitmap && computedStyle.backgroundColor.startsWith('rgb(')
 									? computedStyle.backgroundColor
-									: undefined,
+									: null,
 							texture: bitmap
 								? {canvas: bitmap, x: 0, y: 0}
 								: {canvas: drawable, x, y},
