@@ -32,7 +32,7 @@ import {setOverflow} from './overflow';
 import {hasScrollableOverflow, parseOverflowClipMargin} from './overflow-clip';
 import {needsPremultipliedGradient} from './parse-linear-gradient';
 import {canRoundBackdrop} from './round-backdrop';
-import {drawRoundedFill} from './rounded-fill';
+import {drawRoundedFill, hasRepeatingGradient} from './rounded-fill';
 import {setTransform} from './transform';
 import {transformDOMRect} from './transform-rect-with-matrix';
 
@@ -765,7 +765,7 @@ export const drawElement = async ({
 	const filtered =
 		internalState.filteredLayer === element &&
 		computedStyle.filter.includes('blur(');
-	// Reuse the CSS background raster for varying-alpha stops. The box
+	// Reuse the CSS background raster for repeating gradients and varying-alpha stops. The box
 	// paints only its own background, so children can still paint separately.
 	const nativeGradient =
 		backgroundImage !== 'none' &&
@@ -775,7 +775,8 @@ export const drawElement = async ({
 		computedStyle.borderRadius === '0px' &&
 		computedStyle.borderWidth === '0px' &&
 		computedStyle.backgroundClip === 'border-box' &&
-		needsPremultipliedGradient(backgroundImage);
+		(hasRepeatingGradient(backgroundImage) ||
+			needsPremultipliedGradient(backgroundImage));
 	const needsInlinePath = outlined
 		? computedStyle.outlineStyle === 'solid' &&
 			computedStyle.borderRadius === '0px' &&

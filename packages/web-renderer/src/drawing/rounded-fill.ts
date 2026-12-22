@@ -1,5 +1,10 @@
 import type {BorderRadiusCorners} from './border-radius';
+import {drawImageThroughReadbackCanvas} from './draw-dom-element';
 import {hasLocalLayers} from './inset-paint';
+import {isWebKit} from './opacity';
+
+export const hasRepeatingGradient = (image: string) =>
+	/repeating-(linear|radial|conic)-gradient\(/.test(image);
 
 const cache = new WeakMap<Element, {key: string; image: HTMLImageElement}>();
 
@@ -77,9 +82,10 @@ export const drawRoundedFill = async ({
 		style.mixBlendMode !== 'normal' ||
 		!/^rgba?\(/.test(style.backgroundColor) ||
 		![width, height, left, top].every(Number.isInteger) ||
-		!/Chrome\/|Chromium\//.test(
-			element.ownerDocument.defaultView?.navigator.userAgent ?? '',
-		) ||
+		(!hasRepeatingGradient(style.backgroundImage) &&
+			!/Chrome\/|Chromium\//.test(
+				element.ownerDocument.defaultView?.navigator.userAgent ?? '',
+			)) ||
 		// The compositor applies group opacity after painting the fill and text.
 		// Only reject opacity that is already on this canvas.
 		ctx.globalAlpha !== 1
@@ -161,11 +167,16 @@ export const drawRoundedFill = async ({
 	const zoom = element.currentCSSZoom ?? 1;
 	const simple = !cssBox && uniform && /^rgb\(\d+, \d+, \d+\)$/.test(color);
 	// Paint the border, outline and fill together so they share antialiased edges.
+	// WebKit clips the contents of foreignObject to its viewport. Paint
+	// at the local origin there and position the image when drawing it.
+	const local = cssBox && isWebKit(navigator.userAgent);
+	const paintLeft = local ? 0 : left;
+	const paintTop = local ? 0 : top;
 	const layers = cssBox
 		? {
 				position: 'absolute',
-				left: left / zoom + 'px',
-				top: top / zoom + 'px',
+				left: paintLeft / zoom + 'px',
+				top: paintTop / zoom + 'px',
 				color: style.color,
 				border: bordered ? style.border : undefined,
 				outline: style.outline,
@@ -245,7 +256,7 @@ export const drawRoundedFill = async ({
 			paint = `<foreignObject overflow="visible" width="${width}" height="${height}">${new XMLSerializer().serializeToString(root)}</foreignObject>`;
 		}
 
-		const markup = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${cssBox ? left - outset : 0} ${cssBox ? top - outset : 0} ${paintWidth} ${paintHeight}">${paint}</svg>`;
+		const markup = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${cssBox ? paintLeft - outset : 0} ${cssBox ? paintTop - outset : 0} ${paintWidth} ${paintHeight}">${paint}</svg>`;
 		image = new Image();
 		image.src = 'data:image/svg+xml,' + encodeURIComponent(markup);
 		try {
@@ -256,6 +267,24 @@ export const drawRoundedFill = async ({
 
 		cache.set(element, {key, image});
 	}
+
+	// WebKit dithers gradients drawn directly to an accelerated canvas.
+	// CSS uses that sampling for repeated tiles, but not a single fill.
+	if (
+		local &&
+		!slices &&
+		!outset &&
+		(style.backgroundRepeat === 'no-repeat' ||
+			(style.backgroundSize === 'auto' &&
+				style.backgroundPosition === '0% 0%')) &&
+		drawImageThroughReadbackCanvas({
+			preserveOrigin: style.backgroundImage.includes('conic-gradient('),
+			context: ctx,
+			drawable: image,
+			fitted: rect,
+		})
+	)
+		return true;
 
 	if (slices) {
 		let x = 0;
