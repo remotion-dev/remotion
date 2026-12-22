@@ -167,48 +167,13 @@ test('playbackRate rejects invalid values and animation while allowing a paused 
 	expect(() => view.rerender(content(7, 3))).toThrow(/must be constant/);
 });
 
-test('a Studio edit can change the playbackRate of a parent and a nested dormant sequence together', () => {
-	const content = (frame: number, playbackRate: number) => (
-		<Internals.RemotionEnvironmentContext
-			value={{
-				isRendering: false,
-				isClientSideRendering: false,
-				isPlayer: false,
-				isStudio: true,
-				isReadOnlyStudio: false,
-			}}
-		>
-			<WrapSequenceContext currentFrame={frame}>
-				<Sequence
-					name="Parent"
-					from={20}
-					durationInFrames={100}
-					playbackRate={playbackRate}
-				>
-					<Sequence
-						name="Child"
-						from={10}
-						durationInFrames={60}
-						playbackRate={playbackRate}
-					>
-						<Clock />
-					</Sequence>
-				</Sequence>
-			</WrapSequenceContext>
-		</Internals.RemotionEnvironmentContext>
-	);
+const withStudio = (run: () => void) => {
 	const previousHook = Reflect.get(window, '__REACT_DEVTOOLS_GLOBAL_HOOK__');
 	Reflect.set(window, '__REACT_DEVTOOLS_GLOBAL_HOOK__', {
 		[CommittedMetadataInternals.installationMarker]: true,
 	});
 	try {
-		const view = render(content(0, 2));
-		expect(view.container.textContent).toBe('Frame 0, duration 60');
-		view.rerender(content(0, 1));
-		view.rerender(content(30, 1));
-		expect(view.getByText('Frame 0, duration 60')).toBeTruthy();
-		view.rerender(content(40, 1));
-		expect(view.getByText('Frame 10, duration 60')).toBeTruthy();
+		run();
 	} finally {
 		cleanup();
 		if (previousHook === undefined) {
@@ -217,45 +182,216 @@ test('a Studio edit can change the playbackRate of a parent and a nested dormant
 			Reflect.set(window, '__REACT_DEVTOOLS_GLOBAL_HOOK__', previousHook);
 		}
 	}
+};
+
+const Studio = ({
+	frame,
+	children,
+}: {
+	readonly frame: number;
+	readonly children: ReactNode;
+}) => (
+	<Internals.RemotionEnvironmentContext
+		value={{
+			isRendering: false,
+			isClientSideRendering: false,
+			isPlayer: false,
+			isStudio: true,
+			isReadOnlyStudio: false,
+		}}
+	>
+		<WrapSequenceContext currentFrame={frame}>{children}</WrapSequenceContext>
+	</Internals.RemotionEnvironmentContext>
+);
+
+test('a Studio edit can change the playbackRate of a parent and a nested dormant sequence together', () => {
+	const content = (frame: number, playbackRate: number) => (
+		<Studio frame={frame}>
+			<Sequence
+				name="Parent"
+				from={20}
+				durationInFrames={100}
+				playbackRate={playbackRate}
+			>
+				<Sequence
+					name="Child"
+					from={10}
+					durationInFrames={60}
+					playbackRate={playbackRate}
+				>
+					<Clock />
+				</Sequence>
+			</Sequence>
+		</Studio>
+	);
+	withStudio(() => {
+		const view = render(content(0, 2));
+		expect(view.container.textContent).toBe('Frame 0, duration 60');
+		view.rerender(content(0, 1));
+		view.rerender(content(30, 1));
+		expect(view.getByText('Frame 0, duration 60')).toBeTruthy();
+		view.rerender(content(40, 1));
+		expect(view.getByText('Frame 10, duration 60')).toBeTruthy();
+	});
 });
 
-test('an edit can change the playbackRate of a parent and a nested premounted sequence together', () => {
+test('a Studio edit can change the playbackRate of a parent and a nested premounted sequence together', () => {
 	const content = (frame: number, playbackRate: number) => (
-		<Internals.RemotionEnvironmentContext
-			value={{
-				isRendering: false,
-				isClientSideRendering: false,
-				isPlayer: true,
-				isStudio: false,
-				isReadOnlyStudio: false,
-			}}
-		>
-			<WrapSequenceContext currentFrame={frame}>
+		<Studio frame={frame}>
+			<Sequence
+				from={20}
+				durationInFrames={100}
+				playbackRate={playbackRate}
+				premountFor={30}
+			>
 				<Sequence
-					from={20}
-					durationInFrames={100}
+					from={10}
+					durationInFrames={60}
 					playbackRate={playbackRate}
 					premountFor={30}
 				>
-					<Sequence
-						from={10}
-						durationInFrames={60}
-						playbackRate={playbackRate}
-						premountFor={30}
-					>
+					<Clock />
+				</Sequence>
+			</Sequence>
+		</Studio>
+	);
+	withStudio(() => {
+		const view = render(content(0, 2));
+		expect(view.getByText('Frame 0, duration 60')).toBeTruthy();
+		view.rerender(content(0, 1));
+		view.rerender(content(30, 1));
+		expect(view.getByText('Frame 0, duration 60')).toBeTruthy();
+		view.rerender(content(40, 1));
+		expect(view.getByText('Frame 10, duration 60')).toBeTruthy();
+	});
+});
+
+test('a Studio edit can change nested playbackRates while a sequence inside a visible parent premounts', () => {
+	const content = (frame: number, playbackRate: number) => (
+		<Studio frame={frame}>
+			<Sequence durationInFrames={100} playbackRate={playbackRate}>
+				<Sequence
+					from={10}
+					durationInFrames={60}
+					playbackRate={playbackRate}
+					premountFor={30}
+				>
+					<Clock />
+				</Sequence>
+			</Sequence>
+		</Studio>
+	);
+	withStudio(() => {
+		const view = render(content(0, 2));
+		view.rerender(content(0, 1));
+		view.rerender(content(1, 1));
+		expect(view.container.textContent).toBe('Frame 0, duration 60');
+	});
+
+	const parentPremounts = (frame: number, playbackRate: number) => (
+		<Studio frame={frame}>
+			<Sequence durationInFrames={100} playbackRate={playbackRate}>
+				<Sequence
+					from={20}
+					durationInFrames={60}
+					playbackRate={playbackRate}
+					premountFor={30}
+				>
+					<Sequence durationInFrames={60} playbackRate={playbackRate}>
 						<Clock />
 					</Sequence>
 				</Sequence>
-			</WrapSequenceContext>
-		</Internals.RemotionEnvironmentContext>
+			</Sequence>
+		</Studio>
 	);
-	const view = render(content(0, 2));
-	expect(view.getByText('Frame 0, duration 60')).toBeTruthy();
-	view.rerender(content(0, 1));
-	view.rerender(content(30, 1));
-	expect(view.getByText('Frame 0, duration 60')).toBeTruthy();
-	view.rerender(content(40, 1));
-	expect(view.getByText('Frame 10, duration 60')).toBeTruthy();
+	withStudio(() => {
+		const view = render(parentPremounts(0, 2));
+		view.rerender(parentPremounts(0, 1));
+		view.rerender(parentPremounts(1, 1));
+		expect(view.container.textContent).toBe('Frame 0, duration 60');
+	});
+});
+
+test('a Studio edit can change the playbackRate of a parent and a nested postmounted sequence together', () => {
+	const childPostmounts = (frame: number, playbackRate: number) => (
+		<Studio frame={frame}>
+			<Sequence durationInFrames={200} playbackRate={playbackRate}>
+				<Sequence
+					from={10}
+					durationInFrames={20}
+					playbackRate={playbackRate}
+					postmountFor={60}
+				>
+					<Clock />
+				</Sequence>
+			</Sequence>
+		</Studio>
+	);
+	withStudio(() => {
+		const view = render(childPostmounts(35, 2));
+		expect(view.container.textContent).toBe('Frame 18, duration 20');
+		view.rerender(childPostmounts(35, 1));
+		view.rerender(childPostmounts(36, 1));
+		expect(view.container.textContent).toBe('Frame 19, duration 20');
+		view.rerender(childPostmounts(25, 1));
+		expect(view.container.textContent).toBe('Frame 15, duration 20');
+	});
+
+	const parentPostmounts = (frame: number, playbackRate: number) => (
+		<Studio frame={frame}>
+			<Sequence
+				durationInFrames={20}
+				playbackRate={playbackRate}
+				postmountFor={60}
+			>
+				<Sequence from={2} durationInFrames={60} playbackRate={playbackRate}>
+					<Clock />
+				</Sequence>
+			</Sequence>
+		</Studio>
+	);
+	withStudio(() => {
+		const view = render(parentPostmounts(30, 2));
+		expect(view.container.textContent).toBe('Frame 32, duration 60');
+		view.rerender(parentPostmounts(30, 1));
+		view.rerender(parentPostmounts(31, 1));
+		expect(view.container.textContent).toBe('Frame 17, duration 60');
+	});
+});
+
+test('a visible premountable sequence still requires a constant playbackRate and loopBehavior', () => {
+	const content = (
+		frame: number,
+		playbackRate: number,
+		loopBehavior: 'repeat' | 'extend',
+	) => (
+		<Studio frame={frame}>
+			<Sequence
+				from={10}
+				durationInFrames={20}
+				playbackRate={playbackRate}
+				premountFor={30}
+				postmountFor={30}
+				loop
+				loopBehavior={loopBehavior}
+			>
+				<Clock />
+			</Sequence>
+		</Studio>
+	);
+	withStudio(() => {
+		const view = render(content(15, 2, 'repeat'));
+		expect(view.getByText('Frame 10, duration 20')).toBeTruthy();
+		expect(() => view.rerender(content(16, 3, 'repeat'))).toThrow(
+			/must be constant/,
+		);
+	});
+	withStudio(() => {
+		const view = render(content(15, 2, 'repeat'));
+		expect(() => view.rerender(content(16, 2, 'extend'))).toThrow(
+			/must be constant/,
+		);
+	});
 });
 
 // Sequence boundary stability: frame updates must reach children and registration
