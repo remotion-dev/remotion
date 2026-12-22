@@ -1,4 +1,5 @@
 import type {InternalState} from '../internal-state';
+import {splitAtTopLevel} from './background-image-rect';
 import type {ObjectFitResult} from './calculate-object-fit';
 import {
 	calculateObjectFit,
@@ -17,10 +18,11 @@ import {parseFilterOutsets} from './filter-outsets';
 import {fitSvgIntoItsContainer} from './fit-svg-into-its-dimensions';
 import {hasGeneratedBoxes} from './generated-boxes';
 import {isColorTransparent} from './get-background-fill';
-import {getContentBox} from './get-padding-box';
+import {getContentBox, getPaddingBox} from './get-padding-box';
 import {hasHardImageEdges} from './has-hard-image-edges';
 import {hasTranslatedBounds} from './has-translated-bounds';
 import {isPlainBox} from './opacity';
+import {parseLinearGradient} from './parse-linear-gradient';
 import {turnSvgIntoDrawable} from './turn-svg-into-drawable';
 
 const getReadableImageError = (
@@ -279,10 +281,45 @@ const getCanvasSpans = ({
 	return spans;
 };
 
+const hasTransparentMask = (image: string) =>
+	Boolean(
+		image &&
+		image !== 'none' &&
+		splitAtTopLevel(image, ',').every(
+			(layer) =>
+				layer.trim().startsWith('linear-gradient(') &&
+				parseLinearGradient(layer.trim())?.colorStops.every((stop) =>
+					isColorTransparent(stop.color),
+				),
+		),
+	);
+
 type IsCulled = (
 	element: HTMLElement | SVGElement,
 	style: CSSStyleDeclaration,
 ) => boolean;
+
+// Ranges use viewport coordinates. Scale the padding box with its
+// border box so a parent zoom also scales the clipped border widths.
+const getOverflowBounds = (box: Element, style: CSSStyleDeclaration) => {
+	const rect = box.getBoundingClientRect();
+	if (!(box instanceof HTMLElement) || style.borderWidth === '0px') return rect;
+	const {offsetWidth, offsetHeight} = box;
+	if (!offsetWidth || !offsetHeight) return rect;
+	const padding = getPaddingBox(
+		new DOMRect(0, 0, offsetWidth, offsetHeight),
+		style,
+		1,
+	);
+	const sx = rect.width / offsetWidth;
+	const sy = rect.height / offsetHeight;
+	return new DOMRect(
+		rect.x + padding.x * sx,
+		rect.y + padding.y * sy,
+		Math.max(0, padding.width * sx),
+		Math.max(0, padding.height * sy),
+	);
+};
 
 // A range has layout even if the entire fragment falls outside a clipped box.
 const intersectsOverflow = (rect: DOMRect, host: Element, parent: Element) => {
@@ -294,15 +331,15 @@ const intersectsOverflow = (rect: DOMRect, host: Element, parent: Element) => {
 			style.display !== 'inline' &&
 			(style.overflowX !== 'visible' || style.overflowY !== 'visible')
 		) {
-			const bounds = box.getBoundingClientRect();
+			const clip = getOverflowBounds(box, style);
 			if (style.overflowX !== 'visible') {
-				left = Math.max(left, bounds.left);
-				right = Math.min(right, bounds.right);
+				left = Math.max(left, clip.left);
+				right = Math.min(right, clip.right);
 			}
 
 			if (style.overflowY !== 'visible') {
-				top = Math.max(top, bounds.top);
-				bottom = Math.min(bottom, bounds.bottom);
+				top = Math.max(top, clip.top);
+				bottom = Math.min(bottom, clip.bottom);
 			}
 
 			if (left >= right || top >= bottom) return false;
@@ -332,6 +369,7 @@ const inspectCanvasParent = (
 				const style = getComputedStyle(node);
 				if (
 					style.display === 'none' ||
+					hasTransparentMask(style.maskImage) ||
 					((style.backfaceVisibility === 'hidden' ||
 						style.clipPath !== 'none') &&
 						(node instanceof HTMLElement || node instanceof SVGElement) &&

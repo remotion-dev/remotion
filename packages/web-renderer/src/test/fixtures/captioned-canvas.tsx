@@ -40,11 +40,13 @@ const CaptionedCanvas = () => {
 					style={{
 						display: 'block',
 						objectFit:
-							frame >= 8 && frame < 25 && frame !== 18 ? 'fill' : 'cover',
+							frame >= 8 && (frame < 25 || frame >= 28) && frame !== 18
+								? 'fill'
+								: 'cover',
 					}}
 				/>
 				{(frame >= 5 && frame < 8) ||
-				(frame >= 12 && frame < 25 && frame !== 18) ? (
+				(frame >= 12 && (frame < 25 || frame >= 28) && frame !== 18) ? (
 					<AbsoluteFill style={{backgroundColor: '#16264b55'}} />
 				) : null}
 				{frame >= 10 && frame <= 11 ? (
@@ -80,7 +82,45 @@ const CaptionedCanvas = () => {
 						<span>Reveal</span>
 					</div>
 				) : null}
-				{frame >= 25 ? (
+				{frame === 28 ? (
+					<div
+						style={{
+							position: 'absolute',
+							top: 0,
+							left: 0,
+							width: 100,
+							height: 40,
+							maskImage: 'linear-gradient(transparent, transparent)',
+						}}
+					>
+						Masked
+					</div>
+				) : null}
+				{frame === 29 ? (
+					<div
+						style={{
+							position: 'absolute',
+							top: 0,
+							left: 0,
+							width: 100,
+							height: 40,
+							overflow: 'hidden',
+							borderTop: '40px solid transparent',
+						}}
+					>
+						<span
+							style={{
+								position: 'absolute',
+								top: -38,
+								left: 0,
+								font: '14px Arial',
+							}}
+						>
+							Behind border
+						</span>
+					</div>
+				) : null}
+				{frame >= 25 && frame < 28 ? (
 					<div
 						ref={(node) => {
 							if (node && frame === 26 && !node.hasChildNodes())
@@ -169,6 +209,6 @@ export const captionedCanvas = {
 	width: 640,
 	height: 360,
 	fps: 30,
-	durationInFrames: 28,
+	durationInFrames: 30,
 	component: CaptionedCanvas,
 } as const;
