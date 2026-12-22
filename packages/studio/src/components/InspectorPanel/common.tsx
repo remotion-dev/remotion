@@ -221,7 +221,11 @@ export const InspectorBackAction: React.FC<{
 
 export const InspectorMessage: React.FC<{
 	readonly children: React.ReactNode;
-}> = ({children}) => <div style={centeredMessage}>{children}</div>;
+}> = ({children}) => (
+	<div style={centeredMessage}>
+		<span>{children}</span>
+	</div>
+);
 
 export const InspectorDetailRow: React.FC<{
 	readonly label: React.ReactNode | ((hovered: boolean) => React.ReactNode);

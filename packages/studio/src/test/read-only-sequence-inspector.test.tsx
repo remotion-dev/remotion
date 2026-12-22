@@ -178,14 +178,11 @@ test('read-only Studio shows the runtime values of several selected layers inste
 	});
 	expect(getShownRows()).toEqual(['Volume', 'Mixed', 'Amount', '3.0']);
 	expect(screen.queryByText('Loading…')).toBeNull();
-	expect(
-		screen.getByText(
-			(_, element) =>
-				element?.textContent ===
-				'This Studio is read-only. To edit, run remotion studio.',
-		),
-	).toBeTruthy();
-	expect(screen.getByText('remotion studio').tagName).toBe('CODE');
+	const command = screen.getByText('remotion studio');
+	expect(command.tagName).toBe('CODE');
+	expect(command.parentElement?.textContent).toBe(
+		'This Studio is read-only. To edit, run remotion studio.',
+	);
 });
 
 test('read-only Studio shows the runtime values of one selected layer', async () => {
