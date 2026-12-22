@@ -15,7 +15,10 @@ import {
 	getRootFileForProject,
 } from './internals';
 import {
+	composeSequenceNodePathRemappings,
 	getKeyframeSourceLocationRemappings,
+	getRemappedNodePath,
+	getStructuralSourceLocationRemappings,
 	getUnchangedStructureRemappings,
 } from './node-references';
 import {resolveOpenTimelineMedia} from './open-timeline/generate';
@@ -253,7 +256,10 @@ export const CodemodsInternals = {
 	getFolderFile,
 	getGoogleFontImports,
 	getJsxSourceLocation,
+	composeSequenceNodePathRemappings,
 	getKeyframeSourceLocationRemappings,
+	getRemappedNodePath,
+	getStructuralSourceLocationRemappings,
 	getUnchangedStructureRemappings,
 	getKeyframeInterpolationFunctionForCallee,
 	getRootFileForProject,

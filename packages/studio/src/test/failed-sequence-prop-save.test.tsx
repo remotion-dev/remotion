@@ -274,7 +274,11 @@ test('after a failed caption save, the next caption edit saves against the sourc
 			}
 
 			savedPatches.push(request.captionPatches?.[0]?.patches[0]?.before.text);
-			return Promise.resolve({canUpdate: true, results: []});
+			return Promise.resolve({
+				canUpdate: true,
+				results: [],
+				nodePathMutation: null,
+			});
 		},
 	});
 
@@ -374,7 +378,8 @@ test('a failed save does not hide a later save on the same layer', async () => {
 				if (request.edits[0]?.key === 'name') {
 					failRename = () => reject(new Error('EACCES: permission denied'));
 				} else {
-					saveFreeze = () => resolve({canUpdate: true, results: []});
+					saveFreeze = () =>
+						resolve({canUpdate: true, results: [], nodePathMutation: null});
 				}
 			}),
 	});
@@ -504,7 +509,11 @@ test('a failed save of one effect does not keep its value when a save of another
 					settlers.set(request.effectIndex, () =>
 						request.effectIndex === 0
 							? reject(new Error('EACCES: permission denied'))
-							: resolve(effect(1, 4)),
+							: resolve({
+									...effect(1, 4),
+									sequenceNodePath: request.sequenceNodePath,
+									nodePathMutation: null,
+								}),
 					);
 				}),
 		},

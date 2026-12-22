@@ -1,5 +1,6 @@
 import {afterAll, beforeAll, describe, expect, it} from 'bun:test';
-import {availableParallelism} from 'node:os';
+import {mkdtempSync, rmSync} from 'node:fs';
+import {availableParallelism, tmpdir} from 'node:os';
 import path from 'node:path';
 import {
 	openBrowser,
@@ -20,7 +21,6 @@ const NESTED_SEQUENCE_FIXTURE_ID = 'gsap-nested-sequence';
 const PARITY_FIXTURE_ID = 'gsap-parity';
 
 const exampleDir = path.resolve(__dirname, '..', '..', '..', 'example');
-const serveUrl = path.join(exampleDir, 'build');
 const shuffledFrames = [105, 0, 195, 45, 150, 15, 75];
 const rendererConcurrency = Math.min(8, availableParallelism());
 
@@ -56,14 +56,24 @@ const pixelAt = (buffer: Buffer, x: number, y: number) => {
 describe('GSAP renderer parity', () => {
 	let composition: Awaited<ReturnType<typeof selectComposition>>;
 	let browser: HeadlessBrowser;
+	let serveUrl: string;
 
 	beforeAll(async () => {
-		// In CI, the example project is already bundled.
-		if (!process.env.CI) {
-			await execa('bun', ['x', 'remotion', 'bundle'], {
-				cwd: exampleDir,
-			});
-		}
+		// Keep the same GSAP compositions as Studio without transferring the entire
+		// example project for every page opened by the concurrent renders.
+		serveUrl = mkdtempSync(path.join(tmpdir(), 'remotion-gsap-'));
+		await execa(
+			'bun',
+			[
+				'x',
+				'remotion',
+				'bundle',
+				'src/Gsap/parity-entry.ts',
+				'--out-dir',
+				serveUrl,
+			],
+			{cwd: exampleDir},
+		);
 
 		browser = await openBrowser('chrome', {logLevel: 'warn'});
 		composition = await selectComposition({
@@ -74,7 +84,11 @@ describe('GSAP renderer parity', () => {
 	});
 
 	afterAll(async () => {
-		await browser?.close({silent: false});
+		try {
+			await browser?.close({silent: false});
+		} finally {
+			if (serveUrl) rmSync(serveUrl, {recursive: true, force: true});
+		}
 	});
 
 	const renderFrameMap = async (

@@ -1,0 +1,96 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-web-renderer-web-renderer-controller.png
+id: web-renderer-controller
+title: webRendererController()
+crumb: '@remotion/web-renderer'
+---
+
+# webRendererController()<AvailableFrom v="4.0.552" />
+
+Creates a controller to pause, resume or cancel a render.  
+Every [`renderMediaOnWeb()`](/docs/web-renderer/render-media-on-web#controller) call needs its own controller.
+
+```ts twoslash title="Start a render with a controller"
+const composition = {
+  component: () => null,
+  durationInFrames: 300,
+  fps: 30,
+  width: 1920,
+  height: 1080,
+  id: 'my-composition',
+};
+
+// ---cut---
+import {renderMediaOnWeb, webRendererController} from '@remotion/web-renderer';
+
+const controller = webRendererController();
+
+try {
+  const {getBlob} = await renderMediaOnWeb({composition, controller});
+  const blob = await getBlob();
+} catch (error) {
+  if (!controller.signal.aborted) {
+    throw error;
+  }
+}
+```
+
+Pass the same controller to `<RenderControls>` while the render is in progress.
+
+```tsx twoslash title="RenderControls.tsx"
+import type {WebRendererController} from '@remotion/web-renderer';
+
+export const RenderControls = ({controller}: {controller: WebRendererController}) => (
+  <>
+    <button type="button" onClick={controller.pause}>Pause</button>
+    <button type="button" onClick={controller.resume}>Resume</button>
+    <button type="button" onClick={controller.abort}>Cancel</button>
+  </>
+);
+```
+
+## Return value
+
+A [`WebRendererController`](/docs/web-renderer/types#webrenderercontroller) with the following property and methods.
+
+### `signal`
+
+A read-only [`AbortSignal`](https://developer.mozilla.org/en-US/docs/Web/API/AbortSignal). Its `aborted` property becomes `true` when [`controller.abort()`](#abort) or the external [`signal`](/docs/web-renderer/render-media-on-web#signal) cancels the render.
+
+### `pause()`
+
+Requests a pause after the current frame is done rendering.
+
+### `resume()`
+
+Continues a paused render.
+
+### `isPaused()`
+
+Returns a boolean whether the render is paused.
+
+### `abort()`
+
+Cancels the render, even while paused. Same behavior as using a [`signal`](/docs/web-renderer/render-media-on-web#signal).
+
+### `addEventListener()`
+
+Takes an event name and a callback with no arguments.
+
+- `'pause'` fires when the render paused (after the current frame finished rendering)
+- `'resume'` fires when a paused render continues
+- `'abort'` fires when either the controller or the `AbortSignal` cancels the render
+
+### `removeEventListener()`
+
+Removes a listener. Pass the same event name and callback used with `addEventListener()`.
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs="" bun="" serverlessFunctions="" clientSideRendering="" serverSideRendering="" player="" studio="" hideServers />
+
+## See also
+
+- [Source code for this function](https://github.com/remotion-dev/remotion/blob/main/packages/web-renderer/src/web-renderer-controller.ts)
+- [`renderMediaOnWeb()`](/docs/web-renderer/render-media-on-web)
+- [Cancelling, pausing and resuming renders](/docs/client-side-rendering/cancellation)
