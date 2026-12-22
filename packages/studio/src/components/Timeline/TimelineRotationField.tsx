@@ -64,6 +64,18 @@ export const TimelineRotationField: React.FC<{
 			? effectiveValue
 			: 0;
 
+	const savedRotation = useMemo(
+		(): ParsedRotationEuler =>
+			isCssRotation
+				? parseCssRotationToEuler(String(propStatus.codeValue ?? '0deg'))
+				: [
+						0,
+						0,
+						typeof propStatus.codeValue === 'number' ? propStatus.codeValue : 0,
+					],
+		[isCssRotation, propStatus.codeValue],
+	);
+
 	const configuredStep =
 		field.fieldSchema.type === 'rotation-css' ||
 		field.fieldSchema.type === 'rotation-degrees'
@@ -126,9 +138,12 @@ export const TimelineRotationField: React.FC<{
 	const onValueChangeEnd = useCallback(
 		(newVal: number) => {
 			markEdit();
-			const newValue = serializeValue(newVal);
-			if (newValue !== propStatus.codeValue) {
-				finishEdit(onSave(newValue), () => {
+			if (
+				newVal !== savedRotation[2] ||
+				savedRotation[0] !== 0 ||
+				savedRotation[1] !== 0
+			) {
+				finishEdit(onSave(serializeValue(newVal)), () => {
 					setDragValue(null);
 					onDragEnd('commit');
 				});
@@ -137,7 +152,7 @@ export const TimelineRotationField: React.FC<{
 				onDragEnd('cancel');
 			}
 		},
-		[propStatus, onSave, onDragEnd, serializeValue, markEdit, finishEdit],
+		[savedRotation, onSave, onDragEnd, serializeValue, markEdit, finishEdit],
 	);
 
 	const onTextChange = useCallback(
@@ -192,14 +207,15 @@ export const TimelineRotationField: React.FC<{
 				number,
 			];
 			nextRotation[rotationIndex] = newValue;
-			const newRotation = serializeRotation(nextRotation);
 			const clearDragState: TimelineFieldOnDragEnd = (reason) => {
 				setDragRotation(null);
 				onDragEnd(reason);
 			};
 
-			if (newRotation !== propStatus.codeValue) {
-				finishEdit(onSave(newRotation), () => clearDragState('commit'));
+			if (nextRotation.some((value, i) => value !== savedRotation[i])) {
+				finishEdit(onSave(serializeRotation(nextRotation)), () =>
+					clearDragState('commit'),
+				);
 			} else {
 				clearDragState('cancel');
 			}
@@ -209,7 +225,7 @@ export const TimelineRotationField: React.FC<{
 			dragRotation,
 			onDragEnd,
 			onSave,
-			propStatus.codeValue,
+			savedRotation,
 			serializeRotation,
 			markEdit,
 			finishEdit,

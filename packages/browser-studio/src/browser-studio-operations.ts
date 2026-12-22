@@ -1417,7 +1417,12 @@ const createBoundBrowserStudioOperations = (
 					updates: [
 						edit.type === 'effect-param'
 							? {key: edit.key, defaultValue, effectParam: edit.effectParam}
-							: {key: edit.key, defaultValue, value: JSON.parse(edit.value)},
+							: {
+									key: edit.key,
+									defaultValue,
+									value:
+										edit.value === null ? undefined : JSON.parse(edit.value),
+								},
 					],
 				}),
 			);

@@ -1114,6 +1114,89 @@ test('copy and paste keep an easing across speed changes on the parent clock', (
 	}
 });
 
+test('copying effect keyframes in a parent with a playbackRate callback uses the parent clock', () => {
+	const nodePathInfo = makeNodePathInfo(
+		['body', 0],
+		['effects', '0', 'amount'],
+		true,
+		[['0', 'amount']],
+	);
+	const nodePath = nodePathInfo.sequenceSubscriptionKey;
+	const {tracks} = EditorInternals.createTimelineCalculator()({
+		sequences: [
+			{
+				...makeTimelineSequence({
+					schema: Internals.sequenceSchema,
+					id: 'parent',
+					overrideId: 'parent',
+				}),
+				playbackRateCurve: {rate: (f) => (f < 20 ? 1 : 2), behavior: 'repeat'},
+			},
+			makeTimelineSequence({
+				schema: {},
+				parentId: 'parent',
+				effects: [
+					{
+						schema: {
+							amount: {type: 'number', default: 0, hiddenFromList: false},
+						},
+					},
+				],
+			}),
+		],
+		overrideIdsToNodePaths: {override: nodePath},
+	});
+	const propStatuses = {
+		[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
+			durationDependentKeyframes: null,
+			canUpdate: true,
+			props: {},
+			effects: [
+				{
+					canUpdate: true,
+					callee: 'brightness',
+					importPath: '@remotion/effects/brightness',
+					effectIndex: 0,
+					props: {
+						amount: {
+							status: 'keyframed',
+							keyframeSyntax: 'expression',
+							keyframeDisplayOffsetAdjustment: null,
+							interpolationFunction: 'interpolate',
+							keyframes: [
+								{frame: 0, value: 0},
+								{frame: 10, value: 0.25},
+								{frame: 30, value: 0.5},
+							],
+							easing: [],
+							clamping: {left: 'clamp', right: 'clamp'},
+							posterize: undefined,
+							output: undefined,
+						},
+					},
+				},
+			],
+		},
+	} satisfies PropStatuses;
+
+	// The child's frame 30 plays at frame 25 of the composition.
+	expect(
+		getKeyframeClipboardDataFromSelections({
+			selections: [
+				{type: 'keyframe', nodePathInfo, frame: 10},
+				{type: 'keyframe', nodePathInfo, frame: 25},
+			],
+			tracks,
+			propStatuses,
+		}),
+	).toMatchObject({
+		keyframes: [
+			{frameOffset: 0, value: 0.25},
+			{frameOffset: 15, value: 0.5},
+		],
+	});
+});
+
 test('pasting keyframes onto a sequence targets the copied property', () => {
 	const calculate = EditorInternals.createTimelineCalculator();
 	const nodePathInfo = makeNodePathInfo(['body', 0], []);
@@ -6410,6 +6493,96 @@ test('UV handles are requested for keyframed selected effect props', () => {
 	expect(handles[0].value).toEqual([0.5, 0.5]);
 });
 
+test('UV handles in a parent with a playbackRate callback use the parent clock', () => {
+	const sequenceNodePathInfo = makeNodePathInfo(['body', 0], []);
+	const effectPropNodePathInfo = makeNodePathInfo(
+		['body', 0],
+		['effects', '0', 'position'],
+	);
+	const nodePath = sequenceNodePathInfo.sequenceSubscriptionKey;
+	const effectSchema = {
+		position: {
+			type: 'uv-coordinate',
+			default: [0, 0],
+		},
+	} as const satisfies InteractivitySchema;
+	const {tracks} = EditorInternals.createTimelineCalculator()({
+		sequences: [
+			{
+				...makeTimelineSequence({
+					schema: Internals.sequenceSchema,
+					id: 'parent',
+					overrideId: 'parent',
+				}),
+				playbackRateCurve: {rate: (f) => (f < 20 ? 1 : 2), behavior: 'repeat'},
+			},
+			makeTimelineSequence({
+				schema: {},
+				parentId: 'parent',
+				effects: [{schema: effectSchema}],
+			}),
+		],
+		overrideIdsToNodePaths: {override: nodePath},
+	});
+	const track = tracks.find(({sequence}) => sequence.id === 'sequence');
+	if (!track) throw new Error('Expected the child layer');
+	const propStatuses: PropStatuses = {
+		[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
+			durationDependentKeyframes: null,
+			canUpdate: true,
+			props: {},
+			effects: [
+				{
+					canUpdate: true,
+					effectIndex: 0,
+					callee: 'testEffect',
+					importPath: null,
+					props: {
+						position: {
+							status: 'keyframed',
+							keyframeSyntax: 'expression',
+							keyframeDisplayOffsetAdjustment: null,
+							interpolationFunction: 'interpolate',
+							keyframes: [
+								{frame: 0, value: [0, 0]},
+								{frame: 30, value: [1, 1]},
+							],
+							easing: [{type: 'linear'}],
+							clamping: {left: 'clamp', right: 'clamp'},
+							posterize: undefined,
+							output: undefined,
+						},
+					},
+				},
+			],
+		},
+	};
+
+	// The child's frame 30 plays at frame 25 of the composition.
+	const handles = getSelectedUvHandles({
+		propStatuses,
+		clientId: 'client-id',
+		getEffectDragOverrides: () => ({}),
+		nodePath,
+		selectedEffects: getSelectedEffectFieldsBySequenceKey([
+			{
+				type: 'sequence-effect-prop',
+				nodePathInfo: effectPropNodePathInfo,
+				i: 0,
+				key: 'position',
+			},
+		]).get(getTimelineSequenceSelectionKey(sequenceNodePathInfo)),
+		sequence: track.sequence,
+		sourceFrame: {
+			displayFrame: 25,
+			keyframeDisplayOffset: track.keyframeDisplayOffset,
+			keyframePlaybackRate: track.keyframePlaybackRate,
+		},
+	});
+
+	expect(handles.map(({value}) => value)).toEqual([[1, 1]]);
+});
+
 test('Transform origin easing selection targets the transform origin handle', () => {
 	const transformOriginNodePathInfo = makeNodePathInfo(
 		['body', 0],
@@ -8609,6 +8782,29 @@ test('Deleting selected keyframes ignores selected easings', async () => {
 		['controls', 'opacity'],
 	);
 	const nodePath = opacityNodePathInfo.sequenceSubscriptionKey;
+	const propStatuses = {
+		[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
+			durationDependentKeyframes: null,
+			canUpdate: true,
+			props: {
+				opacity: {
+					status: 'keyframed',
+					keyframeSyntax: 'expression',
+					keyframeDisplayOffsetAdjustment: null,
+					interpolationFunction: 'interpolate',
+					keyframes: [
+						{frame: 12, value: 0},
+						{frame: 24, value: 1},
+					],
+					easing: [{type: 'linear'}],
+					clamping: {left: 'clamp', right: 'clamp'},
+					posterize: undefined,
+					output: undefined,
+				},
+			},
+			effects: [],
+		},
+	} satisfies PropStatuses;
 	const fetchCalls: unknown[] = [];
 	const previousFetch = globalThis.fetch;
 	globalThis.fetch = ((input, init) => {
@@ -8650,7 +8846,7 @@ test('Deleting selected keyframes ignores selected easings', async () => {
 			deleteKeyframes,
 			clientId: 'client',
 			confirm: () => Promise.resolve(true),
-			propStatuses: {},
+			propStatuses,
 			timelinePosition: 0,
 		});
 
@@ -8666,7 +8862,7 @@ test('Deleting selected keyframes ignores selected easings', async () => {
 							key: 'opacity',
 							frame: 12,
 							schema,
-							valueWhenLastKeyframeDeleted: null,
+							valueWhenLastKeyframeDeleted: 0,
 						},
 					],
 					effectKeyframes: [],

@@ -9,6 +9,7 @@ import {parseKeyframeFieldFromNodePath} from './parse-keyframe-field-from-node-p
 import {
 	getLayerKeyframeTiming,
 	getStudioSequencePropStatus,
+	withKeyframeTiming,
 } from './sequence-keyframe-timing';
 
 export const getTimelineKeyframeProp = ({
@@ -78,9 +79,11 @@ export const getTimelineKeyframeProp = ({
 		...base,
 		effectIndex,
 		schema: effect.schema,
-		propStatus:
+		propStatus: withKeyframeTiming(
 			effectStatus.type === 'can-update-effect'
 				? (effectStatus.props[field.fieldKey] ?? null)
 				: null,
+			getLayerKeyframeTiming(sequence),
+		),
 	};
 };

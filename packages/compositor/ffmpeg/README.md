@@ -33,6 +33,13 @@ Archives, codec build inputs and test videos are downloaded on demand and checke
 
 `sys/build.rs` extracts the selected archive into Cargo's output directory and uses the checked-in binding for the same target. Bindings are named after their canonical Rust target triples.
 
+## Windows releases
+
+The Windows x64 npm publish step replaces the prebuilt runtime DLLs in a
+temporary copy. Prepare the six pinned DLLs on the release Mac using the
+[Windows signing instructions](../../../scripts/windows-signing.md).
+The replacement zlib removes the dependency on `msvcr100.dll`.
+
 ## Rebuild FFmpeg
 
 Run the existing build recipe from `packages/compositor/ffmpeg/build`:

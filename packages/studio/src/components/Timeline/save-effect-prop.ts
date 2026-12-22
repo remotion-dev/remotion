@@ -121,7 +121,10 @@ export const saveMultipleEffectProps = ({
 									sequenceNodePath: change.nodePath,
 									effectIndex: change.effectIndex,
 									key: change.fieldKey,
-									value: JSON.stringify(change.value),
+									value:
+										change.value === undefined
+											? null
+											: JSON.stringify(change.value),
 									defaultValue: change.defaultValue,
 									schema: change.schema,
 								},
@@ -212,7 +215,10 @@ export const saveEffectProp = (input: SaveEffectPropInput): Promise<void> => {
 								sequenceNodePath: nodePath,
 								effectIndex,
 								key: fieldKey,
-								value: JSON.stringify(input.value),
+								value:
+									input.value === undefined
+										? null
+										: JSON.stringify(input.value),
 								defaultValue,
 								schema,
 								clientId,

@@ -151,9 +151,21 @@ if (!listOnly) {
 								await $`bun run prepublishOnly`.cwd(packagePath);
 							}
 
-							await $`bun pm pack --destination ${stagingDir} --quiet`.cwd(
-								packagePath,
-							);
+							// Only real Windows releases need credentials. Keep the checkout unsigned.
+							const signedDir =
+								!checkOnly && name === '@remotion/compositor-win32-x64-msvc'
+									? path.join(stagingDir, 'signed')
+									: null;
+							if (signedDir) {
+								await $`python3 scripts/sign-windows.py stage-compositor ${packagePath} ${signedDir}`;
+								await $`bun pm pack --ignore-scripts --destination ${stagingDir} --quiet`.cwd(
+									signedDir,
+								);
+							} else {
+								await $`bun pm pack --destination ${stagingDir} --quiet`.cwd(
+									packagePath,
+								);
+							}
 							const tarballName = readdirSync(stagingDir).find((file) =>
 								file.endsWith('.tgz'),
 							);
@@ -164,6 +176,9 @@ if (!listOnly) {
 							const tarball = path.join(stagingDir, tarballName);
 							await $`tar -xzf ${tarball} -C ${stagingDir}`.quiet();
 							const packedPackagePath = path.join(stagingDir, 'package');
+							if (signedDir) {
+								await $`python3 scripts/sign-windows.py verify-compositor ${signedDir} ${packedPackagePath}`;
+							}
 							const packedPackageJson = JSON.parse(
 								readFileSync(
 									path.join(packedPackagePath, 'package.json'),

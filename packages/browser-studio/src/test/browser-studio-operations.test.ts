@@ -2379,6 +2379,51 @@ export const Comp = () => (
 		props: {amount: {status: 'static', codeValue: 0.25}},
 	});
 
+	const amountEdit = {
+		type: 'value' as const,
+		fileName: 'src/Comp.tsx',
+		sequenceNodePath,
+		effectIndex: 2,
+		key: 'amount',
+	};
+	const resetToNullDefault = {
+		...amountEdit,
+		value: null,
+		defaultValue: null,
+		schema: {
+			amount: {type: 'number', default: null, hiddenFromList: false},
+		} satisfies InteractivitySchema,
+	};
+	const setAmount = {
+		...amountEdit,
+		value: '0.25',
+		defaultValue: '1',
+		schema: effectSchema,
+	};
+	await effects.saveEffectProps({
+		...resetToNullDefault,
+		clientId: 'browser-studio',
+	});
+	expect(currentProject.files[fileName]).not.toMatch(
+		/amount: (0\.25|null|undefined)/,
+	);
+	await effects.saveMultipleEffectProps({
+		edits: [setAmount],
+		clientId: 'browser-studio',
+		actionLabel: 'Update effect props',
+	});
+	expect(currentProject.files[fileName]).toContain('amount: 0.25');
+	await effects.saveMultipleEffectProps({
+		edits: [resetToNullDefault],
+		clientId: 'browser-studio',
+		actionLabel: 'Reset effect props',
+	});
+	expect(currentProject.files[fileName]).not.toMatch(
+		/amount: (0\.25|null|undefined)/,
+	);
+	await effects.saveEffectProps({...setAmount, clientId: 'browser-studio'});
+	expect(currentProject.files[fileName]).toContain('amount: 0.25');
+
 	events.length = 0;
 	const beforePaste = currentProject.files[fileName];
 	const pathBeforePaste = sequenceNodePath.nodePath;

@@ -683,7 +683,7 @@ type SaveEffectPropsRequestBase = {
 export type SaveEffectPropsRequest =
 	| (SaveEffectPropsRequestBase & {
 			type: 'value';
-			value: string;
+			value: string | null;
 	  })
 	| (SaveEffectPropsRequestBase & {
 			type: 'effect-param';

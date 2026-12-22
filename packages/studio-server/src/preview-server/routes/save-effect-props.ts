@@ -58,7 +58,7 @@ export const saveEffectPropsHandler: ApiHandler<
 				case 'value':
 					return {
 						key,
-						value: JSON.parse(input.value),
+						value: input.value === null ? undefined : JSON.parse(input.value),
 						defaultValue: parsedDefault,
 					};
 				case 'effect-param':
