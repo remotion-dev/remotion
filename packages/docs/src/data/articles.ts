@@ -1944,15 +1944,6 @@ export const articles = [
 		slug: 'codemods/update-node-props',
 	},
 	{
-		id: 'codemods/update-visual-controls',
-		title: 'updateVisualControls()',
-		relativePath: 'docs/codemods/update-visual-controls.mdx',
-		compId: 'articles-docs-codemods-update-visual-controls',
-		crumb: '@remotion/codemods',
-		noAi: false,
-		slug: 'codemods/update-visual-controls',
-	},
-	{
 		id: 'codemods/wrap-node',
 		title: 'wrapNode()',
 		relativePath: 'docs/codemods/wrap-node.mdx',

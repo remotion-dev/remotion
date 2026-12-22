@@ -146,14 +146,21 @@ export const deleteSelectedTimelineItems = ({
 						track.sequence,
 						source,
 						null,
-					).effects.map((_, effectIndex) => ({
-						canDelete:
-							getProjectedEffectPropStatuses({
-								propStatuses,
-								nodePath: source,
-								effectIndex,
-							}).type === 'can-update-effect',
-					}));
+					).effects.map((_, effectIndex) => {
+						// A copy that is still being saved has no status yet. Only an
+						// effect that is known to be uneditable cannot be deleted.
+						const status = getProjectedEffectPropStatuses({
+							propStatuses,
+							nodePath: source,
+							effectIndex,
+						});
+						return {
+							canDelete: !(
+								status.type === 'cannot-update-effect' &&
+								status.reason !== 'not-found'
+							),
+						};
+					});
 				},
 				currentSelection,
 			).then((result) => result.status === 'success');
