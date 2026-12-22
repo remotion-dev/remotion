@@ -1,6 +1,10 @@
 import type {InternalState} from '../internal-state';
 import type {ObjectFitResult} from './calculate-object-fit';
-import {calculateObjectFit, parseObjectFit} from './calculate-object-fit';
+import {
+	calculateObjectFit,
+	getVisibleOverflow,
+	parseObjectFit,
+} from './calculate-object-fit';
 import {drawCroppedImage, fitsCropBudget} from './draw-cropped-image';
 import {drawRotatedCanvas} from './draw-rotated-canvas';
 import type {DrawFn} from './drawn-fn';
@@ -573,6 +577,7 @@ const drawReplacedElement = async ({
 				checkScroll: true,
 			}));
 	const result = calculateObjectFit({
+		visibleOverflow: getVisibleOverflow(computedStyle, userAgent),
 		quantizePosition: snapImage,
 		objectFit,
 		objectPosition: computedStyle.objectPosition,
