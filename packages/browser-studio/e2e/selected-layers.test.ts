@@ -1,4 +1,5 @@
 import {expect, test, type FrameLocator, type Page} from '@playwright/test';
+import type {BrowserStudioOperations} from '@remotion/studio-shared';
 
 test.use({viewport: {width: 1920, height: 1200}});
 
@@ -812,3 +813,204 @@ for (const gap of [10, 20]) {
 			.toEqual(['First 200', 'Second 200', 'Third 300', 'Last 300']);
 	});
 }
+
+test('the clipboard content of a layer prop, and what a paste onto a selection does', async ({
+	context,
+	page,
+}) => {
+	await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+	const styles: Record<string, string[]> = {
+		Moved: ["translate: '10px 20px'"],
+		Fade: ['opacity: interpolate(frame, [10, 40], [0, 1])'],
+		Half: ['opacity: 0.5'],
+		Computed: ['opacity: Math.abs(Math.sin(frame))'],
+		First: [],
+		Last: [],
+	};
+	const getSource = () => `import React from 'react';
+import {Interactive, interpolate, useCurrentFrame} from 'remotion';
+
+export const Layers: React.FC = () => {
+	const frame = useCurrentFrame();
+	return (
+		<>
+${Object.entries(styles)
+	.map(([name, style]) =>
+		style.length === 0
+			? `			<Interactive.Div name="${name}">${name}</Interactive.Div>`
+			: `			<Interactive.Div
+				name="${name}"
+				style={{
+					${style.join(',\n\t\t\t\t\t')}
+				}}
+			>${name}</Interactive.Div>`,
+	)
+	.join('\n')}
+		</>
+	);
+};
+`;
+	const studio = await openLayers(page, getSource(), 25);
+	const canvas = studio.locator('.remotion-studio-composition-container');
+	const press = (key: 'c' | 'v' | 'z') =>
+		page.keyboard.press(`ControlOrMeta+${key}`);
+	const expectSource = () =>
+		expect.poll(() => readSource(page)).toBe(getSource());
+	const expectText = (text: string) =>
+		expect(studio.getByText(text, {exact: true})).toBeVisible();
+	const inspectorRow = (label: string) =>
+		studio
+			.getByText(label, {exact: true})
+			.and(studio.locator(':not([aria-label="Timeline"] *)'))
+			.last();
+	const pickProp = async (layer: string, prop: string) => {
+		await clip(studio, layer).click();
+		await inspectorRow(prop).click();
+	};
+
+	const expectCopied = async (
+		key: string,
+		fieldType: string,
+		param: string,
+	) => {
+		await press('c');
+		await expect
+			.poll(() => page.evaluate(() => navigator.clipboard.readText()))
+			.toBe(
+				`{"type":"sequence-prop","version":1,"remotionClipboard":"sequence-prop","key":"${key}","fieldType":"${fieldType}","param":${param}}`,
+			);
+	};
+
+	await test.step('a value is pasted onto two layers in one edit, and shown before it is saved', async () => {
+		await pickProp('Moved', 'Offset');
+		await expectCopied(
+			'style.translate',
+			'translate',
+			'{"type":"static","value":"10px 20px"}',
+		);
+		await expectText('Copied property value');
+		await clip(studio, 'First').click();
+		await clip(studio, 'Last').click({modifiers: ['ControlOrMeta']});
+		await studio.locator('body').evaluate(() => {
+			const studioWindow = window as typeof window & {
+				remotion_browserStudio: BrowserStudioOperations;
+				__releaseSave: () => void;
+			};
+			const operations = studioWindow.remotion_browserStudio;
+			const {withHistoryId} = operations;
+			const gate = new Promise<void>((resolve) => {
+				studioWindow.__releaseSave = resolve;
+			});
+			operations.withHistoryId = (id) => {
+				const scoped = withHistoryId(id);
+				const {saveSequenceProps} = scoped;
+				scoped.saveSequenceProps = (request) =>
+					gate.then(() => saveSequenceProps(request));
+				return scoped;
+			};
+		});
+		await press('v');
+		const translate = (name: string) =>
+			canvas
+				.getByText(name, {exact: true})
+				.evaluate((node) => getComputedStyle(node).translate);
+		await expect.poll(() => translate('First')).toBe('10px 20px');
+		await expect.poll(() => translate('Last')).toBe('10px 20px');
+		await expectSource();
+		await studio.locator('body').evaluate(() => {
+			(window as unknown as {__releaseSave: () => void}).__releaseSave();
+		});
+		styles.First = styles.Moved;
+		styles.Last = styles.Moved;
+		await expectSource();
+		await press('z');
+		styles.First = [];
+		styles.Last = [];
+		await expectSource();
+	});
+
+	await test.step('the two layers stay selected, and a keyframed value keeps its frames', async () => {
+		await page.evaluate(() =>
+			navigator.clipboard.writeText(
+				'{"type":"sequence-prop","version":1,"remotionClipboard":"sequence-prop","key":"style.opacity","fieldType":"number","param":{"type":"keyframed","interpolationFunction":"interpolate","keyframes":[{"frame":10,"value":0},{"frame":40,"value":1}],"easing":[{"type":"linear"}],"clamping":{"left":"extend","right":"extend"}}}',
+			),
+		);
+		await press('v');
+		styles.First = styles.Fade;
+		styles.Last = styles.Fade;
+		await expectSource();
+		await expect(canvas.getByText('First', {exact: true})).toHaveCSS(
+			'opacity',
+			'0.5',
+		);
+		await press('z');
+		styles.First = [];
+		styles.Last = [];
+		await expectSource();
+		await pickProp('Fade', 'Opacity');
+		await expectCopied(
+			'style.opacity',
+			'number',
+			'{"type":"keyframed","interpolationFunction":"interpolate","keyframes":[{"frame":10,"value":0},{"frame":40,"value":1}],"easing":[{"type":"linear"}],"clamping":{"left":"extend","right":"extend"}}',
+		);
+		await pickProp('Last', 'Opacity');
+		await press('v');
+		styles.Last = styles.Fade;
+		await expectSource();
+	});
+
+	await test.step('a value replaces the keyframes of the same prop', async () => {
+		await pickProp('Half', 'Opacity');
+		await expectCopied(
+			'style.opacity',
+			'number',
+			'{"type":"static","value":0.5}',
+		);
+		await pickProp('Last', 'Opacity');
+		await press('v');
+		styles.Last = styles.Half;
+		await expectSource();
+		await press('z');
+		styles.Last = styles.Fade;
+		await expectSource();
+	});
+
+	await test.step('a prop that cannot be copied or pasted onto says why', async () => {
+		await pickProp('First', 'Offset');
+		await press('v');
+		await expectText('Select the same property to paste this value');
+		await inspectorRow('Opacity').click({modifiers: ['ControlOrMeta']});
+		await press('c');
+		await expectText('Select one property to copy its value');
+		await pickProp('Computed', 'Opacity');
+		await press('v');
+		await expectText('Cannot paste onto a property that cannot be updated');
+		await press('c');
+		await expectText('Cannot copy property because its value cannot be copied');
+		await clip(studio, 'First').click();
+		for (const [from, to, text] of [
+			[
+				'"value":0.5',
+				'"value":"red"',
+				'The copied value is not compatible with this property',
+			],
+			[
+				'"version":1',
+				'"version":2',
+				'Cannot paste property copied from a different Remotion Studio version',
+			],
+		]) {
+			await page.evaluate(
+				(content) => navigator.clipboard.writeText(content),
+				'{"type":"sequence-prop","version":1,"remotionClipboard":"sequence-prop","key":"style.opacity","fieldType":"number","param":{"type":"static","value":0.5}}'.replace(
+					from,
+					to,
+				),
+			);
+			await press('v');
+			await expectText(text);
+		}
+
+		await expectSource();
+	});
+});

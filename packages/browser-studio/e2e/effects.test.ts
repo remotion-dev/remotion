@@ -926,3 +926,487 @@ export const RemotionRoot = () => (
 		expect(await readClipboard()).toBe(added);
 	});
 });
+
+test('the clipboard content of effects, and what a paste onto a selection does', async ({
+	context,
+	page,
+}) => {
+	await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+	await page.addInitScript(() => {
+		const tools = new Map<string, unknown>();
+		Object.defineProperty(window, '__webMcpTools', {value: tools});
+		Object.defineProperty(document, 'modelContext', {
+			value: {
+				registerTool: (tool: {name: string}) => {
+					tools.set(tool.name, tool);
+					return Promise.resolve();
+				},
+			},
+		});
+	});
+	const file = '/project/src/Layers.tsx';
+	const contrast = 'contrast({amount: 1.6})';
+	const brightness = 'brightness({amount: 0.25})';
+	const invert = 'invert({})';
+	const animated =
+		'brightness({amount: interpolate(frame, [0, 50], [0.25, 0.75])})';
+	const second = 'brightness({amount: 0.5})';
+	const effects: Record<string, string[]> = {
+		First: [contrast, brightness, invert],
+		Animated: [animated],
+		Second: [second, 'blur({radius: 0})'],
+		Empty: [],
+		Computed: ['brightness({amount: Math.sin(frame)})'],
+		Last: [contrast, brightness],
+	};
+	const getSource = () => `import React from 'react';
+import {blur} from '@remotion/effects/blur';
+import {brightness} from '@remotion/effects/brightness';
+import {contrast} from '@remotion/effects/contrast';
+import {invert} from '@remotion/effects/invert';
+import {Interactive, interpolate, Solid, useCurrentFrame} from 'remotion';
+
+export const Layers: React.FC = () => {
+	const frame = useCurrentFrame();
+	return (
+		<>
+			<Interactive.Div name="Plain">Text</Interactive.Div>
+${Object.keys(effects)
+	.map((name) => element('Solid', solid(name), effects[name], '\t\t\t'))
+	.join('\n')}
+		</>
+	);
+};
+`;
+	const studio = await openLayers(page, getSource(), 'First');
+	const body = studio.locator('body');
+	const timeline = studio.getByRole('region', {name: 'Timeline', exact: true});
+	const expectSource = () =>
+		expect.poll(() => readSource(page)).toBe(getSource());
+	const expectText = (text: string) =>
+		expect(studio.getByText(text, {exact: true})).toBeVisible();
+	const expectSelection = (expected: string[]) =>
+		expect
+			.poll(() =>
+				body.evaluate(async () => {
+					const tools = (
+						window as typeof window & {
+							__webMcpTools: Map<
+								string,
+								{execute: (input: Record<string, never>) => Promise<unknown>}
+							>;
+						}
+					).__webMcpTools;
+					const {sequences} = (await tools
+						.get('get_sequences')
+						?.execute({})) as {
+						sequences: {sequenceId: string; name: string}[];
+					};
+					const {selectedItems} = (await tools
+						.get('get_selection')
+						?.execute({})) as {
+						selectedItems: {
+							type: string;
+							sequenceId: string;
+							effectIndex?: number;
+						}[];
+					};
+					return selectedItems.map(({type, sequenceId, effectIndex}) =>
+						[
+							type,
+							sequences.find((item) => item.sequenceId === sequenceId)?.name,
+							...(effectIndex === undefined ? [] : [effectIndex]),
+						].join(' '),
+					);
+				}),
+			)
+			.toEqual(expected);
+	const press = (key: 'c' | 'v' | 'x' | 'z') =>
+		page.keyboard.press(`ControlOrMeta+${key}`);
+	const readClipboard = () =>
+		page.evaluate(async () => {
+			const content: Record<string, string> = {};
+			for (const item of await navigator.clipboard.read()) {
+				for (const type of item.types) {
+					content[type] = await (await item.getType(type)).text();
+				}
+			}
+
+			return content;
+		});
+	const writeClipboard = (content: Record<string, string>) =>
+		page.evaluate(
+			(data) =>
+				navigator.clipboard.write([
+					new ClipboardItem(
+						Object.fromEntries(
+							Object.entries(data).map(([type, text]) => [
+								type,
+								new Blob([text], {type}),
+							]),
+						),
+					),
+				]),
+			content,
+		);
+	const pick = async (layer: string, ...names: string[]) => {
+		await clip(studio, layer).click();
+		for (const [index, name] of names.entries()) {
+			await inspectorEffect(studio, name).click({
+				modifiers: index === 0 ? [] : ['ControlOrMeta'],
+			});
+		}
+	};
+
+	const amount = studio
+		.locator('section[aria-label="Effects"]')
+		.getByText('Amount', {exact: true});
+	const pickEffectsRow = async (index: number) => {
+		const row = timeline.getByText('Effects', {exact: true}).nth(index);
+		const search = studio.getByRole('textbox', {name: 'Search effects'});
+		await row.click();
+		await expect(search).toBeFocused();
+		await page.waitForTimeout(600);
+		await row.click();
+		await expect(search).not.toBeFocused();
+	};
+
+	const snapshot = (name: string, value: number | null) =>
+		`{"callee":"${name}","importPath":"@remotion/effects/${name}","params":{${value === null ? '' : `"${name === 'blur' ? 'radius' : 'amount'}":{"type":"static","value":${value}}`}}}`;
+	const payload = (type: 'additive' | 'replacing', ...snapshots: string[]) =>
+		`{"type":"effects-${type}","version":3,"remotionClipboard":"effects","effects":[${snapshots.join(',')}]}`;
+	const envelope = (
+		effectsPayload: string,
+		sourceIdentity: string | null,
+		indices: number[],
+	) =>
+		encodeURIComponent(
+			`{"envelopeVersion":1,"payload":${effectsPayload},"sourceIdentity":${JSON.stringify(sourceIdentity)},"originalEffectIndices":${JSON.stringify(indices)}}`,
+		);
+	const html = (content: string, label: string) =>
+		`<span data-remotion-effects-clipboard="${content}">${label}</span>`;
+	const expectClipboard = (content: Record<string, string>) =>
+		expect.poll(readClipboard).toEqual(content);
+
+	await test.step('a copied effect is JSON, and a paste appends it to the selected layer', async () => {
+		await pick('First', 'brightness()');
+		await press('c');
+		await expectText('Copied effect to clipboard');
+		await expectClipboard({
+			'text/plain': payload('additive', snapshot('brightness', 0.25)),
+		});
+		await expectSelection(['sequence-effect First 1']);
+		await pick('Second');
+		await press('v');
+		effects.Second = [second, 'blur({radius: 0})', brightness];
+		await expectSource();
+		await expect
+			.poll(() => readPixels(studio))
+			.toEqual([0.75, 0.25, 0.75, 0, 0, 0.25]);
+		await expectSelection(['sequence Second']);
+		await press('z');
+		effects.Second = [second, 'blur({radius: 0})'];
+		await expectSource();
+	});
+
+	await test.step('two cut effects are HTML that knows their place, and return to it', async () => {
+		await pick('First', 'invert()', 'contrast()');
+		await press('x');
+		effects.First = [brightness];
+		await expectSource();
+		await expectSelection(['sequence-effect First 0']);
+		const content = await readClipboard();
+		const encoded = /clipboard="([^"]+)"/.exec(content['text/html'])?.[1] ?? '';
+		const identity = JSON.parse(decodeURIComponent(encoded)).sourceIdentity;
+		const {sequenceKeys, ...source} = JSON.parse(identity);
+		expect(source).toEqual({
+			absolutePath: file,
+			nodePath: [
+				...['program', 'body', 0, 'declaration', 'declarations', 0, 'init'],
+				...['body', 'body', 0, 'argument', 'children', 3, 'openingElement'],
+			],
+		});
+		expect(JSON.stringify({...source, sequenceKeys})).toBe(identity);
+		expect(sequenceKeys).toContain('name');
+		expect(content).toEqual({
+			'text/plain': '2 Remotion effects',
+			'text/html': html(
+				envelope(
+					payload(
+						'additive',
+						snapshot('contrast', 1.6),
+						snapshot('invert', null),
+					),
+					identity,
+					[0, 2],
+				),
+				'2 Remotion effects',
+			),
+		});
+		await press('v');
+		effects.First = [contrast, brightness, invert];
+		await expectSource();
+		await expectSelection(['sequence-effect First 1']);
+		await press('z');
+		effects.First = [brightness];
+		await expectSource();
+		await press('z');
+		effects.First = [contrast, brightness, invert];
+		await expectSource();
+		await expectSelection([
+			'sequence-effect First 0',
+			'sequence-effect First 2',
+		]);
+	});
+
+	await test.step('effects of two layers are cut in one edit and have no place to return to', async () => {
+		await pick('Second', 'blur()');
+		await timelineEffect(studio, 'contrast()')
+			.first()
+			.click({modifiers: ['ControlOrMeta']});
+		const twoLayers = payload(
+			'additive',
+			snapshot('contrast', 1.6),
+			snapshot('blur', 0),
+		);
+		await press('c');
+		await expectText('Copied effects to clipboard');
+		await expectClipboard({'text/plain': twoLayers});
+		await press('x');
+		effects.First = [brightness, invert];
+		effects.Second = [second];
+		await expectSource();
+		await expectClipboard({
+			'text/plain': '2 Remotion effects',
+			'text/html': html(envelope(twoLayers, null, []), '2 Remotion effects'),
+		});
+		await pick('Empty');
+		await press('v');
+		effects.Empty = [contrast, 'blur({radius: 0})'];
+		await expectSource();
+		await press('z');
+		effects.Empty = [];
+		await expectSource();
+		await press('z');
+		effects.First = [contrast, brightness, invert];
+		effects.Second = [second, 'blur({radius: 0})'];
+		await expectSource();
+	});
+
+	await test.step('the Effects row replaces all effects of the target', async () => {
+		const all = payload(
+			'replacing',
+			snapshot('contrast', 1.6),
+			snapshot('brightness', 0.25),
+			snapshot('invert', null),
+		);
+		await pickEffectsRow(0);
+		await press('c');
+		await expectClipboard({'text/plain': all});
+		await pick('Second', 'blur()');
+		await press('v');
+		effects.Second = effects.First;
+		await expectSource();
+		await expectSelection(['sequence Second']);
+		await press('z');
+		effects.Second = [second, 'blur({radius: 0})'];
+		await expectSource();
+		await expectSelection(['sequence-effect Second 1']);
+		await pickEffectsRow(0);
+		await press('x');
+		effects.First = [];
+		await expectSource();
+		await expectClipboard({
+			'text/plain': '3 Remotion effects',
+			'text/html': html(envelope(all, null, []), '3 Remotion effects'),
+		});
+		await pick('First');
+		await press('v');
+		effects.First = [contrast, brightness, invert];
+		await expectSource();
+	});
+
+	await test.step('one effect prop is pasted onto effects of two layers in one edit', async () => {
+		await clip(studio, 'Animated').click();
+		await amount.click();
+		await press('c');
+		await expectText('Copied effect prop to clipboard');
+		await expectClipboard({
+			'text/plain':
+				'{"type":"effect-prop","version":1,"remotionClipboard":"effect-prop","effect":{"callee":"brightness","importPath":"@remotion/effects/brightness"},"key":"amount","param":{"type":"keyframed","interpolationFunction":"interpolate","keyframes":[{"frame":0,"value":0.25},{"frame":50,"value":0.75}],"easing":[{"type":"linear"}],"clamping":{"left":"extend","right":"extend"}}}',
+		});
+		await pick('Second', 'brightness()');
+		await timelineEffect(studio, 'brightness()')
+			.first()
+			.click({modifiers: ['ControlOrMeta']});
+		await press('v');
+		effects.First = [contrast, animated, invert];
+		effects.Second = [animated, 'blur({radius: 0})'];
+		await expectSource();
+		await expectText('Pasted effect prop onto selected effects');
+		await expectSelection([
+			'sequence-effect First 1',
+			'sequence-effect Second 0',
+		]);
+		await press('z');
+		effects.First = [contrast, brightness, invert];
+		effects.Second = [second, 'blur({radius: 0})'];
+		await expectSource();
+		await pick('Second');
+		await amount.click();
+		await press('c');
+		await expectClipboard({
+			'text/plain':
+				'{"type":"effect-prop","version":1,"remotionClipboard":"effect-prop","effect":{"callee":"brightness","importPath":"@remotion/effects/brightness"},"key":"amount","param":{"type":"static","value":0.5}}',
+		});
+		await clip(studio, 'Animated').click();
+		await amount.click();
+		await press('v');
+		effects.Animated = [second];
+		await expectSource();
+		await expect.poll(async () => (await readPixels(studio))[1]).toBe(0.5);
+	});
+
+	await test.step('a selection that cannot be copied or pasted onto says why', async () => {
+		const effectText = payload('additive', snapshot('brightness', 0.25));
+		const propText = (value: unknown) =>
+			`{"type":"effect-prop","version":1,"remotionClipboard":"effect-prop","effect":{"callee":"brightness","importPath":"@remotion/effects/brightness"},"key":"amount","param":{"type":"static","value":${JSON.stringify(value)}}}`;
+		const expectRefusal = async (content: string, text: string) => {
+			await writeClipboard({'text/plain': content});
+			await press('v');
+			await expectText(text);
+		};
+
+		await pick('Plain');
+		await expectRefusal(effectText, 'This sequence does not support effects');
+		await expectRefusal(
+			propText(1),
+			'Select matching effect props or effects to paste onto',
+		);
+		await expectRefusal(
+			effectText.replace('"version":3', '"version":4'),
+			'Cannot paste effects copied from a different Remotion Studio version',
+		);
+		await clip(studio, 'First').click({modifiers: ['ControlOrMeta']});
+		await expectRefusal(
+			effectText,
+			'Select one target sequence to paste effects',
+		);
+		await pick('First', 'contrast()');
+		await expectRefusal(
+			propText(1),
+			'Select an effect of the same type to paste this prop',
+		);
+		await expectRefusal(
+			propText(1).replace('"version":1', '"version":2'),
+			'Cannot paste effect prop copied from a different Remotion Studio version',
+		);
+		await pick('Second', 'blur()');
+		await expectRefusal(
+			propText(1),
+			'Select the same effect prop, or an effect with that prop',
+		);
+		await amount.click();
+		await expectRefusal(
+			propText('red'),
+			'The copied value is not compatible with this property',
+		);
+		await expectRefusal(effectText, 'Select a sequence to paste effects onto');
+		await studio
+			.locator('section[aria-label="Effects"]')
+			.getByText('Radius', {exact: true})
+			.click({modifiers: ['ControlOrMeta']});
+		await press('c');
+		await expectText('Select one effect prop to copy its value');
+
+		await clip(studio, 'Computed').click();
+		await amount.click();
+		await expectRefusal(
+			propText(1),
+			'Cannot paste onto an effect prop that cannot be updated',
+		);
+		await press('c');
+		await expectText(
+			'Cannot copy effect prop because its value cannot be copied',
+		);
+		await inspectorEffect(studio, 'brightness()').click();
+		await press('c');
+		await expectText(
+			'Cannot copy effects because one of them contains values that cannot be copied',
+		);
+		await expectSource();
+	});
+
+	await test.step('the text decides before the HTML', async () => {
+		const cutBlur = html(
+			envelope(payload('additive', snapshot('blur', 0)), null, []),
+			'Remotion effect',
+		);
+		await pick('Second', 'brightness()');
+		await writeClipboard({
+			'text/plain':
+				'{"type":"sequence-prop","version":1,"remotionClipboard":"sequence-prop","key":"style.opacity","fieldType":"number","param":{"type":"static","value":0.5}}',
+			'text/html': cutBlur,
+		});
+		await press('v');
+		await expectText('Select a property or sequence to paste onto');
+		await writeClipboard({
+			'text/plain':
+				'{"type":"effect-prop","version":1,"remotionClipboard":"effect-prop","effect":{"callee":"brightness","importPath":"@remotion/effects/brightness"},"key":"amount","param":{"type":"static","value":0.75}}',
+			'text/html': cutBlur,
+		});
+		await press('v');
+		effects.Second = ['brightness({amount: 0.75})', 'blur({radius: 0})'];
+		await expectSource();
+		await writeClipboard({
+			'text/plain': payload('additive', snapshot('invert', null)),
+			'text/html': cutBlur,
+		});
+		await press('v');
+		effects.Second.push('blur({radius: 0})');
+		await expectSource();
+	});
+
+	await test.step('an effect is cut and pasted back while the cut is still being saved', async () => {
+		await body.evaluate(() => {
+			const studioWindow = window as typeof window & {
+				remotion_browserStudio: BrowserStudioOperations;
+				__releaseSaves: () => void;
+			};
+			const operations = studioWindow.remotion_browserStudio;
+			const {withHistoryId} = operations;
+			const gate = new Promise<void>((resolve) => {
+				studioWindow.__releaseSaves = resolve;
+			});
+			operations.withHistoryId = (id) => {
+				const scoped = withHistoryId(id);
+				if (!scoped.effects) throw new Error('Expected effect operations');
+				const {deleteEffects, pasteEffects} = scoped.effects;
+				scoped.effects.deleteEffects = (request) =>
+					gate.then(() => deleteEffects(request));
+				scoped.effects.pasteEffects = (request) =>
+					gate.then(() => pasteEffects(request));
+				return scoped;
+			};
+		});
+		const lastPixel = () =>
+			expect.poll(async () => (await readPixels(studio)).at(-1));
+		await pick('Last', 'contrast()');
+		await inspectorEffect(studio, 'brightness()').click();
+		await press('x');
+		await lastPixel().toBe(0);
+		await expectSelection(['sequence-effect Last 0']);
+		await press('v');
+		await lastPixel().toBe(0.25);
+		await expectSource();
+		await body.evaluate(() => {
+			(window as unknown as {__releaseSaves: () => void}).__releaseSaves();
+		});
+		await press('z');
+		effects.Last = [contrast];
+		await expectSource();
+		await press('z');
+		effects.Last = [contrast, brightness];
+		await expectSource();
+	});
+});
