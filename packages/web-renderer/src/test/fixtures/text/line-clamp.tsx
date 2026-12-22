@@ -38,6 +38,7 @@ const LineClamp = () => {
 											boxDecorationBreak: 'clone',
 											padding: '0 10px',
 											borderRadius: 10,
+											...{cornerShape: 'bevel'},
 											backgroundColor: '#a93260',
 										}
 									: undefined
