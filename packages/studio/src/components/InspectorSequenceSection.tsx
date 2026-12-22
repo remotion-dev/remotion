@@ -1046,6 +1046,7 @@ export const InspectorSequenceSection: React.FC<{
 
 		saveSequenceProps({
 			changes,
+			effectChanges: null,
 			addedKeyframes: null,
 			movedKeyframes: null,
 			setPropStatuses,
@@ -1246,6 +1247,7 @@ export const InspectorSequenceSection: React.FC<{
 						}
 						keyframeDisplayOffset={keyframeDisplayOffset}
 						keyframePlaybackRate={keyframePlaybackRate}
+						keyframeTiming={row.node.keyframeTiming}
 					/>
 				) : null}
 			</div>

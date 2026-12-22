@@ -5,11 +5,12 @@ import type {CodemodValue} from './codemod-value';
 import {addEffect as addEffectInSource} from './effect-operations';
 import {getEffectSource} from './effect-references';
 import {
+	composeSequenceNodePathRemappings,
 	getNodeEditResult,
 	getInsertedNodeReferences,
+	getRemappedNodePath,
 	getUnchangedStructureRemappings,
 	type NodeReference,
-	type NodeSourceEdit,
 } from './node-references';
 import {wrapNode} from './wrap-node';
 
@@ -72,40 +73,12 @@ export const addEffect = <Project extends CodemodProject>({
 			effectConfig: props,
 		});
 	const effectRemappings = getUnchangedStructureRemappings({input, output});
-	let nodePathRemappings: NodeSourceEdit['nodePathRemappings'] =
-		effectRemappings.map((remapping) => ({
-			...remapping,
-			effectsOnly: true,
-		}));
-	if (wrapped) {
-		const effectsByOldPath = new Map(
-			effectRemappings.map((remapping) => [
-				JSON.stringify(remapping.oldNodePath),
-				remapping,
-			]),
-		);
-		const wrappedPaths = new Set(
-			wrapped.nodePathRemappings.map(({newNodePath}) =>
-				JSON.stringify(newNodePath),
-			),
-		);
-		nodePathRemappings = [
-			...wrapped.nodePathRemappings.map((remapping) => {
-				const next = effectsByOldPath.get(
-					JSON.stringify(remapping.newNodePath),
-				);
-				return next ? {...remapping, newNodePath: next.newNodePath} : remapping;
-			}),
-			...effectRemappings.filter(
-				({oldNodePath}) => !wrappedPaths.has(JSON.stringify(oldNodePath)),
-			),
-		];
-	}
-
-	const effectNodePath = effectRemappings.find(
-		({oldNodePath}) =>
-			JSON.stringify(oldNodePath) === JSON.stringify(target.nodePath),
-	)?.newNodePath;
+	const nodePathRemappings = wrapped
+		? composeSequenceNodePathRemappings(
+				wrapped.nodePathRemappings,
+				effectRemappings,
+			)
+		: effectRemappings;
 	return {
 		...getNodeEditResult({
 			project,
@@ -114,7 +87,7 @@ export const addEffect = <Project extends CodemodProject>({
 		editDetails: [{filePath, formatted, effectLabel, nodeLabel, logLine}],
 		insertedEffect: {
 			filePath,
-			nodePath: effectNodePath ?? target.nodePath,
+			nodePath: getRemappedNodePath(target.nodePath, effectRemappings),
 			effectIndex: length,
 		},
 	};

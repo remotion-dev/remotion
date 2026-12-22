@@ -2,11 +2,7 @@ import type {CodemodProject} from './codemod-project';
 import {reorderEffects as reorderEffectsInSource} from './effect-operations';
 import {type EffectReference, getEffectSource} from './effect-references';
 import {findProjectFile} from './internals';
-import {
-	getNodeEditResult,
-	getUnchangedStructureRemappings,
-	getUpdatedNodeReference,
-} from './node-references';
+import {getNodeEditResult, getUpdatedNodeReference} from './node-references';
 
 export type ReorderEffectsOptions<Project extends CodemodProject> = {
 	project: Project;
@@ -36,24 +32,16 @@ export const reorderEffects = <Project extends CodemodProject>({
 	}
 
 	const fromIndices = effects.map((effect) => effect.effectIndex);
-	const {output, formatted, effectLabel, logLine} = reorderEffectsInSource({
-		input,
-		sequenceNodePath: node.nodePath,
-		fromIndices,
-		toIndex,
-	});
+	const {output, nodePathRemappings, formatted, effectLabel, logLine} =
+		reorderEffectsInSource({
+			input,
+			sequenceNodePath: node.nodePath,
+			fromIndices,
+			toIndex,
+		});
 	const result = getNodeEditResult({
 		project,
-		edits: [
-			{
-				filePath,
-				output,
-				nodePathRemappings: getUnchangedStructureRemappings({
-					input,
-					output,
-				}).map((remapping) => ({...remapping, effectsOnly: true as const})),
-			},
-		],
+		edits: [{filePath, output, nodePathRemappings}],
 	});
 	return {
 		...result,

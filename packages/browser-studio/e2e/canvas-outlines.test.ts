@@ -463,3 +463,75 @@ test('a drag moves the selected layers that can be moved, at the playhead', asyn
 		await canvas.expectSelected('Above');
 	});
 });
+
+test('a scale handle inside a parent with a playbackRate callback edits the keyframe on the parent clock', async ({
+	page,
+}) => {
+	const source = `import React from 'react';
+import {Interactive, interpolate, Sequence, useCurrentFrame} from 'remotion';
+
+const Clock: React.FC = () => <div>Frame: {useCurrentFrame()}</div>;
+
+const Scaled: React.FC = () => {
+	const frame = useCurrentFrame();
+	return (
+		<Interactive.Div
+			name="Scaled"
+			style={{
+				position: 'absolute',
+				left: 400,
+				top: 300,
+				width: 200,
+				height: 100,
+				background: 'orange',
+				scale: interpolate(frame, [0, 10, 30], [1, 1.5, 2])
+			}}
+		>
+			Scaled
+		</Interactive.Div>
+	);
+};
+
+export const Layers: React.FC = () => {
+	return (
+		<>
+			<Clock />
+			<Sequence name="Ramp" playbackRate={(f) => (f < 20 ? 1 : 2)}>
+				<Scaled />
+			</Sequence>
+		</>
+	);
+};
+`;
+	// Frame 30 of the composition is frame 40 of the child.
+	const canvas = await openCanvas(page, source, 30);
+	await canvas.click('Scaled');
+	await canvas.expectSelected('Scaled');
+
+	const studio = page.frameLocator('iframe');
+	const edge = studio.locator('line[data-remotion-studio-scale-edge="right"]');
+	await expect(edge).toHaveCount(1);
+	const box = await edge.boundingBox();
+	if (!box) throw new Error('Expected the right scale edge');
+	const x = box.x + box.width / 2;
+	const y = box.y + box.height / 2;
+	await page.mouse.move(x, y);
+	await page.mouse.down();
+	await page.mouse.move(x + 60, y, {steps: 3});
+	await page.mouse.up();
+
+	await expect
+		.poll(() =>
+			page.evaluate(
+				() =>
+					(
+						window as typeof window & {
+							__browserStudioProject: {files: Record<string, string>};
+						}
+					).__browserStudioProject.files['/project/src/Layers.tsx'],
+			),
+		)
+		.toMatch(
+			/scale: interpolate\(frame, \[0, 10, 30, 40\], \[1, 1\.5, 2, [\d.]+\]/,
+		);
+});

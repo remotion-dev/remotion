@@ -16,6 +16,7 @@
         "@types/deno": "2.0.0",
         "@types/react": "catalog:",
         "@types/react-dom": "catalog:",
+        "fflate": "0.8.3",
         "oxfmt": "0.35.0",
         "prettier": "catalog:",
         "react-scan": "0.5.7",
@@ -2571,6 +2572,7 @@
       },
       "devDependencies": {
         "@eslint/js": "9.38.0",
+        "@happy-dom/global-registrator": "14.5.1",
         "@next/eslint-plugin-next": "15.1.6",
         "@remotion/eslint-plugin": "workspace:*",
         "@tailwindcss/postcss": "4.2.0",
