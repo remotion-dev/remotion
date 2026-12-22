@@ -14,12 +14,13 @@ const LineClamp = () => {
 				gap: 12,
 			}}
 		>
-			{[1, 2, 3].map((lines) => (
+			{(frame >= 4 ? [2] : [1, 2, 3]).map((lines) => (
 				<div
 					key={lines}
 					style={{
-						width: 360 + frame * 10,
+						width: 360 + (frame % 4) * 10,
 						boxSizing: 'border-box',
+						height: frame === 4 ? 300 : undefined,
 						backgroundColor: '#3156aa',
 						font: 'bold 34px/42px Arial',
 						overflow: 'hidden',
@@ -29,7 +30,24 @@ const LineClamp = () => {
 						WebkitLineClamp: lines,
 					}}
 				>
-					{lines === 2 ? <span>{title}</span> : title}
+					{lines === 2 ? (
+						<span
+							style={
+								frame === 5
+									? {
+											boxDecorationBreak: 'clone',
+											padding: '0 10px',
+											borderRadius: 10,
+											backgroundColor: '#a93260',
+										}
+									: undefined
+							}
+						>
+							{title}
+						</span>
+					) : (
+						title
+					)}
 				</div>
 			))}
 		</AbsoluteFill>
@@ -39,8 +57,8 @@ const LineClamp = () => {
 export const lineClamp = {
 	component: LineClamp,
 	id: 'LineClamp',
-	width: 480,
-	height: 324,
+	width: 408,
+	height: 312,
 	fps: 30,
-	durationInFrames: 4,
+	durationInFrames: 6,
 } as const;

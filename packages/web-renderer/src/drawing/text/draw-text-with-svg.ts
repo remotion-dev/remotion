@@ -126,6 +126,7 @@ const copyRuns = (
 			'vertical-align',
 			'background-color',
 			'background-clip',
+			'box-decoration-break',
 			'border-top',
 			'border-right',
 			'border-bottom',
@@ -289,7 +290,10 @@ export const hasClampedLines = (
 	/Chrome\/|Chromium\//.test(
 		node.ownerDocument.defaultView?.navigator.userAgent ?? '',
 	) &&
-	node.scrollHeight > node.clientHeight &&
+	// A tall box can clamp its second line without overflowing its height.
+	// Use explicit display here since flow-root alone does not enable clamping.
+	(node.style.display === '-webkit-box' ||
+		node.scrollHeight > node.clientHeight) &&
 	!node.scrollTop &&
 	!node.scrollLeft;
 
