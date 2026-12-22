@@ -278,29 +278,46 @@ const getCanvasSpans = ({
 	return spans;
 };
 
-// Text keeps the canvas on a separate surface in Chromium. A painted
-// overlay without text can flatten it into the parent instead.
-const preservesCanvasEdges = (canvas: HTMLCanvasElement) => {
+// A painted overlay can flatten the canvas into the parent. Use rendered
+// text so hidden captions and metadata do not change the edge sampling.
+const canvasLayer = (
+	canvas: HTMLCanvasElement,
+	visibility: InternalState['visibility'],
+) => {
 	const parent = canvas.parentElement;
-	if (!parent) return false;
-	if (parent.childNodes.length === 1) return true;
-	let painted = false;
-	for (const child of parent.childNodes) {
-		if (child === canvas || child.nodeType === Node.COMMENT_NODE) continue;
-		if (child.textContent?.trim()) return true;
-		if (painted || child.nodeType === Node.TEXT_NODE) continue;
-		if (!(child instanceof HTMLElement)) {
-			painted = true;
+	if (!parent) return 'flat';
+	if (parent.childNodes.length === 1) return 'alone';
+	const walker = canvas.ownerDocument.createTreeWalker(
+		parent,
+		NodeFilter.SHOW_TEXT,
+	);
+	for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+		const host = node.parentElement;
+		if (
+			!node.nodeValue?.trim() ||
+			!(host instanceof HTMLElement) ||
+			host === canvas ||
+			visibility.get(host) === 'hidden'
+		)
 			continue;
-		}
-
-		const style = getComputedStyle(child);
-		painted =
-			!isColorTransparent(style.backgroundColor) ||
-			!isSingleBackgroundFill(child, style);
+		const range = canvas.ownerDocument.createRange();
+		range.selectNodeContents(node);
+		if (range.getClientRects().length) return 'caption';
 	}
 
-	return !painted;
+	for (const child of parent.children) {
+		if (child === canvas) continue;
+		const style = getComputedStyle(child);
+		if (style.display === 'none' || visibility.get(child) === 'hidden')
+			continue;
+		if (
+			!isColorTransparent(style.backgroundColor) ||
+			!isSingleBackgroundFill(child, style)
+		)
+			return 'flat';
+	}
+
+	return 'empty';
 };
 
 const drawCanvasAtFractionalEdges = (
@@ -529,6 +546,7 @@ export const canSnapCover = ({
  * Draw an image or canvas element using the object-fit CSS property.
  */
 const drawReplacedElement = async ({
+	visibility,
 	snappedCover,
 	canvasLayout,
 	parentZoom,
@@ -539,6 +557,7 @@ const drawReplacedElement = async ({
 	computedStyle,
 	contextToDraw,
 }: {
+	visibility: InternalState['visibility'];
 	snappedCover: boolean;
 	canvasLayout: DOMRect | null;
 	parentZoom: boolean | null;
@@ -635,10 +654,16 @@ const drawReplacedElement = async ({
 	// A parent zoom moves the fitted edges off the layout grid even when
 	// the canvas has whole CSS dimensions. Sample the edge pixel centers
 	// instead of blending the outer rows with the background a second time.
+	const layer =
+		parentZoom && drawable instanceof HTMLCanvasElement
+			? canvasLayer(drawable, visibility)
+			: null;
 	const projectedFit =
 		drawable instanceof HTMLCanvasElement &&
 		(canvasLayout !== null || defaultFill) &&
-		((parentZoom && preservesCanvasEdges(drawable)) ||
+		(layer === 'caption' ||
+			layer === 'empty' ||
+			(layer === 'alone' && !defaultFill) ||
 			fitSize.width !== dimensions.width ||
 			fitSize.height !== dimensions.height);
 	const result = calculateObjectFit({
@@ -673,6 +698,7 @@ const drawReplacedElement = async ({
 
 	if (
 		parentZoom &&
+		layer !== 'caption' &&
 		isChromium &&
 		fitted &&
 		drawable instanceof HTMLCanvasElement &&
@@ -908,6 +934,7 @@ export const drawDomElement = (
 		if (node instanceof HTMLImageElement || node instanceof HTMLCanvasElement) {
 			try {
 				await drawReplacedElement({
+					visibility,
 					snappedCover,
 					canvasLayout,
 					parentZoom,

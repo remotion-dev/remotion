@@ -3,7 +3,7 @@ import '../symbol-dispose';
 import {expect, test} from 'vitest';
 import {server} from 'vitest/browser';
 import {renderStillOnWeb} from '../render-still-on-web';
-import {expectNativePixels} from './expect-native-pixels';
+import {expectNativePixels, expectExactPixels} from './expect-native-pixels';
 import {captionedCanvas} from './fixtures/captioned-canvas';
 import {compareNativePixels} from './native-reference';
 
@@ -559,13 +559,32 @@ test.runIf(server.browser === 'chromium')(
 	},
 );
 
-test.runIf(server.browser === 'chromium')(
-	'samples a zoomed canvas with a caption',
-	async () => {
+test.runIf(server.browser === 'chromium').each([2, 4])(
+	'samples a zoomed canvas with a caption on frame %i',
+	async (frame) => {
 		await expectNativePixels({
 			composition: captionedCanvas,
-			frame: 2,
+			frame,
 			scale: 1,
 		});
+	},
+);
+
+test.runIf(server.browser === 'chromium')(
+	'keeps tinted canvas edges unchanged when a caption is hidden',
+	async () => {
+		const render = async (frame: number) =>
+			(
+				await renderStillOnWeb({
+					composition: captionedCanvas,
+					frame,
+					inputProps: {},
+					allowHtmlInCanvas: false,
+					licenseKey: 'free-license',
+				})
+			).blob({format: 'png'});
+		const tint = await render(5);
+		for (const frame of [6, 7])
+			await expectExactPixels(captionedCanvas, tint, await render(frame));
 	},
 );

@@ -12,7 +12,8 @@ const CaptionedCanvas = () => {
 					width: 448,
 					height: 252,
 					overflow: 'hidden',
-					transform: `scale(${1 + frame * 0.09})`,
+					backgroundColor: frame === 4 ? '#a03' : undefined,
+					transform: `scale(${frame < 4 ? 1 + frame * 0.09 : 1.18})`,
 				}}
 			>
 				<canvas
@@ -28,17 +29,24 @@ const CaptionedCanvas = () => {
 					height={252}
 					style={{display: 'block', objectFit: 'cover'}}
 				/>
-				<div
-					style={{
-						position: 'absolute',
-						left: 12,
-						top: 12,
-						color: 'white',
-						font: '24px Arial',
-					}}
-				>
-					Title
-				</div>
+				{frame >= 5 ? (
+					<AbsoluteFill style={{backgroundColor: '#16264b55'}} />
+				) : null}
+				{frame !== 5 ? (
+					<div
+						style={{
+							display: frame === 6 ? 'none' : undefined,
+							visibility: frame === 7 ? 'hidden' : undefined,
+							position: 'absolute',
+							left: 12,
+							top: 12,
+							color: 'white',
+							font: '24px Arial',
+						}}
+					>
+						Title
+					</div>
+				) : null}
 			</div>
 		</AbsoluteFill>
 	);
@@ -49,6 +57,6 @@ export const captionedCanvas = {
 	width: 640,
 	height: 360,
 	fps: 30,
-	durationInFrames: 4,
+	durationInFrames: 8,
 	component: CaptionedCanvas,
 } as const;
