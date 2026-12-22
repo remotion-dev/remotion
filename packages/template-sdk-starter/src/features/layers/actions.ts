@@ -1,6 +1,10 @@
 import {
   areEditorSequenceNodesJsxSiblings,
   findEditorLayers,
+  getEditorKeyframeChangeOptimisticValue,
+  getEditorKeyframeSourceFrame,
+  getEditorKeyframeValueChange,
+  getEditorSelectionItemKey,
   getTimelineLayerMove,
   getEditorSequenceReorderSelection,
   getEditorSequenceSplit,
@@ -262,12 +266,43 @@ export const createLayerActions = (core: ActionCore) => {
         return;
       }
 
+      const layerKey = getEditorSelectionItemKey(layer.selectionItem);
       for (const [key, value] of Object.entries(values)) {
+        // An animated prop previews the value as a keyframe at the current
+        // frame, as it is written on release, so the other frames keep animating.
+        const prop = ref.current.keyframedProps.find(
+          (item) =>
+            item.key === key &&
+            item.effectIndex === null &&
+            getEditorSelectionItemKey(item.layer.selectionItem) === layerKey,
+        );
+        const change = prop
+          ? getEditorKeyframeValueChange({
+              nodePathInfo: prop.nodePathInfo,
+              effectIndex: null,
+              schema: prop.schema,
+              key,
+              propStatus: prop.propStatus,
+              sourceFrame: getEditorKeyframeSourceFrame({
+                track: prop.track,
+                propStatus: prop.propStatus,
+                frame: currentFrame(),
+              }),
+              value,
+            })
+          : null;
+        const keyframed =
+          prop && change
+            ? getEditorKeyframeChangeOptimisticValue({
+                propStatus: prop.propStatus,
+                change,
+              })
+            : null;
         optimisticValues.set({
           nodePathInfo: layer.nodePathInfo,
           effectIndex: null,
           key,
-          value: { type: "static", value },
+          value: keyframed ?? { type: "static", value },
         });
       }
     },

@@ -113,13 +113,42 @@ export const getKeyframedProps = ({
     const { track, nodePathInfo } = layer;
     const { controls, effects } = track.sequence;
     const layerSchema = getLayerSchema(layer) ?? {};
+    const layerVideoConfig = controls?.videoConfigValues ?? videoConfig;
     let source: NodeProps;
     try {
+      const fields = getVisibleFields(layerSchema);
       source = getNodeProps({
         project,
         node,
-        keys: getVisibleFields(layerSchema).map(({ key }) => key),
+        keys: fields.map(({ key }) => key),
       });
+      // Like the inspector, also read the fields of the current enum variant,
+      // such as `style` under the `layout` of a `<Sequence>`.
+      const statuses = getEditorPropStatuses({
+        props: source.props,
+        videoConfig: layerVideoConfig,
+        includeCallbackKeyframes: true,
+      });
+      const variantKeys = fields.flatMap(({ key, field }) => {
+        if (field.type !== "enum") return [];
+        const status = statuses[key];
+        const current =
+          status?.status === "static" && typeof status.codeValue === "string"
+            ? status.codeValue
+            : field.default;
+        return getVisibleFields(field.variants[current] ?? {}).map(
+          (item) => item.key,
+        );
+      });
+      if (variantKeys.length > 0) {
+        source = {
+          ...source,
+          props: {
+            ...source.props,
+            ...getNodeProps({ project, node, keys: variantKeys }).props,
+          },
+        };
+      }
     } catch {
       return [];
     }
@@ -153,7 +182,7 @@ export const getKeyframedProps = ({
         Object.entries(
           getEditorPropStatuses({
             props,
-            videoConfig: controls?.videoConfigValues ?? videoConfig,
+            videoConfig: layerVideoConfig,
             includeCallbackKeyframes: true,
           }),
         ).flatMap(([key, propStatus]): KeyframedProp[] => {
