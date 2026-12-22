@@ -598,7 +598,9 @@ const drawReplacedElement = async ({
 	const projectedFit =
 		drawable instanceof HTMLCanvasElement &&
 		canvasLayout !== null &&
-		(parentZoom ||
+		// A sibling overlay can flatten the canvas into the parent surface,
+		// where the existing draw already supplies the edge coverage.
+		((parentZoom && drawable.parentElement?.childNodes.length === 1) ||
 			fitSize.width !== dimensions.width ||
 			fitSize.height !== dimensions.height);
 	const result = calculateObjectFit({
