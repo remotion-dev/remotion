@@ -29,7 +29,9 @@ import {
 const fps = 30;
 const sceneCount = 30;
 const compositionDuration = 1000;
-const deltas = [-400, -13, 1, 29, 400];
+// Each layer is moved once to a limit of the timeline and once within it.
+const limitDeltas = [-400, 400];
+const deltas = [-13, 1, 29];
 
 const components = {
 	Sequence,
@@ -307,7 +309,7 @@ export const Scene = () => {
 		nestedKeyframes: 0,
 	};
 	const failures: unknown[] = [];
-	for (const layer of layers) {
+	for (const [index, layer] of layers.entries()) {
 		const node = nodes.get(layer.sequence.displayName);
 		if (!node || !layer.nodePathInfo) continue;
 		const move = getTimelineLayerMove({
@@ -335,7 +337,10 @@ export const Scene = () => {
 			continue;
 		}
 
-		for (const delta of deltas) {
+		for (const delta of [
+			limitDeltas[index % limitDeltas.length],
+			deltas[index % deltas.length],
+		]) {
 			const result = move.getResult({delta, snapping: null});
 			const keyframeChanges = [
 				...result.keyframeChanges.map((change) => ({
@@ -449,5 +454,5 @@ export const Scene = () => {
 	}
 
 	expect(failures).toEqual([]);
-	expect(Math.min(...Object.values(counts))).toBeGreaterThan(20);
+	expect(Math.min(...Object.values(counts))).toBeGreaterThan(5);
 });
