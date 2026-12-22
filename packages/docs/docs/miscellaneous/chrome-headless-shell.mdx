@@ -83,6 +83,19 @@ If your network restricts outgoing traffic, allow the following hosts:
 
 If the machine that renders has no internet access, run [`npx remotion browser ensure`](/docs/cli/browser/ensure) while building it, for example in your [Dockerfile](/docs/docker).
 
+### SHA-256 checksums
+
+These hashes apply to the ZIP files for `158.0.8127.2-remotion-v3` hosted on `remotion.media`.
+
+| ZIP download                                                                                                    | SHA-256                                                            |
+| --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| [macOS (Apple silicon)](https://remotion.media/chromium-headless-shell-mac-arm64-158.0.8127.2.zip)              | `8b7c8d0c0a04a7d32ade612b51ac9ae1aa7d674d9eb0bb6f794eee253b835a04` |
+| [Windows (x64)](https://remotion.media/chromium-headless-shell-win-x64-158.0.8127.2.zip)                        | `58afb19b136b32c36a9b879cedde3d8a05d0f5cfb2e60b6f17b7c0301e10299a` |
+| [Linux (x64)](https://remotion.media/chromium-headless-shell-linux-x64-158.0.8127.2.zip)                        | `37efc23c796de6a7ae6360b545434863e1c35d9cabc7fddc8036e8c6e00697e8` |
+| [Linux (arm64)](https://remotion.media/chromium-headless-shell-linux-arm64-158.0.8127.2.zip)                    | `9d48943eb88a60d34d0c4213f59ceebc807b182fb28cbb4ee5283c047b81b26b` |
+| [Amazon Linux 2023 (x64)](https://remotion.media/chromium-headless-shell-amazon-linux-x64-158.0.8127.2.zip)     | `6ddba099a234c3c584caee4e0d52f95838e2acd8d1186552c83dff1bd88fcddb` |
+| [Amazon Linux 2023 (arm64)](https://remotion.media/chromium-headless-shell-amazon-linux-arm64-158.0.8127.2.zip) | `eaf6b3e0f4d7f1771656ab03fa30cefa854e15c98c4142be9b7c62111fab131c` |
+
 ## Version tracking<AvailableFrom v="4.0.415" />
 
 Remotion writes a `VERSION` file into the folder of each installed Chrome version once the download is complete:
