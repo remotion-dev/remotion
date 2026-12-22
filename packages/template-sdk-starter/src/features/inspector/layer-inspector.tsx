@@ -3,6 +3,7 @@
 import {
   getEditorKeyframeSourceFrame,
   getEditorKeyframeToggle,
+  getEditorKeyframeValueChange,
   getEditorPropEdit,
   getEditorPropReset,
   getEditorPropStatuses,
@@ -34,6 +35,7 @@ import {
   type FieldGroup,
 } from "./schemas";
 import { parseNumber } from "./values";
+import { EffectsSection } from "./effects-section";
 import { useEditor } from "../editor/editor-context";
 import { KeyframeDiamond } from "../timeline/keyframe-diamond";
 import { LayerActionBar } from "../layers/layer-actions";
@@ -59,7 +61,8 @@ const KeyframeControls: React.FC<{
   readonly fieldKey: string;
   readonly schema: InteractivitySchema;
   readonly status: CanUpdateSequencePropStatus;
-}> = ({ layer, fieldKey, schema, status }) => {
+  readonly defaultValue: unknown | null;
+}> = ({ layer, fieldKey, schema, status, defaultValue }) => {
   const { actions, playback, composition } = useEditor();
   const frame = usePlaybackFrame(playback);
   const toggle = getEditorKeyframeToggle({
@@ -69,6 +72,8 @@ const KeyframeControls: React.FC<{
     schema,
     key: fieldKey,
     propStatus: status,
+    optimisticValue: null,
+    defaultValue,
     frame,
     durationInFrames: composition?.durationInFrames ?? 1,
   });
@@ -200,6 +205,7 @@ const PropEditor: React.FC<{
         fieldKey={fieldKey}
         schema={schema}
         status={status}
+        defaultValue={"default" in field ? (field.default ?? null) : null}
       />
     );
 
@@ -339,23 +345,20 @@ const KeyframedPropEditor: React.FC<{
       return;
     }
 
-    const changed = actions.commitKeyframeChanges([
-      {
-        nodePathInfo: layer.nodePathInfo,
-        effectIndex: null,
-        key: fieldKey,
-        schema,
-        operation: {
-          type: "add",
-          frame: getEditorKeyframeSourceFrame({
-            track: layer.track,
-            propStatus: status,
-            frame,
-          }),
-          value: next,
-        },
-      },
-    ]);
+    const change = getEditorKeyframeValueChange({
+      nodePathInfo: layer.nodePathInfo,
+      effectIndex: null,
+      schema,
+      key: fieldKey,
+      propStatus: status,
+      sourceFrame: getEditorKeyframeSourceFrame({
+        track: layer.track,
+        propStatus: status,
+        frame,
+      }),
+      value: next,
+    });
+    const changed = change !== null && actions.commitKeyframeChanges([change]);
     if (!changed) setEditorRevision((revision) => revision + 1);
   };
 
@@ -850,6 +853,7 @@ export const LayerInspector: React.FC<{ readonly layer: ResolvedLayer }> = ({
           code” to jump there.
         </p>
       ) : null}
+      <EffectsSection layer={layer} />
       {grouped.map(({ group, items }) => (
         <section key={group} className="flex flex-col gap-2">
           <h3 className="text-muted-foreground text-[11px] font-medium">

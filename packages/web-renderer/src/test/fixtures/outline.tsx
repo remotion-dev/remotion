@@ -1,4 +1,4 @@
-import {AbsoluteFill} from 'remotion';
+import {AbsoluteFill, useCurrentFrame} from 'remotion';
 
 const Component: React.FC = () => {
 	return (
@@ -50,3 +50,38 @@ export const outline = {
 	fps: 25,
 	durationInFrames: 1,
 } as const;
+
+const OutlineCases = () => {
+	const frame = useCurrentFrame();
+	return (
+		<AbsoluteFill style={{backgroundColor: '#152344'}}>
+			<div
+				style={{
+					position: 'absolute',
+					left: 24.625,
+					top: 18,
+					width: 112,
+					height: 60,
+					backgroundColor: frame === 2 ? 'transparent' : '#136ac5',
+					borderRadius: frame === 3 ? 0 : 16,
+					outline: [
+						'4px dashed white',
+						'4px solid orange',
+						'3px dotted white',
+						'4px dashed white',
+					][frame],
+					outlineOffset: [6, 2, -5, 4][frame],
+				}}
+			/>
+		</AbsoluteFill>
+	);
+};
+
+export const outlineCases = {
+	component: OutlineCases,
+	id: 'outline-cases',
+	width: 160,
+	height: 96,
+	fps: 30,
+	durationInFrames: 4,
+};

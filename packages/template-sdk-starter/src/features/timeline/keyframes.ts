@@ -1,13 +1,17 @@
 import {
+  getEditorKeyframeChangeOptimisticValue,
   getEditorKeyframeEasingChange,
   getEditorKeyframeEasingSegments,
   getEditorKeyframes,
+  getEditorKeyframeSourceFrame,
+  getEditorKeyframeValueChange,
   getEditorPropStatuses,
   getEditorSelectionItemKey,
   type EditorKeyframe,
   type EditorKeyframeChange,
   type EditorKeyframeEasing,
   type EditorKeyframeEasingSegment,
+  type EditorOptimisticValue,
   type EditorSelectionItem,
   type SequenceNodePathInfo,
   type TimelineKeyframeProp,
@@ -17,11 +21,13 @@ import {
   type CodemodProject,
   type NodeProps,
 } from "@remotion/codemods";
-import type {
-  CanUpdateSequencePropStatusKeyframed,
-  InteractivitySchema,
-  InteractivitySchemaField,
-  VideoConfigValues,
+import {
+  Internals,
+  type CanUpdateSequencePropStatus,
+  type CanUpdateSequencePropStatusKeyframed,
+  type InteractivitySchema,
+  type InteractivitySchemaField,
+  type VideoConfigValues,
 } from "remotion";
 import { getNodeReference, type ResolvedLayer } from "../layers/layers";
 import {
@@ -215,6 +221,96 @@ export const findKeyframedProp = (
   );
 };
 
+const normalizeFontWeight = (value: unknown): number | null => {
+  if (value === "normal") return 400;
+  if (value === "bold") return 700;
+  if (typeof value === "number") return Number.isFinite(value) ? value : null;
+  if (typeof value === "string" && /^\d+(?:\.\d+)?$/.test(value)) {
+    return Number(value);
+  }
+  return null;
+};
+
+type KeyframeAddChange = NonNullable<
+  ReturnType<typeof getEditorKeyframeValueChange>
+>;
+
+export const getWritableKeyframeAdd = ({
+  field,
+  propStatus,
+  change,
+}: {
+  field: InteractivitySchemaField | null;
+  propStatus: CanUpdateSequencePropStatus;
+  change: KeyframeAddChange;
+}): {
+  change: KeyframeAddChange;
+  optimisticValue: Extract<EditorOptimisticValue, { type: "keyframed" }>;
+} | null => {
+  const { operation } = change;
+  const value =
+    field?.type === "font-weight"
+      ? normalizeFontWeight(operation.value)
+      : operation.value;
+  if (value === undefined || value === null) {
+    return null;
+  }
+
+  const written = { ...change, operation: { ...operation, value } };
+  const optimisticValue = getEditorKeyframeChangeOptimisticValue({
+    propStatus,
+    change: written,
+  });
+  if (
+    optimisticValue?.type !== "keyframed" ||
+    (optimisticValue.status.interpolationFunction === "interpolatePaths"
+      ? typeof value !== "string"
+      : Internals.interpolateKeyframedStatus({
+          status: optimisticValue.status,
+          frame: operation.frame,
+          forceSpringAllowTail: null,
+        }) === null)
+  ) {
+    return null;
+  }
+
+  return { change: written, optimisticValue };
+};
+
+export const getKeyframeValueChange = ({
+  prop,
+  frame,
+  value,
+}: {
+  prop: KeyframedProp;
+  frame: number;
+  value: unknown;
+}): KeyframeAddChange | null => {
+  const { propStatus } = prop;
+  const sourceFrame = getEditorKeyframeSourceFrame({
+    track: prop.track,
+    propStatus,
+    frame,
+  });
+  const change = propStatus.keyframes.some(
+    (keyframe) => keyframe.frame === sourceFrame,
+  )
+    ? getEditorKeyframeValueChange({
+        nodePathInfo: prop.nodePathInfo,
+        effectIndex: prop.effectIndex,
+        schema: prop.schema,
+        key: prop.key,
+        propStatus,
+        sourceFrame,
+        value,
+      })
+    : null;
+  return change
+    ? (getWritableKeyframeAdd({ field: prop.field, propStatus, change })
+        ?.change ?? null)
+    : null;
+};
+
 export const getEasingChanges = ({
   items,
   keyframedProps,
@@ -226,7 +322,7 @@ export const getEasingChanges = ({
 }): EditorKeyframeChange[] =>
   items.flatMap((item) => {
     const prop = findKeyframedProp(keyframedProps, item);
-    const change =
+    const result =
       prop &&
       getEditorKeyframeEasingChange({
         nodePathInfo: prop.nodePathInfo,
@@ -237,5 +333,5 @@ export const getEasingChanges = ({
         segmentIndex: item.segmentIndex,
         easing,
       });
-    return change ? [change] : [];
+    return result?.canEdit ? [result.change] : [];
   });
