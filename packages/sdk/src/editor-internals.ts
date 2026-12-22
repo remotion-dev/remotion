@@ -9,7 +9,6 @@ export {
 	getLayerKeyframeTiming,
 	getKeyframeRanges,
 	withKeyframeTiming,
-	getStaticCallbackStatus,
 } from './keyframe-ranges';
 export {normalizeFontWeightForKeyframe} from './keyframe-value';
 export type {
