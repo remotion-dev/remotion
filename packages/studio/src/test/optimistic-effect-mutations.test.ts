@@ -9,12 +9,16 @@ import type {
 	UndoRequest,
 } from '@remotion/studio-shared';
 import {optimisticUpdateForEffectPropStatuses} from '@remotion/studio-shared';
+import {cleanup, render, screen} from '@testing-library/react';
+import {createElement} from 'react';
 import type {
 	CanUpdateSequencePropsResponse,
 	EffectDefinition,
 	SequencePropsSubscriptionKey,
 } from 'remotion';
 import {Internals} from 'remotion';
+import {portals} from '../components/Menu/portals';
+import {NotificationCenter} from '../components/Notifications/NotificationCenter';
 import {enqueueStudioSourceMutation as enqueueSourceMutation} from '../helpers/enqueue-studio-source-mutation';
 import {clearOptimisticEffectHistory} from '../helpers/optimistic-effect-mutations';
 import {
@@ -751,6 +755,8 @@ test('external edits cancel only the affected file, including queued undo and la
 test('animated paste and duplication preserve keyframes through settlement', async () => {
 	const {captureOptimisticEffectMutation} =
 		await import('../helpers/optimistic-effect-mutations');
+	const originalInstalledPackages = window.remotion_installedPackages;
+	window.remotion_installedPackages = ['@remotion/effects'];
 	Internals.OptimisticEffects.getItems(nodePath, []);
 	const param = {
 		type: 'keyframed' as const,
@@ -786,6 +792,7 @@ test('animated paste and duplication preserve keyframes through settlement', asy
 		'duplicate',
 	);
 	await pasted.prepare();
+	window.remotion_installedPackages = originalInstalledPackages;
 	const expected = {
 		status: 'keyframed' as const,
 		keyframeSyntax: 'expression' as const,
@@ -851,6 +858,67 @@ test('animated paste and duplication preserve keyframes through settlement', asy
 		expect(read(index)).toMatchObject({props: {amount: expected}});
 	for (const item of Internals.OptimisticEffects.getItems(nodePath, null))
 		expect(item.propStatuses?.amount).toBeUndefined();
+});
+
+test('pasting an effect installs its package before the paste is saved', async () => {
+	const originalFetch = globalThis.fetch;
+	const originalInstalledPackages = window.remotion_installedPackages;
+	const originalIsStudio = window.remotion_isStudio;
+	const requests: string[] = [];
+	window.remotion_installedPackages = [];
+	window.remotion_isStudio = true;
+	const testPortals = Array.from({length: 6}, (_, index) => {
+		const element = document.createElement('div');
+		element.id = `menuportal-${index}`;
+		document.body.appendChild(element);
+		return element;
+	});
+	portals.splice(0, portals.length, ...testPortals);
+	render(createElement(NotificationCenter));
+	globalThis.fetch = ((endpoint: string, init: RequestInit) => {
+		requests.push(`${endpoint} ${init.body}`);
+		return Promise.resolve(Response.json({success: true, data: {}}));
+	}) as typeof fetch;
+	try {
+		Internals.OptimisticEffects.getItems(nodePath, []);
+		await enqueueStudioSourceMutation(
+			'/api/paste-effects',
+			{
+				targetFileName: nodePath.absolutePath,
+				targetSequenceNodePath: nodePath,
+				type: 'effects-additive',
+				effects: [
+					{
+						callee: 'brightness',
+						importPath: '@remotion/effects/brightness',
+						params: {},
+					},
+				],
+				clientId: 'client',
+				insertAtIndices: null,
+			},
+			() => {
+				requests.push('/api/paste-effects');
+				return Promise.resolve(success('paste'));
+			},
+		);
+		expect(requests).toEqual([
+			expect.stringMatching(
+				/^\/api\/install-package .*"name":"@remotion\/effects"/,
+			),
+			'/api/paste-effects',
+		]);
+		expect(window.remotion_installedPackages).toContain('@remotion/effects');
+		expect(
+			await screen.findByText('Installed @remotion/effects'),
+		).toBeDefined();
+	} finally {
+		cleanup();
+		for (const portal of testPortals) portal.remove();
+		globalThis.fetch = originalFetch;
+		window.remotion_installedPackages = originalInstalledPackages;
+		window.remotion_isStudio = originalIsStudio;
+	}
 });
 
 test('a pending pre-compose check keeps the redo stack available', async () => {
