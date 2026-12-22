@@ -71,8 +71,15 @@ test.runIf(server.browser === 'chromium')(
 	},
 );
 
-const MaskedChart = () => {
+const TransformedChart = () => {
 	const frame = useCurrentFrame();
+	const rotation = [
+		'rotate(-9deg)',
+		'rotate(7deg) scale(1.25)',
+		'rotate(12deg) scaleX(-1)',
+		'rotate(165deg)',
+	][frame - 4];
+	const direct = frame === 4;
 	return (
 		<div style={{position: 'absolute', inset: 0, background: '#152344'}}>
 			<div
@@ -82,9 +89,12 @@ const MaskedChart = () => {
 					top: 16.125,
 					width: 48,
 					height: 32,
-					transform: frame % 2 === 0 ? 'scale(1.5)' : 'scale(2)',
-					maskImage:
-						frame < 2
+					transform: direct
+						? undefined
+						: (rotation ?? (frame % 2 === 0 ? 'scale(1.5)' : 'scale(2)')),
+					maskImage: rotation
+						? undefined
+						: frame < 2
 							? 'linear-gradient(90deg, transparent 50%, black 50%)'
 							: 'linear-gradient(180deg, transparent 25%, black 25% 75%, transparent 75%)',
 				}}
@@ -94,11 +104,15 @@ const MaskedChart = () => {
 						if (!canvas) return;
 						const ctx = canvas.getContext('2d')!;
 						ctx.fillStyle = '#ffcc22';
-						for (let x = 0; x < 48; x += 4) ctx.fillRect(x, x % 12, 2, 32);
+						// Leave a margin on rotated charts to isolate layout alignment
+						// from sampling at the canvas boundary.
+						const inset = rotation ? 4 : 0;
+						for (let x = inset; x < 48 - inset; x += 4)
+							ctx.fillRect(x, inset + (x % 12), 2, 32 - 2 * inset - (x % 12));
 					}}
 					width={48}
 					height={32}
-					style={{display: 'block'}}
+					style={{display: 'block', transform: direct ? rotation : undefined}}
 				/>
 			</div>
 		</div>
@@ -427,11 +441,11 @@ test.runIf(server.browser === 'chromium')(
 			component: ClippedChart,
 			durationInFrames: 30,
 		};
-		const masked = {
+		const transformed = {
 			...clipped,
-			id: 'MaskedChart',
-			component: MaskedChart,
-			durationInFrames: 4,
+			id: 'TransformedChart',
+			component: TransformedChart,
+			durationInFrames: 8,
 		};
 		const fitted = {
 			...clipped,
@@ -478,8 +492,8 @@ test.runIf(server.browser === 'chromium')(
 					composition: fitted,
 					frame,
 				})),
-				...Array.from({length: masked.durationInFrames}, (_, frame) => ({
-					composition: masked,
+				...Array.from({length: transformed.durationInFrames}, (_, frame) => ({
+					composition: transformed,
 					frame,
 				})),
 			],

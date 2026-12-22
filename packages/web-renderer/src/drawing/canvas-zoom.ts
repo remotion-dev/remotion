@@ -82,16 +82,20 @@ export const getCanvasZoom = (
 		zoomedCanvas !== null &&
 		(zoomedCanvas === element || element.contains(zoomedCanvas)) &&
 		totalMatrix.isIdentity;
-	if (
-		!inherited &&
-		(scale !== 1 ||
-			!totalMatrix.is2D ||
-			totalMatrix.a <= 0 ||
-			totalMatrix.a === 1 ||
-			totalMatrix.a !== totalMatrix.d ||
-			totalMatrix.b !== 0 ||
-			totalMatrix.c !== 0)
-	)
+	// Rotation also paints the bitmap at a snapped layout origin. Keep
+	// translations in the transform, including for reflected rotations.
+	const rotated =
+		!precompositing.needsPrecompositing &&
+		totalMatrix.b !== 0 &&
+		((totalMatrix.b === -totalMatrix.c && totalMatrix.a === totalMatrix.d) ||
+			(totalMatrix.b === totalMatrix.c && totalMatrix.a === -totalMatrix.d));
+	const zoom =
+		totalMatrix.a > 0 &&
+		totalMatrix.a !== 1 &&
+		totalMatrix.a === totalMatrix.d &&
+		totalMatrix.b === 0 &&
+		totalMatrix.c === 0;
+	if (!inherited && (scale !== 1 || !totalMatrix.is2D || (!rotated && !zoom)))
 		return null;
 	if (
 		(element.currentCSSZoom ?? 1) !== 1 ||
