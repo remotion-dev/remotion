@@ -17,10 +17,7 @@ export const CompositionInspector: React.FC = () => {
   const [propsError, setPropsError] = useState<string | null>(null);
 
   const effectiveProps = useMemo(
-    () => ({
-      ...(activeComposition?.defaultProps ?? {}),
-      ...(state.propsOverride ?? {}),
-    }),
+    () => state.propsOverride ?? activeComposition?.defaultProps ?? {},
     [activeComposition?.defaultProps, state.propsOverride],
   );
   const propsJson = useMemo(
@@ -42,8 +39,22 @@ export const CompositionInspector: React.FC = () => {
 
   const id = activeComposition.id;
   const isStill = activeComposition.tagName === "Still";
+  // calculateMetadata() overrides the values in the code, so show the
+  // resolved values of the preview instead.
+  const resolved = composition?.id === id ? composition : null;
   const metadataIsStatic =
-    activeComposition.width !== null && activeComposition.height !== null;
+    !activeComposition.hasCalculateMetadata &&
+    activeComposition.width !== null &&
+    activeComposition.height !== null;
+  const fpsIsStatic =
+    !activeComposition.hasCalculateMetadata && activeComposition.fps !== null;
+  const durationIsStatic =
+    !activeComposition.hasCalculateMetadata &&
+    activeComposition.durationInFrames !== null;
+  const fps = fpsIsStatic ? activeComposition.fps : (resolved?.fps ?? null);
+  const durationInFrames = durationIsStatic
+    ? activeComposition.durationInFrames
+    : (resolved?.durationInFrames ?? null);
   const parseDraft = (): Record<string, CodemodValue> | null => {
     try {
       const parsed: unknown = JSON.parse(propsDraft ?? propsJson);
@@ -129,7 +140,10 @@ export const CompositionInspector: React.FC = () => {
         </h3>
         {!metadataIsStatic ? (
           <p className="text-muted-foreground text-[11px]">
-            The dimensions are computed (for example via{" "}
+            {activeComposition.hasCalculateMetadata
+              ? "These values are"
+              : "The dimensions are"}{" "}
+            computed (for example via{" "}
             <code className="font-mono">calculateMetadata</code>) and can only
             be changed in the code.
           </p>
@@ -137,7 +151,11 @@ export const CompositionInspector: React.FC = () => {
         <FieldRow label="Width">
           <NumberField
             ariaLabel="Width"
-            value={activeComposition.width}
+            value={
+              metadataIsStatic
+                ? activeComposition.width
+                : (resolved?.width ?? null)
+            }
             min={1}
             integer
             unit="px"
@@ -152,7 +170,11 @@ export const CompositionInspector: React.FC = () => {
         <FieldRow label="Height">
           <NumberField
             ariaLabel="Height"
-            value={activeComposition.height}
+            value={
+              metadataIsStatic
+                ? activeComposition.height
+                : (resolved?.height ?? null)
+            }
             min={1}
             integer
             unit="px"
@@ -169,10 +191,10 @@ export const CompositionInspector: React.FC = () => {
             <FieldRow label="FPS">
               <NumberField
                 ariaLabel="Frames per second"
-                value={activeComposition.fps}
+                value={fps}
                 min={1}
                 max={240}
-                disabled={activeComposition.fps === null}
+                disabled={!fpsIsStatic}
                 onCancel={null}
                 onCommit={(fps) =>
                   fps !== null &&
@@ -183,11 +205,11 @@ export const CompositionInspector: React.FC = () => {
             <FieldRow label="Duration">
               <NumberField
                 ariaLabel="Duration in frames"
-                value={activeComposition.durationInFrames}
+                value={durationInFrames}
                 min={1}
                 integer
                 unit="f"
-                disabled={activeComposition.durationInFrames === null}
+                disabled={!durationIsStatic}
                 onCancel={null}
                 onCommit={(durationInFrames) =>
                   durationInFrames !== null &&
@@ -197,16 +219,11 @@ export const CompositionInspector: React.FC = () => {
                 }
               />
             </FieldRow>
-            {activeComposition.durationInFrames !== null &&
-            activeComposition.fps ? (
+            {durationInFrames !== null && fps ? (
               <div className="text-muted-foreground-dim -mt-1 pl-[96px] text-[10px] tabular-nums">
-                {(
-                  activeComposition.durationInFrames / activeComposition.fps
-                ).toFixed(2)}
-                s
+                {(durationInFrames / fps).toFixed(2)}s
                 {composition &&
-                composition.durationInFrames !==
-                  activeComposition.durationInFrames
+                composition.durationInFrames !== durationInFrames
                   ? ` · resolved: ${composition.durationInFrames}f`
                   : ""}
               </div>

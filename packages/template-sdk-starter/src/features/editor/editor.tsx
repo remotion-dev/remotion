@@ -199,8 +199,16 @@ export const Editor: React.FC<{
       activeComposition
         ? {
             compositionId: activeComposition.id,
+            // The override replaces defaultProps, like saving it would.
             inputProps: state.propsOverride
-              ? resolvePropsTokens(state.propsOverride)
+              ? {
+                  ...Object.fromEntries(
+                    Object.keys(activeComposition.defaultProps ?? {}).map(
+                      (key) => [key, undefined],
+                    ),
+                  ),
+                  ...resolvePropsTokens(state.propsOverride),
+                }
               : {},
           }
         : null,
