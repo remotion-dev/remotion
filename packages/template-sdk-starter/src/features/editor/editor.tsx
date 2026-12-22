@@ -17,6 +17,7 @@ import type { ProjectDocument } from "../project/project-document";
 import type { ProjectLibrary } from "../project/hosts/types";
 import {
   getPreviewPropStatusesKey,
+  type PreviewClipboardEvent,
   type PreviewKeyEvent,
   type PreviewPropStatuses,
 } from "../preview/bridge";
@@ -162,6 +163,12 @@ export const Editor: React.FC<{
   const onPreviewKeyDown = useCallback((event: PreviewKeyEvent) => {
     shortcutsRef.current?.handleKey(event, true);
   }, []);
+  const onPreviewClipboardEvent = useCallback(
+    (event: PreviewClipboardEvent) => {
+      shortcutsRef.current?.handleClipboardEvent(event);
+    },
+    [],
+  );
   const onArrowKeyReleased = useCallback(() => {
     shortcutsRef.current?.finishNudge();
   }, []);
@@ -183,6 +190,7 @@ export const Editor: React.FC<{
     previewOrigin,
     onError: onPreviewError,
     onKeyDown: onPreviewKeyDown,
+    onClipboardEvent: onPreviewClipboardEvent,
     onArrowKeyReleased,
     onChangeCommitted: onPreviewChangeCommitted,
   });

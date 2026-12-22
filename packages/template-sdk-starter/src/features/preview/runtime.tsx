@@ -21,6 +21,7 @@ import {
 import React, { useCallback, useEffect, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import { Internals } from "remotion";
+import { readClipboardEvent } from "../shortcuts/clipboard-events";
 import { isEditorShortcut } from "../shortcuts/shortcuts";
 import {
   getPreviewPropStatusesKey,
@@ -512,6 +513,15 @@ export const startPreview = (hub: MessageHub) => {
     }
   };
   window.addEventListener("keydown", keyListener);
+  const clipboardListener = (event: ClipboardEvent) => {
+    const clipboardEvent = readClipboardEvent(event);
+    if (clipboardEvent !== null) {
+      send({ type: "clipboard", event: clipboardEvent });
+    }
+  };
+  window.addEventListener("copy", clipboardListener);
+  window.addEventListener("cut", clipboardListener);
+  window.addEventListener("paste", clipboardListener);
   const gestures = observeGestures({
     onArrowKeyReleased: () => send({ type: "arrow-key-released" }),
   });
@@ -735,6 +745,9 @@ export const startPreview = (hub: MessageHub) => {
     port.removeEventListener("message", onMessage);
     window.removeEventListener("pagehide", dispose);
     window.removeEventListener("keydown", keyListener);
+    window.removeEventListener("copy", clipboardListener);
+    window.removeEventListener("cut", clipboardListener);
+    window.removeEventListener("paste", clipboardListener);
     gestures.dispose();
     for (const render of renders.values()) {
       render.abort();

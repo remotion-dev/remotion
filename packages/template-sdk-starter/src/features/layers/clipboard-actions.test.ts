@@ -1,0 +1,352 @@
+import { afterAll, afterEach, beforeAll, expect, test } from "bun:test";
+import {
+  applyCodemodChanges,
+  getNodes,
+  type CodemodFileChange,
+  type CodemodProject,
+} from "@remotion/codemods";
+import type {
+  EditorLayer,
+  EditorSelectionItem,
+  SequenceNodePathInfo,
+} from "@remotion/sdk";
+import type { ActionCore } from "../editor/use-editor-actions";
+import { createClipboardActions } from "./clipboard-actions";
+
+const filePath = "/Layers.tsx";
+
+const source = `import {Solid, interpolate, useCurrentFrame} from 'remotion';
+import {brightness} from '@remotion/effects/brightness';
+import {invert} from '@remotion/effects/invert';
+
+const Pair = () => (
+	<>
+		<Solid name="C" width={100} effects={[brightness({amount: 0.3}), brightness({amount: 0.4})]} />
+		<Solid name="D" width={100} effects={[brightness({amount: 0.5})]} />
+	</>
+);
+
+export const Layers = () => {
+	const frame = useCurrentFrame();
+	return (
+		<>
+			<Solid name="A" width={100} effects={[brightness({amount: 0.2}), invert(), brightness({amount: interpolate(frame, [0, 30], [0, 1])})]} />
+			<Solid name="B" width={300} />
+			<Solid name="Computed" effects={[brightness({amount: Math.sin(frame)})]} />
+			<Pair />
+		</>
+	);
+};
+`;
+
+const effectSchema = {
+  amount: { type: "number", default: 1, hiddenFromList: false },
+};
+const layerSchema = {
+  width: { type: "number", default: 0, hiddenFromList: false },
+};
+
+let clipboard: { text: string; html: string } = { text: "", html: "" };
+let writing: Promise<void> = Promise.resolve();
+const originalNavigator = Object.getOwnPropertyDescriptor(
+  globalThis,
+  "navigator",
+);
+const originalClipboardItem = globalThis.ClipboardItem;
+
+beforeAll(() => {
+  Object.defineProperty(globalThis, "navigator", {
+    configurable: true,
+    value: {
+      clipboard: {
+        writeText: async (text: string) => {
+          await writing;
+          clipboard = { text, html: "" };
+        },
+        write: async ([{ data }]: { data: Record<string, Blob> }[]) => {
+          await writing;
+          clipboard = {
+            text: await data["text/plain"].text(),
+            html: await data["text/html"].text(),
+          };
+        },
+      },
+    },
+  });
+  globalThis.ClipboardItem = class {
+    data: Record<string, Blob>;
+    constructor(data: Record<string, Blob>) {
+      this.data = data;
+    }
+  } as unknown as typeof ClipboardItem;
+});
+
+afterEach(() => {
+  clipboard = { text: "", html: "" };
+  writing = Promise.resolve();
+});
+
+afterAll(() => {
+  if (originalNavigator) {
+    Object.defineProperty(globalThis, "navigator", originalNavigator);
+  } else {
+    Reflect.deleteProperty(globalThis, "navigator");
+  }
+  globalThis.ClipboardItem = originalClipboardItem;
+});
+
+const openProject = () => {
+  let files: Record<string, string> = { [filePath]: source };
+  let selectedItems: readonly EditorSelectionItem[] = [];
+  let edits = 0;
+  const notices: string[] = [];
+  const deleted: (readonly EditorSelectionItem[])[] = [];
+  const getProject = (): CodemodProject => ({ rootDir: "/", files });
+  const getLayers = () =>
+    getNodes({ project: getProject(), filePath }).flatMap(
+      (node): (EditorLayer & { nodePathInfo: SequenceNodePathInfo })[] => {
+        if (node.tagName !== "Solid" || node.location === null) return [];
+        const [element] = files[filePath]
+          .split("\n")
+          .slice(node.location.line - 1)
+          .join("\n")
+          .split("/>");
+        const name = /name="(\w+)"/.exec(element)?.[1] ?? "";
+        const nodePathInfo: SequenceNodePathInfo = {
+          sequenceSubscriptionKey: {
+            absolutePath: filePath,
+            nodePath: node.nodePath,
+            sequenceKeys: [],
+            effectKeys: [],
+            videoConfigValues: null,
+          },
+          auxiliaryKeys: [],
+          index: 0,
+          numberOfSequencesWithThisNodePath: 1,
+          supportsEffects: true,
+        };
+        return [
+          {
+            nodePathInfo,
+            sequence: {
+              displayName: name,
+              id: name,
+              controls: { schema: layerSchema },
+              effects: [...element.matchAll(/(brightness|invert)\(/g)].map(
+                ([, callee]) => ({
+                  schema: callee === "invert" ? {} : effectSchema,
+                }),
+              ),
+            },
+          } as unknown as EditorLayer & { nodePathInfo: SequenceNodePathInfo },
+        ];
+      },
+    );
+  const applyCodemod = (
+    run: (project: CodemodProject) => { changes: CodemodFileChange[] },
+  ) => {
+    files = applyCodemodChanges(getProject(), run(getProject()).changes).files;
+    edits++;
+    return true;
+  };
+  const core = {
+    ref: {
+      current: {
+        compositionWidth: 100,
+        compositionHeight: 100,
+        compositionFps: 30,
+        compositionDurationInFrames: 60,
+        host: {
+          sourceVersions: { optimisticValues: { set: () => undefined } },
+          controller: {
+            layers: { getSnapshot: getLayers },
+            selection: {
+              setSelectedItems: (items: readonly EditorSelectionItem[]) => {
+                selectedItems = items;
+              },
+            },
+          },
+        },
+      },
+    },
+    notify: (message: string) => notices.push(message),
+    notifyError: (error: unknown) => notices.push(String(error)),
+    getProject,
+    resolveNode: (node: unknown) => node,
+    applyCodemod,
+    applyPreviewedCodemod: (
+      _: unknown,
+      run: Parameters<typeof applyCodemod>[0],
+    ) => applyCodemod(run),
+  } as unknown as ActionCore;
+  const nodePathInfo = (name: string) => {
+    const layer = getLayers().find(
+      ({ sequence }) => sequence.displayName === name,
+    );
+    if (!layer) throw new Error(`Expected the layer ${name}`);
+    return layer.nodePathInfo;
+  };
+
+  return {
+    actions: createClipboardActions(core),
+    layer: (name: string): EditorSelectionItem => ({
+      type: "sequence",
+      nodePathInfo: nodePathInfo(name),
+    }),
+    effect: (name: string, i: number): EditorSelectionItem => ({
+      type: "sequence-effect",
+      nodePathInfo: nodePathInfo(name),
+      i,
+    }),
+    prop: (name: string, key: string): EditorSelectionItem => ({
+      type: "sequence-prop",
+      nodePathInfo: nodePathInfo(name),
+      key,
+    }),
+    effectProp: (name: string, i: number): EditorSelectionItem => ({
+      type: "sequence-effect-prop",
+      nodePathInfo: nodePathInfo(name),
+      i,
+      key: "amount",
+    }),
+    deleteItems: (items: readonly EditorSelectionItem[]) => {
+      deleted.push(items);
+    },
+    deleted,
+    file: () => files[filePath],
+    compactFile: () => files[filePath].replace(/\s/g, ""),
+    selection: () => selectedItems,
+    edits: () => edits,
+    notices,
+  };
+};
+
+test("copied effects are appended to a layer in one edit", async () => {
+  const project = openProject();
+  await project.actions.copyItems([
+    project.effect("A", 0),
+    project.effect("A", 1),
+  ]);
+  expect(project.notices).toEqual(["Copied 2 effects."]);
+  expect(clipboard.html).toBe("");
+
+  expect(project.actions.pasteOntoItems([project.layer("B")], clipboard)).toBe(
+    true,
+  );
+  expect(project.edits()).toBe(1);
+  expect(project.compactFile()).toContain(
+    'name="B"width={300}effects={[brightness({amount:0.2}),invert({})]}',
+  );
+  expect(project.selection()).toEqual([project.layer("B")]);
+});
+
+test("cut effects return to their place, and the selected effect stays selected", async () => {
+  const project = openProject();
+  const items = [project.effect("A", 0)];
+  await project.actions.cutItems(items, project.deleteItems);
+  expect(project.deleted).toEqual([items]);
+  expect(project.file()).toBe(source);
+
+  project.actions.pasteOntoItems([project.effect("A", 1)], clipboard);
+  expect(project.edits()).toBe(1);
+  expect(project.compactFile()).toContain(
+    "effects={[brightness({amount:0.2}),brightness({amount:0.2}),invert()",
+  );
+  expect(project.selection()).toEqual([project.effect("A", 2)]);
+});
+
+test("a refused cut deletes nothing and leaves the clipboard alone", async () => {
+  const project = openProject();
+  await project.actions.cutItems(
+    [project.effect("Computed", 0)],
+    project.deleteItems,
+  );
+  expect(project.deleted).toEqual([]);
+  expect(clipboard).toEqual({ text: "", html: "" });
+  expect(project.notices).toEqual([
+    "The effects cannot be cut, because one of them is computed in the code.",
+  ]);
+});
+
+test("nothing is deleted if the clipboard cannot be written", async () => {
+  const project = openProject();
+  writing = Promise.reject(new Error("Denied"));
+  await project.actions.cutItems([project.effect("A", 0)], project.deleteItems);
+  expect(project.deleted).toEqual([]);
+  expect(project.notices).toEqual(["Error: Could not cut: Denied"]);
+
+  writing = Promise.resolve();
+  await project.actions.cutItems([project.effect("A", 0)], project.deleteItems);
+  expect(project.deleted.length).toBe(1);
+});
+
+test("a second cut while the clipboard is written does not delete the next effect", async () => {
+  const project = openProject();
+  let finish = () => {};
+  writing = new Promise((resolve) => {
+    finish = resolve;
+  });
+  const items = [project.effect("A", 0)];
+  const cuts = [
+    project.actions.cutItems(items, project.deleteItems),
+    project.actions.cutItems(items, project.deleteItems),
+  ];
+  expect(project.deleted).toEqual([]);
+  finish();
+  await Promise.all(cuts);
+  expect(project.deleted).toEqual([items]);
+});
+
+test("a value is pasted onto several layers in one edit", async () => {
+  const project = openProject();
+  await project.actions.copyItems([project.prop("B", "width")]);
+  expect(project.notices).toEqual(["Copied the value."]);
+
+  expect(
+    project.actions.pasteOntoItems(
+      [project.layer("A"), project.layer("C")],
+      clipboard,
+    ),
+  ).toBe(true);
+  expect(project.edits()).toBe(1);
+  expect(project.compactFile().match(/width={"?300"?}/g)?.length).toBe(3);
+});
+
+test("keyframes are pasted onto effects of several layers although the first one adds a hook", async () => {
+  const project = openProject();
+  await project.actions.copyItems([project.effectProp("A", 2)]);
+  expect(
+    project.actions.pasteOntoItems(
+      [project.effect("C", 0), project.effect("C", 1), project.effect("D", 0)],
+      clipboard,
+    ),
+  ).toBe(true);
+  expect(project.edits()).toBe(1);
+  expect(project.file().match(/interpolate\(frame/g)?.length).toBe(4);
+  expect(project.file().match(/= useCurrentFrame\(\)/g)?.length).toBe(2);
+});
+
+test("a refused paste changes nothing and says why", async () => {
+  const project = openProject();
+  await project.actions.copyItems([project.effect("A", 0)]);
+  expect(
+    project.actions.pasteOntoItems(
+      [project.layer("B"), project.layer("C")],
+      clipboard,
+    ),
+  ).toBe(false);
+  expect(project.notices.at(-1)).toBe(
+    "Select a single layer to paste the effects onto.",
+  );
+
+  const { length } = project.notices;
+  expect(
+    project.actions.pasteOntoItems([project.layer("B")], {
+      text: "Some text",
+      html: "",
+    }),
+  ).toBe(false);
+  await project.actions.copyItems([project.layer("B")]);
+  expect(project.notices.length).toBe(length);
+  expect(project.edits()).toBe(0);
+});
