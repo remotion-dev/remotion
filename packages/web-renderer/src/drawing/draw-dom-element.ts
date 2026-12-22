@@ -336,7 +336,9 @@ const inspectCanvasParent = (
 			continue;
 		const range = parent.ownerDocument.createRange();
 		range.selectNodeContents(node);
-		if (range.getClientRects().length) return 'caption';
+		for (const rect of range.getClientRects()) {
+			if (rect.width > 0 && rect.height > 0) return 'caption';
+		}
 	}
 
 	return painted;
