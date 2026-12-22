@@ -19,11 +19,16 @@ test('projects canvas detail before reducing it to CSS pixels', async (t) => {
 			{density: 2, hidden: true},
 			{density: 2, background: '#000'},
 			{density: 4, background: '#223344'},
-		].map(({density, hidden, background}) => ({
+			{density: 2, before: true},
+			{density: 4, after: true, background: '#223344'},
+		].map(({density, hidden, background, before, after}) => ({
 			composition: {
-				id: hidden
-					? 'HiddenCanvas'
-					: (background ? 'PaintedCanvas' : 'ProjectedCanvas') + density,
+				id:
+					before || after
+						? 'HiddenSibling' + density
+						: hidden
+							? 'HiddenCanvas'
+							: (background ? 'PaintedCanvas' : 'ProjectedCanvas') + density,
 				width: 160,
 				height: 112,
 				fps: 30,
@@ -41,6 +46,7 @@ test('projects canvas detail before reducing it to CSS pixels', async (t) => {
 								transform: 'perspective(180px) rotateY(30deg)',
 							}}
 						>
+							{before ? <canvas style={{display: 'none'}} /> : null}
 							<canvas
 								ref={(canvas) => {
 									if (!canvas) return;
@@ -65,6 +71,7 @@ test('projects canvas detail before reducing it to CSS pixels', async (t) => {
 									opacity: hidden ? 0 : 1,
 								}}
 							/>
+							{after ? <div style={{display: 'none'}}>Next</div> : null}
 						</div>
 					</div>
 				),
