@@ -8,7 +8,12 @@ const CaptionedCanvas = () => {
 	const width = compact ? 148 : 448;
 	const height = compact ? 52 : 252;
 	return (
-		<AbsoluteFill style={{backgroundColor: '#152344'}}>
+		<AbsoluteFill
+			style={{
+				backgroundColor: '#152344',
+				...(frame >= 32 ? {width: 320, overflow: 'hidden'} : {}),
+			}}
+		>
 			<div
 				style={{
 					position: 'absolute',
@@ -132,6 +137,35 @@ const CaptionedCanvas = () => {
 						) : null}
 					</div>
 				) : null}
+				{frame === 30 ? (
+					<span
+						style={{
+							position: 'absolute',
+							top: 20,
+							left: 20,
+							filter: 'opacity(0)',
+						}}
+					>
+						Hidden
+					</span>
+				) : null}
+				{frame === 31 ? (
+					<div
+						style={{
+							position: 'absolute',
+							top: 20,
+							left: 20,
+							filter: 'blur(1px) opacity(0%)',
+						}}
+					>
+						<span>Hidden</span>
+					</div>
+				) : null}
+				{frame === 33 ? (
+					<span style={{position: 'absolute', top: 20, left: 300}}>
+						Clipped
+					</span>
+				) : null}
 				{frame === 20 ? (
 					<span style={{position: 'absolute', top: height + 50}}>Outside</span>
 				) : null}
@@ -209,6 +243,6 @@ export const captionedCanvas = {
 	width: 640,
 	height: 360,
 	fps: 30,
-	durationInFrames: 30,
+	durationInFrames: 34,
 	component: CaptionedCanvas,
 } as const;

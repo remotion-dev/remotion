@@ -2632,6 +2632,7 @@ export const processNode = async ({
 					element instanceof HTMLCanvasElement &&
 					transforms.hasCanvasParentZoom()
 					? {
+							rootElement,
 							isCulled: (candidate, style) => {
 								using sibling = calculateTransforms({
 									layoutTranslation: internalState.layoutTranslation,

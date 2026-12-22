@@ -294,6 +294,8 @@ const hasTransparentMask = (image: string) =>
 		),
 	);
 
+type CanvasZoom = {rootElement: Element; isCulled: IsCulled};
+
 type IsCulled = (
 	element: HTMLElement | SVGElement,
 	style: CSSStyleDeclaration,
@@ -322,7 +324,7 @@ const getOverflowBounds = (box: Element, style: CSSStyleDeclaration) => {
 };
 
 // A range has layout even if the entire fragment falls outside a clipped box.
-const intersectsOverflow = (rect: DOMRect, host: Element, parent: Element) => {
+const intersectsOverflow = (rect: DOMRect, host: Element, root: Element) => {
 	let {left, right, top, bottom} = rect;
 	for (let box: Element | null = host; box; box = box.parentElement) {
 		const style = getComputedStyle(box);
@@ -345,7 +347,7 @@ const intersectsOverflow = (rect: DOMRect, host: Element, parent: Element) => {
 			if (left >= right || top >= bottom) return false;
 		}
 
-		if (box === parent) break;
+		if (box === root) break;
 	}
 
 	return true;
@@ -356,7 +358,7 @@ const intersectsOverflow = (rect: DOMRect, host: Element, parent: Element) => {
 const inspectCanvasParent = (
 	parent: Element,
 	visibility: InternalState['visibility'],
-	isCulled: IsCulled | null,
+	zoom: CanvasZoom,
 ) => {
 	let painted: Element | 'flat' | null = null;
 	const walker = parent.ownerDocument.createTreeWalker(
@@ -373,8 +375,10 @@ const inspectCanvasParent = (
 					((style.backfaceVisibility === 'hidden' ||
 						style.clipPath !== 'none') &&
 						(node instanceof HTMLElement || node instanceof SVGElement) &&
-						isCulled?.(node, style)) ||
-					(style.opacity === '0' && style.display !== 'contents')
+						zoom.isCulled(node, style)) ||
+					(style.display !== 'contents' &&
+						(style.opacity === '0' ||
+							/(?:^| )opacity\(0%?\)$/.test(style.filter)))
 				)
 					return NodeFilter.FILTER_REJECT;
 				// The walker inspects descendants separately. A comment or hidden
@@ -422,7 +426,7 @@ const inspectCanvasParent = (
 			if (
 				rect.width > 0 &&
 				rect.height > 0 &&
-				intersectsOverflow(rect, host, parent)
+				intersectsOverflow(rect, host, zoom.rootElement)
 			)
 				return 'caption';
 		}
@@ -436,14 +440,14 @@ const inspectCanvasParent = (
 const canvasLayer = (
 	canvas: HTMLCanvasElement,
 	visibility: InternalState['visibility'],
-	isCulled: IsCulled | null,
+	zoom: CanvasZoom,
 ) => {
 	const parent = canvas.parentElement;
 	if (!parent) return 'flat';
 	if (parent.childNodes.length === 1) return 'alone';
 	let layer = visibility.canvasLayers.get(parent);
 	if (layer === undefined) {
-		layer = inspectCanvasParent(parent, visibility, isCulled);
+		layer = inspectCanvasParent(parent, visibility, zoom);
 		visibility.canvasLayers.set(parent, layer);
 	}
 
@@ -681,7 +685,6 @@ const drawReplacedElement = async ({
 	snappedCover,
 	canvasLayout,
 	parentZoom,
-	isCulled,
 	imageCropBuffer,
 	drawable,
 	dimensions: borderBox,
@@ -692,8 +695,7 @@ const drawReplacedElement = async ({
 	visibility: InternalState['visibility'];
 	snappedCover: boolean;
 	canvasLayout: DOMRect | null;
-	parentZoom: boolean | null;
-	isCulled: IsCulled | null;
+	parentZoom: CanvasZoom | null;
 	imageCropBuffer: InternalState['imageCropBuffer'];
 	drawable: HTMLImageElement | HTMLCanvasElement;
 	snapLayoutBox: Parameters<DrawFn>[0]['snapLayoutBox'];
@@ -789,7 +791,7 @@ const drawReplacedElement = async ({
 	// instead of blending the outer rows with the background a second time.
 	const layer =
 		parentZoom && drawable instanceof HTMLCanvasElement
-			? canvasLayer(drawable, visibility, isCulled)
+			? canvasLayer(drawable, visibility, parentZoom)
 			: null;
 	const projectedFit =
 		drawable instanceof HTMLCanvasElement &&
@@ -1036,7 +1038,7 @@ export const drawDomElement = (
 	{visibility, imageCropBuffer}: InternalState,
 	snappedCover: boolean,
 	canvasLayout: DOMRect | null,
-	zoom: {isCulled: IsCulled} | null,
+	zoom: CanvasZoom | null,
 ) => {
 	const domDrawFn: DrawFn = async ({
 		snapLayoutBox,
@@ -1069,8 +1071,7 @@ export const drawDomElement = (
 					visibility,
 					snappedCover,
 					canvasLayout,
-					parentZoom: zoom !== null,
-					isCulled: zoom?.isCulled ?? null,
+					parentZoom: zoom,
 					imageCropBuffer,
 					snapLayoutBox,
 					drawable: node,
