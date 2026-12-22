@@ -252,14 +252,18 @@ export const duplicateEffectsFromSource = (
 	selectedEffects: readonly (TimelineSelection & {type: 'sequence-effect'})[],
 	propStatuses: PropStatuses,
 ): Promise<void> => {
-	const effects = selectedEffects.filter(
-		(effect) =>
-			getProjectedEffectPropStatuses({
-				propStatuses,
-				nodePath: effect.nodePathInfo.sequenceSubscriptionKey,
-				effectIndex: effect.i,
-			}).type === 'can-update-effect',
-	);
+	// A copy that is still being saved has no status yet. Only skip an effect
+	// that the source is known to describe in a way that cannot be edited.
+	const effects = selectedEffects.filter((effect) => {
+		const status = getProjectedEffectPropStatuses({
+			propStatuses,
+			nodePath: effect.nodePathInfo.sequenceSubscriptionKey,
+			effectIndex: effect.i,
+		});
+		return !(
+			status.type === 'cannot-update-effect' && status.reason !== 'not-found'
+		);
+	});
 	if (effects.length === 0) {
 		return Promise.resolve();
 	}
