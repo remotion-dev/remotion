@@ -49,7 +49,11 @@ const measureLines = (
 
 		// A collapsed space may be assigned to either side of a soft break.
 		const text = node.data.slice(start, end).trimEnd();
-		if (!text || Math.abs(ctx.measureText(text).width - rect.width) > 1 / 64)
+		// A punctuation-only line can inherit mirroring from a neighboring RTL run.
+		if (
+			!/\p{Script=Latin}/u.test(text) ||
+			Math.abs(ctx.measureText(text).width - rect.width) > 1 / 64
+		)
 			return null;
 		tokens.push({text, rect, mirror: false});
 		start = end;

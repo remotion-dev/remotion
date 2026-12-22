@@ -237,6 +237,21 @@ test('a wrapped highlight follows the text on each line', async (t) => {
 						<div
 							style={{
 								position: 'absolute',
+								left: 238,
+								top: 388,
+								width: '4ch',
+								font: '24px/24px monospace',
+								overflowWrap: 'anywhere',
+								color: 'white',
+							}}
+						>
+							א(1<a style={{textDecoration: 'none'}}>)ABCD</a>
+						</div>
+					) : null}
+					{chromium ? (
+						<div
+							style={{
+								position: 'absolute',
 								top: 388,
 								left: 650,
 								width: 500,
