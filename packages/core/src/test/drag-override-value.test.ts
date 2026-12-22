@@ -23,6 +23,7 @@ const makeKeyframedStatus = (): CanUpdateSequencePropStatusKeyframed => ({
 	clamping: {left: 'extend', right: 'extend'},
 	posterize: undefined,
 	output: undefined,
+	outputType: null,
 });
 
 test('makeKeyframedDragOverride inserts a new keyframe and preserves easing length', () => {

@@ -12,6 +12,7 @@ import {
 import {
 	getDefaultKeyframeOutput,
 	getKeyframeInterpolationFunction,
+	getKeyframeOutputTypeForSchemaField,
 	isSchemaFieldHoldOnly,
 	isSchemaFieldKeyframable,
 } from './keyframe-interpolation-function';
@@ -161,6 +162,7 @@ export const addKeyframeToPropStatus = ({
 				defaultOutput === 'linear'
 					? undefined
 					: defaultOutput,
+			outputType: getKeyframeOutputTypeForSchemaField({schema, key: fieldKey}),
 		};
 	}
 

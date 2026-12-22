@@ -2563,10 +2563,12 @@ const createBoundBrowserStudioOperations = (
 		};
 
 	const updateDefaultProps: BrowserStudioOperations['updateDefaultProps'] =
-		async ({compositionId, defaultProps, enumPaths}) => {
+		async ({compositionId, defaultProps, enumPaths, symbolicatedStack}) => {
 			try {
 				const project = getProject();
-				const compositionFile = getCompositionFile({compositionId, project});
+				const compositionFile =
+					symbolicatedStack?.originalFileName ??
+					getCompositionFile({compositionId, project});
 				if (compositionFile === null) {
 					throw new Error(`Could not find composition "${compositionId}"`);
 				}
