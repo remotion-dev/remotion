@@ -922,11 +922,17 @@ export const getDefaultFrameDisplayOffsetAdjustment = ({
 	adjustment: SourceNumericValue;
 	playbackRateAdjustment: SourceNumericValue;
 	canKeyframe: boolean;
+	keyframeUnavailableReason: 'outside-component-function' | null;
 } | null => {
 	const functionPath = findEnclosingFunctionPath(jsxPath);
 
 	if (!functionPath) {
-		return {adjustment: 0, playbackRateAdjustment: 1, canKeyframe: false};
+		return {
+			adjustment: 0,
+			playbackRateAdjustment: 1,
+			canKeyframe: false,
+			keyframeUnavailableReason: 'outside-component-function',
+		};
 	}
 
 	let current: recast.types.NodePath | null = jsxPath;
@@ -966,6 +972,7 @@ export const getDefaultFrameDisplayOffsetAdjustment = ({
 						adjustment: 0,
 						playbackRateAdjustment: 1,
 						canKeyframe: false,
+						keyframeUnavailableReason: null,
 					};
 				}
 			}
@@ -980,7 +987,9 @@ export const getDefaultFrameDisplayOffsetAdjustment = ({
 		ast,
 		videoConfigValues,
 	});
-	return result ? {...result, canKeyframe: true} : null;
+	return result
+		? {...result, canKeyframe: true, keyframeUnavailableReason: null}
+		: null;
 };
 
 type ResolvedCurrentFrameExpression = {
@@ -2442,12 +2451,14 @@ const computeSequencePropsStatusFromAstAndIdentifiers = ({
 		}
 
 		if (!defaultKeyframeDisplayOffsetAdjustment.canKeyframe) {
-			return findEnclosingFunctionPath(jsxPath)
+			return defaultKeyframeDisplayOffsetAdjustment.keyframeUnavailableReason ===
+				null
 				? {...status, canKeyframe: false}
 				: {
 						...status,
 						canKeyframe: false,
-						keyframeUnavailableReason: 'outside-component-function',
+						keyframeUnavailableReason:
+							defaultKeyframeDisplayOffsetAdjustment.keyframeUnavailableReason,
 					};
 		}
 
