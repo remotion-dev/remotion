@@ -194,6 +194,7 @@ test('serializes effect identities through deletion, duplication, property edits
 				importPath: null,
 				effectIndex,
 				props: {},
+				hasUnlistedParams: false,
 				sequenceNodePath,
 				nodePathMutation: null,
 			};
