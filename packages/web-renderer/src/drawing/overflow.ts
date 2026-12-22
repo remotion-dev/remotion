@@ -182,6 +182,7 @@ export const setOverflow = ({
 			const fill = getComputedStyle(node);
 			if (
 				fill.transform === 'none' &&
+				fill.offsetPath === 'none' &&
 				fill.translate === 'none' &&
 				fill.rotate === 'none' &&
 				fill.scale === 'none' &&
