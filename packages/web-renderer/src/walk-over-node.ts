@@ -119,6 +119,7 @@ export const walkOverNode = async ({
 					bounds.x += args.backdrop.dx;
 					bounds.y += args.backdrop.dy;
 					paintedText = await drawTextWithSvg({
+						layerOrigin: null,
 						snapTranslation: null,
 						block: node,
 						precedingFloats,

@@ -288,7 +288,7 @@ export const drawTextWithSvg = async ({
 	overflow,
 	snapTranslation,
 }: {
-	layerOrigin?: {x: number; y: number} | null;
+	layerOrigin: {x: number; y: number} | null;
 	snapTranslation: {dx: number; dy: number} | null;
 	overflow: {
 		context: OffscreenCanvasRenderingContext2D;
