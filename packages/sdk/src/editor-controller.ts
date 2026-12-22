@@ -1,6 +1,7 @@
 import type React from 'react';
 import {useState} from 'react';
 import type {
+	DragOverrideValue,
 	OverrideIdToNodePaths,
 	SequencePropsSubscriptionKey,
 	TSequence,
@@ -18,6 +19,7 @@ import {
 	type EditorSelectionController,
 } from './selection';
 import {
+	findRemapping,
 	remapEditorSelection,
 	remapOverrideIdToNodePaths,
 	type EditorSequenceNodePathRemapping,
@@ -131,9 +133,16 @@ export const createEditorController = (): EditorController => {
 	// One entry per source edit: the remappings of an edit must not be chained
 	// with each other, only with those of earlier edits.
 	let queuedRemappings: (readonly EditorSequenceNodePathRemapping[])[] = [];
+	// The nodes that have optimistic values, which are not always registered.
 	// `effectKeys` can be empty, so a node path does not say how many effects
 	// there are to clear.
-	const previewedEffects = new Map<string, Set<number>>();
+	const previewedNodes = new Map<
+		string,
+		{
+			readonly key: SequencePropsSubscriptionKey;
+			readonly effectIndexes: Set<number>;
+		}
+	>();
 	const layersListeners = new Set<() => void>();
 	const nodePathListeners = new Set<() => void>();
 
@@ -169,6 +178,112 @@ export const createEditorController = (): EditorController => {
 	) => {
 		if (remappings.length === 0) {
 			return;
+		}
+
+		const moves = new Map<
+			string,
+			{
+				readonly from: SequencePropsSubscriptionKey;
+				readonly to: SequencePropsSubscriptionKey | null;
+			}
+		>();
+		for (const key of [
+			...Object.values(nodePaths),
+			...[...previewedNodes.values()].map((node) => node.key),
+		]) {
+			const remapping = findRemapping(key, remappings);
+			if (
+				remapping === null ||
+				JSON.stringify(remapping.newNodePath) === JSON.stringify(key.nodePath)
+			) {
+				continue;
+			}
+
+			moves.set(Internals.makeSequencePropsSubscriptionKey(key), {
+				from: key,
+				to:
+					remapping.newNodePath === null
+						? null
+						: {...key, nodePath: remapping.newNodePath},
+			});
+		}
+
+		if (visualModeSetters !== null && moves.size > 0) {
+			const moved = new Map<string, Record<string, DragOverrideValue>>();
+			const movedEffects = new Map<string, Set<number>>();
+			for (const fromKey of moves.keys()) {
+				const node = previewedNodes.get(fromKey);
+				if (node !== undefined) {
+					movedEffects.set(fromKey, node.effectIndexes);
+					previewedNodes.delete(fromKey);
+				}
+			}
+
+			for (const [fromKey, {to}] of moves) {
+				const effectIndexes = movedEffects.get(fromKey);
+				if (to === null || effectIndexes === undefined) continue;
+				const toKey = Internals.makeSequencePropsSubscriptionKey(to);
+				previewedNodes.set(toKey, {
+					key: previewedNodes.get(toKey)?.key ?? to,
+					effectIndexes: new Set([
+						...(previewedNodes.get(toKey)?.effectIndexes ?? []),
+						...effectIndexes,
+					]),
+				});
+			}
+
+			visualModeSetters.updateDragOverridesBatch([
+				...[...moves].map(([fromKey, {from}]) => ({
+					nodePath: from,
+					update: (current: Readonly<Record<string, DragOverrideValue>>) => {
+						moved.set(fromKey, current);
+						return {};
+					},
+				})),
+				...[...moves].flatMap(([fromKey, {to}]) =>
+					to === null
+						? []
+						: [
+								{
+									nodePath: to,
+									update: (
+										current: Readonly<Record<string, DragOverrideValue>>,
+									) => ({...current, ...moved.get(fromKey)}),
+								},
+							],
+				),
+			]);
+			const effectMoves = [...moves].flatMap(([fromKey, {from, to}]) =>
+				[...(movedEffects.get(fromKey) ?? [])].map((effectIndex) => ({
+					fromKey: `${fromKey}\0${effectIndex}`,
+					from,
+					to,
+					effectIndex,
+				})),
+			);
+			visualModeSetters.updateEffectDragOverridesBatch([
+				...effectMoves.map(({fromKey, from, effectIndex}) => ({
+					nodePath: from,
+					effectIndex,
+					update: (current: Readonly<Record<string, DragOverrideValue>>) => {
+						moved.set(fromKey, current);
+						return {};
+					},
+				})),
+				...effectMoves.flatMap(({fromKey, to, effectIndex}) =>
+					to === null
+						? []
+						: [
+								{
+									nodePath: to,
+									effectIndex,
+									update: (
+										current: Readonly<Record<string, DragOverrideValue>>,
+									) => ({...current, ...moved.get(fromKey)}),
+								},
+							],
+				),
+			]);
 		}
 
 		const nextNodePaths = remapOverrideIdToNodePaths(nodePaths, remappings);
@@ -209,15 +324,18 @@ export const createEditorController = (): EditorController => {
 
 				const {nodePathInfo, effectIndex, key, value} = options;
 				const nodePath = nodePathInfo.sequenceSubscriptionKey;
+				const nodeKey = Internals.makeSequencePropsSubscriptionKey(nodePath);
+				const node = previewedNodes.get(nodeKey) ?? {
+					key: nodePath,
+					effectIndexes: new Set<number>(),
+				};
+				previewedNodes.set(nodeKey, node);
 				if (effectIndex === null) {
 					visualModeSetters?.setDragOverrides(nodePath, key, value);
 					return;
 				}
 
-				const nodeKey = Internals.makeSequencePropsSubscriptionKey(nodePath);
-				const effectIndexes =
-					previewedEffects.get(nodeKey) ?? new Set<number>();
-				previewedEffects.set(nodeKey, effectIndexes.add(effectIndex));
+				node.effectIndexes.add(effectIndex);
 				visualModeSetters?.setEffectDragOverrides(
 					nodePath,
 					effectIndex,
@@ -234,11 +352,12 @@ export const createEditorController = (): EditorController => {
 				const nodePath = nodePathInfo.sequenceSubscriptionKey;
 				visualModeSetters?.clearDragOverrides(nodePath);
 				const nodeKey = Internals.makeSequencePropsSubscriptionKey(nodePath);
-				for (const effectIndex of previewedEffects.get(nodeKey) ?? []) {
+				for (const effectIndex of previewedNodes.get(nodeKey)?.effectIndexes ??
+					[]) {
 					visualModeSetters?.clearEffectDragOverrides(nodePath, effectIndex);
 				}
 
-				previewedEffects.delete(nodeKey);
+				previewedNodes.delete(nodeKey);
 			},
 		},
 		setSequenceNodePaths: (nextNodePaths) => {

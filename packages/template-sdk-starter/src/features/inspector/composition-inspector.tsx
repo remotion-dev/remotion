@@ -17,10 +17,7 @@ export const CompositionInspector: React.FC = () => {
   const [propsError, setPropsError] = useState<string | null>(null);
 
   const effectiveProps = useMemo(
-    () => ({
-      ...(activeComposition?.defaultProps ?? {}),
-      ...(state.propsOverride ?? {}),
-    }),
+    () => state.propsOverride ?? activeComposition?.defaultProps ?? {},
     [activeComposition?.defaultProps, state.propsOverride],
   );
   const propsJson = useMemo(
@@ -30,7 +27,7 @@ export const CompositionInspector: React.FC = () => {
   useEffect(() => {
     setPropsDraft(null);
     setPropsError(null);
-  }, [propsJson]);
+  }, [propsJson, activeComposition?.id]);
 
   if (!activeComposition) {
     return (
@@ -42,8 +39,35 @@ export const CompositionInspector: React.FC = () => {
 
   const id = activeComposition.id;
   const isStill = activeComposition.tagName === "Still";
-  const metadataIsStatic =
-    activeComposition.width !== null && activeComposition.height !== null;
+  const resolved = composition?.id === id ? composition : null;
+  // Until the preview has resolved the composition, it is unknown which
+  // fields calculateMetadata() returns, so all of them stay read-only.
+  const computed = (field: "width" | "height" | "fps" | "durationInFrames") =>
+    activeComposition.hasCalculateMetadata &&
+    (resolved === null || resolved.computedByCalculateMetadata[field]);
+  const widthIsStatic = !computed("width") && activeComposition.width !== null;
+  const heightIsStatic =
+    !computed("height") && activeComposition.height !== null;
+  const fpsIsStatic = !computed("fps") && activeComposition.fps !== null;
+  const durationIsStatic =
+    !computed("durationInFrames") &&
+    activeComposition.durationInFrames !== null;
+  const width = widthIsStatic
+    ? activeComposition.width
+    : (resolved?.width ?? null);
+  const height = heightIsStatic
+    ? activeComposition.height
+    : (resolved?.height ?? null);
+  const fps = fpsIsStatic ? activeComposition.fps : (resolved?.fps ?? null);
+  const durationInFrames = durationIsStatic
+    ? activeComposition.durationInFrames
+    : (resolved?.durationInFrames ?? null);
+  const computedFields = [
+    widthIsStatic ? null : "Width",
+    heightIsStatic ? null : "Height",
+    isStill || fpsIsStatic ? null : "FPS",
+    isStill || durationIsStatic ? null : "Duration",
+  ].filter((field) => field !== null);
   const parseDraft = (): Record<string, CodemodValue> | null => {
     try {
       const parsed: unknown = JSON.parse(propsDraft ?? propsJson);
@@ -127,22 +151,23 @@ export const CompositionInspector: React.FC = () => {
         <h3 className="text-muted-foreground text-[11px] font-medium">
           Metadata
         </h3>
-        {!metadataIsStatic ? (
+        {computedFields.length > 0 ? (
           <p className="text-muted-foreground text-[11px]">
-            The dimensions are computed (for example via{" "}
-            <code className="font-mono">calculateMetadata</code>) and can only
-            be changed in the code.
+            {computedFields.join(", ")}{" "}
+            {computedFields.length === 1 ? "is" : "are"} computed (for example
+            via <code className="font-mono">calculateMetadata</code>) and can
+            only be changed in the code.
           </p>
         ) : null}
         <FieldRow label="Width">
           <NumberField
             ariaLabel="Width"
-            value={activeComposition.width}
+            value={width}
             fallbackValue={null}
             min={1}
             integer
             unit="px"
-            disabled={!metadataIsStatic}
+            disabled={!widthIsStatic}
             onCancel={null}
             onCommit={(width) =>
               width !== null &&
@@ -153,12 +178,12 @@ export const CompositionInspector: React.FC = () => {
         <FieldRow label="Height">
           <NumberField
             ariaLabel="Height"
-            value={activeComposition.height}
+            value={height}
             fallbackValue={null}
             min={1}
             integer
             unit="px"
-            disabled={!metadataIsStatic}
+            disabled={!heightIsStatic}
             onCancel={null}
             onCommit={(height) =>
               height !== null &&
@@ -171,11 +196,11 @@ export const CompositionInspector: React.FC = () => {
             <FieldRow label="FPS">
               <NumberField
                 ariaLabel="Frames per second"
-                value={activeComposition.fps}
+                value={fps}
                 fallbackValue={null}
                 min={1}
                 max={240}
-                disabled={activeComposition.fps === null}
+                disabled={!fpsIsStatic}
                 onCancel={null}
                 onCommit={(fps) =>
                   fps !== null &&
@@ -186,12 +211,12 @@ export const CompositionInspector: React.FC = () => {
             <FieldRow label="Duration">
               <NumberField
                 ariaLabel="Duration in frames"
-                value={activeComposition.durationInFrames}
+                value={durationInFrames}
                 fallbackValue={null}
                 min={1}
                 integer
                 unit="f"
-                disabled={activeComposition.durationInFrames === null}
+                disabled={!durationIsStatic}
                 onCancel={null}
                 onCommit={(durationInFrames) =>
                   durationInFrames !== null &&
@@ -201,16 +226,11 @@ export const CompositionInspector: React.FC = () => {
                 }
               />
             </FieldRow>
-            {activeComposition.durationInFrames !== null &&
-            activeComposition.fps ? (
+            {durationInFrames !== null && fps ? (
               <div className="text-muted-foreground-dim -mt-1 pl-[96px] text-[10px] tabular-nums">
-                {(
-                  activeComposition.durationInFrames / activeComposition.fps
-                ).toFixed(2)}
-                s
+                {(durationInFrames / fps).toFixed(2)}s
                 {composition &&
-                composition.durationInFrames !==
-                  activeComposition.durationInFrames
+                composition.durationInFrames !== durationInFrames
                   ? ` · resolved: ${composition.durationInFrames}f`
                   : ""}
               </div>
