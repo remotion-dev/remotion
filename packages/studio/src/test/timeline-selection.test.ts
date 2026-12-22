@@ -12,6 +12,7 @@ import type {RefObject} from 'react';
 import {
 	Internals,
 	type _InternalTypes,
+	type EffectDefinition,
 	type InteractivitySchema,
 	type PropStatuses,
 	type SequenceNodePath,
@@ -94,6 +95,7 @@ import {parseCssRotationToEuler} from '../components/Timeline/timeline-rotation-
 import {getEasingClipboardDataFromSelection} from '../components/Timeline/TimelineClipboardKeybindings';
 import {getSelectedKeyframeControlNodePathInfos} from '../components/Timeline/TimelineKeyframeControls';
 import {
+	type TimelineSelection,
 	extendTimelineMarqueeSelection,
 	getAvailableTimelineSelectionState,
 	getClampedTimelineMarqueePoint,
@@ -143,6 +145,7 @@ import type {SequenceNodePathInfo} from '../helpers/get-timeline-sequence-sort-k
 import {
 	getProjectedEffects,
 	getClipboardSourceStatus,
+	setPendingEffectStatus,
 } from '../helpers/optimistic-effect-projection';
 import {
 	loadEditorShowOutlinesOption,
@@ -1093,6 +1096,70 @@ test('copying selected keyframes requires one property', () => {
 			propStatuses,
 		}),
 	).toBe(null);
+});
+
+test('keyframes are not pasted while a layer is still being saved, but onto an effect that was added', () => {
+	const nodePathInfo = makeNodePathInfo(['body', 'being-saved'], []);
+	const nodePath = nodePathInfo.sequenceSubscriptionKey;
+	const amount = {type: 'number', default: 1, hiddenFromList: false} as const;
+	const definition = {
+		type: 'test/brightness',
+		label: 'Brightness',
+		documentationLink: null,
+		backend: '2d',
+		calculateKey: () => 'brightness',
+		setup: () => null,
+		apply: () => undefined,
+		cleanup: () => undefined,
+		schema: {amount},
+		validateParams: () => undefined,
+	} satisfies EffectDefinition<unknown>;
+	const operation = Internals.OptimisticEffects.begin({
+		nodePath,
+		definitions: [],
+		action: {type: 'add', definition, descriptor: null, index: null},
+	});
+	setPendingEffectStatus(operation.addedIds[0], {
+		name: 'brightness',
+		importPath: '@remotion/effects/brightness',
+		params: {amount: 2},
+	});
+	const {tracks} = EditorInternals.createTimelineCalculator()({
+		sequences: [makeTimelineSequence({schema: {opacity: amount}})],
+		overrideIdsToNodePaths: {override: nodePath},
+	});
+	const getTarget = (
+		selection: TimelineSelection,
+		propStatuses: PropStatuses,
+	) =>
+		getPasteKeyframeTarget({
+			selectedItems: [selection],
+			payload: {
+				type: 'keyframe',
+				version: 1,
+				remotionClipboard: 'keyframe',
+				fieldType: 'number',
+				field: null,
+				keyframes: [
+					{frameOffset: 0, value: 0.4},
+					{frameOffset: 20, value: 0.8},
+				],
+				easing: [{type: 'linear'}],
+			},
+			timelinePosition: 0,
+			tracks,
+			propStatuses,
+		});
+
+	expect(
+		getTarget({type: 'sequence-prop', nodePathInfo, key: 'opacity'}, {}),
+	).toEqual({type: 'status-unknown'});
+	expect(
+		getTarget(
+			{type: 'sequence-effect-prop', nodePathInfo, i: 0, key: 'amount'},
+			{},
+		),
+	).toMatchObject({type: 'valid', effectIndex: 0, fieldKey: 'amount'});
 });
 
 test('pasting keyframes targets one selected property at the playhead', () => {

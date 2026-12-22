@@ -1,5 +1,6 @@
 import {expect, test} from 'bun:test';
 import {
+	getClipboardErrorText,
 	getCopyReasonText,
 	getCutReasonText,
 	getPasteReasonText,
@@ -166,4 +167,14 @@ test.each<
 			typeof getPasteReasonText
 		>[0]),
 	).toBe(text);
+});
+
+test.each([
+	['layer-prop', 'Could not copy property: Denied'],
+	['effect-prop', 'Could not copy effect prop: Denied'],
+	['effects', 'Could not copy effects: Denied'],
+	['cut', 'Could not cut effects: Denied'],
+	['paste', 'Could not paste: Denied'],
+] as const)('a failed action, %s', (action, text) => {
+	expect(getClipboardErrorText(action, new Error('Denied'))).toBe(text);
 });

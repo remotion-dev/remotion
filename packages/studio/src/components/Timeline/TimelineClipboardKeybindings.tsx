@@ -38,6 +38,7 @@ import {OverrideIdToNodePathMappingsRefContext} from '../SequencePropsSubscripti
 import {useDeleteKeyframes} from './call-delete-keyframe';
 import {callPasteKeyframes} from './call-paste-keyframes';
 import {
+	getClipboardErrorText,
 	getCopyReasonText,
 	getCutReasonText,
 	getPasteReasonText,
@@ -77,12 +78,6 @@ const {isStatusUnknown, withCurrentSourceKeys} = EditorInternals;
 const copiedTexts = {
 	'layer-prop': 'Copied property value',
 	'effect-prop': 'Copied effect prop to clipboard',
-};
-
-const copiedNouns = {
-	'layer-prop': 'property',
-	'effect-prop': 'effect prop',
-	effects: 'effects',
 };
 
 const makeClipboardText = (
@@ -289,10 +284,7 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 						);
 					})
 					.catch((err) => {
-						showNotification(
-							`Could not copy ${copiedNouns[copied.type]}: ${(err as Error).message}`,
-							2000,
-						);
+						showNotification(getClipboardErrorText(copied.type, err), 2000);
 					});
 			},
 			preventDefault: false,
@@ -354,10 +346,7 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 						return deletePromise;
 					})
 					.catch((err) => {
-						showNotification(
-							`Could not cut effects: ${(err as Error).message}`,
-							2000,
-						);
+						showNotification(getClipboardErrorText('cut', err), 2000);
 					});
 			},
 			preventDefault: false,
@@ -741,7 +730,7 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 					});
 				})
 				.catch((err) => {
-					showNotification(`Could not paste: ${(err as Error).message}`, 3000);
+					showNotification(getClipboardErrorText('paste', err), 3000);
 				});
 		};
 

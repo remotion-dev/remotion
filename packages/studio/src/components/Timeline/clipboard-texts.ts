@@ -64,6 +64,19 @@ const pasteReasons: {
 	},
 };
 
+const failedActions = {
+	'layer-prop': 'copy property',
+	'effect-prop': 'copy effect prop',
+	effects: 'copy effects',
+	cut: 'cut effects',
+	paste: 'paste',
+};
+
+export const getClipboardErrorText = (
+	action: keyof typeof failedActions,
+	error: unknown,
+): string => `Could not ${failedActions[action]}: ${(error as Error).message}`;
+
 // `null` if nothing happens because the action does not apply.
 export const getCopyReasonText = (copy: RefusedCopy): string | null => {
 	if (copy.type === null) return null;
