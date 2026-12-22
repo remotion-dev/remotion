@@ -3,6 +3,7 @@ import type {
 	CanUpdateSequencePropsResponse,
 	CanUpdateSequencePropStatus,
 } from 'remotion';
+import {getEasingIndexToRemove} from './optimistic-delete-keyframe';
 import {updateSourcePropStatus} from './update-source-prop-status';
 
 export type OptimisticKeyframeMove = {
@@ -100,22 +101,32 @@ const getMovedKeyframes = ({
 
 const removeEasingForRemovedKeyframes = ({
 	easing,
+	keyframeCount,
 	removedKeyframeIndexes,
 }: {
 	easing: Extract<CanUpdateSequencePropStatus, {status: 'keyframed'}>['easing'];
+	keyframeCount: number;
 	removedKeyframeIndexes: number[];
 }) => {
 	const nextEasing = [...easing];
-	for (const removedKeyframeIndex of [...removedKeyframeIndexes].sort(
+	const sortedRemovedKeyframeIndexes = [...removedKeyframeIndexes].sort(
 		(a, b) => b - a,
-	)) {
+	);
+	for (const [
+		removalIndex,
+		removedKeyframeIndex,
+	] of sortedRemovedKeyframeIndexes.entries()) {
 		if (nextEasing.length === 0) {
 			break;
 		}
 
-		const easingIndexToRemove =
-			removedKeyframeIndex === 0 ? 0 : removedKeyframeIndex - 1;
-		nextEasing.splice(easingIndexToRemove, 1);
+		nextEasing.splice(
+			getEasingIndexToRemove({
+				removedKeyframeIndex,
+				keyframeCountBeforeRemoval: keyframeCount - removalIndex,
+			}),
+			1,
+		);
 	}
 
 	return nextEasing;
@@ -153,6 +164,7 @@ export const moveKeyframesInPropStatus = ({
 
 	const easing = removeEasingForRemovedKeyframes({
 		easing: status.easing,
+		keyframeCount: status.keyframes.length,
 		removedKeyframeIndexes: moved.removedKeyframeIndexes,
 	});
 

@@ -126,16 +126,25 @@ const InterpolationSettings: React.FC<{ readonly prop: KeyframedProp }> = ({
   const settings = getEditorKeyframeSettings(prop.propStatus);
   const { clamping } = settings;
   const apply = (next: EditorKeyframeSettings) => {
-    void actions.applyKeyframeChanges([
-      getEditorKeyframeSettingsChange({
-        nodePathInfo: prop.nodePathInfo,
-        effectIndex: prop.effectIndex,
-        schema: prop.schema,
-        key: prop.key,
-        propStatus: prop.propStatus,
-        settings: next,
-      }),
-    ]);
+    const change = getEditorKeyframeSettingsChange({
+      nodePathInfo: prop.nodePathInfo,
+      effectIndex: prop.effectIndex,
+      schema: prop.schema,
+      key: prop.key,
+      propStatus: prop.propStatus,
+      settings: next,
+    });
+    const { operation } = change;
+    if (
+      operation.clamping?.left === clamping?.left &&
+      operation.clamping?.right === clamping?.right &&
+      (operation.posterize ?? null) === settings.posterize &&
+      (operation.output ?? null) === settings.output
+    ) {
+      return;
+    }
+
+    void actions.applyKeyframeChanges([change]);
   };
   const extrapolateOptions = settings.extrapolateTypes.map((type) => ({
     value: type,

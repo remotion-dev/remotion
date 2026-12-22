@@ -146,9 +146,9 @@ export const getEditorPropReset = ({
 	if (
 		propStatus.status === 'static' &&
 		(propStatus.codeValue === undefined ||
-			(field.default !== undefined &&
-				JSON.stringify(propStatus.codeValue ?? field.default) ===
-					JSON.stringify(field.default)))
+			(target === 'layer' &&
+				key === 'children' &&
+				propStatus.codeValue === field.default))
 	) {
 		return {canReset: false, reason: 'already-default'};
 	}
@@ -159,7 +159,7 @@ export const getEditorPropReset = ({
 		updates: [
 			getUpdate({
 				key,
-				value: field.default,
+				value: field.default ?? undefined,
 				defaultValue: field.default,
 				target,
 			}),
@@ -171,7 +171,7 @@ export const getEditorPropReset = ({
 						: [
 								getUpdate({
 									key: longhandKey,
-									value: longhand.default,
+									value: longhand.default ?? undefined,
 									defaultValue: longhand.default,
 									target,
 								}),

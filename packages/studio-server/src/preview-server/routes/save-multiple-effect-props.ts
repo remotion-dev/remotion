@@ -62,7 +62,7 @@ const resolveEdit = ({
 		edit.type === 'value'
 			? {
 					key: edit.key,
-					value: JSON.parse(edit.value),
+					value: edit.value === null ? undefined : JSON.parse(edit.value),
 					defaultValue,
 				}
 			: {

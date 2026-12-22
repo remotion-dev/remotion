@@ -1665,7 +1665,10 @@ const createBoundBrowserStudioOperations = (
 										? null
 										: JSON.parse(request.defaultValue),
 								key: request.key,
-								value: JSON.parse(request.value),
+								value:
+									request.value === null
+										? undefined
+										: JSON.parse(request.value),
 							},
 				],
 			});
@@ -1720,7 +1723,8 @@ const createBoundBrowserStudioOperations = (
 											? null
 											: JSON.parse(edit.defaultValue),
 									key: edit.key,
-									value: JSON.parse(edit.value),
+									value:
+										edit.value === null ? undefined : JSON.parse(edit.value),
 								},
 					],
 				});
