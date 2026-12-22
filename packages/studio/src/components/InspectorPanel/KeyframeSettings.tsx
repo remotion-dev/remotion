@@ -113,6 +113,14 @@ export const KeyframeSettings: React.FC<{
 				propStatus,
 				settings: {...settings, ...next},
 			});
+			if (
+				operation.clamping?.left === settings.clamping?.left &&
+				operation.clamping?.right === settings.clamping?.right &&
+				(operation.posterize ?? null) === settings.posterize &&
+				(operation.output ?? null) === settings.output
+			) {
+				return;
+			}
 
 			const change = {
 				fileName: update.fileName,
@@ -181,6 +189,9 @@ export const KeyframeSettings: React.FC<{
 		},
 		[saveSettings],
 	);
+	const onPosterizeChangeCancel = useCallback(() => {
+		setPosterize(settings.posterize ?? 0);
+	}, [settings.posterize]);
 	const posterizeFormatter = useCallback((value: number | string) => {
 		return String(Math.round(Number(value)));
 	}, []);
@@ -229,7 +240,7 @@ export const KeyframeSettings: React.FC<{
 				<InspectorDetailRow label="Posterize">
 					<InputDragger
 						name="Posterize"
-						onValueChangeCancel={null}
+						onValueChangeCancel={onPosterizeChangeCancel}
 						type="number"
 						value={posterize}
 						status="ok"
