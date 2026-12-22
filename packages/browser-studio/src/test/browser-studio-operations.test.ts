@@ -2084,7 +2084,7 @@ export const Root = () => <Main />;
 		enumPaths: [],
 		symbolicatedStack,
 	});
-	expect(result).toEqual({success: true});
+	expect(result).toEqual({success: true, nodePathMutation: null});
 	expect(getProject().files['/project/src/Video.tsx']).toContain(
 		`defaultProps={{title: 'World'}}`,
 	);
