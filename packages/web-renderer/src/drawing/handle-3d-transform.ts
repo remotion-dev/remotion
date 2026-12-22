@@ -83,6 +83,36 @@ export const handle3dTransform = ({
 		return tempCanvas;
 	}
 
+	// Firefox can blend neighboring texels when WebGL reflects a layer
+	// one-to-one. A half turn with constant depth needs only a flipped copy.
+	if (
+		matrix.a === -1 &&
+		matrix.d === 1 &&
+		matrix.b === 0 &&
+		matrix.c === 0 &&
+		matrix.m14 === 0 &&
+		matrix.m24 === 0 &&
+		matrix.m44 === 1 &&
+		sourceRect.width * scale === tempCanvas.width &&
+		sourceRect.height * scale === tempCanvas.height &&
+		/Firefox\//.test(navigator.userAgent)
+	) {
+		const x = (matrix.e - sourceRect.left) * scale - rectAfterTransforms.left;
+		const y = (matrix.f + sourceRect.top) * scale - rectAfterTransforms.top;
+		if (Number.isInteger(x) && Number.isInteger(y)) {
+			const output = new OffscreenCanvas(
+				rectAfterTransforms.width,
+				rectAfterTransforms.height,
+			);
+			const ctx = output.getContext('2d');
+			if (ctx) {
+				ctx.setTransform(-1, 0, 0, 1, x, y);
+				ctx.drawImage(tempCanvas, 0, 0);
+				return output;
+			}
+		}
+	}
+
 	const transformed = transformIn3d({
 		requireTexture: false,
 		adjustment: null,

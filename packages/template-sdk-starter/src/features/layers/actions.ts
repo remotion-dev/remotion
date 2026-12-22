@@ -1,5 +1,9 @@
 import {
   findEditorLayers,
+  getEditorKeyframeChangeOptimisticValue,
+  getEditorKeyframeSourceFrame,
+  getEditorKeyframeValueChange,
+  getEditorSelectionItemKey,
   getEditorSequenceActions,
   getTimelineDeletion,
   getTimelineDuplicatedSelection,
@@ -348,12 +352,41 @@ export const createLayerActions = (core: ActionCore) => {
         return;
       }
 
+      const layerKey = getEditorSelectionItemKey(layer.selectionItem);
       for (const [key, value] of Object.entries(values)) {
+        const prop = ref.current.keyframedProps.find(
+          (item) =>
+            item.key === key &&
+            item.effectIndex === null &&
+            getEditorSelectionItemKey(item.layer.selectionItem) === layerKey,
+        );
+        const change = prop
+          ? getEditorKeyframeValueChange({
+              nodePathInfo: prop.nodePathInfo,
+              effectIndex: null,
+              schema: prop.schema,
+              key,
+              propStatus: prop.propStatus,
+              sourceFrame: getEditorKeyframeSourceFrame({
+                track: prop.track,
+                propStatus: prop.propStatus,
+                frame: currentFrame(),
+              }),
+              value,
+            })
+          : null;
+        const keyframed =
+          prop && change
+            ? getEditorKeyframeChangeOptimisticValue({
+                propStatus: prop.propStatus,
+                change,
+              })
+            : null;
         optimisticValues.set({
           nodePathInfo: layer.nodePathInfo,
           effectIndex: null,
           key,
-          value: { type: "static", value },
+          value: keyframed ?? { type: "static", value },
         });
       }
     },

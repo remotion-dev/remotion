@@ -3,6 +3,7 @@ import '../symbol-dispose';
 import {test} from 'vitest';
 import {server} from 'vitest/browser';
 import {expectNativePixels} from './expect-native-pixels';
+import {roundedChart} from './fixtures/rounded-chart';
 
 const Bars = () => {
 	const frame = useCurrentFrame();
@@ -40,19 +41,23 @@ const Bars = () => {
 
 const composition = {
 	id: 'Bars',
-	width: 200,
-	height: 140,
+	// Trim only the empty margin beyond the bars.
+	width: 190,
+	height: 116,
 	fps: 30,
 	durationInFrames: 8,
 	component: Bars,
 };
 
 test.runIf(server.browser === 'chromium')(
-	'aligns canvas fills at fractional layout positions',
+	'aligns fractional canvas fills and rotated charts inside rounded clips',
 	async () => {
 		await expectNativePixels({
 			columns: 2,
-			cases: [0, 1, 4, 5, 6, 7].map((frame) => ({composition, frame})),
+			cases: [
+				...[0, 1, 4, 5, 6, 7].map((frame) => ({composition, frame})),
+				...[0, 1].map((frame) => ({composition: roundedChart, frame})),
+			],
 		});
 	},
 );

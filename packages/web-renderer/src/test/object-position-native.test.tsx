@@ -1,19 +1,22 @@
 import {expect, test} from 'vitest';
 import {renderStillOnWeb} from '../render-still-on-web';
+import {expectNativePixels} from './expect-native-pixels';
+import '../symbol-dispose';
 import {
 	objectPositionMath,
+	objectOverflow,
+	objectPositionPng,
 	objectPositionPadded,
 	portraitCanvasFit,
 	layeredCanvasFit,
 	halfPixelCanvasFit,
 } from './fixtures/object-position';
-import '../symbol-dispose';
 import {replacedElementPixelated} from './fixtures/replaced-element-pixelated';
 import {
 	createReplacedSamplerSibling,
 	createSvgSamplerInvariant,
 } from './fixtures/replaced-element-sampler-controls';
-import {compareNativePixels, captureNativeReference} from './native-reference';
+import {compareNativePixels} from './native-reference';
 import {testCompositions} from './utils';
 
 test('renders calculated object positions and pixelated images', async () => {
@@ -65,6 +68,14 @@ test('keeps vector SVG painting independent of the raster sampler', async () => 
 	expect(result.mismatchedPixels).toBe(0);
 });
 
+test('respects visible overflow per axis on fitted images and canvases', async () => {
+	// Firefox can retain the placeholder clip if the image loads after layout.
+	const img = new Image();
+	img.src = objectPositionPng;
+	await img.decode();
+	await expectNativePixels({composition: objectOverflow, frame: 0, scale: 1});
+});
+
 for (const composition of [objectPositionPadded, portraitCanvasFit]) {
 	test(`fits replaced elements into the content box (${composition.id})`, async (t) => {
 		if (
@@ -78,23 +89,13 @@ for (const composition of [objectPositionPadded, portraitCanvasFit]) {
 			return;
 		}
 
-		for (let frame = 0; frame < composition.durationInFrames; frame++) {
-			const reference = await captureNativeReference(composition, frame, {
-				omitBackground: false,
-			});
-			const actual = await (
-				await renderStillOnWeb({
-					composition,
-					frame,
-					licenseKey: 'free-license',
-					inputProps: {},
-					allowHtmlInCanvas: false,
-				})
-			).blob({format: 'png'});
-			expect(
-				(await compareNativePixels(reference, actual)).mismatchedPixels,
-			).toBe(0);
-		}
+		await expectNativePixels({
+			columns: composition === portraitCanvasFit ? 1 : 3,
+			cases: Array.from({length: composition.durationInFrames}, (_, frame) => ({
+				composition,
+				frame,
+			})),
+		});
 	});
 }
 
