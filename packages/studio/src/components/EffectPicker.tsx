@@ -284,19 +284,23 @@ export const EffectPicker: React.FC<{
 		[nodePathInfo, selectItems],
 	);
 	const track = useTrackForSelection(selection);
+	const effectAddition =
+		track === null
+			? null
+			: getEffectAddition({
+					sequence: track.sequence,
+					nodePathInfo,
+					effectsSource: getEffectsSource(
+						visualModePropStatuses,
+						nodePathInfo.sequenceSubscriptionKey,
+					),
+				});
 	const canAddEffects =
 		previewServerState.type === 'connected' &&
 		isStudioSelectionEnabled() &&
 		canUseEffectOperations() &&
 		track !== null &&
-		getEffectAddition({
-			sequence: track.sequence,
-			nodePathInfo,
-			effectsSource: getEffectsSource(
-				visualModePropStatuses,
-				nodePathInfo.sequenceSubscriptionKey,
-			),
-		}).canAdd;
+		effectAddition?.canAdd === true;
 	const runtimeValues =
 		canAddEffects && nodePathInfo.supportsEffects
 			? (track?.sequence.controls?.runtimeValues ?? null)
@@ -592,7 +596,17 @@ export const EffectPicker: React.FC<{
 	}
 
 	if (!canAddEffects) {
-		return <InspectorMessage>Adding effects is unavailable</InspectorMessage>;
+		return (
+			<InspectorMessage>
+				{effectAddition?.canAdd === false &&
+				effectAddition.reason === 'effects-not-inline'
+					? 'Effects can only be added to an inline array in the code'
+					: effectAddition?.canAdd === false &&
+						  effectAddition.reason === 'overridden-by-spread'
+						? 'Effects cannot be added because a spread after them may override them'
+						: 'Adding effects is unavailable'}
+			</InspectorMessage>
+		);
 	}
 
 	return (

@@ -400,10 +400,28 @@ export const Layers: React.FC = () => (
 	await test.step('Add effect is disabled for effects after a spread and for a shared array', async () => {
 		await clip(studio, 'Spread').click();
 		await expect(addEffect).toBeEnabled();
+		const expectAddEffectTooltip = (text: string) =>
+			expect(async () => {
+				const box = await addEffect.boundingBox();
+				if (!box) throw new Error('Expected the Add effect button');
+				await page.mouse.move(0, 0);
+				await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+				await expect(studio.getByRole('tooltip')).toHaveText(text, {
+					timeout: 2000,
+				});
+			}).toPass();
+
 		await clip(studio, 'SpreadAfter').click();
 		await expect(addEffect).toBeDisabled();
+		await expectAddEffectTooltip(
+			'Effects cannot be added because a spread after them may override them',
+		);
 		await clip(studio, 'SharedArray').click();
 		await expect(addEffect).toBeDisabled();
+		await expectAddEffectTooltip(
+			'Effects can only be added to an inline array in the code',
+		);
+		await page.mouse.move(0, 0);
 	});
 
 	await test.step('a selection that includes an effect from a spread is not dragged, a movable effect is', async () => {
@@ -484,7 +502,9 @@ export const Layers: React.FC = () => (
 			.click();
 		await studio.getByText('Effects', {exact: true}).last().click();
 		await expect(
-			studio.getByText('Adding effects is unavailable'),
+			studio.getByText(
+				'Effects can only be added to an inline array in the code',
+			),
 		).toBeVisible();
 		expect(
 			await studio.getByRole('textbox', {name: 'Search effects'}).count(),

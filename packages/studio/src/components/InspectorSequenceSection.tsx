@@ -1017,15 +1017,23 @@ export const InspectorSequenceSection: React.FC<{
 		effectsSource: null,
 	}).canAdd;
 	const showEffectsSection = canApplyEffects || hasEffects;
+	const effectAddition = getEffectAddition({
+		sequence,
+		nodePathInfo,
+		effectsSource: getEffectsSource(
+			propStatuses,
+			nodePathInfo.sequenceSubscriptionKey,
+		),
+	});
+	const addEffectLabel = effectAddition.canAdd
+		? 'Add effect'
+		: effectAddition.reason === 'effects-not-inline'
+			? 'Effects can only be added to an inline array in the code'
+			: effectAddition.reason === 'overridden-by-spread'
+				? 'Effects cannot be added because a spread after them may override them'
+				: 'Add effect';
 	const canAddEffect =
-		getEffectAddition({
-			sequence,
-			nodePathInfo,
-			effectsSource: getEffectsSource(
-				propStatuses,
-				nodePathInfo.sequenceSubscriptionKey,
-			),
-		}).canAdd &&
+		effectAddition.canAdd &&
 		previewServerState.type === 'connected' &&
 		isStudioInteractivityEnabled() &&
 		Boolean(validatedLocation.source);
@@ -1138,8 +1146,8 @@ export const InspectorSequenceSection: React.FC<{
 		<CollapsibleInspectorSectionHeader
 			action={
 				<ActionTooltip
-					label="Add effect"
-					shortcut={selectEffectsShortcut}
+					label={addEffectLabel}
+					shortcut={effectAddition.canAdd ? selectEffectsShortcut : null}
 					delay={800}
 					dismissOnClick
 				>
