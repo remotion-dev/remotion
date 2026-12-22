@@ -319,10 +319,9 @@ Default is `"info"`.
 
 _object_ <TsType type="WebRendererController" source="@remotion/web-renderer" href="/docs/web-renderer/types#webrenderercontroller" />
 
-Pass a new [`webRendererController()`](/docs/web-renderer/web-renderer-controller) for each render to pause, resume or cancel video and audio-only exports.
-By default, the render runs without a controller.
+Pass a new [`webRendererController()`](/docs/web-renderer/web-renderer-controller) for each render to pause, resume or cancel it.
 
-If both `controller` and [`signal`](#signal) are set, either can cancel the render, even while paused.
+If both `controller` and [`signal`](#signal) are set, either can cancel the render.
 
 ### `signal?`
 
@@ -356,7 +355,7 @@ const {getBlob} = await renderMediaOnWeb({
 });
 ```
 
-See [Cancelling renders](/docs/client-side-rendering/cancellation) for more details and error handling patterns.
+See [Detecting if a render was cancelled](/docs/client-side-rendering/cancellation#detecting-if-a-render-was-cancelled) for an example.
 
 ### `mediaCacheSizeInBytes?`
 

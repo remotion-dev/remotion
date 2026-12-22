@@ -1054,7 +1054,7 @@ export const articles = [
 	},
 	{
 		id: 'cancellation',
-		title: 'Cancelling renders',
+		title: 'Cancelling, pausing and resuming renders',
 		relativePath: 'docs/client-side-rendering/cancellation.mdx',
 		compId: 'articles-docs-client-side-rendering-cancellation',
 		crumb: '@remotion/web-renderer',
