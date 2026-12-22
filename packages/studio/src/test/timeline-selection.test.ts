@@ -793,6 +793,7 @@ test('copying a keyframed effect creates a structured snapshot', () => {
 					canUpdate: true,
 					callee: 'effect',
 					importPath: '@remotion/effect',
+					hasUnlistedParams: false,
 					effectIndex: 0,
 					props: {
 						intensity: {
@@ -863,6 +864,11 @@ test('cut effect clipboard metadata preserves source order', () => {
 		selectedItems: [
 			{type: 'sequence-effect', nodePathInfo, i: 1},
 			{type: 'sequence-effect', nodePathInfo, i: 0},
+			{
+				type: 'sequence-effect',
+				nodePathInfo: {...nodePathInfo, index: 1},
+				i: 1,
+			},
 		],
 		payload: {
 			type: 'effects-additive',
@@ -896,6 +902,7 @@ test('copying a selected effect prop creates an effect prop payload', () => {
 					canUpdate: true,
 					callee: 'halftone',
 					importPath: '@remotion/effects/halftone',
+					hasUnlistedParams: false,
 					effectIndex: 0,
 					props: {
 						intensity: {
@@ -1110,6 +1117,7 @@ test('copy and paste keep an easing across speed changes on the parent clock', (
 			}),
 		).toMatchObject({
 			type: 'valid',
+			isCallback: true,
 			callbackRanges: [{startIndex: 0, frames: [6, 22]}],
 			easing: [ease],
 		});
@@ -1151,14 +1159,15 @@ test('copying effect keyframes in a parent with a playbackRate callback uses the
 	const propStatuses = {
 		[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
 			durationDependentKeyframes: null,
-			canUpdate: true,
 			effectsSource: 'editable',
+			canUpdate: true,
 			props: {},
 			effects: [
 				{
 					canUpdate: true,
 					callee: 'brightness',
 					importPath: '@remotion/effects/brightness',
+					hasUnlistedParams: false,
 					effectIndex: 0,
 					props: {
 						amount: {
@@ -1480,6 +1489,7 @@ test('pasting keyframes targets one selected property at the playhead', () => {
 		nodePath,
 		fieldKey: 'opacity',
 		effectIndex: null,
+		isCallback: false,
 		callbackRanges: null,
 		sequenceId: 'sequence',
 		keyframeDisplayOffset: 0,
@@ -1562,6 +1572,7 @@ test('pasting keyframes prepares display-clock values and copied easing', () => 
 		nodePath,
 		fieldKey: 'opacity',
 		effectIndex: null,
+		isCallback: false,
 		callbackRanges: null,
 		sequenceId: 'sequence',
 		keyframeDisplayOffset: 0,
@@ -1575,59 +1586,70 @@ test('pasting keyframes prepares display-clock values and copied easing', () => 
 	} satisfies PasteKeyframeTarget);
 });
 
-test('pasting a keyframe rejects an incompatible property', () => {
-	const calculate = EditorInternals.createTimelineCalculator();
-	const nodePathInfo = makeNodePathInfo(
-		['body', 0],
-		['controls', 'background'],
-	);
-	const nodePath = nodePathInfo.sequenceSubscriptionKey;
-	const schema = {
-		background: {type: 'color', default: '#ffffff'},
-	} satisfies InteractivitySchema;
-	const propStatuses = {
-		[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
-			durationDependentKeyframes: null,
-			effectsSource: 'editable',
-			canUpdate: true,
-			props: {
-				background: {
-					status: 'static',
-					keyframeDisplayOffsetAdjustment: null,
-					codeValue: '#ffffff',
-				},
+test.each([
+	['background', 'number', [0.4, 0.5], 'linear', 'incompatible'],
+	['points', 'number', [5, 8], 'linear', 'incompatible'],
+	['points', 'number', [5, 8], 'step1', 'valid'],
+	['weight', null, ['normal', 'italic'], 'step1', 'incompatible'],
+	['muted', 'boolean', [true, false], 'step1', 'valid'],
+] as const)(
+	'pasting keyframes onto %s with values of type %s, %p and %s easing is %s',
+	(key, fieldType, values, easing, result) => {
+		const calculate = EditorInternals.createTimelineCalculator();
+		const nodePathInfo = makeNodePathInfo(['body', 0], ['controls', key]);
+		const nodePath = nodePathInfo.sequenceSubscriptionKey;
+		const schema = {
+			background: {type: 'color', default: '#ffffff'},
+			points: {
+				type: 'number',
+				default: 5,
+				integer: true,
+				hiddenFromList: false,
 			},
-			effects: [],
-		},
-	} satisfies PropStatuses;
+			weight: {type: 'font-weight', default: 400},
+			muted: {type: 'boolean', default: false},
+		} satisfies InteractivitySchema;
+		const propStatuses = {
+			[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
+				durationDependentKeyframes: null,
+				effectsSource: 'editable',
+				canUpdate: true,
+				props: {
+					[key]: {
+						status: 'static',
+						keyframeDisplayOffsetAdjustment: null,
+						codeValue: undefined,
+					},
+				},
+				effects: [],
+			},
+		} satisfies PropStatuses;
 
-	expect(
-		getPasteKeyframeTarget({
-			selectedItems: [
-				{
-					type: 'sequence-prop',
-					nodePathInfo,
-					key: 'background',
+		expect(
+			getPasteKeyframeTarget({
+				selectedItems: [{type: 'sequence-prop', nodePathInfo, key}],
+				payload: {
+					type: 'keyframe',
+					version: 1,
+					remotionClipboard: 'keyframe',
+					fieldType,
+					field: null,
+					keyframes: values.map((value, index) => ({
+						frameOffset: index * 10,
+						value,
+					})),
+					easing: [{type: easing}],
 				},
-			],
-			payload: {
-				type: 'keyframe',
-				version: 1,
-				remotionClipboard: 'keyframe',
-				fieldType: 'number',
-				field: null,
-				keyframes: [{frameOffset: 0, value: 0.4}],
-				easing: [],
-			},
-			timelinePosition: 50,
-			tracks: calculate({
-				sequences: [makeTimelineSequence({schema})],
-				overrideIdsToNodePaths: {override: nodePath},
-			}).tracks,
-			propStatuses,
-		}),
-	).toEqual({type: 'incompatible'} satisfies PasteKeyframeTarget);
-});
+				timelinePosition: 50,
+				tracks: calculate({
+					sequences: [makeTimelineSequence({schema})],
+					overrideIdsToNodePaths: {override: nodePath},
+				}).tracks,
+				propStatuses,
+			}).type,
+		).toBe(result);
+	},
+);
 
 test('copying a selected sequence easing creates an easing payload', () => {
 	const calculate = EditorInternals.createTimelineCalculator();
@@ -1910,6 +1932,7 @@ test('copying a selected effect easing creates an easing payload', () => {
 					canUpdate: true,
 					callee: 'halftone',
 					importPath: '@remotion/effects/halftone',
+					hasUnlistedParams: false,
 					effectIndex: 0,
 					props: {
 						intensity: {
@@ -1985,6 +2008,7 @@ test('pasting an effect prop targets a matching selected effect', () => {
 					canUpdate: true,
 					callee: 'halftone',
 					importPath: '@remotion/effects/halftone',
+					hasUnlistedParams: false,
 					effectIndex: 1,
 					props: {
 						intensity: {
@@ -2063,6 +2087,7 @@ test('pasting an effect prop targets multiple matching selected effects', () => 
 		canUpdate: true,
 		callee: 'halftone',
 		importPath: '@remotion/effects/halftone',
+		hasUnlistedParams: false,
 		effectIndex: 0,
 		props: {
 			intensity: {
@@ -2184,6 +2209,7 @@ test('pasting an effect prop requires the same effect type and prop key', () => 
 					canUpdate: true,
 					callee: 'blur',
 					importPath: '@remotion/effects/blur',
+					hasUnlistedParams: false,
 					effectIndex: 0,
 					props: {
 						opacity: {
@@ -2243,6 +2269,28 @@ test('pasting an effect prop requires the same effect type and prop key', () => 
 				{type: 'sequence-effect', nodePathInfo: effectPropNodePathInfo, i: 0},
 			],
 			payload: basePayload,
+			propStatuses,
+			tracks: calculate({
+				sequences: [
+					makeTimelineSequence({
+						schema: {},
+						effects: [{schema: effectSchema}],
+					}),
+				],
+				overrideIdsToNodePaths: {override: nodePath},
+			}).tracks,
+		}),
+	).toEqual({type: 'effect-type-mismatch'} satisfies PasteEffectPropTarget);
+
+	expect(
+		getPasteEffectPropTarget({
+			selectedItems: [
+				{type: 'sequence-effect', nodePathInfo: effectPropNodePathInfo, i: 0},
+			],
+			payload: {
+				...basePayload,
+				effect: {callee: 'motionBlur', importPath: '@remotion/effects/blur'},
+			},
 			propStatuses,
 			tracks: calculate({
 				sequences: [
@@ -6292,6 +6340,7 @@ const getUvHandlesForSelectedEffectChild = (selectedFieldKey: string) => {
 					effectIndex: 0,
 					callee: 'testEffect',
 					importPath: null,
+					hasUnlistedParams: false,
 					props: {
 						start: {
 							status: 'static',
@@ -6486,6 +6535,7 @@ test('UV handles are requested for keyframed selected effect props', () => {
 					effectIndex: 0,
 					callee: 'testEffect',
 					importPath: null,
+					hasUnlistedParams: false,
 					props: {
 						position: {
 							status: 'keyframed',
@@ -6569,8 +6619,8 @@ test('UV handles in a parent with a playbackRate callback use the parent clock',
 	const propStatuses: PropStatuses = {
 		[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
 			durationDependentKeyframes: null,
-			canUpdate: true,
 			effectsSource: 'editable',
+			canUpdate: true,
 			props: {},
 			effects: [
 				{
@@ -6578,6 +6628,7 @@ test('UV handles in a parent with a playbackRate callback use the parent clock',
 					effectIndex: 0,
 					callee: 'testEffect',
 					importPath: null,
+					hasUnlistedParams: false,
 					props: {
 						position: {
 							status: 'keyframed',
@@ -8109,6 +8160,7 @@ test('Backspace reset targets selected effect props', () => {
 					canUpdate: true,
 					callee: 'effect',
 					importPath: null,
+					hasUnlistedParams: false,
 					effectIndex: 0,
 					props: {
 						intensity: {
@@ -8191,6 +8243,7 @@ test('Backspace reset targets active enum variant effect props', () => {
 					canUpdate: true,
 					callee: 'effect',
 					importPath: null,
+					hasUnlistedParams: false,
 					effectIndex: 0,
 					props: {
 						colorMode: {
@@ -8266,6 +8319,7 @@ test('Backspace reset targets selected static blur radius with default', () => {
 					canUpdate: true,
 					callee: 'blur',
 					importPath: null,
+					hasUnlistedParams: false,
 					effectIndex: 0,
 					props: {
 						radius: {
@@ -8336,6 +8390,7 @@ test('Backspace reset targets selected keyframed effect props', () => {
 					canUpdate: true,
 					callee: 'effect',
 					importPath: null,
+					hasUnlistedParams: false,
 					effectIndex: 0,
 					props: {
 						intensity: {
@@ -8416,6 +8471,7 @@ test('Backspace reset skips keyframed effect props without defaults', () => {
 					canUpdate: true,
 					callee: 'effect',
 					importPath: null,
+					hasUnlistedParams: false,
 					effectIndex: 0,
 					props: {
 						intensity: {
@@ -8507,6 +8563,7 @@ test('Backspace reset does not apply the rules of layer props to effect props', 
 						canUpdate: true,
 						callee: 'effect',
 						importPath: null,
+						hasUnlistedParams: false,
 						effectIndex: 0,
 						props,
 					},
@@ -8554,6 +8611,7 @@ test('Backspace reset targets mixed selected sequence and effect props', () => {
 					canUpdate: true,
 					callee: 'effect',
 					importPath: null,
+					hasUnlistedParams: false,
 					effectIndex: 0,
 					props: {
 						intensity: {
@@ -8680,8 +8738,8 @@ test('Deleting selected keyframes ignores selected easings', async () => {
 	const propStatuses = {
 		[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
 			durationDependentKeyframes: null,
-			canUpdate: true,
 			effectsSource: 'editable',
+			canUpdate: true,
 			props: {
 				opacity: {
 					status: 'keyframed',
@@ -8793,6 +8851,7 @@ test('Deleting selected effects skips effects that cannot be deleted', async () 
 					canUpdate: true,
 					callee: 'invert',
 					importPath: '@remotion/effects/invert',
+					hasUnlistedParams: false,
 					effectIndex: 1,
 					props: {},
 				},
@@ -8882,6 +8941,7 @@ test('Duplicating selected effects skips effects that cannot be duplicated', asy
 					importPath: '@remotion/effects/invert',
 					effectIndex: 1,
 					props: {},
+					hasUnlistedParams: false,
 				},
 			],
 		},
@@ -9579,6 +9639,7 @@ test('pending effect copies expose their schema and keyframes before source refr
 					effectIndex: 0,
 					callee: 'test',
 					importPath: '@remotion/effects/test',
+					hasUnlistedParams: false,
 					props: {
 						amount: {
 							status: 'keyframed',
@@ -9602,6 +9663,7 @@ test('pending effect copies expose their schema and keyframes before source refr
 					effectIndex: 1,
 					callee: 'other',
 					importPath: '@remotion/effects/other',
+					hasUnlistedParams: false,
 					props: {},
 				},
 			],
@@ -9756,6 +9818,7 @@ test('selected keyframes are deleted with the video config they were selected wi
 						effectIndex: 0,
 						callee: 'test',
 						importPath: null,
+						hasUnlistedParams: false,
 						props: {size},
 					},
 				],

@@ -11,6 +11,7 @@ export {
 	withKeyframeTiming,
 	getStaticCallbackStatus,
 } from './keyframe-ranges';
+export {normalizeFontWeightForKeyframe} from './keyframe-value';
 export type {
 	CanvasOutline,
 	CanvasOutlinePoint,

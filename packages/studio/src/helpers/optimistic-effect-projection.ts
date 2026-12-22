@@ -3,6 +3,7 @@ import {
 	Internals,
 	type PropStatuses,
 	type CanUpdateEffectPropsResponse,
+	type CanUpdateSequencePropSource,
 	type CanUpdateSequencePropsResponse,
 	type RuntimeValueStore,
 	type SequencePropsSubscriptionKey,
@@ -75,6 +76,39 @@ export const projectEffectSequence = <T extends TSequence>(
 			return store;
 		}),
 	};
+};
+
+const getStaticPropStatuses = (
+	keys: string[],
+	params: Record<string, unknown>,
+): Record<string, CanUpdateSequencePropSource> =>
+	Object.fromEntries(
+		keys.map((key) => [
+			key,
+			{
+				status: 'static',
+				codeValue: params[key],
+				keyframeDisplayOffsetAdjustment: null,
+			},
+		]),
+	);
+
+export const setPendingEffectStatus = (
+	id: string,
+	{
+		name,
+		importPath,
+		params,
+	}: {name: string; importPath: string; params: Record<string, unknown>},
+) => {
+	baselineById.set(id, {
+		canUpdate: true,
+		callee: name,
+		importPath,
+		hasUnlistedParams: false,
+		effectIndex: 0,
+		props: getStaticPropStatuses(Object.keys(params), params),
+	});
 };
 
 export const projectEffectPropStatuses = (
@@ -170,27 +204,24 @@ export const projectEffectPropStatuses = (
 					string,
 					unknown
 				>;
+				const pending = existing?.canUpdate ? existing : null;
 				const effect: CanUpdateEffectPropsResponse = {
 					canUpdate: true,
 					callee:
-						item.definition.type.split('/').at(-1) ?? item.definition.label,
-					importPath: null,
+						pending?.callee ??
+						item.definition.type.split('/').at(-1) ??
+						item.definition.label,
+					importPath: pending?.importPath ?? null,
+					hasUnlistedParams: false,
 					effectIndex,
 					props: {
-						...Object.fromEntries(
-							Object.entries(
+						...getStaticPropStatuses(
+							Object.keys(
 								Internals.getFlatSchemaWithAllKeys(item.definition.schema),
-							).map(([field, schema]) => [
-								field,
-								{
-									status: 'static' as const,
-									codeValue:
-										params[field] ??
-										('default' in schema ? schema.default : undefined),
-									keyframeDisplayOffsetAdjustment: null,
-								},
-							]),
+							),
+							params,
 						),
+						...pending?.props,
 					},
 				};
 				baselineById.set(item.id, effect);

@@ -195,6 +195,7 @@ test('serializes effect identities through deletion, duplication, property edits
 				importPath: null,
 				effectIndex,
 				props: {},
+				hasUnlistedParams: false,
 				sequenceNodePath,
 				nodePathMutation: null,
 			};
@@ -455,6 +456,7 @@ test('queued property undo stays visible when the earlier save response arrives'
 				effectIndex: 0,
 				callee: 'exposure',
 				importPath: null,
+				hasUnlistedParams: false,
 				props: {
 					amount: {
 						status: 'static',
@@ -510,6 +512,7 @@ test('queued property undo stays visible when the earlier save response arrives'
 				effectIndex: 0,
 				callee: 'exposure',
 				importPath: null,
+				hasUnlistedParams: false,
 				props: {
 					amount: {
 						status: 'static',
@@ -801,7 +804,7 @@ test('animated paste and duplication preserve keyframes through settlement', asy
 
 	const {reconcileOptimisticEffectPropStatuses} =
 		await import('../helpers/optimistic-effect-props');
-	const {getProjectedEffectPropStatuses} =
+	const {getProjectedEffectPropStatuses, projectEffectPropStatuses} =
 		await import('../helpers/optimistic-effect-projection');
 	let source: CanUpdateSequencePropsResponse = {
 		canUpdate: true,
@@ -813,6 +816,7 @@ test('animated paste and duplication preserve keyframes through settlement', asy
 			effectIndex,
 			callee: 'brightness',
 			importPath: '@remotion/effects/brightness',
+			hasUnlistedParams: false,
 			props: {amount: expected},
 		})),
 	};
@@ -826,6 +830,11 @@ test('animated paste and duplication preserve keyframes through settlement', asy
 		});
 	for (const index of [0, 1])
 		expect(read(index)).toMatchObject({props: {amount: expected}});
+	// The effects can be copied before they are saved, like after it.
+	const key = Internals.makeSequencePropsSubscriptionKey(nodePath);
+	expect(
+		projectEffectPropStatuses({[key]: {...source, effects: []}}, nodePath)[key],
+	).toMatchObject({effects: source.effects});
 	expect(
 		Internals.interpolateKeyframedStatus({
 			status: expected,
