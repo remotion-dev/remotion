@@ -2630,7 +2630,22 @@ export const processNode = async ({
 				snappedCanvas ? transforms.dimensions : null,
 				canvasGeometry !== null &&
 					element instanceof HTMLCanvasElement &&
-					transforms.hasCanvasParentZoom(),
+					transforms.hasCanvasParentZoom()
+					? {
+							isBackFacing: (candidate) => {
+								using sibling = calculateTransforms({
+									layoutTranslation: internalState.layoutTranslation,
+									filterHandled: internalState.filteredLayer === candidate,
+									textMeasurement: null,
+									element: candidate,
+									rootElement,
+									transformStyleCache,
+									isolated: isolatedElements.has(candidate),
+								});
+								return sibling.totalMatrix.inverse().m33 < 0;
+							},
+						}
+					: null,
 			),
 		drawContent: drawContent
 			? (args) =>

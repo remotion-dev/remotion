@@ -278,11 +278,44 @@ const getCanvasSpans = ({
 	return spans;
 };
 
+type IsBackFacing = (element: HTMLElement | SVGElement) => boolean;
+
+// A range has layout even if the entire fragment falls outside a clipped box.
+const intersectsOverflow = (rect: DOMRect, host: Element, parent: Element) => {
+	let {left, right, top, bottom} = rect;
+	for (let box: Element | null = host; box; box = box.parentElement) {
+		const style = getComputedStyle(box);
+		if (
+			style.display !== 'contents' &&
+			style.display !== 'inline' &&
+			(style.overflowX !== 'visible' || style.overflowY !== 'visible')
+		) {
+			const bounds = box.getBoundingClientRect();
+			if (style.overflowX !== 'visible') {
+				left = Math.max(left, bounds.left);
+				right = Math.min(right, bounds.right);
+			}
+
+			if (style.overflowY !== 'visible') {
+				top = Math.max(top, bounds.top);
+				bottom = Math.min(bottom, bounds.bottom);
+			}
+
+			if (left >= right || top >= bottom) return false;
+		}
+
+		if (box === parent) break;
+	}
+
+	return true;
+};
+
 // A painted overlay can flatten the canvas into the parent. Use rendered
 // text so hidden captions and metadata do not change the edge sampling.
 const inspectCanvasParent = (
 	parent: Element,
 	visibility: InternalState['visibility'],
+	isBackFacing: IsBackFacing | null,
 ) => {
 	let painted: Element | 'flat' | null = null;
 	const walker = parent.ownerDocument.createTreeWalker(
@@ -295,6 +328,9 @@ const inspectCanvasParent = (
 				const style = getComputedStyle(node);
 				if (
 					style.display === 'none' ||
+					(style.backfaceVisibility === 'hidden' &&
+						(node instanceof HTMLElement || node instanceof SVGElement) &&
+						isBackFacing?.(node)) ||
 					(style.opacity === '0' && style.display !== 'contents')
 				)
 					return NodeFilter.FILTER_REJECT;
@@ -337,7 +373,12 @@ const inspectCanvasParent = (
 		const range = parent.ownerDocument.createRange();
 		range.selectNodeContents(node);
 		for (const rect of range.getClientRects()) {
-			if (rect.width > 0 && rect.height > 0) return 'caption';
+			if (
+				rect.width > 0 &&
+				rect.height > 0 &&
+				intersectsOverflow(rect, host, parent)
+			)
+				return 'caption';
 		}
 	}
 
@@ -349,13 +390,14 @@ const inspectCanvasParent = (
 const canvasLayer = (
 	canvas: HTMLCanvasElement,
 	visibility: InternalState['visibility'],
+	isBackFacing: IsBackFacing | null,
 ) => {
 	const parent = canvas.parentElement;
 	if (!parent) return 'flat';
 	if (parent.childNodes.length === 1) return 'alone';
 	let layer = visibility.canvasLayers.get(parent);
 	if (layer === undefined) {
-		layer = inspectCanvasParent(parent, visibility);
+		layer = inspectCanvasParent(parent, visibility, isBackFacing);
 		visibility.canvasLayers.set(parent, layer);
 	}
 
@@ -593,6 +635,7 @@ const drawReplacedElement = async ({
 	snappedCover,
 	canvasLayout,
 	parentZoom,
+	isBackFacing,
 	imageCropBuffer,
 	drawable,
 	dimensions: borderBox,
@@ -604,6 +647,7 @@ const drawReplacedElement = async ({
 	snappedCover: boolean;
 	canvasLayout: DOMRect | null;
 	parentZoom: boolean | null;
+	isBackFacing: IsBackFacing | null;
 	imageCropBuffer: InternalState['imageCropBuffer'];
 	drawable: HTMLImageElement | HTMLCanvasElement;
 	snapLayoutBox: Parameters<DrawFn>[0]['snapLayoutBox'];
@@ -699,7 +743,7 @@ const drawReplacedElement = async ({
 	// instead of blending the outer rows with the background a second time.
 	const layer =
 		parentZoom && drawable instanceof HTMLCanvasElement
-			? canvasLayer(drawable, visibility)
+			? canvasLayer(drawable, visibility, isBackFacing)
 			: null;
 	const projectedFit =
 		drawable instanceof HTMLCanvasElement &&
@@ -946,7 +990,7 @@ export const drawDomElement = (
 	{visibility, imageCropBuffer}: InternalState,
 	snappedCover: boolean,
 	canvasLayout: DOMRect | null,
-	parentZoom: boolean | null,
+	zoom: {isBackFacing: IsBackFacing} | null,
 ) => {
 	const domDrawFn: DrawFn = async ({
 		snapLayoutBox,
@@ -979,7 +1023,8 @@ export const drawDomElement = (
 					visibility,
 					snappedCover,
 					canvasLayout,
-					parentZoom,
+					parentZoom: zoom !== null,
+					isBackFacing: zoom?.isBackFacing ?? null,
 					imageCropBuffer,
 					snapLayoutBox,
 					drawable: node,
