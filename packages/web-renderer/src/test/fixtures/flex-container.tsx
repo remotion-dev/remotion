@@ -27,3 +27,39 @@ export const flexContainer = {
 	fps: 30,
 	durationInFrames: 100,
 } as const;
+
+export const anonymousItem = {
+	...flexContainer,
+	id: 'anonymous-item',
+	width: 240,
+	height: 128,
+	component: ({split = true}: {split?: boolean}) => {
+		const index = 3;
+		return (
+			<div
+				style={{
+					font: 'bold 32px/64px Arial',
+					color: 'white',
+					background: 'black',
+					width: '100%',
+				}}
+			>
+				{(['flex', 'grid'] as const).map((display) => (
+					<div
+						key={display}
+						style={{
+							display,
+							gridAutoFlow: 'column',
+							justifyContent: 'center',
+							alignItems: 'center',
+							gap: 16,
+						}}
+					>
+						{split ? <>Part {index}</> : 'Part ' + index}
+						<div style={{width: 16, height: 16, background: 'red'}} />
+					</div>
+				))}
+			</div>
+		);
+	},
+};
