@@ -1,0 +1,154 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-get-timeline-layer-reorder-sources.png
+title: getTimelineLayerReorderSources()
+crumb: '@remotion/sdk'
+---
+
+# getTimelineLayerReorderSources()
+
+Returns the [layers](/docs/sdk/layers) that move when a layer row is dragged up or down in a timeline, or why the drag does not start. The selected layers move together if the dragged layer is one of them, otherwise only the dragged layer moves.
+
+:::warning
+
+_Experimental API_: This package is not stable. Its public API may change without a major version bump.
+
+:::
+
+```ts twoslash title="reorder-layers.ts"
+// @moduleResolution: bundler
+import {reorderNodes, type CodemodProject} from '@remotion/codemods';
+import {
+  getTimelineLayerReorderSources,
+  getTimelineLayerReorderTarget,
+  type EditorSelectionItem,
+  type TimelineLayerReorderRow,
+} from '@remotion/sdk';
+
+export const reorderLayers = ({
+  project,
+  rows,
+  selectedItems,
+  dragged,
+  target,
+  position,
+}: {
+  project: CodemodProject;
+  // The rows of the timeline, each with its index among the rows of its parent
+  rows: readonly TimelineLayerReorderRow[];
+  selectedItems: readonly EditorSelectionItem[];
+  dragged: TimelineLayerReorderRow;
+  target: TimelineLayerReorderRow;
+  position: 'before' | 'after';
+}) => {
+  if (!dragged.track.nodePathInfo || !target.track.nodePathInfo) {
+    return null;
+  }
+
+  const reorder = getTimelineLayerReorderSources({
+    nodePathInfo: dragged.track.nodePathInfo,
+    parentId: dragged.track.sequence.parent,
+    fileName: dragged.track.nodePathInfo.sequenceSubscriptionKey.absolutePath,
+    selectedItems,
+    rows,
+  });
+  if (!reorder.canReorder) {
+    return null;
+  }
+
+  const drop = getTimelineLayerReorderTarget({
+    sources: reorder.sources,
+    nodePathInfo: target.track.nodePathInfo,
+    parentId: target.track.sequence.parent,
+    fileName: target.track.nodePathInfo.sequenceSubscriptionKey.absolutePath,
+    siblingIndex: target.siblingIndex,
+    position,
+  });
+  if (!drop.canDrop) {
+    return null;
+  }
+
+  return reorderNodes({
+    project,
+    nodes: reorder.sources.sourceNodePaths.map(({absolutePath, nodePath}) => ({filePath: absolutePath, nodePath})),
+    target: {
+      filePath: target.track.nodePathInfo.sequenceSubscriptionKey.absolutePath,
+      nodePath: target.track.nodePathInfo.sequenceSubscriptionKey.nodePath,
+    },
+    position: drop.position,
+  });
+};
+```
+
+Call `getTimelineLayerReorderSources()` once when the drag starts. While the pointer moves, call [`getTimelineLayerReorderTarget()`](/docs/sdk/get-timeline-layer-reorder-target) for the row under the pointer to show whether the layers can be dropped there. [`reorderNodes()`](/docs/codemods/reorder-nodes) moves the JSX elements.
+
+To reorder the clips of a `<Series>`, use [`getTimelineSeriesReorderSources()`](/docs/sdk/get-timeline-series-reorder-sources).
+
+`getTimelineLayerReorderSources()` does not change the source code.
+
+## Parameters
+
+An object with the following properties:
+
+### nodePathInfo
+
+The `SequenceNodePathInfo` of the dragged layer.
+
+### parentId
+
+The `sequence.parent` of the dragged layer.
+
+### fileName
+
+The file of the dragged layer. It is compared with the `fileName` of the drop target, so use the same kind of path for both.
+
+### selectedItems
+
+The current selection, such as `controller.selection.getSnapshot().selectedItems`.
+
+### rows
+
+The rows of the timeline, each an object with the following properties. Its type is exported as `TimelineLayerReorderRow`. The rows may have more properties, which are kept in the return value.
+
+#### track
+
+The [layer](/docs/sdk/layers) of the row.
+
+#### siblingIndex
+
+The index of the row among the rows with the same parent, as [`getTimelineLayerSiblingIndexes()`](/docs/sdk/get-timeline-layer-sibling-indexes) returns it.
+
+## Return value
+
+A `TimelineLayerReorderSourcesResult` object with the following properties:
+
+### canReorder
+
+Whether the drag starts.
+
+### sources
+
+Only set if `canReorder` is `true`. An object to pass to [`getTimelineLayerReorderTarget()`](/docs/sdk/get-timeline-layer-reorder-target). Its type is exported as `TimelineLayerReorderSources`. Its `sourceNodePaths` property lists the moved layers to pass to [`reorderNodes()`](/docs/codemods/reorder-nodes).
+
+### rows
+
+Only set if `canReorder` is `true`. The entries of `rows` that move, in the order of their `siblingIndex`, for example to draw them while they are dragged.
+
+### reason
+
+Only set if `canReorder` is `false`. A code that says why the drag does not start. It is not meant to be shown to users, the application writes the text. The type of the codes is exported as `TimelineLayerReorderReason`.
+
+| Code          | The drag does not start because                                                                                   |
+| ------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `not-sibling` | A selected layer has another parent or is in another file than the dragged layer, or it is not one of the `rows`. |
+| `repeated`    | A layer that moves is rendered more than once by the code, for example inside a `.map()`.                         |
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs="" bun="" serverlessFunctions="" clientSideRendering={false} serverSideRendering player studio="" hideServers />
+
+## See also
+
+- [`getTimelineLayerReorderTarget()`](/docs/sdk/get-timeline-layer-reorder-target)
+- [`reorderNodes()`](/docs/codemods/reorder-nodes)
+- [`getTimelineSeriesReorderSources()`](/docs/sdk/get-timeline-series-reorder-sources)
+- [Layers](/docs/sdk/layers#reordering-layers)

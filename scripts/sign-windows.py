@@ -1,8 +1,9 @@
-"""Release-only Authenticode signing. Never sign in a checkout or on a build host."""
+"""Release-only Authenticode signing. Sign temporary copies on the release Mac."""
 
 import argparse
 import hashlib
 import json
+import mmap
 import os
 import re
 import shutil
@@ -17,6 +18,9 @@ PINS = json.loads(Path(__file__).with_name("windows-signing.json").read_text())
 SIGNING_DIR = Path.home() / ".remotion" / "windows-signing"
 JSIGN_JAR = Path(os.environ.get("JSIGN_JAR", SIGNING_DIR / "jsign-7.7.jar"))
 RUNTIME = Path(os.environ.get("REMOTION_WINDOWS_RUNTIME", SIGNING_DIR / "runtime"))
+ROOT = Path(__file__).resolve().parents[1]
+PACKAGE = Path("packages/compositor-win32-x64-msvc")
+SIGNED_ZIP = Path("packages/compositor/ffmpeg/windows-x64-signed.zip")
 COMPOSITOR = {"remotion.exe", *PINS["ffmpeg"], *PINS["runtime"]}
 # The old zlib was the only library that imported this runtime.
 ARCHIVE_INPUTS = COMPOSITOR | {"msvcr100.dll"}
@@ -97,36 +101,45 @@ def get_signing_token():
 
 
 def check_setup(target):
-    check_signing_tools()
-    # macOS can have /usr/bin/java without an installed runtime.
-    subprocess.run(["java", "-version"], check=True)
     subprocess.run(["osslsigncode", "--version"], stdout=subprocess.DEVNULL, check=True)
     if target == "compositor":
         # build.ts skips the Rust build when Cargo is missing.
         subprocess.run(["cargo", "--version"], check=True)
-        check_layout(RUNTIME, set(PINS["runtime"]))
-        package = Path(__file__).resolve().parents[1] / "packages" / "compositor-win32-x64-msvc"
-        for name, digest in PINS["runtime"].items():
-            require_digest(RUNTIME / name, digest)
-        for name, digest in PINS["ffmpeg"].items():
-            require_digest(package / name, digest)
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            missing, _ = prepare_inputs(ROOT / PACKAGE, folder)
+            if missing != COMPOSITOR:
+                verify(folder, COMPOSITOR - missing, {})
+            if not missing:
+                print("All Windows binaries match the signed ZIP. No Azure login needed.")
+                return
+            print(f"Signing required for: {', '.join(sorted(missing))}")
+    check_signing_tools()
+    # macOS can have /usr/bin/java without an installed runtime.
+    subprocess.run(["java", "-version"], check=True)
     get_signing_token()
     print(f"{target} signing prerequisites and Azure login checked. No files signed.")
+
+
+def pe_header(data, name):
+    offset = struct.unpack_from("<I", data, 0x3C)[0]
+    header = data[offset : offset + 176]
+    if (
+        data[:2] != b"MZ"
+        or len(header) != 176
+        or header[:6] != b"PE\0\0\x64\x86"
+        or header[24:26] != b"\x0b\x02"
+    ):
+        raise ValueError(f"Expected a Windows x64 PE32+ file: {name}")
+    return offset
 
 
 def sign(folder, names):
     # Refuse to overwrite an embedded signature, including one with a broken table.
     for name in names:
-        with (folder / name).open("rb") as f:
-            if f.read(2) != b"MZ":
-                raise ValueError(f"Expected a Windows binary: {name}")
-            f.seek(0x3C)
-            f.seek(struct.unpack("<I", f.read(4))[0])
-            header = f.read(176)
-            # PE32+ optional header starts at 24. Certificate directory is entry 4.
-            if header[:6] != b"PE\0\0\x64\x86" or header[24:26] != b"\x0b\x02":
-                raise ValueError(f"Expected a Windows x64 PE32+ file: {name}")
-            if header[168:176] != bytes(8):
+        with (folder / name).open("rb") as f, mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as data:
+            offset = pe_header(data, name)
+            if data[offset + 168 : offset + 176] != bytes(8):
                 raise ValueError(f"Unexpected existing signature on {name}")
 
     check_signing_tools()
@@ -229,31 +242,139 @@ def verify(folder, remotion, vendors):
             print(f"Verified {name}")
 
 
-def stage_compositor(source, output):
-    check_layout(RUNTIME, set(PINS["runtime"]))
-    # Do not give a newly added executable signing access by globbing the package.
+def unsigned_info(data, name):
+    offset = pe_header(data, name)
+    return {
+        "size": len(data),
+        "checksum": struct.unpack_from("<I", data, offset + 88)[0],
+        "sha256": hashlib.sha256(data).hexdigest(),
+    }
+
+
+def check_signed_input(data, name, info):
+    # Authenticode updates two PE32+ fields and appends an aligned certificate
+    # table. Recover the original bytes so a filename or a manifest alone can
+    # never make a signature for a different build eligible for reuse.
+    offset = pe_header(data, name)
+    start, length = struct.unpack_from("<II", data, offset + 168)
+    size = info["size"]
+    if (
+        size < offset + 176
+        or start != ((size + 7) & ~7)
+        or not length
+        or start + length != len(data)
+        or any(data[size:start])
+    ):
+        raise ValueError(f"Unexpected certificate table on {name}")
+    original = bytearray(data[:size])
+    struct.pack_into("<I", original, offset + 88, info["checksum"])
+    struct.pack_into("<II", original, offset + 168, 0, 0)
+    if hashlib.sha256(original).hexdigest() != info["sha256"]:
+        raise ValueError(f"Signed {name} differs from its unsigned input")
+
+
+def reuse_signed_files(archive, output, expected, require_archive):
+    if archive.is_symlink():
+        raise ValueError(f"Expected a regular ZIP: {archive}")
+    if not archive.exists():
+        return {}, True
+
+    with zipfile.ZipFile(archive) as z:
+        manifest = json.loads(z.read("unsigned.json"))
+        if (
+            not isinstance(manifest, dict)
+            or any(not re.fullmatch(r"[\w.+-]+\.(dll|exe)", name) for name in manifest)
+            or sorted(z.namelist()) != sorted(set(manifest) | {"unsigned.json"})
+        ):
+            raise ValueError("Unexpected signed compositor ZIP layout")
+        if require_archive and set(manifest) != COMPOSITOR:
+            raise ValueError("Unexpected signed compositor binaries in release tag")
+        # An FFmpeg upgrade may rename versioned DLLs. Only copy names in the
+        # current allowlist. Obsolete entries are dropped on the next refresh.
+        reused = {}
+        for name in COMPOSITOR & manifest.keys():
+            data = z.read(name)
+            info = manifest[name]
+            check_signed_input(data, name, info)
+            if info["sha256"] == expected[name]:
+                (output / name).write_bytes(data)
+                reused[name] = info
+        return reused, set(manifest) != COMPOSITOR
+
+
+def prepare_inputs(source, output, ref=None, require_archive=False):
+    # Only allow reviewed binaries, even if a build or the ZIP adds files.
     native = {f.name for f in source.iterdir() if f.suffix.lower() in (".dll", ".exe")}
     if native != ARCHIVE_INPUTS:
         raise ValueError(f"Review changed compositor inputs: {sorted(native ^ ARCHIVE_INPUTS)}")
-    output.mkdir()
-    for name in COMPOSITOR | METADATA:
+    for name in {"remotion.exe", *PINS["ffmpeg"]}:
+        file = source / name
+        if file.is_symlink() or not file.is_file():
+            raise ValueError(f"Expected regular file: {file}")
+    for name, digest in PINS["ffmpeg"].items():
+        require_digest(source / name, digest)
+    expected = {**PINS["ffmpeg"], **PINS["runtime"], "remotion.exe": sha256(source / "remotion.exe")}
+    if ref is not None:
+        # An empty ref names the staged release build, before committing the tag.
+        committed = subprocess.check_output(["git", "show", f"{ref}:{PACKAGE}/remotion.exe"])
+        if hashlib.sha256(committed).hexdigest() != expected["remotion.exe"]:
+            raise ValueError("remotion.exe differs from the release build")
+
+    archive = ROOT / SIGNED_ZIP
+    if require_archive:
+        tagged = subprocess.check_output(["git", "show", f"{ref}:{SIGNED_ZIP}"])
+        require_digest(archive, hashlib.sha256(tagged).hexdigest())
+
+    inputs, layout_changed = reuse_signed_files(archive, output, expected, require_archive)
+    missing = COMPOSITOR - inputs.keys()
+    if require_archive and missing:
+        raise ValueError(f"Stale signed ZIP in release tag: {sorted(missing)}")
+    if missing & PINS["runtime"].keys():
+        check_layout(RUNTIME, set(PINS["runtime"]))
+    for name in missing:
         file = (RUNTIME if name in PINS["runtime"] else source) / name
+        shutil.copyfile(file, output / name)
+        require_digest(output / name, expected[name])
+        inputs[name] = unsigned_info((output / name).read_bytes(), name)
+    return missing, inputs if missing or layout_changed else None
+
+
+def write_archive(folder, inputs, archive):
+    with tempfile.TemporaryDirectory(dir=archive.parent) as tmp:
+        candidate = Path(tmp) / archive.name
+        with zipfile.ZipFile(candidate, "w", compression=zipfile.ZIP_DEFLATED) as z:
+            for name in sorted(COMPOSITOR):
+                data = (folder / name).read_bytes()
+                check_signed_input(data, name, inputs[name])
+                z.writestr(zipfile.ZipInfo(name), data, compress_type=zipfile.ZIP_DEFLATED)
+            z.writestr(zipfile.ZipInfo("unsigned.json"), json.dumps(inputs, sort_keys=True, indent=2))
+        candidate.replace(archive)
+
+
+def prepare_compositor():
+    # set-version.ts has staged the unsigned build. Keep it in place for local use.
+    with tempfile.TemporaryDirectory() as tmp:
+        folder = Path(tmp)
+        missing, refresh = prepare_inputs(ROOT / PACKAGE, folder, ref="")
+        if missing:
+            sign(folder, missing)
+        verify(folder, COMPOSITOR, {})
+        if refresh is not None:
+            write_archive(folder, refresh, ROOT / SIGNED_ZIP)
+        print(f"Reused {len(COMPOSITOR) - len(missing)} Windows binaries, signed {len(missing)}.")
+
+
+def stage_compositor(source, output, require_archive):
+    output.mkdir()
+    for name in METADATA:
+        file = source / name
         if file.is_symlink() or not file.is_file():
             raise ValueError(f"Expected regular file: {file}")
         shutil.copyfile(file, output / name)
-    for name, digest in {**PINS["ffmpeg"], **PINS["runtime"]}.items():
-        require_digest(output / name, digest)
-    # set-version.ts commits the freshly built compositor before publishing.
     version = json.loads((output / "package.json").read_text())["version"]
-    committed = subprocess.check_output(
-        [
-            "git",
-            "show",
-            f"refs/tags/v{version}:packages/compositor-win32-x64-msvc/remotion.exe",
-        ]
-    )
-    require_digest(output / "remotion.exe", hashlib.sha256(committed).hexdigest())
-    sign(output, COMPOSITOR)
+    missing, _ = prepare_inputs(source, output, f"refs/tags/v{version}", require_archive)
+    if missing:
+        sign(output, missing)
 
 
 def file_manifest(folder):
@@ -328,7 +449,9 @@ if __name__ == "__main__":
     commands = cli.add_subparsers(dest="command", required=True)
     check = commands.add_parser("check", help="Check prerequisites without signing or publishing")
     check.add_argument("target", choices=["compositor", "chromium"])
+    commands.add_parser("prepare-compositor", help="Refresh the signed ZIP for the staged release")
     stage = commands.add_parser("stage-compositor")
+    stage.add_argument("--require-archive", action="store_true")
     stage.add_argument("source", type=Path)
     stage.add_argument("output", type=Path)
     packed = commands.add_parser("verify-compositor")
@@ -344,10 +467,12 @@ if __name__ == "__main__":
             check_setup(args.target)
         except subprocess.CalledProcessError as error:
             raise SystemExit(f"Signing check failed for {error.cmd[0]}. See scripts/windows-signing.md.")
-        except (OSError, RuntimeError, ValueError) as error:
+        except (OSError, RuntimeError, ValueError, zipfile.BadZipFile) as error:
             raise SystemExit(str(error))
+    elif args.command == "prepare-compositor":
+        prepare_compositor()
     elif args.command == "stage-compositor":
-        stage_compositor(args.source, args.output)
+        stage_compositor(args.source, args.output, args.require_archive)
     elif args.command == "verify-compositor":
         verify_compositor(args.staging, args.package)
     else:

@@ -19,11 +19,11 @@ Use `check chromium` for a browser release. It skips the compositor's Cargo, run
 
 - For missing tools or inputs, follow the [release machine setup](../../../scripts/windows-signing.md). Reuse the verified files in `~/.remotion/windows-signing`. Repeat any custom path overrides in every shell that checks, signs or publishes.
 - For a readiness check, report a missing or expired Azure session and stop. During setup or an authorized release, use `~/.remotion/windows-signing/bin/az login` if installed there, otherwise `az login`. Let the user complete browser sign-in and MFA with the authorized signer in the signing tenant, then repeat the check. The signer obtains its own token. Never ask for one, print one or store one.
-- A successful check confirms the CLI can obtain a token. Only the signing service can authorize a signature for `remotionag/remotionwindows`. On a permissions failure, check the selected account and profile signer role. Stop on any unresolved error or hash mismatch. Never change a pin just to pass the check.
+- If all Windows inputs match the verified ZIP, no Azure session or local runtime directory is needed. A changed build can still require signing before tagging. When signing is needed, a successful check confirms the CLI can obtain a token. Only the signing service can authorize a signature for `remotionag/remotionwindows`. On a permissions failure, check the selected account and profile signer role. Stop on any unresolved error or hash mismatch. Never change a pin just to pass the check.
 
 ## Compositor, FFmpeg and runtime DLLs
 
-For an authorized npm release, return to the [release skill](../release/SKILL.md) after the check. Its tagged `bun publish.ts` step signs and timestamps the 16 Windows binaries in a temporary copy and verifies the extracted npm package before uploading. Avoid a second signing pass. Neither `--list` nor `--check` exercises signing.
+For an authorized npm release, return to the [release skill](../release/SKILL.md) after the check. Its `bun set-version.ts <version> --sign-windows` step reuses matching signatures, signs changed binaries in a temporary directory, and commits the verified ZIP alongside the unsigned build. The publish step requires that exact ZIP and verifies the extracted npm package before uploading. Neither `--list` nor `--check` exercises signing.
 
 For an explicitly requested private signed copy, confirm the reviewed release tag and checkout match the requested version. Use a new temporary directory and keep the result private.
 
