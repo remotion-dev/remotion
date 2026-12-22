@@ -2128,7 +2128,7 @@ export const processNode = async ({
 								x === parseFloat(computedStyle.outlineWidth) &&
 								hasEmptyOutlinePadding(drawable, rasterDimensions, x)))))
 			) {
-				const bitmap =
+				const projection =
 					directBitmap ??
 					getProjectedCanvas(
 						element,
@@ -2140,26 +2140,29 @@ export const processNode = async ({
 					await internalState.projectedFill.draw(context, [
 						{
 							color:
-								bitmap && computedStyle.backgroundColor.startsWith('rgb(')
+								projection && computedStyle.backgroundColor.startsWith('rgb(')
 									? computedStyle.backgroundColor
 									: null,
-							texture: bitmap
-								? {canvas: bitmap, x: 0, y: 0}
+							texture: projection
+								? {canvas: projection.canvas, x: 0, y: 0}
 								: {canvas: drawable, x, y},
 							matrix: new DOMMatrix()
 								.translate(-rasterParent.x, -rasterParent.y)
 								.multiply(totalMatrix)
-								.translate(rasterDimensions.x, rasterDimensions.y)
+								.translate(
+									rasterDimensions.x + (projection?.bitmap.x ?? 0),
+									rasterDimensions.y + (projection?.bitmap.y ?? 0),
+								)
 								.scale(
-									bitmap ? width / bitmap.width : 1,
-									bitmap ? height / bitmap.height : 1,
+									projection
+										? projection.bitmap.width / projection.canvas.width
+										: 1,
+									projection
+										? projection.bitmap.height / projection.canvas.height
+										: 1,
 								),
-							dimensions: new DOMRect(
-								0,
-								0,
-								bitmap?.width ?? width,
-								bitmap?.height ?? height,
-							),
+							dimensions:
+								projection?.source ?? new DOMRect(0, 0, width, height),
 							opacity: 1,
 							sampleThinStrip: false,
 						},

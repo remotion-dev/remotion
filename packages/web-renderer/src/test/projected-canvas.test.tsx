@@ -91,7 +91,7 @@ test('samples a transformed canvas from its original bitmap', async (t) => {
 	await expectNativePixels({
 		composition: {
 			id: 'TiltedCanvas',
-			width: 108,
+			width: 162,
 			height: 48,
 			fps: 30,
 			durationInFrames: 1,
@@ -124,6 +124,26 @@ test('samples a transformed canvas from its original bitmap', async (t) => {
 							}}
 						/>
 					))}
+					<canvas
+						ref={(canvas) => {
+							if (!canvas) return;
+							const ctx = canvas.getContext('2d')!;
+							ctx.fillStyle = 'white';
+							for (let x = 8; x < 88; x += 8) ctx.fillRect(x + 1, 24, 1, 40);
+						}}
+						width={96}
+						height={128}
+						style={{
+							position: 'absolute',
+							left: 111,
+							top: 8,
+							width: 48,
+							height: 32,
+							objectFit: 'cover',
+							objectPosition: '50% 25%',
+							transform: 'rotateY(60deg)',
+						}}
+					/>
 				</div>
 			),
 		},

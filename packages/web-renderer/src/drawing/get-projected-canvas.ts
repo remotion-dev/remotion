@@ -1,3 +1,8 @@
+import {
+	calculateObjectFit,
+	getVisibleOverflow,
+	parseObjectFit,
+} from './calculate-object-fit';
 import {fitsCropBudget} from './draw-cropped-image';
 import {isColorTransparent} from './get-background-fill';
 
@@ -26,10 +31,13 @@ export const getProjectedCanvas = (
 		!canvas ||
 		width <= 0 ||
 		height <= 0 ||
+		canvas.width === 0 ||
+		canvas.height === 0 ||
 		(direct
-			? canvas.width === width || canvas.width === 0
-			: canvas.width <= width || canvas.height <= height) ||
-		canvas.width / width !== canvas.height / height ||
+			? canvas.width === width && canvas.height === height
+			: canvas.width <= width ||
+				canvas.height <= height ||
+				canvas.width / width !== canvas.height / height) ||
 		!fitsCropBudget(canvas.width, canvas.height) ||
 		(!isColorTransparent(parent.backgroundColor) &&
 			!parent.backgroundColor.startsWith('rgb(')) ||
@@ -51,12 +59,8 @@ export const getProjectedCanvas = (
 				style.rotate !== 'none' ||
 				style.scale !== 'none' ||
 				style.offsetPath !== 'none')) ||
-		(style.objectFit !== 'fill' &&
-			!(
-				direct &&
-				(style.objectFit === 'cover' || style.objectFit === 'contain')
-			)) ||
-		style.objectPosition !== '50% 50%' ||
+		(!direct &&
+			(style.objectFit !== 'fill' || style.objectPosition !== '50% 50%')) ||
 		style.imageRendering !== 'auto' ||
 		style.mixBlendMode !== 'normal' ||
 		style.filter !== 'none' ||
@@ -80,13 +84,54 @@ export const getProjectedCanvas = (
 		getComputedStyle(host, '::after').content !== 'none'
 	)
 		return null;
-	if (direct) return canvas;
-	const box = host.getBoundingClientRect();
-	const child = canvas.getBoundingClientRect();
-	return child.width === box.width &&
-		child.height === box.height &&
-		child.x === box.x &&
-		child.y === box.y
-		? canvas
-		: null;
+	if (!direct) {
+		const box = host.getBoundingClientRect();
+		const child = canvas.getBoundingClientRect();
+		if (
+			child.width !== box.width ||
+			child.height !== box.height ||
+			child.x !== box.x ||
+			child.y !== box.y
+		)
+			return null;
+	}
+
+	// Keep the fitted bitmap's origin and scale. The visible rectangle can
+	// start between source texels, even with integer CSS dimensions.
+	const fit = calculateObjectFit({
+		containerSize: new DOMRect(0, 0, width, height),
+		intrinsicSize: canvas,
+		zoom: canvas.currentCSSZoom ?? 1,
+		objectFit: parseObjectFit(style.objectFit),
+		objectPosition: style.objectPosition,
+		snapOrigin: {left: 0, top: 0},
+		quantizePosition: false,
+		contentOffset: null,
+		visibleOverflow: getVisibleOverflow(style, navigator.userAgent),
+	});
+	// The regular layer already snaps fitted crops with no resize.
+	// With object-fit:none, a fractional position can still resample
+	// the bitmap before projection. Keep overflow on the layer path.
+	if (
+		fit.destWidth <= 0 ||
+		fit.destHeight <= 0 ||
+		fit.destX < 0 ||
+		fit.destY < 0 ||
+		fit.destX + fit.destWidth > width ||
+		fit.destY + fit.destHeight > height ||
+		((style.objectFit !== 'none' || fit.pixelAligned) &&
+			fit.bitmap.width === canvas.width &&
+			fit.bitmap.height === canvas.height)
+	)
+		return null;
+	return {
+		canvas,
+		bitmap: fit.bitmap,
+		source: new DOMRect(
+			fit.sourceX,
+			fit.sourceY,
+			fit.sourceWidth,
+			fit.sourceHeight,
+		),
+	};
 };
