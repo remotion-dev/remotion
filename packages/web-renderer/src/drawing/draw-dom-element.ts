@@ -15,11 +15,12 @@ import {drawRotatedCanvas} from './draw-rotated-canvas';
 import type {DrawFn} from './drawn-fn';
 import {parseFilterOutsets} from './filter-outsets';
 import {fitSvgIntoItsContainer} from './fit-svg-into-its-dimensions';
+import {hasGeneratedBoxes} from './generated-boxes';
 import {isColorTransparent} from './get-background-fill';
 import {getContentBox} from './get-padding-box';
 import {hasHardImageEdges} from './has-hard-image-edges';
 import {hasTranslatedBounds} from './has-translated-bounds';
-import {isSingleBackgroundFill} from './opacity';
+import {isPlainBox} from './opacity';
 import {turnSvgIntoDrawable} from './turn-svg-into-drawable';
 
 const getReadableImageError = (
@@ -338,13 +339,16 @@ const inspectCanvasParent = (
 					(style.opacity === '0' && style.display !== 'contents')
 				)
 					return NodeFilter.FILTER_REJECT;
+				// The walker inspects descendants separately. A comment or hidden
+				// child does not make a transparent wrapper paint.
 				// Visibility can be restored by descendants. Skip the hidden box but
 				// keep looking for visible overlays as well as text below it.
 				if (
 					painted !== 'flat' &&
 					(visibility.get(node) ?? 'visible') === 'visible' &&
 					(!isColorTransparent(style.backgroundColor) ||
-						!isSingleBackgroundFill(node, style))
+						!isPlainBox(node, style) ||
+						hasGeneratedBoxes(node))
 				) {
 					painted = painted ? 'flat' : node;
 				}

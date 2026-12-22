@@ -592,6 +592,9 @@ test.runIf(server.browser === 'chromium')(
 		const fill = await render(12);
 		for (const frame of [13, 14, 15, 16, 17, 19, 20, 21, 22, 23, 24])
 			await expectExactPixels(captionedCanvas, fill, await render(frame));
+		const empty = await render(25);
+		for (const frame of [26, 27])
+			await expectExactPixels(captionedCanvas, empty, await render(frame));
 		const tint = await render(5);
 		for (const frame of [6, 7, 18])
 			await expectExactPixels(captionedCanvas, tint, await render(frame));

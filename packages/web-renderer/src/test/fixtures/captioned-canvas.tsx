@@ -39,10 +39,12 @@ const CaptionedCanvas = () => {
 					height={height}
 					style={{
 						display: 'block',
-						objectFit: frame >= 8 && frame !== 18 ? 'fill' : 'cover',
+						objectFit:
+							frame >= 8 && frame < 25 && frame !== 18 ? 'fill' : 'cover',
 					}}
 				/>
-				{(frame >= 5 && frame < 8) || (frame >= 12 && frame !== 18) ? (
+				{(frame >= 5 && frame < 8) ||
+				(frame >= 12 && frame < 25 && frame !== 18) ? (
 					<AbsoluteFill style={{backgroundColor: '#16264b55'}} />
 				) : null}
 				{frame >= 10 && frame <= 11 ? (
@@ -62,7 +64,7 @@ const CaptionedCanvas = () => {
 						</div>
 					</canvas>
 				) : null}
-				{frame >= 22 ? (
+				{frame >= 22 && frame < 25 ? (
 					<div
 						style={{
 							position: 'absolute',
@@ -76,6 +78,18 @@ const CaptionedCanvas = () => {
 						}}
 					>
 						<span>Reveal</span>
+					</div>
+				) : null}
+				{frame >= 25 ? (
+					<div
+						ref={(node) => {
+							if (node && frame === 26 && !node.hasChildNodes())
+								node.appendChild(document.createComment('hidden'));
+						}}
+					>
+						{frame === 27 ? (
+							<span style={{display: 'none'}}>Hidden</span>
+						) : null}
 					</div>
 				) : null}
 				{frame === 20 ? (
@@ -155,6 +169,6 @@ export const captionedCanvas = {
 	width: 640,
 	height: 360,
 	fps: 30,
-	durationInFrames: 25,
+	durationInFrames: 28,
 	component: CaptionedCanvas,
 } as const;
