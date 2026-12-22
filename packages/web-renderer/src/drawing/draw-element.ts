@@ -29,6 +29,7 @@ import {hasPreserve3dParent} from './isolation';
 import {getLinearLayers} from './linear-layers';
 import {setOverflow} from './overflow';
 import {hasScrollableOverflow, parseOverflowClipMargin} from './overflow-clip';
+import {needsPremultipliedGradient} from './parse-linear-gradient';
 import {canRoundBackdrop} from './round-backdrop';
 import {drawRoundedFill} from './rounded-fill';
 import {setTransform} from './transform';
@@ -761,12 +762,24 @@ export const drawElement = async ({
 	const filtered =
 		internalState.filteredLayer === element &&
 		computedStyle.filter.includes('blur(');
+	// Reuse the CSS background raster for varying-alpha stops. The box
+	// paints only its own background, so children can still paint separately.
+	const nativeGradient =
+		backgroundImage !== 'none' &&
+		!decorated &&
+		!hasCssTransform &&
+		!outlined &&
+		computedStyle.borderRadius === '0px' &&
+		computedStyle.borderWidth === '0px' &&
+		computedStyle.backgroundClip === 'border-box' &&
+		needsPremultipliedGradient(backgroundImage);
 	const paintedRoundedFill =
 		!shadowBox &&
 		!hidden &&
 		// Generated children can cover inset outlines. Keep their paint order
 		// in the generated box pass.
-		(outlined ? !decorated : computedStyle.borderRadius !== '0px') &&
+		(nativeGradient ||
+			(outlined ? !decorated : computedStyle.borderRadius !== '0px')) &&
 		// Measurement spans draw glyphs in the box pass that this replaces.
 		(!element.hasChildNodes() || drawContent !== null) &&
 		(await drawRoundedFill({

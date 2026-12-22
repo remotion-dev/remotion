@@ -72,6 +72,74 @@ const acquireCrop = (
 	return crop;
 };
 
+// A rounded clip can force Chromium to rasterize a scaled canvas before
+// rotating it. A rectangular clip keeps the direct texture sampling path.
+export const drawRoundedCanvas = ({
+	ctx,
+	canvas,
+	fit,
+	style,
+	buffers,
+}: {
+	ctx: OffscreenCanvasRenderingContext2D;
+	canvas: HTMLCanvasElement;
+	fit: ObjectFitResult;
+	style: CSSStyleDeclaration;
+	buffers: ImageCropBuffer;
+}) => {
+	const {destWidth, destHeight, destX, destY} = fit;
+	if (
+		destWidth >= canvas.width ||
+		destHeight >= canvas.height ||
+		style.imageRendering !== 'auto' ||
+		!ctx.imageSmoothingEnabled ||
+		ctx.imageSmoothingQuality !== 'low' ||
+		style.padding !== '0px' ||
+		style.borderWidth !== '0px' ||
+		ctx.filter !== 'none'
+	)
+		return false;
+	const {a, b, c, d} = ctx.getTransform();
+	if (!a || !b || a !== d || b !== -c) return false;
+	if (style.borderRadius === '0px') {
+		const parent = canvas.parentElement;
+		if (!parent) return false;
+		const outer = getComputedStyle(parent);
+		if (
+			outer.borderRadius === '0px' ||
+			outer.overflow !== 'hidden' ||
+			outer.padding !== '0px' ||
+			outer.borderWidth !== '0px'
+		)
+			return false;
+		const child = canvas.getBoundingClientRect();
+		const clip = parent.getBoundingClientRect();
+		if (
+			child.x !== clip.x ||
+			child.y !== clip.y ||
+			child.width !== clip.width ||
+			child.height !== clip.height
+		)
+			return false;
+	}
+
+	const length = Math.hypot(a, b);
+	const scale = Math.abs(length - 1) < 1e-6 ? 1 : length;
+	const width = destWidth * scale;
+	const height = destHeight * scale;
+	const w = Math.ceil(width);
+	const h = Math.ceil(height);
+	if (!fitsCropBudget(w, h)) return false;
+	if (typeof ctx.isContextLost !== 'function') return false;
+	const layer = acquireCrop(buffers, canvas, w, h)?.current;
+	if (!layer) return false;
+	// Only reuse the backing allocation. A canvas can change every frame.
+	layer.clearRect(0, 0, w, h);
+	layer.drawImage(canvas, 0, 0, width, height);
+	ctx.drawImage(layer.canvas, destX, destY, w / scale, h / scale);
+	return true;
+};
+
 // Chromium samples a clipped CSS image differently from a whole image
 // scaled to the same size. Canvas can reuse a downsampled decode even at
 // low quality. Copy the visible texels at 1:1 before scaling the crop.

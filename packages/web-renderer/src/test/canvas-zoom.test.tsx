@@ -17,10 +17,10 @@ const Chart = () => {
 			<div
 				style={{
 					position: 'absolute',
-					left: (fractional ? 16.375 : 56.375) + (frame % 4) * 1.25,
-					top: fractional ? 16.625 : 55.625,
-					width: fractional ? 95.5 : 96,
-					height: fractional ? 63.75 : 64,
+					left: (fractional ? 8.375 : 40.375) + (frame % 4) * 1.25,
+					top: fractional ? 8.625 : 27.625,
+					width: fractional ? 63.5 : 64,
+					height: fractional ? 31.75 : 32,
 					overflow: frame >= 16 ? 'hidden' : 'visible',
 					transform: direct ? undefined : transform,
 					transformOrigin: origin ?? (frame < 4 ? 'center' : '25% 75%'),
@@ -31,10 +31,10 @@ const Chart = () => {
 						if (!canvas) return;
 						const ctx = canvas.getContext('2d')!;
 						ctx.fillStyle = '#ffcc22';
-						for (let x = 0; x < 96; x += 4) ctx.fillRect(x, x % 24, 2, 64);
+						for (let x = 0; x < 64; x += 4) ctx.fillRect(x, x % 24, 2, 32);
 					}}
-					width={96}
-					height={64}
+					width={64}
+					height={32}
 					style={{
 						display: 'block',
 						width: fractional ? '100%' : undefined,
@@ -50,9 +50,9 @@ const Chart = () => {
 
 const composition = {
 	id: 'Chart',
-	width: 240,
-	// The tallest chart ends at y=152, including the zoom.
-	height: 156,
+	width: 160,
+	// The tallest chart ends at y=76, including the zoom.
+	height: 80,
 	fps: 30,
 	durationInFrames: 20,
 	component: Chart,

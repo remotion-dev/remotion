@@ -1908,6 +1908,7 @@ test('alternates cropped textures and solid panels in one export', async (t) => 
 		dimensions: new DOMRect(0, 0, 4, 4),
 		matrix: new DOMMatrix().translate(x, 0),
 		opacity: 1,
+		color: null,
 		sampleThinStrip: false,
 	});
 	const texture = {canvas: source.canvas, x: 1, y: 1};
@@ -1945,6 +1946,7 @@ test('leaves textured panels for the existing projection path without a WebGPU a
 		context.fillRect(0, 0, 4, 4);
 		const drawn = await renderer.draw(context, [
 			{
+				color: null,
 				texture: {canvas: new OffscreenCanvas(4, 4), x: 0, y: 0},
 				dimensions: new DOMRect(0, 0, 4, 4),
 				matrix: new DOMMatrix(),
