@@ -74,10 +74,18 @@ export const handleTextNode = async ({
 	}
 
 	try {
+		const scrollRoot =
+			internalState.layoutTranslation.scrollRoot ?? rootElement;
 		const textMeasurement = {
+			scrollRoot,
+			preserveBaseline: null,
 			layerTop: null,
+			pivotY: internalState.textPivotY,
+			pivotRoot: internalState.textPivotRoot,
+			individualY: 0,
 			upscaled: scale > 1,
 			disableTextSnap: internalState.disableTextSnap,
+			translatedTextLayer: internalState.translatedTextLayer,
 			onlyBackgroundClipText,
 		};
 		// A nested mask walk must leave the foreground gradient for the
@@ -92,6 +100,7 @@ export const handleTextNode = async ({
 			context,
 			element: span,
 			draw: drawText({
+				rootElement: scrollRoot,
 				textMeasurement,
 				span,
 				logLevel,

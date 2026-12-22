@@ -335,7 +335,7 @@ export const getBiggestBoundingClientRect = (
 		includePaintOutsets,
 		filterRoot: inheritedFilterRoot,
 	}: {
-		scope: 'root' | 'subtree' | 'projected-subtree';
+		scope: 'root' | 'subtree' | 'rotated-subtree' | 'projected-subtree';
 		includePaintOutsets: boolean;
 		filterRoot: Element | null;
 	},
@@ -517,7 +517,7 @@ export const getBiggestBoundingClientRect = (
 						: textRect;
 					// A projected layer rounds the union after moving it to the raster grid.
 					rect = rect
-						? scope === 'projected-subtree'
+						? scope === 'rotated-subtree' || scope === 'projected-subtree'
 							? getWiderRect({firstRect: rect, secondRect: ink})
 							: getWiderRectAndExpand({firstRect: rect, secondRect: ink})
 						: ink;

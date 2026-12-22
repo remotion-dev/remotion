@@ -5,7 +5,6 @@ import {createLayer} from '../take-screenshot';
 import {splitAtTopLevel} from './background-image-rect';
 import {
 	calculateTransforms,
-	hasOwnFractionalScroll,
 	type ProjectedOrigin,
 	type TextMeasurement,
 	type TransformStyleCache,
@@ -336,6 +335,26 @@ export const getProjectedFill = (
 	return {in3DGroup, ...geometry, opacity, color};
 };
 
+const localTextOffset = (
+	totalMatrix: DOMMatrixReadOnly,
+	internalState: {textPivotOffsetX: number; textPivotOffsetY: number},
+	pivotOffset: number,
+) => {
+	// The correction is a displacement in the parent surface. Invert
+	// only the linear part so the layer translation is applied once.
+	let offsetX = internalState.textPivotOffsetX;
+	let offsetY = internalState.textPivotOffsetY + pivotOffset;
+	const {a, b, c, d} = totalMatrix;
+	const determinant = a * d - b * c;
+	if ((offsetX || offsetY) && totalMatrix.is2D && determinant !== 0) {
+		const x = (d * offsetX - c * offsetY) / determinant;
+		offsetY = (a * offsetY - b * offsetX) / determinant;
+		offsetX = x;
+	}
+
+	return {textPivotOffsetX: offsetX, textPivotOffsetY: offsetY};
+};
+
 // Aligned opacity layers can move the capture by the inverse of a CSS
 // translation. Keep that displacement separate from the layout offset so
 // the next snapped child still moves by the fractional part of the transform.
@@ -496,13 +515,46 @@ export const processNode = async ({
 		isolated: isolatedElements.has(element),
 	});
 
+	const hasTextEffect = internalState.hasTextEffect || transforms.hasTextEffect;
+	// Foreground opacity layers can start below the filter or text clip
+	// that set the mask baseline. Keep the same layer exclusions in both walks.
+	// drawText restores scroll displacement after rounding the local baseline.
 	if (
 		textMeasurement &&
-		internalState.textAncestorY &&
-		transforms.canSnapText(null)
+		(hasTextEffect || textMeasurement.onlyBackgroundClipText) &&
+		!transforms.canSnapLayer(null, internalState.translatedTextLayer)
 	) {
+		textMeasurement.preserveBaseline = true;
+	}
+
+	if (
+		textMeasurement &&
+		(internalState.textAncestorY || internalState.textPivotY !== null) &&
+		(transforms.snappedYOnly || transforms.canSnapText())
+	) {
+		transforms.totalMatrix.e += internalState.textPivotOffsetX;
+		transforms.totalMatrix.f += internalState.textPivotOffsetY;
 		textMeasurement.layerTop =
-			(textMeasurement.layerTop ?? 0) + internalState.textAncestorY;
+			(textMeasurement.layerTop ?? internalState.textPivotY ?? 0) +
+			internalState.textAncestorY;
+	} else if (textMeasurement?.layerTop === null && scale === 1) {
+		// Individual translations are measured in glyph bounds, outside the canvas matrix.
+		// X scrolling can disable both axes of transform snapping even when
+		// inverse scales cancel to a pure vertical translation.
+		textMeasurement.individualY =
+			internalState.textAncestorY +
+			transforms.getOuterTranslation(
+				internalState.projectedOrigin?.root === rootElement
+					? internalState.projectedOrigin
+					: null,
+			).y;
+		if (
+			transforms.hasCssTransform &&
+			(textMeasurement.individualY !== 0 ||
+				!Number.isInteger(transforms.totalMatrix.f)) &&
+			!transforms.canSnapText()
+		)
+			textMeasurement.disableTextSnap = true;
 	}
 
 	const {opacity, computedStyle, precompositing} = transforms;
@@ -521,7 +573,11 @@ export const processNode = async ({
 		!precompositing.needsSvgClip &&
 		!precompositing.needsFilterPrecompositing &&
 		!precompositing.needsBlendMode;
+	// Nested scales keep the glyph pivot in the parent bitmap. Only snap
+	// a uniform scale here when the layer owns the layout correction.
 	const scaledLayer =
+		internalState.textPivotY === null &&
+		measured.a === measured.d &&
 		!canvasGeometry &&
 		unfilteredOpacity &&
 		precompositing.needsIsolation &&
@@ -725,20 +781,26 @@ export const processNode = async ({
 		dimensions.height,
 	);
 
-	const plainOpacity =
-		unfilteredOpacity &&
+	const unfilteredGroup =
+		!precompositing.needsMaskImage &&
+		!precompositing.needsFilterPrecompositing &&
+		!precompositing.needsBlendMode;
+	const unitTransform =
 		totalMatrix.a === 1 &&
 		totalMatrix.d === 1 &&
 		totalMatrix.b === 0 &&
 		totalMatrix.c === 0 &&
 		totalMatrix.is2D;
+	const plainOpacity = unfilteredOpacity && unitTransform;
 	const singleFill =
 		plainOpacity && isSingleBackgroundFill(element, computedStyle);
 	// Chromium rounds a solid CSS fill like a direct canvas paint. Firefox
 	// instead matches the image composite. The inner layer must not apply
 	// opacity a second time.
 	const userAgent =
-		unfilteredOpacity || precompositing.needsFilterPrecompositing
+		unfilteredOpacity ||
+		precompositing.needsSvgClip !== null ||
+		precompositing.needsFilterPrecompositing
 			? (element.ownerDocument.defaultView?.navigator.userAgent ?? '')
 			: '';
 	const canDistributeOpacity =
@@ -921,28 +983,91 @@ export const processNode = async ({
 			);
 		}
 
+		// Rasterize rotated text and aligned cover images before applying opacity.
+		// The inner walk must see the transform, so only move a transform
+		// owned by the layer root. Ancestors are outside that walk.
+		const canTransformLayer =
+			element.childElementCount > 0 &&
+			internalState.textPivotY === null &&
+			unfilteredOpacity &&
+			needsGroup &&
+			!preserve3d &&
+			!origin &&
+			!canvasGeometry &&
+			scale === 1 &&
+			totalMatrix.is2D &&
+			(totalMatrix.b !== 0 || (totalMatrix.a > 0 && totalMatrix.a !== 1)) &&
+			totalMatrix.a === totalMatrix.d &&
+			totalMatrix.b === -totalMatrix.c &&
+			transforms.ownTransformOnly &&
+			/Chrome\/|Chromium\//.test(userAgent) &&
+			element instanceof HTMLElement;
+
+		let rotatedTop = internalState.textPivotY;
 		if (needsGroup) {
-			// The subtree is measured in layout coordinates. Merge both boxes on
-			// the same raster grid before rounding the texture outwards.
+			const rotated = Boolean(
+				!canTransformLayer &&
+				!plane &&
+				scale === 1 &&
+				unfilteredGroup &&
+				((!precomposeRect && unfilteredOpacity) ||
+					precompositing.needsSvgClip !== null) &&
+				totalMatrix.is2D &&
+				(totalMatrix.b || totalMatrix.c) &&
+				rotatedTop === null &&
+				/Chrome\/|Chromium\//.test(userAgent) &&
+				element.textContent?.trim(),
+			);
 			const bounds = getBiggestBoundingClientRect(
 				element,
 				{
 					includePaintOutsets: true,
-					scope: plane ? 'projected-subtree' : 'subtree',
+					scope: plane
+						? 'projected-subtree'
+						: rotated
+							? 'rotated-subtree'
+							: 'subtree',
 					filterRoot,
 				},
 				precompositing.needsSvgClip !== null || opacity < 1 ? true : 'zoomed',
 			);
-			// A plain opacity group is rounded to the parent's device grid by
-			// getPrecomposedLayerGeometry. Rounding to layout pixels first can
-			// shift the gradient's dither pattern inside a stationary card.
-			precomposeRect =
-				origin && plainOpacity && !plane && !precomposeRect
-					? bounds
-					: getWiderRectAndExpand({
+			if (rotated) {
+				// The layer capture removes the rotation. Keep its baseline local
+				// so a fractional top cannot shift the glyphs along the rotated axis.
+				rotatedTop = dimensions.top;
+				const snapped = transforms.snapGradientBox(
+					dimensions,
+					new DOMRect(),
+					internalState.layoutTranslation,
+				);
+				const dx = dimensions.left - snapped.left;
+				const dy = dimensions.top - snapped.top;
+
+				const captureRect = precomposeRect
+					? getWiderRectAndExpand({
 							firstRect: precomposeRect,
-							secondRect: plane?.toRaster(bounds) ?? bounds,
-						});
+							secondRect: bounds,
+						})
+					: bounds;
+				captureRect.x -= dx;
+				captureRect.y -= dy;
+				precomposeRect = roundToExpandRect(captureRect);
+				precomposeRect.x += dx;
+				precomposeRect.y += dy;
+				totalMatrix.e -= dx;
+				totalMatrix.f -= dy;
+			} else {
+				// A plain opacity group is rounded to the parent's device grid by
+				// getPrecomposedLayerGeometry. Rounding to layout pixels first can
+				// shift the gradient's dither pattern inside a stationary card.
+				precomposeRect =
+					origin && plainOpacity && !plane && !precomposeRect
+						? bounds
+						: getWiderRectAndExpand({
+								firstRect: precomposeRect,
+								secondRect: plane?.toRaster(bounds) ?? bounds,
+							});
+			}
 		}
 
 		if (!precomposeRect) {
@@ -951,6 +1076,52 @@ export const processNode = async ({
 
 		if (precomposeRect.width <= 0 || precomposeRect.height <= 0) {
 			return {type: 'continue', cleanupAfterChildren: null};
+		}
+
+		// Precomposed surfaces use the unsnapped box transform. Retain the
+		// text pivot separately so it still rounds as it did outside the group.
+		const scaledPivot =
+			(totalMatrix.d !== 1 || totalMatrix.a !== 1) &&
+			totalMatrix.is2D &&
+			totalMatrix.d > 0 &&
+			totalMatrix.a !== 0 &&
+			(totalMatrix.a === totalMatrix.d ||
+				(scale === 1 &&
+					unfilteredOpacity &&
+					Boolean(element.textContent?.trim()))) &&
+			totalMatrix.b === 0 &&
+			totalMatrix.c === 0;
+		// An enlarged uniform mask snaps glyphs on the mask bitmap grid.
+		// Applying the CSS pivot too would shift the ink inside that mask.
+		const enlargedMask =
+			precompositing.needsMaskImage &&
+			totalMatrix.a > 1 &&
+			totalMatrix.a === totalMatrix.d;
+		const pivot =
+			!scaledLayer &&
+			!enlargedMask &&
+			(unitTransform || scaledPivot) &&
+			(scale === 1 || internalState.textPivotY !== null) &&
+			!internalState.disableTextSnap
+				? transforms.getScaledTextOrigin(internalState.textPivotY)
+				: null;
+		const {a, b, c, d} = totalMatrix;
+		const {textPivotOffsetX: offsetX, textPivotOffsetY: offsetY} =
+			localTextOffset(totalMatrix, internalState, pivot?.offset ?? 0);
+		const textPivotY = pivot?.top ?? rotatedTop;
+		// A correction can span many local pixels after inverse scaling.
+		// Include both ink positions before viewport culling. Subpixel
+		// shifts stay on the existing padded grid to avoid resampling.
+		if (
+			(Math.abs(offsetX) >= 1 || Math.abs(offsetY) >= 1) &&
+			element.textContent?.trim()
+		) {
+			precomposeRect = new DOMRect(
+				precomposeRect.x + Math.min(0, Math.floor(offsetX)),
+				precomposeRect.y + Math.min(0, Math.floor(offsetY)),
+				precomposeRect.width + Math.ceil(Math.abs(offsetX)),
+				precomposeRect.height + Math.ceil(Math.abs(offsetY)),
+			);
 		}
 
 		const visibleRect = transformDOMRect({
@@ -1225,6 +1396,40 @@ export const processNode = async ({
 			filter &&
 			!filter.includes('url(') &&
 			getLinearLayers(computedStyle) !== null;
+		// Rotated and non-uniform opacity layers rasterize at unit density before
+		// resampling. Align that grid to the corrected baseline and expand
+		// outwards so moving its origin never cuts off the original ink.
+		const rotatedPivot =
+			textPivotY !== null &&
+			totalMatrix.is2D &&
+			(b !== 0 || c !== 0) &&
+			needsGroup;
+		if (rotatedPivot) {
+			// The bounds already round outwards. Take the first and last
+			// pivot-aligned rows inside them so fractional motion doesn't
+			// add a row and change the texture's bilinear sampling.
+			const top = Math.ceil(precomposeRect.top - textPivotY);
+			const bottom = Math.floor(precomposeRect.bottom - textPivotY);
+			// Cover the discarded partial rows plus the subpixel correction.
+			precomposeRect = new DOMRect(
+				precomposeRect.x - 1 + (offsetX - Math.round(offsetX)),
+				top - 2 + textPivotY + (offsetY - Math.round(offsetY)),
+				precomposeRect.width + 2,
+				bottom - top + 4,
+			);
+		}
+
+		if (pivot && scaledPivot && a !== d) {
+			const originY = pivot.top + offsetY;
+			const y = Math.floor(precomposeRect.top - originY) + originY;
+			precomposeRect = new DOMRect(
+				precomposeRect.x,
+				y,
+				precomposeRect.width,
+				Math.ceil(precomposeRect.bottom - y),
+			);
+		}
+
 		// A rounded backdrop needs the original border box for its mask.
 		// Cropping the box before painting creates corners at the viewport edge.
 		if (
@@ -1262,23 +1467,6 @@ export const processNode = async ({
 			? gradientDepth(element, computedStyle, totalMatrix)
 			: null;
 		const canvasGroup = filter && isCanvasFilterGroup(element, filter);
-		// Rasterize rotated text and aligned cover images before applying opacity.
-		// The inner walk must see the transform, so only move a transform
-		// owned by the layer root. Ancestors are outside that walk.
-		const canTransformLayer =
-			unfilteredOpacity &&
-			needsGroup &&
-			!preserve3d &&
-			!origin &&
-			!canvasGeometry &&
-			scale === 1 &&
-			totalMatrix.is2D &&
-			(totalMatrix.b !== 0 || (totalMatrix.a > 0 && totalMatrix.a !== 1)) &&
-			totalMatrix.a === totalMatrix.d &&
-			totalMatrix.b === -totalMatrix.c &&
-			transforms.ownTransformOnly &&
-			/Chrome\/|Chromium\//.test(userAgent) &&
-			element instanceof HTMLElement;
 		const coverChild =
 			canTransformLayer && element.childElementCount === 1
 				? element.firstElementChild
@@ -1478,16 +1666,16 @@ export const processNode = async ({
 		// A restarted walk cannot see the scaled ancestor. Preserve its
 		// fractional origin so the glyph baseline snaps in layer coordinates.
 		const offset = scaledLayer?.layerOffset;
-		const originY = offset
+		const layerOriginY = offset
 			? offset.y + internalState.layoutTranslation.y
 			: internalState.textAncestorY;
 		// Snap glyph baselines relative to the same raster origin as the plane.
 		const inheritedY =
-			transforms.getTextAncestorY() +
+			(pivot ? 0 : transforms.getTextAncestorY()) +
 			(plane ? plane.origin.y - (origin?.y ?? 0) : 0);
 		// A newly aligned plane already projects the ancestor translations.
 		const outer = plane ? {x: 0, y: 0} : transforms.getOuterTranslation(origin);
-		const textAncestorY = originY + inheritedY;
+		const textAncestorY = layerOriginY + inheritedY;
 		// Layout edges in the bitmap must retain the displacement already
 		// applied by the layer matrix, or a child can snap a second time.
 		if (offset) {
@@ -1497,8 +1685,13 @@ export const processNode = async ({
 
 		// The layer walk stops at this element, so preserve exclusions from
 		// scrollers and transforms outside it just as for a text mask.
+		// A nested foreground layer no longer sees the outer text mask's translation.
+		const translatedTextLayer = transforms.translatedLayer(
+			internalState.translatedTextLayer,
+		);
 		const disableTextSnap =
-			internalState.disableTextSnap || !transforms.canSnapText(scale > 1);
+			internalState.disableTextSnap ||
+			!transforms.canSnapLayer(scale > 1, internalState.translatedTextLayer);
 		// The inner root-only walk no longer sees the host transform.
 		const generatedHostMatrix =
 			preserve3d && hasGeneratedBoxes(element) ? totalMatrix : null;
@@ -1656,13 +1849,23 @@ export const processNode = async ({
 					!internalState.layoutTranslation.scrollRoot ||
 					outer.x ||
 					outer.y ||
+					scaledPivot ||
+					rotatedPivot ||
+					rotatedTop !== internalState.textPivotY ||
+					offsetX !== internalState.textPivotOffsetX ||
+					offsetY !== internalState.textPivotOffsetY ||
+					pivot ||
 					plane ||
 					origin ||
 					textAncestorY !== internalState.textAncestorY ||
+					translatedTextLayer !== internalState.translatedTextLayer ||
+					hasTextEffect !== internalState.hasTextEffect ||
 					(disableTextSnap && !internalState.disableTextSnap)
 						? {
 								...internalState,
 								filterRoot,
+								hasTextEffect,
+								translatedTextLayer,
 								disableTextSnap,
 								projectedBackdrop,
 								flatProjection,
@@ -1692,6 +1895,15 @@ export const processNode = async ({
 										? rebaseProjectedOrigin(element, cutout, origin)
 										: null),
 								textAncestorY,
+								textPivotY,
+								rotatedTextLayer:
+									rotatedPivot || internalState.rotatedTextLayer,
+								textPivotRoot:
+									pivot || rotatedTop !== internalState.textPivotY
+										? element
+										: internalState.textPivotRoot,
+								textPivotOffsetX: offsetX,
+								textPivotOffsetY: offsetY,
 							}
 						: internalState,
 				scale: layerScale,
@@ -2304,6 +2516,48 @@ export const processNode = async ({
 	using _fillOpacity = applyOpacityToFill
 		? {[Symbol.dispose]: setOpacity({ctx: context, opacity: fillOpacity})}
 		: null;
+	// A text mask starts a separate glyph walk at the clip host. Preserve
+	// the same scaled origin and baseline correction as the foreground.
+	const scaledMaskPivot =
+		computedStyle.backgroundClip.includes('text') &&
+		(unitTransform ||
+			(totalMatrix.is2D &&
+				totalMatrix.a !== 0 &&
+				totalMatrix.d > 0 &&
+				totalMatrix.d !== 1 &&
+				totalMatrix.b === 0 &&
+				totalMatrix.c === 0)) &&
+		scale === 1 &&
+		!internalState.disableTextSnap
+			? transforms.getScaledTextOrigin(internalState.textPivotY)
+			: null;
+	// A rotated mask starts a new walk without the host rotation. Keep
+	// the glyph baseline relative to the same host as the foreground stroke.
+	const maskPivot =
+		scaledMaskPivot ??
+		(computedStyle.backgroundClip.includes('text') &&
+		scale === 1 &&
+		totalMatrix.is2D &&
+		(totalMatrix.b || totalMatrix.c) &&
+		internalState.textPivotY === null &&
+		!internalState.disableTextSnap &&
+		/Chrome\/|Chromium\//.test(
+			element.ownerDocument.defaultView?.navigator.userAgent ?? '',
+		)
+			? {top: dimensions.top, offset: 0}
+			: null);
+	let paintMatrix = totalMatrix;
+	if (maskPivot && !scaledMaskPivot) {
+		const snapped = transforms.snapGradientBox(
+			dimensions,
+			new DOMRect(),
+			internalState.layoutTranslation,
+		);
+		paintMatrix = DOMMatrix.fromMatrix(totalMatrix);
+		paintMatrix.e += snapped.left - dimensions.left;
+		paintMatrix.f += snapped.top - dimensions.top;
+	}
+
 	// Snap in the image's own layout space before composing ancestor
 	// transforms. The rounded clip, background and bitmap share this geometry.
 	const snappedCover =
@@ -2333,7 +2587,8 @@ export const processNode = async ({
 		return {
 			...internalState,
 			disableTextSnap:
-				internalState.disableTextSnap || !transforms.canSnapText(scale > 1),
+				internalState.disableTextSnap ||
+				!transforms.canSnapLayer(scale > 1, internalState.translatedTextLayer),
 			backdropRoot: {
 				element,
 				tinted,
@@ -2382,7 +2637,7 @@ export const processNode = async ({
 						getVerticalTextTranslation: transforms.getVerticalTextTranslation,
 					})
 			: null,
-		totalMatrix: cover?.matrix ?? totalMatrix,
+		totalMatrix: cover?.matrix ?? paintMatrix,
 		hasCssTransform: transforms.hasCssTransform,
 		snapGradientBox: (box) =>
 			transforms.snapGradientBox(
@@ -2395,16 +2650,36 @@ export const processNode = async ({
 		logLevel,
 		element,
 		// A background text mask starts a nested transform walk at this
-		// element. Its own scroll moves the glyphs as well as ancestor scroll.
+		// element. Keep the outer scroll root so each glyph can exclude
+		// scroll containers it escapes through sticky or fixed positioning.
 		internalState: computedStyle.backgroundClip.includes('text')
 			? {
 					...internalState,
+					layoutTranslation: {
+						...internalState.layoutTranslation,
+						scrollRoot:
+							internalState.layoutTranslation.scrollRoot ?? rootElement,
+					},
+					hasTextEffect: true,
+					textPivotRoot: maskPivot ? element : internalState.textPivotRoot,
+					textPivotY: maskPivot?.top ?? internalState.textPivotY,
+					...localTextOffset(
+						totalMatrix,
+						internalState,
+						maskPivot?.offset ?? 0,
+					),
+					translatedTextLayer: transforms.translatedLayer(
+						internalState.translatedTextLayer,
+					),
 					disableTextSnap:
 						internalState.disableTextSnap ||
-						hasOwnFractionalScroll(element) ||
-						!transforms.canSnapText(scale > 1),
+						!transforms.canSnapLayer(
+							scale > 1,
+							internalState.translatedTextLayer,
+						),
 					textAncestorY:
-						internalState.textAncestorY + transforms.getTextAncestorY(),
+						internalState.textAncestorY +
+						(maskPivot ? 0 : transforms.getTextAncestorY()),
 				}
 			: internalState,
 		scale,
