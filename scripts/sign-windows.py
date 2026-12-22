@@ -14,6 +14,9 @@ import zipfile
 from pathlib import Path
 
 PINS = json.loads(Path(__file__).with_name("windows-signing.json").read_text())
+SIGNING_DIR = Path.home() / ".remotion" / "windows-signing"
+JSIGN_JAR = Path(os.environ.get("JSIGN_JAR", SIGNING_DIR / "jsign-7.7.jar"))
+RUNTIME = Path(os.environ.get("REMOTION_WINDOWS_RUNTIME", SIGNING_DIR / "runtime"))
 COMPOSITOR = {"remotion.exe", *PINS["ffmpeg"], *PINS["runtime"]}
 # The old zlib was the only library that imported this runtime.
 ARCHIVE_INPUTS = COMPOSITOR | {"msvcr100.dll"}
@@ -65,28 +68,14 @@ def check_layout(folder, expected):
         raise ValueError(f"Missing or unexpected files in {folder}: {sorted(actual ^ expected)}")
 
 
-def sign(folder, names):
-    # Refuse to overwrite an embedded signature, including one with a broken table.
-    for name in names:
-        with (folder / name).open("rb") as f:
-            if f.read(2) != b"MZ":
-                raise ValueError(f"Expected a Windows binary: {name}")
-            f.seek(0x3C)
-            f.seek(struct.unpack("<I", f.read(4))[0])
-            header = f.read(176)
-            # PE32+ optional header starts at 24. Certificate directory is entry 4.
-            if header[:6] != b"PE\0\0\x64\x86" or header[24:26] != b"\x0b\x02":
-                raise ValueError(f"Expected a Windows x64 PE32+ file: {name}")
-            if header[168:176] != bytes(8):
-                raise ValueError(f"Unexpected existing signature on {name}")
+def check_signing_tools():
+    missing = [tool for tool in ("java", "az", "osslsigncode", "curl") if not shutil.which(tool)]
+    if missing:
+        raise RuntimeError(f"Missing {', '.join(missing)}. See scripts/windows-signing.md")
+    require_digest(JSIGN_JAR, "61045bff112a523422fc0a8aa90b45c3606666608ad07b180809adc25dea4db1")
 
-    for tool in ("java", "az", "osslsigncode", "curl"):
-        if not shutil.which(tool):
-            raise RuntimeError(f"Missing {tool}. See scripts/windows-signing.md")
-    if not os.environ.get("JSIGN_JAR"):
-        raise RuntimeError("Set JSIGN_JAR to the Jsign 7.7 JAR. See scripts/windows-signing.md")
-    jar = Path(os.environ["JSIGN_JAR"]).resolve()
-    require_digest(jar, "61045bff112a523422fc0a8aa90b45c3606666608ad07b180809adc25dea4db1")
+
+def get_signing_token():
     token = subprocess.check_output(
         [
             "az",
@@ -104,18 +93,55 @@ def sign(folder, names):
     ).strip()
     if not token:
         raise ValueError("Azure CLI did not return an Artifact Signing access token")
+    return token
+
+
+def check_setup(target):
+    check_signing_tools()
+    # macOS can have /usr/bin/java without an installed runtime.
+    subprocess.run(["java", "-version"], check=True)
+    subprocess.run(["osslsigncode", "--version"], stdout=subprocess.DEVNULL, check=True)
+    if target == "compositor":
+        # build.ts skips the Rust build when Cargo is missing.
+        subprocess.run(["cargo", "--version"], check=True)
+        check_layout(RUNTIME, set(PINS["runtime"]))
+        package = Path(__file__).resolve().parents[1] / "packages" / "compositor-win32-x64-msvc"
+        for name, digest in PINS["runtime"].items():
+            require_digest(RUNTIME / name, digest)
+        for name, digest in PINS["ffmpeg"].items():
+            require_digest(package / name, digest)
+    get_signing_token()
+    print(f"{target} signing prerequisites and Azure login checked. No files signed.")
+
+
+def sign(folder, names):
+    # Refuse to overwrite an embedded signature, including one with a broken table.
+    for name in names:
+        with (folder / name).open("rb") as f:
+            if f.read(2) != b"MZ":
+                raise ValueError(f"Expected a Windows binary: {name}")
+            f.seek(0x3C)
+            f.seek(struct.unpack("<I", f.read(4))[0])
+            header = f.read(176)
+            # PE32+ optional header starts at 24. Certificate directory is entry 4.
+            if header[:6] != b"PE\0\0\x64\x86" or header[24:26] != b"\x0b\x02":
+                raise ValueError(f"Expected a Windows x64 PE32+ file: {name}")
+            if header[168:176] != bytes(8):
+                raise ValueError(f"Unexpected existing signature on {name}")
+
+    check_signing_tools()
     # Never pass the bearer token on the command line or export it to other steps.
     env = {
         key: os.environ[key]
         for key in ("HOME", "JAVA_HOME", "LANG", "PATH", "TMPDIR")
         if key in os.environ
     }
-    env["JSIGN_AZURE_ACCESS"] = token
+    env["JSIGN_AZURE_ACCESS"] = get_signing_token()
     subprocess.run(
         [
             "java",
             "-jar",
-            jar,
+            JSIGN_JAR.resolve(),
             "--storetype",
             "TRUSTEDSIGNING",
             "--keystore",
@@ -204,19 +230,14 @@ def verify(folder, remotion, vendors):
 
 
 def stage_compositor(source, output):
-    if not os.environ.get("REMOTION_WINDOWS_RUNTIME"):
-        raise RuntimeError(
-            "Prepare REMOTION_WINDOWS_RUNTIME before publishing. See scripts/windows-signing.md"
-        )
-    runtime = Path(os.environ["REMOTION_WINDOWS_RUNTIME"])
-    check_layout(runtime, set(PINS["runtime"]))
+    check_layout(RUNTIME, set(PINS["runtime"]))
     # Do not give a newly added executable signing access by globbing the package.
     native = {f.name for f in source.iterdir() if f.suffix.lower() in (".dll", ".exe")}
     if native != ARCHIVE_INPUTS:
         raise ValueError(f"Review changed compositor inputs: {sorted(native ^ ARCHIVE_INPUTS)}")
     output.mkdir()
     for name in COMPOSITOR | METADATA:
-        file = (runtime if name in PINS["runtime"] else source) / name
+        file = (RUNTIME if name in PINS["runtime"] else source) / name
         if file.is_symlink() or not file.is_file():
             raise ValueError(f"Expected regular file: {file}")
         shutil.copyfile(file, output / name)
@@ -299,8 +320,14 @@ def chromium(inputs, expected, output):
 
 
 if __name__ == "__main__":
+    # Keep tools installed for this signer out of the rest of the release process.
+    local_bin = SIGNING_DIR / "bin"
+    if local_bin.is_dir():
+        os.environ["PATH"] = str(local_bin) + os.pathsep + os.environ.get("PATH", os.defpath)
     cli = argparse.ArgumentParser(description=__doc__)
     commands = cli.add_subparsers(dest="command", required=True)
+    check = commands.add_parser("check", help="Check prerequisites without signing or publishing")
+    check.add_argument("target", choices=["compositor", "chromium"])
     stage = commands.add_parser("stage-compositor")
     stage.add_argument("source", type=Path)
     stage.add_argument("output", type=Path)
@@ -312,7 +339,14 @@ if __name__ == "__main__":
     browser.add_argument("sha256")
     browser.add_argument("output", type=Path)
     args = cli.parse_args()
-    if args.command == "stage-compositor":
+    if args.command == "check":
+        try:
+            check_setup(args.target)
+        except subprocess.CalledProcessError as error:
+            raise SystemExit(f"Signing check failed for {error.cmd[0]}. See scripts/windows-signing.md.")
+        except (OSError, RuntimeError, ValueError) as error:
+            raise SystemExit(str(error))
+    elif args.command == "stage-compositor":
         stage_compositor(args.source, args.output)
     elif args.command == "verify-compositor":
         verify_compositor(args.staging, args.package)

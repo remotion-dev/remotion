@@ -88,8 +88,8 @@ aws ec2 delete-key-pair --region "$REGION" --key-name "$KEY_NAME"
 
 ## Sign the release ZIP
 
-Follow the [Windows signing setup](../../../scripts/windows-signing.md) on
-the release Mac. Keep Azure access off the EC2 host. Review the input
+Run the [Chromium signing check](../../../scripts/windows-signing.md#check-before-releasing)
+on the release Mac. Keep Azure access off the EC2 host. Review the input
 manifest and supply the SHA-256 from the build log as `UNSIGNED_SHA256`.
 From this directory, run the following with a fresh output directory.
 
@@ -121,12 +121,12 @@ in the same release. Never replace the artifact behind an existing URL.
 
 ## Build configuration
 
-`args.gn` imports `//build/args/headless.gn` and sets `is_official_build = true`
+The Windows `args.gn` sets `is_official_build = true`
 (ThinLTO), `dcheck_always_on = false`, `symbol_level = 0`, `chrome_pgo_phase = 0`
-and `enable_resource_allowlist_generation = false`. Resources are embedded
-(`headless_use_embedded_resources = true`, `icu_use_data_file = false`), so the
-package contains no `.pak` or `icudtl.dat` files. Desktop Windows builds link
-the CRT statically, but other bundled components ship Visual C++ runtime DLLs.
+and `enable_resource_allowlist_generation = false`. The build requests embedded
+resources and ICU data. The published 158.0.8127.2 ZIP also contains
+`icudtl.dat`, which the signer expects in the archive. Desktop Windows builds
+link the CRT statically, but other bundled components ship Visual C++ runtime DLLs.
 
 ## Testing
 
