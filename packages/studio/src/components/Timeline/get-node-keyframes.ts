@@ -13,7 +13,10 @@ import {
 } from 'remotion';
 import {getProjectedEffectPropStatuses} from '../../helpers/optimistic-effect-projection';
 import type {TimelineTreeNode} from '../../helpers/timeline-layout';
-import {getStudioSequencePropStatus} from './sequence-keyframe-timing';
+import {
+	getStudioSequencePropStatus,
+	withKeyframeTiming,
+} from './sequence-keyframe-timing';
 
 const {canEditKeyframeEasing} = EditorInternals;
 
@@ -130,10 +133,12 @@ export const getNodeKeyframes = ({
 	);
 
 	return withDragOverrideKeyframe({
-		propStatus:
+		propStatus: withKeyframeTiming(
 			effectStatus.type === 'can-update-effect'
-				? effectStatus.props?.[node.field.key]
+				? (effectStatus.props?.[node.field.key] ?? null)
 				: null,
+			node.keyframeTiming,
+		),
 		keyframeDisplayOffset,
 		keyframePlaybackRate,
 		timelinePosition,

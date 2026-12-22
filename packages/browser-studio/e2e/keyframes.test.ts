@@ -667,3 +667,119 @@ export const Layers: React.FC = () => {
 		await expectText('Layer in a faster parent: 72, 0');
 	});
 });
+
+test('effect params in a parent with a playbackRate callback use the parent clock', async ({
+	page,
+}) => {
+	let amount: Keyframes = [
+		[0, 0],
+		[10, 0.25],
+		[30, 0.5],
+	];
+	const {expectRows, expectSource, studio, timeline, toggles} =
+		await openTimeline({
+			page,
+			getSource: () => `import React from 'react';
+import {brightness} from '@remotion/effects/brightness';
+import {interpolate, Sequence, Solid, useCurrentFrame} from 'remotion';
+
+const Child: React.FC = () => {
+	const frame = useCurrentFrame();
+	return (
+		<Solid
+			name="Shade"
+			width={400}
+			height={400}
+			color="gray"
+			style={{opacity: interpolate(frame, [0, 10, 30], [0, 0.5, 1])}}
+			effects={[brightness({
+				amount: ${formatValue(amount)}
+			})]}
+		/>
+	);
+};
+
+export const Layers: React.FC = () => (
+	<Sequence name="Ramp" playbackRate={(f) => (f < 20 ? 1 : 2)}>
+		<Child />
+	</Sequence>
+);
+`,
+			firstLayer: 'Ramp',
+			playhead: 35,
+		});
+
+	for (const name of [
+		'Expand track properties',
+		'Expand Effects section',
+		'Expand brightness() section',
+	]) {
+		await timeline.getByRole('button', {name, exact: true}).first().click();
+	}
+
+	// The child's frame 30 plays at frame 25 of the composition.
+	await expectRows(['0 10 25', '0 10 25']);
+
+	// Frame 35 of the composition is the child's frame 50.
+	await toggles.last().click();
+	amount = [
+		[0, 0],
+		[10, 0.25],
+		[30, 0.5],
+		[50, 0.75],
+	];
+	await expectSource();
+	await expectRows(['0 10 25', '0 10 25 35*']);
+
+	await page.keyboard.press('Delete');
+	amount = [
+		[0, 0],
+		[10, 0.25],
+		[30, 0.5],
+	];
+	await expectSource();
+
+	// Frame 22 of the composition is the child's frame 24.
+	await page.keyboard.press('g');
+	await studio.locator('input:focus').fill('22');
+	await studio.locator('input:focus').press('Enter');
+	const easing = timeline
+		.getByRole('button', {
+			name: 'Select easing from frame 10 to 25',
+			exact: true,
+		})
+		.last();
+	await easing.click();
+	await expectRows(['0 10 25', '0 10 25 10-25*']);
+	await studio.getByRole('button', {name: /^Add keyframe at /}).click();
+	await expectRows(['0 10 25', '0 10 22* 25']);
+	await expect
+		.poll(() =>
+			page.evaluate(
+				() =>
+					(
+						window as typeof window & {
+							__browserStudioProject: {files: Record<string, string>};
+						}
+					).__browserStudioProject.files['/project/src/Layers.tsx'],
+			),
+		)
+		.toContain('interpolate(frame, [0, 10, 24, 30]');
+	await page.keyboard.press('Delete');
+	await expectSource();
+
+	// The inspector of the selected easing goes to the keyframe of the row.
+	await easing.click();
+	await expectRows(['0 10 25', '0 10 25 10-25*']);
+	await studio
+		.getByRole('button', {name: 'Next animation item', exact: true})
+		.click();
+	await expectRows(['0 10 25', '0 10 25*']);
+	await page.keyboard.press('Delete');
+	amount = [
+		[0, 0],
+		[10, 0.25],
+	];
+	await expectSource();
+	await expectRows(['0 10 25', '0 10']);
+});
