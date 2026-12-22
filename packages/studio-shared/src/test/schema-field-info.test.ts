@@ -109,6 +109,7 @@ const getBorderRadiusFields = (
 				clamping: {left: 'extend'; right: 'extend'};
 				posterize: undefined;
 				output: undefined;
+				outputType: null;
 		  }
 	>,
 ) =>
@@ -504,6 +505,7 @@ test('getFieldsToShow selects one border radius representation', () => {
 				clamping: {left: 'extend', right: 'extend'},
 				posterize: undefined,
 				output: undefined,
+				outputType: null,
 			},
 		}),
 	).toEqual(['style.borderRadius']);

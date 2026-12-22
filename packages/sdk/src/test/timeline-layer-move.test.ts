@@ -139,6 +139,7 @@ const makeKeyframes = (
 	clamping: {left: 'extend', right: 'extend'},
 	posterize: undefined,
 	output: undefined,
+	outputType: null,
 });
 
 const getMediaDurationInSeconds = () => null;

@@ -125,6 +125,57 @@ test('optimisticAddSequenceKeyframe uses interpolate for translate fields', () =
 	expect(status.clamping).toEqual({left: 'clamp', right: 'clamp'});
 });
 
+test('optimisticAddSequenceKeyframe keeps the font-weight output type of a font-weight keyword', () => {
+	const schema = {
+		'style.fontWeight': {
+			type: 'font-weight',
+			default: 400,
+		},
+	} satisfies InteractivitySchema;
+	const firstKeyframe = optimisticAddSequenceKeyframe({
+		videoConfigValues: null,
+		previous: {
+			durationDependentKeyframes: null,
+			canUpdate: true,
+			props: {
+				'style.fontWeight': {
+					status: 'static',
+					keyframeDisplayOffsetAdjustment: null,
+					codeValue: 'bold',
+				},
+			},
+			effects: [],
+		},
+		fieldKey: 'style.fontWeight',
+		frame: 0,
+		value: 'bold',
+		schema,
+	});
+	const updated = optimisticAddSequenceKeyframe({
+		videoConfigValues: null,
+		previous: firstKeyframe,
+		fieldKey: 'style.fontWeight',
+		frame: 30,
+		value: 'normal',
+		schema,
+	});
+
+	if (!updated.canUpdate) {
+		throw new Error('expected updateable sequence');
+	}
+
+	const status = updated.props['style.fontWeight'];
+	if (!status || status.status !== 'keyframed') {
+		throw new Error('expected keyframed status');
+	}
+
+	expect(status.keyframes).toEqual([
+		{frame: 0, value: 'bold'},
+		{frame: 30, value: 'normal'},
+	]);
+	expect(status.outputType).toBe('font-weight');
+});
+
 test('optimisticAddSequenceKeyframe uses interpolate for rotation-css fields', () => {
 	const previous: CanUpdateSequencePropsResponse = {
 		durationDependentKeyframes: null,
@@ -314,6 +365,7 @@ test('optimisticAddSequenceKeyframe appends a keyframe to an existing interpolat
 				clamping: {left: 'extend', right: 'extend'},
 				posterize: undefined,
 				output: undefined,
+				outputType: null,
 			},
 		},
 		effects: [],
@@ -366,6 +418,7 @@ test('optimisticAddSequenceKeyframe duplicates the easing for the split segment'
 				clamping: {left: 'extend', right: 'extend'},
 				posterize: undefined,
 				output: undefined,
+				outputType: null,
 			},
 		},
 		effects: [],
@@ -413,6 +466,7 @@ test('optimisticAddSequenceKeyframe uses linear easing outside the keyframe rang
 				clamping: {left: 'extend', right: 'extend'},
 				posterize: undefined,
 				output: undefined,
+				outputType: null,
 			},
 		},
 		effects: [],
@@ -459,6 +513,7 @@ test('optimisticAddSequenceKeyframe updates an existing keyframe at the same fra
 				clamping: {left: 'extend', right: 'extend'},
 				posterize: undefined,
 				output: undefined,
+				outputType: null,
 			},
 		},
 		effects: [],
@@ -510,6 +565,7 @@ test('optimisticAddEffectKeyframe appends a keyframe on the target effect', () =
 						clamping: {left: 'extend', right: 'extend'},
 						posterize: undefined,
 						output: undefined,
+						outputType: null,
 					},
 				},
 			},

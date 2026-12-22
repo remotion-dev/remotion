@@ -1551,6 +1551,7 @@ export default CenteredSolid;
 		clamping: {left: 'clamp', right: 'clamp'},
 		posterize: undefined,
 		output: undefined,
+		outputType: null,
 	});
 });
 

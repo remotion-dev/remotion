@@ -169,8 +169,7 @@ export type CanUpdateSequencePropStatusKeyframed<Numeric = number> = {
 	clamping: CanUpdateSequencePropStatusClamping;
 	posterize: number | undefined;
 	output: InterpolateOutputOption | undefined;
-	/** Set when the interpolate() call passes an outputType option. */
-	outputType?: InterpolateOutputType;
+	outputType: InterpolateOutputType | null;
 };
 
 export type CanUpdateSequencePropStatusFalse =

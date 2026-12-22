@@ -116,6 +116,7 @@ const keyframed = (
 	clamping: {left: 'extend', right: 'extend'},
 	posterize: undefined,
 	output: undefined,
+	outputType: null,
 	...overrides,
 });
 

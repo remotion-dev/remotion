@@ -11,6 +11,7 @@ import {
 } from './keyframe-easing-presets';
 import {
 	getKeyframeInterpolationFunction,
+	getKeyframeOutputTypeForSchemaField,
 	isSchemaFieldHoldOnly,
 	isSchemaFieldKeyframable,
 } from './keyframe-interpolation-function';
@@ -153,6 +154,7 @@ export const addKeyframeToPropStatus = ({
 			clamping: {left: 'clamp', right: 'clamp'},
 			posterize: undefined,
 			output: undefined,
+			outputType: getKeyframeOutputTypeForSchemaField({schema, key: fieldKey}),
 		};
 	}
 

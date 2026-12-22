@@ -1375,9 +1375,7 @@ export const getComputedStatus = (
 		clamping: interpolation.clamping,
 		posterize: interpolation.posterize,
 		output: interpolation.output,
-		...(interpolation.outputType === null
-			? {}
-			: {outputType: interpolation.outputType}),
+		outputType: interpolation.outputType,
 	};
 };
 

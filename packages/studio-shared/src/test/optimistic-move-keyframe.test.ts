@@ -24,6 +24,7 @@ const previous: CanUpdateSequencePropsResponse<number> = {
 			clamping: {left: 'extend', right: 'extend'},
 			posterize: undefined,
 			output: undefined,
+			outputType: null,
 		},
 	},
 	effects: [
@@ -46,6 +47,7 @@ const previous: CanUpdateSequencePropsResponse<number> = {
 					clamping: {left: 'extend', right: 'extend'},
 					posterize: undefined,
 					output: undefined,
+					outputType: null,
 				},
 			},
 		},
