@@ -404,8 +404,30 @@ export const drawTextWithSvg = async ({
 	const translation = snapTranslation ? contextToDraw.getTransform() : null;
 	const dx = translation ? translation.e - Math.round(translation.e) : 0;
 	const dy = translation ? translation.f - Math.round(translation.f) : 0;
-	const localLeft = Math.floor(bounds.left - parentRect.left) - pad - dx;
-	const top = Math.floor(bounds.top - parentRect.top) - pad - dy;
+	// Keep the SVG glyph grid aligned to the block when a scaled bitmap
+	// starts between layout pixels. Otherwise the SVG rounds the baseline
+	// before the canvas applies the scale.
+	const matrix = contextToDraw.getTransform();
+	const alignBlock =
+		horizontal &&
+		!snapTranslation &&
+		matrix.a === matrix.d &&
+		matrix.a > 1 &&
+		matrix.b === 0 &&
+		matrix.c === 0 &&
+		/Chrome\/|Chromium\//.test(navigator.userAgent);
+	const offsetX = alignBlock ? rect.left - parentRect.left : 0;
+	const offsetY = alignBlock ? rect.top - parentRect.top : 0;
+	const localLeft =
+		Math.floor(bounds.left - parentRect.left) -
+		pad -
+		dx +
+		(offsetX - Math.round(offsetX));
+	const top =
+		Math.floor(bounds.top - parentRect.top) -
+		pad -
+		dy +
+		(offsetY - Math.round(offsetY));
 	const width = Math.ceil(bounds.width) + 2 * pad + 1;
 	const height = Math.ceil(bounds.height) + 2 * pad + 1;
 	const svg = doc.createElementNS(svgNamespace, 'svg');

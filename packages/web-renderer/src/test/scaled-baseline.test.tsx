@@ -6,6 +6,7 @@ import {
 	baselineForFrame,
 	scaledBaseline as composition,
 } from './fixtures/scaled-baseline';
+import {scaledWrappedCaption} from './fixtures/scaled-wrapped-caption';
 import {
 	captureNativeReference,
 	compareNativePixels,
@@ -1359,4 +1360,13 @@ test('carries the rotated pivot past a scroller and nested opacity', async (t) =
 			(await compareNativePixels(await render(y, true), await render(y, false)))
 				.mismatchedPixels,
 		).toBe(0);
+});
+
+test('aligns wrapped text in a scaled opacity group', async (t) => {
+	if (t.task.file.projectName !== 'chromium') return t.skip();
+	await expectNativePixels({
+		composition: scaledWrappedCaption,
+		frame: 1,
+		scale: 1,
+	});
 });

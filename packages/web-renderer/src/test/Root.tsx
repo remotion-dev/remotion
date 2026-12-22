@@ -265,6 +265,7 @@ import {scaleFixture} from './fixtures/scale';
 import {scaledFade, scalePrecomposeFixture} from './fixtures/scale-precompose';
 import {scaledBaseline} from './fixtures/scaled-baseline';
 import {scaledTranslatedSvg} from './fixtures/scaled-translated-svg';
+import {scaledWrappedCaption} from './fixtures/scaled-wrapped-caption';
 import {selfTransformOrigin} from './fixtures/self-transform-origin';
 import {shadowCard} from './fixtures/shadow-card';
 import {simpleRotatedSvg} from './fixtures/simple-rotated-svg';
@@ -595,6 +596,7 @@ export const Root: React.FC = () => {
 			<Composition {...displayNone} />
 			<Composition {...scaleFixture} />
 			<Composition {...scaledBaseline} />
+			<Composition {...scaledWrappedCaption} />
 			<Composition {...scalePrecomposeFixture} />
 			<Composition {...scaledFade} />
 			<Composition {...svgDisabledStyles} />
