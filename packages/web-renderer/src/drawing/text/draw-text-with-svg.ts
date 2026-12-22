@@ -290,10 +290,9 @@ export const hasClampedLines = (
 	/Chrome\/|Chromium\//.test(
 		node.ownerDocument.defaultView?.navigator.userAgent ?? '',
 	) &&
-	// A tall box can clamp its second line without overflowing its height.
-	// Use explicit display here since flow-root alone does not enable clamping.
-	(node.style.display === '-webkit-box' ||
-		node.scrollHeight > node.clientHeight) &&
+	// Overflow alone cannot distinguish the two authored displays. Leave
+	// stylesheet-only declarations on their existing rendering path.
+	node.style.display === '-webkit-box' &&
 	!node.scrollTop &&
 	!node.scrollLeft;
 
