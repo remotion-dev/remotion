@@ -49,6 +49,7 @@ export const getProjectedCanvas = (
 		style.scale !== 'none' ||
 		style.offsetPath !== 'none' ||
 		style.objectFit !== 'fill' ||
+		style.objectPosition !== '50% 50%' ||
 		style.imageRendering !== 'auto' ||
 		style.mixBlendMode !== 'normal' ||
 		style.filter !== 'none' ||
