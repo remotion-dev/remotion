@@ -350,7 +350,7 @@ export const videoIteratorManager = async ({
 
 	let catchUpTarget: {seekRevision: number; lastTime: number} | null = null;
 
-	let pendingStart: AbortController | null = null;
+	let pendingStart: {controller: AbortController; time: number} | null = null;
 	let scrubIdleTimer: ReturnType<typeof setTimeout> | undefined;
 	const startVideoIterator = async (
 		{time, nonce, seekRevision, catchUp}: IteratorStart,
@@ -366,7 +366,7 @@ export const videoIteratorManager = async ({
 		currentDelayHandle = delayHandle;
 
 		const controller = new AbortController();
-		pendingStart = controller;
+		pendingStart = {controller, time};
 		const open = () =>
 			createVideoIterator(time, prewarmedVideoIteratorCache, controller.signal);
 		let iterator: VideoIterator;
@@ -640,6 +640,13 @@ export const videoIteratorManager = async ({
 		startVideoIterator: (options: IteratorStart) =>
 			startVideoIterator(options, true, 'draw'),
 		cancelStaleEffect,
+		// A new seek revision can still need the exact frame being decoded.
+		retainPendingFrame: (time: number) => {
+			if (!pendingStart || catchUpTarget || pendingStart.time !== time)
+				return false;
+			clearTimeout(scrubIdleTimer);
+			return true;
+		},
 		cancelPendingFrameWait: (scrubbing: boolean) => {
 			const start = pendingStart;
 			if (start) {
@@ -647,9 +654,9 @@ export const videoIteratorManager = async ({
 				if (scrubbing) {
 					// Let one first frame land while targets keep arriving. Once the
 					// playhead settles, a stalled start must yield to the final target.
-					scrubIdleTimer = setTimeout(() => start.abort(), 100);
+					scrubIdleTimer = setTimeout(() => start.controller.abort(), 100);
 				} else {
-					start.abort();
+					start.controller.abort();
 				}
 			}
 
@@ -670,7 +677,7 @@ export const videoIteratorManager = async ({
 
 			destroyed = true;
 			clearTimeout(scrubIdleTimer);
-			pendingStart?.abort();
+			pendingStart?.controller.abort();
 			onCanvasUpdated = null;
 			releaseSampleSink();
 			releasePacketSink();

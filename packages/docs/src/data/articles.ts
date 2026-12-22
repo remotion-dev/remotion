@@ -1054,7 +1054,7 @@ export const articles = [
 	},
 	{
 		id: 'cancellation',
-		title: 'Cancelling renders',
+		title: 'Cancelling, pausing and resuming renders',
 		relativePath: 'docs/client-side-rendering/cancellation.mdx',
 		compId: 'articles-docs-client-side-rendering-cancellation',
 		crumb: '@remotion/web-renderer',
@@ -11388,6 +11388,15 @@ export const articles = [
 		crumb: '@remotion/web-renderer',
 		noAi: false,
 		slug: 'web-renderer/types',
+	},
+	{
+		id: 'web-renderer-controller',
+		title: 'webRendererController()',
+		relativePath: 'docs/web-renderer/web-renderer-controller.mdx',
+		compId: 'articles-docs-web-renderer-web-renderer-controller',
+		crumb: '@remotion/web-renderer',
+		noAi: false,
+		slug: 'web-renderer/web-renderer-controller',
 	},
 	{
 		id: 'buffer-writer',

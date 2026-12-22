@@ -80,7 +80,7 @@ export type UndoEntryType =
 	| 'delete-folder'
 	| 'rename-folder';
 
-type UndoEntrySnapshot = {
+export type UndoEntrySnapshot = {
 	filePath: string;
 	oldContents: string | null;
 	newContents: string | null;

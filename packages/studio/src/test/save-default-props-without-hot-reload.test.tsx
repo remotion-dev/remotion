@@ -33,7 +33,7 @@ const renderComposition = async (id: string) => {
 			requests.push(request);
 			return Promise.resolve(
 				saveSucceeds
-					? {success: true}
+					? {success: true, nodePathMutation: null}
 					: {success: false, reason: 'Rejected', stack: ''},
 			);
 		},

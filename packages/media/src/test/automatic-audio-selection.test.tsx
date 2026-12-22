@@ -4,6 +4,7 @@ import {createRef} from 'react';
 import {createRoot} from 'react-dom/client';
 import {assert, expect, test, vi} from 'vitest';
 import {page} from 'vitest/browser';
+import {getMaxVideoCacheSize} from '../max-cache-size';
 import {MediaPlayer} from '../media-player';
 import {makeSinks} from '../video-extraction/get-frames-since-keyframe';
 import {Video} from '../video/video';
@@ -124,6 +125,7 @@ test.each([
 	async ({src, index}) => {
 		const sinks = makeSinks({
 			src,
+			maxCacheSize: getMaxVideoCacheSize('error'),
 			logLevel: 'error',
 			credentials: undefined,
 			requestInit: undefined,
