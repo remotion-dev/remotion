@@ -4,6 +4,7 @@ import {expect, test} from 'vitest';
 import {server} from 'vitest/browser';
 import {renderStillOnWeb} from '../render-still-on-web';
 import {expectNativePixels} from './expect-native-pixels';
+import {captionedCanvas} from './fixtures/captioned-canvas';
 import {compareNativePixels} from './native-reference';
 
 const Chart = () => {
@@ -554,6 +555,17 @@ test.runIf(server.browser === 'chromium')(
 					frame,
 				})),
 			],
+		});
+	},
+);
+
+test.runIf(server.browser === 'chromium')(
+	'samples a zoomed canvas with a caption',
+	async () => {
+		await expectNativePixels({
+			composition: captionedCanvas,
+			frame: 2,
+			scale: 1,
 		});
 	},
 );

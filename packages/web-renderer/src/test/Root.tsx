@@ -46,6 +46,7 @@ import {borderRadiusPercentage} from './fixtures/border-radius-percentage';
 import {borderRadiusPill} from './fixtures/border-radius-pill';
 import {borderRadiusSimple} from './fixtures/border-radius-simple';
 import {boxShadow} from './fixtures/box-shadow';
+import {captionedCanvas} from './fixtures/captioned-canvas';
 import {
 	mixedClipShapes,
 	clipPathShapes,
@@ -594,6 +595,7 @@ export const Root: React.FC = () => {
 			<Composition {...flexPositionedScaled} />
 			<Composition {...displayNone} />
 			<Composition {...scaleFixture} />
+			<Composition {...captionedCanvas} />
 			<Composition {...scaledBaseline} />
 			<Composition {...scalePrecomposeFixture} />
 			<Composition {...scaledFade} />

@@ -19,6 +19,7 @@ import {isColorTransparent} from './get-background-fill';
 import {getContentBox} from './get-padding-box';
 import {hasHardImageEdges} from './has-hard-image-edges';
 import {hasTranslatedBounds} from './has-translated-bounds';
+import {isSingleBackgroundFill} from './opacity';
 import {turnSvgIntoDrawable} from './turn-svg-into-drawable';
 
 const getReadableImageError = (
@@ -275,6 +276,31 @@ const getCanvasSpans = ({
 		});
 	if (last < to) spans.push(edge(last));
 	return spans;
+};
+
+// Text keeps the canvas on a separate surface in Chromium. A painted
+// overlay without text can flatten it into the parent instead.
+const preservesCanvasEdges = (canvas: HTMLCanvasElement) => {
+	const parent = canvas.parentElement;
+	if (!parent) return false;
+	if (parent.childNodes.length === 1) return true;
+	let painted = false;
+	for (const child of parent.childNodes) {
+		if (child === canvas || child.nodeType === Node.COMMENT_NODE) continue;
+		if (child.textContent?.trim()) return true;
+		if (painted || child.nodeType === Node.TEXT_NODE) continue;
+		if (!(child instanceof HTMLElement)) {
+			painted = true;
+			continue;
+		}
+
+		const style = getComputedStyle(child);
+		painted =
+			!isColorTransparent(style.backgroundColor) ||
+			!isSingleBackgroundFill(child, style);
+	}
+
+	return !painted;
 };
 
 const drawCanvasAtFractionalEdges = (
@@ -611,10 +637,8 @@ const drawReplacedElement = async ({
 	// instead of blending the outer rows with the background a second time.
 	const projectedFit =
 		drawable instanceof HTMLCanvasElement &&
-		canvasLayout !== null &&
-		// A sibling overlay can flatten the canvas into the parent surface,
-		// where the existing draw already supplies the edge coverage.
-		((parentZoom && drawable.parentElement?.childNodes.length === 1) ||
+		(canvasLayout !== null || defaultFill) &&
+		((parentZoom && preservesCanvasEdges(drawable)) ||
 			fitSize.width !== dimensions.width ||
 			fitSize.height !== dimensions.height);
 	const result = calculateObjectFit({
