@@ -51,6 +51,13 @@ type SaveMultipleEffectPropsOptions = {
 	actionLabel: string;
 };
 
+const isSameEffectHost = (
+	original: SequencePropsSubscriptionKey,
+	saved: SequencePropsSubscriptionKey,
+) =>
+	original.absolutePath === saved.absolutePath &&
+	JSON.stringify(original.nodePath) === JSON.stringify(saved.nodePath);
+
 export const saveMultipleEffectProps = ({
 	changes,
 	setPropStatuses,
@@ -114,7 +121,10 @@ export const saveMultipleEffectProps = ({
 									sequenceNodePath: change.nodePath,
 									effectIndex: change.effectIndex,
 									key: change.fieldKey,
-									value: JSON.stringify(change.value),
+									value:
+										change.value === undefined
+											? null
+											: JSON.stringify(change.value),
 									defaultValue: change.defaultValue,
 									schema: change.schema,
 								},
@@ -129,8 +139,15 @@ export const saveMultipleEffectProps = ({
 			const targets = [...groups.values()];
 			for (const [resultIndex, result] of response.results.entries()) {
 				for (const index of targets[resultIndex] ?? []) {
-					setPropStatuses(changes[index].nodePath, (previous) =>
-						updates[index].applyResponse(previous, result.status),
+					const {nodePath} = changes[index];
+					const update = updates[index];
+					if (
+						!update.optimistic &&
+						!isSameEffectHost(nodePath, result.sequenceNodePath)
+					)
+						continue;
+					setPropStatuses(nodePath, (previous) =>
+						update.applyResponse(previous, result.status),
 					);
 				}
 			}
@@ -173,8 +190,10 @@ export const saveEffectProp = (input: SaveEffectPropInput): Promise<void> => {
 		nodePath,
 		setPropStatuses,
 		applyOptimistic: update.applyOptimistic,
-		applyServerResponse: (previous, response) =>
-			update.optimistic ? previous : update.applyResponse(previous, response),
+		applyServerResponse: (previous, {sequenceNodePath, status}) =>
+			update.optimistic || !isSameEffectHost(nodePath, sequenceNodePath)
+				? previous
+				: update.applyResponse(previous, status),
 		apiCall: () =>
 			saveEffectPropsApi(
 				attachOptimisticEffectPropHistory(
@@ -196,7 +215,10 @@ export const saveEffectProp = (input: SaveEffectPropInput): Promise<void> => {
 								sequenceNodePath: nodePath,
 								effectIndex,
 								key: fieldKey,
-								value: JSON.stringify(input.value),
+								value:
+									input.value === undefined
+										? null
+										: JSON.stringify(input.value),
 								defaultValue,
 								schema,
 								clientId,
@@ -204,14 +226,14 @@ export const saveEffectProp = (input: SaveEffectPropInput): Promise<void> => {
 					[update],
 				),
 			)
-				.then((response) => {
+				.then(({nodePathMutation: _mutation, sequenceNodePath, ...status}) => {
 					if (update.optimistic) {
 						setPropStatuses(nodePath, (previous) =>
-							update.applyResponse(previous, response),
+							update.applyResponse(previous, status),
 						);
 					}
 
-					return response;
+					return {sequenceNodePath, status};
 				})
 				.catch((error) => {
 					update.rollback();

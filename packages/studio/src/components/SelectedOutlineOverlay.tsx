@@ -63,8 +63,17 @@ import {
 } from './selected-outline-types';
 import {SelectedOutlineKeyboardControls} from './SelectedOutlineKeyboardControls';
 import {SelectedOutlineRenderer} from './SelectedOutlineRenderer';
-import {getKeyframeDisplayOffset} from './Timeline/get-timeline-keyframes';
+import {
+	getKeyframeDisplayOffset,
+	getKeyframeLocalFrame,
+	getKeyframeSourceFrame,
+} from './Timeline/get-timeline-keyframes';
 import {getCurrentFrame as getTimelineFrame} from './Timeline/imperative-state';
+import {
+	getKeyframeRanges,
+	getLayerKeyframeTiming,
+	withKeyframeTiming,
+} from './Timeline/sequence-keyframe-timing';
 import {
 	useCurrentTimelineSelectionStateAsRef,
 	useTimelineSelection,
@@ -299,10 +308,20 @@ const calculateOutlineTargets = ({
 		const nodePath = nodePathInfo.sequenceSubscriptionKey;
 
 		const {controls} = sequence;
-		const nodePropStatuses = Internals.getPropStatusesCtx(
+		const keyframeTiming = getLayerKeyframeTiming(sequence);
+		const sourcePropStatuses = Internals.getPropStatusesCtx(
 			propStatuses,
 			nodePath,
 		);
+		const nodePropStatuses =
+			sourcePropStatuses && keyframeTiming
+				? Object.fromEntries(
+						Object.entries(sourcePropStatuses).map(([fieldKey, status]) => [
+							fieldKey,
+							withKeyframeTiming(status, keyframeTiming),
+						]),
+					)
+				: sourcePropStatuses;
 		const firstKeyframedStatus = Object.values(nodePropStatuses ?? {}).find(
 			(status) => status.status === 'keyframed',
 		);
@@ -311,6 +330,19 @@ const calculateOutlineTargets = ({
 			keyframeDisplayOffset,
 			keyframePlaybackRate,
 		});
+		const getLocalFrame = (displayFrame: number) =>
+			firstKeyframedStatus && getKeyframeRanges(firstKeyframedStatus)
+				? getKeyframeLocalFrame(
+						getKeyframeSourceFrame({
+							displayFrame,
+							keyframeDisplayOffset,
+							keyframePlaybackRate,
+							propStatus: firstKeyframedStatus,
+						}),
+						firstKeyframedStatus,
+					)
+				: (displayFrame - keyframeDisplayOffset) * keyframePlaybackRate;
+		const localFrame = getLocalFrame(targetTimelinePosition);
 
 		const dragOverrides = getDragOverrides(nodePath) ?? {};
 		const runtimeValues = controls
@@ -323,9 +355,7 @@ const calculateOutlineTargets = ({
 					currentRuntimeValueDotNotation: runtimeValues,
 					dragOverrides,
 					propStatus: nodePropStatuses,
-					frame:
-						(targetTimelinePosition - keyframeDisplayOffset) *
-						keyframePlaybackRate,
+					frame: localFrame,
 				})
 			: null;
 		const cropValues = {
@@ -333,9 +363,7 @@ const calculateOutlineTargets = ({
 				activeSchema,
 				dragOverrides,
 				fieldKey: cropFieldKeys.left,
-				frame:
-					(targetTimelinePosition - keyframeDisplayOffset) *
-					keyframePlaybackRate,
+				frame: localFrame,
 				propStatuses: nodePropStatuses,
 				runtimeValues,
 			}),
@@ -343,9 +371,7 @@ const calculateOutlineTargets = ({
 				activeSchema,
 				dragOverrides,
 				fieldKey: cropFieldKeys.right,
-				frame:
-					(targetTimelinePosition - keyframeDisplayOffset) *
-					keyframePlaybackRate,
+				frame: localFrame,
 				propStatuses: nodePropStatuses,
 				runtimeValues,
 			}),
@@ -353,9 +379,7 @@ const calculateOutlineTargets = ({
 				activeSchema,
 				dragOverrides,
 				fieldKey: cropFieldKeys.top,
-				frame:
-					(targetTimelinePosition - keyframeDisplayOffset) *
-					keyframePlaybackRate,
+				frame: localFrame,
 				propStatuses: nodePropStatuses,
 				runtimeValues,
 			}),
@@ -363,9 +387,7 @@ const calculateOutlineTargets = ({
 				activeSchema,
 				dragOverrides,
 				fieldKey: cropFieldKeys.bottom,
-				frame:
-					(targetTimelinePosition - keyframeDisplayOffset) *
-					keyframePlaybackRate,
+				frame: localFrame,
 				propStatuses: nodePropStatuses,
 				runtimeValues,
 			}),
@@ -396,9 +418,7 @@ const calculateOutlineTargets = ({
 							propStatus: transformOriginPropStatus ?? null,
 							dragOverrideValue: dragOverrides[transformOriginFieldKey],
 							defaultValue: transformOriginFieldSchema.default,
-							frame:
-								(targetTimelinePosition - keyframeDisplayOffset) *
-								keyframePlaybackRate,
+							frame: localFrame,
 							shouldResortToDefaultValueIfUndefined: true,
 						}) ?? transformOriginFieldSchema.default,
 					)
@@ -454,10 +474,9 @@ const calculateOutlineTargets = ({
 					runtimeValue: runtimeValues[fieldKey],
 				}),
 			);
-		const transformOriginLocalFrame =
-			((selectedTransformOriginInfo?.displayFrame ?? targetTimelinePosition) -
-				keyframeDisplayOffset) *
-			keyframePlaybackRate;
+		const transformOriginLocalFrame = getLocalFrame(
+			selectedTransformOriginInfo?.displayFrame ?? targetTimelinePosition,
+		);
 		const canTransformOriginStatus =
 			transformOriginPropStatus?.status === 'static' ||
 			(transformOriginPropStatus?.status === 'keyframed' &&

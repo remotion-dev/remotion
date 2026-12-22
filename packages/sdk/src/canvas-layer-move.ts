@@ -16,6 +16,11 @@ import {
 	getKeyframeLocalFrame,
 	getKeyframeSourceFrame,
 } from './keyframe-frames';
+import {
+	getKeyframeRanges,
+	getLayerKeyframeTiming,
+	withKeyframeTiming,
+} from './keyframe-ranges';
 import type {EditorOptimisticValue} from './optimistic-value';
 import type {
 	EditorSequencePropChange,
@@ -108,11 +113,12 @@ export const getCanvasLayerMove = ({
 	const reasonsBySource = new Map<string, CanvasLayerMoveReason | null>();
 
 	const getReason = ({
-		sequence: {controls, refForOutline},
+		sequence,
 		nodePathInfo,
 		keyframeDisplayOffset,
 		keyframePlaybackRate,
 	}: (typeof layers)[number]): CanvasLayerMoveReason | null => {
+		const {controls, refForOutline} = sequence;
 		if (nodePathInfo === null || controls === null) {
 			return 'not-linked-to-source';
 		}
@@ -131,6 +137,21 @@ export const getCanvasLayerMove = ({
 		const runtimeValues = controls.runtimeValues.getSnapshot();
 		const propStatus: CanUpdateSequencePropStatus | null =
 			propStatuses?.[editorTranslateFieldKey] ?? null;
+		const timedPropStatus = withKeyframeTiming(
+			propStatus,
+			getLayerKeyframeTiming(sequence as TSequence),
+		);
+		const getSourceFrame = () =>
+			getKeyframeSourceFrame({
+				displayFrame: frame,
+				keyframeDisplayOffset: getKeyframeDisplayOffset({
+					propStatus,
+					keyframeDisplayOffset,
+					keyframePlaybackRate,
+				}),
+				keyframePlaybackRate,
+				propStatus: timedPropStatus,
+			});
 
 		// Optimistic values can switch enum variants, which decides whether translate is active.
 		const field = getSelectedOutlineActiveSchema({
@@ -138,7 +159,10 @@ export const getCanvasLayerMove = ({
 			currentRuntimeValueDotNotation: runtimeValues,
 			dragOverrides: optimisticValues,
 			propStatus: propStatuses,
-			frame: (frame - keyframeDisplayOffset) * keyframePlaybackRate,
+			frame:
+				timedPropStatus && getKeyframeRanges(timedPropStatus)
+					? getKeyframeLocalFrame(getSourceFrame(), timedPropStatus)
+					: (frame - keyframeDisplayOffset) * keyframePlaybackRate,
 		})[editorTranslateFieldKey];
 		if (field?.type !== 'translate') {
 			return 'no-translate-prop';
@@ -167,16 +191,7 @@ export const getCanvasLayerMove = ({
 			return reasonOfFirstInstance;
 		}
 
-		const sourceFrame = getKeyframeSourceFrame({
-			displayFrame: frame,
-			keyframeDisplayOffset: getKeyframeDisplayOffset({
-				propStatus,
-				keyframeDisplayOffset,
-				keyframePlaybackRate,
-			}),
-			keyframePlaybackRate,
-			propStatus,
-		});
+		const sourceFrame = getSourceFrame();
 		const optimisticValue = optimisticValues[editorTranslateFieldKey];
 		let value: unknown;
 		if (propStatus === null) {

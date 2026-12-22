@@ -11,7 +11,10 @@ import {
 } from '../components/Timeline/use-resolved-stack';
 import {resolvedStackToSymbolicated} from '../helpers/resolved-stack-to-symbolicated';
 import type {UpdateDefaultPropsFunction} from './helpers/calc-new-props';
-import {calcNewProps} from './helpers/calc-new-props';
+import {
+	calcNewProps,
+	rememberSavedDefaultProps,
+} from './helpers/calc-new-props';
 
 /*
  * @description Saves the defaultProps for a composition back to the file that registers it.
@@ -73,6 +76,7 @@ export const saveDefaultProps = async ({
 	);
 
 	if (res.success) {
+		rememberSavedDefaultProps(composition, generatedDefaultProps);
 		return Promise.resolve();
 	}
 

@@ -161,3 +161,34 @@ export const Root = () => (
 )
 `);
 });
+
+test('refuses to overwrite defaultProps that use a computed key', () => {
+	const input = `import {Composition} from 'remotion';
+const name = 'title';
+export const Root = () => (
+	<Composition id="Comp" defaultProps={{[name]: 'Hello', ['subtitle']: 'World'}} />
+);
+`;
+
+	expect(() =>
+		setCompositionDefaultProps({
+			project: {rootDir: '/', files: {'Root.tsx': input}},
+			compositionFile: 'Root.tsx',
+			compositionId: 'Comp',
+			defaultProps: {name: 'Changed'},
+			enumPaths: [],
+		}),
+	).toThrow('Cannot update computed prop "defaultProps"');
+
+	const literalKeys = input.replace('[name]', "['title']");
+	const result = setCompositionDefaultProps({
+		project: {rootDir: '/', files: {'Root.tsx': literalKeys}},
+		compositionFile: 'Root.tsx',
+		compositionId: 'Comp',
+		defaultProps: {title: 'Changed', subtitle: 'World'},
+		enumPaths: [],
+	});
+	expect(getChangedContents(result, 'Root.tsx')).toContain(
+		`defaultProps={{title: 'Changed', subtitle: 'World'}}`,
+	);
+});

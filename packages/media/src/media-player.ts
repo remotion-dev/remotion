@@ -757,7 +757,10 @@ export class MediaPlayer {
 					intent.playing &&
 					intent.revision === this.lastTimelineSeek?.revision &&
 					time >= this.lastRequestedTime;
-		if (!continuesPlayback) {
+		if (
+			!continuesPlayback &&
+			!this.videoIteratorManager?.retainPendingFrame(newTime)
+		) {
 			this.videoIteratorManager?.cancelPendingFrameWait(
 				intent !== 'discontinuity' &&
 					(!this.playing || this.globalPlaybackRate < 0),

@@ -15,7 +15,10 @@ import {
 	getRootFileForProject,
 } from './internals';
 import {
+	composeSequenceNodePathRemappings,
 	getKeyframeSourceLocationRemappings,
+	getRemappedNodePath,
+	getStructuralSourceLocationRemappings,
 	getUnchangedStructureRemappings,
 } from './node-references';
 import {resolveOpenTimelineMedia} from './open-timeline/generate';
@@ -249,7 +252,10 @@ export const CodemodsInternals = {
 	getFolderFile,
 	getGoogleFontImports,
 	getJsxSourceLocation,
+	composeSequenceNodePathRemappings,
 	getKeyframeSourceLocationRemappings,
+	getRemappedNodePath,
+	getStructuralSourceLocationRemappings,
 	getUnchangedStructureRemappings,
 	getKeyframeInterpolationFunctionForCallee,
 	getRootFileForProject,
@@ -264,11 +270,6 @@ export {
 	addCanvasCaptureComposition,
 	type AddCanvasCaptureCompositionOptions,
 } from './add-canvas-capture-composition';
-export {
-	updateVisualControls,
-	type UpdateVisualControlsOptions,
-	type UpdateVisualControlsResult,
-} from './update-visual-controls';
 export {
 	generateOpenTimelineComposition,
 	type GenerateOpenTimelineCompositionOptions,
