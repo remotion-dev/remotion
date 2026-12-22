@@ -7,7 +7,7 @@ import {ellipsis} from './fixtures/text/ellipsis';
 test.runIf(server.browser === 'chromium')(
 	'truncates flex items and inline runs at the content edge',
 	async () => {
-		for (const frame of [0, 1, 2, 3]) {
+		for (let frame = 0; frame < ellipsis.durationInFrames; frame++) {
 			await expectNativePixels({composition: ellipsis, frame, scale: 1});
 		}
 	},

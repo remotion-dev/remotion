@@ -104,7 +104,12 @@ const copyRuns = (
 		if (style.display === 'none') continue;
 		if (
 			!(child instanceof HTMLElement) ||
-			!child.matches('br,span,strong,em,b,i,s,u,small,sub,sup,mark')
+			(!child.matches('br,span,strong,em,b,i,s,u,small,sub,sup,mark') &&
+				!(
+					horizontal &&
+					child.localName === 'a' &&
+					getComputedStyle(source).textOverflow === 'ellipsis'
+				))
 		)
 			return false;
 		if (

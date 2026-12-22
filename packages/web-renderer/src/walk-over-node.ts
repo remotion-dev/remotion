@@ -20,7 +20,7 @@ const hasTruncatedLine = (node: HTMLElement, style: CSSStyleDeclaration) => {
 		style.whiteSpace !== 'nowrap' ||
 		!['hidden', 'clip'].includes(style.overflowX) ||
 		style.writingMode !== 'horizontal-tb' ||
-		style.display !== 'block' ||
+		!['block', 'inline-block'].includes(style.display) ||
 		style.webkitLineClamp !== 'none' ||
 		!/Chrome\/|Chromium\//.test(
 			node.ownerDocument.defaultView?.navigator.userAgent ?? '',
@@ -33,8 +33,10 @@ const hasTruncatedLine = (node: HTMLElement, style: CSSStyleDeclaration) => {
 
 	return (
 		node.childElementCount > 0 ||
+		style.display === 'inline-block' ||
+		style.maxWidth !== 'none' ||
 		(node.parentElement !== null &&
-			['flex', 'inline-flex'].includes(
+			['flex', 'inline-flex', 'grid', 'inline-grid'].includes(
 				getComputedStyle(node.parentElement).display,
 			))
 	);

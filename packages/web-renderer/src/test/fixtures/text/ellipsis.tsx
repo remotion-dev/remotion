@@ -2,6 +2,8 @@ import {AbsoluteFill, useCurrentFrame} from 'remotion';
 
 const Ellipsis = () => {
 	const frame = useCurrentFrame();
+	const rows =
+		frame < 4 ? ['flex', 'inline', 'plain'] : ['grid', 'inline-block', 'link'];
 	const title = 'An introduction to motion design';
 	return (
 		<AbsoluteFill
@@ -13,17 +15,21 @@ const Ellipsis = () => {
 				gap: 12,
 			}}
 		>
-			{['flex', 'inline', 'plain'].map((kind) => (
+			{rows.map((kind) => (
 				<div
 					key={kind}
 					style={{
-						width: 360 + frame * 10,
-						display: kind === 'flex' ? 'flex' : 'block',
+						width: 360 + (frame % 4) * 10,
+						display: kind === 'flex' || kind === 'grid' ? kind : 'block',
+						justifyItems: 'start',
 						backgroundColor: '#3156aa',
 					}}
 				>
 					<div
 						style={{
+							display: kind === 'inline-block' ? 'inline-block' : 'block',
+							maxWidth: frame >= 4 ? '100%' : undefined,
+							boxSizing: 'border-box',
 							font: 'bold 34px/48px Arial',
 							overflow: 'hidden',
 							padding: '0 20px',
@@ -31,7 +37,15 @@ const Ellipsis = () => {
 							textOverflow: 'ellipsis',
 						}}
 					>
-						{kind === 'inline' ? <span>{title}</span> : title}
+						{kind === 'inline' || kind === 'inline-block' ? (
+							<span>{title}</span>
+						) : kind === 'link' ? (
+							<a href="#title" style={{color: 'white'}}>
+								{title}
+							</a>
+						) : (
+							title
+						)}
 					</div>
 				</div>
 			))}
@@ -45,5 +59,5 @@ export const ellipsis = {
 	width: 480,
 	height: 216,
 	fps: 30,
-	durationInFrames: 4,
+	durationInFrames: 8,
 } as const;
