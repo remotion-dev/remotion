@@ -114,6 +114,7 @@ const copyRuns = (
 			style.backgroundImage !== 'none' ||
 			style.filter !== 'none' ||
 			(style.backdropFilter && style.backdropFilter !== 'none') ||
+			style.willChange !== 'auto' ||
 			style.mixBlendMode !== 'normal' ||
 			style.maskImage !== 'none' ||
 			style.clipPath !== 'none' ||

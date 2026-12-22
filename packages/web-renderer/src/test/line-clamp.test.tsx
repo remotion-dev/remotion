@@ -36,7 +36,7 @@ test.runIf(server.browser === 'chromium')(
 );
 
 test.runIf(server.browser === 'chromium')(
-	'keeps the backdrop behind a filtered run in a clamped caption',
+	'keeps filtered and stacking runs on the per-node path',
 	async () => {
 		const block = document.createElement('div');
 		block.style.cssText =
@@ -58,6 +58,9 @@ test.runIf(server.browser === 'chromium')(
 					snapTranslation: null,
 				});
 			expect(await draw()).toBe(true);
+			span.style.willChange = 'opacity';
+			expect(await draw()).toBe(false);
+			span.style.willChange = 'auto';
 			span.style.backdropFilter = 'invert(1)';
 			expect(await draw()).toBe(false);
 		} finally {
