@@ -42,7 +42,7 @@ const makeLabel = () => {
 	return canvas.toDataURL();
 };
 
-const ScaledInset: React.FC<{readonly background?: boolean}> = ({
+const ScaledInset: React.FC<{readonly background: boolean | null}> = ({
 	background,
 }) => {
 	const src = React.useMemo(makeLabel, []);
@@ -94,7 +94,7 @@ export const scaledInsetLabel = {
 	height: 216,
 	fps: 30,
 	durationInFrames: 1,
-	component: ScaledInset,
+	component: () => <ScaledInset background={null} />,
 } as const;
 
 export const scaledInsetBackground = {
