@@ -1088,7 +1088,7 @@ ${Object.keys(effects)
 	const expectClipboard = (content: Record<string, string>) =>
 		expect.poll(readClipboard).toEqual(content);
 
-	await test.step('a copied effect is JSON, and a paste appends it to the selected layer', async () => {
+	await test.step('a copied effect is JSON, a layer is neither copied nor cut, and a paste appends to it', async () => {
 		await pick('First', 'brightness()');
 		await press('c');
 		await expectText('Copied effect to clipboard');
@@ -1097,6 +1097,8 @@ ${Object.keys(effects)
 		});
 		await expectSelection(['sequence-effect First 1']);
 		await pick('Second');
+		await press('c');
+		await press('x');
 		await press('v');
 		effects.Second = [second, 'blur({radius: 0})', brightness];
 		await expectSource();
