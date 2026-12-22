@@ -113,8 +113,10 @@ const copyRuns = (
 			style.position !== 'static' ||
 			style.backgroundImage !== 'none' ||
 			style.filter !== 'none' ||
-			(style.backdropFilter && style.backdropFilter !== 'none') ||
-			style.willChange !== 'auto' ||
+			// Vertical runs rely on this capture even when an inline effect
+			// cannot be reproduced. The word painter only handles horizontal text.
+			(horizontal && style.backdropFilter && style.backdropFilter !== 'none') ||
+			(horizontal && style.willChange !== 'auto') ||
 			style.mixBlendMode !== 'normal' ||
 			style.maskImage !== 'none' ||
 			style.clipPath !== 'none' ||

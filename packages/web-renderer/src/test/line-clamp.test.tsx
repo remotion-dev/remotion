@@ -60,9 +60,14 @@ test.runIf(server.browser === 'chromium')(
 			expect(await draw()).toBe(true);
 			span.style.willChange = 'opacity';
 			expect(await draw()).toBe(false);
+			block.style.writingMode = 'vertical-rl';
+			expect(await draw()).toBe(true);
+			block.style.writingMode = 'horizontal-tb';
 			span.style.willChange = 'auto';
 			span.style.backdropFilter = 'invert(1)';
 			expect(await draw()).toBe(false);
+			block.style.writingMode = 'vertical-rl';
+			expect(await draw()).toBe(true);
 		} finally {
 			block.remove();
 		}
