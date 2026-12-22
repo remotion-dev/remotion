@@ -363,6 +363,14 @@ export const Layers: React.FC = () => {
 		await expectText('Moved: -29, 20');
 		await expect(rowValue).toHaveText('-29.24');
 
+		await studio.getByRole('button', {name: 'X1: 1', exact: true}).click();
+		await studio.locator('input:focus').fill('0.2');
+		await studio.locator('input:focus').press('Escape');
+		await expect(
+			studio.getByRole('button', {name: 'X1: 1', exact: true}),
+		).toBeVisible();
+		await expectText('Moved: -29, 20');
+
 		await typeNumber('X2', 0.5);
 		level = {
 			...level,
@@ -374,6 +382,7 @@ export const Layers: React.FC = () => {
 		await expectRows(['20 60 100 20-60*', '20 100']);
 	});
 
+	let springLevel = level;
 	await test.step('spring and hold', async () => {
 		await studio.getByRole('button', {name: 'Spring', exact: true}).click();
 		level = {
@@ -391,6 +400,7 @@ export const Layers: React.FC = () => {
 		};
 		await expectSource();
 		await expectText('Moved: 46, 20');
+		springLevel = level;
 		await studio.getByRole('button', {name: 'Hold', exact: true}).click();
 		level = {...level, options: ['easing: [Easing.step1, Easing.linear]']};
 		await expectSource();
@@ -402,6 +412,31 @@ export const Layers: React.FC = () => {
 	await test.step('extrapolation, posterize and output', async () => {
 		await seek(120);
 		await expectText('Moved: 100, 100');
+
+		await studio
+			.getByRole('button', {name: 'Posterize: 0', exact: true})
+			.click();
+		await studio.locator('input:focus').blur();
+		await studio
+			.getByRole('button', {name: 'Posterize: 0', exact: true})
+			.click();
+		await studio.locator('input:focus').fill('5');
+		await studio.locator('input:focus').press('Escape');
+		await expect(
+			studio.getByRole('button', {name: 'Posterize: 0', exact: true}),
+		).toBeVisible();
+		await studio.getByRole('button', {name: 'Extrapolate left'}).click();
+		await studio.getByRole('button', {name: 'Extend', exact: true}).click();
+		await studio.getByRole('button', {name: 'Output'}).click();
+		await studio.getByRole('button', {name: 'Linear', exact: true}).click();
+		const holdLevel = level;
+		await studio.getByRole('button', {name: 'Undo', exact: true}).click();
+		level = springLevel;
+		await expectSource();
+		await studio.getByRole('button', {name: 'Redo', exact: true}).click();
+		level = holdLevel;
+		await expectSource();
+
 		await studio.getByRole('button', {name: 'Extrapolate right'}).click();
 		await studio.getByText('Clamp', {exact: true}).click();
 		level = {

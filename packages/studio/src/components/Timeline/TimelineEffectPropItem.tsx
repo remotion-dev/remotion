@@ -37,6 +37,10 @@ import {getPropValueAtFrame} from './get-timeline-prop-value';
 import {getCurrentFrame} from './imperative-state';
 import {propUpdateToSaveChange} from './prop-update-to-save-change';
 import {saveEffectProp} from './save-effect-prop';
+import {
+	withKeyframeTiming,
+	type LayerKeyframeTiming,
+} from './sequence-keyframe-timing';
 import {TimelineExpandArrowSpacer} from './TimelineExpandArrowButton';
 import {TimelineFieldRowContent} from './TimelineFieldRowContent';
 import {
@@ -435,6 +439,7 @@ const TimelineEffectPropValueAtCurrentFrame: React.FC<{
 };
 
 export const TimelineEffectPropItem: React.FC<{
+	readonly keyframeTiming: LayerKeyframeTiming | null;
 	readonly field: EffectSchemaFieldInfo;
 	readonly validatedLocation: CodePosition;
 	readonly rowDepth: number;
@@ -446,6 +451,7 @@ export const TimelineEffectPropItem: React.FC<{
 	readonly revealInInspector: boolean;
 	readonly runtimeValueStore: RuntimeValueStore | null;
 }> = ({
+	keyframeTiming,
 	field,
 	validatedLocation,
 	rowDepth,
@@ -493,10 +499,12 @@ export const TimelineEffectPropItem: React.FC<{
 		effectIndex: field.effectIndex,
 	});
 
-	const propStatus =
+	const propStatus = withKeyframeTiming(
 		effectStatus.type === 'can-update-effect'
 			? (effectStatus.props?.[field.key] ?? null)
-			: null;
+			: null,
+		keyframeTiming,
+	);
 	const resolvedKeyframeDisplayOffset = getKeyframeDisplayOffset({
 		propStatus,
 		keyframeDisplayOffset,
@@ -509,7 +517,11 @@ export const TimelineEffectPropItem: React.FC<{
 	}, [getEffectDragOverrides, nodePath, field.effectIndex, field.key]);
 
 	const keyframable =
-		!(propStatus?.status === 'static' && propStatus.canKeyframe === false) &&
+		!(
+			propStatus?.status === 'static' &&
+			propStatus.canKeyframe === false &&
+			propStatus.keyframeUnavailableReason === undefined
+		) &&
 		isSchemaFieldKeyframable({
 			schema: field.effectSchema,
 			key: field.key,
@@ -551,9 +563,7 @@ export const TimelineEffectPropItem: React.FC<{
 		[field.effectSchema, field.fieldSchema, field.key, propStatus],
 	);
 
-	const canShowReset =
-		previewServerState.type === 'connected' &&
-		(reset.canReset || reset.reason === 'already-default');
+	const canReset = previewServerState.type === 'connected' && reset.canReset;
 
 	const onReset = useCallback(() => {
 		if (!reset.canReset || previewServerState.type !== 'connected') {
@@ -638,7 +648,7 @@ export const TimelineEffectPropItem: React.FC<{
 				keyHint: null,
 				label: 'Reset',
 				leftItem: null,
-				disabled: !canShowReset,
+				disabled: !canReset,
 				onClick: onReset,
 				quickSwitcherLabel: null,
 				subMenu: null,
@@ -646,7 +656,7 @@ export const TimelineEffectPropItem: React.FC<{
 			},
 		];
 	}, [
-		canShowReset,
+		canReset,
 		dragOverrideValue,
 		field.effectIndex,
 		field.fieldSchema.default,

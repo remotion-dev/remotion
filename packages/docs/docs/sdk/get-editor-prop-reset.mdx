@@ -148,7 +148,7 @@ An `EditorPropReset` object with the following properties. It only contains plai
 
 ### canReset
 
-Whether resetting the prop changes something.
+Whether resetting the prop changes the source code. This is also `true` if the default is written in the source code, for example `opacity: 1`: the reset removes it.
 
 ### updates
 
@@ -156,7 +156,7 @@ Only set if `canReset` is `true`. An array of [`EditorPropUpdate`](/docs/sdk/get
 
 The first item is the prop itself. Resetting `style.borderRadius` of a layer also resets the four corners, such as `style.borderTopLeftRadius`.
 
-If the default of the field is `null`, the reset writes `null` into the source code, for example `freeze={null}`. To remove the prop instead, replace the `value` of the item with `undefined`.
+The reset removes the prop from the source code. If the default of the field is `null`, the `value` of the item is `undefined`.
 
 To show the reset of a layer prop before the source code is updated, pass `{type: 'static', value}` with the `value` of every item to [`controller.optimisticValues.set()`](/docs/sdk/create-editor-controller#optimisticvalues). For `playbackRate`, this previews the speed but not the moved keyframes. Parameters of effects cannot be previewed this way.
 
@@ -170,7 +170,7 @@ Only set if `canReset` is `false`. A code that says why the prop cannot be reset
 | `computed`        | The value is an expression that cannot be edited.                                                                                     |
 | `no-default`      | The [`default`](/docs/interactivity-schema#default) of the field is `undefined`. An exception is `premountFor` of a layer, see below. |
 | `keyframed`       | `premountFor` of a layer has keyframes.                                                                                               |
-| `already-default` | The prop is not set, or the default or `null` is written in the source code.                                                          |
+| `already-default` | The prop is not set in the source code, or the `children` text of a layer is already the default.                                     |
 
 `premountFor` of a layer has no default in the schema, because an element without this prop uses the default of the preview. It is reset by removing it.
 
