@@ -112,7 +112,7 @@ export const updateDefaultPropsHandler: ApiHandler<
 						true,
 					)
 				: null;
-			return {success: true, ...(nodePathMutation ? {nodePathMutation} : {})};
+			return {success: true, nodePathMutation};
 		} catch (err) {
 			return {
 				success: false,

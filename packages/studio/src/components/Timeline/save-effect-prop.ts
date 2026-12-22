@@ -188,8 +188,7 @@ export const saveEffectProp = (input: SaveEffectPropInput): Promise<void> => {
 		setPropStatuses,
 		applyOptimistic: update.applyOptimistic,
 		applyServerResponse: (previous, {sequenceNodePath, status}) =>
-			update.optimistic ||
-			!isSameEffectHost(nodePath, sequenceNodePath ?? nodePath)
+			update.optimistic || !isSameEffectHost(nodePath, sequenceNodePath)
 				? previous
 				: update.applyResponse(previous, status),
 		apiCall: () =>

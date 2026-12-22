@@ -322,16 +322,7 @@ export type UpdateDefaultPropsRequest = {
 	symbolicatedStack: SymbolicatedStackFrame | null;
 };
 
-export type UpdateDefaultPropsResponse =
-	| {
-			success: true;
-			nodePathMutation?: SequenceNodePathMutation | null;
-	  }
-	| {
-			success: false;
-			reason: string;
-			stack: string;
-	  };
+export type UpdateDefaultPropsResponse = CompositionEditResponse;
 
 export type UndoRedoNavigation = {
 	undoRoute: string;
@@ -672,7 +663,7 @@ export type SaveSequencePropsResponse =
 	| {
 			canUpdate: true;
 			results: SaveSequencePropsResult[];
-			nodePathMutation?: SequenceNodePathMutation | null;
+			nodePathMutation: SequenceNodePathMutation | null;
 	  }
 	| {
 			canUpdate: false;
@@ -700,8 +691,8 @@ export type SaveEffectPropsRequest =
 	  });
 
 export type SaveEffectPropsResponse = CanUpdateEffectPropsResponse & {
-	sequenceNodePath?: SequencePropsSubscriptionKey;
-	nodePathMutation?: SequenceNodePathMutation | null;
+	sequenceNodePath: SequencePropsSubscriptionKey;
+	nodePathMutation: SequenceNodePathMutation | null;
 };
 
 type WithoutClientId<T> = T extends unknown ? Omit<T, 'clientId'> : never;
@@ -723,7 +714,7 @@ export type SaveMultipleEffectPropsResult = {
 
 export type SaveMultipleEffectPropsResponse = {
 	results: SaveMultipleEffectPropsResult[];
-	nodePathMutation?: SequenceNodePathMutation | null;
+	nodePathMutation: SequenceNodePathMutation | null;
 };
 
 export type MeasuredCanvasSize = {
@@ -931,7 +922,7 @@ export type AddEffectKeyframeRequest = {
 	clientId: string;
 };
 
-export type AddEffectKeyframeResponse = SaveEffectPropsResponse;
+export type AddEffectKeyframeResponse = CanUpdateEffectPropsResponse;
 
 export type AddEffectKeyframe = Omit<AddEffectKeyframeRequest, 'clientId'>;
 

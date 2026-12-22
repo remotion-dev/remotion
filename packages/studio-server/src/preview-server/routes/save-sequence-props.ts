@@ -778,6 +778,6 @@ export const saveSequencePropsHandler: ApiHandler<
 		return {
 			canUpdate: true,
 			results,
-			...(nodePathMutation ? {nodePathMutation} : {}),
+			nodePathMutation,
 		};
 	});

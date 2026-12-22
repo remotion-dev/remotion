@@ -154,7 +154,7 @@ export const saveEffectPropsHandler: ApiHandler<
 		const jsx = findJsxElementAtNodePath(ast, updatedNodePath);
 		const target = {
 			sequenceNodePath: {...sequenceNodePath, nodePath: updatedNodePath},
-			...(nodePathMutation ? {nodePathMutation} : {}),
+			nodePathMutation,
 		};
 		if (!jsx) {
 			return {

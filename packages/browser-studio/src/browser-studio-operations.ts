@@ -1677,13 +1677,11 @@ const createBoundBrowserStudioOperations = (
 			return {
 				...status,
 				sequenceNodePath,
-				...(nodePathMutation ? {nodePathMutation} : {}),
+				nodePathMutation,
 			};
 		},
-		saveMultipleEffectProps: async (request) => {
-			const {results, nodePathMutation} = saveEffectPropEdits(request.edits);
-			return nodePathMutation ? {results, nodePathMutation} : {results};
-		},
+		saveMultipleEffectProps: async (request) =>
+			saveEffectPropEdits(request.edits),
 	};
 
 	const packageInstallation: BrowserStudioPackageInstallationOperations = {
@@ -2615,7 +2613,7 @@ const createBoundBrowserStudioOperations = (
 					mutate: (current) => applyCodemodChanges(current, result.changes),
 				});
 
-				return {success: true, ...(nodePathMutation ? {nodePathMutation} : {})};
+				return {success: true, nodePathMutation};
 			} catch (error) {
 				return {
 					success: false,
@@ -3288,7 +3286,7 @@ const createBoundBrowserStudioOperations = (
 							project: result.project,
 						})
 					: {canUpdate: true as const, props: {}, results: []});
-			return nodePathMutation ? {...response, nodePathMutation} : response;
+			return {...response, nodePathMutation};
 		},
 		resetHistory: session.resetHistory,
 		splitVideoFromAudio,

@@ -303,5 +303,5 @@ export const saveMultipleEffectPropsHandler: ApiHandler<
 
 		printUndoHint(logLevel);
 
-		return nodePathMutation ? {results, nodePathMutation} : {results};
+		return {results, nodePathMutation};
 	});
