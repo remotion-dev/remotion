@@ -1,16 +1,21 @@
-import {AbsoluteFill, useCurrentFrame} from 'remotion';
+import {AbsoluteFill, useCurrentFrame, useVideoConfig} from 'remotion';
 
 const CaptionedCanvas = () => {
 	const frame = useCurrentFrame();
+	const config = useVideoConfig();
+	// Removing 300 × 200 keeps each edge at the same subpixel offset at 118%.
+	const compact = config.width === 200;
+	const width = compact ? 148 : 448;
+	const height = compact ? 52 : 252;
 	return (
 		<AbsoluteFill style={{backgroundColor: '#152344'}}>
 			<div
 				style={{
 					position: 'absolute',
-					left: 96,
-					top: 54,
-					width: 448,
-					height: 252,
+					left: (config.width - width) / 2,
+					top: (config.height - height) / 2,
+					width,
+					height,
 					overflow: 'hidden',
 					backgroundColor: frame === 4 ? '#a03' : undefined,
 					transform: `scale(${frame < 4 ? 1 + frame * 0.09 : 1.18})`,
@@ -21,12 +26,17 @@ const CaptionedCanvas = () => {
 						if (!el) return;
 						const ctx = el.getContext('2d')!;
 						ctx.fillStyle = '#ffc150';
-						ctx.fillRect(0, 0, 448, 252);
+						ctx.fillRect(0, 0, width, height);
 						ctx.fillStyle = '#00aaaa';
-						ctx.fillRect(60, 45, 300, 150);
+						ctx.fillRect(
+							compact ? 20 : 60,
+							compact ? 10 : 45,
+							compact ? 100 : 300,
+							compact ? 30 : 150,
+						);
 					}}
-					width={448}
-					height={252}
+					width={width}
+					height={height}
 					style={{display: 'block', objectFit: frame >= 8 ? 'fill' : 'cover'}}
 				/>
 				{(frame >= 5 && frame < 8) || frame >= 12 ? (

@@ -563,7 +563,7 @@ test.runIf(server.browser === 'chromium').each([2, 4])(
 	'samples a zoomed canvas with a caption on frame %i',
 	async (frame) => {
 		await expectNativePixels({
-			composition: captionedCanvas,
+			composition: {...captionedCanvas, width: 200, height: 100},
 			frame,
 			scale: 1,
 		});
