@@ -13,6 +13,7 @@ import type {
 	EffectClipboardParam,
 	EffectClipboardPasteType,
 	EffectClipboardSnapshot,
+	SequenceNodePathRemapping,
 } from '@remotion/studio-shared';
 import type {NodePath} from 'ast-types';
 import type {ExpressionKind} from 'ast-types/lib/gen/kinds';
@@ -24,6 +25,10 @@ import {
 	captureFunctionSourceSnapshots,
 	getFunctionSourceEditsForPrependedStatements,
 } from './function-source-edits';
+import {
+	captureJsxNodePaths,
+	getNodePathRemappings,
+} from './get-node-path-remappings';
 import {printJsxOpeningElement} from './print-jsx';
 import {recastLocToOffset} from './recast-loc-to-offset';
 import {findJsxElementAtNodePath} from './sequence-props';
@@ -602,6 +607,7 @@ export const reorderEffects = ({
 	toIndex: number;
 } & EffectSourceStyleOptions): {
 	output: string;
+	nodePathRemappings: SequenceNodePathRemapping[];
 	formatted: boolean;
 	effectLabel: string;
 	logLine: number;
@@ -649,6 +655,7 @@ export const reorderEffects = ({
 		});
 
 	trackOpeningElement({jsx, snapshots});
+	const captured = captureJsxNodePaths(ast);
 	const moving = array.elements.filter((_, index) =>
 		fromIndices.includes(index),
 	);
@@ -657,13 +664,16 @@ export const reorderEffects = ({
 	);
 	array.elements.splice(toIndex, 0, ...moving);
 
+	const output = getEffectSourceOutput({
+		ast,
+		input,
+		prettierConfigOverride: prettierConfigOverride ?? null,
+		snapshots,
+	});
+	const {nodePathRemappings} = getNodePathRemappings({ast, captured, output});
 	return {
-		output: getEffectSourceOutput({
-			ast,
-			input,
-			prettierConfigOverride: prettierConfigOverride ?? null,
-			snapshots,
-		}),
+		output,
+		nodePathRemappings,
 		formatted: true,
 		effectLabel: targets.map((target) => `${target.callee}()`).join(', '),
 		logLine: targets[0].node.loc?.start.line ?? jsx.loc?.start.line ?? 1,
