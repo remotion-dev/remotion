@@ -78,6 +78,7 @@ export const useSequencePropsSubscription = ({
 	const {previewServerState: state} = useContext(StudioServerConnectionCtx);
 	const pendingDeletions = Internals.usePendingSequenceDeletions();
 	const [refreshToken, setRefreshToken] = useState(0);
+	const recoverFromLocation = useRef(false);
 	const remappedSource = useRef<{
 		nodePath: SequenceNodePath;
 		stack: string | null;
@@ -292,10 +293,13 @@ export const useSequencePropsSubscription = ({
 
 		const nodePathAtResubscribe =
 			overrideIdToNodePathMappingsRef.current[overrideId] ?? null;
+		const mappedNodePath = preferMappedNodePath
+			? (nodePathAtResubscribe?.nodePath ?? null)
+			: null;
 		const requestedNodePath =
 			remappedSource.current?.stack === stack
 				? remappedSource.current.nodePath
-				: null;
+				: mappedNodePath;
 		remappedSource.current = null;
 
 		const liveStack = hasSourceOnlyRemappings(locationSource)
@@ -309,17 +313,17 @@ export const useSequencePropsSubscription = ({
 			componentIdentity,
 			effects,
 			sourceRevision: refresh.sourceRevision,
-			nodePath:
-				requestedNodePath ??
-				(preferMappedNodePath
-					? (nodePathAtResubscribe?.nodePath ?? null)
-					: null),
+			nodePath: recoverFromLocation.current ? null : requestedNodePath,
 			clientId,
 			stack:
 				stack !== null && liveStack?.startsWith(stack + compiledSourceFrame)
 					? liveStack
 					: stack,
 
+			onLost: () => {
+				recoverFromLocation.current = true;
+				setRefreshToken((token) => token + 1);
+			},
 			applyOnce: (result) => {
 				if (
 					!result.success ||
@@ -385,6 +389,7 @@ export const useSequencePropsSubscription = ({
 			},
 		});
 
+		recoverFromLocation.current = false;
 		subscription.current = {
 			identity,
 			sourceKey,

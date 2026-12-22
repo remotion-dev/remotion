@@ -70,6 +70,7 @@ type Entry = {
 type Subscriber = {
 	applyOnce: ApplyResult;
 	applyEach: ApplyResult;
+	onLost: () => void;
 	entry: Entry;
 	metadataKey: string;
 	revision: string | null;
@@ -186,6 +187,7 @@ const updateEntry = async (entry: Entry) => {
 					removeEntry(entry);
 					entry.state = 'lost';
 					unsubscribeFromSequenceProps(subscription).catch(() => {});
+					for (const listener of entry.listeners) listener.onLost();
 					break;
 				}
 
@@ -365,6 +367,7 @@ export const acquireSequencePropsSubscription = ({
 	clientId,
 	applyOnce,
 	applyEach,
+	onLost,
 
 	stack,
 }: {
@@ -379,6 +382,7 @@ export const acquireSequencePropsSubscription = ({
 	clientId: string;
 	applyOnce: ApplyResult;
 	applyEach: ApplyResult;
+	onLost: () => void;
 
 	stack: string | null;
 }): {
@@ -523,6 +527,7 @@ export const acquireSequencePropsSubscription = ({
 	const listener: Subscriber = {
 		applyOnce,
 		applyEach,
+		onLost,
 		entry,
 		metadataKey,
 		revision: sourceRevision,
