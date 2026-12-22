@@ -129,6 +129,21 @@ const Component = () => {
 						backgroundColor: 'yellow',
 					}}
 				/>
+				{/* A 17px tile puts every premultiplied channel on an integer. */}
+				<div
+					style={{
+						position: 'absolute',
+						left: 10,
+						top: 224,
+						width: 340,
+						height: 16,
+						backgroundColor: 'black',
+						backgroundImage: 'linear-gradient(90deg, #ff0000cc, #0000ff66)',
+						backgroundSize: '17px 100%',
+					}}
+				>
+					<div style={{width: 8, height: 8, backgroundColor: 'lime'}} />
+				</div>
 			</AbsoluteFill>
 		);
 	}

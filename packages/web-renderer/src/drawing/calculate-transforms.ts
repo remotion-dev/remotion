@@ -1767,7 +1767,18 @@ export const calculateTransforms = ({
 		return composeTransforms(transforms, true, measurement, offset);
 	};
 
+	const restore = () => {
+		for (const reset of toReset) reset();
+		toReset.length = 0;
+	};
+
 	return {
+		restore,
+		ownTransformOnly:
+			!hasMotionPath &&
+			transforms.length === 1 &&
+			transforms[0].element === element &&
+			!transforms[0].translate,
 		dimensions: snapReplacedBox ? paintBox : dimensions,
 		canSnapText,
 		getVerticalTextTranslation: () => {
@@ -1910,11 +1921,7 @@ export const calculateTransforms = ({
 				keepY ? box.height : snapTextOffset(box.bottom - y) - top,
 			);
 		},
-		[Symbol.dispose]: () => {
-			for (const reset of toReset) {
-				reset();
-			}
-		},
+		[Symbol.dispose]: restore,
 		nativeTransformOrigin,
 		computedStyle: elementComputedStyle,
 		opacity,
