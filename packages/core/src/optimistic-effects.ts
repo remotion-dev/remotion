@@ -84,6 +84,8 @@ type Entry = {
 };
 
 const entries = new Map<string, Entry>();
+// Copies of one layer (e.g. from .map()) share an entry. Only the first mounted copy reconciles it, or they would overwrite each other forever.
+const reconcilers = new Map<string, Set<object>>();
 const listeners = new Set<() => void>();
 const nodeListeners = new Map<string, Set<() => void>>();
 const installedMutations = new Set<string>();
@@ -678,6 +680,7 @@ export const OptimisticEffects = {
 			for (const operation of entry.operations)
 				if (operation.status === 'queued') operation.status = 'cancelled';
 		entries.clear();
+		reconcilers.clear();
 		OptimisticEffectPropStatuses.clear();
 		installedMutations.clear();
 		acknowledgedMutations.clear();
@@ -703,10 +706,19 @@ export const OptimisticEffects = {
 
 		if (keys.length > 0) publish(keys);
 	},
-	reconcile: (nodePath: NodePath, definitions: readonly Definition[]) => {
-		const entry = entries.get(keyForNode(nodePath));
+	reconcile: (
+		nodePath: NodePath,
+		definitions: readonly Definition[],
+		owner: object,
+	) => {
+		const key = keyForNode(nodePath);
+		const owners = reconcilers.get(key) ?? new Set<object>();
+		owners.add(owner);
+		reconcilers.set(key, owners);
+		const entry = entries.get(key);
 		if (
 			!entry ||
+			owners.values().next().value !== owner ||
 			entry.operations.some(
 				(operation) =>
 					operation.status === 'queued' || operation.status === 'acknowledged',
@@ -744,6 +756,19 @@ export const OptimisticEffects = {
 		entry.recipes = new Map(entry.compiled.map((item) => [item.id, item]));
 		update(entry);
 		publish([keyForNode(entry.nodePath)]);
+	},
+	keyForNode,
+	releaseReconcileOwner: (key: string, owner: object) => {
+		const owners = reconcilers.get(key);
+		if (!owners) return;
+		const wasFirst = owners.values().next().value === owner;
+		owners.delete(owner);
+		if (owners.size === 0) reconcilers.delete(key);
+		const entry = entries.get(key);
+		if (!wasFirst || owners.size === 0 || !entry) return;
+		// A new snapshot rerenders the remaining copies, so that the next one reconciles.
+		update(entry);
+		publish([key]);
 	},
 	projectEffects: (
 		nodePath: NodePath | null,

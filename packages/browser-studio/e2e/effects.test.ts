@@ -681,6 +681,30 @@ export const Layers: React.FC = () => (
 	await expect.poll(() => readPixels(studio)).toEqual([0.75, 0]);
 });
 
+test('instances of one layer with different effects open without an error', async ({
+	page,
+}) => {
+	const studio = await openLayers(
+		page,
+		`import React from 'react';
+import {brightness} from '@remotion/effects/brightness';
+import {Solid} from 'remotion';
+
+export const Layers: React.FC = () => (
+	<>
+		{[0, 1].map((i) => (
+			<Solid key={i} name="Twin" width={100} height={100} color="black" effects={i === 0 ? [brightness({amount: 0.5})] : []} />
+		))}
+	</>
+);
+`,
+		'Twin',
+	);
+	// The first copy is brightened, the second one stays black.
+	await expect.poll(() => readPixels(studio)).toEqual([0.5, 0]);
+	await expect(studio.getByText(/Maximum update depth/)).toHaveCount(0);
+});
+
 test('effects are copied, cut and pasted', async ({context, page}) => {
 	await context.grantPermissions(['clipboard-read', 'clipboard-write']);
 	const file = "/project/src/Editor's cut/Clipboard.tsx";
