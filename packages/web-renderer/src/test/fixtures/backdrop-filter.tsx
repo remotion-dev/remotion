@@ -752,13 +752,9 @@ export const scaledBackdrop = {
 	component: ScaledBackdrop,
 };
 
-export const blendedBackdrop = {
-	id: 'blended-backdrop',
-	width: 320,
-	height: 180,
-	durationInFrames: 1,
-	fps: 30,
-	component: () => (
+const BlendedBackdrop = () => {
+	const adjusted = useCurrentFrame() === 1;
+	return (
 		<AbsoluteFill
 			style={{background: 'linear-gradient(90deg, black 50%, white 50%)'}}
 		>
@@ -768,10 +764,13 @@ export const blendedBackdrop = {
 						key={mixBlendMode}
 						style={{
 							position: 'absolute',
-							left: 36,
+							left: adjusted ? (i === 0 ? 36.5 : -4) : 36,
 							top: 12 + i * 40,
 							width: 248,
 							height: 36,
+							...(adjusted && i >= 2
+								? {zoom: 2, left: 18, top: 6 + i * 20, width: 124, height: 18}
+								: {}),
 							backgroundColor: i % 2 ? '#136ac555' : '#136ac5',
 							backdropFilter: 'blur(12px)',
 							mixBlendMode,
@@ -780,5 +779,14 @@ export const blendedBackdrop = {
 				),
 			)}
 		</AbsoluteFill>
-	),
+	);
+};
+
+export const blendedBackdrop = {
+	id: 'blended-backdrop',
+	width: 320,
+	height: 180,
+	durationInFrames: 2,
+	fps: 30,
+	component: BlendedBackdrop,
 };

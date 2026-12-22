@@ -753,12 +753,12 @@ test.runIf(server.browser === 'chromium')(
 	},
 );
 
-test.runIf(server.browser === 'chromium')(
-	'blends the foreground against the blurred backdrop',
-	async () => {
+test.runIf(server.browser === 'chromium').each([0, 1])(
+	'blends the foreground against the blurred backdrop on frame %i',
+	async (frame) => {
 		await expectNativePixels({
 			composition: blendedBackdrop,
-			frame: 0,
+			frame,
 			scale: 1,
 		});
 	},

@@ -2,7 +2,7 @@ import {Internals, type LogLevel} from 'remotion';
 import {getBiggestBoundingClientRect} from '../get-biggest-bounding-client-rect';
 import type {InternalState} from '../internal-state';
 import {createLayer} from '../take-screenshot';
-import {splitAtTopLevel} from './background-image-rect';
+import {scalePixelLengths, splitAtTopLevel} from './background-image-rect';
 import {
 	calculateTransforms,
 	type ProjectedOrigin,
@@ -2381,10 +2381,25 @@ export const processNode = async ({
 			/Chrome\/|Chromium\//.test(navigator.userAgent)
 		) {
 			// Chromium filters the destination before blending the isolated foreground.
+			const box = transforms.snapGradientBox(
+				new DOMRect(
+					dimensions.left - parentRect.left,
+					dimensions.top - parentRect.top,
+					dimensions.width,
+					dimensions.height,
+				),
+				parentRect,
+				internalState.layoutTranslation,
+			);
+			const left = Math.max(0, box.left);
+			const top = Math.max(0, box.top);
 			await drawBackdropBlur({
 				context,
 				ownerDocument: element.ownerDocument,
-				filter: computedStyle.backdropFilter,
+				filter: scalePixelLengths(
+					computedStyle.backdropFilter,
+					element.currentCSSZoom ?? 1,
+				),
 				radius: 0,
 				tint: 'rgba(0, 0, 0, 0)',
 				border: null,
@@ -2395,10 +2410,10 @@ export const processNode = async ({
 				roundedBox: null,
 				colorState: internalState,
 				scale,
-				left: dimensions.left - parentRect.left,
-				top: dimensions.top - parentRect.top,
-				width: dimensions.width,
-				height: dimensions.height,
+				left,
+				top,
+				width: Math.min(context.canvas.width, box.right) - left,
+				height: Math.min(context.canvas.height, box.bottom) - top,
 			});
 		}
 
