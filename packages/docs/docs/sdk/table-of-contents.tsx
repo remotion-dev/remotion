@@ -142,6 +142,22 @@ export const TableOfContents: React.FC = () => {
 					<strong>getTimelineKeyframeDeletions()</strong>
 					<div>Delete the selected keyframes</div>
 				</TOCItem>
+				<TOCItem link="/docs/sdk/get-effect-catalog">
+					<strong>getEffectCatalog()</strong>
+					<div>List the effects that can be added</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/get-effect-addition">
+					<strong>getEffectAddition()</strong>
+					<div>Check whether a layer can get an effect</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/get-timeline-effect-deletion">
+					<strong>getTimelineEffectDeletion()</strong>
+					<div>Delete the selected effects</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/get-timeline-effect-reorder-selection">
+					<strong>getTimelineEffectReorderSelection()</strong>
+					<div>Find the effects that move together</div>
+				</TOCItem>
 				<TOCItem link="/docs/sdk/get-editor-keyframe-easing-segments">
 					<strong>getEditorKeyframeEasingSegments()</strong>
 					<div>Describe the segments between keyframes on the timeline</div>
@@ -149,6 +165,30 @@ export const TableOfContents: React.FC = () => {
 				<TOCItem link="/docs/sdk/get-editor-keyframe-easing-change">
 					<strong>getEditorKeyframeEasingChange()</strong>
 					<div>Set the easing between two keyframes</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/get-timeline-keyframe-easing">
+					<strong>getTimelineKeyframeEasing()</strong>
+					<div>Read the easing of a selected segment</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/get-timeline-keyframe-easing-fields">
+					<strong>getTimelineKeyframeEasingFields()</strong>
+					<div>Split an easing into the values of an editor</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/timeline-keyframe-easing-limits">
+					<strong>timelineKeyframeEasingLimits</strong>
+					<div>The ranges of the bezier and spring fields</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/get-timeline-keyframe-easing-to-write">
+					<strong>getTimelineKeyframeEasingToWrite()</strong>
+					<div>Prepare an edited easing for the source</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/are-timeline-keyframe-easings-equal">
+					<strong>areTimelineKeyframeEasingsEqual()</strong>
+					<div>Compare two easings</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/get-timeline-keyframe-easing-function">
+					<strong>getTimelineKeyframeEasingFunction()</strong>
+					<div>Get the function of an easing to draw its curve</div>
 				</TOCItem>
 				<TOCItem link="/docs/sdk/get-editor-keyframe-settings">
 					<strong>getEditorKeyframeSettings()</strong>

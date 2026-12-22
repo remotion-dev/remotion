@@ -1,59 +1,129 @@
 import {getBiggestBoundingClientRect} from '../get-biggest-bounding-client-rect';
 import {splitAtTopLevel} from './background-image-rect';
 import {getWiderRectAndExpand} from './clamp-rect-to-parent-bounds';
+import {makeColorFilter} from './draw-backdrop-filter';
+import {
+	getFilterOrigin,
+	localizeFilterRegion,
+	getSvgFilterZoom,
+} from './filter-coordinates';
 import {parseFilterOutsets} from './filter-outsets';
 import {getLinearLayers} from './linear-layers';
 import {getSvgFilterGeometry, rebaseSvgFilter} from './svg-filter-geometry';
 import {needsCjkFilterGroup} from './text/cjk';
 
+// A precomposed leaf can contain multiple paints even without element children.
+// Give it the same raster budget and shadow padding as a subtree.
+// Drop shadows, SVG references and the image fallback already have
+// dedicated surface sizing.
+export const isCanvasFilterGroup = (element: Element, filter: string) =>
+	element instanceof HTMLElement &&
+	'filter' in OffscreenCanvasRenderingContext2D.prototype &&
+	!filter.includes('url(') &&
+	!filter.includes('drop-shadow(');
+
 /**
  * Gets the precompose rect for an element with a filter that requires precompositing.
  * Expands the element's bounding rect (including all children) to accommodate drop-shadow spread.
  */
-export const getPrecomposeRectForFilter = ({
+export const getFilterRects = ({
+	projected,
+	filterRoot,
 	element,
 	filter,
+	omitShadow,
 }: {
+	projected: boolean;
+	omitShadow: ((shadow: DOMRect) => boolean) | null;
+	filterRoot: Element | null;
 	element: HTMLElement | SVGElement;
 	filter: string;
-}): DOMRect => {
+}) => {
 	// Use getBiggestBoundingClientRect to include all children that may overflow
+	const expands = filter.includes('blur(') || filter.includes('drop-shadow(');
 	const elementRect = getBiggestBoundingClientRect(
 		element,
-		'subtree',
-		true,
-		// A stacked background also forces the entire subtree into this layer.
-		element.hasChildNodes() &&
-			getLinearLayers(getComputedStyle(element)) !== null
+		{
+			includePaintOutsets: true,
+			scope: projected ? 'projected-subtree' : 'subtree',
+			filterRoot,
+		},
+		// Include full shadow ink on zoomed filters, even on a leaf. Extra
+		// text padding on ordinary groups can exceed WebKit's filter limit.
+		isCanvasFilterGroup(element, filter) ||
+			(expands && (element.currentCSSZoom ?? 1) !== 1) ||
+			(element.hasChildNodes() &&
+				getLinearLayers(getComputedStyle(element)) !== null)
 			? 'stacked-gradient'
-			: needsCjkFilterGroup(element, filter),
+			: !('filter' in OffscreenCanvasRenderingContext2D.prototype) ||
+					needsCjkFilterGroup(element, filter) ||
+					(expands && element.childElementCount > 0 && 'zoomed'),
 	);
+	// WebKit pads its filter bitmap even after cropping. Avoid reserving
+	// the gap to an entirely offscreen sharp shadow. A filter chain may
+	// move that shadow back into view, so only consider a single operation.
+	if (
+		omitShadow &&
+		filter.startsWith('drop-shadow(') &&
+		splitAtTopLevel(filter, ' ').length === 1
+	) {
+		const [dx, dy, blur = 0] = splitAtTopLevel(
+			filter.slice('drop-shadow('.length, -1),
+			' ',
+		)
+			.filter((value) => value.endsWith('px'))
+			.map((value) => parseFloat(value));
+		if (
+			blur === 0 &&
+			Number.isFinite(dx) &&
+			Number.isFinite(dy) &&
+			omitShadow(
+				new DOMRect(
+					elementRect.left + dx,
+					elementRect.top + dy,
+					elementRect.width,
+					elementRect.height,
+				),
+			)
+		)
+			return {input: elementRect, output: elementRect};
+	}
+
 	const expansion = parseFilterOutsets(filter);
 	const bounds = element.getBoundingClientRect();
 	const geometry = getSvgFilterGeometry({
+		zoom: getSvgFilterZoom(element),
 		filter,
 		ownerDocument: element.ownerDocument,
 		width: bounds.width,
 		height: bounds.height,
 	});
 	if (geometry) {
-		return getWiderRectAndExpand({
-			firstRect: elementRect,
-			secondRect: new DOMRect(
-				bounds.left + geometry.rect.left,
-				bounds.top + geometry.rect.top,
-				geometry.rect.width,
-				geometry.rect.height,
-			),
-		});
+		if (!('filter' in CanvasRenderingContext2D.prototype))
+			localizeFilterRegion(geometry, getFilterOrigin(bounds, filterRoot));
+		return {
+			input: elementRect,
+			output: getWiderRectAndExpand({
+				firstRect: elementRect,
+				secondRect: new DOMRect(
+					bounds.left + geometry.rect.left,
+					bounds.top + geometry.rect.top,
+					geometry.rect.width,
+					geometry.rect.height,
+				),
+			}),
+		};
 	}
 
-	return new DOMRect(
-		elementRect.left - expansion.left,
-		elementRect.top - expansion.top,
-		elementRect.width + expansion.left + expansion.right,
-		elementRect.height + expansion.top + expansion.bottom,
-	);
+	return {
+		input: elementRect,
+		output: new DOMRect(
+			elementRect.left - expansion.left,
+			elementRect.top - expansion.top,
+			elementRect.width + expansion.left + expansion.right,
+			elementRect.height + expansion.top + expansion.bottom,
+		),
+	};
 };
 
 /**
@@ -118,13 +188,20 @@ export const applySvgFilterToPrecomposedCanvas = ({
 	// Only graphs with qualified geometry use this document-backed stage.
 	// Leave other URL filters on the existing draw path without cropping input.
 	const geometry = getSvgFilterGeometry({
+		zoom: null,
 		filter,
 		ownerDocument,
 		width: sourceRect.width / scale,
 		height: sourceRect.height / scale,
 	});
 	if (!geometry) return null;
-	const rebased = rebaseSvgFilter({geometry, scale, ownerDocument});
+	const rebased = rebaseSvgFilter({
+		geometry,
+		scale,
+		ownerDocument,
+		primitiveOrigin: null,
+		detached: false,
+	});
 	const canvas = ownerDocument.createElement('canvas');
 	canvas.width = rebased.width;
 	canvas.height = rebased.height;
@@ -137,7 +214,12 @@ export const applySvgFilterToPrecomposedCanvas = ({
 	try {
 		const context = canvas.getContext('2d');
 		if (!context) throw new Error('Could not get SVG filter context');
-		context.filter = rebased.filter;
+		using color =
+			geometry.operations.length > 1 &&
+			/Chrome\/|Chromium\//.test(navigator.userAgent)
+				? makeColorFilter(ownerDocument, rebased.filter)
+				: null;
+		context.filter = color?.filter ?? rebased.filter;
 		context.drawImage(
 			source,
 			-sourceRect.left - rebased.left,

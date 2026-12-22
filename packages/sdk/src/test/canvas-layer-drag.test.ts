@@ -31,6 +31,7 @@ const getMove = (positions: Record<string, [number, number]>): Move => ({
 			type: 'static' as const,
 			value: `${x}px ${y}px`,
 			defaultValue: '0px 0px',
+			percentageBasis: null,
 		},
 	})),
 	reasons: Object.keys(positions).map(() => null),

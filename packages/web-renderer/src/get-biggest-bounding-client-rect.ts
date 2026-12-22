@@ -1,21 +1,44 @@
 import {
+	calculateObjectFit,
+	getVisibleOverflow,
+	parseObjectFit,
+} from './drawing/calculate-object-fit';
+import {
 	calculateTransforms,
 	getIndividualTranslateZ,
 } from './drawing/calculate-transforms';
-import {getWiderRectAndExpand} from './drawing/clamp-rect-to-parent-bounds';
+import {
+	getWiderRect,
+	getWiderRectAndExpand,
+} from './drawing/clamp-rect-to-parent-bounds';
 import {
 	getBoxShadowBlurMargin,
-	parseBoxShadow,
+	getLayoutShadows,
 } from './drawing/draw-box-shadow';
 import {parseOutlineOffset, parseOutlineWidth} from './drawing/draw-outline';
+import {
+	getFilterOrigin,
+	localizeFilterRegion,
+	getSvgFilterZoom,
+} from './drawing/filter-coordinates';
 import {parseFilterOutsets} from './drawing/filter-outsets';
+import {
+	getGeneratedOverflow,
+	hasGeneratedBoxes,
+} from './drawing/generated-boxes';
+import {getContentBox} from './drawing/get-padding-box';
 import {MAX_SCALE_FACTOR} from './drawing/get-pretransform-rect';
 import {
 	canApplyCssTransforms,
 	hasAnyTransformCssValue,
 } from './drawing/has-transform';
 import {makeDOMMatrix} from './drawing/make-dom-matrix';
-import {clipsSubtree, parseOverflowClipMargin} from './drawing/overflow-clip';
+import {isPlainBox} from './drawing/opacity';
+import {
+	hasScrollableOverflow,
+	clipsSubtree,
+	parseOverflowClipMargin,
+} from './drawing/overflow-clip';
 import {getSvgFilterGeometry} from './drawing/svg-filter-geometry';
 import {cjk} from './drawing/text/cjk';
 import {parseTextShadow} from './drawing/text/parse-text-shadow';
@@ -67,6 +90,11 @@ const getTextOverflowForLineHeight = (
 	return {top: overflow, bottom: overflow};
 };
 
+const establishesFilterCoordinates = (style: CSSStyleDeclaration) =>
+	hasAnyTransformCssValue(style) ||
+	Boolean(style.translate && style.translate !== 'none') ||
+	Boolean(style.offsetPath && style.offsetPath !== 'none');
+
 const localMatrix = (style: CSSStyleDeclaration) => {
 	let local = makeDOMMatrix(
 		style.transform === 'none' ? undefined : style.transform,
@@ -82,24 +110,13 @@ const localMatrix = (style: CSSStyleDeclaration) => {
 	return z ? new DOMMatrix().translate(0, 0, z).multiply(local) : local;
 };
 
-const getInkMatrix = (root: Element, span: Element) => {
-	let matrix = new DOMMatrix();
-	for (
-		let node: Element | null = span;
-		node && node !== root;
-		node = node.parentElement
-	) {
-		const style = getComputedStyle(node);
-		if (canApplyCssTransforms({element: node, computedStyle: style}))
-			matrix = localMatrix(style).multiply(matrix);
-	}
-
-	return matrix;
-};
-
 // Include only transforms below the capture root. Measuring the actual
 // local border box also handles auto-sized inline boxes and fractional sizes.
-const measureInkPlane = (root: Element, element: Element) => {
+const measureInkPlane = (
+	root: Element,
+	element: Element,
+	filterRoot: Element | null,
+) => {
 	if (
 		!(root instanceof HTMLElement || root instanceof SVGElement) ||
 		!(element instanceof HTMLElement || element instanceof SVGElement)
@@ -111,6 +128,8 @@ const measureInkPlane = (root: Element, element: Element) => {
 	using _rootTransform =
 		hasAnyTransformCssValue(style) || style.translate !== 'none'
 			? calculateTransforms({
+					layoutTranslation: null,
+					filterHandled: null,
 					textMeasurement: null,
 					element: root,
 					rootElement: root,
@@ -119,13 +138,44 @@ const measureInkPlane = (root: Element, element: Element) => {
 				})
 			: null;
 	using measurement = calculateTransforms({
+		layoutTranslation: null,
+		filterHandled: null,
 		textMeasurement: null,
 		element,
 		rootElement: root,
 		transformStyleCache: new WeakMap(),
 		isolated: false,
 	});
-	return {rect: measurement.dimensions, matrix: measurement.totalMatrix};
+	// Sample both rectangles before disposing the transform measurements.
+	return {
+		rect: measurement.dimensions,
+		matrix: measurement.totalMatrix,
+		origin: filterRoot
+			? getFilterOrigin(measurement.dimensions, filterRoot)
+			: null,
+	};
+};
+
+const getInkMatrix = (root: Element, span: Element) => {
+	let matrix = new DOMMatrix();
+	for (
+		let node: Element | null = span;
+		node && node !== root;
+		node = node.parentElement
+	) {
+		const style = getComputedStyle(node);
+		// Motion paths rotate the local axes before the authored transform.
+		// Use the painter's full measurement only when the chain needs it.
+		if (style.offsetPath && style.offsetPath !== 'none') {
+			const plane = measureInkPlane(root, span, null);
+			if (plane) return plane.matrix;
+		}
+
+		if (canApplyCssTransforms({element: node, computedStyle: style}))
+			matrix = localMatrix(style).multiply(matrix);
+	}
+
+	return matrix;
 };
 
 const transformOutsets = (
@@ -137,7 +187,7 @@ const transformOutsets = (
 	// Under perspective a displacement depends on where it starts.
 	// Project the border box and its ink separately, including the origin.
 	if (!matrix.is2D) {
-		const plane = measureInkPlane(root, node);
+		const plane = measureInkPlane(root, node, null);
 		if (plane) {
 			const {rect} = plane;
 			const before = transformDOMRect(plane);
@@ -216,6 +266,57 @@ const getInkPadding = (
 	};
 };
 
+const getFittedInk = (
+	root: Element,
+	node: HTMLImageElement | HTMLCanvasElement,
+	style: CSSStyleDeclaration,
+	rect: DOMRect,
+) => {
+	const visibleOverflow = getVisibleOverflow(
+		style,
+		node.ownerDocument.defaultView?.navigator.userAgent ?? '',
+	);
+	if (!visibleOverflow) return null;
+	const intrinsicSize =
+		node instanceof HTMLImageElement
+			? {width: node.naturalWidth, height: node.naturalHeight}
+			: node;
+	if (!intrinsicSize.width || !intrinsicSize.height) return null;
+
+	// The root transform is applied when compositing the entire layer.
+	const plane =
+		node === root
+			? {rect, matrix: new DOMMatrix()}
+			: measureInkPlane(root, node, null);
+	if (!plane?.matrix.is2D) return null;
+	const zoom = node.currentCSSZoom ?? 1;
+	const containerSize = getContentBox(plane.rect, style, zoom);
+	if (containerSize.width <= 0 || containerSize.height <= 0) return null;
+	const {destX, destY, destWidth, destHeight} = calculateObjectFit({
+		objectFit: parseObjectFit(style.objectFit),
+		objectPosition: style.objectPosition,
+		visibleOverflow,
+		quantizePosition: null,
+		snapOrigin: null,
+		contentOffset: null,
+		zoom,
+		intrinsicSize,
+		containerSize,
+	});
+	if (destWidth <= 0 || destHeight <= 0) return null;
+	if (
+		destX >= plane.rect.left &&
+		destY >= plane.rect.top &&
+		destX + destWidth <= plane.rect.right &&
+		destY + destHeight <= plane.rect.bottom
+	)
+		return null;
+	return transformDOMRect({
+		matrix: plane.matrix,
+		rect: new DOMRect(destX, destY, destWidth, destHeight),
+	});
+};
+
 // A local axis need not line up with the capture axes under transforms.
 const hasTransformedAncestorOrSelf = (element: Element) => {
 	for (let node: Element | null = element; node; node = node.parentElement) {
@@ -229,19 +330,32 @@ const hasTransformedAncestorOrSelf = (element: Element) => {
 
 export const getBiggestBoundingClientRect = (
 	element: HTMLElement | SVGElement,
-	scope: 'root' | 'subtree',
-	includePaintOutsets = true,
-	includeDescendantFilters: boolean | 'stacked-gradient' = false,
+	{
+		scope,
+		includePaintOutsets,
+		filterRoot: inheritedFilterRoot,
+	}: {
+		scope: 'root' | 'subtree' | 'rotated-subtree' | 'projected-subtree';
+		includePaintOutsets: boolean;
+		filterRoot: Element | null;
+	},
+	filterMode: boolean | 'stacked-gradient' | 'zoomed' = false,
 ) => {
 	const treeWalker = document.createTreeWalker(
 		element,
 		NodeFilter.SHOW_ELEMENT,
 	);
 	const range = document.createRange();
+	// Even an unzoomed layer can contain filters with zoomed outsets.
+	// Find them in the same walk without adding text padding to ordinary layers.
+	const includeDescendantFilters = filterMode === 'zoomed' ? false : filterMode;
 	const allowOverhang =
 		includeDescendantFilters === 'stacked-gradient' ||
 		(includeDescendantFilters && cjk.test(element.textContent ?? ''));
-	const filteredSubtrees = includeDescendantFilters ? new Set<Element>() : null;
+	// A false entry tracks an unzoomed filter until a zoomed descendant
+	// needs its outsets. A true entry includes the filter for the entire subtree.
+	const filteredSubtrees = filterMode ? new Map<Element, boolean>() : null;
+	let rootFilterSpace = inheritedFilterRoot;
 	let mostLeft = Infinity;
 	let mostTop = Infinity;
 	let mostRight = -Infinity;
@@ -251,10 +365,20 @@ export const getBiggestBoundingClientRect = (
 
 	while (true) {
 		const computedStyle = getComputedStyle(treeWalker.currentNode as Element);
+		// The capture root establishes filter coordinates, but its matrix is
+		// already accounted for outside the descendant outsets.
+		if (filteredSubtrees && treeWalker.currentNode === element) {
+			if (
+				establishesFilterCoordinates(computedStyle) &&
+				canApplyCssTransforms({computedStyle, element})
+			)
+				rootFilterSpace = element;
+		}
+
 		// A hidden subtree has no layout box. Its empty client rect would
 		// extend a distant filter surface all the way to the viewport origin.
 		if (
-			includeDescendantFilters === 'stacked-gradient' &&
+			filterMode &&
 			treeWalker.currentNode !== element &&
 			computedStyle.display === 'none'
 		) {
@@ -284,15 +408,73 @@ export const getBiggestBoundingClientRect = (
 				: 0;
 		let outline = {left: extent, right: extent, top: extent, bottom: extent};
 		const currentElement = treeWalker.currentNode as Element;
-		let rect = boxless ? null : currentElement.getBoundingClientRect();
+		const transparentWrapper =
+			scope === 'projected-subtree' &&
+			currentElement !== element &&
+			currentElement instanceof HTMLDivElement &&
+			currentElement.childNodes.length === 1 &&
+			currentElement.firstElementChild &&
+			computedStyle.opacity !== '1' &&
+			computedStyle.filter === 'none' &&
+			computedStyle.backgroundColor === 'rgba(0, 0, 0, 0)' &&
+			computedStyle.overflow === 'visible' &&
+			isPlainBox(currentElement, computedStyle) &&
+			!hasGeneratedBoxes(currentElement);
+		let rect =
+			boxless || transparentWrapper
+				? null
+				: currentElement.getBoundingClientRect();
+		// Isolated layers must also contain the visible part of a fitted bitmap.
+		if (
+			rect &&
+			includePaintOutsets &&
+			(currentElement instanceof HTMLImageElement ||
+				currentElement instanceof HTMLCanvasElement)
+		) {
+			const ink = getFittedInk(element, currentElement, computedStyle, rect);
+			if (ink) rect = getWiderRect({firstRect: rect, secondRect: ink});
+		}
+
+		// A scaled SVG can paint beyond its layout bounds when Chromium
+		// aligns the viewport before applying a descendant transform.
+		if (
+			rect &&
+			includePaintOutsets &&
+			currentElement !== element &&
+			currentElement instanceof SVGSVGElement &&
+			!currentElement.ownerSVGElement &&
+			/Chrome\/|Chromium\//.test(
+				currentElement.ownerDocument.defaultView?.navigator.userAgent ?? '',
+			) &&
+			(rect.width > parseFloat(computedStyle.width) ||
+				rect.height > parseFloat(computedStyle.height))
+		) {
+			const plane = measureInkPlane(element, currentElement, null);
+			if (plane?.matrix.is2D) {
+				const painted = transformDOMRect(plane);
+				if (
+					painted.left < rect.left ||
+					painted.top < rect.top ||
+					painted.right > rect.right ||
+					painted.bottom > rect.bottom
+				) {
+					rect = getWiderRectAndExpand({firstRect: rect, secondRect: painted});
+				}
+			}
+		}
+
 		// Bound source pixels before expanding for the filter. A single-axis
 		// clip still allows descendants to extend in the other direction.
 		const clipped =
 			!boxless &&
-			computedStyle.overflow === 'clip' &&
+			(computedStyle.overflow === 'clip' ||
+				hasScrollableOverflow(computedStyle)) &&
 			clipsSubtree(currentElement, computedStyle, null);
 		if (clipped && rect) {
-			const {margin} = parseOverflowClipMargin(computedStyle, 'clip');
+			const {margin} = parseOverflowClipMargin(
+				computedStyle,
+				computedStyle.overflow,
+			);
 			if (margin) {
 				const outsets = transformOutsets(
 					{left: margin, right: margin, top: margin, bottom: margin},
@@ -333,8 +515,11 @@ export const getBiggestBoundingClientRect = (
 								textRect.height + 2 * pad.y,
 							)
 						: textRect;
+					// A projected layer rounds the union after moving it to the raster grid.
 					rect = rect
-						? getWiderRectAndExpand({firstRect: rect, secondRect: ink})
+						? scope === 'rotated-subtree' || scope === 'projected-subtree'
+							? getWiderRect({firstRect: rect, secondRect: ink})
+							: getWiderRectAndExpand({firstRect: rect, secondRect: ink})
 						: ink;
 				}
 			}
@@ -343,7 +528,7 @@ export const getBiggestBoundingClientRect = (
 		if (!rect) {
 			const parent = currentElement.parentElement;
 			if (parent && filteredSubtrees?.has(parent))
-				filteredSubtrees.add(currentElement);
+				filteredSubtrees.set(currentElement, filteredSubtrees.get(parent)!);
 			if (!treeWalker.nextNode()) break;
 			continue;
 		}
@@ -360,8 +545,14 @@ export const getBiggestBoundingClientRect = (
 		const shadows = boxless
 			? textShadows
 			: includePaintOutsets
-				? [...parseBoxShadow(computedStyle.boxShadow), ...textShadows]
+				? [
+						...getLayoutShadows(currentElement, computedStyle.boxShadow),
+						...textShadows,
+					]
 				: [];
+		// Blend-only layers also paint scaled box shadows.
+		const zoomed = (currentElement.currentCSSZoom ?? 1) !== 1;
+		const includeShadowInk = includeDescendantFilters || zoomed;
 		let shadowLeft = 0;
 		let shadowRight = 0;
 		let shadowTop = 0;
@@ -372,7 +563,7 @@ export const getBiggestBoundingClientRect = (
 				// Group opacity can expose faint pixels beyond one blur radius,
 				// regardless of whether the subtree contains CJK text.
 				const blur =
-					includeDescendantFilters && 'inset' in shadow
+					includeShadowInk && 'inset' in shadow
 						? getBoxShadowBlurMargin(shadow.blurRadius)
 						: shadow.blurRadius;
 				shadowLeft = Math.max(
@@ -398,8 +589,24 @@ export const getBiggestBoundingClientRect = (
 			}
 		}
 
+		// Project the generated surface with the same matrix as shadow ink.
+		const overflow =
+			includePaintOutsets &&
+			!boxless &&
+			currentElement instanceof HTMLDivElement &&
+			!currentElement.hasChildNodes()
+				? getGeneratedOverflow(currentElement, computedStyle)
+				: 0;
+		const generated = overflow > 0 && hasGeneratedBoxes(currentElement);
+		if (generated) shadowBottom = Math.max(shadowBottom, overflow);
+
+		// Opacity groups need the transformed box shadow even when text
+		// overhang is disabled. Keep the text-only padding independent.
+		const transformedBoxShadow =
+			includeShadowInk &&
+			shadows.some((shadow) => 'inset' in shadow && !shadow.inset);
 		const shadowMatrix =
-			allowOverhang && shadows.length
+			generated || ((allowOverhang || transformedBoxShadow) && shadows.length)
 				? getInkMatrix(element, currentElement)
 				: null;
 		if (shadowMatrix && currentElement !== element) {
@@ -448,14 +655,31 @@ export const getBiggestBoundingClientRect = (
 		const filterOutsets = {left: 0, right: 0, top: 0, bottom: 0};
 		// The walker visits parents first. Only build the transform chain for
 		// elements affected by a filter below the capture root.
-		if (
-			filteredSubtrees &&
+		const inherited = currentElement.parentElement
+			? filteredSubtrees?.get(currentElement.parentElement)
+			: undefined;
+		const scrollClip = clipped && hasScrollableOverflow(computedStyle);
+		const filtered =
+			(filteredSubtrees || scrollClip) &&
 			currentElement !== element &&
 			((!boxless && computedStyle.filter !== 'none') ||
-				(currentElement.parentElement &&
-					filteredSubtrees.has(currentElement.parentElement)))
-		) {
-			filteredSubtrees.add(currentElement);
+				inherited !== undefined);
+		// Descendant zoom cannot expand a clipped axis later in the walk.
+		// Include the filter around the clipping box itself before pruning.
+		const clipsX = !boxless && computedStyle.overflowX === 'clip';
+		const clipsY = !boxless && computedStyle.overflowY === 'clip';
+		const hiddenOverflow = !boxless && computedStyle.overflow === 'hidden';
+		const includeFilterInk =
+			includeDescendantFilters ||
+			zoomed ||
+			inherited ||
+			hiddenOverflow ||
+			scrollClip ||
+			clipsX ||
+			clipsY;
+		if (filtered)
+			filteredSubtrees?.set(currentElement, Boolean(includeFilterInk));
+		if (filtered && includeFilterInk) {
 			const ancestors: Element[] = [];
 			for (
 				let ancestor = treeWalker.currentNode as Element;
@@ -464,31 +688,60 @@ export const getBiggestBoundingClientRect = (
 			)
 				ancestors.push(ancestor);
 			let matrix = new DOMMatrix();
+			let filterRoot = rootFilterSpace;
 			for (const ancestor of ancestors.reverse()) {
 				const style = getComputedStyle(ancestor);
 				if (style.display === 'contents') continue;
-				if (canApplyCssTransforms({computedStyle: style, element: ancestor}))
-					matrix = matrix.multiply(localMatrix(style));
+				if (canApplyCssTransforms({computedStyle: style, element: ancestor})) {
+					// A path changes the axes for every filter below it. The measured
+					// plane already includes the chain up to the capture root.
+					const plane =
+						style.offsetPath && style.offsetPath !== 'none'
+							? measureInkPlane(element, ancestor, null)
+							: null;
+					matrix = plane?.matrix ?? matrix.multiply(localMatrix(style));
+					if (establishesFilterCoordinates(style)) filterRoot = ancestor;
+				}
+
 				const expansion = parseFilterOutsets(style.filter);
 				// The child renderer paints into the declared SVG filter region.
 				// Include it once at its owner, before applying ancestor filter outsets.
-				if (ancestor === currentElement && style.filter.startsWith('url(')) {
-					const {width, height} =
-						(!matrix.isIdentity
-							? measureInkPlane(element, ancestor)?.rect
-							: null) ?? ancestor.getBoundingClientRect();
+				if (ancestor === currentElement && style.filter.includes('url(')) {
+					const localize = !('filter' in CanvasRenderingContext2D.prototype);
+					const plane = !matrix.isIdentity
+						? measureInkPlane(element, ancestor, localize ? filterRoot : null)
+						: null;
+					const bounds = plane?.rect ?? ancestor.getBoundingClientRect();
+					const {width, height} = bounds;
 					const geometry = getSvgFilterGeometry({
+						zoom: getSvgFilterZoom(ancestor),
 						filter: style.filter,
 						ownerDocument: ancestor.ownerDocument,
 						width,
 						height,
 					});
 					if (geometry) {
+						// Match the child layer's page-relative region before sizing the parent.
+						if (localize)
+							localizeFilterRegion(
+								geometry,
+								plane?.origin ?? getFilterOrigin(bounds, filterRoot),
+							);
 						expansion.left = Math.max(0, -geometry.rect.left);
 						expansion.top = Math.max(0, -geometry.rect.top);
 						expansion.right = Math.max(0, geometry.rect.right - width);
 						expansion.bottom = Math.max(0, geometry.rect.bottom - height);
 					}
+				}
+
+				// SVG regions above already use measured bounds. Scale CSS
+				// outsets before transforming the descendant's ink.
+				if (style.filter.includes('px') && !style.filter.includes('url(')) {
+					const zoom = ancestor.currentCSSZoom ?? 1;
+					expansion.left *= zoom;
+					expansion.top *= zoom;
+					expansion.right *= zoom;
+					expansion.bottom *= zoom;
 				}
 
 				const transformed = transformOutsets(
@@ -542,8 +795,6 @@ export const getBiggestBoundingClientRect = (
 
 		if (scope === 'root') break;
 
-		const clipsX = !boxless && computedStyle.overflowX === 'clip';
-		const clipsY = !boxless && computedStyle.overflowY === 'clip';
 		if (
 			clipsX !== clipsY &&
 			!(clipsX ? xClipAncestor : yClipAncestor) &&
@@ -554,11 +805,7 @@ export const getBiggestBoundingClientRect = (
 			else yClipAncestor = currentElement;
 		}
 
-		if (
-			(xClipAncestor && yClipAncestor) ||
-			clipped ||
-			(!boxless && computedStyle.overflow === 'hidden')
-		) {
+		if ((xClipAncestor && yClipAncestor) || clipped || hiddenOverflow) {
 			if (!skipToNextNonDescendant(treeWalker)) {
 				break;
 			}

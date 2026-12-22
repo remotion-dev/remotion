@@ -1,19 +1,30 @@
 import {expect, test} from 'vitest';
 import {page} from 'vitest/browser';
+import {hasHardImageEdges} from '../drawing/has-hard-image-edges';
 import {sortPlanes} from '../drawing/sort-planes';
 import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
+import {
+	expectExactPixels,
+	expectNativePixels,
+	makeNativeGrid,
+} from './expect-native-pixels';
 import {independentPlane} from './fixtures/independent-plane';
 import {largePreserve3DContext} from './fixtures/large-preserve-3d-context';
 import {wideFlatPlane} from './fixtures/oversized-flat-plane';
 import {perspectiveHorizon} from './fixtures/perspective-horizon';
 import {
+	flattenedOpacityGroups,
+	preserve3d,
 	preserve3dAxisAligned,
 	preserve3dRotated,
+	translucentFaces,
 	viewportZooms,
 } from './fixtures/preserve-3d';
 import {captureNativeReference, compareNativePixels} from './native-reference';
 import {testImage} from './utils';
+
+const [fractionalZoom, ...croppedZooms] = viewportZooms;
 
 test('sizes a preserve-3d plane independently of its distant child', async (t) => {
 	if (t.task.file.projectName !== 'chromium') {
@@ -54,9 +65,11 @@ test(
 		for (const composition of [
 			largePreserve3DContext,
 			wideFlatPlane,
+			flattenedOpacityGroups,
 			preserve3dAxisAligned,
 			perspectiveHorizon,
-			...viewportZooms,
+			fractionalZoom,
+			...(!hasHardImageEdges() ? [translucentFaces] : []),
 		]) {
 			// Chromium culls composited planes outside the viewport even when
 			// the screenshot includes the entire element.
@@ -123,4 +136,221 @@ test('keeps short clip lines when a thin plane crosses another plane', () => {
 		['flat', 0],
 		['tilted', 1],
 	]);
+});
+
+test('preserves stripe edges at the viewport boundary across 3D zoom levels', async (t) => {
+	if (t.task.file.projectName !== 'chromium') {
+		t.skip();
+		return;
+	}
+
+	const grid = makeNativeGrid(
+		{
+			columns: 4,
+			cases: croppedZooms.map((composition) => ({composition, frame: 0})),
+		},
+		'white',
+	);
+	const reference = await captureNativeReference(grid, 0, {
+		omitBackground: false,
+	});
+	// Each export must still crop its projected plane against its own viewport.
+	// Only the browser reference and the final pixel comparison share a grid.
+	const actual = new OffscreenCanvas(grid.width, grid.height);
+	const context = actual.getContext('2d')!;
+	for (const [index, composition] of croppedZooms.entries()) {
+		const still = await renderStillOnWeb({
+			composition,
+			frame: 0,
+			licenseKey: 'free-license',
+			inputProps: {},
+			allowHtmlInCanvas: false,
+		});
+		const canvas = await still.canvas();
+		expect([canvas.width, canvas.height], composition.id).toEqual([
+			grid.cellWidth,
+			grid.cellHeight,
+		]);
+		context.drawImage(
+			canvas,
+			(index % grid.columns) * grid.cellWidth,
+			Math.floor(index / grid.columns) * grid.cellHeight,
+		);
+	}
+
+	await expectExactPixels(grid, reference, await actual.convertToBlob());
+});
+
+test.for(['transparent padding', 'striped mask'] as const)(
+	'keeps projected shadow edges stable with %s',
+	async (mode, t) => {
+		const masked = mode === 'striped mask';
+		if (t.task.file.projectName !== 'chromium' || hasHardImageEdges())
+			return t.skip();
+		const render = async (control: boolean) =>
+			(
+				await renderStillOnWeb({
+					composition: {
+						...preserve3dRotated,
+						width: 180,
+						height: 180,
+						component: () => (
+							<div
+								style={{
+									position: 'absolute',
+									inset: 0,
+									background: 'white',
+									perspective: 400,
+								}}
+							>
+								<div
+									style={{
+										position: 'absolute',
+										left: 40,
+										top: 60,
+										width: 48,
+										height: 50,
+										background: 'red',
+										transform: masked
+											? 'scaleX(3) rotateY(-15deg)'
+											: 'scaleX(1.5) rotateY(-15deg)',
+										maskImage: masked
+											? 'repeating-linear-gradient(90deg, black 0 1px, transparent 1px 2px)'
+											: undefined,
+										// A neutral leading filter forces the general texture path.
+										filter: masked
+											? control
+												? 'brightness(1) drop-shadow(-12px 12px blue)'
+												: 'drop-shadow(-12px 12px blue)'
+											: `drop-shadow(-12px 12px blue) drop-shadow(${control ? 0 : 200}px 0 transparent)`,
+									}}
+								/>
+							</div>
+						),
+					},
+					frame: 0,
+					inputProps: {},
+					licenseKey: 'free-license',
+					allowHtmlInCanvas: false,
+				})
+			).blob({format: 'png'});
+		expect(
+			(await compareNativePixels(await render(true), await render(false)))
+				.mismatchedPixels,
+		).toBe(0);
+	},
+);
+
+test('Firefox keeps a motion path on its own face behind a hidden card', async (t) => {
+	if (t.task.file.projectName !== 'firefox') return t.skip();
+	const tile = {position: 'absolute', width: 12, height: 12} as const;
+	await expectNativePixels({
+		composition: {
+			id: 'MotionPathBackface',
+			width: 48,
+			height: 24,
+			fps: 30,
+			durationInFrames: 1,
+			component: () => (
+				<div style={{...preserve3d, background: 'black'}}>
+					<div
+						style={{
+							...preserve3d,
+							transform: 'rotateY(180deg)',
+							backfaceVisibility: 'hidden',
+						}}
+					>
+						<div style={{...tile, background: 'red'}} />
+						<div
+							style={{
+								...tile,
+								background: 'lime',
+								offsetPath: 'path("M12 12 H36")',
+								offsetDistance: '50%',
+							}}
+						/>
+					</div>
+				</div>
+			),
+		},
+		frame: 0,
+		scale: 1,
+	});
+});
+
+test('keeps animated and generated planes behind a hidden card', async (t) => {
+	if (t.task.file.projectName === 'webkit') return t.skip();
+	const tile = {
+		position: 'absolute',
+		width: 12,
+		height: 12,
+		background: 'lime',
+	} as const;
+	await expectNativePixels({
+		composition: {
+			id: 'AnimatedFace',
+			width: 48,
+			height: 24,
+			fps: 30,
+			durationInFrames: 1,
+			component: () => (
+				<div style={{...preserve3d, background: 'black'}}>
+					<style>
+						{
+							'.projected-badge::before { content:"";position:absolute;left:18px;top:0;width:12px;height:12px;background:red;transform:rotateY(180deg); }'
+						}
+					</style>
+					<div
+						style={{
+							...preserve3d,
+							transform: 'rotateY(180deg)',
+							backfaceVisibility: 'hidden',
+						}}
+					>
+						<div
+							ref={(node) => {
+								if (!node) return;
+								const animation = node.animate(
+									[
+										{transform: 'none'},
+										{transform: 'none'},
+										{transform: 'translateX(2px)'},
+									],
+									1000,
+								);
+								animation.pause();
+								animation.currentTime = 250;
+							}}
+							style={tile}
+						/>
+						<div
+							ref={(node) => {
+								if (!node) return;
+								const animation = node.animate(
+									[{opacity: 1}, {opacity: 0.5}],
+									1000,
+								);
+								animation.pause();
+								animation.currentTime = 250;
+							}}
+							style={{...tile, left: 16}}
+						/>
+						<div
+							className="projected-badge"
+							style={{
+								...tile,
+								left: 0,
+								width: 48,
+								top: 12,
+								background: 'transparent',
+								perspective: 100,
+							}}
+						/>
+					</div>
+				</div>
+			),
+		},
+		frame: 0,
+		scale: 1,
+	});
 });

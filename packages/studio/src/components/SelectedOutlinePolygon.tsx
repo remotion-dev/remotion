@@ -1,4 +1,8 @@
-import {EditorInternals, startCanvasLayerDrag} from '@remotion/sdk';
+import {
+	EditorInternals,
+	getEffectAddition,
+	startCanvasLayerDrag,
+} from '@remotion/sdk';
 import React, {useContext, useEffect, useMemo, useRef, useState} from 'react';
 import {Internals} from 'remotion';
 import {StudioServerConnectionCtx} from '../helpers/client-id';
@@ -43,7 +47,6 @@ import type {
 } from './Timeline/TimelineSelection';
 import {isTimelineSelectionModifierEvent} from './Timeline/TimelineSelection';
 import {useAddEffect} from './use-add-effect';
-import {canApplyEffects} from './use-prepare-html-in-canvas-wrap';
 
 const {CanvasOutlinePolygon, isPointerInsideSelectedCanvasOutline} =
 	EditorInternals;
@@ -153,7 +156,7 @@ const SelectedOutlinePolygonUnmemoized: React.FC<{
 		}
 
 		const target = getLayoutTarget();
-		if (!target || !canApplyEffects(target.sequence, target.nodePathInfo)) {
+		if (!target || !getEffectAddition(target).canAdd) {
 			return null;
 		}
 
@@ -261,7 +264,12 @@ const SelectedOutlinePolygonUnmemoized: React.FC<{
 					}
 
 					if (clientId !== null) {
-						saveSelectedOutlineMove({changes, clientId, preview});
+						saveSelectedOutlineMove({
+							changes,
+							clientId,
+							preview,
+							actionLabel: null,
+						});
 					}
 				},
 			});

@@ -1,6 +1,6 @@
 {
 	"name": "template-sdk-starter",
-	"version": "4.0.550",
+	"version": "4.0.551",
 	"description": "Browser-based motion graphics editor: code, preview and edit Remotion compositions live in the browser",
 	"private": true,
 	"repository": {
@@ -13,6 +13,7 @@
 		"start": "next start",
 		"build-preview": "node scripts/build-preview.mjs",
 		"lint": "eslint . && tsc --noEmit",
+		"test": "bun test src",
 		"remotion": "remotion studio",
 		"render": "remotion render"
 	},
@@ -51,6 +52,7 @@
 	},
 	"devDependencies": {
 		"@eslint/js": "9.38.0",
+		"@happy-dom/global-registrator": "14.5.1",
 		"@next/eslint-plugin-next": "15.1.6",
 		"@remotion/eslint-plugin": "workspace:*",
 		"@tailwindcss/postcss": "4.2.0",

@@ -113,7 +113,7 @@ const InstanceVisibility = () => (
 		>
 			<style>
 				{
-					'.instance-var { visibility:var(--show, hidden) } @media not all { rect {visibility:hidden} } @supports (display: invalid-display) { rect {visibility:hidden} }'
+					'.order-group {--attribute:var(--missing,hidden)} .order-group {--attribute:var(--missing,visible)} #specific-group {--attribute:var(--missing,visible)} .specific-group {--attribute:var(--missing,hidden)} .winning-alias { --attribute:var(--missing,visible)!important } .instance-var { visibility:var(--show, hidden) } @media not all { rect {visibility:hidden} } @supports (display: invalid-display) { rect {visibility:hidden} }'
 				}
 			</style>
 			<defs>
@@ -131,6 +131,67 @@ const InstanceVisibility = () => (
 					height={24}
 					fill="red"
 				/>
+				<rect
+					id="attribute-square"
+					width={16}
+					height={8}
+					visibility="var(--attribute,hidden)"
+					fill="cyan"
+				/>
+				<rect
+					id="attribute-hidden"
+					width={16}
+					height={8}
+					visibility="var(--attribute,visible)"
+					fill="red"
+				/>
+				<g
+					id="alias-paint"
+					style={
+						{'--reveal': 'var(--gate,var(--paint))'} as React.CSSProperties
+					}
+				>
+					<rect
+						visibility="var(--reveal,hidden)"
+						fill="var(--paint,red)"
+						width={16}
+						height={8}
+					/>
+				</g>
+				<g id="important-instance">
+					<use
+						className="winning-alias"
+						href="#attribute-square"
+						style={
+							{'--attribute': 'var(--missing,hidden)'} as React.CSSProperties
+						}
+					/>
+				</g>
+				<g
+					id="alias-owner"
+					style={{'--attribute': 'var(--source,hidden)'} as React.CSSProperties}
+				>
+					<g>
+						<use
+							href="#attribute-square"
+							style={{'--source': 'hidden'} as React.CSSProperties}
+						/>
+					</g>
+				</g>
+				<g id="order-group" className="order-group">
+					<use href="#attribute-square" />
+				</g>
+				<g id="specific-group" className="specific-group">
+					<use href="#attribute-square" />
+				</g>
+				<g id="inline-instance">
+					<use
+						href="#attribute-square"
+						style={
+							{'--attribute': 'var(--outer,hidden)'} as React.CSSProperties
+						}
+					/>
+				</g>
 				<g id="instance-square">
 					<rect
 						className="instance-var"
@@ -155,6 +216,51 @@ const InstanceVisibility = () => (
 				x={8}
 				y={8}
 				style={{'--show': 'visible'} as React.CSSProperties}
+			/>
+			<use
+				href="#attribute-square"
+				x={8}
+				y={44}
+				style={{'--attribute': 'VISIBLE'} as React.CSSProperties}
+			/>
+			<use
+				href="#attribute-hidden"
+				x={56}
+				y={44}
+				style={{'--attribute': 'HiDdEn'} as React.CSSProperties}
+			/>
+			<use
+				href="#inline-instance"
+				x={32}
+				y={44}
+				style={{'--outer': 'visible'} as React.CSSProperties}
+			/>
+			<use
+				href="#inline-instance"
+				x={32}
+				y={56}
+				style={{'--outer': 'hidden'} as React.CSSProperties}
+			/>
+			<use
+				href="#alias-paint"
+				x={32}
+				y={72}
+				style={{'--gate': 'visible', '--paint': 'blue'} as React.CSSProperties}
+			/>
+			<use
+				href="#alias-paint"
+				x={32}
+				y={80}
+				style={{'--gate': 'visible'} as React.CSSProperties}
+			/>
+			<use href="#order-group" x={56} y={32} />
+			<use href="#specific-group" x={72} y={32} />
+			<use href="#important-instance" x={8} y={84} />
+			<use
+				href="#alias-owner"
+				x={32}
+				y={88}
+				style={{'--source': 'visible'} as React.CSSProperties}
 			/>
 			<use href="#instance-square" x={56} y={56} />
 			<use href="#reveal-square" x={56} y={8} />
@@ -749,7 +855,7 @@ export const visibilityCascade = {
 					'@namespace s url(http://www.w3.org/2000/svg); .cascade-root {visibility:hidden} .inherit-icon {visibility:inherit} s|rect.show-icon {visibility:visible} .external-use {--state:visible} .variable-icon {visibility:var(--state,hidden)} .reset-visibility {visibility:hidden} #fixed-visibility {visibility:hidden !important} .cascade-root defs {--state:hidden}'
 				}
 			</style>
-			<style title="Primary">{'.named-icon {fill:green}'}</style>
+			<style title="a">{'.named-icon {fill:green}'}</style>
 			<style title="Alternate">
 				{'.named-icon {visibility:hidden !important}'}
 			</style>
@@ -947,7 +1053,7 @@ export const visibilityDependencies = {
 				}
 			</style>
 			<svg width={96} height={96}>
-				<style title="Primary">
+				<style title="a">
 					{'.carried-icon {visibility:var(--show,hidden)}'}
 				</style>
 				<defs>

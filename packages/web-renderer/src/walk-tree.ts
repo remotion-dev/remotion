@@ -1,17 +1,26 @@
 import {
 	calculateTransforms,
 	type TransformStyleCache,
+	type ProjectedOrigin,
 } from './drawing/calculate-transforms';
 import type {GroupFace} from './drawing/draw-perspective-fill';
+import {hasGeneratedBoxes} from './drawing/generated-boxes';
+import {generatedPlane} from './drawing/generated-plane';
 import {isColorTransparent} from './drawing/get-background-fill';
 import {supportsProjectedGroups} from './drawing/has-hard-image-edges';
 import {
+	canApplyCssTransforms,
+	hasTransformCssValue,
+	hasAnyTransformCssValue,
+} from './drawing/has-transform';
+import {
+	hasApplicableAnimation,
 	getStackLevel,
 	isFlexOrGridContainer,
 	createsStackingContext,
 	preserves3d,
 } from './drawing/isolation';
-import {isPlainBox} from './drawing/opacity';
+import {isPlainBox, isWebKit} from './drawing/opacity';
 import {getProjectedFill, isHiddenInComposition} from './drawing/process-node';
 import {
 	sortPlanes,
@@ -20,6 +29,42 @@ import {
 	type Plane,
 } from './drawing/sort-planes';
 import type {VisibilitySnapshot} from './internal-state';
+
+// A transformed child can show its own front face even when the parent
+// faces away. Ordinary content is painted on the parent's hidden face.
+const hasIndependentFace = (element: HTMLElement | SVGElement) => {
+	const style = getComputedStyle(element);
+	if (!canApplyCssTransforms({element, computedStyle: style})) return false;
+	if (preserves3d(element, style) || hasTransformCssValue(style)) return true;
+	// A perspective container may project an independently visible descendant.
+	if (
+		style.perspective !== 'none' &&
+		(element.childElementCount > 0 || hasGeneratedBoxes(element))
+	)
+		return true;
+	// Firefox also promotes individual transforms and motion paths.
+	const firefox = /Firefox\//.test(navigator.userAgent);
+	if (
+		firefox &&
+		(hasAnyTransformCssValue(style) ||
+			style.translate !== 'none' ||
+			style.offsetPath !== 'none' ||
+			style.transformStyle === 'preserve-3d')
+	)
+		return true;
+	// During a none-to-none interval the computed transform can be absent
+	// while an applicable animation still promotes the face.
+	if (hasApplicableAnimation(element, (keyframe) => 'transform' in keyframe))
+		return true;
+	return style.willChange
+		.split(',')
+		.some(
+			(token) =>
+				token.trim() === 'transform' ||
+				token.trim() === 'offset-path' ||
+				(firefox && ['rotate', 'scale', 'translate'].includes(token.trim())),
+		);
+};
 
 export function skipToNextNonDescendant(
 	treeWalker: TreeWalker,
@@ -51,6 +96,7 @@ type Fragment = {
 };
 
 export const createPaintOrderTraversal = ({
+	projectedOrigin,
 	interleavedGroups,
 	visibility,
 	treeWalker,
@@ -61,6 +107,7 @@ export const createPaintOrderTraversal = ({
 	transformStyleCache,
 	isolatedElements,
 }: {
+	projectedOrigin: ProjectedOrigin | null;
 	interleavedGroups: WeakSet<Element>;
 	visibility: VisibilitySnapshot;
 	treeWalker: TreeWalker;
@@ -100,7 +147,16 @@ export const createPaintOrderTraversal = ({
 		return children;
 	};
 
-	const getChildren = (parent: Node): Node[] | null => {
+	// Out-of-flow children do not participate as flex or grid items.
+	const itemOrder = (style: CSSStyleDeclaration) =>
+		style.position === 'absolute' || style.position === 'fixed'
+			? 0
+			: Number(style.order);
+
+	const getChildren = (
+		parent: Node,
+		flattenContents: boolean | null,
+	): Node[] | null => {
 		if (orderedChildren.has(parent)) return orderedChildren.get(parent)!;
 		orderedChildren.set(parent, null);
 		if (
@@ -125,11 +181,12 @@ export const createPaintOrderTraversal = ({
 		)
 			return null;
 		if (!preserve3d && style.perspective !== 'none') return null;
-		const children = preserve3d
-			? Array.from(parent.childNodes).filter(
-					(node) => acceptNode(node) === NodeFilter.FILTER_ACCEPT,
-				)
-			: collectBoxChildren(parent, []);
+		const children =
+			preserve3d && !flattenContents
+				? Array.from(parent.childNodes).filter(
+						(node) => acceptNode(node) === NodeFilter.FILTER_ACCEPT,
+					)
+				: collectBoxChildren(parent, []);
 		if (!preserve3d && children.length === 1 && children[0] instanceof Text)
 			return null;
 		const flexOrGrid = isFlexOrGridContainer(parent);
@@ -153,21 +210,20 @@ export const createPaintOrderTraversal = ({
 			}
 
 			const level =
-				childStyle.zIndex === 'auto' ||
-				(childStyle.position === 'static' && !flexOrGrid)
-					? 0
-					: Number(childStyle.zIndex);
+				childStyle.zIndex === 'auto'
+					? preserve3d || atomic
+						? 0
+						: getStackLevel(child, childStyle)
+					: childStyle.position === 'static' && !flexOrGrid
+						? 0
+						: Number(childStyle.zIndex);
 			// A negative layer can paint behind the parent's background. Positive
 			// levels still sort above zero among these siblings, even when the
 			// parent does not establish its own stacking context.
 			if (outsideContext && level < 0) return null;
 			levels.set(child, {
 				level,
-				// Out-of-flow children do not participate as flex or grid items.
-				order:
-					childStyle.position === 'absolute' || childStyle.position === 'fixed'
-						? 0
-						: Number(childStyle.order),
+				order: itemOrder(childStyle),
 				inFlow: !preserve3d && !atomic && childStyle.position === 'static',
 			});
 		}
@@ -251,7 +307,21 @@ export const createPaintOrderTraversal = ({
 				)
 					return false;
 				split.push(node);
-				for (const child of collectBoxChildren(node, [])) {
+				// Visit each wrapper in its own order-modified document order.
+				// The stable stack-level sort then keeps that order for ties without
+				// comparing local item orders across unrelated containers.
+				const nested = collectBoxChildren(node, []);
+				if (nested.length > 1 && isFlexOrGridContainer(node)) {
+					const orders = new Map<Node, number>();
+					for (const child of nested) {
+						if (child instanceof HTMLElement)
+							orders.set(child, itemOrder(getComputedStyle(child)));
+					}
+
+					nested.sort((a, b) => (orders.get(a) ?? 0) - (orders.get(b) ?? 0));
+				}
+
+				for (const child of nested) {
 					if (child instanceof Text) {
 						// Keep the original DOM parent for font and range measurement.
 						group.push(child);
@@ -260,7 +330,7 @@ export const createPaintOrderTraversal = ({
 
 					if (!(child instanceof HTMLElement)) return false;
 					const paint = getComputedStyle(child);
-					if (paint.float !== 'none' || paint.order !== '0') return false;
+					if (paint.float !== 'none') return false;
 					const ordinary =
 						paint.position === 'static' && !createsStackingContext(child);
 					if (!ordinary) {
@@ -279,7 +349,18 @@ export const createPaintOrderTraversal = ({
 				if (!append(child, levels.get(child)?.order ?? 0, null)) return null;
 			// Commit only after every subtree can be split safely.
 			for (const wrapper of split) orderedChildren.set(wrapper, []);
-			sorted = groups.sort((a, b) => compare(a[0], b[0])).flat();
+			// WebKit breaks ties between lifted layers in DOM order, even
+			// when a flex or grid item wrapping a layer has its own order.
+			const webKit = isWebKit(navigator.userAgent);
+			sorted = groups
+				.sort(([a], [b]) => {
+					const order = compare(a, b);
+					if (order || !webKit || a === b) return order;
+					return a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING
+						? -1
+						: 1;
+				})
+				.flat();
 		} else {
 			sorted = children.sort(compare);
 		}
@@ -297,23 +378,48 @@ export const createPaintOrderTraversal = ({
 		planes: Plane<Fragment>[],
 	) => {
 		const preserve3d = is3dContext(element);
+		let hideContent: boolean;
 		let polygon: number[][];
 		let projected: boolean;
 		let face: GroupFace | null = null;
 		{
 			using transforms = calculateTransforms({
+				layoutTranslation: null,
+				filterHandled: null,
 				textMeasurement: null,
 				element,
 				rootElement,
 				transformStyleCache,
 				isolated: false,
 			});
-			const fill = isolatedElements.has(element)
-				? null
-				: getProjectedFill(element, transforms);
+			// A translucent solid uses the same snapped geometry as the paint
+			// pass, but cannot join a batch of opaque faces.
+			const fill =
+				isolatedElements.has(element) && transforms.opacity === 1
+					? null
+					: getProjectedFill(element, transforms, projectedOrigin);
+			// Depth sorting, partition clips and batched draws use layout coordinates.
+			// Move only snapped faces back from their raster grid before mixing them
+			// with measured polygons. Apply the offset after perspective projection.
+			if (
+				fill &&
+				projectedOrigin &&
+				fill.dimensions !== transforms.dimensions
+			) {
+				fill.matrix = new DOMMatrix()
+					.translate(projectedOrigin.x, projectedOrigin.y)
+					.multiply(fill.matrix);
+			}
+
 			const style = transforms.computedStyle;
+			hideContent =
+				preserve3d &&
+				style.backfaceVisibility === 'hidden' &&
+				!isWebKit(navigator.userAgent) &&
+				transforms.totalMatrix.inverse().m33 < 0;
 			if (
 				fill?.in3DGroup &&
+				fill.opacity === 1 &&
 				!preserve3d &&
 				style.backfaceVisibility === 'visible' &&
 				(visibility.has(element)
@@ -327,9 +433,23 @@ export const createPaintOrderTraversal = ({
 				};
 			}
 
+			// The transparent host contributes only its decoration. Sort the
+			// same projected rectangle that processNode will paint.
+			const plane =
+				preserve3d &&
+				element instanceof HTMLDivElement &&
+				transforms.precompositing.needs3DTransformViaWebGL &&
+				transforms.opacity === 1
+					? (generatedPlane(
+							element,
+							style,
+							transforms.dimensions,
+							transforms.totalMatrix,
+						) ?? fill)
+					: fill;
 			const {left, top, right, bottom} =
-				fill?.dimensions ?? transforms.dimensions;
-			const matrix = fill?.matrix ?? transforms.totalMatrix;
+				plane?.dimensions ?? transforms.dimensions;
+			const matrix = plane?.matrix ?? transforms.totalMatrix;
 			projected =
 				transforms.totalMatrix.m14 !== 0 || transforms.totalMatrix.m24 !== 0;
 			const corners = [
@@ -360,10 +480,14 @@ export const createPaintOrderTraversal = ({
 			clip: [],
 		});
 		if (!preserve3d) return;
-		for (const child of getChildren(element) ?? []) {
+		// A display: contents wrapper has no face. Flatten it before sorting
+		// so independently transformed children still honor z-index and order.
+		const children = getChildren(element, hideContent);
+		for (const child of children ?? []) {
 			if (child instanceof HTMLElement || child instanceof SVGElement) {
-				collectPlanes(child, planes);
-			} else {
+				if (!hideContent || hasIndependentFace(child))
+					collectPlanes(child, planes);
+			} else if (!hideContent) {
 				planes.push({
 					item: {
 						face: null,
@@ -502,7 +626,7 @@ export const createPaintOrderTraversal = ({
 		if (treeWalker.currentNode === rootElement) return null;
 		const node = treeWalker.currentNode;
 		const parent = paintParents.get(node) ?? node.parentNode!;
-		const children = getChildren(parent);
+		const children = getChildren(parent, null);
 		if (children === null) return treeWalker.nextSibling();
 		const index = children.indexOf(treeWalker.currentNode);
 		if (index === children.length - 1) return null;
@@ -587,7 +711,7 @@ export const createPaintOrderTraversal = ({
 
 			const parent = treeWalker.currentNode;
 			if (!treeWalker.firstChild()) return skipChildren();
-			const children = getChildren(parent);
+			const children = getChildren(parent, null);
 			if (children === null) return arrive();
 			if (children.length === 0) {
 				treeWalker.currentNode = parent;

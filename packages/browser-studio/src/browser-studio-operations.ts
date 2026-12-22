@@ -631,7 +631,13 @@ const createBrowserStudioSession = ({
 	resolveDependencies: ResolveElementDependencies | null;
 }) => {
 	let pendingInitialElement = initialElement;
-	const defaultPropsSubscriptions = new Map<string, Set<string>>();
+	const defaultPropsSubscriptions = new Map<
+		string,
+		{
+			clients: Set<string>;
+			symbolicatedStack: SymbolicatedStackFrame | null;
+		}
+	>();
 	const lastDefaultPropsResults = new Map<string, string>();
 	const sequencePropsSubscriptions = new Map<
 		string,
@@ -696,6 +702,8 @@ const createBrowserStudioSession = ({
 		getCanUpdateDefaultPropsForProject({
 			compositionId,
 			project: getProject(),
+			symbolicatedStack:
+				defaultPropsSubscriptions.get(compositionId)?.symbolicatedStack ?? null,
 		});
 
 	refreshDefaultPropsSubscriptions = () => {
@@ -3260,11 +3268,15 @@ const createBoundBrowserStudioOperations = (
 		splitVideoFromAudio,
 		insertBasicCaptions,
 		replaceVideoSource,
-		subscribeToDefaultProps: ({clientId, compositionId}) => {
+		subscribeToDefaultProps: ({clientId, compositionId, symbolicatedStack}) => {
 			const clients =
-				defaultPropsSubscriptions.get(compositionId) ?? new Set<string>();
+				defaultPropsSubscriptions.get(compositionId)?.clients ??
+				new Set<string>();
 			clients.add(clientId);
-			defaultPropsSubscriptions.set(compositionId, clients);
+			defaultPropsSubscriptions.set(compositionId, {
+				clients,
+				symbolicatedStack,
+			});
 			const result = getDefaultPropsStatus(compositionId);
 			lastDefaultPropsResults.set(compositionId, JSON.stringify(result));
 			return Promise.resolve(result);
@@ -3324,7 +3336,7 @@ const createBoundBrowserStudioOperations = (
 				: result;
 		},
 		unsubscribeFromDefaultProps: ({clientId, compositionId}) => {
-			const clients = defaultPropsSubscriptions.get(compositionId);
+			const clients = defaultPropsSubscriptions.get(compositionId)?.clients;
 			clients?.delete(clientId);
 			if (clients?.size === 0) {
 				defaultPropsSubscriptions.delete(compositionId);

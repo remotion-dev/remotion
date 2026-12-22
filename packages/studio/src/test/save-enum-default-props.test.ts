@@ -40,6 +40,7 @@ const save = (input: string, field: z.ZodType, value: unknown) => {
 	const read = CodemodsInternals.computeCanUpdateDefaultPropsFromContent(
 		output,
 		'Test',
+		null,
 	);
 	if (!read.canUpdate) {
 		throw new Error(read.reason);
@@ -111,6 +112,47 @@ test('an enum and an object can share a key in the same array of variants', () =
 	]);
 	expect(output).toContain("value: 'a' as const");
 	expect(output).toContain("label: 'hello'");
+});
+
+test('saving props of a schema with transform and readonly fields', () => {
+	const schema = z.object({
+		title: z.string(),
+		slug: z.string().transform((s) => s.length),
+		kind: mode.transform((m) => m.toUpperCase()),
+		tags: z.array(mode).readonly(),
+		fallback: mode.prefault('a'),
+		required: mode.optional().nonoptional(),
+		id: z.templateLiteral(['id-', z.number()]),
+	});
+	const {defaultProps, enumPaths} = serializeDefaultProps({
+		defaultProps: {
+			title: 'World',
+			slug: 'abc',
+			kind: 'b',
+			tags: ['b'],
+			fallback: 'b',
+			required: 'b',
+			id: 'id-2',
+		},
+		schema,
+		zodTypes: null,
+	});
+	const input = `import {Composition} from 'remotion';
+export const Root = () => <Composition id="Test" defaultProps={{title: 'Hello', slug: 'abc', kind: 'a' as const, tags: ['a' as const], fallback: 'a' as const, required: 'a' as const, id: 'id-1'}} />;`;
+	const output = setCompositionDefaultProps({
+		project: {rootDir: '/', files: {'Root.tsx': input}},
+		compositionId: 'Test',
+		compositionFile: 'Root.tsx',
+		defaultProps: JSON.parse(defaultProps),
+		enumPaths,
+	}).changes[0]?.nextContents;
+	expect(output).toContain("title: 'World'");
+	expect(output).toContain("slug: 'abc'");
+	expect(output).toContain("kind: 'b' as const");
+	expect(output).toMatch(/tags: \[\s*'b' as const\s*\]/);
+	expect(output).toContain("fallback: 'b' as const");
+	expect(output).toContain("required: 'b' as const");
+	expect(output).toContain("id: 'id-2'");
 });
 
 test('enum record keys leave object values editable', () => {

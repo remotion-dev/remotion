@@ -171,6 +171,8 @@ const preserveGeneratedOverlays = (
 const getLayoutBox = (source: HTMLCanvasElement, root: HTMLElement) => {
 	const transformStyleCache: TransformStyleCache = new WeakMap();
 	using measurement = calculateTransforms({
+		layoutTranslation: null,
+		filterHandled: null,
 		textMeasurement: null,
 		element: source,
 		rootElement: root,
@@ -303,12 +305,15 @@ export const prepareFittedCanvases = (
 			const left = box.left + borderX;
 			const top = box.top + borderY;
 			const fit = calculateObjectFit({
+				visibleOverflow: null,
 				quantizePosition: null,
 				objectFit,
 				objectPosition: style.objectPosition,
 				containerSize: {left, top, width, height},
 				intrinsicSize: source,
 				snapOrigin: {left, top},
+				zoom: 1,
+				contentOffset: null,
 			});
 			const w = Math.round(left + width) - Math.round(left);
 			const h = Math.round(top + height) - Math.round(top);

@@ -99,7 +99,7 @@ try {
 
 A `Promise<BrowserComposition>`. Import the `BrowserComposition` type from `@remotion/browser-bundler/runtime`.
 
-The result extends `VideoConfig` from `remotion` with a `component` and a `schema` field. It includes the following values:
+The result extends `VideoConfig` from `remotion` with a `component`, a `schema` and a `metadataSource` field. It includes the following values:
 
 ### component
 
@@ -142,6 +142,10 @@ The resolved frame rate. Pass it as the Player's `fps`.
 ### durationInFrames
 
 The resolved duration in frames. Pass it as the Player's `durationInFrames`.
+
+### metadataSource
+
+Where each of [`width`](#width), [`height`](#height), [`fps`](#fps) and [`durationInFrames`](#durationinframes) comes from: `'calculate-metadata'` if [`calculateMetadata()`](/docs/calculate-metadata) returned the field, otherwise `'composition'`. An editor can use it to keep the fields that `calculateMetadata()` returned read-only.
 
 ### defaultCodec
 

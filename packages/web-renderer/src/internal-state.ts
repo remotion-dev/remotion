@@ -1,7 +1,10 @@
+import type {ProjectedOrigin} from './drawing/calculate-transforms';
 import {releaseCrop} from './drawing/draw-cropped-image';
 import type {ImageCropBuffer} from './drawing/draw-cropped-image';
 import {makeProjectedFill} from './drawing/projected-fill';
 import {makeRasterImageLoaderState} from './drawing/raster-image-loader';
+import type {TextGradient} from './drawing/text/transformed-gradient';
+import type {captureSvgVisibility} from './drawing/turn-svg-into-drawable';
 
 type HelperCanvas = {
 	canvas: OffscreenCanvas;
@@ -15,6 +18,9 @@ type HelperCanvas = {
 		uResolution: WebGLUniformLocation | null;
 		uOffset: WebGLUniformLocation | null;
 		uTexture: WebGLUniformLocation | null;
+		uSampleRect: WebGLUniformLocation | null;
+		uColor: WebGLUniformLocation | null;
+		uOutputHeight: WebGLUniformLocation | null;
 	};
 	cleanup: () => void;
 };
@@ -30,7 +36,16 @@ export const makeInternalState = ({
 	signal?: AbortSignal | null;
 	maskImageTimeoutInMilliseconds?: number;
 } = {}) => {
+	let shadowViewport: {width: number; height: number} | null = null;
 	let backgroundPixel: OffscreenCanvasRenderingContext2D | null = null;
+	let maskSurface: OffscreenCanvasRenderingContext2D | null = null;
+	const releaseMaskSurface = () => {
+		if (!maskSurface) return;
+		maskSurface.canvas.width = 0;
+		maskSurface.canvas.height = 0;
+		maskSurface = null;
+	};
+
 	let drawnPrecomposedPixels = 0;
 	let precomposedTextures = 0;
 
@@ -50,8 +65,36 @@ export const makeInternalState = ({
 	});
 
 	return {
+		// Keep a resize during a media export from changing the shadow grid.
+		getShadowViewport: () => {
+			shadowViewport ??= {
+				width: window.innerWidth,
+				height: window.innerHeight,
+			};
+			return shadowViewport;
+		},
 		textAncestorY: 0,
+		rotatedTextLayer: false,
+		textPivotOffsetX: 0,
+		textPivotOffsetY: 0,
+		textPivotRoot: null as Element | null,
+		textPivotY: null as number | null,
+		projectedOrigin: null as ProjectedOrigin | null,
+		flatProjection: null as {
+			root: Element;
+			solid: {rect: DOMRect; color: string} | null;
+		} | null,
+		// Layer boundaries affect paint, not CSS inheritance or float layout.
+		layoutRoot: null as Element | null,
+		filteredLayer: null as Element | null,
+		promotedClip: null as Element | null,
+		filterRoot: null as Element | null,
+		layoutTranslation: {x: 0, y: 0, scrollRoot: null as Element | null},
 		disableTextSnap: null as boolean | null,
+		hasTextEffect: false,
+		translatedTextLayer: false,
+		zoomedCanvas: null as HTMLCanvasElement | null,
+		textMaskLayer: null as {host: Element; factor: number} | null,
 		overflowClips: new Set<
 			(
 				context: OffscreenCanvasRenderingContext2D,
@@ -59,10 +102,34 @@ export const makeInternalState = ({
 				scope: 'box' | 'subtree',
 			) => (() => void) | null
 		>(),
+		textGradients: new WeakMap<Text, TextGradient>(),
 		visibility: Object.assign(new WeakMap<Element, string>(), {
 			backgrounds: new WeakMap<Element, string>(),
+			svgInstances: new WeakMap<
+				SVGSVGElement,
+				ReturnType<typeof captureSvgVisibility>
+			>(),
 			useVariables: new WeakMap<Element, Map<string, string>>(),
+			visibleInstances: new WeakSet<Element>(),
 		}),
+		generatedOpacity: null as {
+			host: Element;
+			value: number;
+			applied: boolean;
+		} | null,
+		projectedBackdrop: null as {
+			element: Element;
+			canvas: OffscreenCanvas;
+			parent: DOMRect;
+			rect: DOMRect;
+			matrix: DOMMatrix;
+		} | null,
+		generatedHostMatrix: null as DOMMatrix | null,
+		backdropRoot: null as {
+			element: Element;
+			tinted: boolean;
+			snapClip: (box: DOMRect) => DOMRect;
+		} | null,
 		onBackdropBlurFailure: null as (() => void) | null,
 		getDrawn3dPixels: () => drawnPrecomposedPixels,
 		getPrecomposedTiles: () => precomposedTextures,
@@ -75,6 +142,18 @@ export const makeInternalState = ({
 		}) => {
 			drawnPrecomposedPixels += canvasWidth * canvasHeight;
 			precomposedTextures++;
+		},
+		getMaskSurface: (width: number, height: number) => {
+			if (
+				maskSurface?.canvas.width === width &&
+				maskSurface.canvas.height === height
+			)
+				return maskSurface;
+			releaseMaskSurface();
+			maskSurface = new OffscreenCanvas(width, height).getContext('2d', {
+				willReadFrequently: true,
+			});
+			return maskSurface;
 		},
 		getBackgroundPixel: () => {
 			if (!backgroundPixel) {
@@ -92,6 +171,7 @@ export const makeInternalState = ({
 		[Symbol.dispose]: () => {
 			projectedFill[Symbol.dispose]();
 			backgroundPixel = null;
+			releaseMaskSurface();
 			for (const image of imageCropBuffer.keys())
 				releaseCrop(imageCropBuffer, image);
 
@@ -124,5 +204,10 @@ export type InternalState = ReturnType<typeof makeInternalState>;
 
 export type VisibilitySnapshot = WeakMap<Element, string> & {
 	backgrounds: WeakMap<Element, string>;
+	svgInstances: WeakMap<
+		SVGSVGElement,
+		ReturnType<typeof captureSvgVisibility>
+	> | null;
 	useVariables: WeakMap<Element, Map<string, string>>;
+	visibleInstances: WeakSet<Element> | null;
 };

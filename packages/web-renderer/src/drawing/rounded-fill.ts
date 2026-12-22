@@ -6,52 +6,96 @@ const cache = new WeakMap<Element, {key: string; image: HTMLImageElement}>();
 // Chromium rasterizes a clipped canvas fill differently from a rounded
 // CSS box. An SVG image paints the curve and the color in a single pass.
 export const drawRoundedFill = async ({
+	slices,
 	ctx,
 	element,
 	style,
 	rect,
 	corners,
+	filtered,
 }: {
+	slices: readonly DOMRect[] | null;
 	ctx: OffscreenCanvasRenderingContext2D;
 	element: Element;
 	style: CSSStyleDeclaration;
 	rect: DOMRect;
 	corners: BorderRadiusCorners;
+	filtered: boolean | null;
 }) => {
+	// CSS slices one continuous decoration in inline progression order.
+	// Cloned decorations restart the paint at each line instead.
+	if (slices) {
+		if (
+			style.writingMode !== 'horizontal-tb' ||
+			(element.currentCSSZoom ?? 1) !== 1 ||
+			!slices.length ||
+			slices.some(
+				(r) =>
+					r.height !== slices[0].height ||
+					r.width <= 0 ||
+					![r.x, r.y, r.width].every(Number.isInteger),
+			)
+		)
+			return false;
+		rect = new DOMRect(
+			0,
+			0,
+			slices.reduce((sum, r) => sum + r.width, 0),
+			slices[0].height,
+		);
+	}
+
 	const {width, height, left, top} = rect;
+	const bordered = style.borderWidth !== '0px';
+	const outlined = style.outlineStyle !== 'none';
 	const {horizontal: rx, vertical: ry} = corners.topLeft;
 	if (
 		!(width > 0 && height > 0) ||
 		!(
 			element instanceof HTMLDivElement || element instanceof HTMLSpanElement
 		) ||
-		style.borderWidth !== '0px' ||
+		(bordered &&
+			(style.borderStyle !== 'solid' ||
+				style.borderImageSource !== 'none' ||
+				!style.border ||
+				(element.currentCSSZoom ?? 1) !== 1)) ||
 		style.boxShadow !== 'none' ||
-		style.outlineStyle !== 'none' ||
-		style.clipPath !== 'none' ||
-		style.filter !== 'none' ||
+		(outlined &&
+			(style.outlineStyle === 'auto' || (element.currentCSSZoom ?? 1) !== 1)) ||
+		// A rectangular gradient is drawn through the caller's inset clip.
+		(style.clipPath !== 'none' &&
+			!(
+				style.clipPath.startsWith('inset(') &&
+				!outlined &&
+				!bordered &&
+				style.borderRadius === '0px' &&
+				style.backgroundImage.startsWith('linear-gradient(')
+			)) ||
+		(!filtered && style.filter !== 'none') ||
 		style.backdropFilter !== 'none' ||
 		style.maskImage !== 'none' ||
-		style.opacity !== '1' ||
 		style.mixBlendMode !== 'normal' ||
 		!/^rgba?\(/.test(style.backgroundColor) ||
 		![width, height, left, top].every(Number.isInteger) ||
 		!/Chrome\/|Chromium\//.test(
 			element.ownerDocument.defaultView?.navigator.userAgent ?? '',
 		) ||
+		// The compositor applies group opacity after painting the fill and text.
+		// Only reject opacity that is already on this canvas.
 		ctx.globalAlpha !== 1
 	)
 		return false;
 
 	// Whole-pixel translation preserves the coverage of the image.
 	const matrix = ctx.getTransform();
+
 	if (
 		matrix.a <= 0 ||
 		matrix.d !== matrix.a ||
 		matrix.b !== 0 ||
 		matrix.c !== 0 ||
-		!Number.isInteger(left * matrix.a + matrix.e) ||
-		!Number.isInteger(top * matrix.d + matrix.f)
+		(!slices && !Number.isInteger(left * matrix.a + matrix.e)) ||
+		(!slices && !Number.isInteger(top * matrix.d + matrix.f))
 	)
 		return false;
 
@@ -68,15 +112,36 @@ export const drawRoundedFill = async ({
 		)
 			return false;
 	} else if (
-		matrix.a !== 1 ||
+		(!slices && matrix.a !== 1) ||
 		style.backgroundClip !== 'border-box' ||
-		style.backgroundColor === 'rgba(0, 0, 0, 0)'
+		(!bordered && !outlined && style.backgroundColor === 'rgba(0, 0, 0, 0)')
 	)
 		return false;
-	const w = width * matrix.a;
-	const h = height * matrix.a;
+	// The outline extends beyond the border box. Expand only the SVG viewport
+	// so the corner radii and background keep their original dimensions.
+	const outset = outlined
+		? Math.max(
+				0,
+				Math.ceil(
+					parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset),
+				),
+			)
+		: 0;
+	// Fractional outline padding would move the image off the device pixel grid.
+	if (!Number.isInteger(outset * matrix.a)) return false;
+	const clone =
+		slices && style.getPropertyValue('box-decoration-break') === 'clone'
+			? slices
+			: null;
+	const cssBox = gradient || bordered || outlined || Boolean(slices);
+	const paintWidth = width + 2 * outset;
+	const paintHeight = height + 2 * outset;
+	// Slice in CSS pixels before applying the destination transform.
+	// Rounding a scaled strip changes where the next line starts.
+	const w = slices ? width : paintWidth * matrix.a;
+	const h = slices ? height : paintHeight * matrix.a;
 	if (
-		gradient &&
+		cssBox &&
 		(!Number.isInteger(w) ||
 			!Number.isInteger(h) ||
 			w > 8192 ||
@@ -93,14 +158,18 @@ export const drawRoundedFill = async ({
 			(c) => c.horizontal === rx && c.vertical === ry,
 		);
 	const color = style.backgroundColor;
-	const simple = !gradient && uniform && /^rgb\(\d+, \d+, \d+\)$/.test(color);
-	// Keep the CSS paint origin for gradients to preserve edge rounding.
-	const layers = gradient
+	const zoom = element.currentCSSZoom ?? 1;
+	const simple = !cssBox && uniform && /^rgb\(\d+, \d+, \d+\)$/.test(color);
+	// Paint the border, outline and fill together so they share antialiased edges.
+	const layers = cssBox
 		? {
 				position: 'absolute',
-				left: left + 'px',
-				top: top + 'px',
+				left: left / zoom + 'px',
+				top: top / zoom + 'px',
 				color: style.color,
+				border: bordered ? style.border : undefined,
+				outline: style.outline,
+				outlineOffset: style.outlineOffset,
 				backgroundImage: style.backgroundImage,
 				backgroundSize: style.backgroundSize,
 				backgroundPosition: style.backgroundPosition,
@@ -114,7 +183,7 @@ export const drawRoundedFill = async ({
 		: null;
 	const key = simple
 		? `rect:${width}:${height}:${rx}:${ry}:${color}`
-		: `box:${width}:${height}:${color}:${style.borderRadius}:${shape}:${w}:${h}:${JSON.stringify(layers)}`;
+		: `box:${zoom}:${width}:${height}:${color}:${style.borderRadius}:${shape}:${w}:${h}:${JSON.stringify(layers)}:${slices ? style.direction + ':' + (clone?.map((r) => r.width).join(',') ?? 'slice') : ''}`;
 	const previous = cache.get(element);
 	let image = previous?.image;
 	if (!image || previous?.key !== key) {
@@ -126,17 +195,57 @@ export const drawRoundedFill = async ({
 			// Serialize only the computed paint, never the element or its children.
 			const box = document.createElement('div');
 			Object.assign(box.style, {
-				width: width + 'px',
-				height: height + 'px',
+				zoom,
+				width: width / zoom + 'px',
+				height: height / zoom + 'px',
 				...layers,
 				backgroundColor: color,
 				borderRadius: style.borderRadius,
 			});
 			box.style.setProperty('corner-shape', shape);
-			paint = `<foreignObject overflow="visible" width="${width}" height="${height}">${new XMLSerializer().serializeToString(box)}</foreignObject>`;
+			let root = box;
+			if (slices) {
+				// Use inline paint for the same antialiasing at curved edges.
+				// A zero-size font and an empty spacer reproduce the measured
+				// line dimensions without transferring text or relying on its font.
+				root = document.createElement('div');
+				root.style.cssText =
+					'white-space:nowrap;font:0px/' + height + 'px Arial';
+				for (const line of (clone && style.direction === 'rtl'
+					? [...clone].reverse()
+					: clone) ?? [rect]) {
+					const child = box.cloneNode(false) as HTMLDivElement;
+					// A spacer has no content height. Preserve the real padding and
+					// positioning area for gradients sized relative to the content box.
+					if (style.backgroundOrigin.includes('content-box')) {
+						Object.assign(child.style, {
+							position: 'static',
+							display: 'inline-block',
+							width: line.width + 'px',
+							verticalAlign: 'top',
+						});
+						root.appendChild(child);
+						continue;
+					}
+
+					Object.assign(child.style, {
+						position: 'static',
+						display: 'inline',
+						padding: height / 2 + 'px 0',
+						fontSize: '0px',
+					});
+					const spacer = document.createElement('span');
+					spacer.style.cssText =
+						'display:inline-block;height:0;width:' + line.width + 'px';
+					child.appendChild(spacer);
+					root.appendChild(child);
+				}
+			}
+
+			paint = `<foreignObject overflow="visible" width="${width}" height="${height}">${new XMLSerializer().serializeToString(root)}</foreignObject>`;
 		}
 
-		const markup = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${gradient ? left : 0} ${gradient ? top : 0} ${width} ${height}">${paint}</svg>`;
+		const markup = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${cssBox ? left - outset : 0} ${cssBox ? top - outset : 0} ${paintWidth} ${paintHeight}">${paint}</svg>`;
 		image = new Image();
 		image.src = 'data:image/svg+xml,' + encodeURIComponent(markup);
 		try {
@@ -148,6 +257,25 @@ export const drawRoundedFill = async ({
 		cache.set(element, {key, image});
 	}
 
-	ctx.drawImage(image, left, top, width, height);
+	if (slices) {
+		let x = 0;
+		const rtl = style.direction === 'rtl';
+		for (const line of slices) {
+			const sourceX = rtl ? width - x - line.width : x;
+			ctx.drawImage(
+				image,
+				sourceX,
+				0,
+				line.width,
+				line.height,
+				line.left,
+				line.top,
+				line.width,
+				line.height,
+			);
+			x += line.width;
+		}
+	} else
+		ctx.drawImage(image, left - outset, top - outset, paintWidth, paintHeight);
 	return true;
 };

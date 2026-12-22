@@ -2,6 +2,7 @@ import {AbsoluteFill} from 'remotion';
 import {expect, test, vi} from 'vitest';
 import {page} from 'vitest/browser';
 import {renderStillOnWeb} from '../render-still-on-web';
+import {makeNativeGrid} from './expect-native-pixels';
 import {legacyMaskComposites} from './fixtures/mask-image-legacy-composite';
 import '../symbol-dispose';
 import {unsupportedMaskImages} from './fixtures/mask-image-unsupported';
@@ -199,29 +200,37 @@ test('loads a PNG URL containing gradient syntax through the raster loader', asy
 });
 
 // Computed legacy keywords must survive SVG serialization.
-for (const {composition, composite} of legacyMaskComposites) {
-	test(`preserves ${composition.id}`, async (t) => {
-		if (!CSS.supports('-webkit-mask-composite', composite)) {
-			t.skip();
-			return;
-		}
+test('preserves supported legacy mask composite operators', async (t) => {
+	const cases = legacyMaskComposites.filter(({composite}) =>
+		CSS.supports('-webkit-mask-composite', composite),
+	);
+	if (!cases.length) {
+		t.skip();
+		return;
+	}
 
-		const options = {
-			composition,
-			frame: 0,
-			inputProps: {},
-			licenseKey: 'free-license',
-			allowHtmlInCanvas: false,
-		};
-		const native = await captureNativeReference(composition);
-		const actual = await (
-			await renderStillOnWeb(options)
-		).blob({format: 'png'});
-		expect((await compareNativePixels(native, actual)).mismatchedPixels).toBe(
-			0,
-		);
+	// Keep the transparent backdrop so the comparison includes the alpha channel.
+	const composition = makeNativeGrid(
+		{
+			columns: cases.length,
+			cases: cases.map((entry) => ({composition: entry.composition, frame: 0})),
+		},
+		'transparent',
+	);
+	const native = await captureNativeReference(composition);
+	const actual = await renderStillOnWeb({
+		composition,
+		frame: 0,
+		inputProps: {},
+		licenseKey: 'free-license',
+		allowHtmlInCanvas: false,
 	});
-}
+	const comparison = await compareNativePixels(
+		native,
+		await actual.blob({format: 'png'}),
+	);
+	expect(comparison.mismatchedPixels, comparison.evidence ?? undefined).toBe(0);
+});
 
 // KINO-7771: nested gradient text must not admit unsupported source functions.
 for (const {composition, maskImage} of unsupportedMaskImages) {
