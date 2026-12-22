@@ -70,7 +70,7 @@ A function that receives the `sequenceSubscriptionKey` of a selected effect and 
 
 #### canDuplicate
 
-Whether the effect can be duplicated.
+Whether the effect can be duplicated. Return `false` only for an effect that is known to be uneditable, such as one from a spread. An effect whose status is not known yet, such as a copy that is still being saved, counts as `true`. Include such effects in the list, so that every effect that the application shows has an entry.
 
 Return `null` if the layer is not found. Its selected effects are then left out.
 
@@ -90,9 +90,9 @@ Only set if `canDuplicate` is `true`. The effects to pass to [`duplicateEffects(
 
 Only set if `canDuplicate` is `false`. A code that says why nothing is duplicated. It is not meant to be shown to users, the application writes the text. The type of the codes is exported as `TimelineEffectDuplicationReason`.
 
-| Code               | Nothing is duplicated because                                                                                          |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------------- |
-| `nothing-selected` | No effect is selected, or `getEffects()` returned `null` for the layers of all selected effects.                       |
+| Code               | Nothing is duplicated because                                                                                        |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| `nothing-selected` | No effect is selected, or `getEffects()` returned `null` for the layers of all selected effects.                     |
 | `not-editable`     | None of the selected effects can be duplicated, or a selected effect does not exist in the result of `getEffects()`. |
 
 ## Compatibility

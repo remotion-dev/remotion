@@ -263,16 +263,26 @@ const getEffectDuplication = (
 			const status = projectEffectPropStatuses(propStatuses, nodePath)[
 				Internals.makeSequencePropsSubscriptionKey(nodePath)
 			];
-			return (status?.canUpdate ? status.effects : []).map(
-				(_, effectIndex) => ({
-					canDuplicate:
-						getProjectedEffectPropStatuses({
-							propStatuses,
-							nodePath,
-							effectIndex,
-						}).type === 'can-update-effect',
-				}),
+			// The shown effects include copies that are still being saved and
+			// have no status yet.
+			const count = Math.max(
+				status?.canUpdate ? status.effects.length : 0,
+				Internals.OptimisticEffects.getItems(nodePath, null).length,
 			);
+			return Array.from({length: count}, (_, effectIndex) => {
+				const effectStatus = getProjectedEffectPropStatuses({
+					propStatuses,
+					nodePath,
+					effectIndex,
+				});
+				// Only an effect that is known to be uneditable is left out.
+				return {
+					canDuplicate: !(
+						effectStatus.type === 'cannot-update-effect' &&
+						effectStatus.reason !== 'not-found'
+					),
+				};
+			});
 		},
 	});
 
