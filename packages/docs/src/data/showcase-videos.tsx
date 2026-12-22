@@ -23,6 +23,26 @@ export type ShowcaseVideo = {
 
 export const showcaseVideos: ShowcaseVideo[] = [
 	{
+		title: 'ChessVox — app store previews and chess reels',
+		description:
+			'ChessVox renders its App Store and Google Play preview videos, plus its short-form chess reels, with Remotion. Board positions, move animations and captions are defined as React components driven by FEN positions and move lists, so a new lesson or trap video is a data change rather than a re-edit.',
+		height: 1920,
+		width: 1080,
+		links: [
+			{
+				type: 'website',
+				url: 'https://chessvox.com',
+			},
+		],
+		submittedOn: new Date('12-22-2026'),
+		type: 'mux_video',
+		muxId: 'o020271aCbBg5lagjNvUyx01PWekmJZgqHdA01eJPRAHVSQ',
+		author: {
+			url: 'https://mohamedchami.com',
+			name: 'Mohamed Chami',
+		},
+	},
+	{
 		title: 'Hackreels - Animate your code',
 		type: 'mux_video',
 		time: '0',
