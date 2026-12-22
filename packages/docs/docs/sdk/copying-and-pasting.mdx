@@ -156,6 +156,7 @@ export const applyPaste = (project: CodemodProject, paste: Extract<TimelinePaste
         node: toNode(nodePathInfo),
         updates: [update],
         schema,
+        videoConfig: nodePathInfo.sequenceSubscriptionKey.videoConfigValues ?? undefined,
       })),
     });
     return applyCodemodChanges(project, result.changes);
@@ -200,6 +201,8 @@ export const onPaste = (
   return null;
 };
 ```
+
+`videoConfig` lets the codemods move keyframes whose frames use [`useVideoConfig()`](/docs/use-video-config) when a `playbackRate` is pasted.
 
 `history` is the one from [Undo and redo](/docs/sdk/undo-redo#keeping-a-history). One call of `commit()` makes the whole paste one step.
 
