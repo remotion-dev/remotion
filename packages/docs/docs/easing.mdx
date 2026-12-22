@@ -256,9 +256,7 @@ A higher value leaves more of the movement for the end of the segment.
 
 Allows the spring to continue past the end of the interpolation segment. Default: `false`.
 
-When enabled, `interpolate()` lets the spring tail continue after the segment end. In multi-keyframe interpolations, the previous spring tail can keep settling while the next segment already starts.
-
-The tail also continues after the last keyframe if [`extrapolateRight`](/docs/interpolate#extrapolateright) is `'clamp'`. At the end of the segment, the spring has not fully reached the end value yet, so clamping there would stop it short of the end value.
+When enabled, `interpolate()` lets the spring tail continue after the segment end, even if [`extrapolateRight`](/docs/interpolate#extrapolateright) is `'clamp'`
 
 ```tsx twoslash title="MyComponent.tsx"
 import {Easing, interpolate} from 'remotion';
