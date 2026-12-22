@@ -360,7 +360,7 @@ const inspectCanvasParent = (
 	visibility: InternalState['visibility'],
 	zoom: CanvasZoom,
 ) => {
-	let painted: Element | 'flat' | null = null;
+	const painted: {element: Element; bounds?: DOMRect}[] = [];
 	const walker = parent.ownerDocument.createTreeWalker(
 		parent,
 		NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT,
@@ -386,13 +386,12 @@ const inspectCanvasParent = (
 				// Visibility can be restored by descendants. Skip the hidden box but
 				// keep looking for visible overlays as well as text below it.
 				if (
-					painted !== 'flat' &&
 					(visibility.get(node) ?? 'visible') === 'visible' &&
 					(!isColorTransparent(style.backgroundColor) ||
 						!isPlainBox(node, style) ||
 						hasGeneratedBoxes(node))
 				) {
-					painted = painted ? 'flat' : node;
+					painted.push({element: node});
 				}
 
 				// A drawable canvas can have real text ranges. Only its bitmap paints.
@@ -435,7 +434,7 @@ const inspectCanvasParent = (
 	return painted;
 };
 
-// Cache the only painted child, if any, so each canvas can exclude itself
+// Cache painted children so each canvas can exclude itself
 // without walking the same parent again during this frame.
 const canvasLayer = (
 	canvas: HTMLCanvasElement,
@@ -443,7 +442,7 @@ const canvasLayer = (
 	zoom: CanvasZoom,
 ) => {
 	const parent = canvas.parentElement;
-	if (!parent) return 'flat';
+	if (!parent) return 'alone';
 	if (parent.childNodes.length === 1) return 'alone';
 	let layer = visibility.canvasLayers.get(parent);
 	if (layer === undefined) {
@@ -452,7 +451,29 @@ const canvasLayer = (
 	}
 
 	if (layer === 'caption') return layer;
-	return layer === null || layer === canvas ? 'alone' : 'flat';
+	let bounds: DOMRect | undefined;
+	for (const sibling of layer) {
+		if (sibling.element === canvas) continue;
+		bounds ??= canvas.getBoundingClientRect();
+		sibling.bounds ??= sibling.element.getBoundingClientRect();
+		const box = sibling.bounds;
+		const left = Math.max(bounds.left, box.left);
+		const top = Math.max(bounds.top, box.top);
+		const width = Math.min(bounds.right, box.right) - left;
+		const height = Math.min(bounds.bottom, box.bottom) - top;
+		if (
+			width > 0 &&
+			height > 0 &&
+			intersectsOverflow(
+				new DOMRect(left, top, width, height),
+				sibling.element,
+				zoom.rootElement,
+			)
+		)
+			return 'flat';
+	}
+
+	return 'alone';
 };
 
 const drawCanvasAtFractionalEdges = (
@@ -837,7 +858,13 @@ const drawReplacedElement = async ({
 		fitted &&
 		drawable instanceof HTMLCanvasElement &&
 		computedStyle.imageRendering === 'auto' &&
-		drawPaintedZoom(contextToDraw, drawable, result, imageCropBuffer)
+		drawPaintedZoom(
+			contextToDraw,
+			drawable,
+			result,
+			imageCropBuffer,
+			layer === 'flat',
+		)
 	)
 		return;
 

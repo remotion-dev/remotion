@@ -607,3 +607,76 @@ test.runIf(server.browser === 'chromium')(
 			await expectExactPixels(captionedCanvas, tint, await render(frame));
 	},
 );
+
+const ZoomBar = () => {
+	const frame = useCurrentFrame();
+	return (
+		<div style={{position: 'absolute', inset: 0, background: '#152344'}}>
+			<div
+				style={{
+					position: 'absolute',
+					width: 48,
+					height: 32,
+					left: 16,
+					top: 7,
+					transform: 'scale(1.25)',
+					overflow: 'hidden',
+				}}
+			>
+				<canvas
+					ref={(el) => {
+						if (!el) return;
+						const ctx = el.getContext('2d')!;
+						ctx.fillStyle = '#ffc150';
+						ctx.fillRect(0, 0, 48, 32);
+						ctx.fillStyle = '#00aaaa';
+						ctx.fillRect(11, 5, 25, 15);
+					}}
+					width={48}
+					height={32}
+					style={{display: 'block', objectFit: 'cover'}}
+				/>
+				{frame === 1 ? null : (
+					<div
+						style={{
+							position: 'absolute',
+							left: frame === 3 ? 60 : 8,
+							bottom: 8,
+							width: 32,
+							height: frame === 2 ? 0 : 8,
+							backgroundColor: '#101014',
+						}}
+					/>
+				)}
+			</div>
+		</div>
+	);
+};
+
+test.runIf(server.browser === 'chromium')(
+	'samples a zoomed canvas beneath an opaque bar',
+	async () => {
+		const zoomBar = {
+			id: 'ZoomBar',
+			width: 80,
+			height: 46,
+			durationInFrames: 4,
+			fps: 30,
+			component: ZoomBar,
+		};
+		await expectNativePixels({composition: zoomBar, frame: 0, scale: 1});
+		const render = async (frame: number) =>
+			(
+				await renderStillOnWeb({
+					composition: zoomBar,
+					frame,
+					licenseKey: 'free-license',
+					inputProps: {},
+					allowHtmlInCanvas: false,
+				})
+			).blob({format: 'png'});
+		const plain = await render(1);
+		for (const frame of [2, 3])
+			await expectExactPixels(zoomBar, plain, await render(frame));
+	},
+);
