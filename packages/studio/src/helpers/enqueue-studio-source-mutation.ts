@@ -15,6 +15,7 @@ import {
 	supersedePendingSequenceSplits,
 } from '../components/Timeline/pending-sequence-splits';
 import {
+	finishSequencePropsEffectEdit,
 	getSequencePropsForEffectEdit,
 	receiveSequencePropsFromEffectEdit,
 } from '../components/Timeline/sequence-props-subscription-store';
@@ -119,6 +120,9 @@ export const enqueueStudioSourceMutation = <
 	> | null = null;
 
 	const dispatch = async (operation: SourceMutationOperation | null) => {
+		let awaitedSequenceProps: ReturnType<
+			typeof getSequencePropsForEffectEdit
+		> | null = null;
 		try {
 			if (rebaseError !== null) {
 				throw rebaseError;
@@ -173,6 +177,7 @@ export const enqueueStudioSourceMutation = <
 				const sequenceProps = getSequencePropsForEffectEdit(
 					effectMutation?.getEffectMetadata() ?? [],
 				);
+				awaitedSequenceProps = sequenceProps;
 				if (sequenceProps.length > 0) {
 					resolvedBody = Array.isArray(resolvedBody)
 						? resolvedBody.map((item, index) =>
@@ -299,6 +304,8 @@ export const enqueueStudioSourceMutation = <
 
 			throw error;
 		} finally {
+			if (awaitedSequenceProps !== null)
+				finishSequencePropsEffectEdit(awaitedSequenceProps);
 			unsubscribeFromExternalChanges();
 			unsubscribeFromMutations();
 			if (operation !== null) {
