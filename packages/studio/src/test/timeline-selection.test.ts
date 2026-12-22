@@ -8865,6 +8865,7 @@ test('Duplicating selected effects skips effects that cannot be duplicated', asy
 					importPath: '@remotion/effects/invert',
 					effectIndex: 1,
 					props: {},
+					hasUnlistedParams: false,
 				},
 			],
 		},
