@@ -157,19 +157,23 @@ export const drawInlineOutline = (
 	try {
 		let previous: DOMRect | null = null;
 		for (const line of lines) {
-			if (line.width + 2 * outset <= 0 || line.height + 2 * outset <= 0)
-				continue;
+			// Clamp each inset at the center of its axis. Even a collapsed
+			// interior has a visible border around it.
+			const dx = Math.max(offset, -Math.floor(line.width / 2));
+			const dy = Math.max(offset, -Math.floor(line.height / 2));
+			const outerX = dx + outlineWidth;
+			const outerY = dy + outlineWidth;
 			path.rect(
-				line.x - outset,
-				line.y - outset,
-				line.width + 2 * outset,
-				line.height + 2 * outset,
+				line.x - outerX,
+				line.y - outerY,
+				line.width + 2 * outerX,
+				line.height + 2 * outerY,
 			);
 			exclude(
-				line.x - offset,
-				line.y - offset,
-				line.width + 2 * offset,
-				line.height + 2 * offset,
+				line.x - dx,
+				line.y - dy,
+				line.width + 2 * dx,
+				line.height + 2 * dy,
 			);
 			// Remove the seam between adjoining lines over their shared width.
 			if (previous && line.top - previous.bottom <= 2 * outset) {

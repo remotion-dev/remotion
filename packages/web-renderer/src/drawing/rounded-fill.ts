@@ -80,14 +80,14 @@ export const drawRoundedFill = async ({
 
 	// Whole-pixel translation preserves the coverage of the image.
 	const matrix = ctx.getTransform();
-	if (slices && matrix.a !== 1) return false;
+
 	if (
 		matrix.a <= 0 ||
 		matrix.d !== matrix.a ||
 		matrix.b !== 0 ||
 		matrix.c !== 0 ||
-		!Number.isInteger(left * matrix.a + matrix.e) ||
-		!Number.isInteger(top * matrix.d + matrix.f)
+		(!slices && !Number.isInteger(left * matrix.a + matrix.e)) ||
+		(!slices && !Number.isInteger(top * matrix.d + matrix.f))
 	)
 		return false;
 
@@ -104,7 +104,7 @@ export const drawRoundedFill = async ({
 		)
 			return false;
 	} else if (
-		matrix.a !== 1 ||
+		(!slices && matrix.a !== 1) ||
 		style.backgroundClip !== 'border-box' ||
 		(!bordered && !outlined && style.backgroundColor === 'rgba(0, 0, 0, 0)')
 	)
@@ -128,8 +128,10 @@ export const drawRoundedFill = async ({
 	const cssBox = gradient || bordered || outlined || Boolean(slices);
 	const paintWidth = width + 2 * outset;
 	const paintHeight = height + 2 * outset;
-	const w = paintWidth * matrix.a;
-	const h = paintHeight * matrix.a;
+	// Slice in CSS pixels before applying the destination transform.
+	// Rounding a scaled strip changes where the next line starts.
+	const w = slices ? width : paintWidth * matrix.a;
+	const h = slices ? height : paintHeight * matrix.a;
 	if (
 		cssBox &&
 		(!Number.isInteger(w) ||

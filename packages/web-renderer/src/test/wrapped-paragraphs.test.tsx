@@ -36,7 +36,7 @@ test('a wrapped highlight follows the text on each line', async (t) => {
 		composition: {
 			id: 'WrappedHighlight',
 			width: chromium ? 1172 : 360,
-			height: chromium ? 384 : 192,
+			height: chromium ? 448 : 192,
 			fps: 30,
 			durationInFrames: 1,
 			component: () => (
@@ -179,6 +179,47 @@ test('a wrapped highlight follows the text on each line', async (t) => {
 									}}
 								/>
 							</span>
+						</div>
+					) : null}
+					{chromium ? (
+						<div
+							style={{
+								position: 'absolute',
+								top: 384,
+								left: 12,
+								width: 110,
+								font: 'bold 12px/16px Arial',
+								transform: 'scale(2)',
+								transformOrigin: '0 0',
+							}}
+						>
+							Start{' '}
+							<span
+								style={{
+									backgroundImage:
+										'linear-gradient(90deg, red 40px, blue 40px)',
+								}}
+							>
+								here and continue
+							</span>{' '}
+							today
+						</div>
+					) : null}
+					{chromium ? (
+						<div
+							style={{
+								position: 'absolute',
+								top: 384,
+								left: 300,
+								width: 126,
+								font: 'bold 16px/24px Arial',
+							}}
+						>
+							Start{' '}
+							<span style={{outline: '4px solid lime', outlineOffset: -16}}>
+								here and continue
+							</span>{' '}
+							today
 						</div>
 					) : null}
 				</div>
