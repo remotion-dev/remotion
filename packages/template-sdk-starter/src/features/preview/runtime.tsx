@@ -254,6 +254,13 @@ const toPreviewComposition = (
   height: composition.height,
   fps: composition.fps,
   durationInFrames: composition.durationInFrames,
+  computedByCalculateMetadata: {
+    width: composition.metadataSource.width === "calculate-metadata",
+    height: composition.metadataSource.height === "calculate-metadata",
+    fps: composition.metadataSource.fps === "calculate-metadata",
+    durationInFrames:
+      composition.metadataSource.durationInFrames === "calculate-metadata",
+  },
 });
 
 const playerEvents = [

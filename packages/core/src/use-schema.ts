@@ -31,6 +31,8 @@ export type CanUpdateSequencePropStatusStatic<Numeric = number> = {
 	keyframePlaybackRateAdjustment?: Numeric;
 	/** False when the source frame clock cannot be represented by the Studio. */
 	canKeyframe?: false;
+	/** Why keyframes cannot be added, if the Studio explains it. */
+	keyframeUnavailableReason?: 'outside-component-function';
 	numericExpression?: VideoConfigNumericExpression;
 };
 

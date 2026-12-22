@@ -64,7 +64,7 @@ A function that receives the `sequenceSubscriptionKey` of a selected item and re
 
 #### canDelete
 
-Whether the effect can be deleted.
+Whether the effect can be deleted. Return `false` only for an effect that is known to be uneditable, such as one from a spread. An effect whose status is not known yet, such as a copy that is still being saved, counts as `true`.
 
 Return `null` if the layer is not found. Its selected effects are then left out.
 

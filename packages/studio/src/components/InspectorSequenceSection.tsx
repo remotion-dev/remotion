@@ -1247,6 +1247,7 @@ export const InspectorSequenceSection: React.FC<{
 						}
 						keyframeDisplayOffset={keyframeDisplayOffset}
 						keyframePlaybackRate={keyframePlaybackRate}
+						keyframeTiming={row.node.keyframeTiming}
 					/>
 				) : null}
 			</div>

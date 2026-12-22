@@ -4,12 +4,12 @@ import type {
 	DeleteEffectRequest,
 	DuplicateEffectRequest,
 	SaveEffectPropsRequest,
+	SaveEffectPropsResponse,
 	SaveSequencePropsRequest,
 	UndoRequest,
 } from '@remotion/studio-shared';
 import {optimisticUpdateForEffectPropStatuses} from '@remotion/studio-shared';
 import type {
-	CanUpdateEffectPropsResponse,
 	CanUpdateSequencePropsResponse,
 	EffectDefinition,
 	SequencePropsSubscriptionKey,
@@ -186,9 +186,18 @@ test('serializes effect identities through deletion, duplication, property edits
 			schema: {},
 			clientId: 'test',
 		} satisfies SaveEffectPropsRequest,
-		async (body) => {
-			calls.push(`save:${(body as SaveEffectPropsRequest).effectIndex}`);
-			return {canUpdate: true};
+		async (body): Promise<SaveEffectPropsResponse> => {
+			const {effectIndex, sequenceNodePath} = body as SaveEffectPropsRequest;
+			calls.push(`save:${effectIndex}`);
+			return {
+				canUpdate: true,
+				callee: 'duotone',
+				importPath: null,
+				effectIndex,
+				props: {},
+				sequenceNodePath,
+				nodePathMutation: null,
+			};
 		},
 	);
 	const undoProperty = replay('undo', async () => {
@@ -491,10 +500,12 @@ test('queued property undo stays visible when the earlier save response arrives'
 	const saved = enqueueStudioSourceMutation(
 		'/api/save-effect-props',
 		request,
-		async (): Promise<CanUpdateEffectPropsResponse> => {
+		async (): Promise<SaveEffectPropsResponse> => {
 			await held;
 			return {
 				canUpdate: true,
+				sequenceNodePath: nodePath,
+				nodePathMutation: null,
 				effectIndex: 0,
 				callee: 'exposure',
 				importPath: null,

@@ -300,7 +300,10 @@ const saveSequencePropsInternal = (
 								sequenceNodePath: change.nodePath,
 								effectIndex: change.effectIndex,
 								key: change.fieldKey,
-								value: JSON.stringify(change.value),
+								value:
+									change.value === undefined
+										? null
+										: JSON.stringify(change.value),
 								defaultValue: change.defaultValue,
 								schema: change.schema,
 							})),

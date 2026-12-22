@@ -80,7 +80,7 @@ export type UndoEntryType =
 	| 'delete-folder'
 	| 'rename-folder';
 
-type UndoEntrySnapshot = {
+export type UndoEntrySnapshot = {
 	filePath: string;
 	oldContents: string | null;
 	newContents: string | null;
@@ -511,7 +511,6 @@ export function replaySourceHistory(
 				absolutePath: filePath,
 				remappings: nodePathRemappings.map(
 					(remapping): SequenceNodePathRemapping => ({
-						...(remapping.effectsOnly ? {effectsOnly: true as const} : {}),
 						oldNodePath: remapping.newNodePath,
 						newNodePath: remapping.oldNodePath,
 						...(remapping.newJsxName === undefined

@@ -53,6 +53,14 @@ const mixed = `<Solid
 				effects={[brightness({amount: 0.5})]}
 			/>`;
 
+const getGlow = (params: string) => `<Solid
+				name="Glow"
+				width={100}
+				height={100}
+				color="#404040"
+				effects={[glow(${params})]}
+			/>`;
+
 const computedGain = 'gain={fps / 60}';
 const keyframedOpacity =
 	'style={{opacity: interpolate(frame, [0, 100], [0.5, 1])}}';
@@ -62,7 +70,22 @@ const makeSource = (
 	layers: Record<string, string>,
 ) => `import React from 'react';
 import {brightness} from '@remotion/effects/brightness';
-import {Interactive, interpolate, Solid, useCurrentFrame, useVideoConfig} from 'remotion';
+import {createEffect, Interactive, interpolate, Solid, useCurrentFrame, useVideoConfig} from 'remotion';
+
+const glow = createEffect<{strength?: number | null}, null>({
+	type: 'dev.remotion.test.glow',
+	label: 'Glow',
+	documentationLink: null,
+	backend: '2d',
+	calculateKey: (params) => \`glow-\${params.strength}\`,
+	setup: () => null,
+	apply: () => undefined,
+	cleanup: () => undefined,
+	schema: {
+		strength: {type: 'number', default: null, step: 0.1, description: 'Strength', hiddenFromList: false},
+	},
+	validateParams: () => undefined,
+});
 
 const CardInner: React.FC<{
 	label: string;
@@ -148,6 +171,7 @@ test('edits and resets of props write the code and update the preview', async ({
 		text: getText(' name="Text"'),
 		last: getLast([0.5, -0.5]),
 		mixed,
+		glow: getGlow('{strength: 3}'),
 	};
 	await page.addInitScript(
 		(files) => {
@@ -320,8 +344,13 @@ export const RemotionRoot = () => (
 		await clip(studio, 'Second').click();
 		await expect(await openResetMenu(studio, 'Gain')).toBeDisabled();
 		await page.keyboard.press('Escape');
+		await expect(await openResetMenu(studio, 'Volume')).toBeDisabled();
+		await page.keyboard.press('Escape');
 		await (await openResetMenu(studio, 'Opacity')).click();
 		layers.second = `<Card name="Second" label="Second" ${computedGain} ${helloCaption} />`;
+		await expectSource();
+		await (await openResetMenu(studio, 'Caption')).click();
+		layers.second = `<Card name="Second" label="Second" ${computedGain} />`;
 		await expectSource();
 
 		await clip(studio, 'Third').click();
@@ -363,11 +392,20 @@ export const RemotionRoot = () => (
 		layers.last = getLast([0.5, null]);
 		await expectSource();
 		await expectGray(192);
+		await expect(await openResetMenu(studio, 'Amount')).toBeDisabled();
+		await page.keyboard.press('Escape');
 		await studio.getByText('Amount', {exact: true}).first().click();
 		await page.keyboard.press('Backspace');
 		layers.last = getLast([null, null]);
 		await expectSource();
 		await expectGray(64);
+
+		await clip(studio, 'Glow').click();
+		await (await openResetMenu(studio, 'Strength')).click();
+		layers.glow = getGlow('{}');
+		await expectSource();
+		await expect(await openResetMenu(studio, 'Strength')).toBeDisabled();
+		await page.keyboard.press('Escape');
 	});
 
 	await test.step('one undo brings back a prop and an effect param reset together', async () => {

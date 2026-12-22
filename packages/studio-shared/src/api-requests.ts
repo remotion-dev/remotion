@@ -322,15 +322,7 @@ export type UpdateDefaultPropsRequest = {
 	symbolicatedStack: SymbolicatedStackFrame | null;
 };
 
-export type UpdateDefaultPropsResponse =
-	| {
-			success: true;
-	  }
-	| {
-			success: false;
-			reason: string;
-			stack: string;
-	  };
+export type UpdateDefaultPropsResponse = CompositionEditResponse;
 
 export type UndoRedoNavigation = {
 	undoRoute: string;
@@ -672,6 +664,7 @@ export type SaveSequencePropsResponse =
 	| {
 			canUpdate: true;
 			results: SaveSequencePropsResult[];
+			nodePathMutation: SequenceNodePathMutation | null;
 	  }
 	| {
 			canUpdate: false;
@@ -691,14 +684,17 @@ type SaveEffectPropsRequestBase = {
 export type SaveEffectPropsRequest =
 	| (SaveEffectPropsRequestBase & {
 			type: 'value';
-			value: string;
+			value: string | null;
 	  })
 	| (SaveEffectPropsRequestBase & {
 			type: 'effect-param';
 			effectParam: EffectClipboardParam;
 	  });
 
-export type SaveEffectPropsResponse = CanUpdateEffectPropsResponse;
+export type SaveEffectPropsResponse = CanUpdateEffectPropsResponse & {
+	sequenceNodePath: SequencePropsSubscriptionKey;
+	nodePathMutation: SequenceNodePathMutation | null;
+};
 
 type WithoutClientId<T> = T extends unknown ? Omit<T, 'clientId'> : never;
 
@@ -719,6 +715,7 @@ export type SaveMultipleEffectPropsResult = {
 
 export type SaveMultipleEffectPropsResponse = {
 	results: SaveMultipleEffectPropsResult[];
+	nodePathMutation: SequenceNodePathMutation | null;
 };
 
 export type MeasuredCanvasSize = {
@@ -926,7 +923,7 @@ export type AddEffectKeyframeRequest = {
 	clientId: string;
 };
 
-export type AddEffectKeyframeResponse = SaveEffectPropsResponse;
+export type AddEffectKeyframeResponse = CanUpdateEffectPropsResponse;
 
 export type AddEffectKeyframe = Omit<AddEffectKeyframeRequest, 'clientId'>;
 
