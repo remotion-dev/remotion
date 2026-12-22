@@ -149,7 +149,11 @@ export const parseSrt = ({
 	for (let i = 0; i < inputLines.length; i++) {
 		const line = inputLines[i];
 		const nextLine = inputLines[i + 1];
-		if (line?.match(/^\s*\d+\s*$/) && nextLine?.includes(' --> ')) {
+		if (
+			(captions.length === 0 || inputLines[i - 1].trim() === '') &&
+			line?.match(/^\s*\d+\s*$/) &&
+			nextLine?.includes(' --> ')
+		) {
 			const nextLineSplit = nextLine.split(' --> ');
 			const start = toMilliseconds((nextLineSplit[0] as string).trim());
 			const end = toMilliseconds((nextLineSplit[1] as string).trim());

@@ -2,7 +2,7 @@ import type {LogLevel} from 'remotion';
 import type {InternalState} from '../internal-state';
 import {createLayer} from '../take-screenshot';
 import {splitAtTopLevel} from './background-image-rect';
-import {getBlendMode} from './calculate-transforms';
+import {getBlendMode, hasOwnFractionalScroll} from './calculate-transforms';
 import {getBackgroundFill, isColorTransparent} from './get-background-fill';
 import {
 	getBoxBasedOnBackgroundClip,
@@ -41,7 +41,40 @@ const hasAncestorDecoration = (element: Element) => {
 	return false;
 };
 
+const isVisibleCanvas = (element: Element, state: InternalState) => {
+	if (
+		!(element instanceof HTMLCanvasElement) ||
+		!element.width ||
+		!element.height
+	)
+		return false;
+	const style = getComputedStyle(element);
+	return (
+		style.display !== 'none' &&
+		(state.visibility.get(element) ?? element.style.visibility) !== 'hidden' &&
+		style.opacity !== '0' &&
+		element.clientWidth > 0 &&
+		element.clientHeight > 0
+	);
+};
+
+// Firefox snaps each line in device pixels after scaling. Rotated
+// fragments have no single pair of horizontal and vertical edges.
+const devicePixelBox = (box: DOMRect, {a, b, c, d, e, f}: DOMMatrix) => {
+	if (b !== 0 || c !== 0 || a <= 0 || d <= 0) return box;
+	const left = Math.round(box.left * a + e);
+	const top = Math.round(box.top * d + f);
+	return new DOMRect(
+		(left - e) / a,
+		(top - f) / d,
+		(Math.round(box.right * a + e) - left) / a,
+		(Math.round(box.bottom * d + f) - top) / d,
+	);
+};
+
 export const drawBackground = async ({
+	maskTransform,
+	inlineFragments,
 	layer,
 	blurred,
 	hasCssTransform,
@@ -57,9 +90,11 @@ export const drawBackground = async ({
 	computedStyle,
 	offsetLeft: parentOffsetLeft,
 	offsetTop: parentOffsetTop,
-	scale,
+	scale: exportScale,
 }: {
+	maskTransform: DOMMatrixReadOnly | null;
 	layer: Layer;
+	inlineFragments: DOMRectList | null;
 	blurred: boolean;
 	hasCssTransform: boolean;
 	snapGradientBox: (box: DOMRect) => DOMRect;
@@ -82,6 +117,42 @@ export const drawBackground = async ({
 		backgroundClip === 'border-box' && backgroundImage === 'none'
 			? 1
 			: (element.currentCSSZoom ?? 1);
+	const clipText = backgroundClip.includes('text');
+	const agent = element.ownerDocument.defaultView?.navigator.userAgent ?? '';
+	const textMatrix =
+		clipText &&
+		hasCssTransform &&
+		computedStyle.filter === 'none' &&
+		/Chrome\/|Chromium\//.test(agent)
+			? context.getTransform()
+			: null;
+	// Rasterize the mask and its fill at the same density as the foreground
+	// glyphs. Keep oversized layers at export resolution.
+	// A rotated group is already resampled as a single bitmap. Keep its
+	// mask at the same raster density as the local stroke.
+	const uniform =
+		!internalState.rotatedTextLayer &&
+		textMatrix &&
+		textMatrix.a > 0 &&
+		textMatrix.a === textMatrix.d &&
+		textMatrix.b === 0 &&
+		textMatrix.c === 0
+			? textMatrix
+			: null;
+	const scale =
+		uniform &&
+		uniform.a !== Math.fround(exportScale) &&
+		Math.max(rect.width, rect.height) * uniform.a <= 4096
+			? uniform.a
+			: exportScale;
+	const aligned =
+		uniform &&
+		(internalState.textMaskLayer?.host === element ||
+			scale !== exportScale ||
+			(uniform.a === exportScale &&
+				backgroundImage.startsWith('linear-gradient(')))
+			? uniform
+			: null;
 	let contextToDraw = context;
 
 	const originalCompositeOperation = context.globalCompositeOperation;
@@ -92,6 +163,24 @@ export const drawBackground = async ({
 		[Symbol.dispose]: () => {
 			context.globalCompositeOperation = originalCompositeOperation;
 			if (context !== contextToDraw) {
+				if (maskTransform) {
+					// Compose the mask origin before Canvas converts the transform to
+					// single precision. Cancelling the fractional layout offset afterwards
+					// can change edge coverage on diagonal glyphs.
+					const matrix = new DOMMatrix()
+						.translate(-parentOffsetLeft, -parentOffsetTop)
+						.multiply(maskTransform)
+						.translate(
+							parentOffsetLeft + offsetLeft,
+							parentOffsetTop + offsetTop,
+						);
+					context.save();
+					context.setTransform(matrix);
+					context.drawImage(contextToDraw.canvas, 0, 0);
+					context.restore();
+					return;
+				}
+
 				context.drawImage(
 					contextToDraw.canvas,
 					offsetLeft,
@@ -105,36 +194,29 @@ export const drawBackground = async ({
 		},
 	};
 
-	const clipText = backgroundClip.includes('text');
-	// In Chromium a translated text mask snaps in CSS layout coordinates
-	// before the transform is applied. Keep filters and non-translation
-	// transforms in their own paint coordinates.
-	const textMatrix =
+	// A scaled mask and its gradient share the foreground's corrected
+	// local origin. Shifting just the glyphs would resample the fill.
+	const scaledMask =
 		clipText &&
+		internalState.textPivotRoot === element &&
 		hasCssTransform &&
-		computedStyle.filter === 'none' &&
-		backgroundImage.startsWith('linear-gradient(') &&
-		/Chrome\/|Chromium\//.test(
-			element.ownerDocument.defaultView?.navigator.userAgent ?? '',
-		)
-			? context.getTransform()
-			: null;
-	const translated =
-		textMatrix &&
-		textMatrix.a === scale &&
-		textMatrix.d === scale &&
-		textMatrix.b === 0 &&
-		textMatrix.c === 0
-			? textMatrix
-			: null;
-	const backgroundBox = translated
-		? snapTextBox(rect, 1)
-		: clipText && !hasCssTransform && computedStyle.filter === 'none'
-			? snapTextBox(rect, scale)
-			: rect;
+		(context.getTransform().d !== scale ||
+			Math.abs(internalState.textPivotOffsetX) >= 1 ||
+			Math.abs(internalState.textPivotOffsetY) >= 1);
+	const backgroundBox = scaledMask
+		? new DOMRect(
+				rect.x + internalState.textPivotOffsetX,
+				rect.y + internalState.textPivotOffsetY,
+				rect.width,
+				rect.height,
+			)
+		: aligned
+			? snapTextBox(rect, 1)
+			: clipText && !hasCssTransform && computedStyle.filter === 'none'
+				? snapTextBox(rect, scale)
+				: rect;
 	// Align the clip and the tile to the same layout edges before scaling.
 	// WebKit also aligns the gradient under rounded, transparent borders.
-	const agent = element.ownerDocument.defaultView?.navigator.userAgent ?? '';
 	const snapGradient =
 		!clipText &&
 		!hasCssTransform &&
@@ -190,6 +272,7 @@ export const drawBackground = async ({
 		(textMatrix.b || textMatrix.c) &&
 		element.firstChild instanceof Text &&
 		element.firstChild === element.lastChild &&
+		backgroundImage.startsWith('linear-gradient(') &&
 		computedStyle.backgroundImage === backgroundImage &&
 		computedStyle.backgroundSize === 'auto' &&
 		computedStyle.backgroundPosition === '0% 0%' &&
@@ -230,26 +313,39 @@ export const drawBackground = async ({
 		const originalWebkitBackgroundClip = element.style.webkitBackgroundClip;
 		element.style.backgroundClip = 'initial';
 		element.style.webkitBackgroundClip = 'initial';
-		if (translated) {
+		if (aligned) {
 			// Align the final bitmap to device pixels. Glyphs retain subpixel
 			// horizontal positioning, while the baseline snaps before translation.
 			offsetLeft =
-				(Math.round(offsetLeft * scale + translated.e) - translated.e) / scale;
+				(Math.round(offsetLeft * scale + aligned.e) - aligned.e) / scale;
 			offsetTop =
-				(Math.round(offsetTop * scale + translated.f) - translated.f) / scale;
+				(Math.round(offsetTop * scale + aligned.f) - aligned.f) / scale;
 		}
 
 		// An individual Y translation is already in the measured glyph bounds.
 		// Use the composited origin so the mask does not round it a second time.
 		const [, translateY] = splitAtTopLevel(computedStyle.translate, ' ');
+		// Scroll affects the mask origin. Each descendant separately checks
+		// whether it moves with this scrollport before snapping its baseline.
+		// The opacity layer may already have absorbed the CSS scale.
+		// Apply the layout displacement once in local coordinates.
+		const factor =
+			internalState.textMaskLayer?.host === element
+				? internalState.textMaskLayer.factor
+				: scale / exportScale;
+		const snapped = factor !== 1 && aligned ? snapGradientBox(rect) : rect;
 		const textLayerCutout = new DOMRect(
-			offsetLeft + parentOffsetLeft,
+			offsetLeft + parentOffsetLeft + (rect.x - snapped.x) / factor,
 			(Number.isInteger(scale) &&
 			!internalState.disableTextSnap &&
+			internalState.textPivotY === null &&
+			!hasOwnFractionalScroll(element, 'vertical') &&
 			!translateY &&
 			!internalState.textAncestorY
 				? boundingRect.top
-				: offsetTop) + parentOffsetTop,
+				: offsetTop) +
+				parentOffsetTop +
+				(rect.y - snapped.y) / factor,
 			boundingRect.width,
 			boundingRect.height,
 		);
@@ -408,8 +504,8 @@ export const drawBackground = async ({
 			backgroundSize: layer.backgroundSize,
 			contextToDraw: backgroundContext,
 			boundingRect,
-			offsetLeft: translated ? offsetLeft : boundingRect.left,
-			offsetTop: translated ? offsetTop : boundingRect.top,
+			offsetLeft: aligned ? offsetLeft : boundingRect.left,
+			offsetTop: aligned ? offsetTop : boundingRect.top,
 		});
 		backgroundContext.globalCompositeOperation = blendMode ?? 'source-over';
 		paintFill(
@@ -420,8 +516,8 @@ export const drawBackground = async ({
 		);
 		contextToDraw.drawImage(
 			backgroundCanvas,
-			translated ? 0 : boundingRect.left - offsetLeft,
-			translated ? 0 : boundingRect.top - offsetTop,
+			aligned ? 0 : boundingRect.left - offsetLeft,
+			aligned ? 0 : boundingRect.top - offsetTop,
 			backgroundCanvas.width / scale,
 			backgroundCanvas.height / scale,
 		);
@@ -431,29 +527,71 @@ export const drawBackground = async ({
 	if (backgroundColor && !isColorTransparent(backgroundColor)) {
 		const x = boundingRect.left - offsetLeft;
 		const y = boundingRect.top - offsetTop;
-		if (
+		const solid =
 			backgroundImage === 'none' &&
 			contextToDraw === context &&
-			backgroundColor.startsWith('rgba(') &&
-			(blurred || hasPreserve3dParent(element))
-		) {
+			backgroundColor.startsWith('rgba(');
+		const overlay =
+			solid &&
+			!hasCssTransform &&
+			!clipText &&
+			computedStyle.position === 'absolute' &&
+			element.previousElementSibling !== null &&
+			(isWebKit(agent) ||
+				(/Chrome\/|Chromium\//.test(agent) &&
+					isVisibleCanvas(element.previousElementSibling, internalState))) &&
+			contextToDraw.getTransform().isIdentity;
+		if (solid && (blurred || hasPreserve3dParent(element) || overlay)) {
 			// Composited planes blend premultiplied pixels. A direct fill rounds
 			// translucent channels differently when layers overlap.
 			const ctx = internalState.getBackgroundPixel();
 			ctx.clearRect(0, 0, 1, 1);
 			ctx.fillStyle = backgroundColor;
-			ctx.fillRect(0, 0, 1, 1);
-			contextToDraw.drawImage(
-				ctx.canvas,
-				x,
-				y,
-				boundingRect.width,
-				boundingRect.height,
-			);
+			// Chromium combines color alpha and layer opacity before rounding
+			// the overlay pixel. WebKit applies opacity when compositing it.
+			const alpha = contextToDraw.globalAlpha;
+			const combine = overlay && alpha !== 1 && !isWebKit(agent);
+			if (combine) ctx.globalAlpha = alpha;
+			try {
+				ctx.fillRect(0, 0, 1, 1);
+				if (combine) contextToDraw.globalAlpha = 1;
+				contextToDraw.drawImage(
+					ctx.canvas,
+					x,
+					y,
+					boundingRect.width,
+					boundingRect.height,
+				);
+			} finally {
+				if (combine) {
+					ctx.globalAlpha = 1;
+					contextToDraw.globalAlpha = alpha;
+				}
+			}
 		} else {
 			const previous = contextToDraw.fillStyle;
 			contextToDraw.fillStyle = backgroundColor;
-			contextToDraw.fillRect(x, y, boundingRect.width, boundingRect.height);
+			if (inlineFragments && inlineFragments.length > 1) {
+				const matrix = /Firefox\//.test(agent) ? context.getTransform() : null;
+				for (const line of inlineFragments) {
+					const box = new DOMRect(
+						line.x - parentOffsetLeft,
+						line.y - parentOffsetTop,
+						line.width,
+						line.height,
+					);
+					const area = matrix
+						? devicePixelBox(box, matrix)
+						: snapGradientBox(box);
+					contextToDraw.fillRect(
+						area.left - offsetLeft,
+						area.top - offsetTop,
+						area.width,
+						area.height,
+					);
+				}
+			} else
+				contextToDraw.fillRect(x, y, boundingRect.width, boundingRect.height);
 			contextToDraw.fillStyle = previous;
 		}
 	}
@@ -472,4 +610,9 @@ export const drawBackground = async ({
 		offsetTop,
 	});
 	paintFill(contextToDraw, backgroundFill, offsetLeft, offsetTop);
+
+	// Clip children to the same snapped edges as the borderless fill.
+	// Scaling a fractional clip can expose a strip of the background.
+	if (snapSolid && hasCssTransform && backgroundClip === 'border-box')
+		return boundingRect;
 };

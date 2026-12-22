@@ -12,7 +12,7 @@ import {
 } from './fixtures/background-image-url-pixelated';
 import {backgroundImageRound} from './fixtures/background-image-url-round';
 import {backgroundImageSpace} from './fixtures/background-image-url-space';
-import {compareNativePixels, savePixelEvidence} from './native-reference';
+import {compareNativePixels} from './native-reference';
 import {testCompositions, testImage} from './utils';
 
 test.skipIf(!navigator.userAgent.includes('Chrome'))(
@@ -145,11 +145,5 @@ test('pixelated backgrounds restore smoothing before later siblings', async () =
 	const control = await render(false);
 	const afterPixelated = await render(true);
 	const result = await compareNativePixels(control, afterPixelated);
-	if (result.mismatchedPixels > 0) {
-		await savePixelEvidence(control, 'pixelated-state-control');
-		await savePixelEvidence(afterPixelated, 'pixelated-state-after');
-		await savePixelEvidence(result.diff, 'pixelated-state-diff');
-	}
-
-	expect(result.mismatchedPixels).toBe(0);
+	expect(result.mismatchedPixels, result.evidence ?? undefined).toBe(0);
 });

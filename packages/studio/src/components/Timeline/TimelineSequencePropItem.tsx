@@ -1,4 +1,8 @@
-import {getEditorPropEdit, getEditorPropReset} from '@remotion/sdk';
+import {
+	getEditorKeyframeValueChange,
+	getEditorPropEdit,
+	getEditorPropReset,
+} from '@remotion/sdk';
 import {
 	isSchemaFieldHoldOnly,
 	isSchemaFieldKeyframable,
@@ -227,6 +231,7 @@ const Value: React.FC<{
 				// generation before another edit derives its relative timing.
 				retiming.commit();
 				return saveSequencePropsWithResult({
+					effectChanges: null,
 					addedKeyframes: null,
 					movedKeyframes: null,
 					changes: [
@@ -350,6 +355,7 @@ type TimelineSequenceKeyframedValueBaseProps = {
 	readonly field: SchemaFieldInfo;
 	readonly fileName: string;
 	readonly nodePath: SequencePropsSubscriptionKey;
+	readonly nodePathInfo: SequenceNodePathInfo;
 	readonly schema: InteractivitySchema;
 	readonly propStatus: CanUpdateSequencePropStatusKeyframed;
 };
@@ -445,7 +451,7 @@ const TimelineSequenceKeyframedValueAtCurrentFrame: React.FC<
 const TimelineSequenceKeyframedValueUnmemoized: React.FC<
 	TimelineSequenceKeyframedValueProps
 > = (props) => {
-	const {field, fileName, nodePath, schema, propStatus} = props;
+	const {field, fileName, nodePath, nodePathInfo, schema, propStatus} = props;
 	const {getDragOverrides} = useContext(
 		Internals.VisualModeDragOverridesContext,
 	);
@@ -467,9 +473,18 @@ const TimelineSequenceKeyframedValueUnmemoized: React.FC<
 				return Promise.reject(new Error('Not connected to studio server'));
 			}
 
+			const change = getEditorKeyframeValueChange({
+				nodePathInfo,
+				effectIndex: null,
+				schema,
+				key: field.key,
+				propStatus,
+				sourceFrame: frame,
+				value,
+			});
 			const preview = takePreview();
 			const currentNodePath = preview.getNodePath(nodePath);
-			if (currentNodePath === null) {
+			if (currentNodePath === null || change === null) {
 				preview.cancel();
 				return Promise.resolve();
 			}
@@ -479,8 +494,8 @@ const TimelineSequenceKeyframedValueUnmemoized: React.FC<
 				field.key,
 				Internals.makeKeyframedDragOverride({
 					status: propStatus,
-					frame,
-					value,
+					frame: change.operation.frame,
+					value: change.operation.value,
 					defaultEasing: isSchemaFieldHoldOnly({schema, key: field.key})
 						? {type: 'step1'}
 						: undefined,
@@ -488,13 +503,14 @@ const TimelineSequenceKeyframedValueUnmemoized: React.FC<
 			);
 			return saveSequencePropsWithResult({
 				changes: [],
+				effectChanges: null,
 				addedKeyframes: [
 					{
 						fileName,
 						nodePath: currentNodePath,
 						fieldKey: field.key,
-						sourceFrame: frame,
-						value,
+						sourceFrame: change.operation.frame,
+						value: change.operation.value,
 						schema,
 					},
 				],
@@ -524,6 +540,7 @@ const TimelineSequenceKeyframedValueUnmemoized: React.FC<
 			field.key,
 			fileName,
 			nodePath,
+			nodePathInfo,
 			schema,
 			propStatus,
 			takePreview,
@@ -671,7 +688,11 @@ export const TimelineSequencePropItem: React.FC<{
 	}, [getDragOverrides, nodePath, field.key]);
 
 	const keyframable =
-		!(propStatus?.status === 'static' && propStatus.canKeyframe === false) &&
+		!(
+			propStatus?.status === 'static' &&
+			propStatus.canKeyframe === false &&
+			propStatus.keyframeUnavailableReason === undefined
+		) &&
 		isSchemaFieldKeyframable({
 			schema,
 			key: field.key,
@@ -722,11 +743,7 @@ export const TimelineSequencePropItem: React.FC<{
 		[schema, field.fieldSchema, field.key, propStatus],
 	);
 
-	const canShowReset =
-		previewServerState.type === 'connected' &&
-		(reset.canReset ||
-			reset.reason === 'already-default' ||
-			reset.reason === 'keyframed');
+	const canReset = previewServerState.type === 'connected' && reset.canReset;
 
 	const onReset = useCallback(() => {
 		if (!reset.canReset || previewServerState.type !== 'connected') {
@@ -767,6 +784,7 @@ export const TimelineSequencePropItem: React.FC<{
 		unstable_batchedUpdates(() => {
 			retiming.commit();
 			return saveSequencePropsWithResult({
+				effectChanges: null,
 				addedKeyframes: null,
 				movedKeyframes: null,
 				changes,
@@ -835,7 +853,7 @@ export const TimelineSequencePropItem: React.FC<{
 				keyHint: null,
 				label: 'Reset',
 				leftItem: null,
-				disabled: !canShowReset,
+				disabled: !canReset,
 				onClick: onReset,
 				quickSwitcherLabel: null,
 				subMenu: null,
@@ -843,7 +861,7 @@ export const TimelineSequencePropItem: React.FC<{
 			},
 		];
 	}, [
-		canShowReset,
+		canReset,
 		dragOverrideValue,
 		field.fieldSchema.default,
 		field.key,
@@ -865,6 +883,7 @@ export const TimelineSequencePropItem: React.FC<{
 			field={field}
 			fileName={validatedLocation.source}
 			nodePath={nodePath}
+			nodePathInfo={nodePathInfo}
 			schema={schema}
 			propStatus={propStatus}
 			keyframeDisplayOffset={keyframeDisplayOffset}

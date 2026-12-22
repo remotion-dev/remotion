@@ -1,13 +1,17 @@
 import {
+  getEditorKeyframeChangeOptimisticValue,
   getEditorKeyframeEasingChange,
   getEditorKeyframeEasingSegments,
   getEditorKeyframes,
+  getEditorKeyframeSourceFrame,
+  getEditorKeyframeValueChange,
   getEditorPropStatuses,
   getEditorSelectionItemKey,
   type EditorKeyframe,
   type EditorKeyframeChange,
   type EditorKeyframeEasing,
   type EditorKeyframeEasingSegment,
+  type EditorOptimisticValue,
   type EditorSelectionItem,
   type SequenceNodePathInfo,
   type TimelineKeyframeProp,
@@ -17,11 +21,13 @@ import {
   type CodemodProject,
   type NodeProps,
 } from "@remotion/codemods";
-import type {
-  CanUpdateSequencePropStatusKeyframed,
-  InteractivitySchema,
-  InteractivitySchemaField,
-  VideoConfigValues,
+import {
+  Internals,
+  type CanUpdateSequencePropStatus,
+  type CanUpdateSequencePropStatusKeyframed,
+  type InteractivitySchema,
+  type InteractivitySchemaField,
+  type VideoConfigValues,
 } from "remotion";
 import { getNodeReference, type ResolvedLayer } from "../layers/layers";
 import {
@@ -107,13 +113,40 @@ export const getKeyframedProps = ({
     const { track, nodePathInfo } = layer;
     const { controls, effects } = track.sequence;
     const layerSchema = getLayerSchema(layer) ?? {};
+    const layerVideoConfig = controls?.videoConfigValues ?? videoConfig;
     let source: NodeProps;
     try {
+      const fields = getVisibleFields(layerSchema);
       source = getNodeProps({
         project,
         node,
-        keys: getVisibleFields(layerSchema).map(({ key }) => key),
+        keys: fields.map(({ key }) => key),
       });
+      const statuses = getEditorPropStatuses({
+        props: source.props,
+        videoConfig: layerVideoConfig,
+        includeCallbackKeyframes: true,
+      });
+      const variantKeys = fields.flatMap(({ key, field }) => {
+        if (field.type !== "enum") return [];
+        const status = statuses[key];
+        const current =
+          status?.status === "static" && typeof status.codeValue === "string"
+            ? status.codeValue
+            : field.default;
+        return getVisibleFields(field.variants[current] ?? {}).map(
+          (item) => item.key,
+        );
+      });
+      if (variantKeys.length > 0) {
+        source = {
+          ...source,
+          props: {
+            ...source.props,
+            ...getNodeProps({ project, node, keys: variantKeys }).props,
+          },
+        };
+      }
     } catch {
       return [];
     }
@@ -147,7 +180,7 @@ export const getKeyframedProps = ({
         Object.entries(
           getEditorPropStatuses({
             props,
-            videoConfig: controls?.videoConfigValues ?? videoConfig,
+            videoConfig: layerVideoConfig,
             includeCallbackKeyframes: true,
           }),
         ).flatMap(([key, propStatus]): KeyframedProp[] => {
@@ -215,6 +248,96 @@ export const findKeyframedProp = (
   );
 };
 
+const normalizeFontWeight = (value: unknown): number | null => {
+  if (value === "normal") return 400;
+  if (value === "bold") return 700;
+  if (typeof value === "number") return Number.isFinite(value) ? value : null;
+  if (typeof value === "string" && /^\d+(?:\.\d+)?$/.test(value)) {
+    return Number(value);
+  }
+  return null;
+};
+
+type KeyframeAddChange = NonNullable<
+  ReturnType<typeof getEditorKeyframeValueChange>
+>;
+
+export const getWritableKeyframeAdd = ({
+  field,
+  propStatus,
+  change,
+}: {
+  field: InteractivitySchemaField | null;
+  propStatus: CanUpdateSequencePropStatus;
+  change: KeyframeAddChange;
+}): {
+  change: KeyframeAddChange;
+  optimisticValue: Extract<EditorOptimisticValue, { type: "keyframed" }>;
+} | null => {
+  const { operation } = change;
+  const value =
+    field?.type === "font-weight"
+      ? normalizeFontWeight(operation.value)
+      : operation.value;
+  if (value === undefined || value === null) {
+    return null;
+  }
+
+  const written = { ...change, operation: { ...operation, value } };
+  const optimisticValue = getEditorKeyframeChangeOptimisticValue({
+    propStatus,
+    change: written,
+  });
+  if (
+    optimisticValue?.type !== "keyframed" ||
+    (optimisticValue.status.interpolationFunction === "interpolatePaths"
+      ? typeof value !== "string"
+      : Internals.interpolateKeyframedStatus({
+          status: optimisticValue.status,
+          frame: operation.frame,
+          forceSpringAllowTail: null,
+        }) === null)
+  ) {
+    return null;
+  }
+
+  return { change: written, optimisticValue };
+};
+
+export const getKeyframeValueChange = ({
+  prop,
+  frame,
+  value,
+}: {
+  prop: KeyframedProp;
+  frame: number;
+  value: unknown;
+}): KeyframeAddChange | null => {
+  const { propStatus } = prop;
+  const sourceFrame = getEditorKeyframeSourceFrame({
+    track: prop.track,
+    propStatus,
+    frame,
+  });
+  const change = propStatus.keyframes.some(
+    (keyframe) => keyframe.frame === sourceFrame,
+  )
+    ? getEditorKeyframeValueChange({
+        nodePathInfo: prop.nodePathInfo,
+        effectIndex: prop.effectIndex,
+        schema: prop.schema,
+        key: prop.key,
+        propStatus,
+        sourceFrame,
+        value,
+      })
+    : null;
+  return change
+    ? (getWritableKeyframeAdd({ field: prop.field, propStatus, change })
+        ?.change ?? null)
+    : null;
+};
+
 export const getEasingChanges = ({
   items,
   keyframedProps,
@@ -226,7 +349,7 @@ export const getEasingChanges = ({
 }): EditorKeyframeChange[] =>
   items.flatMap((item) => {
     const prop = findKeyframedProp(keyframedProps, item);
-    const change =
+    const result =
       prop &&
       getEditorKeyframeEasingChange({
         nodePathInfo: prop.nodePathInfo,
@@ -237,5 +360,5 @@ export const getEasingChanges = ({
         segmentIndex: item.segmentIndex,
         easing,
       });
-    return change ? [change] : [];
+    return result?.canEdit ? [result.change] : [];
   });

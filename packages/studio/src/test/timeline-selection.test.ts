@@ -1,5 +1,9 @@
 import {beforeEach, expect, test} from 'bun:test';
 import {EditorInternals} from '@remotion/sdk';
+import {
+	parseEasingClipboardDataResult,
+	type BatchUpdateKeyframeSettingsRequest,
+} from '@remotion/studio-shared';
 import type {RefObject} from 'react';
 import {
 	Internals,
@@ -71,14 +75,8 @@ import {
 import {getSelectedOutlineUvHandleTimelineSelection} from '../components/SelectedOutlineUvControls';
 import {callDeleteKeyframes} from '../components/Timeline/call-delete-keyframe';
 import {deleteSelectedKeyframes} from '../components/Timeline/delete-selected-keyframe';
-import {
-	deleteSelectedTimelineItems,
-	getTimelineSelectionAfterDeletingItems,
-} from '../components/Timeline/delete-selected-timeline-item';
-import {
-	isDuplicatableEffectSelection,
-	isDuplicatableSequenceRowSelection,
-} from '../components/Timeline/duplicate-selected-timeline-item';
+import {deleteSelectedTimelineItems} from '../components/Timeline/delete-selected-timeline-item';
+import {duplicateSelectedTimelineItems} from '../components/Timeline/duplicate-selected-timeline-item';
 import {getParentTimelineSelection} from '../components/Timeline/get-parent-timeline-selection';
 import {
 	getKeyframeClipboardDataFromSelections,
@@ -113,7 +111,6 @@ import {
 	getTimelineMarqueeSelection,
 	getTimelineRowHighlightBackground,
 	getTimelineSelectionAfterInteraction,
-	getTimelineSelectionFromNodePathInfo,
 	getTimelineSelectionKey,
 	getTimelineSequenceSelectionKey,
 	isTimelineSelectionModifierEvent,
@@ -124,7 +121,6 @@ import {
 	TIMELINE_SELECTED_BACKGROUND,
 	TIMELINE_TICKS_BACKGROUND,
 	timelineMarqueeRectsIntersect,
-	type TimelineSelection,
 } from '../components/Timeline/TimelineSelection';
 import {
 	getTimelineSequenceDurationDragChanges,
@@ -140,7 +136,14 @@ import {
 	parseTransformOrigin,
 	serializeTransformOrigin,
 } from '../components/Timeline/transform-origin-utils';
-import {getSelectedEasingUpdate} from '../components/Timeline/update-selected-easing';
+import {
+	getEasingSelections,
+	getSelectedEasingUpdate,
+	getSelectedEasingUpdates,
+	isSelectedEasingSegmentGone,
+	makeEasingDragOverride,
+	updateSelectedTimelineEasings,
+} from '../components/Timeline/update-selected-easing';
 import {
 	getConnectedCompositionFrame,
 	getSequenceDoubleClickAction,
@@ -151,6 +154,7 @@ import {
 	loadEditorShowOutlinesOption,
 	persistEditorShowOutlinesOption,
 } from '../state/editor-outlines';
+import {makeBrowserStudioOperations} from './make-browser-studio-operations';
 import {makeRuntimeValueStore} from './make-runtime-value-store';
 
 beforeEach(() => {
@@ -1102,6 +1106,89 @@ test('copy and paste keep an easing across speed changes on the parent clock', (
 	}
 });
 
+test('copying effect keyframes in a parent with a playbackRate callback uses the parent clock', () => {
+	const nodePathInfo = makeNodePathInfo(
+		['body', 0],
+		['effects', '0', 'amount'],
+		true,
+		[['0', 'amount']],
+	);
+	const nodePath = nodePathInfo.sequenceSubscriptionKey;
+	const {tracks} = EditorInternals.createTimelineCalculator()({
+		sequences: [
+			{
+				...makeTimelineSequence({
+					schema: Internals.sequenceSchema,
+					id: 'parent',
+					overrideId: 'parent',
+				}),
+				playbackRateCurve: {rate: (f) => (f < 20 ? 1 : 2), behavior: 'repeat'},
+			},
+			makeTimelineSequence({
+				schema: {},
+				parentId: 'parent',
+				effects: [
+					{
+						schema: {
+							amount: {type: 'number', default: 0, hiddenFromList: false},
+						},
+					},
+				],
+			}),
+		],
+		overrideIdsToNodePaths: {override: nodePath},
+	});
+	const propStatuses = {
+		[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
+			durationDependentKeyframes: null,
+			canUpdate: true,
+			props: {},
+			effects: [
+				{
+					canUpdate: true,
+					callee: 'brightness',
+					importPath: '@remotion/effects/brightness',
+					effectIndex: 0,
+					props: {
+						amount: {
+							status: 'keyframed',
+							keyframeSyntax: 'expression',
+							keyframeDisplayOffsetAdjustment: null,
+							interpolationFunction: 'interpolate',
+							keyframes: [
+								{frame: 0, value: 0},
+								{frame: 10, value: 0.25},
+								{frame: 30, value: 0.5},
+							],
+							easing: [],
+							clamping: {left: 'clamp', right: 'clamp'},
+							posterize: undefined,
+							output: undefined,
+						},
+					},
+				},
+			],
+		},
+	} satisfies PropStatuses;
+
+	// The child's frame 30 plays at frame 25 of the composition.
+	expect(
+		getKeyframeClipboardDataFromSelections({
+			selections: [
+				{type: 'keyframe', nodePathInfo, frame: 10},
+				{type: 'keyframe', nodePathInfo, frame: 25},
+			],
+			tracks,
+			propStatuses,
+		}),
+	).toMatchObject({
+		keyframes: [
+			{frameOffset: 0, value: 0.25},
+			{frameOffset: 15, value: 0.5},
+		],
+	});
+});
+
 test('pasting keyframes onto a sequence targets the copied property', () => {
 	const calculate = EditorInternals.createTimelineCalculator();
 	const nodePathInfo = makeNodePathInfo(['body', 0], []);
@@ -1581,6 +1668,195 @@ test('copying a selected sequence easing creates an easing payload', () => {
 		remotionClipboard: 'easing',
 		easing,
 	});
+});
+
+const makeOpacityEasingFixture = () => {
+	const calculate = EditorInternals.createTimelineCalculator();
+	const nodePathInfo = makeNodePathInfo(['body', 0], ['controls', 'opacity']);
+	const nodePath = nodePathInfo.sequenceSubscriptionKey;
+	const schema = {
+		opacity: {type: 'number', default: 1, hiddenFromList: false},
+	} satisfies InteractivitySchema;
+	const propStatuses = {
+		[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
+			durationDependentKeyframes: null,
+			canUpdate: true,
+			props: {
+				opacity: {
+					status: 'keyframed',
+					keyframeSyntax: 'expression',
+					keyframeDisplayOffsetAdjustment: null,
+					interpolationFunction: 'interpolate',
+					keyframes: [
+						{frame: 0, value: 0},
+						{frame: 50, value: 1},
+						{frame: 100, value: 0},
+					],
+					easing: [{type: 'linear'}, {type: 'linear'}],
+					clamping: {left: 'clamp', right: 'clamp'},
+					posterize: undefined,
+					output: undefined,
+				},
+			},
+			effects: [],
+		},
+	} satisfies PropStatuses;
+	const {tracks} = calculate({
+		sequences: [makeTimelineSequence({schema})],
+		overrideIdsToNodePaths: {override: nodePath},
+	});
+	const select = (segmentIndex: number) =>
+		({
+			type: 'easing',
+			nodePathInfo,
+			fromFrame: segmentIndex * 50,
+			toFrame: segmentIndex * 50 + 50,
+			segmentIndex,
+		}) as const;
+	return {tracks, propStatuses, select};
+};
+
+test('pasting a copied easing updates every selected easing', async () => {
+	const {tracks, propStatuses, select} = makeOpacityEasingFixture();
+	const easing = {type: 'bezier', x1: 0.42, y1: 0, x2: 1, y2: 1} as const;
+	const pasted = parseEasingClipboardDataResult(
+		JSON.stringify({
+			type: 'easing',
+			version: 1,
+			remotionClipboard: 'easing',
+			easing,
+		}),
+	);
+	expect(pasted).toEqual({
+		status: 'valid',
+		data: {type: 'easing', version: 1, remotionClipboard: 'easing', easing},
+	});
+
+	const updates = getSelectedEasingUpdates({
+		selections: getEasingSelections([select(1), select(0)]),
+		tracks,
+		propStatuses,
+	});
+	expect(
+		updates.map(({type, fieldKey, segmentIndex, currentEasing}) => ({
+			type,
+			fieldKey,
+			segmentIndex,
+			currentEasing,
+		})),
+	).toEqual([
+		{
+			type: 'sequence',
+			fieldKey: 'opacity',
+			segmentIndex: 1,
+			currentEasing: {type: 'linear'},
+		},
+		{
+			type: 'sequence',
+			fieldKey: 'opacity',
+			segmentIndex: 0,
+			currentEasing: {type: 'linear'},
+		},
+	]);
+	expect(
+		updates.map((update) => {
+			const value = makeEasingDragOverride({update, easing});
+			return value?.type === 'keyframed' ? value.status.easing : null;
+		}),
+	).toEqual([
+		[{type: 'linear'}, easing],
+		[easing, {type: 'linear'}],
+	]);
+
+	const previousOperations = window.remotion_browserStudio;
+	const requests: BatchUpdateKeyframeSettingsRequest[] = [];
+	window.remotion_browserStudio = makeBrowserStudioOperations({
+		keyframes: {
+			...makeBrowserStudioOperations({}).keyframes,
+			batchUpdateKeyframeSettings: (request) => {
+				requests.push(request);
+				return Promise.resolve({success: true, results: []});
+			},
+		},
+	});
+	try {
+		await updateSelectedTimelineEasings({
+			updates,
+			setters: {
+				setPropStatuses: () => undefined,
+				setPropStatusesBatch: () => undefined,
+				updateDragOverrides: () => undefined,
+				updateDragOverridesBatch: () => undefined,
+				updateEffectDragOverridesBatch: () => undefined,
+			},
+			getSnapshot: (key) => (key === null ? null : (propStatuses[key] ?? null)),
+			clientId: 'test',
+			easing: pasted.status === 'valid' ? pasted.data.easing : easing,
+		});
+	} finally {
+		window.remotion_browserStudio = previousOperations;
+	}
+
+	expect(
+		requests.map((request) =>
+			request.sequenceKeyframes.map(({key, settings}) => ({key, settings})),
+		),
+	).toEqual([
+		[
+			{key: 'opacity', settings: {type: 'easing', segmentIndex: 1, easing}},
+			{key: 'opacity', settings: {type: 'easing', segmentIndex: 0, easing}},
+		],
+	]);
+});
+
+test('a stale easing selection whose segment is gone is skipped and sends nothing', () => {
+	const {tracks, propStatuses, select} = makeOpacityEasingFixture();
+	expect(
+		getSelectedEasingUpdate({
+			selection: select(2),
+			tracks,
+			propStatuses,
+		}),
+	).toBeNull();
+
+	const updates = getSelectedEasingUpdates({
+		selections: [select(2), select(1)],
+		tracks,
+		propStatuses,
+	});
+	expect(updates.map((update) => update.segmentIndex)).toEqual([1]);
+	expect(
+		isSelectedEasingSegmentGone({selection: select(2), tracks, propStatuses}),
+	).toBe(true);
+	expect(
+		isSelectedEasingSegmentGone({selection: select(1), tracks, propStatuses}),
+	).toBe(false);
+	expect(
+		makeEasingDragOverride({
+			update: {...updates[0], segmentIndex: 2},
+			easing: {type: 'linear'},
+		}),
+	).toBeNull();
+
+	expect(
+		updateSelectedTimelineEasings({
+			updates: getSelectedEasingUpdates({
+				selections: [select(2)],
+				tracks,
+				propStatuses,
+			}),
+			setters: {
+				setPropStatuses: () => undefined,
+				setPropStatusesBatch: () => undefined,
+				updateDragOverrides: () => undefined,
+				updateDragOverridesBatch: () => undefined,
+				updateEffectDragOverridesBatch: () => undefined,
+			},
+			getSnapshot: () => null,
+			clientId: 'test',
+			easing: {type: 'linear'},
+		}),
+	).toBeNull();
 });
 
 test('copying a selected effect easing creates an easing payload', () => {
@@ -6209,6 +6485,96 @@ test('UV handles are requested for keyframed selected effect props', () => {
 	expect(handles[0].value).toEqual([0.5, 0.5]);
 });
 
+test('UV handles in a parent with a playbackRate callback use the parent clock', () => {
+	const sequenceNodePathInfo = makeNodePathInfo(['body', 0], []);
+	const effectPropNodePathInfo = makeNodePathInfo(
+		['body', 0],
+		['effects', '0', 'position'],
+	);
+	const nodePath = sequenceNodePathInfo.sequenceSubscriptionKey;
+	const effectSchema = {
+		position: {
+			type: 'uv-coordinate',
+			default: [0, 0],
+		},
+	} as const satisfies InteractivitySchema;
+	const {tracks} = EditorInternals.createTimelineCalculator()({
+		sequences: [
+			{
+				...makeTimelineSequence({
+					schema: Internals.sequenceSchema,
+					id: 'parent',
+					overrideId: 'parent',
+				}),
+				playbackRateCurve: {rate: (f) => (f < 20 ? 1 : 2), behavior: 'repeat'},
+			},
+			makeTimelineSequence({
+				schema: {},
+				parentId: 'parent',
+				effects: [{schema: effectSchema}],
+			}),
+		],
+		overrideIdsToNodePaths: {override: nodePath},
+	});
+	const track = tracks.find(({sequence}) => sequence.id === 'sequence');
+	if (!track) throw new Error('Expected the child layer');
+	const propStatuses: PropStatuses = {
+		[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
+			durationDependentKeyframes: null,
+			canUpdate: true,
+			props: {},
+			effects: [
+				{
+					canUpdate: true,
+					effectIndex: 0,
+					callee: 'testEffect',
+					importPath: null,
+					props: {
+						position: {
+							status: 'keyframed',
+							keyframeSyntax: 'expression',
+							keyframeDisplayOffsetAdjustment: null,
+							interpolationFunction: 'interpolate',
+							keyframes: [
+								{frame: 0, value: [0, 0]},
+								{frame: 30, value: [1, 1]},
+							],
+							easing: [{type: 'linear'}],
+							clamping: {left: 'clamp', right: 'clamp'},
+							posterize: undefined,
+							output: undefined,
+						},
+					},
+				},
+			],
+		},
+	};
+
+	// The child's frame 30 plays at frame 25 of the composition.
+	const handles = getSelectedUvHandles({
+		propStatuses,
+		clientId: 'client-id',
+		getEffectDragOverrides: () => ({}),
+		nodePath,
+		selectedEffects: getSelectedEffectFieldsBySequenceKey([
+			{
+				type: 'sequence-effect-prop',
+				nodePathInfo: effectPropNodePathInfo,
+				i: 0,
+				key: 'position',
+			},
+		]).get(getTimelineSequenceSelectionKey(sequenceNodePathInfo)),
+		sequence: track.sequence,
+		sourceFrame: {
+			displayFrame: 25,
+			keyframeDisplayOffset: track.keyframeDisplayOffset,
+			keyframePlaybackRate: track.keyframePlaybackRate,
+		},
+	});
+
+	expect(handles.map(({value}) => value)).toEqual([[1, 1]]);
+});
+
 test('Transform origin easing selection targets the transform origin handle', () => {
 	const transformOriginNodePathInfo = makeNodePathInfo(
 		['body', 0],
@@ -6471,54 +6837,6 @@ test('Derived selectable timeline items follow expanded timeline order', () => {
 			nodePathInfo: opacityNodePathInfo,
 			frame: 20,
 		}),
-	]);
-});
-
-test('Cmd+D duplicates selected timeline sequence and effect rows', () => {
-	const sequenceNodePathInfo = makeNodePathInfo(['body', 0], []);
-	const effectNodePathInfo = makeNodePathInfo(['body', 1], ['effects', '0']);
-
-	expect(
-		[
-			{type: 'sequence' as const, nodePathInfo: sequenceNodePathInfo},
-			{
-				type: 'sequence-effect' as const,
-				nodePathInfo: effectNodePathInfo,
-				i: 0,
-			},
-			{
-				type: 'keyframe' as const,
-				nodePathInfo: sequenceNodePathInfo,
-				frame: 12,
-			},
-		].filter(isDuplicatableSequenceRowSelection),
-	).toEqual([
-		{
-			type: 'sequence',
-			nodePathInfo: sequenceNodePathInfo,
-		},
-	]);
-
-	expect(
-		[
-			{type: 'sequence' as const, nodePathInfo: sequenceNodePathInfo},
-			{
-				type: 'sequence-effect' as const,
-				nodePathInfo: effectNodePathInfo,
-				i: 0,
-			},
-			{
-				type: 'keyframe' as const,
-				nodePathInfo: sequenceNodePathInfo,
-				frame: 12,
-			},
-		].filter(isDuplicatableEffectSelection),
-	).toEqual([
-		{
-			type: 'sequence-effect',
-			nodePathInfo: effectNodePathInfo,
-			i: 0,
-		},
 	]);
 });
 
@@ -8277,127 +8595,6 @@ test('Deleting unsupported mixed timeline selection types returns null', () => {
 	).toBe(null);
 });
 
-test('Deleting selected effects keeps their parent sequence selected', () => {
-	const effectNodePathInfo = makeNodePathInfo(['body', 0], ['effects', '1']);
-	const result = getTimelineSelectionAfterDeletingItems({
-		selections: [
-			{
-				type: 'sequence-effect',
-				nodePathInfo: effectNodePathInfo,
-				i: 1,
-			},
-		],
-	});
-
-	expect(result).toEqual([
-		{
-			type: 'sequence',
-			nodePathInfo: {
-				...effectNodePathInfo,
-				auxiliaryKeys: [],
-			},
-		},
-	]);
-});
-
-test('Deleting selected all-effects rows keeps their parent sequence selected', () => {
-	const effectsNodePathInfo = makeNodePathInfo(['body', 0], ['effects']);
-	const result = getTimelineSelectionAfterDeletingItems({
-		selections: [
-			{
-				type: 'sequence-all-effects',
-				nodePathInfo: effectsNodePathInfo,
-			},
-		],
-	});
-
-	expect(result).toEqual([
-		{
-			type: 'sequence',
-			nodePathInfo: {
-				...effectsNodePathInfo,
-				auxiliaryKeys: [],
-			},
-		},
-	]);
-});
-
-test('Deleting selected sequences still clears selection', () => {
-	const sequenceNodePathInfo = makeNodePathInfo(['body', 0], []);
-
-	expect(
-		getTimelineSelectionAfterDeletingItems({
-			selections: [{type: 'sequence', nodePathInfo: sequenceNodePathInfo}],
-		}),
-	).toEqual([]);
-});
-
-test('Deleting a selected keyframe selects its property', () => {
-	const opacityNodePathInfo = makeNodePathInfo(
-		['body', 0],
-		['controls', 'opacity'],
-	);
-
-	expect(
-		getTimelineSelectionAfterDeletingItems({
-			selections: [
-				{
-					type: 'keyframe',
-					nodePathInfo: opacityNodePathInfo,
-					frame: 10,
-				},
-			],
-		}),
-	).toEqual([
-		{
-			type: 'sequence-prop',
-			nodePathInfo: opacityNodePathInfo,
-			key: 'opacity',
-		},
-	]);
-});
-
-test('Deleting keyframes across properties selects each affected property once', () => {
-	const opacityNodePathInfo = makeNodePathInfo(
-		['body', 0],
-		['controls', 'style.opacity'],
-	);
-	const effectNodePathInfo = makeNodePathInfo(
-		['body', 1],
-		['effects', '1', 'radius'],
-	);
-
-	expect(
-		getTimelineSelectionAfterDeletingItems({
-			selections: [opacityNodePathInfo, effectNodePathInfo].flatMap(
-				(nodePathInfo): TimelineSelection[] => [
-					{type: 'keyframe', nodePathInfo, frame: 10},
-					{type: 'keyframe', nodePathInfo, frame: 20},
-					{
-						type: 'easing',
-						nodePathInfo,
-						fromFrame: 10,
-						toFrame: 20,
-						segmentIndex: 1,
-					},
-				],
-			),
-		}),
-	).toEqual([
-		{
-			type: 'sequence-prop',
-			nodePathInfo: opacityNodePathInfo,
-			key: 'style.opacity',
-		},
-		{
-			type: 'sequence-effect-prop',
-			nodePathInfo: effectNodePathInfo,
-			i: 1,
-			key: 'radius',
-		},
-	]);
-});
-
 test('Deleting selected keyframes ignores selected easings', async () => {
 	const calculate = EditorInternals.createTimelineCalculator();
 	const schema = {
@@ -8408,6 +8605,29 @@ test('Deleting selected keyframes ignores selected easings', async () => {
 		['controls', 'opacity'],
 	);
 	const nodePath = opacityNodePathInfo.sequenceSubscriptionKey;
+	const propStatuses = {
+		[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
+			durationDependentKeyframes: null,
+			canUpdate: true,
+			props: {
+				opacity: {
+					status: 'keyframed',
+					keyframeSyntax: 'expression',
+					keyframeDisplayOffsetAdjustment: null,
+					interpolationFunction: 'interpolate',
+					keyframes: [
+						{frame: 12, value: 0},
+						{frame: 24, value: 1},
+					],
+					easing: [{type: 'linear'}],
+					clamping: {left: 'clamp', right: 'clamp'},
+					posterize: undefined,
+					output: undefined,
+				},
+			},
+			effects: [],
+		},
+	} satisfies PropStatuses;
 	const fetchCalls: unknown[] = [];
 	const previousFetch = globalThis.fetch;
 	globalThis.fetch = ((input, init) => {
@@ -8449,7 +8669,7 @@ test('Deleting selected keyframes ignores selected easings', async () => {
 			deleteKeyframes,
 			clientId: 'client',
 			confirm: () => Promise.resolve(true),
-			propStatuses: {},
+			propStatuses,
 			timelinePosition: 0,
 		});
 
@@ -8465,7 +8685,7 @@ test('Deleting selected keyframes ignores selected easings', async () => {
 							key: 'opacity',
 							frame: 12,
 							schema,
-							valueWhenLastKeyframeDeleted: null,
+							valueWhenLastKeyframeDeleted: 0,
 						},
 					],
 					effectKeyframes: [],
@@ -8473,6 +8693,179 @@ test('Deleting selected keyframes ignores selected easings', async () => {
 				},
 			},
 		]);
+	} finally {
+		globalThis.fetch = previousFetch;
+	}
+});
+
+test('Deleting selected effects skips effects that cannot be deleted', async () => {
+	const calculate = EditorInternals.createTimelineCalculator();
+	const effectNodePathInfo = makeNodePathInfo(
+		['body', 0],
+		['effects', '0'],
+		true,
+		[['0'], ['1']],
+	);
+	const nodePath = effectNodePathInfo.sequenceSubscriptionKey;
+	const propStatuses = {
+		[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
+			durationDependentKeyframes: null,
+			canUpdate: true,
+			props: {},
+			effects: [
+				{canUpdate: false, effectIndex: 0, reason: 'not-call-expression'},
+				{
+					canUpdate: true,
+					callee: 'invert',
+					importPath: '@remotion/effects/invert',
+					effectIndex: 1,
+					props: {},
+				},
+			],
+		},
+	} satisfies PropStatuses;
+	const {tracks} = calculate({
+		sequences: [
+			makeTimelineSequence({schema: {}, effects: [{schema: {}}, {schema: {}}]}),
+		],
+		overrideIdsToNodePaths: {override: nodePath},
+	});
+	const fetchCalls: unknown[] = [];
+	const previousFetch = globalThis.fetch;
+	globalThis.fetch = ((input, init) => {
+		fetchCalls.push({
+			input,
+			body:
+				typeof init?.body === 'string'
+					? JSON.parse(init.body)
+					: (init?.body ?? null),
+		});
+
+		return Promise.resolve({
+			json: () => Promise.resolve({success: true, data: {success: true}}),
+		} as Response);
+	}) as typeof fetch;
+
+	const deleteEffectsAt = (indices: number[]) =>
+		deleteSelectedTimelineItems({
+			currentSelection: null,
+			selections: indices.map((i) => ({
+				type: 'sequence-effect' as const,
+				nodePathInfo: effectNodePathInfo,
+				i,
+			})),
+			tracks,
+			deleteKeyframes,
+			clientId: 'client',
+			confirm: () => Promise.resolve(true),
+			propStatuses,
+			timelinePosition: 0,
+		});
+
+	try {
+		expect(await deleteEffectsAt([0, 1])).toBe(true);
+		expect(fetchCalls).toEqual([
+			{
+				input: '/api/delete-effect',
+				body: [
+					{
+						type: 'single-effect',
+						fileName: '/project/src/Comp.tsx',
+						sequenceNodePath: nodePath,
+						effectIndex: 1,
+					},
+				],
+			},
+		]);
+
+		expect(await deleteEffectsAt([0])).toBe(false);
+		expect(fetchCalls).toHaveLength(1);
+	} finally {
+		globalThis.fetch = previousFetch;
+	}
+});
+
+test('Duplicating selected effects skips effects that cannot be duplicated', async () => {
+	const effectNodePathInfo = makeNodePathInfo(
+		['body', 0],
+		['effects', '0'],
+		true,
+		[['0'], ['1']],
+	);
+	const nodePath = effectNodePathInfo.sequenceSubscriptionKey;
+	const propStatuses = {
+		[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
+			durationDependentKeyframes: null,
+			canUpdate: true,
+			props: {},
+			effects: [
+				{canUpdate: false, effectIndex: 0, reason: 'not-call-expression'},
+				{
+					canUpdate: true,
+					callee: 'invert',
+					importPath: '@remotion/effects/invert',
+					effectIndex: 1,
+					props: {},
+				},
+			],
+		},
+	} satisfies PropStatuses;
+	const fetchCalls: unknown[] = [];
+	const previousFetch = globalThis.fetch;
+	globalThis.fetch = ((input, init) => {
+		fetchCalls.push({
+			input,
+			body:
+				typeof init?.body === 'string'
+					? JSON.parse(init.body)
+					: (init?.body ?? null),
+		});
+
+		return Promise.resolve({
+			json: () =>
+				Promise.resolve({
+					success: true,
+					data: {
+						success: true,
+						nodePathMutation: {
+							mutationId: 'duplicate-effect',
+							timelineSelection: null,
+							files: [],
+						},
+						duplicatedEffects: [],
+					},
+				}),
+		} as Response);
+	}) as typeof fetch;
+
+	const duplicateEffectsAt = (indices: number[]) =>
+		duplicateSelectedTimelineItems({
+			selections: indices.map((i) => ({
+				type: 'sequence-effect' as const,
+				nodePathInfo: effectNodePathInfo,
+				i,
+			})),
+			confirm: () => Promise.resolve(true),
+			propStatuses,
+		});
+
+	try {
+		await duplicateEffectsAt([0, 1]);
+		expect(fetchCalls).toEqual([
+			{
+				input: '/api/duplicate-effect',
+				body: [
+					{
+						fileName: '/project/src/Comp.tsx',
+						sequenceNodePath: nodePath,
+						effectIndex: 1,
+					},
+				],
+			},
+		]);
+
+		await duplicateEffectsAt([0]);
+		expect(fetchCalls).toHaveLength(1);
 	} finally {
 		globalThis.fetch = previousFetch;
 	}
@@ -8601,52 +8994,6 @@ test('Child timeline selections resolve to the parent sequence selection key', (
 	expect(getTimelineSequenceSelectionKey(propNodePathInfo)).toBe(
 		getTimelineSequenceSelectionKey(sequenceNodePathInfo),
 	);
-});
-
-test('Timeline row selections use explicit item variants', () => {
-	const sequenceNodePathInfo = makeNodePathInfo(['body', 0], []);
-	const sequencePropNodePathInfo = makeNodePathInfo(
-		['body', 0],
-		['controls', 'opacity'],
-	);
-	const allEffectsNodePathInfo = makeNodePathInfo(['body', 0], ['effects']);
-	const effectNodePathInfo = makeNodePathInfo(['body', 0], ['effects', '1']);
-	const effectPropNodePathInfo = makeNodePathInfo(
-		['body', 0],
-		['effects', '1', 'blur'],
-	);
-
-	expect(getTimelineSelectionFromNodePathInfo(sequenceNodePathInfo)).toEqual({
-		type: 'sequence',
-		nodePathInfo: sequenceNodePathInfo,
-	});
-	expect(
-		getTimelineSelectionFromNodePathInfo(sequencePropNodePathInfo),
-	).toEqual({
-		type: 'sequence-prop',
-		nodePathInfo: sequencePropNodePathInfo,
-		key: 'opacity',
-	});
-	expect(getTimelineSelectionFromNodePathInfo(allEffectsNodePathInfo)).toEqual({
-		type: 'sequence-all-effects',
-		nodePathInfo: allEffectsNodePathInfo,
-	});
-	expect(getTimelineSelectionFromNodePathInfo(effectNodePathInfo)).toEqual({
-		type: 'sequence-effect',
-		nodePathInfo: effectNodePathInfo,
-		i: 1,
-	});
-	expect(getTimelineSelectionFromNodePathInfo(effectPropNodePathInfo)).toEqual({
-		type: 'sequence-effect-prop',
-		nodePathInfo: effectPropNodePathInfo,
-		i: 1,
-		key: 'blur',
-	});
-	expect(
-		getTimelineSelectionFromNodePathInfo(
-			makeNodePathInfo(['body', 0], ['effects', 'not-a-number']),
-		),
-	).toBe(null);
 });
 
 test('Cmd/Ctrl+click toggles row selections', () => {

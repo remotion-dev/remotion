@@ -70,6 +70,8 @@ test('avoids image resampling for a fractional device-space origin', async (t) =
 		});
 		const paint = (x: number, y: number) =>
 			drawRoundedFill({
+				slices: null,
+				filtered: null,
 				ctx,
 				element,
 				style,
@@ -79,6 +81,11 @@ test('avoids image resampling for a fractional device-space origin', async (t) =
 		expect(await paint(2, 2)).toBe(true);
 		expect(await paint(1, 2)).toBe(false);
 		expect(await paint(2, 1)).toBe(false);
+
+		element.style.outline = '1px solid black';
+		expect(await paint(2, 2)).toBe(false);
+		element.style.outlineOffset = '1px';
+		expect(await paint(2, 2)).toBe(true);
 	} finally {
 		element.remove();
 	}

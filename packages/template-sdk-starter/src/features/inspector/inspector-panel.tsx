@@ -30,7 +30,13 @@ const SelectionInspector: React.FC = () => {
   );
   const selectedLayers = useMemo(() => {
     const keys = new Set(
-      selection.selectedItems.map(getEditorSelectionItemKey),
+      selection.selectedItems.map((item) =>
+        getEditorSelectionItemKey(
+          item.type === "sequence-effect"
+            ? { type: "sequence", nodePathInfo: item.nodePathInfo }
+            : item,
+        ),
+      ),
     );
     return layers.filter((layer) =>
       keys.has(getEditorSelectionItemKey(layer.selectionItem)),
@@ -72,8 +78,7 @@ const SelectionInspector: React.FC = () => {
   }
 
   const splitNodes = getSelectedNodes(host, layers, "canSplit");
-  const duplicableNodes = getSelectedNodes(host, layers, "canDuplicate");
-  const deletableNodes = getSelectedNodes(host, layers, "canDelete");
+  const editableNodes = getSelectedNodes(host, layers, "canDelete");
   return (
     <div className="flex flex-col gap-3 p-3">
       <div className="text-sm font-medium">
@@ -90,8 +95,8 @@ const SelectionInspector: React.FC = () => {
         <Button
           size="xs"
           variant="secondary"
-          disabled={duplicableNodes.length === 0}
-          onClick={() => void actions.duplicateNodes(duplicableNodes)}
+          disabled={editableNodes.length === 0}
+          onClick={() => actions.duplicateLayers(selection.selectedItems)}
         >
           Duplicate
         </Button>
@@ -106,8 +111,8 @@ const SelectionInspector: React.FC = () => {
         <Button
           size="xs"
           variant="destructive"
-          disabled={deletableNodes.length === 0}
-          onClick={() => void actions.deleteNodes(deletableNodes)}
+          disabled={editableNodes.length === 0}
+          onClick={() => actions.deleteLayers(selection.selectedItems, true)}
         >
           Delete
         </Button>

@@ -1,67 +1,105 @@
 import {
-	EditorInternals,
 	findEditorLayers,
 	getEditorKeyframeChangeOptimisticValue,
+	getEditorKeyframeEasingChange,
+	getTimelineKeyframeEasing,
 	type EditorKeyframeEasing,
+	type SequenceNodePathInfo,
+	type TimelineKeyframeEasingReason,
 } from '@remotion/sdk';
 import type {
+	CanUpdateSequencePropStatus,
 	CanUpdateSequencePropStatusKeyframed,
 	DragOverrideValue,
+	InteractivitySchema,
 	PropStatuses,
 	SequencePropsSubscriptionKey,
-	InteractivitySchema,
 } from 'remotion';
 import {Internals} from 'remotion';
-import type {
-	SequenceNodePathInfo,
-	EditorLayer,
-} from '../../helpers/get-timeline-sequence-sort-key';
+import type {EditorLayer} from '../../helpers/get-timeline-sequence-sort-key';
 import {getProjectedEffectPropStatuses} from '../../helpers/optimistic-effect-projection';
 import {callBatchUpdateKeyframeSettings} from './call-update-keyframe-settings';
 import {parseKeyframeFieldFromNodePath} from './parse-keyframe-field-from-node-path';
 import type {KeyframePreviewContext} from './preview-keyframe-changes';
 import {getLayerKeyframeTiming} from './sequence-keyframe-timing';
-import {getStudioSequencePropStatus} from './sequence-keyframe-timing';
+import {
+	getStudioSequencePropStatus,
+	withKeyframeTiming,
+} from './sequence-keyframe-timing';
 import type {
 	TimelineEasingSelection,
 	TimelineSelection,
 } from './TimelineSelection';
 
-const {canEditKeyframeEasing, getKeyframeSegmentEasing, getSchemaField} =
-	EditorInternals;
-
 export type EasingSelection = TimelineEasingSelection;
 export type TimelineEasingValue = EditorKeyframeEasing;
-export type SelectedEasingUpdate =
-	| {
-			readonly type: 'sequence';
-			readonly fileName: string;
-			readonly nodePath: SequencePropsSubscriptionKey;
-			readonly nodePathInfo: SequenceNodePathInfo;
-			readonly fieldKey: string;
-			readonly schema: InteractivitySchema;
-			readonly segmentIndex: number;
-			readonly currentEasing: TimelineEasingValue;
-			readonly propStatus: CanUpdateSequencePropStatusKeyframed;
-	  }
-	| {
-			readonly type: 'effect';
-			readonly fileName: string;
-			readonly nodePath: SequencePropsSubscriptionKey;
-			readonly nodePathInfo: SequenceNodePathInfo;
-			readonly effectIndex: number;
-			readonly fieldKey: string;
-			readonly schema: InteractivitySchema;
-			readonly segmentIndex: number;
-			readonly currentEasing: TimelineEasingValue;
-			readonly propStatus: CanUpdateSequencePropStatusKeyframed;
-	  };
+
+export type SelectedEasingUpdate = {
+	readonly fileName: string;
+	readonly nodePath: SequencePropsSubscriptionKey;
+	readonly nodePathInfo: SequenceNodePathInfo;
+	readonly fieldKey: string;
+	readonly schema: InteractivitySchema;
+	readonly segmentIndex: number;
+	readonly currentEasing: EditorKeyframeEasing;
+	readonly propStatus: CanUpdateSequencePropStatusKeyframed;
+} & (
+	| {readonly type: 'sequence'}
+	| {readonly type: 'effect'; readonly effectIndex: number}
+);
 
 const isEasingSelection = (
 	selection: TimelineSelection,
 ): selection is EasingSelection => selection.type === 'easing';
 
-export const getSelectedEasingUpdate = ({
+const getEasingUpdate = ({
+	selection,
+	field,
+	schema,
+	propStatus,
+}: {
+	readonly selection: EasingSelection;
+	readonly field:
+		| {readonly type: 'sequence'; readonly fieldKey: string}
+		| {
+				readonly type: 'effect';
+				readonly effectIndex: number;
+				readonly fieldKey: string;
+		  };
+	readonly schema: InteractivitySchema;
+	readonly propStatus: CanUpdateSequencePropStatus | null;
+}): SelectedEasingUpdate | TimelineKeyframeEasingReason | null => {
+	if (propStatus?.status !== 'keyframed') {
+		return null;
+	}
+
+	const easing = getTimelineKeyframeEasing({
+		schema,
+		key: field.fieldKey,
+		propStatus,
+		segmentIndex: selection.segmentIndex,
+	});
+	if (!easing.canEdit) {
+		return easing.reason;
+	}
+
+	const nodePath = selection.nodePathInfo.sequenceSubscriptionKey;
+	return {
+		...(field.type === 'sequence'
+			? {type: 'sequence' as const}
+			: {type: 'effect' as const, effectIndex: field.effectIndex}),
+		fileName: nodePath.absolutePath,
+		nodePath,
+		nodePathInfo: selection.nodePathInfo,
+		fieldKey: field.fieldKey,
+		schema,
+		segmentIndex: selection.segmentIndex,
+		currentEasing: easing.easing,
+		propStatus,
+	};
+};
+
+const getSelectedEasingUpdateOrReason = ({
 	selection,
 	tracks,
 	propStatuses,
@@ -69,7 +107,7 @@ export const getSelectedEasingUpdate = ({
 	selection: EasingSelection;
 	tracks: readonly EditorLayer[];
 	propStatuses: PropStatuses;
-}): SelectedEasingUpdate | null => {
+}): SelectedEasingUpdate | TimelineKeyframeEasingReason | null => {
 	const field = parseKeyframeFieldFromNodePath(
 		selection.nodePathInfo.auxiliaryKeys,
 	);
@@ -87,43 +125,23 @@ export const getSelectedEasingUpdate = ({
 	}
 
 	const nodePath = selection.nodePathInfo.sequenceSubscriptionKey;
-	const fileName = nodePath.absolutePath;
 
 	if (field.type === 'sequence') {
 		if (!sequence.controls) {
 			return null;
 		}
 
-		const sequencePropStatus = getStudioSequencePropStatus(
-			propStatuses,
-			nodePath,
-			field.fieldKey,
-			getLayerKeyframeTiming(sequence),
-		);
-		if (
-			sequencePropStatus?.status !== 'keyframed' ||
-			!canEditKeyframeEasing({
-				field: getSchemaField(sequence.controls.schema, field.fieldKey),
-				propStatus: sequencePropStatus,
-			})
-		) {
-			return null;
-		}
-
-		return {
-			type: 'sequence' as const,
-			fileName,
-			nodePath,
-			nodePathInfo: selection.nodePathInfo,
-			fieldKey: field.fieldKey,
+		return getEasingUpdate({
+			selection,
+			field,
 			schema: sequence.controls.schema,
-			segmentIndex: selection.segmentIndex,
-			currentEasing: getKeyframeSegmentEasing(
-				sequencePropStatus,
-				selection.segmentIndex,
+			propStatus: getStudioSequencePropStatus(
+				propStatuses,
+				nodePath,
+				field.fieldKey,
+				getLayerKeyframeTiming(sequence),
 			),
-			propStatus: sequencePropStatus,
-		};
+		});
 	}
 
 	const effect = Internals.OptimisticEffects.getItems(
@@ -139,36 +157,33 @@ export const getSelectedEasingUpdate = ({
 		nodePath,
 		effectIndex: field.effectIndex,
 	});
-	const effectPropStatus =
-		effectStatus.type === 'can-update-effect'
-			? effectStatus.props[field.fieldKey]
-			: null;
-	if (
-		effectPropStatus?.status !== 'keyframed' ||
-		!canEditKeyframeEasing({
-			field: getSchemaField(effect.schema, field.fieldKey),
-			propStatus: effectPropStatus,
-		})
-	) {
-		return null;
-	}
-
-	return {
-		type: 'effect' as const,
-		fileName,
-		nodePath,
-		nodePathInfo: selection.nodePathInfo,
-		effectIndex: field.effectIndex,
-		fieldKey: field.fieldKey,
+	return getEasingUpdate({
+		selection,
+		field,
 		schema: effect.schema,
-		segmentIndex: selection.segmentIndex,
-		currentEasing: getKeyframeSegmentEasing(
-			effectPropStatus,
-			selection.segmentIndex,
+		propStatus: withKeyframeTiming(
+			effectStatus.type === 'can-update-effect'
+				? (effectStatus.props[field.fieldKey] ?? null)
+				: null,
+			getLayerKeyframeTiming(sequence),
 		),
-		propStatus: effectPropStatus,
-	};
+	});
 };
+
+export const getSelectedEasingUpdate = (args: {
+	selection: EasingSelection;
+	tracks: readonly EditorLayer[];
+	propStatuses: PropStatuses;
+}): SelectedEasingUpdate | null => {
+	const result = getSelectedEasingUpdateOrReason(args);
+	return typeof result === 'string' ? null : result;
+};
+
+export const isSelectedEasingSegmentGone = (args: {
+	selection: EasingSelection;
+	tracks: readonly EditorLayer[];
+	propStatuses: PropStatuses;
+}): boolean => getSelectedEasingUpdateOrReason(args) === 'segment-not-found';
 
 export const getSelectedEasingUpdates = ({
 	selections,
@@ -198,19 +213,22 @@ export const makeEasingDragOverride = ({
 	readonly update: SelectedEasingUpdate;
 	readonly easing: TimelineEasingValue;
 }): DragOverrideValue | null => {
+	const result = getEditorKeyframeEasingChange({
+		nodePathInfo: update.nodePathInfo,
+		effectIndex: update.type === 'effect' ? update.effectIndex : null,
+		schema: update.schema,
+		key: update.fieldKey,
+		propStatus: update.propStatus,
+		segmentIndex: update.segmentIndex,
+		easing,
+	});
+	if (!result.canEdit) {
+		return null;
+	}
+
 	return getEditorKeyframeChangeOptimisticValue({
 		propStatus: update.propStatus,
-		change: {
-			nodePathInfo: update.nodePathInfo,
-			effectIndex: update.type === 'effect' ? update.effectIndex : null,
-			key: update.fieldKey,
-			schema: update.schema,
-			operation: {
-				type: 'easing',
-				segmentIndex: update.segmentIndex,
-				easing,
-			},
-		},
+		change: result.change,
 	});
 };
 

@@ -1,9 +1,14 @@
 "use client";
 
 import {
+  areTimelineKeyframeEasingsEqual,
   editorKeyframeEasingPresets,
   getEditorKeyframeSettings,
   getEditorKeyframeSettingsChange,
+  getTimelineKeyframeEasing,
+  getTimelineKeyframeEasingFields,
+  getTimelineKeyframeEasingToWrite,
+  timelineKeyframeEasingLimits,
   type EditorKeyframeEasing,
   type EditorKeyframeSettings,
 } from "@remotion/sdk";
@@ -25,40 +30,6 @@ import { BooleanField, FieldRow, NumberField, SelectField } from "./fields";
 type BezierEasing = Extract<EditorKeyframeEasing, { type: "bezier" }>;
 type SpringEasing = Extract<EditorKeyframeEasing, { type: "spring" }>;
 
-export const areEasingsEqual = (
-  first: EditorKeyframeEasing,
-  second: EditorKeyframeEasing,
-): boolean => {
-  switch (first.type) {
-    case "linear":
-    case "step1":
-      return first.type === second.type;
-    case "bezier":
-      return (
-        second.type === "bezier" &&
-        first.x1 === second.x1 &&
-        first.y1 === second.y1 &&
-        first.x2 === second.x2 &&
-        first.y2 === second.y2
-      );
-    case "spring":
-      return (
-        second.type === "spring" &&
-        first.damping === second.damping &&
-        first.mass === second.mass &&
-        first.stiffness === second.stiffness &&
-        first.overshootClamping === second.overshootClamping &&
-        (first.allowTail ?? null) === (second.allowTail ?? null) &&
-        (first.durationRestThreshold ?? null) ===
-          (second.durationRestThreshold ?? null)
-      );
-    default:
-      throw new Error(
-        `Unsupported easing: ${JSON.stringify(first satisfies never)}`,
-      );
-  }
-};
-
 type EasingFieldsProps<Easing extends EditorKeyframeEasing> = {
   readonly easing: Easing;
   readonly onPreview: (easing: Easing) => void;
@@ -72,15 +43,14 @@ const BezierFields: React.FC<EasingFieldsProps<BezierEasing>> = ({
   onCommit,
   onCancel,
 }) => {
-  // Control points must stay inside the time axis; the value axis may
-  // overshoot, which is how "back" easings are written.
+  const { x, y } = timelineKeyframeEasingLimits.bezier;
   const coordinate = (key: keyof Omit<BezierEasing, "type">, label: string) => (
     <NumberField
       ariaLabel={label}
       unit={label}
       value={easing[key]}
-      min={key.startsWith("x") ? 0 : -2}
-      max={key.startsWith("x") ? 1 : 3}
+      fallbackValue={null}
+      {...(key.startsWith("x") ? x : y)}
       step={0.01}
       onLiveChange={(value) => onPreview({ ...easing, [key]: value })}
       onCommit={(value) => onCommit({ ...easing, [key]: value ?? easing[key] })}
@@ -102,24 +72,24 @@ const BezierFields: React.FC<EasingFieldsProps<BezierEasing>> = ({
   );
 };
 
-const springLimits = {
-  damping: { min: 1, max: 200, step: 1 },
-  mass: { min: 0.1, max: 20, step: 0.1 },
-  stiffness: { min: 1, max: 1000, step: 1 },
-} as const;
-
 const SpringFields: React.FC<EasingFieldsProps<SpringEasing>> = ({
   easing,
   onPreview,
   onCommit,
   onCancel,
 }) => {
-  const parameter = (key: keyof typeof springLimits, label: string) => (
+  const parameter = (
+    key: "damping" | "mass" | "stiffness",
+    label: string,
+  ) => (
     <FieldRow label={label}>
       <NumberField
         ariaLabel={label}
         value={easing[key]}
-        {...springLimits[key]}
+        fallbackValue={null}
+        min={timelineKeyframeEasingLimits.spring[key].min}
+        max={timelineKeyframeEasingLimits.spring[key].max}
+        step={timelineKeyframeEasingLimits.spring[key].step}
         onLiveChange={(value) => onPreview({ ...easing, [key]: value })}
         onCommit={(value) =>
           onCommit({ ...easing, [key]: value ?? easing[key] })
@@ -156,16 +126,25 @@ const InterpolationSettings: React.FC<{ readonly prop: KeyframedProp }> = ({
   const settings = getEditorKeyframeSettings(prop.propStatus);
   const { clamping } = settings;
   const apply = (next: EditorKeyframeSettings) => {
-    void actions.applyKeyframeChanges([
-      getEditorKeyframeSettingsChange({
-        nodePathInfo: prop.nodePathInfo,
-        effectIndex: prop.effectIndex,
-        schema: prop.schema,
-        key: prop.key,
-        propStatus: prop.propStatus,
-        settings: next,
-      }),
-    ]);
+    const change = getEditorKeyframeSettingsChange({
+      nodePathInfo: prop.nodePathInfo,
+      effectIndex: prop.effectIndex,
+      schema: prop.schema,
+      key: prop.key,
+      propStatus: prop.propStatus,
+      settings: next,
+    });
+    const { operation } = change;
+    if (
+      operation.clamping?.left === clamping?.left &&
+      operation.clamping?.right === clamping?.right &&
+      (operation.posterize ?? null) === settings.posterize &&
+      (operation.output ?? null) === settings.output
+    ) {
+      return;
+    }
+
+    void actions.applyKeyframeChanges([change]);
   };
   const extrapolateOptions = settings.extrapolateTypes.map((type) => ({
     value: type,
@@ -226,6 +205,7 @@ const InterpolationSettings: React.FC<{ readonly prop: KeyframedProp }> = ({
         <NumberField
           ariaLabel="Posterize"
           value={settings.posterize}
+          fallbackValue={null}
           placeholder="Every frame"
           unit="frames"
           min={0}
@@ -256,7 +236,17 @@ export const EasingInspector: React.FC<{
     const segment = prop?.easingSegments.find(
       (candidate) => candidate.segmentIndex === item.segmentIndex,
     );
-    return prop && segment ? [{ prop, segment }] : [];
+    const current =
+      prop &&
+      getTimelineKeyframeEasing({
+        schema: prop.schema,
+        key: prop.key,
+        propStatus: prop.propStatus,
+        segmentIndex: item.segmentIndex,
+      });
+    return prop && segment && current?.canEdit
+      ? [{ prop, segment, easing: current.easing }]
+      : [];
   });
   const first = targets[0];
   if (!first) {
@@ -268,20 +258,36 @@ export const EasingInspector: React.FC<{
   }
 
   const { prop, segment } = first;
-  const easing = draft ?? segment.easing;
+  const easing = draft ?? first.easing;
+  const fields = getTimelineKeyframeEasingFields(easing);
   const changesFor = (next: EditorKeyframeEasing) =>
     getEasingChanges({ items, keyframedProps, easing: next });
   const preview = (next: EditorKeyframeEasing) => {
     setDraft(next);
-    actions.previewKeyframeChanges(changesFor(next));
-  };
-  const commit = (next: EditorKeyframeEasing) => {
-    setDraft(null);
-    void actions.applyEasing(items, next);
+    actions.previewKeyframeChanges(
+      changesFor(getTimelineKeyframeEasingToWrite(next)),
+    );
   };
   const cancel = () => {
     setDraft(null);
     actions.cancelKeyframePreviews(changesFor(easing));
+  };
+  const commit = (next: EditorKeyframeEasing) => {
+    const written = getTimelineKeyframeEasingToWrite(next);
+    if (
+      targets.every((target) =>
+        areTimelineKeyframeEasingsEqual({
+          first: target.easing,
+          second: written,
+        }),
+      )
+    ) {
+      cancel();
+      return;
+    }
+
+    setDraft(null);
+    void actions.applyEasing(items, written);
   };
 
   return (
@@ -320,7 +326,10 @@ export const EasingInspector: React.FC<{
         </h3>
         <div className="grid grid-cols-4 gap-1.5">
           {editorKeyframeEasingPresets.map((preset) => {
-            const selected = areEasingsEqual(easing, preset.easing);
+            const selected = areTimelineKeyframeEasingsEqual({
+              first: easing,
+              second: preset.easing,
+            });
             return (
               <button
                 key={preset.id}
@@ -348,7 +357,13 @@ export const EasingInspector: React.FC<{
             Bezier
           </h3>
           <BezierFields
-            easing={easing}
+            easing={{
+              type: "bezier",
+              x1: fields.bezier[0],
+              y1: fields.bezier[1],
+              x2: fields.bezier[2],
+              y2: fields.bezier[3],
+            }}
             onPreview={preview}
             onCommit={commit}
             onCancel={cancel}
@@ -360,7 +375,7 @@ export const EasingInspector: React.FC<{
             Spring
           </h3>
           <SpringFields
-            easing={easing}
+            easing={fields.spring}
             onPreview={preview}
             onCommit={commit}
             onCancel={cancel}

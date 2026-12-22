@@ -15,7 +15,7 @@ export const getNarrowerRect = ({
 	return new DOMRect(left, top, right - left, bottom - top);
 };
 
-export const getWiderRectAndExpand = ({
+export const getWiderRect = ({
 	firstRect,
 	secondRect,
 }: {
@@ -23,12 +23,16 @@ export const getWiderRectAndExpand = ({
 	secondRect: DOMRect;
 }) => {
 	if (firstRect === null) {
-		return roundToExpandRect(secondRect);
+		return secondRect;
 	}
 
 	const left = Math.min(firstRect.left, secondRect.left);
 	const top = Math.min(firstRect.top, secondRect.top);
 	const bottom = Math.max(firstRect.bottom, secondRect.bottom);
 	const right = Math.max(firstRect.right, secondRect.right);
-	return roundToExpandRect(new DOMRect(left, top, right - left, bottom - top));
+	return new DOMRect(left, top, right - left, bottom - top);
 };
+
+export const getWiderRectAndExpand = (
+	rects: Parameters<typeof getWiderRect>[0],
+) => roundToExpandRect(getWiderRect(rects));

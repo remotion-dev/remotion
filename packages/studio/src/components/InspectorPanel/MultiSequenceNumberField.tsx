@@ -99,6 +99,9 @@ const NumericAxis: React.FC<{
 				}
 			}}
 			onPointerCancelCapture={clear}
+			onInputCapture={() => {
+				initialValues.current ??= values;
+			}}
 			onBlurCapture={(event) => {
 				if (
 					event.target instanceof HTMLInputElement &&

@@ -1,12 +1,12 @@
 import type {LogLevel} from 'remotion';
 import {Internals} from 'remotion';
 import {
+	getScrollOffset,
 	snapTextOffset,
 	scrollMovesElement,
 	type TextMeasurement,
 } from '../calculate-transforms';
 import type {DrawFn} from '../drawn-fn';
-import {setFilter} from '../filter';
 import {ellipsizePlainSingleLine, findWords} from './find-line-breaks.text';
 import {getCanvasFontStretch} from './get-canvas-font-stretch';
 import {parsePaintOrder} from './parse-paint-order';
@@ -23,6 +23,7 @@ const canvasTextRendering: Record<string, CanvasTextRendering> = {
 export const drawText = ({
 	gradient,
 	textMeasurement,
+	rootElement,
 	span,
 	logLevel,
 	onlyBackgroundClipText,
@@ -31,6 +32,7 @@ export const drawText = ({
 }: {
 	gradient: TextGradient | null;
 	textMeasurement: TextMeasurement;
+	rootElement: Element;
 	span: HTMLSpanElement;
 	logLevel: LogLevel;
 	parentRect: DOMRect;
@@ -57,7 +59,6 @@ export const drawText = ({
 			webkitTextStrokeColor,
 			textShadow: textShadowValue,
 			paintOrder,
-			filter,
 		} = computedStyle;
 		const isVertical = writingMode !== 'horizontal-tb';
 		if (isVertical) {
@@ -74,17 +75,10 @@ export const drawText = ({
 
 		contextToDraw.save();
 
-		let finishFilter: (() => void) | null = null;
 		let originalText: string | null = null;
 		let hasMutatedText = false;
 
 		try {
-			finishFilter = setFilter({
-				ctx: contextToDraw,
-				filter,
-				scale,
-			});
-
 			const fontSizePx = parseFloat(fontSize);
 
 			contextToDraw.font = `${fontStyle} ${fontWeight} ${fontSizePx}px ${fontFamily}`;
@@ -238,10 +232,8 @@ export const drawText = ({
 					node && !node.hasAttribute('data-remotion-scaffold');
 					node = node.parentElement
 				) {
-					if (!node.scrollTop || !scrollMovesElement(span, node)) continue;
-					const offset = Math.fround(
-						node.scrollTop * (node.currentCSSZoom ?? 1),
-					);
+					const offset = getScrollOffset(node, 'vertical');
+					if (!offset || !scrollMovesElement(span, node, 'vertical')) continue;
 					scrollOrigin =
 						(snapTextOffset(node.getBoundingClientRect().top) - offset) * scale;
 					break;
@@ -251,6 +243,35 @@ export const drawText = ({
 
 			const scrollDeviceY =
 				Math.sign(scrollOrigin) * Math.round(Math.abs(scrollOrigin));
+			// Round in the unscrolled layer, then move the snapped baseline.
+			// Otherwise a half-pixel baseline jumps as scrollTop crosses an integer.
+			const snapUnitBaseline =
+				!textMeasurement.preserveBaseline &&
+				layerTop === null &&
+				isChromium &&
+				scale === 1 &&
+				ctm.a === 1 &&
+				ctm.d === 1 &&
+				ctm.b === 0 &&
+				ctm.c === 0;
+			// Opposing fractional scrollers can cancel while both still disable
+			// transform snapping. Keep that distinction from a stationary layer.
+			let fractionalScroll: number | null = null;
+			if (snapUnitBaseline) {
+				for (let node = span.parentElement; node; node = node.parentElement) {
+					const offset = getScrollOffset(node, 'vertical');
+					if (
+						!Number.isInteger(offset) &&
+						scrollMovesElement(span, node, 'vertical')
+					) {
+						fractionalScroll = (fractionalScroll ?? 0) + offset;
+					}
+
+					if (node === rootElement) break;
+				}
+			}
+
+			const scrollY = fractionalScroll ?? 0;
 			const baseline = (token: {rect: DOMRect}) => {
 				const y =
 					token.rect.top +
@@ -260,6 +281,21 @@ export const drawText = ({
 					(layerTop === null ? y : snapTextOffset(y - layerTop) + layerTop) -
 					parentRect.y;
 				if (m && m.d === scale && m.b === 0 && m.c === 0 && m.a === scale) {
+					// Text clips already have their own device-aligned mask surface.
+					if (
+						!onlyBackgroundClipText &&
+						textMeasurement.pivotY !== null &&
+						layerTop !== null
+					) {
+						// Quantize the distance from the pivot before adding the surface translation.
+						const local = snapTextOffset(y - layerTop);
+						return (
+							Math.round(Math.fround(local * scale)) / scale +
+							layerTop -
+							parentRect.y
+						);
+					}
+
 					const device = localY * scale + m.f;
 					// Round at canvas float precision in the original device space.
 					// Subtracting a fractional cutout can otherwise shift exact half pixels.
@@ -270,6 +306,30 @@ export const drawText = ({
 							origin -
 							m.f) /
 						scale
+					);
+				}
+
+				// Chromium snaps the CSS baseline even for large glyphs.
+				// A translated layer already snapped localY before applying the
+				// CSS translation. Snapping again would discard fractional motion.
+				if (snapUnitBaseline) {
+					// A 3D ancestor or fractional scroll disables transform snapping.
+					// Snap the local baseline before moving it with the child.
+					const {individualY} = textMeasurement;
+					if (
+						(textMeasurement.disableTextSnap || fractionalScroll !== null) &&
+						(individualY !== 0 || !Number.isInteger(ctm.f))
+					)
+						return (
+							snapTextOffset(y + scrollY - individualY) +
+							individualY -
+							scrollY -
+							parentRect.y
+						);
+					// Restore the layout origin before rounding. A fractional cutout
+					// carries the outer translation of an opacity layer.
+					return (
+						Math.round(y + scrollY + ctm.f) - scrollY - ctm.f - parentRect.y
 					);
 				}
 
@@ -370,7 +430,6 @@ export const drawText = ({
 				span.textContent = originalText;
 			}
 
-			finishFilter?.();
 			contextToDraw.restore();
 		}
 	};

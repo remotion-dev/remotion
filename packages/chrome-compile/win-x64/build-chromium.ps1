@@ -5,7 +5,7 @@
 # setup-ec2.ps1 registers. Installs the Visual Studio 2026 Build Tools and the
 # Windows 11 SDK, fetches pinned depot_tools and Chromium, applies the Remotion
 # shared-memory capture patch, builds headless_shell and packages
-# output\chromium-headless-shell-win64.zip.
+# output\unsigned.zip for signing on the release machine.
 # =============================================================================
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -44,7 +44,7 @@ $Out = "$Src\out\Headless"
 $Artifacts = "$Root\artifacts"
 $OutputDir = "$Root\output"
 $Package = 'chrome-headless-shell-win64'
-$Archive = 'chromium-headless-shell-win64.zip'
+$Archive = 'unsigned.zip'
 
 "========================================="
 "Building Chromium $ChromiumVersion headless_shell (Windows x64)"

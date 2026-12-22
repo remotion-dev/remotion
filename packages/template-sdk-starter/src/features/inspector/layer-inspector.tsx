@@ -3,6 +3,7 @@
 import {
   getEditorKeyframeSourceFrame,
   getEditorKeyframeToggle,
+  getEditorKeyframeValueChange,
   getEditorPropEdit,
   getEditorPropReset,
   getEditorPropStatuses,
@@ -34,6 +35,7 @@ import {
   type FieldGroup,
 } from "./schemas";
 import { parseNumber } from "./values";
+import { EffectsSection } from "./effects-section";
 import { useEditor } from "../editor/editor-context";
 import { KeyframeDiamond } from "../timeline/keyframe-diamond";
 import { LayerActionBar } from "../layers/layer-actions";
@@ -59,7 +61,8 @@ const KeyframeControls: React.FC<{
   readonly fieldKey: string;
   readonly schema: InteractivitySchema;
   readonly status: CanUpdateSequencePropStatus;
-}> = ({ layer, fieldKey, schema, status }) => {
+  readonly defaultValue: unknown | null;
+}> = ({ layer, fieldKey, schema, status, defaultValue }) => {
   const { actions, playback, composition } = useEditor();
   const frame = usePlaybackFrame(playback);
   const toggle = getEditorKeyframeToggle({
@@ -69,6 +72,8 @@ const KeyframeControls: React.FC<{
     schema,
     key: fieldKey,
     propStatus: status,
+    optimisticValue: null,
+    defaultValue,
     frame,
     durationInFrames: composition?.durationInFrames ?? 1,
   });
@@ -200,6 +205,7 @@ const PropEditor: React.FC<{
         fieldKey={fieldKey}
         schema={schema}
         status={status}
+        defaultValue={"default" in field ? (field.default ?? null) : null}
       />
     );
 
@@ -339,23 +345,20 @@ const KeyframedPropEditor: React.FC<{
       return;
     }
 
-    const changed = actions.commitKeyframeChanges([
-      {
-        nodePathInfo: layer.nodePathInfo,
-        effectIndex: null,
-        key: fieldKey,
-        schema,
-        operation: {
-          type: "add",
-          frame: getEditorKeyframeSourceFrame({
-            track: layer.track,
-            propStatus: status,
-            frame,
-          }),
-          value: next,
-        },
-      },
-    ]);
+    const change = getEditorKeyframeValueChange({
+      nodePathInfo: layer.nodePathInfo,
+      effectIndex: null,
+      schema,
+      key: fieldKey,
+      propStatus: status,
+      sourceFrame: getEditorKeyframeSourceFrame({
+        track: layer.track,
+        propStatus: status,
+        frame,
+      }),
+      value: next,
+    });
+    const changed = change !== null && actions.commitKeyframeChanges([change]);
     if (!changed) setEditorRevision((revision) => revision + 1);
   };
 
@@ -397,6 +400,9 @@ export const PropFieldEditor: React.FC<PropFieldEditorProps> = ({
           <NumberField
             ariaLabel={ariaLabel}
             value={current}
+            fallbackValue={
+              typeof schemaDefault === "number" ? schemaDefault : null
+            }
             placeholder={
               typeof schemaDefault === "number" ? String(schemaDefault) : "auto"
             }
@@ -452,6 +458,7 @@ export const PropFieldEditor: React.FC<PropFieldEditorProps> = ({
           <NumberField
             ariaLabel={`${label} X`}
             value={current.x}
+            fallbackValue={null}
             unit="X"
             step={field.step ?? 1}
             onCommit={(x) =>
@@ -475,6 +482,7 @@ export const PropFieldEditor: React.FC<PropFieldEditorProps> = ({
           <NumberField
             ariaLabel={`${label} Y`}
             value={current.y}
+            fallbackValue={null}
             unit="Y"
             step={field.step ?? 1}
             onCommit={(y) =>
@@ -524,6 +532,7 @@ export const PropFieldEditor: React.FC<PropFieldEditorProps> = ({
           <NumberField
             ariaLabel={ariaLabel}
             value={scalar}
+            fallbackValue={null}
             min={field.min}
             max={field.max}
             step={field.step ?? 0.01}
@@ -564,6 +573,7 @@ export const PropFieldEditor: React.FC<PropFieldEditorProps> = ({
             value={
               parsed?.degrees ?? (typeof rotation === "number" ? rotation : 0)
             }
+            fallbackValue={null}
             unit="°"
             step={field.step ?? 1}
             onCommit={(value) =>
@@ -591,6 +601,7 @@ export const PropFieldEditor: React.FC<PropFieldEditorProps> = ({
           <NumberField
             ariaLabel={ariaLabel}
             value={parseNumber(codeValue ?? schemaDefault) ?? 0}
+            fallbackValue={null}
             unit="°"
             min={field.min}
             max={field.max}
@@ -850,6 +861,7 @@ export const LayerInspector: React.FC<{ readonly layer: ResolvedLayer }> = ({
           code” to jump there.
         </p>
       ) : null}
+      <EffectsSection layer={layer} />
       {grouped.map(({ group, items }) => (
         <section key={group} className="flex flex-col gap-2">
           <h3 className="text-muted-foreground text-[11px] font-medium">

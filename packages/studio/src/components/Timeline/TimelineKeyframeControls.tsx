@@ -36,7 +36,10 @@ import {useDeleteKeyframes} from './call-delete-keyframe';
 import {getKeyframeRequests} from './get-keyframe-requests';
 import {getCurrentFrame} from './imperative-state';
 import {getLayerKeyframeTiming} from './sequence-keyframe-timing';
-import {getStudioSequencePropStatus} from './sequence-keyframe-timing';
+import {
+	getStudioSequencePropStatus,
+	withKeyframeTiming,
+} from './sequence-keyframe-timing';
 import {ensureFrameIsInViewport} from './timeline-scroll-logic';
 import {TimelineKeyframeDiamondIcon} from './TimelineKeyframeDiamondIcon';
 import {useTimelineKeyframeTracksRef} from './TimelineKeyframeTracksContext';
@@ -103,28 +106,25 @@ const svgStyle: React.CSSProperties = {display: 'block', flexShrink: 0};
 
 type KeyframeControlTarget = Omit<
 	Parameters<typeof getEditorKeyframeToggle>[0],
-	'durationInFrames'
+	'durationInFrames' | 'optimisticValue' | 'defaultValue'
 > & {
 	readonly fileName: string;
 	readonly nodePath: SequencePropsSubscriptionKey;
+	readonly optimisticValue: DragOverrideValue | undefined;
 	readonly defaultValue: unknown;
 };
 
 const getToggle = ({
 	fileName: _fileName,
 	nodePath: _nodePath,
+	optimisticValue,
 	defaultValue,
-	propStatus,
 	...target
 }: KeyframeControlTarget & {readonly durationInFrames: number}) =>
 	getEditorKeyframeToggle({
 		...target,
-		// The default can depend on the value of an enum. Without one, there is no
-		// value to add, and `undefined` would be replaced by that of another variant.
-		propStatus:
-			propStatus.status === 'static' && propStatus.codeValue === undefined
-				? {...propStatus, codeValue: defaultValue ?? null}
-				: propStatus,
+		optimisticValue: optimisticValue ?? null,
+		defaultValue: defaultValue ?? null,
 	});
 
 const isKeyframeControlSelection = (
@@ -272,10 +272,12 @@ const resolveKeyframeControlTarget = ({
 		nodePath,
 		effectIndex,
 	});
-	const effectPropStatus =
+	const effectPropStatus = withKeyframeTiming(
 		effectStatus.type === 'can-update-effect'
 			? (effectStatus.props?.[field.key] ?? null)
-			: null;
+			: null,
+		fieldNode.keyframeTiming,
+	);
 	return effectPropStatus === null
 		? null
 		: {
@@ -412,7 +414,13 @@ export const TimelineKeyframeControls: React.FC<{
 		],
 	);
 	const {durationInFrames} = videoConfig;
-	const {hasKeyframe, keyframable, previousFrame, nextFrame} = getToggle({
+	const {
+		hasKeyframe,
+		keyframable,
+		previousFrame,
+		nextFrame,
+		change: changeAtPlayhead,
+	} = getToggle({
 		...target,
 		frame: timelinePosition,
 		durationInFrames,
@@ -435,13 +443,21 @@ export const TimelineKeyframeControls: React.FC<{
 		selected: propertySelected,
 	});
 
+	const sourceFrameIsFinite = Number.isFinite(
+		getEditorKeyframeSourceFrame({...target, frame: timelinePosition}),
+	);
 	const canToggleKeyframe =
-		Number.isFinite(
-			getEditorKeyframeSourceFrame({...target, frame: timelinePosition}),
-		) &&
+		sourceFrameIsFinite &&
 		canUseKeyframeOperations() &&
 		propStatus.status !== 'computed' &&
-		(hasKeyframe || keyframable);
+		changeAtPlayhead !== null;
+	const toggleDisabledReason =
+		propStatus.status === 'static' &&
+		propStatus.keyframeUnavailableReason === 'outside-component-function'
+			? 'Keyframes need the element inside a component function'
+			: sourceFrameIsFinite && keyframable && changeAtPlayhead === null
+				? 'This property has no value to keyframe'
+				: null;
 
 	const seekToDisplayFrame = useCallback(
 		(frame: number, direction: 'fit-left' | 'fit-right') => {
@@ -495,7 +511,7 @@ export const TimelineKeyframeControls: React.FC<{
 			const clickedToggle = getToggle({...clicked, durationInFrames});
 			if (
 				!Number.isFinite(getEditorKeyframeSourceFrame(clicked)) ||
-				(!clickedToggle.hasKeyframe && !clickedToggle.keyframable)
+				clickedToggle.change === null
 			) {
 				return;
 			}
@@ -622,6 +638,7 @@ export const TimelineKeyframeControls: React.FC<{
 			nextDisabled={nextFrame === null}
 			showNavigationButtons={showNavigationButtons}
 			toggleDisabled={!canToggleKeyframe || !clientId}
+			toggleDisabledReason={toggleDisabledReason}
 			hasKeyframeAtCurrentFrame={hasKeyframe}
 			onPrevious={onPrevious}
 			onNext={onNext}
@@ -636,6 +653,7 @@ const KeyframeButtonsUnmemoized = ({
 	nextDisabled,
 	showNavigationButtons,
 	toggleDisabled,
+	toggleDisabledReason,
 	hasKeyframeAtCurrentFrame,
 	onPrevious,
 	onNext,
@@ -646,6 +664,7 @@ const KeyframeButtonsUnmemoized = ({
 	readonly nextDisabled: boolean;
 	readonly showNavigationButtons: boolean;
 	readonly toggleDisabled: boolean;
+	readonly toggleDisabledReason: string | null;
 	readonly hasKeyframeAtCurrentFrame: boolean;
 	readonly onPrevious: React.ReactEventHandler<HTMLButtonElement>;
 	readonly onNext: React.ReactEventHandler<HTMLButtonElement>;
@@ -724,7 +743,11 @@ const KeyframeButtonsUnmemoized = ({
 				</button>
 			</ActionTooltip>
 			<ActionTooltip
-				label={toggleKeyframeLabel}
+				label={
+					toggleDisabled && toggleDisabledReason !== null
+						? toggleDisabledReason
+						: toggleKeyframeLabel
+				}
 				shortcut={null}
 				delay={800}
 				dismissOnClick

@@ -12,10 +12,16 @@ import {
 import {makeProjectedFill} from '../drawing/projected-fill';
 import {renderFramesOnWeb, renderStillOnWeb} from '../render-still-on-web';
 import {createPaintOrderTraversal} from '../walk-tree';
+import {
+	expectNativePixels,
+	makeNativeGrid,
+	expectExactPixels,
+} from './expect-native-pixels';
 import {accumulatedTransforms} from './fixtures/accumulated-transforms';
-import {complexNestedSvg} from './fixtures/complex-nested-svg';
 import '../symbol-dispose';
+import {complexNestedSvg} from './fixtures/complex-nested-svg';
 import {flexPositionedScaled} from './fixtures/flex-positioned-scaled';
+import {fractionalCard, flattenedSolid} from './fixtures/fractional-card';
 import {inside3dTransform} from './fixtures/inside-3d-transform';
 import {multiLevelTransformOrigins} from './fixtures/multi-level-transform-origins';
 import {nestedTranslateScale} from './fixtures/nested-translate-scale';
@@ -23,6 +29,7 @@ import {parentRotatedSvg} from './fixtures/parent-rotated-svg';
 import {parentTransformOrigin} from './fixtures/parent-transform-origin';
 import {pixelTransformOrigin} from './fixtures/pixel-transform-origin';
 import {
+	fractionalCanvasRotation,
 	rotatedCanvas,
 	rotatingFullFrameCanvas,
 } from './fixtures/rotated-canvas';
@@ -40,205 +47,330 @@ import {orthographic} from './fixtures/transforms/orthographic';
 import {withMargin} from './fixtures/transforms/with-margin';
 import {withNegativeMargin} from './fixtures/transforms/with-negative-margin';
 import {unwrapped} from './fixtures/unwrapped';
-import {captureNativeReference, compareNativePixels} from './native-reference';
+import {
+	captureNativeReference,
+	compareNativePixels,
+	countNativePixels,
+} from './native-reference';
 import {testImage} from './utils';
 
-test('should be able to deal with a simple transform directly on the element', async () => {
-	const blob = await (
-		await renderStillOnWeb({
-			licenseKey: 'free-license',
-			composition: simpleRotatedSvg,
-			frame: 0,
-			inputProps: {},
-		})
-	).blob({format: 'png'});
+test.for([
+	{
+		name: 'compact',
+		columns: 3,
+		fixtures: [
+			simpleRotatedSvg,
+			parentRotatedSvg,
+			selfTransformOrigin,
+			parentTransformOrigin,
+			accumulatedTransforms,
+			rotatedCanvas,
+			multiLevelTransformOrigins,
+			threeLevelTransformOrigins,
+			pixelTransformOrigin,
+		],
+	},
+	{
+		name: 'large',
+		columns: 3,
+		fixtures: [
+			complexNestedSvg,
+			unwrapped,
+			inside3dTransform,
+			orthographic,
+			withMargin,
+			withNegativeMargin,
+		],
+	},
+	{
+		name: 'mixed-size',
+		columns: 3,
+		fixtures: [
+			nestedTranslateScale,
+			flexPositionedScaled,
+			svgExplicitDimensions,
+		],
+	},
+])(
+	'renders $name transform fixtures in one sheet',
+	async ({name, columns, fixtures}) => {
+		const composition = makeNativeGrid(
+			{
+				cases: fixtures.map((fixture) => ({composition: fixture, frame: 0})),
+				columns,
+			},
+			'transparent',
+		);
+		await page.viewport(
+			Math.max(1280, composition.width),
+			Math.max(720, composition.height),
+		);
+		const blob = await (
+			await renderStillOnWeb({
+				licenseKey: 'free-license',
+				composition,
+				frame: 0,
+				inputProps: {},
+			})
+		).blob({format: 'png'});
 
-	await testImage({blob, testId: 'simple-rotated-svg'});
-});
+		await testImage({blob, testId: `transform-fixtures-${name}`});
+	},
+);
 
-test('should be able to deal with a simple transform on the parent', async () => {
-	const blob = await (
-		await renderStillOnWeb({
-			licenseKey: 'free-license',
-			composition: parentRotatedSvg,
-			frame: 0,
-			inputProps: {},
-		})
-	).blob({format: 'png'});
-
-	await testImage({blob, testId: 'parent-rotated-svg'});
-});
-
-test('should be able to deal with a transform-origin on itself', async () => {
-	const blob = await (
-		await renderStillOnWeb({
-			licenseKey: 'free-license',
-			composition: selfTransformOrigin,
-			frame: 0,
-			inputProps: {},
-		})
-	).blob({format: 'png'});
-
-	await testImage({blob, testId: 'self-transform-origin'});
-});
-
-test('should be able to deal with a transform-origin on parent', async () => {
-	const blob = await (
-		await renderStillOnWeb({
-			licenseKey: 'free-license',
-			composition: parentTransformOrigin,
-			frame: 0,
-			inputProps: {},
-		})
-	).blob({format: 'png'});
-
-	await testImage({blob, testId: 'parent-transform-origin'});
-});
-
-test('accumulated transforms', async () => {
-	const blob = await (
-		await renderStillOnWeb({
-			licenseKey: 'free-license',
-			composition: accumulatedTransforms,
-			frame: 0,
-			inputProps: {},
-		})
-	).blob({format: 'png'});
-
-	await testImage({blob, testId: 'accumulated-transforms'});
-});
-
-test('transformed canvases', async () => {
-	const blob = await (
-		await renderStillOnWeb({
-			licenseKey: 'free-license',
-			composition: rotatedCanvas,
-			frame: 0,
-			inputProps: {},
-		})
-	).blob({format: 'png'});
-
-	await testImage({blob, testId: 'rotated-canvas'});
-});
-
-test('multi-level nested transforms with distinct transform-origins', async () => {
-	const blob = await (
-		await renderStillOnWeb({
-			licenseKey: 'free-license',
-			composition: multiLevelTransformOrigins,
-			frame: 0,
-			inputProps: {},
-		})
-	).blob({format: 'png'});
-
-	await testImage({blob, testId: 'multi-level-transform-origins'});
-});
-
-test('three-level nested transforms with varying origins', async () => {
-	const blob = await (
-		await renderStillOnWeb({
-			licenseKey: 'free-license',
-			composition: threeLevelTransformOrigins,
-			frame: 0,
-			inputProps: {},
-		})
-	).blob({format: 'png'});
-
-	await testImage({blob, testId: 'three-level-transform-origins'});
-});
-
-test('nested transforms with pixel-based transform-origins', async () => {
-	const blob = await (
-		await renderStillOnWeb({
-			licenseKey: 'free-license',
-			composition: pixelTransformOrigin,
-			frame: 0,
-			inputProps: {},
-		})
-	).blob({format: 'png'});
-
-	await testImage({blob, testId: 'pixel-transform-origin'});
-});
-
-test('complicated example', async () => {
-	await page.viewport(1080, 1080);
-
-	const blob = await (
-		await renderStillOnWeb({
-			licenseKey: 'free-license',
-			composition: complexNestedSvg,
-			frame: 0,
-			inputProps: {},
-		})
-	).blob({format: 'png'});
-
-	await testImage({blob, testId: 'complex-nested-svg'});
-});
-
-test('even harder case', async () => {
-	await page.viewport(1080, 1080);
-	const blob = await (
-		await renderStillOnWeb({
-			licenseKey: 'free-license',
-			composition: nestedTranslateScale,
-			frame: 0,
-			inputProps: {},
-		})
-	).blob({format: 'png'});
-
-	await testImage({blob, testId: 'nested-translate-scale'});
-});
-
-test('flex-positioned scaled elements', async () => {
-	await page.viewport(200, 200);
-	const blob = await (
-		await renderStillOnWeb({
-			licenseKey: 'free-license',
-			composition: flexPositionedScaled,
-			frame: 0,
-			inputProps: {},
-		})
-	).blob({format: 'png'});
-
-	await testImage({blob, testId: 'flex-positioned-scaled'});
-});
-
-test('Github Unwrapped example', async () => {
-	await page.viewport(1080, 1080);
-
-	const blob = await (
-		await renderStillOnWeb({
-			licenseKey: 'free-license',
-			composition: unwrapped,
-			frame: 0,
-			inputProps: {},
-		})
-	).blob({format: 'png'});
-
-	await testImage({
-		blob,
-		testId: 'unwrapped',
-		allowedMismatchedPixelRatio: 0.001,
+test('keeps solid rotations behind a flat ancestor sharp at full and half opacity', async (t) => {
+	if (t.task.file.projectName !== 'chromium' || hasHardImageEdges())
+		return t.skip();
+	const panel = {
+		id: 'flat-rotation',
+		width: 256,
+		height: 256,
+		fps: 30,
+		durationInFrames: 1,
+		component: () => (
+			<div style={{position: 'absolute', inset: 0, perspective: 200}}>
+				<div style={{position: 'absolute', inset: 0}}>
+					{[
+						'rotateY(50deg)',
+						'rotateX(89deg)',
+						'rotateY(45deg) rotateX(-15deg)',
+						'rotateX(30deg)',
+					].map((transform, i) => (
+						<div
+							key={transform}
+							style={{
+								position: 'absolute',
+								left: 14 + 128 * (i % 2),
+								top: 14 + 128 * Math.floor(i / 2),
+								width: 100,
+								height: 100,
+								backgroundColor: i % 2 ? 'blue' : 'red',
+								opacity: i >= 2 ? 0.5 : 1,
+								transform,
+							}}
+						/>
+					))}
+				</div>
+			</div>
+		),
+	} as const;
+	await page.viewport(panel.width, panel.height);
+	const reference = await captureNativeReference(panel, 0, {
+		omitBackground: true,
 	});
-});
-
-test('Inside 3d transform', async () => {
-	await page.viewport(1080, 1080);
-
-	const blob = await (
+	const actual = await (
 		await renderStillOnWeb({
-			licenseKey: 'free-license',
-			composition: inside3dTransform,
+			composition: panel,
 			frame: 0,
+			licenseKey: 'free-license',
 			inputProps: {},
+			allowHtmlInCanvas: false,
 		})
 	).blob({format: 'png'});
+	expect((await compareNativePixels(reference, actual)).mismatchedPixels).toBe(
+		0,
+	);
+});
 
-	await testImage({
-		blob,
-		testId: 'inside-3d-transform',
-		allowedMismatchedPixelRatio: 0.001,
+// Project the same 5 x 50 strip on either side of the inverse-scale limit.
+test('matches native visibility of compressed solids', async (t) => {
+	if (t.task.file.projectName !== 'chromium' || hasHardImageEdges())
+		return t.skip();
+	const cases = [
+		{
+			generated: false,
+			flat: false,
+			width: 1000,
+			height: 100,
+			transform: 'translate3d(-5px,8px,-300px) scaleX(0.015)',
+		},
+		{
+			generated: false,
+			flat: false,
+			width: 3000,
+			height: 100,
+			transform: 'translate3d(-5px,8px,-300px) scaleX(0.005)',
+		},
+		{
+			generated: false,
+			flat: false,
+			width: 100,
+			height: 3000,
+			transform: 'translate3d(8px,-5px,-300px) scaleY(0.005)',
+		},
+		// A singular 3D transform can still have a nonzero projected area.
+		{
+			generated: false,
+			flat: true,
+			width: 3000,
+			height: 50,
+			transform: 'rotateY(45deg) scale3d(0.005,1,0)',
+		},
+
+		{
+			generated: true,
+			flat: true,
+			width: 3000,
+			height: 50,
+			transform: 'translateX(-5px) rotateY(45deg) scale3d(0.005,1,0)',
+		},
+		{
+			generated: true,
+			flat: true,
+			width: 3000,
+			height: 50,
+			transform: 'translateX(-5px) scale3d(0.005,1,1)',
+		},
+	].map(({flat, generated, ...plane}, i) => {
+		const composition = {
+			id: 'thin-cropped-face-' + i,
+			width: 64,
+			height: 64,
+			fps: 30,
+			durationInFrames: 1,
+			component: () => (
+				<div style={{position: 'absolute', inset: 0, backgroundColor: 'white'}}>
+					{generated ? (
+						<style>
+							{
+								'.thin-face::before { content: ""; position: absolute; inset: 0; background: blue; transform: translateZ(1px); }'
+							}
+						</style>
+					) : null}
+					<div
+						style={{
+							position: 'absolute',
+							inset: 0,
+							perspective: flat ? undefined : 300,
+							perspectiveOrigin: '0 0',
+							transformStyle: flat ? 'flat' : 'preserve-3d',
+						}}
+					>
+						<div
+							className={generated ? 'thin-face' : undefined}
+							style={{
+								position: 'absolute',
+								...plane,
+								backgroundColor: generated ? 'transparent' : 'blue',
+								transformStyle: generated ? 'preserve-3d' : 'flat',
+								transformOrigin: '0 0',
+							}}
+						/>
+					</div>
+				</div>
+			),
+		};
+
+		return {composition, frame: 0};
 	});
+	// Capture one native grid, but keep each export's own 64px viewport.
+	// The crop fallback depends on the plane crossing the viewport edge.
+	const {innerWidth, innerHeight} = window;
+	t.onTestFinished(() => page.viewport(innerWidth, innerHeight));
+	const grid = makeNativeGrid({cases, columns: 3}, 'white');
+	await page.viewport(grid.width, grid.height);
+	const native = await captureNativeReference(grid, 0, {omitBackground: false});
+	const ctx = new OffscreenCanvas(grid.width, grid.height).getContext('2d')!;
+	await page.viewport(grid.cellWidth, grid.cellHeight);
+	for (const [index, {composition, frame}] of cases.entries()) {
+		const x = (index % grid.columns) * grid.cellWidth;
+		const y = Math.floor(index / grid.columns) * grid.cellHeight;
+		const result = await renderStillOnWeb({
+			composition,
+			frame,
+			licenseKey: 'free-license',
+			inputProps: {},
+			allowHtmlInCanvas: false,
+		});
+		ctx.drawImage(await result.canvas(), x, y);
+	}
+
+	await expectExactPixels(grid, native, await ctx.canvas.convertToBlob());
+});
+
+// Include both shrinking and magnifying planes. A constant perspective
+// divisor can still place the far edge close to a coverage threshold.
+test('projects solid translateZ cards with flat and preserve-3d parents', async (t) => {
+	if (t.task.file.projectName !== 'chromium' || hasHardImageEdges())
+		return t.skip();
+	const depths = [
+		-80, -10, -20, -30, -40, -50, -60, -70, -90, -100, 10, 20, 30, 40, 50, 60,
+		70, 80, 90, 100,
+	];
+	const cardSet = (
+		transformStyle: 'flat' | 'preserve-3d',
+		opacity: number,
+	) => ({
+		id: opacity === 1 ? 'opaque-cards' : 'translucent-cards',
+		width: 450,
+		height: 360,
+		fps: 30,
+		durationInFrames: 1,
+		component: () => (
+			<div
+				style={{
+					position: 'absolute',
+					inset: 0,
+					backgroundColor: 'white',
+				}}
+			>
+				{depths.map((z, i) => (
+					<div
+						key={z}
+						style={{
+							position: 'absolute',
+							left: (i % 5) * 90,
+							top: Math.floor(i / 5) * 90,
+							width: 90,
+							height: 90,
+							perspective: 300,
+							transformStyle,
+						}}
+					>
+						<div
+							style={{
+								position: 'absolute',
+								width: 50,
+								height: 50,
+								left: 25,
+								top: 25,
+								backgroundColor: 'blue',
+								opacity,
+								transform: `translateZ(${z}px)`,
+							}}
+						/>
+					</div>
+				))}
+			</div>
+		),
+	});
+	const cards = (style: 'flat' | 'preserve-3d') =>
+		makeNativeGrid(
+			{
+				columns: 2,
+				cases: [
+					{composition: cardSet(style, 1), frame: 0},
+					{composition: cardSet(style, 0.5), frame: 0},
+				],
+			},
+			'white',
+		);
+	// A single child projects to the same pixels with either parent style.
+	const flat = cards('flat');
+	await page.viewport(flat.width, flat.height);
+	const native = await captureNativeReference(flat, 0, {omitBackground: false});
+	for (const composition of [flat, cards('preserve-3d')]) {
+		const actual = await (
+			await renderStillOnWeb({
+				composition,
+				frame: 0,
+				licenseKey: 'free-license',
+				inputProps: {},
+				allowHtmlInCanvas: false,
+			})
+		).blob({format: 'png'});
+		await expectExactPixels(composition, native, actual);
+	}
 });
 
 test('projects the edges of a solid child filling a transparent 3D wrapper', async (t) => {
@@ -338,66 +470,6 @@ test.for(['hidden', 'clipped'] as const)(
 	},
 );
 
-test('Should render orthographically if no perspective is set', async () => {
-	await page.viewport(1080, 1080);
-
-	const blob = await (
-		await renderStillOnWeb({
-			licenseKey: 'free-license',
-			composition: orthographic,
-			frame: 0,
-			inputProps: {},
-		})
-	).blob({format: 'png'});
-
-	await testImage({blob, testId: 'orthographic'});
-});
-
-test('Should render with margin', async () => {
-	await page.viewport(1080, 1080);
-
-	const blob = await (
-		await renderStillOnWeb({
-			licenseKey: 'free-license',
-			composition: withMargin,
-			frame: 0,
-			inputProps: {},
-		})
-	).blob({format: 'png'});
-
-	await testImage({blob, testId: 'with-margin'});
-});
-
-test('Should render with negative margin', async () => {
-	await page.viewport(1080, 1080);
-
-	const blob = await (
-		await renderStillOnWeb({
-			licenseKey: 'free-license',
-			composition: withNegativeMargin,
-			frame: 0,
-			inputProps: {},
-		})
-	).blob({format: 'png'});
-
-	await testImage({blob, testId: 'with-negative-margin'});
-});
-
-test('SVG with explicit width/height props should render at specified size (issue #6186)', async () => {
-	await page.viewport(1080, 1080);
-
-	const blob = await (
-		await renderStillOnWeb({
-			licenseKey: 'free-license',
-			composition: svgExplicitDimensions,
-			frame: 0,
-			inputProps: {},
-		})
-	).blob({format: 'png'});
-
-	await testImage({blob, testId: 'svg-explicit-dimensions'});
-});
-
 // Rounded computed-style matrices lost native rotation/skew precision.
 test('preserves native transform precision across cached reads', (t) => {
 	if (
@@ -442,6 +514,7 @@ test('preserves native transform precision across cached reads', (t) => {
 			for (let read = 0; read < 2; read++) {
 				using plan = calculateTransforms({
 					layoutTranslation: null,
+					filterHandled: null,
 					textMeasurement: null,
 					element: child,
 					rootElement: element,
@@ -463,6 +536,10 @@ test('preserves native transform precision across cached reads', (t) => {
 });
 
 test('keeps zero-angle 3D rotations geometrically 2D under strong downscaling', async () => {
+	await page.viewport(1080, 1080);
+	const reference = await captureNativeReference(transformGeometric2d, 0, {
+		omitBackground: false,
+	});
 	for (const frame of [0, 1]) {
 		const blob = await (
 			await renderStillOnWeb({
@@ -472,11 +549,6 @@ test('keeps zero-angle 3D rotations geometrically 2D under strong downscaling', 
 				inputProps: {},
 			})
 		).blob({format: 'png'});
-		const reference = await captureNativeReference(
-			transformGeometric2d,
-			frame,
-			{omitBackground: false},
-		);
 		expect((await compareNativePixels(reference, blob)).mismatchedPixels).toBe(
 			0,
 		);
@@ -518,6 +590,7 @@ test.for([null, ''])(
 			for (let read = 0; read < 2; read++) {
 				const plan = calculateTransforms({
 					layoutTranslation: null,
+					filterHandled: null,
 					textMeasurement: null,
 					element,
 					rootElement: host,
@@ -566,6 +639,7 @@ test('restores transform measurement style ownership including priorities', () =
 	try {
 		const plan = calculateTransforms({
 			layoutTranslation: null,
+			filterHandled: null,
 			textMeasurement: null,
 			element,
 			rootElement: host,
@@ -621,6 +695,7 @@ for (const {name, transition, priority} of [
 			for (let read = 0; read < 2; read++) {
 				const plan = calculateTransforms({
 					layoutTranslation: null,
+					filterHandled: null,
 					textMeasurement: null,
 					element,
 					rootElement: host,
@@ -652,6 +727,7 @@ test('restores transform measurement style ownership without erasing unrelated a
 	try {
 		const plan = calculateTransforms({
 			layoutTranslation: null,
+			filterHandled: null,
 			textMeasurement: null,
 			element,
 			rootElement: host,
@@ -746,6 +822,7 @@ for (const mixed of [false, true, 'important'])
 			{
 				using plan = calculateTransforms({
 					layoutTranslation: null,
+					filterHandled: null,
 					textMeasurement: null,
 					element: child,
 					rootElement: parent,
@@ -803,13 +880,14 @@ test('a motion path on display contents leaves fractional projected geometry unc
 	const read = () => {
 		using plan = calculateTransforms({
 			layoutTranslation: null,
+			filterHandled: null,
 			textMeasurement: null,
 			element: card,
 			rootElement: root,
 			transformStyleCache: new WeakMap(),
 			isolated: false,
 		});
-		const {dimensions, matrix} = plan.getProjectedFillGeometry();
+		const {dimensions, matrix} = plan.getProjectedFillGeometry(null);
 		return [dimensions.toJSON(), matrix.toJSON()];
 	};
 
@@ -837,13 +915,14 @@ test('fractional scroll displacement is retained in projected bounds', (t) => {
 
 	using plan = calculateTransforms({
 		layoutTranslation: null,
+		filterHandled: null,
 		textMeasurement: null,
 		element: card,
 		rootElement: root,
 		transformStyleCache: new WeakMap(),
 		isolated: false,
 	});
-	expect(plan.getProjectedFillGeometry().dimensions.top).toBe(119.5);
+	expect(plan.getProjectedFillGeometry(null).dimensions.top).toBe(119.5);
 });
 
 test('intersecting solid cards split at the painted axis', (t) => {
@@ -872,6 +951,7 @@ test('intersecting solid cards split at the painted axis', (t) => {
 	t.onTestFinished(() => root.remove());
 	const getSplits = () => {
 		const traversal = createPaintOrderTraversal({
+			projectedOrigin: null,
 			interleavedGroups: new WeakSet(),
 			visibility: Object.assign(new WeakMap<Element, string>(), {
 				backgrounds: new WeakMap(),
@@ -939,6 +1019,7 @@ test('keeps nested motion in measured bounds when an important parent path survi
 		{
 			using plan = calculateTransforms({
 				layoutTranslation: null,
+				filterHandled: null,
 				textMeasurement: null,
 				element: child,
 				rootElement: parent,
@@ -959,6 +1040,17 @@ test('keeps nested motion in measured bounds when an important parent path survi
 	}
 });
 
+test('rotates the snapped canvas and its pivot together across fractional offsets', async (t) => {
+	if (t.task.file.projectName !== 'chromium') return t.skip();
+	await expectNativePixels({
+		columns: 3,
+		cases: Array.from(
+			{length: fractionalCanvasRotation.durationInFrames},
+			(_, frame) => ({composition: fractionalCanvasRotation, frame}),
+		),
+	});
+});
+
 test('preserves pixel-center coverage on rotated full-frame canvases', async (t) => {
 	if (t.task.file.projectName !== 'chromium' || hasHardImageEdges()) {
 		t.skip();
@@ -969,7 +1061,13 @@ test('preserves pixel-center coverage on rotated full-frame canvases', async (t)
 	// Frame 3 also exercises a separate 30-degree texture interpolation difference.
 	// Render together to reuse the same source for the opaque, empty and
 	// translucent frames, then vary both source dimensions and each axis alone.
-	const frames = [0, 1, 2, 4, 5, 6, 7, 8, 9];
+	// Keep the 6x canvas at the viewport origin. Moving it to the third
+	// row changes Chromium's interpolation by a few pixels.
+	const groups = [
+		[0, 1, 2, 4, 5, 6],
+		[7, 8, 9],
+	];
+	const frames = groups.flat();
 	const outputs = await renderFramesOnWeb({
 		composition,
 		frames,
@@ -977,14 +1075,30 @@ test('preserves pixel-center coverage on rotated full-frame canvases', async (t)
 		licenseKey: 'free-license',
 		allowHtmlInCanvas: false,
 	});
-	for (const [index, frame] of frames.entries()) {
-		const reference = await captureNativeReference(composition, frame, {
+	const {innerWidth, innerHeight} = window;
+	t.onTestFinished(() => page.viewport(innerWidth, innerHeight));
+	for (const group of groups) {
+		const grid = makeNativeGrid(
+			{
+				columns: 3,
+				cases: group.map((frame) => ({composition, frame})),
+			},
+			'white',
+		);
+		await page.viewport(grid.width, grid.height);
+		const reference = await captureNativeReference(grid, 0, {
 			omitBackground: false,
 		});
-		const actual = await outputs[index].blob({format: 'png'});
-		expect(
-			(await compareNativePixels(reference, actual)).mismatchedPixels,
-		).toBe(0);
+		const ctx = new OffscreenCanvas(grid.width, grid.height).getContext('2d')!;
+		for (const [index, frame] of group.entries()) {
+			ctx.drawImage(
+				await outputs[frames.indexOf(frame)].canvas(),
+				(index % grid.columns) * grid.cellWidth,
+				Math.floor(index / grid.columns) * grid.cellHeight,
+			);
+		}
+
+		await expectExactPixels(grid, reference, await ctx.canvas.convertToBlob());
 	}
 });
 
@@ -1061,6 +1175,7 @@ test.for([
 		const native = card.getBoundingClientRect();
 		using plan = calculateTransforms({
 			layoutTranslation: null,
+			filterHandled: null,
 			element: card,
 			rootElement: root,
 			transformStyleCache: new WeakMap(),
@@ -1274,6 +1389,7 @@ for (const priority of ['', '!important', 'sheet'])
 						element,
 						rootElement: host,
 						transformStyleCache: cache,
+						filterHandled: null,
 						isolated: false,
 						textMeasurement: null,
 					});
@@ -1408,6 +1524,7 @@ for (const scenario of [
 					layoutTranslation: null,
 					element: el,
 					rootElement: host,
+					filterHandled: null,
 					isolated: false,
 					textMeasurement: null,
 					transformStyleCache: cache,
@@ -1475,6 +1592,7 @@ test.for(['duration', 'delay'])(
 				layoutTranslation: null,
 				element: el,
 				rootElement: host,
+				filterHandled: null,
 				isolated: false,
 				textMeasurement: null,
 				transformStyleCache: new WeakMap(),
@@ -1544,6 +1662,7 @@ test.for(['sample', 'priority', 'rotated'])(
 				layoutTranslation: null,
 				element: el,
 				rootElement: host,
+				filterHandled: null,
 				isolated: false,
 				textMeasurement: null,
 				transformStyleCache: new WeakMap(),
@@ -1595,6 +1714,7 @@ test.for(['clip-path', 'inherit'])(
 				layoutTranslation: null,
 				element: el,
 				rootElement: host,
+				filterHandled: null,
 				isolated: false,
 				textMeasurement: null,
 				transformStyleCache: new WeakMap(),
@@ -1644,6 +1764,7 @@ test('keeps pseudo-element transition samples during host measurement', async (t
 			layoutTranslation: null,
 			element: el,
 			rootElement: host,
+			filterHandled: null,
 			isolated: false,
 			textMeasurement: null,
 			transformStyleCache: new WeakMap(),
@@ -1686,6 +1807,7 @@ test('measures the active offset-path when restoring a variable offset shorthand
 			layoutTranslation: null,
 			element: el,
 			rootElement: host,
+			filterHandled: null,
 			isolated: false,
 			textMeasurement: null,
 			transformStyleCache: new WeakMap(),
@@ -1798,6 +1920,7 @@ test('alternates cropped textures and solid panels in one export', async (t) => 
 		dimensions: new DOMRect(0, 0, 4, 4),
 		matrix: new DOMMatrix().translate(x, 0),
 		opacity: 1,
+		color: null,
 		sampleThinStrip: false,
 	});
 	const texture = {canvas: source.canvas, x: 1, y: 1};
@@ -1835,6 +1958,7 @@ test('leaves textured panels for the existing projection path without a WebGPU a
 		context.fillRect(0, 0, 4, 4);
 		const drawn = await renderer.draw(context, [
 			{
+				color: null,
 				texture: {canvas: new OffscreenCanvas(4, 4), x: 0, y: 0},
 				dimensions: new DOMRect(0, 0, 4, 4),
 				matrix: new DOMMatrix(),
@@ -1912,5 +2036,540 @@ test.for([
 		expect(Array.from(ctx.getImageData(x, y, 1, 1).data)).toEqual([
 			255, 0, 0, 255,
 		]);
+	},
+);
+
+test.for([
+	'perspective',
+	'orthographic',
+	'translated',
+	'nested',
+	'nested-perspective',
+	'nested-span',
+	'nested-zoom',
+	'viewport-zoom',
+	'viewport-zoom-y',
+	'isolated-gradient',
+	'isolated-text',
+	'isolated-span',
+	'nested-edge-span',
+	'nested-crossing',
+	'nested-translucent',
+	'nested-opacity',
+] as const)(
+	'aligns a fractional %s card with its layout origin',
+	async (mode, t) => {
+		if (t.task.file.projectName !== 'chromium') return t.skip();
+		const frames = await renderFramesOnWeb({
+			composition: fractionalCard(mode),
+			frames: [0, 1, 2, 3],
+			inputProps: {},
+			allowHtmlInCanvas: false,
+			licenseKey: 'free-license',
+		});
+		const [reference, near, half, moved] = await Promise.all(
+			frames.map((frame) => frame.blob({format: 'png'})),
+		);
+		// Chrome paints these three layout offsets on the same plane. Once the
+		// origin crosses the next pixel the card must actually move.
+		for (const actual of [near, half]) {
+			expect(
+				(await compareNativePixels(reference, actual)).mismatchedPixels,
+			).toBe(0);
+		}
+
+		expect(
+			(await countNativePixels(reference, moved)).mismatchedPixels,
+		).toBeGreaterThan(0);
+	},
+);
+
+test.for([
+	['nested-translate', 'nested-transform'],
+	['nested-shear-translate', 'nested-shear-transform'],
+	['nested-edge-translate', 'nested-edge-transform'],
+	['nested-opacity-transform', 'nested-opacity-child'],
+	['nested-opacity-parent', 'nested-opacity-child'],
+] as const)('applies translation once to %s', async ([mode, equivalent], t) => {
+	if (t.task.file.projectName !== 'chromium') return t.skip();
+	const render = async (kind: Parameters<typeof fractionalCard>[0]) =>
+		(
+			await renderStillOnWeb({
+				composition: fractionalCard(kind),
+				frame: 1,
+				inputProps: {},
+				allowHtmlInCanvas: false,
+				licenseKey: 'free-license',
+			})
+		).blob({format: 'png'});
+	const translated = await render(mode);
+	const control = await render(equivalent);
+	expect(
+		(await compareNativePixels(control, translated)).mismatchedPixels,
+	).toBe(0);
+});
+
+test('samples projected gradients and flattened solid edges on their raster grids', async (t) => {
+	if (t.task.file.projectName !== 'chromium') return t.skip();
+	// The viewport determines the gradient crop. Share a native reference
+	// while keeping each exported plane in its own 100px viewport.
+	const cases = (['viewport-zoom', 'viewport-zoom-y'] as const).map((mode) => ({
+		composition: fractionalCard(mode),
+		frame: 1,
+	}));
+	const grid = makeNativeGrid({cases, columns: 2}, 'transparent');
+	const {innerWidth, innerHeight} = window;
+	t.onTestFinished(() => page.viewport(innerWidth, innerHeight));
+	await page.viewport(grid.width, grid.height);
+	const native = await captureNativeReference(grid, 0);
+	const ctx = new OffscreenCanvas(grid.width, grid.height).getContext('2d')!;
+	await page.viewport(grid.cellWidth, grid.cellHeight);
+	for (const [index, {composition, frame}] of cases.entries()) {
+		const result = await renderStillOnWeb({
+			composition,
+			frame,
+			licenseKey: 'free-license',
+			inputProps: {},
+			allowHtmlInCanvas: false,
+		});
+		ctx.drawImage(await result.canvas(), index * grid.cellWidth, 0);
+	}
+
+	await expectExactPixels(grid, native, await ctx.canvas.convertToBlob());
+	if (hasHardImageEdges()) return;
+	await expectNativePixels({
+		columns: 4,
+		cases: [true, false].flatMap((vertical) =>
+			[4, 40].flatMap((size) =>
+				[0, 0.375].map((offset) => ({
+					frame: 0,
+					composition: flattenedSolid(vertical, size, offset, 'white'),
+				})),
+			),
+		),
+	});
+});
+
+test('keeps a flattened face inside its parent brightness filter', async (t) => {
+	if (t.task.file.projectName !== 'chromium' || hasHardImageEdges())
+		return t.skip();
+	const render = async (paint: 'black' | 'filtered') =>
+		(
+			await renderStillOnWeb({
+				composition: flattenedSolid(true, 40, 0.375, paint),
+				frame: 0,
+				inputProps: {},
+				allowHtmlInCanvas: false,
+				licenseKey: 'free-license',
+			})
+		).blob({format: 'png'});
+	expect(
+		(await compareNativePixels(await render('black'), await render('filtered')))
+			.mismatchedPixels,
+	).toBe(0);
+});
+
+test('keeps the layout bounds of a nested span crossing the camera plane', async (t) => {
+	if (t.task.file.projectName !== 'chromium') return t.skip();
+	// Collapsed whitespace forces the texture path without adding visible content.
+	const render = async (withWhitespace: boolean) =>
+		(
+			await renderStillOnWeb({
+				composition: {
+					...fractionalCard('nested-span'),
+					component: () => (
+						<div
+							style={{
+								position: 'absolute',
+								left: 30.375,
+								top: 30,
+								width: 120,
+								height: 120,
+								transform: 'rotateX(25deg)',
+							}}
+						>
+							<span
+								style={{
+									position: 'absolute',
+									left: 30,
+									top: 30,
+									width: 4,
+									height: 48,
+									backgroundColor: 'white',
+									transform: 'matrix3d(4,0,0,0.6,0,1,0,0,0,0,1,0,0,0,0,1)',
+								}}
+							>
+								{withWhitespace ? ' ' : null}
+							</span>
+						</div>
+					),
+				},
+				frame: 0,
+				inputProps: {},
+				allowHtmlInCanvas: false,
+				licenseKey: 'free-license',
+			})
+		).blob({format: 'png'});
+	expect(
+		(await compareNativePixels(await render(true), await render(false)))
+			.mismatchedPixels,
+	).toBe(0);
+});
+
+test.for(['ancestor', 'card', 'tilted parent'] as const)(
+	'keeps a tilted gradient aligned with a translated %s',
+	async (mode, t) => {
+		if (t.task.file.projectName !== 'chromium') return t.skip();
+		const render = async (left: number) =>
+			(
+				await renderStillOnWeb({
+					composition: {
+						...fractionalCard('orthographic'),
+						component: () => (
+							<div
+								style={{
+									...(mode === 'tilted parent'
+										? {
+												position: 'absolute',
+												left: 30,
+												top: 0,
+												width: 220,
+												height: 140,
+												translate: '0.6px 0',
+												transform: 'rotateX(25deg)',
+											}
+										: {
+												translate: mode === 'ancestor' ? '0.25px 0' : undefined,
+											}),
+								}}
+							>
+								<div
+									style={{
+										position: 'absolute',
+										left,
+										translate: mode === 'card' ? '0.4px 0' : undefined,
+										top: 32,
+										width: 160,
+										height: 80,
+										background: 'linear-gradient(90deg,red 50%,blue 50%)',
+										transform: 'rotateX(25deg)',
+									}}
+								/>
+							</div>
+						),
+					},
+					frame: 0,
+					inputProps: {},
+					allowHtmlInCanvas: false,
+					licenseKey: 'free-license',
+				})
+			).blob({format: 'png'});
+		const reference = await render(30.625);
+		for (const left of mode === 'ancestor'
+			? [30.75, 30.875]
+			: [30.5, 30.5 + 1 / 64]) {
+			expect(
+				(await compareNativePixels(reference, await render(left)))
+					.mismatchedPixels,
+			).toBe(0);
+		}
+
+		expect(
+			(await compareNativePixels(reference, await render(30.5 - 1 / 64)))
+				.mismatchedPixels,
+		).toBeGreaterThan(0);
+	},
+);
+
+test.for([
+	{name: 'wrapped text', wrapped: true},
+	{name: 'translated ancestor', ancestor: true, groupBackground: 'red'},
+	{name: 'solid group', groupBackground: 'red'},
+	{name: 'gradient group', groupBackground: 'linear-gradient(90deg,red,blue)'},
+	{name: 'mask', maskImage: 'linear-gradient(90deg,transparent,#000 40%)'},
+	{name: 'clip', clipPath: 'inset(0 10% round 12px)'},
+	{name: 'blur', filter: 'blur(1.5px)', overflow: 'hidden' as const},
+	{name: 'shadow', filter: 'drop-shadow(8px 10px 4px black)'},
+])(
+	'keeps a projected $name aligned with its card',
+	async ({ancestor, wrapped, groupBackground, ...effect}, t) => {
+		if (t.task.file.projectName !== 'chromium') return t.skip();
+		const render = async (left: number, top: number, shift = 0) =>
+			(
+				await renderStillOnWeb({
+					composition: {
+						...fractionalCard('perspective'),
+						width: 360,
+						height: 200,
+						component: () => (
+							<div
+								style={{
+									position: 'absolute',
+									left,
+									top,
+									width: 220,
+									height: 88,
+									borderRadius: 16,
+									background: '#172034',
+									color: 'white',
+									font: 'bold 28px Arial',
+									lineHeight: '88px',
+									textAlign: 'center',
+									transform: 'perspective(450px) rotateY(-11deg)',
+									...effect,
+								}}
+							>
+								{wrapped ? (
+									<div
+										style={{
+											position: 'absolute',
+											left: 30,
+											top: 8,
+											width: 76,
+											font: '18px/22px Arial',
+											transform: 'rotate(30deg)',
+											transformOrigin: '0 0',
+										}}
+									>
+										Tilted title card
+									</div>
+								) : groupBackground ? (
+									<div
+										style={{
+											transform:
+												ancestor && shift
+													? 'translateX(' + shift + 'px)'
+													: undefined,
+											position: 'absolute',
+											inset: 0,
+										}}
+									>
+										<div
+											style={{
+												position: 'absolute',
+												left: 20,
+												top: 16,
+												width: 40,
+												height: 48,
+												opacity: 0.8,
+												background: groupBackground,
+												transform:
+													!ancestor && shift
+														? 'translateX(' + shift + 'px)'
+														: undefined,
+											}}
+										>
+											<div
+												style={{width: 16, height: 16, background: 'lime'}}
+											/>
+										</div>
+									</div>
+								) : (
+									'Title card'
+								)}
+							</div>
+						),
+					},
+					frame: 0,
+					inputProps: {},
+					allowHtmlInCanvas: false,
+					licenseKey: 'free-license',
+				})
+			).blob({format: 'png'});
+		const ref = await render(39, 52);
+		if (groupBackground) {
+			const moved = await render(39.375, 52, 0.25);
+			expect(
+				(await compareNativePixels(ref, moved)).mismatchedPixels,
+			).toBeGreaterThan(0);
+			expect(
+				(await compareNativePixels(moved, await render(39, 52, 0.25)))
+					.mismatchedPixels,
+			).toBe(0);
+		}
+
+		for (const [x, y] of [
+			[39.375, 52],
+			[38.75, 52.375],
+		]) {
+			expect(
+				(await compareNativePixels(ref, await render(x, y))).mismatchedPixels,
+			).toBe(0);
+		}
+
+		expect(
+			(await compareNativePixels(ref, await render(39.5, 52))).mismatchedPixels,
+		).toBeGreaterThan(0);
+	},
+);
+
+test.for([
+	'translation',
+	'group',
+	'ancestor-flat',
+	'ancestor',
+	'ancestor-y',
+	'width',
+	'height',
+] as const)('keeps projected child %s on the card grid', async (mode, t) => {
+	if (t.task.file.projectName !== 'chromium') return t.skip();
+	const ancestor = mode.startsWith('ancestor');
+	const offset = mode === 'ancestor-y' ? '0 0.5px' : '0.5px 0';
+	const translated = mode === 'translation' || mode === 'group';
+	const child = (alternate: boolean) => (
+		<div
+			style={{
+				position: 'absolute',
+				left: 20,
+				top: 20,
+				width: mode === 'width' ? (alternate ? 40.5 : 41) : 40,
+				height: mode === 'height' ? (alternate ? 40.5 : 41) : 40,
+				background: 'white',
+				transform:
+					translated || mode === 'ancestor-flat'
+						? undefined
+						: 'translateZ(1px)',
+			}}
+		/>
+	);
+	const render = async (alternate: boolean) =>
+		(
+			await renderStillOnWeb({
+				composition: {
+					...fractionalCard('orthographic'),
+					width: 240,
+					height: 200,
+					component: () => {
+						const card = (
+							<div
+								style={{
+									position: 'absolute',
+									left: translated || ancestor ? 30.375 : 30,
+									top: mode === 'ancestor-y' ? 30.375 : 30,
+									width: 160,
+									height: 120,
+									translate: translated && alternate ? '0.5px 0' : undefined,
+									transform:
+										translated && !alternate
+											? 'translateX(0.5px) rotateX(25deg)'
+											: 'rotateX(25deg)',
+								}}
+							>
+								{mode === 'group' || ancestor ? (
+									<div
+										style={{
+											position: 'absolute',
+											inset: ancestor ? 20 : 0,
+											opacity: 0.8,
+											background: 'navy',
+										}}
+									>
+										{child(alternate)}
+									</div>
+								) : (
+									child(alternate)
+								)}
+							</div>
+						);
+						return ancestor ? (
+							<div
+								style={{
+									position: 'absolute',
+									inset: 0,
+									translate: alternate ? offset : undefined,
+									transform: alternate
+										? undefined
+										: mode === 'ancestor-y'
+											? 'translateY(0.5px)'
+											: 'translateX(0.5px)',
+								}}
+							>
+								{card}
+							</div>
+						) : (
+							card
+						);
+					},
+				},
+				frame: 0,
+				licenseKey: 'free-license',
+				inputProps: {},
+				allowHtmlInCanvas: false,
+			})
+		).blob({format: 'png'});
+	expect(
+		(await compareNativePixels(await render(false), await render(true)))
+			.mismatchedPixels,
+	).toBe(0);
+});
+
+test.for([
+	{axis: 'x', solid: false},
+	{axis: 'y', solid: false},
+	{axis: 'x', solid: true},
+	{axis: 'y', solid: true},
+] as const)(
+	'retains outer $axis translation when capturing an opacity group before a tilted card (solid=$solid)',
+	async ({axis, solid}, t) => {
+		if (t.task.file.projectName !== 'chromium') return t.skip();
+		const render = async (individual: boolean) =>
+			(
+				await renderStillOnWeb({
+					composition: {
+						...fractionalCard('orthographic'),
+						width: 240,
+						height: 200,
+						component: () => (
+							<div
+								style={{
+									position: 'absolute',
+									inset: 0,
+									translate: individual
+										? axis === 'x'
+											? '0.5px 0'
+											: '0 0.5px'
+										: undefined,
+									transform: individual
+										? undefined
+										: axis === 'x'
+											? 'translateX(0.5px)'
+											: 'translateY(0.5px)',
+								}}
+							>
+								<div
+									style={{
+										position: 'absolute',
+										inset: 0,
+										background: 'navy',
+										opacity: 0.8,
+									}}
+								>
+									<div
+										style={{
+											position: 'absolute',
+											left: 30.375,
+											top: 30.375,
+											width: 160,
+											height: 120,
+											background: solid
+												? 'red'
+												: 'linear-gradient(90deg,red,blue)',
+											transform: 'rotateX(25deg)',
+										}}
+									/>
+								</div>
+							</div>
+						),
+					},
+					frame: 0,
+					licenseKey: 'free-license',
+					inputProps: {},
+					allowHtmlInCanvas: false,
+				})
+			).blob({format: 'png'});
+		expect(
+			(await compareNativePixels(await render(false), await render(true)))
+				.mismatchedPixels,
+		).toBe(0);
 	},
 );

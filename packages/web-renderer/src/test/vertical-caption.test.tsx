@@ -9,9 +9,9 @@ import {
 // Eight panels per frame cover the writing modes in both directions.
 // Exercise shaping, decoration, scrolling, 3D, font loading and rounded clips.
 test.for([
-	{frames: [0, 2, 5]},
-	{frames: [7, 8]},
-	{frames: [11, 14]},
+	// Preserve the original second-row position of frame 14. Putting it
+	// last changed two pixels in the Chromium comparison.
+	{frames: [11, 14, 0, 2, 5, 7, 8]},
 	{frames: [15, 16]},
 	{frames: [17, 18]},
 ])(

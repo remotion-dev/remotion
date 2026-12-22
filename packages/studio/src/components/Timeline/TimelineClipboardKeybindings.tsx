@@ -74,6 +74,7 @@ import {
 	getEasingSelections,
 	getTimelineEasingValueForSelection,
 	getSelectedEasingUpdates,
+	isSelectedEasingSegmentGone,
 	updateSelectedTimelineEasings,
 	type EasingSelection,
 } from './update-selected-easing';
@@ -782,6 +783,16 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 						propStatuses,
 					});
 					if (payload === null) {
+						if (
+							isSelectedEasingSegmentGone({
+								selection: easingSelections[0],
+								tracks,
+								propStatuses,
+							})
+						) {
+							return;
+						}
+
 						showNotification(
 							'Cannot copy easing because it cannot be read',
 							3000,
@@ -1124,6 +1135,18 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 						});
 
 						if (updatePromise === null) {
+							if (
+								easingSelections.every((selection) =>
+									isSelectedEasingSegmentGone({
+										selection,
+										tracks,
+										propStatuses,
+									}),
+								)
+							) {
+								return;
+							}
+
 							showNotification(
 								'Cannot paste onto an easing that cannot be updated',
 								3000,
@@ -1207,6 +1230,7 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 										}
 									: {}),
 							})),
+							effectChanges: null,
 							addedKeyframes: null,
 							movedKeyframes: null,
 							setPropStatuses,

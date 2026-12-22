@@ -13,7 +13,9 @@ import type {
 	EffectClipboardParam,
 	EffectClipboardPasteType,
 	EffectClipboardSnapshot,
+	SequenceNodePathRemapping,
 } from '@remotion/studio-shared';
+import type {NodePath} from 'ast-types';
 import type {ExpressionKind} from 'ast-types/lib/gen/kinds';
 import * as recast from 'recast';
 import type {InteractivitySchema, SequenceNodePath} from 'remotion';
@@ -23,6 +25,10 @@ import {
 	captureFunctionSourceSnapshots,
 	getFunctionSourceEditsForPrependedStatements,
 } from './function-source-edits';
+import {
+	captureJsxNodePaths,
+	getNodePathRemappings,
+} from './get-node-path-remappings';
 import {printJsxOpeningElement} from './print-jsx';
 import {recastLocToOffset} from './recast-loc-to-offset';
 import {findJsxElementAtNodePath} from './sequence-props';
@@ -38,7 +44,7 @@ import {
 } from './sequence-props/clipboard-param-expression';
 import {enumerateEffectArrayElements} from './sequence-props/effect-array-elements';
 import {getAstNodePath} from './sequence-props/get-ast-node-path';
-import {ensureNamedImport} from './sequence-props/imports';
+import {addNamedImport, getImportedName} from './sequence-props/imports';
 import {parseAst} from './sequence-props/parse-ast';
 import {
 	applySourceEdits,
@@ -354,22 +360,49 @@ export const ensureEffectImport = ({
 	ast,
 	effectImportPath,
 	effectName,
+	referencePath,
 }: {
 	ast: File;
 	effectImportPath: string;
 	effectName: string;
+	referencePath: NodePath | null;
 }) => {
 	assertValidEffect({effectImportPath, effectName});
-	let localName = effectName;
-	if (hasTopLevelBinding(ast, localName)) {
-		localName = `${effectName}Effect`;
-		let suffix = 2;
-		while (hasTopLevelBinding(ast, localName)) {
-			localName = `${effectName}Effect${suffix++}`;
+	const isShadowed = (name: string) => {
+		const scope = referencePath?.scope?.lookup(name);
+		return Boolean(scope) && scope.path.node !== ast.program;
+	};
+
+	for (const statement of ast.program.body) {
+		if (
+			statement.type !== 'ImportDeclaration' ||
+			statement.importKind === 'type' ||
+			statement.source.value !== effectImportPath
+		) {
+			continue;
+		}
+
+		for (const specifier of statement.specifiers ?? []) {
+			if (
+				specifier.type === 'ImportSpecifier' &&
+				specifier.importKind !== 'type' &&
+				getImportedName(specifier) === effectName &&
+				!isShadowed(specifier.local.name)
+			) {
+				return specifier.local.name;
+			}
 		}
 	}
 
-	return ensureNamedImport({
+	let localName = effectName;
+	let suffix = 1;
+	while (hasTopLevelBinding(ast, localName) || isShadowed(localName)) {
+		localName =
+			suffix === 1 ? `${effectName}Effect` : `${effectName}Effect${suffix}`;
+		suffix++;
+	}
+
+	return addNamedImport({
 		ast,
 		importedName: effectName,
 		localName,
@@ -412,7 +445,12 @@ export const addEffect = ({
 	const snapshots = captureEffectSourceSnapshots(ast);
 	const jsx = getJsx({action: 'add', ast, sequenceNodePath});
 	trackOpeningElement({jsx, snapshots});
-	const localName = ensureEffectImport({ast, effectImportPath, effectName});
+	const localName = ensureEffectImport({
+		ast,
+		effectImportPath,
+		effectName,
+		referencePath: getAstNodePath(ast, sequenceNodePath),
+	});
 	const effectCall = b.callExpression(b.identifier(localName), [
 		makeConfigObjectExpression(effectConfig) as never,
 	]);
@@ -569,6 +607,7 @@ export const reorderEffects = ({
 	toIndex: number;
 } & EffectSourceStyleOptions): {
 	output: string;
+	nodePathRemappings: SequenceNodePathRemapping[];
 	formatted: boolean;
 	effectLabel: string;
 	logLine: number;
@@ -616,6 +655,7 @@ export const reorderEffects = ({
 		});
 
 	trackOpeningElement({jsx, snapshots});
+	const captured = captureJsxNodePaths(ast);
 	const moving = array.elements.filter((_, index) =>
 		fromIndices.includes(index),
 	);
@@ -624,13 +664,16 @@ export const reorderEffects = ({
 	);
 	array.elements.splice(toIndex, 0, ...moving);
 
+	const output = getEffectSourceOutput({
+		ast,
+		input,
+		prettierConfigOverride: prettierConfigOverride ?? null,
+		snapshots,
+	});
+	const {nodePathRemappings} = getNodePathRemappings({ast, captured, output});
 	return {
-		output: getEffectSourceOutput({
-			ast,
-			input,
-			prettierConfigOverride: prettierConfigOverride ?? null,
-			snapshots,
-		}),
+		output,
+		nodePathRemappings,
 		formatted: true,
 		effectLabel: targets.map((target) => `${target.callee}()`).join(', '),
 		logLine: targets[0].node.loc?.start.line ?? jsx.loc?.start.line ?? 1,
@@ -788,15 +831,18 @@ const makeEffectCall = ({
 	ast,
 	effect,
 	localNames,
+	referencePath,
 }: {
 	ast: File;
 	effect: EffectClipboardSnapshot;
 	localNames: ClipboardParamRemotionLocalNames;
+	referencePath: NodePath | null;
 }) => {
 	const effectName = ensureEffectImport({
 		ast,
 		effectImportPath: effect.importPath,
 		effectName: effect.callee,
+		referencePath,
 	});
 	const properties = Object.entries(effect.params).map(([key, param]) =>
 		b.objectProperty(
@@ -856,6 +902,7 @@ export const pasteEffects = ({
 		sequenceNodePath: targetSequenceNodePath,
 	});
 	trackOpeningElement({jsx, snapshots});
+	const referencePath = getAstNodePath(ast, targetSequenceNodePath);
 	const requiredImports = getRequiredRemotionImportsForClipboardParams(
 		effects.flatMap((effect) => Object.values(effect.params)),
 	);
@@ -872,7 +919,7 @@ export const pasteEffects = ({
 	}
 
 	const calls = effects.map((effect) =>
-		makeEffectCall({ast, effect, localNames}),
+		makeEffectCall({ast, effect, localNames, referencePath}),
 	);
 	const existingAttr = findEffectsAttr(jsx.attributes);
 	if (
@@ -1031,8 +1078,9 @@ const applyEffectPropUpdate = ({
 	const {call, callee: effectCallee} = found;
 	const isDefault =
 		!isEffectParamUpdate(update) &&
-		update.defaultValue !== null &&
-		JSON.stringify(update.value) === JSON.stringify(update.defaultValue);
+		((update.defaultValue === null && update.value === undefined) ||
+			(update.defaultValue !== null &&
+				JSON.stringify(update.value) === JSON.stringify(update.defaultValue)));
 	let object: ObjectExpression;
 	if (call.arguments.length === 0) {
 		if (isDefault) {

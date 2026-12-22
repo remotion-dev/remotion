@@ -737,12 +737,13 @@ export const Root = () => <Composition id="MyComp" component={Component} duratio
 				sourceEdit: null,
 			},
 		],
+		effectEdits: null,
 		addedKeyframes: null,
 		movedKeyframes: null,
 		clientId: request.clientId,
 		actionLabel: 'Update from',
 	});
-	expect(saveResult.canUpdate).toBe(true);
+	expect(saveResult).toMatchObject({canUpdate: true, nodePathMutation: null});
 	expect(currentProject.files[fileName]).toContain('from={15}');
 	const update = events.findLast(
 		(
@@ -800,6 +801,7 @@ export const Root = () => <Composition id="MyComp" component={Component} duratio
 				},
 			},
 		],
+		effectEdits: null,
 		addedKeyframes: null,
 		movedKeyframes: null,
 		clientId: request.clientId,
@@ -810,7 +812,18 @@ export const Root = () => <Composition id="MyComp" component={Component} duratio
 	);
 	expect(await replayLastHistoryEntry(operations, 'undo')).toEqual({
 		success: true,
-		nodePathMutation: null,
+		nodePathMutation: expect.objectContaining({
+			files: expect.arrayContaining([
+				{
+					absolutePath: fileName,
+					remappings: expect.arrayContaining([
+						expect.objectContaining({
+							newNodePath: subscription.nodePath.nodePath,
+						}),
+					]),
+				},
+			]),
+		}),
 		route: null,
 	});
 	expect(currentProject.files[fileName]).not.toContain('style={{rotate:');
@@ -1344,6 +1357,7 @@ export const Comp = () => {
 	await operations.saveSequenceProps({
 		edits: [],
 		captionPatches: [],
+		effectEdits: null,
 		addedKeyframes: [
 			{
 				fileName: 'src/Comp.tsx',
@@ -1984,7 +1998,7 @@ export const Root = () => {
 		enumPaths: [],
 		symbolicatedStack: null,
 	});
-	expect(result).toEqual({success: true});
+	expect(result).toEqual({success: true, nodePathMutation: null});
 	expect(getProject().files[fileName]).toContain(
 		`defaultProps={{title: 'Updated', count: 2}}`,
 	);
@@ -2050,7 +2064,7 @@ export const Root = () => (
 		symbolicatedStack: null,
 	});
 
-	expect(result).toEqual({success: true});
+	expect(result).toEqual({success: true, nodePathMutation: null});
 	expect(getProject().files[fileName]).toContain(`defaultProps={{
       title: 'A sufficiently long title to wrap the default props object',
       count: 2,
@@ -2070,7 +2084,7 @@ test('adds missing composition defaultProps and restores them through undo and r
 		enumPaths: [],
 		symbolicatedStack: null,
 	});
-	expect(result).toEqual({success: true});
+	expect(result).toEqual({success: true, nodePathMutation: null});
 	const updatedFiles = getProject().files;
 	expect(updatedFiles['/project/src/Composition.tsx']).toContain(
 		'title: "Hello"',
@@ -2324,6 +2338,8 @@ export const Comp = () => (
 	});
 	expect(editResult).toMatchObject({
 		canUpdate: true,
+		sequenceNodePath,
+		nodePathMutation: null,
 		effectIndex: 1,
 		props: {amount: {status: 'static', codeValue: 0.5}},
 	});
@@ -2360,10 +2376,56 @@ export const Comp = () => (
 		clientId: 'browser-studio',
 		actionLabel: 'Update effect props',
 	});
+	expect(multipleEditResult.nodePathMutation).toBeNull();
 	expect(multipleEditResult.results[0]?.status).toMatchObject({
 		canUpdate: true,
 		props: {amount: {status: 'static', codeValue: 0.25}},
 	});
+
+	const amountEdit = {
+		type: 'value' as const,
+		fileName: 'src/Comp.tsx',
+		sequenceNodePath,
+		effectIndex: 2,
+		key: 'amount',
+	};
+	const resetToNullDefault = {
+		...amountEdit,
+		value: null,
+		defaultValue: null,
+		schema: {
+			amount: {type: 'number', default: null, hiddenFromList: false},
+		} satisfies InteractivitySchema,
+	};
+	const setAmount = {
+		...amountEdit,
+		value: '0.25',
+		defaultValue: '1',
+		schema: effectSchema,
+	};
+	await effects.saveEffectProps({
+		...resetToNullDefault,
+		clientId: 'browser-studio',
+	});
+	expect(currentProject.files[fileName]).not.toMatch(
+		/amount: (0\.25|null|undefined)/,
+	);
+	await effects.saveMultipleEffectProps({
+		edits: [setAmount],
+		clientId: 'browser-studio',
+		actionLabel: 'Update effect props',
+	});
+	expect(currentProject.files[fileName]).toContain('amount: 0.25');
+	await effects.saveMultipleEffectProps({
+		edits: [resetToNullDefault],
+		clientId: 'browser-studio',
+		actionLabel: 'Reset effect props',
+	});
+	expect(currentProject.files[fileName]).not.toMatch(
+		/amount: (0\.25|null|undefined)/,
+	);
+	await effects.saveEffectProps({...setAmount, clientId: 'browser-studio'});
+	expect(currentProject.files[fileName]).toContain('amount: 0.25');
 
 	events.length = 0;
 	const beforePaste = currentProject.files[fileName];

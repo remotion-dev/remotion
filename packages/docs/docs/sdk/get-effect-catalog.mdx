@@ -1,0 +1,87 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-get-effect-catalog.png
+title: getEffectCatalog()
+crumb: '@remotion/sdk'
+---
+
+# getEffectCatalog()
+
+Lists the [effects](/docs/effects/api) that an application can offer, in the order of the effect picker of the Remotion Studio. Each entry has the import and the props that [`addEffect()`](/docs/codemods/add-effect) needs.
+
+:::warning
+
+_Experimental API_: This package is not stable. Its public API may change without a major version bump.
+
+:::
+
+```ts twoslash title="add-from-catalog.ts"
+// @moduleResolution: bundler
+import type {EditorLayer} from '@remotion/sdk';
+// ---cut---
+import {addEffect, type CodemodProject} from '@remotion/codemods';
+import {getEffectAddition, getEffectCatalog} from '@remotion/sdk';
+
+export const addEffectFromCatalog = (project: CodemodProject, track: EditorLayer, id: string) => {
+  const item = getEffectCatalog().find((entry) => entry.id === id);
+  if (!item || !track.nodePathInfo || !getEffectAddition(track).canAdd) {
+    return null;
+  }
+
+  const {absolutePath, nodePath} = track.nodePathInfo.sequenceSubscriptionKey;
+  return addEffect({
+    project,
+    node: {filePath: absolutePath, nodePath},
+    importName: item.effect.name,
+    importPath: item.effect.importPath,
+    props: item.effect.config,
+    wrapInHtmlInCanvas: null,
+  });
+};
+```
+
+A layer whose `nodePathInfo.supportsEffects` is `false` needs `wrapInHtmlInCanvas`, see [Layers that cannot show effects](/docs/sdk/effects#adding-an-effect).
+
+## Return value
+
+An array of `EffectCatalogItem` objects with the following properties:
+
+### id
+
+A unique, stable identifier, for example `'effects-blur'`.
+
+### category
+
+The group of the effect, for example `'Color'` or `'Blur'`. Entries of one category follow each other.
+
+### label
+
+The name to show, for example `'blur()'`.
+
+### description
+
+A sentence that describes the effect.
+
+### effect
+
+#### name
+
+The name of the export of the effect, for example `'blur'`. Pass it as `importName` to [`addEffect()`](/docs/codemods/add-effect).
+
+#### importPath
+
+The module to import the effect from, for example `'@remotion/effects/blur'`.
+
+#### config
+
+The props to write when the effect is added. Some effects get a visible strength instead of their default, for example `contrast()` gets `amount: 1.6`, so that the effect shows right after it was added.
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs="" bun="" serverlessFunctions="" clientSideRendering={false} serverSideRendering player studio="" hideServers />
+
+## See also
+
+- [Effects](/docs/sdk/effects)
+- [`getEffectAddition()`](/docs/sdk/get-effect-addition)
+- [`addEffect()`](/docs/codemods/add-effect)
+- [`@remotion/effects`](/docs/effects/api)

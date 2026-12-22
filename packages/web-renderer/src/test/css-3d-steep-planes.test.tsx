@@ -202,11 +202,15 @@ const onScreenStrips = [0, 12].map((angle) => ({
 const overlappingCeilings = {
 	id: 'matrix3d-overlapping-ceilings',
 	width: 960,
-	height: 540,
+	// Keep the perspective origin and the zero-size faces near the center.
+	// The last rows below them contain only the background.
+	height: 352,
 	fps: 30,
 	durationInFrames: 1,
 	component: () => (
-		<AbsoluteFill style={{backgroundColor: '#101820', perspective: 400}}>
+		<AbsoluteFill
+			style={{backgroundColor: '#101820', perspective: 400, height: 540}}
+		>
 			<div
 				style={{
 					position: 'absolute',
@@ -565,8 +569,9 @@ const translatedPerspective = {
 
 const steepPlaneAtOrigin = {
 	id: 'steep-plane-at-origin',
-	width: 640,
-	height: 480,
+	// With both origins at (0, 0), the projected face ends at x=200, y=300.
+	width: 256,
+	height: 352,
 	fps: 30,
 	durationInFrames: 1,
 	component: () => (
@@ -593,8 +598,51 @@ const steepPlaneAtOrigin = {
 	),
 };
 
-// Each scene gets its own timeout and failure report on software CI runners.
-const groups = [nestedTilt, movingParent, ...clippedCards];
+// Keep the original 480 × 360 containing block and perspective origin.
+// Crop only empty background around the projected card. The path card
+// still reaches the original bottom edge.
+const cropCard = (
+	card: typeof tiltedCard,
+	crop: {x: number; y: number; width: number; height: number} | null,
+) => {
+	const {x, y, width, height} = crop ?? {
+		x: 112,
+		y: 76,
+		width: 256,
+		height: 224,
+	};
+	return {
+		...card,
+		width,
+		height,
+		component: () => (
+			<AbsoluteFill
+				style={{left: -x, top: -y, width: card.width, height: card.height}}
+			>
+				<card.component />
+			</AbsoluteFill>
+		),
+	};
+};
+
+const cardRow = (id: string, fixtures: (typeof tiltedCard)[]) => ({
+	...makeNativeGrid(
+		{
+			columns: fixtures.length,
+			cases: fixtures.map((composition) => ({composition, frame: 0})),
+		},
+		'white',
+	),
+	id,
+});
+
+const groups = [
+	cardRow('nested-and-moving', [
+		cropCard(nestedTilt, {x: 112, y: 64, width: 256, height: 240}),
+		cropCard(movingParent, {x: 176, y: 100, width: 256, height: 240}),
+	]),
+	...clippedCards,
+];
 const acceleratedGroups = [
 	filteredFractionalCrossings,
 	// Both axes regressed at 29.969. Keep one control across the snap threshold.
@@ -608,24 +656,16 @@ const acceleratedGroups = [
 	...clippedTunnels,
 	...onScreenStrips,
 ];
-// These cards stay inside their perspective roots. Moving a rotated motion
-// path to a different cell changes its edge coverage in Chrome.
 const cards = [
-	{
-		...makeNativeGrid(
-			{
-				columns: 2,
-				cases: [compoundTilt, fractionalTilt, ...centeredCards].map(
-					(composition) => ({composition, frame: 0}),
-				),
-			},
-			'white',
+	cardRow(
+		'tilt-and-translation',
+		[compoundTilt, fractionalTilt, ...centeredCards, translatedPerspective].map(
+			(card) => cropCard(card, null),
 		),
-		id: 'tilt-and-translation',
-	},
-	motionPathCard,
+	),
+	cropCard(motionPathCard, {x: 288, y: 184, width: 192, height: 176}),
+	// Moving these curved paths changes edge coverage in Chrome.
 	...rotatedPathCards,
-	translatedPerspective,
 ];
 const ringsAndTunnel = [
 	makeCarouselRing('carousel-ring-transform-perspective', 0),
@@ -639,7 +679,7 @@ for (const composition of [
 	...acceleratedGroups,
 	perspectiveParentVsTransform,
 	steepPlaneAtOrigin,
-	tiltedCard,
+	cropCard(tiltedCard, null),
 	...cards,
 ]) {
 	test(
@@ -1072,5 +1112,40 @@ test('keeps fractional depth crossings on the snapped plane without WebGPU', asy
 		if (adapter) expect(adapter).toHaveBeenCalled();
 	} finally {
 		adapter?.mockRestore();
+	}
+});
+
+test('retries a rejected WebGPU draw before touching the destination', async (t) => {
+	if (
+		t.task.file.projectName !== 'chromium' ||
+		!(await navigator.gpu?.requestAdapter())
+	)
+		return t.skip();
+	const ctx = new OffscreenCanvas(24, 24).getContext('2d')!;
+	ctx.fillStyle = 'blue';
+	ctx.fillRect(0, 0, 24, 24);
+	const renderer = makeProjectedFill(null);
+	const pop = GPUDevice.prototype.popErrorScope;
+	const scopes = vi
+		.spyOn(GPUDevice.prototype, 'popErrorScope')
+		.mockImplementationOnce(async function (this: GPUDevice) {
+			await pop.call(this);
+			return new GPUValidationError('Rejected projected draw');
+		});
+	const contexts = vi.spyOn(OffscreenCanvas.prototype, 'getContext');
+	try {
+		const painted = await renderer.draw(ctx, [projectedPanel]);
+		expect(scopes).toHaveBeenCalledTimes(2);
+		const gl = contexts.mock.calls.findIndex(([type]) => type === 'webgl2');
+		expect(gl).toBeGreaterThanOrEqual(0);
+		expect(painted).toBe(Boolean(contexts.mock.results[gl].value));
+		expect([...ctx.getImageData(0, 0, 1, 1).data]).toEqual([0, 0, 255, 255]);
+		expect([...ctx.getImageData(8, 8, 1, 1).data]).toEqual(
+			painted ? [255, 0, 0, 255] : [0, 0, 255, 255],
+		);
+	} finally {
+		contexts.mockRestore();
+		scopes.mockRestore();
+		renderer[Symbol.dispose]();
 	}
 });
