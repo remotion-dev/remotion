@@ -590,7 +590,6 @@ export const processNode = async ({
 		uniformScale &&
 		!precompositing.needs3DTransformViaWebGL &&
 		typeof precompositing.needsSvgClip === 'string' &&
-		element.childElementCount > 0 &&
 		!precompositing.needsFilterPrecompositing &&
 		!precompositing.needsMaskImage &&
 		!precompositing.needsBlendMode;

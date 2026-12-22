@@ -42,7 +42,9 @@ const makeLabel = () => {
 	return canvas.toDataURL();
 };
 
-const ScaledInset: React.FC = () => {
+const ScaledInset: React.FC<{readonly background?: boolean}> = ({
+	background,
+}) => {
 	const src = React.useMemo(makeLabel, []);
 	return (
 		<AbsoluteFill style={{backgroundColor: '#152344', color: 'white'}}>
@@ -55,22 +57,32 @@ const ScaledInset: React.FC = () => {
 					height: 128,
 					transform: 'scale(1.25)',
 					clipPath: 'inset(0 32px 0 0 round 16px)',
+					font: 'bold 24px Arial',
+					textAlign: background ? 'center' : undefined,
+					lineHeight: background ? '128px' : undefined,
+					backgroundImage: background ? `url(${src})` : undefined,
 				}}
 			>
-				<Img
-					src={src}
-					style={{position: 'absolute', inset: 0, width: 256, height: 128}}
-				/>
-				<div
-					style={{
-						position: 'absolute',
-						left: 70,
-						top: 42,
-						font: 'bold 24px Arial',
-					}}
-				>
-					Intro
-				</div>
+				{background ? (
+					'Intro'
+				) : (
+					<>
+						<Img
+							src={src}
+							style={{position: 'absolute', inset: 0, width: 256, height: 128}}
+						/>
+						<div
+							style={{
+								position: 'absolute',
+								left: 70,
+								top: 42,
+								font: 'bold 24px Arial',
+							}}
+						>
+							Intro
+						</div>
+					</>
+				)}
 			</div>
 		</AbsoluteFill>
 	);
@@ -83,4 +95,10 @@ export const scaledInsetLabel = {
 	fps: 30,
 	durationInFrames: 1,
 	component: ScaledInset,
+} as const;
+
+export const scaledInsetBackground = {
+	...scaledInsetLabel,
+	id: 'scaled-inset-background',
+	component: () => <ScaledInset background />,
 } as const;

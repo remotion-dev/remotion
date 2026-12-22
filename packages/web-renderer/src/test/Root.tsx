@@ -57,7 +57,11 @@ import {
 	clipPathDescendantFilterObjectBox,
 } from './fixtures/clip-path-descendant-filter';
 import {clipPathEllipse} from './fixtures/clip-path-ellipse';
-import {clipPathInset, scaledInsetLabel} from './fixtures/clip-path-inset';
+import {
+	clipPathInset,
+	scaledInsetLabel,
+	scaledInsetBackground,
+} from './fixtures/clip-path-inset';
 import {clipPathPath} from './fixtures/clip-path-path';
 import {clipPathPolygon} from './fixtures/clip-path-polygon';
 import {clipPathPolygonFillRules} from './fixtures/clip-path-polygon-fill-rules';
@@ -864,6 +868,7 @@ export const Root: React.FC = () => {
 				<Composition {...clipPathRectangleUnionFilterOutsets} />
 				<Composition {...clipPathInset} />
 				<Composition {...scaledInsetLabel} />
+				<Composition {...scaledInsetBackground} />
 				<Composition {...clipPathEllipse} />
 			</Folder>
 			<Folder name="Transitions">
