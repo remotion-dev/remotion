@@ -50,7 +50,5 @@ export const RemotionRoot = () => (
 	await studio.locator('[data-compname="Plain"]').click();
 	await expect(clipB).toBeVisible();
 	await expect(studio.getByText('Too many layers')).toHaveCount(0);
-	expect(pageErrors.filter((m) => m.includes('removeStatusHandler'))).toEqual(
-		[],
-	);
+	expect(pageErrors.filter((m) => !m.includes('Too many layers'))).toEqual([]);
 });
