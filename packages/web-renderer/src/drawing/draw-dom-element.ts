@@ -10,7 +10,9 @@ import {drawRotatedCanvas} from './draw-rotated-canvas';
 import type {DrawFn} from './drawn-fn';
 import {parseFilterOutsets} from './filter-outsets';
 import {fitSvgIntoItsContainer} from './fit-svg-into-its-dimensions';
+import {isColorTransparent} from './get-background-fill';
 import {getContentBox} from './get-padding-box';
+import {hasHardImageEdges} from './has-hard-image-edges';
 import {hasTranslatedBounds} from './has-translated-bounds';
 import {turnSvgIntoDrawable} from './turn-svg-into-drawable';
 
@@ -768,6 +770,17 @@ const drawReplacedElement = async ({
 
 	if (
 		(chromiumCanvas || projectedFit) &&
+		// A painted parent in software Chromium clips the crop at pixel centers.
+		// Leave transparent parents on the existing bitmap sampling path.
+		!(
+			projectedFit &&
+			parentZoom &&
+			hasHardImageEdges() &&
+			drawable.parentElement &&
+			!isColorTransparent(
+				getComputedStyle(drawable.parentElement).backgroundColor,
+			)
+		) &&
 		drawCanvasAtFractionalEdges(contextToDraw, drawable, result, projectedFit)
 	) {
 		return;

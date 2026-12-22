@@ -24,6 +24,7 @@ import type {DrawFn} from './drawn-fn';
 import {setFilter} from './filter';
 import {drawGeneratedBoxes, hasGeneratedBoxes} from './generated-boxes';
 import {getBoxBasedOnBackgroundClip} from './get-padding-box';
+import {hasHardImageEdges} from './has-hard-image-edges';
 import {hasPreserve3dParent} from './isolation';
 import {getLinearLayers} from './linear-layers';
 import {setOverflow} from './overflow';
@@ -34,6 +35,24 @@ import {setTransform} from './transform';
 import {transformDOMRect} from './transform-rect-with-matrix';
 
 export {prepareShadowBox} from './paint-shadow-box';
+
+const snapCanvasBox = (
+	box: DOMRect,
+	{a, b, c, d, e, f}: DOMMatrix,
+	hardEdges: boolean,
+) => {
+	if (a <= 1 || a >= 2 || a !== d || b !== 0 || c !== 0) return box;
+	const start = hardEdges ? Math.round : Math.floor;
+	const end = hardEdges ? Math.round : Math.ceil;
+	const x = start(box.left * a + e);
+	const y = start(box.top * d + f);
+	return new DOMRect(
+		(x - e) / a,
+		(y - f) / d,
+		(end(box.right * a + e) - x) / a,
+		(end(box.bottom * d + f) - y) / d,
+	);
+};
 
 // A wrapper can have children that escape an ancestor's overflow clip.
 // Clip its own paint, including pre-rendered shadows, separately.
@@ -765,6 +784,10 @@ export const drawElement = async ({
 			corners: borderRadius,
 		}));
 	let overflowRect = rect;
+	// A software canvas and its backing share the same pixel centers.
+	// Accelerated canvases supply their own fractional edge coverage.
+	const matchCanvas = encloseCanvas && !decorated;
+	const hardCanvas = matchCanvas && hasHardImageEdges();
 	if (!hidden && !paintedRoundedFill && !shadowBox) {
 		// Rounded backdrops already include the shadow on their foreground layer.
 		if (!blurred || radius === 0)
@@ -809,7 +832,15 @@ export const drawElement = async ({
 				layer,
 				blurred,
 				hasCssTransform,
-				snapGradientBox,
+				snapGradientBox:
+					hardCanvas && backgroundImage === 'none'
+						? (box) =>
+								snapCanvasBox(
+									snapGradientBox(box),
+									context.getTransform(),
+									true,
+								)
+						: snapGradientBox,
 				backgroundImage: layer.backgroundImage,
 				context,
 				// Resolve padding and content insets before snapping the fill.
@@ -947,22 +978,12 @@ export const drawElement = async ({
 
 	restoreBoxClip?.();
 
-	if (encloseCanvas && !decorated) {
-		const {a, b, c, d, e, f} = context.getTransform();
-		if (a > 1 && a < 2 && a === d && b === 0 && c === 0) {
-			const x = Math.floor(overflowRect.left * a + e);
-			const y = Math.floor(overflowRect.top * d + f);
-			const right = Math.ceil(overflowRect.right * a + e);
-			const bottom = Math.ceil(overflowRect.bottom * d + f);
-			// Keep the parent clip, including its original transform, but
-			// let the canvas paint the coverage of its own boundary pixels.
-			overflowRect = new DOMRect(
-				(x - e) / a,
-				(y - f) / d,
-				(right - x) / a,
-				(bottom - y) / d,
-			);
-		}
+	if (matchCanvas) {
+		overflowRect = snapCanvasBox(
+			overflowRect,
+			context.getTransform(),
+			hardCanvas,
+		);
 	}
 
 	const applyOverflow = () =>

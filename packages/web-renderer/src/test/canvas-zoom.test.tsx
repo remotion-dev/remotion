@@ -516,3 +516,53 @@ test.runIf(server.browser === 'chromium')(
 		});
 	},
 );
+
+test.runIf(server.browser === 'chromium')(
+	'clips a cropped canvas at a fractional zoom edge',
+	async () => {
+		const cropped = {
+			...composition,
+			id: 'CroppedCanvasZoom',
+			width: 26,
+			height: 10,
+			component: () => (
+				<div style={{position: 'absolute', inset: 0, background: '#152344'}}>
+					<div
+						style={{
+							position: 'absolute',
+							left: 2,
+							top: 2,
+							width: 16,
+							height: 4,
+							background: '#152344',
+							overflow: 'hidden',
+							transform: 'scale(1.2)',
+							transformOrigin: '0 0',
+						}}
+					>
+						<canvas
+							ref={(node) => {
+								if (!node) return;
+								const ctx = node.getContext('2d')!;
+								ctx.fillStyle = '#ffcc22';
+								ctx.fillRect(0, 0, 256, 32);
+							}}
+							width={256}
+							height={32}
+							style={{
+								display: 'block',
+								width: '100%',
+								height: '100%',
+								objectFit: 'cover',
+							}}
+						/>
+					</div>
+				</div>
+			),
+		};
+		await expectNativePixels({
+			columns: 1,
+			cases: [{composition: cropped, frame: 0}],
+		});
+	},
+);
