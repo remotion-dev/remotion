@@ -38,6 +38,29 @@ const transformed = [
 	transform,
 }));
 
+// Move a half-scale crop, then vary the width of a quarter-turn crop.
+const fractionalCovers = [
+	...Array.from({length: 8}, (_, index) => ({
+		left: index < 4 ? 16 + index / 4 : 144.625,
+		top: 16.625,
+		width: index < 4 ? 159.5 : 159 + (index % 4) / 4,
+		height: index < 4 ? 120 : 119.75,
+		objectFit: 'cover' as const,
+		transform: index < 4 ? 'scale(0.5)' : 'rotate(90deg)',
+		transformOrigin: '0 0',
+	})),
+	// A natural-size image can still move between layout pixels.
+	{
+		left: -159.5,
+		top: -83.5,
+		width: 512,
+		height: 320,
+		objectFit: 'cover' as const,
+		transform: 'rotate(90deg)',
+	},
+	{left: 4.5, top: 4.25, width: 512, height: 320},
+];
+
 const cases = [
 	{width: 128, height: 80},
 	{},
@@ -120,9 +143,24 @@ export const ImageDownscale = ({
 					top: 16,
 					width: 160,
 					height: 120,
-					...(magnified ? magnifiedCrops : cases)[frame],
+					...(magnified
+						? magnifiedCrops[frame]
+						: (cases[frame] ??
+							fractionalCovers[frame - cases.length - transformed.length])),
 				}}
 			/>
+			{/* The default-fit image starts halfway across the last cover case. */}
+			{frame === 40 ? (
+				<Img
+					src={src}
+					style={{
+						position: 'absolute',
+						left: 0.5,
+						top: -83.5,
+						transform: 'rotate(90deg)',
+					}}
+				/>
+			) : null}
 		</AbsoluteFill>
 	);
 };
@@ -133,5 +171,5 @@ export const imageDownscale = {
 	width: 192,
 	height: 152,
 	fps: 30,
-	durationInFrames: cases.length + transformed.length,
+	durationInFrames: cases.length + transformed.length + fractionalCovers.length,
 } as const;

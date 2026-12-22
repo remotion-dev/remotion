@@ -118,6 +118,7 @@ const v3TypeNameMap: Record<string, ZodSchemaType> = {
 	ZodPromise: 'promise',
 	ZodBranded: 'branded',
 	ZodPipeline: 'pipeline',
+	ZodReadonly: 'readonly',
 };
 
 export const isZodV3Schema = (schema: AnyZodSchema): boolean => {

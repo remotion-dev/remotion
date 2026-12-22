@@ -254,6 +254,13 @@ const toPreviewComposition = (
   height: composition.height,
   fps: composition.fps,
   durationInFrames: composition.durationInFrames,
+  computedByCalculateMetadata: {
+    width: composition.metadataSource.width === "calculate-metadata",
+    height: composition.metadataSource.height === "calculate-metadata",
+    fps: composition.metadataSource.fps === "calculate-metadata",
+    durationInFrames:
+      composition.metadataSource.durationInFrames === "calculate-metadata",
+  },
 });
 
 const playerEvents = [
@@ -348,10 +355,6 @@ export const startPreview = (hub: MessageHub) => {
       controller={controller}
       onReady={onReady}
       onChangeCommitted={(changes) => {
-        for (const { nodePathInfo } of changes) {
-          sourceVersions.keepOptimisticValues(nodePathInfo);
-        }
-
         send({ type: "change-committed", changes: [...changes] });
       }}
       getSequencePropStatuses={getSequencePropStatuses}

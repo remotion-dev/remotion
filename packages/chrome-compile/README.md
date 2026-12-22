@@ -114,7 +114,7 @@ Remotion rendering requires glibc 2.35 or later on Linux. Amazon Linux 2023 on A
 | [`mac-arm64`](mac-arm64/README.md)               | macOS ARM64 (13.0+)                            | mac-m4.metal | ~2 h 5 min  | ~179 MB     | `chromium-headless-shell-mac-arm64.zip`              |
 | [`win-x64`](win-x64/README.md)                   | Windows x64 (Windows 10+)                      | c6i.16xlarge | ~1 h 20 min | ~137 MB     | `chromium-headless-shell-win64.zip`                  |
 
-Fresh builds write their ZIPs to the ignored `output/` directories. At upload time, copy them to the versioned URL names consumed by `getChromeDownloadUrl` (`chromium-headless-shell-<platform>-<version>.zip`). Recorded build artifacts can be restored with `bun run download`; this package does not use Git LFS.
+For Windows, [sign and verify the release ZIP](win-x64/README.md#sign-the-release-zip) before upload. The build host produces only an unsigned intermediate. Other builds write their ZIPs to the ignored `output/` directories. At upload time, copy the release ZIPs to the versioned URL names consumed by `getChromeDownloadUrl` (`chromium-headless-shell-<platform>-<version>.zip`). Restore recorded artifacts with `bun run download`.
 
 > **Read this before bumping the version.** See
 > [Output zip layout requirements](#output-zip-layout-requirements) below — the

@@ -84,6 +84,7 @@ test('splitSelectedTimelineItems splits the selected sequence at the playhead', 
 			nodePathInfo.sequenceSubscriptionKey,
 		)]: {
 			durationDependentKeyframes: null,
+			effectsSource: 'editable',
 			canUpdate: true,
 			props: {
 				from: staticNumber(10),
@@ -223,6 +224,7 @@ test('prepareSelectedSplits() sorts a selection into layers that can be split an
 				props: {},
 				effects: [],
 				durationDependentKeyframes: null,
+				effectsSource: 'editable',
 			},
 		]),
 	);

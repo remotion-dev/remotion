@@ -29,69 +29,20 @@ test('should reject with invalid frame range', async (t) => {
 	);
 });
 
-test('should render with valid frame range', async (t) => {
+test('a partial render reports progress only until completion and encodes the selected duration', async (t) => {
 	if (t.task.file.projectName === 'webkit') {
 		t.skip();
 		return;
 	}
-
-	const Component: React.FC = () => {
-		return null;
-	};
-
-	let finalProgress: RenderMediaOnWebProgress | null = null;
-
-	await renderMediaOnWeb({
-		composition: {
-			component: Component,
-			id: 'frame-range-test',
-			width: 400,
-			height: 400,
-			fps: 30,
-			durationInFrames: 20,
-		},
-		onProgress: (progress) => {
-			finalProgress = progress;
-		},
-		inputProps: {},
-		frameRange: [10, 15],
-		licenseKey: 'free-license',
-	});
-	if (finalProgress === null) {
-		throw new Error('Expected final progress to be reported');
-	}
-
-	const resolvedProgress = finalProgress as RenderMediaOnWebProgress;
-
-	expect(resolvedProgress).toEqual({
-		renderedFrames: 6,
-		encodedFrames: 6,
-		doneIn: expect.any(Number),
-		renderEstimatedTime: 0,
-		progress: 1,
-	});
-});
-
-test('frameRange starting from non-zero should produce correct duration', async (t) => {
-	if (t.task.file.projectName === 'webkit') {
-		t.skip();
-		return;
-	}
-
-	const Component: React.FC = () => {
-		return null;
-	};
 
 	const fps = 30;
-	// Render only the back half: frames 10-19 = 10 frames
-	const frameRange: [number, number] = [10, 19];
+	const frameRange: [number, number] = [10, 15];
 	const expectedFrames = frameRange[1] - frameRange[0] + 1;
-	const expectedDuration = expectedFrames / fps;
-
+	const updates: RenderMediaOnWebProgress[] = [];
 	const result = await renderMediaOnWeb({
 		composition: {
-			component: Component,
-			id: 'frame-range-duration-test',
+			component: () => null,
+			id: 'frame-range-test',
 			width: 100,
 			height: 100,
 			fps,
@@ -102,16 +53,42 @@ test('frameRange starting from non-zero should produce correct duration', async 
 		outputTarget: 'arraybuffer',
 		licenseKey: 'free-license',
 		muted: true,
+		onFrame: async (frame) => {
+			// Give the first frame a measurable duration for the time estimate.
+			if (updates.length === 0)
+				await new Promise((resolve) => setTimeout(resolve, 40));
+			return frame;
+		},
+		onProgress: (progress) => {
+			updates.push({...progress});
+		},
 	});
 
-	const blob = await result.getBlob();
+	const completed = updates.length;
+	expect(completed).toBeGreaterThan(1);
+	expect(updates[0].renderedFrames).toBeGreaterThan(0);
+	expect(updates[0].encodedFrames).toBeLessThan(expectedFrames);
+	expect(updates[0].renderEstimatedTime).toBeGreaterThan(0);
+	expect(updates[0].doneIn).toBeNull();
+	expect(updates[0].progress).toBeGreaterThan(0);
+	expect(updates[0].progress).toBeLessThan(1);
+	expect(updates[completed - 1]).toEqual({
+		renderedFrames: expectedFrames,
+		encodedFrames: expectedFrames,
+		doneIn: expect.any(Number),
+		renderEstimatedTime: 0,
+		progress: 1,
+	});
+
 	using input = new Input({
 		formats: ALL_FORMATS,
-		source: new BlobSource(blob),
+		source: new BlobSource(await result.getBlob()),
 	});
+	expect(await input.computeDuration()).toBeCloseTo(expectedFrames / fps, 5);
 
-	const duration = await input.computeDuration();
-	expect(duration).toBeCloseTo(expectedDuration, 5);
+	// A pending update would fire within the 250 ms throttle interval.
+	await new Promise((resolve) => setTimeout(resolve, 500));
+	expect(updates).toHaveLength(completed);
 });
 
 test.for([

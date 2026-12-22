@@ -50,6 +50,7 @@ const effectStatus = (
 	effectIndex,
 	callee: 'exposure',
 	importPath: '@remotion/effects/exposure',
+	hasUnlistedParams: false,
 	props: {
 		stops: {
 			status: 'static',
@@ -62,6 +63,7 @@ const statuses = (...values: number[]): CanUpdateSequencePropsResponse => ({
 	canUpdate: true,
 	props: {},
 	durationDependentKeyframes: null,
+	effectsSource: 'editable',
 	effects: values.map((value, index) => effectStatus(index, value)),
 });
 const createUpdate = (effectIndex: number, value: number) =>

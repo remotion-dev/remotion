@@ -289,6 +289,7 @@ export const MultiSequenceField: React.FC<{
 										]),
 							];
 						}),
+						effectChanges: null,
 						addedKeyframes: null,
 						movedKeyframes: null,
 						setPropStatuses: preparesSource

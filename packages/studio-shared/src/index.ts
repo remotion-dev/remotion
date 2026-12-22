@@ -356,6 +356,7 @@ export {
 } from './keyframe-easing-presets';
 export {
 	canEditEasingForInterpolationFunction,
+	getDefaultKeyframeOutput,
 	getKeyframeInterpolationFunction,
 	getKeyframeInterpolationFunctionForSchemaField,
 	getKeyframeOutputTypeForSchemaField,

@@ -8,6 +8,8 @@ import {
 } from "@remotion/codemods";
 import type {
   EditorKeyframeChange,
+  EditorOptimisticValuesSetOptions,
+  EditorSequencePropChange,
   SequenceNodePathInfo,
 } from "@remotion/sdk";
 import type { InteractivitySchema } from "remotion";
@@ -24,10 +26,14 @@ const commit = ({
   source,
   changes,
   requireExistingKeyframes,
+  previewed = [],
 }: {
   source: string;
-  changes: (nodePathInfo: SequenceNodePathInfo) => EditorKeyframeChange[];
+  changes: (
+    nodePathInfo: SequenceNodePathInfo,
+  ) => (EditorKeyframeChange | EditorSequencePropChange)[];
   requireExistingKeyframes: boolean;
+  previewed?: EditorOptimisticValuesSetOptions[];
 }) => {
   const project: CodemodProject = { rootDir: "/", files: { [file]: source } };
   const node = getNodes({ project, filePath: file }).find(
@@ -56,7 +62,16 @@ const commit = ({
     | "compositionFps"
     | "compositionDurationInFrames"
   > = {
-    host: null,
+    host: {
+      sourceVersions: {
+        optimisticValues: {
+          set: (options: EditorOptimisticValuesSetOptions) =>
+            previewed.push(options),
+          clear: () => undefined,
+          clearAtSourceVersion: () => undefined,
+        },
+      },
+    } as unknown as ActionContext["host"],
     compositionWidth: 1920,
     compositionHeight: 1080,
     compositionFps: 30,
@@ -163,4 +178,62 @@ test("a value for a frame without a keyframe is refused when an existing keyfram
   ).toThrow(
     "The selected keyframe changed. Select it again before editing its value.",
   );
+});
+
+test("the values of a canvas commit are reported as optimistic values", () => {
+  const previewed: EditorOptimisticValuesSetOptions[] = [];
+  commit({
+    source: `import {interpolate, useCurrentFrame} from 'remotion';
+import {Title} from './Title';
+export const Video = () => {
+	const frame = useCurrentFrame();
+	return <Title opacity={0.2} style={{fontWeight: interpolate(frame, [0, 60], [400, 700])}} />;
+};
+`,
+    requireExistingKeyframes: false,
+    previewed,
+    changes: (nodePathInfo) => [
+      {
+        nodePathInfo,
+        key: "opacity",
+        schema,
+        type: "static",
+        value: 0.7,
+        defaultValue: 1,
+      },
+      {
+        nodePathInfo,
+        key: "style.fontWeight",
+        schema,
+        type: "keyframe",
+        frame: 30,
+        value: 500,
+      },
+    ],
+  });
+  expect(
+    previewed.map(({ key, effectIndex, value }) => ({
+      key,
+      effectIndex,
+      value:
+        value.type === "keyframed"
+          ? value.status.keyframes.map(({ frame, value: v }) => [frame, v])
+          : value,
+    })),
+  ).toEqual([
+    {
+      key: "opacity",
+      effectIndex: null,
+      value: { type: "static", value: 0.7 },
+    },
+    {
+      key: "style.fontWeight",
+      effectIndex: null,
+      value: [
+        [0, 400],
+        [30, 500],
+        [60, 700],
+      ],
+    },
+  ]);
 });

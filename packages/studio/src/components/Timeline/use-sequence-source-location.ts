@@ -16,6 +16,7 @@ export const useSequenceSourceLocation = (
 	const {resolvedLocation, stack} = useResolveStackAndReactToChange(
 		sequence?.getStack ?? getNoStack,
 		sequence?.controls?.overrideId ?? sequence?.id ?? 'no-selection',
+		null,
 	);
 	const store = useContext(Internals.VisualModePropStatusesSubscriptionContext);
 	const source = resolvedLocation?.source ?? null;

@@ -17,7 +17,8 @@ const timelineEffect = (page: Page, name: string) =>
 		.locator('[draggable]:not(section[aria-label="Effects"] *)')
 		.filter({has: page.getByRole('group', {name, exact: true})});
 
-test('effects of two layers are deleted in one edit and reordered at the playhead', async ({
+test('effects of two layers are deleted in one edit and reordered at the playhead, and a new layer refuses a paste until it is saved', async ({
+	context,
 	page,
 }) => {
 	test.setTimeout(120_000);
@@ -27,13 +28,29 @@ test('effects of two layers are deleted in one edit and reordered at the playhea
 					scale({scale: 1, horizontal: true, vertical: true}),
 				]}`;
 	const getSource = (scalePrecision: string, timelineExpansion: string) =>
-		original.replace(both, scalePrecision).replace(
-			'style={{opacity: interpolate(frame, [0, 30], [0, 1])}}',
-			`style={{opacity: interpolate(frame, [0, 30], [0, 1])}}
+		original
+			.replace(both, scalePrecision)
+			.replace(
+				'style={{opacity: interpolate(frame, [0, 30], [0, 1])}}',
+				`style={{opacity: interpolate(frame, [0, 30], [0, 1])}}
 				${timelineExpansion}`,
-		);
+			)
+			.replace(
+				'\n\t\t</AbsoluteFill>',
+				`
+			<Solid
+				name="Wide"
+				width={1080}
+				height={540}
+				color="#1f2429"
+				effects={[scale({scale: 0.75})]}
+			/>
+		</AbsoluteFill>`,
+			);
 	const source = getSource(both, 'effects={[wave({}), scale({scale: 0.5})]}');
 	const readSource = () => fs.readFileSync(effectKeyframeE2eFile, 'utf-8');
+
+	let release = () => {};
 
 	try {
 		await startStudio();
@@ -105,7 +122,82 @@ test('effects of two layers are deleted in one edit and reordered at the playhea
 				}), wave({})]}`,
 			),
 		);
+
+		await context.grantPermissions(['clipboard-read', 'clipboard-write'], {
+			origin: STUDIO_URL,
+		});
+		const inspector = page.getByRole('region', {name: 'Effects', exact: true});
+		const effectProp = inspector.getByText('Factor', {exact: true});
+		const clip = (name: string) =>
+			page.locator(`[data-timeline-marquee-item][aria-label="${name}"]`);
+		const copied: Record<string, string> = {};
+		const copy = async (type: string) => {
+			await page.keyboard.press('ControlOrMeta+c');
+			await expect
+				.poll(() => page.evaluate(() => navigator.clipboard.readText()))
+				.toContain(`"${type}"`);
+			copied[type] = await page.evaluate(() => navigator.clipboard.readText());
+		};
+		await page
+			.getByRole('button', {name: 'Select keyframe at frame 30', exact: true})
+			.last()
+			.click();
+		await copy('keyframe');
+		await clip('Wide').click();
+		await page.getByText('Width', {exact: true}).last().click();
+		await copy('sequence-prop');
+		await effectProp.click();
+		await copy('effect-prop');
+
+		const gate = new Promise<void>((resolve) => {
+			release = resolve;
+		});
+		await page.route(
+			/subscribe-to-sequence-props|update-sequence-props-subscription/,
+			async (route) => {
+				await gate;
+				await route.continue();
+			},
+		);
+		await clip('Timeline expansion').click();
+		await page.keyboard.press('ControlOrMeta+d');
+		await expect(clip('Timeline expansion-copy')).toBeVisible();
+		const duplicated = readSource();
+		const paste = async (type: string) => {
+			await page.evaluate(
+				(text) => navigator.clipboard.writeText(text),
+				copied[type],
+			);
+			await page.keyboard.press('ControlOrMeta+v');
+		};
+		const saving = page.getByText(
+			'This layer is still being saved. Try again in a moment.',
+			{exact: true},
+		);
+		for (const [index, type] of [
+			'sequence-prop',
+			'keyframe',
+			'effect-prop',
+			'keyframe',
+		].entries()) {
+			if (index === 2) await effectProp.click();
+			await paste(type);
+			await expect(saving).toHaveCount(index + 1);
+		}
+
+		await page.keyboard.press('ControlOrMeta+c');
+		await expect(saving).toHaveCount(5);
+		expect(readSource()).toBe(duplicated);
+
+		release();
+		await expect(async () => {
+			await paste('effect-prop');
+			expect(readSource()).toBe(
+				duplicated.replace(/(scale: )0\.5(?![^]*scale: 0\.5)/, '$10.75'),
+			);
+		}).toPass();
 	} finally {
+		release();
 		await stopStudio();
 		fs.writeFileSync(effectKeyframeE2eFile, original);
 	}
