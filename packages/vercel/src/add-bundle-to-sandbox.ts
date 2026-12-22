@@ -2,7 +2,6 @@ import {readdir, readFile} from 'fs/promises';
 import path from 'path';
 import type {Sandbox} from '@vercel/sandbox';
 import {
-	getAncestorDirectories,
 	REMOTION_SANDBOX_BUNDLE_DIR,
 	toPosixPath,
 	toSandboxBundlePath,
@@ -38,20 +37,6 @@ async function getRemotionBundleFiles(
 	return files;
 }
 
-const collectBundleDirectories = (
-	bundleFiles: {path: string; content: Buffer}[],
-): string[] => {
-	const dirs = new Set<string>();
-
-	for (const file of bundleFiles) {
-		for (const dir of getAncestorDirectories(file.path)) {
-			dirs.add(dir);
-		}
-	}
-
-	return Array.from(dirs).sort();
-};
-
 export async function addBundleToSandbox({
 	sandbox,
 	bundleDir,
@@ -60,20 +45,6 @@ export async function addBundleToSandbox({
 	bundleDir: string;
 }): Promise<void> {
 	const bundleFiles = await getRemotionBundleFiles(bundleDir);
-	const directories = collectBundleDirectories(bundleFiles);
-
-	for (const dir of directories) {
-		const sandboxPath = toSandboxBundlePath(dir);
-		try {
-			await sandbox.mkDir(sandboxPath);
-		} catch (error) {
-			rethrowSandboxError({
-				error,
-				operation: `create directory "${dir}"`,
-				sandboxPath,
-			});
-		}
-	}
 
 	try {
 		await sandbox.writeFiles(

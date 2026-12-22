@@ -150,6 +150,7 @@ if [ ! -f "$build_root/dependencies-ready" ]; then
   gclient runhooks
   touch "$build_root/dependencies-ready"
 fi
+grep -Fq "LASTCHANGE=$CHROMIUM_COMMIT" build/util/LASTCHANGE
 
 echo 'Enabling prototype CLT support in this disposable checkout.'
 export REMOTION_ALLOW_COMMAND_LINE_TOOLS=1
@@ -221,6 +222,7 @@ autoninja -C out/Remotion -j "$jobs" "${capture_targets[@]}"
 
 echo "Building headless_shell with $jobs jobs."
 autoninja -C out/Remotion -j "$jobs" headless_shell
+grep -Fq "$CHROMIUM_COMMIT" out/Remotion/gen/base/version_info/version_info_values.h
 buildtools/mac/gn desc out/Remotion //headless:headless_shell runtime_deps \
   > "$artifact_dir/runtime-deps.txt"
 out/Remotion/headless_shell --version | tee "$artifact_dir/browser-version.txt"

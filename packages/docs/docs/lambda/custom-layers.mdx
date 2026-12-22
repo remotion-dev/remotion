@@ -23,34 +23,23 @@ If you only want to add fonts, use [Web fonts](/docs/fonts) instead.
 
 ## Default layers<AvailableFrom v="4.0.534"/>
 
-Consider using the layer options before creating a custom stack:
+Remotion v4.0.552 uses Chromium 159.0.8154.112 on Lambda. The table shows the **uncompressed** sizes for the default configuration (`--runtime-preference=cjk`) and [`--runtime-preference=apple-emojis`](/docs/lambda/deployfunction#runtimepreference). One MiB is 1,048,576 bytes.
 
-The following uncompressed sizes apply to Remotion v4.0.534, which uses Chromium 157.0.8080.0. 1 MiB is 1,048,576 bytes.
+| Component           |    Default | Apple emojis |
+| ------------------- | ---------: | -----------: |
+| chromium            | 189.76 MiB |   189.76 MiB |
+| fonts               |   1.87 MiB |     1.87 MiB |
+| emoji-google        |   4.76 MiB |            — |
+| cjk                 |  14.07 MiB |            — |
+| emoji-apple         |          — |     8.56 MiB |
+| Total layers        | 210.46 MiB |   200.19 MiB |
+| Function            |  16.57 MiB |    16.57 MiB |
+| Function and layers | 227.04 MiB |   216.77 MiB |
+| Space left          |  22.96 MiB |    33.23 MiB |
 
-For older Remotion versions, see [the archived default-layer documentation from v4.0.533](https://github.com/remotion-dev/remotion/blob/4f5677ad3527d6758ad2fc218249d07a4a583fb9/packages/docs/docs/lambda/custom-layers.mdx#L24-L54).
+Totals use the original byte counts. Function sizes may vary by release. Custom layers and [Lambda Insights](/docs/lambda/insights) also count toward the limit. The ARM64 Insights extension used here adds 9.26 MiB.
 
-With the default option (`--runtime-preference=cjk` or no option):
-
-| Item         | Size       |
-| ------------ | ---------- |
-| chromium     | 188.96 MiB |
-| emoji-google | 4.76 MiB   |
-| fonts        | 1.87 MiB   |
-| cjk          | 14.07 MiB  |
-| Total layers | 209.66 MiB |
-
-With the option [`--runtime-preference=apple-emojis`](/docs/lambda/deployfunction#runtimepreference):
-
-| Item         | Size       |
-| ------------ | ---------- |
-| chromium     | 188.96 MiB |
-| emoji-apple  | 8.57 MiB   |
-| fonts        | 1.87 MiB   |
-| Total layers | 199.40 MiB |
-
-:::note
-For Remotion v4.0.534, the totals above exclude the function ZIP, which also counts toward the 250 MiB limit. Any custom layers also count toward the same limit.
-:::
+See the archived layer sizes for [v4.0.534–v4.0.551](https://github.com/remotion-dev/remotion/blob/d9fb361ac555a96e66a68ebbf2829d045415e8cd/packages/docs/docs/lambda/custom-layers.mdx#L24-L57) and [v4.0.533 and earlier](https://github.com/remotion-dev/remotion/blob/4f5677ad3527d6758ad2fc218249d07a4a583fb9/packages/docs/docs/lambda/custom-layers.mdx#L24-L54).
 
 :::note
 Enabling Apple Emojis replaces the Google Emoji and CJK (Chinese, Japanese, Korean) layers. Load additional fonts as [Web fonts](/docs/fonts) if you need CJK characters with Apple Emojis.

@@ -58,15 +58,11 @@ git checkout "$DEPOT_TOOLS_COMMIT"
 export DEPOT_TOOLS_UPDATE=0
 
 # =============================================================================
-# 4. Patch lastchange.py
+# 4. Check the release version
 # =============================================================================
-echo ">>> Step 4: Patch lastchange.py"
+echo ">>> Step 4: Verify chrome/VERSION"
 cd /root/chromium/src
-
-if [ -f build/util/lastchange.py ]; then
-  sed -i "s/git_args = \['log', '-1', '--format=%H %ct'\]/git_args = ['log', '-1', '--format=\"%H %ct\"']/" build/util/lastchange.py
-  echo "Patched lastchange.py"
-fi
+test "$(cut -d= -f2 chrome/VERSION | paste -sd . -)" = "$CHROME_VERSION"
 
 # =============================================================================
 # 5. gclient sync and runhooks
@@ -75,6 +71,7 @@ echo ">>> Step 5: gclient sync"
 cd /root/chromium/src
 gclient sync -D --no-history --shallow --force --reset
 gclient runhooks
+grep -F "LASTCHANGE=$CHROMIUM_COMMIT" build/util/LASTCHANGE
 
 # Apply the same shared-memory CDP patch as the macOS build.
 cd /root/chromium/src
@@ -196,6 +193,14 @@ if [ -f /root/chromium/src/v8/src/base/platform/platform-posix.cc ]; then
   else
     echo "MFD_CLOEXEC already defined — no patch needed"
   fi
+fi
+
+# AL2023 ships Expat 2.11. Keep using the older ABI for Vercel images
+# with pre-2.9 Expat, but allow these two deprecated Skia diagnostics.
+if grep -q 'XML_ATTR_DEPRECATED("please use XML_GetCurrentLineNumber64' /usr/include/expat.h; then
+  sed -i '/^#include <expat.h>/a #pragma clang diagnostic ignored "-Wdeprecated-declarations"' \
+    third_party/skia/src/ports/SkFontMgr_android_parser.cpp \
+    third_party/skia/src/xml/SkXMLParser.cpp
 fi
 
 for gn_file in content/gpu/BUILD.gn media/gpu/sandbox/BUILD.gn; do

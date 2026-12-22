@@ -35,7 +35,7 @@ There are two flavors ("modes") that Remotion can use to render videos:
 - **Chrome Headless Shell**: Is faster for CPU-bound video rendering, and requires less dependencies and setup.
 - **Chrome for Testing**: Is faster for GPU-bound video rendering. Emulates a display surface and therefore requires more dependencies and resources.
 
-You should use Chrome for Testing **only** if you want to set up a [GPU-accelerated rendering environment on Linux](/docs/miscellaneous/cloud-gpu).
+On Linux x64 and ARM64, you can use Chrome Headless Shell with a compatible [OpenGL driver](/docs/gl-options#using-the-gpu). Run [`npx remotion gpu --gl=angle-egl`](/docs/cli/gpu#check-the-gpu-on-linux) in the rendering environment to check which GPU Chrome selected.
 
 In order to use Chrome for testing instead:
 
@@ -92,7 +92,7 @@ node_modules/.remotion/chrome-headless-shell/[version]/VERSION
 node_modules/.remotion/chrome-for-testing/[version]/VERSION
 ```
 
-The file contains the Chrome version string, e.g. `158.0.8127.2-remotion-v3` for builds from `remotion.media` or `158.0.8127.2` for builds from `storage.googleapis.com`.
+The file contains the Chrome version string, e.g. `159.0.8154.112-remotion-v3` for builds from `remotion.media` or `159.0.8154.112` for builds from `storage.googleapis.com`.
 
 When an API requests a version that is not installed, Remotion downloads it into its own folder and does not delete other installed versions. To free up disk space, delete the folders of versions you no longer use.
 
@@ -113,51 +113,29 @@ Remotion recommends using the Chrome Headless Shell version that is installed an
 When using a full Chrome binary through `browserExecutable`, rendering behavior may differ between Chrome versions and may be less deterministic than Chrome Headless Shell.
 :::
 
-In [Lambda](/docs/lambda) and [Cloud Run](/docs/cloudrun), a version of Chrome is already installed, so you don't need to do anything.
-
-:::note
-In a future version of Chrome, headless mode in the desktop browser will stop being supported and you will need to use the Chrome Headless Shell.
-:::
+[Lambda](/docs/lambda/runtime#chrome) and [Cloud Run](/docs/cloudrun) include Chrome in their rendering environments.
 
 ## Why does Remotion manage Chrome?
 
-Remotion previously used the desktop version of Chrome that many users had already installed.  
-This workflow broke at some point, because Chrome removed the headless mode and extracted it to "Chrome Headless Shell".
+Browser updates can change how a composition renders. Remotion pins a tested version so a system browser update does not change your output.
 
 ## Best practices
 
-To ensure your project does not get disrupted by an upcoming Chrome change, you should use the Remotion mechanisms which uses and pins the version of Chrome Headless Shell.
-
-- Use Remotion v4.0.208 or later to not pick up an externally installed browser.
-- Use [`npx remotion browser ensure`](/docs/cli/browser/ensure) to ensure Chrome Headless Shell is available.
-- Do not install Chrome or Chromium using your system package manager (e.g. `apt-get install chromium`). In a [Dockerfile](/docs/docker), run `npx remotion browser ensure` instead and install the [Linux dependencies](/docs/miscellaneous/linux-dependencies).
-- Do not use `--browser-executable`, `browserExecutable` or `setBrowserExecutable()` options to override the Headless Shell with an incompatible Chrome version.
-
-:::warning
-Note: Most Linux distros do not allow you to pin a Chrome package.  
-If you use a Remotion version below v4.0.208, you are at risk of Chrome automatically being upgraded to a version that does not ship with a headless mode.  
-:::
+- Use [`npx remotion browser ensure`](/docs/cli/browser/ensure) to install the pinned browser before the first render. In a [Dockerfile](/docs/docker), install the [Linux dependencies](/docs/miscellaneous/linux-dependencies) first.
+- Leave `browserExecutable` unset to use the pinned browser. You can [verify the download](/docs/miscellaneous/checksums#chrome-headless-shell) against the published SHA-256 checksum.
+- After upgrading Remotion, rebuild any saved composition bundles and container images. If you reuse a Vercel Sandbox snapshot, create a new one with the updated packages and browser. On Lambda, [deploy a new function](/docs/lambda/deployfunction) and [redeploy the site](/docs/lambda/deploysite).
 
 ## What is Chrome Headless Shell?
 
-Chrome used to ship with a `--headless` flag, which Remotion would use.
-
-As of Chrome 123, the headless mode is split up into:
-
-- `--headless=old`, which is ideal for screenshotting (and therefore Remotion)
-- `--headless=new`, which is ideal for browser testing
-
-`--headless=old` will stop working in a future version of Chrome.  
-The old headless mode is being extracted into "Chrome Headless Shell".
-
-Hence we encourage you to use Chrome Headless Shell to future-proof your Remotion application.
+Chrome Headless Shell is a standalone browser for headless rendering. It runs Chrome's original headless implementation. Since Chrome 132, [Google ships that implementation separately](https://developer.chrome.com/docs/chromium/headless). Desktop Chrome still supports `--headless` using the same browser code as a visible window.
 
 ## Version
 
-Remotion will download a well-tested Chrome version:
+Remotion v4.0.552 uses Chrome 159.0.8154.112. This fixes a [green bottom row when uploading H.264 video frames to WebGL](https://github.com/remotion-dev/remotion/issues/14255).
 
 | Remotion version | Chrome version                    |
 | ---------------- | --------------------------------- |
+| From 4.0.552     | 159.0.8154.112                    |
 | From 4.0.540     | 158.0.8127.2                      |
 | From 4.0.534     | 157.0.8080.0                      |
 | From 4.0.452     | 149.0.7790.0                      |

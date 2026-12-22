@@ -56,16 +56,10 @@ git checkout "$DEPOT_TOOLS_COMMIT"
 export DEPOT_TOOLS_UPDATE=0
 
 # =============================================================================
-# 4. Patch DEPS and lastchange.py
+# 4. Patch DEPS for ARM64
 # =============================================================================
-echo ">>> Step 4: Patch DEPS and lastchange.py"
+echo ">>> Step 4: Patch DEPS for ARM64"
 cd /root/chromium/src
-
-# Fix lastchange.py quoting for git log format
-if [ -f build/util/lastchange.py ]; then
-  sed -i "s/git_args = \['log', '-1', '--format=%H %ct'\]/git_args = ['log', '-1', '--format=\"%H %ct\"']/" build/util/lastchange.py
-  echo "Patched lastchange.py"
-fi
 
 # The `infra/3pp/tools/gperf/<platform>` CIPD package has no linux-arm64 build,
 # so gclient sync fails with "no such package: infra/3pp/tools/gperf/linux-arm64".
@@ -95,6 +89,7 @@ echo ">>> Step 5: gclient sync"
 cd /root/chromium/src
 gclient sync -D --no-history --shallow --force --reset
 gclient runhooks
+grep -F "LASTCHANGE=$CHROMIUM_COMMIT" build/util/LASTCHANGE
 
 # Apply the same shared-memory CDP patch as the macOS build.
 cd /root/chromium/src

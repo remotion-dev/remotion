@@ -18,7 +18,9 @@ It means that the cache which is kept for serving frames for [`<OffthreadVideo>`
 
 The most likely cause is that the memory available for the OffthreadVideo cache is too small and any frames that are being extracted are being evicted from the cache immediately.
 
-Consider increasing the memory available of your machine, or allowing the OffthreadVideo cache to be bigger by setting the [`offthreadVideoCacheSizeInBytes`](/docs/options/offthreadvideo-cache-size-in-bytes) prop to a higher value. Only set this to a value that is lower than the memory actually available, otherwise the system might kill the process.
+Increase the memory available to the renderer or raise [`offthreadVideoCacheSizeInBytes`](/docs/options/offthreadvideo-cache-size-in-bytes). Leave enough memory for Chrome, FFmpeg and other processes.
+
+A small cache can also cause repeated or skipped frames without an error. The resolution of each **source video** matters even when the output is smaller. In a 720p test with two copies of the same 8K video offset by three frames, a 512 MiB cache returned some neighboring frames. With a 1 GiB cache, both copies displayed the expected frames. Check your own output before choosing a cache size.
 
 ## Video has a gap
 

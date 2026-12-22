@@ -13,7 +13,7 @@ $ProgressPreference = 'SilentlyContinue'
 $ChromiumVersion = '159.0.8154.112'
 $ChromiumCommit = '320e043c27115e490236803d38a3bac84239eff5'
 $DepotToolsCommit = '4f03b64de807e57fa0c1168cb3e272237bc21511'
-# Visual Studio 2026 Build Tools 18.11.2 (fixed-version bootstrapper) and the
+# Visual Studio 2026 Build Tools (pinned bootstrapper, servicing updates) and the
 # standalone Windows 11 SDK 10.0.28000 installer, which adds the Debugging Tools
 # that the Visual Studio installer leaves out but vs_toolchain.py requires.
 $VsBuildToolsUrl = 'https://download.visualstudio.microsoft.com/download/pr/9a3f23c2-cc94-49a0-88c0-f9f19f2ac9df/f1d6aa62ea7c6339fde1cfb4fdea891587bd27238d6f7e387301f0fb66f9068a/vs_BuildTools.exe'

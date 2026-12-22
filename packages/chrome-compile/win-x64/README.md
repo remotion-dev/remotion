@@ -12,7 +12,7 @@ For EC2 launches, set `SSH_CIDR` to the public IPv4 range allowed to connect (no
   `headless_shell.exe` at packaging time to match Remotion's `BrowserFetcher`;
   see top-level `README.md` → "Output zip layout requirements")
 - **Build environment**: Windows Server 2025, Visual Studio 2026 Build Tools
-  18.11.2 (MSVC 14.51), Windows 11 SDK 10.0.28000 with Debugging Tools,
+  18.13.2 (MSVC 14.52), Windows 11 SDK 10.0.28000 with Debugging Tools,
   Chromium's bundled clang-cl and Rust toolchain
 - **Instance**: `c6i.16xlarge` (64 vCPU, 128 GiB RAM), 300 GiB gp3, eu-central-1
 
@@ -100,7 +100,12 @@ python3 ../../../scripts/sign-windows.py chromium artifacts "$UNSIGNED_SHA256" a
 Only distribute the verified ZIP in `artifacts/signed`. It has a new
 `manifest.json` and `SHA256SUMS`. The six previously unsigned files get
 timestamped signatures. The ten Microsoft DLLs retain their checked
-signatures. A changed file list or vendor hash requires review.
+signatures. The bootstrapper can install newer servicing releases. If a vendor hash changes,
+compare the DLL to the original in Visual Studio or the Windows SDK. Verify
+the Microsoft publisher, timestamp and certificate chains before updating
+the Chromium pins in [windows-signing.json](../../../scripts/windows-signing.json).
+Check the imports and exports against the last release. A changed file list
+also requires review.
 
 Test on Windows 11 with Smart App Control enabled, including a frame render.
 Use a new versioned object name when uploading. Record the final URL, size
@@ -112,7 +117,7 @@ in the same release. Never replace the artifact behind an existing URL.
 
 `build-chromium.ps1` runs as SYSTEM and:
 
-1. Installs the Visual Studio 2026 Build Tools (`Microsoft.VisualStudio.Workload.VCTools`, `VC.ATLMFC`, `Windows11SDK.28000`) from the pinned 18.11.2 bootstrapper, then adds the Windows SDK Debugging Tools with the standalone `winsdksetup.exe`, which `vs_toolchain.py` requires for `dbghelp.dll`. Chromium 159 requires Visual Studio 2026 and SDK 10.0.28000; `DEPOT_TOOLS_WIN_TOOLCHAIN=0` makes it use this local installation.
+1. Installs the Visual Studio 2026 Build Tools (`Microsoft.VisualStudio.Workload.VCTools`, `VC.ATLMFC`, `Windows11SDK.28000`) using the SHA-256-pinned bootstrapper, then adds the Windows SDK Debugging Tools with the standalone `winsdksetup.exe`, which `vs_toolchain.py` requires for `dbghelp.dll`. Chromium 159 requires Visual Studio 2026 and SDK 10.0.28000; `DEPOT_TOOLS_WIN_TOOLCHAIN=0` makes it use this local installation.
 2. Unpacks MinGit 2.56.0.4 to `C:\chrome-build\git` (depot_tools no longer bundles Git on Windows and only recognizes installations under a directory named `git`) and adds git-lfs 3.8.1 next to it (MinGit's system config routes LFS-tracked files such as `third_party/litert` through `git-lfs`, which MinGit does not ship), then unpacks `depot_tools.zip`, bootstraps it, and pins it to commit `4f03b64de807e57fa0c1168cb3e272237bc21511`, the last depot_tools commit before the Chromium tag.
 3. Clones the `159.0.8154.112` tag with `--depth 1`, verifies the commit, and runs `gclient sync` / `gclient runhooks` with `target_os = ["win"]` and the same small checkout configuration as the macOS recipe.
 4. Applies the shared-memory capture patch and generates `out\Headless` from `args.gn`. The resolved GN args must contain `is_debug = false`, `dcheck_always_on = false`, `is_official_build = true`, and `proprietary_codecs = true`.
@@ -139,7 +144,7 @@ Expand-Archive chromium-headless-shell-win64.zip -DestinationPath .
 
 - **Chromium**: 159.0.8154.112 (commit `320e043c27115e490236803d38a3bac84239eff5`)
 - **depot_tools**: `4f03b64de807e57fa0c1168cb3e272237bc21511`
-- **Visual Studio**: 2026 Build Tools 18.11.2, MSVC 14.51.36231
+- **Visual Studio**: 2026 Build Tools 18.13.2, MSVC 14.52.37025
 - **Windows SDK**: 10.0.28000.0
 - **LLVM**: Chromium's bundled `llvmorg-24-init-17044-gc3223914`
 - **Rust**: Chromium's bundled toolchain (`96a18bf5ffa2b24f9cf3d1c731a9eb121c1acad9`)

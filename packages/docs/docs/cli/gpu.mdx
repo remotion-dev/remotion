@@ -7,7 +7,7 @@ title: npx remotion gpu
 
 # npx remotion gpu<AvailableFrom v="4.0.52" />
 
-Prints out how the Chrome browser uses the GPUs.
+Shows which graphics features Chrome uses in the rendering environment.
 
 ```bash
 npx remotion gpu --gl=angle
@@ -16,7 +16,26 @@ npx remotion gpu --gl=angle
 The command takes the same arguments for `--gl` as `npx remotion render` and also picks up the [`Config.setChromiumOpenGlRenderer()`](/docs/config#setchromiumopenglrenderer) option.  
 Try out different values to find which one is the best for your system.
 
-```bash title="Example output"
+## Check the GPU on Linux<AvailableFrom v="4.0.552" />
+
+Run the command inside the container or machine that renders your video. Pass the same [`--gl`](/docs/gl-options) option to both commands.
+
+```bash
+npx remotion gpu --gl=angle-egl
+```
+
+With Chrome Headless Shell, look for the GPU name in the `GL renderer` line. For example, a Cloud Run instance with an NVIDIA L4 can report the following output.
+
+```text
+GL renderer: ANGLE (NVIDIA Corporation, NVIDIA L4/PCIe/SSE2, OpenGL ES 3.2 NVIDIA 580.196.07)
+webgl: enabled
+```
+
+If you see `SwiftShader` or `llvmpipe`, Chrome is rendering WebGL on the CPU.
+
+## Chrome for Testing
+
+```text title="Example output"
 Canvas: Hardware accelerated
 Canvas out-of-process rasterization: Enabled
 Direct Rendering Display Compositor: Disabled
@@ -33,7 +52,7 @@ WebGL2: Hardware accelerated
 WebGPU: Hardware accelerated
 ```
 
-The output should not be used for automated parsing, as it may change inbetween any Remotion and Chrome versions.
+The output format may change between Remotion and Chrome versions. Avoid parsing it automatically.
 
 ## Flags
 

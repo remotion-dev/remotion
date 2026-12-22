@@ -10,11 +10,15 @@ Some Remotion packages and third-party libraries use WebGL or WebGPU during rend
 
 ## Remotion 4.0
 
-In Remotion 4.0, enable WebGL and WebGPU when rendering from the CLI:
+In Remotion 4, use `--gl=angle` to render with a compatible GPU.
 
 ```bash title="Terminal"
 npx remotion render --gl=angle
 ```
+
+From v4.0.552, the default renderer can [fall back to software WebGL](/docs/gl-options#software-webgl-fallback). WebGPU needs separate support. On Apple Silicon, Chrome Headless Shell can produce a transparent frame when using [WebGPU with `<HtmlInCanvas>`](/docs/remotion/html-in-canvas#webgpu) without a `--gl` option. Use `--gl=angle` for Metal. We also verified `--gl=swangle` on Apple Silicon.
+
+On Linux machines with an NVIDIA GPU, try `--gl=angle-egl`. Run [`npx remotion gpu`](/docs/cli/gpu#check-the-gpu-on-linux) with the same option to check which device Chrome selected.
 
 To use `angle` by default for Studio and CLI renders, set it in `remotion.config.ts`:
 

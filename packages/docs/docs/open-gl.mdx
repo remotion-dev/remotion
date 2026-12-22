@@ -17,6 +17,12 @@ The following renderer backends are supported in Remotion:
 - <code>angle-egl</code> (from Remotion v4.0.52)
 - <code>swangle</code> - default on Lambda and Cloud Run
 
+## Software WebGL fallback<AvailableFrom v="4.0.552" />
+
+With the default renderer in Remotion 4, Chrome can fall back to SwiftShader for WebGL if no compatible GPU is available. This applies to both Chrome Headless Shell and Chrome for Testing.
+
+[Chromium recommends using SwiftShader only with trusted content](https://chromium.googlesource.com/chromium/src/+/main/docs/gpu/swiftshader.md). To disable this fallback, pass [`--chromium-flags='{"enable-unsafe-swiftshader":false}'`](/docs/options/chromium-flags). On a machine without a GPU, a composition that needs WebGL may then fail to render.
+
 ## Remotion 5.0 default
 
 From Remotion 5.0, `angle` is the default renderer. A compatible GPU is used when available, and Chromium automatically falls back to software rendering through SwiftShader otherwise. No renderer option is needed to make WebGL or WebGPU work.
@@ -36,7 +42,7 @@ Lambda and Cloud Run continue to use `swangle` by default.
 
 ## Using the GPU
 
-In cases where a GPU could be beneficial for rendering, it can often make sense to use the <code>angle</code> renderer (<code>angle-egl</code> on Linux). An in-depth explanation when and how to use it is given in [this article](/docs/gpu).
+For [GPU rendering](/docs/gpu), try `angle` on macOS and Windows or `angle-egl` on Linux. Run [`npx remotion gpu --gl=angle-egl`](/docs/cli/gpu#check-the-gpu-on-linux) inside your Linux container and check the `GL renderer` line. On a Cloud Run instance with an NVIDIA L4, for example, it should include `NVIDIA L4`. A renderer such as `llvmpipe` uses the CPU.
 
 ⚠️ Memory leaks are a known problem with <code>angle</code>. We recommend to split up long renders into multiple parts when rendering large videos, since sometimes renders can fail due to memory leaks.
 

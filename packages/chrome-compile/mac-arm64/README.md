@@ -13,6 +13,9 @@ SDK as `mac_sdk_official_version` for hermetic builds but still accepts 26.5
 default; Chromium no longer builds for macOS 12. `args.gn` keeps
 `is_official_build = false` and therefore sets `dcheck_always_on = false`
 explicitly, which that configuration would otherwise default to on.
+It also sets `use_dummy_lastchange = false` so the DevTools protocol reports
+the pinned Chromium commit. The build checks the generated revision header
+before packaging.
 
 ## Output contract
 
@@ -96,8 +99,8 @@ The build script:
 
 EC2 Mac instances run on Dedicated Hosts with a **24-hour minimum host
 allocation**. Terminating the instance early does not remove that minimum. The
-launch script defaults to the same Frankfurt availability zone, AMI, instance
-type, and 250 GiB encrypted gp3 volume used for the validated build.
+launch script defaults to Frankfurt and a 250 GiB encrypted gp3 volume.
+The Chrome 159 build ran in Ireland with a 300 GiB volume.
 
 Set the one public address that may use SSH, then launch:
 
