@@ -138,6 +138,7 @@ export const CompositionInspector: React.FC = () => {
           <NumberField
             ariaLabel="Width"
             value={activeComposition.width}
+            fallbackValue={null}
             min={1}
             integer
             unit="px"
@@ -153,6 +154,7 @@ export const CompositionInspector: React.FC = () => {
           <NumberField
             ariaLabel="Height"
             value={activeComposition.height}
+            fallbackValue={null}
             min={1}
             integer
             unit="px"
@@ -170,6 +172,7 @@ export const CompositionInspector: React.FC = () => {
               <NumberField
                 ariaLabel="Frames per second"
                 value={activeComposition.fps}
+                fallbackValue={null}
                 min={1}
                 max={240}
                 disabled={activeComposition.fps === null}
@@ -184,6 +187,7 @@ export const CompositionInspector: React.FC = () => {
               <NumberField
                 ariaLabel="Duration in frames"
                 value={activeComposition.durationInFrames}
+                fallbackValue={null}
                 min={1}
                 integer
                 unit="f"

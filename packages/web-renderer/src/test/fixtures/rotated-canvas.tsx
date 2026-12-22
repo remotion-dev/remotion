@@ -89,3 +89,47 @@ export const rotatingFullFrameCanvas = {
 	durationInFrames: 10,
 	component: RotatingFullFrameCanvas,
 } as const;
+
+const FractionalCanvasRotation = () => {
+	const frame = useCurrentFrame();
+	const offset = (frame % 4) / 4;
+	const nested = frame >= 4 && frame < 8;
+	// Fractional bitmap size with an integral layout origin.
+	const fractionalSize = frame === 8;
+	const style: React.CSSProperties = {
+		position: 'absolute',
+		left: -96 + offset,
+		top: -112 + offset,
+		width: fractionalSize ? 320.25 : 320,
+		height: fractionalSize ? 319.75 : 320,
+		transform: nested
+			? 'translate(0.25px,0.5px) rotate(-90deg)'
+			: 'rotate(90deg)',
+	};
+	const bars = (
+		<canvas
+			ref={(canvas) => {
+				if (!canvas) return;
+				const ctx = canvas.getContext('2d')!;
+				ctx.fillStyle = '#26387c';
+				ctx.fillRect(0, 0, 320, 320);
+				ctx.fillStyle = '#ffbb55';
+				for (let x = 0; x < 320; x += 12)
+					ctx.fillRect(x, 80 + (x % 84), 7, 130);
+			}}
+			width={320}
+			height={320}
+			style={nested ? {display: 'block'} : style}
+		/>
+	);
+	return nested ? <div style={style}>{bars}</div> : bars;
+};
+
+export const fractionalCanvasRotation = {
+	id: 'fractional-canvas-rotation',
+	component: FractionalCanvasRotation,
+	width: 128,
+	height: 96,
+	durationInFrames: 9,
+	fps: 30,
+} as const;
