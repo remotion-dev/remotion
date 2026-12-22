@@ -35,10 +35,11 @@ Archives, codec build inputs and test videos are downloaded on demand and checke
 
 ## Windows releases
 
-The Windows x64 npm publish step replaces the prebuilt runtime DLLs in a
-temporary copy. Prepare the six pinned DLLs on the release Mac using the
-[Windows signing instructions](../../../scripts/windows-signing.md).
-The replacement zlib removes the dependency on `msvcr100.dll`.
+Local builds leave the unsigned files in `packages/compositor-win32-x64-msvc`.
+Releases reuse matching binaries from [the signed ZIP](windows-x64-signed.zip).
+The ZIP includes six replacement runtime DLLs. The replacement zlib removes
+the dependency on `msvcr100.dll`. See the [Windows signing instructions](../../../scripts/windows-signing.md)
+when changing these files.
 
 ## Rebuild FFmpeg
 

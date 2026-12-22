@@ -300,6 +300,10 @@ export const Editor: React.FC<{
   });
 
   useEffect(() => {
+    actions.selectDuplicatedLayers();
+  }, [actions, layers, state.appliedFiles, state.files]);
+
+  useEffect(() => {
     if (process.env.NODE_ENV !== "development") {
       return;
     }

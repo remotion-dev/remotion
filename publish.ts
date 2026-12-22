@@ -151,13 +151,13 @@ if (!listOnly) {
 								await $`bun run prepublishOnly`.cwd(packagePath);
 							}
 
-							// Only real Windows releases need credentials. Keep the checkout unsigned.
+							// Only real releases pack the verified Windows binaries from the release tag.
 							const signedDir =
 								!checkOnly && name === '@remotion/compositor-win32-x64-msvc'
 									? path.join(stagingDir, 'signed')
 									: null;
 							if (signedDir) {
-								await $`python3 scripts/sign-windows.py stage-compositor ${packagePath} ${signedDir}`;
+								await $`python3 scripts/sign-windows.py stage-compositor --require-archive ${packagePath} ${signedDir}`;
 								await $`bun pm pack --ignore-scripts --destination ${stagingDir} --quiet`.cwd(
 									signedDir,
 								);

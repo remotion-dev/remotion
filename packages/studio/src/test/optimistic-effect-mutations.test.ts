@@ -5,6 +5,7 @@ import type {
 	DuplicateEffectRequest,
 	SaveEffectPropsRequest,
 	SaveEffectPropsResponse,
+	SaveSequencePropsRequest,
 	UndoRequest,
 } from '@remotion/studio-shared';
 import {optimisticUpdateForEffectPropStatuses} from '@remotion/studio-shared';
@@ -391,6 +392,51 @@ test('undoing independent edits rebases over earlier failed insertions and delet
 	}
 });
 
+test('a reset of a layer prop and an effect param follows the effect when an earlier insert fails', async () => {
+	Internals.OptimisticEffects.getItems(nodePath, [
+		definition('exposure'),
+		definition('duotone'),
+	]);
+	let reject = (_error: Error) => {};
+	const held = new Promise<never>((_resolve, rejectPromise) => {
+		reject = rejectPromise;
+	});
+	const failed = enqueueStudioSourceMutation(
+		'/api/duplicate-effect',
+		duplicate(0),
+		() => held,
+	);
+	const reset = enqueueStudioSourceMutation(
+		'/api/save-sequence-props',
+		{
+			edits: [],
+			effectEdits: [
+				{
+					type: 'value',
+					fileName: nodePath.absolutePath,
+					sequenceNodePath: nodePath,
+					effectIndex: 2,
+					key: 'amount',
+					value: '0',
+					defaultValue: null,
+					schema: {},
+				},
+			],
+			addedKeyframes: null,
+			movedKeyframes: null,
+			clientId: 'test',
+			actionLabel: 'Reset selected props',
+		} satisfies SaveSequencePropsRequest,
+		async (body) =>
+			(body as SaveSequencePropsRequest).effectEdits?.map(
+				(edit) => edit.effectIndex,
+			),
+	);
+	reject(new Error('Injected write failure'));
+	await expect(failed).rejects.toThrow('Injected write failure');
+	expect(await reset).toEqual([1]);
+});
+
 test('queued property undo stays visible when the earlier save response arrives', async () => {
 	const [item] = Internals.OptimisticEffects.getItems(nodePath, [
 		definition('exposure'),
@@ -402,6 +448,7 @@ test('queued property undo stays visible when the earlier save response arrives'
 		canUpdate: true,
 		props: {},
 		durationDependentKeyframes: null,
+		effectsSource: 'editable',
 		effects: [
 			{
 				canUpdate: true,
@@ -744,6 +791,7 @@ test('animated paste and duplication preserve keyframes through settlement', asy
 		easing: param.easing,
 		clamping: param.clamping,
 		output: param.output,
+		outputType: null,
 		posterize: param.posterize,
 		keyframeDisplayOffsetAdjustment: null,
 	};
@@ -759,6 +807,7 @@ test('animated paste and duplication preserve keyframes through settlement', asy
 		canUpdate: true,
 		props: {},
 		durationDependentKeyframes: null,
+		effectsSource: 'editable',
 		effects: [0, 1].map((effectIndex) => ({
 			canUpdate: true,
 			effectIndex,

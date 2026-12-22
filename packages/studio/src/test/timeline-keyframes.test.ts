@@ -96,6 +96,7 @@ const makeKeyframedStatus = (): CanUpdateSequencePropStatusKeyframed => ({
 	clamping: {left: 'extend', right: 'extend'},
 	posterize: undefined,
 	output: undefined,
+	outputType: null,
 });
 
 const makeSequenceFieldNode = (key: string): TimelineTreeNode => ({
@@ -156,6 +157,7 @@ const makePropStatuses = (
 ): PropStatuses => ({
 	[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
 		durationDependentKeyframes: null,
+		effectsSource: 'editable',
 		canUpdate: true,
 		props: {
 			'style.scale': makeKeyframedStatus(),
@@ -261,6 +263,7 @@ test('keyframe display offsets follow the parent sequence context', () => {
 				clamping: {left: 'extend', right: 'extend'},
 				posterize: undefined,
 				output: undefined,
+				outputType: null,
 			},
 		}),
 	).toEqual([
@@ -317,6 +320,7 @@ test('keyframes retain their source frames across nested rates and trimmed clock
 	const propStatuses: PropStatuses = {
 		[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
 			durationDependentKeyframes: null,
+			effectsSource: 'editable',
 			canUpdate: true,
 			props: {'style.scale': status},
 			effects: [],
@@ -395,6 +399,7 @@ test('keyframe display offsets account for parent trimBefore', () => {
 				clamping: {left: 'extend', right: 'extend'},
 				posterize: undefined,
 				output: undefined,
+				outputType: null,
 			},
 		}),
 	).toEqual([

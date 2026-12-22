@@ -109,6 +109,7 @@ const getBorderRadiusFields = (
 				clamping: {left: 'extend'; right: 'extend'};
 				posterize: undefined;
 				output: undefined;
+				outputType: null;
 		  }
 	>,
 ) =>
@@ -119,6 +120,7 @@ const getBorderRadiusFields = (
 		propStatuses: {
 			[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
 				durationDependentKeyframes: null,
+				effectsSource: 'editable',
 				canUpdate: true,
 				props,
 				effects: [],
@@ -135,6 +137,7 @@ test('getEffectFieldsToShow uses the active enum variant', () => {
 		propStatuses: {
 			[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
 				durationDependentKeyframes: null,
+				effectsSource: 'editable',
 				canUpdate: true,
 				props: {},
 				effects: [
@@ -203,6 +206,7 @@ test('getEffectFieldsToShow sizes array fields from the current value', () => {
 		propStatuses: {
 			[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
 				durationDependentKeyframes: null,
+				effectsSource: 'editable',
 				canUpdate: true,
 				props: {},
 				effects: [
@@ -504,6 +508,7 @@ test('getFieldsToShow selects one border radius representation', () => {
 				clamping: {left: 'extend', right: 'extend'},
 				posterize: undefined,
 				output: undefined,
+				outputType: null,
 			},
 		}),
 	).toEqual(['style.borderRadius']);

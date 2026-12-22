@@ -1230,6 +1230,7 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 										}
 									: {}),
 							})),
+							effectChanges: null,
 							addedKeyframes: null,
 							movedKeyframes: null,
 							setPropStatuses,

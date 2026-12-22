@@ -3,12 +3,14 @@
 Sign from a trusted release checkout on macOS. The [compositor](../publish.ts)
 and [Chromium](../packages/chrome-compile/win-x64/README.md#sign-the-release-zip)
 use Azure Artifact Signing and Microsoft RFC 3161 timestamps. The scripts
-leave the build outputs and Git checkout unsigned. Neither CI checks nor
-the Windows EC2 build need signing access.
+keep local build outputs unsigned. The [Windows x64 ZIP](../packages/compositor/ffmpeg/windows-x64-signed.zip)
+holds the signed copies separately. Neither CI checks nor the Windows EC2
+build need signing access.
 
 ## Release machine
 
-Install Python 3.9+, curl, Java 21, Azure CLI and osslsigncode 2.16.
+Verification needs Python 3.9+, curl and osslsigncode 2.16.
+Install Java 21, Azure CLI and Jsign only when signatures are needed.
 The signer looks in `~/.remotion/windows-signing/bin` before the system
 `PATH`, so tools can be installed locally without changing your shell profile.
 For a local Azure CLI, use `~/.remotion/windows-signing/bin/az login`.
@@ -31,8 +33,9 @@ The release machine must be able to reach the timestamp and revocation services.
 
 ## Compositor
 
-Prepare the DLLs once per runtime update on Apple silicon with Xcode command
-line tools and the MacPorts x86_64-w64-mingw32 toolchain. The pinned build
+Prepare the DLLs only when replacing a runtime or recreating the ZIP.
+Use Apple silicon with Xcode command line tools and the MacPorts
+x86_64-w64-mingw32 toolchain. The pinned build
 uses GCC 15.1.0, binutils 2.44 and MinGW-w64 headers, CRT and winpthreads
 12.0.0. Run from the repository root.
 
@@ -58,17 +61,26 @@ python3 scripts/sign-windows.py check compositor
 python3 scripts/sign-windows.py check chromium
 ```
 
-These checks validate local prerequisites and request an Azure token without
-displaying it, signing files or publishing anything. A successful token
-request does not establish permission to sign with the profile.
+The compositor check verifies the signed files that match the current inputs.
+It skips Azure and the local runtime directory if everything matches.
+When signing is needed, the checks request an Azure token without displaying
+it, signing files or publishing anything. A successful token request does
+not establish permission to sign with the profile.
 
 ## Publish the compositor
 
-Run the normal release process. After `set-version.ts` creates the release
-tag, `publish.ts` checks `remotion.exe` against that tag and checks the other
-15 inputs against [reviewed SHA-256 hashes](windows-signing.json). It signs
-a temporary copy and checks the extracted npm tarball before any package
-is uploaded. `--list` and `--check` never request signatures.
+During a release, `bun set-version.ts <version> --sign-windows` compares the
+freshly staged `remotion.exe` and the 15 [pinned inputs](windows-signing.json)
+with the signed ZIP. The ZIP's `unsigned.json` records each original file's
+length, PE checksum and SHA-256 so the script can reconstruct and hash the
+unsigned bytes. Only changed files need new signatures. The script verifies
+all 16 signatures before including the ZIP in the release commit. A full match
+leaves the archive untouched.
+
+`publish.ts` requires the ZIP and compositor to match the release tag. It
+packs the signed binaries with the current package metadata in a temporary
+directory and verifies the extracted npm tarball before any upload. Publishing,
+retries, `--list` and `--check` never request signatures.
 
 When changing FFmpeg or a runtime, review the upstream source and build
 recipe, check the DLL imports and exports, then update the corresponding

@@ -8,6 +8,8 @@ import {
   getEditorSelectionItemKey,
   getEditorSequenceActions,
   getEditorSequenceSplit,
+  getTimelineDeletion,
+  getTimelineLayerDuplication,
   type EditorSequenceActions,
 } from "@remotion/sdk";
 import { useCallback, useEffect, useRef } from "react";
@@ -180,13 +182,12 @@ export const useEditorShortcuts = ({
             return true;
           }
 
-          const duplicableNodes = getSelectedNodes(
-            host,
-            layers,
-            "canDuplicate",
-          );
-          if (duplicableNodes.length > 0) {
-            void actions.duplicateNodes(duplicableNodes);
+          const selectedItems =
+            host?.controller.selection.getSnapshot().selectedItems ?? [];
+          if (getTimelineLayerDuplication({ selectedItems }).canDuplicate) {
+            actions.duplicateLayers(selectedItems);
+          } else {
+            actions.duplicateEffects(selectedItems);
           }
 
           return true;
@@ -237,10 +238,10 @@ export const useEditorShortcuts = ({
 
       if (event.altKey) {
         if (key === "ArrowUp" || key === "ArrowDown") {
-          const [node] = getSelectedNodes(host, layers, null);
-          if (node) {
-            void actions.moveSelectedNodesOneStep(
-              node,
+          const [layer] = getSelectedLayers(host, layers);
+          if (layer) {
+            actions.moveSelectedLayersOneStep(
+              layer,
               key === "ArrowUp" ? "up" : "down",
             );
           }
@@ -284,25 +285,34 @@ export const useEditorShortcuts = ({
           if (event.repeat) return true;
           const selectedItems =
             host?.controller.selection.getSnapshot().selectedItems ?? [];
-          if (selectedItems.some((item) => item.type === "keyframe")) {
-            void actions.deleteSelectedKeyframes();
-            return true;
-          }
-
           const selectedEasings = getSelectedEasings(selectedItems);
-          if (selectedEasings.length > 0) {
+          if (
+            selectedEasings.length > 0 &&
+            !selectedItems.some((item) => item.type === "keyframe")
+          ) {
             void actions.applyEasing(selectedEasings, { type: "linear" });
             return true;
           }
 
-          if (selectedItems.some((item) => item.type === "sequence-effect")) {
-            actions.deleteEffects(selectedItems);
+          const deletion = getTimelineDeletion({ selectedItems });
+          if (!deletion.canDelete) {
             return true;
           }
 
-          const selectedNodes = getSelectedNodes(host, layers, "canDelete");
-          if (selectedNodes.length > 0) {
-            void actions.deleteNodes(selectedNodes);
+          switch (deletion.type) {
+            case "keyframes":
+              actions.deleteSelectedKeyframes();
+              break;
+            case "effects":
+              actions.deleteEffects(selectedItems);
+              break;
+            case "layers":
+              actions.deleteLayers(selectedItems, true);
+              break;
+            default:
+              throw new Error(
+                `Unexpected deletion: ${deletion satisfies never}`,
+              );
           }
 
           return true;
@@ -493,18 +503,17 @@ const getSelectedLayers = (
 export const getSelectedNodes = (
   host: PreviewHost | null,
   layers: ResolvedLayer[],
-  action: keyof EditorSequenceActions | null,
+  action: keyof EditorSequenceActions,
 ) => {
   const nodes = new Map<string, ReturnType<typeof getNodeReference>>();
   for (const layer of getSelectedLayers(host, layers)) {
     const node = getNodeReference(layer.selectionItem);
     if (
       node &&
-      (action === null ||
-        getEditorSequenceActions({
-          track: layer.track,
-          propStatuses: layer.timingPropStatuses,
-        })[action])
+      getEditorSequenceActions({
+        track: layer.track,
+        propStatuses: layer.timingPropStatuses,
+      })[action]
     ) {
       nodes.set(JSON.stringify(node), node);
     }

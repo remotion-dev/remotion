@@ -154,3 +154,80 @@ export const RemotionRoot = () => (
 		await expectSource(getSource('interpolate(frame, [20], [0])', dragged));
 	});
 });
+
+test('a line that is dragged past a keyframe stays marked while it is held and after release', async ({
+	page,
+}) => {
+	await page.addInitScript(
+		(files) => {
+			(
+				window as typeof window & {
+					__browserStudioFixtureFiles: Record<string, string>;
+				}
+			).__browserStudioFixtureFiles = files;
+		},
+		{
+			'/project/src/Root.tsx': `import {Composition} from 'remotion';
+import {Layers} from './Layers';
+
+export const RemotionRoot = () => (
+	<Composition id="Layers" component={Layers} durationInFrames={${compositionDuration}} fps={30} width={1280} height={720} />
+);
+`,
+			'/project/src/Meters.tsx': metersSource,
+			'/project/src/Layers.tsx': getSource(
+				'interpolate(frame, [0, 20, 60, 100], [0, 30, 60, 100])',
+				'0',
+			),
+		},
+	);
+	await page.goto('/');
+	const studio = page.frameLocator('iframe');
+	await studio.locator('[data-compname="Layers"]').click();
+	const timeline = studio.getByRole('region', {name: 'Timeline', exact: true});
+	const line = (from: number, to: number) =>
+		timeline.getByRole('button', {
+			name: `Select easing from frame ${from} to ${to}`,
+			exact: true,
+		});
+	const expectMarked = async (from: number, to: number, marked: boolean) =>
+		expect(line(from, to).locator('div')).toHaveCSS(
+			'outline-style',
+			marked ? 'solid' : 'none',
+		);
+
+	await timeline.getByRole('button', {name: 'Expand track properties'}).click();
+	const clip = await timeline
+		.locator('[data-timeline-marquee-item][aria-label="Meters"]')
+		.boundingBox();
+	const box = await line(0, 20).boundingBox();
+	if (!clip || !box) throw new Error('Expected a layer and a line');
+	const x = box.x + box.width / 2;
+	const y = box.y + box.height / 2;
+	await page.mouse.move(x, y);
+	await page.mouse.down();
+	await page.mouse.move(x + (clip.width / compositionDuration) * 70, y, {
+		steps: 10,
+	});
+
+	await expectMarked(70, 90, true);
+	await expectMarked(60, 70, false);
+
+	await page.mouse.up();
+	await expect
+		.poll(() =>
+			page.evaluate(
+				() =>
+					(
+						window as typeof window & {
+							__browserStudioProject: {files: Record<string, string>};
+						}
+					).__browserStudioProject.files['/project/src/Layers.tsx'],
+			),
+		)
+		.toBe(
+			getSource('interpolate(frame, [60, 70, 90, 100], [60, 0, 30, 100])', '0'),
+		);
+	await expectMarked(70, 90, true);
+	await expectMarked(60, 70, false);
+});

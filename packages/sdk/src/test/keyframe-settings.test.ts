@@ -41,6 +41,7 @@ const propStatus: CanUpdateSequencePropStatusKeyframed = {
 	clamping: {left: 'extend', right: 'extend'},
 	posterize: 3,
 	output: undefined,
+	outputType: null,
 };
 
 test.each([
