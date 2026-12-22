@@ -563,9 +563,7 @@ export const TimelineEffectPropItem: React.FC<{
 		[field.effectSchema, field.fieldSchema, field.key, propStatus],
 	);
 
-	const canShowReset =
-		previewServerState.type === 'connected' &&
-		(reset.canReset || reset.reason === 'already-default');
+	const canReset = previewServerState.type === 'connected' && reset.canReset;
 
 	const onReset = useCallback(() => {
 		if (!reset.canReset || previewServerState.type !== 'connected') {
@@ -650,7 +648,7 @@ export const TimelineEffectPropItem: React.FC<{
 				keyHint: null,
 				label: 'Reset',
 				leftItem: null,
-				disabled: !canShowReset,
+				disabled: !canReset,
 				onClick: onReset,
 				quickSwitcherLabel: null,
 				subMenu: null,
@@ -658,7 +656,7 @@ export const TimelineEffectPropItem: React.FC<{
 			},
 		];
 	}, [
-		canShowReset,
+		canReset,
 		dragOverrideValue,
 		field.effectIndex,
 		field.fieldSchema.default,
