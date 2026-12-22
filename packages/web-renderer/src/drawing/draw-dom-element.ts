@@ -314,7 +314,7 @@ const canvasLayer = (
 		if (
 			!node.nodeValue?.trim() ||
 			!(host instanceof HTMLElement) ||
-			visibility.get(host) === 'hidden'
+			(visibility.get(host) ?? 'visible') !== 'visible'
 		)
 			continue;
 		const range = canvas.ownerDocument.createRange();
@@ -328,7 +328,7 @@ const canvasLayer = (
 		if (
 			style.display === 'none' ||
 			(style.opacity === '0' && style.display !== 'contents') ||
-			visibility.get(child) === 'hidden'
+			(visibility.get(child) ?? 'visible') !== 'visible'
 		)
 			continue;
 		if (
