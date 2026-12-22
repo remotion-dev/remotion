@@ -145,7 +145,8 @@ const replaceSection = async (title: string, content: string) => {
 
 await replaceSection(
 	'Chrome Headless Shell',
-	`These hashes apply to the [Chrome Headless Shell](/docs/miscellaneous/chrome-headless-shell) ZIP files for \`${REMOTION_CHROME_VERSION}\` hosted on \`remotion.media\`.
+	`This is the [custom](/docs/shared-memory-capture) browser that Remotion downloads to render videos.
+The hashes below apply to \`${REMOTION_CHROME_VERSION}\`.
 
 | ZIP download | SHA-256 |
 | --- | --- |
@@ -154,7 +155,10 @@ ${chromeRows.join('\n')}`,
 
 await replaceSection(
 	'whisper.cpp',
-	`On Windows, [\`installWhisperCpp()\`](/docs/install-whisper-cpp/install-whisper-cpp) downloads this ZIP for whisper.cpp \`${whisper.version}\`. For other versions, it downloads \`whisper-bin-x64.zip\` from [whisper.cpp releases on GitHub](https://github.com/ggml-org/whisper.cpp/releases). On macOS and Linux, the installer builds whisper.cpp from source.
+	`### Windows
+
+For version ${whisper.version}, [\`installWhisperCpp()\`](/docs/install-whisper-cpp/install-whisper-cpp) downloads this ZIP.
+For other versions, it downloads \`whisper-bin-x64.zip\` from [whisper.cpp releases on GitHub](https://github.com/ggml-org/whisper.cpp/releases).
 
 | ZIP download | SHA-256 |
 | --- | --- |
@@ -167,7 +171,11 @@ await replaceSection(
 | --- | --- |
 ${whisperRows.join('\n')}
 
-</details>`,
+</details>
+
+### macOS and Linux
+
+The installer builds whisper.cpp from source.`,
 );
 
 const updated = sections

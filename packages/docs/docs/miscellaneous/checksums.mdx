@@ -6,9 +6,17 @@ hide_table_of_contents: true
 # Regenerate the Chrome and whisper.cpp sections with `bun run update-checksums`.
 ---
 
+# SHA-256 checksums <AvailableFrom v="4.0.552" />
+
+On this page, we publish hashes for binaries that Remotion is distributing.
+You can use them to verify you have downloaded a genuine copy of these binaries.
+
+For versions older than 4.0.552, we don't publish hashes. If hashes change, we will update this page.
+
 ## Chrome Headless Shell
 
-These hashes apply to the [Chrome Headless Shell](/docs/miscellaneous/chrome-headless-shell) ZIP files for `158.0.8127.2-remotion-v3` hosted on `remotion.media`.
+This is the [custom](/docs/shared-memory-capture) browser that Remotion downloads to render videos.
+The hashes below apply to `158.0.8127.2-remotion-v3`.
 
 | ZIP download                                                                                                    | SHA-256                                                            |
 | --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
@@ -21,18 +29,21 @@ These hashes apply to the [Chrome Headless Shell](/docs/miscellaneous/chrome-hea
 
 ## FFmpeg, FFprobe and the Remotion compositor
 
-To find `ffmpeg`, `ffprobe` and `remotion` (the compositor), open the folder for your platform on GitHub and select the tag that matches your installed Remotion version.
+To find `ffmpeg`, `ffprobe` and `remotion` (the compositor), open the link for your platform on GitHub and select the tag that matches your installed Remotion version.
 
 - macOS ([Apple silicon](https://github.com/remotion-dev/remotion/tree/main/packages/compositor-darwin-arm64), [Intel](https://github.com/remotion-dev/remotion/tree/main/packages/compositor-darwin-x64))
-- [Windows (x64)](https://github.com/remotion-dev/remotion/tree/main/packages/compositor-win32-x64-msvc)
+- Windows (x64) ([signed ZIP](https://github.com/remotion-dev/remotion/blob/main/packages/compositor/ffmpeg/windows-x64-signed.zip), [unsigned files](https://github.com/remotion-dev/remotion/tree/main/packages/compositor-win32-x64-msvc))
 - Linux with glibc ([x64](https://github.com/remotion-dev/remotion/tree/main/packages/compositor-linux-x64-gnu), [arm64](https://github.com/remotion-dev/remotion/tree/main/packages/compositor-linux-arm64-gnu))
 - Linux with musl ([x64](https://github.com/remotion-dev/remotion/tree/main/packages/compositor-linux-x64-musl), [arm64](https://github.com/remotion-dev/remotion/tree/main/packages/compositor-linux-arm64-musl))
 
-Signed Windows executables have different SHA-256 hashes from the unsigned files in Git.
+On Windows, compare the files installed by npm with the files inside the signed ZIP.
 
 ## whisper.cpp
 
-On Windows, [`installWhisperCpp()`](/docs/install-whisper-cpp/install-whisper-cpp) downloads this ZIP for whisper.cpp `1.5.5`. For other versions, it downloads `whisper-bin-x64.zip` from [whisper.cpp releases on GitHub](https://github.com/ggml-org/whisper.cpp/releases). On macOS and Linux, the installer builds whisper.cpp from source.
+### Windows
+
+For version 1.5.5, [`installWhisperCpp()`](/docs/install-whisper-cpp/install-whisper-cpp) downloads this ZIP.
+For other versions, it downloads `whisper-bin-x64.zip` from [whisper.cpp releases on GitHub](https://github.com/ggml-org/whisper.cpp/releases).
 
 | ZIP download                                                                                              | SHA-256                                                            |
 | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
@@ -57,3 +68,7 @@ On Windows, [`installWhisperCpp()`](/docs/install-whisper-cpp/install-whisper-cp
 | `whisper.dll`    | `f564bc8b35310a0c3221f570c0264e04567380acc24c31510f44e1ddcf51ab65` |
 
 </details>
+
+### macOS and Linux
+
+The installer builds whisper.cpp from source.

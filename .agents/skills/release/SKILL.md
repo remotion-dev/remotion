@@ -3,7 +3,7 @@ name: release
 description: Release a new Remotion version
 ---
 
-- Run the [Windows signing preflight](../sign-windows/SKILL.md#before-signing) for the compositor before creating an npm token or release tag. Stop if the check fails. Use the same signing environment for the tagged publish and any Windows package retry. The publish script signs automatically.
+- Run the [Windows signing preflight](../sign-windows/SKILL.md#before-signing) for the compositor before creating an npm token or release tag. Stop if the check fails. The check skips Azure when all current inputs match the signed ZIP. Keep the signing environment available until tagging in case the build changes.
 - Kill any `turbo` processes that might be running with SIGKILL
 - Before beginning the release, verify that gcloud is logged in by running `gcloud auth print-access-token >/dev/null`. If it fails, run `gcloud auth login`, then repeat the check. Do not continue with the release until the check succeeds.
 - Verify `aws sts get-caller-identity` uses the Lambda publishing account `678892195805`. If the session expired or uses another account, run `aws login` and select that account. The example project's `.env` uses the separate consumer account and cannot publish artifacts. The artifact publisher reads credentials from the AWS CLI; do not print or save exported credentials.
@@ -19,7 +19,7 @@ description: Release a new Remotion version
 - Run `bun run update-checksums` from the repository root before tagging. Review any changes to `packages/docs/docs/miscellaneous/checksums.mdx` against the Chrome and whisper.cpp manifests, then run `bun run update-checksums --check`. Resolve mismatches before `set-version.ts` commits the release. The compositor section links to GitHub and needs no per-release hashes.
 - Run `bun run build`
 - Run `npm view remotion version` to get the current version number
-- Run `bun set-version.ts <version>`, where <version> is the current version plus 1. If the exit code is not 0, abort the entire release process immediately. Do not pipe its output (e.g. into `tail`): the shell is zsh, so `$PIPESTATUS` is unavailable and the exit code gets lost. Redirect to a log file instead, then confirm the `v<version>` commit and tag exist.
+- Run `bun set-version.ts <version> --sign-windows`, where <version> is the current version plus 1. This rechecks the freshly built binaries, signs only changed inputs, and includes the verified ZIP in the release tag. Publishing and retries reuse that exact ZIP. If the exit code is not 0, abort the entire release process immediately. Do not pipe its output (e.g. into `tail`): the shell is zsh, so `$PIPESTATUS` is unavailable and the exit code gets lost. Redirect to a log file instead, then confirm the `v<version>` commit and tag exist.
 - Run `cd packages/example && sh runlambda.sh && cd ../..`. If this fails, abort the release.
 - Publish the public packages under a temporary npm dist-tag, then promote `latest` only after **every** package is installable. `validating` is [npm's automatic scan for ordinary publishes](https://github.blog/changelog/2026-07-28-npm-publish-time-malware-scanning-and-dual-use-metadata/), not a reason to use `npm stage`. Do not run `bun run release`: its current script publishes directly to `latest` and starts private publishing and Git pushes before the availability gate.
   - From the repository root, after `set-version.ts`, run:
