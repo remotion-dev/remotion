@@ -24,6 +24,7 @@ import {copySourcePathProvenance} from '../../helpers/rebase-source-request';
 import {
 	getPendingSequenceNodePathMutations,
 	hasSourceOnlyRemappings,
+	subscribeToSettledSequenceNodePathMutations,
 } from '../../helpers/sequence-node-path-mutations';
 import {acceptSequencePropsSourceVersion} from '../../helpers/sequence-props-source-version';
 import {reconcileCanvasDragPreviewStatuses} from '../canvas-drag-preview';
@@ -169,6 +170,23 @@ export const useSequencePropsSubscription = ({
 			subscription.current?.handle.release();
 			subscription.current = null;
 		},
+		[],
+	);
+
+	// Edits that apply without a Fast Refresh, or whose build is unchanged,
+	// emit no refresh event. Retry a cancelled read once every edit has settled.
+	const cancelledWhilePending = useRef(false);
+	useEffect(
+		() =>
+			subscribeToSettledSequenceNodePathMutations(() => {
+				if (
+					!cancelledWhilePending.current ||
+					getPendingSequenceNodePathMutations().length > 0
+				)
+					return;
+				cancelledWhilePending.current = false;
+				setRefreshToken((token) => token + 1);
+			}),
 		[],
 	);
 
@@ -324,9 +342,11 @@ export const useSequencePropsSubscription = ({
 				subscription.current = null;
 				if (getPendingSequenceNodePathMutations().length === 0)
 					setRefreshToken((token) => token + 1);
+				else cancelledWhilePending.current = true;
 			},
 		});
 
+		cancelledWhilePending.current = false;
 		subscription.current = {identity, sourceKey, effects, handle};
 	}, [
 		clientId,
