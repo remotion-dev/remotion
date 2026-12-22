@@ -40,6 +40,8 @@ export const KeyframeButton = () => {
     schema,
     key: 'style.opacity',
     propStatus,
+    optimisticValue: null,
+    defaultValue: 1,
     frame,
     durationInFrames,
   });
@@ -90,7 +92,7 @@ The `EditorLayer` of the sequence from [`controller.layers`](/docs/sdk/create-ed
 
 ### schema
 
-The interactivity schema of the element, from [`track.sequence.controls`](/docs/sdk/create-editor-controller#sequencecontrols), or of the effect. It decides whether the field can be keyframed and provides the default value of an unset prop. If several variants of an `enum` field contain the key, the first one is used, even if another variant is active.
+The interactivity schema of the element, from [`track.sequence.controls`](/docs/sdk/create-editor-controller#sequencecontrols), or of the effect. It decides whether the field can be keyframed.
 
 ### key
 
@@ -100,9 +102,13 @@ The schema key of the prop in dot notation, for example `'style.opacity'`.
 
 How the prop is written in the source, as returned by [`getEditorPropStatuses()`](/docs/sdk/get-editor-prop-statuses).
 
-### optimisticValue?
+### optimisticValue
 
 The value that you currently preview for the prop with [`controller.optimisticValues.set()`](/docs/sdk/create-editor-controller#set), or `null`. An added keyframe gets this value instead of the one in the source. Pass it if the button can be pressed while a new value is not saved yet.
+
+### defaultValue
+
+The value of the prop when it is not written in the source, usually the `default` of the schema field that your inspector shows. If the variants of an `enum` field use the same key with different defaults, pass the one of the active variant. With `null`, a prop that is not written in the source gets no keyframe.
 
 ### frame
 
@@ -134,7 +140,7 @@ The composition frame of the closest keyframe after `frame`, rounded to a whole 
 
 ### change
 
-An `EditorKeyframeChange`, or `null` when neither adding nor removing is possible, including outside the visible ranges of a callback. When `hasKeyframe` is `true`, its `operation` is `{type: 'remove', frame, valueWhenLastKeyframeDeleted: null}`; otherwise `{type: 'add', frame, value}` with the value the prop has at the frame: the [previewed value](#optimisticvalue), the interpolated value of a keyframed prop, the code value of a static prop, or the schema default. Font weights are normalized to numbers so they can be interpolated.
+An `EditorKeyframeChange`, or `null` when neither adding nor removing is possible, including outside the visible ranges of a callback. When `hasKeyframe` is `true`, its `operation` is `{type: 'remove', frame, valueWhenLastKeyframeDeleted: null}`; otherwise `{type: 'add', frame, value}` with the value the prop has at the frame: the [previewed value](#optimisticvalue), the interpolated value of a keyframed prop, the code value of a static prop, or [`defaultValue`](#defaultvalue) if the prop is not written in the source. Font weights are normalized to numbers so they can be interpolated.
 
 `frame` in the operation is in the frame clock of the interpolation. An `EditorKeyframeChange` carries `nodePathInfo` to resolve the node, the `effectIndex`, the `key`, the `schema` and the `operation`, which matches the `updates` entries of the codemods. Persist the change with [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes), or with [`updateEffectKeyframes()`](/docs/codemods/update-effect-keyframes) if `effectIndex` is not `null`.
 
