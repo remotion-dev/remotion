@@ -1,9 +1,17 @@
+export const scalePixelLengths = (value: string, zoom: number) =>
+	zoom === 1
+		? value
+		: value.replace(
+				/(-?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)px/gi,
+				(_, n) => Number(n) * zoom + 'px',
+			);
+
 type LengthPercentage = {
 	unit: '%' | 'px';
 	value: number;
 };
 
-export const splitAtTopLevel = (value: string, separator: ',' | ' ') => {
+export const splitAtTopLevel = (value: string, separator: ',' | ' ' | '/') => {
 	const parts: string[] = [];
 	let depth = 0;
 	let quote: string | null = null;
@@ -28,7 +36,7 @@ export const splitAtTopLevel = (value: string, separator: ',' | ' ') => {
 		if (value[i] === ')') depth--;
 		if (
 			depth === 0 &&
-			(separator === ',' ? value[i] === ',' : /\s/.test(value[i]))
+			(separator === ' ' ? /\s/.test(value[i]) : value[i] === separator)
 		) {
 			const part = value.slice(start, i).trim();
 			if (part) parts.push(part);

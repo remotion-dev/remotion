@@ -2,6 +2,33 @@ import {AbsoluteFill, useCurrentFrame} from 'remotion';
 
 const RoundedFills = () => {
 	const frame = useCurrentFrame();
+	if (frame === 8) {
+		return (
+			<AbsoluteFill style={{backgroundColor: '#e69049'}}>
+				{[0.25, 0.5, 0.75].map((offset, i) => (
+					<div
+						key={offset}
+						style={{
+							position: 'absolute',
+							left: 12 + offset,
+							top: 8 + i * 56 + offset,
+							width: 192,
+							height: 48,
+							borderRadius: 16,
+							backgroundColor: '#172034',
+							opacity: i === 1 ? 0.5 : 1,
+							color: 'white',
+							font: 'bold 24px/48px Arial',
+							textAlign: 'center',
+						}}
+					>
+						Title card
+					</div>
+				))}
+			</AbsoluteFill>
+		);
+	}
+
 	if (frame >= 4) {
 		return (
 			<AbsoluteFill style={{backgroundColor: '#223344'}}>
@@ -74,6 +101,6 @@ export const roundedFills = {
 	width: 220,
 	height: 176,
 	fps: 30,
-	durationInFrames: 8,
+	durationInFrames: 9,
 	component: RoundedFills,
 } as const;

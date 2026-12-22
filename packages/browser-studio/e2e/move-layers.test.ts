@@ -166,11 +166,30 @@ test('selected layers move together with their keyframes', async ({page}) => {
 
 	const selection = studio.getByText('2 sequences selected', {exact: true});
 	const snapLine = studio.locator('[data-timeline-snap-indicator]');
+	// The optimistic preview can already show the new positions while Fast
+	// Refresh is still replacing the layers' source subscriptions.
+	const editAndWaitForRefresh = async (edit: () => Promise<void>) => {
+		const body = studio.locator('body');
+		await body.evaluate((element) => {
+			element.removeAttribute('data-layers-refreshed');
+			window.addEventListener(
+				'remotion-react-refresh-finished',
+				() => {
+					element.setAttribute('data-layers-refreshed', 'true');
+				},
+				{once: true},
+			);
+		});
+		await edit();
+		await expect(body).toHaveAttribute('data-layers-refreshed', 'true');
+	};
+
 	const undo = async () => {
-		await page.keyboard.press('ControlOrMeta+z');
+		await editAndWaitForRefresh(() => page.keyboard.press('ControlOrMeta+z'));
 		await expect.poll(() => readSource(page)).toBe(source);
 		await expectClips(30, 50);
 		await expectLevels(30, 10);
+		await expectEditable(studio);
 	};
 
 	await clip(studio, 'First').click();
@@ -196,7 +215,7 @@ test('selected layers move together with their keyframes', async ({page}) => {
 		await dragBy(7);
 		await expectLevels(23, 3);
 		expect(await readSource(page)).toBe(source);
-		await page.mouse.up();
+		await editAndWaitForRefresh(() => page.mouse.up());
 		await expect.poll(() => readSource(page)).toBe(getSource(7));
 		await expectClips(37, 57);
 		await expectLevels(23, 3);
@@ -209,7 +228,7 @@ test('selected layers move together with their keyframes', async ({page}) => {
 		await dragBy(-29);
 		await expectClips(0, 20);
 		await expect(snapLine).toHaveCount(1);
-		await page.mouse.up();
+		await editAndWaitForRefresh(() => page.mouse.up());
 		await expect.poll(() => readSource(page)).toBe(getSource(-30));
 		await expectClips(0, 20);
 		await expect(snapLine).toHaveCount(0);
@@ -219,7 +238,7 @@ test('selected layers move together with their keyframes', async ({page}) => {
 	await test.step('the last layer keeps one frame in the composition', async () => {
 		const dragBy = await startDrag(page, studio, 'First');
 		await dragBy(160);
-		await page.mouse.up();
+		await editAndWaitForRefresh(() => page.mouse.up());
 		await expect.poll(() => readSource(page)).toBe(getSource(149));
 		await expect(selection).toBeVisible();
 		await undo();
