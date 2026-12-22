@@ -1,6 +1,7 @@
 type ControllerEvent = 'pause' | 'resume' | 'abort';
 
 export type WebRendererController = {
+	readonly signal: AbortSignal;
 	pause: () => void;
 	resume: () => void;
 	abort: () => void;
@@ -41,6 +42,9 @@ export const webRendererController = (): WebRendererController => {
 	};
 
 	const controller: WebRendererController = {
+		get signal() {
+			return abortController.signal;
+		},
 		pause: () => {
 			if (!finished && !abortController.signal.aborted) {
 				pauseRequested = true;

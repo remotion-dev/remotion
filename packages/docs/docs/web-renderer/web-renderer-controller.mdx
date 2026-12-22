@@ -10,10 +10,7 @@ crumb: '@remotion/web-renderer'
 Creates a controller to pause, resume or cancel a render.  
 Every [`renderMediaOnWeb()`](/docs/web-renderer/render-media-on-web#controller) call needs its own controller.
 
-```tsx twoslash title="Connect export controls to buttons"
-declare const pauseButton: HTMLButtonElement;
-declare const resumeButton: HTMLButtonElement;
-declare const cancelButton: HTMLButtonElement;
+```ts twoslash title="Start a render with a controller"
 const composition = {
   component: () => null,
   durationInFrames: 300,
@@ -27,28 +24,38 @@ const composition = {
 import {renderMediaOnWeb, webRendererController} from '@remotion/web-renderer';
 
 const controller = webRendererController();
-pauseButton.onclick = controller.pause;
-resumeButton.onclick = controller.resume;
-cancelButton.onclick = controller.abort;
-
-let cancelled = false;
-controller.addEventListener('abort', () => {
-  cancelled = true;
-});
 
 try {
   const {getBlob} = await renderMediaOnWeb({composition, controller});
   const blob = await getBlob();
 } catch (error) {
-  if (!cancelled) {
+  if (!controller.signal.aborted) {
     throw error;
   }
 }
 ```
 
+Pass the same controller to `<RenderControls>` while the render is in progress.
+
+```tsx twoslash title="RenderControls.tsx"
+import type {WebRendererController} from '@remotion/web-renderer';
+
+export const RenderControls = ({controller}: {controller: WebRendererController}) => (
+  <>
+    <button type="button" onClick={controller.pause}>Pause</button>
+    <button type="button" onClick={controller.resume}>Resume</button>
+    <button type="button" onClick={controller.abort}>Cancel</button>
+  </>
+);
+```
+
 ## Return value
 
-A [`WebRendererController`](/docs/web-renderer/types#webrenderercontroller) with the following methods.
+A [`WebRendererController`](/docs/web-renderer/types#webrenderercontroller) with the following property and methods.
+
+### `signal`
+
+A read-only [`AbortSignal`](https://developer.mozilla.org/en-US/docs/Web/API/AbortSignal). Its `aborted` property becomes `true` when [`controller.abort()`](#abort) or the external [`signal`](/docs/web-renderer/render-media-on-web#signal) cancels the render.
 
 ### `pause()`
 

@@ -321,7 +321,7 @@ _object_ <TsType type="WebRendererController" source="@remotion/web-renderer" hr
 
 Pass a new [`webRendererController()`](/docs/web-renderer/web-renderer-controller) for each render to pause, resume or cancel it.
 
-If both `controller` and [`signal`](#signal) are set, either can cancel the render.
+If both `controller` and [`signal`](#signal) are set, either can cancel the render. Check [`controller.signal.aborted`](/docs/web-renderer/web-renderer-controller#signal) to detect cancellation from either source.
 
 ### `signal?`
 
