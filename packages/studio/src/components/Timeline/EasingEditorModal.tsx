@@ -578,6 +578,10 @@ export const EasingCurveEditor: React.FC<{
 	const [spring, setSpring] = useState(
 		() => getTimelineKeyframeEasingFields(initialEasing).spring,
 	);
+	const initialBezier = useMemo(
+		() => getTimelineKeyframeEasingFields(initialEasing).bezier,
+		[initialEasing],
+	);
 	const bezierRef = useRef(bezier);
 	const springRef = useRef(spring);
 	const stopPointerSession = useRef<(() => void) | null>(null);
@@ -1088,8 +1092,8 @@ export const EasingCurveEditor: React.FC<{
 										setCoordinate(0, 'y', value, true)
 									}
 									onTextChange={() => undefined}
-									min={Math.min(Y_MIN, bezier[1])}
-									max={Math.max(Y_MAX, bezier[1])}
+									min={Math.min(Y_MIN, initialBezier[1])}
+									max={Math.max(Y_MAX, initialBezier[1])}
 									step={0.01}
 									formatter={formatNumber}
 									rightAlign={false}
@@ -1138,8 +1142,8 @@ export const EasingCurveEditor: React.FC<{
 										setCoordinate(1, 'y', value, true)
 									}
 									onTextChange={() => undefined}
-									min={Math.min(Y_MIN, bezier[3])}
-									max={Math.max(Y_MAX, bezier[3])}
+									min={Math.min(Y_MIN, initialBezier[3])}
+									max={Math.max(Y_MAX, initialBezier[3])}
 									step={0.01}
 									formatter={formatNumber}
 									rightAlign={false}

@@ -71,7 +71,7 @@ test('typing one bezier value keeps the other values outside the graph as writte
 	});
 });
 
-test('confirming a bezier value outside the graph without changing it keeps it', async () => {
+test('confirming an unchanged bezier value outside the graph keeps it, an edited one is clamped', async () => {
 	const {view, commitEasing} = renderEditor({
 		type: 'bezier',
 		x1: 0.2,
@@ -100,5 +100,29 @@ test('confirming a bezier value outside the graph without changing it keeps it',
 		y1: -4,
 		x2: 0.8,
 		y2: 5,
+	});
+
+	fireEvent.click(view.getByRole('button', {name: 'Y2: 5'}));
+	await act(async () => {});
+	const y2Input = view.getByRole('textbox', {name: 'Y2'});
+	fireEvent.keyDown(y2Input, {key: 'ArrowDown'});
+	fireEvent.keyDown(y2Input, {key: 'Enter'});
+	await act(async () => {});
+
+	fireEvent.click(view.getByRole('button', {name: 'Y1: -4'}));
+	await act(async () => {});
+	const y1Input = view.getByRole('textbox', {name: 'Y1'});
+	fireEvent.keyDown(y1Input, {key: 'ArrowUp'});
+	fireEvent.keyDown(y1Input, {key: 'Enter'});
+	await act(async () => {});
+
+	expect(view.getByRole('button', {name: 'Y1: -2'})).toBeTruthy();
+	expect(view.getByRole('button', {name: 'Y2: 3'})).toBeTruthy();
+	expect(commitEasing).toHaveBeenLastCalledWith({
+		type: 'bezier',
+		x1: 0.2,
+		y1: -2,
+		x2: 0.8,
+		y2: 3,
 	});
 });
