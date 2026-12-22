@@ -202,6 +202,10 @@ export const compose = async ({
 	}
 
 	const {nextNode, skipChildren, takeEnteredPlane} = createPaintOrderTraversal({
+		projectedOrigin:
+			internalState.projectedOrigin?.root === element
+				? internalState.projectedOrigin
+				: null,
 		interleavedGroups,
 		visibility: internalState.visibility,
 		treeWalker,
