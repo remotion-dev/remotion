@@ -47,10 +47,18 @@ const Ellipsis = () => {
 												backgroundColor: '#a93260',
 												borderRadius: 10,
 												...{cornerShape: 'bevel'},
+												boxDecorationBreak: 'clone',
+												padding: '0 8px',
 											}
 										: undefined
 								}
 							>
+								{kind === 'inline-block' ? (
+									<>
+										Watch
+										<br />
+									</>
+								) : null}
 								{title}
 							</span>
 						) : kind === 'link' ? (
