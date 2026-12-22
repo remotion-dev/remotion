@@ -593,7 +593,14 @@ export const drawBackdropBlur = async ({
 		source: context.canvas,
 	});
 	if (!plan) return false;
-	const source = projectBackdrop(plane, colorState, context.canvas, scale);
+	// An untransformed mask paints into an empty layer. Read the backdrop
+	// directly from the parent without a WebGL projection or another texture.
+	const parent = plane && plane.matrix.isIdentity && scale === 1 ? plane : null;
+	const source = parent
+		? parent.canvas
+		: projectBackdrop(plane, colorState, context.canvas, scale);
+	const sourceLeft = parent ? left + parent.rect.x - parent.parent.x : left;
+	const sourceTop = parent ? top + parent.rect.y - parent.parent.y : top;
 	if (!source) return false;
 	const {x, y, padding} = plan;
 	// Apply leading color operations before the first downsampling step.
@@ -603,8 +610,8 @@ export const drawBackdropBlur = async ({
 	const reduceColor = x.factor > 1 || y.factor > 1;
 	using reduced = reduceBackdrop({
 		source,
-		left,
-		top,
+		left: sourceLeft,
+		top: sourceTop,
 		width,
 		height,
 		x,
@@ -622,8 +629,8 @@ export const drawBackdropBlur = async ({
 	using mirrored = mirrorBackdrop({
 		clipFarEdges,
 		source: reduced.input,
-		left: reduced.input === source ? left : 0,
-		top: reduced.input === source ? top : 0,
+		left: reduced.input === source ? sourceLeft : 0,
+		top: reduced.input === source ? sourceTop : 0,
 		width: x.size,
 		height: y.size,
 		padding,

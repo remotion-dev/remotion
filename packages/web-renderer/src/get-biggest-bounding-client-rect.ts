@@ -1,3 +1,9 @@
+import {Internals} from 'remotion';
+import {
+	calculateObjectFit,
+	getVisibleOverflow,
+	parseObjectFit,
+} from './drawing/calculate-object-fit';
 import {
 	calculateTransforms,
 	getIndividualTranslateZ,
@@ -21,6 +27,7 @@ import {
 	getGeneratedOverflow,
 	hasGeneratedBoxes,
 } from './drawing/generated-boxes';
+import {getContentBox} from './drawing/get-padding-box';
 import {MAX_SCALE_FACTOR} from './drawing/get-pretransform-rect';
 import {
 	canApplyCssTransforms,
@@ -260,6 +267,61 @@ const getInkPadding = (
 	};
 };
 
+const getFittedInk = (
+	root: Element,
+	node: HTMLImageElement | HTMLCanvasElement,
+	style: CSSStyleDeclaration,
+	rect: DOMRect,
+) => {
+	const visibleOverflow = getVisibleOverflow(
+		style,
+		node.ownerDocument.defaultView?.navigator.userAgent ?? '',
+	);
+	if (!visibleOverflow) return null;
+	const intrinsicSize =
+		node instanceof HTMLImageElement
+			? {width: node.naturalWidth, height: node.naturalHeight}
+			: node;
+	if (!intrinsicSize.width || !intrinsicSize.height) return null;
+
+	// The root transform is applied when compositing the entire layer.
+	const plane =
+		node === root
+			? {rect, matrix: new DOMMatrix()}
+			: measureInkPlane(root, node, null);
+	if (!plane?.matrix.is2D) return null;
+	const zoom = node.currentCSSZoom ?? 1;
+	const containerSize = getContentBox(plane.rect, style, zoom);
+	if (containerSize.width <= 0 || containerSize.height <= 0) return null;
+	const {destX, destY, destWidth, destHeight} = calculateObjectFit({
+		frameSize:
+			node instanceof HTMLCanvasElement
+				? (Internals.videoCanvasFrameSizes.get(node) ?? null)
+				: null,
+		objectFit: parseObjectFit(style.objectFit),
+		objectPosition: style.objectPosition,
+		visibleOverflow,
+		quantizePosition: null,
+		snapOrigin: null,
+		contentOffset: null,
+		zoom,
+		intrinsicSize,
+		containerSize,
+	});
+	if (destWidth <= 0 || destHeight <= 0) return null;
+	if (
+		destX >= plane.rect.left &&
+		destY >= plane.rect.top &&
+		destX + destWidth <= plane.rect.right &&
+		destY + destHeight <= plane.rect.bottom
+	)
+		return null;
+	return transformDOMRect({
+		matrix: plane.matrix,
+		rect: new DOMRect(destX, destY, destWidth, destHeight),
+	});
+};
+
 // A local axis need not line up with the capture axes under transforms.
 const hasTransformedAncestorOrSelf = (element: Element) => {
 	for (let node: Element | null = element; node; node = node.parentElement) {
@@ -278,7 +340,7 @@ export const getBiggestBoundingClientRect = (
 		includePaintOutsets,
 		filterRoot: inheritedFilterRoot,
 	}: {
-		scope: 'root' | 'subtree' | 'projected-subtree';
+		scope: 'root' | 'subtree' | 'rotated-subtree' | 'projected-subtree';
 		includePaintOutsets: boolean;
 		filterRoot: Element | null;
 	},
@@ -367,6 +429,17 @@ export const getBiggestBoundingClientRect = (
 			boxless || transparentWrapper
 				? null
 				: currentElement.getBoundingClientRect();
+		// Isolated layers must also contain the visible part of a fitted bitmap.
+		if (
+			rect &&
+			includePaintOutsets &&
+			(currentElement instanceof HTMLImageElement ||
+				currentElement instanceof HTMLCanvasElement)
+		) {
+			const ink = getFittedInk(element, currentElement, computedStyle, rect);
+			if (ink) rect = getWiderRect({firstRect: rect, secondRect: ink});
+		}
+
 		// A scaled SVG can paint beyond its layout bounds when Chromium
 		// aligns the viewport before applying a descendant transform.
 		if (
@@ -449,7 +522,7 @@ export const getBiggestBoundingClientRect = (
 						: textRect;
 					// A projected layer rounds the union after moving it to the raster grid.
 					rect = rect
-						? scope === 'projected-subtree'
+						? scope === 'rotated-subtree' || scope === 'projected-subtree'
 							? getWiderRect({firstRect: rect, secondRect: ink})
 							: getWiderRectAndExpand({firstRect: rect, secondRect: ink})
 						: ink;

@@ -316,6 +316,7 @@ export const prepareFittedCanvases = (
 			const top = box.top + borderY;
 			const fit = calculateObjectFit({
 				frameSize,
+				visibleOverflow: null,
 				quantizePosition: null,
 				objectFit,
 				objectPosition: style.objectPosition,
