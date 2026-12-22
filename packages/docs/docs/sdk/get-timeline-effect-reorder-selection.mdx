@@ -6,7 +6,7 @@ crumb: '@remotion/sdk'
 
 # getTimelineEffectReorderSelection()
 
-Returns the positions of the [effects](/docs/sdk/effects) that move together when one effect is dragged or moved with a button. If the effect is selected, the selected effects of its layer move. Otherwise, only the effect moves.
+Returns the positions of the [effects](/docs/sdk/effects) that move together when one effect is dragged or moved with a button. If the effect is selected, the selected effects of its layer move. Otherwise, only the effect moves. If one of them cannot be moved, nothing moves.
 
 :::warning
 
@@ -16,19 +16,21 @@ _Experimental API_: This package is not stable. Its public API may change withou
 
 ```ts twoslash title="move-effect-up.ts"
 // @moduleResolution: bundler
-import {reorderEffects, type CodemodProject} from '@remotion/codemods';
-import {
-  getEditorSequenceReorderInsertionIndex,
-  getTimelineEffectReorderSelection,
-  type EditorSelectionItem,
-} from '@remotion/sdk';
+import {getNodeProps, reorderEffects, type CodemodProject} from '@remotion/codemods';
+import {getEditorSequenceReorderInsertionIndex, getTimelineEffectReorderSelection, type EditorSelectionItem} from '@remotion/sdk';
 
-export const moveEffectUp = (
-  project: CodemodProject,
-  effect: Extract<EditorSelectionItem, {type: 'sequence-effect'}>,
-  selectedItems: readonly EditorSelectionItem[],
-) => {
-  const sourceIndexes = getTimelineEffectReorderSelection({draggedItem: effect, selectedItems});
+export const moveEffectUp = (project: CodemodProject, effect: Extract<EditorSelectionItem, {type: 'sequence-effect'}>, selectedItems: readonly EditorSelectionItem[]) => {
+  const {absolutePath, nodePath} = effect.nodePathInfo.sequenceSubscriptionKey;
+  const {effects} = getNodeProps({project, node: {filePath: absolutePath, nodePath}, keys: []});
+  const sourceIndexes = getTimelineEffectReorderSelection({
+    draggedItem: effect,
+    selectedItems,
+    effects: effects.map((entry) => ({canReorder: entry.canUpdate})),
+  });
+  if (sourceIndexes === null) {
+    return null;
+  }
+
   const toIndex = getEditorSequenceReorderInsertionIndex({
     sourceIndexes,
     targetIndex: Math.min(...sourceIndexes) - 1,
@@ -38,7 +40,6 @@ export const moveEffectUp = (
     return null;
   }
 
-  const {absolutePath, nodePath} = effect.nodePathInfo.sequenceSubscriptionKey;
   return reorderEffects({
     project,
     effects: sourceIndexes.map((effectIndex) => ({filePath: absolutePath, nodePath, effectIndex})),
@@ -47,7 +48,7 @@ export const moveEffectUp = (
 };
 ```
 
-[`getEditorSequenceReorderInsertionIndex()`](/docs/sdk/get-editor-sequence-reorder-insertion-index) returns `null` if the effects are already at the top. Check with [`getNodeProps()`](/docs/codemods/get-node-props) that the moved effects can be changed, as for [deleting](/docs/sdk/get-timeline-effect-deletion).
+[`getEditorSequenceReorderInsertionIndex()`](/docs/sdk/get-editor-sequence-reorder-insertion-index) returns `null` if the effects are already at the top.
 
 ## Parameters
 
@@ -61,9 +62,15 @@ The effect that is dragged or moved, as a `sequence-effect` selection item. It d
 
 The current selection, such as `controller.selection.getSnapshot().selectedItems`.
 
+### effects
+
+The effects of the layer of `draggedItem`, each with `canReorder`: whether it can be moved. Pass `canUpdate` of the `effects` that [`getNodeProps()`](/docs/codemods/get-node-props) returns.
+
 ## Return value
 
 The positions of the effects to move in their `effects` array, sorted and each once. Only selected effects of the layer of `draggedItem` are included.
+
+`null` if one of these effects cannot be moved. Then the drag is refused as a whole, so that a selection is never split.
 
 ## Compatibility
 

@@ -927,4 +927,36 @@ export const experts: Expert[] = [
 			</div>
 		),
 	},
+	{
+		slug: 'shuvo-anirban-roy',
+		name: 'Shuvo Anirban Roy',
+		image: '/img/freelancers/shuvo.png',
+		website: 'https://www.shuvoanirbanroy.com',
+		x: 'anirban_shuvo',
+		github: 'neutral-Stage',
+		linkedin: 'in/shuvo-anirban-roy/',
+		email: 'anirbanroy691@gmail.com',
+		videocall: 'https://calendly.com/anirbanroy691/30min',
+		discord: null,
+		since: new Date('2026-12-22').getTime(),
+		description: (
+			<div>
+				Senior full-stack developer (10+ years in React, Next.js, TypeScript,
+				and Node.js) building programmatic video systems, AI workflows, and
+				CMS-backed web apps for founders and agencies. Creator of{' '}
+				<a
+					target={'_blank'}
+					href="https://github.com/neutral-Stage/remotion-captioneer"
+				>
+					remotion-captioneer
+				</a>
+				, an open-source drop-in animated captions library for Remotion with
+				word-level audio sync. Check out my{' '}
+				<a target={'_blank'} href="https://www.shuvoanirbanroy.com/">
+					2026 showreel (built in Remotion) and portfolio
+				</a>
+				. Available for freelance and contract work.
+			</div>
+		),
+	},
 ];

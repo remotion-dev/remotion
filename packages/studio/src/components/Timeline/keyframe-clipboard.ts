@@ -26,6 +26,7 @@ import {
 	getLayerKeyframeTiming,
 	getKeyframeRanges,
 	getStudioSequencePropStatus,
+	withKeyframeTiming,
 } from './sequence-keyframe-timing';
 import type {TimelineSelection} from './TimelineSelection';
 
@@ -164,10 +165,12 @@ const resolveKeyframeField = ({
 		nodePath,
 		effectIndex: identity.effectIndex,
 	});
-	const effectPropStatus =
+	const effectPropStatus = withKeyframeTiming(
 		effectStatus.type === 'can-update-effect'
-			? effectStatus.props?.[identity.fieldKey]
-			: null;
+			? (effectStatus.props?.[identity.fieldKey] ?? null)
+			: null,
+		getLayerKeyframeTiming(track.sequence),
+	);
 	if (!effect || !effectPropStatus || effectPropStatus.status === 'computed') {
 		return null;
 	}

@@ -231,6 +231,7 @@ const Value: React.FC<{
 				// generation before another edit derives its relative timing.
 				retiming.commit();
 				return saveSequencePropsWithResult({
+					effectChanges: null,
 					addedKeyframes: null,
 					movedKeyframes: null,
 					changes: [
@@ -502,6 +503,7 @@ const TimelineSequenceKeyframedValueUnmemoized: React.FC<
 			);
 			return saveSequencePropsWithResult({
 				changes: [],
+				effectChanges: null,
 				addedKeyframes: [
 					{
 						fileName,
@@ -686,7 +688,11 @@ export const TimelineSequencePropItem: React.FC<{
 	}, [getDragOverrides, nodePath, field.key]);
 
 	const keyframable =
-		!(propStatus?.status === 'static' && propStatus.canKeyframe === false) &&
+		!(
+			propStatus?.status === 'static' &&
+			propStatus.canKeyframe === false &&
+			propStatus.keyframeUnavailableReason === undefined
+		) &&
 		isSchemaFieldKeyframable({
 			schema,
 			key: field.key,
@@ -737,11 +743,7 @@ export const TimelineSequencePropItem: React.FC<{
 		[schema, field.fieldSchema, field.key, propStatus],
 	);
 
-	const canShowReset =
-		previewServerState.type === 'connected' &&
-		(reset.canReset ||
-			reset.reason === 'already-default' ||
-			reset.reason === 'keyframed');
+	const canReset = previewServerState.type === 'connected' && reset.canReset;
 
 	const onReset = useCallback(() => {
 		if (!reset.canReset || previewServerState.type !== 'connected') {
@@ -782,6 +784,7 @@ export const TimelineSequencePropItem: React.FC<{
 		unstable_batchedUpdates(() => {
 			retiming.commit();
 			return saveSequencePropsWithResult({
+				effectChanges: null,
 				addedKeyframes: null,
 				movedKeyframes: null,
 				changes,
@@ -850,7 +853,7 @@ export const TimelineSequencePropItem: React.FC<{
 				keyHint: null,
 				label: 'Reset',
 				leftItem: null,
-				disabled: !canShowReset,
+				disabled: !canReset,
 				onClick: onReset,
 				quickSwitcherLabel: null,
 				subMenu: null,
@@ -858,7 +861,7 @@ export const TimelineSequencePropItem: React.FC<{
 			},
 		];
 	}, [
-		canShowReset,
+		canReset,
 		dragOverrideValue,
 		field.fieldSchema.default,
 		field.key,

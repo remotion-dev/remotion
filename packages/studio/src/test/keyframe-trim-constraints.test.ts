@@ -728,6 +728,7 @@ export const App = ({offset, getDuration}) => <Sequence from={offset} trimBefore
 		] = {
 			canUpdate: true,
 			durationDependentKeyframes: null,
+			effectsSource: 'editable',
 			effects: [],
 			props: {
 				durationInFrames: {

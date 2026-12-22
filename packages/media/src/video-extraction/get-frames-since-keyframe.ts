@@ -1,7 +1,13 @@
-import type {InputAudioTrack, InputFormat, Source} from 'mediabunny';
+import type {
+	InputAudioTrack,
+	InputFormat,
+	Source,
+	SourceRequest,
+} from 'mediabunny';
 import {
 	ALL_FORMATS,
 	AudioSampleSink,
+	CustomPathedSource,
 	EncodedPacketSink,
 	Input,
 	MATROSKA,
@@ -15,10 +21,13 @@ import {canBrowserUseWebGl2} from '../browser-can-use-webgl2';
 import {getDurationOrCompute} from '../get-duration-or-compute';
 import {resolveAudioTrack} from '../helpers/resolve-audio-track';
 import {isNetworkError} from '../is-type-of-error';
-import {getMaxSourceCacheSize} from '../max-cache-size';
+import {
+	getMaxSourceCacheSize,
+	getMaxSourceCacheSizeFromBudget,
+} from '../max-cache-size';
 import {makeOfflineMediaFetch} from '../offline-media-fetch';
 import type {MediaRequestInit} from '../request-init';
-import {resolveRequestInit} from '../request-init';
+import {normalizeMediaHeaders, resolveRequestInit} from '../request-init';
 import {rememberActualMatroskaTimestamps} from './remember-actual-matroska-timestamps';
 
 type VideoSinks = {
@@ -51,6 +60,7 @@ export type VideoSinkResult =
 
 export const makeSinks = ({
 	src,
+	maxCacheSize,
 	logLevel,
 	credentials,
 	requestInit,
@@ -58,6 +68,7 @@ export const makeSinks = ({
 	onReadCacheBytesChanged,
 }: {
 	src: string;
+	maxCacheSize: number;
 	logLevel: LogLevel;
 	credentials: RequestCredentials | undefined;
 	requestInit: MediaRequestInit | undefined;
@@ -66,10 +77,31 @@ export const makeSinks = ({
 }) => {
 	const resolvedRequestInit = resolveRequestInit({credentials, requestInit});
 	const recovery = makeOfflineMediaFetch(onOfflineWait);
-	const maxSourceCacheSize = getMaxSourceCacheSize(logLevel);
-	const input = new Input({
-		formats: ALL_FORMATS,
-		source: new UrlSource(src, {
+
+	const windowLimit = getMaxSourceCacheSize(logLevel);
+
+	// A blob URL can be an HLS playlist with remote segments. Apply the smaller
+	// web render budget only to the blob. If a segment server ignores Range,
+	// Mediabunny cannot reread evicted bytes when the video loops or seeks.
+	const rootLimit = src.startsWith('blob:')
+		? Math.min(windowLimit, getMaxSourceCacheSizeFromBudget(maxCacheSize))
+		: windowLimit;
+	const getSourceLimit = (isRoot: boolean) =>
+		isRoot ? rootLimit : windowLimit;
+
+	const makeUrlSource = ({path, isRoot}: SourceRequest) => {
+		let init = resolvedRequestInit;
+		if (!isRoot && init?.headers) {
+			// UrlSource normally strips the root byte range from HLS requests.
+			init = {
+				...init,
+				headers: normalizeMediaHeaders(init.headers)?.filter(
+					([name]) => name !== 'range',
+				),
+			};
+		}
+
+		return new UrlSource(path, {
 			fetchFn: recovery.fetchFn,
 			handleUnhandledError: (error) => {
 				Internals.Log.warn(
@@ -78,9 +110,18 @@ export const makeSinks = ({
 					error,
 				);
 			},
-			maxCacheSize: maxSourceCacheSize,
-			...(resolvedRequestInit ? {requestInit: resolvedRequestInit} : undefined),
-		}),
+			maxCacheSize: getSourceLimit(isRoot),
+			requestInit: init,
+		});
+	};
+
+	// UrlSource would pass the root's cache limit to every HLS segment.
+	const input = new Input({
+		formats: ALL_FORMATS,
+		source:
+			rootLimit < windowLimit
+				? new CustomPathedSource(src, makeUrlSource)
+				: makeUrlSource({path: src, isRoot: true}),
 	});
 	let readCacheBytes = 0;
 	let disposed = false;
@@ -98,16 +139,17 @@ export const makeSinks = ({
 		const released = new FinalizationRegistry<{bytes: number}>(({bytes}) => {
 			adjust(-bytes);
 		});
-		input.on('source', ({source}) => {
+		input.on('source', ({source, isRoot}) => {
 			if (observed.has(source)) {
 				return;
 			}
 
 			observed.add(source);
+			const limit = getSourceLimit(isRoot);
 			const estimate = {bytes: 0};
 			released.register(source, estimate);
 			source.on('read', ({start, end}) => {
-				const next = Math.min(maxSourceCacheSize, estimate.bytes + end - start);
+				const next = Math.min(limit, estimate.bytes + end - start);
 				const change = next - estimate.bytes;
 				if (change > 0) {
 					estimate.bytes = next;

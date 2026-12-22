@@ -1276,6 +1276,22 @@ const RegularSequenceRefForwardingFunction: React.ForwardRefRenderFunction<
 		loopBehavior,
 		frame: absoluteFrame,
 	});
+	if (
+		parentDormant ||
+		parentSequence?.premounting ||
+		parentSequence?.postmounting ||
+		props._remotionInternalIsPremounting ||
+		props._remotionInternalIsPostmounting
+	) {
+		// A hidden sequence is frozen at a frame that moves with its playbackRate,
+		// and React does not run layout effects inside a hidden <Activity>.
+		lastPlaybackRate.current = {
+			playbackRate,
+			loopBehavior,
+			frame: absoluteFrame,
+		};
+	}
+
 	if (loopBehavior !== 'repeat' && loopBehavior !== 'extend') {
 		throw new TypeError(
 			'The "loopBehavior" prop must be "repeat" or "extend".',

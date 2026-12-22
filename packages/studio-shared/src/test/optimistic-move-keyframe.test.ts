@@ -8,6 +8,7 @@ import {
 
 const previous: CanUpdateSequencePropsResponse<number> = {
 	durationDependentKeyframes: null,
+	effectsSource: 'editable',
 	canUpdate: true,
 	props: {
 		scale: {
@@ -24,6 +25,7 @@ const previous: CanUpdateSequencePropsResponse<number> = {
 			clamping: {left: 'extend', right: 'extend'},
 			posterize: undefined,
 			output: undefined,
+			outputType: null,
 		},
 	},
 	effects: [
@@ -46,6 +48,7 @@ const previous: CanUpdateSequencePropsResponse<number> = {
 					clamping: {left: 'extend', right: 'extend'},
 					posterize: undefined,
 					output: undefined,
+					outputType: null,
 				},
 			},
 		},
@@ -101,6 +104,101 @@ test('optimisticMoveSequenceKeyframes resorts when moving past an adjacent keyfr
 		{frame: 40, value: 3},
 	]);
 	expect(status.easing).toEqual([{type: 'linear'}, {type: 'linear'}]);
+});
+
+test('optimisticMoveSequenceKeyframes keeps the easing with its line when the line moves past a keyframe', () => {
+	const bezier = {type: 'bezier', x1: 0.42, y1: 0, x2: 1, y2: 1} as const;
+	const scale = previous.canUpdate ? previous.props.scale : null;
+	if (!scale || scale.status !== 'keyframed') {
+		throw new Error('expected keyframed status');
+	}
+
+	const updated = optimisticMoveSequenceKeyframes({
+		videoConfigValues: null,
+		previous: {
+			...previous,
+			props: {
+				scale: {
+					...scale,
+					keyframes: [
+						{frame: 0, value: 0},
+						{frame: 20, value: 30},
+						{frame: 60, value: 60},
+						{frame: 100, value: 100},
+					],
+					easing: [bezier, {type: 'linear'}, {type: 'linear'}],
+				},
+			},
+		},
+		keyframes: [
+			{fieldKey: 'scale', fromFrame: 0, toFrame: 70},
+			{fieldKey: 'scale', fromFrame: 20, toFrame: 90},
+		],
+	});
+
+	if (!updated.canUpdate) {
+		throw new Error('expected updateable sequence');
+	}
+
+	const status = updated.props.scale;
+	if (!status || status.status !== 'keyframed') {
+		throw new Error('expected keyframed status');
+	}
+
+	expect(status.keyframes).toEqual([
+		{frame: 60, value: 60},
+		{frame: 70, value: 0},
+		{frame: 90, value: 30},
+		{frame: 100, value: 100},
+	]);
+	expect(status.easing).toEqual([{type: 'linear'}, bezier, {type: 'linear'}]);
+});
+
+test('optimisticMoveSequenceKeyframes keeps the easing of a line that did not move when the last keyframe moves to the front', () => {
+	const first = {type: 'bezier', x1: 0.1, y1: 0, x2: 1, y2: 1} as const;
+	const second = {type: 'bezier', x1: 0.2, y1: 0, x2: 1, y2: 1} as const;
+	const third = {type: 'bezier', x1: 0.3, y1: 0, x2: 1, y2: 1} as const;
+	const scale = previous.canUpdate ? previous.props.scale : null;
+	if (!scale || scale.status !== 'keyframed') {
+		throw new Error('expected keyframed status');
+	}
+
+	const updated = optimisticMoveSequenceKeyframes({
+		videoConfigValues: null,
+		previous: {
+			...previous,
+			props: {
+				scale: {
+					...scale,
+					keyframes: [
+						{frame: 0, value: 0},
+						{frame: 20, value: 30},
+						{frame: 60, value: 60},
+						{frame: 100, value: 100},
+					],
+					easing: [first, second, third],
+				},
+			},
+		},
+		keyframes: [{fieldKey: 'scale', fromFrame: 100, toFrame: 10}],
+	});
+
+	if (!updated.canUpdate) {
+		throw new Error('expected updateable sequence');
+	}
+
+	const status = updated.props.scale;
+	if (!status || status.status !== 'keyframed') {
+		throw new Error('expected keyframed status');
+	}
+
+	expect(status.keyframes).toEqual([
+		{frame: 0, value: 0},
+		{frame: 10, value: 100},
+		{frame: 20, value: 30},
+		{frame: 60, value: 60},
+	]);
+	expect(status.easing).toEqual([first, third, second]);
 });
 
 test('optimisticMoveSequenceKeyframes replaces an existing keyframe', () => {

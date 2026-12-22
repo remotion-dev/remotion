@@ -3,6 +3,7 @@
 import type { EditorSequencePropChange } from "@remotion/sdk";
 import { resolveCompositionComponent } from "@remotion/codemods";
 import type { SourceFileEdit } from "../project/source-files";
+import { getPreviewInputProps } from "./resolve-props-tokens";
 import React, {
   useCallback,
   useEffect,
@@ -198,7 +199,12 @@ export const Editor: React.FC<{
       activeComposition
         ? {
             compositionId: activeComposition.id,
-            inputProps: state.propsOverride ?? {},
+            inputProps: state.propsOverride
+              ? getPreviewInputProps({
+                  propsOverride: state.propsOverride,
+                  defaultProps: activeComposition.defaultProps,
+                })
+              : {},
           }
         : null,
     [activeComposition, state.propsOverride],
@@ -292,6 +298,10 @@ export const Editor: React.FC<{
     dispatch,
     playback,
   });
+
+  useEffect(() => {
+    actions.selectDuplicatedLayers();
+  }, [actions, layers, state.appliedFiles, state.files]);
 
   useEffect(() => {
     if (process.env.NODE_ENV !== "development") {

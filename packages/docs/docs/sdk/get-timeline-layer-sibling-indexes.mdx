@@ -1,0 +1,49 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-get-timeline-layer-sibling-indexes.png
+title: getTimelineLayerSiblingIndexes()
+crumb: '@remotion/sdk'
+---
+
+# getTimelineLayerSiblingIndexes()
+
+Returns the position of each [layer](/docs/sdk/layers) among the layers with the same parent. This is the `siblingIndex` that [`getTimelineLayerReorderSources()`](/docs/sdk/get-timeline-layer-reorder-sources) and [`getTimelineLayerReorderTarget()`](/docs/sdk/get-timeline-layer-reorder-target) take.
+
+:::warning
+
+_Experimental API_: This package is not stable. Its public API may change without a major version bump.
+
+:::
+
+```ts twoslash title="timeline-rows.ts"
+// @moduleResolution: bundler
+import {getTimelineLayerSiblingIndexes, type EditorLayer, type TimelineLayerReorderRow} from '@remotion/sdk';
+
+export const getTimelineRows = (layers: readonly EditorLayer[]): TimelineLayerReorderRow[] => {
+  const siblingIndexes = getTimelineLayerSiblingIndexes({layers});
+  return layers.map((track, index) => ({track, siblingIndex: siblingIndexes[index]}));
+};
+```
+
+A layer counts among the layers of its `sequence.parent`, also if other layers are shown between them, for example the children of a layer.
+
+## Parameters
+
+An object with the following properties:
+
+### layers
+
+The layers of the timeline, in the order of their rows.
+
+## Return value
+
+An array of numbers, one for each entry of `layers` and in the same order. The first layer of each parent has the index `0`.
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs="" bun="" serverlessFunctions="" clientSideRendering={false} serverSideRendering player studio="" hideServers />
+
+## See also
+
+- [`getTimelineLayerReorderSources()`](/docs/sdk/get-timeline-layer-reorder-sources)
+- [`getTimelineLayerReorderTarget()`](/docs/sdk/get-timeline-layer-reorder-target)
+- [Layers](/docs/sdk/layers)

@@ -9,15 +9,16 @@ export type NativePngComparison = {
 	diff: string | null;
 };
 
-const emptyDiffs = new Map<string, string>();
-
 export const compareNativePngs = (
 	reference: string,
 	actual: string,
 	createDiff: boolean,
 ): NativePngComparison => {
 	const expected = PNG.sync.read(Buffer.from(reference, 'base64'));
-	const received = PNG.sync.read(Buffer.from(actual, 'base64'));
+	const received =
+		actual === reference
+			? expected
+			: PNG.sync.read(Buffer.from(actual, 'base64'));
 	if (
 		expected.width !== received.width ||
 		expected.height !== received.height
@@ -25,6 +26,20 @@ export const compareNativePngs = (
 		throw new Error(
 			`Dimensions differ: ${expected.width}x${expected.height} vs ${received.width}x${received.height}`,
 		);
+	}
+
+	// Most comparisons match. Only inspect individual channels and encode
+	// a diff when the decoded RGBA buffers disagree.
+	const {buffer, byteOffset, byteLength} = received.data;
+	if (expected.data.equals(new Uint8Array(buffer, byteOffset, byteLength))) {
+		return {
+			width: expected.width,
+			height: expected.height,
+			mismatchedPixels: 0,
+			firstMismatch: null,
+			maxChannelDelta: 0,
+			diff: null,
+		};
 	}
 
 	let mismatchedPixels = 0;
@@ -54,28 +69,12 @@ export const compareNativePngs = (
 		}
 	}
 
-	let encodedDiff: string | null = null;
-	if (createDiff) {
-		if (diff) encodedDiff = PNG.sync.write(diff).toString('base64');
-		else {
-			const key = `${expected.width}x${expected.height}`;
-			if (!emptyDiffs.has(key))
-				emptyDiffs.set(
-					key,
-					PNG.sync
-						.write(new PNG({width: expected.width, height: expected.height}))
-						.toString('base64'),
-				);
-			encodedDiff = emptyDiffs.get(key)!;
-		}
-	}
-
 	return {
 		width: expected.width,
 		height: expected.height,
 		mismatchedPixels,
 		firstMismatch,
 		maxChannelDelta,
-		diff: encodedDiff,
+		diff: diff ? PNG.sync.write(diff).toString('base64') : null,
 	};
 };
