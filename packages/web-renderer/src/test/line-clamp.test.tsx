@@ -1,7 +1,7 @@
 import '../symbol-dispose';
 import {test, expect} from 'vitest';
 import {server} from 'vitest/browser';
-import {hasClampedLines} from '../drawing/text/draw-text-with-svg';
+import {hasClampedLines} from '../drawing/text/has-clamped-lines';
 import {expectNativePixels} from './expect-native-pixels';
 import {lineClamp} from './fixtures/text/line-clamp';
 

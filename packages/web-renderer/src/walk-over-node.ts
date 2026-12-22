@@ -5,10 +5,10 @@ import {processNode} from './drawing/process-node';
 import {cjk} from './drawing/text/cjk';
 import {
 	drawTextWithSvg,
-	hasClampedLines,
 	hasUnderlineGaps,
 } from './drawing/text/draw-text-with-svg';
 import {handleTextNode} from './drawing/text/handle-text-node';
+import {hasClampedLines} from './drawing/text/has-clamped-lines';
 import {setTransform} from './drawing/transform';
 import type {InternalState} from './internal-state';
 
