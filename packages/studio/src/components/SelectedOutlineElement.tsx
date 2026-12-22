@@ -5,6 +5,7 @@ import {Internals} from 'remotion';
 import {StudioServerConnectionCtx} from '../helpers/client-id';
 import {formatContextForAgents} from '../helpers/format-file-location';
 import {getConnectedCompositions} from '../helpers/get-connected-compositions';
+import {getEffectsSource} from '../helpers/get-effects-source';
 import {
 	getDefaultOpenInTarget,
 	openGitSource,
@@ -327,7 +328,10 @@ const SelectedOutlineElementUnmemoized: React.FC<
 		const isProgrammaticallyDuplicated =
 			contextMenuTarget.nodePathInfo.numberOfSequencesWithThisNodePath > 1;
 		const canAddEffect =
-			getEffectAddition(contextMenuTarget).canAdd &&
+			getEffectAddition({
+				...contextMenuTarget,
+				effectsSource: getEffectsSource(propStatusesRef.current, nodePath),
+			}).canAdd &&
 			!sourceEditDisabled &&
 			previewServerState.type === 'connected';
 		const canCrop = contextMenuTarget.canCrop && !sourceEditDisabled;
@@ -507,7 +511,8 @@ const SelectedOutlineElementUnmemoized: React.FC<
 								subMenu: null,
 								value: 'rotate',
 							},
-							...(getEffectAddition(contextMenuTarget).canAdd
+							...(getEffectAddition({...contextMenuTarget, effectsSource: null})
+								.canAdd
 								? [
 										{
 											type: 'item' as const,
@@ -551,6 +556,7 @@ const SelectedOutlineElementUnmemoized: React.FC<
 		defaultEditorId,
 		editorAvailable,
 		previewServerState,
+		propStatusesRef,
 		resolveOriginalLocation,
 		rotateShortcut,
 		setManuallyEnabled,

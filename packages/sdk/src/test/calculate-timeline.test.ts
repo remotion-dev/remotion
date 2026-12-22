@@ -408,6 +408,7 @@ test('a child expression uses the parent frame while its speed callback starts a
 		clamping: {left: 'clamp', right: 'clamp'},
 		posterize: undefined,
 		output: undefined,
+		outputType: null,
 	};
 	const frames = (status: CanUpdateSequencePropStatusKeyframed) =>
 		getEditorKeyframes({track, propStatus: status}).map((point) => point.frame);
@@ -472,6 +473,7 @@ test('projects, toggles and drags callback keyframes under speed changes and loo
 		clamping: {left: 'clamp', right: 'clamp'},
 		posterize: undefined,
 		output: undefined,
+		outputType: null,
 	};
 	const field = {
 		track: loopedTrack,

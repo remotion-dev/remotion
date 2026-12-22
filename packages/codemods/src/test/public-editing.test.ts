@@ -611,6 +611,52 @@ test('add, duplicate, reorder, edit, animate, and delete effects', () => {
 	expect(project.files[filePath]).not.toContain('effects=');
 });
 
+test('effects that the codemods cannot change are reported as such', () => {
+	for (const [attributes, effectsSource, effects] of [
+		[
+			'effects={[invert({})]} {...rest}',
+			'overridden-by-spread',
+			['overridden-by-spread'],
+		],
+		['effects={shared}', 'effects-not-inline', ['effects-not-inline']],
+		['{...rest} effects={[invert({})]}', 'editable', [true]],
+		['{...rest}', 'editable', []],
+	] as const) {
+		const project = makeProject();
+		project.files[filePath] = `import {Solid} from 'remotion';
+import {invert} from '@remotion/effects/invert';
+const shared = [invert({})];
+export const Video = (rest) => <Solid ${attributes} />;
+`;
+		const node = findNode(project, 'Solid');
+		const props = getNodeProps({
+			project,
+			node,
+			keys: [],
+			effectKeys: effects.map(() => []),
+		});
+		expect(
+			props.effects.map((effect) => (effect.canUpdate ? true : effect.reason)),
+			attributes,
+		).toEqual([...effects]);
+		expect(props.effectsSource, attributes).toBe(effectsSource);
+		const add = () =>
+			addEffect({
+				wrapInHtmlInCanvas: null,
+				project,
+				node,
+				importName: 'blur',
+				importPath: '@remotion/effects/blur',
+				props: {radius: 1},
+			});
+		if (effectsSource === 'editable') {
+			expect(getChangedContents(add(), filePath)).toContain('blur(');
+		} else {
+			expect(add, attributes).toThrow();
+		}
+	}
+});
+
 test('reject unsupported expressions and invalid edits atomically', () => {
 	const project = makeProject();
 	project.files[filePath] =

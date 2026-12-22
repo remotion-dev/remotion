@@ -50,6 +50,7 @@ const keyframedStatus: CanUpdateSequencePropStatusKeyframed = {
 	clamping: {left: 'extend', right: 'extend'},
 	posterize: undefined,
 	output: undefined,
+	outputType: null,
 };
 
 const getProp = (auxiliaryKeys: string[]): Prop => {

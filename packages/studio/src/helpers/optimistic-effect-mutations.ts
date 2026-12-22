@@ -394,6 +394,7 @@ export const captureOptimisticEffectMutation = (
 												easing: param.easing,
 												clamping: param.clamping,
 												output: param.output,
+												outputType: null,
 												posterize: param.posterize,
 												keyframeDisplayOffsetAdjustment: null,
 											},

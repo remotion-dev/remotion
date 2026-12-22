@@ -319,6 +319,7 @@ const makeDurationPropStatuses = (
 	for (const nodePath of nodePaths) {
 		propStatuses[Internals.makeSequencePropsSubscriptionKey(nodePath)] = {
 			durationDependentKeyframes: null,
+			effectsSource: 'editable',
 			canUpdate: true,
 			props: {
 				durationInFrames: {
@@ -344,6 +345,7 @@ const makeLeftEdgePropStatuses = (
 	for (const [index, nodePath] of nodePaths.entries()) {
 		propStatuses[Internals.makeSequencePropsSubscriptionKey(nodePath)] = {
 			durationDependentKeyframes: null,
+			effectsSource: 'editable',
 			canUpdate: true,
 			props: {
 				...(includeTimelineRange
@@ -783,6 +785,7 @@ test('copying a keyframed effect creates a structured snapshot', () => {
 	const propStatuses = {
 		[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
 			durationDependentKeyframes: null,
+			effectsSource: 'editable',
 			canUpdate: true,
 			props: {},
 			effects: [
@@ -805,6 +808,7 @@ test('copying a keyframed effect creates a structured snapshot', () => {
 							clamping: {left: 'clamp', right: 'clamp'},
 							posterize: undefined,
 							output: undefined,
+							outputType: null,
 						},
 					},
 				},
@@ -884,6 +888,7 @@ test('copying a selected effect prop creates an effect prop payload', () => {
 	const propStatuses = {
 		[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
 			durationDependentKeyframes: null,
+			effectsSource: 'editable',
 			canUpdate: true,
 			props: {},
 			effects: [
@@ -906,6 +911,7 @@ test('copying a selected effect prop creates an effect prop payload', () => {
 							clamping: {left: 'clamp', right: 'clamp'},
 							posterize: undefined,
 							output: undefined,
+							outputType: null,
 						},
 					},
 				},
@@ -955,6 +961,7 @@ test('copying selected keyframes preserves their frame deltas', () => {
 	const propStatuses = {
 		[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
 			durationDependentKeyframes: null,
+			effectsSource: 'editable',
 			canUpdate: true,
 			props: {
 				opacity: {
@@ -970,6 +977,7 @@ test('copying selected keyframes preserves their frame deltas', () => {
 					clamping: {left: 'clamp', right: 'clamp'},
 					posterize: undefined,
 					output: undefined,
+					outputType: null,
 				},
 			},
 			effects: [],
@@ -1034,6 +1042,7 @@ test('copy and paste keep an easing across speed changes on the parent clock', (
 	const ease = {type: 'bezier', x1: 0.2, y1: 0.1, x2: 0.4, y2: 0.5} as const;
 	const status = {
 		durationDependentKeyframes: null,
+		effectsSource: 'editable',
 		canUpdate: true,
 		effects: [],
 		props: {
@@ -1050,6 +1059,7 @@ test('copy and paste keep an easing across speed changes on the parent clock', (
 				clamping: {left: 'clamp', right: 'clamp'},
 				posterize: undefined,
 				output: undefined,
+				outputType: null,
 			},
 		},
 	} satisfies PropStatuses[string];
@@ -1142,6 +1152,7 @@ test('copying effect keyframes in a parent with a playbackRate callback uses the
 		[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
 			durationDependentKeyframes: null,
 			canUpdate: true,
+			effectsSource: 'editable',
 			props: {},
 			effects: [
 				{
@@ -1164,6 +1175,7 @@ test('copying effect keyframes in a parent with a playbackRate callback uses the
 							clamping: {left: 'clamp', right: 'clamp'},
 							posterize: undefined,
 							output: undefined,
+							outputType: null,
 						},
 					},
 				},
@@ -1202,6 +1214,7 @@ test('pasting keyframes onto a sequence targets the copied property', () => {
 	const propStatuses = {
 		[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
 			durationDependentKeyframes: null,
+			effectsSource: 'editable',
 			canUpdate: true,
 			props: {
 				'style.translate': {
@@ -1266,6 +1279,7 @@ test('copies a keyframed sequence prop between components with matching schemas'
 	const propStatuses = {
 		[Internals.makeSequencePropsSubscriptionKey(sourceNodePath)]: {
 			durationDependentKeyframes: null,
+			effectsSource: 'editable',
 			canUpdate: true,
 			props: {
 				'style.rotate': {
@@ -1281,12 +1295,14 @@ test('copies a keyframed sequence prop between components with matching schemas'
 					clamping: {left: 'extend', right: 'extend'},
 					posterize: undefined,
 					output: undefined,
+					outputType: null,
 				},
 			},
 			effects: [],
 		},
 		[Internals.makeSequencePropsSubscriptionKey(targetNodePath)]: {
 			durationDependentKeyframes: null,
+			effectsSource: 'editable',
 			canUpdate: true,
 			props: {
 				'style.rotate': {
@@ -1363,6 +1379,7 @@ test('copying selected keyframes requires one property', () => {
 	const propStatuses = {
 		[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
 			durationDependentKeyframes: null,
+			effectsSource: 'editable',
 			canUpdate: true,
 			props: {
 				opacity: {
@@ -1375,6 +1392,7 @@ test('copying selected keyframes requires one property', () => {
 					clamping: {left: 'clamp', right: 'clamp'},
 					posterize: undefined,
 					output: undefined,
+					outputType: null,
 				},
 				otherOpacity: {
 					status: 'keyframed',
@@ -1386,6 +1404,7 @@ test('copying selected keyframes requires one property', () => {
 					clamping: {left: 'clamp', right: 'clamp'},
 					posterize: undefined,
 					output: undefined,
+					outputType: null,
 				},
 			},
 			effects: [],
@@ -1417,6 +1436,7 @@ test('pasting keyframes targets one selected property at the playhead', () => {
 	const propStatuses = {
 		[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
 			durationDependentKeyframes: null,
+			effectsSource: 'editable',
 			canUpdate: true,
 			props: {
 				opacity: {
@@ -1483,6 +1503,7 @@ test('pasting keyframes prepares display-clock values and copied easing', () => 
 	const propStatuses = {
 		[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
 			durationDependentKeyframes: null,
+			effectsSource: 'editable',
 			canUpdate: true,
 			props: {
 				opacity: {
@@ -1499,6 +1520,7 @@ test('pasting keyframes prepares display-clock values and copied easing', () => 
 					clamping: {left: 'clamp', right: 'clamp'},
 					posterize: undefined,
 					output: undefined,
+					outputType: null,
 				},
 			},
 			effects: [],
@@ -1566,6 +1588,7 @@ test('pasting a keyframe rejects an incompatible property', () => {
 	const propStatuses = {
 		[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
 			durationDependentKeyframes: null,
+			effectsSource: 'editable',
 			canUpdate: true,
 			props: {
 				background: {
@@ -1626,6 +1649,7 @@ test('copying a selected sequence easing creates an easing payload', () => {
 	const propStatuses = {
 		[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
 			durationDependentKeyframes: null,
+			effectsSource: 'editable',
 			canUpdate: true,
 			props: {
 				opacity: {
@@ -1641,6 +1665,7 @@ test('copying a selected sequence easing creates an easing payload', () => {
 					clamping: {left: 'clamp', right: 'clamp'},
 					posterize: undefined,
 					output: undefined,
+					outputType: null,
 				},
 			},
 			effects: [],
@@ -1680,6 +1705,7 @@ const makeOpacityEasingFixture = () => {
 	const propStatuses = {
 		[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
 			durationDependentKeyframes: null,
+			effectsSource: 'editable',
 			canUpdate: true,
 			props: {
 				opacity: {
@@ -1696,6 +1722,7 @@ const makeOpacityEasingFixture = () => {
 					clamping: {left: 'clamp', right: 'clamp'},
 					posterize: undefined,
 					output: undefined,
+					outputType: null,
 				},
 			},
 			effects: [],
@@ -1875,6 +1902,7 @@ test('copying a selected effect easing creates an easing payload', () => {
 	const propStatuses = {
 		[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
 			durationDependentKeyframes: null,
+			effectsSource: 'editable',
 			canUpdate: true,
 			props: {},
 			effects: [
@@ -1897,6 +1925,7 @@ test('copying a selected effect easing creates an easing payload', () => {
 							clamping: {left: 'clamp', right: 'clamp'},
 							posterize: undefined,
 							output: undefined,
+							outputType: null,
 						},
 					},
 				},
@@ -1948,6 +1977,7 @@ test('pasting an effect prop targets a matching selected effect', () => {
 	const propStatuses = {
 		[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
 			durationDependentKeyframes: null,
+			effectsSource: 'editable',
 			canUpdate: true,
 			props: {},
 			effects: [
@@ -2045,12 +2075,14 @@ test('pasting an effect prop targets multiple matching selected effects', () => 
 	const propStatuses = {
 		[Internals.makeSequencePropsSubscriptionKey(firstNodePath)]: {
 			durationDependentKeyframes: null,
+			effectsSource: 'editable',
 			canUpdate: true,
 			props: {},
 			effects: [effectStatus],
 		},
 		[Internals.makeSequencePropsSubscriptionKey(secondNodePath)]: {
 			durationDependentKeyframes: null,
+			effectsSource: 'editable',
 			canUpdate: true,
 			props: {},
 			effects: [effectStatus],
@@ -2144,6 +2176,7 @@ test('pasting an effect prop requires the same effect type and prop key', () => 
 	const propStatuses = {
 		[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
 			durationDependentKeyframes: null,
+			effectsSource: 'editable',
 			canUpdate: true,
 			props: {},
 			effects: [
@@ -2603,6 +2636,7 @@ test('Timeline edge drags edit durationInFrames in the child clock', () => {
 	const propStatuses: PropStatuses = {
 		[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
 			durationDependentKeyframes: null,
+			effectsSource: 'editable',
 			canUpdate: true,
 			props: {
 				durationInFrames: {
@@ -2910,6 +2944,7 @@ test('Timeline duration drag trims audio and video without an explicit duration'
 			propStatuses: {
 				[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
 					durationDependentKeyframes: null,
+					effectsSource: 'editable',
 					canUpdate: true,
 					props: {
 						durationInFrames: {
@@ -2976,6 +3011,7 @@ test('Timeline duration drag waits for an effective implicit media duration', ()
 			propStatuses: {
 				[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
 					durationDependentKeyframes: null,
+					effectsSource: 'editable',
 					canUpdate: true,
 					props: {
 						durationInFrames: {
@@ -3150,6 +3186,7 @@ test('Timeline duration drag is blocked if one selected sequence cannot update d
 		)
 	] = {
 		durationDependentKeyframes: null,
+		effectsSource: 'editable',
 		canUpdate: true,
 		props: {},
 		effects: [],
@@ -3209,6 +3246,7 @@ test('Timeline duration drag is blocked if one selected sequence duration is key
 		)
 	] = {
 		durationDependentKeyframes: null,
+		effectsSource: 'editable',
 		canUpdate: true,
 		props: {
 			durationInFrames: {
@@ -3221,6 +3259,7 @@ test('Timeline duration drag is blocked if one selected sequence duration is key
 				clamping: {left: 'clamp', right: 'clamp'},
 				posterize: undefined,
 				output: undefined,
+				outputType: null,
 			},
 		},
 		effects: [],
@@ -3496,6 +3535,7 @@ test('TransitionSeries.Sequence self-trim changes its duration and trimBefore', 
 		propStatuses: {
 			[Internals.makeSequencePropsSubscriptionKey(subscriptionKey)]: {
 				durationDependentKeyframes: null,
+				effectsSource: 'editable',
 				canUpdate: true,
 				props: {
 					durationInFrames: {
@@ -3560,6 +3600,7 @@ test('Series.Sequence self-trim changes its duration and trimBefore', () => {
 		propStatuses: {
 			[Internals.makeSequencePropsSubscriptionKey(subscriptionKey)]: {
 				durationDependentKeyframes: null,
+				effectsSource: 'editable',
 				canUpdate: true,
 				props: {
 					durationInFrames: {
@@ -5026,6 +5067,7 @@ test('Crop handle changes preserve static and keyframed field behavior', () => {
 					clamping: {left: 'extend', right: 'extend'},
 					posterize: undefined,
 					output: undefined,
+					outputType: null,
 				},
 				value: 0.2,
 			},
@@ -5200,6 +5242,7 @@ test('Crop leaves custom, keyframed and computed transform origins alone', () =>
 					clamping: {left: 'extend', right: 'extend'},
 					posterize: undefined,
 					output: undefined,
+					outputType: null,
 				},
 				value: '23.5% 41.5%',
 			},
@@ -5309,6 +5352,7 @@ const makeTransformOriginDragTarget = ({
 				clamping: {left: 'extend', right: 'extend'},
 				posterize: undefined,
 				output: undefined,
+				outputType: null,
 			}
 		: {
 				status: 'static',
@@ -5335,6 +5379,7 @@ const makeTransformOriginDragTarget = ({
 				clamping: {left: 'extend', right: 'extend'},
 				posterize: undefined,
 				output: undefined,
+				outputType: null,
 			}
 		: {
 				status: 'static',
@@ -6238,6 +6283,7 @@ const getUvHandlesForSelectedEffectChild = (selectedFieldKey: string) => {
 	const propStatuses: PropStatuses = {
 		[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
 			durationDependentKeyframes: null,
+			effectsSource: 'editable',
 			canUpdate: true,
 			props: {},
 			effects: [
@@ -6431,6 +6477,7 @@ test('UV handles are requested for keyframed selected effect props', () => {
 	const propStatuses: PropStatuses = {
 		[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
 			durationDependentKeyframes: null,
+			effectsSource: 'editable',
 			canUpdate: true,
 			props: {},
 			effects: [
@@ -6453,6 +6500,7 @@ test('UV handles are requested for keyframed selected effect props', () => {
 							clamping: {left: 'extend', right: 'extend'},
 							posterize: undefined,
 							output: undefined,
+							outputType: null,
 						},
 					},
 				},
@@ -6522,6 +6570,7 @@ test('UV handles in a parent with a playbackRate callback use the parent clock',
 		[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
 			durationDependentKeyframes: null,
 			canUpdate: true,
+			effectsSource: 'editable',
 			props: {},
 			effects: [
 				{
@@ -6543,6 +6592,7 @@ test('UV handles in a parent with a playbackRate callback use the parent clock',
 							clamping: {left: 'clamp', right: 'clamp'},
 							posterize: undefined,
 							output: undefined,
+							outputType: null,
 						},
 					},
 				},
@@ -6762,6 +6812,7 @@ test('Derived selectable timeline items follow expanded timeline order', () => {
 	const propStatuses = {
 		[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
 			durationDependentKeyframes: null,
+			effectsSource: 'editable',
 			canUpdate: true,
 			props: {
 				opacity: {
@@ -6777,6 +6828,7 @@ test('Derived selectable timeline items follow expanded timeline order', () => {
 					clamping: {left: 'extend', right: 'extend'},
 					posterize: undefined,
 					output: undefined,
+					outputType: null,
 				},
 			},
 			effects: [],
@@ -6858,6 +6910,7 @@ test('Backspace reset targets multiple selected sequence props', () => {
 	const propStatuses = {
 		[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
 			durationDependentKeyframes: null,
+			effectsSource: 'editable',
 			canUpdate: true,
 			props: {
 				opacity: {
@@ -6915,6 +6968,7 @@ test('Backspace reset targets stroke with the SVG default', () => {
 	const propStatuses = {
 		[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
 			durationDependentKeyframes: null,
+			effectsSource: 'editable',
 			canUpdate: true,
 			props: {
 				stroke: {
@@ -6965,6 +7019,7 @@ test('Backspace reset targets border radius with the CSS default', () => {
 	const propStatuses = {
 		[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
 			durationDependentKeyframes: null,
+			effectsSource: 'editable',
 			canUpdate: true,
 			props: {
 				'style.borderRadius': {
@@ -7020,6 +7075,7 @@ test('Backspace reset targets selected keyframed sequence props', () => {
 	const propStatuses = {
 		[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
 			durationDependentKeyframes: null,
+			effectsSource: 'editable',
 			canUpdate: true,
 			props: {
 				opacity: {
@@ -7035,6 +7091,7 @@ test('Backspace reset targets selected keyframed sequence props', () => {
 					clamping: {left: 'extend', right: 'extend'},
 					posterize: undefined,
 					output: undefined,
+					outputType: null,
 				},
 			},
 			effects: [],
@@ -7082,6 +7139,7 @@ test('Backspace reset skips selected computed sequence props with defaults', () 
 	const propStatuses = {
 		[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
 			durationDependentKeyframes: null,
+			effectsSource: 'editable',
 			canUpdate: true,
 			props: {
 				'style.scale': {
@@ -7120,6 +7178,7 @@ test('Backspace reset targets flattened built-in keyframed sequence style props'
 	const propStatuses = {
 		[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
 			durationDependentKeyframes: null,
+			effectsSource: 'editable',
 			canUpdate: true,
 			props: {
 				'style.opacity': {
@@ -7135,6 +7194,7 @@ test('Backspace reset targets flattened built-in keyframed sequence style props'
 					clamping: {left: 'extend', right: 'extend'},
 					posterize: undefined,
 					output: undefined,
+					outputType: null,
 				},
 			},
 			effects: [],
@@ -7184,6 +7244,7 @@ test('Backspace reset skips keyframed sequence props without defaults', () => {
 	const propStatuses = {
 		[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
 			durationDependentKeyframes: null,
+			effectsSource: 'editable',
 			canUpdate: true,
 			props: {
 				opacity: {
@@ -7199,6 +7260,7 @@ test('Backspace reset skips keyframed sequence props without defaults', () => {
 					clamping: {left: 'extend', right: 'extend'},
 					posterize: undefined,
 					output: undefined,
+					outputType: null,
 				},
 			},
 			effects: [],
@@ -7767,6 +7829,7 @@ test('Selected outline corner dragging keyframed rotation adds a keyframe at the
 					clamping: {left: 'extend', right: 'extend'},
 					posterize: undefined,
 					output: undefined,
+					outputType: null,
 				},
 				fieldDefault: '0deg',
 				fieldSchema: schema['style.rotate'],
@@ -8038,6 +8101,7 @@ test('Backspace reset targets selected effect props', () => {
 	const propStatuses = {
 		[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
 			durationDependentKeyframes: null,
+			effectsSource: 'editable',
 			canUpdate: true,
 			props: {},
 			effects: [
@@ -8119,6 +8183,7 @@ test('Backspace reset targets active enum variant effect props', () => {
 	const propStatuses = {
 		[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
 			durationDependentKeyframes: null,
+			effectsSource: 'editable',
 			canUpdate: true,
 			props: {},
 			effects: [
@@ -8193,6 +8258,7 @@ test('Backspace reset targets selected static blur radius with default', () => {
 	const propStatuses = {
 		[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
 			durationDependentKeyframes: null,
+			effectsSource: 'editable',
 			canUpdate: true,
 			props: {},
 			effects: [
@@ -8262,6 +8328,7 @@ test('Backspace reset targets selected keyframed effect props', () => {
 	const propStatuses = {
 		[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
 			durationDependentKeyframes: null,
+			effectsSource: 'editable',
 			canUpdate: true,
 			props: {},
 			effects: [
@@ -8284,6 +8351,7 @@ test('Backspace reset targets selected keyframed effect props', () => {
 							clamping: {left: 'extend', right: 'extend'},
 							posterize: undefined,
 							output: undefined,
+							outputType: null,
 						},
 					},
 				},
@@ -8340,6 +8408,7 @@ test('Backspace reset skips keyframed effect props without defaults', () => {
 	const propStatuses = {
 		[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
 			durationDependentKeyframes: null,
+			effectsSource: 'editable',
 			canUpdate: true,
 			props: {},
 			effects: [
@@ -8362,6 +8431,7 @@ test('Backspace reset skips keyframed effect props without defaults', () => {
 							clamping: {left: 'extend', right: 'extend'},
 							posterize: undefined,
 							output: undefined,
+							outputType: null,
 						},
 					},
 				},
@@ -8429,6 +8499,7 @@ test('Backspace reset does not apply the rules of layer props to effect props', 
 		propStatuses: {
 			[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
 				durationDependentKeyframes: null,
+				effectsSource: 'editable',
 				canUpdate: true,
 				props: {},
 				effects: [
@@ -8469,6 +8540,7 @@ test('Backspace reset targets mixed selected sequence and effect props', () => {
 	const propStatuses = {
 		[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
 			durationDependentKeyframes: null,
+			effectsSource: 'editable',
 			canUpdate: true,
 			props: {
 				opacity: {
@@ -8609,6 +8681,7 @@ test('Deleting selected keyframes ignores selected easings', async () => {
 		[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
 			durationDependentKeyframes: null,
 			canUpdate: true,
+			effectsSource: 'editable',
 			props: {
 				opacity: {
 					status: 'keyframed',
@@ -8623,6 +8696,7 @@ test('Deleting selected keyframes ignores selected easings', async () => {
 					clamping: {left: 'clamp', right: 'clamp'},
 					posterize: undefined,
 					output: undefined,
+					outputType: null,
 				},
 			},
 			effects: [],
@@ -8710,6 +8784,7 @@ test('Deleting selected effects skips effects that cannot be deleted', async () 
 	const propStatuses = {
 		[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
 			durationDependentKeyframes: null,
+			effectsSource: 'editable',
 			canUpdate: true,
 			props: {},
 			effects: [
@@ -8796,6 +8871,7 @@ test('Duplicating selected effects skips effects that cannot be duplicated', asy
 	const propStatuses = {
 		[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
 			durationDependentKeyframes: null,
+			effectsSource: 'editable',
 			canUpdate: true,
 			props: {},
 			effects: [
@@ -8884,6 +8960,7 @@ test('Deleting all selected keyframes preserves the value at the playhead', asyn
 	const propStatuses = {
 		[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
 			durationDependentKeyframes: null,
+			effectsSource: 'editable',
 			canUpdate: true,
 			props: {
 				opacity: {
@@ -8899,6 +8976,7 @@ test('Deleting all selected keyframes preserves the value at the playhead', asyn
 					clamping: {left: 'extend', right: 'extend'},
 					posterize: undefined,
 					output: undefined,
+					outputType: null,
 				},
 			},
 			effects: [],
@@ -9494,6 +9572,7 @@ test('pending effect copies expose their schema and keyframes before source refr
 			canUpdate: true,
 			props: {},
 			durationDependentKeyframes: null,
+			effectsSource: 'editable',
 			effects: [
 				{
 					canUpdate: true,
@@ -9514,6 +9593,7 @@ test('pending effect copies expose their schema and keyframes before source refr
 							clamping: {left: 'extend', right: 'extend'},
 							posterize: undefined,
 							output: undefined,
+							outputType: null,
 						},
 					},
 				},
@@ -9650,6 +9730,7 @@ test('selected keyframes are deleted with the video config they were selected wi
 		clamping: {left: 'extend' as const, right: 'extend' as const},
 		posterize: undefined,
 		output: undefined,
+		outputType: null,
 	};
 	const requests: unknown[] = [];
 	await deleteSelectedKeyframes({
@@ -9667,6 +9748,7 @@ test('selected keyframes are deleted with the video config they were selected wi
 			[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
 				canUpdate: true,
 				durationDependentKeyframes: null,
+				effectsSource: 'editable',
 				props: {size},
 				effects: [
 					{

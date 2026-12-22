@@ -555,6 +555,7 @@ test.describe('effect keyframes', () => {
 			keyframes: [{frame: 30, value: 90}],
 			easing: [],
 			clamping: {left: 'clamp', right: 'clamp'},
+			outputType: null,
 			keyframeDisplayOffsetAdjustment: 0,
 		});
 
