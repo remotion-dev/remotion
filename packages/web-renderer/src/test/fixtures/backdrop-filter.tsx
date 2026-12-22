@@ -778,6 +778,19 @@ const BlendedBackdrop = () => {
 					/>
 				),
 			)}
+			<div
+				style={{
+					position: 'absolute',
+					left: 0,
+					top: 0,
+					width: 320,
+					height: 12,
+					backgroundColor: 'red',
+					backdropFilter: 'blur(4px)',
+					mixBlendMode: 'screen',
+					maskImage: 'linear-gradient(transparent, transparent)',
+				}}
+			/>
 		</AbsoluteFill>
 	);
 };

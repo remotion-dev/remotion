@@ -2366,7 +2366,10 @@ export const processNode = async ({
 			precompositing.needsBlendMode &&
 			computedStyle.backdropFilter?.startsWith('blur(') &&
 			!hidden &&
-			computedStyle.opacity === '1' &&
+			opacity === 1 &&
+			!precompositing.needsMaskImage &&
+			!precompositing.needsSvgClip &&
+			!precompositing.needsFilterPrecompositing &&
 			computedStyle.borderRadius === '0px' &&
 			computedStyle.clipPath === 'none' &&
 			computedStyle.maskImage === 'none' &&
