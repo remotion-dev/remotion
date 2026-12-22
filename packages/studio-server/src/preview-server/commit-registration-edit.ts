@@ -1,13 +1,19 @@
+import {existsSync, readFileSync} from 'node:fs';
 import type {CodemodNodeResult} from '@remotion/codemods';
 import type {LogLevel} from '@remotion/renderer';
 import type {UndoRedoNavigation} from '@remotion/studio-shared';
-import {writeFileAndNotifyFileWatchers} from '../file-watcher';
-import {broadcastSequenceNodePathMutation} from './sequence-node-path-mutation';
-import {
-	pushTransactionToUndoStack,
-	suppressUndoStackInvalidation,
-	type UndoEntryType,
-} from './undo-stack';
+import {commitSourceEdits} from './commit-source-edits';
+
+const registrationActions = {
+	'new-composition': 'adding composition',
+	'delete-composition': 'deleting composition',
+	'duplicate-composition': 'duplicating composition',
+	'rename-composition': 'renaming composition',
+	'new-folder': 'adding folder',
+	'delete-folder': 'deleting folder',
+	'rename-folder': 'renaming folder',
+	'update-composition-metadata': 'updating composition metadata',
+};
 
 export const commitRegistrationEdit = ({
 	result,
@@ -25,9 +31,20 @@ export const commitRegistrationEdit = ({
 	logLevel: LogLevel;
 	remotionRoot: string;
 	actionLabel: string;
-	entryType: UndoEntryType;
+	entryType: keyof typeof registrationActions;
 	undoRedoNavigation: UndoRedoNavigation | null;
 }) => {
+	for (const change of result.changes) {
+		const currentContents = existsSync(change.filePath)
+			? readFileSync(change.filePath, 'utf-8')
+			: null;
+		if (currentContents !== change.previousContents) {
+			throw new Error(
+				`Source changed before ${registrationActions[entryType]}: ${change.filePath}`,
+			);
+		}
+	}
+
 	const snapshots = result.changes.map((change) => {
 		if (change.nextContents === null) {
 			throw new Error(
@@ -46,33 +63,14 @@ export const commitRegistrationEdit = ({
 			nodePathRemappings: remappings.length ? remappings : null,
 		};
 	});
-	pushTransactionToUndoStack({
+	return commitSourceEdits({
 		snapshots,
 		logLevel,
 		remotionRoot,
 		actionLabel,
 		entryType,
-		suppressHmrOnFileRestore: false,
+		suppressHmr: false,
+		clientId: undefined,
 		undoRedoNavigation,
 	});
-
-	for (const snapshot of snapshots) {
-		suppressUndoStackInvalidation(snapshot.filePath);
-		writeFileAndNotifyFileWatchers({
-			file: snapshot.filePath,
-			content: snapshot.newContents,
-			originatorClientId: undefined,
-			metadata: snapshot.nodePathRemappings
-				? {skipSequencePropsUpdate: true}
-				: null,
-		});
-	}
-
-	const files = snapshots.flatMap(
-		({filePath: absolutePath, nodePathRemappings}) =>
-			nodePathRemappings
-				? [{absolutePath, remappings: nodePathRemappings}]
-				: [],
-	);
-	return files.length ? broadcastSequenceNodePathMutation(files, null) : null;
 };

@@ -1,4 +1,4 @@
-import {existsSync, readFileSync, rmSync} from 'node:fs';
+import {rmSync} from 'node:fs';
 import {RenderInternals} from '@remotion/renderer';
 import type {
 	AddCompositionRequest,
@@ -56,17 +56,6 @@ export const addCompositionHandler: ApiHandler<
 				binariesDirectory,
 			});
 			copiedAssetPaths = result.copiedAssetPaths;
-			for (const change of result.changes) {
-				const currentContents = existsSync(change.filePath)
-					? readFileSync(change.filePath, 'utf-8')
-					: null;
-				if (currentContents !== change.previousContents) {
-					throw new Error(
-						`Source changed before adding composition: ${change.filePath}`,
-					);
-				}
-			}
-
 			if (result.changes.length > 0) {
 				const logLine = request.symbolicatedStack?.originalLineNumber ?? 1;
 				const nodePathMutation = commitRegistrationEdit({

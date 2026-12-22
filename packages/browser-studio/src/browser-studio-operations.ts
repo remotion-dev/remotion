@@ -861,12 +861,10 @@ const createBoundBrowserStudioOperations = (
 	const writeStaticFile: BrowserStudioOperations['writeStaticFile'] = (
 		request,
 	) => controller.writeStaticFile(request, historyId);
-	const commitCompositionEdit = ({
-		project: _project,
+	const commitCodemodEdit = ({
 		result,
 		undoRedoNavigation,
 	}: {
-		project: VirtualProject;
 		result: CodemodNodeResult;
 		undoRedoNavigation: UndoRedoNavigation | null;
 	}) => {
@@ -1529,11 +1527,9 @@ const createBoundBrowserStudioOperations = (
 							item.type === 'single-effect' ? item.effectIndex : null,
 					})),
 				});
-				const nodePathMutation = applyMutation({
+				const nodePathMutation = commitCodemodEdit({
+					result,
 					undoRedoNavigation: null,
-					timelineSelection: null,
-					nodePathMutationFiles: getNodePathMutationFiles(result),
-					mutate: (current) => applyCodemodChanges(current, result.changes),
 				});
 				return {
 					success: true,
@@ -1561,11 +1557,9 @@ const createBoundBrowserStudioOperations = (
 						effectIndex: item.effectIndex,
 					})),
 				});
-				const nodePathMutation = applyMutation({
+				const nodePathMutation = commitCodemodEdit({
+					result,
 					undoRedoNavigation: null,
-					timelineSelection: null,
-					nodePathMutationFiles: getNodePathMutationFiles(result),
-					mutate: (current) => applyCodemodChanges(current, result.changes),
 				});
 				if (nodePathMutation === null) {
 					throw new Error('Effect duplication did not produce source mappings');
@@ -1656,11 +1650,9 @@ const createBoundBrowserStudioOperations = (
 					})),
 					toIndex: request.toIndex,
 				});
-				const nodePathMutation = applyMutation({
+				const nodePathMutation = commitCodemodEdit({
+					result,
 					undoRedoNavigation: null,
-					timelineSelection: null,
-					nodePathMutationFiles: getNodePathMutationFiles(result),
-					mutate: (current) => applyCodemodChanges(current, result.changes),
 				});
 				return {
 					success: true,
@@ -1723,11 +1715,9 @@ const createBoundBrowserStudioOperations = (
 					nodePath: node.nodePath,
 				})),
 			});
-			const nodePathMutation = applyMutation({
+			const nodePathMutation = commitCodemodEdit({
+				result,
 				undoRedoNavigation: null,
-				timelineSelection: null,
-				mutate: (current) => applyCodemodChanges(current, result.changes),
-				nodePathMutationFiles: getNodePathMutationFiles(result),
 			});
 			if (nodePathMutation === null) {
 				throw new Error('Could not delete JSX nodes');
@@ -1759,11 +1749,9 @@ const createBoundBrowserStudioOperations = (
 					nodePath: node.nodePath,
 				})),
 			});
-			const nodePathMutation = applyMutation({
+			const nodePathMutation = commitCodemodEdit({
+				result,
 				undoRedoNavigation: null,
-				timelineSelection: null,
-				mutate: (current) => applyCodemodChanges(current, result.changes),
-				nodePathMutationFiles: getNodePathMutationFiles(result),
 			});
 			if (nodePathMutation === null) {
 				throw new Error('Could not duplicate JSX node');
@@ -1949,14 +1937,12 @@ const createBoundBrowserStudioOperations = (
 				});
 			}
 
-			const nodePathMutation = applyMutation({
+			const nodePathMutation = commitCodemodEdit({
+				result,
 				undoRedoNavigation: {
 					undoRoute: `/${compositionId}`,
 					redoRoute: `/${result.newCompositionId}`,
 				},
-				timelineSelection: null,
-				mutate: (current) => applyCodemodChanges(current, result.changes),
-				nodePathMutationFiles: getNodePathMutationFiles(result),
 			});
 			if (nodePathMutation === null) {
 				throw new Error('Could not pre-compose selected sequences');
@@ -2049,8 +2035,7 @@ const createBoundBrowserStudioOperations = (
 				compositionFile: absolutePath,
 				options: request.options,
 			});
-			const nodePathMutation = commitCompositionEdit({
-				project,
+			const nodePathMutation = commitCodemodEdit({
 				result,
 				undoRedoNavigation: request.undoRedoNavigation,
 			});
@@ -2076,8 +2061,7 @@ const createBoundBrowserStudioOperations = (
 				});
 				return {
 					success: true as const,
-					nodePathMutation: commitCompositionEdit({
-						project,
+					nodePathMutation: commitCodemodEdit({
 						result,
 						undoRedoNavigation: request.undoRedoNavigation,
 					}),
@@ -2102,8 +2086,7 @@ const createBoundBrowserStudioOperations = (
 				});
 				return {
 					success: true as const,
-					nodePathMutation: commitCompositionEdit({
-						project,
+					nodePathMutation: commitCodemodEdit({
 						result,
 						undoRedoNavigation: request.undoRedoNavigation,
 					}),
@@ -2134,8 +2117,7 @@ const createBoundBrowserStudioOperations = (
 				});
 				return {
 					success: true as const,
-					nodePathMutation: commitCompositionEdit({
-						project,
+					nodePathMutation: commitCodemodEdit({
 						result,
 						undoRedoNavigation: request.undoRedoNavigation,
 					}),
@@ -2163,8 +2145,7 @@ const createBoundBrowserStudioOperations = (
 			});
 			return {
 				success: true as const,
-				nodePathMutation: commitCompositionEdit({
-					project,
+				nodePathMutation: commitCodemodEdit({
 					result,
 					undoRedoNavigation: request.undoRedoNavigation,
 				}),
@@ -2190,8 +2171,7 @@ const createBoundBrowserStudioOperations = (
 			});
 			return {
 				success: true as const,
-				nodePathMutation: commitCompositionEdit({
-					project,
+				nodePathMutation: commitCodemodEdit({
 					result,
 					undoRedoNavigation: request.undoRedoNavigation,
 				}),
@@ -2218,8 +2198,7 @@ const createBoundBrowserStudioOperations = (
 			});
 			return {
 				success: true as const,
-				nodePathMutation: commitCompositionEdit({
-					project,
+				nodePathMutation: commitCodemodEdit({
 					result,
 					undoRedoNavigation: request.undoRedoNavigation,
 				}),
@@ -2245,8 +2224,7 @@ const createBoundBrowserStudioOperations = (
 			});
 			return {
 				success: true as const,
-				nodePathMutation: commitCompositionEdit({
-					project,
+				nodePathMutation: commitCodemodEdit({
 					result,
 					undoRedoNavigation: request.undoRedoNavigation,
 				}),
@@ -2274,8 +2252,7 @@ const createBoundBrowserStudioOperations = (
 			});
 			return {
 				success: true as const,
-				nodePathMutation: commitCompositionEdit({
-					project,
+				nodePathMutation: commitCodemodEdit({
 					result,
 					undoRedoNavigation: request.undoRedoNavigation,
 				}),
@@ -2304,11 +2281,9 @@ const createBoundBrowserStudioOperations = (
 					? {position: 'inside', timings: request.timings}
 					: {position: request.position}),
 			});
-			const nodePathMutation = applyMutation({
+			const nodePathMutation = commitCodemodEdit({
+				result,
 				undoRedoNavigation: null,
-				timelineSelection: null,
-				mutate: (current) => applyCodemodChanges(current, result.changes),
-				nodePathMutationFiles: getNodePathMutationFiles(result),
 			});
 			if (nodePathMutation === null) {
 				throw new Error('Could not reorder sequence');
@@ -2566,8 +2541,7 @@ const createBoundBrowserStudioOperations = (
 				});
 				return {
 					success: true,
-					nodePathMutation: commitCompositionEdit({
-						project,
+					nodePathMutation: commitCodemodEdit({
 						result,
 						undoRedoNavigation: request.undoRedoNavigation,
 					}),
@@ -2632,11 +2606,9 @@ const createBoundBrowserStudioOperations = (
 					project,
 					node: {filePath: absolutePath, nodePath},
 				});
-				const nodePathMutation = applyMutation({
+				const nodePathMutation = commitCodemodEdit({
+					result,
 					undoRedoNavigation: null,
-					timelineSelection: null,
-					mutate: (current) => applyCodemodChanges(current, result.changes),
-					nodePathMutationFiles: getNodePathMutationFiles(result),
 				});
 				if (nodePathMutation === null) {
 					throw new Error('Could not split video from audio');
@@ -2670,11 +2642,9 @@ const createBoundBrowserStudioOperations = (
 				composition,
 				importPath: null,
 			});
-			const nodePathMutation = applyMutation({
+			const nodePathMutation = commitCodemodEdit({
+				result,
 				undoRedoNavigation: null,
-				timelineSelection: null,
-				mutate: (current) => applyCodemodChanges(current, result.changes),
-				nodePathMutationFiles: getNodePathMutationFiles(result),
 			});
 			if (nodePathMutation === null) {
 				throw new Error('Could not insert Basic captions');
@@ -2709,11 +2679,9 @@ const createBoundBrowserStudioOperations = (
 					},
 				],
 			});
-			const nodePathMutation = applyMutation({
+			const nodePathMutation = commitCodemodEdit({
+				result,
 				undoRedoNavigation: null,
-				timelineSelection: null,
-				mutate: (current) => applyCodemodChanges(current, result.changes),
-				nodePathMutationFiles: getNodePathMutationFiles(result),
 			});
 			if (nodePathMutation === null) {
 				throw new Error('Could not replace video source');

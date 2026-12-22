@@ -27,16 +27,13 @@ import {
 	type SequencePropsNodeUpdate,
 	updateMultipleSequenceProps,
 } from '../../codemods/update-sequence-props/update-sequence-props';
-import {writeFileAndNotifyFileWatchers} from '../../file-watcher';
 import {resolveFileInsideProject} from '../../helpers/resolve-file-inside-project';
 import type {ApiHandler} from '../api-types';
-import {broadcastSequenceNodePathMutation} from '../sequence-node-path-mutation';
 import {
-	printUndoHint,
-	pushTransactionToUndoStack,
-	suppressUndoStackInvalidation,
-} from '../undo-stack';
-import {suppressBundlerUpdateForFile} from '../watch-ignore-next-change';
+	commitSourceEdits,
+	type SourceEditSnapshot,
+} from '../commit-source-edits';
+import {printUndoHint} from '../undo-stack';
 import {computeSequencePropsStatusFromContent} from './can-update-sequence-props';
 import {logEffectUpdate} from './log-updates/log-effect-update';
 import {logUpdate} from './log-updates/log-update';
@@ -108,14 +105,6 @@ const stringifySequencePropSourceEdit = (
 	)}, ${JSON.stringify(
 		sourceEdit.param.keyframes.map((keyframe) => keyframe.value),
 	)})`;
-};
-
-type SequencePropUndoSnapshot = {
-	filePath: string;
-	oldContents: string;
-	newContents: string;
-	nodePathRemappings: SequenceNodePathRemapping[] | null;
-	logLine: number;
 };
 
 type SequencePropEditResult = {
@@ -362,7 +351,7 @@ export const saveSequencePropsHandler: ApiHandler<
 			editGroups.set(absolutePath, group);
 		}
 
-		const snapshotsByPath = new Map<string, SequencePropUndoSnapshot>();
+		const snapshotsByPath = new Map<string, SourceEditSnapshot>();
 		const resultByIndex = new Map<number, SequencePropEditResult>();
 		const sequenceKeyframeLogs: SequenceKeyframeLog[] = [];
 		const captionPatchLogs: CaptionPatchLog[] = [];
@@ -662,48 +651,16 @@ export const saveSequencePropsHandler: ApiHandler<
 			captionPatches.length === 0 &&
 			shouldSuppressHmrForSequencePropEdits(edits);
 
-		const snapshots = [...snapshotsByPath.values()];
-		pushTransactionToUndoStack({
-			snapshots,
+		const nodePathMutation = commitSourceEdits({
+			snapshots: [...snapshotsByPath.values()],
 			logLevel,
 			remotionRoot,
 			actionLabel,
 			entryType: 'sequence-props',
-			suppressHmrOnFileRestore: suppressHmr,
 			undoRedoNavigation: null,
+			clientId,
+			suppressHmr,
 		});
-
-		for (const {
-			filePath: absolutePath,
-			newContents: output,
-			nodePathRemappings,
-		} of snapshots) {
-			suppressUndoStackInvalidation(absolutePath);
-			if (suppressHmr) {
-				suppressBundlerUpdateForFile(absolutePath);
-			}
-
-			writeFileAndNotifyFileWatchers({
-				file: absolutePath,
-				content: output,
-				originatorClientId: clientId,
-				metadata: nodePathRemappings ? {skipSequencePropsUpdate: true} : null,
-			});
-		}
-
-		const filesWithRemappings = snapshots.flatMap(
-			({filePath, nodePathRemappings}) =>
-				nodePathRemappings
-					? [{absolutePath: filePath, remappings: nodePathRemappings}]
-					: [],
-		);
-		const nodePathMutation = filesWithRemappings.length
-			? broadcastSequenceNodePathMutation(
-					filesWithRemappings,
-					null,
-					suppressHmr,
-				)
-			: null;
 
 		for (const {edits: groupEdits, fileRelativeToRoot} of editGroups.values()) {
 			for (const edit of groupEdits) {

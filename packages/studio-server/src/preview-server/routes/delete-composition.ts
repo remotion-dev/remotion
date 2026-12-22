@@ -1,4 +1,4 @@
-import {existsSync, readFileSync} from 'node:fs';
+import {readFileSync} from 'node:fs';
 import path from 'node:path';
 import {deleteComposition} from '@remotion/codemods';
 import {RenderInternals} from '@remotion/renderer';
@@ -49,17 +49,6 @@ export const deleteCompositionHandler: ApiHandler<
 				compositionFile: filePath,
 				compositionId: request.idToDelete,
 			});
-			for (const change of result.changes) {
-				const currentContents = existsSync(change.filePath)
-					? readFileSync(change.filePath, 'utf-8')
-					: null;
-				if (currentContents !== change.previousContents) {
-					throw new Error(
-						`Source changed before deleting composition: ${change.filePath}`,
-					);
-				}
-			}
-
 			if (result.changes.length > 0) {
 				const logLine = request.symbolicatedStack?.originalLineNumber ?? 1;
 				const nodePathMutation = commitRegistrationEdit({

@@ -16,20 +16,17 @@ import {
 	type UpdateEffectPropsResult,
 	updateEffectProps,
 } from '../../codemods/update-effect-props/update-effect-props';
-import {writeFileAndNotifyFileWatchers} from '../../file-watcher';
 import {resolveFileInsideProject} from '../../helpers/resolve-file-inside-project';
 import {
 	getVideoConfigIdentifiers,
 	resolveVideoConfigIdentifierValues,
 } from '../../helpers/video-config-values';
 import type {ApiHandler} from '../api-types';
-import {broadcastSequenceNodePathMutation} from '../sequence-node-path-mutation';
 import {
-	printUndoHint,
-	pushTransactionToUndoStack,
-	suppressUndoStackInvalidation,
-} from '../undo-stack';
-import {suppressBundlerUpdateForFile} from '../watch-ignore-next-change';
+	commitSourceEdits,
+	type SourceEditSnapshot,
+} from '../commit-source-edits';
+import {printUndoHint} from '../undo-stack';
 import {computeEffectPropStatus} from './can-update-effect-props';
 import {findJsxElementAtNodePath} from './can-update-sequence-props';
 import {logEffectUpdate} from './log-updates/log-effect-update';
@@ -112,16 +109,7 @@ export const saveMultipleEffectPropsHandler: ApiHandler<
 			editGroups.set(absolutePath, group);
 		}
 
-		const snapshotsByPath = new Map<
-			string,
-			{
-				filePath: string;
-				oldContents: string;
-				newContents: string;
-				logLine: number;
-				nodePathRemappings: SequenceNodePathRemapping[] | null;
-			}
-		>();
+		const snapshotsByPath = new Map<string, SourceEditSnapshot>();
 		const resultByIndex = new Map<number, EffectPropEditResult>();
 
 		for (const [absolutePath, group] of editGroups) {
@@ -244,41 +232,16 @@ export const saveMultipleEffectPropsHandler: ApiHandler<
 			},
 		);
 
-		const snapshots = [...snapshotsByPath.values()];
-		pushTransactionToUndoStack({
-			snapshots,
+		const nodePathMutation = commitSourceEdits({
+			snapshots: [...snapshotsByPath.values()],
 			logLevel,
 			remotionRoot,
 			actionLabel,
 			entryType: 'effect-props',
-			suppressHmrOnFileRestore: true,
 			undoRedoNavigation: null,
+			clientId,
+			suppressHmr: true,
 		});
-
-		for (const {
-			filePath: absolutePath,
-			newContents: output,
-			nodePathRemappings,
-		} of snapshots) {
-			suppressUndoStackInvalidation(absolutePath);
-			suppressBundlerUpdateForFile(absolutePath);
-			writeFileAndNotifyFileWatchers({
-				file: absolutePath,
-				content: output,
-				originatorClientId: clientId,
-				metadata: nodePathRemappings ? {skipSequencePropsUpdate: true} : null,
-			});
-		}
-
-		const filesWithRemappings = snapshots.flatMap(
-			({filePath, nodePathRemappings}) =>
-				nodePathRemappings
-					? [{absolutePath: filePath, remappings: nodePathRemappings}]
-					: [],
-		);
-		const nodePathMutation = filesWithRemappings.length
-			? broadcastSequenceNodePathMutation(filesWithRemappings, null, true)
-			: null;
 
 		for (const index of edits.keys()) {
 			const result = resultByIndex.get(index);
