@@ -670,6 +670,16 @@ export const EasingCurveEditor: React.FC<{
 		[commitEasing, setSpringAndPreview],
 	);
 
+	const cancelNumberChange = useCallback(() => {
+		const {bezier: committedBezier, spring: committedSpring} =
+			getTimelineKeyframeEasingFields(initialEasing);
+		bezierRef.current = committedBezier;
+		springRef.current = committedSpring;
+		setBezier(committedBezier);
+		setSpring(committedSpring);
+		cancelPreview();
+	}, [cancelPreview, initialEasing]);
+
 	const setOvershootClamping = useCallback(() => {
 		const next = {
 			...springRef.current,
@@ -1044,7 +1054,7 @@ export const EasingCurveEditor: React.FC<{
 							<div style={coordinateInputWrapper}>
 								<InputDragger
 									name="X1"
-									onValueChangeCancel={null}
+									onValueChangeCancel={cancelNumberChange}
 									type="number"
 									value={bezier[0]}
 									status="ok"
@@ -1069,7 +1079,7 @@ export const EasingCurveEditor: React.FC<{
 							<div style={coordinateInputWrapper}>
 								<InputDragger
 									name="Y1"
-									onValueChangeCancel={null}
+									onValueChangeCancel={cancelNumberChange}
 									type="number"
 									value={bezier[1]}
 									status="ok"
@@ -1094,7 +1104,7 @@ export const EasingCurveEditor: React.FC<{
 							<div style={coordinateInputWrapper}>
 								<InputDragger
 									name="X2"
-									onValueChangeCancel={null}
+									onValueChangeCancel={cancelNumberChange}
 									type="number"
 									value={bezier[2]}
 									status="ok"
@@ -1119,7 +1129,7 @@ export const EasingCurveEditor: React.FC<{
 							<div style={coordinateInputWrapper}>
 								<InputDragger
 									name="Y2"
-									onValueChangeCancel={null}
+									onValueChangeCancel={cancelNumberChange}
 									type="number"
 									value={bezier[3]}
 									status="ok"
@@ -1170,7 +1180,7 @@ export const EasingCurveEditor: React.FC<{
 							<div style={coordinateInputWrapper}>
 								<InputDragger
 									name="Damping"
-									onValueChangeCancel={null}
+									onValueChangeCancel={cancelNumberChange}
 									type="number"
 									value={spring.damping}
 									status="ok"
@@ -1198,7 +1208,7 @@ export const EasingCurveEditor: React.FC<{
 							<div style={coordinateInputWrapper}>
 								<InputDragger
 									name="Mass"
-									onValueChangeCancel={null}
+									onValueChangeCancel={cancelNumberChange}
 									type="number"
 									value={spring.mass}
 									status="ok"
@@ -1226,7 +1236,7 @@ export const EasingCurveEditor: React.FC<{
 							<div style={coordinateInputWrapper}>
 								<InputDragger
 									name="Stiffness"
-									onValueChangeCancel={null}
+									onValueChangeCancel={cancelNumberChange}
 									type="number"
 									value={spring.stiffness}
 									status="ok"
@@ -1254,7 +1264,7 @@ export const EasingCurveEditor: React.FC<{
 							<div style={coordinateInputWrapper}>
 								<InputDragger
 									name="Rest threshold"
-									onValueChangeCancel={null}
+									onValueChangeCancel={cancelNumberChange}
 									type="number"
 									value={
 										spring.durationRestThreshold ??

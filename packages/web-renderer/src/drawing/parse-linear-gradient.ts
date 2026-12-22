@@ -451,3 +451,29 @@ export const createCanvasGradient = ({
 
 	return gradient;
 };
+
+// CSS interpolates premultiplied colors. CanvasGradient blends the RGB
+// and alpha channels independently. Fully transparent endpoints are
+// already handled by resolveTransparentStops().
+export const needsPremultipliedGradient = (image: string) => {
+	if (!image.startsWith('linear-gradient(') || !image.includes('rgba('))
+		return false;
+	const stops = parseLinearGradient(image)?.colorStops;
+	if (!stops) return false;
+	let previous = cssColorToRgba(stops[0].color);
+	for (let i = 1; i < stops.length; i++) {
+		const next = cssColorToRgba(stops[i].color);
+		if (
+			previous &&
+			next &&
+			previous.a > 0 &&
+			next.a > 0 &&
+			previous.a !== next.a &&
+			(previous.r !== next.r || previous.g !== next.g || previous.b !== next.b)
+		)
+			return true;
+		previous = next;
+	}
+
+	return false;
+};

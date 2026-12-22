@@ -282,6 +282,32 @@ test('Zod transform', async () => {
 	expect(createZodValues(undef, z, zodTypes)).toBe('abc');
 });
 
+test('Zod readonly', async () => {
+	const z = await getZ();
+	const zodTypes = await getZodTypes();
+
+	const schema = z.object({tags: z.array(z.string()).readonly()});
+	expect(createZodValues(schema, z, zodTypes)).toEqual({tags: ['']});
+});
+
+test('Zod prefault, nonoptional and template literal', async () => {
+	const z = await getZ();
+	const zodTypes = await getZodTypes();
+
+	const schema = z.object({
+		mode: z.enum(['a', 'b']).prefault('b'),
+		required: z.string().optional().nonoptional(),
+		id: z.templateLiteral(['id-', z.number(), '-', z.enum(['a', 'b'])]),
+	});
+	const value = createZodValues(schema, z, zodTypes);
+	expect(value).toEqual({
+		mode: 'b',
+		required: '',
+		id: 'id-0-a',
+	});
+	expect(schema.safeParse(value).success).toBe(true);
+});
+
 test('Zod branded', async () => {
 	const z = await getZ();
 	const zodTypes = await getZodTypes();

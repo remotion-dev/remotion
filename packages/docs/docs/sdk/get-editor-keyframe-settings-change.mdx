@@ -82,11 +82,13 @@ The `'keyframed'` prop status of the prop, as returned by [`getEditorPropStatuse
 
 ### settings
 
-The `EditorKeyframeSettings` to write. Take the object returned by [`getEditorKeyframeSettings()`](/docs/sdk/get-editor-keyframe-settings) and replace the values that changed. Options the interpolation function does not have are left as they are, and a `posterize` of `null` or `0` removes the option. Only offer the `extrapolateTypes` of the settings: `interpolatePaths()` rejects `'identity'`.
+The `EditorKeyframeSettings` to write. Take the object returned by [`getEditorKeyframeSettings()`](/docs/sdk/get-editor-keyframe-settings) and replace the values that changed. Options the interpolation function does not have are left as they are, and a `posterize` of `null`, `0` or less, or a value that is not finite, such as `NaN`, removes the option. Only offer the `extrapolateTypes` of the settings: `interpolatePaths()` rejects `'identity'`.
 
 ## Return value
 
 A `EditorKeyframeChange` whose `operation` is `{type: 'settings', clamping, posterize, output}`. Persist it with [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes), or with [`updateEffectKeyframes()`](/docs/codemods/update-effect-keyframes) if `effectIndex` is not `null`, like the changes of [`getEditorKeyframeToggle()`](/docs/sdk/get-editor-keyframe-toggle#change), and pass it to [`getEditorKeyframeChangeOptimisticValue()`](/docs/sdk/get-editor-keyframe-change-optimistic-value) to show the result on the canvas right away.
+
+The function returns a change even if the settings are the ones the prop already has. Persisting that change still writes the options into the code, so compare the `operation` with the settings of [`getEditorKeyframeSettings()`](/docs/sdk/get-editor-keyframe-settings) to skip it.
 
 ## Compatibility
 

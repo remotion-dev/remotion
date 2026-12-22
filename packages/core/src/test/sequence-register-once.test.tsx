@@ -797,6 +797,7 @@ test('Series.Sequence timing overrides cascade to later sequences', async () => 
 		propStatuses: {
 			[subscriptionKey]: {
 				durationDependentKeyframes: null,
+				effectsSource: 'editable' as const,
 				canUpdate: true as const,
 				props: {
 					durationInFrames: {
@@ -1729,6 +1730,7 @@ test('Imperative sequence refs update without rerendering ref-only consumers', a
 			registerSequence({id: 'imperative-sequence'} as TSequence);
 			setPropStatuses(nodePath, () => ({
 				durationDependentKeyframes: null,
+				effectsSource: 'editable',
 				canUpdate: true,
 				props: {},
 				effects: [],

@@ -273,6 +273,7 @@ export const InlineCaptionInspector: React.FC<{
 						schema: controls.schema,
 					},
 				],
+				effectChanges: null,
 				addedKeyframes: null,
 				movedKeyframes: null,
 				setPropStatuses,

@@ -13,6 +13,7 @@ import {Internals, type TSequence} from 'remotion';
 import type {CodePosition} from '../error-overlay/react-overlay/utils/get-source-map';
 import {StudioServerConnectionCtx} from '../helpers/client-id';
 import {BLUE, LIGHT_TEXT, WHITE} from '../helpers/colors';
+import {getEffectsSource} from '../helpers/get-effects-source';
 import {getPreviewFileType} from '../helpers/get-preview-file-type';
 import type {SequenceNodePathInfo} from '../helpers/get-timeline-sequence-sort-key';
 import {NO_HOVER_BACKGROUND_STYLE} from '../helpers/hoverable';
@@ -1010,10 +1011,29 @@ export const InspectorSequenceSection: React.FC<{
 		revealPendingCaption();
 	}, [inlineCaptions, revealPendingCaption]);
 
-	const canApplyEffects = getEffectAddition({sequence, nodePathInfo}).canAdd;
+	const canApplyEffects = getEffectAddition({
+		sequence,
+		nodePathInfo,
+		effectsSource: null,
+	}).canAdd;
 	const showEffectsSection = canApplyEffects || hasEffects;
+	const effectAddition = getEffectAddition({
+		sequence,
+		nodePathInfo,
+		effectsSource: getEffectsSource(
+			propStatuses,
+			nodePathInfo.sequenceSubscriptionKey,
+		),
+	});
+	const addEffectLabel = effectAddition.canAdd
+		? 'Add effect'
+		: effectAddition.reason === 'effects-not-inline'
+			? 'Effects can only be added to an inline array in the code'
+			: effectAddition.reason === 'overridden-by-spread'
+				? 'Effects cannot be added because a spread after them may override them'
+				: 'Add effect';
 	const canAddEffect =
-		canApplyEffects &&
+		effectAddition.canAdd &&
 		previewServerState.type === 'connected' &&
 		isStudioInteractivityEnabled() &&
 		Boolean(validatedLocation.source);
@@ -1046,6 +1066,7 @@ export const InspectorSequenceSection: React.FC<{
 
 		saveSequenceProps({
 			changes,
+			effectChanges: null,
 			addedKeyframes: null,
 			movedKeyframes: null,
 			setPropStatuses,
@@ -1126,8 +1147,8 @@ export const InspectorSequenceSection: React.FC<{
 		<CollapsibleInspectorSectionHeader
 			action={
 				<ActionTooltip
-					label="Add effect"
-					shortcut={selectEffectsShortcut}
+					label={addEffectLabel}
+					shortcut={effectAddition.canAdd ? selectEffectsShortcut : null}
 					delay={800}
 					dismissOnClick
 				>
@@ -1246,6 +1267,7 @@ export const InspectorSequenceSection: React.FC<{
 						}
 						keyframeDisplayOffset={keyframeDisplayOffset}
 						keyframePlaybackRate={keyframePlaybackRate}
+						keyframeTiming={row.node.keyframeTiming}
 					/>
 				) : null}
 			</div>

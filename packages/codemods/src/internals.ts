@@ -744,8 +744,8 @@ export const getCanUpdateDefaultPropsForProject = ({
 	symbolicatedStack: SymbolicatedStackFrame | null;
 }): CanUpdateDefaultPropsResponse => {
 	const compositionFile =
-		getCompositionFile({compositionId, project}) ??
-		symbolicatedStack?.originalFileName;
+		symbolicatedStack?.originalFileName ??
+		getCompositionFile({compositionId, project});
 	if (!compositionFile) {
 		return {canUpdate: false, reason: missingCompositionReason(compositionId)};
 	}

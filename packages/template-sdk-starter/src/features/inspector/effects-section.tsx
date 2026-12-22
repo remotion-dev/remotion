@@ -8,7 +8,7 @@ import {
   type EditorSelectionItem,
 } from "@remotion/sdk";
 import { getNodeProps } from "@remotion/codemods";
-import { ArrowDownIcon, ArrowUpIcon, Trash2Icon } from "lucide-react";
+import { ArrowDownIcon, ArrowUpIcon, CopyIcon, Trash2Icon } from "lucide-react";
 import React, { useMemo } from "react";
 import { Button } from "../../components/ui/button";
 import { cn } from "../../lib/utils";
@@ -33,19 +33,21 @@ export const EffectsSection: React.FC<{ readonly layer: ResolvedLayer }> = ({
   );
   const { effects } = layer.track.sequence;
 
-  const editable = useMemo(() => {
+  const { editable, effectsSource } = useMemo(() => {
     const node = getNodeReference(layer.selectionItem);
-    if (!node) return [];
+    if (!node) return { editable: [], effectsSource: null };
     try {
-      return getNodeProps({ project, node, keys: [] }).effects.map(
-        (effect) => effect.canUpdate,
-      );
+      const props = getNodeProps({ project, node, keys: [] });
+      return {
+        editable: props.effects.map((effect) => effect.canUpdate),
+        effectsSource: props.effectsSource,
+      };
     } catch {
-      return [];
+      return { editable: [], effectsSource: null };
     }
   }, [layer.selectionItem, project]);
 
-  const addition = getEffectAddition(layer.track);
+  const addition = getEffectAddition({ ...layer.track, effectsSource });
   const additionText = !addition.canAdd
     ? getEffectAdditionText(addition.reason, getLayerLabel(layer))
     : layer.nodePathInfo.supportsEffects === false
@@ -139,6 +141,19 @@ export const EffectsSection: React.FC<{ readonly layer: ResolvedLayer }> = ({
                   }}
                 >
                   <ArrowDownIcon />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label={`Duplicate ${effect.label}`}
+                  disabled={!editable[i]}
+                  onClick={() =>
+                    actions.duplicateEffects(
+                      selected ? selection.selectedItems : [item],
+                    )
+                  }
+                >
+                  <CopyIcon />
                 </Button>
                 <Button
                   variant="ghost"

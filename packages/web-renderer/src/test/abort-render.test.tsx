@@ -1,3 +1,4 @@
+import {LicensingInternals} from '@remotion/licensing';
 import {Audio, Video} from '@remotion/media';
 import {Input} from 'mediabunny';
 import {useEffect} from 'react';
@@ -5,12 +6,9 @@ import {staticFile} from 'remotion';
 import {expect, test, vi} from 'vitest';
 import {renderMediaOnWeb} from '../render-media-on-web';
 import {renderStillOnWeb} from '../render-still-on-web';
-import * as telemetry from '../send-telemetry-event';
 import '../symbol-dispose';
 
-vi.mock('../send-telemetry-event', {spy: true});
-
-test('should be able to cancel renderMediaOnWeb()', async (t) => {
+test('cancels renderMediaOnWeb() without reporting a failed render', async (t) => {
 	if (t.task.file.projectName === 'webkit') {
 		t.skip();
 		return;
@@ -20,7 +18,8 @@ test('should be able to cancel renderMediaOnWeb()', async (t) => {
 		return <Video src={staticFile('video.mp4')} />;
 	};
 
-	const disposeSpy = vi.spyOn(Input.prototype, 'dispose');
+	using disposeSpy = vi.spyOn(Input.prototype, 'dispose');
+	using usage = vi.spyOn(LicensingInternals, 'internalRegisterUsageEvent');
 	const controller = new AbortController();
 
 	const prom = renderMediaOnWeb({
@@ -42,12 +41,9 @@ test('should be able to cancel renderMediaOnWeb()', async (t) => {
 		},
 	});
 
-	try {
-		await expect(prom).rejects.toThrow('renderMediaOnWeb() was cancelled');
-		expect(disposeSpy).toHaveBeenCalled();
-	} finally {
-		disposeSpy.mockRestore();
-	}
+	await expect(prom).rejects.toThrow('renderMediaOnWeb() was cancelled');
+	expect(disposeSpy).toHaveBeenCalled();
+	expect(usage).not.toHaveBeenCalled();
 });
 
 test('should render successfully after aborting during media extraction', async (t) => {
@@ -120,7 +116,8 @@ test('should render successfully after aborting during media extraction', async 
 	expect((await result.getBlob()).size).toBeGreaterThan(0);
 });
 
-test('should be able to cancel renderStillOnWeb()', async () => {
+test('cancels renderStillOnWeb() without reporting a failed render', async () => {
+	using usage = vi.spyOn(LicensingInternals, 'internalRegisterUsageEvent');
 	const Component: React.FC = () => {
 		return null;
 	};
@@ -144,79 +141,7 @@ test('should be able to cancel renderStillOnWeb()', async () => {
 
 	controller.abort();
 	await expect(prom).rejects.toThrow('renderStillOnWeb() was cancelled');
-});
-
-test('should not send failed telemetry when renderMediaOnWeb() is aborted', async (t) => {
-	if (t.task.file.projectName === 'webkit') {
-		t.skip();
-		return;
-	}
-
-	vi.mocked(telemetry.sendUsageEvent).mockClear();
-
-	const Component: React.FC = () => {
-		return null;
-	};
-
-	const controller = new AbortController();
-
-	const prom = renderMediaOnWeb({
-		licenseKey: 'free-license',
-		composition: {
-			component: Component,
-			id: 'abort-telemetry-test',
-			width: 400,
-			height: 400,
-			fps: 30,
-			durationInFrames: 200,
-		},
-		signal: controller.signal,
-		inputProps: {},
-	});
-
-	await new Promise((resolve) => {
-		setTimeout(resolve, 200);
-	});
-
-	controller.abort();
-	await expect(prom).rejects.toThrow('renderMediaOnWeb() was cancelled');
-
-	expect(vi.mocked(telemetry.sendUsageEvent).mock.calls.length).toBe(0);
-});
-
-test('should not send failed telemetry when renderStillOnWeb() is aborted', async (t) => {
-	if (t.task.file.projectName === 'webkit') {
-		t.skip();
-		return;
-	}
-
-	vi.mocked(telemetry.sendUsageEvent).mockClear();
-
-	const Component: React.FC = () => {
-		return null;
-	};
-
-	const controller = new AbortController();
-
-	const prom = renderStillOnWeb({
-		licenseKey: 'free-license',
-		frame: 0,
-		composition: {
-			component: Component,
-			id: 'abort-telemetry-test',
-			width: 400,
-			height: 400,
-			fps: 30,
-			durationInFrames: 200,
-		},
-		signal: controller.signal,
-		inputProps: {},
-	});
-
-	controller.abort();
-	await expect(prom).rejects.toThrow('renderStillOnWeb() was cancelled');
-
-	expect(vi.mocked(telemetry.sendUsageEvent).mock.calls.length).toBe(0);
+	expect(usage).not.toHaveBeenCalled();
 });
 
 test.for(['error', 'cancel'] as const)(

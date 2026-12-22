@@ -85,6 +85,22 @@ The two options are inspected independently. For `linearTiming({durationInFrames
 
 An array of effect descriptions. Editable entries include `canUpdate: true`, `effectIndex`, `callee`, `importPath`, and prop statuses. Unsupported entries include `canUpdate: false` and a `reason`. Automatically discovering effects requires an inline array.
 
+`hasUnlistedParams` is `true` for an editable entry if its parameters contain a spread such as `blur({...shared, radius: 5})`, or a parameter that is not listed in its `props`. A parameter that only the spread sets is static with `codeValue: undefined`.
+
+If the `effects` prop cannot be changed, every entry has `canUpdate: false` and the same `reason` as [`effectsSource`](#effectssource).
+
+### effectsSource
+
+Whether the codemods can change the `effects` prop of the node:
+
+| Value                  | Meaning                                                                                                        |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `editable`             | The `effects` prop is an inline array, or the node has no `effects` prop yet.                                  |
+| `effects-not-inline`   | The `effects` prop is not an inline array, for example `effects={shared}`. No effect can be added to it.       |
+| `overridden-by-spread` | A JSX spread after the `effects` prop may override it, for example `{...rest}`. Its effects cannot be changed. |
+
+Pass it to [`getEffectAddition()`](/docs/sdk/get-effect-addition) from `@remotion/sdk` to disable adding an effect.
+
 ### durationDependentKeyframes
 
 Always `null` for this function.
