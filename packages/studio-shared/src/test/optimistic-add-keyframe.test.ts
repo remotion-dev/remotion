@@ -148,6 +148,7 @@ test('optimisticAddSequenceKeyframe keeps the font-weight output type of a font-
 				},
 			},
 			effects: [],
+			effectsSource: 'editable',
 		},
 		fieldKey: 'style.fontWeight',
 		frame: 0,
