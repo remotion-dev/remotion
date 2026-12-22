@@ -679,6 +679,7 @@ export const KeyframeInspector: React.FC<{
 										field={details.field}
 										fileName={details.fileName}
 										nodePath={details.nodePath}
+										nodePathInfo={selection.nodePathInfo}
 										schema={details.schema}
 										propStatus={details.propStatus}
 										sourceFrame={details.sourceFrame}
@@ -687,6 +688,7 @@ export const KeyframeInspector: React.FC<{
 									<TimelineEffectPropValue
 										field={details.field}
 										nodePath={details.nodePath}
+										nodePathInfo={selection.nodePathInfo}
 										validatedLocation={details.validatedLocation}
 										sourceFrame={details.sourceFrame}
 										runtimeValueStore={null}

@@ -1,6 +1,7 @@
 import {
 	type EditorLayer,
 	getEditorSequenceActions,
+	getEffectAddition,
 	areEditorSequenceNodesJsxSiblings,
 	getEditorSequenceReorderInsertionIndex,
 	getEditorSequenceReorderSelection,
@@ -81,7 +82,6 @@ import {
 } from '../selected-outline-types';
 import {OverrideIdToNodePathMappingsRefContext} from '../SequencePropsSubscriptionProvider';
 import {useAddEffect} from '../use-add-effect';
-import {canApplyEffects} from '../use-prepare-html-in-canvas-wrap';
 import {useSelectAsset} from '../use-select-asset';
 import {useSelectEffects} from '../use-select-effects';
 import {disableSequenceInteractivity} from './disable-sequence-interactivity';
@@ -1330,7 +1330,7 @@ const TimelineSequenceItemInner: React.FC<{
 	}, [canRenameThisSequence]);
 
 	const canAddEffect =
-		canApplyEffects(sequence, nodePathInfo) &&
+		getEffectAddition({sequence, nodePathInfo}).canAdd &&
 		canMutateEffects &&
 		Boolean(validatedLocation?.source);
 	const canCrop = useRuntimeValueSelector({
@@ -1584,7 +1584,7 @@ const TimelineSequenceItemInner: React.FC<{
 												},
 											]
 										: []),
-									...(canApplyEffects(sequence, nodePathInfo)
+									...(getEffectAddition({sequence, nodePathInfo}).canAdd
 										? [
 												{
 													type: 'item' as const,
@@ -1667,7 +1667,7 @@ const TimelineSequenceItemInner: React.FC<{
 		canMutateEffects &&
 		nodePath !== null &&
 		validatedLocation !== null &&
-		canApplyEffects(sequence, nodePathInfo);
+		getEffectAddition({sequence, nodePathInfo}).canAdd;
 
 	const sequenceReorderLineStyle = useMemo((): React.CSSProperties | null => {
 		if (sequenceDropIndicator !== 'before') {
