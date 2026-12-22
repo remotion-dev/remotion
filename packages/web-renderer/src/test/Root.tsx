@@ -547,7 +547,12 @@ export const Root: React.FC = () => {
 			{svgInactiveTitleModes.map((mode) => (
 				<Composition
 					key={mode}
-					{...svgInactiveTitledFont({mode, literal: false, fallback: false})}
+					{...svgInactiveTitledFont({
+						mode,
+						literal: false,
+						fallback: false,
+						largeFontOverride: null,
+					})}
 				/>
 			))}
 			{escapedStyleSelectorModes.map((mode) => (

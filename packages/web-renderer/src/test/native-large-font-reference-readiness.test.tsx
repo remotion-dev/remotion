@@ -65,7 +65,12 @@ test('captures committed cold large-font native content before screenshotting', 
 	try {
 		const capture = (literal: boolean, fallback: boolean) =>
 			captureNativeReference(
-				svgInactiveTitledFont({mode: 'large', literal, fallback}, font),
+				svgInactiveTitledFont({
+					mode: 'large',
+					literal,
+					fallback,
+					largeFontOverride: font,
+				}),
 				0,
 				{omitBackground: false},
 			);

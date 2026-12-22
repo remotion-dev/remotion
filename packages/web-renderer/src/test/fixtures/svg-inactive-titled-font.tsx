@@ -78,18 +78,18 @@ const localData = fetch(roboto)
 				reader.readAsDataURL(blob);
 			}),
 	);
-export const svgInactiveTitledFont = (
-	{
-		mode,
-		literal,
-		fallback,
-	}: {
-		mode: (typeof svgInactiveTitleModes)[number];
-		literal: boolean;
-		fallback: boolean;
-	},
-	largeFont = sharedLargeFont,
-) => {
+export const svgInactiveTitledFont = ({
+	mode,
+	literal,
+	fallback,
+	largeFontOverride,
+}: {
+	mode: (typeof svgInactiveTitleModes)[number];
+	literal: boolean;
+	fallback: boolean;
+	largeFontOverride: typeof sharedLargeFont | null;
+}) => {
+	const largeFont = largeFontOverride ?? sharedLargeFont;
 	const Fixture = () => {
 		const frame = useCurrentFrame();
 		const first = useRef<HTMLStyleElement>(null);
