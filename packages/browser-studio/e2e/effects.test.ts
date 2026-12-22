@@ -472,15 +472,32 @@ test('effects are copied, cut and pasted', async ({context, page}) => {
 	await context.grantPermissions(['clipboard-read', 'clipboard-write']);
 	const file = "/project/src/Editor's cut/Clipboard.tsx";
 	const effects: Record<string, string[]> = {
+		Shared: ['invert({})', 'contrast({amount: 1.5})'],
 		Source: ['brightness({amount: 0.25})'],
 		Target: [],
 	};
 	const getSource = () => `import React from 'react';
 import {brightness} from '@remotion/effects/brightness';
-import {Solid} from 'remotion';
+import {contrast} from '@remotion/effects/contrast';
+import {invert} from '@remotion/effects/invert';
+import {Sequence, Solid, Track} from 'remotion';
+
+const Shared: React.FC = () => (
+${element('Solid', solid('Shared'), effects.Shared, '\t')}
+);
 
 export const Clipboard: React.FC = () => (
 	<>
+		<Track name="Top">
+			<Sequence name="First">
+				<Shared />
+			</Sequence>
+		</Track>
+		<Track name="Bottom">
+			<Sequence name="Second">
+				<Shared />
+			</Sequence>
+		</Track>
 ${['Source', 'Target'].map((name) => element('Solid', solid(name), effects[name], '\t\t')).join('\n')}
 	</>
 );
@@ -531,6 +548,30 @@ export const RemotionRoot = () => (
 		await clip(studio, 'Target').click();
 		await page.keyboard.press('ControlOrMeta+v');
 		effects.Target = ['brightness({amount: 0.25})'];
+		await expectSource();
+	});
+
+	await test.step('an effect that is selected in two rows of the same line is moved once', async () => {
+		for (const name of ['Expand track properties', 'Expand Effects section']) {
+			for (let i = 0; i < 3; i++) {
+				await studio
+					.getByRole('region', {name: 'Timeline', exact: true})
+					.getByRole('button', {name, exact: true})
+					.first()
+					.click();
+			}
+		}
+
+		const rows = timelineEffect(studio, 'invert()');
+		await expect(rows).toHaveCount(2);
+		await rows.first().click();
+		await rows.last().click({modifiers: ['ControlOrMeta']});
+		await page.keyboard.press('ControlOrMeta+x');
+		effects.Shared = ['contrast({amount: 1.5})'];
+		await expectSource();
+		await clip(studio, 'Target').click();
+		await page.keyboard.press('ControlOrMeta+v');
+		effects.Target = ['brightness({amount: 0.25})', 'invert({})'];
 		await expectSource();
 	});
 });

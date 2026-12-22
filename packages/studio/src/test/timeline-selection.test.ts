@@ -867,6 +867,11 @@ test('cut effect clipboard metadata preserves source order', () => {
 		selectedItems: [
 			{type: 'sequence-effect', nodePathInfo, i: 1},
 			{type: 'sequence-effect', nodePathInfo, i: 0},
+			{
+				type: 'sequence-effect',
+				nodePathInfo: {...nodePathInfo, index: 1},
+				i: 1,
+			},
 		],
 		payload: {
 			type: 'effects-additive',

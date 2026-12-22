@@ -311,6 +311,23 @@ export const getSnapshotsFromSelection = ({
 	return snapshots;
 };
 
+type EffectSelection = Extract<
+	TimelineSelection,
+	{type: 'sequence-effect' | 'sequence-all-effects'}
+>;
+
+// Several rows can show the same line of code.
+const getUniqueEffectSelections = <T extends EffectSelection>(
+	selections: readonly T[],
+): T[] => [
+	...new Map(
+		selections.map((selection) => [
+			`${makeTargetKey(selection.nodePathInfo.sequenceSubscriptionKey)}:${selection.type === 'sequence-effect' ? selection.i : 'all'}`,
+			selection,
+		]),
+	).values(),
+];
+
 export type EffectClipboardDataFromSelections =
 	| {
 			readonly type: 'valid';
@@ -343,7 +360,9 @@ export const getEffectClipboardDataFromSelections = ({
 		return {type: 'mixed'};
 	}
 
-	const snapshots = selectedItems.flatMap((selection) => {
+	const snapshots = getUniqueEffectSelections(
+		selectedItems as readonly EffectSelection[],
+	).flatMap((selection) => {
 		const itemSnapshots = getSnapshotsFromSelection({
 			selection,
 			propStatuses,
@@ -384,10 +403,12 @@ export const getEffectsClipboardEnvelopeFromSelections = ({
 		};
 	}
 
-	const effectSelections = selectedItems as readonly Extract<
-		TimelineSelection,
-		{type: 'sequence-effect'}
-	>[];
+	const effectSelections = getUniqueEffectSelections(
+		selectedItems as readonly Extract<
+			TimelineSelection,
+			{type: 'sequence-effect'}
+		>[],
+	);
 	const firstSelection = effectSelections[0];
 	if (!firstSelection || effectSelections.length !== payload.effects.length) {
 		return {
