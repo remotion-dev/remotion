@@ -1,11 +1,10 @@
 ---
 name: remotion-multimedia
 description: Interacting with Mediabunny
-version: 4.0.550
+version: 4.0.551
 ---
 
-Mediabunny is a multimedia library for dealing with audio and video in the browser.
-Here is a compact overview of its capabilities: https://mediabunny.dev/llms.txt
+Use Mediabunny to read audio and video metadata in the browser, Node.js or Bun.
 
 ## Getting audio duration
 

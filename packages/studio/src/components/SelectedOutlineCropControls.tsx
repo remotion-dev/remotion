@@ -348,8 +348,7 @@ const CropHandle: React.FC<{
 					movedKeyframes: null,
 					setPropStatuses: preview.setPropStatuses,
 					clientId: cropDrag.clientId,
-					undoLabel: 'Crop sequence',
-					redoLabel: 'Crop sequence back',
+					actionLabel: 'Crop sequence',
 				})
 					.then((response) => {
 						if (response && !response.canUpdate) {

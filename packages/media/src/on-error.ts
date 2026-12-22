@@ -9,6 +9,7 @@ export const callOnErrorAndResolve = ({
 	onError,
 	error,
 	disallowFallback,
+	hasDynamicTiming,
 	isClientSideRendering,
 	clientSideError,
 }: {
@@ -16,12 +17,19 @@ export const callOnErrorAndResolve = ({
 	error: Error;
 	clientSideError: Error;
 	disallowFallback: boolean;
+	hasDynamicTiming: boolean;
 	isClientSideRendering: boolean;
 }): [MediaErrorAction, Error] => {
 	const result = onError?.(error);
 
 	if (isClientSideRendering) {
 		return ['fail', clientSideError];
+	}
+
+	// Native tags cannot reproduce callback timing, including a parent's ramp.
+	// Falling back would silently desynchronize both the video and its audio.
+	if (hasDynamicTiming) {
+		return ['fail', error];
 	}
 
 	if (result === 'fail' || result === 'fallback') {

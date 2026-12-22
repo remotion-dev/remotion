@@ -1,0 +1,74 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-speed-ramps.png
+title: Speed ramps
+crumb: 'Video and Audio'
+---
+
+# Speed ramps<AvailableFrom v="4.0.551" />
+
+You can change the speed of an item over time by passing a function to the [`playbackRate`](/docs/timing#playbackrate-change-speed-of-an-item) prop.
+
+All components which support [timing props](/docs/timing) support changing the playback rate over time, for example [`<Video>`](/docs/media/video).
+
+```tsx twoslash title="SlowMotion.tsx"
+import {Video} from '@remotion/media';
+import {interpolate, staticFile} from 'remotion';
+
+export const SlowMotion = () => (
+  <Video
+    src={staticFile('skate.mp4')}
+    playbackRate={(f) =>
+      interpolate(f, [0, 30, 60], [1, 0.25, 1], {
+        extrapolateLeft: 'clamp',
+        extrapolateRight: 'clamp',
+      })
+    }
+    preservePitch
+  />
+);
+```
+
+Remotion needs to be able to evaluate the playback rate not just for the current frame, but also for all of the frames that came before it.
+
+Therefore, don't use [`useCurrentFrame()`](/docs/use-current-frame) but read the frame `f` passed to the callback instead.
+
+## Loop behavior
+
+Set `loopBehavior` to control how the playback rate behaves when [`loop`](/docs/timing#loop-repeat-an-item) is set:
+
+- `"repeat"` restarts the callback at frame 0 on each pass. This is the default behavior.
+- `"extend"` keeps the callback frame increasing across passes.
+
+## Change pitch independently
+
+By default, doubling the speed doubles the pitch. Pass `preservePitch` to cancel this effect.
+
+You can also pass [`toneFrequency`](/docs/audio/pitch) to change the pitch, and it will be combined with `preservePitch`.
+
+```tsx twoslash title="RisingPitch.tsx"
+import {Audio} from '@remotion/media';
+import {interpolate, staticFile} from 'remotion';
+
+export const RisingPitch = () => (
+  <Audio
+    src={staticFile('music.wav')}
+    playbackRate={(f) =>
+      interpolate(f, [0, 90], [1, 0.5], {extrapolateRight: 'clamp'})
+    }
+    preservePitch
+    toneFrequency={(f) =>
+      interpolate(f, [0, 90], [1, 1.5], {extrapolateRight: 'clamp'})
+    }
+  />
+);
+```
+
+## Edit in the Studio
+
+You can set keyframes for the playback rate in the Studio.
+
+## Compatibility
+
+[`<Html5Video>`](/docs/html5-video), [`<Html5Audio>`](/docs/html5-audio) and [`<OffthreadVideo>`](/docs/offthreadvideo) don't support changing the playback rate over time.
+
+Use the more modern [`<Video>`](/docs/media/video) or [`<Audio>`](/docs/media/audio) tags from `@remotion/media` instead.

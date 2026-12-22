@@ -1,3 +1,4 @@
+import {getEffectAddition} from '@remotion/sdk';
 import React, {useContext, useLayoutEffect} from 'react';
 import type {ResolvedStackLocation} from 'remotion';
 import {Internals} from 'remotion';
@@ -24,12 +25,12 @@ import {getSourceDoubleClickHandler} from './get-source-double-click-handler';
 import {useSelectComposition} from './InitialCompositionLoader';
 import {showNotification} from './Notifications/NotificationCenter';
 import type {SelectedOutline} from './selected-outline-geometry';
+import type {GetSelectedOutlineMove} from './selected-outline-move';
 import {type SelectedOutlineSnapPoint} from './selected-outline-snap';
 import {
 	cropFieldKeys,
 	rotateFieldKey,
 	type SelectedOutlineContextMenuOpenHandler,
-	type SelectedOutlineDragTarget,
 	type SelectedOutlineLayoutTarget,
 	type SelectedOutlineTarget,
 } from './selected-outline-types';
@@ -56,19 +57,19 @@ import {
 	useDefaultCodingAgentInfo,
 	useEditorOpening,
 } from './use-default-editor-info';
-import {canApplyEffects} from './use-prepare-html-in-canvas-wrap';
 import {useSelectAsset} from './use-select-asset';
 import {useSelectEffects} from './use-select-effects';
 import {useSelectedOutlineControlTarget} from './use-selected-outline-control-target';
+
 type SelectedOutlineElementProps = {
 	readonly compositionHeight: number;
 	readonly compositionWidth: number;
 	readonly dragging: boolean;
 	readonly getAllDragOutlines: () => readonly SelectedOutline[];
-	readonly getAllDragTargets: () => readonly SelectedOutlineDragTarget[];
 	readonly getLatestTargetByKey: (
 		key: string,
 	) => SelectedOutlineTarget | undefined;
+	readonly getOutlineMove: GetSelectedOutlineMove;
 	readonly layoutTarget: SelectedOutlineLayoutTarget | undefined;
 	readonly outline: SelectedOutline;
 	readonly onDraggingChange: (dragging: boolean) => void;
@@ -93,8 +94,8 @@ const SelectedOutlineElementUnmemoized: React.FC<
 	compositionWidth,
 	dragging,
 	getAllDragOutlines,
-	getAllDragTargets,
 	getLatestTargetByKey,
+	getOutlineMove,
 	layoutTarget,
 	outline,
 	onDraggingChange,
@@ -326,10 +327,7 @@ const SelectedOutlineElementUnmemoized: React.FC<
 		const isProgrammaticallyDuplicated =
 			contextMenuTarget.nodePathInfo.numberOfSequencesWithThisNodePath > 1;
 		const canAddEffect =
-			canApplyEffects(
-				contextMenuTarget.sequence,
-				contextMenuTarget.nodePathInfo,
-			) &&
+			getEffectAddition(contextMenuTarget).canAdd &&
 			!sourceEditDisabled &&
 			previewServerState.type === 'connected';
 		const canCrop = contextMenuTarget.canCrop && !sourceEditDisabled;
@@ -509,10 +507,7 @@ const SelectedOutlineElementUnmemoized: React.FC<
 								subMenu: null,
 								value: 'rotate',
 							},
-							...(canApplyEffects(
-								contextMenuTarget.sequence,
-								contextMenuTarget.nodePathInfo,
-							)
+							...(getEffectAddition(contextMenuTarget).canAdd
 								? [
 										{
 											type: 'item' as const,
@@ -580,8 +575,8 @@ const SelectedOutlineElementUnmemoized: React.FC<
 				directlySelected={layoutTarget?.selected === true}
 				dragging={dragging}
 				getAllDragOutlines={getAllDragOutlines}
-				getAllDragTargets={getAllDragTargets}
 				getLayoutTarget={getLayoutTarget}
+				getOutlineMove={getOutlineMove}
 				getTarget={getTarget}
 				hasTarget={layoutTarget !== undefined}
 				hovered={hovered}

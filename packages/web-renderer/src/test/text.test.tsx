@@ -1,13 +1,16 @@
-import {onTestFinished, test} from 'vitest';
+import {expect, onTestFinished, test} from 'vitest';
+import {page} from 'vitest/browser';
 import {renderStillOnWeb} from '../render-still-on-web';
-import '../symbol-dispose';
+import {expectNativePixels} from './expect-native-pixels';
 import {fontStretch} from './fixtures/text/font-stretch';
+import '../symbol-dispose';
 import {fontStyle} from './fixtures/text/font-style';
 import {fontVariantCaps} from './fixtures/text/font-variant-caps';
 import {letterSpacing} from './fixtures/text/letter-spacing';
 import {paragraphs} from './fixtures/text/paragraphs';
 import {textFixture} from './fixtures/text/text';
-import {textTransform} from './fixtures/text/text-transform';
+import {captionCases, textTransform} from './fixtures/text/text-transform';
+import {captureNativeReference, compareNativePixels} from './native-reference';
 import {testImage} from './utils';
 
 test('should render text', async (t) => {
@@ -33,7 +36,7 @@ test('should render text', async (t) => {
 	});
 });
 
-test('should render paragraphs', async () => {
+test('should render paragraphs', async (t) => {
 	const blob = await (
 		await renderStillOnWeb({
 			licenseKey: 'free-license',
@@ -43,7 +46,16 @@ test('should render paragraphs', async () => {
 		})
 	).blob({format: 'png'});
 
-	await testImage({blob, testId: 'paragraphs', threshold: 0.03});
+	// The Chinese and Japanese fallback glyphs differ between macOS 26 and 27.
+	// Select by the host, never by which screenshot matches.
+	const macOS27 =
+		process.env.REMOTION_TEST_DARWIN_MAJOR === '27' &&
+		t.task.file.projectName !== 'firefox';
+	await testImage({
+		blob,
+		testId: macOS27 ? 'paragraphs-macos27' : 'paragraphs',
+		threshold: 0.03,
+	});
 });
 
 test('should render text with letter spacing', async () => {
@@ -171,4 +183,74 @@ test('should render text with font variant caps', async () => {
 		threshold: 0,
 		allowedMismatchedPixelRatio: 0.01,
 	});
+});
+
+test('uses browser casing for captions with inherited languages', async (t) => {
+	if (t.task.file.projectName !== 'chromium') {
+		t.skip();
+		return;
+	}
+
+	await page.viewport(captionCases.width, captionCases.height);
+	const reference = await captureNativeReference(captionCases, 0, {
+		omitBackground: false,
+	});
+	const actual = await (
+		await renderStillOnWeb({
+			composition: captionCases,
+			frame: 0,
+			licenseKey: 'free-license',
+			inputProps: {},
+			allowHtmlInCanvas: false,
+		})
+	).blob({format: 'png'});
+	expect((await compareNativePixels(reference, actual)).mismatchedPixels).toBe(
+		0,
+	);
+});
+
+test('snaps centered, translated and relatively positioned large text in Chromium', async (t) => {
+	if (t.task.file.projectName !== 'chromium') return t.skip();
+	const cases = [
+		{name: 'centered', fontSize: 700, style: {}},
+		{
+			name: 'translated',
+			fontSize: 700,
+			style: {transform: 'translateY(0.25px)'},
+		},
+		{
+			name: 'relatively positioned',
+			fontSize: 300,
+			style: {position: 'relative' as const, top: 0.25},
+		},
+	].map(({name, fontSize, style}) => {
+		const largeCaption = {
+			id: name,
+			width: 400,
+			height: 600,
+			fps: 30,
+			durationInFrames: 1,
+			component: () => (
+				<div
+					style={{
+						position: 'absolute',
+						inset: 0,
+						display: 'flex',
+						flexDirection: 'column',
+						alignItems: 'center',
+						justifyContent: 'center',
+						backgroundColor: 'rgb(10, 17, 27)',
+						color: 'blue',
+						fontSize,
+						fontFamily: 'Arial',
+					}}
+				>
+					<div style={style}>0</div>
+				</div>
+			),
+		} as const;
+
+		return {composition: largeCaption, frame: 0};
+	});
+	await expectNativePixels({columns: 3, cases});
 });

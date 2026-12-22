@@ -1,21 +1,38 @@
 import type {LogLevel} from 'remotion';
 import {Internals} from 'remotion';
+import {
+	getScrollOffset,
+	snapTextOffset,
+	scrollMovesElement,
+	type TextMeasurement,
+} from '../calculate-transforms';
 import type {DrawFn} from '../drawn-fn';
-import {setFilter} from '../filter';
-import {applyTextTransform} from './apply-text-transform';
 import {ellipsizePlainSingleLine, findWords} from './find-line-breaks.text';
 import {getCanvasFontStretch} from './get-canvas-font-stretch';
 import {parsePaintOrder} from './parse-paint-order';
 import {parseTextShadow} from './parse-text-shadow';
 import {drawTextDecoration, getTextDecorations} from './text-decoration';
+import {withTextGradient, type TextGradient} from './transformed-gradient';
+
+const canvasTextRendering: Record<string, CanvasTextRendering> = {
+	geometricprecision: 'geometricPrecision',
+	optimizelegibility: 'optimizeLegibility',
+	optimizespeed: 'optimizeSpeed',
+};
 
 export const drawText = ({
+	gradient,
+	textMeasurement,
+	rootElement,
 	span,
 	logLevel,
 	onlyBackgroundClipText,
 	parentRect,
 	scale,
 }: {
+	gradient: TextGradient | null;
+	textMeasurement: TextMeasurement;
+	rootElement: Element;
 	span: HTMLSpanElement;
 	logLevel: LogLevel;
 	parentRect: DOMRect;
@@ -42,7 +59,6 @@ export const drawText = ({
 			webkitTextStrokeColor,
 			textShadow: textShadowValue,
 			paintOrder,
-			filter,
 		} = computedStyle;
 		const isVertical = writingMode !== 'horizontal-tb';
 		if (isVertical) {
@@ -59,28 +75,24 @@ export const drawText = ({
 
 		contextToDraw.save();
 
-		let finishFilter: (() => void) | null = null;
 		let originalText: string | null = null;
 		let hasMutatedText = false;
 
 		try {
-			finishFilter = setFilter({
-				ctx: contextToDraw,
-				filter,
-				scale,
-			});
-
 			const fontSizePx = parseFloat(fontSize);
 
 			contextToDraw.font = `${fontStyle} ${fontWeight} ${fontSizePx}px ${fontFamily}`;
 			contextToDraw.fontVariantCaps = fontVariantCaps as CanvasFontVariantCaps;
 			contextToDraw.fontKerning = fontKerning as CanvasFontKerning;
 			contextToDraw.fontStretch = getCanvasFontStretch(fontStretch);
-			contextToDraw.textRendering = textRendering as CanvasTextRendering;
+			// Chromium serializes the CSS keywords in lowercase, but the
+			// canvas setter silently ignores values outside its camel-case enum.
+			contextToDraw.textRendering =
+				canvasTextRendering[textRendering.toLowerCase()] ?? 'auto';
 			contextToDraw.fillStyle =
 				// If text is being applied with backgroundClipText, we need to use a solid color otherwise it won't get
 				// applied in canvas
-				onlyBackgroundClipText
+				onlyBackgroundClipText || gradient
 					? 'black'
 					: // -webkit-text-fill-color overrides color, and defaults to the value of `color`
 						webkitTextFillColor;
@@ -93,11 +105,17 @@ export const drawText = ({
 				span,
 			});
 
+			const isChromium = /Chrome\/|Chromium\//.test(
+				span.ownerDocument.defaultView?.navigator.userAgent ?? '',
+			);
 			const strokeWidth = parseFloat(webkitTextStrokeWidth);
 			const hasStroke = strokeWidth > 0;
 			if (hasStroke) {
 				contextToDraw.strokeStyle = webkitTextStrokeColor;
 				contextToDraw.lineWidth = strokeWidth;
+				// Chromium clips acute text joins at a miter limit of 4. The canvas
+				// default of 10 leaves long spikes on glyphs such as V and W.
+				if (isChromium) contextToDraw.miterLimit = 4;
 			}
 
 			const isRTL = direction === 'rtl';
@@ -105,11 +123,76 @@ export const drawText = ({
 			contextToDraw.textBaseline = 'alphabetic';
 
 			originalText = span.textContent;
-			const transformedText = applyTextTransform(originalText, textTransform);
+			let transformedText = originalText;
+			if (textTransform && textTransform !== 'none') {
+				// innerText applies CSS casing using the inherited language and word
+				// boundaries. A hidden measurement span would return an empty string.
+				span.style.setProperty('visibility', 'visible', 'important');
+				try {
+					transformedText = span.innerText;
+				} finally {
+					span.style.removeProperty('visibility');
+				}
+			}
+
 			span.textContent = ellipsizePlainSingleLine(span, transformedText);
 			hasMutatedText = true;
 
-			const {tokens, decorationTokens, wordEnds} = findWords(span);
+			// Keep kerning across spaces. Measuring each word separately can round
+			// its origin even without a transform.
+			const caption = span.textContent;
+			let lineRect: DOMRect | null = null;
+			if (
+				isChromium &&
+				!before.length &&
+				!after.length &&
+				computedStyle.display === 'inline' &&
+				direction === 'ltr' &&
+				// Punctuation alone can inherit RTL ordering from adjacent runs
+				// even when the span's computed direction is LTR.
+				/[0-9\p{Script=Latin}]/u.test(caption) &&
+				// Printable ASCII, Latin letters with accents, currency and
+				// common quote and dash forms can share a left-to-right run.
+				/^[\x20-\x7e\p{Script=Latin}\u0300-\u036f\p{Sc}¡¿«»‘’“”–—…]+$/u.test(
+					caption,
+				) &&
+				// Let the word path handle whitespace collapsed by CSS.
+				!/^ | $| {2}/.test(caption) &&
+				computedStyle.textAlign !== 'justify' &&
+				computedStyle.textAlignLast !== 'justify'
+			) {
+				const range = span.ownerDocument.createRange();
+				range.selectNodeContents(span);
+				const fragments = range.getClientRects();
+				if (fragments.length === 1) lineRect = fragments[0];
+			}
+
+			let lineMetrics: TextMetrics | null = null;
+			if (lineRect) {
+				if (fontKerning === 'auto') contextToDraw.fontKerning = 'normal';
+				// Blink stores layout widths in 1/64 CSS pixel units. When the
+				// advances disagree beyond that rounding, keep DOM word positions.
+				lineMetrics = contextToDraw.measureText(caption);
+				if (Math.abs(lineMetrics.width - lineRect.width) > 1 / 64) {
+					lineRect = null;
+					lineMetrics = null;
+					if (fontKerning === 'auto') contextToDraw.fontKerning = 'auto';
+				}
+			}
+
+			const {tokens, decorationTokens, wordEnds} = lineRect
+				? {
+						tokens: [
+							{
+								text: caption,
+								rect: lineRect,
+								mirror: false,
+							},
+						],
+						decorationTokens: [],
+						wordEnds: null,
+					}
+				: findWords(span);
 
 			const textShadows = parseTextShadow(textShadowValue);
 			// Computed colors serialize alpha as rgba() or with a slash in CSS Color 4.
@@ -123,19 +206,155 @@ export const drawText = ({
 			const shadowOnlyOffset = 100000;
 
 			const {strokeFirst} = parsePaintOrder(paintOrder);
-			const measurements = contextToDraw.measureText(originalText);
+			const measurements =
+				lineMetrics && caption === originalText
+					? lineMetrics
+					: contextToDraw.measureText(originalText);
 			const {fontBoundingBoxDescent, fontBoundingBoxAscent} = measurements;
 			const fontHeight = fontBoundingBoxAscent + fontBoundingBoxDescent;
 
 			type Token = (typeof tokens)[number];
-			const baseline = (token: Token) =>
-				token.rect.top +
-				fontBoundingBoxAscent +
-				(token.rect.height - fontHeight) / 2 -
-				parentRect.y;
+			const {layerTop} = textMeasurement;
+			// A fractional scale or translated origin can put a baseline halfway between device pixels.
+			// Resolve the baseline in device space before subtracting that origin.
+			const m =
+				layerTop !== null &&
+				scale > 1 &&
+				(layerTop !== 0 || !Number.isInteger(scale))
+					? contextToDraw.getTransform()
+					: null;
+			// Chrome rasterizes a scrolled layer before applying its device-pixel
+			// displacement. Restore its unscrolled origin for baseline rounding.
+			let scrollOrigin = 0;
+			if (m && !Number.isInteger(scale)) {
+				for (
+					let node = span.parentElement;
+					node && !node.hasAttribute('data-remotion-scaffold');
+					node = node.parentElement
+				) {
+					const offset = getScrollOffset(node, 'vertical');
+					if (!offset || !scrollMovesElement(span, node, 'vertical')) continue;
+					scrollOrigin =
+						(snapTextOffset(node.getBoundingClientRect().top) - offset) * scale;
+					break;
+				}
+			}
+			// Negative half pixels round away from zero at the layer origin.
+
+			const scrollDeviceY =
+				Math.sign(scrollOrigin) * Math.round(Math.abs(scrollOrigin));
+			// Round in the unscrolled layer, then move the snapped baseline.
+			// Otherwise a half-pixel baseline jumps as scrollTop crosses an integer.
+			const snapUnitBaseline =
+				!textMeasurement.preserveBaseline &&
+				layerTop === null &&
+				isChromium &&
+				scale === 1 &&
+				ctm.a === 1 &&
+				ctm.d === 1 &&
+				ctm.b === 0 &&
+				ctm.c === 0;
+			// Opposing fractional scrollers can cancel while both still disable
+			// transform snapping. Keep that distinction from a stationary layer.
+			let fractionalScroll: number | null = null;
+			if (snapUnitBaseline) {
+				for (let node = span.parentElement; node; node = node.parentElement) {
+					const offset = getScrollOffset(node, 'vertical');
+					if (
+						!Number.isInteger(offset) &&
+						scrollMovesElement(span, node, 'vertical')
+					) {
+						fractionalScroll = (fractionalScroll ?? 0) + offset;
+					}
+
+					if (node === rootElement) break;
+				}
+			}
+
+			const scrollY = fractionalScroll ?? 0;
+			const baseline = (token: {rect: DOMRect}) => {
+				const y =
+					token.rect.top +
+					fontBoundingBoxAscent +
+					(token.rect.height - fontHeight) / 2;
+				const localY =
+					(layerTop === null ? y : snapTextOffset(y - layerTop) + layerTop) -
+					parentRect.y;
+				if (m && m.d === scale && m.b === 0 && m.c === 0 && m.a === scale) {
+					// Text clips already have their own device-aligned mask surface.
+					if (
+						!onlyBackgroundClipText &&
+						textMeasurement.pivotY !== null &&
+						layerTop !== null
+					) {
+						// Quantize the distance from the pivot before adding the surface translation.
+						const local = snapTextOffset(y - layerTop);
+						return (
+							Math.round(Math.fround(local * scale)) / scale +
+							layerTop -
+							parentRect.y
+						);
+					}
+
+					const device = localY * scale + m.f;
+					// Round at canvas float precision in the original device space.
+					// Subtracting a fractional cutout can otherwise shift exact half pixels.
+					const origin = Math.round(parentRect.y * scale);
+					return (
+						(Math.round(Math.fround(device + origin - scrollOrigin)) +
+							scrollDeviceY -
+							origin -
+							m.f) /
+						scale
+					);
+				}
+
+				// Chromium snaps the CSS baseline even for large glyphs.
+				// A translated layer already snapped localY before applying the
+				// CSS translation. Snapping again would discard fractional motion.
+				if (snapUnitBaseline) {
+					// A 3D ancestor or fractional scroll disables transform snapping.
+					// Snap the local baseline before moving it with the child.
+					const {individualY} = textMeasurement;
+					if (
+						(textMeasurement.disableTextSnap || fractionalScroll !== null) &&
+						(individualY !== 0 || !Number.isInteger(ctm.f))
+					)
+						return (
+							snapTextOffset(y + scrollY - individualY) +
+							individualY -
+							scrollY -
+							parentRect.y
+						);
+					// Restore the layout origin before rounding. A fractional cutout
+					// carries the outer translation of an opacity layer.
+					return (
+						Math.round(y + scrollY + ctm.f) - scrollY - ctm.f - parentRect.y
+					);
+				}
+
+				return localY;
+			};
+
+			// Solid and double underlines are continuous across words. Drawing the fractional
+			// ends of adjacent words separately leaves seams at the shared edges.
+			let underlines: {rect: DOMRect}[] = decorationTokens;
+			if (
+				before.length &&
+				before.every(
+					(line) => line.style === 'solid' || line.style === 'double',
+				)
+			) {
+				const range = span.ownerDocument.createRange();
+				range.selectNodeContents(span);
+				underlines = Array.from(range.getClientRects(), (rect) => ({rect}));
+			}
+
 			const drawDecorations = (textDecorations: typeof before) => {
 				if (!textDecorations.length) return;
-				for (const token of decorationTokens) {
+				const fragments =
+					textDecorations === before ? underlines : decorationTokens;
+				for (const token of fragments) {
 					drawTextDecoration({
 						contextToDraw,
 						fontSizePx,
@@ -146,6 +365,15 @@ export const drawText = ({
 						y: baseline(token),
 					});
 				}
+			};
+
+			const originalDirection = contextToDraw.direction;
+			const paint = (token: Token, stroke: boolean) => {
+				const x = (isRTL ? token.rect.right : token.rect.left) - parentRect.x;
+				if (token.mirror) contextToDraw.direction = 'rtl';
+				if (stroke) contextToDraw.strokeText(token.text, x, baseline(token));
+				else contextToDraw.fillText(token.text, x, baseline(token));
+				if (token.mirror) contextToDraw.direction = originalDirection;
 			};
 
 			// Draw text shadows from last to first (so first shadow appears on top)
@@ -170,10 +398,7 @@ export const drawText = ({
 				contextToDraw.shadowOffsetY =
 					shadow.offsetX * ctm.b + shadow.offsetY * ctm.d;
 				drawDecorations(before);
-				for (const token of tokens) {
-					const x = (isRTL ? token.rect.right : token.rect.left) - parentRect.x;
-					contextToDraw.fillText(token.text, x, baseline(token));
-				}
+				for (const token of tokens) paint(token, false);
 
 				contextToDraw.restore();
 			}
@@ -187,12 +412,6 @@ export const drawText = ({
 			// Negative letter spacing can place a later token's line underneath
 			// an earlier glyph. Finish the entire underline pass before painting ink.
 			drawDecorations(before);
-			const paint = (token: Token, stroke: boolean) => {
-				const x = (isRTL ? token.rect.right : token.rect.left) - parentRect.x;
-				if (stroke) contextToDraw.strokeText(token.text, x, baseline(token));
-				else contextToDraw.fillText(token.text, x, baseline(token));
-			};
-
 			// A later outline can cover neighboring glyphs. Complete each
 			// paint pass across the word, even when its glyphs are positioned separately.
 			let start = 0;
@@ -211,10 +430,9 @@ export const drawText = ({
 				span.textContent = originalText;
 			}
 
-			finishFilter?.();
 			contextToDraw.restore();
 		}
 	};
 
-	return drawFn;
+	return gradient ? withTextGradient(drawFn, gradient) : drawFn;
 };

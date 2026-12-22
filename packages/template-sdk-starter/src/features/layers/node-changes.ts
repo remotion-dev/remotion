@@ -1,13 +1,17 @@
 import {
   getEditorKeyframeChangeOptimisticValue,
+  getEditorPropStatuses,
   getEditorSelectionItemKey,
   type EditorKeyframeChange,
+  type EditorOptimisticValue,
+  type TimelineLayerMoveResult,
   type EditorSequencePropChange,
   type SequenceNodePathInfo,
 } from "@remotion/sdk";
 import {
   applyCodemodChanges,
   getNodeProps,
+  updateEffectKeyframes,
   updateMultipleNodeProps,
   updateNodeKeyframes,
   type CodemodNodeResult,
@@ -20,11 +24,13 @@ import {
 import type { InteractivitySchema } from "remotion";
 import { Internals } from "remotion";
 import type { ActionCore } from "../editor/use-editor-actions";
+import { getWritableKeyframeAdd } from "../timeline/keyframes";
 import { chainNodePathRemappings, getNodeReference } from "./layers";
 
 type NodeChange = {
   node: NodeReference;
   nodePathInfo: SequenceNodePathInfo;
+  effectIndex: number | null;
   schema: InteractivitySchema;
   updates: SequencePropUpdate[];
   keyframes: NodeKeyframeUpdate[];
@@ -32,7 +38,11 @@ type NodeChange = {
 
 export const commitNodeChanges = (
   core: ActionCore,
-  changes: readonly (EditorSequencePropChange | EditorKeyframeChange)[],
+  changes: readonly (
+    | EditorSequencePropChange
+    | EditorKeyframeChange
+    | TimelineLayerMoveResult["effectKeyframeChanges"][number]
+  )[],
   requireExistingKeyframes: boolean,
 ) => {
   const { ref, applyPreviewedCodemod, resolveNode } = core;
@@ -49,10 +59,18 @@ export const commitNodeChanges = (
       continue;
     }
 
-    const key = getEditorSelectionItemKey(item);
+    const effectIndex = "effectIndex" in change ? change.effectIndex : null;
+    const changesKeyframes =
+      "operation" in change || change.type === "keyframe";
+    const key = JSON.stringify([
+      getEditorSelectionItemKey(item),
+      changesKeyframes,
+      effectIndex,
+    ]);
     const nodeChange = nodeChanges.get(key) ?? {
       node,
       nodePathInfo: change.nodePathInfo,
+      effectIndex,
       schema: change.schema,
       updates: [],
       keyframes: [],
@@ -77,6 +95,14 @@ export const commitNodeChanges = (
         key: change.key,
         value: change.value,
         defaultValue: change.defaultValue,
+      });
+      // The canvas shows its changes without the tracker. Tell it the values,
+      // so that cancelling a later preview of the layer keeps them.
+      optimisticValues?.set({
+        nodePathInfo: change.nodePathInfo,
+        effectIndex,
+        key: change.key,
+        value: { type: "static", value: change.value },
       });
     }
   }
@@ -128,6 +154,7 @@ export const commitNodeChanges = (
 
       for (const {
         node,
+        effectIndex,
         schema,
         keyframes,
         nodePathInfo,
@@ -137,19 +164,33 @@ export const commitNodeChanges = (
           const config =
             nodePathInfo.sequenceSubscriptionKey.videoConfigValues ??
             videoConfig;
+          if (effectIndex !== null) {
+            collect(
+              updateEffectKeyframes({
+                project: current,
+                effect: { ...resolvedNode, effectIndex },
+                updates: keyframes,
+                schema,
+                videoConfig: config,
+              }),
+            );
+            continue;
+          }
+
           let updates = keyframes;
           if (
             requireExistingKeyframes ||
             keyframes.some(({ operation }) => operation.type === "add")
           ) {
-            const statuses = Internals.evaluateSourcePropStatuses(
-              getNodeProps({
+            const statuses = getEditorPropStatuses({
+              props: getNodeProps({
                 project: current,
                 node: resolvedNode,
                 keys: keyframes.map(({ key }) => key),
               }).props,
-              config,
-            );
+              videoConfig: config,
+              includeCallbackKeyframes: true,
+            });
             const fields = Internals.getFlatSchemaWithAllKeys(schema);
             updates = [];
             for (const { key, operation: originalOperation } of keyframes) {
@@ -167,47 +208,42 @@ export const commitNodeChanges = (
                   "The selected keyframe changed. Select it again before editing its value.",
                 );
               }
-              if (
-                operation.type === "add" &&
-                fields[key]?.type === "font-weight"
-              ) {
-                const value = operation.value;
-                operation = {
-                  ...operation,
-                  value:
-                    value === "normal"
-                      ? 400
-                      : value === "bold"
-                        ? 700
-                        : typeof value === "string" &&
-                            /^\d+(?:\.\d+)?$/.test(value)
-                          ? Number(value)
-                          : value,
-                };
+              const change = {
+                nodePathInfo,
+                effectIndex,
+                key,
+                schema,
+                operation,
+              };
+              let optimisticValue: EditorOptimisticValue | null = null;
+              if (operation.type === "add") {
+                const add = status
+                  ? getWritableKeyframeAdd({
+                      field: fields[key] ?? null,
+                      propStatus: status,
+                      change: { ...change, operation },
+                    })
+                  : null;
+                if (!add) {
+                  throw new Error(
+                    "This value cannot be interpolated with the other keyframes.",
+                  );
+                }
+                operation = add.change.operation;
+                optimisticValue = add.optimisticValue;
+              } else if (status) {
+                optimisticValue = getEditorKeyframeChangeOptimisticValue({
+                  propStatus: status,
+                  change,
+                });
               }
-              const optimisticValue = status
-                ? getEditorKeyframeChangeOptimisticValue({
-                    propStatus: status,
-                    change: { nodePathInfo, key, schema, operation },
-                  })
-                : null;
-              if (
-                operation.type === "add" &&
-                (operation.value === undefined ||
-                  operation.value === null ||
-                  optimisticValue?.type !== "keyframed" ||
-                  (optimisticValue.status.interpolationFunction ===
-                  "interpolatePaths"
-                    ? typeof operation.value !== "string"
-                    : Internals.interpolateKeyframedStatus({
-                        status: optimisticValue.status,
-                        frame: operation.frame,
-                        forceSpringAllowTail: null,
-                      }) === null))
-              ) {
-                throw new Error(
-                  "This value cannot be interpolated with the other keyframes.",
-                );
+              if (optimisticValue !== null) {
+                optimisticValues?.set({
+                  nodePathInfo,
+                  effectIndex,
+                  key,
+                  value: optimisticValue,
+                });
               }
               if (optimisticValue?.type === "keyframed") {
                 statuses[key] = optimisticValue.status;

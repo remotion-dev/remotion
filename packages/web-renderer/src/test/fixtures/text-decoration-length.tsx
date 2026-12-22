@@ -167,9 +167,6 @@ const Case = ({
 	);
 };
 
-const cellWidth = 220;
-const cellHeight = 190;
-
 export const textDecorationLengths = cases.map((entry) => {
 	const makeFixture = (absolute: boolean) => {
 		const Component = () => (
@@ -181,8 +178,8 @@ export const textDecorationLengths = cases.map((entry) => {
 		return {
 			id: `decoration-length-${entry.id}${absolute ? '-px' : ''}`,
 			component: Component,
-			width: cellWidth,
-			height: cellHeight,
+			width: 176,
+			height: 168,
 			fps: 30,
 			durationInFrames: 2,
 		} as const;
@@ -195,10 +192,8 @@ export const textDecorationLengths = cases.map((entry) => {
 	};
 });
 
-// All cases in one composition. Each cell has the size of a standalone case
-// composition, which already contains the scaled glyphs and decorations, so
-// cells never paint into each other.
-const gridColumns = 4;
+const cellSize = 144;
+const gridColumns = 7;
 const gridRows = Math.ceil(cases.length / gridColumns);
 const frames = [0, 1];
 
@@ -206,11 +201,10 @@ export const textDecorationLengthGridCells = frames.flatMap(
 	(frame, frameIndex) =>
 		cases.map((entry, index) => ({
 			id: `frame ${frame}, ${entry.id}`,
-			left: (index % gridColumns) * cellWidth,
-			top:
-				(frameIndex * gridRows + Math.floor(index / gridColumns)) * cellHeight,
-			width: cellWidth,
-			height: cellHeight,
+			left: (index % gridColumns) * cellSize,
+			top: (frameIndex * gridRows + Math.floor(index / gridColumns)) * cellSize,
+			width: cellSize,
+			height: cellSize,
 		})),
 );
 
@@ -228,8 +222,8 @@ const makeGrid = (absolute: boolean) => {
 								position: 'absolute',
 								left: cell.left,
 								top: cell.top,
-								width: cellWidth,
-								height: cellHeight,
+								width: cellSize,
+								height: cellSize,
 							}}
 						>
 							<Case entry={entry} absolute={absolute} frameOverride={frame} />
@@ -243,8 +237,8 @@ const makeGrid = (absolute: boolean) => {
 	return {
 		id: `decoration-length-grid${absolute ? '-px' : ''}`,
 		component: Component,
-		width: gridColumns * cellWidth,
-		height: frames.length * gridRows * cellHeight,
+		width: gridColumns * cellSize,
+		height: frames.length * gridRows * cellSize,
 		fps: 30,
 		durationInFrames: 1,
 	} as const;
@@ -267,7 +261,7 @@ const UnderlineOffsets = () => {
 			{[
 				['0px', '2px'],
 				['8px', '2px'],
-				['25%', '2px'],
+				['25%', '2px', 'solid', '48px'],
 				['calc(25% - 2px)', '2px'],
 				['-3.5px', '2px'],
 				['0.5px', '2px'],
@@ -277,7 +271,9 @@ const UnderlineOffsets = () => {
 				['auto', '3px'],
 				['8px', '2px', 'double'],
 				['2px', '2px', 'shadow'],
-			].map(([offset, thickness, variant], i) => (
+				['auto', 'auto', 'double', '36px'],
+				['auto', '5px', 'double'],
+			].map(([offset, thickness, variant, fontSize], i) => (
 				<span
 					key={[offset, thickness, variant].join('-')}
 					style={{
@@ -285,7 +281,7 @@ const UnderlineOffsets = () => {
 						top: Math.floor(i / 2) * 64,
 						left: (i % 2) * 240 + 12,
 						fontFamily: 'Arial',
-						fontSize: i === 2 ? 48 : 32,
+						fontSize: fontSize ?? 32,
 						lineHeight: '64px',
 						textDecoration:
 							variant === 'double'
@@ -298,7 +294,7 @@ const UnderlineOffsets = () => {
 						textUnderlineOffset: offset,
 					}}
 				>
-					HELLO
+					{offset === 'auto' ? 'Hello world' : 'HELLO'}
 				</span>
 			))}
 		</AbsoluteFill>
@@ -308,7 +304,7 @@ const UnderlineOffsets = () => {
 export const underlineOffsets = {
 	id: 'underline-offsets',
 	width: 480,
-	height: 384,
+	height: 448,
 	durationInFrames: 2,
 	fps: 30,
 	component: UnderlineOffsets,

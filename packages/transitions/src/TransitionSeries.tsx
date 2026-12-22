@@ -165,6 +165,7 @@ type SeriesSequenceProps = PropsWithChildren<
 			// Series determines the start frame and does not support looping.
 			| 'from'
 			| 'loop'
+			| 'loopBehavior'
 			| 'documentationLink'
 			| `_remotionInternal${string}`
 			// Preserve the version-specific layout props above.
@@ -264,7 +265,8 @@ type ImageMap = Record<number, TransitionImageAndProgress>;
 const TransitionSeriesChildren: FC<{readonly children: React.ReactNode}> = ({
 	children,
 }) => {
-	const {fps} = useVideoConfig();
+	const {fps, durationInFrames: parentDuration} = useVideoConfig();
+	const parent = React.useContext(Internals.SequenceContext);
 	const frame = useCurrentFrame();
 
 	const prevImageRef = useRef<ImageMap>({});
@@ -703,8 +705,7 @@ const TransitionSeriesChildren: FC<{readonly children: React.ReactNode}> = ({
 			return React.cloneElement(castedChildAgain, {
 				_remotionInternalRender: (resolvedProps) => {
 					const durationInFramesProp = resolvedProps.durationInFrames;
-					const timelineDurationInFrames =
-						durationInFramesProp / (resolvedProps.playbackRate ?? 1);
+
 					if ((resolvedProps as {readonly loop?: boolean}).loop) {
 						throw new Error(
 							'<TransitionSeries.Sequence> does not accept `loop`. Put a looping <Sequence> inside the <TransitionSeries.Sequence> instead.',
@@ -767,6 +768,16 @@ const TransitionSeriesChildren: FC<{readonly children: React.ReactNode}> = ({
 
 					let actualStartFrame = currentStartFrame + resolvedTransitionOffsets;
 
+					const outputDuration = Internals.getPlaybackDuration(
+						resolvedProps.playbackRate ?? 1,
+						durationInFramesProp,
+						() =>
+							(parent?.getLocalFrameEnd(Infinity) ?? parentDuration) +
+							Math.max(0, -actualStartFrame),
+					);
+					const timelineDurationInFrames = Number.isFinite(outputDuration)
+						? outputDuration
+						: (parent?.getLocalFrameEnd(Infinity) ?? parentDuration) + 1;
 					resolvedStartFrame += timelineDurationInFrames + offset;
 
 					// Handle the case where the first item is a transition
@@ -1111,6 +1122,8 @@ const TransitionSeriesChildren: FC<{readonly children: React.ReactNode}> = ({
 		);
 	}, [
 		flattedChildren,
+		parentDuration,
+		parent,
 		fps,
 		frame,
 		onPrevElementImage,

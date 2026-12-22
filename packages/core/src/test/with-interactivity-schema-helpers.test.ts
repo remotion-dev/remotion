@@ -81,7 +81,7 @@ test('premount fields are not keyframable', () => {
 	expect(premountSchema.postmountFor.keyframable).toBe(false);
 });
 
-test('public base schemas expose a constant playback rate', () => {
+test('public timing schemas allow playback rate keyframes', () => {
 	for (const schema of [
 		Interactive.baseSchema,
 		Interactive.sequenceSchema,
@@ -90,7 +90,7 @@ test('public base schemas expose a constant playback rate', () => {
 		expect(schema.playbackRate).toMatchObject({
 			type: 'number',
 			default: 1,
-			keyframable: false,
+			keyframable: true,
 		});
 	}
 });

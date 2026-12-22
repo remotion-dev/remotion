@@ -38,10 +38,15 @@ export type CanvasProps = {
 	/**
 	 * How the props of a sequence are written in the source. Computed values
 	 * cannot be moved, keyframed values receive a keyframe at the current frame.
-	 * Without it, every value is treated as a static value.
+	 * A sequence without a status for the prop cannot be moved either.
+	 * Without the callback, every value is treated as a static value.
 	 */
 	readonly getSequencePropStatuses?: EditorSequencePropStatusResolver;
 };
+
+const defaultResolveSequenceNodePathInfo: EditorSequenceNodePathResolver = ({
+	track,
+}) => getEditorSequenceNodePathInfo(track);
 
 // Rendered inside the Player so the controller can reach the Visual Mode
 // optimistic value setters of the mounted composition.
@@ -63,7 +68,7 @@ export const Canvas: React.FC<CanvasProps> = ({
 	controller,
 	children,
 	interaction = 'select',
-	resolveSequenceNodePathInfo = getEditorSequenceNodePathInfo,
+	resolveSequenceNodePathInfo = defaultResolveSequenceNodePathInfo,
 	onChangeCommitted,
 	getSequencePropStatuses,
 }) => {

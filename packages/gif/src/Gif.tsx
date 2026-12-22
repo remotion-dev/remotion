@@ -30,11 +30,14 @@ import {resolveGifSource} from './resolve-gif-source';
 
 const {useMemoizedEffectDefinitions, useMemoizedEffects} = Internals;
 
-export type GifProps = InteractiveBaseProps &
+export type GifProps = Omit<InteractiveBaseProps, 'loopBehavior'> &
 	InteractiveCropProps &
 	InteractivePremountProps &
 	InteractiveTransformProps &
-	RemotionGifProps & {
+	Omit<RemotionGifProps, 'loopBehavior'> & {
+		readonly loopBehavior?:
+			| GifLoopBehavior
+			| InteractiveBaseProps['loopBehavior'];
 		readonly effects?: EffectsProp;
 	};
 
@@ -70,7 +73,7 @@ const GifInner = ({
 	onError,
 	fit,
 	playbackRate,
-	loopBehavior = 'loop',
+	loopBehavior: behavior = 'loop',
 	id,
 	delayRenderTimeoutInMilliseconds,
 	requestInit,
@@ -92,6 +95,8 @@ const GifInner = ({
 	...sequenceProps
 }: GifInnerProps) => {
 	const env = useRemotionEnvironment();
+	const isCallbackBehavior = behavior === 'repeat' || behavior === 'extend';
+	const loopBehavior = isCallbackBehavior ? 'loop' : behavior;
 	const isMedia = useMemo(
 		() => ({
 			type: 'image' as const,
@@ -205,6 +210,7 @@ const GifInner = ({
 				layout="none"
 				from={from ?? 0}
 				playbackRate={playbackRate}
+				loopBehavior={isCallbackBehavior ? behavior : 'repeat'}
 				durationInFrames={durationInFrames}
 				name="<Gif>"
 				documentationLink="https://www.remotion.dev/docs/gif/gif"

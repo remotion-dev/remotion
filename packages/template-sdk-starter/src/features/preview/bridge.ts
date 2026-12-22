@@ -2,6 +2,7 @@ import type { BrowserBundle } from "@remotion/browser-bundler";
 import type {
   EditorController,
   EditorControllerPort,
+  EditorOptimisticValue,
   SequenceNodePathInfo,
 } from "@remotion/sdk";
 import type { PlayerRef } from "@remotion/player";
@@ -12,8 +13,7 @@ import type {
   WebRendererVideoCodec,
 } from "@remotion/web-renderer";
 import type {
-  CanUpdateSequencePropStatus,
-  DragOverrideValue,
+  CanUpdateSequencePropSource,
   InteractivitySchema,
   SequencePropsSubscriptionKey,
 } from "remotion";
@@ -53,6 +53,12 @@ export const previewCompositionSchema = z.object({
   height: z.number().positive(),
   fps: z.number().positive(),
   durationInFrames: z.number().positive(),
+  computedByCalculateMetadata: z.object({
+    width: z.boolean(),
+    height: z.boolean(),
+    fps: z.boolean(),
+    durationInFrames: z.boolean(),
+  }),
 });
 
 export type PreviewComposition = z.infer<typeof previewCompositionSchema>;
@@ -145,14 +151,19 @@ export type PreviewPlayer = Pick<
 >;
 
 /**
- * How the translate prop of each mounted sequence is written in the source,
- * by `Internals.makeSequencePropsSubscriptionKey()`. The canvas reads it when
- * a drag starts, so the editor sends it ahead of time.
+ * How the props of each layer are written in the source, by
+ * `getPreviewPropStatusesKey()`. The canvas reads them when a gesture starts,
+ * so the editor sends them ahead of time.
  */
 export type PreviewPropStatuses = Record<
   string,
-  Record<string, CanUpdateSequencePropStatus>
+  Record<string, CanUpdateSequencePropSource>
 >;
+
+/** The instances of a JSX node share one key. */
+export const getPreviewPropStatusesKey = ({
+  sequenceSubscriptionKey: { absolutePath, nodePath },
+}: SequenceNodePathInfo): string => JSON.stringify([absolutePath, nodePath]);
 
 export type PreviewHost = {
   readonly controller: EditorController;
@@ -204,8 +215,9 @@ export type EditorMessage =
   | {
       type: "set-optimistic-value";
       nodePathInfo: SequenceNodePathInfo;
+      effectIndex: number | null;
       key: string;
-      value: DragOverrideValue;
+      value: EditorOptimisticValue;
     }
   | {
       type: "clear-optimistic-values";
@@ -296,6 +308,8 @@ export const previewMessageSchema = z.union([
   z.object({ type: z.literal("mounted"), version: sourceVersionSchema }),
   z.object({ type: z.literal("error"), message: z.string() }),
   z.object({ type: z.literal("key-down"), event: previewKeyEventSchema }),
+  /** Ends moving layers with the arrow keys that arrived as "key-down". */
+  z.object({ type: z.literal("arrow-key-released") }),
   z.object({
     type: z.literal("change-committed"),
     changes: z.array(editorSequencePropChangeSchema),

@@ -1,7 +1,7 @@
 ---
 name: remotion-studio
-description: Preview a Remotion video
-version: 4.0.550
+description: Preview and edit your video
+version: 4.0.551
 ---
 
 When creating or editing a video, you SHOULD open Studio once the project can run, so the user can preview changes and steer.
@@ -22,6 +22,10 @@ If the Studio is already opened, the URL will be printed and the command will ex
 Otherwise, a long-running process will start, and the URL will be printed.
 
 When using `--no-open`, open the exact printed URL in the in-app browser and verify that Studio loads. Once a composition exists, verify that its video preview loads. Do not use `--no-open` if you cannot open the URL in the in-app browser.
+
+## Timeline markers
+
+To add or inspect markers or work through comments on the timeline, read [Timeline markers](markers.md).
 
 ## Useful flags
 

@@ -1,5 +1,17 @@
 import {validateAudioContextMode} from './audio/audio-context-mode.js';
+import {
+	createPitchCurveShifter,
+	getPitchedAudioRange,
+} from './audio/pitch-block.js';
+import {StreamingPitchShifter} from './audio/streaming-pitch-shifter.js';
 import {getLoopDisplaySegments} from './get-loop-display-segments.js';
+import {
+	createFrameMapping,
+	getPlaybackPosition,
+	getPlaybackDuration,
+	getPlaybackState,
+	getPlaybackSegments,
+} from './playback-rate.js';
 export type {AudioContextMode} from './audio/audio-context-mode.js';
 import {validatePreferredEffectBackend} from './effects/validate-preferred-effect-backend.js';
 export type {PreferredEffectBackend} from './effects/effect-types.js';
@@ -62,10 +74,12 @@ import {
 	startFontLoad,
 } from './font-face-registry';
 import {
+	DATE_TOKEN,
 	deserializeJSONWithSpecialTypes,
+	FILE_TOKEN,
 	serializeJSONWithSpecialTypes,
-} from './input-props-serialization';
-import {DATE_TOKEN, FILE_TOKEN} from './input-props-serialization.js';
+	UNDEFINED_TOKEN,
+} from './input-props-serialization.js';
 import {sequenceSchema} from './interactivity-schema';
 import {colorNames, processColor} from './interpolate-colors';
 import {proResProfileOptions} from './prores-profile';
@@ -84,6 +98,14 @@ import {getExpectedMediaFrameUncorrected} from './video/get-current-time';
 import {getOffthreadVideoSource} from './video/offthread-video-source';
 
 export const NoReactInternals = {
+	createPitchCurveShifter,
+	getPitchedAudioRange,
+	StreamingPitchShifter,
+	createFrameMapping,
+	getPlaybackPosition,
+	getPlaybackDuration,
+	getPlaybackState,
+	getPlaybackSegments,
 	getLoopDisplaySegments,
 	validateAudioContextMode,
 	validatePreferredEffectBackend,
@@ -120,6 +142,7 @@ export const NoReactInternals = {
 	colorNames,
 	DATE_TOKEN,
 	FILE_TOKEN,
+	UNDEFINED_TOKEN,
 	validateCodec,
 	proResProfileOptions,
 	findPropsToDelete,

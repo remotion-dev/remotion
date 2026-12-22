@@ -2,12 +2,13 @@ import type React from 'react';
 import {
 	getDividerColor,
 	BACKGROUND,
-	INTERACTIVE_TEXT,
 	LIGHT_TEXT,
 	LINE_COLOR,
+	WARNING_COLOR,
 	WHITE,
 	WHITE_ALPHA_40,
 } from '../../helpers/colors';
+import {fixLinkStyle} from '../fix-link-style';
 import {INSPECTOR_PANEL_HORIZONTAL_PADDING} from '../InspectorPanelLayout';
 import {COMPACT_CONTROL_ROW_HEIGHT} from '../layout';
 
@@ -105,26 +106,45 @@ export const sectionHeaderEnd: React.CSSProperties = {
 	flexShrink: 0,
 };
 
-export const defaultPropsWarningContainer: React.CSSProperties = {
-	alignItems: 'flex-start',
+const defaultPropsPadding = `0 ${INSPECTOR_PANEL_HORIZONTAL_PADDING}px 8px`;
+
+const computedDefaultPropsText: React.CSSProperties = {
+	fontFamily: 'sans-serif',
+	fontSize: 12,
+	lineHeight: 1.5,
+};
+
+export const computedDefaultPropsRow: React.CSSProperties = {
+	marginTop: 8,
+	padding: defaultPropsPadding,
 	display: 'flex',
-	flexDirection: 'column',
-	gap: 8,
-	padding: `0 ${INSPECTOR_PANEL_HORIZONTAL_PADDING}px 8px`,
+	alignItems: 'center',
+	gap: 6,
+};
+
+export const computedDefaultPropsIcon: React.CSSProperties = {
+	width: 10,
+	height: 10,
+	flexShrink: 0,
+	fill: WARNING_COLOR,
+};
+
+export const computedDefaultPropsLabel: React.CSSProperties = {
+	...computedDefaultPropsText,
+	color: LIGHT_TEXT,
+	flex: 1,
+};
+
+export const computedDefaultPropsFix: React.CSSProperties = {
+	...computedDefaultPropsText,
+	...fixLinkStyle,
 };
 
 export const defaultPropsWarningMessages: React.CSSProperties = {
+	padding: defaultPropsPadding,
 	display: 'flex',
 	flexDirection: 'column',
 	gap: 8,
-};
-
-export const resolveLinkStyle: React.CSSProperties = {
-	color: INTERACTIVE_TEXT,
-	fontFamily: 'sans-serif',
-	fontSize: 12,
-	textDecoration: 'underline',
-	whiteSpace: 'nowrap',
 };
 
 export const selectedContainer: React.CSSProperties = {

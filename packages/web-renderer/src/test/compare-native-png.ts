@@ -4,11 +4,10 @@ export type NativePngComparison = {
 	width: number;
 	height: number;
 	mismatchedPixels: number;
+	firstMismatch: {x: number; y: number} | null;
 	maxChannelDelta: number;
 	diff: string | null;
 };
-
-const emptyDiffs = new Map<string, string>();
 
 export const compareNativePngs = (
 	reference: string,
@@ -16,7 +15,10 @@ export const compareNativePngs = (
 	createDiff: boolean,
 ): NativePngComparison => {
 	const expected = PNG.sync.read(Buffer.from(reference, 'base64'));
-	const received = PNG.sync.read(Buffer.from(actual, 'base64'));
+	const received =
+		actual === reference
+			? expected
+			: PNG.sync.read(Buffer.from(actual, 'base64'));
 	if (
 		expected.width !== received.width ||
 		expected.height !== received.height
@@ -26,7 +28,22 @@ export const compareNativePngs = (
 		);
 	}
 
+	// Most comparisons match. Only inspect individual channels and encode
+	// a diff when the decoded RGBA buffers disagree.
+	const {buffer, byteOffset, byteLength} = received.data;
+	if (expected.data.equals(new Uint8Array(buffer, byteOffset, byteLength))) {
+		return {
+			width: expected.width,
+			height: expected.height,
+			mismatchedPixels: 0,
+			firstMismatch: null,
+			maxChannelDelta: 0,
+			diff: null,
+		};
+	}
+
 	let mismatchedPixels = 0;
+	let firstMismatch: NativePngComparison['firstMismatch'] = null;
 	let maxChannelDelta = 0;
 	let diff: PNG | null = null;
 	for (let offset = 0; offset < expected.data.length; offset += 4) {
@@ -40,6 +57,10 @@ export const compareNativePngs = (
 		}
 
 		if (differs) {
+			firstMismatch ??= {
+				x: (offset / 4) % expected.width,
+				y: Math.floor(offset / 4 / expected.width),
+			};
 			mismatchedPixels++;
 			if (createDiff) {
 				diff ??= new PNG({width: expected.width, height: expected.height});
@@ -48,27 +69,12 @@ export const compareNativePngs = (
 		}
 	}
 
-	let encodedDiff: string | null = null;
-	if (createDiff) {
-		if (diff) encodedDiff = PNG.sync.write(diff).toString('base64');
-		else {
-			const key = `${expected.width}x${expected.height}`;
-			if (!emptyDiffs.has(key))
-				emptyDiffs.set(
-					key,
-					PNG.sync
-						.write(new PNG({width: expected.width, height: expected.height}))
-						.toString('base64'),
-				);
-			encodedDiff = emptyDiffs.get(key)!;
-		}
-	}
-
 	return {
 		width: expected.width,
 		height: expected.height,
 		mismatchedPixels,
+		firstMismatch,
 		maxChannelDelta,
-		diff: encodedDiff,
+		diff: diff ? PNG.sync.write(diff).toString('base64') : null,
 	};
 };

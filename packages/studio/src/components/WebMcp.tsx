@@ -1,4 +1,8 @@
-import {EditorInternals, getEditorMarkers} from '@remotion/sdk';
+import {
+	EditorInternals,
+	findEditorLayers,
+	getEditorMarkers,
+} from '@remotion/sdk';
 import {isValidPackageName} from '@remotion/studio-shared';
 import {
 	useContext,
@@ -83,7 +87,6 @@ import {
 	getPendingSequenceDuplications,
 	isSequenceDuplicationPending,
 } from './Timeline/duplicate-selected-timeline-item';
-import {createTrackLookupForNodePathInfo} from './Timeline/find-track-for-node-path-info';
 import {
 	getKeyframeContextName,
 	getSelectionCallbackRange,
@@ -1519,13 +1522,14 @@ export const WebMcp: FC = () => {
 							);
 						}
 
-						const nodePath =
-							track.nodePathInfo?.sequenceSubscriptionKey ?? null;
-						if (nodePath === null) {
+						const {nodePathInfo} = track;
+						if (nodePathInfo === null) {
 							throw new Error(
 								`The source for sequence ${sequenceId} is unavailable.`,
 							);
 						}
+
+						const nodePath = nodePathInfo.sequenceSubscriptionKey;
 
 						if (!track.sequence.effects[effectIndex]) {
 							throw new Error(
@@ -1543,13 +1547,16 @@ export const WebMcp: FC = () => {
 						}
 
 						const result = await deleteEffectsFromSource(
-							[
-								{
-									nodePath,
-									effectIndices: [effectIndex],
-									effects: track.sequence.effects,
-								},
-							],
+							[{type: 'sequence-effect', nodePathInfo, i: effectIndex}],
+							() =>
+								track.sequence.effects.map((_, i) => ({
+									canDelete:
+										getProjectedEffectPropStatuses({
+											propStatuses: propStatusesRef.current,
+											nodePath,
+											effectIndex: i,
+										}).type === 'can-update-effect',
+								})),
 							timelineSelectionRef,
 						);
 						return {sequenceId, effectIndex, ...result};
@@ -2266,15 +2273,18 @@ export const WebMcp: FC = () => {
 					execute: () => {
 						const target = getCurrentPlaybackTarget();
 						const {selectedItems} = timelineSelectionRef.current;
-						const findTrack = createTrackLookupForNodePathInfo(
-							selectedItems.some((item) => item.type !== 'guide')
+						const selectedTracks = findEditorLayers({
+							layers: selectedItems.some((item) => item.type !== 'guide')
 								? calculateTimeline({
 										sequences: sequencesRef.current,
 										overrideIdsToNodePaths:
 											overrideIdToNodePathMappingsRef.current,
 									}).tracks
 								: [],
-						);
+							nodePathInfos: selectedItems.map((item) =>
+								item.type === 'guide' ? null : item.nodePathInfo,
+							),
+						});
 						return Promise.resolve({
 							currentFrame:
 								target?.type === 'timeline'
@@ -2285,12 +2295,12 @@ export const WebMcp: FC = () => {
 							selectionType:
 								selectedItems.length === 1 ? selectedItems[0].type : null,
 							selectedSequence: selectedSequenceRef.current,
-							selectedItems: selectedItems.map((item) => {
+							selectedItems: selectedItems.map((item, index) => {
 								if (item.type === 'guide') {
 									return {type: item.type, guideId: item.guideId};
 								}
 
-								const track = findTrack(item.nodePathInfo);
+								const track = selectedTracks[index];
 								const sequenceId = track?.sequence.id ?? null;
 								switch (item.type) {
 									case 'sequence':

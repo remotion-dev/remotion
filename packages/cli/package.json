@@ -3,7 +3,7 @@
 		"url": "https://github.com/remotion-dev/remotion/tree/main/packages/cli"
 	},
 	"name": "@remotion/cli",
-	"version": "4.0.550",
+	"version": "4.0.551",
 	"description": "Control Remotion features using the `npx remotion` command",
 	"main": "dist/index.js",
 	"bin": {
@@ -50,7 +50,7 @@
 		"dotenv": "17.3.1",
 		"mediabunny": "catalog:",
 		"prompts": "2.4.2",
-		"semver": "7.5.3",
+		"semver": "7.8.6",
 		"remotion": "workspace:*"
 	},
 	"peerDependencies": {

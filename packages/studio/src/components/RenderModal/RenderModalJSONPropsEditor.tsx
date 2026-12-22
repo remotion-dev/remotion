@@ -49,9 +49,13 @@ const parseJS = (
 	schema: AnyZodSchema,
 ): State => {
 	try {
+		const {serializedString} = NoReactInternals.serializeJSONWithSpecialTypes(
+			{data: value, indent: 2, staticBase: window.remotion_staticBase},
+			true,
+		);
 		const zodValidation = zodSafeParse(schema, value);
 		return {
-			str: JSON.stringify(value, null, 2),
+			str: serializedString,
 			value,
 			validJSON: true,
 			zodValidation,
@@ -67,7 +71,7 @@ const parseJS = (
 
 const parseJSON = (str: string, schema: AnyZodSchema): State => {
 	try {
-		const value = NoReactInternals.deserializeJSONWithSpecialTypes(str);
+		const value = NoReactInternals.deserializeJSONWithSpecialTypes(str, true);
 		const zodValidation = zodSafeParse(schema, value);
 		return {str, value, validJSON: true, zodValidation};
 	} catch (e) {
@@ -76,6 +80,7 @@ const parseJSON = (str: string, schema: AnyZodSchema): State => {
 };
 
 export const RenderModalJSONPropsEditor: React.FC<{
+	readonly readOnly: boolean;
 	readonly value: unknown;
 	readonly setValue: React.Dispatch<
 		React.SetStateAction<Record<string, unknown>>
@@ -87,6 +92,7 @@ export const RenderModalJSONPropsEditor: React.FC<{
 	readonly compositionId: string;
 	readonly layout?: 'default' | 'inspector';
 }> = ({
+	readOnly,
 	setValue,
 	value,
 	defaultProps,
@@ -106,6 +112,7 @@ export const RenderModalJSONPropsEditor: React.FC<{
 		return parseJSON(serializedJSON.serializedString, schema);
 	});
 	const previousValue = useRef({compositionId, value});
+	const hasUnsavedEdit = useRef(false);
 
 	useEffect(() => {
 		const unsub = subscribeToEvent('default-props-updatable-changed', (e) => {
@@ -121,7 +128,7 @@ export const RenderModalJSONPropsEditor: React.FC<{
 			if (result.canUpdate) {
 				const deserialized = NoReactInternals.deserializeJSONWithSpecialTypes<
 					Record<string, unknown>
-				>(JSON.stringify(result.currentDefaultProps));
+				>(JSON.stringify(result.currentDefaultProps), true);
 				if (deepEqual(deserialized, value)) return;
 				const nextState = parseJS(deserialized, schema);
 				setLocalValue(nextState);
@@ -163,6 +170,7 @@ export const RenderModalJSONPropsEditor: React.FC<{
 			const parsed = parseJSON(e.target.value, schema);
 			setLocalValue(parsed);
 			if (parsed.validJSON && parsed.zodValidation.success) {
+				hasUnsavedEdit.current = true;
 				setValue(parsed.value);
 			}
 		},
@@ -178,10 +186,11 @@ export const RenderModalJSONPropsEditor: React.FC<{
 	}, [defaultProps, value]);
 
 	const onQuickSave = useCallback(() => {
-		if (hasChanged && !hasError) {
+		if (hasUnsavedEdit.current && !hasError) {
+			hasUnsavedEdit.current = false;
 			onSave();
 		}
-	}, [hasChanged, hasError, onSave]);
+	}, [hasError, onSave]);
 
 	// If schema is changed in code
 	useEffect(() => {
@@ -190,7 +199,7 @@ export const RenderModalJSONPropsEditor: React.FC<{
 
 	const reset = useCallback(() => {
 		setValue(defaultProps);
-		setLocalValue(parseJSON(JSON.stringify(defaultProps, null, 2), schema));
+		setLocalValue(parseJS(defaultProps, schema));
 	}, [defaultProps, schema, setValue]);
 
 	const textAreaStyle: React.CSSProperties = useMemo(() => {
@@ -210,9 +219,10 @@ export const RenderModalJSONPropsEditor: React.FC<{
 		<div style={layout === 'inspector' ? inspectorScrollable : scrollable}>
 			<RemTextarea
 				aria-label="Input props JSON"
-				indentWithTab
-				onChange={onChange}
-				onBlur={onQuickSave}
+				readOnly={readOnly}
+				indentWithTab={!readOnly}
+				onChange={readOnly ? undefined : onChange}
+				onBlur={readOnly ? undefined : onQuickSave}
 				value={localValue.str}
 				status={localValue.validJSON ? 'ok' : 'error'}
 				style={textAreaStyle}
@@ -235,25 +245,29 @@ export const RenderModalJSONPropsEditor: React.FC<{
 					/>
 				) : null}
 			</div>
-			<Spacing y={1} />
-			<Row>
-				<Button
-					disabled={!(hasChanged || !localValue.validJSON)}
-					onClick={reset}
-					size={buttonSize}
-				>
-					Reset
-				</Button>
-				<Flex />
-				<Button
-					disabled={!localValue.validJSON}
-					onClick={onPretty}
-					size={buttonSize}
-				>
-					Format
-				</Button>
-				<Spacing x={1} />
-			</Row>
+			{readOnly ? null : (
+				<>
+					<Spacing y={1} />
+					<Row>
+						<Button
+							disabled={!(hasChanged || !localValue.validJSON)}
+							onClick={reset}
+							size={buttonSize}
+						>
+							Reset
+						</Button>
+						<Flex />
+						<Button
+							disabled={!localValue.validJSON}
+							onClick={onPretty}
+							size={buttonSize}
+						>
+							Format
+						</Button>
+						<Spacing x={1} />
+					</Row>
+				</>
+			)}
 		</div>
 	);
 };

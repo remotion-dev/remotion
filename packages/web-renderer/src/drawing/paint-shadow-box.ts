@@ -1,14 +1,78 @@
-import {parseBoxShadow} from './draw-box-shadow';
+import type {VisibilitySnapshot} from '../internal-state';
+import {scalePixelLengths} from './background-image-rect';
+import {getShadowOutsets, parseBoxShadow} from './draw-box-shadow';
+import {isSingleBackgroundFill} from './opacity';
 
 const images = new WeakMap<
 	Element,
 	{markup: string; image: HTMLImageElement}
 >();
 
+// A canvas clip and a CSS rounded overflow clip cover different fractions
+// of corner pixels. Paint the two fills together only when the child has
+// no independent paint or stacking operations.
+const getClippedFill = (
+	element: Element,
+	dimensions: DOMRect,
+	visibility: VisibilitySnapshot,
+) => {
+	const child = element.firstElementChild;
+	if (
+		element.childNodes.length !== 1 ||
+		!(child instanceof HTMLElement) ||
+		visibility.get(child) !== 'visible' ||
+		child.offsetParent !== element
+	)
+		return null;
+	const style = getComputedStyle(child);
+	if (
+		!isSingleBackgroundFill(child, style) ||
+		style.display !== 'block' ||
+		!['static', 'relative', 'absolute'].includes(style.position) ||
+		child.getClientRects().length !== 1 ||
+		style.opacity !== '1' ||
+		style.mixBlendMode !== 'normal' ||
+		style.filter !== 'none' ||
+		style.maskImage !== 'none' ||
+		style.transform !== 'none' ||
+		style.translate !== 'none' ||
+		style.rotate !== 'none' ||
+		style.scale !== 'none' ||
+		style.offsetPath !== 'none' ||
+		style.zIndex !== 'auto' ||
+		style.zoom !== '1' ||
+		style.content !== 'normal' ||
+		child.shadowRoot !== null ||
+		getComputedStyle(child, '::before').content !== 'none' ||
+		getComputedStyle(child, '::after').content !== 'none'
+	)
+		return null;
+	const area = child.getBoundingClientRect();
+	const left = area.x - dimensions.x;
+	const top = area.y - dimensions.y;
+	if (
+		area.width <= 0 ||
+		area.height <= 0 ||
+		![left, top, area.width, area.height].every(Number.isInteger)
+	)
+		return null;
+	const fill = document.createElement('div');
+	Object.assign(fill.style, {
+		position: 'absolute',
+		left: left + 'px',
+		top: top + 'px',
+		width: area.width + 'px',
+		height: area.height + 'px',
+		backgroundColor: style.backgroundColor,
+	});
+	return fill;
+};
+
 // Preserve Chromium's CSS blur kernel and corner coverage by painting the
 // background, inset and outer shadows in one isolated image. Only carry
 // computed paint properties, never the original subtree or resource URLs.
 export const prepareShadowBox = async ({
+	filter,
 	ctx,
 	element,
 	style,
@@ -16,7 +80,9 @@ export const prepareShadowBox = async ({
 	totalMatrix,
 	parentRect,
 	opacity,
+	visibility,
 }: {
+	filter: string | null;
 	ctx: OffscreenCanvasRenderingContext2D;
 	element: Element;
 	style: CSSStyleDeclaration;
@@ -24,45 +90,43 @@ export const prepareShadowBox = async ({
 	totalMatrix: DOMMatrix;
 	parentRect: DOMRect;
 	opacity: number;
+	visibility: VisibilitySnapshot | null;
 }) => {
 	const {width, height} = dimensions;
+	const zoom = element.currentCSSZoom ?? 1;
+	const shape = style.getPropertyValue('corner-shape');
+	const chromium = /Chrome\/|Chromium\//.test(
+		element.ownerDocument.defaultView?.navigator.userAgent ?? '',
+	);
+	const customCorners =
+		shape && shape !== 'round' && shape !== 'superellipse(1)';
 	const left = dimensions.left + totalMatrix.e - parentRect.x;
 	const top = dimensions.top + totalMatrix.f - parentRect.y;
 	if (
 		!(
 			element instanceof HTMLDivElement || element instanceof HTMLSpanElement
 		) ||
-		element.hasChildNodes() ||
 		width <= 0 ||
 		height <= 0 ||
+		// Ordinary zoomed shadows use the canvas path. It only draws round corners.
+		(zoom !== 1 && !customCorners && !style.borderRadius.includes('(')) ||
 		![width, height, left, top].every(Number.isInteger) ||
 		style.backgroundClip !== 'border-box' ||
 		style.backgroundImage !== 'none' ||
 		style.borderWidth !== '0px' ||
 		style.outlineStyle !== 'none' ||
 		style.clipPath !== 'none' ||
-		style.filter !== 'none' ||
+		(filter ? !chromium : style.filter !== 'none') ||
 		style.backdropFilter !== 'none' ||
-		!/Chrome\/|Chromium\//.test(
-			element.ownerDocument.defaultView?.navigator.userAgent ?? '',
-		) ||
+		(!customCorners && !chromium) ||
 		!ctx.getTransform().isIdentity ||
 		ctx.globalAlpha !== 1
 	)
 		return null;
-	let x = 0;
-	let y = 0;
-	let right = 0;
-	let bottom = 0;
-	for (const shadow of parseBoxShadow(style.boxShadow)) {
-		if (shadow.inset) continue;
-		const extent = 2 * shadow.blurRadius + Math.max(0, shadow.spreadRadius);
-		x = Math.max(x, Math.ceil(extent - shadow.offsetX));
-		y = Math.max(y, Math.ceil(extent - shadow.offsetY));
-		right = Math.max(right, Math.ceil(extent + shadow.offsetX));
-		bottom = Math.max(bottom, Math.ceil(extent + shadow.offsetY));
-	}
-
+	// Layout is already zoomed. Scale absolute CSS lengths exactly once,
+	// leaving percentages relative to the measured border box.
+	const boxShadow = scalePixelLengths(style.boxShadow, zoom);
+	const {x, y, right, bottom} = getShadowOutsets(boxShadow, 'ordinary');
 	const w = width + x + right;
 	const h = height + y + bottom;
 	if (w > 4096 || h > 4096) return null;
@@ -74,12 +138,56 @@ export const prepareShadowBox = async ({
 		width: width + 'px',
 		height: height + 'px',
 		backgroundColor: style.backgroundColor,
-		borderRadius: style.borderRadius,
-		boxShadow: style.boxShadow,
+		borderRadius: scalePixelLengths(style.borderRadius, zoom),
+		boxShadow: chromium ? boxShadow : 'none',
 		opacity: String(opacity),
+		filter: filter ?? 'none',
 	});
-	box.style.setProperty('corner-shape', style.getPropertyValue('corner-shape'));
-	const markup = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><foreignObject width="${w}" height="${h}">${new XMLSerializer().serializeToString(box)}</foreignObject></svg>`;
+	let behind = '';
+	if (!chromium) {
+		// WebKit paints the Y offset upside down in SVG image shadows. Place
+		// hard silhouettes explicitly, preserving the same authored corners.
+		const shadows = parseBoxShadow(boxShadow);
+		if (
+			opacity !== 1 ||
+			!style.backgroundColor.startsWith('rgb(') ||
+			!shadows.length ||
+			shadows.some(
+				(shadow) => shadow.inset || shadow.blurRadius || shadow.spreadRadius,
+			)
+		)
+			return null;
+
+		for (const {offsetX, offsetY, color} of shadows.reverse()) {
+			const copy = box.cloneNode(false) as HTMLDivElement;
+			copy.style.left = x + offsetX + 'px';
+			copy.style.top = y + offsetY + 'px';
+			copy.style.backgroundColor = color;
+			copy.setAttribute(
+				'style',
+				copy.style.cssText + ';corner-shape:' + shape + ';',
+			);
+			behind += new XMLSerializer().serializeToString(copy);
+		}
+	}
+
+	const fill =
+		visibility && style.overflow === 'hidden' && style.borderRadius !== '0px'
+			? getClippedFill(element, dimensions, visibility)
+			: null;
+	if (fill) {
+		box.style.overflow = 'hidden';
+		box.appendChild(fill);
+	}
+
+	// Keep the longhands separate. WebKit can serialize a corner
+	// shorthand that loses the bevel when parsed in an SVG image.
+	if (customCorners)
+		box.setAttribute(
+			'style',
+			box.style.cssText + ';corner-shape:' + shape + ';',
+		);
+	const markup = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><foreignObject width="${w}" height="${h}">${behind}${new XMLSerializer().serializeToString(box)}</foreignObject></svg>`;
 	const prev = images.get(element);
 	let image = prev?.image;
 	if (!image || prev?.markup !== markup) {
@@ -94,5 +202,8 @@ export const prepareShadowBox = async ({
 		images.set(element, {markup, image});
 	}
 
-	return () => ctx.drawImage(image, left - x, top - y);
+	return {
+		draw: () => ctx.drawImage(image, left - x, top - y),
+		includesChild: fill !== null,
+	};
 };

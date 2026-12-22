@@ -1,0 +1,299 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-start-canvas-layer-drag.png
+title: startCanvasLayerDrag()
+crumb: '@remotion/sdk'
+---
+
+# startCanvasLayerDrag()
+
+Selects a [layer](/docs/sdk/layers) when the pointer is pressed on it, and changes its position on the canvas with the pointer, not its time in the timeline. To move layers in time, see [Moving and trimming layers](/docs/sdk/moving-and-trimming).
+
+Call the function from the `pointerdown` handler of an outline. While the pointer moves, the new position is previewed on the canvas through [`controller.optimisticValues`](/docs/sdk/create-editor-controller#optimisticvalues). When it is released, the resulting changes are reported for you to persist.
+
+[`<Canvas>`](/docs/sdk/canvas) already draws outlines and calls this function when one is pressed. Use it if your application draws its own outlines.
+
+:::warning
+
+_Experimental API_: This package is not stable. Its public API may change without a major version bump.
+
+:::
+
+This component draws the outline of one layer. It goes into an element that covers the `<Player>`, inside a `<Canvas>` with [`interaction="interact"`](/docs/sdk/canvas#interaction), which draws no outlines itself.
+
+```tsx twoslash title="LayerOutline.tsx"
+// @moduleResolution: bundler
+import React, {useEffect, useRef} from 'react';
+import {
+  findEditorLayers,
+  getCanvasLayerMove,
+  getEditorSelectionItemKey,
+  getEditorSequenceNodePathInfo,
+  startCanvasLayerDrag,
+  useEditorSelection,
+  type EditorController,
+  type EditorLayer,
+  type EditorSelectionItem,
+  type EditorSequencePropChange,
+  type EditorSequencePropStatusResolver,
+} from '@remotion/sdk';
+
+const getSelectionItem = (layer: EditorLayer): EditorSelectionItem => ({
+  type: 'sequence',
+  nodePathInfo: getEditorSequenceNodePathInfo(layer),
+});
+
+export const LayerOutline: React.FC<{
+  controller: EditorController;
+  layer: EditorLayer;
+  // Where the layer is, in pixels of the composition
+  box: {left: number; top: number; width: number; height: number};
+  // The width of the <Player> divided by the width of the composition
+  scale: number;
+  playhead: number;
+  getSequencePropStatuses: EditorSequencePropStatusResolver;
+  // Your function: writes the changes into the source code, resolves once the new code is mounted
+  persist: (changes: readonly EditorSequencePropChange[]) => Promise<void>;
+}> = ({controller, layer, box, scale, playhead, getSequencePropStatuses, persist}) => {
+  const {selectedItems} = useEditorSelection(controller.selection);
+  const cancelDrag = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    return () => cancelDrag.current?.();
+  }, []);
+
+  const item = getSelectionItem(layer);
+  const selected = selectedItems.some((selectedItem) => {
+    return getEditorSelectionItemKey(selectedItem) === getEditorSelectionItemKey(item);
+  });
+
+  const getMove = (layers: readonly EditorLayer[]) => {
+    const move = getCanvasLayerMove({
+      layers,
+      frame: playhead,
+      getSequencePropStatuses,
+      getOptimisticValues: null,
+    });
+    return move.layers.length === 0 ? null : move;
+  };
+
+  const onPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
+    const layers = controller.layers.getSnapshot();
+    cancelDrag.current = startCanvasLayerDrag({
+      event,
+      captureTarget: event.currentTarget,
+      scale,
+      selected,
+      insideSelection: false,
+      canMove: getMove([layer]) !== null,
+      modifierMoves: false,
+      onSelect: ({mode}) => {
+        controller.selection.select({
+          item,
+          mode,
+          allSelectableItems: layers.map(getSelectionItem),
+        });
+      },
+      getMove: (draggedLayers) => {
+        if (draggedLayers === 'pressed') {
+          return getMove([layer]);
+        }
+
+        const selectedLayers = findEditorLayers({
+          layers,
+          nodePathInfos: controller.selection.getSnapshot().selectedItems.map((selectedItem) => {
+            return selectedItem.type === 'guide' || selectedItem.type === 'marker' ? null : selectedItem.nodePathInfo;
+          }),
+        });
+        return getMove(selectedLayers.filter((selectedLayer) => selectedLayer !== null));
+      },
+      snapping: null,
+      optimisticValues: controller.optimisticValues,
+      onDragStart: null,
+      onDragEnd: async ({changes}) => {
+        cancelDrag.current = null;
+        if (changes.length > 0) {
+          await persist(changes);
+          for (const {nodePathInfo} of changes) {
+            controller.optimisticValues.clear(nodePathInfo);
+          }
+        }
+      },
+    });
+  };
+
+  return (
+    <div
+      onPointerDown={onPointerDown}
+      style={{
+        position: 'absolute',
+        left: box.left * scale,
+        top: box.top * scale,
+        width: box.width * scale,
+        height: box.height * scale,
+        boxSizing: 'border-box',
+        border: selected ? '2px solid #0b84f3' : '2px solid transparent',
+        touchAction: 'none',
+      }}
+    />
+  );
+};
+```
+
+Your application measures the layers and passes the new `box` while they move.
+
+## What a press does
+
+| Press                                                      | Selection                                                      | Dragging moves                        |
+| ---------------------------------------------------------- | -------------------------------------------------------------- | ------------------------------------- |
+| On a layer that is not selected                            | The layer is selected at once.                                 | The layer                             |
+| On a selected layer                                        | Does not change.                                               | All selected layers that can be moved |
+| [Inside the selection](#insideselection), on another layer | The layer is selected on release, if the pointer did not move. | All selected layers that can be moved |
+| With Shift                                                 | `onSelect()` is called with `{mode: 'range'}`.                 | Nothing                               |
+| With Command or Ctrl                                       | `onSelect()` is called with `{mode: 'toggle'}`.                | Nothing                               |
+
+Only the primary button is handled. The function calls `preventDefault()` and `stopPropagation()` of the event in this case.
+
+The drag starts once the pointer has moved by 4 pixels on the screen. While Shift is held during the drag, the layers move along one axis. While Command or Ctrl is held, they do not [snap](#snapping).
+
+Pressing Escape cancels the drag, and the key does not reach other handlers of your application. The drag is also cancelled if the window loses focus, the tab is hidden, or the browser takes over the pointer.
+
+## Parameters
+
+An object with the following properties:
+
+### event
+
+The `PointerEvent` of the press, or the event that React passes to `onPointerDown`.
+
+### captureTarget
+
+The element that captures the pointer until it is released, usually the outline that was pressed.
+
+### scale
+
+How many pixels on the screen one pixel of the composition covers. It converts the movement of the pointer.
+
+### selected
+
+Whether the pressed layer is selected.
+
+### insideSelection
+
+Whether the press is inside the selection although the pressed layer is not selected itself. A click then selects the pressed layer, and a drag moves the selection. Pass `true` if:
+
+- the pressed layer covers a selected layer at the position of the pointer, or
+- a prop, an effect or a keyframe of the pressed layer is selected.
+
+It has no effect if [`selected`](#selected) is `true`.
+
+### canMove
+
+Whether a drag can start on the pressed layer. Use [`getCanvasLayerMove()`](/docs/sdk/get-canvas-layer-move) to find out whether it can be moved. If `false`, dragging it moves nothing, also if it is selected together with layers that can be moved.
+
+It has no effect if the press is [inside the selection](#insideselection) and the layer is not selected itself. Dragging then moves the selection, not the pressed layer.
+
+### modifierMoves
+
+Pass `true` if Command or Ctrl was held during the press, and it should move the layers instead of changing the selection. This is useful while another mode, such as rotating, uses drags without a modifier. The modifier then does not turn off snapping. Otherwise, pass `false`.
+
+### onSelect
+
+Called with `{mode}` when the pressed layer should be selected. `mode` is `'replace'`, `'range'` or `'toggle'`, as in [`controller.selection.select()`](/docs/sdk/create-editor-selection-controller#select).
+
+### getMove
+
+Returns where the layers start, as the return value of [`getCanvasLayerMove()`](/docs/sdk/get-canvas-layer-move), or `null` to not start a drag. The argument is `'pressed'` if only the pressed layer is dragged, or `'selected'` for all selected layers.
+
+It is called at most once, and not if the press cannot become a drag. If the press selects the layer at once, [`onSelect()`](#onselect) was called before. For a press [inside the selection](#insideselection), `onSelect()` is called later or not at all. If your application has input that is not saved yet, this is the place to save it.
+
+### snapping
+
+Lets the layers snap to the edges and the center of the composition, and to guides. Pass `null` to turn it off.
+
+```ts twoslash title="snapping.ts"
+// @moduleResolution: bundler
+type Box = {left: number; top: number; width: number; height: number};
+declare const scale: number;
+declare const getBoxes: (layers: 'pressed' | 'selected') => readonly Box[];
+declare const drawSnapLines: (lines: {axis: 'x' | 'y'; position: number}[]) => void;
+// ---cut---
+import type {startCanvasLayerDrag} from '@remotion/sdk';
+
+export const snapping: Parameters<typeof startCanvasLayerDrag>[0]['snapping'] = {
+  compositionWidth: 1920,
+  compositionHeight: 1080,
+  guides: [{orientation: 'vertical', position: 960, show: true}],
+  getOutlines: (layers) => {
+    // Your function: the boxes of the layers that move, in pixels of the composition
+    return getBoxes(layers).map(({left, top, width, height}) => ({
+      points: [
+        {x: left * scale, y: top * scale},
+        {x: (left + width) * scale, y: top * scale},
+        {x: (left + width) * scale, y: (top + height) * scale},
+        {x: left * scale, y: (top + height) * scale},
+      ],
+    }));
+  },
+  onSnapPointsChange: (snapPoints) => {
+    // Your function: draws a line for every snap
+    drawSnapLines(snapPoints.map(({target}) => ({axis: target.axis, position: target.position})));
+  },
+};
+```
+
+#### compositionWidth
+
+The width of the composition.
+
+#### compositionHeight
+
+The height of the composition.
+
+#### guides
+
+Additional lines to snap to. `position` is in pixels of the composition. Guides with `show: false` are ignored.
+
+#### getOutlines
+
+Returns the four corners of every layer that moves, in pixels on the screen from the top left corner of the composition. Their common bounding box snaps when it is within 10 pixels on the screen. It is called once, after [`getMove()`](#getmove) and with the same argument. Leave out layers that are not visible at the current frame.
+
+#### onSnapPointsChange
+
+Called with the lines that the layers currently snap to whenever they move, and with an empty array when the drag ends. `target.axis` is `'x'` for a vertical line, and `target.position` is in pixels of the composition.
+
+### optimisticValues
+
+The [`optimisticValues`](/docs/sdk/create-editor-controller#optimisticvalues) of the `EditorController` that previews the composition.
+
+### onDragStart
+
+Called once the pointer has moved far enough, or `null`.
+
+### onDragEnd
+
+Called once when the pointer is released or the drag is cancelled, also after a click. It is not called if the function returned `null`. It receives an object with the following properties:
+
+#### changes
+
+One `EditorSequencePropChange` for every moved JSX element, as in [`onChangeCommitted`](/docs/sdk/canvas#onchangecommitted) of `<Canvas>`. Write them into the source code as one undo step, and clear the optimistic values once the new code is mounted. [Dragging elements](/docs/sdk/dragging-elements#step-2-write-the-new-position-into-the-source) shows how.
+
+The array is empty after a click, if the layers returned to the start, and if the drag was cancelled. The optimistic values of the dragged layers are cleared in this case, except after a click.
+
+#### dragged
+
+Whether the pointer moved far enough to start a drag.
+
+## Return value
+
+A function that cancels the drag, or `null` if the press cannot become a drag. Call it when the outline is unmounted.
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs="" bun="" serverlessFunctions="" clientSideRendering={false} serverSideRendering player studio="" hideServers />
+
+## See also
+
+- [`getCanvasLayerMove()`](/docs/sdk/get-canvas-layer-move)
+- [`getCanvasNudgeDelta()`](/docs/sdk/get-canvas-nudge-delta)
+- [`<Canvas>`](/docs/sdk/canvas)
+- [Dragging elements](/docs/sdk/dragging-elements)
+- [Outlines](/docs/sdk/outlines)

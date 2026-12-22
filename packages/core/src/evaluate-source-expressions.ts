@@ -1,3 +1,4 @@
+import type {CanUpdateSequencePropsResponse} from './SequenceManager.js';
 import type {
 	CanUpdateSequencePropSource,
 	CanUpdateSequencePropStatus,
@@ -59,8 +60,10 @@ const resolveSourcePropStatuses = (
 	props: Record<string, CanUpdateSequencePropSource>,
 	config: VideoConfigValues | null,
 	includeCallbacks: boolean,
+	target: 'source' | 'studio',
 ): Record<string, CanUpdateSequencePropStatus> => {
 	const configKey =
+		target +
 		(includeCallbacks ? 'callback:' : '') +
 		(config === null
 			? ''
@@ -150,6 +153,24 @@ const resolveSourcePropStatuses = (
 				];
 			}),
 		);
+	const translate = result['style.translate'];
+	if (target === 'studio' && translate) {
+		if (
+			translate.status === 'static' &&
+			typeof translate.codeValue === 'string' &&
+			translate.codeValue.includes('%')
+		) {
+			result['style.translate'] = {...translate, canKeyframe: false};
+		} else if (
+			translate.status === 'keyframed' &&
+			translate.keyframes.some(
+				({value}) => typeof value === 'string' && value.includes('%'),
+			)
+		) {
+			result['style.translate'] = {status: 'computed'};
+		}
+	}
+
 	cached.set(configKey, result);
 	if (cached.size > 8) cached.delete(cached.keys().next().value!);
 	evaluatedProps.set(props, cached);
@@ -159,9 +180,23 @@ const resolveSourcePropStatuses = (
 export const evaluateSourcePropStatuses = (
 	props: Record<string, CanUpdateSequencePropSource>,
 	config: VideoConfigValues | null,
-) => resolveSourcePropStatuses(props, config, false);
+) => resolveSourcePropStatuses(props, config, false, 'source');
 
 export const evaluateSourcePropStatusesWithCallbacks = (
 	props: Record<string, CanUpdateSequencePropSource>,
 	config: VideoConfigValues | null,
-) => resolveSourcePropStatuses(props, config, true);
+) => resolveSourcePropStatuses(props, config, true, 'source');
+
+export const getPropStatusesForSequenceStatus = (
+	status: CanUpdateSequencePropsResponse | null,
+	config: VideoConfigValues | null,
+	includeCallbacks: boolean,
+) =>
+	status?.canUpdate
+		? resolveSourcePropStatuses(
+				status.props,
+				config,
+				includeCallbacks,
+				'studio',
+			)
+		: undefined;

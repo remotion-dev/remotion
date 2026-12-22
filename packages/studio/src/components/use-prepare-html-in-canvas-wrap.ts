@@ -1,3 +1,4 @@
+import {findEditorLayers, getEffectAddition} from '@remotion/sdk';
 import {
 	stringifySequenceExpandedRowKey,
 	type EffectDefinition,
@@ -12,7 +13,6 @@ import {SetSelectedModalContext} from '../state/modals';
 import {getHtmlInCanvasWrapperTiming} from './InspectorPanel/get-html-in-canvas-wrapper-timing';
 import {showNotification} from './Notifications/NotificationCenter';
 import {OverrideIdToNodePathMappingsRefContext} from './SequencePropsSubscriptionProvider';
-import {findTrackForNodePathInfo} from './Timeline/find-track-for-node-path-info';
 import {getCurrentFrame} from './Timeline/imperative-state';
 import {getOriginalLocationFromStack} from './Timeline/TimelineStack/get-stack';
 import {wrapNode} from './wrap-node-api';
@@ -26,15 +26,6 @@ const htmlInCanvasComponentIdentities = new Set([
 	'dev.remotion.remotion.HtmlInCanvas',
 	'dev.remotion.motionBlur.HtmlInCanvasMotionBlur',
 ]);
-
-export const canApplyEffects = (
-	sequence: TSequence,
-	nodePathInfo: SequenceNodePathInfo | null,
-) =>
-	nodePathInfo !== null &&
-	sequence.type !== 'audio' &&
-	!sequence.marker &&
-	sequence.timelineTrack?.role !== 'transition';
 
 const occupiesOwnLines = (element: HTMLElement) => {
 	const fragments = Array.from(element.getClientRects()).filter(
@@ -168,8 +159,14 @@ export const usePrepareHtmlInCanvasWrap = () => {
 				sequences,
 				overrideIdsToNodePaths: overrideIdToNodePathMappingsRef.current,
 			});
-			const track = findTrackForNodePathInfo({tracks, nodePathInfo});
-			if (!track || !canApplyEffects(track.sequence, nodePathInfo)) {
+			const [track] = findEditorLayers({
+				layers: tracks,
+				nodePathInfos: [nodePathInfo],
+			});
+			if (
+				!track ||
+				!getEffectAddition({sequence: track.sequence, nodePathInfo}).canAdd
+			) {
 				return null;
 			}
 

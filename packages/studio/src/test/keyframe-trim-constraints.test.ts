@@ -47,6 +47,7 @@ const makeSequence = ({
 	trimBefore: 0,
 	type: 'sequence',
 	sequencePlaybackRate: 1,
+	playbackRateCurve: null,
 	displayName: id,
 	documentationLink: null,
 	showInTimeline: true,

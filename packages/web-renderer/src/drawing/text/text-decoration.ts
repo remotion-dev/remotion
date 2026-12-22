@@ -12,6 +12,7 @@ export type TextDecoration = {
 	lines: TextDecorationLine[];
 	underlineOffset: number | null;
 	underlineThickness: number;
+	doubleUnderlineGap: number;
 	color: string;
 	thickness: number;
 	style: TextDecorationStyle;
@@ -89,9 +90,10 @@ export const parseTextDecoration = ({
 				})
 			: null;
 	let underlineThickness = thickness;
+	let doubleUnderlineGap = 1;
 	if (
 		lines.includes('underline') &&
-		textDecorationStyle === 'solid' &&
+		(textDecorationStyle === 'solid' || textDecorationStyle === 'double') &&
 		style.getPropertyValue('text-underline-position') === 'auto' &&
 		textDecorationThickness !== 'from-font'
 	) {
@@ -102,6 +104,9 @@ export const parseTextDecoration = ({
 				? Math.max(1, parseFloat(style.fontSize) / 10)
 				: Math.max(1, Math.round(thickness));
 		underlineThickness = Math.floor(used);
+		// Chrome rounds the distance between the two top edges before
+		// truncating the individual strokes to whole pixels.
+		doubleUnderlineGap = Math.round(used) + 1 - underlineThickness;
 		underlineOffset ??= Math.ceil(used / 2);
 	}
 
@@ -120,8 +125,30 @@ export const parseTextDecoration = ({
 				: textDecorationColor,
 		thickness,
 		underlineThickness,
+		doubleUnderlineGap,
 		style: textDecorationStyle,
 	};
+};
+
+const stopsAtFloat = (element: Element) => {
+	// Firefox keeps the computed float on flex and grid items but still propagates lines. WebKit computes it as none.
+	if (!/Firefox\//.test(navigator.userAgent)) return true;
+	for (
+		let parent = element.parentElement;
+		parent;
+		parent = parent.parentElement
+	) {
+		const {display} = getComputedStyle(parent);
+		if (display === 'contents') continue;
+		return (
+			display !== 'flex' &&
+			display !== 'inline-flex' &&
+			display !== 'grid' &&
+			display !== 'inline-grid'
+		);
+	}
+
+	return true;
 };
 
 export const getTextDecorations = ({
@@ -135,8 +162,11 @@ export const getTextDecorations = ({
 }) => {
 	const before: TextDecoration[] = [];
 	const after: TextDecoration[] = [];
-	const collect = (style: CSSStyleDeclaration) => {
-		const decoration = parseTextDecoration({onlyBackgroundClipText, style});
+	const collect = (source: CSSStyleDeclaration) => {
+		const decoration = parseTextDecoration({
+			onlyBackgroundClipText,
+			style: source,
+		});
 		if (!decoration) return;
 		if (decoration.underlineOffset === null) {
 			after.push(decoration);
@@ -154,11 +184,26 @@ export const getTextDecorations = ({
 		if (remaining.length) after.push({...decoration, lines: remaining});
 	};
 
-	collect(computedStyle);
-	let parent = span.parentElement;
-	while (parent) {
-		collect(getComputedStyle(parent));
-		parent = parent.parentElement;
+	let node: Element | null = span;
+	let style = computedStyle;
+	while (node) {
+		// Keep the box's own decoration. An ancestor's lines do not reach
+		// inside an atomic inline box or an out-of-flow descendant.
+		collect(style);
+		const {display, position} = style;
+		if (
+			display !== 'contents' &&
+			(position === 'absolute' ||
+				position === 'fixed' ||
+				(style.cssFloat !== 'none' && stopsAtFloat(node)) ||
+				display === 'inline-block' ||
+				display === 'inline-flex' ||
+				display === 'inline-grid' ||
+				display === 'inline-table')
+		)
+			break;
+		node = node.parentElement;
+		if (node) style = getComputedStyle(node);
 	}
 
 	return {before, after};
@@ -356,10 +401,11 @@ export const drawTextDecoration = ({
 					textDecoration.thickness,
 				);
 				if (textDecoration.style === 'double') {
-					// Leave one CSS pixel between the two strokes.
 					contextToDraw.fillRect(
 						startX,
-						lineY + textDecoration.thickness / 2 + 1,
+						lineY +
+							textDecoration.thickness / 2 +
+							textDecoration.doubleUnderlineGap,
 						endX - startX,
 						textDecoration.thickness,
 					);

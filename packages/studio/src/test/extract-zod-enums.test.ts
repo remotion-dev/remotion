@@ -13,7 +13,7 @@ test('Extract Zod enums', () => {
 			schema: z.object({
 				enums: z.enum(['a', 'b', 'c']),
 			}),
-			zodRuntime: z,
+			value: {enums: 'a'},
 			currentPath: [],
 			zodTypes,
 		}),
@@ -42,13 +42,17 @@ test('Extract Zod enums #2', () => {
 					z.object({b: z.enum(['b'])}),
 				),
 				tuples: z.tuple([z.enum(['a']), z.enum(['b'])]).optional(),
-				abc: z
-					.record(z.enum(['a', 'b', 'c']), z.unknown())
+				records: z
+					.record(z.enum(['a', 'b', 'c']), z.object({mode: z.enum(['x', 'y'])}))
 					.nullable()
 					.default(() => null),
 				branded: z.object({a: z.enum(['a'])}).brand('branded'),
 			}),
-			zodRuntime: z,
+			value: {
+				arrays: ['a'],
+				discriminatedUnion: {status: 'success', data: 'ya'},
+				records: {a: {mode: 'x'}},
+			},
 			currentPath: [],
 			zodTypes,
 		}),
@@ -56,18 +60,16 @@ test('Extract Zod enums #2', () => {
 		['enums'],
 		['nested', 'second'],
 		['nested', 'matrix'],
-		['arrays', '[]'],
+		['arrays', 0],
 		['union', 'hi'],
 		['union', 'abc'],
-		['discriminatedUnion', 'status'],
-		['discriminatedUnion', 'error'],
 		['discriminatedUnion', 'status'],
 		['discriminatedUnion', 'data'],
 		['intersection', 'a'],
 		['intersection', 'b'],
 		['tuples', 0],
 		['tuples', 1],
-		['abc', '{}'],
+		['records', 'a', 'mode'],
 		['branded', 'a'],
 	]);
 });
