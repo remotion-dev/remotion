@@ -1642,22 +1642,32 @@ export const calculateTransforms = ({
 		filterForPrecompositing !== null ||
 		blendMode !== null ||
 		isolated;
-	// Chromium paints the outer SVG viewport at its layout origin before
-	// applying CSS transforms. Keep the viewBox and fractional translations intact.
-	const snapSvg =
-		element instanceof SVGSVGElement &&
-		!element.ownerSVGElement &&
+	// Chromium snaps the canvas (or outer SVG viewport) and the layout
+	// origin of each rotating layer before applying the transform. Rounding
+	// only the draw destination leaves the pivot on a different grid.
+	const canvas = element instanceof HTMLCanvasElement;
+	const outerSvg = element instanceof SVGSVGElement && !element.ownerSVGElement;
+	const fractionalSize =
+		(canvas || outerSvg) &&
+		(!Number.isInteger(layoutPixels(dimensions.width)) ||
+			!Number.isInteger(layoutPixels(dimensions.height)));
+	const snapReplacedBox =
+		(outerSvg ||
+			(canvas &&
+				transforms.some(({matrices}) =>
+					matrices.some((m) => m.b !== 0 || m.c !== 0),
+				))) &&
 		!needsEffectPrecomposition &&
 		!hasMotionPath &&
 		(element.currentCSSZoom ?? 1) === 1 &&
-		Number.isInteger(layoutPixels(dimensions.width)) &&
-		Number.isInteger(layoutPixels(dimensions.height)) &&
+		(canvas || !fractionalSize) &&
 		/Chrome\/|Chromium\//.test(
 			element.ownerDocument.defaultView?.navigator.userAgent ?? '',
 		) &&
 		// An inherited fractional translation can make a fractional layout
 		// origin appear integral in the client rect.
-		(!Number.isInteger(inheritedTranslation?.x ?? 0) ||
+		(fractionalSize ||
+			!Number.isInteger(inheritedTranslation?.x ?? 0) ||
 			!Number.isInteger(inheritedTranslation?.y ?? 0) ||
 			transforms.some(
 				({boundingClientRect: box, translate}) =>
@@ -1671,9 +1681,9 @@ export const calculateTransforms = ({
 		);
 	const {matrix: totalMatrix, dimensions: paintBox} = composeTransforms(
 		transforms,
-		Boolean(textLayers) || snapSvg,
+		Boolean(textLayers) || snapReplacedBox,
 		textLayers,
-		snapSvg ? inheritedTranslation : null,
+		snapReplacedBox ? inheritedTranslation : null,
 	);
 
 	// A long, flat plane can still cover many pixels after the inverse scale
@@ -1769,7 +1779,7 @@ export const calculateTransforms = ({
 			transforms.length === 1 &&
 			transforms[0].element === element &&
 			!transforms[0].translate,
-		dimensions: snapSvg ? paintBox : dimensions,
+		dimensions: snapReplacedBox ? paintBox : dimensions,
 		canSnapText,
 		getVerticalTextTranslation: () => {
 			const [layer] = transforms;

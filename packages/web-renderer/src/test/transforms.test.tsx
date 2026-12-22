@@ -29,6 +29,7 @@ import {parentRotatedSvg} from './fixtures/parent-rotated-svg';
 import {parentTransformOrigin} from './fixtures/parent-transform-origin';
 import {pixelTransformOrigin} from './fixtures/pixel-transform-origin';
 import {
+	fractionalCanvasRotation,
 	rotatedCanvas,
 	rotatingFullFrameCanvas,
 } from './fixtures/rotated-canvas';
@@ -1037,6 +1038,17 @@ test('keeps nested motion in measured bounds when an important parent path survi
 		expect(getComputedStyle(child).offsetPath).toBe(path);
 		expect(parent.getAnimations()).toHaveLength(0);
 	}
+});
+
+test('rotates the snapped canvas and its pivot together across fractional offsets', async (t) => {
+	if (t.task.file.projectName !== 'chromium') return t.skip();
+	await expectNativePixels({
+		columns: 3,
+		cases: Array.from(
+			{length: fractionalCanvasRotation.durationInFrames},
+			(_, frame) => ({composition: fractionalCanvasRotation, frame}),
+		),
+	});
 });
 
 test('preserves pixel-center coverage on rotated full-frame canvases', async (t) => {
