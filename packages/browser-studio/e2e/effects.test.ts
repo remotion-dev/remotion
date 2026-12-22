@@ -680,6 +680,43 @@ export const RemotionRoot = () => (
 		await expectSource();
 	});
 
+	await test.step('a second cut before the first one reached the clipboard deletes nothing else', async () => {
+		await studio.locator('body').evaluate(() => {
+			const studioWindow = window as typeof window & {
+				__releaseClipboard: () => void;
+			};
+			const {clipboard} = navigator;
+			const write = clipboard.write.bind(clipboard);
+			const gate = new Promise<void>((resolve) => {
+				studioWindow.__releaseClipboard = resolve;
+			});
+			clipboard.write = (items) => gate.then(() => write(items));
+		});
+		const [invert, brightness] = effects.Target;
+		await inspectorEffect(studio, 'invert()').click();
+		await page.keyboard.press('ControlOrMeta+x');
+		await page.keyboard.press('ControlOrMeta+x');
+		await expectSource();
+		await studio.locator('body').evaluate(() => {
+			(
+				window as unknown as {__releaseClipboard: () => void}
+			).__releaseClipboard();
+		});
+		effects.Target = [brightness];
+		await expectSource();
+		await page.keyboard.press('ControlOrMeta+v');
+		effects.Target = [invert, brightness];
+		await expectSource();
+
+		await inspectorEffect(studio, 'invert()').click();
+		await page.keyboard.press('ControlOrMeta+x');
+		effects.Target = [brightness];
+		await expectSource();
+		await page.keyboard.press('ControlOrMeta+v');
+		effects.Target = [invert, brightness];
+		await expectSource();
+	});
+
 	await test.step('an effect is copied and cut while the edit that added it is still being saved', async () => {
 		await studio.locator('body').evaluate(() => {
 			const studioWindow = window as typeof window & {

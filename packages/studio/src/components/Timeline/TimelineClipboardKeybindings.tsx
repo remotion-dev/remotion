@@ -16,7 +16,7 @@ import {
 	type SequencePropClipboardData,
 } from '@remotion/studio-shared';
 import type React from 'react';
-import {memo, useContext, useEffect} from 'react';
+import {memo, useContext, useEffect, useRef} from 'react';
 import {unstable_batchedUpdates} from 'react-dom';
 import type {VideoConfigValues} from 'remotion';
 import {
@@ -786,6 +786,7 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 	} = useClampSequenceTimingValue();
 	const {takePreview} = useSequencePropPreview();
 	const {take: takePlaybackRatePreview} = usePlaybackRatePreview();
+	const isWritingCut = useRef(false);
 
 	useEffect(() => {
 		if (!canSelect || previewServerState.type !== 'connected') {
@@ -1067,6 +1068,11 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 				}
 
 				e.preventDefault();
+				// Effects are deleted by index, so a second cut would delete the next effect.
+				if (isWritingCut.current) {
+					return;
+				}
+
 				if (effectClipboardData.type === 'mixed') {
 					showNotification(
 						'Cannot cut individual effects together with all effects',
@@ -1100,7 +1106,11 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 					payload: effectClipboardData.payload,
 				});
 				const propStatuses = propStatusesRef.current;
+				isWritingCut.current = true;
 				writeEffectsClipboardEnvelope(envelope)
+					.finally(() => {
+						isWritingCut.current = false;
+					})
 					.then(() => {
 						const deletePromise = deleteSelectedTimelineItems({
 							currentSelection,
