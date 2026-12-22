@@ -599,9 +599,11 @@ test('moves the rounded image clip and crop on the same layout grid', async (t) 
 
 test('matches cover images when the image or its wrapper scales or rotates', async (t) => {
 	if (t.task.file.projectName !== 'chromium') return t.skip();
+	// Keep the 180° rotations (20 and 31) in the first row. Chromium can
+	// round their stripe colors differently across the tile boundary at y=256.
 	for (const frames of [
-		[14, 15, 16, 17, 18, 19, 20, 21],
-		[25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40],
+		[18, 19, 20, 21, 14, 15, 16, 17],
+		[29, 30, 31, 32, 25, 26, 27, 28, 33, 34, 35, 36, 37, 38, 39, 40],
 	]) {
 		await expectNativePixels({
 			columns: 4,

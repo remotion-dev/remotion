@@ -167,9 +167,6 @@ const Case = ({
 	);
 };
 
-const cellWidth = 176;
-const cellHeight = 168;
-
 export const textDecorationLengths = cases.map((entry) => {
 	const makeFixture = (absolute: boolean) => {
 		const Component = () => (
@@ -181,8 +178,8 @@ export const textDecorationLengths = cases.map((entry) => {
 		return {
 			id: `decoration-length-${entry.id}${absolute ? '-px' : ''}`,
 			component: Component,
-			width: cellWidth,
-			height: cellHeight,
+			width: 176,
+			height: 168,
 			fps: 30,
 			durationInFrames: 2,
 		} as const;
@@ -195,10 +192,8 @@ export const textDecorationLengths = cases.map((entry) => {
 	};
 });
 
-// All cases in one composition. Each cell has the size of a standalone case
-// composition, which already contains the scaled glyphs and decorations, so
-// cells never paint into each other.
-const gridColumns = 4;
+const cellSize = 144;
+const gridColumns = 7;
 const gridRows = Math.ceil(cases.length / gridColumns);
 const frames = [0, 1];
 
@@ -206,11 +201,10 @@ export const textDecorationLengthGridCells = frames.flatMap(
 	(frame, frameIndex) =>
 		cases.map((entry, index) => ({
 			id: `frame ${frame}, ${entry.id}`,
-			left: (index % gridColumns) * cellWidth,
-			top:
-				(frameIndex * gridRows + Math.floor(index / gridColumns)) * cellHeight,
-			width: cellWidth,
-			height: cellHeight,
+			left: (index % gridColumns) * cellSize,
+			top: (frameIndex * gridRows + Math.floor(index / gridColumns)) * cellSize,
+			width: cellSize,
+			height: cellSize,
 		})),
 );
 
@@ -228,8 +222,8 @@ const makeGrid = (absolute: boolean) => {
 								position: 'absolute',
 								left: cell.left,
 								top: cell.top,
-								width: cellWidth,
-								height: cellHeight,
+								width: cellSize,
+								height: cellSize,
 							}}
 						>
 							<Case entry={entry} absolute={absolute} frameOverride={frame} />
@@ -243,8 +237,8 @@ const makeGrid = (absolute: boolean) => {
 	return {
 		id: `decoration-length-grid${absolute ? '-px' : ''}`,
 		component: Component,
-		width: gridColumns * cellWidth,
-		height: frames.length * gridRows * cellHeight,
+		width: gridColumns * cellSize,
+		height: frames.length * gridRows * cellSize,
 		fps: 30,
 		durationInFrames: 1,
 	} as const;
