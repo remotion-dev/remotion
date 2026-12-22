@@ -224,3 +224,45 @@ export const overflowClip = {
 	durationInFrames: 32,
 	fps: 30,
 } as const;
+
+const ScaledOverflow: React.FC = () => {
+	const frame = useCurrentFrame();
+	return (
+		<AbsoluteFill style={{backgroundColor: '#152344'}}>
+			<div
+				style={{
+					position: 'absolute',
+					left: 48,
+					top: 27,
+					width: 224,
+					height: 126,
+					transform: 'scale(' + (1 + frame * 0.09) + ')',
+					overflow: frame % 2 ? 'hidden' : 'clip',
+				}}
+			>
+				<div
+					style={{position: 'absolute', inset: -10, backgroundColor: '#2255ae'}}
+				/>
+				<div
+					style={{
+						position: 'absolute',
+						left: -224,
+						top: 0,
+						width: 224,
+						height: 126,
+						backgroundColor: '#fd3067',
+					}}
+				/>
+			</div>
+		</AbsoluteFill>
+	);
+};
+
+export const scaledOverflow = {
+	id: 'scaled-overflow',
+	width: 320,
+	height: 180,
+	fps: 30,
+	durationInFrames: 4,
+	component: ScaledOverflow,
+};
