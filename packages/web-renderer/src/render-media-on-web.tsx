@@ -60,6 +60,11 @@ import {validateScale} from './validate-scale';
 import {validateVideoFrame, type OnFrameCallback} from './validate-video-frame';
 import {waitForReady} from './wait-for-ready';
 import {cleanupStaleOpfsFiles, createWebFsTarget} from './web-fs-target';
+import {
+	attachWebRendererController,
+	type RenderControls,
+	type WebRendererController,
+} from './web-renderer-controller';
 
 export type InputPropsIfHasProps<
 	Schema extends $ZodObject,
@@ -123,7 +128,7 @@ export type WebRendererHardwareAcceleration =
 	| 'prefer-hardware'
 	| 'prefer-software';
 
-type OptionalRenderMediaOnWebOptions<Schema extends $ZodObject> = {
+type OptionalRenderMediaOnWebOptions<Schema extends $ZodObject, Controller> = {
 	delayRenderTimeoutInMilliseconds: number;
 	logLevel: LogLevel;
 	schema: Schema | undefined;
@@ -134,6 +139,7 @@ type OptionalRenderMediaOnWebOptions<Schema extends $ZodObject> = {
 	audioBitrate: number | WebRendererQuality | Quality;
 	container: WebRendererContainer;
 	signal: AbortSignal | null;
+	controller: Controller | null;
 	onProgress: RenderMediaOnWebProgressCallback | null;
 	hardwareAcceleration: WebRendererHardwareAcceleration;
 	keyframeIntervalInSeconds: number;
@@ -158,14 +164,14 @@ export type RenderMediaOnWebOptions<
 	Schema extends $ZodObject,
 	Props extends Record<string, unknown>,
 > = MandatoryRenderMediaOnWebOptions<Schema, Props> &
-	Partial<OptionalRenderMediaOnWebOptions<Schema>> &
+	Partial<OptionalRenderMediaOnWebOptions<Schema, WebRendererController>> &
 	InputPropsIfHasProps<Schema, Props>;
 
 type InternalRenderMediaOnWebOptions<
 	Schema extends $ZodObject,
 	Props extends Record<string, unknown>,
 > = MandatoryRenderMediaOnWebOptions<Schema, Props> &
-	OptionalRenderMediaOnWebOptions<Schema> &
+	OptionalRenderMediaOnWebOptions<Schema, RenderControls> &
 	InputPropsIfHasProps<Schema, Props>;
 
 // TODO: Validating inputs
@@ -187,6 +193,7 @@ const internalRenderMediaOnWeb = async <
 	audioBitrate,
 	container,
 	signal,
+	controller,
 	onProgress,
 	hardwareAcceleration,
 	keyframeIntervalInSeconds,
@@ -651,6 +658,16 @@ const internalRenderMediaOnWeb = async <
 		};
 
 		for (let frame = realFrameRange[0]; frame <= realFrameRange[1]; frame++) {
+			if (controller?.isPauseRequested()) {
+				throttledProgress?.flush();
+				const pauseStart = Date.now();
+				while (controller.isPauseRequested()) {
+					await controller.waitForResume();
+				}
+
+				timeOfLastFrame += Date.now() - pauseStart;
+			}
+
 			if (signal?.aborted) {
 				throw new Error('renderMediaOnWeb() was cancelled');
 			}
@@ -826,6 +843,10 @@ const internalRenderMediaOnWeb = async <
 		if (mp4Aac) await mp4Aac.finish();
 		await outputWithCleanup.output.finalize();
 
+		if (signal?.aborted) {
+			throw new Error('renderMediaOnWeb() was cancelled');
+		}
+
 		Internals.Log.verbose(
 			{logLevel, tag: 'web-renderer'},
 			`Render timings: waitForReady=${internalState.getWaitForReadyTime().toFixed(2)}ms, createFrame=${internalState.getCreateFrameTime().toFixed(2)}ms, addSample=${internalState.getAddSampleTime().toFixed(2)}ms, audioMixing=${internalState.getAudioMixingTime().toFixed(2)}ms`,
@@ -903,7 +924,7 @@ const internalRenderMediaOnWeb = async <
 	}
 };
 
-export const renderMediaOnWeb = <
+export const renderMediaOnWeb = async <
 	Schema extends $ZodObject,
 	Props extends Record<string, unknown>,
 >(
@@ -913,9 +934,14 @@ export const renderMediaOnWeb = <
 	const codec =
 		options.videoCodec ?? getDefaultVideoCodecForContainer(container) ?? null;
 
-	return runWithRenderQueue({
+	using controller = options.controller
+		? attachWebRendererController(options.controller, options.signal ?? null)
+		: null;
+	const signal = controller?.signal ?? options.signal ?? null;
+
+	const result = await runWithRenderQueue({
 		queue: onlyOneMediaRenderAtATimeQueue,
-		signal: options.signal ?? null,
+		signal,
 		createCancellationError: () =>
 			new Error('renderMediaOnWeb() was cancelled'),
 		render: () =>
@@ -931,7 +957,8 @@ export const renderMediaOnWeb = <
 				audioCodec: options.audioCodec ?? null,
 				audioBitrate: options.audioBitrate ?? 'medium',
 				container,
-				signal: options.signal ?? null,
+				signal,
+				controller,
 				onProgress: options.onProgress ?? null,
 				hardwareAcceleration: options.hardwareAcceleration ?? 'no-preference',
 				keyframeIntervalInSeconds: options.keyframeIntervalInSeconds ?? 5,
@@ -952,4 +979,6 @@ export const renderMediaOnWeb = <
 				metadata: options.metadata ?? null,
 			}),
 	});
+
+	return result;
 };
