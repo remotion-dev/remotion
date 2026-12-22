@@ -13,7 +13,7 @@ import {
 import type React from 'react';
 import {memo, useContext, useEffect, useRef} from 'react';
 import {unstable_batchedUpdates} from 'react-dom';
-import {Internals, type PropStatuses} from 'remotion';
+import {Internals} from 'remotion';
 import {canUseEffectOperations} from '../../helpers/browser-studio-operations';
 import {useTimelineCalculator} from '../../helpers/calculate-timeline';
 import {StudioServerConnectionCtx} from '../../helpers/client-id';
@@ -21,8 +21,8 @@ import {hasClipboardFigmaPayload} from '../../helpers/clipboard-figma';
 import {hasClipboardImage} from '../../helpers/clipboard-images';
 import {hasClipboardSvgMarkup} from '../../helpers/clipboard-svg';
 import {copyText} from '../../helpers/copy-text';
-import type {EditorLayer} from '../../helpers/get-timeline-sequence-sort-key';
 import {
+	effectProjection,
 	getClipboardSourceStatus,
 	projectEffectPropStatuses,
 } from '../../helpers/optimistic-effect-projection';
@@ -47,10 +47,6 @@ import {
 import {deleteSelectedTimelineItems} from './delete-selected-timeline-item';
 import {writeCutToClipboard} from './effects-clipboard';
 import {getCurrentFrame} from './imperative-state';
-import {
-	getKeyframeClipboardDataFromSelections,
-	getPasteKeyframeTarget,
-} from './keyframe-clipboard';
 import {saveMultipleEffectProps} from './save-effect-prop';
 import {
 	saveSequenceProps,
@@ -63,17 +59,21 @@ import {
 } from './TimelineSelection';
 import {
 	getEasingSelections,
-	getTimelineEasingValueForSelection,
-	getSelectedEasingUpdates,
-	isSelectedEasingSegmentGone,
 	updateSelectedTimelineEasings,
-	type EasingSelection,
 } from './update-selected-easing';
 import {useClampSequenceTimingValue} from './use-clamp-sequence-timing-value';
 import {usePlaybackRatePreview} from './use-playback-rate-preview';
 import {useSequencePropPreview} from './use-sequence-prop-preview';
 
-const {isStatusUnknown, withCurrentSourceKeys} = EditorInternals;
+const {
+	getEasingClipboardDataFromSelection,
+	getKeyframeClipboardDataFromSelections,
+	getPasteEasingTarget,
+	getPasteKeyframeTarget,
+	isSelectedEasingSegmentGone,
+	isStatusUnknown,
+	withCurrentSourceKeys,
+} = EditorInternals;
 
 const copiedTexts = {
 	'layer-prop': 'Copied property value',
@@ -83,32 +83,6 @@ const copiedTexts = {
 const makeClipboardText = (
 	payload: EasingClipboardData | KeyframeClipboardData,
 ) => JSON.stringify(payload);
-
-export const getEasingClipboardDataFromSelection = ({
-	selection,
-	tracks,
-	propStatuses,
-}: {
-	selection: EasingSelection;
-	tracks: readonly EditorLayer[];
-	propStatuses: PropStatuses;
-}): EasingClipboardData | null => {
-	const easing = getTimelineEasingValueForSelection({
-		selection,
-		tracks,
-		propStatuses,
-	});
-	if (easing === null) {
-		return null;
-	}
-
-	return {
-		type: 'easing',
-		version: 1,
-		remotionClipboard: 'easing',
-		easing,
-	};
-};
 
 const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 	const calculateTimeline = useTimelineCalculator();
@@ -186,6 +160,7 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 						selections: selectedItems,
 						tracks,
 						propStatuses,
+						...effectProjection,
 					});
 					if (payload === null) {
 						showNotification(
@@ -223,6 +198,7 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 						selection: easingSelections[0],
 						tracks,
 						propStatuses,
+						...effectProjection,
 					});
 					if (payload === null) {
 						if (
@@ -230,6 +206,7 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 								selection: easingSelections[0],
 								tracks,
 								propStatuses,
+								...effectProjection,
 							})
 						) {
 							return;
@@ -408,6 +385,7 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 							timelinePosition,
 							tracks,
 							propStatuses,
+							...effectProjection,
 						});
 						if (keyframeTarget.type !== 'valid') {
 							switch (keyframeTarget.type) {
@@ -466,48 +444,39 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 							return;
 						}
 
-						const easingSelections = getEasingSelections(selectedItems);
-						if (
-							easingSelections.length === 0 ||
-							easingSelections.length !== selectedItems.length
-						) {
-							showNotification('Select an easing to paste onto', 3000);
-							return;
+						const easingTarget = getPasteEasingTarget({
+							selectedItems,
+							tracks,
+							propStatuses,
+							...effectProjection,
+						});
+						if (easingTarget.type !== 'valid') {
+							switch (easingTarget.type) {
+								case 'none':
+									showNotification('Select an easing to paste onto', 3000);
+									return;
+								case 'segment-gone':
+									return;
+								case 'uncopyable':
+									showNotification(
+										'Cannot paste onto an easing that cannot be updated',
+										3000,
+									);
+									return;
+								default:
+									throw new Error(
+										`Unexpected paste target: ${easingTarget satisfies never}`,
+									);
+							}
 						}
 
-						const updatePromise = updateSelectedTimelineEasings({
-							updates: getSelectedEasingUpdates({
-								selections: easingSelections,
-								tracks,
-								propStatuses,
-							}),
+						return updateSelectedTimelineEasings({
+							updates: easingTarget.updates,
 							setters,
 							getSnapshot,
 							clientId,
 							easing: easingResult.data.easing,
-						});
-
-						if (updatePromise === null) {
-							if (
-								easingSelections.every((selection) =>
-									isSelectedEasingSegmentGone({
-										selection,
-										tracks,
-										propStatuses,
-									}),
-								)
-							) {
-								return;
-							}
-
-							showNotification(
-								'Cannot paste onto an easing that cannot be updated',
-								3000,
-							);
-							return;
-						}
-
-						return updatePromise.catch((err) => {
+						})?.catch((err) => {
 							showNotification(
 								`Could not paste easing: ${(err as Error).message}`,
 								3000,

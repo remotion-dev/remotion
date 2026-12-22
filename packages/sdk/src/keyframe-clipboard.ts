@@ -1,8 +1,3 @@
-import {
-	EditorInternals,
-	findEditorLayers,
-	getEditorKeyframes,
-} from '@remotion/sdk';
 import type {
 	AddKeyframesRequest,
 	KeyframeClipboardData,
@@ -19,25 +14,24 @@ import {
 	type PropStatuses,
 	type SequencePropsSubscriptionKey,
 } from 'remotion';
-import type {EditorLayer} from '../../helpers/get-timeline-sequence-sort-key';
 import {
-	getProjectedEffectPropStatuses,
-	projectEffectPropStatuses,
-} from '../../helpers/optimistic-effect-projection';
+	getClipboardPasteProblem,
+	isStatusUnknown,
+	type EffectProjection,
+} from './clipboard-paste-check';
+import {findEditorLayers} from './find-layers';
+import type {EditorLayer} from './get-timeline-sequence-sort-key';
+import {getEasingSegmentIndex} from './keyframe-easing';
+import {getKeyframeAtDisplayFrameInRanges} from './keyframe-frames';
 import {
-	getEasingSegmentIndex,
-	getKeyframeAtDisplayFrameInRanges,
-} from './get-timeline-keyframes';
-import {parseKeyframeFieldFromNodePath} from './parse-keyframe-field-from-node-path';
-import {
-	getLayerKeyframeTiming,
 	getKeyframeRanges,
-	getStudioSequencePropStatus,
+	getLayerKeyframeTiming,
 	withKeyframeTiming,
-} from './sequence-keyframe-timing';
-import type {TimelineSelection} from './TimelineSelection';
-
-const {getClipboardPasteProblem, isStatusUnknown} = EditorInternals;
+} from './keyframe-ranges';
+import {getEditorKeyframes} from './keyframes';
+import {parseKeyframeFieldFromNodePath} from './parse-keyframe-field-from-node-path';
+import type {EditorSelectionItem} from './selection';
+import {getStudioSequencePropStatus} from './sequence-keyframe-timing';
 
 type KeyframeFieldIdentity =
 	| {readonly type: 'sequence'; readonly fieldKey: string}
@@ -76,7 +70,7 @@ const getKeyframeClipboardFieldType = ({
 };
 
 const getKeyframeFieldIdentity = (
-	selection: TimelineSelection,
+	selection: EditorSelectionItem,
 ): KeyframeFieldIdentity | null => {
 	if (selection.type === 'keyframe' || selection.type === 'easing') {
 		return parseKeyframeFieldFromNodePath(selection.nodePathInfo.auxiliaryKeys);
@@ -101,8 +95,10 @@ const resolveKeyframeField = ({
 	selection,
 	tracks,
 	propStatuses,
-}: {
-	readonly selection: TimelineSelection;
+	getEffectItems,
+	projectEffectPropStatuses,
+}: EffectProjection & {
+	readonly selection: EditorSelectionItem;
 	readonly tracks: readonly EditorLayer[];
 	readonly propStatuses: PropStatuses;
 }): ResolvedKeyframeField | null => {
@@ -168,12 +164,11 @@ const resolveKeyframeField = ({
 		};
 	}
 
-	const effect = Internals.OptimisticEffects.getItems(
-		nodePath,
-		track.sequence.effects,
-	)[identity.effectIndex]?.definition;
-	const effectStatus = getProjectedEffectPropStatuses({
-		propStatuses,
+	const effect = getEffectItems(nodePath, track.sequence.effects)[
+		identity.effectIndex
+	]?.definition;
+	const effectStatus = Internals.getEffectPropStatusesCtx({
+		propStatuses: projectEffectPropStatuses(propStatuses, nodePath),
 		nodePath,
 		effectIndex: identity.effectIndex,
 	});
@@ -237,17 +232,21 @@ export const getKeyframeClipboardDataFromSelections = ({
 	selections,
 	tracks,
 	propStatuses,
-}: {
-	readonly selections: readonly TimelineSelection[];
+	getEffectItems,
+	projectEffectPropStatuses,
+}: EffectProjection & {
+	readonly selections: readonly EditorSelectionItem[];
 	readonly tracks: readonly EditorLayer[];
 	readonly propStatuses: PropStatuses;
 }): KeyframeClipboardData | null => {
 	const keyframeSelections = selections.filter(
-		(selection): selection is Extract<TimelineSelection, {type: 'keyframe'}> =>
+		(
+			selection,
+		): selection is Extract<EditorSelectionItem, {type: 'keyframe'}> =>
 			selection.type === 'keyframe',
 	);
 	const easingSelections = selections.filter(
-		(selection): selection is Extract<TimelineSelection, {type: 'easing'}> =>
+		(selection): selection is Extract<EditorSelectionItem, {type: 'easing'}> =>
 			selection.type === 'easing',
 	);
 	if (
@@ -263,6 +262,8 @@ export const getKeyframeClipboardDataFromSelections = ({
 			selection,
 			tracks,
 			propStatuses,
+			getEffectItems,
+			projectEffectPropStatuses,
 		}),
 	}));
 	const firstResolved = resolvedFields[0]?.resolved;
@@ -306,7 +307,13 @@ export const getKeyframeClipboardDataFromSelections = ({
 			getEasingSegmentIndex(points[index], point, first + index),
 		);
 	for (const selection of easingSelections) {
-		const field = resolveKeyframeField({selection, tracks, propStatuses});
+		const field = resolveKeyframeField({
+			selection,
+			tracks,
+			propStatuses,
+			getEffectItems,
+			projectEffectPropStatuses,
+		});
 		if (
 			!field ||
 			!areResolvedFieldsEqual(firstResolved, field) ||
@@ -374,8 +381,10 @@ export const getPasteKeyframeTarget = ({
 	timelinePosition,
 	tracks,
 	propStatuses,
-}: {
-	readonly selectedItems: readonly TimelineSelection[];
+	getEffectItems,
+	projectEffectPropStatuses,
+}: EffectProjection & {
+	readonly selectedItems: readonly EditorSelectionItem[];
 	readonly payload: KeyframeClipboardData;
 	readonly timelinePosition: number;
 	readonly tracks: readonly EditorLayer[];
@@ -385,7 +394,7 @@ export const getPasteKeyframeTarget = ({
 		return {type: 'none'};
 	}
 
-	const resolvedSelectedItems: readonly TimelineSelection[] =
+	const resolvedSelectedItems: readonly EditorSelectionItem[] =
 		selectedItems.length === 1 &&
 		selectedItems[0]?.type === 'sequence' &&
 		payload.field !== null &&
@@ -417,6 +426,8 @@ export const getPasteKeyframeTarget = ({
 			selection: item,
 			tracks,
 			propStatuses,
+			getEffectItems,
+			projectEffectPropStatuses,
 		}),
 	);
 	const resolved = resolvedFields[0];

@@ -1,3 +1,4 @@
+import type {EditorInternals} from '@remotion/sdk';
 import {
 	type AddKeyframesRequest,
 	optimisticAddEffectKeyframe,
@@ -22,7 +23,6 @@ import {
 	getKeyframeDisplayOffset,
 	getKeyframeSourceFrame,
 } from './get-timeline-keyframes';
-import type {PasteKeyframeTarget} from './keyframe-clipboard';
 
 export const callPasteKeyframes = ({
 	target,
@@ -32,7 +32,10 @@ export const callPasteKeyframes = ({
 	overrideIdsToNodePaths,
 	clientId,
 }: {
-	target: Extract<PasteKeyframeTarget, {type: 'valid'}>;
+	target: Extract<
+		ReturnType<typeof EditorInternals.getPasteKeyframeTarget>,
+		{type: 'valid'}
+	>;
 	setters: ContextType<typeof Internals.VisualModeSettersContext>;
 	getSnapshot: ContextType<
 		typeof Internals.VisualModePropStatusesSubscriptionContext

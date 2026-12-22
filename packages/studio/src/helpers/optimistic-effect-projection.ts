@@ -1,4 +1,8 @@
-import type {getTimelineLayerMove, getTimelinePaste} from '@remotion/sdk';
+import type {
+	EditorInternals,
+	getTimelineLayerMove,
+	getTimelinePaste,
+} from '@remotion/sdk';
 import {
 	Internals,
 	type PropStatuses,
@@ -247,6 +251,15 @@ export const getProjectedEffectPropStatuses = (
 		...args,
 		propStatuses: projectEffectPropStatuses(args.propStatuses, args.nodePath),
 	});
+
+/** The effects as Studio shows them, for the functions of the SDK that read them. */
+export const effectProjection: Pick<
+	Parameters<typeof EditorInternals.getPasteKeyframeTarget>[0],
+	'getEffectItems' | 'projectEffectPropStatuses'
+> = {
+	getEffectItems: Internals.OptimisticEffects.getItems,
+	projectEffectPropStatuses,
+};
 
 export const isEffectKnownUneditable = (
 	args: Parameters<typeof getProjectedEffectPropStatuses>[0],

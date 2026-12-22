@@ -10,6 +10,7 @@ import {
 	type InteractivitySchemaField,
 	type PropStatuses,
 	type SequencePropsSubscriptionKey,
+	type TSequence,
 } from 'remotion';
 import {normalizeFontWeightForKeyframe} from './keyframe-value';
 import type {EditorSelectionItem} from './selection';
@@ -18,6 +19,18 @@ export type ProjectEffectPropStatuses = (
 	propStatuses: PropStatuses,
 	nodePath: SequencePropsSubscriptionKey,
 ) => PropStatuses;
+
+export type EffectProjection = {
+	/**
+	 * The effects of a layer as the application shows them. Called before
+	 * `projectEffectPropStatuses()`, which may read what this call registers.
+	 */
+	readonly getEffectItems: (
+		nodePath: SequencePropsSubscriptionKey,
+		effects: TSequence['effects'],
+	) => readonly {readonly definition: TSequence['effects'][number]}[];
+	readonly projectEffectPropStatuses: ProjectEffectPropStatuses;
+};
 
 export const isStatusUnknown = (
 	selection: EditorSelectionItem,
