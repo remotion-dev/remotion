@@ -60,6 +60,7 @@ const results = [
 			'./src/components/templates.tsx',
 			'./src/components/template-modal-content.tsx',
 			'./src/components/experts.tsx',
+			'./src/components/experts/ExpertApplication.tsx',
 			'./src/components/experts/experts-data.tsx',
 			'./src/components/prompts/PromptsGallery.tsx',
 			'./src/components/prompts/PromptsSubmit.tsx',

@@ -4,6 +4,8 @@ import {expectNativePixels} from './expect-native-pixels';
 import '../symbol-dispose';
 import {
 	objectPositionMath,
+	objectOverflow,
+	objectPositionPng,
 	objectPositionPadded,
 	portraitCanvasFit,
 	layeredCanvasFit,
@@ -66,6 +68,14 @@ test('keeps vector SVG painting independent of the raster sampler', async () => 
 	expect(result.mismatchedPixels).toBe(0);
 });
 
+test('respects visible overflow per axis on fitted images and canvases', async () => {
+	// Firefox can retain the placeholder clip if the image loads after layout.
+	const img = new Image();
+	img.src = objectPositionPng;
+	await img.decode();
+	await expectNativePixels({composition: objectOverflow, frame: 0, scale: 1});
+});
+
 for (const composition of [objectPositionPadded, portraitCanvasFit]) {
 	test(`fits replaced elements into the content box (${composition.id})`, async (t) => {
 		if (
@@ -80,7 +90,7 @@ for (const composition of [objectPositionPadded, portraitCanvasFit]) {
 		}
 
 		await expectNativePixels({
-			columns: composition === objectPositionPadded ? 3 : 1,
+			columns: composition === portraitCanvasFit ? 1 : 3,
 			cases: Array.from({length: composition.durationInFrames}, (_, frame) => ({
 				composition,
 				frame,

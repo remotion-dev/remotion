@@ -1,17 +1,23 @@
+import {splitAtTopLevel} from './background-image-rect';
+import {getClipTemplate, getInnerClip} from './clip-path';
 import type {InsetPaint} from './inset-paint';
 import {appendResourceDefs, createNativeMaskSvg} from './native-mask-svg';
+import {svgInheritedEffects} from './svg-inherited-effects';
 import {turnSvgIntoDrawable} from './turn-svg-into-drawable';
 import {withScaffoldVisible} from './with-scaffold-visible';
 
-export const createInsetDrawable = ({
+const createInsetDrawable = ({
 	clipPath,
 	fill,
 	...layout
-}: Parameters<typeof createNativeMaskSvg>[0] & {
+}: Omit<Parameters<typeof createNativeMaskSvg>[0], 'paintCapturePadding'> & {
 	clipPath: string;
 	fill: InsetPaint | null;
 }) => {
-	const {svg, target} = createNativeMaskSvg(layout);
+	const {svg, target} = createNativeMaskSvg({
+		...layout,
+		paintCapturePadding: null,
+	});
 	if (fill !== null) {
 		target.replaceChildren(...fill.children);
 		target.style.backgroundColor = fill.background;
@@ -21,10 +27,65 @@ export const createInsetDrawable = ({
 	return turnSvgIntoDrawable(svg, fill?.fontSources ?? null, null);
 };
 
+const copyGeometry = (original: SVGElement, child: SVGElement) => {
+	const style = getComputedStyle(original);
+	// Styles outside the cloned clip (including sibling style elements)
+	// no longer match. Keep the transform in the original coordinate system.
+	for (const property of [
+		'transform',
+		'transform-origin',
+		'transform-box',
+		'translate',
+		'rotate',
+		'scale',
+	]) {
+		const value = style.getPropertyValue(property);
+		if (value) child.style.setProperty(property, value, 'important');
+	}
+
+	const geometry =
+		original instanceof SVGPathElement
+			? ['d']
+			: original instanceof SVGUseElement
+				? ['x', 'y']
+				: original instanceof SVGRectElement
+					? ['x', 'y', 'width', 'height', 'rx', 'ry']
+					: original instanceof SVGCircleElement
+						? ['cx', 'cy', 'r']
+						: original instanceof SVGEllipseElement
+							? ['cx', 'cy', 'rx', 'ry']
+							: [];
+	for (const property of geometry) {
+		child.style.setProperty(
+			property,
+			style.getPropertyValue(property),
+			'important',
+		);
+	}
+};
+
 // Keep the original resource viewport and let the native HTML clipping driver
 // interpret its geometry, visibility and reflected contours.
+// The filter capture temporarily changes the root's inline style. Selectors
+// such as svg:not([style]) must still match when copying the clip's geometry.
+const restoreClipSelectors = (root: SVGSVGElement | null) => {
+	if (!root) return null;
+	const inherited = svgInheritedEffects.get(root);
+	if (!inherited) return null;
+	const previous = root.getAttribute('style');
+	const setStyle = (value: string | null) => {
+		if (value === null) root.removeAttribute('style');
+		else root.setAttribute('style', value);
+	};
+
+	setStyle(inherited.rootStyle);
+	return {[Symbol.dispose]: () => setStyle(previous)};
+};
+
 export const createSvgClipMask = ({
+	zoom: cssZoom,
 	ownerDocument,
+	fill,
 	resource,
 	maskRect,
 	precomposeRect,
@@ -33,8 +94,10 @@ export const createSvgClipMask = ({
 	height,
 	scale,
 }: {
+	zoom: number | null;
 	ownerDocument: Document;
 	resource: SVGClipPathElement | string;
+	fill: InsetPaint | null;
 	maskRect: DOMRect;
 	precomposeRect: DOMRect;
 	referenceRect: DOMRect;
@@ -43,16 +106,29 @@ export const createSvgClipMask = ({
 	scale: number;
 }) => {
 	if (typeof resource === 'string') {
+		const zoom = cssZoom ?? 1;
+		// The CSS clip retains its authored lengths. Convert measured bounds
+		// back to layout coordinates and apply zoom once on the mask viewport.
+		const toLayout = (rect: DOMRect) =>
+			zoom === 1
+				? rect
+				: new DOMRect(
+						rect.x / zoom,
+						rect.y / zoom,
+						rect.width / zoom,
+						rect.height / zoom,
+					);
+
 		return createInsetDrawable({
 			ownerDocument,
-			maskRect,
-			precomposeRect,
-			referenceRect,
+			maskRect: toLayout(maskRect),
+			precomposeRect: toLayout(precomposeRect),
+			referenceRect: toLayout(referenceRect),
 			width,
 			height,
-			scale,
+			scale: scale * zoom,
 			clipPath: resource,
-			fill: null,
+			fill,
 		});
 	}
 
@@ -68,6 +144,7 @@ export const createSvgClipMask = ({
 		);
 	const {svg, target} = createNativeMaskSvg({
 		ownerDocument: resource.ownerDocument,
+		paintCapturePadding: null,
 		maskRect: scaleRect(maskRect),
 		precomposeRect: scaleRect(precomposeRect),
 		referenceRect: scaleRect(referenceRect),
@@ -75,17 +152,41 @@ export const createSvgClipMask = ({
 		height,
 		scale: 1,
 	});
+	if (fill) {
+		target.replaceChildren(...fill.children);
+		target.style.backgroundColor = fill.background;
+	}
+
 	target.style.clipPath = 'url(#remotion-svg-clip)';
 
+	using _selectors = restoreClipSelectors(resource.ownerSVGElement);
 	const clip = resource.cloneNode(true) as SVGClipPathElement;
 	clip.id = 'remotion-svg-clip';
-	if (resource.clipPathUnits.animVal !== 2) {
-		clip.setAttribute(
+	copyGeometry(resource, clip);
+	const factor =
+		resource.clipPathUnits.animVal === 2 ? 1 : scale * (cssZoom ?? 1);
+	if (factor !== 1) {
+		// Scale user coordinates about the viewport origin. CSS applies transforms
+		// around the clip's own origin, with individual translation on the outside.
+		// Move that origin and translation with the scaled geometry.
+		const {transform, transformOrigin, translate} = getComputedStyle(resource);
+		const origin = splitAtTopLevel(transformOrigin, ' ');
+		const offset = translate === 'none' ? [] : splitAtTopLevel(translate, ' ');
+		const shift = [0, 1].map(
+			(axis) =>
+				`calc(${offset[axis] || '0px'} * ${factor} + ${origin[axis] || '0px'} * ${factor - 1})`,
+		);
+		clip.style.setProperty('translate', shift.join(' '), 'important');
+		clip.style.setProperty(
 			'transform',
-			`scale(${scale}) ${resource.getAttribute('transform') ?? ''}`,
+			`scale(${factor}) ${transform === 'none' ? '' : transform}`,
+			'important',
 		);
 	}
 
+	const defs = resource.ownerDocument.createElementNS(namespace, 'defs');
+	const innerClips = new Map<SVGClipPathElement, string>();
+	const templates = new Map<SVGGeometryElement, string>();
 	const originals = Array.from(resource.children);
 	withScaffoldVisible(resource, () => {
 		for (let i = 0; i < originals.length; i++) {
@@ -95,28 +196,103 @@ export const createSvgClipMask = ({
 			child.style.clipRule = style.clipRule;
 			child.style.display = style.display;
 			child.style.visibility = style.visibility;
-			if (original instanceof SVGRectElement) {
-				for (const property of [
-					'x',
-					'y',
-					'width',
-					'height',
-					'rx',
-					'ry',
-				] as const) {
-					child.style.setProperty(
-						property,
-						style.getPropertyValue(property),
-						'important',
-					);
+			copyGeometry(original, child);
+			const inner = getInnerClip(original, style.clipPath);
+			if (inner) {
+				let id = innerClips.get(inner);
+				if (!id) {
+					id = `remotion-inner-clip-${innerClips.size}`;
+					const copy = inner.cloneNode(true) as SVGClipPathElement;
+					copy.id = id;
+					copyGeometry(inner, copy);
+					for (const [index, shape] of Array.from(inner.children).entries()) {
+						const copiedShape = copy.children[index] as SVGElement;
+						copyGeometry(shape as SVGElement, copiedShape);
+						const computed = getComputedStyle(shape);
+						copiedShape.style.clipRule = computed.clipRule;
+						copiedShape.style.visibility = computed.visibility;
+						copiedShape.style.display = computed.display;
+					}
+
+					defs.appendChild(copy);
+					innerClips.set(inner, id);
 				}
+
+				child.style.setProperty('clip-path', `url(#${id})`, 'important');
+			}
+
+			if (original instanceof SVGUseElement) {
+				const template = getClipTemplate(original);
+				child.removeAttributeNS('http://www.w3.org/1999/xlink', 'href');
+				child.removeAttribute('href');
+				if (!template) continue;
+				// Keep instance offsets and transforms on the use. Its source is outside
+				// the isolated mask, so give each referenced shape a local definition.
+				let id = templates.get(template);
+				if (!id) {
+					const shape = template.cloneNode(false) as SVGGeometryElement;
+					id = `remotion-clip-shape-${templates.size}`;
+					shape.id = id;
+					copyGeometry(template, shape);
+					shape.style.display = getComputedStyle(template).display;
+					defs.appendChild(shape);
+					templates.set(template, id);
+				}
+
+				child.setAttribute('href', '#' + id);
 			}
 		}
 	});
 
-	const defs = resource.ownerDocument.createElementNS(namespace, 'defs');
 	defs.appendChild(clip);
 	appendResourceDefs(svg, defs, resource.ownerSVGElement);
 
-	return turnSvgIntoDrawable(svg, null, null);
+	return turnSvgIntoDrawable(svg, fill?.fontSources ?? null, null);
+};
+
+// WebKit uses different edge coverage for curves on accelerated canvases.
+// Rasterize the fill on a readback surface and keep its horizontal origin.
+// Rebasing a rotated ellipse can change the coverage of a boundary pixel.
+export const drawWebKitClipFill = ({
+	context,
+	image,
+	left,
+	top,
+}: {
+	context: OffscreenCanvasRenderingContext2D;
+	image: HTMLImageElement;
+	left: number;
+	top: number;
+}) => {
+	const {width, height} = image;
+	if (
+		!Number.isInteger(left) ||
+		!Number.isInteger(top) ||
+		left < 0 ||
+		left + width > 16384 ||
+		height > 16384 ||
+		(left + width) * height > 16 * 1024 ** 2
+	)
+		return false;
+	const surface = new OffscreenCanvas(left + width, height);
+	try {
+		const raster = surface.getContext('2d', {willReadFrequently: true});
+		if (!raster) return false;
+		raster.drawImage(image, left, 0);
+		context.drawImage(
+			surface,
+			left,
+			0,
+			width,
+			height,
+			left,
+			top,
+			width,
+			height,
+		);
+		return true;
+	} finally {
+		surface.width = 0;
+		surface.height = 0;
+	}
 };

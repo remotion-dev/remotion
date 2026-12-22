@@ -6,6 +6,7 @@ import {renderStillOnWeb} from '../render-still-on-web';
 import {expectNativePixels} from './expect-native-pixels';
 import {
 	mixedLayers,
+	nestedOrder,
 	positiveLayers,
 	stackingContextSiblings,
 } from './fixtures/stacking-context-siblings';
@@ -35,31 +36,33 @@ test('orders atomic stacking-context siblings', async () => {
 	}
 });
 
+test('orders stacked layers across wrappers and nested flex and grid items', async () => {
+	const positiveFrames =
+		server.browser === 'chromium'
+			? [0, 2, 3, 5, 6, 9, 10, 12, 13, 15, 17, 18, 20, 22, 24, 25]
+			: [];
+	await expectNativePixels({
+		columns: server.browser === 'chromium' ? 7 : 3,
+		cases: [
+			...positiveFrames.map((frame) => ({composition: positiveLayers, frame})),
+			...Array.from({length: nestedOrder.durationInFrames}, (_, frame) => ({
+				composition: nestedOrder,
+				frame,
+			})),
+		],
+	});
+});
+
 test.runIf(server.browser === 'chromium')(
-	'orders positive z-index layers across wrappers and stacking contexts',
+	'paints captions above in-flow images and respects negative and grid layers',
 	async () => {
 		await expectNativePixels({
-			columns: 4,
-			cases: [0, 2, 3, 5, 6, 9, 10, 12, 13, 15, 17, 18, 20, 22, 24, 25].map(
-				(frame) => ({composition: positiveLayers, frame}),
-			),
+			columns: 2,
+			cases: Array.from({length: mixedLayers.durationInFrames}, (_, frame) => ({
+				composition: mixedLayers,
+				frame,
+			})),
 		});
-	},
-);
-
-test.for(
-	Array.from({length: mixedLayers.durationInFrames}, (_, frame) => frame),
-)(
-	'paints captions above in-flow images and respects negative and grid layers at frame %i',
-	async (frame, t) => {
-		if (t.task.file.projectName !== 'chromium') {
-			t.skip();
-			return;
-		}
-
-		await page.viewport(mixedLayers.width, mixedLayers.height);
-
-		await expectNativePixels({composition: mixedLayers, frame, scale: 1});
 	},
 );
 

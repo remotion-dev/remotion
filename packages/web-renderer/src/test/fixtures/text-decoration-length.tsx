@@ -178,8 +178,8 @@ export const textDecorationLengths = cases.map((entry) => {
 		return {
 			id: `decoration-length-${entry.id}${absolute ? '-px' : ''}`,
 			component: Component,
-			width: 220,
-			height: 190,
+			width: 176,
+			height: 168,
 			fps: 30,
 			durationInFrames: 2,
 		} as const;

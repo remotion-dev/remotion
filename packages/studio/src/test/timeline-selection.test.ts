@@ -1,5 +1,9 @@
 import {beforeEach, expect, test} from 'bun:test';
 import {EditorInternals} from '@remotion/sdk';
+import {
+	parseEasingClipboardDataResult,
+	type BatchUpdateKeyframeSettingsRequest,
+} from '@remotion/studio-shared';
 import type {RefObject} from 'react';
 import {
 	Internals,
@@ -140,7 +144,14 @@ import {
 	parseTransformOrigin,
 	serializeTransformOrigin,
 } from '../components/Timeline/transform-origin-utils';
-import {getSelectedEasingUpdate} from '../components/Timeline/update-selected-easing';
+import {
+	getEasingSelections,
+	getSelectedEasingUpdate,
+	getSelectedEasingUpdates,
+	isSelectedEasingSegmentGone,
+	makeEasingDragOverride,
+	updateSelectedTimelineEasings,
+} from '../components/Timeline/update-selected-easing';
 import {
 	getConnectedCompositionFrame,
 	getSequenceDoubleClickAction,
@@ -151,6 +162,7 @@ import {
 	loadEditorShowOutlinesOption,
 	persistEditorShowOutlinesOption,
 } from '../state/editor-outlines';
+import {makeBrowserStudioOperations} from './make-browser-studio-operations';
 import {makeRuntimeValueStore} from './make-runtime-value-store';
 
 beforeEach(() => {
@@ -1581,6 +1593,195 @@ test('copying a selected sequence easing creates an easing payload', () => {
 		remotionClipboard: 'easing',
 		easing,
 	});
+});
+
+const makeOpacityEasingFixture = () => {
+	const calculate = EditorInternals.createTimelineCalculator();
+	const nodePathInfo = makeNodePathInfo(['body', 0], ['controls', 'opacity']);
+	const nodePath = nodePathInfo.sequenceSubscriptionKey;
+	const schema = {
+		opacity: {type: 'number', default: 1, hiddenFromList: false},
+	} satisfies InteractivitySchema;
+	const propStatuses = {
+		[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
+			durationDependentKeyframes: null,
+			canUpdate: true,
+			props: {
+				opacity: {
+					status: 'keyframed',
+					keyframeSyntax: 'expression',
+					keyframeDisplayOffsetAdjustment: null,
+					interpolationFunction: 'interpolate',
+					keyframes: [
+						{frame: 0, value: 0},
+						{frame: 50, value: 1},
+						{frame: 100, value: 0},
+					],
+					easing: [{type: 'linear'}, {type: 'linear'}],
+					clamping: {left: 'clamp', right: 'clamp'},
+					posterize: undefined,
+					output: undefined,
+				},
+			},
+			effects: [],
+		},
+	} satisfies PropStatuses;
+	const {tracks} = calculate({
+		sequences: [makeTimelineSequence({schema})],
+		overrideIdsToNodePaths: {override: nodePath},
+	});
+	const select = (segmentIndex: number) =>
+		({
+			type: 'easing',
+			nodePathInfo,
+			fromFrame: segmentIndex * 50,
+			toFrame: segmentIndex * 50 + 50,
+			segmentIndex,
+		}) as const;
+	return {tracks, propStatuses, select};
+};
+
+test('pasting a copied easing updates every selected easing', async () => {
+	const {tracks, propStatuses, select} = makeOpacityEasingFixture();
+	const easing = {type: 'bezier', x1: 0.42, y1: 0, x2: 1, y2: 1} as const;
+	const pasted = parseEasingClipboardDataResult(
+		JSON.stringify({
+			type: 'easing',
+			version: 1,
+			remotionClipboard: 'easing',
+			easing,
+		}),
+	);
+	expect(pasted).toEqual({
+		status: 'valid',
+		data: {type: 'easing', version: 1, remotionClipboard: 'easing', easing},
+	});
+
+	const updates = getSelectedEasingUpdates({
+		selections: getEasingSelections([select(1), select(0)]),
+		tracks,
+		propStatuses,
+	});
+	expect(
+		updates.map(({type, fieldKey, segmentIndex, currentEasing}) => ({
+			type,
+			fieldKey,
+			segmentIndex,
+			currentEasing,
+		})),
+	).toEqual([
+		{
+			type: 'sequence',
+			fieldKey: 'opacity',
+			segmentIndex: 1,
+			currentEasing: {type: 'linear'},
+		},
+		{
+			type: 'sequence',
+			fieldKey: 'opacity',
+			segmentIndex: 0,
+			currentEasing: {type: 'linear'},
+		},
+	]);
+	expect(
+		updates.map((update) => {
+			const value = makeEasingDragOverride({update, easing});
+			return value?.type === 'keyframed' ? value.status.easing : null;
+		}),
+	).toEqual([
+		[{type: 'linear'}, easing],
+		[easing, {type: 'linear'}],
+	]);
+
+	const previousOperations = window.remotion_browserStudio;
+	const requests: BatchUpdateKeyframeSettingsRequest[] = [];
+	window.remotion_browserStudio = makeBrowserStudioOperations({
+		keyframes: {
+			...makeBrowserStudioOperations({}).keyframes,
+			batchUpdateKeyframeSettings: (request) => {
+				requests.push(request);
+				return Promise.resolve({success: true, results: []});
+			},
+		},
+	});
+	try {
+		await updateSelectedTimelineEasings({
+			updates,
+			setters: {
+				setPropStatuses: () => undefined,
+				setPropStatusesBatch: () => undefined,
+				updateDragOverrides: () => undefined,
+				updateDragOverridesBatch: () => undefined,
+				updateEffectDragOverridesBatch: () => undefined,
+			},
+			getSnapshot: (key) => (key === null ? null : (propStatuses[key] ?? null)),
+			clientId: 'test',
+			easing: pasted.status === 'valid' ? pasted.data.easing : easing,
+		});
+	} finally {
+		window.remotion_browserStudio = previousOperations;
+	}
+
+	expect(
+		requests.map((request) =>
+			request.sequenceKeyframes.map(({key, settings}) => ({key, settings})),
+		),
+	).toEqual([
+		[
+			{key: 'opacity', settings: {type: 'easing', segmentIndex: 1, easing}},
+			{key: 'opacity', settings: {type: 'easing', segmentIndex: 0, easing}},
+		],
+	]);
+});
+
+test('a stale easing selection whose segment is gone is skipped and sends nothing', () => {
+	const {tracks, propStatuses, select} = makeOpacityEasingFixture();
+	expect(
+		getSelectedEasingUpdate({
+			selection: select(2),
+			tracks,
+			propStatuses,
+		}),
+	).toBeNull();
+
+	const updates = getSelectedEasingUpdates({
+		selections: [select(2), select(1)],
+		tracks,
+		propStatuses,
+	});
+	expect(updates.map((update) => update.segmentIndex)).toEqual([1]);
+	expect(
+		isSelectedEasingSegmentGone({selection: select(2), tracks, propStatuses}),
+	).toBe(true);
+	expect(
+		isSelectedEasingSegmentGone({selection: select(1), tracks, propStatuses}),
+	).toBe(false);
+	expect(
+		makeEasingDragOverride({
+			update: {...updates[0], segmentIndex: 2},
+			easing: {type: 'linear'},
+		}),
+	).toBeNull();
+
+	expect(
+		updateSelectedTimelineEasings({
+			updates: getSelectedEasingUpdates({
+				selections: [select(2)],
+				tracks,
+				propStatuses,
+			}),
+			setters: {
+				setPropStatuses: () => undefined,
+				setPropStatusesBatch: () => undefined,
+				updateDragOverrides: () => undefined,
+				updateDragOverridesBatch: () => undefined,
+				updateEffectDragOverridesBatch: () => undefined,
+			},
+			getSnapshot: () => null,
+			clientId: 'test',
+			easing: {type: 'linear'},
+		}),
+	).toBeNull();
 });
 
 test('copying a selected effect easing creates an easing payload', () => {
@@ -8473,6 +8674,93 @@ test('Deleting selected keyframes ignores selected easings', async () => {
 				},
 			},
 		]);
+	} finally {
+		globalThis.fetch = previousFetch;
+	}
+});
+
+test('Deleting selected effects skips effects that cannot be deleted', async () => {
+	const calculate = EditorInternals.createTimelineCalculator();
+	const effectNodePathInfo = makeNodePathInfo(
+		['body', 0],
+		['effects', '0'],
+		true,
+		[['0'], ['1']],
+	);
+	const nodePath = effectNodePathInfo.sequenceSubscriptionKey;
+	const propStatuses = {
+		[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
+			durationDependentKeyframes: null,
+			canUpdate: true,
+			props: {},
+			effects: [
+				{canUpdate: false, effectIndex: 0, reason: 'not-call-expression'},
+				{
+					canUpdate: true,
+					callee: 'invert',
+					importPath: '@remotion/effects/invert',
+					effectIndex: 1,
+					props: {},
+				},
+			],
+		},
+	} satisfies PropStatuses;
+	const {tracks} = calculate({
+		sequences: [
+			makeTimelineSequence({schema: {}, effects: [{schema: {}}, {schema: {}}]}),
+		],
+		overrideIdsToNodePaths: {override: nodePath},
+	});
+	const fetchCalls: unknown[] = [];
+	const previousFetch = globalThis.fetch;
+	globalThis.fetch = ((input, init) => {
+		fetchCalls.push({
+			input,
+			body:
+				typeof init?.body === 'string'
+					? JSON.parse(init.body)
+					: (init?.body ?? null),
+		});
+
+		return Promise.resolve({
+			json: () => Promise.resolve({success: true, data: {success: true}}),
+		} as Response);
+	}) as typeof fetch;
+
+	const deleteEffectsAt = (indices: number[]) =>
+		deleteSelectedTimelineItems({
+			currentSelection: null,
+			selections: indices.map((i) => ({
+				type: 'sequence-effect' as const,
+				nodePathInfo: effectNodePathInfo,
+				i,
+			})),
+			tracks,
+			deleteKeyframes,
+			clientId: 'client',
+			confirm: () => Promise.resolve(true),
+			propStatuses,
+			timelinePosition: 0,
+		});
+
+	try {
+		expect(await deleteEffectsAt([0, 1])).toBe(true);
+		expect(fetchCalls).toEqual([
+			{
+				input: '/api/delete-effect',
+				body: [
+					{
+						type: 'single-effect',
+						fileName: '/project/src/Comp.tsx',
+						sequenceNodePath: nodePath,
+						effectIndex: 1,
+					},
+				],
+			},
+		]);
+
+		expect(await deleteEffectsAt([0])).toBe(false);
+		expect(fetchCalls).toHaveLength(1);
 	} finally {
 		globalThis.fetch = previousFetch;
 	}

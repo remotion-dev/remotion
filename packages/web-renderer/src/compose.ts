@@ -49,13 +49,24 @@ const clipPlane = (
 	} else {
 		// Canvas antialiases diagonal clips. Follow the boundary at pixel
 		// centers so the two fragments never paint the same pixel.
+		// Accelerated Chromium snaps the endpoints to its subpixel grid
+		// before rasterizing. Snapping each row independently changes which
+		// translucent face owns a pixel at shallow diagonal intersections.
+		const snap = (v: number) => Math.round(v * 256) / 256;
+		const x0 = snap(x);
+		const y0 = snap(y);
+		const deltaX = snap((to[0] - parentRect.x) * scale) - x0;
+		const deltaY = snap((to[1] - parentRect.y) * scale) - y0;
+		const useGrid = deltaY !== 0 && !hasHardImageEdges();
 		const slope = dx / dy;
 		const right = inside[0] - from[0] > (inside[1] - from[1]) * slope;
 		const outside = right ? width : 0;
 		context.moveTo(outside, 0);
 		let previous = outside;
 		for (let row = 0; row < height; row++) {
-			const cut = snapSplit(x + (row + 0.5 - y) * slope);
+			const cut = useGrid
+				? Math.ceil(x0 + ((row + 0.5 - y0) * deltaX) / deltaY - 0.5)
+				: snapSplit(x + (row + 0.5 - y) * slope);
 			const edge = Math.min(width, Math.max(0, cut));
 			if (edge === previous) continue;
 			context.lineTo(previous, row);
@@ -142,6 +153,9 @@ export const compose = async ({
 	if (onlyBackgroundClipText) {
 		isolatedElements = new WeakSet<Element>();
 	} else if (element.hasAttribute('data-remotion-scaffold')) {
+		// A skipped subtree (for example display:none) never enters isolation.
+		// Keep markers for nested layers, but never inherit a previous frame's paint.
+		internalState.visibility.visibleInstances = new WeakSet<Element>();
 		// A delayed transition can keep a visible child hidden during the
 		// synchronous read. Cancel only transitions caused by our own toggle.
 		const authored = new Set(element.getAnimations({subtree: true}));
@@ -188,6 +202,10 @@ export const compose = async ({
 	}
 
 	const {nextNode, skipChildren, takeEnteredPlane} = createPaintOrderTraversal({
+		projectedOrigin:
+			internalState.projectedOrigin?.root === element
+				? internalState.projectedOrigin
+				: null,
 		interleavedGroups,
 		visibility: internalState.visibility,
 		treeWalker,

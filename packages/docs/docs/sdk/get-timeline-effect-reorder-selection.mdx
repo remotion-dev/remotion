@@ -1,0 +1,76 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-get-timeline-effect-reorder-selection.png
+title: getTimelineEffectReorderSelection()
+crumb: '@remotion/sdk'
+---
+
+# getTimelineEffectReorderSelection()
+
+Returns the positions of the [effects](/docs/sdk/effects) that move together when one effect is dragged or moved with a button. If the effect is selected, the selected effects of its layer move. Otherwise, only the effect moves.
+
+:::warning
+
+_Experimental API_: This package is not stable. Its public API may change without a major version bump.
+
+:::
+
+```ts twoslash title="move-effect-up.ts"
+// @moduleResolution: bundler
+import {reorderEffects, type CodemodProject} from '@remotion/codemods';
+import {
+  getEditorSequenceReorderInsertionIndex,
+  getTimelineEffectReorderSelection,
+  type EditorSelectionItem,
+} from '@remotion/sdk';
+
+export const moveEffectUp = (
+  project: CodemodProject,
+  effect: Extract<EditorSelectionItem, {type: 'sequence-effect'}>,
+  selectedItems: readonly EditorSelectionItem[],
+) => {
+  const sourceIndexes = getTimelineEffectReorderSelection({draggedItem: effect, selectedItems});
+  const toIndex = getEditorSequenceReorderInsertionIndex({
+    sourceIndexes,
+    targetIndex: Math.min(...sourceIndexes) - 1,
+    position: 'before',
+  });
+  if (toIndex === null) {
+    return null;
+  }
+
+  const {absolutePath, nodePath} = effect.nodePathInfo.sequenceSubscriptionKey;
+  return reorderEffects({
+    project,
+    effects: sourceIndexes.map((effectIndex) => ({filePath: absolutePath, nodePath, effectIndex})),
+    toIndex,
+  });
+};
+```
+
+[`getEditorSequenceReorderInsertionIndex()`](/docs/sdk/get-editor-sequence-reorder-insertion-index) returns `null` if the effects are already at the top. Check with [`getNodeProps()`](/docs/codemods/get-node-props) that the moved effects can be changed, as for [deleting](/docs/sdk/get-timeline-effect-deletion).
+
+## Parameters
+
+An object with the following properties:
+
+### draggedItem
+
+The effect that is dragged or moved, as a `sequence-effect` selection item. It does not need to be selected.
+
+### selectedItems
+
+The current selection, such as `controller.selection.getSnapshot().selectedItems`.
+
+## Return value
+
+The positions of the effects to move in their `effects` array, sorted and each once. Only selected effects of the layer of `draggedItem` are included.
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs="" bun="" serverlessFunctions="" clientSideRendering={false} serverSideRendering player studio="" hideServers />
+
+## See also
+
+- [Effects](/docs/sdk/effects)
+- [`getEditorSequenceReorderInsertionIndex()`](/docs/sdk/get-editor-sequence-reorder-insertion-index)
+- [`reorderEffects()`](/docs/codemods/reorder-effects)

@@ -1,8 +1,14 @@
 import {expect, test, vi} from 'vitest';
+import {page} from 'vitest/browser';
 import {drawDomElement} from '../drawing/draw-dom-element';
 import {makeInternalState} from '../internal-state';
 import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
+import {
+	expectExactPixels,
+	expectNativePixels,
+	makeNativeGrid,
+} from './expect-native-pixels';
 import {
 	ImageDownscale,
 	imageDownscale,
@@ -21,34 +27,39 @@ test('matches native downscaled raster images', async (t) => {
 	// later still. Give each reference a fresh URL for identical PNG bytes.
 	// Keep the export URL unchanged across sizes and revisit frame zero.
 	const png = await (await fetch(makeImage())).blob();
-	// Include each fit, an off-center crop and a translated fractional crop.
-	for (const frame of [0, 2, 5, 6, 7, 9, 10, 13, 0]) {
+	const cases = [0, 2, 5, 6, 7, 9, 10, 13, 22, 0].map((frame, index) => {
 		const source = URL.createObjectURL(png);
 		t.onTestFinished(() => URL.revokeObjectURL(source));
-		const reference = await captureNativeReference(
-			{
+		return {
+			composition: {
 				...imageDownscale,
+				id: 'image-downscale-' + index,
 				component: () => <ImageDownscale source={source} magnified={null} />,
 			},
 			frame,
-			{
-				omitBackground: false,
-			},
-		);
-		const actual = await (
-			await renderStillOnWeb({
-				composition: imageDownscale,
-				frame,
-				licenseKey: 'free-license',
-				inputProps: {},
-				allowHtmlInCanvas: false,
-			})
-		).blob({format: 'png'});
-		expect(
-			(await compareNativePixels(reference, actual)).mismatchedPixels,
-			`image-downscale frame ${frame}`,
-		).toBe(0);
+		};
+	});
+	// An extra row shifts Chromium's fractional image sampling along Y.
+	const grid = makeNativeGrid({columns: cases.length, cases}, 'white');
+	const {innerWidth, innerHeight} = window;
+	t.onTestFinished(() => page.viewport(innerWidth, innerHeight));
+	await page.viewport(grid.width, grid.height);
+	const reference = await captureNativeReference(grid, 0, {
+		omitBackground: false,
+	});
+	const actual = new OffscreenCanvas(grid.width, grid.height).getContext('2d')!;
+	for (const [index, {frame}] of cases.entries()) {
+		const still = await renderStillOnWeb({
+			composition: imageDownscale,
+			frame,
+			licenseKey: 'free-license',
+			inputProps: {},
+			allowHtmlInCanvas: false,
+		});
+		actual.drawImage(await still.canvas(), index * grid.cellWidth, 0);
 	}
+
+	await expectExactPixels(grid, reference, await actual.canvas.convertToBlob());
 });
 
 test('magnified crops do not sample across the visible source edges', async (t) => {
@@ -57,50 +68,19 @@ test('magnified crops do not sample across the visible source edges', async (t) 
 		return;
 	}
 
-	const composition = {
-		...imageDownscale,
-		width: 450,
-		height: 340,
-		durationInFrames: magnifiedCrops.length,
-		component: () => <ImageDownscale magnified source={null} />,
-	};
-	for (let frame = 0; frame < composition.durationInFrames; frame++) {
-		const reference = await captureNativeReference(
-			{
-				...composition,
-				width: composition.width * 2,
-				height: composition.height * 2,
-				component: () => (
-					<div
-						style={{
-							position: 'absolute',
-							width: composition.width,
-							height: composition.height,
-							transform: 'scale(2)',
-							transformOrigin: 'top left',
-						}}
-					>
-						<ImageDownscale magnified source={null} />
-					</div>
-				),
+	// Keep two CSS pixels of white beyond the image at (16, 16).
+	for (const [frame, crop] of magnifiedCrops.entries()) {
+		await expectNativePixels({
+			composition: {
+				...imageDownscale,
+				width: ('width' in crop ? crop.width : 160) + 18,
+				height: ('height' in crop ? crop.height : 120) + 18,
+				durationInFrames: magnifiedCrops.length,
+				component: () => <ImageDownscale magnified source={null} />,
 			},
 			frame,
-			{omitBackground: false},
-		);
-		const actual = await (
-			await renderStillOnWeb({
-				composition,
-				frame,
-				scale: 2,
-				licenseKey: 'free-license',
-				inputProps: {},
-				allowHtmlInCanvas: false,
-			})
-		).blob({format: 'png'});
-		expect(
-			(await compareNativePixels(reference, actual)).mismatchedPixels,
-			`magnified crop frame ${frame}`,
-		).toBe(0);
+			scale: 2,
+		});
 	}
 });
 
@@ -134,7 +114,7 @@ test('restores the sampling quality after drawing a downscaled image', async (t)
 	const contextToDraw = new OffscreenCanvas(128, 80).getContext('2d');
 	if (!contextToDraw) throw new Error('Missing 2D context');
 	using state = makeInternalState();
-	const draw = drawDomElement(image, state);
+	const draw = drawDomElement(image, state, false);
 	for (const quality of ['low', 'high'] as const) {
 		contextToDraw.imageSmoothingQuality = quality;
 		await draw(getDrawArgs(image, contextToDraw));
@@ -158,7 +138,7 @@ test('draws directly when 2D context loss detection is unavailable', async (t) =
 	if (!ctx) throw new Error('Missing 2D context');
 	Object.defineProperty(ctx, 'isContextLost', {value: undefined});
 	using state = makeInternalState();
-	await drawDomElement(image, state)(getDrawArgs(image, ctx));
+	await drawDomElement(image, state, false)(getDrawArgs(image, ctx));
 	expect(state.imageCropBuffer.size).toBe(0);
 	expect(ctx.getImageData(80, 60, 1, 1).data[3]).toBe(255);
 });
@@ -177,7 +157,7 @@ test('a transparent replacement clears the previous crop', async (t) => {
 	const contextToDraw = new OffscreenCanvas(160, 120).getContext('2d');
 	if (!contextToDraw) throw new Error('Missing 2D context');
 	using state = makeInternalState();
-	const draw = drawDomElement(image, state);
+	const draw = drawDomElement(image, state, false);
 	let first: OffscreenCanvasRenderingContext2D | null = null;
 	const blank = document.createElement('canvas');
 	blank.width = 512;
@@ -259,7 +239,7 @@ test.for([
 		await Promise.all(photos.map((image) => image.decode()));
 		const state = makeInternalState();
 		const paint = (image: HTMLImageElement) =>
-			drawDomElement(image, state)(getDrawArgs(image, contextToDraw));
+			drawDomElement(image, state, false)(getDrawArgs(image, contextToDraw));
 		const cache = state.imageCropBuffer;
 		try {
 			for (const photo of photos.slice(0, limit)) await paint(photo);
@@ -408,6 +388,7 @@ test('keeps fractional scroll displacement in the downscaled destination', async
 	await drawDomElement(
 		image,
 		state,
+		false,
 	)({...getDrawArgs(image, actual), dimensions: rect});
 	expected.imageSmoothingQuality = 'medium';
 	expected.drawImage(image, rect.x, rect.y, rect.width, rect.height);
@@ -442,7 +423,7 @@ test('bounds scratch allocations for magnified responsive crops', async (t) => {
 	const context = new OffscreenCanvas(64, 64).getContext('2d');
 	if (!context) throw new Error('Missing 2D context');
 	using state = makeInternalState();
-	const draw = drawDomElement(image, state);
+	const draw = drawDomElement(image, state, false);
 	// Reject oversized requests before allocating any backing store.
 	vi.stubGlobal(
 		'OffscreenCanvas',
@@ -537,4 +518,45 @@ test('bounds scratch allocations for magnified responsive crops', async (t) => {
 		);
 		checkPixels(horizontal ? 'horizontal seam' : 'vertical seam');
 	}
+});
+
+test('moves the rounded image clip and crop on the same layout grid', async (t) => {
+	if (t.task.file.projectName !== 'chromium') return t.skip();
+	const render = async (frame: number) =>
+		(
+			await renderStillOnWeb({
+				composition: imageDownscale,
+				frame,
+				inputProps: {},
+				licenseKey: 'free-license',
+				allowHtmlInCanvas: false,
+			})
+		).blob({format: 'png'});
+	expect(
+		(await compareNativePixels(await render(23), await render(24)))
+			.mismatchedPixels,
+	).toBe(0);
+});
+
+test('matches cover images when the image or its wrapper scales or rotates', async (t) => {
+	if (t.task.file.projectName !== 'chromium') return t.skip();
+	for (const frames of [
+		[14, 15, 16, 17, 18, 19, 20, 21],
+		[25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40],
+	]) {
+		await expectNativePixels({
+			columns: 4,
+			cases: frames.map((frame) => ({composition: imageDownscale, frame})),
+		});
+	}
+});
+
+test('aligns a natural-size image without a transform', async (t) => {
+	if (t.task.file.projectName !== 'chromium') return t.skip();
+	// Include both fractional edges and the interior stripe pattern.
+	await expectNativePixels({
+		composition: {...imageDownscale, width: 64, height: 40},
+		frame: 41,
+		scale: 1,
+	});
 });

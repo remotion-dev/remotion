@@ -533,14 +533,17 @@ export const drawTextWithSvg = async ({
 	// same text image outside its bounds so overhanging glyphs survive.
 	if (overflow) {
 		const {context} = overflow;
+		// Shadow padding moves the foreground surface, but the text image
+		// remains relative to the original panel.
+		const {e, f} = contextToDraw.getTransform();
 		context.save();
 		try {
 			context.resetTransform();
 			const path = new Path2D();
 			path.rect(0, 0, context.canvas.width, context.canvas.height);
 			path.rect(
-				overflow.left,
-				overflow.top,
+				overflow.left - e,
+				overflow.top - f,
 				contextToDraw.canvas.width,
 				contextToDraw.canvas.height,
 			);

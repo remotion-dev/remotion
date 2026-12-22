@@ -3,7 +3,13 @@ import React from 'react';
 import {Composition, Folder} from 'remotion';
 import {accumulatedTransforms} from './fixtures/accumulated-transforms';
 import {ancestorSelector} from './fixtures/ancestor-selector';
-import {backdropFilter, colorBackdropCases} from './fixtures/backdrop-filter';
+import {
+	backdropFilter,
+	borderedBackdrop,
+	shadowedBackdrop,
+	backdropCaption,
+	colorBackdropCases,
+} from './fixtures/backdrop-filter';
 import {backfaceVisibilityMask} from './fixtures/backface-visibility-mask';
 import {backgroundBlendMode} from './fixtures/background-blend-mode';
 import {backgroundColor} from './fixtures/background-color';
@@ -40,7 +46,11 @@ import {borderRadiusPercentage} from './fixtures/border-radius-percentage';
 import {borderRadiusPill} from './fixtures/border-radius-pill';
 import {borderRadiusSimple} from './fixtures/border-radius-simple';
 import {boxShadow} from './fixtures/box-shadow';
-import {clipPathShapes, clipPathReferences} from './fixtures/clip-path';
+import {
+	mixedClipShapes,
+	clipPathShapes,
+	clipPathReferences,
+} from './fixtures/clip-path';
 import {clipPathCircle} from './fixtures/clip-path-circle';
 import {
 	clipPathDescendantFilter,
@@ -82,15 +92,21 @@ import {complexNestedSvg} from './fixtures/complex-nested-svg';
 import {deeplyNestedTransform} from './fixtures/deeply-nested-transform';
 import {depthEdges, splitEdges} from './fixtures/depth-edge-cases';
 import {displayNone} from './fixtures/display-none';
-import {filter} from './fixtures/filter';
+import {
+	filter,
+	filteredGroup,
+	cssFilterGrid,
+	nestedBlur,
+} from './fixtures/filter';
 import {
 	filterColorSpaceModes,
 	filterColorSpaceShadow,
 } from './fixtures/filter-color-space-shadow';
 import {filterContainingBlockReference} from './fixtures/filter-containing-block';
 import {filterImage} from './fixtures/filter-image';
-import {flexContainer} from './fixtures/flex-container';
+import {anonymousItem, flexContainer} from './fixtures/flex-container';
 import {flexPositionedScaled} from './fixtures/flex-positioned-scaled';
+import {generatedBoxes} from './fixtures/generated-boxes';
 import {gradientOrigin} from './fixtures/gradient-origin';
 import {gradientTransparentKeyword} from './fixtures/gradient-transparent-keyword';
 import {
@@ -164,7 +180,12 @@ import {
 	maskImageUrlMathSizeLiteral,
 } from './fixtures/mask-image-url-math-size';
 import {maskImageUrlPosition} from './fixtures/mask-image-url-position';
-import {maskImageUrlSizing} from './fixtures/mask-image-url-sizing';
+import {
+	maskImageUrlSizing,
+	rasterMaskTiles,
+	unclippedRasterMask,
+	mixedLuminanceMask,
+} from './fixtures/mask-image-url-sizing';
 import {mediaSourceLifetime} from './fixtures/media-source-lifetime';
 import {
 	mixBlendModeAllModes,
@@ -175,6 +196,7 @@ import {nativeReferenceControl} from './fixtures/native-reference-control';
 import {nestedTranslateScale} from './fixtures/nested-translate-scale';
 import {objectFit} from './fixtures/object-fit';
 import {
+	objectOverflow,
 	objectPosition,
 	objectPositionMath,
 	objectPositionPadded,
@@ -192,7 +214,7 @@ import {opacitySimple} from './fixtures/opacity-simple';
 import {opacityZero} from './fixtures/opacity-zero';
 import {opaqueLayerOverFadingLayer} from './fixtures/opaque-layer-over-fading-layer';
 import {opaqueTargetText, opaqueTargetGroup} from './fixtures/opaque-target';
-import {outline} from './fixtures/outline';
+import {outline, outlineCases} from './fixtures/outline';
 import {outlineCaptureBounds} from './fixtures/outline-capture-bounds';
 import {overflowClip} from './fixtures/overflow-clip';
 import {overflowHidden} from './fixtures/overflow-hidden';
@@ -208,10 +230,19 @@ import {positionedSvg} from './fixtures/positioned-svg';
 import {pr11215SvgFontRepro} from './fixtures/pr-11215-svg-font-repro';
 import {
 	clippedWalls,
+	diagonalCrossings,
+	fadingCrossings,
+	perspectiveCrossings,
+	flatFaceCrossings,
+	flatOrthographicCrossings,
+	filteredFractionalCrossings,
+	fractionalCrossings,
 	orthographicFaces,
 	parallelFloors,
+	flattenedOpacityGroups,
 	preserve3dAxisAligned,
 	preserve3dRotated,
+	translucentFaces,
 	viewportZooms,
 } from './fixtures/preserve-3d';
 import {queuedFrameCapturePreview} from './fixtures/queued-frame-capture';
@@ -227,13 +258,15 @@ import {
 	rotatedCanvas,
 	rotatingFullFrameCanvas,
 } from './fixtures/rotated-canvas';
+import {rotatedCaption} from './fixtures/rotated-caption';
 import {scaleFixture} from './fixtures/scale';
-import {scalePrecomposeFixture} from './fixtures/scale-precompose';
+import {scaledFade, scalePrecomposeFixture} from './fixtures/scale-precompose';
 import {scaledBaseline} from './fixtures/scaled-baseline';
 import {scaledTranslatedSvg} from './fixtures/scaled-translated-svg';
 import {selfTransformOrigin} from './fixtures/self-transform-origin';
 import {shadowCard} from './fixtures/shadow-card';
 import {simpleRotatedSvg} from './fixtures/simple-rotated-svg';
+import {canvasTint} from './fixtures/solid-opacity';
 import {
 	mixedLayers,
 	positiveLayers,
@@ -297,6 +330,8 @@ import {
 	svgFilterBoundingBoxReference,
 	svgFilterFractionalReference,
 	svgFilterOffsetReference,
+	wideSvgShadow,
+	svgShadowGraphs,
 	svgFilterReviewReference,
 	svgFilterContainingBlockReference,
 } from './fixtures/svg-filter-reference';
@@ -319,6 +354,7 @@ import {
 	svgInactiveTitleModes,
 	svgInactiveTitledFont,
 } from './fixtures/svg-inactive-titled-font';
+import {svgLayoutOffset} from './fixtures/svg-layout-offset';
 import {svgLayoutViewport} from './fixtures/svg-layout-viewport';
 import {svgViewportLengthValues} from './fixtures/svg-layout-viewport-lengths';
 import {
@@ -371,6 +407,7 @@ import {textShadow} from './fixtures/text/text-shadow';
 import {textShadowScale} from './fixtures/text/text-shadow-scale';
 import {captionCases, textTransform} from './fixtures/text/text-transform';
 import {transformedCaption} from './fixtures/text/transformed-caption';
+import {transformedGradient} from './fixtures/text/transformed-gradient';
 import {webkitTextFillColor} from './fixtures/text/webkit-text-fill-color';
 import {webkitTextStroke} from './fixtures/text/webkit-text-stroke';
 import {threeDoverflow} from './fixtures/three-d-overflow';
@@ -434,6 +471,7 @@ export const Root: React.FC = () => {
 			<Composition {...threeLevelTransformOrigins} />
 			<Composition {...pixelTransformOrigin} />
 			<Composition {...positionedSvg} />
+			<Composition {...svgLayoutOffset} />
 			<Composition {...complexNestedSvg} />
 			<Composition {...threeDoverflow} />
 			<Composition {...threeDTransformOutOfBounds} />
@@ -460,6 +498,7 @@ export const Root: React.FC = () => {
 			<Composition {...pixelatedBackgroundSampler} />
 			<Composition {...pixelatedBackgroundSamplerControl} />
 			<Composition {...backgroundImageRound} />
+			<Composition {...objectOverflow} />
 			<Composition {...objectPosition} />
 			<Composition {...objectPositionMath} />
 			<Composition {...objectPositionPadded} />
@@ -548,21 +587,27 @@ export const Root: React.FC = () => {
 			<Composition {...scaleFixture} />
 			<Composition {...scaledBaseline} />
 			<Composition {...scalePrecomposeFixture} />
+			<Composition {...scaledFade} />
 			<Composition {...svgDisabledStyles} />
 			<Composition {...svgDisabledStylesOpaque} />
 			<Folder name="Opacity">
 				<Composition {...opacitySimple} />
 				<Composition {...opacityNested} />
 				<Composition {...opacityZero} />
+				<Composition {...rotatedCaption} />
 				<Composition {...svgRootOpacity} />
 				<Composition {...opacityReset} />
 				<Composition {...opacityInherited} />
+				<Composition {...canvasTint} />
 				<Composition {...opaqueLayerOverFadingLayer} />
 				<Composition {...opaqueTargetText} />
 				<Composition {...opaqueTargetGroup} />
 			</Folder>
 			<Composition {...threeDTransformOpacity} />
 			<Folder name="BackdropColor">
+				<Composition {...borderedBackdrop} />
+				<Composition {...shadowedBackdrop} />
+				<Composition {...backdropCaption} />
 				{colorBackdropCases.map((scene) => (
 					<Composition
 						key={scene.mode}
@@ -610,6 +655,9 @@ export const Root: React.FC = () => {
 				<Composition {...mixBlendModeGroups} />
 				<Composition {...maskImageUrl} />
 				<Composition {...maskImageUrlSizing} />
+				<Composition {...rasterMaskTiles} />
+				<Composition {...unclippedRasterMask} />
+				<Composition {...mixedLuminanceMask} />
 				<Composition {...maskImageUrlMathSize} />
 				<Composition {...maskImageUrlMathSizeLiteral} />
 				<Composition {...maskMathExtendedOpaque} />
@@ -639,16 +687,21 @@ export const Root: React.FC = () => {
 				<Composition {...maskImageUrlCalcPosition} />
 				<Composition {...backfaceVisibilityMask} />
 				<Composition {...linearGradient} />
+				<Composition {...generatedBoxes} />
 				<Composition {...gradientTransparentKeyword} />
 				<Composition {...issue9736BackgroundPosition} />
 			</Folder>
 			<Composition {...outline} />
+			<Composition {...outlineCases} />
 			<Composition {...outlineCaptureBounds} />
 			<Composition {...inlineScaleAfterOutline} />
 			<Composition {...shadowCard} />
 			<Composition {...boxShadow} />
 			<Folder name="Filter">
 				<Composition {...filter} />
+				<Composition {...filteredGroup} />
+				<Composition {...cssFilterGrid} />
+				<Composition {...nestedBlur} />
 				{filterColorSpaceModes.flatMap((mode) =>
 					[false, true].map((literal) => {
 						const composition = filterColorSpaceShadow(mode, literal);
@@ -661,6 +714,8 @@ export const Root: React.FC = () => {
 				<Composition {...svgFilterBoundingBoxReference} />
 				<Composition {...svgFilterFractionalReference} />
 				<Composition {...svgFilterOffsetReference} />
+				<Composition {...svgShadowGraphs} />
+				<Composition {...wideSvgShadow} />
 				<Composition {...svgFilterReviewReference} />
 				<Composition {...svgFilterContainingBlockReference} />
 				<Composition {...filterContainingBlockReference} />
@@ -702,6 +757,7 @@ export const Root: React.FC = () => {
 				<Composition {...gradientOrigin} />
 				<Composition {...rasterLayers} />
 				<Composition {...backgroundClipText} />
+				<Composition {...transformedGradient} />
 				<Composition {...clippedCaption} />
 				<Composition {...backgroundClipText3dTransform} />
 				<Composition {...captionShadow} />
@@ -729,6 +785,7 @@ export const Root: React.FC = () => {
 				<Composition {...transformWithAllShorthands} />
 				<Composition {...inside3dTransform} />
 				<Composition {...flexContainer} />
+				<Composition {...anonymousItem} defaultProps={{split: true}} />
 				<Composition {...deeplyNestedTransform} />
 				<Composition {...ancestorSelector} />
 				<Composition {...manyLayers} />
@@ -737,10 +794,19 @@ export const Root: React.FC = () => {
 				<Composition {...largePreserve3DContext} />
 				<Composition {...perspectiveHorizon} />
 				<Composition {...wideFlatPlane} />
+				<Composition {...flattenedOpacityGroups} />
 				<Composition {...preserve3dAxisAligned} />
 				<Composition {...depthEdges} />
 				<Composition {...splitEdges} />
 				<Composition {...preserve3dRotated} />
+				<Composition {...translucentFaces} />
+				<Composition {...diagonalCrossings} />
+				<Composition {...fadingCrossings} />
+				<Composition {...perspectiveCrossings} />
+				<Composition {...flatFaceCrossings} />
+				<Composition {...flatOrthographicCrossings} />
+				<Composition {...fractionalCrossings} />
+				<Composition {...filteredFractionalCrossings} />
 				<Composition {...orthographicFaces} />
 				{[...clippedWalls, ...parallelFloors, ...viewportZooms].map((scene) => (
 					<Composition key={scene.id} {...scene} />
@@ -762,6 +828,7 @@ export const Root: React.FC = () => {
 			<Folder name="clip-path">
 				<Composition {...clipPathShapes} />
 				<Composition {...clipPathReferences} />
+				<Composition {...mixedClipShapes} />
 				<Composition {...clipPathPolygon} />
 				<Composition {...clipPathPolygonFillRules} />
 				<Composition {...clipPathPath} />
