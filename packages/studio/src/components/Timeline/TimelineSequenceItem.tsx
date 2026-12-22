@@ -28,6 +28,7 @@ import {
 	WHITE,
 } from '../../helpers/colors';
 import {startEscapeCancelableDeferredPointerSession} from '../../helpers/escape-cancelable-pointer-session';
+import {useEffectsSource} from '../../helpers/get-effects-source';
 import {
 	getConnectedCompositionFrame,
 	getSequenceDoubleClickAction,
@@ -1219,8 +1220,9 @@ const TimelineSequenceItemInner: React.FC<{
 		setIsRenaming(true);
 	}, [canRenameThisSequence]);
 
+	const effectsSource = useEffectsSource(nodePath);
 	const canAddEffect =
-		getEffectAddition({sequence, nodePathInfo}).canAdd &&
+		getEffectAddition({sequence, nodePathInfo, effectsSource}).canAdd &&
 		canMutateEffects &&
 		Boolean(validatedLocation?.source);
 	const canCrop = useRuntimeValueSelector({
@@ -1474,7 +1476,11 @@ const TimelineSequenceItemInner: React.FC<{
 												},
 											]
 										: []),
-									...(getEffectAddition({sequence, nodePathInfo}).canAdd
+									...(getEffectAddition({
+										sequence,
+										nodePathInfo,
+										effectsSource: null,
+									}).canAdd
 										? [
 												{
 													type: 'item' as const,
@@ -1557,7 +1563,7 @@ const TimelineSequenceItemInner: React.FC<{
 		canMutateEffects &&
 		nodePath !== null &&
 		validatedLocation !== null &&
-		getEffectAddition({sequence, nodePathInfo}).canAdd;
+		getEffectAddition({sequence, nodePathInfo, effectsSource}).canAdd;
 
 	const sequenceReorderLineStyle = useMemo((): React.CSSProperties | null => {
 		if (sequenceDropIndicator !== 'before') {

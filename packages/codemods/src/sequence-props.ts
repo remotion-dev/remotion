@@ -36,7 +36,10 @@ import {
 	getReadOnlySourceNodePath,
 	getReadOnlySourceSnapshot,
 } from './sequence-props-snapshot';
-import {computeEffectPropStatus} from './sequence-props/can-update-effect-props';
+import {
+	computeEffectPropStatus,
+	getEffectsSource,
+} from './sequence-props/can-update-effect-props';
 import {getCssShorthandForLonghand} from './sequence-props/css-shorthand-properties';
 import {getAstNodePath} from './sequence-props/get-ast-node-path';
 import {toImportAgnosticNodePath} from './sequence-props/import-agnostic-node-path';
@@ -2519,6 +2522,7 @@ const computeSequencePropsStatusFromAstAndIdentifiers = ({
 					}
 				: effectStatus,
 		),
+		effectsSource: getEffectsSource(jsxElement.attributes),
 	};
 };
 

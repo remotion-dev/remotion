@@ -111,6 +111,7 @@ const makeFromPropStatuses = (
 	for (const nodePath of nodePaths) {
 		propStatuses[Internals.makeSequencePropsSubscriptionKey(nodePath)] = {
 			durationDependentKeyframes: null,
+			effectsSource: 'editable',
 			canUpdate: true,
 			props: {
 				from: {
@@ -507,6 +508,7 @@ test.each([
 				Internals.makeSequencePropsSubscriptionKey(sequenceSubscriptionKey)
 			] = {
 				durationDependentKeyframes: null,
+				effectsSource: 'editable',
 				canUpdate: true,
 				props: {color: makeKeyframes(keyframes, adjustment)},
 				effects: [],

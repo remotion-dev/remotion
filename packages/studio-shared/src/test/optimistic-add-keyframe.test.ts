@@ -11,6 +11,7 @@ import {
 test('optimisticAddSequenceKeyframe converts a static prop to a single keyframe', () => {
 	const previous: CanUpdateSequencePropsResponse = {
 		durationDependentKeyframes: null,
+		effectsSource: 'editable',
 		canUpdate: true,
 		props: {
 			opacity: {
@@ -48,6 +49,7 @@ test('optimisticAddSequenceKeyframe converts a static prop to a single keyframe'
 test('optimisticAddSequenceKeyframe adds a missing prop before keyframing it', () => {
 	const previous: CanUpdateSequencePropsResponse = {
 		durationDependentKeyframes: null,
+		effectsSource: 'editable',
 		canUpdate: true,
 		props: {},
 		effects: [],
@@ -85,6 +87,7 @@ test('optimisticAddSequenceKeyframe adds a missing prop before keyframing it', (
 test('optimisticAddSequenceKeyframe uses interpolate for translate fields', () => {
 	const previous: CanUpdateSequencePropsResponse = {
 		durationDependentKeyframes: null,
+		effectsSource: 'editable',
 		canUpdate: true,
 		props: {
 			'style.translate': {
@@ -179,6 +182,7 @@ test('optimisticAddSequenceKeyframe keeps the font-weight output type of a font-
 test('optimisticAddSequenceKeyframe uses interpolate for rotation-css fields', () => {
 	const previous: CanUpdateSequencePropsResponse = {
 		durationDependentKeyframes: null,
+		effectsSource: 'editable',
 		canUpdate: true,
 		props: {
 			'style.rotate': {
@@ -222,6 +226,7 @@ test('optimisticAddSequenceKeyframe uses interpolate for rotation-css fields', (
 test('optimisticAddSequenceKeyframe ignores non-keyframable fields', () => {
 	const previous: CanUpdateSequencePropsResponse = {
 		durationDependentKeyframes: null,
+		effectsSource: 'editable',
 		canUpdate: true,
 		props: {
 			playbackRate: {
@@ -256,6 +261,7 @@ test('optimisticAddSequenceKeyframe ignores non-keyframable fields', () => {
 test('optimisticAddSequenceKeyframe ignores enum fields', () => {
 	const previous: CanUpdateSequencePropsResponse = {
 		durationDependentKeyframes: null,
+		effectsSource: 'editable',
 		canUpdate: true,
 		props: {
 			layout: {
@@ -303,6 +309,7 @@ test('optimisticAddSequenceKeyframe uses hold easing for enabled enum fields', (
 	} satisfies InteractivitySchema;
 	const initial: CanUpdateSequencePropsResponse = {
 		durationDependentKeyframes: null,
+		effectsSource: 'editable',
 		canUpdate: true,
 		props: {
 			cursor: {
@@ -350,6 +357,7 @@ test('optimisticAddSequenceKeyframe uses hold easing for enabled enum fields', (
 test('optimisticAddSequenceKeyframe appends a keyframe to an existing interpolation', () => {
 	const previous: CanUpdateSequencePropsResponse = {
 		durationDependentKeyframes: null,
+		effectsSource: 'editable',
 		canUpdate: true,
 		props: {
 			scale: {
@@ -399,6 +407,7 @@ test('optimisticAddSequenceKeyframe appends a keyframe to an existing interpolat
 test('optimisticAddSequenceKeyframe duplicates the easing for the split segment', () => {
 	const previous: CanUpdateSequencePropsResponse = {
 		durationDependentKeyframes: null,
+		effectsSource: 'editable',
 		canUpdate: true,
 		props: {
 			scale: {
@@ -451,6 +460,7 @@ test('optimisticAddSequenceKeyframe duplicates the easing for the split segment'
 test('optimisticAddSequenceKeyframe uses linear easing outside the keyframe range', () => {
 	const previous: CanUpdateSequencePropsResponse = {
 		durationDependentKeyframes: null,
+		effectsSource: 'editable',
 		canUpdate: true,
 		props: {
 			scale: {
@@ -498,6 +508,7 @@ test('optimisticAddSequenceKeyframe uses linear easing outside the keyframe rang
 test('optimisticAddSequenceKeyframe updates an existing keyframe at the same frame', () => {
 	const previous: CanUpdateSequencePropsResponse = {
 		durationDependentKeyframes: null,
+		effectsSource: 'editable',
 		canUpdate: true,
 		props: {
 			scale: {
@@ -546,6 +557,7 @@ test('optimisticAddSequenceKeyframe updates an existing keyframe at the same fra
 test('optimisticAddEffectKeyframe appends a keyframe on the target effect', () => {
 	const previous: CanUpdateSequencePropsResponse = {
 		durationDependentKeyframes: null,
+		effectsSource: 'editable',
 		canUpdate: true,
 		props: {},
 		effects: [
@@ -604,6 +616,7 @@ test('optimisticAddEffectKeyframe appends a keyframe on the target effect', () =
 test('optimisticAddEffectKeyframe converts a static prop to a single keyframe', () => {
 	const previous: CanUpdateSequencePropsResponse = {
 		durationDependentKeyframes: null,
+		effectsSource: 'editable',
 		canUpdate: true,
 		props: {},
 		effects: [
@@ -654,6 +667,7 @@ test('optimisticAddEffectKeyframe converts a static prop to a single keyframe', 
 test('optimisticAddEffectKeyframe adds a missing prop before keyframing it', () => {
 	const previous: CanUpdateSequencePropsResponse = {
 		durationDependentKeyframes: null,
+		effectsSource: 'editable',
 		canUpdate: true,
 		props: {},
 		effects: [

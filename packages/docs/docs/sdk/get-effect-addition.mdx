@@ -16,6 +16,7 @@ _Experimental API_: This package is not stable. Its public API may change withou
 
 ```ts twoslash title="add-effect-button.ts"
 // @moduleResolution: bundler
+import {getNodeProps, type CodemodProject} from '@remotion/codemods';
 import {getEffectAddition, type EditorLayer, type EffectAdditionReason} from '@remotion/sdk';
 
 const reasons: Record<EffectAdditionReason, string> = {
@@ -23,10 +24,22 @@ const reasons: Record<EffectAdditionReason, string> = {
   audio: 'Audio cannot have effects.',
   marker: 'A marker cannot have effects.',
   transition: 'A transition cannot have effects.',
+  'effects-not-inline': 'The effects of this layer are not an inline array.',
+  'overridden-by-spread': 'A spread after the effects of this layer may override them.',
 };
 
-export const getAddEffectDisabledReason = (track: EditorLayer): string | null => {
-  const addition = getEffectAddition(track);
+export const getAddEffectDisabledReason = (project: CodemodProject, track: EditorLayer): string | null => {
+  const effectsSource = track.nodePathInfo
+    ? getNodeProps({
+        project,
+        node: {
+          filePath: track.nodePathInfo.sequenceSubscriptionKey.absolutePath,
+          nodePath: track.nodePathInfo.sequenceSubscriptionKey.nodePath,
+        },
+        keys: [],
+      }).effectsSource
+    : null;
+  const addition = getEffectAddition({...track, effectsSource});
   return addition.canAdd ? null : reasons[addition.reason];
 };
 ```
@@ -35,7 +48,7 @@ An effect can also be added to a layer whose `nodePathInfo.supportsEffects` is `
 
 ## Parameters
 
-An object with the following properties. An `EditorLayer` from [`controller.layers`](/docs/sdk/create-editor-controller#layers) has both.
+An object with the following properties. An `EditorLayer` from [`controller.layers`](/docs/sdk/create-editor-controller#layers) has `sequence` and `nodePathInfo`.
 
 ### sequence
 
@@ -44,6 +57,10 @@ The `sequence` of the layer.
 ### nodePathInfo
 
 The `nodePathInfo` of the layer, or `null` if the layer is not linked to its source code.
+
+### effectsSource
+
+The [`effectsSource`](/docs/codemods/get-node-props#effectssource) that [`getNodeProps()`](/docs/codemods/get-node-props) returns for the layer, or `null` if it is not known yet. It is ignored for a layer whose `nodePathInfo.supportsEffects` is `false`, because the effect is then added to a wrapper.
 
 ## Return value
 
@@ -63,6 +80,8 @@ Only set if `canAdd` is `false`. A code that says why no effect can be added. It
 | `audio`                | The layer is audio.                                                                        |
 | `marker`               | The layer is a [marker](/docs/sdk/markers).                                                |
 | `transition`           | The layer is a transition of a [`<TransitionSeries>`](/docs/transitions/transitionseries). |
+| `effects-not-inline`   | The `effects` prop is not an inline array, for example `effects={shared}`.                 |
+| `overridden-by-spread` | A JSX spread after the `effects` prop may override it, for example `{...rest}`.            |
 
 If several reasons apply, the first one in the order of this table is returned.
 
