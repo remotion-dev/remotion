@@ -76,6 +76,13 @@ test.runIf(server.browser === 'chromium')(
 	},
 );
 
+test.runIf(server.browser === 'chromium')(
+	'clips to the padding box when one axis is hidden and the other is clip',
+	async () => {
+		await expectNativePixels({composition: overflowClip, frame: 32, scale: 1});
+	},
+);
+
 // A fixed element is positioned against the viewport, not a grid cell.
 test.for([12, 24])(
 	'keeps a fixed child outside the clip at frame %i',
