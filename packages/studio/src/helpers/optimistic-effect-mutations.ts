@@ -133,15 +133,20 @@ const mapTargets = (
 			return {...object, edits: mapArray(object.edits)};
 		case '/api/save-sequence-props': {
 			const moved = object.movedKeyframes as Record<string, unknown> | null;
-			return moved
-				? {
-						...object,
-						movedKeyframes: {
-							...moved,
-							effectKeyframes: mapArray(moved.effectKeyframes),
-						},
-					}
-				: body;
+			const effectEdits = object.effectEdits as unknown[] | null;
+			if (!moved && !effectEdits) return body;
+			return {
+				...object,
+				...(moved
+					? {
+							movedKeyframes: {
+								...moved,
+								effectKeyframes: mapArray(moved.effectKeyframes),
+							},
+						}
+					: {}),
+				...(effectEdits ? {effectEdits: mapArray(effectEdits)} : {}),
+			};
 		}
 
 		case '/api/add-keyframes':

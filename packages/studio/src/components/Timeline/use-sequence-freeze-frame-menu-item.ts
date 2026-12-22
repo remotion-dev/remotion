@@ -109,6 +109,7 @@ export const getSequenceFreezeFrameMenuItem = ({
 		const remove = isFrozen;
 
 		saveSequenceProps({
+			effectChanges: null,
 			addedKeyframes: null,
 			movedKeyframes: null,
 			changes: [

@@ -71,6 +71,7 @@ type Subscriber = {
 	applyOnce: ApplyResult;
 	applyEach: ApplyResult;
 	onLost: () => void;
+	onCancelled: () => void;
 	entry: Entry;
 	metadataKey: string;
 	revision: string | null;
@@ -368,7 +369,7 @@ export const acquireSequencePropsSubscription = ({
 	applyOnce,
 	applyEach,
 	onLost,
-
+	onCancelled,
 	stack,
 }: {
 	fileName: string;
@@ -383,7 +384,7 @@ export const acquireSequencePropsSubscription = ({
 	applyOnce: ApplyResult;
 	applyEach: ApplyResult;
 	onLost: () => void;
-
+	onCancelled: () => void;
 	stack: string | null;
 }): {
 	release: () => void;
@@ -442,7 +443,11 @@ export const acquireSequencePropsSubscription = ({
 		}));
 		const created: Entry = {
 			promise,
-			subscription: answer.then(({subscription}) => subscription),
+			// A cancelled read has subscribed to nothing.
+			subscription: answer.then(
+				({subscription}) => subscription,
+				() => null,
+			),
 			listeners: new Set(),
 			componentIdentity,
 			state: 'pending',
@@ -519,7 +524,11 @@ export const acquireSequencePropsSubscription = ({
 				if (!entries.has(created)) return;
 				removeEntry(created);
 				created.state = 'lost';
-				if (err instanceof SequenceSourceReadCancelledError) return;
+				if (err instanceof SequenceSourceReadCancelledError) {
+					for (const instance of created.listeners) instance.onCancelled();
+					return;
+				}
+
 				Internals.Log.error({logLevel: 'error', tag: null}, err);
 			});
 	}
@@ -528,6 +537,7 @@ export const acquireSequencePropsSubscription = ({
 		applyOnce,
 		applyEach,
 		onLost,
+		onCancelled,
 		entry,
 		metadataKey,
 		revision: sourceRevision,
