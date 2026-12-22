@@ -1566,58 +1566,69 @@ test('pasting keyframes prepares display-clock values and copied easing', () => 
 	} satisfies PasteKeyframeTarget);
 });
 
-test('pasting a keyframe rejects an incompatible property', () => {
-	const calculate = EditorInternals.createTimelineCalculator();
-	const nodePathInfo = makeNodePathInfo(
-		['body', 0],
-		['controls', 'background'],
-	);
-	const nodePath = nodePathInfo.sequenceSubscriptionKey;
-	const schema = {
-		background: {type: 'color', default: '#ffffff'},
-	} satisfies InteractivitySchema;
-	const propStatuses = {
-		[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
-			durationDependentKeyframes: null,
-			canUpdate: true,
-			props: {
-				background: {
-					status: 'static',
-					keyframeDisplayOffsetAdjustment: null,
-					codeValue: '#ffffff',
-				},
+test.each([
+	['background', 'number', [0.4, 0.5], 'linear', 'incompatible'],
+	['points', 'number', [5, 8], 'linear', 'incompatible'],
+	['points', 'number', [5, 8], 'step1', 'valid'],
+	['weight', null, ['normal', 'italic'], 'step1', 'incompatible'],
+	['muted', 'boolean', [true, false], 'step1', 'valid'],
+] as const)(
+	'pasting keyframes onto %s with values of type %s, %p and %s easing is %s',
+	(key, fieldType, values, easing, result) => {
+		const calculate = EditorInternals.createTimelineCalculator();
+		const nodePathInfo = makeNodePathInfo(['body', 0], ['controls', key]);
+		const nodePath = nodePathInfo.sequenceSubscriptionKey;
+		const schema = {
+			background: {type: 'color', default: '#ffffff'},
+			points: {
+				type: 'number',
+				default: 5,
+				integer: true,
+				hiddenFromList: false,
 			},
-			effects: [],
-		},
-	} satisfies PropStatuses;
+			weight: {type: 'font-weight', default: 400},
+			muted: {type: 'boolean', default: false},
+		} satisfies InteractivitySchema;
+		const propStatuses = {
+			[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
+				durationDependentKeyframes: null,
+				canUpdate: true,
+				props: {
+					[key]: {
+						status: 'static',
+						keyframeDisplayOffsetAdjustment: null,
+						codeValue: undefined,
+					},
+				},
+				effects: [],
+			},
+		} satisfies PropStatuses;
 
-	expect(
-		getPasteKeyframeTarget({
-			selectedItems: [
-				{
-					type: 'sequence-prop',
-					nodePathInfo,
-					key: 'background',
+		expect(
+			getPasteKeyframeTarget({
+				selectedItems: [{type: 'sequence-prop', nodePathInfo, key}],
+				payload: {
+					type: 'keyframe',
+					version: 1,
+					remotionClipboard: 'keyframe',
+					fieldType,
+					field: null,
+					keyframes: values.map((value, index) => ({
+						frameOffset: index * 10,
+						value,
+					})),
+					easing: [{type: easing}],
 				},
-			],
-			payload: {
-				type: 'keyframe',
-				version: 1,
-				remotionClipboard: 'keyframe',
-				fieldType: 'number',
-				field: null,
-				keyframes: [{frameOffset: 0, value: 0.4}],
-				easing: [],
-			},
-			timelinePosition: 50,
-			tracks: calculate({
-				sequences: [makeTimelineSequence({schema})],
-				overrideIdsToNodePaths: {override: nodePath},
-			}).tracks,
-			propStatuses,
-		}),
-	).toEqual({type: 'incompatible'} satisfies PasteKeyframeTarget);
-});
+				timelinePosition: 50,
+				tracks: calculate({
+					sequences: [makeTimelineSequence({schema})],
+					overrideIdsToNodePaths: {override: nodePath},
+				}).tracks,
+				propStatuses,
+			}).type,
+		).toBe(result);
+	},
+);
 
 test('copying a selected sequence easing creates an easing payload', () => {
 	const calculate = EditorInternals.createTimelineCalculator();
@@ -2223,6 +2234,28 @@ test('pasting an effect prop requires the same effect type and prop key', () => 
 				{type: 'sequence-effect', nodePathInfo: effectPropNodePathInfo, i: 0},
 			],
 			payload: basePayload,
+			propStatuses,
+			tracks: calculate({
+				sequences: [
+					makeTimelineSequence({
+						schema: {},
+						effects: [{schema: effectSchema}],
+					}),
+				],
+				overrideIdsToNodePaths: {override: nodePath},
+			}).tracks,
+		}),
+	).toEqual({type: 'effect-type-mismatch'} satisfies PasteEffectPropTarget);
+
+	expect(
+		getPasteEffectPropTarget({
+			selectedItems: [
+				{type: 'sequence-effect', nodePathInfo: effectPropNodePathInfo, i: 0},
+			],
+			payload: {
+				...basePayload,
+				effect: {callee: 'motionBlur', importPath: '@remotion/effects/blur'},
+			},
 			propStatuses,
 			tracks: calculate({
 				sequences: [

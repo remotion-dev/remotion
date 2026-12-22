@@ -475,9 +475,14 @@ test('effects are copied, cut and pasted', async ({context, page}) => {
 		Shared: ['invert({})', 'brightness({amount: 0.5})'],
 		Source: ['brightness({amount: 0.25})'],
 		Target: [],
+		RootImport: ['zigzag({})'],
+		BlueDots: ["halftone({dotColor: 'blue'})"],
+		RedDots: ["halftone({dotColor: 'red'})"],
 	};
 	const getSource = () => `import React from 'react';
+import {zigzag} from '@remotion/effects';
 import {brightness} from '@remotion/effects/brightness';
+import {halftone} from '@remotion/effects/halftone';
 import {invert} from '@remotion/effects/invert';
 import {Sequence, Solid, Track} from 'remotion';
 
@@ -497,7 +502,7 @@ export const Clipboard: React.FC = () => (
 				<Shared />
 			</Sequence>
 		</Track>
-${['Source', 'Target'].map((name) => element('Solid', solid(name), effects[name], '\t\t')).join('\n')}
+${['Source', 'Target', 'RootImport', 'BlueDots', 'RedDots'].map((name) => element('Solid', solid(name), effects[name], '\t\t')).join('\n')}
 	</>
 );
 `;
@@ -558,6 +563,38 @@ export const RemotionRoot = () => (
 		await expectSource();
 	});
 
+	await test.step('an effect that cannot be pasted is not cut', async () => {
+		await clip(studio, 'RootImport').click();
+		await inspectorEffect(studio, 'zigzag()').click();
+		await page.keyboard.press('ControlOrMeta+x');
+		await expect(
+			studio.getByText(
+				'Cannot cut effects because the import of one of them is not supported',
+			),
+		).toBeVisible();
+		await page.keyboard.press('ControlOrMeta+c');
+		await expect(
+			studio.getByText(
+				'Cannot copy effects because the import of one of them is not supported',
+			),
+		).toBeVisible();
+		await expectSource();
+	});
+
+	await test.step('a param that depends on another param is pasted', async () => {
+		const color = studio
+			.locator('section[aria-label="Effects"]')
+			.getByText('Dot color', {exact: true});
+		await clip(studio, 'BlueDots').click();
+		await color.click();
+		await copy('"dotColor"');
+		await clip(studio, 'RedDots').click();
+		await color.click();
+		await page.keyboard.press('ControlOrMeta+v');
+		effects.RedDots = ["halftone({dotColor: 'blue'})"];
+		await expectSource();
+	});
+
 	await test.step('an effect that is selected in two rows of the same line is moved once', async () => {
 		for (const name of ['Expand track properties', 'Expand Effects section']) {
 			for (let i = 0; i < 3; i++) {
@@ -608,9 +645,23 @@ export const RemotionRoot = () => (
 		await copy('"effect-prop"');
 		await clip(studio, 'Target').click();
 		await amount.nth(1).click();
-		await page.keyboard.press('ControlOrMeta+z');
-		effects.Target = [invert, brightness];
+		await page.keyboard.press('ControlOrMeta+v');
+		effects.Target = [
+			invert,
+			'brightness({amount: 0.5})',
+			'brightness({amount: 0.5})',
+		];
 		await expectSource();
+		for (const list of [
+			[invert, brightness, 'brightness({amount: 0.5})'],
+			[invert, brightness],
+		]) {
+			await page.keyboard.press('ControlOrMeta+z');
+			effects.Target = list;
+			await expectSource();
+		}
+
+		await expect(inspectorEffect(studio, 'brightness()')).toHaveCount(1);
 		await page.keyboard.press('ControlOrMeta+v');
 		effects.Target = [invert, 'brightness({amount: 0.5})'];
 		await expectSource();

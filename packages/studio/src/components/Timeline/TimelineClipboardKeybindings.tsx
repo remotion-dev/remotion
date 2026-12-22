@@ -1,5 +1,6 @@
 import {findEditorLayers, getEditorPropStatuses} from '@remotion/sdk';
 import {
+	getRequiredPackageForEffectImportPath,
 	parseKeyframeClipboardDataResult,
 	parseEasingClipboardDataResult,
 	parseEffectClipboardDataResult,
@@ -47,6 +48,10 @@ import {showNotification} from '../Notifications/NotificationCenter';
 import {OverrideIdToNodePathMappingsRefContext} from '../SequencePropsSubscriptionProvider';
 import {useDeleteKeyframes} from './call-delete-keyframe';
 import {callPasteKeyframes} from './call-paste-keyframes';
+import {
+	getClipboardParamValues,
+	getClipboardPasteProblem,
+} from './clipboard-paste-check';
 import {deleteSelectedTimelineItems} from './delete-selected-timeline-item';
 import {
 	readClipboardTextAndEffectsEnvelope,
@@ -131,7 +136,8 @@ export type PasteEffectPropTarget =
 				| 'unsupported'
 				| 'effect-type-mismatch'
 				| 'prop-mismatch'
-				| 'uncopyable';
+				| 'uncopyable'
+				| 'incompatible';
 	  };
 
 const isVisibleFieldSchema = (
@@ -341,6 +347,9 @@ export type EffectClipboardDataFromSelections =
 	  }
 	| {
 			readonly type: 'uncopyable';
+	  }
+	| {
+			readonly type: 'unsupported-import';
 	  };
 
 export const getEffectClipboardDataFromSelections = ({
@@ -360,17 +369,25 @@ export const getEffectClipboardDataFromSelections = ({
 		return {type: 'mixed'};
 	}
 
-	const snapshots = getUniqueEffectSelections(
+	const effects: EffectClipboardSnapshot[] = [];
+	for (const selection of getUniqueEffectSelections(
 		selectedItems as readonly EffectSelection[],
-	).flatMap((selection) => {
-		const itemSnapshots = getSnapshotsFromSelection({
-			selection,
-			propStatuses,
-		});
-		return itemSnapshots ?? [null];
-	});
-	if (snapshots.some((snapshot) => snapshot === null)) {
-		return {type: 'uncopyable'};
+	)) {
+		const snapshots = getSnapshotsFromSelection({selection, propStatuses});
+		if (snapshots === null) {
+			return {type: 'uncopyable'};
+		}
+
+		effects.push(...snapshots);
+	}
+
+	if (
+		effects.some(
+			({importPath}) =>
+				getRequiredPackageForEffectImportPath(importPath) === null,
+		)
+	) {
+		return {type: 'unsupported-import'};
 	}
 
 	return {
@@ -379,7 +396,7 @@ export const getEffectClipboardDataFromSelections = ({
 			type,
 			version: 3,
 			remotionClipboard: 'effects',
-			effects: snapshots as EffectClipboardSnapshot[],
+			effects,
 		},
 	};
 };
@@ -594,7 +611,9 @@ const getPasteEffectPropTargetForSelection = ({
 		selection.nodePathInfo.sequenceSubscriptionKey,
 		sequence.effects,
 	)[target.effectIndex]?.definition;
-	const fieldSchema = effect?.schema[target.fieldKey];
+	const fieldSchema = effect
+		? Internals.getFlatSchemaWithAllKeys(effect.schema)[target.fieldKey]
+		: undefined;
 	if (!effect || !isVisibleFieldSchema(fieldSchema)) {
 		return {type: 'prop-mismatch'};
 	}
@@ -618,13 +637,27 @@ const getPasteEffectPropTargetForSelection = ({
 		return {type: 'uncopyable'};
 	}
 
-	if (effectStatus.importPath !== payload.effect.importPath) {
+	if (
+		effectStatus.importPath !== payload.effect.importPath ||
+		effectStatus.callee !== payload.effect.callee
+	) {
 		return {type: 'effect-type-mismatch'};
 	}
 
 	const propStatus = effectStatus.props[target.fieldKey];
-	if (!propStatus || propStatus.status === 'computed') {
+	if (!propStatus) {
 		return {type: 'uncopyable'};
+	}
+
+	const problem = getClipboardPasteProblem({
+		field: fieldSchema,
+		propStatus,
+		values: getClipboardParamValues(payload.param),
+		keyframed: payload.param.type === 'keyframed',
+		insertedEasing: null,
+	});
+	if (problem !== null) {
+		return {type: problem};
 	}
 
 	return {
@@ -945,6 +978,15 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 					return;
 				}
 
+				if (effectClipboardData.type === 'unsupported-import') {
+					e.preventDefault();
+					showNotification(
+						'Cannot copy effects because the import of one of them is not supported',
+						3000,
+					);
+					return;
+				}
+
 				e.preventDefault();
 				copyText(makeClipboardText(effectClipboardData.payload))
 					.then(() => {
@@ -1002,6 +1044,14 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 				if (effectClipboardData.type === 'uncopyable') {
 					showNotification(
 						'Cannot cut effects because one of them contains values that cannot be copied',
+						3000,
+					);
+					return;
+				}
+
+				if (effectClipboardData.type === 'unsupported-import') {
+					showNotification(
+						'Cannot cut effects because the import of one of them is not supported',
 						3000,
 					);
 					return;
@@ -1326,6 +1376,12 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 								case 'uncopyable':
 									showNotification(
 										'Cannot paste onto an effect prop that cannot be updated',
+										3000,
+									);
+									return;
+								case 'incompatible':
+									showNotification(
+										'The copied value is not compatible with this property',
 										3000,
 									);
 									return;

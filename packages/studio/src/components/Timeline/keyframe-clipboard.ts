@@ -17,6 +17,7 @@ import {
 } from 'remotion';
 import type {EditorLayer} from '../../helpers/get-timeline-sequence-sort-key';
 import {getProjectedEffectPropStatuses} from '../../helpers/optimistic-effect-projection';
+import {getClipboardPasteProblem} from './clipboard-paste-check';
 import {
 	getEasingSegmentIndex,
 	getKeyframeAtDisplayFrameInRanges,
@@ -349,45 +350,6 @@ export type PasteKeyframeTarget =
 			readonly type: 'none' | 'multiple' | 'uncopyable' | 'incompatible';
 	  };
 
-export const isClipboardValueCompatible = ({
-	value,
-	fieldType,
-	keyframed,
-}: {
-	readonly value: unknown;
-	readonly fieldType: KeyframeClipboardFieldType | null;
-	readonly keyframed: boolean;
-}): boolean => {
-	if (fieldType === null) {
-		return true;
-	}
-
-	if (fieldType === 'number' || fieldType === 'rotation-degrees') {
-		return typeof value === 'number' && Number.isFinite(value);
-	}
-
-	if (fieldType === 'scale') {
-		return (
-			(typeof value === 'number' && Number.isFinite(value)) ||
-			typeof value === 'string'
-		);
-	}
-
-	if (fieldType === 'translate' && keyframed) {
-		return typeof value === 'string' && !value.includes('%');
-	}
-
-	if (fieldType === 'uv-coordinate') {
-		return (
-			Array.isArray(value) &&
-			value.length === 2 &&
-			value.every((item) => typeof item === 'number' && Number.isFinite(item))
-		);
-	}
-
-	return typeof value === 'string';
-};
-
 export const getPasteKeyframeTarget = ({
 	selectedItems,
 	payload,
@@ -452,18 +414,22 @@ export const getPasteKeyframeTarget = ({
 		return {type: 'incompatible'};
 	}
 
-	if (
-		resolved.fieldType !== payload.fieldType ||
-		payload.keyframes.some(
-			(keyframe) =>
-				!isClipboardValueCompatible({
-					value: keyframe.value,
-					fieldType: payload.fieldType,
-					keyframed: true,
-				}),
-		)
-	) {
+	if (resolved.fieldType !== payload.fieldType) {
 		return {type: 'incompatible'};
+	}
+
+	const problem = getClipboardPasteProblem({
+		field:
+			Internals.getFlatSchemaWithAllKeys(resolved.schema)[
+				resolved.identity.fieldKey
+			] ?? null,
+		propStatus: resolved.propStatus,
+		values: payload.keyframes.map((keyframe) => keyframe.value),
+		keyframed: true,
+		insertedEasing: payload.easing,
+	});
+	if (problem !== null) {
+		return {type: problem};
 	}
 
 	const ranges = getKeyframeRanges(resolved.propStatus)?.();

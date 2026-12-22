@@ -13,7 +13,10 @@ import {
 	type SequencePropsSubscriptionKey,
 } from 'remotion';
 import type {EditorLayer} from '../../helpers/get-timeline-sequence-sort-key';
-import {isClipboardValueCompatible} from './keyframe-clipboard';
+import {
+	getClipboardParamValues,
+	getClipboardPasteProblem,
+} from './clipboard-paste-check';
 import {
 	isCallbackKey,
 	getStudioSequencePropStatus,
@@ -188,21 +191,15 @@ const getPasteTargetForSelection = ({
 		return {type: 'uncopyable'};
 	}
 
-	const values =
-		payload.param.type === 'static'
-			? [payload.param.value]
-			: payload.param.keyframes.map((keyframe) => keyframe.value);
-	if (
-		values.some(
-			(value) =>
-				!isClipboardValueCompatible({
-					value,
-					fieldType: payload.fieldType,
-					keyframed: payload.param.type === 'keyframed',
-				}),
-		)
-	) {
-		return {type: 'incompatible'};
+	const problem = getClipboardPasteProblem({
+		field,
+		propStatus,
+		values: getClipboardParamValues(payload.param),
+		keyframed: payload.param.type === 'keyframed',
+		insertedEasing: null,
+	});
+	if (problem !== null) {
+		return {type: problem};
 	}
 
 	return {
