@@ -133,9 +133,16 @@ export const createEditorController = (): EditorController => {
 	// One entry per source edit: the remappings of an edit must not be chained
 	// with each other, only with those of earlier edits.
 	let queuedRemappings: (readonly EditorSequenceNodePathRemapping[])[] = [];
+	// The nodes that have optimistic values, which are not always registered.
 	// `effectKeys` can be empty, so a node path does not say how many effects
 	// there are to clear.
-	const previewedEffects = new Map<string, Set<number>>();
+	const previewedNodes = new Map<
+		string,
+		{
+			readonly key: SequencePropsSubscriptionKey;
+			readonly effectIndexes: Set<number>;
+		}
+	>();
 	const layersListeners = new Set<() => void>();
 	const nodePathListeners = new Set<() => void>();
 
@@ -180,7 +187,10 @@ export const createEditorController = (): EditorController => {
 				readonly to: SequencePropsSubscriptionKey | null;
 			}
 		>();
-		for (const key of Object.values(nodePaths)) {
+		for (const key of [
+			...Object.values(nodePaths),
+			...[...previewedNodes.values()].map((node) => node.key),
+		]) {
 			const remapping = findRemapping(key, remappings);
 			if (
 				remapping === null ||
@@ -202,10 +212,10 @@ export const createEditorController = (): EditorController => {
 			const moved = new Map<string, Record<string, DragOverrideValue>>();
 			const movedEffects = new Map<string, Set<number>>();
 			for (const fromKey of moves.keys()) {
-				const effectIndexes = previewedEffects.get(fromKey);
-				if (effectIndexes !== undefined) {
-					movedEffects.set(fromKey, effectIndexes);
-					previewedEffects.delete(fromKey);
+				const node = previewedNodes.get(fromKey);
+				if (node !== undefined) {
+					movedEffects.set(fromKey, node.effectIndexes);
+					previewedNodes.delete(fromKey);
 				}
 			}
 
@@ -213,10 +223,13 @@ export const createEditorController = (): EditorController => {
 				const effectIndexes = movedEffects.get(fromKey);
 				if (to === null || effectIndexes === undefined) continue;
 				const toKey = Internals.makeSequencePropsSubscriptionKey(to);
-				previewedEffects.set(
-					toKey,
-					new Set([...(previewedEffects.get(toKey) ?? []), ...effectIndexes]),
-				);
+				previewedNodes.set(toKey, {
+					key: previewedNodes.get(toKey)?.key ?? to,
+					effectIndexes: new Set([
+						...(previewedNodes.get(toKey)?.effectIndexes ?? []),
+						...effectIndexes,
+					]),
+				});
 			}
 
 			visualModeSetters.updateDragOverridesBatch([
@@ -311,15 +324,18 @@ export const createEditorController = (): EditorController => {
 
 				const {nodePathInfo, effectIndex, key, value} = options;
 				const nodePath = nodePathInfo.sequenceSubscriptionKey;
+				const nodeKey = Internals.makeSequencePropsSubscriptionKey(nodePath);
+				const node = previewedNodes.get(nodeKey) ?? {
+					key: nodePath,
+					effectIndexes: new Set<number>(),
+				};
+				previewedNodes.set(nodeKey, node);
 				if (effectIndex === null) {
 					visualModeSetters?.setDragOverrides(nodePath, key, value);
 					return;
 				}
 
-				const nodeKey = Internals.makeSequencePropsSubscriptionKey(nodePath);
-				const effectIndexes =
-					previewedEffects.get(nodeKey) ?? new Set<number>();
-				previewedEffects.set(nodeKey, effectIndexes.add(effectIndex));
+				node.effectIndexes.add(effectIndex);
 				visualModeSetters?.setEffectDragOverrides(
 					nodePath,
 					effectIndex,
@@ -336,11 +352,12 @@ export const createEditorController = (): EditorController => {
 				const nodePath = nodePathInfo.sequenceSubscriptionKey;
 				visualModeSetters?.clearDragOverrides(nodePath);
 				const nodeKey = Internals.makeSequencePropsSubscriptionKey(nodePath);
-				for (const effectIndex of previewedEffects.get(nodeKey) ?? []) {
+				for (const effectIndex of previewedNodes.get(nodeKey)?.effectIndexes ??
+					[]) {
 					visualModeSetters?.clearEffectDragOverrides(nodePath, effectIndex);
 				}
 
-				previewedEffects.delete(nodeKey);
+				previewedNodes.delete(nodeKey);
 			},
 		},
 		setSequenceNodePaths: (nextNodePaths) => {

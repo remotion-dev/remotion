@@ -292,7 +292,7 @@ test('the controller applies an edit of several files and reports a listed node 
 	expect(snapshots).toHaveLength(2);
 });
 
-test('the controller moves optimistic values with their node and drops those of removed nodes', () => {
+const createPreviewedController = () => {
 	const controller = createEditorController();
 	type Setters = Parameters<
 		ReturnType<typeof getEditorControllerInternals>['setVisualModeSetters']
@@ -344,12 +344,25 @@ test('the controller moves optimistic values with their node and drops those of 
 		clearEffectDragOverrides: (nodePath, effectIndex) =>
 			update([{nodePath, effectIndex, update: () => ({})}]),
 	} as Partial<NonNullable<Setters>> as NonNullable<Setters>);
+	return {controller, getShown: () => shown};
+};
+
+const optimisticValue = (id: string) => Internals.makeStaticDragOverride(id);
+
+const moveNode = (from: string | null, to: string | null) => ({
+	filePath: file,
+	oldNodePath: toPath(from),
+	newNodePath: toPath(to),
+});
+
+test('the controller moves optimistic values with their node and drops those of removed nodes', () => {
+	const {controller, getShown} = createPreviewedController();
 	controller.setSequenceNodePaths({
 		a: info('a', file).sequenceSubscriptionKey,
 		b: info('b', file).sequenceSubscriptionKey,
 		c: info('c', file).sequenceSubscriptionKey,
 	});
-	const value = (id: string) => Internals.makeStaticDragOverride(id);
+	const value = optimisticValue;
 	controller.optimisticValues.set({
 		nodePathInfo: info('a', file),
 		effectIndex: null,
@@ -374,23 +387,51 @@ test('the controller moves optimistic values with their node and drops those of 
 		key: 'style.opacity',
 		value: value('c'),
 	});
-	const move = (from: string, to: string | null) => ({
-		filePath: file,
-		oldNodePath: toPath(from),
-		newNodePath: toPath(to),
-	});
-
 	controller.remapSequenceNodePaths([
-		move('a', 'b'),
-		move('b', 'a'),
-		move('c', null),
+		moveNode('a', 'b'),
+		moveNode('b', 'a'),
+		moveNode('c', null),
 	]);
-	expect(shown).toEqual({
+	expect(getShown()).toEqual({
 		a: {'style.opacity': value('b')},
 		b: {'style.opacity': value('a')},
 		'b.effects.0': {radius: value('a blur')},
 	});
 
 	controller.optimisticValues.clear(info('b', file));
-	expect(shown).toEqual({a: {'style.opacity': value('b')}});
+	expect(getShown()).toEqual({a: {'style.opacity': value('b')}});
+});
+
+test('an optimistic value follows its node through two inserts above it', () => {
+	const {controller, getShown} = createPreviewedController();
+	controller.setSequenceNodePaths({
+		first: info('0', file).sequenceSubscriptionKey,
+		last: info('1', file).sequenceSubscriptionKey,
+	});
+	controller.optimisticValues.set({
+		nodePathInfo: info('1', file),
+		effectIndex: null,
+		key: 'style.opacity',
+		value: optimisticValue('last'),
+	});
+	controller.optimisticValues.set({
+		nodePathInfo: info('1', file),
+		effectIndex: 0,
+		key: 'radius',
+		value: optimisticValue('last blur'),
+	});
+
+	controller.remapSequenceNodePaths([moveNode(null, '1'), moveNode('1', '2')]);
+	controller.remapSequenceNodePaths([
+		moveNode(null, '1'),
+		moveNode('1', '2'),
+		moveNode('2', '3'),
+	]);
+	expect(getShown()).toEqual({
+		'3': {'style.opacity': optimisticValue('last')},
+		'3.effects.0': {radius: optimisticValue('last blur')},
+	});
+
+	controller.optimisticValues.clear(info('3', file));
+	expect(getShown()).toEqual({});
 });
