@@ -275,6 +275,24 @@ export const hasUnderlineGaps = (
 	return false;
 };
 
+// Chromium computes a clamped -webkit-box as flow-root. A Range still
+// includes the hidden lines, but it cannot reproduce the generated ellipsis.
+export const hasClampedLines = (
+	node: HTMLElement,
+	style: CSSStyleDeclaration,
+) =>
+	style.webkitLineClamp !== 'none' &&
+	style.writingMode === 'horizontal-tb' &&
+	style.webkitBoxOrient === 'vertical' &&
+	style.display === 'flow-root' &&
+	style.overflow === 'hidden' &&
+	/Chrome\/|Chromium\//.test(
+		node.ownerDocument.defaultView?.navigator.userAgent ?? '',
+	) &&
+	node.scrollHeight > node.clientHeight &&
+	!node.scrollTop &&
+	!node.scrollLeft;
+
 // Canvas fillText lacks vertical shaping and glyph-aware underline gaps.
 // Use the browser's CSS layout
 // for the text alone, leaving the block background and transforms to the composer.
@@ -341,6 +359,12 @@ export const drawTextWithSvg = async ({
 	if (lang !== null && lang !== undefined) textBlock.lang = lang;
 	copyTypography(textBlock, style);
 	textBlock.style.alignContent = style.alignContent;
+	if (hasClampedLines(block, style)) {
+		textBlock.style.display = '-webkit-box';
+		textBlock.style.webkitBoxOrient = 'vertical';
+		textBlock.style.webkitLineClamp = style.webkitLineClamp;
+	}
+
 	// Direct text forms a single anonymous flex item. Let the browser place
 	// it along the writing mode's axes within the measured content box.
 	if (style.display === 'flex' || style.display === 'inline-flex') {

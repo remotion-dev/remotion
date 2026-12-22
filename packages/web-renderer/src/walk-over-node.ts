@@ -5,6 +5,7 @@ import {processNode} from './drawing/process-node';
 import {cjk} from './drawing/text/cjk';
 import {
 	drawTextWithSvg,
+	hasClampedLines,
 	hasUnderlineGaps,
 } from './drawing/text/draw-text-with-svg';
 import {handleTextNode} from './drawing/text/handle-text-node';
@@ -15,6 +16,8 @@ import type {InternalState} from './internal-state';
 // glyph positions and justification across soft wraps. Keep the text in one
 // layout when there are no nested runs or generated siblings to reconstruct.
 const isWrappedText = (node: HTMLElement, style: CSSStyleDeclaration) => {
+	if (hasClampedLines(node, style)) return true;
+
 	if (
 		style.display !== 'block' ||
 		style.webkitLineClamp !== 'none' ||
