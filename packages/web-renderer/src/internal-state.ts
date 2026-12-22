@@ -74,7 +74,11 @@ export const makeInternalState = ({
 			return shadowViewport;
 		},
 		textAncestorY: 0,
-		zoomedCanvas: null as HTMLCanvasElement | null,
+		rotatedTextLayer: false,
+		textPivotOffsetX: 0,
+		textPivotOffsetY: 0,
+		textPivotRoot: null as Element | null,
+		textPivotY: null as number | null,
 		projectedOrigin: null as ProjectedOrigin | null,
 		flatProjection: null as {
 			root: Element;
@@ -87,6 +91,9 @@ export const makeInternalState = ({
 		filterRoot: null as Element | null,
 		layoutTranslation: {x: 0, y: 0, scrollRoot: null as Element | null},
 		disableTextSnap: null as boolean | null,
+		hasTextEffect: false,
+		translatedTextLayer: false,
+		zoomedCanvas: null as HTMLCanvasElement | null,
 		textMaskLayer: null as {host: Element; factor: number} | null,
 		overflowClips: new Set<
 			(

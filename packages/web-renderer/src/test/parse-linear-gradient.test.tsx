@@ -1,5 +1,6 @@
 import {describe, expect, test} from 'vitest';
 import {
+	needsPremultipliedGradient,
 	parseLinearGradient,
 	resolveColorStops,
 } from '../drawing/parse-linear-gradient';
@@ -122,5 +123,25 @@ describe('parseLinearGradient', () => {
 		expect(parseLinearGradient('none')).toBeNull();
 		expect(parseLinearGradient('')).toBeNull();
 		expect(parseLinearGradient('radial-gradient(red, blue)')).toBeNull();
+	});
+});
+
+describe('needsPremultipliedGradient', () => {
+	const red = 'rgba(255, 0, 0, 0.5)';
+	const blue = 'rgba(0, 0, 255, 0.5)';
+	const faint = 'rgba(0, 0, 255, 0.25)';
+	const gradient = (...stops: string[]) =>
+		needsPremultipliedGradient(
+			'linear-gradient(90deg, ' + stops.join(', ') + ')',
+		);
+	test('checks adjacent stops beyond the first pair', () => {
+		expect(gradient(red, blue, 'rgba(255, 0, 0, 0.25)')).toBe(true);
+		expect(gradient(red, blue, faint)).toBe(false);
+	});
+	test('leaves equal alpha, constant color and fully transparent endpoints on the canvas path', () => {
+		expect(gradient(red, blue)).toBe(false);
+		expect(gradient(blue, faint)).toBe(false);
+		expect(gradient(red, 'rgba(0, 0, 255, 0)')).toBe(false);
+		expect(gradient(red, 'rgb(0, 0, 255)')).toBe(true);
 	});
 });

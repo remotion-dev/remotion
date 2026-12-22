@@ -16,6 +16,7 @@ import {drawBackground} from './draw-background';
 import {drawBorder} from './draw-border';
 import {drawBorderRadius} from './draw-box-shadow';
 import {
+	drawInlineOutline,
 	drawOutline,
 	parseOutlineWidth,
 	parseOutlineOffset,
@@ -24,16 +25,36 @@ import type {DrawFn} from './drawn-fn';
 import {setFilter} from './filter';
 import {drawGeneratedBoxes, hasGeneratedBoxes} from './generated-boxes';
 import {getBoxBasedOnBackgroundClip} from './get-padding-box';
+import {hasHardImageEdges} from './has-hard-image-edges';
 import {hasPreserve3dParent} from './isolation';
 import {getLinearLayers} from './linear-layers';
 import {setOverflow} from './overflow';
 import {hasScrollableOverflow, parseOverflowClipMargin} from './overflow-clip';
+import {needsPremultipliedGradient} from './parse-linear-gradient';
 import {canRoundBackdrop} from './round-backdrop';
 import {drawRoundedFill} from './rounded-fill';
 import {setTransform} from './transform';
 import {transformDOMRect} from './transform-rect-with-matrix';
 
 export {prepareShadowBox} from './paint-shadow-box';
+
+const snapCanvasBox = (
+	box: DOMRect,
+	{a, b, c, d, e, f}: DOMMatrix,
+	hardEdges: boolean,
+) => {
+	if (a <= 1 || a >= 2 || a !== d || b !== 0 || c !== 0) return box;
+	const start = hardEdges ? Math.round : Math.floor;
+	const end = hardEdges ? Math.round : Math.ceil;
+	const x = start(box.left * a + e);
+	const y = start(box.top * d + f);
+	return new DOMRect(
+		(x - e) / a,
+		(y - f) / d,
+		(end(box.right * a + e) - x) / a,
+		(end(box.bottom * d + f) - y) / d,
+	);
+};
 
 // A wrapper can have children that escape an ancestor's overflow clip.
 // Clip its own paint, including pre-rendered shadows, separately.
@@ -199,6 +220,8 @@ const nestedBounds = ({
 };
 
 export const drawElement = async ({
+	encloseCanvas,
+	inlineFragments,
 	getBackdropState,
 	waitForPageResponsiveness,
 	shadowBox,
@@ -217,6 +240,8 @@ export const drawElement = async ({
 	scale,
 	hidden = false,
 }: {
+	encloseCanvas: boolean;
+	inlineFragments: DOMRectList | null;
 	getBackdropState: (tinted: boolean) => InternalState;
 	shadowBox: (() => void) | null;
 	rect: DOMRect;
@@ -740,15 +765,55 @@ export const drawElement = async ({
 	const filtered =
 		internalState.filteredLayer === element &&
 		computedStyle.filter.includes('blur(');
+	// Reuse the CSS background raster for varying-alpha stops. The box
+	// paints only its own background, so children can still paint separately.
+	const nativeGradient =
+		backgroundImage !== 'none' &&
+		!decorated &&
+		!hasCssTransform &&
+		!outlined &&
+		computedStyle.borderRadius === '0px' &&
+		computedStyle.borderWidth === '0px' &&
+		computedStyle.backgroundClip === 'border-box' &&
+		needsPremultipliedGradient(backgroundImage);
+	const needsInlinePath = outlined
+		? computedStyle.outlineStyle === 'solid' &&
+			computedStyle.borderRadius === '0px' &&
+			computedStyle.backgroundImage === 'none' &&
+			computedStyle.writingMode === 'horizontal-tb'
+		: computedStyle.borderRadius !== '0px' ||
+			computedStyle.backgroundImage !== 'none';
+	const lines =
+		inlineFragments &&
+		inlineFragments.length > 1 &&
+		!decorated &&
+		needsInlinePath
+			? Array.from(inlineFragments, (line) =>
+					snapGradientBox(
+						new DOMRect(
+							line.left - parentRect.x,
+							line.top - parentRect.y,
+							line.width,
+							line.height,
+						),
+					),
+				)
+			: null;
+	const outlineLines = outlined ? lines : null;
+	const slices = outlined ? null : lines;
 	const paintedRoundedFill =
+		!outlineLines &&
 		!shadowBox &&
 		!hidden &&
 		// Generated children can cover inset outlines. Keep their paint order
 		// in the generated box pass.
-		(outlined ? !decorated : computedStyle.borderRadius !== '0px') &&
+		(nativeGradient ||
+			slices ||
+			(outlined ? !decorated : computedStyle.borderRadius !== '0px')) &&
 		// Measurement spans draw glyphs in the box pass that this replaces.
 		(!element.hasChildNodes() || drawContent !== null) &&
 		(await drawRoundedFill({
+			slices,
 			ctx: context,
 			element,
 			style: computedStyle,
@@ -763,6 +828,10 @@ export const drawElement = async ({
 			corners: borderRadius,
 		}));
 	let overflowRect = rect;
+	// A software canvas and its backing share the same pixel centers.
+	// Accelerated canvases supply their own fractional edge coverage.
+	const matchCanvas = encloseCanvas && !decorated;
+	const hardCanvas = matchCanvas && hasHardImageEdges();
 	if (!hidden && !paintedRoundedFill && !shadowBox) {
 		// Rounded backdrops already include the shadow on their foreground layer.
 		if (!blurred || radius === 0)
@@ -804,14 +873,33 @@ export const drawElement = async ({
 			}
 
 			const snappedBox = await drawBackground({
+				maskTransform:
+					internalState.textPivotRoot === element &&
+					scale === 1 &&
+					totalMatrix.is2D &&
+					(totalMatrix.b || totalMatrix.c)
+						? totalMatrix
+						: null,
 				layer,
 				blurred,
 				hasCssTransform,
-				snapGradientBox,
+				snapGradientBox:
+					hardCanvas && backgroundImage === 'none'
+						? (box) =>
+								snapCanvasBox(
+									snapGradientBox(box),
+									context.getTransform(),
+									true,
+								)
+						: snapGradientBox,
 				backgroundImage: layer.backgroundImage,
 				context,
 				// Resolve padding and content insets before snapping the fill.
 				rect: fillRect ?? rect,
+				inlineFragments:
+					computedStyle.borderRadius === '0px' && backgroundImage === 'none'
+						? inlineFragments
+						: null,
 				backgroundColor:
 					i === last && !(blurred && radius > 0)
 						? backgroundColor
@@ -915,7 +1003,10 @@ export const drawElement = async ({
 			})) === true;
 	}
 
-	if (drawBoxOutline) {
+	// Negative offsets can cover glyphs. Paint after the children in this element's coordinate space.
+	const outlineTransform =
+		drawBoxOutline && outlineLines ? context.getTransform() : null;
+	if (drawBoxOutline && !outlineLines) {
 		const outline = () =>
 			drawOutline({ctx: context, rect, borderRadius, computedStyle});
 		if (!paintedInset) outline();
@@ -944,6 +1035,14 @@ export const drawElement = async ({
 	}
 
 	restoreBoxClip?.();
+
+	if (matchCanvas) {
+		overflowRect = snapCanvasBox(
+			overflowRect,
+			context.getTransform(),
+			hardCanvas,
+		);
+	}
 
 	const applyOverflow = () =>
 		setOverflow({
@@ -979,6 +1078,18 @@ export const drawElement = async ({
 			// overflow: hidden saves the canvas state after the filter is set.
 			// Restore it first so it does not reapply the filter after it is reset.
 			finishOverflow();
+			if (outlineTransform && outlineLines) {
+				context.setTransform(outlineTransform);
+				// A fixed descendant can escape an ancestor clip. Restore that
+				// clip for the outline alone after painting the children.
+				const restore = clipBox(context, element, internalState);
+				try {
+					drawInlineOutline(context, outlineLines, computedStyle, rect);
+				} finally {
+					restore?.();
+				}
+			}
+
 			finishFilter();
 			finishClipPath();
 			// Both clips save the canvas state while this element's transform is

@@ -58,6 +58,7 @@ const {captions} = parseSrt({input});
 ### `input`
 
 The contents of a `.srt` file as a `string`.
+Separate numbered cues with a blank line. Without one, the parser treats the next cue number and timing line as part of the current caption's text.
 
 ### `strict`?<AvailableFrom v="4.0.530" />
 
