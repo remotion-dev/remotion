@@ -686,6 +686,30 @@ export const getPasteEffectPropTarget = ({
 	};
 };
 
+// The source key of a layer changes with its effects, while the selection keeps
+// the key from when it was made.
+const withCurrentSourceKeys = (
+	selections: readonly TimelineSelection[],
+	tracks: readonly EditorLayer[],
+): TimelineSelection[] =>
+	selections.map((selection) => {
+		if (selection.type === 'guide') return selection;
+
+		const [track] = findEditorLayers({
+			layers: tracks,
+			nodePathInfos: [selection.nodePathInfo],
+		});
+		return track?.nodePathInfo
+			? {
+					...selection,
+					nodePathInfo: {
+						...selection.nodePathInfo,
+						sequenceSubscriptionKey: track.nodePathInfo.sequenceSubscriptionKey,
+					},
+				}
+			: selection;
+	});
+
 const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 	const calculateTimeline = useTimelineCalculator();
 	const keybindings = useKeybinding();
@@ -726,25 +750,9 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 					sequences,
 					overrideIdsToNodePaths: overrideIdToNodePathMappings,
 				});
-				const selectedItems = currentSelection.current.selectedItems.map(
-					(selection) => {
-						if (selection.type === 'guide') return selection;
-
-						const [track] = findEditorLayers({
-							layers: tracks,
-							nodePathInfos: [selection.nodePathInfo],
-						});
-						return track?.nodePathInfo
-							? {
-									...selection,
-									nodePathInfo: {
-										...selection.nodePathInfo,
-										sequenceSubscriptionKey:
-											track.nodePathInfo.sequenceSubscriptionKey,
-									},
-								}
-							: selection;
-					},
+				const selectedItems = withCurrentSourceKeys(
+					currentSelection.current.selectedItems,
+					tracks,
 				);
 				if (selectedItems.length === 0) {
 					return;
@@ -963,7 +971,13 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 			event: 'keydown',
 			action: 'cutEffects',
 			callback: (e) => {
-				const {selectedItems} = currentSelection.current;
+				const selectedItems = withCurrentSourceKeys(
+					currentSelection.current.selectedItems,
+					calculateTimeline({
+						sequences: sequencesRef.current,
+						overrideIdsToNodePaths: overrideIdToNodePathMappingsRef.current,
+					}).tracks,
+				);
 				if (selectedItems.length === 0) {
 					return;
 				}
@@ -1037,9 +1051,8 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 				return;
 			}
 
-			const {selectedItems} = currentSelection.current;
 			if (
-				selectedItems.length === 0 ||
+				currentSelection.current.selectedItems.length === 0 ||
 				e.clipboardData === null ||
 				hasClipboardFigmaPayload(e.clipboardData) ||
 				hasClipboardImage(e.clipboardData) ||
@@ -1060,6 +1073,10 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 				sequences,
 				overrideIdsToNodePaths: overrideIdToNodePathMappings,
 			});
+			const selectedItems = withCurrentSourceKeys(
+				currentSelection.current.selectedItems,
+				tracks,
+			);
 			const timelinePosition = getCurrentFrame();
 			Promise.resolve()
 				.then(() => {

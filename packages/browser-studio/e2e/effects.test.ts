@@ -472,13 +472,12 @@ test('effects are copied, cut and pasted', async ({context, page}) => {
 	await context.grantPermissions(['clipboard-read', 'clipboard-write']);
 	const file = "/project/src/Editor's cut/Clipboard.tsx";
 	const effects: Record<string, string[]> = {
-		Shared: ['invert({})', 'contrast({amount: 1.5})'],
+		Shared: ['invert({})', 'brightness({amount: 0.5})'],
 		Source: ['brightness({amount: 0.25})'],
 		Target: [],
 	};
 	const getSource = () => `import React from 'react';
 import {brightness} from '@remotion/effects/brightness';
-import {contrast} from '@remotion/effects/contrast';
 import {invert} from '@remotion/effects/invert';
 import {Sequence, Solid, Track} from 'remotion';
 
@@ -516,6 +515,14 @@ ${['Source', 'Target'].map((name) => element('Solid', solid(name), effects[name]
 				),
 			)
 			.toBe(getSource());
+	// The clipboard is written after the key press.
+	const copy = async (text: string) => {
+		await page.keyboard.press('ControlOrMeta+c');
+		await expect
+			.poll(() => page.evaluate(() => navigator.clipboard.readText()))
+			.toContain(text);
+	};
+
 	await page.addInitScript(
 		(files) => {
 			(
@@ -567,11 +574,45 @@ export const RemotionRoot = () => (
 		await rows.first().click();
 		await rows.last().click({modifiers: ['ControlOrMeta']});
 		await page.keyboard.press('ControlOrMeta+x');
-		effects.Shared = ['contrast({amount: 1.5})'];
+		effects.Shared = ['brightness({amount: 0.5})'];
 		await expectSource();
 		await clip(studio, 'Target').click();
 		await page.keyboard.press('ControlOrMeta+v');
 		effects.Target = ['brightness({amount: 0.25})', 'invert({})'];
+		await expectSource();
+	});
+
+	await test.step('a selection stays usable after the effects of its layer changed', async () => {
+		await inspectorEffect(studio, 'brightness()').click();
+		await copy('"value":0.25');
+		await page.keyboard.press('ControlOrMeta+v');
+		const [brightness, invert] = effects.Target;
+		effects.Target = [brightness, invert, brightness];
+		await expectSource();
+		await page.keyboard.press('ControlOrMeta+x');
+		effects.Target = [invert, brightness];
+		await expectSource();
+		await clip(studio, 'Shared').first().click();
+		await inspectorEffect(studio, 'brightness()').click();
+		await copy('"value":0.5');
+		await clip(studio, 'Target').click();
+		await page.keyboard.press('ControlOrMeta+v');
+		effects.Target = [invert, brightness, 'brightness({amount: 0.5})'];
+		await expectSource();
+
+		const amount = studio
+			.locator('section[aria-label="Effects"]')
+			.getByText('Amount', {exact: true});
+		await clip(studio, 'Shared').first().click();
+		await amount.click();
+		await copy('"effect-prop"');
+		await clip(studio, 'Target').click();
+		await amount.nth(1).click();
+		await page.keyboard.press('ControlOrMeta+z');
+		effects.Target = [invert, brightness];
+		await expectSource();
+		await page.keyboard.press('ControlOrMeta+v');
+		effects.Target = [invert, 'brightness({amount: 0.5})'];
 		await expectSource();
 	});
 });
