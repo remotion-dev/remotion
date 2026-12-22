@@ -865,7 +865,10 @@ test('pixelDissolve() smoothly fades to full transparency with feather', async (
 });
 
 test('a pooled blur keeps its upload texture across frames', async (t) => {
-	if (!(await navigator.gpu?.requestAdapter())) {
+	if (
+		!(await Internals.getGpuDevice()) ||
+		!GPUCanvasContext.prototype.getConfiguration
+	) {
 		t.skip();
 		return;
 	}

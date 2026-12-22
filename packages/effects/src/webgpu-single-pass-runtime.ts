@@ -5,7 +5,10 @@ import {
 	EFFECT_COORDINATES_WGSL,
 	writeEffectGeometry,
 } from './effect-coordinates.js';
-import {getSharedWebGpuResources} from './shared-webgpu-resources.js';
+import {
+	canShareCanvasTexture,
+	getSharedWebGpuResources,
+} from './shared-webgpu-resources.js';
 
 export type WebGpuSinglePassState = {
 	readonly context: GPUCanvasContext;
@@ -542,8 +545,7 @@ export const applyWebGpuSinglePass = (
 		// Bridges to other backends, effect source observers and the chain's
 		// output still read the canvas, so it is always written.
 		const output = state.context.getCurrentTexture();
-		// Another effect may have reconfigured this pooled canvas since setup.
-		if (link && (output.usage & GPUTextureUsage.TEXTURE_BINDING) !== 0) {
+		if (link && !link.final && canShareCanvasTexture(state.context, output)) {
 			link.outputTexture = output;
 		}
 

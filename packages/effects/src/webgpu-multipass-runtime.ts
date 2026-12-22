@@ -4,7 +4,10 @@ import {
 	type EffectGeometryBuffer,
 	writeEffectGeometry,
 } from './effect-coordinates.js';
-import {getSharedWebGpuResources} from './shared-webgpu-resources.js';
+import {
+	canShareCanvasTexture,
+	getSharedWebGpuResources,
+} from './shared-webgpu-resources.js';
 import {WEBGPU_SINGLE_PASS_VERTEX} from './webgpu-single-pass-runtime.js';
 
 export const WEBGPU_MULTIPASS_BINDINGS = /* wgsl */ `
@@ -212,8 +215,7 @@ export const applyWebGpuMultipass = ({
 	}
 
 	const output = state.context.getCurrentTexture();
-	// Another effect may have reconfigured this pooled canvas since setup.
-	if (link && (output.usage & GPUTextureUsage.TEXTURE_BINDING) !== 0) {
+	if (link && !link.final && canShareCanvasTexture(state.context, output)) {
 		link.outputTexture = output;
 	}
 

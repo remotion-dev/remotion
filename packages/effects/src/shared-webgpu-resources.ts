@@ -34,3 +34,15 @@ export const getSharedWebGpuResources = <T>({
 	resources.set(key, shared);
 	return shared;
 };
+
+export const canShareCanvasTexture = (
+	context: GPUCanvasContext,
+	texture: GPUTexture,
+): boolean => {
+	if ((texture.usage & GPUTextureUsage.TEXTURE_BINDING) === 0) return false;
+
+	// A pooled canvas may have been reconfigured by another effect. Sampling
+	// bypasses the alpha and color conversions performed by a canvas upload.
+	const config = context.getConfiguration?.();
+	return config?.alphaMode === 'premultiplied' && config.colorSpace === 'srgb';
+};
