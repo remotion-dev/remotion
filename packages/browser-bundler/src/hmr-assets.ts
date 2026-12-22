@@ -5,7 +5,7 @@ export type BrowserHmrAsset = {
 
 export type BrowserHmrBridge = {
 	getManifest: (name: string) => Promise<object | undefined>;
-	resolveScriptUrl: (name: string, script?: HTMLScriptElement) => string;
+	resolveScriptUrl: (name: string, script: HTMLScriptElement) => string;
 };
 
 const getAssetName = (nameOrUrl: string) => {
@@ -102,7 +102,7 @@ export const createBrowserHmrAssetManager = ({
 				throw new Error(`Missing browser HMR asset: ${assetName}`);
 			}
 
-			asset.script = script ?? null;
+			asset.script = script;
 			asset.objectUrl ??= createObjectUrl(
 				new Blob([asset.content], {type: 'text/javascript'}),
 			);
