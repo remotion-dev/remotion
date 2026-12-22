@@ -40,7 +40,19 @@ const Ellipsis = () => {
 						}}
 					>
 						{kind === 'inline' || kind === 'inline-block' ? (
-							<span>{title}</span>
+							<span
+								style={
+									kind === 'inline-block'
+										? {
+												backgroundColor: '#a93260',
+												borderRadius: 10,
+												...{cornerShape: 'bevel'},
+											}
+										: undefined
+								}
+							>
+								{title}
+							</span>
 						) : kind === 'link' ? (
 							<a href="#title" style={{color: 'white'}}>
 								{title}
