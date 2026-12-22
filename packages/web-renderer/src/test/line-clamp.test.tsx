@@ -1,6 +1,7 @@
 import '../symbol-dispose';
 import {test, expect} from 'vitest';
 import {server} from 'vitest/browser';
+import {drawTextWithSvg} from '../drawing/text/draw-text-with-svg';
 import {hasClampedLines} from '../drawing/text/has-clamped-lines';
 import {expectNativePixels} from './expect-native-pixels';
 import {lineClamp} from './fixtures/text/line-clamp';
@@ -30,6 +31,37 @@ test.runIf(server.browser === 'chromium')(
 			expect(hasClampedLines(node, getComputedStyle(node))).toBe(true);
 		} finally {
 			node.remove();
+		}
+	},
+);
+
+test.runIf(server.browser === 'chromium')(
+	'keeps the backdrop behind a filtered run in a clamped caption',
+	async () => {
+		const block = document.createElement('div');
+		block.style.cssText =
+			'width:120px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;font:24px Arial';
+		const span = document.createElement('span');
+		span.textContent =
+			'A long caption that wraps over a contrasting background';
+		block.append(span);
+		document.body.append(block);
+		try {
+			const draw = () =>
+				drawTextWithSvg({
+					block,
+					rootElement: document.body,
+					precedingFloats: new WeakMap(),
+					parentRect: block.getBoundingClientRect(),
+					contextToDraw: new OffscreenCanvas(120, 48).getContext('2d')!,
+					overflow: null,
+					snapTranslation: null,
+				});
+			expect(await draw()).toBe(true);
+			span.style.backdropFilter = 'invert(1)';
+			expect(await draw()).toBe(false);
+		} finally {
+			block.remove();
 		}
 	},
 );
