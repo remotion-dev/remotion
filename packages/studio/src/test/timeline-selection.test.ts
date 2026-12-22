@@ -1156,6 +1156,7 @@ test('copying effect keyframes in a parent with a playbackRate callback uses the
 		[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
 			durationDependentKeyframes: null,
 			canUpdate: true,
+			effectsSource: 'editable',
 			props: {},
 			effects: [
 				{
@@ -6559,6 +6560,7 @@ test('UV handles in a parent with a playbackRate callback use the parent clock',
 		[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
 			durationDependentKeyframes: null,
 			canUpdate: true,
+			effectsSource: 'editable',
 			props: {},
 			effects: [
 				{
@@ -8830,6 +8832,7 @@ test('Deleting selected keyframes ignores selected easings', async () => {
 		[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
 			durationDependentKeyframes: null,
 			canUpdate: true,
+			effectsSource: 'editable',
 			props: {
 				opacity: {
 					status: 'keyframed',

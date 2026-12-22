@@ -72,6 +72,7 @@ const initial: CanUpdateSequencePropsResponse = {
 		},
 	},
 	effects: [],
+	effectsSource: 'editable',
 	durationDependentKeyframes: null,
 };
 
