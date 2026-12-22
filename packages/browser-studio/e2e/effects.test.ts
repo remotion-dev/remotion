@@ -107,7 +107,11 @@ const readPixels = (studio: FrameLocator) =>
 			}),
 		);
 
-const openLayers = async (page: Page) => {
+const openLayers = async (
+	page: Page,
+	layersSource = makeSource(initial),
+	firstLayer = 'Single',
+) => {
 	await page.addInitScript(
 		(files) => {
 			(
@@ -124,13 +128,13 @@ export const RemotionRoot = () => (
 	<Composition id="Layers" component={Layers} durationInFrames={100} fps={30} width={1280} height={720} />
 );
 `,
-			'/project/src/Layers.tsx': makeSource(initial),
+			'/project/src/Layers.tsx': layersSource,
 		},
 	);
 	await page.goto('/');
 	const studio = page.frameLocator('iframe');
 	await studio.locator('[data-compname="Layers"]').click();
-	await expect(clip(studio, 'Single')).toBeVisible();
+	await expect(clip(studio, firstLayer)).toBeVisible();
 	return studio;
 };
 
@@ -145,6 +149,38 @@ const pressAndMove = async (
 	await page.mouse.move(from.x, from.y - 5, {steps: 3});
 	await page.mouse.move(to.x, to.y, {steps: 8});
 	await page.mouse.move(to.x, to.y);
+};
+
+const layerRow = (studio: FrameLocator, name: string) =>
+	studio
+		.locator('[data-remotion-sequence-reorder-row]')
+		.getByText(name, {exact: true});
+
+const dropEffect = (
+	target: ReturnType<FrameLocator['locator']>,
+	effect: {name: string; config: Record<string, unknown>},
+) => {
+	const {mimeType, payload} = StudioProtocolInternals.makeDragData({
+		type: 'effect',
+		importPath: `@remotion/effects/${effect.name}`,
+		...effect,
+	});
+	return target.evaluate(
+		(dropTarget, data) => {
+			const dataTransfer = new DataTransfer();
+			dataTransfer.setData(data.mimeType, data.payload);
+			for (const type of ['dragenter', 'dragover', 'drop']) {
+				dropTarget.dispatchEvent(
+					new DragEvent(type, {
+						bubbles: true,
+						cancelable: true,
+						dataTransfer,
+					}),
+				);
+			}
+		},
+		{mimeType, payload},
+	);
 };
 
 const rowPoint = async (locator: ReturnType<FrameLocator['locator']>) => {
@@ -336,6 +372,147 @@ test('effects of several layers are deleted and reordered', async ({page}) => {
 	});
 });
 
+test('effects that the source does not let change are not offered for editing', async ({
+	page,
+}) => {
+	const source = `import React from 'react';
+import {blur} from '@remotion/effects/blur';
+import {brightness} from '@remotion/effects/brightness';
+import {invert} from '@remotion/effects/invert';
+import {Solid} from 'remotion';
+
+const shared = [brightness({amount: 0.5})];
+const rest = {};
+
+export const Layers: React.FC = () => (
+	<>
+		<Solid name="Spread" width={100} height={100} color="black" effects={[invert({}), ...shared, blur({radius: 2})]} />
+		<Solid name="SpreadAfter" width={100} height={100} color="black" effects={[invert({})]} {...rest} />
+		<Solid name="SharedArray" width={100} height={100} color="black" effects={shared} />
+	</>
+);
+`;
+	const studio = await openLayers(page, source, 'Spread');
+	const addEffect = studio.getByRole('button', {
+		name: 'Add effect',
+		exact: true,
+	});
+
+	await test.step('Add effect is disabled for effects after a spread and for a shared array', async () => {
+		await clip(studio, 'Spread').click();
+		await expect(addEffect).toBeEnabled();
+		const expectAddEffectTooltip = (text: string) =>
+			expect(async () => {
+				const box = await addEffect.boundingBox();
+				if (!box) throw new Error('Expected the Add effect button');
+				await page.mouse.move(0, 0);
+				await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+				await expect(studio.getByRole('tooltip')).toHaveText(text, {
+					timeout: 2000,
+				});
+			}).toPass();
+
+		await clip(studio, 'SpreadAfter').click();
+		await expect(addEffect).toBeDisabled();
+		await expectAddEffectTooltip(
+			'Effects cannot be added because a spread after them may override them',
+		);
+		await clip(studio, 'SharedArray').click();
+		await expect(addEffect).toBeDisabled();
+		await expectAddEffectTooltip(
+			'Effects can only be added to an inline array in the code',
+		);
+		await page.mouse.move(0, 0);
+	});
+
+	await test.step('a selection that includes an effect from a spread is not dragged, a movable effect is', async () => {
+		await clip(studio, 'Spread').click();
+		await page.keyboard.press('e');
+		await page.keyboard.press('Escape');
+		await studio
+			.locator('[aria-label="Expand Effects section"]')
+			.first()
+			.click();
+		await timelineEffect(studio, 'brightness()').click();
+		await timelineEffect(studio, 'blur()').click({
+			modifiers: ['ControlOrMeta'],
+		});
+		const from = await rowPoint(timelineEffect(studio, 'blur()'));
+		const to = await rowPoint(timelineEffect(studio, 'invert()'));
+		await pressAndMove(page, from, {x: to.x, y: to.top + 3});
+		await expect(
+			studio.locator('[data-remotion-effect-drop-indicator]'),
+		).toHaveCount(0);
+		await page.mouse.up();
+
+		await timelineEffect(studio, 'blur()').click();
+		await pressAndMove(page, from, {x: to.x, y: to.top + 3});
+		await page.mouse.up();
+		await expect
+			.poll(async () => (await readSource(page)).replace(/\s+/g, ''))
+			.toContain('effects={[blur({radius:2}),invert({}),...shared]}');
+	});
+
+	await test.step('menus, the e key and drops do not add an effect to a shared array', async () => {
+		const menuItem = studio.locator(
+			'.__remotion-studio-menu-item[aria-label="Add effect"]',
+		);
+		const canvasDropTarget = studio.locator(
+			'polygon[data-remotion-lut-effect-drop-target="true"]',
+		);
+		const contrast = {name: 'contrast', config: {amount: 1.6}};
+
+		await layerRow(studio, 'SharedArray').click({button: 'right'});
+		await expect(menuItem).toHaveAttribute('aria-disabled', 'true');
+		await page.keyboard.press('Escape');
+
+		await clip(studio, 'Spread').click();
+		await expect(canvasDropTarget).toHaveCount(1);
+		await clip(studio, 'SharedArray').click();
+		await expect(canvasDropTarget).toHaveCount(0);
+
+		const box = await studio
+			.locator('.remotion-studio-composition-container canvas')
+			.last()
+			.boundingBox();
+		if (!box) throw new Error('Expected the layer SharedArray on the canvas');
+		await page.mouse.click(box.x + 20, box.y + 20, {button: 'right'});
+		await expect(menuItem).toHaveAttribute('aria-disabled', 'true');
+		await page.keyboard.press('Escape');
+
+		await clip(studio, 'SharedArray').click();
+		await page.keyboard.press('e');
+		await expect(studio.getByText('00:03.09', {exact: true})).toBeVisible();
+
+		await dropEffect(layerRow(studio, 'Spread'), contrast);
+		await expect
+			.poll(async () => (await readSource(page)).replace(/\s+/g, ''))
+			.toContain('...shared,contrast({amount:1.6})]}');
+		const sourceBeforeRefusedDrop = await readSource(page);
+		await dropEffect(layerRow(studio, 'SharedArray'), contrast);
+		await page.waitForTimeout(1000);
+		expect(
+			await studio.getByText('Effects must be an inline array').count(),
+		).toBe(0);
+		expect(await readSource(page)).toBe(sourceBeforeRefusedDrop);
+
+		await studio
+			.locator('[data-remotion-sequence-reorder-row]')
+			.filter({hasText: 'SharedArray'})
+			.getByRole('button', {name: 'Expand track properties'})
+			.click();
+		await studio.getByText('Effects', {exact: true}).last().click();
+		await expect(
+			studio.getByText(
+				'Effects can only be added to an inline array in the code',
+			),
+		).toBeVisible();
+		expect(
+			await studio.getByRole('textbox', {name: 'Search effects'}).count(),
+		).toBe(0);
+	});
+});
+
 test('effects are added from menus, drops and agents', async ({page}) => {
 	await page.addInitScript(() => {
 		const tools = new Map<string, unknown>();
@@ -357,39 +534,9 @@ test('effects are added from menus, drops and agents', async ({page}) => {
 	const menuItem = studio.locator(
 		'.__remotion-studio-menu-item[aria-label="Add effect"]',
 	);
-	const layerRow = (name: string) =>
-		studio
-			.locator('[data-remotion-sequence-reorder-row]')
-			.getByText(name, {exact: true});
-	const drop = (
-		target: ReturnType<FrameLocator['locator']>,
-		effect: {name: string; config: Record<string, unknown>},
-	) => {
-		const {mimeType, payload} = StudioProtocolInternals.makeDragData({
-			type: 'effect',
-			importPath: `@remotion/effects/${effect.name}`,
-			...effect,
-		});
-		return target.evaluate(
-			(dropTarget, data) => {
-				const dataTransfer = new DataTransfer();
-				dataTransfer.setData(data.mimeType, data.payload);
-				for (const type of ['dragenter', 'dragover', 'drop']) {
-					dropTarget.dispatchEvent(
-						new DragEvent(type, {
-							bubbles: true,
-							cancelable: true,
-							dataTransfer,
-						}),
-					);
-				}
-			},
-			{mimeType, payload},
-		);
-	};
 
 	await test.step('the menu of a layer in the timeline opens the picker', async () => {
-		await layerRow('Single').click({button: 'right'});
+		await layerRow(studio, 'Single').click({button: 'right'});
 		await expect(menuItem).not.toHaveAttribute('aria-disabled', 'true');
 		await menuItem.click();
 		await expect(search).toBeFocused();
@@ -411,14 +558,17 @@ test('effects are added from menus, drops and agents', async ({page}) => {
 	});
 
 	await test.step('an effect dropped on a layer in the timeline is added', async () => {
-		await drop(layerRow('Single'), {name: 'contrast', config: {amount: 1.6}});
+		await dropEffect(layerRow(studio, 'Single'), {
+			name: 'contrast',
+			config: {amount: 1.6},
+		});
 		state.single = [...initial.single, 'contrast({amount: 1.6})'];
 		await expectSource();
 	});
 
 	await test.step('an effect dropped on the outline of a layer is added', async () => {
 		await clip(studio, 'Child').click();
-		await drop(
+		await dropEffect(
 			studio.locator('polygon[data-remotion-lut-effect-drop-target="true"]'),
 			{name: 'contrast', config: {amount: 1.6}},
 		);
@@ -455,7 +605,7 @@ test('effects are added from menus, drops and agents', async ({page}) => {
 	});
 
 	await test.step('an effect added to an element without effects wraps it in <HtmlInCanvas>', async () => {
-		await layerRow('Plain').click();
+		await layerRow(studio, 'Plain').click();
 		await page.keyboard.press('e');
 		await search.fill('contrast');
 		await page.keyboard.press('Enter');

@@ -7,6 +7,7 @@ import {
 
 const previous: CanUpdateSequencePropsResponse = {
 	durationDependentKeyframes: null,
+	effectsSource: 'editable',
 	canUpdate: true,
 	props: {
 		scale: {

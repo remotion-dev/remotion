@@ -119,6 +119,7 @@ const getBorderRadiusFields = (
 		propStatuses: {
 			[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
 				durationDependentKeyframes: null,
+				effectsSource: 'editable',
 				canUpdate: true,
 				props,
 				effects: [],
@@ -135,6 +136,7 @@ test('getEffectFieldsToShow uses the active enum variant', () => {
 		propStatuses: {
 			[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
 				durationDependentKeyframes: null,
+				effectsSource: 'editable',
 				canUpdate: true,
 				props: {},
 				effects: [
@@ -204,6 +206,7 @@ test('getEffectFieldsToShow sizes array fields from the current value', () => {
 		propStatuses: {
 			[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
 				durationDependentKeyframes: null,
+				effectsSource: 'editable',
 				canUpdate: true,
 				props: {},
 				effects: [

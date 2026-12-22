@@ -23,6 +23,7 @@ import {
 	WHITE,
 	WHITE_ALPHA_06,
 } from '../helpers/colors';
+import {getEffectsSource} from '../helpers/get-effects-source';
 import {
 	FOCUS_VISIBLE_ONLY_CLASS_NAME,
 	HOVERABLE_CLASS_NAME,
@@ -268,6 +269,9 @@ export const EffectPicker: React.FC<{
 	const propStatuses = useContext(
 		Internals.VisualModePropStatusesSubscriptionContext,
 	);
+	const {propStatuses: visualModePropStatuses} = useContext(
+		Internals.VisualModePropStatusesContext,
+	);
 	const {previewServerState} = useContext(StudioServerConnectionCtx);
 	const {selectItems} = useTimelineSelection();
 	const addEffect = useAddEffect();
@@ -280,12 +284,23 @@ export const EffectPicker: React.FC<{
 		[nodePathInfo, selectItems],
 	);
 	const track = useTrackForSelection(selection);
+	const effectAddition =
+		track === null
+			? null
+			: getEffectAddition({
+					sequence: track.sequence,
+					nodePathInfo,
+					effectsSource: getEffectsSource(
+						visualModePropStatuses,
+						nodePathInfo.sequenceSubscriptionKey,
+					),
+				});
 	const canAddEffects =
 		previewServerState.type === 'connected' &&
 		isStudioSelectionEnabled() &&
 		canUseEffectOperations() &&
 		track !== null &&
-		getEffectAddition({sequence: track.sequence, nodePathInfo}).canAdd;
+		effectAddition?.canAdd === true;
 	const runtimeValues =
 		canAddEffects && nodePathInfo.supportsEffects
 			? (track?.sequence.controls?.runtimeValues ?? null)
@@ -581,7 +596,17 @@ export const EffectPicker: React.FC<{
 	}
 
 	if (!canAddEffects) {
-		return <InspectorMessage>Adding effects is unavailable</InspectorMessage>;
+		return (
+			<InspectorMessage>
+				{effectAddition?.canAdd === false &&
+				effectAddition.reason === 'effects-not-inline'
+					? 'Effects can only be added to an inline array in the code'
+					: effectAddition?.canAdd === false &&
+						  effectAddition.reason === 'overridden-by-spread'
+						? 'Effects cannot be added because a spread after them may override them'
+						: 'Adding effects is unavailable'}
+			</InspectorMessage>
+		);
 	}
 
 	return (

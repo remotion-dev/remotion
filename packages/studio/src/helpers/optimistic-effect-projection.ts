@@ -166,6 +166,7 @@ export const projectEffectPropStatuses = (
 			canUpdate: true,
 			props: {},
 			effects: [],
+			effectsSource: 'editable',
 			durationDependentKeyframes: null,
 		};
 	const cached = projectionCache.get(propStatuses)?.get(snapshot);
