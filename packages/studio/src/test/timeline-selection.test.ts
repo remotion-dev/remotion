@@ -8609,6 +8609,29 @@ test('Deleting selected keyframes ignores selected easings', async () => {
 		['controls', 'opacity'],
 	);
 	const nodePath = opacityNodePathInfo.sequenceSubscriptionKey;
+	const propStatuses = {
+		[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
+			durationDependentKeyframes: null,
+			canUpdate: true,
+			props: {
+				opacity: {
+					status: 'keyframed',
+					keyframeSyntax: 'expression',
+					keyframeDisplayOffsetAdjustment: null,
+					interpolationFunction: 'interpolate',
+					keyframes: [
+						{frame: 12, value: 0},
+						{frame: 24, value: 1},
+					],
+					easing: [{type: 'linear'}],
+					clamping: {left: 'clamp', right: 'clamp'},
+					posterize: undefined,
+					output: undefined,
+				},
+			},
+			effects: [],
+		},
+	} satisfies PropStatuses;
 	const fetchCalls: unknown[] = [];
 	const previousFetch = globalThis.fetch;
 	globalThis.fetch = ((input, init) => {
@@ -8650,7 +8673,7 @@ test('Deleting selected keyframes ignores selected easings', async () => {
 			deleteKeyframes,
 			clientId: 'client',
 			confirm: () => Promise.resolve(true),
-			propStatuses: {},
+			propStatuses,
 			timelinePosition: 0,
 		});
 
@@ -8666,7 +8689,7 @@ test('Deleting selected keyframes ignores selected easings', async () => {
 							key: 'opacity',
 							frame: 12,
 							schema,
-							valueWhenLastKeyframeDeleted: null,
+							valueWhenLastKeyframeDeleted: 0,
 						},
 					],
 					effectKeyframes: [],
