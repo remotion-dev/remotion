@@ -230,7 +230,7 @@ const effectStatusToSnapshot = (
 	effect: CopyableEffectStatus,
 	videoConfigValues: VideoConfigValues | null,
 ): EffectClipboardSnapshot | null => {
-	if (effect.importPath === null) {
+	if (effect.importPath === null || effect.hasUnlistedParams) {
 		return null;
 	}
 

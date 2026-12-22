@@ -166,6 +166,7 @@ const makePropStatuses = (
 				effectIndex: 0,
 				callee: 'blur',
 				importPath: null,
+				hasUnlistedParams: false,
 				props: {
 					amount: makeKeyframedStatus(),
 				},

@@ -181,6 +181,21 @@ const resolveEffectImport = ({
 	return {callee: fallbackCallee, importPath: null};
 };
 
+export const hasUnlistedParams = (
+	params: ObjectExpression,
+	keys: readonly string[],
+): boolean =>
+	params.properties.some(
+		(property) =>
+			property.type !== 'ObjectProperty' ||
+			property.computed ||
+			!keys.some(
+				(key) =>
+					(property.key.type === 'Identifier' && property.key.name === key) ||
+					(property.key.type === 'StringLiteral' && property.key.value === key),
+			),
+	);
+
 const getPropsFromObjectExpression = ({
 	ast,
 	objExpr,
@@ -299,6 +314,7 @@ export const computeEffectPropStatus = ({
 			importPath: effectImport.importPath,
 			effectIndex,
 			props: emptyProps,
+			hasUnlistedParams: false,
 		};
 	}
 
@@ -324,6 +340,7 @@ export const computeEffectPropStatus = ({
 		callee: effectImport.callee,
 		importPath: effectImport.importPath,
 		props: resolvedProps,
+		hasUnlistedParams: hasUnlistedParams(firstArg as ObjectExpression, keys),
 	};
 };
 

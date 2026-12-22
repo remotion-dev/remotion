@@ -1059,3 +1059,26 @@ test('default prop enum serialization shares node lookup, insertion, and spread 
 		}
 	}
 });
+
+test('params that an effect gets from elsewhere are reported', () => {
+	for (const [params, hasUnlistedParams] of [
+		['{radius: 1}', false],
+		["{'radius': 1}", false],
+		['{...shared, radius: 1}', true],
+		['{radius: 1, quality: 2}', true],
+		['{[radius]: 1}', true],
+	] as const) {
+		const project = makeProject();
+		project.files[filePath] = `import {Solid} from 'remotion';
+import {blur} from '@remotion/effects/blur';
+export const Video = () => <Solid effects={[blur(${params})]} />;
+`;
+		const [effect] = getNodeProps({
+			project,
+			node: findNode(project, 'Solid'),
+			keys: [],
+			effectKeys: [['radius']],
+		}).effects;
+		expect(effect, params).toMatchObject({canUpdate: true, hasUnlistedParams});
+	}
+});

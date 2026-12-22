@@ -142,6 +142,7 @@ test('getEffectFieldsToShow uses the active enum variant', () => {
 						canUpdate: true,
 						callee: 'halftone',
 						importPath: null,
+						hasUnlistedParams: false,
 						effectIndex: 0,
 						props: {
 							colorMode: {
@@ -210,6 +211,7 @@ test('getEffectFieldsToShow sizes array fields from the current value', () => {
 						canUpdate: true,
 						callee: 'starburst',
 						importPath: null,
+						hasUnlistedParams: false,
 						effectIndex: 0,
 						props: {
 							colors: {

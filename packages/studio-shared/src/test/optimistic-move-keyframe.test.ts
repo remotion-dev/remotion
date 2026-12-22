@@ -32,6 +32,7 @@ const previous: CanUpdateSequencePropsResponse<number> = {
 			effectIndex: 0,
 			callee: 'blur',
 			importPath: null,
+			hasUnlistedParams: false,
 			props: {
 				amount: {
 					status: 'keyframed',

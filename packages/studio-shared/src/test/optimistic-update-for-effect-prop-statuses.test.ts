@@ -25,6 +25,7 @@ test('optimisticUpdateForEffectPropStatuses updates the matching effect prop', (
 				},
 				callee: 'tint',
 				importPath: null,
+				hasUnlistedParams: false,
 			},
 		],
 	};
@@ -105,6 +106,7 @@ test('optimisticUpdateForEffectPropStatuses applies when effect props are unset 
 				effectIndex: 0,
 				callee: 'tint',
 				importPath: null,
+				hasUnlistedParams: false,
 				props: {
 					amount: {
 						status: 'static',

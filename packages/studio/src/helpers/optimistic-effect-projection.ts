@@ -174,6 +174,7 @@ export const projectEffectPropStatuses = (
 					callee:
 						item.definition.type.split('/').at(-1) ?? item.definition.label,
 					importPath: null,
+					hasUnlistedParams: false,
 					effectIndex,
 					props: {
 						...Object.fromEntries(

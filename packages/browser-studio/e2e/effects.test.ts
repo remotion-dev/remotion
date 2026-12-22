@@ -476,6 +476,7 @@ test('effects are copied, cut and pasted', async ({context, page}) => {
 		Source: ['brightness({amount: 0.25})'],
 		Target: [],
 		RootImport: ['zigzag({})'],
+		Spread: ['brightness({...shared})'],
 		BlueDots: ["halftone({dotColor: 'blue'})"],
 		RedDots: ["halftone({dotColor: 'red'})"],
 	};
@@ -490,6 +491,8 @@ const Shared: React.FC = () => (
 ${element('Solid', solid('Shared'), effects.Shared, '\t')}
 );
 
+const shared = {amount: 0.75};
+
 export const Clipboard: React.FC = () => (
 	<>
 		<Track name="Top">
@@ -502,7 +505,7 @@ export const Clipboard: React.FC = () => (
 				<Shared />
 			</Sequence>
 		</Track>
-${['Source', 'Target', 'RootImport', 'BlueDots', 'RedDots'].map((name) => element('Solid', solid(name), effects[name], '\t\t')).join('\n')}
+${['Source', 'Target', 'RootImport', 'Spread', 'BlueDots', 'RedDots'].map((name) => element('Solid', solid(name), effects[name], '\t\t')).join('\n')}
 	</>
 );
 `;
@@ -576,6 +579,14 @@ export const RemotionRoot = () => (
 		await expect(
 			studio.getByText(
 				'Cannot copy effects because the import of one of them is not supported',
+			),
+		).toBeVisible();
+		await clip(studio, 'Spread').click();
+		await inspectorEffect(studio, 'brightness()').click();
+		await page.keyboard.press('ControlOrMeta+x');
+		await expect(
+			studio.getByText(
+				'Cannot cut effects because one of them contains values that cannot be copied',
 			),
 		).toBeVisible();
 		await expectSource();

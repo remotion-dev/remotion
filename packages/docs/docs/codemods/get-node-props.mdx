@@ -85,6 +85,8 @@ The two options are inspected independently. For `linearTiming({durationInFrames
 
 An array of effect descriptions. Editable entries include `canUpdate: true`, `effectIndex`, `callee`, `importPath`, and prop statuses. Unsupported entries include `canUpdate: false` and a `reason`. Automatically discovering effects requires an inline array.
 
+`hasUnlistedParams` is `true` for an editable entry if its parameters contain a spread such as `blur({...shared, radius: 5})`, or a parameter that is not listed in its `props`. A parameter that only the spread sets is static with `codeValue: undefined`.
+
 ### durationDependentKeyframes
 
 Always `null` for this function.

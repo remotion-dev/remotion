@@ -499,6 +499,7 @@ test('optimisticAddEffectKeyframe appends a keyframe on the target effect', () =
 				effectIndex: 0,
 				callee: 'tint',
 				importPath: null,
+				hasUnlistedParams: false,
 				props: {
 					amount: {
 						status: 'keyframed',
@@ -556,6 +557,7 @@ test('optimisticAddEffectKeyframe converts a static prop to a single keyframe', 
 				effectIndex: 0,
 				callee: 'tint',
 				importPath: null,
+				hasUnlistedParams: false,
 				props: {
 					amount: {
 						status: 'static',
@@ -606,6 +608,7 @@ test('optimisticAddEffectKeyframe adds a missing prop before keyframing it', () 
 				effectIndex: 0,
 				callee: 'linearProgressiveBlur',
 				importPath: '@remotion/effects/linear-progressive-blur',
+				hasUnlistedParams: false,
 				props: {},
 			},
 		],

@@ -663,6 +663,7 @@ test('moves the keyframes of effects by the same delta', () => {
 		canUpdate: true,
 		callee: 'halftone',
 		importPath: '@remotion/effects/halftone',
+		hasUnlistedParams: false,
 		effectIndex: 0,
 		props: {
 			intensity: makeKeyframes([

@@ -399,6 +399,7 @@ test('queued property undo stays visible when the earlier save response arrives'
 				effectIndex: 0,
 				callee: 'exposure',
 				importPath: null,
+				hasUnlistedParams: false,
 				props: {
 					amount: {
 						status: 'static',
@@ -452,6 +453,7 @@ test('queued property undo stays visible when the earlier save response arrives'
 				effectIndex: 0,
 				callee: 'exposure',
 				importPath: null,
+				hasUnlistedParams: false,
 				props: {
 					amount: {
 						status: 'static',
@@ -753,6 +755,7 @@ test('animated paste and duplication preserve keyframes through settlement', asy
 			effectIndex,
 			callee: 'brightness',
 			importPath: '@remotion/effects/brightness',
+			hasUnlistedParams: false,
 			props: {amount: expected},
 		})),
 	};

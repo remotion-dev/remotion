@@ -798,6 +798,7 @@ test('copying a keyframed effect creates a structured snapshot', () => {
 					canUpdate: true,
 					callee: 'effect',
 					importPath: '@remotion/effect',
+					hasUnlistedParams: false,
 					effectIndex: 0,
 					props: {
 						intensity: {
@@ -904,6 +905,7 @@ test('copying a selected effect prop creates an effect prop payload', () => {
 					canUpdate: true,
 					callee: 'halftone',
 					importPath: '@remotion/effects/halftone',
+					hasUnlistedParams: false,
 					effectIndex: 0,
 					props: {
 						intensity: {
@@ -1161,6 +1163,7 @@ test('copying effect keyframes in a parent with a playbackRate callback uses the
 					canUpdate: true,
 					callee: 'brightness',
 					importPath: '@remotion/effects/brightness',
+					hasUnlistedParams: false,
 					effectIndex: 0,
 					props: {
 						amount: {
@@ -1906,6 +1909,7 @@ test('copying a selected effect easing creates an easing payload', () => {
 					canUpdate: true,
 					callee: 'halftone',
 					importPath: '@remotion/effects/halftone',
+					hasUnlistedParams: false,
 					effectIndex: 0,
 					props: {
 						intensity: {
@@ -1979,6 +1983,7 @@ test('pasting an effect prop targets a matching selected effect', () => {
 					canUpdate: true,
 					callee: 'halftone',
 					importPath: '@remotion/effects/halftone',
+					hasUnlistedParams: false,
 					effectIndex: 1,
 					props: {
 						intensity: {
@@ -2057,6 +2062,7 @@ test('pasting an effect prop targets multiple matching selected effects', () => 
 		canUpdate: true,
 		callee: 'halftone',
 		importPath: '@remotion/effects/halftone',
+		hasUnlistedParams: false,
 		effectIndex: 0,
 		props: {
 			intensity: {
@@ -2175,6 +2181,7 @@ test('pasting an effect prop requires the same effect type and prop key', () => 
 					canUpdate: true,
 					callee: 'blur',
 					importPath: '@remotion/effects/blur',
+					hasUnlistedParams: false,
 					effectIndex: 0,
 					props: {
 						opacity: {
@@ -6292,6 +6299,7 @@ const getUvHandlesForSelectedEffectChild = (selectedFieldKey: string) => {
 					effectIndex: 0,
 					callee: 'testEffect',
 					importPath: null,
+					hasUnlistedParams: false,
 					props: {
 						start: {
 							status: 'static',
@@ -6485,6 +6493,7 @@ test('UV handles are requested for keyframed selected effect props', () => {
 					effectIndex: 0,
 					callee: 'testEffect',
 					importPath: null,
+					hasUnlistedParams: false,
 					props: {
 						position: {
 							status: 'keyframed',
@@ -6575,6 +6584,7 @@ test('UV handles in a parent with a playbackRate callback use the parent clock',
 					effectIndex: 0,
 					callee: 'testEffect',
 					importPath: null,
+					hasUnlistedParams: false,
 					props: {
 						position: {
 							status: 'keyframed',
@@ -8139,6 +8149,7 @@ test('Backspace reset targets selected effect props', () => {
 					canUpdate: true,
 					callee: 'effect',
 					importPath: null,
+					hasUnlistedParams: false,
 					effectIndex: 0,
 					props: {
 						intensity: {
@@ -8220,6 +8231,7 @@ test('Backspace reset targets active enum variant effect props', () => {
 					canUpdate: true,
 					callee: 'effect',
 					importPath: null,
+					hasUnlistedParams: false,
 					effectIndex: 0,
 					props: {
 						colorMode: {
@@ -8294,6 +8306,7 @@ test('Backspace reset targets selected static blur radius with default', () => {
 					canUpdate: true,
 					callee: 'blur',
 					importPath: null,
+					hasUnlistedParams: false,
 					effectIndex: 0,
 					props: {
 						radius: {
@@ -8363,6 +8376,7 @@ test('Backspace reset targets selected keyframed effect props', () => {
 					canUpdate: true,
 					callee: 'effect',
 					importPath: null,
+					hasUnlistedParams: false,
 					effectIndex: 0,
 					props: {
 						intensity: {
@@ -8441,6 +8455,7 @@ test('Backspace reset skips keyframed effect props without defaults', () => {
 					canUpdate: true,
 					callee: 'effect',
 					importPath: null,
+					hasUnlistedParams: false,
 					effectIndex: 0,
 					props: {
 						intensity: {
@@ -8530,6 +8545,7 @@ test('Backspace reset does not apply the rules of layer props to effect props', 
 						canUpdate: true,
 						callee: 'effect',
 						importPath: null,
+						hasUnlistedParams: false,
 						effectIndex: 0,
 						props,
 					},
@@ -8576,6 +8592,7 @@ test('Backspace reset targets mixed selected sequence and effect props', () => {
 					canUpdate: true,
 					callee: 'effect',
 					importPath: null,
+					hasUnlistedParams: false,
 					effectIndex: 0,
 					props: {
 						intensity: {
@@ -8933,6 +8950,7 @@ test('Deleting selected effects skips effects that cannot be deleted', async () 
 					canUpdate: true,
 					callee: 'invert',
 					importPath: '@remotion/effects/invert',
+					hasUnlistedParams: false,
 					effectIndex: 1,
 					props: {},
 				},
@@ -9675,6 +9693,7 @@ test('pending effect copies expose their schema and keyframes before source refr
 					effectIndex: 0,
 					callee: 'test',
 					importPath: '@remotion/effects/test',
+					hasUnlistedParams: false,
 					props: {
 						amount: {
 							status: 'keyframed',
@@ -9697,6 +9716,7 @@ test('pending effect copies expose their schema and keyframes before source refr
 					effectIndex: 1,
 					callee: 'other',
 					importPath: '@remotion/effects/other',
+					hasUnlistedParams: false,
 					props: {},
 				},
 			],
@@ -9849,6 +9869,7 @@ test('selected keyframes are deleted with the video config they were selected wi
 						effectIndex: 0,
 						callee: 'test',
 						importPath: null,
+						hasUnlistedParams: false,
 						props: {size},
 					},
 				],
