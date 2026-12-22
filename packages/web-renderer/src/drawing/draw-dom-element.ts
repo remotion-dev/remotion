@@ -274,13 +274,13 @@ const drawCanvasAtFractionalEdges = (
 	ctx: OffscreenCanvasRenderingContext2D,
 	canvas: HTMLCanvasElement,
 	fit: ObjectFitResult,
-	fractionalFit: boolean,
+	projectedFit: boolean,
 ) => {
 	const m = ctx.getTransform();
 	if (
 		m.a !== m.d ||
 		m.a <= 0 ||
-		(!fractionalFit && (Number.isInteger(m.a) || !Number.isInteger(m.a * 4))) ||
+		(!projectedFit && (Number.isInteger(m.a) || !Number.isInteger(m.a * 4))) ||
 		m.b !== 0 ||
 		m.c !== 0 ||
 		!ctx.imageSmoothingEnabled ||
@@ -301,7 +301,7 @@ const drawCanvasAtFractionalEdges = (
 	const edges = [x, y, x + width, y + height];
 	if (
 		edges.every(Number.isInteger) ||
-		(!fractionalFit && !edges.every((edge) => Number.isInteger(edge * 4)))
+		(!projectedFit && !edges.every((edge) => Number.isInteger(edge * 4)))
 	) {
 		return false;
 	}
@@ -592,10 +592,14 @@ const drawReplacedElement = async ({
 	// Resolve the aspect ratio and percentage position before snapping the
 	// fitted edges. A rounded layout width can move a cover crop by a pixel.
 	const fitSize = canvasLayout ?? dimensions;
-	const fractionalFit =
+	// A parent zoom moves the fitted edges off the layout grid even when
+	// the canvas has whole CSS dimensions. Sample the edge pixel centers
+	// instead of blending the outer rows with the background a second time.
+	const projectedFit =
 		drawable instanceof HTMLCanvasElement &&
 		canvasLayout !== null &&
-		(fitSize.width !== dimensions.width ||
+		(parentZoom ||
+			fitSize.width !== dimensions.width ||
 			fitSize.height !== dimensions.height);
 	const result = calculateObjectFit({
 		quantizePosition: snapImage,
@@ -761,8 +765,8 @@ const drawReplacedElement = async ({
 	}
 
 	if (
-		(chromiumCanvas || fractionalFit) &&
-		drawCanvasAtFractionalEdges(contextToDraw, drawable, result, fractionalFit)
+		(chromiumCanvas || projectedFit) &&
+		drawCanvasAtFractionalEdges(contextToDraw, drawable, result, projectedFit)
 	) {
 		return;
 	}

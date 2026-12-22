@@ -125,10 +125,12 @@ const TransformedChart = () => {
 const FittedChart = ({identity}: {readonly identity: boolean | null}) => {
 	const index = useCurrentFrame();
 	const frame = index % 5;
-	const fractional = identity || index >= 5;
+	const fractional = identity || (index >= 5 && index < 10);
+	// Even whole layout sizes can project to fractional device edges.
+	const zoom = index >= 10 ? [1.09, 1.18, 1.27, 0.89, 1.18][frame] : null;
 	const transform = identity
 		? 'scale(1)'
-		: 'scale(' + [1.125, 1.25, 1.5, 2, 2][frame] + ')';
+		: 'scale(' + (zoom ?? [1.125, 1.25, 1.5, 2, 2][frame]) + ')';
 	return (
 		<div style={{position: 'absolute', inset: 0, background: '#152344'}}>
 			<div
@@ -138,8 +140,8 @@ const FittedChart = ({identity}: {readonly identity: boolean | null}) => {
 					top: identity ? 2.625 : 16.625,
 					width: fractional ? 47.5 : 48,
 					height: fractional ? 31.75 : 32,
-					overflow: index === 2 ? 'hidden' : 'visible',
-					transform: frame === 0 ? undefined : transform,
+					overflow: index === 2 || index === 14 ? 'hidden' : 'visible',
+					transform: frame === 0 && zoom === null ? undefined : transform,
 				}}
 			>
 				<canvas
@@ -148,18 +150,21 @@ const FittedChart = ({identity}: {readonly identity: boolean | null}) => {
 						const ctx = canvas.getContext('2d')!;
 						ctx.fillStyle = '#26387c';
 						ctx.fillRect(0, 0, 64, 32);
+						// Isolate edge coverage from interpolation inside the bitmap.
+						if (index === 10 || index === 13) return;
+
 						ctx.fillStyle = '#fb5';
 						for (let x = 0; x < 64; x += 4) ctx.fillRect(x, x % 12, 2, 32);
 					}}
-					width={64}
+					width={index === 14 ? 48 : 64}
 					height={32}
 					style={{
 						display: 'block',
 						width: '100%',
 						height: '100%',
-						objectFit: frame === 4 ? 'contain' : 'cover',
+						objectFit: frame === 4 && zoom === null ? 'contain' : 'cover',
 						objectPosition: frame === 3 ? '25% 50%' : '50% 50%',
-						transform: frame === 0 ? transform : undefined,
+						transform: frame === 0 && zoom === null ? transform : undefined,
 					}}
 				/>
 			</div>
@@ -454,7 +459,7 @@ test.runIf(server.browser === 'chromium')(
 			...clipped,
 			id: 'FittedChart',
 			component: () => <FittedChart identity={null} />,
-			durationInFrames: 10,
+			durationInFrames: 15,
 		};
 		const clip = {
 			...composition,
@@ -467,6 +472,8 @@ test.runIf(server.browser === 'chromium')(
 		const painted = {
 			...clipped,
 			id: 'PaintedClip',
+			width: 100,
+			height: 56,
 			component: PaintedClip,
 			durationInFrames: 2,
 		};
@@ -478,6 +485,18 @@ test.runIf(server.browser === 'chromium')(
 			durationInFrames: 16,
 			component: FadingChart,
 		};
+		// Keep the smaller fade and clip cases on their own grid.
+		await expectNativePixels({
+			columns: 5,
+			cases: [
+				...Array.from({length: fading.durationInFrames}, (_, frame) => ({
+					composition: fading,
+					frame,
+				})),
+				...[0, 1].map((frame) => ({composition: clip, frame})),
+				...[0, 1].map((frame) => ({composition: painted, frame})),
+			],
+		});
 		await expectNativePixels({
 			columns: 5,
 			cases: [
@@ -485,12 +504,6 @@ test.runIf(server.browser === 'chromium')(
 					composition: clipped,
 					frame,
 				})),
-				...Array.from({length: fading.durationInFrames}, (_, frame) => ({
-					composition: fading,
-					frame,
-				})),
-				...[0, 1].map((frame) => ({composition: clip, frame})),
-				...[0, 1].map((frame) => ({composition: painted, frame})),
 				...Array.from({length: fitted.durationInFrames}, (_, frame) => ({
 					composition: fitted,
 					frame,
