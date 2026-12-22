@@ -6,7 +6,7 @@ import {
 } from '@remotion/sdk';
 import type {DragOverrideValue, PropStatuses} from 'remotion';
 import type {EditorLayer} from '../../helpers/get-timeline-sequence-sort-key';
-import {effectProjection} from '../../helpers/optimistic-effect-projection';
+import {getClipboardSourceStatus} from '../../helpers/optimistic-effect-projection';
 import {callBatchUpdateKeyframeSettings} from './call-update-keyframe-settings';
 import type {KeyframePreviewContext} from './preview-keyframe-changes';
 import type {
@@ -17,25 +17,47 @@ import type {
 export type EasingSelection = TimelineEasingSelection;
 export type TimelineEasingValue = EditorKeyframeEasing;
 
-export type SelectedEasingUpdate = ReturnType<
-	typeof EditorInternals.getSelectedEasingUpdates
->[number];
+export type SelectedEasingUpdate = Exclude<
+	ReturnType<typeof EditorInternals.getSelectedEasing>,
+	string
+>;
 
-export const {getEasingSelections}: typeof EditorInternals = EditorInternals;
+export const getEasingSelections = (
+	selections: readonly TimelineSelection[],
+): EasingSelection[] =>
+	selections.filter((selection) => selection.type === 'easing');
 
-export const getSelectedEasingUpdate = (args: {
+export const getSelectedEasingUpdate = ({
+	selection,
+	tracks,
+	propStatuses,
+}: {
 	selection: EasingSelection;
 	tracks: readonly EditorLayer[];
 	propStatuses: PropStatuses;
-}): SelectedEasingUpdate | null =>
-	EditorInternals.getSelectedEasingUpdate({...args, ...effectProjection});
+}): SelectedEasingUpdate | null => {
+	const easing = EditorInternals.getSelectedEasing(
+		{
+			layers: tracks,
+			getSourceStatus: (options) =>
+				getClipboardSourceStatus({...options, propStatuses}),
+		},
+		selection,
+	);
+	return typeof easing === 'string' ? null : easing;
+};
 
-export const getSelectedEasingUpdates = (args: {
+export const getSelectedEasingUpdates = ({
+	selections,
+	...source
+}: {
 	readonly selections: readonly TimelineSelection[];
 	readonly tracks: readonly EditorLayer[];
 	readonly propStatuses: PropStatuses;
 }): SelectedEasingUpdate[] =>
-	EditorInternals.getSelectedEasingUpdates({...args, ...effectProjection});
+	getEasingSelections(selections)
+		.map((selection) => getSelectedEasingUpdate({selection, ...source}))
+		.filter((update) => update !== null);
 
 /** Previews an easing on the segment of a selected easing update. */
 export const makeEasingDragOverride = ({

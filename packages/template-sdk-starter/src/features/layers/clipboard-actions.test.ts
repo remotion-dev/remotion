@@ -174,6 +174,7 @@ const openProject = () => {
     notify: (message: string) => notices.push(message),
     notifyError: (error: unknown) => notices.push(String(error)),
     getProject,
+    currentFrame: () => 0,
     resolveNode: (node: unknown) => node,
     applyCodemod,
     applyPreviewedCodemod: (

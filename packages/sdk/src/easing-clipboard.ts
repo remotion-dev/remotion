@@ -1,95 +1,75 @@
 import type {EasingClipboardData} from '@remotion/studio-shared';
-import type {PropStatuses} from 'remotion';
-import type {EffectProjection} from './clipboard-paste-check';
-import type {EditorLayer} from './get-timeline-sequence-sort-key';
+import type {ClipboardSource} from './clipboard-source-status';
+import type {EditorKeyframeEasing} from './keyframes';
 import {
-	getEasingSelections,
-	getSelectedEasingUpdates,
-	getTimelineEasingValueForSelection,
-	isSelectedEasingSegmentGone,
+	getSelectedEasing,
 	type EasingSelection,
 	type SelectedEasingUpdate,
 } from './selected-easing';
 import type {EditorSelectionItem} from './selection';
+import type {TimelinePaste} from './timeline-clipboard';
 
-export const getEasingClipboardDataFromSelection = ({
-	selection,
-	tracks,
-	propStatuses,
-	getEffectItems,
-	projectEffectPropStatuses,
-}: EffectProjection & {
-	selection: EasingSelection;
-	tracks: readonly EditorLayer[];
-	propStatuses: PropStatuses;
-}): EasingClipboardData | null => {
-	const easing = getTimelineEasingValueForSelection({
-		selection,
-		tracks,
-		propStatuses,
-		getEffectItems,
-		projectEffectPropStatuses,
-	});
-	if (easing === null) {
-		return null;
-	}
+type EasingPaste = Extract<TimelinePaste, {type: 'easing'}>;
 
-	return {
-		type: 'easing',
-		version: 1,
-		remotionClipboard: 'easing',
-		easing,
-	};
+export const getEasingClipboardData = (
+	source: ClipboardSource,
+	selection: EasingSelection,
+):
+	| EasingClipboardData
+	| Exclude<ReturnType<typeof getSelectedEasing>, object> => {
+	const easing = getSelectedEasing(source, selection);
+	return typeof easing === 'string'
+		? easing
+		: {
+				type: 'easing',
+				version: 1,
+				remotionClipboard: 'easing',
+				easing: easing.currentEasing,
+			};
 };
 
-type PasteEasingTarget =
-	| {
-			readonly type: 'valid';
-			readonly updates: readonly SelectedEasingUpdate[];
-	  }
-	| {readonly type: 'none' | 'segment-gone' | 'uncopyable'};
-
-export const getPasteEasingTarget = ({
-	selectedItems,
-	tracks,
-	propStatuses,
-	getEffectItems,
-	projectEffectPropStatuses,
-}: EffectProjection & {
-	readonly selectedItems: readonly EditorSelectionItem[];
-	readonly tracks: readonly EditorLayer[];
-	readonly propStatuses: PropStatuses;
-}): PasteEasingTarget => {
-	const easingSelections = getEasingSelections(selectedItems);
+export const getEasingPaste = (
+	source: ClipboardSource,
+	easing: EditorKeyframeEasing,
+	selectedItems: readonly EditorSelectionItem[],
+): EasingPaste => {
+	const easingSelections = selectedItems.filter(
+		(selection) => selection.type === 'easing',
+	);
 	if (
 		easingSelections.length === 0 ||
 		easingSelections.length !== selectedItems.length
 	) {
-		return {type: 'none'};
+		return {canPaste: false, type: 'easing', reason: 'nothing-selected'};
 	}
 
-	const updates = getSelectedEasingUpdates({
-		selections: easingSelections,
-		tracks,
-		propStatuses,
-		getEffectItems,
-		projectEffectPropStatuses,
-	});
-	if (updates.length > 0) {
-		return {type: 'valid', updates};
+	const results = easingSelections.map((selection) =>
+		getSelectedEasing(source, selection),
+	);
+	const updates = results.filter(
+		(result): result is SelectedEasingUpdate => typeof result !== 'string',
+	);
+	if (updates.length === 0) {
+		return {
+			canPaste: false,
+			type: 'easing',
+			reason: results.every((result) => result === 'segment-not-found')
+				? 'segment-not-found'
+				: results.includes('source-unknown')
+					? 'source-unknown'
+					: 'not-editable',
+		};
 	}
 
 	return {
-		type: easingSelections.every((selection) =>
-			isSelectedEasingSegmentGone({
-				selection,
-				tracks,
-				propStatuses,
-				getEffectItems,
-				projectEffectPropStatuses,
-			}),
-		)
-			? 'segment-gone'
-			: 'uncopyable',
+		canPaste: true,
+		type: 'easing',
+		changes: updates.map((update) => ({
+			nodePathInfo: update.nodePathInfo,
+			effectIndex: update.type === 'effect' ? update.effectIndex : null,
+			key: update.fieldKey,
+			schema: update.schema,
+			operation: {type: 'easing', segmentIndex: update.segmentIndex, easing},
+		})),
 	};
 };

@@ -136,7 +136,6 @@ import {
 } from '../helpers/get-sequence-double-click-action';
 import type {SequenceNodePathInfo} from '../helpers/get-timeline-sequence-sort-key';
 import {
-	effectProjection,
 	getProjectedEffects,
 	getClipboardSourceStatus,
 	setPendingEffectStatus,
@@ -749,9 +748,9 @@ test('keyframes are not pasted while a layer is still being saved, but onto an e
 		selection: TimelineSelection,
 		propStatuses: PropStatuses,
 	) =>
-		EditorInternals.getPasteKeyframeTarget({
+		getTimelinePaste({
 			selectedItems: [selection],
-			payload: {
+			text: JSON.stringify({
 				type: 'keyframe',
 				version: 1,
 				remotionClipboard: 'keyframe',
@@ -762,22 +761,53 @@ test('keyframes are not pasted while a layer is still being saved, but onto an e
 					{frameOffset: 20, value: 0.8},
 				],
 				easing: [{type: 'linear'}],
-			},
-			timelinePosition: 0,
-			tracks,
-			propStatuses,
-			...effectProjection,
+			}),
+			html: '',
+			playheadFrame: 0,
+			layers: tracks,
+			getSourceStatus: (options) =>
+				getClipboardSourceStatus({...options, propStatuses}),
 		});
 
 	expect(
 		getTarget({type: 'sequence-prop', nodePathInfo, key: 'opacity'}, {}),
-	).toEqual({type: 'status-unknown'});
+	).toEqual({canPaste: false, type: 'keyframes', reason: 'source-unknown'});
 	expect(
 		getTarget(
 			{type: 'sequence-effect-prop', nodePathInfo, i: 0, key: 'amount'},
 			{},
 		),
-	).toMatchObject({type: 'valid', effectIndex: 0, fieldKey: 'amount'});
+	).toMatchObject({
+		canPaste: true,
+		changes: [{effectIndex: 0, key: 'amount', schema: {amount}}],
+	});
+
+	// Nothing is keyframed yet on the added effect, the layer itself is unknown.
+	const easing = {
+		type: 'easing',
+		fromFrame: 0,
+		toFrame: 10,
+		segmentIndex: 0,
+	} as const;
+	const copyEasing = (auxiliaryKeys: string[]) =>
+		getTimelineCopy({
+			selectedItems: [
+				{...easing, nodePathInfo: {...nodePathInfo, auxiliaryKeys}},
+			],
+			layers: tracks,
+			getSourceStatus: (options) =>
+				getClipboardSourceStatus({...options, propStatuses: {}}),
+		});
+	expect(copyEasing(['controls', 'opacity'])).toEqual({
+		canCopy: false,
+		type: 'easing',
+		reason: 'source-unknown',
+	});
+	expect(copyEasing(['effects', '0', 'amount'])).toEqual({
+		canCopy: false,
+		type: 'easing',
+		reason: 'not-copyable',
+	});
 });
 
 const makeOpacityEasingFixture = () => {
@@ -937,22 +967,15 @@ test('a stale easing selection whose segment is gone is skipped and sends nothin
 		propStatuses,
 	});
 	expect(updates.map((update) => update.segmentIndex)).toEqual([1]);
-	expect(
-		EditorInternals.isSelectedEasingSegmentGone({
-			selection: select(2),
-			tracks,
-			propStatuses,
-			...effectProjection,
-		}),
-	).toBe(true);
-	expect(
-		EditorInternals.isSelectedEasingSegmentGone({
-			selection: select(1),
-			tracks,
-			propStatuses,
-			...effectProjection,
-		}),
-	).toBe(false);
+	const copy = (segmentIndex: number) =>
+		getTimelineCopy({
+			selectedItems: [select(segmentIndex)],
+			layers: tracks,
+			getSourceStatus: (options) =>
+				getClipboardSourceStatus({...options, propStatuses}),
+		});
+	expect(copy(2)).toMatchObject({reason: 'segment-not-found'});
+	expect(copy(1)).toMatchObject({canCopy: true, type: 'easing'});
 	expect(
 		makeEasingDragOverride({
 			update: {...updates[0], segmentIndex: 2},
@@ -8372,7 +8395,12 @@ test('pending effect copies expose their schema and keyframes before source refr
 		'@remotion/effects/test',
 	);
 	expect(
-		getTimelinePaste({...source, text: copied.text, html: ''}),
+		getTimelinePaste({
+			...source,
+			text: copied.text,
+			html: '',
+			playheadFrame: 0,
+		}),
 	).toMatchObject({canPaste: true, changes: [{effectIndex: 1, schema}]});
 	expect(
 		getTimelinePropResetTargets({

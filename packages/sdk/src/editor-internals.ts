@@ -130,24 +130,9 @@ export {
 	isKeyframeInSequenceSource,
 } from './get-keyframed-sequence-drag-targets';
 export {getTimelineSelectionFromNodePathInfo} from './selection';
-export {isStatusUnknown} from './clipboard-paste-check';
-export {
-	getEasingClipboardDataFromSelection,
-	getPasteEasingTarget,
-} from './easing-clipboard';
-export {
-	getKeyframeClipboardDataFromSelections,
-	getPasteKeyframeTarget,
-} from './keyframe-clipboard';
 export {parseKeyframeFieldFromNodePath} from './parse-keyframe-field-from-node-path';
-export {
-	getEasingSelections,
-	getSelectedEasingUpdate,
-	getSelectedEasingUpdates,
-	isSelectedEasingSegmentGone,
-} from './selected-easing';
+export {getSelectedEasing} from './selected-easing';
 export {
 	getStudioSequencePropStatus,
 	isCallbackKey,
 } from './sequence-keyframe-timing';
-export {withCurrentSourceKeys} from './with-current-source-keys';

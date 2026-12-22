@@ -55,6 +55,7 @@ export const createClipboardActions = (core: ActionCore) => {
         layers: getLayers(),
         getSourceStatus,
       });
+      if (copy.type === "keyframes" || copy.type === "easing") return;
       if (!copy.canCopy) {
         const text = getCopyReasonText(copy);
         if (text !== null) notify(text);
@@ -137,9 +138,11 @@ export const createClipboardActions = (core: ActionCore) => {
       const paste = getTimelinePaste({
         ...clipboard,
         selectedItems,
+        playheadFrame: core.currentFrame(),
         layers: getLayers(),
         getSourceStatus,
       });
+      if (paste.type === "keyframes" || paste.type === "easing") return false;
       if (!paste.canPaste) {
         const text = getPasteReasonText(paste);
         if (text !== null) notify(text);

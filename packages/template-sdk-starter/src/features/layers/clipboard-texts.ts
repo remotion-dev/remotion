@@ -1,8 +1,16 @@
 import type { TimelineCopy, TimelineCut, TimelinePaste } from "@remotion/sdk";
 
-type RefusedCopy = Extract<TimelineCopy, { canCopy: false }>;
+// The starter does not copy and paste keyframes and easings yet.
+type KeyframesOrEasing = { type: "keyframes" | "easing" };
+type RefusedCopy = Exclude<
+  Extract<TimelineCopy, { canCopy: false }>,
+  KeyframesOrEasing
+>;
 type RefusedCut = Extract<TimelineCut, { canCut: false }>;
-type RefusedPaste = Extract<TimelinePaste, { canPaste: false }>;
+type RefusedPaste = Exclude<
+  Extract<TimelinePaste, { canPaste: false }>,
+  KeyframesOrEasing
+>;
 
 const sourceUnknown =
   "The source code of this layer could not be read. Try again when the preview is ready.";

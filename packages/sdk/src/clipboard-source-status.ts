@@ -9,6 +9,7 @@ import type {
 	EditorLayer,
 	SequenceNodePathInfo,
 } from './get-timeline-sequence-sort-key';
+import {parseKeyframeFieldFromNodePath} from './parse-keyframe-field-from-node-path';
 import type {EditorSelectionItem} from './selection';
 
 export type ClipboardSourceStatus =
@@ -80,10 +81,19 @@ export const isClipboardSourceUnknown = (
 ): boolean => {
 	if (status === null) return true;
 	if (!status.canUpdate) return false;
-	if ('i' in selection) {
+	const field = parseKeyframeFieldFromNodePath(
+		selection.nodePathInfo.auxiliaryKeys,
+	);
+	const effectIndex =
+		'i' in selection
+			? selection.i
+			: field?.type === 'effect'
+				? field.effectIndex
+				: null;
+	if (effectIndex !== null) {
 		return (
-			findClipboardEffect(status, selection.i) === null &&
-			(status.props === null || status.effects[selection.i] === null)
+			findClipboardEffect(status, effectIndex) === null &&
+			(status.props === null || status.effects[effectIndex] === null)
 		);
 	}
 
@@ -92,3 +102,16 @@ export const isClipboardSourceUnknown = (
 		(selection.type === 'sequence-all-effects' && status.effects.includes(null))
 	);
 };
+
+export const isAnyClipboardSourceUnknown = (
+	source: ClipboardSource,
+	selections: readonly EditorSelectionItem[],
+): boolean =>
+	selections.some(
+		(selection) =>
+			selection.type !== 'guide' &&
+			isClipboardSourceUnknown(
+				selection,
+				readClipboardSource(source, selection, []),
+			),
+	);

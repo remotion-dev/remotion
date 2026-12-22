@@ -1,5 +1,4 @@
 import type {
-	AddKeyframesRequest,
 	KeyframeClipboardData,
 	KeyframeClipboardFieldType,
 } from '@remotion/studio-shared';
@@ -11,47 +10,38 @@ import {
 	Internals,
 	type CanUpdateSequencePropStatus,
 	type InteractivitySchema,
-	type PropStatuses,
-	type SequencePropsSubscriptionKey,
 } from 'remotion';
+import {getClipboardPasteProblem} from './clipboard-paste-check';
 import {
-	getClipboardPasteProblem,
-	isStatusUnknown,
-	type EffectProjection,
-} from './clipboard-paste-check';
-import {findEditorLayers} from './find-layers';
-import type {EditorLayer} from './get-timeline-sequence-sort-key';
+	isAnyClipboardSourceUnknown,
+	type ClipboardSource,
+} from './clipboard-source-status';
+import type {
+	EditorLayer,
+	SequenceNodePathInfo,
+} from './get-timeline-sequence-sort-key';
 import {getEasingSegmentIndex} from './keyframe-easing';
 import {getKeyframeAtDisplayFrameInRanges} from './keyframe-frames';
-import {
-	getKeyframeRanges,
-	getLayerKeyframeTiming,
-	withKeyframeTiming,
-} from './keyframe-ranges';
+import {getKeyframeRanges, getLayerKeyframeTiming} from './keyframe-ranges';
 import {getEditorKeyframes} from './keyframes';
 import {parseKeyframeFieldFromNodePath} from './parse-keyframe-field-from-node-path';
+import {readClipboardField} from './read-clipboard-field';
 import type {EditorSelectionItem} from './selection';
-import {getStudioSequencePropStatus} from './sequence-keyframe-timing';
+import type {TimelinePaste} from './timeline-clipboard';
 
-type KeyframeFieldIdentity =
-	| {readonly type: 'sequence'; readonly fieldKey: string}
-	| {
-			readonly type: 'effect';
-			readonly effectIndex: number;
-			readonly fieldKey: string;
-	  };
+type KeyframesPaste = Extract<TimelinePaste, {type: 'keyframes'}>;
+
+type KeyframeFieldIdentity = NonNullable<
+	ReturnType<typeof parseKeyframeFieldFromNodePath>
+>;
 
 type ResolvedKeyframeField = {
-	readonly sequenceId: string;
+	readonly layer: EditorLayer;
+	readonly nodePathInfo: SequenceNodePathInfo;
 	readonly identity: KeyframeFieldIdentity;
-	readonly nodePath: SequencePropsSubscriptionKey;
-	readonly fileName: string;
 	readonly schema: InteractivitySchema;
 	readonly fieldType: KeyframeClipboardFieldType | null;
 	readonly propStatus: CanUpdateSequencePropStatus;
-	readonly isCallback: boolean;
-	readonly keyframeDisplayOffset: number;
-	readonly keyframePlaybackRate: number;
 };
 
 const getKeyframeClipboardFieldType = ({
@@ -91,111 +81,41 @@ const getKeyframeFieldIdentity = (
 	return null;
 };
 
-const resolveKeyframeField = ({
-	selection,
-	tracks,
-	propStatuses,
-	getEffectItems,
-	projectEffectPropStatuses,
-}: EffectProjection & {
-	readonly selection: EditorSelectionItem;
-	readonly tracks: readonly EditorLayer[];
-	readonly propStatuses: PropStatuses;
-}): ResolvedKeyframeField | null => {
+const resolveKeyframeField = (
+	source: ClipboardSource,
+	selection: EditorSelectionItem,
+): ResolvedKeyframeField | null => {
+	const identity = getKeyframeFieldIdentity(selection);
+	if (selection.type === 'guide' || identity === null) {
+		return null;
+	}
+
+	const field = readClipboardField(source, selection, identity);
+	if (!field) {
+		return null;
+	}
+
+	const {layer, nodePathInfo, schema, propStatus} = field;
 	if (
-		selection.type !== 'keyframe' &&
-		selection.type !== 'easing' &&
-		selection.type !== 'sequence-prop' &&
-		selection.type !== 'sequence-effect-prop'
+		!propStatus ||
+		propStatus.status === 'computed' ||
+		(identity.type === 'sequence' &&
+			propStatus.status === 'static' &&
+			propStatus.canKeyframe === false)
 	) {
 		return null;
 	}
 
-	const identity = getKeyframeFieldIdentity(selection);
-	if (identity === null) {
-		return null;
-	}
-
-	const [track] = findEditorLayers({
-		layers: tracks,
-		nodePathInfos: [selection.nodePathInfo],
-	});
-	if (!track || track.nodePathInfo === null) {
-		return null;
-	}
-
-	const nodePath = track.nodePathInfo.sequenceSubscriptionKey;
-	const timing = getLayerKeyframeTiming(track.sequence);
-	if (identity.type === 'sequence') {
-		if (!track.sequence.controls) {
-			return null;
-		}
-
-		const sequencePropStatus = getStudioSequencePropStatus(
-			propStatuses,
-			nodePath,
-			identity.fieldKey,
-			timing,
-		);
-		if (
-			!sequencePropStatus ||
-			sequencePropStatus.status === 'computed' ||
-			(sequencePropStatus.status === 'static' &&
-				sequencePropStatus.canKeyframe === false)
-		) {
-			return null;
-		}
-
-		const {schema} = track.sequence.controls;
-		return {
-			sequenceId: track.sequence.id,
-			identity,
-			nodePath,
-			fileName: nodePath.absolutePath,
-			schema,
-			fieldType: getKeyframeClipboardFieldType({
-				schema,
-				fieldKey: identity.fieldKey,
-			}),
-			propStatus: sequencePropStatus,
-			isCallback: getKeyframeRanges(sequencePropStatus) === timing?.callback,
-			keyframePlaybackRate: track.keyframePlaybackRate,
-			keyframeDisplayOffset: track.keyframeDisplayOffset,
-		};
-	}
-
-	const effect = getEffectItems(nodePath, track.sequence.effects)[
-		identity.effectIndex
-	]?.definition;
-	const effectStatus = Internals.getEffectPropStatusesCtx({
-		propStatuses: projectEffectPropStatuses(propStatuses, nodePath),
-		nodePath,
-		effectIndex: identity.effectIndex,
-	});
-	const effectPropStatus = withKeyframeTiming(
-		effectStatus.type === 'can-update-effect'
-			? (effectStatus.props?.[identity.fieldKey] ?? null)
-			: null,
-		timing,
-	);
-	if (!effect || !effectPropStatus || effectPropStatus.status === 'computed') {
-		return null;
-	}
-
 	return {
-		sequenceId: track.sequence.id,
+		layer,
+		nodePathInfo,
 		identity,
-		nodePath,
-		fileName: nodePath.absolutePath,
-		schema: effect.schema,
+		schema,
 		fieldType: getKeyframeClipboardFieldType({
-			schema: effect.schema,
+			schema,
 			fieldKey: identity.fieldKey,
 		}),
-		propStatus: effectPropStatus,
-		isCallback: getKeyframeRanges(effectPropStatus) === timing?.callback,
-		keyframePlaybackRate: track.keyframePlaybackRate,
-		keyframeDisplayOffset: track.keyframeDisplayOffset,
+		propStatus,
 	};
 };
 
@@ -204,14 +124,18 @@ const areResolvedFieldsEqual = (
 	second: ResolvedKeyframeField,
 ): boolean => {
 	if (
-		Internals.makeSequencePropsSubscriptionKey(first.nodePath) !==
-		Internals.makeSequencePropsSubscriptionKey(second.nodePath)
+		Internals.makeSequencePropsSubscriptionKey(
+			first.nodePathInfo.sequenceSubscriptionKey,
+		) !==
+		Internals.makeSequencePropsSubscriptionKey(
+			second.nodePathInfo.sequenceSubscriptionKey,
+		)
 	) {
 		return false;
 	}
 
 	if (
-		first.sequenceId !== second.sequenceId ||
+		first.layer.sequence.id !== second.layer.sequence.id ||
 		first.identity.type !== second.identity.type
 	) {
 		return false;
@@ -228,17 +152,10 @@ const areResolvedFieldsEqual = (
 	);
 };
 
-export const getKeyframeClipboardDataFromSelections = ({
-	selections,
-	tracks,
-	propStatuses,
-	getEffectItems,
-	projectEffectPropStatuses,
-}: EffectProjection & {
-	readonly selections: readonly EditorSelectionItem[];
-	readonly tracks: readonly EditorLayer[];
-	readonly propStatuses: PropStatuses;
-}): KeyframeClipboardData | null => {
+export const getKeyframeClipboardData = (
+	source: ClipboardSource,
+	selections: readonly EditorSelectionItem[],
+): KeyframeClipboardData | null => {
 	const keyframeSelections = selections.filter(
 		(
 			selection,
@@ -249,29 +166,15 @@ export const getKeyframeClipboardDataFromSelections = ({
 		(selection): selection is Extract<EditorSelectionItem, {type: 'easing'}> =>
 			selection.type === 'easing',
 	);
-	if (
-		keyframeSelections.length + easingSelections.length !==
-		selections.length
-	) {
-		return null;
-	}
-
-	const resolvedFields = keyframeSelections.map((selection) => ({
-		selection,
-		resolved: resolveKeyframeField({
-			selection,
-			tracks,
-			propStatuses,
-			getEffectItems,
-			projectEffectPropStatuses,
-		}),
-	}));
-	const firstResolved = resolvedFields[0]?.resolved;
+	const resolvedFields = keyframeSelections.map((selection) =>
+		resolveKeyframeField(source, selection),
+	);
+	const firstResolved = resolvedFields[0];
 	if (
 		firstResolved === null ||
 		firstResolved === undefined ||
 		resolvedFields.some(
-			({resolved}) =>
+			(resolved) =>
 				resolved === null || !areResolvedFieldsEqual(firstResolved, resolved),
 		)
 	) {
@@ -285,8 +188,8 @@ export const getKeyframeClipboardDataFromSelections = ({
 
 	const projected = getEditorKeyframes({
 		track: {
-			keyframeDisplayOffset: firstResolved.keyframeDisplayOffset,
-			keyframePlaybackRate: firstResolved.keyframePlaybackRate,
+			keyframeDisplayOffset: firstResolved.layer.keyframeDisplayOffset,
+			keyframePlaybackRate: firstResolved.layer.keyframePlaybackRate,
 		},
 		propStatus: keyframedPropStatus,
 	});
@@ -307,13 +210,7 @@ export const getKeyframeClipboardDataFromSelections = ({
 			getEasingSegmentIndex(points[index], point, first + index),
 		);
 	for (const selection of easingSelections) {
-		const field = resolveKeyframeField({
-			selection,
-			tracks,
-			propStatuses,
-			getEffectItems,
-			projectEffectPropStatuses,
-		});
+		const field = resolveKeyframeField(source, selection);
 		if (
 			!field ||
 			!areResolvedFieldsEqual(firstResolved, field) ||
@@ -345,53 +242,18 @@ export const getKeyframeClipboardDataFromSelections = ({
 	};
 };
 
-export type PasteKeyframeTarget =
-	| {
-			readonly type: 'valid';
-			readonly sequenceId: string;
-			readonly fileName: string;
-			readonly nodePath: SequencePropsSubscriptionKey;
-			readonly fieldKey: string;
-			readonly effectIndex: number | null;
-			readonly isCallback: boolean;
-			readonly callbackRanges: NonNullable<
-				AddKeyframesRequest['paste']
-			>['callbackRanges'];
-			readonly keyframeDisplayOffset: number;
-			readonly keyframePlaybackRate: number;
-			readonly keyframes: readonly {
-				readonly displayFrame: number;
-				readonly value: unknown;
-			}[];
-			readonly easing: KeyframeClipboardData['easing'];
-			readonly schema: InteractivitySchema;
-	  }
-	| {
-			readonly type:
-				| 'none'
-				| 'multiple'
-				| 'status-unknown'
-				| 'uncopyable'
-				| 'incompatible';
-	  };
+const refuse = (
+	reason: Extract<KeyframesPaste, {canPaste: false}>['reason'],
+): KeyframesPaste => ({canPaste: false, type: 'keyframes', reason});
 
-export const getPasteKeyframeTarget = ({
-	selectedItems,
-	payload,
-	timelinePosition,
-	tracks,
-	propStatuses,
-	getEffectItems,
-	projectEffectPropStatuses,
-}: EffectProjection & {
-	readonly selectedItems: readonly EditorSelectionItem[];
-	readonly payload: KeyframeClipboardData;
-	readonly timelinePosition: number;
-	readonly tracks: readonly EditorLayer[];
-	readonly propStatuses: PropStatuses;
-}): PasteKeyframeTarget => {
+export const getKeyframesPaste = (
+	source: ClipboardSource,
+	payload: KeyframeClipboardData,
+	selectedItems: readonly EditorSelectionItem[],
+	playheadFrame: number,
+): KeyframesPaste => {
 	if (selectedItems.length === 0) {
-		return {type: 'none'};
+		return refuse('nothing-selected');
 	}
 
 	const resolvedSelectedItems: readonly EditorSelectionItem[] =
@@ -410,29 +272,19 @@ export const getPasteKeyframeTarget = ({
 
 	const selection = resolvedSelectedItems[0];
 	if (!selection || getKeyframeFieldIdentity(selection) === null) {
-		return {type: 'none'};
+		return refuse('nothing-selected');
 	}
 
-	if (
-		resolvedSelectedItems.some((item) =>
-			isStatusUnknown(item, propStatuses, projectEffectPropStatuses),
-		)
-	) {
-		return {type: 'status-unknown'};
+	if (isAnyClipboardSourceUnknown(source, resolvedSelectedItems)) {
+		return refuse('source-unknown');
 	}
 
 	const resolvedFields = resolvedSelectedItems.map((item) =>
-		resolveKeyframeField({
-			selection: item,
-			tracks,
-			propStatuses,
-			getEffectItems,
-			projectEffectPropStatuses,
-		}),
+		resolveKeyframeField(source, item),
 	);
 	const resolved = resolvedFields[0];
 	if (resolved === null) {
-		return {type: 'uncopyable'};
+		return refuse('not-editable');
 	}
 
 	if (
@@ -440,19 +292,19 @@ export const getPasteKeyframeTarget = ({
 			(field) => field === null || !areResolvedFieldsEqual(resolved, field),
 		)
 	) {
-		return {type: 'multiple'};
+		return refuse('multiple-props');
 	}
 
 	const keyframes = payload.keyframes.map((keyframe) => ({
-		displayFrame: timelinePosition + keyframe.frameOffset,
+		displayFrame: playheadFrame + keyframe.frameOffset,
 		value: keyframe.value,
 	}));
 	if (keyframes.length === 0) {
-		return {type: 'incompatible'};
+		return refuse('incompatible');
 	}
 
 	if (resolved.fieldType !== payload.fieldType) {
-		return {type: 'incompatible'};
+		return refuse('incompatible');
 	}
 
 	const problem = getClipboardPasteProblem({
@@ -466,7 +318,7 @@ export const getPasteKeyframeTarget = ({
 		insertedEasing: payload.easing,
 	});
 	if (problem !== null) {
-		return {type: problem};
+		return refuse(problem === 'uncopyable' ? 'not-editable' : problem);
 	}
 
 	const ranges = getKeyframeRanges(resolved.propStatus)?.();
@@ -481,7 +333,7 @@ export const getPasteKeyframeTarget = ({
 				ranges,
 				resolved.propStatus,
 			);
-			if (!position) return {type: 'incompatible'};
+			if (!position) return refuse('incompatible');
 			const {frame, segment} = position;
 			if (segment.clockSegment !== lastSegment || segment.rate === 0) {
 				callbackRanges.push({startIndex: index, frames: []});
@@ -499,14 +351,14 @@ export const getPasteKeyframeTarget = ({
 			for (const [i, frame] of run.frames.entries()) {
 				const index = run.startIndex + i;
 				if (values.has(frame) && values.get(frame) !== keyframes[index].value)
-					return {type: 'incompatible'};
+					return refuse('incompatible');
 				values.set(frame, keyframes[index].value);
 				const end = run.frames[i + 1];
 				if (end === undefined) continue;
 				const easing = JSON.stringify(payload.easing[index]);
 				const previous = edges.get(frame);
 				if (previous && (previous.end !== end || previous.easing !== easing))
-					return {type: 'incompatible'};
+					return refuse('incompatible');
 				edges.set(frame, {end, easing});
 			}
 		}
@@ -518,25 +370,41 @@ export const getPasteKeyframeTarget = ({
 					edges.has(frame) && edges.get(frame)!.end !== frames[i + 1],
 			)
 		)
-			return {type: 'incompatible'};
+			return refuse('incompatible');
 	}
 
+	const {layer, nodePathInfo, identity, schema, propStatus} = resolved;
+	const isCallback =
+		getKeyframeRanges(propStatus) ===
+		getLayerKeyframeTiming(layer.sequence)?.callback;
 	return {
-		type: 'valid',
-		isCallback: resolved.isCallback,
-		callbackRanges,
-		sequenceId: resolved.sequenceId,
-		fileName: resolved.fileName,
-		nodePath: resolved.nodePath,
-		fieldKey: resolved.identity.fieldKey,
-		keyframeDisplayOffset: resolved.keyframeDisplayOffset,
-		keyframePlaybackRate: resolved.keyframePlaybackRate,
-		effectIndex:
-			resolved.identity.type === 'effect'
-				? resolved.identity.effectIndex
-				: null,
-		keyframes,
-		easing: payload.easing,
-		schema: resolved.schema,
+		canPaste: true,
+		type: 'keyframes',
+		changes: (callbackRanges ?? [{startIndex: 0, frames: null}]).map(
+			({startIndex, frames}) => {
+				const points = keyframes.slice(
+					startIndex,
+					frames === null ? undefined : startIndex + frames.length,
+				);
+				return {
+					nodePathInfo,
+					effectIndex: identity.type === 'effect' ? identity.effectIndex : null,
+					key: identity.fieldKey,
+					schema,
+					operation: {
+						type: 'paste',
+						isCallback,
+						callbackFrames: frames,
+						keyframes: points,
+						keyframeDisplayOffset: layer.keyframeDisplayOffset,
+						keyframePlaybackRate: layer.keyframePlaybackRate,
+						easing: payload.easing.slice(
+							startIndex,
+							startIndex + points.length - 1,
+						),
+					},
+				};
+			},
+		),
 	};
 };

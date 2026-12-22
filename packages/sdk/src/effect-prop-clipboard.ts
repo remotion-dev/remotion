@@ -1,5 +1,10 @@
 import type {EffectPropClipboardData} from '@remotion/studio-shared';
-import {Internals} from 'remotion';
+import {
+	Internals,
+	type CanUpdateEffectPropsResponse,
+	type CanUpdateSequencePropStatusStatic,
+	type InteractivitySchema,
+} from 'remotion';
 import {
 	getClipboardParamValues,
 	getClipboardPasteProblem,
@@ -22,6 +27,19 @@ type EffectPropChange = Extract<
 	EffectPropPaste,
 	{canPaste: true}
 >['changes'][number];
+
+// `getNodeProps()` only lists the params that are written in the source.
+export const getUnwrittenParamStatus = (
+	effect: Extract<CanUpdateEffectPropsResponse, {canUpdate: true}>,
+	effectSchemas: readonly InteractivitySchema[] | null,
+): CanUpdateSequencePropStatusStatic | null =>
+	effect.hasUnlistedParams || effectSchemas !== null
+		? null
+		: {
+				status: 'static',
+				codeValue: undefined,
+				keyframeDisplayOffsetAdjustment: null,
+			};
 
 export const getEffectPropClipboardData = (
 	source: ClipboardSource,
@@ -117,16 +135,8 @@ const getChange = (
 		return 'different-effect';
 	}
 
-	// `getNodeProps()` only lists the params that are written in the source.
 	const propStatus =
-		effect.props[key] ??
-		(effect.hasUnlistedParams || effectSchemas !== null
-			? null
-			: {
-					status: 'static',
-					codeValue: undefined,
-					keyframeDisplayOffsetAdjustment: null,
-				});
+		effect.props[key] ?? getUnwrittenParamStatus(effect, effectSchemas);
 	if (propStatus === null) {
 		return 'not-editable';
 	}

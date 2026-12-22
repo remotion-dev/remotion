@@ -1,15 +1,4 @@
-import {
-	EditorInternals,
-	getTimelineCopy,
-	getTimelineCut,
-	getTimelinePaste,
-} from '@remotion/sdk';
-import {
-	parseKeyframeClipboardDataResult,
-	parseEasingClipboardDataResult,
-	type EasingClipboardData,
-	type KeyframeClipboardData,
-} from '@remotion/studio-shared';
+import {getTimelineCopy, getTimelineCut, getTimelinePaste} from '@remotion/sdk';
 import type React from 'react';
 import {memo, useContext, useEffect, useRef} from 'react';
 import {unstable_batchedUpdates} from 'react-dom';
@@ -21,11 +10,7 @@ import {hasClipboardFigmaPayload} from '../../helpers/clipboard-figma';
 import {hasClipboardImage} from '../../helpers/clipboard-images';
 import {hasClipboardSvgMarkup} from '../../helpers/clipboard-svg';
 import {copyText} from '../../helpers/copy-text';
-import {
-	effectProjection,
-	getClipboardSourceStatus,
-	projectEffectPropStatuses,
-} from '../../helpers/optimistic-effect-projection';
+import {getClipboardSourceStatus} from '../../helpers/optimistic-effect-projection';
 import {
 	areKeyboardShortcutsDisabled,
 	useKeybinding,
@@ -37,12 +22,12 @@ import {showNotification} from '../Notifications/NotificationCenter';
 import {OverrideIdToNodePathMappingsRefContext} from '../SequencePropsSubscriptionProvider';
 import {useDeleteKeyframes} from './call-delete-keyframe';
 import {callPasteKeyframes} from './call-paste-keyframes';
+import {callBatchUpdateKeyframeSettings} from './call-update-keyframe-settings';
 import {
 	getClipboardErrorText,
 	getCopyReasonText,
 	getCutReasonText,
 	getPasteReasonText,
-	statusUnknownMessage,
 } from './clipboard-texts';
 import {deleteSelectedTimelineItems} from './delete-selected-timeline-item';
 import {writeCutToClipboard} from './effects-clipboard';
@@ -57,32 +42,15 @@ import {
 	useCurrentTimelineSelectionStateAsRef,
 	useTimelineSelectionCanSelect,
 } from './TimelineSelection';
-import {
-	getEasingSelections,
-	updateSelectedTimelineEasings,
-} from './update-selected-easing';
 import {useClampSequenceTimingValue} from './use-clamp-sequence-timing-value';
 import {usePlaybackRatePreview} from './use-playback-rate-preview';
 import {useSequencePropPreview} from './use-sequence-prop-preview';
 
-const {
-	getEasingClipboardDataFromSelection,
-	getKeyframeClipboardDataFromSelections,
-	getPasteEasingTarget,
-	getPasteKeyframeTarget,
-	isSelectedEasingSegmentGone,
-	isStatusUnknown,
-	withCurrentSourceKeys,
-} = EditorInternals;
-
 const copiedTexts = {
+	easing: 'Copied easing to clipboard',
 	'layer-prop': 'Copied property value',
 	'effect-prop': 'Copied effect prop to clipboard',
 };
-
-const makeClipboardText = (
-	payload: EasingClipboardData | KeyframeClipboardData,
-) => JSON.stringify(payload);
 
 const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 	const calculateTimeline = useTimelineCalculator();
@@ -126,131 +94,35 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 			action: 'copyEffectsAndValues',
 			callback: (e) => {
 				const propStatuses = propStatusesRef.current;
-				const sequences = sequencesRef.current;
-				const overrideIdToNodePathMappings =
-					overrideIdToNodePathMappingsRef.current;
-				const {tracks} = calculateTimeline({
-					sequences,
-					overrideIdsToNodePaths: overrideIdToNodePathMappings,
-				});
-				const selectedItems = withCurrentSourceKeys(
-					currentSelection.current.selectedItems,
-					tracks,
-				);
-				if (selectedItems.length === 0) {
-					return;
-				}
-
-				const keyframeSelections = selectedItems.filter(
-					(selection) => selection.type === 'keyframe',
-				);
-				if (keyframeSelections.length > 0) {
-					e.preventDefault();
-					if (
-						selectedItems.some(
-							(selection) =>
-								selection.type !== 'keyframe' && selection.type !== 'easing',
-						)
-					) {
-						showNotification('Select only keyframes and easings to copy', 3000);
-						return;
-					}
-
-					const payload = getKeyframeClipboardDataFromSelections({
-						selections: selectedItems,
-						tracks,
-						propStatuses,
-						...effectProjection,
-					});
-					if (payload === null) {
-						showNotification(
-							selectedItems.some((item) =>
-								isStatusUnknown(item, propStatuses, projectEffectPropStatuses),
-							)
-								? statusUnknownMessage
-								: 'Select a continuous keyframe range from one property to copy',
-							3000,
-						);
-						return;
-					}
-
-					copyText(makeClipboardText(payload)).catch((err) => {
-						showNotification(
-							`Could not copy keyframe: ${(err as Error).message}`,
-							2000,
-						);
-					});
-					return;
-				}
-
-				const easingSelections = getEasingSelections(selectedItems);
-				if (easingSelections.length > 0) {
-					e.preventDefault();
-					if (
-						easingSelections.length !== 1 ||
-						easingSelections.length !== selectedItems.length
-					) {
-						showNotification('Select one easing to copy', 3000);
-						return;
-					}
-
-					const payload = getEasingClipboardDataFromSelection({
-						selection: easingSelections[0],
-						tracks,
-						propStatuses,
-						...effectProjection,
-					});
-					if (payload === null) {
-						if (
-							isSelectedEasingSegmentGone({
-								selection: easingSelections[0],
-								tracks,
-								propStatuses,
-								...effectProjection,
-							})
-						) {
-							return;
-						}
-
-						showNotification(
-							'Cannot copy easing because it cannot be read',
-							3000,
-						);
-						return;
-					}
-
-					copyText(makeClipboardText(payload))
-						.then(() => {
-							showNotification('Copied easing to clipboard', 1000);
-						})
-						.catch((err) => {
-							showNotification(
-								`Could not copy easing: ${(err as Error).message}`,
-								2000,
-							);
-						});
-					return;
-				}
-
 				const copied = getTimelineCopy({
-					selectedItems,
-					layers: tracks,
+					selectedItems: currentSelection.current.selectedItems,
+					layers: calculateTimeline({
+						sequences: sequencesRef.current,
+						overrideIdsToNodePaths: overrideIdToNodePathMappingsRef.current,
+					}).tracks,
 					getSourceStatus: (options) =>
 						getClipboardSourceStatus({...options, propStatuses}),
 				});
+				if (copied.type === null) {
+					return;
+				}
+
+				e.preventDefault();
 				if (!copied.canCopy) {
 					const reason = getCopyReasonText(copied);
 					if (reason !== null) {
-						e.preventDefault();
 						showNotification(reason, 3000);
 					}
 
 					return;
 				}
 
-				e.preventDefault();
 				copyText(copied.text)
 					.then(() => {
+						if (copied.type === 'keyframes') {
+							return;
+						}
+
 						showNotification(
 							copied.type === 'effects'
 								? copied.effectCount === 1
@@ -362,132 +234,15 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 				sequences,
 				overrideIdsToNodePaths: overrideIdToNodePathMappings,
 			});
-			const selectedItems = withCurrentSourceKeys(
-				currentSelection.current.selectedItems,
-				tracks,
-			);
-			const timelinePosition = getCurrentFrame();
+			const {selectedItems} = currentSelection.current;
+			const playheadFrame = getCurrentFrame();
 			Promise.resolve()
 				.then(() => {
-					const keyframeResult = parseKeyframeClipboardDataResult(text);
-					if (keyframeResult.status !== 'invalid') {
-						if (keyframeResult.status === 'unsupported-version') {
-							showNotification(
-								'Cannot paste keyframe copied from a different Remotion Studio version',
-								4000,
-							);
-							return;
-						}
-
-						const keyframeTarget = getPasteKeyframeTarget({
-							selectedItems,
-							payload: keyframeResult.data,
-							timelinePosition,
-							tracks,
-							propStatuses,
-							...effectProjection,
-						});
-						if (keyframeTarget.type !== 'valid') {
-							switch (keyframeTarget.type) {
-								case 'none':
-									showNotification(
-										'Select a property or keyframe to paste onto',
-										3000,
-									);
-									return;
-								case 'multiple':
-									showNotification(
-										'Select one property or keyframe to paste onto',
-										3000,
-									);
-									return;
-								case 'status-unknown':
-									showNotification(statusUnknownMessage, 3000);
-									return;
-								case 'uncopyable':
-									showNotification(
-										'Cannot paste onto a property that cannot be updated',
-										3000,
-									);
-									return;
-								case 'incompatible':
-									showNotification(
-										'The copied keyframe is not compatible with this property',
-										3000,
-									);
-									return;
-								default:
-									throw new Error(
-										`Unexpected paste target: ${keyframeTarget satisfies never}`,
-									);
-							}
-						}
-
-						return callPasteKeyframes({
-							target: keyframeTarget,
-							setters,
-							getSnapshot,
-							sequences,
-							overrideIdsToNodePaths: overrideIdToNodePathMappings,
-							clientId,
-						});
-					}
-
-					const easingResult = parseEasingClipboardDataResult(text);
-					if (easingResult.status !== 'invalid') {
-						e.preventDefault();
-						if (easingResult.status === 'unsupported-version') {
-							showNotification(
-								'Cannot paste easing copied from a different Remotion Studio version',
-								4000,
-							);
-							return;
-						}
-
-						const easingTarget = getPasteEasingTarget({
-							selectedItems,
-							tracks,
-							propStatuses,
-							...effectProjection,
-						});
-						if (easingTarget.type !== 'valid') {
-							switch (easingTarget.type) {
-								case 'none':
-									showNotification('Select an easing to paste onto', 3000);
-									return;
-								case 'segment-gone':
-									return;
-								case 'uncopyable':
-									showNotification(
-										'Cannot paste onto an easing that cannot be updated',
-										3000,
-									);
-									return;
-								default:
-									throw new Error(
-										`Unexpected paste target: ${easingTarget satisfies never}`,
-									);
-							}
-						}
-
-						return updateSelectedTimelineEasings({
-							updates: easingTarget.updates,
-							setters,
-							getSnapshot,
-							clientId,
-							easing: easingResult.data.easing,
-						})?.catch((err) => {
-							showNotification(
-								`Could not paste easing: ${(err as Error).message}`,
-								3000,
-							);
-						});
-					}
-
 					const paste = getTimelinePaste({
 						text,
 						html,
 						selectedItems,
+						playheadFrame,
 						layers: tracks,
 						getSourceStatus: (options) =>
 							getClipboardSourceStatus({...options, propStatuses}),
@@ -506,6 +261,50 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 						}
 
 						return;
+					}
+
+					if (paste.type === 'keyframes') {
+						return callPasteKeyframes({
+							changes: paste.changes,
+							tracks,
+							setters,
+							getSnapshot,
+							sequences,
+							overrideIdsToNodePaths: overrideIdToNodePathMappings,
+							clientId,
+						});
+					}
+
+					if (paste.type === 'easing') {
+						const updates = paste.changes.map(
+							({nodePathInfo, effectIndex, key, schema, operation}) => {
+								const nodePath = nodePathInfo.sequenceSubscriptionKey;
+								return {
+									fileName: nodePath.absolutePath,
+									nodePath,
+									effectIndex,
+									fieldKey: key,
+									settings: operation,
+									schema,
+								};
+							},
+						);
+						return callBatchUpdateKeyframeSettings({
+							sequenceKeyframes: updates.filter(
+								({effectIndex}) => effectIndex === null,
+							),
+							effectKeyframes: updates.flatMap(({effectIndex, ...update}) =>
+								effectIndex === null ? [] : [{...update, effectIndex}],
+							),
+							setters,
+							getSnapshot,
+							clientId,
+						}).catch((err) => {
+							showNotification(
+								`Could not paste easing: ${(err as Error).message}`,
+								3000,
+							);
+						});
 					}
 
 					if (paste.type === 'layer-prop') {

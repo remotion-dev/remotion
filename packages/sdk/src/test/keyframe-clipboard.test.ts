@@ -8,23 +8,86 @@ import {
 	type TSequence,
 } from 'remotion';
 import {createTimelineCalculator} from '../calculate-timeline';
-import type {EffectProjection} from '../clipboard-paste-check';
 import {
-	getEasingClipboardDataFromSelection,
-	getPasteEasingTarget,
-} from '../easing-clipboard';
-import type {EditorSelectionItem, SequenceNodePathInfo} from '../index';
-import {
-	getKeyframeClipboardDataFromSelections,
-	getPasteKeyframeTarget,
-	type PasteKeyframeTarget,
-} from '../keyframe-clipboard';
+	getTimelineCopy,
+	getTimelineCut,
+	getTimelinePaste,
+	type EditorLayer,
+	type EditorSelectionItem,
+	type SequenceNodePathInfo,
+	type TimelinePaste,
+} from '../index';
 
-// No edit is being saved.
-const effectProjection: EffectProjection = {
-	getEffectItems: (_nodePath, effects) =>
-		effects.map((definition) => ({definition})),
-	projectEffectPropStatuses: (propStatuses) => propStatuses,
+type Source = {
+	readonly tracks: readonly EditorLayer[];
+	readonly propStatuses: PropStatuses;
+};
+
+const toClipboardSource = ({
+	tracks,
+	propStatuses,
+}: Source): Pick<
+	Parameters<typeof getTimelinePaste>[0],
+	'layers' | 'getSourceStatus'
+> => ({
+	layers: tracks,
+	getSourceStatus: ({nodePathInfo: {sequenceSubscriptionKey}}) => {
+		const status =
+			propStatuses[
+				Internals.makeSequencePropsSubscriptionKey(sequenceSubscriptionKey)
+			];
+		return status?.canUpdate
+			? {
+					canUpdate: true,
+					props: status.props,
+					effects: status.effects,
+					effectSchemas: null,
+				}
+			: status
+				? {canUpdate: false}
+				: null;
+	},
+});
+
+/** The copied payload, or the reason why nothing is copied. */
+const copy = ({
+	selections,
+	...source
+}: Source & {readonly selections: readonly EditorSelectionItem[]}) => {
+	const result = getTimelineCopy({
+		...toClipboardSource(source),
+		selectedItems: selections,
+	});
+	return result.canCopy ? JSON.parse(result.text) : result.reason;
+};
+
+const paste = ({
+	payload,
+	selectedItems,
+	timelinePosition,
+	...source
+}: Source & {
+	readonly payload: unknown;
+	readonly selectedItems: readonly EditorSelectionItem[];
+	readonly timelinePosition: number;
+}) =>
+	getTimelinePaste({
+		...toClipboardSource(source),
+		text: JSON.stringify(payload),
+		html: '',
+		selectedItems,
+		playheadFrame: timelinePosition,
+	});
+
+/** The props that are changed, or the reason why nothing is pasted. */
+const describePaste = (input: Parameters<typeof paste>[0]) => {
+	const result = paste(input);
+	if (!result.canPaste) return result.reason;
+	if (result.type !== 'keyframes' && result.type !== 'easing') {
+		throw new Error(`Unexpected paste: ${result.type}`);
+	}
+
+	return result.changes.map(({effectIndex, key}) => `${effectIndex} ${key}`);
 };
 
 const makeNodePathInfo = (
@@ -130,7 +193,7 @@ test('copying selected keyframes preserves their frame deltas', () => {
 	} satisfies PropStatuses;
 
 	expect(
-		getKeyframeClipboardDataFromSelections({
+		copy({
 			selections: [
 				{type: 'keyframe', nodePathInfo, frame: 30},
 				{type: 'keyframe', nodePathInfo, frame: 10},
@@ -147,7 +210,6 @@ test('copying selected keyframes preserves their frame deltas', () => {
 				overrideIdsToNodePaths: {override: nodePath},
 			}).tracks,
 			propStatuses,
-			...effectProjection,
 		}),
 	).toEqual({
 		type: 'keyframe',
@@ -211,7 +273,7 @@ test('copy and paste keep an easing across speed changes on the parent clock', (
 	} satisfies PropStatuses[string];
 	const key = Internals.makeSequencePropsSubscriptionKey(nodePath);
 	const propStatuses = {[key]: status};
-	const payload = getKeyframeClipboardDataFromSelections({
+	const payload = copy({
 		selections: [
 			{type: 'keyframe', nodePathInfo, frame: 14},
 			{type: 'keyframe', nodePathInfo, frame: 24},
@@ -225,7 +287,6 @@ test('copy and paste keep an easing across speed changes on the parent clock', (
 		],
 		tracks,
 		propStatuses,
-		...effectProjection,
 	});
 	expect(payload).toMatchObject({
 		keyframes: [
@@ -234,7 +295,6 @@ test('copy and paste keep an easing across speed changes on the parent clock', (
 		],
 		easing: [ease],
 	});
-	if (!payload) throw new Error('Expected a speed ramp on the clipboard');
 	for (const props of [
 		status.props,
 		{
@@ -246,7 +306,7 @@ test('copy and paste keep an easing across speed changes on the parent clock', (
 		},
 	]) {
 		expect(
-			getPasteKeyframeTarget({
+			paste({
 				selectedItems: [
 					{type: 'sequence-prop', nodePathInfo, key: 'playbackRate'},
 				],
@@ -254,13 +314,18 @@ test('copy and paste keep an easing across speed changes on the parent clock', (
 				timelinePosition: 16,
 				tracks,
 				propStatuses: {[key]: {...status, props}},
-				...effectProjection,
 			}),
 		).toMatchObject({
-			type: 'valid',
-			isCallback: true,
-			callbackRanges: [{startIndex: 0, frames: [6, 22]}],
-			easing: [ease],
+			canPaste: true,
+			changes: [
+				{
+					operation: {
+						isCallback: true,
+						callbackFrames: [6, 22],
+						easing: [ease],
+					},
+				},
+			],
 		});
 	}
 });
@@ -335,14 +400,13 @@ test('copying effect keyframes in a parent with a playbackRate callback uses the
 
 	// The child's frame 30 plays at frame 25 of the composition.
 	expect(
-		getKeyframeClipboardDataFromSelections({
+		copy({
 			selections: [
 				{type: 'keyframe', nodePathInfo, frame: 10},
 				{type: 'keyframe', nodePathInfo, frame: 25},
 			],
 			tracks,
 			propStatuses,
-			...effectProjection,
 		}),
 	).toMatchObject({
 		keyframes: [
@@ -379,7 +443,7 @@ test('pasting keyframes onto a sequence targets the copied property', () => {
 	} satisfies PropStatuses;
 
 	expect(
-		getPasteKeyframeTarget({
+		paste({
 			selectedItems: [{type: 'sequence', nodePathInfo}],
 			payload: {
 				type: 'keyframe',
@@ -399,16 +463,21 @@ test('pasting keyframes onto a sequence targets the copied property', () => {
 				overrideIdsToNodePaths: {override: nodePath},
 			}).tracks,
 			propStatuses,
-			...effectProjection,
 		}),
 	).toMatchObject({
-		type: 'valid',
-		nodePath,
-		fieldKey: 'style.translate',
-		effectIndex: null,
-		keyframes: [
-			{displayFrame: 50, value: '0px 0px'},
-			{displayFrame: 70, value: '100px 0px'},
+		canPaste: true,
+		changes: [
+			{
+				nodePathInfo: {sequenceSubscriptionKey: nodePath},
+				key: 'style.translate',
+				effectIndex: null,
+				operation: {
+					keyframes: [
+						{displayFrame: 50, value: '0px 0px'},
+						{displayFrame: 70, value: '100px 0px'},
+					],
+				},
+			},
 		],
 	});
 });
@@ -464,7 +533,7 @@ test('copying selected keyframes requires one property', () => {
 	} satisfies PropStatuses;
 
 	expect(
-		getKeyframeClipboardDataFromSelections({
+		copy({
 			selections: [
 				{type: 'keyframe', nodePathInfo: opacityNodePathInfo, frame: 10},
 				{type: 'keyframe', nodePathInfo: otherNodePathInfo, frame: 30},
@@ -474,9 +543,8 @@ test('copying selected keyframes requires one property', () => {
 				overrideIdsToNodePaths: {override: nodePath},
 			}).tracks,
 			propStatuses,
-			...effectProjection,
 		}),
-	).toBe(null);
+	).toBe('not-continuous');
 });
 
 test('pasting keyframes targets one selected property at the playhead', () => {
@@ -503,7 +571,7 @@ test('pasting keyframes targets one selected property at the playhead', () => {
 	} satisfies PropStatuses;
 
 	expect(
-		getPasteKeyframeTarget({
+		paste({
 			selectedItems: [
 				{type: 'keyframe', nodePathInfo, frame: 10},
 				{type: 'keyframe', nodePathInfo, frame: 30},
@@ -526,26 +594,31 @@ test('pasting keyframes targets one selected property at the playhead', () => {
 				overrideIdsToNodePaths: {override: nodePath},
 			}).tracks,
 			propStatuses,
-			...effectProjection,
 		}),
 	).toEqual({
-		type: 'valid',
-		fileName: '/project/src/Comp.tsx',
-		nodePath,
-		fieldKey: 'opacity',
-		effectIndex: null,
-		isCallback: false,
-		callbackRanges: null,
-		sequenceId: 'sequence',
-		keyframeDisplayOffset: 0,
-		keyframePlaybackRate: 1,
-		keyframes: [
-			{displayFrame: 50, value: 0.4},
-			{displayFrame: 70, value: 0.8},
+		canPaste: true,
+		type: 'keyframes',
+		changes: [
+			{
+				nodePathInfo: {...nodePathInfo, auxiliaryKeys: []},
+				effectIndex: null,
+				key: 'opacity',
+				schema,
+				operation: {
+					type: 'paste',
+					isCallback: false,
+					callbackFrames: null,
+					keyframeDisplayOffset: 0,
+					keyframePlaybackRate: 1,
+					keyframes: [
+						{displayFrame: 50, value: 0.4},
+						{displayFrame: 70, value: 0.8},
+					],
+					easing: [{type: 'linear'}],
+				},
+			},
 		],
-		easing: [{type: 'linear'}],
-		schema,
-	} satisfies PasteKeyframeTarget);
+	} satisfies TimelinePaste);
 });
 
 test('pasting keyframes prepares display-clock values and copied easing', () => {
@@ -590,7 +663,7 @@ test('pasting keyframes prepares display-clock values and copied easing', () => 
 	} as const;
 
 	expect(
-		getPasteKeyframeTarget({
+		paste({
 			selectedItems: [{type: 'sequence-prop', nodePathInfo, key: 'opacity'}],
 			payload: {
 				type: 'keyframe',
@@ -610,26 +683,31 @@ test('pasting keyframes prepares display-clock values and copied easing', () => 
 				overrideIdsToNodePaths: {override: nodePath},
 			}).tracks,
 			propStatuses,
-			...effectProjection,
 		}),
 	).toEqual({
-		type: 'valid',
-		fileName: '/project/src/Comp.tsx',
-		nodePath,
-		fieldKey: 'opacity',
-		effectIndex: null,
-		isCallback: false,
-		callbackRanges: null,
-		sequenceId: 'sequence',
-		keyframeDisplayOffset: 0,
-		keyframePlaybackRate: 1,
-		keyframes: [
-			{displayFrame: 50, value: 0.25},
-			{displayFrame: 70, value: 0.75},
+		canPaste: true,
+		type: 'keyframes',
+		changes: [
+			{
+				nodePathInfo: {...nodePathInfo, auxiliaryKeys: []},
+				effectIndex: null,
+				key: 'opacity',
+				schema,
+				operation: {
+					type: 'paste',
+					isCallback: false,
+					callbackFrames: null,
+					keyframeDisplayOffset: 0,
+					keyframePlaybackRate: 1,
+					keyframes: [
+						{displayFrame: 50, value: 0.25},
+						{displayFrame: 70, value: 0.75},
+					],
+					easing: [copiedEasing],
+				},
+			},
 		],
-		easing: [copiedEasing],
-		schema,
-	} satisfies PasteKeyframeTarget);
+	} satisfies TimelinePaste);
 });
 
 test.each([
@@ -672,7 +750,7 @@ test.each([
 		} satisfies PropStatuses;
 
 		expect(
-			getPasteKeyframeTarget({
+			describePaste({
 				selectedItems: [{type: 'sequence-prop', nodePathInfo, key}],
 				payload: {
 					type: 'keyframe',
@@ -692,9 +770,8 @@ test.each([
 					overrideIdsToNodePaths: {override: nodePath},
 				}).tracks,
 				propStatuses,
-				...effectProjection,
-			}).type,
-		).toBe(result);
+			}),
+		).toEqual(result === 'valid' ? [`null ${key}`] : result);
 	},
 );
 
@@ -742,20 +819,21 @@ test('copying a selected sequence easing creates an easing payload', () => {
 	} satisfies PropStatuses;
 
 	expect(
-		getEasingClipboardDataFromSelection({
-			selection: {
-				type: 'easing',
-				nodePathInfo: opacityNodePathInfo,
-				fromFrame: 0,
-				toFrame: 100,
-				segmentIndex: 0,
-			},
+		copy({
+			selections: [
+				{
+					type: 'easing',
+					nodePathInfo: opacityNodePathInfo,
+					fromFrame: 0,
+					toFrame: 100,
+					segmentIndex: 0,
+				},
+			],
 			tracks: calculate({
 				sequences: [makeTimelineSequence({schema})],
 				overrideIdsToNodePaths: {override: nodePath},
 			}).tracks,
 			propStatuses,
-			...effectProjection,
 		}),
 	).toEqual({
 		type: 'easing',
@@ -814,14 +892,16 @@ test('copying a selected effect easing creates an easing payload', () => {
 	} satisfies PropStatuses;
 
 	expect(
-		getEasingClipboardDataFromSelection({
-			selection: {
-				type: 'easing',
-				nodePathInfo: effectPropNodePathInfo,
-				fromFrame: 0,
-				toFrame: 100,
-				segmentIndex: 0,
-			},
+		copy({
+			selections: [
+				{
+					type: 'easing',
+					nodePathInfo: effectPropNodePathInfo,
+					fromFrame: 0,
+					toFrame: 100,
+					segmentIndex: 0,
+				},
+			],
 			tracks: calculate({
 				sequences: [
 					makeTimelineSequence({
@@ -832,7 +912,6 @@ test('copying a selected effect easing creates an easing payload', () => {
 				overrideIdsToNodePaths: {override: nodePath},
 			}).tracks,
 			propStatuses,
-			...effectProjection,
 		}),
 	).toEqual({
 		type: 'easing',
@@ -863,8 +942,14 @@ test('pasting an easing targets every selected easing and names why there is non
 		outputType: null,
 	};
 	const key = Internals.makeSequencePropsSubscriptionKey(nodePath);
-	const registered = new Set<string>();
 	const input = {
+		payload: {
+			type: 'easing',
+			version: 1,
+			remotionClipboard: 'easing',
+			easing: {type: 'step1'},
+		},
+		timelinePosition: 0,
 		tracks: createTimelineCalculator()({
 			sequences: [
 				makeTimelineSequence({
@@ -892,16 +977,7 @@ test('pasting an easing targets every selected easing and names why there is non
 				],
 			},
 		},
-		// As in Remotion Studio, only effects that were read before are projected.
-		getEffectItems: (path, effects) => {
-			registered.add(Internals.makeSequencePropsSubscriptionKey(path));
-			return effectProjection.getEffectItems(path, effects);
-		},
-		projectEffectPropStatuses: (propStatuses, path) =>
-			registered.has(Internals.makeSequencePropsSubscriptionKey(path))
-				? propStatuses
-				: {},
-	} satisfies Omit<Parameters<typeof getPasteEasingTarget>[0], 'selectedItems'>;
+	} satisfies Omit<Parameters<typeof paste>[0], 'selectedItems'>;
 	const select = (
 		nodePathInfo: SequenceNodePathInfo,
 		segmentIndex: number,
@@ -912,44 +988,281 @@ test('pasting an easing targets every selected easing and names why there is non
 		toFrame: 50,
 		segmentIndex,
 	});
-	const paste = (...selectedItems: EditorSelectionItem[]) => {
-		registered.clear();
-		const target = getPasteEasingTarget({...input, selectedItems});
-		return target.type === 'valid'
-			? target.updates.map(({type, fieldKey}) => `${type} ${fieldKey}`)
-			: target.type;
-	};
+	const pasteOnto = (...selectedItems: EditorSelectionItem[]) =>
+		describePaste({...input, selectedItems});
 
 	const notKeyframed = select(
 		{...layerPath, auxiliaryKeys: ['controls', 'scale']},
 		0,
 	);
-	expect(paste()).toBe('none');
-	expect(
-		paste(select(layerPath, 0), {
-			type: 'keyframe',
-			nodePathInfo: layerPath,
-			frame: 0,
-		}),
-	).toBe('none');
-	expect(paste(select(effectPath, 0), select(layerPath, 0))).toEqual([
-		'effect amount',
-		'sequence opacity',
+	const keyframe: EditorSelectionItem = {
+		type: 'keyframe',
+		nodePathInfo: effectPath,
+		frame: 50,
+	};
+	expect(pasteOnto()).toBe('nothing-selected');
+	expect(pasteOnto(select(layerPath, 0), keyframe)).toBe('nothing-selected');
+	expect(pasteOnto(select(effectPath, 0), select(layerPath, 0))).toEqual([
+		'0 amount',
+		'null opacity',
 	]);
-	expect(paste(select(layerPath, 1), select(layerPath, 0))).toEqual([
-		'sequence opacity',
+	expect(pasteOnto(select(layerPath, 1), select(layerPath, 0))).toEqual([
+		'null opacity',
 	]);
-	expect(paste(select(layerPath, 1), select(effectPath, 1))).toBe(
-		'segment-gone',
+	expect(pasteOnto(select(layerPath, 1), select(effectPath, 1))).toBe(
+		'segment-not-found',
 	);
-	expect(paste(notKeyframed)).toBe('uncopyable');
-	expect(paste(select(layerPath, 1), notKeyframed)).toBe('uncopyable');
-
-	registered.clear();
+	expect(pasteOnto(notKeyframed)).toBe('not-editable');
+	expect(pasteOnto(select(layerPath, 1), notKeyframed)).toBe('not-editable');
 	expect(
-		getKeyframeClipboardDataFromSelections({
+		paste({...input, selectedItems: [select(effectPath, 0)]}),
+	).toMatchObject({
+		changes: [
+			{
+				nodePathInfo: {...layerPath, auxiliaryKeys: []},
+				schema: {amount: number},
+				operation: {type: 'easing', segmentIndex: 0, easing: {type: 'step1'}},
+			},
+		],
+	});
+	expect(
+		describePaste({
 			...input,
-			selections: [{type: 'keyframe', nodePathInfo: effectPath, frame: 50}],
-		})?.keyframes,
-	).toEqual([{frameOffset: 0, value: 1}]);
+			payload: {...input.payload, version: 2},
+			selectedItems: [],
+		}),
+	).toBe('unsupported-version');
+
+	const copyItems = (...selections: EditorSelectionItem[]) =>
+		copy({...input, selections});
+	expect(copyItems(keyframe).keyframes).toEqual([{frameOffset: 0, value: 1}]);
+	expect(copyItems(select(layerPath, 0), select(effectPath, 0))).toBe(
+		'multiple-selected',
+	);
+	expect(
+		copyItems(select(layerPath, 0), {
+			type: 'sequence',
+			nodePathInfo: layerPath,
+		}),
+	).toBe('multiple-selected');
+	expect(copyItems(select(layerPath, 1))).toBe('segment-not-found');
+	expect(copyItems(notKeyframed)).toBe('not-copyable');
+	expect(copyItems(keyframe, {type: 'sequence', nodePathInfo: layerPath})).toBe(
+		'mixed-selection',
+	);
+
+	// Keyframes and easings cannot be cut.
+	expect(
+		getTimelineCut({
+			...toClipboardSource(input),
+			selectedItems: [keyframe, select(layerPath, 0)],
+		}),
+	).toEqual({canCut: false, reason: 'nothing-selected'});
+
+	// The layer is still being saved.
+	const unknown = {...input, propStatuses: {}};
+	const onlyEffectsKnown = {
+		...toClipboardSource(input),
+		getSourceStatus: () => ({
+			canUpdate: true as const,
+			props: null,
+			effects: input.propStatuses[key].effects,
+			effectSchemas: null,
+		}),
+	};
+	const uneditable = {
+		...toClipboardSource(input),
+		getSourceStatus: () => ({canUpdate: false as const}),
+	};
+	for (const path of [layerPath, effectPath]) {
+		const easing = select(path, 0);
+		const item = {type: 'keyframe', nodePathInfo: path, frame: 0} as const;
+		expect(copy({...unknown, selections: [easing]})).toBe('source-unknown');
+		expect(copy({...unknown, selections: [item]})).toBe('source-unknown');
+		expect(describePaste({...unknown, selectedItems: [easing]})).toBe(
+			'source-unknown',
+		);
+		expect(
+			getTimelineCopy({...uneditable, selectedItems: [easing]}),
+		).toMatchObject({reason: 'not-copyable'});
+		expect(
+			getTimelineCopy({...uneditable, selectedItems: [item]}),
+		).toMatchObject({reason: 'not-continuous'});
+		expect(
+			getTimelinePaste({
+				...uneditable,
+				text: JSON.stringify(input.payload),
+				html: '',
+				selectedItems: [easing],
+				playheadFrame: 0,
+			}),
+		).toMatchObject({reason: 'not-editable'});
+		expect(
+			getTimelineCopy({...onlyEffectsKnown, selectedItems: [easing]}),
+		).toMatchObject(
+			path === effectPath ? {canCopy: true} : {reason: 'source-unknown'},
+		);
+	}
+
+	// The key of the source changes with the effects, the selection keeps its key.
+	const outdated: SequenceNodePathInfo = {
+		...layerPath,
+		sequenceSubscriptionKey: {...nodePath, effectKeys: [['0', 'amount']]},
+	};
+	expect(copyItems(select(outdated, 0)).easing).toEqual({type: 'linear'});
+	expect(paste({...input, selectedItems: [select(outdated, 0)]})).toMatchObject(
+		{
+			changes: [{nodePathInfo: {sequenceSubscriptionKey: nodePath}}],
+		},
+	);
+});
+
+test('says why keyframes cannot be pasted, and pastes once per run of the clock', () => {
+	const layerPath = makeNodePathInfo(['body', 0], ['controls', 'volume']);
+	const nodePath = layerPath.sequenceSubscriptionKey;
+	const key = Internals.makeSequencePropsSubscriptionKey(nodePath);
+	const number = {type: 'number', default: 1, hiddenFromList: false} as const;
+	const staticProp = {
+		status: 'static',
+		codeValue: 1,
+		keyframeDisplayOffsetAdjustment: null,
+	} as const;
+	const loop = makeTimelineSequence({
+		schema: Internals.sequenceSchema,
+		id: 'loop',
+		overrideId: 'loop',
+	});
+	const input = {
+		tracks: createTimelineCalculator()({
+			sequences: [
+				{
+					...loop,
+					playbackRateCurve: {rate: () => 1, behavior: 'repeat'},
+					loopDisplay: {
+						durationInFrames: 20,
+						numberOfTimes: 5,
+						startOffset: 0,
+						sourceDurationInFrames: 20,
+					},
+				},
+				makeTimelineSequence({
+					schema: {volume: number, scale: number, locked: number},
+					parentId: 'loop',
+				}),
+			],
+			overrideIdsToNodePaths: {override: nodePath},
+		}).tracks,
+		propStatuses: {
+			[key]: {
+				durationDependentKeyframes: null,
+				effectsSource: 'editable',
+				canUpdate: true,
+				effects: [],
+				props: {
+					volume: {
+						...staticProp,
+						status: 'keyframed',
+						keyframeSyntax: 'frame-callback',
+						interpolationFunction: 'interpolate',
+						keyframes: [
+							{frame: 0, value: 0},
+							{frame: 10, value: 1},
+						],
+						easing: [{type: 'linear'}],
+						clamping: {left: 'clamp', right: 'clamp'},
+						posterize: undefined,
+						output: undefined,
+						outputType: null,
+					},
+					scale: staticProp,
+					locked: {...staticProp, canKeyframe: false},
+				},
+			},
+		},
+		payload: {
+			type: 'keyframe',
+			version: 1,
+			remotionClipboard: 'keyframe',
+			fieldType: 'number',
+			field: {type: 'sequence', fieldKey: 'volume'},
+			keyframes: [
+				{frameOffset: 0, value: 0.1},
+				{frameOffset: 5, value: 0.2},
+				{frameOffset: 20, value: 0.1},
+				{frameOffset: 25, value: 0.2},
+			],
+			easing: [{type: 'step1'}, {type: 'linear'}, {type: 'step1'}],
+		},
+		timelinePosition: 5,
+	} satisfies Omit<Parameters<typeof paste>[0], 'selectedItems'>;
+	const prop = (name: string): EditorSelectionItem => ({
+		type: 'sequence-prop',
+		nodePathInfo: {...layerPath, auxiliaryKeys: ['controls', name]},
+		key: name,
+	});
+	const layer: EditorSelectionItem = {
+		type: 'sequence',
+		nodePathInfo: {...layerPath, auxiliaryKeys: []},
+	};
+
+	const pasted = paste({...input, selectedItems: [prop('volume')]});
+	expect(pasted).toEqual(paste({...input, selectedItems: [layer]}));
+	expect(pasted).toMatchObject({
+		canPaste: true,
+		changes: [
+			{
+				operation: {
+					callbackFrames: [5, 10],
+					keyframes: [
+						{displayFrame: 5, value: 0.1},
+						{displayFrame: 10, value: 0.2},
+					],
+					easing: [{type: 'step1'}],
+				},
+			},
+			{
+				operation: {
+					callbackFrames: [5, 10],
+					keyframes: [
+						{displayFrame: 25, value: 0.1},
+						{displayFrame: 30, value: 0.2},
+					],
+					easing: [{type: 'step1'}],
+				},
+			},
+		],
+	});
+
+	const getReason = (
+		selectedItems: EditorSelectionItem[],
+		changed: Partial<typeof input> | {propStatuses: PropStatuses} = {},
+	) => describePaste({...input, ...changed, selectedItems});
+	expect(getReason([])).toBe('nothing-selected');
+	expect(getReason([layer, prop('volume')])).toBe('nothing-selected');
+	expect(getReason([prop('volume'), prop('scale')])).toBe('multiple-props');
+	expect(getReason([prop('volume'), layer])).toBe('multiple-props');
+	expect(getReason([prop('locked')])).toBe('not-editable');
+	expect(getReason([prop('volume')], {propStatuses: {}})).toBe(
+		'source-unknown',
+	);
+	expect(
+		getReason([prop('volume')], {
+			payload: {...input.payload, fieldType: 'color'},
+		}),
+	).toBe('incompatible');
+	// The second run would write another value to the same frame.
+	expect(
+		getReason([prop('volume')], {
+			payload: {
+				...input.payload,
+				keyframes: input.payload.keyframes.map((point, index) => ({
+					...point,
+					value: index / 10,
+				})),
+			},
+		}),
+	).toBe('incompatible');
+	expect(getReason([], {payload: {...input.payload, version: 2}})).toBe(
+		'unsupported-version',
+	);
 });
