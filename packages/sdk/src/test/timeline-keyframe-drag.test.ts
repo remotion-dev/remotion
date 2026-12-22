@@ -1,4 +1,4 @@
-import {expect, test} from 'bun:test';
+import {afterEach, expect, test} from 'bun:test';
 import type {
 	CanUpdateSequencePropStatusKeyframed,
 	InteractivitySchema,
@@ -101,6 +101,16 @@ const describeItem = (item: EditorSelectionItem) => {
 const describeProp = ({effectIndex, key}: Pick<Prop, 'effectIndex' | 'key'>) =>
 	effectIndex === null ? key : `${key}#${effectIndex}`;
 
+// A drag that a test does not release keeps its window listeners, and its
+// Escape listener would cancel the drag of a later test.
+const openDrags: (() => void)[] = [];
+
+afterEach(() => {
+	for (const cancel of openDrags.splice(0)) {
+		cancel();
+	}
+});
+
 const press = ({
 	event,
 	selection = [],
@@ -162,6 +172,10 @@ const press = ({
 		},
 		...options,
 	});
+	if (cancel !== null) {
+		openDrags.push(cancel);
+	}
+
 	const dispatch = (type: string, init: Partial<PointerEvent> = {}) =>
 		window.dispatchEvent(
 			Object.assign(new Event(type, {bubbles: true, cancelable: true}), {
