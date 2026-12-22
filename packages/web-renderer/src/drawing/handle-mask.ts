@@ -12,12 +12,19 @@ import {isWebKit} from './opacity';
 import {getRasterImage} from './raster-image-loader';
 import {createSvgClipMask} from './svg-clip-mask';
 
-export const getPrecomposeRectForMask = (element: HTMLElement | SVGElement) => {
-	const boundingRect = getBiggestBoundingClientRect(element, {
-		includePaintOutsets: true,
-		filterRoot: null,
-		scope: 'subtree',
-	});
+export const getPrecomposeRectForMask = (
+	element: HTMLElement | SVGElement,
+	projected: boolean,
+) => {
+	const boundingRect = getBiggestBoundingClientRect(
+		element,
+		{
+			includePaintOutsets: true,
+			filterRoot: null,
+			scope: projected ? 'projected-subtree' : 'subtree',
+		},
+		'zoomed',
+	);
 
 	return boundingRect;
 };
@@ -338,7 +345,18 @@ export const handleSvgClip = async ({
 	tempContext: OffscreenCanvasRenderingContext2D;
 	scale: number;
 }) => {
+	// Gecko resolves user units at the clip definition's zoom. A sibling
+	// SVG can have different zoom from the target. Basic CSS shapes always
+	// resolve against the target's box.
+	const zoomSource =
+		typeof resource !== 'string' && navigator.userAgent.includes('Firefox/')
+			? resource
+			: element;
 	const image = await createSvgClipMask({
+		zoom:
+			typeof resource === 'string' || element instanceof SVGSVGElement
+				? (zoomSource.currentCSSZoom ?? 1)
+				: null,
 		fill: null,
 		ownerDocument: element.ownerDocument,
 		resource,

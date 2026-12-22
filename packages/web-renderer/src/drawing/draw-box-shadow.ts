@@ -35,20 +35,39 @@ export const parseBoxShadow = (boxShadowValue: string): BoxShadow[] => {
 	}));
 };
 
+// Layout rectangles already include inherited CSS zoom. Use the same
+// offsets for clipping and painting, while SVG wrappers retain CSS units.
+export const getLayoutShadows = (element: Element, value: string) => {
+	const shadows = parseBoxShadow(value);
+	if (!shadows.length) return shadows;
+	const zoom = element.currentCSSZoom ?? 1;
+	if (zoom !== 1)
+		for (const shadow of shadows) {
+			shadow.offsetX *= zoom;
+			shadow.offsetY *= zoom;
+			shadow.spreadRadius *= zoom;
+			shadow.blurRadius *= zoom;
+		}
+
+	return shadows;
+};
+
 export const drawBorderRadius = ({
+	element,
 	ctx,
 	rect,
 	borderRadius,
 	computedStyle,
 	inset,
 }: {
+	element: Element;
 	ctx: OffscreenCanvasRenderingContext2D;
 	rect: DOMRect;
 	borderRadius: BorderRadiusCorners;
 	computedStyle: CSSStyleDeclaration;
 	inset: boolean;
 }) => {
-	const shadows = parseBoxShadow(computedStyle.boxShadow);
+	const shadows = getLayoutShadows(element, computedStyle.boxShadow);
 
 	if (shadows.length === 0) {
 		return;
@@ -69,7 +88,11 @@ export const drawBorderRadius = ({
 			(!ctx.filter || ctx.filter === 'none' || ctx.filter === 'opacity(1)');
 		const spread = shadow.spreadRadius;
 		if (shadow.inset) {
-			const paddingRect = getPaddingBox(rect, computedStyle, 1);
+			const paddingRect = getPaddingBox(
+				rect,
+				computedStyle,
+				element.currentCSSZoom ?? 1,
+			);
 			if (paddingRect.width <= 0 || paddingRect.height <= 0) continue;
 			const innerWidth = paddingRect.width - 2 * spread;
 			const innerHeight = paddingRect.height - 2 * spread;
@@ -115,6 +138,7 @@ export const drawBorderRadius = ({
 				]),
 			) as BorderRadiusCorners;
 			const finishClip = setBorderRadius({
+				zoom: element.currentCSSZoom ?? 1,
 				ctx,
 				rect,
 				borderRadius,

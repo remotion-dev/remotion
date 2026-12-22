@@ -132,7 +132,7 @@ jobs:
   browser-tests:
     needs: affected
     if: ${{ needs.affected.outputs.browser == 'true' }}
-    runs-on: macos-latest
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 30
     name: Browser tests
     steps:
@@ -198,7 +198,7 @@ jobs:
   browser-studio-tests:
     needs: affected
     if: ${{ needs.affected.outputs.webrenderer == 'true' }}
-    runs-on: macos-latest
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 30
     name: remotion.new tests
     steps:
