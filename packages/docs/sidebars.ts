@@ -2313,7 +2313,6 @@ const sidebars: SidebarsConfig = {
 				'codemods/update-multiple-node-props',
 				'codemods/update-node-keyframes',
 				'codemods/update-node-props',
-				'codemods/update-visual-controls',
 				'codemods/wrap-node',
 			],
 		},

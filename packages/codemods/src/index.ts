@@ -265,11 +265,6 @@ export {
 	type AddCanvasCaptureCompositionOptions,
 } from './add-canvas-capture-composition';
 export {
-	updateVisualControls,
-	type UpdateVisualControlsOptions,
-	type UpdateVisualControlsResult,
-} from './update-visual-controls';
-export {
 	generateOpenTimelineComposition,
 	type GenerateOpenTimelineCompositionOptions,
 	type GenerateOpenTimelineCompositionResult,
