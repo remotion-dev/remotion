@@ -131,3 +131,29 @@ export {
 	isKeyframeInSequenceSource,
 } from './get-keyframed-sequence-drag-targets';
 export {getTimelineSelectionFromNodePathInfo} from './selection';
+export {
+	getClipboardPasteProblem,
+	isStatusUnknown,
+} from './clipboard-paste-check';
+export {
+	getEffectPropClipboardDataFromSelection,
+	getPasteEffectPropTarget,
+} from './effect-prop-clipboard';
+export {
+	getClipboardLabel,
+	getEffectClipboardDataFromSelections,
+	getEffectsClipboardEnvelopeFromSelections,
+	getPasteEffectsInsertIndices,
+	getPasteEffectsTarget,
+	makeEffectsClipboardHtml,
+	parseEffectsClipboardHtml,
+} from './effects-clipboard';
+export {
+	getStudioSequencePropStatus,
+	isCallbackKey,
+} from './sequence-keyframe-timing';
+export {
+	getPasteSequencePropTarget,
+	getSequencePropClipboardDataFromSelection,
+} from './sequence-prop-clipboard';
+export {withCurrentSourceKeys} from './with-current-source-keys';

@@ -4,7 +4,7 @@ import type {
 	CanUpdateSequencePropStatusStatic,
 	InteractivitySchemaField,
 } from 'remotion';
-import {getClipboardPasteProblem} from '../components/Timeline/clipboard-paste-check';
+import {getClipboardPasteProblem} from '../clipboard-paste-check';
 
 const staticStatus: CanUpdateSequencePropStatusStatic = {
 	status: 'static',

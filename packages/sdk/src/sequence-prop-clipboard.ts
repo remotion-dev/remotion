@@ -1,4 +1,3 @@
-import {findEditorLayers} from '@remotion/sdk';
 import {
 	isKeyframeClipboardFieldType,
 	isKeyframeInterpolationFunction,
@@ -12,18 +11,20 @@ import {
 	type PropStatuses,
 	type SequencePropsSubscriptionKey,
 } from 'remotion';
-import type {EditorLayer} from '../../helpers/get-timeline-sequence-sort-key';
 import {
 	getClipboardParamValues,
 	getClipboardPasteProblem,
 	isStatusUnknown,
+	type ProjectEffectPropStatuses,
 } from './clipboard-paste-check';
+import {findEditorLayers} from './find-layers';
+import type {EditorLayer} from './get-timeline-sequence-sort-key';
+import {getLayerKeyframeTiming} from './keyframe-ranges';
+import type {EditorSelectionItem} from './selection';
 import {
-	isCallbackKey,
 	getStudioSequencePropStatus,
-	getLayerKeyframeTiming,
+	isCallbackKey,
 } from './sequence-keyframe-timing';
-import type {TimelineSelection} from './TimelineSelection';
 
 export const propStatusToClipboardParam = (
 	prop: CanUpdateSequencePropStatus,
@@ -65,7 +66,7 @@ export const getSequencePropClipboardDataFromSelection = ({
 	propStatuses,
 	tracks,
 }: {
-	readonly selection: TimelineSelection;
+	readonly selection: EditorSelectionItem;
 	readonly propStatuses: PropStatuses;
 	readonly tracks: readonly EditorLayer[];
 }): SequencePropClipboardData | null => {
@@ -140,11 +141,13 @@ const getPasteTargetForSelection = ({
 	selection,
 	payload,
 	propStatuses,
+	projectEffectPropStatuses,
 	tracks,
 }: {
-	readonly selection: TimelineSelection;
+	readonly selection: EditorSelectionItem;
 	readonly payload: SequencePropClipboardData;
 	readonly propStatuses: PropStatuses;
+	readonly projectEffectPropStatuses: ProjectEffectPropStatuses;
 	readonly tracks: readonly EditorLayer[];
 }):
 	| {type: 'valid'; target: PasteSequencePropEditTarget}
@@ -187,7 +190,7 @@ const getPasteTargetForSelection = ({
 		fieldKey,
 		getLayerKeyframeTiming(track.sequence),
 	);
-	if (isStatusUnknown(selection, propStatuses)) {
+	if (isStatusUnknown(selection, propStatuses, projectEffectPropStatuses)) {
 		return {type: 'status-unknown'};
 	}
 
@@ -229,11 +232,13 @@ export const getPasteSequencePropTarget = ({
 	selectedItems,
 	payload,
 	propStatuses,
+	projectEffectPropStatuses,
 	tracks,
 }: {
-	readonly selectedItems: readonly TimelineSelection[];
+	readonly selectedItems: readonly EditorSelectionItem[];
 	readonly payload: SequencePropClipboardData;
 	readonly propStatuses: PropStatuses;
+	readonly projectEffectPropStatuses: ProjectEffectPropStatuses;
 	readonly tracks: readonly EditorLayer[];
 }): PasteSequencePropTarget => {
 	if (selectedItems.length === 0) {
@@ -246,6 +251,7 @@ export const getPasteSequencePropTarget = ({
 			selection,
 			payload,
 			propStatuses,
+			projectEffectPropStatuses,
 			tracks,
 		});
 		if (result.type !== 'valid') {
