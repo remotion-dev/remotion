@@ -85,7 +85,7 @@ const Ellipsis = () => {
 export const ellipsis = {
 	component: Ellipsis,
 	id: 'Ellipsis',
-	width: 480,
+	width: 448,
 	height: 216,
 	fps: 30,
 	durationInFrames: 8,
