@@ -6,17 +6,22 @@ import {
 	type EffectClipboardPasteType,
 	type EffectClipboardSnapshot,
 } from '@remotion/studio-shared';
-import {
-	Internals,
-	type PropStatuses,
-	type SequencePropsSubscriptionKey,
-	type VideoConfigValues,
+import type {
+	CanUpdateEffectPropsResponse,
+	SequencePropsSubscriptionKey,
+	VideoConfigValues,
 } from 'remotion';
-import type {ProjectEffectPropStatuses} from './clipboard-paste-check';
+import {
+	findClipboardEffect,
+	isClipboardSourceUnknown,
+	readClipboardSource,
+	type ClipboardSource,
+} from './clipboard-source-status';
 import type {SequenceNodePathInfo} from './get-timeline-sequence-sort-key';
 import {getEditorPropStatuses} from './prop-statuses';
 import type {EditorSelectionItem} from './selection';
 import {propStatusToClipboardParam} from './sequence-prop-clipboard';
+import type {TimelinePaste} from './timeline-clipboard';
 
 const attribute = 'data-remotion-effects-clipboard';
 
@@ -101,21 +106,6 @@ export const makeTargetKey = (
 	});
 };
 
-export type PasteEffectsTarget =
-	| {
-			readonly type: 'valid';
-			readonly nodePathInfo: SequenceNodePathInfo;
-	  }
-	| {
-			readonly type: 'none';
-	  }
-	| {
-			readonly type: 'multiple';
-	  }
-	| {
-			readonly type: 'unsupported';
-	  };
-
 const getTargetSequenceNodePathInfo = (
 	selection: EditorSelectionItem,
 ): SequenceNodePathInfo | null => {
@@ -144,9 +134,16 @@ const getCopyType = (
 	return null;
 };
 
-export const getPasteEffectsTarget = (
-	selectedItems: readonly EditorSelectionItem[],
-): PasteEffectsTarget => {
+export const getEffectsPaste = ({
+	payload,
+	envelope,
+	selectedItems,
+}: {
+	readonly payload: EffectClipboardData;
+	/** `null` if the effects were copied and not cut. */
+	readonly envelope: EffectsClipboardEnvelope | null;
+	readonly selectedItems: readonly EditorSelectionItem[];
+}): Extract<TimelinePaste, {type: 'effects'}> => {
 	const targetNodePathInfos = selectedItems
 		.map(getTargetSequenceNodePathInfo)
 		.filter(
@@ -159,52 +156,42 @@ export const getPasteEffectsTarget = (
 		),
 	);
 
-	if (uniqueTargetKeys.size === 0) {
-		return {type: 'none'};
+	const [nodePathInfo] = targetNodePathInfos;
+	if (!nodePathInfo) {
+		return {canPaste: false, type: 'effects', reason: 'nothing-selected'};
 	}
 
 	if (uniqueTargetKeys.size !== 1) {
-		return {type: 'multiple'};
-	}
-
-	const [nodePathInfo] = targetNodePathInfos;
-	if (!nodePathInfo) {
-		return {type: 'none'};
+		return {canPaste: false, type: 'effects', reason: 'multiple-layers'};
 	}
 
 	if (!nodePathInfo.supportsEffects) {
-		return {type: 'unsupported'};
+		return {canPaste: false, type: 'effects', reason: 'effects-not-supported'};
 	}
 
 	return {
-		type: 'valid',
+		canPaste: true,
+		type: 'effects',
 		nodePathInfo,
+		effects: payload.effects,
+		mode: payload.type === 'effects-replacing' ? 'replace' : 'append',
+		insertAtIndices:
+			envelope?.sourceIdentity ===
+			makeTargetKey(nodePathInfo.sequenceSubscriptionKey)
+				? envelope.originalEffectIndices
+				: null,
 	};
 };
 
-// Effects that were cut return to their old place in the same layer.
-export const getPasteEffectsInsertIndices = ({
-	envelope,
-	targetSequenceNodePath,
-}: {
-	readonly envelope: EffectsClipboardEnvelope | null;
-	readonly targetSequenceNodePath: SequencePropsSubscriptionKey;
-}): number[] | null =>
-	envelope?.sourceIdentity === makeTargetKey(targetSequenceNodePath)
-		? envelope.originalEffectIndices
-		: null;
-
-type CopyableEffectStatus = PropStatuses[string] extends infer TCodeValue
-	? TCodeValue extends {canUpdate: true; effects: readonly unknown[]}
-		? Extract<TCodeValue['effects'][number], {canUpdate: true}>
-		: never
-	: never;
-
 const effectStatusToSnapshot = (
-	effect: CopyableEffectStatus,
+	effect: CanUpdateEffectPropsResponse | null,
 	videoConfigValues: VideoConfigValues | null,
 ): EffectClipboardSnapshot | null => {
-	if (effect.importPath === null || effect.hasUnlistedParams) {
+	if (
+		!effect?.canUpdate ||
+		effect.importPath === null ||
+		effect.hasUnlistedParams
+	) {
 		return null;
 	}
 
@@ -235,48 +222,19 @@ const effectStatusToSnapshot = (
 	};
 };
 
-export const getSnapshotsFromSelection = ({
-	selection,
-	propStatuses,
-	projectEffectPropStatuses,
-}: {
-	selection: EditorSelectionItem;
-	propStatuses: PropStatuses;
-	projectEffectPropStatuses: ProjectEffectPropStatuses;
-}): EffectClipboardSnapshot[] | null => {
-	if (
-		selection.type !== 'sequence-effect' &&
-		selection.type !== 'sequence-all-effects'
-	) {
-		return null;
-	}
-
-	const {sequenceSubscriptionKey} = selection.nodePathInfo;
-	const sequenceStatus = projectEffectPropStatuses(
-		propStatuses,
-		sequenceSubscriptionKey,
-	)[Internals.makeSequencePropsSubscriptionKey(sequenceSubscriptionKey)];
-	if (!sequenceStatus || !sequenceStatus.canUpdate) {
-		return null;
-	}
-
-	const effects =
-		selection.type === 'sequence-effect'
-			? sequenceStatus.effects.filter(
-					(effect) => effect.effectIndex === selection.i,
-				)
-			: sequenceStatus.effects;
-
-	if (selection.type === 'sequence-effect' && effects.length !== 1) {
+const getSnapshotsFromSelection = (
+	source: ClipboardSource,
+	selection: EffectSelection,
+): EffectClipboardSnapshot[] | null => {
+	const status = readClipboardSource(source, selection, []);
+	if (!status?.canUpdate) {
 		return null;
 	}
 
 	const snapshots: EffectClipboardSnapshot[] = [];
-	for (const effect of effects) {
-		if (!effect.canUpdate) {
-			return null;
-		}
-
+	for (const effect of selection.type === 'sequence-effect'
+		? [findClipboardEffect(status, selection.i)]
+		: status.effects) {
 		const snapshot = effectStatusToSnapshot(
 			effect,
 			selection.nodePathInfo.sequenceSubscriptionKey.videoConfigValues,
@@ -308,54 +266,42 @@ const getUniqueEffectSelections = <T extends EffectSelection>(
 	).values(),
 ];
 
-export type EffectClipboardDataFromSelections =
+/** The effects to copy or cut, or why they cannot be. */
+export const getEffectsClipboardData = (
+	source: ClipboardSource,
+	selectedItems: readonly EditorSelectionItem[],
+):
+	| {readonly reason: null; readonly payload: EffectClipboardData}
 	| {
-			readonly type: 'valid';
-			readonly payload: EffectClipboardData;
-	  }
-	| {
-			readonly type: 'none';
-	  }
-	| {
-			readonly type: 'mixed';
-	  }
-	| {
-			readonly type: 'uncopyable';
-	  }
-	| {
-			readonly type: 'unsupported-import';
-	  };
-
-export const getEffectClipboardDataFromSelections = ({
-	selectedItems,
-	propStatuses,
-	projectEffectPropStatuses,
-}: {
-	selectedItems: readonly EditorSelectionItem[];
-	propStatuses: PropStatuses;
-	projectEffectPropStatuses: ProjectEffectPropStatuses;
-}): EffectClipboardDataFromSelections => {
+			readonly reason:
+				| 'nothing-selected'
+				| 'mixed-selection'
+				| 'source-unknown'
+				| 'not-copyable'
+				| 'unsupported-import';
+	  } => {
 	const firstSelection = selectedItems[0];
 	const type = firstSelection ? getCopyType(firstSelection) : null;
 	if (type === null) {
-		return {type: 'none'};
+		return {reason: 'nothing-selected'};
 	}
 
 	if (selectedItems.some((selection) => getCopyType(selection) !== type)) {
-		return {type: 'mixed'};
+		return {reason: 'mixed-selection'};
 	}
 
+	const effectSelections = selectedItems as readonly EffectSelection[];
 	const effects: EffectClipboardSnapshot[] = [];
-	for (const selection of getUniqueEffectSelections(
-		selectedItems as readonly EffectSelection[],
-	)) {
-		const snapshots = getSnapshotsFromSelection({
-			selection,
-			propStatuses,
-			projectEffectPropStatuses,
-		});
+	for (const selection of getUniqueEffectSelections(effectSelections)) {
+		const snapshots = getSnapshotsFromSelection(source, selection);
 		if (snapshots === null) {
-			return {type: 'uncopyable'};
+			return {
+				reason: effectSelections.some((item) =>
+					isClipboardSourceUnknown(item, readClipboardSource(source, item, [])),
+				)
+					? 'source-unknown'
+					: 'not-copyable',
+			};
 		}
 
 		effects.push(...snapshots);
@@ -367,11 +313,11 @@ export const getEffectClipboardDataFromSelections = ({
 				getRequiredPackageForEffectImportPath(importPath) === null,
 		)
 	) {
-		return {type: 'unsupported-import'};
+		return {reason: 'unsupported-import'};
 	}
 
 	return {
-		type: 'valid',
+		reason: null,
 		payload: {
 			type,
 			version: 3,

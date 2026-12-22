@@ -4,20 +4,18 @@ import {
 	type EffectClipboardParam,
 	type SequencePropClipboardData,
 } from '@remotion/studio-shared';
-import {
-	Internals,
-	type CanUpdateSequencePropStatus,
-	type InteractivitySchema,
-	type PropStatuses,
-	type SequencePropsSubscriptionKey,
-} from 'remotion';
+import {Internals, type CanUpdateSequencePropStatus} from 'remotion';
 import {
 	getClipboardParamValues,
 	getClipboardPasteProblem,
-	isStatusUnknown,
-	type ProjectEffectPropStatuses,
 } from './clipboard-paste-check';
-import {findEditorLayers} from './find-layers';
+import {
+	getClipboardLayer,
+	isClipboardSourceUnknown,
+	readClipboardSource,
+	type ClipboardSource,
+	type ClipboardSourceStatus,
+} from './clipboard-source-status';
 import type {EditorLayer} from './get-timeline-sequence-sort-key';
 import {getLayerKeyframeTiming} from './keyframe-ranges';
 import type {EditorSelectionItem} from './selection';
@@ -25,6 +23,13 @@ import {
 	getStudioSequencePropStatus,
 	isCallbackKey,
 } from './sequence-keyframe-timing';
+import type {TimelinePaste} from './timeline-clipboard';
+
+type LayerPropPaste = Extract<TimelinePaste, {type: 'layer-prop'}>;
+type LayerPropChange = Extract<
+	LayerPropPaste,
+	{canPaste: true}
+>['changes'][number];
 
 export const propStatusToClipboardParam = (
 	prop: CanUpdateSequencePropStatus,
@@ -61,215 +66,152 @@ export const propStatusToClipboardParam = (
 	};
 };
 
-export const getSequencePropClipboardDataFromSelection = ({
-	selection,
-	propStatuses,
-	tracks,
-}: {
-	readonly selection: EditorSelectionItem;
-	readonly propStatuses: PropStatuses;
-	readonly tracks: readonly EditorLayer[];
-}): SequencePropClipboardData | null => {
-	if (selection.type !== 'sequence-prop') {
+const getPropStatus = (
+	{nodePathInfo, sequence}: EditorLayer,
+	status: ClipboardSourceStatus | null,
+	key: string,
+): CanUpdateSequencePropStatus | null => {
+	if (!nodePathInfo || !status?.canUpdate || status.props === null) {
 		return null;
 	}
 
-	const [track] = findEditorLayers({
-		layers: tracks,
-		nodePathInfos: [selection.nodePathInfo],
-	});
-	if (!track?.sequence.controls) {
-		return null;
-	}
-
-	const field = Internals.getFlatSchemaWithAllKeys(
-		track.sequence.controls.schema,
-	)[selection.key];
-	if (!field || !isKeyframeClipboardFieldType(field.type)) {
-		return null;
-	}
-
-	const propStatus = getStudioSequencePropStatus(
-		propStatuses,
-		track.nodePathInfo?.sequenceSubscriptionKey ??
-			selection.nodePathInfo.sequenceSubscriptionKey,
-		selection.key,
-		getLayerKeyframeTiming(track.sequence),
+	const nodePath = nodePathInfo.sequenceSubscriptionKey;
+	return getStudioSequencePropStatus(
+		{
+			[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
+				canUpdate: true,
+				props: status.props,
+				effects: [],
+				effectsSource: 'editable',
+				durationDependentKeyframes: null,
+			},
+		},
+		nodePath,
+		key,
+		getLayerKeyframeTiming(sequence),
 	);
-	if (!propStatus) {
-		return null;
-	}
+};
 
-	const param = propStatusToClipboardParam(propStatus);
-	if (param === null) {
-		return null;
+/** The layer prop to copy, or why it cannot be. */
+export const getSequencePropClipboardData = (
+	source: ClipboardSource,
+	selection: Extract<EditorSelectionItem, {type: 'sequence-prop'}>,
+): SequencePropClipboardData | 'source-unknown' | 'not-copyable' => {
+	const {key} = selection;
+	const layer = getClipboardLayer(source, selection.nodePathInfo);
+	const status = readClipboardSource(source, selection, [key]);
+	const field = layer?.sequence.controls
+		? Internals.getFlatSchemaWithAllKeys(layer.sequence.controls.schema)[key]
+		: undefined;
+	const propStatus = layer && field ? getPropStatus(layer, status, key) : null;
+	const param = propStatus ? propStatusToClipboardParam(propStatus) : null;
+	if (!field || !isKeyframeClipboardFieldType(field.type) || param === null) {
+		return isClipboardSourceUnknown(selection, status)
+			? 'source-unknown'
+			: 'not-copyable';
 	}
 
 	return {
 		type: 'sequence-prop',
 		version: 1,
 		remotionClipboard: 'sequence-prop',
-		key: selection.key,
+		key,
 		fieldType: field.type,
 		param,
 	};
 };
 
-type PasteSequencePropEditTarget = {
-	readonly fileName: string;
-	readonly nodePath: SequencePropsSubscriptionKey;
-	readonly fieldKey: string;
-	readonly defaultValue: string | null;
-	readonly schema: InteractivitySchema;
-};
-
-export type PasteSequencePropTarget =
-	| {
-			readonly type: 'valid';
-			readonly targets: PasteSequencePropEditTarget[];
-	  }
-	| {
-			readonly type:
-				| 'none'
-				| 'prop-mismatch'
-				| 'status-unknown'
-				| 'uncopyable'
-				| 'incompatible';
-	  };
-
-const getPasteTargetForSelection = ({
-	selection,
-	payload,
-	propStatuses,
-	projectEffectPropStatuses,
-	tracks,
-}: {
-	readonly selection: EditorSelectionItem;
-	readonly payload: SequencePropClipboardData;
-	readonly propStatuses: PropStatuses;
-	readonly projectEffectPropStatuses: ProjectEffectPropStatuses;
-	readonly tracks: readonly EditorLayer[];
-}):
-	| {type: 'valid'; target: PasteSequencePropEditTarget}
-	| Exclude<PasteSequencePropTarget, {type: 'valid'}> => {
+const getChange = (
+	source: ClipboardSource,
+	{key, fieldType, param}: SequencePropClipboardData,
+	selection: EditorSelectionItem,
+): LayerPropChange | Extract<LayerPropPaste, {canPaste: false}>['reason'] => {
 	if (selection.type !== 'sequence-prop' && selection.type !== 'sequence') {
-		return {type: 'none'};
+		return 'nothing-selected';
 	}
 
-	const fieldKey =
-		selection.type === 'sequence-prop' ? selection.key : payload.key;
-	if (fieldKey !== payload.key) {
-		return {type: 'prop-mismatch'};
+	if (selection.type === 'sequence-prop' && selection.key !== key) {
+		return 'different-prop';
 	}
 
-	const [track] = findEditorLayers({
-		layers: tracks,
-		nodePathInfos: [selection.nodePathInfo],
-	});
-	if (!track?.sequence.controls || !track.nodePathInfo) {
-		return {type: 'uncopyable'};
+	const layer = getClipboardLayer(source, selection.nodePathInfo);
+	if (!layer?.sequence.controls || !layer.nodePathInfo) {
+		return 'not-editable';
 	}
 
-	const {schema} = track.sequence.controls;
-	const field = Internals.getFlatSchemaWithAllKeys(schema)[fieldKey];
-	if (!field || field.type !== payload.fieldType) {
-		return {type: 'incompatible'};
-	}
-
+	const {schema} = layer.sequence.controls;
+	const field = Internals.getFlatSchemaWithAllKeys(schema)[key];
 	if (
-		payload.param.type === 'keyframed' &&
-		payload.param.keyframeSyntax === 'frame-callback' &&
-		(!isCallbackKey(fieldKey) ||
-			!getLayerKeyframeTiming(track.sequence)?.callback)
-	)
-		return {type: 'incompatible'};
-	const nodePath = track.nodePathInfo.sequenceSubscriptionKey;
-	const propStatus = getStudioSequencePropStatus(
-		propStatuses,
-		nodePath,
-		fieldKey,
-		getLayerKeyframeTiming(track.sequence),
-	);
-	if (isStatusUnknown(selection, propStatuses, projectEffectPropStatuses)) {
-		return {type: 'status-unknown'};
+		!field ||
+		field.type !== fieldType ||
+		(param.type === 'keyframed' &&
+			param.keyframeSyntax === 'frame-callback' &&
+			(!isCallbackKey(key) ||
+				!getLayerKeyframeTiming(layer.sequence)?.callback))
+	) {
+		return 'incompatible';
 	}
 
+	const status = readClipboardSource(source, selection, [key]);
+	if (isClipboardSourceUnknown(selection, status)) {
+		return 'source-unknown';
+	}
+
+	const propStatus = getPropStatus(layer, status, key);
 	if (
 		!propStatus ||
-		propStatus.status === 'computed' ||
-		(payload.param.type === 'keyframed' &&
+		(param.type === 'keyframed' &&
 			propStatus.status === 'static' &&
 			propStatus.canKeyframe === false)
 	) {
-		return {type: 'uncopyable'};
+		return 'not-editable';
 	}
 
 	const problem = getClipboardPasteProblem({
 		field,
 		propStatus,
-		values: getClipboardParamValues(payload.param),
-		keyframed: payload.param.type === 'keyframed',
+		values: getClipboardParamValues(param),
+		keyframed: param.type === 'keyframed',
 		insertedEasing: null,
 	});
 	if (problem !== null) {
-		return {type: problem};
+		return problem === 'uncopyable' ? 'not-editable' : problem;
 	}
 
 	return {
-		type: 'valid',
-		target: {
-			fileName: nodePath.absolutePath,
-			nodePath,
-			fieldKey,
-			defaultValue:
-				field.default === undefined ? null : JSON.stringify(field.default),
-			schema,
+		nodePathInfo: layer.nodePathInfo,
+		schema,
+		update: {
+			key,
+			value: param.type === 'static' ? param.value : undefined,
+			defaultValue: field.default ?? null,
+			retimeKeyframes: param.type === 'static' && key === 'playbackRate',
+			clipboardParam: param.type === 'static' ? null : param,
 		},
 	};
 };
 
-export const getPasteSequencePropTarget = ({
-	selectedItems,
-	payload,
-	propStatuses,
-	projectEffectPropStatuses,
-	tracks,
-}: {
-	readonly selectedItems: readonly EditorSelectionItem[];
-	readonly payload: SequencePropClipboardData;
-	readonly propStatuses: PropStatuses;
-	readonly projectEffectPropStatuses: ProjectEffectPropStatuses;
-	readonly tracks: readonly EditorLayer[];
-}): PasteSequencePropTarget => {
-	if (selectedItems.length === 0) {
-		return {type: 'none'};
-	}
-
-	const targets: PasteSequencePropEditTarget[] = [];
+export const getLayerPropPaste = (
+	source: ClipboardSource,
+	payload: SequencePropClipboardData,
+	selectedItems: readonly EditorSelectionItem[],
+): LayerPropPaste => {
+	const changes = new Map<string, LayerPropChange>();
 	for (const selection of selectedItems) {
-		const result = getPasteTargetForSelection({
-			selection,
-			payload,
-			propStatuses,
-			projectEffectPropStatuses,
-			tracks,
-		});
-		if (result.type !== 'valid') {
-			return result;
+		const change = getChange(source, payload, selection);
+		if (typeof change === 'string') {
+			return {canPaste: false, type: 'layer-prop', reason: change};
 		}
 
-		targets.push(result.target);
+		changes.set(
+			Internals.makeSequencePropsSubscriptionKey(
+				change.nodePathInfo.sequenceSubscriptionKey,
+			),
+			change,
+		);
 	}
 
-	return {
-		type: 'valid',
-		targets: [
-			...new Map(
-				targets.map((target) => [
-					Internals.makeSequencePropsSubscriptionKey(target.nodePath),
-					target,
-				]),
-			).values(),
-		],
-	};
+	return changes.size === 0
+		? {canPaste: false, type: 'layer-prop', reason: 'nothing-selected'}
+		: {canPaste: true, type: 'layer-prop', changes: [...changes.values()]};
 };

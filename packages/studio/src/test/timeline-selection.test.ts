@@ -1,5 +1,9 @@
 import {beforeEach, expect, test} from 'bun:test';
-import {EditorInternals} from '@remotion/sdk';
+import {
+	EditorInternals,
+	getTimelineCopy,
+	getTimelinePaste,
+} from '@remotion/sdk';
 import {
 	parseEasingClipboardDataResult,
 	type BatchUpdateKeyframeSettingsRequest,
@@ -138,7 +142,7 @@ import {
 import type {SequenceNodePathInfo} from '../helpers/get-timeline-sequence-sort-key';
 import {
 	getProjectedEffects,
-	projectEffectPropStatuses,
+	getClipboardSourceStatus,
 } from '../helpers/optimistic-effect-projection';
 import {
 	loadEditorShowOutlinesOption,
@@ -9014,25 +9018,25 @@ test('pending effect copies expose their schema and keyframes before source refr
 		i: 1,
 		key: 'amount',
 	};
-	const copied = EditorInternals.getEffectPropClipboardDataFromSelection({
-		selection,
-		propStatuses,
-		projectEffectPropStatuses,
-	});
-	expect(copied?.effect.importPath).toBe('@remotion/effects/test');
-	expect(copied).not.toBe(null);
-	if (copied === null)
+	const source = {
+		selectedItems: [selection],
+		layers: tracks,
+		getSourceStatus: (
+			options: Omit<
+				Parameters<typeof getClipboardSourceStatus>[0],
+				'propStatuses'
+			>,
+		) => getClipboardSourceStatus({...options, propStatuses}),
+	};
+	const copied = getTimelineCopy(source);
+	if (!copied.canCopy)
 		throw new Error('Pending effect property was not copyable');
+	expect(JSON.parse(copied.text).effect.importPath).toBe(
+		'@remotion/effects/test',
+	);
 	expect(
-		EditorInternals.getPasteEffectPropTarget({
-			selectedItems: [selection],
-			payload: copied,
-			propStatuses,
-			projectEffectPropStatuses,
-			getEffectItems: Internals.OptimisticEffects.getItems,
-			tracks,
-		}),
-	).toMatchObject({type: 'valid', targets: [{effectIndex: 1, schema}]});
+		getTimelinePaste({...source, text: copied.text, html: ''}),
+	).toMatchObject({canPaste: true, changes: [{effectIndex: 1, schema}]});
 	expect(
 		getTimelinePropResetTargets({
 			selections: [selection],
