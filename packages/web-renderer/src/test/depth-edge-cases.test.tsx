@@ -1,31 +1,15 @@
-import {expect, test} from 'vitest';
+import {test} from 'vitest';
 import '../symbol-dispose';
-import {renderStillOnWeb} from '../render-still-on-web';
+import {expectNativePixels} from './expect-native-pixels';
 import {depthEdges, splitEdges} from './fixtures/depth-edge-cases';
-import {captureNativeReference, compareNativePixels} from './native-reference';
 
-test.for([depthEdges, splitEdges])(
-	'matches native $id in Chromium',
-	async (composition, t) => {
-		if (t.task.file.projectName !== 'chromium') {
-			t.skip();
-			return;
-		}
-
-		const reference = await captureNativeReference(composition, 0, {
-			omitBackground: false,
-		});
-		const actual = await (
-			await renderStillOnWeb({
-				composition,
-				frame: 0,
-				inputProps: {},
-				licenseKey: 'free-license',
-				allowHtmlInCanvas: false,
-			})
-		).blob({format: 'png'});
-		expect(
-			(await compareNativePixels(reference, actual)).mismatchedPixels,
-		).toBe(0);
-	},
-);
+test('matches native depth and split edges in Chromium', async (t) => {
+	if (t.task.file.projectName !== 'chromium') return t.skip();
+	await expectNativePixels({
+		columns: 2,
+		cases: [depthEdges, splitEdges].map((composition) => ({
+			composition,
+			frame: 0,
+		})),
+	});
+});

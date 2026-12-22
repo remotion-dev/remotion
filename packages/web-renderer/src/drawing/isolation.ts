@@ -47,7 +47,10 @@ export const isFlexOrGridContainer = (element: Element | null) => {
 // Chromium keeps a fade in its own layer during the initial delay
 // and fully opaque stretches of the active interval. A CSS fade past its end can paint in flow,
 // while a paused script effect with forwards fill still contributes.
-const hasStackingAnimation = (element: Element, style: CSSStyleDeclaration) => {
+export const hasApplicableAnimation = (
+	element: Element,
+	matches: (keyframe: ComputedKeyframe) => boolean,
+) => {
 	return element.getAnimations().some((animation) => {
 		const {effect} = animation;
 		if (
@@ -72,25 +75,24 @@ const hasStackingAnimation = (element: Element, style: CSSStyleDeclaration) => {
 			typeof endTime === 'number'
 				? localTime < Math.min(endTime, delay + activeDuration)
 				: progress !== null;
-		return (
-			applies &&
-			effect
-				.getKeyframes()
-				.some(
-					(keyframe) =>
-						'opacity' in keyframe ||
-						'filter' in keyframe ||
-						'backdropFilter' in keyframe ||
-						(canApplyCssTransforms({element, computedStyle: style}) &&
-							('transform' in keyframe ||
-								'scale' in keyframe ||
-								'rotate' in keyframe ||
-								'translate' in keyframe ||
-								'offsetPath' in keyframe)),
-				)
-		);
+		return applies && effect.getKeyframes().some(matches);
 	});
 };
+
+const hasStackingAnimation = (element: Element, style: CSSStyleDeclaration) =>
+	hasApplicableAnimation(
+		element,
+		(keyframe) =>
+			'opacity' in keyframe ||
+			'filter' in keyframe ||
+			'backdropFilter' in keyframe ||
+			(canApplyCssTransforms({element, computedStyle: style}) &&
+				('transform' in keyframe ||
+					'scale' in keyframe ||
+					'rotate' in keyframe ||
+					'translate' in keyframe ||
+					'offsetPath' in keyframe)),
+	);
 
 // https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_positioned_layout/Stacking_context#features_creating_stacking_contexts
 // Every stacking context is an isolated group for mix-blend-mode.

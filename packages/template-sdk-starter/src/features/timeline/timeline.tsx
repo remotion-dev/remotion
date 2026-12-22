@@ -551,7 +551,7 @@ const KeyframeRow = memo(function KeyframeRow({
       >
         {prop.easingSegments.map((segment) => (
           <EasingSegment
-            key={segment.segmentIndex}
+            key={`${segment.fromFrame}-${segment.toFrame}`}
             prop={prop}
             segment={segment}
             pxPerFrame={pxPerFrame}

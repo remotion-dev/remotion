@@ -122,3 +122,41 @@ test.for([1, 2, 3])(
 		).toBeLessThanOrEqual(2);
 	},
 );
+
+test('a gradient selector on the measurement span keeps the caption visible', async () => {
+	const render = async (backgroundImage: string) => {
+		const composition = {
+			id: 'GradientCaption',
+			width: 180,
+			height: 48,
+			durationInFrames: 1,
+			fps: 30,
+			component: () => (
+				<AbsoluteFill
+					style={{
+						backgroundColor: 'white',
+						color: 'black',
+						font: 'bold 24px/48px Arial',
+					}}
+				>
+					<style>{`.gradient-caption span { display:inline-block; background-image: ${backgroundImage}; background-size: 100% 0; background-repeat:no-repeat; }`}</style>
+					<div className="gradient-caption">Caption</div>
+				</AbsoluteFill>
+			),
+		};
+		return (
+			await renderStillOnWeb({
+				composition,
+				frame: 0,
+				allowHtmlInCanvas: false,
+				inputProps: {},
+				licenseKey: 'free-license',
+			})
+		).blob({format: 'png'});
+	};
+
+	// A zero-height gradient must leave every glyph pixel unchanged.
+	const reference = await render('none');
+	const actual = await render('linear-gradient(90deg, #ff0000cc, #0000ff66)');
+	expect((await countNativePixels(reference, actual)).mismatchedPixels).toBe(0);
+});
