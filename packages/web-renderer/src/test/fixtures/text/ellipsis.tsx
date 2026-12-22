@@ -1,0 +1,49 @@
+import {AbsoluteFill, useCurrentFrame} from 'remotion';
+
+const Ellipsis = () => {
+	const frame = useCurrentFrame();
+	const title = 'An introduction to motion design';
+	return (
+		<AbsoluteFill
+			style={{
+				backgroundColor: '#152344',
+				color: 'white',
+				justifyContent: 'center',
+				alignItems: 'center',
+				gap: 12,
+			}}
+		>
+			{['flex', 'inline', 'plain'].map((kind) => (
+				<div
+					key={kind}
+					style={{
+						width: 360 + frame * 10,
+						display: kind === 'flex' ? 'flex' : 'block',
+						backgroundColor: '#3156aa',
+					}}
+				>
+					<div
+						style={{
+							font: 'bold 34px/48px Arial',
+							overflow: 'hidden',
+							padding: '0 20px',
+							whiteSpace: 'nowrap',
+							textOverflow: 'ellipsis',
+						}}
+					>
+						{kind === 'inline' ? <span>{title}</span> : title}
+					</div>
+				</div>
+			))}
+		</AbsoluteFill>
+	);
+};
+
+export const ellipsis = {
+	component: Ellipsis,
+	id: 'Ellipsis',
+	width: 480,
+	height: 216,
+	fps: 30,
+	durationInFrames: 4,
+} as const;
