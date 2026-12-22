@@ -153,6 +153,34 @@ test('a wrapped highlight follows the text on each line', async (t) => {
 							a second look
 						</div>
 					) : null}
+					{chromium ? (
+						<div
+							style={{
+								position: 'absolute',
+								left: 200,
+								top: 4,
+								width: 126,
+								height: 36,
+								overflow: 'clip',
+								font: 'bold 16px/24px Arial',
+							}}
+						>
+							Start{' '}
+							<span style={{outline: '3px solid lime'}}>
+								here and continue
+								<span
+									style={{
+										position: 'fixed',
+										top: 48,
+										left: 320,
+										width: 8,
+										height: 8,
+										background: 'red',
+									}}
+								/>
+							</span>
+						</div>
+					) : null}
 				</div>
 			),
 		},

@@ -1019,7 +1019,14 @@ export const drawElement = async ({
 			finishOverflow();
 			if (outlineTransform && outlineLines) {
 				context.setTransform(outlineTransform);
-				drawInlineOutline(context, outlineLines, computedStyle, rect);
+				// A fixed descendant can escape an ancestor clip. Restore that
+				// clip for the outline alone after painting the children.
+				const restore = clipBox(context, element, internalState);
+				try {
+					drawInlineOutline(context, outlineLines, computedStyle, rect);
+				} finally {
+					restore?.();
+				}
 			}
 
 			finishFilter();
