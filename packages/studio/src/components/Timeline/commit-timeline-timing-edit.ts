@@ -84,6 +84,7 @@ export const commitTimelineTimingEdit = async ({
 		};
 
 		const response = await saveSequencePropsWithResult({
+			effectChanges: null,
 			addedKeyframes: null,
 			changes: changes.map(resolve),
 			movedKeyframes:

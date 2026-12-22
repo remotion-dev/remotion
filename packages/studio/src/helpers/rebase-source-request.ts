@@ -22,6 +22,7 @@ const locationFields = new Set([
 const envelopes = new Set([
 	'edits',
 	'captionPatches',
+	'effectEdits',
 	'addedKeyframes',
 	'movedKeyframes',
 	'sequenceKeyframes',

@@ -231,6 +231,7 @@ const Value: React.FC<{
 				// generation before another edit derives its relative timing.
 				retiming.commit();
 				return saveSequencePropsWithResult({
+					effectChanges: null,
 					addedKeyframes: null,
 					movedKeyframes: null,
 					changes: [
@@ -502,6 +503,7 @@ const TimelineSequenceKeyframedValueUnmemoized: React.FC<
 			);
 			return saveSequencePropsWithResult({
 				changes: [],
+				effectChanges: null,
 				addedKeyframes: [
 					{
 						fileName,
@@ -782,6 +784,7 @@ export const TimelineSequencePropItem: React.FC<{
 		unstable_batchedUpdates(() => {
 			retiming.commit();
 			return saveSequencePropsWithResult({
+				effectChanges: null,
 				addedKeyframes: null,
 				movedKeyframes: null,
 				changes,

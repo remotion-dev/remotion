@@ -18,6 +18,7 @@ import type {
 } from '@remotion/studio-shared';
 import {getAllSchemaKeys, getAssetSchemaKeys} from '@remotion/studio-shared';
 import type {SequenceNodePath} from 'remotion';
+import {updateEffectProps} from '../../codemods/update-effect-props/update-effect-props';
 import {
 	updateEffectKeyframes,
 	updateSequenceKeyframes,
@@ -37,6 +38,11 @@ import {printUndoHint} from '../undo-stack';
 import {computeSequencePropsStatusFromContent} from './can-update-sequence-props';
 import {logEffectUpdate} from './log-updates/log-effect-update';
 import {logUpdate} from './log-updates/log-update';
+import {
+	type EffectPropEditResult,
+	type ResolvedEffectPropEdit,
+	resolveEffectPropEdit,
+} from './save-multiple-effect-props';
 import {withSourceFileWriteQueue} from './source-file-write-queue';
 
 type ResolvedSequencePropEdit = {
@@ -59,6 +65,7 @@ type SequencePropEditGroup = {
 	addedKeyframes: AddSequenceKeyframe[];
 	movedSequenceKeyframes: ResolvedSequenceKeyframe[];
 	effectKeyframes: ResolvedEffectKeyframe[];
+	effectEdits: ResolvedEffectPropEdit[];
 };
 
 type ResolvedSequenceKeyframe = MoveSequenceKeyframe & {
@@ -206,6 +213,7 @@ export const saveSequencePropsHandler: ApiHandler<
 		addedKeyframes,
 		movedKeyframes,
 		captionPatches = [],
+		effectEdits,
 		clientId,
 		actionLabel,
 	},
@@ -213,6 +221,7 @@ export const saveSequencePropsHandler: ApiHandler<
 	logLevel,
 }) =>
 	withSourceFileWriteQueue(async () => {
+		const effectEditsToSave = effectEdits ?? [];
 		const keyframesToAdd = addedKeyframes === null ? [] : addedKeyframes;
 		const keyframesToMove =
 			movedKeyframes === null
@@ -224,6 +233,7 @@ export const saveSequencePropsHandler: ApiHandler<
 		if (
 			edits.length === 0 &&
 			captionPatches.length === 0 &&
+			effectEditsToSave.length === 0 &&
 			keyframesToAdd.length === 0 &&
 			totalKeyframeMoves === 0
 		) {
@@ -232,7 +242,7 @@ export const saveSequencePropsHandler: ApiHandler<
 
 		RenderInternals.Log.trace(
 			{indent: false, logLevel},
-			`[save-sequence-props] Received request with ${edits.length} edit(s), ${captionPatches.length} caption patch request(s), ${keyframesToAdd.length} added keyframe(s), and ${totalKeyframeMoves} moved keyframe(s)`,
+			`[save-sequence-props] Received request with ${edits.length} edit(s), ${effectEditsToSave.length} effect edit(s), ${captionPatches.length} caption patch request(s), ${keyframesToAdd.length} added keyframe(s), and ${totalKeyframeMoves} moved keyframe(s)`,
 		);
 
 		const editGroups = new Map<string, SequencePropEditGroup>();
@@ -254,6 +264,7 @@ export const saveSequencePropsHandler: ApiHandler<
 				addedKeyframes: [],
 				movedSequenceKeyframes: [],
 				effectKeyframes: [],
+				effectEdits: [],
 			};
 			group.edits.push({
 				index,
@@ -289,8 +300,28 @@ export const saveSequencePropsHandler: ApiHandler<
 				addedKeyframes: [],
 				movedSequenceKeyframes: [],
 				effectKeyframes: [],
+				effectEdits: [],
 			};
 			group.captionPatches.push(captionPatch);
+			editGroups.set(absolutePath, group);
+		}
+
+		for (const [index, edit] of effectEditsToSave.entries()) {
+			const {absolutePath, fileRelativeToRoot} = resolveFileInsideProject({
+				remotionRoot,
+				fileName: edit.fileName,
+				action: 'modify',
+			});
+			const group = editGroups.get(absolutePath) ?? {
+				fileRelativeToRoot,
+				edits: [],
+				captionPatches: [],
+				addedKeyframes: [],
+				movedSequenceKeyframes: [],
+				effectKeyframes: [],
+				effectEdits: [],
+			};
+			group.effectEdits.push(resolveEffectPropEdit({edit, index}));
 			editGroups.set(absolutePath, group);
 		}
 
@@ -307,6 +338,7 @@ export const saveSequencePropsHandler: ApiHandler<
 				addedKeyframes: [],
 				movedSequenceKeyframes: [],
 				effectKeyframes: [],
+				effectEdits: [],
 			};
 			group.addedKeyframes.push(keyframe);
 			editGroups.set(absolutePath, group);
@@ -328,6 +360,7 @@ export const saveSequencePropsHandler: ApiHandler<
 				addedKeyframes: [],
 				movedSequenceKeyframes: [],
 				effectKeyframes: [],
+				effectEdits: [],
 			};
 			group.movedSequenceKeyframes.push({...keyframe, index});
 			editGroups.set(absolutePath, group);
@@ -346,6 +379,7 @@ export const saveSequencePropsHandler: ApiHandler<
 				addedKeyframes: [],
 				movedSequenceKeyframes: [],
 				effectKeyframes: [],
+				effectEdits: [],
 			};
 			group.effectKeyframes.push({...keyframe, index});
 			editGroups.set(absolutePath, group);
@@ -356,6 +390,7 @@ export const saveSequencePropsHandler: ApiHandler<
 		const sequenceKeyframeLogs: SequenceKeyframeLog[] = [];
 		const captionPatchLogs: CaptionPatchLog[] = [];
 		const effectKeyframeLogs: EffectKeyframeLog[] = [];
+		const effectPropLogs: EffectPropEditResult[] = [];
 
 		for (const [absolutePath, group] of editGroups) {
 			const fileContents = readFileSync(absolutePath, 'utf-8');
@@ -401,6 +436,27 @@ export const saveSequencePropsHandler: ApiHandler<
 						formatted,
 					});
 				}
+			}
+
+			for (const edit of group.effectEdits) {
+				const result = await updateEffectProps({
+					input: output,
+					sequenceNodePath: currentPath(edit.edit.sequenceNodePath.nodePath),
+					effectIndex: edit.edit.effectIndex,
+					update: edit.update,
+					schema: edit.edit.schema,
+				});
+				output = result.output;
+				remappings = CodemodsInternals.composeSequenceNodePathRemappings(
+					remappings,
+					result.nodePathRemappings,
+				);
+				firstLogLine = Math.min(firstLogLine, result.logLine);
+				effectPropLogs.push({
+					...result,
+					edit,
+					fileRelativeToRoot: group.fileRelativeToRoot,
+				});
 			}
 
 			for (const captionPatchRequest of group.captionPatches) {
@@ -682,6 +738,22 @@ export const saveSequencePropsHandler: ApiHandler<
 					addedProps: [],
 				});
 			}
+		}
+
+		for (const log of effectPropLogs) {
+			logEffectUpdate({
+				fileRelativeToRoot: log.fileRelativeToRoot,
+				line: log.logLine,
+				effectName: log.effectCallee,
+				propKey: log.edit.edit.key,
+				oldValueString: log.oldValueString,
+				newValueString: log.newValueString,
+				defaultValueString: log.edit.defaultValueString,
+				formatted: log.formatted,
+				logLevel,
+				removedProps: log.removedProps,
+				addedProps: [],
+			});
 		}
 
 		for (const log of captionPatchLogs) {
