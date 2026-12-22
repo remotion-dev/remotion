@@ -1276,8 +1276,15 @@ const RegularSequenceRefForwardingFunction: React.ForwardRefRenderFunction<
 		loopBehavior,
 		frame: absoluteFrame,
 	});
-	if (parentDormant) {
-		// React does not run layout effects inside a hidden <Activity>.
+	if (
+		parentDormant ||
+		parentSequence?.premounting ||
+		parentSequence?.postmounting ||
+		props._remotionInternalIsPremounting ||
+		props._remotionInternalIsPostmounting
+	) {
+		// A hidden sequence is frozen at a frame that moves with its playbackRate,
+		// and React does not run layout effects inside a hidden <Activity>.
 		lastPlaybackRate.current = {
 			playbackRate,
 			loopBehavior,

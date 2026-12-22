@@ -219,6 +219,45 @@ test('a Studio edit can change the playbackRate of a parent and a nested dormant
 	}
 });
 
+test('an edit can change the playbackRate of a parent and a nested premounted sequence together', () => {
+	const content = (frame: number, playbackRate: number) => (
+		<Internals.RemotionEnvironmentContext
+			value={{
+				isRendering: false,
+				isClientSideRendering: false,
+				isPlayer: true,
+				isStudio: false,
+				isReadOnlyStudio: false,
+			}}
+		>
+			<WrapSequenceContext currentFrame={frame}>
+				<Sequence
+					from={20}
+					durationInFrames={100}
+					playbackRate={playbackRate}
+					premountFor={30}
+				>
+					<Sequence
+						from={10}
+						durationInFrames={60}
+						playbackRate={playbackRate}
+						premountFor={30}
+					>
+						<Clock />
+					</Sequence>
+				</Sequence>
+			</WrapSequenceContext>
+		</Internals.RemotionEnvironmentContext>
+	);
+	const view = render(content(0, 2));
+	expect(view.getByText('Frame 0, duration 60')).toBeTruthy();
+	view.rerender(content(0, 1));
+	view.rerender(content(30, 1));
+	expect(view.getByText('Frame 0, duration 60')).toBeTruthy();
+	view.rerender(content(40, 1));
+	expect(view.getByText('Frame 10, duration 60')).toBeTruthy();
+});
+
 // Sequence boundary stability: frame updates must reach children and registration
 // getters without repeating the stable Sequence content work between crossings.
 test('keeps sequence content stable while clocks advance and timing windows are crossed in both directions', () => {
