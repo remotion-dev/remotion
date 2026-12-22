@@ -78,6 +78,8 @@ const TransformedChart = () => {
 		'rotate(7deg) scale(1.25)',
 		'rotate(12deg) scaleX(-1)',
 		'rotate(165deg)',
+		'rotate(90deg)',
+		'rotate(-90deg) scale(1.5)',
 	][frame - 4];
 	const direct = frame === 4;
 	return (
@@ -92,11 +94,12 @@ const TransformedChart = () => {
 					transform: direct
 						? undefined
 						: (rotation ?? (frame % 2 === 0 ? 'scale(1.5)' : 'scale(2)')),
-					maskImage: rotation
-						? undefined
-						: frame < 2
-							? 'linear-gradient(90deg, transparent 50%, black 50%)'
-							: 'linear-gradient(180deg, transparent 25%, black 25% 75%, transparent 75%)',
+					maskImage:
+						rotation && frame < 8
+							? undefined
+							: frame < 2 || frame === 8
+								? 'linear-gradient(90deg, transparent 50%, black 50%)'
+								: 'linear-gradient(180deg, transparent 25%, black 25% 75%, transparent 75%)',
 				}}
 			>
 				<canvas
@@ -445,7 +448,7 @@ test.runIf(server.browser === 'chromium')(
 			...clipped,
 			id: 'TransformedChart',
 			component: TransformedChart,
-			durationInFrames: 8,
+			durationInFrames: 10,
 		};
 		const fitted = {
 			...clipped,

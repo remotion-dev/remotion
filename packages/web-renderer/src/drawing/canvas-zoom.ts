@@ -85,7 +85,7 @@ export const getCanvasZoom = (
 	// Rotation also paints the bitmap at a snapped layout origin. Keep
 	// translations in the transform, including for reflected rotations.
 	const rotated =
-		!precompositing.needsPrecompositing &&
+		(!precompositing.needsPrecompositing || precompositing.needsMaskImage) &&
 		totalMatrix.b !== 0 &&
 		((totalMatrix.b === -totalMatrix.c && totalMatrix.a === totalMatrix.d) ||
 			(totalMatrix.b === totalMatrix.c && totalMatrix.a === -totalMatrix.d));

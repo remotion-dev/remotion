@@ -1261,13 +1261,45 @@ export const processNode = async ({
 			? gradientDepth(element, computedStyle, totalMatrix)
 			: null;
 		const canvasGroup = filter && isCanvasFilterGroup(element, filter);
+		// The mask is applied before rotating the bitmap. Rasterize both at
+		// the zoomed size and align the capture padding to the bitmap origin.
+		let rasterScale = scale;
+		if (opacityCanvas && precompositing.needsMaskImage && totalMatrix.b !== 0) {
+			const density = scale * Math.hypot(totalMatrix.a, totalMatrix.b);
+			if (
+				density > scale &&
+				Math.max(precomposeRect.width, precomposeRect.height) * density + 2 <=
+					MAX_LAYER_SIZE
+			) {
+				const left = Math.floor(
+					(precomposeRect.left - rasterDimensions.left) * density,
+				);
+				const top = Math.floor(
+					(precomposeRect.top - rasterDimensions.top) * density,
+				);
+				const right = Math.ceil(
+					(precomposeRect.right - rasterDimensions.left) * density,
+				);
+				const bottom = Math.ceil(
+					(precomposeRect.bottom - rasterDimensions.top) * density,
+				);
+				precomposeRect = new DOMRect(
+					rasterDimensions.left + left / density,
+					rasterDimensions.top + top / density,
+					(right - left) / density,
+					(bottom - top) / density,
+				);
+				rasterScale = density;
+			}
+		}
+
 		const fullLayer = getPrecomposedLayerGeometry({
 			gradientDepth: depth,
 			dimensions: rasterDimensions,
 			precomposeRect,
 			totalMatrix,
 			parentRect: rasterParent,
-			scale,
+			scale: rasterScale,
 			// A stretched filter surface can soften hard edges between children
 			// in the same way as hard stops in a gradient.
 			preserveGradientDensity: Boolean(filteredGradients || canvasGroup),
