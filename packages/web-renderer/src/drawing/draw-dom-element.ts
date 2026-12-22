@@ -5,7 +5,11 @@ import {
 	getVisibleOverflow,
 	parseObjectFit,
 } from './calculate-object-fit';
-import {drawCroppedImage, fitsCropBudget} from './draw-cropped-image';
+import {
+	drawCroppedImage,
+	drawRoundedCanvas,
+	fitsCropBudget,
+} from './draw-cropped-image';
 import {drawRotatedCanvas} from './draw-rotated-canvas';
 import type {DrawFn} from './drawn-fn';
 import {parseFilterOutsets} from './filter-outsets';
@@ -737,6 +741,23 @@ const drawReplacedElement = async ({
 		return;
 	}
 
+	if (
+		defaultFill &&
+		isChromium &&
+		// Resampling assumes the bitmap and clip already share the layout grid.
+		Number.isInteger(borderBox.x) &&
+		Number.isInteger(borderBox.y) &&
+		Number.isInteger(borderBox.width) &&
+		Number.isInteger(borderBox.height) &&
+		drawRoundedCanvas({
+			ctx: contextToDraw,
+			canvas: drawable,
+			fit: result,
+			style: computedStyle,
+			buffers: imageCropBuffer,
+		})
+	)
+		return;
 	if (
 		chromiumCanvas &&
 		drawCanvasAtFractionalEdges(contextToDraw, drawable, result)

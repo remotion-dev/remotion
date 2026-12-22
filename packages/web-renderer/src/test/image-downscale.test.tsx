@@ -85,7 +85,7 @@ test('magnified crops do not sample across the visible source edges', async (t) 
 });
 
 const getDrawArgs = (
-	image: HTMLImageElement,
+	image: HTMLImageElement | HTMLCanvasElement,
 	contextToDraw: OffscreenCanvasRenderingContext2D,
 ) => ({
 	contextToDraw,
@@ -142,6 +142,45 @@ test('draws directly when 2D context loss detection is unavailable', async (t) =
 	expect(state.imageCropBuffer.size).toBe(0);
 	expect(ctx.getImageData(80, 60, 1, 1).data[3]).toBe(255);
 });
+
+for (const detectLoss of [true, false]) {
+	test(`clears transparent pixels between rounded canvas frames (loss detection: ${detectLoss})`, async (t) => {
+		if (t.task.file.projectName !== 'chromium') {
+			t.skip();
+			return;
+		}
+
+		const canvas = document.createElement('canvas');
+		canvas.style.borderRadius = '8px';
+		document.body.append(canvas);
+		t.onTestFinished(() => canvas.remove());
+		const source = canvas.getContext('2d');
+		const ctx = new OffscreenCanvas(120, 80).getContext('2d');
+		if (!source || !ctx) throw new Error('Missing 2D context');
+		if (!detectLoss)
+			Object.defineProperty(ctx, 'isContextLost', {value: undefined});
+		ctx.rotate(0.1);
+		using state = makeInternalState();
+		source.fillStyle = 'red';
+		source.fillRect(0, 0, canvas.width, canvas.height);
+		const draw = () =>
+			drawDomElement(canvas, state, false)(getDrawArgs(canvas, ctx));
+		await draw();
+		const scratch = state.imageCropBuffer.get(canvas);
+		expect(Boolean(scratch)).toBe(detectLoss);
+		expect([...ctx.getImageData(60, 40, 1, 1).data]).toEqual([255, 0, 0, 255]);
+
+		// A partially transparent second frame must replace the cached pixels.
+		source.clearRect(0, 0, canvas.width, canvas.height);
+		source.fillStyle = 'blue';
+		source.fillRect(0, 0, canvas.width / 2, canvas.height);
+		ctx.clearRect(0, 0, 120, 80);
+		await draw();
+		expect(state.imageCropBuffer.get(canvas)).toBe(scratch);
+		expect([...ctx.getImageData(25, 40, 1, 1).data]).toEqual([0, 0, 255, 255]);
+		expect([...ctx.getImageData(90, 40, 1, 1).data]).toEqual([0, 0, 0, 0]);
+	});
+}
 
 test('a transparent replacement clears the previous crop', async (t) => {
 	if (t.task.file.projectName !== 'chromium') {
