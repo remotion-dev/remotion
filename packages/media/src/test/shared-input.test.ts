@@ -2,7 +2,7 @@ import {ALL_FORMATS, EncodedPacketSink, Input, UrlSource} from 'mediabunny';
 import {Internals} from 'remotion';
 import {expect, test, vi} from 'vitest';
 import {acquireSharedInput} from '../get-shared-input';
-import {getMaxSourceCacheSize} from '../max-cache-size';
+import {getMaxVideoCacheSize} from '../max-cache-size';
 import {makeOfflineMediaFetch} from '../offline-media-fetch';
 import {makeSinks} from '../video-extraction/get-frames-since-keyframe';
 
@@ -131,7 +131,7 @@ test('disposing an offline extraction input releases its wait without reconnecti
 	const waits: boolean[] = [];
 	const sinks = makeSinks({
 		src: 'https://example.com/offline-disposal.mp4',
-		maxSourceCacheSize: getMaxSourceCacheSize('error'),
+		maxCacheSize: getMaxVideoCacheSize('error'),
 		logLevel: 'error',
 		credentials: undefined,
 		requestInit: undefined,
