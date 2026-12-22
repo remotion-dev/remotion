@@ -4986,6 +4986,15 @@ export const articles = [
 		slug: 'miscellaneous/changing-temp-dir',
 	},
 	{
+		id: 'miscellaneous/checksums',
+		title: 'SHA-256 checksums',
+		relativePath: 'docs/miscellaneous/checksums.mdx',
+		compId: 'articles-docs-miscellaneous-checksums',
+		crumb: 'Miscellaneous',
+		noAi: false,
+		slug: 'miscellaneous/checksums',
+	},
+	{
 		id: 'miscellaneous/chrome-headless-shell',
 		title: 'Chrome Headless Shell',
 		relativePath: 'docs/miscellaneous/chrome-headless-shell.mdx',

@@ -1721,6 +1721,7 @@ const sidebars: SidebarsConfig = {
 				'html-in-canvas-bugs',
 				'miscellaneous/changing-temp-dir',
 				'miscellaneous/chrome-headless-shell',
+				'miscellaneous/checksums',
 				'miscellaneous/ffmpeg-license',
 				'miscellaneous/linux-dependencies',
 				'gl-options',
