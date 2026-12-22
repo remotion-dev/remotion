@@ -2,16 +2,14 @@ import {expect, test} from 'vitest';
 import {page} from 'vitest/browser';
 import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
+import {expectNativePixels} from './expect-native-pixels';
 import {opacityNested} from './fixtures/opacity-nested';
 import {opacitySimple} from './fixtures/opacity-simple';
 import {opacityZero} from './fixtures/opacity-zero';
+import {rotatedCaption} from './fixtures/rotated-caption';
 import {svgRootOpacity} from './fixtures/svg-root-opacity';
 import {threeDTransformOpacity} from './fixtures/three-d-transform-opacity';
-import {
-	captureNativeReference,
-	compareNativePixels,
-	savePixelEvidence,
-} from './native-reference';
+import {captureNativeReference, compareNativePixels} from './native-reference';
 import {testImage} from './utils';
 
 test('should apply simple opacity', async () => {
@@ -108,15 +106,7 @@ for (const frame of [0, 1]) {
 		if (t.task.file.projectName !== 'firefox') {
 			const native = await captureNativeReference(svgRootOpacity, frame);
 			const diff = await compareNativePixels(native, actual);
-			if (diff.mismatchedPixels !== 0) {
-				await Promise.all([
-					savePixelEvidence(native, `svg-root-opacity-${frame}-native`),
-					savePixelEvidence(actual, `svg-root-opacity-${frame}-actual`),
-					savePixelEvidence(diff.diff, `svg-root-opacity-${frame}-diff`),
-				]);
-			}
-
-			expect(diff.mismatchedPixels).toBe(0);
+			expect(diff.mismatchedPixels, diff.evidence ?? undefined).toBe(0);
 		}
 
 		expect(pixels).toEqual(
@@ -126,3 +116,14 @@ for (const frame of [0, 1]) {
 		);
 	});
 }
+
+test('rotated captions and cover images keep sharp edges while fading', async (t) => {
+	if (t.task.file.projectName !== 'chromium') return t.skip();
+	await expectNativePixels({
+		columns: 5,
+		cases: Array.from(
+			{length: rotatedCaption.durationInFrames},
+			(_, frame) => ({composition: rotatedCaption, frame}),
+		),
+	});
+});

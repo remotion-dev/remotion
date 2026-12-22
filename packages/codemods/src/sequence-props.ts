@@ -180,6 +180,9 @@ export const isStaticValue = (
 			return (node as ObjectExpression).properties.every(
 				(prop) =>
 					prop.type === 'ObjectProperty' &&
+					(!prop.computed ||
+						prop.key.type === 'StringLiteral' ||
+						prop.key.type === 'NumericLiteral') &&
 					isStaticValue((prop as ObjectProperty).value as Expression, options),
 			);
 		default:
@@ -925,13 +928,17 @@ export const getDefaultFrameDisplayOffsetAdjustment = ({
 	adjustment: SourceNumericValue;
 	playbackRateAdjustment: SourceNumericValue;
 	canKeyframe: boolean;
+	keyframeUnavailableReason: 'outside-component-function' | null;
 } | null => {
 	const functionPath = findEnclosingFunctionPath(jsxPath);
 
 	if (!functionPath) {
-		// Module-level JSX still has editable static props. There is no local
-		// frame clock to adjust; keyframe insertion validates its own hook scope.
-		return {adjustment: 0, playbackRateAdjustment: 1, canKeyframe: true};
+		return {
+			adjustment: 0,
+			playbackRateAdjustment: 1,
+			canKeyframe: false,
+			keyframeUnavailableReason: 'outside-component-function',
+		};
 	}
 
 	let current: recast.types.NodePath | null = jsxPath;
@@ -971,6 +978,7 @@ export const getDefaultFrameDisplayOffsetAdjustment = ({
 						adjustment: 0,
 						playbackRateAdjustment: 1,
 						canKeyframe: false,
+						keyframeUnavailableReason: null,
 					};
 				}
 			}
@@ -985,7 +993,9 @@ export const getDefaultFrameDisplayOffsetAdjustment = ({
 		ast,
 		videoConfigValues,
 	});
-	return result ? {...result, canKeyframe: true} : null;
+	return result
+		? {...result, canKeyframe: true, keyframeUnavailableReason: null}
+		: null;
 };
 
 type ResolvedCurrentFrameExpression = {
@@ -2447,7 +2457,15 @@ const computeSequencePropsStatusFromAstAndIdentifiers = ({
 		}
 
 		if (!defaultKeyframeDisplayOffsetAdjustment.canKeyframe) {
-			return {...status, canKeyframe: false};
+			return defaultKeyframeDisplayOffsetAdjustment.keyframeUnavailableReason ===
+				null
+				? {...status, canKeyframe: false}
+				: {
+						...status,
+						canKeyframe: false,
+						keyframeUnavailableReason:
+							defaultKeyframeDisplayOffsetAdjustment.keyframeUnavailableReason,
+					};
 		}
 
 		if (

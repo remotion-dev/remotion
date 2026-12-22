@@ -451,6 +451,7 @@ test('runs remotion.new independently while requiring both affected jobs', () =>
 	expect(studio).toBeDefined();
 	expect(studio.needs).toEqual(renderer.needs);
 	expect(studio.if).toBe(renderer.if);
+	expect(renderer).not.toHaveProperty('strategy.matrix');
 	expect(
 		renderer.steps.filter((step) =>
 			String(step.run).includes('testbrowserstudio'),
@@ -461,7 +462,9 @@ test('runs remotion.new independently while requiring both affected jobs', () =>
 	).toHaveLength(1);
 	expect(
 		renderer.steps.filter(
-			(step) => step.run === 'bun run testwebrenderer --log-order=stream\n',
+			(step) =>
+				step.run ===
+				'bun run testwebrenderer --log-order=stream -- --no-isolate',
 		),
 	).toHaveLength(1);
 	const required = workflow.jobs['required-ci'];

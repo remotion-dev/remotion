@@ -178,10 +178,25 @@ ${soloLayer}
 
 	await test.step('trimming several layers', async () => {
 		// The first instance could only grow by 20 frames.
-		const composition = await clip(studio, 'Last').boundingBox();
-		const edge = await clip(studio, 'Solo')
-			.getByRole('separator', {name: 'Drag to change duration', exact: true})
-			.boundingBox();
+		const last = clip(studio, 'Last');
+		// The handle is only shown once Studio knows where the layer is in the
+		// code again after the previous edit.
+		const handle = clip(studio, 'Solo').getByRole('separator', {
+			name: 'Drag to change duration',
+			exact: true,
+		});
+		type Box = Awaited<ReturnType<typeof handle.boundingBox>>;
+		const measured: {composition: Box; edge: Box} = {
+			composition: null,
+			edge: null,
+		};
+		await expect(async () => {
+			measured.composition = await last.boundingBox();
+			measured.edge = await handle.boundingBox();
+			expect(measured.composition).not.toBeNull();
+			expect(measured.edge).not.toBeNull();
+		}).toPass();
+		const {composition, edge} = measured;
 		if (!composition || !edge) throw new Error('Expected the trim handle');
 		const pixelsPerFrame = composition.width / compositionDuration;
 		const x = edge.x + edge.width / 2;

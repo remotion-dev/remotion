@@ -7,6 +7,7 @@ import React, {
 } from 'react';
 import type {_InternalTypes} from 'remotion';
 import {Internals} from 'remotion';
+import {rememberSavedDefaultProps} from '../api/helpers/calc-new-props';
 import {BACKGROUND} from '../helpers/colors';
 import {FOCUS_VISIBLE_ONLY_CLASS_NAME} from '../helpers/hoverable';
 import {useMobileLayout} from '../helpers/mobile-layout';
@@ -352,7 +353,9 @@ export const OptionsPanel: React.FC<{
 				symbolicatedStack,
 			)
 				.then((response) => {
-					if (!response.success) {
+					if (response.success) {
+						rememberSavedDefaultProps(composition, newDefaultProps);
+					} else {
 						// eslint-disable-next-line no-console
 						console.log(response.stack);
 						showNotification(
