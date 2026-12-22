@@ -20,7 +20,127 @@ These hashes apply to the [Chrome Headless Shell](/docs/miscellaneous/chrome-hea
 
 ## FFmpeg, FFprobe and the Remotion compositor
 
-You can find `ffmpeg`, `ffprobe` and `remotion` (the compositor) in the [Remotion Git repository](https://github.com/remotion-dev/remotion/tree/main/packages).
-Select the tag for your installed Remotion version and open the `packages/compositor-*` folder for your platform, for example [v4.0.549 for macOS on Apple silicon](https://github.com/remotion-dev/remotion/tree/v4.0.549/packages/compositor-darwin-arm64).
+These hashes apply to `ffmpeg`, `ffprobe` and `remotion` (the compositor) in the npm packages for Remotion `4.0.551`.
 
-On Windows, signed `.exe` files from npm have different SHA-256 hashes from the unsigned files in Git.
+Each package name links to the binaries in the Remotion Git repository. To find another version, switch to its release tag.
+
+<details>
+<summary>macOS (Apple silicon)</summary>
+
+[`@remotion/compositor-darwin-arm64`](https://github.com/remotion-dev/remotion/tree/v4.0.551/packages/compositor-darwin-arm64)
+
+| File       | SHA-256                                                            |
+| ---------- | ------------------------------------------------------------------ |
+| `ffmpeg`   | `e42e6d848f26ccb237b5a857ccdc45f6b905f298eeb7a5317a26b53ee7c6450c` |
+| `ffprobe`  | `4b2af08065612761322d9f90e5a03aee239572e83d30a07aa88ceb24a894df98` |
+| `remotion` | `38ae91a3022a9fe9a47a09678e7681c164cace8d10a7f6b40744f5fca5d54ff1` |
+
+</details>
+
+<details>
+<summary>macOS (Intel)</summary>
+
+[`@remotion/compositor-darwin-x64`](https://github.com/remotion-dev/remotion/tree/v4.0.551/packages/compositor-darwin-x64)
+
+| File       | SHA-256                                                            |
+| ---------- | ------------------------------------------------------------------ |
+| `ffmpeg`   | `d45df41ff3367d67c9b4721161d738f9e3e88a44b19d6c2fc91c0887b5000aeb` |
+| `ffprobe`  | `bba0bb4a8feb3bddd92646ff2bbce8bc3d4da1afb6e8c52a3a5dfd782d782c74` |
+| `remotion` | `dc0d5798b533662dd8ea765032adaf402596dd4f3c1713c955298b94d76fc39e` |
+
+</details>
+
+<details>
+<summary>Windows (x64)</summary>
+
+[`@remotion/compositor-win32-x64-msvc`](https://github.com/remotion-dev/remotion/tree/v4.0.551/packages/compositor-win32-x64-msvc)
+
+| File           | SHA-256                                                            |
+| -------------- | ------------------------------------------------------------------ |
+| `ffmpeg.exe`   | `5d1aa3706022b2f1814993c7108ca689a0a2e6fe9af91ec15dbf0bc05d6d39e4` |
+| `ffprobe.exe`  | `66468651d02cec1beac8003fcb4aec42363390810ca4435165ef3cf1439c7261` |
+| `remotion.exe` | `2b1f9a80266f303836401e736ec8cc63e9c5d7d17c4828a969471a7aec11e262` |
+
+Remotion `4.0.551` shipped unsigned Windows executables. Signed `.exe` files have different hashes from the unsigned copies in Git.
+
+</details>
+
+<details>
+<summary>Linux (x64, glibc)</summary>
+
+[`@remotion/compositor-linux-x64-gnu`](https://github.com/remotion-dev/remotion/tree/v4.0.551/packages/compositor-linux-x64-gnu)
+
+| File       | SHA-256                                                            |
+| ---------- | ------------------------------------------------------------------ |
+| `ffmpeg`   | `461169f4f3286904fbfa18212873073869b03c29ebbe99f415c50fdc7dd41113` |
+| `ffprobe`  | `3bad619e6da4abbd8fc13f46b08e869c28f38852a8a4f168579eef23b96eae1d` |
+| `remotion` | `987b641ee4a175b596da1b1fd5a46cf460471869b98c59facfa4199f2d00a1f5` |
+
+</details>
+
+<details>
+<summary>Linux (arm64, glibc)</summary>
+
+[`@remotion/compositor-linux-arm64-gnu`](https://github.com/remotion-dev/remotion/tree/v4.0.551/packages/compositor-linux-arm64-gnu)
+
+| File       | SHA-256                                                            |
+| ---------- | ------------------------------------------------------------------ |
+| `ffmpeg`   | `93cac43f6ca0c301b1ca62d120f971d9d6ee1a09a94bb655cfcc7ddc9d0cdde2` |
+| `ffprobe`  | `c54e809fd6415c7ba1e6d89c062ced0ad4434820bb89654eec36268b3f132be2` |
+| `remotion` | `8fc227dc302f537269f709790b846386f47147ffcca073bb468158c143ff6c2a` |
+
+</details>
+
+<details>
+<summary>Linux (x64, musl)</summary>
+
+[`@remotion/compositor-linux-x64-musl`](https://github.com/remotion-dev/remotion/tree/v4.0.551/packages/compositor-linux-x64-musl)
+
+| File       | SHA-256                                                            |
+| ---------- | ------------------------------------------------------------------ |
+| `ffmpeg`   | `b310006d6722633bf818d51fba32070135ca47dd48fda5380417b98ca0759dcb` |
+| `ffprobe`  | `0d714979e89975edc5439b29f06ceca09c0d91ef8e3ae778feb00ac1e03da820` |
+| `remotion` | `0f63825cc3b2205c9c0531b07d5d23f7148372c9a6c231c66096bd50e87305d5` |
+
+</details>
+
+<details>
+<summary>Linux (arm64, musl)</summary>
+
+[`@remotion/compositor-linux-arm64-musl`](https://github.com/remotion-dev/remotion/tree/v4.0.551/packages/compositor-linux-arm64-musl)
+
+| File       | SHA-256                                                            |
+| ---------- | ------------------------------------------------------------------ |
+| `ffmpeg`   | `4d870c91066f3ba048dec3388869776cbcfb23b0285d8d9855730f27cb9d7f5c` |
+| `ffprobe`  | `90a7fbfc51a0cb2d9191a230b1ee3165f50d4221be59a71d0dc9befaccf50cc7` |
+| `remotion` | `ef9a682fec62feb5a00719d9a9f71d7e5fcd2d929b2fed31d1f03d1baf65e2eb` |
+
+</details>
+
+## whisper.cpp
+
+On Windows, [`installWhisperCpp()`](/docs/install-whisper-cpp/install-whisper-cpp) downloads this ZIP for whisper.cpp `1.5.5`. Other Windows versions come from GitHub. On macOS and Linux, the installer builds whisper.cpp from source.
+
+| ZIP download                                                                                              | SHA-256                                                            |
+| --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| [Windows (x64)](https://remotion-ffmpeg-binaries.s3.eu-central-1.amazonaws.com/whisper-bin-x64-1-5-5.zip) | `f12a4ac0c70c5ce5b01930972324a6c30790d44726d3a2833ae8648b74adf471` |
+
+<details>
+<summary>Files inside the ZIP</summary>
+
+| File             | SHA-256                                                            |
+| ---------------- | ------------------------------------------------------------------ |
+| `SDL2.dll`       | `de23db1694a3c7a4a735e7ecd3d214b2023cc2267922c6c35d30c7fc7370d677` |
+| `bench.exe`      | `23a9dcb2b67fe295073c7432b63657c8df5a13ca1a52444d4fbd55b8779aaf50` |
+| `command.exe`    | `219fe2c8b06f32640b15e508fe9e827ad3187bd41574ae963efe7257d882de2c` |
+| `lsp.exe`        | `6674a448e683b1fbf5bb321b64a04cd191f643c7db0491f9a4930105dcc47ed9` |
+| `main.exe`       | `b1860354e61da085676401636922eec941407faf589688f17e97aa9c70cd33f8` |
+| `quantize.exe`   | `e09cdc04d0d612cf4fc44d37ff9f2607d713e1363d9556df91fc67fe9e964e45` |
+| `server.exe`     | `966b507c86d487b850dbff018373c35f4e8acce8cbd709aa17e6c14d8f45c9cb` |
+| `stream.exe`     | `9a1e603e50f795d96b37b7987f96091ece2c02033fc3df55b4a1d3548054a291` |
+| `talk-llama.exe` | `8cf619056137627fdc57124eec91c041b9e69abdba34f830b7d373fb644861aa` |
+| `talk.exe`       | `e82d4d17649d08c8283c40055412f72f97000e1a25d3e1125a483c592d8edf8c` |
+| `wchess.exe`     | `4d4cadb591277a63e7167c18a7d004401b96a2a3fa8008f1bebb8f79dd1754fa` |
+| `whisper.dll`    | `f564bc8b35310a0c3221f570c0264e04567380acc24c31510f44e1ddcf51ab65` |
+
+</details>
