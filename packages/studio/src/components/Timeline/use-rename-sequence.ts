@@ -141,6 +141,7 @@ export const useRenameSequence = ({
 			}
 
 			await saveSequenceProps({
+				effectChanges: null,
 				addedKeyframes: null,
 				movedKeyframes: null,
 				changes: [

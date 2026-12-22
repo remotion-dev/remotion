@@ -105,7 +105,7 @@ signatures. A changed file list or vendor hash requires review.
 Test on Windows 11 with Smart App Control enabled, including a frame render.
 Use a new versioned object name when uploading. Record the final URL, size
 and SHA-256 in [artifacts.json](../artifacts.json) and the
-[archive table](../README.md). Update the [renderer URL](../../renderer/src/browser/get-chrome-download-url.ts)
+[archive table](../README.md). Update the [renderer URL](../../renderer/src/browser/chrome-version.ts)
 in the same release. Never replace the artifact behind an existing URL.
 
 ## Build steps

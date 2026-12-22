@@ -66,6 +66,7 @@ import {
 	type InsertElementResponse,
 	type InsertCompositionElementRequest,
 	type NewCompositionOptions,
+	type SaveMultipleEffectPropsEdit,
 	type SequenceNodePathRemapping,
 	type SourceFileVersion,
 	type SubscribeToSequencePropsRequest,
@@ -868,12 +869,10 @@ const createBoundBrowserStudioOperations = (
 	const writeStaticFile: BrowserStudioOperations['writeStaticFile'] = (
 		request,
 	) => controller.writeStaticFile(request, historyId);
-	const commitCompositionEdit = ({
-		project: _project,
+	const commitCodemodEdit = ({
 		result,
 		undoRedoNavigation,
 	}: {
-		project: VirtualProject;
 		result: CodemodNodeResult;
 		undoRedoNavigation: UndoRedoNavigation | null;
 	}) => {
@@ -891,52 +890,24 @@ const createBoundBrowserStudioOperations = (
 	) => {
 		let nextProject = project;
 		const pathsByFile = new Map<string, SequenceNodePathRemapping[]>();
-		const currentPath = (absolutePath: string, original: SequenceNodePath) => {
-			const key = JSON.stringify(original);
-			const mapping = pathsByFile
-				.get(absolutePath)
-				?.find(({oldNodePath}) => JSON.stringify(oldNodePath) === key);
-			if (mapping?.newNodePath === null)
-				throw new Error('The JSX node was removed');
-			return mapping?.newNodePath ?? original;
-		};
+		const currentPath = (absolutePath: string, original: SequenceNodePath) =>
+			CodemodsInternals.getRemappedNodePath(
+				original,
+				pathsByFile.get(absolutePath) ?? [],
+			);
 
 		const applyEdit = (result: CodemodNodeResult) => {
 			nextProject = applyCodemodChanges(nextProject, result.changes);
 			for (const {absolutePath, remappings} of getNodePathMutationFiles(
 				result,
 			)) {
-				const previous = pathsByFile.get(absolutePath);
-				if (!previous) {
-					pathsByFile.set(absolutePath, remappings);
-					continue;
-				}
-
-				// The caller and history refer to the original source, whereas each
-				// codemod receives the project after all preceding edits.
-				const following = new Map(
-					remappings
-						.filter(({oldNodePath}) => oldNodePath !== null)
-						.map((entry) => [JSON.stringify(entry.oldNodePath), entry]),
+				pathsByFile.set(
+					absolutePath,
+					CodemodsInternals.composeSequenceNodePathRemappings(
+						pathsByFile.get(absolutePath) ?? [],
+						remappings,
+					),
 				);
-				const remaining = new Set(remappings);
-				const composed = previous.map((entry) => {
-					const next =
-						entry.newNodePath === null
-							? null
-							: following.get(JSON.stringify(entry.newNodePath));
-					if (!next) return entry;
-					remaining.delete(next);
-					return {
-						...entry,
-						newNodePath: next.newNodePath,
-						newJsxName:
-							next.newJsxName === undefined
-								? entry.newJsxName
-								: next.newJsxName,
-					};
-				});
-				pathsByFile.set(absolutePath, [...composed, ...remaining]);
 			}
 		};
 
@@ -947,30 +918,27 @@ const createBoundBrowserStudioOperations = (
 			applyEdit,
 			getProject: () => nextProject,
 			finish: (includeSourceLocations: boolean) => {
-				const files = [...pathsByFile].map(([absolutePath, paths]) => ({
-					absolutePath,
-					remappings:
-						includeSourceLocations &&
-						project.files[absolutePath] !== nextProject.files[absolutePath]
-							? getKeyframeSourceLocationRemappings({
-									input: project.files[absolutePath],
-									output: nextProject.files[absolutePath],
-									remappings: paths,
-								})
-							: paths,
-				}));
-				const pathsMoved = files.some(({remappings}) =>
-					remappings.some(
-						({oldNodePath, newNodePath}) =>
-							JSON.stringify(oldNodePath) !== JSON.stringify(newNodePath),
-					),
+				const mutationFiles = [...pathsByFile].flatMap(
+					([absolutePath, remappings]) => {
+						const input = project.files[absolutePath];
+						const output = nextProject.files[absolutePath];
+						if (input === output) return [];
+						const paths =
+							CodemodsInternals.getStructuralSourceLocationRemappings({
+								input,
+								output,
+								remappings,
+							}) ??
+							(includeSourceLocations
+								? getKeyframeSourceLocationRemappings({
+										input,
+										output,
+										remappings,
+									}).filter((entry) => entry.sourceLocations)
+								: []);
+						return paths.length ? [{absolutePath, remappings: paths}] : [];
+					},
 				);
-				const mutationFiles = pathsMoved
-					? files
-					: files.flatMap(({absolutePath, remappings}) => {
-							const moved = remappings.filter((entry) => entry.sourceLocations);
-							return moved.length ? [{absolutePath, remappings: moved}] : [];
-						});
 				return {
 					project: nextProject,
 					nodePathMutationFiles: mutationFiles.length ? mutationFiles : null,
@@ -981,7 +949,7 @@ const createBoundBrowserStudioOperations = (
 							? nextProject
 							: applyCodemodChanges(
 									current,
-									files.map(({absolutePath}) => ({
+									[...pathsByFile.keys()].map((absolutePath) => ({
 										filePath: absolutePath,
 										previousContents: project.files[absolutePath],
 										nextContents: nextProject.files[absolutePath],
@@ -1419,6 +1387,85 @@ const createBoundBrowserStudioOperations = (
 					})),
 				};
 
+	const saveEffectPropEdits = (edits: SaveMultipleEffectPropsEdit[]) => {
+		if (edits.length === 0) {
+			throw new Error('No effect prop edits to save');
+		}
+
+		const project = getProject();
+		const source = createSequenceSourceEdit(project, null);
+		const targets = new Map<
+			string,
+			{absolutePath: string; edit: SaveMultipleEffectPropsEdit}
+		>();
+		for (const edit of edits) {
+			const absolutePath = findProjectFile({filePath: edit.fileName, project});
+			const defaultValue =
+				edit.defaultValue === null ? null : JSON.parse(edit.defaultValue);
+			source.applyEdit(
+				updateEffectPropsCodemod({
+					project: source.getProject(),
+					effect: {
+						filePath: absolutePath,
+						nodePath: source.currentPath(
+							absolutePath,
+							edit.sequenceNodePath.nodePath,
+						),
+						effectIndex: edit.effectIndex,
+					},
+					schema: edit.schema,
+					updates: [
+						edit.type === 'effect-param'
+							? {key: edit.key, defaultValue, effectParam: edit.effectParam}
+							: {
+									key: edit.key,
+									defaultValue,
+									value:
+										edit.value === null ? undefined : JSON.parse(edit.value),
+								},
+					],
+				}),
+			);
+			targets.set(
+				JSON.stringify([
+					edit.fileName,
+					edit.sequenceNodePath.nodePath,
+					edit.effectIndex,
+				]),
+				{absolutePath, edit},
+			);
+		}
+
+		const finished = source.finish(false);
+		const results = [...targets.values()].map(({absolutePath, edit}) => {
+			const sequenceNodePath = {
+				...edit.sequenceNodePath,
+				nodePath: source.currentPath(
+					absolutePath,
+					edit.sequenceNodePath.nodePath,
+				),
+			};
+			return {
+				fileName: edit.fileName,
+				sequenceNodePath,
+				status: getEffectStatus({
+					effectIndex: edit.effectIndex,
+					fileName: edit.fileName,
+					project: finished.project,
+					schema: edit.schema,
+					sequenceNodePath,
+				}),
+			};
+		});
+		const nodePathMutation = applyMutation({
+			undoRedoNavigation: null,
+			timelineSelection: null,
+			nodePathMutationFiles: finished.nodePathMutationFiles,
+			mutate: finished.commit,
+		});
+		return {results, nodePathMutation};
+	};
+
 	const effectOperations: BrowserStudioEffectOperations = {
 		addEffect: async (request) => {
 			try {
@@ -1493,11 +1540,9 @@ const createBoundBrowserStudioOperations = (
 							item.type === 'single-effect' ? item.effectIndex : null,
 					})),
 				});
-				const nodePathMutation = applyMutation({
+				const nodePathMutation = commitCodemodEdit({
+					result,
 					undoRedoNavigation: null,
-					timelineSelection: null,
-					nodePathMutationFiles: getNodePathMutationFiles(result),
-					mutate: (current) => applyCodemodChanges(current, result.changes),
 				});
 				return {
 					success: true,
@@ -1525,11 +1570,9 @@ const createBoundBrowserStudioOperations = (
 						effectIndex: item.effectIndex,
 					})),
 				});
-				const nodePathMutation = applyMutation({
+				const nodePathMutation = commitCodemodEdit({
+					result,
 					undoRedoNavigation: null,
-					timelineSelection: null,
-					nodePathMutationFiles: getNodePathMutationFiles(result),
-					mutate: (current) => applyCodemodChanges(current, result.changes),
 				});
 				if (nodePathMutation === null) {
 					throw new Error('Effect duplication did not produce source mappings');
@@ -1620,11 +1663,9 @@ const createBoundBrowserStudioOperations = (
 					})),
 					toIndex: request.toIndex,
 				});
-				const nodePathMutation = applyMutation({
+				const nodePathMutation = commitCodemodEdit({
+					result,
 					undoRedoNavigation: null,
-					timelineSelection: null,
-					nodePathMutationFiles: getNodePathMutationFiles(result),
-					mutate: (current) => applyCodemodChanges(current, result.changes),
 				});
 				return {
 					success: true,
@@ -1636,133 +1677,16 @@ const createBoundBrowserStudioOperations = (
 			}
 		},
 		saveEffectProps: async (request) => {
-			const project = getProject();
-			const absolutePath = findProjectFile({
-				filePath: request.fileName,
-				project,
-			});
-			const result = updateEffectPropsCodemod({
-				project,
-				effect: {
-					filePath: absolutePath,
-					nodePath: request.sequenceNodePath.nodePath,
-					effectIndex: request.effectIndex,
-				},
-				schema: request.schema,
-				updates: [
-					request.type === 'effect-param'
-						? {
-								defaultValue:
-									request.defaultValue === null
-										? null
-										: JSON.parse(request.defaultValue),
-								effectParam: request.effectParam,
-								key: request.key,
-							}
-						: {
-								defaultValue:
-									request.defaultValue === null
-										? null
-										: JSON.parse(request.defaultValue),
-								key: request.key,
-								value:
-									request.value === null
-										? undefined
-										: JSON.parse(request.value),
-							},
-				],
-			});
-			const nextProject = applyCodemodChanges(project, result.changes);
-			applyMutation({
-				undoRedoNavigation: null,
-				timelineSelection: null,
-				nodePathMutationFiles: null,
-				mutate: () => nextProject,
-			});
-			return getEffectStatus({
-				effectIndex: request.effectIndex,
-				fileName: request.fileName,
-				project: nextProject,
-				schema: request.schema,
-				sequenceNodePath: request.sequenceNodePath,
-			});
-		},
-		saveMultipleEffectProps: async (request) => {
-			if (request.edits.length === 0) {
-				throw new Error('No effect prop edits to save');
-			}
-
-			const project = getProject();
-			let nextProject = project;
-			for (const edit of request.edits) {
-				const absolutePath = findProjectFile({
-					filePath: edit.fileName,
-					project,
-				});
-				const result = updateEffectPropsCodemod({
-					project: nextProject,
-					effect: {
-						filePath: absolutePath,
-						nodePath: edit.sequenceNodePath.nodePath,
-						effectIndex: edit.effectIndex,
-					},
-					schema: edit.schema,
-					updates: [
-						edit.type === 'effect-param'
-							? {
-									defaultValue:
-										edit.defaultValue === null
-											? null
-											: JSON.parse(edit.defaultValue),
-									effectParam: edit.effectParam,
-									key: edit.key,
-								}
-							: {
-									defaultValue:
-										edit.defaultValue === null
-											? null
-											: JSON.parse(edit.defaultValue),
-									key: edit.key,
-									value:
-										edit.value === null ? undefined : JSON.parse(edit.value),
-								},
-					],
-				});
-				nextProject = applyCodemodChanges(nextProject, result.changes);
-			}
-
-			applyMutation({
-				undoRedoNavigation: null,
-				timelineSelection: null,
-				nodePathMutationFiles: null,
-				mutate: () => nextProject,
-			});
-			const targets = [
-				...new Map(
-					request.edits.map((edit) => [
-						JSON.stringify([
-							edit.fileName,
-							edit.sequenceNodePath.nodePath,
-							edit.effectIndex,
-						]),
-						edit,
-					]),
-				).values(),
-			];
+			const {results, nodePathMutation} = saveEffectPropEdits([request]);
+			const {status, sequenceNodePath} = results[0];
 			return {
-				results: targets.map((edit) => ({
-					fileName: edit.fileName,
-					sequenceNodePath: edit.sequenceNodePath,
-					status: getEffectStatus({
-						effectIndex: edit.effectIndex,
-						fileName: edit.fileName,
-						project: nextProject,
-						schema: edit.schema,
-						sequenceNodePath: edit.sequenceNodePath,
-					}),
-				})),
+				...status,
+				sequenceNodePath,
+				nodePathMutation,
 			};
 		},
+		saveMultipleEffectProps: async (request) =>
+			saveEffectPropEdits(request.edits),
 	};
 
 	const packageInstallation: BrowserStudioPackageInstallationOperations = {
@@ -1804,11 +1728,9 @@ const createBoundBrowserStudioOperations = (
 					nodePath: node.nodePath,
 				})),
 			});
-			const nodePathMutation = applyMutation({
+			const nodePathMutation = commitCodemodEdit({
+				result,
 				undoRedoNavigation: null,
-				timelineSelection: null,
-				mutate: (current) => applyCodemodChanges(current, result.changes),
-				nodePathMutationFiles: getNodePathMutationFiles(result),
 			});
 			if (nodePathMutation === null) {
 				throw new Error('Could not delete JSX nodes');
@@ -1840,11 +1762,9 @@ const createBoundBrowserStudioOperations = (
 					nodePath: node.nodePath,
 				})),
 			});
-			const nodePathMutation = applyMutation({
+			const nodePathMutation = commitCodemodEdit({
+				result,
 				undoRedoNavigation: null,
-				timelineSelection: null,
-				mutate: (current) => applyCodemodChanges(current, result.changes),
-				nodePathMutationFiles: getNodePathMutationFiles(result),
 			});
 			if (nodePathMutation === null) {
 				throw new Error('Could not duplicate JSX node');
@@ -2030,14 +1950,12 @@ const createBoundBrowserStudioOperations = (
 				});
 			}
 
-			const nodePathMutation = applyMutation({
+			const nodePathMutation = commitCodemodEdit({
+				result,
 				undoRedoNavigation: {
 					undoRoute: `/${compositionId}`,
 					redoRoute: `/${result.newCompositionId}`,
 				},
-				timelineSelection: null,
-				mutate: (current) => applyCodemodChanges(current, result.changes),
-				nodePathMutationFiles: getNodePathMutationFiles(result),
 			});
 			if (nodePathMutation === null) {
 				throw new Error('Could not pre-compose selected sequences');
@@ -2130,8 +2048,7 @@ const createBoundBrowserStudioOperations = (
 				compositionFile: absolutePath,
 				options: request.options,
 			});
-			const nodePathMutation = commitCompositionEdit({
-				project,
+			const nodePathMutation = commitCodemodEdit({
 				result,
 				undoRedoNavigation: request.undoRedoNavigation,
 			});
@@ -2157,8 +2074,7 @@ const createBoundBrowserStudioOperations = (
 				});
 				return {
 					success: true as const,
-					nodePathMutation: commitCompositionEdit({
-						project,
+					nodePathMutation: commitCodemodEdit({
 						result,
 						undoRedoNavigation: request.undoRedoNavigation,
 					}),
@@ -2183,8 +2099,7 @@ const createBoundBrowserStudioOperations = (
 				});
 				return {
 					success: true as const,
-					nodePathMutation: commitCompositionEdit({
-						project,
+					nodePathMutation: commitCodemodEdit({
 						result,
 						undoRedoNavigation: request.undoRedoNavigation,
 					}),
@@ -2215,8 +2130,7 @@ const createBoundBrowserStudioOperations = (
 				});
 				return {
 					success: true as const,
-					nodePathMutation: commitCompositionEdit({
-						project,
+					nodePathMutation: commitCodemodEdit({
 						result,
 						undoRedoNavigation: request.undoRedoNavigation,
 					}),
@@ -2244,8 +2158,7 @@ const createBoundBrowserStudioOperations = (
 			});
 			return {
 				success: true as const,
-				nodePathMutation: commitCompositionEdit({
-					project,
+				nodePathMutation: commitCodemodEdit({
 					result,
 					undoRedoNavigation: request.undoRedoNavigation,
 				}),
@@ -2271,8 +2184,7 @@ const createBoundBrowserStudioOperations = (
 			});
 			return {
 				success: true as const,
-				nodePathMutation: commitCompositionEdit({
-					project,
+				nodePathMutation: commitCodemodEdit({
 					result,
 					undoRedoNavigation: request.undoRedoNavigation,
 				}),
@@ -2299,8 +2211,7 @@ const createBoundBrowserStudioOperations = (
 			});
 			return {
 				success: true as const,
-				nodePathMutation: commitCompositionEdit({
-					project,
+				nodePathMutation: commitCodemodEdit({
 					result,
 					undoRedoNavigation: request.undoRedoNavigation,
 				}),
@@ -2326,8 +2237,7 @@ const createBoundBrowserStudioOperations = (
 			});
 			return {
 				success: true as const,
-				nodePathMutation: commitCompositionEdit({
-					project,
+				nodePathMutation: commitCodemodEdit({
 					result,
 					undoRedoNavigation: request.undoRedoNavigation,
 				}),
@@ -2355,8 +2265,7 @@ const createBoundBrowserStudioOperations = (
 			});
 			return {
 				success: true as const,
-				nodePathMutation: commitCompositionEdit({
-					project,
+				nodePathMutation: commitCodemodEdit({
 					result,
 					undoRedoNavigation: request.undoRedoNavigation,
 				}),
@@ -2385,11 +2294,9 @@ const createBoundBrowserStudioOperations = (
 					? {position: 'inside', timings: request.timings}
 					: {position: request.position}),
 			});
-			const nodePathMutation = applyMutation({
+			const nodePathMutation = commitCodemodEdit({
+				result,
 				undoRedoNavigation: null,
-				timelineSelection: null,
-				mutate: (current) => applyCodemodChanges(current, result.changes),
-				nodePathMutationFiles: getNodePathMutationFiles(result),
 			});
 			if (nodePathMutation === null) {
 				throw new Error('Could not reorder sequence');
@@ -2647,8 +2554,7 @@ const createBoundBrowserStudioOperations = (
 				});
 				return {
 					success: true,
-					nodePathMutation: commitCompositionEdit({
-						project,
+					nodePathMutation: commitCodemodEdit({
 						result,
 						undoRedoNavigation: request.undoRedoNavigation,
 					}),
@@ -2676,14 +2582,25 @@ const createBoundBrowserStudioOperations = (
 					defaultProps: JSON.parse(defaultProps),
 					enumPaths,
 				});
-				applyMutation({
+				const input = project.files[absolutePath];
+				const remappings =
+					CodemodsInternals.getStructuralSourceLocationRemappings({
+						input,
+						output: result.changes[0]?.nextContents ?? input,
+						remappings: result.nodePathRemappings.map(
+							({filePath: _file, ...remapping}) => remapping,
+						),
+					});
+				const nodePathMutation = applyMutation({
 					undoRedoNavigation: null,
 					timelineSelection: null,
-					nodePathMutationFiles: null,
+					nodePathMutationFiles: remappings
+						? [{absolutePath, remappings}]
+						: null,
 					mutate: (current) => applyCodemodChanges(current, result.changes),
 				});
 
-				return {success: true};
+				return {success: true, nodePathMutation};
 			} catch (error) {
 				return {
 					success: false,
@@ -2702,11 +2619,9 @@ const createBoundBrowserStudioOperations = (
 					project,
 					node: {filePath: absolutePath, nodePath},
 				});
-				const nodePathMutation = applyMutation({
+				const nodePathMutation = commitCodemodEdit({
+					result,
 					undoRedoNavigation: null,
-					timelineSelection: null,
-					mutate: (current) => applyCodemodChanges(current, result.changes),
-					nodePathMutationFiles: getNodePathMutationFiles(result),
 				});
 				if (nodePathMutation === null) {
 					throw new Error('Could not split video from audio');
@@ -2740,11 +2655,9 @@ const createBoundBrowserStudioOperations = (
 				composition,
 				importPath: null,
 			});
-			const nodePathMutation = applyMutation({
+			const nodePathMutation = commitCodemodEdit({
+				result,
 				undoRedoNavigation: null,
-				timelineSelection: null,
-				mutate: (current) => applyCodemodChanges(current, result.changes),
-				nodePathMutationFiles: getNodePathMutationFiles(result),
 			});
 			if (nodePathMutation === null) {
 				throw new Error('Could not insert Basic captions');
@@ -2779,11 +2692,9 @@ const createBoundBrowserStudioOperations = (
 					},
 				],
 			});
-			const nodePathMutation = applyMutation({
+			const nodePathMutation = commitCodemodEdit({
+				result,
 				undoRedoNavigation: null,
-				timelineSelection: null,
-				mutate: (current) => applyCodemodChanges(current, result.changes),
-				nodePathMutationFiles: getNodePathMutationFiles(result),
 			});
 			if (nodePathMutation === null) {
 				throw new Error('Could not replace video source');
@@ -3328,11 +3239,45 @@ const createBoundBrowserStudioOperations = (
 			}));
 			const hasKeyframes =
 				sequenceMutations.length > 0 || effectMutations.length > 0;
-			if (propResult === null && !hasKeyframes) {
+			const effectEdits = request.effectEdits ?? [];
+			if (propResult === null && !hasKeyframes && effectEdits.length === 0) {
 				throw new Error('No sequence prop edits to save');
 			}
 
 			const source = createSequenceSourceEdit(project, propResult);
+			for (const edit of effectEdits) {
+				const absolutePath = findProjectFile({
+					filePath: edit.fileName,
+					project,
+				});
+				const defaultValue =
+					edit.defaultValue === null ? null : JSON.parse(edit.defaultValue);
+				source.applyEdit(
+					updateEffectPropsCodemod({
+						project: source.getProject(),
+						effect: {
+							filePath: absolutePath,
+							nodePath: source.currentPath(
+								absolutePath,
+								edit.sequenceNodePath.nodePath,
+							),
+							effectIndex: edit.effectIndex,
+						},
+						schema: edit.schema,
+						updates: [
+							edit.type === 'effect-param'
+								? {defaultValue, effectParam: edit.effectParam, key: edit.key}
+								: {
+										defaultValue,
+										key: edit.key,
+										value:
+											edit.value === null ? undefined : JSON.parse(edit.value),
+									},
+						],
+					}),
+				);
+			}
+
 			const result = hasKeyframes
 				? mutateKeyframesInProject({
 						source,
@@ -3341,25 +3286,22 @@ const createBoundBrowserStudioOperations = (
 					})
 				: {...source.finish(false), appliedSequenceMutations: []};
 
-			applyMutation({
+			const nodePathMutation = applyMutation({
 				undoRedoNavigation: null,
 				timelineSelection: null,
-				nodePathMutationFiles: hasKeyframes
-					? result.nodePathMutationFiles
-					: null,
+				nodePathMutationFiles: result.nodePathMutationFiles,
 				mutate: result.commit,
 			});
-			if (result.propsResponse) {
-				return result.propsResponse;
-			}
-
 			const firstSequenceMutation = result.appliedSequenceMutations[0];
-			return firstSequenceMutation
-				? getSequenceKeyframeResponse({
-						mutation: firstSequenceMutation,
-						project: result.project,
-					})
-				: {canUpdate: true, props: {}, results: []};
+			const response =
+				result.propsResponse ??
+				(firstSequenceMutation
+					? getSequenceKeyframeResponse({
+							mutation: firstSequenceMutation,
+							project: result.project,
+						})
+					: {canUpdate: true as const, props: {}, results: []});
+			return {...response, nodePathMutation};
 		},
 		resetHistory: session.resetHistory,
 		splitVideoFromAudio,

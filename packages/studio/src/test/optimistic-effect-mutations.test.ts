@@ -4,11 +4,12 @@ import type {
 	DeleteEffectRequest,
 	DuplicateEffectRequest,
 	SaveEffectPropsRequest,
+	SaveEffectPropsResponse,
+	SaveSequencePropsRequest,
 	UndoRequest,
 } from '@remotion/studio-shared';
 import {optimisticUpdateForEffectPropStatuses} from '@remotion/studio-shared';
 import type {
-	CanUpdateEffectPropsResponse,
 	CanUpdateSequencePropsResponse,
 	EffectDefinition,
 	SequencePropsSubscriptionKey,
@@ -185,9 +186,18 @@ test('serializes effect identities through deletion, duplication, property edits
 			schema: {},
 			clientId: 'test',
 		} satisfies SaveEffectPropsRequest,
-		async (body) => {
-			calls.push(`save:${(body as SaveEffectPropsRequest).effectIndex}`);
-			return {canUpdate: true};
+		async (body): Promise<SaveEffectPropsResponse> => {
+			const {effectIndex, sequenceNodePath} = body as SaveEffectPropsRequest;
+			calls.push(`save:${effectIndex}`);
+			return {
+				canUpdate: true,
+				callee: 'duotone',
+				importPath: null,
+				effectIndex,
+				props: {},
+				sequenceNodePath,
+				nodePathMutation: null,
+			};
 		},
 	);
 	const undoProperty = replay('undo', async () => {
@@ -382,6 +392,51 @@ test('undoing independent edits rebases over earlier failed insertions and delet
 	}
 });
 
+test('a reset of a layer prop and an effect param follows the effect when an earlier insert fails', async () => {
+	Internals.OptimisticEffects.getItems(nodePath, [
+		definition('exposure'),
+		definition('duotone'),
+	]);
+	let reject = (_error: Error) => {};
+	const held = new Promise<never>((_resolve, rejectPromise) => {
+		reject = rejectPromise;
+	});
+	const failed = enqueueStudioSourceMutation(
+		'/api/duplicate-effect',
+		duplicate(0),
+		() => held,
+	);
+	const reset = enqueueStudioSourceMutation(
+		'/api/save-sequence-props',
+		{
+			edits: [],
+			effectEdits: [
+				{
+					type: 'value',
+					fileName: nodePath.absolutePath,
+					sequenceNodePath: nodePath,
+					effectIndex: 2,
+					key: 'amount',
+					value: '0',
+					defaultValue: null,
+					schema: {},
+				},
+			],
+			addedKeyframes: null,
+			movedKeyframes: null,
+			clientId: 'test',
+			actionLabel: 'Reset selected props',
+		} satisfies SaveSequencePropsRequest,
+		async (body) =>
+			(body as SaveSequencePropsRequest).effectEdits?.map(
+				(edit) => edit.effectIndex,
+			),
+	);
+	reject(new Error('Injected write failure'));
+	await expect(failed).rejects.toThrow('Injected write failure');
+	expect(await reset).toEqual([1]);
+});
+
 test('queued property undo stays visible when the earlier save response arrives', async () => {
 	const [item] = Internals.OptimisticEffects.getItems(nodePath, [
 		definition('exposure'),
@@ -446,10 +501,12 @@ test('queued property undo stays visible when the earlier save response arrives'
 	const saved = enqueueStudioSourceMutation(
 		'/api/save-effect-props',
 		request,
-		async (): Promise<CanUpdateEffectPropsResponse> => {
+		async (): Promise<SaveEffectPropsResponse> => {
 			await held;
 			return {
 				canUpdate: true,
+				sequenceNodePath: nodePath,
+				nodePathMutation: null,
 				effectIndex: 0,
 				callee: 'exposure',
 				importPath: null,

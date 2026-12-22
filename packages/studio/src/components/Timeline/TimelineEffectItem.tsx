@@ -380,10 +380,11 @@ export const TimelineEffectItem: React.FC<{
 			return;
 		}
 
-		return duplicateEffectsFromSource([
-			{type: 'sequence-effect', nodePathInfo, i: effectIndex},
-		]);
-	}, [deleteDisabled, effectIndex, nodePathInfo]);
+		return duplicateEffectsFromSource(
+			[{type: 'sequence-effect', nodePathInfo, i: effectIndex}],
+			propStatuses,
+		);
+	}, [deleteDisabled, effectIndex, nodePathInfo, propStatuses]);
 
 	const openInEditor = useCallback(
 		(editorId: EditorPickerId | null) => {
@@ -466,7 +467,7 @@ export const TimelineEffectItem: React.FC<{
 					}),
 				disabled: !previewConnected || !canMutateEffects,
 				onDuplicateSelectedEffects: () => {
-					duplicateEffectsFromSource(selectedEffects);
+					duplicateEffectsFromSource(selectedEffects, propStatuses);
 				},
 				onDeleteSelectedEffects: () => deleteTimelineItems(selectedEffects),
 			});
@@ -587,6 +588,7 @@ export const TimelineEffectItem: React.FC<{
 		openInEditor,
 		overrideIdToNodePathMappingsRef,
 		previewConnected,
+		propStatuses,
 		selection,
 		sequencesRef,
 		validatedLocation,

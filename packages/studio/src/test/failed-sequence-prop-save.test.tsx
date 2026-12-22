@@ -141,6 +141,7 @@ test('a failed rename or freeze shows the error and restores the previous value'
 						schema,
 					},
 				],
+				effectChanges: null,
 				addedKeyframes: null,
 				movedKeyframes: null,
 				setPropStatuses,
@@ -172,6 +173,7 @@ test('two failed saves in flight on the same layer restore the value from before
 						schema,
 					},
 				],
+				effectChanges: null,
 				addedKeyframes: null,
 				movedKeyframes: null,
 				setPropStatuses,
@@ -190,6 +192,7 @@ test('two failed saves in flight on the same layer restore the value from before
 					defaultValue: null,
 					schema,
 				})),
+				effectChanges: null,
 				addedKeyframes: null,
 				movedKeyframes: null,
 				setPropStatuses,
@@ -219,6 +222,7 @@ test('a failed save of several props shows the error and restores all of them', 
 				defaultValue: null,
 				schema,
 			})),
+			effectChanges: null,
 			addedKeyframes: null,
 			movedKeyframes: null,
 			setPropStatuses,
@@ -235,6 +239,123 @@ test('a failed save of several props shows the error and restores all of them', 
 			'Could not save sequence props: EACCES: permission denied',
 		),
 	).toBeDefined();
+});
+
+test('a failed reset of a layer prop and an effect param restores both', async () => {
+	const effectSchema = {
+		amount: {type: 'number', default: 0, description: 'Amount'},
+	} as unknown as InteractivitySchema;
+	for (const rendered of [false, true]) {
+		statuses = {
+			[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
+				canUpdate: true,
+				props: {borderRadius: staticStatus(10)},
+				effects: [
+					{
+						canUpdate: true,
+						callee: 'brightness',
+						importPath: null,
+						effectIndex: 0,
+						props: {amount: staticStatus(0.5)},
+					},
+				],
+				durationDependentKeyframes: null,
+			} as unknown as CanUpdateSequencePropsResponse,
+		};
+		const [item] = rendered
+			? Internals.OptimisticEffects.getItems(nodePath, [
+					{
+						type: 'brightness',
+						label: 'brightness',
+						documentationLink: null,
+						backend: '2d',
+						calculateKey: () => 'brightness',
+						setup: () => null,
+						apply: () => undefined,
+						cleanup: () => undefined,
+						schema: effectSchema,
+						validateParams: () => undefined,
+					},
+				])
+			: [];
+		const readAmount = () => {
+			const status =
+				statuses[Internals.makeSequencePropsSubscriptionKey(nodePath)];
+			if (!status?.canUpdate || !status.effects[0].canUpdate) {
+				throw new Error('Expected an updatable effect');
+			}
+
+			return (
+				(item
+					? Internals.OptimisticEffects.getPropStatuses(nodePath, item.id)
+							?.amount
+					: undefined) ?? status.effects[0].props.amount
+			);
+		};
+
+		let reject = () => {};
+		const requests: unknown[] = [];
+		window.remotion_browserStudio = makeBrowserStudioOperations({
+			saveSequenceProps: (request) =>
+				new Promise((_, rejectRequest) => {
+					requests.push(request.effectEdits);
+					reject = () => rejectRequest(new Error('EACCES: permission denied'));
+				}),
+		});
+
+		const save = saveSequenceProps({
+			changes: [
+				{
+					fileName: 'src/Layers.tsx',
+					nodePath,
+					fieldKey: 'borderRadius',
+					value: undefined,
+					defaultValue: null,
+					schema,
+				},
+			],
+			effectChanges: [
+				{
+					fileName: 'src/Layers.tsx',
+					nodePath,
+					effectIndex: 0,
+					fieldKey: 'amount',
+					value: undefined,
+					defaultValue: null,
+					schema: effectSchema,
+				},
+			],
+			addedKeyframes: null,
+			movedKeyframes: null,
+			setPropStatuses,
+			clientId: 'browser-studio',
+			actionLabel: 'Reset selected props',
+		});
+		while (requests.length === 0) {
+			await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+		}
+
+		expect(requests).toEqual([
+			[expect.objectContaining({effectIndex: 0, key: 'amount', value: null})],
+		]);
+		expect(readProp('borderRadius')).toEqual(staticStatus(undefined));
+		expect(readAmount()).toEqual(staticStatus(undefined));
+
+		await act(async () => {
+			reject();
+			await save;
+		});
+
+		expect(readProp('borderRadius')).toEqual(staticStatus(10));
+		expect(readAmount()).toEqual(staticStatus(0.5));
+		Internals.OptimisticEffects.clear();
+	}
+
+	expect(
+		screen.getAllByText(
+			'Could not save sequence props: EACCES: permission denied',
+		),
+	).toHaveLength(2);
 });
 
 test('a failed caption save restores the saved captions', async () => {
@@ -274,7 +395,11 @@ test('after a failed caption save, the next caption edit saves against the sourc
 			}
 
 			savedPatches.push(request.captionPatches?.[0]?.patches[0]?.before.text);
-			return Promise.resolve({canUpdate: true, results: []});
+			return Promise.resolve({
+				canUpdate: true,
+				results: [],
+				nodePathMutation: null,
+			});
 		},
 	});
 
@@ -374,7 +499,8 @@ test('a failed save does not hide a later save on the same layer', async () => {
 				if (request.edits[0]?.key === 'name') {
 					failRename = () => reject(new Error('EACCES: permission denied'));
 				} else {
-					saveFreeze = () => resolve({canUpdate: true, results: []});
+					saveFreeze = () =>
+						resolve({canUpdate: true, results: [], nodePathMutation: null});
 				}
 			}),
 	});
@@ -390,6 +516,7 @@ test('a failed save does not hide a later save on the same layer', async () => {
 					schema,
 				},
 			],
+			effectChanges: null,
 			addedKeyframes: null,
 			movedKeyframes: null,
 			setPropStatuses,
@@ -445,6 +572,7 @@ test('when two saves of the same prop fail, the prop goes back to the value from
 					schema,
 				},
 			],
+			effectChanges: null,
 			addedKeyframes: null,
 			movedKeyframes: null,
 			setPropStatuses,
@@ -503,7 +631,11 @@ test('a failed save of one effect does not keep its value when a save of another
 					settlers.set(request.effectIndex, () =>
 						request.effectIndex === 0
 							? reject(new Error('EACCES: permission denied'))
-							: resolve(effect(1, 4)),
+							: resolve({
+									...effect(1, 4),
+									sequenceNodePath: request.sequenceNodePath,
+									nodePathMutation: null,
+								}),
 					);
 				}),
 		},
@@ -580,6 +712,7 @@ test('a save that fails after its layer was removed still shows the error', asyn
 				schema,
 			},
 		],
+		effectChanges: null,
 		addedKeyframes: null,
 		movedKeyframes: null,
 		setPropStatuses,

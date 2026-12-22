@@ -8,7 +8,7 @@ import {
   type EditorSelectionItem,
 } from "@remotion/sdk";
 import { getNodeProps } from "@remotion/codemods";
-import { ArrowDownIcon, ArrowUpIcon, Trash2Icon } from "lucide-react";
+import { ArrowDownIcon, ArrowUpIcon, CopyIcon, Trash2Icon } from "lucide-react";
 import React, { useMemo } from "react";
 import { Button } from "../../components/ui/button";
 import { cn } from "../../lib/utils";
@@ -141,6 +141,19 @@ export const EffectsSection: React.FC<{ readonly layer: ResolvedLayer }> = ({
                   }}
                 >
                   <ArrowDownIcon />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label={`Duplicate ${effect.label}`}
+                  disabled={!editable[i]}
+                  onClick={() =>
+                    actions.duplicateEffects(
+                      selected ? selection.selectedItems : [item],
+                    )
+                  }
+                >
+                  <CopyIcon />
                 </Button>
                 <Button
                   variant="ghost"

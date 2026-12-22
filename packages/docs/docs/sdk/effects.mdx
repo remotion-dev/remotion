@@ -123,9 +123,10 @@ if (track.nodePathInfo) {
 }
 ```
 
-Two functions turn the selection into the effects to change:
+Three functions turn the selection into the effects to change:
 
 - [`getTimelineEffectDeletion()`](/docs/sdk/get-timeline-effect-deletion) returns the effects that the Delete key deletes, and leaves out those that cannot be deleted.
+- [`getTimelineEffectDuplication()`](/docs/sdk/get-timeline-effect-duplication) returns the effects that the Duplicate action copies, and leaves out those that cannot be duplicated.
 - [`getTimelineEffectReorderSelection()`](/docs/sdk/get-timeline-effect-reorder-selection) returns the effects that move together when one of them is dragged.
 
 A change of an effect shows on the canvas only after the new code is mounted. Until then, an [optimistic value](/docs/sdk/optimistic-updates) with the `effectIndex` of the effect can preview a parameter.
@@ -153,4 +154,5 @@ An effect made with [`createEffect()`](/docs/create-effect) is reported like any
 - [Make your own effect](/docs/effects/custom)
 - [`getEffectCatalog()`](/docs/sdk/get-effect-catalog)
 - [`getTimelineEffectDeletion()`](/docs/sdk/get-timeline-effect-deletion)
+- [`getTimelineEffectDuplication()`](/docs/sdk/get-timeline-effect-duplication)
 - [Turning changes into code](/docs/sdk/applying-changes)

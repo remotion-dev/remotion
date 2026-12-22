@@ -1017,16 +1017,18 @@ const normalizeEasingAfterRemovingKeyframe = ({
 	};
 };
 
-const normalizeEasingAfterRemovingKeyframes = ({
+const normalizeEasingAfterMovingKeyframes = ({
 	extraArgs,
 	previousSegmentCount,
 	nextSegmentCount,
 	removedKeyframeIndexes,
+	sortedKeyframeIndexes,
 }: {
 	extraArgs: (ExpressionKind | SpreadElementKind)[];
 	previousSegmentCount: number;
 	nextSegmentCount: number;
 	removedKeyframeIndexes: number[];
+	sortedKeyframeIndexes: number[];
 }): {
 	extraArgs: (ExpressionKind | SpreadElementKind)[];
 	needsEasingImport: boolean;
@@ -1071,9 +1073,26 @@ const normalizeEasingAfterRemovingKeyframes = ({
 		easing.push(LINEAR_KEYFRAME_EASING);
 	}
 
+	const keptSegmentIndexes = new Set(
+		sortedKeyframeIndexes.filter(
+			(keyframeIndex, sortedIndex) =>
+				sortedKeyframeIndexes[sortedIndex + 1] === keyframeIndex + 1,
+		),
+	);
+	const otherEasings = easing.filter(
+		(_, segmentIndex) => !keptSegmentIndexes.has(segmentIndex),
+	);
+	const sortedEasing = sortedKeyframeIndexes
+		.slice(0, -1)
+		.map((keyframeIndex) =>
+			keptSegmentIndexes.has(keyframeIndex)
+				? easing[keyframeIndex]
+				: (otherEasings.shift() as KeyframeEasing),
+		);
+
 	return {
 		extraArgs: getExtraArgsWithOptions({extraArgs, options}),
-		needsEasingImport: setEasingOption({options, easing}),
+		needsEasingImport: setEasingOption({options, easing: sortedEasing}),
 	};
 };
 
@@ -1621,11 +1640,17 @@ const moveKeyframes = ({
 		nextFrames.add(keyframe.frame);
 	}
 
-	const normalizedEasing = normalizeEasingAfterRemovingKeyframes({
+	const normalizedEasing = normalizeEasingAfterMovingKeyframes({
 		extraArgs: existing.extraArgs,
 		previousSegmentCount: Math.max(existing.keyframes.length - 1, 0),
 		nextSegmentCount: Math.max(nextKeyframes.length - 1, 0),
 		removedKeyframeIndexes,
+		sortedKeyframeIndexes: nextKeyframes
+			.map((_, keyframeIndex) => keyframeIndex)
+			.sort(
+				(first, second) =>
+					nextKeyframes[first].frame - nextKeyframes[second].frame,
+			),
 	});
 
 	return createInterpolateExpression({

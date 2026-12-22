@@ -109,6 +109,7 @@ const startFailingShapeSave = () => {
 		Internals.makeStaticDragOverride('square'),
 	);
 	const save = saveSequencePropsWithResult({
+		effectChanges: null,
 		addedKeyframes: null,
 		movedKeyframes: null,
 		changes: [

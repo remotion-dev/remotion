@@ -33,6 +33,8 @@ Install dependencies with `bun install --frozen-lockfile`. From `packages/compos
 
 Require all seven targets: Windows x64 GNU, macOS ARM64/x64, Linux ARM64/x64 GNU/musl. On macOS, use an MSVCRT-targeting `x86_64-w64-mingw32-gcc`. Verify `objdump -p packages/compositor-win32-x64-msvc/remotion.exe` imports `msvcrt.dll` and no `api-ms-win-crt-*` or `ucrtbase.dll`.
 
+Review the unsigned Windows binaries against the build output and update the FFmpeg hashes in [windows-signing.json](../../../scripts/windows-signing.json). Check runtime compatibility using the [Windows signing instructions](../../../scripts/windows-signing.md). Leave the unsigned files in place. The authorized release refreshes the signed ZIP.
+
 From the repository root, run `bun run build`, `bun run stylecheck`, and `git diff --check`. Inspect the FFmpeg metadata/binding changes and all seven rebuilt compositor packages. Do not include unrelated changes.
 
 When a PR is requested, read [`../pr/SKILL.md`](../pr/SKILL.md) and [`../pr-name/SKILL.md`](../pr-name/SKILL.md). Include the full source SHA, hosted archive directory, CI provenance, rebuilt targets and validation results. Use the title:

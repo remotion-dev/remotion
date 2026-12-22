@@ -565,6 +565,7 @@ const TimelineMarkerFlag = React.memo<{
 				try {
 					const response = await saveSequencePropsWithResult({
 						changes,
+						effectChanges: null,
 						addedKeyframes: null,
 						movedKeyframes: null,
 						setPropStatuses,
