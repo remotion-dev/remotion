@@ -617,3 +617,65 @@ test('effects are added from menus, drops and agents', async ({page}) => {
 		expect(await readSource(page)).toMatch(/effects=\{\[contrast\(/);
 	});
 });
+
+test('a layer before layers with other effects is deleted, and their effects stay editable', async ({
+	page,
+}) => {
+	const first = '<Solid name="First" width={100} height={100} color="black" />';
+	const target =
+		'<Solid name="Target" width={100} height={100} color="black" effects={[invert({}), brightness({amount: 0.5})]} />';
+	const single =
+		'<Solid name="Single" width={100} height={100} color="black" />';
+	const layers = (elements: string[]) => `import React from 'react';
+import {brightness} from '@remotion/effects/brightness';
+import {invert} from '@remotion/effects/invert';
+import {Solid} from 'remotion';
+
+export const Layers: React.FC = () => (
+	<>
+		${elements.join('\n\t\t')}
+	</>
+);
+`;
+	const studio = await openLayers(
+		page,
+		layers([first, target, single]),
+		'First',
+	);
+	const body = studio.locator('body');
+	await body.evaluate((studioBody) => {
+		window.addEventListener(
+			'remotion-react-refresh-finished',
+			() => studioBody.setAttribute('data-layers-refreshed', 'true'),
+			{once: true},
+		);
+	});
+	await clip(studio, 'First').click();
+	await page.keyboard.press('Delete');
+	await expect.poll(() => readSource(page)).toBe(layers([target, single]));
+	await expect(body).toHaveAttribute('data-layers-refreshed', 'true');
+	await expect(clip(studio, 'First')).toHaveCount(0);
+	// Target: black, inverted and brightened. Single: black.
+	await expect.poll(() => readPixels(studio)).toEqual([1, 0]);
+
+	await clip(studio, 'Target').click();
+	await studio
+		.getByRole('button', {name: 'Amount', exact: true})
+		.last()
+		.click();
+	await studio.locator('input:focus').fill('-0.25');
+	await studio.locator('input:focus').press('Enter');
+	const editedTarget = `<Solid
+			name="Target"
+			width={100}
+			height={100}
+			color="black"
+			effects={[invert({}), brightness({
+				amount: -0.25
+			})]}
+		/>`;
+	await expect
+		.poll(() => readSource(page))
+		.toBe(layers([editedTarget, single]));
+	await expect.poll(() => readPixels(studio)).toEqual([0.75, 0]);
+});

@@ -396,6 +396,7 @@ export const SequencePropsObserver = ({
 			overrideId: string;
 			nodePath: SequencePropsSubscriptionKey | null;
 		}> = [];
+		const unmountingOverrideIds = new Set<string>();
 		const overrideIdsToRefresh = new Map<string, SequenceNodePath | null>();
 
 		for (const [overrideId, previousNodePath] of Object.entries(
@@ -530,6 +531,7 @@ export const SequencePropsObserver = ({
 				overrideId,
 				nodePath: runtimeNodePathExists ? previousNodePath : nextNodePath,
 			});
+			if (!runtimeNodePathExists) unmountingOverrideIds.add(overrideId);
 			if (
 				updateMutationId &&
 				!structuralRefresh &&
@@ -560,7 +562,26 @@ export const SequencePropsObserver = ({
 
 		remapPropStatuses(statusRemappings);
 
+		// An instance that React unmounts follows its node until then, unless an
+		// instance that React keeps already renders that node. Two instances of
+		// one node would each reconcile their own effects into it, forever.
+		const nodeKey = ({absolutePath, nodePath}: SequencePropsSubscriptionKey) =>
+			JSON.stringify([absolutePath, nodePath]);
+		const keptNodes = new Set(
+			Object.entries(overrideIdToNodePathMappingsRef.current)
+				.filter(([overrideId]) => !unmountingOverrideIds.has(overrideId))
+				.map(([, nodePath]) => nodeKey(nodePath)),
+		);
 		for (const event of overrideUpdates) {
+			if (
+				event.nodePath &&
+				unmountingOverrideIds.has(event.overrideId) &&
+				keptNodes.has(nodeKey(event.nodePath))
+			) {
+				event.nodePath = null;
+				overrideIdsToRefresh.set(event.overrideId, null);
+			}
+
 			setOverrideIdToNodePath(event.overrideId, event.nodePath);
 		}
 
