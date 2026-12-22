@@ -80,3 +80,54 @@ test('projects canvas detail before reducing it to CSS pixels', async (t) => {
 		})),
 	});
 });
+
+test('samples a transformed canvas from its original bitmap', async (t) => {
+	if (
+		t.task.file.projectName !== 'chromium' ||
+		hasHardImageEdges() ||
+		!(await navigator.gpu?.requestAdapter())
+	)
+		return t.skip();
+	await expectNativePixels({
+		composition: {
+			id: 'TiltedCanvas',
+			width: 108,
+			height: 48,
+			fps: 30,
+			durationInFrames: 1,
+			component: () => (
+				<div style={{position: 'absolute', inset: 0, background: '#152344'}}>
+					{[2, 0.5].map((density, i) => (
+						<canvas
+							key={density}
+							ref={(canvas) => {
+								if (!canvas) return;
+								const ctx = canvas.getContext('2d')!;
+								ctx.fillStyle = 'white';
+								for (let x = 4; x < 44; x += 4)
+									ctx.fillRect(
+										x * density,
+										6 * density,
+										Math.max(1, density),
+										20 * density,
+									);
+							}}
+							width={48 * density}
+							height={32 * density}
+							style={{
+								position: 'absolute',
+								left: 3 + i * 54,
+								top: 8,
+								width: 48,
+								height: 32,
+								transform: 'perspective(90px) rotateY(30deg)',
+							}}
+						/>
+					))}
+				</div>
+			),
+		},
+		frame: 0,
+		scale: 1,
+	});
+});

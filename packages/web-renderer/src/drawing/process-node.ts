@@ -2076,6 +2076,21 @@ export const processNode = async ({
 			const x = rasterDimensions.left - layerRect.left;
 			const y = rasterDimensions.top - layerRect.top;
 			const {width, height} = rasterDimensions;
+			// A projected canvas can use the backing store even if the viewport
+			// clips the temporary layer. The quad itself clips the original bitmap.
+			const directBitmap =
+				element instanceof HTMLCanvasElement &&
+				(totalMatrix.m13 !== 0 || totalMatrix.m23 !== 0) &&
+				[width, height, rasterDimensions.x, rasterDimensions.y].every(
+					Number.isInteger,
+				)
+					? getProjectedCanvas(
+							element,
+							computedStyle,
+							rasterDimensions,
+							internalState.visibility,
+						)
+					: null;
 			if (
 				!hidden &&
 				!preserve3d &&
@@ -2083,41 +2098,44 @@ export const processNode = async ({
 				!filter &&
 				opacity === 1 &&
 				!precompositing.needsMaskImage &&
-				(totalMatrix.m14 !== 0 || totalMatrix.m24 !== 0) &&
 				scale === 1 &&
 				layerScale === 1 &&
 				context.filter === 'none' &&
-				element instanceof HTMLDivElement &&
-				element.hasChildNodes() &&
-				isPlainBox(element, computedStyle) &&
 				/Chrome\/|Chromium\//.test(navigator.userAgent) &&
 				navigator.gpu &&
 				!hasHardImageEdges() &&
-				[x, y, width, height].every(Number.isInteger) &&
-				width > 0 &&
-				height > 0 &&
-				x >= 0 &&
-				y >= 0 &&
-				x + width <= drawable.width &&
-				y + height <= drawable.height &&
 				rasterDimensions.left * totalMatrix.m14 +
 					rasterDimensions.top * totalMatrix.m24 +
 					totalMatrix.m44 +
 					Math.min(0, width * totalMatrix.m14) +
 					Math.min(0, height * totalMatrix.m24) >
 					0 &&
-				(computedStyle.overflow === 'hidden' ||
-					(computedStyle.overflow === 'visible' &&
-						x === y &&
-						x === parseFloat(computedStyle.outlineWidth) &&
-						hasEmptyOutlinePadding(drawable, rasterDimensions, x)))
+				(directBitmap ||
+					((totalMatrix.m14 !== 0 || totalMatrix.m24 !== 0) &&
+						element instanceof HTMLDivElement &&
+						element.hasChildNodes() &&
+						isPlainBox(element, computedStyle) &&
+						[x, y, width, height].every(Number.isInteger) &&
+						width > 0 &&
+						height > 0 &&
+						x >= 0 &&
+						y >= 0 &&
+						x + width <= drawable.width &&
+						y + height <= drawable.height &&
+						(computedStyle.overflow === 'hidden' ||
+							(computedStyle.overflow === 'visible' &&
+								x === y &&
+								x === parseFloat(computedStyle.outlineWidth) &&
+								hasEmptyOutlinePadding(drawable, rasterDimensions, x)))))
 			) {
-				const bitmap = getProjectedCanvas(
-					element,
-					computedStyle,
-					rasterDimensions,
-					internalState.visibility,
-				);
+				const bitmap =
+					directBitmap ??
+					getProjectedCanvas(
+						element,
+						computedStyle,
+						rasterDimensions,
+						internalState.visibility,
+					);
 				if (
 					await internalState.projectedFill.draw(context, [
 						{

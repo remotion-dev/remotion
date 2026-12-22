@@ -12,7 +12,8 @@ export const getProjectedCanvas = (
 	// Match the composition walk. Comments and display:none subtrees
 	// contribute no paint, even when they precede the canvas. Keep text
 	// and visibility:hidden siblings on the normal compositing path.
-	let canvas: HTMLCanvasElement | null = null;
+	const direct = host instanceof HTMLCanvasElement;
+	let canvas: HTMLCanvasElement | null = direct ? host : null;
 	for (const node of host.childNodes) {
 		if (node.nodeType === Node.COMMENT_NODE) continue;
 		if (!(node instanceof Element)) return null;
@@ -25,8 +26,9 @@ export const getProjectedCanvas = (
 		!canvas ||
 		width <= 0 ||
 		height <= 0 ||
-		canvas.width <= width ||
-		canvas.height <= height ||
+		(direct
+			? canvas.width === width || canvas.width === 0
+			: canvas.width <= width || canvas.height <= height) ||
 		canvas.width / width !== canvas.height / height ||
 		!fitsCropBudget(canvas.width, canvas.height) ||
 		(!isColorTransparent(parent.backgroundColor) &&
@@ -37,18 +39,23 @@ export const getProjectedCanvas = (
 		(visibility.has(canvas) && visibility.get(canvas) !== 'visible')
 	)
 		return null;
-	const style = getComputedStyle(canvas);
+	const style = direct ? parent : getComputedStyle(canvas);
 	if (
 		style.contentVisibility === 'hidden' ||
 		canvas.style.visibility === 'hidden' ||
 		canvas.style.visibility === 'collapse' ||
 		style.opacity !== '1' ||
-		style.transform !== 'none' ||
-		style.translate !== 'none' ||
-		style.rotate !== 'none' ||
-		style.scale !== 'none' ||
-		style.offsetPath !== 'none' ||
-		style.objectFit !== 'fill' ||
+		(!direct &&
+			(style.transform !== 'none' ||
+				style.translate !== 'none' ||
+				style.rotate !== 'none' ||
+				style.scale !== 'none' ||
+				style.offsetPath !== 'none')) ||
+		(style.objectFit !== 'fill' &&
+			!(
+				direct &&
+				(style.objectFit === 'cover' || style.objectFit === 'contain')
+			)) ||
 		style.objectPosition !== '50% 50%' ||
 		style.imageRendering !== 'auto' ||
 		style.mixBlendMode !== 'normal' ||
@@ -73,6 +80,7 @@ export const getProjectedCanvas = (
 		getComputedStyle(host, '::after').content !== 'none'
 	)
 		return null;
+	if (direct) return canvas;
 	const box = host.getBoundingClientRect();
 	const child = canvas.getBoundingClientRect();
 	return child.width === box.width &&
