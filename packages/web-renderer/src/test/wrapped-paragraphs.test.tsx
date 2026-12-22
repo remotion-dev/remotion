@@ -233,6 +233,30 @@ test('a wrapped highlight follows the text on each line', async (t) => {
 								</div>
 							))
 						: null}
+					{chromium ? (
+						<div
+							style={{
+								position: 'absolute',
+								top: 388,
+								left: 650,
+								width: 500,
+								color: 'white',
+								font: 'bold 21px/27px Arial',
+								letterSpacing: 1.3,
+								display: 'flex',
+								gap: 20,
+							}}
+						>
+							<div style={{width: 240}}>
+								<span style={{WebkitTextStroke: '1px #ff0077'}}>
+									A bright title on a dark blue field
+								</span>
+							</div>
+							<div style={{width: 240, overflowWrap: 'anywhere'}}>
+								<span>remotion.example/launch-video</span>
+							</div>
+						</div>
+					) : null}
 				</div>
 			),
 		},

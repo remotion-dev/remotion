@@ -20,6 +20,45 @@ const canvasTextRendering: Record<string, CanvasTextRendering> = {
 	optimizespeed: 'optimizeSpeed',
 };
 
+// Measure the intact run. Inserting one span per word can change the
+// line breaks, and separate fillText calls round away fractional advances.
+const measureLines = (
+	node: Text,
+	rects: DOMRectList,
+	ctx: OffscreenCanvasRenderingContext2D,
+) => {
+	const range = node.ownerDocument.createRange();
+	const tokens = [];
+	let start = 0;
+	let previousTop = -Infinity;
+	for (const rect of rects) {
+		// One fragment per line. Leave split runs and columns to the word path.
+		if (rect.top <= previousTop || start >= node.length) return null;
+		previousTop = rect.top;
+		let end = start;
+		let limit = node.length;
+		// Probe one character at a time so a long paragraph doesn't allocate
+		// a list of every remaining line at each step of the binary search.
+		while (end < limit) {
+			const middle = Math.floor((end + limit) / 2);
+			range.setStart(node, middle);
+			range.setEnd(node, middle + 1);
+			if (range.getBoundingClientRect().top === rect.top) end = middle + 1;
+			else limit = middle;
+		}
+
+		// A collapsed space may be assigned to either side of a soft break.
+		const text = node.data.slice(start, end).trimEnd();
+		if (!text || Math.abs(ctx.measureText(text).width - rect.width) > 1 / 64)
+			return null;
+		tokens.push({text, rect, mirror: false});
+		start = end;
+		if (node.data[start] === ' ') start++;
+	}
+
+	return start === node.length ? tokens : null;
+};
+
 export const drawText = ({
 	gradient,
 	textMeasurement,
@@ -141,7 +180,8 @@ export const drawText = ({
 			// Keep kerning across spaces. Measuring each word separately can round
 			// its origin even without a transform.
 			const caption = span.textContent;
-			let lineRect: DOMRect | null = null;
+			let lines: ReturnType<typeof measureLines> = null;
+			let lineMetrics: TextMetrics | null = null;
 			if (
 				isChromium &&
 				!before.length &&
@@ -164,34 +204,29 @@ export const drawText = ({
 				const range = span.ownerDocument.createRange();
 				range.selectNodeContents(span);
 				const fragments = range.getClientRects();
-				if (fragments.length === 1) lineRect = fragments[0];
-			}
-
-			let lineMetrics: TextMetrics | null = null;
-			if (lineRect) {
 				if (fontKerning === 'auto') contextToDraw.fontKerning = 'normal';
-				// Blink stores layout widths in 1/64 CSS pixel units. When the
-				// advances disagree beyond that rounding, keep DOM word positions.
-				lineMetrics = contextToDraw.measureText(caption);
-				if (Math.abs(lineMetrics.width - lineRect.width) > 1 / 64) {
-					lineRect = null;
-					lineMetrics = null;
-					if (fontKerning === 'auto') contextToDraw.fontKerning = 'auto';
+				if (fragments.length === 1) {
+					const rect = fragments[0];
+					const metrics = contextToDraw.measureText(caption);
+					// Blink stores layout widths in 1/64 CSS pixel units.
+					if (Math.abs(metrics.width - rect.width) <= 1 / 64) {
+						lineMetrics = metrics;
+						lines = [{text: caption, rect, mirror: false}];
+					}
+				} else if (
+					fragments.length > 1 &&
+					span.firstChild instanceof Text &&
+					computedStyle.whiteSpace === 'normal'
+				) {
+					lines = measureLines(span.firstChild, fragments, contextToDraw);
 				}
+
+				if (!lines && fontKerning === 'auto')
+					contextToDraw.fontKerning = 'auto';
 			}
 
-			const {tokens, decorationTokens, wordEnds} = lineRect
-				? {
-						tokens: [
-							{
-								text: caption,
-								rect: lineRect,
-								mirror: false,
-							},
-						],
-						decorationTokens: [],
-						wordEnds: null,
-					}
+			const {tokens, decorationTokens, wordEnds} = lines
+				? {tokens: lines, decorationTokens: [], wordEnds: null}
 				: findWords(span);
 
 			const textShadows = parseTextShadow(textShadowValue);
