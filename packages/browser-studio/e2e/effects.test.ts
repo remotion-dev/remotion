@@ -467,3 +467,70 @@ test('effects are added from menus, drops and agents', async ({page}) => {
 		expect(await readSource(page)).toMatch(/effects=\{\[contrast\(/);
 	});
 });
+
+test('effects are copied, cut and pasted', async ({context, page}) => {
+	await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+	const file = "/project/src/Editor's cut/Clipboard.tsx";
+	const effects: Record<string, string[]> = {
+		Source: ['brightness({amount: 0.25})'],
+		Target: [],
+	};
+	const getSource = () => `import React from 'react';
+import {brightness} from '@remotion/effects/brightness';
+import {Solid} from 'remotion';
+
+export const Clipboard: React.FC = () => (
+	<>
+${['Source', 'Target'].map((name) => element('Solid', solid(name), effects[name], '\t\t')).join('\n')}
+	</>
+);
+`;
+	const expectSource = () =>
+		expect
+			.poll(() =>
+				page.evaluate(
+					(path) =>
+						(
+							window as typeof window & {
+								__browserStudioProject: {files: Record<string, string>};
+							}
+						).__browserStudioProject.files[path],
+					file,
+				),
+			)
+			.toBe(getSource());
+	await page.addInitScript(
+		(files) => {
+			(
+				window as typeof window & {
+					__browserStudioFixtureFiles: Record<string, string>;
+				}
+			).__browserStudioFixtureFiles = files;
+		},
+		{
+			'/project/src/Root.tsx': `import {Composition} from 'remotion';
+import {Clipboard} from "./Editor's cut/Clipboard";
+
+export const RemotionRoot = () => (
+	<Composition id="Clipboard" component={Clipboard} durationInFrames={100} fps={30} width={1280} height={720} />
+);
+`,
+			[file]: getSource(),
+		},
+	);
+	await page.goto('/');
+	const studio = page.frameLocator('iframe');
+	await studio.locator('[data-compname="Clipboard"]').click();
+
+	await test.step('an effect is moved in a file with an apostrophe in its path', async () => {
+		await clip(studio, 'Source').click();
+		await inspectorEffect(studio, 'brightness()').click();
+		await page.keyboard.press('ControlOrMeta+x');
+		effects.Source = [];
+		await expectSource();
+		await clip(studio, 'Target').click();
+		await page.keyboard.press('ControlOrMeta+v');
+		effects.Target = ['brightness({amount: 0.25})'];
+		await expectSource();
+	});
+});
