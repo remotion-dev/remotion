@@ -17,9 +17,13 @@ test('projects canvas detail before reducing it to CSS pixels', async (t) => {
 			{density: 2},
 			{density: 4},
 			{density: 2, hidden: true},
-		].map(({density, hidden}) => ({
+			{density: 2, background: '#000'},
+			{density: 4, background: '#223344'},
+		].map(({density, hidden, background}) => ({
 			composition: {
-				id: hidden ? 'HiddenCanvas' : 'ProjectedCanvas' + density,
+				id: hidden
+					? 'HiddenCanvas'
+					: (background ? 'PaintedCanvas' : 'ProjectedCanvas') + density,
 				width: 160,
 				height: 112,
 				fps: 30,
@@ -33,6 +37,7 @@ test('projects canvas detail before reducing it to CSS pixels', async (t) => {
 								top: 24,
 								width: 112,
 								height: 64,
+								background,
 								transform: 'perspective(180px) rotateY(30deg)',
 							}}
 						>

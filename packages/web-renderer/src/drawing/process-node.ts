@@ -1822,6 +1822,10 @@ export const processNode = async ({
 				if (
 					await internalState.projectedFill.draw(context, [
 						{
+							color:
+								bitmap && computedStyle.backgroundColor.startsWith('rgb(')
+									? computedStyle.backgroundColor
+									: undefined,
 							texture: bitmap
 								? {canvas: bitmap, x: 0, y: 0}
 								: {canvas: drawable, x, y},

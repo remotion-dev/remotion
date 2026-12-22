@@ -19,7 +19,8 @@ export const getProjectedCanvas = (
 		canvas.height <= height ||
 		canvas.width / width !== canvas.height / height ||
 		!fitsCropBudget(canvas.width, canvas.height) ||
-		!isColorTransparent(parent.backgroundColor) ||
+		(!isColorTransparent(parent.backgroundColor) &&
+			!parent.backgroundColor.startsWith('rgb(')) ||
 		parent.padding !== '0px' ||
 		parent.contentVisibility === 'hidden' ||
 		host.shadowRoot ||
