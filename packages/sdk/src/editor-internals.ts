@@ -11,7 +11,6 @@ export {
 	withKeyframeTiming,
 	getStaticCallbackStatus,
 } from './keyframe-ranges';
-export {useIsEditorSequenceHovered} from './hover';
 export type {
 	CanvasOutline,
 	CanvasOutlinePoint,
@@ -29,7 +28,6 @@ export {
 export {
 	measureCanvasOutlineTargets,
 	cropCanvasOutlinePoints,
-	canvasOutlinesAreEqual,
 	getTransformedSvgViewportPoints,
 } from './outline-measurement';
 export {orderCanvasOutlinesForRendering} from './outline-order';
@@ -37,7 +35,6 @@ export type {
 	CanvasOutlineOrderTarget,
 	CanvasOutlineSequenceParent,
 } from './outline-order';
-export {useCanvasOutlineMeasurements} from './use-canvas-outline-measurements';
 export {useCanvasOutlines} from './use-canvas-outlines';
 export type {CanvasOutlineRenderTarget} from './use-canvas-outlines';
 export {CanvasOutlinePolygon} from './canvas-outline-polygon';
@@ -132,3 +129,4 @@ export {
 	getKeyframedSequenceDragTargets,
 	isKeyframeInSequenceSource,
 } from './get-keyframed-sequence-drag-targets';
+export {getTimelineSelectionFromNodePathInfo} from './selection';
