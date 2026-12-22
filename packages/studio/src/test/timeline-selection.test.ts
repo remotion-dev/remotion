@@ -80,6 +80,7 @@ import {
 	getTimelineSelectionAfterDeletingItems,
 } from '../components/Timeline/delete-selected-timeline-item';
 import {
+	duplicateSelectedTimelineItems,
 	isDuplicatableEffectSelection,
 	isDuplicatableSequenceRowSelection,
 } from '../components/Timeline/duplicate-selected-timeline-item';
@@ -8956,6 +8957,92 @@ test('Deleting selected effects skips effects that cannot be deleted', async () 
 		]);
 
 		expect(await deleteEffectsAt([0])).toBe(false);
+		expect(fetchCalls).toHaveLength(1);
+	} finally {
+		globalThis.fetch = previousFetch;
+	}
+});
+
+test('Duplicating selected effects skips effects that cannot be duplicated', async () => {
+	const effectNodePathInfo = makeNodePathInfo(
+		['body', 0],
+		['effects', '0'],
+		true,
+		[['0'], ['1']],
+	);
+	const nodePath = effectNodePathInfo.sequenceSubscriptionKey;
+	const propStatuses = {
+		[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
+			durationDependentKeyframes: null,
+			canUpdate: true,
+			props: {},
+			effects: [
+				{canUpdate: false, effectIndex: 0, reason: 'not-call-expression'},
+				{
+					canUpdate: true,
+					callee: 'invert',
+					importPath: '@remotion/effects/invert',
+					effectIndex: 1,
+					props: {},
+				},
+			],
+		},
+	} satisfies PropStatuses;
+	const fetchCalls: unknown[] = [];
+	const previousFetch = globalThis.fetch;
+	globalThis.fetch = ((input, init) => {
+		fetchCalls.push({
+			input,
+			body:
+				typeof init?.body === 'string'
+					? JSON.parse(init.body)
+					: (init?.body ?? null),
+		});
+
+		return Promise.resolve({
+			json: () =>
+				Promise.resolve({
+					success: true,
+					data: {
+						success: true,
+						nodePathMutation: {
+							mutationId: 'duplicate-effect',
+							timelineSelection: null,
+							files: [],
+						},
+						duplicatedEffects: [],
+					},
+				}),
+		} as Response);
+	}) as typeof fetch;
+
+	const duplicateEffectsAt = (indices: number[]) =>
+		duplicateSelectedTimelineItems({
+			selections: indices.map((i) => ({
+				type: 'sequence-effect' as const,
+				nodePathInfo: effectNodePathInfo,
+				i,
+			})),
+			confirm: () => Promise.resolve(true),
+			propStatuses,
+		});
+
+	try {
+		await duplicateEffectsAt([0, 1]);
+		expect(fetchCalls).toEqual([
+			{
+				input: '/api/duplicate-effect',
+				body: [
+					{
+						fileName: '/project/src/Comp.tsx',
+						sequenceNodePath: nodePath,
+						effectIndex: 1,
+					},
+				],
+			},
+		]);
+
+		await duplicateEffectsAt([0]);
 		expect(fetchCalls).toHaveLength(1);
 	} finally {
 		globalThis.fetch = previousFetch;
