@@ -3,6 +3,8 @@ import type {SchemaFieldInfo} from '@remotion/studio-shared';
 import {act, cleanup, fireEvent, render} from '@testing-library/react';
 import {useState} from 'react';
 import {MultiSequenceNumberField} from '../components/InspectorPanel/MultiSequenceNumberField';
+import {TimelineRotationField} from '../components/Timeline/TimelineRotationField';
+import {TimelineTransformOriginField} from '../components/Timeline/TimelineTransformOriginField';
 import {TimelineTranslateField} from '../components/Timeline/TimelineTranslateField';
 
 afterEach(cleanup);
@@ -73,6 +75,76 @@ test('focusing and leaving an Offset axis does not rewrite translate', async () 
 
 		await editAxis('Offset X', '12');
 		expect(saves).toEqual([code === '10px' ? '12px 0px' : '12px 5px']);
+		cleanup();
+	}
+});
+
+test('focusing and leaving Rotation or Origin does not rewrite the code', async () => {
+	const rotationField: SchemaFieldInfo = {
+		key: 'style.rotate',
+		description: 'Rotation',
+		typeName: 'rotation-css',
+		rowHeight: 22,
+		fieldSchema: {type: 'rotation-css', step: 1, default: '0deg'},
+		group: 'transforms',
+	};
+	const originField: SchemaFieldInfo = {
+		key: 'style.transformOrigin',
+		description: 'Origin',
+		typeName: 'transform-origin',
+		rowHeight: 22,
+		fieldSchema: {type: 'transform-origin', step: 1, default: '50% 50%'},
+		group: 'transforms',
+	};
+	const Field: React.FC<{
+		readonly kind: 'rotation' | 'origin';
+		readonly code: string;
+		readonly saves: unknown[];
+	}> = ({kind, code, saves}) => {
+		const [preview, setPreview] = useState<unknown>(null);
+		const props = {
+			propStatus: {
+				status: 'static' as const,
+				codeValue: code,
+				keyframeDisplayOffsetAdjustment: null,
+			},
+			effectiveValue: preview ?? code,
+			onSave: (value: unknown) => {
+				saves.push(value);
+				return Promise.resolve();
+			},
+			onDragValueChange: setPreview,
+			onDragEnd: (reason: 'commit' | 'cancel') => {
+				if (reason === 'cancel') {
+					setPreview(null);
+				}
+			},
+		};
+		return kind === 'rotation' ? (
+			<TimelineRotationField field={rotationField} {...props} />
+		) : (
+			<TimelineTransformOriginField field={originField} {...props} />
+		);
+	};
+
+	for (const code of ['0.25turn', '45.50deg', '10.25deg']) {
+		const saves: unknown[] = [];
+		render(<Field kind="rotation" code={code} saves={saves} />);
+		await editAxis('Rotation Z', null);
+		expect({code, saves}).toEqual({code, saves: []});
+		await editAxis('Rotation Z', '12');
+		expect(saves).toEqual(['12deg']);
+		cleanup();
+	}
+
+	for (const code of ['center', 'left top', '50%', '10.125% 20%']) {
+		const saves: unknown[] = [];
+		render(<Field kind="origin" code={code} saves={saves} />);
+		await editAxis('Transform origin X', null);
+		await editAxis('Transform origin Y', null);
+		expect({code, saves}).toEqual({code, saves: []});
+		await editAxis('Transform origin X', '20');
+		expect(saves.length).toBe(1);
 		cleanup();
 	}
 });
