@@ -258,6 +258,7 @@ import {
 	rotatedCanvas,
 	rotatingFullFrameCanvas,
 } from './fixtures/rotated-canvas';
+import {rotatedCaption} from './fixtures/rotated-caption';
 import {scaleFixture} from './fixtures/scale';
 import {scaledFade, scalePrecomposeFixture} from './fixtures/scale-precompose';
 import {scaledBaseline} from './fixtures/scaled-baseline';
@@ -593,6 +594,7 @@ export const Root: React.FC = () => {
 				<Composition {...opacitySimple} />
 				<Composition {...opacityNested} />
 				<Composition {...opacityZero} />
+				<Composition {...rotatedCaption} />
 				<Composition {...svgRootOpacity} />
 				<Composition {...opacityReset} />
 				<Composition {...opacityInherited} />

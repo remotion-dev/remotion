@@ -2,9 +2,11 @@ import {expect, test} from 'vitest';
 import {page} from 'vitest/browser';
 import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
+import {expectNativePixels} from './expect-native-pixels';
 import {opacityNested} from './fixtures/opacity-nested';
 import {opacitySimple} from './fixtures/opacity-simple';
 import {opacityZero} from './fixtures/opacity-zero';
+import {rotatedCaption} from './fixtures/rotated-caption';
 import {svgRootOpacity} from './fixtures/svg-root-opacity';
 import {threeDTransformOpacity} from './fixtures/three-d-transform-opacity';
 import {
@@ -126,3 +128,14 @@ for (const frame of [0, 1]) {
 		);
 	});
 }
+
+test('rotated captions and cover images keep sharp edges while fading', async (t) => {
+	if (t.task.file.projectName !== 'chromium') return t.skip();
+	await expectNativePixels({
+		columns: 5,
+		cases: Array.from(
+			{length: rotatedCaption.durationInFrames},
+			(_, frame) => ({composition: rotatedCaption, frame}),
+		),
+	});
+});
