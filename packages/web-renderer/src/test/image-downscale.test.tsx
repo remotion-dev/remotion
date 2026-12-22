@@ -581,11 +581,21 @@ test('matches cover images when the image or its wrapper scales or rotates', asy
 	if (t.task.file.projectName !== 'chromium') return t.skip();
 	for (const frames of [
 		[14, 15, 16, 17, 18, 19, 20, 21],
-		[25, 26, 27, 28, 29, 30, 31],
+		[25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40],
 	]) {
 		await expectNativePixels({
 			columns: 4,
 			cases: frames.map((frame) => ({composition: imageDownscale, frame})),
 		});
 	}
+});
+
+test('aligns a natural-size image without a transform', async (t) => {
+	if (t.task.file.projectName !== 'chromium') return t.skip();
+	// Include both fractional edges and the interior stripe pattern.
+	await expectNativePixels({
+		composition: {...imageDownscale, width: 64, height: 40},
+		frame: 41,
+		scale: 1,
+	});
 });

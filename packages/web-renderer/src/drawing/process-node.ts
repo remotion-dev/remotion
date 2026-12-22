@@ -567,7 +567,7 @@ export const processNode = async ({
 		: parentRect;
 	const rasterParent = plane ? projectedParent : parentRect;
 	const rasterDimensions = plane?.toRaster(dimensions) ?? dimensions;
-	const totalMatrix =
+	let totalMatrix =
 		canvasGeometry?.matrix ?? scaledLayer?.matrix ?? plane?.matrix ?? measured;
 	const filterRoot =
 		'filter' in CanvasRenderingContext2D.prototype
@@ -1257,6 +1257,52 @@ export const processNode = async ({
 			? gradientDepth(element, computedStyle, totalMatrix)
 			: null;
 		const canvasGroup = filter && isCanvasFilterGroup(element, filter);
+		// Rasterize rotated text and aligned cover images before applying opacity.
+		// The inner walk must see the transform, so only move a transform
+		// owned by the layer root. Ancestors are outside that walk.
+		const canTransformLayer =
+			unfilteredOpacity &&
+			needsGroup &&
+			!preserve3d &&
+			!origin &&
+			!canvasGeometry &&
+			scale === 1 &&
+			totalMatrix.is2D &&
+			(totalMatrix.b !== 0 || (totalMatrix.a > 0 && totalMatrix.a !== 1)) &&
+			totalMatrix.a === totalMatrix.d &&
+			totalMatrix.b === -totalMatrix.c &&
+			transforms.ownTransformOnly &&
+			/Chrome\/|Chromium\//.test(userAgent) &&
+			element instanceof HTMLElement;
+		const coverChild =
+			canTransformLayer && element.childElementCount === 1
+				? element.firstElementChild
+				: null;
+		const coverStyle =
+			coverChild instanceof HTMLImageElement
+				? getComputedStyle(coverChild)
+				: null;
+		const rasterizeInDeviceSpace =
+			canTransformLayer &&
+			((totalMatrix.b !== 0 && Boolean(element.textContent?.trim())) ||
+				(coverChild instanceof HTMLImageElement &&
+					coverStyle !== null &&
+					coverStyle.transform === 'none' &&
+					coverStyle.rotate === 'none' &&
+					coverStyle.scale === 'none' &&
+					canSnapCover({
+						image: coverChild,
+						style: coverStyle,
+						box: coverChild.getBoundingClientRect(),
+						matrix: totalMatrix,
+						context,
+					})));
+		if (rasterizeInDeviceSpace) {
+			transforms.restore();
+			precomposeRect = roundToExpandRect(visibleRect);
+			totalMatrix = new DOMMatrix();
+		}
+
 		const fullLayer = getPrecomposedLayerGeometry({
 			gradientDepth: depth,
 			dimensions: rasterDimensions,
@@ -1447,9 +1493,14 @@ export const processNode = async ({
 		// The isolated layer is initially transparent. Its root must sample the
 		// paint behind the plane before filtering in local coordinates.
 		const projectedBackdrop =
-			is3DPrecomposition &&
 			computedStyle.backdropFilter &&
 			computedStyle.backdropFilter !== 'none' &&
+			(is3DPrecomposition ||
+				(precompositing.needsMaskImage &&
+					computedStyle.backdropFilter.startsWith('blur(') &&
+					totalMatrix.isIdentity &&
+					scale === 1 &&
+					computedStyle.borderRadius === '0px')) &&
 			!fullLayer.projectedRect &&
 			scale === layerScale
 				? {
@@ -1947,6 +1998,7 @@ export const processNode = async ({
 
 			if (
 				(finalOpacity ||
+					rasterizeInDeviceSpace ||
 					(plainOpacity &&
 						needsGroup &&
 						// Direct text needs the same group rounding as text inside a span.
