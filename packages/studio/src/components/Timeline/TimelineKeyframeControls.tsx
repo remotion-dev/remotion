@@ -409,7 +409,13 @@ export const TimelineKeyframeControls: React.FC<{
 		],
 	);
 	const {durationInFrames} = videoConfig;
-	const {hasKeyframe, keyframable, previousFrame, nextFrame} = getToggle({
+	const {
+		hasKeyframe,
+		keyframable,
+		previousFrame,
+		nextFrame,
+		change: changeAtPlayhead,
+	} = getToggle({
 		...target,
 		frame: timelinePosition,
 		durationInFrames,
@@ -432,13 +438,21 @@ export const TimelineKeyframeControls: React.FC<{
 		selected: propertySelected,
 	});
 
+	const sourceFrameIsFinite = Number.isFinite(
+		getEditorKeyframeSourceFrame({...target, frame: timelinePosition}),
+	);
 	const canToggleKeyframe =
-		Number.isFinite(
-			getEditorKeyframeSourceFrame({...target, frame: timelinePosition}),
-		) &&
+		sourceFrameIsFinite &&
 		canUseKeyframeOperations() &&
 		propStatus.status !== 'computed' &&
-		(hasKeyframe || keyframable);
+		changeAtPlayhead !== null;
+	const toggleDisabledReason =
+		propStatus.status === 'static' &&
+		propStatus.keyframeUnavailableReason === 'outside-component-function'
+			? 'Keyframes need the element inside a component function'
+			: sourceFrameIsFinite && keyframable && changeAtPlayhead === null
+				? 'This property has no value to keyframe'
+				: null;
 
 	const seekToDisplayFrame = useCallback(
 		(frame: number, direction: 'fit-left' | 'fit-right') => {
@@ -492,7 +506,7 @@ export const TimelineKeyframeControls: React.FC<{
 			const clickedToggle = getToggle({...clicked, durationInFrames});
 			if (
 				!Number.isFinite(getEditorKeyframeSourceFrame(clicked)) ||
-				(!clickedToggle.hasKeyframe && !clickedToggle.keyframable)
+				clickedToggle.change === null
 			) {
 				return;
 			}
@@ -619,6 +633,7 @@ export const TimelineKeyframeControls: React.FC<{
 			nextDisabled={nextFrame === null}
 			showNavigationButtons={showNavigationButtons}
 			toggleDisabled={!canToggleKeyframe || !clientId}
+			toggleDisabledReason={toggleDisabledReason}
 			hasKeyframeAtCurrentFrame={hasKeyframe}
 			onPrevious={onPrevious}
 			onNext={onNext}
@@ -633,6 +648,7 @@ const KeyframeButtonsUnmemoized = ({
 	nextDisabled,
 	showNavigationButtons,
 	toggleDisabled,
+	toggleDisabledReason,
 	hasKeyframeAtCurrentFrame,
 	onPrevious,
 	onNext,
@@ -643,6 +659,7 @@ const KeyframeButtonsUnmemoized = ({
 	readonly nextDisabled: boolean;
 	readonly showNavigationButtons: boolean;
 	readonly toggleDisabled: boolean;
+	readonly toggleDisabledReason: string | null;
 	readonly hasKeyframeAtCurrentFrame: boolean;
 	readonly onPrevious: React.ReactEventHandler<HTMLButtonElement>;
 	readonly onNext: React.ReactEventHandler<HTMLButtonElement>;
@@ -721,7 +738,11 @@ const KeyframeButtonsUnmemoized = ({
 				</button>
 			</ActionTooltip>
 			<ActionTooltip
-				label={toggleKeyframeLabel}
+				label={
+					toggleDisabled && toggleDisabledReason !== null
+						? toggleDisabledReason
+						: toggleKeyframeLabel
+				}
 				shortcut={null}
 				delay={800}
 				dismissOnClick

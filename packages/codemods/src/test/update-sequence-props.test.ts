@@ -1,9 +1,13 @@
 import {expect, test} from 'bun:test';
 import * as recast from 'recast';
 import {NoReactInternals} from 'remotion/no-react';
-import {getNodePathForRecastPath} from '../sequence-props';
+import {
+	computeSequencePropsStatusFromContent,
+	getNodePathForRecastPath,
+} from '../sequence-props';
 import {parseAst} from '../sequence-props/parse-ast';
 import {updateMultipleSequenceProps} from '../update-sequence-props';
+import {lineColumnToNodePath} from './node-path-test-utils';
 
 test('patches an opening element without reprinting its siblings', () => {
 	const input = `export const Example = () => {
@@ -597,4 +601,29 @@ test('saves exact values when preserving config arithmetic would change them', (
 		});
 		expect(output).toContain(`from={${value}}`);
 	}
+});
+
+test('an element outside a component function keeps static props but cannot be keyframed', () => {
+	const input = `import {AbsoluteFill} from 'remotion';
+
+const outside = <AbsoluteFill style={{opacity: 0.5}} />;
+
+export const MyComp = () => outside;
+`;
+	const {props} = computeSequencePropsStatusFromContent({
+		fileContents: input,
+		includeSourceLocation: false,
+		nodePath: lineColumnToNodePath(input, 3),
+		componentIdentity: null,
+		keys: ['style.opacity'],
+		effects: [],
+	});
+
+	expect(props['style.opacity']).toEqual({
+		status: 'static',
+		codeValue: 0.5,
+		keyframeDisplayOffsetAdjustment: null,
+		canKeyframe: false,
+		keyframeUnavailableReason: 'outside-component-function',
+	});
 });

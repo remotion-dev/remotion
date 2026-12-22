@@ -686,7 +686,11 @@ export const TimelineSequencePropItem: React.FC<{
 	}, [getDragOverrides, nodePath, field.key]);
 
 	const keyframable =
-		!(propStatus?.status === 'static' && propStatus.canKeyframe === false) &&
+		!(
+			propStatus?.status === 'static' &&
+			propStatus.canKeyframe === false &&
+			propStatus.keyframeUnavailableReason === undefined
+		) &&
 		isSchemaFieldKeyframable({
 			schema,
 			key: field.key,
