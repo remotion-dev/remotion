@@ -278,7 +278,10 @@ const getCanvasSpans = ({
 	return spans;
 };
 
-type IsBackFacing = (element: HTMLElement | SVGElement) => boolean;
+type IsCulled = (
+	element: HTMLElement | SVGElement,
+	style: CSSStyleDeclaration,
+) => boolean;
 
 // A range has layout even if the entire fragment falls outside a clipped box.
 const intersectsOverflow = (rect: DOMRect, host: Element, parent: Element) => {
@@ -315,7 +318,7 @@ const intersectsOverflow = (rect: DOMRect, host: Element, parent: Element) => {
 const inspectCanvasParent = (
 	parent: Element,
 	visibility: InternalState['visibility'],
-	isBackFacing: IsBackFacing | null,
+	isCulled: IsCulled | null,
 ) => {
 	let painted: Element | 'flat' | null = null;
 	const walker = parent.ownerDocument.createTreeWalker(
@@ -328,9 +331,10 @@ const inspectCanvasParent = (
 				const style = getComputedStyle(node);
 				if (
 					style.display === 'none' ||
-					(style.backfaceVisibility === 'hidden' &&
+					((style.backfaceVisibility === 'hidden' ||
+						style.clipPath !== 'none') &&
 						(node instanceof HTMLElement || node instanceof SVGElement) &&
-						isBackFacing?.(node)) ||
+						isCulled?.(node, style)) ||
 					(style.opacity === '0' && style.display !== 'contents')
 				)
 					return NodeFilter.FILTER_REJECT;
@@ -390,14 +394,14 @@ const inspectCanvasParent = (
 const canvasLayer = (
 	canvas: HTMLCanvasElement,
 	visibility: InternalState['visibility'],
-	isBackFacing: IsBackFacing | null,
+	isCulled: IsCulled | null,
 ) => {
 	const parent = canvas.parentElement;
 	if (!parent) return 'flat';
 	if (parent.childNodes.length === 1) return 'alone';
 	let layer = visibility.canvasLayers.get(parent);
 	if (layer === undefined) {
-		layer = inspectCanvasParent(parent, visibility, isBackFacing);
+		layer = inspectCanvasParent(parent, visibility, isCulled);
 		visibility.canvasLayers.set(parent, layer);
 	}
 
@@ -635,7 +639,7 @@ const drawReplacedElement = async ({
 	snappedCover,
 	canvasLayout,
 	parentZoom,
-	isBackFacing,
+	isCulled,
 	imageCropBuffer,
 	drawable,
 	dimensions: borderBox,
@@ -647,7 +651,7 @@ const drawReplacedElement = async ({
 	snappedCover: boolean;
 	canvasLayout: DOMRect | null;
 	parentZoom: boolean | null;
-	isBackFacing: IsBackFacing | null;
+	isCulled: IsCulled | null;
 	imageCropBuffer: InternalState['imageCropBuffer'];
 	drawable: HTMLImageElement | HTMLCanvasElement;
 	snapLayoutBox: Parameters<DrawFn>[0]['snapLayoutBox'];
@@ -743,7 +747,7 @@ const drawReplacedElement = async ({
 	// instead of blending the outer rows with the background a second time.
 	const layer =
 		parentZoom && drawable instanceof HTMLCanvasElement
-			? canvasLayer(drawable, visibility, isBackFacing)
+			? canvasLayer(drawable, visibility, isCulled)
 			: null;
 	const projectedFit =
 		drawable instanceof HTMLCanvasElement &&
@@ -990,7 +994,7 @@ export const drawDomElement = (
 	{visibility, imageCropBuffer}: InternalState,
 	snappedCover: boolean,
 	canvasLayout: DOMRect | null,
-	zoom: {isBackFacing: IsBackFacing} | null,
+	zoom: {isCulled: IsCulled} | null,
 ) => {
 	const domDrawFn: DrawFn = async ({
 		snapLayoutBox,
@@ -1024,7 +1028,7 @@ export const drawDomElement = (
 					snappedCover,
 					canvasLayout,
 					parentZoom: zoom !== null,
-					isBackFacing: zoom?.isBackFacing ?? null,
+					isCulled: zoom?.isCulled ?? null,
 					imageCropBuffer,
 					snapLayoutBox,
 					drawable: node,

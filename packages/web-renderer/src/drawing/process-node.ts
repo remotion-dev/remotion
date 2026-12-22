@@ -18,7 +18,7 @@ import {
 	getNarrowerRect,
 	getWiderRectAndExpand,
 } from './clamp-rect-to-parent-bounds';
-import {setClipPath} from './clip-path';
+import {getInsetRect, parseClipPath, setClipPath} from './clip-path';
 import {drawCssFilterImage} from './css-filter-image';
 import {doRectsIntersect} from './do-rects-intersect';
 import {drawDepthShear} from './draw-depth-shear';
@@ -2632,7 +2632,7 @@ export const processNode = async ({
 					element instanceof HTMLCanvasElement &&
 					transforms.hasCanvasParentZoom()
 					? {
-							isBackFacing: (candidate) => {
+							isCulled: (candidate, style) => {
 								using sibling = calculateTransforms({
 									layoutTranslation: internalState.layoutTranslation,
 									filterHandled: internalState.filteredLayer === candidate,
@@ -2642,7 +2642,18 @@ export const processNode = async ({
 									transformStyleCache,
 									isolated: isolatedElements.has(candidate),
 								});
-								return sibling.totalMatrix.inverse().m33 < 0;
+								if (
+									style.backfaceVisibility === 'hidden' &&
+									sibling.totalMatrix.inverse().m33 < 0
+								)
+									return true;
+								const clip = parseClipPath(style.clipPath, sibling.dimensions);
+								if (clip.type === 'circle') return clip.radius === 0;
+								if (clip.type === 'ellipse')
+									return clip.rx === 0 || clip.ry === 0;
+								if (clip.type !== 'inset') return false;
+								const inset = getInsetRect(sibling.dimensions, clip);
+								return inset.width === 0 || inset.height === 0;
 							},
 						}
 					: null,

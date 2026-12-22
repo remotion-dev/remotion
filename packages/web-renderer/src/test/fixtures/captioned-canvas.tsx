@@ -62,6 +62,22 @@ const CaptionedCanvas = () => {
 						</div>
 					</canvas>
 				) : null}
+				{frame >= 22 ? (
+					<div
+						style={{
+							position: 'absolute',
+							left: 0,
+							top: 0,
+							width: 100,
+							height: 40,
+							clipPath: ['inset(50%)', 'circle(0px)', 'ellipse(0px 50%)'][
+								frame - 22
+							],
+						}}
+					>
+						<span>Reveal</span>
+					</div>
+				) : null}
 				{frame === 20 ? (
 					<span style={{position: 'absolute', top: height + 50}}>Outside</span>
 				) : null}
@@ -69,6 +85,8 @@ const CaptionedCanvas = () => {
 					<div
 						style={{
 							position: 'absolute',
+							left: 0,
+							top: 0,
 							width: 100,
 							height: 40,
 							transform: 'rotateY(180deg)',
@@ -137,6 +155,6 @@ export const captionedCanvas = {
 	width: 640,
 	height: 360,
 	fps: 30,
-	durationInFrames: 22,
+	durationInFrames: 25,
 	component: CaptionedCanvas,
 } as const;
