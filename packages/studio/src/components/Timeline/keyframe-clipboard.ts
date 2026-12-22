@@ -1,4 +1,8 @@
-import {findEditorLayers, getEditorKeyframes} from '@remotion/sdk';
+import {
+	EditorInternals,
+	findEditorLayers,
+	getEditorKeyframes,
+} from '@remotion/sdk';
 import type {
 	AddKeyframesRequest,
 	KeyframeClipboardData,
@@ -16,11 +20,10 @@ import {
 	type SequencePropsSubscriptionKey,
 } from 'remotion';
 import type {EditorLayer} from '../../helpers/get-timeline-sequence-sort-key';
-import {getProjectedEffectPropStatuses} from '../../helpers/optimistic-effect-projection';
 import {
-	getClipboardPasteProblem,
-	isStatusUnknown,
-} from './clipboard-paste-check';
+	getProjectedEffectPropStatuses,
+	projectEffectPropStatuses,
+} from '../../helpers/optimistic-effect-projection';
 import {
 	getEasingSegmentIndex,
 	getKeyframeAtDisplayFrameInRanges,
@@ -33,6 +36,8 @@ import {
 	withKeyframeTiming,
 } from './sequence-keyframe-timing';
 import type {TimelineSelection} from './TimelineSelection';
+
+const {getClipboardPasteProblem, isStatusUnknown} = EditorInternals;
 
 type KeyframeFieldIdentity =
 	| {readonly type: 'sequence'; readonly fieldKey: string}
@@ -400,7 +405,9 @@ export const getPasteKeyframeTarget = ({
 	}
 
 	if (
-		resolvedSelectedItems.some((item) => isStatusUnknown(item, propStatuses))
+		resolvedSelectedItems.some((item) =>
+			isStatusUnknown(item, propStatuses, projectEffectPropStatuses),
+		)
 	) {
 		return {type: 'status-unknown'};
 	}

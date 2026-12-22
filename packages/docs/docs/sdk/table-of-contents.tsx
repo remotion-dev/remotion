@@ -106,6 +106,18 @@ export const TableOfContents: React.FC = () => {
 					<strong>getTimelineSelectionAfterDeletion()</strong>
 					<div>Set the selection after deleting</div>
 				</TOCItem>
+				<TOCItem link="/docs/sdk/get-timeline-copy">
+					<strong>getTimelineCopy()</strong>
+					<div>Copy the selected effects or prop</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/get-timeline-cut">
+					<strong>getTimelineCut()</strong>
+					<div>Cut the selected effects</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/get-timeline-paste">
+					<strong>getTimelinePaste()</strong>
+					<div>Find what pasting changes</div>
+				</TOCItem>
 				<TOCItem link="/docs/sdk/get-timeline-layer-reorder-sources">
 					<strong>getTimelineLayerReorderSources()</strong>
 					<div>Start dragging layer rows</div>

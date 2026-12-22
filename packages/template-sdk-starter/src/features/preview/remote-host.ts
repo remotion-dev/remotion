@@ -13,6 +13,7 @@ import {
   previewRenderBlobSchema,
   type EditorMessage,
   type MessageHub,
+  type PreviewClipboardEvent,
   type PreviewHost,
   type PreviewKeyEvent,
   type PreviewPlayer,
@@ -53,6 +54,7 @@ export const createRemotePreviewHost = ({
   onReady,
   onError,
   onKeyDown,
+  onClipboardEvent,
   onArrowKeyReleased,
   onChangeCommitted,
 }: {
@@ -61,6 +63,7 @@ export const createRemotePreviewHost = ({
   onReady: () => void;
   onError: (message: string) => void;
   onKeyDown: (event: PreviewKeyEvent) => void;
+  onClipboardEvent: (event: PreviewClipboardEvent) => void;
   /** In the editor or in the preview. */
   onArrowKeyReleased: () => void;
   onChangeCommitted: (changes: readonly EditorSequencePropChange[]) => void;
@@ -245,6 +248,9 @@ export const createRemotePreviewHost = ({
         break;
       case "key-down":
         onKeyDown(message.event);
+        break;
+      case "clipboard":
+        onClipboardEvent(message.event);
         break;
       case "arrow-key-released":
         onArrowKeyReleased();
