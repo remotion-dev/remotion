@@ -21,6 +21,7 @@ import {
 import {setClipPath} from './clip-path';
 import {drawCssFilterImage} from './css-filter-image';
 import {doRectsIntersect} from './do-rects-intersect';
+import {drawBackdropBlur} from './draw-backdrop-filter';
 import {drawDepthShear} from './draw-depth-shear';
 import {canSnapCover, drawDomElement} from './draw-dom-element';
 import {drawElement, prepareShadowBox} from './draw-element';
@@ -2361,6 +2362,46 @@ export const processNode = async ({
 					),
 				})
 			: null;
+		if (
+			precompositing.needsBlendMode &&
+			computedStyle.backdropFilter?.startsWith('blur(') &&
+			!hidden &&
+			computedStyle.opacity === '1' &&
+			computedStyle.borderRadius === '0px' &&
+			computedStyle.clipPath === 'none' &&
+			computedStyle.maskImage === 'none' &&
+			computedStyle.filter === 'none' &&
+			internalState.backdropRoot?.element !== element &&
+			!is3DPrecomposition &&
+			totalMatrix.isIdentity &&
+			scale === 1 &&
+			context.globalAlpha === 1 &&
+			context.globalCompositeOperation === 'source-over' &&
+			context.filter === 'none' &&
+			/Chrome\/|Chromium\//.test(navigator.userAgent)
+		) {
+			// Chromium filters the destination before blending the isolated foreground.
+			await drawBackdropBlur({
+				context,
+				ownerDocument: element.ownerDocument,
+				filter: computedStyle.backdropFilter,
+				radius: 0,
+				tint: 'rgba(0, 0, 0, 0)',
+				border: null,
+				shadow: null,
+				paintCaption: null,
+				plane: null,
+				enlarged: false,
+				roundedBox: null,
+				colorState: internalState,
+				scale,
+				left: dimensions.left - parentRect.left,
+				top: dimensions.top - parentRect.top,
+				width: dimensions.width,
+				height: dimensions.height,
+			});
+		}
+
 		const previousCompositeOperation = context.globalCompositeOperation;
 		if (precompositing.needsBlendMode !== null) {
 			context.globalCompositeOperation = precompositing.needsBlendMode;

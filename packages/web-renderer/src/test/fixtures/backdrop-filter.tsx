@@ -751,3 +751,34 @@ export const scaledBackdrop = {
 	fps: 30,
 	component: ScaledBackdrop,
 };
+
+export const blendedBackdrop = {
+	id: 'blended-backdrop',
+	width: 320,
+	height: 180,
+	durationInFrames: 1,
+	fps: 30,
+	component: () => (
+		<AbsoluteFill
+			style={{background: 'linear-gradient(90deg, black 50%, white 50%)'}}
+		>
+			{(['screen', 'multiply', 'difference', 'overlay'] as const).map(
+				(mixBlendMode, i) => (
+					<div
+						key={mixBlendMode}
+						style={{
+							position: 'absolute',
+							left: 36,
+							top: 12 + i * 40,
+							width: 248,
+							height: 36,
+							backgroundColor: i % 2 ? '#136ac555' : '#136ac5',
+							backdropFilter: 'blur(12px)',
+							mixBlendMode,
+						}}
+					/>
+				),
+			)}
+		</AbsoluteFill>
+	),
+};
