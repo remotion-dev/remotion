@@ -68,7 +68,6 @@ const move = (from: number | null, to: number | null) => ({
 const setup = () => {
   const cleared: SequenceNodePath[] = [];
   const remapped: (readonly EditorSequenceNodePathRemapping[])[] = [];
-  // What the canvas previews, by the node path index of the mounted sequence.
   const shown: Record<string, Record<string, unknown>> = {};
   const canvas = createEditorController();
   const controller: EditorController = {
@@ -89,6 +88,20 @@ const setup = () => {
     remapSequenceNodePaths: (remappings) => {
       remapped.push(remappings);
       canvas.remapSequenceNodePaths(remappings);
+      const moved = remappings.flatMap(({ oldNodePath, newNodePath }) => {
+        const values =
+          oldNodePath === null ? undefined : shown[String(oldNodePath[1])];
+        return values === undefined || oldNodePath === null
+          ? []
+          : [{ oldNodePath, newNodePath, values }];
+      });
+      for (const { oldNodePath } of moved) {
+        delete shown[String(oldNodePath[1])];
+      }
+
+      for (const { newNodePath, values } of moved) {
+        if (newNodePath !== null) shown[String(newNodePath[1])] = values;
+      }
     },
   };
   return {
@@ -497,7 +510,6 @@ test("previewing a sequence again keeps its optimistic value when the older edit
 test("cancelling a later preview keeps the optimistic value of an earlier edit until its version is mounted", () => {
   const { tracker, shown } = setup();
   tracker.setMounted(1);
-  // Shift+ArrowRight: previewed, written as version 2, cleared once 2 is mounted.
   tracker.optimisticValues.set(translate(path(0), "30px 0px"));
   tracker.queueChange({
     version: 2,
@@ -506,14 +518,12 @@ test("cancelling a later preview keeps the optimistic value of an earlier edit u
   });
   tracker.optimisticValues.clearAtSourceVersion(info(file, path(0)), 2);
 
-  // A keyframe drag of another prop is cancelled.
   tracker.optimisticValues.set(opacity(path(0), 0.8));
   tracker.optimisticValues.clear(info(file, path(0)));
   expect(shown).toEqual({
     0: { "style.translate": { type: "static", value: "30px 0px" } },
   });
 
-  // A drag of the same prop is cancelled.
   tracker.optimisticValues.set(translate(path(0), "50px 0px"));
   tracker.optimisticValues.clear(info(file, path(0)));
   expect(shown).toEqual({
@@ -527,13 +537,11 @@ test("cancelling a later preview keeps the optimistic value of an earlier edit u
 test("an optimistic value follows its node when a move is mounted", () => {
   const { tracker, shown } = setup();
   tracker.setMounted(1);
-  // Move down: the node at 0 swaps places with the one at 1.
   tracker.queueChange({
     version: 2,
     nodePathRemappings: [move(0, 1), move(1, 0)],
     rewrittenFiles: [],
   });
-  // The opacity of the node that the preview still shows at 0 is changed.
   tracker.optimisticValues.set(opacity(path(0), 0.13));
   tracker.queueChange({
     version: 3,
@@ -549,4 +557,77 @@ test("an optimistic value follows its node when a move is mounted", () => {
 
   tracker.setMounted(3);
   expect(shown).toEqual({});
+});
+
+test("a canvas drag of a node that a queued move moved stays on that node", () => {
+  const { tracker, controller, shown } = setup();
+  tracker.setMounted(1);
+  tracker.queueChange({
+    version: 2,
+    nodePathRemappings: [move(0, 1), move(1, 0)],
+    rewrittenFiles: [],
+  });
+  controller.optimisticValues.set(translate(path(0), "40px 0px"));
+  tracker.keepOptimisticValues(info(file, path(0)));
+  tracker.queueChange({
+    version: 3,
+    nodePathRemappings: [],
+    rewrittenFiles: [],
+  });
+  tracker.optimisticValues.clearAtSourceVersion(info(file, path(0)), 3);
+
+  tracker.setMounted(2);
+  expect(shown).toEqual({
+    1: { "style.translate": { type: "static", value: "40px 0px" } },
+  });
+
+  tracker.setMounted(3);
+  expect(shown).toEqual({});
+});
+
+test("the optimistic value of a removed node is dropped with its pending clear", () => {
+  const { tracker, controller, shown } = setup();
+  tracker.setMounted(1);
+  tracker.queueChange({
+    version: 2,
+    nodePathRemappings: [move(0, null), move(1, 0)],
+    rewrittenFiles: [],
+  });
+  tracker.optimisticValues.set(translate(path(0), "30px 0px"));
+  tracker.queueChange({
+    version: 3,
+    nodePathRemappings: [],
+    rewrittenFiles: [],
+  });
+  tracker.optimisticValues.clearAtSourceVersion(info(file, path(0)), 3);
+
+  tracker.setMounted(2);
+  expect(shown).toEqual({});
+
+  controller.optimisticValues.set(translate(path(0), "40px 0px"));
+  tracker.setMounted(3);
+  expect(shown).toEqual({
+    0: { "style.translate": { type: "static", value: "40px 0px" } },
+  });
+});
+
+test("cancelling a preview after a canvas commit does not bring back an older pending value", () => {
+  const { tracker, controller, shown } = setup();
+  tracker.setMounted(1);
+  tracker.optimisticValues.set(translate(path(0), "30px 0px"));
+  tracker.queueChange({
+    version: 2,
+    nodePathRemappings: [],
+    rewrittenFiles: [],
+  });
+  tracker.optimisticValues.clearAtSourceVersion(info(file, path(0)), 2);
+
+  controller.optimisticValues.set(translate(path(0), "40px 0px"));
+  tracker.keepOptimisticValues(info(file, path(0)));
+  tracker.optimisticValues.set(opacity(path(0), 0.8));
+  tracker.optimisticValues.clear(info(file, path(0)));
+  expect(shown[0]?.["style.translate"]).not.toEqual({
+    type: "static",
+    value: "30px 0px",
+  });
 });

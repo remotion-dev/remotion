@@ -240,9 +240,6 @@ export const createSourceVersionTracker = (
     readonly nodePathInfo: SequenceNodePathInfo;
     readonly version: SourceVersion;
   }[] = [];
-  // The values set through the tracker, oldest first. A pending value waits
-  // for a clear in `optimisticValueClears`; the others belong to a preview
-  // that is still running.
   let optimisticValues: {
     readonly options: EditorOptimisticValuesSetOptions;
     readonly pending: boolean;
@@ -291,8 +288,6 @@ export const createSourceVersionTracker = (
     );
   };
 
-  // The controller only clears a whole sequence, so the values of the
-  // sequence that stay are previewed again.
   const clearOptimisticValues = (
     nodePathInfo: SequenceNodePathInfo,
     keepPending: boolean,
@@ -371,41 +366,26 @@ export const createSourceVersionTracker = (
           settingSelection = false;
         }
 
-        // Optimistic values are keyed by node path, so they move with their
-        // node, like the node paths and the selection.
-        const movedFrom = new Map<string, SequenceNodePathInfo>();
-        const moved = new Set<string>();
         const remap = (
           nodePathInfo: SequenceNodePathInfo,
         ): SequenceNodePathInfo | null => {
           const { sequenceSubscriptionKey } = nodePathInfo;
-          const nodePath = JSON.stringify(sequenceSubscriptionKey.nodePath);
           const remapping = nodePathRemappings.find(
             (candidate) =>
               candidate.filePath === sequenceSubscriptionKey.absolutePath &&
               candidate.oldNodePath !== null &&
-              JSON.stringify(candidate.oldNodePath) === nodePath,
+              JSON.stringify(candidate.oldNodePath) ===
+                JSON.stringify(sequenceSubscriptionKey.nodePath),
           );
-          if (
-            !remapping ||
-            JSON.stringify(remapping.newNodePath) === nodePath
-          ) {
-            return nodePathInfo;
-          }
-
-          const key = getSequenceKey(nodePathInfo);
-          movedFrom.set(key, nodePathInfo);
-          moved.add(key);
+          if (!remapping) return nodePathInfo;
           if (remapping.newNodePath === null) return null;
-          const next = {
+          return {
             ...nodePathInfo,
             sequenceSubscriptionKey: {
               ...sequenceSubscriptionKey,
               nodePath: remapping.newNodePath,
             },
           };
-          moved.add(getSequenceKey(next));
-          return next;
         };
 
         optimisticValues = optimisticValues.flatMap((value) => {
@@ -418,15 +398,6 @@ export const createSourceVersionTracker = (
           const nodePathInfo = remap(entry.nodePathInfo);
           return nodePathInfo === null ? [] : [{ ...entry, nodePathInfo }];
         });
-        for (const nodePathInfo of movedFrom.values()) {
-          controller.optimisticValues.clear(nodePathInfo);
-        }
-
-        for (const { options } of optimisticValues) {
-          if (moved.has(getSequenceKey(options.nodePathInfo))) {
-            controller.optimisticValues.set(options);
-          }
-        }
 
         if (unconfirmedSelection !== null) {
           unconfirmedSelection = {

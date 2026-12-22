@@ -97,7 +97,7 @@ export const removeNodes = async () => {
 };
 ```
 
-Selected items whose node was removed leave the selection, other selected items follow their node to its new path. Override IDs belong to mounted instances, which Fast Refresh keeps at paths that still exist after the edit; a registered node path therefore only follows its node when its old path disappeared. Hover is cleared. Registering the resolved mapping again with [`setSequenceNodePaths()`](#setsequencenodepaths) after the compilation confirms the result and covers edits that produced no remappings.
+Selected items whose node was removed leave the selection, other selected items follow their node to its new path. Override IDs belong to mounted instances, which Fast Refresh keeps at paths that still exist after the edit; a registered node path therefore only follows its node when its old path disappeared. [Optimistic values](#optimisticvalues) of registered nodes follow their node and are removed with it. Hover is cleared. Registering the resolved mapping again with [`setSequenceNodePaths()`](#setsequencenodepaths) after the compilation confirms the result and covers edits that produced no remappings.
 
 ### remapSequenceNodePaths()
 
