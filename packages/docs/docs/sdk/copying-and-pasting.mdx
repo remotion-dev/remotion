@@ -116,6 +116,8 @@ export const onCut = (
 
 If the browser has selected text or the focus is in an input field, leave the event to the browser.
 
+If an [isolated preview](/docs/sdk/security#isolating-the-preview) has the focus, the events only fire in the document of the preview. Listen in both documents and send a message to the editor, together with the text and the HTML of a paste. The editor can then write with `navigator.clipboard`.
+
 ## Pasting
 
 A paste can change several files and several elements. `applyPaste()` collects all changes in one project, so that they can be saved as one step of the [undo history](/docs/sdk/undo-redo):
