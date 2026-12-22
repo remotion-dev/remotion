@@ -1,5 +1,9 @@
 import {readFileSync} from 'node:fs';
-import {updateInlineCaptionPatches} from '@remotion/codemods';
+import {
+	CodemodsInternals,
+	type NodePathRemapping,
+	updateInlineCaptionPatches,
+} from '@remotion/codemods';
 import {RenderInternals} from '@remotion/renderer';
 import type {
 	AddSequenceKeyframe,
@@ -10,6 +14,7 @@ import type {
 	SaveSequencePropsRequest,
 	SaveSequencePropsResponse,
 	SaveSequencePropsResult,
+	SequenceNodePathRemapping,
 } from '@remotion/studio-shared';
 import {getAllSchemaKeys, getAssetSchemaKeys} from '@remotion/studio-shared';
 import type {SequenceNodePath} from 'remotion';
@@ -25,6 +30,7 @@ import {
 import {writeFileAndNotifyFileWatchers} from '../../file-watcher';
 import {resolveFileInsideProject} from '../../helpers/resolve-file-inside-project';
 import type {ApiHandler} from '../api-types';
+import {broadcastSequenceNodePathMutation} from '../sequence-node-path-mutation';
 import {
 	printUndoHint,
 	pushTransactionToUndoStack,
@@ -108,6 +114,7 @@ type SequencePropUndoSnapshot = {
 	filePath: string;
 	oldContents: string;
 	newContents: string;
+	nodePathRemappings: SequenceNodePathRemapping[] | null;
 	logLine: number;
 };
 
@@ -116,7 +123,6 @@ type SequencePropEditResult = {
 	logLine: number;
 	removedProps: RemovedProp[];
 	formatted: boolean;
-	newNodePath: SequenceNodePath;
 };
 
 type SequenceKeyframeLog = {
@@ -356,10 +362,8 @@ export const saveSequencePropsHandler: ApiHandler<
 			editGroups.set(absolutePath, group);
 		}
 
-		const snapshots: SequencePropUndoSnapshot[] = [];
-		const outputByPath = new Map<string, string>();
+		const snapshotsByPath = new Map<string, SequencePropUndoSnapshot>();
 		const resultByIndex = new Map<number, SequencePropEditResult>();
-		const updatedNodePaths = new Map<string, SequenceNodePath>();
 		const sequenceKeyframeLogs: SequenceKeyframeLog[] = [];
 		const captionPatchLogs: CaptionPatchLog[] = [];
 		const effectKeyframeLogs: EffectKeyframeLog[] = [];
@@ -368,18 +372,32 @@ export const saveSequencePropsHandler: ApiHandler<
 			const fileContents = readFileSync(absolutePath, 'utf-8');
 			let output = fileContents;
 			let firstLogLine = Number.POSITIVE_INFINITY;
+			let remappings: SequenceNodePathRemapping[] = [];
+			const currentPath = (original: SequenceNodePath) =>
+				CodemodsInternals.getRemappedNodePath(original, remappings);
+			const applyEdit = (
+				nextContents: string,
+				nextRemappings: NodePathRemapping[],
+			) => {
+				output = nextContents;
+				remappings = CodemodsInternals.composeSequenceNodePathRemappings(
+					remappings,
+					nextRemappings.map(({filePath: _filePath, ...mapping}) => mapping),
+				);
+			};
 
 			if (group.edits.length > 0) {
 				const {
 					output: sequencePropsOutput,
 					formatted,
 					results: updateResults,
+					nodePathRemappings,
 				} = await updateMultipleSequenceProps({
 					input: output,
 					changes: group.edits.map(convertSequencePropEditToCodemodChange),
 					prettierConfigOverride: null,
 				});
-				output = sequencePropsOutput;
+				applyEdit(sequencePropsOutput, nodePathRemappings);
 				const firstUpdate = updateResults[0];
 				if (firstUpdate) {
 					firstLogLine = Math.min(firstLogLine, firstUpdate.logLine);
@@ -392,12 +410,7 @@ export const saveSequencePropsHandler: ApiHandler<
 						logLine: result.logLine,
 						removedProps: result.removedProps,
 						formatted,
-						newNodePath: result.newNodePath,
 					});
-					updatedNodePaths.set(
-						`${absolutePath}:${JSON.stringify(edit.nodePath.nodePath)}`,
-						result.newNodePath,
-					);
 				}
 			}
 
@@ -406,11 +419,14 @@ export const saveSequencePropsHandler: ApiHandler<
 					project: {rootDir: remotionRoot, files: {[absolutePath]: output}},
 					node: {
 						filePath: absolutePath,
-						nodePath: captionPatchRequest.nodePath.nodePath,
+						nodePath: currentPath(captionPatchRequest.nodePath.nodePath),
 					},
 					patches: captionPatchRequest.patches,
 				});
-				output = result.changes[0]?.nextContents ?? output;
+				applyEdit(
+					result.changes[0]?.nextContents ?? output,
+					result.nodePathRemappings,
+				);
 				firstLogLine = Math.min(firstLogLine, result.editDetails[0].logLine);
 				for (const [index, patch] of captionPatchRequest.patches.entries()) {
 					const changedFields = result.changedFields[index];
@@ -456,12 +472,12 @@ export const saveSequencePropsHandler: ApiHandler<
 				}));
 				const result = updateSequenceKeyframes({
 					input: output,
-					nodePath: firstSequenceKeyframe.nodePath.nodePath,
+					nodePath: currentPath(firstSequenceKeyframe.nodePath.nodePath),
 					schema: firstSequenceKeyframe.schema,
 					videoConfigValues: firstSequenceKeyframe.nodePath.videoConfigValues,
 					updates,
 				});
-				output = result.changes[0]?.nextContents ?? output;
+				applyEdit(result.output, result.nodePathRemappings);
 				firstLogLine = Math.min(firstLogLine, result.logLine);
 
 				for (const [updateIndex, update] of updates.entries()) {
@@ -507,12 +523,12 @@ export const saveSequencePropsHandler: ApiHandler<
 
 				const result = updateSequenceKeyframes({
 					input: output,
-					nodePath: firstSequenceKeyframe.nodePath.nodePath,
+					nodePath: currentPath(firstSequenceKeyframe.nodePath.nodePath),
 					schema: firstSequenceKeyframe.schema,
 					videoConfigValues: firstSequenceKeyframe.nodePath.videoConfigValues,
 					updates,
 				});
-				output = result.changes[0]?.nextContents ?? output;
+				applyEdit(result.output, result.nodePathRemappings);
 				firstLogLine = Math.min(firstLogLine, result.logLine);
 
 				for (const [updateIndex, update] of updates.entries()) {
@@ -561,14 +577,16 @@ export const saveSequencePropsHandler: ApiHandler<
 
 				const result = updateEffectKeyframes({
 					input: output,
-					sequenceNodePath: firstEffectKeyframe.sequenceNodePath.nodePath,
+					sequenceNodePath: currentPath(
+						firstEffectKeyframe.sequenceNodePath.nodePath,
+					),
 					effectIndex: firstEffectKeyframe.effectIndex,
 					schema: firstEffectKeyframe.schema,
 					videoConfigValues:
 						firstEffectKeyframe.sequenceNodePath.videoConfigValues,
 					updates,
 				});
-				output = result.changes[0]?.nextContents ?? output;
+				applyEdit(result.output, result.nodePathRemappings);
 				firstLogLine = Math.min(firstLogLine, result.logLine);
 
 				for (const [updateIndex, update] of updates.entries()) {
@@ -584,24 +602,69 @@ export const saveSequencePropsHandler: ApiHandler<
 				}
 			}
 
-			outputByPath.set(absolutePath, output);
-			snapshots.push({
+			snapshotsByPath.set(absolutePath, {
 				filePath: absolutePath,
 				oldContents: fileContents,
 				newContents: output,
+				nodePathRemappings:
+					CodemodsInternals.getStructuralSourceLocationRemappings({
+						input: fileContents,
+						output,
+						remappings,
+					}),
 				logLine: Number.isFinite(firstLogLine) ? firstLogLine : 1,
 			});
 		}
+
+		const statusTargets = [
+			...new Map(
+				[...edits, ...captionPatches, ...keyframesToAdd].map((target) => [
+					JSON.stringify(target.nodePath),
+					target,
+				]),
+			).values(),
+		];
+		const results: SaveSequencePropsResult[] = statusTargets.map((target) => {
+			const {absolutePath} = resolveFileInsideProject({
+				remotionRoot,
+				fileName: target.fileName,
+				action: 'modify',
+			});
+			const snapshot = snapshotsByPath.get(absolutePath);
+			if (!snapshot) {
+				throw new Error('Could not compute sequence prop edit status');
+			}
+
+			const nodePath = CodemodsInternals.getRemappedNodePath(
+				target.nodePath.nodePath,
+				snapshot.nodePathRemappings ?? [],
+			);
+			const statusInput = {
+				keys: getAllSchemaKeys(target.schema),
+				assetKeys: getAssetSchemaKeys(target.schema),
+				nodePath,
+				componentIdentity: null,
+				effects: [],
+			};
+			const newStatus = computeSequencePropsStatusFromContent({
+				...statusInput,
+				fileContents: snapshot.newContents,
+			});
+
+			return {
+				fileName: target.fileName,
+				nodePath: {...target.nodePath, nodePath},
+				props: newStatus.props,
+			};
+		});
 
 		const suppressHmr =
 			captionPatches.length === 0 &&
 			shouldSuppressHmrForSequencePropEdits(edits);
 
+		const snapshots = [...snapshotsByPath.values()];
 		pushTransactionToUndoStack({
-			snapshots: snapshots.map((snapshot) => ({
-				...snapshot,
-				nodePathRemappings: null,
-			})),
+			snapshots,
 			logLevel,
 			remotionRoot,
 			actionLabel,
@@ -610,7 +673,11 @@ export const saveSequencePropsHandler: ApiHandler<
 			undoRedoNavigation: null,
 		});
 
-		for (const [absolutePath, output] of outputByPath) {
+		for (const {
+			filePath: absolutePath,
+			newContents: output,
+			nodePathRemappings,
+		} of snapshots) {
 			suppressUndoStackInvalidation(absolutePath);
 			if (suppressHmr) {
 				suppressBundlerUpdateForFile(absolutePath);
@@ -620,9 +687,23 @@ export const saveSequencePropsHandler: ApiHandler<
 				file: absolutePath,
 				content: output,
 				originatorClientId: clientId,
-				metadata: null,
+				metadata: nodePathRemappings ? {skipSequencePropsUpdate: true} : null,
 			});
 		}
+
+		const filesWithRemappings = snapshots.flatMap(
+			({filePath, nodePathRemappings}) =>
+				nodePathRemappings
+					? [{absolutePath: filePath, remappings: nodePathRemappings}]
+					: [],
+		);
+		const nodePathMutation = filesWithRemappings.length
+			? broadcastSequenceNodePathMutation(
+					filesWithRemappings,
+					null,
+					suppressHmr,
+				)
+			: null;
 
 		for (const {edits: groupEdits, fileRelativeToRoot} of editGroups.values()) {
 			for (const edit of groupEdits) {
@@ -694,53 +775,9 @@ export const saveSequencePropsHandler: ApiHandler<
 
 		printUndoHint(logLevel);
 
-		const statusTargets = [
-			...new Map(
-				[...edits, ...captionPatches, ...keyframesToAdd].map((target) => [
-					JSON.stringify(target.nodePath),
-					target,
-				]),
-			).values(),
-		];
-		const results: SaveSequencePropsResult[] = statusTargets.map((target) => {
-			const {absolutePath} = resolveFileInsideProject({
-				remotionRoot,
-				fileName: target.fileName,
-				action: 'modify',
-			});
-			const output = outputByPath.get(absolutePath);
-			if (!output) {
-				throw new Error('Could not compute sequence prop edit status');
-			}
-
-			const statusInput = {
-				keys: getAllSchemaKeys(target.schema),
-				assetKeys: getAssetSchemaKeys(target.schema),
-				nodePath:
-					updatedNodePaths.get(
-						`${absolutePath}:${JSON.stringify(target.nodePath.nodePath)}`,
-					) ?? target.nodePath.nodePath,
-				componentIdentity: null,
-				effects: [],
-			};
-			const newStatus = computeSequencePropsStatusFromContent({
-				...statusInput,
-				fileContents: output,
-			});
-
-			return {
-				fileName: target.fileName,
-				nodePath: target.nodePath,
-				props: newStatus.props,
-			};
-		});
-		const firstResult = results[0];
-		if (!firstResult) {
-			throw new Error('Could not compute sequence prop edit status');
-		}
-
 		return {
 			canUpdate: true,
 			results,
+			...(nodePathMutation ? {nodePathMutation} : {}),
 		};
 	});

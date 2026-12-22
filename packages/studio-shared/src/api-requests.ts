@@ -325,6 +325,7 @@ export type UpdateDefaultPropsRequest = {
 export type UpdateDefaultPropsResponse =
 	| {
 			success: true;
+			nodePathMutation?: SequenceNodePathMutation | null;
 	  }
 	| {
 			success: false;
@@ -671,6 +672,7 @@ export type SaveSequencePropsResponse =
 	| {
 			canUpdate: true;
 			results: SaveSequencePropsResult[];
+			nodePathMutation?: SequenceNodePathMutation | null;
 	  }
 	| {
 			canUpdate: false;
@@ -697,7 +699,10 @@ export type SaveEffectPropsRequest =
 			effectParam: EffectClipboardParam;
 	  });
 
-export type SaveEffectPropsResponse = CanUpdateEffectPropsResponse;
+export type SaveEffectPropsResponse = CanUpdateEffectPropsResponse & {
+	sequenceNodePath?: SequencePropsSubscriptionKey;
+	nodePathMutation?: SequenceNodePathMutation | null;
+};
 
 type WithoutClientId<T> = T extends unknown ? Omit<T, 'clientId'> : never;
 
@@ -718,6 +723,7 @@ export type SaveMultipleEffectPropsResult = {
 
 export type SaveMultipleEffectPropsResponse = {
 	results: SaveMultipleEffectPropsResult[];
+	nodePathMutation?: SequenceNodePathMutation | null;
 };
 
 export type MeasuredCanvasSize = {

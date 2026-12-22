@@ -810,7 +810,18 @@ export const Root = () => <Composition id="MyComp" component={Component} duratio
 	);
 	expect(await replayLastHistoryEntry(operations, 'undo')).toEqual({
 		success: true,
-		nodePathMutation: null,
+		nodePathMutation: expect.objectContaining({
+			files: expect.arrayContaining([
+				{
+					absolutePath: fileName,
+					remappings: expect.arrayContaining([
+						expect.objectContaining({
+							newNodePath: subscription.nodePath.nodePath,
+						}),
+					]),
+				},
+			]),
+		}),
 		route: null,
 	});
 	expect(currentProject.files[fileName]).not.toContain('style={{rotate:');

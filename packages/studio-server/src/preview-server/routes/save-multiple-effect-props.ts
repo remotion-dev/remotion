@@ -1,11 +1,13 @@
 import {readFileSync} from 'node:fs';
 import type {File} from '@babel/types';
+import {CodemodsInternals} from '@remotion/codemods';
 import {RenderInternals} from '@remotion/renderer';
 import type {
 	SaveMultipleEffectPropsEdit,
 	SaveMultipleEffectPropsRequest,
 	SaveMultipleEffectPropsResponse,
 	SaveMultipleEffectPropsResult,
+	SequenceNodePathRemapping,
 } from '@remotion/studio-shared';
 import {getAllSchemaKeys} from '@remotion/studio-shared';
 import {parseAst} from '../../codemods/parse-ast';
@@ -21,6 +23,7 @@ import {
 	resolveVideoConfigIdentifierValues,
 } from '../../helpers/video-config-values';
 import type {ApiHandler} from '../api-types';
+import {broadcastSequenceNodePathMutation} from '../sequence-node-path-mutation';
 import {
 	printUndoHint,
 	pushTransactionToUndoStack,
@@ -109,29 +112,40 @@ export const saveMultipleEffectPropsHandler: ApiHandler<
 			editGroups.set(absolutePath, group);
 		}
 
-		const snapshots: Array<{
-			filePath: string;
-			oldContents: string;
-			newContents: string;
-			logLine: number;
-		}> = [];
-		const outputByPath = new Map<string, string>();
+		const snapshotsByPath = new Map<
+			string,
+			{
+				filePath: string;
+				oldContents: string;
+				newContents: string;
+				logLine: number;
+				nodePathRemappings: SequenceNodePathRemapping[] | null;
+			}
+		>();
 		const resultByIndex = new Map<number, EffectPropEditResult>();
 
 		for (const [absolutePath, group] of editGroups) {
 			const fileContents = readFileSync(absolutePath, 'utf-8');
 			let output = fileContents;
+			let remappings: SequenceNodePathRemapping[] = [];
 			let firstLogLine = Number.POSITIVE_INFINITY;
 
 			for (const edit of group.edits) {
 				const result = await updateEffectProps({
 					input: output,
-					sequenceNodePath: edit.edit.sequenceNodePath.nodePath,
+					sequenceNodePath: CodemodsInternals.getRemappedNodePath(
+						edit.edit.sequenceNodePath.nodePath,
+						remappings,
+					),
 					effectIndex: edit.edit.effectIndex,
 					update: edit.update,
 					schema: edit.edit.schema,
 				});
 				output = result.output;
+				remappings = CodemodsInternals.composeSequenceNodePathRemappings(
+					remappings,
+					result.nodePathRemappings,
+				);
 				firstLogLine = Math.min(firstLogLine, result.logLine);
 				resultByIndex.set(edit.index, {
 					...result,
@@ -140,61 +154,19 @@ export const saveMultipleEffectPropsHandler: ApiHandler<
 				});
 			}
 
-			outputByPath.set(absolutePath, output);
-			snapshots.push({
+			snapshotsByPath.set(absolutePath, {
 				filePath: absolutePath,
 				oldContents: fileContents,
 				newContents: output,
+				nodePathRemappings:
+					CodemodsInternals.getStructuralSourceLocationRemappings({
+						input: fileContents,
+						output,
+						remappings,
+					}),
 				logLine: Number.isFinite(firstLogLine) ? firstLogLine : 1,
 			});
 		}
-
-		pushTransactionToUndoStack({
-			snapshots: snapshots.map((snapshot) => ({
-				...snapshot,
-				nodePathRemappings: null,
-			})),
-			logLevel,
-			remotionRoot,
-			actionLabel,
-			entryType: 'effect-props',
-			suppressHmrOnFileRestore: true,
-			undoRedoNavigation: null,
-		});
-
-		for (const [absolutePath, output] of outputByPath) {
-			suppressUndoStackInvalidation(absolutePath);
-			suppressBundlerUpdateForFile(absolutePath);
-			writeFileAndNotifyFileWatchers({
-				file: absolutePath,
-				content: output,
-				originatorClientId: clientId,
-				metadata: null,
-			});
-		}
-
-		for (const index of edits.keys()) {
-			const result = resultByIndex.get(index);
-			if (!result) {
-				throw new Error('Could not compute effect prop edit result');
-			}
-
-			logEffectUpdate({
-				fileRelativeToRoot: result.fileRelativeToRoot,
-				line: result.logLine,
-				effectName: result.effectCallee,
-				propKey: result.edit.edit.key,
-				oldValueString: result.oldValueString,
-				newValueString: result.newValueString,
-				defaultValueString: result.edit.defaultValueString,
-				formatted: result.formatted,
-				logLevel,
-				removedProps: result.removedProps,
-				addedProps: [],
-			});
-		}
-
-		printUndoHint(logLevel);
 
 		const statusTargets = [
 			...new Map(
@@ -221,21 +193,22 @@ export const saveMultipleEffectPropsHandler: ApiHandler<
 					fileName: edit.fileName,
 					action: 'modify',
 				});
-				const output = outputByPath.get(absolutePath);
-				if (!output) {
+				const snapshot = snapshotsByPath.get(absolutePath);
+				if (!snapshot) {
 					throw new Error('Could not compute effect prop edit status');
 				}
 
+				const nodePath = CodemodsInternals.getRemappedNodePath(
+					edit.sequenceNodePath.nodePath,
+					snapshot.nodePathRemappings ?? [],
+				);
 				let ast = statusAsts.get(absolutePath);
 				if (!ast) {
-					ast = parseAst(output);
+					ast = parseAst(snapshot.newContents);
 					statusAsts.set(absolutePath, ast);
 				}
 
-				const jsx = findJsxElementAtNodePath(
-					ast,
-					edit.sequenceNodePath.nodePath,
-				);
+				const jsx = findJsxElementAtNodePath(ast, nodePath);
 				let status: SaveMultipleEffectPropsResult['status'];
 				if (jsx) {
 					const keys = getAllSchemaKeys(edit.schema);
@@ -265,11 +238,70 @@ export const saveMultipleEffectPropsHandler: ApiHandler<
 
 				return {
 					fileName: edit.fileName,
-					sequenceNodePath: edit.sequenceNodePath,
+					sequenceNodePath: {...edit.sequenceNodePath, nodePath},
 					status,
 				};
 			},
 		);
 
-		return {results};
+		const snapshots = [...snapshotsByPath.values()];
+		pushTransactionToUndoStack({
+			snapshots,
+			logLevel,
+			remotionRoot,
+			actionLabel,
+			entryType: 'effect-props',
+			suppressHmrOnFileRestore: true,
+			undoRedoNavigation: null,
+		});
+
+		for (const {
+			filePath: absolutePath,
+			newContents: output,
+			nodePathRemappings,
+		} of snapshots) {
+			suppressUndoStackInvalidation(absolutePath);
+			suppressBundlerUpdateForFile(absolutePath);
+			writeFileAndNotifyFileWatchers({
+				file: absolutePath,
+				content: output,
+				originatorClientId: clientId,
+				metadata: nodePathRemappings ? {skipSequencePropsUpdate: true} : null,
+			});
+		}
+
+		const filesWithRemappings = snapshots.flatMap(
+			({filePath, nodePathRemappings}) =>
+				nodePathRemappings
+					? [{absolutePath: filePath, remappings: nodePathRemappings}]
+					: [],
+		);
+		const nodePathMutation = filesWithRemappings.length
+			? broadcastSequenceNodePathMutation(filesWithRemappings, null, true)
+			: null;
+
+		for (const index of edits.keys()) {
+			const result = resultByIndex.get(index);
+			if (!result) {
+				throw new Error('Could not compute effect prop edit result');
+			}
+
+			logEffectUpdate({
+				fileRelativeToRoot: result.fileRelativeToRoot,
+				line: result.logLine,
+				effectName: result.effectCallee,
+				propKey: result.edit.edit.key,
+				oldValueString: result.oldValueString,
+				newValueString: result.newValueString,
+				defaultValueString: result.edit.defaultValueString,
+				formatted: result.formatted,
+				logLevel,
+				removedProps: result.removedProps,
+				addedProps: [],
+			});
+		}
+
+		printUndoHint(logLevel);
+
+		return nodePathMutation ? {results, nodePathMutation} : {results};
 	});

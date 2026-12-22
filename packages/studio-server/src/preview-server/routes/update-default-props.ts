@@ -1,5 +1,8 @@
 import {readFileSync} from 'node:fs';
-import {setCompositionDefaultProps} from '@remotion/codemods';
+import {
+	CodemodsInternals,
+	setCompositionDefaultProps,
+} from '@remotion/codemods';
 import {RenderInternals} from '@remotion/renderer';
 import type {
 	UpdateDefaultPropsRequest,
@@ -8,6 +11,7 @@ import type {
 import {writeFileAndNotifyFileWatchers} from '../../file-watcher';
 import type {ApiHandler} from '../api-types';
 import {formatLogFileLocation} from '../format-log-file-location';
+import {broadcastSequenceNodePathMutation} from '../sequence-node-path-mutation';
 import {
 	printUndoHint,
 	pushToUndoStack,
@@ -59,6 +63,14 @@ export const updateDefaultPropsHandler: ApiHandler<
 			});
 			const {logLine} = result;
 			const output = result.changes[0]?.nextContents ?? fileContents;
+			const remappings =
+				CodemodsInternals.getStructuralSourceLocationRemappings({
+					input: fileContents,
+					output,
+					remappings: result.nodePathRemappings.map(
+						({filePath: _filePath, ...remapping}) => remapping,
+					),
+				});
 
 			pushToUndoStack({
 				filePath: compositionFile,
@@ -70,7 +82,7 @@ export const updateDefaultPropsHandler: ApiHandler<
 				actionLabel: `Update default props for "${compositionId}"`,
 				entryType: 'default-props',
 				suppressHmrOnFileRestore: true,
-				nodePathRemappings: null,
+				nodePathRemappings: remappings,
 			});
 			suppressUndoStackInvalidation(compositionFile);
 			suppressBundlerUpdateForFile(compositionFile);
@@ -78,7 +90,7 @@ export const updateDefaultPropsHandler: ApiHandler<
 				file: compositionFile,
 				content: output,
 				originatorClientId: undefined,
-				metadata: null,
+				metadata: remappings ? {skipSequencePropsUpdate: true} : null,
 			});
 
 			const locationLabel = formatLogFileLocation({
@@ -93,9 +105,14 @@ export const updateDefaultPropsHandler: ApiHandler<
 
 			printUndoHint(logLevel);
 
-			return {
-				success: true,
-			};
+			const nodePathMutation = remappings
+				? broadcastSequenceNodePathMutation(
+						[{absolutePath: compositionFile, remappings}],
+						null,
+						true,
+					)
+				: null;
+			return {success: true, ...(nodePathMutation ? {nodePathMutation} : {})};
 		} catch (err) {
 			return {
 				success: false,

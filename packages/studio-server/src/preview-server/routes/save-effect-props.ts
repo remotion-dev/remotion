@@ -1,4 +1,5 @@
 import {readFileSync} from 'node:fs';
+import {CodemodsInternals} from '@remotion/codemods';
 import {RenderInternals} from '@remotion/renderer';
 import type {
 	SaveEffectPropsRequest,
@@ -11,6 +12,7 @@ import {writeFileAndNotifyFileWatchers} from '../../file-watcher';
 import {resolveFileInsideProject} from '../../helpers/resolve-file-inside-project';
 import {getVideoConfigIdentifierValues} from '../../helpers/video-config-values';
 import type {ApiHandler} from '../api-types';
+import {broadcastSequenceNodePathMutation} from '../sequence-node-path-mutation';
 import {
 	printUndoHint,
 	pushToUndoStack,
@@ -76,6 +78,8 @@ export const saveEffectPropsHandler: ApiHandler<
 
 		const {
 			output,
+			nodePathRemappings: remappings,
+			updatedNodePath,
 			oldValueString,
 			newValueString,
 			formatted,
@@ -93,6 +97,12 @@ export const saveEffectPropsHandler: ApiHandler<
 		const defaultValueString =
 			parsedDefault !== null ? JSON.stringify(parsedDefault) : null;
 
+		const nodePathRemappings =
+			CodemodsInternals.getStructuralSourceLocationRemappings({
+				input: fileContents,
+				output,
+				remappings,
+			});
 		pushToUndoStack({
 			filePath: absolutePath,
 			oldContents: fileContents,
@@ -106,7 +116,7 @@ export const saveEffectPropsHandler: ApiHandler<
 					: `Update ${effectCallee}.${key}`,
 			entryType: 'effect-props',
 			suppressHmrOnFileRestore: true,
-			nodePathRemappings: null,
+			nodePathRemappings,
 		});
 		suppressUndoStackInvalidation(absolutePath);
 		suppressBundlerUpdateForFile(absolutePath);
@@ -114,9 +124,16 @@ export const saveEffectPropsHandler: ApiHandler<
 			file: absolutePath,
 			content: output,
 			originatorClientId: clientId,
-			metadata: null,
+			metadata: nodePathRemappings ? {skipSequencePropsUpdate: true} : null,
 		});
 
+		const nodePathMutation = nodePathRemappings
+			? broadcastSequenceNodePathMutation(
+					[{absolutePath, remappings: nodePathRemappings}],
+					null,
+					true,
+				)
+			: null;
 		logEffectUpdate({
 			fileRelativeToRoot,
 			line: logLine,
@@ -133,17 +150,22 @@ export const saveEffectPropsHandler: ApiHandler<
 
 		printUndoHint(logLevel);
 
-		const ast = parseAst(readFileSync(absolutePath, 'utf-8'));
-		const jsx = findJsxElementAtNodePath(ast, sequenceNodePath.nodePath);
+		const ast = parseAst(output);
+		const jsx = findJsxElementAtNodePath(ast, updatedNodePath);
+		const target = {
+			sequenceNodePath: {...sequenceNodePath, nodePath: updatedNodePath},
+			...(nodePathMutation ? {nodePathMutation} : {}),
+		};
 		if (!jsx) {
 			return {
 				canUpdate: false,
 				effectIndex,
 				reason: 'not-found',
+				...target,
 			};
 		}
 
-		return computeEffectPropStatus({
+		const status = computeEffectPropStatus({
 			ast,
 			jsx,
 			effectIndex,
@@ -153,4 +175,5 @@ export const saveEffectPropsHandler: ApiHandler<
 				videoConfigValues: sequenceNodePath.videoConfigValues,
 			}),
 		});
+		return {...status, ...target};
 	});
