@@ -27,12 +27,13 @@ const CaptionedCanvas = () => {
 					}}
 					width={448}
 					height={252}
-					style={{display: 'block', objectFit: 'cover'}}
+					style={{display: 'block', objectFit: frame >= 8 ? 'fill' : 'cover'}}
 				/>
-				{frame >= 5 ? (
+				{frame >= 5 && frame < 8 ? (
 					<AbsoluteFill style={{backgroundColor: '#16264b55'}} />
 				) : null}
-				{frame !== 5 ? (
+				{frame === 9 ? <span style={{display: 'none'}}>Hidden</span> : null}
+				{frame !== 5 && frame < 8 ? (
 					<div
 						style={{
 							display: frame === 6 ? 'none' : undefined,
@@ -57,6 +58,6 @@ export const captionedCanvas = {
 	width: 640,
 	height: 360,
 	fps: 30,
-	durationInFrames: 8,
+	durationInFrames: 10,
 	component: CaptionedCanvas,
 } as const;

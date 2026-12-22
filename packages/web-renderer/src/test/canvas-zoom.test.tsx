@@ -571,7 +571,7 @@ test.runIf(server.browser === 'chromium').each([2, 4])(
 );
 
 test.runIf(server.browser === 'chromium')(
-	'keeps tinted canvas edges unchanged when a caption is hidden',
+	'keeps canvas edges unchanged for hidden siblings',
 	async () => {
 		const render = async (frame: number) =>
 			(
@@ -583,6 +583,7 @@ test.runIf(server.browser === 'chromium')(
 					licenseKey: 'free-license',
 				})
 			).blob({format: 'png'});
+		await expectExactPixels(captionedCanvas, await render(8), await render(9));
 		const tint = await render(5);
 		for (const frame of [6, 7])
 			await expectExactPixels(captionedCanvas, tint, await render(frame));

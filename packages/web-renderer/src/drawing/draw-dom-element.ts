@@ -317,7 +317,7 @@ const canvasLayer = (
 			return 'flat';
 	}
 
-	return 'empty';
+	return 'alone';
 };
 
 const drawCanvasAtFractionalEdges = (
@@ -662,7 +662,6 @@ const drawReplacedElement = async ({
 		drawable instanceof HTMLCanvasElement &&
 		(canvasLayout !== null || defaultFill) &&
 		(layer === 'caption' ||
-			layer === 'empty' ||
 			(layer === 'alone' && !defaultFill) ||
 			fitSize.width !== dimensions.width ||
 			fitSize.height !== dimensions.height);
