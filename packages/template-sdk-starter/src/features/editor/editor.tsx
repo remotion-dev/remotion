@@ -3,7 +3,7 @@
 import type { EditorSequencePropChange } from "@remotion/sdk";
 import { resolveCompositionComponent } from "@remotion/codemods";
 import type { SourceFileEdit } from "../project/source-files";
-import { resolvePropsTokens } from "./resolve-props-tokens";
+import { getPreviewInputProps } from "./resolve-props-tokens";
 import React, {
   useCallback,
   useEffect,
@@ -200,7 +200,10 @@ export const Editor: React.FC<{
         ? {
             compositionId: activeComposition.id,
             inputProps: state.propsOverride
-              ? resolvePropsTokens(state.propsOverride)
+              ? getPreviewInputProps({
+                  propsOverride: state.propsOverride,
+                  defaultProps: activeComposition.defaultProps,
+                })
               : {},
           }
         : null,

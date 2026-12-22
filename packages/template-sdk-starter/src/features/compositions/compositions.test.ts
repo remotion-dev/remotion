@@ -63,3 +63,31 @@ test("does not read defaultProps that use a computed key", () => {
   ).compositions;
   expect(literal.defaultProps).toEqual({ title: "Hello" });
 });
+
+test("reports calculateMetadata, whose values override the static metadata", () => {
+  const getComposition = (extraProps: string) =>
+    getRegistrations(
+      {
+        rootDir: "/",
+        files: {
+          "/src/Root.tsx": `import {Composition} from "remotion";
+const Main = () => null;
+export const Root = () => (
+  <Composition id="Meta" component={Main} width={1280} height={720} fps={30} durationInFrames={90}${extraProps} />
+);
+`,
+        },
+      },
+      "/src/Root.tsx",
+    ).compositions[0];
+
+  expect(
+    getComposition(
+      ` calculateMetadata={() => ({width: 1920, height: 1080, fps: 60, durationInFrames: 300})}`,
+    ),
+  ).toMatchObject({ width: 1280, hasCalculateMetadata: true });
+  expect(getComposition("")).toMatchObject({
+    width: 1280,
+    hasCalculateMetadata: false,
+  });
+});

@@ -24,6 +24,7 @@ export type CompositionInfo = {
   height: number | null;
   fps: number | null;
   durationInFrames: number | null;
+  hasCalculateMetadata: boolean;
   defaultProps: Record<string, unknown> | null;
 };
 
@@ -212,6 +213,7 @@ export const getRegistrations = (
           "height",
           "fps",
           "durationInFrames",
+          "calculateMetadata",
           "defaultProps",
         ],
         assetKeys: ["defaultProps"],
@@ -233,6 +235,10 @@ export const getRegistrations = (
         height: readStatic(props, "height", isNumber),
         fps: readStatic(props, "fps", isNumber),
         durationInFrames: readStatic(props, "durationInFrames", isNumber),
+        hasCalculateMetadata:
+          props.calculateMetadata.status !== "static" ||
+          (props.calculateMetadata.codeValue !== undefined &&
+            props.calculateMetadata.codeValue !== null),
         defaultProps: readStatic(props, "defaultProps", isRecord),
       };
       registrations.compositions.push(composition);
