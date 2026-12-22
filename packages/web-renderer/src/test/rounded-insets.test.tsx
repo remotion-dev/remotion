@@ -4,6 +4,7 @@ import {page} from 'vitest/browser';
 import {calculateTransforms} from '../drawing/calculate-transforms';
 import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
+import {scaledInsetLabel} from './fixtures/clip-path-inset';
 import {
 	flattenedInset,
 	layeredInset,
@@ -17,6 +18,7 @@ import {captureNativeReference, compareNativePixels} from './native-reference';
 
 test.for([
 	...projectedInsets,
+	scaledInsetLabel,
 	roundedInsets,
 	flattenedInset,
 	layeredInset,
