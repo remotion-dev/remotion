@@ -787,6 +787,8 @@ test.for([
 	'blend mode',
 ] as const)('keeps scaled text on its local baseline (%s)', async (mode, t) => {
 	if (t.task.file.projectName !== 'chromium') return t.skip();
+	// Straight strokes isolate baseline shifts from small differences in
+	// how Chromium antialiases diagonal glyph edges.
 	const fixed = mode === 'fixed in opacity with scroll';
 	const mask = mode === 'text mask with scroll';
 	const nested = fixed || mode === 'nested opacity with scroll';
@@ -816,7 +818,7 @@ test.for([
 									opacity,
 								}}
 							>
-								{nested ? <div style={{opacity: 0.5}}>A</div> : 'A'}
+								{nested ? <div style={{opacity: 0.5}}>H</div> : 'H'}
 							</div>
 						) : (
 							<div
@@ -877,7 +879,7 @@ test.for([
 													height: 300,
 												}}
 											>
-												<div style={{position: 'fixed', top: 0}}>A</div>
+												<div style={{position: 'fixed', top: 0}}>H</div>
 											</div>
 										</div>
 									) : (
@@ -888,7 +890,7 @@ test.for([
 												opacity: nested ? 0.5 : 1,
 											}}
 										>
-											A
+											H
 										</div>
 									)}
 								</div>
@@ -1068,10 +1070,10 @@ test.for(['cancel', 'rotated mask', 90, 45, -90, 30, 60, 120] as const)(
 													WebkitTextStroke: '2px green',
 												}}
 											>
-												A
+												H
 											</div>
 										) : (
-											'A'
+											'H'
 										)}
 									</div>
 								</div>
@@ -1258,7 +1260,7 @@ test.for([90, 45, 30, 'clip', 'mask', 'diagonal mask'] as const)(
 										transformOrigin: '0 0',
 									}}
 								>
-									A
+									H
 								</div>
 							</>
 						),

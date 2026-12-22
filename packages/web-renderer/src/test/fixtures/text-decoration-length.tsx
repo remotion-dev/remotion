@@ -167,8 +167,8 @@ const Case = ({
 	);
 };
 
-const cellWidth = 220;
-const cellHeight = 190;
+const cellWidth = 176;
+const cellHeight = 168;
 
 export const textDecorationLengths = cases.map((entry) => {
 	const makeFixture = (absolute: boolean) => {

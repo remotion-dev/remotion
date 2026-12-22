@@ -1,7 +1,15 @@
 import type {InternalState} from '../internal-state';
 import type {ObjectFitResult} from './calculate-object-fit';
-import {calculateObjectFit, parseObjectFit} from './calculate-object-fit';
-import {drawCroppedImage, fitsCropBudget} from './draw-cropped-image';
+import {
+	calculateObjectFit,
+	getVisibleOverflow,
+	parseObjectFit,
+} from './calculate-object-fit';
+import {
+	drawCroppedImage,
+	drawRoundedCanvas,
+	fitsCropBudget,
+} from './draw-cropped-image';
 import {drawRotatedCanvas} from './draw-rotated-canvas';
 import type {DrawFn} from './drawn-fn';
 import {parseFilterOutsets} from './filter-outsets';
@@ -454,7 +462,7 @@ export const canSnapCover = ({
 	matrix: DOMMatrix;
 	context: OffscreenCanvasRenderingContext2D;
 }) =>
-	style.objectFit === 'cover' &&
+	(style.objectFit === 'cover' || style.objectFit === 'fill') &&
 	matrix.is2D &&
 	(matrix.a !== 1 || matrix.b !== 0 || matrix.c !== 0 || matrix.d !== 1) &&
 	matrix.a === matrix.d &&
@@ -463,10 +471,15 @@ export const canSnapCover = ({
 	style.padding === '0px' &&
 	style.borderWidth === '0px' &&
 	(image.currentCSSZoom ?? 1) === 1 &&
-	Number.isInteger(box.width) &&
-	Number.isInteger(box.height) &&
-	box.width < image.naturalWidth &&
-	box.height < image.naturalHeight &&
+	// The fitted bitmap and crop are snapped after resolving object-position.
+	// Keep subpixel slivers out of this path because they can round to zero.
+	box.width >= 1 &&
+	box.height >= 1 &&
+	// At natural size the default fill uses the same bitmap bounds as cover.
+	((style.objectFit === 'cover' &&
+		box.width < image.naturalWidth &&
+		box.height < image.naturalHeight) ||
+		(box.width === image.naturalWidth && box.height === image.naturalHeight)) &&
 	!image.srcset &&
 	!(image.parentElement instanceof HTMLPictureElement) &&
 	style.imageRendering === 'auto' &&
@@ -565,14 +578,17 @@ const drawReplacedElement = async ({
 	const snapImage =
 		snappedCover ||
 		(chromiumImage &&
-			dimensions.width < intrinsicSize.width &&
-			dimensions.height < intrinsicSize.height &&
+			((dimensions.width < intrinsicSize.width &&
+				dimensions.height < intrinsicSize.height) ||
+				(dimensions.width === intrinsicSize.width &&
+					dimensions.height === intrinsicSize.height)) &&
 			preservesPixelGrid(contextToDraw.getTransform()) &&
 			!hasTranslatedBounds(drawable, {
 				allowIdentityTransform: true,
 				checkScroll: true,
 			}));
 	const result = calculateObjectFit({
+		visibleOverflow: getVisibleOverflow(computedStyle, userAgent),
 		quantizePosition: snapImage,
 		objectFit,
 		objectPosition: computedStyle.objectPosition,
@@ -725,6 +741,23 @@ const drawReplacedElement = async ({
 		return;
 	}
 
+	if (
+		defaultFill &&
+		isChromium &&
+		// Resampling assumes the bitmap and clip already share the layout grid.
+		Number.isInteger(borderBox.x) &&
+		Number.isInteger(borderBox.y) &&
+		Number.isInteger(borderBox.width) &&
+		Number.isInteger(borderBox.height) &&
+		drawRoundedCanvas({
+			ctx: contextToDraw,
+			canvas: drawable,
+			fit: result,
+			style: computedStyle,
+			buffers: imageCropBuffer,
+		})
+	)
+		return;
 	if (
 		chromiumCanvas &&
 		drawCanvasAtFractionalEdges(contextToDraw, drawable, result)
