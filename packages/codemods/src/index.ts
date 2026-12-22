@@ -30,7 +30,10 @@ import {
 	computeSequencePropsStatusFromContent,
 	computeSequencePropsSubscriptionFromContent,
 } from './sequence-props';
-import {computeEffectPropsStatusesFromContent} from './sequence-props/can-update-effect-props';
+import {
+	computeEffectPropsStatusesFromContent,
+	hasUnlistedParams,
+} from './sequence-props/can-update-effect-props';
 import {getDurationDependentKeyframesFromContent} from './sequence-props/duration-dependent-keyframes';
 import {getGoogleFontImports} from './sequence-props/google-font-loads';
 import {JsxElementIdentityMismatchError} from './sequence-props/jsx-component-identity';
@@ -234,6 +237,7 @@ export const CodemodsInternals = {
 	resolveCompositionImportFile,
 	RegistrationRequiresRefactorError,
 	computeEffectPropsStatusesFromContent,
+	hasUnlistedParams,
 	getDurationDependentKeyframesFromContent,
 	JsxElementIdentityMismatchError,
 	JsxElementNotFoundAtLocationError,

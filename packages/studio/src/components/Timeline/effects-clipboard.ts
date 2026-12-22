@@ -18,7 +18,8 @@ const getClipboardLabel = (effects: number): string =>
 export const makeEffectsClipboardHtml = (
 	envelope: EffectsClipboardEnvelope,
 ): string =>
-	`<span ${attribute}="${encodeURIComponent(JSON.stringify(envelope))}">${getClipboardLabel(envelope.payload.effects.length)}</span>`;
+	// encodeURIComponent() keeps apostrophes, which end the attribute when parsing.
+	`<span ${attribute}="${encodeURIComponent(JSON.stringify(envelope)).replaceAll("'", '%27')}">${getClipboardLabel(envelope.payload.effects.length)}</span>`;
 
 export const parseEffectsClipboardHtml = (
 	html: string,

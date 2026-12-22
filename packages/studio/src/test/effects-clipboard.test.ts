@@ -23,7 +23,7 @@ const payload: EffectClipboardData = {
 const envelope: EffectsClipboardEnvelope = {
 	envelopeVersion: 1,
 	payload,
-	sourceIdentity: 'source',
+	sourceIdentity: "/project/src/Editor's cut/Comp.tsx",
 	originalEffectIndices: [0],
 };
 

@@ -346,3 +346,21 @@ test('computeEffectPropStatus treats zero-arg effect as editable with undefined 
 		codeValue: undefined,
 	});
 });
+
+test('computeEffectPropStatus reports params from a spread', () => {
+	for (const [params, hasUnlistedParams] of [
+		['{amount: 1}', false],
+		['{...shared, amount: 1}', true],
+	] as const) {
+		const {ast, jsx} = findJsx(buildInput(`[tint(${params})]`));
+		expect(
+			computeEffectPropStatus({
+				videoConfigValues: {},
+				ast,
+				jsx,
+				effectIndex: 0,
+				keys: ['amount'],
+			}),
+		).toMatchObject({canUpdate: true, hasUnlistedParams});
+	}
+});

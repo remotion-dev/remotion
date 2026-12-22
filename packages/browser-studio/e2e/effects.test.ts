@@ -1,5 +1,6 @@
 import {expect, test, type FrameLocator, type Page} from '@playwright/test';
 import {StudioProtocolInternals} from '@remotion/studio-protocol';
+import type {BrowserStudioOperations} from '@remotion/studio-shared';
 
 test.use({viewport: {width: 1920, height: 1200}});
 
@@ -615,5 +616,313 @@ test('effects are added from menus, drops and agents', async ({page}) => {
 				/<HtmlInCanvas[^>]*>\s*<Interactive\.Div name="Plain">Text<\/Interactive\.Div>\s*<\/HtmlInCanvas>/,
 			);
 		expect(await readSource(page)).toMatch(/effects=\{\[contrast\(/);
+	});
+});
+
+test('effects are copied, cut and pasted', async ({context, page}) => {
+	await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+	const file = "/project/src/Editor's cut/Clipboard.tsx";
+	const effects: Record<string, string[]> = {
+		Shared: ['invert({})', 'brightness({amount: 0.5})'],
+		Source: ['brightness({amount: 0.25})'],
+		Target: [],
+		RootImport: ['zigzag({})'],
+		Spread: ['brightness({...shared})'],
+		BlueDots: ["halftone({dotColor: 'blue'})"],
+		RedDots: ["halftone({dotColor: 'red'})"],
+	};
+	const getSource = () => `import React from 'react';
+import {zigzag} from '@remotion/effects';
+import {blur} from '@remotion/effects/blur';
+import {brightness} from '@remotion/effects/brightness';
+import {halftone} from '@remotion/effects/halftone';
+import {invert} from '@remotion/effects/invert';
+import {Sequence, Solid, Track} from 'remotion';
+
+const Shared: React.FC = () => (
+${element('Solid', solid('Shared'), effects.Shared, '\t')}
+);
+
+const shared = {amount: 0.75};
+
+export const Clipboard: React.FC = () => (
+	<>
+		<Track name="Top">
+			<Sequence name="First">
+				<Shared />
+			</Sequence>
+		</Track>
+		<Track name="Bottom">
+			<Sequence name="Second">
+				<Shared />
+			</Sequence>
+		</Track>
+${['Source', 'Target', 'RootImport', 'Spread', 'BlueDots', 'RedDots'].map((name) => element('Solid', solid(name), effects[name], '\t\t')).join('\n')}
+	</>
+);
+`;
+	const expectSource = () =>
+		expect
+			.poll(() =>
+				page.evaluate(
+					(path) =>
+						(
+							window as typeof window & {
+								__browserStudioProject: {files: Record<string, string>};
+							}
+						).__browserStudioProject.files[path],
+					file,
+				),
+			)
+			.toBe(getSource());
+	// The clipboard is written after the key press.
+	const copy = async (text: string) => {
+		await page.keyboard.press('ControlOrMeta+c');
+		await expect
+			.poll(() => page.evaluate(() => navigator.clipboard.readText()))
+			.toContain(text);
+	};
+
+	await page.addInitScript(
+		(files) => {
+			(
+				window as typeof window & {
+					__browserStudioFixtureFiles: Record<string, string>;
+				}
+			).__browserStudioFixtureFiles = files;
+		},
+		{
+			'/project/src/Root.tsx': `import {Composition} from 'remotion';
+import {Clipboard} from "./Editor's cut/Clipboard";
+
+export const RemotionRoot = () => (
+	<Composition id="Clipboard" component={Clipboard} durationInFrames={100} fps={30} width={1280} height={720} />
+);
+`,
+			[file]: getSource(),
+		},
+	);
+	await page.goto('/');
+	const studio = page.frameLocator('iframe');
+	await studio.locator('[data-compname="Clipboard"]').click();
+
+	await test.step('an effect is moved in a file with an apostrophe in its path', async () => {
+		await clip(studio, 'Source').click();
+		await inspectorEffect(studio, 'brightness()').click();
+		await page.keyboard.press('ControlOrMeta+x');
+		effects.Source = [];
+		await expectSource();
+		await clip(studio, 'Target').click();
+		await page.keyboard.press('ControlOrMeta+v');
+		effects.Target = ['brightness({amount: 0.25})'];
+		await expectSource();
+	});
+
+	await test.step('an effect that cannot be pasted is not cut', async () => {
+		await clip(studio, 'RootImport').click();
+		await inspectorEffect(studio, 'zigzag()').click();
+		await page.keyboard.press('ControlOrMeta+x');
+		await expect(
+			studio.getByText(
+				'Cannot cut effects because the import of one of them is not supported',
+			),
+		).toBeVisible();
+		await page.keyboard.press('ControlOrMeta+c');
+		await expect(
+			studio.getByText(
+				'Cannot copy effects because the import of one of them is not supported',
+			),
+		).toBeVisible();
+		await clip(studio, 'Spread').click();
+		await inspectorEffect(studio, 'brightness()').click();
+		await page.keyboard.press('ControlOrMeta+x');
+		await expect(
+			studio.getByText(
+				'Cannot cut effects because one of them contains values that cannot be copied',
+			),
+		).toBeVisible();
+		await expectSource();
+	});
+
+	await test.step('a param that depends on another param is pasted', async () => {
+		const color = studio
+			.locator('section[aria-label="Effects"]')
+			.getByText('Dot color', {exact: true});
+		await clip(studio, 'BlueDots').click();
+		await color.click();
+		await copy('"dotColor"');
+		await clip(studio, 'RedDots').click();
+		await color.click();
+		await page.keyboard.press('ControlOrMeta+v');
+		effects.RedDots = ["halftone({dotColor: 'blue'})"];
+		await expectSource();
+	});
+
+	await test.step('an effect that is selected in two rows of the same line is moved once', async () => {
+		for (const name of ['Expand track properties', 'Expand Effects section']) {
+			for (let i = 0; i < 3; i++) {
+				await studio
+					.getByRole('region', {name: 'Timeline', exact: true})
+					.getByRole('button', {name, exact: true})
+					.first()
+					.click();
+			}
+		}
+
+		const rows = timelineEffect(studio, 'invert()');
+		await expect(rows).toHaveCount(2);
+		await rows.first().click();
+		await rows.last().click({modifiers: ['ControlOrMeta']});
+		await page.keyboard.press('ControlOrMeta+x');
+		effects.Shared = ['brightness({amount: 0.5})'];
+		await expectSource();
+		await clip(studio, 'Target').click();
+		await page.keyboard.press('ControlOrMeta+v');
+		effects.Target = ['brightness({amount: 0.25})', 'invert({})'];
+		await expectSource();
+	});
+
+	await test.step('a selection stays usable after the effects of its layer changed', async () => {
+		await inspectorEffect(studio, 'brightness()').click();
+		await copy('"value":0.25');
+		await page.keyboard.press('ControlOrMeta+v');
+		const [brightness, invert] = effects.Target;
+		effects.Target = [brightness, invert, brightness];
+		await expectSource();
+		await page.keyboard.press('ControlOrMeta+x');
+		effects.Target = [invert, brightness];
+		await expectSource();
+		await clip(studio, 'Shared').first().click();
+		await inspectorEffect(studio, 'brightness()').click();
+		await copy('"value":0.5');
+		await clip(studio, 'Target').click();
+		await page.keyboard.press('ControlOrMeta+v');
+		effects.Target = [invert, brightness, 'brightness({amount: 0.5})'];
+		await expectSource();
+
+		const amount = studio
+			.locator('section[aria-label="Effects"]')
+			.getByText('Amount', {exact: true});
+		await clip(studio, 'Shared').first().click();
+		await amount.click();
+		await copy('"effect-prop"');
+		await clip(studio, 'Target').click();
+		await amount.nth(1).click();
+		await page.keyboard.press('ControlOrMeta+v');
+		effects.Target = [
+			invert,
+			'brightness({amount: 0.5})',
+			'brightness({amount: 0.5})',
+		];
+		await expectSource();
+		for (const list of [
+			[invert, brightness, 'brightness({amount: 0.5})'],
+			[invert, brightness],
+		]) {
+			await page.keyboard.press('ControlOrMeta+z');
+			effects.Target = list;
+			await expectSource();
+		}
+
+		await expect(inspectorEffect(studio, 'brightness()')).toHaveCount(1);
+		await page.keyboard.press('ControlOrMeta+v');
+		effects.Target = [invert, 'brightness({amount: 0.5})'];
+		await expectSource();
+	});
+
+	await test.step('a second cut before the first one reached the clipboard deletes nothing else', async () => {
+		await studio.locator('body').evaluate(() => {
+			const studioWindow = window as typeof window & {
+				__releaseClipboard: () => void;
+			};
+			const {clipboard} = navigator;
+			const write = clipboard.write.bind(clipboard);
+			const gate = new Promise<void>((resolve) => {
+				studioWindow.__releaseClipboard = resolve;
+			});
+			clipboard.write = (items) => gate.then(() => write(items));
+		});
+		const [invert, brightness] = effects.Target;
+		await inspectorEffect(studio, 'invert()').click();
+		await page.keyboard.press('ControlOrMeta+x');
+		await page.keyboard.press('ControlOrMeta+x');
+		await expectSource();
+		await studio.locator('body').evaluate(() => {
+			(
+				window as unknown as {__releaseClipboard: () => void}
+			).__releaseClipboard();
+		});
+		effects.Target = [brightness];
+		await expectSource();
+		await page.keyboard.press('ControlOrMeta+v');
+		effects.Target = [invert, brightness];
+		await expectSource();
+
+		await inspectorEffect(studio, 'invert()').click();
+		await page.keyboard.press('ControlOrMeta+x');
+		effects.Target = [brightness];
+		await expectSource();
+		await page.keyboard.press('ControlOrMeta+v');
+		effects.Target = [invert, brightness];
+		await expectSource();
+	});
+
+	await test.step('an effect is copied and cut while the edit that added it is still being saved', async () => {
+		await studio.locator('body').evaluate(() => {
+			const studioWindow = window as typeof window & {
+				remotion_browserStudio: BrowserStudioOperations;
+				__releaseSaves: () => void;
+			};
+			const operations = studioWindow.remotion_browserStudio;
+			const {withHistoryId} = operations;
+			const gate = new Promise<void>((resolve) => {
+				studioWindow.__releaseSaves = resolve;
+			});
+			operations.withHistoryId = (id) => {
+				const scoped = withHistoryId(id);
+				if (!scoped.effects) throw new Error('Expected effect operations');
+				const {addEffect, deleteEffects, pasteEffects} = scoped.effects;
+				scoped.effects.addEffect = (request) =>
+					gate.then(() => addEffect(request));
+				scoped.effects.deleteEffects = (request) =>
+					gate.then(() => deleteEffects(request));
+				scoped.effects.pasteEffects = (request) =>
+					gate.then(() => pasteEffects(request));
+				return scoped;
+			};
+		});
+		const readClipboard = () =>
+			page.evaluate(() => navigator.clipboard.readText());
+		await clip(studio, 'Source').click();
+		await page.keyboard.press('e');
+		await studio.getByRole('textbox', {name: 'Search effects'}).fill('blur');
+		await page.keyboard.press('Enter');
+		await inspectorEffect(studio, 'blur()').click();
+		await copy('"blur"');
+		const added = await readClipboard();
+
+		await clip(studio, 'Target').click();
+		await page.keyboard.press('ControlOrMeta+v');
+		await inspectorEffect(studio, 'blur()').click();
+		await copy('"blur"');
+		expect(await readClipboard()).toBe(added);
+		await page.keyboard.press('ControlOrMeta+x');
+		await expect(inspectorEffect(studio, 'blur()')).toHaveCount(0);
+		await clip(studio, 'RedDots').click();
+		await page.keyboard.press('ControlOrMeta+v');
+		await expect(inspectorEffect(studio, 'blur()')).toHaveCount(1);
+		await expectSource();
+
+		await studio.locator('body').evaluate(() => {
+			(window as unknown as {__releaseSaves: () => void}).__releaseSaves();
+		});
+		effects.Source = ['blur({radius: 40})'];
+		effects.RedDots.push('blur({radius: 40})');
+		await expectSource();
+		await clip(studio, 'Source').click();
+		await inspectorEffect(studio, 'blur()').click();
+		await page.evaluate(() => navigator.clipboard.writeText(''));
+		await copy('"blur"');
+		expect(await readClipboard()).toBe(added);
 	});
 });

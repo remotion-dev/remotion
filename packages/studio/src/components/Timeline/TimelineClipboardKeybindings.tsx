@@ -1,5 +1,6 @@
 import {findEditorLayers, getEditorPropStatuses} from '@remotion/sdk';
 import {
+	getRequiredPackageForEffectImportPath,
 	parseKeyframeClipboardDataResult,
 	parseEasingClipboardDataResult,
 	parseEffectClipboardDataResult,
@@ -15,7 +16,8 @@ import {
 	type SequencePropClipboardData,
 } from '@remotion/studio-shared';
 import type React from 'react';
-import {memo, useContext, useEffect} from 'react';
+import {memo, useContext, useEffect, useRef} from 'react';
+import {unstable_batchedUpdates} from 'react-dom';
 import type {VideoConfigValues} from 'remotion';
 import {
 	Internals,
@@ -47,6 +49,12 @@ import {showNotification} from '../Notifications/NotificationCenter';
 import {OverrideIdToNodePathMappingsRefContext} from '../SequencePropsSubscriptionProvider';
 import {useDeleteKeyframes} from './call-delete-keyframe';
 import {callPasteKeyframes} from './call-paste-keyframes';
+import {
+	getClipboardParamValues,
+	getClipboardPasteProblem,
+	isStatusUnknown,
+	statusUnknownMessage,
+} from './clipboard-paste-check';
 import {deleteSelectedTimelineItems} from './delete-selected-timeline-item';
 import {
 	readClipboardTextAndEffectsEnvelope,
@@ -59,7 +67,11 @@ import {
 	getPasteKeyframeTarget,
 } from './keyframe-clipboard';
 import {saveMultipleEffectProps} from './save-effect-prop';
-import {saveSequenceProps} from './save-sequence-prop';
+import {
+	saveSequenceProps,
+	saveSequencePropsWithResult,
+	type SaveSequencePropChange,
+} from './save-sequence-prop';
 import {
 	getPasteSequencePropTarget,
 	getSequencePropClipboardDataFromSelection,
@@ -78,6 +90,9 @@ import {
 	updateSelectedTimelineEasings,
 	type EasingSelection,
 } from './update-selected-easing';
+import {useClampSequenceTimingValue} from './use-clamp-sequence-timing-value';
+import {usePlaybackRatePreview} from './use-playback-rate-preview';
+import {useSequencePropPreview} from './use-sequence-prop-preview';
 
 const makeClipboardText = (
 	payload:
@@ -131,7 +146,9 @@ export type PasteEffectPropTarget =
 				| 'unsupported'
 				| 'effect-type-mismatch'
 				| 'prop-mismatch'
-				| 'uncopyable';
+				| 'status-unknown'
+				| 'uncopyable'
+				| 'incompatible';
 	  };
 
 const isVisibleFieldSchema = (
@@ -224,7 +241,7 @@ const effectStatusToSnapshot = (
 	effect: CopyableEffectStatus,
 	videoConfigValues: VideoConfigValues | null,
 ): EffectClipboardSnapshot | null => {
-	if (effect.importPath === null) {
+	if (effect.importPath === null || effect.hasUnlistedParams) {
 		return null;
 	}
 
@@ -311,6 +328,23 @@ export const getSnapshotsFromSelection = ({
 	return snapshots;
 };
 
+type EffectSelection = Extract<
+	TimelineSelection,
+	{type: 'sequence-effect' | 'sequence-all-effects'}
+>;
+
+// Several rows can show the same line of code.
+const getUniqueEffectSelections = <T extends EffectSelection>(
+	selections: readonly T[],
+): T[] => [
+	...new Map(
+		selections.map((selection) => [
+			`${makeTargetKey(selection.nodePathInfo.sequenceSubscriptionKey)}:${selection.type === 'sequence-effect' ? selection.i : 'all'}`,
+			selection,
+		]),
+	).values(),
+];
+
 export type EffectClipboardDataFromSelections =
 	| {
 			readonly type: 'valid';
@@ -324,6 +358,9 @@ export type EffectClipboardDataFromSelections =
 	  }
 	| {
 			readonly type: 'uncopyable';
+	  }
+	| {
+			readonly type: 'unsupported-import';
 	  };
 
 export const getEffectClipboardDataFromSelections = ({
@@ -343,15 +380,25 @@ export const getEffectClipboardDataFromSelections = ({
 		return {type: 'mixed'};
 	}
 
-	const snapshots = selectedItems.flatMap((selection) => {
-		const itemSnapshots = getSnapshotsFromSelection({
-			selection,
-			propStatuses,
-		});
-		return itemSnapshots ?? [null];
-	});
-	if (snapshots.some((snapshot) => snapshot === null)) {
-		return {type: 'uncopyable'};
+	const effects: EffectClipboardSnapshot[] = [];
+	for (const selection of getUniqueEffectSelections(
+		selectedItems as readonly EffectSelection[],
+	)) {
+		const snapshots = getSnapshotsFromSelection({selection, propStatuses});
+		if (snapshots === null) {
+			return {type: 'uncopyable'};
+		}
+
+		effects.push(...snapshots);
+	}
+
+	if (
+		effects.some(
+			({importPath}) =>
+				getRequiredPackageForEffectImportPath(importPath) === null,
+		)
+	) {
+		return {type: 'unsupported-import'};
 	}
 
 	return {
@@ -360,7 +407,7 @@ export const getEffectClipboardDataFromSelections = ({
 			type,
 			version: 3,
 			remotionClipboard: 'effects',
-			effects: snapshots as EffectClipboardSnapshot[],
+			effects,
 		},
 	};
 };
@@ -384,10 +431,12 @@ export const getEffectsClipboardEnvelopeFromSelections = ({
 		};
 	}
 
-	const effectSelections = selectedItems as readonly Extract<
-		TimelineSelection,
-		{type: 'sequence-effect'}
-	>[];
+	const effectSelections = getUniqueEffectSelections(
+		selectedItems as readonly Extract<
+			TimelineSelection,
+			{type: 'sequence-effect'}
+		>[],
+	);
 	const firstSelection = effectSelections[0];
 	if (!firstSelection || effectSelections.length !== payload.effects.length) {
 		return {
@@ -573,7 +622,9 @@ const getPasteEffectPropTargetForSelection = ({
 		selection.nodePathInfo.sequenceSubscriptionKey,
 		sequence.effects,
 	)[target.effectIndex]?.definition;
-	const fieldSchema = effect?.schema[target.fieldKey];
+	const fieldSchema = effect
+		? Internals.getFlatSchemaWithAllKeys(effect.schema)[target.fieldKey]
+		: undefined;
 	if (!effect || !isVisibleFieldSchema(fieldSchema)) {
 		return {type: 'prop-mismatch'};
 	}
@@ -586,6 +637,10 @@ const getPasteEffectPropTargetForSelection = ({
 			selection.nodePathInfo.sequenceSubscriptionKey,
 		)
 	];
+	if (isStatusUnknown(selection, propStatuses)) {
+		return {type: 'status-unknown'};
+	}
+
 	if (!sequenceStatus?.canUpdate) {
 		return {type: 'uncopyable'};
 	}
@@ -597,13 +652,27 @@ const getPasteEffectPropTargetForSelection = ({
 		return {type: 'uncopyable'};
 	}
 
-	if (effectStatus.importPath !== payload.effect.importPath) {
+	if (
+		effectStatus.importPath !== payload.effect.importPath ||
+		effectStatus.callee !== payload.effect.callee
+	) {
 		return {type: 'effect-type-mismatch'};
 	}
 
 	const propStatus = effectStatus.props[target.fieldKey];
-	if (!propStatus || propStatus.status === 'computed') {
+	if (!propStatus) {
 		return {type: 'uncopyable'};
+	}
+
+	const problem = getClipboardPasteProblem({
+		field: fieldSchema,
+		propStatus,
+		values: getClipboardParamValues(payload.param),
+		keyframed: payload.param.type === 'keyframed',
+		insertedEasing: null,
+	});
+	if (problem !== null) {
+		return {type: problem};
 	}
 
 	return {
@@ -665,6 +734,30 @@ export const getPasteEffectPropTarget = ({
 	};
 };
 
+// The source key of a layer changes with its effects, while the selection keeps
+// the key from when it was made.
+const withCurrentSourceKeys = (
+	selections: readonly TimelineSelection[],
+	tracks: readonly EditorLayer[],
+): TimelineSelection[] =>
+	selections.map((selection) => {
+		if (selection.type === 'guide') return selection;
+
+		const [track] = findEditorLayers({
+			layers: tracks,
+			nodePathInfos: [selection.nodePathInfo],
+		});
+		return track?.nodePathInfo
+			? {
+					...selection,
+					nodePathInfo: {
+						...selection.nodePathInfo,
+						sequenceSubscriptionKey: track.nodePathInfo.sequenceSubscriptionKey,
+					},
+				}
+			: selection;
+	});
+
 const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 	const calculateTimeline = useTimelineCalculator();
 	const keybindings = useKeybinding();
@@ -685,6 +778,15 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 		OverrideIdToNodePathMappingsRefContext,
 	);
 	const confirm = useConfirmationDialog();
+	const {
+		clampTimingValue,
+		clearTimingLimits,
+		getLoopDurationChange,
+		getLoopToggleError,
+	} = useClampSequenceTimingValue();
+	const {takePreview} = useSequencePropPreview();
+	const {take: takePlaybackRatePreview} = usePlaybackRatePreview();
+	const isWritingCut = useRef(false);
 
 	useEffect(() => {
 		if (!canSelect || previewServerState.type !== 'connected') {
@@ -705,30 +807,17 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 					sequences,
 					overrideIdsToNodePaths: overrideIdToNodePathMappings,
 				});
-				const selectedItems = currentSelection.current.selectedItems.map(
-					(selection) => {
-						if (selection.type === 'guide') return selection;
-
-						const [track] = findEditorLayers({
-							layers: tracks,
-							nodePathInfos: [selection.nodePathInfo],
-						});
-						return track?.nodePathInfo
-							? {
-									...selection,
-									nodePathInfo: {
-										...selection.nodePathInfo,
-										sequenceSubscriptionKey:
-											track.nodePathInfo.sequenceSubscriptionKey,
-									},
-								}
-							: selection;
-					},
+				const selectedItems = withCurrentSourceKeys(
+					currentSelection.current.selectedItems,
+					tracks,
 				);
 				if (selectedItems.length === 0) {
 					return;
 				}
 
+				const isUnknown = selectedItems.some((item) =>
+					isStatusUnknown(item, propStatuses),
+				);
 				const keyframeSelections = selectedItems.filter(
 					(selection) => selection.type === 'keyframe',
 				);
@@ -751,7 +840,9 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 					});
 					if (payload === null) {
 						showNotification(
-							'Select a continuous keyframe range from one property to copy',
+							isUnknown
+								? statusUnknownMessage
+								: 'Select a continuous keyframe range from one property to copy',
 							3000,
 						);
 						return;
@@ -832,7 +923,9 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 					});
 					if (payload === null) {
 						showNotification(
-							'Cannot copy property because its value cannot be copied',
+							isUnknown
+								? statusUnknownMessage
+								: 'Cannot copy property because its value cannot be copied',
 							3000,
 						);
 						return;
@@ -871,7 +964,9 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 					});
 					if (payload === null) {
 						showNotification(
-							'Cannot copy effect prop because its value cannot be copied',
+							isUnknown
+								? statusUnknownMessage
+								: 'Cannot copy effect prop because its value cannot be copied',
 							3000,
 						);
 						return;
@@ -910,7 +1005,18 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 				if (effectClipboardData.type === 'uncopyable') {
 					e.preventDefault();
 					showNotification(
-						'Cannot copy effects because one of them contains values that cannot be copied',
+						isUnknown
+							? statusUnknownMessage
+							: 'Cannot copy effects because one of them contains values that cannot be copied',
+						3000,
+					);
+					return;
+				}
+
+				if (effectClipboardData.type === 'unsupported-import') {
+					e.preventDefault();
+					showNotification(
+						'Cannot copy effects because the import of one of them is not supported',
 						3000,
 					);
 					return;
@@ -942,7 +1048,13 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 			event: 'keydown',
 			action: 'cutEffects',
 			callback: (e) => {
-				const {selectedItems} = currentSelection.current;
+				const selectedItems = withCurrentSourceKeys(
+					currentSelection.current.selectedItems,
+					calculateTimeline({
+						sequences: sequencesRef.current,
+						overrideIdsToNodePaths: overrideIdToNodePathMappingsRef.current,
+					}).tracks,
+				);
 				if (selectedItems.length === 0) {
 					return;
 				}
@@ -956,6 +1068,11 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 				}
 
 				e.preventDefault();
+				// Effects are deleted by index, so a second cut would delete the next effect.
+				if (isWritingCut.current) {
+					return;
+				}
+
 				if (effectClipboardData.type === 'mixed') {
 					showNotification(
 						'Cannot cut individual effects together with all effects',
@@ -966,7 +1083,19 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 
 				if (effectClipboardData.type === 'uncopyable') {
 					showNotification(
-						'Cannot cut effects because one of them contains values that cannot be copied',
+						selectedItems.some((item) =>
+							isStatusUnknown(item, propStatusesRef.current),
+						)
+							? statusUnknownMessage
+							: 'Cannot cut effects because one of them contains values that cannot be copied',
+						3000,
+					);
+					return;
+				}
+
+				if (effectClipboardData.type === 'unsupported-import') {
+					showNotification(
+						'Cannot cut effects because the import of one of them is not supported',
 						3000,
 					);
 					return;
@@ -977,7 +1106,11 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 					payload: effectClipboardData.payload,
 				});
 				const propStatuses = propStatusesRef.current;
+				isWritingCut.current = true;
 				writeEffectsClipboardEnvelope(envelope)
+					.finally(() => {
+						isWritingCut.current = false;
+					})
 					.then(() => {
 						const deletePromise = deleteSelectedTimelineItems({
 							currentSelection,
@@ -1016,9 +1149,8 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 				return;
 			}
 
-			const {selectedItems} = currentSelection.current;
 			if (
-				selectedItems.length === 0 ||
+				currentSelection.current.selectedItems.length === 0 ||
 				e.clipboardData === null ||
 				hasClipboardFigmaPayload(e.clipboardData) ||
 				hasClipboardImage(e.clipboardData) ||
@@ -1039,6 +1171,10 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 				sequences,
 				overrideIdsToNodePaths: overrideIdToNodePathMappings,
 			});
+			const selectedItems = withCurrentSourceKeys(
+				currentSelection.current.selectedItems,
+				tracks,
+			);
 			const timelinePosition = getCurrentFrame();
 			Promise.resolve()
 				.then(() => {
@@ -1072,6 +1208,9 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 										'Select one property or keyframe to paste onto',
 										3000,
 									);
+									return;
+								case 'status-unknown':
+									showNotification(statusUnknownMessage, 3000);
 									return;
 								case 'uncopyable':
 									showNotification(
@@ -1193,6 +1332,9 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 										3000,
 									);
 									return;
+								case 'status-unknown':
+									showNotification(statusUnknownMessage, 3000);
+									return;
 								case 'uncopyable':
 									showNotification(
 										'Cannot paste onto a property that cannot be updated',
@@ -1213,33 +1355,127 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 						}
 
 						const {param} = sequencePropResult.data;
-						return saveSequenceProps({
-							changes: sequencePropTarget.targets.map((pasteTarget) => ({
-								fileName: pasteTarget.fileName,
-								nodePath: pasteTarget.nodePath,
-								fieldKey: pasteTarget.fieldKey,
-								value: param.type === 'static' ? param.value : undefined,
-								defaultValue: pasteTarget.defaultValue,
-								schema: pasteTarget.schema,
-								...(param.type === 'keyframed'
-									? {
-											sourceEdit: {
-												type: 'clipboard-param' as const,
-												param,
-											},
-										}
-									: {}),
-							})),
+						const {targets} = sequencePropTarget;
+						for (const {nodePath, fieldKey} of targets) {
+							const loopToggleError = getLoopToggleError(
+								nodePath,
+								fieldKey,
+								param.type === 'static' ? param.value : undefined,
+							);
+							if (loopToggleError !== null) {
+								showNotification(loopToggleError, 4000);
+								return;
+							}
+						}
+
+						const isRetiming =
+							param.type === 'static' && targets[0].fieldKey === 'playbackRate';
+						const changes = targets.flatMap(
+							(pasteTarget): SaveSequencePropChange[] => {
+								if (param.type === 'keyframed') {
+									return [
+										{
+											...pasteTarget,
+											value: undefined,
+											sourceEdit: {type: 'clipboard-param', param},
+										},
+									];
+								}
+
+								const {nodePath, fieldKey, schema} = pasteTarget;
+								const loopStatus = Internals.getPropStatusesCtx(
+									propStatuses,
+									nodePath,
+								)?.loop;
+								const loopDuration =
+									loopStatus?.status === 'static' &&
+									loopStatus.codeValue === true
+										? null
+										: getLoopDurationChange({
+												nodePath,
+												fieldKey,
+												value: param.value,
+												schema,
+											});
+								return [
+									{
+										...pasteTarget,
+										value: clampTimingValue(nodePath, fieldKey, param.value),
+										sourceEdit: isRetiming
+											? {type: 'playback-rate'}
+											: undefined,
+									},
+									...(loopDuration === null
+										? []
+										: [
+												{
+													...pasteTarget,
+													fieldKey: 'durationInFrames',
+													value: loopDuration,
+													defaultValue: null,
+												},
+											]),
+								];
+							},
+						);
+						clearTimingLimits();
+						const saveOptions = {
+							changes,
 							effectChanges: null,
 							addedKeyframes: null,
 							movedKeyframes: null,
-							setPropStatuses,
 							clientId,
 							actionLabel:
-								sequencePropTarget.targets.length > 1
+								targets.length > 1
 									? 'Paste property onto selected sequences'
 									: 'Paste property',
-						});
+						};
+						if (!isRetiming) {
+							return saveSequenceProps({...saveOptions, setPropStatuses});
+						}
+
+						const retiming = takePlaybackRatePreview(
+							changes.map((change) => ({
+								...change,
+								defaultValue: JSON.parse(change.defaultValue ?? 'null'),
+							})),
+							null,
+						);
+						if (retiming === null) {
+							return;
+						}
+
+						const preview = takePreview();
+						preview.setDragOverridesBatch(
+							changes.map(({nodePath, fieldKey, value}) => ({
+								nodePath,
+								key: fieldKey,
+								value: Internals.makeStaticDragOverride(value),
+							})),
+							setters.updateDragOverridesBatch,
+						);
+						return unstable_batchedUpdates(() => {
+							retiming.commit();
+							return saveSequencePropsWithResult({
+								...saveOptions,
+								setPropStatuses: preview.setPropStatuses,
+							});
+						})
+							.then((response) => {
+								if (response && !response.canUpdate) {
+									throw new Error(
+										'The layer could not be updated. Try the edit again.',
+									);
+								}
+
+								preview.acknowledge(response);
+								retiming.preview.acknowledge(response);
+							})
+							.catch((err) => {
+								preview.fail();
+								retiming.preview.fail();
+								throw err;
+							});
 					}
 
 					const effectPropResult = parseEffectPropClipboardDataResult(text);
@@ -1286,9 +1522,18 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 										3000,
 									);
 									return;
+								case 'status-unknown':
+									showNotification(statusUnknownMessage, 3000);
+									return;
 								case 'uncopyable':
 									showNotification(
 										'Cannot paste onto an effect prop that cannot be updated',
+										3000,
+									);
+									return;
+								case 'incompatible':
+									showNotification(
+										'The copied value is not compatible with this property',
 										3000,
 									);
 									return;
@@ -1424,6 +1669,12 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 		setPropStatuses,
 		setters,
 		getSnapshot,
+		clampTimingValue,
+		clearTimingLimits,
+		getLoopDurationChange,
+		getLoopToggleError,
+		takePreview,
+		takePlaybackRatePreview,
 	]);
 
 	return null;

@@ -619,6 +619,143 @@ export const Layers: React.FC = () => {
 	});
 });
 
+test('pasted timing props follow the rules of the inspector', async ({
+	context,
+	page,
+}) => {
+	await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+	const gif =
+		'data:image/gif;base64,R0lGODlhAQABAPAAAP8AAAAAACH5BAAKAAAALAAAAAABAAEAAAICRAEAIfkEAAoAAAAsAAAAAAEAAQAAAgJMAQA7';
+	const source = `import React from 'react';
+import {AnimatedImage, interpolate, Sequence, Series, Track, useCurrentFrame} from 'remotion';
+
+export const Layers: React.FC = () => {
+	const frame = useCurrentFrame();
+	return (
+		<>
+			<Sequence name="Outer" from={20} playbackRate={2} style={{opacity: interpolate(frame, [20, 60], [0, 1])}}>
+				<Sequence name="Inner" from={10} playbackRate={2} style={{opacity: interpolate(frame, [25, 45], [0, 1])}}>
+					<div id="inner" />
+				</Sequence>
+			</Sequence>
+			<Track name="Row">
+				<AnimatedImage name="Before" src="${gif}" durationInFrames={20} width={10} height={10} />
+				<Sequence name="After" from={30} durationInFrames={30}>After</Sequence>
+			</Track>
+			<AnimatedImage name="Without end" src="${gif}" from={50} width={10} height={10} />
+			<AnimatedImage name="Looping" loop src="${gif}" width={10} height={10} />
+			<Series name="Long" durationInFrames={70}>
+				<Series.Sequence durationInFrames={70}>Long</Series.Sequence>
+			</Series>
+			<Sequence name="Last" playbackRate={1}>Last</Sequence>
+		</>
+	);
+};
+`;
+	const studio = await openLayers(page, source, 40);
+	const copyProp = async (name: string, prop: string, key: string) => {
+		await studio
+			.getByRole('region', {name: 'Timeline', exact: true})
+			.getByText(name, {exact: true})
+			.first()
+			.click();
+		await studio
+			.locator('div:not([aria-label="Timeline"] *)')
+			.getByText(prop, {exact: true})
+			.last()
+			.click();
+		await page.keyboard.press('ControlOrMeta+c');
+		await expect
+			.poll(() => page.evaluate(() => navigator.clipboard.readText()))
+			.toContain(`"key":"${key}"`);
+	};
+
+	const paste = async (...names: string[]) => {
+		for (const [index, name] of names.entries()) {
+			await clip(studio, name).click({
+				modifiers: index === 0 ? [] : ['ControlOrMeta'],
+			});
+		}
+
+		await page.keyboard.press('ControlOrMeta+v');
+	};
+
+	const readImage = async (name: string) =>
+		(await readSource(page))
+			.match(/<AnimatedImage[^>]*>/g)
+			?.find((image) => image.includes(`name="${name}"`));
+
+	const undo = async () => {
+		await page.keyboard.press('ControlOrMeta+z');
+		await expect.poll(() => readSource(page)).toBe(source);
+	};
+
+	await test.step('a speed retimes the keyframes of a layer and its selected child', async () => {
+		await copyProp('Last', 'Playback rate', 'playbackRate');
+		const inner = studio.locator('#inner');
+		await inner.evaluate((element) => {
+			const samples: string[] = [];
+			(window as typeof window & {__samples: string[]}).__samples = samples;
+			const sample = () => {
+				const layer = document.querySelector('#inner')?.parentElement;
+				const outer = layer?.parentElement;
+				if (!layer || !outer) return;
+				const value = `${getComputedStyle(outer).opacity} ${getComputedStyle(layer).opacity}`;
+				if (samples.at(-1) !== value) samples.push(value);
+			};
+
+			sample();
+			new MutationObserver(sample).observe(element.ownerDocument.body, {
+				attributes: true,
+				attributeFilter: ['style'],
+				childList: true,
+				subtree: true,
+			});
+		});
+		await paste('Outer', 'Inner');
+		await expect
+			.poll(async () =>
+				[
+					...(await readSource(page)).matchAll(
+						/playbackRate|interpolate\(\s*frame,\s*\[([^\]]+)\]/g,
+					),
+				].map((match) => match[1] ?? match[0]),
+			)
+			.toEqual(['20, 100', '30, 110', 'playbackRate']);
+		expect(
+			await inner.evaluate(
+				() => (window as typeof window & {__samples: string[]}).__samples,
+			),
+		).toEqual(['0.5 0.75', '0.25 0.125']);
+		await undo();
+	});
+
+	await test.step('a duration ends at the next item of the track', async () => {
+		await copyProp('Long', 'Duration', 'durationInFrames');
+		await paste('Before');
+		await expect
+			.poll(() => readImage('Before'))
+			.toContain('durationInFrames={30}');
+		await undo();
+	});
+
+	await test.step('a loop needs space and gets a duration', async () => {
+		await copyProp('Looping', 'Loop', 'loop');
+		await paste('Before');
+		await expect(
+			studio.getByText(
+				'Looping this clip would overlap another item on this track.',
+			),
+		).toBeVisible();
+		expect(await readSource(page)).toBe(source);
+		await paste('Without end');
+		await expect
+			.poll(() => readImage('Without end'))
+			.toMatch(/\bloop\b[^>]*durationInFrames=\{150\}/);
+		await undo();
+	});
+});
+
 // Undos pressed with no gap between them rarely hit the race.
 for (const gap of [10, 20]) {
 	test(`two undos ${gap} ms apart keep the selected layers editable`, async ({
