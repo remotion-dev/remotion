@@ -78,8 +78,11 @@ export const makeSinks = ({
 	const resolvedRequestInit = resolveRequestInit({credentials, requestInit});
 	const recovery = makeOfflineMediaFetch(onOfflineWait);
 
-	// Web renders can supply a smaller budget through React context.
 	const windowLimit = getMaxSourceCacheSize(logLevel);
+
+	// A blob URL can be an HLS playlist with remote segments. Apply the smaller
+	// web render budget only to the blob. If a segment server ignores Range,
+	// Mediabunny cannot reread evicted bytes when the video loops or seeks.
 	const rootLimit = src.startsWith('blob:')
 		? Math.min(windowLimit, getMaxSourceCacheSizeFromBudget(maxCacheSize))
 		: windowLimit;
@@ -112,9 +115,7 @@ export const makeSinks = ({
 		});
 	};
 
-	// UrlSource passes its cache limit to HLS segments, even when a blob
-	// playlist points to a remote server. If the server ignores Range,
-	// Mediabunny cannot reread evicted bytes when the video loops or seeks.
+	// UrlSource would pass the root's cache limit to every HLS segment.
 	const input = new Input({
 		formats: ALL_FORMATS,
 		source:
