@@ -8844,6 +8844,7 @@ test('Duplicating selected effects skips effects that cannot be duplicated', asy
 	const propStatuses = {
 		[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
 			durationDependentKeyframes: null,
+			effectsSource: 'editable',
 			canUpdate: true,
 			props: {},
 			effects: [
