@@ -256,6 +256,8 @@ test('restores inline group properties and important priorities after clipping',
 	document.body.appendChild(host);
 	try {
 		const transforms = calculateTransforms({
+			layoutTranslation: null,
+			filterHandled: null,
 			textMeasurement: null,
 			element,
 			rootElement: element,
@@ -309,6 +311,8 @@ test('restores multi-rectangle clip group properties and important priorities (K
 	document.body.appendChild(host);
 	try {
 		const transforms = calculateTransforms({
+			layoutTranslation: null,
+			filterHandled: null,
 			textMeasurement: null,
 			element,
 			rootElement: element,

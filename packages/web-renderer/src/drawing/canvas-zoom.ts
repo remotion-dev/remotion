@@ -1,0 +1,197 @@
+import type {calculateTransforms} from './calculate-transforms';
+import {hasTranslatedBounds} from './has-translated-bounds';
+import {drawOpacityGroup, isPlainBox} from './opacity';
+import {canApplyOverflowClip} from './overflow-clip';
+
+// A percentage position has no effect when fill leaves no unused space.
+const isFillCanvas = (style: CSSStyleDeclaration) =>
+	style.objectFit === 'fill' &&
+	/^-?[\d.]+% -?[\d.]+%$/.test(style.objectPosition) &&
+	style.padding === '0px' &&
+	style.borderWidth === '0px';
+
+// A zoomed opacity group rasterizes its children in a separate canvas.
+// Keep the layout origin of a lone bitmap even through plain wrappers.
+const findCanvas = (
+	root: Element,
+	throughWrappers: boolean,
+): HTMLCanvasElement | null => {
+	let node = root;
+	while (node.childNodes.length === 1) {
+		const child = node.firstElementChild;
+		if (!child) return null;
+		if (!throughWrappers && !(child instanceof HTMLCanvasElement)) return null;
+		const style = getComputedStyle(child);
+		if (
+			style.opacity !== '1' ||
+			style.transform !== 'none' ||
+			style.scale !== 'none' ||
+			style.translate !== 'none' ||
+			style.rotate !== 'none' ||
+			style.filter !== 'none' ||
+			style.maskImage !== 'none' ||
+			style.mixBlendMode !== 'normal' ||
+			style.clipPath !== 'none' ||
+			style.isolation !== 'auto' ||
+			(child.currentCSSZoom ?? 1) !== 1
+		)
+			return null;
+
+		if (child instanceof HTMLCanvasElement) {
+			return isFillCanvas(style) &&
+				Number.isInteger(parseFloat(style.width)) &&
+				Number.isInteger(parseFloat(style.height)) &&
+				child.getClientRects().length > 0
+				? child
+				: null;
+		}
+
+		if (
+			!isPlainBox(child, style) ||
+			style.backgroundColor !== 'rgba(0, 0, 0, 0)'
+		)
+			return null;
+		node = child;
+	}
+
+	return null;
+};
+
+export const getCanvasZoom = (
+	element: Element,
+	transforms: ReturnType<typeof calculateTransforms>,
+	scale: number,
+	zoomedCanvas: HTMLCanvasElement | null,
+) => {
+	const {
+		totalMatrix,
+		computedStyle: style,
+		opacity,
+		precompositing,
+		dimensions: box,
+	} = transforms;
+	// The opacity pass restarts the transform walk. Its clip and bitmap still share the zoom.
+	const inherited =
+		zoomedCanvas !== null &&
+		(zoomedCanvas === element || element.contains(zoomedCanvas)) &&
+		totalMatrix.isIdentity;
+	if (
+		!inherited &&
+		(scale !== 1 ||
+			!totalMatrix.is2D ||
+			totalMatrix.a <= 0 ||
+			totalMatrix.a === 1 ||
+			totalMatrix.a !== totalMatrix.d ||
+			totalMatrix.b !== 0 ||
+			totalMatrix.c !== 0)
+	)
+		return null;
+	if (
+		(element.currentCSSZoom ?? 1) !== 1 ||
+		!/Chrome\/|Chromium\//.test(
+			element.ownerDocument.defaultView?.navigator.userAgent ?? '',
+		)
+	)
+		return null;
+
+	let opacityCanvas: HTMLCanvasElement | null = null;
+	if (precompositing.needsPrecompositing) {
+		if (
+			opacity >= 1 ||
+			!precompositing.needsIsolation ||
+			precompositing.needsMaskImage ||
+			precompositing.needsSvgClip ||
+			precompositing.needsFilterPrecompositing ||
+			precompositing.needsBlendMode
+		)
+			return null;
+		// Only a single bitmap may inherit the projection of its opacity layer.
+		opacityCanvas = findCanvas(element, true);
+		if (
+			!opacityCanvas ||
+			style.backdropFilter !== 'none' ||
+			style.backgroundImage !== 'none' ||
+			style.boxShadow !== 'none' ||
+			style.borderWidth !== '0px'
+		)
+			return null;
+	} else if (element instanceof HTMLCanvasElement) {
+		if (
+			!Number.isInteger(box.width) ||
+			!Number.isInteger(box.height) ||
+			!isFillCanvas(style)
+		)
+			return null;
+	} else if (inherited && style.borderRadius === '0px') {
+		// Align the opacity host background even without an overflow clip.
+		if (!element.getClientRects().length) return null;
+	} else if (
+		(style.overflow !== 'hidden' &&
+			style.overflowX !== 'clip' &&
+			style.overflowY !== 'clip') ||
+		!(
+			canApplyOverflowClip(
+				element,
+				style,
+				style.overflowX === 'visible' ? style.overflowY : style.overflowX,
+			) && findCanvas(element, false)
+		)
+	)
+		return null;
+	if (
+		hasTranslatedBounds(element, {
+			allowIdentityTransform: true,
+			checkScroll: true,
+		})
+	)
+		return null;
+
+	// The opacity layer owns the transform. Its child owns the bitmap bounds.
+	const {matrix, dimensions} = transforms.getProjectedFillGeometry(null);
+	if (opacityCanvas) return {matrix, dimensions: box, opacityCanvas};
+
+	if (dimensions !== box) {
+		// Snap both clip edges independently. Rounding a fractional width
+		// alone can expose the last column of an overflowing canvas.
+		// Chromium preserves a one-pixel strip above four 1/64px layout units.
+		dimensions.width = Math.max(
+			box.width > 1 / 16 ? 1 : 0,
+			Math.round(box.right) - Math.round(box.left),
+		);
+		dimensions.height = Math.max(
+			box.height > 1 / 16 ? 1 : 0,
+			Math.round(box.bottom) - Math.round(box.top),
+		);
+	}
+
+	return {matrix, dimensions, opacityCanvas: null};
+};
+
+export const drawZoomedOpacityGroup = (
+	context: OffscreenCanvasRenderingContext2D,
+	drawable: OffscreenCanvas,
+	{left, top, projection}: {left: number; top: number; projection: DOMMatrix},
+) => {
+	// The layer is already at device resolution. Avoid resampling it.
+	const matrix = context.getTransform();
+	if (
+		!matrix.is2D ||
+		matrix.b !== 0 ||
+		matrix.c !== 0 ||
+		matrix.a <= 0 ||
+		matrix.d <= 0
+	)
+		return false;
+	context.resetTransform();
+	try {
+		return drawOpacityGroup(context, drawable, {
+			left: Math.round(matrix.a * left + matrix.e),
+			top: Math.round(matrix.d * top + matrix.f),
+			scale: 1,
+			generated: false,
+			projection,
+		});
+	} finally {
+		context.setTransform(matrix);
+	}
+};

@@ -103,28 +103,25 @@ const svgStyle: React.CSSProperties = {display: 'block', flexShrink: 0};
 
 type KeyframeControlTarget = Omit<
 	Parameters<typeof getEditorKeyframeToggle>[0],
-	'durationInFrames'
+	'durationInFrames' | 'optimisticValue' | 'defaultValue'
 > & {
 	readonly fileName: string;
 	readonly nodePath: SequencePropsSubscriptionKey;
+	readonly optimisticValue: DragOverrideValue | undefined;
 	readonly defaultValue: unknown;
 };
 
 const getToggle = ({
 	fileName: _fileName,
 	nodePath: _nodePath,
+	optimisticValue,
 	defaultValue,
-	propStatus,
 	...target
 }: KeyframeControlTarget & {readonly durationInFrames: number}) =>
 	getEditorKeyframeToggle({
 		...target,
-		// The default can depend on the value of an enum. Without one, there is no
-		// value to add, and `undefined` would be replaced by that of another variant.
-		propStatus:
-			propStatus.status === 'static' && propStatus.codeValue === undefined
-				? {...propStatus, codeValue: defaultValue ?? null}
-				: propStatus,
+		optimisticValue: optimisticValue ?? null,
+		defaultValue: defaultValue ?? null,
 	});
 
 const isKeyframeControlSelection = (

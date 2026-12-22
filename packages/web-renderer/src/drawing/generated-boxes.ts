@@ -244,6 +244,23 @@ const projectedDecoration = (
 		.translate(-ox, -oy, -oz);
 };
 
+const hasPaintContainment = (style: CSSStyleDeclaration) =>
+	/\b(paint|strict|content)\b/.test(style.contain);
+
+// A max-height can leave in-flow flex items below the measured box.
+// The generated image and any enclosing layer must reserve the same ink.
+export const getGeneratedOverflow = (
+	element: Element,
+	style: CSSStyleDeclaration,
+) =>
+	style.display.includes('flex') &&
+	style.overflowY === 'visible' &&
+	style.maxHeight !== 'none' &&
+	!hasPaintContainment(style)
+		? Math.max(0, element.scrollHeight - element.clientHeight) *
+			(element.currentCSSZoom ?? 1)
+		: 0;
+
 export const drawGeneratedBoxes = async ({
 	paintInsetOutline,
 	generatedOpacity,
@@ -269,18 +286,8 @@ export const drawGeneratedBoxes = async ({
 }) => {
 	const {width, height} = rect;
 	const w = Math.ceil(width * scale);
-	const containsPaint = /\b(paint|strict|content)\b/.test(style.contain);
-	// A max-height can leave in-flow flex items below the measured box.
-	// Expand only the paint surface, leaving the flex layout size intact.
-	const paintHeight =
-		!containsPaint &&
-		style.display.includes('flex') &&
-		style.overflowY === 'visible' &&
-		style.maxHeight !== 'none'
-			? height +
-				Math.max(0, element.scrollHeight - element.clientHeight) *
-					(element.currentCSSZoom ?? 1)
-			: height;
+	const containsPaint = hasPaintContainment(style);
+	const paintHeight = height + getGeneratedOverflow(element, style);
 	const h = Math.ceil(paintHeight * scale);
 	if (!(w > 0 && h > 0) || w > 8192 || h > 8192 || w * h > 16777216) return;
 	if (
