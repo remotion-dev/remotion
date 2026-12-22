@@ -159,14 +159,30 @@ export const createKeyframeActions = (core: ActionCore) => {
       interaction: EditorSelectionInteraction,
     ) => {
       const { host, keyframedProps } = ref.current;
+      // All passes of a loop share a segmentIndex. Offer the segments of the
+      // clicked pass so that a range selects the lines that were clicked.
+      const pass =
+        item.type === "easing"
+          ? Math.max(
+              0,
+              (findKeyframedProp(keyframedProps, item)?.easingSegments ?? [])
+                .filter(
+                  (candidate) => candidate.segmentIndex === item.segmentIndex,
+                )
+                .findIndex(
+                  (candidate) => candidate.fromFrame === item.fromFrame,
+                ),
+            )
+          : 0;
       host?.controller.selection.select({
         item,
         mode: interaction.mode,
         allSelectableItems: keyframedProps.flatMap((prop) =>
           prop.keyframes.flatMap((keyframe, index) => {
-            const segment = prop.easingSegments.find(
+            const segments = prop.easingSegments.filter(
               (candidate) => candidate.segmentIndex === index,
             );
+            const segment = segments[pass] ?? segments[0];
             return [
               getKeyframeSelectionItem(prop, keyframe.frame),
               ...(segment ? [getEasingSelectionItem(prop, segment)] : []),

@@ -108,6 +108,10 @@ export const Video = () => (
     videoConfig: { width: 1920, height: 1080, fps: 30, durationInFrames: 90 },
   });
   const controller = createEditorController();
+  const ref = { current: null as unknown as EditorContextValue };
+  const { selectKeyframe } = createKeyframeActions({
+    ref,
+  } as unknown as ActionCore);
   const context = {
     host: {
       controller,
@@ -127,12 +131,7 @@ export const Video = () => (
       }),
       getPlayer: () => null,
     },
-    actions: {
-      selectKeyframe: (...args: [never, never]) =>
-        createKeyframeActions({
-          ref: { current: context },
-        } as unknown as ActionCore).selectKeyframe(...args),
-    },
+    actions: { selectKeyframe },
     state: {
       playback: { inFrame: null, outFrame: null },
       layout: { showTimeline: true, inspectorTab: "inspector" },
@@ -141,6 +140,7 @@ export const Video = () => (
     project,
     dispatch: () => undefined,
   } as unknown as EditorContextValue;
+  ref.current = context;
 
   GlobalRegistrator.register();
   (
@@ -168,7 +168,11 @@ export const Video = () => (
     button.getAttribute("aria-label"),
   );
   const inspectedFrames: (string | null | undefined)[] = [];
-  for (const line of easingLines) {
+  // Click every pass, then Shift-click the middle pass.
+  for (const [line, shiftKey] of [
+    ...easingLines.map((line) => [line, false] as const),
+    [easingLines[1], true] as const,
+  ]) {
     // happy-dom has no pointer capture.
     Object.assign(line, {
       setPointerCapture: () => undefined,
@@ -178,6 +182,7 @@ export const Video = () => (
       line.dispatchEvent(
         new PointerEvent("pointerdown", {
           button: 0,
+          shiftKey,
           pointerId: 1,
           bubbles: true,
         }),
@@ -206,6 +211,7 @@ export const Video = () => (
     "Frames 5 – 25",
     "Frames 35 – 55",
     "Frames 65 – 85",
+    "Frames 35 – 55",
   ]);
   expect(errors).toEqual([]);
 });
