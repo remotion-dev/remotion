@@ -11,6 +11,12 @@ const composition = {
   height: 1080,
   fps: 30,
   durationInFrames: 150,
+  computedByCalculateMetadata: {
+    width: false,
+    height: false,
+    fps: false,
+    durationInFrames: true,
+  },
 };
 
 const nodePathInfo = {
@@ -134,6 +140,12 @@ test("rejects malformed committed changes", () => {
 test("parses a composition", () => {
   expect(parsePreviewComposition(composition)).toEqual(composition);
   expect(parsePreviewComposition({ ...composition, fps: -1 })).toBeNull();
+  expect(
+    parsePreviewComposition({
+      ...composition,
+      computedByCalculateMetadata: undefined,
+    }),
+  ).toBeNull();
 });
 
 test("validates a can-render result", () => {

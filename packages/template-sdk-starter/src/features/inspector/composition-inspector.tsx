@@ -40,19 +40,34 @@ export const CompositionInspector: React.FC = () => {
   const id = activeComposition.id;
   const isStill = activeComposition.tagName === "Still";
   const resolved = composition?.id === id ? composition : null;
-  const metadataIsStatic =
-    !activeComposition.hasCalculateMetadata &&
-    activeComposition.width !== null &&
-    activeComposition.height !== null;
-  const fpsIsStatic =
-    !activeComposition.hasCalculateMetadata && activeComposition.fps !== null;
+  // Until the preview has resolved the composition, it is unknown which
+  // fields calculateMetadata() returns, so all of them stay read-only.
+  const computed = (field: "width" | "height" | "fps" | "durationInFrames") =>
+    activeComposition.hasCalculateMetadata &&
+    (resolved === null || resolved.computedByCalculateMetadata[field]);
+  const widthIsStatic = !computed("width") && activeComposition.width !== null;
+  const heightIsStatic =
+    !computed("height") && activeComposition.height !== null;
+  const fpsIsStatic = !computed("fps") && activeComposition.fps !== null;
   const durationIsStatic =
-    !activeComposition.hasCalculateMetadata &&
+    !computed("durationInFrames") &&
     activeComposition.durationInFrames !== null;
+  const width = widthIsStatic
+    ? activeComposition.width
+    : (resolved?.width ?? null);
+  const height = heightIsStatic
+    ? activeComposition.height
+    : (resolved?.height ?? null);
   const fps = fpsIsStatic ? activeComposition.fps : (resolved?.fps ?? null);
   const durationInFrames = durationIsStatic
     ? activeComposition.durationInFrames
     : (resolved?.durationInFrames ?? null);
+  const computedFields = [
+    widthIsStatic ? null : "Width",
+    heightIsStatic ? null : "Height",
+    isStill || fpsIsStatic ? null : "FPS",
+    isStill || durationIsStatic ? null : "Duration",
+  ].filter((field) => field !== null);
   const parseDraft = (): Record<string, CodemodValue> | null => {
     try {
       const parsed: unknown = JSON.parse(propsDraft ?? propsJson);
@@ -136,28 +151,22 @@ export const CompositionInspector: React.FC = () => {
         <h3 className="text-muted-foreground text-[11px] font-medium">
           Metadata
         </h3>
-        {!metadataIsStatic ? (
+        {computedFields.length > 0 ? (
           <p className="text-muted-foreground text-[11px]">
-            {activeComposition.hasCalculateMetadata
-              ? "These values are"
-              : "The dimensions are"}{" "}
-            computed (for example via{" "}
-            <code className="font-mono">calculateMetadata</code>) and can only
-            be changed in the code.
+            {computedFields.join(", ")}{" "}
+            {computedFields.length === 1 ? "is" : "are"} computed (for example
+            via <code className="font-mono">calculateMetadata</code>) and can
+            only be changed in the code.
           </p>
         ) : null}
         <FieldRow label="Width">
           <NumberField
             ariaLabel="Width"
-            value={
-              metadataIsStatic
-                ? activeComposition.width
-                : (resolved?.width ?? null)
-            }
+            value={width}
             min={1}
             integer
             unit="px"
-            disabled={!metadataIsStatic}
+            disabled={!widthIsStatic}
             onCancel={null}
             onCommit={(width) =>
               width !== null &&
@@ -168,15 +177,11 @@ export const CompositionInspector: React.FC = () => {
         <FieldRow label="Height">
           <NumberField
             ariaLabel="Height"
-            value={
-              metadataIsStatic
-                ? activeComposition.height
-                : (resolved?.height ?? null)
-            }
+            value={height}
             min={1}
             integer
             unit="px"
-            disabled={!metadataIsStatic}
+            disabled={!heightIsStatic}
             onCancel={null}
             onCommit={(height) =>
               height !== null &&
