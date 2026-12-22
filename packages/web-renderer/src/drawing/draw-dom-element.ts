@@ -284,25 +284,36 @@ const inspectCanvasParent = (
 	parent: Element,
 	visibility: InternalState['visibility'],
 ) => {
+	let painted: Element | 'flat' | null = null;
 	const walker = parent.ownerDocument.createTreeWalker(
 		parent,
 		NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT,
 		{
 			acceptNode(node) {
-				// Layout canvases may have real text ranges. Only their bitmap paints.
-				if (node instanceof HTMLCanvasElement || node instanceof SVGSVGElement)
-					return NodeFilter.FILTER_REJECT;
 				if (node instanceof Text) return NodeFilter.FILTER_ACCEPT;
-				if (node instanceof Element) {
-					const style = getComputedStyle(node);
-					if (
-						style.display === 'none' ||
-						(style.opacity === '0' && style.display !== 'contents')
-					)
-						return NodeFilter.FILTER_REJECT;
+				if (!(node instanceof Element)) return NodeFilter.FILTER_SKIP;
+				const style = getComputedStyle(node);
+				if (
+					style.display === 'none' ||
+					(style.opacity === '0' && style.display !== 'contents')
+				)
+					return NodeFilter.FILTER_REJECT;
+				// Visibility can be restored by descendants. Skip the hidden box but
+				// keep looking for visible overlays as well as text below it.
+				if (
+					painted !== 'flat' &&
+					(visibility.get(node) ?? 'visible') === 'visible' &&
+					(!isColorTransparent(style.backgroundColor) ||
+						!isSingleBackgroundFill(node, style))
+				) {
+					painted = painted ? 'flat' : node;
 				}
 
-				return NodeFilter.FILTER_SKIP;
+				// A drawable canvas can have real text ranges. Only its bitmap paints.
+				return node instanceof HTMLCanvasElement ||
+					node instanceof SVGSVGElement
+					? NodeFilter.FILTER_REJECT
+					: NodeFilter.FILTER_SKIP;
 			},
 		},
 	);
@@ -326,24 +337,6 @@ const inspectCanvasParent = (
 		const range = parent.ownerDocument.createRange();
 		range.selectNodeContents(node);
 		if (range.getClientRects().length) return 'caption';
-	}
-
-	let painted: Element | null = null;
-	for (const child of parent.children) {
-		const style = getComputedStyle(child);
-		if (
-			style.display === 'none' ||
-			(style.opacity === '0' && style.display !== 'contents') ||
-			(visibility.get(child) ?? 'visible') !== 'visible'
-		)
-			continue;
-		if (
-			!isColorTransparent(style.backgroundColor) ||
-			!isSingleBackgroundFill(child, style)
-		) {
-			if (painted) return 'flat';
-			painted = child;
-		}
 	}
 
 	return painted;
