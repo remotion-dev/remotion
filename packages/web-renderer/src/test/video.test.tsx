@@ -157,7 +157,13 @@ test('closes the decoded frame when onVideoFrame throws', async ({
 	expect(close).toHaveBeenCalledTimes(1);
 });
 
-for (const mode of ['plain', 'nested', 'frame callback', 'effect']) {
+for (const mode of [
+	'plain',
+	'nested',
+	'frame callback',
+	'effect',
+	'visible overflow',
+]) {
 	test(`frame cap preserves fitting for ${mode} video`, async (t) => {
 		const nested = mode === 'nested';
 		const onFrame = vi.fn();
@@ -176,10 +182,15 @@ for (const mode of ['plain', 'nested', 'frame callback', 'effect']) {
 					src={staticFile('2997fps.webm')}
 					muted
 					className="capped-video"
+					objectFit={mode === 'visible overflow' ? 'cover' : undefined}
 					onVideoFrame={mode === 'frame callback' ? onFrame : undefined}
 					effects={mode === 'effect' ? [invert()] : undefined}
 					maxCanvasSinkFrameSize={{width: 64}}
-					style={{width: 432, height: 300}}
+					style={{
+						width: 432,
+						height: 300,
+						overflow: mode === 'visible overflow' ? 'visible' : undefined,
+					}}
 				/>
 			);
 			return nested ? (

@@ -75,6 +75,17 @@ type FallbackToOffthreadVideo = {
 	durationInSeconds: number | null;
 };
 
+// A fitted proxy crops to the CSS box. Keep the original bitmap when
+// native object-fit can paint outside that box or a clone would lose animations.
+const needsOriginalCanvas = (canvas: HTMLCanvasElement) => {
+	const style = getComputedStyle(canvas);
+	return (
+		((style.objectFit === 'cover' || style.objectPosition !== '50% 50%') &&
+			(style.overflowX === 'visible' || style.overflowY === 'visible')) ||
+		canvas.getAnimations().length > 0
+	);
+};
+
 export const VideoForRendering: React.FC<InnerVideoProps> = ({
 	volume: volumeProp,
 	playbackRate,
@@ -416,9 +427,7 @@ export const VideoForRendering: React.FC<InnerVideoProps> = ({
 							// Replacing an animated canvas loses its animation, including
 							// paused effects, and forces the whole scene into DOM capture.
 							const scale =
-								limit < 1 && context.canvas.getAnimations().length > 0
-									? 1
-									: limit;
+								limit < 1 && needsOriginalCanvas(context.canvas) ? 1 : limit;
 							context.canvas.width = Math.max(1, Math.round(width * scale));
 							context.canvas.height = Math.max(1, Math.round(height * scale));
 							context.canvas.style.aspectRatio = `${width} / ${height}`;
