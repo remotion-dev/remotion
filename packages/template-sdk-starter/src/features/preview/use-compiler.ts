@@ -31,7 +31,7 @@ export const sameSelection = (
   a !== null &&
   b !== null &&
   a.compositionId === b.compositionId &&
-  // JSON drops props that Preview removes by setting them to undefined.
+  // JSON.stringify() leaves out keys whose value is undefined.
   JSON.stringify(Object.keys(a.inputProps)) ===
     JSON.stringify(Object.keys(b.inputProps)) &&
   JSON.stringify(a.inputProps) === JSON.stringify(b.inputProps);

@@ -24,10 +24,6 @@ export type CompositionInfo = {
   height: number | null;
   fps: number | null;
   durationInFrames: number | null;
-  /**
-   * `calculateMetadata()` can override the static width, height, fps and
-   * durationInFrames.
-   */
   hasCalculateMetadata: boolean;
   defaultProps: Record<string, unknown> | null;
 };

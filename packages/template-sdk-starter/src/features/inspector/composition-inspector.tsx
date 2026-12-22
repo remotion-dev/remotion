@@ -39,8 +39,6 @@ export const CompositionInspector: React.FC = () => {
 
   const id = activeComposition.id;
   const isStill = activeComposition.tagName === "Still";
-  // calculateMetadata() overrides the values in the code, so show the
-  // resolved values of the preview instead.
   const resolved = composition?.id === id ? composition : null;
   const metadataIsStatic =
     !activeComposition.hasCalculateMetadata &&

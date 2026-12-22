@@ -3,7 +3,7 @@
 import type { EditorSequencePropChange } from "@remotion/sdk";
 import { resolveCompositionComponent } from "@remotion/codemods";
 import type { SourceFileEdit } from "../project/source-files";
-import { resolvePropsTokens } from "./resolve-props-tokens";
+import { getPreviewInputProps } from "./resolve-props-tokens";
 import React, {
   useCallback,
   useEffect,
@@ -199,16 +199,11 @@ export const Editor: React.FC<{
       activeComposition
         ? {
             compositionId: activeComposition.id,
-            // The override replaces defaultProps, like saving it would.
             inputProps: state.propsOverride
-              ? {
-                  ...Object.fromEntries(
-                    Object.keys(activeComposition.defaultProps ?? {}).map(
-                      (key) => [key, undefined],
-                    ),
-                  ),
-                  ...resolvePropsTokens(state.propsOverride),
-                }
+              ? getPreviewInputProps({
+                  propsOverride: state.propsOverride,
+                  defaultProps: activeComposition.defaultProps,
+                })
               : {},
           }
         : null,

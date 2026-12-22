@@ -24,3 +24,16 @@ export const resolvePropsTokens = (
 
     return value;
   });
+
+export const getPreviewInputProps = ({
+  propsOverride,
+  defaultProps,
+}: {
+  propsOverride: Record<string, unknown>;
+  defaultProps: Record<string, unknown> | null;
+}): Record<string, unknown> => ({
+  ...Object.fromEntries(
+    Object.keys(defaultProps ?? {}).map((key) => [key, undefined]),
+  ),
+  ...resolvePropsTokens(propsOverride),
+});

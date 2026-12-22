@@ -1,5 +1,17 @@
 import { expect, test } from "bun:test";
-import { resolvePropsTokens } from "./resolve-props-tokens";
+import {
+  getPreviewInputProps,
+  resolvePropsTokens,
+} from "./resolve-props-tokens";
+
+test("Preview leaves out defaultProps that the override removes, like Save", () => {
+  expect(
+    getPreviewInputProps({
+      propsOverride: { color: "red", image: "remotion-file:logo.png" },
+      defaultProps: { title: "Hello", color: "blue" },
+    }),
+  ).toStrictEqual({ title: undefined, color: "red", image: "/logo.png" });
+});
 
 test("turns file and date tokens into values for the composition", () => {
   expect(
