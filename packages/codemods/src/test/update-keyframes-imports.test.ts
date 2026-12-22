@@ -103,7 +103,11 @@ export const Scene = () => <Sequence from={30} playbackRate={1}><div /></Sequenc
 });
 
 test('pasted keyframes with converted frames need the syntax that they were converted for', () => {
-	const paste = (value: string, isCallback: boolean) => {
+	const paste = (
+		value: string,
+		isCallback: boolean | undefined,
+		callbackFrames: number[] | null = [40, 50],
+	) => {
 		const input = `import {interpolate, Interactive, useCurrentFrame} from 'remotion';
 export const Example = () => {
 	const frame = useCurrentFrame();
@@ -121,7 +125,7 @@ export const Example = () => {
 						operation: {
 							type: 'paste',
 							isCallback,
-							callbackFrames: [40, 50],
+							callbackFrames,
 							keyframeDisplayOffset: 0,
 							keyframePlaybackRate: 1,
 							keyframes: [
@@ -148,6 +152,14 @@ export const Example = () => {
 	);
 	expect(paste(expression, true)).toThrow('The keyframe syntax changed');
 	expect(paste(callback, false)).toThrow('The keyframe syntax changed');
+
+	expect(paste('opacity={1}', undefined, null)()).toContain(
+		'interpolate(frame, [30, 35], [0, 1]',
+	);
+	expect(paste(callback, undefined)()).toContain(
+		'interpolate(f, [0, 10, 40, 50], [0, 1, 0, 1]',
+	);
+	expect(paste(expression, undefined)).toThrow('The keyframe syntax changed');
 });
 
 test('adds missing interpolate and useCurrentFrame imports when converting static prop', () => {
