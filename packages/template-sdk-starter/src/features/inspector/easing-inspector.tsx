@@ -49,6 +49,7 @@ const BezierFields: React.FC<EasingFieldsProps<BezierEasing>> = ({
       ariaLabel={label}
       unit={label}
       value={easing[key]}
+      fallbackValue={null}
       {...(key.startsWith("x") ? x : y)}
       step={0.01}
       onLiveChange={(value) => onPreview({ ...easing, [key]: value })}
@@ -85,6 +86,7 @@ const SpringFields: React.FC<EasingFieldsProps<SpringEasing>> = ({
       <NumberField
         ariaLabel={label}
         value={easing[key]}
+        fallbackValue={null}
         min={timelineKeyframeEasingLimits.spring[key].min}
         max={timelineKeyframeEasingLimits.spring[key].max}
         step={timelineKeyframeEasingLimits.spring[key].step}
@@ -194,6 +196,7 @@ const InterpolationSettings: React.FC<{ readonly prop: KeyframedProp }> = ({
         <NumberField
           ariaLabel="Posterize"
           value={settings.posterize}
+          fallbackValue={null}
           placeholder="Every frame"
           unit="frames"
           min={0}
