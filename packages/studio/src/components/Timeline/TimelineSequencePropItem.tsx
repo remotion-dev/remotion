@@ -1,4 +1,8 @@
-import {getEditorPropEdit, getEditorPropReset} from '@remotion/sdk';
+import {
+	getEditorKeyframeValueChange,
+	getEditorPropEdit,
+	getEditorPropReset,
+} from '@remotion/sdk';
 import {
 	isSchemaFieldHoldOnly,
 	isSchemaFieldKeyframable,
@@ -350,6 +354,7 @@ type TimelineSequenceKeyframedValueBaseProps = {
 	readonly field: SchemaFieldInfo;
 	readonly fileName: string;
 	readonly nodePath: SequencePropsSubscriptionKey;
+	readonly nodePathInfo: SequenceNodePathInfo;
 	readonly schema: InteractivitySchema;
 	readonly propStatus: CanUpdateSequencePropStatusKeyframed;
 };
@@ -445,7 +450,7 @@ const TimelineSequenceKeyframedValueAtCurrentFrame: React.FC<
 const TimelineSequenceKeyframedValueUnmemoized: React.FC<
 	TimelineSequenceKeyframedValueProps
 > = (props) => {
-	const {field, fileName, nodePath, schema, propStatus} = props;
+	const {field, fileName, nodePath, nodePathInfo, schema, propStatus} = props;
 	const {getDragOverrides} = useContext(
 		Internals.VisualModeDragOverridesContext,
 	);
@@ -467,9 +472,18 @@ const TimelineSequenceKeyframedValueUnmemoized: React.FC<
 				return Promise.reject(new Error('Not connected to studio server'));
 			}
 
+			const change = getEditorKeyframeValueChange({
+				nodePathInfo,
+				effectIndex: null,
+				schema,
+				key: field.key,
+				propStatus,
+				sourceFrame: frame,
+				value,
+			});
 			const preview = takePreview();
 			const currentNodePath = preview.getNodePath(nodePath);
-			if (currentNodePath === null) {
+			if (currentNodePath === null || change === null) {
 				preview.cancel();
 				return Promise.resolve();
 			}
@@ -479,8 +493,8 @@ const TimelineSequenceKeyframedValueUnmemoized: React.FC<
 				field.key,
 				Internals.makeKeyframedDragOverride({
 					status: propStatus,
-					frame,
-					value,
+					frame: change.operation.frame,
+					value: change.operation.value,
 					defaultEasing: isSchemaFieldHoldOnly({schema, key: field.key})
 						? {type: 'step1'}
 						: undefined,
@@ -493,8 +507,8 @@ const TimelineSequenceKeyframedValueUnmemoized: React.FC<
 						fileName,
 						nodePath: currentNodePath,
 						fieldKey: field.key,
-						sourceFrame: frame,
-						value,
+						sourceFrame: change.operation.frame,
+						value: change.operation.value,
 						schema,
 					},
 				],
@@ -524,6 +538,7 @@ const TimelineSequenceKeyframedValueUnmemoized: React.FC<
 			field.key,
 			fileName,
 			nodePath,
+			nodePathInfo,
 			schema,
 			propStatus,
 			takePreview,
@@ -865,6 +880,7 @@ export const TimelineSequencePropItem: React.FC<{
 			field={field}
 			fileName={validatedLocation.source}
 			nodePath={nodePath}
+			nodePathInfo={nodePathInfo}
 			schema={schema}
 			propStatus={propStatus}
 			keyframeDisplayOffset={keyframeDisplayOffset}

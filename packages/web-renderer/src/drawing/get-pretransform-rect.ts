@@ -67,7 +67,11 @@ type Point = {x: number; y: number};
 
 // When the viewport crosses the horizon, its inverse has no finite bounds.
 // Clip the finite source in homogeneous coordinates before dividing by w.
-const visibleSource = (source: DOMRect, target: DOMRect, matrix: DOMMatrix) => {
+export const visibleSource = (
+	source: DOMRect,
+	target: DOMRect,
+	matrix: DOMMatrix,
+) => {
 	const x = (p: Point) => matrix.m11 * p.x + matrix.m21 * p.y + matrix.m41;
 	const y = (p: Point) => matrix.m12 * p.x + matrix.m22 * p.y + matrix.m42;
 	const w = (p: Point) => matrix.m14 * p.x + matrix.m24 * p.y + matrix.m44;

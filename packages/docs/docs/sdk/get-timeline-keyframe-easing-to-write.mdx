@@ -1,0 +1,58 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-get-timeline-keyframe-easing-to-write.png
+title: getTimelineKeyframeEasingToWrite()
+crumb: '@remotion/sdk'
+---
+
+# getTimelineKeyframeEasingToWrite()
+
+Returns an easing as the [Remotion Studio](/docs/studio) writes it into the code: the values of a bezier and of a spring are clamped to [`timelineKeyframeEasingLimits`](/docs/sdk/timeline-keyframe-easing-limits) and rounded, and a bezier whose control points lie on the diagonal becomes linear.
+
+:::warning
+
+_Experimental API_: This package is not stable. Its public API may change without a major version bump.
+
+:::
+
+```ts twoslash title="write-easing.ts"
+// @moduleResolution: bundler
+import {getTimelineKeyframeEasingToWrite} from '@remotion/sdk';
+// ---cut---
+getTimelineKeyframeEasingToWrite({
+  type: 'bezier',
+  x1: 0.123456,
+  y1: 4,
+  x2: 0.5,
+  y2: 1,
+}); // {type: 'bezier', x1: 0.1235, y1: 3, x2: 0.5, y2: 1}
+
+getTimelineKeyframeEasingToWrite({
+  type: 'bezier',
+  x1: 0.3,
+  y1: 0.3,
+  x2: 0.8,
+  y2: 0.8,
+}); // {type: 'linear'}
+```
+
+Pass the result to [`getEditorKeyframeEasingChange()`](/docs/sdk/get-editor-keyframe-easing-change).
+
+## Parameters
+
+### easing
+
+An `EditorKeyframeEasing`.
+
+## Return value
+
+An `EditorKeyframeEasing`. Bezier control points are rounded to 4 decimal places. Spring values are rounded to the `decimalPlaces` of the limits, and a value that is not a finite number gets the `default` of the limits. Linear and hold are returned unchanged.
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs="" bun="" serverlessFunctions="" clientSideRendering={false} serverSideRendering player studio="" hideServers />
+
+## See also
+
+- [`getTimelineKeyframeEasingFields()`](/docs/sdk/get-timeline-keyframe-easing-fields)
+- [`timelineKeyframeEasingLimits`](/docs/sdk/timeline-keyframe-easing-limits)
+- [`getEditorKeyframeEasingChange()`](/docs/sdk/get-editor-keyframe-easing-change)

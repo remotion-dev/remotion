@@ -216,9 +216,9 @@ export const ExpertsPageContent: React.FC<ExpertsPageProps> = ({Link}) => {
 					They appear in random order.{' '}
 				</p>
 				<p className="experts-tagline">
-					<a href="mailto:hi@remotion.dev?subject=Remotion+Experts+directory">
-						<strong>Are you available for hire? Let us know!</strong>
-					</a>
+					<Link href="/experts/apply">
+						<strong>Apply to become a Remotion Expert</strong>
+					</Link>
 				</p>
 
 				<div style={infoCard}>
