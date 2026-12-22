@@ -2578,6 +2578,8 @@ export const processNode = async ({
 	// Chromium aligns the layout origin before applying transforms. Snap
 	// the rounded fill and its pivot together, preserving CSS translation.
 	const snapRounded =
+		inherited.x === 0 &&
+		inherited.y === 0 &&
 		scale === 1 &&
 		computedStyle.transform !== 'none' &&
 		totalMatrix.is2D &&
