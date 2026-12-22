@@ -52,6 +52,7 @@ export type MediaSeekIntent =
 	| null;
 
 type StartupTiming = {
+	readonly ramp: MediaTiming | null;
 	readonly sequenceOffset: number;
 	readonly sequenceDurationInFrames: number;
 	readonly trimBefore: number | undefined;
@@ -465,6 +466,7 @@ export class MediaPlayer {
 		if (this.tagType !== 'video') return;
 		const previous = this.initialVideoTarget;
 		const current = previous ?? {
+			ramp: this.ramp,
 			sequenceOffset: this.sequenceOffset,
 			sequenceDurationInFrames: this.sequenceDurationInFrames,
 			fps: this.fps,
@@ -476,6 +478,7 @@ export class MediaPlayer {
 			loop: this.loop,
 		};
 		const sameTiming =
+			current.ramp === timing.ramp &&
 			current.sequenceOffset === timing.sequenceOffset &&
 			current.sequenceDurationInFrames === timing.sequenceDurationInFrames &&
 			current.globalPlaybackRate === timing.globalPlaybackRate &&
@@ -616,6 +619,7 @@ export class MediaPlayer {
 				// Update it before the first iterator starts at the new rate.
 				this.toneFrequency = target.toneFrequency;
 				this.audioIteratorManager?.setToneFrequency(target.toneFrequency);
+				this.ramp = target.ramp;
 				this.playbackRate = target.playbackRate;
 				this.globalPlaybackRate = target.globalPlaybackRate;
 				this.fps = target.fps;

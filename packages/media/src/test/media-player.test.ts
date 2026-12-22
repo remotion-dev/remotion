@@ -1167,6 +1167,7 @@ test.each([
 		try {
 			const opening = player.initialize(0, true, 1, 0);
 			player.updateInitialVideoTime(2, 1, false, {
+				ramp: null,
 				sequenceOffset: 0,
 				sequenceDurationInFrames: 300,
 				trimBefore: undefined,
@@ -1188,6 +1189,59 @@ test.each([
 	},
 );
 
+test('uses the latest playback mapping when seeking before metadata loads', async () => {
+	const player = makeAudioPlayer(null, null, 'video', {
+		src: '/bigbuckbunny.mp4',
+		trimAfter: 90,
+		playbackRate: 2,
+		canvas: document.createElement('canvas'),
+		onVideoFrameCallback: null,
+	});
+	try {
+		const opening = player.initialize(0, true, 1, 0);
+		player.updateInitialVideoTime(4, 1, false, {
+			sequenceOffset: 0,
+			sequenceDurationInFrames: 300,
+			trimBefore: undefined,
+			trimAfter: 90,
+			playbackRate: 1,
+			toneFrequency: 1,
+			fps: 30,
+			globalPlaybackRate: 1,
+			loop: false,
+			ramp: {
+				fps: 30,
+				origin: 0,
+				timelineOrigin: 0,
+				pitchedAudioRange: null,
+				firstVisible: 0,
+				durationInFrames: 300,
+				positionAt: (frame) =>
+					Internals.getPlaybackState({
+						frame,
+						startsAt: 0,
+						playbackRate: () => 0.5,
+						behavior: 'repeat',
+						loopDuration: null,
+					}),
+				pitchAt: () => 1,
+				getWindows: () => [],
+				requiresAudioWindows: true,
+				dynamicPitch: false,
+				dynamic: true,
+				needsDuration: false,
+			},
+		});
+		expect((await opening).type).toBe('success');
+		expect(player.videoIteratorManager!.getPlainFrameTime(null)).toBeCloseTo(
+			2,
+			1,
+		);
+	} finally {
+		await player.dispose();
+	}
+});
+
 test('startup seek after the first read remains a discontinuity until applied', async () => {
 	const player = makeAudioPlayer(null, null, 'video');
 	try {
@@ -1196,6 +1250,7 @@ test('startup seek after the first read remains a discontinuity until applied', 
 		const seek = vi.spyOn(manager, 'seek');
 		// The first read has finished but React has not committed the ready state.
 		player.updateInitialVideoTime(2, 1, true, {
+			ramp: null,
 			sequenceOffset: 0,
 			sequenceDurationInFrames: 300,
 			trimBefore: undefined,
@@ -1207,6 +1262,7 @@ test('startup seek after the first read remains a discontinuity until applied', 
 			trimAfter: undefined,
 		});
 		player.updateInitialVideoTime(2 + 1 / 30, 1, true, {
+			ramp: null,
 			sequenceOffset: 0,
 			sequenceDurationInFrames: 300,
 			trimBefore: undefined,
@@ -1278,6 +1334,7 @@ test.each([
 			player.play();
 			const opening = player.initialize(0, false, 1, 0);
 			player.updateInitialVideoTime(2, 1, true, {
+				ramp: null,
 				sequenceOffset: 1,
 				sequenceDurationInFrames: 75,
 				trimBefore: undefined,
