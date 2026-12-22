@@ -17,6 +17,7 @@ import {
 } from '@remotion/studio-shared';
 import type React from 'react';
 import {memo, useContext, useEffect} from 'react';
+import {unstable_batchedUpdates} from 'react-dom';
 import type {VideoConfigValues} from 'remotion';
 import {
 	Internals,
@@ -64,7 +65,11 @@ import {
 	getPasteKeyframeTarget,
 } from './keyframe-clipboard';
 import {saveMultipleEffectProps} from './save-effect-prop';
-import {saveSequenceProps} from './save-sequence-prop';
+import {
+	saveSequenceProps,
+	saveSequencePropsWithResult,
+	type SaveSequencePropChange,
+} from './save-sequence-prop';
 import {
 	getPasteSequencePropTarget,
 	getSequencePropClipboardDataFromSelection,
@@ -83,6 +88,9 @@ import {
 	updateSelectedTimelineEasings,
 	type EasingSelection,
 } from './update-selected-easing';
+import {useClampSequenceTimingValue} from './use-clamp-sequence-timing-value';
+import {usePlaybackRatePreview} from './use-playback-rate-preview';
+import {useSequencePropPreview} from './use-sequence-prop-preview';
 
 const makeClipboardText = (
 	payload:
@@ -763,6 +771,14 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 		OverrideIdToNodePathMappingsRefContext,
 	);
 	const confirm = useConfirmationDialog();
+	const {
+		clampTimingValue,
+		clearTimingLimits,
+		getLoopDurationChange,
+		getLoopToggleError,
+	} = useClampSequenceTimingValue();
+	const {takePreview} = useSequencePropPreview();
+	const {take: takePlaybackRatePreview} = usePlaybackRatePreview();
 
 	useEffect(() => {
 		if (!canSelect || previewServerState.type !== 'connected') {
@@ -1301,32 +1317,126 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 						}
 
 						const {param} = sequencePropResult.data;
-						return saveSequenceProps({
-							changes: sequencePropTarget.targets.map((pasteTarget) => ({
-								fileName: pasteTarget.fileName,
-								nodePath: pasteTarget.nodePath,
-								fieldKey: pasteTarget.fieldKey,
-								value: param.type === 'static' ? param.value : undefined,
-								defaultValue: pasteTarget.defaultValue,
-								schema: pasteTarget.schema,
-								...(param.type === 'keyframed'
-									? {
-											sourceEdit: {
-												type: 'clipboard-param' as const,
-												param,
-											},
-										}
-									: {}),
-							})),
+						const {targets} = sequencePropTarget;
+						for (const {nodePath, fieldKey} of targets) {
+							const loopToggleError = getLoopToggleError(
+								nodePath,
+								fieldKey,
+								param.type === 'static' ? param.value : undefined,
+							);
+							if (loopToggleError !== null) {
+								showNotification(loopToggleError, 4000);
+								return;
+							}
+						}
+
+						const isRetiming =
+							param.type === 'static' && targets[0].fieldKey === 'playbackRate';
+						const changes = targets.flatMap(
+							(pasteTarget): SaveSequencePropChange[] => {
+								if (param.type === 'keyframed') {
+									return [
+										{
+											...pasteTarget,
+											value: undefined,
+											sourceEdit: {type: 'clipboard-param', param},
+										},
+									];
+								}
+
+								const {nodePath, fieldKey, schema} = pasteTarget;
+								const loopStatus = Internals.getPropStatusesCtx(
+									propStatuses,
+									nodePath,
+								)?.loop;
+								const loopDuration =
+									loopStatus?.status === 'static' &&
+									loopStatus.codeValue === true
+										? null
+										: getLoopDurationChange({
+												nodePath,
+												fieldKey,
+												value: param.value,
+												schema,
+											});
+								return [
+									{
+										...pasteTarget,
+										value: clampTimingValue(nodePath, fieldKey, param.value),
+										sourceEdit: isRetiming
+											? {type: 'playback-rate'}
+											: undefined,
+									},
+									...(loopDuration === null
+										? []
+										: [
+												{
+													...pasteTarget,
+													fieldKey: 'durationInFrames',
+													value: loopDuration,
+													defaultValue: null,
+												},
+											]),
+								];
+							},
+						);
+						clearTimingLimits();
+						const saveOptions = {
+							changes,
 							addedKeyframes: null,
 							movedKeyframes: null,
-							setPropStatuses,
 							clientId,
 							actionLabel:
-								sequencePropTarget.targets.length > 1
+								targets.length > 1
 									? 'Paste property onto selected sequences'
 									: 'Paste property',
-						});
+						};
+						if (!isRetiming) {
+							return saveSequenceProps({...saveOptions, setPropStatuses});
+						}
+
+						const retiming = takePlaybackRatePreview(
+							changes.map((change) => ({
+								...change,
+								defaultValue: JSON.parse(change.defaultValue ?? 'null'),
+							})),
+							null,
+						);
+						if (retiming === null) {
+							return;
+						}
+
+						const preview = takePreview();
+						preview.setDragOverridesBatch(
+							changes.map(({nodePath, fieldKey, value}) => ({
+								nodePath,
+								key: fieldKey,
+								value: Internals.makeStaticDragOverride(value),
+							})),
+							setters.updateDragOverridesBatch,
+						);
+						return unstable_batchedUpdates(() => {
+							retiming.commit();
+							return saveSequencePropsWithResult({
+								...saveOptions,
+								setPropStatuses: preview.setPropStatuses,
+							});
+						})
+							.then((response) => {
+								if (response && !response.canUpdate) {
+									throw new Error(
+										'The layer could not be updated. Try the edit again.',
+									);
+								}
+
+								preview.acknowledge(response);
+								retiming.preview.acknowledge(response);
+							})
+							.catch((err) => {
+								preview.fail();
+								retiming.preview.fail();
+								throw err;
+							});
 					}
 
 					const effectPropResult = parseEffectPropClipboardDataResult(text);
@@ -1517,6 +1627,12 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 		setPropStatuses,
 		setters,
 		getSnapshot,
+		clampTimingValue,
+		clearTimingLimits,
+		getLoopDurationChange,
+		getLoopToggleError,
+		takePreview,
+		takePlaybackRatePreview,
 	]);
 
 	return null;
