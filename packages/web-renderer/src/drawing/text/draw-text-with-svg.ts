@@ -1,6 +1,7 @@
 import {resolveLengthPercentage} from '../background-image-rect';
 import {getWiderRectAndExpand} from '../clamp-rect-to-parent-bounds';
 import {getEmbeddedFontStyleForSvg} from '../embed-registered-fonts-in-svg';
+import {hasStackingHintOrAnimation} from '../isolation';
 import {serializeSvg, xmlControls} from '../turn-svg-into-drawable';
 import {withScaffoldVisible} from '../with-scaffold-visible';
 import {parseTextShadow} from './parse-text-shadow';
@@ -120,7 +121,7 @@ const copyRuns = (
 			// Vertical runs rely on this capture even when an inline effect
 			// cannot be reproduced. The word painter only handles horizontal text.
 			(horizontal && style.backdropFilter && style.backdropFilter !== 'none') ||
-			(horizontal && style.willChange !== 'auto') ||
+			(horizontal && hasStackingHintOrAnimation(child, style)) ||
 			style.mixBlendMode !== 'normal' ||
 			style.maskImage !== 'none' ||
 			style.clipPath !== 'none' ||
