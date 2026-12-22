@@ -197,7 +197,7 @@ type ExtractFrameReturnType = Awaited<ReturnType<typeof extractFrameInternal>>;
 export const extractFrame = (
 	params: ExtractFrameParams,
 ): Promise<ExtractFrameReturnType> => {
-	return params.mediaCache.queueFrameExtraction(() =>
+	return params.mediaCache.queueFrameExtraction(params.src, () =>
 		extractFrameInternal(params),
 	);
 };

@@ -19,6 +19,54 @@ export const makeMediaCache = (isSparseFrameRender: boolean) => {
 		src: string;
 		resume: (() => void) | null;
 	}>();
+	// Only work behind the waiting source in the same serialized queue
+	// depends on that download. Frame and audio queues advance independently.
+	const pendingFrames = new Set<{src: string}>();
+	const pendingAudio = new Set<{src: string}>();
+	const waitingSources = () => {
+		const waiting = new Set(activeWaitsBySource.keys());
+		for (const queue of [pendingFrames, pendingAudio]) {
+			const first = queue.values().next().value;
+			if (first && activeWaitsBySource.has(first.src)) {
+				for (const item of queue) waiting.add(item.src);
+			}
+		}
+
+		return waiting;
+	};
+
+	const updateTimeouts = () => {
+		const waiting = waitingSources();
+		for (const entry of renderHandles) {
+			if (waiting.has(entry.src)) {
+				entry.resume ??= Internals.suspendDelayRenderTimeout(
+					entry.scope,
+					entry.handle,
+				);
+			} else if (entry.resume) {
+				entry.resume();
+				entry.resume = null;
+			}
+		}
+	};
+
+	const makeExtractionQueue = (pending: Set<{src: string}>) => {
+		const enqueue = makeSerializedQueue();
+		return <T>(src: string, extract: () => Promise<T>) => {
+			const item = {src};
+			pending.add(item);
+			if (activeWaitsBySource.size) updateTimeouts();
+			return enqueue(async () => {
+				try {
+					return await extract();
+				} finally {
+					pending.delete(item);
+					if (activeWaitsBySource.size) updateTimeouts();
+				}
+			});
+		};
+	};
+
 	const managers: {
 		keyframeManager: ReturnType<typeof makeKeyframeManager>;
 		audioManager: ReturnType<typeof makeAudioManager>;
@@ -58,21 +106,7 @@ export const makeMediaCache = (isSparseFrameRender: boolean) => {
 					activeWaitsBySource.delete(src);
 				}
 
-				for (const entry of renderHandles) {
-					if (entry.src !== src) {
-						continue;
-					}
-
-					if (next > 0 && entry.resume === null) {
-						entry.resume = Internals.suspendDelayRenderTimeout(
-							entry.scope,
-							entry.handle,
-						);
-					} else if (next <= 0 && entry.resume !== null) {
-						entry.resume();
-						entry.resume = null;
-					}
-				}
+				updateTimeouts();
 			},
 		}),
 	};
@@ -82,8 +116,8 @@ export const makeMediaCache = (isSparseFrameRender: boolean) => {
 		audioManager: audioManagerInstance,
 		getDecodedCacheStats,
 	} = managers;
-	const queueFrameExtraction = makeSerializedQueue();
-	const queueAudioExtraction = makeSerializedQueue();
+	const queueFrameExtraction = makeExtractionQueue(pendingFrames);
+	const queueAudioExtraction = makeExtractionQueue(pendingAudio);
 	let disposed = false;
 
 	return {
@@ -138,7 +172,7 @@ export const makeMediaCache = (isSparseFrameRender: boolean) => {
 				handle,
 				src,
 				resume:
-					(activeWaitsBySource.get(src) ?? 0) > 0
+					activeWaitsBySource.size && waitingSources().has(src)
 						? Internals.suspendDelayRenderTimeout(scope, handle)
 						: null,
 			};

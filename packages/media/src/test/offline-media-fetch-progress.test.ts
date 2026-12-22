@@ -224,3 +224,77 @@ test.each([false, true])(
 		mediaCache.dispose('error');
 	},
 );
+
+test.each(['queueFrameExtraction', 'queueAudioExtraction'] as const)(
+	'%s suspends a blocked source only while the download holds the queue',
+	async (name) => {
+		vi.useFakeTimers();
+		const suspended = new Set<number>();
+		vi.spyOn(Internals, 'suspendDelayRenderTimeout').mockImplementation(
+			(_scope, handle) => {
+				suspended.add(handle);
+				return () => {
+					suspended.delete(handle);
+				};
+			},
+		);
+		const stream =
+			Promise.withResolvers<ReadableStreamDefaultController<Uint8Array>>();
+		vi.stubGlobal('fetch', () =>
+			Promise.resolve(
+				new Response(
+					new ReadableStream<Uint8Array>({
+						start(controller) {
+							stream.resolve(controller);
+							controller.enqueue(new Uint8Array([1]));
+						},
+					}),
+					{status: 206},
+				),
+			),
+		);
+		const cache = makeMediaCache(false);
+		const scope = {} as Parameters<typeof cache.trackRenderHandle>[0];
+		const src = 'https://example.com/remote.mp4';
+		const first = Promise.withResolvers<void>();
+		const running = cache[name](src, () => first.promise);
+		cache.trackRenderHandle(scope, 1, src);
+		cache.trackRenderHandle(scope, 2, 'cached');
+		cache.trackRenderHandle(scope, 3, 'independent');
+		const lease = cache.sinkManager.acquireSink({
+			src,
+			logLevel: 'error',
+			credentials: undefined,
+			requestInit: undefined,
+			maxCacheSize: Infinity,
+		});
+		try {
+			await vi.advanceTimersByTimeAsync(0);
+			expect([...suspended]).toEqual([1]);
+			const queued = cache[name]('cached', () => Promise.resolve());
+			const other =
+				name === 'queueFrameExtraction'
+					? cache.queueAudioExtraction
+					: cache.queueFrameExtraction;
+			await other('independent', () => Promise.resolve());
+			expect([...suspended]).toEqual([1, 2]);
+			cache.trackRenderHandle(scope, 4, 'cached');
+			expect([...suspended]).toEqual([1, 2, 4]);
+			await vi.advanceTimersByTimeAsync(5100);
+			expect(suspended.size).toBe(0);
+			(await stream.promise).enqueue(new Uint8Array([2]));
+			await vi.advanceTimersByTimeAsync(0);
+			expect([...suspended]).toEqual([1, 2, 4]);
+			first.reject(new Error('decode failed'));
+			await expect(running).rejects.toThrow('decode failed');
+			await queued;
+			expect([...suspended]).toEqual([1]);
+		} finally {
+			first.resolve();
+			lease[Symbol.dispose]();
+			cache.dispose('error');
+		}
+
+		expect(suspended.size).toBe(0);
+	},
+);

@@ -308,7 +308,7 @@ const extractAudioInternal = async ({
 export const extractAudio = (
 	params: ExtractAudioParams,
 ): Promise<ExtractAudioReturnType> => {
-	return params.mediaCache.queueAudioExtraction(() =>
+	return params.mediaCache.queueAudioExtraction(params.src, () =>
 		extractAudioInternal(params),
 	);
 };
