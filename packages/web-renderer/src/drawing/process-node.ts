@@ -393,6 +393,7 @@ const getTexturePlacement = (
 		precompositing.needsFilterPrecompositing?.includes('url(') ||
 		// A flat child inside a projected surface still uses the plane’s pixel grid.
 		(!origin &&
+			totalMatrix.m34 === 0 &&
 			totalMatrix.m14 === 0 &&
 			totalMatrix.m24 === 0 &&
 			totalMatrix.m13 === 0 &&
@@ -505,8 +506,19 @@ export const processNode = async ({
 	textMeasurement: TextMeasurement | null;
 }): Promise<ProcessNodeReturnValue> => {
 	const preserve3d = !isolatedElements.has(element) && preserves3d(element);
+	const projectedSvg =
+		element instanceof SVGSVGElement &&
+		internalState.projectedOrigin?.root === rootElement
+			? internalState.projectedOrigin
+			: null;
 	using transforms = calculateTransforms({
-		layoutTranslation: internalState.layoutTranslation,
+		layoutTranslation: projectedSvg
+			? {
+					...internalState.layoutTranslation,
+					x: projectedSvg.x,
+					y: projectedSvg.y,
+				}
+			: internalState.layoutTranslation,
 		filterHandled: internalState.filteredLayer === element,
 		textMeasurement,
 		element,

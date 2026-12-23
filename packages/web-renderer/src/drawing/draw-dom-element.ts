@@ -503,6 +503,7 @@ export const canSnapCover = ({
  * Draw an image or canvas element using the object-fit CSS property.
  */
 const drawReplacedElement = async ({
+	projectedOrigin,
 	snappedCover,
 	canvasLayout,
 	parentZoom,
@@ -513,6 +514,7 @@ const drawReplacedElement = async ({
 	computedStyle,
 	contextToDraw,
 }: {
+	projectedOrigin: InternalState['projectedOrigin'];
 	snappedCover: boolean;
 	canvasLayout: DOMRect | null;
 	parentZoom: boolean | null;
@@ -617,16 +619,27 @@ const drawReplacedElement = async ({
 		((parentZoom && drawable.parentElement?.childNodes.length === 1) ||
 			fitSize.width !== dimensions.width ||
 			fitSize.height !== dimensions.height);
+	// The DOM still reports viewport coordinates after the plane has been
+	// aligned. Snap the fitted edges relative to the texture being painted.
+	let snapOrigin: Pick<DOMRect, 'left' | 'top'> | null = null;
+	if (snappedCover) snapOrigin = dimensions;
+	else if (
+		(chromiumCanvas && needsSnapOrigin) ||
+		snapFirefoxCanvas ||
+		snapImage
+	) {
+		const box = drawable.getBoundingClientRect();
+		snapOrigin = projectedOrigin
+			? {left: box.left - projectedOrigin.x, top: box.top - projectedOrigin.y}
+			: box;
+	}
+
 	const result = calculateObjectFit({
 		visibleOverflow: getVisibleOverflow(computedStyle, userAgent),
 		quantizePosition: snapImage,
 		objectFit,
 		objectPosition: computedStyle.objectPosition,
-		snapOrigin: snappedCover
-			? dimensions
-			: (chromiumCanvas && needsSnapOrigin) || snapFirefoxCanvas || snapImage
-				? drawable.getBoundingClientRect()
-				: null,
+		snapOrigin,
 		containerSize: {
 			width: fitSize.width,
 			height: fitSize.height,
@@ -851,7 +864,7 @@ const drawReplacedElement = async ({
 
 export const drawDomElement = (
 	node: HTMLElement | SVGElement,
-	{visibility, imageCropBuffer}: InternalState,
+	{visibility, imageCropBuffer, projectedOrigin}: InternalState,
 	snappedCover: boolean,
 	canvasLayout: DOMRect | null,
 	parentZoom: boolean | null,
@@ -884,6 +897,7 @@ export const drawDomElement = (
 		if (node instanceof HTMLImageElement || node instanceof HTMLCanvasElement) {
 			try {
 				await drawReplacedElement({
+					projectedOrigin,
 					snappedCover,
 					canvasLayout,
 					parentZoom,
