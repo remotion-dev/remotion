@@ -8,8 +8,6 @@ import {
 	type TimelineLayerMoveResult,
 	type TimelineLayerTrim,
 	type TimelineLayerTrimResult,
-	type TimelineSequenceDurationDragTarget,
-	type TimelineSequenceMediaDurationDragLimits,
 	type TimelineSequenceTimingLimits,
 	type TimelineTrimLimitReason,
 } from '@remotion/sdk';
@@ -86,7 +84,6 @@ import {createTrackMove} from './track-drop';
 const {
 	getEffectiveSequenceTimingValues,
 	getParentClock,
-	getTimelineSequenceDurationDragTargets,
 	getTimelineSequenceDurationDragValue,
 	getTimelineSequenceEndFieldValue,
 	getTimelineSequenceNaturalDuration,
@@ -104,6 +101,32 @@ const {
 }: typeof EditorInternals = EditorInternals;
 
 type ParentClock = ReturnType<typeof getParentClock>;
+
+export type TimelineSequenceDurationDragTarget = NonNullable<
+	ReturnType<typeof EditorInternals.getTimelineSequenceDurationDragTargets>
+>[number];
+
+const getTimelineSequenceDurationDragTargets = (
+	options: Omit<
+		Parameters<
+			typeof EditorInternals.getTimelineSequenceDurationDragTargets
+		>[0],
+		'getMediaDurationInSeconds'
+	>,
+): TimelineSequenceDurationDragTarget[] | null =>
+	EditorInternals.getTimelineSequenceDurationDragTargets({
+		...options,
+		getMediaDurationInSeconds: getCachedMediaDurationInSeconds,
+	});
+
+export type TimelineSequenceMediaDurationDragLimits = NonNullable<
+	ReturnType<
+		NonNullable<
+			Parameters<typeof getTimelineLayerTrim>[0]['getMediaDurationDragLimits']
+		>
+	>
+>;
+
 type DragOverrideUpdate = {
 	readonly nodePath: SequencePropsSubscriptionKey;
 	readonly key: string;
@@ -119,10 +142,11 @@ export type TimelineSequenceLeftEdgeDragMode =
 	| 'head-trim'
 	| 'rolling';
 
-export const TimelineSequenceMediaDurationDragLimitsContext =
-	React.createContext<React.RefObject<
-		Map<string, TimelineSequenceMediaDurationDragLimits | null>
-	> | null>(null);
+export const TimelineSequenceMediaDurationDragLimitsContext: React.Context<React.RefObject<
+	Map<string, TimelineSequenceMediaDurationDragLimits | null>
+> | null> = React.createContext<React.RefObject<
+	Map<string, TimelineSequenceMediaDurationDragLimits | null>
+> | null>(null);
 
 export const TimelineSequenceMediaDurationDragLimitsProvider: React.FC<{
 	readonly children: React.ReactNode;
@@ -799,7 +823,6 @@ export const getTimelineSequenceLeftEdgeDragTargets = ({
 						tracks,
 						propStatuses,
 						timelineDurationInFrames,
-						getMediaDurationInSeconds: getCachedMediaDurationInSeconds,
 					})?.[0] ?? null;
 				if (!ripplePrevious) {
 					return null;
@@ -1143,7 +1166,6 @@ export const getTimelineSequenceRollingEditTargets = ({
 					tracks,
 					propStatuses,
 					timelineDurationInFrames,
-					getMediaDurationInSeconds: getCachedMediaDurationInSeconds,
 				})?.[0],
 		);
 		const [outgoing, incoming] = durations;
@@ -1244,7 +1266,6 @@ export const getTimelineSequenceRollingEditTargets = ({
 		tracks,
 		propStatuses,
 		timelineDurationInFrames,
-		getMediaDurationInSeconds: getCachedMediaDurationInSeconds,
 	})?.[0];
 	if (
 		!right ||

@@ -126,10 +126,6 @@ export {
 	getTimelineSequenceDurationDragValue,
 	getTimelineSequenceEndFieldValue,
 } from './timeline-layer-trim';
-export type {
-	TimelineSequenceDurationDragTarget,
-	TimelineSequenceMediaDurationDragLimits,
-} from './timeline-layer-trim';
 export {
 	getKeyframedSequenceDragTargets,
 	isKeyframeInSequenceSource,
