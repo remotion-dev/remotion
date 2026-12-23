@@ -278,7 +278,9 @@ const GradientLayers = () => {
 			/>
 			<div
 				style={{
-					backgroundImage: `conic-gradient(at ${x}% 50%, #ffba35 35%, #162651 0deg)`,
+					backgroundColor:
+						frame === 0 ? 'oklch(0.6 0.2 20)' : 'color(srgb 0.2 0.4 0.6)',
+					backgroundImage: `conic-gradient(at ${x}% 50%, #ffba35 35%, ${frame === 0 ? '#162651' : 'transparent'} 0deg)`,
 				}}
 			/>
 			<div

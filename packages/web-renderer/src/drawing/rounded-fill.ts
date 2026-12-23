@@ -143,7 +143,7 @@ export const drawRoundedFill = async ({
 		style.backdropFilter !== 'none' ||
 		style.maskImage !== 'none' ||
 		style.mixBlendMode !== 'normal' ||
-		!/^rgba?\(/.test(fill.backgroundColor) ||
+		(!conic && !/^rgba?\(/.test(fill.backgroundColor)) ||
 		(!conic && ![width, height, left, top].every(Number.isInteger)) ||
 		(!background &&
 			!needsCssGradient(fill.backgroundImage) &&
