@@ -157,13 +157,15 @@ test('closes the decoded frame when onVideoFrame throws', async ({
 	expect(close).toHaveBeenCalledTimes(1);
 });
 
-for (const mode of [
-	'plain',
-	'nested',
-	'frame callback',
-	'effect',
-	'visible overflow',
-	'fixed background',
+for (const {mode, cap = {width: 64}, expected} of [
+	{mode: 'plain', expected: [64, 36]},
+	{mode: 'height only', cap: {height: 35}, expected: [62, 35]},
+	{mode: 'both limits', cap: {width: 64, height: 27}, expected: [48, 27]},
+	{mode: 'nested'},
+	{mode: 'frame callback'},
+	{mode: 'effect'},
+	{mode: 'visible overflow'},
+	{mode: 'fixed background'},
 ]) {
 	test(`frame cap preserves fitting for ${mode} video`, async (t) => {
 		const nested = mode === 'nested';
@@ -186,7 +188,7 @@ for (const mode of [
 					objectFit={mode === 'visible overflow' ? 'cover' : undefined}
 					onVideoFrame={mode === 'frame callback' ? onFrame : undefined}
 					effects={mode === 'effect' ? [invert()] : undefined}
-					maxCanvasSinkFrameSize={{width: 64}}
+					maxCanvasSinkFrameSize={cap}
 					style={{
 						width: 432,
 						height: 300,
@@ -225,11 +227,9 @@ for (const mode of [
 		const canvas = (draw.mock.contexts as HTMLCanvasElement[]).find((c) =>
 			c.classList.contains('capped-video'),
 		)!;
-		expect([canvas.width, canvas.height]).toEqual(
-			mode === 'plain' ? [64, 36] : [128, 72],
-		);
+		expect([canvas.width, canvas.height]).toEqual(expected ?? [128, 72]);
 		expect(Internals.videoCanvasFrameSizes.get(canvas)).toEqual(
-			mode === 'plain' ? {width: 128, height: 72} : undefined,
+			expected ? {width: 128, height: 72} : undefined,
 		);
 		if (mode === 'frame callback') expect(onFrame).toHaveBeenCalled();
 	});
