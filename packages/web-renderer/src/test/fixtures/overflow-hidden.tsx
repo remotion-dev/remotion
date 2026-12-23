@@ -3,21 +3,31 @@ import {AbsoluteFill, useCurrentFrame} from 'remotion';
 
 const Component: React.FC = () => {
 	const frame = useCurrentFrame();
-	if (frame === 1 || frame === 2) {
+	if (frame >= 1 && frame <= 4) {
+		const fractional = frame % 2 === 1;
 		return (
 			<AbsoluteFill style={{backgroundColor: '#152344'}}>
 				<div
 					style={{
 						position: 'absolute',
-						left: frame === 1 ? 23.625 : 24,
-						top: frame === 1 ? 39.375 : 39,
+						left: fractional ? 23.625 : 24,
+						top: fractional ? 39.375 : 39,
 						width: 152,
 						height: 122,
 						borderRadius: 24,
+						boxSizing: 'border-box',
+						border: frame >= 3 ? '2px dashed white' : undefined,
 						overflow: 'hidden',
 					}}
 				>
-					<AbsoluteFill style={{backgroundColor: '#559999'}} />
+					<AbsoluteFill
+						style={{
+							backgroundColor: '#559999',
+							...(frame >= 3
+								? {left: -10, top: -10, width: 180, height: 150}
+								: {}),
+						}}
+					/>
 				</div>
 			</AbsoluteFill>
 		);

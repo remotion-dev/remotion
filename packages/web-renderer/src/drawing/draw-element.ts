@@ -289,6 +289,21 @@ export const drawElement = async ({
 		!hasCssTransform
 	)
 		rect = snapGradientBox(rect);
+	const matchCanvas = encloseCanvas && !decorated;
+	// Snap in layout space before painting. The border, background and
+	// overflow clip need the same edges even when the border is dashed.
+	if (
+		computedStyle.overflow === 'hidden' &&
+		computedStyle.borderRadius !== '0px' &&
+		!hasCssTransform &&
+		scale === 1 &&
+		!matchCanvas &&
+		/Chrome\/|Chromium\//.test(navigator.userAgent) &&
+		![rect.left, rect.top, rect.right, rect.bottom].every(Number.isInteger)
+	) {
+		rect = snapGradientBox(rect);
+	}
+
 	let borderBox = rect;
 	let blurred =
 		internalState.backdropRoot?.element === element &&
@@ -830,7 +845,6 @@ export const drawElement = async ({
 	let overflowRect = rect;
 	// A software canvas and its backing share the same pixel centers.
 	// Accelerated canvases supply their own fractional edge coverage.
-	const matchCanvas = encloseCanvas && !decorated;
 	const hardCanvas = matchCanvas && hasHardImageEdges();
 	if (!hidden && !paintedRoundedFill && !shadowBox) {
 		// Rounded backdrops already include the shadow on their foreground layer.
@@ -1042,25 +1056,6 @@ export const drawElement = async ({
 			context.getTransform(),
 			hardCanvas,
 		);
-	}
-
-	// Blink snaps the overflow edge in layout space, as it does the fill.
-	// Keep fractional transforms and scroll offsets outside that rounding.
-	if (
-		computedStyle.overflow === 'hidden' &&
-		computedStyle.borderRadius !== '0px' &&
-		!hasCssTransform &&
-		scale === 1 &&
-		!matchCanvas &&
-		/Chrome\/|Chromium\//.test(navigator.userAgent) &&
-		![
-			overflowRect.left,
-			overflowRect.top,
-			overflowRect.right,
-			overflowRect.bottom,
-		].every(Number.isInteger)
-	) {
-		overflowRect = snapGradientBox(overflowRect);
 	}
 
 	const applyOverflow = () =>
