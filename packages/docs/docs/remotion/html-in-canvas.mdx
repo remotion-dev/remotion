@@ -141,8 +141,8 @@ The browser synchronizes its position and hit testing when you call `drawElement
 
 #### `elementImage`
 
-An [`ElementImage`](https://github.com/WICG/html-in-canvas#idl-changes) handle for the current capture.  
-You should paint this image to the canvas.
+An [`ElementImage`](https://github.com/WICG/html-in-canvas#idl-changes) handle for the current capture.
+Use `canvas.getElementImageDefaultSize(elementImage)` to get its default `width` and `height` in canvas pixels.
 
 #### `pixelDensity`
 
