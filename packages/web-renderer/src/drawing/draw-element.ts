@@ -556,7 +556,32 @@ export const drawElement = async ({
 			);
 		};
 
-		const input = deviceBox(sample);
+		let input = deviceBox(sample);
+		// A rectangular panel can extend beyond the destination during a zoom.
+		// The filter needs an in-bounds sample, while layout keeps the full panel.
+		if (
+			chromiumBackdrop &&
+			!plane &&
+			!rotated &&
+			radius === 0 &&
+			!bounds &&
+			(scaledBackdrop || totalMatrix.isIdentity) &&
+			(input.left < 0 ||
+				input.top < 0 ||
+				input.right > context.canvas.width ||
+				input.bottom > context.canvas.height)
+		) {
+			input = getNarrowerRect({
+				firstRect: input,
+				secondRect: new DOMRect(
+					0,
+					0,
+					context.canvas.width,
+					context.canvas.height,
+				),
+			});
+		}
+
 		const options: Parameters<typeof drawBackdrop>[0] = {
 			plane,
 			enlarged: Boolean(scaledBackdrop && totalMatrix.a > 1),
