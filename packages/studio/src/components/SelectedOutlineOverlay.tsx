@@ -6,6 +6,7 @@ import {
 	parseEditorScale,
 	useCanvasOutlines,
 	type CanvasOutlineLayoutTarget,
+	type CanvasOutlineTargetsOptions,
 } from '@remotion/sdk';
 import React, {
 	useCallback,
@@ -729,11 +730,7 @@ const ActiveSelectedOutlineOverlayUnmemoized: React.FC<
 			targets,
 			runtimeValuesByStore,
 			frame: targetTimelinePosition,
-		}: {
-			readonly targets: readonly CanvasOutlineLayoutTarget[];
-			readonly runtimeValuesByStore: CalculateOutlineTargetsOptions['runtimeValuesByStore'];
-			readonly frame: number;
-		}) =>
+		}: CanvasOutlineTargetsOptions) =>
 			calculateOutlineTargetsForCurrentState({
 				getCanvasLayoutTargets: () => targets,
 				mode: 'layout',

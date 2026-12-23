@@ -47,6 +47,17 @@ export type CanvasOutlines<Target extends CanvasOutlineLayoutTarget> = {
 	readonly hoveredNodePathKey: string | null;
 };
 
+/** What `getTargets()` of `useCanvasOutlines()` is called with. */
+export type CanvasOutlineTargetsOptions = {
+	readonly targets: readonly CanvasOutlineLayoutTarget[];
+	/** By `sequence.controls.runtimeValues`, for the layers of `runtimeValueLayers`. */
+	readonly runtimeValuesByStore: ReadonlyMap<
+		RuntimeValueStore,
+		Readonly<Record<string, unknown>>
+	>;
+	readonly frame: number;
+};
+
 /** Measure and order a host's outline targets without subscribing to playback. */
 const useMeasuredCanvasOutlines = <Target extends CanvasOutlineRenderTarget>({
 	contentRoot,
@@ -250,15 +261,9 @@ export const useCanvasOutlines = <
 	/** Which active layers' runtime values are read for the targets. */
 	readonly runtimeValueLayers: 'active' | 'selected';
 	/** Adds the crop to each layer, and any field that the application needs. */
-	readonly getTargets: (options: {
-		readonly targets: readonly CanvasOutlineLayoutTarget[];
-		/** By `sequence.controls.runtimeValues`, for the layers of `runtimeValueLayers`. */
-		readonly runtimeValuesByStore: ReadonlyMap<
-			RuntimeValueStore,
-			Readonly<Record<string, unknown>>
-		>;
-		readonly frame: number;
-	}) => readonly Target[];
+	readonly getTargets: (
+		options: CanvasOutlineTargetsOptions,
+	) => readonly Target[];
 }): CanvasOutlines<Target> => {
 	const hover = useEditorHover(hoverController);
 	const hoveredTimelineNodePathKey =

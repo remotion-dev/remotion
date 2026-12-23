@@ -12,7 +12,7 @@ import {
 	createEditorHoverController,
 	getCanvasSelectableOutlines,
 	useCanvasOutlines,
-	type CanvasOutlineLayoutTarget,
+	type CanvasOutlineTargetsOptions,
 	type EditorLayer,
 	type EditorSelectionItem,
 	type SequenceNodePathInfo,
@@ -475,11 +475,7 @@ const makeLayers = (specs: readonly LayerSpec[]) => {
 	};
 };
 
-const withoutCrop = ({
-	targets,
-}: {
-	readonly targets: readonly CanvasOutlineLayoutTarget[];
-}) =>
+const withoutCrop = ({targets}: CanvasOutlineTargetsOptions) =>
 	targets.map((target) => ({
 		...target,
 		crop: {left: 0, right: 0, top: 0, bottom: 0},

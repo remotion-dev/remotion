@@ -9,7 +9,7 @@ import React, {
 	useRef,
 	useState,
 } from 'react';
-import {Internals, type RuntimeValueStore, type TSequence} from 'remotion';
+import {Internals, type TSequence} from 'remotion';
 import {startCanvasLayerDrag} from './canvas-layer-drag';
 import {
 	getCanvasLayerMove,
@@ -49,7 +49,10 @@ import type {
 	EditorSequencePropStatusResolver,
 } from './sequence-props-change';
 import {timelineSequenceNodePathToKey} from './timeline-sequence-node-path-to-key';
-import {useCanvasOutlines} from './use-canvas-outlines';
+import {
+	useCanvasOutlines,
+	type CanvasOutlineTargetsOptions,
+} from './use-canvas-outlines';
 import {useSyncExternalStore} from './use-sync-external-store';
 
 const OUTLINE_COLOR = '#0b84f3';
@@ -314,14 +317,7 @@ const ActiveCanvasOutlines = React.memo(
 				targets: layoutTargets,
 				runtimeValuesByStore: valuesByStore,
 				frame: targetFrame,
-			}: {
-				readonly targets: readonly CanvasOutlineLayoutTarget[];
-				readonly runtimeValuesByStore: ReadonlyMap<
-					RuntimeValueStore,
-					Readonly<Record<string, unknown>>
-				>;
-				readonly frame: number;
-			}) =>
+			}: CanvasOutlineTargetsOptions) =>
 				layoutTargets.map((target) => {
 					const values = target.sequence.controls
 						? (valuesByStore.get(target.sequence.controls.runtimeValues) ?? {})

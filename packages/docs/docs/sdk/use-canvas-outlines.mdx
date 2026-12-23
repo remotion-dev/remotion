@@ -24,14 +24,14 @@ import {
   getCanvasSelectableOutlines,
   useCanvasOutlines,
   useEditorSelection,
-  type CanvasOutlineLayoutTarget,
+  type CanvasOutlineTargetsOptions,
   type EditorController,
 } from '@remotion/sdk';
 
 const noCrop = {left: 0, right: 0, top: 0, bottom: 0};
 
 // Outside of the component, so that it is the same function on every render
-const getTargets = ({targets}: {targets: readonly CanvasOutlineLayoutTarget[]}) => {
+const getTargets = ({targets}: CanvasOutlineTargetsOptions) => {
   return targets.map((target) => ({...target, crop: noCrop}));
 };
 
@@ -179,7 +179,7 @@ Which layers' current prop values are passed to [`getTargets()`](#gettargets): `
 
 ### getTargets
 
-Called with an object with the properties `targets`, `runtimeValuesByStore` and `frame`. Return `targets` with a `crop` added to each of them, in fractions of the layer: `{left: 0, right: 0, top: 0, bottom: 0}` for no crop. The outline of a cropped layer only covers its visible part. The values of a layer are `runtimeValuesByStore.get(target.sequence.controls.runtimeValues)`.
+Called with an object of the type `CanvasOutlineTargetsOptions`, with the properties `targets`, `runtimeValuesByStore` and `frame`. Return `targets` with a `crop` added to each of them, in fractions of the layer: `{left: 0, right: 0, top: 0, bottom: 0}` for no crop. The outline of a cropped layer only covers its visible part. The values of a layer are `runtimeValuesByStore.get(target.sequence.controls.runtimeValues)`.
 
 You can add more properties to each target and read them from the return value. Keep the function the same between renders, as each new function measures the outlines again.
 
