@@ -277,6 +277,20 @@ test('keeps the child at the scaled padding edge with fractional device borders'
 		panel.append(inner);
 		inner.append(fill);
 		expect(position(fill, 0)).toEqual(position(inner, borderWidth));
+
+		inner.style.transform = 'none';
+		transformStyleCache.delete(inner);
+		expect.soft(position(fill, 0)).toEqual(position(inner, borderWidth));
+
+		inner.style.transform = 'scale(1.25)';
+		inner.style.left = '6.375px';
+		inner.style.width = '96.5px';
+		inner.style.height = '80.5px';
+		inner.style.borderWidth = '4px';
+		fill.style.maskImage = 'linear-gradient(black,black)';
+		transformStyleCache.delete(inner);
+		transformStyleCache.delete(fill);
+		expect(position(fill, 0)).toEqual(position(inner, 4));
 	} finally {
 		root.remove();
 	}

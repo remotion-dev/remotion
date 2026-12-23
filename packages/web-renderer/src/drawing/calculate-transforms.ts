@@ -387,9 +387,8 @@ const snapshotTransformStyle = (
 		perspectiveOrigin: computedStyle.perspectiveOrigin,
 		overflow: computedStyle.overflow,
 		fractionalBorder:
-			(computedStyle.transform !== 'none' || computedStyle.scale !== 'none') &&
-			(!Number.isInteger(parseFloat(computedStyle.borderLeftWidth)) ||
-				!Number.isInteger(parseFloat(computedStyle.borderTopWidth))),
+			!Number.isInteger(parseFloat(computedStyle.borderLeftWidth)) ||
+			!Number.isInteger(parseFloat(computedStyle.borderTopWidth)),
 		preserves3d: preserves3d(element, computedStyle),
 	};
 };
@@ -1788,13 +1787,23 @@ export const calculateTransforms = ({
 					node && node !== outside;
 					node = node.parentElement
 				) {
+					// A plain wrapper has no matrix of its own. Its padding
+					// edge can still fall between CSS pixels at high DPR.
+					if (
+						node !== t.element &&
+						transformStyleCache.get(node)?.fractionalBorder
+					) {
+						fractionalInset = true;
+						break;
+					}
+
 					if ((node.currentCSSZoom ?? 1) !== 1) {
 						insideZoom = true;
 						break;
 					}
 				}
 
-				if (insideZoom) break;
+				if (insideZoom || fractionalInset) break;
 			}
 
 			if (
@@ -1811,8 +1820,11 @@ export const calculateTransforms = ({
 				(t.element.currentCSSZoom ?? 1) === 1 &&
 				!(t.element instanceof HTMLImageElement) &&
 				t.boundingClientRect &&
-				Number.isInteger(layoutPixels(t.boundingClientRect.width)) &&
-				Number.isInteger(layoutPixels(t.boundingClientRect.height)) &&
+				// An intermediate scale inherits the outer clip's snapped grid
+				// even if its own fractional size cannot establish that grid.
+				(scaledClipIndex >= 0 ||
+					(Number.isInteger(layoutPixels(t.boundingClientRect.width)) &&
+						Number.isInteger(layoutPixels(t.boundingClientRect.height)))) &&
 				// The zoom path can replace this matrix in processNode. Keep
 				// the aligned fallback for scales where zoom is unavailable.
 				t.matrices.some((m) => m.a !== 1 || m.d !== 1)
