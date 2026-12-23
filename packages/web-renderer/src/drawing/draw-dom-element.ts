@@ -1,5 +1,11 @@
 import type {CanvasPaint, InternalState} from '../internal-state';
 import {splitAtTopLevel} from './background-image-rect';
+import {
+	outsideRoundedCorner,
+	parseBorderRadius,
+	getOutsetRadius,
+	clampBorderRadius,
+} from './border-radius';
 import type {ObjectFitResult} from './calculate-object-fit';
 import {
 	calculateObjectFit,
@@ -395,6 +401,69 @@ const visibleCanvasArea = ({cutout, matrix}: CanvasZoom) => {
 	);
 };
 
+// Map the surviving ink bounds back to the rounded clip. A fragment
+// wholly inside a cut-off corner cannot contribute to the caption.
+const roundedClip = (box: HTMLElement, style: CSSStyleDeclaration) => {
+	const {offsetWidth: width, offsetHeight: height} = box;
+	const rect = box.getBoundingClientRect();
+	const inverse = boxTransform(box).inverse();
+	const {box: reference, margin} = parseOverflowClipMargin(
+		style,
+		style.overflow,
+	);
+	const edge = getBoxBasedOnBackgroundClip(
+		new DOMRect(0, 0, width, height),
+		style,
+		reference,
+		1,
+	);
+	const corners = parseBorderRadius({
+		width,
+		height,
+		borderRadius: style.borderRadius,
+	});
+	for (const key of [
+		'topLeft',
+		'topRight',
+		'bottomLeft',
+		'bottomRight',
+	] as const) {
+		const corner = corners[key];
+		const insetX = key.endsWith('Left') ? edge.left : width - edge.right;
+		const insetY = key.startsWith('top') ? edge.top : height - edge.bottom;
+		corner.horizontal = Math.max(
+			0,
+			getOutsetRadius(corner.horizontal, margin) - insetX,
+		);
+		corner.vertical = Math.max(
+			0,
+			getOutsetRadius(corner.vertical, margin) - insetY,
+		);
+	}
+
+	const radii = clampBorderRadius({
+		borderRadius: corners,
+		width: edge.width + 2 * margin,
+		height: edge.height + 2 * margin,
+	});
+	return (left: number, top: number, right: number, bottom: number) => {
+		const {a, b, c, d} = inverse;
+		const x = (left + right - rect.left - rect.right) / 2;
+		const y = (top + bottom - rect.top - rect.bottom) / 2;
+		const cx = width / 2 + a * x + c * y;
+		const cy = height / 2 + b * x + d * y;
+		const dx =
+			(Math.abs(a) * (right - left) + Math.abs(c) * (bottom - top)) / 2;
+		const dy =
+			(Math.abs(b) * (right - left) + Math.abs(d) * (bottom - top)) / 2;
+		const l = cx + dx - edge.left + margin;
+		const r = edge.right + margin - cx + dx;
+		const t = cy + dy - edge.top + margin;
+		const bottomGap = edge.bottom + margin - cy + dy;
+		return outsideRoundedCorner(radii, [l, r, t, bottomGap]);
+	};
+};
+
 const measureClip = (box: Element) => {
 	const style = getComputedStyle(box);
 	if (style.display === 'contents' || style.display === 'inline') return null;
@@ -438,6 +507,10 @@ const measureClip = (box: Element) => {
 
 	return {
 		bounds: getOverflowBounds(box, style),
+		outsideCorner:
+			x && y && style.borderRadius !== '0px' && box instanceof HTMLElement
+				? roundedClip(box, style)
+				: null,
 		x,
 		y,
 		branches,
@@ -510,6 +583,7 @@ const intersectsOverflow = (
 				}
 
 				if (left >= right || top >= bottom) return false;
+				if (entry.outsideCorner?.(left, top, right, bottom)) return false;
 			}
 		}
 
@@ -525,8 +599,11 @@ const paintsBox = (node: Element, style: CSSStyleDeclaration) =>
 	style.display !== 'contents' &&
 	(isReplacedElement(node) ||
 		node instanceof SVGSVGElement ||
-		!isColorTransparent(style.backgroundColor) ||
-		style.backgroundImage !== 'none' ||
+		((!isColorTransparent(style.backgroundColor) ||
+			style.backgroundImage !== 'none') &&
+			!style.backgroundClip
+				.split(',')
+				.every((clip) => clip.trim() === 'text')) ||
 		style.boxShadow !== 'none' ||
 		style.backdropFilter !== 'none' ||
 		(style.outlineStyle !== 'none' &&

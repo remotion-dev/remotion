@@ -23,7 +23,7 @@ const CaptionedCanvas = () => {
 					top: (config.height - height) / 2,
 					width,
 					height,
-					overflow: frame >= 38 ? 'visible' : 'hidden',
+					overflow: frame >= 38 && frame < 60 ? 'visible' : 'hidden',
 					backgroundColor: frame === 4 ? '#a03' : undefined,
 					transform: `scale(${frame < 4 ? 1 + frame * 0.09 : 1.18})`,
 				}}
@@ -53,7 +53,10 @@ const CaptionedCanvas = () => {
 					}}
 				/>
 				{(frame >= 5 && frame < 8) ||
-				(frame >= 12 && (frame < 25 || frame >= 28) && frame !== 18) ? (
+				(frame >= 12 &&
+					frame < 60 &&
+					(frame < 25 || frame >= 28) &&
+					frame !== 18) ? (
 					<AbsoluteFill style={{backgroundColor: '#16264b55'}} />
 				) : null}
 				{frame >= 10 && frame <= 11 ? (
@@ -212,7 +215,44 @@ const CaptionedCanvas = () => {
 						<span style={{position: 'absolute', left: 60}}>Hidden</span>
 					</div>
 				) : null}
-				{frame >= 56 ? (
+				{frame === 59 ? (
+					<div
+						style={{
+							position: 'absolute',
+							top: 20,
+							left: 28,
+							width: 160,
+							height: 160,
+							overflow: 'hidden',
+							borderRadius: '50%',
+						}}
+					>
+						<span
+							style={{
+								position: 'absolute',
+								left: 1,
+								top: 1,
+								font: '10px Arial',
+							}}
+						>
+							X
+						</span>
+					</div>
+				) : null}
+				{frame === 60 || frame === 61 ? (
+					<div
+						style={{
+							position: 'absolute',
+							left: 10,
+							top: 10,
+							width: 100,
+							height: 40,
+							background: frame === 60 ? 'red' : 'linear-gradient(red,blue)',
+							backgroundClip: 'text',
+						}}
+					/>
+				) : null}
+				{frame >= 56 && frame < 59 ? (
 					<div
 						style={{
 							display: 'contents',
@@ -421,6 +461,6 @@ export const captionedCanvas = {
 	width: 640,
 	height: 360,
 	fps: 30,
-	durationInFrames: 59,
+	durationInFrames: 62,
 	component: CaptionedCanvas,
 } as const;
