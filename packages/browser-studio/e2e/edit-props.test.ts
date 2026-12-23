@@ -44,6 +44,15 @@ const getLast = (amounts: (number | null)[]) => `<Solid
 					.join(', ')}]}
 			/>`;
 
+const mixed = `<Solid
+				name="Mixed"
+				width={100}
+				height={100}
+				color="#404040"
+				style={{opacity: 0.5}}
+				effects={[brightness({amount: 0.5})]}
+			/>`;
+
 const getGlow = (params: string) => `<Solid
 				name="Glow"
 				width={100}
@@ -161,6 +170,7 @@ test('edits and resets of props write the code and update the preview', async ({
 		box: getBox(['borderRadius: 12', 'opacity: 0.5', 'width: 100']),
 		text: getText(' name="Text"'),
 		last: getLast([0.5, -0.5]),
+		mixed,
 		glow: getGlow('{strength: 3}'),
 	};
 	await page.addInitScript(
@@ -396,6 +406,24 @@ export const RemotionRoot = () => (
 		await expectSource();
 		await expect(await openResetMenu(studio, 'Strength')).toBeDisabled();
 		await page.keyboard.press('Escape');
+	});
+
+	await test.step('one undo brings back a prop and an effect param reset together', async () => {
+		await clip(studio, 'Mixed').click();
+		await inspectorRow(studio, 'Opacity').click();
+		await inspectorRow(studio, 'Amount').click({modifiers: ['ControlOrMeta']});
+		await page.keyboard.press('Backspace');
+		layers.mixed = `<Solid
+				name="Mixed"
+				width={100}
+				height={100}
+				color="#404040"
+				effects={[brightness({})]}
+			/>`;
+		await expectSource();
+		await page.keyboard.press('ControlOrMeta+z');
+		layers.mixed = mixed;
+		await expectSource();
 	});
 
 	await test.step('choose a Google font for several layers and for one', async () => {

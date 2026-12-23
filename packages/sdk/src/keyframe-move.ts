@@ -118,7 +118,7 @@ export const canMoveEditorKeyframes = ({
 };
 
 /** The keyframed status of a prop after moving some of its keyframes. */
-const getMovedEditorKeyframeStatus = ({
+export const getMovedEditorKeyframeStatus = ({
 	targets,
 	delta,
 }: {

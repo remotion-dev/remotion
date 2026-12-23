@@ -53,7 +53,7 @@ The module exporting the effect.
 
 #### params
 
-A record of parameter descriptions. A static parameter has the shape `{type: 'static', value}`. Keyframed parameters use `{type: 'keyframed', interpolationFunction, keyframes, easing, clamping, output, posterize}` and preserve their animation when pasted.
+A record of parameter names and their values. A static value has the shape `{type: 'static', value}`. Keyframed values preserve their animation when pasted. See [`ClipboardParam`](/docs/codemods/update-node-props#clipboardparam) for their fields.
 
 ### mode?
 

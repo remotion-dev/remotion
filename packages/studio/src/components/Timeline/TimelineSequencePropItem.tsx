@@ -47,6 +47,7 @@ import {
 	getStudioSequencePropStatus,
 	type LayerKeyframeTiming,
 } from './sequence-keyframe-timing';
+import {getTimelineFieldDisplayValue} from './timeline-field-display-utils';
 import {isTimelineFieldStacked} from './timeline-field-row-layout';
 import {TimelineExpandArrowSpacer} from './TimelineExpandArrowButton';
 import {TimelineFieldLabel} from './TimelineFieldLabel';
@@ -63,6 +64,7 @@ import {TimelineRowLayoutContext} from './TimelineRowLayoutContext';
 import {
 	TimelineFieldValue,
 	TimelineNonEditableStatus,
+	UnsupportedStatus,
 } from './TimelineSchemaField';
 import {
 	useTimelineRowContainsSelection,
@@ -231,6 +233,7 @@ const Value: React.FC<{
 				// generation before another edit derives its relative timing.
 				retiming.commit();
 				return saveSequencePropsWithResult({
+					effectChanges: null,
 					addedKeyframes: null,
 					movedKeyframes: null,
 					changes: [
@@ -502,6 +505,7 @@ const TimelineSequenceKeyframedValueUnmemoized: React.FC<
 			);
 			return saveSequencePropsWithResult({
 				changes: [],
+				effectChanges: null,
 				addedKeyframes: [
 					{
 						fileName,
@@ -616,6 +620,26 @@ const TimelineComputedSequencePropValue: React.FC<{
 			field={field}
 			runtimeValue={runtimeValue}
 			validatedLocation={validatedLocation}
+		/>
+	);
+};
+
+const TimelineReadOnlySequencePropValue: React.FC<{
+	readonly field: SchemaFieldInfo;
+	readonly runtimeValueStore: RuntimeValueStore | null;
+}> = ({field, runtimeValueStore}) => {
+	const runtimeValue = useRuntimeStoreValue(runtimeValueStore, field.key);
+	const transform3DMode = useContext(Transform3DModeContext);
+
+	return (
+		<UnsupportedStatus
+			label={getTimelineFieldDisplayValue({
+				fieldSchema: field.fieldSchema,
+				value:
+					runtimeValue === undefined ? field.fieldSchema.default : runtimeValue,
+				mode: transform3DMode ? '3d' : '2d',
+			})}
+			formattedValue
 		/>
 	);
 };
@@ -782,6 +806,7 @@ export const TimelineSequencePropItem: React.FC<{
 		unstable_batchedUpdates(() => {
 			retiming.commit();
 			return saveSequencePropsWithResult({
+				effectChanges: null,
 				addedKeyframes: null,
 				movedKeyframes: null,
 				changes,
@@ -871,44 +896,52 @@ export const TimelineSequencePropItem: React.FC<{
 		selection,
 	]);
 
-	if (propStatus === null) {
+	if (propStatus === null && !window.remotion_isReadOnlyStudio) {
 		return null;
 	}
 
-	const fieldValue = isKeyframedStatus(propStatus) ? (
-		<TimelineSequenceKeyframedValue
-			field={field}
-			fileName={validatedLocation.source}
-			nodePath={nodePath}
-			nodePathInfo={nodePathInfo}
-			schema={schema}
-			propStatus={propStatus}
-			keyframeDisplayOffset={keyframeDisplayOffset}
-			keyframePlaybackRate={keyframePlaybackRate}
-		/>
-	) : propStatus.status === 'static' ? (
-		<Value
-			field={field}
-			nodePath={nodePath}
-			validatedLocation={validatedLocation}
-			schema={schema}
-			propStatus={propStatus}
-		/>
-	) : (
-		<TimelineComputedSequencePropValue
-			propStatus={propStatus}
-			field={field}
-			runtimeValueStore={runtimeValueStore}
-			validatedLocation={validatedLocation}
-		/>
-	);
+	const fieldValue =
+		propStatus === null ? (
+			<TimelineReadOnlySequencePropValue
+				field={field}
+				runtimeValueStore={runtimeValueStore}
+			/>
+		) : isKeyframedStatus(propStatus) ? (
+			<TimelineSequenceKeyframedValue
+				field={field}
+				fileName={validatedLocation.source}
+				nodePath={nodePath}
+				nodePathInfo={nodePathInfo}
+				schema={schema}
+				propStatus={propStatus}
+				keyframeDisplayOffset={keyframeDisplayOffset}
+				keyframePlaybackRate={keyframePlaybackRate}
+			/>
+		) : propStatus.status === 'static' ? (
+			<Value
+				field={field}
+				nodePath={nodePath}
+				validatedLocation={validatedLocation}
+				schema={schema}
+				propStatus={propStatus}
+			/>
+		) : (
+			<TimelineComputedSequencePropValue
+				propStatus={propStatus}
+				field={field}
+				runtimeValueStore={runtimeValueStore}
+				validatedLocation={validatedLocation}
+			/>
+		);
 
 	if (field.typeName === 'asset' && field.key === 'src') {
 		return (
 			<div
 				style={{
 					...inlineSourceFieldRow,
-					...(propStatus.status === 'computed' ? computedSourceFieldRow : null),
+					...(propStatus?.status === 'computed'
+						? computedSourceFieldRow
+						: null),
 					...style,
 				}}
 			>
@@ -918,7 +951,7 @@ export const TimelineSequencePropItem: React.FC<{
 	}
 
 	const editableTransitionEasing =
-		field.typeName === 'transition-easing' && propStatus.status === 'static';
+		field.typeName === 'transition-easing' && propStatus?.status === 'static';
 	const row = (
 		<TimelineRowChrome
 			depth={rowDepth}

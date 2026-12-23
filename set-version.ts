@@ -174,6 +174,15 @@ execSync('bun i', {
 
 if (!noCommit) {
 	execSync('git add .', {stdio: 'inherit'});
+	if (process.argv.includes('--sign-windows')) {
+		execSync('python3 scripts/sign-windows.py prepare-compositor', {
+			stdio: 'inherit',
+		});
+		execSync('git add -- packages/compositor/ffmpeg/windows-x64-signed.zip', {
+			stdio: 'inherit',
+		});
+	}
+
 	execSync(`git commit --allow-empty -m "v${version}"`, {stdio: 'inherit'});
 	execSync(`git tag -d v${version} 2>/dev/null || true`, {
 		stdio: 'inherit',

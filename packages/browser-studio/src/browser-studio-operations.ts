@@ -2563,10 +2563,12 @@ const createBoundBrowserStudioOperations = (
 		};
 
 	const updateDefaultProps: BrowserStudioOperations['updateDefaultProps'] =
-		async ({compositionId, defaultProps, enumPaths}) => {
+		async ({compositionId, defaultProps, enumPaths, symbolicatedStack}) => {
 			try {
 				const project = getProject();
-				const compositionFile = getCompositionFile({compositionId, project});
+				const compositionFile =
+					symbolicatedStack?.originalFileName ??
+					getCompositionFile({compositionId, project});
 				if (compositionFile === null) {
 					throw new Error(`Could not find composition "${compositionId}"`);
 				}
@@ -3239,11 +3241,45 @@ const createBoundBrowserStudioOperations = (
 			}));
 			const hasKeyframes =
 				sequenceMutations.length > 0 || effectMutations.length > 0;
-			if (propResult === null && !hasKeyframes) {
+			const effectEdits = request.effectEdits ?? [];
+			if (propResult === null && !hasKeyframes && effectEdits.length === 0) {
 				throw new Error('No sequence prop edits to save');
 			}
 
 			const source = createSequenceSourceEdit(project, propResult);
+			for (const edit of effectEdits) {
+				const absolutePath = findProjectFile({
+					filePath: edit.fileName,
+					project,
+				});
+				const defaultValue =
+					edit.defaultValue === null ? null : JSON.parse(edit.defaultValue);
+				source.applyEdit(
+					updateEffectPropsCodemod({
+						project: source.getProject(),
+						effect: {
+							filePath: absolutePath,
+							nodePath: source.currentPath(
+								absolutePath,
+								edit.sequenceNodePath.nodePath,
+							),
+							effectIndex: edit.effectIndex,
+						},
+						schema: edit.schema,
+						updates: [
+							edit.type === 'effect-param'
+								? {defaultValue, effectParam: edit.effectParam, key: edit.key}
+								: {
+										defaultValue,
+										key: edit.key,
+										value:
+											edit.value === null ? undefined : JSON.parse(edit.value),
+									},
+						],
+					}),
+				);
+			}
+
 			const result = hasKeyframes
 				? mutateKeyframesInProject({
 						source,

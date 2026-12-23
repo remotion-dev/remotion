@@ -233,9 +233,13 @@ export const EasingInspector: React.FC<{
   const [draft, setDraft] = useState<EditorKeyframeEasing | null>(null);
   const targets = items.flatMap((item) => {
     const prop = findKeyframedProp(keyframedProps, item);
-    const segment = prop?.easingSegments.find(
+    // All passes of a loop share a segmentIndex, so prefer the clicked pass.
+    const segments = prop?.easingSegments.filter(
       (candidate) => candidate.segmentIndex === item.segmentIndex,
     );
+    const segment =
+      segments?.find((candidate) => candidate.fromFrame === item.fromFrame) ??
+      segments?.[0];
     const current =
       prop &&
       getTimelineKeyframeEasing({

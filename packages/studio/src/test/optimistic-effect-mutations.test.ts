@@ -5,6 +5,7 @@ import type {
 	DuplicateEffectRequest,
 	SaveEffectPropsRequest,
 	SaveEffectPropsResponse,
+	SaveSequencePropsRequest,
 	UndoRequest,
 } from '@remotion/studio-shared';
 import {optimisticUpdateForEffectPropStatuses} from '@remotion/studio-shared';
@@ -194,6 +195,7 @@ test('serializes effect identities through deletion, duplication, property edits
 				importPath: null,
 				effectIndex,
 				props: {},
+				hasUnlistedParams: false,
 				sequenceNodePath,
 				nodePathMutation: null,
 			};
@@ -391,6 +393,51 @@ test('undoing independent edits rebases over earlier failed insertions and delet
 	}
 });
 
+test('a reset of a layer prop and an effect param follows the effect when an earlier insert fails', async () => {
+	Internals.OptimisticEffects.getItems(nodePath, [
+		definition('exposure'),
+		definition('duotone'),
+	]);
+	let reject = (_error: Error) => {};
+	const held = new Promise<never>((_resolve, rejectPromise) => {
+		reject = rejectPromise;
+	});
+	const failed = enqueueStudioSourceMutation(
+		'/api/duplicate-effect',
+		duplicate(0),
+		() => held,
+	);
+	const reset = enqueueStudioSourceMutation(
+		'/api/save-sequence-props',
+		{
+			edits: [],
+			effectEdits: [
+				{
+					type: 'value',
+					fileName: nodePath.absolutePath,
+					sequenceNodePath: nodePath,
+					effectIndex: 2,
+					key: 'amount',
+					value: '0',
+					defaultValue: null,
+					schema: {},
+				},
+			],
+			addedKeyframes: null,
+			movedKeyframes: null,
+			clientId: 'test',
+			actionLabel: 'Reset selected props',
+		} satisfies SaveSequencePropsRequest,
+		async (body) =>
+			(body as SaveSequencePropsRequest).effectEdits?.map(
+				(edit) => edit.effectIndex,
+			),
+	);
+	reject(new Error('Injected write failure'));
+	await expect(failed).rejects.toThrow('Injected write failure');
+	expect(await reset).toEqual([1]);
+});
+
 test('queued property undo stays visible when the earlier save response arrives', async () => {
 	const [item] = Internals.OptimisticEffects.getItems(nodePath, [
 		definition('exposure'),
@@ -402,12 +449,14 @@ test('queued property undo stays visible when the earlier save response arrives'
 		canUpdate: true,
 		props: {},
 		durationDependentKeyframes: null,
+		effectsSource: 'editable',
 		effects: [
 			{
 				canUpdate: true,
 				effectIndex: 0,
 				callee: 'exposure',
 				importPath: null,
+				hasUnlistedParams: false,
 				props: {
 					amount: {
 						status: 'static',
@@ -463,6 +512,7 @@ test('queued property undo stays visible when the earlier save response arrives'
 				effectIndex: 0,
 				callee: 'exposure',
 				importPath: null,
+				hasUnlistedParams: false,
 				props: {
 					amount: {
 						status: 'static',
@@ -744,6 +794,7 @@ test('animated paste and duplication preserve keyframes through settlement', asy
 		easing: param.easing,
 		clamping: param.clamping,
 		output: param.output,
+		outputType: null,
 		posterize: param.posterize,
 		keyframeDisplayOffsetAdjustment: null,
 	};
@@ -753,17 +804,19 @@ test('animated paste and duplication preserve keyframes through settlement', asy
 
 	const {reconcileOptimisticEffectPropStatuses} =
 		await import('../helpers/optimistic-effect-props');
-	const {getProjectedEffectPropStatuses} =
+	const {getProjectedEffectPropStatuses, projectEffectPropStatuses} =
 		await import('../helpers/optimistic-effect-projection');
 	let source: CanUpdateSequencePropsResponse = {
 		canUpdate: true,
 		props: {},
 		durationDependentKeyframes: null,
+		effectsSource: 'editable',
 		effects: [0, 1].map((effectIndex) => ({
 			canUpdate: true,
 			effectIndex,
 			callee: 'brightness',
 			importPath: '@remotion/effects/brightness',
+			hasUnlistedParams: false,
 			props: {amount: expected},
 		})),
 	};
@@ -777,6 +830,11 @@ test('animated paste and duplication preserve keyframes through settlement', asy
 		});
 	for (const index of [0, 1])
 		expect(read(index)).toMatchObject({props: {amount: expected}});
+	// The effects can be copied before they are saved, like after it.
+	const key = Internals.makeSequencePropsSubscriptionKey(nodePath);
+	expect(
+		projectEffectPropStatuses({[key]: {...source, effects: []}}, nodePath)[key],
+	).toMatchObject({effects: source.effects});
 	expect(
 		Internals.interpolateKeyframedStatus({
 			status: expected,

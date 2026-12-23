@@ -1,0 +1,87 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-get-timeline-series-reorder-target.png
+title: getTimelineSeriesReorderTarget()
+crumb: '@remotion/sdk'
+---
+
+# getTimelineSeriesReorderTarget()
+
+Returns whether the dragged clips of a [`<Series>`](/docs/series) can be dropped at a seam between two clips, and which clip to drop them next to.
+
+:::warning
+
+_Experimental API_: This package is not stable. Its public API may change without a major version bump.
+
+:::
+
+```ts twoslash title="series-drop-indicator.ts"
+// @moduleResolution: bundler
+import {getTimelineSeriesReorderTarget, type EditorLayer, type TimelineSeriesReorderSources} from '@remotion/sdk';
+
+// Returns the seam at which to draw the drop indicator, or `null` to draw none
+export const getSeriesDropIndicator = ({
+  sources,
+  seamIndex,
+}: {
+  sources: TimelineSeriesReorderSources<EditorLayer>;
+  seamIndex: number;
+}) => {
+  const drop = getTimelineSeriesReorderTarget({sources, seamIndex});
+  return drop.canDrop && drop.target !== null ? seamIndex : null;
+};
+```
+
+`sources` comes from [`getTimelineSeriesReorderSources()`](/docs/sdk/get-timeline-series-reorder-sources), which also shows how to move the clips with [`reorderNodes()`](/docs/codemods/reorder-nodes).
+
+A clip with `durationInFrames={Infinity}` must stay the last clip of its `<Series>`.
+
+`getTimelineSeriesReorderTarget()` does not change the source code.
+
+## Parameters
+
+An object with the following properties:
+
+### sources
+
+The `sources` returned by [`getTimelineSeriesReorderSources()`](/docs/sdk/get-timeline-series-reorder-sources) when the drag started.
+
+### seamIndex
+
+Where to drop the clips. `0` is the start of the first clip of `sources.siblings`, `i` is the start of `sources.siblings[i]`, and `sources.siblings.length` is the end of the last clip.
+
+## Return value
+
+A `TimelineSeriesReorderTarget` object with the following properties:
+
+### canDrop
+
+Whether the clips can be dropped at this seam.
+
+### target
+
+Only set if `canDrop` is `true`. The `nodePathInfo` of the clip that is not moved and that the moved clips are dropped next to, as the `target` of [`reorderNodes()`](/docs/codemods/reorder-nodes). `null` if the clips are already in this order. Do not change the source code then.
+
+### position
+
+Only set if `canDrop` is `true`. `'before'` or `'after'` `target`.
+
+### reason
+
+Only set if `canDrop` is `false`. A code that says why the clips cannot be dropped here. It is not meant to be shown to users, the application writes the text. The type of the codes is exported as `TimelineLayerReorderReason`.
+
+| Code                   | The clips cannot be dropped because                                                             |
+| ---------------------- | ----------------------------------------------------------------------------------------------- |
+| `infinite-duration`    | A clip with an infinite `durationInFrames` would no longer be the last clip.                    |
+| `not-linked-to-source` | The clip to drop next to is not linked to the source code.                                      |
+| `repeated`             | The clip to drop next to is rendered more than once by the code, for example inside a `.map()`. |
+| `not-sibling`          | The clip to drop next to is not a direct JSX sibling of every moved clip.                       |
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs="" bun="" serverlessFunctions="" clientSideRendering={false} serverSideRendering player studio="" hideServers />
+
+## See also
+
+- [`getTimelineSeriesReorderSources()`](/docs/sdk/get-timeline-series-reorder-sources)
+- [`reorderNodes()`](/docs/codemods/reorder-nodes)
+- [`<Series>`](/docs/series)
