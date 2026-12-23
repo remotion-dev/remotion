@@ -42,6 +42,8 @@ import {TableOfContents} from './vercel/table-of-contents';
 
 The [`@remotion/vercel`](/docs/vercel/api) package provides a programmatic API for rendering Remotion videos on Vercel Sandbox. The template uses this package under the hood.
 
+The template defaults to AMD64. To use [ARM64](/docs/vercel/create-sandbox#architecture), set `SANDBOX_ARCHITECTURE` to `"arm64"` in `types/constants.ts` and redeploy to build a new snapshot.
+
 <TableOfContents />
 
 ## Advantages
@@ -109,7 +111,7 @@ export async function GET(req: Request) {
 	const progress = await getRenderProgress({sandboxId, cmdId});
 
 	if (progress.stage === 'done' || progress.stage === 'error') {
-		await Sandbox.get({sandboxId})
+		await Sandbox.get({name: sandboxId})
 			.then((sandbox) => sandbox.stop())
 			.catch(() => undefined);
 	}

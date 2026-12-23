@@ -59,10 +59,8 @@ export async function renderStillOnVercel({
 		logLevel,
 	});
 
-	const serveUrl = `/vercel/sandbox/${REMOTION_SANDBOX_BUNDLE_DIR}`;
-
 	const renderConfig = {
-		serveUrl,
+		serveUrl: REMOTION_SANDBOX_BUNDLE_DIR,
 		compositionId,
 		inputProps,
 		output: outputFile,

@@ -1,7 +1,6 @@
 import {Sandbox} from '@vercel/sandbox';
+import {PROGRESS_FILE} from './internals/progress-file';
 import type {RenderProgress} from './types';
-
-const PROGRESS_FILE = '/vercel/sandbox/progress.json';
 
 const isStoppedOrExpiredSandboxError = (error: unknown) => {
 	if (typeof error === 'object' && error !== null && 'code' in error) {
@@ -36,16 +35,19 @@ export async function getRenderProgress({
 	sandboxId: string;
 	cmdId: string;
 }): Promise<RenderProgress> {
-	let sandbox: Sandbox;
+	let session: Pick<Sandbox, 'getCommand' | 'readFileToBuffer'>;
 	try {
-		sandbox = await Sandbox.get({sandboxId});
+		// SDK v1 uses sandboxId. SDK v2+ uses name and can resume stopped sandboxes.
+		const lookup = {sandboxId, name: sandboxId};
+		const sandbox = await Sandbox.get(lookup);
+		session = sandbox.currentSession?.() ?? sandbox;
 	} catch {
 		return {stage: 'expired'};
 	}
 
 	let command: Awaited<ReturnType<Sandbox['getCommand']>>;
 	try {
-		command = await sandbox.getCommand(cmdId);
+		command = await session.getCommand(cmdId);
 	} catch (err) {
 		if (isStoppedOrExpiredSandboxError(err)) {
 			return {stage: 'expired'};
@@ -60,7 +62,7 @@ export async function getRenderProgress({
 
 	let buffer: Buffer | null;
 	try {
-		buffer = await sandbox.readFileToBuffer({path: PROGRESS_FILE});
+		buffer = await session.readFileToBuffer({path: PROGRESS_FILE});
 	} catch (err) {
 		if (isStoppedOrExpiredSandboxError(err)) {
 			return {stage: 'expired'};

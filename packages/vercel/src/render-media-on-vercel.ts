@@ -153,10 +153,8 @@ const internalRenderMediaOnVercel = async (
 		);
 	}
 
-	const serveUrl = `/vercel/sandbox/${REMOTION_SANDBOX_BUNDLE_DIR}`;
-
 	const renderConfig = {
-		serveUrl,
+		serveUrl: REMOTION_SANDBOX_BUNDLE_DIR,
 		compositionId,
 		inputProps,
 		outputLocation: outputFile,
@@ -223,7 +221,10 @@ const internalRenderMediaOnVercel = async (
 		await sandbox.extendTimeout(detachedSandboxTimeoutInMilliseconds);
 
 		return {
-			sandboxId: sandbox.sandboxId,
+			sandboxId:
+				'sandboxId' in sandbox && typeof sandbox.sandboxId === 'string'
+					? sandbox.sandboxId
+					: sandbox.name,
 			cmdId: renderCmd.cmdId,
 			outputFile,
 		};

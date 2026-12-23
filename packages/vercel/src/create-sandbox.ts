@@ -1,4 +1,4 @@
-import type {Sandbox} from '@vercel/sandbox';
+import {Sandbox} from '@vercel/sandbox';
 import {script as renderStillScript} from './generated/render-still-script';
 import {script as renderVideoScript} from './generated/render-video-script';
 import {script as uploadBlobScript} from './generated/upload-blob-script';
@@ -16,20 +16,45 @@ type CreateSandboxResources = NonNullable<
 export const SANDBOX_CREATING_TIMEOUT = 5 * 60 * 1000;
 
 export async function createSandbox({
+	architecture = 'amd64',
 	onProgress,
 	resources = {vcpus: 4},
 	timeoutInMilliseconds = SANDBOX_CREATING_TIMEOUT,
 }: {
+	architecture?: 'amd64' | 'arm64';
 	onProgress?: CreateSandboxOnProgress;
 	resources?: CreateSandboxResources;
 	timeoutInMilliseconds?: number;
 } = {}): Promise<VercelSandbox> {
+	if (architecture !== 'amd64' && architecture !== 'arm64') {
+		throw new Error('Sandbox architecture must be "amd64" or "arm64".');
+	}
+
+	if (architecture === 'arm64' && !('architecture' in Sandbox.prototype)) {
+		throw new Error(
+			'ARM64 requires @vercel/sandbox 5.1.0 or later. Upgrade @vercel/sandbox to use architecture: "arm64".',
+		);
+	}
+
 	const report = async (progress: number, message: string) => {
 		await onProgress?.({progress, message});
 	};
 
+	// SDK v5 removed runtime. Amazon Linux images only support amd64.
+	const useLegacyRuntime =
+		!('image' in Sandbox.prototype) || 'runtime' in Sandbox.prototype;
 	const sandbox = await createDisposableSandbox({
-		runtime: 'node24',
+		...(useLegacyRuntime
+			? {runtime: 'node24'}
+			: {
+					image:
+						architecture === 'arm64'
+							? 'vercel/sandbox/node:24'
+							: 'vercel/sandbox/node:al-24',
+					architecture,
+					region: architecture === 'arm64' ? 'iad1' : undefined,
+				}),
+		persistent: false,
 		resources,
 		timeout: timeoutInMilliseconds,
 	});
@@ -45,6 +70,7 @@ export async function createSandbox({
 	// Stage 1: Install system dependencies (75%)
 	await installSystemDependencies({
 		sandbox,
+		architecture,
 		onProgress: async (stageProgress: number) => {
 			await report(
 				stageProgress * WEIGHT_SYS_DEPS,
@@ -56,10 +82,11 @@ export async function createSandbox({
 	await report(WEIGHT_SYS_DEPS, 'Installing JS dependencies...');
 
 	// Install renderer and blob SDK
-	await installJsDependencies({sandbox});
+	await installJsDependencies({sandbox, architecture});
 
-	// Patch compositor binary for glibc 2.34 compatibility (Amazon Linux 2023)
-	await patchCompositor({sandbox});
+	if (architecture === 'amd64') {
+		await patchCompositor({sandbox});
+	}
 
 	// Stage 2: Download browser (25%)
 	await report(WEIGHT_SYS_DEPS, 'Downloading browser...');
@@ -73,23 +100,23 @@ export async function createSandbox({
 		},
 	});
 
-	// Write package.json and scripts so they're ready to use
+	const encoder = new TextEncoder();
 	await sandbox.writeFiles([
 		{
 			path: 'package.json',
-			content: Buffer.from(JSON.stringify({type: 'module'})),
+			content: encoder.encode(JSON.stringify({type: 'module'})),
 		},
 		{
 			path: 'render-video.mjs',
-			content: Buffer.from(renderVideoScript),
+			content: encoder.encode(renderVideoScript),
 		},
 		{
 			path: 'render-still.mjs',
-			content: Buffer.from(renderStillScript),
+			content: encoder.encode(renderStillScript),
 		},
 		{
 			path: 'upload-blob.mjs',
-			content: Buffer.from(uploadBlobScript),
+			content: encoder.encode(uploadBlobScript),
 		},
 	]);
 

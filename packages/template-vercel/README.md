@@ -48,6 +48,12 @@ Upgrade Remotion:
 npx remotion upgrade
 ```
 
+## Sandbox architecture
+
+Run the snapshot script with Node.js 22.19.0 or later.
+
+The template uses AMD64 by default. To render on [ARM64](https://www.remotion.dev/docs/vercel/create-sandbox#architecture), set `SANDBOX_ARCHITECTURE` to `"arm64"` in `types/constants.ts` and redeploy to create a new snapshot. During Vercel's ARM64 beta, these sandboxes run in `iad1`.
+
 ## Important considerations
 
 This template does not include rate limiting or caching. Implement these before making your app publicly available, and set up [Vercel Spend Management](https://vercel.com/docs/accounts/spend-management) to control costs. Sandbox snapshots, rendered videos, and other Vercel Blob data persist indefinitely – delete them when no longer needed.

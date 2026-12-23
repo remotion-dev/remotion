@@ -1,46 +1,69 @@
-import type {Sandbox} from '@vercel/sandbox';
+import type {Sandbox, SandboxArchitecture} from '@vercel/sandbox';
+
+const amazonLinuxPackages = [
+	'nss',
+	'atk',
+	'at-spi2-atk',
+	'cups-libs',
+	'libdrm',
+	'libXcomposite',
+	'libXdamage',
+	'libXrandr',
+	'mesa-libgbm',
+	'alsa-lib',
+	'pango',
+	'gtk3',
+	'patchelf',
+	'zstd',
+	'binutils',
+];
+
+const ubuntuPackages = [
+	'libnss3',
+	'libdbus-1-3',
+	'libatk1.0-0t64',
+	'libasound2t64',
+	'libxrandr2',
+	'libxkbcommon0',
+	'libxfixes3',
+	'libxcomposite1',
+	'libxdamage1',
+	'libgbm1',
+	'libcups2t64',
+	'libcairo2',
+	'libpango-1.0-0',
+	'libatk-bridge2.0-0t64',
+	'fonts-liberation',
+];
 
 export async function installSystemDependencies({
 	sandbox,
+	architecture,
 	onProgress,
 }: {
 	sandbox: Sandbox;
+	architecture: SandboxArchitecture;
 	onProgress: (progress: number) => Promise<void>;
 }): Promise<void> {
 	const sysInstallCmd = await sandbox.runCommand({
 		cmd: 'sudo',
-		args: [
-			'dnf',
-			'install',
-			'-y',
-			'nss',
-			'atk',
-			'at-spi2-atk',
-			'cups-libs',
-			'libdrm',
-			'libXcomposite',
-			'libXdamage',
-			'libXrandr',
-			'mesa-libgbm',
-			'alsa-lib',
-			'pango',
-			'gtk3',
-			'patchelf',
-			'zstd',
-			'binutils',
-		],
+		args:
+			architecture === 'arm64'
+				? [
+						'bash',
+						'-c',
+						`apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ${ubuntuPackages.join(' ')}`,
+					]
+				: ['dnf', 'install', '-y', ...amazonLinuxPackages],
 		detached: true,
 	});
 
-	// We empirically tested how many lines are printed to stdout when installing the system dependencies:
-	const EXPECTED_SYS_INSTALL_LINES = 272;
+	// Approximate output from apt on Ubuntu and dnf on Amazon Linux.
+	const expectedLines = architecture === 'arm64' ? 390 : 272;
 	let sysInstallLineCount = 0;
 	for await (const _log of sysInstallCmd.logs()) {
 		sysInstallLineCount++;
-		const stageProgress = Math.min(
-			sysInstallLineCount / EXPECTED_SYS_INSTALL_LINES,
-			1,
-		);
+		const stageProgress = Math.min(sysInstallLineCount / expectedLines, 1);
 		await onProgress(stageProgress);
 	}
 

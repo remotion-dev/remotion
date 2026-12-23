@@ -1,17 +1,20 @@
-import type {Sandbox} from '@vercel/sandbox';
+import type {Sandbox, SandboxArchitecture} from '@vercel/sandbox';
 import {VERSION} from 'remotion/version';
 
 export async function installJsDependencies({
 	sandbox,
+	architecture,
 }: {
 	sandbox: Sandbox;
+	architecture: SandboxArchitecture;
 }): Promise<void> {
+	const arch = architecture === 'amd64' ? 'x64' : 'arm64';
 	const installCmd = await sandbox.runCommand({
 		cmd: 'pnpm',
 		args: [
 			'i',
 			`@remotion/renderer@${VERSION}`,
-			`@remotion/compositor-linux-x64-gnu@${VERSION}`,
+			`@remotion/compositor-linux-${arch}-gnu@${VERSION}`,
 			`@vercel/blob`,
 		],
 		detached: true,

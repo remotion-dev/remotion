@@ -41,6 +41,23 @@ await sandbox.stop();
 
 An object with the following properties:
 
+### `architecture?`<AvailableFrom v="4.0.552" />
+
+The CPU architecture of the sandbox. Accepts `"amd64"` (default) or `"arm64"`.
+
+ARM64 requires `@vercel/sandbox` 5.1.0 or later. Run the SDK with Node.js 22.19.0 or later.
+While [Vercel's ARM64 support is in beta](https://vercel.com/docs/sandbox/concepts/images#choose-a-cpu-architecture), `createSandbox()` runs ARM64 sandboxes in `iad1` (Washington, D.C.).
+
+```ts twoslash title="arm64.ts"
+// @module: es2022
+// @target: es2022
+import {createSandbox} from '@remotion/vercel';
+// ---cut---
+const sandbox = await createSandbox({architecture: 'arm64'});
+```
+
+Snapshots keep their original architecture. To switch architectures, create a new snapshot.
+
 ### `onProgress?`
 
 A callback that receives progress updates during sandbox creation.
@@ -118,7 +135,7 @@ await using sandbox = await createSandbox();
 
 ## Compatibility
 
-<CompatibilityTable chrome={false} firefox={false} safari={false} nodejs bun serverlessFunctions="Node.js runtime" clientSideRendering="" serverSideRendering="" player="" studio="" hideBrowsers />
+<CompatibilityTable chrome={false} firefox={false} safari={false} nodejs bun="AMD64 with SDK 1.x" serverlessFunctions="Node.js runtime" clientSideRendering="" serverSideRendering="" player="" studio="" hideBrowsers />
 
 ## See also
 

@@ -11,7 +11,7 @@ export async function installBrowser({
 	await sandbox.writeFiles([
 		{
 			path: 'ensure-browser.mjs',
-			content: Buffer.from(ensureBrowserScript),
+			content: new TextEncoder().encode(ensureBrowserScript),
 		},
 	]);
 
