@@ -56,7 +56,7 @@ test.runIf(server.browser === 'chromium')(
 			columns: 2,
 			cases: [
 				...[0, 1, 4, 5, 6, 7].map((frame) => ({composition, frame})),
-				...[0, 1].map((frame) => ({composition: roundedChart, frame})),
+				...[0, 1, 2, 3].map((frame) => ({composition: roundedChart, frame})),
 			],
 		});
 	},
