@@ -68,7 +68,7 @@ A function that returns whether both axes of a layer change together. It receive
 
 ## Return value
 
-A `CanvasLayerScale` object with the following properties. Call the function once when a scale starts and keep the object until it ends. It is plain data, so it can be sent to another window or frame with `postMessage()`.
+A `CanvasLayerScale` object with the following properties. Call the function once when a scale starts and keep the object until it ends. Use it in the window or frame that called the function: for a layer inside a [speed ramp](/docs/speed-ramps), it contains functions and cannot be sent with `postMessage()`.
 
 ### layers
 

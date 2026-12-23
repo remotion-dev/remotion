@@ -269,7 +269,7 @@ test('a keyframed scale gets a keyframe at the frame of its own clock', () => {
 	});
 	expect(scale.layers[0].sourceFrame).toBe(15);
 	expect(scale.layers[0].startX).toBe(1.5);
-	// It can be sent to another document.
+	// Outside of a speed ramp, it can be cloned.
 	expect(structuredClone(scale)).toEqual(scale);
 	expect(getChanges(structuredClone(scale), 100)).toEqual(
 		getChanges(scale, 100),
@@ -388,6 +388,31 @@ test('an edge of an outline without area has no geometry', () => {
 			edge: 'left',
 		}),
 	).toBe(null);
+});
+
+test('an edge of an outline in perspective goes from the middle of the opposite edge to its own middle', () => {
+	const points = [
+		{x: 0, y: 0},
+		{x: 100, y: 20},
+		{x: 100, y: 80},
+		{x: 0, y: 100},
+	] as const;
+	expect(getCanvasLayerScaleEdge({points, edge: 'right'})).toEqual({
+		axis: 'x',
+		cursor: 'ew-resize',
+		start: {x: 100, y: 20},
+		end: {x: 100, y: 80},
+		extent: 100,
+		normal: {x: 1, y: 0},
+	});
+	expect(getCanvasLayerScaleEdge({points, edge: 'top'})).toEqual({
+		axis: 'y',
+		cursor: 'ns-resize',
+		start: {x: 0, y: 0},
+		end: {x: 100, y: 20},
+		extent: 80,
+		normal: {x: 0, y: -1},
+	});
 });
 
 test('known bug #14700: a linked scale loses its ratio at the maximum', () => {

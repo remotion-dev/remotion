@@ -111,7 +111,7 @@ export type CanvasLayerScaleStart = SelectedOutlineScaleDragState & {
 	readonly nodePathInfo: SequenceNodePathInfo;
 };
 
-/** The start of a scale. It can be sent to another document. */
+/** The start of a scale. Use it in the document that computed it. */
 export type CanvasLayerScale = {
 	/**
 	 * One entry per layer that scales. Two instances of one source node each
