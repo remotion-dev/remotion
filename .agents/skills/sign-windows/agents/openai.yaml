@@ -1,0 +1,4 @@
+interface:
+  display_name: 'Sign Windows binaries'
+  short_description: 'Check Azure access and sign Remotion Windows releases'
+  default_prompt: 'Use $sign-windows to check this Mac before the next Remotion release without signing or publishing anything.'

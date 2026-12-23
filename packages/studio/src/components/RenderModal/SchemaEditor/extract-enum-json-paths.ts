@@ -9,6 +9,7 @@ import {
 	getInnerType,
 	getIntersectionSchemas,
 	getObjectShape,
+	getPipelineInput,
 	getPipelineOutput,
 	getRecordValueType,
 	getTupleItems,
@@ -110,6 +111,9 @@ export const extractEnumJsonPaths = ({
 		case 'optional':
 		case 'nullable':
 		case 'catch':
+		case 'readonly':
+		case 'nonoptional':
+		case 'prefault':
 		case 'default': {
 			return visit(getInnerType(schema));
 		}
@@ -120,11 +124,19 @@ export const extractEnumJsonPaths = ({
 
 		case 'pipeline':
 		case 'pipe': {
-			return visit(getPipelineOutput(schema));
+			const out = getPipelineOutput(schema);
+			// In v4, .transform() creates pipe { in, out: transform }.
+			if (getZodSchemaType(out) === 'transform') {
+				return visit(getPipelineInput(schema));
+			}
+
+			return visit(out);
 		}
 
+		case 'transform':
 		case 'promise':
 		case 'string':
+		case 'template_literal':
 		case 'number':
 		case 'bigint':
 		case 'boolean':

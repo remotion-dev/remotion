@@ -423,12 +423,16 @@ export const createOptimisticEffectPropUpdate = ({
 			const projected: CanUpdateSequencePropsResponse = {
 				canUpdate: true,
 				props: previous?.canUpdate ? previous.props : {},
+				effectsSource: previous?.canUpdate
+					? previous.effectsSource
+					: 'editable',
 				durationDependentKeyframes: null,
 				effects: [
 					{
 						canUpdate: true,
 						callee: item.definition.label,
 						importPath: null,
+						hasUnlistedParams: false,
 						effectIndex,
 						props,
 					},

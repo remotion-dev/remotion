@@ -4,6 +4,7 @@ import {
   getTimelineKeyframeDeletions,
   type EditorKeyframeChange,
   type EditorKeyframeEasing,
+  type EditorKeyframeEasingSegment,
   type EditorSelectionInteraction,
 } from "@remotion/sdk";
 import type { CanUpdateSequencePropStatus } from "remotion";
@@ -159,20 +160,49 @@ export const createKeyframeActions = (core: ActionCore) => {
       interaction: EditorSelectionInteraction,
     ) => {
       const { host, keyframedProps } = ref.current;
+      const frame = item.type === "easing" ? item.fromFrame : item.frame;
       host?.controller.selection.select({
         item,
         mode: interaction.mode,
-        allSelectableItems: keyframedProps.flatMap((prop) =>
-          prop.keyframes.flatMap((keyframe, index) => {
-            const segment = prop.easingSegments.find(
-              (candidate) => candidate.segmentIndex === index,
-            );
+        allSelectableItems: keyframedProps.flatMap((prop) => {
+          // All passes of a loop share a segmentIndex. A pass is a run of
+          // segments that connect end to start. Offer the segments of the pass
+          // at the clicked frame so that a range selects the clicked lines.
+          const passes: EditorKeyframeEasingSegment[][] = [];
+          for (const segment of prop.easingSegments) {
+            const pass = passes.at(-1);
+            const previous = pass?.at(-1);
+            if (
+              pass &&
+              previous &&
+              previous.toFrame === segment.fromFrame &&
+              previous.segmentIndex + 1 === segment.segmentIndex
+            ) {
+              pass.push(segment);
+            } else {
+              passes.push([segment]);
+            }
+          }
+          const clickedPass =
+            passes.find(
+              (pass) =>
+                pass[0].fromFrame <= frame &&
+                frame < pass[pass.length - 1].toFrame,
+            ) ?? [];
+          return prop.keyframes.flatMap((keyframe, index) => {
+            const segment =
+              clickedPass.find(
+                (candidate) => candidate.segmentIndex === index,
+              ) ??
+              prop.easingSegments.find(
+                (candidate) => candidate.segmentIndex === index,
+              );
             return [
               getKeyframeSelectionItem(prop, keyframe.frame),
               ...(segment ? [getEasingSelectionItem(prop, segment)] : []),
             ];
-          }),
-        ),
+          });
+        }),
       });
     },
   };

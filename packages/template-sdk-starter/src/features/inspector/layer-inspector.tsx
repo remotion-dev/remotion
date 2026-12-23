@@ -35,6 +35,8 @@ import {
   type FieldGroup,
 } from "./schemas";
 import { parseNumber } from "./values";
+import { isTextField } from "../shortcuts/clipboard-events";
+import { CopyMenu } from "./copy-menu";
 import { EffectsSection } from "./effects-section";
 import { useEditor } from "../editor/editor-context";
 import { KeyframeDiamond } from "../timeline/keyframe-diamond";
@@ -400,6 +402,9 @@ export const PropFieldEditor: React.FC<PropFieldEditorProps> = ({
           <NumberField
             ariaLabel={ariaLabel}
             value={current}
+            fallbackValue={
+              typeof schemaDefault === "number" ? schemaDefault : null
+            }
             placeholder={
               typeof schemaDefault === "number" ? String(schemaDefault) : "auto"
             }
@@ -455,6 +460,7 @@ export const PropFieldEditor: React.FC<PropFieldEditorProps> = ({
           <NumberField
             ariaLabel={`${label} X`}
             value={current.x}
+            fallbackValue={null}
             unit="X"
             step={field.step ?? 1}
             onCommit={(x) =>
@@ -478,6 +484,7 @@ export const PropFieldEditor: React.FC<PropFieldEditorProps> = ({
           <NumberField
             ariaLabel={`${label} Y`}
             value={current.y}
+            fallbackValue={null}
             unit="Y"
             step={field.step ?? 1}
             onCommit={(y) =>
@@ -527,6 +534,7 @@ export const PropFieldEditor: React.FC<PropFieldEditorProps> = ({
           <NumberField
             ariaLabel={ariaLabel}
             value={scalar}
+            fallbackValue={null}
             min={field.min}
             max={field.max}
             step={field.step ?? 0.01}
@@ -567,6 +575,7 @@ export const PropFieldEditor: React.FC<PropFieldEditorProps> = ({
             value={
               parsed?.degrees ?? (typeof rotation === "number" ? rotation : 0)
             }
+            fallbackValue={null}
             unit="°"
             step={field.step ?? 1}
             onCommit={(value) =>
@@ -594,6 +603,7 @@ export const PropFieldEditor: React.FC<PropFieldEditorProps> = ({
           <NumberField
             ariaLabel={ariaLabel}
             value={parseNumber(codeValue ?? schemaDefault) ?? 0}
+            fallbackValue={null}
             unit="°"
             min={field.min}
             max={field.max}
@@ -860,17 +870,36 @@ export const LayerInspector: React.FC<{ readonly layer: ResolvedLayer }> = ({
             {fieldGroupLabels[group]}
           </h3>
           {items.map(({ key, field }) => (
-            <PropEditor
+            <CopyMenu
               key={key}
-              layer={layer}
-              schema={schema ?? {}}
-              fieldKey={key}
-              field={field}
-              status={statuses?.[key]}
-              onUpdate={onUpdate}
-              onPreview={onPreview}
-              onCancelPreview={() => actions.cancelLayerPreview(layer)}
-            />
+              props={[
+                {
+                  label: getFieldLabel(key, field),
+                  item: {
+                    type: "sequence-prop",
+                    nodePathInfo: layer.nodePathInfo,
+                    key,
+                  },
+                },
+              ]}
+            >
+              <div
+                onContextMenuCapture={(event) => {
+                  if (isTextField(event.target)) event.stopPropagation();
+                }}
+              >
+                <PropEditor
+                  layer={layer}
+                  schema={schema ?? {}}
+                  fieldKey={key}
+                  field={field}
+                  status={statuses?.[key]}
+                  onUpdate={onUpdate}
+                  onPreview={onPreview}
+                  onCancelPreview={() => actions.cancelLayerPreview(layer)}
+                />
+              </div>
+            </CopyMenu>
           ))}
         </section>
       ))}

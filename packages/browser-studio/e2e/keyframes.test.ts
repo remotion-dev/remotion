@@ -12,6 +12,7 @@ const LevelInner: React.FC<{
 	label: string;
 	level?: number;
 	size?: number;
+	loud?: boolean;
 	style?: React.CSSProperties;
 }> = ({label, level = 0, size = 0, style}) => (
 	<div style={style}>
@@ -34,6 +35,7 @@ export const Level = Interactive.create({
 			description: 'Size',
 			hiddenFromList: false,
 		},
+		loud: {type: 'boolean', default: false, description: 'Loud'},
 	},
 });
 `;
@@ -385,6 +387,135 @@ export const Layers: React.FC = () => {
 	});
 });
 
+test('the diamond of an element outside a component, rows that share a source, and pasted values', async ({
+	context,
+	page,
+}) => {
+	await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+	let loud = '';
+	let opacity: Keyframes = [
+		[20, 0],
+		[60, 1],
+		[100, 0],
+	];
+	const {expectRows, expectSource, expectText, keyframe, studio, timeline} =
+		await openTimeline({
+			page,
+			getSource: () => `import React from 'react';
+import {brightness} from '@remotion/effects/brightness';
+import {AbsoluteFill, interpolate, Sequence, Solid, Track, useCurrentFrame} from 'remotion';
+import {Level} from './Level';
+
+const outside = <Solid name="Outside" width={100} height={100} style={{opacity: 0.5}} effects={[brightness({amount: 0.2})]} />;
+
+const Box: React.FC = () => {
+	const frame = useCurrentFrame();
+	return <AbsoluteFill
+		name="Box"
+		style={{
+			opacity: ${formatValue(opacity)}
+		}}
+	/>;
+};
+
+export const Layers: React.FC = () => (
+	<>
+		{outside}
+		<Track name="Top">
+			<Sequence name="First">
+				<Box />
+			</Sequence>
+		</Track>
+		<Track name="Bottom">
+			<Sequence name="Second">
+				<Box />
+			</Sequence>
+		</Track>
+		<Level name="Enabled" label="Enabled" loud />
+		<Level name="Disabled" label="Disabled"${loud} />
+	</>
+);
+`,
+			firstLayer: 'Outside',
+			playhead: 60,
+		});
+
+	await test.step('the diamond of an element outside a component is disabled and says why', async () => {
+		await timeline.getByText('Outside', {exact: true}).click();
+		const toggle = studio
+			.locator('div')
+			.filter({has: studio.getByRole('group', {name: 'Opacity', exact: true})})
+			.filter({has: studio.getByRole('button', {name: 'Add keyframe'})})
+			.last()
+			.getByRole('button', {name: 'Add keyframe'});
+		await expect(toggle).toBeDisabled();
+		await toggle.hover();
+		await expect(
+			studio.getByText(
+				'Keyframes need the element inside a component function',
+				{exact: true},
+			),
+		).toBeVisible();
+		await expectSource();
+	});
+
+	await test.step('the keyframe of two selected rows of the same line is removed once', async () => {
+		for (let i = 0; i < 3; i++) {
+			await timeline
+				.getByRole('button', {name: 'Expand track properties'})
+				.first()
+				.click();
+		}
+
+		await expectRows(['20 60 100', '20 60 100']);
+		const opacityRows = timeline.getByText('Opacity', {exact: true});
+		await opacityRows.first().click();
+		await opacityRows.last().click({modifiers: ['ControlOrMeta']});
+		await timeline
+			.getByRole('button', {name: 'Remove keyframe', exact: true})
+			.first()
+			.click();
+		opacity = [
+			[20, 0],
+			[100, 0],
+		];
+		await expectSource();
+		await expectRows(['20 100', '20 100']);
+	});
+
+	const inspectorRow = (label: string) =>
+		studio.getByText(label, {exact: true}).last();
+	const copy = async (text: string) => {
+		await page.keyboard.press('ControlOrMeta+c');
+		await expect
+			.poll(() => page.evaluate(() => navigator.clipboard.readText()))
+			.toContain(text);
+	};
+
+	await test.step('keyframes are not pasted onto an effect outside a component', async () => {
+		await keyframe(20).first().click();
+		await keyframe(100)
+			.first()
+			.click({modifiers: ['ControlOrMeta']});
+		await copy('"keyframe"');
+		await timeline.getByText('Outside', {exact: true}).click();
+		await inspectorRow('Amount').click();
+		await page.keyboard.press('ControlOrMeta+v');
+		await expectText('Cannot paste onto a property that cannot be updated');
+		await expectSource();
+	});
+
+	await test.step('a boolean prop is pasted onto another layer', async () => {
+		await timeline.getByText('Enabled', {exact: true}).first().click();
+		await inspectorRow('Loud').click();
+		await copy('"loud"');
+		await timeline.getByText('Disabled', {exact: true}).first().click();
+		await page.keyboard.press('ControlOrMeta+v');
+		loud = ' loud';
+		await expectSource();
+	});
+});
+
 test('keyframes of two effects and of a layer in a faster parent', async ({
 	page,
 }) => {
@@ -577,4 +708,152 @@ export const Layers: React.FC = () => {
 		await expectRows(['20 120']);
 		await expectText('Layer in a faster parent: 72, 0');
 	});
+});
+
+test('props in a parent with a playbackRate callback use the parent clock', async ({
+	context,
+	page,
+}) => {
+	await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+	let opacity: Keyframes = [
+		[0, 0],
+		[10, 0.5],
+		[30, 1],
+	];
+	let amount: Keyframes = [
+		[0, 0],
+		[10, 0.25],
+		[30, 0.5],
+	];
+	const {expectRows, expectSource, keyframe, studio, timeline, toggles} =
+		await openTimeline({
+			page,
+			getSource: () => `import React from 'react';
+import {brightness} from '@remotion/effects/brightness';
+import {interpolate, Sequence, Solid, useCurrentFrame} from 'remotion';
+
+const Child: React.FC = () => {
+	const frame = useCurrentFrame();
+	return (
+		<Solid
+			name="Shade"
+			width={400}
+			height={400}
+			color="gray"
+			style={{
+				opacity: ${formatValue(opacity)}
+			}}
+			effects={[brightness({
+				amount: ${formatValue(amount)}
+			})]}
+		/>
+	);
+};
+
+export const Layers: React.FC = () => (
+	<Sequence name="Ramp" playbackRate={(f) => (f < 20 ? 1 : 2)}>
+		<Child />
+	</Sequence>
+);
+`,
+			firstLayer: 'Ramp',
+			playhead: 35,
+		});
+
+	for (const name of [
+		'Expand track properties',
+		'Expand Effects section',
+		'Expand brightness() section',
+	]) {
+		await timeline.getByRole('button', {name, exact: true}).first().click();
+	}
+
+	// The child's frame 30 plays at frame 25 of the composition.
+	await expectRows(['0 10 25', '0 10 25']);
+
+	// Frame 35 of the composition is the child's frame 50.
+	await toggles.last().click();
+	amount = [
+		[0, 0],
+		[10, 0.25],
+		[30, 0.5],
+		[50, 0.75],
+	];
+	await expectSource();
+	await expectRows(['0 10 25', '0 10 25 35*']);
+
+	await page.keyboard.press('Delete');
+	amount = [
+		[0, 0],
+		[10, 0.25],
+		[30, 0.5],
+	];
+	await expectSource();
+
+	// Frame 22 of the composition is the child's frame 24.
+	await page.keyboard.press('g');
+	await studio.locator('input:focus').fill('22');
+	await studio.locator('input:focus').press('Enter');
+	const easing = timeline
+		.getByRole('button', {
+			name: 'Select easing from frame 10 to 25',
+			exact: true,
+		})
+		.last();
+	await easing.click();
+	await expectRows(['0 10 25', '0 10 25 10-25*']);
+	await studio.getByRole('button', {name: /^Add keyframe at /}).click();
+	await expectRows(['0 10 25', '0 10 22* 25']);
+	await expect
+		.poll(() =>
+			page.evaluate(
+				() =>
+					(
+						window as typeof window & {
+							__browserStudioProject: {files: Record<string, string>};
+						}
+					).__browserStudioProject.files['/project/src/Layers.tsx'],
+			),
+		)
+		.toContain('interpolate(frame, [0, 10, 24, 30]');
+	await page.keyboard.press('Delete');
+	await expectSource();
+
+	// Frame 32 of the composition is the child's frame 44.
+	await page.keyboard.press('g');
+	await studio.locator('input:focus').fill('32');
+	await studio.locator('input:focus').press('Enter');
+	await keyframe(0).first().click();
+	await keyframe(10)
+		.first()
+		.click({modifiers: ['ControlOrMeta']});
+	await page.keyboard.press('ControlOrMeta+c');
+	await expect
+		.poll(() => page.evaluate(() => navigator.clipboard.readText()))
+		.toContain('"keyframe"');
+	await page.keyboard.press('ControlOrMeta+v');
+	opacity = [
+		[0, 0],
+		[10, 0.5],
+		[30, 1],
+		[44, 0],
+		[64, 0.5],
+	];
+	await expectSource();
+	await expectRows(['0* 10* 25 32 42', '0 10 25']);
+
+	// The inspector of the selected easing goes to the keyframe of the row.
+	await easing.click();
+	await expectRows(['0 10 25 32 42', '0 10 25 10-25*']);
+	await studio
+		.getByRole('button', {name: 'Next animation item', exact: true})
+		.click();
+	await expectRows(['0 10 25 32 42', '0 10 25*']);
+	await page.keyboard.press('Delete');
+	amount = [
+		[0, 0],
+		[10, 0.25],
+	];
+	await expectSource();
+	await expectRows(['0 10 25 32 42', '0 10']);
 });

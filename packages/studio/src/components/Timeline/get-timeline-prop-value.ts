@@ -20,7 +20,7 @@ export const getTimelineKeyframedValueAtSourceFrame = (
 	}
 
 	return Internals.interpolateKeyframedStatus({
-		forceSpringAllowTail: false,
+		forceSpringAllowTail: null,
 		frame: sourceFrame,
 		status: propStatus,
 	});

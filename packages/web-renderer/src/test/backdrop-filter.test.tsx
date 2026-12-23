@@ -307,6 +307,29 @@ const HiddenPanel = () => (
 	</>
 );
 
+const MaskedBlur = () => (
+	<div style={{position: 'absolute', inset: 0, background: 'black'}}>
+		<div
+			style={{
+				position: 'absolute',
+				left: 44,
+				top: 0,
+				width: 44,
+				height: 64,
+				background: 'white',
+			}}
+		/>
+		<div
+			style={{
+				position: 'absolute',
+				inset: 8,
+				backdropFilter: 'blur(4px)',
+				maskImage: 'linear-gradient(black 50%,transparent 50%)',
+			}}
+		/>
+	</div>
+);
+
 const TranslatedPanel = () => <Translated rounded={false} />;
 const RoundedPanel = () => (
 	<div style={{position: 'absolute', inset: 0, background: 'white'}}>
@@ -471,19 +494,23 @@ test.runIf(server.browser === 'chromium')(
 						frame,
 					}),
 				),
-				...[TranslatedPanel, HiddenPanel, RoundedPanel, RoundedEdge].map(
-					(component) => ({
-						composition: {
-							id: component.name,
-							width: 88,
-							height: 64,
-							fps: 30,
-							durationInFrames: 1,
-							component,
-						},
-						frame: 0,
-					}),
-				),
+				...[
+					TranslatedPanel,
+					HiddenPanel,
+					RoundedPanel,
+					RoundedEdge,
+					MaskedBlur,
+				].map((component) => ({
+					composition: {
+						id: component.name,
+						width: 88,
+						height: 64,
+						fps: 30,
+						durationInFrames: 1,
+						component,
+					},
+					frame: 0,
+				})),
 			],
 		});
 	},

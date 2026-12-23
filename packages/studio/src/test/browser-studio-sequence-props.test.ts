@@ -39,6 +39,7 @@ test('routes sequence prop operations through remotion.new', async () => {
 			calls.push(`save:${request.clientId}:${request.edits[0]?.fileName}`);
 			return Promise.resolve({
 				canUpdate: true,
+				nodePathMutation: null,
 				results: [
 					{
 						fileName: 'src/Composition.tsx',
@@ -61,6 +62,7 @@ test('routes sequence prop operations through remotion.new', async () => {
 				nodePath,
 				status: {
 					durationDependentKeyframes: null,
+					effectsSource: 'editable',
 					canUpdate: true,
 					props: {
 						from: {
@@ -117,6 +119,7 @@ test('routes sequence prop operations through remotion.new', async () => {
 				sourceEdit: null,
 			},
 		],
+		effectEdits: null,
 		addedKeyframes: null,
 		movedKeyframes: null,
 		clientId: 'browser-studio',
@@ -165,6 +168,7 @@ test('batches server sequence prop subscriptions into one request', async () => 
 							},
 							status: {
 								durationDependentKeyframes: null,
+								effectsSource: 'editable',
 								canUpdate: true,
 								props: {
 									from: {

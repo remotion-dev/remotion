@@ -89,7 +89,11 @@ fn inside(a: vec2f, b: vec2f, c: vec2f, d: vec2f, p: vec2f) -> f32 {
 // padding instead makes edge softness depend on the perspective scale.
 @fragment fn shadeTexture(vertex: Vertex) -> @location(0) vec4f {
   let uv = vertex.local / vec2f(textureDimensions(source));
-  let color = textureSampleLevel(source, linearSampler, uv, 0.);
+  let texel = textureSampleLevel(source, linearSampler, uv, 0.);
+  // Apply the plane coverage once, after blending the premultiplied texel
+  // over its solid backing. A transparent backing leaves the texel intact.
+  let backing = vec4f(vertex.paint.rgb, 1.) * vertex.alpha;
+  let color = texel + backing * (1. - texel.a);
   let d = min(vertex.edges.xy, vertex.edges.zw);
   return color * clamp(min(d.x, d.y) * vertex.pos.w, 0., 1.);
 }
@@ -128,7 +132,14 @@ export type ProjectedPanel = {
 	sampleThinStrip: boolean;
 } & (
 	| {color: string; texture?: never}
-	| {texture: {canvas: OffscreenCanvas; x: number; y: number}; color?: never}
+	| {
+			texture: {
+				canvas: OffscreenCanvas | HTMLCanvasElement;
+				x: number;
+				y: number;
+			};
+			color: string | null;
+	  }
 );
 type PanelInput = ProjectedPanel & {rgb: number[]};
 
@@ -597,9 +608,8 @@ export const makeProjectedFill = (signal: AbortSignal | null) => {
 				return false;
 			const inputs: PanelInput[] = [];
 			for (const panel of panels) {
-				if (panel.texture) {
-					// The textured shader reads the same panel geometry but ignores RGB.
-					inputs.push({...panel, rgb: [0, 0, 0]});
+				if (panel.color === null) {
+					inputs.push({...panel, opacity: 0, rgb: [0, 0, 0]});
 					continue;
 				}
 
