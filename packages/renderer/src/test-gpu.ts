@@ -45,35 +45,51 @@ export const getChromiumGpuInformation = async ({
 		onLog,
 	});
 
-	await page.goto({url: 'chrome://gpu', timeout: 12000});
+	try {
+		if (chromeMode === 'headless-shell') {
+			const {
+				value: {gpu},
+			} = await page.browser.connection.send('SystemInfo.getInfo');
 
-	const {value} = await puppeteerEvaluateWithCatch<Item[]>({
-		pageFunction: (): Item[] => {
-			const statuses: Item[] = [];
+			const statuses: Item[] = [
+				{
+					feature: 'GL renderer',
+					status: gpu.auxAttributes?.glRenderer || 'Unavailable',
+				},
+			];
 
-			const items = document
-				.querySelector('info-view')
-				?.shadowRoot?.querySelector('ul')
-				?.querySelectorAll('li');
-
-			[].forEach.call(items, (item: HTMLLIElement) => {
-				// do whatever
-				const [feature, status] = item.innerText.split(': ');
-				statuses.push({
-					feature,
-					status,
-				});
-			});
+			for (const [feature, status] of Object.entries(gpu.featureStatus ?? {})) {
+				statuses.push({feature, status});
+			}
 
 			return statuses;
-		},
-		frame: null,
-		args: [],
-		page,
-		timeoutInMilliseconds,
-	});
+		}
 
-	cleanup();
+		await page.goto({url: 'chrome://gpu', timeout: 12000});
 
-	return value;
+		const {value} = await puppeteerEvaluateWithCatch<Item[]>({
+			pageFunction: (): Item[] => {
+				const statuses: Item[] = [];
+				const items = document
+					.querySelector('info-view')
+					?.shadowRoot?.querySelector('ul')
+					?.querySelectorAll('li');
+
+				items?.forEach((item) => {
+					const [feature, status] = item.innerText.split(': ');
+					statuses.push({feature, status});
+				});
+
+				return statuses;
+			},
+			frame: null,
+			args: [],
+			page,
+			timeoutInMilliseconds,
+		});
+
+		return value;
+	} finally {
+		await cleanup();
+	}
 };

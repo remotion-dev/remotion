@@ -16,20 +16,6 @@ global.IS_REACT_ACT_ENVIRONMENT = true;
 
 let collectAssets = (): TRenderAsset[] => [];
 
-const waitForWindowToBeReady = () => {
-	return new Promise<void>((resolve) => {
-		let interval: Timer | null = null;
-		const check = () => {
-			if (window.remotion_renderReady) {
-				clearInterval(interval as Timer);
-				resolve();
-			}
-		};
-
-		interval = setInterval(check, 5);
-	});
-};
-
 const ID = 'markup';
 
 export const getAssetsForMarkup = async (
@@ -42,7 +28,9 @@ export const getAssetsForMarkup = async (
 	},
 ) => {
 	const collectedAssets: TRenderAsset[][] = [];
-	const Wrapped = () => {
+	const Wrapped: React.FC<{
+		readonly frameState: Record<string, number>;
+	}> = ({frameState}) => {
 		window.remotion_audioEnabled = true;
 		window.remotion_videoEnabled = true;
 		window.remotion_logLevel = 'info';
@@ -117,7 +105,7 @@ export const getAssetsForMarkup = async (
 				>
 					<Internals.RemotionRootContexts
 						audioContextMode="suspend-when-idle"
-						frameState={null}
+						frameState={frameState}
 						audioEnabled
 						videoEnabled
 						numberOfAudioTags={0}
@@ -140,16 +128,18 @@ export const getAssetsForMarkup = async (
 		);
 	};
 
-	render(<Wrapped />);
+	window.remotion_attempt = 1;
+	const {rerender} = render(null);
 	for (
 		let currentFrame = 0;
 		currentFrame < config.durationInFrames;
 		currentFrame++
 	) {
-		act(() => {
-			window.remotion_setFrame(currentFrame, ID, 1);
-		});
-		await waitForWindowToBeReady();
+		rerender(<Wrapped frameState={{[ID]: currentFrame}} />);
+		while (window.remotion_delayRenderHandles.length > 0) {
+			await new Promise((resolve) => setTimeout(resolve, 5));
+		}
+
 		collectedAssets.push(collectAssets());
 	}
 

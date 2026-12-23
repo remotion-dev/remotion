@@ -1,5 +1,4 @@
 import type {SettingsTab} from '../helpers/settings-tab-availability';
-import {getStudioExperimentalNewLayout} from '../helpers/studio-runtime-config';
 
 export type SettingDefinition = {
 	readonly tab: SettingsTab;
@@ -18,18 +17,6 @@ export const settingsCatalog = {
 		description:
 			'Allow interactive Studio actions that edit your project code.',
 		keywords: 'visual mode source editing',
-		documentation: null,
-	},
-	canvasTabsEnabled: {
-		tab: 'studio',
-		section: 'Interface',
-		name: 'Composition Tabs',
-		get description() {
-			return getStudioExperimentalNewLayout()
-				? 'Show open compositions and assets as tabs in the title bar.'
-				: 'Show a tab interface above the canvas.';
-		},
-		keywords: 'canvas navigation',
 		documentation: null,
 	},
 	highContrast: {
