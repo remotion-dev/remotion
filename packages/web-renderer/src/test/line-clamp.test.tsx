@@ -36,6 +36,33 @@ test.runIf(server.browser === 'chromium')(
 );
 
 test.runIf(server.browser === 'chromium')(
+	'respects the cascade and restores the original style attribute',
+	() => {
+		const sheet = document.createElement('style');
+		sheet.textContent = `
+			.fixture-cascade {display: var(--mode); --mode: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden}
+			.fixture-cascade.override {display: flow-root !important}
+		`;
+		const node = document.createElement('div');
+		node.className = 'fixture-cascade';
+		document.body.append(sheet, node);
+		try {
+			expect(hasClampedLines(node, getComputedStyle(node))).toBe(true);
+			expect(node.hasAttribute('style')).toBe(false);
+			node.classList.add('override');
+			const original = 'display:-webkit-box; -webkit-line-clamp:3!important';
+			node.setAttribute('style', original);
+			expect(hasClampedLines(node, getComputedStyle(node))).toBe(false);
+			expect(node.getAttribute('style')).toBe(original);
+			expect(getComputedStyle(node).webkitLineClamp).toBe('3');
+		} finally {
+			node.remove();
+			sheet.remove();
+		}
+	},
+);
+
+test.runIf(server.browser === 'chromium')(
 	'keeps filtered and stacking runs on the per-node path',
 	async () => {
 		const block = document.createElement('div');

@@ -1,6 +1,23 @@
-// Chromium computes a clamped -webkit-box as flow-root. A Range still
-// includes the hidden lines, but it cannot reproduce the generated ellipsis.
-export const hasClampedLines = (
+// Chromium reports both a clamped -webkit-box and an ordinary flow-root
+// as flow-root. Read the winning display without the clamp, then restore
+// the exact style attribute before measuring or painting anything.
+const usesWebkitBox = (node: HTMLElement) => {
+	const original = node.getAttribute('style');
+	try {
+		if (original === null) {
+			node.setAttribute('style', '-webkit-line-clamp: none !important');
+		} else {
+			node.style.setProperty('-webkit-line-clamp', 'none', 'important');
+		}
+
+		return getComputedStyle(node).display === '-webkit-box';
+	} finally {
+		if (original === null) node.removeAttribute('style');
+		else node.setAttribute('style', original);
+	}
+};
+
+export const mayHaveClampedLines = (
 	node: HTMLElement,
 	style: CSSStyleDeclaration,
 ) =>
@@ -12,8 +29,10 @@ export const hasClampedLines = (
 	/Chrome\/|Chromium\//.test(
 		node.ownerDocument.defaultView?.navigator.userAgent ?? '',
 	) &&
-	// Overflow alone cannot distinguish the two authored displays. Leave
-	// stylesheet-only declarations on their existing rendering path.
-	node.style.display === '-webkit-box' &&
 	!node.scrollTop &&
 	!node.scrollLeft;
+
+export const hasClampedLines = (
+	node: HTMLElement,
+	style: CSSStyleDeclaration,
+) => mayHaveClampedLines(node, style) && usesWebkitBox(node);

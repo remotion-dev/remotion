@@ -14,9 +14,11 @@ const LineClamp = () => {
 				gap: 12,
 			}}
 		>
+			<style>{'.fixture-clamp {display: -webkit-box}'}</style>
 			{(frame >= 4 ? [2] : [1, 2, 3]).map((lines) => (
 				<div
 					key={lines}
+					className={frame === 4 ? 'fixture-clamp' : undefined}
 					style={{
 						width: 360 + (frame % 4) * 10,
 						boxSizing: 'border-box',
@@ -25,7 +27,7 @@ const LineClamp = () => {
 						font: 'bold 34px/42px Arial',
 						overflow: 'hidden',
 						padding: '0 20px',
-						display: '-webkit-box',
+						display: frame === 4 ? undefined : '-webkit-box',
 						WebkitBoxOrient: 'vertical',
 						WebkitLineClamp: lines,
 					}}
