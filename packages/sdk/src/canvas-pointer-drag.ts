@@ -4,10 +4,6 @@ import {
 	startCapturedPointerSession,
 } from './pointer-session';
 
-/**
- * The pointer loop of every drag on the canvas: the threshold, pointer
- * capture, Escape and the end. What a drag changes is up to the caller.
- */
 export const startCanvasPointerDrag = ({
 	event,
 	captureTarget,
@@ -21,22 +17,18 @@ export const startCanvasPointerDrag = ({
 		'button' | 'pointerId' | 'clientX' | 'clientY'
 	>;
 	readonly captureTarget: Element;
-	/** Called on every pointer move before `onUpdate()`, to read modifier keys. */
 	readonly onPointerMove: ((moveEvent: PointerEvent) => void) | null;
-	/** Called once the pointer moved past the threshold, with the distance from the press in screen pixels. */
 	readonly onUpdate: (delta: {
 		readonly deltaX: number;
 		readonly deltaY: number;
 	}) => void;
 	readonly onDragStart: (() => void) | null;
-	/** Called once, also after a click and a cancellation. */
 	readonly onDragEnd: (end: {
 		readonly released: boolean;
 		readonly dragged: boolean;
 	}) => void;
 }): {
 	readonly cancel: () => void;
-	/** Runs `onUpdate()` again with the last distance, e.g. after a key changed. */
 	readonly update: () => void;
 } => {
 	const {clientX, clientY} = event;

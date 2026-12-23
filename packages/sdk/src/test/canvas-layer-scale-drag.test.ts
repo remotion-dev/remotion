@@ -269,6 +269,11 @@ test('a keyframed scale gets a keyframe at the frame of its own clock', () => {
 	});
 	expect(scale.layers[0].sourceFrame).toBe(15);
 	expect(scale.layers[0].startX).toBe(1.5);
+	// It can be sent to another document.
+	expect(structuredClone(scale)).toEqual(scale);
+	expect(getChanges(structuredClone(scale), 100)).toEqual(
+		getChanges(scale, 100),
+	);
 
 	const {changes, optimisticValues} = getChanges(scale, 100);
 	expect(changes).toEqual([

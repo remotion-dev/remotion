@@ -175,7 +175,6 @@ export const startCanvasLayerDrag = ({
 		}
 	};
 
-	// Assigned once the drag that it updates exists.
 	let update: () => void = () => undefined;
 	const onShiftChange = (keyEvent: KeyboardEvent) => {
 		const nextAxisLocked = keyEvent.type === 'keydown';

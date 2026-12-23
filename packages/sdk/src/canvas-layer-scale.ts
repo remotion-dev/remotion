@@ -135,7 +135,6 @@ const getSelectedOutlineScaleDragTarget = ({
 	keyframePlaybackRate,
 	getLinked,
 }: {
-	/** The schema of the layer, `null` if the layer has no controls. */
 	readonly schema: InteractivitySchema | null;
 	readonly scaleFieldSchema: InteractivitySchemaField | undefined;
 	readonly scalePropStatus: CanUpdateSequencePropStatus | undefined;
@@ -321,7 +320,6 @@ export const getCanvasLayerScale = ({
 							]),
 						)
 					: evaluatedPropStatuses;
-			// The schema variant is chosen at the frame of the first keyframed prop.
 			const firstKeyframedStatus = Object.values(propStatuses ?? {}).find(
 				(status) => status.status === 'keyframed',
 			);
@@ -581,10 +579,6 @@ export const getSelectedOutlineScaleDragChanges = ({
 	return changes;
 };
 
-/**
- * The result of dragging an edge by a distance: the changes to write into the
- * source, and the values that show them on the canvas before that.
- */
 export const getCanvasLayerScaleChanges = ({
 	scale,
 	edge,
@@ -593,7 +587,6 @@ export const getCanvasLayerScaleChanges = ({
 }: {
 	readonly scale: CanvasLayerScale;
 	readonly edge: Pick<CanvasLayerScaleEdge, 'axis' | 'extent' | 'normal'>;
-	/** The distance from the press, in the coordinates of the edge. */
 	readonly deltaX: number;
 	readonly deltaY: number;
 }): {

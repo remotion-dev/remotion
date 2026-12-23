@@ -141,7 +141,6 @@ export const SelectedOutlineScaleEdgeLine: React.FC<{
 				},
 			});
 			if (cancelDrag !== null) {
-				// An undo cancels the drag as well.
 				startEscapeCancelableSession((onEnd) => {
 					onSessionEnd = onEnd;
 					return cancelDrag;

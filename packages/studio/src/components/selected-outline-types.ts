@@ -23,7 +23,6 @@ export type SelectedOutlineScale = {
 	readonly clientId: string;
 };
 
-/** Takes the keys of the outlines that scale. */
 export type GetSelectedOutlineScale = (
 	keys: readonly string[],
 ) => SelectedOutlineScale | null;
