@@ -239,6 +239,9 @@ export type CaptionFragment = {
 	};
 	index: number;
 	origin: number;
+	playbackRate: number;
+	localStart: number;
+	localEnd: number;
 	startFrame: number;
 	endFrame: number;
 	timestampFrame: number | null;

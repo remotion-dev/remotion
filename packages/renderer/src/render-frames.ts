@@ -432,7 +432,7 @@ const innerRenderFrames = async ({
 	const assetIndex: AssetIndex = {
 		firstAssetBySrc: new Map(),
 		firstArtifactFrameByFilename: new Map(),
-		captions: createCaptionCollector(everyNthFrame),
+		captions: createCaptionCollector(composition, everyNthFrame),
 	};
 	const stoppedSignal = {stopped: false};
 	cancelSignal?.(() => {
@@ -514,7 +514,7 @@ const innerRenderFrames = async ({
 			forSeamlessAacConcatenation,
 		},
 		frameCount: framesToRender.length,
-		captions: assetIndex.captions.getCaptions(composition.fps),
+		captionTrack: assetIndex.captions.getTrack(),
 	};
 };
 

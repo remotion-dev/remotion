@@ -2,7 +2,6 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {inspect} from 'node:util';
-import type {Caption} from '@remotion/captions';
 import {LicensingInternals} from '@remotion/licensing';
 import type {_InternalTypes} from 'remotion';
 import type {VideoConfig} from 'remotion/no-react';
@@ -42,6 +41,7 @@ import {DEFAULT_JPEG_QUALITY, validateJpegQuality} from './jpeg-quality';
 import {Log} from './logger';
 import type {CancelSignal} from './make-cancel-signal';
 import {cancelErrorMessages, makeCancelSignal} from './make-cancel-signal';
+import type {CaptionTrack} from './merge-captions';
 import {mimeLookup} from './mime-types';
 import type {ChromiumOptions} from './open-browser';
 import {DEFAULT_COLOR_SPACE, type ColorSpace} from './options/color-space';
@@ -228,8 +228,8 @@ export type RenderMediaOptions = Prettify<{
 
 type RenderMediaResult = {
 	buffer: Buffer | null;
-	/** Captions from Interactive.captionsSchema in output time, or an empty array if none were rendered. */
-	captions: Caption[];
+	/** Captions in output time. Use concatCaptionTracks() to join separately rendered ranges. */
+	captionTrack: CaptionTrack;
 	slowestFrames: SlowFrame[];
 	contentType: string;
 };
@@ -867,7 +867,7 @@ const internalRenderMediaRaw = async ({
 					sampleRate,
 				});
 			})
-			.then(async ({assetsInfo, captions}) => {
+			.then(async ({assetsInfo, captionTrack}) => {
 				await preStitcher?.finishInput();
 				await remotionSharedMemory?.destroy();
 				throwIfCancelled();
@@ -940,9 +940,9 @@ const internalRenderMediaRaw = async ({
 					onLog,
 					sampleRate,
 				});
-				return {buffer, captions};
+				return {buffer, captionTrack};
 			})
-			.then(({buffer, captions}) => {
+			.then(({buffer, captionTrack}) => {
 				throwIfCancelled();
 				Log.verbose(
 					{indent, logLevel},
@@ -952,7 +952,7 @@ const internalRenderMediaRaw = async ({
 				slowestFrames.sort((a, b) => b.time - a.time);
 				const result: RenderMediaResult = {
 					buffer,
-					captions,
+					captionTrack,
 					slowestFrames,
 					contentType:
 						mimeLookup(

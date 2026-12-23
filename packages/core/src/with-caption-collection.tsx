@@ -139,6 +139,9 @@ const CollectCaptions: React.FC<{
 					caption,
 					index,
 					origin,
+					playbackRate,
+					localStart,
+					localEnd,
 					startFrame,
 					endFrame,
 					timestampFrame:
