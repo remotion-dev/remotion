@@ -44,6 +44,8 @@ A layer can get an outline if:
 - it has an element to measure: audio and layers with `layout="none"` outside of a [`<Canvas>`](/docs/sdk/canvas) with the interaction `'select'` have none, unless they have a [`refForOutline`](/docs/sequence#refforoutline), and
 - it has a node path, see [`resolveSequenceNodePathInfo`](#resolvesequencenodepathinfo).
 
+With [`connectEditorController()`](/docs/sdk/connect-editor-controller#what-is-synchronized), call `getCanvasSelectableOutlines()` in the preview. The editor receives `null` for `sequence.refForOutline`, so no layer can get an outline there.
+
 ## Parameters
 
 An object with the following properties:
@@ -64,7 +66,7 @@ Pass `null` to use the `nodePathInfo` of each layer. A layer whose node path is 
 
 ## Return value
 
-An array with one object for every layer that can get an outline, sorted by depth: parents come before their children. Each object has the following properties:
+An array with one `CanvasSelectableOutline` object for every layer that can get an outline, sorted by depth: parents come before their children. Each object has the following properties:
 
 ### key
 

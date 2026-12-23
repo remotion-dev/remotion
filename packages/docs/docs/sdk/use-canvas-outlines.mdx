@@ -133,6 +133,8 @@ export const Preview = () => {
 
 The layers are registered by the `<Canvas>`. While its [`interaction`](/docs/sdk/canvas#interaction) is `'interact'`, [`<Interactive.*>`](/docs/interactive) elements, components made with [`Interactive.create()`](/docs/interactive-create) and other layers with `layout="none"` get no outline, unless they have a [`refForOutline`](/docs/sequence#refforoutline).
 
+With [`connectEditorController()`](/docs/sdk/connect-editor-controller#what-is-synchronized), call `useCanvasOutlines()` in the preview. The editor receives `null` for `sequence.refForOutline`, so no layer gets an outline there.
+
 ## Parameters
 
 An object with the following properties:
@@ -185,7 +187,7 @@ You can add more properties to each target and read them from the return value. 
 
 ## Return value
 
-An object with the following properties:
+A `CanvasOutlines` object with the following properties:
 
 ### outlines
 
