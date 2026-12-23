@@ -20,6 +20,7 @@ import {
 	getStudioSequencePropStatus,
 	type LayerKeyframeTiming,
 } from '../Timeline/sequence-keyframe-timing';
+import {getTimelineFieldDisplayValue} from '../Timeline/timeline-field-display-utils';
 import {TimelineExpandArrowSpacer} from '../Timeline/TimelineExpandArrowButton';
 import {TimelineFieldRowContent} from '../Timeline/TimelineFieldRowContent';
 import {TimelineLayerEyeSpacer} from '../Timeline/TimelineLayerEye';
@@ -29,6 +30,7 @@ import {
 	UnsupportedStatus,
 } from '../Timeline/TimelineSchemaField';
 import {getTransitionEasingLabel} from '../Timeline/TimelineTransitionEasingField';
+import {Transform3DModeContext} from '../Timeline/Transform3DModeContext';
 import {useClampSequenceTimingValue} from '../Timeline/use-clamp-sequence-timing-value';
 import {usePlaybackRatePreview} from '../Timeline/use-playback-rate-preview';
 import {useSequencePropPreview} from '../Timeline/use-sequence-prop-preview';
@@ -44,8 +46,9 @@ export type MultiSequenceTarget = {
 export const MultiSequenceField: React.FC<{
 	readonly field: SchemaFieldInfo;
 	readonly targets: MultiSequenceTarget[];
+	readonly runtimeValues: readonly Readonly<Record<string, unknown>>[];
 	readonly readOnlyStudio: boolean;
-}> = ({field, targets, readOnlyStudio}) => {
+}> = ({field, targets, runtimeValues, readOnlyStudio}) => {
 	const {
 		clampTimingValue,
 		clearTimingLimits,
@@ -64,6 +67,7 @@ export const MultiSequenceField: React.FC<{
 	} = usePlaybackRatePreview();
 	const {markEdit, finishEdit} = useTimelineFieldEdit();
 	const {previewServerState} = useContext(StudioServerConnectionCtx);
+	const transform3DMode = useContext(Transform3DModeContext);
 	const [editingMixed, setEditingMixed] = useState(false);
 	const statuses = targets.map((target) =>
 		getStudioSequencePropStatus(
@@ -73,23 +77,31 @@ export const MultiSequenceField: React.FC<{
 			target.keyframeTiming,
 		),
 	);
-	const values = statuses.map((status) =>
-		status?.status === 'static'
-			? Internals.getEffectiveVisualModeValue({
-					propStatus: status,
-					dragOverrideValue: undefined,
-					defaultValue: field.fieldSchema.default,
-					shouldResortToDefaultValueIfUndefined: true,
-				})
-			: undefined,
-	);
+	const values = readOnlyStudio
+		? targets.map((_, index) => {
+				const runtimeValue = runtimeValues[index]?.[field.key];
+				return runtimeValue === undefined
+					? field.fieldSchema.default
+					: runtimeValue;
+			})
+		: statuses.map((status) =>
+				status?.status === 'static'
+					? Internals.getEffectiveVisualModeValue({
+							propStatus: status,
+							dragOverrideValue: undefined,
+							defaultValue: field.fieldSchema.default,
+							shouldResortToDefaultValueIfUndefined: true,
+						})
+					: undefined,
+			);
 	const mixed = values.some(
 		(value) => JSON.stringify(value) !== JSON.stringify(values[0]),
 	);
 	const staticStatuses = statuses.flatMap((status) =>
 		status?.status === 'static' ? [status] : [],
 	);
-	const staticValues = staticStatuses.length === statuses.length;
+	const staticValues =
+		readOnlyStudio || staticStatuses.length === statuses.length;
 	const pixelOffsets =
 		field.typeName === 'translate' &&
 		values.every(
@@ -277,6 +289,7 @@ export const MultiSequenceField: React.FC<{
 										]),
 							];
 						}),
+						effectChanges: null,
 						addedKeyframes: null,
 						movedKeyframes: null,
 						setPropStatuses: preparesSource
@@ -343,7 +356,11 @@ export const MultiSequenceField: React.FC<{
 							? 'Mixed'
 							: field.typeName === 'transition-easing'
 								? getTransitionEasingLabel(values[0])
-								: String(values[0] ?? '')
+								: getTimelineFieldDisplayValue({
+										fieldSchema: field.fieldSchema,
+										value: values[0],
+										mode: transform3DMode ? '3d' : '2d',
+									})
 				}
 			/>
 		);

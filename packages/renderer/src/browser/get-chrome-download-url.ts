@@ -3,8 +3,9 @@ import * as os from 'node:os';
 import type {LogLevel} from '../log-level';
 import {Log} from '../logger';
 import type {ChromeMode} from '../options/chrome-mode';
+import {REMOTION_CHROME_URLS, TESTED_VERSION} from './chrome-version';
 
-export const TESTED_VERSION = '158.0.8127.2';
+export {TESTED_VERSION};
 
 export type Platform =
 	| 'linux64'
@@ -112,22 +113,20 @@ export function getChromeDownloadUrl({
 	}
 
 	if (chromeMode === 'headless-shell' && version === null) {
-		if (platform === 'mac-arm64') {
-			return `https://remotion.media/chromium-headless-shell-mac-arm64-${TESTED_VERSION}.zip?clear`;
-		}
-
-		if (platform === 'win64') {
-			return `https://remotion.media/chromium-headless-shell-win-x64-${TESTED_VERSION}.zip?clear`;
+		if (platform === 'mac-arm64' || platform === 'win64') {
+			return REMOTION_CHROME_URLS[platform] + '?clear';
 		}
 
 		if (platform === 'linux64' || platform === 'linux-arm64') {
 			const architecture = platform === 'linux64' ? 'x64' : 'arm64';
 			if (isAmazonLinux2023()) {
-				return `https://remotion.media/chromium-headless-shell-amazon-linux-${architecture}-${TESTED_VERSION}.zip?clear`;
+				return (
+					REMOTION_CHROME_URLS[`amazon-linux2023-${architecture}`] + '?clear'
+				);
 			}
 
 			if (canUseRemotionMediaBinaries()) {
-				return `https://remotion.media/chromium-headless-shell-linux-${architecture}-${TESTED_VERSION}.zip?clear`;
+				return REMOTION_CHROME_URLS[platform] + '?clear';
 			}
 		}
 	}

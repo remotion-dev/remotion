@@ -344,6 +344,7 @@ const CropHandle: React.FC<{
 
 				saveSequencePropsWithResult({
 					changes: staticChanges,
+					effectChanges: null,
 					addedKeyframes: keyframedChanges,
 					movedKeyframes: null,
 					setPropStatuses: preview.setPropStatuses,

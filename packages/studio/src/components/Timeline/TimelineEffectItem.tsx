@@ -34,7 +34,10 @@ import {
 	openInCodingAgent as openCodingAgent,
 	openSourceInEditor,
 } from '../../helpers/open-in-editor';
-import {getProjectedEffectPropStatuses} from '../../helpers/optimistic-effect-projection';
+import {
+	getProjectedEffectPropStatuses,
+	isEffectKnownUneditable,
+} from '../../helpers/optimistic-effect-projection';
 import {
 	EXPANDED_SECTION_PADDING_RIGHT,
 	TREE_GROUP_ROW_HEIGHT,
@@ -377,10 +380,11 @@ export const TimelineEffectItem: React.FC<{
 			return;
 		}
 
-		return duplicateEffectsFromSource([
-			{type: 'sequence-effect', nodePathInfo, i: effectIndex},
-		]);
-	}, [deleteDisabled, effectIndex, nodePathInfo]);
+		return duplicateEffectsFromSource(
+			[{type: 'sequence-effect', nodePathInfo, i: effectIndex}],
+			propStatuses,
+		);
+	}, [deleteDisabled, effectIndex, nodePathInfo, propStatuses]);
 
 	const openInEditor = useCallback(
 		(editorId: EditorPickerId | null) => {
@@ -463,7 +467,7 @@ export const TimelineEffectItem: React.FC<{
 					}),
 				disabled: !previewConnected || !canMutateEffects,
 				onDuplicateSelectedEffects: () => {
-					duplicateEffectsFromSource(selectedEffects);
+					duplicateEffectsFromSource(selectedEffects, propStatuses);
 				},
 				onDeleteSelectedEffects: () => deleteTimelineItems(selectedEffects),
 			});
@@ -584,6 +588,7 @@ export const TimelineEffectItem: React.FC<{
 		openInEditor,
 		overrideIdToNodePathMappingsRef,
 		previewConnected,
+		propStatuses,
 		selection,
 		sequencesRef,
 		validatedLocation,
@@ -691,7 +696,19 @@ export const TimelineEffectItem: React.FC<{
 			const effectIndices = getTimelineEffectReorderSelection({
 				draggedItem: {type: 'sequence-effect', nodePathInfo, i: effectIndex},
 				selectedItems: currentSelection.current.selectedItems,
+				effects: effects.map((_, i) => ({
+					canReorder: !isEffectKnownUneditable({
+						propStatuses,
+						nodePath,
+						effectIndex: i,
+					}),
+				})),
 			});
+			if (effectIndices === null) {
+				e.preventDefault();
+				return;
+			}
+
 			const dragData = {nodePathKey, effectIndices};
 			clearEffectDropIndicator();
 			currentEffectDrag = dragData;
@@ -702,7 +719,16 @@ export const TimelineEffectItem: React.FC<{
 			);
 			e.stopPropagation();
 		},
-		[canReorder, currentSelection, effectIndex, nodePathInfo, nodePathKey],
+		[
+			canReorder,
+			currentSelection,
+			effectIndex,
+			effects,
+			nodePath,
+			nodePathInfo,
+			nodePathKey,
+			propStatuses,
+		],
 	);
 
 	const onDragEnd = useCallback(() => {

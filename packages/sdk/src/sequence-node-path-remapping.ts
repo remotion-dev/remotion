@@ -17,7 +17,7 @@ export type EditorSequenceNodePathRemapping = {
 	readonly newNodePath: SequenceNodePath | null;
 };
 
-const findRemapping = (
+export const findRemapping = (
 	key: SequencePropsSubscriptionKey,
 	remappings: readonly EditorSequenceNodePathRemapping[],
 ) => {

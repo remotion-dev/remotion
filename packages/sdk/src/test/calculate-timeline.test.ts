@@ -408,6 +408,7 @@ test('a child expression uses the parent frame while its speed callback starts a
 		clamping: {left: 'clamp', right: 'clamp'},
 		posterize: undefined,
 		output: undefined,
+		outputType: null,
 	};
 	const frames = (status: CanUpdateSequencePropStatusKeyframed) =>
 		getEditorKeyframes({track, propStatus: status}).map((point) => point.frame);
@@ -472,6 +473,7 @@ test('projects, toggles and drags callback keyframes under speed changes and loo
 		clamping: {left: 'clamp', right: 'clamp'},
 		posterize: undefined,
 		output: undefined,
+		outputType: null,
 	};
 	const field = {
 		track: loopedTrack,
@@ -531,28 +533,33 @@ test('projects, toggles and drags callback keyframes under speed changes and loo
 		frame: 4,
 		value: 1,
 	});
+	const staticField = {
+		...field,
+		propStatus: {
+			status: 'static',
+			codeValue: 1,
+			canKeyframe: false,
+			keyframeDisplayOffsetAdjustment: null,
+		} as const,
+	};
 	const staticToggle = (frame: number) =>
 		getEditorKeyframeToggle({
-			...field,
+			...staticField,
 			frame,
 			durationInFrames: 100,
 			nodePathInfo,
 			effectIndex: null,
 			optimisticValue: null,
 			defaultValue: null,
-			propStatus: {
-				status: 'static',
-				codeValue: 1,
-				canKeyframe: false,
-				keyframeDisplayOffsetAdjustment: null,
-			},
 		});
 	expect(staticToggle(16).change?.operation).toEqual({
 		type: 'add',
 		frame: 2,
 		value: 1,
 	});
+	expect(getEditorKeyframeSourceFrame({...staticField, frame: 16})).toBe(2);
 	expect(staticToggle(17).change).toBeNull();
+	expect(getEditorKeyframeSourceFrame({...staticField, frame: 17})).toBeNaN();
 	expect(getEditorKeyframeSourceFrame({...field, frame: 17})).toBeNaN();
 	expect(toggle(17).change).toBeNull();
 	expect(getEditorPropValueAtFrame({...field, frame: 17})).toBeNull();

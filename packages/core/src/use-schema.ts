@@ -16,7 +16,11 @@ import {
 	interpolateKeyframedStatus,
 	prepareNumericKeyframedStatus,
 } from './interpolate-keyframed-status.js';
-import type {ExtrapolateType, InterpolateOutputOption} from './interpolate.js';
+import type {
+	ExtrapolateType,
+	InterpolateOutputOption,
+	InterpolateOutputType,
+} from './interpolate.js';
 import type {
 	CanUpdateSequencePropsResponse,
 	SequencePropsSubscriptionKey,
@@ -31,6 +35,8 @@ export type CanUpdateSequencePropStatusStatic<Numeric = number> = {
 	keyframePlaybackRateAdjustment?: Numeric;
 	/** False when the source frame clock cannot be represented by the Studio. */
 	canKeyframe?: false;
+	/** Why keyframes cannot be added, if the Studio explains it. */
+	keyframeUnavailableReason?: 'outside-component-function';
 	numericExpression?: VideoConfigNumericExpression;
 };
 
@@ -165,6 +171,7 @@ export type CanUpdateSequencePropStatusKeyframed<Numeric = number> = {
 	clamping: CanUpdateSequencePropStatusClamping;
 	posterize: number | undefined;
 	output: InterpolateOutputOption | undefined;
+	outputType: InterpolateOutputType | null;
 };
 
 export type CanUpdateSequencePropStatusFalse =

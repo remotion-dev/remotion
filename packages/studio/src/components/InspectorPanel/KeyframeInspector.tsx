@@ -43,7 +43,10 @@ import {
 } from '../Timeline/get-timeline-keyframes';
 import {parseKeyframeFieldFromNodePath} from '../Timeline/parse-keyframe-field-from-node-path';
 import {getLayerKeyframeTiming} from '../Timeline/sequence-keyframe-timing';
-import {getStudioSequencePropStatus} from '../Timeline/sequence-keyframe-timing';
+import {
+	getStudioSequencePropStatus,
+	withKeyframeTiming,
+} from '../Timeline/sequence-keyframe-timing';
 import {TimelineEffectPropValue} from '../Timeline/TimelineEffectPropItem';
 import {
 	getTimelineSelectionFromNodePathInfo,
@@ -277,10 +280,12 @@ export const KeyframeInspector: React.FC<{
 			nodePath,
 			effectIndex: keyframeField.effectIndex,
 		});
-		const effectPropStatus =
+		const effectPropStatus = withKeyframeTiming(
 			effectStatus.type === 'can-update-effect'
 				? (effectStatus.props[keyframeField.fieldKey] ?? null)
-				: null;
+				: null,
+			getLayerKeyframeTiming(track.sequence),
+		);
 
 		if (!effectField || effectPropStatus?.status !== 'keyframed') {
 			return null;

@@ -15,6 +15,8 @@ bunx vitest src/test/video.test.tsx
 
 ## Keep the suite small
 
+The [full CI run](../../../packages/web-renderer/TESTING.md) shares a document and imported modules across files in each browser worker. Restore mocks, timers and DOM state, and give cold-load cases independent caches. The changed-file flake check keeps file isolation.
+
 Prefer extending an existing fixture grid or using `testCompositions` from `utils.ts` to put related cases into one snapshot. Use a representative frame and scale instead of multiplying every case across frames, scales, opacity variants, and literal controls.
 
 Use the existing `testImage` snapshot methodology by default. Do not add native screenshot comparisons, warm-up captures, fallback renders, or success-path PNG evidence unless the user specifically requests that methodology. Keep parser and state assertions cheap and retain extra fixtures in Studio for manual investigation.
