@@ -291,7 +291,7 @@ export const getClipboardSourceStatus = ({
 	propStatuses,
 }: Omit<
 	Parameters<Parameters<typeof getTimelinePaste>[0]['getSourceStatus']>[0],
-	'keys'
+	'keys' | 'effectKeys'
 > & {
 	readonly propStatuses: PropStatuses;
 }): ReturnType<Parameters<typeof getTimelinePaste>[0]['getSourceStatus']> => {
@@ -317,7 +317,13 @@ export const getClipboardSourceStatus = ({
 		effects: source
 			? projected.effects
 			: projected.effects.map((effect) =>
-					effect.canUpdate && effect.importPath !== null ? effect : null,
+					effect.canUpdate &&
+					(effect.importPath !== null ||
+						Object.values(effect.props).some(
+							({status}) => status === 'keyframed',
+						))
+						? effect
+						: null,
 				),
 		effectSchemas: items?.map(({definition}) => definition.schema) ?? null,
 	};

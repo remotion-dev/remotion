@@ -96,9 +96,10 @@ afterAll(() => {
   globalThis.ClipboardItem = originalClipboardItem;
 });
 
-const openProject = () => {
-  let files: Record<string, string> = { [filePath]: source };
+const openProject = (input = source) => {
+  let files: Record<string, string> = { [filePath]: input };
   let selectedItems: readonly EditorSelectionItem[] = [];
+  let playheadFrame = 0;
   let edits = 0;
   const notices: string[] = [];
   const deleted: (readonly EditorSelectionItem[])[] = [];
@@ -139,6 +140,8 @@ const openProject = () => {
                 }),
               ),
             },
+            keyframeDisplayOffset: 0,
+            keyframePlaybackRate: 1,
           } as unknown as EditorLayer & { nodePathInfo: SequenceNodePathInfo },
         ];
       },
@@ -174,6 +177,7 @@ const openProject = () => {
     notify: (message: string) => notices.push(message),
     notifyError: (error: unknown) => notices.push(String(error)),
     getProject,
+    currentFrame: () => playheadFrame,
     resolveNode: (node: unknown) => node,
     applyCodemod,
     applyPreviewedCodemod: (
@@ -188,8 +192,40 @@ const openProject = () => {
     if (!layer) throw new Error(`Expected the layer ${name}`);
     return layer.nodePathInfo;
   };
+  const rowNodePathInfo = (name: string, effectIndex: number | null) => ({
+    ...nodePathInfo(name),
+    auxiliaryKeys:
+      effectIndex === null
+        ? ["controls", "width"]
+        : ["effects", String(effectIndex), "amount"],
+  });
 
   return {
+    keyframe: (
+      name: string,
+      effectIndex: number | null,
+      frame: number,
+    ): EditorSelectionItem => ({
+      type: "keyframe",
+      nodePathInfo: rowNodePathInfo(name, effectIndex),
+      frame,
+    }),
+    easing: (
+      name: string,
+      effectIndex: number | null,
+      segmentIndex: number,
+      fromFrame: number,
+      toFrame: number,
+    ): EditorSelectionItem => ({
+      type: "easing",
+      nodePathInfo: rowNodePathInfo(name, effectIndex),
+      segmentIndex,
+      fromFrame,
+      toFrame,
+    }),
+    seek: (frame: number) => {
+      playheadFrame = frame;
+    },
     actions: createClipboardActions(core),
     deleteEffects: createEffectActions(core).deleteEffects,
     select: (items: readonly EditorSelectionItem[]) => {
@@ -414,6 +450,162 @@ test("keyframes are pasted onto effects of several layers although the first one
   expect(project.edits()).toBe(1);
   expect(project.file().match(/interpolate\(frame/g)?.length).toBe(4);
   expect(project.file().match(/= useCurrentFrame\(\)/g)?.length).toBe(2);
+});
+
+test("keyframes are refused outside of a component, also for a param that is not written", async () => {
+  const project = openProject(
+    `${source}
+export const outside = <Solid name="Outside" effects={[brightness({})]} />;
+`,
+  );
+  await project.actions.copyItems([project.effectProp("A", 2)]);
+  expect(
+    await project.actions.pasteOntoItems(
+      [project.effect("Outside", 0)],
+      clipboard,
+    ),
+  ).toBe(false);
+  expect(project.edits()).toBe(0);
+  expect(project.notices.at(-1)).not.toContain("Error");
+});
+
+const animatedSource = `import {Easing, Solid, interpolate, useCurrentFrame} from 'remotion';
+import {brightness} from '@remotion/effects/brightness';
+
+const Still = () => <Solid name="Static" width={300} />;
+
+export const Layers = () => {
+	const frame = useCurrentFrame();
+	return (
+		<>
+			<Solid name="Source" width={interpolate(frame, [10, 20, 40], [1, 2, 4], {easing: [Easing.step1, Easing.linear]})} />
+			<Solid name="Target" width={interpolate(frame, [0, 32, 50], [5, 6, 7])} />
+			<Solid name="Effect" effects={[brightness({amount: interpolate(frame, [0, 30], [0.1, 0.2])})]} />
+			<Still />
+		</>
+	);
+};
+`;
+
+test("keyframes are pasted at the playhead onto a layer, a prop and an effect", async () => {
+  const project = openProject(animatedSource);
+  await project.actions.copyItems([
+    project.keyframe("Source", null, 10),
+    project.keyframe("Source", null, 20),
+  ]);
+
+  project.seek(30);
+  expect(
+    await project.actions.pasteOntoItems([project.layer("Static")], clipboard),
+  ).toBe(true);
+  expect(project.edits()).toBe(1);
+  expect(project.compactFile()).toContain(
+    "width={interpolate(frame,[30,40],[1,2],{extrapolateLeft:'clamp',extrapolateRight:'clamp',easing:[Easing.step1]",
+  );
+  expect(project.file().match(/= useCurrentFrame\(\)/g)?.length).toBe(2);
+
+  await project.actions.pasteOntoItems(
+    [project.keyframe("Target", null, 0)],
+    clipboard,
+  );
+  expect(project.edits()).toBe(2);
+  expect(project.compactFile()).toContain(
+    'name="Target"width={interpolate(frame,[0,30,40,50],[5,1,2,7],{easing:[Easing.linear,Easing.step1,Easing.linear]',
+  );
+
+  await project.actions.pasteOntoItems(
+    [project.keyframe("Effect", 0, 0)],
+    clipboard,
+  );
+  expect(project.edits()).toBe(3);
+  expect(project.compactFile()).toContain(
+    "amount:interpolate(frame,[0,30,40],[0.1,1,2],{easing:[Easing.linear,Easing.step1]",
+  );
+  expect(project.notices).toEqual([]);
+});
+
+test("an easing is pasted onto several easings in one edit", async () => {
+  const project = openProject(animatedSource);
+  await project.actions.copyItems([project.easing("Source", null, 0, 10, 20)]);
+  expect(project.notices).toEqual(["Copied the easing."]);
+
+  expect(
+    await project.actions.pasteOntoItems(
+      [
+        project.easing("Target", null, 1, 32, 50),
+        project.easing("Effect", 0, 0, 0, 30),
+      ],
+      clipboard,
+    ),
+  ).toBe(true);
+  expect(project.edits()).toBe(1);
+  expect(project.compactFile()).toContain(
+    "interpolate(frame,[0,32,50],[5,6,7],{easing:[Easing.linear,Easing.step1]",
+  );
+  expect(project.compactFile()).toContain(
+    "interpolate(frame,[0,30],[0.1,0.2],{easing:[Easing.step1]",
+  );
+});
+
+test("keyframes that are pasted during a cut go to where the playhead was", async () => {
+  const project = openProject(animatedSource);
+  await project.actions.copyItems([project.keyframe("Source", null, 10)]);
+  const older = clipboard;
+  writing = Promise.reject(new Error("Denied"));
+  const cut = project.actions.cutItems(
+    [project.effect("Effect", 0)],
+    project.deleteEffects,
+  );
+  project.seek(30);
+  const paste = project.actions.pasteOntoItems(
+    [project.keyframe("Target", null, 0)],
+    older,
+  );
+  project.seek(45);
+  await cut;
+  expect(await paste).toBe(true);
+  expect(project.compactFile()).toContain("[0,30,32,50],[5,1,6,7]");
+});
+
+test("keyframes and easings that cannot be copied or pasted change nothing", async () => {
+  const project = openProject(animatedSource);
+  await project.actions.copyItems([
+    project.keyframe("Source", null, 10),
+    project.keyframe("Source", null, 40),
+  ]);
+  await project.actions.copyItems([
+    project.easing("Source", null, 0, 10, 20),
+    project.easing("Source", null, 1, 20, 40),
+  ]);
+  await project.actions.copyItems([project.easing("Source", null, 5, 80, 90)]);
+  await project.actions.cutItems(
+    [project.keyframe("Source", null, 10)],
+    project.deleteItems,
+  );
+  expect(clipboard.text).toBe("");
+  expect(project.deleted).toEqual([]);
+  expect(project.notices.splice(0)).toEqual([
+    "Select keyframes of one prop without a gap, and only easings between them.",
+    "Select a single easing to copy it.",
+  ]);
+
+  await project.actions.copyItems([project.keyframe("Source", null, 10)]);
+  await project.actions.pasteOntoItems(
+    [project.effect("Effect", 0)],
+    clipboard,
+  );
+  await project.actions.copyItems([project.easing("Source", null, 0, 10, 20)]);
+  await project.actions.pasteOntoItems([project.layer("Target")], clipboard);
+  await project.actions.pasteOntoItems(
+    [project.easing("Target", null, 5, 80, 90)],
+    clipboard,
+  );
+  expect(project.edits()).toBe(0);
+  expect(project.notices).toEqual([
+    "Select one layer or a keyframe to paste the keyframes onto. Keyframes of an effect cannot be pasted onto a layer.",
+    "Copied the easing.",
+    "Select only easings to paste the easing onto.",
+  ]);
 });
 
 test("a refused paste changes nothing and says why", async () => {

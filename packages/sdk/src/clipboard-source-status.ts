@@ -9,6 +9,7 @@ import type {
 	EditorLayer,
 	SequenceNodePathInfo,
 } from './get-timeline-sequence-sort-key';
+import {parseKeyframeFieldFromNodePath} from './parse-keyframe-field-from-node-path';
 import type {EditorSelectionItem} from './selection';
 
 export type ClipboardSourceStatus =
@@ -43,6 +44,11 @@ export type ClipboardSource = {
 		readonly sequence: TSequence | null;
 		/** The names of the props that are read, none for effects. */
 		readonly keys: string[];
+		/**
+		 * The params to read by effect position, also if they are not written.
+		 * `undefined` to read the params that are written.
+		 */
+		readonly effectKeys: string[][] | undefined;
 	}) => ClipboardSourceStatus | null;
 };
 
@@ -63,6 +69,7 @@ export const readClipboardSource = (
 		nodePathInfo,
 		sequence: getClipboardLayer(source, nodePathInfo)?.sequence ?? null,
 		keys,
+		effectKeys: undefined,
 	});
 
 export const findClipboardEffect = (
@@ -80,10 +87,23 @@ export const isClipboardSourceUnknown = (
 ): boolean => {
 	if (status === null) return true;
 	if (!status.canUpdate) return false;
-	if ('i' in selection) {
+	const field = parseKeyframeFieldFromNodePath(
+		selection.nodePathInfo.auxiliaryKeys,
+	);
+	const effectIndex =
+		'i' in selection
+			? selection.i
+			: field?.type === 'effect'
+				? field.effectIndex
+				: null;
+	if (effectIndex !== null) {
+		const effect = findClipboardEffect(status, effectIndex);
+		if (effect === null) {
+			return status.props === null || status.effects[effectIndex] === null;
+		}
+
 		return (
-			findClipboardEffect(status, selection.i) === null &&
-			(status.props === null || status.effects[selection.i] === null)
+			status.props === null && effect.canUpdate && effect.importPath === null
 		);
 	}
 
@@ -92,3 +112,16 @@ export const isClipboardSourceUnknown = (
 		(selection.type === 'sequence-all-effects' && status.effects.includes(null))
 	);
 };
+
+export const isAnyClipboardSourceUnknown = (
+	source: ClipboardSource,
+	selections: readonly EditorSelectionItem[],
+): boolean =>
+	selections.some(
+		(selection) =>
+			selection.type !== 'guide' &&
+			isClipboardSourceUnknown(
+				selection,
+				readClipboardSource(source, selection, []),
+			),
+	);

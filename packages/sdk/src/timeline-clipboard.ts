@@ -1,12 +1,18 @@
 import {
+	parseEasingClipboardDataResult,
 	parseEffectClipboardDataResult,
 	parseEffectPropClipboardDataResult,
+	parseKeyframeClipboardDataResult,
 	parseSequencePropClipboardDataResult,
 	type EffectClipboardParam,
 	type EffectClipboardSnapshot,
 } from '@remotion/studio-shared';
 import type {InteractivitySchema} from 'remotion';
-import type {ClipboardSource} from './clipboard-source-status';
+import {
+	isAnyClipboardSourceUnknown,
+	type ClipboardSource,
+} from './clipboard-source-status';
+import {getEasingClipboardData, getEasingPaste} from './easing-clipboard';
 import {
 	getEffectPropClipboardData,
 	getEffectPropPaste,
@@ -20,6 +26,15 @@ import {
 	parseEffectsClipboardHtml,
 } from './effects-clipboard';
 import type {SequenceNodePathInfo} from './get-timeline-sequence-sort-key';
+import {
+	getKeyframeClipboardData,
+	getKeyframesPaste,
+} from './keyframe-clipboard';
+import type {
+	EditorKeyframeChange,
+	EditorKeyframeEasing,
+	EditorKeyframeOperation,
+} from './keyframes';
 import type {EditorPropUpdate} from './prop-edit';
 import type {EditorSelectionItem} from './selection';
 import {
@@ -36,9 +51,17 @@ export type TimelineCopyReason =
 	| 'multiple-selected'
 	| 'source-unknown'
 	| 'not-copyable'
-	| 'unsupported-import';
+	| 'unsupported-import'
+	| 'not-continuous'
+	| 'segment-not-found';
 
 export type TimelineCopy =
+	| {
+			readonly canCopy: true;
+			readonly type: 'keyframes' | 'easing';
+			/** The plain text for the clipboard. Its format is not public. */
+			readonly text: string;
+	  }
 	| {
 			readonly canCopy: true;
 			readonly type: 'effects';
@@ -51,6 +74,27 @@ export type TimelineCopy =
 			readonly type: 'effect-prop' | 'layer-prop';
 			/** The plain text for the clipboard. Its format is not public. */
 			readonly text: string;
+	  }
+	| {
+			readonly canCopy: false;
+			readonly type: 'keyframes';
+			/** Why nothing is copied. The application writes the text. */
+			readonly reason: Extract<
+				TimelineCopyReason,
+				'mixed-selection' | 'source-unknown' | 'not-continuous'
+			>;
+	  }
+	| {
+			readonly canCopy: false;
+			readonly type: 'easing';
+			/** Why nothing is copied. The application writes the text. */
+			readonly reason: Extract<
+				TimelineCopyReason,
+				| 'multiple-selected'
+				| 'source-unknown'
+				| 'not-copyable'
+				| 'segment-not-found'
+			>;
 	  }
 	| {
 			readonly canCopy: false;
@@ -82,7 +126,7 @@ export type TimelineCopy =
 
 export type TimelineCutReason = Exclude<
 	TimelineCopyReason,
-	'multiple-selected'
+	'multiple-selected' | 'not-continuous' | 'segment-not-found'
 >;
 
 export type TimelineCut =
@@ -109,14 +153,48 @@ export type TimelinePasteReason =
 	| 'unsupported-version'
 	| 'nothing-selected'
 	| 'multiple-layers'
+	| 'multiple-props'
 	| 'effects-not-supported'
 	| 'different-effect'
 	| 'different-prop'
 	| 'source-unknown'
 	| 'not-editable'
-	| 'incompatible';
+	| 'incompatible'
+	| 'segment-not-found';
 
 export type TimelinePaste =
+	| {
+			readonly canPaste: true;
+			readonly type: 'keyframes';
+			/**
+			 * The changes of one prop. More than one if the playback of the layer
+			 * repeats or pauses between the keyframes. Save them as one undoable edit.
+			 */
+			readonly changes: readonly (Omit<EditorKeyframeChange, 'operation'> & {
+				/** For `updateNodeKeyframes()` or `updateEffectKeyframes()` from @remotion/codemods. */
+				readonly operation: {
+					readonly type: 'paste';
+					/** Whether the keyframes are written into a frame callback. */
+					readonly isCallback: boolean;
+					/** The frames in the clock of the prop, `null` if the codemod converts them. */
+					readonly callbackFrames: readonly number[] | null;
+					/** The keyframes, positioned in composition frames. */
+					readonly keyframes: {displayFrame: number; value: unknown}[];
+					readonly keyframeDisplayOffset: number;
+					readonly keyframePlaybackRate: number;
+					/** The easings between the keyframes. */
+					readonly easing: EditorKeyframeEasing[];
+				};
+			})[];
+	  }
+	| {
+			readonly canPaste: true;
+			readonly type: 'easing';
+			/** One change for each easing. Save them as one undoable edit. */
+			readonly changes: readonly EditorKeyframeChange<
+				Extract<EditorKeyframeOperation, {type: 'easing'}>
+			>[];
+	  }
 	| {
 			readonly canPaste: true;
 			readonly type: 'effects';
@@ -161,6 +239,33 @@ export type TimelinePaste =
 						  }
 					);
 			}[];
+	  }
+	| {
+			readonly canPaste: false;
+			readonly type: 'keyframes';
+			/** Why nothing is pasted. The application writes the text. */
+			readonly reason: Extract<
+				TimelinePasteReason,
+				| 'unsupported-version'
+				| 'nothing-selected'
+				| 'multiple-props'
+				| 'source-unknown'
+				| 'not-editable'
+				| 'incompatible'
+			>;
+	  }
+	| {
+			readonly canPaste: false;
+			readonly type: 'easing';
+			/** Why nothing is pasted. The application writes the text. */
+			readonly reason: Extract<
+				TimelinePasteReason,
+				| 'unsupported-version'
+				| 'nothing-selected'
+				| 'source-unknown'
+				| 'not-editable'
+				| 'segment-not-found'
+			>;
 	  }
 	| {
 			readonly canPaste: false;
@@ -219,6 +324,45 @@ export const getTimelineCopy = ({
 	readonly selectedItems: readonly EditorSelectionItem[];
 }): TimelineCopy => {
 	const selectedItems = withCurrentSourceKeys(selection, source.layers);
+	if (selectedItems.some((item) => item.type === 'keyframe')) {
+		if (
+			selectedItems.some(
+				(item) => item.type !== 'keyframe' && item.type !== 'easing',
+			)
+		) {
+			return {canCopy: false, type: 'keyframes', reason: 'mixed-selection'};
+		}
+
+		const payload = getKeyframeClipboardData(source, selectedItems);
+		return payload === null
+			? {
+					canCopy: false,
+					type: 'keyframes',
+					reason: isAnyClipboardSourceUnknown(source, selectedItems)
+						? 'source-unknown'
+						: 'not-continuous',
+				}
+			: {canCopy: true, type: 'keyframes', text: JSON.stringify(payload)};
+	}
+
+	const easing = selectedItems.find((item) => item.type === 'easing');
+	if (easing) {
+		const payload =
+			selectedItems.length > 1
+				? 'multiple-selected'
+				: getEasingClipboardData(source, easing);
+		return typeof payload === 'string'
+			? {
+					canCopy: false,
+					type: 'easing',
+					reason:
+						payload === 'not-keyframed' || payload === 'easing-not-editable'
+							? 'not-copyable'
+							: payload,
+				}
+			: {canCopy: true, type: 'easing', text: JSON.stringify(payload)};
+	}
+
 	const layerProp = selectedItems.find((item) => item.type === 'sequence-prop');
 	if (layerProp) {
 		const payload =
@@ -289,6 +433,7 @@ export const getTimelinePaste = ({
 	text,
 	html,
 	selectedItems: selection,
+	playheadFrame,
 	...source
 }: ClipboardSource & {
 	/** The plain text of the clipboard, an empty string if there is none. */
@@ -296,8 +441,24 @@ export const getTimelinePaste = ({
 	/** The HTML of the clipboard, an empty string if there is none. */
 	readonly html: string;
 	readonly selectedItems: readonly EditorSelectionItem[];
+	/** The composition frame of the playhead. The first pasted keyframe is placed there. */
+	readonly playheadFrame: number;
 }): TimelinePaste => {
 	const selectedItems = withCurrentSourceKeys(selection, source.layers);
+	const keyframes = parseKeyframeClipboardDataResult(text);
+	if (keyframes.status !== 'invalid') {
+		return keyframes.status === 'valid'
+			? getKeyframesPaste(source, keyframes.data, selectedItems, playheadFrame)
+			: {canPaste: false, type: 'keyframes', reason: keyframes.status};
+	}
+
+	const easing = parseEasingClipboardDataResult(text);
+	if (easing.status !== 'invalid') {
+		return easing.status === 'valid'
+			? getEasingPaste(source, easing.data.easing, selectedItems)
+			: {canPaste: false, type: 'easing', reason: easing.status};
+	}
+
 	const layerProp = parseSequencePropClipboardDataResult(text);
 	if (layerProp.status !== 'invalid') {
 		return layerProp.status === 'valid'
