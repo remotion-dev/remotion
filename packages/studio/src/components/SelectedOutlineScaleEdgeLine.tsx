@@ -1,8 +1,11 @@
+import {
+	EditorInternals,
+	type SelectedOutlineScaleDragChange,
+} from '@remotion/sdk';
 import React, {useContext, useMemo, useRef} from 'react';
 import {Internals} from 'remotion';
 import {TRANSPARENT} from '../helpers/colors';
-import {startEscapeCancelableCapturedPointerSession} from '../helpers/escape-cancelable-pointer-session';
-import {isPointerSessionRelease} from '../helpers/pointer-session';
+import {startEscapeCancelableSession} from '../helpers/escape-cancelable-pointer-session';
 import {createCanvasDragPreview} from './canvas-drag-preview';
 import {ContextMenuForTarget} from './ContextMenu';
 import {
@@ -11,25 +14,17 @@ import {
 } from './ForceSpecificCursor';
 import {showNotification} from './Notifications/NotificationCenter';
 import {
-	getSelectedOutlineScaleDragChanges,
-	getSelectedOutlineScaleDragStates,
-	getSelectedOutlineScaleDragValues,
 	getSelectedOutlineScaleEdgeInfo,
-	isSelectedOutlineDragPastThreshold,
 	type SelectedOutlineKeyframedDragChange,
 	type SelectedOutlineScaleEdge,
 	type SelectedOutlineStaticDragChange,
 } from './selected-outline-drag';
 import type {SelectedOutline} from './selected-outline-geometry';
-import {
-	dot,
-	getOutlineSelectionInteraction,
-} from './selected-outline-measurement';
-import {
-	scaleFieldKey,
-	type SelectedOutlineContextMenuOpenHandler,
-	type SelectedOutlineScaleDragTarget,
-	type SelectedOutlineTarget,
+import {getOutlineSelectionInteraction} from './selected-outline-measurement';
+import type {
+	SelectedOutlineContextMenuOpenHandler,
+	SelectedOutlineScaleDragTarget,
+	SelectedOutlineTarget,
 } from './selected-outline-types';
 import {commitPendingInspectorFields} from './Timeline/focus-inspector-field';
 import {getCurrentFrame} from './Timeline/imperative-state';
@@ -38,6 +33,8 @@ import type {
 	TimelineSelection,
 	TimelineSelectionInteraction,
 } from './Timeline/TimelineSelection';
+
+const {startSelectedOutlineScaleEdgeDrag} = EditorInternals;
 
 export const SelectedOutlineScaleEdgeLine: React.FC<{
 	readonly getAllScaleDragTargets: () => readonly SelectedOutlineScaleDragTarget[];
@@ -109,7 +106,6 @@ export const SelectedOutlineScaleEdgeLine: React.FC<{
 				return;
 			}
 
-			const startPointer = {x: event.clientX, y: event.clientY};
 			const preview = createCanvasDragPreview({
 				updateDragOverrides,
 				setPropStatuses,
@@ -119,84 +115,20 @@ export const SelectedOutlineScaleEdgeLine: React.FC<{
 						Internals.makeSequencePropsSubscriptionKey(nodePath)
 					],
 			});
-			const dragStates = getSelectedOutlineScaleDragStates({
-				dragTargets: selected ? getAllScaleDragTargets() : [scaleDrag],
-				getDragOverrides: dragOverridesRef.current.getDragOverrides,
-				timelinePosition: getCurrentFrame(),
-			});
-			let lastValues = new Map<string, number | string>();
-			let dragStarted = false;
 
-			const onPointerMove = (moveEvent: PointerEvent) => {
-				moveEvent.preventDefault();
-
-				const delta = {
-					x: moveEvent.clientX - startPointer.x,
-					y: moveEvent.clientY - startPointer.y,
-				};
-				if (!dragStarted) {
-					if (
-						!isSelectedOutlineDragPastThreshold({
-							deltaX: delta.x,
-							deltaY: delta.y,
-						})
-					) {
-						return;
-					}
-
-					dragStarted = true;
-					onDraggingChange(true);
-					forceSpecificCursor(edgeInfo.cursor);
-				}
-
-				const projectedDelta = dot(delta, edgeInfo.normal);
-				const scaleFactor = Math.max(
-					0.001,
-					1 + projectedDelta / edgeInfo.extent,
-				);
-
-				lastValues = getSelectedOutlineScaleDragValues({
-					dragStates,
-					axis: edgeInfo.axis,
-					scaleFactor,
-				});
-
-				for (const dragState of dragStates) {
-					const value = lastValues.get(dragState.key);
-					if (value === undefined) {
-						throw new Error('Expected scale drag value to be available');
-					}
-
-					if (dragState.target.propStatus.status === 'keyframed') {
-						preview.setDragOverrides(
-							dragState.target.nodePath,
-							scaleFieldKey,
-							Internals.makeKeyframedDragOverride({
-								status: dragState.target.propStatus,
-								frame: dragState.sourceFrame,
-								value,
-							}),
-						);
-					} else {
-						preview.setDragOverrides(
-							dragState.target.nodePath,
-							scaleFieldKey,
-							Internals.makeStaticDragOverride(value),
-						);
-					}
-				}
-			};
-
-			const finishDrag = (commit: boolean) => {
+			const finishDrag = ({
+				commit,
+				dragStarted,
+				changes,
+			}: {
+				readonly commit: boolean;
+				readonly dragStarted: boolean;
+				readonly changes: readonly SelectedOutlineScaleDragChange[];
+			}) => {
 				if (dragStarted) {
 					stopForcingSpecificCursor();
 					onDraggingChange(false);
 				}
-
-				const changes = getSelectedOutlineScaleDragChanges({
-					dragStates,
-					lastValues,
-				});
 
 				if (!commit || changes.length === 0) {
 					preview.cancel();
@@ -256,14 +188,26 @@ export const SelectedOutlineScaleEdgeLine: React.FC<{
 					});
 			};
 
-			startEscapeCancelableCapturedPointerSession({
-				event,
-				captureTarget: event.currentTarget,
-				onMove: onPointerMove,
-				onEnd: (reason, endEvent) => {
-					finishDrag(isPointerSessionRelease(reason, endEvent));
-				},
-			});
+			const captureTarget = event.currentTarget;
+			startEscapeCancelableSession((onSessionEnd) =>
+				startSelectedOutlineScaleEdgeDrag({
+					event,
+					captureTarget,
+					edgeInfo,
+					dragTargets: selected ? getAllScaleDragTargets() : [scaleDrag],
+					getDragOverrides: dragOverridesRef.current.getDragOverrides,
+					timelinePosition: getCurrentFrame(),
+					setDragOverrides: preview.setDragOverrides,
+					onDragStart: () => {
+						onDraggingChange(true);
+						forceSpecificCursor(edgeInfo.cursor);
+					},
+					onDragEnd: (end) => {
+						onSessionEnd();
+						finishDrag(end);
+					},
+				}),
+			);
 		},
 		[
 			containsSelection,

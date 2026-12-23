@@ -83,6 +83,30 @@ export {
 } from './rotation-value';
 export {getLinkedScale} from './linked-scale';
 export {
+	getDecimalPlaces,
+	getTimelineDisplayDecimalPlaces,
+} from './decimal-places';
+export {
+	getSelectedOutlineScaleDragChanges,
+	getSelectedOutlineScaleDragStates,
+	getSelectedOutlineScaleDragTarget,
+	getSelectedOutlineScaleDragValues,
+	getSelectedOutlineScaleEdgeInfo,
+	midpoint,
+	startSelectedOutlineScaleEdgeDrag,
+	vectorBetween,
+	vectorLength,
+} from './canvas-layer-scale';
+export type {
+	ScaleFieldSchema,
+	SelectedOutlineScaleDragChange,
+	SelectedOutlineScaleDragReason,
+	SelectedOutlineScaleDragState,
+	SelectedOutlineScaleDragTarget,
+	SelectedOutlineScaleEdge,
+	SelectedOutlineScaleEdgeInfo,
+} from './canvas-layer-scale';
+export {
 	axisValueToUv,
 	parsedTransformOriginToPercent,
 	parsedTransformOriginToUv,

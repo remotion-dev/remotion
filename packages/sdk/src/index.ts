@@ -252,4 +252,11 @@ export type {
 	CanvasOutlineSnapPoint,
 	TimelineSequenceTimingLimits,
 	TimelineTrimLimitReason,
+	ScaleFieldSchema,
+	SelectedOutlineScaleDragChange,
+	SelectedOutlineScaleDragReason,
+	SelectedOutlineScaleDragState,
+	SelectedOutlineScaleDragTarget,
+	SelectedOutlineScaleEdge,
+	SelectedOutlineScaleEdgeInfo,
 } from './editor-internals';

@@ -3,7 +3,6 @@ import {
 	EditorInternals,
 	getCanvasLayerMove,
 	getCanvasSelectableOutlines,
-	parseEditorScale,
 	useCanvasOutlines,
 	type CanvasOutlineLayoutTarget,
 	type CanvasOutlineTargetsOptions,
@@ -90,6 +89,7 @@ const {
 	createCanvasOutlineLayoutTargetLookup,
 	getCanvasVisibleOutlineTargets,
 	getCanvasOutlineActivity,
+	getSelectedOutlineScaleDragTarget,
 } = EditorInternals;
 
 export {orderOutlinesForRendering};
@@ -428,15 +428,23 @@ const calculateOutlineTargets = ({
 			rotationPropStatus?.status === 'static' ||
 			(rotationPropStatus?.status === 'keyframed' &&
 				rotationPropStatus.interpolationFunction === 'interpolate');
-		const canScaleDragStatus =
-			scalePropStatus?.status === 'static' ||
-			(scalePropStatus?.status === 'keyframed' &&
-				scalePropStatus.interpolationFunction === 'interpolate');
-		const canScaleDrag =
-			previewInteractive &&
-			controls !== null &&
-			scaleFieldSchema?.type === 'scale' &&
-			canScaleDragStatus;
+		const scaleDragTarget = previewInteractive
+			? getSelectedOutlineScaleDragTarget({
+					schema: controls?.schema ?? null,
+					scaleFieldSchema,
+					scalePropStatus,
+					dragOverrides,
+					nodePath,
+					keyframeDisplayOffset,
+					keyframePlaybackRate,
+					getLinked: (defaultValue) =>
+						getScaleLockState({
+							nodePath,
+							fieldKey: scaleFieldKey,
+							defaultValue,
+						}),
+				}).target
+			: null;
 		const canRotationDrag =
 			previewInteractive &&
 			controls !== null &&
@@ -537,37 +545,10 @@ const calculateOutlineTargets = ({
 									: null,
 						}
 					: null,
-				scaleDrag: canScaleDrag
-					? {
-							propStatus: scalePropStatus,
-							clientId: connectedClientId,
-							fieldDefault: scaleFieldSchema.default,
-							fieldSchema: scaleFieldSchema,
-							keyframePlaybackRate,
-							keyframeDisplayOffset: getKeyframeDisplayOffset({
-								propStatus: scalePropStatus,
-								keyframeDisplayOffset,
-								keyframePlaybackRate,
-							}),
-							linked: getScaleLockState({
-								nodePath,
-								fieldKey: scaleFieldKey,
-								defaultValue: (() => {
-									const dragOverrideValue = dragOverrides[scaleFieldKey];
-									const effectiveValue = Internals.getEffectiveVisualModeValue({
-										propStatus: scalePropStatus,
-										dragOverrideValue,
-										defaultValue: scaleFieldSchema.default,
-										shouldResortToDefaultValueIfUndefined: true,
-									});
-									const [x, y] = parseEditorScale(effectiveValue);
-									return x === y;
-								})(),
-							}),
-							nodePath,
-							schema: controls.schema,
-						}
-					: null,
+				scaleDrag:
+					previewInteractive && scaleDragTarget !== null
+						? {...scaleDragTarget, clientId: connectedClientId}
+						: null,
 				rotationDrag: canRotationDrag
 					? {
 							propStatus: rotationPropStatus,
