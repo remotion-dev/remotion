@@ -1,5 +1,4 @@
 export const TESTED_VERSION = '159.0.8154.112';
-export const REMOTION_CHROME_VERSION = `${TESTED_VERSION}-remotion`;
 
 const base = 'https://remotion.media/chromium-headless-shell';
 export const REMOTION_CHROME_URLS = {

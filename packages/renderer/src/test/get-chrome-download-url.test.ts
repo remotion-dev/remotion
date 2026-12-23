@@ -1,4 +1,5 @@
 import {expect, test} from 'bun:test';
+import path from 'node:path';
 import {getBrowserDownload} from '../browser/BrowserFetcher';
 import {
 	canUseRemotionMediaBinaries,
@@ -43,30 +44,30 @@ test('keeps Chrome for Testing on the official CDN', () => {
 	);
 });
 
-test('uses a distinct cache marker for the Remotion Apple Silicon build', () => {
-	expect(
-		getBrowserDownload({
-			platform: 'mac-arm64',
-			version: null,
-			chromeMode: 'headless-shell',
-		}).cacheKey,
-	).toBe(`${TESTED_VERSION}-remotion`);
-	expect(
-		getBrowserDownload({
-			platform: 'mac-arm64',
-			version: TESTED_VERSION,
-			chromeMode: 'headless-shell',
-		}).cacheKey,
-	).toBe(TESTED_VERSION);
-	expect(
-		getBrowserDownload({
-			platform: 'linux64',
-			version: null,
-			chromeMode: 'headless-shell',
-		}).cacheKey,
-	).toBe(
+test('keeps Remotion and Google builds of the same Chrome version in separate folders', () => {
+	const remotion = getBrowserDownload({
+		platform: 'mac-arm64',
+		version: null,
+		chromeMode: 'headless-shell',
+	});
+	const google = getBrowserDownload({
+		platform: 'mac-arm64',
+		version: TESTED_VERSION,
+		chromeMode: 'headless-shell',
+	});
+
+	expect(path.basename(remotion.versionFolder)).toBe(TESTED_VERSION);
+	expect(path.basename(google.versionFolder)).toBe(TESTED_VERSION);
+	expect(remotion.versionFolder).not.toBe(google.versionFolder);
+
+	const linux = getBrowserDownload({
+		platform: 'linux64',
+		version: null,
+		chromeMode: 'headless-shell',
+	});
+	expect(path.basename(path.dirname(linux.versionFolder))).toBe(
 		canUseRemotionMediaBinaries() || isAmazonLinux2023()
-			? `${TESTED_VERSION}-remotion`
-			: TESTED_VERSION,
+			? 'chromium-headless-shell'
+			: 'chrome-headless-shell',
 	);
 });

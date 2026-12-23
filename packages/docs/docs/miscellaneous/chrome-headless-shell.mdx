@@ -41,23 +41,13 @@ In Lambda and Cloud Run, Chrome for Testing is not supported.
 
 ## Download location
 
-Chrome Headless Shell will download to this folder:
+Remotion installs each browser in its own folder under `node_modules/.remotion/`.
 
-```
-node_modules/.remotion/chrome-headless-shell/[version]/[platform]/chrome-headless-shell-[platform]
-```
-
-<hr />
-
-Chrome for Testing will download to this folder:
-
-```
-node_modules/.remotion/chrome-for-testing/[version]/[platform]
-```
-
-The file structure inside this folder varies by OS.
-
-<hr />
+| Browser                          | Folder                                         |
+| -------------------------------- | ---------------------------------------------- |
+| Remotion's Chrome Headless Shell | `chromium-headless-shell/[version]/[platform]` |
+| Google's Chrome Headless Shell   | `chrome-headless-shell/[version]/[platform]`   |
+| Chrome for Testing               | `chrome-for-testing/[version]/[platform]`      |
 
 `platform` can be one of `mac-arm64`, `mac-x64`, `linux64`, `linux-arm64` or `win64`.
 
@@ -75,15 +65,7 @@ If the machine that renders has no internet access, run [`npx remotion browser e
 
 ## Version tracking<AvailableFrom v="4.0.415" />
 
-Remotion writes a `VERSION` file into the folder of each installed Chrome version once the download is complete:
-
-```
-node_modules/.remotion/chrome-headless-shell/[version]/VERSION
-node_modules/.remotion/chrome-for-testing/[version]/VERSION
-```
-
-The file contains the Chrome version, for example `159.0.8154.112`.
-Remotion adds `-remotion` to the folder name so its build can coexist with Google's build of the same version.
+After the download completes, Remotion writes the Chrome version (for example, `159.0.8154.112`) to a `VERSION` file in the `[version]` folder.
 
 When an API requests a version that is not installed, Remotion downloads it into its own folder and does not delete other installed versions.  
 To free up disk space, delete the folders of versions you no longer use.

@@ -4,11 +4,7 @@ import http from 'node:http';
 import https from 'node:https';
 import os from 'node:os';
 import path from 'node:path';
-import {
-	getBrowserDownload,
-	getPlatform,
-	TESTED_VERSION,
-} from '../browser/BrowserFetcher';
+import {getPlatform, TESTED_VERSION} from '../browser/BrowserFetcher';
 import {ensureBrowser} from '../ensure-browser';
 import type {OnBrowserDownload} from '../options/on-browser-download';
 
@@ -148,11 +144,6 @@ test('Installing another Chrome version keeps the installed one', async () => {
 });
 
 test('Reuses a browser from the pre-v4.0.544 layout without downloading', async () => {
-	const {cacheKey: defaultVersion} = getBrowserDownload({
-		version: null,
-		chromeMode: 'headless-shell',
-		platform,
-	});
 	const chromeModeFolder = path.join(
 		projectDir,
 		'node_modules/.remotion/chrome-headless-shell',
@@ -165,15 +156,18 @@ test('Reuses a browser from the pre-v4.0.544 layout without downloading', async 
 	);
 	fs.mkdirSync(path.dirname(legacyExecutable), {recursive: true});
 	fs.writeFileSync(legacyExecutable, 'previously installed browser');
-	fs.writeFileSync(path.join(chromeModeFolder, 'VERSION'), defaultVersion);
+	fs.writeFileSync(path.join(chromeModeFolder, 'VERSION'), CUSTOM_VERSION);
 
-	const status = await ensureBrowser({logLevel: 'error'});
+	const status = await ensureBrowser({
+		logLevel: 'error',
+		onBrowserDownload: pinCustomVersion,
+	});
 
 	expect(status).toEqual({
 		type: 'local-puppeteer-browser',
-		path: executableIn(defaultVersion),
+		path: executableIn(CUSTOM_VERSION),
 	});
-	expect(fs.readFileSync(executableIn(defaultVersion), 'utf-8')).toBe(
+	expect(fs.readFileSync(executableIn(CUSTOM_VERSION), 'utf-8')).toBe(
 		'previously installed browser',
 	);
 	expect(downloadedUrls).toEqual([]);
