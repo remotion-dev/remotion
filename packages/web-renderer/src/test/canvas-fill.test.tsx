@@ -61,3 +61,16 @@ test.runIf(server.browser === 'chromium')(
 		});
 	},
 );
+
+test.runIf(server.browser !== 'chromium')(
+	'aligns fractional canvas fills at the start of a zoom',
+	async () => {
+		await expectNativePixels({
+			columns: 2,
+			cases: (server.browser === 'firefox' ? [2, 3] : [2]).map((frame) => ({
+				composition: roundedChart,
+				frame,
+			})),
+		});
+	},
+);
