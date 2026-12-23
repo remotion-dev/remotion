@@ -192,21 +192,30 @@ export const textDecorationLengths = cases.map((entry) => {
 	};
 });
 
-const cellSize = 144;
-const gridColumns = 7;
-const gridRows = Math.ceil(cases.length / gridColumns);
+// Keep both frames on the same grid. The short Ag sample only needs
+// a full 140px column at the largest font size.
+const cellHeight = 136;
 const frames = [0, 1];
-
-export const textDecorationLengthGridCells = frames.flatMap(
-	(frame, frameIndex) =>
-		cases.map((entry, index) => ({
-			id: `frame ${frame}, ${entry.id}`,
-			left: (index % gridColumns) * cellSize,
-			top: (frameIndex * gridRows + Math.floor(index / gridColumns)) * cellSize,
-			width: cellSize,
-			height: cellSize,
-		})),
+const columnWidth = (size: number) => 20 + Math.ceil(size * 1.5);
+const gridWidth = cases.reduce(
+	(sum, entry) => sum + columnWidth(entry.fontSize),
+	0,
 );
+export const textDecorationLengthGridCells = frames.flatMap((frame, row) => {
+	let left = 0;
+	return cases.map((entry) => {
+		const width = columnWidth(entry.fontSize);
+		const cell = {
+			id: `frame ${frame}, ${entry.id}`,
+			left,
+			top: row * cellHeight,
+			width,
+			height: cellHeight,
+		};
+		left += width;
+		return cell;
+	});
+});
 
 const makeGrid = (absolute: boolean) => {
 	const Component = () => (
@@ -222,8 +231,8 @@ const makeGrid = (absolute: boolean) => {
 								position: 'absolute',
 								left: cell.left,
 								top: cell.top,
-								width: cellSize,
-								height: cellSize,
+								width: cell.width,
+								height: cell.height,
 							}}
 						>
 							<Case entry={entry} absolute={absolute} frameOverride={frame} />
@@ -237,8 +246,8 @@ const makeGrid = (absolute: boolean) => {
 	return {
 		id: `decoration-length-grid${absolute ? '-px' : ''}`,
 		component: Component,
-		width: gridColumns * cellSize,
-		height: frames.length * gridRows * cellSize,
+		width: gridWidth,
+		height: frames.length * cellHeight,
 		fps: 30,
 		durationInFrames: 1,
 	} as const;
