@@ -995,6 +995,9 @@ export const parallelFloors = [
 	),
 }));
 
+// Shrink each opacity surface along with its grid slot. Overlapping
+// transparent margins can change how software Chrome blends the groups.
+// Shift both boxes by half the removed space to preserve the rotation origin.
 export const flattenedOpacityGroups = {
 	id: 'flattened-opacity-groups',
 	...grid(
@@ -1009,16 +1012,22 @@ export const flattenedOpacityGroups = {
 					`${transform} at ${opacity}`,
 					<div
 						key={`${transform}-${opacity}`}
-						style={{...flat, opacity, transform}}
+						style={{
+							position: 'absolute',
+							width: 144,
+							height: 144,
+							opacity,
+							transform,
+						}}
 					>
-						<div style={box('red', {})} />
-						<div style={box('blue', {}, true)} />
+						<div style={box('red', {left: 2, top: 2})} />
+						<div style={box('blue', {left: 32, top: 32})} />
 					</div>,
 				]),
 			),
 		),
 		4,
-		null,
+		144,
 	),
 };
 
@@ -1027,11 +1036,18 @@ const translucentFace = (
 	perspective: number | null,
 	opacity: number,
 ) => (
-	<div style={{...preserve3d, perspective: perspective ?? undefined}}>
+	<div
+		style={{
+			...preserve3d,
+			width: 128,
+			height: 128,
+			perspective: perspective ?? undefined,
+		}}
+	>
 		<div
 			style={box(color, {
-				left: 40,
-				top: 40,
+				left: 14,
+				top: 14,
 				transform: 'rotateY(50deg) translateZ(1px)',
 				opacity,
 			})}
@@ -1047,7 +1063,7 @@ export const translucentFaces = {
 			combined: translucentFace('rgba(255, 0, 0, 0.5)', 300, 0.5),
 		},
 		2,
-		null,
+		128,
 	),
 	id: 'translucent-faces',
 } as const;
