@@ -264,6 +264,18 @@ const overlappingCeilings = {
 	),
 };
 
+const planeGrid = (
+	id: string,
+	fixtures: (typeof tiltedCard)[],
+	columns = fixtures.length,
+) => ({
+	...makeNativeGrid(
+		{columns, cases: fixtures.map((composition) => ({composition, frame: 0}))},
+		'white',
+	),
+	id,
+});
+
 const clippedTunnels = [
 	overlappingCeilings,
 	// A ceiling clipped to one layer pixel changes how neighboring walls
@@ -279,23 +291,31 @@ const clippedTunnels = [
 		ceilingEdge: null,
 	}),
 
-	// Exercise each edge direction once, on opposite sides of the transition.
-	makeTunnel('matrix3d-strip-top', [960, 540], 400, {
-		depth: 30,
-		ceilingEdge: 'top',
-	}),
-	makeTunnel('matrix3d-strip-right', [540, 960], 400, {
-		depth: 30.6,
-		ceilingEdge: 'right',
-	}),
-	makeTunnel('matrix3d-strip-bottom', [960, 540], 400, {
-		depth: 30.2,
-		ceilingEdge: 'bottom',
-	}),
-	makeTunnel('matrix3d-strip-left', [540, 960], 400, {
-		depth: 30,
-		ceilingEdge: 'left',
-	}),
+	// Keep each tested edge on the outside of the screenshot.
+	planeGrid(
+		'matrix3d-horizontal-strips',
+		[
+			makeTunnel('matrix3d-strip-top', [960, 540], 400, {
+				depth: 30,
+				ceilingEdge: 'top',
+			}),
+			makeTunnel('matrix3d-strip-bottom', [960, 540], 400, {
+				depth: 30.2,
+				ceilingEdge: 'bottom',
+			}),
+		],
+		1,
+	),
+	planeGrid('matrix3d-vertical-strips', [
+		makeTunnel('matrix3d-strip-left', [540, 960], 400, {
+			depth: 30,
+			ceilingEdge: 'left',
+		}),
+		makeTunnel('matrix3d-strip-right', [540, 960], 400, {
+			depth: 30.6,
+			ceilingEdge: 'right',
+		}),
+	]),
 	makeTunnel('matrix3d-integer-edge', [640, 480], 600, {
 		depth: 30,
 		ceilingEdge: null,
@@ -598,7 +618,7 @@ const steepPlaneAtOrigin = {
 	),
 };
 
-// Keep the original 480 × 360 containing block and perspective origin.
+// Keep the original containing block and perspective origin.
 // Crop only empty background around the projected card. The path card
 // still reaches the original bottom edge.
 const cropCard = (
@@ -625,19 +645,8 @@ const cropCard = (
 	};
 };
 
-const cardRow = (id: string, fixtures: (typeof tiltedCard)[]) => ({
-	...makeNativeGrid(
-		{
-			columns: fixtures.length,
-			cases: fixtures.map((composition) => ({composition, frame: 0})),
-		},
-		'white',
-	),
-	id,
-});
-
 const groups = [
-	cardRow('nested-and-moving', [
+	planeGrid('nested-and-moving', [
 		cropCard(nestedTilt, {x: 112, y: 64, width: 256, height: 240}),
 		cropCard(movingParent, {x: 176, y: 100, width: 256, height: 240}),
 	]),
@@ -646,18 +655,33 @@ const groups = [
 const acceleratedGroups = [
 	filteredFractionalCrossings,
 	// Both axes regressed at 29.969. Keep one control across the snap threshold.
-	...clippedWalls.filter(({id}) =>
-		[
-			'projected-wall-horizontal-29968',
-			'projected-wall-horizontal-29969',
-			'projected-wall-vertical-29969',
-		].includes(id),
-	),
+	// Preserve both viewport edges along the projection axis.
+	...clippedWalls
+		.filter(({id}) =>
+			[
+				'projected-wall-horizontal-29968',
+				'projected-wall-horizontal-29969',
+				'projected-wall-vertical-29969',
+			].includes(id),
+		)
+		.map((wall) =>
+			cropCard(
+				wall,
+				wall.width === 640
+					? {x: 0, y: 0, width: 640, height: 288}
+					: {x: 78, y: 0, width: 384, height: 640},
+			),
+		),
 	...clippedTunnels,
-	...onScreenStrips,
+	planeGrid(
+		'matrix3d-visible-strips',
+		onScreenStrips.map((strip) =>
+			cropCard(strip, {x: 96, y: 32, width: 64, height: 176}),
+		),
+	),
 ];
 const cards = [
-	cardRow(
+	planeGrid(
 		'tilt-and-translation',
 		[compoundTilt, fractionalTilt, ...centeredCards, translatedPerspective].map(
 			(card) => cropCard(card, null),
