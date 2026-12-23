@@ -1,5 +1,5 @@
 import React from 'react';
-import {AbsoluteFill, Img, useCurrentFrame} from 'remotion';
+import {AbsoluteFill, Img, useCurrentFrame, useVideoConfig} from 'remotion';
 
 const Component: React.FC = () => {
 	return (
@@ -155,14 +155,9 @@ export const scaledInsetCanvas = {
 } as const;
 
 // At 125%, a 38px right inset puts the visible edge at x=26.5.
-// A straight canvas clip can discard this half-covered column.
-export const fractionalCanvasWipe = {
-	id: 'fractional-canvas-wipe',
-	width: 48,
-	height: 32,
-	durationInFrames: 1,
-	fps: 30,
-	component: ({factor = 1}: {factor?: number}) => (
+const FractionalCanvasWipe = () => {
+	const factor = useVideoConfig().width / 48;
+	return (
 		<AbsoluteFill style={{overflow: 'hidden', background: 'black'}}>
 			<div
 				style={{
@@ -193,5 +188,15 @@ export const fractionalCanvasWipe = {
 				/>
 			</div>
 		</AbsoluteFill>
-	),
+	);
+};
+
+// A straight canvas clip can discard this half-covered column.
+export const fractionalCanvasWipe = {
+	id: 'fractional-canvas-wipe',
+	width: 48,
+	height: 32,
+	durationInFrames: 1,
+	fps: 30,
+	component: FractionalCanvasWipe,
 } as const;

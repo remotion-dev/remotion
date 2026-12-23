@@ -414,6 +414,7 @@ const canClipCanvas = (element: HTMLElement, clipPath: string) => {
 		)
 			return false;
 	}
+
 	const left = bounds.left + inset.left * m.a;
 	const right = bounds.right - inset.right * m.a;
 	const aligned = (x: number) =>
@@ -432,13 +433,18 @@ export const getSvgClipForPrecompositing = (
 	clipPath: string,
 	element: Element,
 	filteredSvg: boolean,
-	exportScale: number,
+	surface: {scale: number; x: number; y: number} | null,
 ): SVGClipPathElement | string | null => {
 	if (
 		element instanceof HTMLElement &&
 		clipPath.startsWith('inset(') &&
 		clipPath.includes(' round ') &&
-		(!Number.isInteger(exportScale) || !canClipCanvas(element, clipPath))
+		// A translated opacity layer can start between device pixels even at 1x.
+		((surface !== null &&
+			(!Number.isInteger(surface.scale) ||
+				!Number.isInteger(surface.x * surface.scale) ||
+				!Number.isInteger(surface.y * surface.scale))) ||
+			!canClipCanvas(element, clipPath))
 	)
 		return clipPath;
 	if (!clipPath.startsWith('url(')) return null;

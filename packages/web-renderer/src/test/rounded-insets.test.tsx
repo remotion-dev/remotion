@@ -72,7 +72,6 @@ test.for([
 				...fractionalCanvasWipe,
 				width: 96,
 				height: 64,
-				component: () => <fractionalCanvasWipe.component factor={2} />,
 			},
 			scale: 0.5,
 			frame: 0,
@@ -96,7 +95,7 @@ test('keeps an inset group flat during capture and restores authored priorities'
 		const clip = element.style.clipPath;
 		{
 			using transforms = calculateTransforms({
-				exportScale: null,
+				clipSurface: null,
 				layoutTranslation: null,
 				filterHandled: null,
 				textMeasurement: null,
@@ -149,7 +148,7 @@ test('clips projected insets like native paint', async (t) => {
 	});
 });
 
-test('keeps partial wipe coverage through a reflected ancestor', async (t) => {
+test('keeps partial wipe coverage through reflections and fractional capture origins', (t) => {
 	if (t.task.file.projectName !== 'chromium') return t.skip();
 	const parent = document.createElement('div');
 	parent.style.cssText =
@@ -163,7 +162,25 @@ test('keeps partial wipe coverage through a reflected ancestor', async (t) => {
 	try {
 		// The right inset maps to x=17.5 after reflection, not x=30.
 		const clip = 'inset(0px 35px 0px 0px round 6px)';
-		expect(getSvgClipForPrecompositing(clip, layer, false, 1)).toBe(clip);
+		expect(getSvgClipForPrecompositing(clip, layer, false, null)).toBe(clip);
+		parent.style.transform = 'none';
+		layer.style.left = '-16px';
+		// The edge at x=29 lands on x=29.5 in the translated opacity layer.
+		const aligned = 'inset(0px 36px 0px 0px round 6px)';
+		expect(
+			getSvgClipForPrecompositing(aligned, layer, false, {
+				scale: 1,
+				x: 0,
+				y: 0,
+			}),
+		).toBeNull();
+		expect(
+			getSvgClipForPrecompositing(aligned, layer, false, {
+				scale: 1,
+				x: -0.5,
+				y: 0,
+			}),
+		).toBe(aligned);
 	} finally {
 		parent.remove();
 	}

@@ -171,7 +171,7 @@ const preserveGeneratedOverlays = (
 const getLayoutBox = (source: HTMLCanvasElement, root: HTMLElement) => {
 	const transformStyleCache: TransformStyleCache = new WeakMap();
 	using measurement = calculateTransforms({
-		exportScale: null,
+		clipSurface: null,
 		layoutTranslation: null,
 		filterHandled: null,
 		textMeasurement: null,
