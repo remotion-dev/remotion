@@ -15,6 +15,34 @@ const GradientLayers = () => {
 		return canvas.toDataURL();
 	}, []);
 
+	if (frame === 2)
+		return (
+			<AbsoluteFill style={{backgroundColor: '#13244a'}}>
+				<div
+					style={{
+						width: 120,
+						height: 80,
+						position: 'absolute',
+						left: 20,
+						top: 50,
+						transform: 'rotate(90deg)',
+
+						backgroundImage: 'conic-gradient(#ffba35 25%, #162651 0deg)',
+					}}
+				/>
+				<div
+					style={{
+						width: 120,
+						height: 80,
+						position: 'absolute',
+						left: 170,
+						top: 50,
+						boxShadow: '8px 8px 0px #f24',
+						backgroundImage: 'conic-gradient(#ffba35 25%, #162651 0deg)',
+					}}
+				/>
+			</AbsoluteFill>
+		);
 	const x = 30 + 40 * frame;
 	return (
 		<AbsoluteFill
@@ -58,5 +86,5 @@ export const gradientLayers = {
 	width: 320,
 	height: 180,
 	fps: 30,
-	durationInFrames: 2,
+	durationInFrames: 3,
 } as const;

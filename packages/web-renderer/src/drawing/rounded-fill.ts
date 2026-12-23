@@ -66,6 +66,13 @@ export const drawRoundedFill = async ({
 	const {width, height, left, top} = rect;
 	const bordered = style.borderWidth !== '0px';
 	const outlined = style.outlineStyle !== 'none';
+	// The canvas applies the transform after rasterization. A conic fill
+	// has no canvas fallback if its destination is off the pixel grid.
+	const conic =
+		!bordered &&
+		!outlined &&
+		!slices &&
+		fill.backgroundImage.startsWith('conic-gradient(');
 	const {horizontal: rx, vertical: ry} = corners.topLeft;
 	if (
 		!(width > 0 && height > 0) ||
@@ -77,7 +84,7 @@ export const drawRoundedFill = async ({
 				style.borderImageSource !== 'none' ||
 				!style.border ||
 				(element.currentCSSZoom ?? 1) !== 1)) ||
-		style.boxShadow !== 'none' ||
+		(!background && style.boxShadow !== 'none') ||
 		(outlined &&
 			(style.outlineStyle === 'auto' || (element.currentCSSZoom ?? 1) !== 1)) ||
 		// A rectangular gradient is drawn through the caller's inset clip.
@@ -94,7 +101,9 @@ export const drawRoundedFill = async ({
 		style.maskImage !== 'none' ||
 		style.mixBlendMode !== 'normal' ||
 		!/^rgba?\(/.test(fill.backgroundColor) ||
-		![width, height, left, top].every(Number.isInteger) ||
+		!(conic ? [width, height] : [width, height, left, top]).every(
+			Number.isInteger,
+		) ||
 		(!background &&
 			!needsCssGradient(fill.backgroundImage) &&
 			!/Chrome\/|Chromium\//.test(
@@ -109,15 +118,16 @@ export const drawRoundedFill = async ({
 	// Whole-pixel translation preserves the coverage of the image.
 	const matrix = ctx.getTransform();
 
-	if (
-		matrix.a <= 0 ||
-		matrix.d !== matrix.a ||
-		matrix.b !== 0 ||
-		matrix.c !== 0 ||
-		(!slices && !Number.isInteger(left * matrix.a + matrix.e)) ||
-		(!slices && !Number.isInteger(top * matrix.d + matrix.f))
-	)
-		return false;
+	const aligned =
+		matrix.a > 0 &&
+		matrix.d === matrix.a &&
+		matrix.b === 0 &&
+		matrix.c === 0 &&
+		(slices ||
+			(Number.isInteger(left * matrix.a + matrix.e) &&
+				Number.isInteger(top * matrix.d + matrix.f)));
+	if (!aligned && !conic) return false;
+	const rasterScale = aligned ? matrix.a : 1;
 
 	// Paint a stack and its rounded edge in one pass. Clipping each layer
 	// separately increases coverage at partially transparent edge pixels.
@@ -157,8 +167,8 @@ export const drawRoundedFill = async ({
 	const paintHeight = height + 2 * outset;
 	// Slice in CSS pixels before applying the destination transform.
 	// Rounding a scaled strip changes where the next line starts.
-	const w = slices ? width : paintWidth * matrix.a;
-	const h = slices ? height : paintHeight * matrix.a;
+	const w = slices ? width : paintWidth * rasterScale;
+	const h = slices ? height : paintHeight * rasterScale;
 	if (
 		cssBox &&
 		(!Number.isInteger(w) ||

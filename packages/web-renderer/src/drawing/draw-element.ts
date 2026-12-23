@@ -926,21 +926,24 @@ export const drawElement = async ({
 				continue;
 			}
 
-			// A raster URL cannot be included in the self-contained CSS image.
-			// Paint the gradient separately and let the normal image loader handle the URL.
+			// Paint a conic fill after the outer shadow, or a gradient on
+			// its own when a raster URL needs the normal image loader.
 			if (
-				layers &&
+				(layers || hasCssTransform || computedStyle.boxShadow !== 'none') &&
 				!decorated &&
 				!outlined &&
 				computedStyle.borderRadius === '0px' &&
 				computedStyle.borderWidth === '0px' &&
 				(layer.backgroundImage.startsWith('conic-gradient(') ||
-					layer.backgroundImage.startsWith('radial-gradient(')) &&
+					(layers && layer.backgroundImage.startsWith('radial-gradient('))) &&
 				(await drawRoundedFill({
-					background: {
-						...layer,
-						backgroundColor: i === last ? backgroundColor : 'rgba(0, 0, 0, 0)',
-					},
+					background: layers
+						? {
+								...layers[i],
+								backgroundColor:
+									i === last ? backgroundColor : 'rgba(0, 0, 0, 0)',
+							}
+						: computedStyle,
 					slices: null,
 					ctx: context,
 					element,
