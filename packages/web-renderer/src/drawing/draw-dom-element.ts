@@ -862,11 +862,9 @@ const inspectCanvasParent = (
 				if (style.display !== 'contents' && hasGeneratedPaint(node))
 					painted.push({element: node, bounds: generatedBounds(node, style)});
 
-				if (
-					!visible &&
-					node instanceof SVGSVGElement &&
-					hasVisibleGraphic(node, visibility)
-				)
+				const graphic =
+					node instanceof SVGSVGElement && hasVisibleGraphic(node, visibility);
+				if (graphic && (!visible || style.display === 'contents'))
 					painted.push({element: node, bounds: null});
 				// Visibility can be restored by descendants. Skip the hidden box but
 				// keep looking for visible overlays as well as text below it.
@@ -878,10 +876,20 @@ const inspectCanvasParent = (
 									({color}) => !isColorTransparent(color),
 								);
 					if (
+						graphic ||
 						isReplacedElement(node) ||
-						node instanceof SVGSVGElement ||
 						paintsBox(style, node) ||
-						shadows.some(({inset}) => inset)
+						// A sharp, unshifted inset with no spread cuts out the
+						// entire padding box when the corners are square.
+						shadows.some(
+							({inset, offsetX, offsetY, blurRadius, spreadRadius}) =>
+								inset &&
+								(offsetX !== 0 ||
+									offsetY !== 0 ||
+									blurRadius !== 0 ||
+									spreadRadius > 0 ||
+									style.borderRadius !== '0px'),
+						)
 					) {
 						painted.push({element: node, bounds: null});
 					}

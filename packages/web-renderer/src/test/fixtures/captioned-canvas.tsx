@@ -10,7 +10,7 @@ const CaptionedCanvas = () => {
 	const frame =
 		[
 			25, 52, 52, 84, 30, 30, 82, 82, 82, 82, 82, 82, 82, 82, 82, 12, 12, 12,
-			12, 12, 25,
+			12, 12, 25, 25, 25,
 		][index - 86] ?? index;
 	const config = useVideoConfig();
 	// Removing 300 × 200 keeps each edge at the same subpixel offset at 118%.
@@ -342,9 +342,20 @@ const CaptionedCanvas = () => {
 						</div>
 					</div>
 				) : null}
-				{index === 106 ? (
+				{index === 107 ? (
+					<svg
+						width={100}
+						height={60}
+						style={{position: 'absolute', inset: 0}}
+					/>
+				) : null}
+				{index === 106 || index === 108 ? (
 					<div
-						style={{position: 'absolute', inset: 0, boxShadow: '0 0 0 0 black'}}
+						style={{
+							position: 'absolute',
+							inset: 0,
+							boxShadow: index === 106 ? '0 0 0 0 black' : 'inset 0 0 0 black',
+						}}
 					/>
 				) : null}
 				{index === 102 ? (
@@ -880,6 +891,6 @@ export const captionedCanvas = {
 	width: 640,
 	height: 360,
 	fps: 30,
-	durationInFrames: 107,
+	durationInFrames: 109,
 	component: CaptionedCanvas,
 } as const;
