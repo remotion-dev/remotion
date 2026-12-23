@@ -1,4 +1,4 @@
-import type {getTimelineLayerMove} from '@remotion/sdk';
+import type {getTimelineLayerMove, getTimelinePaste} from '@remotion/sdk';
 import {
 	Internals,
 	type PropStatuses,
@@ -282,6 +282,44 @@ export const getProjectedEffects = ({
 	return {
 		effects,
 		propStatuses: projectEffectPropStatuses(propStatuses, nodePath),
+	};
+};
+
+export const getClipboardSourceStatus = ({
+	nodePathInfo: {sequenceSubscriptionKey: nodePath},
+	sequence,
+	propStatuses,
+}: Omit<
+	Parameters<Parameters<typeof getTimelinePaste>[0]['getSourceStatus']>[0],
+	'keys'
+> & {
+	readonly propStatuses: PropStatuses;
+}): ReturnType<Parameters<typeof getTimelinePaste>[0]['getSourceStatus']> => {
+	const key = Internals.makeSequencePropsSubscriptionKey(nodePath);
+	const source = propStatuses[key];
+	if (source && !source.canUpdate) {
+		return {canUpdate: false};
+	}
+
+	// Registers the effects of the node, which the projection then reads.
+	const items = sequence
+		? Internals.OptimisticEffects.getItems(nodePath, sequence.effects)
+		: null;
+	const projected = projectEffectPropStatuses(propStatuses, nodePath)[key];
+	if (!projected?.canUpdate) {
+		return null;
+	}
+
+	return {
+		canUpdate: true,
+		props: source ? source.props : null,
+		// Without a source, the projection invents effects without an import path.
+		effects: source
+			? projected.effects
+			: projected.effects.map((effect) =>
+					effect.canUpdate && effect.importPath !== null ? effect : null,
+				),
+		effectSchemas: items?.map(({definition}) => definition.schema) ?? null,
 	};
 };
 

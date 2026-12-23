@@ -35,6 +35,8 @@ import {
   type FieldGroup,
 } from "./schemas";
 import { parseNumber } from "./values";
+import { isTextField } from "../shortcuts/clipboard-events";
+import { CopyMenu } from "./copy-menu";
 import { EffectsSection } from "./effects-section";
 import { useEditor } from "../editor/editor-context";
 import { KeyframeDiamond } from "../timeline/keyframe-diamond";
@@ -868,17 +870,36 @@ export const LayerInspector: React.FC<{ readonly layer: ResolvedLayer }> = ({
             {fieldGroupLabels[group]}
           </h3>
           {items.map(({ key, field }) => (
-            <PropEditor
+            <CopyMenu
               key={key}
-              layer={layer}
-              schema={schema ?? {}}
-              fieldKey={key}
-              field={field}
-              status={statuses?.[key]}
-              onUpdate={onUpdate}
-              onPreview={onPreview}
-              onCancelPreview={() => actions.cancelLayerPreview(layer)}
-            />
+              props={[
+                {
+                  label: getFieldLabel(key, field),
+                  item: {
+                    type: "sequence-prop",
+                    nodePathInfo: layer.nodePathInfo,
+                    key,
+                  },
+                },
+              ]}
+            >
+              <div
+                onContextMenuCapture={(event) => {
+                  if (isTextField(event.target)) event.stopPropagation();
+                }}
+              >
+                <PropEditor
+                  layer={layer}
+                  schema={schema ?? {}}
+                  fieldKey={key}
+                  field={field}
+                  status={statuses?.[key]}
+                  onUpdate={onUpdate}
+                  onPreview={onPreview}
+                  onCancelPreview={() => actions.cancelLayerPreview(layer)}
+                />
+              </div>
+            </CopyMenu>
           ))}
         </section>
       ))}
