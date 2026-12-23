@@ -646,10 +646,27 @@ const intersectsOverflow = (
 
 // A structural wrapper has no paint of its own, regardless of its tag.
 // Descendant text and boxes are inspected separately.
-const paintsBox = (style: CSSStyleDeclaration) =>
+const hasBackgroundArea = (style: CSSStyleDeclaration, node?: Element) =>
+	style.backgroundClip.split(',').some((value) => {
+		const clip = value.trim();
+		if (clip === 'text') return false;
+		if (!(node instanceof HTMLElement) || clip === 'border-box') return true;
+		// CSSOM exposes the used content size directly, without rounding
+		// fractional padding through offsetWidth and offsetHeight.
+		if (clip === 'content-box' && style.boxSizing === 'content-box')
+			return style.width !== '0px' && style.height !== '0px';
+		const area = getBoxBasedOnBackgroundClip(
+			new DOMRect(0, 0, node.offsetWidth, node.offsetHeight),
+			style,
+			clip,
+			1,
+		);
+		return area.width > 0 && area.height > 0;
+	});
+const paintsBox = (style: CSSStyleDeclaration, node?: Element) =>
 	((!isColorTransparent(style.backgroundColor) ||
 		style.backgroundImage !== 'none') &&
-		!style.backgroundClip.split(',').every((clip) => clip.trim() === 'text')) ||
+		hasBackgroundArea(style, node)) ||
 	style.backdropFilter !== 'none' ||
 	style.borderImageSource !== 'none' ||
 	(style.borderWidth !== '0px' &&
@@ -750,7 +767,7 @@ const inspectCanvasParent = (
 					if (
 						isReplacedElement(node) ||
 						node instanceof SVGSVGElement ||
-						paintsBox(style) ||
+						paintsBox(style, node) ||
 						hasGeneratedPaint(node) ||
 						shadows.some(({inset}) => inset)
 					)
@@ -815,25 +832,31 @@ const inspectCanvasParent = (
 	for (let node = walker.nextNode(); node; node = walker.nextNode()) {
 		const host = node.parentElement;
 		if (
-			!node.nodeValue?.trim() ||
+			!node.nodeValue ||
 			!(host instanceof HTMLElement) ||
 			(visibility.get(host) ?? 'visible') !== 'visible'
 		)
 			continue;
 		const text = getComputedStyle(host);
+		// Preserved spaces can carry decorations even without glyph ink.
+		const glyphs = Boolean(node.nodeValue.trim());
 		const stroke =
+			glyphs &&
 			text.webkitTextStrokeWidth !== '0px' &&
 			!isColorTransparent(text.webkitTextStrokeColor)
 				? parseFloat(text.webkitTextStrokeWidth) / 2
 				: 0;
 		const ink =
-			!isColorTransparent(text.webkitTextFillColor) ||
-			stroke > 0 ||
-			textClips.has(host);
+			glyphs &&
+			(!isColorTransparent(text.webkitTextFillColor) ||
+				stroke > 0 ||
+				textClips.has(host));
 		let decorations: ReturnType<typeof getTextDecorations> | undefined;
-		const shadows = parseTextShadow(text.textShadow).filter(
-			(shadow) => !isColorTransparent(shadow.color),
-		);
+		const shadows = !glyphs
+			? []
+			: parseTextShadow(text.textShadow).filter(
+					(shadow) => !isColorTransparent(shadow.color),
+				);
 
 		const range = parent.ownerDocument.createRange();
 		range.selectNodeContents(node);

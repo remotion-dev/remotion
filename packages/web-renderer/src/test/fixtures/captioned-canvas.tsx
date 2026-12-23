@@ -5,7 +5,8 @@ const pathRotation = {
 	offsetRotate: '180deg',
 };
 const CaptionedCanvas = () => {
-	const frame = useCurrentFrame();
+	const index = useCurrentFrame();
+	const frame = index === 86 ? 25 : index >= 87 ? 52 : index;
 	const config = useVideoConfig();
 	// Removing 300 × 200 keeps each edge at the same subpixel offset at 118%.
 	const compact = config.width === 200;
@@ -176,6 +177,20 @@ const CaptionedCanvas = () => {
 							Behind border
 						</span>
 					</div>
+				) : null}
+				{index === 86 ? (
+					<div
+						style={{
+							position: 'absolute',
+							left: 12,
+							top: 6,
+							width: 0,
+							height: 0,
+							padding: 20,
+							background: 'red',
+							backgroundClip: 'content-box',
+						}}
+					/>
 				) : null}
 				{frame >= 25 && frame < 28 ? (
 					<div
@@ -486,6 +501,7 @@ const CaptionedCanvas = () => {
 					<div
 						style={{
 							position: 'absolute',
+							fontFamily: index >= 87 ? 'monospace' : undefined,
 							left: frame === 55 ? 624 : 124,
 							top: 24,
 							color: 'transparent',
@@ -498,7 +514,13 @@ const CaptionedCanvas = () => {
 									: 'none',
 						}}
 					>
-						{frame === 53 ? <span>Title</span> : 'Title'}
+						{index === 88 ? (
+							<span>{'\u00a0'.repeat(5)}</span>
+						) : frame === 53 ? (
+							<span>Title</span>
+						) : (
+							'Title'
+						)}
 					</div>
 				) : null}
 				{frame >= 50 && frame < 52 ? (
@@ -658,6 +680,6 @@ export const captionedCanvas = {
 	width: 640,
 	height: 360,
 	fps: 30,
-	durationInFrames: 86,
+	durationInFrames: 89,
 	component: CaptionedCanvas,
 } as const;
