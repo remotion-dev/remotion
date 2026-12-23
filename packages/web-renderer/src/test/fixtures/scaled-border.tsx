@@ -19,7 +19,7 @@ const Panel = () => {
 	const nested = index === 15 || index === 16 || index === 39 || index === 40;
 	// Frames 43 and 44 keep the panel zoomed and change only the child's
 	// CSS size and zoom. Both children occupy the same padding box.
-	const cancelZoom = index >= 43;
+	const cancelZoom = index === 43 || index === 44;
 	const motion = index >= 21 && index <= 24;
 	const scaledMask = index === 19 || index === 20;
 	// From frame 19 onward pair the same surface at integer and fractional origins.
@@ -67,7 +67,32 @@ const Panel = () => {
 									: 'scale(' + [1.25, 1.5, 0.75][phase] + ')',
 						}}
 					>
-						{cancelZoom ? (
+						{index >= 45 ? (
+							<div
+								style={{
+									position: 'absolute',
+									top: 9.125,
+									left: 9.125,
+									width: 52,
+									height: 44,
+									border: '2px solid white',
+									zoom: 2,
+									transform: 'scale(1.1)',
+								}}
+							>
+								<div
+									style={{
+										position: 'absolute',
+										left: 0,
+										top: 0,
+										width: '100%',
+										height: '100%',
+										zoom: index === 45 ? 1 : 0.5,
+										backgroundImage: 'radial-gradient(#863ce8, teal)',
+									}}
+								/>
+							</div>
+						) : cancelZoom ? (
 							<div
 								style={{
 									position: 'absolute',
@@ -245,6 +270,6 @@ export const scaledBorder = {
 	width: 320,
 	height: 240,
 	fps: 30,
-	durationInFrames: 45,
+	durationInFrames: 47,
 	component: Panel,
 } as const;

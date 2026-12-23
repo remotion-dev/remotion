@@ -1765,6 +1765,7 @@ export const calculateTransforms = ({
 		transforms.some((t) => t.matrices.some((m) => !m.is2D));
 	let scaledClipIndex = -1;
 	let fractionalInset = false;
+	let insideZoom = false;
 	if (!textMeasurement && (element instanceof HTMLElement || outerSvg)) {
 		// A captured surface keeps its own local geometry. Only ancestor
 		// clips contribute a displacement to the finished bitmap.
@@ -1777,6 +1778,13 @@ export const calculateTransforms = ({
 				: 0;
 		for (let index = transforms.length - 1; index >= firstClip; index--) {
 			const t = transforms[index];
+			// A child can cancel its wrapper's zoom. Keep the wrapper and its
+			// descendants on one local grid, even when the leaf is back at 1x.
+			if (scaledClipIndex >= 0 && (t.element.currentCSSZoom ?? 1) !== 1) {
+				insideZoom = true;
+				break;
+			}
+
 			if (
 				!t.matrices.every(
 					(m) =>
@@ -1832,6 +1840,7 @@ export const calculateTransforms = ({
 		(capturesSurface ||
 			hasMotionPath ||
 			fractionalInset ||
+			insideZoom ||
 			Boolean(scrollInsideClip)) &&
 		scaledClip;
 	const snapLayoutOrigin =
