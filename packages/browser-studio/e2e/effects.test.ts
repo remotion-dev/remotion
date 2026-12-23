@@ -818,7 +818,6 @@ ${['Source', 'Target', 'RootImport', 'Spread', 'BlueDots', 'RedDots'].map((name)
 				),
 			)
 			.toBe(getSource());
-	// The clipboard is written after the key press.
 	const copy = async (text: string) => {
 		await page.keyboard.press('ControlOrMeta+c');
 		await expect
@@ -1020,6 +1019,31 @@ export const RemotionRoot = () => (
 			effects.Target = [invert, brightness];
 			await expectSource();
 		}
+	});
+
+	await test.step('pasting immediately after a copy uses the copied effect', async () => {
+		await page.evaluate(() => navigator.clipboard.writeText(''));
+		// The copy is complete when the key press is, without the Clipboard API.
+		await studio.locator('body').evaluate(() => {
+			const {clipboard} = navigator;
+			clipboard.writeText = () => new Promise(() => {});
+			clipboard.write = () => new Promise(() => {});
+		});
+		const [invert, brightness] = effects.Target;
+		await inspectorEffect(studio, 'invert()').click();
+		await page.keyboard.press('ControlOrMeta+c');
+		await page.keyboard.press('ControlOrMeta+v');
+		effects.Target = [invert, brightness, invert];
+		await expectSource();
+		await expect(studio.getByText('Copied effect to clipboard')).toBeVisible();
+		await page.keyboard.press('ControlOrMeta+z');
+		effects.Target = [invert, brightness];
+		await expectSource();
+		await studio.locator('body').evaluate(() => {
+			const clipboard = navigator.clipboard as Partial<Clipboard>;
+			delete clipboard.writeText;
+			delete clipboard.write;
+		});
 	});
 
 	await test.step('an effect is cut where the browser has no clipboard API', async () => {
