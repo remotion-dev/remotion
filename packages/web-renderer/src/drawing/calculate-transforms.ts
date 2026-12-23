@@ -1884,7 +1884,7 @@ export const calculateTransforms = ({
 	// texture. Keep tilted planes and groups on the precomposition path.
 	const drawCompressedPlane =
 		!totalMatrix.is2D &&
-		(!needsEffectPrecomposition || rotatingBox) &&
+		!needsEffectPrecomposition &&
 		totalMatrix.m14 === 0 &&
 		totalMatrix.m24 === 0 &&
 		totalMatrix.m44 === 1 &&
