@@ -252,6 +252,29 @@ test('keeps duplicate property rows aligned while HMR replaces their source stat
 		{...expected[1], codeValue: 0.25},
 		expected[2],
 	]);
+	for (const effectsSource of [
+		'effects-not-inline',
+		'overridden-by-spread',
+	] as const) {
+		// A map() copy without effects can own the shared key while the
+		// optimistic snapshot still holds the first copy's effects.
+		expect(
+			readValues({
+				[key]: {
+					canUpdate: true,
+					props: {},
+					durationDependentKeyframes: null,
+					effectsSource,
+					effects: [],
+				},
+			}),
+		).toEqual(
+			expected.map(() => ({
+				type: 'cannot-update-effect',
+				reason: effectsSource,
+			})),
+		);
+	}
 });
 
 test('a duplicate snapshots existing properties before its original is edited', () => {
@@ -379,30 +402,6 @@ test('replaces placeholder defaults with loaded parameters before the HMR handof
 		type: 'can-update-effect',
 		props: {stops: {status: 'static', codeValue: 0.25}},
 	});
-});
-
-test('effects stay uneditable when the source effects prop cannot be edited', () => {
-	// A map() copy without effects can own the shared subscription key while
-	// the optimistic snapshot still holds the first copy's effects.
-	Internals.OptimisticEffects.getItems(nodePath, [definition]);
-	const key = Internals.makeSequencePropsSubscriptionKey(nodePath);
-	for (const effectsSource of [
-		'effects-not-inline',
-		'overridden-by-spread',
-	] as const) {
-		const propStatuses: PropStatuses = {
-			[key]: {
-				canUpdate: true,
-				props: {},
-				durationDependentKeyframes: null,
-				effectsSource,
-				effects: [],
-			},
-		};
-		expect(
-			getProjectedEffectPropStatuses({propStatuses, nodePath, effectIndex: 0}),
-		).toEqual({type: 'cannot-update-effect', reason: effectsSource});
-	}
 });
 
 test('failed saves retire inherited duplicate values but preserve explicit child edits', () => {
