@@ -1688,15 +1688,40 @@ export const processNode = async ({
 			Math.max(layerRect.width, layerRect.height) <= MAX_LAYER_SIZE
 				? filterInput
 				: null;
-		const layerScale = shadowInput
-			? shadowSourceScale({
-					matrix: totalMatrix,
-					dimensions: rasterDimensions,
-					layerRect,
-					scale,
-				})
-			: defaultScale;
+		// A tilted image can magnify faster at its near corner than the
+		// average edge length suggests. Sample the same projected unit
+		// square as for a shadow source. Keep the existing scale for
+		// larger captures, filters and other content.
+		const photo = is3DPrecomposition ? element.firstElementChild : null;
+		const tiltedPhoto =
+			photo instanceof HTMLImageElement &&
+			totalMatrix.m14 !== 0 &&
+			totalMatrix.m24 === 0 &&
+			scale === 1 &&
+			defaultScale === 1 &&
+			!filter &&
+			!needsGroup &&
+			!preserve3d &&
+			!precompositing.needsMaskImage &&
+			layerPixelWidth === null &&
+			layerPixelHeight === null &&
+			photo.offsetWidth >= element.clientWidth &&
+			photo.offsetHeight >= element.clientHeight &&
+			photo.naturalWidth >= rasterDimensions.width &&
+			photo.naturalHeight >= rasterDimensions.height &&
+			/Chrome\/|Chromium\//.test(navigator.userAgent);
+		const sourceScale =
+			shadowInput || tiltedPhoto
+				? shadowSourceScale({
+						matrix: totalMatrix,
+						dimensions: rasterDimensions,
+						layerRect,
+						scale,
+					})
+				: defaultScale;
 
+		// Limit the extra texture area to 4x even near the camera plane.
+		const layerScale = tiltedPhoto ? Math.min(2, sourceScale) : sourceScale;
 		const textMaskLayer =
 			layerScale !== scale &&
 			layerScale === scale * totalMatrix.a &&
