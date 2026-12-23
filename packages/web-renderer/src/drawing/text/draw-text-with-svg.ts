@@ -1,6 +1,7 @@
 import {resolveLengthPercentage} from '../background-image-rect';
 import {getWiderRectAndExpand} from '../clamp-rect-to-parent-bounds';
 import {getEmbeddedFontStyleForSvg} from '../embed-registered-fonts-in-svg';
+import {hasStackingHintOrAnimation} from '../isolation';
 import {serializeSvg, xmlControls} from '../turn-svg-into-drawable';
 import {withScaffoldVisible} from '../with-scaffold-visible';
 import {parseTextShadow} from './parse-text-shadow';
@@ -104,7 +105,12 @@ const copyRuns = (
 		if (style.display === 'none') continue;
 		if (
 			!(child instanceof HTMLElement) ||
-			!child.matches('br,span,strong,em,b,i,s,u,small,sub,sup,mark')
+			(!child.matches('br,span,strong,em,b,i,s,u,small,sub,sup,mark') &&
+				!(
+					horizontal &&
+					child.localName === 'a' &&
+					getComputedStyle(source).textOverflow === 'ellipsis'
+				))
 		)
 			return false;
 		if (
@@ -112,6 +118,14 @@ const copyRuns = (
 			style.position !== 'static' ||
 			style.backgroundImage !== 'none' ||
 			style.filter !== 'none' ||
+			// Vertical runs rely on this capture even when an inline effect
+			// cannot be reproduced. The word painter only handles horizontal text.
+			(horizontal && style.backdropFilter && style.backdropFilter !== 'none') ||
+			// The SVG clone drops view-transition names and their stacking contexts.
+			(horizontal &&
+				style.viewTransitionName &&
+				style.viewTransitionName !== 'none') ||
+			(horizontal && hasStackingHintOrAnimation(child, style)) ||
 			style.mixBlendMode !== 'normal' ||
 			style.maskImage !== 'none' ||
 			style.clipPath !== 'none' ||
@@ -126,11 +140,14 @@ const copyRuns = (
 			'vertical-align',
 			'background-color',
 			'background-clip',
+			'box-decoration-break',
 			'border-top',
 			'border-right',
 			'border-bottom',
 			'border-left',
 			'border-radius',
+			'corner-shape',
+			'isolation',
 			'outline',
 			'outline-offset',
 			'margin',

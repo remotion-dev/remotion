@@ -11,6 +11,23 @@ import {handleTextNode} from './drawing/text/handle-text-node';
 import {setTransform} from './drawing/transform';
 import type {InternalState} from './internal-state';
 
+// Measuring shorter strings can shrink an ancestor flex item, and even
+// a fixed-width block can differ at the truncation point. Let the
+// browser lay out the full line and generate the ellipsis at its original width.
+const hasTruncatedLine = (node: HTMLElement, style: CSSStyleDeclaration) =>
+	style.textOverflow === 'ellipsis' &&
+	style.whiteSpace === 'nowrap' &&
+	['hidden', 'clip'].includes(style.overflowX) &&
+	style.writingMode === 'horizontal-tb' &&
+	['block', 'inline-block'].includes(style.display) &&
+	style.webkitLineClamp === 'none' &&
+	/Chrome\/|Chromium\//.test(
+		node.ownerDocument.defaultView?.navigator.userAgent ?? '',
+	) &&
+	node.scrollLeft === 0 &&
+	node.scrollTop === 0 &&
+	node.scrollWidth > node.clientWidth;
+
 // Measuring and painting one word at a time loses the browser's fractional
 // glyph positions and justification across soft wraps. Keep the text in one
 // layout when there are no nested runs or generated siblings to reconstruct.
@@ -142,6 +159,7 @@ export const walkOverNode = async ({
 								(child) => getComputedStyle(child).display === 'none',
 							))) &&
 					(args.computedStyle.writingMode !== 'horizontal-tb' ||
+						hasTruncatedLine(node, args.computedStyle) ||
 						isWrappedText(node, args.computedStyle) ||
 						hasUnderlineGaps(node, args.computedStyle))
 				) {
