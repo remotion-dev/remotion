@@ -6,7 +6,8 @@ const pathRotation = {
 };
 const CaptionedCanvas = () => {
 	const index = useCurrentFrame();
-	const frame = index === 86 ? 25 : index >= 87 ? 52 : index;
+	// Reuse the underlying canvas, fit and tint of each control.
+	const frame = [25, 52, 52, 84, 30, 30][index - 86] ?? index;
 	const config = useVideoConfig();
 	// Removing 300 × 200 keeps each edge at the same subpixel offset at 118%.
 	const compact = config.width === 200;
@@ -210,7 +211,12 @@ const CaptionedCanvas = () => {
 							position: 'absolute',
 							top: 20,
 							left: 20,
-							filter: 'opacity(0)',
+							filter:
+								index === 90
+									? 'opacity(0) blur(1px)'
+									: index === 91
+										? 'blur(1px) opacity(0)'
+										: 'opacity(0)',
 						}}
 					>
 						Hidden
@@ -284,7 +290,7 @@ const CaptionedCanvas = () => {
 					<>
 						<style>
 							{
-								'.canvas-decoration::before{content:"";position:absolute;inset:0;background:red;display:none}.canvas-decoration.empty::before{display:block;background:transparent}.canvas-decoration.painted::before{display:block}'
+								'.canvas-decoration::before{content:"";position:absolute;inset:0;background:red;display:none}.canvas-decoration.empty::before{display:block;background:transparent}.canvas-decoration.painted::before{display:block;visibility:visible}'
 							}
 						</style>
 						<div
@@ -300,6 +306,7 @@ const CaptionedCanvas = () => {
 								left: 74,
 								width: 50,
 								height: 50,
+								visibility: index === 89 ? 'hidden' : undefined,
 								background: frame === 85 ? 'red' : undefined,
 							}}
 						/>
@@ -680,6 +687,6 @@ export const captionedCanvas = {
 	width: 640,
 	height: 360,
 	fps: 30,
-	durationInFrames: 89,
+	durationInFrames: 92,
 	component: CaptionedCanvas,
 } as const;

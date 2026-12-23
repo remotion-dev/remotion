@@ -646,7 +646,7 @@ const intersectsOverflow = (
 
 // A structural wrapper has no paint of its own, regardless of its tag.
 // Descendant text and boxes are inspected separately.
-const hasBackgroundArea = (style: CSSStyleDeclaration, node?: Element) =>
+const hasBackgroundArea = (style: CSSStyleDeclaration, node: Element | null) =>
 	style.backgroundClip.split(',').some((value) => {
 		const clip = value.trim();
 		if (clip === 'text') return false;
@@ -663,7 +663,7 @@ const hasBackgroundArea = (style: CSSStyleDeclaration, node?: Element) =>
 		);
 		return area.width > 0 && area.height > 0;
 	});
-const paintsBox = (style: CSSStyleDeclaration, node?: Element) =>
+const paintsBox = (style: CSSStyleDeclaration, node: Element | null) =>
 	((!isColorTransparent(style.backgroundColor) ||
 		style.backgroundImage !== 'none') &&
 		hasBackgroundArea(style, node)) ||
@@ -676,6 +676,13 @@ const paintsBox = (style: CSSStyleDeclaration, node?: Element) =>
 				!isColorTransparent(style[`border${side}Color`]),
 		));
 
+// Standard CSS filters cannot restore alpha after opacity(0). A URL
+// filter can generate new pixels, so only trust a final zero in that case.
+const hasZeroOpacity = (filter: string) =>
+	filter.includes('url(')
+		? /(?:^| )opacity\(0%?\)$/.test(filter)
+		: /(?:^| )opacity\(0%?\)(?: |$)/.test(filter);
+
 // A generated box can affect layout without painting any pixels.
 const hasGeneratedPaint = (node: Element) =>
 	hasGeneratedBoxes(node) &&
@@ -687,11 +694,12 @@ const hasGeneratedPaint = (node: Element) =>
 				box.display === 'none' ||
 				box.display === 'contents' ||
 				box.visibility !== 'visible' ||
-				box.opacity === '0'
+				box.opacity === '0' ||
+				hasZeroOpacity(box.filter)
 			)
 				return false;
 			return (
-				paintsBox(box) ||
+				paintsBox(box, null) ||
 				(box.boxShadow !== 'none' &&
 					parseBoxShadow(box.boxShadow).some(
 						({color}) => !isColorTransparent(color),
@@ -741,7 +749,7 @@ const inspectCanvasParent = (
 								(node instanceof HTMLElement || node instanceof SVGElement) &&
 								zoom.isCulled(node, style)) ||
 							style.opacity === '0' ||
-							/(?:^| )opacity\(0%?\)$/.test(style.filter)))
+							hasZeroOpacity(style.filter)))
 				)
 					return NodeFilter.FILTER_REJECT;
 				if (
@@ -752,12 +760,13 @@ const inspectCanvasParent = (
 					textClips.add(node);
 				// The walker inspects descendants separately. A comment or hidden
 				// child does not make a transparent wrapper paint.
+				// A pseudo-element can restore visibility on a hidden host.
+				const visible = (visibility.get(node) ?? 'visible') === 'visible';
+				if (!visible && style.display !== 'contents' && hasGeneratedPaint(node))
+					painted.push({element: node, bounds: null});
 				// Visibility can be restored by descendants. Skip the hidden box but
 				// keep looking for visible overlays as well as text below it.
-				if (
-					(visibility.get(node) ?? 'visible') === 'visible' &&
-					style.display !== 'contents'
-				) {
+				if (visible && style.display !== 'contents') {
 					const shadows =
 						style.boxShadow === 'none'
 							? []
