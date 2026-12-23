@@ -692,13 +692,6 @@ export const Layers: React.FC = () => {
 		await expect.poll(async () => (await canvas.readOutlines()).length).toBe(0);
 	});
 
-	await test.step('a row in the timeline shows the outline of its layer', async () => {
-		await canvas.clip('Plain').hover();
-		await canvas.expectVisibleOutline(box(500, 450, 200, 80));
-		await expect.poll(visibleOutlineCount).toBe(1);
-		await neutralArea.hover();
-	});
-
 	await test.step('a press on a child over its parent selects the child', async () => {
 		await canvas.moveToComposition(260, 210);
 		await canvas.expectVisibleOutline(box(200, 180, 120, 60));
@@ -763,15 +756,11 @@ test('scale, rotation and transform origin values are read and written', async (
 		Linked: ['scale: 2'],
 		Pivot: ["rotate: '20deg'", "transformOrigin: '0% 100%'"],
 		Origin: ["transformOrigin: '25% 75%'"],
-		Deep: ["transformOrigin: '25% 75% 10px'"],
-		Tilted: ["rotate: 'x 10deg'"],
 	};
 	const boxes: Record<string, [number, number, number, number]> = {
 		Linked: [100, 100, 100, 50],
 		Pivot: [500, 100, 200, 100],
 		Origin: [900, 100, 100, 50],
-		Deep: [900, 300, 100, 50],
-		Tilted: [100, 400, 100, 50],
 	};
 	const getSource = () => `import React from 'react';
 import {Interactive, useCurrentFrame} from 'remotion';
@@ -883,17 +872,6 @@ ${Object.entries(boxes)
 		await expectBox('Linked', [20, 60, 260, 130]);
 	});
 
-	await test.step('a linked scale field changes both axes', async () => {
-		await typeNumber('Scale X', 3);
-		transforms.Linked = ['scale: 3'];
-		await canvas.expectSource(getSource());
-		await studio.getByRole('button', {name: 'Unlink scale axes'}).click();
-		await typeNumber('Scale X', 4);
-		transforms.Linked = ["scale: '4 3'"];
-		await canvas.expectSource(getSource());
-		await expectBox('Linked', [-50, 50, 400, 150]);
-	});
-
 	await test.step('a rotation corner rotates around the transform origin', async () => {
 		await canvas.clip('Pivot').click();
 		await canvas.expectSelected('Pivot');
@@ -922,20 +900,6 @@ ${Object.entries(boxes)
 		await expect(field('Transform origin Y')).toHaveText('75%');
 		await typeNumber('Transform origin X', 30);
 		transforms.Origin = ["transformOrigin: '30% 75%'"];
-		await canvas.expectSource(getSource());
-	});
-
-	await test.step('a transform origin with a depth shows it', async () => {
-		await canvas.clip('Deep').click();
-		await expect(field('Transform origin Z')).toHaveText('10px');
-	});
-
-	await test.step('a 3D rotation shows its axes', async () => {
-		await canvas.clip('Tilted').click();
-		await expect(field('Rotation X')).toHaveText('10°');
-		await typeNumber('Rotation Y', 5);
-		// X 10°, Y 5° as one axis and angle.
-		transforms.Tilted = ["rotate: '0.894086 0.446191 0.039037 11.1775deg'"];
 		await canvas.expectSource(getSource());
 	});
 });

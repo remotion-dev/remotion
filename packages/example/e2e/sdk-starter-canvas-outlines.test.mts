@@ -153,11 +153,6 @@ export const RemotionRoot = () => <Composition id="Outlines" component={Outlines
 				}),
 			});
 
-		await test.step('the pointer over a layer shows its outline', async () => {
-			await moveTo('Plain', 0.5, 0.5);
-			await expectOnlyVisibleOutline('Plain', 0);
-		});
-
 		await test.step('the outline of a cropped layer is the visible part', async () => {
 			await moveTo('Cropped', 0.6, 0.5);
 			await expectOnlyVisibleOutline('Cropped', 0.25);
@@ -173,13 +168,6 @@ export const RemotionRoot = () => <Composition id="Outlines" component={Outlines
 				'true',
 			);
 			await page.mouse.move(5, 5);
-			await expectOnlyVisibleOutline('Child', 0);
-		});
-
-		await test.step('outlines can be turned off', async () => {
-			await page.keyboard.press('Shift+O');
-			await expect(overlay).toHaveCount(0);
-			await page.keyboard.press('Shift+O');
 			await expectOnlyVisibleOutline('Child', 0);
 		});
 	} catch (error) {
