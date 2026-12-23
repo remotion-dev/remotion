@@ -112,6 +112,7 @@ import {filterImage} from './fixtures/filter-image';
 import {anonymousItem, flexContainer} from './fixtures/flex-container';
 import {flexPositionedScaled} from './fixtures/flex-positioned-scaled';
 import {generatedBoxes} from './fixtures/generated-boxes';
+import {gradientLayers} from './fixtures/gradient-layers';
 import {gradientOrigin} from './fixtures/gradient-origin';
 import {gradientTransparentKeyword} from './fixtures/gradient-transparent-keyword';
 import {
@@ -781,6 +782,7 @@ export const Root: React.FC = () => {
 				<Composition {...lineHeight} />
 				<Composition {...webkitTextFillColor} />
 				<Composition {...webkitTextStroke} />
+				<Composition {...gradientLayers} />
 				<Composition {...gradientOrigin} />
 				<Composition {...rasterLayers} />
 				<Composition {...backgroundClipText} />

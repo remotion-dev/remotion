@@ -32,7 +32,7 @@ import {setOverflow} from './overflow';
 import {hasScrollableOverflow, parseOverflowClipMargin} from './overflow-clip';
 import {needsPremultipliedGradient} from './parse-linear-gradient';
 import {canRoundBackdrop} from './round-backdrop';
-import {drawRoundedFill, hasRepeatingGradient} from './rounded-fill';
+import {drawRoundedFill, needsCssGradient} from './rounded-fill';
 import {setTransform} from './transform';
 import {transformDOMRect} from './transform-rect-with-matrix';
 
@@ -814,7 +814,7 @@ export const drawElement = async ({
 	const filtered =
 		internalState.filteredLayer === element &&
 		computedStyle.filter.includes('blur(');
-	// Reuse the CSS background raster for repeating gradients and varying-alpha stops. The box
+	// Reuse the CSS background raster for complex gradients and varying-alpha stops. The box
 	// paints only its own background, so children can still paint separately.
 	const nativeGradient =
 		backgroundImage !== 'none' &&
@@ -823,7 +823,7 @@ export const drawElement = async ({
 		!outlined &&
 		computedStyle.borderRadius === '0px' &&
 		computedStyle.borderWidth === '0px' &&
-		(hasRepeatingGradient(backgroundImage)
+		(needsCssGradient(backgroundImage)
 			? computedStyle.backgroundClip
 					.split(',')
 					.every((clip) => clip.trim() === 'border-box')
@@ -866,6 +866,7 @@ export const drawElement = async ({
 		// Measurement spans draw glyphs in the box pass that this replaces.
 		(!element.hasChildNodes() || drawContent !== null) &&
 		(await drawRoundedFill({
+			background: null,
 			slices,
 			ctx: context,
 			element,
@@ -922,6 +923,34 @@ export const drawElement = async ({
 				context.arc(circle.cx, circle.cy, circle.radius, 0, 2 * Math.PI);
 				context.fill();
 				context.fillStyle = previous;
+				continue;
+			}
+
+			// A raster URL cannot be included in the self-contained CSS image.
+			// Paint the gradient separately and let the normal image loader handle the URL.
+			if (
+				layers &&
+				!decorated &&
+				!outlined &&
+				computedStyle.borderRadius === '0px' &&
+				computedStyle.borderWidth === '0px' &&
+				(layer.backgroundImage.startsWith('conic-gradient(') ||
+					layer.backgroundImage.startsWith('radial-gradient(')) &&
+				(await drawRoundedFill({
+					background: {
+						...layer,
+						backgroundColor: i === last ? backgroundColor : 'rgba(0, 0, 0, 0)',
+					},
+					slices: null,
+					ctx: context,
+					element,
+					style: computedStyle,
+					filtered,
+					rect,
+					corners: borderRadius,
+				}))
+			) {
+				if (i > 0) finishBorderRadius();
 				continue;
 			}
 

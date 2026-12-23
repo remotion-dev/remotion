@@ -1,16 +1,27 @@
+import {splitAtTopLevel} from './background-image-rect';
 import type {BorderRadiusCorners} from './border-radius';
 import {drawImageThroughReadbackCanvas} from './draw-dom-element';
 import {hasLocalLayers} from './inset-paint';
+import type {Layer} from './linear-layers';
 import {isWebKit} from './opacity';
 
-export const hasRepeatingGradient = (image: string) =>
-	/repeating-(linear|radial|conic)-gradient\(/.test(image);
+export const needsCssGradient = (image: string) => {
+	if (!/repeating-|conic-gradient\(|radial-gradient\(/.test(image))
+		return false;
+	const layers = splitAtTopLevel(image, ',');
+	return layers.some(
+		(layer) =>
+			/^(repeating-(linear|radial|conic)|conic)-gradient\(/.test(layer) ||
+			(layers.length > 1 && layer.startsWith('radial-gradient(')),
+	);
+};
 
 const cache = new WeakMap<Element, {key: string; image: HTMLImageElement}>();
 
 // Chromium rasterizes a clipped canvas fill differently from a rounded
 // CSS box. An SVG image paints the curve and the color in a single pass.
 export const drawRoundedFill = async ({
+	background,
 	slices,
 	ctx,
 	element,
@@ -19,6 +30,7 @@ export const drawRoundedFill = async ({
 	corners,
 	filtered,
 }: {
+	background: (Layer & {backgroundColor: string}) | null;
 	slices: readonly DOMRect[] | null;
 	ctx: OffscreenCanvasRenderingContext2D;
 	element: Element;
@@ -27,6 +39,7 @@ export const drawRoundedFill = async ({
 	corners: BorderRadiusCorners;
 	filtered: boolean | null;
 }) => {
+	const fill = background ?? style;
 	// CSS slices one continuous decoration in inline progression order.
 	// Cloned decorations restart the paint at each line instead.
 	if (slices) {
@@ -74,15 +87,16 @@ export const drawRoundedFill = async ({
 				!outlined &&
 				!bordered &&
 				style.borderRadius === '0px' &&
-				style.backgroundImage.startsWith('linear-gradient(')
+				fill.backgroundImage.startsWith('linear-gradient(')
 			)) ||
 		(!filtered && style.filter !== 'none') ||
 		style.backdropFilter !== 'none' ||
 		style.maskImage !== 'none' ||
 		style.mixBlendMode !== 'normal' ||
-		!/^rgba?\(/.test(style.backgroundColor) ||
+		!/^rgba?\(/.test(fill.backgroundColor) ||
 		![width, height, left, top].every(Number.isInteger) ||
-		(!hasRepeatingGradient(style.backgroundImage) &&
+		(!background &&
+			!needsCssGradient(fill.backgroundImage) &&
 			!/Chrome\/|Chromium\//.test(
 				element.ownerDocument.defaultView?.navigator.userAgent ?? '',
 			)) ||
@@ -107,11 +121,11 @@ export const drawRoundedFill = async ({
 
 	// Paint a stack and its rounded edge in one pass. Clipping each layer
 	// separately increases coverage at partially transparent edge pixels.
-	const gradient = style.backgroundImage !== 'none';
+	const gradient = fill.backgroundImage !== 'none';
 	if (gradient) {
 		if (
-			style.backgroundClip.includes('text') ||
-			!hasLocalLayers(style.backgroundImage) ||
+			fill.backgroundClip.includes('text') ||
+			!hasLocalLayers(fill.backgroundImage) ||
 			style.backgroundAttachment
 				.split(',')
 				.some((value) => value.trim() !== 'scroll')
@@ -119,8 +133,8 @@ export const drawRoundedFill = async ({
 			return false;
 	} else if (
 		(!slices && matrix.a !== 1) ||
-		style.backgroundClip !== 'border-box' ||
-		(!bordered && !outlined && style.backgroundColor === 'rgba(0, 0, 0, 0)')
+		fill.backgroundClip !== 'border-box' ||
+		(!bordered && !outlined && fill.backgroundColor === 'rgba(0, 0, 0, 0)')
 	)
 		return false;
 	// Leave room for the outline without resizing the CSS box.
@@ -163,7 +177,7 @@ export const drawRoundedFill = async ({
 		Object.values(corners).every(
 			(c) => c.horizontal === rx && c.vertical === ry,
 		);
-	const color = style.backgroundColor;
+	const color = fill.backgroundColor;
 	const zoom = element.currentCSSZoom ?? 1;
 	const simple = !cssBox && uniform && /^rgb\(\d+, \d+, \d+\)$/.test(color);
 	// WebKit skips the SVG viewBox scale for absolutely positioned boxes.
@@ -182,13 +196,13 @@ export const drawRoundedFill = async ({
 				border: bordered ? style.border : undefined,
 				outline: style.outline,
 				outlineOffset: style.outlineOffset,
-				backgroundImage: style.backgroundImage,
-				backgroundSize: style.backgroundSize,
-				backgroundPosition: style.backgroundPosition,
-				backgroundRepeat: style.backgroundRepeat,
+				backgroundImage: fill.backgroundImage,
+				backgroundSize: fill.backgroundSize,
+				backgroundPosition: fill.backgroundPosition,
+				backgroundRepeat: fill.backgroundRepeat,
 				backgroundBlendMode: style.backgroundBlendMode,
-				backgroundOrigin: style.backgroundOrigin,
-				backgroundClip: style.backgroundClip,
+				backgroundOrigin: fill.backgroundOrigin,
+				backgroundClip: fill.backgroundClip,
 				padding: style.padding,
 				boxSizing: 'border-box',
 			}
@@ -230,7 +244,7 @@ export const drawRoundedFill = async ({
 					const child = box.cloneNode(false) as HTMLDivElement;
 					// A spacer has no content height. Preserve the real padding and
 					// positioning area for gradients sized relative to the content box.
-					if (style.backgroundOrigin.includes('content-box')) {
+					if (fill.backgroundOrigin.includes('content-box')) {
 						Object.assign(child.style, {
 							position: 'static',
 							display: 'inline-block',
@@ -272,9 +286,8 @@ export const drawRoundedFill = async ({
 				local &&
 				!slices &&
 				!outset &&
-				style.backgroundRepeat !== 'no-repeat' &&
-				(style.backgroundSize !== 'auto' ||
-					style.backgroundPosition !== '0% 0%')
+				fill.backgroundRepeat !== 'no-repeat' &&
+				(fill.backgroundSize !== 'auto' || fill.backgroundPosition !== '0% 0%')
 			) {
 				new OffscreenCanvas(1, 1).getContext('2d')?.drawImage(image, 0, 0);
 			}
@@ -289,7 +302,7 @@ export const drawRoundedFill = async ({
 		local &&
 		!slices &&
 		drawImageThroughReadbackCanvas({
-			preserveOrigin: style.backgroundImage.includes('conic-gradient('),
+			preserveOrigin: fill.backgroundImage.includes('conic-gradient('),
 			context: ctx,
 			drawable: image,
 			fitted: {
