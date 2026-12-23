@@ -32,7 +32,11 @@ import {setOverflow} from './overflow';
 import {hasScrollableOverflow, parseOverflowClipMargin} from './overflow-clip';
 import {needsPremultipliedGradient} from './parse-linear-gradient';
 import {canRoundBackdrop} from './round-backdrop';
-import {drawRoundedFill, needsCssGradient} from './rounded-fill';
+import {
+	drawRoundedFill,
+	inlineDirection,
+	needsCssGradient,
+} from './rounded-fill';
 import {setTransform} from './transform';
 import {transformDOMRect} from './transform-rect-with-matrix';
 
@@ -1024,12 +1028,10 @@ export const drawElement = async ({
 				const clone =
 					computedStyle.getPropertyValue('box-decoration-break') === 'clone';
 				const width = slices.reduce((sum, line) => sum + line.width, 0);
+				const rtl = inlineDirection(element, computedStyle) === 'rtl';
 				let offset = 0;
 				for (const line of slices) {
-					const x =
-						computedStyle.direction === 'rtl'
-							? width - offset - line.width
-							: offset;
+					const x = rtl ? width - offset - line.width : offset;
 					context.save();
 					try {
 						const path = new Path2D();

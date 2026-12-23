@@ -5,6 +5,28 @@ import {hasLocalLayers} from './inset-paint';
 import type {Layer} from './linear-layers';
 import {isWebKit} from './opacity';
 
+// Gecko orders continuations by the direction of the line container
+// (nsCSSRendering.cpp, InlineBackgroundData), even when an inline
+// descendant specifies the opposite direction.
+export const inlineDirection = (
+	element: Element,
+	style: CSSStyleDeclaration,
+) => {
+	if (/Firefox\//.test(navigator.userAgent)) {
+		for (
+			let parent = element.parentElement;
+			parent;
+			parent = parent.parentElement
+		) {
+			const container = getComputedStyle(parent);
+			if (container.display !== 'inline' && container.display !== 'contents')
+				return container.direction;
+		}
+	}
+
+	return style.direction;
+};
+
 const fitsRaster = (width: number, height: number) =>
 	width <= 8192 && height <= 8192 && width * height <= 16777216;
 
@@ -176,6 +198,7 @@ export const drawRoundedFill = async ({
 		: 0;
 	// Fractional outline padding would move the image off the device pixel grid.
 	if (!Number.isInteger(outset * matrix.a)) return false;
+	const direction = slices ? inlineDirection(element, style) : null;
 	const clone =
 		slices && style.getPropertyValue('box-decoration-break') === 'clone'
 			? slices
@@ -243,7 +266,7 @@ export const drawRoundedFill = async ({
 		: null;
 	const key = simple
 		? `rect:${width}:${height}:${rx}:${ry}:${color}`
-		: `box:${zoom}:${width}:${height}:${color}:${style.borderRadius}:${shape}:${w}:${h}:${JSON.stringify(layers)}:${slices ? style.direction + ':' + (clone?.map((r) => r.width).join(',') ?? 'slice') : ''}`;
+		: `box:${zoom}:${width}:${height}:${color}:${style.borderRadius}:${shape}:${w}:${h}:${JSON.stringify(layers)}:${slices ? direction + ':' + (clone?.map((r) => r.width).join(',') ?? 'slice') : ''}`;
 	const entries = cache.get(element) ?? [];
 	const index = background?.index ?? 0;
 	const count = background?.count ?? 1;
@@ -276,7 +299,7 @@ export const drawRoundedFill = async ({
 				root = document.createElement('div');
 				root.style.cssText =
 					'white-space:nowrap;font:0px/' + height + 'px Arial';
-				for (const line of (clone && style.direction === 'rtl'
+				for (const line of (clone && direction === 'rtl'
 					? [...clone].reverse()
 					: clone) ?? [rect]) {
 					const child = box.cloneNode(false) as HTMLDivElement;
@@ -370,7 +393,7 @@ export const drawRoundedFill = async ({
 			const sourceScale = raster ? density : 1;
 			raster?.drawImage(image, 0, 0, w * sourceScale, h * sourceScale);
 			let x = 0;
-			const rtl = style.direction === 'rtl';
+			const rtl = direction === 'rtl';
 			for (const line of slices) {
 				const sourceX = rtl ? width - x - line.width : x;
 				ctx.drawImage(

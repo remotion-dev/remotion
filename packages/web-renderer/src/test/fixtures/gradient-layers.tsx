@@ -5,16 +5,19 @@ const WrappedGradient = ({
 	raster,
 	clone,
 	rtl,
+	rtlBlock,
 }: {
 	readonly raster?: string;
 	readonly clone?: boolean;
 	readonly rtl?: boolean;
+	readonly rtlBlock?: boolean;
 }) => (
 	<div
 		style={{
 			position: 'absolute',
 			left: raster ? (clone ? 160 : 0) : 140,
-			top: raster ? 152 : 12,
+			top: rtlBlock ? 120 : raster ? 152 : 12,
+			direction: rtlBlock ? 'rtl' : undefined,
 			width: raster ? 140 : 160,
 			font: raster ? '0px/8px Arial' : '0px/48px Arial',
 		}}
@@ -180,6 +183,7 @@ const GradientLayers = () => {
 				/>
 				<WrappedGradient />
 				<WrappedGradient raster={stripes} rtl />
+				<WrappedGradient raster={stripes} rtlBlock />
 			</AbsoluteFill>
 		);
 	if (frame === 2)
