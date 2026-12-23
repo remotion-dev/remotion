@@ -290,9 +290,10 @@ export const drawText = ({
 					: // Punctuation alone can inherit RTL ordering from adjacent runs
 						// even when the span's computed direction is LTR.
 						/[0-9\p{Script=Latin}]/u.test(caption) &&
-						// Printable ASCII, Latin letters with accents, currency and
+						// Limit currency signs to common LTR prices. Some signs (؋)
+						// are strong RTL characters. Latin letters with accents and
 						// common quote and dash forms can share a left-to-right run.
-						/^[\x20-\x7e\p{Script=Latin}\u0300-\u036f\p{Sc}¡¿«»‘’“”–—…]+$/u.test(
+						/^[\x20-\x7e\p{Script=Latin}\u0300-\u036f¢£¥€¡¿«»‘’“”–—…]+$/u.test(
 							caption,
 						)) &&
 				// Let the word path handle whitespace collapsed by CSS.

@@ -66,6 +66,21 @@ test('a wrapped highlight follows the text on each line', async (t) => {
 						<span style={{backgroundColor: 'blue'}}>here and continue</span>{' '}
 						today
 					</div>
+					{chromium ? (
+						<div
+							style={{
+								position: 'absolute',
+								left: 328,
+								top: 126,
+								width: '2ch',
+								overflowWrap: 'anywhere',
+								color: 'white',
+								font: '16px/19px monospace',
+							}}
+						>
+							<span>aa ؋(؋</span>
+						</div>
+					) : null}
 					{chromium
 						? ['א a(b)', 'א a(\u0301b)'].map((text, index) => (
 								<div
