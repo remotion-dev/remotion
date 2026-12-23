@@ -387,3 +387,43 @@ export const Layers: React.FC = () => {
 		await expectClips(21, 30);
 	});
 });
+
+test('the start of a layer with a computed from cannot be trimmed', async ({
+	page,
+}) => {
+	const source = makeSource(`export const Layers: React.FC = () => {
+	return (
+		<>
+			<Level name="Full" label="Full" />
+			<Level
+				name="Offset"
+				from={Math.max(20, 40)}
+				durationInFrames={40}
+				trimBefore={0}
+				label="Offset"
+			/>
+		</>
+	);
+};`);
+	const studio = await openLayers(page, source, 50);
+	const offset = clip(studio, 'Offset');
+	const {pixelsPerFrame} = await getScale(studio);
+	const handle = offset.getByRole('separator', {
+		name: 'Drag to trim start',
+		exact: true,
+	});
+	await expect(handle).toBeVisible();
+	const box = await handle.boundingBox();
+	if (!box) throw new Error('Expected the start handle');
+	const x = box.x + box.width / 2;
+	const y = box.y + box.height / 2;
+	await page.mouse.move(x, y);
+	await page.mouse.down();
+	await page.mouse.move(x + pixelsPerFrame * 10, y, {steps: 5});
+	await expect
+		.poll(() => readTooltip(studio))
+		.toBe('Computed value\n00:00.00\n00:01.10');
+	await expect.poll(() => readClips(studio, [offset])).toEqual([[40, 40]]);
+	await page.mouse.up();
+	await expect.poll(() => readSource(page)).toBe(source);
+});
