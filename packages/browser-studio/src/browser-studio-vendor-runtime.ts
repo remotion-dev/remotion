@@ -29,6 +29,8 @@ globalThis.__webpack_module__ = {
 			globalThis.remotion_browserStudioProjectHot.apply(options),
 		check: (autoApply) =>
 			globalThis.remotion_browserStudioProjectHot.check(autoApply),
+		removeStatusHandler: (callback) =>
+			globalThis.remotion_browserStudioProjectHot.removeStatusHandler(callback),
 		status: () => globalThis.remotion_browserStudioProjectHot.status(),
 	},
 };
@@ -82,6 +84,7 @@ declare global {
 			addStatusHandler: (callback: (status: string) => void) => void;
 			apply: (options?: unknown) => Promise<unknown[]>;
 			check: (autoApply?: boolean) => Promise<null | unknown[]>;
+			removeStatusHandler: (callback: (status: string) => void) => void;
 			status: () => string;
 		};
 	};
@@ -91,6 +94,7 @@ declare global {
 		apply: (options?: unknown) => Promise<unknown[]>;
 		check: (autoApply?: boolean) => Promise<null | unknown[]>;
 		getHash: () => string;
+		removeStatusHandler: (callback: (status: string) => void) => void;
 		status: () => string;
 	};
 	// eslint-disable-next-line no-var
