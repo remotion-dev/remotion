@@ -60,8 +60,6 @@ You can render multiple frames at once inside a Lambda function by using the [`c
 
 Remotion Lambda includes Chrome with H.264 and AAC support.
 
-From v4.0.552, Chrome 159 fixes a [green bottom row when drawing a decoded `VideoFrame` in WebGL](https://github.com/remotion-dev/remotion/issues/14255).
-
 After upgrading Remotion, [deploy a new function](/docs/lambda/deployfunction) to use the new browser. [Redeploy your site](/docs/lambda/deploysite) to pick up the frame timing fixes in your composition bundle.
 
 See the [Chromium build instructions and source](https://github.com/remotion-dev/remotion/tree/main/packages/chrome-compile) to inspect the browser patches and build scripts, including the Lambda ARM64 recipe.
