@@ -11,7 +11,7 @@ test.each([0, 1])('paints smooth gradients at frame %i', async (frame) => {
 	await expectNativePixels({composition: gradientLayers, frame, scale: 1});
 });
 
-test('paints rotated and fractionally positioned conic gradients', async () => {
+test('paints rotated and fractional conic gradients and slices wrapped URL layers', async () => {
 	await expectNativePixels({
 		cases: [2, 3].map((frame) => ({composition: gradientLayers, frame})),
 		columns: 2,
@@ -86,3 +86,21 @@ test.each([
 		).toBe(0);
 	},
 );
+
+test('clips the conic fill at the same edges as an overflow viewport', async () => {
+	const [inset, viewport] = await renderFramesOnWeb({
+		composition: gradientLayers,
+		frames: [15, 16],
+		licenseKey: 'free-license',
+		inputProps: {},
+		allowHtmlInCanvas: false,
+	});
+	expect(
+		(
+			await compareNativePixels(
+				await inset.blob({format: 'png'}),
+				await viewport.blob({format: 'png'}),
+			)
+		).mismatchedPixels,
+	).toBe(0);
+});

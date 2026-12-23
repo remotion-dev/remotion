@@ -966,48 +966,91 @@ export const drawElement = async ({
 				continue;
 			}
 
-			const snappedBox = await drawBackground({
-				maskTransform:
-					internalState.textPivotRoot === element &&
-					scale === 1 &&
-					totalMatrix.is2D &&
-					(totalMatrix.b || totalMatrix.c)
-						? totalMatrix
-						: null,
-				layer,
-				blurred,
-				hasCssTransform,
-				snapGradientBox:
-					hardCanvas && backgroundImage === 'none'
-						? (box) =>
-								snapCanvasBox(
-									snapGradientBox(box),
-									context.getTransform(),
-									true,
-								)
-						: snapGradientBox,
-				backgroundImage: layer.backgroundImage,
-				context,
-				// Resolve padding and content insets before snapping the fill.
-				rect: fillRect ?? layerRect,
-				inlineFragments:
-					computedStyle.borderRadius === '0px' && backgroundImage === 'none'
-						? inlineFragments
-						: null,
-				backgroundColor:
-					i === last && !(blurred && radius > 0)
-						? backgroundColor
-						: 'transparent',
-				backgroundClip: clip,
-				element,
-				logLevel,
-				internalState,
-				computedStyle,
-				offsetLeft: parentRect.left,
-				offsetTop: parentRect.top,
-				scale,
-			});
-			if (!layers && snappedBox) overflowRect = snappedBox;
+			const paintBackground = (paintRect: DOMRect) =>
+				drawBackground({
+					maskTransform:
+						internalState.textPivotRoot === element &&
+						scale === 1 &&
+						totalMatrix.is2D &&
+						(totalMatrix.b || totalMatrix.c)
+							? totalMatrix
+							: null,
+					layer,
+					blurred,
+					hasCssTransform,
+					snapGradientBox:
+						hardCanvas && backgroundImage === 'none'
+							? (box) =>
+									snapCanvasBox(
+										snapGradientBox(box),
+										context.getTransform(),
+										true,
+									)
+							: snapGradientBox,
+					backgroundImage: layer.backgroundImage,
+					context,
+					// Resolve padding and content insets before snapping the fill.
+					rect: paintRect,
+					inlineFragments:
+						computedStyle.borderRadius === '0px' && backgroundImage === 'none'
+							? inlineFragments
+							: null,
+					backgroundColor:
+						i === last && !(blurred && radius > 0)
+							? backgroundColor
+							: 'transparent',
+					backgroundClip: clip,
+					element,
+					logLevel,
+					internalState,
+					computedStyle,
+					offsetLeft: parentRect.left,
+					offsetTop: parentRect.top,
+					scale,
+				});
+			if (
+				slices &&
+				layers &&
+				layer.backgroundImage.startsWith('url(') &&
+				clip !== 'text' &&
+				computedStyle.writingMode === 'horizontal-tb' &&
+				(element.currentCSSZoom ?? 1) === 1 &&
+				slices.every(
+					(line) => line.height === slices[0].height && line.width > 0,
+				)
+			) {
+				// Inline backgrounds continue across line breaks unless each
+				// fragment has its own cloned decoration.
+				const clone =
+					computedStyle.getPropertyValue('box-decoration-break') === 'clone';
+				const width = slices.reduce((sum, line) => sum + line.width, 0);
+				let offset = 0;
+				for (const line of slices) {
+					const x =
+						computedStyle.direction === 'rtl'
+							? width - offset - line.width
+							: offset;
+					context.save();
+					try {
+						const path = new Path2D();
+						path.rect(line.x, line.y, line.width, line.height);
+						context.clip(path);
+						await paintBackground(
+							clone
+								? line
+								: new DOMRect(line.x - x, line.y, width, line.height),
+						);
+					} finally {
+						context.restore();
+					}
+
+					offset += line.width;
+				}
+			} else {
+				const snappedBox = await paintBackground(fillRect ?? layerRect);
+				if (!layers && snappedBox) overflowRect = snappedBox;
+			}
+
 			if (i > 0) finishBorderRadius();
 		}
 

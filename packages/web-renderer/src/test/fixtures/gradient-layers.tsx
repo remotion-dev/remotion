@@ -1,20 +1,32 @@
 import {useMemo} from 'react';
 import {AbsoluteFill, useCurrentFrame} from 'remotion';
 
-const WrappedGradient = () => (
+const WrappedGradient = ({
+	raster,
+	clone,
+	rtl,
+}: {
+	readonly raster?: string;
+	readonly clone?: boolean;
+	readonly rtl?: boolean;
+}) => (
 	<div
 		style={{
 			position: 'absolute',
-			left: 140,
-			top: 12,
-			width: 160,
-			font: '0px/48px Arial',
+			left: raster ? (clone ? 160 : 0) : 140,
+			top: raster ? 152 : 12,
+			width: raster ? 140 : 160,
+			font: raster ? '0px/8px Arial' : '0px/48px Arial',
 		}}
 	>
 		<span
 			style={{
-				padding: '10px 0',
-				backgroundImage: 'conic-gradient(black 50%, transparent 0deg)',
+				padding: raster ? '2px 0' : '10px 0',
+				direction: rtl ? 'rtl' : undefined,
+				boxDecorationBreak: clone ? 'clone' : undefined,
+				backgroundImage: raster
+					? 'conic-gradient(transparent, transparent), url("' + raster + '")'
+					: 'conic-gradient(black 50%, transparent 0deg)',
 			}}
 		>
 			{/* Wrap onto three unequal lines without relying on font metrics. */}
@@ -38,6 +50,34 @@ const GradientLayers = () => {
 		for (let i = 0; i < canvas.width; i += 16) ctx.fillRect(i, 0, 8, 90);
 		return canvas.toDataURL();
 	}, [tileWidth]);
+
+	if (frame === 15 || frame === 16) {
+		const gradient = 'conic-gradient(black 50%, white 0deg)';
+		return (
+			<AbsoluteFill style={{background: '#123075'}}>
+				{frame === 15 ? (
+					<div
+						style={{
+							position: 'absolute',
+							inset: 24,
+							clipPath: 'inset(10px)',
+							backgroundImage: gradient,
+						}}
+					/>
+				) : (
+					<div style={{position: 'absolute', inset: 34, overflow: 'hidden'}}>
+						<div
+							style={{
+								position: 'absolute',
+								inset: -10,
+								backgroundImage: gradient,
+							}}
+						/>
+					</div>
+				)}
+			</AbsoluteFill>
+		);
+	}
 
 	const probeWidth: Record<number, number> = {
 		7: 101,
@@ -139,6 +179,7 @@ const GradientLayers = () => {
 					}}
 				/>
 				<WrappedGradient />
+				<WrappedGradient raster={stripes} rtl />
 			</AbsoluteFill>
 		);
 	if (frame === 2)
@@ -166,6 +207,8 @@ const GradientLayers = () => {
 						backgroundImage: 'conic-gradient(#ffba35 25%, #162651 0deg)',
 					}}
 				/>
+				<WrappedGradient raster={stripes} />
+				<WrappedGradient raster={stripes} clone />
 			</AbsoluteFill>
 		);
 	const x = 30 + 40 * frame;
@@ -211,5 +254,5 @@ export const gradientLayers = {
 	width: 320,
 	height: 180,
 	fps: 30,
-	durationInFrames: 15,
+	durationInFrames: 17,
 } as const;

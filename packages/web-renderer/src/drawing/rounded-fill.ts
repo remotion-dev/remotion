@@ -104,7 +104,7 @@ export const drawRoundedFill = async ({
 				!outlined &&
 				!bordered &&
 				style.borderRadius === '0px' &&
-				fill.backgroundImage.startsWith('linear-gradient(')
+				(conic || fill.backgroundImage.startsWith('linear-gradient('))
 			)) ||
 		(!filtered && style.filter !== 'none') ||
 		style.backdropFilter !== 'none' ||
