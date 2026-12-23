@@ -168,6 +168,11 @@ test('keeps rotated and masked gradients aligned with a scaled clip', async (t) 
 				.mismatchedPixels,
 		)
 		.toBe(0);
+	// A zoomed child still starts at the snapped padding origin.
+	expect(
+		(await compareNativePixels(await render(25), await render(26)))
+			.mismatchedPixels,
+	).toBe(0);
 	// The outer clip snaps independently of the child's motion path.
 	const start = await render(21);
 	const moved = await render(23);

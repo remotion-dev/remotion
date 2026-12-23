@@ -1747,6 +1747,9 @@ export const calculateTransforms = ({
 	// Walk inward so a rotated inner box cannot invalidate its outer clip.
 	// Keep the innermost eligible clip to include every intervening pivot
 	// when positioning a descendant surface.
+	// A zoomed descendant keeps its own CSS pixel grid. Only carry the
+	// displacement of a clip outside the zoomed subtree.
+	const zoomed = (element.currentCSSZoom ?? 1) !== 1;
 	let scaledClipIndex = -1;
 	if (
 		!textMeasurement &&
@@ -1759,7 +1762,7 @@ export const calculateTransforms = ({
 		// the displacement of the enclosing clip without snapping the path.
 		const firstClip = hasMotionPath
 			? outermostPath + 1
-			: needsEffectPrecomposition || canvas
+			: needsEffectPrecomposition || canvas || zoomed
 				? 1
 				: 0;
 		for (let index = transforms.length - 1; index >= firstClip; index--) {
@@ -1775,6 +1778,7 @@ export const calculateTransforms = ({
 				break;
 			if (
 				t.clipsOverflow &&
+				(!zoomed || (t.element.currentCSSZoom ?? 1) === 1) &&
 				!(t.element instanceof HTMLImageElement) &&
 				t.boundingClientRect &&
 				Number.isInteger(layoutPixels(t.boundingClientRect.width)) &&
@@ -1789,7 +1793,8 @@ export const calculateTransforms = ({
 
 	const scaledClip = scaledClipIndex >= 0;
 	const alignSurface =
-		(needsEffectPrecomposition || canvas || hasMotionPath) && scaledClip;
+		(needsEffectPrecomposition || canvas || hasMotionPath || zoomed) &&
+		scaledClip;
 	const snapLayoutOrigin =
 		(scaledClip ||
 			outerSvg ||
@@ -1799,7 +1804,7 @@ export const calculateTransforms = ({
 				))) &&
 		(!needsEffectPrecomposition || alignSurface) &&
 		(!hasMotionPath || alignSurface) &&
-		(element.currentCSSZoom ?? 1) === 1 &&
+		(!zoomed || alignSurface) &&
 		(canvas || !fractionalSize) &&
 		/Chrome\/|Chromium\//.test(
 			element.ownerDocument.defaultView?.navigator.userAgent ?? '',
