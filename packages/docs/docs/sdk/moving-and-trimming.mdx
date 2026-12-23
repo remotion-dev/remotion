@@ -21,7 +21,7 @@ _Experimental API_: The SDK packages are not stable. Their public API may change
 | Trim the end         | `durationInFrames`                          |
 | Trim the start       | `from`, `durationInFrames` and `trimBefore` |
 
-At regular speed, trimming the start of a layer by 10 frames adds 10 to `from` and to `trimBefore`, and subtracts 10 from `durationInFrames`. The layer then starts later and skips the part that was trimmed away. A [`<Series.Sequence>`](/docs/series) or a [`<TransitionSeries.Sequence>`](/docs/transitions/transitionseries) has no `from`: trimming its start changes `durationInFrames` and `trimBefore`, and the clips after it move.
+At regular speed, trimming the start of a layer by 10 frames adds 10 to `from` and to `trimBefore`, and subtracts 10 from `durationInFrames`. The layer then starts later and skips the part that was trimmed away. A [`<Series.Sequence>`](/docs/series) or a [`<TransitionSeries.Sequence>`](/docs/transitions/transitionseries) has no `from`. Trimming its start changes `durationInFrames` and `trimBefore`, and the clips after it move.
 
 ## Previewing and saving a move
 

@@ -252,7 +252,7 @@ const originalProperties = (
 
 // happy-dom has no canvas, but <Solid> draws to one.
 beforeAll(() => {
-	// A <Video> loads its file. There is none, and its length is not needed here.
+	// happy-dom rejects the relative `src` of a <Video>, and Mediabunny then retries and logs.
 	Object.defineProperty(globalThis, 'fetch', {
 		configurable: true,
 		writable: true,
@@ -380,7 +380,6 @@ export const Scene = () => {
 			Audio: 0,
 		};
 		const failures: unknown[] = [];
-		// Containers and transitions have no edges to trim.
 		const trimmableLayers = layers.filter(
 			({sequence}) =>
 				![
@@ -474,7 +473,6 @@ export const Scene = () => {
 								videoConfigValues,
 							);
 						const before = readNode(project);
-						// The codemod removes a prop that is set to its default.
 						expect(readNode(current)[key]).toMatchObject({
 							status: 'static',
 							codeValue: value === defaultValue ? undefined : value,

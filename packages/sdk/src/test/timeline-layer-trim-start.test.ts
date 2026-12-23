@@ -172,7 +172,6 @@ const makeLeftEdgePropStatuses = (
 	return propStatuses;
 };
 
-// Passes the statuses the way Studio does.
 const trimStart = ({
 	dragged,
 	selectedItems,
@@ -494,7 +493,6 @@ test.each([
 			['durationInFrames', 34],
 			['trimBefore', 9],
 		]);
-		// The start of the clip stays; its content moves.
 		expect(trim.getResult({delta: 6}).delta).toBe(6);
 		expect(trim.getResult({delta: 1000})).toMatchObject({
 			delta: 39,
@@ -566,7 +564,6 @@ test('scales trimBefore of media and animated images by their playbackRate', () 
 			),
 		});
 
-		// `durationInFrames` is 100 frames of the timeline, so 200 at rate 2.
 		expect(
 			canTrim(trim).initialValues.find(({key}) => key === 'durationInFrames')
 				?.value.value,
@@ -958,7 +955,6 @@ test('lists the reason of every layer at a limit', () => {
 		'minimum-duration',
 		'minimum-duration',
 	]);
-	// Both layers start at the start of their source, which has no own code.
 	expect(trim.getResult({delta: 0}).limitReasons).toEqual([
 		'trim-limit',
 		'trim-limit',
@@ -1261,10 +1257,8 @@ test.each([
 	},
 );
 
-// Source-only trims (Studio's "Adjust source start") still use the internal builder.
 test.each<[number, number, [string, number][]]>([
 	[4, 20, []],
-	// The layer then needs an explicit duration, so that it does not grow.
 	[
 		5,
 		50,

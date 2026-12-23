@@ -349,7 +349,6 @@ export const getTimelineLayerTrimStartReason = ({
 		return 'source-unknown';
 	}
 
-	// A clip of a <Series> or <TransitionSeries> has no `from` of its own.
 	if (!isCascadingSequence(sequence)) {
 		if (!propStatuses.from) {
 			return 'no-from-prop';

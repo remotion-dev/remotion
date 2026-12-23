@@ -1228,7 +1228,6 @@ export const getTimelineSequenceLeftEdgeDragTargets = ({
 	return 'reason' in result ? null : result.targets.map(({target}) => target);
 };
 
-// The left handle's pointer loop: values of one target and whether it is at a limit.
 export const getTimelineSequenceLeftEdgeDragPreview = ({
 	target,
 	deltaFrames,
@@ -1262,7 +1261,6 @@ export const getTimelineSequenceLeftEdgeDragPreview = ({
 	return {nextValues, targetIsAtLimit};
 };
 
-// The left handle's pointer loop: why a target that is at a limit stops (not source-only).
 export const getTimelineSequenceLeftEdgeDragLimitReason = ({
 	target,
 	nextValues,
@@ -1299,7 +1297,6 @@ export const getTimelineSequenceLeftEdgeDragLimitReason = ({
 	);
 };
 
-// The left handle's pointer loop: how far the dragged target's edge moved (not source-only).
 export const getTimelineSequenceLeftEdgeDragAppliedDelta = ({
 	target,
 	deltaFrames,

@@ -619,7 +619,6 @@ export const Layers: React.FC = () => {
 			return scoped;
 		};
 	});
-	// How the codemod prints a layer once one of its props changed.
 	const writtenVideo = (name: string, from: number, trimBefore: number) =>
 		`<Video
 				name="${name}"

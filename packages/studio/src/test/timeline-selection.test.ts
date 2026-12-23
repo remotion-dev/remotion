@@ -1284,13 +1284,11 @@ test('A roll between two Series.Sequence clips moves the cut and the source of t
 		[['body', 1], 'durationInFrames', 30],
 		[['body', 1], 'trimBefore', 30],
 	]);
-	// The second clip stops at the start of its source.
 	expect(rollBy(-100)).toEqual([
 		[['body', 0], 'durationInFrames', 10],
 		[['body', 1], 'durationInFrames', 60],
 		[['body', 1], 'trimBefore', 0],
 	]);
-	// The second clip keeps one frame.
 	expect(rollBy(100)).toEqual([
 		[['body', 0], 'durationInFrames', 69],
 		[['body', 1], 'durationInFrames', 1],
@@ -1351,7 +1349,6 @@ test('A roll between two clips of a Track moves both edges by the same delta', (
 		[['body', 0, 'children', 1], 'durationInFrames', 30],
 		[['body', 0, 'children', 1], 'trimBefore', 60],
 	]);
-	// The left clip keeps one frame, so the right clip stops there too.
 	expect(rollBy(-100)).toEqual([
 		[['body', 0, 'children', 0], 'durationInFrames', 1],
 		[['body', 0, 'children', 1], 'from', 1],

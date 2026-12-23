@@ -317,8 +317,6 @@ const queueStaticDragOverrideIfChanged = ({
 	updates.push({nodePath, key, value: Internals.makeStaticDragOverride(value)});
 };
 
-// The SDK builder has no ripple mode. The ripple mode resizes the previous clip
-// of one dragged Series or TransitionSeries clip instead of trimming the clip itself.
 export const getTimelineSequenceLeftEdgeDragTargets = ({
 	rippleEdit = true,
 	...options
@@ -767,9 +765,7 @@ const TimelineSequenceLeftEdgeDragHandleInner: React.FC<{
 		pxPerFrame: number;
 		pointerId: number;
 		selectionInteraction: TimelineSelectionInteraction | null;
-		// Source-only and rolling trims. Empty for the trims of `trim`.
 		targets: readonly TimelineSequenceLeftEdgeDragTarget[];
-		// The start trim of `self-trim` and `head-trim`.
 		trim: {
 			readonly trim: Extract<TimelineLayerTrim, {canTrim: true}>;
 			readonly draggedParentClock: ParentClock;
@@ -1075,7 +1071,6 @@ const TimelineSequenceLeftEdgeDragHandleInner: React.FC<{
 											draggedTrack,
 											draggedTrack.sequence.from,
 										),
-										// The start of a <Series> or <TransitionSeries> clip stays.
 										startMoves: !isCascadingSequence(draggedTrack.sequence),
 									}
 								: null,
