@@ -612,7 +612,7 @@ export const grid = (
 	scenes: Record<string, React.ReactNode>,
 	columns: number,
 	stride: number | null,
-	trim = 0,
+	trim: number | null,
 ) => {
 	const spacing = stride ?? cell;
 	const entries = Object.entries(scenes);
@@ -624,8 +624,8 @@ export const grid = (
 						key={name}
 						style={{
 							position: 'absolute',
-							left: (index % columns) * spacing - trim,
-							top: Math.floor(index / columns) * spacing - trim,
+							left: (index % columns) * spacing - (trim ?? 0),
+							top: Math.floor(index / columns) * spacing - (trim ?? 0),
 							width: cell,
 							height: cell,
 						}}
@@ -643,7 +643,7 @@ export const grid = (
 };
 
 export const preserve3dAxisAligned = {
-	...grid(axisAlignedScenes, 5, null),
+	...grid(axisAlignedScenes, 5, null, null),
 	id: 'preserve-3d-axis-aligned',
 } as const;
 
@@ -836,12 +836,13 @@ export const orthographicFaces = {
 		),
 		4,
 		null,
+		null,
 	),
 	id: 'orthographic-faces',
 } as const;
 
 export const preserve3dRotated = {
-	...grid(rotatedScenes, 5, null),
+	...grid(rotatedScenes, 5, null, null),
 	id: 'preserve-3d-rotated',
 } as const;
 
@@ -897,6 +898,7 @@ export const viewportZooms = [
 				),
 			},
 			3,
+			null,
 			null,
 		),
 		id: 'preserve-3d-fractional-zoom',
@@ -1034,6 +1036,7 @@ export const flattenedOpacityGroups = {
 		),
 		4,
 		144,
+		null,
 	),
 };
 
@@ -1070,6 +1073,7 @@ export const translucentFaces = {
 		},
 		2,
 		128,
+		null,
 	),
 	id: 'translucent-faces',
 } as const;

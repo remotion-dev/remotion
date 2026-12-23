@@ -21,7 +21,7 @@ for (const [i, slope] of [0.02, 0.1, 0.25, 0.3, 0.5, 0.75, 1, 1.2].entries()) {
 }
 
 export const depthEdges = {
-	...grid(shearCases, 4, null),
+	...grid(shearCases, 4, null, null),
 	id: 'depth-edges',
 } as const;
 
@@ -33,6 +33,6 @@ for (const d of [
 ])
 	splitCases[String(d)] = horizontalSplit(d);
 export const splitEdges = {
-	...grid(splitCases, 4, null),
+	...grid(splitCases, 4, null, null),
 	id: 'split-edges',
 } as const;
