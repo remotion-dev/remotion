@@ -1,5 +1,6 @@
 import type {Sandbox, SandboxArchitecture} from '@vercel/sandbox';
 import {VERSION} from 'remotion/version';
+import {SANDBOX_DIR} from './sandbox-paths';
 
 export async function installJsDependencies({
 	sandbox,
@@ -10,6 +11,7 @@ export async function installJsDependencies({
 }): Promise<void> {
 	const arch = architecture === 'amd64' ? 'x64' : 'arm64';
 	const installCmd = await sandbox.runCommand({
+		cwd: SANDBOX_DIR,
 		cmd: 'pnpm',
 		args: [
 			'i',

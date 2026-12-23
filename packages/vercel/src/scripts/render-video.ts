@@ -4,7 +4,7 @@ import type {InternalRenderMediaOptions} from '@remotion/renderer';
 import {RenderInternals} from '@remotion/renderer';
 import {put} from '@vercel/blob';
 import {NoReactInternals} from 'remotion/no-react';
-import {PROGRESS_FILE} from '../internals/progress-file';
+import {PROGRESS_FILE} from '../internals/sandbox-paths';
 import type {SandboxRenderMediaMessage, VercelBlobAccess} from '../types';
 
 type RenderVideoConfig = {

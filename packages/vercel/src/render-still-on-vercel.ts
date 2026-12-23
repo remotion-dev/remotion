@@ -1,7 +1,11 @@
+import path from 'path';
 import {LicensingInternals} from '@remotion/licensing';
 import type {Sandbox} from '@vercel/sandbox';
 import type {PreferredEffectBackend} from 'remotion';
-import {REMOTION_SANDBOX_BUNDLE_DIR} from './internals/add-bundle';
+import {
+	REMOTION_SANDBOX_BUNDLE_DIR,
+	SANDBOX_DIR,
+} from './internals/sandbox-paths';
 import type {
 	ChromiumOptions,
 	LogLevel,
@@ -15,7 +19,7 @@ export async function renderStillOnVercel({
 	compositionId,
 	inputProps,
 	onProgress,
-	outputFile = '/tmp/still.png',
+	outputFile: requestedOutputFile = '/tmp/still.png',
 	frame = 0,
 	imageFormat = 'png',
 	jpegQuality = 80,
@@ -59,6 +63,7 @@ export async function renderStillOnVercel({
 		logLevel,
 	});
 
+	const outputFile = path.posix.resolve(SANDBOX_DIR, requestedOutputFile);
 	const renderConfig = {
 		serveUrl: REMOTION_SANDBOX_BUNDLE_DIR,
 		compositionId,
@@ -85,6 +90,7 @@ export async function renderStillOnVercel({
 	};
 
 	const renderCmd = await sandbox.runCommand({
+		cwd: SANDBOX_DIR,
 		cmd: 'node',
 		args: ['render-still.mjs', JSON.stringify(renderConfig)],
 		detached: true,

@@ -1,6 +1,10 @@
+import path from 'path';
 import type {Sandbox} from '@vercel/sandbox';
 import type {PreferredEffectBackend} from 'remotion';
-import {REMOTION_SANDBOX_BUNDLE_DIR} from './internals/add-bundle';
+import {
+	REMOTION_SANDBOX_BUNDLE_DIR,
+	SANDBOX_DIR,
+} from './internals/sandbox-paths';
 import type {
 	AudioCodec,
 	Bitrate,
@@ -101,7 +105,7 @@ const internalRenderMediaOnVercel = async (
 		compositionId,
 		inputProps,
 		onProgress,
-		outputFile = '/tmp/video.mp4',
+		outputFile: requestedOutputFile = '/tmp/video.mp4',
 		codec = 'h264',
 		crf,
 		imageFormat,
@@ -153,6 +157,7 @@ const internalRenderMediaOnVercel = async (
 		);
 	}
 
+	const outputFile = path.posix.resolve(SANDBOX_DIR, requestedOutputFile);
 	const renderConfig = {
 		serveUrl: REMOTION_SANDBOX_BUNDLE_DIR,
 		compositionId,
@@ -211,6 +216,7 @@ const internalRenderMediaOnVercel = async (
 	};
 
 	const renderCmd = await sandbox.runCommand({
+		cwd: SANDBOX_DIR,
 		cmd: 'node',
 		args: ['render-video.mjs', JSON.stringify(renderConfig)],
 		detached: true,

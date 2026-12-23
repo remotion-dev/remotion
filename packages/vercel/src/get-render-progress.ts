@@ -1,5 +1,5 @@
 import {Sandbox} from '@vercel/sandbox';
-import {PROGRESS_FILE} from './internals/progress-file';
+import {PROGRESS_FILE} from './internals/sandbox-paths';
 import type {RenderProgress} from './types';
 
 const isStoppedOrExpiredSandboxError = (error: unknown) => {

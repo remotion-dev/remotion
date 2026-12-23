@@ -7,6 +7,7 @@ import {installBrowser} from './internals/install-browser';
 import {installJsDependencies} from './internals/install-js-dependencies';
 import {installSystemDependencies} from './internals/install-system-dependencies';
 import {patchCompositor} from './internals/patch-compositor';
+import {SANDBOX_DIR} from './internals/sandbox-paths';
 import type {CreateSandboxOnProgress, VercelSandbox} from './types';
 
 type CreateSandboxResources = NonNullable<
@@ -59,6 +60,10 @@ export async function createSandbox({
 		timeout: timeoutInMilliseconds,
 	});
 
+	if (architecture === 'arm64') {
+		await sandbox.mkDir(SANDBOX_DIR);
+	}
+
 	// Preparation has 2 stages with weights:
 	// - System dependencies: 75%
 	// - Downloading browser: 25%
@@ -103,19 +108,19 @@ export async function createSandbox({
 	const encoder = new TextEncoder();
 	await sandbox.writeFiles([
 		{
-			path: 'package.json',
+			path: `${SANDBOX_DIR}/package.json`,
 			content: encoder.encode(JSON.stringify({type: 'module'})),
 		},
 		{
-			path: 'render-video.mjs',
+			path: `${SANDBOX_DIR}/render-video.mjs`,
 			content: encoder.encode(renderVideoScript),
 		},
 		{
-			path: 'render-still.mjs',
+			path: `${SANDBOX_DIR}/render-still.mjs`,
 			content: encoder.encode(renderStillScript),
 		},
 		{
-			path: 'upload-blob.mjs',
+			path: `${SANDBOX_DIR}/upload-blob.mjs`,
 			content: encoder.encode(uploadBlobScript),
 		},
 	]);

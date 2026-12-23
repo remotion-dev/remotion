@@ -1,5 +1,6 @@
 import type {Sandbox} from '@vercel/sandbox';
 import {script as ensureBrowserScript} from '../generated/ensure-browser-script';
+import {SANDBOX_DIR} from './sandbox-paths';
 
 export async function installBrowser({
 	sandbox,
@@ -10,12 +11,13 @@ export async function installBrowser({
 }): Promise<void> {
 	await sandbox.writeFiles([
 		{
-			path: 'ensure-browser.mjs',
+			path: `${SANDBOX_DIR}/ensure-browser.mjs`,
 			content: new TextEncoder().encode(ensureBrowserScript),
 		},
 	]);
 
 	const ensureBrowserCmd = await sandbox.runCommand({
+		cwd: SANDBOX_DIR,
 		cmd: 'node',
 		args: ['ensure-browser.mjs'],
 		detached: true,

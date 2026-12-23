@@ -1,4 +1,5 @@
 import type {Sandbox, SandboxArchitecture} from '@vercel/sandbox';
+import {SANDBOX_DIR} from './sandbox-paths';
 
 const amazonLinuxPackages = [
 	'nss',
@@ -46,6 +47,7 @@ export async function installSystemDependencies({
 	onProgress: (progress: number) => Promise<void>;
 }): Promise<void> {
 	const sysInstallCmd = await sandbox.runCommand({
+		cwd: SANDBOX_DIR,
 		cmd: 'sudo',
 		args:
 			architecture === 'arm64'
