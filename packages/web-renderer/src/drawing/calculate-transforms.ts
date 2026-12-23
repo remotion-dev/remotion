@@ -707,12 +707,14 @@ const textOrigin = (pivotY: number | null): TextMeasurement => ({
 });
 
 const composeTransforms = ({
+	combineTranslations = false,
 	transforms,
 	snapLayers,
 	text,
 	scrollBetween,
 	inherited: offset,
 }: {
+	combineTranslations?: boolean;
 	transforms: Transform[];
 	snapLayers: boolean;
 	text: TextMeasurement | null;
@@ -725,8 +727,8 @@ const composeTransforms = ({
 	// bounds already contain that origin, so only subtract it on the first step.
 	const baseY = text?.pivotY ?? 0;
 	let top = baseY;
-	let textParent: DOMRect | null = null;
-	let parentLayer: Element | null = null;
+	let layerParent: DOMRect | null = null;
+	let scrollParent: Element | null = null;
 	// A restarted walk still measures translations above the capture root.
 	const origin = offset && 'pendingX' in offset ? offset : null;
 	let pendingX = origin ? (origin.pendingX ?? 0) : (offset?.x ?? 0);
@@ -734,7 +736,7 @@ const composeTransforms = ({
 	for (let i = transforms.length - 1; i >= 0; i--) {
 		const transform = transforms[i];
 		const bounds = transform.boundingClientRect!;
-		const parent = text ? textParent : transforms[i + 1]?.boundingClientRect;
+		const parent = layerParent;
 
 		const {insets} = transform;
 		// Percent translations and the pivot use the same unsnapped
@@ -780,7 +782,12 @@ const composeTransforms = ({
 				pendingY += dy;
 			}
 
-			const translation = text ? getTranslation(operations) : null;
+			// A translation moves the next rotating layer without creating a
+			// separate layout grid. Keep the leaf box for its paint coordinates.
+			const translation =
+				text || (combineTranslations && i > 0)
+					? getTranslation(operations)
+					: null;
 			if (translation) {
 				matrix.translateSelf(translation.e, translation.f);
 				continue;
@@ -788,11 +795,11 @@ const composeTransforms = ({
 
 			// Scroll moves a scaled layer after its layout offset has snapped.
 			if (scrollBetween) {
-				pendingY -= scrollBetween(transform.element, parentLayer);
-				parentLayer = transform.element;
+				pendingY -= scrollBetween(transform.element, scrollParent);
+				scrollParent = transform.element;
 			}
 
-			if (text) textParent = bounds;
+			layerParent = bounds;
 			// Subtracting two float bounds with a shared translation can put
 			// a half-pixel layout offset just below the rounding boundary, even
 			// when the parent's translation is already part of the cutout.
@@ -832,17 +839,17 @@ const composeTransforms = ({
 	if (text) {
 		// A translated baseline snaps before the translation is applied.
 		// The glyph ranges still include individual translate properties.
-		if (textParent) {
-			matrix.translateSelf(left - textParent.left, top - textParent.top);
+		if (layerParent) {
+			matrix.translateSelf(left - layerParent.left, top - layerParent.top);
 			// Scroll below the last scale moves glyphs without moving its pivot.
-			if (scrollBetween && parentLayer)
-				pendingY -= scrollBetween(transforms[0].element, parentLayer);
+			if (scrollBetween && scrollParent)
+				pendingY -= scrollBetween(transforms[0].element, scrollParent);
 			if (origin) {
 				matrix.e += origin.x;
 				matrix.f += origin.y;
 			}
 
-			text.layerTop = textParent.top + pendingY;
+			text.layerTop = layerParent.top + pendingY;
 		} else if (
 			text.layerTop !== null ||
 			!Number.isInteger(matrix.f + pendingY)
@@ -854,8 +861,8 @@ const composeTransforms = ({
 		return {
 			matrix,
 			dimensions: sourceRect,
-			layerOffset: textParent
-				? {x: textParent.left - left, y: textParent.top - top}
+			layerOffset: layerParent
+				? {x: layerParent.left - left, y: layerParent.top - top}
 				: null,
 		};
 	}
@@ -1738,10 +1745,10 @@ export const calculateTransforms = ({
 	const rotatingBox =
 		!textMeasurement &&
 		element instanceof HTMLElement &&
-		!(element instanceof HTMLImageElement) &&
 		!(element instanceof HTMLVideoElement) &&
 		transforms.some(
-			({matrices, boundingClientRect: box}) =>
+			({matrices, boundingClientRect: box}, index) =>
+				(index > 0 || !(element instanceof HTMLImageElement)) &&
 				matrices.some((m) => m.b !== 0 && m.b === -m.c && m.a === m.d) &&
 				// The rotating box sets the pivot for all of its descendants.
 				// A child can have a fractional size on that same grid.
@@ -1784,6 +1791,7 @@ export const calculateTransforms = ({
 			'both',
 		);
 	const {matrix: totalMatrix, dimensions: paintBox} = composeTransforms({
+		combineTranslations: snapLayoutBox && rotatingBox && !canvas,
 		transforms,
 		snapLayers: Boolean(textLayers) || snapLayoutBox,
 		text: textLayers,
