@@ -637,26 +637,21 @@ const intersectsOverflow = (
 // A structural wrapper has no paint of its own, regardless of its tag.
 // Descendant text and boxes are inspected separately.
 const paintsBox = (node: Element, style: CSSStyleDeclaration) =>
-	style.display !== 'contents' &&
-	(isReplacedElement(node) ||
-		node instanceof SVGSVGElement ||
-		((!isColorTransparent(style.backgroundColor) ||
-			style.backgroundImage !== 'none') &&
-			!style.backgroundClip
-				.split(',')
-				.every((clip) => clip.trim() === 'text')) ||
-		style.boxShadow !== 'none' ||
-		style.backdropFilter !== 'none' ||
-		(style.outlineStyle !== 'none' &&
-			!isColorTransparent(style.outlineColor)) ||
-		style.borderImageSource !== 'none' ||
-		(style.borderWidth !== '0px' &&
-			(['Top', 'Right', 'Bottom', 'Left'] as const).some(
-				(side) =>
-					style[`border${side}Width`] !== '0px' &&
-					!isColorTransparent(style[`border${side}Color`]),
-			)) ||
-		hasGeneratedBoxes(node));
+	isReplacedElement(node) ||
+	node instanceof SVGSVGElement ||
+	((!isColorTransparent(style.backgroundColor) ||
+		style.backgroundImage !== 'none') &&
+		!style.backgroundClip.split(',').every((clip) => clip.trim() === 'text')) ||
+	style.backdropFilter !== 'none' ||
+	(style.outlineStyle !== 'none' && !isColorTransparent(style.outlineColor)) ||
+	style.borderImageSource !== 'none' ||
+	(style.borderWidth !== '0px' &&
+		(['Top', 'Right', 'Bottom', 'Left'] as const).some(
+			(side) =>
+				style[`border${side}Width`] !== '0px' &&
+				!isColorTransparent(style[`border${side}Color`]),
+		)) ||
+	hasGeneratedBoxes(node);
 
 const paintsThroughText = (style: CSSStyleDeclaration) =>
 	style.display !== 'contents' &&
@@ -710,13 +705,20 @@ const inspectCanvasParent = (
 				// keep looking for visible overlays as well as text below it.
 				if (
 					(visibility.get(node) ?? 'visible') === 'visible' &&
-					paintsBox(node, style)
+					style.display !== 'contents'
 				) {
-					painted.push({element: node, bounds: null});
-					if (node instanceof HTMLElement && style.boxShadow !== 'none') {
+					const shadows =
+						style.boxShadow === 'none'
+							? []
+							: parseBoxShadow(style.boxShadow).filter(
+									({color}) => !isColorTransparent(color),
+								);
+					if (paintsBox(node, style) || shadows.some(({inset}) => inset))
+						painted.push({element: node, bounds: null});
+					if (node instanceof HTMLElement) {
 						// projectBox applies effective CSS zoom to local lengths.
-						for (const shadow of parseBoxShadow(style.boxShadow)) {
-							if (shadow.inset || isColorTransparent(shadow.color)) continue;
+						for (const shadow of shadows) {
+							if (shadow.inset) continue;
 							const extent =
 								getBoxShadowBlurMargin(shadow.blurRadius) + shadow.spreadRadius;
 							const local = new DOMRect(
@@ -751,10 +753,14 @@ const inspectCanvasParent = (
 		)
 			continue;
 		const text = getComputedStyle(host);
+		const stroke =
+			text.webkitTextStrokeWidth !== '0px' &&
+			!isColorTransparent(text.webkitTextStrokeColor)
+				? parseFloat(text.webkitTextStrokeWidth) / 2
+				: 0;
 		let ink =
 			!isColorTransparent(text.webkitTextFillColor) ||
-			(text.webkitTextStrokeWidth !== '0px' &&
-				!isColorTransparent(text.webkitTextStrokeColor)) ||
+			stroke > 0 ||
 			textClips.has(host);
 		if (!ink) {
 			const {before, after} = getTextDecorations({
@@ -776,14 +782,28 @@ const inspectCanvasParent = (
 		for (const rect of range.getClientRects()) {
 			if (!rect.width || !rect.height) continue;
 			if (ink && intersectsOverflow(rect, node, clips)) return 'caption';
-			if (!shadows.length) continue;
-			// The range excludes shadow ink. Transform the offset as a vector
+			if (!shadows.length && !stroke) continue;
+			// The range excludes stroke and shadow ink. Transform the offset as a vector
 			// because the range is already in viewport coordinates.
 			const {a, b, c, d} = boxTransform(host);
+			const xScale = Math.abs(a) + Math.abs(c);
+			const yScale = Math.abs(b) + Math.abs(d);
+			if (stroke) {
+				const x = xScale * stroke;
+				const y = yScale * stroke;
+				const outline = new DOMRect(
+					rect.x - x,
+					rect.y - y,
+					rect.width + 2 * x,
+					rect.height + 2 * y,
+				);
+				if (intersectsOverflow(outline, node, clips)) return 'caption';
+			}
+
 			for (const {offsetX, offsetY, blurRadius} of shadows) {
-				const margin = getBoxShadowBlurMargin(blurRadius);
-				const dx = (Math.abs(a) + Math.abs(c)) * margin;
-				const dy = (Math.abs(b) + Math.abs(d)) * margin;
+				const margin = getBoxShadowBlurMargin(blurRadius) + stroke;
+				const dx = xScale * margin;
+				const dy = yScale * margin;
 				const shadow = new DOMRect(
 					rect.x + a * offsetX + c * offsetY - dx,
 					rect.y + b * offsetX + d * offsetY - dy,

@@ -24,7 +24,8 @@ const CaptionedCanvas = () => {
 					width,
 					height,
 					overflow:
-						frame >= 38 && (frame < 60 || frame === 62 || frame === 63)
+						frame >= 38 &&
+						(frame < 60 || frame === 62 || frame === 63 || frame >= 68)
 							? 'visible'
 							: 'hidden',
 					backgroundColor: frame === 4 ? '#a03' : undefined,
@@ -51,7 +52,7 @@ const CaptionedCanvas = () => {
 						display: 'block',
 						objectFit:
 							frame >= 8 &&
-							frame < 64 &&
+							(frame < 64 || frame >= 68) &&
 							(frame < 25 || frame >= 28) &&
 							frame !== 18
 								? 'fill'
@@ -60,7 +61,7 @@ const CaptionedCanvas = () => {
 				/>
 				{(frame >= 5 && frame < 8) ||
 				(frame >= 12 &&
-					(frame < 60 || frame === 62 || frame === 63) &&
+					(frame < 60 || frame === 62 || frame === 63 || frame >= 68) &&
 					(frame < 25 || frame >= 28) &&
 					frame !== 18) ? (
 					<AbsoluteFill style={{backgroundColor: '#16264b55'}} />
@@ -236,6 +237,50 @@ const CaptionedCanvas = () => {
 							Title
 						</span>
 					</div>
+				) : null}
+				{frame === 66 || frame === 67 ? (
+					<AbsoluteFill
+						style={{boxShadow: frame === 67 ? '0 0 0 transparent' : 'none'}}
+					/>
+				) : null}
+				{frame === 68 || frame === 69 ? (
+					<div
+						style={{
+							position: 'absolute',
+							left: 100,
+							top: 40,
+							width: 100,
+							height: 60,
+							overflow: 'hidden',
+						}}
+					>
+						{/* Trailing spacing moves the range into the clip without moving the glyph. */}
+						<span
+							style={{
+								position: 'absolute',
+								left: -13,
+								top: 10,
+								font: '20px monospace',
+								letterSpacing: frame === 69 ? 3 : 0,
+								WebkitTextStroke: '16px red',
+								color: 'transparent',
+							}}
+						>
+							X
+						</span>
+					</div>
+				) : null}
+				{frame === 70 || frame === 71 ? (
+					<span
+						style={{
+							position: 'absolute',
+							left: 100,
+							top: 40,
+							color: frame === 70 ? 'transparent' : 'oklch(0.7 0.15 240 / 0)',
+						}}
+					>
+						Hidden
+					</span>
 				) : null}
 				{frame === 64 || frame === 65 ? (
 					<div
@@ -509,6 +554,6 @@ export const captionedCanvas = {
 	width: 640,
 	height: 360,
 	fps: 30,
-	durationInFrames: 66,
+	durationInFrames: 72,
 	component: CaptionedCanvas,
 } as const;

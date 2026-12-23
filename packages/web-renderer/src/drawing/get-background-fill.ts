@@ -16,6 +16,7 @@ import {transformDOMRect} from './transform-rect-with-matrix';
 export const isColorTransparent = (color: string) => {
 	return (
 		color === 'transparent' ||
+		color.endsWith(' / 0)') ||
 		(color.startsWith('rgba') &&
 			(color.endsWith(', 0)') || color.endsWith(',0')))
 	);
