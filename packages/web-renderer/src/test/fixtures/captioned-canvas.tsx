@@ -7,7 +7,8 @@ const pathRotation = {
 const CaptionedCanvas = () => {
 	const index = useCurrentFrame();
 	// Reuse the underlying canvas, fit and tint of each control.
-	const frame = [25, 52, 52, 84, 30, 30][index - 86] ?? index;
+	const frame =
+		[25, 52, 52, 84, 30, 30, 82, 82, 82, 82, 82][index - 86] ?? index;
 	const config = useVideoConfig();
 	// Removing 300 × 200 keeps each edge at the same subpixel offset at 118%.
 	const compact = config.width === 200;
@@ -285,6 +286,54 @@ const CaptionedCanvas = () => {
 					>
 						Title
 					</span>
+				) : null}
+				{index === 92 || index === 93 || index >= 95 ? (
+					<svg
+						visibility={index === 92 ? 'visible' : 'hidden'}
+						width={50}
+						height={50}
+						style={{position: 'absolute', top: 26, left: 74}}
+					>
+						{index >= 95 ? (
+							<>
+								<defs>
+									<rect
+										id="zoom-tile"
+										visibility="visible"
+										fill="red"
+										width={50}
+										height={50}
+									/>
+								</defs>
+								{index === 96 ? (
+									<use href="#zoom-tile" visibility="visible" />
+								) : null}
+							</>
+						) : (
+							<rect visibility="visible" fill="red" width={50} height={50} />
+						)}
+					</svg>
+				) : null}
+				{index === 94 ? (
+					<>
+						<style>
+							{
+								'.canvas-overflow::before{content:"";position:absolute;top:50px;left:0;width:50px;height:50px;background:red}'
+							}
+						</style>
+						<div
+							className="canvas-overflow"
+							style={{
+								display: 'flex',
+								position: 'absolute',
+								top: -24,
+								left: 74,
+								width: 50,
+								height: 10,
+								maxHeight: 10,
+							}}
+						/>
+					</>
 				) : null}
 				{frame >= 82 ? (
 					<>
@@ -687,6 +736,6 @@ export const captionedCanvas = {
 	width: 640,
 	height: 360,
 	fps: 30,
-	durationInFrames: 92,
+	durationInFrames: 97,
 	component: CaptionedCanvas,
 } as const;

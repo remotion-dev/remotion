@@ -25,7 +25,11 @@ import {drawRotatedCanvas} from './draw-rotated-canvas';
 import type {DrawFn} from './drawn-fn';
 import {parseFilterOutsets} from './filter-outsets';
 import {fitSvgIntoItsContainer} from './fit-svg-into-its-dimensions';
-import {decorationTransform, hasGeneratedBoxes} from './generated-boxes';
+import {
+	decorationTransform,
+	getGeneratedOverflow,
+	hasGeneratedBoxes,
+} from './generated-boxes';
 import {isColorTransparent} from './get-background-fill';
 import {getContentBox, getBoxBasedOnBackgroundClip} from './get-padding-box';
 import {hasHardImageEdges} from './has-hard-image-edges';
@@ -719,6 +723,38 @@ const paintsThroughText = (style: CSSStyleDeclaration) =>
 		(style.backgroundImage !== 'none' &&
 			!hasTransparentMask(style.backgroundImage)));
 
+const generatedBounds = (node: Element, style: CSSStyleDeclaration) => {
+	if (!(node instanceof HTMLElement)) return null;
+	// projectBox applies the host zoom to local coordinates.
+	const extra = getGeneratedOverflow(node, style) / (node.currentCSSZoom ?? 1);
+	if (!extra) return null;
+	return projectBox(
+		node,
+		node.getBoundingClientRect(),
+		new DOMRect(0, 0, node.offsetWidth, node.offsetHeight + extra),
+	);
+};
+
+// The SVG is serialized as one image. Descendants can restore visibility
+// even when the outer viewport is hidden.
+const hasVisibleGraphic = (
+	svg: SVGSVGElement,
+	visibility: InternalState['visibility'],
+) => {
+	for (const child of svg.querySelectorAll(
+		'rect, circle, ellipse, path, polygon, polyline, line, text, tspan, image, use, foreignObject',
+	)) {
+		if (
+			visibility.get(child) !== 'visible' ||
+			child.closest('defs, symbol, clipPath, mask, marker, pattern')
+		)
+			continue;
+		if (child.getClientRects().length > 0) return true;
+	}
+
+	return false;
+};
+
 // A painted overlay can flatten the canvas into the parent. Use rendered
 // text so hidden captions and metadata do not change the edge sampling.
 const inspectCanvasParent = (
@@ -762,7 +798,14 @@ const inspectCanvasParent = (
 				// child does not make a transparent wrapper paint.
 				// A pseudo-element can restore visibility on a hidden host.
 				const visible = (visibility.get(node) ?? 'visible') === 'visible';
-				if (!visible && style.display !== 'contents' && hasGeneratedPaint(node))
+				if (style.display !== 'contents' && hasGeneratedPaint(node))
+					painted.push({element: node, bounds: generatedBounds(node, style)});
+
+				if (
+					!visible &&
+					node instanceof SVGSVGElement &&
+					hasVisibleGraphic(node, visibility)
+				)
 					painted.push({element: node, bounds: null});
 				// Visibility can be restored by descendants. Skip the hidden box but
 				// keep looking for visible overlays as well as text below it.
@@ -777,7 +820,6 @@ const inspectCanvasParent = (
 						isReplacedElement(node) ||
 						node instanceof SVGSVGElement ||
 						paintsBox(style, node) ||
-						hasGeneratedPaint(node) ||
 						shadows.some(({inset}) => inset)
 					)
 						painted.push({element: node, bounds: null});

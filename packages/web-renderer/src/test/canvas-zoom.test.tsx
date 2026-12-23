@@ -668,6 +668,26 @@ test.runIf(server.browser === 'chromium')(
 			await render(84),
 			await render(89),
 		);
+		await expectExactPixels(
+			captionedCanvas,
+			await render(92),
+			await render(93),
+		);
+		await expectExactPixels(
+			captionedCanvas,
+			await render(85),
+			await render(94),
+		);
+		await expectExactPixels(
+			captionedCanvas,
+			await render(82),
+			await render(95),
+		);
+		await expectExactPixels(
+			captionedCanvas,
+			await render(92),
+			await render(96),
+		);
 		const fill = await render(12);
 		for (const frame of [
 			13, 14, 15, 16, 17, 19, 20, 21, 22, 23, 24, 28, 29, 30, 31, 34, 35, 90,
