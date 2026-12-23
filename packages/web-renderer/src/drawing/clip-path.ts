@@ -345,6 +345,10 @@ const canClipCanvas = (element: HTMLElement, clipPath: string) => {
 	const style = getComputedStyle(element);
 	if (
 		style.transform === 'none' ||
+		// Canvas zoom can snap an overflow host after we measure its bounds.
+		// Keep the mask unless those bounds will drive the clip unchanged.
+		style.overflowX !== 'visible' ||
+		style.overflowY !== 'visible' ||
 		style.position !== 'absolute' ||
 		style.scale !== 'none' ||
 		style.translate !== 'none' ||

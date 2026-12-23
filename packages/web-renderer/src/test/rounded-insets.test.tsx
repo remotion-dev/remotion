@@ -181,6 +181,17 @@ test('keeps partial wipe coverage through reflections and fractional capture ori
 				y: 0,
 			}),
 		).toBe(aligned);
+		// The measured edge is x=30. Snapping the overflow host to -16
+		// moves it to x=30.25 when canvas zoom paints the clip.
+		layer.style.left = '-16.25px';
+		layer.style.overflow = 'hidden';
+		expect(
+			getSvgClipForPrecompositing(clip, layer, false, {
+				scale: 1,
+				x: 0,
+				y: 0,
+			}),
+		).toBe(clip);
 	} finally {
 		parent.remove();
 	}
