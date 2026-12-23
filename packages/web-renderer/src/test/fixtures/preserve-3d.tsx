@@ -611,9 +611,13 @@ const rotatedScenes: Record<string, React.ReactNode> = {
 export const grid = (
 	scenes: Record<string, React.ReactNode>,
 	columns: number,
-	stride: number | null,
+	stride: number | {centered: number} | null,
 ) => {
-	const spacing = stride ?? cell;
+	// Keep each 180px perspective box intact. Center it in a smaller slot only
+	// when the projected faces leave empty margins on every side.
+	const spacing =
+		typeof stride === 'number' ? stride : (stride?.centered ?? cell);
+	const inset = typeof stride === 'object' && stride ? (cell - spacing) / 2 : 0;
 	const entries = Object.entries(scenes);
 	return {
 		component: () => (
@@ -623,8 +627,8 @@ export const grid = (
 						key={name}
 						style={{
 							position: 'absolute',
-							left: (index % columns) * spacing,
-							top: Math.floor(index / columns) * spacing,
+							left: (index % columns) * spacing - inset,
+							top: Math.floor(index / columns) * spacing - inset,
 							width: cell,
 							height: cell,
 						}}
@@ -1018,7 +1022,7 @@ export const flattenedOpacityGroups = {
 			),
 		),
 		4,
-		null,
+		{centered: 144},
 	),
 };
 
@@ -1047,7 +1051,7 @@ export const translucentFaces = {
 			combined: translucentFace('rgba(255, 0, 0, 0.5)', 300, 0.5),
 		},
 		2,
-		null,
+		{centered: 128},
 	),
 	id: 'translucent-faces',
 } as const;

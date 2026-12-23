@@ -193,10 +193,10 @@ export const textDecorationLengths = cases.map((entry) => {
 });
 
 // Keep both frames on the same grid. The short Ag sample only needs
-// a full 144px column at the largest font size.
-const cellHeight = 144;
+// a full 140px column at the largest font size.
+const cellHeight = 136;
 const frames = [0, 1];
-const columnWidth = (size: number) => 24 + Math.ceil(size * 1.5);
+const columnWidth = (size: number) => 20 + Math.ceil(size * 1.5);
 const gridWidth = cases.reduce(
 	(sum, entry) => sum + columnWidth(entry.fontSize),
 	0,
