@@ -102,6 +102,8 @@ const nestedCases = [
 	'scroll',
 	'canvas host',
 	'depth',
+	'cancelled rotation',
+	'rotating canvas host',
 ];
 test.runIf(server.browser === 'chromium').each(nestedCases)(
 	'keeps nested right edges aligned with %s',
@@ -122,6 +124,21 @@ test.runIf(server.browser === 'chromium').each(nestedCases)(
 			if (kind === 'canvas host')
 				square.append(document.createElement('canvas'));
 			else square.style.transform = 'translateZ(1px)';
+		}
+
+		if (kind === 'rotating canvas host' || kind === 'cancelled rotation') {
+			panel.style.width = '80px';
+			panel.style.overflow = 'hidden';
+			square.style.cssText = 'position:absolute;inset:0;background:red';
+			if (kind === 'rotating canvas host')
+				panel.append(
+					document.createElement('canvas'),
+					document.createElement('div'),
+				);
+			else {
+				panel.style.rotate = '90deg';
+				panel.style.transform = 'rotate(-90deg)';
+			}
 		}
 
 		if (kind === 'scale') {
@@ -202,6 +219,7 @@ test.runIf(server.browser === 'chromium').each(nestedCases)(
 		};
 
 		try {
+			if (kind === 'cancelled rotation') expect(right(panel)).toBe(112.25);
 			if (kind === 'image') expect(right(image)).toBe(right(square));
 			else expect(right(square)).toBe(right(panel));
 		} finally {

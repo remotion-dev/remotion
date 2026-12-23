@@ -386,12 +386,16 @@ const snapshotTransformStyle = (
 	};
 };
 
-const getTranslation = (matrices: DOMMatrix[]) => {
+const combineMatrices = (matrices: DOMMatrix[]) => {
 	const combined = matrices.length === 1 ? matrices[0] : new DOMMatrix();
 	if (matrices.length > 1) {
 		for (const matrix of matrices) combined.multiplySelf(matrix);
 	}
 
+	return combined;
+};
+
+const asTranslation = (combined: DOMMatrix) => {
 	// Inverse rotations can leave one rounding step on the diagonal.
 	return combined.is2D &&
 		Math.abs(combined.a - 1) <= Number.EPSILON &&
@@ -401,6 +405,9 @@ const getTranslation = (matrices: DOMMatrix[]) => {
 		? combined
 		: null;
 };
+
+const getTranslation = (matrices: DOMMatrix[]) =>
+	asTranslation(combineMatrices(matrices));
 
 export const getIndividualTranslateZ = (translate: string) => {
 	if (!translate || translate === 'none') return 0;
@@ -1754,6 +1761,11 @@ export const calculateTransforms = ({
 	// Walk from the outside in. A nested rotation cannot retroactively
 	// move an unsnapped parent. Motion paths keep their own coordinates.
 	let localBoundary = outermostPath;
+	const groupsCanvasAt = (owner: Element, index: number) =>
+		owner.firstElementChild instanceof HTMLCanvasElement &&
+		!transforms.some(
+			(t, i) => i > index && getTranslation(t.matrices) !== null,
+		);
 	let rotationRoot: Element | null = null;
 	for (let index = transforms.length - 1; index > outermostPath; index--) {
 		const {
@@ -1778,13 +1790,17 @@ export const calculateTransforms = ({
 			break;
 		}
 
-		const rotates = matrices.some(
-			(m) => m.b !== 0 && m.b === -m.c && m.a === m.d,
-		);
+		// Individual rotate and scale can cancel the transform list.
+		const linear = matrices.length ? combineMatrices(matrices) : null;
+		const rotates =
+			linear &&
+			Math.abs(linear.b) > Number.EPSILON &&
+			linear.b === -linear.c &&
+			linear.a === linear.d;
 		// A child rotation must not move the pivot of a scale painted
 		// on the original grid. Translation-only ancestors have no pivot.
 		if (!rotates && !rotationRoot) {
-			if (matrices.length && getTranslation(matrices) === null) break;
+			if (linear && asTranslation(linear) === null) break;
 			if (!zoomed) continue;
 		}
 
@@ -1796,6 +1812,8 @@ export const calculateTransforms = ({
 		}
 
 		if (!rotates) continue;
+		// Descendants share the unsnapped pivot of a rotating canvas host.
+		if (!rotationRoot && groupsCanvasAt(owner, index)) break;
 		if (
 			!box ||
 			!Number.isInteger(layoutPixels(box.width)) ||
@@ -1813,10 +1831,7 @@ export const calculateTransforms = ({
 		rotationRoot ??= owner;
 	}
 
-	const groupedCanvas =
-		rotationRoot !== null &&
-		element.firstElementChild instanceof HTMLCanvasElement &&
-		!transforms.some((t, i) => i > 0 && getTranslation(t.matrices) !== null);
+	const groupedCanvas = rotationRoot !== null && groupsCanvasAt(element, 0);
 	// A canvas host can own its raster offset without owning the rotation.
 	if (groupedCanvas && rotationRoot !== element)
 		localBoundary = Math.max(localBoundary, 0);
