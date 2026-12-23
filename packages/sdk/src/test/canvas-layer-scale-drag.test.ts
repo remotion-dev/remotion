@@ -26,11 +26,14 @@ const scaleSchema = {
 
 const getLayer = ({
 	id = 'layer',
+	name = 'Layer',
 	clockStart = 0,
 	schema = scaleSchema,
 	registered = true,
 }: {
 	id?: string;
+	/** The last part of the node path of the source node. */
+	name?: string;
 	/** The frame of the composition at which the keyframes of the layer start. */
 	clockStart?: number;
 	schema?: InteractivitySchema;
@@ -74,7 +77,7 @@ const getLayer = ({
 	} as unknown as TSequence;
 	const nodePath: SequencePropsSubscriptionKey = {
 		absolutePath: '/src/Comp.tsx',
-		nodePath: ['body', 'Layer'],
+		nodePath: ['body', name],
 		sequenceKeys: [key],
 		effectKeys: [],
 		videoConfigValues: null,
@@ -637,4 +640,29 @@ test('an edge dragged back to the start reports no change and clears the optimis
 	read();
 	release();
 	expect(read()).toEqual(['clear Layer', 'end dragged']);
+});
+
+test('a selected layer whose scale rounds back to the source loses its optimistic value', () => {
+	const statuses: Record<string, CanUpdateSequencePropSource> = {
+		Big: staticValue(2),
+		Tiny: staticValue(0.1),
+	};
+	const scale = getCanvasLayerScale({
+		layers: [
+			getLayer({id: 'big', name: 'Big'}),
+			getLayer({id: 'tiny', name: 'Tiny'}),
+		],
+		frame: 0,
+		getSequencePropStatuses: (nodePathInfo) => ({
+			[key]: statuses[getName({nodePathInfo})],
+		}),
+		getOptimisticValues: () => ({}),
+		getLinked: null,
+	});
+	const {moveBy, read, release} = press({getScale: () => scale});
+	moveBy(25, 0);
+	moveBy(0.4, 0);
+	read();
+	release();
+	expect(read()).toEqual(['clear Tiny', 'end dragged 2.008']);
 });

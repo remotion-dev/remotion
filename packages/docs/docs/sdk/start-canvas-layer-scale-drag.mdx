@@ -245,7 +245,7 @@ Called once when the pointer is released or the drag is cancelled, also after a 
 
 One `EditorSequencePropChange` for every scaled layer whose scale changed, as in [`onChangeCommitted`](/docs/sdk/canvas#onchangecommitted) of `<Canvas>`. A static scale is replaced, and an animated scale gets a keyframe at the [`frame`](/docs/sdk/get-canvas-layer-scale#frame) that was passed to `getCanvasLayerScale()`. Write them into the source code as one undo step, and clear the optimistic values once the new code is mounted.
 
-The array is empty after a click, if the layers returned to the start, or if the drag was cancelled. In the last two cases, the function clears the optimistic values of the scaled layers.
+The array is empty after a click, if the layers returned to the start, or if the drag was cancelled. After a drag, the function clears the optimistic values of every scaled layer that has no change here, for example a layer whose scale rounds back to the value in the source code.
 
 #### dragged
 

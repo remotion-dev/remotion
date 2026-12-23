@@ -38,6 +38,7 @@ import {mixPoint} from './outline-geometry';
 import {getCanvasOutlineSelectionInteraction} from './outline-interaction';
 import {parseEditorScale, serializeEditorScale} from './scale-value';
 import type {EditorSelectionInteraction} from './selection';
+import {getEditorNodePathInfoKey} from './selection';
 import type {
 	EditorSequencePropChange,
 	EditorSequencePropStatusResolver,
@@ -684,7 +685,7 @@ export const startCanvasLayerScaleDrag = ({
 		/**
 		 * The values that differ from the source. Empty if the pointer did not move
 		 * far enough or returned to the start, or if the drag was cancelled. The
-		 * SDK clears the optimistic values then.
+		 * SDK clears the optimistic values of every scaled layer that has no change.
 		 */
 		readonly changes: readonly EditorSequencePropChange[];
 		readonly dragged: boolean;
@@ -734,9 +735,16 @@ export const startCanvasLayerScaleDrag = ({
 				changes = [];
 			}
 
-			if (dragged && changes.length === 0) {
+			if (dragged) {
+				const changed = new Set(
+					changes.map((change) =>
+						getEditorNodePathInfoKey(change.nodePathInfo),
+					),
+				);
 				for (const {nodePathInfo} of scale.layers) {
-					optimisticValues.clear(nodePathInfo);
+					if (!changed.has(getEditorNodePathInfoKey(nodePathInfo))) {
+						optimisticValues.clear(nodePathInfo);
+					}
 				}
 			}
 
