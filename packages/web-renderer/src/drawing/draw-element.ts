@@ -547,12 +547,31 @@ export const drawElement = async ({
 			const y = (region.y + (rotated ? 0 : totalMatrix.f)) * scale;
 			const width = region.width * scale;
 			const height = region.height * scale;
-			if (!scaledBackdrop) return new DOMRect(x, y, width, height);
+			// A layer can absorb a fractional translation into its local origin.
+			// Sample on the device grid without moving the foreground or its clip.
+			const translatedBackdrop =
+				chromiumBackdrop &&
+				!rotated &&
+				!scaledBackdrop &&
+				!plane &&
+				!bounds &&
+				radius === 0 &&
+				(!totalMatrix.isIdentity ||
+					(internalState.layoutRoot !== null && hasCssTransform));
+			if (!scaledBackdrop && !translatedBackdrop)
+				return new DOMRect(x, y, width, height);
+
+			// Chromium floors a translated color filter in screen space. A blur
+			// or a layer-local sample uses the nearest device edge instead.
+			const snap =
+				translatedBackdrop && colorFilter && !totalMatrix.isIdentity
+					? Math.floor
+					: Math.round;
 			return new DOMRect(
-				Math.round(x),
-				Math.round(y),
-				Math.round(x + width) - Math.round(x),
-				Math.round(y + height) - Math.round(y),
+				snap(x),
+				snap(y),
+				snap(x + width) - snap(x),
+				snap(y + height) - snap(y),
 			);
 		};
 

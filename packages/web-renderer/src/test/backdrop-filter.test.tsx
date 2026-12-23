@@ -23,6 +23,7 @@ import {
 	movingBackdrop,
 	projectedBackdrop,
 } from './fixtures/backdrop-filter';
+import {slidingBackdrop} from './fixtures/sliding-backdrop';
 import {
 	type NativeFixture,
 	captureNativeReference,
@@ -749,5 +750,27 @@ test.runIf(server.browser === 'chromium')(
 				frame,
 			})),
 		});
+	},
+);
+
+test.runIf(server.browser === 'chromium').each([0, 1])(
+	'samples a fractionally translated backdrop on the device grid (frame %i)',
+	async (frame) => {
+		const render = async (at: number) =>
+			(
+				await renderStillOnWeb({
+					composition: slidingBackdrop,
+					frame: at,
+					licenseKey: 'free-license',
+					inputProps: {},
+					allowHtmlInCanvas: false,
+				})
+			).blob({format: 'png'});
+		// Native Chromium puts blur at x + 1 and invert at x for a 0.75px shift.
+		const actual = await render(frame);
+		const aligned = await render(frame + 2);
+		expect((await compareNativePixels(actual, aligned)).mismatchedPixels).toBe(
+			0,
+		);
 	},
 );
