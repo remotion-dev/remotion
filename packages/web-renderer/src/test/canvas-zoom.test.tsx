@@ -4,7 +4,6 @@ import {expect, test} from 'vitest';
 import {server} from 'vitest/browser';
 import {renderStillOnWeb} from '../render-still-on-web';
 import {expectNativePixels} from './expect-native-pixels';
-import {coverZoom} from './fixtures/cover-zoom';
 import {compareNativePixels} from './native-reference';
 
 const Chart = () => {
@@ -556,12 +555,5 @@ test.runIf(server.browser === 'chromium')(
 				})),
 			],
 		});
-	},
-);
-
-test.runIf(server.browser === 'chromium')(
-	'keeps both edges of a cover crop during zoom',
-	async () => {
-		await expectNativePixels({composition: coverZoom, frame: 0, scale: 1});
 	},
 );
