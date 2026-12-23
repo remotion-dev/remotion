@@ -29,14 +29,14 @@ const Panel = () => {
 							left: (phase === 1 ? 54.375 : 26.375) + phase * 1.25,
 							top: phase === 1 ? 40.625 : 24.625,
 							width: 160,
-							height: 144,
+							height: frame >= 8 ? 160 : 144,
 							boxSizing: 'border-box',
 							border: '4px solid white',
 							overflow: 'hidden',
 							transform: 'scale(' + [1.25, 1.5, 0.75][phase] + ')',
 						}}
 					>
-						{frame === 4 || frame >= 6 ? (
+						{frame === 4 || frame === 6 || frame === 7 ? (
 							<Img
 								src={image}
 								style={{
@@ -47,17 +47,24 @@ const Panel = () => {
 									height: 136,
 								}}
 							/>
-						) : frame === 3 || frame === 5 ? (
+						) : frame === 3 || frame === 5 || frame >= 8 ? (
 							<div
 								style={{
 									position: 'absolute',
 									left: 0,
 									top: 0,
-									width: frame === 5 ? 152 : 152.5,
-									height: frame === 5 ? 136 : 136.5,
-									transform: frame === 5 ? 'scaleX(-1)' : undefined,
+									width: frame >= 5 ? 152 : 152.5,
+									height: frame >= 8 ? 152 : frame === 5 ? 136 : 136.5,
+									transform:
+										frame === 8
+											? 'rotate(90deg)'
+											: frame === 5
+												? 'scaleX(-1)'
+												: undefined,
 									backgroundImage:
-										'linear-gradient(90deg, #863ce8 80px, teal 80px)',
+										frame === 9
+											? 'linear-gradient(180deg, #863ce8 80px, teal 80px)'
+											: 'linear-gradient(90deg, #863ce8 80px, teal 80px)',
 								}}
 							/>
 						) : (
@@ -75,6 +82,6 @@ export const scaledBorder = {
 	width: 320,
 	height: 240,
 	fps: 30,
-	durationInFrames: 8,
+	durationInFrames: 10,
 	component: Panel,
 } as const;

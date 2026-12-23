@@ -1743,12 +1743,12 @@ export const calculateTransforms = ({
 	// Blink rounds the layout origin of a scaled overflow clip before
 	// applying the scale. Keep the border and clip on that same grid.
 	// Replaced elements position their bitmaps separately in object-fit.
-	const scaledClip =
+	const scaledClipIndex =
 		!textMeasurement &&
 		!canvas &&
 		element instanceof HTMLElement &&
 		!(element instanceof HTMLVideoElement) &&
-		transforms.some(
+		transforms.findIndex(
 			(t) =>
 				t.clipsOverflow &&
 				!(t.element instanceof HTMLImageElement) &&
@@ -1756,15 +1756,20 @@ export const calculateTransforms = ({
 				Number.isInteger(layoutPixels(t.boundingClientRect.width)) &&
 				Number.isInteger(layoutPixels(t.boundingClientRect.height)) &&
 				t.matrices.some((m) => m.a !== 1 || m.d !== 1),
-		) &&
-		transforms.every((t) =>
-			// A reflected child still paints from the scaled clip's snapped origin.
-			t.matrices.every(
-				(m) =>
-					m.b === 0 &&
-					m.c === 0 &&
-					(t.clipsOverflow ? m.a > 0 && m.d > 0 : m.a !== 0 && m.d !== 0),
-			),
+		);
+	const scaledClip =
+		scaledClipIndex !== false &&
+		scaledClipIndex >= 0 &&
+		transforms.every(
+			(t, index) =>
+				// The clip's layout origin is independent of transforms inside it.
+				index < scaledClipIndex ||
+				t.matrices.every(
+					(m) =>
+						m.b === 0 &&
+						m.c === 0 &&
+						(t.clipsOverflow ? m.a > 0 && m.d > 0 : m.a !== 0 && m.d !== 0),
+				),
 		);
 	const snapLayoutOrigin =
 		(scaledClip ||

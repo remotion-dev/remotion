@@ -156,6 +156,7 @@ const fittedImage = (
 		child.boxShadow !== 'none' ||
 		child.outlineStyle !== 'none' ||
 		child.objectFit !== 'fill' ||
+		child.objectPosition !== '50% 50%' ||
 		child.opacity !== '1' ||
 		child.imageRendering !== 'auto' ||
 		image.naturalWidth !== 2 * box.width ||

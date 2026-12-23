@@ -1,11 +1,12 @@
 import {expect, test} from 'vitest';
 import {setOverflow} from '../drawing/overflow';
 import {renderStillOnWeb} from '../render-still-on-web';
-import '../symbol-dispose';
 import {expectNativePixels} from './expect-native-pixels';
+import '../symbol-dispose';
 import {border} from './fixtures/border';
 import {borderIndividualSides} from './fixtures/border-individual-sides';
 import {scaledBorder} from './fixtures/scaled-border';
+import {compareNativePixels} from './native-reference';
 import {testImage} from './utils';
 
 test('should render border', async () => {
@@ -51,7 +52,7 @@ test('aligns fractional layout before scaling bordered panels', async (t) => {
 	});
 });
 
-for (const kind of ['plain', 'mask', 'blend', 'density']) {
+for (const kind of ['plain', 'mask', 'blend', 'density', 'shifted']) {
 	test(
 		'uses a fitted image clip only on the original surface (' + kind + ')',
 		async (t) => {
@@ -71,6 +72,11 @@ for (const kind of ['plain', 'mask', 'blend', 'density']) {
 			if (kind === 'mask')
 				image.style.maskImage = 'linear-gradient(black, transparent)';
 			if (kind === 'blend') image.style.mixBlendMode = 'multiply';
+			if (kind === 'shifted') {
+				image.style.overflow = 'visible';
+				image.style.objectPosition = '1px 0px';
+			}
+
 			panel.append(image);
 			document.body.append(panel);
 			try {
@@ -103,3 +109,21 @@ for (const kind of ['plain', 'mask', 'blend', 'density']) {
 		},
 	);
 }
+
+test('keeps a quarter-turned gradient aligned with its scaled clip', async (t) => {
+	if (t.task.file.projectName !== 'chromium') return t.skip();
+	const render = async (frame: number) =>
+		(
+			await renderStillOnWeb({
+				composition: scaledBorder,
+				frame,
+				licenseKey: 'free-license',
+				allowHtmlInCanvas: false,
+				inputProps: {},
+			})
+		).blob({format: 'png'});
+	expect(
+		(await compareNativePixels(await render(8), await render(9)))
+			.mismatchedPixels,
+	).toBe(0);
+});
