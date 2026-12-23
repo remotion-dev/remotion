@@ -156,13 +156,16 @@ const hasEscapingChild = (
 	return escapes;
 };
 
-// CSS computes visible to auto and clip to hidden on the other axis
-// when either axis scrolls. Both axes then clip to the padding box.
+// Chromium can preserve the clip keyword next to hidden in computed
+// styles. Both axes still clip to the padding box, as with auto and scroll.
+// Uniform hidden overflow has its own path before drawing the content.
 export const hasScrollableOverflow = (style: CSSStyleDeclaration) =>
 	style.overflowX === 'auto' ||
 	style.overflowX === 'scroll' ||
 	style.overflowY === 'auto' ||
-	style.overflowY === 'scroll';
+	style.overflowY === 'scroll' ||
+	style.overflow === 'clip hidden' ||
+	style.overflow === 'hidden clip';
 
 export const clipsSubtree = (
 	element: Element,

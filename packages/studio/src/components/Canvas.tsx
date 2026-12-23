@@ -84,6 +84,7 @@ import {VideoPreview} from './Preview';
 import {ResetZoomButton} from './ResetZoomButton';
 import {SelectedOutlineSnapLines} from './SelectedOutlineSnapIndicators';
 import {useSvgImportDialog} from './SvgImportDialog';
+import {isWritingCut} from './Timeline/effects-clipboard';
 import {getCurrentFrame} from './Timeline/imperative-state';
 import {useResolvedStack} from './Timeline/use-resolved-stack';
 
@@ -1124,6 +1125,8 @@ export const Canvas: React.FC<{
 				currentCompositionId === null ||
 				config === null ||
 				event.clipboardData === null ||
+				// The timeline pastes a pending cut instead of the clipboard content.
+				isWritingCut() ||
 				activeElement instanceof HTMLInputElement ||
 				activeElement instanceof HTMLTextAreaElement ||
 				(activeElement instanceof HTMLElement &&
