@@ -491,6 +491,13 @@ const paintsBox = (node: Element, style: CSSStyleDeclaration) =>
 			)) ||
 		hasGeneratedBoxes(node));
 
+const paintsThroughText = (style: CSSStyleDeclaration) =>
+	style.display !== 'contents' &&
+	style.backgroundClip.includes('text') &&
+	(!isColorTransparent(style.backgroundColor) ||
+		(style.backgroundImage !== 'none' &&
+			!hasTransparentMask(style.backgroundImage)));
+
 // A painted overlay can flatten the canvas into the parent. Use rendered
 // text so hidden captions and metadata do not change the edge sampling.
 const inspectCanvasParent = (
@@ -500,6 +507,10 @@ const inspectCanvasParent = (
 	clips: ClipCache,
 ) => {
 	const painted: CanvasPaint[] = [];
+	// The background belongs to the clipping element, but its mask also
+	// paints descendant text whose own fill can be transparent.
+	const textClips = new WeakSet<Node>();
+	if (paintsThroughText(getComputedStyle(parent))) textClips.add(parent);
 	const walker = parent.ownerDocument.createTreeWalker(
 		parent,
 		NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT,
@@ -520,6 +531,12 @@ const inspectCanvasParent = (
 							/(?:^| )opacity\(0%?\)$/.test(style.filter)))
 				)
 					return NodeFilter.FILTER_REJECT;
+				if (
+					(node.parentNode && textClips.has(node.parentNode)) ||
+					((visibility.get(node) ?? 'visible') === 'visible' &&
+						paintsThroughText(style))
+				)
+					textClips.add(node);
 				// The walker inspects descendants separately. A comment or hidden
 				// child does not make a transparent wrapper paint.
 				// Visibility can be restored by descendants. Skip the hidden box but
@@ -571,7 +588,7 @@ const inspectCanvasParent = (
 			text.textShadow === 'none' &&
 			text.textDecorationLine === 'none' &&
 			text.webkitTextStrokeWidth === '0px' &&
-			!text.backgroundClip.includes('text')
+			!textClips.has(host)
 		)
 			continue;
 		const range = parent.ownerDocument.createRange();
