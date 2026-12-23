@@ -1,56 +1,8 @@
 import {readdir, readFile} from 'fs/promises';
 import path from 'path';
 import type {Sandbox} from '@vercel/sandbox';
-import {
-	getAncestorDirectories,
-	REMOTION_SANDBOX_BUNDLE_DIR,
-	toPosixPath,
-	toSandboxBundlePath,
-} from './internals/add-bundle';
 import {rethrowSandboxError} from './internals/format-sandbox-error';
-
-const resolveBundleDirectory = (bundleDir: string): string => {
-	return path.resolve(bundleDir);
-};
-
-async function getRemotionBundleFiles(
-	bundleDir: string,
-): Promise<{path: string; content: Buffer}[]> {
-	const fullBundleDir = resolveBundleDirectory(bundleDir);
-
-	const files: {path: string; content: Buffer}[] = [];
-
-	async function readDirRecursive(dir: string, basePath: string = '') {
-		const entries = await readdir(dir, {withFileTypes: true});
-		for (const entry of entries) {
-			const fullPath = path.join(dir, entry.name);
-			const relativePath = path.join(basePath, entry.name);
-			if (entry.isDirectory()) {
-				await readDirRecursive(fullPath, relativePath);
-			} else {
-				const content = await readFile(fullPath);
-				files.push({path: toPosixPath(relativePath), content});
-			}
-		}
-	}
-
-	await readDirRecursive(fullBundleDir);
-	return files;
-}
-
-const collectBundleDirectories = (
-	bundleFiles: {path: string; content: Buffer}[],
-): string[] => {
-	const dirs = new Set<string>();
-
-	for (const file of bundleFiles) {
-		for (const dir of getAncestorDirectories(file.path)) {
-			dirs.add(dir);
-		}
-	}
-
-	return Array.from(dirs).sort();
-};
+import {REMOTION_SANDBOX_BUNDLE_DIR} from './internals/sandbox-paths';
 
 export async function addBundleToSandbox({
 	sandbox,
@@ -59,29 +11,47 @@ export async function addBundleToSandbox({
 	sandbox: Sandbox;
 	bundleDir: string;
 }): Promise<void> {
-	const bundleFiles = await getRemotionBundleFiles(bundleDir);
-	const directories = collectBundleDirectories(bundleFiles);
+	const bundleFiles: {path: string; content: Uint8Array}[] = [];
+	const directories: string[] = [];
 
-	for (const dir of directories) {
-		const sandboxPath = toSandboxBundlePath(dir);
+	async function readDirRecursive(localDir: string, sandboxDir: string) {
+		directories.push(sandboxDir);
+		const entries = await readdir(localDir, {withFileTypes: true});
+		for (const entry of entries) {
+			const localPath = path.join(localDir, entry.name);
+			const sandboxPath = path.posix.join(sandboxDir, entry.name);
+			if (entry.isDirectory()) {
+				await readDirRecursive(localPath, sandboxPath);
+			} else {
+				const content = await readFile(localPath);
+				bundleFiles.push({
+					path: sandboxPath,
+					content: new Uint8Array(
+						content.buffer,
+						content.byteOffset,
+						content.byteLength,
+					),
+				});
+			}
+		}
+	}
+
+	await readDirRecursive(path.resolve(bundleDir), REMOTION_SANDBOX_BUNDLE_DIR);
+
+	for (const sandboxPath of directories) {
 		try {
 			await sandbox.mkDir(sandboxPath);
 		} catch (error) {
 			rethrowSandboxError({
 				error,
-				operation: `create directory "${dir}"`,
+				operation: 'create directory',
 				sandboxPath,
 			});
 		}
 	}
 
 	try {
-		await sandbox.writeFiles(
-			bundleFiles.map((file) => ({
-				path: toSandboxBundlePath(file.path),
-				content: file.content,
-			})),
-		);
+		await sandbox.writeFiles(bundleFiles);
 	} catch (error) {
 		rethrowSandboxError({
 			error,
