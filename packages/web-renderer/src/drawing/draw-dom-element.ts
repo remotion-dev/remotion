@@ -503,22 +503,22 @@ export const canSnapCover = ({
  * Draw an image or canvas element using the object-fit CSS property.
  */
 const drawReplacedElement = async ({
-	inLayer,
 	snappedCover,
 	canvasLayout,
 	parentZoom,
 	imageCropBuffer,
+	inLayer,
 	drawable,
 	dimensions: borderBox,
 	snapLayoutBox,
 	computedStyle,
 	contextToDraw,
 }: {
-	inLayer: boolean;
 	snappedCover: boolean;
 	canvasLayout: DOMRect | null;
 	parentZoom: boolean | null;
 	imageCropBuffer: InternalState['imageCropBuffer'];
+	inLayer: boolean;
 	drawable: HTMLImageElement | HTMLCanvasElement;
 	snapLayoutBox: Parameters<DrawFn>[0]['snapLayoutBox'];
 	dimensions: DOMRect;
@@ -904,11 +904,11 @@ export const drawDomElement = (
 		if (node instanceof HTMLImageElement || node instanceof HTMLCanvasElement) {
 			try {
 				await drawReplacedElement({
-					inLayer: Boolean(layoutRoot),
 					snappedCover,
 					canvasLayout,
 					parentZoom,
 					imageCropBuffer,
+					inLayer: Boolean(layoutRoot),
 					snapLayoutBox,
 					drawable: node,
 					dimensions,
