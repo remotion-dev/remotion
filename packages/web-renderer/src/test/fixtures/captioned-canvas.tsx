@@ -1,5 +1,9 @@
 import {AbsoluteFill, useCurrentFrame, useVideoConfig} from 'remotion';
 
+const pathRotation = {
+	offsetPath: 'path("M 210 120 H 300")',
+	offsetRotate: '180deg',
+};
 const CaptionedCanvas = () => {
 	const frame = useCurrentFrame();
 	const config = useVideoConfig();
@@ -242,6 +246,60 @@ const CaptionedCanvas = () => {
 					<AbsoluteFill
 						style={{boxShadow: frame === 67 ? '0 0 0 transparent' : 'none'}}
 					/>
+				) : null}
+				{frame === 72 || frame === 73 ? (
+					<span
+						style={{
+							position: 'absolute',
+							left: 50,
+							top: frame === 72 ? 20 : -80,
+							font: '20px/24px Arial',
+							color: 'transparent',
+							textDecoration: 'underline red 3px',
+							textUnderlineOffset: frame === 72 ? 0 : 100,
+						}}
+					>
+						Title
+					</span>
+				) : null}
+				{frame >= 74 && frame <= 77 ? (
+					<div
+						style={{
+							position: 'absolute',
+							left: 0,
+							top: 0,
+							width: 120,
+							height: 80,
+							...(frame >= 76 ? pathRotation : {}),
+						}}
+					>
+						<div
+							style={{
+								position: 'absolute',
+								left: 0,
+								top: 0,
+								width: 120,
+								height: 80,
+								boxSizing: 'border-box',
+								borderTop: '40px solid transparent',
+								overflow: 'hidden',
+								...(frame < 76 ? pathRotation : {}),
+							}}
+						>
+							{frame % 2 ? (
+								<span
+									style={{
+										position: 'absolute',
+										top: -35,
+										left: 4,
+										font: '16px Arial',
+									}}
+								>
+									Hidden
+								</span>
+							) : null}
+						</div>
+					</div>
 				) : null}
 				{frame === 68 || frame === 69 ? (
 					<div
@@ -554,6 +612,6 @@ export const captionedCanvas = {
 	width: 640,
 	height: 360,
 	fps: 30,
-	durationInFrames: 72,
+	durationInFrames: 78,
 	component: CaptionedCanvas,
 } as const;

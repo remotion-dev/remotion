@@ -37,7 +37,7 @@ import {
 } from './overflow-clip';
 import {parseLinearGradient} from './parse-linear-gradient';
 import {parseTextShadow} from './text/parse-text-shadow';
-import {getTextDecorations} from './text/text-decoration';
+import {getTextDecorations, roundUnderlineOffset} from './text/text-decoration';
 import {turnSvgIntoDrawable} from './turn-svg-into-drawable';
 
 const getReadableImageError = (
@@ -327,12 +327,20 @@ const boxTransform = (box: Element) => {
 	for (let el: Element | null = box; el; el = el.parentElement) {
 		const style = getComputedStyle(el);
 		if (!canApplyCssTransforms({element: el, computedStyle: style})) continue;
+		// CSSOM exposes fixed angles directly. Auto and reverse also need the path tangent.
+		const angle =
+			style.offsetPath && style.offsetPath !== 'none' ? style.offsetRotate : '';
+		const pathAngle =
+			angle && !angle.includes('auto') && !angle.includes('reverse')
+				? angle
+				: undefined;
 		if (
 			style.transform !== 'none' ||
 			style.rotate !== 'none' ||
-			style.scale !== 'none'
+			style.scale !== 'none' ||
+			pathAngle
 		)
-			matrix.preMultiplySelf(decorationTransform(style));
+			matrix.preMultiplySelf(decorationTransform(style, pathAngle));
 	}
 
 	return matrix;
@@ -758,36 +766,54 @@ const inspectCanvasParent = (
 			!isColorTransparent(text.webkitTextStrokeColor)
 				? parseFloat(text.webkitTextStrokeWidth) / 2
 				: 0;
-		let ink =
+		const ink =
 			!isColorTransparent(text.webkitTextFillColor) ||
 			stroke > 0 ||
 			textClips.has(host);
-		if (!ink) {
-			const {before, after} = getTextDecorations({
-				span: host,
-				computedStyle: text,
-				onlyBackgroundClipText: false,
-			});
-			ink =
-				before.some(({color}) => !isColorTransparent(color)) ||
-				after.some(({color}) => !isColorTransparent(color));
-		}
-
+		let decorations: ReturnType<typeof getTextDecorations> | undefined;
 		const shadows = parseTextShadow(text.textShadow).filter(
 			(shadow) => !isColorTransparent(shadow.color),
 		);
-		if (!ink && !shadows.length) continue;
+
 		const range = parent.ownerDocument.createRange();
 		range.selectNodeContents(node);
 		for (const rect of range.getClientRects()) {
 			if (!rect.width || !rect.height) continue;
 			if (ink && intersectsOverflow(rect, node, clips)) return 'caption';
-			if (!shadows.length && !stroke) continue;
-			// The range excludes stroke and shadow ink. Transform the offset as a vector
-			// because the range is already in viewport coordinates.
+			decorations ??= getTextDecorations({
+				span: host,
+				computedStyle: text,
+				onlyBackgroundClipText: false,
+			});
+			if (
+				!ink &&
+				decorations.after.some(({color}) => !isColorTransparent(color)) &&
+				intersectsOverflow(rect, node, clips)
+			)
+				return 'caption';
+			if (!shadows.length && !stroke && !decorations.before.length) continue;
+			// Transform outsets as vectors since the range is in viewport coordinates.
 			const {a, b, c, d} = boxTransform(host);
 			const xScale = Math.abs(a) + Math.abs(c);
 			const yScale = Math.abs(b) + Math.abs(d);
+			// The baseline falls within the range. Shift that bound by the
+			// underline offset rather than counting a transparent glyph as ink.
+			for (const line of decorations.before) {
+				if (isColorTransparent(line.color)) continue;
+				const offset = roundUnderlineOffset(line.underlineOffset ?? 0);
+				const thickness =
+					line.style === 'double'
+						? 2 * line.thickness + line.doubleUnderlineGap
+						: line.thickness;
+				const underline = new DOMRect(
+					rect.x + c * offset + Math.min(0, c * thickness),
+					rect.y + d * offset + Math.min(0, d * thickness),
+					rect.width + Math.abs(c) * thickness,
+					rect.height + Math.abs(d) * thickness,
+				);
+				if (intersectsOverflow(underline, node, clips)) return 'caption';
+			}
+
 			if (stroke) {
 				const x = xScale * stroke;
 				const y = yScale * stroke;

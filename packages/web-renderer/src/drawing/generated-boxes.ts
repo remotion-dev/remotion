@@ -17,16 +17,17 @@ const cache = new WeakMap<Element, {key: string; image: HTMLImageElement}>();
 
 // CSS applies the individual rotate and scale before the transform list.
 // Leave translate separate so percentage offsets keep their reference box.
-export const decorationTransform = ({
-	rotate,
-	scale,
-	transform,
-}: CSSStyleDeclaration) => {
+export const decorationTransform = (
+	{rotate, scale, transform}: CSSStyleDeclaration,
+	pathAngle?: string,
+) => {
 	const matrix = new DOMMatrix();
 	if (rotate && rotate !== 'none')
 		matrix.multiplySelf(makeDOMMatrix(`rotate(${rotate})`));
 	if (scale && scale !== 'none')
 		matrix.multiplySelf(makeDOMMatrix(`scale(${scale})`));
+	// The motion path follows individual properties and precedes transform.
+	if (pathAngle) matrix.multiplySelf(makeDOMMatrix(`rotate(${pathAngle})`));
 	if (transform !== 'none') matrix.multiplySelf(makeDOMMatrix(transform));
 	return matrix;
 };
