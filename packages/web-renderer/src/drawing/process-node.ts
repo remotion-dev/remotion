@@ -1762,19 +1762,40 @@ export const processNode = async ({
 			!('filter' in OffscreenCanvasRenderingContext2D.prototype)
 				? filter
 				: null;
+		const hasBackdrop =
+			computedStyle.backdropFilter &&
+			computedStyle.backdropFilter !== 'none' &&
+			!fullLayer.projectedRect;
+		// Resampling a pointwise filter twice would blur even brightness(1).
+		// Only project it onto a magnified layer with one texel per parent pixel.
+		const zoomedBackdrop =
+			hasBackdrop &&
+			is3DPrecomposition &&
+			layerScale > scale &&
+			(computedStyle.backdropFilter.startsWith('blur(') ||
+				(projectsToRect(totalMatrix) &&
+					totalMatrix.a * scale === layerScale &&
+					totalMatrix.d * scale === layerScale &&
+					Number.isInteger(
+						(totalMatrix.a * layerRect.x + totalMatrix.e - rasterParent.x) *
+							scale,
+					) &&
+					Number.isInteger(
+						(totalMatrix.d * layerRect.y + totalMatrix.f - rasterParent.y) *
+							scale,
+					)));
 		// The isolated layer is initially transparent. Its root must sample the
 		// paint behind the plane before filtering in local coordinates.
 		const projectedBackdrop =
-			computedStyle.backdropFilter &&
-			computedStyle.backdropFilter !== 'none' &&
-			(is3DPrecomposition ||
-				(precompositing.needsMaskImage &&
-					computedStyle.backdropFilter.startsWith('blur(') &&
-					totalMatrix.isIdentity &&
-					scale === 1 &&
-					computedStyle.borderRadius === '0px')) &&
-			!fullLayer.projectedRect &&
-			scale === layerScale
+			zoomedBackdrop ||
+			(hasBackdrop &&
+				scale === layerScale &&
+				(is3DPrecomposition ||
+					(precompositing.needsMaskImage &&
+						computedStyle.backdropFilter.startsWith('blur(') &&
+						totalMatrix.isIdentity &&
+						scale === 1 &&
+						computedStyle.borderRadius === '0px')))
 				? {
 						element,
 						canvas: context.canvas,
@@ -2374,6 +2395,7 @@ export const processNode = async ({
 				layerPixelWidth === drawable.width &&
 				layerPixelHeight === drawable.height &&
 				drawWebKitOpacityFill(userAgent, {
+					preserveOrigin: null,
 					drawable,
 					context,
 					fitted: {

@@ -43,19 +43,12 @@ type GpuDevice = {
 	queue: {
 		submit(c: unknown[]): void;
 		writeBuffer(b: GpuBuffer, offset: number, data: BufferSource): void;
-		drawElementImageToTexture?(
+		drawElementImageToTexture(
 			source: {source: Element | ElementImage},
 			destination: {
 				texture: GpuTexture;
 				size: {width: number; height: number};
 			},
-		): void;
-		// Kept for Chrome builds predating drawElementImageToTexture.
-		copyElementImageToTexture(
-			source: Element | ElementImage,
-			width: number,
-			height: number,
-			destination: {texture: GpuTexture},
 		): void;
 	};
 };
@@ -255,19 +248,10 @@ const HtmlInCanvasDocsWebGPUInner: React.FC = () => {
 			const {device, context, pipeline, texture, bindGroup, uniformBuffer} =
 				gpu;
 
-			if (device.queue.drawElementImageToTexture) {
-				device.queue.drawElementImageToTexture(
-					{source: elementImage},
-					{texture, size: {width: gpu.width, height: gpu.height}},
-				);
-			} else {
-				device.queue.copyElementImageToTexture(
-					elementImage,
-					gpu.width,
-					gpu.height,
-					{texture},
-				);
-			}
+			device.queue.drawElementImageToTexture(
+				{source: elementImage},
+				{texture, size: {width: gpu.width, height: gpu.height}},
+			);
 
 			const uniforms = new Float32Array([time, 0, gpu.width, gpu.height]);
 			device.queue.writeBuffer(uniformBuffer, 0, uniforms);
@@ -341,7 +325,11 @@ export const HtmlInCanvasDocsDemoWebGPU: React.FC = () => {
 		return <AbsoluteFill style={{backgroundColor: '#fff'}} />;
 	}
 
-	if (branch === 'fallback') {
+	if (
+		branch === 'fallback' ||
+		typeof GPUQueue === 'undefined' ||
+		!('drawElementImageToTexture' in GPUQueue.prototype)
+	) {
 		return (
 			<HtmlInCanvasDocsVideoFallback src="img/html-in-canvas-webgpu.mp4" />
 		);

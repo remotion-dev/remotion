@@ -1,8 +1,10 @@
 import {
   applyCodemodChanges,
   pasteEffects as pasteEffectsCodemod,
+  updateEffectKeyframes,
   updateEffectProps,
   updateMultipleNodeProps,
+  updateNodeKeyframes,
   type NodePathRemapping,
 } from "@remotion/codemods";
 import {
@@ -41,6 +43,13 @@ export const createClipboardActions = (core: ActionCore) => {
       filePath: sequenceSubscriptionKey.absolutePath,
       nodePath: sequenceSubscriptionKey.nodePath,
     });
+  const getVideoConfig = ({ sequenceSubscriptionKey }: SequenceNodePathInfo) =>
+    sequenceSubscriptionKey.videoConfigValues ?? {
+      width: ref.current.compositionWidth,
+      height: ref.current.compositionHeight,
+      fps: ref.current.compositionFps,
+      durationInFrames: ref.current.compositionDurationInFrames,
+    };
 
   /** The cut that is being written to the clipboard. `null` once it failed. */
   let writingCut: Promise<{
@@ -63,12 +72,15 @@ export const createClipboardActions = (core: ActionCore) => {
 
       try {
         await navigator.clipboard.writeText(copy.text);
+        if (copy.type === "keyframes") return;
         notify(
-          copy.type !== "effects"
-            ? "Copied the value."
-            : copy.effectCount === 1
-              ? "Copied the effect."
-              : `Copied ${copy.effectCount} effects.`,
+          copy.type === "easing"
+            ? "Copied the easing."
+            : copy.type !== "effects"
+              ? "Copied the value."
+              : copy.effectCount === 1
+                ? "Copied the effect."
+                : `Copied ${copy.effectCount} effects.`,
         );
       } catch (error) {
         notifyError(new Error(`Could not copy: ${getErrorMessage(error)}`));
@@ -125,6 +137,7 @@ export const createClipboardActions = (core: ActionCore) => {
       itemsAtPaste: readonly EditorSelectionItem[],
       clipboardAtPaste: { text: string; html: string },
     ) => {
+      const playheadFrame = core.currentFrame();
       // The event still has the older clipboard, and the cut deletes by index.
       const cut = writingCut === null ? null : await writingCut;
       const clipboard = cut?.clipboard ?? clipboardAtPaste;
@@ -137,6 +150,7 @@ export const createClipboardActions = (core: ActionCore) => {
       const paste = getTimelinePaste({
         ...clipboard,
         selectedItems,
+        playheadFrame,
         layers: getLayers(),
         getSourceStatus,
       });
@@ -207,26 +221,21 @@ export const createClipboardActions = (core: ActionCore) => {
                   node: toNode(nodePathInfo),
                   updates: [update],
                   schema,
-                  videoConfig: nodePathInfo.sequenceSubscriptionKey
-                    .videoConfigValues ?? {
-                    width: ref.current.compositionWidth,
-                    height: ref.current.compositionHeight,
-                    fps: ref.current.compositionFps,
-                    durationInFrames: ref.current.compositionDurationInFrames,
-                  },
+                  videoConfig: getVideoConfig(nodePathInfo),
                 }),
               ),
             }),
         );
       }
 
-      for (const { nodePathInfo, effectIndex, update } of paste.changes) {
-        if ("value" in update) {
+      for (const change of paste.changes) {
+        if ("update" in change && "value" in change.update) {
+          const { nodePathInfo, effectIndex, update } = change;
           optimisticValues?.set({
             nodePathInfo,
             effectIndex,
             key: update.key,
-            value: { type: "static", value: update.value },
+            value: { type: "static", value: change.update.value },
           });
         }
       }
@@ -237,21 +246,43 @@ export const createClipboardActions = (core: ActionCore) => {
           let current = project;
           let nodePathRemappings: NodePathRemapping[] = [];
           for (const change of paste.changes) {
-            const node = toNode(change.nodePathInfo);
+            const { nodePathInfo, schema } = change;
+            const source = toNode(nodePathInfo);
             // Pasted keyframes can add a hook or an import, which moves the
             // elements of the file.
             const nodePath =
               nodePathRemappings.find(
                 ({ filePath, oldNodePath }) =>
-                  filePath === node.filePath &&
-                  JSON.stringify(oldNodePath) === JSON.stringify(node.nodePath),
-              )?.newNodePath ?? node.nodePath;
-            const result = updateEffectProps({
-              project: current,
-              effect: { ...node, nodePath, effectIndex: change.effectIndex },
-              updates: [change.update],
-              schema: change.schema,
-            });
+                  filePath === source.filePath &&
+                  JSON.stringify(oldNodePath) ===
+                    JSON.stringify(source.nodePath),
+              )?.newNodePath ?? source.nodePath;
+            const node = { ...source, nodePath };
+            let result;
+            if ("update" in change) {
+              result = updateEffectProps({
+                project: current,
+                effect: { ...node, effectIndex: change.effectIndex },
+                updates: [change.update],
+                schema,
+              });
+            } else {
+              const { effectIndex, key, operation } = change;
+              const edit = {
+                project: current,
+                updates: [{ key, operation }],
+                schema,
+                videoConfig: getVideoConfig(nodePathInfo),
+              };
+              result =
+                effectIndex === null
+                  ? updateNodeKeyframes({ ...edit, node })
+                  : updateEffectKeyframes({
+                      ...edit,
+                      effect: { ...node, effectIndex },
+                    });
+            }
+
             current = applyCodemodChanges(current, result.changes);
             nodePathRemappings = chainNodePathRemappings([
               nodePathRemappings,

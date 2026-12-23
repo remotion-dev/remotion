@@ -18,8 +18,8 @@ export async function restoreSnapshot() {
   }
 
   const response = new Response(blob.stream);
-  const cache: { snapshotId: string } = await response.json();
-  const snapshotId = cache.snapshotId;
+  const { snapshotId, region }: { snapshotId: string; region: string } =
+    await response.json();
 
   if (!snapshotId) {
     throw new Error(
@@ -29,6 +29,8 @@ export async function restoreSnapshot() {
 
   return Sandbox.create({
     source: { type: "snapshot", snapshotId },
+    region,
+    persistent: false,
     timeout: SANDBOX_CREATING_TIMEOUT,
   });
 }

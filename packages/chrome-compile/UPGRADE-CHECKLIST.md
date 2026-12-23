@@ -97,7 +97,7 @@ See the [Vercel API documentation](../docs/docs/vercel/index.mdx).
 ## 7. Chrome-for-Testing and stock fallbacks
 
 - [ ] Verify the exact version in Google's [download manifest](https://googlechromelabs.github.io/chrome-for-testing/known-good-versions-with-downloads.json). HEAD-check both `chrome` and `chrome-headless-shell` for Linux x64/ARM64, macOS x64/ARM64, and Windows x64.
-- [ ] Install through the public renderer API or a render with `--chrome-mode=chrome-for-testing`, then run the testbed on each native platform. Confirm the selected executable/version in logs. As of this checklist, `remotion browser ensure --chrome-mode=...` does not forward that option; do not mistake its headless-shell success for a Chrome-for-Testing test.
+- [ ] Install through the public renderer API or `remotion browser ensure --chrome-mode=chrome-for-testing`, then run the testbed with the same mode on each native platform. Confirm the selected executable and version in the render logs.
 - [ ] Confirm ordinary screenshot capture works without the private CDP methods. Shared-memory support is not required for stock Chrome.
 - [ ] Test an explicit stock headless-shell version override and the macOS Intel route. Verify launch, codecs, HTML-in-canvas, and output, not just HTTP availability. Older-glibc browser launches are diagnostics, not evidence of supported rendering.
 
