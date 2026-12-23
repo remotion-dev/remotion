@@ -312,9 +312,7 @@ type IsCulled = (
 	style: CSSStyleDeclaration,
 ) => boolean;
 
-// Translate a local box relative to the center of the border box. The
-// measured center already accounts for transform-origin and translations.
-const projectBox = (box: HTMLElement, rect: DOMRect, local: DOMRect) => {
+const boxTransform = (box: Element) => {
 	const matrix = new DOMMatrix();
 	for (let el: Element | null = box; el; el = el.parentElement) {
 		const style = getComputedStyle(el);
@@ -326,6 +324,13 @@ const projectBox = (box: HTMLElement, rect: DOMRect, local: DOMRect) => {
 			matrix.preMultiplySelf(decorationTransform(style));
 	}
 
+	return matrix;
+};
+
+// Translate a local box relative to the center of the border box. The
+// measured center already accounts for transform-origin and translations.
+const projectBox = (box: HTMLElement, rect: DOMRect, local: DOMRect) => {
+	const matrix = boxTransform(box);
 	const dx = local.x + (local.width - box.offsetWidth) / 2;
 	const dy = local.y + (local.height - box.offsetHeight) / 2;
 	const {a, b, c, d} = matrix;
@@ -396,10 +401,41 @@ const measureClip = (box: Element) => {
 			(!clipsSubtree(box, style, branches) && !branches.size))
 	)
 		return null;
+	const x = style.overflowX !== 'visible';
+	const y = style.overflowY !== 'visible';
+	// For a one-axis clip the visible strip extends indefinitely along the
+	// other local axis. Project onto the strip normal when it is rotated.
+	if (x !== y && box instanceof HTMLElement) {
+		const {a, b, c, d} = boxTransform(box);
+		if (!a && !d && b && c)
+			return {branches, bounds: getOverflowBounds(box, style), x: y, y: x};
+		if (x ? c : b) {
+			const rect = box.getBoundingClientRect();
+			const edge = getBoxBasedOnBackgroundClip(
+				new DOMRect(0, 0, box.offsetWidth, box.offsetHeight),
+				style,
+				'padding-box',
+				1,
+			);
+			const det = a * d - b * c;
+			const nx = x ? d : -b;
+			const ny = x ? -c : a;
+			const offset = x
+				? edge.x + (edge.width - box.offsetWidth) / 2
+				: edge.y + (edge.height - box.offsetHeight) / 2;
+			const center =
+				nx * (rect.left + rect.width / 2) +
+				ny * (rect.top + rect.height / 2) +
+				det * offset;
+			const radius = (Math.abs(det) * (x ? edge.width : edge.height)) / 2;
+			return {branches, strip: {nx, ny, center, radius}};
+		}
+	}
+
 	return {
 		bounds: getOverflowBounds(box, style),
-		x: style.overflowX !== 'visible',
-		y: style.overflowY !== 'visible',
+		x,
+		y,
 		branches,
 	};
 };
@@ -450,18 +486,27 @@ const intersectsOverflow = (
 		}
 
 		if (entry && clipsPaint(box, entry.branches, target)) {
-			const clip = entry.bounds;
-			if (entry.x) {
-				left = Math.max(left, clip.left);
-				right = Math.min(right, clip.right);
-			}
+			if (entry.strip) {
+				const {nx, ny, center, radius} = entry.strip;
+				const distance =
+					(nx * (left + right)) / 2 + (ny * (top + bottom)) / 2 - center;
+				const extent =
+					(Math.abs(nx) * (right - left) + Math.abs(ny) * (bottom - top)) / 2;
+				if (Math.abs(distance) >= radius + extent) return false;
+			} else {
+				const clip = entry.bounds;
+				if (entry.x) {
+					left = Math.max(left, clip.left);
+					right = Math.min(right, clip.right);
+				}
 
-			if (entry.y) {
-				top = Math.max(top, clip.top);
-				bottom = Math.min(bottom, clip.bottom);
-			}
+				if (entry.y) {
+					top = Math.max(top, clip.top);
+					bottom = Math.min(bottom, clip.bottom);
+				}
 
-			if (left >= right || top >= bottom) return false;
+				if (left >= right || top >= bottom) return false;
+			}
 		}
 
 		if (box === root) break;
@@ -521,13 +566,13 @@ const inspectCanvasParent = (
 				const style = getComputedStyle(node);
 				if (
 					style.display === 'none' ||
-					hasTransparentMask(style.maskImage) ||
-					((style.backfaceVisibility === 'hidden' ||
-						style.clipPath !== 'none') &&
-						(node instanceof HTMLElement || node instanceof SVGElement) &&
-						zoom.isCulled(node, style)) ||
 					(style.display !== 'contents' &&
-						(style.opacity === '0' ||
+						(hasTransparentMask(style.maskImage) ||
+							((style.backfaceVisibility === 'hidden' ||
+								style.clipPath !== 'none') &&
+								(node instanceof HTMLElement || node instanceof SVGElement) &&
+								zoom.isCulled(node, style)) ||
+							style.opacity === '0' ||
 							/(?:^| )opacity\(0%?\)$/.test(style.filter)))
 				)
 					return NodeFilter.FILTER_REJECT;
