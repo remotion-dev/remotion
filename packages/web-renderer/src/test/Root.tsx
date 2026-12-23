@@ -60,6 +60,7 @@ import {clipPathEllipse} from './fixtures/clip-path-ellipse';
 import {
 	clipPathInset,
 	scaledInsetLabel,
+	scaledInsetCanvas,
 	scaledInsetBackground,
 } from './fixtures/clip-path-inset';
 import {clipPathPath} from './fixtures/clip-path-path';
@@ -874,6 +875,7 @@ export const Root: React.FC = () => {
 				<Composition {...clipPathRectangleUnionFilterOutsets} />
 				<Composition {...clipPathInset} />
 				<Composition {...scaledInsetLabel} />
+				<Composition {...scaledInsetCanvas} />
 				<Composition {...scaledInsetBackground} />
 				<Composition {...clipPathEllipse} />
 			</Folder>

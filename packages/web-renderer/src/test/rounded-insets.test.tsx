@@ -6,6 +6,7 @@ import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
 import {
 	scaledInsetLabel,
+	scaledInsetCanvas,
 	scaledInsetBackground,
 } from './fixtures/clip-path-inset';
 import {
@@ -93,4 +94,23 @@ test('keeps an inset group flat during capture and restores authored priorities'
 	} finally {
 		element.remove();
 	}
+});
+
+test('a zoomed canvas keeps the same samples when the rounded corners are outside the viewport', async (t) => {
+	if (t.task.file.projectName !== 'chromium') return t.skip();
+	const render = async (frame: number) => {
+		const still = await renderStillOnWeb({
+			composition: scaledInsetCanvas,
+			frame,
+			inputProps: {},
+			licenseKey: 'free-license',
+			allowHtmlInCanvas: false,
+		});
+		return still.blob({format: 'png'});
+	};
+
+	expect(
+		(await compareNativePixels(await render(0), await render(1)))
+			.mismatchedPixels,
+	).toBe(0);
 });

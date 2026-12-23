@@ -325,6 +325,71 @@ export const getInnerClip = (node: Element, value: string) => {
 		: null;
 };
 
+const insetRadius = / round ([0-9.]+)px\)$/;
+
+// Drawing a zoomed video or canvas into an intermediate bitmap resamples it
+// before scaling. Keep a single canvas on the destination grid when the clip
+// can be represented by one circular radius.
+const canClipCanvas = (element: HTMLElement, clipPath: string) => {
+	const parent = element.parentElement;
+	const canvas = element.firstChild;
+	const match = insetRadius.exec(clipPath);
+	if (
+		!(canvas instanceof HTMLCanvasElement) ||
+		canvas.nextSibling ||
+		!parent ||
+		!match ||
+		!/Chrome\/|Chromium\//.test(navigator.userAgent)
+	)
+		return false;
+	const style = getComputedStyle(element);
+	if (
+		style.transform === 'none' ||
+		style.position !== 'absolute' ||
+		style.scale !== 'none' ||
+		style.translate !== 'none' ||
+		style.rotate !== 'none' ||
+		style.offsetPath !== 'none' ||
+		style.opacity !== '1' ||
+		style.filter !== 'none' ||
+		style.maskImage !== 'none' ||
+		style.mixBlendMode !== 'normal' ||
+		style.backdropFilter !== 'none' ||
+		style.borderWidth !== '0px' ||
+		style.backgroundImage !== 'none' ||
+		style.backgroundColor !== 'rgba(0, 0, 0, 0)' ||
+		style.boxShadow !== 'none' ||
+		style.outlineStyle !== 'none' ||
+		element.currentCSSZoom !== 1
+	)
+		return false;
+	const m = new DOMMatrixReadOnly(style.transform);
+	if (
+		!m.is2D ||
+		m.a !== m.d ||
+		m.a <= 1 ||
+		m.b !== 0 ||
+		m.c !== 0 ||
+		element.offsetParent !== parent ||
+		getComputedStyle(parent).overflowY !== 'hidden'
+	)
+		return false;
+	// Only the straight part of the wipe can intersect the parent. Keep
+	// the mask for visible corners and allow for rounded layout metrics.
+	const radius = Number(match[1]);
+	const height = element.offsetHeight;
+	const inset = parseInset(
+		clipPath.slice(6, -1),
+		new DOMRect(0, 0, element.offsetWidth, height),
+	);
+	const origin = parseFloat(style.transformOrigin.split(' ')[1]);
+	const top = element.offsetTop - parent.scrollTop + origin * (1 - m.d) + m.f;
+	return (
+		top + (inset.top + radius + 1) * m.d <= 0 &&
+		top + (height - inset.bottom - radius - 1) * m.d >= parent.clientHeight
+	);
+};
+
 export const getSvgClipForPrecompositing = (
 	clipPath: string,
 	element: Element,
@@ -333,7 +398,8 @@ export const getSvgClipForPrecompositing = (
 	if (
 		element instanceof HTMLElement &&
 		clipPath.startsWith('inset(') &&
-		clipPath.includes(' round ')
+		clipPath.includes(' round ') &&
+		!canClipCanvas(element, clipPath)
 	)
 		return clipPath;
 	if (!clipPath.startsWith('url(')) return null;
@@ -489,7 +555,9 @@ export function setClipPath({
 			// Canvas draws negative dimensions in reverse. Opposing CSS
 			// insets that meet or cross leave an empty clip instead.
 			if (width > 0 && height > 0) {
-				ctx.rect(x, y, width, height);
+				const radius = insetRadius.exec(clipPath);
+				if (radius) ctx.roundRect(x, y, width, height, Number(radius[1]));
+				else ctx.rect(x, y, width, height);
 			}
 
 			ctx.clip();
