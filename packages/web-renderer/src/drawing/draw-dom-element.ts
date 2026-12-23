@@ -535,18 +535,46 @@ const measureOverflow = (box: Element, style: CSSStyleDeclaration) => {
 	};
 };
 
+// A filter affects the entire subtree, including transparent wrappers.
+// Convert outsets to viewport vectors before combining nested filters.
+const getFilterOutsets = (node: HTMLElement, filter: string) => {
+	const {left, top, right, bottom} = parseFilterOutsets(filter);
+	if (!left && !top && !right && !bottom) return null;
+	const {a, b, c, d} = boxTransform(node);
+	const x1 = -a * left;
+	const x2 = a * right;
+	const x3 = -c * top;
+	const x4 = c * bottom;
+	const y1 = -b * left;
+	const y2 = b * right;
+	const y3 = -d * top;
+	const y4 = d * bottom;
+	return new DOMRect(
+		Math.min(x1, x2) + Math.min(x3, x4),
+		Math.min(y1, y2) + Math.min(y3, y4),
+		Math.abs(x2 - x1) + Math.abs(x4 - x3),
+		Math.abs(y2 - y1) + Math.abs(y4 - y3),
+	);
+};
+
 // Clip paths apply to the whole subtree, including positioned descendants
 // that escape overflow. Keep conservative bounds for curved reveals.
 const measureClip = (box: Element) => {
 	const style = getComputedStyle(box);
 	const overflow = measureOverflow(box, style);
+	const filter =
+		box instanceof HTMLElement &&
+		style.display !== 'contents' &&
+		style.filter !== 'none'
+			? getFilterOutsets(box, style.filter)
+			: null;
 	if (
 		!(box instanceof HTMLElement) ||
 		style.display === 'contents' ||
 		style.display === 'inline' ||
 		style.clipPath === 'none'
 	)
-		return {overflow, path: null};
+		return {overflow, filter, path: null};
 	const rect = new DOMRect(0, 0, box.offsetWidth, box.offsetHeight);
 	const clip = parseClipPath(style.clipPath, rect);
 	let local: DOMRect | null = null;
@@ -559,6 +587,7 @@ const measureClip = (box: Element) => {
 
 	return {
 		overflow,
+		filter,
 		path: local ? projectBox(box, box.getBoundingClientRect(), local) : null,
 	};
 };
@@ -591,16 +620,9 @@ const intersectsOverflow = (
 	rect: DOMRect,
 	target: Node,
 	{root, area, clips}: ClipCache,
+	canvasBounds: DOMRect | null,
 ) => {
 	let {left, right, top, bottom} = rect;
-	if (area) {
-		left = Math.max(left, area.left);
-		top = Math.max(top, area.top);
-		right = Math.min(right, area.right);
-		bottom = Math.min(bottom, area.bottom);
-		if (left >= right || top >= bottom) return false;
-	}
-
 	for (
 		let box = target instanceof Element ? target : target.parentElement;
 		box;
@@ -613,14 +635,6 @@ const intersectsOverflow = (
 		}
 
 		const {path, overflow: entry} = measured;
-		if (path) {
-			left = Math.max(left, path.left);
-			right = Math.min(right, path.right);
-			top = Math.max(top, path.top);
-			bottom = Math.min(bottom, path.bottom);
-			if (left >= right || top >= bottom) return false;
-		}
-
 		if (box !== target && entry && clipsPaint(box, entry.branches, target)) {
 			if (entry.strip) {
 				const {nx, ny, center, radius} = entry.strip;
@@ -646,7 +660,33 @@ const intersectsOverflow = (
 			}
 		}
 
+		// Overflow clips the filter source. The filter output is then
+		// subject to this box's clip path and its ancestors' clipping.
+		if (measured.filter) {
+			left += measured.filter.left;
+			right += measured.filter.right;
+			top += measured.filter.top;
+			bottom += measured.filter.bottom;
+		}
+
+		if (path) {
+			left = Math.max(left, path.left);
+			right = Math.min(right, path.right);
+			top = Math.max(top, path.top);
+			bottom = Math.min(bottom, path.bottom);
+			if (left >= right || top >= bottom) return false;
+		}
+
 		if (box === root) break;
+	}
+
+	for (const limit of [canvasBounds, area]) {
+		if (!limit) continue;
+		left = Math.max(left, limit.left);
+		top = Math.max(top, limit.top);
+		right = Math.min(right, limit.right);
+		bottom = Math.min(bottom, limit.bottom);
+		if (left >= right || top >= bottom) return false;
 	}
 
 	return true;
@@ -730,40 +770,6 @@ const paintsThroughText = (node: Element, style: CSSStyleDeclaration) =>
 		(style.backgroundImage !== 'none' &&
 			!hasTransparentMask(style.backgroundImage)));
 
-// A filter affects the entire subtree, including transparent wrappers.
-// Convert outsets to viewport vectors before combining nested filters.
-const addFilterOutsets = (
-	node: HTMLElement,
-	filter: string,
-	inherited: DOMRect | null,
-) => {
-	const {left, top, right, bottom} = parseFilterOutsets(filter);
-	if (!left && !top && !right && !bottom) return inherited;
-	const {a, b, c, d} = boxTransform(node);
-	const x1 = -a * left;
-	const x2 = a * right;
-	const x3 = -c * top;
-	const x4 = c * bottom;
-	const y1 = -b * left;
-	const y2 = b * right;
-	const y3 = -d * top;
-	const y4 = d * bottom;
-	return new DOMRect(
-		(inherited?.x ?? 0) + Math.min(x1, x2) + Math.min(x3, x4),
-		(inherited?.y ?? 0) + Math.min(y1, y2) + Math.min(y3, y4),
-		(inherited?.width ?? 0) + Math.abs(x2 - x1) + Math.abs(x4 - x3),
-		(inherited?.height ?? 0) + Math.abs(y2 - y1) + Math.abs(y4 - y3),
-	);
-};
-
-const expandFilteredBounds = (r: DOMRect, expansion: DOMRect) =>
-	new DOMRect(
-		r.x + expansion.x,
-		r.y + expansion.y,
-		r.width + expansion.width,
-		r.height + expansion.height,
-	);
-
 const generatedBounds = (node: Element, style: CSSStyleDeclaration) => {
 	if (!(node instanceof HTMLElement)) return null;
 	// projectBox applies the host zoom to local coordinates.
@@ -805,7 +811,7 @@ const inspectCanvasParent = (
 	clips: ClipCache,
 ) => {
 	const painted: CanvasPaint[] = [];
-	const filters = new WeakMap<Node, DOMRect>();
+
 	// The background belongs to the clipping element, but its mask also
 	// paints descendant text whose own fill can be transparent.
 	const textClips = new WeakSet<Node>();
@@ -837,16 +843,6 @@ const inspectCanvasParent = (
 						paintsThroughText(node, style))
 				)
 					textClips.add(node);
-				let expansion = node.parentNode
-					? (filters.get(node.parentNode) ?? null)
-					: null;
-				if (
-					node instanceof HTMLElement &&
-					style.display !== 'contents' &&
-					style.filter !== 'none'
-				)
-					expansion = addFilterOutsets(node, style.filter, expansion);
-				if (expansion) filters.set(node, expansion);
 				// The walker inspects descendants separately. A comment or hidden
 				// child does not make a transparent wrapper paint.
 				// A pseudo-element can restore visibility on a hidden host.
@@ -875,10 +871,7 @@ const inspectCanvasParent = (
 						paintsBox(style, node) ||
 						shadows.some(({inset}) => inset)
 					) {
-						const bounds = expansion
-							? expandFilteredBounds(node.getBoundingClientRect(), expansion)
-							: null;
-						painted.push({element: node, bounds});
+						painted.push({element: node, bounds: null});
 					}
 
 					if (node instanceof HTMLElement) {
@@ -913,6 +906,14 @@ const inspectCanvasParent = (
 
 						for (const shadow of shadows) {
 							if (shadow.inset) continue;
+							// A zero-offset outset shadow inside the border box is knocked out.
+							if (
+								!shadow.offsetX &&
+								!shadow.offsetY &&
+								!shadow.blurRadius &&
+								shadow.spreadRadius <= 0
+							)
+								continue;
 							const extent =
 								getBoxShadowBlurMargin(shadow.blurRadius) + shadow.spreadRadius;
 							const local = new DOMRect(
@@ -967,18 +968,11 @@ const inspectCanvasParent = (
 					(shadow) => !isColorTransparent(shadow.color),
 				);
 
-		const expansion = filters.get(host);
-		const visibleInk = (bounds: DOMRect) =>
-			intersectsOverflow(
-				expansion ? expandFilteredBounds(bounds, expansion) : bounds,
-				node,
-				clips,
-			);
 		const range = parent.ownerDocument.createRange();
 		range.selectNodeContents(node);
 		for (const rect of range.getClientRects()) {
 			if (!rect.width || !rect.height) continue;
-			if (ink && visibleInk(rect)) return 'caption';
+			if (ink && intersectsOverflow(rect, node, clips, null)) return 'caption';
 			decorations ??= getTextDecorations({
 				span: host,
 				computedStyle: text,
@@ -987,7 +981,7 @@ const inspectCanvasParent = (
 			if (
 				!ink &&
 				decorations.after.some(({color}) => !isColorTransparent(color)) &&
-				visibleInk(rect)
+				intersectsOverflow(rect, node, clips, null)
 			)
 				return 'caption';
 			if (!shadows.length && !stroke && !decorations.before.length) continue;
@@ -1010,7 +1004,7 @@ const inspectCanvasParent = (
 					rect.width + Math.abs(c) * thickness,
 					rect.height + Math.abs(d) * thickness,
 				);
-				if (visibleInk(underline)) return 'caption';
+				if (intersectsOverflow(underline, node, clips, null)) return 'caption';
 			}
 
 			if (stroke) {
@@ -1022,7 +1016,7 @@ const inspectCanvasParent = (
 					rect.width + 2 * x,
 					rect.height + 2 * y,
 				);
-				if (visibleInk(outline)) return 'caption';
+				if (intersectsOverflow(outline, node, clips, null)) return 'caption';
 			}
 
 			for (const {offsetX, offsetY, blurRadius} of shadows) {
@@ -1035,7 +1029,7 @@ const inspectCanvasParent = (
 					rect.width + 2 * dx,
 					rect.height + 2 * dy,
 				);
-				if (visibleInk(shadow)) return 'caption';
+				if (intersectsOverflow(shadow, node, clips, null)) return 'caption';
 			}
 		}
 	}
@@ -1072,20 +1066,7 @@ const canvasLayer = (
 		sibling.bounds ??= sibling.element.getBoundingClientRect();
 		// A box clips its descendants, not its own background and border.
 		const box = sibling.bounds;
-		const left = Math.max(bounds.left, box.left);
-		const top = Math.max(bounds.top, box.top);
-		const width = Math.min(bounds.right, box.right) - left;
-		const height = Math.min(bounds.bottom, box.bottom) - top;
-		if (
-			width > 0 &&
-			height > 0 &&
-			intersectsOverflow(
-				new DOMRect(left, top, width, height),
-				sibling.element,
-				clips,
-			)
-		)
-			return 'flat';
+		if (intersectsOverflow(box, sibling.element, clips, bounds)) return 'flat';
 	}
 
 	return 'alone';
