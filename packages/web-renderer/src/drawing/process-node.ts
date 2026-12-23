@@ -2575,10 +2575,33 @@ export const processNode = async ({
 		canvasGeometry !== null &&
 		element instanceof HTMLCanvasElement &&
 		computedStyle.objectFit !== 'fill';
-	const cover = snappedCover ? transforms.getProjectedFillGeometry(null) : null;
-	if (cover) {
-		rect.x = cover.dimensions.x - parentRect.x;
-		rect.y = cover.dimensions.y - parentRect.y;
+	// Chromium aligns the layout origin before applying transforms. Snap
+	// the rounded fill and its pivot together, preserving CSS translation.
+	const snapRounded =
+		inherited.x === 0 &&
+		inherited.y === 0 &&
+		scale === 1 &&
+		computedStyle.transform !== 'none' &&
+		totalMatrix.is2D &&
+		!element.hasChildNodes() &&
+		computedStyle.borderRadius !== '0px' &&
+		computedStyle.backgroundColor.startsWith('rgb(') &&
+		opacity === 1 &&
+		computedStyle.filter === 'none' &&
+		computedStyle.maskImage === 'none' &&
+		Number.isInteger(dimensions.width) &&
+		Number.isInteger(dimensions.height) &&
+		hasPlainBoxPaint(element, computedStyle) &&
+		!hasGeneratedBoxes(element) &&
+		!origin &&
+		/Chrome\/|Chromium\//.test(navigator.userAgent);
+	const alignedGeometry =
+		snappedCover || snapRounded
+			? transforms.getProjectedFillGeometry(null)
+			: null;
+	if (alignedGeometry) {
+		rect.x = alignedGeometry.dimensions.x - parentRect.x;
+		rect.y = alignedGeometry.dimensions.y - parentRect.y;
 	}
 
 	const getBackdropState = (tinted: boolean) => {
@@ -2638,7 +2661,7 @@ export const processNode = async ({
 						getVerticalTextTranslation: transforms.getVerticalTextTranslation,
 					})
 			: null,
-		totalMatrix: cover?.matrix ?? paintMatrix,
+		totalMatrix: alignedGeometry?.matrix ?? paintMatrix,
 		hasCssTransform: transforms.hasCssTransform,
 		snapGradientBox: (box) =>
 			transforms.snapGradientBox(
