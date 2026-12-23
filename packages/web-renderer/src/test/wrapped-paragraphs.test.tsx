@@ -71,6 +71,22 @@ test('a wrapped highlight follows the text on each line', async (t) => {
 							dir="rtl"
 							style={{
 								position: 'absolute',
+								left: 180,
+								top: 74,
+								width: '1ch',
+								overflowWrap: 'anywhere',
+								color: 'white',
+								font: '16px/19px monospace',
+							}}
+						>
+							<span>א a(b)</span>
+						</div>
+					) : null}
+					{chromium ? (
+						<div
+							dir="rtl"
+							style={{
+								position: 'absolute',
 								left: 160,
 								top: 384,
 								width: '3.5ch',

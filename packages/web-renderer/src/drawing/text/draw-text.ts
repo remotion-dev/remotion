@@ -7,7 +7,11 @@ import {
 	type TextMeasurement,
 } from '../calculate-transforms';
 import type {DrawFn} from '../drawn-fn';
-import {ellipsizePlainSingleLine, findWords} from './find-line-breaks.text';
+import {
+	ellipsizePlainSingleLine,
+	findWords,
+	caretMovesLeft,
+} from './find-line-breaks.text';
 import {getCanvasFontStretch} from './get-canvas-font-stretch';
 import {parsePaintOrder} from './parse-paint-order';
 import {parseTextShadow} from './parse-text-shadow';
@@ -81,7 +85,11 @@ const measureBidiRuns = (
 		// The first character lies on the leading side of the resolved run.
 		range.setEnd(node, start + 1);
 		const first = range.getBoundingClientRect();
-		const ltr = first.left + first.right < rect.left + rect.right;
+		// A single bracket spans the whole fragment. Use caret movement
+		// to distinguish a mirrored bracket from an LTR one.
+		const ltr = /^\p{Bidi_Mirrored}$/u.test(text)
+			? !caretMovesLeft(node, start, text)
+			: first.left + first.right < rect.left + rect.right;
 		tokens.push({text, rect, mirror: false, unspaced, ltr});
 		start = end;
 	}
