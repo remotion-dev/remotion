@@ -1,4 +1,3 @@
-import {EditorInternals} from '@remotion/sdk';
 import {
 	isInteractivitySchemaFieldHoldOnly,
 	isInteractivitySchemaFieldKeyframable,
@@ -10,16 +9,20 @@ import {
 	type CanUpdateSequencePropSource,
 	type InteractivitySchemaField,
 	type PropStatuses,
+	type SequencePropsSubscriptionKey,
 } from 'remotion';
-import {projectEffectPropStatuses} from '../../helpers/optimistic-effect-projection';
-import type {TimelineSelection} from './TimelineSelection';
+import {normalizeFontWeightForKeyframe} from './keyframe-value';
+import type {EditorSelectionItem} from './selection';
 
-export const statusUnknownMessage =
-	'This layer is still being saved. Try again in a moment.';
+export type ProjectEffectPropStatuses = (
+	propStatuses: PropStatuses,
+	nodePath: SequencePropsSubscriptionKey,
+) => PropStatuses;
 
 export const isStatusUnknown = (
-	selection: TimelineSelection,
+	selection: EditorSelectionItem,
 	propStatuses: PropStatuses,
+	projectEffectPropStatuses: ProjectEffectPropStatuses,
 ): boolean => {
 	if (selection.type === 'guide') return false;
 	const {sequenceSubscriptionKey: nodePath, auxiliaryKeys} =
@@ -73,7 +76,7 @@ const doesFieldAcceptValue = ({
 			return typeof value === 'string' && Object.hasOwn(field.variants, value);
 		case 'font-weight':
 			return keyframed
-				? EditorInternals.normalizeFontWeightForKeyframe(value) !== null
+				? normalizeFontWeightForKeyframe(value) !== null
 				: isFiniteNumber(value) || typeof value === 'string';
 		case 'scale':
 			return isFiniteNumber(value) || typeof value === 'string';
