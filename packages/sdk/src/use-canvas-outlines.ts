@@ -54,12 +54,14 @@ const useMeasuredCanvasOutlines = <Target extends CanvasOutlineRenderTarget>({
 	sequences,
 	hoverController,
 	freezeOrder,
+	clearStaleCanvasHover,
 }: {
 	readonly contentRoot: HTMLElement;
 	readonly targets: readonly Target[];
 	readonly sequences: readonly CanvasOutlineSequenceParent[];
 	readonly hoverController: EditorHoverController;
 	readonly freezeOrder: boolean;
+	readonly clearStaleCanvasHover: boolean;
 }) => {
 	const hover = useEditorHover(hoverController);
 	const hoveredNodePathKey = hover?.nodePathKey ?? null;
@@ -185,6 +187,7 @@ const useMeasuredCanvasOutlines = <Target extends CanvasOutlineRenderTarget>({
 
 	useEffect(() => {
 		if (
+			!clearStaleCanvasHover ||
 			hover?.source !== 'canvas' ||
 			(targetsByKey.has(hover.key) && outlinesByKey.has(hover.key))
 		) {
@@ -196,7 +199,13 @@ const useMeasuredCanvasOutlines = <Target extends CanvasOutlineRenderTarget>({
 				? null
 				: current,
 		);
-	}, [hover, hoverController, outlinesByKey, targetsByKey]);
+	}, [
+		clearStaleCanvasHover,
+		hover,
+		hoverController,
+		outlinesByKey,
+		targetsByKey,
+	]);
 
 	return {
 		outlinesForRendering,
@@ -220,6 +229,7 @@ export const useCanvasOutlines = <
 	hoverController,
 	measureAll,
 	freezeOrder,
+	clearStaleCanvasHover,
 	runtimeValueLayers,
 	getTargets,
 }: {
@@ -235,6 +245,8 @@ export const useCanvasOutlines = <
 	readonly measureAll: boolean;
 	/** Keep the stacking order, for example while a layer is dragged. */
 	readonly freezeOrder: boolean;
+	/** Clear a hover with the source `'canvas'` once its layer has no outline here. Only for the application that sets canvas hovers. */
+	readonly clearStaleCanvasHover: boolean;
 	/** Which active layers' runtime values are read for the targets. */
 	readonly runtimeValueLayers: 'active' | 'selected';
 	/** Adds the crop to each layer, and any field that the application needs. */
@@ -365,6 +377,7 @@ export const useCanvasOutlines = <
 		sequences,
 		hoverController,
 		freezeOrder,
+		clearStaleCanvasHover,
 	});
 
 	return {

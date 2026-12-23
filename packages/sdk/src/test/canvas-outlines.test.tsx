@@ -514,6 +514,7 @@ test('only selected and timeline-hovered layers are measured until every layer i
 				hoverController,
 				measureAll,
 				freezeOrder: false,
+				clearStaleCanvasHover: true,
 				runtimeValueLayers: 'active',
 				getTargets: withoutCrop,
 			}),
@@ -571,6 +572,7 @@ test('a layer hovered in the timeline is measured and reported', () => {
 			hoverController,
 			measureAll: false,
 			freezeOrder: false,
+			clearStaleCanvasHover: true,
 			runtimeValueLayers: 'active',
 			getTargets: withoutCrop,
 		}),
@@ -621,6 +623,7 @@ test('a selected instance outside the frame does not outline its other instance'
 				hoverController,
 				measureAll: false,
 				freezeOrder: false,
+				clearStaleCanvasHover: true,
 				runtimeValueLayers: 'active',
 				getTargets: withoutCrop,
 			}),
@@ -667,6 +670,7 @@ test('the crop comes from the application, with the runtime values of the chosen
 				hoverController,
 				measureAll: true,
 				freezeOrder: false,
+				clearStaleCanvasHover: true,
 				runtimeValueLayers,
 				getTargets: ({targets, runtimeValuesByStore, frame}) => {
 					calls.push({
@@ -732,22 +736,29 @@ test('the order is kept while it is frozen, and a canvas hover of a missing laye
 		nodePathKey: 'not-a-layer',
 		source: 'canvas',
 	});
-	const {result, rerender} = renderHook(
-		({freezeOrder, frame}: {freezeOrder: boolean; frame: number}) =>
-			useCanvasOutlines({
-				contentRoot,
-				selectableOutlines,
-				sequences,
-				frame,
-				selectedItems: [],
-				hoverController,
-				measureAll: true,
-				freezeOrder,
-				runtimeValueLayers: 'active',
-				getTargets: withoutCrop,
-			}),
-		{initialProps: {freezeOrder: false, frame: 0}},
-	);
+	const render = (clearStaleCanvasHover: boolean) =>
+		renderHook(
+			({freezeOrder, frame}: {freezeOrder: boolean; frame: number}) =>
+				useCanvasOutlines({
+					contentRoot,
+					selectableOutlines,
+					sequences,
+					frame,
+					selectedItems: [],
+					hoverController,
+					measureAll: true,
+					freezeOrder,
+					clearStaleCanvasHover,
+					runtimeValueLayers: 'active',
+					getTargets: withoutCrop,
+				}),
+			{initialProps: {freezeOrder: false, frame: 0}},
+		);
+	// Another reader of the outlines leaves the hover of the canvas alone.
+	render(false).unmount();
+	expect(hoverController.getSnapshot()?.key).toBe('not-a-layer');
+
+	const {result, rerender} = render(true);
 	expect(hoverController.getSnapshot()).toBe(null);
 	// The smaller outline is above the larger one.
 	expect(result.current.outlines.map(({key}) => key)).toEqual([

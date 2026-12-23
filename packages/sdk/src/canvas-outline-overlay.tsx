@@ -369,6 +369,7 @@ const ActiveCanvasOutlines = React.memo(
 			hoverController: controller.hover,
 			measureAll,
 			freezeOrder: dragging,
+			clearStaleCanvasHover: true,
 			// Without prop statuses, the crop of every active layer comes from its
 			// runtime values.
 			runtimeValueLayers: 'active',
