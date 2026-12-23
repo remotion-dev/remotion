@@ -2,7 +2,10 @@ import {afterEach, expect, test} from 'bun:test';
 import type {SequenceNodePathMutation} from '@remotion/studio-shared';
 import type {DragOverrideValue, SequencePropsSubscriptionKey} from 'remotion';
 import {Internals} from 'remotion';
-import {createCanvasDragPreview} from '../components/canvas-drag-preview';
+import {
+	createCanvasDragPreview,
+	remapCanvasDragPreviews,
+} from '../components/canvas-drag-preview';
 import {
 	queueSequenceNodePathMutation,
 	takePendingSequenceNodePathMutations,
@@ -144,4 +147,90 @@ test('an edit queued after this one does not change where its preview is found',
 	const {preview, getOverrides} = previewOpacity(before);
 	preview.acknowledgeKeyframes([result], mutation);
 	expect(getOverrides()).not.toHaveProperty('opacity');
+});
+
+test('a settled edit that moved a layer onto the old path of another retires the right preview', () => {
+	const overrides = new Map<
+		string,
+		Readonly<Record<string, DragOverrideValue>>
+	>();
+	const updateDragOverrides = (
+		nodePath: SequencePropsSubscriptionKey,
+		update: (
+			current: Readonly<Record<string, DragOverrideValue>>,
+		) => Readonly<Record<string, DragOverrideValue>>,
+	) => {
+		const key = Internals.makeSequencePropsSubscriptionKey(nodePath);
+		overrides.set(key, update(overrides.get(key) ?? {}));
+	};
+
+	const at = (index: number): SequencePropsSubscriptionKey => ({
+		...before,
+		nodePath: ['program', 'body', index],
+	});
+	const preview = createCanvasDragPreview({
+		updateDragOverrides,
+		setPropStatuses: () => undefined,
+		setPropStatusesBatch: null,
+		getPropStatuses: () => undefined,
+	});
+	preview.setDragOverrides(
+		at(1),
+		'opacity',
+		Internals.makeStaticDragOverride(0.2),
+	);
+	preview.setDragOverrides(
+		at(2),
+		'opacity',
+		Internals.makeStaticDragOverride(0.4),
+	);
+
+	// An inserted import shifted both layers by one.
+	const mutation: SequenceNodePathMutation = {
+		mutationId: 'shifted-two-layers',
+		timelineSelection: null,
+		files: [
+			{
+				absolutePath,
+				remappings: [
+					{oldNodePath: at(1).nodePath, newNodePath: at(2).nodePath},
+					{oldNodePath: at(2).nodePath, newNodePath: at(3).nodePath},
+				],
+			},
+		],
+	};
+	queueSequenceNodePathMutation(mutation);
+	takePendingSequenceNodePathMutations();
+	remapCanvasDragPreviews(
+		{
+			updateDragOverrides,
+			remapDragOverrideFields: (moves) => {
+				const moved = moves.map((move) => {
+					const key = Internals.makeSequencePropsSubscriptionKey(
+						move.previousNodePath,
+					);
+					const fields = overrides.get(key);
+					overrides.delete(key);
+					return {nodePath: move.nodePath, fields};
+				});
+				for (const {nodePath, fields} of moved)
+					if (nodePath !== null && fields)
+						overrides.set(
+							Internals.makeSequencePropsSubscriptionKey(nodePath),
+							fields,
+						);
+			},
+			remapEffectDragOverrideFields: () => undefined,
+		},
+		[mutation],
+	);
+	const opacityAt = (index: number) =>
+		overrides.get(Internals.makeSequencePropsSubscriptionKey(at(index)))
+			?.opacity;
+	expect(opacityAt(2)).toBeDefined();
+	expect(opacityAt(3)).toBeDefined();
+
+	preview.acknowledgeKeyframes([{...result, nodePath: at(2)}], mutation);
+	expect(opacityAt(2)).toBeUndefined();
+	expect(opacityAt(3)).toBeDefined();
 });

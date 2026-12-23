@@ -585,6 +585,7 @@ export const createCanvasDragPreview = ({
 				// Fast Refresh already moved the preview to the result path.
 				const pending = getPendingSequenceNodePathMutations();
 				let mutations = pending;
+				let settled = false;
 				if (nodePathMutation !== null) {
 					const ownIndex = pending.findIndex(
 						(mutation) => mutation.mutationId === nodePathMutation.mutationId,
@@ -592,9 +593,10 @@ export const createCanvasDragPreview = ({
 					if (ownIndex !== -1) mutations = pending.slice(0, ownIndex + 1);
 					else if (
 						isSequenceNodePathMutationSettled(nodePathMutation.mutationId)
-					)
+					) {
 						mutations = [];
-					else mutations = [...pending, nodePathMutation];
+						settled = true;
+					} else mutations = [...pending, nodePathMutation];
 				}
 
 				for (const result of results) {
@@ -611,7 +613,11 @@ export const createCanvasDragPreview = ({
 						if (oldNodePath) path = oldNodePath;
 					}
 
-					const nodePath = getNodePath({...result.nodePath, nodePath: path});
+					// A settled result path is current. Translating it from the paths
+					// the preview started at could pick a layer that moved onto it.
+					const nodePath = settled
+						? result.nodePath
+						: getNodePath({...result.nodePath, nodePath: path});
 					if (nodePath === null) continue;
 					const current = acceptSequencePropsSourceVersion(
 						updateDragOverrides,
