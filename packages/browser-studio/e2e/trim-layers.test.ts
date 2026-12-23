@@ -84,15 +84,17 @@ const readClips = async (studio: FrameLocator, layers: Locator[]) => {
 	);
 };
 
-const startTrim = async (page: Page, studio: FrameLocator, layer: Locator) => {
+const pressHandle = async (
+	page: Page,
+	studio: FrameLocator,
+	layer: Locator,
+	name: string,
+) => {
 	const {pixelsPerFrame} = await getScale(studio);
-	const handle = layer.getByRole('separator', {
-		name: 'Drag to change duration',
-		exact: true,
-	});
+	const handle = layer.getByRole('separator', {name, exact: true});
 	await expect(handle).toBeVisible();
 	const box = await handle.boundingBox();
-	if (!box) throw new Error('Expected the end handle');
+	if (!box) throw new Error(`Expected the handle "${name}"`);
 	const x = box.x + box.width / 2;
 	const y = box.y + box.height / 2;
 	await page.mouse.move(x, y);
@@ -100,6 +102,12 @@ const startTrim = async (page: Page, studio: FrameLocator, layer: Locator) => {
 	return (frames: number) =>
 		page.mouse.move(x + pixelsPerFrame * frames, y, {steps: 5});
 };
+
+const startTrim = (page: Page, studio: FrameLocator, layer: Locator) =>
+	pressHandle(page, studio, layer, 'Drag to change duration');
+
+const startTrimAtStart = (page: Page, studio: FrameLocator, layer: Locator) =>
+	pressHandle(page, studio, layer, 'Drag to trim start');
 
 const openLayers = async (page: Page, source: string, playhead: number) => {
 	await page.addInitScript(
@@ -138,9 +146,13 @@ const readTooltip = (studio: FrameLocator) =>
 
 const green = 'linear-gradient(to left, rgb(0, 229, 0), rgba(0, 0, 0, 0))';
 const red = 'linear-gradient(to left, rgb(255, 0, 0), rgba(0, 0, 0, 0))';
-const readEdgeColors = (studio: FrameLocator) =>
+const greenAtStart =
+	'linear-gradient(to right, rgb(0, 229, 0), rgba(0, 0, 0, 0))';
+const redAtStart =
+	'linear-gradient(to right, rgb(255, 0, 0), rgba(0, 0, 0, 0))';
+const readEdgeColors = (studio: FrameLocator, edge: 'left' | 'right') =>
 	studio
-		.locator('[data-timeline-trim-highlight="right"] *')
+		.locator(`[data-timeline-trim-highlight="${edge}"] *`)
 		.evaluateAll((elements) =>
 			elements
 				.map((element) => getComputedStyle(element).backgroundImage)
@@ -353,7 +365,9 @@ export const Layers: React.FC = () => {
 				await dragBy(-10);
 				await expectClips(30, 20);
 				await expectLevel(20);
-				await expect.poll(() => readEdgeColors(studio)).toEqual([green]);
+				await expect
+					.poll(() => readEdgeColors(studio, 'right'))
+					.toEqual([green]);
 				await dragBy(-30);
 				await expect
 					.poll(() => readTooltip(studio), {timeout: 2000})
@@ -364,7 +378,7 @@ export const Layers: React.FC = () => {
 				throw error;
 			}
 		}).toPass({timeout: 10_000});
-		await expect.poll(() => readEdgeColors(studio)).toEqual([red]);
+		await expect.poll(() => readEdgeColors(studio, 'right')).toEqual([red]);
 		await expectClips(21, 20);
 		await expectLevel(200);
 		await page.mouse.up();
@@ -378,7 +392,7 @@ export const Layers: React.FC = () => {
 		await dragBy(30);
 		await expectClips(21, 30);
 		await expect.poll(() => readTooltip(studio)).toBe('+00:00.10\n00:06.20');
-		await expect.poll(() => readEdgeColors(studio)).toEqual([green]);
+		await expect.poll(() => readEdgeColors(studio, 'right')).toEqual([green]);
 		await page.mouse.up();
 		await expect.poll(() => readSource(page)).toBe(getSource(21, 30));
 		await expectClips(21, 30);
@@ -404,5 +418,391 @@ export const Layers: React.FC = () => {
 		await expect.poll(() => readClips(studio, [offset])).toEqual([[120, 40]]);
 		await page.mouse.up();
 		await expect.poll(() => readSource(page)).toBe(getSource(21, 30));
+	});
+});
+
+test('selected layers are trimmed at the start together', async ({page}) => {
+	const getSource = (frames: number) =>
+		makeSource(`const Clock: React.FC<{label: string}> = ({label}) => {
+	const frame = useCurrentFrame();
+	return (
+		<div>
+			{label} at {frame}
+		</div>
+	);
+};
+
+export const Layers: React.FC = () => {
+	const frame = useCurrentFrame();
+	return (
+		<>
+			<Level name="Full" label="Full" />
+			<Sequence
+				name="Plain"
+				from={${20 + frames}}
+				durationInFrames={${40 - frames}}
+				layout="none"
+				trimBefore={${frames}}
+			>
+				<Clock label="Plain" />
+			</Sequence>
+			<Sequence
+				name="Rate"
+				from={${20 + frames}}
+				durationInFrames={${80 - frames * 2}}
+				playbackRate={2}
+				layout="none"
+				trimBefore={${frames * 2}}
+			>
+				<Clock label="Rate" />
+			</Sequence>
+			<Sequence
+				name="Fast"
+				from={40}
+				durationInFrames={100}
+				playbackRate={2}
+				layout="none"
+			>
+				<Sequence
+					name="Child"
+					from={${frames * 2}}
+					durationInFrames={${60 - frames * 2}}
+					layout="none"
+					trimBefore={${frames * 2}}
+				>
+					<Clock label="Child" />
+				</Sequence>
+			</Sequence>
+			{[0, 1].map((index) => (
+				<Sequence
+					key={index}
+					name="Twin"
+					from={${70 + frames}}
+					durationInFrames={${20 - frames}}
+					layout="none"
+					trimBefore={${frames}}
+				>
+					<Clock label="Twin" />
+				</Sequence>
+			))}
+			<Level
+				name="Keyed"
+				from={${20 + frames}}
+				durationInFrames={${40 - frames}}
+				label="Keyed"
+				level={interpolate(frame, [20, 60], [0, 40])}
+				trimBefore={${frames}}
+			/>
+		</>
+	);
+};`);
+
+	const source = getSource(0);
+	const studio = await openLayers(page, source, 55);
+	const layers = [
+		clip(studio, 'Plain'),
+		clip(studio, 'Rate'),
+		clip(studio, 'Child'),
+		clip(studio, 'Twin'),
+		clip(studio, 'Keyed'),
+	];
+	const expectClips = (frames: number) =>
+		expect
+			.poll(() => readClips(studio, layers))
+			.toEqual([
+				[20 + frames, 40 - frames],
+				[20 + frames, 40 - frames],
+				[40 + frames, 30 - frames],
+				[70 + frames, 20 - frames],
+				[20 + frames, 40 - frames],
+			]);
+	const expectPreview = async () => {
+		for (const text of [
+			'Plain at 35',
+			'Rate at 70',
+			'Child at 30',
+			'Keyed: 35',
+		]) {
+			await expect(studio.getByText(text, {exact: true})).toBeVisible();
+		}
+	};
+
+	await layers[0].click();
+	for (const layer of layers.slice(1)) {
+		await layer.click({modifiers: ['ControlOrMeta']});
+	}
+
+	const selection = studio.getByText('5 sequences selected', {exact: true});
+	await expect(selection).toBeVisible();
+	await expectClips(0);
+	await expectPreview();
+
+	await test.step('the starts follow the pointer in the clock of each layer', async () => {
+		const dragBy = await startTrimAtStart(page, studio, clip(studio, 'Child'));
+		await dragBy(4);
+		await expectClips(4);
+		await expect.poll(() => readTooltip(studio)).toBe('+00:00.04\n00:01.14');
+		await dragBy(10);
+		await expectClips(10);
+		await expect.poll(() => readTooltip(studio)).toBe('+00:00.10\n00:01.20');
+		await expectPreview();
+		expect(await readSource(page)).toBe(source);
+		await page.mouse.up();
+		await expect.poll(() => readSource(page)).toBe(getSource(10));
+		await expectClips(10);
+		await expectPreview();
+		await expect(selection).toBeVisible();
+	});
+
+	await test.step('one undo restores every layer', async () => {
+		await page.keyboard.press('ControlOrMeta+z');
+		await expect.poll(() => readSource(page)).toBe(source);
+		await expectClips(0);
+		await expectPreview();
+	});
+
+	await test.step('Escape cancels the trim', async () => {
+		const dragBy = await startTrimAtStart(page, studio, layers[0]);
+		await dragBy(10);
+		await expectClips(10);
+		await page.keyboard.press('Escape');
+		await expectClips(0);
+		await page.mouse.up();
+		await expect(selection).toBeVisible();
+		await expectClips(0);
+		expect(await readSource(page)).toBe(source);
+	});
+
+	await test.step('two quick trims in a row are both written', async () => {
+		const dragBy = await startTrimAtStart(page, studio, layers[0]);
+		await dragBy(10);
+		await page.mouse.up();
+		const dragFurtherBy = await startTrimAtStart(page, studio, layers[0]);
+		await dragFurtherBy(5);
+		await page.mouse.up();
+		await expect.poll(() => readSource(page)).toBe(getSource(15));
+		await expectClips(15);
+		await expectPreview();
+		await expect(selection).toBeVisible();
+	});
+});
+
+test('the start of a layer stops at its limits', async ({page}) => {
+	const tags = {
+		keyed:
+			'<Sequence name="Keyed" from={40} durationInFrames={40} layout="none">',
+		inner: '<Sequence name="Inner" durationInFrames={50} layout="none">',
+		two: '<Series.Sequence name="Two" durationInFrames={30} layout="none">',
+		second: '<TransitionSeries.Sequence name="Second" durationInFrames={40}>',
+	};
+	const trimmed = {
+		keyed: `<Sequence
+				name="Keyed"
+				from={59}
+				durationInFrames={21}
+				layout="none"
+				trimBefore={19}
+			>`,
+		inner: `<Sequence
+					name="Inner"
+					durationInFrames={20}
+					layout="none"
+					from={30}
+					trimBefore={30}
+				>`,
+		two: `<Series.Sequence
+					name="Two"
+					durationInFrames={20}
+					layout="none"
+					trimBefore={10}
+				>`,
+		second: `<TransitionSeries.Sequence
+					name="Second"
+					durationInFrames={10}
+					trimBefore={30}
+				>`,
+	};
+	const getSource = (elements: typeof tags) => `import React from 'react';
+import {Sequence, Series, interpolate, useCurrentFrame, useVideoConfig} from 'remotion';
+import {TransitionSeries, linearTiming} from '@remotion/transitions';
+import {fade} from '@remotion/transitions/fade';
+import {Level} from './Level';
+
+const Keyed: React.FC = () => {
+	const frame = useCurrentFrame();
+	const {durationInFrames} = useVideoConfig();
+	return (
+		<Level
+			name="Keyed child"
+			label="Keyed child"
+			level={interpolate(frame, [0, durationInFrames - 20], [0, 20])}
+		/>
+	);
+};
+
+export const Layers: React.FC = () => {
+	return (
+		<>
+			<Level name="Full" label="Full" />
+			${elements.keyed}
+				<Keyed />
+			</Sequence>
+			<Sequence name="Clipped" from={-20} durationInFrames={80} layout="none">
+				${elements.inner}
+					<div>Inner</div>
+				</Sequence>
+			</Sequence>
+			<Series>
+				<Series.Sequence name="One" durationInFrames={30} layout="none">
+					<div>One</div>
+				</Series.Sequence>
+				${elements.two}
+					<div>Two</div>
+				</Series.Sequence>
+			</Series>
+			<TransitionSeries>
+				<TransitionSeries.Sequence name="First" durationInFrames={40}>
+					<div>First</div>
+				</TransitionSeries.Sequence>
+				<TransitionSeries.Transition presentation={fade()} timing={linearTiming({durationInFrames: 10})} />
+				${elements.second}
+					<div>Second</div>
+				</TransitionSeries.Sequence>
+			</TransitionSeries>
+		</>
+	);
+};
+`;
+	const source = getSource(tags);
+	const studio = await openLayers(page, source, 70);
+	const keyed = clip(studio, 'Keyed');
+	const inner = clip(studio, 'Inner');
+	const two = clip(studio, 'Two');
+	const second = clip(studio, 'Second');
+	const layers = [keyed, inner, clip(studio, 'One'), two, second];
+	const expectClips = (expected: [number, number][]) =>
+		expect.poll(() => readClips(studio, layers)).toEqual(expected);
+	const expectLevel = (level: number) =>
+		expect(
+			studio.getByText(`Keyed child: ${level}`, {exact: true}),
+		).toBeVisible();
+	const keyedSelected = studio.getByText('<Sequence>', {exact: true});
+
+	await expectClips([
+		[40, 40],
+		[-2, 32],
+		[0, 30],
+		[30, 30],
+		[30, 40],
+	]);
+	await expectLevel(30);
+
+	await test.step('a keyframe that depends on the duration is a minimum', async () => {
+		await keyed.click();
+		await keyed.hover();
+		await expect(keyedSelected).toBeVisible();
+		await expect(async () => {
+			const dragBy = await startTrimAtStart(page, studio, keyed);
+			try {
+				await dragBy(10);
+				await expect.poll(() => readClips(studio, [keyed])).toEqual([[50, 30]]);
+				await expectLevel(60);
+				await expect
+					.poll(() => readEdgeColors(studio, 'left'))
+					.toEqual([greenAtStart]);
+				await dragBy(30);
+				await expect
+					.poll(() => readTooltip(studio), {timeout: 2000})
+					.toBe('Keyframe constraint\n+00:00.19\n00:01.29');
+			} catch (error) {
+				await page.keyboard.press('Escape');
+				await page.mouse.up();
+				throw error;
+			}
+		}).toPass({timeout: 10_000});
+		await expect
+			.poll(() => readEdgeColors(studio, 'left'))
+			.toEqual([redAtStart]);
+		await expect.poll(() => readClips(studio, [keyed])).toEqual([[59, 21]]);
+		await expectLevel(600);
+		expect(await readSource(page)).toBe(source);
+		await page.mouse.up();
+		await expect
+			.poll(() => readSource(page))
+			.toBe(getSource({...tags, keyed: trimmed.keyed}));
+		await expect.poll(() => readClips(studio, [keyed])).toEqual([[59, 21]]);
+		await expectLevel(600);
+	});
+
+	await test.step('the start of the source is a minimum', async () => {
+		const dragBy = await startTrimAtStart(page, studio, keyed);
+		await dragBy(-30);
+		await expect.poll(() => readClips(studio, [keyed])).toEqual([[40, 40]]);
+		await expect.poll(() => readTooltip(studio)).toBe('−00:00.19\n00:01.10');
+		await expectLevel(30);
+		await page.mouse.up();
+		await expect.poll(() => readSource(page)).toBe(source);
+		await expectLevel(30);
+	});
+
+	await test.step('the visible start of the parent is a minimum', async () => {
+		const dragBy = await startTrimAtStart(page, studio, inner);
+		await dragBy(-10);
+		await expect.poll(() => readTooltip(studio)).toBe('00:00.00\n00:00.00');
+		await expect.poll(() => readClips(studio, [inner])).toEqual([[-2, 32]]);
+		await dragBy(10);
+		await expect.poll(() => readTooltip(studio)).toBe('+00:00.10\n00:00.10');
+		await expect.poll(() => readClips(studio, [inner])).toEqual([[10, 20]]);
+		await page.mouse.up();
+		await expect
+			.poll(() => readSource(page))
+			.toBe(getSource({...tags, inner: trimmed.inner}));
+		await expect(keyedSelected).toBeVisible();
+	});
+
+	await test.step('a selected clip in a Series is trimmed alone and keeps its start', async () => {
+		await two.click({modifiers: ['ControlOrMeta']});
+		const bothSelected = studio.getByText('2 sequences selected', {
+			exact: true,
+		});
+		await expect(bothSelected).toBeVisible();
+		const dragTwoBy = await startTrimAtStart(page, studio, two);
+		await dragTwoBy(10);
+		await expect.poll(() => readTooltip(studio)).toBe('+00:00.10\n00:01.00');
+		await expectClips([
+			[40, 40],
+			[10, 20],
+			[0, 30],
+			[30, 20],
+			[30, 40],
+		]);
+		await page.mouse.up();
+		await expect
+			.poll(() => readSource(page))
+			.toBe(getSource({...tags, inner: trimmed.inner, two: trimmed.two}));
+		await expect(bothSelected).toBeVisible();
+	});
+
+	await test.step('a TransitionSeries clip stops at its transition and is selected', async () => {
+		const dragSecondBy = await startTrimAtStart(page, studio, second);
+		await dragSecondBy(40);
+		await expect
+			.poll(() => readTooltip(studio))
+			.toBe('Transition limit\n+00:01.00\n00:01.10');
+		await expect.poll(() => readClips(studio, [second])).toEqual([[30, 10]]);
+		await page.mouse.up();
+		await expect
+			.poll(() => readSource(page))
+			.toBe(getSource({...trimmed, keyed: tags.keyed}));
+		await expectClips([
+			[40, 40],
+			[10, 20],
+			[0, 30],
+			[30, 20],
+			[30, 10],
+		]);
+		await expect(
+			studio.getByText('<TransitionSeries.Sequence>', {exact: true}),
+		).toBeVisible();
 	});
 });
