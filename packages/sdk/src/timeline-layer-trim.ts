@@ -1,5 +1,7 @@
 import {stringifySequenceSubscriptionKey} from '@remotion/studio-shared';
 import type {
+	CanUpdateSequencePropSource,
+	CanUpdateSequencePropsResponseTrue,
 	InteractivitySchema,
 	PlaybackRate,
 	PropStatuses,
@@ -8,6 +10,7 @@ import type {
 } from 'remotion';
 import {Internals} from 'remotion';
 import {NoReactInternals} from 'remotion/no-react';
+import type {EditorOptimisticValuesSetOptions} from './editor-controller';
 import {findEditorLayers} from './find-layers';
 import {getTimelineSequenceNaturalDuration} from './get-timeline-sequence-natural-duration';
 import type {
@@ -23,7 +26,11 @@ import {
 	getEditorSequenceSelectionKey,
 	type EditorSelectionItem,
 } from './selection';
-import {getEditorSequenceActions} from './sequence-actions';
+import {
+	getTimelineLayerTrimEndReason,
+	type TimelineLayerTrimReason,
+} from './sequence-actions';
+import type {EditorSequencePropChange} from './sequence-props-change';
 import {
 	getParentClock,
 	toCompositionDelta,
@@ -32,10 +39,10 @@ import {
 } from './timeline-drag-clock';
 import {
 	getTimelineTrimLimitReason,
-	getVisibleTimelineTrimLimitReason,
 	type TimelineTrimLimitReason,
 } from './timeline-trim-limit-reason';
 
+/** The length of a video or audio layer and how far its end can go, in frames of the composition. */
 export type TimelineSequenceMediaDurationDragLimits = {
 	readonly initialDuration: number;
 	readonly maximumDuration: number;
@@ -69,20 +76,13 @@ export type TimelineSequenceDurationDragTarget =
 			readonly initiallyExplicit: boolean;
 	  });
 
-export type TimelineSequenceDurationDragChange = {
+type TimelineSequenceDurationDragChange = {
 	fileName: string;
 	nodePath: SequencePropsSubscriptionKey;
 	fieldKey: string;
 	value: unknown;
 	defaultValue: string | null;
 	schema: InteractivitySchema;
-};
-
-export type TimelineSequenceDurationDragPreviewValue = {
-	readonly nodePath: SequencePropsSubscriptionKey;
-	readonly key: string;
-	readonly value: number;
-	readonly initialValue: number | null;
 };
 
 export const getTimelineSequenceEndField = ({
@@ -129,7 +129,7 @@ export const getTimelineSequenceDurationDragValue = ({
 		Math.max(minimumDuration, initialDuration + deltaFrames),
 	);
 
-export const getTimelineSequenceDurationDragChanges = ({
+const getTimelineSequenceDurationDragChanges = ({
 	targets,
 	deltaFrames,
 }: {
@@ -172,10 +172,16 @@ export const getTimelineSequenceDurationDragChanges = ({
 	});
 };
 
-export const getTimelineSequenceDurationDragTargets = ({
+type TimelineSequenceEndTrimTarget = {
+	readonly target: TimelineSequenceDurationDragTarget;
+	readonly nodePathInfo: SequenceNodePathInfo;
+	/** The end of the layer in the timeline when the trim starts, in frames of the composition. */
+	readonly timelineEnd: number;
+};
+
+const getTimelineSequenceEndTrimTargets = ({
 	draggedNodePathInfo,
-	draggedSequenceMediaDurationDragLimits,
-	selectedSequenceMediaDurationDragLimits,
+	getMediaDurationDragLimits,
 	selectedItems,
 	sequences,
 	tracks,
@@ -184,18 +190,23 @@ export const getTimelineSequenceDurationDragTargets = ({
 	getMediaDurationInSeconds,
 }: {
 	readonly draggedNodePathInfo: SequenceNodePathInfo;
-	readonly draggedSequenceMediaDurationDragLimits: TimelineSequenceMediaDurationDragLimits | null;
-	readonly selectedSequenceMediaDurationDragLimits: ReadonlyMap<
-		string,
-		TimelineSequenceMediaDurationDragLimits | null
-	> | null;
+	readonly getMediaDurationDragLimits:
+		| ((
+				nodePathInfo: SequenceNodePathInfo,
+		  ) => TimelineSequenceMediaDurationDragLimits | null)
+		| null;
 	readonly selectedItems: readonly EditorSelectionItem[];
-	readonly sequences: TSequence[];
+	readonly sequences: readonly TSequence[];
 	readonly tracks: readonly EditorLayer[];
 	readonly propStatuses: PropStatuses;
 	readonly timelineDurationInFrames: number;
 	readonly getMediaDurationInSeconds: (src: string) => number | null;
-}): TimelineSequenceDurationDragTarget[] | null => {
+}):
+	| {readonly targets: TimelineSequenceEndTrimTarget[]}
+	| {
+			readonly reason: TimelineLayerTrimReason;
+			readonly nodePathInfo: SequenceNodePathInfo;
+	  } => {
 	const draggedSelectionKey =
 		getEditorSequenceSelectionKey(draggedNodePathInfo);
 	const selectedSequenceItems = selectedItems.filter(
@@ -211,14 +222,14 @@ export const getTimelineSequenceDurationDragTargets = ({
 		draggedItemIsSelected &&
 		selectedSequenceItems.length !== selectedItems.length
 	) {
-		return null;
+		return {reason: 'mixed-selection', nodePathInfo: draggedNodePathInfo};
 	}
 
 	const targetNodePathInfos =
 		draggedItemIsSelected && selectedSequenceItems.length > 1
 			? selectedSequenceItems.map((item) => item.nodePathInfo)
 			: [draggedNodePathInfo];
-	const targets = new Map<string, TimelineSequenceDurationDragTarget>();
+	const targets = new Map<string, TimelineSequenceEndTrimTarget>();
 	const targetTracks = findEditorLayers({
 		layers: tracks,
 		nodePathInfos: targetNodePathInfos,
@@ -230,26 +241,28 @@ export const getTimelineSequenceDurationDragTargets = ({
 			? sequences.find((sequence) => sequence.id === track.sequence.id)
 			: null;
 		if (!track || !track.nodePathInfo || !originalSequence) {
-			return null;
+			return {reason: 'not-linked-to-source', nodePathInfo};
 		}
 
 		const nodePath = track.nodePathInfo.sequenceSubscriptionKey;
-		if (
-			!getEditorSequenceActions({
-				track: {
-					sequence: originalSequence,
-					nodePathInfo: track.nodePathInfo,
-				},
-				propStatuses:
-					Internals.getPropStatusesCtx(propStatuses, nodePath) ?? null,
-			}).canTrimEnd
-		) {
-			return null;
+		const trimReason = getTimelineLayerTrimEndReason({
+			track: {
+				sequence: originalSequence,
+				nodePathInfo: track.nodePathInfo,
+			},
+			propStatuses:
+				Internals.getPropStatusesCtx(propStatuses, nodePath) ?? null,
+		});
+		if (trimReason !== null) {
+			return {reason: trimReason, nodePathInfo: track.nodePathInfo};
 		}
 
 		const {controls} = originalSequence;
 		if (!controls) {
-			return null;
+			return {
+				reason: 'not-linked-to-source',
+				nodePathInfo: track.nodePathInfo,
+			};
 		}
 
 		const endField = getTimelineSequenceEndField({
@@ -263,21 +276,21 @@ export const getTimelineSequenceDurationDragTargets = ({
 
 		const key = stringifySequenceSubscriptionKey(nodePath);
 		if (!targets.has(key)) {
-			const selectionKey = getEditorSequenceSelectionKey(nodePathInfo);
 			// A looped media item repeats its source, so its natural length does
 			// not cap the duration.
 			const isMedia =
 				(originalSequence.type === 'audio' ||
 					originalSequence.type === 'video') &&
 				!originalSequence.loopDisplay;
-			const isDraggedSequence = selectionKey === draggedSelectionKey;
-			const mediaDurationDragLimits = isMedia
-				? isDraggedSequence
-					? draggedSequenceMediaDurationDragLimits
-					: (selectedSequenceMediaDurationDragLimits?.get(selectionKey) ?? null)
-				: null;
-			if (isMedia && mediaDurationDragLimits === null) {
-				return null;
+			const mediaDurationDragLimits =
+				isMedia && getMediaDurationDragLimits
+					? getMediaDurationDragLimits(nodePathInfo)
+					: null;
+			if (isMedia && getMediaDurationDragLimits && !mediaDurationDragLimits) {
+				return {
+					reason: 'unknown-media-duration',
+					nodePathInfo: track.nodePathInfo,
+				};
 			}
 
 			const timingLimits = getTimelineSequenceTimingLimits({
@@ -360,110 +373,324 @@ export const getTimelineSequenceDurationDragTargets = ({
 			);
 
 			targets.set(key, {
-				parentPlaybackRate: getParentClock(track, visibleEnd),
-				fileName: nodePath.absolutePath,
-				initialDuration,
-				maximumDuration,
-				minimumDurationReason: timingLimits.limitReasons.minimumDuration,
-				maximumDurationReason: getTimelineTrimLimitReason(maximumDuration, [
-					[
-						timingLimits.maximumDuration,
-						timingLimits.limitReasons.maximumDuration,
-					],
-					[mediaMaximumDuration, 'Source end'],
-					[compositionMaximumDuration, 'Composition edge'],
-					[naturalMaximumDuration, 'Content end'],
-					[parentDurationLimit, 'Parent edge'],
-				]),
-				...(naturalDuration !== null && maximumDuration === naturalDuration
-					? {naturalDuration, initiallyExplicit: !originalSequence.autoDuration}
-					: {}),
-				// Include frames hidden by ancestors and retain one visible timeline frame.
-				minimumDuration,
-				nodePath,
-				schema: controls.schema,
-				endField,
+				nodePathInfo: track.nodePathInfo,
+				timelineEnd: visibleEnd,
+				target: {
+					parentPlaybackRate: getParentClock(track, visibleEnd),
+					fileName: nodePath.absolutePath,
+					initialDuration,
+					maximumDuration,
+					minimumDurationReason: timingLimits.limitReasons.minimumDuration,
+					maximumDurationReason: getTimelineTrimLimitReason(maximumDuration, [
+						[
+							timingLimits.maximumDuration,
+							timingLimits.limitReasons.maximumDuration,
+						],
+						[mediaMaximumDuration, 'source-end'],
+						[compositionMaximumDuration, 'composition-edge'],
+						[naturalMaximumDuration, 'content-end'],
+						[parentDurationLimit, 'parent-edge'],
+					]),
+					...(naturalDuration !== null && maximumDuration === naturalDuration
+						? {
+								naturalDuration,
+								initiallyExplicit: !originalSequence.autoDuration,
+							}
+						: {}),
+					// Include frames hidden by ancestors and retain one visible timeline frame.
+					minimumDuration,
+					nodePath,
+					schema: controls.schema,
+					endField,
+				},
 			});
 		}
 	}
 
-	return [...targets.values()];
+	return {targets: [...targets.values()]};
 };
 
-export const getTimelineSequenceDurationDragPreview = ({
-	targets,
-	deltaFrames,
+export const getTimelineSequenceDurationDragTargets = ({
+	draggedNodePathInfo,
+	draggedSequenceMediaDurationDragLimits,
+	selectedSequenceMediaDurationDragLimits,
+	...options
 }: {
-	readonly targets: readonly TimelineSequenceDurationDragTarget[];
-	readonly deltaFrames: number;
-}): {
-	readonly values: TimelineSequenceDurationDragPreviewValue[];
-	readonly limitReason: TimelineTrimLimitReason | null;
-} => {
-	const values: TimelineSequenceDurationDragPreviewValue[] = [];
-	let limitReason: TimelineTrimLimitReason | null = null;
-	for (const target of targets) {
-		const previewValue = getTimelineSequenceDurationDragValue({
+	readonly draggedNodePathInfo: SequenceNodePathInfo;
+	readonly draggedSequenceMediaDurationDragLimits: TimelineSequenceMediaDurationDragLimits | null;
+	readonly selectedSequenceMediaDurationDragLimits: ReadonlyMap<
+		string,
+		TimelineSequenceMediaDurationDragLimits | null
+	> | null;
+	readonly selectedItems: readonly EditorSelectionItem[];
+	readonly sequences: readonly TSequence[];
+	readonly tracks: readonly EditorLayer[];
+	readonly propStatuses: PropStatuses;
+	readonly timelineDurationInFrames: number;
+	readonly getMediaDurationInSeconds: (src: string) => number | null;
+}): TimelineSequenceDurationDragTarget[] | null => {
+	const draggedSelectionKey =
+		getEditorSequenceSelectionKey(draggedNodePathInfo);
+	const result = getTimelineSequenceEndTrimTargets({
+		...options,
+		draggedNodePathInfo,
+		getMediaDurationDragLimits: (nodePathInfo) => {
+			const selectionKey = getEditorSequenceSelectionKey(nodePathInfo);
+			return selectionKey === draggedSelectionKey
+				? draggedSequenceMediaDurationDragLimits
+				: (selectedSequenceMediaDurationDragLimits?.get(selectionKey) ?? null);
+		},
+	});
+	return 'reason' in result ? null : result.targets.map(({target}) => target);
+};
+
+type TimelineLayerTrimValue = EditorOptimisticValuesSetOptions & {
+	readonly value: {readonly type: 'static'; readonly value: number};
+};
+
+/** Where the end of the trimmed layers is for one position of the pointer. Plain data. */
+export type TimelineLayerTrimResult = {
+	/** How far the end of the dragged layer moves, in composition frames, after the limits. */
+	readonly delta: number;
+	/** The composition frame where the dragged layer ends if it stops at the end of its content. */
+	readonly snapFrame: number | null;
+	/** Why layers stop, in the order of the layers. Each layer adds its minimum reason, then its maximum reason. */
+	readonly limitReasons: readonly TimelineTrimLimitReason[];
+	/** The values to preview, for `controller.optimisticValues.set()`. One per layer. */
+	readonly optimisticValues: readonly TimelineLayerTrimValue[];
+	readonly propChanges: readonly (EditorSequencePropChange & {
+		readonly type: 'static';
+	})[];
+};
+
+export type TimelineLayerTrim =
+	| {
+			readonly canTrim: true;
+			/** The source nodes whose `durationInFrames` prop changes. */
+			readonly nodePathInfos: readonly SequenceNodePathInfo[];
+			/** The values when the trim starts, in the order of `optimisticValues`. */
+			readonly initialValues: readonly TimelineLayerTrimValue[];
+			readonly getResult: (options: {
+				/** The requested movement of the edge in composition frames. */
+				readonly delta: number;
+			}) => TimelineLayerTrimResult;
+	  }
+	| {
+			readonly canTrim: false;
+			/** Why the layers cannot be trimmed. The application writes the text. */
+			readonly reason: TimelineLayerTrimReason;
+			/** The layer that cannot be trimmed. */
+			readonly nodePathInfo: SequenceNodePathInfo;
+	  };
+
+/**
+ * Trims the end of a layer, or of all selected layers if it is one of them.
+ * Call it when a drag starts, and `getResult()` for every position of the pointer.
+ */
+export const getTimelineLayerTrim = ({
+	edge,
+	layers,
+	sequences,
+	draggedNodePathInfo,
+	selectedItems,
+	compositionDurationInFrames,
+	getSourceStatus,
+	getMediaDurationInSeconds,
+	getMediaDurationDragLimits,
+}: {
+	/** The edge that is dragged. */
+	readonly edge: 'end';
+	readonly layers: readonly EditorLayer[];
+	readonly sequences: readonly TSequence[];
+	readonly draggedNodePathInfo: SequenceNodePathInfo;
+	readonly selectedItems: readonly EditorSelectionItem[];
+	readonly compositionDurationInFrames: number;
+	/**
+	 * How a layer is written in the source, as `getNodeProps()` from @remotion/codemods reports it.
+	 * Called for the trimmed layers and the layers nested in them.
+	 */
+	readonly getSourceStatus: (options: {
+		readonly nodePathInfo: SequenceNodePathInfo;
+		readonly sequence: TSequence;
+		/** The names of all props that the layer has a control for. */
+		readonly keys: string[];
+	}) => {
+		readonly props: Record<string, CanUpdateSequencePropSource>;
+		readonly durationDependentKeyframes: CanUpdateSequencePropsResponseTrue['durationDependentKeyframes'];
+	} | null;
+	readonly getMediaDurationInSeconds: (src: string) => number | null;
+	/** `null` if the application does not know the length of media. Media layers are then trimmed like other layers. */
+	readonly getMediaDurationDragLimits:
+		| ((
+				nodePathInfo: SequenceNodePathInfo,
+		  ) => TimelineSequenceMediaDurationDragLimits | null)
+		| null;
+}): TimelineLayerTrim => {
+	if (edge !== 'end') {
+		throw new Error(`Unsupported edge: ${JSON.stringify(edge)}`);
+	}
+
+	const sequencesById = new Map(
+		sequences.map((sequence) => [sequence.id, sequence]),
+	);
+	const trimmedSequenceIds = new Set(
+		findEditorLayers({
+			layers,
+			nodePathInfos: [
+				draggedNodePathInfo,
+				...selectedItems.flatMap((item) =>
+					item.type === 'sequence' ? [item.nodePathInfo] : [],
+				),
+			],
+		}).flatMap((layer) => (layer ? [layer.sequence.id] : [])),
+	);
+	// Keyframes of nested layers can limit the duration.
+	const propStatuses: PropStatuses = {};
+	for (const layer of layers) {
+		let id: string | null = layer.sequence.id;
+		let parentId = layer.sequence.parent;
+		while (id !== null && !trimmedSequenceIds.has(id)) {
+			id = parentId;
+			parentId = id === null ? null : (sequencesById.get(id)?.parent ?? null);
+		}
+
+		const sequence = sequencesById.get(layer.sequence.id);
+		if (id === null || !layer.nodePathInfo || !sequence) {
+			continue;
+		}
+
+		const status = getSourceStatus({
+			nodePathInfo: layer.nodePathInfo,
+			sequence,
+			keys: Object.keys(
+				Internals.getFlatSchemaWithAllKeys(sequence.controls?.schema ?? {}),
+			),
+		});
+		if (status) {
+			propStatuses[
+				Internals.makeSequencePropsSubscriptionKey(
+					layer.nodePathInfo.sequenceSubscriptionKey,
+				)
+			] = {
+				canUpdate: true,
+				props: status.props,
+				effects: [],
+				effectsSource: 'editable',
+				durationDependentKeyframes: status.durationDependentKeyframes,
+			};
+		}
+	}
+
+	const result = getTimelineSequenceEndTrimTargets({
+		draggedNodePathInfo,
+		getMediaDurationDragLimits,
+		selectedItems,
+		sequences,
+		tracks: layers,
+		propStatuses,
+		timelineDurationInFrames: compositionDurationInFrames,
+		getMediaDurationInSeconds,
+	});
+	if ('reason' in result) {
+		return {canTrim: false, ...result};
+	}
+
+	const {targets} = result;
+	const draggedKey = stringifySequenceSubscriptionKey(
+		draggedNodePathInfo.sequenceSubscriptionKey,
+	);
+	const dragged = targets.find(
+		({target}) =>
+			stringifySequenceSubscriptionKey(target.nodePath) === draggedKey,
+	);
+	if (!dragged) {
+		return {
+			canTrim: false,
+			reason: 'not-linked-to-source',
+			nodePathInfo: draggedNodePathInfo,
+		};
+	}
+
+	const toOptimisticValue = (
+		{nodePathInfo, target}: TimelineSequenceEndTrimTarget,
+		durationInFrames: number,
+	): TimelineLayerTrimValue => ({
+		nodePathInfo,
+		effectIndex: null,
+		key: target.endField.fieldKey,
+		value: {
+			type: 'static',
+			value: getTimelineSequenceEndFieldValue({
+				endField: target.endField,
+				durationInFrames,
+			}),
+		},
+	});
+	const getDuration = (
+		target: TimelineSequenceDurationDragTarget,
+		delta: number,
+	) =>
+		getTimelineSequenceDurationDragValue({
 			initialDuration: target.initialDuration,
-			deltaFrames: toParentDelta(target.parentPlaybackRate, deltaFrames),
+			deltaFrames: toParentDelta(target.parentPlaybackRate, delta),
 			maximumDuration: target.maximumDuration,
 			minimumDuration: target.minimumDuration,
 		});
-		if (previewValue === target.minimumDuration)
-			limitReason ??= getVisibleTimelineTrimLimitReason(
-				target.minimumDurationReason,
-			);
-		if (previewValue === target.maximumDuration)
-			limitReason ??= getVisibleTimelineTrimLimitReason(
-				target.maximumDurationReason,
-			);
-
-		values.push({
-			nodePath: target.nodePath,
-			key: target.endField.fieldKey,
-			value: getTimelineSequenceEndFieldValue({
-				endField: target.endField,
-				durationInFrames: previewValue,
-			}),
-			initialValue: getTimelineSequenceEndFieldValue({
-				endField: target.endField,
-				durationInFrames: target.initialDuration,
-			}),
-		});
-	}
-
-	return {values, limitReason};
-};
-
-export const getTimelineSequenceDurationDragEdge = ({
-	draggedTarget,
-	deltaFrames,
-	initialTimelineEdge,
-}: {
-	readonly draggedTarget: TimelineSequenceDurationDragTarget;
-	readonly deltaFrames: number;
-	readonly initialTimelineEdge: number;
-}): {
-	readonly appliedDelta: number;
-	readonly snapFrame: number | null;
-} => {
-	const previewValue = getTimelineSequenceDurationDragValue({
-		initialDuration: draggedTarget.initialDuration,
-		deltaFrames: toParentDelta(draggedTarget.parentPlaybackRate, deltaFrames),
-		maximumDuration: draggedTarget.maximumDuration,
-		minimumDuration: draggedTarget.minimumDuration,
-	});
-	const appliedDelta = toCompositionDelta(
-		draggedTarget.parentPlaybackRate,
-		previewValue - draggedTarget.initialDuration,
-	);
 
 	return {
-		appliedDelta,
-		snapFrame:
-			'naturalDuration' in draggedTarget &&
-			previewValue === draggedTarget.naturalDuration
-				? initialTimelineEdge + appliedDelta
-				: null,
+		canTrim: true,
+		nodePathInfos: targets.map(({nodePathInfo}) => nodePathInfo),
+		initialValues: targets.map((item) =>
+			toOptimisticValue(item, item.target.initialDuration),
+		),
+		getResult: ({delta: requestedDelta}) => {
+			const draggedDuration = getDuration(dragged.target, requestedDelta);
+			const delta = toCompositionDelta(
+				dragged.target.parentPlaybackRate,
+				draggedDuration - dragged.target.initialDuration,
+			);
+			return {
+				delta,
+				snapFrame:
+					'naturalDuration' in dragged.target &&
+					draggedDuration === dragged.target.naturalDuration
+						? dragged.timelineEnd + delta
+						: null,
+				limitReasons: targets.flatMap(({target}) => {
+					const duration = getDuration(target, requestedDelta);
+					return [
+						...(duration === target.minimumDuration
+							? [target.minimumDurationReason]
+							: []),
+						...(duration === target.maximumDuration
+							? [target.maximumDurationReason]
+							: []),
+					];
+				}),
+				optimisticValues: targets.map((item) =>
+					toOptimisticValue(item, getDuration(item.target, requestedDelta)),
+				),
+				propChanges: targets.flatMap(({nodePathInfo, target}) =>
+					getTimelineSequenceDurationDragChanges({
+						targets: [target],
+						deltaFrames: requestedDelta,
+					}).map(
+						({
+							fieldKey,
+							value,
+							defaultValue,
+							schema,
+						}): TimelineLayerTrimResult['propChanges'][number] => ({
+							type: 'static',
+							nodePathInfo,
+							key: fieldKey,
+							value,
+							defaultValue,
+							schema,
+						}),
+					),
+				),
+			};
+		},
 	};
 };

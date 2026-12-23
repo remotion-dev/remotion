@@ -115,10 +115,7 @@ export {
 	getTrimPlaybackRate,
 } from './get-timeline-sequence-timing-limits';
 export type {TimelineSequenceTimingLimits} from './get-timeline-sequence-timing-limits';
-export {
-	getTimelineTrimLimitReason,
-	getVisibleTimelineTrimLimitReason,
-} from './timeline-trim-limit-reason';
+export {getTimelineTrimLimitReason} from './timeline-trim-limit-reason';
 export type {TimelineTrimLimitReason} from './timeline-trim-limit-reason';
 export {
 	getParentClock,
@@ -126,9 +123,6 @@ export {
 	toParentDelta,
 } from './timeline-drag-clock';
 export {
-	getTimelineSequenceDurationDragChanges,
-	getTimelineSequenceDurationDragEdge,
-	getTimelineSequenceDurationDragPreview,
 	getTimelineSequenceDurationDragTargets,
 	getTimelineSequenceDurationDragValue,
 	getTimelineSequenceEndFieldValue,

@@ -2,6 +2,7 @@ import {beforeEach, expect, test} from 'bun:test';
 import {
 	EditorInternals,
 	getTimelineCopy,
+	getTimelineLayerTrim,
 	getTimelinePaste,
 } from '@remotion/sdk';
 import {
@@ -156,7 +157,6 @@ beforeEach(() => {
 });
 
 const {
-	getTimelineSequenceDurationDragChanges,
 	getTimelineSequenceDurationDragTargets,
 	isCascadingSequence,
 	isTimelineSequenceDurationDraggable,
@@ -1901,12 +1901,33 @@ test('TransitionSeries.Sequence resize clamps to adjacent transition durations',
 	});
 
 	expect(durationTargets?.[0].minimumDuration).toBe(12);
-	expect(
-		getTimelineSequenceDurationDragChanges({
-			targets: durationTargets ?? [],
-			deltaFrames: -100,
-		})[0].value,
-	).toBe(12);
+	const trim = getTimelineLayerTrim({
+		edge: 'end',
+		layers: calculate({
+			sequences,
+			overrideIdsToNodePaths,
+		}).tracks,
+		sequences,
+		draggedNodePathInfo: nodePathInfo,
+		selectedItems,
+		compositionDurationInFrames: 1000,
+		getSourceStatus: ({nodePathInfo: info}) => {
+			const status =
+				propStatuses[
+					Internals.makeSequencePropsSubscriptionKey(
+						info.sequenceSubscriptionKey,
+					)
+				];
+			return status?.canUpdate ? status : null;
+		},
+		getMediaDurationInSeconds: () => null,
+		getMediaDurationDragLimits: () => null,
+	});
+	if (!trim.canTrim) throw new Error(`Expected a trim, got ${trim.reason}`);
+	expect(trim.getResult({delta: -100}).propChanges[0].value).toBe(12);
+	expect(trim.getResult({delta: -100}).limitReasons).toEqual([
+		'transition-limit',
+	]);
 
 	const leftEdgeTargets = getTimelineSequenceLeftEdgeDragTargets({
 		draggedNodePathInfo: nodePathInfo,
