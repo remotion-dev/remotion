@@ -24,6 +24,7 @@ import type {LogLevel} from '../log-level';
 import {ChromeMode} from '../options/chrome-mode';
 import type {DownloadBrowserProgressFn} from '../options/on-browser-download';
 import {acquireBrowserDownloadLock} from './browser-download-lock';
+import {REMOTION_CHROME_VERSION} from './chrome-version';
 import {extractZipArchive} from './extract-zip-archive';
 import {
 	getChromeDownloadUrl,
@@ -119,7 +120,7 @@ export const getExpectedVersion = ({
 		chromeMode === 'headless-shell' &&
 		downloadUrl.startsWith('https://remotion.media/')
 	) {
-		return `${TESTED_VERSION}-remotion-v3`;
+		return REMOTION_CHROME_VERSION;
 	}
 
 	return TESTED_VERSION;

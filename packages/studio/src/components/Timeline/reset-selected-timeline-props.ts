@@ -263,6 +263,24 @@ export const resetSelectedTimelineProps = ({
 	);
 
 	const resetPromises: Promise<void>[] = [];
+	let effectChangesSaved = false;
+	const effectChanges = effectPropTargets.flatMap((target) =>
+		target.updates.map((update) => {
+			const {fieldKey, value, defaultValue} = propUpdateToSaveChange(
+				update,
+				null,
+			);
+			return {
+				fileName: target.fileName,
+				nodePath: target.nodePath,
+				effectIndex: target.effectIndex,
+				fieldKey,
+				value,
+				defaultValue,
+				schema: target.schema,
+			};
+		}),
+	);
 
 	if (sequencePropTargets.length > 0) {
 		const changes = [
@@ -286,13 +304,16 @@ export const resetSelectedTimelineProps = ({
 			).values(),
 		];
 		const options = {
+			effectChanges: effectChanges.length > 0 ? effectChanges : null,
 			addedKeyframes: null,
 			movedKeyframes: null,
 			clientId,
 			actionLabel:
-				sequencePropTargets.length > 1
-					? 'Reset selected sequence props'
-					: 'Reset sequence prop',
+				effectChanges.length > 0
+					? 'Reset selected props'
+					: sequencePropTargets.length > 1
+						? 'Reset selected sequence props'
+						: 'Reset sequence prop',
 		};
 		if (changes.some((change) => change.sourceEdit?.type === 'playback-rate')) {
 			const preview = takePreview();
@@ -310,6 +331,7 @@ export const resetSelectedTimelineProps = ({
 			if (retiming === null) {
 				preview.cancel();
 			} else {
+				effectChangesSaved = true;
 				for (const change of changes)
 					preview.setDragOverrides(
 						change.nodePath,
@@ -344,33 +366,20 @@ export const resetSelectedTimelineProps = ({
 				);
 			}
 		} else {
+			effectChangesSaved = true;
 			resetPromises.push(
 				saveSequenceProps({...options, changes, setPropStatuses}),
 			);
 		}
 	}
 
-	if (effectPropTargets.length > 0) {
+	if (!effectChangesSaved && effectChanges.length > 0) {
 		resetPromises.push(
 			saveMultipleEffectProps({
-				changes: effectPropTargets.flatMap((target) =>
-					target.updates.map((update) => {
-						const {fieldKey, value, defaultValue} = propUpdateToSaveChange(
-							update,
-							null,
-						);
-						return {
-							type: 'value',
-							fileName: target.fileName,
-							nodePath: target.nodePath,
-							effectIndex: target.effectIndex,
-							fieldKey,
-							value,
-							defaultValue,
-							schema: target.schema,
-						};
-					}),
-				),
+				changes: effectChanges.map((change) => ({
+					type: 'value',
+					...change,
+				})),
 				setPropStatuses,
 				clientId,
 				actionLabel:

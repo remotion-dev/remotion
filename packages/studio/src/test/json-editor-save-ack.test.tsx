@@ -113,6 +113,16 @@ test('keeps a later invalid JSON draft when its preceding save is acknowledged',
 	expect(editor.onSave).toHaveBeenCalledTimes(1);
 });
 
+test('saves a value changed back to the props registered in code', async () => {
+	const editor = await renderEditor();
+	editor.edit(JSON.stringify({title: 'saved', delay: 1}));
+	fireEvent.blur(editor.textarea);
+	editor.acknowledge({title: 'saved', delay: 1});
+	editor.edit(JSON.stringify({title: 'initial', delay: 1}));
+	fireEvent.blur(editor.textarea);
+	expect(editor.onSave).toHaveBeenCalledTimes(2);
+});
+
 test('keeps schema-invalid JSON when unchanged saved props arrive', async () => {
 	const editor = await renderEditor();
 	const draft = JSON.stringify({title: 'draft', delay: -1});

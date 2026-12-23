@@ -67,6 +67,18 @@ export const TimelineTransformOriginField: React.FC<{
 	);
 	const show3D = transform3DMode || (parsedZ !== null && parsedZ.value !== 0);
 
+	const saved = useMemo(
+		() => parseTransformOrigin(propStatus.codeValue ?? '50% 50%'),
+		[propStatus.codeValue],
+	);
+	const savedPercent = useMemo(
+		() => (saved === null ? null : parsedTransformOriginToPercent(saved)),
+		[saved],
+	);
+	const savedZ = saved?.z ?? null;
+	const savedZValue =
+		savedZ === null ? 0 : (parseTransformOriginZ(savedZ)?.value ?? 0);
+
 	const configuredStep =
 		field.fieldSchema.type === 'transform-origin'
 			? field.fieldSchema.step
@@ -139,9 +151,13 @@ export const TimelineTransformOriginField: React.FC<{
 			}
 
 			const currentY = dragY ?? percent[1];
-			const value = serialize(newVal, currentY);
-			if (value !== propStatus.codeValue) {
-				finishEdit(onSave(value), () => {
+			if (
+				savedPercent === null ||
+				newVal !== savedPercent[0] ||
+				currentY !== savedPercent[1] ||
+				(parsed?.z ?? null) !== savedZ
+			) {
+				finishEdit(onSave(serialize(newVal, currentY)), () => {
 					setDragX(null);
 					onDragEnd('commit');
 				});
@@ -154,8 +170,10 @@ export const TimelineTransformOriginField: React.FC<{
 			dragY,
 			onDragEnd,
 			onSave,
+			parsed?.z,
 			percent,
-			propStatus.codeValue,
+			savedPercent,
+			savedZ,
 			serialize,
 			markEdit,
 			finishEdit,
@@ -214,9 +232,13 @@ export const TimelineTransformOriginField: React.FC<{
 			}
 
 			const currentX = dragX ?? percent[0];
-			const value = serialize(currentX, newVal);
-			if (value !== propStatus.codeValue) {
-				finishEdit(onSave(value), () => {
+			if (
+				savedPercent === null ||
+				currentX !== savedPercent[0] ||
+				newVal !== savedPercent[1] ||
+				(parsed?.z ?? null) !== savedZ
+			) {
+				finishEdit(onSave(serialize(currentX, newVal)), () => {
 					setDragY(null);
 					onDragEnd('commit');
 				});
@@ -229,8 +251,10 @@ export const TimelineTransformOriginField: React.FC<{
 			dragX,
 			onDragEnd,
 			onSave,
+			parsed?.z,
 			percent,
-			propStatus.codeValue,
+			savedPercent,
+			savedZ,
 			serialize,
 			markEdit,
 			finishEdit,
@@ -289,16 +313,21 @@ export const TimelineTransformOriginField: React.FC<{
 				return;
 			}
 
-			const value = serialize(
-				dragX ?? percent[0],
-				dragY ?? percent[1],
-				serializeZ(newVal),
-			);
-			if (value !== propStatus.codeValue) {
-				finishEdit(onSave(value), () => {
-					setDragZ(null);
-					onDragEnd('commit');
-				});
+			const currentX = dragX ?? percent[0];
+			const currentY = dragY ?? percent[1];
+			if (
+				savedPercent === null ||
+				currentX !== savedPercent[0] ||
+				currentY !== savedPercent[1] ||
+				newVal !== savedZValue
+			) {
+				finishEdit(
+					onSave(serialize(currentX, currentY, serializeZ(newVal))),
+					() => {
+						setDragZ(null);
+						onDragEnd('commit');
+					},
+				);
 			} else {
 				setDragZ(null);
 				onDragEnd('cancel');
@@ -310,7 +339,8 @@ export const TimelineTransformOriginField: React.FC<{
 			onDragEnd,
 			onSave,
 			percent,
-			propStatus.codeValue,
+			savedPercent,
+			savedZValue,
 			serialize,
 			serializeZ,
 			markEdit,

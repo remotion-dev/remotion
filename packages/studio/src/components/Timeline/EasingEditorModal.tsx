@@ -382,7 +382,10 @@ export const EasingPresetPreview: React.FC<{
 const pointFromBezier = (bezier: CubicBezierTuple, handle: HandleIndex) => {
 	const x = handle === 0 ? bezier[0] : bezier[2];
 	const y = handle === 0 ? bezier[1] : bezier[3];
-	return {x: xToSvg(x), y: yToSvg(y)};
+	return {
+		x: xToSvg(clamp(x, 0, 1)),
+		y: yToSvg(clamp(y, Y_MIN, Y_MAX)),
+	};
 };
 
 const getEasingGraphLabelWidth = (label: string) => {
@@ -575,6 +578,10 @@ export const EasingCurveEditor: React.FC<{
 	const [spring, setSpring] = useState(
 		() => getTimelineKeyframeEasingFields(initialEasing).spring,
 	);
+	const initialBezier = useMemo(
+		() => getTimelineKeyframeEasingFields(initialEasing).bezier,
+		[initialEasing],
+	);
 	const bezierRef = useRef(bezier);
 	const springRef = useRef(spring);
 	const stopPointerSession = useRef<(() => void) | null>(null);
@@ -604,17 +611,9 @@ export const EasingCurveEditor: React.FC<{
 
 	const setBezierAndPreview = useCallback(
 		(nextBezier: CubicBezierTuple) => {
-			const [x1, y1, x2, y2] = nextBezier;
-			const sanitized = getTimelineKeyframeEasingFields({
-				type: 'bezier',
-				x1,
-				y1,
-				x2,
-				y2,
-			}).bezier;
-			bezierRef.current = sanitized;
-			setBezier(sanitized);
-			return applyLiveEasing(serializeBezier(sanitized));
+			bezierRef.current = nextBezier;
+			setBezier(nextBezier);
+			return applyLiveEasing(serializeBezier(nextBezier));
 		},
 		[applyLiveEasing],
 	);
@@ -646,7 +645,11 @@ export const EasingCurveEditor: React.FC<{
 						? 2
 						: 3;
 			next[index] =
-				coordinate === 'x' ? clamp(value, 0, 1) : clamp(value, Y_MIN, Y_MAX);
+				value === next[index]
+					? value
+					: coordinate === 'x'
+						? clamp(value, 0, 1)
+						: clamp(value, Y_MIN, Y_MAX);
 			setBezierAndPreview(next);
 
 			if (commit) {
@@ -670,6 +673,16 @@ export const EasingCurveEditor: React.FC<{
 		},
 		[commitEasing, setSpringAndPreview],
 	);
+
+	const cancelNumberChange = useCallback(() => {
+		const {bezier: committedBezier, spring: committedSpring} =
+			getTimelineKeyframeEasingFields(initialEasing);
+		bezierRef.current = committedBezier;
+		springRef.current = committedSpring;
+		setBezier(committedBezier);
+		setSpring(committedSpring);
+		cancelPreview();
+	}, [cancelPreview, initialEasing]);
 
 	const setOvershootClamping = useCallback(() => {
 		const next = {
@@ -1045,7 +1058,7 @@ export const EasingCurveEditor: React.FC<{
 							<div style={coordinateInputWrapper}>
 								<InputDragger
 									name="X1"
-									onValueChangeCancel={null}
+									onValueChangeCancel={cancelNumberChange}
 									type="number"
 									value={bezier[0]}
 									status="ok"
@@ -1070,7 +1083,7 @@ export const EasingCurveEditor: React.FC<{
 							<div style={coordinateInputWrapper}>
 								<InputDragger
 									name="Y1"
-									onValueChangeCancel={null}
+									onValueChangeCancel={cancelNumberChange}
 									type="number"
 									value={bezier[1]}
 									status="ok"
@@ -1079,8 +1092,8 @@ export const EasingCurveEditor: React.FC<{
 										setCoordinate(0, 'y', value, true)
 									}
 									onTextChange={() => undefined}
-									min={Y_MIN}
-									max={Y_MAX}
+									min={Math.min(Y_MIN, initialBezier[1])}
+									max={Math.max(Y_MAX, initialBezier[1])}
 									step={0.01}
 									formatter={formatNumber}
 									rightAlign={false}
@@ -1095,7 +1108,7 @@ export const EasingCurveEditor: React.FC<{
 							<div style={coordinateInputWrapper}>
 								<InputDragger
 									name="X2"
-									onValueChangeCancel={null}
+									onValueChangeCancel={cancelNumberChange}
 									type="number"
 									value={bezier[2]}
 									status="ok"
@@ -1120,7 +1133,7 @@ export const EasingCurveEditor: React.FC<{
 							<div style={coordinateInputWrapper}>
 								<InputDragger
 									name="Y2"
-									onValueChangeCancel={null}
+									onValueChangeCancel={cancelNumberChange}
 									type="number"
 									value={bezier[3]}
 									status="ok"
@@ -1129,8 +1142,8 @@ export const EasingCurveEditor: React.FC<{
 										setCoordinate(1, 'y', value, true)
 									}
 									onTextChange={() => undefined}
-									min={Y_MIN}
-									max={Y_MAX}
+									min={Math.min(Y_MIN, initialBezier[3])}
+									max={Math.max(Y_MAX, initialBezier[3])}
 									step={0.01}
 									formatter={formatNumber}
 									rightAlign={false}
@@ -1171,7 +1184,7 @@ export const EasingCurveEditor: React.FC<{
 							<div style={coordinateInputWrapper}>
 								<InputDragger
 									name="Damping"
-									onValueChangeCancel={null}
+									onValueChangeCancel={cancelNumberChange}
 									type="number"
 									value={spring.damping}
 									status="ok"
@@ -1199,7 +1212,7 @@ export const EasingCurveEditor: React.FC<{
 							<div style={coordinateInputWrapper}>
 								<InputDragger
 									name="Mass"
-									onValueChangeCancel={null}
+									onValueChangeCancel={cancelNumberChange}
 									type="number"
 									value={spring.mass}
 									status="ok"
@@ -1227,7 +1240,7 @@ export const EasingCurveEditor: React.FC<{
 							<div style={coordinateInputWrapper}>
 								<InputDragger
 									name="Stiffness"
-									onValueChangeCancel={null}
+									onValueChangeCancel={cancelNumberChange}
 									type="number"
 									value={spring.stiffness}
 									status="ok"
@@ -1255,7 +1268,7 @@ export const EasingCurveEditor: React.FC<{
 							<div style={coordinateInputWrapper}>
 								<InputDragger
 									name="Rest threshold"
-									onValueChangeCancel={null}
+									onValueChangeCancel={cancelNumberChange}
 									type="number"
 									value={
 										spring.durationRestThreshold ??

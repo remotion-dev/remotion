@@ -92,6 +92,12 @@ test('a persistent composition observer updates metadata without resetting the P
 		}
 
 		expect(first.durationInFrames).toBe(120);
+		expect(first.metadataSource).toEqual({
+			width: 'composition',
+			height: 'composition',
+			fps: 'composition',
+			durationInFrames: 'calculate-metadata',
+		});
 		expect(first.schema).toBe(schema);
 		const player = render(renderPlayer(first));
 		fireEvent.click(
@@ -318,6 +324,12 @@ test('isolated registerRoot bundles resolve real compositions and play their cal
 		suffix: 'from defaults',
 	});
 	expect(first.fps).toBe(24);
+	expect(first.metadataSource).toEqual({
+		width: 'calculate-metadata',
+		height: 'calculate-metadata',
+		fps: 'calculate-metadata',
+		durationInFrames: 'calculate-metadata',
+	});
 	expect(first.schema).toMatchObject({_def: {typeName: 'ZodObject'}});
 	expect(Internals.getRoot()).toBe(hostRoot);
 	expect(Internals.compositionsRef.current).toBe(hostCompositions);
@@ -639,6 +651,12 @@ test('aborting suspended roots and pending metadata cleans up and permits anothe
 		width: 320,
 		props: {title: 'Recovered'},
 		schema: null,
+		metadataSource: {
+			width: 'composition',
+			height: 'composition',
+			fps: 'composition',
+			durationInFrames: 'composition',
+		},
 	});
 	expect(document.body.childElementCount).toBe(hostContainers);
 });

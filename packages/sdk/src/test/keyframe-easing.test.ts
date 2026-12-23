@@ -29,6 +29,7 @@ test('easing segments connect adjacent display keyframes', () => {
 		clamping: {left: 'extend', right: 'extend'},
 		posterize: undefined,
 		output: undefined,
+		outputType: null,
 	};
 
 	expect(getKeyframeSegments(getTimelineKeyframes(status, 30))).toEqual([
@@ -53,6 +54,7 @@ const keyframedStatus = (
 	clamping: {left: 'extend', right: 'extend'},
 	posterize: undefined,
 	output: undefined,
+	outputType: null,
 	...overrides,
 });
 

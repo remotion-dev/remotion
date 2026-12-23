@@ -408,7 +408,9 @@ jobs:
       - name: Test CI planning contract
         run: bun test ./.github/scripts/ci.test.ts
       - name: Check docs
-        run: bun .github/scripts/check-docs.ts
+        run: |
+          bun .github/scripts/check-docs.ts
+          bun run update-checksums --check
   build:
     name: Build Node ${{ matrix.node_version }} on ${{ matrix.os }}
     needs: affected

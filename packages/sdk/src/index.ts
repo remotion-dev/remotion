@@ -51,10 +51,7 @@ export type {
 	EditorSelectionSelectOptions,
 	EditorSelectionSnapshot,
 } from './selection';
-export {
-	getEditorSequenceReorderInsertionIndex,
-	getEditorSequenceReorderSelection,
-} from './sequence-reorder';
+export {getEditorSequenceReorderInsertionIndex} from './sequence-reorder';
 export {getEditorSequenceActions} from './sequence-actions';
 export type {EditorSequenceActions} from './sequence-actions';
 export {getEditorSequenceSplit} from './sequence-split';
@@ -73,7 +70,6 @@ export {
 } from './canvas-layer-move';
 export type {CanvasLayerMove, CanvasLayerMoveReason} from './canvas-layer-move';
 export {startCanvasLayerDrag} from './canvas-layer-drag';
-export {areEditorSequenceNodesJsxSiblings} from './sequence-jsx-siblings';
 export {getEditorSequenceTimingLimits} from './sequence-timing-limits';
 export type {EditorSequenceTimingLimits} from './sequence-timing-limits';
 export type {
@@ -141,6 +137,7 @@ export {
 	getEffectAddition,
 	getEffectCatalog,
 	getTimelineEffectDeletion,
+	getTimelineEffectDuplication,
 	getTimelineEffectReorderSelection,
 } from './effects';
 export type {
@@ -149,7 +146,60 @@ export type {
 	TimelineEffectDeletion,
 	TimelineEffectDeletionOptions,
 	TimelineEffectDeletionReason,
+	TimelineEffectDuplication,
+	TimelineEffectDuplicationOptions,
+	TimelineEffectDuplicationReason,
 } from './effects';
+export {
+	getTimelineDuplicatedSelection,
+	getTimelineLayerDuplication,
+} from './timeline-layer-duplication';
+export type {
+	TimelineLayerDuplication,
+	TimelineLayerDuplicationReason,
+} from './timeline-layer-duplication';
+export {
+	getTimelineDeletion,
+	getTimelineSelectionAfterDeletion,
+} from './timeline-deletion';
+export type {
+	TimelineDeletion,
+	TimelineDeletionReason,
+} from './timeline-deletion';
+export {
+	getTimelineCopy,
+	getTimelineCut,
+	getTimelinePaste,
+} from './timeline-clipboard';
+export type {
+	TimelineCopy,
+	TimelineCopyReason,
+	TimelineCut,
+	TimelineCutReason,
+	TimelinePaste,
+	TimelinePasteReason,
+} from './timeline-clipboard';
+export {
+	getTimelineLayerReorderSources,
+	getTimelineLayerReorderTarget,
+	getTimelineLayerSiblingIndexes,
+} from './timeline-layer-reorder';
+export type {
+	TimelineLayerReorderReason,
+	TimelineLayerReorderRow,
+	TimelineLayerReorderSources,
+	TimelineLayerReorderSourcesResult,
+	TimelineLayerReorderTarget,
+} from './timeline-layer-reorder';
+export {
+	getTimelineSeriesReorderSources,
+	getTimelineSeriesReorderTarget,
+} from './timeline-series-reorder';
+export type {
+	TimelineSeriesReorderSources,
+	TimelineSeriesReorderSourcesResult,
+	TimelineSeriesReorderTarget,
+} from './timeline-series-reorder';
 export type {EffectCatalogItem} from '@remotion/studio-shared';
 export {startTimelineKeyframeDrag} from './timeline-keyframe-drag';
 export type {

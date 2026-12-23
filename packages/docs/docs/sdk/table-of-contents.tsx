@@ -90,17 +90,57 @@ export const TableOfContents: React.FC = () => {
 					<strong>startCanvasLayerDrag()</strong>
 					<div>Select and drag layers with your own outlines</div>
 				</TOCItem>
-				<TOCItem link="/docs/sdk/get-editor-sequence-reorder-selection">
-					<strong>getEditorSequenceReorderSelection()</strong>
-					<div>Choose the sequence group when a drag starts</div>
+				<TOCItem link="/docs/sdk/get-timeline-layer-duplication">
+					<strong>getTimelineLayerDuplication()</strong>
+					<div>Duplicate the selected layers</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/get-timeline-duplicated-selection">
+					<strong>getTimelineDuplicatedSelection()</strong>
+					<div>Select the copies after duplicating</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/get-timeline-deletion">
+					<strong>getTimelineDeletion()</strong>
+					<div>Find what the Delete key deletes</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/get-timeline-selection-after-deletion">
+					<strong>getTimelineSelectionAfterDeletion()</strong>
+					<div>Set the selection after deleting</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/get-timeline-copy">
+					<strong>getTimelineCopy()</strong>
+					<div>Copy the selected effects or prop</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/get-timeline-cut">
+					<strong>getTimelineCut()</strong>
+					<div>Cut the selected effects</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/get-timeline-paste">
+					<strong>getTimelinePaste()</strong>
+					<div>Find what pasting changes</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/get-timeline-layer-reorder-sources">
+					<strong>getTimelineLayerReorderSources()</strong>
+					<div>Start dragging layer rows</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/get-timeline-layer-reorder-target">
+					<strong>getTimelineLayerReorderTarget()</strong>
+					<div>Check where dragged layer rows can be dropped</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/get-timeline-layer-sibling-indexes">
+					<strong>getTimelineLayerSiblingIndexes()</strong>
+					<div>Number the layer rows of each parent</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/get-timeline-series-reorder-sources">
+					<strong>getTimelineSeriesReorderSources()</strong>
+					<div>Start dragging clips of a series</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/get-timeline-series-reorder-target">
+					<strong>getTimelineSeriesReorderTarget()</strong>
+					<div>Check where dragged clips of a series can be dropped</div>
 				</TOCItem>
 				<TOCItem link="/docs/sdk/get-editor-sequence-reorder-insertion-index">
 					<strong>getEditorSequenceReorderInsertionIndex()</strong>
 					<div>Locate a group drop in the sibling list</div>
-				</TOCItem>
-				<TOCItem link="/docs/sdk/are-editor-sequence-nodes-jsx-siblings">
-					<strong>areEditorSequenceNodesJsxSiblings()</strong>
-					<div>Check whether two sequences are JSX siblings</div>
 				</TOCItem>
 				<TOCItem link="/docs/sdk/get-editor-sequence-timing-limits">
 					<strong>getEditorSequenceTimingLimits()</strong>
@@ -153,6 +193,10 @@ export const TableOfContents: React.FC = () => {
 				<TOCItem link="/docs/sdk/get-timeline-effect-deletion">
 					<strong>getTimelineEffectDeletion()</strong>
 					<div>Delete the selected effects</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/get-timeline-effect-duplication">
+					<strong>getTimelineEffectDuplication()</strong>
+					<div>Duplicate the selected effects</div>
 				</TOCItem>
 				<TOCItem link="/docs/sdk/get-timeline-effect-reorder-selection">
 					<strong>getTimelineEffectReorderSelection()</strong>
