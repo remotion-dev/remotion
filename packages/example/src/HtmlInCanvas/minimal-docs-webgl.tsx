@@ -19,8 +19,6 @@ type GlState = {
 	uTex: WebGLUniformLocation | null;
 	uTime: WebGLUniformLocation | null;
 	texture: WebGLTexture;
-	textureWidth: number;
-	textureHeight: number;
 	vao: WebGLVertexArrayObject;
 };
 
@@ -101,6 +99,13 @@ export const HtmlInCanvasDocsMinimalWebGL: React.FC = () => {
 
 		const texture = gl.createTexture()!;
 		gl.bindTexture(gl.TEXTURE_2D, texture);
+		gl.texStorage2D(
+			gl.TEXTURE_2D,
+			1,
+			gl.RGBA8,
+			gl.drawingBufferWidth,
+			gl.drawingBufferHeight,
+		);
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
@@ -125,8 +130,6 @@ export const HtmlInCanvasDocsMinimalWebGL: React.FC = () => {
 			uTex,
 			uTime,
 			texture,
-			textureWidth: 0,
-			textureHeight: 0,
 			vao,
 		};
 
@@ -152,42 +155,10 @@ export const HtmlInCanvasDocsMinimalWebGL: React.FC = () => {
 
 			gl.activeTexture(gl.TEXTURE0);
 			gl.bindTexture(gl.TEXTURE_2D, gpu.texture);
-			if (typeof gl.texElementSubImage2D === 'function') {
-				const imageWidth = gl.drawingBufferWidth;
-				const imageHeight = gl.drawingBufferHeight;
-				if (
-					gpu.textureWidth !== imageWidth ||
-					gpu.textureHeight !== imageHeight
-				) {
-					gl.texImage2D(
-						gl.TEXTURE_2D,
-						0,
-						gl.RGBA8,
-						imageWidth,
-						imageHeight,
-						0,
-						gl.RGBA,
-						gl.UNSIGNED_BYTE,
-						null,
-					);
-					gpu.textureWidth = imageWidth;
-					gpu.textureHeight = imageHeight;
-				}
-
-				gl.texElementSubImage2D(gl.TEXTURE_2D, 0, 0, 0, elementImage, {
-					width: imageWidth,
-					height: imageHeight,
-				});
-			} else {
-				gl.texElementImage2D(
-					gl.TEXTURE_2D,
-					0,
-					gl.RGBA,
-					gl.RGBA,
-					gl.UNSIGNED_BYTE,
-					elementImage,
-				);
-			}
+			gl.texElementSubImage2D(gl.TEXTURE_2D, 0, 0, 0, elementImage, {
+				width: gl.drawingBufferWidth,
+				height: gl.drawingBufferHeight,
+			});
 
 			if (gpu.uTex) {
 				gl.uniform1i(gpu.uTex, 0);
