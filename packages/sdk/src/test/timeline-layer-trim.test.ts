@@ -345,6 +345,76 @@ test('clamps each selected media layer to the end of its file', () => {
 	]);
 });
 
+test('the rolling edit gets media limits of the dragged layer and of the registry', () => {
+	const schema = {} satisfies InteractivitySchema;
+	const {first, second, overrideIdsToNodePaths, selectedItems} =
+		twoSequences(schema);
+	const sequences = [
+		makeTimelineSequence({
+			schema,
+			id: 'first',
+			overrideId: 'first',
+			duration: 40,
+			type: 'video',
+		}),
+		makeTimelineSequence({
+			schema,
+			id: 'second',
+			overrideId: 'second',
+			duration: 15,
+			type: 'audio',
+		}),
+	];
+	const common = {
+		draggedNodePathInfo: first,
+		draggedSequenceMediaDurationDragLimits: {
+			initialDuration: 40,
+			maximumDuration: 45,
+		},
+		selectedItems,
+		sequences,
+		tracks: EditorInternals.createTimelineCalculator()({
+			sequences,
+			overrideIdsToNodePaths,
+		}).tracks,
+		propStatuses: makeDurationPropStatuses([
+			first.sequenceSubscriptionKey,
+			second.sequenceSubscriptionKey,
+		]),
+		timelineDurationInFrames: 1000,
+		getMediaDurationInSeconds: () => null,
+	};
+
+	expect(
+		EditorInternals.getTimelineSequenceDurationDragTargets({
+			...common,
+			selectedSequenceMediaDurationDragLimits: null,
+		}),
+	).toBe(null);
+
+	const targets =
+		EditorInternals.getTimelineSequenceDurationDragTargets({
+			...common,
+			selectedSequenceMediaDurationDragLimits: new Map([
+				[
+					getEditorSequenceSelectionKey(second),
+					{initialDuration: 15, maximumDuration: 18},
+				],
+			]),
+		}) ?? [];
+	const valuesAt = (deltaFrames: number) =>
+		targets.map((target) =>
+			getTimelineSequenceDurationDragValue({
+				initialDuration: target.initialDuration,
+				deltaFrames,
+				maximumDuration: target.maximumDuration,
+				minimumDuration: target.minimumDuration,
+			}),
+		);
+	expect(valuesAt(10)).toEqual([45, 18]);
+	expect(valuesAt(-10)).toEqual([30, 5]);
+});
+
 test('trims media like other layers if the application has no media limits', () => {
 	const schema = {} satisfies InteractivitySchema;
 	const nodePathInfo = makeNodePathInfo(['body', 0], []);
