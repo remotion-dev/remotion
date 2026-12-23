@@ -63,6 +63,26 @@ export const {
 export {getCanvasLayerScaleEdge as getSelectedOutlineScaleEdgeInfo} from '@remotion/sdk';
 export type {CanvasOutlineEdge as SelectedOutlineScaleEdge} from '@remotion/sdk';
 
+export const getScaleCursor = (normal: OutlinePoint): string => {
+	const degrees = Math.atan2(normal.y, normal.x) * (180 / Math.PI);
+	const normalizedDegrees = ((degrees % 180) + 180) % 180;
+	const snappedDegrees = Math.round(normalizedDegrees / 45) * 45;
+
+	if (snappedDegrees === 0 || snappedDegrees === 180) {
+		return 'ew-resize';
+	}
+
+	if (snappedDegrees === 45) {
+		return 'nwse-resize';
+	}
+
+	if (snappedDegrees === 90) {
+		return 'ns-resize';
+	}
+
+	return 'nesw-resize';
+};
+
 export type SelectedOutlineStaticDragChange = SaveSequencePropChange & {
 	readonly type: 'static';
 };

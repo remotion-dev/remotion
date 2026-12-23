@@ -31,6 +31,26 @@ const getTargets = ({
   targets: readonly CanvasOutlineLayoutTarget[];
 }) => targets.map((target) => ({ ...target, crop: noCrop }));
 
+const getScaleCursor = (normal: { x: number; y: number }): string => {
+  const degrees = Math.atan2(normal.y, normal.x) * (180 / Math.PI);
+  const normalizedDegrees = ((degrees % 180) + 180) % 180;
+  const snappedDegrees = Math.round(normalizedDegrees / 45) * 45;
+
+  if (snappedDegrees === 0 || snappedDegrees === 180) {
+    return "ew-resize";
+  }
+
+  if (snappedDegrees === 45) {
+    return "nwse-resize";
+  }
+
+  if (snappedDegrees === 90) {
+    return "ns-resize";
+  }
+
+  return "nesw-resize";
+};
+
 export const ScaleEdges: React.FC<{
   readonly controller: EditorController;
   readonly player: PlayerRef;
@@ -189,7 +209,7 @@ export const ScaleEdges: React.FC<{
               data-scale-edge={name}
               onPointerDown={onPointerDown}
               style={{
-                cursor: edge.cursor,
+                cursor: getScaleCursor(edge.normal),
                 pointerEvents: "stroke",
                 touchAction: "none",
               }}

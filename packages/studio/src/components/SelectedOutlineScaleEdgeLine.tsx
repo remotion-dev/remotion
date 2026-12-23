@@ -13,6 +13,7 @@ import {
 	forceSpecificCursor,
 	stopForcingSpecificCursor,
 } from './ForceSpecificCursor';
+import {getScaleCursor} from './selected-outline-drag';
 import type {SelectedOutline} from './selected-outline-geometry';
 import {saveSelectedOutlineMove} from './selected-outline-move';
 import type {
@@ -118,7 +119,7 @@ export const SelectedOutlineScaleEdgeLine: React.FC<{
 				},
 				onDragStart: () => {
 					onDraggingChange(true);
-					forceSpecificCursor(edgeInfo.cursor);
+					forceSpecificCursor(getScaleCursor(edgeInfo.normal));
 				},
 				onDragEnd: ({changes, dragged}) => {
 					onSessionEnd?.();
@@ -177,7 +178,7 @@ export const SelectedOutlineScaleEdgeLine: React.FC<{
 				strokeLinecap="butt"
 				vectorEffect="non-scaling-stroke"
 				pointerEvents="stroke"
-				cursor={edgeInfo.cursor}
+				cursor={getScaleCursor(edgeInfo.normal)}
 				data-remotion-studio-scale-edge={edge}
 				data-remotion-studio-scale-edge-contains-selection={
 					target.containsSelection

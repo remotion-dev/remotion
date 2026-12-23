@@ -405,34 +405,12 @@ export type CanvasOutlineEdge = 'top' | 'right' | 'bottom' | 'left';
 export type CanvasLayerScaleEdge = {
 	/** The axis of the scale that the edge changes. */
 	readonly axis: 'x' | 'y';
-	/** A CSS cursor that points along the normal. */
-	readonly cursor: string;
 	readonly start: CanvasOutlinePoint;
 	readonly end: CanvasOutlinePoint;
 	/** The distance between the middle of this edge and of the opposite edge. */
 	readonly extent: number;
 	/** Points away from the opposite edge, with a length of 1. */
 	readonly normal: CanvasOutlinePoint;
-};
-
-const getScaleCursor = (normal: CanvasOutlinePoint): string => {
-	const degrees = Math.atan2(normal.y, normal.x) * (180 / Math.PI);
-	const normalizedDegrees = ((degrees % 180) + 180) % 180;
-	const snappedDegrees = Math.round(normalizedDegrees / 45) * 45;
-
-	if (snappedDegrees === 0 || snappedDegrees === 180) {
-		return 'ew-resize';
-	}
-
-	if (snappedDegrees === 45) {
-		return 'nwse-resize';
-	}
-
-	if (snappedDegrees === 90) {
-		return 'ns-resize';
-	}
-
-	return 'nesw-resize';
 };
 
 /**
@@ -467,7 +445,6 @@ export const getCanvasLayerScaleEdge = ({
 
 	return {
 		axis: edge === 'left' || edge === 'right' ? 'x' : 'y',
-		cursor: getScaleCursor(outward),
 		end: edgePoints.end,
 		extent: length,
 		normal: {x: outward.x / length, y: outward.y / length},
@@ -649,7 +626,8 @@ export const getCanvasLayerScaleChanges = ({
 	return {changes, optimisticValues};
 };
 
-type ScaledLayers = 'pressed' | 'selected';
+/** Which layers a press on an edge scales: only the pressed one, or the selection. */
+export type CanvasLayerScaledLayers = 'pressed' | 'selected';
 
 /**
  * Handles a pointer press on an edge of a layer on the canvas: selects the
@@ -696,7 +674,9 @@ export const startCanvasLayerScaleDrag = ({
 	 * Called at most once, after `onSelect()` if the press changes the
 	 * selection. No drag starts if it returns `null` or no layer scales.
 	 */
-	readonly getScale: (layers: ScaledLayers) => CanvasLayerScale | null;
+	readonly getScale: (
+		layers: CanvasLayerScaledLayers,
+	) => CanvasLayerScale | null;
 	readonly optimisticValues: EditorOptimisticValuesController;
 	readonly onDragStart: (() => void) | null;
 	/** Called once if a drag was possible, also after a click and a cancellation. */

@@ -399,7 +399,6 @@ test('an edge of an outline in perspective goes from the middle of the opposite 
 	] as const;
 	expect(getCanvasLayerScaleEdge({points, edge: 'right'})).toEqual({
 		axis: 'x',
-		cursor: 'ew-resize',
 		start: {x: 100, y: 20},
 		end: {x: 100, y: 80},
 		extent: 100,
@@ -407,7 +406,6 @@ test('an edge of an outline in perspective goes from the middle of the opposite 
 	});
 	expect(getCanvasLayerScaleEdge({points, edge: 'top'})).toEqual({
 		axis: 'y',
-		cursor: 'ns-resize',
 		start: {x: 0, y: 0},
 		end: {x: 100, y: 20},
 		extent: 80,

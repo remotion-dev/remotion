@@ -85,6 +85,7 @@ export type {
 	CanvasLayerScale,
 	CanvasLayerScaleEdge,
 	CanvasLayerScaleReason,
+	CanvasLayerScaledLayers,
 	CanvasOutlineEdge,
 } from './canvas-layer-scale';
 export {useCanvasOutlines} from './use-canvas-outlines';
