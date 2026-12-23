@@ -12,7 +12,7 @@ const Ellipsis = () => {
 				color: 'white',
 				justifyContent: 'center',
 				alignItems: 'center',
-				gap: 12,
+				gap: frame < 4 ? 6 : 12,
 			}}
 		>
 			{rows.map((kind) => (
@@ -78,6 +78,23 @@ const Ellipsis = () => {
 					</div>
 				</div>
 			))}
+			{frame < 4 ? (
+				<div style={{display: 'flex', width: 346}}>
+					<div style={{minWidth: 0}}>
+						<div
+							style={{
+								font: 'bold 34px/42px Arial',
+								whiteSpace: 'nowrap',
+								overflow: 'hidden',
+								textOverflow: 'ellipsis',
+								textShadow: '1px 2px 3px #101632',
+							}}
+						>
+							Final Cut with Alexander
+						</div>
+					</div>
+				</div>
+			) : null}
 		</AbsoluteFill>
 	);
 };
