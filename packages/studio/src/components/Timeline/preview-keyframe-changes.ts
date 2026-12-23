@@ -1,4 +1,7 @@
-import type {KeyframeMutationResult} from '@remotion/studio-shared';
+import type {
+	KeyframeMutationResult,
+	SequenceNodePathMutation,
+} from '@remotion/studio-shared';
 import type {ContextType} from 'react';
 import {unstable_batchedUpdates} from 'react-dom';
 import {
@@ -165,7 +168,10 @@ export const commitKeyframeChanges = async <
 		keyframe: T & {effectIndex: number},
 	) => CanUpdateSequencePropsResponse;
 	request: Request;
-	save: (request: Request) => Promise<{results: KeyframeMutationResult[]}>;
+	save: (request: Request) => Promise<{
+		results: KeyframeMutationResult[];
+		nodePathMutation: SequenceNodePathMutation | null;
+	}>;
 }): Promise<void> => {
 	if (sequenceKeyframes.length === 0 && effectKeyframes.length === 0) return;
 	const changes: KeyframePreviewChange[] = [];
@@ -213,7 +219,7 @@ export const commitKeyframeChanges = async <
 			attachOptimisticEffectPropHistory(request, effectUpdates),
 		);
 		for (const update of effectUpdates) update.acknowledge();
-		preview.acknowledgeKeyframes(response.results, null);
+		preview.acknowledgeKeyframes(response.results, response.nodePathMutation);
 	} catch (error) {
 		for (const update of effectUpdates) update.rollback();
 		preview.fail();

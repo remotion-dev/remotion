@@ -67,7 +67,12 @@ export const callBatchUpdateKeyframeSettings = ({
 				effectIndex: keyframe.effectIndex,
 				settings: keyframe.settings,
 			}),
-		save: batchUpdateKeyframeSettings,
+		// Updating keyframe settings keeps the node paths.
+		save: (request) =>
+			batchUpdateKeyframeSettings(request).then(({results}) => ({
+				results,
+				nodePathMutation: null,
+			})),
 		request: {
 			sequenceKeyframes: sequenceKeyframes.map((update) => ({
 				fileName: update.fileName,

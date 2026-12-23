@@ -883,7 +883,7 @@ export const Layers: React.FC = () => {
 	);
 };
 `;
-	const {keyframe, studio, timeline} = await openTimeline({
+	const {expectRows, keyframe, studio, timeline} = await openTimeline({
 		page,
 		getSource: () => source,
 		firstLayer: 'Source',
@@ -930,4 +930,60 @@ export const Layers: React.FC = () => {
 	await page.keyboard.press('ControlOrMeta+z');
 	await expect.poll(readSource).toBe(source);
 	await expect.poll(boxOpacity).toBe('0.9');
+	// Only the keyframes of Source are left.
+	await expectRows(['10 50']);
+});
+
+test('undoing a keyframe added to a component that did not read the frame restores the prop', async ({
+	page,
+}) => {
+	const source = `import {Interactive} from 'remotion';
+
+const Still: React.FC = () => (
+	<Interactive.Div name="Still" style={{opacity: 0.9}}>
+		Box
+	</Interactive.Div>
+);
+
+export const Layers: React.FC = () => <Still />;
+`;
+	const {expectRows, expectSource, studio, timeline} = await openTimeline({
+		page,
+		getSource: () => source,
+		firstLayer: 'Still',
+		playhead: 10,
+	});
+	const readSource = () =>
+		page.evaluate(
+			() =>
+				(
+					window as typeof window & {
+						__browserStudioProject: {files: Record<string, string>};
+					}
+				).__browserStudioProject.files['/project/src/Layers.tsx'],
+		);
+	const opacityToggle = (name: 'Add keyframe' | 'Remove keyframe') =>
+		studio
+			.locator('div')
+			.filter({has: studio.getByRole('group', {name: 'Opacity', exact: true})})
+			.filter({has: studio.getByRole('button', {name})})
+			.last()
+			.getByRole('button', {name});
+
+	await timeline
+		.locator('[data-timeline-marquee-item][aria-label="Still"]')
+		.click();
+	await opacityToggle('Add keyframe').click();
+	await expect
+		.poll(readSource)
+		.toContain(
+			'const Still: React.FC = () => {\n\tconst frame = useCurrentFrame();',
+		);
+	await expect(opacityToggle('Remove keyframe')).toBeVisible();
+	await expectRows(['10']);
+
+	await page.keyboard.press('ControlOrMeta+z');
+	await expectSource();
+	await expect(opacityToggle('Remove keyframe')).toHaveCount(0);
+	await expectRows([]);
 });
