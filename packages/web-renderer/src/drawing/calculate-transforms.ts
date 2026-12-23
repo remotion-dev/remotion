@@ -1744,11 +1744,11 @@ export const calculateTransforms = ({
 	// Preserve the transform's own translation, including subpixel motion.
 	const rotatingBox =
 		!textMeasurement &&
-		element instanceof HTMLElement &&
+		(element instanceof HTMLElement || outerSvg) &&
 		!(element instanceof HTMLVideoElement) &&
 		transforms.some(
 			({matrices, boundingClientRect: box}, index) =>
-				(index > 0 || !(element instanceof HTMLImageElement)) &&
+				(index > 0 || (!outerSvg && !(element instanceof HTMLImageElement))) &&
 				matrices.some((m) => m.b !== 0 && m.b === -m.c && m.a === m.d) &&
 				// The rotating box sets the pivot for all of its descendants.
 				// A child can have a fractional size on that same grid.
@@ -1756,10 +1756,11 @@ export const calculateTransforms = ({
 				Number.isInteger(layoutPixels(box.width)) &&
 				Number.isInteger(layoutPixels(box.height)),
 		) &&
-		// Text masks and grouped canvases use the original box to offset
-		// their own snapped raster surfaces.
+		// A grouped canvas normally offsets its own raster surface. When a
+		// translated wrapper shares the pivot, align the parent clip as well.
 		!elementComputedStyle.backgroundClip.includes('text') &&
-		!(element.firstElementChild instanceof HTMLCanvasElement);
+		(!(element.firstElementChild instanceof HTMLCanvasElement) ||
+			transforms.some((t, i) => i > 0 && getTranslation(t.matrices) !== null));
 	const snapLayoutBox =
 		(rotatingBox ||
 			outerSvg ||
@@ -1790,7 +1791,7 @@ export const calculateTransforms = ({
 			inheritedTranslation?.scrollRoot ?? rootElement,
 			'both',
 		);
-	const combineTranslations = snapLayoutBox && rotatingBox && !canvas;
+	const combineTranslations = snapLayoutBox && rotatingBox;
 	const {matrix: totalMatrix, dimensions: paintBox} = composeTransforms({
 		combineTranslations,
 		transforms,

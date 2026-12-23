@@ -10,7 +10,10 @@ test.runIf(server.browser === 'chromium')(
 	'rotates a border and its child around the same layout origin',
 	async () => {
 		await expectNativePixels({
-			cases: [0, 3, 4, 5].map((frame) => ({composition: rotatedPanel, frame})),
+			cases: [0, 3, 4, 5, 14, 15].map((frame) => ({
+				composition: rotatedPanel,
+				frame,
+			})),
 			columns: 2,
 		});
 	},
@@ -39,9 +42,15 @@ test.runIf(server.browser === 'chromium')(
 			(await compareNativePixels(await render(6), await render(7)))
 				.mismatchedPixels,
 		).toBe(0);
-		expect(
-			(await compareNativePixels(await render(8), await render(9)))
-				.mismatchedPixels,
-		).toBe(0);
+		// An image, an SVG and a canvas filling the same panel share
+		// its layout origin even under a half-pixel CSS translation.
+		const aligned = await render(9);
+		for (const frame of [8, 10, 11, 12, 13]) {
+			expect(
+				(await compareNativePixels(await render(frame), aligned))
+					.mismatchedPixels,
+				'frame ' + frame,
+			).toBe(0);
+		}
 	},
 );

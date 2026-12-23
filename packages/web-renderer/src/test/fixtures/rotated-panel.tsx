@@ -4,7 +4,9 @@ import {Img, useCurrentFrame} from 'remotion';
 const transparent =
 	'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGNgAAIAAAUAAXpeqz8AAAAASUVORK5CYII=';
 const RotatedPanel = () => {
-	const frame = useCurrentFrame();
+	const index = useCurrentFrame();
+	// Also exercise both fractional layouts with a whole-pixel CSS translation.
+	const frame = index === 14 ? 10 : index === 15 ? 12 : index;
 	const natural = frame >= 8;
 	const source = useMemo(() => {
 		if (!natural) return transparent;
@@ -21,7 +23,7 @@ const RotatedPanel = () => {
 	const translated = (frame > 0 && frame < 4) || wrapper || natural;
 	const fractionalChild = frame === 4;
 	// Frame 2 supplies the equivalent integer layout for frame 1.
-	const rounded = frame === 2 || frame === 7 || frame === 9;
+	const rounded = frame === 2 || frame === 7 || (frame >= 8 && frame % 2 === 1);
 	return (
 		<div style={{position: 'absolute', inset: 0, background: '#112233'}}>
 			<div
@@ -29,7 +31,12 @@ const RotatedPanel = () => {
 					position: 'absolute',
 					left: translated ? (rounded ? 14 : 14.25) : 0,
 					top: translated ? 12 : 0,
-					transform: translated ? 'translateX(0.5px)' : 'none',
+					transform:
+						index >= 14
+							? 'translateX(1px)'
+							: translated
+								? 'translateX(0.5px)'
+								: 'none',
 				}}
 			>
 				<div
@@ -58,7 +65,27 @@ const RotatedPanel = () => {
 						overflow: 'hidden',
 					}}
 				>
-					{image ? (
+					{frame >= 12 ? (
+						<canvas
+							ref={(node) => {
+								if (!node) return;
+								const ctx = node.getContext('2d')!;
+								ctx.fillStyle = '#ff8080';
+								ctx.fillRect(0, 0, 80, 104);
+							}}
+							width={80}
+							height={104}
+							style={{position: 'absolute', inset: 0}}
+						/>
+					) : frame >= 10 ? (
+						<svg
+							width={80}
+							height={104}
+							style={{position: 'absolute', inset: 0}}
+						>
+							<rect width={80} height={104} fill="#ff8080" />
+						</svg>
+					) : image ? (
 						<Img
 							src={source}
 							style={{
@@ -90,6 +117,6 @@ export const rotatedPanel = {
 	component: RotatedPanel,
 	width: 160,
 	height: 160,
-	durationInFrames: 10,
+	durationInFrames: 16,
 	fps: 30,
 } as const;
