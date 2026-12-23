@@ -258,8 +258,7 @@ A function that cancels the drag, or `null` if the press cannot become a drag. C
 ## Known issues
 
 - If both axes are linked and one of them reaches the `max` of the schema, the other one keeps growing, so the ratio changes. [Issue #14700](https://github.com/remotion-dev/remotion/issues/14700)
-- Layers that come from the same JSX element, for example from a `.map()` loop, share one prop in the source code. If several of them are selected, the drag writes the prop once for each of them. [Issue](https://github.com/remotion-dev/remotion/issues/ISSUE-H-DUP)
-- If a layer and one of its children are selected, both are scaled, so the child is scaled twice. [Issue](https://github.com/remotion-dev/remotion/issues/ISSUE-H-PAR)
+- If a layer and one of its children are selected, both are scaled, so the child is scaled twice. [Issue #14748](https://github.com/remotion-dev/remotion/issues/14748)
 
 ## Compatibility
 

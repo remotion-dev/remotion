@@ -72,7 +72,7 @@ A `CanvasLayerScale` object with the following properties. Call the function onc
 
 ### layers
 
-The layers that scale, for [`startCanvasLayerScaleDrag()`](/docs/sdk/start-canvas-layer-scale-drag). It is empty if no layer can be scaled. Each entry has the following properties, and others that `startCanvasLayerScaleDrag()` reads:
+The layers that scale, for [`startCanvasLayerScaleDrag()`](/docs/sdk/start-canvas-layer-scale-drag). It is empty if no layer can be scaled. Layers that come from the same JSX element, for example from a `.map()` loop, share one prop in the source code. Each of them gets an entry, so the drag writes the prop once for each of them. Each entry has the following properties, and others that `startCanvasLayerScaleDrag()` reads:
 
 #### nodePathInfo
 
@@ -108,9 +108,8 @@ If several reasons apply, the function returns the first one in the order of thi
 
 ## Known issues
 
-- An animated scale is linked by default, also if its horizontal and vertical scale differ. Pass [`getLinked`](#getlinked) to decide it yourself. [Issue](https://github.com/remotion-dev/remotion/issues/ISSUE-H22)
-- Layers that come from the same JSX element, for example from a `.map()` loop, share one prop in the source code. Each of them gets an entry in [`layers`](#layers), so the drag writes the prop once for each of them. [Issue](https://github.com/remotion-dev/remotion/issues/ISSUE-H-DUP)
-- If a layer and one of its children are passed, both are scaled, so the child is scaled twice. [Issue](https://github.com/remotion-dev/remotion/issues/ISSUE-H-PAR)
+- An animated scale is linked by default, also if its horizontal and vertical scale differ. Pass [`getLinked`](#getlinked) to decide it yourself. [Issue #14747](https://github.com/remotion-dev/remotion/issues/14747)
+- If a layer and one of its children are passed, both are scaled, so the child is scaled twice. [Issue #14748](https://github.com/remotion-dev/remotion/issues/14748)
 
 ## Compatibility
 
