@@ -897,11 +897,19 @@ export const drawElement = async ({
 				inset: false,
 			});
 		const layers = getLinearLayers(computedStyle);
-		const last = (layers?.length ?? 1) - 1;
+		const blended = layers?.some(
+			(image) => image.backgroundBlendMode !== 'normal',
+		)
+			? layers
+			: null;
+		const last = blended ? 0 : (layers?.length ?? 1) - 1;
 		let finishBorderRadius = () => {};
 		// Paint back to front. Only the bottom image clips the background color.
 		for (let i = last; i >= 0; i--) {
-			const layer = layers?.[i] ?? computedStyle;
+			const layer =
+				blended?.find((image) => image.backgroundImage !== 'none') ??
+				layers?.[i] ??
+				computedStyle;
 			const clip = layers ? layer.backgroundClip : backgroundClip;
 			finishBorderRadius = setBorderRadius({
 				zoom: 1,
@@ -934,6 +942,7 @@ export const drawElement = async ({
 						? totalMatrix
 						: null,
 				layer,
+				blended,
 				blurred,
 				hasCssTransform,
 				snapGradientBox:

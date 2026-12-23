@@ -1,0 +1,67 @@
+import {useMemo} from 'react';
+import {AbsoluteFill} from 'remotion';
+
+// Generate a lossless backdrop so JPEG decoding doesn't affect the comparison.
+const makeBackdrop = () => {
+	const canvas = document.createElement('canvas');
+	canvas.width = 320;
+	canvas.height = 240;
+	const ctx = canvas.getContext('2d');
+	if (!ctx) throw new Error('Missing 2D context');
+	const gradient = ctx.createLinearGradient(0, 0, 0, 240);
+	gradient.addColorStop(0, '#192844');
+	gradient.addColorStop(1, '#f08c50');
+	ctx.fillStyle = gradient;
+	ctx.fillRect(0, 0, 320, 240);
+	ctx.fillStyle = '#fff1bd';
+	ctx.beginPath();
+	ctx.arc(160, 120, 72, 0, Math.PI * 2);
+	ctx.fill();
+	ctx.fillStyle = '#162341';
+	for (let y = 144; y < 240; y += 12) ctx.fillRect(0, y, 320, (y - 132) / 12);
+	return `url("${canvas.toDataURL()}")`;
+};
+
+const tint = 'linear-gradient(to right, cyan 50%, magenta 50%)';
+
+const BlendedBackgrounds: React.FC = () => {
+	const backdrop = useMemo(makeBackdrop, []);
+	return (
+		<AbsoluteFill style={{flexDirection: 'row', backgroundColor: 'orange'}}>
+			{[
+				{
+					backgroundImage: tint + ', ' + backdrop,
+					backgroundBlendMode: 'multiply, normal',
+					backgroundPosition: 'center',
+				},
+				{
+					backgroundImage: 'none, ' + tint + ', ' + backdrop,
+					backgroundBlendMode: 'multiply, screen',
+					backgroundColor: 'cyan',
+					backgroundPosition: 'center',
+				},
+			].map((style) => (
+				<div
+					key={style.backgroundImage}
+					style={{
+						...style,
+						width: 320,
+						height: 240,
+						backgroundRepeat: 'no-repeat',
+					}}
+				>
+					<div style={{width: 24, height: 24, backgroundColor: 'white'}} />
+				</div>
+			))}
+		</AbsoluteFill>
+	);
+};
+
+export const blendedBackgrounds = {
+	component: BlendedBackgrounds,
+	id: 'blended-backgrounds',
+	width: 640,
+	height: 240,
+	fps: 30,
+	durationInFrames: 1,
+} as const;

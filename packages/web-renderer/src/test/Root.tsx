@@ -34,6 +34,7 @@ import {
 } from './fixtures/background-image-url-pixelated';
 import {backgroundImageRound} from './fixtures/background-image-url-round';
 import {backgroundImageSpace} from './fixtures/background-image-url-space';
+import {blendedBackgrounds} from './fixtures/blended-backgrounds';
 import {border} from './fixtures/border';
 import {borderIndividualSides} from './fixtures/border-individual-sides';
 import {borderRadius, nativeRoundedClipping} from './fixtures/border-radius';
@@ -649,6 +650,7 @@ export const Root: React.FC = () => {
 			</Folder>
 			<Composition {...backgroundColor} />
 			<Composition {...backgroundBlendMode} />
+			<Composition {...blendedBackgrounds} />
 			<Composition {...mixedLayers} />
 			<Composition {...positiveLayers} />
 			<Composition {...stylesheetVisibility} />

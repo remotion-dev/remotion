@@ -3,6 +3,7 @@ import {splitAtTopLevel} from './background-image-rect';
 export type Layer = Pick<
 	CSSStyleDeclaration,
 	| 'backgroundImage'
+	| 'backgroundBlendMode'
 	| 'backgroundClip'
 	| 'backgroundOrigin'
 	| 'backgroundRepeat'
@@ -27,10 +28,7 @@ export const getLinearLayers = (style: CSSStyleDeclaration): Layer[] | null => {
 				image === 'none' ||
 				image.startsWith('linear-gradient(') ||
 				image.startsWith('url('),
-		) ||
-		style.backgroundBlendMode
-			.split(',')
-			.some((mode) => mode.trim() !== 'normal')
+		)
 	)
 		return null;
 	const layerValues = (value: string) => {
@@ -39,6 +37,14 @@ export const getLinearLayers = (style: CSSStyleDeclaration): Layer[] | null => {
 	};
 
 	const clip = layerValues(style.backgroundClip);
+	const blend = layerValues(style.backgroundBlendMode);
+	// A blended stack uses one isolated surface. Only share its clip
+	// when all layers paint into the same box.
+	if (
+		images.some((_, i) => blend(i) !== 'normal') &&
+		images.some((_, i) => clip(i) !== clip(0))
+	)
+		return null;
 	const origin = layerValues(style.backgroundOrigin);
 	const position = layerValues(style.backgroundPosition);
 	const size = layerValues(style.backgroundSize);
@@ -46,6 +52,7 @@ export const getLinearLayers = (style: CSSStyleDeclaration): Layer[] | null => {
 	return images.map((backgroundImage, index) => ({
 		backgroundImage,
 		backgroundClip: clip(index),
+		backgroundBlendMode: blend(index),
 		backgroundOrigin: origin(index),
 		backgroundRepeat: repeat(index),
 		backgroundPosition: position(index),
