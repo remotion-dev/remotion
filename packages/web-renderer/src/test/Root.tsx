@@ -104,6 +104,7 @@ import {
 } from './fixtures/filter-color-space-shadow';
 import {filterContainingBlockReference} from './fixtures/filter-containing-block';
 import {filterImage} from './fixtures/filter-image';
+import {filteredBackdrop} from './fixtures/filtered-backdrop';
 import {anonymousItem, flexContainer} from './fixtures/flex-container';
 import {flexPositionedScaled} from './fixtures/flex-positioned-scaled';
 import {generatedBoxes} from './fixtures/generated-boxes';
@@ -614,6 +615,7 @@ export const Root: React.FC = () => {
 			</Folder>
 			<Composition {...threeDTransformOpacity} />
 			<Folder name="BackdropColor">
+				<Composition {...filteredBackdrop} />
 				<Composition {...borderedBackdrop} />
 				<Composition {...shadowedBackdrop} />
 				<Composition {...backdropCaption} />
