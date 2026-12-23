@@ -513,6 +513,7 @@ test('preserves native transform precision across cached reads', (t) => {
 			const cache: TransformStyleCache = new WeakMap();
 			for (let read = 0; read < 2; read++) {
 				using plan = calculateTransforms({
+					exportScale: null,
 					layoutTranslation: null,
 					filterHandled: null,
 					textMeasurement: null,
@@ -589,6 +590,7 @@ test.for([null, ''])(
 			const observations = [];
 			for (let read = 0; read < 2; read++) {
 				const plan = calculateTransforms({
+					exportScale: null,
 					layoutTranslation: null,
 					filterHandled: null,
 					textMeasurement: null,
@@ -638,6 +640,7 @@ test('restores transform measurement style ownership including priorities', () =
 	]);
 	try {
 		const plan = calculateTransforms({
+			exportScale: null,
 			layoutTranslation: null,
 			filterHandled: null,
 			textMeasurement: null,
@@ -694,6 +697,7 @@ for (const {name, transition, priority} of [
 			]);
 			for (let read = 0; read < 2; read++) {
 				const plan = calculateTransforms({
+					exportScale: null,
 					layoutTranslation: null,
 					filterHandled: null,
 					textMeasurement: null,
@@ -726,6 +730,7 @@ test('restores transform measurement style ownership without erasing unrelated a
 	const {host, element} = mountStyleOwnershipSvg();
 	try {
 		const plan = calculateTransforms({
+			exportScale: null,
 			layoutTranslation: null,
 			filterHandled: null,
 			textMeasurement: null,
@@ -821,6 +826,7 @@ for (const mixed of [false, true, 'important'])
 		for (let i = 0; i < 2; i++) {
 			{
 				using plan = calculateTransforms({
+					exportScale: null,
 					layoutTranslation: null,
 					filterHandled: null,
 					textMeasurement: null,
@@ -879,6 +885,7 @@ test('a motion path on display contents leaves fractional projected geometry unc
 	t.onTestFinished(() => root.remove());
 	const read = () => {
 		using plan = calculateTransforms({
+			exportScale: null,
 			layoutTranslation: null,
 			filterHandled: null,
 			textMeasurement: null,
@@ -914,6 +921,7 @@ test('fractional scroll displacement is retained in projected bounds', (t) => {
 	};
 
 	using plan = calculateTransforms({
+		exportScale: null,
 		layoutTranslation: null,
 		filterHandled: null,
 		textMeasurement: null,
@@ -1018,6 +1026,7 @@ test('keeps nested motion in measured bounds when an important parent path survi
 	for (let i = 0; i < 2; i++) {
 		{
 			using plan = calculateTransforms({
+				exportScale: null,
 				layoutTranslation: null,
 				filterHandled: null,
 				textMeasurement: null,
@@ -1174,6 +1183,7 @@ test.for([
 		t.onTestFinished(() => root.remove());
 		const native = card.getBoundingClientRect();
 		using plan = calculateTransforms({
+			exportScale: null,
 			layoutTranslation: null,
 			filterHandled: null,
 			element: card,
@@ -1385,6 +1395,7 @@ for (const priority of ['', '!important', 'sheet'])
 				for (let read = 0; read < 2; read++) {
 					const before = snapshot();
 					const plan = calculateTransforms({
+						exportScale: null,
 						layoutTranslation: null,
 						element,
 						rootElement: host,
@@ -1521,6 +1532,7 @@ for (const scenario of [
 		for (let pass = 0; pass < 2; pass++) {
 			{
 				using plan = calculateTransforms({
+					exportScale: null,
 					layoutTranslation: null,
 					element: el,
 					rootElement: host,
@@ -1589,6 +1601,7 @@ test.for(['duration', 'delay'])(
 		expect(before).toBe('opacity(0.5)');
 		{
 			using plan = calculateTransforms({
+				exportScale: null,
 				layoutTranslation: null,
 				element: el,
 				rootElement: host,
@@ -1659,6 +1672,7 @@ test.for(['sample', 'priority', 'rotated'])(
 		const {left} = host.getBoundingClientRect();
 		{
 			using plan = calculateTransforms({
+				exportScale: null,
 				layoutTranslation: null,
 				element: el,
 				rootElement: host,
@@ -1711,6 +1725,7 @@ test.for(['clip-path', 'inherit'])(
 		const before = el.getBoundingClientRect().left;
 		{
 			using plan = calculateTransforms({
+				exportScale: null,
 				layoutTranslation: null,
 				element: el,
 				rootElement: host,
@@ -1761,6 +1776,7 @@ test('keeps pseudo-element transition samples during host measurement', async (t
 	el.getAnimations = () => animations({subtree: true});
 	{
 		using plan = calculateTransforms({
+			exportScale: null,
 			layoutTranslation: null,
 			element: el,
 			rootElement: host,
@@ -1804,6 +1820,7 @@ test('measures the active offset-path when restoring a variable offset shorthand
 	expect(el.getBoundingClientRect().left - left).toBe(40);
 	{
 		using plan = calculateTransforms({
+			exportScale: null,
 			layoutTranslation: null,
 			element: el,
 			rootElement: host,

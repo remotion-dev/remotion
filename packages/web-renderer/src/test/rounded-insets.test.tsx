@@ -2,6 +2,7 @@ import {loadFont} from '@remotion/fonts';
 import {expect, test} from 'vitest';
 import {page} from 'vitest/browser';
 import {calculateTransforms} from '../drawing/calculate-transforms';
+import {getSvgClipForPrecompositing} from '../drawing/clip-path';
 import {renderStillOnWeb} from '../render-still-on-web';
 import {expectNativePixels} from './expect-native-pixels';
 import '../symbol-dispose';
@@ -95,6 +96,7 @@ test('keeps an inset group flat during capture and restores authored priorities'
 		const clip = element.style.clipPath;
 		{
 			using transforms = calculateTransforms({
+				exportScale: null,
 				layoutTranslation: null,
 				filterHandled: null,
 				textMeasurement: null,
@@ -145,4 +147,24 @@ test('clips projected insets like native paint', async (t) => {
 		columns: 1,
 		cases: projectedInsets.map((composition) => ({composition, frame: 0})),
 	});
+});
+
+test('keeps partial wipe coverage through a reflected ancestor', async (t) => {
+	if (t.task.file.projectName !== 'chromium') return t.skip();
+	const parent = document.createElement('div');
+	parent.style.cssText =
+		'position:fixed;left:0;top:0;width:48px;height:32px;overflow:hidden;transform:scaleX(-1)';
+	const layer = document.createElement('div');
+	layer.style.cssText =
+		'position:absolute;left:-15.75px;top:-16px;width:80px;height:64px;transform:scale(1.25)';
+	layer.append(document.createElement('canvas'));
+	parent.append(layer);
+	document.body.append(parent);
+	try {
+		// The right inset maps to x=17.5 after reflection, not x=30.
+		const clip = 'inset(0px 35px 0px 0px round 6px)';
+		expect(getSvgClipForPrecompositing(clip, layer, false, 1)).toBe(clip);
+	} finally {
+		parent.remove();
+	}
 });

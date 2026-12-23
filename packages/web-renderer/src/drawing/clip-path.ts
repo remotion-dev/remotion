@@ -392,6 +392,28 @@ const canClipCanvas = (element: HTMLElement, clipPath: string) => {
 		Math.abs(bounds.height - height * m.d) > 0.001
 	)
 		return false;
+	// CSSOM bounds already include ancestor transforms. Only translations
+	// preserve the local inset axes and edge order used below.
+	for (let node: Element | null = parent; node; node = node.parentElement) {
+		const ancestor = getComputedStyle(node);
+		if (
+			ancestor.scale !== 'none' ||
+			ancestor.rotate !== 'none' ||
+			ancestor.offsetPath !== 'none' ||
+			ancestor.perspective !== 'none'
+		)
+			return false;
+		if (ancestor.transform === 'none') continue;
+		const matrix = new DOMMatrixReadOnly(ancestor.transform);
+		if (
+			!matrix.is2D ||
+			matrix.a !== 1 ||
+			matrix.d !== 1 ||
+			matrix.b !== 0 ||
+			matrix.c !== 0
+		)
+			return false;
+	}
 	const left = bounds.left + inset.left * m.a;
 	const right = bounds.right - inset.right * m.a;
 	const aligned = (x: number) =>
@@ -410,7 +432,7 @@ export const getSvgClipForPrecompositing = (
 	clipPath: string,
 	element: Element,
 	filteredSvg: boolean,
-	exportScale = 1,
+	exportScale: number,
 ): SVGClipPathElement | string | null => {
 	if (
 		element instanceof HTMLElement &&
