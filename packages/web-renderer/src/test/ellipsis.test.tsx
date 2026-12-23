@@ -8,9 +8,10 @@ import {ellipsis} from './fixtures/text/ellipsis';
 test.runIf(server.browser === 'chromium')(
 	'truncates flex items and inline runs at the content edge',
 	async () => {
-		for (const frame of [0, 7]) {
-			await expectNativePixels({composition: ellipsis, frame, scale: 1});
-		}
+		await expectNativePixels({
+			columns: 2,
+			cases: [0, 7].map((frame) => ({composition: ellipsis, frame})),
+		});
 	},
 );
 
