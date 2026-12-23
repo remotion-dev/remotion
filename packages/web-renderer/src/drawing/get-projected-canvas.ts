@@ -131,6 +131,7 @@ export const isClippedCanvasGroup = (
 	if (
 		visibility.get(overlay) === 'hidden' ||
 		paint.contentVisibility === 'hidden' ||
+		paint.clipPath !== 'none' ||
 		paint.transform !== 'none' ||
 		paint.opacity !== '1' ||
 		paint.filter !== 'none' ||
