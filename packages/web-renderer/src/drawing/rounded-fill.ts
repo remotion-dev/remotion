@@ -261,6 +261,19 @@ export const drawRoundedFill = async ({
 		image.src = 'data:image/svg+xml,' + encodeURIComponent(markup);
 		try {
 			await image.decode();
+			// WebKit caches the tile raster on first paint. Initialize it on a
+			// normal canvas before compositing translucent stops on the readback
+			// surface. Only one pixel of the destination needs to be allocated.
+			if (
+				local &&
+				!slices &&
+				!outset &&
+				style.backgroundRepeat !== 'no-repeat' &&
+				(style.backgroundSize !== 'auto' ||
+					style.backgroundPosition !== '0% 0%')
+			) {
+				new OffscreenCanvas(1, 1).getContext('2d')?.drawImage(image, 0, 0);
+			}
 		} catch {
 			return false;
 		}
@@ -268,15 +281,10 @@ export const drawRoundedFill = async ({
 		cache.set(element, {key, image});
 	}
 
-	// WebKit dithers gradients drawn directly to an accelerated canvas.
-	// CSS uses that sampling for repeated tiles, but not a single fill.
 	if (
 		local &&
 		!slices &&
 		!outset &&
-		(style.backgroundRepeat === 'no-repeat' ||
-			(style.backgroundSize === 'auto' &&
-				style.backgroundPosition === '0% 0%')) &&
 		drawImageThroughReadbackCanvas({
 			preserveOrigin: style.backgroundImage.includes('conic-gradient('),
 			context: ctx,

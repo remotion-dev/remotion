@@ -2,6 +2,7 @@ import {AbsoluteFill, useCurrentFrame} from 'remotion';
 
 const Component = () => {
 	const frame = useCurrentFrame();
+	const stripe = frame === 3 ? '#f558' : '#fff';
 	return (
 		<AbsoluteFill
 			style={{
@@ -35,8 +36,7 @@ const Component = () => {
 			<div
 				style={{
 					backgroundColor: '#263c61',
-					backgroundImage:
-						'repeating-linear-gradient(90deg, #fff 0 3px, transparent 3px 12px), repeating-linear-gradient(0deg, #fff 0 3px, transparent 3px 12px)',
+					backgroundImage: `repeating-linear-gradient(90deg, ${stripe} 0 3px, transparent 3px 12px), repeating-linear-gradient(0deg, ${stripe} 0 3px, transparent 3px 12px)`,
 					backgroundSize: '54px 54px',
 					backgroundPosition: '5px 2px',
 					backgroundRepeat: 'space',
@@ -52,5 +52,5 @@ export const repeatingGradients = {
 	width: 360,
 	height: 240,
 	fps: 30,
-	durationInFrames: 3,
+	durationInFrames: 4,
 } as const;
