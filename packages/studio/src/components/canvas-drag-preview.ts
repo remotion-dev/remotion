@@ -13,6 +13,7 @@ import type {
 } from 'remotion';
 import {Internals} from 'remotion';
 import {normalizeSourceFileName} from '../helpers/rebase-source-request';
+import {getPendingSequenceNodePathMutations} from '../helpers/sequence-node-path-mutations';
 import {
 	acceptSequencePropsSourceVersion,
 	getSequencePropsSourceSession,
@@ -564,15 +565,42 @@ export const createCanvasDragPreview = ({
 		},
 		cancel: remove,
 		fail: remove,
-		acknowledgeKeyframes: (results: readonly KeyframeMutationResult[]) =>
+		acknowledgeKeyframes: (
+			results: readonly KeyframeMutationResult[],
+			nodePathMutation: SequenceNodePathMutation | null,
+		) =>
 			unstable_batchedUpdates(() => {
 				if (ended) return;
 				const saved = new Map<
 					string,
 					{status: CanUpdateSequencePropSource; current: boolean}
 				>();
+				// Results carry the node path after the edit. Until Fast Refresh applies
+				// the remappings, the preview is keyed by the path before this edit and
+				// before earlier edits that the request was rebased over.
+				const pending = getPendingSequenceNodePathMutations();
+				const mutations =
+					nodePathMutation === null ||
+					pending.some(
+						(mutation) => mutation.mutationId === nodePathMutation.mutationId,
+					)
+						? pending
+						: [...pending, nodePathMutation];
 				for (const result of results) {
-					const nodePath = getNodePath(result.nodePath);
+					let path = result.nodePath.nodePath;
+					for (let i = mutations.length - 1; i >= 0; i--) {
+						const oldNodePath = mutations[i].files
+							.find(
+								(file) => file.absolutePath === result.nodePath.absolutePath,
+							)
+							?.remappings.find(
+								(item) =>
+									JSON.stringify(item.newNodePath) === JSON.stringify(path),
+							)?.oldNodePath;
+						if (oldNodePath) path = oldNodePath;
+					}
+
+					const nodePath = getNodePath({...result.nodePath, nodePath: path});
 					if (nodePath === null) continue;
 					const current = acceptSequencePropsSourceVersion(
 						updateDragOverrides,
