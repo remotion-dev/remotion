@@ -10,7 +10,9 @@ import {
 	LINEAR_KEYFRAME_EASING,
 } from './keyframe-easing-presets';
 import {
+	getDefaultKeyframeOutput,
 	getKeyframeInterpolationFunction,
+	getKeyframeOutputTypeForSchemaField,
 	isSchemaFieldHoldOnly,
 	isSchemaFieldKeyframable,
 } from './keyframe-interpolation-function';
@@ -128,6 +130,13 @@ export const addKeyframeToPropStatus = ({
 	if (status.status === 'static') {
 		const staticValue = status.codeValue ?? value;
 		const field = schema ? findFieldInSchema(schema, fieldKey) : undefined;
+		const interpolationFunction = getKeyframeInterpolationFunction({
+			schema,
+			key: fieldKey,
+			staticValue,
+			newValue: value,
+		});
+		const defaultOutput = getDefaultKeyframeOutput({schema, key: fieldKey});
 
 		return {
 			status: 'keyframed',
@@ -142,17 +151,18 @@ export const addKeyframeToPropStatus = ({
 						keyframePlaybackRateAdjustment:
 							status.keyframePlaybackRateAdjustment,
 					}),
-			interpolationFunction: getKeyframeInterpolationFunction({
-				schema,
-				key: fieldKey,
-				staticValue,
-				newValue: value,
-			}),
+			interpolationFunction,
 			keyframes: [{frame, value}],
 			easing: [],
 			clamping: {left: 'clamp', right: 'clamp'},
 			posterize: undefined,
-			output: undefined,
+			output:
+				interpolationFunction === 'interpolateColors' ||
+				defaultOutput === null ||
+				defaultOutput === 'linear'
+					? undefined
+					: defaultOutput,
+			outputType: getKeyframeOutputTypeForSchemaField({schema, key: fieldKey}),
 		};
 	}
 

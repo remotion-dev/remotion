@@ -25,6 +25,7 @@ test(
 					mode,
 					literal: false,
 					fallback: false,
+					largeFontOverride: null,
 				}),
 				frame: 1,
 			})),

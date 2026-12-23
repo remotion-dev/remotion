@@ -204,6 +204,7 @@ export const interpolateKeyframedStatus = ({
 				extrapolateLeft: clamping.left,
 				extrapolateRight: clamping.right,
 				output: status.output,
+				outputType: status.outputType ?? undefined,
 				posterize: status.posterize,
 			},
 		);

@@ -31,6 +31,7 @@ const opacity: CanUpdateSequencePropSource = {
 	clamping: {left: 'extend', right: 'extend'},
 	posterize: undefined,
 	output: undefined,
+	outputType: null,
 };
 
 test('keyframe frames that depend on the video config become numbers', () => {

@@ -22,7 +22,10 @@ import {callBatchUpdateKeyframeSettings} from './call-update-keyframe-settings';
 import {parseKeyframeFieldFromNodePath} from './parse-keyframe-field-from-node-path';
 import type {KeyframePreviewContext} from './preview-keyframe-changes';
 import {getLayerKeyframeTiming} from './sequence-keyframe-timing';
-import {getStudioSequencePropStatus} from './sequence-keyframe-timing';
+import {
+	getStudioSequencePropStatus,
+	withKeyframeTiming,
+} from './sequence-keyframe-timing';
 import type {
 	TimelineEasingSelection,
 	TimelineSelection,
@@ -158,10 +161,12 @@ const getSelectedEasingUpdateOrReason = ({
 		selection,
 		field,
 		schema: effect.schema,
-		propStatus:
+		propStatus: withKeyframeTiming(
 			effectStatus.type === 'can-update-effect'
 				? (effectStatus.props[field.fieldKey] ?? null)
 				: null,
+			getLayerKeyframeTiming(sequence),
+		),
 	});
 };
 

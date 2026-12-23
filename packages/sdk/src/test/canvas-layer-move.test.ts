@@ -36,6 +36,7 @@ const getLayer = ({
 	runtimeValues = {},
 	videoConfigValues = null,
 	registered = true,
+	parentPlaybackRate = null,
 }: {
 	id?: string;
 	nodeName?: string;
@@ -45,6 +46,7 @@ const getLayer = ({
 	runtimeValues?: Record<string, unknown>;
 	videoConfigValues?: SequencePropsSubscriptionKey['videoConfigValues'];
 	registered?: boolean;
+	parentPlaybackRate?: ((frame: number) => number) | null;
 } = {}): EditorLayer => {
 	const sequence = {
 		controls: {
@@ -90,10 +92,21 @@ const getLayer = ({
 		effectKeys: [],
 		videoConfigValues: null,
 	};
-	const [layer] = createTimelineCalculator()({
-		sequences: [sequence],
+	const parent =
+		parentPlaybackRate === null
+			? null
+			: ({
+					...sequence,
+					id: 'parent',
+					controls: null,
+					playbackRateCurve: {rate: parentPlaybackRate, behavior: 'repeat'},
+				} as TSequence);
+	const layer = createTimelineCalculator()({
+		sequences: parent
+			? [parent, {...sequence, parent: parent.id} as TSequence]
+			: [sequence],
 		overrideIdsToNodePaths: registered ? {[id]: nodePath} : {},
-	}).tracks;
+	}).tracks.find((track) => track.sequence.id === id)!;
 	return {...layer, keyframeDisplayOffset: clockStart};
 };
 
@@ -116,6 +129,7 @@ const keyframed = (
 	clamping: {left: 'extend', right: 'extend'},
 	posterize: undefined,
 	output: undefined,
+	outputType: null,
 	...overrides,
 });
 
@@ -562,6 +576,36 @@ test('an animated position gets a keyframe on the clock of its interpolation', (
 	expect(
 		getCanvasLayerMoveChanges({move, deltaX: 0, deltaY: 0}).changes,
 	).toEqual([]);
+});
+
+test('an animated position inside a parent with a playbackRate callback gets a keyframe on the parent clock', () => {
+	const layer = getLayer({parentPlaybackRate: (f) => (f < 20 ? 1 : 2)});
+	// Composition frame 30 is frame 40 of the child.
+	const move = getMove({
+		layers: [layer],
+		frame: 30,
+		status: keyframed(
+			[
+				{frame: 0, value: '0px 0px'},
+				{frame: 10, value: '100px 0px'},
+				{frame: 30, value: '300px 0px'},
+			],
+			{easing: [{type: 'linear'}, {type: 'linear'}]},
+		),
+	});
+	expect(
+		getCanvasLayerMoveChanges({move, deltaX: 100, deltaY: 0}).changes,
+	).toEqual([
+		{
+			type: 'keyframe',
+			nodePathInfo: layer.nodePathInfo!,
+			key,
+			value: '500px 0px',
+			schema: translateSchema,
+			frame: 40,
+		},
+	]);
+	expect(structuredClone(move)).toEqual(move);
 });
 
 test('several layers move by the same distance, and each source node once', () => {

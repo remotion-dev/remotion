@@ -3,6 +3,7 @@ import {useCallback, useContext, useRef} from 'react';
 import {Internals} from 'remotion';
 import {canUseEffectOperations} from '../helpers/browser-studio-operations';
 import {useTimelineCalculator} from '../helpers/calculate-timeline';
+import {getEffectsSource} from '../helpers/get-effects-source';
 import type {SequenceNodePathInfo} from '../helpers/get-timeline-sequence-sort-key';
 import {SidebarContext} from '../state/sidebar';
 import {OverrideIdToNodePathMappingsRefContext} from './SequencePropsSubscriptionProvider';
@@ -14,6 +15,9 @@ export const useSelectEffects = () => {
 	const calculateTimeline = useTimelineCalculator();
 	const sequencesRef = useContext(Internals.SequenceManagerRefContext);
 	const mappingsRef = useContext(OverrideIdToNodePathMappingsRefContext);
+	const propStatusesRef = useContext(
+		Internals.VisualModePropStatusesRefContext,
+	);
 	const sidebarRef = useRef(sidebar);
 	sidebarRef.current = sidebar;
 
@@ -33,7 +37,14 @@ export const useSelectEffects = () => {
 			});
 			if (
 				!track ||
-				!getEffectAddition({sequence: track.sequence, nodePathInfo}).canAdd
+				!getEffectAddition({
+					sequence: track.sequence,
+					nodePathInfo,
+					effectsSource: getEffectsSource(
+						propStatusesRef.current,
+						nodePathInfo.sequenceSubscriptionKey,
+					),
+				}).canAdd
 			)
 				return false;
 
@@ -60,6 +71,12 @@ export const useSelectEffects = () => {
 
 			return true;
 		},
-		[calculateTimeline, currentSelection, mappingsRef, sequencesRef],
+		[
+			calculateTimeline,
+			currentSelection,
+			mappingsRef,
+			propStatusesRef,
+			sequencesRef,
+		],
 	);
 };
