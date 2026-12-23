@@ -134,7 +134,7 @@ export const RemotionRoot = () => (
 	await page.goto('/');
 	const studio = page.frameLocator('iframe');
 	await studio.locator('[data-compname="Layers"]').click();
-	await expect(clip(studio, firstLayer)).toBeVisible();
+	await expect(clip(studio, firstLayer).first()).toBeVisible();
 	return studio;
 };
 
@@ -704,6 +704,63 @@ export const Layers: React.FC = () => (
 	await expect.poll(() => readPixels(studio)).toEqual([0.5, 0]);
 	await expect(studio.getByText(/Maximum update depth/)).toHaveCount(0);
 });
+
+for (const [layout, copies] of [
+	[
+		'overlapping',
+		`{[0, 1].map((i) => (
+			<Solid key={i} name="Twin" width={100} height={100} color="gray" durationInFrames={i === 0 ? 30 : 100} effects={i === 0 ? [brightness({amount: 0.5})] : []} />
+		))}`,
+	],
+	[
+		'series',
+		`<Series>
+			{[0, 1].map((i) => (
+				<Series.Sequence key={i} durationInFrames={i === 0 ? 30 : 100} layout="none">
+					<Solid name="Twin" width={100} height={100} color="gray" effects={i === 0 ? [brightness({amount: 0.5})] : []} />
+				</Series.Sequence>
+			))}
+		</Series>`,
+	],
+] as const) {
+	test(`the effects of the first of several ${layout} copies of a layer come back after seeking past it and back`, async ({
+		page,
+	}) => {
+		const studio = await openLayers(
+			page,
+			`import React from 'react';
+import {brightness} from '@remotion/effects/brightness';
+import {Series, Solid, useCurrentFrame} from 'remotion';
+
+// Every copy rerenders on each frame, with new effects arrays.
+export const Layers: React.FC = () => {
+	useCurrentFrame();
+	return (
+		<>
+		${copies}
+		</>
+	);
+};
+`,
+			'Twin',
+		);
+		const seek = async (frame: number) => {
+			await page.keyboard.press('g');
+			await studio.locator('input:focus').fill(String(frame));
+			await studio.locator('input:focus').press('Enter');
+			await expect(studio.locator('input:focus')).toHaveCount(0);
+		};
+
+		await seek(5);
+		await clip(studio, 'Twin').first().click();
+		await expect(inspectorEffect(studio, 'brightness()')).toBeVisible();
+		await seek(50);
+		await seek(5);
+		await expect(inspectorEffect(studio, 'brightness()')).toBeVisible();
+		await clip(studio, 'Twin').first().click();
+		await expect(inspectorEffect(studio, 'brightness()')).toBeVisible();
+	});
+}
 
 test('effects are copied, cut and pasted', async ({context, page}) => {
 	await context.grantPermissions(['clipboard-read', 'clipboard-write']);
