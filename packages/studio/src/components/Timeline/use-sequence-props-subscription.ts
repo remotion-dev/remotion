@@ -21,7 +21,11 @@ import type {OriginalPosition} from '../../error-overlay/react-overlay/utils/get
 import {getBrowserStudioOperations} from '../../helpers/browser-studio-operations';
 import {StudioServerConnectionCtx} from '../../helpers/client-id';
 import {copySourcePathProvenance} from '../../helpers/rebase-source-request';
-import {hasSourceOnlyRemappings} from '../../helpers/sequence-node-path-mutations';
+import {
+	getPendingSequenceNodePathMutations,
+	hasSourceOnlyRemappings,
+	subscribeToSettledSequenceNodePathMutations,
+} from '../../helpers/sequence-node-path-mutations';
 import {acceptSequencePropsSourceVersion} from '../../helpers/sequence-props-source-version';
 import {reconcileCanvasDragPreviewStatuses} from '../canvas-drag-preview';
 import {ExpandedTracksSetterContext} from '../ExpandedTracksProvider';
@@ -32,7 +36,10 @@ import {
 	subscribeToSequencePropsRefresh,
 } from './sequence-props-subscription-store';
 import {shouldSubscribeToSourceFile} from './should-subscribe-to-source-file';
-import {compiledSourceFrame} from './TimelineStack/get-stack';
+import {
+	compiledSourceFrame,
+	getCompiledSourceOfStack,
+} from './TimelineStack/get-stack';
 
 export const useSequencePropsSubscription = ({
 	originalLocation,
@@ -42,6 +49,7 @@ export const useSequencePropsSubscription = ({
 	effects,
 	preferMappedNodePath,
 	stack,
+	compiledSource,
 	getStackRef,
 }: {
 	overrideId: string;
@@ -51,6 +59,8 @@ export const useSequencePropsSubscription = ({
 	originalLocation: OriginalPosition | null;
 	preferMappedNodePath: boolean;
 	stack: string | null;
+	// Identifies the build of the file that `stack` was rendered from.
+	compiledSource: string | null;
 	getStackRef: RefObject<() => string | null>;
 }) => {
 	const {setPropStatuses, updateDragOverrides} = useContext(
@@ -69,6 +79,7 @@ export const useSequencePropsSubscription = ({
 	const {previewServerState: state} = useContext(StudioServerConnectionCtx);
 	const pendingDeletions = Internals.usePendingSequenceDeletions();
 	const [refreshToken, setRefreshToken] = useState(0);
+	const recoverFromLocation = useRef(false);
 	const remappedSource = useRef<{
 		nodePath: SequenceNodePath;
 		stack: string | null;
@@ -80,10 +91,18 @@ export const useSequencePropsSubscription = ({
 		[effects],
 	);
 	const [refresh, setRefresh] = useState<{
-		preserveSource: boolean;
+		// The node keeps its path through the source change being installed.
+		keep: boolean;
+		// The edit of the node has not settled, so its new status cannot be read yet.
+		awaitingUpdate: boolean;
 		refreshing: boolean;
 		sourceRevision: string | null;
-	}>({preserveSource: false, refreshing: false, sourceRevision: null});
+	}>({
+		keep: false,
+		awaitingUpdate: false,
+		refreshing: false,
+		sourceRevision: null,
+	});
 	const identity = useMemo(
 		() => ({clientId, componentIdentity, overrideId, schema, pendingDeletions}),
 		[clientId, componentIdentity, overrideId, schema, pendingDeletions],
@@ -92,6 +111,8 @@ export const useSequencePropsSubscription = ({
 		identity: typeof identity;
 		sourceKey: string;
 		effects: InteractivitySchema[];
+		stack: string | null;
+		compiledSource: string | null;
 		handle: ReturnType<typeof acquireSequencePropsSubscription>;
 	} | null>(null);
 
@@ -119,39 +140,59 @@ export const useSequencePropsSubscription = ({
 		return subscribeToSequencePropsRefresh(overrideId, (event) => {
 			if (event.type === 'refresh-start') {
 				if (event.mutationId === null) setRefreshToken((token) => token + 1);
-				setRefresh((previous) => ({
-					preserveSource:
-						previous.preserveSource &&
-						previous.sourceRevision !== null &&
-						previous.sourceRevision === event.mutationId,
-					refreshing: true,
-					sourceRevision:
-						previous.sourceRevision === event.mutationId
-							? previous.sourceRevision
-							: null,
-				}));
+				setRefresh((previous) => {
+					const keep =
+						previous.keep &&
+						(event.sameBuild ||
+							(previous.sourceRevision !== null &&
+								previous.sourceRevision === event.mutationId));
+					return {
+						keep,
+						awaitingUpdate: false,
+						refreshing: true,
+						sourceRevision: keep ? previous.sourceRevision : null,
+					};
+				});
 				return;
 			}
 
 			if (event.type === 'refresh-finished') {
-				setRefresh((previous) => ({...previous, refreshing: false}));
+				// An edit can settle without having changed its node, for example
+				// together with its undo. No update follows then.
+				const file =
+					overrideIdToNodePathMappingsRef.current[overrideId]?.absolutePath;
+				const fileHasPendingEdits = getPendingSequenceNodePathMutations().some(
+					(mutation) =>
+						mutation.files.some(({absolutePath}) => absolutePath === file),
+				);
+				setRefresh((previous) => ({
+					...previous,
+					awaitingUpdate: previous.awaitingUpdate && fileHasPendingEdits,
+					refreshing: false,
+				}));
 				return;
 			}
 
-			if (event.type === 'effects' || event.type === 'preserve-source') {
+			if (event.type === 'update' || event.type === 'keep') {
 				const browser = getBrowserStudioOperations();
 				if (!browser || browser.updateSequencePropsSubscription) {
 					setRefresh({
-						preserveSource: true,
-						refreshing: event.type === 'preserve-source' || event.refreshing,
-						sourceRevision: event.type === 'effects' ? event.mutationId : null,
+						keep: true,
+						awaitingUpdate: event.type === 'keep' && event.updated,
+						refreshing: event.type === 'keep' || event.refreshing,
+						sourceRevision: event.type === 'update' ? event.mutationId : null,
 					});
 					return;
 				}
+
+				// Without updates in place, the node is found again once its source
+				// changes, or now if a Studio edit changed it.
+				if (event.type === 'keep') return;
 			}
 
 			setRefresh((previous) => ({
-				preserveSource: false,
+				keep: false,
+				awaitingUpdate: false,
 				refreshing: previous.refreshing,
 				sourceRevision: null,
 			}));
@@ -159,13 +200,30 @@ export const useSequencePropsSubscription = ({
 			remappedSource.current = nodePath ? {nodePath, stack} : null;
 			setRefreshToken((token) => token + 1);
 		});
-	}, [overrideId, stack]);
+	}, [overrideId, overrideIdToNodePathMappingsRef, stack]);
 
 	useEffect(
 		() => () => {
 			subscription.current?.handle.release();
 			subscription.current = null;
 		},
+		[],
+	);
+
+	// Edits that apply without a Fast Refresh, or whose build is unchanged,
+	// emit no refresh event. Retry a cancelled read once every edit has settled.
+	const cancelledWhilePending = useRef(false);
+	useEffect(
+		() =>
+			subscribeToSettledSequenceNodePathMutations(() => {
+				if (
+					!cancelledWhilePending.current ||
+					getPendingSequenceNodePathMutations().length > 0
+				)
+					return;
+				cancelledWhilePending.current = false;
+				setRefreshToken((token) => token + 1);
+			}),
 		[],
 	);
 
@@ -179,28 +237,56 @@ export const useSequencePropsSubscription = ({
 			refreshToken,
 			effectKeys,
 		]);
+		// The registered stack is ahead of `stack` until React has applied it.
+		// A location from the build before it says nothing about the source now.
+		const liveCompiledSource = getCompiledSourceOfStack(getStackRef.current());
+		const locationIsOutdated =
+			compiledSource !== null &&
+			liveCompiledSource !== null &&
+			compiledSource !== liveCompiledSource;
 		const {current} = subscription;
-		if (
-			current &&
-			(current.identity !== identity ||
-				(!refresh.preserveSource &&
-					(current.sourceKey !== sourceKey || current.effects !== effects)))
-		) {
-			current.handle.release();
-			subscription.current = null;
+		if (current) {
+			const subscriptionState = current.handle.getState();
+			// A kept subscription follows its node through new builds of its file:
+			// another line, or other effects, are then the same node as before.
+			// Within one build they mean that this instance renders another node.
+			const sameBuild =
+				compiledSource !== null && compiledSource === current.compiledSource;
+			const changed =
+				refresh.keep && subscriptionState === 'resolved'
+					? sameBuild &&
+						(current.stack !== stack ||
+							(current.effects !== effects && !locationIsOutdated))
+					: current.sourceKey !== sourceKey || current.effects !== effects;
+			if (
+				current.identity !== identity ||
+				changed ||
+				subscriptionState === 'lost'
+			) {
+				current.handle.release();
+				subscription.current = null;
+			}
 		}
 
 		if (subscription.current) {
 			subscription.current.sourceKey = sourceKey;
 			subscription.current.effects = effects;
+			subscription.current.stack = stack;
+			subscription.current.compiledSource = compiledSource;
+			// The effects of a new build are registered before its location is
+			// known. Reporting them right away replaces what an instance reported
+			// when the refresh finished, which was still its previous render.
 			if (
 				!refresh.refreshing &&
-				originalLocation &&
-				(!refresh.preserveSource || refresh.sourceRevision !== null)
+				!refresh.awaitingUpdate &&
+				locationLine !== null &&
+				locationColumn !== null
 			) {
 				subscription.current.handle.updateMetadata({
 					effects: effectKeys,
-					sourceRevision: refresh.sourceRevision,
+					revision: refresh.sourceRevision,
+					line: locationLine,
+					column: locationColumn,
 				});
 			}
 
@@ -212,6 +298,7 @@ export const useSequencePropsSubscription = ({
 		if (
 			refresh.refreshing ||
 			pendingDeletions.size > 0 ||
+			locationIsOutdated ||
 			!clientId ||
 			!locationSource ||
 			!shouldSubscribeToSourceFile(locationSource) ||
@@ -224,10 +311,13 @@ export const useSequencePropsSubscription = ({
 
 		const nodePathAtResubscribe =
 			overrideIdToNodePathMappingsRef.current[overrideId] ?? null;
+		const mappedNodePath = preferMappedNodePath
+			? (nodePathAtResubscribe?.nodePath ?? null)
+			: null;
 		const requestedNodePath =
 			remappedSource.current?.stack === stack
 				? remappedSource.current.nodePath
-				: null;
+				: mappedNodePath;
 		remappedSource.current = null;
 
 		const liveStack = hasSourceOnlyRemappings(locationSource)
@@ -241,17 +331,17 @@ export const useSequencePropsSubscription = ({
 			componentIdentity,
 			effects,
 			sourceRevision: refresh.sourceRevision,
-			nodePath:
-				requestedNodePath ??
-				(preferMappedNodePath
-					? (nodePathAtResubscribe?.nodePath ?? null)
-					: null),
+			nodePath: recoverFromLocation.current ? null : requestedNodePath,
 			clientId,
 			stack:
 				stack !== null && liveStack?.startsWith(stack + compiledSourceFrame)
 					? liveStack
 					: stack,
 
+			onLost: () => {
+				recoverFromLocation.current = true;
+				setRefreshToken((token) => token + 1);
+			},
 			applyOnce: (result) => {
 				if (
 					!result.success ||
@@ -264,7 +354,7 @@ export const useSequencePropsSubscription = ({
 					return;
 				}
 
-				// Edits that shift source lines resubscribe every following node.
+				// Edits that shift source lines read every following node again.
 				const status = reconcileCanvasDragPreviewStatuses(
 					updateDragOverrides,
 					result.nodePath,
@@ -315,17 +405,34 @@ export const useSequencePropsSubscription = ({
 				previousNodePathRef.current = newNodePath;
 				setOverrideIdToNodePath(overrideId, newNodePath);
 			},
+			onCancelled: () => {
+				if (subscription.current?.handle !== handle) return;
+				handle.release();
+				subscription.current = null;
+				if (getPendingSequenceNodePathMutations().length === 0)
+					setRefreshToken((token) => token + 1);
+				else cancelledWhilePending.current = true;
+			},
 		});
 
-		subscription.current = {identity, sourceKey, effects, handle};
+		recoverFromLocation.current = false;
+		cancelledWhilePending.current = false;
+		subscription.current = {
+			identity,
+			sourceKey,
+			effects,
+			stack,
+			compiledSource,
+			handle,
+		};
 	}, [
 		clientId,
+		compiledSource,
 		componentIdentity,
 		effects,
 		effectKeys,
 		identity,
 		refresh,
-		originalLocation,
 		locationColumn,
 		locationLine,
 		locationSource,

@@ -25,6 +25,7 @@ import {getTimelineKeyframeProp} from './get-timeline-keyframe-prop';
 import {useTimelineKeyframeDragState} from './TimelineKeyframeDragState';
 import {
 	getTimelineSelectionInteraction,
+	getTimelineSelectionKey,
 	useCurrentTimelineSelectionStateAsRef,
 	type TimelineEasingSelection,
 	type TimelineKeyframeSelection,
@@ -119,7 +120,7 @@ export const useTimelineKeyframeDrag = ({
 		Internals.VisualModePropStatusesSubscriptionContext,
 	);
 	const currentSelection = useCurrentTimelineSelectionStateAsRef();
-	const {clearDraggedKeyframes, setDraggedKeyframes} =
+	const {clearDraggedKeyframes, setDraggedEasings, setDraggedKeyframes} =
 		useTimelineKeyframeDragState();
 
 	return useCallback(
@@ -212,6 +213,35 @@ export const useTimelineKeyframeDrag = ({
 							})),
 						);
 					}
+
+					const easings = currentSelection.current.selectedItems.filter(
+						(selection) => selection.type === 'easing',
+					);
+					if (easings.length > 0) {
+						const movedKeys = new Set(
+							movedKeyframes.map(getTimelineSelectionKey),
+						);
+						const getFrame = (
+							nodePathInfo: TimelineEasingSelection['nodePathInfo'],
+							frame: number,
+						) =>
+							movedKeys.has(
+								getTimelineSelectionKey({
+									type: 'keyframe',
+									nodePathInfo,
+									frame,
+								}),
+							)
+								? frame + delta
+								: frame;
+						setDraggedEasings(
+							easings.map(({nodePathInfo, fromFrame, toFrame}) => ({
+								nodePathInfo,
+								fromFrame: getFrame(nodePathInfo, fromFrame),
+								toFrame: getFrame(nodePathInfo, toFrame),
+							})),
+						);
+					}
 				},
 				onDragEnd: ({changes, selectedItems}) => {
 					onSessionEnd?.();
@@ -297,6 +327,7 @@ export const useTimelineKeyframeDrag = ({
 			selectable,
 			selected,
 			sequencesRef,
+			setDraggedEasings,
 			setDraggedKeyframes,
 			takePreview,
 			timelineWidth,

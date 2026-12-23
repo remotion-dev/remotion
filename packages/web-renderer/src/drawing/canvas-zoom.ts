@@ -1,11 +1,20 @@
 import type {calculateTransforms} from './calculate-transforms';
+import {isColorTransparent} from './get-background-fill';
 import {hasTranslatedBounds} from './has-translated-bounds';
 import {drawOpacityGroup, isPlainBox} from './opacity';
 import {canApplyOverflowClip} from './overflow-clip';
 
-// A percentage position has no effect when fill leaves no unused space.
-const isFillCanvas = (style: CSSStyleDeclaration) =>
-	style.objectFit === 'fill' &&
+type Transforms = ReturnType<typeof calculateTransforms>;
+
+// Cover and contain use a percentage of the space left after fitting.
+const canZoomCanvas = (
+	style: CSSStyleDeclaration,
+	transforms: Transforms | null,
+) =>
+	(style.objectFit === 'fill' ||
+		(transforms !== null &&
+			(style.objectFit === 'cover' || style.objectFit === 'contain') &&
+			!transforms.hasMatrixTranslation())) &&
 	/^-?[\d.]+% -?[\d.]+%$/.test(style.objectPosition) &&
 	style.padding === '0px' &&
 	style.borderWidth === '0px';
@@ -14,13 +23,14 @@ const isFillCanvas = (style: CSSStyleDeclaration) =>
 // Keep the layout origin of a lone bitmap even through plain wrappers.
 const findCanvas = (
 	root: Element,
-	throughWrappers: boolean,
+	transforms: Transforms | null,
 ): HTMLCanvasElement | null => {
 	let node = root;
 	while (node.childNodes.length === 1) {
 		const child = node.firstElementChild;
 		if (!child) return null;
-		if (!throughWrappers && !(child instanceof HTMLCanvasElement)) return null;
+		if (transforms !== null && !(child instanceof HTMLCanvasElement))
+			return null;
 		const style = getComputedStyle(child);
 		if (
 			style.opacity !== '1' ||
@@ -38,18 +48,15 @@ const findCanvas = (
 			return null;
 
 		if (child instanceof HTMLCanvasElement) {
-			return isFillCanvas(style) &&
-				Number.isInteger(parseFloat(style.width)) &&
-				Number.isInteger(parseFloat(style.height)) &&
+			return canZoomCanvas(style, transforms) &&
+				parseFloat(style.width) >= 1 &&
+				parseFloat(style.height) >= 1 &&
 				child.getClientRects().length > 0
 				? child
 				: null;
 		}
 
-		if (
-			!isPlainBox(child, style) ||
-			style.backgroundColor !== 'rgba(0, 0, 0, 0)'
-		)
+		if (!isPlainBox(child, style) || !isColorTransparent(style.backgroundColor))
 			return null;
 		node = child;
 	}
@@ -59,7 +66,7 @@ const findCanvas = (
 
 export const getCanvasZoom = (
 	element: Element,
-	transforms: ReturnType<typeof calculateTransforms>,
+	transforms: Transforms,
 	scale: number,
 	zoomedCanvas: HTMLCanvasElement | null,
 ) => {
@@ -75,16 +82,20 @@ export const getCanvasZoom = (
 		zoomedCanvas !== null &&
 		(zoomedCanvas === element || element.contains(zoomedCanvas)) &&
 		totalMatrix.isIdentity;
-	if (
-		!inherited &&
-		(scale !== 1 ||
-			!totalMatrix.is2D ||
-			totalMatrix.a <= 0 ||
-			totalMatrix.a === 1 ||
-			totalMatrix.a !== totalMatrix.d ||
-			totalMatrix.b !== 0 ||
-			totalMatrix.c !== 0)
-	)
+	// Rotation also paints the bitmap at a snapped layout origin. Keep
+	// translations in the transform, including for reflected rotations.
+	const rotated =
+		(!precompositing.needsPrecompositing || precompositing.needsMaskImage) &&
+		totalMatrix.b !== 0 &&
+		((totalMatrix.b === -totalMatrix.c && totalMatrix.a === totalMatrix.d) ||
+			(totalMatrix.b === totalMatrix.c && totalMatrix.a === -totalMatrix.d));
+	const zoom =
+		totalMatrix.a > 0 &&
+		totalMatrix.a !== 1 &&
+		totalMatrix.a === totalMatrix.d &&
+		totalMatrix.b === 0 &&
+		totalMatrix.c === 0;
+	if (!inherited && (scale !== 1 || !totalMatrix.is2D || (!rotated && !zoom)))
 		return null;
 	if (
 		(element.currentCSSZoom ?? 1) !== 1 ||
@@ -97,16 +108,19 @@ export const getCanvasZoom = (
 	let opacityCanvas: HTMLCanvasElement | null = null;
 	if (precompositing.needsPrecompositing) {
 		if (
-			opacity >= 1 ||
-			!precompositing.needsIsolation ||
-			precompositing.needsMaskImage ||
+			(precompositing.needsMaskImage
+				? opacity !== 1 ||
+					precompositing.needsMaskImage.type !== 'layers' ||
+					precompositing.needsMaskImage.layers.length !== 1 ||
+					precompositing.needsMaskImage.layers[0]?.type !== 'gradient'
+				: opacity >= 1 || !precompositing.needsIsolation) ||
 			precompositing.needsSvgClip ||
 			precompositing.needsFilterPrecompositing ||
 			precompositing.needsBlendMode
 		)
 			return null;
-		// Only a single bitmap may inherit the projection of its opacity layer.
-		opacityCanvas = findCanvas(element, true);
+		// Isolation restarts the transform walk. Only fill can inherit that projection.
+		opacityCanvas = findCanvas(element, null);
 		if (
 			!opacityCanvas ||
 			style.backdropFilter !== 'none' ||
@@ -116,11 +130,7 @@ export const getCanvasZoom = (
 		)
 			return null;
 	} else if (element instanceof HTMLCanvasElement) {
-		if (
-			!Number.isInteger(box.width) ||
-			!Number.isInteger(box.height) ||
-			!isFillCanvas(style)
-		)
+		if (box.width < 1 || box.height < 1 || !canZoomCanvas(style, transforms))
 			return null;
 	} else if (inherited && style.borderRadius === '0px') {
 		// Align the opacity host background even without an overflow clip.
@@ -134,7 +144,7 @@ export const getCanvasZoom = (
 				element,
 				style,
 				style.overflowX === 'visible' ? style.overflowY : style.overflowX,
-			) && findCanvas(element, false)
+			) && findCanvas(element, transforms)
 		)
 	)
 		return null;
@@ -146,23 +156,48 @@ export const getCanvasZoom = (
 	)
 		return null;
 
-	// The opacity layer owns the transform. Its child owns the bitmap bounds.
+	// Snap a gradient mask with its bitmap before scaling. Opacity alone
+	// preserves the host bounds because it has no mask to align.
 	const {matrix, dimensions} = transforms.getProjectedFillGeometry(null);
-	if (opacityCanvas) return {matrix, dimensions: box, opacityCanvas};
+	if (opacityCanvas)
+		return {
+			matrix,
+			dimensions: precompositing.needsMaskImage ? dimensions : box,
+			opacityCanvas,
+		};
 
-	if (dimensions !== box) {
-		// Snap both clip edges independently. Rounding a fractional width
-		// alone can expose the last column of an overflowing canvas.
-		// Chromium preserves a one-pixel strip above four 1/64px layout units.
-		dimensions.width = Math.max(
-			box.width > 1 / 16 ? 1 : 0,
-			Math.round(box.right) - Math.round(box.left),
-		);
-		dimensions.height = Math.max(
-			box.height > 1 / 16 ? 1 : 0,
-			Math.round(box.bottom) - Math.round(box.top),
-		);
+	// Chromium rounds the bitmap size independently of its layout origin.
+	// Use that same size for a matching clip to avoid losing a row or column.
+	if (dimensions === box || element instanceof HTMLCanvasElement) {
+		return {matrix, dimensions, opacityCanvas: null};
 	}
+
+	if (!Number.isInteger(box.width) || !Number.isInteger(box.height)) {
+		const child = element.firstElementChild;
+		if (child instanceof HTMLCanvasElement) {
+			const bitmap = child.getBoundingClientRect();
+			if (
+				bitmap.left === box.left &&
+				bitmap.top === box.top &&
+				bitmap.width === box.width &&
+				bitmap.height === box.height
+			) {
+				return {matrix, dimensions, opacityCanvas: null};
+			}
+		}
+	}
+
+	// Snap both clip edges independently. Rounding a fractional width
+	// alone can expose the last column of an overflowing canvas.
+	// Chromium preserves a one-pixel strip above four 1/64px layout units.
+	dimensions.width = Math.max(
+		box.width > 1 / 16 ? 1 : 0,
+		Math.round(box.right) - Math.round(box.left),
+	);
+	dimensions.height = Math.max(
+		box.height > 1 / 16 ? 1 : 0,
+		Math.round(box.bottom) - Math.round(box.top),
+	);
 
 	return {matrix, dimensions, opacityCanvas: null};
 };
@@ -194,4 +229,42 @@ export const drawZoomedOpacityGroup = (
 	} finally {
 		context.setTransform(matrix);
 	}
+};
+
+// The bitmap already supplies fractional edge coverage. A second clip
+// through its pixel centers can discard a partially painted row or column.
+export const hasMatchingCanvasClip = (
+	element: Element,
+	transforms: Transforms,
+) => {
+	const {computedStyle: style, totalMatrix, dimensions: box} = transforms;
+	if (
+		totalMatrix.a <= 1 ||
+		totalMatrix.a >= 2 ||
+		(style.overflow !== 'hidden' && style.overflow !== 'clip') ||
+		isColorTransparent(style.backgroundColor) ||
+		style.borderRadius !== '0px' ||
+		style.padding !== '0px' ||
+		style.borderWidth !== '0px' ||
+		style.opacity !== '1' ||
+		element.childNodes.length !== 1
+	)
+		return false;
+	const canvas = element.firstElementChild;
+	if (!(canvas instanceof HTMLCanvasElement)) return false;
+	const child = getComputedStyle(canvas);
+	if (
+		(child.objectFit !== 'cover' && child.objectFit !== 'contain') ||
+		child.boxShadow !== 'none' ||
+		child.outlineStyle !== 'none' ||
+		child.imageRendering !== 'auto'
+	)
+		return false;
+	const bitmap = canvas.getBoundingClientRect();
+	return (
+		bitmap.left === box.left &&
+		bitmap.top === box.top &&
+		bitmap.width === box.width &&
+		bitmap.height === box.height
+	);
 };

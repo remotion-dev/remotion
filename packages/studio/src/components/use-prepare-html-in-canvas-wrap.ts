@@ -165,7 +165,11 @@ export const usePrepareHtmlInCanvasWrap = () => {
 			});
 			if (
 				!track ||
-				!getEffectAddition({sequence: track.sequence, nodePathInfo}).canAdd
+				!getEffectAddition({
+					sequence: track.sequence,
+					nodePathInfo,
+					effectsSource: null,
+				}).canAdd
 			) {
 				return null;
 			}

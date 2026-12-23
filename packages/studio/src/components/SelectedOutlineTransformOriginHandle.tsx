@@ -335,6 +335,7 @@ export const SelectedOutlineTransformOriginHandle: React.FC<{
 
 				saveSequencePropsWithResult({
 					changes: staticChanges.map((change) => ({...change, nodePath})),
+					effectChanges: null,
 					addedKeyframes: keyframedChanges.map((change) => ({
 						...change,
 						nodePath,

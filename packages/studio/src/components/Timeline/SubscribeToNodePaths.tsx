@@ -5,7 +5,10 @@ import type {
 	InteractivitySchema,
 } from 'remotion';
 import {NoReactInternals} from 'remotion/no-react';
-import {getSequenceLocationStack} from './TimelineStack/get-stack';
+import {
+	getCompiledSourceOfStack,
+	getSequenceLocationStack,
+} from './TimelineStack/get-stack';
 import {useResolveStackAndReactToChange} from './use-resolved-stack-react-to-change';
 import {useSequencePropsSubscription} from './use-sequence-props-subscription';
 
@@ -22,8 +25,21 @@ export const SubscribeToNodePaths: FC<{
 		() => getSequenceLocationStack(getStack()),
 		[getStack],
 	);
-	const {resolvedLocation, stack, preferMappedNodePath, stackIsResolved} =
-		useResolveStackAndReactToChange(getSubscriptionStack, overrideId);
+	const getCompiledSource = useCallback(
+		() => getCompiledSourceOfStack(getStack()),
+		[getStack],
+	);
+	const {
+		resolvedLocation,
+		stack,
+		compiledSource,
+		preferMappedNodePath,
+		stackIsResolved,
+	} = useResolveStackAndReactToChange(
+		getSubscriptionStack,
+		overrideId,
+		getCompiledSource,
+	);
 
 	const effectSubscriptions = useMemo<InteractivitySchema[]>(() => {
 		return effects
@@ -43,6 +59,7 @@ export const SubscribeToNodePaths: FC<{
 		originalLocation: stackIsResolved ? resolvedLocation : null,
 		preferMappedNodePath,
 		stack,
+		compiledSource,
 		getStackRef,
 	});
 

@@ -68,18 +68,40 @@ const move = (from: number | null, to: number | null) => ({
 const setup = () => {
   const cleared: SequenceNodePath[] = [];
   const remapped: (readonly EditorSequenceNodePathRemapping[])[] = [];
+  const shown: Record<string, Record<string, unknown>> = {};
   const canvas = createEditorController();
   const controller: EditorController = {
     ...canvas,
     optimisticValues: {
-      set: () => undefined,
+      set: ({ nodePathInfo, effectIndex, key, value }) => {
+        const node = String(nodePathInfo.sequenceSubscriptionKey.nodePath[1]);
+        shown[node] = {
+          ...shown[node],
+          [effectIndex === null ? key : `effects.${effectIndex}.${key}`]: value,
+        };
+      },
       clear: (nodePathInfo) => {
         cleared.push(nodePathInfo.sequenceSubscriptionKey.nodePath);
+        delete shown[String(nodePathInfo.sequenceSubscriptionKey.nodePath[1])];
       },
     },
     remapSequenceNodePaths: (remappings) => {
       remapped.push(remappings);
       canvas.remapSequenceNodePaths(remappings);
+      const moved = remappings.flatMap(({ oldNodePath, newNodePath }) => {
+        const values =
+          oldNodePath === null ? undefined : shown[String(oldNodePath[1])];
+        return values === undefined || oldNodePath === null
+          ? []
+          : [{ oldNodePath, newNodePath, values }];
+      });
+      for (const { oldNodePath } of moved) {
+        delete shown[String(oldNodePath[1])];
+      }
+
+      for (const { newNodePath, values } of moved) {
+        if (newNodePath !== null) shown[String(newNodePath[1])] = values;
+      }
     },
   };
   return {
@@ -87,8 +109,23 @@ const setup = () => {
     tracker: createSourceVersionTracker(controller),
     cleared,
     remapped,
+    shown,
   };
 };
+
+const opacity = (nodePath: SequenceNodePath, value: number) => ({
+  nodePathInfo: info(file, nodePath),
+  effectIndex: null,
+  key: "style.opacity",
+  value: { type: "static" as const, value },
+});
+
+const translate = (nodePath: SequenceNodePath, value: string) => ({
+  nodePathInfo: info(file, nodePath),
+  effectIndex: null,
+  key: "style.translate",
+  value: { type: "static" as const, value },
+});
 
 test("a node is followed through the queued changes, one change after another", () => {
   const { tracker } = setup();
@@ -455,7 +492,7 @@ test("an optimistic value of a version that is not queued is cleared right away"
 });
 
 test("previewing a sequence again keeps its optimistic value when the older edit is mounted", () => {
-  const { tracker, cleared } = setup();
+  const { tracker, shown } = setup();
   tracker.setMounted(1);
   tracker.queueChange({
     version: 2,
@@ -463,12 +500,177 @@ test("previewing a sequence again keeps its optimistic value when the older edit
     rewrittenFiles: [],
   });
   tracker.optimisticValues.clearAtSourceVersion(info(file, path(0)), 2);
-  tracker.optimisticValues.set({
-    nodePathInfo: info(file, path(0)),
-    effectIndex: null,
-    key: "style.opacity",
-    value: { type: "static", value: 0.5 },
-  });
+  tracker.optimisticValues.set(opacity(path(0), 0.5));
   tracker.setMounted(2);
-  expect(cleared).toEqual([]);
+  expect(shown).toEqual({
+    0: { "style.opacity": { type: "static", value: 0.5 } },
+  });
+});
+
+test("cancelling a later preview keeps the optimistic value of an earlier edit until its version is mounted", () => {
+  const { tracker, shown } = setup();
+  tracker.setMounted(1);
+  tracker.optimisticValues.set(translate(path(0), "30px 0px"));
+  tracker.queueChange({
+    version: 2,
+    nodePathRemappings: [],
+    rewrittenFiles: [],
+  });
+  tracker.optimisticValues.clearAtSourceVersion(info(file, path(0)), 2);
+
+  tracker.optimisticValues.set(opacity(path(0), 0.8));
+  tracker.optimisticValues.clear(info(file, path(0)));
+  expect(shown).toEqual({
+    0: { "style.translate": { type: "static", value: "30px 0px" } },
+  });
+
+  tracker.optimisticValues.set(translate(path(0), "50px 0px"));
+  tracker.optimisticValues.clear(info(file, path(0)));
+  expect(shown).toEqual({
+    0: { "style.translate": { type: "static", value: "30px 0px" } },
+  });
+
+  tracker.setMounted(2);
+  expect(shown).toEqual({});
+});
+
+test("an optimistic value follows its node when a move is mounted", () => {
+  const { tracker, shown } = setup();
+  tracker.setMounted(1);
+  tracker.queueChange({
+    version: 2,
+    nodePathRemappings: [move(0, 1), move(1, 0)],
+    rewrittenFiles: [],
+  });
+  tracker.optimisticValues.set(opacity(path(0), 0.13));
+  tracker.queueChange({
+    version: 3,
+    nodePathRemappings: [],
+    rewrittenFiles: [],
+  });
+  tracker.optimisticValues.clearAtSourceVersion(info(file, path(0)), 3);
+
+  tracker.setMounted(2);
+  expect(shown).toEqual({
+    1: { "style.opacity": { type: "static", value: 0.13 } },
+  });
+
+  tracker.setMounted(3);
+  expect(shown).toEqual({});
+});
+
+test("a canvas drag of a node that a queued move moved stays on that node", () => {
+  const { tracker, controller, shown } = setup();
+  tracker.setMounted(1);
+  tracker.queueChange({
+    version: 2,
+    nodePathRemappings: [move(0, 1), move(1, 0)],
+    rewrittenFiles: [],
+  });
+  controller.optimisticValues.set(translate(path(0), "40px 0px"));
+  tracker.optimisticValues.set(translate(path(0), "40px 0px"));
+  tracker.queueChange({
+    version: 3,
+    nodePathRemappings: [],
+    rewrittenFiles: [],
+  });
+  tracker.optimisticValues.clearAtSourceVersion(info(file, path(0)), 3);
+
+  tracker.setMounted(2);
+  expect(shown).toEqual({
+    1: { "style.translate": { type: "static", value: "40px 0px" } },
+  });
+
+  tracker.setMounted(3);
+  expect(shown).toEqual({});
+});
+
+test("the optimistic value of a removed node is dropped with its pending clear", () => {
+  const { tracker, controller, shown } = setup();
+  tracker.setMounted(1);
+  tracker.queueChange({
+    version: 2,
+    nodePathRemappings: [move(0, null), move(1, 0)],
+    rewrittenFiles: [],
+  });
+  tracker.optimisticValues.set(translate(path(0), "30px 0px"));
+  tracker.queueChange({
+    version: 3,
+    nodePathRemappings: [],
+    rewrittenFiles: [],
+  });
+  tracker.optimisticValues.clearAtSourceVersion(info(file, path(0)), 3);
+
+  tracker.setMounted(2);
+  expect(shown).toEqual({});
+
+  controller.optimisticValues.set(translate(path(0), "40px 0px"));
+  tracker.setMounted(3);
+  expect(shown).toEqual({
+    0: { "style.translate": { type: "static", value: "40px 0px" } },
+  });
+});
+
+test("cancelling a preview after a canvas commit keeps the committed value and earlier edits of other props", () => {
+  const { tracker, controller, shown } = setup();
+  tracker.setMounted(1);
+  tracker.optimisticValues.set(opacity(path(0), 0.5));
+  tracker.queueChange({
+    version: 2,
+    nodePathRemappings: [],
+    rewrittenFiles: [],
+  });
+  tracker.optimisticValues.clearAtSourceVersion(info(file, path(0)), 2);
+  tracker.optimisticValues.set(translate(path(0), "30px 0px"));
+  tracker.queueChange({
+    version: 3,
+    nodePathRemappings: [],
+    rewrittenFiles: [],
+  });
+  tracker.optimisticValues.clearAtSourceVersion(info(file, path(0)), 3);
+
+  // The canvas shows its value itself, then the editor reports it when it
+  // writes the change.
+  controller.optimisticValues.set(translate(path(0), "40px 0px"));
+  tracker.optimisticValues.set(translate(path(0), "40px 0px"));
+  tracker.queueChange({
+    version: 4,
+    nodePathRemappings: [],
+    rewrittenFiles: [],
+  });
+  tracker.optimisticValues.clearAtSourceVersion(info(file, path(0)), 4);
+
+  tracker.optimisticValues.set(opacity(path(0), 0.8));
+  tracker.optimisticValues.clear(info(file, path(0)));
+  expect(shown).toEqual({
+    0: {
+      "style.opacity": { type: "static", value: 0.5 },
+      "style.translate": { type: "static", value: "40px 0px" },
+    },
+  });
+
+  tracker.setMounted(4);
+  expect(shown).toEqual({});
+});
+
+test("a canvas commit that is not written gives way to the pending value of the earlier edit", () => {
+  const { tracker, controller, shown } = setup();
+  tracker.setMounted(1);
+  tracker.optimisticValues.set(translate(path(0), "30px 0px"));
+  tracker.queueChange({
+    version: 2,
+    nodePathRemappings: [],
+    rewrittenFiles: [],
+  });
+  tracker.optimisticValues.clearAtSourceVersion(info(file, path(0)), 2);
+
+  controller.optimisticValues.set(translate(path(0), "40px 0px"));
+  tracker.optimisticValues.set(translate(path(0), "40px 0px"));
+  tracker.optimisticValues.clear(info(file, path(0)));
+  expect(shown).toEqual({
+    0: { "style.translate": { type: "static", value: "30px 0px" } },
+  });
+
+  tracker.setMounted(2);
+  expect(shown).toEqual({});
 });
