@@ -96,7 +96,7 @@ const readClipboardTypes = (page: Page) =>
 					attempt === 10 ||
 					!(error instanceof DOMException) ||
 					error.name !== 'InvalidStateError' ||
-					error.message !== 'Clipboard data has changed'
+					!error.message.includes('Clipboard data has changed')
 				) {
 					throw error;
 				}
