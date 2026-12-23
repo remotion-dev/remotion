@@ -1881,12 +1881,12 @@ const useTimelineSequenceState = (props: TimelineSequenceProps) => {
 		leftTrimStatuses.every(
 			(status) => status?.status === 'static' || status?.status === 'computed',
 		)
-			? ('Computed value' as const)
+			? ('computed-value' as const)
 			: null;
 	const sourceTrimBlockedReason =
 		previewInteractive &&
 		propStatusesForOverride?.trimBefore?.status === 'computed'
-			? ('Computed value' as const)
+			? ('computed-value' as const)
 			: null;
 	const showLeftEdgeDragHandle =
 		validatedLocation !== null &&

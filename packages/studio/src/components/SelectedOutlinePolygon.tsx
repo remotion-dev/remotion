@@ -49,8 +49,7 @@ import type {
 import {isTimelineSelectionModifierEvent} from './Timeline/TimelineSelection';
 import {useAddEffect} from './use-add-effect';
 
-const {CanvasOutlinePolygon, isPointerInsideSelectedCanvasOutline} =
-	EditorInternals;
+const {isPointerInsideSelectedCanvasOutline} = EditorInternals;
 
 export const SELECTED_OUTLINE_KEY_ATTR =
 	'data-remotion-studio-selected-outline-key';
@@ -411,29 +410,71 @@ const SelectedOutlinePolygonUnmemoized: React.FC<{
 		[addEffect, getEffectDropTarget],
 	);
 
+	const points = useMemo(
+		() => outline.points.map((point) => `${point.x},${point.y}`).join(' '),
+		[outline.points],
+	);
+	const matrixTransform = useMemo(
+		() =>
+			outline.path === null
+				? null
+				: `matrix(${outline.path.matrix.a} ${outline.path.matrix.b} ${outline.path.matrix.c} ${outline.path.matrix.d} ${outline.path.matrix.e} ${outline.path.matrix.f})`,
+		[outline.path],
+	);
+	const onPointerEnter = React.useCallback(() => {
+		if (!dragging) {
+			onHoverChange(outline.key);
+		}
+	}, [dragging, onHoverChange, outline.key]);
+	const onPointerLeave = React.useCallback(() => {
+		if (!dragging) {
+			onHoverChange(null);
+		}
+	}, [dragging, onHoverChange]);
+	const strokeOpacity = visible || effectDropHovered ? 1 : 0;
+
 	return (
-		<CanvasOutlinePolygon
-			{...{
-				[PREVENT_CLEAR_SELECTION_ON_POINTER_DOWN_ATTR]: 'true',
-				[SELECTED_OUTLINE_KEY_ATTR]: outline.key,
-				[LUT_EFFECT_DROP_TARGET_ATTR]:
-					getEffectDropTarget() !== null ? 'true' : undefined,
-			}}
-			outline={outline}
-			directlySelected={directlySelected}
-			dragging={dragging}
-			fill={effectDropHovered ? TIMELINE_DROP_BLUE_ALPHA_12 : TRANSPARENT}
-			stroke={BLUE}
-			visible={visible || effectDropHovered}
-			interactive={hasTarget}
-			onHoverChange={onHoverChange}
-			onPointerDown={onPointerDown}
-			onPointerDownCapture={dragAwareDoubleClick.beginPointerGesture}
-			onClick={onClick}
-			onDragOver={onEffectDragOver}
-			onDragLeave={onEffectDragLeave}
-			onDrop={onEffectDrop}
-		/>
+		<g>
+			<polygon
+				{...{
+					[PREVENT_CLEAR_SELECTION_ON_POINTER_DOWN_ATTR]: 'true',
+					[SELECTED_OUTLINE_KEY_ATTR]: outline.key,
+					[LUT_EFFECT_DROP_TARGET_ATTR]:
+						getEffectDropTarget() !== null ? 'true' : undefined,
+				}}
+				onPointerDown={onPointerDown}
+				onPointerDownCapture={dragAwareDoubleClick.beginPointerGesture}
+				onClick={onClick}
+				onDragOver={onEffectDragOver}
+				onDragLeave={onEffectDragLeave}
+				onDrop={onEffectDrop}
+				data-remotion-canvas-outline-key={outline.key}
+				data-remotion-directly-selected-outline={
+					directlySelected ? 'true' : undefined
+				}
+				points={points}
+				fill={effectDropHovered ? TIMELINE_DROP_BLUE_ALPHA_12 : TRANSPARENT}
+				stroke={matrixTransform === null ? BLUE : 'transparent'}
+				strokeOpacity={strokeOpacity}
+				strokeWidth={2}
+				vectorEffect="non-scaling-stroke"
+				pointerEvents={hasTarget ? 'all' : 'none'}
+				onPointerEnter={onPointerEnter}
+				onPointerLeave={onPointerLeave}
+			/>
+			{matrixTransform === null ? null : (
+				<path
+					d={outline.path?.d ?? ''}
+					transform={matrixTransform}
+					fill="none"
+					stroke={BLUE}
+					strokeOpacity={strokeOpacity}
+					strokeWidth={2}
+					vectorEffect="non-scaling-stroke"
+					pointerEvents="none"
+				/>
+			)}
+		</g>
 	);
 };
 

@@ -48,6 +48,10 @@ import {FrameManager} from './FrameManager';
 import type {HTTPResponse} from './HTTPResponse';
 import type {JSHandle} from './JSHandle';
 import {_createJSHandle} from './JSHandle';
+import {
+	makePageCrashReporter,
+	PAGE_CRASH_DETAILS_TIMEOUT_MS,
+} from './page-crash-reporter';
 import type {Viewport} from './PuppeteerViewport';
 import type {SourceMapGetter} from './source-map-getter';
 import type {Target} from './Target';
@@ -276,8 +280,17 @@ export class Page extends EventEmitter {
 		client.on('Runtime.bindingCalled', (event) => {
 			return this.#onBindingCalled(event);
 		});
+		const crashReporter = makePageCrashReporter({
+			connection: browser.connection,
+			targetId: target._targetId,
+			detailsTimeoutMs: PAGE_CRASH_DETAILS_TIMEOUT_MS,
+			onCrash: (err) => {
+				this.emit('error', err);
+			},
+		});
+		target._isClosedPromise.then(() => crashReporter.dispose());
 		client.on('Inspector.targetCrashed', () => {
-			return this.#onTargetCrashed();
+			return crashReporter.onPageCrashed();
 		});
 		client.on('Log.entryAdded', (event) => {
 			return this.#onLogEntryAdded(event);
@@ -405,11 +418,6 @@ export class Page extends EventEmitter {
 
 	_client(): CDPSession {
 		return this.#client;
-	}
-
-	#onTargetCrashed(): void {
-		// This error message is being checked against in is-flaky-error.ts
-		this.emit('error', new Error('Page crashed!'));
 	}
 
 	#onLogEntryAdded(event: EntryAddedEvent): void {

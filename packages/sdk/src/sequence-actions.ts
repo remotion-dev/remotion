@@ -33,6 +33,18 @@ export type TimelineLayerMoveReason =
 	| 'no-from-prop'
 	| 'from-not-static';
 
+export type TimelineLayerTrimReason =
+	| 'mixed-selection'
+	| 'not-linked-to-source'
+	| 'track-container'
+	| 'inside-series'
+	| 'looped'
+	| 'unsupported-layer-type'
+	| 'source-unknown'
+	| 'no-duration-prop'
+	| 'duration-not-static'
+	| 'unknown-media-duration';
+
 type EditorSequenceSplitEligibility =
 	| {
 			readonly canSplit: true;
@@ -246,6 +258,56 @@ export const getTimelineLayerMoveReason = ({
 	return propStatuses.from.status === 'static' ? null : 'from-not-static';
 };
 
+export const getTimelineLayerTrimEndReason = ({
+	track: {sequence, nodePathInfo},
+	propStatuses,
+}: {
+	readonly track: {
+		readonly sequence: TSequence;
+		readonly nodePathInfo: SequenceNodePathInfo | null;
+	};
+	readonly propStatuses: Readonly<
+		Record<string, CanUpdateSequencePropSource>
+	> | null;
+}): TimelineLayerTrimReason | null => {
+	if (nodePathInfo === null || !sequence.controls) {
+		return 'not-linked-to-source';
+	}
+
+	if (sequence.timelineTrack?.role === 'track') {
+		return 'track-container';
+	}
+
+	if (sequence.isInsideSeries && !isCascadingSequence(sequence)) {
+		return 'inside-series';
+	}
+
+	if (sequence.loopDisplay) {
+		return 'looped';
+	}
+
+	if (
+		sequence.type !== 'sequence' &&
+		sequence.type !== 'image' &&
+		sequence.type !== 'audio' &&
+		sequence.type !== 'video'
+	) {
+		return 'unsupported-layer-type';
+	}
+
+	if (propStatuses === null) {
+		return 'source-unknown';
+	}
+
+	if (!propStatuses.durationInFrames) {
+		return 'no-duration-prop';
+	}
+
+	return propStatuses.durationInFrames.status === 'static'
+		? null
+		: 'duration-not-static';
+};
+
 /** The actions that the source code of a layer allows. */
 export const getEditorSequenceActions = ({
 	track,
@@ -273,10 +335,7 @@ export const getEditorSequenceActions = ({
 			(isCascadingSequence(sequence) || fromCanUpdate) &&
 			durationCanUpdate &&
 			trimBeforeCanUpdate,
-		canTrimEnd:
-			nodePathInfo !== null &&
-			isTimelineSequenceDurationDraggable(sequence) &&
-			durationCanUpdate,
+		canTrimEnd: getTimelineLayerTrimEndReason({track, propStatuses}) === null,
 		canDuplicate:
 			canDelete && nodePathInfo.numberOfSequencesWithThisNodePath <= 1,
 		canDelete,

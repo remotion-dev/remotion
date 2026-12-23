@@ -1,0 +1,230 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-use-canvas-outlines.png
+title: useCanvasOutlines()
+crumb: '@remotion/sdk'
+---
+
+# useCanvasOutlines()
+
+Measures the [outlines](/docs/sdk/outlines) of the [layers](/docs/sdk/layers) that are selected or hovered at a frame, so that your application can draw over them, for example labels or its own outlines. [`<Canvas>`](/docs/sdk/canvas) draws its outlines with this hook.
+
+:::warning
+
+_Experimental API_: This package is not stable. Its public API may change without a major version bump.
+
+:::
+
+This component puts the name of each selected layer above it:
+
+```tsx twoslash title="LayerLabels.tsx"
+// @moduleResolution: bundler
+import React, {useEffect, useMemo, useState, useSyncExternalStore} from 'react';
+import type {PlayerRef} from '@remotion/player';
+import {
+  getCanvasSelectableOutlines,
+  getEditorSequenceNodePathInfo,
+  useCanvasOutlines,
+  useEditorSelection,
+  type CanvasOutlineTargetsOptions,
+  type EditorController,
+} from '@remotion/sdk';
+
+const noCrop = {left: 0, right: 0, top: 0, bottom: 0};
+
+// Outside of the component, so that it is the same function on every render
+const getTargets = ({targets}: CanvasOutlineTargetsOptions) => {
+  return targets.map((target) => ({...target, crop: noCrop}));
+};
+
+export const LayerLabels: React.FC<{
+  controller: EditorController;
+  player: PlayerRef;
+  // The element of the <Player>, from player.getContainerNode()
+  container: HTMLElement;
+}> = ({controller, player, container}) => {
+  const layers = useSyncExternalStore(controller.layers.subscribe, controller.layers.getSnapshot);
+  const {selectedItems} = useEditorSelection(controller.selection);
+  const [frame, setFrame] = useState(() => player.getCurrentFrame());
+  useEffect(() => {
+    const onFrame = (event: {detail: {frame: number}}) => setFrame(event.detail.frame);
+    player.addEventListener('frameupdate', onFrame);
+    player.addEventListener('seeked', onFrame);
+    return () => {
+      player.removeEventListener('frameupdate', onFrame);
+      player.removeEventListener('seeked', onFrame);
+    };
+  }, [player]);
+
+  const selectableOutlines = useMemo(() => {
+    return getCanvasSelectableOutlines({
+      layers,
+      frame: null,
+      // Resolves the node paths like <Canvas> does
+      resolveSequenceNodePathInfo: ({track}) => getEditorSequenceNodePathInfo(track),
+    });
+  }, [layers]);
+  const sequences = useMemo(() => layers.map((layer) => layer.sequence), [layers]);
+
+  const {outlines, targetsByKey} = useCanvasOutlines({
+    contentRoot: container,
+    selectableOutlines,
+    sequences,
+    frame,
+    selectedItems,
+    hoverController: controller.hover,
+    measureAll: false,
+    freezeOrder: false,
+    // <Canvas> sets and clears the hover of its outlines
+    clearStaleCanvasHover: false,
+    runtimeValueLayers: 'active',
+    getTargets,
+  });
+
+  return (
+    <div style={{position: 'absolute', inset: 0, pointerEvents: 'none'}}>
+      {outlines.map((outline) => {
+        if (!targetsByKey.get(outline.key)?.selected) {
+          return null;
+        }
+
+        // In pixels of the container, as `contentRoot` is the container
+        const left = Math.min(...outline.points.map((point) => point.x));
+        const top = Math.min(...outline.points.map((point) => point.y));
+        return (
+          <div key={outline.key} style={{position: 'absolute', left, top: top - 24, color: 'white', background: '#0b84f3'}}>
+            {targetsByKey.get(outline.key)?.sequence.displayName}
+          </div>
+        );
+      })}
+    </div>
+  );
+};
+```
+
+It goes over the `<Player>`, inside the `<Canvas>`:
+
+```tsx twoslash title="Preview.tsx"
+// @moduleResolution: bundler
+// @filename: LayerLabels.tsx
+import React from 'react';
+import type {PlayerRef} from '@remotion/player';
+import type {EditorController} from '@remotion/sdk';
+export const LayerLabels: React.FC<{controller: EditorController; player: PlayerRef; container: HTMLElement}> = () => null;
+// @filename: Video.tsx
+import React from 'react';
+export const Video: React.FC = () => null;
+// @filename: Preview.tsx
+// ---cut---
+import React, {useState} from 'react';
+import {Player, type PlayerRef} from '@remotion/player';
+import {Canvas, useEditorController} from '@remotion/sdk';
+import {LayerLabels} from './LayerLabels';
+import {Video} from './Video';
+
+export const Preview = () => {
+  const controller = useEditorController();
+  const [player, setPlayer] = useState<PlayerRef | null>(null);
+  const container = player?.getContainerNode() ?? null;
+
+  return (
+    <Canvas controller={controller}>
+      <div style={{position: 'relative'}}>
+        <Player ref={setPlayer} component={Video} compositionWidth={1920} compositionHeight={1080} durationInFrames={150} fps={30} style={{width: '100%'}} />
+        {player && container ? <LayerLabels controller={controller} player={player} container={container} /> : null}
+      </div>
+    </Canvas>
+  );
+};
+```
+
+The `<Canvas>` registers the layers. While its [`interaction`](/docs/sdk/canvas#interaction) is `'interact'`, [`<Interactive.*>`](/docs/interactive) elements, components made with [`Interactive.create()`](/docs/interactive-create) and other layers with `layout="none"` get no outline, unless they have a [`refForOutline`](/docs/sequence#refforoutline).
+
+With [`connectEditorController()`](/docs/sdk/connect-editor-controller#what-is-synchronized), call `useCanvasOutlines()` in the preview. The editor receives `null` for `sequence.refForOutline`, so no layer gets an outline there.
+
+## Parameters
+
+An object with the following properties:
+
+### contentRoot
+
+The element that contains the composition, usually the element of the `<Player>` from [`getContainerNode()`](/docs/player/player#getcontainernode). The hook measures the outlines in its CSS pixels, from its top left corner.
+
+### selectableOutlines
+
+The layers that can get an outline, from [`getCanvasSelectableOutlines()`](/docs/sdk/get-canvas-selectable-outlines). Pass `null` as its `frame`, so that the array does not change on every frame. Inside a `<Canvas>`, resolve the node paths as the `<Canvas>` does, so that the keys match its selection.
+
+### sequences
+
+The `sequence` of every layer in `controller.layers`. Nested layers are drawn above their parents.
+
+### frame
+
+The current frame of the `<Player>`. Only layers that are visible at this frame get an outline.
+
+### selectedItems
+
+The `selectedItems` of [`useEditorSelection()`](/docs/sdk/use-editor-selection). A layer gets an outline if it is selected, or one of its props, effects or keyframes is.
+
+### hoverController
+
+The `controller.hover` of the [`EditorController`](/docs/sdk/create-editor-controller). A layer that is hovered with the source `'timeline'` gets an outline.
+
+### measureAll
+
+Pass `true` to measure every layer that is visible at the frame, for example while the pointer is over the `<Player>`. Otherwise, only the selected layers and the layer hovered in the timeline are measured.
+
+### freezeOrder
+
+Pass `true` to keep the order of the outlines, for example while a layer is dragged, so that the outline under the pointer is not moved in the DOM.
+
+### clearStaleCanvasHover
+
+Pass `true` if your application sets hovers with the source `'canvas'` from its own outlines. The hook then clears such a hover once the hovered layer has no outline, for example after the frame changed. Inside a `<Canvas>` with the interaction `'select'`, pass `false`, as the `<Canvas>` handles these hovers.
+
+### runtimeValueLayers
+
+Which layers' current prop values are passed to [`getTargets()`](#gettargets): `'active'` for every layer that gets an outline, `'selected'` only for the selected ones.
+
+### getTargets
+
+Called with an object of the type `CanvasOutlineTargetsOptions`, with the properties `targets`, `runtimeValuesByStore` and `frame`. Return `targets` with a `crop` added to each of them, in fractions of the layer: `{left: 0, right: 0, top: 0, bottom: 0}` for no crop. The outline of a cropped layer only covers its visible part. The values of a layer are `runtimeValuesByStore.get(target.sequence.controls.runtimeValues)`.
+
+A target may have more properties, and the [`targets`](#targets) of the return value keep them. Keep the function the same between renders, as each new function measures the outlines again.
+
+## Return value
+
+A `CanvasOutlines` object with the following properties:
+
+### outlines
+
+The measured outlines, back to front, so that the last one is on top. Each has a `key` and the four corners of the layer as `points`, from its top left corner, clockwise. A rotated layer has rotated points.
+
+A layer that is not mounted or has no size has no outline. A layer outside of the `contentRoot` only has one if it is selected or hovered in the timeline.
+
+### outlinesByKey
+
+A `Map` of the outlines by their `key`.
+
+### targets
+
+What [`getTargets()`](#gettargets) returned, for every measured layer. `selected` is `true` if the layer itself is selected, `containsSelection` if one of its props, effects or keyframes is, and `sequence` is the `sequence` of the layer.
+
+### targetsByKey
+
+A `Map` of the targets by their `key`, which is the `key` of their outline.
+
+### hoveredNodePathKey
+
+The node path key of the hovered layer, from either source, or `null`.
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs="" bun="" serverlessFunctions="" clientSideRendering={false} serverSideRendering player studio="" hideServers />
+
+## See also
+
+- [Source code for this function](https://github.com/remotion-dev/remotion/blob/main/packages/sdk/src/use-canvas-outlines.ts)
+- [`getCanvasSelectableOutlines()`](/docs/sdk/get-canvas-selectable-outlines)
+- [Outlines](/docs/sdk/outlines)
+- [`<Canvas>`](/docs/sdk/canvas)
+- [`startCanvasLayerDrag()`](/docs/sdk/start-canvas-layer-drag)

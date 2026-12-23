@@ -1,11 +1,14 @@
 import {expect, test} from 'bun:test';
+import {getTimelineCopy, type EditorLayer} from '@remotion/sdk';
 import {
 	Internals,
+	type CanUpdateSequencePropSource,
 	type EffectDefinition,
 	type PropStatuses,
 	type SequencePropsSubscriptionKey,
 	type TSequence,
 } from 'remotion';
+import type {TimelineSelection} from '../components/Timeline/TimelineSelection';
 import {
 	getClipboardSourceStatus,
 	setPendingEffectStatus,
@@ -102,4 +105,86 @@ test('a layer that cannot be updated is not unknown', () => {
 			[definition],
 		),
 	).toEqual({canUpdate: false});
+});
+
+test('keyframes and easings of a known effect can be copied while its layer is unknown', () => {
+	const nodePath = makeNodePath('known-before');
+	const auxiliaryKeys = ['effects', '0', 'amount'];
+	const keyframed: CanUpdateSequencePropSource = {
+		status: 'keyframed',
+		keyframeSyntax: 'expression',
+		keyframeDisplayOffsetAdjustment: null,
+		interpolationFunction: 'interpolate',
+		keyframes: [
+			{frame: 0, value: 0},
+			{frame: 50, value: 1},
+		],
+		easing: [{type: 'step1'}],
+		clamping: {left: 'clamp', right: 'clamp'},
+		posterize: undefined,
+		output: undefined,
+		outputType: null,
+	};
+	getStatus(
+		'known-before',
+		{
+			[Internals.makeSequencePropsSubscriptionKey(nodePath)]: {
+				canUpdate: true,
+				durationDependentKeyframes: null,
+				effectsSource: 'editable',
+				props: {},
+				effects: [
+					{
+						canUpdate: true,
+						callee: 'glow',
+						importPath: null,
+						hasUnlistedParams: false,
+						effectIndex: 0,
+						props: {amount: keyframed},
+					},
+				],
+			},
+		},
+		[definition],
+	);
+
+	const nodePathInfo = {
+		sequenceSubscriptionKey: nodePath,
+		auxiliaryKeys,
+		index: 0,
+		numberOfSequencesWithThisNodePath: 1,
+		supportsEffects: true,
+	};
+	const copy = (item: TimelineSelection) =>
+		getTimelineCopy({
+			layers: [
+				{
+					nodePathInfo,
+					sequence: {effects: [definition]},
+					keyframeDisplayOffset: 0,
+					keyframePlaybackRate: 1,
+				} as unknown as EditorLayer,
+			],
+			getSourceStatus: (options) =>
+				getClipboardSourceStatus({...options, propStatuses: {}}),
+			selectedItems: [item],
+		});
+	expect(copy({type: 'keyframe', nodePathInfo, frame: 50})).toMatchObject({
+		canCopy: true,
+		type: 'keyframes',
+	});
+	expect(
+		copy({
+			type: 'easing',
+			nodePathInfo,
+			fromFrame: 0,
+			toFrame: 50,
+			segmentIndex: 0,
+		}),
+	).toMatchObject({canCopy: true, type: 'easing'});
+	expect(copy({type: 'sequence-effect', nodePathInfo, i: 0})).toEqual({
+		canCopy: false,
+		type: 'effects',
+		reason: 'source-unknown',
+	});
 });

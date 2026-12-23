@@ -13,6 +13,7 @@ import {
   type EditorKeyframeEasingSegment,
   type EditorSelectionInteraction,
   type TimelineLayerMoveResult,
+  type TimelineLayerTrimResult,
 } from "@remotion/sdk";
 import { getNodeProps } from "@remotion/codemods";
 import {
@@ -53,6 +54,7 @@ import {
 } from "./keyframes";
 import { getLayerLabel, getNodeReference, type ResolvedLayer } from "../layers/layers";
 import { getMoveReasonText } from "../layers/move-reason";
+import { getTrimReasonText } from "../layers/trim-reason";
 import { getReorderReasonText } from "../layers/layer-action-texts";
 import {
   getLayerReorder,
@@ -961,10 +963,136 @@ export const Timeline: React.FC = () => {
     [actions, layers, pxPerFrame, selectedKeys],
   );
 
+  const trimLayerEnds = useCallback(
+    (event: React.PointerEvent, layer: ResolvedLayer) => {
+      const trim = actions.getLayerTrim(layer);
+      if (!trim) {
+        return;
+      }
+
+      try {
+        event.currentTarget.setPointerCapture(event.pointerId);
+      } catch {
+        // Capture is an optimization; the window listeners below track the
+        // pointer either way.
+      }
+
+      const startX = event.clientX;
+      const listeners = new AbortController();
+      let deltaFrames = 0;
+      let result: TimelineLayerTrimResult | null = null;
+
+      const onMove = (moveEvent: PointerEvent) => {
+        if (moveEvent.pointerId !== event.pointerId) {
+          return;
+        }
+
+        const nextDelta = Math.round((moveEvent.clientX - startX) / pxPerFrame);
+        if (nextDelta === deltaFrames) {
+          return;
+        }
+
+        deltaFrames = nextDelta;
+        layersDraggedRef.current = true;
+        setDrag({
+          layerId: layer.track.sequence.id,
+          mode: "end",
+          startX,
+          deltaFrames,
+        });
+        if (trim.canTrim) {
+          result = trim.getResult({ delta: deltaFrames });
+          actions.previewLayerTrim(result);
+        }
+      };
+
+      const end = (released: boolean) => {
+        listeners.abort();
+        setDrag(null);
+        if (!trim.canTrim) {
+          if (released && deltaFrames !== 0) {
+            const [blockingLayer] = findEditorLayers({
+              layers,
+              nodePathInfos: [trim.nodePathInfo],
+            });
+            actions.notifyError(
+              new Error(
+                getTrimReasonText(
+                  trim.reason,
+                  getLayerLabel(blockingLayer ?? layer),
+                ),
+              ),
+            );
+          }
+        } else if (result && released && result.propChanges.length > 0) {
+          const changed = result.propChanges.map(
+            ({ nodePathInfo }) => nodePathInfo,
+          );
+          actions.cancelLayerTrim(
+            trim.nodePathInfos.filter(
+              (nodePathInfo) => !changed.includes(nodePathInfo),
+            ),
+          );
+          void actions.commitLayerTrim(result);
+        } else {
+          actions.cancelLayerTrim(trim.nodePathInfos);
+        }
+      };
+
+      const { signal } = listeners;
+      window.addEventListener("pointermove", onMove, { signal });
+      for (const type of ["pointerup", "pointercancel"] as const) {
+        window.addEventListener(
+          type,
+          (endEvent) => {
+            if (endEvent.pointerId === event.pointerId) {
+              end(type === "pointerup");
+            }
+          },
+          { signal },
+        );
+      }
+
+      window.addEventListener(
+        "keydown",
+        (keyEvent) => {
+          if (keyEvent.key === "Escape") {
+            keyEvent.stopImmediatePropagation();
+            keyEvent.preventDefault();
+            end(false);
+          }
+        },
+        { capture: true, signal },
+      );
+
+      const release = new AbortController();
+      const onRelease = () => {
+        release.abort();
+        // The click of the release comes directly after this event.
+        setTimeout(() => {
+          layersDraggedRef.current = false;
+        });
+      };
+
+      window.addEventListener("pointerup", onRelease, {
+        signal: release.signal,
+      });
+      window.addEventListener("pointercancel", onRelease, {
+        signal: release.signal,
+      });
+    },
+    [actions, layers, pxPerFrame],
+  );
+
   const onPointerDownBar = useCallback(
     (event: React.PointerEvent, layer: ResolvedLayer, mode: DragState["mode"]) => {
       if (mode === "move") {
         moveLayers(event, layer);
+        return;
+      }
+
+      if (mode === "end") {
+        trimLayerEnds(event, layer);
         return;
       }
 
@@ -1038,12 +1166,10 @@ export const Timeline: React.FC = () => {
             track: layer.track,
             propStatuses: props,
           });
-          if (!(mode === "start" ? allowed.canTrimStart : allowed.canTrimEnd)) {
-            const computedKey = (
-              mode === "end"
-                ? ["durationInFrames"]
-                : ["from", "durationInFrames", "trimBefore"]
-            ).find((key) => props[key]?.status === "computed");
+          if (!allowed.canTrimStart) {
+            const computedKey = ["from", "durationInFrames", "trimBefore"].find(
+              (key) => props[key]?.status === "computed",
+            );
             blocked = computedKey
               ? `The "${computedKey}" prop of ${getLayerLabel(layer)} is computed. Edit it in the code instead.`
               : `${getLayerLabel(layer)} cannot be trimmed on the timeline.`;
@@ -1074,24 +1200,6 @@ export const Timeline: React.FC = () => {
       };
 
       const getUpdates = (deltaFrames: number) => {
-        if (mode === "end") {
-          return [
-            {
-              key: "durationInFrames",
-              value: normalizeSourceFrame(
-                limits.getSourceDuration(
-                  clamp(
-                    parentOffset(end + deltaFrames),
-                    Math.min(visibleDuration, limits.minimumDuration),
-                    Math.max(visibleDuration, limits.maximumDuration),
-                  ),
-                ),
-              ),
-              defaultValue: null,
-            },
-          ];
-        }
-
         const hiddenStart = parentOffset(sequence.from);
         const parentDeltaFrames = clamp(
           parentOffset(sequence.from + deltaFrames),
@@ -1187,7 +1295,15 @@ export const Timeline: React.FC = () => {
       window.addEventListener("pointerup", onUp);
       window.addEventListener("pointercancel", onUp);
     },
-    [actions, durationInFrames, host, moveLayers, project, pxPerFrame],
+    [
+      actions,
+      durationInFrames,
+      host,
+      moveLayers,
+      project,
+      pxPerFrame,
+      trimLayerEnds,
+    ],
   );
 
   const keyframedPropsRef = useRef(keyframedProps);
@@ -1203,11 +1319,14 @@ export const Timeline: React.FC = () => {
         return;
       }
 
-      // The press does not move the focus. If it is inside of the preview, the
-      // preview would receive Escape instead of the drag.
-      if (document.activeElement instanceof HTMLIFrameElement) {
+      // The press does not move the focus. The preview would receive Escape
+      // instead of the drag, and a text field the shortcuts.
+      if (document.activeElement instanceof HTMLElement) {
         document.activeElement.blur();
       }
+
+      // Otherwise Copy takes text that is still selected.
+      window.getSelection()?.removeAllRanges();
 
       const { selection } = host.controller;
       cancelKeyframeDragRef.current = startTimelineKeyframeDrag({
