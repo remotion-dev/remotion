@@ -57,7 +57,11 @@ import {
 	clipPathDescendantFilterObjectBox,
 } from './fixtures/clip-path-descendant-filter';
 import {clipPathEllipse} from './fixtures/clip-path-ellipse';
-import {clipPathInset} from './fixtures/clip-path-inset';
+import {
+	clipPathInset,
+	scaledInsetLabel,
+	scaledInsetBackground,
+} from './fixtures/clip-path-inset';
 import {clipPathPath} from './fixtures/clip-path-path';
 import {clipPathPolygon} from './fixtures/clip-path-polygon';
 import {clipPathPolygonFillRules} from './fixtures/clip-path-polygon-fill-rules';
@@ -267,6 +271,7 @@ import {scaleFixture} from './fixtures/scale';
 import {scaledFade, scalePrecomposeFixture} from './fixtures/scale-precompose';
 import {scaledBaseline} from './fixtures/scaled-baseline';
 import {scaledTranslatedSvg} from './fixtures/scaled-translated-svg';
+import {scaledWrappedCaption} from './fixtures/scaled-wrapped-caption';
 import {selfTransformOrigin} from './fixtures/self-transform-origin';
 import {shadowCard} from './fixtures/shadow-card';
 import {simpleRotatedSvg} from './fixtures/simple-rotated-svg';
@@ -400,7 +405,7 @@ import {
 } from './fixtures/text/justified-cjk-captions';
 import {letterSpacing} from './fixtures/text/letter-spacing';
 import {paragraphs} from './fixtures/text/paragraphs';
-import {textFixture} from './fixtures/text/text';
+import {rtlPunctuation, textFixture} from './fixtures/text/text';
 import {
 	textDecoration,
 	textDecorationStyles,
@@ -600,6 +605,7 @@ export const Root: React.FC = () => {
 			<Composition {...displayNone} />
 			<Composition {...scaleFixture} />
 			<Composition {...scaledBaseline} />
+			<Composition {...scaledWrappedCaption} />
 			<Composition {...scalePrecomposeFixture} />
 			<Composition {...scaledFade} />
 			<Composition {...svgDisabledStyles} />
@@ -752,6 +758,7 @@ export const Root: React.FC = () => {
 			</Folder>
 			<Folder name="Text">
 				<Composition {...textFixture} />
+				<Composition {...rtlPunctuation} />
 				<Composition {...paragraphs} />
 				<Composition {...blurredCaption} />
 				<Composition {...cjkCaptions} />
@@ -868,6 +875,8 @@ export const Root: React.FC = () => {
 				<Composition {...clipPathRectangleUnionSvgTarget} />
 				<Composition {...clipPathRectangleUnionFilterOutsets} />
 				<Composition {...clipPathInset} />
+				<Composition {...scaledInsetLabel} />
+				<Composition {...scaledInsetBackground} />
 				<Composition {...clipPathEllipse} />
 			</Folder>
 			<Folder name="Transitions">

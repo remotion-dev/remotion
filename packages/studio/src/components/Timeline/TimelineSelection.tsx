@@ -1213,10 +1213,13 @@ export const TimelineSelectionProvider: React.FC<{
 					return item;
 				const key = nodeKey(item.nodePathInfo.sequenceSubscriptionKey);
 				const next = current.find((entry) => nodeKey(entry.nodePath) === key);
-				const old = from.find((entry) => nodeKey(entry.nodePath) === key);
 				if (!next) return item;
+				// A node without an earlier entry had the effects of its source until now
+				const oldItems =
+					from.find((entry) => nodeKey(entry.nodePath) === key)?.items ??
+					next.compiledItems;
 				if (item.nodePathInfo.auxiliaryKeys.length < 2) {
-					if (next.items.length > 0 || !old?.items.length) return item;
+					if (next.items.length > 0 || !oldItems.length) return item;
 					removed = true;
 					return {
 						type: 'sequence',
@@ -1225,7 +1228,6 @@ export const TimelineSelectionProvider: React.FC<{
 				}
 
 				const index = Number(item.nodePathInfo.auxiliaryKeys[1]);
-				const oldItems = old?.items ?? next.compiledItems;
 				const id = oldItems[index]?.id;
 				if (!id) return item;
 				let nextIndex = next.items.findIndex((effect) => effect.id === id);
@@ -1301,7 +1303,19 @@ export const TimelineSelectionProvider: React.FC<{
 			if (removed && !restore)
 				restore = {
 					snapshot,
-					effects: previous,
+					// Keep the source effects, as compiledItems changes after a save
+					effects: [
+						...previous,
+						...current
+							.filter(
+								(entry) =>
+									!previous.some(
+										(candidate) =>
+											nodeKey(candidate.nodePath) === nodeKey(entry.nodePath),
+									),
+							)
+							.map((entry) => ({...entry, items: entry.compiledItems})),
+					],
 					revision: getTimelineSelectionRevision(),
 				};
 			if (restore) {
