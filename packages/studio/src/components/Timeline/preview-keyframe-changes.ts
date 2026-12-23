@@ -213,7 +213,7 @@ export const commitKeyframeChanges = async <
 			attachOptimisticEffectPropHistory(request, effectUpdates),
 		);
 		for (const update of effectUpdates) update.acknowledge();
-		preview.acknowledgeKeyframes(response.results);
+		preview.acknowledgeKeyframes(response.results, null);
 	} catch (error) {
 		for (const update of effectUpdates) update.rollback();
 		preview.fail();

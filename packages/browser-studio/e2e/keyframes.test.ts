@@ -857,3 +857,77 @@ export const Layers: React.FC = () => (
 	await expectSource();
 	await expectRows(['0 10 25 32 42', '0 10']);
 });
+
+test('undoing keyframes pasted into a component that did not read the frame restores the preview', async ({
+	context,
+	page,
+}) => {
+	await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+	const source = `import {Interactive, interpolate, useCurrentFrame} from 'remotion';
+
+const Still: React.FC = () => (
+	<Interactive.Div name="Still" style={{opacity: 0.9}}>
+		Box
+	</Interactive.Div>
+);
+
+export const Layers: React.FC = () => {
+	const frame = useCurrentFrame();
+	return (
+		<>
+			<Interactive.Div name="Source" style={{opacity: interpolate(frame, [10, 50], [0.2, 0.3])}}>
+				Text
+			</Interactive.Div>
+			<Still />
+		</>
+	);
+};
+`;
+	const {keyframe, studio, timeline} = await openTimeline({
+		page,
+		getSource: () => source,
+		firstLayer: 'Source',
+		playhead: 10,
+	});
+	const readSource = () =>
+		page.evaluate(
+			() =>
+				(
+					window as typeof window & {
+						__browserStudioProject: {files: Record<string, string>};
+					}
+				).__browserStudioProject.files['/project/src/Layers.tsx'],
+		);
+	const boxOpacity = () =>
+		studio
+			.getByText('Box', {exact: true})
+			// The inspector shows the text as well.
+			.and(studio.locator('div'))
+			.evaluate((element) => getComputedStyle(element).opacity);
+
+	await expect.poll(boxOpacity).toBe('0.9');
+	await timeline
+		.locator('[data-remotion-sequence-reorder-row]')
+		.filter({hasText: /^Source/})
+		.getByRole('button', {name: 'Expand track properties'})
+		.click();
+	await keyframe(10).click();
+	await page.keyboard.press('ControlOrMeta+c');
+	await expect
+		.poll(() => page.evaluate(() => navigator.clipboard.readText()))
+		.toContain('"keyframe"');
+	await timeline
+		.locator('[data-timeline-marquee-item][aria-label="Still"]')
+		.click();
+	await page.keyboard.press('ControlOrMeta+v');
+	await expect
+		.poll(readSource)
+		.toContain(
+			'const Still: React.FC = () => {\n\tconst frame = useCurrentFrame();',
+		);
+	await expect.poll(boxOpacity).toBe('0.2');
+
+	await page.keyboard.press('ControlOrMeta+z');
+	await expect.poll(readSource).toBe(source);
+	await expect.poll(boxOpacity).toBe('0.9');
+});

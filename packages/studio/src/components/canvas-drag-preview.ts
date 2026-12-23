@@ -564,7 +564,10 @@ export const createCanvasDragPreview = ({
 		},
 		cancel: remove,
 		fail: remove,
-		acknowledgeKeyframes: (results: readonly KeyframeMutationResult[]) =>
+		acknowledgeKeyframes: (
+			results: readonly KeyframeMutationResult[],
+			nodePathMutation: SequenceNodePathMutation | null,
+		) =>
 			unstable_batchedUpdates(() => {
 				if (ended) return;
 				const saved = new Map<
@@ -572,7 +575,20 @@ export const createCanvasDragPreview = ({
 					{status: CanUpdateSequencePropSource; current: boolean}
 				>();
 				for (const result of results) {
-					const nodePath = getNodePath(result.nodePath);
+					// Results carry the node path after the edit. The preview may still be
+					// keyed by the path before it until Fast Refresh applies the remapping.
+					const oldNodePath = nodePathMutation?.files
+						.find((file) => file.absolutePath === result.nodePath.absolutePath)
+						?.remappings.find(
+							(item) =>
+								JSON.stringify(item.newNodePath) ===
+								JSON.stringify(result.nodePath.nodePath),
+						)?.oldNodePath;
+					const nodePath = getNodePath(
+						oldNodePath
+							? {...result.nodePath, nodePath: oldNodePath}
+							: result.nodePath,
+					);
 					if (nodePath === null) continue;
 					const current = acceptSequencePropsSourceVersion(
 						updateDragOverrides,

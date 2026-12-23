@@ -318,7 +318,7 @@ export const callPasteKeyframes = ({
 			}
 
 			effectUpdate?.acknowledge();
-			preview.acknowledgeKeyframes(response.results);
+			preview.acknowledgeKeyframes(response.results, response.nodePathMutation);
 		})
 		.catch((error) => {
 			effectUpdate?.rollback();
