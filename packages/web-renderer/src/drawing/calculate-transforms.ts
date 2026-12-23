@@ -1743,37 +1743,40 @@ export const calculateTransforms = ({
 	// Blink rounds the layout origin of a scaled overflow clip before
 	// applying the scale. Keep the border and clip on that same grid.
 	// Replaced elements position their bitmaps separately in object-fit.
-	const scaledClipIndex =
+	// Walk inward so a rotated inner box cannot invalidate its outer clip.
+	// Keep the innermost eligible clip to include every intervening pivot
+	// when positioning a descendant surface.
+	let scaledClipIndex = -1;
+	if (
 		!textMeasurement &&
 		element instanceof HTMLElement &&
-		!(element instanceof HTMLVideoElement) &&
-		// A rotated inner overflow box cannot disqualify a scaled ancestor.
-		transforms.findLastIndex(
-			(t) =>
-				t.clipsOverflow &&
-				// A uniform canvas zoom has its own bitmap alignment. Nonuniform
-				// scales bypass it, but the canvas must still move with the clip.
-				(!canvas || t.matrices.some((m) => m.a !== m.d)) &&
-				!(t.element instanceof HTMLImageElement) &&
-				t.boundingClientRect &&
-				Number.isInteger(layoutPixels(t.boundingClientRect.width)) &&
-				Number.isInteger(layoutPixels(t.boundingClientRect.height)) &&
-				t.matrices.some((m) => m.a !== 1 || m.d !== 1),
-		);
-	const scaledClip =
-		scaledClipIndex !== false &&
-		scaledClipIndex >= 0 &&
-		transforms.every(
-			(t, index) =>
-				// The clip's layout origin is independent of transforms inside it.
-				index < scaledClipIndex ||
-				t.matrices.every(
+		!(element instanceof HTMLVideoElement)
+	) {
+		for (let index = transforms.length - 1; index >= 0; index--) {
+			const t = transforms[index];
+			if (
+				!t.matrices.every(
 					(m) =>
 						m.b === 0 &&
 						m.c === 0 &&
 						(t.clipsOverflow ? m.a > 0 && m.d > 0 : m.a !== 0 && m.d !== 0),
-				),
-		);
+				)
+			)
+				break;
+			if (
+				t.clipsOverflow &&
+				!(t.element instanceof HTMLImageElement) &&
+				t.boundingClientRect &&
+				Number.isInteger(layoutPixels(t.boundingClientRect.width)) &&
+				Number.isInteger(layoutPixels(t.boundingClientRect.height)) &&
+				// Uniform canvas zoom has its own bitmap alignment.
+				t.matrices.some((m) => (canvas ? m.a !== m.d : m.a !== 1 || m.d !== 1))
+			)
+				scaledClipIndex = index;
+		}
+	}
+
+	const scaledClip = scaledClipIndex >= 0;
 	const alignSurface =
 		(needsEffectPrecomposition || canvas) && scaledClip && scaledClipIndex > 0;
 	const snapLayoutOrigin =
@@ -2000,6 +2003,7 @@ export const calculateTransforms = ({
 			!transforms[0].translate,
 		dimensions: snapPaintBox ? paintBox : dimensions,
 		snapImageClip,
+		alignSurface: snapLayoutOrigin && alignSurface,
 
 		hasTextEffect: hasFilter || clipsText,
 		translatedLayer,

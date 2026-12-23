@@ -15,7 +15,7 @@ const source = () => {
 
 const Panel = () => {
 	const index = useCurrentFrame();
-	const frame = index === 14 ? 8 : index;
+	const frame = index >= 15 ? 11 : index === 14 ? 8 : index;
 	const integerOrigin = frame === 10 || frame === 12;
 	const phase = frame >= 3 ? 0 : frame;
 	const image = useMemo(source, []);
@@ -43,7 +43,27 @@ const Panel = () => {
 									: 'scale(' + [1.25, 1.5, 0.75][phase] + ')',
 						}}
 					>
-						{frame >= 12 ? (
+						{index >= 15 ? (
+							<div
+								style={{
+									position: 'absolute',
+									left: index === 15 ? 16 : 16.375,
+									top: index === 15 ? 17 : 16.625,
+									width: 88,
+									height: 80,
+									overflow: 'hidden',
+									border: '4px solid white',
+									transform: 'scale(1.25)',
+								}}
+							>
+								<AbsoluteFill
+									style={{
+										backgroundImage: 'radial-gradient(#863ce8, teal)',
+										maskImage: 'linear-gradient(black, black)',
+									}}
+								/>
+							</div>
+						) : frame >= 12 ? (
 							<canvas
 								width={152}
 								height={136}
@@ -108,6 +128,6 @@ export const scaledBorder = {
 	width: 320,
 	height: 240,
 	fps: 30,
-	durationInFrames: 15,
+	durationInFrames: 17,
 	component: Panel,
 } as const;

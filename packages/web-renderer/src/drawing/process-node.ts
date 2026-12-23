@@ -1570,6 +1570,27 @@ export const processNode = async ({
 			}
 		}
 
+		// Keep the capture padding stable as a masked layer moves between
+		// equivalent layout positions inside scaled clips.
+		if (
+			transforms.alignSurface &&
+			precompositing.needsMaskImage &&
+			!rasterizeInDeviceSpace
+		) {
+			const dx = rasterDimensions.x;
+			const dy = rasterDimensions.y;
+			precomposeRect = roundToExpandRect(
+				new DOMRect(
+					precomposeRect.x - dx,
+					precomposeRect.y - dy,
+					precomposeRect.width,
+					precomposeRect.height,
+				),
+			);
+			precomposeRect.x += dx;
+			precomposeRect.y += dy;
+		}
+
 		const fullLayer = getPrecomposedLayerGeometry({
 			gradientDepth: depth,
 			dimensions: rasterDimensions,

@@ -294,6 +294,7 @@ export const drawZoomEdges = (
 	fit: ObjectFitResult,
 	buffers: ImageCropBuffer,
 ) => {
+	if (typeof ctx.isContextLost !== 'function') return false;
 	const width = fit.destWidth * 2;
 	const height = fit.destHeight * 2;
 	if (

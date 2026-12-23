@@ -1,4 +1,9 @@
 import {expect, test} from 'vitest';
+import {calculateObjectFit} from '../drawing/calculate-object-fit';
+import {
+	drawZoomEdges,
+	type ImageCropBuffer,
+} from '../drawing/draw-cropped-image';
 import {setOverflow} from '../drawing/overflow';
 import {renderStillOnWeb} from '../render-still-on-web';
 import {expectNativePixels} from './expect-native-pixels';
@@ -143,4 +148,30 @@ test('keeps rotated and masked gradients aligned with a scaled clip', async (t) 
 		(await compareNativePixels(await render(12), await render(13)))
 			.mismatchedPixels,
 	).toBe(0);
+	// Keep the inner panel's mask on the same grid as both borders.
+	expect(
+		(await compareNativePixels(await render(15), await render(16)))
+			.mismatchedPixels,
+	).toBe(0);
+});
+test('skips image scratch buffers without context loss detection', async () => {
+	const ctx = new OffscreenCanvas(4, 4).getContext('2d')!;
+	Object.defineProperty(ctx, 'isContextLost', {value: undefined});
+	const image = new Image();
+	image.src = document.createElement('canvas').toDataURL();
+	await image.decode();
+	const buffers: ImageCropBuffer = new Map();
+	const fit = calculateObjectFit({
+		objectFit: 'fill',
+		visibleOverflow: null,
+		quantizePosition: null,
+		objectPosition: '50% 50%',
+		snapOrigin: null,
+		contentOffset: null,
+		zoom: 1,
+		containerSize: {width: 4, height: 4, left: 0, top: 0},
+		intrinsicSize: {width: image.width, height: image.height},
+	});
+	expect(drawZoomEdges(ctx, image, fit, buffers)).toBe(false);
+	expect(buffers.size).toBe(0);
 });
