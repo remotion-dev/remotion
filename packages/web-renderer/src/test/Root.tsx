@@ -254,6 +254,7 @@ import {
 	svgSamplerPixelated,
 	svgSamplerAuto,
 } from './fixtures/replaced-element-sampler-controls';
+import {rotatedBitmap} from './fixtures/rotated-bitmap';
 import {
 	fractionalCanvasRotation,
 	rotatedCanvas,
@@ -489,6 +490,7 @@ export const Root: React.FC = () => {
 			<Composition {...htmlInCanvasNestedFrames} />
 			<Composition {...htmlInCanvasResize} />
 			<Composition {...imageDownscale} />
+			<Composition {...rotatedBitmap} />
 			<Composition {...roundedChart} />
 			<Composition {...objectFit} />
 			<Composition {...offlineRecovery} />
