@@ -2,6 +2,7 @@ import {Internals} from 'remotion';
 import {NoReactInternals} from 'remotion/no-react';
 import {getLocalSvgFragmentId, getFragmentTarget} from './local-svg-fragment';
 import {parseFontFamilies} from './parse-font-families';
+import {hasClampedLines} from './text/has-clamped-lines';
 
 type RegisteredFontFace = ReturnType<
 	typeof NoReactInternals.getRegisteredFontFaces
@@ -584,7 +585,10 @@ export const getEmbeddedFontStyleForSvg = (
 				}
 			}
 
-			if (style.textOverflow === 'ellipsis' && style.overflow !== 'visible')
+			if (
+				(style.textOverflow === 'ellipsis' && style.overflow !== 'visible') ||
+				hasClampedLines(textElement, style)
+			)
 				collectFonts('…', style);
 		}
 
