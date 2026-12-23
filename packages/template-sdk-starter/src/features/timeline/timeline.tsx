@@ -1024,7 +1024,7 @@ export const Timeline: React.FC = () => {
               ),
             );
           }
-        } else if (result && released && result.delta !== 0) {
+        } else if (result && released && result.propChanges.length > 0) {
           void actions.commitLayerTrim(result);
         } else {
           actions.cancelLayerTrim(trim.nodePathInfos);
