@@ -3,21 +3,26 @@ name: accept-web-renderer-prs
 description: Review and merge eligible web-renderer pull requests from alec-watts.
 ---
 
-criteria:
+Only consider non-draft web-renderer PRs from `alec-watts`. Skip any PR that `alec-watts` pushed to within the last hour.
 
-- must be from alec-watts
-- must be green
-- must not be draft
-- must not have pushes from alec-watts within last hour
-- must follow [$pr-name](/Users/jonathanburger/.codex/worktrees/6fba/remotion/.agents/skills/pr-name/SKILL.md) - you may update any PRs which are not
-- must not have outstanding pullfrog reviews - you may push fixes
-- changes to `limitations.mdx` must follow the guidance below - you may push fixes
-- you may resolve merge conflicts
-- PR looks reasonable, apply independent scrutiny
+## When to leave a PR for manual review
 
+Before editing or merging, read the discussion, reviews and full diff from the merge base to the current PR head. Even with green CI, leave the PR untouched if any of these apply.
 
+- A maintainer requested changes or questioned the approach and hasn't cleared the concern. A new push or a reply from the author alone doesn't clear it.
+- The diff changes more than 20 files overall, more than 8 production files, or more than 500 production lines (additions plus deletions). Count files under `packages/web-renderer/src/` outside `test/` as production. Include tests, snapshots and docs in the overall file count.
+- The implementation goes beyond one focused fix. Trace each affected subsystem back to the reported problem. For example, if fixing CSS backgrounds also requires rewriting SVG selector matching or filter handling, flag those changes for a separate review.
 
-merge PRs which satisfy criteria
+Report the PR link, the reason for holding it and what could be split out, then continue with the other PRs.
+
+## Merge criteria
+
+- Apply independent scrutiny. Verify that the change fixes the reported problem and that the tests exercise the affected behavior without weakening existing coverage.
+- Follow [`$pr-name`](../pr-name/SKILL.md). You may update the title.
+- Resolve any outstanding Pullfrog feedback. You may push fixes and resolve merge conflicts.
+- Check changes to `limitations.mdx` against the guidance below. You may push fixes.
+
+Merge only when all criteria pass and CI is green for the reviewed head. If the head changes, recheck the diff and criteria before merging.
 
 ## `limitations.mdx` guidance
 

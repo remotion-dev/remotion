@@ -1,5 +1,6 @@
 import type {calculateTransforms} from './calculate-transforms';
 import {isColorTransparent} from './get-background-fill';
+import {hasHardImageEdges} from './has-hard-image-edges';
 import {hasTranslatedBounds} from './has-translated-bounds';
 import {drawOpacityGroup, isPlainBox} from './opacity';
 import {canApplyOverflowClip} from './overflow-clip';
@@ -268,5 +269,77 @@ export const hasMatchingCanvasClip = (
 		bitmap.top === box.top &&
 		bitmap.width === box.width &&
 		bitmap.height === box.height
+	);
+};
+
+// A rotated overflow clip groups the bitmap with rounded corners or a
+// painted overlay. Accelerated Chromium samples lone rectangular canvases directly.
+export const groupsRotatedCanvas = (
+	element: Element,
+	transforms: Transforms,
+	scale: number,
+) => {
+	const {computedStyle: style, totalMatrix: m, precompositing} = transforms;
+	if (
+		!m.b ||
+		m.b !== -m.c ||
+		m.a !== m.d ||
+		!m.is2D ||
+		scale !== 1 ||
+		!transforms.ownTransformOnly ||
+		Math.abs(Math.hypot(m.a, m.b) - 1) > 1e-6 ||
+		precompositing.needsPrecompositing ||
+		style.overflow !== 'hidden' ||
+		style.opacity !== '1' ||
+		style.borderWidth !== '0px' ||
+		style.padding !== '0px' ||
+		style.boxShadow !== 'none' ||
+		style.clipPath !== 'none' ||
+		style.backdropFilter !== 'none' ||
+		!/Chrome\/|Chromium\//.test(
+			element.ownerDocument.defaultView?.navigator.userAgent ?? '',
+		)
+	)
+		return false;
+	const canvas = element.firstElementChild;
+	if (!(canvas instanceof HTMLCanvasElement) || element.childElementCount > 2)
+		return false;
+	const bitmap = getComputedStyle(canvas);
+	if (
+		!canZoomCanvas(bitmap, transforms) ||
+		bitmap.transform !== 'none' ||
+		bitmap.opacity !== '1' ||
+		bitmap.filter !== 'none' ||
+		bitmap.backdropFilter !== 'none' ||
+		bitmap.mixBlendMode !== 'normal'
+	)
+		return false;
+	const overlay = canvas.nextElementSibling;
+	if (!overlay) {
+		if (style.borderRadius === '0px') return hasHardImageEdges();
+		// drawRoundedCanvas already handles a downsampled bitmap on this grid.
+		const box = transforms.dimensions;
+		return !(
+			canvas.width > box.width &&
+			canvas.height > box.height &&
+			[box.x, box.y, box.width, box.height].every(Number.isInteger)
+		);
+	}
+
+	const paint = getComputedStyle(overlay);
+	return (
+		paint.position === 'absolute' &&
+		paint.visibility === style.visibility &&
+		paint.opacity === '1' &&
+		paint.transform === 'none' &&
+		paint.filter === 'none' &&
+		// An isolated layer cannot sample the scene behind the card.
+		paint.backdropFilter === 'none' &&
+		!Array.from(overlay.querySelectorAll('*')).some(
+			(child) => getComputedStyle(child).backdropFilter !== 'none',
+		) &&
+		paint.mixBlendMode === 'normal' &&
+		!isColorTransparent(paint.backgroundColor) &&
+		overlay.getClientRects().length > 0
 	);
 };
