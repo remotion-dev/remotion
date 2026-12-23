@@ -492,15 +492,21 @@ export const captureOptimisticEffectMutation = (
 				throw new Error('The edit this action depended on could not be saved.');
 			await previewPreparation;
 			if (
-				endpoint === '/api/add-effect' &&
+				(endpoint === '/api/add-effect' || endpoint === '/api/paste-effects') &&
 				typeof window !== 'undefined' &&
 				!window.remotion_browserStudio
 			) {
-				const packageName = getRequiredPackageForEffectImportPath(
-					(body as AddEffectRequest).effectImportPath,
-				);
-				if (packageName)
-					await installRequiredPackages([{name: packageName, version: null}]);
+				const importPaths =
+					endpoint === '/api/add-effect'
+						? [(body as AddEffectRequest).effectImportPath]
+						: (body as PasteEffectsRequest).effects.map(
+								(effect) => effect.importPath,
+							);
+				const packages = importPaths.flatMap((importPath) => {
+					const name = getRequiredPackageForEffectImportPath(importPath);
+					return name ? [{name, version: null}] : [];
+				});
+				if (packages.length > 0) await installRequiredPackages(packages);
 			}
 		},
 		resolve: (rebasedBody: unknown): unknown => {
