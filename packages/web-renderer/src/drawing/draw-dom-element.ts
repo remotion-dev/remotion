@@ -721,9 +721,11 @@ const hasGeneratedPaint = (node: Element) =>
 		}),
 	);
 
-const paintsThroughText = (style: CSSStyleDeclaration) =>
+const paintsThroughText = (node: Element, style: CSSStyleDeclaration) =>
 	style.display !== 'contents' &&
 	style.backgroundClip.includes('text') &&
+	(!(node instanceof HTMLElement) ||
+		(node.offsetWidth > 0 && node.offsetHeight > 0)) &&
 	(!isColorTransparent(style.backgroundColor) ||
 		(style.backgroundImage !== 'none' &&
 			!hasTransparentMask(style.backgroundImage)));
@@ -733,7 +735,7 @@ const paintsThroughText = (style: CSSStyleDeclaration) =>
 const addFilterOutsets = (
 	node: HTMLElement,
 	filter: string,
-	inherited?: DOMRect,
+	inherited: DOMRect | null,
 ) => {
 	const {left, top, right, bottom} = parseFilterOutsets(filter);
 	if (!left && !top && !right && !bottom) return inherited;
@@ -753,6 +755,14 @@ const addFilterOutsets = (
 		(inherited?.height ?? 0) + Math.abs(y2 - y1) + Math.abs(y4 - y3),
 	);
 };
+
+const expandFilteredBounds = (r: DOMRect, expansion: DOMRect) =>
+	new DOMRect(
+		r.x + expansion.x,
+		r.y + expansion.y,
+		r.width + expansion.width,
+		r.height + expansion.height,
+	);
 
 const generatedBounds = (node: Element, style: CSSStyleDeclaration) => {
 	if (!(node instanceof HTMLElement)) return null;
@@ -799,7 +809,8 @@ const inspectCanvasParent = (
 	// The background belongs to the clipping element, but its mask also
 	// paints descendant text whose own fill can be transparent.
 	const textClips = new WeakSet<Node>();
-	if (paintsThroughText(getComputedStyle(parent))) textClips.add(parent);
+	if (paintsThroughText(parent, getComputedStyle(parent)))
+		textClips.add(parent);
 	const walker = parent.ownerDocument.createTreeWalker(
 		parent,
 		NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT,
@@ -823,12 +834,12 @@ const inspectCanvasParent = (
 				if (
 					(node.parentNode && textClips.has(node.parentNode)) ||
 					((visibility.get(node) ?? 'visible') === 'visible' &&
-						paintsThroughText(style))
+						paintsThroughText(node, style))
 				)
 					textClips.add(node);
 				let expansion = node.parentNode
-					? filters.get(node.parentNode)
-					: undefined;
+					? (filters.get(node.parentNode) ?? null)
+					: null;
 				if (
 					node instanceof HTMLElement &&
 					style.display !== 'contents' &&
@@ -864,17 +875,9 @@ const inspectCanvasParent = (
 						paintsBox(style, node) ||
 						shadows.some(({inset}) => inset)
 					) {
-						let bounds = null;
-						if (expansion) {
-							const r = node.getBoundingClientRect();
-							bounds = new DOMRect(
-								r.x + expansion.x,
-								r.y + expansion.y,
-								r.width + expansion.width,
-								r.height + expansion.height,
-							);
-						}
-
+						const bounds = expansion
+							? expandFilteredBounds(node.getBoundingClientRect(), expansion)
+							: null;
 						painted.push({element: node, bounds});
 					}
 
@@ -964,11 +967,18 @@ const inspectCanvasParent = (
 					(shadow) => !isColorTransparent(shadow.color),
 				);
 
+		const expansion = filters.get(host);
+		const visibleInk = (bounds: DOMRect) =>
+			intersectsOverflow(
+				expansion ? expandFilteredBounds(bounds, expansion) : bounds,
+				node,
+				clips,
+			);
 		const range = parent.ownerDocument.createRange();
 		range.selectNodeContents(node);
 		for (const rect of range.getClientRects()) {
 			if (!rect.width || !rect.height) continue;
-			if (ink && intersectsOverflow(rect, node, clips)) return 'caption';
+			if (ink && visibleInk(rect)) return 'caption';
 			decorations ??= getTextDecorations({
 				span: host,
 				computedStyle: text,
@@ -977,7 +987,7 @@ const inspectCanvasParent = (
 			if (
 				!ink &&
 				decorations.after.some(({color}) => !isColorTransparent(color)) &&
-				intersectsOverflow(rect, node, clips)
+				visibleInk(rect)
 			)
 				return 'caption';
 			if (!shadows.length && !stroke && !decorations.before.length) continue;
@@ -1000,7 +1010,7 @@ const inspectCanvasParent = (
 					rect.width + Math.abs(c) * thickness,
 					rect.height + Math.abs(d) * thickness,
 				);
-				if (intersectsOverflow(underline, node, clips)) return 'caption';
+				if (visibleInk(underline)) return 'caption';
 			}
 
 			if (stroke) {
@@ -1012,7 +1022,7 @@ const inspectCanvasParent = (
 					rect.width + 2 * x,
 					rect.height + 2 * y,
 				);
-				if (intersectsOverflow(outline, node, clips)) return 'caption';
+				if (visibleInk(outline)) return 'caption';
 			}
 
 			for (const {offsetX, offsetY, blurRadius} of shadows) {
@@ -1025,7 +1035,7 @@ const inspectCanvasParent = (
 					rect.width + 2 * dx,
 					rect.height + 2 * dy,
 				);
-				if (intersectsOverflow(shadow, node, clips)) return 'caption';
+				if (visibleInk(shadow)) return 'caption';
 			}
 		}
 	}

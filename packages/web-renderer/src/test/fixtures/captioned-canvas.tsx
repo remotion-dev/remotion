@@ -8,9 +8,10 @@ const CaptionedCanvas = () => {
 	const index = useCurrentFrame();
 	// Reuse the underlying canvas, fit and tint of each control.
 	const frame =
-		[25, 52, 52, 84, 30, 30, 82, 82, 82, 82, 82, 82, 82, 82, 82, 12][
-			index - 86
-		] ?? index;
+		[
+			25, 52, 52, 84, 30, 30, 82, 82, 82, 82, 82, 82, 82, 82, 82, 12, 12, 12,
+			12,
+		][index - 86] ?? index;
 	const config = useVideoConfig();
 	// Removing 300 × 200 keeps each edge at the same subpixel offset at 118%.
 	const compact = config.width === 200;
@@ -317,6 +318,59 @@ const CaptionedCanvas = () => {
 							M
 						</span>
 					</div>
+				) : null}
+				{index === 102 ? (
+					<div
+						style={{
+							position: 'absolute',
+							left: 10,
+							top: 10,
+							width: 100,
+							height: 0,
+							overflow: 'visible',
+							background: 'red',
+							backgroundClip: 'text',
+							color: 'transparent',
+						}}
+					>
+						Title
+					</div>
+				) : null}
+				{index === 103 || index === 104 ? (
+					<>
+						<div
+							style={{
+								position: 'absolute',
+								left: 520,
+								top: 12,
+								filter: 'drop-shadow(-500px 0 0 black)',
+							}}
+						>
+							<span>Title</span>
+						</div>
+						{index === 104 ? (
+							<span
+								style={{
+									position: 'absolute',
+									left: 100,
+									top: 12,
+									font: '10px Arial',
+								}}
+							>
+								M
+							</span>
+						) : null}
+						<div
+							style={{
+								position: 'absolute',
+								left: 90,
+								top: 5,
+								width: 35,
+								height: 30,
+								background: 'black',
+							}}
+						/>
+					</>
 				) : null}
 				{index === 98 || index === 99 || index === 100 ? (
 					<>
@@ -798,6 +852,6 @@ export const captionedCanvas = {
 	width: 640,
 	height: 360,
 	fps: 30,
-	durationInFrames: 102,
+	durationInFrames: 105,
 	component: CaptionedCanvas,
 } as const;

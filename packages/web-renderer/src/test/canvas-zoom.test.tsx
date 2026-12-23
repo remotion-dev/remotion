@@ -704,7 +704,14 @@ test.runIf(server.browser === 'chromium')(
 			await render(98),
 			await render(100),
 		);
+		// A covered glyph cannot change the sampler when the filter shadow is already visible.
+		await expectExactPixels(
+			captionedCanvas,
+			await render(103),
+			await render(104),
+		);
 		const fill = await render(12);
+		await expectExactPixels(captionedCanvas, fill, await render(102));
 		await expectExactPixels(captionedCanvas, fill, await render(101));
 		for (const frame of [
 			13, 14, 15, 16, 17, 19, 20, 21, 22, 23, 24, 28, 29, 30, 31, 34, 35, 90,
