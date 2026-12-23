@@ -2,7 +2,7 @@ import {Internals, type LogLevel} from 'remotion';
 import {getBiggestBoundingClientRect} from '../get-biggest-bounding-client-rect';
 import type {InternalState} from '../internal-state';
 import {createLayer} from '../take-screenshot';
-import {splitAtTopLevel} from './background-image-rect';
+import {scalePixelLengths, splitAtTopLevel} from './background-image-rect';
 import {
 	calculateTransforms,
 	type ProjectedOrigin,
@@ -22,6 +22,7 @@ import {
 import {setClipPath} from './clip-path';
 import {drawCssFilterImage} from './css-filter-image';
 import {doRectsIntersect} from './do-rects-intersect';
+import {drawBackdropBlur} from './draw-backdrop-filter';
 import {drawDepthShear} from './draw-depth-shear';
 import {canSnapCover, drawDomElement} from './draw-dom-element';
 import {drawElement, prepareShadowBox} from './draw-element';
@@ -585,21 +586,32 @@ export const processNode = async ({
 		!precompositing.needsSvgClip &&
 		!precompositing.needsFilterPrecompositing &&
 		!precompositing.needsBlendMode;
-	// Nested scales keep the glyph pivot in the parent bitmap. Only snap
-	// a uniform scale here when the layer owns the layout correction.
-	const scaledLayer =
+	// A rounded inset painted directly in SVG already snaps its children.
+	// When we rasterize the subtree instead, align its scale origin just as
+	// for an opacity group, before clipping the resulting bitmap.
+	const uniformScale =
 		internalState.textPivotY === null &&
-		measured.a === measured.d &&
 		!canvasGeometry &&
-		unfilteredOpacity &&
-		precompositing.needsIsolation &&
 		!internalState.disableTextSnap &&
 		measured.is2D &&
+		measured.a === measured.d &&
 		measured.a > 0 &&
-		measured.d > 0 &&
+		measured.a !== 1 &&
 		measured.b === 0 &&
-		measured.c === 0 &&
-		(measured.a !== 1 || measured.d !== 1)
+		measured.c === 0;
+	const scaledInset =
+		uniformScale &&
+		!precompositing.needs3DTransformViaWebGL &&
+		typeof precompositing.needsSvgClip === 'string' &&
+		!precompositing.needsFilterPrecompositing &&
+		!precompositing.needsMaskImage &&
+		!precompositing.needsBlendMode;
+	const scaledInsetPaint =
+		scaledInset && opacity === 1 ? getInsetPaint(element, computedStyle) : null;
+	const scaledLayer =
+		uniformScale &&
+		((unfilteredOpacity && precompositing.needsIsolation) ||
+			(scaledInset && !scaledInsetPaint))
 			? transforms.getSnappedLayer(internalState.layoutTranslation)
 			: null;
 	// Each tilted surface has an integer raster grid and a fractional layout
@@ -1168,7 +1180,9 @@ export const processNode = async ({
 		// Painting the boxes directly avoids rounding the mask and colors
 		// to eight-bit channels independently before they are composited.
 		const clip = precompositing.needsSvgClip;
-		const insetPaint =
+		let insetPaint = scaledInsetPaint;
+		if (
+			!scaledInset &&
 			clip !== null &&
 			// Scaled URL clips need the mask layer to preserve fractional layout bounds.
 			(typeof clip === 'string' ||
@@ -1178,8 +1192,10 @@ export const processNode = async ({
 			!precompositing.needsMaskImage &&
 			!precompositing.needsBlendMode &&
 			opacity === 1
-				? getInsetPaint(element, computedStyle)
-				: null;
+		) {
+			insetPaint = getInsetPaint(element, computedStyle);
+		}
+
 		if (insetPaint && clip !== null && !hidden) {
 			// A projected layer with nonuniform or elliptical corners is masked
 			// after projection. A uniform circular clip can paint with the plane.
@@ -2409,6 +2425,64 @@ export const processNode = async ({
 					),
 				})
 			: null;
+		if (
+			precompositing.needsBlendMode &&
+			computedStyle.backdropFilter?.startsWith('blur(') &&
+			!hidden &&
+			opacity === 1 &&
+			!precompositing.needsMaskImage &&
+			!precompositing.needsSvgClip &&
+			!precompositing.needsFilterPrecompositing &&
+			computedStyle.borderRadius === '0px' &&
+			computedStyle.clipPath === 'none' &&
+			computedStyle.maskImage === 'none' &&
+			computedStyle.filter === 'none' &&
+			internalState.backdropRoot?.element !== element &&
+			!is3DPrecomposition &&
+			totalMatrix.isIdentity &&
+			scale === 1 &&
+			context.globalAlpha === 1 &&
+			context.globalCompositeOperation === 'source-over' &&
+			context.filter === 'none' &&
+			/Chrome\/|Chromium\//.test(navigator.userAgent)
+		) {
+			// Chromium filters the destination before blending the isolated foreground.
+			const box = transforms.snapGradientBox(
+				new DOMRect(
+					dimensions.left - parentRect.left,
+					dimensions.top - parentRect.top,
+					dimensions.width,
+					dimensions.height,
+				),
+				parentRect,
+				internalState.layoutTranslation,
+			);
+			const left = Math.max(0, box.left);
+			const top = Math.max(0, box.top);
+			await drawBackdropBlur({
+				context,
+				ownerDocument: element.ownerDocument,
+				filter: scalePixelLengths(
+					computedStyle.backdropFilter,
+					element.currentCSSZoom ?? 1,
+				),
+				radius: 0,
+				tint: 'rgba(0, 0, 0, 0)',
+				border: null,
+				shadow: null,
+				paintCaption: null,
+				plane: null,
+				enlarged: false,
+				roundedBox: null,
+				colorState: internalState,
+				scale,
+				left,
+				top,
+				width: Math.min(context.canvas.width, box.right) - left,
+				height: Math.min(context.canvas.height, box.bottom) - top,
+			});
+		}
+
 		const previousCompositeOperation = context.globalCompositeOperation;
 		if (precompositing.needsBlendMode !== null) {
 			context.globalCompositeOperation = precompositing.needsBlendMode;
