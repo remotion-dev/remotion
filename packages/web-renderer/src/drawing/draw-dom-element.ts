@@ -1,4 +1,4 @@
-import type {InternalState} from '../internal-state';
+import type {CanvasPaint, InternalState} from '../internal-state';
 import {splitAtTopLevel} from './background-image-rect';
 import type {ObjectFitResult} from './calculate-object-fit';
 import {
@@ -20,8 +20,8 @@ import {hasGeneratedBoxes} from './generated-boxes';
 import {isColorTransparent} from './get-background-fill';
 import {getContentBox, getBoxBasedOnBackgroundClip} from './get-padding-box';
 import {hasHardImageEdges} from './has-hard-image-edges';
+import {isReplacedElement} from './has-transform';
 import {hasTranslatedBounds} from './has-translated-bounds';
-import {isPlainBox} from './opacity';
 import {parseOverflowClipMargin} from './overflow-clip';
 import {parseLinearGradient} from './parse-linear-gradient';
 import {turnSvgIntoDrawable} from './turn-svg-into-drawable';
@@ -337,7 +337,11 @@ const getOverflowBounds = (box: Element, style: CSSStyleDeclaration) => {
 };
 
 // A range has layout even if the entire fragment falls outside a clipped box.
-const intersectsOverflow = (rect: DOMRect, host: Element, root: Element) => {
+const intersectsOverflow = (
+	rect: DOMRect,
+	host: Element | null,
+	root: Element,
+) => {
 	let {left, right, top, bottom} = rect;
 	for (let box: Element | null = host; box; box = box.parentElement) {
 		const style = getComputedStyle(box);
@@ -366,6 +370,27 @@ const intersectsOverflow = (rect: DOMRect, host: Element, root: Element) => {
 	return true;
 };
 
+// A structural wrapper has no paint of its own, regardless of its tag.
+// Descendant text and boxes are inspected separately.
+const paintsBox = (node: Element, style: CSSStyleDeclaration) =>
+	style.display !== 'contents' &&
+	(isReplacedElement(node) ||
+		node instanceof SVGSVGElement ||
+		!isColorTransparent(style.backgroundColor) ||
+		style.backgroundImage !== 'none' ||
+		style.boxShadow !== 'none' ||
+		style.backdropFilter !== 'none' ||
+		(style.outlineStyle !== 'none' &&
+			!isColorTransparent(style.outlineColor)) ||
+		style.borderImageSource !== 'none' ||
+		(style.borderWidth !== '0px' &&
+			(['Top', 'Right', 'Bottom', 'Left'] as const).some(
+				(side) =>
+					style[`border${side}Width`] !== '0px' &&
+					!isColorTransparent(style[`border${side}Color`]),
+			)) ||
+		hasGeneratedBoxes(node));
+
 // A painted overlay can flatten the canvas into the parent. Use rendered
 // text so hidden captions and metadata do not change the edge sampling.
 const inspectCanvasParent = (
@@ -373,7 +398,7 @@ const inspectCanvasParent = (
 	visibility: InternalState['visibility'],
 	zoom: CanvasZoom,
 ) => {
-	const painted: {element: Element; bounds?: DOMRect}[] = [];
+	const painted: CanvasPaint[] = [];
 	const walker = parent.ownerDocument.createTreeWalker(
 		parent,
 		NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT,
@@ -400,11 +425,9 @@ const inspectCanvasParent = (
 				// keep looking for visible overlays as well as text below it.
 				if (
 					(visibility.get(node) ?? 'visible') === 'visible' &&
-					(!isColorTransparent(style.backgroundColor) ||
-						!isPlainBox(node, style) ||
-						hasGeneratedBoxes(node))
+					paintsBox(node, style)
 				) {
-					painted.push({element: node});
+					painted.push({element: node, bounds: null});
 				}
 
 				// A drawable canvas can have real text ranges. Only its bitmap paints.
@@ -469,6 +492,7 @@ const canvasLayer = (
 		if (sibling.element === canvas) continue;
 		bounds ??= canvas.getBoundingClientRect();
 		sibling.bounds ??= sibling.element.getBoundingClientRect();
+		// A box clips its descendants, not its own background and border.
 		const box = sibling.bounds;
 		const left = Math.max(bounds.left, box.left);
 		const top = Math.max(bounds.top, box.top);
@@ -479,7 +503,7 @@ const canvasLayer = (
 			height > 0 &&
 			intersectsOverflow(
 				new DOMRect(left, top, width, height),
-				sibling.element,
+				sibling.element.parentElement,
 				zoom.rootElement,
 			)
 		)

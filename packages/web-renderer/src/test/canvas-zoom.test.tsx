@@ -641,7 +641,21 @@ const ZoomBar = () => {
 					height={32}
 					style={{display: 'block', objectFit: 'cover'}}
 				/>
-				{frame === 1 ? null : (
+				{frame === 4 ? (
+					<section style={{position: 'absolute', inset: 0}} />
+				) : frame >= 5 ? (
+					<div
+						style={{
+							position: 'absolute',
+							left: 8,
+							top: 8,
+							width: 0,
+							height: 0,
+							border: '8px solid #101014',
+							overflow: frame === 5 ? 'visible' : 'hidden',
+						}}
+					/>
+				) : frame === 1 ? null : (
 					<div
 						style={{
 							position: 'absolute',
@@ -665,7 +679,7 @@ test.runIf(server.browser === 'chromium')(
 			id: 'ZoomBar',
 			width: 80,
 			height: 46,
-			durationInFrames: 4,
+			durationInFrames: 7,
 			fps: 30,
 			component: ZoomBar,
 		};
@@ -681,7 +695,8 @@ test.runIf(server.browser === 'chromium')(
 				})
 			).blob({format: 'png'});
 		const plain = await render(1);
-		for (const frame of [2, 3])
+		await expectExactPixels(zoomBar, await render(5), await render(6));
+		for (const frame of [2, 3, 4])
 			await expectExactPixels(zoomBar, plain, await render(frame));
 	},
 );
