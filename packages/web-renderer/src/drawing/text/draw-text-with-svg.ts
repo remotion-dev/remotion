@@ -279,6 +279,7 @@ export const hasUnderlineGaps = (
 // Use the browser's CSS layout
 // for the text alone, leaving the block background and transforms to the composer.
 export const drawTextWithSvg = async ({
+	layerOrigin = null,
 	precedingFloats,
 	rootElement,
 	block,
@@ -287,6 +288,7 @@ export const drawTextWithSvg = async ({
 	overflow,
 	snapTranslation,
 }: {
+	layerOrigin?: {x: number; y: number} | null;
 	snapTranslation: {dx: number; dy: number} | null;
 	overflow: {
 		context: OffscreenCanvasRenderingContext2D;
@@ -404,8 +406,25 @@ export const drawTextWithSvg = async ({
 	const translation = snapTranslation ? contextToDraw.getTransform() : null;
 	const dx = translation ? translation.e - Math.round(translation.e) : 0;
 	const dy = translation ? translation.f - Math.round(translation.f) : 0;
-	const localLeft = Math.floor(bounds.left - parentRect.left) - pad - dx;
-	const top = Math.floor(bounds.top - parentRect.top) - pad - dy;
+	// Place the SVG on the layer's layout grid before subtracting the
+	// fractional bitmap cutout. Export scaling alone keeps the page grid.
+	const matrix =
+		layerOrigin && horizontal ? contextToDraw.getTransform() : null;
+	const grid =
+		matrix &&
+		matrix.a === matrix.d &&
+		matrix.a > 1 &&
+		matrix.b === 0 &&
+		matrix.c === 0 &&
+		/Chrome\/|Chromium\//.test(navigator.userAgent)
+			? layerOrigin
+			: null;
+	const localLeft = grid
+		? Math.floor(bounds.left - grid.x) + grid.x - parentRect.left - pad
+		: Math.floor(bounds.left - parentRect.left) - pad - dx;
+	const top = grid
+		? Math.floor(bounds.top - grid.y) + grid.y - parentRect.top - pad
+		: Math.floor(bounds.top - parentRect.top) - pad - dy;
 	const width = Math.ceil(bounds.width) + 2 * pad + 1;
 	const height = Math.ceil(bounds.height) + 2 * pad + 1;
 	const svg = doc.createElementNS(svgNamespace, 'svg');

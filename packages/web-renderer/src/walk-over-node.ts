@@ -119,6 +119,7 @@ export const walkOverNode = async ({
 					bounds.x += args.backdrop.dx;
 					bounds.y += args.backdrop.dy;
 					paintedText = await drawTextWithSvg({
+						layerOrigin: null,
 						snapTranslation: null,
 						block: node,
 						precedingFloats,
@@ -160,6 +161,9 @@ export const walkOverNode = async ({
 						rootElement: internalState.layoutRoot ?? rootElement,
 						parentRect,
 						contextToDraw: args.contextToDraw,
+						layerOrigin: internalState.layoutRoot
+							? internalState.layoutTranslation
+							: null,
 						snapTranslation:
 							scale === 1 &&
 							args.computedStyle.writingMode !== 'horizontal-tb' &&
