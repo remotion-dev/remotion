@@ -50,7 +50,7 @@ The CPU architecture determines which [Vercel sandbox image](https://vercel.com/
 | `"amd64"` (default) | Amazon Linux 2023 | `dnf`           |
 | `"arm64"`           | Ubuntu 26.04      | `apt-get`       |
 
-ARM64 requires `@vercel/sandbox` 5.1.0 or later. Run the SDK with Node.js 22.19.0 or later.
+ARM64 requires [`@vercel/sandbox` 5.1.0 or later](/docs/vercel-sandbox#vercel-sandbox-sdk-compatibility). Run the SDK with Node.js 22.19.0 or later.
 While [Vercel's ARM64 support is in beta](https://vercel.com/docs/sandbox/concepts/images#choose-a-cpu-architecture), `createSandbox()` runs ARM64 sandboxes in `iad1` (Washington, D.C.).
 
 ```ts twoslash title="arm64.ts"

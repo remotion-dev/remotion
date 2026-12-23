@@ -47,6 +47,23 @@ To render on [ARM64](/docs/vercel/create-sandbox#architecture) with Ubuntu 26.04
 
 <TableOfContents />
 
+## Vercel Sandbox SDK compatibility
+
+`@vercel/sandbox` is a peer dependency. [`createSandbox()`](/docs/vercel/create-sandbox) detects which options the installed SDK supports, so existing AMD64 projects can keep their SDK version.
+
+| `@vercel/sandbox` | How Remotion starts the sandbox                             | Available architectures |
+| ----------------- | ----------------------------------------------------------- | ----------------------- |
+| 1.x–4.x           | Sets `runtime: 'node24'`                                    | AMD64                   |
+| 5.0.x             | Selects the Amazon Linux Node.js 24 image                   | AMD64                   |
+| 5.1.0 and later   | Selects the Node.js 24 image for the requested architecture | AMD64 and ARM64         |
+
+[SDK 5.0 removed `runtime` and 5.1 added `architecture`](https://github.com/vercel/sandbox/blob/main/packages/vercel-sandbox/CHANGELOG.md#510).
+Requesting ARM64 with an older SDK throws an error before Remotion creates a sandbox.
+
+For [detached renders](#detached-render-example-with-shutdown), [`renderMediaOnVercel()`](/docs/vercel/render-media-on-vercel) always returns a `sandboxId` field.
+It contains the sandbox ID with SDK 1.x and the sandbox name with SDK 2.x and later.
+Pass `sandboxId` and `cmdId` unchanged to [`getRenderProgress()`](/docs/vercel/get-render-progress). When the SDK exposes a [session](https://vercel.com/docs/sandbox/sdk/javascript#session-class), Remotion polls that session so checking progress cannot restart a stopped sandbox.
+
 ## Advantages
 
 This is the easiest way to setup Remotion server-side rendering. You only need one Vercel account and connect a blob storage - then push to deploy.
@@ -95,6 +112,8 @@ export async function POST() {
   return Response.json({sandboxId, cmdId});
 }
 ```
+
+The shutdown step calls Vercel's SDK directly. With SDK 1.x, use `Sandbox.get({sandboxId})`. The example uses `Sandbox.get({name: sandboxId})` for SDK 2.x and later.
 
 ```ts title="app/api/render/progress/route.ts"
 import {getRenderProgress} from '@remotion/vercel';
