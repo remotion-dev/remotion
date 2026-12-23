@@ -795,24 +795,46 @@ test.runIf(server.browser === 'chromium')(
 	},
 );
 
-test.runIf(server.browser === 'chromium').each([0, 1])(
+const renderSlidingBackdrop = async (at: number) =>
+	(
+		await renderStillOnWeb({
+			composition: slidingBackdrop,
+			frame: at,
+			licenseKey: 'free-license',
+			inputProps: {},
+			allowHtmlInCanvas: false,
+		})
+	).blob({format: 'png'});
+
+test.runIf(server.browser === 'chromium').each([0, 1, 4, 5])(
 	'samples a fractionally translated backdrop on the device grid (frame %i)',
 	async (frame) => {
-		const render = async (at: number) =>
-			(
-				await renderStillOnWeb({
-					composition: slidingBackdrop,
-					frame: at,
-					licenseKey: 'free-license',
-					inputProps: {},
-					allowHtmlInCanvas: false,
-				})
-			).blob({format: 'png'});
 		// Native Chromium puts blur at x + 1 and invert at x for a 0.75px shift.
-		const actual = await render(frame);
-		const aligned = await render(frame + 2);
+		const actual = await renderSlidingBackdrop(frame);
+		const aligned = await renderSlidingBackdrop(frame + 2);
 		expect((await compareNativePixels(actual, aligned)).mismatchedPixels).toBe(
 			0,
 		);
+	},
+);
+
+// Compare with the same blur applied before rotating the entire image.
+// Software Chromium and accelerated Chrome rasterize corners differently.
+test.runIf(server.browser === 'chromium').each([8, 9])(
+	'blurs a rotated rounded panel (frame %i)',
+	async (frame) => {
+		const image = await createImageBitmap(
+			await renderSlidingBackdrop(frame + 2),
+		);
+		const canvas = new OffscreenCanvas(image.width, image.height);
+		const ctx = canvas.getContext('2d')!;
+		ctx.setTransform(0, 1, -1, 0, image.height, 0);
+		ctx.drawImage(image, 0, 0);
+		image.close();
+		const rotated = await canvas.convertToBlob();
+		expect(
+			(await compareNativePixels(await renderSlidingBackdrop(frame), rotated))
+				.mismatchedPixels,
+		).toBe(0);
 	},
 );

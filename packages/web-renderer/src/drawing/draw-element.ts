@@ -308,15 +308,24 @@ export const drawElement = async ({
 			element.ownerDocument.defaultView?.navigator.userAgent ?? '',
 		);
 	const colorFilter = chromiumBackdrop && isBackdropColorFilter(backdropFilter);
+	// A rounded blur is sampled in panel coordinates, including when
+	// the animation combines rotation with a uniform scale.
+	const roundedRotation =
+		chromiumBackdrop &&
+		!colorFilter &&
+		computedStyle.borderRadius !== '0px' &&
+		totalMatrix.b !== 0 &&
+		!internalState.projectedBackdrop;
 	const rotated =
 		chromiumBackdrop &&
-		computedStyle.borderRadius === '0px' &&
+		(computedStyle.borderRadius === '0px' || roundedRotation) &&
 		totalMatrix.is2D &&
 		(totalMatrix.a !== 1 || totalMatrix.b !== 0) &&
 		totalMatrix.a === totalMatrix.d &&
 		totalMatrix.b === -totalMatrix.c &&
 		// Percentage translations can force a CSSOM matrix rounded to six digits.
-		Math.abs(Math.hypot(totalMatrix.a, totalMatrix.b) - 1) < 1e-6;
+		(roundedRotation ||
+			Math.abs(Math.hypot(totalMatrix.a, totalMatrix.b) - 1) < 1e-6);
 	const scaledBackdrop =
 		chromiumBackdrop &&
 		!rotated &&
@@ -543,12 +552,14 @@ export const drawElement = async ({
 			((!plane && hasCssTransform) || (scale > 1 && radius === 0));
 		// Rounded panels paint the tint, border and shadow into the sample itself.
 		const alignEdges =
+			(rotated && roundedRotation && !bounds) ||
 			scaledBackdrop ||
 			plane?.origin ||
 			(axisAligned &&
 				!bounds &&
 				(translated || transformedLayer) &&
 				(radius === 0 ||
+					(translated && !colorFilter) ||
 					(plainBackdrop &&
 						computedStyle.backgroundColor === 'rgba(0, 0, 0, 0)')));
 		const deviceBox = (region: DOMRect) => {
@@ -635,6 +646,7 @@ export const drawElement = async ({
 								}),
 						}
 					: !scaledBackdrop &&
+						  !roundedRotation &&
 						  drawContent &&
 						  scale === 1 &&
 						  element instanceof HTMLDivElement &&
