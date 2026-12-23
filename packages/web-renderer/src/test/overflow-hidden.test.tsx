@@ -171,11 +171,15 @@ test.each(['x', 'y'])(
 	},
 );
 
-test
-	.runIf(server.browser === 'chromium')
-	.each([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11])(
-	'scaled overflow frame %i',
-	async (frame) => {
-		await expectNativePixels({composition: scaledOverflow, frame, scale: 1});
+test.runIf(server.browser === 'chromium')(
+	'clips scaled fills with visible, clipped and moving siblings',
+	async () => {
+		await expectNativePixels({
+			columns: 3,
+			cases: Array.from(
+				{length: scaledOverflow.durationInFrames},
+				(_, frame) => ({composition: scaledOverflow, frame}),
+			),
+		});
 	},
 );
