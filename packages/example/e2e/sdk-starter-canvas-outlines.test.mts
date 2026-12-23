@@ -204,13 +204,6 @@ export const RemotionRoot = () => <Composition id="Outlines" component={Outlines
 					"\n\t\tstyle={{\n\t\t\tposition: 'absolute',\n\t\t\tleft: 500,\n\t\t\ttop: 450,\n\t\t\twidth: 200,\n\t\t\theight: 80,\n\t\t\tbackground: 'lightgreen',\n\t\t\ttranslate: '0px 40px'\n\t\t}}\n\t>Plain",
 				);
 			await expectTop(40);
-			await page.getByRole('button', {name: 'Undo'}).click();
-			await expect
-				.poll(getPlainSource)
-				.toBe(
-					" style={{position: 'absolute', left: 500, top: 450, width: 200, height: 80, background: 'lightgreen'}}>Plain",
-				);
-			await expectTop(0);
 		});
 
 		await test.step('the edges of a selected layer scale it, twice in a row and while its statuses are not known', async () => {
@@ -322,7 +315,7 @@ export const RemotionRoot = () => <Composition id="Outlines" component={Outlines
 					})
 					.toBe(source);
 			const plainStyle = (prop: string) =>
-				`\n\t\tstyle={{\n\t\t\tposition: 'absolute',\n\t\t\tleft: 500,\n\t\t\ttop: 450,\n\t\t\twidth: 200,\n\t\t\theight: 80,\n\t\t\tbackground: 'lightgreen',\n\t\t\t${prop}\n\t\t}}\n\t>Plain`;
+				`\n\t\tstyle={{\n\t\t\tposition: 'absolute',\n\t\t\tleft: 500,\n\t\t\ttop: 450,\n\t\t\twidth: 200,\n\t\t\theight: 80,\n\t\t\tbackground: 'lightgreen',\n\t\t\ttranslate: '0px 40px'${prop}\n\t\t}}\n\t>Plain`;
 
 			await moveTo('Plain', 0.5, 0.5);
 			await page.mouse.down();
@@ -335,20 +328,12 @@ export const RemotionRoot = () => <Composition id="Outlines" component={Outlines
 				.toBe(Math.round(220 * scale));
 			await dragRightEdge(40);
 			await setStatuses('newest');
-			await expectScale('Plain', plainStyle('scale: 1.4'), 1.4);
+			await expectScale('Plain', plainStyle(',\n\t\t\tscale: 1.4'), 1.4);
 			await expect
 				.poll(async () =>
 					Math.round(((await plain.boundingBox())?.width ?? 0) / scale),
 				)
 				.toBe(280);
-			await page.getByRole('button', {name: 'Undo'}).click();
-			await expectScale('Plain', plainStyle('scale: 1.2'), 1.2);
-			await page.getByRole('button', {name: 'Undo'}).click();
-			await expect
-				.poll(() => getSource('Plain'))
-				.toBe(
-					" style={{position: 'absolute', left: 500, top: 450, width: 200, height: 80, background: 'lightgreen'}}>Plain",
-				);
 
 			await setStatuses('none');
 			await moveTo('Child', 0.5, 0.5);
@@ -375,6 +360,24 @@ export const RemotionRoot = () => <Composition id="Outlines" component={Outlines
 			);
 			await page.getByRole('button', {name: 'Undo'}).click();
 			await expect.poll(() => getSource('Child')).toBe(childSource);
+			await page.getByRole('button', {name: 'Undo'}).click();
+			await expectScale('Plain', plainStyle(',\n\t\t\tscale: 1.2'), 1.2);
+			await page.getByRole('button', {name: 'Undo'}).click();
+			await expect.poll(() => getSource('Plain')).toBe(plainStyle(''));
+			await page.getByRole('button', {name: 'Undo'}).click();
+			await expect
+				.poll(() => getSource('Plain'))
+				.toBe(
+					" style={{position: 'absolute', left: 500, top: 450, width: 200, height: 80, background: 'lightgreen'}}>Plain",
+				);
+			await expect
+				.poll(async () => {
+					const box = await plain.boundingBox();
+					return box === null
+						? null
+						: [box.x - start.x, (box.y - start.y) / scale].map(Math.round);
+				})
+				.toEqual([0, -40]);
 		});
 	} catch (error) {
 		await test.info().attach('sdk-starter-server.log', {
