@@ -12,7 +12,8 @@ import {
 	getVisibleOverflow,
 	parseObjectFit,
 } from './calculate-object-fit';
-import {getLayoutShadows, getBoxShadowBlurMargin} from './draw-box-shadow';
+import {getInsetRect, parseClipPath} from './clip-path';
+import {parseBoxShadow, getBoxShadowBlurMargin} from './draw-box-shadow';
 import {
 	drawCroppedImage,
 	drawPaintedZoom,
@@ -464,8 +465,7 @@ const roundedClip = (box: HTMLElement, style: CSSStyleDeclaration) => {
 	};
 };
 
-const measureClip = (box: Element) => {
-	const style = getComputedStyle(box);
+const measureOverflow = (box: Element, style: CSSStyleDeclaration) => {
 	if (style.display === 'contents' || style.display === 'inline') return null;
 	const branches = new Map<Node, 'mixed' | 'outside'>();
 	if (
@@ -517,6 +517,34 @@ const measureClip = (box: Element) => {
 	};
 };
 
+// Clip paths apply to the whole subtree, including positioned descendants
+// that escape overflow. Keep conservative bounds for curved reveals.
+const measureClip = (box: Element) => {
+	const style = getComputedStyle(box);
+	const overflow = measureOverflow(box, style);
+	if (
+		!(box instanceof HTMLElement) ||
+		style.display === 'contents' ||
+		style.display === 'inline' ||
+		style.clipPath === 'none'
+	)
+		return {overflow, path: null};
+	const rect = new DOMRect(0, 0, box.offsetWidth, box.offsetHeight);
+	const clip = parseClipPath(style.clipPath, rect);
+	let local: DOMRect | null = null;
+	if (clip.type === 'inset') local = getInsetRect(rect, clip);
+	if (clip.type === 'circle' || clip.type === 'ellipse') {
+		const rx = clip.type === 'circle' ? clip.radius : clip.rx;
+		const ry = clip.type === 'circle' ? clip.radius : clip.ry;
+		local = new DOMRect(clip.cx - rx, clip.cy - ry, 2 * rx, 2 * ry);
+	}
+
+	return {
+		overflow,
+		path: local ? projectBox(box, box.getBoundingClientRect(), local) : null,
+	};
+};
+
 type ClipCache = {
 	root: Element;
 	area: DOMRect | null;
@@ -555,14 +583,27 @@ const intersectsOverflow = (
 		if (left >= right || top >= bottom) return false;
 	}
 
-	for (let box = target.parentElement; box; box = box.parentElement) {
-		let entry = clips.get(box);
-		if (entry === undefined) {
-			entry = measureClip(box);
-			clips.set(box, entry);
+	for (
+		let box = target instanceof Element ? target : target.parentElement;
+		box;
+		box = box.parentElement
+	) {
+		let measured = clips.get(box);
+		if (!measured) {
+			measured = measureClip(box);
+			clips.set(box, measured);
 		}
 
-		if (entry && clipsPaint(box, entry.branches, target)) {
+		const {path, overflow: entry} = measured;
+		if (path) {
+			left = Math.max(left, path.left);
+			right = Math.min(right, path.right);
+			top = Math.max(top, path.top);
+			bottom = Math.min(bottom, path.bottom);
+			if (left >= right || top >= bottom) return false;
+		}
+
+		if (box !== target && entry && clipsPaint(box, entry.branches, target)) {
 			if (entry.strip) {
 				const {nx, ny, center, radius} = entry.strip;
 				const distance =
@@ -673,7 +714,8 @@ const inspectCanvasParent = (
 				) {
 					painted.push({element: node, bounds: null});
 					if (node instanceof HTMLElement && style.boxShadow !== 'none') {
-						for (const shadow of getLayoutShadows(node, style.boxShadow)) {
+						// projectBox applies effective CSS zoom to local lengths.
+						for (const shadow of parseBoxShadow(style.boxShadow)) {
 							if (shadow.inset || isColorTransparent(shadow.color)) continue;
 							const extent =
 								getBoxShadowBlurMargin(shadow.blurRadius) + shadow.spreadRadius;

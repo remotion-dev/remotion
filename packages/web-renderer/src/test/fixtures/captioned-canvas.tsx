@@ -24,7 +24,9 @@ const CaptionedCanvas = () => {
 					width,
 					height,
 					overflow:
-						frame >= 38 && (frame < 60 || frame === 62) ? 'visible' : 'hidden',
+						frame >= 38 && (frame < 60 || frame === 62 || frame === 63)
+							? 'visible'
+							: 'hidden',
 					backgroundColor: frame === 4 ? '#a03' : undefined,
 					transform: `scale(${frame < 4 ? 1 + frame * 0.09 : 1.18})`,
 				}}
@@ -48,14 +50,17 @@ const CaptionedCanvas = () => {
 					style={{
 						display: 'block',
 						objectFit:
-							frame >= 8 && (frame < 25 || frame >= 28) && frame !== 18
+							frame >= 8 &&
+							frame < 64 &&
+							(frame < 25 || frame >= 28) &&
+							frame !== 18
 								? 'fill'
 								: 'cover',
 					}}
 				/>
 				{(frame >= 5 && frame < 8) ||
 				(frame >= 12 &&
-					(frame < 60 || frame === 62) &&
+					(frame < 60 || frame === 62 || frame === 63) &&
 					(frame < 25 || frame >= 28) &&
 					frame !== 18) ? (
 					<AbsoluteFill style={{backgroundColor: '#16264b55'}} />
@@ -215,6 +220,35 @@ const CaptionedCanvas = () => {
 					>
 						<span style={{position: 'absolute', left: 60}}>Hidden</span>
 					</div>
+				) : null}
+				{frame === 63 ? (
+					<div
+						style={{
+							position: 'absolute',
+							left: 20,
+							top: 18,
+							width: 100,
+							height: 40,
+							clipPath: 'inset(0 0 0 80px)',
+						}}
+					>
+						<span style={{position: 'absolute', left: 4, font: '14px Arial'}}>
+							Title
+						</span>
+					</div>
+				) : null}
+				{frame === 64 || frame === 65 ? (
+					<div
+						style={{
+							position: 'absolute',
+							left: frame === 64 ? 500 : 250,
+							top: frame === 64 ? 40 : 20,
+							width: frame === 64 ? 40 : 20,
+							height: frame === 64 ? 40 : 20,
+							zoom: frame === 64 ? 1 : 2,
+							boxShadow: frame === 64 ? '-300px 0 black' : '-150px 0 black',
+						}}
+					/>
 				) : null}
 				{frame === 62 ? (
 					<span
@@ -475,6 +509,6 @@ export const captionedCanvas = {
 	width: 640,
 	height: 360,
 	fps: 30,
-	durationInFrames: 63,
+	durationInFrames: 66,
 	component: CaptionedCanvas,
 } as const;
