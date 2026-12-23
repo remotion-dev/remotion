@@ -39,14 +39,14 @@ test('aligns fractional layout before scaling bordered panels', async (t) => {
 	if (t.task.file.projectName !== 'chromium') return t.skip();
 	// Keep the 150% panel separate to avoid padding the smaller panels.
 	await expectNativePixels({
-		composition: {...scaledBorder, width: 264, height: 224},
+		composition: {...scaledBorder, width: 128, height: 116},
 		frame: 1,
 		scale: 1,
 	});
 	await expectNativePixels({
 		columns: 1,
 		cases: [0, 2, 3, 4, 5, 6, 7].map((frame) => ({
-			composition: {...scaledBorder, width: 212, height: 190},
+			composition: {...scaledBorder, width: 210, height: 189},
 			frame,
 		})),
 	});

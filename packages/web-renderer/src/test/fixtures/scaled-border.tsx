@@ -30,10 +30,10 @@ const Panel = () => {
 							position: 'absolute',
 							left: integerOrigin
 								? 26
-								: (phase === 1 ? 54.375 : 26.375) + phase * 1.25,
-							top: integerOrigin ? 25 : phase === 1 ? 40.625 : 24.625,
-							width: 160,
-							height: frame === 8 || frame === 9 ? 160 : 144,
+								: (phase === 1 ? 22.375 : 26.375) + phase * 1.25,
+							top: integerOrigin ? 25 : phase === 1 ? 20.625 : 24.625,
+							width: phase === 1 ? 80 : 160,
+							height: phase === 1 ? 72 : frame === 8 || frame === 9 ? 160 : 144,
 							boxSizing: 'border-box',
 							border: '4px solid white',
 							overflow: 'hidden',
