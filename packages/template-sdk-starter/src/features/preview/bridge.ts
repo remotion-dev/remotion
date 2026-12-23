@@ -83,6 +83,13 @@ export const previewKeyEventSchema = z.object({
 
 export type PreviewKeyEvent = z.infer<typeof previewKeyEventSchema>;
 
+export const previewClipboardEventSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.enum(["copy", "cut"]) }),
+  z.object({ type: z.literal("paste"), text: z.string(), html: z.string() }),
+]);
+
+export type PreviewClipboardEvent = z.infer<typeof previewClipboardEventSchema>;
+
 export type PreviewMediaRenderRequest = {
   kind: "media";
   container: WebRendererContainer;
@@ -308,6 +315,14 @@ export const previewMessageSchema = z.union([
   z.object({ type: z.literal("mounted"), version: sourceVersionSchema }),
   z.object({ type: z.literal("error"), message: z.string() }),
   z.object({ type: z.literal("key-down"), event: previewKeyEventSchema }),
+  /**
+   * Copying, cutting or pasting while the preview has the focus. The editor
+   * does it, because it knows the source code.
+   */
+  z.object({
+    type: z.literal("clipboard"),
+    event: previewClipboardEventSchema,
+  }),
   /** Ends moving layers with the arrow keys that arrived as "key-down". */
   z.object({ type: z.literal("arrow-key-released") }),
   z.object({

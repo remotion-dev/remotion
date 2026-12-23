@@ -225,6 +225,7 @@ export type {
 	ResolvedCompositionComponent,
 	ResolvedCompositionComponentWithFile,
 } from './insert-jsx-element';
+export type {EffectClipboardParam as ClipboardParam} from '@remotion/studio-shared';
 export type {InsertableSequenceWrapper} from './insertable-element';
 export type {
 	RemovedProp,
