@@ -35,11 +35,16 @@ test('should render border with different styles for each side', async () => {
 
 test('aligns fractional layout before scaling bordered panels', async (t) => {
 	if (t.task.file.projectName !== 'chromium') return t.skip();
-	// Trim only the blank right and bottom margins around the largest panel.
+	// Keep the 150% panel separate to avoid padding the smaller panels.
+	await expectNativePixels({
+		composition: {...scaledBorder, width: 264, height: 224},
+		frame: 1,
+		scale: 1,
+	});
 	await expectNativePixels({
 		columns: 1,
-		cases: Array.from({length: scaledBorder.durationInFrames}, (_, frame) => ({
-			composition: {...scaledBorder, width: 264, height: 224},
+		cases: [0, 2, 3, 4, 5, 6, 7].map((frame) => ({
+			composition: {...scaledBorder, width: 212, height: 190},
 			frame,
 		})),
 	});

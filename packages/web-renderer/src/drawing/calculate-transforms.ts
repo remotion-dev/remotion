@@ -2090,7 +2090,7 @@ export const calculateTransforms = ({
 						snapLayers: true,
 						text: null,
 						scrollBetween: null,
-						inherited: origin,
+						inherited: origin ?? (snapImageClip ? inheritedTranslation : null),
 					})
 				: {matrix: totalMatrix, dimensions},
 		totalMatrix,

@@ -19,47 +19,53 @@ const Panel = () => {
 	const image = useMemo(source, []);
 	return (
 		<AbsoluteFill style={{backgroundColor: '#152344'}}>
-			<div
-				style={{
-					position: 'absolute',
-					left: 54.375 + phase * 1.25,
-					top: 40.625,
-					width: 160,
-					height: 144,
-					boxSizing: 'border-box',
-					border: '4px solid white',
-					overflow: 'hidden',
-					transform: 'scale(' + [1.25, 1.5, 0.75][phase] + ')',
-				}}
+			<AbsoluteFill
+				style={{translate: frame === 6 ? '0.4px 0.4px' : undefined}}
 			>
-				{frame === 4 ? (
-					<Img
-						src={image}
-						style={{
-							position: 'absolute',
-							left: 0,
-							top: 0,
-							width: 152,
-							height: 136,
-						}}
-					/>
-				) : frame === 3 || frame === 5 ? (
+				<AbsoluteFill style={{opacity: frame === 6 ? 0.5 : 1}}>
 					<div
 						style={{
 							position: 'absolute',
-							left: 0,
-							top: 0,
-							width: frame === 5 ? 152 : 152.5,
-							height: frame === 5 ? 136 : 136.5,
-							transform: frame === 5 ? 'scaleX(-1)' : undefined,
-							backgroundImage:
-								'linear-gradient(90deg, #863ce8 80px, teal 80px)',
+							left: (phase === 1 ? 54.375 : 26.375) + phase * 1.25,
+							top: phase === 1 ? 40.625 : 24.625,
+							width: 160,
+							height: 144,
+							boxSizing: 'border-box',
+							border: '4px solid white',
+							overflow: 'hidden',
+							transform: 'scale(' + [1.25, 1.5, 0.75][phase] + ')',
 						}}
-					/>
-				) : (
-					<AbsoluteFill style={{backgroundColor: '#863ce8'}} />
-				)}
-			</div>
+					>
+						{frame === 4 || frame >= 6 ? (
+							<Img
+								src={image}
+								style={{
+									position: 'absolute',
+									left: 0,
+									top: 0,
+									width: frame === 7 ? 160 : 152,
+									height: 136,
+								}}
+							/>
+						) : frame === 3 || frame === 5 ? (
+							<div
+								style={{
+									position: 'absolute',
+									left: 0,
+									top: 0,
+									width: frame === 5 ? 152 : 152.5,
+									height: frame === 5 ? 136 : 136.5,
+									transform: frame === 5 ? 'scaleX(-1)' : undefined,
+									backgroundImage:
+										'linear-gradient(90deg, #863ce8 80px, teal 80px)',
+								}}
+							/>
+						) : (
+							<AbsoluteFill style={{backgroundColor: '#863ce8'}} />
+						)}
+					</div>
+				</AbsoluteFill>
+			</AbsoluteFill>
 		</AbsoluteFill>
 	);
 };
@@ -69,6 +75,6 @@ export const scaledBorder = {
 	width: 320,
 	height: 240,
 	fps: 30,
-	durationInFrames: 6,
+	durationInFrames: 8,
 	component: Panel,
 } as const;
