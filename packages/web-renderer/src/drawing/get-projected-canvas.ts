@@ -1,3 +1,8 @@
+import {
+	calculateObjectFit,
+	getVisibleOverflow,
+	parseObjectFit,
+} from './calculate-object-fit';
 import {fitsCropBudget} from './draw-cropped-image';
 import {isColorTransparent} from './get-background-fill';
 
@@ -12,7 +17,8 @@ export const getProjectedCanvas = (
 	// Match the composition walk. Comments and display:none subtrees
 	// contribute no paint, even when they precede the canvas. Keep text
 	// and visibility:hidden siblings on the normal compositing path.
-	let canvas: HTMLCanvasElement | null = null;
+	const direct = host instanceof HTMLCanvasElement;
+	let canvas: HTMLCanvasElement | null = direct ? host : null;
 	for (const node of host.childNodes) {
 		if (node.nodeType === Node.COMMENT_NODE) continue;
 		if (!(node instanceof Element)) return null;
@@ -25,9 +31,13 @@ export const getProjectedCanvas = (
 		!canvas ||
 		width <= 0 ||
 		height <= 0 ||
-		canvas.width <= width ||
-		canvas.height <= height ||
-		canvas.width / width !== canvas.height / height ||
+		canvas.width === 0 ||
+		canvas.height === 0 ||
+		(direct
+			? canvas.width === width && canvas.height === height
+			: canvas.width <= width ||
+				canvas.height <= height ||
+				canvas.width / width !== canvas.height / height) ||
 		!fitsCropBudget(canvas.width, canvas.height) ||
 		(!isColorTransparent(parent.backgroundColor) &&
 			!parent.backgroundColor.startsWith('rgb(')) ||
@@ -37,19 +47,20 @@ export const getProjectedCanvas = (
 		(visibility.has(canvas) && visibility.get(canvas) !== 'visible')
 	)
 		return null;
-	const style = getComputedStyle(canvas);
+	const style = direct ? parent : getComputedStyle(canvas);
 	if (
 		style.contentVisibility === 'hidden' ||
 		canvas.style.visibility === 'hidden' ||
 		canvas.style.visibility === 'collapse' ||
 		style.opacity !== '1' ||
-		style.transform !== 'none' ||
-		style.translate !== 'none' ||
-		style.rotate !== 'none' ||
-		style.scale !== 'none' ||
-		style.offsetPath !== 'none' ||
-		style.objectFit !== 'fill' ||
-		style.objectPosition !== '50% 50%' ||
+		(!direct &&
+			(style.transform !== 'none' ||
+				style.translate !== 'none' ||
+				style.rotate !== 'none' ||
+				style.scale !== 'none' ||
+				style.offsetPath !== 'none')) ||
+		(!direct &&
+			(style.objectFit !== 'fill' || style.objectPosition !== '50% 50%')) ||
 		style.imageRendering !== 'auto' ||
 		style.mixBlendMode !== 'normal' ||
 		style.filter !== 'none' ||
@@ -73,12 +84,54 @@ export const getProjectedCanvas = (
 		getComputedStyle(host, '::after').content !== 'none'
 	)
 		return null;
-	const box = host.getBoundingClientRect();
-	const child = canvas.getBoundingClientRect();
-	return child.width === box.width &&
-		child.height === box.height &&
-		child.x === box.x &&
-		child.y === box.y
-		? canvas
-		: null;
+	if (!direct) {
+		const box = host.getBoundingClientRect();
+		const child = canvas.getBoundingClientRect();
+		if (
+			child.width !== box.width ||
+			child.height !== box.height ||
+			child.x !== box.x ||
+			child.y !== box.y
+		)
+			return null;
+	}
+
+	// Keep the fitted bitmap's origin and scale. The visible rectangle can
+	// start between source texels, even with integer CSS dimensions.
+	const fit = calculateObjectFit({
+		containerSize: new DOMRect(0, 0, width, height),
+		intrinsicSize: canvas,
+		zoom: canvas.currentCSSZoom ?? 1,
+		objectFit: parseObjectFit(style.objectFit),
+		objectPosition: style.objectPosition,
+		snapOrigin: {left: 0, top: 0},
+		quantizePosition: false,
+		contentOffset: null,
+		visibleOverflow: getVisibleOverflow(style, navigator.userAgent),
+	});
+	// The regular layer already snaps fitted crops with no resize.
+	// With object-fit:none, a fractional position can still resample
+	// the bitmap before projection. Keep overflow on the layer path.
+	if (
+		fit.destWidth <= 0 ||
+		fit.destHeight <= 0 ||
+		fit.destX < 0 ||
+		fit.destY < 0 ||
+		fit.destX + fit.destWidth > width ||
+		fit.destY + fit.destHeight > height ||
+		((style.objectFit !== 'none' || fit.pixelAligned) &&
+			fit.bitmap.width === canvas.width &&
+			fit.bitmap.height === canvas.height)
+	)
+		return null;
+	return {
+		canvas,
+		bitmap: fit.bitmap,
+		source: new DOMRect(
+			fit.sourceX,
+			fit.sourceY,
+			fit.sourceWidth,
+			fit.sourceHeight,
+		),
+	};
 };
