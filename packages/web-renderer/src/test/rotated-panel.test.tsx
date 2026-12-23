@@ -94,7 +94,9 @@ test.runIf(server.browser === 'chromium')(
 	},
 );
 
-test.runIf(server.browser === 'chromium').each(['rotation', 'zoom', 'image'])(
+test
+	.runIf(server.browser === 'chromium')
+	.each(['rotation', 'zoom', 'image', 'scale', 'scroll'])(
 	'keeps nested right edges aligned with %s',
 	(kind) => {
 		const root = document.createElement('div');
@@ -105,6 +107,21 @@ test.runIf(server.browser === 'chromium').each(['rotation', 'zoom', 'image'])(
 		const square = document.createElement('div');
 		square.style.cssText =
 			'position:absolute;left:0;top:0;width:80px;height:80px;transform:rotate(90deg)';
+		if (kind === 'scale') {
+			panel.style.cssText =
+				'position:absolute;left:64.25px;top:64.25px;width:80px;height:80px;overflow:hidden;transform:scale(2)';
+		}
+
+		if (kind === 'scroll') {
+			panel.style.cssText =
+				'position:absolute;left:32.25px;top:16.75px;width:80px;height:104px;overflow:hidden;transform:rotate(90deg)';
+			square.style.cssText =
+				'position:absolute;left:0;top:0;width:80px;height:104px';
+			const spacer = document.createElement('div');
+			spacer.style.height = '150px';
+			panel.append(spacer);
+		}
+
 		if (kind === 'zoom') {
 			panel.style.cssText =
 				'position:absolute;left:16.125px;top:8.125px;width:40px;height:52px;zoom:2;transform:rotate(90deg)';
@@ -125,6 +142,11 @@ test.runIf(server.browser === 'chromium').each(['rotation', 'zoom', 'image'])(
 		panel.append(square);
 		root.append(panel);
 		document.body.append(root);
+		if (kind === 'scroll') {
+			panel.scrollTop = 0.5;
+			square.style.top = panel.scrollTop + 'px';
+		}
+
 		const transformStyleCache = new WeakMap();
 		const right = (element: HTMLElement) => {
 			using plan = calculateTransforms({

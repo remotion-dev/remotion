@@ -1754,17 +1754,33 @@ export const calculateTransforms = ({
 	// Walk from the outside in. A nested rotation cannot retroactively
 	// move an unsnapped parent. Motion paths keep their own coordinates.
 	let localBoundary = outermostPath;
-	let hasRotatingLayer = false;
+	let rotationRoot: Element | null = null;
 	for (let index = transforms.length - 1; index > outermostPath; index--) {
 		const {
 			element: owner,
 			matrices,
 			boundingClientRect: box,
 		} = transforms[index];
+		// A scrollport's own displacement moves its contents, not its pivot.
+		// Keep the outer rotation and stop snapping at the first scrolled layer.
+		if (
+			rotationRoot &&
+			hasFractionalScroll(owner, transforms[index + 1].element, 'both')
+		) {
+			localBoundary = index;
+			break;
+		}
+
 		const rotates = matrices.some(
 			(m) => m.b !== 0 && m.b === -m.c && m.a === m.d,
 		);
-		if (!rotates && !hasRotatingLayer && !zoomed) continue;
+		// A child rotation must not move the pivot of a scale painted
+		// on the original grid. Translation-only ancestors have no pivot.
+		if (!rotates && !rotationRoot) {
+			if (matrices.length && getTranslation(matrices) === null) break;
+			if (!zoomed) continue;
+		}
+
 		// A descendant can cancel its ancestor's zoom, so the leaf's
 		// effective zoom alone does not determine the rotation grid.
 		if ((owner.currentCSSZoom ?? 1) !== 1) {
@@ -1787,13 +1803,13 @@ export const calculateTransforms = ({
 			break;
 		}
 
-		hasRotatingLayer = true;
+		rotationRoot ??= owner;
 	}
 
 	const rotatingBox =
 		!textMeasurement &&
 		(element instanceof HTMLElement || outerSvg) &&
-		hasRotatingLayer &&
+		rotationRoot !== null &&
 		// A grouped canvas normally offsets its own raster surface. When a
 		// translated wrapper shares the pivot, align the parent clip as well.
 		!elementComputedStyle.backgroundClip.includes('text') &&
@@ -1826,7 +1842,7 @@ export const calculateTransforms = ({
 			)) &&
 		transforms.every((t) => t.matrices.every((m) => m.is2D)) &&
 		!hasFractionalScroll(
-			element,
+			rotatingBox && rotationRoot ? rotationRoot : element,
 			inheritedTranslation?.scrollRoot ?? rootElement,
 			'both',
 		);
