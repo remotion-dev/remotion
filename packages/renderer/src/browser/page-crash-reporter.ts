@@ -14,7 +14,7 @@ type CrashDetails = {
 
 // How long to wait for `Target.targetCrashed` after `Inspector.targetCrashed`
 // before reporting the crash without details.
-const DEFAULT_DETAILS_TIMEOUT_MS = 500;
+export const PAGE_CRASH_DETAILS_TIMEOUT_MS = 500;
 
 export const formatPageCrashedMessage = (details: CrashDetails | null) => {
 	// "Page crashed!" is being checked against in is-flaky-error.ts
@@ -33,12 +33,12 @@ export const makePageCrashReporter = ({
 	connection,
 	targetId,
 	onCrash,
-	detailsTimeoutMs = DEFAULT_DETAILS_TIMEOUT_MS,
+	detailsTimeoutMs,
 }: {
 	connection: CommonEventEmitter;
 	targetId: string;
 	onCrash: (err: Error) => void;
-	detailsTimeoutMs?: number;
+	detailsTimeoutMs: number;
 }) => {
 	let details: CrashDetails | null = null;
 	let pageCrashed = false;

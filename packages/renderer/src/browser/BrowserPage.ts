@@ -48,7 +48,10 @@ import {FrameManager} from './FrameManager';
 import type {HTTPResponse} from './HTTPResponse';
 import type {JSHandle} from './JSHandle';
 import {_createJSHandle} from './JSHandle';
-import {makePageCrashReporter} from './page-crash-reporter';
+import {
+	makePageCrashReporter,
+	PAGE_CRASH_DETAILS_TIMEOUT_MS,
+} from './page-crash-reporter';
 import type {Viewport} from './PuppeteerViewport';
 import type {SourceMapGetter} from './source-map-getter';
 import type {Target} from './Target';
@@ -280,6 +283,7 @@ export class Page extends EventEmitter {
 		const crashReporter = makePageCrashReporter({
 			connection: browser.connection,
 			targetId: target._targetId,
+			detailsTimeoutMs: PAGE_CRASH_DETAILS_TIMEOUT_MS,
 			onCrash: (err) => {
 				this.emit('error', err);
 			},
