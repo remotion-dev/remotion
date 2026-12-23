@@ -586,21 +586,32 @@ export const processNode = async ({
 		!precompositing.needsSvgClip &&
 		!precompositing.needsFilterPrecompositing &&
 		!precompositing.needsBlendMode;
-	// Nested scales keep the glyph pivot in the parent bitmap. Only snap
-	// a uniform scale here when the layer owns the layout correction.
-	const scaledLayer =
+	// A rounded inset painted directly in SVG already snaps its children.
+	// When we rasterize the subtree instead, align its scale origin just as
+	// for an opacity group, before clipping the resulting bitmap.
+	const uniformScale =
 		internalState.textPivotY === null &&
-		measured.a === measured.d &&
 		!canvasGeometry &&
-		unfilteredOpacity &&
-		precompositing.needsIsolation &&
 		!internalState.disableTextSnap &&
 		measured.is2D &&
+		measured.a === measured.d &&
 		measured.a > 0 &&
-		measured.d > 0 &&
+		measured.a !== 1 &&
 		measured.b === 0 &&
-		measured.c === 0 &&
-		(measured.a !== 1 || measured.d !== 1)
+		measured.c === 0;
+	const scaledInset =
+		uniformScale &&
+		!precompositing.needs3DTransformViaWebGL &&
+		typeof precompositing.needsSvgClip === 'string' &&
+		!precompositing.needsFilterPrecompositing &&
+		!precompositing.needsMaskImage &&
+		!precompositing.needsBlendMode;
+	const scaledInsetPaint =
+		scaledInset && opacity === 1 ? getInsetPaint(element, computedStyle) : null;
+	const scaledLayer =
+		uniformScale &&
+		((unfilteredOpacity && precompositing.needsIsolation) ||
+			(scaledInset && !scaledInsetPaint))
 			? transforms.getSnappedLayer(internalState.layoutTranslation)
 			: null;
 	// Each tilted surface has an integer raster grid and a fractional layout
@@ -1169,7 +1180,9 @@ export const processNode = async ({
 		// Painting the boxes directly avoids rounding the mask and colors
 		// to eight-bit channels independently before they are composited.
 		const clip = precompositing.needsSvgClip;
-		const insetPaint =
+		let insetPaint = scaledInsetPaint;
+		if (
+			!scaledInset &&
 			clip !== null &&
 			// Scaled URL clips need the mask layer to preserve fractional layout bounds.
 			(typeof clip === 'string' ||
@@ -1179,8 +1192,10 @@ export const processNode = async ({
 			!precompositing.needsMaskImage &&
 			!precompositing.needsBlendMode &&
 			opacity === 1
-				? getInsetPaint(element, computedStyle)
-				: null;
+		) {
+			insetPaint = getInsetPaint(element, computedStyle);
+		}
+
 		if (insetPaint && clip !== null && !hidden) {
 			// A projected layer with nonuniform or elliptical corners is masked
 			// after projection. A uniform circular clip can paint with the plane.
