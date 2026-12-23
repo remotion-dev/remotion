@@ -1,15 +1,27 @@
+import {useMemo} from 'react';
 import {Img, useCurrentFrame} from 'remotion';
 
 const transparent =
 	'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGNgAAIAAAUAAXpeqz8AAAAASUVORK5CYII=';
 const RotatedPanel = () => {
 	const frame = useCurrentFrame();
-	const image = frame === 5;
+	const natural = frame >= 8;
+	const source = useMemo(() => {
+		if (!natural) return transparent;
+		const canvas = document.createElement('canvas');
+		canvas.width = 80;
+		canvas.height = 104;
+		const ctx = canvas.getContext('2d')!;
+		ctx.fillStyle = '#ff8080';
+		ctx.fillRect(0, 0, 80, 104);
+		return canvas.toDataURL();
+	}, [natural]);
+	const image = frame === 5 || natural;
 	const wrapper = frame === 6 || frame === 7;
-	const translated = (frame > 0 && frame < 4) || wrapper;
+	const translated = (frame > 0 && frame < 4) || wrapper || natural;
 	const fractionalChild = frame === 4;
 	// Frame 2 supplies the equivalent integer layout for frame 1.
-	const rounded = frame === 2 || frame === 7;
+	const rounded = frame === 2 || frame === 7 || frame === 9;
 	return (
 		<div style={{position: 'absolute', inset: 0, background: '#112233'}}>
 			<div
@@ -23,12 +35,16 @@ const RotatedPanel = () => {
 				<div
 					style={{
 						position: 'absolute',
-						left: rounded
-							? 33
-							: fractionalChild || image || wrapper
-								? 32.25
-								: 32.75,
-						top: rounded ? 16 : 16.25,
+						left: natural
+							? rounded
+								? 34
+								: 33.25
+							: rounded
+								? 33
+								: fractionalChild || image || wrapper
+									? 32.25
+									: 32.75,
+						top: natural ? (rounded ? 17 : 16.5) : rounded ? 16 : 16.25,
 						width: 80,
 						height: 104,
 						boxSizing: 'border-box',
@@ -44,13 +60,13 @@ const RotatedPanel = () => {
 				>
 					{image ? (
 						<Img
-							src={transparent}
+							src={source}
 							style={{
 								position: 'absolute',
 								inset: 0,
 								width: '100%',
 								height: '100%',
-								background: '#ff8080',
+								background: natural ? undefined : '#ff8080',
 							}}
 						/>
 					) : (
@@ -74,6 +90,6 @@ export const rotatedPanel = {
 	component: RotatedPanel,
 	width: 160,
 	height: 160,
-	durationInFrames: 8,
+	durationInFrames: 10,
 	fps: 30,
 } as const;

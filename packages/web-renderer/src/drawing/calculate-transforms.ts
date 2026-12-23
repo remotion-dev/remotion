@@ -707,14 +707,14 @@ const textOrigin = (pivotY: number | null): TextMeasurement => ({
 });
 
 const composeTransforms = ({
-	combineTranslations = false,
+	combineTranslations,
 	transforms,
 	snapLayers,
 	text,
 	scrollBetween,
 	inherited: offset,
 }: {
-	combineTranslations?: boolean;
+	combineTranslations: boolean | null;
 	transforms: Transform[];
 	snapLayers: boolean;
 	text: TextMeasurement | null;
@@ -1790,8 +1790,9 @@ export const calculateTransforms = ({
 			inheritedTranslation?.scrollRoot ?? rootElement,
 			'both',
 		);
+	const combineTranslations = snapLayoutBox && rotatingBox && !canvas;
 	const {matrix: totalMatrix, dimensions: paintBox} = composeTransforms({
-		combineTranslations: snapLayoutBox && rotatingBox && !canvas,
+		combineTranslations,
 		transforms,
 		snapLayers: Boolean(textLayers) || snapLayoutBox,
 		text: textLayers,
@@ -1849,6 +1850,7 @@ export const calculateTransforms = ({
 	);
 	if (snappedYOnly) {
 		const vertical = composeTransforms({
+			combineTranslations: null,
 			transforms,
 			snapLayers: true,
 			text: textMeasurement,
@@ -1932,6 +1934,7 @@ export const calculateTransforms = ({
 		if (!hasCssTransform || !canSnapText()) return null;
 		const measurement = textOrigin(null);
 		return composeTransforms({
+			combineTranslations: null,
 			transforms,
 			snapLayers: true,
 			text: measurement,
@@ -2003,6 +2006,7 @@ export const calculateTransforms = ({
 				return null;
 			const measurement = textOrigin(pivotY);
 			const {matrix} = composeTransforms({
+				combineTranslations: null,
 				transforms,
 				snapLayers: true,
 				text: measurement,
@@ -2025,6 +2029,7 @@ export const calculateTransforms = ({
 			// bounds still include the individual translate.
 			measurement.layerTop = 0;
 			composeTransforms({
+				combineTranslations: null,
 				transforms: ancestors,
 				snapLayers: true,
 				text: measurement,
@@ -2074,6 +2079,7 @@ export const calculateTransforms = ({
 				)) &&
 			!hasFractionalScroll(element, rootElement, 'both')
 				? composeTransforms({
+						combineTranslations,
 						transforms,
 						snapLayers: true,
 						text: null,

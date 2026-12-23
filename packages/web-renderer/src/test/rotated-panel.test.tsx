@@ -39,5 +39,9 @@ test.runIf(server.browser === 'chromium')(
 			(await compareNativePixels(await render(6), await render(7)))
 				.mismatchedPixels,
 		).toBe(0);
+		expect(
+			(await compareNativePixels(await render(8), await render(9)))
+				.mismatchedPixels,
+		).toBe(0);
 	},
 );
