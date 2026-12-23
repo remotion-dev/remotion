@@ -33,7 +33,7 @@ test('should render border with different styles for each side', async () => {
 	await testImage({blob, testId: 'border-individual-sides'});
 });
 
-test.for([0, 1, 2])(
+test.for([0, 1, 2, 3])(
 	'aligns fractional layout before scaling a bordered panel at frame %i',
 	async (frame, t) => {
 		if (t.task.file.projectName !== 'chromium') return t.skip();

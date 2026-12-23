@@ -178,7 +178,7 @@ const contentInsets = (style: CSSStyleDeclaration, element: Element) => {
 };
 
 type Transform = {
-	clipsOverflow?: boolean;
+	clipsOverflow: boolean | null;
 	insets: ReturnType<typeof contentInsets>;
 	perspective: boolean;
 	translate: string | null;
@@ -1401,6 +1401,7 @@ export const calculateTransforms = ({
 				transforms.push({
 					element: parent,
 					perspective: true,
+					clipsOverflow: null,
 					insets: null,
 					translate: null,
 					unresolved: null,
@@ -1749,13 +1750,16 @@ export const calculateTransforms = ({
 		!(element instanceof HTMLImageElement) &&
 		!(element instanceof HTMLVideoElement) &&
 		transforms.some(
-			(t) => t.clipsOverflow && t.matrices.some((m) => m.a !== 1 || m.d !== 1),
+			(t) =>
+				t.clipsOverflow &&
+				t.boundingClientRect &&
+				Number.isInteger(layoutPixels(t.boundingClientRect.width)) &&
+				Number.isInteger(layoutPixels(t.boundingClientRect.height)) &&
+				t.matrices.some((m) => m.a !== 1 || m.d !== 1),
 		) &&
 		transforms.every((t) =>
 			t.matrices.every((m) => m.b === 0 && m.c === 0 && m.a > 0 && m.d > 0),
-		) &&
-		Number.isInteger(layoutPixels(dimensions.width)) &&
-		Number.isInteger(layoutPixels(dimensions.height));
+		);
 	const snapPaintBox =
 		(scaledClip ||
 			outerSvg ||
@@ -1793,6 +1797,13 @@ export const calculateTransforms = ({
 		scrollBetween: null,
 		inherited: snapPaintBox ? inheritedTranslation : null,
 	});
+
+	// The clip sets the raster origin. A descendant can have fractional
+	// dimensions of its own, including a gradient extending past the clip.
+	if (snapPaintBox && scaledClip) {
+		paintBox.width = dimensions.width;
+		paintBox.height = dimensions.height;
+	}
 
 	const scrollBetween = (child: Element, ancestor: Element | null) => {
 		const boundary = ancestor ?? verticalRoot;
