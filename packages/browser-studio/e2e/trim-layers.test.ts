@@ -322,6 +322,13 @@ export const Layers: React.FC = () => {
 				<Keyed />
 			</Sequence>
 			<Level name="Tail" from={170} durationInFrames={${tailDuration}} label="Tail" />
+			<Level
+				name="Offset"
+				from={Math.max(100, 120)}
+				durationInFrames={40}
+				trimBefore={0}
+				label="Offset"
+			/>
 		</>
 	);
 };`);
@@ -329,6 +336,7 @@ export const Layers: React.FC = () => {
 	const studio = await openLayers(page, source, 50);
 	const keyed = clip(studio, 'Keyed');
 	const tail = clip(studio, 'Tail');
+	const offset = clip(studio, 'Offset');
 	const expectClips = (keyedDuration: number, tailDuration: number) =>
 		expect
 			.poll(() => readClips(studio, [keyed, tail]))
@@ -386,44 +394,26 @@ export const Layers: React.FC = () => {
 		await expect.poll(() => readSource(page)).toBe(getSource(21, 30));
 		await expectClips(21, 30);
 	});
-});
 
-test('the start of a layer with a computed from cannot be trimmed', async ({
-	page,
-}) => {
-	const source = makeSource(`export const Layers: React.FC = () => {
-	return (
-		<>
-			<Level name="Full" label="Full" />
-			<Level
-				name="Offset"
-				from={Math.max(20, 40)}
-				durationInFrames={40}
-				trimBefore={0}
-				label="Offset"
-			/>
-		</>
-	);
-};`);
-	const studio = await openLayers(page, source, 50);
-	const offset = clip(studio, 'Offset');
-	const {pixelsPerFrame} = await getScale(studio);
-	const handle = offset.getByRole('separator', {
-		name: 'Drag to trim start',
-		exact: true,
+	await test.step('the start of a layer with a computed from cannot be trimmed', async () => {
+		const {pixelsPerFrame} = await getScale(studio);
+		const handle = offset.getByRole('separator', {
+			name: 'Drag to trim start',
+			exact: true,
+		});
+		await expect(handle).toBeVisible();
+		const box = await handle.boundingBox();
+		if (!box) throw new Error('Expected the start handle');
+		const x = box.x + box.width / 2;
+		const y = box.y + box.height / 2;
+		await page.mouse.move(x, y);
+		await page.mouse.down();
+		await page.mouse.move(x + pixelsPerFrame * 10, y, {steps: 5});
+		await expect
+			.poll(() => readTooltip(studio))
+			.toBe('Computed value\n00:00.00\n00:04.00');
+		await expect.poll(() => readClips(studio, [offset])).toEqual([[120, 40]]);
+		await page.mouse.up();
+		await expect.poll(() => readSource(page)).toBe(getSource(21, 30));
 	});
-	await expect(handle).toBeVisible();
-	const box = await handle.boundingBox();
-	if (!box) throw new Error('Expected the start handle');
-	const x = box.x + box.width / 2;
-	const y = box.y + box.height / 2;
-	await page.mouse.move(x, y);
-	await page.mouse.down();
-	await page.mouse.move(x + pixelsPerFrame * 10, y, {steps: 5});
-	await expect
-		.poll(() => readTooltip(studio))
-		.toBe('Computed value\n00:00.00\n00:01.10');
-	await expect.poll(() => readClips(studio, [offset])).toEqual([[40, 40]]);
-	await page.mouse.up();
-	await expect.poll(() => readSource(page)).toBe(source);
 });
