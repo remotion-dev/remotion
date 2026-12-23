@@ -1301,25 +1301,21 @@ const HtmlInCanvasContent = forwardRef<
 			}
 
 			alignedPreview.current = null;
-			if (
-				!autoWidth ||
-				!autoHeight ||
-				canvasStyle.placeSelf ||
-				canvasStyle.alignSelf ||
-				canvasStyle.justifySelf
-			)
-				return;
+			if (!autoWidth || !autoHeight) return;
 			const layout = getComputedStyle(parent);
-			if (
-				!layout.display.endsWith('grid') ||
-				layout.alignItems !== 'normal' ||
-				layout.justifyItems !== 'normal'
-			)
-				return;
-			// Stylesheets can resolve one axis independently of the inline style.
+			if (!layout.display.endsWith('grid')) return;
+
+			// Inline styles and stylesheets can resolve just one axis. Leave
+			// that axis alone while keeping the other at its intrinsic size.
 			const {alignSelf, justifySelf} = getComputedStyle(wrapper);
-			if (alignSelf === 'auto') wrapper.style.alignSelf = 'start';
-			if (justifySelf === 'auto') wrapper.style.justifySelf = 'start';
+			if (alignSelf === 'auto' && layout.alignItems === 'normal') {
+				wrapper.style.alignSelf = 'start';
+			}
+
+			if (justifySelf === 'auto' && layout.justifyItems === 'normal') {
+				wrapper.style.justifySelf = 'start';
+			}
+
 			alignedPreview.current = wrapper;
 		});
 		const outOfFlow =

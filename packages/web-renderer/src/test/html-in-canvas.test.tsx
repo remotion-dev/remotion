@@ -268,11 +268,13 @@ test('preserves authored alignment when an auto-sized grid preview updates', asy
 		render({});
 		render({alignSelf: 'end'});
 		expect(wrapper.style.alignSelf).toBe('end');
-		expect(wrapper.style.justifySelf).toBe('');
+		expect(wrapper.style.justifySelf).toBe('start');
+		expect(wrapper.offsetWidth).toBe(160);
 		render({});
 		render({justifySelf: 'start'});
 		expect(wrapper.style.justifySelf).toBe('start');
-		expect(wrapper.style.alignSelf).toBe('');
+		expect(wrapper.style.alignSelf).toBe('start');
+		expect(wrapper.offsetHeight).toBe(96);
 		const sheet = document.createElement('style');
 		wrapper.parentElement!.classList.add('preview-grid');
 		sheet.textContent = '.preview-grid > * {place-self:center}';
