@@ -16,6 +16,10 @@ const source = () => {
 const Panel = () => {
 	const index = useCurrentFrame();
 	const uniformCanvas = index === 17 || index === 18;
+	const nested = index === 15 || index === 16 || index === 39 || index === 40;
+	// Frames 43 and 44 keep the panel zoomed and change only the child's
+	// CSS size and zoom. Both children occupy the same padding box.
+	const cancelZoom = index >= 43;
 	const motion = index >= 21 && index <= 24;
 	const scaledMask = index === 19 || index === 20;
 	// From frame 19 onward pair the same surface at integer and fractional origins.
@@ -25,7 +29,8 @@ const Panel = () => {
 				? 10
 				: 11
 			: ([8, 11, 11, 12, 13][index - 14] ?? index);
-	const integerOrigin = frame === 10 || frame === 12;
+	const integerOrigin =
+		!cancelZoom && !nested && (frame === 10 || frame === 12);
 	const phase = frame >= 3 ? 0 : frame;
 	const image = useMemo(source, []);
 	return (
@@ -46,30 +51,57 @@ const Panel = () => {
 							boxSizing: 'border-box',
 							border: '4px solid white',
 							overflow: 'hidden',
+							...(cancelZoom
+								? {
+										zoom: 2,
+										left: 13.1875,
+										top: 12.3125,
+										width: 80,
+										height: 72,
+										borderWidth: 2,
+									}
+								: {}),
 							transform:
 								frame >= 12 && !uniformCanvas
 									? 'scale(1.25, 1.5)'
 									: 'scale(' + [1.25, 1.5, 0.75][phase] + ')',
 						}}
 					>
-						{index >= 35 ? (
+						{cancelZoom ? (
+							<div
+								style={{
+									position: 'absolute',
+									top: 0,
+									left: 0,
+									width: index === 43 ? 76 : 152,
+									height: index === 43 ? 68 : 136,
+									zoom: index === 43 ? 1 : 0.5,
+									backgroundImage: 'radial-gradient(#863ce8, teal)',
+								}}
+							/>
+						) : index >= 35 && !nested ? (
 							<div
 								ref={(node) => {
 									if (!node?.parentElement) return;
 									node.parentElement.scrollTop = 0.5;
 									// On a 2x display this cancels half a CSS pixel. At 1x Chromium rounds to one.
 									node.style.top =
-										(index >= 37 ? -8 : node.parentElement.scrollTop) + 'px';
+										(index === 37 || index === 38
+											? -8
+											: node.parentElement.scrollTop) + 'px';
 								}}
 								style={{
 									position: 'absolute',
 									left: 0,
 									width: 152,
 									height: 140,
+									overflow: index >= 41 ? 'hidden' : undefined,
+									transform: index >= 41 ? 'scale(1.1)' : undefined,
+									transformOrigin: '0 0',
 									backgroundImage: 'radial-gradient(#863ce8, teal)',
 								}}
 							/>
-						) : index >= 33 ? (
+						) : index === 33 || index === 34 ? (
 							<video
 								muted
 								style={{
@@ -81,7 +113,7 @@ const Panel = () => {
 									backgroundImage: 'radial-gradient(#863ce8, teal)',
 								}}
 							/>
-						) : index >= 29 ? (
+						) : index >= 29 && index <= 32 ? (
 							<div
 								style={{
 									position: 'absolute',
@@ -96,7 +128,7 @@ const Panel = () => {
 									backgroundImage: 'radial-gradient(#863ce8, teal)',
 								}}
 							/>
-						) : index >= 27 ? (
+						) : index === 27 || index === 28 ? (
 							<svg
 								width={152.5}
 								height={136.5}
@@ -107,7 +139,7 @@ const Panel = () => {
 									backgroundImage: 'radial-gradient(#863ce8, teal)',
 								}}
 							/>
-						) : index >= 25 ? (
+						) : index === 25 || index === 26 ? (
 							<div
 								style={{
 									position: 'absolute',
@@ -119,15 +151,15 @@ const Panel = () => {
 									backgroundImage: 'radial-gradient(#863ce8, teal)',
 								}}
 							/>
-						) : index === 15 || index === 16 ? (
+						) : nested ? (
 							<div
 								style={{
 									position: 'absolute',
-									left: index === 15 ? 16 : 16.375,
-									top: index === 15 ? 17 : 16.625,
+									left: index === 15 || index === 39 ? 16 : 16.375,
+									top: index === 15 || index === 39 ? 17 : 16.625,
 									width: 88,
 									height: 80,
-									overflow: 'hidden',
+									overflow: index >= 39 ? 'visible' : 'hidden',
 									border: '4px solid white',
 									transform: 'scale(1.25)',
 								}}
@@ -213,6 +245,6 @@ export const scaledBorder = {
 	width: 320,
 	height: 240,
 	fps: 30,
-	durationInFrames: 39,
+	durationInFrames: 45,
 	component: Panel,
 } as const;

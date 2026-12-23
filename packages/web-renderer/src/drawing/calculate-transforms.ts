@@ -1745,8 +1745,8 @@ export const calculateTransforms = ({
 	// applying the scale. Keep the border and clip on that same grid.
 	// Replaced elements position their bitmaps separately in object-fit.
 	// Walk inward so a rotated inner box cannot invalidate its outer clip.
-	// Keep the innermost eligible clip to include every intervening pivot
-	// when positioning a descendant surface.
+	// Once a clip establishes the snapped grid, a scaled wrapper inside it
+	// also moves its descendants, even when the wrapper does not clip.
 	// A zoomed descendant keeps its own CSS pixel grid. Only carry the
 	// displacement of a clip outside the zoomed subtree.
 	const zoomed = (element.currentCSSZoom ?? 1) !== 1;
@@ -1780,8 +1780,8 @@ export const calculateTransforms = ({
 			)
 				break;
 			if (
-				t.clipsOverflow &&
-				(!zoomed || (t.element.currentCSSZoom ?? 1) === 1) &&
+				(t.clipsOverflow || (index > 0 && scaledClipIndex >= 0)) &&
+				(t.element.currentCSSZoom ?? 1) === 1 &&
 				!(t.element instanceof HTMLImageElement) &&
 				t.boundingClientRect &&
 				Number.isInteger(layoutPixels(t.boundingClientRect.width)) &&
@@ -1789,8 +1789,20 @@ export const calculateTransforms = ({
 				// The zoom path can replace this matrix in processNode. Keep
 				// the aligned fallback for scales where zoom is unavailable.
 				t.matrices.some((m) => m.a !== 1 || m.d !== 1)
-			)
+			) {
+				// A scrolled layer inherits the outside displacement but keeps
+				// its own fractional position, even if it clips its children.
+				if (
+					scaledClipIndex >= 0 &&
+					hasFractionalScroll(
+						t.element,
+						transforms[scaledClipIndex].element,
+						'both',
+					)
+				)
+					break;
 				scaledClipIndex = index;
+			}
 		}
 	}
 

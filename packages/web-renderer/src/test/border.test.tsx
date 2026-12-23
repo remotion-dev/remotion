@@ -175,7 +175,9 @@ test('keeps rotated and masked gradients aligned with a scaled clip', async (t) 
 	).toBe(0);
 	// SVG, projected, video and scrolled backgrounds retain their local
 	// geometry while following the same snapped ancestor clip.
-	for (const frame of [27, 29, 31, 33, 35, 37]) {
+	// Also compare a non-clipping scale around a mask (39), a scrolled
+	// clip (41), and a zoomed panel with inverse child zoom (43).
+	for (const frame of [27, 29, 31, 33, 35, 37, 39, 41, 43]) {
 		expect
 			.soft(
 				(
