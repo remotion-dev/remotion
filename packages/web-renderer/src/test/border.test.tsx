@@ -1,5 +1,6 @@
 import {expect, test} from 'vitest';
 import {calculateObjectFit} from '../drawing/calculate-object-fit';
+import {calculateTransforms} from '../drawing/calculate-transforms';
 import {
 	drawZoomEdges,
 	type ImageCropBuffer,
@@ -230,4 +231,43 @@ test('skips image scratch buffers without context loss detection', async () => {
 	});
 	expect(drawZoomEdges(ctx, image, fit, buffers)).toBe(false);
 	expect(buffers.size).toBe(0);
+});
+
+test('keeps the child at the scaled padding edge with fractional device borders', (t) => {
+	if (t.task.file.projectName !== 'chromium') return t.skip();
+	const root = document.createElement('div');
+	root.style.cssText = 'position:fixed;inset:0';
+	const panel = document.createElement('div');
+	panel.style.cssText =
+		'position:absolute;left:6.25px;top:7.25px;width:160px;height:120px;box-sizing:border-box;transform:scale(1.25);transform-origin:0 0;overflow:hidden;border:3.5px solid blue';
+	const fill = document.createElement('div');
+	fill.style.cssText =
+		'position:absolute;inset:0;background:linear-gradient(white,black)';
+	root.append(panel);
+	panel.append(fill);
+	document.body.append(root);
+	try {
+		const transformStyleCache = new WeakMap();
+		const position = (element: HTMLElement, inset: number) => {
+			using plan = calculateTransforms({
+				element,
+				rootElement: root,
+				transformStyleCache,
+				isolated: false,
+				layoutTranslation: null,
+				filterHandled: null,
+				textMeasurement: null,
+			});
+			const pt = plan.totalMatrix.transformPoint(
+				new DOMPoint(plan.dimensions.left + inset, plan.dimensions.top + inset),
+			);
+			return [pt.x, pt.y];
+		};
+
+		// Chromium retains 3.5 CSS pixels at DPR 2 and floors to 3 at DPR 1.
+		const borderWidth = parseFloat(getComputedStyle(panel).borderLeftWidth);
+		expect(position(fill, 0)).toEqual(position(panel, borderWidth));
+	} finally {
+		root.remove();
+	}
 });

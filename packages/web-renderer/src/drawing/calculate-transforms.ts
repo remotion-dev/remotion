@@ -210,6 +210,7 @@ type TransformStyle = Pick<
 	preserves3d: boolean;
 	hasTransitions: boolean;
 	subtreeFilter: boolean | null;
+	fractionalBorder: boolean;
 };
 
 export type TransformStyleCache = WeakMap<Element, TransformStyle>;
@@ -385,6 +386,11 @@ const snapshotTransformStyle = (
 		perspective: computedStyle.perspective,
 		perspectiveOrigin: computedStyle.perspectiveOrigin,
 		overflow: computedStyle.overflow,
+		fractionalBorder:
+			(computedStyle.overflow === 'hidden' ||
+				computedStyle.overflow === 'clip') &&
+			(!Number.isInteger(parseFloat(computedStyle.borderLeftWidth)) ||
+				!Number.isInteger(parseFloat(computedStyle.borderTopWidth))),
 		preserves3d: preserves3d(element, computedStyle),
 	};
 };
@@ -1758,6 +1764,7 @@ export const calculateTransforms = ({
 		(outerSvg && fractionalSize) ||
 		transforms.some((t) => t.matrices.some((m) => !m.is2D));
 	let scaledClipIndex = -1;
+	let fractionalInset = false;
 	if (!textMeasurement && (element instanceof HTMLElement || outerSvg)) {
 		// A captured surface keeps its own local geometry. Only ancestor
 		// clips contribute a displacement to the finished bitmap.
@@ -1802,6 +1809,13 @@ export const calculateTransforms = ({
 				)
 					break;
 				scaledClipIndex = index;
+				// A HiDPI border can end between CSS pixels. Snap the outer
+				// clip but keep the padding edge and everything inside it on
+				// the same local grid, even through another scaled wrapper.
+				if (index > 0 && transformStyleCache.get(t.element)?.fractionalBorder) {
+					fractionalInset = true;
+					break;
+				}
 			}
 		}
 	}
@@ -1815,7 +1829,10 @@ export const calculateTransforms = ({
 		clipElement !== element &&
 		hasFractionalScroll(element, clipElement, 'both');
 	const alignSurface =
-		(capturesSurface || hasMotionPath || Boolean(scrollInsideClip)) &&
+		(capturesSurface ||
+			hasMotionPath ||
+			fractionalInset ||
+			Boolean(scrollInsideClip)) &&
 		scaledClip;
 	const snapLayoutOrigin =
 		(scaledClip ||
