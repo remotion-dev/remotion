@@ -245,7 +245,7 @@ const PreviewApp: React.FC<{
           </Canvas>
           {options.showOutlines && state.player && container ? (
             <ScaleEdges
-              key={composition.id}
+              key={`scale-edges-${composition.id}`}
               controller={controller}
               player={state.player}
               container={container}
