@@ -156,6 +156,7 @@ const FrameInput: React.FC = () => {
   const { playback, actions, composition } = useEditor();
   const frame = usePlaybackFrame(playback);
   const [draft, setDraft] = useState<string | null>(null);
+  const cancelledRef = useRef(false);
   const fps = composition?.fps ?? 30;
   const duration = composition?.durationInFrames ?? 1;
 
@@ -172,17 +173,24 @@ const FrameInput: React.FC = () => {
         }}
         onChange={(event) => setDraft(event.target.value)}
         onBlur={() => {
-          if (draft !== null && draft.trim() !== "") {
-            actions.seek(Number(draft));
+          const typedFrame = Number(draft);
+          if (
+            !cancelledRef.current &&
+            draft?.trim() &&
+            Number.isFinite(typedFrame)
+          ) {
+            actions.seek(typedFrame);
           }
 
+          cancelledRef.current = false;
           setDraft(null);
         }}
         onKeyDown={(event) => {
           if (event.key === "Enter") {
             event.currentTarget.blur();
           } else if (event.key === "Escape") {
-            setDraft(null);
+            // The blur handler still sees the draft of this render.
+            cancelledRef.current = true;
             event.currentTarget.blur();
           }
         }}
