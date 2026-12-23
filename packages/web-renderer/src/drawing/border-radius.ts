@@ -206,7 +206,7 @@ export function setBorderRadius({
 	rect,
 	borderRadius,
 	forceClipEvenWhenZero = false,
-	trackOverflow = false,
+	trackOverflow,
 	computedStyle,
 	backgroundClip,
 }: {
@@ -214,7 +214,7 @@ export function setBorderRadius({
 	rect: DOMRect;
 	borderRadius: BorderRadiusCorners;
 	forceClipEvenWhenZero: boolean;
-	trackOverflow?: boolean;
+	trackOverflow: boolean | null;
 	zoom: number;
 	computedStyle: CSSStyleDeclaration;
 	backgroundClip: string;

@@ -851,6 +851,7 @@ export const drawElement = async ({
 			const layer = layers?.[i] ?? computedStyle;
 			const clip = layers ? layer.backgroundClip : backgroundClip;
 			finishBorderRadius = setBorderRadius({
+				trackOverflow: false,
 				zoom: 1,
 				ctx: context,
 				rect,
@@ -933,6 +934,7 @@ export const drawElement = async ({
 			});
 
 			finishBorderRadius = setBorderRadius({
+				trackOverflow: false,
 				zoom: 1,
 				ctx: context,
 				rect,
@@ -965,6 +967,7 @@ export const drawElement = async ({
 		// A hidden root suppresses its own box paint, but <use> can resolve
 		// visibility differently in each instance. Let the SVG paint its contents.
 		const finishRadius = setBorderRadius({
+			trackOverflow: false,
 			zoom: 1,
 			ctx: context,
 			rect,

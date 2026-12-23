@@ -720,7 +720,9 @@ const inspectCanvasParent = (
 				computedStyle: text,
 				onlyBackgroundClipText: false,
 			});
-			ink = before.length > 0 || after.length > 0;
+			ink =
+				before.some(({color}) => !isColorTransparent(color)) ||
+				after.some(({color}) => !isColorTransparent(color));
 		}
 
 		const shadows = parseTextShadow(text.textShadow).filter(
