@@ -1750,10 +1750,16 @@ export const calculateTransforms = ({
 	// A zoomed descendant keeps its own CSS pixel grid. Only carry the
 	// displacement of a clip outside the zoomed subtree.
 	const zoomed = (element.currentCSSZoom ?? 1) !== 1;
+	const capturesSurface =
+		needsEffectPrecomposition ||
+		canvas ||
+		zoomed ||
+		(outerSvg && fractionalSize) ||
+		transforms.some((t) => t.matrices.some((m) => !m.is2D));
 	let scaledClipIndex = -1;
 	if (
 		!textMeasurement &&
-		element instanceof HTMLElement &&
+		(element instanceof HTMLElement || outerSvg) &&
 		!(element instanceof HTMLVideoElement)
 	) {
 		// A captured surface keeps its own local geometry. Only ancestor
@@ -1762,7 +1768,7 @@ export const calculateTransforms = ({
 		// the displacement of the enclosing clip without snapping the path.
 		const firstClip = hasMotionPath
 			? outermostPath + 1
-			: needsEffectPrecomposition || canvas || zoomed
+			: capturesSurface
 				? 1
 				: 0;
 		for (let index = transforms.length - 1; index >= firstClip; index--) {
@@ -1792,9 +1798,7 @@ export const calculateTransforms = ({
 	}
 
 	const scaledClip = scaledClipIndex >= 0;
-	const alignSurface =
-		(needsEffectPrecomposition || canvas || hasMotionPath || zoomed) &&
-		scaledClip;
+	const alignSurface = (capturesSurface || hasMotionPath) && scaledClip;
 	const snapLayoutOrigin =
 		(scaledClip ||
 			outerSvg ||
@@ -1805,7 +1809,7 @@ export const calculateTransforms = ({
 		(!needsEffectPrecomposition || alignSurface) &&
 		(!hasMotionPath || alignSurface) &&
 		(!zoomed || alignSurface) &&
-		(canvas || !fractionalSize) &&
+		(canvas || !fractionalSize || alignSurface) &&
 		/Chrome\/|Chromium\//.test(
 			element.ownerDocument.defaultView?.navigator.userAgent ?? '',
 		) &&
@@ -1819,7 +1823,11 @@ export const calculateTransforms = ({
 					translate ||
 					(box && (!Number.isInteger(box.x) || !Number.isInteger(box.y))),
 			)) &&
-		transforms.every((t) => t.matrices.every((m) => m.is2D)) &&
+		transforms.every(
+			(t, i) =>
+				(alignSurface && i < scaledClipIndex) ||
+				t.matrices.every((m) => m.is2D),
+		) &&
 		!hasFractionalScroll(
 			element,
 			inheritedTranslation?.scrollRoot ?? rootElement,
@@ -1858,8 +1866,10 @@ export const calculateTransforms = ({
 		});
 		const before = original.matrix.transformPoint(original.dimensions);
 		const after = projected.matrix.transformPoint(projected.dimensions);
-		totalMatrix.e += after.x - before.x;
-		totalMatrix.f += after.y - before.y;
+		// Apply the offset after projection so perspective cannot scale it.
+		totalMatrix.preMultiplySelf(
+			new DOMMatrix().translateSelf(after.x - before.x, after.y - before.y),
+		);
 	}
 
 	// The clip sets the raster origin. A descendant can have fractional
