@@ -130,7 +130,7 @@ To trim the start, preview each prop of the table above with [`controller.optimi
 
 ## Limits
 
-[`getTimelineLayerMove()`](/docs/sdk/get-timeline-layer-move) and [`getTimelineLayerTrim()`](/docs/sdk/get-timeline-layer-trim) keep moved and trimmed layers inside their limits. For other changes of the timing, such as trimming the start, [`getEditorSequenceTimingLimits()`](/docs/sdk/get-editor-sequence-timing-limits) returns the lowest allowed `from`, and the allowed range of the duration, of `trimBefore` and of `trimAfter`. Limit the values of the gesture to them before previewing and saving them.
+[`getTimelineLayerMove()`](/docs/sdk/get-timeline-layer-move) and [`getTimelineLayerTrim()`](/docs/sdk/get-timeline-layer-trim) keep moved and trimmed layers inside their limits. For other changes of the timing, such as trimming the start, [`getEditorSequenceTimingLimits()`](/docs/sdk/get-editor-sequence-timing-limits) returns the lowest allowed `from`, the shortest allowed duration, and the allowed range of `trimBefore` and of `trimAfter`. Limit the values of the gesture to them before previewing and saving them.
 
 | Limit                               | How it is known                                                                                                          |
 | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
@@ -139,7 +139,7 @@ To trim the start, preview each prop of the table above with [`controller.optimi
 | The neighbours in the same row      | The clips with the same `track.sequence.timelineTrack.id`, see [Rows of a timeline](/docs/sdk/layers#rows-of-a-timeline) |
 | The length of a video or audio file | `getMediaDurationInSeconds()`, see [below](#the-length-of-the-media)                                                     |
 
-This function limits a new duration of a layer, for example one that the user types into a field.
+This function keeps a new duration of a layer, for example one that the user types into a field, from going below the shortest allowed duration.
 
 ```ts twoslash title="clamp-duration.ts"
 // @moduleResolution: bundler
@@ -164,7 +164,7 @@ export const getDurationProp = (track: EditorLayer, duration: number, compositio
     return null;
   }
 
-  return limits.getSourceDuration(Math.max(limits.minimumDuration, Math.min(limits.maximumDuration, duration)));
+  return limits.getSourceDuration(Math.max(limits.minimumDuration, duration));
 };
 ```
 
