@@ -14,7 +14,9 @@ const source = () => {
 };
 
 const Panel = () => {
-	const frame = useCurrentFrame();
+	const index = useCurrentFrame();
+	const frame = index === 14 ? 8 : index;
+	const integerOrigin = frame === 10 || frame === 12;
 	const phase = frame >= 3 ? 0 : frame;
 	const image = useMemo(source, []);
 	return (
@@ -26,20 +28,33 @@ const Panel = () => {
 					<div
 						style={{
 							position: 'absolute',
-							left:
-								frame === 10
-									? 26
-									: (phase === 1 ? 54.375 : 26.375) + phase * 1.25,
-							top: frame === 10 ? 25 : phase === 1 ? 40.625 : 24.625,
+							left: integerOrigin
+								? 26
+								: (phase === 1 ? 54.375 : 26.375) + phase * 1.25,
+							top: integerOrigin ? 25 : phase === 1 ? 40.625 : 24.625,
 							width: 160,
 							height: frame === 8 || frame === 9 ? 160 : 144,
 							boxSizing: 'border-box',
 							border: '4px solid white',
 							overflow: 'hidden',
-							transform: 'scale(' + [1.25, 1.5, 0.75][phase] + ')',
+							transform:
+								frame >= 12
+									? 'scale(1.25, 1.5)'
+									: 'scale(' + [1.25, 1.5, 0.75][phase] + ')',
 						}}
 					>
-						{frame >= 10 ? (
+						{frame >= 12 ? (
+							<canvas
+								width={152}
+								height={136}
+								style={{
+									position: 'absolute',
+									left: 0,
+									top: 0,
+									backgroundImage: 'radial-gradient(#863ce8, teal)',
+								}}
+							/>
+						) : frame >= 10 ? (
 							<AbsoluteFill
 								style={{
 									backgroundImage: 'radial-gradient(#863ce8, teal)',
@@ -63,6 +78,7 @@ const Panel = () => {
 									position: 'absolute',
 									left: 0,
 									top: 0,
+									overflow: index === 14 ? 'hidden' : undefined,
 									width: frame >= 5 ? 152 : 152.5,
 									height: frame >= 8 ? 152 : frame === 5 ? 136 : 136.5,
 									transform:
@@ -92,6 +108,6 @@ export const scaledBorder = {
 	width: 320,
 	height: 240,
 	fps: 30,
-	durationInFrames: 12,
+	durationInFrames: 15,
 	component: Panel,
 } as const;

@@ -122,13 +122,25 @@ test('keeps rotated and masked gradients aligned with a scaled clip', async (t) 
 				inputProps: {},
 			})
 		).blob({format: 'png'});
+	expect
+		.soft(
+			(await compareNativePixels(await render(8), await render(9)))
+				.mismatchedPixels,
+		)
+		.toBe(0);
+	// Clipping the rotated child must not move it relative to the panel.
 	expect(
-		(await compareNativePixels(await render(8), await render(9)))
+		(await compareNativePixels(await render(14), await render(9)))
 			.mismatchedPixels,
 	).toBe(0);
 	// Both panels snap to (26, 25). Keep the same opaque mask on each gradient.
 	expect(
 		(await compareNativePixels(await render(10), await render(11)))
+			.mismatchedPixels,
+	).toBe(0);
+	// A nonuniform transform bypasses the canvas zoom optimization.
+	expect(
+		(await compareNativePixels(await render(12), await render(13)))
 			.mismatchedPixels,
 	).toBe(0);
 });

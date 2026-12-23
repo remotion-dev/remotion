@@ -1745,12 +1745,15 @@ export const calculateTransforms = ({
 	// Replaced elements position their bitmaps separately in object-fit.
 	const scaledClipIndex =
 		!textMeasurement &&
-		!canvas &&
 		element instanceof HTMLElement &&
 		!(element instanceof HTMLVideoElement) &&
-		transforms.findIndex(
+		// A rotated inner overflow box cannot disqualify a scaled ancestor.
+		transforms.findLastIndex(
 			(t) =>
 				t.clipsOverflow &&
+				// A uniform canvas zoom has its own bitmap alignment. Nonuniform
+				// scales bypass it, but the canvas must still move with the clip.
+				(!canvas || t.matrices.some((m) => m.a !== m.d)) &&
 				!(t.element instanceof HTMLImageElement) &&
 				t.boundingClientRect &&
 				Number.isInteger(layoutPixels(t.boundingClientRect.width)) &&
@@ -1771,8 +1774,8 @@ export const calculateTransforms = ({
 						(t.clipsOverflow ? m.a > 0 && m.d > 0 : m.a !== 0 && m.d !== 0),
 				),
 		);
-	const alignEffect =
-		needsEffectPrecomposition && scaledClip && scaledClipIndex > 0;
+	const alignSurface =
+		(needsEffectPrecomposition || canvas) && scaledClip && scaledClipIndex > 0;
 	const snapLayoutOrigin =
 		(scaledClip ||
 			outerSvg ||
@@ -1780,7 +1783,7 @@ export const calculateTransforms = ({
 				transforms.some(({matrices}) =>
 					matrices.some((m) => m.b !== 0 || m.c !== 0),
 				))) &&
-		(!needsEffectPrecomposition || alignEffect) &&
+		(!needsEffectPrecomposition || alignSurface) &&
 		!hasMotionPath &&
 		(element.currentCSSZoom ?? 1) === 1 &&
 		(canvas || !fractionalSize) &&
@@ -1806,8 +1809,8 @@ export const calculateTransforms = ({
 	// Fitted images resolve their crop later. Let that pass align the
 	// origin without replacing the original dimensions used by object-fit.
 	const snapImageClip =
-		snapLayoutOrigin && !alignEffect && element instanceof HTMLImageElement;
-	const snapPaintBox = snapLayoutOrigin && !snapImageClip && !alignEffect;
+		snapLayoutOrigin && !alignSurface && element instanceof HTMLImageElement;
+	const snapPaintBox = snapLayoutOrigin && !snapImageClip && !alignSurface;
 	const {matrix: totalMatrix, dimensions: paintBox} = composeTransforms({
 		transforms,
 		snapLayers: Boolean(textLayers) || snapPaintBox,
@@ -1816,9 +1819,9 @@ export const calculateTransforms = ({
 		inherited: snapPaintBox ? inheritedTranslation : null,
 	});
 
-	// An effect is rasterized in its own coordinate space. Move the completed
+	// Keep effect and canvas coordinates local. Move the completed
 	// surface with the scaled clip, leaving its local paint and mask untouched.
-	if (snapLayoutOrigin && alignEffect) {
+	if (snapLayoutOrigin && alignSurface) {
 		const ancestors = transforms.slice(scaledClipIndex);
 		const projected = composeTransforms({
 			transforms: ancestors,
