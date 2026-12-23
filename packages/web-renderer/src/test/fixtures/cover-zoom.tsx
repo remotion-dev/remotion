@@ -12,6 +12,12 @@ const CoverZoom = () => (
 			}}
 		>
 			<canvas
+				ref={(canvas) => {
+					if (!canvas) return;
+					const ctx = canvas.getContext('2d')!;
+					ctx.fillStyle = 'white';
+					ctx.fillRect(0, 0, 80, 40);
+				}}
 				width={80}
 				height={40}
 				style={{
@@ -19,12 +25,6 @@ const CoverZoom = () => (
 					width: '100%',
 					height: '100%',
 					objectFit: 'cover',
-				}}
-				ref={(canvas) => {
-					if (!canvas) return;
-					const ctx = canvas.getContext('2d')!;
-					ctx.fillStyle = 'white';
-					ctx.fillRect(0, 0, 80, 40);
 				}}
 			/>
 		</div>
