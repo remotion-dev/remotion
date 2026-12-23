@@ -66,6 +66,21 @@ test('a wrapped highlight follows the text on each line', async (t) => {
 						<span style={{backgroundColor: 'blue'}}>here and continue</span>{' '}
 						today
 					</div>
+					{chromium ? (
+						<div
+							dir="rtl"
+							style={{
+								position: 'absolute',
+								left: 160,
+								top: 384,
+								width: '3.5ch',
+								color: 'white',
+								font: '18px/24px monospace',
+							}}
+						>
+							<span>א a 1 b</span>
+						</div>
+					) : null}
 					{chromium
 						? [
 								'أهلاً (بالعالم) — الآن!',

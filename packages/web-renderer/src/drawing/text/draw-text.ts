@@ -77,7 +77,12 @@ const measureBidiRuns = (
 			if (!unspaced) return null;
 		}
 
-		tokens.push({text, rect, mirror: false, unspaced});
+		// A wrapped run can inherit its direction from the previous line.
+		// The first character lies on the leading side of the resolved run.
+		range.setEnd(node, start + 1);
+		const first = range.getBoundingClientRect();
+		const ltr = first.left + first.right < rect.left + rect.right;
+		tokens.push({text, rect, mirror: false, unspaced, ltr});
 		start = end;
 	}
 
@@ -504,11 +509,13 @@ export const drawText = ({
 				const unspaced = 'unspaced' in token && token.unspaced;
 				const spacing = unspaced ? contextToDraw.letterSpacing : null;
 				if (unspaced) contextToDraw.letterSpacing = '0px';
-				if (token.mirror) contextToDraw.direction = 'rtl';
+				const ltr = 'ltr' in token && token.ltr;
+				if (ltr) contextToDraw.direction = 'ltr';
+				else if (token.mirror) contextToDraw.direction = 'rtl';
 				if (stroke) contextToDraw.strokeText(token.text, x, baseline(token));
 				else contextToDraw.fillText(token.text, x, baseline(token));
 				if (spacing !== null) contextToDraw.letterSpacing = spacing;
-				if (token.mirror) contextToDraw.direction = originalDirection;
+				if (ltr || token.mirror) contextToDraw.direction = originalDirection;
 			};
 
 			// Draw text shadows from last to first (so first shadow appears on top)
