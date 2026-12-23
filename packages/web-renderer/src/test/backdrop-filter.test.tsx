@@ -2,7 +2,7 @@ import '../symbol-dispose';
 import {expect, test, vi} from 'vitest';
 import {server} from 'vitest/browser';
 import {hasHardImageEdges} from '../drawing/has-hard-image-edges';
-import {renderStillOnWeb} from '../render-still-on-web';
+import {renderFramesOnWeb, renderStillOnWeb} from '../render-still-on-web';
 import {
 	expectExactPixels,
 	expectNativePixels,
@@ -764,6 +764,34 @@ test.runIf(server.browser === 'chromium').each([0, 1])(
 			frame,
 			scale: 1,
 		});
+	},
+);
+
+test.runIf(server.browser === 'chromium')(
+	'keeps projected backdrop stripes sharp as a zoomed card moves by quarter pixels',
+	async () => {
+		const frames = [2, 3, 4, 5, 6];
+		const results = await renderFramesOnWeb({
+			composition: zoomedBackdrop,
+			frames,
+			inputProps: {},
+			allowHtmlInCanvas: false,
+		});
+		for (const [index, frame] of frames.entries()) {
+			const ctx = (await results[index].canvas()).getContext('2d')!;
+			const label = `frame ${frame}`;
+			// The left edge moves from x=7 to x=8 halfway through the slide.
+			expect(Array.from(ctx.getImageData(7, 40, 1, 1).data), label).toEqual(
+				frame < 4 ? [0, 0, 255, 255] : [255, 255, 0, 255],
+			);
+			// The yellow/red boundary at x=50 must stay sharp under both filters.
+			expect(Array.from(ctx.getImageData(49, 40, 2, 1).data), label).toEqual([
+				0, 0, 255, 255, 0, 255, 255, 255,
+			]);
+			expect(Array.from(ctx.getImageData(49, 4, 2, 1).data), label).toEqual([
+				255, 255, 0, 255, 255, 0, 0, 255,
+			]);
+		}
 	},
 );
 

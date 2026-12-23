@@ -1,7 +1,8 @@
 import {useCurrentFrame} from 'remotion';
 
 const ZoomedBackdrop = () => {
-	const first = useCurrentFrame() === 0;
+	const frame = useCurrentFrame();
+	const left = 31 + Math.max(0, frame - 2) / 4;
 	return (
 		<>
 			{Array.from({length: 22}, (_, n) => (
@@ -20,28 +21,28 @@ const ZoomedBackdrop = () => {
 			<div
 				style={{
 					position: 'absolute',
-					left: 31,
+					left,
 					top: 24,
 					width: 48,
 					height: 32,
 					overflow: 'hidden',
-					backdropFilter: first ? 'blur(3px)' : 'invert(1)',
-					transform: first
-						? 'perspective(570px) scale(1.5)'
-						: 'perspective(570px) scale(2)',
+					backdropFilter: frame === 0 ? 'blur(3px)' : 'invert(1)',
+					transform:
+						frame === 0
+							? 'perspective(570px) scale(1.5)'
+							: 'perspective(570px) scale(2)',
 				}}
 			/>
-			{first ? null : (
-				// A half-pixel translation must leave the stripes above the card sharp.
+			{frame === 0 ? null : (
 				<div
 					style={{
 						position: 'absolute',
-						left: 31.5,
+						left: frame === 1 ? 31.5 : left,
 						top: 3,
 						width: 48,
 						height: 2,
 						overflow: 'hidden',
-						backdropFilter: 'brightness(1)',
+						backdropFilter: frame === 1 ? 'brightness(1)' : 'blur(0.1px)',
 						transform: 'perspective(570px) scale(2)',
 					}}
 				/>
@@ -55,6 +56,6 @@ export const zoomedBackdrop = {
 	width: 110,
 	height: 80,
 	fps: 30,
-	durationInFrames: 2,
+	durationInFrames: 7,
 	component: ZoomedBackdrop,
 };

@@ -544,6 +544,7 @@ export const drawElement = async ({
 		// Rounded panels paint the tint, border and shadow into the sample itself.
 		const alignEdges =
 			scaledBackdrop ||
+			plane?.origin ||
 			(axisAligned &&
 				!bounds &&
 				(translated || transformedLayer) &&
@@ -570,6 +571,20 @@ export const drawElement = async ({
 		};
 
 		let input = deviceBox(sample);
+		// The projected layer can include transparent padding outside the parent.
+		// Mirror blur samples at the last visible pixel of the backdrop.
+		if (plane?.origin && radius === 0) {
+			input = getNarrowerRect({
+				firstRect: input,
+				secondRect: new DOMRect(
+					-plane.origin.x,
+					-plane.origin.y,
+					plane.canvas.width,
+					plane.canvas.height,
+				),
+			});
+		}
+
 		// Cropping a rounded box would create new corners at the frame edge.
 		if (
 			axisAligned &&
