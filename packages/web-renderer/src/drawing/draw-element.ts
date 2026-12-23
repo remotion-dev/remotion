@@ -777,9 +777,12 @@ export const drawElement = async ({
 		!outlined &&
 		computedStyle.borderRadius === '0px' &&
 		computedStyle.borderWidth === '0px' &&
-		computedStyle.backgroundClip === 'border-box' &&
-		(hasRepeatingGradient(backgroundImage) ||
-			needsPremultipliedGradient(backgroundImage));
+		(hasRepeatingGradient(backgroundImage)
+			? computedStyle.backgroundClip
+					.split(',')
+					.every((clip) => clip.trim() === 'border-box')
+			: computedStyle.backgroundClip === 'border-box' &&
+				needsPremultipliedGradient(backgroundImage));
 	const needsInlinePath = outlined
 		? computedStyle.outlineStyle === 'solid' &&
 			computedStyle.borderRadius === '0px' &&

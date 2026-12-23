@@ -50,17 +50,25 @@ const getReadableImageError = (
 };
 
 export const drawImageThroughReadbackCanvas = ({
-	preserveOrigin = false,
+	preserveOrigin,
 	drawable,
 	fitted,
 	context,
 }: {
-	preserveOrigin?: boolean;
+	preserveOrigin: boolean | null;
 	drawable: HTMLImageElement | OffscreenCanvas;
 	fitted: ReturnType<typeof fitSvgIntoItsContainer>;
 	context: OffscreenCanvasRenderingContext2D;
 }) => {
 	const {width, height} = context.canvas;
+	if (
+		context.globalCompositeOperation !== 'source-over' ||
+		width <= 0 ||
+		height <= 0
+	) {
+		return false;
+	}
+
 	const transform = context.getTransform();
 	let left = 0;
 	let top = 0;
@@ -112,15 +120,14 @@ export const drawImageThroughReadbackCanvas = ({
 		}
 	}
 
+	if (right <= left || bottom <= top) return true;
+
 	// WebKit samples conic gradients relative to the lower left of the canvas.
 	// Retain that origin in the scratch surface, copying only the affected box.
 	const originX = preserveOrigin ? 0 : left;
 	const scratchWidth = right - originX;
 	const scratchHeight = (preserveOrigin ? height : bottom) - top;
 	if (
-		context.globalCompositeOperation !== 'source-over' ||
-		width <= 0 ||
-		height <= 0 ||
 		scratchWidth > 16384 ||
 		scratchHeight > 16384 ||
 		scratchWidth * scratchHeight > 16 * 1024 ** 2
@@ -128,7 +135,6 @@ export const drawImageThroughReadbackCanvas = ({
 		return false;
 	}
 
-	if (scratchWidth <= 0 || scratchHeight <= 0) return true;
 	const scratch = new OffscreenCanvas(scratchWidth, scratchHeight);
 	try {
 		const readbackContext = scratch.getContext('2d', {
@@ -214,6 +220,7 @@ const drawSvg = ({
 	if (
 		readback &&
 		drawImageThroughReadbackCanvas({
+			preserveOrigin: null,
 			drawable,
 			fitted,
 			context: contextToDraw,

@@ -25,6 +25,7 @@ const Component = () => {
 				style={{
 					backgroundImage:
 						'repeating-radial-gradient(circle at 30% 50%, #50dec9 0 6px, transparent 6px 12px)',
+					outline: frame === 1 ? '4px solid #50dec9' : 'none',
 				}}
 			/>
 			<div
@@ -35,11 +36,9 @@ const Component = () => {
 			/>
 			<div
 				style={{
-					backgroundColor: '#263c61',
-					backgroundImage: `repeating-linear-gradient(90deg, ${stripe} 0 3px, transparent 3px 12px), repeating-linear-gradient(0deg, ${stripe} 0 3px, transparent 3px 12px)`,
-					backgroundSize: '54px 54px',
-					backgroundPosition: '5px 2px',
-					backgroundRepeat: 'space',
+					background: `
+						repeating-linear-gradient(90deg, ${stripe} 0 3px, transparent 3px 12px) 5px 2px / 54px 54px space,
+						repeating-linear-gradient(0deg, ${stripe} 0 3px, transparent 3px 12px) 5px 2px / 54px 54px space #263c61`,
 				}}
 			/>
 		</AbsoluteFill>
