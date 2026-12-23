@@ -1,9 +1,7 @@
-import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { expect, spyOn, test } from "bun:test";
 import { getNodes, type CodemodProject } from "@remotion/codemods";
 import { createEditorController, EditorInternals } from "@remotion/sdk";
 import { act } from "react";
-import { createRoot } from "react-dom/client";
 import type { InteractivitySchema, TSequence } from "remotion";
 import {
   EditorContext,
@@ -11,6 +9,7 @@ import {
 } from "../editor/editor-context";
 import { TooltipProvider } from "../../components/ui/tooltip";
 import type { ActionCore } from "../editor/use-editor-actions";
+import { mountTestComponent } from "../mount-test-component";
 import { InspectorPanel } from "../inspector/inspector-panel";
 import { buildLayers } from "../layers/layers";
 import { createKeyframeActions } from "./actions";
@@ -142,24 +141,14 @@ export const Video = () => (
   } as unknown as EditorContextValue;
   ref.current = context;
 
-  GlobalRegistrator.register();
-  (
-    globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
-  ).IS_REACT_ACT_ENVIRONMENT = true;
-  const consoleError = spyOn(console, "error").mockImplementation(() => {});
-  const container = document.createElement("div");
-  // Releasing the pointer is handled on the window.
-  document.body.append(container);
-  const root = createRoot(container);
-  await act(() =>
-    root.render(
-      <TooltipProvider>
-        <EditorContext.Provider value={context}>
-          <Timeline />
-          <InspectorPanel />
-        </EditorContext.Provider>
-      </TooltipProvider>,
-    ),
+  using consoleError = spyOn(console, "error").mockImplementation(() => {});
+  const container = await mountTestComponent(
+    <TooltipProvider>
+      <EditorContext.Provider value={context}>
+        <Timeline />
+        <InspectorPanel />
+      </EditorContext.Provider>
+    </TooltipProvider>,
   );
   const easingLines = [
     ...container.querySelectorAll('button[aria-label*="easing"]'),
@@ -212,9 +201,6 @@ export const Video = () => (
     );
   }
   const errors = consoleError.mock.calls.map((args) => args.join(" "));
-  await act(() => root.unmount());
-  consoleError.mockRestore();
-  await GlobalRegistrator.unregister();
 
   expect(easingLabels).toEqual([
     "Volume easing from frame 5 to 25",

@@ -1,25 +1,12 @@
-import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { expect, test } from "bun:test";
 import React, { act } from "react";
 import { Internals } from "remotion";
-
-// React DOM decides at load time whether the browser fires "input" events,
-// so it has to load after the DOM globals exist.
-GlobalRegistrator.register();
-const { createRoot } = await import("react-dom/client");
-const { NumberField, TextField } = await import("./fields");
-const { PropFieldEditor } = await import("./layer-inspector");
-await GlobalRegistrator.unregister();
+import { mountTestComponent } from "../mount-test-component";
+import { NumberField, TextField } from "./fields";
+import { PropFieldEditor } from "./layer-inspector";
 
 const mount = async (element: React.ReactElement) => {
-  GlobalRegistrator.register();
-  (
-    globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
-  ).IS_REACT_ACT_ENVIRONMENT = true;
-  const container = document.createElement("div");
-  document.body.appendChild(container);
-  const root = createRoot(container);
-  await act(() => root.render(element));
+  const container = await mountTestComponent(element);
 
   const input = (label: string) => {
     const element = container.querySelector<HTMLInputElement>(
@@ -48,11 +35,6 @@ const mount = async (element: React.ReactElement) => {
       );
     });
 
-  const unmount = async () => {
-    await act(() => root.unmount());
-    await GlobalRegistrator.unregister();
-  };
-
   const drag = (label: string, pixels: number) =>
     act(() => {
       const handle = input(label).parentElement?.querySelector(
@@ -80,7 +62,7 @@ const mount = async (element: React.ReactElement) => {
       );
     });
 
-  return { input, type, press, drag, unmount };
+  return { input, type, press, drag };
 };
 
 test("Escape in a number or text field cancels the typed value", async () => {
@@ -109,7 +91,6 @@ test("Escape in a number or text field cancels the typed value", async () => {
   await view.press("Layer name", "Escape");
   await view.type("X1", "0.7");
   await view.press("X1", "Enter");
-  await view.unmount();
 
   expect(commits).toEqual([0.7]);
 });
@@ -132,7 +113,6 @@ test("dragging or stepping an unset Opacity starts from its default of 1", async
   await view.drag("Opacity", -10);
   await act(() => view.input("Opacity").focus());
   await view.press("Opacity", "ArrowDown");
-  await view.unmount();
 
   expect(commits).toEqual([0.9, 0.99]);
 });
@@ -166,7 +146,6 @@ test("typed decimals are kept unless the field is an integer field", async () =>
   await view.press("Frames per second", "Enter");
   await view.type("Duration in frames", "60.6");
   await view.press("Duration in frames", "Enter");
-  await view.unmount();
 
   expect(commits).toEqual([29.97, 61]);
 });
