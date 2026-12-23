@@ -38,11 +38,11 @@ export const OutlinedLayerNames: React.FC<{
 };
 ```
 
-A layer can get an outline if:
+A layer can get an outline if all of these are true:
 
-- it is shown in the timeline: a layer with [`showInTimeline={false}`](/docs/sequence#showintimeline) has none, but its children can have one,
-- it has an element to measure: audio and layers with `layout="none"` outside of a [`<Canvas>`](/docs/sdk/canvas) with the interaction `'select'` have none, unless they have a [`refForOutline`](/docs/sequence#refforoutline), and
-- it has a node path, see [`resolveSequenceNodePathInfo`](#resolvesequencenodepathinfo).
+- It is shown in the timeline. A layer with [`showInTimeline={false}`](/docs/sequence#showintimeline) has none, but its children can have one.
+- It has an element to measure. Audio and layers with `layout="none"` outside of a [`<Canvas>`](/docs/sdk/canvas) with the interaction `'select'` have none, unless they have a [`refForOutline`](/docs/sequence#refforoutline).
+- It has a node path, see [`resolveSequenceNodePathInfo`](#resolvesequencenodepathinfo).
 
 With [`connectEditorController()`](/docs/sdk/connect-editor-controller#what-is-synchronized), call `getCanvasSelectableOutlines()` in the preview. The editor receives `null` for `sequence.refForOutline`, so no layer can get an outline there.
 
@@ -66,7 +66,7 @@ Pass `null` to use the `nodePathInfo` of each layer. A layer whose node path is 
 
 ## Return value
 
-An array with one `CanvasSelectableOutline` object for every layer that can get an outline, sorted by depth: parents come before their children. Each object has the following properties:
+An array with one `CanvasSelectableOutline` object for every layer that can get an outline, sorted by depth, so that parents come before their children. Each object has the following properties:
 
 ### key
 

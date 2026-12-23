@@ -38,7 +38,7 @@ export type CanvasOutlineRenderTarget = Omit<
 
 /** The measured outlines of `useCanvasOutlines()`. */
 export type CanvasOutlines<Target extends CanvasOutlineLayoutTarget> = {
-	/** Back to front: draw them in this order, so the last one is on top. */
+	/** Back to front. Drawn in this order, the last one is on top. */
 	readonly outlines: readonly CanvasOutline[];
 	readonly outlinesByKey: ReadonlyMap<string, CanvasOutline>;
 	/** The layers that were measured, also those without an outline. */
@@ -244,7 +244,7 @@ export const useCanvasOutlines = <
 	runtimeValueLayers,
 	getTargets,
 }: {
-	/** Outlines are measured in the CSS pixels of this element. */
+	/** The hook measures the outlines in the CSS pixels of this element. */
 	readonly contentRoot: HTMLElement;
 	readonly selectableOutlines: readonly CanvasSelectableOutline[];
 	/** Every sequence with its parent, for the stacking order. */
@@ -295,8 +295,6 @@ export const useCanvasOutlines = <
 	);
 	const selectableOutlinesForLayout = useMemo(
 		() =>
-			// A selected instance outside the current frame must not activate its
-			// visible siblings. Recheck only the cached active sources after visibility.
 			getCanvasActiveOutlineTargets({
 				targets: getCanvasVisibleOutlineTargets({
 					targets: activeOutlineCandidates,
@@ -317,7 +315,6 @@ export const useCanvasOutlines = <
 		],
 	);
 	const outlineRuntimeControls = useMemo(() => {
-		// Keep subscriptions stable while the playhead moves in and out of a layer.
 		return activeOutlineCandidates.flatMap(({key, sequence}) => {
 			if (
 				runtimeValueLayers === 'selected' &&

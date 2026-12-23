@@ -757,8 +757,6 @@ const ActiveSelectedOutlineOverlayUnmemoized: React.FC<
 		measureAll: measureAllOutlines,
 		freezeOrder: draggingOutline,
 		clearStaleCanvasHover: true,
-		// Static and keyframed crop comes from prop statuses; only the selection
-		// needs its computed values.
 		runtimeValueLayers: 'selected',
 		getTargets: getOutlineTargets,
 	});

@@ -178,8 +178,6 @@ export const RemotionRoot = () => (
 
 	const textField = studio.getByRole('textbox', {name: 'Text', exact: true});
 
-	// The outlines in composition pixels. Polygons exist invisibly, so the
-	// stroke opacity tells whether the user sees one.
 	const readOutlines = () =>
 		studio
 			.locator('polygon[data-remotion-studio-selected-outline-key]')
@@ -211,7 +209,6 @@ export const RemotionRoot = () => (
 				});
 			}, compositionWidth);
 
-	// Waits until a visible outline has these corners, within a pixel.
 	const expectVisibleOutline = (corners: [number, number][]) =>
 		expect
 			.poll(async () =>
@@ -234,8 +231,6 @@ export const RemotionRoot = () => (
 			)
 			.toBeLessThan(1);
 
-	// Vertical lines across the whole composition, by their position in
-	// composition pixels.
 	const readVerticalSnapLines = () =>
 		studio
 			.locator('svg line:not([data-remotion-studio-scale-edge])')
@@ -444,7 +439,6 @@ test('layers are selected on the canvas, dragged, snapped and nudged', async ({
 	});
 
 	await test.step('a snap line is drawn while a layer is snapped', async () => {
-		// The center of Alpha is on the center of the composition.
 		const pointer = await canvas.press('Alpha');
 		await pointer.moveBy(1, -60);
 		await canvas.expectPosition('Alpha', 540, 81);
@@ -751,7 +745,6 @@ export const Layers: React.FC = () => {
 test('scale, rotation and transform origin values are read and written', async ({
 	page,
 }) => {
-	// The transform of each layer, after its position and size.
 	const transforms: Record<string, string[]> = {
 		Linked: ['scale: 2'],
 		Pivot: ["rotate: '20deg'", "transformOrigin: '0% 100%'"],
@@ -822,7 +815,6 @@ ${Object.entries(boxes)
 				];
 			})
 			.toEqual(expected);
-	// Presses the center of a handle and moves by composition pixels.
 	const dragHandle = async (handle: string, deltaX: number, deltaY: number) => {
 		const box = await studio.locator(handle).boundingBox();
 		if (!box) throw new Error(`Expected ${handle}`);
@@ -864,7 +856,6 @@ ${Object.entries(boxes)
 		await dragHandle(rightEdge, 40, 0);
 		await expectBox('Linked', [30, 65, 240, 120]);
 		await page.mouse.up();
-		// A second drag starts before the first one is saved.
 		await dragHandle(rightEdge, 20, 0);
 		await page.mouse.up();
 		transforms.Linked = ['scale: 2.6'];
@@ -880,7 +871,6 @@ ${Object.entries(boxes)
 			-60,
 			120,
 		);
-		// The corner at the transform origin stays in place.
 		await expect.poll(() => hasVisibleCorner(500, 200)).toBe(true);
 		await page.mouse.up();
 		transforms.Pivot = ["rotate: '55.6deg'", "transformOrigin: '0% 100%'"];

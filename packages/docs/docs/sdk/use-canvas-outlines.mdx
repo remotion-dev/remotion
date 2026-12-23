@@ -131,7 +131,7 @@ export const Preview = () => {
 };
 ```
 
-The layers are registered by the `<Canvas>`. While its [`interaction`](/docs/sdk/canvas#interaction) is `'interact'`, [`<Interactive.*>`](/docs/interactive) elements, components made with [`Interactive.create()`](/docs/interactive-create) and other layers with `layout="none"` get no outline, unless they have a [`refForOutline`](/docs/sequence#refforoutline).
+The `<Canvas>` registers the layers. While its [`interaction`](/docs/sdk/canvas#interaction) is `'interact'`, [`<Interactive.*>`](/docs/interactive) elements, components made with [`Interactive.create()`](/docs/interactive-create) and other layers with `layout="none"` get no outline, unless they have a [`refForOutline`](/docs/sequence#refforoutline).
 
 With [`connectEditorController()`](/docs/sdk/connect-editor-controller#what-is-synchronized), call `useCanvasOutlines()` in the preview. The editor receives `null` for `sequence.refForOutline`, so no layer gets an outline there.
 
@@ -141,7 +141,7 @@ An object with the following properties:
 
 ### contentRoot
 
-The element that contains the composition, usually the element of the `<Player>` from [`getContainerNode()`](/docs/player/player#getcontainernode). The outlines are measured in its CSS pixels, from its top left corner.
+The element that contains the composition, usually the element of the `<Player>` from [`getContainerNode()`](/docs/player/player#getcontainernode). The hook measures the outlines in its CSS pixels, from its top left corner.
 
 ### selectableOutlines
 
@@ -173,7 +173,7 @@ Pass `true` to keep the order of the outlines, for example while a layer is drag
 
 ### clearStaleCanvasHover
 
-Pass `true` if your application sets hovers with the source `'canvas'` from its own outlines. Such a hover is then cleared once the hovered layer has no outline, for example after the frame changed. Inside a `<Canvas>` with the interaction `'select'`, pass `false`, as the `<Canvas>` handles these hovers.
+Pass `true` if your application sets hovers with the source `'canvas'` from its own outlines. The hook then clears such a hover once the hovered layer has no outline, for example after the frame changed. Inside a `<Canvas>` with the interaction `'select'`, pass `false`, as the `<Canvas>` handles these hovers.
 
 ### runtimeValueLayers
 
@@ -183,7 +183,7 @@ Which layers' current prop values are passed to [`getTargets()`](#gettargets): `
 
 Called with an object of the type `CanvasOutlineTargetsOptions`, with the properties `targets`, `runtimeValuesByStore` and `frame`. Return `targets` with a `crop` added to each of them, in fractions of the layer: `{left: 0, right: 0, top: 0, bottom: 0}` for no crop. The outline of a cropped layer only covers its visible part. The values of a layer are `runtimeValuesByStore.get(target.sequence.controls.runtimeValues)`.
 
-You can add more properties to each target and read them from the return value. Keep the function the same between renders, as each new function measures the outlines again.
+A target may have more properties, and the [`targets`](#targets) of the return value keep them. Keep the function the same between renders, as each new function measures the outlines again.
 
 ## Return value
 
@@ -191,7 +191,7 @@ A `CanvasOutlines` object with the following properties:
 
 ### outlines
 
-The measured outlines, back to front: the last one is on top. Each has a `key` and the four corners of the layer as `points`, from its top left corner, clockwise. A rotated layer has rotated points.
+The measured outlines, back to front, so that the last one is on top. Each has a `key` and the four corners of the layer as `points`, from its top left corner, clockwise. A rotated layer has rotated points.
 
 A layer that is not mounted or has no size has no outline. A layer outside of the `contentRoot` only has one if it is selected or hovered in the timeline.
 

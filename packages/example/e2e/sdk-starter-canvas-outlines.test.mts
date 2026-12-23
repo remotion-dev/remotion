@@ -70,8 +70,6 @@ export const RemotionRoot = () => <Composition id="Outlines" component={Outlines
 			timeout: 60_000,
 		});
 		const overlay = preview.locator('svg[aria-label="Canvas selection"]');
-		// The outlines next to the box of the layer with this text, cropped from
-		// the left, in pixels of the preview.
 		const readOutlines = (text: string, cropLeft: number) =>
 			overlay.evaluate(
 				(svg, {name, crop}) => {
@@ -118,7 +116,6 @@ export const RemotionRoot = () => <Composition id="Outlines" component={Outlines
 				},
 				{name: text, crop: cropLeft},
 			);
-		// Waits until the only visible outline is the one of the layer.
 		const expectOnlyVisibleOutline = (text: string, cropLeft: number) =>
 			expect
 				.poll(async () => {
@@ -140,7 +137,6 @@ export const RemotionRoot = () => <Composition id="Outlines" component={Outlines
 						);
 				})
 				.toEqual(['layer']);
-		// Moves the pointer to a point of the layer, in fractions of its box.
 		const moveTo = async (text: string, x: number, y: number) => {
 			const box = await preview.getByText(text, {exact: true}).boundingBox();
 			if (!box) throw new Error(`Expected ${text} in the preview`);

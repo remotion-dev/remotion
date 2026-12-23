@@ -349,8 +349,7 @@ test('a resolver gives the identity, layers without one or with auxiliary keys a
 	).toEqual([[getEditorSequenceSelectionKey(resolved), resolved, registered]]);
 });
 
-// happy-dom has no layout. Each layer element has a box by its id, in pixels
-// of the content root.
+// happy-dom has no layout.
 const boxes: Record<string, [number, number, number, number]> = {};
 const restoreLayout: (() => void)[] = [];
 
@@ -535,7 +534,6 @@ test('only selected and timeline-hovered layers are measured until every layer i
 	);
 
 	rerender({selectedItems: [], measureAll: true});
-	// Back to front: the nested child is above its parent.
 	const order = result.current.outlines.map(({key}) => key);
 	expect([...order].sort()).toEqual(
 		[keyOf('Parent'), keyOf('Child'), keyOf('Other')].sort(),
@@ -750,13 +748,11 @@ test('the order is kept while it is frozen, and a canvas hover of a missing laye
 				}),
 			{initialProps: {freezeOrder: false, frame: 0}},
 		);
-	// Another reader of the outlines leaves the hover of the canvas alone.
 	render(false).unmount();
 	expect(hoverController.getSnapshot()?.key).toBe('not-a-layer');
 
 	const {result, rerender} = render(true);
 	expect(hoverController.getSnapshot()).toBe(null);
-	// The smaller outline is above the larger one.
 	expect(result.current.outlines.map(({key}) => key)).toEqual([
 		keyOf('Big'),
 		keyOf('Small'),
