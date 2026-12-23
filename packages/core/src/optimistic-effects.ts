@@ -718,13 +718,23 @@ export const OptimisticEffects = {
 		const entry = entries.get(key);
 		if (
 			!entry ||
-			owners.values().next().value !== owner ||
 			entry.operations.some(
 				(operation) =>
 					operation.status === 'queued' || operation.status === 'acknowledged',
 			)
 		)
 			return;
+		if (owners.values().next().value !== owner) {
+			// If a sibling copy cleared the shared entry while this copy was unmounted,
+			// promote the remounted copy with effects so every consumer sees them again.
+			if (entry.compiled.length === 0 && definitions.length > 0) {
+				const reordered = new Set<object>([owner]);
+				for (const existingOwner of owners) reordered.add(existingOwner);
+				reconcilers.set(key, reordered);
+			} else {
+				return;
+			}
+		}
 		if (
 			entry.compiled.length === definitions.length &&
 			entry.compiled.every(

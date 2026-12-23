@@ -40,14 +40,15 @@ afterEach(() => {
 	Internals.OptimisticEffects.clear();
 });
 
-test('keeps a layer copy effects after a sibling copy reconciles the shared nodePath to empty', () => {
+test('restores a layer copy effects after a sibling copy reconciles the shared nodePath to empty', () => {
 	const firstOwner = {};
 	const secondOwner = {};
 	const firstSequence = makeSequence([brightness]);
 
-	// Frame 5: first copy registers [brightness].
+	// Frame 5: first copy registers [brightness], second copy registers after it.
 	Internals.OptimisticEffects.getItems(nodePath, [brightness]);
 	Internals.OptimisticEffects.reconcile(nodePath, [brightness], firstOwner);
+	Internals.OptimisticEffects.reconcile(nodePath, [], secondOwner);
 
 	// Frame 50: first copy unmounts; second copy (no effects) takes over and reconciles to [].
 	Internals.OptimisticEffects.releaseReconcileOwner(
@@ -57,10 +58,18 @@ test('keeps a layer copy effects after a sibling copy reconciles the shared node
 	Internals.OptimisticEffects.reconcile(nodePath, [], secondOwner);
 	expect(Internals.OptimisticEffects.getItems(nodePath, null)).toEqual([]);
 
-	// Frame 5 again: inspector reads the first copy with no pending optimistic operations.
-	expect(projectEffectSequence(firstSequence, nodePath, null).effects).toEqual([
-		brightness,
-	]);
+	// Frame 5 again: remounted first copy reconciles after the sibling and restores the entry.
+	const remountedFirstOwner = {};
+	Internals.OptimisticEffects.reconcile(
+		nodePath,
+		[brightness],
+		remountedFirstOwner,
+	);
+	const snapshotItems = Internals.OptimisticEffects.get(nodePath)?.items ?? [];
+	expect(snapshotItems.map((item) => item.definition)).toEqual([brightness]);
+	expect(
+		projectEffectSequence(firstSequence, nodePath, snapshotItems).effects,
+	).toEqual([brightness]);
 });
 
 test('still projects pending optimistic operations over sequence effects', () => {
@@ -68,7 +77,10 @@ test('still projects pending optimistic operations over sequence effects', () =>
 	Internals.OptimisticEffects.begin({
 		nodePath,
 		definitions: [brightness],
-		action: {type: 'remove', ids: [Internals.OptimisticEffects.getItems(nodePath, null)[0].id]},
+		action: {
+			type: 'delete',
+			ids: [Internals.OptimisticEffects.getItems(nodePath, null)[0].id],
+		},
 	});
 
 	expect(
