@@ -2,34 +2,32 @@ import {useMemo} from 'react';
 import {AbsoluteFill, useCurrentFrame} from 'remotion';
 
 const WrappedGradient = ({
-	raster,
+	backgroundImage,
+	compact,
 	clone,
-	rtl,
-	rtlBlock,
+	direction,
 }: {
-	readonly raster?: string;
-	readonly clone?: boolean;
-	readonly rtl?: boolean;
-	readonly rtlBlock?: boolean;
+	readonly backgroundImage: string;
+	readonly compact: boolean;
+	readonly clone: boolean;
+	readonly direction: 'inline' | 'block' | null;
 }) => (
 	<div
 		style={{
 			position: 'absolute',
-			left: raster ? (clone ? 160 : 0) : 140,
-			top: rtlBlock ? 120 : raster ? 152 : 12,
-			direction: rtlBlock ? 'rtl' : undefined,
-			width: raster ? 140 : 160,
-			font: raster ? '0px/8px Arial' : '0px/48px Arial',
+			left: compact ? (clone ? 160 : 0) : 140,
+			top: direction === 'block' ? 120 : compact ? 152 : 12,
+			direction: direction === 'block' ? 'rtl' : undefined,
+			width: compact ? 140 : 160,
+			font: compact ? '0px/8px Arial' : '0px/48px Arial',
 		}}
 	>
 		<span
 			style={{
-				padding: raster ? '2px 0' : '10px 0',
-				direction: rtl ? 'rtl' : undefined,
+				padding: compact ? '2px 0' : '10px 0',
+				direction: direction === 'inline' ? 'rtl' : undefined,
 				boxDecorationBreak: clone ? 'clone' : undefined,
-				backgroundImage: raster
-					? 'conic-gradient(transparent, transparent), url("' + raster + '")'
-					: 'conic-gradient(black 50%, transparent 0deg)',
+				backgroundImage,
 			}}
 		>
 			{/* Wrap onto three unequal lines without relying on font metrics. */}
@@ -39,6 +37,8 @@ const WrappedGradient = ({
 		</span>
 	</div>
 );
+const conic = 'conic-gradient(black 50%, transparent 0deg)';
+const transparent = 'conic-gradient(transparent, transparent)';
 const GradientLayers = () => {
 	const frame = useCurrentFrame();
 	const tileWidth = frame === 3 ? 80 : 160;
@@ -54,6 +54,7 @@ const GradientLayers = () => {
 		return canvas.toDataURL();
 	}, [tileWidth]);
 
+	const url = 'url("' + stripes + '")';
 	if (frame === 15 || frame === 16) {
 		const gradient = 'conic-gradient(black 50%, white 0deg)';
 		return (
@@ -113,7 +114,12 @@ const GradientLayers = () => {
 		return (
 			<AbsoluteFill style={{background: '#13244a'}}>
 				{frame === 9 ? (
-					<WrappedGradient />
+					<WrappedGradient
+						compact={false}
+						backgroundImage={conic}
+						direction={null}
+						clone={false}
+					/>
 				) : (
 					<>
 						<div
@@ -181,9 +187,24 @@ const GradientLayers = () => {
 						backgroundImage: `conic-gradient(at 40px center, #ffba35 50%, transparent 0deg), url("${stripes}")`,
 					}}
 				/>
-				<WrappedGradient />
-				<WrappedGradient raster={stripes} rtl />
-				<WrappedGradient raster={stripes} rtlBlock />
+				<WrappedGradient
+					compact={false}
+					backgroundImage={'none, ' + conic}
+					direction={null}
+					clone={false}
+				/>
+				<WrappedGradient
+					compact
+					backgroundImage={transparent + ', ' + url}
+					direction={'inline'}
+					clone={false}
+				/>
+				<WrappedGradient
+					compact
+					backgroundImage={url + ', ' + transparent}
+					direction={'block'}
+					clone={false}
+				/>
 			</AbsoluteFill>
 		);
 	if (frame === 2)
@@ -211,8 +232,22 @@ const GradientLayers = () => {
 						backgroundImage: 'conic-gradient(#ffba35 25%, #162651 0deg)',
 					}}
 				/>
-				<WrappedGradient raster={stripes} />
-				<WrappedGradient raster={stripes} clone />
+				<WrappedGradient
+					compact
+					backgroundImage={
+						transparent +
+						', linear-gradient(90deg, red 50%, transparent 50%), ' +
+						url
+					}
+					direction={null}
+					clone={false}
+				/>
+				<WrappedGradient
+					compact
+					backgroundImage={transparent + ', ' + url}
+					direction={null}
+					clone
+				/>
 			</AbsoluteFill>
 		);
 	const x = 30 + 40 * frame;

@@ -1015,7 +1015,6 @@ export const drawElement = async ({
 			if (
 				slices &&
 				layers &&
-				layer.backgroundImage.startsWith('url(') &&
 				clip !== 'text' &&
 				computedStyle.writingMode === 'horizontal-tb' &&
 				(element.currentCSSZoom ?? 1) === 1 &&

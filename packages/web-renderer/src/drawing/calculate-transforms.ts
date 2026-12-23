@@ -1931,9 +1931,11 @@ export const calculateTransforms = ({
 			(((elementComputedStyle.backgroundColor !== 'rgba(0, 0, 0, 0)' ||
 				elementComputedStyle.outlineStyle === 'solid') &&
 				elementComputedStyle.backgroundImage === 'none') ||
-				/^(?:repeating-)?(?:linear|conic|radial)-gradient\(/.test(
-					elementComputedStyle.backgroundImage,
-				)) &&
+				(elementComputedStyle.backgroundImage.includes('-gradient(') &&
+					splitAtTopLevel(elementComputedStyle.backgroundImage, ',').some(
+						(image) =>
+							/^(?:repeating-)?(?:linear|conic|radial)-gradient\(/.test(image),
+					))) &&
 			elementComputedStyle.backgroundClip
 				.split(',')
 				.every((clip) => clip.trim() === 'border-box') &&
