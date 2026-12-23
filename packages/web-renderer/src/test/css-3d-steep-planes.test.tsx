@@ -690,8 +690,12 @@ const cards = [
 	),
 	cropCard(motionPathCard, {x: 288, y: 184, width: 192, height: 176}),
 	// Keep the original bottom and right edges. The offset affects Chromium antialiasing.
-	...rotatedPathCards.map((card) =>
-		cropCard(card, {x: 128, y: 160, width: 352, height: 200}),
+	planeGrid(
+		'rotated-path-cards',
+		null,
+		rotatedPathCards.map((card) =>
+			cropCard(card, {x: 128, y: 160, width: 352, height: 200}),
+		),
 	),
 ];
 const ringsAndTunnel = [
@@ -867,13 +871,15 @@ test('renders parallel floors in both paint orders and at overlapping depths', a
 });
 
 for (const composition of [
-	fractionalCrossings,
-	flatOrthographicCrossings,
-	flatFaceCrossings,
+	planeGrid('crossings', 2, [
+		fractionalCrossings,
+		flatOrthographicCrossings,
+		flatFaceCrossings,
+		perspectiveCrossings,
+	]),
 	orthographicFaces,
 	diagonalCrossings,
 	fadingCrossings,
-	perspectiveCrossings,
 ]) {
 	test(`renders ${composition.id} with and without a WebGPU adapter`, async (t) => {
 		if (t.task.file.projectName !== 'chromium' || hasHardImageEdges()) {

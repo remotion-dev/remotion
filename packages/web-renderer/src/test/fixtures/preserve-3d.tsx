@@ -612,6 +612,7 @@ export const grid = (
 	scenes: Record<string, React.ReactNode>,
 	columns: number,
 	stride: number | null,
+	trim = 0,
 ) => {
 	const spacing = stride ?? cell;
 	const entries = Object.entries(scenes);
@@ -623,8 +624,8 @@ export const grid = (
 						key={name}
 						style={{
 							position: 'absolute',
-							left: (index % columns) * spacing,
-							top: Math.floor(index / columns) * spacing,
+							left: (index % columns) * spacing - trim,
+							top: Math.floor(index / columns) * spacing - trim,
 							width: cell,
 							height: cell,
 						}}
@@ -652,6 +653,11 @@ const faceTransforms = [5, 30, 60].flatMap((angle) => [
 	`rotate3d(1, 1, 0, ${angle}deg)`,
 	`rotate3d(1, -2, 0, ${angle}deg)`,
 ]);
+
+// The painted faces fit inside [8,128) on each axis. Pack only
+// their blank margins, keeping the original 180px perspective boxes.
+const crossingStride = 120;
+const crossingInset = 8;
 
 export const fadingCrossings = {
 	...grid(
@@ -681,14 +687,11 @@ export const fadingCrossings = {
 			}),
 		]),
 		4,
-		144,
+		crossingStride,
+		crossingInset,
 	),
 	id: 'fading-crossings',
 } as const;
-
-// Pack these 100px faces closer together without resizing their 180px
-// perspective containing blocks or changing their local pixel coordinates.
-const crossingStride = 136;
 
 const crossingGrid = (
 	id: string,
@@ -726,6 +729,7 @@ const crossingGrid = (
 			),
 			4,
 			crossingStride,
+			crossingInset,
 		),
 		id,
 	}) as const;
@@ -760,6 +764,7 @@ export const diagonalCrossings = {
 		),
 		4,
 		crossingStride,
+		crossingInset,
 	),
 	id: 'diagonal-crossings',
 } as const;
@@ -804,6 +809,7 @@ export const fractionalCrossings = {
 		),
 		4,
 		crossingStride,
+		crossingInset,
 	),
 	id: 'fractional-crossings',
 } as const;
