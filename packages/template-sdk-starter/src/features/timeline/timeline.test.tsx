@@ -168,6 +168,19 @@ export const Video = () => (
     button.getAttribute("aria-label"),
   );
   const inspectedFrames: (string | null | undefined)[] = [];
+  const input = document.createElement("input");
+  const text = document.createElement("p");
+  text.textContent = "Some text";
+  document.body.append(input, text);
+  const focusAndSelectedText: [string | undefined, string | undefined][] = [];
+  const readFocusAndSelectedText = () =>
+    focusAndSelectedText.push([
+      document.activeElement?.tagName,
+      window.getSelection()?.toString(),
+    ]);
+  input.focus();
+  window.getSelection()?.selectAllChildren(text);
+  readFocusAndSelectedText();
   // Click every pass, then Shift-click the middle pass.
   for (const [line, shiftKey] of [
     ...easingLines.map((line) => [line, false] as const),
@@ -191,6 +204,7 @@ export const Video = () => (
         new PointerEvent("pointerup", { pointerId: 1, bubbles: true }),
       );
     });
+    readFocusAndSelectedText();
     inspectedFrames.push(
       [...container.querySelectorAll("div")].find((div) =>
         div.textContent?.startsWith("Frames "),
@@ -212,6 +226,10 @@ export const Video = () => (
     "Frames 35 – 55",
     "Frames 65 – 85",
     "Frames 35 – 55",
+  ]);
+  expect(focusAndSelectedText.slice(0, 2)).toEqual([
+    ["INPUT", "Some text"],
+    ["BODY", ""],
   ]);
   expect(errors).toEqual([]);
 });

@@ -1,5 +1,7 @@
+import {findEditorLayers, type TimelinePaste} from '@remotion/sdk';
 import {
 	type AddKeyframesRequest,
+	LINEAR_KEYFRAME_EASING,
 	optimisticAddEffectKeyframe,
 	optimisticAddSequenceKeyframe,
 	optimisticDeleteEffectKeyframes,
@@ -10,6 +12,7 @@ import {
 import type {ContextType} from 'react';
 import {unstable_batchedUpdates} from 'react-dom';
 import {Internals, type CanUpdateSequencePropsResponse} from 'remotion';
+import type {EditorLayer} from '../../helpers/get-timeline-sequence-sort-key';
 import {
 	attachOptimisticEffectPropHistory,
 	createOptimisticEffectPropUpdate,
@@ -22,17 +25,21 @@ import {
 	getKeyframeDisplayOffset,
 	getKeyframeSourceFrame,
 } from './get-timeline-keyframes';
-import type {PasteKeyframeTarget} from './keyframe-clipboard';
 
 export const callPasteKeyframes = ({
-	target,
+	changes,
+	tracks,
 	setters,
 	getSnapshot,
 	sequences,
 	overrideIdsToNodePaths,
 	clientId,
 }: {
-	target: Extract<PasteKeyframeTarget, {type: 'valid'}>;
+	changes: Extract<
+		TimelinePaste,
+		{canPaste: true; type: 'keyframes'}
+	>['changes'];
+	tracks: readonly EditorLayer[];
 	setters: ContextType<typeof Internals.VisualModeSettersContext>;
 	getSnapshot: ContextType<
 		typeof Internals.VisualModePropStatusesSubscriptionContext
@@ -43,7 +50,14 @@ export const callPasteKeyframes = ({
 	>['current'];
 	clientId: string;
 }): Promise<void> => {
-	const {nodePath, fieldKey, effectIndex, schema} = target;
+	const {
+		nodePathInfo,
+		key: fieldKey,
+		effectIndex,
+		schema,
+		operation: {isCallback, keyframeDisplayOffset, keyframePlaybackRate},
+	} = changes[0];
+	const nodePath = nodePathInfo.sequenceSubscriptionKey;
 	const getStatus = (previous: CanUpdateSequencePropsResponse) => {
 		if (!previous?.canUpdate) return null;
 		const effect =
@@ -67,29 +81,22 @@ export const callPasteKeyframes = ({
 
 	const applyOptimistic = (original: CanUpdateSequencePropsResponse) => {
 		const status = getStatus(original);
-		const runs = target.callbackRanges ?? [{startIndex: 0, frames: null}];
-		return runs.reduce((previous, run) => {
-			const rangeKeyframes = run.frames
-				? target.keyframes.slice(
-						run.startIndex,
-						run.startIndex + run.frames.length,
-					)
-				: target.keyframes;
+		return changes.reduce((previous, {operation}) => {
 			const frames =
-				run.frames ??
-				rangeKeyframes.map((keyframe) =>
+				operation.callbackFrames ??
+				operation.keyframes.map((keyframe) =>
 					getKeyframeSourceFrame({
 						displayFrame: keyframe.displayFrame,
 						keyframeDisplayOffset: getKeyframeDisplayOffset({
 							propStatus: status,
-							keyframeDisplayOffset: target.keyframeDisplayOffset,
-							keyframePlaybackRate: target.keyframePlaybackRate,
+							keyframeDisplayOffset,
+							keyframePlaybackRate,
 						}),
-						keyframePlaybackRate: target.keyframePlaybackRate,
+						keyframePlaybackRate,
 						propStatus: status,
 					}),
 				);
-			let next = rangeKeyframes.reduce((current, keyframe, index) => {
+			let next = operation.keyframes.reduce((current, keyframe, index) => {
 				const change = {
 					previous: current,
 					videoConfigValues: nodePath.videoConfigValues,
@@ -136,9 +143,7 @@ export const callPasteKeyframes = ({
 			const firstIndex = replaced.keyframes.findIndex(
 				(keyframe) => keyframe.frame === frames[0],
 			);
-			for (const [index, easing] of target.easing
-				.slice(run.startIndex, run.startIndex + rangeKeyframes.length - 1)
-				.entries()) {
+			for (const [index, easing] of operation.easing.entries()) {
 				const change = {
 					previous: next,
 					fieldKey,
@@ -166,7 +171,13 @@ export const callPasteKeyframes = ({
 	const sequencesById = new Map(
 		sequences.map((sequence) => [sequence.id, sequence]),
 	);
-	let ancestorId = sequencesById.get(target.sequenceId)?.parent ?? null;
+	const [track] = findEditorLayers({
+		layers: tracks,
+		nodePathInfos: [nodePathInfo],
+	});
+	let ancestorId = track
+		? (sequencesById.get(track.sequence.id)?.parent ?? null)
+		: null;
 	while (ancestorId !== null) {
 		const ancestor = sequencesById.get(ancestorId);
 		if (!ancestor) break;
@@ -260,13 +271,24 @@ export const callPasteKeyframes = ({
 			);
 		preview.setPropStatuses(nodePath, applyOptimistic);
 	});
-	const points = target.keyframes.map((keyframe) => ({
-		fileName: target.fileName,
-		key: fieldKey,
-		frame: keyframe.displayFrame,
-		value: JSON.stringify(keyframe.value),
-		schema,
-	}));
+	const points = changes.flatMap(({operation}) =>
+		operation.keyframes.map((keyframe) => ({
+			fileName: nodePath.absolutePath,
+			key: fieldKey,
+			frame: keyframe.displayFrame,
+			value: JSON.stringify(keyframe.value),
+			schema,
+		})),
+	);
+	let startIndex = 0;
+	const callbackRanges = changes.flatMap(
+		({operation: {callbackFrames, keyframes}}) => {
+			if (callbackFrames === null) return [];
+			const range = {startIndex, frames: callbackFrames};
+			startIndex += keyframes.length;
+			return [range];
+		},
+	);
 	return addKeyframes(
 		attachOptimisticEffectPropHistory(
 			{
@@ -283,11 +305,15 @@ export const callPasteKeyframes = ({
 								effectIndex,
 							})),
 				paste: {
-					isCallback: target.isCallback,
-					callbackRanges: target.callbackRanges,
-					keyframeDisplayOffset: target.keyframeDisplayOffset,
-					keyframePlaybackRate: target.keyframePlaybackRate,
-					easing: [...target.easing],
+					isCallback,
+					callbackRanges: callbackRanges.length > 0 ? callbackRanges : null,
+					keyframeDisplayOffset,
+					keyframePlaybackRate,
+					easing: changes.flatMap(({operation}, index) =>
+						index === 0
+							? operation.easing
+							: [LINEAR_KEYFRAME_EASING, ...operation.easing],
+					),
 					timingGuards,
 				},
 				clientId,
