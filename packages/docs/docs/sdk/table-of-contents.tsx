@@ -90,6 +90,14 @@ export const TableOfContents: React.FC = () => {
 					<strong>startCanvasLayerDrag()</strong>
 					<div>Select and drag layers with your own outlines</div>
 				</TOCItem>
+				<TOCItem link="/docs/sdk/use-canvas-outlines">
+					<strong>useCanvasOutlines()</strong>
+					<div>Measure the outlines of the selected and hovered layers</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/get-canvas-selectable-outlines">
+					<strong>getCanvasSelectableOutlines()</strong>
+					<div>Get the layers that can get an outline</div>
+				</TOCItem>
 				<TOCItem link="/docs/sdk/get-timeline-layer-duplication">
 					<strong>getTimelineLayerDuplication()</strong>
 					<div>Duplicate the selected layers</div>

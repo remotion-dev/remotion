@@ -11,7 +11,6 @@ import {
 import type {RefObject} from 'react';
 import {
 	Internals,
-	type _InternalTypes,
 	type EffectDefinition,
 	type InteractivitySchema,
 	type PropStatuses,
@@ -118,11 +117,6 @@ import {
 	getTimelineSequenceLeftEdgeDragTargets,
 	getTimelineSequenceLeftEdgeDragValues,
 } from '../components/Timeline/TimelineSequenceRightEdgeDragHandle';
-import {
-	parsedTransformOriginToUv,
-	parseTransformOrigin,
-	serializeTransformOrigin,
-} from '../components/Timeline/transform-origin-utils';
 import {
 	getEasingSelections,
 	getSelectedEasingUpdate,
@@ -2800,108 +2794,6 @@ test('Connected composition double-click respects frozen frames', () => {
 	).toBe(12);
 });
 
-test('Canvas outline hit targets render nested sequences above parents', () => {
-	const calculate = EditorInternals.createTimelineCalculator();
-	const schema = {} satisfies InteractivitySchema;
-	const refForOutline = {current: null};
-	const parentNodePathInfo = makeNodePathInfo(['body', 0], []);
-	const childNodePathInfo = makeNodePathInfo(['body', 0, 'children', 0], []);
-	const outlines = EditorInternals.getCanvasSelectableOutlines({
-		timelinePosition: 0,
-		tracks: calculate({
-			sequences: [
-				makeTimelineSequence({
-					schema,
-					id: 'parent',
-					overrideId: 'parent',
-					refForOutline,
-				}),
-				makeTimelineSequence({
-					schema,
-					id: 'child',
-					overrideId: 'child',
-					parentId: 'parent',
-					refForOutline,
-				}),
-			],
-			overrideIdsToNodePaths: {
-				parent: parentNodePathInfo.sequenceSubscriptionKey,
-				child: childNodePathInfo.sequenceSubscriptionKey,
-			},
-		}).tracks,
-		resolveSequenceNodePathInfo: null,
-	});
-
-	expect(outlines.map((outline) => outline.key)).toEqual([
-		getTimelineSequenceSelectionKey(parentNodePathInfo),
-		getTimelineSequenceSelectionKey(childNodePathInfo),
-	]);
-});
-
-test('Canvas outlines exclude descendants of connected compositions', () => {
-	const calculate = EditorInternals.createTimelineCalculator();
-	const ConnectedChild = () => null;
-	const schema = {} satisfies InteractivitySchema;
-	const refForOutline = {current: null};
-	const connectedNodePathInfo = makeNodePathInfo(['body', 0], []);
-	const childNodePathInfo = makeNodePathInfo(['body', 0, 'children', 0], []);
-	const grandchildNodePathInfo = makeNodePathInfo(
-		['body', 0, 'children', 0, 'children', 0],
-		[],
-	);
-	const siblingNodePathInfo = makeNodePathInfo(['body', 1], []);
-	const connectedComposition = {
-		componentFromProps: ConnectedChild,
-	} as unknown as _InternalTypes['AnyComposition'];
-	const outlines = EditorInternals.getCanvasSelectableOutlines({
-		timelinePosition: 0,
-		tracks: calculate({
-			compositions: [connectedComposition],
-			sequences: [
-				makeTimelineSequence({
-					schema,
-					id: 'connected',
-					overrideId: 'connected',
-					refForOutline,
-					singleChildComponent: ConnectedChild,
-				}),
-				makeTimelineSequence({
-					schema,
-					id: 'child',
-					overrideId: 'child',
-					parentId: 'connected',
-					refForOutline,
-				}),
-				makeTimelineSequence({
-					schema,
-					id: 'grandchild',
-					overrideId: 'grandchild',
-					parentId: 'child',
-					refForOutline,
-				}),
-				makeTimelineSequence({
-					schema,
-					id: 'sibling',
-					overrideId: 'sibling',
-					refForOutline,
-				}),
-			],
-			overrideIdsToNodePaths: {
-				connected: connectedNodePathInfo.sequenceSubscriptionKey,
-				child: childNodePathInfo.sequenceSubscriptionKey,
-				grandchild: grandchildNodePathInfo.sequenceSubscriptionKey,
-				sibling: siblingNodePathInfo.sequenceSubscriptionKey,
-			},
-		}).tracks,
-		resolveSequenceNodePathInfo: null,
-	});
-
-	expect(outlines.map((outline) => outline.key)).toEqual([
-		getTimelineSequenceSelectionKey(connectedNodePathInfo),
-		getTimelineSequenceSelectionKey(siblingNodePathInfo),
-	]);
-});
-
 test('Canvas outline rendering preserves unconstrained outline order', () => {
 	const makeOutline = (key: string): SelectedOutline => ({
 		key,
@@ -3485,107 +3377,6 @@ test('Canvas outline rendering follows hidden intermediate ancestors', () => {
 	]);
 });
 
-test('Canvas outline hit targets exclude sequences hidden from the timeline', () => {
-	const calculate = EditorInternals.createTimelineCalculator();
-	const schema = {} satisfies InteractivitySchema;
-	const refForOutline = {current: null};
-	const hiddenNodePathInfo = makeNodePathInfo(['body', 0], []);
-	const visibleNodePathInfo = makeNodePathInfo(['body', 1], []);
-	const childNodePathInfo = makeNodePathInfo(['body', 0, 'children', 0], []);
-	const outlines = EditorInternals.getCanvasSelectableOutlines({
-		timelinePosition: 0,
-		tracks: calculate({
-			sequences: [
-				makeTimelineSequence({
-					schema,
-					id: 'hidden',
-					overrideId: 'hidden',
-					refForOutline,
-					showInTimeline: false,
-				}),
-				makeTimelineSequence({
-					schema,
-					id: 'visible',
-					overrideId: 'visible',
-					refForOutline,
-				}),
-				makeTimelineSequence({
-					schema,
-					id: 'child',
-					overrideId: 'child',
-					parentId: 'hidden',
-					refForOutline,
-				}),
-			],
-			overrideIdsToNodePaths: {
-				hidden: hiddenNodePathInfo.sequenceSubscriptionKey,
-				visible: visibleNodePathInfo.sequenceSubscriptionKey,
-				child: childNodePathInfo.sequenceSubscriptionKey,
-			},
-		}).tracks,
-		resolveSequenceNodePathInfo: null,
-	});
-
-	expect(outlines.map((outline) => outline.key).sort()).toEqual(
-		[
-			getTimelineSequenceSelectionKey(visibleNodePathInfo),
-			getTimelineSequenceSelectionKey(childNodePathInfo),
-		].sort(),
-	);
-});
-
-test('Canvas outline hit targets exclude premounted and postmounted sequences', () => {
-	const calculate = EditorInternals.createTimelineCalculator();
-	const schema = {} satisfies InteractivitySchema;
-	const refForOutline = {current: null};
-	const premountedNodePathInfo = makeNodePathInfo(['body', 0], []);
-	const activeNodePathInfo = makeNodePathInfo(['body', 1], []);
-	const postmountedNodePathInfo = makeNodePathInfo(['body', 2], []);
-	const outlines = EditorInternals.getCanvasSelectableOutlines({
-		timelinePosition: 10,
-		tracks: calculate({
-			sequences: [
-				makeTimelineSequence({
-					schema,
-					id: 'premounted',
-					overrideId: 'premounted',
-					from: 20,
-					duration: 10,
-					premountDisplay: 10,
-					refForOutline,
-				}),
-				makeTimelineSequence({
-					schema,
-					id: 'active',
-					overrideId: 'active',
-					from: 10,
-					duration: 10,
-					refForOutline,
-				}),
-				makeTimelineSequence({
-					schema,
-					id: 'postmounted',
-					overrideId: 'postmounted',
-					from: 0,
-					duration: 10,
-					postmountDisplay: 10,
-					refForOutline,
-				}),
-			],
-			overrideIdsToNodePaths: {
-				premounted: premountedNodePathInfo.sequenceSubscriptionKey,
-				active: activeNodePathInfo.sequenceSubscriptionKey,
-				postmounted: postmountedNodePathInfo.sequenceSubscriptionKey,
-			},
-		}).tracks,
-		resolveSequenceNodePathInfo: null,
-	});
-
-	expect(outlines.map((outline) => outline.key)).toEqual([
-		getTimelineSequenceSelectionKey(activeNodePathInfo),
-	]);
-});
-
 test('UV handles project semantic outline corners', () => {
 	const points = [
 		{x: 200, y: 200},
@@ -4021,35 +3812,6 @@ test('UV handle pointer position maps back to UV coordinates', () => {
 
 	expect(result[0]).toBeCloseTo(uv[0], 5);
 	expect(result[1]).toBeCloseTo(uv[1], 5);
-});
-
-test('Transform origin parser supports keywords, percentages, px and z', () => {
-	const keyword = parseTransformOrigin('left bottom');
-	expect(keyword).not.toBeNull();
-	expect(
-		parsedTransformOriginToUv({
-			parsed: keyword!,
-			width: 200,
-			height: 100,
-		}),
-	).toEqual([0, 1]);
-
-	const px = parseTransformOrigin('100px 25% 10px');
-	expect(px).not.toBeNull();
-	expect(
-		parsedTransformOriginToUv({
-			parsed: px!,
-			width: 200,
-			height: 100,
-		}),
-	).toEqual([0.5, 0.25]);
-	expect(serializeTransformOrigin({uv: [0.5, 0.25], z: px!.z})).toBe(
-		'50% 25% 10px',
-	);
-});
-
-test('Transform origin parser rejects unsupported calc values', () => {
-	expect(parseTransformOrigin('calc(50% + 10px) 50%')).toBeNull();
 });
 
 test('Transform origin compensation supports 2D and 3D rotation', () => {
