@@ -24,15 +24,18 @@ const sleep = (ms: number) =>
 
 test('Includes details when the browser event arrives after the page event', async () => {
 	const {connection, errors, reporter} = setup();
+	const isWindows = process.platform === 'win32';
 	reporter.onPageCrashed();
 	expect(errors).toHaveLength(0);
 	connection.emit('Target.targetCrashed', {
 		targetId: 'target-a',
 		status: 'crashed',
-		errorCode: 6,
+		errorCode: isWindows ? -1073741819 : 6,
 	});
 	expect(errors.map((e) => e.message)).toEqual([
-		'Page crashed! (status: crashed, errorCode: 6)',
+		isWindows
+			? 'Page crashed! (status: crashed, errorCode: -1073741819, reason: Access violation)'
+			: 'Page crashed! (status: crashed, errorCode: 6, signal: SIGABRT)',
 	]);
 	await sleep(100);
 	expect(errors).toHaveLength(1);
@@ -43,12 +46,12 @@ test('Includes details when the browser event arrives first', () => {
 	connection.emit('Target.targetCrashed', {
 		targetId: 'target-a',
 		status: 'oom',
-		errorCode: -1073741819,
+		errorCode: -536870904,
 	});
 	expect(errors).toHaveLength(0);
 	reporter.onPageCrashed();
 	expect(errors.map((e) => e.message)).toEqual([
-		'Page crashed! (status: oom, errorCode: -1073741819)',
+		'Page crashed! (status: oom, errorCode: -536870904, reason: Out of memory)',
 	]);
 });
 
