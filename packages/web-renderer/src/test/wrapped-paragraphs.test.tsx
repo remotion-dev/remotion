@@ -36,7 +36,7 @@ test('a wrapped highlight follows the text on each line', async (t) => {
 		composition: {
 			id: 'WrappedHighlight',
 			width: chromium ? 1172 : 360,
-			height: chromium ? 536 : 192,
+			height: chromium ? 624 : 192,
 			fps: 30,
 			durationInFrames: 1,
 			component: () => (
@@ -67,25 +67,30 @@ test('a wrapped highlight follows the text on each line', async (t) => {
 						today
 					</div>
 					{chromium
-						? ['أهلاً (بالعالم) — الآن!', 'שָׁלוֹם עוֹלָם', 'مرحبًا! حركة سريعة!'].map(
-								(title, index) => (
-									<div
-										key={title}
-										dir="rtl"
-										style={{
-											position: 'absolute',
-											left: 12 + index * 380,
-											top: 448,
-											width: index === 1 ? 320 : 270,
-											font: 'bold 34px/42px Arial',
-											letterSpacing: index === 0 ? 1.2 : 0,
-											color: 'white',
-										}}
-									>
-										<span>{title}</span>
-									</div>
-								),
-							)
+						? [
+								'أهلاً (بالعالم) — الآن!',
+								'שָׁלוֹם עוֹלָם',
+								'مرحبًا! حركة سريعة!',
+								'الفيديو 2026 على Remotion',
+								'שלום Alec עולם 2026',
+								'مرحبا (Alex) بالعالم',
+							].map((title, index) => (
+								<div
+									key={title}
+									dir="rtl"
+									style={{
+										position: 'absolute',
+										left: 12 + (index % 3) * 380,
+										top: index < 3 ? 448 : 536,
+										width: index % 3 === 1 ? 320 : 270,
+										font: 'bold 34px/42px Arial',
+										letterSpacing: index % 3 === 0 ? 1.2 : 0,
+										color: 'white',
+									}}
+								>
+									<span>{title}</span>
+								</div>
+							))
 						: null}
 					{chromium
 						? (['slice', 'clone'] as const).map((mode, index) => (
@@ -283,6 +288,22 @@ test('a wrapped highlight follows the text on each line', async (t) => {
 							}}
 						>
 							<span style={{direction: 'ltr'}}>a b c d e f</span>
+						</div>
+					) : null}
+					{chromium ? (
+						<div
+							style={{
+								position: 'absolute',
+								left: 272,
+								top: 78,
+								width: '5ch',
+								font: '16px monospace',
+								color: 'white',
+							}}
+						>
+							{'\u202e'}
+							<span>a b c d e f</span>
+							{'\u202c'}
 						</div>
 					) : null}
 					{chromium

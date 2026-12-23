@@ -20,18 +20,17 @@ const canvasTextRendering: Record<string, CanvasTextRendering> = {
 	optimizespeed: 'optimizeSpeed',
 };
 
-// Keep one strong direction. Numbers and mixed scripts can split a line
-// into multiple bidi runs. Neutral punctuation can depend on adjacent text.
+// Neutral punctuation and mixed runs can depend on adjacent text.
 const isRtlCaption = (text: string, span: Element) => {
 	if (
-		!/^[\p{Script=Hebrew}\p{Script=Arabic}\p{Mark}\p{Punctuation} ]+$/u.test(
+		!/^[\p{Script=Hebrew}\p{Script=Arabic}\p{Script=Latin}\p{Mark}\p{Punctuation}\p{Decimal_Number} ]+$/u.test(
 			text,
 		) ||
-		/\p{Number}/u.test(text) ||
+		!/[\p{Script=Hebrew}\p{Script=Arabic}]/u.test(text) ||
 		!/\p{Letter}/u.test(text)
 	)
 		return false;
-	if (!/\p{Punctuation}/u.test(text)) return true;
+	if (!/[\p{Punctuation}\p{Number}\p{Script=Latin}]/u.test(text)) return true;
 	const block = span.closest('[dir="rtl"]');
 	return (
 		block?.textContent === text &&
@@ -39,9 +38,63 @@ const isRtlCaption = (text: string, span: Element) => {
 	);
 };
 
+// Bidi fragments are in visual order. Find the end of each logical run
+// in the original text, then use the browser's position for that run.
+const measureBidiRuns = (
+	node: Text,
+	ctx: OffscreenCanvasRenderingContext2D,
+) => {
+	const range = node.ownerDocument.createRange();
+	const tokens = [];
+	for (let start = 0; start < node.length; ) {
+		range.setStart(node, start);
+		let end = start + 1;
+		let limit = node.length;
+		// Grow from the start of the run to avoid repeatedly measuring the
+		// entire remaining paragraph when directions alternate frequently.
+		while (end < limit) {
+			const mid = Math.min(2 * end - start, Math.ceil((end + limit) / 2));
+			range.setEnd(node, mid);
+			if (range.getClientRects().length > 1) limit = mid - 1;
+			else end = mid;
+		}
+
+		range.setEnd(node, end);
+		const rect = range.getBoundingClientRect();
+		let text = node.data.slice(start, end);
+		const matches = () =>
+			Math.abs(ctx.measureText(text).width - rect.width) <= 1 / 64;
+		if (text.endsWith(' ') && !matches()) text = text.trimEnd();
+		let unspaced = false;
+		if (!matches()) {
+			// Chromium can omit letter spacing on digits and punctuation
+			// next to cursive text. Require the unspaced advance to agree.
+			if (!/^[\p{Decimal_Number}\p{Punctuation}]+$/u.test(text)) return null;
+			const spacing = ctx.letterSpacing;
+			ctx.letterSpacing = '0px';
+			unspaced = matches();
+			ctx.letterSpacing = spacing;
+			if (!unspaced) return null;
+		}
+
+		tokens.push({text, rect, mirror: false, unspaced});
+		start = end;
+	}
+
+	return tokens;
+};
+
 const hasOverride = (span: Element) => {
+	let inParagraph = true;
 	for (let box: Element | null = span; box; box = box.parentElement) {
-		if (getComputedStyle(box).unicodeBidi.includes('override')) return true;
+		const {unicodeBidi, display} = getComputedStyle(box);
+		if (unicodeBidi.includes('override')) return true;
+		// A Unicode override can start in a sibling outside this span.
+		// Inspect the enclosing paragraph once, including its inline wrappers.
+		if (inParagraph && display !== 'inline' && display !== 'contents') {
+			if (/[\u202d\u202e]/u.test(box.textContent ?? '')) return true;
+			inParagraph = false;
+		}
 	}
 
 	return false;
@@ -239,7 +292,7 @@ export const drawText = ({
 				const priorDirection = contextToDraw.direction;
 				if (isRTL) contextToDraw.direction = 'rtl';
 				if (fontKerning === 'auto') contextToDraw.fontKerning = 'normal';
-				if (fragments.length === 1 && (!isRTL || !hasOverride(span))) {
+				if (fragments.length === 1 && !hasOverride(span)) {
 					const rect = fragments[0];
 					const metrics = contextToDraw.measureText(caption);
 					// Blink stores layout widths in 1/64 CSS pixel units.
@@ -253,7 +306,10 @@ export const drawText = ({
 					computedStyle.whiteSpace === 'normal' &&
 					!hasOverride(span)
 				) {
-					lines = measureLines(span.firstChild, fragments, contextToDraw);
+					lines =
+						isRTL && /[\p{Script=Latin}\p{Number}]/u.test(caption)
+							? measureBidiRuns(span.firstChild, contextToDraw)
+							: measureLines(span.firstChild, fragments, contextToDraw);
 				}
 
 				// Anchor intact RTL lines to their measured left edge. Reconstructing
@@ -445,9 +501,13 @@ export const drawText = ({
 			const paint = (token: Token, stroke: boolean) => {
 				const x =
 					(isRTL && !lines ? token.rect.right : token.rect.left) - parentRect.x;
+				const unspaced = 'unspaced' in token && token.unspaced;
+				const spacing = unspaced ? contextToDraw.letterSpacing : null;
+				if (unspaced) contextToDraw.letterSpacing = '0px';
 				if (token.mirror) contextToDraw.direction = 'rtl';
 				if (stroke) contextToDraw.strokeText(token.text, x, baseline(token));
 				else contextToDraw.fillText(token.text, x, baseline(token));
+				if (spacing !== null) contextToDraw.letterSpacing = spacing;
 				if (token.mirror) contextToDraw.direction = originalDirection;
 			};
 
