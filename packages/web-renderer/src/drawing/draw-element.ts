@@ -547,7 +547,18 @@ export const drawElement = async ({
 			const y = (region.y + (rotated ? 0 : totalMatrix.f)) * scale;
 			const width = region.width * scale;
 			const height = region.height * scale;
-			if (!scaledBackdrop) return new DOMRect(x, y, width, height);
+			// Inside an enlarged group the layer scale already includes the
+			// transform. Snap both device edges just as for a directly scaled panel.
+			const scaledGroup =
+				chromiumBackdrop &&
+				scale > 1 &&
+				!plane &&
+				totalMatrix.isIdentity &&
+				!bounds &&
+				radius === 0 &&
+				internalState.layoutRoot !== null;
+			if (!scaledBackdrop && !scaledGroup)
+				return new DOMRect(x, y, width, height);
 			return new DOMRect(
 				Math.round(x),
 				Math.round(y),
