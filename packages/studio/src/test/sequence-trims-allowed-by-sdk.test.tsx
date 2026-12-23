@@ -170,9 +170,10 @@ afterAll(() => {
 	}
 });
 
-test(
-	'the codemods accept every trim that getTimelineLayerTrim() allows',
-	() => {
+test.each(['end', 'start'] as const)(
+	'the codemods accept every trim of the %s that getTimelineLayerTrim() allows',
+	(edge) => {
+		cleanup();
 		const scenes = generateScenes(1);
 		const controller = createEditorController();
 		const Composition = () => scenes.map(renderLayer);
@@ -275,7 +276,7 @@ export const Scene = () => {
 							)
 					: [];
 			const trim = getTimelineLayerTrim({
-				edge: 'end',
+				edge,
 				layers,
 				sequences: layers.map(({sequence}) => sequence),
 				draggedNodePathInfo: layer.nodePathInfo,
@@ -330,7 +331,12 @@ export const Scene = () => {
 							),
 						}).changes,
 					);
-					for (const {nodePathInfo, value} of result.propChanges) {
+					for (const {
+						nodePathInfo,
+						key,
+						value,
+						defaultValue,
+					} of result.propChanges) {
 						const {absolutePath, nodePath, sequenceKeys, videoConfigValues} =
 							nodePathInfo.sequenceSubscriptionKey;
 						const readNode = (source: CodemodProject) =>
@@ -343,9 +349,10 @@ export const Scene = () => {
 								videoConfigValues,
 							);
 						const before = readNode(project);
-						expect(readNode(current).durationInFrames).toMatchObject({
+						// The codemod removes a prop that is set to its default.
+						expect(readNode(current)[key]).toMatchObject({
 							status: 'static',
-							codeValue: value,
+							codeValue: value === defaultValue ? undefined : value,
 						});
 						const changedNode = [...nodes.values()].find(
 							(candidate) =>
@@ -353,9 +360,10 @@ export const Scene = () => {
 								candidate.nodePath.join('.') === nodePath.join('.'),
 						);
 						if (changedNode) counts[changedNode.tagName]++;
+						const beforeValue = before[key];
 						if (
-							before.durationInFrames?.status === 'static' &&
-							before.durationInFrames.numericExpression
+							beforeValue?.status === 'static' &&
+							beforeValue.numericExpression
 						) {
 							counts.expression++;
 						}

@@ -39,10 +39,7 @@ import {getSequenceMoveSourceStatus} from '../../helpers/optimistic-effect-proje
 import {isPointerSessionRelease} from '../../helpers/pointer-session';
 import {startThresholdPointerSession} from '../../helpers/start-threshold-pointer-session';
 import {TIMELINE_PADDING} from '../../helpers/timeline-layout';
-import {
-	getCachedMediaDurationInSeconds,
-	getCachedMediaMetadata,
-} from '../../helpers/use-media-metadata';
+import {getCachedMediaDurationInSeconds} from '../../helpers/use-media-metadata';
 import {EditorSnappingContext} from '../../state/editor-snapping';
 import {createCanvasDragPreview} from '../canvas-drag-preview';
 import {
@@ -266,6 +263,26 @@ export type TimelineSequenceLeftEdgeDragTarget = NonNullable<
 	ReturnType<typeof getLeftEdgeDragTargets>
 >[number];
 
+const toSaveSequencePropChanges = (
+	propChanges: TimelineLayerTrimResult['propChanges'],
+) =>
+	propChanges.map(
+		({
+			nodePathInfo: {sequenceSubscriptionKey},
+			key,
+			value,
+			defaultValue,
+			schema,
+		}): SaveSequencePropChange => ({
+			fileName: sequenceSubscriptionKey.absolutePath,
+			nodePath: sequenceSubscriptionKey,
+			fieldKey: key,
+			value,
+			defaultValue: defaultValue === null ? null : JSON.stringify(defaultValue),
+			schema,
+		}),
+	);
+
 const queueStaticDragOverrideIfChanged = ({
 	updates,
 	previousValues,
@@ -307,14 +324,13 @@ export const getTimelineSequenceLeftEdgeDragTargets = ({
 	...options
 }: Omit<
 	Parameters<typeof getLeftEdgeDragTargets>[0],
-	'getMediaDurationInSeconds' | 'getMediaMetadata'
+	'getMediaDurationInSeconds'
 > & {
 	readonly rippleEdit?: boolean;
 }): TimelineSequenceLeftEdgeDragTarget[] | null => {
 	const targets = getLeftEdgeDragTargets({
 		...options,
 		getMediaDurationInSeconds: getCachedMediaDurationInSeconds,
-		getMediaMetadata: getCachedMediaMetadata,
 	});
 	const {
 		draggedNodePathInfo,
@@ -751,7 +767,14 @@ const TimelineSequenceLeftEdgeDragHandleInner: React.FC<{
 		pxPerFrame: number;
 		pointerId: number;
 		selectionInteraction: TimelineSelectionInteraction | null;
+		// Source-only and rolling trims. Empty for the trims of `trim`.
 		targets: readonly TimelineSequenceLeftEdgeDragTarget[];
+		// The start trim of `self-trim` and `head-trim`.
+		trim: {
+			readonly trim: Extract<TimelineLayerTrim, {canTrim: true}>;
+			readonly draggedParentClock: ParentClock;
+			readonly startMoves: boolean;
+		} | null;
 		mode: TimelineSequenceLeftEdgeDragMode;
 	} | null>(null);
 
@@ -802,11 +825,18 @@ const TimelineSequenceLeftEdgeDragHandleInner: React.FC<{
 
 		const {previewServerState: latestServerState} = latestRef.current;
 
-		const changes = getTimelineSequenceLeftEdgeDragChanges({
-			targets: dragState.targets,
-			deltaFrames: dragState.latestDeltaFrames,
-			trimBeforeOnly: dragState.mode === 'source-only',
-		});
+		const changes = dragState.trim
+			? toSaveSequencePropChanges(
+					dragState.trim.trim.getResult({delta: dragState.latestDeltaFrames})
+						.propChanges,
+				)
+			: getTimelineSequenceLeftEdgeDragChanges({
+					targets: dragState.targets,
+					deltaFrames: dragState.latestDeltaFrames,
+					trimBeforeOnly: dragState.mode === 'source-only',
+				});
+		const numberOfTargets =
+			dragState.trim?.trim.nodePathInfos.length ?? dragState.targets.length;
 
 		if (
 			!commit ||
@@ -829,10 +859,10 @@ const TimelineSequenceLeftEdgeDragHandleInner: React.FC<{
 				dragState.mode === 'rolling'
 					? 'Roll edit'
 					: dragState.mode === 'source-only'
-						? dragState.targets.length > 1
+						? numberOfTargets > 1
 							? 'Adjust source start of selected sequences'
 							: 'Adjust source start'
-						: dragState.targets.length > 1
+						: numberOfTargets > 1
 							? 'Resize selected sequences'
 							: 'Resize sequence',
 		});
@@ -901,6 +931,34 @@ const TimelineSequenceLeftEdgeDragHandleInner: React.FC<{
 				? incomingTransitionEnd
 				: latestRef.current.initialEdgeFrame;
 
+			const trimsStart = mode === 'self-trim' || mode === 'head-trim';
+			const getTrim = (statuses: PropStatuses) => {
+				if (!canCalculateDelta || blockedReason !== null) {
+					return null;
+				}
+
+				const trim = getTimelineLayerTrim({
+					edge: 'start',
+					layers: tracks,
+					sequences,
+					draggedNodePathInfo: latestNodePathInfo,
+					selectedItems: latestSelectedItems,
+					compositionDurationInFrames: timelineDurationInFrames,
+					getSourceStatus: ({nodePathInfo: info}) => {
+						const status =
+							statuses[
+								Internals.makeSequencePropsSubscriptionKey(
+									info.sequenceSubscriptionKey,
+								)
+							];
+						return status?.canUpdate ? status : null;
+					},
+					getMediaDurationInSeconds: getCachedMediaDurationInSeconds,
+					getMediaDurationDragLimits: null,
+				});
+				return trim.canTrim ? trim : null;
+			};
+
 			const getTargets = (statuses: PropStatuses) =>
 				canCalculateDelta && blockedReason === null
 					? ((mode === 'rolling'
@@ -940,18 +998,22 @@ const TimelineSequenceLeftEdgeDragHandleInner: React.FC<{
 									propStatuses,
 									overrideIdsToNodePaths,
 									sequences,
-									affectedNodePaths: getTargets(propStatuses).flatMap(
-										(target) =>
-											target.ripplePrevious
-												? target.positionField === null &&
-													target.rollingDuration === null
-													? [target.ripplePrevious.nodePath]
-													: [target.nodePath, target.ripplePrevious.nodePath]
-												: [target.nodePath],
-									),
+									affectedNodePaths: trimsStart
+										? (getTrim(propStatuses)?.nodePathInfos.map(
+												(info) => info.sequenceSubscriptionKey,
+											) ?? [])
+										: getTargets(propStatuses).flatMap((target) =>
+												target.ripplePrevious
+													? target.positionField === null &&
+														target.rollingDuration === null
+														? [target.ripplePrevious.nodePath]
+														: [target.nodePath, target.ripplePrevious.nodePath]
+													: [target.nodePath],
+											),
 								})
 							: propStatuses;
-					const targets = getTargets(preparedPropStatuses);
+					const trim = trimsStart ? getTrim(preparedPropStatuses) : null;
+					const targets = trimsStart ? [] : getTargets(preparedPropStatuses);
 					const draggedKey = stringifySequenceSubscriptionKey(
 						latestNodePathInfo.sequenceSubscriptionKey,
 					);
@@ -961,11 +1023,24 @@ const TimelineSequenceLeftEdgeDragHandleInner: React.FC<{
 								stringifySequenceSubscriptionKey(target.nodePath) ===
 								draggedKey,
 						) ?? (fillTarget ? targets[0] : undefined);
+					const [draggedTrack] = findEditorLayers({
+						layers: tracks,
+						nodePathInfos: [
+							trim?.nodePathInfos.find(
+								(info) =>
+									stringifySequenceSubscriptionKey(
+										info.sequenceSubscriptionKey,
+									) === draggedKey,
+							) ?? null,
+						],
+					});
 					onDragStart(
 						mode,
 						blockedReason === null,
 						blockedReason === null
-							? targets.map((target) => target.nodePath)
+							? trim
+								? trim.nodePathInfos.map((info) => info.sequenceSubscriptionKey)
+								: targets.map((target) => target.nodePath)
 							: [latestNodePathInfo.sequenceSubscriptionKey],
 					);
 
@@ -992,6 +1067,18 @@ const TimelineSequenceLeftEdgeDragHandleInner: React.FC<{
 							? null
 							: selectionInteraction,
 						targets,
+						trim:
+							trim && draggedTrack
+								? {
+										trim,
+										draggedParentClock: getParentClock(
+											draggedTrack,
+											draggedTrack.sequence.from,
+										),
+										// The start of a <Series> or <TransitionSeries> clip stays.
+										startMoves: !isCascadingSequence(draggedTrack.sequence),
+									}
+								: null,
 						mode,
 					};
 					document.body.style.userSelect = 'none';
@@ -1031,13 +1118,18 @@ const TimelineSequenceLeftEdgeDragHandleInner: React.FC<{
 
 						const deltaFrames = Math.round(dx / dragState.pxPerFrame);
 						dragState.latestDeltaFrames = deltaFrames;
+						const result: TimelineLayerTrimResult | null =
+							dragState.trim?.trim.getResult({delta: deltaFrames}) ?? null;
 						if (
 							Math.abs(dx) >= timelineSequenceEdgeDragThresholdPx ||
-							getTimelineSequenceLeftEdgeDragChanges({
-								targets: dragState.targets,
-								deltaFrames,
-								trimBeforeOnly: dragState.mode === 'source-only',
-							}).length > 0
+							(result
+								? result.propChanges
+								: getTimelineSequenceLeftEdgeDragChanges({
+										targets: dragState.targets,
+										deltaFrames,
+										trimBeforeOnly: dragState.mode === 'source-only',
+									})
+							).length > 0
 						) {
 							dragState.didMove = true;
 						}
@@ -1045,7 +1137,7 @@ const TimelineSequenceLeftEdgeDragHandleInner: React.FC<{
 						if (
 							deltaFrames === dragState.lastPreviewDeltaFrames &&
 							(!dragState.didMove ||
-								draggedTarget === undefined ||
+								(result === null && draggedTarget === undefined) ||
 								dragState.lastTooltipDelta !== null)
 						) {
 							return;
@@ -1054,7 +1146,24 @@ const TimelineSequenceLeftEdgeDragHandleInner: React.FC<{
 						dragState.lastPreviewDeltaFrames = deltaFrames;
 
 						const updates: DragOverrideUpdate[] = [];
-						let limitReason: TimelineTrimLimitReason | null = null;
+						let limitReason: TimelineTrimLimitReason | null =
+							result?.limitReasons
+								.map(getVisibleTimelineTrimLimitReason)
+								.find((reason) => reason !== null) ?? null;
+						for (const [index, {nodePathInfo: info, key, value}] of (
+							result?.optimisticValues ?? []
+						).entries()) {
+							queueStaticDragOverrideIfChanged({
+								updates,
+								previousValues: dragState.previousPreviewValues,
+								nodePath: info.sequenceSubscriptionKey,
+								key,
+								value: value.value,
+								initialValue:
+									dragState.trim?.trim.initialValues[index].value.value ?? null,
+							});
+						}
+
 						for (const target of dragState.targets) {
 							if (target.ripplePrevious) {
 								const previous = target.ripplePrevious;
@@ -1197,7 +1306,22 @@ const TimelineSequenceLeftEdgeDragHandleInner: React.FC<{
 							latestRef.current.updateDragOverridesBatch,
 						);
 
-						if (dragState.didMove && draggedTarget) {
+						let tooltipEdge: {
+							readonly appliedDelta: number;
+							readonly edgeDelta: number;
+							readonly edgeClientDelta: number;
+						} | null = null;
+						if (dragState.didMove && result && dragState.trim) {
+							const edgeDelta = dragState.trim.startMoves ? result.delta : 0;
+							tooltipEdge = {
+								appliedDelta: result.delta,
+								edgeDelta,
+								edgeClientDelta: toCompositionDelta(
+									dragState.trim.draggedParentClock,
+									edgeDelta,
+								),
+							};
+						} else if (dragState.didMove && draggedTarget) {
 							const {ripplePrevious} = draggedTarget;
 							let appliedDelta: number;
 							if (ripplePrevious) {
@@ -1252,28 +1376,34 @@ const TimelineSequenceLeftEdgeDragHandleInner: React.FC<{
 									ripplePrevious === null)
 									? 0
 									: appliedDelta;
-							if (
-								dragState.lastTooltipDelta !== appliedDelta ||
-								dragState.lastTooltipReason !== limitReason
-							) {
-								dragState.lastTooltipDelta = appliedDelta;
-								dragState.lastTooltipReason = limitReason;
-								setTrimTooltip({
-									limitReason,
-									deltaFrames: appliedDelta,
-									edgeFrame: initialTimelineEdge + edgeDelta,
-									x:
-										initialEdgeClientX +
-										(fillTarget
-											? edgeDelta
-											: toCompositionDelta(
-													draggedTarget.parentPlaybackRate,
-													edgeDelta,
-												)) *
-											dragState.pxPerFrame,
-									y: initialEdgeClientY,
-								});
-							}
+							tooltipEdge = {
+								appliedDelta,
+								edgeDelta,
+								edgeClientDelta: fillTarget
+									? edgeDelta
+									: toCompositionDelta(
+											draggedTarget.parentPlaybackRate,
+											edgeDelta,
+										),
+							};
+						}
+
+						if (
+							tooltipEdge &&
+							(dragState.lastTooltipDelta !== tooltipEdge.appliedDelta ||
+								dragState.lastTooltipReason !== limitReason)
+						) {
+							dragState.lastTooltipDelta = tooltipEdge.appliedDelta;
+							dragState.lastTooltipReason = limitReason;
+							setTrimTooltip({
+								limitReason,
+								deltaFrames: tooltipEdge.appliedDelta,
+								edgeFrame: initialTimelineEdge + tooltipEdge.edgeDelta,
+								x:
+									initialEdgeClientX +
+									tooltipEdge.edgeClientDelta * dragState.pxPerFrame,
+								y: initialEdgeClientY,
+							});
 						}
 					};
 
@@ -2064,25 +2194,9 @@ const TimelineSequenceRightEdgeDragHandleInner: React.FC<{
 
 		const {previewServerState: latestServerState} = latestRef.current;
 
-		const changes = (
+		const changes = toSaveSequencePropChanges(
 			dragState.trim?.trim.getResult({delta: dragState.latestDeltaFrames})
-				.propChanges ?? []
-		).map(
-			({
-				nodePathInfo: {sequenceSubscriptionKey},
-				key,
-				value,
-				defaultValue,
-				schema,
-			}): SaveSequencePropChange => ({
-				fileName: sequenceSubscriptionKey.absolutePath,
-				nodePath: sequenceSubscriptionKey,
-				fieldKey: key,
-				value,
-				defaultValue:
-					defaultValue === null ? null : JSON.stringify(defaultValue),
-				schema,
-			}),
+				.propChanges ?? [],
 		);
 
 		if (

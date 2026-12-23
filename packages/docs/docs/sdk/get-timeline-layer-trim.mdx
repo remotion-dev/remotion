@@ -6,7 +6,12 @@ crumb: '@remotion/sdk'
 
 # getTimelineLayerTrim()
 
-Calculates how the end of [layers](/docs/sdk/layers) moves when it is dragged in the timeline. Returns how far the end can go and why it stops, the values to preview while dragging, and the changes of the `durationInFrames` props.
+Calculates how the start or the end of [layers](/docs/sdk/layers) moves when it is dragged in the timeline. Returns how far the edge can go and why it stops, the values to preview while dragging, and the changes of the props.
+
+| Edge    | Props that change                                                                                                                                                          |
+| ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `end`   | `durationInFrames`                                                                                                                                                         |
+| `start` | `from`, `durationInFrames` and `trimBefore`. A [`<Series.Sequence>`](/docs/series) or a [`<TransitionSeries.Sequence>`](/docs/transitions/transitionseries) has no `from`. |
 
 :::warning
 
@@ -16,7 +21,7 @@ _Experimental API_: This package is not stable. Its public API may change withou
 
 Call it once when a drag starts.
 
-```ts twoslash title="start-trim.ts"
+```ts twoslash title="begin-trim.ts"
 // @moduleResolution: bundler
 import type {CodemodProject} from '@remotion/codemods';
 import type {EditorController, EditorSelectionItem, SequenceNodePathInfo} from '@remotion/sdk';
@@ -27,7 +32,8 @@ declare const mediaDurations: Map<string, number>;
 import {getNodeProps} from '@remotion/codemods';
 import {getTimelineLayerTrim} from '@remotion/sdk';
 
-export const startTrim = (
+export const beginTrim = (
+  edge: 'start' | 'end',
   draggedNodePathInfo: SequenceNodePathInfo,
   selectedItems: readonly EditorSelectionItem[],
   compositionDurationInFrames: number,
@@ -35,7 +41,7 @@ export const startTrim = (
   const project = getProject();
 
   return getTimelineLayerTrim({
-    edge: 'end',
+    edge,
     layers: controller.layers.getSnapshot(),
     sequences: controller.layers.getSequences(),
     draggedNodePathInfo,
@@ -119,7 +125,7 @@ An object with the following properties:
 
 ### edge
 
-The edge that is dragged. Only `'end'` is supported.
+The edge that is dragged: `'start'` or `'end'`.
 
 ### layers
 
@@ -131,17 +137,17 @@ The mounted sequences, as returned by [`controller.layers.getSequences()`](/docs
 
 ### draggedNodePathInfo
 
-The `nodePathInfo` of the layer whose end the user drags.
+The `nodePathInfo` of the layer whose edge the user drags.
 
 ### selectedItems
 
-The selected items, for example from [`useEditorSelection()`](/docs/sdk/use-editor-selection). If the dragged layer is one of them, the ends of all selected layers move together. Otherwise, only the dragged layer is trimmed.
+The selected items, for example from [`useEditorSelection()`](/docs/sdk/use-editor-selection). If the dragged layer is one of them, the same edge of all selected layers moves. Otherwise, only the dragged layer is trimmed. The start of a [`<Series.Sequence>`](/docs/series) or a [`<TransitionSeries.Sequence>`](/docs/transitions/transitionseries) is always trimmed alone.
 
 A selected layer that is nested in another selected layer is trimmed as well.
 
 ### compositionDurationInFrames
 
-The duration of the composition. The end of a layer cannot go past it.
+The duration of the composition. The end of a layer cannot go past it, and the start cannot go before the start of the composition.
 
 ### getSourceStatus
 
@@ -165,7 +171,7 @@ A function that is called with the `src` of a video or audio layer. Return the d
 
 ### getMediaDurationDragLimits
 
-A function that returns the length of a video or audio layer and how far its end can go, or `null` to trim video and audio like other layers.
+Only used for the end. A function that returns the length of a video or audio layer and how far its end can go, or `null` to trim video and audio like other layers.
 
 The function is called with the `nodePathInfo` of a video or audio layer that does not loop. Return an object with `initialDuration` and `maximumDuration`, both in frames of the composition, or `null` if they are not known yet. Then the layers cannot be trimmed, and [`reason`](#reason) is `unknown-media-duration`.
 
@@ -179,11 +185,11 @@ Whether the layers can be trimmed. If one of several selected layers cannot be t
 
 ### nodePathInfos
 
-Only set if `canTrim` is `true`. The `nodePathInfo` of every JSX element whose `durationInFrames` prop changes. If several trimmed layers come from the same JSX element, the array lists that element once, and the first selected one is trimmed.
+Only set if `canTrim` is `true`. The `nodePathInfo` of every JSX element whose props change. If several trimmed layers come from the same JSX element, the array lists that element once, and the first selected one is trimmed.
 
 ### initialValues
 
-Only set if `canTrim` is `true`. The values of `durationInFrames` when the trim starts, in the same order as [`optimisticValues`](#optimisticvalues).
+Only set if `canTrim` is `true`. The values of the props when the trim starts, in the same order as [`optimisticValues`](#optimisticvalues).
 
 ### getResult()
 
@@ -191,7 +197,7 @@ Only set if `canTrim` is `true`. Calculates the result of the drag for one posit
 
 #### delta
 
-How far the end of the dragged layer should move, in frames of the composition. Pass a rounded value, for example `Math.round(pixels / pixelsPerFrame)`. Every trimmed layer converts it to the speed of its enclosing layers.
+How far the dragged edge should move, in frames of the composition. Pass a rounded value, for example `Math.round(pixels / pixelsPerFrame)`. Every trimmed layer converts it to the speed of its enclosing layers.
 
 Returns a [`TimelineLayerTrimResult`](#timelinelayertrimresult).
 
@@ -205,12 +211,16 @@ Only set if `canTrim` is `false`. A code that says why the layers cannot be trim
 | `not-linked-to-source`   | A layer is not in `layers`, is not [linked to its source code](/docs/sdk/source-mapping), or its `sequence.controls` is `null`.                                                     |
 | `track-container`        | A layer is a [`<Track>`](/docs/track).                                                                                                                                              |
 | `inside-series`          | A layer is inside a [`<Series>`](/docs/series) or a [`<TransitionSeries>`](/docs/transitions/transitionseries) and is not a `<Series.Sequence>` or a `<TransitionSeries.Sequence>`. |
-| `looped`                 | A layer loops.                                                                                                                                                                      |
+| `looped`                 | A layer loops. Only for the end.                                                                                                                                                    |
 | `unsupported-layer-type` | A layer is not a sequence, an image, a video or an audio layer.                                                                                                                     |
 | `source-unknown`         | `getSourceStatus()` returned `null` for a layer.                                                                                                                                    |
+| `no-from-prop`           | The returned `props` have no status for `from`. Only for the start, and not for a `<Series.Sequence>` or a `<TransitionSeries.Sequence>`.                                           |
+| `from-not-static`        | `from` is computed or has keyframes in the source code. The user has to edit the code. Only for the start, and not for a `<Series.Sequence>` or a `<TransitionSeries.Sequence>`.    |
 | `no-duration-prop`       | The returned `props` have no status for `durationInFrames`, for example because the component does not have this prop.                                                              |
 | `duration-not-static`    | `durationInFrames` is computed or has keyframes in the source code. The user has to edit the code.                                                                                  |
-| `unknown-media-duration` | [`getMediaDurationDragLimits()`](#getmediadurationdraglimits) returned `null` for a video or audio layer.                                                                           |
+| `no-trim-before-prop`    | The returned `props` have no status for `trimBefore`. Only for the start.                                                                                                           |
+| `trim-before-not-static` | `trimBefore` is computed or has keyframes in the source code. The user has to edit the code. Only for the start.                                                                    |
+| `unknown-media-duration` | [`getMediaDurationDragLimits()`](#getmediadurationdraglimits) returned `null` for a video or audio layer. Only for the end.                                                         |
 
 ### nodePathInfo
 
@@ -222,19 +232,21 @@ The object returned by [`getResult()`](#getresult). It only contains plain data 
 
 ### delta
 
-How far the end of the dragged layer moves, in frames of the composition, after the limits.
+How far the dragged edge moves, in frames of the composition, after the limits.
+
+The start of a [`<Series.Sequence>`](/docs/series) or a [`<TransitionSeries.Sequence>`](/docs/transitions/transitionseries) stays where it is when it is trimmed, and the clips after it move. Then `delta` is how far its content moves.
 
 ### snapFrame
 
-The frame of the composition where the end of the dragged layer is, if it stopped at the end of its content, for example to show a line there. Otherwise `null`.
+The frame of the composition where the end of the dragged layer is, if it stopped at the end of its content, for example to show a line there. Otherwise `null`. Always `null` for the start.
 
 ### limitReasons
 
-Why the trimmed layers stop, in the order of `optimisticValues`. A layer that is at its shortest adds the reason of its minimum, a layer that is at its longest adds the reason of its maximum. Empty if no layer is at a limit.
+Why the trimmed layers stop, in the order of `nodePathInfos`. At the end, a layer that is at its shortest adds the reason of its minimum, and a layer that is at its longest adds the reason of its maximum. At the start, every layer that is at a limit adds one reason. Empty if no layer is at a limit.
 
 The codes are not meant to be shown to users. The type of the codes is exported as `TimelineTrimLimitReason`.
 
-| Code                  | The end stops because of                                                                                               |
+| Code                  | The edge stops because of                                                                                              |
 | --------------------- | ---------------------------------------------------------------------------------------------------------------------- |
 | `minimum-duration`    | One frame of the layer has to stay visible.                                                                            |
 | `keyframe-constraint` | A keyframe of a nested layer depends on the duration, see [`durationDependentKeyframes`](#durationdependentkeyframes). |
@@ -251,11 +263,11 @@ The codes are not meant to be shown to users. The type of the codes is exported 
 
 ### optimisticValues
 
-The values of `durationInFrames` to show while dragging, one for each item of `nodePathInfos`. Pass each of them to [`controller.optimisticValues.set()`](/docs/sdk/create-editor-controller#optimisticvalues). Contains the values also if `delta` is `0`, so that they replace the previous ones.
+The values of the props to show while dragging: for each item of `nodePathInfos`, one value for each prop that the edge changes (see the [table above](#gettimelinelayertrim)). Pass each of them to [`controller.optimisticValues.set()`](/docs/sdk/create-editor-controller#optimisticvalues). Contains the values also if `delta` is `0`, so that they replace the previous ones.
 
 ### propChanges
 
-The changes of the `durationInFrames` props: `EditorSequencePropChange` objects with `type: 'static'`. Pass them to [`updateMultipleNodeProps()`](/docs/codemods/update-multiple-node-props). Only contains the layers whose duration changes.
+The changes of the props: `EditorSequencePropChange` objects with `type: 'static'`. Pass them to [`updateMultipleNodeProps()`](/docs/codemods/update-multiple-node-props). Only contains the props that change. If a prop changes to its default, for example `trimBefore` to `0`, `updateMultipleNodeProps()` removes it.
 
 ## Compatibility
 

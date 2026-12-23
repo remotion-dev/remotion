@@ -15,13 +15,13 @@ _Experimental API_: The SDK packages are not stable. Their public API may change
 
 ## What each gesture changes
 
-| Gesture              | Props that change                                                         |
-| -------------------- | ------------------------------------------------------------------------- |
-| Move a layer in time | `from`                                                                    |
-| Trim the end         | `durationInFrames`                                                        |
-| Trim the start       | `from` and `durationInFrames`, and `trimBefore` of a video or audio layer |
+| Gesture              | Props that change                           |
+| -------------------- | ------------------------------------------- |
+| Move a layer in time | `from`                                      |
+| Trim the end         | `durationInFrames`                          |
+| Trim the start       | `from`, `durationInFrames` and `trimBefore` |
 
-At regular speed, trimming the start of a video by 10 frames adds 10 to `from` and to `trimBefore`, and subtracts 10 from `durationInFrames`. The video then starts later and skips the part that was trimmed away.
+At regular speed, trimming the start of a layer by 10 frames adds 10 to `from` and to `trimBefore`, and subtracts 10 from `durationInFrames`. The layer then starts later and skips the part that was trimmed away. A [`<Series.Sequence>`](/docs/series) or a [`<TransitionSeries.Sequence>`](/docs/transitions/transitionseries) has no `from`: trimming its start changes `durationInFrames` and `trimBefore`, and the clips after it move.
 
 ## Previewing and saving a move
 
@@ -114,9 +114,7 @@ export const saveMove = async (result: TimelineLayerMoveResult) => {
 
 ## Previewing and saving a trim
 
-To trim the end, call [`getTimelineLayerTrim()`](/docs/sdk/get-timeline-layer-trim) when a drag starts. Like `getTimelineLayerMove()`, it returns whether the layers can be trimmed, and a function that calculates the limited values to preview and the changes to save for every position of the pointer. [Its page](/docs/sdk/get-timeline-layer-trim) shows how to preview and save them.
-
-To trim the start, preview each prop of the table above with [`controller.optimisticValues.set()`](/docs/sdk/optimistic-updates), and save them with [`updateNodeProps()`](/docs/codemods/update-node-props). Pass all props of one gesture in one `updates` array, so that it is one change of the source code. [Editing properties](/docs/sdk/editing-properties#step-2-read-the-current-value) shows how to read the current value of a prop.
+To trim the start or the end, call [`getTimelineLayerTrim()`](/docs/sdk/get-timeline-layer-trim) with the dragged `edge` when a drag starts. Like `getTimelineLayerMove()`, it returns whether the layers can be trimmed, and a function that calculates the limited values to preview and the changes to save for every position of the pointer. [Its page](/docs/sdk/get-timeline-layer-trim) shows how to preview and save them.
 
 ## Layers that cannot be moved or trimmed
 
@@ -130,7 +128,7 @@ To trim the start, preview each prop of the table above with [`controller.optimi
 
 ## Limits
 
-[`getTimelineLayerMove()`](/docs/sdk/get-timeline-layer-move) and [`getTimelineLayerTrim()`](/docs/sdk/get-timeline-layer-trim) keep moved and trimmed layers inside their limits. For other changes of the timing, such as trimming the start, [`getEditorSequenceTimingLimits()`](/docs/sdk/get-editor-sequence-timing-limits) returns the lowest allowed `from`, the shortest allowed duration, and the allowed range of `trimBefore` and of `trimAfter`. Limit the values of the gesture to them before previewing and saving them.
+[`getTimelineLayerMove()`](/docs/sdk/get-timeline-layer-move) and [`getTimelineLayerTrim()`](/docs/sdk/get-timeline-layer-trim) keep moved and trimmed layers inside their limits. For other changes of the timing, such as a duration that the user types into a field, [`getEditorSequenceTimingLimits()`](/docs/sdk/get-editor-sequence-timing-limits) returns the lowest allowed `from`, the shortest allowed duration, and the allowed range of `trimBefore` and of `trimAfter`. Limit the values of the gesture to them before previewing and saving them.
 
 | Limit                               | How it is known                                                                                                          |
 | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
@@ -175,7 +173,7 @@ export const getDurationProp = (track: EditorLayer, duration: number, compositio
 
 ### Trimming a clip with variable playback speed {#trimming-a-speed-ramp}
 
-Capture the [timing limits](/docs/sdk/get-editor-sequence-timing-limits) when the user starts dragging. To trim the start of a clip, convert both ends of the gesture into frames of its parent. Then calculate the skipped source frames and the new source duration separately. After the trim, the [`playbackRate` callback](/docs/speed-ramps) starts at local frame 0.
+`getTimelineLayerTrim()` already converts a drag for clips with a variable playback speed. To calculate a trim of the start yourself, capture the [timing limits](/docs/sdk/get-editor-sequence-timing-limits) when the user starts dragging. To trim the start of a clip, convert both ends of the gesture into frames of its parent. Then calculate the skipped source frames and the new source duration separately. After the trim, the [`playbackRate` callback](/docs/speed-ramps) starts at local frame 0.
 
 For example, if a clip plays at 1× for four frames and 2× for the next four, it covers 12 source frames. Trimming the first two frames skips two source frames. The remaining six frames play at 1× for four frames and 2× for two frames, covering eight source frames.
 

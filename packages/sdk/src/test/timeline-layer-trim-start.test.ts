@@ -10,12 +10,15 @@ import {
 	type TSequence,
 } from 'remotion';
 import type {SequenceNodePathInfo} from '../get-timeline-sequence-sort-key';
-import {EditorInternals} from '../index';
 import {
-	getTimelineSequenceLeftEdgeDragChanges,
-	getTimelineSequenceLeftEdgeDragTargets,
-	getTimelineSequenceLeftEdgeDragValues,
-} from '../timeline-layer-trim';
+	EditorInternals,
+	getEditorSequenceActions,
+	getTimelineLayerTrim,
+	type TimelineLayerTrim,
+} from '../index';
+import type {EditorSelectionItem} from '../selection';
+import {getTimelineLayerTrimStartReason} from '../sequence-actions';
+import {getTimelineSequenceLeftEdgeDragValues} from '../timeline-layer-trim';
 
 const makeRuntimeValueStore = (
 	snapshot: Readonly<Record<string, unknown>>,
@@ -169,8 +172,97 @@ const makeLeftEdgePropStatuses = (
 	return propStatuses;
 };
 
-test('Left edge trim preserves a recent right edge trim in the child clock', () => {
-	const calculate = EditorInternals.createTimelineCalculator();
+// Passes the statuses the way Studio does.
+const trimStart = ({
+	dragged,
+	selectedItems,
+	sequences,
+	overrideIdsToNodePaths,
+	propStatuses,
+	compositionDurationInFrames = Infinity,
+}: {
+	readonly dragged: SequenceNodePathInfo;
+	readonly selectedItems: readonly EditorSelectionItem[];
+	readonly sequences: TSequence[];
+	readonly overrideIdsToNodePaths: Record<string, SequencePropsSubscriptionKey>;
+	readonly propStatuses: PropStatuses;
+	readonly compositionDurationInFrames?: number;
+}): TimelineLayerTrim =>
+	getTimelineLayerTrim({
+		edge: 'start',
+		layers: EditorInternals.createTimelineCalculator()({
+			sequences,
+			overrideIdsToNodePaths,
+		}).tracks,
+		sequences,
+		draggedNodePathInfo: dragged,
+		selectedItems,
+		compositionDurationInFrames,
+		getSourceStatus: ({nodePathInfo}) => {
+			const status =
+				propStatuses[
+					Internals.makeSequencePropsSubscriptionKey(
+						nodePathInfo.sequenceSubscriptionKey,
+					)
+				];
+			return status?.canUpdate ? status : null;
+		},
+		getMediaDurationInSeconds: () => null,
+		getMediaDurationDragLimits: null,
+	});
+
+const canTrim = (trim: TimelineLayerTrim) => {
+	if (!trim.canTrim) {
+		throw new Error(`Expected a trim, got ${trim.reason}`);
+	}
+
+	return trim;
+};
+
+const changes = (trim: TimelineLayerTrim, delta: number) =>
+	canTrim(trim)
+		.getResult({delta})
+		.propChanges.map(({key, value}) => [key, value]);
+
+const valuesOf = (trim: TimelineLayerTrim, delta: number) =>
+	canTrim(trim)
+		.getResult({delta})
+		.optimisticValues.map(({key, value}) => [key, value.value]);
+
+const twoSequences = (schema: InteractivitySchema) => {
+	const first = makeNodePathInfo(['body', 0], []);
+	const second = makeNodePathInfo(['body', 1], []);
+	return {
+		first,
+		second,
+		sequences: [
+			makeTimelineSequence({
+				schema,
+				id: 'first',
+				overrideId: 'first',
+				duration: 40,
+				from: 5,
+			}),
+			makeTimelineSequence({
+				schema,
+				id: 'second',
+				overrideId: 'second',
+				duration: 15,
+				from: 10,
+			}),
+		],
+		overrideIdsToNodePaths: {
+			first: first.sequenceSubscriptionKey,
+			second: second.sequenceSubscriptionKey,
+		},
+		selectedItems: [
+			{type: 'sequence' as const, nodePathInfo: first},
+			{type: 'sequence' as const, nodePathInfo: second},
+		],
+	};
+};
+
+test('trims the start in the child clock after a recent end trim', () => {
 	const nodePathInfo = makeNodePathInfo(['body', 0], []);
 	const nodePath = nodePathInfo.sequenceSubscriptionKey;
 	const sequence = makeTimelineSequence({
@@ -184,25 +276,18 @@ test('Left edge trim preserves a recent right edge trim in the child clock', () 
 			trimBefore: 4,
 		},
 	});
-	const sequences = [sequence];
-	const targets = getTimelineSequenceLeftEdgeDragTargets({
-		draggedNodePathInfo: nodePathInfo,
-		selectedItems: [{type: 'sequence', nodePathInfo}],
-		sequences,
-		tracks: calculate({
-			sequences,
-			overrideIdsToNodePaths: {override: nodePath},
-		}).tracks,
-		propStatuses: makeLeftEdgePropStatuses([nodePath], true, true, [16]),
-		getMediaDurationInSeconds: () => null,
-		getMediaMetadata: () => null,
-	});
 
 	expect(
-		getTimelineSequenceLeftEdgeDragChanges({
-			targets: targets ?? [],
-			deltaFrames: 2,
-		}).map((change) => [change.fieldKey, change.value]),
+		changes(
+			trimStart({
+				dragged: nodePathInfo,
+				selectedItems: [{type: 'sequence', nodePathInfo}],
+				sequences: [sequence],
+				overrideIdsToNodePaths: {override: nodePath},
+				propStatuses: makeLeftEdgePropStatuses([nodePath], true, true, [16]),
+			}),
+			2,
+		),
 	).toEqual([
 		['from', 2],
 		['durationInFrames', 12],
@@ -210,8 +295,7 @@ test('Left edge trim preserves a recent right edge trim in the child clock', () 
 	]);
 });
 
-test('Timeline left edge drag adjusts from, duration and trimBefore for selected sequences', () => {
-	const calculate = EditorInternals.createTimelineCalculator();
+test('changes from, durationInFrames and trimBefore of selected layers', () => {
 	const schema = {} satisfies InteractivitySchema;
 	const firstNodePathInfo = makeNodePathInfo(['body', 0], []);
 	const secondNodePathInfo = makeNodePathInfo(['body', 1], []);
@@ -232,20 +316,17 @@ test('Timeline left edge drag adjusts from, duration and trimBefore for selected
 			type: 'image',
 		}),
 	];
-	const targets = getTimelineSequenceLeftEdgeDragTargets({
-		draggedNodePathInfo: firstNodePathInfo,
+	const trim = trimStart({
+		dragged: firstNodePathInfo,
 		selectedItems: [
 			{type: 'sequence', nodePathInfo: firstNodePathInfo},
 			{type: 'sequence', nodePathInfo: secondNodePathInfo},
 		],
 		sequences,
-		tracks: calculate({
-			sequences,
-			overrideIdsToNodePaths: {
-				first: firstNodePathInfo.sequenceSubscriptionKey,
-				second: secondNodePathInfo.sequenceSubscriptionKey,
-			},
-		}).tracks,
+		overrideIdsToNodePaths: {
+			first: firstNodePathInfo.sequenceSubscriptionKey,
+			second: secondNodePathInfo.sequenceSubscriptionKey,
+		},
 		propStatuses: makeLeftEdgePropStatuses(
 			[
 				firstNodePathInfo.sequenceSubscriptionKey,
@@ -253,16 +334,9 @@ test('Timeline left edge drag adjusts from, duration and trimBefore for selected
 			],
 			true,
 		),
-		getMediaDurationInSeconds: () => null,
-		getMediaMetadata: () => null,
 	});
 
-	expect(
-		getTimelineSequenceLeftEdgeDragChanges({
-			targets: targets ?? [],
-			deltaFrames: 6,
-		}).map((change) => [change.fieldKey, change.value]),
-	).toEqual([
+	expect(changes(trim, 6)).toEqual([
 		['from', 11],
 		['durationInFrames', 34],
 		['trimBefore', 6],
@@ -270,6 +344,12 @@ test('Timeline left edge drag adjusts from, duration and trimBefore for selected
 		['durationInFrames', 9],
 		['trimBefore', 6],
 	]);
+	expect(canTrim(trim).getResult({delta: 6}).delta).toBe(6);
+	expect(
+		canTrim(trim)
+			.getResult({delta: 6})
+			.propChanges.map((c) => c.defaultValue),
+	).toEqual([0, null, 0, 0, null, 0]);
 });
 
 test.each([
@@ -277,7 +357,7 @@ test.each([
 	{durationInFrames: 465, from: 33, parentRate: 1, childRate: 1},
 	{durationInFrames: 232.5, from: 33, parentRate: 2, childRate: 0.5},
 ])(
-	'left edge trimming uses the visible start of a clipped child: %j',
+	'trims from the visible start of a clipped child: %j',
 	({durationInFrames, from, parentRate, childRate}) => {
 		const calculate = EditorInternals.createTimelineCalculator();
 		const schema = {} satisfies InteractivitySchema;
@@ -306,34 +386,27 @@ test.each([
 		const overrideIdsToNodePaths = {
 			override: nodePathInfo.sequenceSubscriptionKey,
 		};
-		const targets = getTimelineSequenceLeftEdgeDragTargets({
-			draggedNodePathInfo: nodePathInfo,
-			selectedItems: [{type: 'sequence', nodePathInfo}],
-			sequences,
-			tracks: calculate({
+		const result = canTrim(
+			trimStart({
+				dragged: nodePathInfo,
+				selectedItems: [{type: 'sequence', nodePathInfo}],
 				sequences,
 				overrideIdsToNodePaths,
-			}).tracks,
-			propStatuses: makeLeftEdgePropStatuses(
-				[nodePathInfo.sequenceSubscriptionKey],
-				true,
-				true,
-				[durationInFrames ?? undefined],
-			),
-			getMediaDurationInSeconds: () => null,
-			getMediaMetadata: () => null,
-		});
-		const changes = getTimelineSequenceLeftEdgeDragChanges({
-			targets: targets ?? [],
-			deltaFrames: 6,
-		});
+				propStatuses: makeLeftEdgePropStatuses(
+					[nodePathInfo.sequenceSubscriptionKey],
+					true,
+					true,
+					[durationInFrames ?? undefined],
+				),
+			}),
+		).getResult({delta: 6});
 		const values = Object.fromEntries(
-			changes.map((change) => {
+			result.propChanges.map((change) => {
 				if (typeof change.value !== 'number') {
 					throw new Error('Expected numeric trim values');
 				}
 
-				return [change.fieldKey, change.value] as const;
+				return [change.key, change.value] as const;
 			}),
 		);
 		expect(values).toEqual({
@@ -341,6 +414,7 @@ test.each([
 			durationInFrames: (129 - 6 * parentRate) * childRate,
 			trimBefore: (369 + 6 * parentRate) * childRate,
 		});
+		expect(result.delta).toBe(6);
 		const {tracks} = calculate({
 			sequences: [
 				sequences[0],
@@ -360,138 +434,74 @@ test.each([
 	},
 );
 
-test('TransitionSeries.Sequence self-trim changes its duration and trimBefore', () => {
-	const calculate = EditorInternals.createTimelineCalculator();
-	const schema = {} satisfies InteractivitySchema;
-	const nodePathInfo = makeNodePathInfo(['body', 0], []);
-	const subscriptionKey = nodePathInfo.sequenceSubscriptionKey;
-	const sequences = [
-		makeTimelineSequence({
-			schema,
-			componentIdentity: 'dev.remotion.transitions.TransitionSeries.Sequence',
-			duration: 40,
-			from: 12,
-			isInsideSeries: true,
-			trimBefore: 3,
-		}),
-	];
-	const targets = getTimelineSequenceLeftEdgeDragTargets({
-		draggedNodePathInfo: nodePathInfo,
-		selectedItems: [{type: 'sequence', nodePathInfo}],
-		sequences,
-		tracks: calculate({
-			sequences,
-			overrideIdsToNodePaths: {
-				override: subscriptionKey,
+const makeCascadingStatuses = (
+	subscriptionKey: SequencePropsSubscriptionKey,
+) => ({
+	[Internals.makeSequencePropsSubscriptionKey(subscriptionKey)]: {
+		durationDependentKeyframes: null,
+		effectsSource: 'editable' as const,
+		canUpdate: true as const,
+		props: {
+			durationInFrames: {
+				status: 'static' as const,
+				keyframeDisplayOffsetAdjustment: null,
+				codeValue: 40,
 			},
-		}).tracks,
-		propStatuses: {
-			[Internals.makeSequencePropsSubscriptionKey(subscriptionKey)]: {
-				durationDependentKeyframes: null,
-				effectsSource: 'editable',
-				canUpdate: true,
-				props: {
-					durationInFrames: {
-						status: 'static',
-						keyframeDisplayOffsetAdjustment: null,
-						codeValue: 40,
-					},
-					trimBefore: {
-						status: 'static',
-						keyframeDisplayOffsetAdjustment: null,
-						codeValue: 3,
-					},
-				},
-				effects: [],
+			trimBefore: {
+				status: 'static' as const,
+				keyframeDisplayOffsetAdjustment: null,
+				codeValue: 3,
 			},
 		},
-		getMediaDurationInSeconds: () => null,
-		getMediaMetadata: () => null,
-	});
-
-	expect(targets?.[0]).toMatchObject({
-		initialDuration: 40,
-		initialFrom: 0,
-		initialTrimBefore: 3,
-		positionField: null,
-	});
-	expect(
-		getTimelineSequenceLeftEdgeDragChanges({
-			targets: targets ?? [],
-			deltaFrames: 6,
-		}).map((change) => [change.fieldKey, change.value]),
-	).toEqual([
-		['durationInFrames', 34],
-		['trimBefore', 9],
-	]);
+		effects: [],
+	},
 });
 
-test('Series.Sequence self-trim changes its duration and trimBefore', () => {
-	const calculate = EditorInternals.createTimelineCalculator();
-	const schema = {} satisfies InteractivitySchema;
-	const nodePathInfo = makeNodePathInfo(['body', 0], []);
-	const subscriptionKey = nodePathInfo.sequenceSubscriptionKey;
-	const sequences = [
-		makeTimelineSequence({
-			schema,
-			componentIdentity: 'dev.remotion.remotion.Series.Sequence',
-			duration: 40,
-			from: 12,
-			isInsideSeries: true,
-			trimBefore: 3,
-		}),
-	];
-	const targets = getTimelineSequenceLeftEdgeDragTargets({
-		draggedNodePathInfo: nodePathInfo,
-		selectedItems: [{type: 'sequence', nodePathInfo}],
-		sequences,
-		tracks: calculate({
-			sequences,
-			overrideIdsToNodePaths: {
-				override: subscriptionKey,
-			},
-		}).tracks,
-		propStatuses: {
-			[Internals.makeSequencePropsSubscriptionKey(subscriptionKey)]: {
-				durationDependentKeyframes: null,
-				effectsSource: 'editable',
-				canUpdate: true,
-				props: {
-					durationInFrames: {
-						status: 'static',
-						keyframeDisplayOffsetAdjustment: null,
-						codeValue: 40,
-					},
-					trimBefore: {
-						status: 'static',
-						keyframeDisplayOffsetAdjustment: null,
-						codeValue: 3,
-					},
-				},
-				effects: [],
-			},
-		},
-		getMediaDurationInSeconds: () => null,
-		getMediaMetadata: () => null,
-	});
+test.each([
+	'dev.remotion.transitions.TransitionSeries.Sequence',
+	'dev.remotion.remotion.Series.Sequence',
+])(
+	'a %s changes its duration and trimBefore, not from',
+	(componentIdentity) => {
+		const nodePathInfo = makeNodePathInfo(['body', 0], []);
+		const subscriptionKey = nodePathInfo.sequenceSubscriptionKey;
+		const trim = canTrim(
+			trimStart({
+				dragged: nodePathInfo,
+				selectedItems: [{type: 'sequence', nodePathInfo}],
+				sequences: [
+					makeTimelineSequence({
+						schema: {},
+						componentIdentity,
+						duration: 40,
+						from: 12,
+						isInsideSeries: true,
+						trimBefore: 3,
+					}),
+				],
+				overrideIdsToNodePaths: {override: subscriptionKey},
+				propStatuses: makeCascadingStatuses(subscriptionKey),
+			}),
+		);
 
-	expect(targets?.[0]).toMatchObject({
-		initialDuration: 40,
-		initialFrom: 0,
-		initialTrimBefore: 3,
-		minimumDuration: 1,
-		positionField: null,
-	});
-	expect(
-		getTimelineSequenceLeftEdgeDragChanges({
-			targets: targets ?? [],
-			deltaFrames: 6,
-		}).map((change) => [change.fieldKey, change.value]),
-	).toEqual([
-		['durationInFrames', 34],
-		['trimBefore', 9],
-	]);
-});
+		expect(
+			trim.initialValues.map(({key, value}) => [key, value.value]),
+		).toEqual([
+			['durationInFrames', 40],
+			['trimBefore', 3],
+		]);
+		expect(changes(trim, 6)).toEqual([
+			['durationInFrames', 34],
+			['trimBefore', 9],
+		]);
+		// The start of the clip stays; its content moves.
+		expect(trim.getResult({delta: 6}).delta).toBe(6);
+		expect(trim.getResult({delta: 1000})).toMatchObject({
+			delta: 39,
+			limitReasons: ['minimum-duration'],
+		});
+	},
+);
 
 test('Timeline left edge drag clamps trimBefore to the visible range', () => {
 	expect(
@@ -522,8 +532,7 @@ test('Timeline left edge drag clamps trimBefore to the visible range', () => {
 	});
 });
 
-test('Timeline left edge drag scales media trimBefore by the runtime playbackRate', () => {
-	const calculate = EditorInternals.createTimelineCalculator();
+test('scales trimBefore of media and animated images by their playbackRate', () => {
 	const schema = {} satisfies InteractivitySchema;
 	const cases = [
 		{componentIdentity: 'dev.remotion.media.Video', type: 'video'},
@@ -537,38 +546,35 @@ test('Timeline left edge drag scales media trimBefore by the runtime playbackRat
 
 	for (const [index, testCase] of cases.entries()) {
 		const nodePathInfo = makeNodePathInfo(['body', index], []);
-		const sequences = [
-			makeTimelineSequence({
-				schema,
-				componentIdentity: testCase.componentIdentity,
-				currentRuntimeValueDotNotation: {playbackRate: 2},
-				type: testCase.type,
-			}),
-		];
-		const targets = getTimelineSequenceLeftEdgeDragTargets({
-			draggedNodePathInfo: nodePathInfo,
+		const trim = trimStart({
+			dragged: nodePathInfo,
 			selectedItems: [{type: 'sequence', nodePathInfo}],
-			sequences,
-			tracks: calculate({
-				sequences,
-				overrideIdsToNodePaths: {
-					override: nodePathInfo.sequenceSubscriptionKey,
-				},
-			}).tracks,
+			sequences: [
+				makeTimelineSequence({
+					schema,
+					componentIdentity: testCase.componentIdentity,
+					currentRuntimeValueDotNotation: {playbackRate: 2},
+					type: testCase.type,
+				}),
+			],
+			overrideIdsToNodePaths: {
+				override: nodePathInfo.sequenceSubscriptionKey,
+			},
 			propStatuses: makeLeftEdgePropStatuses(
 				[nodePathInfo.sequenceSubscriptionKey],
 				true,
 			),
-			getMediaDurationInSeconds: () => null,
-			getMediaMetadata: () => null,
 		});
 
-		expect(targets?.[0].playbackRate).toBe(2);
+		// `durationInFrames` is 100 frames of the timeline, so 200 at rate 2.
 		expect(
-			getTimelineSequenceLeftEdgeDragChanges({
-				targets: targets ?? [],
-				deltaFrames: 6,
-			}).find((change) => change.fieldKey === 'trimBefore')?.value,
+			canTrim(trim).initialValues.find(({key}) => key === 'durationInFrames')
+				?.value.value,
+		).toBe(200);
+		expect(
+			canTrim(trim)
+				.getResult({delta: 6})
+				.propChanges.find((change) => change.key === 'trimBefore')?.value,
 		).toBe(12);
 	}
 });
@@ -613,112 +619,644 @@ test('Timeline left edge drag reaches exact zero with fractional playback rates'
 	).toBe(250.5);
 });
 
-test('Timeline left edge drag adjusts and clamps media trimBefore', () => {
-	const calculate = EditorInternals.createTimelineCalculator();
+test('changes and clamps trimBefore of a video that starts later in its file', () => {
 	const schema = {} satisfies InteractivitySchema;
 	const nodePathInfo = makeNodePathInfo(['body', 0], []);
-	const sequences = [
-		makeTimelineSequence({
-			schema,
-			duration: 40,
-			from: 12,
-			startMediaFrom: 8,
-			type: 'video',
-		}),
-	];
-	const targets = getTimelineSequenceLeftEdgeDragTargets({
-		draggedNodePathInfo: nodePathInfo,
+	const trim = trimStart({
+		dragged: nodePathInfo,
 		selectedItems: [{type: 'sequence', nodePathInfo}],
-		sequences,
-		tracks: calculate({
-			sequences,
-			overrideIdsToNodePaths: {
-				override: nodePathInfo.sequenceSubscriptionKey,
-			},
-		}).tracks,
+		sequences: [
+			makeTimelineSequence({
+				schema,
+				duration: 40,
+				from: 12,
+				startMediaFrom: 8,
+				type: 'video',
+			}),
+		],
+		overrideIdsToNodePaths: {
+			override: nodePathInfo.sequenceSubscriptionKey,
+		},
 		propStatuses: makeLeftEdgePropStatuses(
 			[nodePathInfo.sequenceSubscriptionKey],
 			true,
 		),
-		getMediaDurationInSeconds: () => null,
-		getMediaMetadata: () => null,
 	});
 
-	expect(targets?.map((target) => target.initialTrimBefore)).toEqual([8]);
 	expect(
-		getTimelineSequenceLeftEdgeDragChanges({
-			targets: targets ?? [],
-			deltaFrames: -20,
-		}).map((change) => [change.fieldKey, change.value]),
-	).toEqual([
+		canTrim(trim).initialValues.find(({key}) => key === 'trimBefore')?.value
+			.value,
+	).toBe(8);
+	expect(changes(trim, -20)).toEqual([
 		['from', 4],
 		['durationInFrames', 48],
 		['trimBefore', 0],
 	]);
 });
 
-test('Timeline left edge drag is blocked without timeline range props', () => {
-	const calculate = EditorInternals.createTimelineCalculator();
+test('cannot trim a layer without a from prop', () => {
 	const schema = {} satisfies InteractivitySchema;
 	const nodePathInfo = makeNodePathInfo(['body', 0], []);
-	const sequences = [
-		makeTimelineSequence({
-			schema,
-			duration: 40,
-			from: 0,
-			startMediaFrom: 8,
-			type: 'video',
-		}),
-	];
-	const targets = getTimelineSequenceLeftEdgeDragTargets({
-		draggedNodePathInfo: nodePathInfo,
-		selectedItems: [{type: 'sequence', nodePathInfo}],
-		sequences,
-		tracks: calculate({
-			sequences,
+
+	expect(
+		trimStart({
+			dragged: nodePathInfo,
+			selectedItems: [{type: 'sequence', nodePathInfo}],
+			sequences: [
+				makeTimelineSequence({
+					schema,
+					duration: 40,
+					from: 0,
+					startMediaFrom: 8,
+					type: 'video',
+				}),
+			],
 			overrideIdsToNodePaths: {
 				override: nodePathInfo.sequenceSubscriptionKey,
 			},
-		}).tracks,
-		propStatuses: makeLeftEdgePropStatuses(
-			[nodePathInfo.sequenceSubscriptionKey],
-			true,
-			false,
-		),
-		getMediaDurationInSeconds: () => null,
-		getMediaMetadata: () => null,
-	});
-
-	expect(targets).toBe(null);
+			propStatuses: makeLeftEdgePropStatuses(
+				[nodePathInfo.sequenceSubscriptionKey],
+				true,
+				false,
+			),
+		}),
+	).toEqual({canTrim: false, reason: 'no-from-prop', nodePathInfo});
 });
 
-test('Timeline left edge drag is blocked if trimBefore cannot update', () => {
-	const calculate = EditorInternals.createTimelineCalculator();
+test('cannot trim a layer without a trimBefore prop', () => {
 	const schema = {} satisfies InteractivitySchema;
 	const nodePathInfo = makeNodePathInfo(['body', 0], []);
 
-	const sequences = [
-		makeTimelineSequence({
-			schema,
-			type: 'audio',
-		}),
-	];
 	expect(
-		getTimelineSequenceLeftEdgeDragTargets({
-			draggedNodePathInfo: nodePathInfo,
+		trimStart({
+			dragged: nodePathInfo,
 			selectedItems: [{type: 'sequence', nodePathInfo}],
-			sequences,
-			tracks: calculate({
-				sequences,
-				overrideIdsToNodePaths: {
-					override: nodePathInfo.sequenceSubscriptionKey,
-				},
-			}).tracks,
+			sequences: [makeTimelineSequence({schema, type: 'audio'})],
+			overrideIdsToNodePaths: {
+				override: nodePathInfo.sequenceSubscriptionKey,
+			},
 			propStatuses: makeLeftEdgePropStatuses([
 				nodePathInfo.sequenceSubscriptionKey,
 			]),
-			getMediaDurationInSeconds: () => null,
-			getMediaMetadata: () => null,
 		}),
-	).toBe(null);
+	).toEqual({canTrim: false, reason: 'no-trim-before-prop', nodePathInfo});
 });
+
+test('trims no layer if one selected layer cannot be trimmed', () => {
+	const schema = {} satisfies InteractivitySchema;
+	const {first, second, sequences, overrideIdsToNodePaths, selectedItems} =
+		twoSequences(schema);
+	const propStatuses = makeLeftEdgePropStatuses(
+		[first.sequenceSubscriptionKey, second.sequenceSubscriptionKey],
+		true,
+	);
+	const secondStatus =
+		propStatuses[
+			Internals.makeSequencePropsSubscriptionKey(second.sequenceSubscriptionKey)
+		];
+	if (!secondStatus.canUpdate) {
+		throw new Error('Expected a status');
+	}
+
+	propStatuses[
+		Internals.makeSequencePropsSubscriptionKey(second.sequenceSubscriptionKey)
+	] = {
+		...secondStatus,
+		props: {...secondStatus.props, trimBefore: {status: 'computed'}},
+	};
+
+	expect(
+		trimStart({
+			dragged: first,
+			selectedItems,
+			sequences,
+			overrideIdsToNodePaths,
+			propStatuses,
+		}),
+	).toEqual({
+		canTrim: false,
+		reason: 'trim-before-not-static',
+		nodePathInfo: second,
+	});
+	expect(
+		trimStart({
+			dragged: first,
+			selectedItems,
+			sequences,
+			overrideIdsToNodePaths,
+			propStatuses: makeLeftEdgePropStatuses(
+				[first.sequenceSubscriptionKey],
+				true,
+			),
+		}),
+	).toEqual({canTrim: false, reason: 'source-unknown', nodePathInfo: second});
+});
+
+test('a selection with keyframes cannot be trimmed', () => {
+	const schema = {} satisfies InteractivitySchema;
+	const {first, second, sequences, overrideIdsToNodePaths, selectedItems} =
+		twoSequences(schema);
+	const keyframe: EditorSelectionItem = {
+		type: 'keyframe',
+		nodePathInfo: first,
+		frame: 0,
+	};
+	const common = {
+		sequences,
+		overrideIdsToNodePaths,
+		propStatuses: makeLeftEdgePropStatuses(
+			[first.sequenceSubscriptionKey, second.sequenceSubscriptionKey],
+			true,
+		),
+	};
+
+	expect(
+		trimStart({
+			...common,
+			dragged: first,
+			selectedItems: [...selectedItems, keyframe],
+		}),
+	).toEqual({canTrim: false, reason: 'mixed-selection', nodePathInfo: first});
+	expect(
+		canTrim(trimStart({...common, dragged: first, selectedItems: [keyframe]}))
+			.nodePathInfos,
+	).toEqual([first]);
+});
+
+test('a layer that is not in the timeline cannot be trimmed', () => {
+	const schema = {} satisfies InteractivitySchema;
+	const {first, sequences, overrideIdsToNodePaths} = twoSequences(schema);
+	const missing = makeNodePathInfo(['body', 7], []);
+
+	expect(
+		trimStart({
+			dragged: missing,
+			selectedItems: [],
+			sequences,
+			overrideIdsToNodePaths,
+			propStatuses: makeLeftEdgePropStatuses(
+				[first.sequenceSubscriptionKey],
+				true,
+			),
+		}),
+	).toEqual({
+		canTrim: false,
+		reason: 'not-linked-to-source',
+		nodePathInfo: missing,
+	});
+});
+
+test('trims only the dragged layer if it is not selected', () => {
+	const schema = {} satisfies InteractivitySchema;
+	const {first, second, sequences, overrideIdsToNodePaths} =
+		twoSequences(schema);
+	const third = makeNodePathInfo(['body', 2], []);
+
+	expect(
+		canTrim(
+			trimStart({
+				dragged: first,
+				selectedItems: [
+					{type: 'sequence', nodePathInfo: second},
+					{type: 'sequence', nodePathInfo: third},
+				],
+				sequences: [
+					...sequences,
+					makeTimelineSequence({
+						schema,
+						id: 'third',
+						overrideId: 'third',
+						duration: 25,
+						from: 20,
+					}),
+				],
+				overrideIdsToNodePaths: {
+					...overrideIdsToNodePaths,
+					third: third.sequenceSubscriptionKey,
+				},
+				propStatuses: makeLeftEdgePropStatuses(
+					[
+						first.sequenceSubscriptionKey,
+						second.sequenceSubscriptionKey,
+						third.sequenceSubscriptionKey,
+					],
+					true,
+				),
+			}),
+		).nodePathInfos,
+	).toEqual([first]);
+});
+
+test('a dragged clip of a Series is trimmed alone, even if other layers are selected', () => {
+	const schema = {} satisfies InteractivitySchema;
+	const clip = makeNodePathInfo(['body', 0], []);
+	const other = makeNodePathInfo(['body', 1], []);
+	const trim = canTrim(
+		trimStart({
+			dragged: clip,
+			selectedItems: [
+				{type: 'sequence', nodePathInfo: clip},
+				{type: 'sequence', nodePathInfo: other},
+			],
+			sequences: [
+				makeTimelineSequence({
+					schema,
+					id: 'clip',
+					overrideId: 'clip',
+					componentIdentity: 'dev.remotion.remotion.Series.Sequence',
+					duration: 40,
+					isInsideSeries: true,
+					trimBefore: 3,
+				}),
+				makeTimelineSequence({
+					schema,
+					id: 'other',
+					overrideId: 'other',
+					duration: 30,
+					from: 50,
+				}),
+			],
+			overrideIdsToNodePaths: {
+				clip: clip.sequenceSubscriptionKey,
+				other: other.sequenceSubscriptionKey,
+			},
+			propStatuses: {
+				...makeCascadingStatuses(clip.sequenceSubscriptionKey),
+				...makeLeftEdgePropStatuses([other.sequenceSubscriptionKey], true),
+			},
+		}),
+	);
+
+	expect(trim.nodePathInfos).toEqual([clip]);
+});
+
+test('changes a source node once if two layers come from it', () => {
+	const schema = {} satisfies InteractivitySchema;
+	const first = {
+		...makeNodePathInfo(['body', 0], []),
+		numberOfSequencesWithThisNodePath: 2,
+	};
+	const second = {...first, index: 1};
+	const trim = canTrim(
+		trimStart({
+			dragged: second,
+			selectedItems: [
+				{type: 'sequence', nodePathInfo: first},
+				{type: 'sequence', nodePathInfo: second},
+			],
+			sequences: [
+				makeTimelineSequence({schema, id: 'a', overrideId: 'a', duration: 10}),
+				makeTimelineSequence({
+					schema,
+					id: 'b',
+					overrideId: 'b',
+					duration: 10,
+					from: 30,
+				}),
+			],
+			overrideIdsToNodePaths: {
+				a: first.sequenceSubscriptionKey,
+				b: first.sequenceSubscriptionKey,
+			},
+			propStatuses: makeLeftEdgePropStatuses(
+				[first.sequenceSubscriptionKey],
+				true,
+			),
+		}),
+	);
+
+	expect(trim.nodePathInfos).toEqual([first]);
+	expect(changes(trim, 5)).toEqual([
+		['from', 5],
+		['durationInFrames', 5],
+		['trimBefore', 5],
+	]);
+});
+
+test('lists the reason of every layer at a limit', () => {
+	const schema = {} satisfies InteractivitySchema;
+	const {first, second, sequences, overrideIdsToNodePaths, selectedItems} =
+		twoSequences(schema);
+	const trim = canTrim(
+		trimStart({
+			dragged: first,
+			selectedItems,
+			sequences,
+			overrideIdsToNodePaths,
+			propStatuses: makeLeftEdgePropStatuses(
+				[first.sequenceSubscriptionKey, second.sequenceSubscriptionKey],
+				true,
+			),
+		}),
+	);
+
+	expect(trim.getResult({delta: 5}).limitReasons).toEqual([]);
+	expect(trim.getResult({delta: 14}).limitReasons).toEqual([
+		'minimum-duration',
+	]);
+	expect(trim.getResult({delta: 100}).limitReasons).toEqual([
+		'minimum-duration',
+		'minimum-duration',
+	]);
+	// Both layers start at the start of their source, which has no own code.
+	expect(trim.getResult({delta: 0}).limitReasons).toEqual([
+		'trim-limit',
+		'trim-limit',
+	]);
+	expect(trim.getResult({delta: -100})).toMatchObject({
+		delta: 0,
+		limitReasons: ['trim-limit', 'trim-limit'],
+		propChanges: [],
+	});
+});
+
+test('a layer that starts before the composition can be trimmed from its visible start', () => {
+	const schema = {} satisfies InteractivitySchema;
+	const nodePathInfo = makeNodePathInfo(['body', 0], []);
+	const trim = canTrim(
+		trimStart({
+			dragged: nodePathInfo,
+			selectedItems: [],
+			sequences: [makeTimelineSequence({schema, duration: 40, from: -10})],
+			overrideIdsToNodePaths: {override: nodePathInfo.sequenceSubscriptionKey},
+			propStatuses: makeLeftEdgePropStatuses(
+				[nodePathInfo.sequenceSubscriptionKey],
+				true,
+			),
+			compositionDurationInFrames: 100,
+		}),
+	);
+
+	expect(trim.getResult({delta: -5})).toMatchObject({
+		delta: 0,
+		limitReasons: ['trim-limit'],
+		propChanges: [],
+	});
+	expect(changes(trim, 5)).toEqual([
+		['from', 5],
+		['durationInFrames', 25],
+		['trimBefore', 15],
+	]);
+});
+
+test('applies the delta in the clock of a sped-up parent', () => {
+	const schema = {} satisfies InteractivitySchema;
+	const nodePathInfo = makeNodePathInfo(['body', 0, 'children', 0], []);
+	const parent = makeTimelineSequence({
+		schema,
+		id: 'parent',
+		overrideId: 'parent',
+		duration: 300,
+		sequencePlaybackRate: 2,
+	});
+	const child = makeTimelineSequence({
+		schema,
+		id: 'child',
+		overrideId: 'child',
+		parentId: parent.id,
+		duration: 40,
+		from: 10,
+	});
+	const result = canTrim(
+		trimStart({
+			dragged: nodePathInfo,
+			selectedItems: [],
+			sequences: [parent, child],
+			overrideIdsToNodePaths: {child: nodePathInfo.sequenceSubscriptionKey},
+			propStatuses: makeLeftEdgePropStatuses(
+				[nodePathInfo.sequenceSubscriptionKey],
+				true,
+			),
+		}),
+	).getResult({delta: 5});
+
+	expect(result.delta).toBe(5);
+	expect(result.propChanges.map(({key, value}) => [key, value])).toEqual([
+		['from', 20],
+		['durationInFrames', 30],
+		['trimBefore', 10],
+	]);
+	expect(structuredClone(result)).toEqual(result);
+});
+
+test('uses the rate of a speed curve', () => {
+	const nodePathInfo = makeNodePathInfo(['body', 0], []);
+	const nodePath = nodePathInfo.sequenceSubscriptionKey;
+	const trim = trimStart({
+		dragged: nodePathInfo,
+		selectedItems: [],
+		sequences: [
+			{
+				...makeTimelineSequence({
+					schema: Internals.baseSchema,
+					duration: 10,
+				}),
+				playbackRateCurve: {rate: () => 3, behavior: 'repeat'},
+			},
+		],
+		overrideIdsToNodePaths: {override: nodePath},
+		propStatuses: makeLeftEdgePropStatuses([nodePath], true),
+	});
+
+	expect(changes(trim, 2)).toEqual([
+		['from', 2],
+		['durationInFrames', 24],
+		['trimBefore', 6],
+	]);
+});
+
+test('the initial duration of a layer that takes the length of its content is its visible length', () => {
+	const schema = {} satisfies InteractivitySchema;
+	const nodePathInfo = makeNodePathInfo(['body', 0], []);
+	const trim = canTrim(
+		trimStart({
+			dragged: nodePathInfo,
+			selectedItems: [],
+			sequences: [
+				{
+					...makeTimelineSequence({schema, duration: 60, from: 20}),
+					autoDuration: true,
+				},
+				makeTimelineSequence({
+					schema,
+					id: 'child',
+					overrideId: 'child',
+					parentId: 'sequence',
+					duration: 25,
+				}),
+			],
+			overrideIdsToNodePaths: {override: nodePathInfo.sequenceSubscriptionKey},
+			propStatuses: makeLeftEdgePropStatuses(
+				[nodePathInfo.sequenceSubscriptionKey],
+				true,
+			),
+			compositionDurationInFrames: 50,
+		}),
+	);
+
+	expect(valuesOf(trim, 0)).toEqual([
+		['from', 20],
+		['durationInFrames', 25],
+		['trimBefore', 0],
+	]);
+	expect(changes(trim, 5)).toEqual([
+		['from', 25],
+		['durationInFrames', 20],
+		['trimBefore', 5],
+	]);
+});
+
+test('the values at delta 0 are the initial values, and nothing changes', () => {
+	const schema = {} satisfies InteractivitySchema;
+	const {first, second, sequences, overrideIdsToNodePaths, selectedItems} =
+		twoSequences(schema);
+	const trim = canTrim(
+		trimStart({
+			dragged: second,
+			selectedItems,
+			sequences,
+			overrideIdsToNodePaths,
+			propStatuses: makeLeftEdgePropStatuses(
+				[first.sequenceSubscriptionKey, second.sequenceSubscriptionKey],
+				true,
+			),
+		}),
+	);
+
+	expect(trim.getResult({delta: 0})).toEqual({
+		delta: 0,
+		snapFrame: null,
+		limitReasons: ['trim-limit', 'trim-limit'],
+		optimisticValues: trim.initialValues,
+		propChanges: [],
+	});
+	expect(trim.initialValues.map(({key, value}) => [key, value.value])).toEqual([
+		['from', 5],
+		['durationInFrames', 40],
+		['trimBefore', 0],
+		['from', 10],
+		['durationInFrames', 15],
+		['trimBefore', 0],
+	]);
+});
+
+test('asks for the source of the trimmed layers and of the layers nested in them', () => {
+	const schema = {} satisfies InteractivitySchema;
+	const parentInfo = makeNodePathInfo(['body', 0], []);
+	const childInfo = makeNodePathInfo(['body', 0, 'children', 0], []);
+	const otherInfo = makeNodePathInfo(['body', 1], []);
+	const sequences = [
+		makeTimelineSequence({schema, id: 'parent', overrideId: 'parent'}),
+		makeTimelineSequence({
+			schema,
+			id: 'child',
+			overrideId: 'child',
+			parentId: 'parent',
+			duration: 50,
+		}),
+		makeTimelineSequence({schema, id: 'other', overrideId: 'other'}),
+	];
+	const asked: string[] = [];
+	const trim = getTimelineLayerTrim({
+		edge: 'start',
+		layers: EditorInternals.createTimelineCalculator()({
+			sequences,
+			overrideIdsToNodePaths: {
+				parent: parentInfo.sequenceSubscriptionKey,
+				child: childInfo.sequenceSubscriptionKey,
+				other: otherInfo.sequenceSubscriptionKey,
+			},
+		}).tracks,
+		sequences,
+		draggedNodePathInfo: parentInfo,
+		selectedItems: [],
+		compositionDurationInFrames: 1000,
+		getSourceStatus: ({sequence, keys}) => {
+			asked.push(`${sequence.id}:${keys.join(',')}`);
+			return null;
+		},
+		getMediaDurationInSeconds: () => null,
+		getMediaDurationDragLimits: null,
+	});
+
+	expect(asked).toEqual(['parent:', 'child:']);
+	expect(trim).toEqual({
+		canTrim: false,
+		reason: 'source-unknown',
+		nodePathInfo: parentInfo,
+	});
+});
+
+const staticStatus = {
+	status: 'static',
+	keyframeDisplayOffsetAdjustment: null,
+	codeValue: 10,
+} as const;
+const startProps = {
+	from: staticStatus,
+	durationInFrames: staticStatus,
+	trimBefore: staticStatus,
+};
+const withoutProp = (key: keyof typeof startProps) =>
+	Object.fromEntries(
+		Object.entries(startProps).filter(([propKey]) => propKey !== key),
+	);
+
+test.each([
+	[
+		'track-container',
+		{timelineTrack: {id: 'track', role: 'track'}},
+		startProps,
+	],
+	['inside-series', {isInsideSeries: true}, startProps],
+	['unsupported-layer-type', {type: 'inline-audio'}, startProps],
+	['not-linked-to-source', {controls: null}, startProps],
+	['source-unknown', {}, null],
+	['no-from-prop', {}, withoutProp('from')],
+	['from-not-static', {}, {...startProps, from: {status: 'computed'}}],
+	['no-duration-prop', {}, withoutProp('durationInFrames')],
+	[
+		'duration-not-static',
+		{},
+		{...startProps, durationInFrames: {status: 'computed'}},
+	],
+	['no-trim-before-prop', {}, withoutProp('trimBefore')],
+	[
+		'trim-before-not-static',
+		{},
+		{...startProps, trimBefore: {status: 'computed'}},
+	],
+	[
+		null,
+		{
+			isInsideSeries: true,
+			controls: {
+				...makeTimelineSequence({schema: {}}).controls,
+				componentIdentity: 'dev.remotion.remotion.Series.Sequence',
+			},
+		},
+		{...startProps, from: {status: 'computed'}},
+	],
+	[null, {type: 'video'}, startProps],
+] as const)(
+	'the reason %s matches canTrimStart',
+	(reason, overrides, statuses) => {
+		const nodePathInfo = makeNodePathInfo(['body', 0], []);
+		const sequence = {
+			...makeTimelineSequence({schema: {}}),
+			...overrides,
+		} as TSequence;
+		expect(
+			getTimelineLayerTrimStartReason({
+				track: {sequence, nodePathInfo},
+				propStatuses: statuses,
+			}),
+		).toBe(reason);
+		expect(
+			getEditorSequenceActions({
+				track: {sequence, nodePathInfo},
+				propStatuses: statuses,
+			}).canTrimStart,
+		).toBe(reason === null);
+	},
+);
