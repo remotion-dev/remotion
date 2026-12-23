@@ -4,11 +4,9 @@ import {LIGHT_TEXT, WARNING_COLOR} from '../helpers/colors';
 import {getStudioExperimentalNewLayout} from '../helpers/studio-runtime-config';
 import {GearIcon} from '../icons/gear';
 import {ActionTooltip} from './ActionTooltip';
-import {canvasTabsRef} from './CanvasTabsRef';
 import type {RenderInlineAction} from './InlineAction';
 import {InlineAction} from './InlineAction';
 import {navigationIconButtonStyle} from './layout';
-import {useSettings} from './SettingsContext';
 import {useUpdateStatus} from './UpdateStatusContext';
 import {useOpenSettings} from './use-open-settings';
 
@@ -18,8 +16,6 @@ export const SettingsButton: React.FC<{
 	const experimentalLayout = getStudioExperimentalNewLayout();
 	const {canvasContent} = useContext(Internals.CompositionManager);
 	const settingsOpen = canvasContent?.type === 'settings';
-	const {studioRuntimeConfig} = useSettings();
-	const tabsEnabled = studioRuntimeConfig?.canvasTabsEnabled ?? true;
 	const openSettings = useOpenSettings();
 	const {info, knownBugs} = useUpdateStatus();
 	const updateAvailable =
@@ -30,15 +26,11 @@ export const SettingsButton: React.FC<{
 		Boolean(info?.updateAvailable && knownBugs && knownBugs.length > 0);
 	const onClick = useCallback(() => {
 		if (settingsOpen) {
-			if (!tabsEnabled) {
-				canvasTabsRef.current?.closeTab({type: 'settings'});
-			}
-
 			return;
 		}
 
 		openSettings(updateAvailable ? 'updates' : null, null);
-	}, [openSettings, settingsOpen, tabsEnabled, updateAvailable]);
+	}, [openSettings, settingsOpen, updateAvailable]);
 
 	const renderGearIcon: RenderInlineAction = useCallback((color) => {
 		return <GearIcon color={color} width={16} height={16} />;

@@ -62,7 +62,6 @@ import {
 	getDraggedRenderOutputCanvasContent,
 	RENDER_OUTPUT_TAB_DRAG_MIME_TYPE,
 } from './RenderQueue/use-render-output-file-drag';
-import {useSettings} from './SettingsContext';
 import {TAB_HEIGHT, Tab, Tabs} from './Tabs';
 import {useResolvedStack} from './Timeline/use-resolved-stack';
 import {useOpenInMenuApps} from './use-open-in-menu-apps';
@@ -671,8 +670,6 @@ const MemoizedCanvasTab = React.memo(CanvasTab);
 
 export const CanvasTabs: React.FC = React.memo(() => {
 	const experimentalNewLayout = getStudioExperimentalNewLayout();
-	const {studioRuntimeConfig} = useSettings();
-	const showCanvasTabs = studioRuntimeConfig?.canvasTabsEnabled ?? true;
 	const {
 		canvasContent,
 		compositions: registeredCompositions,
@@ -748,7 +745,7 @@ export const CanvasTabs: React.FC = React.memo(() => {
 		});
 		observer.observe(scrollable);
 		return () => observer.disconnect();
-	}, [activeTabKey, showCanvasTabs, experimentalNewLayout, tabs]);
+	}, [activeTabKey, experimentalNewLayout, tabs]);
 
 	useEffect(() => {
 		if (canvasContent === null) {
@@ -1119,7 +1116,7 @@ export const CanvasTabs: React.FC = React.memo(() => {
 		[],
 	);
 
-	if (!showCanvasTabs || tabs.length === 0) {
+	if (tabs.length === 0) {
 		return null;
 	}
 

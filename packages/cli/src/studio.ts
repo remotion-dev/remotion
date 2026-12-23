@@ -53,7 +53,6 @@ const {
 	askAIOption,
 	interactivityOption,
 	keyboardShortcutsOption,
-	canvasTabsOption,
 	forceNewStudioOption,
 	audioContextModeOption,
 	sequenceActivityLimitOption,
@@ -282,9 +281,6 @@ export const studioCommand = async (
 				commandLine,
 			}).value,
 			experimentalNewLayout: ConfigInternals.getExperimentalNewLayout(),
-			canvasTabsEnabled: canvasTabsOption.getValue({
-				commandLine,
-			}).value,
 			configFileStudioSettings:
 				configFile === null
 					? null
@@ -319,7 +315,6 @@ export const studioCommand = async (
 							rspack: rspackOption.getConfigValue(),
 							experimentalNewLayout:
 								ConfigInternals.getConfiguredExperimentalNewLayout(),
-							canvasTabsEnabled: canvasTabsOption.getConfigValue(),
 						},
 		};
 	};
