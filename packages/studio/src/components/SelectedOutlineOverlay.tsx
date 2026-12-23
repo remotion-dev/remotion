@@ -2,6 +2,7 @@ import {PlayerInternals} from '@remotion/player';
 import {
 	EditorInternals,
 	getCanvasLayerMove,
+	getCanvasLayerScale,
 	getCanvasSelectableOutlines,
 	useCanvasOutlines,
 	type CanvasOutlineLayoutTarget,
@@ -58,6 +59,7 @@ import {
 	scaleFieldKey,
 	transformOriginFieldKey,
 	translateFieldKey,
+	type GetSelectedOutlineScale,
 	type SelectedOutlineCropDragTarget,
 	type SelectedOutlineCropFieldKey,
 	type SelectedOutlineLayoutTarget,
@@ -89,7 +91,6 @@ const {
 	createCanvasOutlineLayoutTargetLookup,
 	getCanvasVisibleOutlineTargets,
 	getCanvasOutlineActivity,
-	getSelectedOutlineScaleDragTarget,
 } = EditorInternals;
 
 export {orderOutlinesForRendering};
@@ -229,7 +230,6 @@ const calculateOutlineTargets = ({
 	editorShowOutlines,
 	getCanvasLayoutTargets,
 	getDragOverrides,
-	getScaleLockState,
 	isFullscreen,
 	manuallyEnabled3DTransformSequenceKeys,
 	mode,
@@ -248,9 +248,6 @@ const calculateOutlineTargets = ({
 	readonly getDragOverrides: React.ContextType<
 		typeof Internals.VisualModeDragOverridesContext
 	>['getDragOverrides'];
-	readonly getScaleLockState: React.ContextType<
-		typeof ScaleLockContext
-	>['getScaleLockState'];
 	readonly isFullscreen: boolean;
 	readonly manuallyEnabled3DTransformSequenceKeys: ReadonlySet<string>;
 	readonly previewSelectionAvailable: boolean;
@@ -428,23 +425,15 @@ const calculateOutlineTargets = ({
 			rotationPropStatus?.status === 'static' ||
 			(rotationPropStatus?.status === 'keyframed' &&
 				rotationPropStatus.interpolationFunction === 'interpolate');
-		const scaleDragTarget = previewInteractive
-			? getSelectedOutlineScaleDragTarget({
-					schema: controls?.schema ?? null,
-					scaleFieldSchema,
-					scalePropStatus,
-					dragOverrides,
-					nodePath,
-					keyframeDisplayOffset,
-					keyframePlaybackRate,
-					getLinked: (defaultValue) =>
-						getScaleLockState({
-							nodePath,
-							fieldKey: scaleFieldKey,
-							defaultValue,
-						}),
-				}).target
-			: null;
+		const canScale =
+			previewInteractive &&
+			getCanvasLayerScale({
+				layers: [canvasLayoutTarget],
+				frame: targetTimelinePosition,
+				getSequencePropStatuses: () => sourcePropStatuses ?? null,
+				getOptimisticValues: () => dragOverrides,
+				getLinked: null,
+			}).reasons[0] === null;
 		const canRotationDrag =
 			previewInteractive &&
 			controls !== null &&
@@ -545,10 +534,7 @@ const calculateOutlineTargets = ({
 									: null,
 						}
 					: null,
-				scaleDrag:
-					previewInteractive && scaleDragTarget !== null
-						? {...scaleDragTarget, clientId: connectedClientId}
-						: null,
+				canScale,
 				rotationDrag: canRotationDrag
 					? {
 							propStatus: rotationPropStatus,
@@ -671,6 +657,7 @@ type ActiveSelectedOutlineOverlayProps = Omit<
 		key: string,
 	) => SelectedOutlineTarget | undefined;
 	readonly getOutlineMove: GetSelectedOutlineMove;
+	readonly getOutlineScale: GetSelectedOutlineScale;
 	readonly getSelectableOutlines: (
 		timelinePosition: number | null,
 	) => SelectableOutlines;
@@ -694,6 +681,7 @@ const ActiveSelectedOutlineOverlayUnmemoized: React.FC<
 	draggingOutline,
 	getLatestOutlineTargetByKey,
 	getOutlineMove,
+	getOutlineScale,
 	getSelectableOutlines,
 	measureAllOutlines,
 	onDraggingChange,
@@ -749,6 +737,7 @@ const ActiveSelectedOutlineOverlayUnmemoized: React.FC<
 			dragging={draggingOutline}
 			getLatestOutlineTargetByKey={getLatestOutlineTargetByKey}
 			getOutlineMove={getOutlineMove}
+			getOutlineScale={getOutlineScale}
 			hoveredNodePathKey={hoveredNodePathKey}
 			outlineTargets={outlineTargets}
 			outlinesByKey={outlinesByKey}
@@ -915,7 +904,6 @@ const SelectedOutlineOverlayUnmemoized: React.FC<
 							: null,
 					editorShowOutlines,
 					getDragOverrides,
-					getScaleLockState,
 					isFullscreen,
 					manuallyEnabled3DTransformSequenceKeys: manuallyEnabledSequenceKeys,
 					previewSelectionAvailable,
@@ -929,7 +917,6 @@ const SelectedOutlineOverlayUnmemoized: React.FC<
 			[
 				editorShowOutlines,
 				getDragOverrides,
-				getScaleLockState,
 				isFullscreen,
 				manuallyEnabledSequenceKeys,
 				previewSelectionAvailable,
@@ -1105,6 +1092,50 @@ const SelectedOutlineOverlayUnmemoized: React.FC<
 			getSelectableOutlinesAtFrame,
 		],
 	);
+	const getOutlineScale = useCallback<GetSelectedOutlineScale>(
+		(keys) => {
+			if (
+				previewServerState.type !== 'connected' ||
+				!isStudioInteractivityEnabled()
+			) {
+				return null;
+			}
+
+			const outlines = getSelectableOutlinesAtFrame(getCurrentFrame());
+			return {
+				scale: getCanvasLayerScale({
+					layers: keys.flatMap(
+						(key) => outlines.find((candidate) => candidate.key === key) ?? [],
+					),
+					frame: getTimelineFrame(),
+					getSequencePropStatuses: ({sequenceSubscriptionKey}) =>
+						Internals.getPropStatusesCtx(
+							propStatuses,
+							sequenceSubscriptionKey,
+						) ?? null,
+					getOptimisticValues: ({sequenceSubscriptionKey}) =>
+						dragOverridesRef.current.getDragOverrides(
+							sequenceSubscriptionKey,
+						) ?? {},
+					getLinked: ({nodePathInfo, defaultValue}) =>
+						getScaleLockState({
+							nodePath: nodePathInfo.sequenceSubscriptionKey,
+							fieldKey: scaleFieldKey,
+							defaultValue,
+						}),
+				}),
+				clientId: previewServerState.clientId,
+			};
+		},
+		[
+			dragOverridesRef,
+			getCurrentFrame,
+			getScaleLockState,
+			getSelectableOutlinesAtFrame,
+			previewServerState,
+			propStatuses,
+		],
+	);
 	const onDraggingChange = useCallback(
 		(dragging: boolean) => {
 			setDraggingOutline(dragging);
@@ -1152,6 +1183,7 @@ const SelectedOutlineOverlayUnmemoized: React.FC<
 					draggingOutline={draggingOutline}
 					getLatestOutlineTargetByKey={getLatestOutlineTargetByKey}
 					getOutlineMove={getOutlineMove}
+					getOutlineScale={getOutlineScale}
 					getSelectableOutlines={getSelectableOutlinesForCanvas}
 					measureAllOutlines={measureAllOutlines}
 					onDraggingChange={onDraggingChange}

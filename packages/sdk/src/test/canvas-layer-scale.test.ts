@@ -9,7 +9,7 @@ import {
 	getSelectedOutlineScaleDragChanges,
 	getSelectedOutlineScaleDragStates,
 	getSelectedOutlineScaleDragValues,
-	getSelectedOutlineScaleEdgeInfo,
+	getCanvasLayerScaleEdge,
 	type SelectedOutlineScaleDragState,
 } from '../canvas-layer-scale';
 
@@ -38,7 +38,6 @@ test('Selected outline edge dragging scales one axis when scale is unlinked', ()
 			startY: 3,
 			startZ: 1,
 			target: {
-				clientId: 'client',
 				propStatus: {
 					status: 'static',
 					keyframeDisplayOffsetAdjustment: null,
@@ -102,7 +101,6 @@ test('Selected outline edge dragging rounds scale values', () => {
 			startY: 3,
 			startZ: 1,
 			target: {
-				clientId: 'client',
 				propStatus: {
 					status: 'static',
 					keyframeDisplayOffsetAdjustment: null,
@@ -142,7 +140,6 @@ test('Selected outline edge dragging preserves aspect ratio when scale is linked
 			startY: 3,
 			startZ: 1,
 			target: {
-				clientId: 'client',
 				propStatus: {
 					status: 'static',
 					keyframeDisplayOffsetAdjustment: null,
@@ -175,8 +172,8 @@ test('Selected outline scale edges project pointer movement onto the edge normal
 		{x: 100, y: 50},
 		{x: 0, y: 50},
 	] as const;
-	const right = getSelectedOutlineScaleEdgeInfo(points, 'right');
-	const top = getSelectedOutlineScaleEdgeInfo(points, 'top');
+	const right = getCanvasLayerScaleEdge({points, edge: 'right'});
+	const top = getCanvasLayerScaleEdge({points, edge: 'top'});
 
 	expect(right?.axis).toBe('x');
 	expect(right?.cursor).toBe('ew-resize');
@@ -203,17 +200,17 @@ test('Selected outline scale edge cursors follow rotated outlines', () => {
 	] as const;
 
 	expect(
-		getSelectedOutlineScaleEdgeInfo(rotated90Degrees, 'right')?.cursor,
+		getCanvasLayerScaleEdge({points: rotated90Degrees, edge: 'right'})?.cursor,
 	).toBe('ns-resize');
-	expect(getSelectedOutlineScaleEdgeInfo(rotated90Degrees, 'top')?.cursor).toBe(
-		'ew-resize',
-	);
 	expect(
-		getSelectedOutlineScaleEdgeInfo(rotated45Degrees, 'right')?.cursor,
+		getCanvasLayerScaleEdge({points: rotated90Degrees, edge: 'top'})?.cursor,
+	).toBe('ew-resize');
+	expect(
+		getCanvasLayerScaleEdge({points: rotated45Degrees, edge: 'right'})?.cursor,
 	).toBe('nwse-resize');
-	expect(getSelectedOutlineScaleEdgeInfo(rotated45Degrees, 'top')?.cursor).toBe(
-		'nesw-resize',
-	);
+	expect(
+		getCanvasLayerScaleEdge({points: rotated45Degrees, edge: 'top'})?.cursor,
+	).toBe('nesw-resize');
 });
 
 test('Selected outline edge dragging starts from the optimistic value when the status still has the old one', () => {
@@ -224,7 +221,6 @@ test('Selected outline edge dragging starts from the optimistic value when the s
 	const [dragState] = getSelectedOutlineScaleDragStates({
 		dragTargets: [
 			{
-				clientId: 'client',
 				propStatus: {
 					status: 'static',
 					keyframeDisplayOffsetAdjustment: null,

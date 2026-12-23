@@ -58,10 +58,10 @@ export const {
 	getSelectedOutlineScaleDragChanges,
 	getSelectedOutlineScaleDragStates,
 	getSelectedOutlineScaleDragValues,
-	getSelectedOutlineScaleEdgeInfo,
 }: typeof EditorInternals = EditorInternals;
 
-export type {SelectedOutlineScaleEdge} from '@remotion/sdk';
+export {getCanvasLayerScaleEdge as getSelectedOutlineScaleEdgeInfo} from '@remotion/sdk';
+export type {CanvasOutlineEdge as SelectedOutlineScaleEdge} from '@remotion/sdk';
 
 export type SelectedOutlineStaticDragChange = SaveSequencePropChange & {
 	readonly type: 'static';

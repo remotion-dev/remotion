@@ -1,8 +1,8 @@
 import type {
+	CanvasLayerScale,
 	CanvasOutlineCrop,
 	CanvasOutlineLayoutTarget,
 	CanvasSelectableOutline,
-	SelectedOutlineScaleDragTarget,
 } from '@remotion/sdk';
 import type {
 	CanUpdateSequencePropStatus,
@@ -16,10 +16,17 @@ import type {ComboboxValue} from './NewComposition/ComboBox';
 import type {SelectedOutlineMove} from './selected-outline-move';
 import type {KeyframeSourceFrame} from './Timeline/get-timeline-keyframes';
 
-export type {
-	SelectedOutlineScaleDragState,
-	SelectedOutlineScaleDragTarget,
-} from '@remotion/sdk';
+export type {SelectedOutlineScaleDragState} from '@remotion/sdk';
+
+export type SelectedOutlineScale = {
+	readonly scale: CanvasLayerScale;
+	readonly clientId: string;
+};
+
+/** Takes the keys of the outlines that scale. */
+export type GetSelectedOutlineScale = (
+	keys: readonly string[],
+) => SelectedOutlineScale | null;
 
 export type SelectedOutlineContextMenuOpenResult =
 	| false
@@ -42,7 +49,7 @@ export type SelectedOutlineTarget = SelectedOutlineLayoutTarget & {
 	readonly canCrop: boolean;
 	readonly pathDrag: SelectedOutlinePathDragTarget | null;
 	readonly cropDrag: SelectedOutlineCropDragTarget | null;
-	readonly scaleDrag: SelectedOutlineScaleDragTarget | null;
+	readonly canScale: boolean;
 	readonly rotationDrag: SelectedOutlineRotationDragTarget | null;
 	readonly transformOriginDrag: SelectedOutlineTransformOriginDragTarget | null;
 };

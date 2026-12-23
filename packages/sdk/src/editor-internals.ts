@@ -89,23 +89,12 @@ export {
 export {
 	getSelectedOutlineScaleDragChanges,
 	getSelectedOutlineScaleDragStates,
-	getSelectedOutlineScaleDragTarget,
 	getSelectedOutlineScaleDragValues,
-	getSelectedOutlineScaleEdgeInfo,
 	midpoint,
-	startSelectedOutlineScaleEdgeDrag,
 	vectorBetween,
 	vectorLength,
 } from './canvas-layer-scale';
-export type {
-	ScaleFieldSchema,
-	SelectedOutlineScaleDragChange,
-	SelectedOutlineScaleDragReason,
-	SelectedOutlineScaleDragState,
-	SelectedOutlineScaleDragTarget,
-	SelectedOutlineScaleEdge,
-	SelectedOutlineScaleEdgeInfo,
-} from './canvas-layer-scale';
+export type {SelectedOutlineScaleDragState} from './canvas-layer-scale';
 export {
 	axisValueToUv,
 	parsedTransformOriginToPercent,
