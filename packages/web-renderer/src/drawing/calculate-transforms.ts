@@ -1733,8 +1733,25 @@ export const calculateTransforms = ({
 		(canvas || outerSvg) &&
 		(!Number.isInteger(layoutPixels(dimensions.width)) ||
 			!Number.isInteger(layoutPixels(dimensions.height)));
-	const snapReplacedBox =
-		(outerSvg ||
+	// Blink positions a rotating box on the layout grid before rotating it.
+	// Preserve the transform's own translation, including subpixel motion.
+	const rotatingBox =
+		!textMeasurement &&
+		element instanceof HTMLElement &&
+		!(element instanceof HTMLImageElement) &&
+		!(element instanceof HTMLVideoElement) &&
+		transforms.some(({matrices}) =>
+			matrices.some((m) => m.b !== 0 && m.b === -m.c && m.a === m.d),
+		) &&
+		Number.isInteger(layoutPixels(dimensions.width)) &&
+		Number.isInteger(layoutPixels(dimensions.height)) &&
+		// Text masks and grouped canvases use the original box to offset
+		// their own snapped raster surfaces.
+		!elementComputedStyle.backgroundClip.includes('text') &&
+		!(element.firstElementChild instanceof HTMLCanvasElement);
+	const snapLayoutBox =
+		(rotatingBox ||
+			outerSvg ||
 			(canvas &&
 				transforms.some(({matrices}) =>
 					matrices.some((m) => m.b !== 0 || m.c !== 0),
@@ -1764,10 +1781,10 @@ export const calculateTransforms = ({
 		);
 	const {matrix: totalMatrix, dimensions: paintBox} = composeTransforms({
 		transforms,
-		snapLayers: Boolean(textLayers) || snapReplacedBox,
+		snapLayers: Boolean(textLayers) || snapLayoutBox,
 		text: textLayers,
 		scrollBetween: null,
-		inherited: snapReplacedBox ? inheritedTranslation : null,
+		inherited: snapLayoutBox ? inheritedTranslation : null,
 	});
 
 	const scrollBetween = (child: Element, ancestor: Element | null) => {
@@ -1918,7 +1935,7 @@ export const calculateTransforms = ({
 			transforms.length === 1 &&
 			transforms[0].element === element &&
 			!transforms[0].translate,
-		dimensions: snapReplacedBox ? paintBox : dimensions,
+		dimensions: snapLayoutBox ? paintBox : dimensions,
 
 		hasTextEffect: hasFilter || clipsText,
 		translatedLayer,
