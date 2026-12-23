@@ -34,7 +34,6 @@ export type {
 	CanvasOutlineOrderTarget,
 	CanvasOutlineSequenceParent,
 } from './outline-order';
-export {useActiveCanvasOutlines} from './use-canvas-outlines';
 export type {CanvasOutlineRenderTarget} from './use-canvas-outlines';
 export {CanvasOutlinePolygon} from './canvas-outline-polygon';
 export type {CanvasOutlinePolygonProps} from './canvas-outline-polygon';
@@ -44,10 +43,7 @@ export {
 } from './outline-interaction';
 export {
 	createCanvasOutlineLayoutTargetLookup,
-	getCanvasActiveOutlineTargets,
 	getCanvasOutlineActivity,
-	getCanvasOutlineLayoutTargets,
-	getCanvasSelectableOutlines,
 	getEditorSelectedSequenceKeys,
 	getEditorSequenceKeysContainingSelection,
 	getCanvasVisibleOutlineTargets,

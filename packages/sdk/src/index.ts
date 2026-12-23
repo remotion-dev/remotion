@@ -70,6 +70,9 @@ export {
 } from './canvas-layer-move';
 export type {CanvasLayerMove, CanvasLayerMoveReason} from './canvas-layer-move';
 export {startCanvasLayerDrag} from './canvas-layer-drag';
+export {useCanvasOutlines} from './use-canvas-outlines';
+export type {CanvasOutlines} from './use-canvas-outlines';
+export {getCanvasSelectableOutlines} from './outline-targets';
 export {getEditorSequenceTimingLimits} from './sequence-timing-limits';
 export type {EditorSequenceTimingLimits} from './sequence-timing-limits';
 export type {
