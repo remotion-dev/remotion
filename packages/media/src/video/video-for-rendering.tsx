@@ -78,6 +78,10 @@ type FallbackToOffthreadVideo = {
 // A fitted proxy crops to the CSS box. Keep the original bitmap when
 // native object-fit can paint outside that box or a clone would lose animations.
 const needsOriginalCanvas = (canvas: HTMLCanvasElement) => {
+	// The native fitting pass queries the document tree. It cannot replace
+	// a canvas inside a shadow root to restore the decoded aspect ratio.
+	if (canvas.getRootNode() !== canvas.ownerDocument) return true;
+
 	const style = getComputedStyle(canvas);
 	return (
 		// The proxy's translation changes the containing block for fixed backgrounds.

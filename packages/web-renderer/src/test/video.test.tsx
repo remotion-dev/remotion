@@ -2,6 +2,7 @@ import {invert} from '@remotion/effects/invert';
 import {Video} from '@remotion/media';
 import {TransitionSeries, linearTiming} from '@remotion/transitions';
 import {Input} from 'mediabunny';
+import {createPortal} from 'react-dom';
 import {AbsoluteFill, HtmlInCanvas, Internals, staticFile} from 'remotion';
 import type {MockInstance} from 'vitest';
 import {expect, test, vi} from 'vitest';
@@ -162,6 +163,7 @@ for (const {mode, cap = {width: 64}, expected} of [
 	{mode: 'height only', cap: {height: 35}, expected: [62, 35]},
 	{mode: 'both limits', cap: {width: 64, height: 27}, expected: [48, 27]},
 	{mode: 'nested'},
+	{mode: 'shadow root', cap: {width: 65}},
 	{mode: 'frame callback'},
 	{mode: 'effect'},
 	{mode: 'visible overflow'},
@@ -179,6 +181,9 @@ for (const {mode, cap = {width: 64}, expected} of [
 		t.onTestFinished(() => {
 			draw.mockRestore();
 		});
+		const host = mode === 'shadow root' ? document.createElement('div') : null;
+		const shadow = host?.attachShadow({mode: 'open'});
+
 		const component = () => {
 			const video = (
 				<Video
@@ -200,6 +205,16 @@ for (const {mode, cap = {width: 64}, expected} of [
 					}}
 				/>
 			);
+			if (shadow && host)
+				return (
+					<div
+						ref={(node) => {
+							node?.append(host);
+						}}
+					>
+						{createPortal(video, shadow)}
+					</div>
+				);
 			return nested ? (
 				<HtmlInCanvas width={432} height={300}>
 					{video}
