@@ -1,5 +1,6 @@
-import {test} from 'vitest';
+import {expect, test} from 'vitest';
 import '../symbol-dispose';
+import {getProjectedCanvas} from '../drawing/get-projected-canvas';
 import {hasHardImageEdges} from '../drawing/has-hard-image-edges';
 import type {NativeGrid} from './expect-native-pixels';
 import {expectNativePixels} from './expect-native-pixels';
@@ -84,4 +85,108 @@ test('projects canvas detail before reducing it to CSS pixels', async (t) => {
 	for (const frame of [0, 1])
 		grid.cases.push({composition: tiltedOverlay, frame});
 	await expectNativePixels(grid);
+});
+
+test('samples a transformed canvas from its original bitmap', async (t) => {
+	if (
+		t.task.file.projectName !== 'chromium' ||
+		hasHardImageEdges() ||
+		!(await navigator.gpu?.requestAdapter())
+	)
+		return t.skip();
+	await expectNativePixels({
+		composition: {
+			id: 'TiltedCanvas',
+			width: 162,
+			height: 48,
+			fps: 30,
+			durationInFrames: 1,
+			component: () => (
+				<div style={{position: 'absolute', inset: 0, background: '#152344'}}>
+					{[2, 0.5].map((density, i) => (
+						<canvas
+							key={density}
+							ref={(canvas) => {
+								if (!canvas) return;
+								const ctx = canvas.getContext('2d')!;
+								ctx.fillStyle = 'white';
+								for (let x = 4; x < 44; x += 4)
+									ctx.fillRect(
+										x * density,
+										6 * density,
+										Math.max(1, density),
+										20 * density,
+									);
+							}}
+							width={48 * density}
+							height={32 * density}
+							style={{
+								position: 'absolute',
+								left: 3 + i * 54,
+								top: 8,
+								width: 48,
+								height: 32,
+								transform: 'perspective(90px) rotateY(30deg)',
+							}}
+						/>
+					))}
+					<canvas
+						ref={(canvas) => {
+							if (!canvas) return;
+							const ctx = canvas.getContext('2d')!;
+							ctx.fillStyle = 'white';
+							for (let x = 8; x < 88; x += 8) ctx.fillRect(x + 1, 24, 1, 40);
+						}}
+						width={96}
+						height={128}
+						style={{
+							position: 'absolute',
+							left: 111,
+							top: 8,
+							width: 48,
+							height: 32,
+							objectFit: 'cover',
+							objectPosition: '50% 25%',
+							transform: 'rotateY(60deg)',
+						}}
+					/>
+				</div>
+			),
+		},
+		frame: 0,
+		scale: 1,
+	});
+});
+
+test('keeps fractional source coordinates when projecting a fitted canvas', (t) => {
+	const canvas = document.createElement('canvas');
+	canvas.width = 301;
+	canvas.height = 160;
+	canvas.style.cssText =
+		'display:block;width:100px;height:80px;object-fit:cover;object-position:25% 50%;overflow:hidden';
+	document.body.append(canvas);
+	t.onTestFinished(() => canvas.remove());
+	const project = () =>
+		getProjectedCanvas(
+			canvas,
+			getComputedStyle(canvas),
+			new DOMRect(0, 0, 100, 80),
+			new WeakMap(),
+		);
+	// Cover places the bitmap between -12.625 and 137.875 CSS pixels.
+	// Snap those edges to -13 and 138, but keep the source crop fractional.
+	const plane = project();
+	expect(plane?.bitmap).toEqual({x: -13, y: 0, width: 151, height: 80});
+	expect(plane?.source).toMatchObject({
+		x: (13 * 301) / 151,
+		y: 0,
+		width: (100 * 301) / 151,
+		height: 160,
+	});
+	canvas.style.borderRadius = '8px';
+	expect(project()).toBeNull();
+	canvas.style.borderRadius = '0';
+	canvas.height = 1;
+	canvas.width = 8193;
+	expect(project()).toBeNull();
 });

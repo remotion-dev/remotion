@@ -90,3 +90,18 @@ test('avoids image resampling for a fractional device-space origin', async (t) =
 		element.remove();
 	}
 });
+
+test('aligns transformed rounded fills at fractional positions', async (t) => {
+	if (t.task.file.projectName !== 'chromium') {
+		t.skip();
+		return;
+	}
+
+	await expectNativePixels({
+		columns: 2,
+		cases: [9, 10, 11, 12].map((frame) => ({
+			composition: {...roundedFills, width: 256, height: 256},
+			frame,
+		})),
+	});
+});

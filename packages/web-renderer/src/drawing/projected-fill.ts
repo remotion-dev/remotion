@@ -61,7 +61,7 @@ struct Vertex {
     edges -= point.z;
   }
   let clip = xy * panel.sizeAndScale.zw + vec2f(-point.z, point.z);
-  return Vertex(vec4f(clip, 0., point.z), edges, vec4f(panel.color.rgb, panel.origin.w), panel.color.a, vec2f(x, y));
+  return Vertex(vec4f(clip, 0., point.z), edges, vec4f(panel.color.rgb, panel.origin.w), panel.color.a, vec2f(x, y) + offset);
 }
 
 // Snap projected corners to the rasterizer's subpixel grid.
@@ -463,7 +463,11 @@ const createRenderer = async (signal: AbortSignal) => {
 
 			pass.setPipeline(pipeline);
 			if (input && prepared.sampler) {
-				const bounds = panels[0].dimensions;
+				// A canvas crop still samples neighboring texels at fractional edges.
+				const bounds =
+					input.canvas instanceof HTMLCanvasElement
+						? input.canvas
+						: panels[0].dimensions;
 				const size: GPUExtent3D = [bounds.width, bounds.height];
 				pixels = device.createTexture({
 					size,
