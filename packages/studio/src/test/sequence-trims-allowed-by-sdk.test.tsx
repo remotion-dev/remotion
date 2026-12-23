@@ -21,7 +21,6 @@ import {Interactive, Internals, Sequence, Solid} from 'remotion';
 const fps = 30;
 const sceneCount = 30;
 const compositionDuration = 1000;
-// Each layer is trimmed once to a limit and once within it.
 const limitDeltas = [-1000, 1000];
 const deltas = [-13, 1, 29];
 
@@ -75,7 +74,6 @@ const generateScenes = (seed: number): Layer[] => {
 
 		if (random() < 0.9) {
 			const seconds = integer(1, 9);
-			// A prop computed with `useVideoConfig()`.
 			props.durationInFrames =
 				random() < 0.3
 					? {code: `${seconds} * fps`, value: seconds * fps}
@@ -268,7 +266,6 @@ export const Scene = () => {
 		for (const [index, layer] of layers.entries()) {
 			const node = nodes.get(layer.sequence.displayName);
 			if (!node || !layer.nodePathInfo) continue;
-			// Every fifth layer is trimmed together with the next two.
 			const selectedItems: EditorSelectionItem[] =
 				index % 5 === 0
 					? layers

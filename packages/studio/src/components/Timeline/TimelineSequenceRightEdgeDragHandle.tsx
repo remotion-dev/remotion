@@ -2884,7 +2884,6 @@ const TimelineSequenceRightEdgeDragHandleInner: React.FC<{
 					return null;
 				}
 
-				// Studio ignores the reason, as before.
 				const trim = getTimelineLayerTrim({
 					edge: 'end',
 					layers: tracks,

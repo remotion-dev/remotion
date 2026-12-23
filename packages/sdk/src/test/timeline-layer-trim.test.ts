@@ -159,7 +159,6 @@ type MediaLimits = {
 	readonly maximumDuration: number;
 };
 
-// Studio reads the statuses from one object, keyed by node path.
 const trimEnd = ({
 	dragged,
 	selectedItems,
@@ -680,7 +679,6 @@ test('edits durationInFrames in the child clock', () => {
 		}),
 	);
 
-	// The rolling edit in Studio reads `trimBefore` of the end field.
 	expect(
 		EditorInternals.getTimelineSequenceDurationDragTargets({
 			draggedNodePathInfo: nodePathInfo,
@@ -1262,7 +1260,6 @@ test('lists the reasons of all layers at a limit, minimum first', () => {
 	);
 
 	expect(trim.getResult({delta: 0}).limitReasons).toEqual([]);
-	// The first layer reaches the end of the composition first.
 	expect(trim.getResult({delta: 5}).limitReasons).toEqual(['composition-edge']);
 	expect(trim.getResult({delta: 20}).limitReasons).toEqual([
 		'composition-edge',

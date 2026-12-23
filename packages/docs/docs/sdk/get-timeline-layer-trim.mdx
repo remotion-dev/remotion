@@ -171,7 +171,7 @@ The function is called with the `nodePathInfo` of a video or audio layer that do
 
 ## Return value
 
-An `TimelineLayerTrim` object with the following properties:
+A `TimelineLayerTrim` object with the following properties:
 
 ### canTrim
 
@@ -197,7 +197,7 @@ Returns a [`TimelineLayerTrimResult`](#timelinelayertrimresult).
 
 ### reason
 
-Only set if `canTrim` is `false`. A code that says why the layers cannot be trimmed. It is not meant to be shown to users, the application writes the text. The type of the codes is exported as `TimelineLayerTrimReason`, for example to write a text for every code in a `Record<TimelineLayerTrimReason, string>`.
+Only set if `canTrim` is `false`. A code that says why the layers cannot be trimmed. It is not meant to be shown to users. The application writes the text. The type of the codes is exported as `TimelineLayerTrimReason`, for example to write a text for every code in a `Record<TimelineLayerTrimReason, string>`.
 
 | Code                     | The layers cannot be trimmed because                                                                                                                                                |
 | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

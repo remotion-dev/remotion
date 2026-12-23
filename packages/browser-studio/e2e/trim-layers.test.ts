@@ -10,7 +10,6 @@ test.use({viewport: {width: 1920, height: 1200}});
 
 const compositionDuration = 200;
 
-// In its own file, so that an edit of the layers does not replace the component.
 const levelSource = `import React from 'react';
 import {Interactive} from 'remotion';
 
@@ -72,7 +71,6 @@ const getScale = async (studio: FrameLocator) => {
 	};
 };
 
-// Start and duration in frames of the composition
 const readClips = async (studio: FrameLocator, layers: Locator[]) => {
 	const {origin, pixelsPerFrame} = await getScale(studio);
 	const boxes = await Promise.all(layers.map((layer) => layer.boundingBox()));
@@ -86,7 +84,6 @@ const readClips = async (studio: FrameLocator, layers: Locator[]) => {
 	);
 };
 
-// The handle is only shown once Studio knows where the layer is in the code.
 const startTrim = async (page: Page, studio: FrameLocator, layer: Locator) => {
 	const {pixelsPerFrame} = await getScale(studio);
 	const handle = layer.getByRole('separator', {
@@ -136,11 +133,9 @@ export const RemotionRoot = () => (
 	return studio;
 };
 
-// Delta and frame of the edge, with the reason above them at a visible limit.
 const readTooltip = (studio: FrameLocator) =>
 	studio.locator('[data-remotion-timeline-trim-tooltip]').innerText();
 
-// The highlight of the dragged edge is green, and red at a visible limit.
 const green = 'linear-gradient(to left, rgb(0, 229, 0), rgba(0, 0, 0, 0))';
 const red = 'linear-gradient(to left, rgb(255, 0, 0), rgba(0, 0, 0, 0))';
 const readEdgeColors = (studio: FrameLocator) =>
@@ -203,8 +198,6 @@ test('selected layers are trimmed at the end together', async ({page}) => {
 		child: 40,
 		twin: 10,
 	};
-	// A frame of the composition is two frames in the clock of Rate, Fast and
-	// Child.
 	const trimmedBy = (frames: number): Durations => ({
 		plain: initial.plain + frames,
 		rate: initial.rate + frames * 2,
@@ -233,7 +226,6 @@ test('selected layers are trimmed at the end together', async ({page}) => {
 				[140, 10 + frames],
 				[170, 10 + frames],
 			]);
-	// The playhead at 65 is after the end of Plain and Child until they grow.
 	const expectGrownInPreview = async (grown: boolean) => {
 		for (const text of ['Plain: 0', 'Child: 0']) {
 			const level = studio.getByText(text, {exact: true});
@@ -344,7 +336,6 @@ export const Layers: React.FC = () => {
 				[40, keyedDuration],
 				[170, tailDuration],
 			]);
-	// Frame 10 of Keyed. Its keyframes end 20 frames before its end.
 	const expectLevel = (level: number) =>
 		expect(
 			studio.getByText(`Keyed child: ${level}`, {exact: true}),
@@ -356,7 +347,6 @@ export const Layers: React.FC = () => {
 	await test.step('a keyframe that depends on the duration is a minimum', async () => {
 		await keyed.click();
 		await keyed.hover();
-		// Studio reads the keyframes of a layer when the pointer enters it.
 		await expect(async () => {
 			const dragBy = await startTrim(page, studio, keyed);
 			try {
@@ -388,7 +378,6 @@ export const Layers: React.FC = () => {
 		await dragBy(30);
 		await expectClips(21, 30);
 		await expect.poll(() => readTooltip(studio)).toBe('+00:00.10\n00:06.20');
-		// A limit without a visible reason is not shown in red.
 		await expect.poll(() => readEdgeColors(studio)).toEqual([green]);
 		await page.mouse.up();
 		await expect.poll(() => readSource(page)).toBe(getSource(21, 30));

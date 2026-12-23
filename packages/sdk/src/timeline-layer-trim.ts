@@ -448,7 +448,7 @@ type TimelineLayerTrimValue = EditorOptimisticValuesSetOptions & {
 	readonly value: {readonly type: 'static'; readonly value: number};
 };
 
-/** Where the end of the trimmed layers is for one position of the pointer. Plain data. */
+/** Where the end of the trimmed layers is for one position of the pointer. It contains only plain data. */
 export type TimelineLayerTrimResult = {
 	/** How far the end of the dragged layer moves, in composition frames, after the limits. */
 	readonly delta: number;
@@ -544,7 +544,6 @@ export const getTimelineLayerTrim = ({
 			],
 		}).flatMap((layer) => (layer ? [layer.sequence.id] : [])),
 	);
-	// Keyframes of nested layers can limit the duration.
 	const propStatuses: PropStatuses = {};
 	for (const layer of layers) {
 		let {id, parent: parentId}: {id: string | null; parent: string | null} =

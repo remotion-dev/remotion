@@ -993,7 +993,6 @@ export const Timeline: React.FC = () => {
         }
 
         deltaFrames = nextDelta;
-        // The click of the release would select only this layer.
         layersDraggedRef.current = true;
         setDrag({
           layerId: layer.track.sequence.id,
@@ -1050,7 +1049,6 @@ export const Timeline: React.FC = () => {
         "keydown",
         (keyEvent) => {
           if (keyEvent.key === "Escape") {
-            // Otherwise the shortcut of the editor clears the selection.
             keyEvent.stopImmediatePropagation();
             keyEvent.preventDefault();
             end(false);
@@ -1059,7 +1057,6 @@ export const Timeline: React.FC = () => {
         { capture: true, signal },
       );
 
-      // Escape ends the trim before the pointer is released.
       const release = new AbortController();
       const onRelease = () => {
         release.abort();
