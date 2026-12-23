@@ -5,7 +5,10 @@ import {
 	EFFECT_COORDINATES_WGSL,
 	writeEffectGeometry,
 } from './effect-coordinates.js';
-import {getSharedWebGpuResources} from './shared-webgpu-resources.js';
+import {
+	canShareCanvasTexture,
+	getSharedWebGpuResources,
+} from './shared-webgpu-resources.js';
 
 export type WebGpuSinglePassState = {
 	readonly context: GPUCanvasContext;
@@ -247,7 +250,15 @@ export const applyWebGpuSinglePass = (
 
 	if (!state.resources) {
 		const format = navigator.gpu.getPreferredCanvasFormat();
-		state.context.configure({device, format, alphaMode: 'premultiplied'});
+		state.context.configure({
+			device,
+			format,
+			alphaMode: 'premultiplied',
+			usage:
+				GPUTextureUsage.RENDER_ATTACHMENT |
+				GPUTextureUsage.TEXTURE_BINDING |
+				GPUTextureUsage.COPY_SRC,
+		});
 		const shared = getSharedWebGpuResources({
 			device,
 			key: JSON.stringify([
@@ -428,7 +439,11 @@ export const applyWebGpuSinglePass = (
 
 	try {
 		let bindGroup: GPUBindGroup;
-		if (upstream) {
+		if (!float && link?.inputTexture) {
+			bindGroup = createBindGroup(
+				(link.inputTexture as GPUTexture).createView(),
+			);
+		} else if (upstream) {
 			bindGroup = upstreamBindGroup ?? createBindGroup(upstream.view);
 			if (!upstreamBindGroup) {
 				resources.upstreamBindGroups.set(upstream, bindGroup);
@@ -529,10 +544,12 @@ export const applyWebGpuSinglePass = (
 
 		// Bridges to other backends, effect source observers and the chain's
 		// output still read the canvas, so it is always written.
-		draw(
-			state.context.getCurrentTexture().createView(),
-			pipelineFor(canvasVariant, resources.format),
-		);
+		const output = state.context.getCurrentTexture();
+		if (link && !link.final && canShareCanvasTexture(state.context, output)) {
+			link.outputTexture = output;
+		}
+
+		draw(output.createView(), pipelineFor(canvasVariant, resources.format));
 		device.queue.submit([encoder.finish()]);
 	} finally {
 		if (validationLink) {

@@ -57,7 +57,14 @@ jobs:
           node-version: 20
       - run: node ../download.mjs buildInputs
       - name: Install deps
-        run: HOMEBREW_INSTALL_FROM_API=1 brew install yasm nasm pkg-config cmake make meson ninja libtool autoconf automake
+        env:
+          HOMEBREW_NO_INSTALL_UPGRADE: '1'
+        run: |
+          brew install yasm nasm pkg-config cmake make ninja libtool autoconf automake
+          # Homebrew's Meson pulls in a second Python that conflicts with the Intel runner's installation.
+          python3 -m venv "$RUNNER_TEMP/meson"
+          "$RUNNER_TEMP/meson/bin/python" -m pip install meson==1.12.1
+          echo "$RUNNER_TEMP/meson/bin" >> "$GITHUB_PATH"
       - run: curl https://sh.rustup.rs -sSf | sh -s -- -y
       - run: node clean.mjs
       - run: node compile-ffmpeg.mjs

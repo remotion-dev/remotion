@@ -7,7 +7,7 @@ For EC2 launches, set `SSH_CIDR` to the public IPv4 range allowed to connect (no
 ## Overview
 
 - **Target**: Windows 10 / Windows Server 2016 and newer, x86_64
-- **Output**: `chromium-headless-shell-win64.zip` containing
+- **Release output**: `chromium-headless-shell-win64.zip` containing
   `chrome-headless-shell-win64/chrome-headless-shell.exe` (renamed from
   `headless_shell.exe` at packaging time to match Remotion's `BrowserFetcher`;
   see top-level `README.md` → "Output zip layout requirements")
@@ -72,11 +72,12 @@ It prints `BUILD COMPLETE!` or `BUILD FAILED` at the end. A failed build can be
 restarted with `setup-ec2.ps1`; completed steps (toolchain, depot_tools,
 checkout, `gclient sync`) are skipped and Ninja reuses existing objects.
 
-Copy the result and terminate the instance:
+Copy the unsigned intermediate and its manifest. Record the SHA-256 printed
+at the end of the trusted build log before terminating the instance.
 
 ```bash
-mkdir -p artifacts ../output
-scp -i "$KEY_FILE" "Administrator@$PUBLIC_IP:C:/chrome-build/output/chromium-headless-shell-win64.zip" ../output/
+mkdir -p artifacts
+scp -i "$KEY_FILE" "Administrator@$PUBLIC_IP:C:/chrome-build/output/unsigned.zip" artifacts/
 scp -i "$KEY_FILE" "Administrator@$PUBLIC_IP:C:/chrome-build/artifacts/{manifest.json,SHA256SUMS,fast-path-probe.json,browser-version.txt}" artifacts/
 scp -i "$KEY_FILE" "Administrator@$PUBLIC_IP:C:/chrome-build/build.log" artifacts/
 aws ec2 terminate-instances --region "$REGION" --instance-ids "$INSTANCE_ID"
@@ -84,6 +85,28 @@ aws ec2 wait instance-terminated --region "$REGION" --instance-ids "$INSTANCE_ID
 aws ec2 delete-security-group --region "$REGION" --group-id "$SECURITY_GROUP_ID"
 aws ec2 delete-key-pair --region "$REGION" --key-name "$KEY_NAME"
 ```
+
+## Sign the release ZIP
+
+Run the [Chromium signing check](../../../scripts/windows-signing.md#check-before-releasing)
+on the release Mac. Keep Azure access off the EC2 host. Review the input
+manifest and supply the SHA-256 from the build log as `UNSIGNED_SHA256`.
+From this directory, run the following with a fresh output directory.
+
+```bash
+python3 ../../../scripts/sign-windows.py chromium artifacts "$UNSIGNED_SHA256" artifacts/signed
+```
+
+Only distribute the verified ZIP in `artifacts/signed`. It has a new
+`manifest.json` and `SHA256SUMS`. The six previously unsigned files get
+timestamped signatures. The ten Microsoft DLLs retain their checked
+signatures. A changed file list or vendor hash requires review.
+
+Test on Windows 11 with Smart App Control enabled, including a frame render.
+Use a new versioned object name when uploading. Record the final URL, size
+and SHA-256 in [artifacts.json](../artifacts.json) and the
+[archive table](../README.md). Update the [renderer URL](../../renderer/src/browser/chrome-version.ts)
+in the same release. Never replace the artifact behind an existing URL.
 
 ## Build steps
 
@@ -98,12 +121,12 @@ aws ec2 delete-key-pair --region "$REGION" --key-name "$KEY_NAME"
 
 ## Build configuration
 
-`args.gn` imports `//build/args/headless.gn` and sets `is_official_build = true`
+The Windows `args.gn` sets `is_official_build = true`
 (ThinLTO), `dcheck_always_on = false`, `symbol_level = 0`, `chrome_pgo_phase = 0`
-and `enable_resource_allowlist_generation = false`. Resources are embedded
-(`headless_use_embedded_resources = true`, `icu_use_data_file = false`), so the
-package contains no `.pak` or `icudtl.dat` files. Desktop Windows builds link
-the CRT statically, so no Visual C++ runtime DLLs are shipped.
+and `enable_resource_allowlist_generation = false`. The build requests embedded
+resources and ICU data. The published 158.0.8127.2 ZIP also contains
+`icudtl.dat`, which the signer expects in the archive. Desktop Windows builds
+link the CRT statically, but other bundled components ship Visual C++ runtime DLLs.
 
 ## Testing
 

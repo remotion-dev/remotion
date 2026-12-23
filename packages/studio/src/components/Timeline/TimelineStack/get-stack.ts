@@ -16,6 +16,14 @@ const sourceMapFilesCache = new WeakMap<TraceMap, Record<string, string>>();
 export const compiledSourceFrame =
 	'\n    at remotionCompiledSource (remotion-source-sha256:';
 
+// Identifies the build of the file that a stack was rendered from.
+export const getCompiledSourceOfStack = (
+	stack: string | null,
+): string | null => {
+	const index = stack?.lastIndexOf(compiledSourceFrame) ?? -1;
+	return stack && index !== -1 ? stack.slice(index) : null;
+};
+
 export const getSequenceLocationStack = (
 	stack: string | null,
 ): string | null => {

@@ -15,6 +15,7 @@ import type {
 import {Internals} from 'remotion';
 import type {EffectPreviewFactory} from '../components/effect-preview-loaders';
 import {installRequiredPackages} from './install-required-package';
+import {setPendingEffectStatus} from './optimistic-effect-projection';
 import {
 	getOptimisticEffectPropHistory,
 	snapshotOptimisticEffectProps,
@@ -133,15 +134,20 @@ const mapTargets = (
 			return {...object, edits: mapArray(object.edits)};
 		case '/api/save-sequence-props': {
 			const moved = object.movedKeyframes as Record<string, unknown> | null;
-			return moved
-				? {
-						...object,
-						movedKeyframes: {
-							...moved,
-							effectKeyframes: mapArray(moved.effectKeyframes),
-						},
-					}
-				: body;
+			const effectEdits = object.effectEdits as unknown[] | null;
+			if (!moved && !effectEdits) return body;
+			return {
+				...object,
+				...(moved
+					? {
+							movedKeyframes: {
+								...moved,
+								effectKeyframes: mapArray(moved.effectKeyframes),
+							},
+						}
+					: {}),
+				...(effectEdits ? {effectEdits: mapArray(effectEdits)} : {}),
+			};
 		}
 
 		case '/api/add-keyframes':
@@ -389,6 +395,7 @@ export const captureOptimisticEffectMutation = (
 												easing: param.easing,
 												clamping: param.clamping,
 												output: param.output,
+												outputType: null,
 												posterize: param.posterize,
 												keyframeDisplayOffsetAdjustment: null,
 											},
@@ -414,6 +421,9 @@ export const captureOptimisticEffectMutation = (
 			}
 		}
 	}
+
+	for (const preparation of preparations)
+		setPendingEffectStatus(preparation.operation.addedIds[0], preparation);
 
 	pending.add(preview);
 	if (direction === null) previews.set(entryId, preview);

@@ -255,12 +255,6 @@ export const TableOfContents: React.FC = () => {
 					children.
 				</div>
 			</TOCItem>
-			<TOCItem link="/docs/codemods/update-visual-controls">
-				<strong>updateVisualControls()</strong>
-				<div>
-					Updates visual control defaults while preserving surrounding source.
-				</div>
-			</TOCItem>
 			<TOCItem link="/docs/codemods/wrap-node">
 				<strong>wrapNode()</strong>
 				<div>Wraps an existing node in a new element.</div>
