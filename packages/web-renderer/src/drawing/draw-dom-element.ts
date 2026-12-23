@@ -19,6 +19,7 @@ import {isColorTransparent} from './get-background-fill';
 import {getContentBox} from './get-padding-box';
 import {hasHardImageEdges} from './has-hard-image-edges';
 import {hasTranslatedBounds} from './has-translated-bounds';
+import {projectedGridOffset} from './projected-grid-offset';
 import {turnSvgIntoDrawable} from './turn-svg-into-drawable';
 
 const getReadableImageError = (
@@ -629,9 +630,10 @@ const drawReplacedElement = async ({
 		snapImage
 	) {
 		const box = drawable.getBoundingClientRect();
-		snapOrigin = projectedOrigin
-			? {left: box.left - projectedOrigin.x, top: box.top - projectedOrigin.y}
-			: box;
+		if (projectedOrigin) {
+			const grid = projectedGridOffset(projectedOrigin);
+			snapOrigin = {left: box.left - grid.x, top: box.top - grid.y};
+		} else snapOrigin = box;
 	}
 
 	const result = calculateObjectFit({

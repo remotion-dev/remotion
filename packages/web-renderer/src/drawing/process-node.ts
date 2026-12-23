@@ -73,6 +73,7 @@ import {
 	setOpacity,
 } from './opacity';
 import {parseLinearGradient} from './parse-linear-gradient';
+import {projectedGridOffset} from './projected-grid-offset';
 import {projectedShadow, shadowSourceScale} from './projected-shadow';
 import {roundToExpandRect} from './round-to-expand-rect';
 import {scaleRect} from './scale-rect';
@@ -514,9 +515,8 @@ export const processNode = async ({
 	using transforms = calculateTransforms({
 		layoutTranslation: projectedSvg
 			? {
-					...internalState.layoutTranslation,
-					x: projectedSvg.x,
-					y: projectedSvg.y,
+					scrollRoot: internalState.layoutTranslation.scrollRoot,
+					...projectedGridOffset(projectedSvg, internalState.layoutTranslation),
 				}
 			: internalState.layoutTranslation,
 		filterHandled: internalState.filteredLayer === element,

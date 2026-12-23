@@ -1,6 +1,7 @@
-import {test} from 'vitest';
+import {expect, test} from 'vitest';
 import '../symbol-dispose';
 import {hasHardImageEdges} from '../drawing/has-hard-image-edges';
+import {projectedGridOffset} from '../drawing/projected-grid-offset';
 import type {NativeGrid} from './expect-native-pixels';
 import {expectNativePixels} from './expect-native-pixels';
 import {projectedGrid} from './fixtures/projected-grid';
@@ -84,4 +85,20 @@ test('projects canvas detail before reducing it to CSS pixels', async (t) => {
 	for (const frame of [0, 1, 2, 3])
 		grid.cases.push({composition: projectedGrid, frame});
 	await expectNativePixels(grid);
+});
+
+test('keeps inherited motion separate from the fitted media grid across opacity captures', () => {
+	const origin = {
+		root: document.createElement('div'),
+		includesTranslation: false,
+		x: -0.375,
+		y: 0.625,
+		pendingX: 0.375,
+		pendingY: -0.25,
+	};
+	expect(projectedGridOffset(origin)).toEqual({x: 0, y: 0.375});
+	expect(projectedGridOffset(origin, {x: 0.375, y: -0.25})).toEqual({
+		x: 0.375,
+		y: 0.125,
+	});
 });
