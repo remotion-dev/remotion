@@ -22,7 +22,6 @@ import {
   createElement,
   deleteNodes as deleteNodesCodemod,
   duplicateNodes as duplicateNodesCodemod,
-  getNodeProps,
   reorderNodes as reorderNodesCodemod,
   splitSequences,
   updateNodeProps,
@@ -45,6 +44,7 @@ import {
 } from "./layer-reorder";
 import { getNodeReference, type ResolvedLayer } from "./layers";
 import { commitNodeChanges } from "./node-changes";
+import { createGetSourceStatus } from "./source-status";
 
 export const createLayerActions = (core: ActionCore) => {
   const {
@@ -52,7 +52,6 @@ export const createLayerActions = (core: ActionCore) => {
     sourceState,
     notify,
     notifyError,
-    getProject,
     applyCodemod,
     applyPreviewedCodemod,
     resolveNode,
@@ -440,23 +439,7 @@ export const createLayerActions = (core: ActionCore) => {
         draggedNodePathInfo: layer.nodePathInfo,
         selectedItems: selection.getSnapshot().selectedItems,
         compositionDurationInFrames,
-        getSourceStatus: ({ nodePathInfo, keys }) => {
-          const node = getNodeReference({ type: "sequence", nodePathInfo });
-          if (!node) {
-            return null;
-          }
-
-          try {
-            const { props, effects } = getNodeProps({
-              project: getProject(),
-              node: resolveNode(node),
-              keys,
-            });
-            return { props, effects, effectSchemas: null };
-          } catch {
-            return null;
-          }
-        },
+        getSourceStatus: createGetSourceStatus(core),
         getMediaDurationInSeconds: () => null,
       });
     },

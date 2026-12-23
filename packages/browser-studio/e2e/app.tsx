@@ -104,7 +104,7 @@ export const RemotionRoot = () => <Composition id="SourceSubscriptionChurn" comp
 					: {payload: initialElementPayload, sourceOrigin: null}
 			}
 			project={project}
-			readOnly={false}
+			readOnly={new URLSearchParams(window.location.search).has('readOnly')}
 			onProjectChange={(nextProject) => {
 				(
 					window as typeof window & {__browserStudioProject: VirtualProject}
