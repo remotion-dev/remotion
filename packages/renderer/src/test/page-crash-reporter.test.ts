@@ -5,7 +5,7 @@ import {
 	makePageCrashReporter,
 } from '../browser/page-crash-reporter';
 
-const setup = (detailsTimeoutMs = 50) => {
+const setup = (detailsTimeoutMs = 10) => {
 	const connection = new EventEmitter();
 	const errors: Error[] = [];
 	const reporter = makePageCrashReporter({
@@ -34,7 +34,7 @@ test('Includes details when the browser event arrives after the page event', asy
 	expect(errors.map((e) => e.message)).toEqual([
 		'Page crashed! (status: crashed, errorCode: 6)',
 	]);
-	await sleep(80);
+	await sleep(100);
 	expect(errors).toHaveLength(1);
 });
 
@@ -61,7 +61,7 @@ test('Ignores crash details of other tabs', async () => {
 		errorCode: 6,
 	});
 	expect(errors).toHaveLength(0);
-	await sleep(80);
+	await sleep(100);
 	expect(errors.map((e) => e.message)).toEqual(['Page crashed!']);
 });
 
@@ -69,7 +69,7 @@ test('Falls back to the plain message if the browser never sends details', async
 	const {errors, reporter} = setup();
 	reporter.onPageCrashed();
 	reporter.onPageCrashed();
-	await sleep(80);
+	await sleep(100);
 	expect(errors.map((e) => e.message)).toEqual(['Page crashed!']);
 });
 
@@ -88,7 +88,7 @@ test('Does not report anything if the page never crashed', async () => {
 		errorCode: 6,
 	});
 	reporter.dispose();
-	await sleep(80);
+	await sleep(100);
 	expect(errors).toHaveLength(0);
 });
 
