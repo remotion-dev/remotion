@@ -211,6 +211,7 @@ type TransformStyle = Pick<
 	hasTransitions: boolean;
 	subtreeFilter: boolean | null;
 	fractionalBorder: boolean;
+	hasLeadingBorder: boolean;
 };
 
 export type TransformStyleCache = WeakMap<Element, TransformStyle>;
@@ -366,6 +367,8 @@ const snapshotTransformStyle = (
 	element: Element,
 	hasTransitions: boolean,
 ): TransformStyle => {
+	const leftBorder = parseFloat(computedStyle.borderLeftWidth);
+	const topBorder = parseFloat(computedStyle.borderTopWidth);
 	return {
 		hasTransitions,
 		backgroundClip: computedStyle.backgroundClip,
@@ -387,8 +390,8 @@ const snapshotTransformStyle = (
 		perspectiveOrigin: computedStyle.perspectiveOrigin,
 		overflow: computedStyle.overflow,
 		fractionalBorder:
-			!Number.isInteger(parseFloat(computedStyle.borderLeftWidth)) ||
-			!Number.isInteger(parseFloat(computedStyle.borderTopWidth)),
+			!Number.isInteger(leftBorder) || !Number.isInteger(topBorder),
+		hasLeadingBorder: leftBorder > 0 || topBorder > 0,
 		preserves3d: preserves3d(element, computedStyle),
 	};
 };
@@ -1918,6 +1921,34 @@ export const calculateTransforms = ({
 	// surface with the scaled clip, leaving its local paint and mask untouched.
 	if (snapLayoutOrigin && alignSurface) {
 		const ancestors = transforms.slice(scaledClipIndex);
+		// A plain bordered wrapper snaps its own box but has no transform
+		// entry in the child's walk. Include that box as the final layout
+		// origin without snapping the captured content inside its padding.
+		if (!insideZoom && !scrollInsideClip && scaledClipIndex > 0) {
+			const child = transforms[scaledClipIndex - 1].element;
+			for (
+				let node = child.parentElement;
+				node && node !== clipElement;
+				node = node.parentElement
+			) {
+				const style = transformStyleCache.get(node);
+				if (!style?.hasLeadingBorder || style.display === 'contents') continue;
+				if ((node.currentCSSZoom ?? 1) !== 1) break;
+				ancestors.unshift({
+					element: node,
+					boundingClientRect: node.getBoundingClientRect(),
+					transformOrigin: style.transformOrigin,
+					insets: null,
+					perspective: false,
+					matrices: [],
+					clipsOverflow: null,
+					translate: null,
+					unresolved: null,
+				});
+				break;
+			}
+		}
+
 		const projected = composeTransforms({
 			transforms: ancestors,
 			snapLayers: true,
