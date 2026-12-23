@@ -50,7 +50,9 @@ npx remotion upgrade
 
 ## Sandbox architecture
 
-The template uses AMD64 by default. To render on [ARM64](https://www.remotion.dev/docs/vercel/create-sandbox#architecture), set `SANDBOX_ARCHITECTURE` to `"arm64"` in `types/constants.ts` and redeploy to create a new snapshot. During Vercel's ARM64 beta, these sandboxes run in `iad1`.
+The template defaults to AMD64 on Amazon Linux 2023.
+To render on [ARM64](https://www.remotion.dev/docs/vercel/create-sandbox#architecture) with Ubuntu 26.04, set `SANDBOX_ARCHITECTURE` to `"arm64"` in `types/constants.ts` and redeploy to create a new snapshot.
+During Vercel's ARM64 beta, these sandboxes run in `iad1`.
 
 ## Important considerations
 

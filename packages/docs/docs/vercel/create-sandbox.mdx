@@ -43,7 +43,12 @@ An object with the following properties:
 
 ### `architecture?`<AvailableFrom v="4.0.552" />
 
-The CPU architecture of the sandbox. Accepts `"amd64"` (default) or `"arm64"`.
+The CPU architecture determines which [Vercel sandbox image](https://vercel.com/docs/sandbox/concepts/images) Remotion uses.
+
+| Architecture        | Operating system  | Package manager |
+| ------------------- | ----------------- | --------------- |
+| `"amd64"` (default) | Amazon Linux 2023 | `dnf`           |
+| `"arm64"`           | Ubuntu 26.04      | `apt-get`       |
 
 ARM64 requires `@vercel/sandbox` 5.1.0 or later. Run the SDK with Node.js 22.19.0 or later.
 While [Vercel's ARM64 support is in beta](https://vercel.com/docs/sandbox/concepts/images#choose-a-cpu-architecture), `createSandbox()` runs ARM64 sandboxes in `iad1` (Washington, D.C.).
