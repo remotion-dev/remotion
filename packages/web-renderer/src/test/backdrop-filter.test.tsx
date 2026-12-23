@@ -339,6 +339,32 @@ const RoundedPanel = () => (
 		<Translated rounded />
 	</div>
 );
+const ClippedBlur = ({clipPath}: {readonly clipPath: string}) => (
+	<div
+		style={{
+			position: 'absolute',
+			inset: 0,
+			background: 'linear-gradient(90deg,black 50%,white 50%)',
+		}}
+	>
+		<div
+			style={{
+				position: 'absolute',
+				inset: 8,
+				clipPath,
+				backdropFilter: 'blur(4px)',
+			}}
+		/>
+	</div>
+);
+const InsetBlur = () => <ClippedBlur clipPath="inset(0 0 50%)" />;
+const RoundInsetBlur = () => (
+	<ClippedBlur clipPath="inset(0 0 50% round 6px)" />
+);
+const PolygonBlur = () => (
+	<ClippedBlur clipPath="polygon(0 0, 100% 0, 100% 50%, 0 50%)" />
+);
+const CircleBlur = () => <ClippedBlur clipPath="circle(32px)" />;
 const Edge = ({
 	rounded,
 	translated,
@@ -500,6 +526,10 @@ test.runIf(server.browser === 'chromium')(
 				...[
 					TranslatedPanel,
 					HiddenPanel,
+					InsetBlur,
+					RoundInsetBlur,
+					PolygonBlur,
+					CircleBlur,
 					RoundedPanel,
 					RoundedEdge,
 					MaskedBlur,

@@ -1184,6 +1184,11 @@ export const processNode = async ({
 		if (
 			!scaledInset &&
 			clip !== null &&
+			// The solid inset shortcut has no access to the backdrop.
+			!(
+				typeof clip === 'string' &&
+				computedStyle.backdropFilter?.startsWith('blur(')
+			) &&
 			// Scaled URL clips need the mask layer to preserve fractional layout bounds.
 			(typeof clip === 'string' ||
 				(scale === 1 && totalMatrix.isIdentity && !element.hasChildNodes())) &&
@@ -1772,6 +1777,12 @@ export const processNode = async ({
 			(layerScale === scale ||
 				fullLayer.backdropOrigin ||
 				(layerScale > scale && backdropBlur));
+		const clippedBackdrop =
+			typeof clip === 'string' &&
+			backdropBlur &&
+			totalMatrix.isIdentity &&
+			scale === 1 &&
+			layerScale === scale;
 		const maskedBackdrop =
 			precompositing.needsMaskImage &&
 			backdropBlur &&
@@ -1784,7 +1795,7 @@ export const processNode = async ({
 		const projectedBackdrop =
 			hasBackdrop &&
 			!fullLayer.projectedRect &&
-			(planeBackdrop || maskedBackdrop)
+			(planeBackdrop || maskedBackdrop || clippedBackdrop)
 				? {
 						element,
 						canvas: context.canvas,

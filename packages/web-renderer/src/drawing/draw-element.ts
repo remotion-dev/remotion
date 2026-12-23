@@ -330,6 +330,18 @@ export const drawElement = async ({
 	const backdropScale = scaledBackdrop ? scale * totalMatrix.a : scale;
 	const paintScale = backdropScale * zoom;
 	const rawRadius = parseFloat(computedStyle.borderRadius) * paintScale;
+	const clippedBlur =
+		computedStyle.clipPath !== 'none' &&
+		chromiumBackdrop &&
+		backdropFilter.startsWith('blur(') &&
+		scale === 1 &&
+		zoom === 1 &&
+		totalMatrix.isIdentity &&
+		/^(inset|circle|ellipse|polygon|path)\(.+\)$/.test(
+			computedStyle.clipPath,
+		) &&
+		(!computedStyle.clipPath.includes(' round ') ||
+			internalState.projectedBackdrop?.element === element);
 	const radius = scaledBackdrop ? Math.round(rawRadius) : rawRadius;
 	if (
 		!hidden &&
@@ -338,7 +350,7 @@ export const drawElement = async ({
 			(chromiumBackdrop && backdropFilter.includes('blur('))) &&
 		context.filter === 'none' &&
 		computedStyle.opacity === '1' &&
-		computedStyle.clipPath === 'none' &&
+		(computedStyle.clipPath === 'none' || clippedBlur) &&
 		(computedStyle.borderRadius === '0px' ||
 			(chromiumBackdrop &&
 				canRoundBackdrop(computedStyle, radius, paintScale))) &&
@@ -683,6 +695,22 @@ export const drawElement = async ({
 			height: input.height,
 			scale: backdropScale,
 		};
+		// Clip only the output. The blur still samples the entire border box.
+		// Rounded insets mask the completed layer in processNode.
+		using _backdropClip =
+			!clippedBlur ||
+			computedStyle.clipPath.includes(' round ') ||
+			internalState.promotedClip === element
+				? null
+				: {
+						[Symbol.dispose]: setClipPath({
+							ctx: context,
+							clipPath: computedStyle.clipPath, // Insets use snapped panel edges. Curved and diagonal paths
+							// keep their fractional layout coordinates.
+							rect: computedStyle.clipPath.startsWith('inset(') ? panel : rect,
+							element,
+						}),
+					};
 		blurred = rotated
 			? await drawRotatedBackdrop(
 					options,
