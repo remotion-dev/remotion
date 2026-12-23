@@ -547,8 +547,8 @@ export const getTimelineLayerTrim = ({
 	// Keyframes of nested layers can limit the duration.
 	const propStatuses: PropStatuses = {};
 	for (const layer of layers) {
-		let id: string | null = layer.sequence.id;
-		let parentId = layer.sequence.parent;
+		let {id, parent: parentId}: {id: string | null; parent: string | null} =
+			layer.sequence;
 		while (id !== null && !trimmedSequenceIds.has(id)) {
 			id = parentId;
 			parentId = id === null ? null : (sequencesById.get(id)?.parent ?? null);

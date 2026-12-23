@@ -114,7 +114,9 @@ export const saveMove = async (result: TimelineLayerMoveResult) => {
 
 ## Previewing and saving a trim
 
-Preview each prop of the table above with [`controller.optimisticValues.set()`](/docs/sdk/optimistic-updates), and save them with [`updateNodeProps()`](/docs/codemods/update-node-props). Pass all props of one gesture in one `updates` array, so that it is one change of the source code. [Editing properties](/docs/sdk/editing-properties#step-2-read-the-current-value) shows how to read the current value of a prop.
+To trim the end, call [`getTimelineLayerTrim()`](/docs/sdk/get-timeline-layer-trim) when a drag starts. Like `getTimelineLayerMove()`, it returns whether the layers can be trimmed, and a function that calculates the limited values to preview and the changes to save for every position of the pointer. [Its page](/docs/sdk/get-timeline-layer-trim) shows how to preview and save them.
+
+To trim the start, preview each prop of the table above with [`controller.optimisticValues.set()`](/docs/sdk/optimistic-updates), and save them with [`updateNodeProps()`](/docs/codemods/update-node-props). Pass all props of one gesture in one `updates` array, so that it is one change of the source code. [Editing properties](/docs/sdk/editing-properties#step-2-read-the-current-value) shows how to read the current value of a prop.
 
 ## Layers that cannot be moved or trimmed
 
@@ -124,7 +126,7 @@ Preview each prop of the table above with [`controller.optimisticValues.set()`](
 - The layer is a [`<Track>`](/docs/track).
 - The prop is computed in the source code, for example `from={offset * 2}`. `updateNodeProps()` cannot change it, and the user has to edit the code.
 
-[`getTimelineLayerMove()`](/docs/sdk/get-timeline-layer-move) also returns the [`reason`](/docs/sdk/get-timeline-layer-move#reason), a code that an application can turn into a text.
+[`getTimelineLayerMove()`](/docs/sdk/get-timeline-layer-move) and [`getTimelineLayerTrim()`](/docs/sdk/get-timeline-layer-trim) also return a `reason`, a code that an application can turn into a text.
 
 ## Limits
 
@@ -212,6 +214,7 @@ While the function returns `null`, the end of the file does not limit the layer.
 ## See also
 
 - [`getTimelineLayerMove()`](/docs/sdk/get-timeline-layer-move)
+- [`getTimelineLayerTrim()`](/docs/sdk/get-timeline-layer-trim)
 - [`getEditorSequenceTimingLimits()`](/docs/sdk/get-editor-sequence-timing-limits)
 - [Layers](/docs/sdk/layers)
 - [`getEditorSequenceActions()`](/docs/sdk/get-editor-sequence-actions)

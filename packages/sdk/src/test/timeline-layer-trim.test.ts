@@ -587,28 +587,50 @@ test('edits durationInFrames in the child clock', () => {
 			effects: [],
 		},
 	};
+	const sequences = [
+		makeTimelineSequence({
+			schema: Internals.baseSchema,
+			duration: 10,
+			sequencePlaybackRate: 2,
+			currentRuntimeValueDotNotation: {
+				durationInFrames: 20,
+				playbackRate: 2,
+				trimBefore: 4,
+			},
+		}),
+	];
 	const trim = canTrim(
 		trimEnd({
 			dragged: nodePathInfo,
 			selectedItems: [{type: 'sequence', nodePathInfo}],
-			sequences: [
-				makeTimelineSequence({
-					schema: Internals.baseSchema,
-					duration: 10,
-					sequencePlaybackRate: 2,
-					currentRuntimeValueDotNotation: {
-						durationInFrames: 20,
-						playbackRate: 2,
-						trimBefore: 4,
-					},
-				}),
-			],
+			sequences,
 			overrideIdsToNodePaths: {override: nodePath},
 			propStatuses,
 			compositionDurationInFrames: 1000,
 		}),
 	);
 
+	// The rolling edit in Studio reads `trimBefore` of the end field.
+	expect(
+		EditorInternals.getTimelineSequenceDurationDragTargets({
+			draggedNodePathInfo: nodePathInfo,
+			draggedSequenceMediaDurationDragLimits: null,
+			selectedSequenceMediaDurationDragLimits: null,
+			selectedItems: [{type: 'sequence', nodePathInfo}],
+			sequences,
+			tracks: EditorInternals.createTimelineCalculator()({
+				sequences,
+				overrideIdsToNodePaths: {override: nodePath},
+			}).tracks,
+			propStatuses,
+			timelineDurationInFrames: 1000,
+			getMediaDurationInSeconds: () => null,
+		})?.[0].endField,
+	).toEqual({
+		fieldKey: 'durationInFrames',
+		trimBefore: 4,
+		playbackRate: 2,
+	});
 	expect(trim.initialValues.map(({value}) => value.value)).toEqual([20]);
 	expect(trim.getResult({delta: 2}).propChanges[0]).toMatchObject({
 		key: 'durationInFrames',

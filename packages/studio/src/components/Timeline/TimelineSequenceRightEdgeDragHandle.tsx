@@ -2872,18 +2872,18 @@ const TimelineSequenceRightEdgeDragHandleInner: React.FC<{
 					draggedNodePathInfo: latestNodePathInfo,
 					selectedItems: latestSelectedItems,
 					compositionDurationInFrames: timelineDurationInFrames,
-					getSourceStatus: ({nodePathInfo}) => {
+					getSourceStatus: ({nodePathInfo: info}) => {
 						const status =
 							statuses[
 								Internals.makeSequencePropsSubscriptionKey(
-									nodePathInfo.sequenceSubscriptionKey,
+									info.sequenceSubscriptionKey,
 								)
 							];
 						return status?.canUpdate ? status : null;
 					},
 					getMediaDurationInSeconds: getCachedMediaDurationInSeconds,
-					getMediaDurationDragLimits: (nodePathInfo) => {
-						const selectionKey = getTimelineSequenceSelectionKey(nodePathInfo);
+					getMediaDurationDragLimits: (info) => {
+						const selectionKey = getTimelineSequenceSelectionKey(info);
 						return selectionKey === draggedSelectionKey
 							? latestMediaDurationDragLimits
 							: (mediaDurationDragLimitsRegistry?.current.get(selectionKey) ??
@@ -2892,6 +2892,7 @@ const TimelineSequenceRightEdgeDragHandleInner: React.FC<{
 				});
 				return trim.canTrim ? trim : null;
 			};
+
 			stopPointerSessionRef.current?.();
 			stopPointerSessionRef.current = startThresholdPointerSession({
 				event: downEvent,
