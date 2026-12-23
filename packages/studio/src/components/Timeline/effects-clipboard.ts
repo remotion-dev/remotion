@@ -1,5 +1,6 @@
 import type {TimelineCut} from '@remotion/sdk';
 import {copyTextAndHtml} from '../../helpers/copy-text';
+import {subscribeToExternalSourceChanges} from '../../helpers/external-source-changes';
 import {getSourceMutationRevision} from '../../helpers/source-mutation-queue';
 import {showNotification} from '../Notifications/NotificationCenter';
 import {getClipboardErrorText} from './clipboard-texts';
@@ -31,10 +32,14 @@ export const cutToClipboard = ({
 
 	const clipboard = {text: cut.text, html: cut.html};
 	const revision = getSourceMutationRevision();
+	let editedOutsideStudio = false;
+	const unsubscribe = subscribeToExternalSourceChanges(() => {
+		editedOutsideStudio = true;
+	});
 	writingCut = copyTextAndHtml(clipboard)
 		.then(() => {
 			// Another edit can move the effects, and they are deleted by index.
-			if (revision === getSourceMutationRevision()) {
+			if (revision === getSourceMutationRevision() && !editedOutsideStudio) {
 				deleteItems()?.catch((err) => {
 					showNotification(getClipboardErrorText('cut', err), 2000);
 				});
@@ -52,6 +57,7 @@ export const cutToClipboard = ({
 			return null;
 		})
 		.finally(() => {
+			unsubscribe();
 			writingCut = null;
 		});
 };

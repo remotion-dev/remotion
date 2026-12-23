@@ -1047,6 +1047,31 @@ export const RemotionRoot = () => (
 		await page.keyboard.press('ControlOrMeta+Shift+z');
 		effects.Target = [invert, brightness];
 		await expectSource();
+
+		// The clipboard holds an SVG until the cut is written.
+		await page.evaluate(() =>
+			navigator.clipboard.writeText(
+				'<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"></svg>',
+			),
+		);
+		await page.evaluate(() => {
+			(window as typeof window & {__savedSources: string[]}).__savedSources =
+				[];
+		});
+		await holdClipboard();
+		await inspectorEffect(studio, 'brightness()').click();
+		await page.keyboard.press('ControlOrMeta+x');
+		await page.keyboard.press('ControlOrMeta+v');
+		await releaseClipboard();
+		await expect
+			.poll(() =>
+				page.evaluate(
+					() =>
+						(window as typeof window & {__savedSources: string[]})
+							.__savedSources,
+				),
+			)
+			.toEqual([withoutBrightness, withBrightness]);
 	});
 
 	await test.step('an effect is cut where the browser has no clipboard API', async () => {

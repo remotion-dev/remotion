@@ -359,9 +359,11 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 			if (
 				currentSelection.current.selectedItems.length === 0 ||
 				e.clipboardData === null ||
-				hasClipboardFigmaPayload(e.clipboardData) ||
-				hasClipboardImage(e.clipboardData) ||
-				hasClipboardSvgMarkup(e.clipboardData)
+				// A paste during a cut pastes the cut, not the old clipboard content.
+				(!isWritingCut() &&
+					(hasClipboardFigmaPayload(e.clipboardData) ||
+						hasClipboardImage(e.clipboardData) ||
+						hasClipboardSvgMarkup(e.clipboardData)))
 			) {
 				return;
 			}
