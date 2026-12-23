@@ -20,7 +20,6 @@ import React from 'react';
 import {Interactive, Internals, Sequence} from 'remotion';
 
 const key = 'style.translate';
-const layerCount = 400;
 const compositionDuration = 100;
 const fps = 30;
 
@@ -54,57 +53,99 @@ const generateLayers = (seed: number) => {
 			.map((value) => `${value}px`)
 			.join(' ');
 
-	return new Array(layerCount).fill(true).map((_, index) => {
-		const is3D = random() < 0.3;
-		const getKeyframes = () => {
-			const frames = [integer(0, 20), integer(21, 50), integer(51, 90)].slice(
-				0,
-				integer(2, 3),
-			);
-			const usesFps = random() < 0.3;
-			const options = [
-				pick([null, "extrapolateLeft: 'clamp'"]),
-				pick([null, "extrapolateRight: 'clamp'"]),
-				pick([null, 'easing: Easing.bezier(0.42, 0, 0.58, 1)']),
-			].filter((option) => option !== null);
-			return `interpolate(${pick(['frame', 'frame', 'frame - 10'])}, [${frames
-				.map((frame) => (usesFps ? `${frame / fps} * fps` : frame))
-				.join(', ')}], [${frames
-				.map(() => `'${position(is3D)}'`)
-				.join(', ')}]${options.length ? `, {${options.join(', ')}}` : ''})`;
-		};
+	const elements = [
+		{tagName: 'Interactive.Div', layout: null},
+		{tagName: 'Sequence', layout: null},
+		{tagName: 'Sequence', layout: 'none'},
+		{tagName: 'Custom', layout: null},
+	];
+	const translates = [
+		null,
+		() => `'0px 0px'`,
+		'position',
+		() => `'${coordinate()}px'`,
+		() => `'${integer(1, 90)}% ${coordinate()}px'`,
+		() => `'${coordinate()}px ${integer(1, 90)}%'`,
+		() => 'getPosition()',
+		() => `\`\${frame}px ${coordinate()}px\``,
+		() => `\`\${width / 4}px ${coordinate()}px\``,
+		// Keyframes vary in more ways than the other values.
+		'keyframes',
+		'keyframes',
+		'keyframes',
+		'keyframes',
+	] as const;
+	// Every kind of layer, with random numbers.
+	const combinations = elements.flatMap((element) =>
+		translates.flatMap((translate) =>
+			(translate === 'position' || translate === 'keyframes'
+				? [false, true]
+				: [false]
+			).flatMap((is3D) =>
+				(translate === null ? [false] : [false, true]).map((withOpacity) => ({
+					...element,
+					translate,
+					is3D,
+					withOpacity,
+				})),
+			),
+		),
+	);
 
-		const translate = pick([
-			() => null,
-			() => `'0px 0px'`,
-			() => `'${position(is3D)}'`,
-			() => `'${coordinate()}px'`,
-			() => `'${integer(1, 90)}% ${coordinate()}px'`,
-			() => `'${coordinate()}px ${integer(1, 90)}%'`,
-			() => 'getPosition()',
-			() => `\`\${frame}px ${coordinate()}px\``,
-			() => `\`\${width / 4}px ${coordinate()}px\``,
-			getKeyframes,
-			getKeyframes,
-			getKeyframes,
-		])();
-		const tagName = pick(Object.keys(components));
-		const layout = tagName === 'Sequence' && random() < 0.2 ? 'none' : null;
-		const style = pick([
-			() =>
+	return combinations.map(
+		({tagName, layout, translate: getTranslate, is3D, withOpacity}, index) => {
+			let frame = integer(0, compositionDuration - 1);
+			const getKeyframes = () => {
+				const frames = [integer(0, 20), integer(21, 50), integer(51, 90)].slice(
+					0,
+					integer(2, 3),
+				);
+				const usesFps = random() < 0.3;
+				const options = [
+					pick([null, "extrapolateLeft: 'clamp'"]),
+					pick([null, "extrapolateRight: 'clamp'"]),
+					pick([null, 'easing: Easing.bezier(0.42, 0, 0.58, 1)']),
+				].filter((option) => option !== null);
+				const offset = pick([0, 0, 10]);
+				// Half of the moves replace a keyframe instead of adding one.
+				if (random() < 0.5) {
+					frame =
+						pick(
+							frames.filter(
+								(keyframe) => keyframe + offset < compositionDuration,
+							),
+						) + offset;
+				}
+
+				return `interpolate(${offset === 0 ? 'frame' : `frame - ${offset}`}, [${frames
+					.map((keyframe) => (usesFps ? `${keyframe / fps} * fps` : keyframe))
+					.join(', ')}], [${frames
+					.map(() => `'${position(is3D)}'`)
+					.join(', ')}]${options.length ? `, {${options.join(', ')}}` : ''})`;
+			};
+
+			const translate =
+				getTranslate === null
+					? null
+					: getTranslate === 'position'
+						? `'${position(is3D)}'`
+						: getTranslate === 'keyframes'
+							? getKeyframes()
+							: getTranslate();
+			const style =
 				translate === null
 					? ''
-					: `style={{opacity: 0.5, translate: ${translate}}}`,
-			() => (translate === null ? '' : `style={{translate: ${translate}}}`),
-		])();
-		return {
-			name: `Layer ${index}`,
-			tagName,
-			layout,
-			frame: integer(0, compositionDuration - 1),
-			deltaX: pick([integer(-50, 50), integer(-500, 500) / 30]),
-			deltaY: pick([0, integer(-50, 50), integer(-500, 500) / 30]),
-			source: `import {Easing, Interactive, interpolate, Sequence, useCurrentFrame, useVideoConfig} from 'remotion';
+					: withOpacity
+						? `style={{opacity: 0.5, translate: ${translate}}}`
+						: `style={{translate: ${translate}}}`;
+			return {
+				name: `Layer ${index}`,
+				tagName,
+				layout,
+				frame,
+				deltaX: pick([integer(-50, 50), integer(-500, 500) / 30]),
+				deltaY: pick([0, integer(-50, 50), integer(-500, 500) / 30]),
+				source: `import {Easing, Interactive, interpolate, Sequence, useCurrentFrame, useVideoConfig} from 'remotion';
 import {Custom} from './Custom';
 import {getPosition} from './get-position';
 export const Layer = () => {
@@ -117,8 +158,9 @@ export const Layer = () => {
 	);
 };
 `,
-		};
-	});
+			};
+		},
+	);
 };
 
 const originalIsPlayer = Object.getOwnPropertyDescriptor(
@@ -304,8 +346,8 @@ test('the codemods write every move that getCanvasLayerMove() allows', () => {
 	}
 
 	expect(failures).toEqual([]);
-	expect(written.static).toBeGreaterThan(50);
-	expect(written.keyframe).toBeGreaterThan(50);
+	expect(written.static).toBeGreaterThan(20);
+	expect(written.keyframe).toBeGreaterThan(40);
 	expect([...refused.keys()].sort()).toEqual([
 		'computed',
 		'no-translate-prop',
