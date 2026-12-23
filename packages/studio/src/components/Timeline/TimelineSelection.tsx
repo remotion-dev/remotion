@@ -1200,6 +1200,14 @@ export const TimelineSelectionProvider: React.FC<{
 			}
 
 			const snapshot = selectionController.getSnapshot();
+			// A node without an earlier entry had the effects of its source until now
+			const before = current.map(
+				(entry) =>
+					previous.find(
+						(candidate) =>
+							nodeKey(candidate.nodePath) === nodeKey(entry.nodePath),
+					) ?? {...entry, items: entry.compiledItems},
+			);
 			let removed = false;
 			const remapItem = (
 				item: TimelineSelection | null,
@@ -1295,13 +1303,13 @@ export const TimelineSelectionProvider: React.FC<{
 			if (restore && restore.revision !== getTimelineSelectionRevision())
 				restore = null;
 			let selectedItems = snapshot.selectedItems.map(
-				(item) => remapItem(item, previous)!,
+				(item) => remapItem(item, before)!,
 			);
-			let anchor = remapItem(snapshot.anchor, previous);
+			let anchor = remapItem(snapshot.anchor, before);
 			if (removed && !restore)
 				restore = {
 					snapshot,
-					effects: previous,
+					effects: before,
 					revision: getTimelineSelectionRevision(),
 				};
 			if (restore) {

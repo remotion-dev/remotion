@@ -5,6 +5,7 @@ import {
 	STUDIO_URL,
 	effectKeyframeE2eFile,
 } from './constants.mts';
+import {readStudioLogs} from './helpers.mts';
 import {startStudio, stopStudio} from './studio-server.mts';
 
 test.use({
@@ -234,6 +235,68 @@ test('effects of two layers are deleted in one edit and reordered at the playhea
 		}
 	} finally {
 		release();
+		await stopStudio();
+		fs.writeFileSync(effectKeyframeE2eFile, original);
+	}
+});
+
+test('cutting all effects with the Effects row before any edit selects the layer', async ({
+	context,
+	page,
+}) => {
+	const original = fs.readFileSync(effectKeyframeE2eFile, 'utf-8');
+	const readSource = () => fs.readFileSync(effectKeyframeE2eFile, 'utf-8');
+	const withoutEffects = original.replace(
+		`
+				effects={[
+					wave({}),
+					scale({scale: 1, horizontal: true, vertical: true}),
+				]}`,
+		'',
+	);
+
+	try {
+		await startStudio();
+		await context.grantPermissions(['clipboard-read', 'clipboard-write'], {
+			origin: STUDIO_URL,
+		});
+		await page.goto(`${STUDIO_URL}/effect-keyframe-e2e`);
+		await page
+			.locator('[data-remotion-sequence-reorder-row]')
+			.filter({hasText: /^Scale precision/})
+			.getByRole('button', {name: 'Expand track properties'})
+			.click({timeout: 30_000});
+		const effectsRow = page
+			.getByRole('region', {name: 'Timeline', exact: true})
+			.getByText('Effects', {exact: true});
+		const search = page.getByRole('textbox', {name: 'Search effects'});
+		await effectsRow.click();
+		await expect(search).toBeFocused();
+		await page.waitForTimeout(600);
+		await effectsRow.click();
+		await expect(search).not.toBeFocused();
+		const logCount = readStudioLogs().length;
+		await page.keyboard.press('ControlOrMeta+x');
+		await expect.poll(readSource).toBe(withoutEffects);
+		// The selection must stay on the layer once the Studio shows the saved file
+		await expect
+			.poll(() =>
+				readStudioLogs()
+					.slice(logCount)
+					.some((log) => log.includes('Built in')),
+			)
+			.toBe(true);
+		await expect(search).toBeHidden();
+		await page.keyboard.press('Backspace');
+		await expect
+			.poll(readSource)
+			.toBe(
+				withoutEffects.replace(
+					/\n\t\t\t<Solid\n\t\t\t\tname="Scale precision"[^]*?\/>/,
+					'',
+				),
+			);
+	} finally {
 		await stopStudio();
 		fs.writeFileSync(effectKeyframeE2eFile, original);
 	}
