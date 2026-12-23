@@ -11,7 +11,6 @@ import {SelectedModalContext} from '../state/modals';
 import {SidebarContext} from '../state/sidebar';
 import {CanvasIfSizeIsAvailable} from './CanvasIfSizeIsAvailable';
 import {CanvasTabs} from './CanvasTabs';
-import {TitleUpdater} from './CurrentCompositionSideEffects';
 import {useIsRulerVisible} from './EditorRuler/use-is-ruler-visible';
 import {ExplorerSplitter, MAX_SIDEBAR_WIDTH} from './ExplorerSplitter';
 import {FullscreenControls} from './FullscreenControls';
@@ -190,7 +189,6 @@ const TopPanelInner: React.FC<{
 					bufferStateDelayInMilliseconds={bufferStateDelayInMilliseconds}
 					readOnlyStudio={readOnlyStudio}
 				/>
-				<TitleUpdater />
 			</div>
 		</ObserveDefaultProps>
 	);

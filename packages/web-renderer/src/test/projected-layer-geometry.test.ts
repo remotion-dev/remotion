@@ -27,6 +27,7 @@ test.each([
 			scale: 1,
 			is3DPrecomposition: true,
 			hasZoomDetail: null,
+			alignBackdrop: false,
 			gradientDepth: null,
 			preserveGradientDensity: null,
 			perspectiveShadow: false,
@@ -120,6 +121,7 @@ test.each([0, 150])(
 			scale: 1,
 			is3DPrecomposition: true,
 			hasZoomDetail: null,
+			alignBackdrop: false,
 			preserveGradientDensity: false,
 			gradientDepth: null,
 			perspectiveShadow: true,
@@ -145,6 +147,7 @@ test('keeps the original texture when the filter guard pixel crosses the camera'
 		scale: 1,
 		is3DPrecomposition: true,
 		hasZoomDetail: null,
+		alignBackdrop: false,
 		preserveGradientDensity: false,
 		gradientDepth: null,
 	};

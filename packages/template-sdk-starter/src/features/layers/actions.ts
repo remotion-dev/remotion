@@ -9,12 +9,14 @@ import {
   getTimelineDuplicatedSelection,
   getTimelineLayerDuplication,
   getTimelineLayerMove,
+  getTimelineLayerTrim,
   getTimelineSelectionAfterDeletion,
   getEditorSequenceSplit,
   type EditorSelectionInteraction,
   type EditorSelectionItem,
   type SequenceNodePathInfo,
   type TimelineLayerMoveResult,
+  type TimelineLayerTrimResult,
   type EditorSequencePropChange,
 } from "@remotion/sdk";
 import {
@@ -45,6 +47,13 @@ import {
 import { getNodeReference, type ResolvedLayer } from "./layers";
 import { commitNodeChanges } from "./node-changes";
 import { createGetSourceStatus } from "./source-status";
+
+// A playback rate turns whole frames into values like 50.00000000000001.
+const withoutFloatNoise = (value: number) => {
+  const rounded = Math.round(value);
+  const tolerance = Number.EPSILON * Math.max(1, Math.abs(value)) * 8;
+  return Math.abs(value - rounded) <= tolerance ? rounded : value;
+};
 
 export const createLayerActions = (core: ActionCore) => {
   const {
@@ -461,6 +470,53 @@ export const createLayerActions = (core: ActionCore) => {
           ...result.keyframeChanges,
           ...result.effectKeyframeChanges,
         ],
+        false,
+      ),
+    getLayerTrim: (layer: ResolvedLayer) => {
+      const { host, compositionDurationInFrames } = ref.current;
+      if (!host) {
+        return null;
+      }
+
+      const { layers, selection } = host.controller;
+      return getTimelineLayerTrim({
+        edge: "end",
+        layers: layers.getSnapshot(),
+        sequences: layers.getSequences(),
+        draggedNodePathInfo: layer.nodePathInfo,
+        selectedItems: selection.getSnapshot().selectedItems,
+        compositionDurationInFrames,
+        getSourceStatus: createGetSourceStatus(core),
+        getMediaDurationInSeconds: () => null,
+        getMediaDurationDragLimits: null,
+      });
+    },
+    previewLayerTrim: ({ optimisticValues }: TimelineLayerTrimResult) => {
+      for (const value of optimisticValues) {
+        ref.current.host?.sourceVersions.optimisticValues.set({
+          ...value,
+          value: {
+            type: "static",
+            value: withoutFloatNoise(value.value.value),
+          },
+        });
+      }
+    },
+    cancelLayerTrim: (nodePathInfos: readonly SequenceNodePathInfo[]) => {
+      for (const nodePathInfo of nodePathInfos) {
+        ref.current.host?.sourceVersions.optimisticValues.clear(nodePathInfo);
+      }
+    },
+    commitLayerTrim: ({ propChanges }: TimelineLayerTrimResult) =>
+      commitNodeChanges(
+        core,
+        propChanges.map((change) => ({
+          ...change,
+          value:
+            typeof change.value === "number"
+              ? withoutFloatNoise(change.value)
+              : change.value,
+        })),
         false,
       ),
     renameNode: (node: NodeReference, name: string) =>

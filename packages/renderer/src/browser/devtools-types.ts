@@ -1284,6 +1284,9 @@ export interface LoadingFailedEvent {
 	 * True if loading was canceled.
 	 */
 	canceled?: boolean;
+	corsErrorStatus?: {
+		corsError: string;
+	};
 }
 
 export interface EnableRequest {

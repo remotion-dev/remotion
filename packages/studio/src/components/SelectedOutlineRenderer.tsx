@@ -1,14 +1,6 @@
 import {EditorInternals} from '@remotion/sdk';
-import React, {
-	useCallback,
-	useContext,
-	useLayoutEffect,
-	useMemo,
-	useRef,
-} from 'react';
-import {Internals} from 'remotion';
+import React, {useCallback, useLayoutEffect, useMemo, useRef} from 'react';
 import {timelineSequenceNodePathToKey} from '../helpers/timeline-node-path-key';
-import {TimelineSequenceHoverContext} from '../state/timeline-sequence-hover';
 import {ContextMenuForTarget} from './ContextMenu';
 import type {SelectedOutline} from './selected-outline-geometry';
 import type {GetSelectedOutlineMove} from './selected-outline-move';
@@ -37,7 +29,7 @@ import type {
 	TimelineSelectionInteraction,
 } from './Timeline/TimelineSelection';
 
-const {useCanvasOutlines, scaleCanvasOutline} = EditorInternals;
+const {scaleCanvasOutline} = EditorInternals;
 
 const outlineContainer: React.CSSProperties = {
 	position: 'absolute',
@@ -54,7 +46,10 @@ const SelectedOutlineRendererUnmemoized: React.FC<{
 		key: string,
 	) => SelectedOutlineTarget | undefined;
 	readonly getOutlineMove: GetSelectedOutlineMove;
+	readonly hoveredNodePathKey: string | null;
 	readonly outlineTargets: readonly SelectedOutlineLayoutTarget[];
+	readonly outlinesByKey: ReadonlyMap<string, SelectedOutline>;
+	readonly outlinesForRendering: ReturnType<typeof orderOutlinesForRendering>;
 	readonly onDraggingChange: (dragging: boolean) => void;
 	readonly onContextMenuOpenChange: (open: boolean) => void;
 	readonly onSelect: (
@@ -62,21 +57,22 @@ const SelectedOutlineRendererUnmemoized: React.FC<{
 		interaction?: TimelineSelectionInteraction,
 	) => void;
 	readonly scale: number;
-	readonly sequences: Parameters<
-		typeof orderOutlinesForRendering
-	>[0]['sequences'];
+	readonly targetsByKey: ReadonlyMap<string, SelectedOutlineLayoutTarget>;
 }> = ({
 	compositionHeight,
 	compositionWidth,
 	dragging,
 	getLatestOutlineTargetByKey,
 	getOutlineMove,
+	hoveredNodePathKey,
 	outlineTargets,
+	outlinesByKey,
+	outlinesForRendering,
 	onDraggingChange,
 	onContextMenuOpenChange,
 	onSelect,
 	scale,
-	sequences,
+	targetsByKey,
 }) => {
 	const overlayRef = useRef<SVGSVGElement>(null);
 	const contextMenuOpenHandlersRef = useRef(
@@ -114,19 +110,6 @@ const SelectedOutlineRendererUnmemoized: React.FC<{
 		},
 		[getContextMenuOpenByKey],
 	);
-	const hoverController = useContext(TimelineSequenceHoverContext);
-	const {
-		outlinesForRendering,
-		outlinesByKey,
-		targetsByKey,
-		hoveredNodePathKey,
-	} = useCanvasOutlines({
-		contentRoot: Internals.portalNode(),
-		targets: outlineTargets,
-		sequences,
-		hoverController,
-		freezeOrder: dragging,
-	});
 	const {
 		outlinesForEditingHandles,
 		outlinesForTransformOrigin,

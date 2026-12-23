@@ -1531,13 +1531,15 @@ export const processNode = async ({
 			);
 		}
 
+		const hasBackdrop = Boolean(
+			computedStyle.backdropFilter && computedStyle.backdropFilter !== 'none',
+		);
 		// A rounded backdrop needs the original border box for its mask.
 		// Cropping the box before painting creates corners at the viewport edge.
 		if (
 			is3DPrecomposition &&
 			scale === 1 &&
-			computedStyle.backdropFilter &&
-			computedStyle.backdropFilter !== 'none' &&
+			hasBackdrop &&
 			parseFloat(computedStyle.borderRadius) > 0
 		) {
 			const expanded = roundToExpandRect(
@@ -1650,6 +1652,8 @@ export const processNode = async ({
 								internalState.visibility,
 							)
 					: null,
+			alignBackdrop:
+				hasBackdrop && /Chrome\/|Chromium\//.test(navigator.userAgent),
 			gradientDepth: depth,
 			dimensions: rasterDimensions,
 			precomposeRect,
@@ -1841,23 +1845,30 @@ export const processNode = async ({
 			!('filter' in OffscreenCanvasRenderingContext2D.prototype)
 				? filter
 				: null;
+		const backdropBlur = computedStyle.backdropFilter?.startsWith('blur(');
+		const planeBackdrop =
+			is3DPrecomposition &&
+			(layerScale === scale ||
+				fullLayer.backdropOrigin ||
+				(layerScale > scale && backdropBlur));
+		const maskedBackdrop =
+			precompositing.needsMaskImage &&
+			backdropBlur &&
+			totalMatrix.isIdentity &&
+			scale === 1 &&
+			layerScale === scale &&
+			computedStyle.borderRadius === '0px';
 		// The isolated layer is initially transparent. Its root must sample the
 		// paint behind the plane before filtering in local coordinates.
 		const projectedBackdrop =
-			computedStyle.backdropFilter &&
-			computedStyle.backdropFilter !== 'none' &&
-			(is3DPrecomposition ||
-				(precompositing.needsMaskImage &&
-					computedStyle.backdropFilter.startsWith('blur(') &&
-					totalMatrix.isIdentity &&
-					scale === 1 &&
-					computedStyle.borderRadius === '0px')) &&
+			hasBackdrop &&
 			!fullLayer.projectedRect &&
-			scale === layerScale
+			(planeBackdrop || maskedBackdrop)
 				? {
 						element,
 						canvas: context.canvas,
 						parent: rasterParent,
+						origin: fullLayer.backdropOrigin ?? null,
 						rect: layerRect,
 						matrix: totalMatrix,
 					}
@@ -2453,6 +2464,7 @@ export const processNode = async ({
 				layerPixelWidth === drawable.width &&
 				layerPixelHeight === drawable.height &&
 				drawWebKitOpacityFill(userAgent, {
+					preserveOrigin: null,
 					drawable,
 					context,
 					fitted: {
