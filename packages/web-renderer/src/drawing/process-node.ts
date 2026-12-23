@@ -76,6 +76,7 @@ import {
 } from './opacity';
 import {parseLinearGradient} from './parse-linear-gradient';
 import {projectedShadow, shadowSourceScale} from './projected-shadow';
+import {canRoundBackdrop} from './round-backdrop';
 import {roundToExpandRect} from './round-to-expand-rect';
 import {scaleRect} from './scale-rect';
 import {createSvgClipMask, drawWebKitClipFill} from './svg-clip-mask';
@@ -2437,6 +2438,7 @@ export const processNode = async ({
 					),
 				})
 			: null;
+
 		if (
 			precompositing.needsBlendMode &&
 			computedStyle.backdropFilter?.startsWith('blur(') &&
@@ -2445,7 +2447,6 @@ export const processNode = async ({
 			!precompositing.needsMaskImage &&
 			!precompositing.needsSvgClip &&
 			!precompositing.needsFilterPrecompositing &&
-			computedStyle.borderRadius === '0px' &&
 			computedStyle.clipPath === 'none' &&
 			computedStyle.maskImage === 'none' &&
 			computedStyle.filter === 'none' &&
@@ -2458,41 +2459,45 @@ export const processNode = async ({
 			context.filter === 'none' &&
 			/Chrome\/|Chromium\//.test(navigator.userAgent)
 		) {
-			// Chromium filters the destination before blending the isolated foreground.
-			const box = transforms.snapGradientBox(
-				new DOMRect(
-					dimensions.left - parentRect.left,
-					dimensions.top - parentRect.top,
-					dimensions.width,
-					dimensions.height,
-				),
-				parentRect,
-				internalState.layoutTranslation,
-			);
-			const left = Math.max(0, box.left);
-			const top = Math.max(0, box.top);
-			await drawBackdropBlur({
-				context,
-				ownerDocument: element.ownerDocument,
-				filter: scalePixelLengths(
-					computedStyle.backdropFilter,
-					element.currentCSSZoom ?? 1,
-				),
-				radius: 0,
-				tint: 'rgba(0, 0, 0, 0)',
-				border: null,
-				shadow: null,
-				paintCaption: null,
-				plane: null,
-				enlarged: false,
-				roundedBox: null,
-				colorState: internalState,
-				scale,
-				left,
-				top,
-				width: Math.min(context.canvas.width, box.right) - left,
-				height: Math.min(context.canvas.height, box.bottom) - top,
-			});
+			const zoom = element.currentCSSZoom ?? 1;
+			const blendRadius = parseFloat(computedStyle.borderRadius) * zoom;
+			if (
+				computedStyle.borderRadius === '0px' ||
+				canRoundBackdrop(computedStyle, blendRadius, zoom)
+			) {
+				// Chromium filters the destination before blending the isolated foreground.
+				const box = transforms.snapGradientBox(
+					new DOMRect(
+						dimensions.left - parentRect.left,
+						dimensions.top - parentRect.top,
+						dimensions.width,
+						dimensions.height,
+					),
+					parentRect,
+					internalState.layoutTranslation,
+				);
+				const left = Math.max(0, box.left);
+				const top = Math.max(0, box.top);
+				await drawBackdropBlur({
+					context,
+					ownerDocument: element.ownerDocument,
+					filter: scalePixelLengths(computedStyle.backdropFilter, zoom),
+					radius: blendRadius,
+					tint: 'rgba(0, 0, 0, 0)',
+					border: null,
+					shadow: null,
+					paintCaption: null,
+					plane: null,
+					enlarged: false,
+					roundedBox: blendRadius > 0 ? box : null,
+					colorState: internalState,
+					scale,
+					left,
+					top,
+					width: Math.min(context.canvas.width, box.right) - left,
+					height: Math.min(context.canvas.height, box.bottom) - top,
+				});
+			}
 		}
 
 		const previousCompositeOperation = context.globalCompositeOperation;
