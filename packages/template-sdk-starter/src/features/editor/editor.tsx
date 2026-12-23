@@ -165,7 +165,7 @@ export const Editor: React.FC<{
   }, []);
   const onPreviewClipboardEvent = useCallback(
     (event: PreviewClipboardEvent) => {
-      shortcutsRef.current?.handleClipboardEvent(event);
+      shortcutsRef.current?.handleClipboardEvent(event, null);
     },
     [],
   );
