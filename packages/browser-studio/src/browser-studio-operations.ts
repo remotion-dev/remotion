@@ -1160,7 +1160,7 @@ const createBoundBrowserStudioOperations = (
 			? getKeyframeMutationResults(result)
 			: [];
 		let keyframeResults: KeyframeMutationResult[] = [];
-		applyMutation({
+		const nodePathMutation = applyMutation({
 			undoRedoNavigation: null,
 			timelineSelection: null,
 			mutate: (current) => {
@@ -1179,7 +1179,7 @@ const createBoundBrowserStudioOperations = (
 			},
 			nodePathMutationFiles: result.nodePathMutationFiles,
 		});
-		return {...result, keyframeResults};
+		return {...result, keyframeResults, nodePathMutation};
 	};
 
 	const getSequenceKeyframeResponse = ({
@@ -2411,7 +2411,7 @@ const createBoundBrowserStudioOperations = (
 			});
 			return {
 				success: true,
-				nodePathMutation: null,
+				nodePathMutation: result.nodePathMutation,
 				results: result.keyframeResults,
 			};
 		},
@@ -2563,10 +2563,12 @@ const createBoundBrowserStudioOperations = (
 		};
 
 	const updateDefaultProps: BrowserStudioOperations['updateDefaultProps'] =
-		async ({compositionId, defaultProps, enumPaths}) => {
+		async ({compositionId, defaultProps, enumPaths, symbolicatedStack}) => {
 			try {
 				const project = getProject();
-				const compositionFile = getCompositionFile({compositionId, project});
+				const compositionFile =
+					symbolicatedStack?.originalFileName ??
+					getCompositionFile({compositionId, project});
 				if (compositionFile === null) {
 					throw new Error(`Could not find composition "${compositionId}"`);
 				}

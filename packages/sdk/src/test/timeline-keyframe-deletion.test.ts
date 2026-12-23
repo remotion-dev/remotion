@@ -41,6 +41,7 @@ const keyframed: CanUpdateSequencePropStatusKeyframed = {
 	clamping: {left: 'extend', right: 'extend'},
 	posterize: undefined,
 	output: undefined,
+	outputType: null,
 };
 
 const getDeletions = ({

@@ -381,6 +381,7 @@ export const getTimelineLayerMove = ({
 				canUpdate: true,
 				props,
 				effects,
+				effectsSource: 'editable',
 				durationDependentKeyframes: null,
 			},
 		});

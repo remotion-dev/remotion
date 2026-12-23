@@ -89,7 +89,7 @@ export const addBlur = async () => {
 `getProject()` and `commit()` are functions of your application, as in [Turning changes into code](/docs/sdk/applying-changes#example).
 
 - **Which effects to offer:** [`getEffectCatalog()`](/docs/sdk/get-effect-catalog) lists the effects of the Remotion Studio picker. Pass `effect.name`, `effect.importPath` and `effect.config` of an item as `importName`, `importPath` and `props` to `addEffect()`.
-- **Which layers can get an effect:** [`getEffectAddition()`](/docs/sdk/get-effect-addition) refuses audio, markers, transitions and layers without source code, with a reason code.
+- **Which layers can get an effect:** [`getEffectAddition()`](/docs/sdk/get-effect-addition) refuses audio, markers, transitions, layers without source code and layers whose `effects` prop the codemods cannot change, with a reason code.
 - **Installing:** The project gets the package of the effect like its other [dependencies](/docs/sdk/dependencies), without an installation step.
 - **Layers that cannot show effects:** If `track.nodePathInfo.supportsEffects` is `false`, pass an object as `wrapInHtmlInCanvas`. The codemod then wraps the layer in an [`<HtmlInCanvas>`](/docs/remotion/html-in-canvas) and applies the effect to the wrapper. See [`addEffect()`](/docs/codemods/add-effect) for its fields.
 
@@ -129,6 +129,8 @@ Three functions turn the selection into the effects to change:
 - [`getTimelineEffectDuplication()`](/docs/sdk/get-timeline-effect-duplication) returns the effects that the Duplicate action copies, and leaves out those that cannot be duplicated.
 - [`getTimelineEffectReorderSelection()`](/docs/sdk/get-timeline-effect-reorder-selection) returns the effects that move together when one of them is dragged.
 
+Effects and their parameters can also be [copied, cut and pasted](/docs/sdk/copying-and-pasting).
+
 A change of an effect shows on the canvas only after the new code is mounted. Until then, an [optimistic value](/docs/sdk/optimistic-updates) with the `effectIndex` of the effect can preview a parameter.
 
 ## Effects that cannot be edited
@@ -136,9 +138,10 @@ A change of an effect shows on the canvas only after the new code is mounted. Un
 The codemods throw and change nothing in these cases:
 
 - The `effects` prop is not an array that is written inline, for example `effects={myEffects}`.
+- A JSX spread after the `effects` prop may override it, for example `<Solid effects={[blur({radius: 2})]} {...rest} />`.
 - The parameter is computed, meaning its value cannot be read from the source code.
 
-[`getNodeProps()`](/docs/codemods/get-node-props) reports both ahead of time. Its `effects` field has one entry per effect, with `canUpdate` and the status of each parameter.
+[`getNodeProps()`](/docs/codemods/get-node-props) reports these cases ahead of time. Its `effectsSource` field says whether the `effects` prop can be changed, and its `effects` field has one entry per effect, with `canUpdate` and the status of each parameter.
 
 ## Effects of your own
 

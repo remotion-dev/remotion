@@ -253,7 +253,10 @@ import type {ResolvedStackLocation} from './sequence-stack-traces.js';
 import {SequenceStackTracesUpdateContext} from './sequence-stack-traces.js';
 import {SequenceWithoutSchema} from './Sequence.js';
 import {SequenceContext} from './SequenceContext.js';
-import type {CannotUpdateSequenceReason} from './SequenceManager.js';
+import type {
+	CannotUpdateSequenceReason,
+	EffectsSource,
+} from './SequenceManager.js';
 import {
 	DisableSequenceRegistrationProvider,
 	makeSequencePropsSubscriptionKey,
@@ -669,6 +672,7 @@ export type {
 	ArrayItemFieldSchema,
 	AssetFieldSchema,
 	CannotUpdateSequenceReason,
+	EffectsSource,
 	CanUpdateEffectPropsResponse,
 	CanUpdateEffectPropsResponseFalse,
 	CanUpdateEffectPropsResponseTrue,

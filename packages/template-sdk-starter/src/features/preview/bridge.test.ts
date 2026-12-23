@@ -45,6 +45,9 @@ const change = {
 test("accepts the messages of the preview", () => {
   const messages = [
     { type: "ready" },
+    { type: "clipboard", event: { type: "copy" } },
+    { type: "clipboard", event: { type: "cut" } },
+    { type: "clipboard", event: { type: "paste", text: "{}", html: "" } },
     { type: "response", id: 0, ok: true, value: null },
     { type: "response", id: 1, ok: false, error: "Compile failed" },
     {
@@ -103,6 +106,7 @@ test("rejects malformed messages", () => {
     { type: "mounted", version: Number.NaN },
     { type: "error", message: 123 },
     { type: "key-down", event: { key: "a", code: "KeyA" } },
+    { type: "clipboard", event: { type: "paste", text: "{}" } },
     { type: "change-committed", changes: "none" },
   ];
 

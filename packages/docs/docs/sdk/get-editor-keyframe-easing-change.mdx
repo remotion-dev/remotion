@@ -90,7 +90,7 @@ The segment to change, as reported by [`getEditorKeyframeEasingSegments()`](/doc
 
 The new `EditorKeyframeEasing`: `{type: 'linear'}`, `{type: 'step1'}` for a hold until the next keyframe, `{type: 'bezier', x1, y1, x2, y2}` or `{type: 'spring', damping, mass, stiffness, overshootClamping, allowTail, durationRestThreshold}`. They are written as [`Easing.linear`](/docs/easing), `Easing.step1`, `Easing.bezier()` and `Easing.spring()`.
 
-To write an easing as the [Remotion Studio](/docs/studio) does, clamped to its limits and rounded, pass it through [`getTimelineKeyframeEasingToWrite()`](/docs/sdk/get-timeline-keyframe-easing-to-write) first.
+To write an easing as the [Remotion Studio](/docs/studio) does, rounded and with spring values clamped to its limits, pass it through [`getTimelineKeyframeEasingToWrite()`](/docs/sdk/get-timeline-keyframe-easing-to-write) first.
 
 ## Return value
 
@@ -124,6 +124,7 @@ If `canEdit` is `false`: a `TimelineKeyframeEasingReason`, the same as [`getTime
 
 ## See also
 
+- [Source code for this function](https://github.com/remotion-dev/remotion/blob/main/packages/sdk/src/keyframe-easing.ts)
 - [`getTimelineKeyframeEasing()`](/docs/sdk/get-timeline-keyframe-easing)
 - [`getEditorKeyframeEasingSegments()`](/docs/sdk/get-editor-keyframe-easing-segments)
 - [`getTimelineKeyframeEasingToWrite()`](/docs/sdk/get-timeline-keyframe-easing-to-write)

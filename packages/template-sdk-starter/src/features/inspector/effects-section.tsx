@@ -19,8 +19,10 @@ import {
   getNodeReference,
   type ResolvedLayer,
 } from "../layers/layers";
+import { CopyMenu } from "./copy-menu";
 import { getEffectAdditionText } from "./effect-addition-text";
 import { getEffectMove } from "./effect-move";
+import { getFieldLabel, getVisibleFields } from "./schemas";
 
 const effectCatalog = getEffectCatalog();
 
@@ -33,19 +35,21 @@ export const EffectsSection: React.FC<{ readonly layer: ResolvedLayer }> = ({
   );
   const { effects } = layer.track.sequence;
 
-  const editable = useMemo(() => {
+  const { editable, effectsSource } = useMemo(() => {
     const node = getNodeReference(layer.selectionItem);
-    if (!node) return [];
+    if (!node) return { editable: [], effectsSource: null };
     try {
-      return getNodeProps({ project, node, keys: [] }).effects.map(
-        (effect) => effect.canUpdate,
-      );
+      const props = getNodeProps({ project, node, keys: [] });
+      return {
+        editable: props.effects.map((effect) => effect.canUpdate),
+        effectsSource: props.effectsSource,
+      };
     } catch {
-      return [];
+      return { editable: [], effectsSource: null };
     }
   }, [layer.selectionItem, project]);
 
-  const addition = getEffectAddition(layer.track);
+  const addition = getEffectAddition({ ...layer.track, effectsSource });
   const additionText = !addition.canAdd
     ? getEffectAdditionText(addition.reason, getLayerLabel(layer))
     : layer.nodePathInfo.supportsEffects === false
@@ -88,24 +92,41 @@ export const EffectsSection: React.FC<{ readonly layer: ResolvedLayer }> = ({
                   selected ? "bg-primary/15" : "hover:bg-muted/50",
                 )}
               >
-                <button
-                  type="button"
-                  aria-pressed={selected}
-                  className="h-6 min-w-0 flex-1 truncate text-left text-xs"
-                  onClick={(event) =>
-                    host?.controller.selection.select({
-                      item,
-                      mode: event.shiftKey
-                        ? "range"
-                        : event.metaKey || event.ctrlKey
-                          ? "toggle"
-                          : "replace",
-                      allSelectableItems: items,
-                    })
-                  }
+                <CopyMenu
+                  props={getVisibleFields(effect.schema)
+                    // Every effect has it. It turns the effect off.
+                    .filter(({ key }) => key !== "disabled")
+                    .map(({ key, field }) => ({
+                      label: getFieldLabel(key, field),
+                      item: {
+                        type: "sequence-effect-prop",
+                        nodePathInfo: layer.nodePathInfo,
+                        i,
+                        key,
+                      },
+                    }))}
                 >
-                  {effect.label}
-                </button>
+                  <button
+                    type="button"
+                    aria-pressed={selected}
+                    className="h-6 min-w-0 flex-1 truncate text-left text-xs"
+                    onClick={(event) => {
+                      // Otherwise Copy takes text that is still selected.
+                      window.getSelection()?.removeAllRanges();
+                      host?.controller.selection.select({
+                        item,
+                        mode: event.shiftKey
+                          ? "range"
+                          : event.metaKey || event.ctrlKey
+                            ? "toggle"
+                            : "replace",
+                        allSelectableItems: items,
+                      });
+                    }}
+                  >
+                    {effect.label}
+                  </button>
+                </CopyMenu>
                 <Button
                   variant="ghost"
                   size="icon-xs"

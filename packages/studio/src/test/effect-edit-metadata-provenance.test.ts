@@ -57,6 +57,7 @@ test('metadata returned by an effect insertion supports the next edit before HMR
 				props: {},
 				effects: [],
 				durationDependentKeyframes: null,
+				effectsSource: 'editable',
 			},
 		},
 	};

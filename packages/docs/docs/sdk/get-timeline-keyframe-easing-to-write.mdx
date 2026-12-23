@@ -6,7 +6,7 @@ crumb: '@remotion/sdk'
 
 # getTimelineKeyframeEasingToWrite()
 
-Returns an easing as the [Remotion Studio](/docs/studio) writes it into the code: the values of a bezier and of a spring are clamped to [`timelineKeyframeEasingLimits`](/docs/sdk/timeline-keyframe-easing-limits) and rounded, and a bezier whose control points lie on the diagonal becomes linear.
+Returns an easing as the [Remotion Studio](/docs/studio) writes it into the code: the values of a spring are clamped to [`timelineKeyframeEasingLimits`](/docs/sdk/timeline-keyframe-easing-limits) and rounded, the control points of a bezier are rounded, with x clamped to 0 to 1 and y kept outside of the limits, and a bezier whose control points lie on the diagonal becomes linear.
 
 :::warning
 
@@ -24,7 +24,7 @@ getTimelineKeyframeEasingToWrite({
   y1: 4,
   x2: 0.5,
   y2: 1,
-}); // {type: 'bezier', x1: 0.1235, y1: 3, x2: 0.5, y2: 1}
+}); // {type: 'bezier', x1: 0.1235, y1: 4, x2: 0.5, y2: 1}
 
 getTimelineKeyframeEasingToWrite({
   type: 'bezier',
@@ -53,6 +53,7 @@ An `EditorKeyframeEasing`. Bezier control points are rounded to 4 decimal places
 
 ## See also
 
+- [Source code for this function](https://github.com/remotion-dev/remotion/blob/main/packages/sdk/src/keyframe-easing-value.ts)
 - [`getTimelineKeyframeEasingFields()`](/docs/sdk/get-timeline-keyframe-easing-fields)
 - [`timelineKeyframeEasingLimits`](/docs/sdk/timeline-keyframe-easing-limits)
 - [`getEditorKeyframeEasingChange()`](/docs/sdk/get-editor-keyframe-easing-change)

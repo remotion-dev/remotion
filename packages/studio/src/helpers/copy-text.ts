@@ -1,6 +1,12 @@
 import {getActiveStudioDialog} from '../state/studio-dialog';
 
-const copyTextWithExecCommand = (text: string): void => {
+export const copyWithExecCommand = ({
+	text,
+	html,
+}: {
+	text: string;
+	html: string | null;
+}): void => {
 	const previouslyFocused = document.activeElement;
 	const textarea = document.createElement('textarea');
 	textarea.value = text;
@@ -15,17 +21,33 @@ const copyTextWithExecCommand = (text: string): void => {
 	// iOS Safari does not select the content of a readonly textarea on select()
 	textarea.setSelectionRange(0, text.length);
 
+	// WebKit only fires the copy event when something is selected, so the
+	// textarea is selected even when the event sets the clipboard data.
+	let wroteHtml = false;
+	const onCopy = (e: ClipboardEvent) => {
+		if (html === null || !e.clipboardData) {
+			return;
+		}
+
+		e.preventDefault();
+		e.clipboardData.setData('text/plain', text);
+		e.clipboardData.setData('text/html', html);
+		wroteHtml = true;
+	};
+
+	document.addEventListener('copy', onCopy);
 	let copied = false;
 	try {
 		copied = document.execCommand('copy');
 	} finally {
+		document.removeEventListener('copy', onCopy);
 		textarea.remove();
 		if (previouslyFocused instanceof HTMLElement) {
 			previouslyFocused.focus({preventScroll: true});
 		}
 	}
 
-	if (!copied) {
+	if (!copied || (html !== null && !wroteHtml)) {
 		throw new Error('The browser did not allow copying to the clipboard');
 	}
 };
@@ -58,11 +80,11 @@ export const copyText = async (
 	// the Studio is opened over plain HTTP on a LAN address. `execCommand('copy')`
 	// still works there, as long as it runs within the user gesture.
 	if (typeof text === 'string') {
-		copyTextWithExecCommand(text);
+		copyWithExecCommand({text, html: null});
 		return;
 	}
 
-	copyTextWithExecCommand(await text);
+	copyWithExecCommand({text: await text, html: null});
 };
 
 export const copyContextForAgents = (

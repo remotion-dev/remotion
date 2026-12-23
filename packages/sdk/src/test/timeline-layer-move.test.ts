@@ -111,6 +111,7 @@ const makeFromPropStatuses = (
 	for (const nodePath of nodePaths) {
 		propStatuses[Internals.makeSequencePropsSubscriptionKey(nodePath)] = {
 			durationDependentKeyframes: null,
+			effectsSource: 'editable',
 			canUpdate: true,
 			props: {
 				from: {
@@ -139,6 +140,7 @@ const makeKeyframes = (
 	clamping: {left: 'extend', right: 'extend'},
 	posterize: undefined,
 	output: undefined,
+	outputType: null,
 });
 
 const getMediaDurationInSeconds = () => null;
@@ -506,6 +508,7 @@ test.each([
 				Internals.makeSequencePropsSubscriptionKey(sequenceSubscriptionKey)
 			] = {
 				durationDependentKeyframes: null,
+				effectsSource: 'editable',
 				canUpdate: true,
 				props: {color: makeKeyframes(keyframes, adjustment)},
 				effects: [],
@@ -663,6 +666,7 @@ test('moves the keyframes of effects by the same delta', () => {
 		canUpdate: true,
 		callee: 'halftone',
 		importPath: '@remotion/effects/halftone',
+		hasUnlistedParams: false,
 		effectIndex: 0,
 		props: {
 			intensity: makeKeyframes([

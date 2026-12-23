@@ -9,7 +9,6 @@ export {
 	getLayerKeyframeTiming,
 	getKeyframeRanges,
 	withKeyframeTiming,
-	getStaticCallbackStatus,
 } from './keyframe-ranges';
 export type {
 	CanvasOutline,
@@ -130,3 +129,9 @@ export {
 	isKeyframeInSequenceSource,
 } from './get-keyframed-sequence-drag-targets';
 export {getTimelineSelectionFromNodePathInfo} from './selection';
+export {parseKeyframeFieldFromNodePath} from './parse-keyframe-field-from-node-path';
+export {getSelectedEasing} from './selected-easing';
+export {
+	getStudioSequencePropStatus,
+	isCallbackKey,
+} from './sequence-keyframe-timing';

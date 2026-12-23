@@ -91,11 +91,9 @@ Any User that does not qualify as a Free License User.
 
 ### Enterprise License User ("Enterprise License") {#EnterpriseLicense}
 
-Any User who qualifies as a Company License User but requires advanced needs (e.g., custom terms and conditions, feature requests, and private support). The Enterprise License has a Minimum Spend of $500 per month.
+Any User who qualifies as a Company License User but requires advanced needs (e.g., custom terms and conditions, feature requests, and private support).
 
 Within these Terms and Conditions, any reference to the Company License User ("Company License") also applies to the Enterprise License User ("Enterprise License").
-
-For an Enterprise License, contact Remotion separately through the email [hi@remotion.dev](mailto:hi@remotion.dev).
 
 Enterprise License Users have the opportunity to tailor these Terms and Conditions to better suit their needs. This includes the possibility of negotiating with Remotion on amending, adding, or removing certain provisions in these Terms and Conditions.
 
@@ -103,11 +101,11 @@ Remotion commits to offering support throughout the purchasing, onboarding, and 
 
 Among other Users' feature requests, those from Enterprise License Users will receive priority consideration. While Remotion cannot assure the implementation of a request, the Enterprise License User is promised a thorough evaluation, an answer if that request is going for implementation, and followed by updates on the progress of any features requested.
 
-Although Remotion cannot promise solutions to issues encountered by Users, Enterprise License Users will be provided, if requested, with a private communication channel for reporting and receiving support for any challenges experienced with the Remotion Software.
+Enterprise License Users will be provided, if requested, with a private communication channel for reporting and receiving support for any challenges experienced with the Remotion Software.
 
 ### Remotion for Automators {#RemotionForAutomators}
 
-Remotion for Automators is a Company License option priced at $0.01 per render, with a Minimum Spend of $100 per month. It is for organizations building automations such as video editors, prompt-to-video tools, automated video pipelines, embedding the [Remotion Player](/docs/player), or any other type of automation.
+Remotion for Automators is a Company License option billed per Render, subject to a monthly [Minimum Spend](#MinimumSpend). It is for organizations building automations such as video editors, prompt-to-video tools, automated video pipelines, embedding the [Remotion Player](/docs/player), or any other type of automation.
 
 An automation is defined as: Owning code that calls one of the following APIs or commands programmatically: `renderMedia()`, `renderStill()`, `renderFrames()`, `renderMediaOnLambda()`, `renderMediaOnLambdaAndStream()`, `renderFramesOnLambda()`, `renderFramesOnLambdaAndStream()`, `renderStillOnLambda()`, `renderMediaOnCloudRun()`, `renderStillOnCloudRun()`, `renderMediaOnVercel()`, `renderStillOnVercel()`, `renderMediaOnWeb()`, `renderStillOnWeb()`, `npx remotion render`, `npx remotion still`, `npx remotion lambda render`, `npx remotion lambda still`, `npx remotion cloudrun render`, `npx remotion cloudrun still`, or using the `<Player>` component.
 
@@ -115,19 +113,26 @@ Free License Users may build automations without purchasing Renders. The Remotio
 
 ### Remotion for Creators {#RemotionForCreators}
 
-Remotion for Creators is a Company License option priced at $25 per Seat per month, with no minimum number of Seats required. It is for organizations creating low-volume videos for themselves using Remotion, without setting up an automation.
+Remotion for Creators is a Company License option billed monthly per Seat. It is for organizations creating low-volume videos for themselves using Remotion, without setting up an automation.
 
 ### Seat {#Seat}
 
 A Seat is defined as a license that permits a single person to use the Remotion Software for the purpose of creating low-volume media for their organization. Seats are applicable to the option called Remotion for Creators, where a single person makes media with the Remotion Software, whether by writing Remotion code themselves, by using agentic coding tools such as Claude Code, Codex, OpenCode, or similar, or by editing or assembling compositions in the Remotion Studio. Agentic coding tools do not require a Seat, only the people using them.
 
-### Renders {#ServerRenders}
+### Renders {#RenderDefinition}
 
-The rendering capabilities of the Remotion Software are used in a self-hosted cloud or on-premise infrastructure (e.g., AWS, Google Cloud, or Azure) or in the browser. Remotion does not provide a rendering service. Renders refer to the capability of using the Remotion Software to render on the server or in the browser but do not include the costs of such cloud services, as mentioned above. These cloud service providers will charge Users separately. Renders are applicable to the Remotion for Automators option.
+A Render is the successful generation of a video, an audio file, or an image sequence with the Remotion Software.
+
+An image sequence counts as one Render regardless of the number of frames.
+A still render does not count as a billable render.
 
 ### Minimum Spend {#MinimumSpend}
 
-The Remotion for Automators option comes with the requirement of having a minimum expenditure threshold called Minimum Spend, which is $100 per month. The Remotion for Creators option, when purchased alone, has no Minimum Spend. When both options are activated simultaneously, the $100 per month Minimum Spend applies, and spending on Seats counts towards this minimum. The Enterprise License has a Minimum Spend of $500 per month.
+The Minimum Spend is the minimum monthly charge for a license if the "Remotion for Automators" option is enabled.
+
+If both "Remotion for Creators" and "Remotion for Automators" options are active, "Remotion for Creators" Seats are eligible to count towards the minimum too.
+
+The Enterprise License always requires a Minimum Spend and it may be higher than the one of a Company License.
 
 ### Remotion Dashboard {#RemotionDashboard}
 
@@ -202,12 +207,6 @@ Unless otherwise expressly agreed, the software license is non-assignable/non-tr
 
 It is not permissible to indicate or try to imply in any manner, that a User stands in a qualified relationship with Remotion or that Remotion has endorsed the User without any prior written approval, the User's products or services, or any third party's products and services for any purpose.
 
-## Commercial use {#CommercialUse}
-
-For the purposes of these Terms and Conditions, "commercial use" refers to the utilization of the Remotion Software by an entity that qualifies as a Company License User in the execution of any project and applicable to both internal operations and external engagements/offerings.
-
-Internal tooling, internal workflows, and other internal business operations of a for-profit company may constitute commercial use when they use the Remotion Software. Whether a resulting product, service, output, or other benefit is offered to end-users for free or for payment is not decisive; the commercial setting and use of the Remotion Software by the Company License User are decisive.
-
 ## Evaluation {#Evaluation}
 
 Users qualifying as Company License Users are granted the right to evaluate the Remotion Software free of charge solely to determine whether the Remotion Software is suitable and feasible for a project. The evaluation phase is not intended for production use, long-term internal use, or ongoing business operations.
@@ -216,12 +215,12 @@ The decision to use the Remotion Software in one's technology setup marks the en
 
 ## Company License {#CompanyLicense}
 
-The Company License is available in two options, which can be combined or purchased individually:
+Users may purchase either or both of the following Company License options.
 
-- Remotion for Automators (Renders) - $0.01 per render, $100 per month minimum. For organizations building automations such as video editors, prompt-to-video tools, automated video pipelines, embedding the Remotion Player, or any other type of automation.
-- Remotion for Creators (Seats) - $25 per Seat per month, no minimum. For organizations creating low-volume videos for themselves using Remotion, without setting up an automation.
+- [Remotion for Automators](#RemotionForAutomators) is for organizations building automations.
+- [Remotion for Creators](#RemotionForCreators) is for organizations creating low-volume videos for themselves without setting up an automation.
 
-When both options are activated simultaneously, a combined Minimum Spend of $100 per month applies. Spending on Seats counts towards this Minimum Spend.
+Unless Remotion and the User agree otherwise in writing, the initial rates and any applicable Minimum Spend for the selected license and options are those listed on [Remotion's pricing page](/docs/license/pricing) at the time of purchase. The notice and timing requirements in [Payments](#Payments) apply to subsequent price changes.
 
 The configuration and adjustment of the Company License rely fundamentally on the principle of honest declaration. As such, the accurate self-reporting of usage becomes an essential element of licensing the Remotion Software. It is mandatory for every Company License User to ensure that their license configuration accurately reflects their actual usage of the software.
 
@@ -231,13 +230,11 @@ For the purpose of simplifying license management, Remotion will issue a reminde
 
 ### Renders (Remotion for Automators) {#Renders}
 
-Renders under the Remotion for Automators option are priced at $0.01 per render, but charged in increments of 1000 renders (i.e., $10), with a Minimum Spend of $100 per month. Server-side and client-side renders share the same allowance.
+Remotion bills Renders in increments of 1,000 at the applicable per-Render rate, subject to the [Minimum Spend](#MinimumSpend).
 
 It is important to clarify that Remotion does not offer a rendering service. The term "Renders" describes the permission to utilize the Remotion Software for rendering but does not include the costs of any associated infrastructure or cloud services.
 
-One render means outputting a video, an audio file, or an image sequence. An image sequence counts as one render, regardless of the number of frames. Only successful renders count.
-
-Outputting a still image does not count as a render. Still images are included in every license, and no per-render fee applies to them.
+Still images are included in every license, and no per-render fee applies to them.
 
 Successful renders produced for internal tooling, internal workflows, or other internal business operations count toward chargeable Renders unless they are classified as development renders or failed renders under Remotion's usage reporting mechanics.
 
@@ -245,21 +242,13 @@ Displaying a Remotion composition using the [Remotion Player](/docs/player) does
 
 The Renders model is tailored to accommodate varying project and campaign needs, offering the flexibility to modify usage on a monthly basis. This usage-based licensing approach ensures adaptability to changing needs. Company License Users gain access to the Remotion Dashboard, a tool designed to facilitate license management and billing. Through this dashboard, Company License Users can adjust their Renders to match their actual monthly rendering activity.
 
-#### Server-side rendering {#ServerRenders2}
+The deployment of Remotion Software in a purely local setting, without setting up an automation, does not require the purchase of Renders.
 
-The Remotion Software's server rendering functionality is designed for operation within a self-managed cloud infrastructure using cloud services such as AWS, Google Cloud, or Azure. Company License Users will incur separate charges from these cloud service providers.
-
-The deployment of Remotion Software in a purely local setting, without using server rendering, does not require the purchase of Renders.
-
-#### Client-side rendering {#ClientSideRenders}
-
-The Remotion Software's client-side rendering functionality is designed for operation directly in the browser using the WebCodecs API, without requiring server-side infrastructure. Rendering occurs entirely within the user's browser environment.
-
-Client-side rendering includes telemetry. See the section "[Telemetry](#Telemetry)" for details.
+See the section "[Telemetry](#Telemetry)" for details on reporting Renders.
 
 ### Seat (Remotion for Creators) {#Seat2}
 
-A Seat is defined as a license that permits a single person, on behalf of a Company License User, to use the Remotion Software for the purpose of creating media for their organization. A Seat costs $25 per month, with no minimum number of Seats required.
+A Seat is defined as a license that permits a single person, on behalf of a Company License User, to use the Remotion Software for the purpose of creating media for their organization. A Seat is billed monthly.
 
 A holder of a Company License is entitled to operate the Remotion Software on multiple local machines. This provision is intended to facilitate flexibility and efficiency in the development process without compromising the integrity of the software license.
 
@@ -316,7 +305,7 @@ An agency or contractor may administer and manage the Company License on behalf 
 
 ### Self-reporting {#SelfReporting}
 
-The Company License User is required to self-adjust the number of Seats and Renders according to the size of the team actively working with the Remotion Software and the utilization of server and client-side rendering (i.e., the monthly render volume).
+The Company License User is required to self-adjust the number of Seats and Renders according to the size of the team actively working with the Remotion Software and the monthly number of Renders.
 
 The Company License User is responsible for following Remotion's technical instructions for usage reporting, including the telemetry requirements described in the section "[Telemetry](#Telemetry)". The Company License User must review their reported usage and configure their license or report usage so that production renders, internal tooling renders, and other chargeable renders are accurately reflected.
 
@@ -421,7 +410,7 @@ For data privacy regarding Services on [remotion.dev](https://www.remotion.dev/)
 
 ## Data protection and Remotion's role {#DataProtection}
 
-Remotion does not offer a hosted rendering service. Server rendering runs in the User's own infrastructure and client-side rendering runs in the end user's browser. Rendered media, project source code, and the User's own end-user content are not transmitted to Remotion through its account, billing, and license-management services, and Remotion does not process such content on the User's behalf through those services. Users may separately choose to submit files or other content to Remotion, for example when requesting support.
+Remotion does not offer a hosted rendering service. Renders run on the User's own infrastructure or in the end user's browser. Rendered media, project source code, and the User's own end-user content are not transmitted to Remotion through its account, billing, and license-management services, and Remotion does not process such content on the User's behalf through those services. Users may separately choose to submit files or other content to Remotion, for example when requesting support.
 
 In connection with its online services, Remotion processes limited personal data (such as account, billing, store, support, license verification, and telemetry data) for Remotion's own purposes, including operating its commercial relationship with the User. For this data, Remotion acts as an independent controller and not as the User's processor acting on the User's instructions.
 

@@ -2,6 +2,31 @@ import {AbsoluteFill, useCurrentFrame} from 'remotion';
 
 const OverflowClip: React.FC = () => {
 	const frame = useCurrentFrame();
+	if (frame === 32) {
+		return (
+			<AbsoluteFill style={{backgroundColor: '#14213a'}}>
+				{(['clip hidden', 'hidden clip'] as const).map((overflow, i) => (
+					<div
+						key={overflow}
+						style={{
+							position: 'absolute',
+							left: 14 + i * 156,
+							top: 30,
+							width: 96,
+							height: 72,
+							border: '4px solid white',
+							overflow,
+							overflowClipMargin: '12px',
+						}}
+					>
+						<div style={{width: 136, height: 44, backgroundColor: '#efb817'}} />
+						<div style={{width: 136, height: 76, backgroundColor: '#22aadd'}} />
+					</div>
+				))}
+			</AbsoluteFill>
+		);
+	}
+
 	if (frame >= 29) {
 		return (
 			<AbsoluteFill style={{backgroundColor: '#14213a'}}>
@@ -221,6 +246,61 @@ export const overflowClip = {
 	id: 'overflow-clip',
 	width: 320,
 	height: 180,
-	durationInFrames: 32,
+	durationInFrames: 33,
 	fps: 30,
 } as const;
+
+const ScaledOverflow: React.FC = () => {
+	const frame = useCurrentFrame();
+	return (
+		<AbsoluteFill style={{backgroundColor: '#152344'}}>
+			<div
+				style={{
+					position: 'absolute',
+					left: 48,
+					top: 27,
+					width: 224,
+					height: 126,
+					transform:
+						'scale(' + (frame === 4 ? 1.18 : 1 + (frame % 4) * 0.09) + ')',
+					overflow: frame % 2 ? 'hidden' : 'clip',
+				}}
+			>
+				<div
+					style={{
+						position: 'absolute',
+						inset: frame < 4 ? -10 : 0,
+						backgroundColor: frame < 8 ? '#2255ae' : '#2255ae88',
+					}}
+				/>
+				<div
+					style={{
+						position: 'absolute',
+						left: -224,
+						...(frame === 4
+							? {
+									offsetPath: "path('M 0 15 L 288 15')",
+									offsetDistance: '100%',
+									offsetAnchor: '0 0',
+									offsetRotate: '0deg',
+								}
+							: {}),
+						top: 0,
+						width: frame === 4 ? 32 : 224,
+						height: frame === 4 ? 32 : 126,
+						backgroundColor: '#fd3067',
+					}}
+				/>
+			</div>
+		</AbsoluteFill>
+	);
+};
+
+export const scaledOverflow = {
+	id: 'scaled-overflow',
+	width: 320,
+	height: 180,
+	fps: 30,
+	durationInFrames: 12,
+	component: ScaledOverflow,
+};

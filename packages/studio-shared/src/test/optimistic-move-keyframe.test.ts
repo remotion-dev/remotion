@@ -8,6 +8,7 @@ import {
 
 const previous: CanUpdateSequencePropsResponse<number> = {
 	durationDependentKeyframes: null,
+	effectsSource: 'editable',
 	canUpdate: true,
 	props: {
 		scale: {
@@ -24,6 +25,7 @@ const previous: CanUpdateSequencePropsResponse<number> = {
 			clamping: {left: 'extend', right: 'extend'},
 			posterize: undefined,
 			output: undefined,
+			outputType: null,
 		},
 	},
 	effects: [
@@ -32,6 +34,7 @@ const previous: CanUpdateSequencePropsResponse<number> = {
 			effectIndex: 0,
 			callee: 'blur',
 			importPath: null,
+			hasUnlistedParams: false,
 			props: {
 				amount: {
 					status: 'keyframed',
@@ -46,6 +49,7 @@ const previous: CanUpdateSequencePropsResponse<number> = {
 					clamping: {left: 'extend', right: 'extend'},
 					posterize: undefined,
 					output: undefined,
+					outputType: null,
 				},
 			},
 		},

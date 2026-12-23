@@ -1,8 +1,9 @@
-import type {getTimelineLayerMove} from '@remotion/sdk';
+import type {getTimelineLayerMove, getTimelinePaste} from '@remotion/sdk';
 import {
 	Internals,
 	type PropStatuses,
 	type CanUpdateEffectPropsResponse,
+	type CanUpdateSequencePropSource,
 	type CanUpdateSequencePropsResponse,
 	type RuntimeValueStore,
 	type SequencePropsSubscriptionKey,
@@ -77,6 +78,39 @@ export const projectEffectSequence = <T extends TSequence>(
 	};
 };
 
+const getStaticPropStatuses = (
+	keys: string[],
+	params: Record<string, unknown>,
+): Record<string, CanUpdateSequencePropSource> =>
+	Object.fromEntries(
+		keys.map((key) => [
+			key,
+			{
+				status: 'static',
+				codeValue: params[key],
+				keyframeDisplayOffsetAdjustment: null,
+			},
+		]),
+	);
+
+export const setPendingEffectStatus = (
+	id: string,
+	{
+		name,
+		importPath,
+		params,
+	}: {name: string; importPath: string; params: Record<string, unknown>},
+) => {
+	baselineById.set(id, {
+		canUpdate: true,
+		callee: name,
+		importPath,
+		hasUnlistedParams: false,
+		effectIndex: 0,
+		props: getStaticPropStatuses(Object.keys(params), params),
+	});
+};
+
 export const projectEffectPropStatuses = (
 	propStatuses: PropStatuses,
 	nodePath: SequencePropsSubscriptionKey,
@@ -132,6 +166,7 @@ export const projectEffectPropStatuses = (
 			canUpdate: true,
 			props: {},
 			effects: [],
+			effectsSource: 'editable',
 			durationDependentKeyframes: null,
 		};
 	const cached = projectionCache.get(propStatuses)?.get(snapshot);
@@ -169,27 +204,24 @@ export const projectEffectPropStatuses = (
 					string,
 					unknown
 				>;
+				const pending = existing?.canUpdate ? existing : null;
 				const effect: CanUpdateEffectPropsResponse = {
 					canUpdate: true,
 					callee:
-						item.definition.type.split('/').at(-1) ?? item.definition.label,
-					importPath: null,
+						pending?.callee ??
+						item.definition.type.split('/').at(-1) ??
+						item.definition.label,
+					importPath: pending?.importPath ?? null,
+					hasUnlistedParams: false,
 					effectIndex,
 					props: {
-						...Object.fromEntries(
-							Object.entries(
+						...getStaticPropStatuses(
+							Object.keys(
 								Internals.getFlatSchemaWithAllKeys(item.definition.schema),
-							).map(([field, schema]) => [
-								field,
-								{
-									status: 'static' as const,
-									codeValue:
-										params[field] ??
-										('default' in schema ? schema.default : undefined),
-									keyframeDisplayOffsetAdjustment: null,
-								},
-							]),
+							),
+							params,
 						),
+						...pending?.props,
 					},
 				};
 				baselineById.set(item.id, effect);
@@ -216,6 +248,16 @@ export const getProjectedEffectPropStatuses = (
 		propStatuses: projectEffectPropStatuses(args.propStatuses, args.nodePath),
 	});
 
+export const isEffectKnownUneditable = (
+	args: Parameters<typeof getProjectedEffectPropStatuses>[0],
+): boolean => {
+	// A copy that is still being saved has no status yet.
+	const status = getProjectedEffectPropStatuses(args);
+	return (
+		status.type === 'cannot-update-effect' && status.reason !== 'not-found'
+	);
+};
+
 export const getProjectedEffects = ({
 	nodePath: sourceNodePath,
 	sequence,
@@ -240,6 +282,50 @@ export const getProjectedEffects = ({
 	return {
 		effects,
 		propStatuses: projectEffectPropStatuses(propStatuses, nodePath),
+	};
+};
+
+export const getClipboardSourceStatus = ({
+	nodePathInfo: {sequenceSubscriptionKey: nodePath},
+	sequence,
+	propStatuses,
+}: Omit<
+	Parameters<Parameters<typeof getTimelinePaste>[0]['getSourceStatus']>[0],
+	'keys' | 'effectKeys'
+> & {
+	readonly propStatuses: PropStatuses;
+}): ReturnType<Parameters<typeof getTimelinePaste>[0]['getSourceStatus']> => {
+	const key = Internals.makeSequencePropsSubscriptionKey(nodePath);
+	const source = propStatuses[key];
+	if (source && !source.canUpdate) {
+		return {canUpdate: false};
+	}
+
+	// Registers the effects of the node, which the projection then reads.
+	const items = sequence
+		? Internals.OptimisticEffects.getItems(nodePath, sequence.effects)
+		: null;
+	const projected = projectEffectPropStatuses(propStatuses, nodePath)[key];
+	if (!projected?.canUpdate) {
+		return null;
+	}
+
+	return {
+		canUpdate: true,
+		props: source ? source.props : null,
+		// Without a source, the projection invents effects without an import path.
+		effects: source
+			? projected.effects
+			: projected.effects.map((effect) =>
+					effect.canUpdate &&
+					(effect.importPath !== null ||
+						Object.values(effect.props).some(
+							({status}) => status === 'keyframed',
+						))
+						? effect
+						: null,
+				),
+		effectSchemas: items?.map(({definition}) => definition.schema) ?? null,
 	};
 };
 

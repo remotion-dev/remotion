@@ -36,7 +36,7 @@ export const DampingField = () => {
 };
 ```
 
-[`getTimelineKeyframeEasingFields()`](/docs/sdk/get-timeline-keyframe-easing-fields) and [`getTimelineKeyframeEasingToWrite()`](/docs/sdk/get-timeline-keyframe-easing-to-write) clamp values to these limits and round them to `decimalPlaces`. Easings that are written in the code can be outside of them, see [#14291](https://github.com/remotion-dev/remotion/issues/14291).
+[`getTimelineKeyframeEasingFields()`](/docs/sdk/get-timeline-keyframe-easing-fields) and [`getTimelineKeyframeEasingToWrite()`](/docs/sdk/get-timeline-keyframe-easing-to-write) clamp spring values to these limits and round them to `decimalPlaces`. For bezier control points, they clamp x to 0 to 1, as [`Easing.bezier()`](/docs/easing) requires, and only round y, because easings that are written in the code can be outside of the limits. The Studio clamps only the bezier coordinate that is edited or dragged, keeps the others as written, and draws a control point outside of the limits at the edge of the graph.
 
 ## Value
 
@@ -73,6 +73,7 @@ The limits of the options of [`Easing.spring()`](/docs/easing). Each of `damping
 
 ## See also
 
+- [Source code for this constant](https://github.com/remotion-dev/remotion/blob/main/packages/sdk/src/keyframe-easing-value.ts)
 - [`getTimelineKeyframeEasingFields()`](/docs/sdk/get-timeline-keyframe-easing-fields)
 - [`getTimelineKeyframeEasingToWrite()`](/docs/sdk/get-timeline-keyframe-easing-to-write)
 - [`Easing`](/docs/easing)

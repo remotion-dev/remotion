@@ -1,6 +1,10 @@
 import type {Sandbox} from '@vercel/sandbox';
 import type {PreferredEffectBackend} from 'remotion';
-import {REMOTION_SANDBOX_BUNDLE_DIR} from './internals/add-bundle';
+import {
+	getSandboxOutputPath,
+	REMOTION_SANDBOX_BUNDLE_DIR,
+	SANDBOX_DIR,
+} from './internals/sandbox-paths';
 import type {
 	AudioCodec,
 	Bitrate,
@@ -101,7 +105,7 @@ const internalRenderMediaOnVercel = async (
 		compositionId,
 		inputProps,
 		onProgress,
-		outputFile = '/tmp/video.mp4',
+		outputFile: requestedOutputFile = '/tmp/video.mp4',
 		codec = 'h264',
 		crf,
 		imageFormat,
@@ -153,13 +157,11 @@ const internalRenderMediaOnVercel = async (
 		);
 	}
 
-	const serveUrl = `/vercel/sandbox/${REMOTION_SANDBOX_BUNDLE_DIR}`;
-
 	const renderConfig = {
-		serveUrl,
+		serveUrl: REMOTION_SANDBOX_BUNDLE_DIR,
 		compositionId,
 		inputProps,
-		outputLocation: outputFile,
+		outputLocation: requestedOutputFile,
 		codec,
 		crf: crf ?? null,
 		imageFormat: imageFormat ?? null,
@@ -213,17 +215,22 @@ const internalRenderMediaOnVercel = async (
 	};
 
 	const renderCmd = await sandbox.runCommand({
+		cwd: SANDBOX_DIR,
 		cmd: 'node',
 		args: ['render-video.mjs', JSON.stringify(renderConfig)],
 		detached: true,
 		env: vercelBlob ? {BLOB_READ_WRITE_TOKEN: vercelBlob.blobToken} : undefined,
 	});
+	const outputFile = getSandboxOutputPath(sandbox, requestedOutputFile);
 
 	if (detached) {
 		await sandbox.extendTimeout(detachedSandboxTimeoutInMilliseconds);
 
 		return {
-			sandboxId: sandbox.sandboxId,
+			sandboxId:
+				'sandboxId' in sandbox && typeof sandbox.sandboxId === 'string'
+					? sandbox.sandboxId
+					: sandbox.name,
 			cmdId: renderCmd.cmdId,
 			outputFile,
 		};
