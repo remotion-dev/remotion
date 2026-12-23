@@ -82,7 +82,8 @@ node_modules/.remotion/chrome-headless-shell/[version]/VERSION
 node_modules/.remotion/chrome-for-testing/[version]/VERSION
 ```
 
-The file contains the Chrome version string, e.g. `159.0.8154.112-remotion-v3` for builds from `remotion.media` or `159.0.8154.112` for builds from `storage.googleapis.com`.
+The file contains the Chrome version, for example `159.0.8154.112`.
+Remotion adds `-remotion` to the folder name so its build can coexist with Google's build of the same version.
 
 When an API requests a version that is not installed, Remotion downloads it into its own folder and does not delete other installed versions.  
 To free up disk space, delete the folders of versions you no longer use.
@@ -91,10 +92,7 @@ If a browser installed before v4.0.544 has the requested version, Remotion moves
 
 ## Bring your own binary
 
-If you don't want Chrome Headless Shell or Chrome for Testing to get installed or your platform is not supported, you need to specify your own Chromium-based browser:
-
-- Using the [`setBrowserExecutable()`](/docs/config#setbrowserexecutable) option in the config file (for the CLI)
-- Using the [`browserExecutable`](/docs/renderer/render-media#browserexecutable) option in [`renderMedia()`](/docs/renderer/render-media) and other SSR APIs
+Use the [Browser executable](/docs/options/browser-executable) option to specify the path to your own Chrome or Chromium binary.
 
 To inspect Remotion's Chromium patches or build your own binary, see the [Chromium build instructions and source](https://github.com/remotion-dev/remotion/tree/main/packages/chrome-compile).
 
@@ -121,8 +119,6 @@ Browser updates can change how a composition renders. Remotion pins a tested ver
 Chrome Headless Shell is a standalone browser for headless rendering. It runs Chrome's original headless implementation. Since Chrome 132, [Google ships that implementation separately](https://developer.chrome.com/docs/chromium/headless). Desktop Chrome still supports `--headless` using the same browser code as a visible window.
 
 ## Version
-
-Remotion v4.0.552 uses Chrome 159.0.8154.112. This fixes a [green bottom row when uploading H.264 video frames to WebGL](https://github.com/remotion-dev/remotion/issues/14255).
 
 | Remotion version | Chrome version                    |
 | ---------------- | --------------------------------- |

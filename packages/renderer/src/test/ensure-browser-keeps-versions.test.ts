@@ -4,7 +4,11 @@ import http from 'node:http';
 import https from 'node:https';
 import os from 'node:os';
 import path from 'node:path';
-import {getExpectedVersion, getPlatform} from '../browser/BrowserFetcher';
+import {
+	getBrowserDownload,
+	getPlatform,
+	TESTED_VERSION,
+} from '../browser/BrowserFetcher';
 import {ensureBrowser} from '../ensure-browser';
 import type {OnBrowserDownload} from '../options/on-browser-download';
 
@@ -124,6 +128,13 @@ test('Installing another Chrome version keeps the installed one', async () => {
 	expect(fs.existsSync(custom.path)).toBe(true);
 	expect(fs.existsSync(fallback.path)).toBe(true);
 	expect(custom.path).not.toBe(fallback.path);
+	for (const [browser, version] of [
+		[custom, CUSTOM_VERSION],
+		[fallback, TESTED_VERSION],
+	] as const) {
+		const marker = path.resolve(browser.path, '../../../VERSION');
+		expect(fs.readFileSync(marker, 'utf8')).toBe(version);
+	}
 
 	expect(
 		await ensureBrowser({
@@ -137,7 +148,7 @@ test('Installing another Chrome version keeps the installed one', async () => {
 });
 
 test('Reuses a browser from the pre-v4.0.544 layout without downloading', async () => {
-	const defaultVersion = getExpectedVersion({
+	const {cacheKey: defaultVersion} = getBrowserDownload({
 		version: null,
 		chromeMode: 'headless-shell',
 		platform,

@@ -77,24 +77,17 @@ const getChromeModeFolder = (chromeMode: ChromeMode) => {
 	return path.join(getDownloadsCacheDir(), destination);
 };
 
-const getVersionFolder = (
-	chromeMode: ChromeMode,
-	expectedVersion: string,
-): string => {
-	if (
-		expectedVersion === '.' ||
-		expectedVersion === '..' ||
-		/[/\\]/.test(expectedVersion)
-	) {
+const getVersionFolder = (chromeMode: ChromeMode, cacheKey: string): string => {
+	if (cacheKey === '.' || cacheKey === '..' || /[/\\]/.test(cacheKey)) {
 		throw new Error(
-			`Invalid Chrome version "${expectedVersion}" returned from onBrowserDownload().`,
+			`Invalid Chrome version "${cacheKey}" returned from onBrowserDownload().`,
 		);
 	}
 
-	return path.join(getChromeModeFolder(chromeMode), expectedVersion);
+	return path.join(getChromeModeFolder(chromeMode), cacheKey);
 };
 
-export const getExpectedVersion = ({
+export const getBrowserDownload = ({
 	version,
 	chromeMode,
 	platform,
@@ -102,34 +95,17 @@ export const getExpectedVersion = ({
 	version: string | null;
 	chromeMode: ChromeMode;
 	platform: Platform;
-}): string => {
-	if (version) {
-		return version;
-	}
+}) => {
+	const url = getChromeDownloadUrl({platform, version, chromeMode});
+	// An explicit version can select Google's build of the same Chromium release.
+	const cacheKey = url.startsWith('https://remotion.media/')
+		? REMOTION_CHROME_VERSION
+		: (version ?? TESTED_VERSION);
 
-	// Remotion-patched builds get their own cache marker so an existing stock or
-	// older patched download of the same Chromium version is replaced once.
-	// Remotion builds include the v3 shared-memory patch; Google's CDN builds
-	// are stock Chromium.
-	const downloadUrl = getChromeDownloadUrl({
-		platform,
-		version: null,
-		chromeMode,
-	});
-	if (
-		chromeMode === 'headless-shell' &&
-		downloadUrl.startsWith('https://remotion.media/')
-	) {
-		return REMOTION_CHROME_VERSION;
-	}
-
-	return TESTED_VERSION;
+	return {url, cacheKey};
 };
 
-const adoptLegacyInstall = (
-	chromeMode: ChromeMode,
-	expectedVersion: string,
-): void => {
+const adoptLegacyInstall = (chromeMode: ChromeMode, cacheKey: string): void => {
 	const chromeModeFolder = getChromeModeFolder(chromeMode);
 	const legacyVersionFile = path.join(chromeModeFolder, 'VERSION');
 	let legacyVersion: string;
@@ -139,13 +115,13 @@ const adoptLegacyInstall = (
 		return;
 	}
 
-	if (legacyVersion !== expectedVersion) {
+	if (legacyVersion !== cacheKey) {
 		return;
 	}
 
 	const platform = getPlatform();
 	const legacyFolder = getFolderPath(chromeModeFolder, platform);
-	const versionFolder = getVersionFolder(chromeMode, expectedVersion);
+	const versionFolder = getVersionFolder(chromeMode, cacheKey);
 	const targetFolder = getFolderPath(versionFolder, platform);
 	if (!fs.existsSync(legacyFolder) || fs.existsSync(targetFolder)) {
 		return;
@@ -172,15 +148,18 @@ export const downloadBrowser = async ({
 	chromeMode: ChromeMode;
 }): Promise<BrowserFetcherRevisionInfo | undefined> => {
 	const platform = getPlatform();
-	const downloadURL = getChromeDownloadUrl({platform, version, chromeMode});
+	const {url: downloadURL, cacheKey} = getBrowserDownload({
+		platform,
+		version,
+		chromeMode,
+	});
 	// A query string can contain characters that are invalid in Windows file names.
 	const fileName = downloadURL.split('/').pop()?.split('?')[0];
 	if (!fileName) {
 		throw new Error(`A malformed download URL was found: ${downloadURL}.`);
 	}
 
-	const expectedVersion = getExpectedVersion({version, chromeMode, platform});
-	const downloadsFolder = getVersionFolder(chromeMode, expectedVersion);
+	const downloadsFolder = getVersionFolder(chromeMode, cacheKey);
 	const archivePath = path.join(downloadsFolder, fileName);
 	const outputPath = getFolderPath(downloadsFolder, platform);
 	const versionFilePath = path.join(downloadsFolder, 'VERSION');
@@ -213,7 +192,7 @@ export const downloadBrowser = async ({
 	);
 
 	try {
-		adoptLegacyInstall(chromeMode, expectedVersion);
+		adoptLegacyInstall(chromeMode, cacheKey);
 
 		const installedMeanwhile = getRevisionInfo({chromeMode, version});
 		if (installedMeanwhile.local) {
@@ -295,7 +274,7 @@ export const downloadBrowser = async ({
 
 		const {executablePath} = getRevisionInfo({chromeMode, version});
 		makeFileExecutableIfItIsNot(executablePath);
-		fs.writeFileSync(versionFilePath, expectedVersion);
+		fs.writeFileSync(versionFilePath, version ?? TESTED_VERSION);
 
 		return getRevisionInfo({chromeMode, version});
 	} finally {
@@ -356,12 +335,11 @@ export const getRevisionInfo = ({
 	version: string | null;
 }): BrowserFetcherRevisionInfo => {
 	const platform = getPlatform();
-	const expectedVersion = getExpectedVersion({version, chromeMode, platform});
-	const versionFolder = getVersionFolder(chromeMode, expectedVersion);
+	const {url, cacheKey} = getBrowserDownload({platform, version, chromeMode});
+	const versionFolder = getVersionFolder(chromeMode, cacheKey);
 	const folderPath = getFolderPath(versionFolder, platform);
 	const executablePath = getExecutablePath(chromeMode, folderPath);
 
-	const url = getChromeDownloadUrl({platform, version, chromeMode});
 	const local =
 		fs.existsSync(path.join(versionFolder, 'VERSION')) &&
 		fs.existsSync(executablePath);

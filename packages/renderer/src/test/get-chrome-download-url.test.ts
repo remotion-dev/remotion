@@ -1,5 +1,5 @@
 import {expect, test} from 'bun:test';
-import {getExpectedVersion} from '../browser/BrowserFetcher';
+import {getBrowserDownload} from '../browser/BrowserFetcher';
 import {
 	canUseRemotionMediaBinaries,
 	getChromeDownloadUrl,
@@ -45,28 +45,28 @@ test('keeps Chrome for Testing on the official CDN', () => {
 
 test('uses a distinct cache marker for the Remotion Apple Silicon build', () => {
 	expect(
-		getExpectedVersion({
+		getBrowserDownload({
 			platform: 'mac-arm64',
 			version: null,
 			chromeMode: 'headless-shell',
-		}),
-	).toBe(`${TESTED_VERSION}-remotion-v3`);
+		}).cacheKey,
+	).toBe(`${TESTED_VERSION}-remotion`);
 	expect(
-		getExpectedVersion({
+		getBrowserDownload({
 			platform: 'mac-arm64',
 			version: TESTED_VERSION,
 			chromeMode: 'headless-shell',
-		}),
+		}).cacheKey,
 	).toBe(TESTED_VERSION);
 	expect(
-		getExpectedVersion({
+		getBrowserDownload({
 			platform: 'linux64',
 			version: null,
 			chromeMode: 'headless-shell',
-		}),
+		}).cacheKey,
 	).toBe(
 		canUseRemotionMediaBinaries() || isAmazonLinux2023()
-			? `${TESTED_VERSION}-remotion-v3`
+			? `${TESTED_VERSION}-remotion`
 			: TESTED_VERSION,
 	);
 });

@@ -8,7 +8,7 @@ import chrome from '../packages/chrome-compile/artifacts.json';
 import {hostedWhisper} from '../packages/install-whisper-cpp/src/install-whisper-cpp';
 import {
 	REMOTION_CHROME_URLS,
-	REMOTION_CHROME_VERSION,
+	TESTED_VERSION,
 } from '../packages/renderer/src/browser/chrome-version';
 
 const {
@@ -146,7 +146,7 @@ const replaceSection = async (title: string, content: string) => {
 await replaceSection(
 	'Chrome Headless Shell',
 	`This is the [custom](/docs/shared-memory-capture) browser that Remotion downloads to render videos.
-The hashes below apply to \`${REMOTION_CHROME_VERSION}\`.
+The hashes below apply to \`${TESTED_VERSION}\`.
 
 | ZIP download | SHA-256 |
 | --- | --- |
