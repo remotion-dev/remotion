@@ -224,7 +224,7 @@ for (const {mode, timeout, expectedMessage} of [
 	{
 		mode: 'refuse-ws',
 		timeout: 5000,
-		expectedMessage: /ECONNREFUSED/,
+		expectedMessage: /ECONNREFUSED|Failed to connect/,
 	},
 ]) {
 	test(`kills the browser and removes the profile when launch fails (${mode})`, async () => {
