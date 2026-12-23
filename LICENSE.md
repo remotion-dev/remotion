@@ -13,10 +13,15 @@ Copyright © 2026 [Remotion](https://www.remotion.dev)
 
 You are eligible to use Remotion for free if you are:
 
-- an individual
-- an organization or team of individuals with up to 3 people
+- an individual, team or organization with a [headcount](#headcount) of 3 or fewer people
 - a non-profit or not-for-profit organization
 - evaluating whether Remotion is a good fit, and you are not yet using it in a commercial way
+
+### Headcount
+
+Headcount is the total number of people in your team or organization, including founders, full-time and part-time employees, freelancers and independent contractors. Everyone counts, whether or not they use Remotion.
+
+If multiple parties own, control or directly use the same Remotion codebase, combine their headcounts. Clients and end users who only receive finished media do not count.
 
 ### Allowed use cases
 
