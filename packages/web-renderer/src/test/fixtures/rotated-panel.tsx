@@ -65,7 +65,19 @@ const RotatedPanel = () => {
 						overflow: 'hidden',
 					}}
 				>
-					{frame >= 12 ? (
+					{frame >= 16 ? (
+						<div
+							style={{
+								position: 'absolute',
+								left: frame >= 18 ? 4.25 : 0,
+								top: 0,
+								width: 40,
+								height: 52,
+								zoom: 2,
+								background: '#ff8080',
+							}}
+						/>
+					) : frame >= 12 ? (
 						<canvas
 							ref={(node) => {
 								if (!node) return;
@@ -117,6 +129,6 @@ export const rotatedPanel = {
 	component: RotatedPanel,
 	width: 160,
 	height: 160,
-	durationInFrames: 16,
+	durationInFrames: 20,
 	fps: 30,
 } as const;

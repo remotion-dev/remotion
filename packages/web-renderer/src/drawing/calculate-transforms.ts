@@ -708,6 +708,7 @@ const textOrigin = (pivotY: number | null): TextMeasurement => ({
 
 const composeTransforms = ({
 	combineTranslations,
+	zoomBoundary,
 	transforms,
 	snapLayers,
 	text,
@@ -715,6 +716,7 @@ const composeTransforms = ({
 	inherited: offset,
 }: {
 	combineTranslations: boolean | null;
+	zoomBoundary: number | null;
 	transforms: Transform[];
 	snapLayers: boolean;
 	text: TextMeasurement | null;
@@ -733,16 +735,17 @@ const composeTransforms = ({
 	const origin = offset && 'pendingX' in offset ? offset : null;
 	let pendingX = origin ? (origin.pendingX ?? 0) : (offset?.x ?? 0);
 	let pendingY = origin ? (origin.pendingY ?? 0) : (offset?.y ?? 0);
+
 	for (let i = transforms.length - 1; i >= 0; i--) {
 		const transform = transforms[i];
 		const bounds = transform.boundingClientRect!;
 		const parent = layerParent;
-
+		const snapLayer = snapLayers && (zoomBoundary === null || i > zoomBoundary);
 		const {insets} = transform;
 		// Percent translations and the pivot use the same unsnapped
 		// reference box. Perspective origins still use the border box.
 		const reference =
-			snapLayers && insets
+			snapLayer && insets
 				? new DOMRect(
 						insets.left,
 						insets.top,
@@ -753,7 +756,7 @@ const composeTransforms = ({
 		// Resolve percentages against the measured box before classifying
 		// the layer. Serialized rotation coefficients can hide cancellation.
 		let operations = transform.matrices;
-		if (snapLayers && transform.unresolved) {
+		if (snapLayer && transform.unresolved) {
 			operations = operations.slice();
 			const last = operations.length - 1;
 			operations[last] = resolveProjectedTransform(
@@ -764,7 +767,7 @@ const composeTransforms = ({
 			);
 		}
 
-		if (snapLayers) {
+		if (snapLayer) {
 			// Individual translate is still present in getBoundingClientRect.
 			// Only the layout part of each offset is snapped.
 			const {dx, dy} = getIndividualTranslation(
@@ -819,11 +822,14 @@ const composeTransforms = ({
 			pendingX = 0;
 			pendingY = 0;
 		} else {
-			left = bounds.left;
-			top = bounds.top;
+			// A zoomed subtree has its own layout grid. Carry the snapped
+			// ancestor origin into it without rounding the child or its pivot.
+			left = parent ? left + (bounds.left - parent.left) : bounds.left;
+			top = parent ? top + (bounds.top - parent.top) : bounds.top;
+			if (parent) layerParent = bounds;
 		}
 
-		const pivot = snapLayers
+		const pivot = snapLayer
 			? projectedPivot(transform, reference)
 			: getInternalTransformOrigin(transform);
 		const x = left + pivot.x;
@@ -1742,12 +1748,17 @@ export const calculateTransforms = ({
 			!Number.isInteger(layoutPixels(dimensions.height)));
 	// Blink positions a rotating box on the layout grid before rotating it.
 	// Preserve the transform's own translation, including subpixel motion.
+	const zoomed = (element.currentCSSZoom ?? 1) !== 1;
+	const zoomBoundary = zoomed
+		? transforms.findLastIndex((t) => (t.element.currentCSSZoom ?? 1) !== 1)
+		: null;
 	const rotatingBox =
 		!textMeasurement &&
 		(element instanceof HTMLElement || outerSvg) &&
 		!(element instanceof HTMLVideoElement) &&
 		transforms.some(
 			({matrices, boundingClientRect: box}, index) =>
+				(zoomBoundary === null || index > zoomBoundary) &&
 				(index > 0 || (!outerSvg && !(element instanceof HTMLImageElement))) &&
 				matrices.some((m) => m.b !== 0 && m.b === -m.c && m.a === m.d) &&
 				// The rotating box sets the pivot for all of its descendants.
@@ -1770,7 +1781,7 @@ export const calculateTransforms = ({
 				))) &&
 		!needsEffectPrecomposition &&
 		!hasMotionPath &&
-		(element.currentCSSZoom ?? 1) === 1 &&
+		(!zoomed || rotatingBox) &&
 		(canvas || !fractionalSize) &&
 		/Chrome\/|Chromium\//.test(
 			element.ownerDocument.defaultView?.navigator.userAgent ?? '',
@@ -1794,6 +1805,7 @@ export const calculateTransforms = ({
 	const combineTranslations = snapLayoutBox && rotatingBox;
 	const {matrix: totalMatrix, dimensions: paintBox} = composeTransforms({
 		combineTranslations,
+		zoomBoundary: snapLayoutBox ? zoomBoundary : null,
 		transforms,
 		snapLayers: Boolean(textLayers) || snapLayoutBox,
 		text: textLayers,
@@ -1801,7 +1813,7 @@ export const calculateTransforms = ({
 		inherited: snapLayoutBox ? inheritedTranslation : null,
 	});
 
-	if (snapLayoutBox && rotatingBox && !canvas) {
+	if (snapLayoutBox && rotatingBox && (!canvas || zoomed)) {
 		paintBox.width = dimensions.width;
 		paintBox.height = dimensions.height;
 	}
@@ -1852,6 +1864,7 @@ export const calculateTransforms = ({
 	if (snappedYOnly) {
 		const vertical = composeTransforms({
 			combineTranslations: null,
+			zoomBoundary: null,
 			transforms,
 			snapLayers: true,
 			text: textMeasurement,
@@ -1936,6 +1949,7 @@ export const calculateTransforms = ({
 		const measurement = textOrigin(null);
 		return composeTransforms({
 			combineTranslations: null,
+			zoomBoundary: null,
 			transforms,
 			snapLayers: true,
 			text: measurement,
@@ -2008,6 +2022,7 @@ export const calculateTransforms = ({
 			const measurement = textOrigin(pivotY);
 			const {matrix} = composeTransforms({
 				combineTranslations: null,
+				zoomBoundary: null,
 				transforms,
 				snapLayers: true,
 				text: measurement,
@@ -2031,6 +2046,7 @@ export const calculateTransforms = ({
 			measurement.layerTop = 0;
 			composeTransforms({
 				combineTranslations: null,
+				zoomBoundary: null,
 				transforms: ancestors,
 				snapLayers: true,
 				text: measurement,
@@ -2081,6 +2097,7 @@ export const calculateTransforms = ({
 			!hasFractionalScroll(element, rootElement, 'both')
 				? composeTransforms({
 						combineTranslations,
+						zoomBoundary: null,
 						transforms,
 						snapLayers: true,
 						text: null,
