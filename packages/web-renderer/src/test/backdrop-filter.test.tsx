@@ -525,8 +525,9 @@ test.runIf(server.browser === 'chromium')(
 				...[
 					TranslatedPanel,
 					HiddenPanel,
-					TwoThirdsBlur,
-					OneThirdBlur,
+					// Software Chromium uses a different alpha rounding path
+					// when fading the sampled backdrop with the foreground.
+					...(hasHardImageEdges() ? [] : [TwoThirdsBlur, OneThirdBlur]),
 					RoundedPanel,
 					RoundedEdge,
 					MaskedBlur,
