@@ -9,7 +9,6 @@ export {
 	getLayerKeyframeTiming,
 	getKeyframeRanges,
 	withKeyframeTiming,
-	getStaticCallbackStatus,
 } from './keyframe-ranges';
 export {normalizeFontWeightForKeyframe} from './keyframe-value';
 export type {
@@ -131,3 +130,12 @@ export {
 	isKeyframeInSequenceSource,
 } from './get-keyframed-sequence-drag-targets';
 export {getTimelineSelectionFromNodePathInfo} from './selection';
+export {
+	getClipboardPasteProblem,
+	isStatusUnknown,
+} from './clipboard-paste-check';
+export {
+	getStudioSequencePropStatus,
+	isCallbackKey,
+} from './sequence-keyframe-timing';
+export {withCurrentSourceKeys} from './with-current-source-keys';
