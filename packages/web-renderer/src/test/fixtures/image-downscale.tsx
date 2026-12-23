@@ -1,12 +1,20 @@
 import {useMemo} from 'react';
 import {AbsoluteFill, Img, useCurrentFrame} from 'remotion';
 
-export const makeImage = () => {
+export const makeImage = (stripes = false) => {
 	const canvas = document.createElement('canvas');
 	canvas.width = 512;
 	canvas.height = 320;
 	const ctx = canvas.getContext('2d');
 	if (!ctx) throw new Error('Missing 2D context');
+	if (stripes) {
+		ctx.fillStyle = 'black';
+		ctx.fillRect(0, 0, 512, 320);
+		ctx.fillStyle = 'white';
+		for (let x = 0; x < 512; x += 64) ctx.fillRect(x, 0, 32, 320);
+		return canvas.toDataURL();
+	}
+
 	ctx.fillStyle = '#153457';
 	ctx.fillRect(0, 0, 512, 320);
 	ctx.fillStyle = '#ffb92e';
@@ -97,7 +105,38 @@ export const ImageDownscale = ({
 	readonly magnified: boolean | null;
 }) => {
 	const frame = useCurrentFrame();
-	const src = useMemo(() => source ?? makeImage(), [source]);
+	const faded = frame === 42;
+	const src = useMemo(() => source ?? makeImage(faded), [source, faded]);
+	if (faded) {
+		return (
+			<AbsoluteFill style={{backgroundColor: 'black'}}>
+				<div
+					style={{
+						position: 'absolute',
+						left: 18,
+						top: 18,
+						width: 64,
+						height: 64,
+						transform: 'scale(1.5)',
+						opacity: 0.5,
+					}}
+				>
+					<div style={{overflow: 'hidden', width: 64, height: 64}}>
+						<Img
+							src={src}
+							style={{
+								display: 'block',
+								width: 64,
+								height: 64,
+								objectFit: 'cover',
+							}}
+						/>
+					</div>
+				</div>
+			</AbsoluteFill>
+		);
+	}
+
 	// Repeat the transforms on a wrapper around an otherwise untransformed image.
 	const parent = transformed[frame - cases.length];
 	if (parent) {
@@ -171,5 +210,6 @@ export const imageDownscale = {
 	width: 192,
 	height: 152,
 	fps: 30,
-	durationInFrames: cases.length + transformed.length + fractionalCovers.length,
+	durationInFrames:
+		cases.length + transformed.length + fractionalCovers.length + 1,
 } as const;

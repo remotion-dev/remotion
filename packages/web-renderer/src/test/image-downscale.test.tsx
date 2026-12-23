@@ -612,12 +612,14 @@ test('matches cover images when the image or its wrapper scales or rotates', asy
 	}
 });
 
-test('aligns a natural-size image without a transform', async (t) => {
+test('aligns natural-size images and cover crops inside fading layers', async (t) => {
 	if (t.task.file.projectName !== 'chromium') return t.skip();
-	// Include both fractional edges and the interior stripe pattern.
+	// Keep the original natural-size viewport and the zoomed crop in one capture.
 	await expectNativePixels({
-		composition: {...imageDownscale, width: 64, height: 40},
-		frame: 41,
-		scale: 1,
+		columns: 2,
+		cases: [
+			{composition: {...imageDownscale, width: 64, height: 40}, frame: 41},
+			{composition: {...imageDownscale, width: 100, height: 100}, frame: 42},
+		],
 	});
 });

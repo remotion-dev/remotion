@@ -503,6 +503,7 @@ export const canSnapCover = ({
  * Draw an image or canvas element using the object-fit CSS property.
  */
 const drawReplacedElement = async ({
+	inLayer,
 	snappedCover,
 	canvasLayout,
 	parentZoom,
@@ -513,6 +514,7 @@ const drawReplacedElement = async ({
 	computedStyle,
 	contextToDraw,
 }: {
+	inLayer: boolean;
 	snappedCover: boolean;
 	canvasLayout: DOMRect | null;
 	parentZoom: boolean | null;
@@ -591,8 +593,24 @@ const drawReplacedElement = async ({
 		contextToDraw.imageSmoothingEnabled &&
 		previousQuality === 'low' &&
 		isChromium;
+	// A precomposed opacity layer can carry the zoom in its raster scale
+	// instead of the image transform. Snap the fitted edges in layout space,
+	// keeping the fractional offset of the layer's cutout.
+	const layerCover =
+		!snappedCover &&
+		inLayer &&
+		chromiumImage &&
+		objectFit === 'cover' &&
+		canSnapCover({
+			image: drawable,
+			style: computedStyle,
+			box: dimensions,
+			matrix: contextToDraw.getTransform(),
+			context: contextToDraw,
+		});
 	const snapImage =
 		snappedCover ||
+		layerCover ||
 		(chromiumImage &&
 			((dimensions.width < intrinsicSize.width &&
 				dimensions.height < intrinsicSize.height) ||
@@ -824,7 +842,9 @@ const drawReplacedElement = async ({
 			image: drawable,
 			fit: result,
 			buffers: imageCropBuffer,
-			snapped: snapImage,
+			// Software Chromium samples the scaled layer directly. Copying
+			// the source first changes the colors along interior edges.
+			snapped: snapImage && !(layerCover && hasHardImageEdges()),
 		}))
 	)
 		return;
@@ -851,7 +871,7 @@ const drawReplacedElement = async ({
 
 export const drawDomElement = (
 	node: HTMLElement | SVGElement,
-	{visibility, imageCropBuffer}: InternalState,
+	{visibility, imageCropBuffer, layoutRoot}: InternalState,
 	snappedCover: boolean,
 	canvasLayout: DOMRect | null,
 	parentZoom: boolean | null,
@@ -884,6 +904,7 @@ export const drawDomElement = (
 		if (node instanceof HTMLImageElement || node instanceof HTMLCanvasElement) {
 			try {
 				await drawReplacedElement({
+					inLayer: Boolean(layoutRoot),
 					snappedCover,
 					canvasLayout,
 					parentZoom,
