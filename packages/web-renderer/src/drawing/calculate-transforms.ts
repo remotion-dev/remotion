@@ -178,6 +178,7 @@ const contentInsets = (style: CSSStyleDeclaration, element: Element) => {
 };
 
 type Transform = {
+	clipsOverflow?: boolean;
 	insets: ReturnType<typeof contentInsets>;
 	perspective: boolean;
 	translate: string | null;
@@ -190,6 +191,7 @@ type Transform = {
 
 type TransformStyle = Pick<
 	CSSStyleDeclaration,
+	| 'overflow'
 	| 'backgroundClip'
 	| 'position'
 	| 'display'
@@ -382,6 +384,7 @@ const snapshotTransformStyle = (
 		translate: computedStyle.translate,
 		perspective: computedStyle.perspective,
 		perspectiveOrigin: computedStyle.perspectiveOrigin,
+		overflow: computedStyle.overflow,
 		preserves3d: preserves3d(element, computedStyle),
 	};
 };
@@ -1577,6 +1580,9 @@ export const calculateTransforms = ({
 			transforms.push({
 				element: parent,
 				perspective: false,
+				clipsOverflow:
+					transformStyle.overflow === 'hidden' ||
+					transformStyle.overflow === 'clip',
 				insets: transformStyle.insets,
 				transformOrigin: transformStyle.transformOrigin,
 				unresolved:
@@ -1733,8 +1739,26 @@ export const calculateTransforms = ({
 		(canvas || outerSvg) &&
 		(!Number.isInteger(layoutPixels(dimensions.width)) ||
 			!Number.isInteger(layoutPixels(dimensions.height)));
-	const snapReplacedBox =
-		(outerSvg ||
+	// Blink rounds the layout origin of a scaled overflow clip before
+	// applying the scale. Keep the border and clip on that same grid.
+	// Replaced elements position their bitmaps separately in object-fit.
+	const scaledClip =
+		!textMeasurement &&
+		!canvas &&
+		element instanceof HTMLElement &&
+		!(element instanceof HTMLImageElement) &&
+		!(element instanceof HTMLVideoElement) &&
+		transforms.some(
+			(t) => t.clipsOverflow && t.matrices.some((m) => m.a !== 1 || m.d !== 1),
+		) &&
+		transforms.every((t) =>
+			t.matrices.every((m) => m.b === 0 && m.c === 0 && m.a > 0 && m.d > 0),
+		) &&
+		Number.isInteger(layoutPixels(dimensions.width)) &&
+		Number.isInteger(layoutPixels(dimensions.height));
+	const snapPaintBox =
+		(scaledClip ||
+			outerSvg ||
 			(canvas &&
 				transforms.some(({matrices}) =>
 					matrices.some((m) => m.b !== 0 || m.c !== 0),
@@ -1764,10 +1788,10 @@ export const calculateTransforms = ({
 		);
 	const {matrix: totalMatrix, dimensions: paintBox} = composeTransforms({
 		transforms,
-		snapLayers: Boolean(textLayers) || snapReplacedBox,
+		snapLayers: Boolean(textLayers) || snapPaintBox,
 		text: textLayers,
 		scrollBetween: null,
-		inherited: snapReplacedBox ? inheritedTranslation : null,
+		inherited: snapPaintBox ? inheritedTranslation : null,
 	});
 
 	const scrollBetween = (child: Element, ancestor: Element | null) => {
@@ -1918,7 +1942,7 @@ export const calculateTransforms = ({
 			transforms.length === 1 &&
 			transforms[0].element === element &&
 			!transforms[0].translate,
-		dimensions: snapReplacedBox ? paintBox : dimensions,
+		dimensions: snapPaintBox ? paintBox : dimensions,
 
 		hasTextEffect: hasFilter || clipsText,
 		translatedLayer,
