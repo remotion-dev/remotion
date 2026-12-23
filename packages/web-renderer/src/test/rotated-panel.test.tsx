@@ -102,6 +102,7 @@ const nestedCases = [
 	'scroll',
 	'canvas host',
 	'depth',
+	'motion depth',
 	'cancelled rotation',
 	'rotating canvas host',
 ];
@@ -116,6 +117,14 @@ test.runIf(server.browser === 'chromium').each(nestedCases)(
 		const square = document.createElement('div');
 		square.style.cssText =
 			'position:absolute;left:0;top:0;width:80px;height:80px;transform:rotate(90deg)';
+		if (kind === 'motion depth') {
+			panel.style.width = '80px';
+			panel.style.border = '2px solid';
+			panel.style.overflow = 'hidden';
+			square.style.cssText =
+				'position:absolute;inset:0;transform:rotateX(60deg);transform-origin:0 0;offset-path:path("M 0 0 L 100 0");offset-rotate:0deg;offset-anchor:0 0';
+		}
+
 		if (kind === 'canvas host' || kind === 'depth') {
 			panel.style.width = '80px';
 			panel.style.overflow = 'hidden';
@@ -193,9 +202,12 @@ test.runIf(server.browser === 'chromium').each(nestedCases)(
 				textMeasurement: null,
 			});
 			const geometry =
-				element === image ? plan.getProjectedFillGeometry(null) : null;
+				element === image || kind === 'motion depth'
+					? plan.getProjectedFillGeometry(null)
+					: null;
 			if (geometry) {
 				expect(geometry.dimensions.x).toBe(plan.dimensions.x);
+				expect(geometry.dimensions.y).toBe(plan.dimensions.y);
 				expect(geometry.matrix.e).toBe(plan.totalMatrix.e);
 			}
 
@@ -220,7 +232,9 @@ test.runIf(server.browser === 'chromium').each(nestedCases)(
 
 		try {
 			if (kind === 'cancelled rotation') expect(right(panel)).toBe(112.25);
-			if (kind === 'image') expect(right(image)).toBe(right(square));
+			if (kind === 'motion depth')
+				expect(right(square)).toBeLessThan(right(panel));
+			else if (kind === 'image') expect(right(image)).toBe(right(square));
 			else expect(right(square)).toBe(right(panel));
 		} finally {
 			root.remove();
@@ -228,9 +242,9 @@ test.runIf(server.browser === 'chromium').each(nestedCases)(
 	},
 );
 
-test.runIf(server.browser === 'chromium')(
-	'moves the filtered caption with its rotating panel',
-	async () => {
+test.runIf(server.browser === 'chromium').each(['filter', 'motion path'])(
+	'moves the caption with its rotating panel under a %s',
+	async (kind) => {
 		const render = async (offset: number) =>
 			(
 				await renderStillOnWeb({
@@ -253,7 +267,17 @@ test.runIf(server.browser === 'chromium')(
 									background: 'black',
 								}}
 							>
-								<div style={{filter: 'brightness(0.75)'}}>
+								<div
+									style={
+										kind === 'filter'
+											? {filter: 'brightness(0.75)'}
+											: {
+													offsetPath: 'path("M 0 0 L 100 0")',
+													offsetRotate: '0deg',
+													offsetAnchor: '0 0',
+												}
+									}
+								>
 									<span
 										style={{
 											color: 'white',

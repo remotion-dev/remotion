@@ -1835,13 +1835,16 @@ export const calculateTransforms = ({
 	// A canvas host can own its raster offset without owning the rotation.
 	if (groupedCanvas && rotationRoot !== element)
 		localBoundary = Math.max(localBoundary, 0);
-	// A filter can keep the glyph baseline local even when the enclosing
+	// Filters and motion paths can keep the glyph baseline local even when the enclosing
 	// panel rotates on a snapped grid. Only inherit the ancestor pivot.
-	const filteredText =
-		textMeasurement && hasFilter && !textLayers && rotationRoot !== element;
-	if (filteredText) localBoundary = Math.max(localBoundary, 0);
+	const localText =
+		textMeasurement &&
+		!textLayers &&
+		rotationRoot !== null &&
+		rotationRoot !== element;
+	if (localText) localBoundary = Math.max(localBoundary, 0);
 	const rotatingBox =
-		(!textMeasurement || filteredText) &&
+		(!textMeasurement || localText) &&
 		(element instanceof HTMLElement || outerSvg) &&
 		rotationRoot !== null &&
 		!elementComputedStyle.backgroundClip.includes('text') &&
@@ -1888,7 +1891,7 @@ export const calculateTransforms = ({
 		inherited: snapLayoutBox ? inheritedTranslation : null,
 	});
 
-	if (snapLayoutBox && filteredText) {
+	if (snapLayoutBox && localText) {
 		// Text is painted at the original Range bounds. Move those bounds
 		// with the parent, leaving glyph offsets and the baseline intact.
 		totalMatrix.translateSelf(
@@ -2045,6 +2048,7 @@ export const calculateTransforms = ({
 		toReset.length = 0;
 	};
 
+	const paintDimensions = snapLayoutBox && !localText ? paintBox : dimensions;
 	return {
 		restore,
 		ownTransformOnly:
@@ -2052,7 +2056,7 @@ export const calculateTransforms = ({
 			transforms.length === 1 &&
 			transforms[0].element === element &&
 			!transforms[0].translate,
-		dimensions: snapLayoutBox && !filteredText ? paintBox : dimensions,
+		dimensions: paintDimensions,
 
 		hasTextEffect: hasFilter || clipsText,
 		translatedLayer,
@@ -2186,7 +2190,7 @@ export const calculateTransforms = ({
 						scrollBetween: null,
 						inherited: origin,
 					})
-				: {matrix: totalMatrix, dimensions},
+				: {matrix: totalMatrix, dimensions: paintDimensions},
 		totalMatrix,
 		hasCssTransform,
 		// Even translate: 0 establishes a local SVG filter region in WebKit.
