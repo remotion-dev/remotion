@@ -265,6 +265,31 @@ const CaptionedCanvas = () => {
 						Title
 					</span>
 				) : null}
+				{frame >= 82 ? (
+					<>
+						<style>
+							{
+								'.canvas-decoration::before{content:"";position:absolute;inset:0;background:red;display:none}.canvas-decoration.empty::before{display:block;background:transparent}.canvas-decoration.painted::before{display:block}'
+							}
+						</style>
+						<div
+							className={
+								frame === 85
+									? ''
+									: 'canvas-decoration ' +
+										(frame === 83 ? 'empty' : frame === 84 ? 'painted' : '')
+							}
+							style={{
+								position: 'absolute',
+								top: 26,
+								left: 74,
+								width: 50,
+								height: 50,
+								background: frame === 85 ? 'red' : undefined,
+							}}
+						/>
+					</>
+				) : null}
 				{frame === 79 ? (
 					<div
 						style={{position: 'absolute', inset: 0, outline: '0px solid red'}}
@@ -633,6 +658,6 @@ export const captionedCanvas = {
 	width: 640,
 	height: 360,
 	fps: 30,
-	durationInFrames: 82,
+	durationInFrames: 86,
 	component: CaptionedCanvas,
 } as const;

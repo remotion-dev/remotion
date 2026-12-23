@@ -40,6 +40,7 @@ import {parseLinearGradient} from './parse-linear-gradient';
 import {parseTextShadow} from './text/parse-text-shadow';
 import {getTextDecorations, roundUnderlineOffset} from './text/text-decoration';
 import {turnSvgIntoDrawable} from './turn-svg-into-drawable';
+import {withScaffoldVisible} from './with-scaffold-visible';
 
 const getReadableImageError = (
 	err: unknown,
@@ -645,9 +646,7 @@ const intersectsOverflow = (
 
 // A structural wrapper has no paint of its own, regardless of its tag.
 // Descendant text and boxes are inspected separately.
-const paintsBox = (node: Element, style: CSSStyleDeclaration) =>
-	isReplacedElement(node) ||
-	node instanceof SVGSVGElement ||
+const paintsBox = (style: CSSStyleDeclaration) =>
 	((!isColorTransparent(style.backgroundColor) ||
 		style.backgroundImage !== 'none') &&
 		!style.backgroundClip.split(',').every((clip) => clip.trim() === 'text')) ||
@@ -658,8 +657,35 @@ const paintsBox = (node: Element, style: CSSStyleDeclaration) =>
 			(side) =>
 				style[`border${side}Width`] !== '0px' &&
 				!isColorTransparent(style[`border${side}Color`]),
-		)) ||
-	hasGeneratedBoxes(node);
+		));
+
+// A generated box can affect layout without painting any pixels.
+const hasGeneratedPaint = (node: Element) =>
+	hasGeneratedBoxes(node) &&
+	withScaffoldVisible(node, () =>
+		['::before', '::after'].some((selector) => {
+			const box = getComputedStyle(node, selector);
+			if (
+				box.content !== '""' ||
+				box.display === 'none' ||
+				box.display === 'contents' ||
+				box.visibility !== 'visible' ||
+				box.opacity === '0'
+			)
+				return false;
+			return (
+				paintsBox(box) ||
+				(box.boxShadow !== 'none' &&
+					parseBoxShadow(box.boxShadow).some(
+						({color}) => !isColorTransparent(color),
+					)) ||
+				(box.outlineStyle !== 'none' &&
+					box.outlineStyle !== 'hidden' &&
+					parseOutlineWidth(box.outlineWidth) > 0 &&
+					!isColorTransparent(box.outlineColor))
+			);
+		}),
+	);
 
 const paintsThroughText = (style: CSSStyleDeclaration) =>
 	style.display !== 'contents' &&
@@ -721,7 +747,13 @@ const inspectCanvasParent = (
 							: parseBoxShadow(style.boxShadow).filter(
 									({color}) => !isColorTransparent(color),
 								);
-					if (paintsBox(node, style) || shadows.some(({inset}) => inset))
+					if (
+						isReplacedElement(node) ||
+						node instanceof SVGSVGElement ||
+						paintsBox(style) ||
+						hasGeneratedPaint(node) ||
+						shadows.some(({inset}) => inset)
+					)
 						painted.push({element: node, bounds: null});
 					if (node instanceof HTMLElement) {
 						// projectBox applies effective CSS zoom to local lengths.

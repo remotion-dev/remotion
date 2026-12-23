@@ -590,7 +590,7 @@ test.runIf(server.browser === 'chromium')(
 			await render(10),
 			await render(11),
 		);
-		for (const first of [66, 68, 70, 72, 74, 76, 78, 80]) {
+		for (const first of [66, 68, 70, 72, 74, 76, 78, 80, 84]) {
 			await expectExactPixels(
 				captionedCanvas,
 				await render(first),
@@ -598,6 +598,12 @@ test.runIf(server.browser === 'chromium')(
 			);
 		}
 
+		for (const frame of [82, 83])
+			await expectExactPixels(
+				captionedCanvas,
+				await render(78),
+				await render(frame),
+			);
 		const offstage = await render(38);
 		await expectExactPixels(
 			captionedCanvas,
