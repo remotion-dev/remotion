@@ -1216,7 +1216,7 @@ export const TimelineSelectionProvider: React.FC<{
 				const old = from.find((entry) => nodeKey(entry.nodePath) === key);
 				if (!next) return item;
 				if (item.nodePathInfo.auxiliaryKeys.length < 2) {
-					if (next.items.length > 0 || !old?.items.length) return item;
+					if (next.items.length > 0) return item;
 					removed = true;
 					return {
 						type: 'sequence',

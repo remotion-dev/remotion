@@ -1,4 +1,10 @@
-import {expect, test, type FrameLocator, type Page} from '@playwright/test';
+import {
+	expect,
+	test,
+	type FrameLocator,
+	type Locator,
+	type Page,
+} from '@playwright/test';
 import {StudioProtocolInternals} from '@remotion/studio-protocol';
 import type {BrowserStudioOperations} from '@remotion/studio-shared';
 
@@ -1412,39 +1418,48 @@ ${Object.keys(effects)
 	});
 });
 
-test('cutting all effects with the Effects row selects the layer', async ({
-	context,
-	page,
-}) => {
-	await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-	const before = makeSource({
-		child: [],
-		parent: [],
-		single: ['brightness({amount: 0.25})', 'invert({})'],
-		twin: [],
+for (const action of ['Backspace', 'Cut'] as const) {
+	test(`${action} on the Effects row selects the layer after deleting all effects`, async ({
+		context,
+		page,
+	}) => {
+		await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+		const studio = await openLayers(
+			page,
+			makeSource({
+				child: [],
+				parent: [],
+				single: ['brightness({amount: 0.25})', 'invert({})'],
+				twin: [],
+			}),
+		);
+		const timeline = studio.getByRole('region', {
+			name: 'Timeline',
+			exact: true,
+		});
+		await studio
+			.getByRole('button', {name: 'Expand track properties'})
+			.first()
+			.click();
+		const effectsRow = timeline.getByText('Effects', {exact: true}).first();
+		const search = studio.getByRole('textbox', {name: 'Search effects'});
+
+		await effectsRow.click();
+		await expect(search).toBeFocused();
+		await page.waitForTimeout(600);
+		await effectsRow.click();
+		await expect(search).not.toBeFocused();
+
+		await page.keyboard.press(
+			action === 'Cut' ? 'ControlOrMeta+x' : 'Backspace',
+		);
+		await expect
+			.poll(() => readSource(page))
+			.toBe(makeSource({child: [], parent: [], single: [], twin: []}));
+
+		await page.keyboard.press('Backspace');
+		await expect
+			.poll(() => readSource(page), {timeout: 10_000})
+			.not.toContain('name="Single"');
 	});
-	const studio = await openLayers(page, before);
-	const timeline = studio.getByRole('region', {name: 'Timeline', exact: true});
-	await studio
-		.getByRole('button', {name: 'Expand track properties'})
-		.first()
-		.click();
-	const effectsRow = timeline.getByText('Effects', {exact: true}).first();
-	const search = studio.getByRole('textbox', {name: 'Search effects'});
-
-	await effectsRow.click();
-	await expect(search).toBeFocused();
-	await page.waitForTimeout(600);
-	await effectsRow.click();
-	await expect(search).not.toBeFocused();
-
-	await page.keyboard.press('ControlOrMeta+x');
-	await expect
-		.poll(() => readSource(page))
-		.toBe(makeSource({child: [], parent: [], single: [], twin: []}));
-
-	await page.keyboard.press('Backspace');
-	await expect
-		.poll(() => readSource(page), {timeout: 10_000})
-		.not.toContain('name="Single"');
-});
+}
