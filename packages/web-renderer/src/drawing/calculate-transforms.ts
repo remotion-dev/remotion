@@ -1740,11 +1740,15 @@ export const calculateTransforms = ({
 		element instanceof HTMLElement &&
 		!(element instanceof HTMLImageElement) &&
 		!(element instanceof HTMLVideoElement) &&
-		transforms.some(({matrices}) =>
-			matrices.some((m) => m.b !== 0 && m.b === -m.c && m.a === m.d),
+		transforms.some(
+			({matrices, boundingClientRect: box}) =>
+				matrices.some((m) => m.b !== 0 && m.b === -m.c && m.a === m.d) &&
+				// The rotating box sets the pivot for all of its descendants.
+				// A child can have a fractional size on that same grid.
+				box &&
+				Number.isInteger(layoutPixels(box.width)) &&
+				Number.isInteger(layoutPixels(box.height)),
 		) &&
-		Number.isInteger(layoutPixels(dimensions.width)) &&
-		Number.isInteger(layoutPixels(dimensions.height)) &&
 		// Text masks and grouped canvases use the original box to offset
 		// their own snapped raster surfaces.
 		!elementComputedStyle.backgroundClip.includes('text') &&
@@ -1786,6 +1790,11 @@ export const calculateTransforms = ({
 		scrollBetween: null,
 		inherited: snapLayoutBox ? inheritedTranslation : null,
 	});
+
+	if (snapLayoutBox && rotatingBox && !canvas) {
+		paintBox.width = dimensions.width;
+		paintBox.height = dimensions.height;
+	}
 
 	const scrollBetween = (child: Element, ancestor: Element | null) => {
 		const boundary = ancestor ?? verticalRoot;
