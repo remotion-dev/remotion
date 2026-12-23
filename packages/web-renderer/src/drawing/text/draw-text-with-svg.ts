@@ -117,6 +117,10 @@ const copyRuns = (
 			// Vertical runs rely on this capture even when an inline effect
 			// cannot be reproduced. The word painter only handles horizontal text.
 			(horizontal && style.backdropFilter && style.backdropFilter !== 'none') ||
+			// The SVG clone drops view-transition names and their stacking contexts.
+			(horizontal &&
+				style.viewTransitionName &&
+				style.viewTransitionName !== 'none') ||
 			(horizontal && hasStackingHintOrAnimation(child, style)) ||
 			style.mixBlendMode !== 'normal' ||
 			style.maskImage !== 'none' ||

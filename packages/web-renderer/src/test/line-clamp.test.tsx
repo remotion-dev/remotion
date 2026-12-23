@@ -58,6 +58,9 @@ test.runIf(server.browser === 'chromium')(
 					snapTranslation: null,
 				});
 			expect(await draw()).toBe(true);
+			span.style.viewTransitionName = 'caption';
+			expect(await draw()).toBe(false);
+			span.style.viewTransitionName = 'none';
 			const animation = span.animate(
 				[{opacity: 1}, {opacity: 1}, {opacity: 0}],
 				1000,
