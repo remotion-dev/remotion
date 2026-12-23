@@ -89,6 +89,7 @@ export const ScaleEdges: React.FC<{
   }, [player]);
 
   const cancelDrag = useRef<(() => void) | null>(null);
+  const [dragging, setDragging] = useState(false);
   useEffect(() => () => cancelDrag.current?.(), []);
 
   const selectableOutlines = useMemo(
@@ -112,7 +113,7 @@ export const ScaleEdges: React.FC<{
     selectedItems,
     hoverController: controller.hover,
     measureAll: false,
-    freezeOrder: false,
+    freezeOrder: dragging,
     clearStaleCanvasHover: false,
     runtimeValueLayers: "active",
     getTargets,
@@ -153,7 +154,28 @@ export const ScaleEdges: React.FC<{
           return [];
         }
 
+        const [topLeft, topRight, bottomRight, bottomLeft] = outline.points;
+        const width =
+          (Math.hypot(topRight.x - topLeft.x, topRight.y - topLeft.y) +
+            Math.hypot(
+              bottomRight.x - bottomLeft.x,
+              bottomRight.y - bottomLeft.y,
+            )) /
+          2;
+        const height =
+          (Math.hypot(bottomLeft.x - topLeft.x, bottomLeft.y - topLeft.y) +
+            Math.hypot(
+              bottomRight.x - topRight.x,
+              bottomRight.y - topRight.y,
+            )) /
+          2;
+
         return edges.flatMap((name) => {
+          const across = name === "top" || name === "bottom" ? height : width;
+          if (across < 16) {
+            return [];
+          }
+
           const edge = getCanvasLayerScaleEdge({
             points: outline.points,
             edge: name,
@@ -187,9 +209,10 @@ export const ScaleEdges: React.FC<{
                       ),
                 ),
               optimisticValues,
-              onDragStart: null,
+              onDragStart: () => setDragging(true),
               onDragEnd: ({ changes }) => {
                 cancelDrag.current = null;
+                setDragging(false);
                 if (changes.length > 0) {
                   onChangeCommitted(changes);
                 }
@@ -205,7 +228,7 @@ export const ScaleEdges: React.FC<{
               x2={edge.end.x}
               y2={edge.end.y}
               stroke="transparent"
-              strokeWidth={10}
+              strokeWidth={across < 32 ? 5 : 10}
               data-scale-edge={name}
               onPointerDown={onPointerDown}
               style={{

@@ -75,6 +75,8 @@ export const LayerScaleEdges: React.FC<{
   }, [player]);
 
   const cancelDrag = useRef<(() => void) | null>(null);
+  // Keeps the outlines in their order while a scale makes them overlap
+  const [dragging, setDragging] = useState(false);
   useEffect(() => {
     return () => cancelDrag.current?.();
   }, []);
@@ -91,7 +93,7 @@ export const LayerScaleEdges: React.FC<{
     selectedItems,
     hoverController: controller.hover,
     measureAll: false,
-    freezeOrder: false,
+    freezeOrder: dragging,
     clearStaleCanvasHover: false,
     runtimeValueLayers: 'active',
     getTargets,
@@ -148,9 +150,10 @@ export const LayerScaleEdges: React.FC<{
               },
               getScale: () => getScale([...targetsByKey.values()].filter((selected) => selected.selected)),
               optimisticValues: controller.optimisticValues,
-              onDragStart: null,
+              onDragStart: () => setDragging(true),
               onDragEnd: ({changes}) => {
                 cancelDrag.current = null;
+                setDragging(false);
                 if (changes.length > 0) {
                   persist(changes);
                 }
