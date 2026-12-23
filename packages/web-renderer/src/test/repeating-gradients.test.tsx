@@ -7,7 +7,8 @@ import {captureNativeReference} from './native-reference';
 
 // Capture each frame at export size. WebKit can dither identical CSS tiles
 // differently across a tall screenshot.
-// Frame 3 exercises WebKit’s translucent tile compositing.
+// In WebKit, frame 1 scales the gradients and outline together, and frame 3
+// exercises translucent tile compositing.
 const frames = server.browser === 'webkit' ? [0, 1, 2, 3] : [0, 1, 2];
 test.each(frames)(
 	'paints repeating linear, radial and conic backgrounds at frame %i',
@@ -24,7 +25,7 @@ test.each(frames)(
 		await expectNativePixels({
 			composition: repeatingGradients,
 			frame,
-			scale: 1,
+			scale: server.browser === 'webkit' && frame === 1 ? 2 : 1,
 		});
 	},
 );

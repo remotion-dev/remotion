@@ -166,16 +166,18 @@ export const drawRoundedFill = async ({
 	const color = style.backgroundColor;
 	const zoom = element.currentCSSZoom ?? 1;
 	const simple = !cssBox && uniform && /^rgb\(\d+, \d+, \d+\)$/.test(color);
-	// Paint the border, outline and fill together so they share antialiased edges.
-	// WebKit clips to the foreignObject viewport. Keep the outline inside it.
+	// WebKit skips the SVG viewBox scale for absolutely positioned boxes.
+	// Keep the box in normal flow with room for the outline inside foreignObject.
 	const local = cssBox && isWebKit(navigator.userAgent);
-	const paintLeft = local ? outset : left;
-	const paintTop = local ? outset : top;
 	const layers = cssBox
 		? {
-				position: 'absolute',
-				left: paintLeft / zoom + 'px',
-				top: paintTop / zoom + 'px',
+				...(local
+					? {margin: outset + 'px'}
+					: {
+							position: 'absolute',
+							left: left / zoom + 'px',
+							top: top / zoom + 'px',
+						}),
 				color: style.color,
 				border: bordered ? style.border : undefined,
 				outline: style.outline,
@@ -256,7 +258,9 @@ export const drawRoundedFill = async ({
 			paint = `<foreignObject overflow="visible" width="${local ? paintWidth : width}" height="${local ? paintHeight : height}">${new XMLSerializer().serializeToString(root)}</foreignObject>`;
 		}
 
-		const markup = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${cssBox ? paintLeft - outset : 0} ${cssBox ? paintTop - outset : 0} ${paintWidth} ${paintHeight}">${paint}</svg>`;
+		const viewBoxOrigin =
+			cssBox && !local ? `${left - outset} ${top - outset}` : '0 0';
+		const markup = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${viewBoxOrigin} ${paintWidth} ${paintHeight}">${paint}</svg>`;
 		image = new Image();
 		image.src = 'data:image/svg+xml,' + encodeURIComponent(markup);
 		try {
