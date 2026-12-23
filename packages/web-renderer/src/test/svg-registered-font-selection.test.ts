@@ -127,6 +127,16 @@ test('embeds only the font faces needed by SVG text', async () => {
 			expect(truncated).toContain('base64,BQ==');
 			expect(truncated).toContain('base64,BA==');
 			expect(truncated).not.toContain('base64,AQ==');
+			if (/Chrome\/|Chromium\//.test(navigator.userAgent)) {
+				block.style.cssText =
+					'display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;overflow:hidden;width:32px';
+				block.style.fontFamily = family;
+				const clamped = await getEmbeddedFontStyleForSvg(svg, [block], null)!
+					.css;
+				expect(clamped).toContain('base64,BQ==');
+				expect(clamped).toContain('base64,BA==');
+				expect(clamped).not.toContain('base64,AQ==');
+			}
 		} finally {
 			block.remove();
 		}
