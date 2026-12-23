@@ -63,6 +63,27 @@ test.for([
 	expect((await compareNativePixels(reference, actual)).mismatchedPixels).toBe(
 		0,
 	);
+
+	// A whole CSS pixel at x=53 becomes a half-covered pixel at 0.5x.
+	if (composition.id === fractionalCanvasWipe.id) {
+		const half = await renderStillOnWeb({
+			composition: {
+				...fractionalCanvasWipe,
+				width: 96,
+				height: 64,
+				component: () => <fractionalCanvasWipe.component factor={2} />,
+			},
+			scale: 0.5,
+			frame: 0,
+			inputProps: {},
+			licenseKey: 'free-license',
+			allowHtmlInCanvas: false,
+		});
+		expect(
+			(await compareNativePixels(reference, await half.blob({format: 'png'})))
+				.mismatchedPixels,
+		).toBe(0);
+	}
 });
 
 test('keeps an inset group flat during capture and restores authored priorities', () => {

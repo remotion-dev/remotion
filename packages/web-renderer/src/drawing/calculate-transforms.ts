@@ -1066,6 +1066,7 @@ const suspendTransitions = (parent: HTMLElement | SVGElement) => {
 };
 
 export const calculateTransforms = ({
+	exportScale = 1,
 	layoutTranslation: inheritedTranslation,
 	filterHandled,
 	textMeasurement,
@@ -1074,6 +1075,7 @@ export const calculateTransforms = ({
 	transformStyleCache,
 	isolated,
 }: {
+	exportScale?: number;
 	element: HTMLElement | SVGElement;
 	rootElement: HTMLElement | SVGElement;
 	transformStyleCache: TransformStyleCache;
@@ -1177,7 +1179,12 @@ export const calculateTransforms = ({
 
 			svgClip = filterHandled
 				? null
-				: getSvgClipForPrecompositing(computedStyle.clipPath, parent, false);
+				: getSvgClipForPrecompositing(
+						computedStyle.clipPath,
+						parent,
+						false,
+						exportScale,
+					);
 			blendMode = getBlendMode(computedStyle.mixBlendMode);
 			if (
 				!filterHandled &&

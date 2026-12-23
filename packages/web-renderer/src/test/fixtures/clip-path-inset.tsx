@@ -162,17 +162,17 @@ export const fractionalCanvasWipe = {
 	height: 32,
 	durationInFrames: 1,
 	fps: 30,
-	component: () => (
+	component: ({factor = 1}: {factor?: number}) => (
 		<AbsoluteFill style={{overflow: 'hidden', background: 'black'}}>
 			<div
 				style={{
 					position: 'absolute',
-					width: 80,
-					height: 64,
-					left: -16,
-					top: -16,
+					width: 80 * factor,
+					height: 64 * factor,
+					left: -16 * factor,
+					top: -16 * factor,
 					transform: 'scale(1.25)',
-					clipPath: 'inset(0 38px 0 0 round 6px)',
+					clipPath: 'inset(0 ' + 38 * factor + 'px 0 0 round 6px)',
 				}}
 			>
 				<canvas
@@ -184,7 +184,12 @@ export const fractionalCanvasWipe = {
 					}}
 					width={80}
 					height={64}
-					style={{position: 'absolute', inset: 0}}
+					style={{
+						position: 'absolute',
+						inset: 0,
+						width: '100%',
+						height: '100%',
+					}}
 				/>
 			</div>
 		</AbsoluteFill>

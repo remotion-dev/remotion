@@ -410,12 +410,13 @@ export const getSvgClipForPrecompositing = (
 	clipPath: string,
 	element: Element,
 	filteredSvg: boolean,
+	exportScale = 1,
 ): SVGClipPathElement | string | null => {
 	if (
 		element instanceof HTMLElement &&
 		clipPath.startsWith('inset(') &&
 		clipPath.includes(' round ') &&
-		!canClipCanvas(element, clipPath)
+		(!Number.isInteger(exportScale) || !canClipCanvas(element, clipPath))
 	)
 		return clipPath;
 	if (!clipPath.startsWith('url(')) return null;
