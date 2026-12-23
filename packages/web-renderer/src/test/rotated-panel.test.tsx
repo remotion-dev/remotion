@@ -227,3 +227,55 @@ test.runIf(server.browser === 'chromium').each(nestedCases)(
 		}
 	},
 );
+
+test.runIf(server.browser === 'chromium')(
+	'moves the filtered caption with its rotating panel',
+	async () => {
+		const render = async (offset: number) =>
+			(
+				await renderStillOnWeb({
+					composition: {
+						id: 'filtered-caption',
+						width: 160,
+						height: 160,
+						fps: 30,
+						durationInFrames: 1,
+						component: () => (
+							<div
+								style={{
+									position: 'absolute',
+									left: 32 + offset,
+									top: 16 + offset,
+									width: 80,
+									height: 104,
+									transform: 'rotate(90deg)',
+									overflow: 'hidden',
+									background: 'black',
+								}}
+							>
+								<div style={{filter: 'brightness(0.75)'}}>
+									<span
+										style={{
+											color: 'white',
+											font: '18px Arial',
+											whiteSpace: 'nowrap',
+										}}
+									>
+										Caption
+									</span>
+								</div>
+							</div>
+						),
+					},
+					frame: 0,
+					licenseKey: 'free-license',
+					inputProps: {},
+					allowHtmlInCanvas: false,
+				})
+			).blob({format: 'png'});
+		expect(
+			(await compareNativePixels(await render(0), await render(0.25)))
+				.mismatchedPixels,
+		).toBe(0);
+	},
+);

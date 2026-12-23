@@ -1835,8 +1835,13 @@ export const calculateTransforms = ({
 	// A canvas host can own its raster offset without owning the rotation.
 	if (groupedCanvas && rotationRoot !== element)
 		localBoundary = Math.max(localBoundary, 0);
+	// A filter can keep the glyph baseline local even when the enclosing
+	// panel rotates on a snapped grid. Only inherit the ancestor pivot.
+	const filteredText =
+		textMeasurement && hasFilter && !textLayers && rotationRoot !== element;
+	if (filteredText) localBoundary = Math.max(localBoundary, 0);
 	const rotatingBox =
-		!textMeasurement &&
+		(!textMeasurement || filteredText) &&
 		(element instanceof HTMLElement || outerSvg) &&
 		rotationRoot !== null &&
 		!elementComputedStyle.backgroundClip.includes('text') &&
@@ -1883,7 +1888,14 @@ export const calculateTransforms = ({
 		inherited: snapLayoutBox ? inheritedTranslation : null,
 	});
 
-	if (snapLayoutBox && rotatingBox && (!canvas || zoomed)) {
+	if (snapLayoutBox && filteredText) {
+		// Text is painted at the original Range bounds. Move those bounds
+		// with the parent, leaving glyph offsets and the baseline intact.
+		totalMatrix.translateSelf(
+			paintBox.x - dimensions.x,
+			paintBox.y - dimensions.y,
+		);
+	} else if (snapLayoutBox && rotatingBox && (!canvas || zoomed)) {
 		paintBox.width = dimensions.width;
 		paintBox.height = dimensions.height;
 	}
@@ -2040,7 +2052,7 @@ export const calculateTransforms = ({
 			transforms.length === 1 &&
 			transforms[0].element === element &&
 			!transforms[0].translate,
-		dimensions: snapLayoutBox ? paintBox : dimensions,
+		dimensions: snapLayoutBox && !filteredText ? paintBox : dimensions,
 
 		hasTextEffect: hasFilter || clipsText,
 		translatedLayer,
