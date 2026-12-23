@@ -5,6 +5,9 @@ import {hasLocalLayers} from './inset-paint';
 import type {Layer} from './linear-layers';
 import {isWebKit} from './opacity';
 
+const fitsRaster = (width: number, height: number) =>
+	width <= 8192 && height <= 8192 && width * height <= 16777216;
+
 export const needsCssGradient = (image: string) => {
 	if (!/repeating-|conic-gradient\(|radial-gradient\(/.test(image))
 		return false;
@@ -134,7 +137,15 @@ export const drawRoundedFill = async ({
 			(Number.isInteger(left * matrix.a + matrix.e) &&
 				Number.isInteger(top * matrix.d + matrix.f)));
 	if (!aligned && !conic) return false;
-	const rasterScale = aligned ? matrix.a : 1;
+	// A conic gradient has no canvas fallback. If the export scale
+	// produces a partial pixel, sample the CSS-sized image instead.
+	const rasterScale =
+		aligned &&
+		(!conic ||
+			(Number.isInteger(width * matrix.a) &&
+				Number.isInteger(height * matrix.a)))
+			? matrix.a
+			: 1;
 
 	// Paint a stack and its rounded edge in one pass. Clipping each layer
 	// separately increases coverage at partially transparent edge pixels.
@@ -178,11 +189,7 @@ export const drawRoundedFill = async ({
 	const h = slices ? height : paintHeight * rasterScale;
 	if (
 		cssBox &&
-		(!Number.isInteger(w) ||
-			!Number.isInteger(h) ||
-			w > 8192 ||
-			h > 8192 ||
-			w * h > 16777216)
+		(!Number.isInteger(w) || !Number.isInteger(h) || !fitsRaster(w, h))
 	)
 		return false;
 	const shape = style.getPropertyValue('corner-shape');
@@ -340,23 +347,28 @@ export const drawRoundedFill = async ({
 	if (slices) {
 		// Rasterize the gradient once before cropping it. WebKit dithers
 		// each line independently when sampling the SVG directly.
+		// Integer density keeps every source crop on a pixel boundary.
+		const density = Math.max(1, Math.ceil(rasterScale));
 		const strip =
-			local && needsCssGradient(fill.backgroundImage)
-				? new OffscreenCanvas(w, h)
+			local &&
+			needsCssGradient(fill.backgroundImage) &&
+			fitsRaster(w * density, h * density)
+				? new OffscreenCanvas(w * density, h * density)
 				: null;
 		const raster = strip?.getContext('2d', {willReadFrequently: true});
 		try {
-			raster?.drawImage(image, 0, 0);
+			const sourceScale = raster ? density : 1;
+			raster?.drawImage(image, 0, 0, w * sourceScale, h * sourceScale);
 			let x = 0;
 			const rtl = style.direction === 'rtl';
 			for (const line of slices) {
 				const sourceX = rtl ? width - x - line.width : x;
 				ctx.drawImage(
 					raster?.canvas ?? image,
-					sourceX,
+					sourceX * sourceScale,
 					0,
-					line.width,
-					line.height,
+					line.width * sourceScale,
+					line.height * sourceScale,
 					line.left,
 					line.top,
 					line.width,

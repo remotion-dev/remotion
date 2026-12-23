@@ -1,6 +1,29 @@
 import {useMemo} from 'react';
 import {AbsoluteFill, useCurrentFrame} from 'remotion';
 
+const WrappedGradient = () => (
+	<div
+		style={{
+			position: 'absolute',
+			left: 140,
+			top: 12,
+			width: 160,
+			font: '0px/48px Arial',
+		}}
+	>
+		<span
+			style={{
+				padding: '10px 0',
+				backgroundImage: 'conic-gradient(black 50%, transparent 0deg)',
+			}}
+		>
+			{/* Wrap onto three unequal lines without relying on font metrics. */}
+			{[80, 60, 100, 72].map((width) => (
+				<span key={width} style={{display: 'inline-block', width}} />
+			))}
+		</span>
+	</div>
+);
 const GradientLayers = () => {
 	const frame = useCurrentFrame();
 	const tileWidth = frame === 3 ? 80 : 160;
@@ -16,6 +39,52 @@ const GradientLayers = () => {
 		return canvas.toDataURL();
 	}, [tileWidth]);
 
+	if (frame === 7 || frame === 8)
+		return (
+			<AbsoluteFill style={{background: '#13244a'}}>
+				{/* The right half is transparent. One extra pixel gives an integral
+    raster width at half scale without changing the visible gradient. */}
+				<div
+					style={{
+						width: frame === 7 ? 101 : 102,
+						height: 100,
+						background:
+							'conic-gradient(at 50px center, transparent 50%, black 0deg)',
+					}}
+				/>
+			</AbsoluteFill>
+		);
+	if (frame === 9 || frame === 10)
+		return (
+			<AbsoluteFill style={{background: '#13244a'}}>
+				{frame === 9 ? (
+					<WrappedGradient />
+				) : (
+					<>
+						<div
+							style={{
+								position: 'absolute',
+								left: 156,
+								top: 74,
+								width: 84,
+								height: 20,
+								background: 'black',
+							}}
+						/>
+						<div
+							style={{
+								position: 'absolute',
+								left: 140,
+								top: 122,
+								width: 72,
+								height: 20,
+								background: 'black',
+							}}
+						/>
+					</>
+				)}
+			</AbsoluteFill>
+		);
 	if (frame >= 4)
 		return (
 			<AbsoluteFill
@@ -57,27 +126,7 @@ const GradientLayers = () => {
 						backgroundImage: `conic-gradient(at 40px center, #ffba35 50%, transparent 0deg), url("${stripes}")`,
 					}}
 				/>
-				<div
-					style={{
-						position: 'absolute',
-						left: 140,
-						top: 12,
-						width: 160,
-						font: '0px/48px Arial',
-					}}
-				>
-					<span
-						style={{
-							padding: '10px 0',
-							backgroundImage: 'conic-gradient(black 50%, transparent 0deg)',
-						}}
-					>
-						{/* Wrap onto three unequal lines without relying on font metrics. */}
-						{[80, 60, 100, 72].map((width) => (
-							<span key={width} style={{display: 'inline-block', width}} />
-						))}
-					</span>
-				</div>
+				<WrappedGradient />
 			</AbsoluteFill>
 		);
 	if (frame === 2)
@@ -150,5 +199,5 @@ export const gradientLayers = {
 	width: 320,
 	height: 180,
 	fps: 30,
-	durationInFrames: 7,
+	durationInFrames: 11,
 } as const;

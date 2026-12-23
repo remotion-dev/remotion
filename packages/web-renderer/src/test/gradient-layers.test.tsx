@@ -59,3 +59,25 @@ test('decodes each static gradient layer only once across frames', async () => {
 		spy.mockRestore();
 	}
 });
+
+test.each([
+	{scale: 0.5, frame: 7},
+	{scale: 2, frame: 9},
+])('preserves hard conic stops at scale $scale', async ({scale, frame}) => {
+	const [gradient, control] = await renderFramesOnWeb({
+		composition: gradientLayers,
+		scale,
+		frames: [frame, frame + 1],
+		inputProps: {},
+		licenseKey: 'free-license',
+		allowHtmlInCanvas: false,
+	});
+	expect(
+		(
+			await compareNativePixels(
+				await gradient.blob({format: 'png'}),
+				await control.blob({format: 'png'}),
+			)
+		).mismatchedPixels,
+	).toBe(0);
+});
