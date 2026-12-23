@@ -85,11 +85,12 @@ const measureBidiRuns = (
 		// The first character lies on the leading side of the resolved run.
 		range.setEnd(node, start + 1);
 		const first = range.getBoundingClientRect();
-		// A single bracket spans the whole fragment. Use caret movement
-		// to distinguish a mirrored bracket from an LTR one.
-		const ltr = /^\p{Bidi_Mirrored}$/u.test(text)
-			? !caretMovesLeft(node, start, text)
-			: first.left + first.right < rect.left + rect.right;
+		// A range that spans the entire fragment gives no direction signal.
+		// Use the caret positions across the whole cluster, including marks.
+		const ltr =
+			first.left === rect.left && first.right === rect.right
+				? !caretMovesLeft(node, start, text)
+				: first.left + first.right < rect.left + rect.right;
 		tokens.push({text, rect, mirror: false, unspaced, ltr});
 		start = end;
 	}
