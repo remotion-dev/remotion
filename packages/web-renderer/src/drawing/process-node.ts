@@ -2575,8 +2575,33 @@ export const processNode = async ({
 		canvasGeometry !== null &&
 		element instanceof HTMLCanvasElement &&
 		computedStyle.objectFit !== 'fill';
-	const cover = snappedCover ? transforms.getProjectedFillGeometry(null) : null;
-	if (cover) {
+	// Apply the ancestor's layout rounding once. The clip uses the rounded
+	// box while object-fit resolves the crop before rounding either edge.
+	const imageLayer =
+		snappedCover &&
+		computedStyle.objectFit === 'cover' &&
+		computedStyle.transform === 'none' &&
+		computedStyle.scale === 'none' &&
+		computedStyle.rotate === 'none'
+			? transforms.getSnappedLayer(null)
+			: null;
+	const imageOffset = imageLayer?.layerOffset;
+	const imageLayout = imageOffset
+		? new DOMRect(
+				rect.x - imageOffset.x,
+				rect.y - imageOffset.y,
+				rect.width,
+				rect.height,
+			)
+		: null;
+	const cover =
+		snappedCover && !imageLayout
+			? transforms.getProjectedFillGeometry(null)
+			: null;
+	if (imageLayout) {
+		rect.x = Math.round(imageLayout.x);
+		rect.y = Math.round(imageLayout.y);
+	} else if (cover) {
 		rect.x = cover.dimensions.x - parentRect.x;
 		rect.y = cover.dimensions.y - parentRect.y;
 	}
@@ -2627,7 +2652,7 @@ export const processNode = async ({
 				element,
 				internalState,
 				snappedCover || snappedCanvas,
-				snappedCanvas ? transforms.dimensions : null,
+				snappedCanvas ? transforms.dimensions : imageLayout,
 				snappedCanvas && transforms.hasCanvasParentZoom(),
 			),
 		drawContent: drawContent
@@ -2638,7 +2663,10 @@ export const processNode = async ({
 						getVerticalTextTranslation: transforms.getVerticalTextTranslation,
 					})
 			: null,
-		totalMatrix: cover?.matrix ?? paintMatrix,
+		totalMatrix:
+			imageOffset && imageLayer
+				? imageLayer.matrix.translate(imageOffset.x, imageOffset.y)
+				: (cover?.matrix ?? paintMatrix),
 		hasCssTransform: transforms.hasCssTransform,
 		snapGradientBox: (box) =>
 			transforms.snapGradientBox(
