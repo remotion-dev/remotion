@@ -2,7 +2,7 @@
 
 Follow the [Chrome upgrade checklist](UPGRADE-CHECKLIST.md) before shipping a new browser version or rebuilt binary.
 
-See the [Chrome 158.0.8127.2 validation record](VALIDATION-158.0.8127.2.md) for observed results and remaining gates.
+See the [Chrome 159 validation record](VALIDATION-159.0.8154.112.md) for the test matrix, deployment sizes and known limitations. The [Chrome 158 record](VALIDATION-158.0.8127.2.md) covers the previous builds.
 
 Public build instructions and scripts imported from `remotion-dev/chrome-compile` at commit `6255f0237c39798faa0b803fa0bd17e842853487` (October 5, 2026). This is a private workspace package, so the source is public in the monorepo but the package is not published to npm.
 
@@ -10,13 +10,13 @@ Public build instructions and scripts imported from `remotion-dev/chrome-compile
 
 From a Remotion checkout, run `bun install`, then `cd packages/chrome-compile`. Follow the platform guide below to compile Chromium. Builds and EC2 launches are explicit manual operations; normal dependency installation and monorepo builds do not compile Chromium, launch instances, or download binary archives.
 
-The package contains the current build scripts, configuration, patches, probes, and documentation. Generated ZIPs are hosted on `remotion.media` and excluded from Git. `artifacts.json` records the SHA-256 and byte size of the six Chromium 158 archives.
+The package contains the current build scripts, configuration, patches, probes, and documentation. Generated ZIPs are hosted on `remotion.media` and excluded from Git. [`artifacts.json`](artifacts.json) records the Chromium source commit, SHA-256 and byte size of the six Chromium 159 archives.
 
 ```sh
 # Show available archive paths without downloading anything.
 bun run download --list
 
-# Download the six current Chromium 158 archives.
+# Download the six current Chromium 159 archives.
 bun run download
 
 # Download a single archive.
@@ -27,19 +27,21 @@ Existing matching files are verified and reused. Existing files with different c
 
 These downloads verify checksums and preserve the original ZIP bytes; they do not upgrade the browser version used by Remotion. Publishing a new browser build still requires validating its layout and runtime behavior as described below.
 
-Build Chromium **158.0.8127.2** `headless_shell` with proprietary codecs
+Build Chromium **159.0.8154.112** `headless_shell` with proprietary codecs
 (H.264/AAC) for the platforms used by Remotion. The generic Linux, Amazon
 Linux x64 and Windows builds include PDF/printing support; the Lambda build
 disables it and is compiled with `optimize_for_size = true` to stay small. All
 six builds apply Remotion's v3 shared-memory capture patch
-(`mac-arm64/remotion-shared-memory-v3.patch`, rebased onto 158). The patch
+(`mac-arm64/remotion-shared-memory-v3.patch`, unchanged since 158). The patch
 only implements its POSIX pool backends on macOS and Linux; the Windows build
 compiles the patched protocol and reports the capability error that makes
 Remotion fall back to ordinary screenshots (see [`win-x64`](win-x64/README.md)).
 All production recipes build with `is_debug = false` and
 `dcheck_always_on = false`. The generic Linux builds additionally enable
 ANGLE's OpenGL backend (`angle_enable_gl = true`) so `--gl=angle-egl` can use a
-native EGL driver.
+native EGL driver. After importing Chromium's headless settings, both generic Linux
+recipes check the resolved values of `angle_enable_gl` and `angle_enable_swiftshader`.
+Verify the driver with `bunx remotion gpu --gl=angle-egl` on the target device.
 
 ## Shared-memory capture patch (v3)
 
@@ -55,20 +57,18 @@ for hosts without POSIX shared memory:
 
 Each build runs the shared-memory probe before packaging (on Windows it verifies the capability error and ordinary PNG capture instead). For target-environment validation, follow the [Lambda smoke test](lambda-arm64/README.md#lambda-smoke-test) or the [macOS verification steps](mac-arm64/README.md#verify-before-publishing).
 
-| Variant                                          | remotion.media object                                         |       Bytes | SHA-256                                                            |
-| ------------------------------------------------ | ------------------------------------------------------------- | ----------: | ------------------------------------------------------------------ |
-| [`linux-x64`](linux-x64/README.md)               | `chromium-headless-shell-linux-x64-158.0.8127.2.zip`          | 107,515,885 | `37efc23c796de6a7ae6360b545434863e1c35d9cabc7fddc8036e8c6e00697e8` |
-| [`linux-arm64`](linux-arm64/README.md)           | `chromium-headless-shell-linux-arm64-158.0.8127.2.zip`        | 100,692,102 | `9d48943eb88a60d34d0c4213f59ceebc807b182fb28cbb4ee5283c047b81b26b` |
-| [`amazon-linux-x64`](amazon-linux-x64/README.md) | `chromium-headless-shell-amazon-linux-x64-158.0.8127.2.zip`   | 109,296,701 | `6ddba099a234c3c584caee4e0d52f95838e2acd8d1186552c83dff1bd88fcddb` |
-| [`lambda-arm64`](lambda-arm64/README.md)         | `chromium-headless-shell-amazon-linux-arm64-158.0.8127.2.zip` |  85,643,494 | `eaf6b3e0f4d7f1771656ab03fa30cefa854e15c98c4142be9b7c62111fab131c` |
-| [`mac-arm64`](mac-arm64/README.md)               | `chromium-headless-shell-mac-arm64-158.0.8127.2.zip`          | 147,153,468 | `8b7c8d0c0a04a7d32ade612b51ac9ae1aa7d674d9eb0bb6f794eee253b835a04` |
-| [`win-x64`](win-x64/README.md)                   | `chromium-headless-shell-win-x64-158.0.8127.2.zip`            | 137,435,497 | `58afb19b136b32c36a9b879cedde3d8a05d0f5cfb2e60b6f17b7c0301e10299a` |
+| Variant                                          | remotion.media object                                           |       Bytes | SHA-256                                                            |
+| ------------------------------------------------ | --------------------------------------------------------------- | ----------: | ------------------------------------------------------------------ |
+| [`linux-x64`](linux-x64/README.md)               | `chromium-headless-shell-linux-x64-159.0.8154.112.zip`          | 107,523,145 | `db9f31b448d047115decbabc2ad52a7511d7ae5c66c1076745402f5052925aaf` |
+| [`linux-arm64`](linux-arm64/README.md)           | `chromium-headless-shell-linux-arm64-159.0.8154.112.zip`        | 101,297,653 | `911a1cc7899c10eb61ad497212ed0d327f12b1974a646f1c3eb272b426a13c74` |
+| [`amazon-linux-x64`](amazon-linux-x64/README.md) | `chromium-headless-shell-amazon-linux-x64-159.0.8154.112.zip`   | 109,344,502 | `ff9203bdf4edc3708c3693110858f165e0dbe4c74706f6242f2e00e1962b578f` |
+| [`lambda-arm64`](lambda-arm64/README.md)         | `chromium-headless-shell-amazon-linux-arm64-159.0.8154.112.zip` |  84,760,366 | `6fdfc53489e9e4304a13b130474f42a2424f0a10f20fb8a2394f418c714a402d` |
+| [`mac-arm64`](mac-arm64/README.md)               | `chromium-headless-shell-mac-arm64-159.0.8154.112.zip`          | 150,101,239 | `c0030e87b6a094117a971ecbc3af73deb9bd03eb7e68a0e80c3ba230212f1540` |
+| [`win-x64`](win-x64/README.md)                   | `chromium-headless-shell-win-x64-159.0.8154.112.zip`            | 138,398,967 | `bbca835d51a9256c5a4cc233346f63210d54507de7505d1fc2aeb383d46ce350` |
 
 Since 157, `libEGL`/`libGLESv2` are small shims and ANGLE is linked into the
-browser binary. The 158 macOS archive is 32 MB smaller than the 157 one
-(179.2 → 147.2 MB) although the version changed too; its executable no longer
-contains the `Debug check failed` handler because DCHECKs are off. The previous
-157 archives stay on `remotion.media` under their `157.0.8080.0` names.
+browser binary. Test EGL support through the running browser. The previous
+archives stay on `remotion.media` under their versioned names for rollback.
 
 The Lambda build is compiled with `optimize_for_size = true` (`-Os` for C/C++,
 `-Copt-level=s` for Rust). This was measured on Chromium 157, where the `-O2`
@@ -153,8 +153,7 @@ Packaging requirements:
 For Linux, use the platform-specific EC2 and Docker instructions below. For
 macOS ARM64, follow [the native Mac build guide](mac-arm64/README.md), and for
 Windows x64 [the Windows build guide](win-x64/README.md). The macOS and Windows
-builds pin Chromium 158 by commit independently; they do not use
-`shared/.gclient`.
+builds pin Chromium 159 by commit independently of `shared/.gclient`.
 
 ```bash
 cd <platform-directory>
@@ -175,7 +174,7 @@ If the AWS CLI session expires during a long build, refresh it with
 `aws login --region eu-central-1` before retrieving instance details or
 terminating the host.
 
-Each Linux build checks that the patch applies to Chromium 158, compiles the
+Each Linux build checks that the patch applies to Chromium 159, compiles the
 patched `page_handler.cc` objects first (so a patch error fails within
 minutes), then compiles `headless_shell` and runs `probe-fast-path.py` before
 packaging. The probe creates one pool per backend: an `auto` pool (POSIX
@@ -198,14 +197,15 @@ The Linux setup scripts leave the build container running after a failure so you
 
 ## Version
 
-- **Chromium**: 158.0.8127.2 (commit `681cd621e82e606d7536eae8ea2576afb3c7d65c`)
-- **Node.js**: v24.12.0
-- **Rust**: Chromium's bundled toolchain (x64, Windows) / rust-lang/rust CI
-  build of `8a9dd7abdf013ec10cfeaaa3685feba18ef1c90c` (ARM64)
-- **LLVM**: `llvmorg-24-init-14453-ge063be79`
-- **Linux build date**: October 2026
-- **macOS ARM64 build date**: October 2026
-- **Windows x64 build date**: October 2026
+| Input       | December 2026 builds                                                                                              |
+| ----------- | ----------------------------------------------------------------------------------------------------------------- |
+| Chromium    | [159.0.8154.112](https://chromium.googlesource.com/chromium/src/+/320e043c27115e490236803d38a3bac84239eff5)       |
+| depot_tools | `4f03b64de807e57fa0c1168cb3e272237bc21511`                                                                        |
+| ANGLE       | `a7c669049dfa4981aa817c3132148d7e765645e2`                                                                        |
+| V8          | `ac27cdef9f6b34eb0df0842974001cc4fcca4dbc`                                                                        |
+| Node.js     | v24.12.0                                                                                                          |
+| Rust        | `96a18bf5ffa2b24f9cf3d1c731a9eb121c1acad9` from Chromium's toolchain or the matching Rust CI build on Linux ARM64 |
+| LLVM        | `llvmorg-24-init-17044-gc3223914`                                                                                 |
 
 ## License
 

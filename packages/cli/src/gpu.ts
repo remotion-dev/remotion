@@ -102,23 +102,20 @@ export const gpuCommand = async (
 };
 
 const colorStatus = (status: string) => {
-	if (status === 'Enabled') {
+	const [state] = status.toLowerCase().split('_');
+	if (
+		state === 'enabled' ||
+		status.startsWith('Hardware accelerated') ||
+		status === 'Force enabled'
+	) {
 		return chalk.green(status);
 	}
 
-	if (status === 'Hardware accelerated') {
-		return chalk.green(status);
-	}
-
-	if (status === 'Disabled') {
-		return chalk.red(status);
-	}
-
-	if (status === 'Software only. Hardware acceleration disabled') {
-		return chalk.red(status);
-	}
-
-	if (status === 'Software only, hardware acceleration unavailable') {
+	if (
+		state === 'disabled' ||
+		state === 'unavailable' ||
+		status.startsWith('Software only')
+	) {
 		return chalk.red(status);
 	}
 
