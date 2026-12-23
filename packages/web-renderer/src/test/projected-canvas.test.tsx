@@ -222,6 +222,9 @@ test('uses layout resolution only for a curved corner or visible overlay', () =>
 		expect(grouped()).toBe(false);
 		visibility.set(overlay, 'visible');
 		expect(grouped()).toBe(true);
+		overlay.style.backgroundColor = 'color(srgb 1 0 0 / 0)';
+		expect(grouped()).toBe(false);
+		overlay.style.backgroundColor = 'red';
 		visibility.set(canvas, 'collapse');
 		expect(grouped()).toBe(false);
 	} finally {

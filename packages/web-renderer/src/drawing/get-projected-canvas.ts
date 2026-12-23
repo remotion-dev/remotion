@@ -201,6 +201,9 @@ export const isClippedCanvasGroup = (
 		paint.filter !== 'none' ||
 		paint.backdropFilter !== 'none' ||
 		paint.mixBlendMode !== 'normal' ||
+		// The transparency helper only recognizes computed RGB colors.
+		// Unknown alpha must not cost the underlying canvas its resolution.
+		!/^rgba?\(/.test(paint.backgroundColor) ||
 		isColorTransparent(paint.backgroundColor)
 	)
 		return false;
