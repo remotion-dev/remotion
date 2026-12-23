@@ -39,7 +39,7 @@ test('aligns fractional layout before scaling bordered panels', async (t) => {
 	await expectNativePixels({
 		columns: 1,
 		cases: Array.from({length: scaledBorder.durationInFrames}, (_, frame) => ({
-			composition: {...scaledBorder, width: 288, height: 232},
+			composition: {...scaledBorder, width: 264, height: 224},
 			frame,
 		})),
 	});

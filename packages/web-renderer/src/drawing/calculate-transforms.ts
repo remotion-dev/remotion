@@ -1758,7 +1758,13 @@ export const calculateTransforms = ({
 				t.matrices.some((m) => m.a !== 1 || m.d !== 1),
 		) &&
 		transforms.every((t) =>
-			t.matrices.every((m) => m.b === 0 && m.c === 0 && m.a > 0 && m.d > 0),
+			// A reflected child still paints from the scaled clip's snapped origin.
+			t.matrices.every(
+				(m) =>
+					m.b === 0 &&
+					m.c === 0 &&
+					(t.clipsOverflow ? m.a > 0 && m.d > 0 : m.a !== 0 && m.d !== 0),
+			),
 		);
 	const snapLayoutOrigin =
 		(scaledClip ||

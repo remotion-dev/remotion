@@ -22,8 +22,8 @@ const Panel = () => {
 			<div
 				style={{
 					position: 'absolute',
-					left: 78.375 + phase * 1.25,
-					top: 48.625,
+					left: 54.375 + phase * 1.25,
+					top: 40.625,
 					width: 160,
 					height: 144,
 					boxSizing: 'border-box',
@@ -43,14 +43,15 @@ const Panel = () => {
 							height: 136,
 						}}
 					/>
-				) : frame === 3 ? (
+				) : frame === 3 || frame === 5 ? (
 					<div
 						style={{
 							position: 'absolute',
 							left: 0,
 							top: 0,
-							width: 152.5,
-							height: 136.5,
+							width: frame === 5 ? 152 : 152.5,
+							height: frame === 5 ? 136 : 136.5,
+							transform: frame === 5 ? 'scaleX(-1)' : undefined,
 							backgroundImage:
 								'linear-gradient(90deg, #863ce8 80px, teal 80px)',
 						}}
@@ -68,6 +69,6 @@ export const scaledBorder = {
 	width: 320,
 	height: 240,
 	fps: 30,
-	durationInFrames: 5,
+	durationInFrames: 6,
 	component: Panel,
 } as const;
