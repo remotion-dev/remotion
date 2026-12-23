@@ -173,8 +173,7 @@ export const downloadBrowser = async ({
 }): Promise<BrowserFetcherRevisionInfo | undefined> => {
 	const platform = getPlatform();
 	const downloadURL = getChromeDownloadUrl({platform, version, chromeMode});
-	// remotion.media URLs carry a ?clear query string, and "?" is not a valid
-	// file name character on Windows.
+	// A query string can contain characters that are invalid in Windows file names.
 	const fileName = downloadURL.split('/').pop()?.split('?')[0];
 	if (!fileName) {
 		throw new Error(`A malformed download URL was found: ${downloadURL}.`);
