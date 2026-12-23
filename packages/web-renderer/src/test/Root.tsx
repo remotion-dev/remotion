@@ -416,6 +416,7 @@ import {threeDoverflow} from './fixtures/three-d-overflow';
 import {threeDTransformOpacity} from './fixtures/three-d-transform-opacity';
 import {threeDTransformOutOfBounds} from './fixtures/three-d-transform-out-of-bounds';
 import {threeLevelTransformOrigins} from './fixtures/three-level-transform-origins';
+import {tiltedOverlay} from './fixtures/tilted-overlay';
 import {
 	transformPrecision,
 	transformGeometric2d,
@@ -489,6 +490,7 @@ export const Root: React.FC = () => {
 			<Composition {...htmlInCanvasResize} />
 			<Composition {...imageDownscale} />
 			<Composition {...roundedChart} />
+			<Composition {...tiltedOverlay} />
 			<Composition {...objectFit} />
 			<Composition {...offlineRecovery} />
 			<Composition {...mediaSourceLifetime} />
