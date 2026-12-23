@@ -368,6 +368,7 @@ import {
 import {svgLayoutOffset} from './fixtures/svg-layout-offset';
 import {svgLayoutViewport} from './fixtures/svg-layout-viewport';
 import {svgViewportLengthValues} from './fixtures/svg-layout-viewport-lengths';
+import {svgObjectOverflow} from './fixtures/svg-object-overflow';
 import {
 	svgPreferredFontCarrier,
 	svgPreferredFontModes,
@@ -515,6 +516,7 @@ export const Root: React.FC = () => {
 			<Composition {...pixelatedBackgroundSamplerControl} />
 			<Composition {...backgroundImageRound} />
 			<Composition {...objectOverflow} />
+			<Composition {...svgObjectOverflow} />
 			<Composition {...objectPosition} />
 			<Composition {...objectPositionMath} />
 			<Composition {...objectPositionPadded} />

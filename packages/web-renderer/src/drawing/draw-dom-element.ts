@@ -658,8 +658,9 @@ const drawReplacedElement = async ({
 		: (chromiumCanvas && needsSnapOrigin) || snapFirefoxCanvas || snapImage
 			? drawable.getBoundingClientRect()
 			: null;
+	const visibleOverflow = getVisibleOverflow(computedStyle, userAgent);
 	const result = calculateObjectFit({
-		visibleOverflow: getVisibleOverflow(computedStyle, userAgent),
+		visibleOverflow,
 		quantizePosition: snapImage,
 		objectFit,
 		objectPosition: computedStyle.objectPosition,
@@ -719,14 +720,17 @@ const drawReplacedElement = async ({
 
 		// Keep clipping, filter allocation and compositing on the same pixel
 		// grid as the fitted bitmap, even when the layout box is fractional.
-		const box = snapImage
-			? new DOMRect(
-					result.destX,
-					result.destY,
-					result.destWidth,
-					result.destHeight,
-				)
-			: dimensions;
+		// The fitted destination already includes visible overflow and clips
+		// the other axis. Clipping it to the content box again loses SVG pixels.
+		const box =
+			snapImage || visibleOverflow
+				? new DOMRect(
+						result.destX,
+						result.destY,
+						result.destWidth,
+						result.destHeight,
+					)
+				: dimensions;
 		const overflowsBox =
 			destX < box.left ||
 			destY < box.top ||
