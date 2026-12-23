@@ -1,4 +1,4 @@
-import {beforeEach, expect, test} from 'bun:test';
+import {afterEach, beforeEach, expect, test} from 'bun:test';
 import {
 	EditorInternals,
 	getTimelineCopy,
@@ -150,6 +150,9 @@ import {makeRuntimeValueStore} from './make-runtime-value-store';
 beforeEach(() => {
 	Internals.OptimisticEffects.clear();
 });
+
+// Other files use the same node paths.
+afterEach(() => Internals.OptimisticEffects.clear());
 
 const {
 	isCascadingSequence,

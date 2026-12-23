@@ -237,6 +237,18 @@ test('the easing of a prop is edited with presets, the curve, spring, hold, sett
 		],
 		options: [],
 	};
+	await page.addInitScript(() => {
+		const tools = new Map<string, unknown>();
+		Object.defineProperty(window, '__webMcpTools', {value: tools});
+		Object.defineProperty(document, 'modelContext', {
+			value: {
+				registerTool: (tool: {name: string}) => {
+					tools.set(tool.name, tool);
+					return Promise.resolve();
+				},
+			},
+		});
+	});
 	const {
 		expectRows,
 		expectSource,
@@ -286,6 +298,29 @@ export const Layers: React.FC = () => {
 		await expect(rowValue).toHaveText('12.61');
 		// The menu selects the line.
 		await expectRows(['20 60 100 20-60*', '20 100']);
+	});
+
+	await test.step('an agent reads which easing is selected through WebMCP', async () => {
+		const selection = await studio.locator('body').evaluate(() =>
+			(
+				window as typeof window & {
+					__webMcpTools: Map<
+						string,
+						{execute: (input: Record<string, unknown>) => Promise<unknown>}
+					>;
+				}
+			).__webMcpTools
+				.get('get_selection')
+				?.execute({}),
+		);
+		expect(selection).toMatchObject({
+			currentSelection: expect.stringContaining(
+				'Property "level", easing from frame 20 to 60',
+			),
+			selectedItems: [
+				{type: 'easing', fieldKey: 'level', effectIndex: null, segmentIndex: 0},
+			],
+		});
 	});
 
 	await test.step('a handle of the curve follows the pointer and stops at the edges', async () => {
