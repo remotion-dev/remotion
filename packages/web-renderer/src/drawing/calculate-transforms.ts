@@ -1761,13 +1761,18 @@ export const calculateTransforms = ({
 			matrices,
 			boundingClientRect: box,
 		} = transforms[index];
-		if (zoomed && (owner.currentCSSZoom ?? 1) !== 1) {
+		const rotates = matrices.some(
+			(m) => m.b !== 0 && m.b === -m.c && m.a === m.d,
+		);
+		if (!rotates && !hasRotatingLayer && !zoomed) continue;
+		// A descendant can cancel its ancestor's zoom, so the leaf's
+		// effective zoom alone does not determine the rotation grid.
+		if ((owner.currentCSSZoom ?? 1) !== 1) {
 			localBoundary = index;
 			break;
 		}
 
-		if (!matrices.some((m) => m.b !== 0 && m.b === -m.c && m.a === m.d))
-			continue;
+		if (!rotates) continue;
 		if (
 			!box ||
 			!Number.isInteger(layoutPixels(box.width)) ||
@@ -2120,7 +2125,7 @@ export const calculateTransforms = ({
 			!hasFractionalScroll(element, rootElement, 'both')
 				? composeTransforms({
 						combineTranslations,
-						localBoundary: null,
+						localBoundary: combineTranslations ? localBoundary : null,
 						transforms,
 						snapLayers: true,
 						text: null,

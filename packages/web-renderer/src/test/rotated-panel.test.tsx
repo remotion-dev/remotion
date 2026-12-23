@@ -94,9 +94,9 @@ test.runIf(server.browser === 'chromium')(
 	},
 );
 
-test.runIf(server.browser === 'chromium')(
-	'keeps the same right edge when a square rotates inside a fractional panel',
-	() => {
+test.runIf(server.browser === 'chromium').each(['rotation', 'zoom', 'image'])(
+	'keeps nested right edges aligned with %s',
+	(kind) => {
 		const root = document.createElement('div');
 		root.style.cssText = 'position:fixed;left:0;top:0;width:160px;height:160px';
 		const panel = document.createElement('div');
@@ -105,6 +105,23 @@ test.runIf(server.browser === 'chromium')(
 		const square = document.createElement('div');
 		square.style.cssText =
 			'position:absolute;left:0;top:0;width:80px;height:80px;transform:rotate(90deg)';
+		if (kind === 'zoom') {
+			panel.style.cssText =
+				'position:absolute;left:16.125px;top:8.125px;width:40px;height:52px;zoom:2;transform:rotate(90deg)';
+			square.style.cssText =
+				'position:absolute;left:0;top:0;width:80px;height:104px;zoom:0.5';
+		}
+
+		const image = document.createElement('img');
+		if (kind === 'image') {
+			panel.style.width = '80px';
+			square.style.cssText =
+				'position:absolute;left:0.5px;top:0;width:80.5px;height:104px;transform:rotate(90deg)';
+			image.style.cssText =
+				'position:absolute;left:0;top:0;width:80px;height:104px;object-fit:cover';
+			square.append(image);
+		}
+
 		panel.append(square);
 		root.append(panel);
 		document.body.append(root);
@@ -119,19 +136,35 @@ test.runIf(server.browser === 'chromium')(
 				filterHandled: null,
 				textMeasurement: null,
 			});
-			const {left, top, right: x, bottom} = plan.dimensions;
+			const geometry =
+				element === image ? plan.getProjectedFillGeometry(null) : null;
+			if (geometry) {
+				expect(geometry.dimensions.x).toBe(plan.dimensions.x);
+				expect(geometry.matrix.e).toBe(plan.totalMatrix.e);
+			}
+
+			const {
+				left,
+				top,
+				right: x,
+				bottom,
+			} = geometry?.dimensions ?? plan.dimensions;
 			return Math.max(
 				...[
 					new DOMPoint(left, top),
 					new DOMPoint(x, top),
 					new DOMPoint(left, bottom),
 					new DOMPoint(x, bottom),
-				].map((point) => point.matrixTransform(plan.totalMatrix).x),
+				].map(
+					(point) =>
+						point.matrixTransform(geometry?.matrix ?? plan.totalMatrix).x,
+				),
 			);
 		};
 
 		try {
-			expect(right(square)).toBe(right(panel));
+			if (kind === 'image') expect(right(image)).toBe(right(square));
+			else expect(right(square)).toBe(right(panel));
 		} finally {
 			root.remove();
 		}
