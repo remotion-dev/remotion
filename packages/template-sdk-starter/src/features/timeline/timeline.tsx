@@ -1,14 +1,11 @@
 "use client";
 
 import {
-  areEditorSequenceNodesJsxSiblings,
   editorKeyframeEasingPresets,
   findEditorLayers,
   getEditorPropStatuses,
   getEditorSelectionItemKey,
   getEditorSequenceActions,
-  getEditorSequenceReorderInsertionIndex,
-  getEditorSequenceReorderSelection,
   getEditorSequenceTimingLimits,
   startTimelineKeyframeDrag,
   useEditorSelection,
@@ -18,7 +15,6 @@ import {
   type TimelineLayerMoveResult,
 } from "@remotion/sdk";
 import { getNodeProps } from "@remotion/codemods";
-import type { NodeReference } from "@remotion/codemods";
 import {
   ChevronDownIcon,
   ChevronRightIcon,
@@ -57,6 +53,13 @@ import {
 } from "./keyframes";
 import { getLayerLabel, getNodeReference, type ResolvedLayer } from "../layers/layers";
 import { getMoveReasonText } from "../layers/move-reason";
+import { getReorderReasonText } from "../layers/layer-action-texts";
+import {
+  getLayerReorder,
+  getLayerReorderSources,
+  type LayerReorder,
+  type LayerReorderSources,
+} from "../layers/layer-reorder";
 import { getLayerSchema, hasTimingProps } from "../inspector/schemas";
 import { clamp, formatTimecode } from "../inspector/values";
 import { useEditor } from "../editor/editor-context";
@@ -97,10 +100,10 @@ type DragState = {
 };
 
 type ReorderDragState = {
-  nodes: NodeReference[];
-  sourceKeys: string[];
+  sources: LayerReorderSources;
   targetId: string | null;
   position: "before" | "after" | null;
+  reorder: LayerReorder | null;
 };
 
 type KeyframeDragState = {
@@ -551,7 +554,7 @@ const KeyframeRow = memo(function KeyframeRow({
       >
         {prop.easingSegments.map((segment) => (
           <EasingSegment
-            key={segment.segmentIndex}
+            key={`${segment.fromFrame}-${segment.toFrame}`}
             prop={prop}
             segment={segment}
             pxPerFrame={pxPerFrame}
@@ -687,44 +690,19 @@ export const Timeline: React.FC = () => {
         return;
       }
 
-      const selected = getEditorSequenceReorderSelection({
-        draggedItem: layer.selectionItem,
+      const result = getLayerReorderSources({
+        layers,
+        layer,
         selectedItems: host.controller.selection.getSnapshot().selectedItems,
       });
-      const sourceLayers = findEditorLayers({
-        layers,
-        nodePathInfos: selected,
-      });
-      if (
-        sourceLayers.some(
-          (sourceLayer) =>
-            !sourceLayer?.source ||
-            sourceLayer.nodePathInfo.numberOfSequencesWithThisNodePath !== 1 ||
-            !areEditorSequenceNodesJsxSiblings({
-              source: sourceLayer.nodePathInfo.sequenceSubscriptionKey,
-              target: layer.nodePathInfo.sequenceSubscriptionKey,
-            }),
-        )
-      ) {
+      if (!result.canReorder) {
         event.preventDefault();
-        actions.notifyError(
-          new Error("Selected clips must be unique JSX siblings to reorder."),
-        );
+        actions.notifyError(new Error(getReorderReasonText(result.reason)));
         return;
       }
 
-      const nodes = sourceLayers.map((sourceLayer) =>
-        getNodeReference(sourceLayer!.selectionItem),
-      );
-      if (nodes.some((node) => node === null)) {
-        event.preventDefault();
-        return;
-      }
-
-      if (sourceLayers.length > 1) {
-        const orderedLayers = sourceLayers
-          .map((sourceLayer) => sourceLayer!)
-          .sort((left, right) => layers.indexOf(left) - layers.indexOf(right));
+      const orderedLayers = result.movedLayers;
+      if (orderedLayers.length > 1) {
         const dragImage = document.createElement("div");
         Object.assign(dragImage.style, {
           backgroundColor: "#141a2a",
@@ -774,12 +752,10 @@ export const Timeline: React.FC = () => {
         "move",
       );
       setReorderDrag({
-        nodes: nodes as NodeReference[],
-        sourceKeys: sourceLayers.map((sourceLayer) =>
-          getEditorSelectionItemKey(sourceLayer!.selectionItem),
-        ),
+        sources: result.sources,
         targetId: null,
         position: null,
+        reorder: null,
       });
     },
     [actions, host, layers],
@@ -791,38 +767,26 @@ export const Timeline: React.FC = () => {
         return;
       }
 
-      const siblings = layers.filter(
-        (candidate) =>
-          candidate.source &&
-          areEditorSequenceNodesJsxSiblings({
-            source: candidate.nodePathInfo.sequenceSubscriptionKey,
-            target: layer.nodePathInfo.sequenceSubscriptionKey,
-          }),
-      );
-      const sourceIndexes = reorderDrag.nodes.map((node) =>
-        siblings.findIndex(
-          (candidate) =>
-            JSON.stringify(candidate.source?.nodePath) ===
-            JSON.stringify(node.nodePath),
-        ),
-      );
-      const targetIndex = siblings.indexOf(layer);
       const position =
         event.clientY < event.currentTarget.getBoundingClientRect().top + 15
           ? "before"
           : "after";
-      if (
-        sourceIndexes.some((index) => index === -1) ||
-        getEditorSequenceReorderInsertionIndex({
-          sourceIndexes,
-          targetIndex,
-          position,
-        }) === null
-      ) {
+      const drop = getLayerReorder({
+        layers,
+        sources: reorderDrag.sources,
+        target: layer,
+        position,
+      });
+      if (!drop.canDrop) {
         setReorderDrag((current) =>
           current?.targetId === null
             ? current
-            : current && { ...current, targetId: null, position: null },
+            : current && {
+                ...current,
+                targetId: null,
+                position: null,
+                reorder: null,
+              },
         );
         return;
       }
@@ -837,6 +801,7 @@ export const Timeline: React.FC = () => {
               ...current,
               targetId: layer.track.sequence.id,
               position,
+              reorder: drop.reorder,
             },
       );
     },
@@ -846,20 +811,15 @@ export const Timeline: React.FC = () => {
   const onDropLabel = useCallback(
     (event: React.DragEvent, layer: ResolvedLayer) => {
       if (
-        !reorderDrag ||
-        !layer.source ||
-        reorderDrag.targetId !== layer.track.sequence.id ||
-        reorderDrag.position === null
+        !reorderDrag?.reorder ||
+        reorderDrag.targetId !== layer.track.sequence.id
       ) {
         return;
       }
 
       event.preventDefault();
-      void actions.reorderNodes(
-        reorderDrag.nodes,
-        layer.source,
-        reorderDrag.position,
-      );
+      const { nodes, target, position } = reorderDrag.reorder;
+      void actions.reorderNodes(nodes, target, position);
       setReorderDrag(null);
     },
     [actions, reorderDrag],

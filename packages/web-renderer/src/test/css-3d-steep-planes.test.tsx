@@ -598,8 +598,51 @@ const steepPlaneAtOrigin = {
 	),
 };
 
-// Each scene gets its own timeout and failure report on software CI runners.
-const groups = [nestedTilt, movingParent, ...clippedCards];
+// Keep the original 480 × 360 containing block and perspective origin.
+// Crop only empty background around the projected card. The path card
+// still reaches the original bottom edge.
+const cropCard = (
+	card: typeof tiltedCard,
+	crop: {x: number; y: number; width: number; height: number} | null,
+) => {
+	const {x, y, width, height} = crop ?? {
+		x: 112,
+		y: 76,
+		width: 256,
+		height: 224,
+	};
+	return {
+		...card,
+		width,
+		height,
+		component: () => (
+			<AbsoluteFill
+				style={{left: -x, top: -y, width: card.width, height: card.height}}
+			>
+				<card.component />
+			</AbsoluteFill>
+		),
+	};
+};
+
+const cardRow = (id: string, fixtures: (typeof tiltedCard)[]) => ({
+	...makeNativeGrid(
+		{
+			columns: fixtures.length,
+			cases: fixtures.map((composition) => ({composition, frame: 0})),
+		},
+		'white',
+	),
+	id,
+});
+
+const groups = [
+	cardRow('nested-and-moving', [
+		cropCard(nestedTilt, {x: 112, y: 64, width: 256, height: 240}),
+		cropCard(movingParent, {x: 176, y: 100, width: 256, height: 240}),
+	]),
+	...clippedCards,
+];
 const acceleratedGroups = [
 	filteredFractionalCrossings,
 	// Both axes regressed at 29.969. Keep one control across the snap threshold.
@@ -613,24 +656,16 @@ const acceleratedGroups = [
 	...clippedTunnels,
 	...onScreenStrips,
 ];
-// These cards stay inside their perspective roots. Moving a rotated motion
-// path to a different cell changes its edge coverage in Chrome.
 const cards = [
-	{
-		...makeNativeGrid(
-			{
-				columns: 2,
-				cases: [compoundTilt, fractionalTilt, ...centeredCards].map(
-					(composition) => ({composition, frame: 0}),
-				),
-			},
-			'white',
+	cardRow(
+		'tilt-and-translation',
+		[compoundTilt, fractionalTilt, ...centeredCards, translatedPerspective].map(
+			(card) => cropCard(card, null),
 		),
-		id: 'tilt-and-translation',
-	},
-	motionPathCard,
+	),
+	cropCard(motionPathCard, {x: 288, y: 184, width: 192, height: 176}),
+	// Moving these curved paths changes edge coverage in Chrome.
 	...rotatedPathCards,
-	translatedPerspective,
 ];
 const ringsAndTunnel = [
 	makeCarouselRing('carousel-ring-transform-perspective', 0),
@@ -644,7 +679,7 @@ for (const composition of [
 	...acceleratedGroups,
 	perspectiveParentVsTransform,
 	steepPlaneAtOrigin,
-	tiltedCard,
+	cropCard(tiltedCard, null),
 	...cards,
 ]) {
 	test(

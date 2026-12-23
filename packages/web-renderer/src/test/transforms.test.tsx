@@ -29,6 +29,7 @@ import {parentRotatedSvg} from './fixtures/parent-rotated-svg';
 import {parentTransformOrigin} from './fixtures/parent-transform-origin';
 import {pixelTransformOrigin} from './fixtures/pixel-transform-origin';
 import {
+	fractionalCanvasRotation,
 	rotatedCanvas,
 	rotatingFullFrameCanvas,
 } from './fixtures/rotated-canvas';
@@ -1039,6 +1040,17 @@ test('keeps nested motion in measured bounds when an important parent path survi
 	}
 });
 
+test('rotates the snapped canvas and its pivot together across fractional offsets', async (t) => {
+	if (t.task.file.projectName !== 'chromium') return t.skip();
+	await expectNativePixels({
+		columns: 3,
+		cases: Array.from(
+			{length: fractionalCanvasRotation.durationInFrames},
+			(_, frame) => ({composition: fractionalCanvasRotation, frame}),
+		),
+	});
+});
+
 test('preserves pixel-center coverage on rotated full-frame canvases', async (t) => {
 	if (t.task.file.projectName !== 'chromium' || hasHardImageEdges()) {
 		t.skip();
@@ -1908,6 +1920,7 @@ test('alternates cropped textures and solid panels in one export', async (t) => 
 		dimensions: new DOMRect(0, 0, 4, 4),
 		matrix: new DOMMatrix().translate(x, 0),
 		opacity: 1,
+		color: null,
 		sampleThinStrip: false,
 	});
 	const texture = {canvas: source.canvas, x: 1, y: 1};
@@ -1945,6 +1958,7 @@ test('leaves textured panels for the existing projection path without a WebGPU a
 		context.fillRect(0, 0, 4, 4);
 		const drawn = await renderer.draw(context, [
 			{
+				color: null,
 				texture: {canvas: new OffscreenCanvas(4, 4), x: 0, y: 0},
 				dimensions: new DOMRect(0, 0, 4, 4),
 				matrix: new DOMMatrix(),

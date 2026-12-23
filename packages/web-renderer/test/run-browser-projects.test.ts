@@ -1,13 +1,6 @@
-import {expect, test} from 'bun:test';
-import {existsSync, mkdtempSync, readFileSync, rmSync} from 'node:fs';
-import {tmpdir} from 'node:os';
-import {join} from 'node:path';
-import {fileURLToPath} from 'node:url';
-
-type CommandRecord = {
-	command: string[];
-	parsed: {project: string[] | null; reporter: unknown};
-};
+import {expect, spyOn, test} from 'bun:test';
+import {parseCLI} from 'vitest/node';
+import {runBrowserProjects} from './run-browser-projects';
 
 const browsers = ['chromium', 'firefox', 'webkit'];
 const runLauncher = async (
@@ -15,51 +8,16 @@ const runLauncher = async (
 	failure: string | null,
 	spawnFailure: string | null,
 ) => {
-	const directory = mkdtempSync(join(tmpdir(), 'remotion-projects-'));
-	const journal = join(directory, 'commands.jsonl');
-	try {
-		const child = Bun.spawn(
-			[
-				process.execPath,
-				'--preload',
-				fileURLToPath(
-					new URL('./fixtures/browser-project-spawn.ts', import.meta.url),
-				),
-				fileURLToPath(new URL('./run-browser-projects.ts', import.meta.url)),
-				...args,
-			],
-			{
-				cwd: fileURLToPath(new URL('..', import.meta.url)),
-				env: {
-					...process.env,
-					REMOTION_PROJECT_TEST_JOURNAL: journal,
-					REMOTION_PROJECT_TEST_FAILURE: failure ?? '',
-					REMOTION_PROJECT_TEST_SPAWN_FAILURE: spawnFailure ?? '',
-				},
-				stdout: 'pipe',
-				stderr: 'pipe',
-			},
-		);
-		const [exitCode, , error] = await Promise.all([
-			child.exited,
-			new Response(child.stdout).text(),
-			new Response(child.stderr).text(),
-		]);
-		const records: CommandRecord[] = existsSync(journal)
-			? readFileSync(journal, 'utf8')
-					.trim()
-					.split('\n')
-					.map((row) => JSON.parse(row))
-			: [];
-		return {
-			exitCode,
-			commands: records.map((record) => record.command),
-			records,
-			error,
-		};
-	} finally {
-		rmSync(directory, {recursive: true, force: true});
-	}
+	const commands: string[][] = [];
+	using errors = spyOn(console, 'error').mockImplementation(() => {});
+	const exitCode = await runBrowserProjects(args, (command) => {
+		commands.push(command);
+		const project = command[command.indexOf('--project') + 1];
+		if (project === spawnFailure)
+			throw new Error('Test process could not spawn');
+		return Promise.resolve(project === failure ? 7 : 0);
+	});
+	return {exitCode, commands, error: errors.mock.calls.flat().join(' ')};
 };
 
 test.each([
@@ -91,7 +49,9 @@ test.each([
 	expect(
 		result.commands.map((command) => command[command.indexOf('--project') + 1]),
 	).toEqual(expected);
-	for (const {command, parsed} of result.records) {
+	for (const command of result.commands) {
+		expect(command.slice(0, 2)).toEqual(['bunx', 'vitest']);
+		const parsed = parseCLI(command.slice(1)).options;
 		const ownProject = command[command.indexOf('--project') + 1];
 		expect(parsed.reporter).toEqual(['verbose']);
 		// Interpret the documented filters with a separate glob implementation.

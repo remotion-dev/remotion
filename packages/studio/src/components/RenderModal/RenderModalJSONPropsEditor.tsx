@@ -112,6 +112,7 @@ export const RenderModalJSONPropsEditor: React.FC<{
 		return parseJSON(serializedJSON.serializedString, schema);
 	});
 	const previousValue = useRef({compositionId, value});
+	const hasUnsavedEdit = useRef(false);
 
 	useEffect(() => {
 		const unsub = subscribeToEvent('default-props-updatable-changed', (e) => {
@@ -169,6 +170,7 @@ export const RenderModalJSONPropsEditor: React.FC<{
 			const parsed = parseJSON(e.target.value, schema);
 			setLocalValue(parsed);
 			if (parsed.validJSON && parsed.zodValidation.success) {
+				hasUnsavedEdit.current = true;
 				setValue(parsed.value);
 			}
 		},
@@ -184,10 +186,11 @@ export const RenderModalJSONPropsEditor: React.FC<{
 	}, [defaultProps, value]);
 
 	const onQuickSave = useCallback(() => {
-		if (hasChanged && !hasError) {
+		if (hasUnsavedEdit.current && !hasError) {
+			hasUnsavedEdit.current = false;
 			onSave();
 		}
-	}, [hasChanged, hasError, onSave]);
+	}, [hasError, onSave]);
 
 	// If schema is changed in code
 	useEffect(() => {

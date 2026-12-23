@@ -63,7 +63,7 @@ After `commit()`, `undo()` and `redo()`, store and compile `getFiles()` like aft
 
 ## One step per gesture
 
-One undo should revert one action of the user. All changes of one gesture arrive in one [`onChangeCommitted`](/docs/sdk/canvas#onchangecommitted) call, for example when several selected elements are moved. Apply all of them to the files first, then call `commit()` once.
+One undo should revert one action of the user. All changes of one gesture arrive in one [`onChangeCommitted`](/docs/sdk/canvas#onchangecommitted) call, for example when several selected elements are moved. Apply all of them to the files first, then call `commit()` once. The same applies to a [paste](/docs/sdk/copying-and-pasting#pasting) onto several layers.
 
 ```ts twoslash title="on-change-committed.ts"
 // @moduleResolution: bundler

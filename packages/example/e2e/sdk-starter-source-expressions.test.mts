@@ -9,8 +9,10 @@ test.use({viewport: {width: 1920, height: 1200}});
 
 test('SDK Canvas and SDK Starter evaluate and write source expressions per instance', async ({
 	page,
+	context,
 }) => {
 	test.setTimeout(180_000);
+	await context.grantPermissions(['clipboard-read', 'clipboard-write']);
 	const template = path.resolve(exampleDir, '../template-sdk-starter');
 	const rootFile = path.join(
 		template,
@@ -19,6 +21,10 @@ test('SDK Canvas and SDK Starter evaluate and write source expressions per insta
 	const fixture = path.join(
 		template,
 		'src/features/project/initial-state/SourceSubscriptionChurn.tsx',
+	);
+	const clipboardFixture = path.join(
+		template,
+		'src/features/project/initial-state/ClipboardFixture.tsx',
 	);
 	const originalRoot = fs.readFileSync(rootFile, 'utf8');
 	const originalFixture = fs.existsSync(fixture)
@@ -41,8 +47,22 @@ test('SDK Canvas and SDK Starter evaluate and write source expressions per insta
 	fs.writeFileSync(
 		rootFile,
 		`import {Composition} from 'remotion';
+import {ClipboardFixture} from './ClipboardFixture';
 import {SourceSubscriptionChurn} from './SourceSubscriptionChurn';
-export const RemotionRoot = () => <Composition id="SourceSubscriptionChurn" component={SourceSubscriptionChurn} durationInFrames={600} fps={30} width={1280} height={720} />;`,
+export const RemotionRoot = () => <>
+	<Composition id="SourceSubscriptionChurn" component={SourceSubscriptionChurn} durationInFrames={600} fps={30} width={1280} height={720} />
+	<Composition id="Clipboard" component={ClipboardFixture} durationInFrames={100} fps={30} width={1280} height={720} />
+</>;`,
+	);
+	fs.writeFileSync(
+		clipboardFixture,
+		`import {brightness} from '@remotion/effects/brightness';
+import {invert} from '@remotion/effects/invert';
+import {Solid} from 'remotion';
+export const ClipboardFixture = () => <>
+	<Solid name="Source" width={300} height={300} color="black" style={{opacity: 0.5}} effects={[brightness({amount: 0.2}), invert({})]} />
+	<Solid name="Target" width={100} height={100} color="black" style={{opacity: 1}} />
+</>;`,
 	);
 	const server = spawn('bun', ['run', 'dev', '--port', '3124'], {
 		cwd: template,
@@ -150,6 +170,85 @@ export const RemotionRoot = () => <Composition id="SourceSubscriptionChurn" comp
 				}),
 			)
 			.toMatch(/durationInFrames=\{duration \* 0\.6\}/);
+		await page.getByRole('combobox', {name: 'Composition'}).click();
+		await page.getByRole('option', {name: 'Clipboard'}).click();
+		const inspector = page.getByRole('tabpanel', {name: 'Inspector'});
+		const effect = (name: string) =>
+			inspector.getByRole('button', {name, exact: true});
+		const layer = (name: string) =>
+			page.getByRole('button', {name: new RegExp(`^${name}: from frame`)});
+		const expectSource = (name: string, expected: string) =>
+			expect
+				.poll(() =>
+					page.evaluate((layerName) => {
+						const {files} = (
+							window as unknown as {
+								remotionSdkStarterEditor: {files: Record<string, string>};
+							}
+						).remotionSdkStarterEditor;
+						const source = Object.entries(files).find(([file]) =>
+							file.endsWith('ClipboardFixture.tsx'),
+						)?.[1];
+						return source
+							?.split(`name="${layerName}"`)[1]
+							.split('/>')[0]
+							.replace(/[\s,]/g, '');
+					}, name),
+				)
+				.toContain(expected.replace(/[\s,]/g, ''));
+
+		await test.step('effects are copied and pasted while the preview has the focus', async () => {
+			await layer('Source').click();
+			await effect('brightness()').click();
+			await page.locator('iframe[title="Composition preview"]').focus();
+			await page.keyboard.press('ControlOrMeta+c');
+			await expect(page.getByText('Copied the effect.')).toBeVisible();
+			await layer('Target').click();
+			await page.locator('iframe[title="Composition preview"]').focus();
+			await page.keyboard.press('ControlOrMeta+v');
+			await expectSource('Target', 'effects={[brightness({amount: 0.2})]}');
+		});
+
+		await test.step('a paste right after a cut returns the effect to its place', async () => {
+			await layer('Source').click();
+			await effect('brightness()').click();
+			await page.keyboard.press('ControlOrMeta+x');
+			await page.keyboard.press('ControlOrMeta+v');
+			// The cut selects the layer.
+			await expect(
+				inspector.getByRole('button', {name: 'brightness()', pressed: true}),
+			).toBeHidden();
+			await expectSource(
+				'Source',
+				'effects={[brightness({amount: 0.2}), invert({})]}',
+			);
+			await page.keyboard.press('ControlOrMeta+z');
+			await expectSource('Source', 'effects={[invert({})]}');
+			await page.keyboard.press('ControlOrMeta+Shift+z');
+			await expectSource(
+				'Source',
+				'effects={[brightness({amount: 0.2}), invert({})]}',
+			);
+		});
+
+		await test.step('an effect is deleted, and a prop is typed and copied', async () => {
+			await layer('Source').click();
+			await effect('invert()').click();
+			await page.keyboard.press('Delete');
+			await expectSource('Source', 'effects={[brightness({amount: 0.2})]}');
+			const opacity = inspector.getByLabel('Opacity', {exact: true});
+			await opacity.fill('0.4');
+			await opacity.press('Enter');
+			await expectSource('Source', 'opacity: 0.4');
+			await inspector
+				.getByText('Opacity', {exact: true})
+				.click({button: 'right'});
+			await page.getByRole('menuitem', {name: 'Copy Opacity'}).click();
+			await expect(page.getByText('Copied the value.')).toBeVisible();
+			await layer('Target').click();
+			await page.keyboard.press('ControlOrMeta+v');
+			await expectSource('Target', 'opacity: 0.4');
+		});
 		expect(
 			errors.filter((error) => /maximum update depth/i.test(error)),
 		).toEqual([]);
@@ -166,6 +265,7 @@ export const RemotionRoot = () => <Composition id="SourceSubscriptionChurn" comp
 			setTimeout(resolve, 5_000);
 		});
 		fs.writeFileSync(rootFile, originalRoot);
+		fs.rmSync(clipboardFixture, {force: true});
 		if (originalFixture === null) fs.rmSync(fixture, {force: true});
 		else fs.writeFileSync(fixture, originalFixture);
 	}

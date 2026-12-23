@@ -1,6 +1,10 @@
 import {expect, test} from 'bun:test';
 import {EFFECT_CATALOG} from '@remotion/studio-shared';
-import type {SequencePropsSubscriptionKey, TSequence} from 'remotion';
+import type {
+	EffectsSource,
+	SequencePropsSubscriptionKey,
+	TSequence,
+} from 'remotion';
 import {
 	getEffectAddition,
 	getEffectCatalog,
@@ -172,8 +176,44 @@ test.each<[string, TSequence, SequenceNodePathInfo | null, EffectAddition]>([
 		{canAdd: true},
 	],
 ])('getEffectAddition() for %s', (_name, sequence, nodePathInfo, expected) => {
-	expect(getEffectAddition({sequence, nodePathInfo})).toEqual(expected);
+	expect(
+		getEffectAddition({sequence, nodePathInfo, effectsSource: 'editable'}),
+	).toEqual(expected);
 });
+
+test.each<[string, EffectsSource | null, boolean, EffectAddition]>([
+	['editable effects', 'editable', true, {canAdd: true}],
+	['effects that are not known yet', null, true, {canAdd: true}],
+	[
+		'effects that are not an inline array',
+		'effects-not-inline',
+		true,
+		{canAdd: false, reason: 'effects-not-inline'},
+	],
+	[
+		'effects followed by a JSX spread',
+		'overridden-by-spread',
+		true,
+		{canAdd: false, reason: 'overridden-by-spread'},
+	],
+	[
+		'a layer that gets the effect on a wrapper',
+		'overridden-by-spread',
+		false,
+		{canAdd: true},
+	],
+])(
+	'getEffectAddition() for a layer with %s',
+	(_name, effectsSource, supportsEffects, expected) => {
+		expect(
+			getEffectAddition({
+				sequence: makeSequence({}),
+				nodePathInfo: {...makeNodePathInfo(makeKey([])), supportsEffects},
+				effectsSource,
+			}),
+		).toEqual(expected);
+	},
+);
 
 const parent = makeKey(['body', 0]);
 const child = makeKey(['body', 0, 'children', 0]);
@@ -391,6 +431,40 @@ test.each<[string, number, EditorSelectionItem[], number[]]>([
 			getTimelineEffectReorderSelection({
 				draggedItem: effectItem(parent, i),
 				selectedItems,
+				effects: Array.from({length: 5}, () => ({canReorder: true})),
+			}),
+		).toEqual(expected);
+	},
+);
+
+test.each<[string, number, EditorSelectionItem[], number[] | null]>([
+	[
+		'a selected effect that cannot be moved',
+		2,
+		[effectItem(parent, 1), effectItem(parent, 2)],
+		null,
+	],
+	['a dragged effect that cannot be moved', 1, [], null],
+	[
+		'an effect that cannot be moved, but is not selected',
+		2,
+		[effectItem(parent, 0), effectItem(parent, 2)],
+		[0, 2],
+	],
+	[
+		'a dragged effect that does not exist',
+		3,
+		[effectItem(parent, 0), effectItem(parent, 3)],
+		null,
+	],
+])(
+	'getTimelineEffectReorderSelection() with %s',
+	(_name, i, selectedItems, expected) => {
+		expect(
+			getTimelineEffectReorderSelection({
+				draggedItem: effectItem(parent, i),
+				selectedItems,
+				effects: [{canReorder: true}, {canReorder: false}, {canReorder: true}],
 			}),
 		).toEqual(expected);
 	},

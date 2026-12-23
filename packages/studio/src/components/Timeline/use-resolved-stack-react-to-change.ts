@@ -27,11 +27,15 @@ const matchesSourceLocation = (
 export const useResolveStackAndReactToChange = (
 	getStack: () => string | null,
 	sequenceIdentity: string,
+	// Identifies the build that the stack was rendered from. A caller that
+	// follows builds is told about a new one even if the stack stays the same.
+	getCompiledSource: (() => string | null) | null,
 ) => {
 	const {subscribeToEvent} = useContext(StudioServerConnectionCtx);
 	const fastRefreshes = useContext(FastRefreshContext);
 	const [stackState, setStackState] = useState(() => ({
 		stack: getStack(),
+		compiledSource: getCompiledSource?.() ?? null,
 		preferMappedNodePath: true,
 	}));
 	const resolvedLocationFromStack = useResolvedStack(stackState.stack);
@@ -52,6 +56,8 @@ export const useResolveStackAndReactToChange = (
 	resolvedLocationRef.current = resolvedLocation;
 	const getStackRef = useRef(getStack);
 	getStackRef.current = getStack;
+	const getCompiledSourceRef = useRef(getCompiledSource);
+	getCompiledSourceRef.current = getCompiledSource;
 	const previousSequenceIdentity = useRef(sequenceIdentity);
 
 	useEffect(() => {
@@ -59,13 +65,17 @@ export const useResolveStackAndReactToChange = (
 			previousSequenceIdentity.current !== sequenceIdentity;
 		previousSequenceIdentity.current = sequenceIdentity;
 		const newStack = getStack();
+		const compiledSource = getCompiledSourceRef.current?.() ?? null;
 		setStackState((current) => {
 			if (newStack === current.stack) {
-				return current;
+				return compiledSource === current.compiledSource
+					? current
+					: {...current, compiledSource};
 			}
 
 			return {
 				stack: newStack,
+				compiledSource,
 				// Registration can publish its new stack after the refresh event.
 				// Only a different sequence should retain its existing node path.
 				preferMappedNodePath: identityChanged,
@@ -79,13 +89,17 @@ export const useResolveStackAndReactToChange = (
 		}
 
 		const newStack = getStackRef.current();
+		const compiledSource = getCompiledSourceRef.current?.() ?? null;
 		setStackState((current) => {
 			if (newStack === current.stack) {
-				return current;
+				return compiledSource === current.compiledSource
+					? current
+					: {...current, compiledSource};
 			}
 
 			return {
 				stack: newStack,
+				compiledSource,
 				// Resolve from the post-refresh source location. The previous node path
 				// may now belong to a sibling after a structural edit.
 				preferMappedNodePath: false,
@@ -121,6 +135,7 @@ export const useResolveStackAndReactToChange = (
 
 					setStackState({
 						stack: newStack,
+						compiledSource: getCompiledSourceRef.current?.() ?? null,
 						// The old override ID may now belong to a sibling. Resolve the
 						// node path from the post-refresh source location instead.
 						preferMappedNodePath: false,
@@ -140,6 +155,7 @@ export const useResolveStackAndReactToChange = (
 	}, [subscribeToEvent]);
 
 	return {
+		compiledSource: stackState.compiledSource,
 		preferMappedNodePath: stackState.preferMappedNodePath,
 		resolvedLocation,
 		stackIsResolved,

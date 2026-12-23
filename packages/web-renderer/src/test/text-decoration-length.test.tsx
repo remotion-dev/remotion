@@ -13,6 +13,11 @@ import {captureNativeReference, compareNativePixels} from './native-reference';
 // cell.
 const mismatchedCells = async (math: Blob, px: Blob) => {
 	const {diff, mismatchedPixels} = await compareNativePixels(math, px);
+	if (diff === null) {
+		expect(mismatchedPixels).toBe(0);
+		return [];
+	}
+
 	const bitmap = await createImageBitmap(diff);
 	const canvas = document.createElement('canvas');
 	canvas.width = bitmap.width;

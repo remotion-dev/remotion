@@ -1,0 +1,123 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-get-timeline-copy.png
+title: getTimelineCopy()
+crumb: '@remotion/sdk'
+---
+
+# getTimelineCopy()
+
+Returns the text that the Copy shortcut writes to the clipboard: the selected [effects](/docs/sdk/effects), one parameter of an effect or one prop of a [layer](/docs/sdk/layers). Keyframes are copied with their easing.
+
+:::warning
+
+_Experimental API_: This package is not stable. Its public API may change without a major version bump.
+
+:::
+
+```ts twoslash title="copy-selection.ts"
+// @moduleResolution: bundler
+import {getNodeProps, type CodemodProject} from '@remotion/codemods';
+import {getTimelineCopy, type EditorController} from '@remotion/sdk';
+
+export const copySelection = (controller: EditorController, project: CodemodProject) => {
+  return getTimelineCopy({
+    selectedItems: controller.selection.getSnapshot().selectedItems,
+    layers: controller.layers.getSnapshot(),
+    getSourceStatus: ({nodePathInfo, keys}) => {
+      const {absolutePath, nodePath} = nodePathInfo.sequenceSubscriptionKey;
+      try {
+        return {
+          ...getNodeProps({project, node: {filePath: absolutePath, nodePath}, keys}),
+          effectSchemas: null,
+        };
+      } catch {
+        return null;
+      }
+    },
+  });
+};
+```
+
+If [`canCopy`](#cancopy) is `true`, write [`text`](#text) to the clipboard as plain text. [Copying and pasting](/docs/sdk/copying-and-pasting) has a complete example. Paste it with [`getTimelinePaste()`](/docs/sdk/get-timeline-paste).
+
+## Parameters
+
+An object with the following properties:
+
+### selectedItems
+
+The current selection, such as `controller.selection.getSnapshot().selectedItems`.
+
+- Items of the type `sequence-effect` copy effects. A `sequence-all-effects` item copies every effect of its layer, and pasting them replaces the effects of the target.
+- An item of the type `sequence-effect-prop` copies a parameter of an effect.
+- An item of the type `sequence-prop` copies a prop of a layer.
+
+### layers
+
+The layers of the timeline, as returned by [`controller.layers.getSnapshot()`](/docs/sdk/create-editor-controller#layers).
+
+### getSourceStatus
+
+A function that returns how a layer is written in the source code. It is called with an object: `nodePathInfo` identifies the JSX element, `sequence` is the mounted sequence or `null` if `layers` does not contain the layer, and `keys` are the names of the props to pass to [`getNodeProps()`](/docs/codemods/get-node-props).
+
+Return `null` if the source is not known yet, for example while the layer is being saved. Return `{canUpdate: false}` if it is known that the layer cannot be edited. Otherwise, return an object with these properties:
+
+#### canUpdate
+
+`true`.
+
+#### props
+
+The statuses of the props, as [`getNodeProps()`](/docs/codemods/get-node-props) returns them, or `null` if they are not known yet.
+
+#### effects
+
+The statuses of the effects, as [`getNodeProps()`](/docs/codemods/get-node-props) returns them. An entry can be `null` if the status of this effect is not known yet.
+
+#### effectSchemas
+
+The [schema](/docs/interactivity-schema) of every item in `effects`, or `null` to use those of the mounted effects. Only pass an array if the effects of the application are different from the mounted ones, for example while an added effect is not mounted yet. The `props` of each effect then have to contain every parameter of its schema, also those that are not written in the source code. The `effectKeys` option of [`getNodeProps()`](/docs/codemods/get-node-props) lists them.
+
+## Return value
+
+A `TimelineCopy` object with the following properties:
+
+### canCopy
+
+Whether something is copied. If one of several selected effects cannot be copied, none of them is.
+
+### type
+
+What is copied: `effects`, `effect-prop` for a parameter of an effect, or `layer-prop` for a prop of a layer. It is also set if copying is refused. `null` if the selection contains nothing that can be copied.
+
+### text
+
+Only set if `canCopy` is `true`. The plain text for the clipboard. Its format is not public. Do not read or change it.
+
+### effectCount
+
+Only set if `canCopy` is `true` and `type` is `effects`. The number of copied effects.
+
+### reason
+
+Only set if `canCopy` is `false`. A code that says why nothing is copied. It is not meant to be shown to users, the application writes the text. The type of the codes is exported as `TimelineCopyReason`.
+
+| Code                 | Nothing is copied because                                                                                                                      |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `nothing-selected`   | No prop or parameter is selected, and the selection does not start with an effect. `type` is `null`. Leave the shortcut to the browser.        |
+| `mixed-selection`    | Single effects are selected together with all effects of a layer, or together with other items.                                                |
+| `multiple-selected`  | A prop or a parameter is selected together with other items. Only a single one can be copied.                                                  |
+| `source-unknown`     | The source code of a selected item is not known yet, for example because it is still being saved. Copying works later.                         |
+| `not-copyable`       | The value is computed, or there is no value in the source code. An effect cannot be copied if one of its parameters is computed.               |
+| `unsupported-import` | The effect does not come from a package whose effects can be added, for example because it is an [effect of the project](/docs/create-effect). |
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs="" bun="" serverlessFunctions="" clientSideRendering={false} serverSideRendering player studio="" hideServers />
+
+## See also
+
+- [Copying and pasting](/docs/sdk/copying-and-pasting)
+- [`getTimelineCut()`](/docs/sdk/get-timeline-cut)
+- [`getTimelinePaste()`](/docs/sdk/get-timeline-paste)
+- [Selectable items](/docs/sdk/selectable-items)
