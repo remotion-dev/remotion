@@ -2,7 +2,7 @@ import {Internals, type LogLevel} from 'remotion';
 import {getBiggestBoundingClientRect} from '../get-biggest-bounding-client-rect';
 import type {InternalState} from '../internal-state';
 import {createLayer} from '../take-screenshot';
-import {splitAtTopLevel} from './background-image-rect';
+import {scalePixelLengths, splitAtTopLevel} from './background-image-rect';
 import {
 	calculateTransforms,
 	type ProjectedOrigin,
@@ -22,6 +22,7 @@ import {
 import {setClipPath} from './clip-path';
 import {drawCssFilterImage} from './css-filter-image';
 import {doRectsIntersect} from './do-rects-intersect';
+import {drawBackdropBlur} from './draw-backdrop-filter';
 import {drawDepthShear} from './draw-depth-shear';
 import {canSnapCover, drawDomElement} from './draw-dom-element';
 import {drawElement, prepareShadowBox} from './draw-element';
@@ -2409,6 +2410,64 @@ export const processNode = async ({
 					),
 				})
 			: null;
+		if (
+			precompositing.needsBlendMode &&
+			computedStyle.backdropFilter?.startsWith('blur(') &&
+			!hidden &&
+			opacity === 1 &&
+			!precompositing.needsMaskImage &&
+			!precompositing.needsSvgClip &&
+			!precompositing.needsFilterPrecompositing &&
+			computedStyle.borderRadius === '0px' &&
+			computedStyle.clipPath === 'none' &&
+			computedStyle.maskImage === 'none' &&
+			computedStyle.filter === 'none' &&
+			internalState.backdropRoot?.element !== element &&
+			!is3DPrecomposition &&
+			totalMatrix.isIdentity &&
+			scale === 1 &&
+			context.globalAlpha === 1 &&
+			context.globalCompositeOperation === 'source-over' &&
+			context.filter === 'none' &&
+			/Chrome\/|Chromium\//.test(navigator.userAgent)
+		) {
+			// Chromium filters the destination before blending the isolated foreground.
+			const box = transforms.snapGradientBox(
+				new DOMRect(
+					dimensions.left - parentRect.left,
+					dimensions.top - parentRect.top,
+					dimensions.width,
+					dimensions.height,
+				),
+				parentRect,
+				internalState.layoutTranslation,
+			);
+			const left = Math.max(0, box.left);
+			const top = Math.max(0, box.top);
+			await drawBackdropBlur({
+				context,
+				ownerDocument: element.ownerDocument,
+				filter: scalePixelLengths(
+					computedStyle.backdropFilter,
+					element.currentCSSZoom ?? 1,
+				),
+				radius: 0,
+				tint: 'rgba(0, 0, 0, 0)',
+				border: null,
+				shadow: null,
+				paintCaption: null,
+				plane: null,
+				enlarged: false,
+				roundedBox: null,
+				colorState: internalState,
+				scale,
+				left,
+				top,
+				width: Math.min(context.canvas.width, box.right) - left,
+				height: Math.min(context.canvas.height, box.bottom) - top,
+			});
+		}
+
 		const previousCompositeOperation = context.globalCompositeOperation;
 		if (precompositing.needsBlendMode !== null) {
 			context.globalCompositeOperation = precompositing.needsBlendMode;
