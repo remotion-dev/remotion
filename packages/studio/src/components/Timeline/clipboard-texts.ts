@@ -4,7 +4,7 @@ type RefusedCopy = Extract<TimelineCopy, {canCopy: false}>;
 type RefusedCut = Extract<TimelineCut, {canCut: false}>;
 type RefusedPaste = Extract<TimelinePaste, {canPaste: false}>;
 
-export const statusUnknownMessage =
+const statusUnknownMessage =
 	'This layer is still being saved. Try again in a moment.';
 
 const effectReasons = (action: 'copy' | 'cut') => ({
