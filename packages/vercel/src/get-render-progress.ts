@@ -1,8 +1,12 @@
-import {Sandbox} from '@vercel/sandbox';
+import {APIError, Sandbox} from '@vercel/sandbox';
 import {PROGRESS_FILE} from './internals/sandbox-paths';
 import type {RenderProgress} from './types';
 
 const isStoppedOrExpiredSandboxError = (error: unknown) => {
+	if (error instanceof APIError && error.response.status === 410) {
+		return true;
+	}
+
 	if (typeof error === 'object' && error !== null && 'code' in error) {
 		return error.code === 'sandbox_stopped';
 	}
@@ -35,12 +39,15 @@ export async function getRenderProgress({
 	sandboxId: string;
 	cmdId: string;
 }): Promise<RenderProgress> {
-	let session: Pick<Sandbox, 'getCommand' | 'readFileToBuffer'>;
+	let session: Pick<Sandbox, 'getCommand' | 'readFileToBuffer' | 'status'>;
 	try {
 		// SDK v1 uses sandboxId. SDK v2+ uses name and can resume stopped sandboxes.
-		const lookup = {sandboxId, name: sandboxId};
+		const lookup = {sandboxId, name: sandboxId, resume: false};
 		const sandbox = await Sandbox.get(lookup);
 		session = sandbox.currentSession?.() ?? sandbox;
+		if (session.status !== 'running' && session.status !== 'pending') {
+			return {stage: 'expired'};
+		}
 	} catch {
 		return {stage: 'expired'};
 	}
