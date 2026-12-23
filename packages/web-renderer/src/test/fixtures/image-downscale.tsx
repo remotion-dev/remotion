@@ -221,6 +221,35 @@ export const imageDownscale = {
 const TransformedImageCrop = () => {
 	const frame = useCurrentFrame();
 	const src = useMemo(makeImage, []);
+	if (frame >= 3) {
+		// Both positions snap to the same pivot. Crop to the central 48px
+		// so edge antialiasing cannot hide a shift in the photo itself.
+		return (
+			<AbsoluteFill style={{backgroundColor: 'white'}}>
+				<div
+					style={{
+						position: 'absolute',
+						left: frame === 3 ? -36 : -36.375,
+						top: -36,
+						width: 120,
+						height: 120,
+						transform: 'rotate(7deg) scale(1.18)',
+					}}
+				>
+					<Img
+						src={src}
+						style={{
+							width: '100%',
+							height: '100%',
+							objectFit: 'cover',
+							objectPosition: '62% center',
+						}}
+					/>
+				</div>
+			</AbsoluteFill>
+		);
+	}
+
 	if (frame === 2) {
 		// Show the right edge of a 400 × 320 source crop enlarged to 800 × 640.
 		return (
@@ -283,6 +312,6 @@ export const transformedImageCrop = {
 	component: TransformedImageCrop,
 	width: 48,
 	height: 48,
-	durationInFrames: 3,
+	durationInFrames: 5,
 	fps: 30,
 } as const;

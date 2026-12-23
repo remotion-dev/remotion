@@ -2720,14 +2720,21 @@ export const processNode = async ({
 			? transforms.getSnappedLayer(null)
 			: null;
 	const imageOffset = imageLayer?.layerOffset;
-	const imageLayout = imageOffset
-		? new DOMRect(
-				rect.x - imageOffset.x,
-				rect.y - imageOffset.y,
-				rect.width,
-				rect.height,
-			)
-		: null;
+	// A rotating ancestor can already have snapped the paint box. Use
+	// the original layout from the same walk that measured the offset.
+	const imageBox =
+		imageLayer && imageOffset
+			? (plane?.toRaster(imageLayer.dimensions) ?? imageLayer.dimensions)
+			: null;
+	const imageLayout =
+		imageBox && imageOffset
+			? new DOMRect(
+					imageBox.x - rasterParent.x - imageOffset.x,
+					imageBox.y - rasterParent.y - imageOffset.y,
+					rect.width,
+					rect.height,
+				)
+			: null;
 	// Chromium aligns the layout origin before applying transforms. Snap
 	// the rounded fill and its pivot together, preserving CSS translation.
 	const snapRounded =

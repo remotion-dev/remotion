@@ -98,6 +98,24 @@ test('fits fractional cover images before rounding the transformed crop', async 
 	});
 });
 
+test('applies the ancestor offset only once to a rotating cover image', async (t) => {
+	if (t.task.file.projectName !== 'chromium') return t.skip();
+	const render = async (frame: number) =>
+		(
+			await renderStillOnWeb({
+				composition: transformedImageCrop,
+				frame,
+				inputProps: {},
+				licenseKey: 'free-license',
+				allowHtmlInCanvas: false,
+			})
+		).blob({format: 'png'});
+	expect(
+		(await compareNativePixels(await render(3), await render(4)))
+			.mismatchedPixels,
+	).toBe(0);
+});
+
 const getDrawArgs = (
 	image: HTMLImageElement | HTMLCanvasElement,
 	contextToDraw: OffscreenCanvasRenderingContext2D,
