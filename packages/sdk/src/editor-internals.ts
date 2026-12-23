@@ -34,9 +34,7 @@ export type {
 	CanvasOutlineOrderTarget,
 	CanvasOutlineSequenceParent,
 } from './outline-order';
-export {useCanvasOutlines} from './use-canvas-outlines';
 export type {CanvasOutlineRenderTarget} from './use-canvas-outlines';
-export {CanvasOutlinePolygon} from './canvas-outline-polygon';
 export type {CanvasOutlinePolygonProps} from './canvas-outline-polygon';
 export {
 	getCanvasOutlineSelectionInteraction,
@@ -44,10 +42,7 @@ export {
 } from './outline-interaction';
 export {
 	createCanvasOutlineLayoutTargetLookup,
-	getCanvasActiveOutlineTargets,
 	getCanvasOutlineActivity,
-	getCanvasOutlineLayoutTargets,
-	getCanvasSelectableOutlines,
 	getEditorSelectedSequenceKeys,
 	getEditorSequenceKeysContainingSelection,
 	getCanvasVisibleOutlineTargets,
@@ -82,9 +77,20 @@ export {
 } from './pointer-session';
 export type {PointerSessionEndReason} from './pointer-session';
 export {
-	parseRotationToEuler,
+	parseCssRotationToDegrees,
+	parseCssRotationToEuler,
 	serializeRotationFromEuler,
 } from './rotation-value';
+export {getLinkedScale} from './linked-scale';
+export {
+	axisValueToUv,
+	parsedTransformOriginToPercent,
+	parsedTransformOriginToUv,
+	parseTransformOrigin,
+	parseTransformOriginZ,
+	serializeTransformOrigin,
+	transformOriginPercentToUv,
+} from './transform-origin-value';
 export {
 	getKeyframeAtDisplayFrameInRanges,
 	getKeyframeDisplayOffset,
@@ -104,7 +110,6 @@ export {
 	getCanvasOutlineSnapTargets,
 } from './outline-snap';
 export type {CanvasOutlineSnapPoint} from './outline-snap';
-export {CanvasOutlineSnapLines} from './canvas-outline-snap-lines';
 export {isCanvasOutlineDragPastThreshold} from './outline-translate-drag';
 export {getTimelineSequenceNaturalDuration} from './get-timeline-sequence-natural-duration';
 export {
@@ -114,16 +119,18 @@ export {
 	getTrimPlaybackRate,
 } from './get-timeline-sequence-timing-limits';
 export type {TimelineSequenceTimingLimits} from './get-timeline-sequence-timing-limits';
-export {
-	getTimelineTrimLimitReason,
-	getVisibleTimelineTrimLimitReason,
-} from './timeline-trim-limit-reason';
+export {getTimelineTrimLimitReason} from './timeline-trim-limit-reason';
 export type {TimelineTrimLimitReason} from './timeline-trim-limit-reason';
 export {
 	getParentClock,
 	toCompositionDelta,
 	toParentDelta,
 } from './timeline-drag-clock';
+export {
+	getTimelineSequenceDurationDragTargets,
+	getTimelineSequenceDurationDragValue,
+	getTimelineSequenceEndFieldValue,
+} from './timeline-layer-trim';
 export {
 	getKeyframedSequenceDragTargets,
 	isKeyframeInSequenceSource,

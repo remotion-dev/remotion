@@ -178,8 +178,99 @@ export const RemotionRoot = () => (
 
 	const textField = studio.getByRole('textbox', {name: 'Text', exact: true});
 
+	const readOutlines = () =>
+		studio
+			.locator('polygon[data-remotion-studio-selected-outline-key]')
+			.evaluateAll((polygons, width) => {
+				const container = polygons[0]?.ownerDocument.querySelector(
+					'.remotion-studio-composition-container',
+				);
+				if (!container) return [];
+				const origin = container.getBoundingClientRect();
+				const scale = origin.width / width;
+				return polygons.map((polygon) => {
+					const matrix = (polygon as SVGPolygonElement).getScreenCTM();
+					if (!matrix) throw new Error('Expected a rendered outline');
+					return {
+						visible: polygon.getAttribute('stroke-opacity') === '1',
+						points: Array.from(
+							(polygon as SVGPolygonElement).points,
+							(point) => {
+								const screen = new DOMPoint(point.x, point.y).matrixTransform(
+									matrix,
+								);
+								return {
+									x: (screen.x - origin.x) / scale,
+									y: (screen.y - origin.y) / scale,
+								};
+							},
+						),
+					};
+				});
+			}, compositionWidth);
+
+	const expectVisibleOutline = (corners: [number, number][]) =>
+		expect
+			.poll(async () =>
+				Math.min(
+					Infinity,
+					...(await readOutlines())
+						.filter(({visible, points}) => visible && points.length === 4)
+						.map(({points}) =>
+							Math.max(
+								...corners.map(([x, y]) =>
+									Math.min(
+										...points.map((point) =>
+											Math.hypot(point.x - x, point.y - y),
+										),
+									),
+								),
+							),
+						),
+				),
+			)
+			.toBeLessThan(1);
+
+	const readVerticalSnapLines = () =>
+		studio
+			.locator('svg line:not([data-remotion-studio-scale-edge])')
+			.evaluateAll((lines, width) => {
+				const container = lines[0]?.ownerDocument.querySelector(
+					'.remotion-studio-composition-container',
+				);
+				if (!container) return [];
+				const origin = container.getBoundingClientRect();
+				const scale = origin.width / width;
+				return lines.flatMap((line) => {
+					const rect = line.getBoundingClientRect();
+					return rect.width < 1 && Math.abs(rect.height - origin.height) < 1
+						? [Math.round((rect.x - origin.x) / scale)]
+						: [];
+				});
+			}, compositionWidth);
+
+	const moveToComposition = async (x: number, y: number) => {
+		const {scale, ...origin} = await getCanvasBox();
+		await page.mouse.move(origin.x + x * scale, origin.y + y * scale);
+	};
+
+	const seek = async (target: number) => {
+		await page.keyboard.press('g');
+		await studio.locator('input:focus').fill(String(target));
+		await studio.locator('input:focus').press('Enter');
+		await expect(studio.locator('input:focus')).toHaveCount(0);
+		await expectFrame(target);
+	};
+
 	return {
 		click,
+		expectVisibleOutline,
+		getCanvasBox,
+		moveToComposition,
+		readOutlines,
+		readVerticalSnapLines,
+		seek,
+		studio,
 		clip: (name: string) =>
 			studio.locator(`[data-timeline-marquee-item][aria-label="${name}"]`),
 		expectFrame,
@@ -345,6 +436,17 @@ test('layers are selected on the canvas, dragged, snapped and nudged', async ({
 		translates.alpha = "'440px 41px'";
 		await canvas.expectSource(getSource());
 		await canvas.expectPosition('Alpha', 540, 141);
+	});
+
+	await test.step('a snap line is drawn while a layer is snapped', async () => {
+		const pointer = await canvas.press('Alpha');
+		await pointer.moveBy(1, -60);
+		await canvas.expectPosition('Alpha', 540, 81);
+		await expect.poll(canvas.readVerticalSnapLines).toContain(640);
+		await page.keyboard.press('Escape');
+		await canvas.expectPosition('Alpha', 540, 141);
+		await page.mouse.up();
+		await canvas.expectSource(getSource());
 	});
 });
 
@@ -534,4 +636,260 @@ export const Layers: React.FC = () => {
 		.toMatch(
 			/scale: interpolate\(frame, \[0, 10, 30, 40\], \[1, 1\.5, 2, [\d.]+\]/,
 		);
+});
+
+test('outlines show hovered and selected layers with their crop and rotation', async ({
+	page,
+}) => {
+	const div = (name: string, style: string, props = '', children = name) =>
+		`<Interactive.Div name="${name}"${props} style={{position: 'absolute', ${style}, background: 'orange'}}>${children}</Interactive.Div>`;
+	const source = `import React from 'react';
+import {Interactive, useCurrentFrame} from 'remotion';
+
+const Clock: React.FC = () => <div>Frame: {useCurrentFrame()}</div>;
+
+const Repeated: React.FC<{readonly from: number}> = ({from}) => (
+	${div('Repeated', 'left: 100, top: 450, width: 200, height: 80', ' from={from} durationInFrames={30}')}
+);
+
+export const Layers: React.FC = () => {
+	return (
+		<>
+			<Clock />
+			${div('Parent', 'left: 100, top: 100, width: 300, height: 200', '', `Parent${div('Child', 'left: 100, top: 80, width: 120, height: 60')}`)}
+			${div('Cropped', 'left: 500, top: 100, width: 200, height: 100', ' cropLeft={0.25}')}
+			${div('Rotated', "left: 850, top: 100, width: 200, height: 100, rotate: '30deg'")}
+			${div('Plain', 'left: 500, top: 450, width: 200, height: 80')}
+			<Repeated from={0} />
+			<Repeated from={60} />
+		</>
+	);
+};
+`;
+	const canvas = await openCanvas(page, source, 10);
+	const neutralArea = canvas.studio.locator('[data-sidebar-toggle="right"]');
+	const visibleOutlineCount = async () =>
+		(await canvas.readOutlines()).filter(({visible}) => visible).length;
+	const box = (x: number, y: number, width: number, height: number) =>
+		[
+			[x, y],
+			[x + width, y],
+			[x + width, y + height],
+			[x, y + height],
+		] as [number, number][];
+
+	await test.step('the pointer over a layer shows its outline', async () => {
+		await canvas.moveToComposition(600, 490);
+		await canvas.expectVisibleOutline(box(500, 450, 200, 80));
+		await expect.poll(visibleOutlineCount).toBe(1);
+		await neutralArea.hover();
+		await expect.poll(async () => (await canvas.readOutlines()).length).toBe(0);
+	});
+
+	await test.step('a press on a child over its parent selects the child', async () => {
+		await canvas.moveToComposition(260, 210);
+		await canvas.expectVisibleOutline(box(200, 180, 120, 60));
+		await page.mouse.down();
+		await page.mouse.up();
+		await canvas.expectSelected('Child');
+		await neutralArea.hover();
+		await canvas.expectVisibleOutline(box(200, 180, 120, 60));
+		await expect.poll(visibleOutlineCount).toBe(1);
+	});
+
+	await test.step('the outline of a cropped layer is the visible part', async () => {
+		await canvas.moveToComposition(650, 150);
+		await canvas.expectVisibleOutline(box(550, 100, 150, 100));
+		await page.mouse.down();
+		await page.mouse.up();
+		await canvas.expectSelected('Cropped');
+		await neutralArea.hover();
+		await canvas.expectVisibleOutline(box(550, 100, 150, 100));
+	});
+
+	await test.step('the outline of a rotated layer is rotated', async () => {
+		const angle = Math.PI / 6;
+		const corners = box(-100, -50, 200, 100).map(([x, y]) => [
+			950 + x * Math.cos(angle) - y * Math.sin(angle),
+			150 + x * Math.sin(angle) + y * Math.cos(angle),
+		]) as [number, number][];
+		await canvas.moveToComposition(950, 150);
+		await canvas.expectVisibleOutline(corners);
+		await page.mouse.down();
+		await page.mouse.up();
+		await canvas.expectSelected('Rotated');
+		await neutralArea.hover();
+		await canvas.expectVisibleOutline(corners);
+	});
+
+	await test.step('outlines can be turned off', async () => {
+		await page.keyboard.press('Shift+O');
+		await expect.poll(async () => (await canvas.readOutlines()).length).toBe(0);
+		await page.keyboard.press('Shift+O');
+		await expect.poll(visibleOutlineCount).toBe(1);
+	});
+
+	await test.step('a selected instance outside the frame does not outline its other instance', async () => {
+		await canvas.moveToComposition(200, 490);
+		await canvas.expectVisibleOutline(box(100, 450, 200, 80));
+		await page.mouse.down();
+		await page.mouse.up();
+		await canvas.expectSelected('Repeated');
+		await neutralArea.hover();
+		await canvas.expectVisibleOutline(box(100, 450, 200, 80));
+		await canvas.seek(70);
+		await expect.poll(async () => (await canvas.readOutlines()).length).toBe(0);
+	});
+});
+
+test('scale, rotation and transform origin values are read and written', async ({
+	page,
+}) => {
+	const transforms: Record<string, string[]> = {
+		Linked: ['scale: 2'],
+		Pivot: ["rotate: '20deg'", "transformOrigin: '0% 100%'"],
+		Origin: ["transformOrigin: '25% 75%'"],
+	};
+	const boxes: Record<string, [number, number, number, number]> = {
+		Linked: [100, 100, 100, 50],
+		Pivot: [500, 100, 200, 100],
+		Origin: [900, 100, 100, 50],
+	};
+	const getSource = () => `import React from 'react';
+import {Interactive, useCurrentFrame} from 'remotion';
+
+const Clock: React.FC = () => <div>Frame: {useCurrentFrame()}</div>;
+
+export const Layers: React.FC = () => {
+	return (
+		<>
+			<Clock />
+${Object.entries(boxes)
+	.map(([name, [left, top, width, height]]) =>
+		layer({
+			name,
+			text: name,
+			left,
+			top,
+			width,
+			height,
+			translate: null,
+		}).replace(
+			"background: 'orange'",
+			[...transforms[name], "background: 'orange'"].join(',\n\t\t\t\t\t'),
+		),
+	)
+	.join('\n')}
+		</>
+	);
+};
+`;
+	const canvas = await openCanvas(page, getSource(), 10);
+	const {studio} = canvas;
+	const field = (name: string) =>
+		studio.getByRole('button', {name, exact: true}).last();
+	const typeNumber = async (name: string, value: number) => {
+		await field(name).click();
+		await studio.locator('input:focus').fill(String(value));
+		await studio.locator('input:focus').press('Enter');
+		await expect(studio.locator('input:focus')).toHaveCount(0);
+	};
+
+	const expectBox = (
+		text: string,
+		expected: [number, number, number, number],
+	) =>
+		expect
+			.poll(async () => {
+				const {scale, ...origin} = await canvas.getCanvasBox();
+				const box = await studio
+					.locator('.remotion-studio-composition-container')
+					.getByText(text, {exact: true})
+					.boundingBox();
+				if (!box) throw new Error(`Expected ${text} on the canvas`);
+				return [
+					Math.round((box.x - origin.x) / scale),
+					Math.round((box.y - origin.y) / scale),
+					Math.round(box.width / scale),
+					Math.round(box.height / scale),
+				];
+			})
+			.toEqual(expected);
+	const dragHandle = async (handle: string, deltaX: number, deltaY: number) => {
+		const box = await studio.locator(handle).boundingBox();
+		if (!box) throw new Error(`Expected ${handle}`);
+		const {scale} = await canvas.getCanvasBox();
+		const x = box.x + box.width / 2;
+		const y = box.y + box.height / 2;
+		await page.mouse.move(x, y);
+		await page.mouse.down();
+		await page.mouse.move(x + deltaX * scale, y + deltaY * scale, {
+			steps: 3,
+		});
+	};
+
+	const hasVisibleCorner = async (x: number, y: number) =>
+		(await canvas.readOutlines()).some(
+			({visible, points}) =>
+				visible &&
+				points.some((point) => Math.hypot(point.x - x, point.y - y) < 1),
+		);
+	const rightEdge = 'line[data-remotion-studio-scale-edge="right"]';
+
+	await test.step('a scale edge of a linked scale scales both axes', async () => {
+		await canvas.clip('Linked').click();
+		await canvas.expectSelected('Linked');
+		await expectBox('Linked', [50, 75, 200, 100]);
+		await dragHandle(rightEdge, 40, 0);
+		await expectBox('Linked', [30, 65, 240, 120]);
+		await canvas.expectVisibleOutline([
+			[30, 65],
+			[270, 65],
+			[270, 185],
+			[30, 185],
+		]);
+		await page.keyboard.press('Escape');
+		await expectBox('Linked', [50, 75, 200, 100]);
+		await page.mouse.up();
+		await canvas.expectSource(getSource());
+
+		await dragHandle(rightEdge, 40, 0);
+		await expectBox('Linked', [30, 65, 240, 120]);
+		await page.mouse.up();
+		await dragHandle(rightEdge, 20, 0);
+		await page.mouse.up();
+		transforms.Linked = ['scale: 2.6'];
+		await canvas.expectSource(getSource());
+		await expectBox('Linked', [20, 60, 260, 130]);
+	});
+
+	await test.step('a rotation corner rotates around the transform origin', async () => {
+		await canvas.clip('Pivot').click();
+		await canvas.expectSelected('Pivot');
+		await dragHandle(
+			'circle[data-remotion-studio-rotation-corner="top-right"]',
+			-60,
+			120,
+		);
+		await expect.poll(() => hasVisibleCorner(500, 200)).toBe(true);
+		await page.mouse.up();
+		transforms.Pivot = ["rotate: '55.6deg'", "transformOrigin: '0% 100%'"];
+		await canvas.expectSource(getSource());
+		await page.keyboard.press('ControlOrMeta+z');
+		transforms.Pivot = ["rotate: '20deg'", "transformOrigin: '0% 100%'"];
+		await canvas.expectSource(getSource());
+		await expect(field('Rotation Z')).toHaveText('20°');
+		await typeNumber('Rotation Z', 45);
+		transforms.Pivot = ["rotate: '45deg'", "transformOrigin: '0% 100%'"];
+		await canvas.expectSource(getSource());
+	});
+
+	await test.step('a transform origin field shows and writes percentages', async () => {
+		await canvas.clip('Origin').click();
+		await expect(field('Transform origin X')).toHaveText('25%');
+		await expect(field('Transform origin Y')).toHaveText('75%');
+		await typeNumber('Transform origin X', 30);
+		transforms.Origin = ["transformOrigin: '30% 75%'"];
+		await canvas.expectSource(getSource());
+	});
 });

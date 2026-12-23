@@ -356,7 +356,6 @@ const innerRenderStill = async ({
 		videoEnabled: true,
 		audioEnabled: false,
 		page,
-		composition: composition.id,
 		timeoutInMilliseconds,
 		indent,
 		logLevel,

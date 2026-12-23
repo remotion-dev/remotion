@@ -521,6 +521,7 @@ const drawReplacedElement = async ({
 	canvasLayout,
 	parentZoom,
 	imageCropBuffer,
+	layerTranslation,
 	drawable,
 	dimensions: borderBox,
 	snapLayoutBox,
@@ -532,6 +533,7 @@ const drawReplacedElement = async ({
 	canvasLayout: DOMRect | null;
 	parentZoom: boolean | null;
 	imageCropBuffer: InternalState['imageCropBuffer'];
+	layerTranslation: InternalState['layoutTranslation'] | null;
 	drawable: HTMLImageElement | HTMLCanvasElement;
 	snapLayoutBox: Parameters<DrawFn>[0]['snapLayoutBox'];
 	dimensions: DOMRect;
@@ -612,8 +614,24 @@ const drawReplacedElement = async ({
 		contextToDraw.imageSmoothingEnabled &&
 		previousQuality === 'low' &&
 		isChromium;
+	// A precomposed opacity layer can carry the zoom in its raster scale
+	// instead of the image transform. Snap the fitted edges in layout space,
+	// keeping the fractional offset of the layer's cutout.
+	const layerCover =
+		!snappedCover &&
+		layerTranslation !== null &&
+		chromiumImage &&
+		objectFit === 'cover' &&
+		canSnapCover({
+			image: drawable,
+			style: computedStyle,
+			box: dimensions,
+			matrix: contextToDraw.getTransform(),
+			context: contextToDraw,
+		});
 	const snapImage =
 		snappedCover ||
+		layerCover ||
 		(chromiumImage &&
 			((dimensions.width < intrinsicSize.width &&
 				dimensions.height < intrinsicSize.height) ||
@@ -638,16 +656,25 @@ const drawReplacedElement = async ({
 		((parentZoom && drawable.parentElement?.childNodes.length === 1) ||
 			fitSize.width !== dimensions.width ||
 			fitSize.height !== dimensions.height);
+	const snapOrigin = snappedCover
+		? dimensions
+		: (chromiumCanvas && needsSnapOrigin) || snapFirefoxCanvas || snapImage
+			? drawable.getBoundingClientRect()
+			: null;
 	const result = calculateObjectFit({
 		visibleOverflow: getVisibleOverflow(computedStyle, userAgent),
 		quantizePosition: snapImage,
 		objectFit,
 		objectPosition: computedStyle.objectPosition,
-		snapOrigin: snappedCover
-			? dimensions
-			: (chromiumCanvas && needsSnapOrigin) || snapFirefoxCanvas || snapImage
-				? drawable.getBoundingClientRect()
-				: null,
+		// The layer matrix already accounts for the fractional offset of
+		// the scaled ancestor. Only snap the image within that layer.
+		snapOrigin:
+			layerCover && snapOrigin
+				? {
+						left: snapOrigin.left - layerTranslation.x,
+						top: snapOrigin.top - layerTranslation.y,
+					}
+				: snapOrigin,
 		containerSize: {
 			width: fitSize.width,
 			height: fitSize.height,
@@ -851,7 +878,9 @@ const drawReplacedElement = async ({
 			image: drawable,
 			fit: result,
 			buffers: imageCropBuffer,
-			snapped: snapImage,
+			// Software Chromium samples the scaled layer directly. Copying
+			// the source first changes the colors along interior edges.
+			snapped: snapImage && !(layerCover && hasHardImageEdges()),
 		}))
 	)
 		return;
@@ -878,7 +907,13 @@ const drawReplacedElement = async ({
 
 export const drawDomElement = (
 	node: HTMLElement | SVGElement,
-	{visibility, imageCropBuffer, fillClips}: InternalState,
+	{
+		visibility,
+		imageCropBuffer,
+		fillClips,
+		layoutRoot,
+		layoutTranslation,
+	}: InternalState,
 	snappedCover: boolean,
 	canvasLayout: DOMRect | null,
 	parentZoom: boolean | null,
@@ -916,6 +951,7 @@ export const drawDomElement = (
 					canvasLayout,
 					parentZoom,
 					imageCropBuffer,
+					layerTranslation: layoutRoot ? layoutTranslation : null,
 					snapLayoutBox,
 					drawable: node,
 					dimensions,
