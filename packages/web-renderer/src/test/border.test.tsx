@@ -1,4 +1,5 @@
-import {test} from 'vitest';
+import {expect, test} from 'vitest';
+import {setOverflow} from '../drawing/overflow';
 import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
 import {expectNativePixels} from './expect-native-pixels';
@@ -49,3 +50,56 @@ test('aligns fractional layout before scaling bordered panels', async (t) => {
 		})),
 	});
 });
+
+for (const kind of ['plain', 'mask', 'blend', 'density']) {
+	test(
+		'uses a fitted image clip only on the original surface (' + kind + ')',
+		async (t) => {
+			if (t.task.file.projectName !== 'chromium') return t.skip();
+			const panel = document.createElement('div');
+			panel.style.cssText =
+				'position:absolute;width:100px;height:80px;overflow:hidden;transform:scale(1.25);border:4px solid white';
+			const image = new Image();
+			image.style.cssText =
+				'position:absolute;left:0;top:0;width:100px;height:80px';
+			const source = document.createElement('canvas');
+			const density = kind === 'density' ? 2 : 1;
+			source.width = 200 * density;
+			source.height = 160 * density;
+			if (kind === 'density') image.srcset = source.toDataURL() + ' 2x';
+			else image.src = source.toDataURL();
+			if (kind === 'mask')
+				image.style.maskImage = 'linear-gradient(black, transparent)';
+			if (kind === 'blend') image.style.mixBlendMode = 'multiply';
+			panel.append(image);
+			document.body.append(panel);
+			try {
+				await image.decode();
+				expect(image.naturalWidth).toBe(200);
+				const ctx = new OffscreenCanvas(200, 200).getContext('2d')!;
+				ctx.setTransform(1.25, 0, 0, 1.25, 0.25, 0.25);
+				const fillClips = new WeakMap<Element, DOMRect>();
+				const zero = {horizontal: 0, vertical: 0};
+				const restore = setOverflow({
+					element: panel,
+					ctx,
+					computedStyle: getComputedStyle(panel),
+					rect: new DOMRect(20, 20, 108, 88),
+					fillClips,
+					overflowClips: new Set(),
+					borderRadius: {
+						topLeft: zero,
+						topRight: zero,
+						bottomLeft: zero,
+						bottomRight: zero,
+					},
+				});
+				expect(fillClips.has(image)).toBe(kind === 'plain');
+				restore();
+				expect(fillClips.has(image)).toBe(false);
+			} finally {
+				panel.remove();
+			}
+		},
+	);
+}

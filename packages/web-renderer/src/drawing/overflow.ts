@@ -115,6 +115,9 @@ const fittedImage = (
 	if (
 		!(image instanceof HTMLImageElement) ||
 		image.nextSibling ||
+		// Density descriptors can make naturalWidth smaller than the decoded bitmap.
+		image.srcset ||
+		image.currentSrc !== image.src ||
 		element.currentCSSZoom !== 1 ||
 		image.currentCSSZoom !== 1 ||
 		style.borderRadius !== '0px' ||
@@ -144,6 +147,11 @@ const fittedImage = (
 		child.rotate !== 'none' ||
 		child.scale !== 'none' ||
 		child.offsetPath !== 'none' ||
+		// A separate surface would need its clip in local coordinates.
+		child.maskImage !== 'none' ||
+		child.mixBlendMode !== 'normal' ||
+		child.clipPath !== 'none' ||
+		child.backdropFilter !== 'none' ||
 		child.filter !== 'none' ||
 		child.boxShadow !== 'none' ||
 		child.outlineStyle !== 'none' ||
