@@ -265,7 +265,6 @@ try {
 		ffmpegOverride: undefined,
 		compositionStart: 0,
 		onArtifact: null,
-		collectCaptions: false,
 		onLog: RenderInternals.defaultOnLog,
 		onBrowserDownload: () => ({
 			version: null,

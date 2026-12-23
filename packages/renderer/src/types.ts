@@ -4,7 +4,8 @@ import type {RenderAssetInfo} from './assets/download-map';
 export type RenderFramesOutput = {
 	frameCount: number;
 	assetsInfo: RenderAssetInfo;
-	captions: Caption[] | null;
+	/** Captions from Interactive.captionsSchema in output time, or an empty array if none were rendered. */
+	captions: Caption[];
 };
 
 export type OnStartData = {

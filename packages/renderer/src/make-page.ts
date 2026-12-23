@@ -17,7 +17,7 @@ export const makePage = async ({
 	context,
 	initialFrame,
 	frameRange,
-	captionFrameDuration,
+	everyNthFrame,
 	attempt,
 	videoEnabled,
 	browserReplacer,
@@ -46,7 +46,7 @@ export const makePage = async ({
 	context: SourceMapGetter;
 	initialFrame: number;
 	frameRange: _InternalTypes['BundleCompositionState']['frameRange'];
-	captionFrameDuration: number | null;
+	everyNthFrame: number;
 	attempt: number;
 	videoEnabled: boolean;
 	browserReplacer: BrowserReplacer;
@@ -122,9 +122,9 @@ export const makePage = async ({
 			defaultProResProfile: _InternalTypes['ProResProfile'] | null,
 			defaultSampleRate: number | null,
 			range: _InternalTypes['BundleCompositionState']['frameRange'],
-			captionDuration: number | null,
+			frameStep: number,
 		) => {
-			window.remotion_captionFrameDuration = captionDuration;
+			window.remotion_captionFrameDuration = frameStep;
 			window.remotion_setBundleMode({
 				type: 'composition',
 				frameRange: range,
@@ -156,7 +156,7 @@ export const makePage = async ({
 			composition.defaultProResProfile,
 			composition.defaultSampleRate,
 			frameRange,
-			captionFrameDuration,
+			everyNthFrame,
 		],
 		frame: null,
 		page,

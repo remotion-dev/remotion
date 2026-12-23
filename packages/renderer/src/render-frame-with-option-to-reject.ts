@@ -311,15 +311,6 @@ export const renderFrameWithOptionToReject = async ({
 		}
 
 		const audioAndVideoAssets = onlyAudioAndVideoAssets(collectedAssets);
-		if (!assetsOnly && assetIndex.captionsByFrame) {
-			const fragments = collectedAssets.flatMap((asset) =>
-				asset.type === 'captions' ? asset.fragments : [],
-			);
-			if (fragments.length > 0) {
-				assetIndex.captionsByFrame.set(frame, fragments);
-			}
-		}
-
 		// Artifacts belong to the requested frames, not to the audio padding.
 		const artifactAssets = assetsOnly
 			? []
@@ -402,6 +393,7 @@ export const renderFrameWithOptionToReject = async ({
 		}
 
 		if (!assetsOnly) {
+			assetIndex.captions.addFrame(index, frame, collectedAssets);
 			framesRenderedObj.count++;
 			onFrameUpdate?.(
 				framesRenderedObj.count,

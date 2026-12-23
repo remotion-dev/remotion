@@ -160,7 +160,6 @@ export type InternalRenderMediaOptions = {
 	binariesDirectory: string | null;
 	compositionStart: number;
 	onArtifact: OnArtifact | null;
-	collectCaptions: boolean;
 	metadata: Record<string, string> | null;
 	onLog: OnLog;
 	licenseKey: string | null;
@@ -220,8 +219,6 @@ export type RenderMediaOptions = Prettify<{
 	repro?: boolean;
 	binariesDirectory?: string | null;
 	onArtifact?: OnArtifact;
-	/** Return captions from Interactive.captionsSchema in output time. Defaults to false. */
-	collectCaptions?: boolean;
 	metadata?: Record<string, string> | null;
 	compositionStart?: number;
 	isProduction?: boolean;
@@ -231,7 +228,8 @@ export type RenderMediaOptions = Prettify<{
 
 type RenderMediaResult = {
 	buffer: Buffer | null;
-	captions: Caption[] | null;
+	/** Captions from Interactive.captionsSchema in output time, or an empty array if none were rendered. */
+	captions: Caption[];
 	slowestFrames: SlowFrame[];
 	contentType: string;
 };
@@ -292,7 +290,6 @@ const internalRenderMediaRaw = async ({
 	compositionStart,
 	onBrowserDownload,
 	onArtifact,
-	collectCaptions,
 	metadata,
 	hardwareAcceleration,
 	chromeMode,
@@ -862,7 +859,6 @@ const internalRenderMediaRaw = async ({
 						forSeamlessAacConcatenation && !disableAudio,
 					onBrowserDownload,
 					onArtifact,
-					collectCaptions,
 					chromeMode,
 					imageSequencePattern: null,
 					mediaCacheSizeInBytes,
@@ -1098,7 +1094,6 @@ export const renderMedia = ({
 	forSeamlessAacConcatenation,
 	onBrowserDownload,
 	onArtifact,
-	collectCaptions,
 	metadata,
 	hardwareAcceleration,
 	chromeMode,
@@ -1218,7 +1213,6 @@ export const renderMedia = ({
 				api: 'renderMedia()',
 			}),
 		onArtifact: onArtifact ?? null,
-		collectCaptions: collectCaptions ?? false,
 		metadata: metadata ?? null,
 		compositionStart: compositionStart ?? 0,
 		hardwareAcceleration: hardwareAcceleration ?? 'disable',

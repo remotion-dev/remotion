@@ -1,12 +1,10 @@
 import type {Caption} from '@remotion/captions';
-import type {CaptionFragment} from 'remotion/no-react';
+import type {CaptionFragment, TRenderAsset} from 'remotion/no-react';
 
-export const mergeCaptionFragments = (
-	batches: {fragments: CaptionFragment[]; offset: number}[],
-): CaptionFragment[] => {
+export const createCaptionMerger = () => {
 	const merged: CaptionFragment[] = [];
 	let active: CaptionFragment[] = [];
-	for (const {fragments, offset} of batches) {
+	const append = (fragments: CaptionFragment[], offset: number) => {
 		const next: CaptionFragment[] = [];
 		for (const fragment of fragments) {
 			const {caption, index, origin, timestampFrame} = fragment;
@@ -52,41 +50,63 @@ export const mergeCaptionFragments = (
 		}
 
 		active = next;
-	}
-
-	return merged.sort((a, b) => a.startFrame - b.startFrame);
-};
-
-export const mergeCaptions = ({
-	captionsByFrame,
-	framesToRender,
-	fps,
-	everyNthFrame,
-}: {
-	captionsByFrame: Map<number, CaptionFragment[]>;
-	framesToRender: number[];
-	fps: number;
-	everyNthFrame: number;
-}): Caption[] => {
-	const batches = framesToRender.map((frame, position) => ({
-		fragments: captionsByFrame.get(frame) ?? [],
-		offset: position * everyNthFrame - frame,
-	}));
-	const toMs = (frame: number) => {
-		const milliseconds = (frame * 1000) / fps;
-		const rounded = Math.round(milliseconds);
-		return Math.abs(milliseconds - rounded) < 1e-7 ? rounded : milliseconds;
 	};
 
-	return mergeCaptionFragments(batches).map(
-		({caption, startFrame, endFrame, timestampFrame}) => ({
-			...caption,
-			startMs: toMs(startFrame),
-			endMs: toMs(endFrame),
-			timestampMs:
-				timestampFrame === null
-					? null
-					: toMs(Math.max(startFrame, Math.min(endFrame, timestampFrame))),
-		}),
-	);
+	return {append, merged};
+};
+
+export const createCaptionCollector = (everyNthFrame: number) => {
+	const {append, merged} = createCaptionMerger();
+	const pending = new Map<
+		number,
+		{fragments: CaptionFragment[]; offset: number}
+	>();
+	let nextIndex = 0;
+
+	const addFrame = (index: number, frame: number, assets: TRenderAsset[]) => {
+		if (index < nextIndex) {
+			return;
+		}
+
+		const fragments = assets.flatMap((asset) =>
+			asset.type === 'captions' ? asset.fragments : [],
+		);
+		const offset = index * everyNthFrame - frame;
+		if (index !== nextIndex) {
+			pending.set(index, {fragments, offset});
+			return;
+		}
+
+		append(fragments, offset);
+		nextIndex++;
+		let batch = pending.get(nextIndex);
+		while (batch) {
+			pending.delete(nextIndex);
+			append(batch.fragments, batch.offset);
+			nextIndex++;
+			batch = pending.get(nextIndex);
+		}
+	};
+
+	const getCaptions = (fps: number): Caption[] => {
+		const toMs = (frame: number) => {
+			const milliseconds = (frame * 1000) / fps;
+			const rounded = Math.round(milliseconds);
+			return Math.abs(milliseconds - rounded) < 1e-7 ? rounded : milliseconds;
+		};
+
+		return merged
+			.sort((a, b) => a.startFrame - b.startFrame)
+			.map(({caption, startFrame, endFrame, timestampFrame}) => ({
+				...caption,
+				startMs: toMs(startFrame),
+				endMs: toMs(endFrame),
+				timestampMs:
+					timestampFrame === null
+						? null
+						: toMs(Math.max(startFrame, Math.min(endFrame, timestampFrame))),
+			}));
+	};
+
+	return {addFrame, getCaptions};
 };
