@@ -178,6 +178,34 @@ export const imageDownscale = {
 const TransformedImageCrop = () => {
 	const frame = useCurrentFrame();
 	const src = useMemo(makeImage, []);
+	if (frame === 2) {
+		// Show the right edge of a 400 × 320 source crop enlarged to 800 × 640.
+		return (
+			<AbsoluteFill style={{backgroundColor: 'white'}}>
+				<div
+					style={{
+						position: 'absolute',
+						left: -768,
+						top: 0,
+						width: 200,
+						height: 160,
+						transform: 'scale(4)',
+						transformOrigin: '0 0',
+					}}
+				>
+					<Img
+						src={src}
+						style={{
+							width: '100%',
+							height: '100%',
+							objectFit: 'cover',
+							objectPosition: 'left top',
+						}}
+					/>
+				</div>
+			</AbsoluteFill>
+		);
+	}
 	return (
 		<AbsoluteFill style={{backgroundColor: 'white'}}>
 			<div
@@ -211,6 +239,6 @@ export const transformedImageCrop = {
 	component: TransformedImageCrop,
 	width: 48,
 	height: 48,
-	durationInFrames: 2,
+	durationInFrames: 3,
 	fps: 30,
 } as const;

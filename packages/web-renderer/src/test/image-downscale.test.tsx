@@ -89,8 +89,11 @@ test('magnified crops do not sample across the visible source edges', async (t) 
 test('fits fractional cover images before rounding the transformed crop', async (t) => {
 	if (t.task.file.projectName !== 'chromium') return t.skip();
 	await expectNativePixels({
-		columns: 2,
-		cases: [0, 1].map((frame) => ({composition: transformedImageCrop, frame})),
+		columns: 3,
+		cases: [0, 1, 2].map((frame) => ({
+			composition: transformedImageCrop,
+			frame,
+		})),
 	});
 });
 

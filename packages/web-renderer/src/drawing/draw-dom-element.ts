@@ -821,15 +821,14 @@ const drawReplacedElement = async ({
 	if (
 		chromiumImage &&
 		(objectFit === 'cover' || objectFit === 'none') &&
-		// Software Chromium samples these transformed images directly.
-		// Copying to a canvas first changes the downsampled colors.
-		!(imageLayout && hasHardImageEdges()) &&
 		(await drawCroppedImage({
 			ctx: contextToDraw,
 			image: drawable,
 			fit: result,
 			buffers: imageCropBuffer,
-			snapped: snapImage,
+			// Software Chromium downsamples transformed images directly, but
+			// magnified crops still need isolated edges.
+			snapped: snapImage && !(imageLayout && hasHardImageEdges()),
 		}))
 	)
 		return;
