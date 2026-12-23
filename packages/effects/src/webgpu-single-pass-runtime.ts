@@ -400,8 +400,10 @@ export const applyWebGpuSinglePass = (
 		});
 
 	// Keep the input precision even when the next effect only samples the canvas.
-	const writePrecise =
-		variant === 'float' && link?.needsPreciseOutput !== false;
+	// The final pass can reuse an earlier pass's state on the same target.
+	// Dithering skips the write but the next frame still needs that texture.
+	const canvasOnly = variant === 'float' && link?.needsPreciseOutput === false;
+	const writePrecise = variant === 'float' && !canvasOnly;
 	const sourceFormat = float ? 'rgba16float' : 'rgba8unorm';
 	if (
 		!upstream &&
@@ -416,7 +418,8 @@ export const applyWebGpuSinglePass = (
 
 	if (
 		resources.precise &&
-		(!writePrecise ||
+		(!float ||
+			canvasOnly ||
 			resources.precise.width !== target.width ||
 			resources.precise.height !== target.height)
 	) {
