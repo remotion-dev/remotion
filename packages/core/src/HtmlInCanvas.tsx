@@ -1316,7 +1316,10 @@ const HtmlInCanvasContent = forwardRef<
 				layout.justifyItems !== 'normal'
 			)
 				return;
-			wrapper.style.placeSelf = 'start';
+			// Stylesheets can resolve one axis independently of the inline style.
+			const {alignSelf, justifySelf} = getComputedStyle(wrapper);
+			if (alignSelf === 'auto') wrapper.style.alignSelf = 'start';
+			if (justifySelf === 'auto') wrapper.style.justifySelf = 'start';
 			alignedPreview.current = wrapper;
 		});
 		const outOfFlow =
