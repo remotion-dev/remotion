@@ -610,7 +610,8 @@ test.runIf(server.browser === 'chromium')(
 		wrapper.style.cssText =
 			'position:absolute;left:0;top:0;width:100px;height:100px';
 		const canvas = document.createElement('canvas');
-		canvas.width = canvas.height = 200;
+		canvas.width = 200;
+		canvas.height = 200;
 		canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%';
 		canvas.getContext('2d')!.fillRect(0, 0, 200, 200);
 		wrapper.append(canvas);
@@ -632,18 +633,38 @@ test.runIf(server.browser === 'chromium')(
 				containerSize: {width: 100, height: 100, left: 0, top: 0},
 				intrinsicSize: {width: 200, height: 200},
 			});
-			expect(
+			const draw = () =>
 				drawRoundedCanvas({
 					ctx,
 					canvas,
 					fit,
 					style: getComputedStyle(canvas),
 					buffers,
-				}),
-			).toBe(true);
+				});
+			expect(draw()).toBe(true);
 			const layer = buffers.get(canvas)!.current;
 			expect(layer.getImageData(320, 160, 1, 1).data[3]).toBe(255);
 			expect(layer.getImageData(160, 320, 1, 1).data[3]).toBe(255);
+			// A fractional destination must put the right and bottom edges at
+			// 80.25px. Rounding the offset instead loses the final device pixel.
+			ctx.resetTransform();
+			ctx.clearRect(0, 0, 500, 500);
+			ctx.scale(4, 4);
+			ctx.rotate(0.00001);
+			wrapper.style.left = '-10.25px';
+			wrapper.style.top = '-10.25px';
+			fit.destX = -10.25;
+			fit.bitmap.x = -10.25;
+			fit.destY = -10.25;
+			fit.bitmap.y = -10.25;
+			expect(draw()).toBe(true);
+			expect(ctx.getImageData(320, 160, 1, 1).data[3]).toBe(255);
+			expect(ctx.getImageData(160, 320, 1, 1).data[3]).toBe(255);
+			wrapper.style.left = '0px';
+			wrapper.style.top = '0px';
+			// A local half-turn preserves the bounding box but reverses the crop.
+			canvas.style.transform = 'rotate(180deg)';
+			expect(draw()).toBe(false);
 		} finally {
 			releaseCrop(buffers, canvas);
 			viewport.remove();

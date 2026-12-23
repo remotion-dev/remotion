@@ -101,6 +101,8 @@ export const drawRoundedCanvas = ({
 		return false;
 	const {a, b, c, d} = ctx.getTransform();
 	if (!a || !b || a !== d || b !== -c) return false;
+	const length = Math.hypot(a, b);
+	const scale = Math.abs(length - 1) < 1e-6 ? 1 : length;
 	let x = destX;
 	let y = destY;
 	let cropWidth = destWidth;
@@ -119,6 +121,11 @@ export const drawRoundedCanvas = ({
 				parent.offsetParent !== viewport ||
 				(outer.position !== 'absolute' && outer.position !== 'relative') ||
 				outer.overflow !== 'visible' ||
+				style.transform !== 'none' ||
+				style.translate !== 'none' ||
+				style.scale !== 'none' ||
+				style.rotate !== 'none' ||
+				style.offsetPath !== 'none' ||
 				outer.transform !== 'none' ||
 				outer.translate !== 'none' ||
 				outer.scale !== 'none' ||
@@ -133,8 +140,8 @@ export const drawRoundedCanvas = ({
 				parent.currentCSSZoom !== 1 ||
 				viewport.scrollTop ||
 				viewport.scrollLeft ||
-				parent.offsetWidth !== destWidth ||
-				parent.offsetHeight !== destHeight
+				parseFloat(outer.width) !== destWidth ||
+				parseFloat(outer.height) !== destHeight
 			)
 				return false;
 			const box = getComputedStyle(viewport);
@@ -148,21 +155,34 @@ export const drawRoundedCanvas = ({
 				return false;
 			// With zero border and padding, the used CSS size is the clip size.
 			// clientWidth and clientHeight lose fractional pixels before export scaling.
-			const width = parseFloat(box.width);
-			const height = parseFloat(box.height);
-			if (!Number.isFinite(width) || !Number.isFinite(height)) return false;
-			const {offsetLeft: left, offsetTop: top} = parent;
+			const viewportWidth = parseFloat(box.width);
+			const viewportHeight = parseFloat(box.height);
+			if (!Number.isFinite(viewportWidth) || !Number.isFinite(viewportHeight))
+				return false;
+			// A snapped destination already includes the rounded layout offset.
+			// For a fractional destination, subtract the used inset instead.
+			const left = parseFloat(outer.left);
+			const top = parseFloat(outer.top);
 			if (
+				!Number.isFinite(left) ||
+				!Number.isFinite(top) ||
+				outer.marginLeft !== '0px' ||
+				outer.marginTop !== '0px' ||
 				left > 0 ||
 				top > 0 ||
-				left + destWidth < width ||
-				top + destHeight < height
+				left + destWidth < viewportWidth ||
+				top + destHeight < viewportHeight
 			)
 				return false;
-			x -= left;
-			y -= top;
-			cropWidth = width;
-			cropHeight = height;
+			if (
+				Math.abs(left - parent.offsetLeft) > 0.5 ||
+				Math.abs(top - parent.offsetTop) > 0.5
+			)
+				return false;
+			x -= Number.isInteger(destX) ? parent.offsetLeft : left;
+			y -= Number.isInteger(destY) ? parent.offsetTop : top;
+			cropWidth = viewportWidth;
+			cropHeight = viewportHeight;
 		} else if (outer.overflow !== 'hidden') return false;
 		const child = canvas.getBoundingClientRect();
 		const clip = parent.getBoundingClientRect();
@@ -175,8 +195,6 @@ export const drawRoundedCanvas = ({
 			return false;
 	}
 
-	const length = Math.hypot(a, b);
-	const scale = Math.abs(length - 1) < 1e-6 ? 1 : length;
 	const width = cropWidth * scale;
 	const height = cropHeight * scale;
 	const w = Math.ceil(width);
