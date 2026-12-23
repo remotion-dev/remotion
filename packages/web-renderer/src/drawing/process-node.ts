@@ -2634,6 +2634,8 @@ export const processNode = async ({
 					? {
 							rootElement,
 							isCulled: (candidate, style) => {
+								// Transform measurement can temporarily clear a rounded inset.
+								const {clipPath} = style;
 								using sibling = calculateTransforms({
 									layoutTranslation: internalState.layoutTranslation,
 									filterHandled: internalState.filteredLayer === candidate,
@@ -2648,7 +2650,7 @@ export const processNode = async ({
 									sibling.totalMatrix.inverse().m33 < 0
 								)
 									return true;
-								const clip = parseClipPath(style.clipPath, sibling.dimensions);
+								const clip = parseClipPath(clipPath, sibling.dimensions);
 								if (clip.type === 'circle') return clip.radius === 0;
 								if (clip.type === 'ellipse')
 									return clip.rx === 0 || clip.ry === 0;

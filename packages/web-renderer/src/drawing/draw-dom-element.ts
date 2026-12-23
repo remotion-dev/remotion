@@ -18,10 +18,11 @@ import {parseFilterOutsets} from './filter-outsets';
 import {fitSvgIntoItsContainer} from './fit-svg-into-its-dimensions';
 import {hasGeneratedBoxes} from './generated-boxes';
 import {isColorTransparent} from './get-background-fill';
-import {getContentBox, getPaddingBox} from './get-padding-box';
+import {getContentBox, getBoxBasedOnBackgroundClip} from './get-padding-box';
 import {hasHardImageEdges} from './has-hard-image-edges';
 import {hasTranslatedBounds} from './has-translated-bounds';
 import {isPlainBox} from './opacity';
+import {parseOverflowClipMargin} from './overflow-clip';
 import {parseLinearGradient} from './parse-linear-gradient';
 import {turnSvgIntoDrawable} from './turn-svg-into-drawable';
 
@@ -301,25 +302,37 @@ type IsCulled = (
 	style: CSSStyleDeclaration,
 ) => boolean;
 
-// Ranges use viewport coordinates. Scale the padding box with its
+// Ranges use viewport coordinates. Scale the clip box with its
 // border box so a parent zoom also scales the clipped border widths.
 const getOverflowBounds = (box: Element, style: CSSStyleDeclaration) => {
 	const rect = box.getBoundingClientRect();
-	if (!(box instanceof HTMLElement) || style.borderWidth === '0px') return rect;
+	if (!(box instanceof HTMLElement)) return rect;
+	// The painter applies the clip margin only when both axes clip.
+	const {box: reference, margin} = parseOverflowClipMargin(
+		style,
+		style.overflow,
+	);
+	if (
+		!margin &&
+		(reference === 'border-box' ||
+			(reference === 'padding-box' && style.borderWidth === '0px'))
+	)
+		return rect;
 	const {offsetWidth, offsetHeight} = box;
 	if (!offsetWidth || !offsetHeight) return rect;
-	const padding = getPaddingBox(
+	const edge = getBoxBasedOnBackgroundClip(
 		new DOMRect(0, 0, offsetWidth, offsetHeight),
 		style,
+		reference,
 		1,
 	);
 	const sx = rect.width / offsetWidth;
 	const sy = rect.height / offsetHeight;
 	return new DOMRect(
-		rect.x + padding.x * sx,
-		rect.y + padding.y * sy,
-		Math.max(0, padding.width * sx),
-		Math.max(0, padding.height * sy),
+		rect.x + (edge.x - margin) * sx,
+		rect.y + (edge.y - margin) * sy,
+		Math.max(0, (edge.width + 2 * margin) * sx),
+		Math.max(0, (edge.height + 2 * margin) * sy),
 	);
 };
 

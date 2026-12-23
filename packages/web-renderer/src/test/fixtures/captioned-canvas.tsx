@@ -11,7 +11,9 @@ const CaptionedCanvas = () => {
 		<AbsoluteFill
 			style={{
 				backgroundColor: '#152344',
-				...(frame >= 32 ? {width: 320, overflow: 'hidden'} : {}),
+				...(frame === 32 || frame === 33
+					? {width: 320, overflow: 'hidden'}
+					: {}),
 			}}
 		>
 			<div
@@ -71,7 +73,7 @@ const CaptionedCanvas = () => {
 						</div>
 					</canvas>
 				) : null}
-				{frame >= 22 && frame < 25 ? (
+				{(frame >= 22 && frame < 25) || frame === 34 ? (
 					<div
 						style={{
 							position: 'absolute',
@@ -79,9 +81,12 @@ const CaptionedCanvas = () => {
 							top: 0,
 							width: 100,
 							height: 40,
-							clipPath: ['inset(50%)', 'circle(0px)', 'ellipse(0px 50%)'][
-								frame - 22
-							],
+							clipPath:
+								frame === 34
+									? 'inset(50% round 4px)'
+									: ['inset(50%)', 'circle(0px)', 'ellipse(0px 50%)'][
+											frame - 22
+										],
 						}}
 					>
 						<span>Reveal</span>
@@ -99,6 +104,36 @@ const CaptionedCanvas = () => {
 						}}
 					>
 						Masked
+					</div>
+				) : null}
+				{frame >= 35 ? (
+					<div
+						style={{
+							position: 'absolute',
+							left: 0,
+							top: 0,
+							width: 100,
+							height: 80,
+							paddingTop: 40,
+							overflow: 'clip',
+							overflowClipMargin:
+								frame === 35
+									? 'content-box'
+									: frame === 36
+										? 'content-box 40px'
+										: 'padding-box',
+						}}
+					>
+						<span
+							style={{
+								position: 'absolute',
+								left: 0,
+								top: 2,
+								font: '14px Arial',
+							}}
+						>
+							Clipped
+						</span>
 					</div>
 				) : null}
 				{frame === 29 ? (
@@ -243,6 +278,6 @@ export const captionedCanvas = {
 	width: 640,
 	height: 360,
 	fps: 30,
-	durationInFrames: 34,
+	durationInFrames: 38,
 	component: CaptionedCanvas,
 } as const;
