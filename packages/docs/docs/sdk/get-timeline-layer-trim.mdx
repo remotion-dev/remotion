@@ -125,7 +125,7 @@ An object with the following properties:
 
 ### edge
 
-The edge that is dragged: `'start'` or `'end'`.
+The edge that is dragged: `'start'` or `'end'`. The `end` changes `durationInFrames`. The `start` changes `from`, `durationInFrames` and `trimBefore`, and `durationInFrames` and `trimBefore` of a [`<Series.Sequence>`](/docs/series) or a [`<TransitionSeries.Sequence>`](/docs/transitions/transitionseries), which has no `from`.
 
 ### layers
 
@@ -211,7 +211,7 @@ Only set if `canTrim` is `false`. A code that says why the layers cannot be trim
 | `not-linked-to-source`   | A layer is not in `layers`, is not [linked to its source code](/docs/sdk/source-mapping), or its `sequence.controls` is `null`.                                                     |
 | `track-container`        | A layer is a [`<Track>`](/docs/track).                                                                                                                                              |
 | `inside-series`          | A layer is inside a [`<Series>`](/docs/series) or a [`<TransitionSeries>`](/docs/transitions/transitionseries) and is not a `<Series.Sequence>` or a `<TransitionSeries.Sequence>`. |
-| `looped`                 | A layer loops.                                                                                                                                                                      |
+| `looped`                 | A layer loops. Only for the end.                                                                                                                                                    |
 | `unsupported-layer-type` | A layer is not a sequence, an image, a video or an audio layer.                                                                                                                     |
 | `source-unknown`         | `getSourceStatus()` returned `null` for a layer.                                                                                                                                    |
 | `no-from-prop`           | The returned `props` have no status for `from`. Only for the start, and not for a `<Series.Sequence>` or a `<TransitionSeries.Sequence>`.                                           |
@@ -252,18 +252,19 @@ The codes are not meant to be shown to users. The type of the codes is exported 
 | `keyframe-constraint` | A keyframe of a nested layer depends on the duration, see [`durationDependentKeyframes`](#durationdependentkeyframes). |
 | `computed-keyframes`  | The keyframes that depend on the duration are computed, so the duration cannot change.                                 |
 | `transition-limit`    | A `<TransitionSeries.Sequence>` has to be at least as long as the transitions next to it.                              |
-| `composition-edge`    | The end of the composition.                                                                                            |
-| `parent-edge`         | The end of the enclosing layer.                                                                                        |
-| `adjacent-clip`       | The next clip in the same [`<Track>`](/docs/track).                                                                    |
+| `composition-edge`    | The start or the end of the composition.                                                                               |
+| `parent-edge`         | The start or the end of the enclosing layer.                                                                           |
+| `adjacent-clip`       | The previous or the next clip in the same [`<Track>`](/docs/track).                                                    |
+| `source-start`        | The start of the source: `trimBefore` is `0`. Only for the start.                                                      |
 | `source-end`          | The end of the video or audio file.                                                                                    |
 | `content-end`         | The end of the content of the layer.                                                                                   |
 | `trim-limit`          | Another limit.                                                                                                         |
 
-`TimelineTrimLimitReason` also has the codes `computed-value`, `source-start` and `unknown-media-duration`, which this function does not return.
+`TimelineTrimLimitReason` also has the codes `computed-value` and `unknown-media-duration`, which this function does not return.
 
 ### optimisticValues
 
-The values of the props to show while dragging: for each item of `nodePathInfos`, one value for each prop that the edge changes (see the [table above](#gettimelinelayertrim)). Pass each of them to [`controller.optimisticValues.set()`](/docs/sdk/create-editor-controller#optimisticvalues). Contains the values also if `delta` is `0`, so that they replace the previous ones.
+The values of the props to show while dragging: for each item of `nodePathInfos`, one value for each prop that the edge changes (see [`edge`](#edge)). Pass each of them to [`controller.optimisticValues.set()`](/docs/sdk/create-editor-controller#optimisticvalues). Contains the values also if `delta` is `0`, so that they replace the previous ones.
 
 ### propChanges
 
