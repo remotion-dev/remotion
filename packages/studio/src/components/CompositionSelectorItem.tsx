@@ -21,18 +21,13 @@ import {Internals, type _InternalTypes} from 'remotion';
 import {getBrowserStudioOperations} from '../helpers/browser-studio-operations';
 import {
 	CURRENT_COLOR,
-	LIGHT_TEXT,
 	TIMELINE_BLUE,
 	TIMELINE_DROP_BLUE_ALPHA_12,
-	TRANSPARENT,
-	WHITE,
-	WHITE_ALPHA_06,
 } from '../helpers/colors';
 import {
 	FOCUS_VISIBLE_ONLY_CLASS_NAME,
 	HOVERABLE_CLASS_NAME,
 	HOVER_GROUP_CLASS_NAME,
-	hoverableStyle,
 } from '../helpers/hoverable';
 import {noop} from '../helpers/noop';
 import {
@@ -53,33 +48,19 @@ import {
 import {CompositionContextButton} from './CompositionContextButton';
 import {CompositionOrStillIcon} from './CompositionOrStillIcon';
 import {ContextMenu} from './ContextMenu';
+import {
+	explorerRowIconStyle,
+	explorerRowLabelStyle,
+	getExplorerRowPadding,
+	getExplorerRowStyle,
+} from './explorer-row-style';
 import {getFolderMenuItems} from './folder-menu-items';
-import {COMPACT_CONTROL_ROW_HEIGHT, Row} from './layout';
+import {Row} from './layout';
 import {moveCompositionOrFolder} from './move-composition-or-folder';
 import type {ComboboxValue} from './NewComposition/ComboBox';
 import {SidebarRenderButton} from './SidebarRenderButton';
 import {useResolvedStack} from './Timeline/use-resolved-stack';
 import {useOpenInMenuApps} from './use-open-in-menu-apps';
-
-const itemStyle: React.CSSProperties = {
-	paddingRight: 2,
-	fontSize: 13,
-	display: 'flex',
-	textDecoration: 'none',
-	cursor: 'default',
-	alignItems: 'center',
-	marginBottom: 1,
-	marginLeft: 8,
-	marginRight: 4,
-	appearance: 'none',
-	border: 'none',
-	borderRadius: 4,
-	width: 'calc(100% - 12px)',
-	textAlign: 'left',
-	height: COMPACT_CONTROL_ROW_HEIGHT,
-	userSelect: 'none',
-	WebkitUserSelect: 'none',
-};
 
 const rowControlStyle: React.CSSProperties = {
 	appearance: 'none',
@@ -88,30 +69,11 @@ const rowControlStyle: React.CSSProperties = {
 	display: 'flex',
 	alignItems: 'center',
 	flex: 1,
-	gap: 8,
 	minWidth: 0,
 	height: '100%',
-	paddingTop: 5,
-	paddingBottom: 5,
 	paddingRight: 0,
 	cursor: 'default',
 	textDecoration: 'none',
-};
-
-const labelStyle: React.CSSProperties = {
-	textAlign: 'left',
-	textDecoration: 'none',
-	fontSize: 13,
-	flex: 1,
-	whiteSpace: 'nowrap',
-	overflow: 'hidden',
-	textOverflow: 'ellipsis',
-};
-
-const iconStyle: React.CSSProperties = {
-	width: 18,
-	height: 18,
-	flexShrink: 0,
 };
 
 const reorderWrapper: React.CSSProperties = {
@@ -350,21 +312,10 @@ export const CompositionSelectorItem: React.FC<{
 		});
 	}, [compositionId, selected]);
 
-	const style: React.CSSProperties = useMemo(() => {
-		const idleBackground = selected ? WHITE_ALPHA_06 : TRANSPARENT;
-		return {
-			...itemStyle,
-			...hoverableStyle({
-				idleBackground,
-				hoverBackground: WHITE_ALPHA_06,
-				idleColor: selected ? WHITE : LIGHT_TEXT,
-				hoverColor: WHITE,
-			}),
-		};
-	}, [selected]);
+	const style = useMemo(() => getExplorerRowStyle(selected), [selected]);
 
 	const controlStyle = useMemo((): React.CSSProperties => {
-		return {...rowControlStyle, paddingLeft: 12 + level * 11};
+		return {...rowControlStyle, ...getExplorerRowPadding(level)};
 	}, [level]);
 
 	const reorderLineStyle = useMemo((): React.CSSProperties | null => {
@@ -896,16 +847,16 @@ export const CompositionSelectorItem: React.FC<{
 								>
 									{item.expanded ? (
 										<ExpandedFolderIcon
-											style={iconStyle}
+											style={explorerRowIconStyle}
 											color={CURRENT_COLOR}
 										/>
 									) : (
 										<CollapsedFolderIcon
 											color={CURRENT_COLOR}
-											style={iconStyle}
+											style={explorerRowIconStyle}
 										/>
 									)}
-									<span style={labelStyle}>{item.folderName}</span>
+									<span style={explorerRowLabelStyle}>{item.folderName}</span>
 								</div>
 								<CompositionContextButton
 									getItems={getContextMenuItems}
@@ -982,9 +933,9 @@ export const CompositionSelectorItem: React.FC<{
 							<CompositionOrStillIcon
 								composition={item.composition}
 								color={CURRENT_COLOR}
-								style={iconStyle}
+								style={explorerRowIconStyle}
 							/>
-							<span style={labelStyle}>{item.composition.id}</span>
+							<span style={explorerRowLabelStyle}>{item.composition.id}</span>
 						</a>
 						<CompositionContextButton
 							getItems={getContextMenuItems}

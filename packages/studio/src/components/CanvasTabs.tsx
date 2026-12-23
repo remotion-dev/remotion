@@ -188,6 +188,8 @@ const loadTabs = (): CanvasContent[] => {
 	}
 };
 
+const tabFadeWidth = 20;
+
 const titleBarContainer: React.CSSProperties = {
 	height: MENU_TOOLBAR_HEIGHT,
 	overflowX: 'auto',
@@ -753,10 +755,16 @@ export const CanvasTabs: React.FC = React.memo(() => {
 
 			const viewport = scrollable.getBoundingClientRect();
 			const bounds = tab.getBoundingClientRect();
-			if (bounds.left < viewport.left) {
-				scrollable.scrollLeft += bounds.left - viewport.left;
-			} else if (bounds.right > viewport.right) {
-				scrollable.scrollLeft += bounds.right - viewport.right;
+			const inset = experimentalNewLayout
+				? Math.min(
+						tabFadeWidth,
+						Math.max(0, (viewport.width - bounds.width) / 2),
+					)
+				: 0;
+			if (bounds.left < viewport.left + inset) {
+				scrollable.scrollLeft += bounds.left - viewport.left - inset;
+			} else if (bounds.right > viewport.right - inset) {
+				scrollable.scrollLeft += bounds.right - viewport.right + inset;
 			}
 		};
 
@@ -768,15 +776,39 @@ export const CanvasTabs: React.FC = React.memo(() => {
 			return;
 		}
 
+		const updateMask = () => {
+			const {clientWidth, scrollLeft, scrollWidth} = scrollable;
+			const fadeWidth = (overflow: number) =>
+				Math.min(
+					tabFadeWidth,
+					clientWidth / 2,
+					Math.max(0, Math.floor(overflow)),
+				);
+			const left = fadeWidth(scrollLeft);
+			const right = fadeWidth(scrollWidth - clientWidth - scrollLeft);
+			const mask =
+				left === 0 && right === 0
+					? 'none'
+					: `linear-gradient(to right, transparent, black ${left}px, black calc(100% - ${right}px), transparent)`;
+			scrollable.style.maskImage = mask;
+			scrollable.style.webkitMaskImage = mask;
+		};
+
+		updateMask();
+		scrollable.addEventListener('scroll', updateMask, {passive: true});
 		let width = scrollable.clientWidth;
 		const observer = new ResizeObserver(() => {
 			if (width !== scrollable.clientWidth) {
 				width = scrollable.clientWidth;
 				revealTab(selectedIndex);
+				updateMask();
 			}
 		});
 		observer.observe(scrollable);
-		return () => observer.disconnect();
+		return () => {
+			scrollable.removeEventListener('scroll', updateMask);
+			observer.disconnect();
+		};
 	}, [activeTabKey, experimentalNewLayout, tabs]);
 
 	useEffect(() => {
