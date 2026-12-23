@@ -375,6 +375,65 @@ const rebaseProjectedOrigin = (
 	};
 };
 
+// Rasterizing a layout-sized bitmap at a second scale can filter it twice.
+// Only increase density for a full-plane source with detail at the target zoom.
+const hasZoomDetail = (
+	host: HTMLDivElement,
+	dimensions: DOMRect,
+	zoom: number,
+	visibility: WeakMap<Element, string>,
+) => {
+	if (
+		![dimensions.x, dimensions.y, dimensions.width, dimensions.height].every(
+			Number.isInteger,
+		)
+	)
+		return false;
+	const source = host.firstElementChild;
+	if (
+		!source ||
+		(visibility.has(source) && visibility.get(source) !== 'visible')
+	)
+		return false;
+	const w = dimensions.width * zoom;
+	const h = dimensions.height * zoom;
+	if (
+		!(source instanceof SVGSVGElement) &&
+		!(
+			source instanceof HTMLCanvasElement &&
+			source.width >= w &&
+			source.height >= h
+		) &&
+		!(
+			source instanceof HTMLImageElement &&
+			source.naturalWidth >= w &&
+			source.naturalHeight >= h
+		)
+	)
+		return false;
+	const style = getComputedStyle(source);
+	if (
+		style.opacity === '0' ||
+		style.contentVisibility === 'hidden' ||
+		style.transform !== 'none' ||
+		style.translate !== 'none' ||
+		style.rotate !== 'none' ||
+		style.scale !== 'none' ||
+		style.imageRendering !== 'auto'
+	)
+		return false;
+	const box = host.getBoundingClientRect();
+	const child = source.getBoundingClientRect();
+	return (
+		box.width > 0 &&
+		box.height > 0 &&
+		box.x === child.x &&
+		box.y === child.y &&
+		box.width === child.width &&
+		box.height === child.height
+	);
+};
+
 // Chromium positions a tilted card at a snapped layout origin. The DOM
 // still measures its contents relative to the original fractional box.
 // Translate between the two spaces once, keeping CSS motion in the matrix.
@@ -1529,6 +1588,24 @@ export const processNode = async ({
 		}
 
 		const fullLayer = getPrecomposedLayerGeometry({
+			hasZoomDetail:
+				is3DPrecomposition &&
+				scale === 1 &&
+				!preserve3d &&
+				!needsGroup &&
+				!filter &&
+				!precompositing.needsMaskImage &&
+				element instanceof HTMLDivElement
+					? (density) =>
+							/Chrome\/|Chromium\//.test(navigator.userAgent) &&
+							!hasHardImageEdges() &&
+							hasZoomDetail(
+								element,
+								rasterDimensions,
+								density,
+								internalState.visibility,
+							)
+					: null,
 			gradientDepth: depth,
 			dimensions: rasterDimensions,
 			precomposeRect,

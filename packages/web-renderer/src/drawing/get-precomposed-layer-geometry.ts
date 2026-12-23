@@ -5,6 +5,7 @@ import {transformDOMRect} from './transform-rect-with-matrix';
 export const MAX_LAYER_SIZE = 4096;
 
 export const getPrecomposedLayerGeometry = ({
+	hasZoomDetail = null,
 	precomposeRect,
 	dimensions,
 	totalMatrix,
@@ -15,6 +16,7 @@ export const getPrecomposedLayerGeometry = ({
 	preserveGradientDensity,
 	perspectiveShadow,
 }: {
+	hasZoomDetail?: ((density: number) => boolean) | null;
 	precomposeRect: DOMRect;
 	dimensions: DOMRect;
 	totalMatrix: DOMMatrix;
@@ -182,9 +184,11 @@ export const getPrecomposedLayerGeometry = ({
 			const h = Math.ceil(bottom * density + offsetY) - y;
 			if (
 				!Number.isInteger(zoom) &&
-				// Keep the existing sampling for boxes with subpixel projected sizes.
-				Number.isInteger(dimensions.width * density) &&
-				Number.isInteger(dimensions.height * density) &&
+				((Number.isInteger(dimensions.width * density) &&
+					Number.isInteger(dimensions.height * density)) ||
+					(totalMatrix.m44 === 1 &&
+						totalMatrix.m34 !== 0 &&
+						hasZoomDetail?.(density))) &&
 				Math.max(w, h) <= MAX_LAYER_SIZE &&
 				// createLayer rounds its allocation up. Avoid a spurious extra texel.
 				Math.ceil((w / density) * density) === w &&

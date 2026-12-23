@@ -1,7 +1,9 @@
 import {test} from 'vitest';
 import '../symbol-dispose';
 import {hasHardImageEdges} from '../drawing/has-hard-image-edges';
+import type {NativeGrid} from './expect-native-pixels';
 import {expectNativePixels} from './expect-native-pixels';
+import {flatZoom} from './fixtures/flat-zoom';
 
 test('projects canvas detail before reducing it to CSS pixels', async (t) => {
 	if (
@@ -10,7 +12,7 @@ test('projects canvas detail before reducing it to CSS pixels', async (t) => {
 		hasHardImageEdges()
 	)
 		return t.skip();
-	await expectNativePixels({
+	const grid: NativeGrid = {
 		columns: 2,
 		cases: [
 			{density: 1},
@@ -78,5 +80,7 @@ test('projects canvas detail before reducing it to CSS pixels', async (t) => {
 			},
 			frame: 0,
 		})),
-	});
+	};
+	for (const frame of [0, 1]) grid.cases.push({composition: flatZoom, frame});
+	await expectNativePixels(grid);
 });
