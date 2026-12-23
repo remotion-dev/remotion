@@ -8,13 +8,13 @@ const RoundedChart = () => {
 		<div
 			style={{
 				position: 'absolute',
-				left: -72,
+				left: frame >= 2 ? -71.625 : -72,
 				top: -48,
 				width: 240,
 				height: 160,
 				overflow: 'hidden',
 				borderRadius: 22,
-				transform: frame === 0 ? 'rotate(13deg)' : 'rotate(-30deg)',
+				transform: ['rotate(13deg)', 'rotate(-30deg)', 'scale(1)'][frame],
 			}}
 		>
 			<canvas
@@ -29,7 +29,12 @@ const RoundedChart = () => {
 				}}
 				width={480}
 				height={320}
-				style={{width: '100%', height: '100%', display: 'block'}}
+				style={{
+					width: '100%',
+					height: '100%',
+					display: 'block',
+					transform: frame === 3 ? 'translateX(0.375px)' : undefined,
+				}}
 			/>
 		</div>
 	);
@@ -40,6 +45,6 @@ export const roundedChart = {
 	width: 96,
 	height: 64,
 	fps: 30,
-	durationInFrames: 2,
+	durationInFrames: 4,
 	component: RoundedChart,
 } as const;

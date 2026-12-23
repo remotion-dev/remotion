@@ -264,8 +264,22 @@ const overlappingCeilings = {
 	),
 };
 
+const planeGrid = (
+	id: string,
+	columns: number | null,
+	fixtures: (typeof tiltedCard)[],
+) => ({
+	...makeNativeGrid(
+		{
+			columns: columns ?? fixtures.length,
+			cases: fixtures.map((composition) => ({composition, frame: 0})),
+		},
+		'white',
+	),
+	id,
+});
+
 const clippedTunnels = [
-	overlappingCeilings,
 	// A ceiling clipped to one layer pixel changes how neighboring walls
 	// are sampled. Also cover the depths on either side of that transition.
 	...[30.4, 30.6].map((depth) =>
@@ -279,23 +293,27 @@ const clippedTunnels = [
 		ceilingEdge: null,
 	}),
 
-	// Exercise each edge direction once, on opposite sides of the transition.
-	makeTunnel('matrix3d-strip-top', [960, 540], 400, {
-		depth: 30,
-		ceilingEdge: 'top',
-	}),
-	makeTunnel('matrix3d-strip-right', [540, 960], 400, {
-		depth: 30.6,
-		ceilingEdge: 'right',
-	}),
-	makeTunnel('matrix3d-strip-bottom', [960, 540], 400, {
-		depth: 30.2,
-		ceilingEdge: 'bottom',
-	}),
-	makeTunnel('matrix3d-strip-left', [540, 960], 400, {
-		depth: 30,
-		ceilingEdge: 'left',
-	}),
+	// Keep each tested edge on the outside of the screenshot.
+	planeGrid('matrix3d-horizontal-strips', 1, [
+		makeTunnel('matrix3d-strip-top', [960, 540], 400, {
+			depth: 30,
+			ceilingEdge: 'top',
+		}),
+		makeTunnel('matrix3d-strip-bottom', [960, 540], 400, {
+			depth: 30.2,
+			ceilingEdge: 'bottom',
+		}),
+	]),
+	planeGrid('matrix3d-vertical-strips', null, [
+		makeTunnel('matrix3d-strip-left', [540, 960], 400, {
+			depth: 30,
+			ceilingEdge: 'left',
+		}),
+		makeTunnel('matrix3d-strip-right', [540, 960], 400, {
+			depth: 30.6,
+			ceilingEdge: 'right',
+		}),
+	]),
 	makeTunnel('matrix3d-integer-edge', [640, 480], 600, {
 		depth: 30,
 		ceilingEdge: null,
@@ -598,7 +616,7 @@ const steepPlaneAtOrigin = {
 	),
 };
 
-// Keep the original 480 × 360 containing block and perspective origin.
+// Keep the original containing block and perspective origin.
 // Crop only empty background around the projected card. The path card
 // still reaches the original bottom edge.
 const cropCard = (
@@ -625,19 +643,8 @@ const cropCard = (
 	};
 };
 
-const cardRow = (id: string, fixtures: (typeof tiltedCard)[]) => ({
-	...makeNativeGrid(
-		{
-			columns: fixtures.length,
-			cases: fixtures.map((composition) => ({composition, frame: 0})),
-		},
-		'white',
-	),
-	id,
-});
-
 const groups = [
-	cardRow('nested-and-moving', [
+	planeGrid('nested-and-moving', null, [
 		cropCard(nestedTilt, {x: 112, y: 64, width: 256, height: 240}),
 		cropCard(movingParent, {x: 176, y: 100, width: 256, height: 240}),
 	]),
@@ -646,30 +653,52 @@ const groups = [
 const acceleratedGroups = [
 	filteredFractionalCrossings,
 	// Both axes regressed at 29.969. Keep one control across the snap threshold.
-	...clippedWalls.filter(({id}) =>
-		[
-			'projected-wall-horizontal-29968',
-			'projected-wall-horizontal-29969',
-			'projected-wall-vertical-29969',
-		].includes(id),
-	),
+	// Preserve both viewport edges along the projection axis.
+	...clippedWalls
+		.filter(({id}) =>
+			[
+				'projected-wall-horizontal-29968',
+				'projected-wall-horizontal-29969',
+				'projected-wall-vertical-29969',
+			].includes(id),
+		)
+		.map((wall) =>
+			cropCard(
+				wall,
+				wall.width === 640
+					? {x: 0, y: 0, width: 640, height: 288}
+					: {x: 78, y: 0, width: 384, height: 640},
+			),
+		),
+	cropCard(overlappingCeilings, {x: 256, y: 0, width: 512, height: 352}),
 	...clippedTunnels,
-	...onScreenStrips,
+	planeGrid(
+		'matrix3d-visible-strips',
+		null,
+		onScreenStrips.map((strip) =>
+			cropCard(strip, {x: 96, y: 32, width: 64, height: 176}),
+		),
+	),
 ];
 const cards = [
-	cardRow(
+	planeGrid(
 		'tilt-and-translation',
+		null,
 		[compoundTilt, fractionalTilt, ...centeredCards, translatedPerspective].map(
 			(card) => cropCard(card, null),
 		),
 	),
 	cropCard(motionPathCard, {x: 288, y: 184, width: 192, height: 176}),
-	// Moving these curved paths changes edge coverage in Chrome.
-	...rotatedPathCards,
+	// Keep the original bottom and right edges. The offset affects Chromium antialiasing.
+	...rotatedPathCards.map((card) =>
+		cropCard(card, {x: 128, y: 160, width: 352, height: 200}),
+	),
 ];
 const ringsAndTunnel = [
-	makeCarouselRing('carousel-ring-transform-perspective', 0),
-	makeCarouselRing('carousel-ring-mid-turn', -22.5),
+	...[
+		makeCarouselRing('carousel-ring-transform-perspective', 0),
+		makeCarouselRing('carousel-ring-mid-turn', -22.5),
+	].map((ring) => cropCard(ring, {x: 96, y: 0, width: 448, height: 480})),
 	matrix3dTunnel,
 ];
 
@@ -677,8 +706,13 @@ for (const composition of [
 	...ringsAndTunnel,
 	...groups,
 	...acceleratedGroups,
-	perspectiveParentVsTransform,
-	steepPlaneAtOrigin,
+	cropCard(perspectiveParentVsTransform, {
+		x: 224,
+		y: 96,
+		width: 400,
+		height: 288,
+	}),
+	cropCard(steepPlaneAtOrigin, {x: 96, y: 32, width: 128, height: 288}),
 	cropCard(tiltedCard, null),
 	...cards,
 ]) {
