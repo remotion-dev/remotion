@@ -20,12 +20,13 @@ import {StudioServerConnectionCtx} from '../../helpers/client-id';
 import {hasClipboardFigmaPayload} from '../../helpers/clipboard-figma';
 import {hasClipboardImage} from '../../helpers/clipboard-images';
 import {hasClipboardSvgMarkup} from '../../helpers/clipboard-svg';
-import {copyText} from '../../helpers/copy-text';
+import {copyText, copyWithExecCommand} from '../../helpers/copy-text';
 import type {EditorLayer} from '../../helpers/get-timeline-sequence-sort-key';
 import {
 	getClipboardSourceStatus,
 	projectEffectPropStatuses,
 } from '../../helpers/optimistic-effect-projection';
+import {getStudioKeyboardShortcuts} from '../../helpers/studio-runtime-config';
 import {
 	areKeyboardShortcutsDisabled,
 	useKeybinding,
@@ -45,11 +46,6 @@ import {
 	statusUnknownMessage,
 } from './clipboard-texts';
 import {deleteSelectedTimelineItems} from './delete-selected-timeline-item';
-import {
-	cutToClipboard,
-	isWritingCut,
-	waitForPendingCut,
-} from './effects-clipboard';
 import {getCurrentFrame} from './imperative-state';
 import {
 	getKeyframeClipboardDataFromSelections,
@@ -117,6 +113,8 @@ export const getEasingClipboardDataFromSelection = ({
 const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 	const calculateTimeline = useTimelineCalculator();
 	const keybindings = useKeybinding();
+	const cutShortcut = getStudioKeyboardShortcuts()?.cutEffects;
+	const shortcutsDisabled = areKeyboardShortcutsDisabled();
 	const {previewServerState} = useContext(StudioServerConnectionCtx);
 	const canSelect = useTimelineSelectionCanSelect();
 	const currentSelection = useCurrentTimelineSelectionStateAsRef();
@@ -144,7 +142,11 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 	const {take: takePlaybackRatePreview} = usePlaybackRatePreview();
 
 	useEffect(() => {
-		if (!canSelect || previewServerState.type !== 'connected') {
+		if (
+			!canSelect ||
+			shortcutsDisabled ||
+			previewServerState.type !== 'connected'
+		) {
 			return;
 		}
 
@@ -295,99 +297,115 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 			keepRegisteredWhenNotHighestContext: false,
 		});
 
-		const cut = keybindings.registerKeybinding({
-			event: 'keydown',
-			action: 'cutEffects',
-			callback: (e) => {
-				const propStatuses = propStatusesRef.current;
-				const cutEffects = getTimelineCut({
-					selectedItems: currentSelection.current.selectedItems,
-					layers: calculateTimeline({
-						sequences: sequencesRef.current,
-						overrideIdsToNodePaths: overrideIdToNodePathMappingsRef.current,
-					}).tracks,
-					getSourceStatus: (options) =>
-						getClipboardSourceStatus({...options, propStatuses}),
-				});
-				if (!cutEffects.canCut) {
-					const reason = getCutReasonText(cutEffects);
-					if (reason !== null) {
-						e.preventDefault();
-						if (!isWritingCut()) {
-							showNotification(reason, 3000);
-						}
-					}
-
-					return;
-				}
-
-				e.preventDefault();
-				cutToClipboard({
-					cut: cutEffects,
-					selectedItems: currentSelection.current.selectedItems,
-					deleteItems: () =>
-						deleteSelectedTimelineItems({
-							currentSelection,
-							selections: cutEffects.selectedItems,
-							tracks: calculateTimeline({
-								sequences: sequencesRef.current,
-								overrideIdsToNodePaths: overrideIdToNodePathMappingsRef.current,
-							}).tracks,
-							deleteKeyframes,
-							clientId,
-							confirm,
-							propStatuses,
-							timelinePosition: getCurrentFrame(),
-						}),
-				});
-			},
-			preventDefault: false,
-			triggerIfInputFieldFocused: false,
-			keepRegisteredWhenNotHighestContext: false,
-		});
-
-		const handlePaste = (e: ClipboardEvent) => {
+		const shouldIgnoreClipboardEvent = () => {
 			const {activeElement} = document;
-			if (
+			return (
 				getActiveStudioDialog() !== null ||
 				activeElement instanceof HTMLInputElement ||
-				activeElement instanceof HTMLTextAreaElement
-			) {
+				activeElement instanceof HTMLTextAreaElement ||
+				(activeElement instanceof HTMLElement &&
+					activeElement.isContentEditable)
+			);
+		};
+
+		const handleCut = (e: ClipboardEvent | KeyboardEvent) => {
+			if (!e.isTrusted || e.defaultPrevented || shouldIgnoreClipboardEvent()) {
 				return;
 			}
 
+			const propStatuses = propStatusesRef.current;
+			const {tracks} = calculateTimeline({
+				sequences: sequencesRef.current,
+				overrideIdsToNodePaths: overrideIdToNodePathMappingsRef.current,
+			});
+			const cut = getTimelineCut({
+				selectedItems: currentSelection.current.selectedItems,
+				layers: tracks,
+				getSourceStatus: (options) =>
+					getClipboardSourceStatus({...options, propStatuses}),
+			});
+			if (!cut.canCut) {
+				const reason = getCutReasonText(cut);
+				if (reason !== null) {
+					e.preventDefault();
+					showNotification(reason, 3000);
+				}
+
+				return;
+			}
+
+			e.preventDefault();
+			const onError = (err: unknown) =>
+				showNotification(getClipboardErrorText('cut', err), 2000);
+			try {
+				if ('clipboardData' in e) {
+					if (!e.clipboardData) {
+						return;
+					}
+
+					e.clipboardData.setData('text/plain', cut.text);
+					e.clipboardData.setData('text/html', cut.html);
+				} else {
+					// A remapped shortcut does not trigger the browser's cut event.
+					copyWithExecCommand(cut);
+				}
+
+				deleteSelectedTimelineItems({
+					currentSelection,
+					selections: cut.selectedItems,
+					tracks,
+					deleteKeyframes,
+					clientId,
+					confirm,
+					propStatuses,
+					timelinePosition: getCurrentFrame(),
+				})?.catch(onError);
+			} catch (err) {
+				onError(err);
+			}
+		};
+
+		const customCut = cutShortcut
+			? keybindings.registerKeybinding({
+					event: 'keydown',
+					action: 'cutEffects',
+					callback: handleCut,
+					preventDefault: false,
+					triggerIfInputFieldFocused: false,
+					keepRegisteredWhenNotHighestContext: false,
+				})
+			: null;
+
+		const handlePaste = (e: ClipboardEvent) => {
 			if (
+				shouldIgnoreClipboardEvent() ||
 				currentSelection.current.selectedItems.length === 0 ||
 				e.clipboardData === null ||
-				// A paste during a cut pastes the cut, not the old clipboard content.
-				(!isWritingCut() &&
-					(hasClipboardFigmaPayload(e.clipboardData) ||
-						hasClipboardImage(e.clipboardData) ||
-						hasClipboardSvgMarkup(e.clipboardData)))
+				hasClipboardFigmaPayload(e.clipboardData) ||
+				hasClipboardImage(e.clipboardData) ||
+				hasClipboardSvgMarkup(e.clipboardData)
 			) {
 				return;
 			}
 
 			e.preventDefault();
-			waitForPendingCut({
-				clipboard: {
-					text: e.clipboardData.getData('text/plain'),
-					html: e.clipboardData.getData('text/html'),
-				},
-				selectedItems: currentSelection.current.selectedItems,
-				getSelectedItems: () => currentSelection.current.selectedItems,
-			})
-				.then(({clipboard: {text, html}, selectedItems: itemsToPasteOnto}) => {
-					const propStatuses = propStatusesRef.current;
-					const sequences = sequencesRef.current;
-					const overrideIdToNodePathMappings =
-						overrideIdToNodePathMappingsRef.current;
-					const {tracks} = calculateTimeline({
-						sequences,
-						overrideIdsToNodePaths: overrideIdToNodePathMappings,
-					});
-					const selectedItems = withCurrentSourceKeys(itemsToPasteOnto, tracks);
-					const timelinePosition = getCurrentFrame();
+			const text = e.clipboardData.getData('text/plain');
+			const html = e.clipboardData.getData('text/html');
+			const propStatuses = propStatusesRef.current;
+			const sequences = sequencesRef.current;
+			const overrideIdToNodePathMappings =
+				overrideIdToNodePathMappingsRef.current;
+			const {tracks} = calculateTimeline({
+				sequences,
+				overrideIdsToNodePaths: overrideIdToNodePathMappings,
+			});
+			const selectedItems = withCurrentSourceKeys(
+				currentSelection.current.selectedItems,
+				tracks,
+			);
+			const timelinePosition = getCurrentFrame();
+			Promise.resolve()
+				.then(() => {
 					const keyframeResult = parseKeyframeClipboardDataResult(text);
 					if (keyframeResult.status !== 'invalid') {
 						if (keyframeResult.status === 'unsupported-version') {
@@ -732,13 +750,18 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 
 		// Reading ClipboardEvent data avoids the permission prompt caused by
 		// navigator.clipboard.read().
-		if (keybindings.isHighestContext && !areKeyboardShortcutsDisabled()) {
+		if (keybindings.isHighestContext) {
+			if (cutShortcut === undefined) {
+				document.addEventListener('cut', handleCut);
+			}
+
 			document.addEventListener('paste', handlePaste);
 		}
 
 		return () => {
 			copy.unregister();
-			cut.unregister();
+			customCut?.unregister();
+			document.removeEventListener('cut', handleCut);
 			document.removeEventListener('paste', handlePaste);
 		};
 	}, [
@@ -748,6 +771,8 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 		confirm,
 		currentSelection,
 		keybindings,
+		cutShortcut,
+		shortcutsDisabled,
 		overrideIdToNodePathMappingsRef,
 		propStatusesRef,
 		previewServerState,
