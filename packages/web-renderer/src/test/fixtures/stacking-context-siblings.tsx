@@ -908,3 +908,79 @@ export const nestedOrder = {
 	fps: 30,
 	durationInFrames: 12,
 } as const;
+
+const clipModes = [
+	'hidden',
+	'clip',
+	'hidden',
+	'hidden',
+	'auto',
+	'hidden scroll',
+	'clip visible',
+	'visible clip',
+] as const;
+
+const ClippedLayer = () => {
+	const frame = useCurrentFrame();
+	const behind = frame === 2;
+	const panel = (
+		<div
+			style={{
+				position: 'absolute',
+				left: 45,
+				top: 15,
+				width: 96,
+				height: 65,
+				backgroundColor: '#ef476f',
+				zIndex: behind ? 0 : 1,
+			}}
+		/>
+	);
+	return (
+		<AbsoluteFill style={{isolation: 'isolate', backgroundColor: '#152344'}}>
+			{behind ? panel : null}
+			<div
+				style={{
+					position: 'relative',
+					width: 114,
+					height: 63,
+					overflow: clipModes[frame],
+					scrollbarWidth: 'none',
+				}}
+			>
+				<div
+					style={{
+						position: 'absolute',
+						left: 16,
+						top: 33,
+						width: 123,
+						height: 40,
+						zIndex: behind ? -1 : 2,
+						backgroundColor: frame === 3 ? 'transparent' : '#ffcc48',
+					}}
+				>
+					<div
+						style={{
+							position: 'absolute',
+							left: 32,
+							top: 10,
+							width: 64,
+							height: 8,
+							backgroundColor: '#152344',
+						}}
+					/>
+				</div>
+			</div>
+			{behind ? null : panel}
+		</AbsoluteFill>
+	);
+};
+
+export const clippedLayer = {
+	component: ClippedLayer,
+	id: 'clipped-layer',
+	width: 144,
+	height: 81,
+	fps: 30,
+	durationInFrames: clipModes.length,
+} as const;

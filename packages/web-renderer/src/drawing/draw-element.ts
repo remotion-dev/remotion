@@ -38,6 +38,9 @@ import {transformDOMRect} from './transform-rect-with-matrix';
 
 export {prepareShadowBox} from './paint-shadow-box';
 
+const isTranslation = (m: DOMMatrix) =>
+	m.is2D && m.a === 1 && m.d === 1 && m.b === 0 && m.c === 0;
+
 const snapCanvasBox = (
 	box: DOMRect,
 	{a, b, c, d, e, f}: DOMMatrix,
@@ -954,12 +957,25 @@ export const drawElement = async ({
 			});
 		}
 
+		// Round in layout space before applying a translation, including
+		// scale(1) at the start of a zoom. A precomposed layer can have
+		// a local identity matrix while its parent projects the bitmap.
+		const snapCanvasFill =
+			hasCssTransform &&
+			element instanceof HTMLCanvasElement &&
+			!internalState.layoutRoot &&
+			scale === 1 &&
+			isTranslation(totalMatrix) &&
+			computedStyle.objectFit === 'fill' &&
+			computedStyle.objectPosition === '50% 50%' &&
+			isTranslation(context.getTransform());
 		await draw({
 			dimensions: rect,
 			computedStyle,
 			contextToDraw: context,
 			backdrop: null,
-			snapLayoutBox: hasCssTransform ? null : snapGradientBox,
+			snapLayoutBox:
+				!hasCssTransform || snapCanvasFill ? snapGradientBox : null,
 		});
 
 		finishBorderRadius();
@@ -1057,6 +1073,7 @@ export const drawElement = async ({
 
 	const applyOverflow = () =>
 		setOverflow({
+			fillClips: internalState.fillClips,
 			overflowClips: internalState.overflowClips,
 			ctx: context,
 			rect: overflowRect,
