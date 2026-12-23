@@ -206,6 +206,7 @@ const TransformedImageCrop = () => {
 			</AbsoluteFill>
 		);
 	}
+
 	return (
 		<AbsoluteFill style={{backgroundColor: 'white'}}>
 			<div
