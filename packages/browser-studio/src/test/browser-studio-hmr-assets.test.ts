@@ -75,8 +75,10 @@ test('downloads an update while the next one arrives', async () => {
 	manager.updateAssets(update('first'));
 
 	// Rspack can ask for an update in the microtasks after the script of the
-	// previous update ran. The load event of that script comes after these
-	// microtasks, and ends the wait for whichever update script is pending.
+	// previous update ran. The load event of that script fires in the same task,
+	// after these microtasks, and ends the wait for whichever update script is
+	// pending. Here, a task queued before the request stands in for it: the
+	// manifest must only be answered after it.
 	const order: string[] = [];
 	setTimeout(() => order.push('load event of the previous update script'));
 	const manifest = await Promise.resolve().then(() =>
