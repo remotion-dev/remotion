@@ -125,7 +125,6 @@ test('keyframes and easings of a known effect can be copied while its layer is u
 		output: undefined,
 		outputType: null,
 	};
-	// An effect that is declared in the same file has no import path.
 	getStatus(
 		'known-before',
 		{

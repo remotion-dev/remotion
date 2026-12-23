@@ -49,7 +49,6 @@ const toClipboardSource = ({
 	},
 });
 
-/** The copied payload, or the reason why nothing is copied. */
 const copy = ({
 	selections,
 	...source
@@ -79,7 +78,6 @@ const paste = ({
 		playheadFrame: timelinePosition,
 	});
 
-/** The props that are changed, or the reason why nothing is pasted. */
 const describePaste = (input: Parameters<typeof paste>[0]) => {
 	const result = paste(input);
 	if (!result.canPaste) return result.reason;
@@ -1051,7 +1049,6 @@ test('pasting an easing targets every selected easing and names why there is non
 		'mixed-selection',
 	);
 
-	// Keyframes and easings cannot be cut.
 	expect(
 		getTimelineCut({
 			...toClipboardSource(input),
@@ -1059,7 +1056,6 @@ test('pasting an easing targets every selected easing and names why there is non
 		}),
 	).toEqual({canCut: false, reason: 'nothing-selected'});
 
-	// The layer is still being saved.
 	const unknown = {...input, propStatuses: {}};
 	const onlyEffectsKnown = {
 		...toClipboardSource(input),
@@ -1104,8 +1100,6 @@ test('pasting an easing targets every selected easing and names why there is non
 		);
 	}
 
-	// The last known status of an effect that has no import path. Keyframes are
-	// not pasted onto it, and the effect is not copied, until the layer is known.
 	const lastKnown = {
 		...onlyEffectsKnown,
 		getSourceStatus: () => ({
@@ -1147,7 +1141,6 @@ test('pasting an easing targets every selected easing and names why there is non
 		}),
 	).toMatchObject({type: 'effects', reason: 'source-unknown'});
 
-	// The key of the source changes with the effects, the selection keeps its key.
 	const outdated: SequenceNodePathInfo = {
 		...layerPath,
 		sequenceSubscriptionKey: {...nodePath, effectKeys: [['0', 'amount']]},
@@ -1293,7 +1286,6 @@ test('says why keyframes cannot be pasted, and pastes once per run of the clock'
 			payload: {...input.payload, fieldType: 'color'},
 		}),
 	).toBe('incompatible');
-	// The second run would write another value to the same frame.
 	expect(
 		getReason([prop('volume')], {
 			payload: {

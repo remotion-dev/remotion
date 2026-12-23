@@ -17,7 +17,6 @@ test('the context for agents names the prop, the frames and the frames of a call
 		numberOfSequencesWithThisNodePath: 1,
 		supportsEffects: true,
 	};
-	// The second pass of a loop shows the keyframes again, 20 frames later.
 	const callback = () => [
 		{from: 0, end: 20, source: 0, rate: 1, clockSegment: 0},
 		{from: 20, end: 40, source: 0, rate: 1, clockSegment: 1},

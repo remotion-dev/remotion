@@ -32,7 +32,6 @@ type EffectPropChange = Extract<
 	{canPaste: true}
 >['changes'][number];
 
-/** By default, `getNodeProps()` only lists the params that are written in the source. */
 export const readUnwrittenParamStatus = ({
 	source,
 	layer: {sequence},

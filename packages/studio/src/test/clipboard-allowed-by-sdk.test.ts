@@ -590,7 +590,6 @@ test('the codemods accept every copy, cut and paste that the SDK allows', () => 
 	}
 }, 60_000);
 
-/** The rows of the timeline that a layer has, with the keyframes on them. */
 const getRows = (project: CodemodProject, {layers}: {layers: EditorLayer[]}) =>
 	layers.flatMap((layer) => {
 		const nodePathInfo = layer.nodePathInfo!;
@@ -723,7 +722,6 @@ test('the codemods accept every copy and paste of keyframes and easings that the
 								random.pick(animatedTarget.easings),
 								random.pick(random.pick(animated).easings),
 							],
-							// The keyframe after this easing was removed.
 							[
 								{
 									...animatedTarget.easings[0],
@@ -789,7 +787,6 @@ test('the codemods accept every copy and paste of keyframes and easings that the
 					({displayFrame}) => displayFrame,
 				);
 				const first = after.frames.indexOf(frames[0]);
-				// Nothing is left between the pasted keyframes.
 				expect(
 					after.frames.slice(first, first + frames.length),
 					context,

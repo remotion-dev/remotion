@@ -50,7 +50,6 @@ export const callPasteKeyframes = ({
 	>['current'];
 	clientId: string;
 }): Promise<void> => {
-	// Every change belongs to the same prop.
 	const {
 		nodePathInfo,
 		key: fieldKey,
@@ -310,7 +309,6 @@ export const callPasteKeyframes = ({
 					callbackRanges: callbackRanges.length > 0 ? callbackRanges : null,
 					keyframeDisplayOffset,
 					keyframePlaybackRate,
-					// The request also has an easing between two ranges, which is not read.
 					easing: changes.flatMap(({operation}, index) =>
 						index === 0
 							? operation.easing

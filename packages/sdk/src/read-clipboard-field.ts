@@ -16,7 +16,6 @@ import {getEditorPropStatuses} from './prop-statuses';
 import type {EditorSelectionItem} from './selection';
 import {getLayerPropStatus} from './sequence-prop-clipboard';
 
-/** The prop of the layer or the param of the effect that a selection item belongs to. */
 export const readClipboardField = (
 	source: ClipboardSource,
 	selection: Exclude<EditorSelectionItem, {type: 'guide'}>,

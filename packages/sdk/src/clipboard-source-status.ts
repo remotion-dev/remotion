@@ -102,8 +102,6 @@ export const isClipboardSourceUnknown = (
 			return status.props === null || status.effects[effectIndex] === null;
 		}
 
-		// Such an effect is only the last known one until the layer is known.
-		// Its keyframes and easings can still be read.
 		return (
 			status.props === null && effect.canUpdate && effect.importPath === null
 		);

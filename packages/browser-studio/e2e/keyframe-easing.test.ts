@@ -1059,7 +1059,6 @@ export const Layers: React.FC = () => {
 			}
 		}).observe(element, {childList: true, subtree: true});
 	});
-	// Everything that Studio said since the last check.
 	const expectNotices = async (notices: string[]) => {
 		await expect
 			.poll(() =>
@@ -1073,7 +1072,6 @@ export const Layers: React.FC = () => {
 		});
 	};
 
-	// New edits are only written after releaseSaves().
 	const holdSaves = () =>
 		body.evaluate(() => {
 			const studioWindow = window as typeof window & {
@@ -1116,7 +1114,6 @@ export const Layers: React.FC = () => {
 	const keyframePayload = `{"type":"keyframe","version":1,"remotionClipboard":"keyframe","fieldType":"number","field":{"type":"sequence","fieldKey":"style.opacity"},"keyframes":[{"frameOffset":0,"value":0.5},{"frameOffset":40,"value":1}],"easing":[${easeInJson}]}`;
 	const easingPayload = `{"type":"easing","version":1,"remotionClipboard":"easing","easing":${easeInJson}}`;
 	const springPayload = `{"type":"easing","version":1,"remotionClipboard":"easing","easing":${springJson}}`;
-	// As if the text was copied together with an effect that was cut.
 	const cutEffect = `<span data-remotion-effects-clipboard="${encodeURIComponent(
 		JSON.stringify({
 			envelopeVersion: 1,
@@ -1136,7 +1133,6 @@ export const Layers: React.FC = () => {
 			originalEffectIndices: [],
 		}),
 	)}">1 Remotion effect</span>`;
-	// The keyframes of the effect param, the scale and the opacity.
 	const rows = ['20 100', '20 100', '20 60 100'];
 
 	await expand('track properties');
@@ -1205,7 +1201,6 @@ export const Layers: React.FC = () => {
 		target = null;
 		await expectSource();
 		await expectRows(rows);
-		// The easing is still selected, but its prop has no keyframes any more.
 		await press('c');
 		await write({'text/plain': easingPayload});
 		await press('v');
@@ -1272,7 +1267,6 @@ export const Layers: React.FC = () => {
 		const effectPayload = `{"type":"keyframe","version":1,"remotionClipboard":"keyframe","fieldType":"number","field":{"type":"effect","fieldKey":"amount"},"keyframes":[{"frameOffset":0,"value":0},{"frameOffset":80,"value":0.4}],"easing":[${springJson}]}`;
 		await expectClipboard(effectPayload);
 		await clip('Effects').click();
-		// The text decides, although the effect could be pasted.
 		await write({'text/plain': effectPayload, 'text/html': cutEffect});
 		await press('v');
 		await write({

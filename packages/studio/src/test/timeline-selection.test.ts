@@ -151,7 +151,6 @@ beforeEach(() => {
 	Internals.OptimisticEffects.clear();
 });
 
-// Other files use the same node paths.
 afterEach(() => Internals.OptimisticEffects.clear());
 
 const {
@@ -785,7 +784,6 @@ test('keyframes are not pasted while a layer is still being saved, but onto an e
 		changes: [{effectIndex: 0, key: 'amount', schema: {amount}}],
 	});
 
-	// Nothing is keyframed yet on the added effect, the layer itself is unknown.
 	const easing = {
 		type: 'easing',
 		fromFrame: 0,

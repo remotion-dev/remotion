@@ -168,7 +168,6 @@ export const Video = () => (
     button.getAttribute("aria-label"),
   );
   const inspectedFrames: (string | null | undefined)[] = [];
-  // The shortcuts of the timeline need the focus and no selected text.
   const input = document.createElement("input");
   const text = document.createElement("p");
   text.textContent = "Some text";

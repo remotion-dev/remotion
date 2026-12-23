@@ -504,7 +504,6 @@ test("keyframes are pasted at the playhead onto a layer, a prop and an effect", 
   );
   expect(project.file().match(/= useCurrentFrame\(\)/g)?.length).toBe(2);
 
-  // The keyframe at 32 is in the range of the pasted ones.
   await project.actions.pasteOntoItems(
     [project.keyframe("Target", null, 0)],
     clipboard,
@@ -578,7 +577,6 @@ test("keyframes and easings that cannot be copied or pasted change nothing", asy
     project.easing("Source", null, 0, 10, 20),
     project.easing("Source", null, 1, 20, 40),
   ]);
-  // The keyframes of the easing were removed.
   await project.actions.copyItems([project.easing("Source", null, 5, 80, 90)]);
   await project.actions.cutItems(
     [project.keyframe("Source", null, 10)],

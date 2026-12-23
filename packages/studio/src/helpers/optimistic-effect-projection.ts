@@ -313,8 +313,7 @@ export const getClipboardSourceStatus = ({
 	return {
 		canUpdate: true,
 		props: source ? source.props : null,
-		// Without a source, the projection invents effects. They have no import path
-		// and no keyframes, other effects are the last known ones.
+		// Without a source, the projection invents effects without an import path.
 		effects: source
 			? projected.effects
 			: projected.effects.map((effect) =>

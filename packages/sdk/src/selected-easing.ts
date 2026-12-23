@@ -33,7 +33,6 @@ export type SelectedEasingUpdate = {
 	| {readonly type: 'effect'; readonly effectIndex: number}
 );
 
-/** The easing that is selected, or why it cannot be read or changed. */
 export const getSelectedEasing = (
 	source: ClipboardSource,
 	selection: EasingSelection,
