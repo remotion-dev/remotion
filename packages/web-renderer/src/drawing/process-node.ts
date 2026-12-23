@@ -29,7 +29,7 @@ import {
 } from './draw-backdrop-filter';
 import {drawDepthShear} from './draw-depth-shear';
 import {canSnapCover, drawDomElement} from './draw-dom-element';
-import {drawElement, prepareShadowBox} from './draw-element';
+import {drawElement, getBackdropClip, prepareShadowBox} from './draw-element';
 import {drawPerspectiveFill} from './draw-perspective-fill';
 import type {DrawFn} from './drawn-fn';
 import {getFilterOrigin, getSvgFilterZoom} from './filter-coordinates';
@@ -2107,7 +2107,28 @@ export const processNode = async ({
 						parentRect,
 						internalState.layoutTranslation,
 					);
+					// The foreground canvas can extend beyond a clipping ancestor.
+					// Mirror the blur at its visible edge, keeping the full rounded box.
+					const root = internalState.backdropRoot;
+					const clipToRoot = root?.element.contains(element)
+						? getBackdropClip(root)
+						: null;
+					let sample = box;
+					if (clipToRoot) {
+						sample = clipToRoot(
+							new DOMRect(
+								box.x + parentRect.left,
+								box.y + parentRect.top,
+								box.width,
+								box.height,
+							),
+						);
+						sample.x -= parentRect.left;
+						sample.y -= parentRect.top;
+					}
+
 					painted = await drawColorFilteredBlur({
+						sample,
 						context,
 						foreground: tempContext,
 						box,

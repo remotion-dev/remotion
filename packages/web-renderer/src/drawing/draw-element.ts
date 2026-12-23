@@ -222,6 +222,46 @@ const nestedBounds = ({
 	};
 };
 
+export const getBackdropClip = (
+	backdropRoot: NonNullable<InternalState['backdropRoot']>,
+) => {
+	const root = backdropRoot.element;
+	const style = getComputedStyle(root);
+	const clipBoth = style.overflow === 'hidden' || hasScrollableOverflow(style);
+	const clipX = clipBoth || style.overflowX === 'clip';
+	const clipY = clipBoth || style.overflowY === 'clip';
+	if (!clipX && !clipY) return null;
+	const {box: clipBoxType, margin} = parseOverflowClipMargin(
+		style,
+		style.overflow,
+	);
+	const edge = getBoxBasedOnBackgroundClip(
+		root.getBoundingClientRect(),
+		style,
+		clipBoxType,
+		1,
+	);
+	const clip = backdropRoot.snapClip(
+		new DOMRect(
+			edge.left - margin,
+			edge.top - margin,
+			edge.width + 2 * margin,
+			edge.height + 2 * margin,
+		),
+	);
+
+	return (viewport: DOMRect) =>
+		getNarrowerRect({
+			firstRect: viewport,
+			secondRect: new DOMRect(
+				clipX ? clip.left : viewport.left,
+				clipY ? clip.top : viewport.top,
+				clipX ? clip.width : viewport.width,
+				clipY ? clip.height : viewport.height,
+			),
+		});
+};
+
 export const drawElement = async ({
 	encloseCanvas,
 	inlineFragments,
@@ -478,31 +518,8 @@ export const drawElement = async ({
 			!colorFilter &&
 			(totalMatrix.a === 0 || totalMatrix.b === 0)
 		) {
-			const style = getComputedStyle(root);
-			const clipBoth =
-				style.overflow === 'hidden' || hasScrollableOverflow(style);
-			const clipX = clipBoth || style.overflowX === 'clip';
-			const clipY = clipBoth || style.overflowY === 'clip';
-			if (clipX || clipY) {
-				const {box: clipBoxType, margin} = parseOverflowClipMargin(
-					style,
-					style.overflow,
-				);
-				const edge = getBoxBasedOnBackgroundClip(
-					root.getBoundingClientRect(),
-					style,
-					clipBoxType,
-					1,
-				);
-				const clip = backdropRoot.snapClip(
-					new DOMRect(
-						edge.left - margin,
-						edge.top - margin,
-						edge.width + 2 * margin,
-						edge.height + 2 * margin,
-					),
-				);
-
+			const clipToRoot = getBackdropClip(backdropRoot);
+			if (clipToRoot) {
 				// The scaled panel already includes the scale about the parent origin.
 				const matrix = scaledBackdrop
 					? new DOMMatrix().translate(
@@ -516,15 +533,7 @@ export const drawElement = async ({
 					viewport.y = Math.round(viewport.y * scale) / scale;
 				}
 
-				const intersection = getNarrowerRect({
-					firstRect: viewport,
-					secondRect: new DOMRect(
-						clipX ? clip.left : viewport.left,
-						clipY ? clip.top : viewport.top,
-						clipX ? clip.width : viewport.width,
-						clipY ? clip.height : viewport.height,
-					),
-				});
+				const intersection = clipToRoot(viewport);
 				if (intersection.width > 0 && intersection.height > 0) {
 					sample = transformDOMRect({
 						rect: intersection,

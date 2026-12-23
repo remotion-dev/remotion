@@ -872,6 +872,7 @@ export const drawColorFilteredBlur = async ({
 	context,
 	foreground,
 	box,
+	sample,
 	ownerDocument,
 	filter,
 	blur,
@@ -881,14 +882,16 @@ export const drawColorFilteredBlur = async ({
 	context: OffscreenCanvasRenderingContext2D;
 	foreground: OffscreenCanvasRenderingContext2D;
 	box: DOMRect;
+	sample: DOMRect;
 	ownerDocument: Document;
 	filter: string;
 	blur: string;
 	radius: number;
 	internalState: InternalState;
 }) => {
-	const left = Math.max(0, box.left);
-	const top = Math.max(0, box.top);
+	if (sample.width <= 0 || sample.height <= 0) return false;
+	const left = Math.max(0, sample.left);
+	const top = Math.max(0, sample.top);
 	const options = {
 		ownerDocument,
 		scale: 1,
@@ -910,8 +913,8 @@ export const drawColorFilteredBlur = async ({
 		roundedBox: radius > 0 ? box : null,
 		left,
 		top,
-		width: Math.min(context.canvas.width, box.right) - left,
-		height: Math.min(context.canvas.height, box.bottom) - top,
+		width: Math.min(context.canvas.width, sample.right) - left,
+		height: Math.min(context.canvas.height, sample.bottom) - top,
 	});
 	if (!blurred) return false;
 	// Use the same sRGB matrix on the foreground. Canvas brightness

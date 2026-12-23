@@ -284,6 +284,30 @@ const ColorOverBlur = ({contrast}: {readonly contrast: boolean}) => (
 const FilteredBlur = () => <ColorOverBlur contrast={false} />;
 const ContrastedBlur = () => <ColorOverBlur contrast />;
 
+const OverflowBlur = ({overflow}: {readonly overflow: 'hidden' | 'clip'}) => (
+	<div style={{position: 'absolute', inset: 0, background: 'black'}}>
+		<div
+			style={{
+				position: 'absolute',
+				inset: 12,
+				overflow,
+				backdropFilter: 'blur(2px)',
+			}}
+		>
+			<div style={{position: 'absolute', inset: 0, background: 'white'}} />
+			<div
+				style={{
+					position: 'absolute',
+					inset: '4px -12px 4px 12px',
+					backdropFilter: 'blur(6px)',
+					filter: 'brightness(0.5)',
+				}}
+			/>
+		</div>
+	</div>
+);
+const HiddenBlur = () => <OverflowBlur overflow="hidden" />;
+const ClipBlur = () => <OverflowBlur overflow="clip" />;
 const HiddenPanel = () => (
 	<>
 		<style>
@@ -528,6 +552,8 @@ test.runIf(server.browser === 'chromium')(
 				...[
 					FilteredBlur,
 					ContrastedBlur,
+					HiddenBlur,
+					ClipBlur,
 					TranslatedPanel,
 					HiddenPanel,
 					RoundedPanel,
