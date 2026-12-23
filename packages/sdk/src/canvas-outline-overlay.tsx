@@ -9,7 +9,7 @@ import React, {
 	useRef,
 	useState,
 } from 'react';
-import {Internals, type TSequence} from 'remotion';
+import {Internals, type RuntimeValueStore, type TSequence} from 'remotion';
 import {startCanvasLayerDrag} from './canvas-layer-drag';
 import {
 	getCanvasLayerMove,
@@ -31,13 +31,11 @@ import {scaleCanvasOutline} from './outline-geometry';
 import {isPointerInsideSelectedCanvasOutline} from './outline-interaction';
 import type {CanvasOutlineSnapPoint} from './outline-snap';
 import {
-	getCanvasActiveOutlineTargets,
 	getCanvasOutlineActivity,
 	getCanvasOutlineLayoutTargets,
 	getCanvasSelectableOutlines,
 	getEditorSelectedSequenceKeys,
 	getEditorSequenceKeysContainingSelection,
-	getCanvasVisibleOutlineTargets,
 	type CanvasOutlineLayoutTarget,
 	type CanvasSelectableOutline,
 } from './outline-targets';
@@ -53,8 +51,7 @@ import type {
 	EditorSequencePropStatusResolver,
 } from './sequence-props-change';
 import {timelineSequenceNodePathToKey} from './timeline-sequence-node-path-to-key';
-import {useCanvasOutlines} from './use-canvas-outlines';
-import {useEditorRuntimeValueSnapshots} from './use-runtime-value-snapshots';
+import {useActiveCanvasOutlines} from './use-canvas-outlines';
 import {useSyncExternalStore} from './use-sync-external-store';
 
 const OUTLINE_COLOR = '#0b84f3';
@@ -307,7 +304,6 @@ const ActiveCanvasOutlines = React.memo(
 		readonly editing: OverlayEditing;
 		readonly measuredRef: React.MutableRefObject<MeasuredOutlines>;
 	}) => {
-		const frame = Internals.Timeline.useTimelinePosition();
 		const {selectedItems} = useEditorSelection(controller.selection);
 		const hover = useEditorHover(controller.hover);
 		const {getDragOverrides} = useContext(
@@ -323,52 +319,23 @@ const ActiveCanvasOutlines = React.memo(
 		);
 		const hoveredTimelineNodePathKey =
 			hover?.source === 'timeline' ? hover.nodePathKey : null;
-		const activeLayers = useMemo(
-			() =>
-				getCanvasActiveOutlineTargets({
-					targets: selectableOutlines,
-					selectedSequenceKeys,
-					sequenceKeysContainingSelection,
-					hoveredNodePathKey: hoveredTimelineNodePathKey,
-					measureAll,
-				}),
-			[
-				hoveredTimelineNodePathKey,
-				measureAll,
-				selectableOutlines,
-				selectedSequenceKeys,
-				sequenceKeysContainingSelection,
-			],
-		);
-		// Subscribe before filtering by the playback frame to avoid resubscribing
-		// every frame when sequences enter or leave the composition.
-		const runtimeControls = useMemo(
-			() =>
-				activeLayers.flatMap(({sequence}) =>
-					sequence.controls ? [sequence.controls] : [],
-				),
-			[activeLayers],
-		);
-		const runtimeSnapshots = useEditorRuntimeValueSnapshots(runtimeControls);
-		const valuesByStore = useMemo(
-			() =>
-				new Map(
-					runtimeControls.map((controls, index) => [
-						controls.runtimeValues,
-						runtimeSnapshots[index],
-					]),
-				),
-			[runtimeControls, runtimeSnapshots],
-		);
 		// Optimistic values move and crop the elements; deriving the targets from them
 		// re-measures the outlines after each preview.
-		const targets = useMemo(
-			() =>
+		const getTargets = useCallback(
+			({
+				selectableOutlines: visibleOutlines,
+				runtimeValuesByStore: valuesByStore,
+				timelinePosition: frame,
+			}: {
+				readonly selectableOutlines: readonly CanvasSelectableOutline[];
+				readonly runtimeValuesByStore: ReadonlyMap<
+					RuntimeValueStore,
+					Readonly<Record<string, unknown>>
+				>;
+				readonly timelinePosition: number;
+			}) =>
 				getCanvasOutlineLayoutTargets({
-					selectableOutlines: getCanvasVisibleOutlineTargets({
-						targets: activeLayers,
-						timelinePosition: frame,
-					}),
+					selectableOutlines: visibleOutlines,
 					selectedSequenceKeys,
 					sequenceKeysContainingSelection,
 					targetKey: null,
@@ -408,20 +375,21 @@ const ActiveCanvasOutlines = React.memo(
 						}),
 					};
 				}),
-			[
-				activeLayers,
-				frame,
-				getDragOverrides,
+			[getDragOverrides, selectedSequenceKeys, sequenceKeysContainingSelection],
+		);
+		const {targets, outlinesForRendering, outlinesByKey, targetsByKey} =
+			useActiveCanvasOutlines({
+				contentRoot,
+				selectableOutlines,
+				sequences,
 				selectedSequenceKeys,
 				sequenceKeysContainingSelection,
-				valuesByStore,
-			],
-		);
-		const {outlinesForRendering, outlinesByKey, targetsByKey} =
-			useCanvasOutlines({
-				contentRoot,
-				targets,
-				sequences,
+				hoveredTimelineNodePathKey,
+				measureAll,
+				// Without prop statuses, the crop of every active layer comes from its
+				// runtime values.
+				runtimeValueLayers: 'active',
+				getTargets,
 				hoverController: controller.hover,
 				freezeOrder: dragging,
 			});

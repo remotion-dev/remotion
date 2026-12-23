@@ -35,7 +35,7 @@ export type {
 	CanvasOutlineOrderTarget,
 	CanvasOutlineSequenceParent,
 } from './outline-order';
-export {useCanvasOutlines} from './use-canvas-outlines';
+export {useActiveCanvasOutlines} from './use-canvas-outlines';
 export type {CanvasOutlineRenderTarget} from './use-canvas-outlines';
 export {CanvasOutlinePolygon} from './canvas-outline-polygon';
 export type {CanvasOutlinePolygonProps} from './canvas-outline-polygon';
@@ -83,9 +83,21 @@ export {
 } from './pointer-session';
 export type {PointerSessionEndReason} from './pointer-session';
 export {
+	parseCssRotationToDegrees,
+	parseCssRotationToEuler,
 	parseRotationToEuler,
 	serializeRotationFromEuler,
 } from './rotation-value';
+export {getLinkedScale} from './linked-scale';
+export {
+	axisValueToUv,
+	parsedTransformOriginToPercent,
+	parsedTransformOriginToUv,
+	parseTransformOrigin,
+	parseTransformOriginZ,
+	serializeTransformOrigin,
+	transformOriginPercentToUv,
+} from './transform-origin-value';
 export {
 	getKeyframeAtDisplayFrameInRanges,
 	getKeyframeDisplayOffset,

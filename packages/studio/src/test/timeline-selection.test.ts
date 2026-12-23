@@ -125,11 +125,6 @@ import {
 	getTimelineSequenceLeftEdgeDragValues,
 } from '../components/Timeline/TimelineSequenceRightEdgeDragHandle';
 import {
-	parsedTransformOriginToUv,
-	parseTransformOrigin,
-	serializeTransformOrigin,
-} from '../components/Timeline/transform-origin-utils';
-import {
 	getEasingSelections,
 	getSelectedEasingUpdate,
 	getSelectedEasingUpdates,
@@ -4727,35 +4722,6 @@ test('UV handle pointer position maps back to UV coordinates', () => {
 
 	expect(result[0]).toBeCloseTo(uv[0], 5);
 	expect(result[1]).toBeCloseTo(uv[1], 5);
-});
-
-test('Transform origin parser supports keywords, percentages, px and z', () => {
-	const keyword = parseTransformOrigin('left bottom');
-	expect(keyword).not.toBeNull();
-	expect(
-		parsedTransformOriginToUv({
-			parsed: keyword!,
-			width: 200,
-			height: 100,
-		}),
-	).toEqual([0, 1]);
-
-	const px = parseTransformOrigin('100px 25% 10px');
-	expect(px).not.toBeNull();
-	expect(
-		parsedTransformOriginToUv({
-			parsed: px!,
-			width: 200,
-			height: 100,
-		}),
-	).toEqual([0.5, 0.25]);
-	expect(serializeTransformOrigin({uv: [0.5, 0.25], z: px!.z})).toBe(
-		'50% 25% 10px',
-	);
-});
-
-test('Transform origin parser rejects unsupported calc values', () => {
-	expect(parseTransformOrigin('calc(50% + 10px) 50%')).toBeNull();
 });
 
 test('Transform origin compensation supports 2D and 3D rotation', () => {

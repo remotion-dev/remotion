@@ -1,4 +1,5 @@
 import {useEffect, useLayoutEffect, useMemo, useRef} from 'react';
+import {Internals, type RuntimeValueStore} from 'remotion';
 import type {SequenceNodePathInfo} from './get-timeline-sequence-sort-key';
 import type {EditorHoverController} from './hover';
 import {useEditorHover} from './hover';
@@ -8,8 +9,14 @@ import type {
 	CanvasOutlineSequenceParent,
 } from './outline-order';
 import {orderCanvasOutlinesForRendering} from './outline-order';
+import {
+	getCanvasActiveOutlineTargets,
+	getCanvasVisibleOutlineTargets,
+	type CanvasSelectableOutline,
+} from './outline-targets';
 import {timelineSequenceNodePathToKey} from './timeline-sequence-node-path-to-key';
 import {useCanvasOutlineMeasurements} from './use-canvas-outline-measurements';
+import {useEditorRuntimeValueSnapshots} from './use-runtime-value-snapshots';
 
 export type CanvasOutlineRenderTarget = Omit<
 	CanvasOutlineTarget,
@@ -178,4 +185,140 @@ export const useCanvasOutlines = <Target extends CanvasOutlineRenderTarget>({
 		targetsByKey,
 		hoveredNodePathKey,
 	};
+};
+
+/** Picks, measures and orders the outlines of the layers that are active at the current frame. */
+export const useActiveCanvasOutlines = <
+	Target extends CanvasOutlineRenderTarget,
+>({
+	contentRoot,
+	selectableOutlines,
+	sequences,
+	selectedSequenceKeys,
+	sequenceKeysContainingSelection,
+	hoveredTimelineNodePathKey,
+	measureAll,
+	runtimeValueLayers,
+	getTargets,
+	hoverController,
+	freezeOrder,
+}: {
+	readonly contentRoot: HTMLElement;
+	readonly selectableOutlines: readonly CanvasSelectableOutline[];
+	readonly sequences: readonly CanvasOutlineSequenceParent[];
+	readonly selectedSequenceKeys: ReadonlySet<string>;
+	readonly sequenceKeysContainingSelection: ReadonlySet<string>;
+	readonly hoveredTimelineNodePathKey: string | null;
+	readonly measureAll: boolean;
+	/** Which active layers' runtime values are read for the targets. */
+	readonly runtimeValueLayers: 'active' | 'selected';
+	readonly getTargets: (options: {
+		readonly selectableOutlines: readonly CanvasSelectableOutline[];
+		readonly runtimeValuesByStore: ReadonlyMap<
+			RuntimeValueStore,
+			Readonly<Record<string, unknown>>
+		>;
+		readonly timelinePosition: number;
+	}) => readonly Target[];
+	readonly hoverController: EditorHoverController;
+	readonly freezeOrder: boolean;
+}) => {
+	const timelinePosition = Internals.Timeline.useTimelinePosition();
+	const activeOutlineCandidates = useMemo(
+		() =>
+			getCanvasActiveOutlineTargets({
+				targets: selectableOutlines,
+				selectedSequenceKeys,
+				sequenceKeysContainingSelection,
+				hoveredNodePathKey: hoveredTimelineNodePathKey,
+				measureAll,
+			}),
+		[
+			hoveredTimelineNodePathKey,
+			measureAll,
+			selectableOutlines,
+			selectedSequenceKeys,
+			sequenceKeysContainingSelection,
+		],
+	);
+	const selectableOutlinesForLayout = useMemo(
+		() =>
+			// A selected instance outside the current frame must not activate its
+			// visible siblings. Recheck only the cached active sources after visibility.
+			getCanvasActiveOutlineTargets({
+				targets: getCanvasVisibleOutlineTargets({
+					targets: activeOutlineCandidates,
+					timelinePosition,
+				}),
+				selectedSequenceKeys,
+				sequenceKeysContainingSelection,
+				hoveredNodePathKey: hoveredTimelineNodePathKey,
+				measureAll,
+			}),
+		[
+			activeOutlineCandidates,
+			hoveredTimelineNodePathKey,
+			measureAll,
+			selectedSequenceKeys,
+			sequenceKeysContainingSelection,
+			timelinePosition,
+		],
+	);
+	const outlineRuntimeControls = useMemo(() => {
+		// Keep subscriptions stable while the playhead moves in and out of a layer.
+		return activeOutlineCandidates.flatMap(({key, sequence}) => {
+			if (
+				runtimeValueLayers === 'selected' &&
+				!selectedSequenceKeys.has(key) &&
+				!sequenceKeysContainingSelection.has(key)
+			) {
+				return [];
+			}
+
+			return sequence.controls ? [sequence.controls] : [];
+		});
+	}, [
+		activeOutlineCandidates,
+		runtimeValueLayers,
+		selectedSequenceKeys,
+		sequenceKeysContainingSelection,
+	]);
+	const outlineRuntimeSnapshots = useEditorRuntimeValueSnapshots(
+		outlineRuntimeControls,
+	);
+	const outlineRuntimeValuesByStore = useMemo(
+		() =>
+			new Map(
+				outlineRuntimeControls.map((controls, index) => [
+					controls.runtimeValues,
+					outlineRuntimeSnapshots[index],
+				]),
+			),
+		[outlineRuntimeControls, outlineRuntimeSnapshots],
+	);
+
+	const targets = useMemo(
+		() =>
+			getTargets({
+				selectableOutlines: selectableOutlinesForLayout,
+				runtimeValuesByStore: outlineRuntimeValuesByStore,
+				timelinePosition,
+			}),
+		[
+			getTargets,
+			outlineRuntimeValuesByStore,
+			selectableOutlinesForLayout,
+			timelinePosition,
+		],
+	);
+
+	const outlines = useCanvasOutlines({
+		contentRoot,
+		targets,
+		sequences,
+		hoverController,
+		freezeOrder,
+	});
+
+	return {targets, ...outlines};
 };
