@@ -9,7 +9,6 @@ import {
 import type {
 	SaveSequencePropEdit,
 	SaveSequencePropsRequest,
-	SaveSequencePropsResponse,
 	SaveSequencePropsResult,
 } from '@remotion/studio-shared';
 import {getAllSchemaKeys, getAssetSchemaKeys} from '@remotion/studio-shared';
@@ -141,7 +140,7 @@ export const saveSequencePropsInProject = ({
 				filePath: string,
 				original: SequenceNodePath,
 			) => SequenceNodePath,
-		): SaveSequencePropsResponse => {
+		) => {
 			const results: SaveSequencePropsResult[] = getStatusTargets(request).map(
 				(target) => {
 					const absolutePath = findProjectFile({
@@ -164,7 +163,7 @@ export const saveSequencePropsInProject = ({
 					};
 				},
 			);
-			return {canUpdate: true, results};
+			return {canUpdate: true as const, results};
 		},
 	};
 };

@@ -41,6 +41,7 @@ const keyframed: CanUpdateSequencePropStatusKeyframed = {
 	clamping: {left: 'extend', right: 'extend'},
 	posterize: undefined,
 	output: undefined,
+	outputType: null,
 };
 
 const getDeletions = ({
@@ -149,9 +150,9 @@ test.each<{
 		],
 	},
 	{
-		name: 'a keyframe that the source does not have any more',
-		options: {frames: [12]},
-		expected: [[null, 12, 15]],
+		name: 'only the selected keyframes that the source still has',
+		options: {frames: [12, 20]},
+		expected: [[null, 20, 15]],
 	},
 	{
 		name: 'a keyframe of a prop that is not keyframed any more',
@@ -163,10 +164,74 @@ test.each<{
 				keyframeDisplayOffsetAdjustment: null,
 			},
 		},
-		expected: [[null, 10, null]],
+		expected: [],
 	},
 ])('deletes $name', ({options, expected}) => {
 	expect(getDeletions(options)).toEqual(expected);
+});
+
+// The last keyframes of a color leave the color at the playhead.
+test.each<{
+	name: string;
+	values: readonly string[];
+	playheadFrame: number;
+	expected: string;
+}>([
+	{
+		name: 'on a keyframe as it is written',
+		values: ['#f00', '#00f'],
+		playheadFrame: 10,
+		expected: '#f00',
+	},
+	{
+		name: 'before the first keyframe as it is written',
+		values: ['#f00', '#00f'],
+		playheadFrame: 0,
+		expected: '#f00',
+	},
+	{
+		name: 'after the last keyframe as it is written',
+		values: ['#f00', 'blue'],
+		playheadFrame: 30,
+		expected: 'blue',
+	},
+	{
+		name: 'between opaque hex keyframes as hex',
+		values: ['#f00', '#0000ff'],
+		playheadFrame: 15,
+		expected: '#800080',
+	},
+	{
+		name: 'between hex keyframes with an opaque alpha as hex',
+		values: ['#f00f', '#0000ffff'],
+		playheadFrame: 15,
+		expected: '#800080',
+	},
+	{
+		name: 'between other keyframes as rgba()',
+		values: ['#f00', 'blue'],
+		playheadFrame: 15,
+		expected: 'rgba(128, 0, 128, 1)',
+	},
+])('deletes color keyframes $name', ({values, playheadFrame, expected}) => {
+	expect(
+		getDeletions({
+			frames: [10, 20],
+			playheadFrame,
+			schema: {amount: {type: 'color', default: '#000000'}},
+			propStatus: {
+				...keyframed,
+				interpolationFunction: 'interpolateColors',
+				keyframes: [
+					{frame: 10, value: values[0]},
+					{frame: 20, value: values[1]},
+				],
+			},
+		}),
+	).toEqual([
+		[null, 10, expected],
+		[null, 20, expected],
+	]);
 });
 
 test('a callback keyframe that a loop shows twice is deleted once', () => {

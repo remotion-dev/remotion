@@ -363,13 +363,27 @@ export const useMemoizedEffects = ({
 		[optimistic, optimisticNodePath, sourceEffects],
 	);
 	const {effects} = projection;
+	const reconcileOwner = useRef({}).current;
+	// A string, so that a new but equal node path keeps the owner.
+	const reconcileKey =
+		optimisticNodePath === null
+			? null
+			: OptimisticEffects.keyForNode(optimisticNodePath);
+	useLayoutEffect(
+		() => () => {
+			if (reconcileKey !== null)
+				OptimisticEffects.releaseReconcileOwner(reconcileKey, reconcileOwner);
+		},
+		[reconcileKey, reconcileOwner],
+	);
 	useLayoutEffect(() => {
 		if (optimisticNodePath !== null)
 			OptimisticEffects.reconcile(
 				optimisticNodePath,
 				sourceEffects.map((effect) => effect.definition),
+				reconcileOwner,
 			);
-	}, [optimisticNodePath, optimistic, sourceEffects]);
+	}, [optimisticNodePath, optimistic, sourceEffects, reconcileOwner]);
 	const effectDragOverrides = useEffectDragOverridesForNodePath(nodePath);
 	const sequenceStatus = usePropStatusForNodePath(nodePath);
 

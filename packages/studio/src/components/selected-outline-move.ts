@@ -94,6 +94,7 @@ export const saveSelectedOutlineMove = ({
 
 	saveSequencePropsWithResult({
 		...request,
+		effectChanges: null,
 		movedKeyframes: null,
 		setPropStatuses: preview.setPropStatuses,
 		clientId,

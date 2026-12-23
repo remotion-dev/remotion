@@ -24,13 +24,16 @@ type Session = {
   disposed: boolean;
 };
 
-const sameSelection = (
+export const sameSelection = (
   a: PreviewCompositionSelection | null,
   b: PreviewCompositionSelection | null,
 ) =>
   a !== null &&
   b !== null &&
   a.compositionId === b.compositionId &&
+  // JSON.stringify() leaves out keys whose value is undefined.
+  JSON.stringify(Object.keys(a.inputProps)) ===
+    JSON.stringify(Object.keys(b.inputProps)) &&
   JSON.stringify(a.inputProps) === JSON.stringify(b.inputProps);
 
 export const useCompiler = ({

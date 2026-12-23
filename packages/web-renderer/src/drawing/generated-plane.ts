@@ -194,6 +194,7 @@ export const drawPaddedPlane = async (
 			const corner = {horizontal: r, vertical: r};
 			if (
 				!(await drawRoundedFill({
+					slices: null,
 					filtered: null,
 					ctx: source,
 					element,

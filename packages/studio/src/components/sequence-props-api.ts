@@ -25,12 +25,20 @@ type PendingSequencePropsUnsubscription = {
 	reject: (error: unknown) => void;
 };
 
+type PendingSequencePropsUpdate = {
+	request: UpdateSequencePropsSubscriptionRequest;
+	resolve: (response: SubscribeToSequencePropsResponse) => void;
+	reject: (error: unknown) => void;
+};
+
 let pendingSequencePropsSubscriptions: PendingSequencePropsSubscription[] = [];
 let sequencePropsSubscriptionTimer: ReturnType<typeof setTimeout> | null = null;
 let pendingSequencePropsUnsubscriptions: PendingSequencePropsUnsubscription[] =
 	[];
 let sequencePropsUnsubscriptionTimer: ReturnType<typeof setTimeout> | null =
 	null;
+let pendingSequencePropsUpdates: PendingSequencePropsUpdate[] = [];
+let sequencePropsUpdateTimer: ReturnType<typeof setTimeout> | null = null;
 
 const flushSequencePropsSubscriptions = () => {
 	sequencePropsSubscriptionTimer = null;
@@ -134,7 +142,9 @@ export const unsubscribeFromSequenceProps = (
 	});
 };
 
-export const updateSequencePropsSubscription = async (
+// A source edit can move every following node of a file. Their subscriptions
+// stay and reread the source together.
+export const updateSequencePropsSubscription = (
 	request: UpdateSequencePropsSubscriptionRequest,
 ): Promise<SubscribeToSequencePropsResponse> => {
 	const browserStudioOperations = getBrowserStudioOperations();
@@ -142,8 +152,40 @@ export const updateSequencePropsSubscription = async (
 		return browserStudioOperations.updateSequencePropsSubscription(request);
 	}
 
-	const {results} = await callApi('/api/update-sequence-props-subscription', {
-		requests: [request],
+	return new Promise((resolve, reject) => {
+		pendingSequencePropsUpdates.push({request, resolve, reject});
+		if (sequencePropsUpdateTimer === null) {
+			sequencePropsUpdateTimer = setTimeout(() => {
+				sequencePropsUpdateTimer = null;
+				const pending = pendingSequencePropsUpdates;
+				pendingSequencePropsUpdates = [];
+
+				callApi('/api/update-sequence-props-subscription', {
+					requests: pending.map((item) => item.request),
+				}).then(
+					(response: SubscribeToSequencePropsBatchResponse) => {
+						if (response.results.length !== pending.length) {
+							const error = new Error(
+								`Expected ${pending.length} sequence prop subscription updates, got ${response.results.length}`,
+							);
+							for (const item of pending) {
+								item.reject(error);
+							}
+
+							return;
+						}
+
+						for (let index = 0; index < pending.length; index++) {
+							pending[index].resolve(response.results[index]);
+						}
+					},
+					(error) => {
+						for (const item of pending) {
+							item.reject(error);
+						}
+					},
+				);
+			}, 0);
+		}
 	});
-	return results[0];
 };

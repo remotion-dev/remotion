@@ -21,6 +21,7 @@ import {
 import React, { useCallback, useEffect, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import { Internals } from "remotion";
+import { readClipboardEvent } from "../shortcuts/clipboard-events";
 import { isEditorShortcut } from "../shortcuts/shortcuts";
 import {
   getPreviewPropStatusesKey,
@@ -254,6 +255,13 @@ const toPreviewComposition = (
   height: composition.height,
   fps: composition.fps,
   durationInFrames: composition.durationInFrames,
+  computedByCalculateMetadata: {
+    width: composition.metadataSource.width === "calculate-metadata",
+    height: composition.metadataSource.height === "calculate-metadata",
+    fps: composition.metadataSource.fps === "calculate-metadata",
+    durationInFrames:
+      composition.metadataSource.durationInFrames === "calculate-metadata",
+  },
 });
 
 const playerEvents = [
@@ -348,10 +356,6 @@ export const startPreview = (hub: MessageHub) => {
       controller={controller}
       onReady={onReady}
       onChangeCommitted={(changes) => {
-        for (const { nodePathInfo } of changes) {
-          sourceVersions.keepOptimisticValues(nodePathInfo);
-        }
-
         send({ type: "change-committed", changes: [...changes] });
       }}
       getSequencePropStatuses={getSequencePropStatuses}
@@ -509,6 +513,15 @@ export const startPreview = (hub: MessageHub) => {
     }
   };
   window.addEventListener("keydown", keyListener);
+  const clipboardListener = (event: ClipboardEvent) => {
+    const clipboardEvent = readClipboardEvent(event);
+    if (clipboardEvent !== null) {
+      send({ type: "clipboard", event: clipboardEvent });
+    }
+  };
+  window.addEventListener("copy", clipboardListener);
+  window.addEventListener("cut", clipboardListener);
+  window.addEventListener("paste", clipboardListener);
   const gestures = observeGestures({
     onArrowKeyReleased: () => send({ type: "arrow-key-released" }),
   });
@@ -732,6 +745,9 @@ export const startPreview = (hub: MessageHub) => {
     port.removeEventListener("message", onMessage);
     window.removeEventListener("pagehide", dispose);
     window.removeEventListener("keydown", keyListener);
+    window.removeEventListener("copy", clipboardListener);
+    window.removeEventListener("cut", clipboardListener);
+    window.removeEventListener("paste", clipboardListener);
     gestures.dispose();
     for (const render of renders.values()) {
       render.abort();

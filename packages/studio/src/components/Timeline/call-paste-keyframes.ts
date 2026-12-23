@@ -283,6 +283,7 @@ export const callPasteKeyframes = ({
 								effectIndex,
 							})),
 				paste: {
+					isCallback: target.isCallback,
 					callbackRanges: target.callbackRanges,
 					keyframeDisplayOffset: target.keyframeDisplayOffset,
 					keyframePlaybackRate: target.keyframePlaybackRate,
