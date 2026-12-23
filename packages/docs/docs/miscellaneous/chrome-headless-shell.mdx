@@ -35,19 +35,9 @@ There are two flavors ("modes") that Remotion can use to render videos:
 - **Chrome Headless Shell**: Is faster for CPU-bound video rendering, and requires less dependencies and setup.
 - **Chrome for Testing**: Is faster for GPU-bound video rendering. Emulates a display surface and therefore requires more dependencies and resources.
 
-On Linux x64 and ARM64, you can use Chrome Headless Shell with a compatible [OpenGL driver](/docs/gl-options#using-the-gpu). Run [`npx remotion gpu --gl=angle-egl`](/docs/cli/gpu#check-the-gpu-on-linux) in the rendering environment to check which GPU Chrome selected.
+In order to use Chrome for Testing, use the [Chrome Mode](/docs/options/chrome-mode) option.
 
-In order to use Chrome for testing instead:
-
-**In the CLI**: Pass `--chrome-mode="chrome-for-testing"` to `npx remotion render`, `npx remotion benchmark`, `npx remotion compositions`, `npx remotion still`, `npx remotion gpu` and `npx remotion browser ensure`.
-
-**With the API**: Pass `chromeMode: 'chrome-for-testing'` to your [`renderFrames()`](/docs/renderer/render-frames), [`renderMedia()`](/docs/renderer/render-media), [`renderStill()`](/docs/renderer/render-still), [`selectComposition()`](/docs/renderer/select-composition), [`getCompositions()`](/docs/renderer/get-compositions) and [`ensureBrowser()`](/docs/renderer/ensure-browser) calls.
-
-**In the Studio**: Select "Chrome for Testing" in the "Chrome Mode" dropdown in the "Advanced" tab.
-
-**In the config file (only applies to the CLI and Studio)**: Set `Config.setChromeMode('chrome-for-testing')` in your `remotion.config.ts` file.
-
-**In Lambda and Cloud Run**: Not applicable, as Chrome for Testing is not supported.
+In Lambda and Cloud Run, Chrome for Testing is not supported.
 
 ## Download location
 
@@ -94,7 +84,8 @@ node_modules/.remotion/chrome-for-testing/[version]/VERSION
 
 The file contains the Chrome version string, e.g. `159.0.8154.112-remotion-v3` for builds from `remotion.media` or `159.0.8154.112` for builds from `storage.googleapis.com`.
 
-When an API requests a version that is not installed, Remotion downloads it into its own folder and does not delete other installed versions. To free up disk space, delete the folders of versions you no longer use.
+When an API requests a version that is not installed, Remotion downloads it into its own folder and does not delete other installed versions.  
+To free up disk space, delete the folders of versions you no longer use.
 
 If a browser installed before v4.0.544 has the requested version, Remotion moves it into the new folder structure instead of downloading it again.
 
