@@ -1771,6 +1771,8 @@ export const calculateTransforms = ({
 						(t.clipsOverflow ? m.a > 0 && m.d > 0 : m.a !== 0 && m.d !== 0),
 				),
 		);
+	const alignEffect =
+		needsEffectPrecomposition && scaledClip && scaledClipIndex > 0;
 	const snapLayoutOrigin =
 		(scaledClip ||
 			outerSvg ||
@@ -1778,7 +1780,7 @@ export const calculateTransforms = ({
 				transforms.some(({matrices}) =>
 					matrices.some((m) => m.b !== 0 || m.c !== 0),
 				))) &&
-		!needsEffectPrecomposition &&
+		(!needsEffectPrecomposition || alignEffect) &&
 		!hasMotionPath &&
 		(element.currentCSSZoom ?? 1) === 1 &&
 		(canvas || !fractionalSize) &&
@@ -1803,8 +1805,9 @@ export const calculateTransforms = ({
 		);
 	// Fitted images resolve their crop later. Let that pass align the
 	// origin without replacing the original dimensions used by object-fit.
-	const snapImageClip = snapLayoutOrigin && element instanceof HTMLImageElement;
-	const snapPaintBox = snapLayoutOrigin && !snapImageClip;
+	const snapImageClip =
+		snapLayoutOrigin && !alignEffect && element instanceof HTMLImageElement;
+	const snapPaintBox = snapLayoutOrigin && !snapImageClip && !alignEffect;
 	const {matrix: totalMatrix, dimensions: paintBox} = composeTransforms({
 		transforms,
 		snapLayers: Boolean(textLayers) || snapPaintBox,
@@ -1812,6 +1815,30 @@ export const calculateTransforms = ({
 		scrollBetween: null,
 		inherited: snapPaintBox ? inheritedTranslation : null,
 	});
+
+	// An effect is rasterized in its own coordinate space. Move the completed
+	// surface with the scaled clip, leaving its local paint and mask untouched.
+	if (snapLayoutOrigin && alignEffect) {
+		const ancestors = transforms.slice(scaledClipIndex);
+		const projected = composeTransforms({
+			transforms: ancestors,
+			snapLayers: true,
+			text: null,
+			scrollBetween: null,
+			inherited: inheritedTranslation,
+		});
+		const original = composeTransforms({
+			transforms: ancestors,
+			snapLayers: false,
+			text: null,
+			scrollBetween: null,
+			inherited: null,
+		});
+		const before = original.matrix.transformPoint(original.dimensions);
+		const after = projected.matrix.transformPoint(projected.dimensions);
+		totalMatrix.e += after.x - before.x;
+		totalMatrix.f += after.y - before.y;
+	}
 
 	// The clip sets the raster origin. A descendant can have fractional
 	// dimensions of its own, including a gradient extending past the clip.

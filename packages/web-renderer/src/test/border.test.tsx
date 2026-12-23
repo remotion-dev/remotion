@@ -110,7 +110,7 @@ for (const kind of ['plain', 'mask', 'blend', 'density', 'shifted']) {
 	);
 }
 
-test('keeps a quarter-turned gradient aligned with its scaled clip', async (t) => {
+test('keeps rotated and masked gradients aligned with a scaled clip', async (t) => {
 	if (t.task.file.projectName !== 'chromium') return t.skip();
 	const render = async (frame: number) =>
 		(
@@ -124,6 +124,11 @@ test('keeps a quarter-turned gradient aligned with its scaled clip', async (t) =
 		).blob({format: 'png'});
 	expect(
 		(await compareNativePixels(await render(8), await render(9)))
+			.mismatchedPixels,
+	).toBe(0);
+	// Both panels snap to (26, 25). Keep the same opaque mask on each gradient.
+	expect(
+		(await compareNativePixels(await render(10), await render(11)))
 			.mismatchedPixels,
 	).toBe(0);
 });

@@ -26,17 +26,27 @@ const Panel = () => {
 					<div
 						style={{
 							position: 'absolute',
-							left: (phase === 1 ? 54.375 : 26.375) + phase * 1.25,
-							top: phase === 1 ? 40.625 : 24.625,
+							left:
+								frame === 10
+									? 26
+									: (phase === 1 ? 54.375 : 26.375) + phase * 1.25,
+							top: frame === 10 ? 25 : phase === 1 ? 40.625 : 24.625,
 							width: 160,
-							height: frame >= 8 ? 160 : 144,
+							height: frame === 8 || frame === 9 ? 160 : 144,
 							boxSizing: 'border-box',
 							border: '4px solid white',
 							overflow: 'hidden',
 							transform: 'scale(' + [1.25, 1.5, 0.75][phase] + ')',
 						}}
 					>
-						{frame === 4 || frame === 6 || frame === 7 ? (
+						{frame >= 10 ? (
+							<AbsoluteFill
+								style={{
+									backgroundImage: 'radial-gradient(#863ce8, teal)',
+									maskImage: 'linear-gradient(black,black)',
+								}}
+							/>
+						) : frame === 4 || frame === 6 || frame === 7 ? (
 							<Img
 								src={image}
 								style={{
@@ -82,6 +92,6 @@ export const scaledBorder = {
 	width: 320,
 	height: 240,
 	fps: 30,
-	durationInFrames: 10,
+	durationInFrames: 12,
 	component: Panel,
 } as const;
