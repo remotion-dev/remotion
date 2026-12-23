@@ -12,13 +12,16 @@ import type {
 import {Internals, interpolate} from 'remotion';
 import {getKeyframeTrimConstraints} from '../components/Timeline/get-keyframe-trim-constraints';
 import {
-	getTimelineSequenceDurationDragChanges,
-	getTimelineSequenceDurationDragTargets,
 	getTimelineSequenceLeftEdgeDragChanges,
 	getTimelineSequenceLeftEdgeDragTargets,
 } from '../components/Timeline/TimelineSequenceRightEdgeDragHandle';
 import {makeBrowserStudioOperations} from './make-browser-studio-operations';
 import {makeRuntimeValueStore} from './make-runtime-value-store';
+
+const {
+	getTimelineSequenceDurationDragChanges,
+	getTimelineSequenceDurationDragTargets,
+} = EditorInternals;
 
 const config = (durationInFrames: number) => ({
 	durationInFrames,
@@ -182,6 +185,7 @@ const getTargets = (
 		tracks,
 		propStatuses,
 		timelineDurationInFrames: 1000,
+		getMediaDurationInSeconds: () => null,
 	})!;
 };
 

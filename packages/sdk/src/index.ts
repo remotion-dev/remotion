@@ -246,4 +246,6 @@ export type {
 	CanvasOutlineSnapPoint,
 	TimelineSequenceTimingLimits,
 	TimelineTrimLimitReason,
+	TimelineSequenceDurationDragTarget,
+	TimelineSequenceMediaDurationDragLimits,
 } from './editor-internals';

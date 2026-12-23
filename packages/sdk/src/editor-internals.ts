@@ -126,6 +126,18 @@ export {
 	toParentDelta,
 } from './timeline-drag-clock';
 export {
+	getTimelineSequenceDurationDragChanges,
+	getTimelineSequenceDurationDragEdge,
+	getTimelineSequenceDurationDragPreview,
+	getTimelineSequenceDurationDragTargets,
+	getTimelineSequenceDurationDragValue,
+	getTimelineSequenceEndFieldValue,
+} from './timeline-layer-trim';
+export type {
+	TimelineSequenceDurationDragTarget,
+	TimelineSequenceMediaDurationDragLimits,
+} from './timeline-layer-trim';
+export {
 	getKeyframedSequenceDragTargets,
 	isKeyframeInSequenceSource,
 } from './get-keyframed-sequence-drag-targets';
