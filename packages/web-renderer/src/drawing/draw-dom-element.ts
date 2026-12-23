@@ -22,7 +22,11 @@ import {getContentBox, getBoxBasedOnBackgroundClip} from './get-padding-box';
 import {hasHardImageEdges} from './has-hard-image-edges';
 import {isReplacedElement} from './has-transform';
 import {hasTranslatedBounds} from './has-translated-bounds';
-import {parseOverflowClipMargin} from './overflow-clip';
+import {
+	clipsSubtree,
+	needsOverflowClip,
+	parseOverflowClipMargin,
+} from './overflow-clip';
 import {parseLinearGradient} from './parse-linear-gradient';
 import {turnSvgIntoDrawable} from './turn-svg-into-drawable';
 
@@ -295,7 +299,12 @@ const hasTransparentMask = (image: string) =>
 		),
 	);
 
-type CanvasZoom = {rootElement: Element; isCulled: IsCulled};
+type CanvasZoom = {
+	rootElement: Element;
+	cutout: DOMRect;
+	matrix: DOMMatrix;
+	isCulled: IsCulled;
+};
 
 type IsCulled = (
 	element: HTMLElement | SVGElement,
@@ -336,19 +345,58 @@ const getOverflowBounds = (box: Element, style: CSSStyleDeclaration) => {
 	);
 };
 
+// The transform walk measures ranges with the parent zoom removed.
+// Map the output cutout back into that same layout space.
+const visibleCanvasArea = ({cutout, matrix}: CanvasZoom) => {
+	if (!matrix.is2D || matrix.b || matrix.c || matrix.a <= 0 || matrix.d <= 0)
+		return null;
+	return new DOMRect(
+		(cutout.x - matrix.e) / matrix.a,
+		(cutout.y - matrix.f) / matrix.d,
+		cutout.width / matrix.a,
+		cutout.height / matrix.d,
+	);
+};
+
+const clipsPaint = (box: Element, style: CSSStyleDeclaration, target: Node) => {
+	if (style.overflow === 'hidden') return true;
+	if (!needsOverflowClip(style)) return false;
+	const branches = new Map<Node, 'mixed' | 'outside'>();
+	if (clipsSubtree(box, style, branches)) return true;
+	if (!branches.size) return false;
+	for (
+		let child: Node | null = target;
+		child && child !== box;
+		child = child.parentElement
+	) {
+		if (branches.get(child) === 'outside') return false;
+	}
+
+	return true;
+};
+
 // A range has layout even if the entire fragment falls outside a clipped box.
 const intersectsOverflow = (
 	rect: DOMRect,
-	host: Element | null,
+	target: Node,
 	root: Element,
+	area: DOMRect | null,
 ) => {
 	let {left, right, top, bottom} = rect;
-	for (let box: Element | null = host; box; box = box.parentElement) {
+	if (area) {
+		left = Math.max(left, area.left);
+		top = Math.max(top, area.top);
+		right = Math.min(right, area.right);
+		bottom = Math.min(bottom, area.bottom);
+		if (left >= right || top >= bottom) return false;
+	}
+
+	for (let box = target.parentElement; box; box = box.parentElement) {
 		const style = getComputedStyle(box);
 		if (
 			style.display !== 'contents' &&
 			style.display !== 'inline' &&
-			(style.overflowX !== 'visible' || style.overflowY !== 'visible')
+			clipsPaint(box, style, target)
 		) {
 			const clip = getOverflowBounds(box, style);
 			if (style.overflowX !== 'visible') {
@@ -398,6 +446,7 @@ const inspectCanvasParent = (
 	visibility: InternalState['visibility'],
 	zoom: CanvasZoom,
 ) => {
+	const area = visibleCanvasArea(zoom);
 	const painted: CanvasPaint[] = [];
 	const walker = parent.ownerDocument.createTreeWalker(
 		parent,
@@ -461,7 +510,7 @@ const inspectCanvasParent = (
 			if (
 				rect.width > 0 &&
 				rect.height > 0 &&
-				intersectsOverflow(rect, host, zoom.rootElement)
+				intersectsOverflow(rect, node, zoom.rootElement, area)
 			)
 				return 'caption';
 		}
@@ -503,8 +552,9 @@ const canvasLayer = (
 			height > 0 &&
 			intersectsOverflow(
 				new DOMRect(left, top, width, height),
-				sibling.element.parentElement,
+				sibling.element,
 				zoom.rootElement,
+				visibleCanvasArea(zoom),
 			)
 		)
 			return 'flat';

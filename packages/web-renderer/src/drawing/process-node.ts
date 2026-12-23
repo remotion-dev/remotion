@@ -2633,6 +2633,8 @@ export const processNode = async ({
 					transforms.hasCanvasParentZoom()
 					? {
 							rootElement,
+							cutout: parentRect,
+							matrix: totalMatrix,
 							isCulled: (candidate, style) => {
 								// Transform measurement can temporarily clear a rounded inset.
 								const {clipPath} = style;
