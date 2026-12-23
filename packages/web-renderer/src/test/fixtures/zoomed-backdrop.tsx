@@ -31,6 +31,21 @@ const ZoomedBackdrop = () => {
 						: 'perspective(570px) scale(2)',
 				}}
 			/>
+			{first ? null : (
+				// A half-pixel translation must leave the stripes above the card sharp.
+				<div
+					style={{
+						position: 'absolute',
+						left: 31.5,
+						top: 3,
+						width: 48,
+						height: 2,
+						overflow: 'hidden',
+						backdropFilter: 'brightness(1)',
+						transform: 'perspective(570px) scale(2)',
+					}}
+				/>
+			)}
 		</>
 	);
 };

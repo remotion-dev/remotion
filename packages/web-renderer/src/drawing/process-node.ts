@@ -1732,7 +1732,27 @@ export const processNode = async ({
 					scale === 1 &&
 					computedStyle.borderRadius === '0px')) &&
 			!fullLayer.projectedRect &&
-			(scale === layerScale || (is3DPrecomposition && layerScale > scale))
+			(scale === layerScale ||
+				(is3DPrecomposition &&
+					layerScale > scale &&
+					// Pointwise filters must map texel centers one-to-one. Otherwise
+					// sampling the parent and projecting back blurs even brightness(1).
+					(computedStyle.backdropFilter.startsWith('blur(') ||
+						(totalMatrix.m14 === 0 &&
+							totalMatrix.m24 === 0 &&
+							totalMatrix.m44 === 1 &&
+							totalMatrix.b === 0 &&
+							totalMatrix.c === 0 &&
+							totalMatrix.a * scale === layerScale &&
+							totalMatrix.d * scale === layerScale &&
+							Number.isInteger(
+								(totalMatrix.a * layerRect.x + totalMatrix.e - rasterParent.x) *
+									scale,
+							) &&
+							Number.isInteger(
+								(totalMatrix.d * layerRect.y + totalMatrix.f - rasterParent.y) *
+									scale,
+							)))))
 				? {
 						element,
 						canvas: context.canvas,
