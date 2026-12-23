@@ -84,6 +84,7 @@ import {createTrackMove} from './track-drop';
 const {
 	getEffectiveSequenceTimingValues,
 	getParentClock,
+	getTimelineSequenceDurationDragTargets: getDurationDragTargets,
 	getTimelineSequenceDurationDragValue,
 	getTimelineSequenceEndFieldValue,
 	getTimelineSequenceNaturalDuration,
@@ -103,18 +104,16 @@ const {
 type ParentClock = ReturnType<typeof getParentClock>;
 
 export type TimelineSequenceDurationDragTarget = NonNullable<
-	ReturnType<typeof EditorInternals.getTimelineSequenceDurationDragTargets>
+	ReturnType<typeof getDurationDragTargets>
 >[number];
 
 const getTimelineSequenceDurationDragTargets = (
 	options: Omit<
-		Parameters<
-			typeof EditorInternals.getTimelineSequenceDurationDragTargets
-		>[0],
+		Parameters<typeof getDurationDragTargets>[0],
 		'getMediaDurationInSeconds'
 	>,
 ): TimelineSequenceDurationDragTarget[] | null =>
-	EditorInternals.getTimelineSequenceDurationDragTargets({
+	getDurationDragTargets({
 		...options,
 		getMediaDurationInSeconds: getCachedMediaDurationInSeconds,
 	});
