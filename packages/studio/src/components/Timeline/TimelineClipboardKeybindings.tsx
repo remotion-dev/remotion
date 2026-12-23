@@ -120,8 +120,15 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 		};
 
 		// Highlighted text is copied instead of the timeline selection.
-		const isTextHighlighted = () =>
-			window.getSelection()?.isCollapsed === false;
+		// An empty or whitespace-only selection is not visible and does not count.
+		const isTextHighlighted = () => {
+			const selection = window.getSelection();
+			return (
+				selection !== null &&
+				!selection.isCollapsed &&
+				selection.toString().trim() !== ''
+			);
+		};
 
 		// Safari only fires the copy event without a text selection if
 		// `beforecopy` is canceled.
@@ -136,12 +143,16 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 		};
 
 		const handleCopy = (e: ClipboardEvent | KeyboardEvent) => {
-			if (
-				!e.isTrusted ||
-				e.defaultPrevented ||
-				shouldIgnoreClipboardEvent() ||
-				isTextHighlighted()
-			) {
+			if (!e.isTrusted || e.defaultPrevented || shouldIgnoreClipboardEvent()) {
+				return;
+			}
+
+			if (isTextHighlighted()) {
+				// A remapped shortcut copies the highlighted text like Cmd/Ctrl+C.
+				if (!('clipboardData' in e)) {
+					document.execCommand('copy');
+				}
+
 				return;
 			}
 

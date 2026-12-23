@@ -1073,18 +1073,41 @@ export const RemotionRoot = () => (
 		expect(await cancelBeforeCopy('input')).toBe(false);
 		expect(await cancelBeforeCopy('text')).toBe(false);
 		await copy('Highlighted text');
-		await studio
-			.locator('p', {hasText: 'Highlighted text'})
-			.evaluate((p) => p.remove());
+
+		// A selection of only whitespace is not visible, so the effect is copied.
+		const highlight = (text: string) =>
+			studio.locator('body').evaluate((body, textContent) => {
+				const node = document.createElement('p');
+				node.textContent = textContent;
+				body.append(node);
+				getSelection()?.selectAllChildren(node);
+			}, text);
+		await highlight(' \n ');
+		await copy('"invert"');
+
+		// Selecting a layer and an effect ends the highlight.
+		await highlight('Highlighted again');
+		await copy('Highlighted again');
+		await clip(studio, 'Target').click();
+		await inspectorEffect(studio, 'invert()').click();
+		await copy('"invert"');
+		await studio.locator('body > p').evaluateAll((nodes) => {
+			for (const node of nodes) {
+				node.remove();
+			}
+		});
 
 		// Shift-clicking layers leaves no text selection behind that would be
 		// copied instead of the selected effect.
 		await clip(studio, 'Source').click();
 		await clip(studio, 'Spread').click({modifiers: ['Shift']});
 		await clip(studio, 'RootImport').click({modifiers: ['Shift']});
+		expect(
+			await studio
+				.locator('body')
+				.evaluate(() => getSelection()?.toString().trim() ?? ''),
+		).toBe('');
 		await clip(studio, 'Target').click();
-		await inspectorEffect(studio, 'invert()').click();
-		await copy('"invert"');
 	});
 
 	await test.step('an effect is cut where the browser has no clipboard API', async () => {
