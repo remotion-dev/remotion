@@ -85,7 +85,7 @@ type Entry = {
 
 const entries = new Map<string, Entry>();
 // Copies of one layer (e.g. from .map()) share an entry. Only the first copy in tree order reconciles it, or they would overwrite each other forever.
-// `order` lists the members in the order their layout effects last ran, which is tree order within one commit.
+// `order` lists the members in the order their layout effects ran with the current snapshot. Every publish rerenders all members in one commit, so this is tree order.
 const reconcilers = new Map<
 	string,
 	{readonly members: Set<object>; order: object[]}
@@ -714,11 +714,14 @@ export const OptimisticEffects = {
 		nodePath: NodePath,
 		definitions: readonly Definition[],
 		owner: object,
+		rendered: OptimisticEffectSnapshot | null,
 	) => {
 		const key = keyForNode(nodePath);
+		const entry = entries.get(key);
+		// A copy that rendered an older snapshot rerenders before its effects run again. Only register it then, so that `order` stays in tree order.
+		if ((entry?.snapshot ?? null) !== rendered) return;
 		const owners = reconcilers.get(key) ?? {members: new Set(), order: []};
 		reconcilers.set(key, owners);
-		const entry = entries.get(key);
 		if (entry && !owners.members.has(owner) && owners.members.size > 0) {
 			// A copy that mounts later (e.g. after seeking back) may come first in the tree.
 			// Rerender all copies so that they register again in tree order.
@@ -781,8 +784,13 @@ export const OptimisticEffects = {
 		owners.order = owners.order.filter((member) => member !== owner);
 		if (owners.members.size === 0) reconcilers.delete(key);
 		const entry = entries.get(key);
-		if (!wasFirst || owners.members.size === 0 || !entry) return;
-		// A new snapshot rerenders the remaining copies, so that the next one reconciles.
+		if (
+			(!wasFirst && owners.order.length > 0) ||
+			owners.members.size === 0 ||
+			!entry
+		)
+			return;
+		// A new snapshot rerenders the remaining copies, so that they register again and the first one reconciles.
 		update(entry);
 		publish([key]);
 	},
