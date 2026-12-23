@@ -10,6 +10,7 @@ import {
 } from './expect-native-pixels';
 import {
 	backdropFilter,
+	blendedBackdrop,
 	nestedBackdrop,
 	rotatedGlass,
 	borderedBackdrop,
@@ -748,6 +749,17 @@ test.runIf(server.browser === 'chromium')(
 				composition: scaledBackdrop,
 				frame,
 			})),
+		});
+	},
+);
+
+test.runIf(server.browser === 'chromium').each([0, 1])(
+	'blends the foreground against the blurred backdrop on frame %i',
+	async (frame) => {
+		await expectNativePixels({
+			composition: blendedBackdrop,
+			frame,
+			scale: 1,
 		});
 	},
 );
