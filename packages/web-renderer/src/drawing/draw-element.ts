@@ -337,7 +337,9 @@ export const drawElement = async ({
 			backdropFilter?.startsWith('blur(') ||
 			(chromiumBackdrop && backdropFilter.includes('blur('))) &&
 		context.filter === 'none' &&
-		computedStyle.opacity === '1' &&
+		(computedStyle.opacity === '1' ||
+			(internalState.projectedBackdrop?.element === element &&
+				internalState.projectedBackdrop.fading)) &&
 		computedStyle.clipPath === 'none' &&
 		(computedStyle.borderRadius === '0px' ||
 			(chromiumBackdrop &&

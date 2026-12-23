@@ -256,6 +256,31 @@ const Translated = ({rounded}: {readonly rounded: boolean}) => (
 	</div>
 );
 
+const FadingBlur = ({opacity}: {readonly opacity: number}) => (
+	<div
+		style={{
+			position: 'absolute',
+			inset: 0,
+			background: 'linear-gradient(90deg,black 50%,white 50%)',
+		}}
+	>
+		<div
+			style={{
+				position: 'absolute',
+				inset: 8,
+				backdropFilter: 'blur(4px)',
+				opacity,
+				borderRadius: 8,
+			}}
+		>
+			<div
+				style={{position: 'absolute', inset: '18px 8px', background: 'red'}}
+			/>
+		</div>
+	</div>
+);
+const TwoThirdsBlur = () => <FadingBlur opacity={2 / 3} />;
+const OneThirdBlur = () => <FadingBlur opacity={1 / 3} />;
 const HiddenPanel = () => (
 	<>
 		<style>
@@ -500,6 +525,8 @@ test.runIf(server.browser === 'chromium')(
 				...[
 					TranslatedPanel,
 					HiddenPanel,
+					TwoThirdsBlur,
+					OneThirdBlur,
 					RoundedPanel,
 					RoundedEdge,
 					MaskedBlur,

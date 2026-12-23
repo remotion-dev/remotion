@@ -1772,6 +1772,17 @@ export const processNode = async ({
 			(layerScale === scale ||
 				fullLayer.backdropOrigin ||
 				(layerScale > scale && backdropBlur));
+		// A fading panel blurs the paint behind it before the group
+		// opacity is applied to both the blur and its children.
+		const fadingBackdrop = Boolean(
+			backdropBlur &&
+			canDistributeOpacity &&
+			totalMatrix.isIdentity &&
+			scale === 1 &&
+			layerScale === 1 &&
+			!is3DPrecomposition &&
+			!fullLayer.projectedRect,
+		);
 		const maskedBackdrop =
 			precompositing.needsMaskImage &&
 			backdropBlur &&
@@ -1784,9 +1795,10 @@ export const processNode = async ({
 		const projectedBackdrop =
 			hasBackdrop &&
 			!fullLayer.projectedRect &&
-			(planeBackdrop || maskedBackdrop)
+			(planeBackdrop || maskedBackdrop || fadingBackdrop)
 				? {
 						element,
+						fading: fadingBackdrop,
 						canvas: context.canvas,
 						parent: rasterParent,
 						origin: fullLayer.backdropOrigin ?? null,
@@ -2349,6 +2361,9 @@ export const processNode = async ({
 				(finalOpacity ||
 					rasterizeInDeviceSpace ||
 					(plainOpacity &&
+						// For a blurred backdrop, drawImage preserves the sampled
+						// channels better than the pattern used for plain groups.
+						!fadingBackdrop &&
 						needsGroup &&
 						// Direct text needs the same group rounding as text inside a span.
 						(element.childElementCount > 0 ||
