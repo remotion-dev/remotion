@@ -94,9 +94,16 @@ test.runIf(server.browser === 'chromium')(
 	},
 );
 
-test
-	.runIf(server.browser === 'chromium')
-	.each(['rotation', 'zoom', 'image', 'scale', 'scroll'])(
+const nestedCases = [
+	'rotation',
+	'zoom',
+	'image',
+	'scale',
+	'scroll',
+	'canvas host',
+	'depth',
+];
+test.runIf(server.browser === 'chromium').each(nestedCases)(
 	'keeps nested right edges aligned with %s',
 	(kind) => {
 		const root = document.createElement('div');
@@ -107,6 +114,16 @@ test
 		const square = document.createElement('div');
 		square.style.cssText =
 			'position:absolute;left:0;top:0;width:80px;height:80px;transform:rotate(90deg)';
+		if (kind === 'canvas host' || kind === 'depth') {
+			panel.style.width = '80px';
+			panel.style.overflow = 'hidden';
+			square.style.cssText =
+				'position:absolute;left:0;top:0;width:80px;height:104px;background:red';
+			if (kind === 'canvas host')
+				square.append(document.createElement('canvas'));
+			else square.style.transform = 'translateZ(1px)';
+		}
+
 		if (kind === 'scale') {
 			panel.style.cssText =
 				'position:absolute;left:64.25px;top:64.25px;width:80px;height:80px;overflow:hidden;transform:scale(2)';

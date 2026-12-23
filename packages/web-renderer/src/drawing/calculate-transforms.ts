@@ -1761,6 +1761,13 @@ export const calculateTransforms = ({
 			matrices,
 			boundingClientRect: box,
 		} = transforms[index];
+		// A projected subtree keeps its own raster coordinates but still
+		// inherits any snapped rotation outside that subtree.
+		if (matrices.some((m) => !m.is2D)) {
+			localBoundary = index;
+			break;
+		}
+
 		// A scrollport's own displacement moves its contents, not its pivot.
 		// Keep the outer rotation and stop snapping at the first scrolled layer.
 		if (
@@ -1806,15 +1813,19 @@ export const calculateTransforms = ({
 		rotationRoot ??= owner;
 	}
 
+	const groupedCanvas =
+		rotationRoot !== null &&
+		element.firstElementChild instanceof HTMLCanvasElement &&
+		!transforms.some((t, i) => i > 0 && getTranslation(t.matrices) !== null);
+	// A canvas host can own its raster offset without owning the rotation.
+	if (groupedCanvas && rotationRoot !== element)
+		localBoundary = Math.max(localBoundary, 0);
 	const rotatingBox =
 		!textMeasurement &&
 		(element instanceof HTMLElement || outerSvg) &&
 		rotationRoot !== null &&
-		// A grouped canvas normally offsets its own raster surface. When a
-		// translated wrapper shares the pivot, align the parent clip as well.
 		!elementComputedStyle.backgroundClip.includes('text') &&
-		(!(element.firstElementChild instanceof HTMLCanvasElement) ||
-			transforms.some((t, i) => i > 0 && getTranslation(t.matrices) !== null));
+		(!groupedCanvas || rotationRoot !== element);
 	// Replaced elements and effect surfaces can inherit a rotating
 	// ancestor's pivot even when their own box is not eligible.
 	const snapViewport =
@@ -1840,7 +1851,7 @@ export const calculateTransforms = ({
 					translate ||
 					(box && (!Number.isInteger(box.x) || !Number.isInteger(box.y))),
 			)) &&
-		transforms.every((t) => t.matrices.every((m) => m.is2D)) &&
+		(rotatingBox || transforms.every((t) => t.matrices.every((m) => m.is2D))) &&
 		!hasFractionalScroll(
 			rotatingBox && rotationRoot ? rotationRoot : element,
 			inheritedTranslation?.scrollRoot ?? rootElement,
