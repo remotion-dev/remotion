@@ -1,7 +1,7 @@
-import path from 'path';
 import type {Sandbox} from '@vercel/sandbox';
 import type {PreferredEffectBackend} from 'remotion';
 import {
+	getSandboxOutputPath,
 	REMOTION_SANDBOX_BUNDLE_DIR,
 	SANDBOX_DIR,
 } from './internals/sandbox-paths';
@@ -157,12 +157,11 @@ const internalRenderMediaOnVercel = async (
 		);
 	}
 
-	const outputFile = path.posix.resolve(SANDBOX_DIR, requestedOutputFile);
 	const renderConfig = {
 		serveUrl: REMOTION_SANDBOX_BUNDLE_DIR,
 		compositionId,
 		inputProps,
-		outputLocation: outputFile,
+		outputLocation: requestedOutputFile,
 		codec,
 		crf: crf ?? null,
 		imageFormat: imageFormat ?? null,
@@ -222,6 +221,7 @@ const internalRenderMediaOnVercel = async (
 		detached: true,
 		env: vercelBlob ? {BLOB_READ_WRITE_TOKEN: vercelBlob.blobToken} : undefined,
 	});
+	const outputFile = getSandboxOutputPath(sandbox, requestedOutputFile);
 
 	if (detached) {
 		await sandbox.extendTimeout(detachedSandboxTimeoutInMilliseconds);

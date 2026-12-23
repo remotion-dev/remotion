@@ -1,8 +1,8 @@
-import path from 'path';
 import {LicensingInternals} from '@remotion/licensing';
 import type {Sandbox} from '@vercel/sandbox';
 import type {PreferredEffectBackend} from 'remotion';
 import {
+	getSandboxOutputPath,
 	REMOTION_SANDBOX_BUNDLE_DIR,
 	SANDBOX_DIR,
 } from './internals/sandbox-paths';
@@ -63,12 +63,11 @@ export async function renderStillOnVercel({
 		logLevel,
 	});
 
-	const outputFile = path.posix.resolve(SANDBOX_DIR, requestedOutputFile);
 	const renderConfig = {
 		serveUrl: REMOTION_SANDBOX_BUNDLE_DIR,
 		compositionId,
 		inputProps,
-		output: outputFile,
+		output: requestedOutputFile,
 		frame,
 		imageFormat,
 		jpegQuality,
@@ -128,5 +127,8 @@ export async function renderStillOnVercel({
 		throw new Error(`Render still failed: ${stderr} ${stdout}`);
 	}
 
-	return {sandboxFilePath: outputFile, contentType};
+	return {
+		sandboxFilePath: getSandboxOutputPath(sandbox, requestedOutputFile),
+		contentType,
+	};
 }

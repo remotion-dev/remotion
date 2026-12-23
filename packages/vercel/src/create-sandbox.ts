@@ -54,8 +54,8 @@ export async function createSandbox({
 							: 'vercel/sandbox/node:al-24',
 					architecture,
 					region: architecture === 'arm64' ? 'iad1' : undefined,
+					persistent: false,
 				}),
-		persistent: false,
 		resources,
 		timeout: timeoutInMilliseconds,
 	});
