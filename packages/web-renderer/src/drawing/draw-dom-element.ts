@@ -21,7 +21,7 @@ import {decorationTransform, hasGeneratedBoxes} from './generated-boxes';
 import {isColorTransparent} from './get-background-fill';
 import {getContentBox, getBoxBasedOnBackgroundClip} from './get-padding-box';
 import {hasHardImageEdges} from './has-hard-image-edges';
-import {isReplacedElement} from './has-transform';
+import {canApplyCssTransforms, isReplacedElement} from './has-transform';
 import {hasTranslatedBounds} from './has-translated-bounds';
 import {
 	clipsSubtree,
@@ -315,9 +315,11 @@ type IsCulled = (
 ) => boolean;
 
 const boxTransform = (box: Element) => {
-	const matrix = new DOMMatrix();
+	// Range and client rectangles already include the effective CSS zoom.
+	const matrix = new DOMMatrix().scaleSelf(box.currentCSSZoom ?? 1);
 	for (let el: Element | null = box; el; el = el.parentElement) {
 		const style = getComputedStyle(el);
+		if (!canApplyCssTransforms({element: el, computedStyle: style})) continue;
 		if (
 			style.transform !== 'none' ||
 			style.rotate !== 'none' ||
