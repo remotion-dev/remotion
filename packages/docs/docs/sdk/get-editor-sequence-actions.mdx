@@ -68,6 +68,8 @@ Whether the start of the layer can be trimmed. `durationInFrames` and `trimBefor
 
 Whether the end of the layer can be trimmed by changing `durationInFrames`. `false` for a looped layer, for a [`<Track>`](/docs/track), for a layer inside a [`<Series>`](/docs/series) or a [`<TransitionSeries>`](/docs/transitions/transitionseries) that is not a `<Series.Sequence>` or a `<TransitionSeries.Sequence>`, and if `durationInFrames` is not a static value.
 
+[`getTimelineLayerTrim()`](/docs/sdk/get-timeline-layer-trim) returns the reason why the end of a layer cannot be trimmed, and calculates the changes of a trim.
+
 ### canDuplicate
 
 Whether the JSX element of the layer can be duplicated. `false` if the layer is not [linked to its source code](/docs/sdk/source-mapping), if `track.sequence.controls` is `null`, or if several layers come from the same JSX element.

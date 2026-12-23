@@ -8597,6 +8597,15 @@ export const articles = [
 		slug: 'sdk/get-timeline-layer-move',
 	},
 	{
+		id: 'sdk/get-timeline-layer-trim',
+		title: 'getTimelineLayerTrim()',
+		relativePath: 'docs/sdk/get-timeline-layer-trim.mdx',
+		compId: 'articles-docs-sdk-get-timeline-layer-trim',
+		crumb: '@remotion/sdk',
+		noAi: false,
+		slug: 'sdk/get-timeline-layer-trim',
+	},
+	{
 		id: 'sdk/get-timeline-layer-reorder-sources',
 		title: 'getTimelineLayerReorderSources()',
 		relativePath: 'docs/sdk/get-timeline-layer-reorder-sources.mdx',

@@ -63,6 +63,12 @@ export type {
 	TimelineLayerMoveResult,
 } from './timeline-layer-move';
 export type {TimelineLayerMoveReason} from './sequence-actions';
+export {getTimelineLayerTrim} from './timeline-layer-trim';
+export type {
+	TimelineLayerTrim,
+	TimelineLayerTrimResult,
+} from './timeline-layer-trim';
+export type {TimelineLayerTrimReason} from './sequence-actions';
 export {
 	getCanvasLayerMove,
 	getCanvasLayerMoveChanges,
