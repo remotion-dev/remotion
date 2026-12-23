@@ -20,6 +20,7 @@ import {
 	drawRoundedCanvas,
 	fitsCropBudget,
 } from './draw-cropped-image';
+import {parseOutlineWidth, parseOutlineOffset} from './draw-outline';
 import {drawRotatedCanvas} from './draw-rotated-canvas';
 import type {DrawFn} from './drawn-fn';
 import {parseFilterOutsets} from './filter-outsets';
@@ -651,7 +652,6 @@ const paintsBox = (node: Element, style: CSSStyleDeclaration) =>
 		style.backgroundImage !== 'none') &&
 		!style.backgroundClip.split(',').every((clip) => clip.trim() === 'text')) ||
 	style.backdropFilter !== 'none' ||
-	(style.outlineStyle !== 'none' && !isColorTransparent(style.outlineColor)) ||
 	style.borderImageSource !== 'none' ||
 	(style.borderWidth !== '0px' &&
 		(['Top', 'Right', 'Bottom', 'Left'] as const).some(
@@ -725,6 +725,34 @@ const inspectCanvasParent = (
 						painted.push({element: node, bounds: null});
 					if (node instanceof HTMLElement) {
 						// projectBox applies effective CSS zoom to local lengths.
+						const stroke = parseOutlineWidth(style.outlineWidth);
+						if (
+							stroke > 0 &&
+							style.outlineStyle !== 'none' &&
+							style.outlineStyle !== 'hidden' &&
+							!isColorTransparent(style.outlineColor)
+						) {
+							// Test the four strips separately. A canvas can sit entirely
+							// inside the unpainted center of an outline.
+							const outset = stroke + parseOutlineOffset(style.outlineOffset);
+							const x = -outset;
+							const w = node.offsetWidth + 2 * outset;
+							const h = node.offsetHeight + 2 * outset;
+							const box = node.getBoundingClientRect();
+							for (const local of [
+								new DOMRect(x, x, w, stroke),
+								new DOMRect(x, x + h - stroke, w, stroke),
+								new DOMRect(x, x, stroke, h),
+								new DOMRect(x + w - stroke, x, stroke, h),
+							]) {
+								if (local.width > 0 && local.height > 0)
+									painted.push({
+										element: node,
+										bounds: projectBox(node, box, local),
+									});
+							}
+						}
+
 						for (const shadow of shadows) {
 							if (shadow.inset) continue;
 							const extent =

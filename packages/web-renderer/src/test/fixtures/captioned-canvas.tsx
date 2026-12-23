@@ -29,6 +29,7 @@ const CaptionedCanvas = () => {
 					height,
 					overflow:
 						frame >= 38 &&
+						frame < 78 &&
 						(frame < 60 || frame === 62 || frame === 63 || frame >= 68)
 							? 'visible'
 							: 'hidden',
@@ -56,6 +57,7 @@ const CaptionedCanvas = () => {
 						display: 'block',
 						objectFit:
 							frame >= 8 &&
+							frame < 78 &&
 							(frame < 64 || frame >= 68) &&
 							(frame < 25 || frame >= 28) &&
 							frame !== 18
@@ -65,6 +67,7 @@ const CaptionedCanvas = () => {
 				/>
 				{(frame >= 5 && frame < 8) ||
 				(frame >= 12 &&
+					frame < 78 &&
 					(frame < 60 || frame === 62 || frame === 63 || frame >= 68) &&
 					(frame < 25 || frame >= 28) &&
 					frame !== 18) ? (
@@ -261,6 +264,24 @@ const CaptionedCanvas = () => {
 					>
 						Title
 					</span>
+				) : null}
+				{frame === 79 ? (
+					<div
+						style={{position: 'absolute', inset: 0, outline: '0px solid red'}}
+					/>
+				) : null}
+				{frame === 80 || frame === 81 ? (
+					<div
+						style={{
+							position: 'absolute',
+							left: width + (frame === 80 ? 5 : -5),
+							top: frame === 80 ? 40 : 30,
+							width: frame === 80 ? 40 : 60,
+							height: frame === 80 ? 40 : 60,
+							outline: '10px solid red',
+							outlineOffset: frame === 80 ? 0 : -10,
+						}}
+					/>
 				) : null}
 				{frame >= 74 && frame <= 77 ? (
 					<div
@@ -612,6 +633,6 @@ export const captionedCanvas = {
 	width: 640,
 	height: 360,
 	fps: 30,
-	durationInFrames: 78,
+	durationInFrames: 82,
 	component: CaptionedCanvas,
 } as const;
