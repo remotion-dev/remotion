@@ -106,13 +106,9 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 			);
 		};
 
-		const handleCopy = (e: ClipboardEvent | KeyboardEvent) => {
-			if (!e.isTrusted || e.defaultPrevented || shouldIgnoreClipboardEvent()) {
-				return;
-			}
-
+		const getCopy = () => {
 			const propStatuses = propStatusesRef.current;
-			const copied = getTimelineCopy({
+			return getTimelineCopy({
 				selectedItems: currentSelection.current.selectedItems,
 				layers: calculateTimeline({
 					sequences: sequencesRef.current,
@@ -121,6 +117,22 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 				getSourceStatus: (options) =>
 					getClipboardSourceStatus({...options, propStatuses}),
 			});
+		};
+
+		// Safari only fires the copy event without a text selection if
+		// `beforecopy` is canceled.
+		const handleBeforeCopy = (e: Event) => {
+			if (!shouldIgnoreClipboardEvent() && getCopy().type !== null) {
+				e.preventDefault();
+			}
+		};
+
+		const handleCopy = (e: ClipboardEvent | KeyboardEvent) => {
+			if (!e.isTrusted || e.defaultPrevented || shouldIgnoreClipboardEvent()) {
+				return;
+			}
+
+			const copied = getCopy();
 			if (copied.type === null) {
 				return;
 			}
@@ -539,6 +551,7 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 		// navigator.clipboard.read().
 		if (keybindings.isHighestContext) {
 			if (copyShortcut === undefined) {
+				document.addEventListener('beforecopy', handleBeforeCopy);
 				document.addEventListener('copy', handleCopy);
 			}
 
@@ -552,6 +565,7 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 		return () => {
 			customCopy?.unregister();
 			customCut?.unregister();
+			document.removeEventListener('beforecopy', handleBeforeCopy);
 			document.removeEventListener('copy', handleCopy);
 			document.removeEventListener('cut', handleCut);
 			document.removeEventListener('paste', handlePaste);

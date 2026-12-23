@@ -1046,6 +1046,27 @@ export const RemotionRoot = () => (
 		});
 	});
 
+	await test.step('a selected effect enables copy without a text selection', async () => {
+		// Safari fires the copy event without a text selection only when
+		// `beforecopy` is canceled.
+		const cancelBeforeCopy = (inInput: boolean) =>
+			studio.locator('body').evaluate((body, focusInput) => {
+				const input = document.createElement('input');
+				if (focusInput) {
+					body.append(input);
+					input.focus();
+				}
+
+				const event = new Event('beforecopy', {cancelable: true});
+				document.dispatchEvent(event);
+				input.remove();
+				return event.defaultPrevented;
+			}, inInput);
+		await inspectorEffect(studio, 'invert()').click();
+		expect(await cancelBeforeCopy(false)).toBe(true);
+		expect(await cancelBeforeCopy(true)).toBe(false);
+	});
+
 	await test.step('an effect is cut where the browser has no clipboard API', async () => {
 		// `navigator.clipboard` is missing when the Studio is opened over plain
 		// HTTP on a LAN address.
