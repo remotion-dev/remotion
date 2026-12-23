@@ -1,36 +1,48 @@
 import React from 'react';
-import {AbsoluteFill, useCurrentFrame} from 'remotion';
+import {AbsoluteFill, Img, useCurrentFrame} from 'remotion';
+import {makeImage} from './image-downscale';
 
 const Component: React.FC = () => {
 	const frame = useCurrentFrame();
-	if (frame >= 5 && frame <= 8) {
+	if (frame >= 5 && frame <= 14) {
 		const fractional = frame % 2 === 1;
+		const fit =
+			frame >= 13
+				? 'fill'
+				: frame <= 6 || (frame >= 9 && frame <= 10)
+					? 'contain'
+					: 'cover';
+		const style: React.CSSProperties = {
+			position: 'absolute',
+			// Cover extends 21.6px beyond each side. Keep both fitted edges
+			// within the same pixel rounding interval as the integer control.
+			left: fractional ? (fit === 'cover' ? 23.9375 : 23.625) : 24,
+			top: fractional ? 39.375 : 39,
+			width: 152,
+			height: 122,
+			borderRadius: 24,
+			overflow: 'hidden',
+			objectFit: fit,
+		};
 		return (
 			<AbsoluteFill style={{backgroundColor: '#152344'}}>
-				<canvas
-					ref={(node) => {
-						if (!node) return;
-						const ctx = node.getContext('2d')!;
-						ctx.fillStyle = '#559999';
-						ctx.fillRect(0, 0, 512, 320);
-						ctx.fillStyle = 'white';
-						ctx.fillRect(100, 60, 300, 180);
-					}}
-					width={512}
-					height={320}
-					style={{
-						position: 'absolute',
-						// Cover extends 21.6px beyond each side. Keep both fitted edges
-						// within the same pixel rounding interval as the integer control.
-						left: fractional ? (frame < 7 ? 23.625 : 23.9375) : 24,
-						top: fractional ? 39.375 : 39,
-						width: 152,
-						height: 122,
-						borderRadius: 24,
-						overflow: 'hidden',
-						objectFit: frame < 7 ? 'contain' : 'cover',
-					}}
-				/>
+				{frame >= 9 ? (
+					<Img src={makeImage()} style={style} />
+				) : (
+					<canvas
+						ref={(node) => {
+							if (!node) return;
+							const ctx = node.getContext('2d')!;
+							ctx.fillStyle = '#559999';
+							ctx.fillRect(0, 0, 512, 320);
+							ctx.fillStyle = 'white';
+							ctx.fillRect(100, 60, 300, 180);
+						}}
+						width={512}
+						height={320}
+						style={style}
+					/>
+				)}
 			</AbsoluteFill>
 		);
 	}

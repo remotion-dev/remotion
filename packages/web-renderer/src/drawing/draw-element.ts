@@ -959,8 +959,12 @@ export const drawElement = async ({
 		}
 
 		await draw({
-			// The canvas painter applies its own layout rounding in calculateObjectFit.
-			dimensions: element instanceof HTMLCanvasElement ? layoutRect : rect,
+			// Images and canvases apply their own layout rounding in calculateObjectFit.
+			dimensions:
+				element instanceof HTMLCanvasElement ||
+				element instanceof HTMLImageElement
+					? layoutRect
+					: rect,
 			computedStyle,
 			contextToDraw: context,
 			backdrop: null,

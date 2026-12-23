@@ -43,10 +43,13 @@ test.runIf(server.browser === 'chromium')(
 					allowHtmlInCanvas: false,
 				})
 			).blob({format: 'png'});
-		await expectExactPixels(overflowHidden, await render(2), await render(1));
-		await expectExactPixels(overflowHidden, await render(4), await render(3));
-		await expectExactPixels(overflowHidden, await render(6), await render(5));
-		await expectExactPixels(overflowHidden, await render(8), await render(7));
+		for (const frame of [1, 3, 5, 7, 9, 11, 13]) {
+			await expectExactPixels(
+				overflowHidden,
+				await render(frame + 1),
+				await render(frame),
+			);
+		}
 	},
 );
 
