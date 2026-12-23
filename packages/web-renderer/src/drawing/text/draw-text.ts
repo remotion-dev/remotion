@@ -20,10 +20,24 @@ const canvasTextRendering: Record<string, CanvasTextRendering> = {
 	optimizespeed: 'optimizeSpeed',
 };
 
-// One strong direction only. Mixed runs and punctuation need DOM ordering.
-const isRtlCaption = (text: string) =>
-	/^[\p{Script=Hebrew}\p{Script=Arabic} ]+$/u.test(text) &&
-	!/[^\p{Letter} ]/u.test(text);
+// Keep one strong direction. Numbers and mixed scripts can split a line
+// into multiple bidi runs. Neutral punctuation can depend on adjacent text.
+const isRtlCaption = (text: string, span: Element) => {
+	if (
+		!/^[\p{Script=Hebrew}\p{Script=Arabic}\p{Mark}\p{Punctuation} ]+$/u.test(
+			text,
+		) ||
+		/\p{Number}/u.test(text) ||
+		!/\p{Letter}/u.test(text)
+	)
+		return false;
+	if (!/\p{Punctuation}/u.test(text)) return true;
+	const block = span.closest('[dir="rtl"]');
+	return (
+		block?.textContent === text &&
+		getComputedStyle(block).unicodeBidi === 'isolate'
+	);
+};
 
 const hasOverride = (span: Element) => {
 	for (let box: Element | null = span; box; box = box.parentElement) {
@@ -205,7 +219,7 @@ export const drawText = ({
 				!after.length &&
 				computedStyle.display === 'inline' &&
 				(isRTL
-					? isRtlCaption(caption)
+					? isRtlCaption(caption, span)
 					: // Punctuation alone can inherit RTL ordering from adjacent runs
 						// even when the span's computed direction is LTR.
 						/[0-9\p{Script=Latin}]/u.test(caption) &&

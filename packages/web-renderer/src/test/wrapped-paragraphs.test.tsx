@@ -36,7 +36,7 @@ test('a wrapped highlight follows the text on each line', async (t) => {
 		composition: {
 			id: 'WrappedHighlight',
 			width: chromium ? 1172 : 360,
-			height: chromium ? 448 : 192,
+			height: chromium ? 536 : 192,
 			fps: 30,
 			durationInFrames: 1,
 			component: () => (
@@ -66,6 +66,27 @@ test('a wrapped highlight follows the text on each line', async (t) => {
 						<span style={{backgroundColor: 'blue'}}>here and continue</span>{' '}
 						today
 					</div>
+					{chromium
+						? ['أهلاً (بالعالم) — الآن!', 'שָׁלוֹם עוֹלָם', 'مرحبًا! حركة سريعة!'].map(
+								(title, index) => (
+									<div
+										key={title}
+										dir="rtl"
+										style={{
+											position: 'absolute',
+											left: 12 + index * 380,
+											top: 448,
+											width: index === 1 ? 320 : 270,
+											font: 'bold 34px/42px Arial',
+											letterSpacing: index === 0 ? 1.2 : 0,
+											color: 'white',
+										}}
+									>
+										<span>{title}</span>
+									</div>
+								),
+							)
+						: null}
 					{chromium
 						? (['slice', 'clone'] as const).map((mode, index) => (
 								<div
