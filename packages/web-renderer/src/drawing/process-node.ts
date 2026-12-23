@@ -1694,6 +1694,7 @@ export const processNode = async ({
 		// larger captures, filters and other content.
 		const photo = is3DPrecomposition ? element.firstElementChild : null;
 		const tiltedPhoto =
+			!hasBackdrop &&
 			photo instanceof HTMLImageElement &&
 			totalMatrix.m14 !== 0 &&
 			totalMatrix.m24 === 0 &&

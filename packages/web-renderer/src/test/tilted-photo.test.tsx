@@ -5,7 +5,7 @@ import '../symbol-dispose';
 import {renderStillOnWeb} from '../render-still-on-web';
 import {expectExactPixels} from './expect-native-pixels';
 
-const image = (density: number) => {
+const image = (density: number, clear = false) => {
 	const canvas = document.createElement('canvas');
 	canvas.width = 164 * density;
 	canvas.height = 296 * density;
@@ -15,15 +15,43 @@ const image = (density: number) => {
 	ctx.fillRect(0, 0, 328, 592);
 	ctx.fillStyle = 'white';
 	for (let i = 0; i < 328; i += 32) ctx.fillRect(i, 0, 16, 592);
+	if (clear) ctx.clearRect(0, 0, 328, 592);
 	return canvas.toDataURL();
 };
 
 const src = image(2);
+const transparent = image(2, true);
 const lowResolution = image(1);
 const TiltedPhoto = () => {
 	// Double the layout size and halve the transform for the reference.
 	// It projects the original image without a downsampling pass.
 	const frame = useCurrentFrame();
+	if (frame >= 4) {
+		// A transparent image must leave the filtered backdrop visible.
+		return (
+			<div style={{position: 'absolute', inset: 0, background: '#ff0000'}}>
+				<div
+					style={{
+						position: 'absolute',
+						left: -18,
+						top: -84,
+						width: 164,
+						height: 296,
+						transform: 'perspective(570px) rotateY(20deg) scale(1.375)',
+						backdropFilter: 'brightness(0.5)',
+					}}
+				>
+					{frame === 4 ? (
+						<Img
+							src={transparent}
+							style={{width: '100%', height: '100%', display: 'block'}}
+						/>
+					) : null}
+				</div>
+			</div>
+		);
+	}
+
 	const density = frame === 1 ? 2 : 1;
 	const angle = frame < 2 ? 20 : -20;
 	return (
@@ -56,7 +84,7 @@ const composition = {
 	width: 128,
 	height: 128,
 	component: TiltedPhoto,
-	durationInFrames: 4,
+	durationInFrames: 6,
 	fps: 30,
 };
 test.runIf(server.browser === 'chromium')(
@@ -76,5 +104,6 @@ test.runIf(server.browser === 'chromium')(
 		// Chromium samples the top left of the layer even when the
 		// opposite edge is closer. At -20° it keeps a 1x bitmap.
 		await expectExactPixels(composition, await render(3), await render(2));
+		await expectExactPixels(composition, await render(5), await render(4));
 	},
 );
