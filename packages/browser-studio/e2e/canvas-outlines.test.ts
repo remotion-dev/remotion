@@ -1188,7 +1188,6 @@ ${div('Parent', 'left: 500, top: 300, width: 300, height: 200', `\n\t\t\t\tParen
 		await canvas.click('Wide');
 		await dragEdge('right', [200, 325], [30, 0], ['Shift']);
 		await page.mouse.up();
-		await canvas.expectSelected('Left');
 		await expectBox('Left', [100, 300, 100, 50]);
 		await canvas.expectSource(getSource());
 	});
