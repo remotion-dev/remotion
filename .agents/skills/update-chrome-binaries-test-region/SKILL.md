@@ -27,7 +27,7 @@ Use the Chrome version supplied by the user, such as `157.0.8080.0`. Default dow
 
 Update:
 
-- Update `TESTED_VERSION` in `packages/renderer/src/browser/chrome-version.ts`. Both Remotion and Google downloads use this version. Check that `BrowserFetcher.ts` keeps the two builds in separate folders and that both `VERSION` files contain the plain Chrome version.
+- Update `TESTED_VERSION` in `packages/renderer/src/browser/chrome-version.ts`. Both Remotion and Google downloads use this version. Check that the Headless Shell version folder and its `VERSION` file both use the plain Chrome version.
 - Verify the six versioned ZIP URLs in `REMOTION_CHROME_URLS` with `curl -fsSI` without adding query strings. Continue only when all return HTTP 200. Otherwise ask the user to upload the missing builds to `remotion.media`. Check both Google browser modes on Linux x64/ARM64, macOS x64/ARM64 and Windows x64. Verify that the executable paths in `BrowserFetcher.ts` match the archive layouts.
 - Update `packages/chrome-compile/artifacts.json` with the final published URLs, sizes and SHA-256 hashes. Run `bun run update-checksums` from the repository root and include the regenerated checksums page in the upgrade PR.
 - Update `chromiumVersion`, `sourceCommit` and the layer sizes and hashes in `packages/lambda-binaries/binaries.json`. The Lambda publisher reads that manifest for the Chromium license and layer descriptions.

@@ -41,13 +41,23 @@ In Lambda and Cloud Run, Chrome for Testing is not supported.
 
 ## Download location
 
-Remotion installs each browser in its own folder under `node_modules/.remotion/`.
+Chrome Headless Shell will download to this folder:
 
-| Browser                          | Folder                                         |
-| -------------------------------- | ---------------------------------------------- |
-| Remotion's Chrome Headless Shell | `chromium-headless-shell/[version]/[platform]` |
-| Google's Chrome Headless Shell   | `chrome-headless-shell/[version]/[platform]`   |
-| Chrome for Testing               | `chrome-for-testing/[version]/[platform]`      |
+```
+node_modules/.remotion/chrome-headless-shell/[version]/[platform]/chrome-headless-shell-[platform]
+```
+
+<hr />
+
+Chrome for Testing will download to this folder:
+
+```
+node_modules/.remotion/chrome-for-testing/[version]/[platform]
+```
+
+The file structure inside this folder varies by OS.
+
+<hr />
 
 `platform` can be one of `mac-arm64`, `mac-x64`, `linux64`, `linux-arm64` or `win64`.
 

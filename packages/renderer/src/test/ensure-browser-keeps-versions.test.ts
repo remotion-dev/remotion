@@ -139,6 +139,15 @@ test('Installing another Chrome version keeps the installed one', async () => {
 		}),
 	).toEqual(custom);
 	expect(await ensureBrowser({logLevel: 'error'})).toEqual(fallback);
+	expect(
+		await ensureBrowser({
+			logLevel: 'error',
+			onBrowserDownload: () => ({
+				version: TESTED_VERSION,
+				onProgress: () => undefined,
+			}),
+		}),
+	).toEqual(fallback);
 	expect(downloadedUrls).toHaveLength(2);
 	expect(downloadedUrls[0]).toContain(CUSTOM_VERSION);
 });
@@ -156,18 +165,15 @@ test('Reuses a browser from the pre-v4.0.544 layout without downloading', async 
 	);
 	fs.mkdirSync(path.dirname(legacyExecutable), {recursive: true});
 	fs.writeFileSync(legacyExecutable, 'previously installed browser');
-	fs.writeFileSync(path.join(chromeModeFolder, 'VERSION'), CUSTOM_VERSION);
+	fs.writeFileSync(path.join(chromeModeFolder, 'VERSION'), TESTED_VERSION);
 
-	const status = await ensureBrowser({
-		logLevel: 'error',
-		onBrowserDownload: pinCustomVersion,
-	});
+	const status = await ensureBrowser({logLevel: 'error'});
 
 	expect(status).toEqual({
 		type: 'local-puppeteer-browser',
-		path: executableIn(CUSTOM_VERSION),
+		path: executableIn(TESTED_VERSION),
 	});
-	expect(fs.readFileSync(executableIn(CUSTOM_VERSION), 'utf-8')).toBe(
+	expect(fs.readFileSync(executableIn(TESTED_VERSION), 'utf-8')).toBe(
 		'previously installed browser',
 	);
 	expect(downloadedUrls).toEqual([]);

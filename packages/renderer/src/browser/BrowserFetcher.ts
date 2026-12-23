@@ -49,7 +49,7 @@ function existsAsync(filePath: string): Promise<boolean> {
 interface BrowserFetcherRevisionInfo {
 	folderPath: string;
 	executablePath: string;
-	url: string;
+	versionFolder: string;
 	local: boolean;
 }
 
@@ -65,40 +65,6 @@ export const getPlatform = (): Platform => {
 		default:
 			throw new Error('Unsupported platform: ' + platform);
 	}
-};
-
-export const getBrowserDownload = ({
-	version,
-	chromeMode,
-	platform,
-}: {
-	version: string | null;
-	chromeMode: ChromeMode;
-	platform: Platform;
-}) => {
-	const browserVersion = version ?? TESTED_VERSION;
-	if (
-		browserVersion === '.' ||
-		browserVersion === '..' ||
-		/[/\\]/.test(browserVersion)
-	) {
-		throw new Error(
-			`Invalid Chrome version "${browserVersion}" returned from onBrowserDownload().`,
-		);
-	}
-
-	const url = getChromeDownloadUrl({platform, version, chromeMode});
-	const browser =
-		chromeMode === 'chrome-for-testing'
-			? 'chrome-for-testing'
-			: url.startsWith('https://remotion.media/')
-				? 'chromium-headless-shell'
-				: 'chrome-headless-shell';
-
-	return {
-		url,
-		versionFolder: path.join(getDownloadsCacheDir(), browser, browserVersion),
-	};
 };
 
 const adoptLegacyInstall = (versionFolder: string): void => {
@@ -142,27 +108,13 @@ export const downloadBrowser = async ({
 	version: string | null;
 	chromeMode: ChromeMode;
 }): Promise<BrowserFetcherRevisionInfo | undefined> => {
-	const platform = getPlatform();
-	const {url, versionFolder} = getBrowserDownload({
-		platform,
-		version,
-		chromeMode,
-	});
-	// A query string can contain characters that are invalid in Windows file names.
-	const fileName = url.split('/').pop()?.split('?')[0];
-	if (!fileName) {
-		throw new Error(`A malformed download URL was found: ${url}.`);
-	}
-
-	const archivePath = path.join(versionFolder, fileName);
-	const outputPath = getFolderPath(versionFolder, platform);
-	const versionFilePath = path.join(versionFolder, 'VERSION');
-
 	const existing = getRevisionInfo({chromeMode, version});
 	if (existing.local) {
 		return existing;
 	}
 
+	const {versionFolder, folderPath: outputPath} = existing;
+	const versionFilePath = path.join(versionFolder, 'VERSION');
 	if (!(await existsAsync(versionFolder))) {
 		await mkdirAsync(versionFolder, {
 			recursive: true,
@@ -193,6 +145,15 @@ export const downloadBrowser = async ({
 			return installedMeanwhile;
 		}
 
+		const platform = getPlatform();
+		const url = getChromeDownloadUrl({platform, version, chromeMode});
+		// A query string can contain characters that are invalid in Windows file names.
+		const fileName = url.split('/').pop()?.split('?')[0];
+		if (!fileName) {
+			throw new Error(`A malformed download URL was found: ${url}.`);
+		}
+
+		const archivePath = path.join(versionFolder, fileName);
 		fs.rmSync(versionFilePath, {force: true});
 		fs.rmSync(outputPath, {recursive: true, force: true});
 
@@ -328,13 +289,25 @@ export const getRevisionInfo = ({
 	chromeMode: ChromeMode;
 	version: string | null;
 }): BrowserFetcherRevisionInfo => {
-	const platform = getPlatform();
-	const {url, versionFolder} = getBrowserDownload({
-		platform,
-		version,
-		chromeMode,
-	});
-	const folderPath = getFolderPath(versionFolder, platform);
+	const browserVersion = version ?? TESTED_VERSION;
+	if (
+		browserVersion === '.' ||
+		browserVersion === '..' ||
+		/[/\\]/.test(browserVersion)
+	) {
+		throw new Error(
+			`Invalid Chrome version "${browserVersion}" returned from onBrowserDownload().`,
+		);
+	}
+
+	const versionFolder = path.join(
+		getDownloadsCacheDir(),
+		chromeMode === 'headless-shell'
+			? 'chrome-headless-shell'
+			: 'chrome-for-testing',
+		browserVersion,
+	);
+	const folderPath = getFolderPath(versionFolder, getPlatform());
 	const executablePath = getExecutablePath(chromeMode, folderPath);
 
 	const local =
@@ -345,6 +318,6 @@ export const getRevisionInfo = ({
 		executablePath,
 		folderPath,
 		local,
-		url,
+		versionFolder,
 	};
 };
