@@ -2,7 +2,7 @@ import {expect, test, vi} from 'vitest';
 import {getBiggestBoundingClientRect} from '../get-biggest-bounding-client-rect';
 import {renderFramesOnWeb} from '../index';
 import '../symbol-dispose';
-import {expectNativePixels} from './expect-native-pixels';
+import {expectNativePixels, makeNativeGrid} from './expect-native-pixels';
 import {gradientOrigin} from './fixtures/gradient-origin';
 import {captureNativeReference, compareNativePixels} from './native-reference';
 
@@ -32,31 +32,45 @@ test.for([
 // WebKit on macOS 26 dithers repeated gradients differently between
 // CSS and Canvas. Keep the mixed clip screenshots there and also check
 // native pixels for the fractional tile fixture on macOS 27.
-const compareGradient = (project: string | undefined, frame: number) =>
-	project === 'chromium' ||
-	(project === 'webkit' &&
-		(frame === 33 || frame === 34) &&
-		process.env.REMOTION_TEST_DARWIN_MAJOR === '27');
-
-// Exercise both scales for fractional tiles. Use 2× for a hard stop,
-// a calculated translation and an oversized tile.
 test.for([
-	{frame: 33, scale: 1},
-	{frame: 34, scale: 1},
-	{frame: 18, scale: 2},
-	{frame: 25, scale: 2},
-	{frame: 28, scale: 2},
-	{frame: 33, scale: 2},
-	{frame: 34, scale: 2},
+	{frames: [33, 34], scale: 1},
+	{frames: [33, 34], scale: 2},
+	{frames: [18, 25], scale: 2},
+	{frames: [28], scale: 2},
 ])(
-	'positions fractional gradient tiles at frame $frame, scale $scale',
-	async ({frame, scale}, t) => {
-		if (!compareGradient(t.task.file.projectName, frame)) {
-			t.skip();
+	'positions fractional gradient tiles at frames $frames, scale $scale',
+	async ({frames, scale}, t) => {
+		const browser = t.task.file.projectName;
+		if (
+			browser === 'webkit' &&
+			frames.every((frame) => frame === 33 || frame === 34) &&
+			process.env.REMOTION_TEST_DARWIN_MAJOR === '27'
+		) {
+			for (const frame of frames)
+				await expectNativePixels({composition: gradientOrigin, frame, scale});
 			return;
 		}
 
-		await expectNativePixels({composition: gradientOrigin, frame, scale});
+		if (browser !== 'chromium') return t.skip();
+		// The tall tile crosses the picture area limit at 2×. Preserve its
+		// full height and keep a white margin beyond its right edge at 320px.
+		if (frames.length === 1) {
+			await expectNativePixels({
+				composition: {...gradientOrigin, width: 328},
+				frame: frames[0],
+				scale,
+			});
+			return;
+		}
+
+		// The fractional tiles end before x=351 and y=227. Trim only blank
+		// margins and keep a shared origin along the vertical axis.
+		const composition = {...gradientOrigin, width: 352, height: 228};
+		const grid = makeNativeGrid(
+			{columns: 2, cases: frames.map((frame) => ({composition, frame}))},
+			'white',
+		);
+		await expectNativePixels({composition: grid, frame: 0, scale});
 	},
 );
 

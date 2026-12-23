@@ -199,47 +199,58 @@ const GetVideoComposition: React.FC<{
 // mounted components can skip visual work while the pixels are discarded.
 const CompositionRootContexts: React.FC<{
 	readonly children: React.ReactNode;
-}> = ({children}) => {
-	const [mediaEnabled, setMediaEnabled] = useState(() => ({
+	readonly compositionId: string;
+}> = ({children, compositionId}) => {
+	const [state, setState] = useState(() => ({
+		frame: window.remotion_initialFrame,
 		videoEnabled: window.remotion_videoEnabled,
 		audioEnabled: window.remotion_audioEnabled,
 	}));
+	const requested = useRef(state);
+	const pendingHandle = useRef<number | null>(null);
 
 	useLayoutEffect(() => {
-		window.remotion_setMediaEnabled = (videoEnabled, audioEnabled) => {
+		window.remotion_setFrame = ({
+			frame,
+			videoEnabled,
+			audioEnabled,
+			attempt,
+		}) => {
+			window.remotion_attempt = attempt;
 			window.remotion_videoEnabled = videoEnabled;
 			window.remotion_audioEnabled = audioEnabled;
-			const handle = globalDelayRender(
-				`Setting videoEnabled to ${videoEnabled} and audioEnabled to ${audioEnabled}`,
-			);
 
-			let asyncUpdate = true;
-			setMediaEnabled((previous) => {
-				if (
-					previous.videoEnabled === videoEnabled &&
-					previous.audioEnabled === audioEnabled
-				) {
-					asyncUpdate = false;
-					return previous;
-				}
-
-				return {videoEnabled, audioEnabled};
-			});
-
-			// Like remotion_setFrame(), wait until the update is applied in the next cycle
-			if (asyncUpdate) {
-				requestAnimationFrame(() => globalContinueRender(handle));
-			} else {
-				globalContinueRender(handle);
+			if (
+				requested.current.frame === frame &&
+				requested.current.videoEnabled === videoEnabled &&
+				requested.current.audioEnabled === audioEnabled
+			) {
+				return;
 			}
+
+			pendingHandle.current ??= globalDelayRender(
+				`Setting the current frame to ${frame}`,
+			);
+			requested.current = {frame, videoEnabled, audioEnabled};
+			setState(requested.current);
 		};
 	}, []);
 
+	useLayoutEffect(() => {
+		const handle = pendingHandle.current;
+		if (handle === null || state !== requested.current) {
+			return;
+		}
+
+		pendingHandle.current = null;
+		requestAnimationFrame(() => globalContinueRender(handle));
+	}, [state]);
+
 	return (
 		<Internals.RemotionRootContexts
-			frameState={null}
-			audioEnabled={mediaEnabled.audioEnabled}
-			videoEnabled={mediaEnabled.videoEnabled}
+			frameState={{[compositionId]: state.frame}}
+			audioEnabled={state.audioEnabled}
+			videoEnabled={state.videoEnabled}
 			logLevel={window.remotion_logLevel ?? 'info'}
 			numberOfAudioTags={0}
 			audioLatencyHint={window.remotion_audioLatencyHint ?? 'playback'}
@@ -322,7 +333,7 @@ const renderContent = (Root: React.FC) => {
 				}}
 				initialCompositions={[]}
 			>
-				<CompositionRootContexts>
+				<CompositionRootContexts compositionId={bundleMode.compositionName}>
 					<Internals.RenderResourceManagerContext.Provider
 						value={{manager: null, frameRange: bundleMode.frameRange}}
 					>

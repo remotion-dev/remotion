@@ -3,6 +3,7 @@ target_cpu = "arm64"
 is_debug = false
 is_component_build = false
 is_official_build = false
+use_dummy_lastchange = false
 # is_official_build = false defaults DCHECKs on; ship production assertions off.
 dcheck_always_on = false
 symbol_level = 0

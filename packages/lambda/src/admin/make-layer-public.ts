@@ -1,10 +1,12 @@
+import {parseArgs} from 'node:util';
 import type {Runtime} from '@aws-sdk/client-lambda';
 import {
 	AddLayerVersionPermissionCommand,
 	PublishLayerVersionCommand,
 } from '@aws-sdk/client-lambda';
+import {GetCallerIdentityCommand} from '@aws-sdk/client-sts';
 import {LambdaClientInternals, type AwsRegion} from '@remotion/lambda-client';
-import {VERSION} from 'remotion/version';
+import binaries from '../../../lambda-binaries/binaries.json';
 import {getRegions} from '../api/get-regions';
 import {quit} from '../cli/helpers/quit';
 import type {HostedLayers} from '../shared/hosted-layers';
@@ -39,34 +41,6 @@ const getBucketName = (region: AwsRegion) => {
 	return `remotionlambda-binaries-${region}`;
 };
 
-const parseRegionFlag = (): AwsRegion | null => {
-	const arg = process.argv
-		.slice(2)
-		.find((a) => a.startsWith('--region=') || a === '--region');
-	if (!arg) return null;
-	if (arg === '--region') {
-		const idx = process.argv.indexOf('--region');
-		return (process.argv[idx + 1] ?? null) as AwsRegion | null;
-	}
-
-	return arg.split('=')[1] as AwsRegion;
-};
-
-const parseSkipFlag = (): AwsRegion[] => {
-	const arg = process.argv
-		.slice(2)
-		.find((a) => a.startsWith('--skip=') || a === '--skip');
-	if (!arg) return [];
-	const value =
-		arg === '--skip'
-			? (process.argv[process.argv.indexOf('--skip') + 1] ?? '')
-			: arg.split('=')[1];
-	return value
-		.split(',')
-		.map((s) => s.trim())
-		.filter(Boolean) as AwsRegion[];
-};
-
 const makeLayerPublic = async () => {
 	const runtimes: Runtime[] = ['nodejs24.x'];
 	const layers = [
@@ -77,41 +51,62 @@ const makeLayerPublic = async () => {
 		'cjk',
 	] as const;
 
-	const onlyRegion = parseRegionFlag();
-	const skipRegions = parseSkipFlag();
-	const regions = onlyRegion
-		? [onlyRegion]
-		: getRegions().filter((r) => r in layerInfo && !skipRegions.includes(r));
-	if (onlyRegion) {
-		console.log(`Filtering to region: ${onlyRegion}`);
+	const {values} = parseArgs({
+		args: process.argv.slice(2),
+		options: {
+			region: {type: 'string'},
+			skip: {type: 'string'},
+		},
+	});
+	if (values.region !== undefined && values.skip !== undefined) {
+		throw new Error('Specify either --region or --skip.');
 	}
 
-	if (skipRegions.length > 0) {
-		console.log(`Skipping regions: ${skipRegions.join(', ')}`);
+	const supported = getRegions().filter((region) => region in layerInfo);
+	const skipRegions = values.skip?.split(',').map((r) => r.trim()) ?? [];
+	for (const region of [values.region, ...skipRegions]) {
+		if (region !== undefined && !supported.some((r) => r === region)) {
+			throw new Error(
+				`Remotion-hosted Layers are not supported in "${region}".`,
+			);
+		}
+	}
+
+	const regions = supported.filter((region) =>
+		values.region === undefined
+			? !skipRegions.includes(region)
+			: region === values.region,
+	);
+	console.log(`Publishing layers in ${regions.join(', ')}`);
+
+	const {Account} = await LambdaClientInternals.getStsClient(
+		'eu-central-1',
+		null,
+	).send(new GetCallerIdentityCommand({}));
+	if (Account !== '678892195805') {
+		throw new Error(`Expected the Remotion AWS account, got ${Account}`);
 	}
 
 	for (const region of regions) {
-		if (!(region in layerInfo)) {
-			throw new Error(`Remotion-hosted Layers are not supported in ${region}.`);
-		}
-
 		const hostedLayerRegion = region as keyof HostedLayers;
+		const client = LambdaClientInternals.getLambdaClient(
+			region,
+			undefined,
+			null,
+		);
 		for (const layer of layers) {
 			const layerName = `remotion-binaries-${layer}-arm64`;
-			const {Version, LayerArn} = await LambdaClientInternals.getLambdaClient(
-				region,
-				undefined,
-				null,
-			).send(
+			const expected = binaries.layers[layer];
+			const {Version, LayerArn, Content} = await client.send(
 				new PublishLayerVersionCommand({
 					Content: {
 						S3Bucket: getBucketName(region),
-						S3Key: `remotion-layer-${layer}-v24-arm64.zip`,
+						S3Key: `remotion-layer-${layer}-v${binaries.version}-arm64.zip`,
 					},
 					LayerName: layerName,
 					LicenseInfo:
 						layer === 'chromium'
-							? 'Chromium 157.0.8080.0, compiled from source. Read Chromium License: https://chromium.googlesource.com/chromium/src/+/refs/heads/main/LICENSE'
+							? `Chromium ${binaries.chromiumVersion}, compiled from source. Read Chromium License: https://chromium.googlesource.com/chromium/src/+/${binaries.sourceCommit}/LICENSE`
 							: layer === 'emoji-apple'
 								? 'Apple Emojis (https://github.com/samuelngs/apple-emoji-linux). For educational purposes only - Apple is a trademark of Apple Inc., registered in the U.S. and other countries.'
 								: layer === 'emoji-google'
@@ -121,14 +116,22 @@ const makeLayerPublic = async () => {
 										: 'Contains Noto Sans font. Read Noto Sans License: https://fonts.google.com/noto/specimen/Noto+Sans/about',
 					CompatibleRuntimes: runtimes,
 					CompatibleArchitectures: ['arm64'],
-					Description: VERSION,
+					Description: `Remotion Lambda binaries v${binaries.version}, ${layer === 'chromium' ? `Chromium ${binaries.chromiumVersion}` : layer}, SHA-256 ${expected.sha256}`,
 				}),
 			);
-			await LambdaClientInternals.getLambdaClient(
-				region,
-				undefined,
-				undefined,
-			).send(
+			if (!LayerArn || !Version) {
+				throw new Error(`Missing ARN or version for ${layerName} in ${region}`);
+			}
+
+			if (
+				Content?.CodeSize !== expected.size ||
+				Content.CodeSha256 !==
+					Buffer.from(expected.sha256, 'hex').toString('base64')
+			) {
+				throw new Error(`Checksum or size mismatch for ${LayerArn}:${Version}`);
+			}
+
+			await client.send(
 				new AddLayerVersionPermissionCommand({
 					Action: 'lambda:GetLayerVersion',
 					LayerName: layerName,
@@ -137,14 +140,6 @@ const makeLayerPublic = async () => {
 					StatementId: 'public-layer',
 				}),
 			);
-			if (!LayerArn) {
-				throw new Error('layerArn is null');
-			}
-
-			if (!Version) {
-				throw new Error('Version is null');
-			}
-
 			layerInfo[hostedLayerRegion].push({
 				layerArn: LayerArn,
 				version: Version,

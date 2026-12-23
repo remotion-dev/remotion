@@ -243,6 +243,7 @@ const CaptionPage: React.FC<{
 			}}
 		>
 			<div
+				dir="auto"
 				ref={textContainerRef}
 				style={{
 					color: textColor,
