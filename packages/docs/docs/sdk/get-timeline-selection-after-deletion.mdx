@@ -1,0 +1,61 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-get-timeline-selection-after-deletion.png
+title: getTimelineSelectionAfterDeletion()
+crumb: '@remotion/sdk'
+---
+
+# getTimelineSelectionAfterDeletion()
+
+Returns the selection after the selected items were deleted. After keyframes are deleted, the props that they belonged to are selected. After layers are deleted, nothing is selected.
+
+:::warning
+
+_Experimental API_: This package is not stable. Its public API may change without a major version bump.
+
+:::
+
+```ts twoslash title="select-after-deleting.ts"
+// @moduleResolution: bundler
+import {getTimelineSelectionAfterDeletion, type EditorController} from '@remotion/sdk';
+
+export const deleteSelection = async ({
+  controller,
+  deleteItems,
+}: {
+  controller: EditorController;
+  // Your function: deletes the selected items from the source code
+  deleteItems: () => Promise<void>;
+}) => {
+  const {selectedItems} = controller.selection.getSnapshot();
+  const nextSelection = getTimelineSelectionAfterDeletion({selectedItems});
+  await deleteItems();
+  controller.selection.setSelectedItems(nextSelection);
+};
+```
+
+[`getTimelineDeletion()`](/docs/sdk/get-timeline-deletion) shows how to delete the selected items.
+
+## Parameters
+
+An object with the following property:
+
+### selectedItems
+
+The selection before the deletion, such as `controller.selection.getSnapshot().selectedItems`.
+
+## Return value
+
+An array of [selectable items](/docs/sdk/selectable-items):
+
+- For each selected keyframe, the prop or effect prop that it belongs to, each once. Selected easings are skipped.
+- For each selected effect, the layer of the effect.
+- An empty array if any other item is selected, such as a layer or a marker.
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs="" bun="" serverlessFunctions="" clientSideRendering={false} serverSideRendering player studio="" hideServers />
+
+## See also
+
+- [`getTimelineDeletion()`](/docs/sdk/get-timeline-deletion)
+- [Selectable items](/docs/sdk/selectable-items)

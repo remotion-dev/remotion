@@ -21,9 +21,6 @@ import type {SequencePropsSubscriptionKey, TSequence} from 'remotion';
 const fileCount = 1500;
 const filePath = '/Layers.tsx';
 
-// A JSX spread after `effects` is left out: getNodeProps() reports its effects
-// as editable, but the codemods refuse to change them.
-// https://github.com/remotion-dev/remotion/issues/14355 covers it.
 const effectSources = [
 	'brightness({amount: 0.5})',
 	'invert()',
@@ -64,6 +61,7 @@ const printLayer = (random: Random, depth: number): string => {
 				: `effects={[${Array.from({length: random.int(0, 4)}, () =>
 						random.pick(effectSources),
 					).join(', ')}]}`,
+		random.pick(['', '', '{...rest}']),
 	]
 		.filter(Boolean)
 		.join(' ');
@@ -265,7 +263,15 @@ test('deleteEffects() and reorderEffects() accept every deletion and reorder tha
 				dragged,
 				...selectedItems.filter((item) => item.type === 'sequence-effect'),
 			],
+			effects: reorderedEffects.map((effect) => ({
+				canReorder: effect.canDelete,
+			})),
 		});
+		if (sourceIndexes === null) {
+			count('reorder: an effect that cannot be moved');
+			continue;
+		}
+
 		const toIndex = getEditorSequenceReorderInsertionIndex({
 			sourceIndexes,
 			targetIndex: random.int(0, reorderedEffects.length - 1),
@@ -273,11 +279,6 @@ test('deleteEffects() and reorderEffects() accept every deletion and reorder tha
 		});
 		if (toIndex === null) {
 			count('reorder: no move');
-			continue;
-		}
-
-		if (sourceIndexes.some((i) => reorderedEffects[i]?.canDelete !== true)) {
-			count('reorder: an effect that cannot be moved');
 			continue;
 		}
 
@@ -385,20 +386,19 @@ const makeSequence = (random: Random): TSequence => {
 	]);
 };
 
-// Left out, because addEffect() refuses them although getEffectAddition()
-// allows them: a JSX spread after `effects`
-// (https://github.com/remotion-dev/remotion/issues/14355 covers it) and
-// `effects` that are not an inline array, such as `effects={shared}`
-// (https://github.com/remotion-dev/remotion/issues/14356 covers it).
 const printAdditionFile = (random: Random) => {
 	const layers = Array.from({length: random.int(1, 3)}, () => {
 		const tag = random.pick(['Solid', 'Custom', 'Sequence']);
-		const effectsAttribute = random.pick([true, true, false])
-			? `effects={[${Array.from({length: random.int(0, 3)}, () =>
-					random.pick(effectSources),
-				).join(', ')}]}`
-			: '';
-		const spread = random.pick(['', 'before']);
+		const effects = random.pick(['inline', 'inline', 'none', 'shared']);
+		const effectsAttribute =
+			effects === 'none'
+				? ''
+				: effects === 'shared'
+					? 'effects={shared}'
+					: `effects={[${Array.from({length: random.int(0, 3)}, () =>
+							random.pick(effectSources),
+						).join(', ')}]}`;
+		const spread = random.pick(['', 'before', 'after']);
 		return `<${tag} ${[
 			spread === 'before' ? '{...rest}' : '',
 			effectsAttribute,
@@ -454,9 +454,11 @@ test('addEffect() accepts every addition that getEffectAddition() allows', () =>
 				supportsEffects,
 			},
 		]);
+		const {effectsSource} = getNodeProps({project, node, keys: []});
 		const addition = getEffectAddition({
 			sequence: makeSequence(random),
 			nodePathInfo,
+			effectsSource,
 		});
 		if (!addition.canAdd || nodePathInfo === null) {
 			count(`not added: ${addition.canAdd ? 'no node' : addition.reason}`);
@@ -499,6 +501,8 @@ test('addEffect() accepts every addition that getEffectAddition() allows', () =>
 			}`,
 		);
 		if (/\{\.\.\.rest\}/.test(context)) count('added next to a JSX spread');
+		if (effectsSource !== 'editable')
+			count('added with a wrapper to a layer whose effects cannot be changed');
 	}
 
 	const expected = [
@@ -506,10 +510,13 @@ test('addEffect() accepts every addition that getEffectAddition() allows', () =>
 		'not added: audio',
 		'not added: marker',
 		'not added: transition',
+		'not added: effects-not-inline',
+		'not added: overridden-by-spread',
 		'added to the layer',
 		'added to the layer next to effects',
 		'added with a wrapper',
 		'added next to a JSX spread',
+		'added with a wrapper to a layer whose effects cannot be changed',
 	];
 	for (const name of expected) {
 		expect(occurrences.get(name) ?? 0, name).toBeGreaterThan(0);

@@ -7,7 +7,7 @@ const svg =
 	encodeURIComponent(
 		'<svg xmlns="http://www.w3.org/2000/svg" width="80" height="40"><path fill="red" d="M0 0h40v20H0z"/><path fill="blue" d="M40 0h40v20H40z"/><path fill="lime" d="M0 20h40v20H0z"/><path fill="yellow" d="M40 20h40v20H40z"/></svg>',
 	);
-const png =
+export const objectPositionPng =
 	'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAFAAAAAoCAYAAABpYH0BAAAAdElEQVR4nO3QsQ3AMADDsPz/dPpBOxXWQBjaDZ57zi0XuPDe/gFAgOUCFwACLLd/ABBgucAFgADL7R8ABFgucAEgwHL7BwABlgtcAPj3xfRuPIAAAQIEGN4aCCDAdgABAgQIMLw1EECA7QACBAgQYHhroK8eVPkFhWjpRZMAAAAASUVORK5CYII=';
 const cases = [
 	['contain', 'left top'],
@@ -67,7 +67,7 @@ const Component: React.FC<{
 						backgroundClip: frame === 3 ? 'content-box' : 'border-box',
 						...(frame === 4
 							? {
-									backgroundImage: 'url(' + png + ')',
+									backgroundImage: 'url(' + objectPositionPng + ')',
 									backgroundSize: '100% 100%',
 									imageRendering: 'pixelated',
 									backgroundRepeat: 'no-repeat',
@@ -90,7 +90,10 @@ const Component: React.FC<{
 								alignItems: 'flex-start',
 							}}
 						>
-							<Img src={objectFit === 'fill' ? svg : png} style={style} />
+							<Img
+								src={objectFit === 'fill' ? svg : objectPositionPng}
+								style={style}
+							/>
 							<Canvas style={style} alpha={1} />
 						</div>
 					);
@@ -131,7 +134,7 @@ const Component: React.FC<{
 					) : (
 						<Img
 							key={kind + objectFit + position}
-							src={kind === 'svg' ? svg : png}
+							src={kind === 'svg' ? svg : objectPositionPng}
 							style={style}
 						/>
 					);
@@ -484,4 +487,55 @@ export const offsetCanvas = {
 	height: 180,
 	fps: 30,
 	durationInFrames: 6,
+};
+
+const ObjectOverflow = () => (
+	<AbsoluteFill style={{backgroundColor: 'white'}}>
+		{['visible', 'visible clip', 'clip visible', 'clip'].map((overflow, i) => {
+			const style: React.CSSProperties = {
+				position: 'absolute',
+				left: 0,
+				opacity: i === 1 ? 0.8 : 1,
+				width: 40,
+				height: i === 0 ? 40 : 20,
+				objectFit: i === 0 ? 'cover' : 'none',
+				overflow,
+			};
+			return (
+				<div
+					key={overflow}
+					style={{
+						position: 'absolute',
+						left: i * 88 + 24,
+						top: i === 0 ? 0 : 10,
+						width: 40,
+						height: i === 0 ? 80 : 60,
+						opacity: i === 2 ? 0.8 : 1,
+					}}
+				>
+					<Img src={objectPositionPng} style={{...style, top: 0}} />
+					<canvas
+						ref={(node) => {
+							const ctx = node?.getContext('2d');
+							if (!ctx) return;
+							ctx.fillStyle = '#1277cc';
+							ctx.fillRect(0, 0, 80, 40);
+						}}
+						width={80}
+						height={40}
+						style={{...style, top: 40}}
+					/>
+				</div>
+			);
+		})}
+	</AbsoluteFill>
+);
+
+export const objectOverflow = {
+	id: 'object-overflow',
+	component: ObjectOverflow,
+	width: 352,
+	height: 80,
+	fps: 30,
+	durationInFrames: 1,
 };

@@ -171,6 +171,7 @@ export const RenderDialog: React.FC = () => {
                 <NumberField
                   ariaLabel="Frame"
                   value={frame}
+                  fallbackValue={null}
                   min={0}
                   max={composition.durationInFrames - 1}
                   integer

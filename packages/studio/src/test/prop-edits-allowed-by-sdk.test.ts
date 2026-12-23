@@ -377,3 +377,89 @@ test('updateNodeProps() and updateEffectProps() accept every edit and reset of a
 		]),
 	);
 }, 30_000);
+
+test('a reset removes the prop from the code, also if its default is null or it is written as the default', () => {
+	const schema = {
+		amount: {type: 'number', default: null, hiddenFromList: false},
+		'style.opacity': {type: 'number', default: 1, hiddenFromList: false},
+		children: {type: 'string', default: ''},
+	} satisfies InteractivitySchema;
+	const reset = (
+		source: string,
+		isEffect: boolean,
+		key: keyof typeof schema,
+	) => {
+		const {project, node} = toSourceNode(source, 'Custom');
+		const {props, effects} = getNodeProps({
+			project,
+			node,
+			keys: isEffect ? [] : Object.keys(schema),
+			effectKeys: isEffect ? [Object.keys(schema)] : [],
+		});
+		const [effect] = effects;
+		const result = getEditorPropReset({
+			target: isEffect ? 'effect' : 'layer',
+			schema,
+			field: schema[key],
+			key,
+			propStatus: getEditorPropStatuses({
+				props: isEffect && effect.canUpdate ? effect.props : props,
+				videoConfig,
+				includeCallbackKeyframes: true,
+			})[key],
+		});
+		if (!result.canReset) {
+			return result.reason;
+		}
+
+		const {changes} = isEffect
+			? updateEffectProps({
+					project,
+					effect: {...node, effectIndex: 0},
+					updates: result.updates,
+					schema,
+				})
+			: updateNodeProps({
+					project,
+					node,
+					updates: result.updates,
+					schema,
+					videoConfig,
+				});
+		return applyCodemodChanges(project, changes).files[filePath];
+	};
+
+	expect(
+		reset(
+			printLayer('Custom', {amount: '3', 'style.opacity': '1'}, ''),
+			false,
+			'amount',
+		),
+	).toBe(printLayer('Custom', {'style.opacity': '1'}, ''));
+	expect(
+		reset(
+			printLayer('Custom', {amount: '3', 'style.opacity': '1'}, ''),
+			false,
+			'style.opacity',
+		),
+	).toBe(printLayer('Custom', {amount: '3'}, ''));
+	expect(
+		reset(
+			printLayer('Custom', {effects: '[glow({amount: 3, opacity: 1})]'}, ''),
+			true,
+			'amount',
+		).replace(/\s/g, ''),
+	).toContain('effects={[glow({opacity:1})]}');
+	expect(reset(printLayer('Custom', {}, ''), false, 'amount')).toBe(
+		'already-default',
+	);
+	expect(reset(printLayer('Custom', {}, ''), false, 'style.opacity')).toBe(
+		'already-default',
+	);
+	expect(
+		reset(printLayer('Custom', {amount: '3'}, 'Hello'), false, 'children'),
+	).toBe(printLayer('Custom', {amount: '3'}, ''));
+	expect(reset(printLayer('Custom', {}, ''), false, 'children')).toBe(
+		'already-default',
+	);
+});

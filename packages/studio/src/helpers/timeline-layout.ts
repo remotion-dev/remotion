@@ -223,7 +223,7 @@ export const buildTimelineTree = ({
 								},
 								label: f.description ?? f.key,
 								field: f,
-								keyframeTiming: null,
+								keyframeTiming: getLayerKeyframeTiming(sequence),
 								runtimeValueStore: sequence.effectRuntimeValues?.[i] ?? null,
 							}),
 						),

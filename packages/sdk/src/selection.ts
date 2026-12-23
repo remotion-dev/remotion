@@ -70,7 +70,7 @@ export const EMPTY_CANVAS_SELECTION: EditorSelectionSnapshot = {
 	anchor: null,
 };
 
-const getEditorNodePathInfoKey = (info: SequenceNodePathInfo): string =>
+export const getEditorNodePathInfoKey = (info: SequenceNodePathInfo): string =>
 	[
 		`${info.sequenceSubscriptionKey.absolutePath}:${JSON.stringify(
 			info.sequenceSubscriptionKey.nodePath,
@@ -342,4 +342,56 @@ export const useEditorSelection = (
 		controller.getSnapshot,
 		controller.getSnapshot,
 	);
+};
+
+const parseEffectIndex = (effectIndex: string): number | null => {
+	const parsed = Number(effectIndex);
+	if (!Number.isInteger(parsed) || parsed < 0) {
+		return null;
+	}
+
+	return parsed;
+};
+
+export const getTimelineSelectionFromNodePathInfo = (
+	nodePathInfo: SequenceNodePathInfo | null,
+): EditorSelectionItem | null => {
+	if (nodePathInfo === null) {
+		return null;
+	}
+
+	const {auxiliaryKeys} = nodePathInfo;
+	if (auxiliaryKeys.length === 0) {
+		return {type: 'sequence', nodePathInfo};
+	}
+
+	if (auxiliaryKeys.length === 2 && auxiliaryKeys[0] === 'controls') {
+		return {type: 'sequence-prop', nodePathInfo, key: auxiliaryKeys[1]};
+	}
+
+	if (auxiliaryKeys.length === 1 && auxiliaryKeys[0] === 'effects') {
+		return {type: 'sequence-all-effects', nodePathInfo};
+	}
+
+	if (auxiliaryKeys[0] === 'effects') {
+		const effectIndex = parseEffectIndex(auxiliaryKeys[1]);
+		if (effectIndex === null) {
+			return null;
+		}
+
+		if (auxiliaryKeys.length === 2) {
+			return {type: 'sequence-effect', nodePathInfo, i: effectIndex};
+		}
+
+		if (auxiliaryKeys.length === 3) {
+			return {
+				type: 'sequence-effect-prop',
+				nodePathInfo,
+				i: effectIndex,
+				key: auxiliaryKeys[2],
+			};
+		}
+	}
+
+	return null;
 };

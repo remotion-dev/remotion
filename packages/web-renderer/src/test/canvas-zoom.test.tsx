@@ -1,24 +1,29 @@
 import {useCurrentFrame} from 'remotion';
 import '../symbol-dispose';
-import {test} from 'vitest';
+import {expect, test} from 'vitest';
 import {server} from 'vitest/browser';
+import {renderStillOnWeb} from '../render-still-on-web';
 import {expectNativePixels} from './expect-native-pixels';
+import {compareNativePixels} from './native-reference';
 
 const Chart = () => {
 	const frame = useCurrentFrame();
 	const transform = 'scale(' + [1.125, 1.25, 1.5, 2][frame % 4] + ')';
-	const direct = frame >= 8;
+	const fractional = frame >= 12;
+	const direct = frame >= 8 && frame < 16;
+	const origin = fractional ? '0 0' : undefined;
 	return (
 		<div style={{position: 'absolute', inset: 0, background: '#152344'}}>
 			<div
 				style={{
 					position: 'absolute',
-					left: 56.375 + (frame % 4) * 1.25,
-					top: 55.625,
-					width: 96,
-					height: 64,
+					left: (fractional ? 8.375 : 40.375) + (frame % 4) * 1.25,
+					top: fractional ? 8.625 : 27.625,
+					width: fractional ? 63.5 : 64,
+					height: fractional ? 31.75 : 32,
+					overflow: frame >= 16 ? 'hidden' : 'visible',
 					transform: direct ? undefined : transform,
-					transformOrigin: frame < 4 ? 'center' : '25% 75%',
+					transformOrigin: origin ?? (frame < 4 ? 'center' : '25% 75%'),
 				}}
 			>
 				<canvas
@@ -26,11 +31,17 @@ const Chart = () => {
 						if (!canvas) return;
 						const ctx = canvas.getContext('2d')!;
 						ctx.fillStyle = '#ffcc22';
-						for (let x = 0; x < 96; x += 4) ctx.fillRect(x, x % 24, 2, 64);
+						for (let x = 0; x < 64; x += 4) ctx.fillRect(x, x % 24, 2, 32);
 					}}
-					width={96}
-					height={64}
-					style={{display: 'block', transform: direct ? transform : undefined}}
+					width={64}
+					height={32}
+					style={{
+						display: 'block',
+						width: fractional ? '100%' : undefined,
+						height: fractional ? '100%' : undefined,
+						transformOrigin: origin,
+						transform: direct ? transform : undefined,
+					}}
 				/>
 			</div>
 		</div>
@@ -39,11 +50,11 @@ const Chart = () => {
 
 const composition = {
 	id: 'Chart',
-	width: 240,
-	// The tallest chart ends at y=152, including the zoom.
-	height: 156,
+	width: 160,
+	// The tallest chart ends at y=76, including the zoom.
+	height: 80,
 	fps: 30,
-	durationInFrames: 12,
+	durationInFrames: 20,
 	component: Chart,
 };
 
@@ -52,8 +63,261 @@ test.runIf(server.browser === 'chromium')(
 	async () => {
 		await expectNativePixels({
 			columns: 4,
-			cases: Array.from({length: 12}, (_, frame) => ({composition, frame})),
+			cases: Array.from({length: composition.durationInFrames}, (_, frame) => ({
+				composition,
+				frame,
+			})),
 		});
+	},
+);
+
+const TransformedChart = () => {
+	const frame = useCurrentFrame();
+	const rotation = [
+		'rotate(-9deg)',
+		'rotate(7deg) scale(1.25)',
+		'rotate(12deg) scaleX(-1)',
+		'rotate(165deg)',
+		'rotate(90deg)',
+		'rotate(-90deg) scale(1.5)',
+	][frame - 4];
+	const direct = frame === 4;
+	return (
+		<div style={{position: 'absolute', inset: 0, background: '#152344'}}>
+			<div
+				style={{
+					position: 'absolute',
+					left: 32.375,
+					top: 16.125,
+					width: 48,
+					height: 32,
+					transform: direct
+						? undefined
+						: (rotation ?? (frame % 2 === 0 ? 'scale(1.5)' : 'scale(2)')),
+					maskImage:
+						rotation && frame < 8
+							? undefined
+							: frame < 2 || frame === 8
+								? 'linear-gradient(90deg, transparent 50%, black 50%)'
+								: 'linear-gradient(180deg, transparent 25%, black 25% 75%, transparent 75%)',
+				}}
+			>
+				<canvas
+					ref={(canvas) => {
+						if (!canvas) return;
+						const ctx = canvas.getContext('2d')!;
+						ctx.fillStyle = '#ffcc22';
+						// Leave a margin on rotated charts to isolate layout alignment
+						// from sampling at the canvas boundary.
+						const inset = rotation ? 4 : 0;
+						for (let x = inset; x < 48 - inset; x += 4)
+							ctx.fillRect(x, inset + (x % 12), 2, 32 - 2 * inset - (x % 12));
+					}}
+					width={48}
+					height={32}
+					style={{display: 'block', transform: direct ? rotation : undefined}}
+				/>
+			</div>
+		</div>
+	);
+};
+
+const FittedChart = ({identity}: {readonly identity: boolean | null}) => {
+	const index = useCurrentFrame();
+	const frame = index % 5;
+	const fractional = identity || (index >= 5 && index < 10);
+	// Even whole layout sizes can project to fractional device edges.
+	const zoom = index >= 10 ? [1.09, 1.18, 1.27, 0.89, 1.18][frame] : null;
+	const transform = identity
+		? 'scale(1)'
+		: 'scale(' + (zoom ?? [1.125, 1.25, 1.5, 2, 2][frame]) + ')';
+	return (
+		<div style={{position: 'absolute', inset: 0, background: '#152344'}}>
+			<div
+				style={{
+					position: 'absolute',
+					left: identity ? 2.375 : 32.375,
+					top: identity ? 2.625 : 16.625,
+					width: fractional ? 47.5 : 48,
+					height: fractional ? 31.75 : 32,
+					overflow: index === 2 || index === 14 ? 'hidden' : 'visible',
+					transform: frame === 0 && zoom === null ? undefined : transform,
+				}}
+			>
+				<canvas
+					ref={(canvas) => {
+						if (!canvas) return;
+						const ctx = canvas.getContext('2d')!;
+						ctx.fillStyle = '#26387c';
+						ctx.fillRect(0, 0, 64, 32);
+						// Isolate edge coverage from interpolation inside the bitmap.
+						if (index === 10 || index === 13) return;
+
+						ctx.fillStyle = '#fb5';
+						for (let x = 0; x < 64; x += 4) ctx.fillRect(x, x % 12, 2, 32);
+					}}
+					width={index === 14 ? 48 : 64}
+					height={32}
+					style={{
+						display: 'block',
+						width: '100%',
+						height: '100%',
+						objectFit: frame === 4 && zoom === null ? 'contain' : 'cover',
+						objectPosition: frame === 3 ? '25% 50%' : '50% 50%',
+						transform: frame === 0 && zoom === null ? transform : undefined,
+					}}
+				/>
+			</div>
+		</div>
+	);
+};
+
+const PaintedZoom = ({background}: {readonly background: string | null}) => (
+	<div style={{position: 'absolute', inset: 0, background: '#152344'}}>
+		{(
+			[
+				{scale: 1.25, top: 2, left: 2, overflow: 'visible'},
+				{scale: 1.5, top: 18, left: 2, overflow: 'visible'},
+				{scale: 1.1, top: 12, left: 2, overflow: 'visible'},
+				{scale: 1.2, top: 12, left: 24, overflow: 'visible'},
+				{scale: 1.1, top: 31, left: 2, overflow: 'hidden'},
+				{scale: 1.2, top: 31, left: 24, overflow: 'clip'},
+			] as const
+		).map(({scale, top, left, overflow}, i) => (
+			<div
+				key={scale + '-' + overflow}
+				style={{
+					position: 'absolute',
+					left,
+					top,
+					overflow,
+					width: i < 2 ? 32 : 16,
+					height: i < 2 ? 8 : 4,
+					background: background ?? (i < 2 ? '#122242' : '#152344'),
+					transformOrigin: '0 0',
+					transform: 'scale(' + scale + ')',
+				}}
+			>
+				<canvas
+					ref={(canvas) => {
+						if (!canvas) return;
+						const ctx = canvas.getContext('2d')!;
+						ctx.fillStyle = '#26387c';
+						ctx.fillRect(0, 0, 128, 32);
+						ctx.fillStyle = '#fb5';
+						if (i < 2) {
+							for (let x = 0; x < 128; x += 13) ctx.fillRect(x, 0, 4, 32);
+						} else {
+							// Different colors on opposite edges expose any texture wrapping.
+							ctx.fillRect(0, 0, 80, 32);
+						}
+					}}
+					width={128}
+					height={32}
+					style={{
+						display: 'block',
+						width: '100%',
+						height: '100%',
+						objectFit: 'cover',
+					}}
+				/>
+			</div>
+		))}
+	</div>
+);
+
+test.runIf(server.browser === 'chromium')(
+	'keeps fitted canvases aligned at scale(1) and over painted zoom layers',
+	async () => {
+		const initial = {
+			...composition,
+			id: 'InitialZoom',
+			width: 52,
+			height: 36,
+			durationInFrames: 2,
+			component: () => <FittedChart identity />,
+		};
+		const cropped = {
+			...composition,
+			id: 'CroppedCanvasZoom',
+			width: 26,
+			height: 10,
+			component: () => (
+				<div style={{position: 'absolute', inset: 0, background: '#152344'}}>
+					<div
+						style={{
+							position: 'absolute',
+							left: 2,
+							top: 2,
+							width: 16,
+							height: 4,
+							background: '#152344',
+							overflow: 'hidden',
+							transform: 'scale(1.2)',
+							transformOrigin: '0 0',
+						}}
+					>
+						<canvas
+							ref={(node) => {
+								if (!node) return;
+								const ctx = node.getContext('2d')!;
+								ctx.fillStyle = '#ffcc22';
+								ctx.fillRect(0, 0, 256, 32);
+							}}
+							width={256}
+							height={32}
+							style={{
+								display: 'block',
+								width: '100%',
+								height: '100%',
+								objectFit: 'cover',
+							}}
+						/>
+					</div>
+				</div>
+			),
+		};
+		await expectNativePixels({
+			columns: 2,
+			cases: [
+				...[0, 1].map((frame) => ({composition: initial, frame})),
+				{
+					composition: {
+						...initial,
+						id: 'PaintedZoom',
+						component: () => <PaintedZoom background={null} />,
+					},
+					frame: 0,
+				},
+				{composition: cropped, frame: 0},
+			],
+		});
+	},
+);
+
+test.runIf(server.browser === 'chromium')(
+	'ignores the RGB channels of fully transparent zoom backgrounds',
+	async () => {
+		const render = async (background: string) =>
+			(
+				await renderStillOnWeb({
+					composition: {
+						...composition,
+						width: 52,
+						height: 36,
+						component: () => <PaintedZoom background={background} />,
+					},
+					frame: 0,
+					licenseKey: 'free-license',
+					inputProps: {},
+					allowHtmlInCanvas: false,
+				})
+			).blob({format: 'png'});
+		const reference = await render('transparent');
+		const actual = await render('rgba(255,0,0,0)');
+		expect(
+			(await compareNativePixels(reference, actual)).mismatchedPixels,
+		).toBe(0);
 	},
 );
 
@@ -147,6 +411,34 @@ const ClipEligibility = () => {
 	);
 };
 
+// Independent edge rounding would shrink the painted wrapper by one CSS pixel.
+const PaintedClip = () => {
+	const vertical = useCurrentFrame() === 1;
+	return (
+		<div style={{position: 'absolute', inset: 0, background: '#152344'}}>
+			<div
+				style={{
+					position: 'absolute',
+					left: 17.625,
+					top: 8.625,
+					width: vertical ? 40 : 39.5,
+					height: vertical ? 19.5 : 20,
+					background: 'red',
+					overflow: 'hidden',
+					transform: 'scale(2)',
+					transformOrigin: '0 0',
+				}}
+			>
+				<canvas
+					width={40}
+					height={20}
+					style={{display: 'block', width: '100%', height: '100%'}}
+				/>
+			</div>
+		</div>
+	);
+};
+
 const FadingChart = () => {
 	const frame = useCurrentFrame();
 	const chart = (
@@ -159,7 +451,12 @@ const FadingChart = () => {
 			}}
 			width={40}
 			height={20}
-			style={{display: 'block', imageRendering: 'pixelated'}}
+			style={{
+				display: 'block',
+				imageRendering: 'pixelated',
+				width: frame >= 8 ? 39.75 : undefined,
+				height: frame >= 8 ? 19.75 : undefined,
+			}}
 		/>
 	);
 	return (
@@ -176,7 +473,7 @@ const FadingChart = () => {
 					transform: 'scale(2)',
 				}}
 			>
-				{frame < 4 ? chart : <div>{chart}</div>}
+				{frame % 8 < 4 ? chart : <div>{chart}</div>}
 			</div>
 		</div>
 	);
@@ -193,6 +490,18 @@ test.runIf(server.browser === 'chromium')(
 			component: ClippedChart,
 			durationInFrames: 30,
 		};
+		const transformed = {
+			...clipped,
+			id: 'TransformedChart',
+			component: TransformedChart,
+			durationInFrames: 10,
+		};
+		const fitted = {
+			...clipped,
+			id: 'FittedChart',
+			component: () => <FittedChart identity={null} />,
+			durationInFrames: 15,
+		};
 		const clip = {
 			...composition,
 			id: 'ClipEligibility',
@@ -201,14 +510,34 @@ test.runIf(server.browser === 'chromium')(
 			component: ClipEligibility,
 			durationInFrames: 2,
 		};
+		const painted = {
+			...clipped,
+			id: 'PaintedClip',
+			width: 100,
+			height: 56,
+			component: PaintedClip,
+			durationInFrames: 2,
+		};
 		const fading = {
 			...composition,
 			id: 'FadingChart',
 			width: 96,
 			height: 56,
-			durationInFrames: 8,
+			durationInFrames: 16,
 			component: FadingChart,
 		};
+		// Keep the smaller fade and clip cases on their own grid.
+		await expectNativePixels({
+			columns: 5,
+			cases: [
+				...Array.from({length: fading.durationInFrames}, (_, frame) => ({
+					composition: fading,
+					frame,
+				})),
+				...[0, 1].map((frame) => ({composition: clip, frame})),
+				...[0, 1].map((frame) => ({composition: painted, frame})),
+			],
+		});
 		await expectNativePixels({
 			columns: 5,
 			cases: [
@@ -216,11 +545,14 @@ test.runIf(server.browser === 'chromium')(
 					composition: clipped,
 					frame,
 				})),
-				...Array.from({length: 8}, (_, frame) => ({
-					composition: fading,
+				...Array.from({length: fitted.durationInFrames}, (_, frame) => ({
+					composition: fitted,
 					frame,
 				})),
-				...[0, 1].map((frame) => ({composition: clip, frame})),
+				...Array.from({length: transformed.durationInFrames}, (_, frame) => ({
+					composition: transformed,
+					frame,
+				})),
 			],
 		});
 	},
