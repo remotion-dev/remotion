@@ -1204,6 +1204,8 @@ export const calculateTransforms = ({
 				(computedStyle.filter !== 'none' &&
 					computedStyle.filter !== 'opacity(1)' &&
 					(transformStyle.subtreeFilter ||
+						(computedStyle.backdropFilter?.startsWith('blur(') &&
+							/Chrome\/|Chromium\//.test(navigator.userAgent)) ||
 						getLinearLayers(computedStyle) !== null ||
 						hasGeneratedBoxes(element))) ||
 				// Clip the children before filtering so the blur halo can extend

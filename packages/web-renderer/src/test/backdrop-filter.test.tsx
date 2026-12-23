@@ -256,6 +256,34 @@ const Translated = ({rounded}: {readonly rounded: boolean}) => (
 	</div>
 );
 
+const ColorOverBlur = ({contrast}: {readonly contrast: boolean}) => (
+	<div
+		style={{
+			position: 'absolute',
+			inset: 0,
+			background: 'linear-gradient(90deg, black 50%, white 50%)',
+		}}
+	>
+		<div
+			style={{
+				position: 'absolute',
+				inset: 8,
+				backdropFilter: 'blur(4px)',
+				filter: contrast ? 'contrast(2)' : 'brightness(0.5)',
+				background: contrast ? '#eef3' : 'transparent',
+				borderRadius: contrast ? 0 : 8,
+			}}
+		>
+			<div
+				style={{position: 'absolute', inset: '18px 8px', background: 'red'}}
+			/>
+		</div>
+	</div>
+);
+
+const FilteredBlur = () => <ColorOverBlur contrast={false} />;
+const ContrastedBlur = () => <ColorOverBlur contrast />;
+
 const HiddenPanel = () => (
 	<>
 		<style>
@@ -498,6 +526,8 @@ test.runIf(server.browser === 'chromium')(
 					}),
 				),
 				...[
+					FilteredBlur,
+					ContrastedBlur,
 					TranslatedPanel,
 					HiddenPanel,
 					RoundedPanel,

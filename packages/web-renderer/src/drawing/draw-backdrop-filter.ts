@@ -867,3 +867,71 @@ export const drawRotatedBackdrop = async (
 		layer.height = 0;
 	}
 };
+
+export const drawColorFilteredBlur = async ({
+	context,
+	foreground,
+	box,
+	ownerDocument,
+	filter,
+	blur,
+	radius,
+	internalState,
+}: {
+	context: OffscreenCanvasRenderingContext2D;
+	foreground: OffscreenCanvasRenderingContext2D;
+	box: DOMRect;
+	ownerDocument: Document;
+	filter: string;
+	blur: string;
+	radius: number;
+	internalState: InternalState;
+}) => {
+	const left = Math.max(0, box.left);
+	const top = Math.max(0, box.top);
+	const options = {
+		ownerDocument,
+		scale: 1,
+		colorState: internalState,
+		tint: 'rgba(0, 0, 0, 0)',
+		border: null,
+		shadow: null,
+		paintCaption: null,
+		plane: null,
+		enlarged: false,
+	};
+	// Chrome filters the backdrop and foreground separately. A translucent
+	// tint can clamp before the two surfaces are composited.
+	const blurred = await drawBackdropBlur({
+		...options,
+		context,
+		filter: blur + ' ' + filter,
+		radius,
+		roundedBox: radius > 0 ? box : null,
+		left,
+		top,
+		width: Math.min(context.canvas.width, box.right) - left,
+		height: Math.min(context.canvas.height, box.bottom) - top,
+	});
+	if (!blurred) return false;
+	// Use the same sRGB matrix on the foreground. Canvas brightness
+	// truncates half-white to 127 instead of rounding to 128.
+	foreground.save();
+	try {
+		foreground.globalCompositeOperation = 'copy';
+		foreground.globalAlpha = 1;
+		return await drawBackdropColor({
+			...options,
+			context: foreground,
+			filter,
+			radius: 0,
+			roundedBox: null,
+			left: 0,
+			top: 0,
+			width: foreground.canvas.width,
+			height: foreground.canvas.height,
+		});
+	} finally {
+		foreground.restore();
+	}
+};

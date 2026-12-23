@@ -22,7 +22,11 @@ import {
 import {setClipPath} from './clip-path';
 import {drawCssFilterImage} from './css-filter-image';
 import {doRectsIntersect} from './do-rects-intersect';
-import {drawBackdropBlur} from './draw-backdrop-filter';
+import {
+	drawBackdropBlur,
+	drawColorFilteredBlur,
+	isBackdropColorFilter,
+} from './draw-backdrop-filter';
 import {drawDepthShear} from './draw-depth-shear';
 import {canSnapCover, drawDomElement} from './draw-dom-element';
 import {drawElement, prepareShadowBox} from './draw-element';
@@ -76,6 +80,7 @@ import {
 } from './opacity';
 import {parseLinearGradient} from './parse-linear-gradient';
 import {projectedShadow, shadowSourceScale} from './projected-shadow';
+import {canRoundBackdrop} from './round-backdrop';
 import {roundToExpandRect} from './round-to-expand-rect';
 import {scaleRect} from './scale-rect';
 import {createSvgClipMask, drawWebKitClipFill} from './svg-clip-mask';
@@ -2064,8 +2069,59 @@ export const processNode = async ({
 			/Chrome\/|Chromium\//.test(userAgent)
 				? /^opacity\(([\d.e+-]+)\)$/.exec(filter)
 				: null;
-		if (!strips && !svgFilteredLayer && filter && !finalOpacity)
-			await applyCssFilter(tempContext);
+		if (!strips && !svgFilteredLayer && filter && !finalOpacity) {
+			let painted = false;
+			if (
+				backdropBlur &&
+				!hidden &&
+				opacity === 1 &&
+				!is3DPrecomposition &&
+				!precompositing.needsBlendMode &&
+				!precompositing.needsMaskImage &&
+				!precompositing.needsSvgClip &&
+				computedStyle.clipPath === 'none' &&
+				computedStyle.maskImage === 'none' &&
+				internalState.backdropRoot?.element !== element &&
+				totalMatrix.isIdentity &&
+				scale === 1 &&
+				layerScale === 1 &&
+				context.globalAlpha === 1 &&
+				context.globalCompositeOperation === 'source-over' &&
+				context.filter === 'none' &&
+				/Chrome\/|Chromium\//.test(navigator.userAgent) &&
+				isBackdropColorFilter(filter)
+			) {
+				const zoom = element.currentCSSZoom ?? 1;
+				const radius = parseFloat(computedStyle.borderRadius) * zoom;
+				if (
+					computedStyle.borderRadius === '0px' ||
+					canRoundBackdrop(computedStyle, radius, zoom)
+				) {
+					const box = transforms.snapGradientBox(
+						new DOMRect(
+							dimensions.left - parentRect.left,
+							dimensions.top - parentRect.top,
+							dimensions.width,
+							dimensions.height,
+						),
+						parentRect,
+						internalState.layoutTranslation,
+					);
+					painted = await drawColorFilteredBlur({
+						context,
+						foreground: tempContext,
+						box,
+						ownerDocument: element.ownerDocument,
+						filter,
+						blur: scalePixelLengths(computedStyle.backdropFilter, zoom),
+						radius,
+						internalState,
+					});
+				}
+			}
+
+			if (!painted) await applyCssFilter(tempContext);
+		}
 
 		// A flat, percentage-based clip can use the destination canvas after
 		// filtering. Keep projected geometry and CSS lengths in the native
