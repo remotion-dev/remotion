@@ -10,11 +10,16 @@ import {
   getEditorSequenceSplit,
   getTimelineDeletion,
   getTimelineLayerDuplication,
+  type EditorSelectionItem,
   type EditorSequenceActions,
 } from "@remotion/sdk";
 import { useCallback, useEffect, useRef } from "react";
 import type { CodemodProject } from "@remotion/codemods";
-import type { PreviewHost, PreviewKeyEvent } from "../preview/bridge";
+import type {
+  PreviewClipboardEvent,
+  PreviewHost,
+  PreviewKeyEvent,
+} from "../preview/bridge";
 import { getLayerPropStatuses } from "../preview/prop-statuses";
 import { getSourceVersion } from "../project/project-files";
 import type { CompositionInfo } from "../compositions/compositions";
@@ -23,15 +28,10 @@ import { getNodeReference, type ResolvedLayer } from "../layers/layers";
 import type { EditorState } from "../editor/editor-store";
 import type { EditorActions } from "../editor/use-editor-actions";
 import type { PlaybackStore } from "../playback/use-playback";
+import { isTextField, readClipboardEvent } from "./clipboard-events";
 
 const isEditableElement = (target: EventTarget | null) =>
-  target instanceof HTMLElement &&
-  (target.isContentEditable ||
-    // Monaco takes text input through the EditContext API where available.
-    ("editContext" in target && target.editContext !== null) ||
-    target.tagName === "INPUT" ||
-    target.tagName === "SELECT" ||
-    target.tagName === "TEXTAREA");
+  isTextField(target) || target instanceof HTMLSelectElement;
 
 export const useEditorShortcuts = ({
   actions,
@@ -125,6 +125,30 @@ export const useEditorShortcuts = ({
       actions.commitSequencePropChanges(changes);
     }
   }, [actions]);
+
+  const deleteItems = useCallback(
+    (selectedItems: readonly EditorSelectionItem[]) => {
+      const deletion = getTimelineDeletion({ selectedItems });
+      if (!deletion.canDelete) {
+        return;
+      }
+
+      switch (deletion.type) {
+        case "keyframes":
+          actions.deleteSelectedKeyframes();
+          break;
+        case "effects":
+          actions.deleteEffects(selectedItems);
+          break;
+        case "layers":
+          actions.deleteLayers(selectedItems, true);
+          break;
+        default:
+          throw new Error(`Unexpected deletion: ${deletion satisfies never}`);
+      }
+    },
+    [actions],
+  );
 
   const handleKey = useCallback(
     (event: PreviewKeyEvent, canNudge: boolean): boolean => {
@@ -294,27 +318,7 @@ export const useEditorShortcuts = ({
             return true;
           }
 
-          const deletion = getTimelineDeletion({ selectedItems });
-          if (!deletion.canDelete) {
-            return true;
-          }
-
-          switch (deletion.type) {
-            case "keyframes":
-              actions.deleteSelectedKeyframes();
-              break;
-            case "effects":
-              actions.deleteEffects(selectedItems);
-              break;
-            case "layers":
-              actions.deleteLayers(selectedItems, true);
-              break;
-            default:
-              throw new Error(
-                `Unexpected deletion: ${deletion satisfies never}`,
-              );
-          }
-
+          deleteItems(selectedItems);
           return true;
         }
 
@@ -423,8 +427,51 @@ export const useEditorShortcuts = ({
           return false;
       }
     },
-    [actions, nudge, playback],
+    [actions, deleteItems, nudge, playback],
   );
+
+  const handleClipboardEvent = useCallback(
+    (event: PreviewClipboardEvent) => {
+      const { state, host } = ref.current;
+      if (state.dialog !== null || !host) {
+        return;
+      }
+
+      const { selectedItems } = host.controller.selection.getSnapshot();
+      switch (event.type) {
+        case "copy":
+          void actions.copyItems(selectedItems);
+          break;
+        case "cut":
+          void actions.cutItems(selectedItems, deleteItems);
+          break;
+        case "paste":
+          void actions.pasteOntoItems(selectedItems, event);
+          break;
+        default:
+          throw new Error(`Unexpected event: ${event satisfies never}`);
+      }
+    },
+    [actions, deleteItems],
+  );
+
+  useEffect(() => {
+    const onClipboardEvent = (event: ClipboardEvent) => {
+      const clipboardEvent = readClipboardEvent(event);
+      if (clipboardEvent !== null) {
+        handleClipboardEvent(clipboardEvent);
+      }
+    };
+
+    window.addEventListener("copy", onClipboardEvent);
+    window.addEventListener("cut", onClipboardEvent);
+    window.addEventListener("paste", onClipboardEvent);
+    return () => {
+      window.removeEventListener("copy", onClipboardEvent);
+      window.removeEventListener("cut", onClipboardEvent);
+      window.removeEventListener("paste", onClipboardEvent);
+    };
+  }, [handleClipboardEvent]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -457,7 +504,7 @@ export const useEditorShortcuts = ({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [handleKey]);
 
-  return { handleKey, finishNudge };
+  return { handleKey, handleClipboardEvent, finishNudge };
 };
 
 /** Also a layer of which only a keyframe or an easing is selected. */
