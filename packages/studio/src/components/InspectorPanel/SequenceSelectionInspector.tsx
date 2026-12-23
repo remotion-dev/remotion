@@ -22,6 +22,7 @@ import {
 	hasSequenceControls,
 	InspectorSequenceSection,
 } from '../InspectorSequenceSection';
+import {inlineCodeSnippet} from '../Menu/styles';
 import {showNotification} from '../Notifications/NotificationCenter';
 import {getMediaFileName} from '../public-output-name';
 import {splitVideoFromAudio} from '../split-video-from-audio-api';
@@ -518,6 +519,12 @@ const SequenceExpandedInspector: React.FC<{
 				track={track}
 				selection={selection.type === 'marker' ? null : selection}
 			/>
+			{readOnlyStudio ? (
+				<InspectorMessage>
+					This Studio is read-only. To edit, run{' '}
+					<code style={inlineCodeSnippet}>remotion studio</code>.
+				</InspectorMessage>
+			) : null}
 			{validatedLocation ? (
 				<>
 					<InspectorSequenceSection

@@ -19,6 +19,7 @@ import type {
 	AddKeyframesRequest,
 } from '@remotion/studio-shared';
 import {
+	getDefaultKeyframeOutput,
 	getKeyframeInterpolationFunction,
 	getKeyframeInterpolationFunctionForSchemaField,
 	getKeyframeOutputTypeForSchemaField,
@@ -390,6 +391,8 @@ export type SourceKeyframeUpdate = {
 		| KeyframeOperation
 		| {
 				type: 'paste';
+				/** Whether the prop takes a frame callback. By default, it does if `callbackFrames` are passed. */
+				isCallback?: boolean;
 				callbackFrames: readonly number[] | null;
 				keyframes: {displayFrame: number; value: unknown}[];
 				keyframeDisplayOffset: number;
@@ -425,6 +428,7 @@ export const getKeyframeUpdatesForAddRequest = (
 				key: points[0].key,
 				operation: {
 					type: 'paste',
+					isCallback: paste.isCallback,
 					callbackFrames: frames,
 					keyframeDisplayOffset: paste.keyframeDisplayOffset,
 					keyframePlaybackRate: paste.keyframePlaybackRate,
@@ -918,7 +922,8 @@ const normalizeEasingAfterAddingKeyframe = ({
 		getExistingEasingArrayOrNull({
 			options,
 			segmentCount: previousSegmentCount,
-		}) ?? Array.from({length: previousSegmentCount}, () => defaultEasing);
+		}) ??
+		Array.from({length: previousSegmentCount}, () => LINEAR_KEYFRAME_EASING);
 
 	if (easing.length < nextSegmentCount) {
 		const isSplittingExistingSegment =
@@ -1015,16 +1020,18 @@ const normalizeEasingAfterRemovingKeyframe = ({
 	};
 };
 
-const normalizeEasingAfterRemovingKeyframes = ({
+const normalizeEasingAfterMovingKeyframes = ({
 	extraArgs,
 	previousSegmentCount,
 	nextSegmentCount,
 	removedKeyframeIndexes,
+	sortedKeyframeIndexes,
 }: {
 	extraArgs: (ExpressionKind | SpreadElementKind)[];
 	previousSegmentCount: number;
 	nextSegmentCount: number;
 	removedKeyframeIndexes: number[];
+	sortedKeyframeIndexes: number[];
 }): {
 	extraArgs: (ExpressionKind | SpreadElementKind)[];
 	needsEasingImport: boolean;
@@ -1069,9 +1076,26 @@ const normalizeEasingAfterRemovingKeyframes = ({
 		easing.push(LINEAR_KEYFRAME_EASING);
 	}
 
+	const keptSegmentIndexes = new Set(
+		sortedKeyframeIndexes.filter(
+			(keyframeIndex, sortedIndex) =>
+				sortedKeyframeIndexes[sortedIndex + 1] === keyframeIndex + 1,
+		),
+	);
+	const otherEasings = easing.filter(
+		(_, segmentIndex) => !keptSegmentIndexes.has(segmentIndex),
+	);
+	const sortedEasing = sortedKeyframeIndexes
+		.slice(0, -1)
+		.map((keyframeIndex) =>
+			keptSegmentIndexes.has(keyframeIndex)
+				? easing[keyframeIndex]
+				: (otherEasings.shift() as KeyframeEasing),
+		);
+
 	return {
 		extraArgs: getExtraArgsWithOptions({extraArgs, options}),
-		needsEasingImport: setEasingOption({options, easing}),
+		needsEasingImport: setEasingOption({options, easing: sortedEasing}),
 	};
 };
 
@@ -1619,11 +1643,17 @@ const moveKeyframes = ({
 		nextFrames.add(keyframe.frame);
 	}
 
-	const normalizedEasing = normalizeEasingAfterRemovingKeyframes({
+	const normalizedEasing = normalizeEasingAfterMovingKeyframes({
 		extraArgs: existing.extraArgs,
 		previousSegmentCount: Math.max(existing.keyframes.length - 1, 0),
 		nextSegmentCount: Math.max(nextKeyframes.length - 1, 0),
 		removedKeyframeIndexes,
+		sortedKeyframeIndexes: nextKeyframes
+			.map((_, keyframeIndex) => keyframeIndex)
+			.sort(
+				(first, second) =>
+					nextKeyframes[first].frame - nextKeyframes[second].frame,
+			),
 	});
 
 	return createInterpolateExpression({
@@ -1991,24 +2021,6 @@ const findFieldInSchema = (
 	}
 
 	return undefined;
-};
-
-const getDefaultKeyframeOutput = ({
-	schema,
-	key,
-}: {
-	schema: InteractivitySchema | null;
-	key: string;
-}): InterpolateOutputOption | null => {
-	const field = schema ? findFieldInSchema(schema, key) : undefined;
-	if (
-		(field?.type === 'number' || field?.type === 'scale') &&
-		field.defaultKeyframeOutput !== undefined
-	) {
-		return field.defaultKeyframeOutput;
-	}
-
-	return key === 'style.scale' ? 'perceptual-scale' : null;
 };
 
 const getInitialValueForMissingProp = ({
@@ -2425,7 +2437,8 @@ export const updateSequenceKeyframesAst = ({
 		if (
 			update.operation.type === 'paste' &&
 			(callback !== null || introduceCallback) !==
-				Array.isArray(update.operation.callbackFrames)
+				(update.operation.isCallback ??
+					Array.isArray(update.operation.callbackFrames))
 		) {
 			throw new Error(
 				'The keyframe syntax changed before the paste could be applied',

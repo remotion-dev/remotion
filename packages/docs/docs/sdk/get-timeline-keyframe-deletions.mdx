@@ -33,7 +33,7 @@ export const deleteSelectedKeyframes = ({
   persist,
 }: {
   controller: EditorController;
-  // Your function: finds the prop that the keyframe belongs to, or returns `null` if the keyframe does not exist
+  // Your function: finds the prop that the keyframe belongs to, or returns `null`
   getKeyframeProp: (keyframe: {nodePathInfo: SequenceNodePathInfo; frame: number}) => TimelineKeyframeProp | null;
   playhead: number;
   // Your function: writes the changes into the source code
@@ -70,7 +70,7 @@ The keyframes to delete, as objects with a `nodePathInfo` and the `frame` in com
 
 Returns the prop that a keyframe belongs to as a [`TimelineKeyframeProp`](/docs/sdk/start-timeline-keyframe-drag#getkeyframeprop), or `null` to leave the keyframe out. It is called with every item of [`keyframes`](#keyframes).
 
-Return `null` if the prop has no keyframe at this frame. The function does not check this, and the codemods throw an error if they are asked to remove a keyframe that does not exist. The selection can contain such a keyframe, for example after undoing a drag.
+A keyframe that the prop does not have any more is left out. The selection can contain such a keyframe, for example after undoing a drag or after the code was changed.
 
 ### playheadFrame
 
@@ -84,6 +84,7 @@ An array with one `EditorKeyframeChange` for every deleted keyframe. If a loop s
 
 - `frame` is in the frame clock of the interpolation.
 - `valueWhenLastKeyframeDeleted` is the value of the prop at the playhead. It is only written if the last keyframe of the prop is deleted. If it is `null`, the value of the last deleted keyframe is kept.
+- A color keeps its keyframe value as written if the playhead is on a keyframe, before the first one or after the last one. Between keyframes, it is a hex color if all keyframes are opaque hex colors, otherwise an `rgba()` color.
 
 Write the changes into the source code as one undo step with [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes), or with [`updateEffectKeyframes()`](/docs/codemods/update-effect-keyframes) if `effectIndex` is not `null`.
 

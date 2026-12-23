@@ -44,12 +44,22 @@ export const drawOpacityGroup = (
 		projection: DOMMatrix | null;
 	},
 ) => {
-	if (
-		!Number.isInteger(left * scale) ||
-		!Number.isInteger(top * scale) ||
-		(!generated && !projection && !preferPattern())
-	)
-		return false;
+	if (!generated && !projection && !preferPattern()) return false;
+	if (!Number.isInteger(left * scale) || !Number.isInteger(top * scale)) {
+		// The fractional cutout can cancel a translation on the parent
+		// canvas. Test the final device origin before rejecting the pattern.
+		const m = context.getTransform();
+		if (
+			m.a !== scale ||
+			m.d !== scale ||
+			m.b !== 0 ||
+			m.c !== 0 ||
+			!Number.isInteger(left * scale + m.e) ||
+			!Number.isInteger(top * scale + m.f)
+		)
+			return false;
+	}
+
 	const pattern = context.createPattern(drawable, 'no-repeat');
 	if (!pattern) return false;
 	context.save();

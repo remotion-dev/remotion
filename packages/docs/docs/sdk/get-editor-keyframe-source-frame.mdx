@@ -36,7 +36,13 @@ export const setOpacityAtPlayhead = (value: number): EditorKeyframeChange => ({
   schema,
   operation: {
     type: 'add',
-    frame: getEditorKeyframeSourceFrame({track, propStatus, frame: playhead}),
+    frame: getEditorKeyframeSourceFrame({
+      track,
+      propStatus,
+      frame: playhead,
+      schema,
+      key: 'style.opacity',
+    }),
     value,
   },
 });
@@ -59,6 +65,14 @@ How the prop is written in the source, as returned by [`getEditorPropStatuses()`
 ### frame
 
 The composition frame to convert.
+
+### schema?
+
+The interactivity schema of the element or of the effect, the same one passed to [`getEditorKeyframeToggle()`](/docs/sdk/get-editor-keyframe-toggle). Pass it with `key` so that a prop written as a static number into a frame callback, such as `playbackRate={1}` of a `<Video>`, gets the frame of the callback. Without them, a static prop gets the frame of the enclosing component, which differs from the frame at which `getEditorKeyframeToggle()` adds the first keyframe inside a loop.
+
+### key?
+
+The interactivity schema key in dot notation, for example `playbackRate` or `style.opacity`.
 
 ## Return value
 

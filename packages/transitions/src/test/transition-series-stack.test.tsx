@@ -449,6 +449,7 @@ test('TransitionSeries.Sequence timing overrides cascade to later sequences', as
 		propStatuses: {
 			[subscriptionKey]: {
 				durationDependentKeyframes: null,
+				effectsSource: 'editable' as const,
 				canUpdate: true as const,
 				props: {
 					durationInFrames: {

@@ -1,6 +1,5 @@
 import {AbsoluteFill, Freeze} from 'remotion';
-import {expect, onTestFinished} from 'vitest';
-import {page} from 'vitest/browser';
+import {expect} from 'vitest';
 import {renderStillOnWeb} from '../render-still-on-web';
 import {
 	captureNativeReference,
@@ -106,13 +105,6 @@ export const expectNativePixels = async (
 			? {composition: makeNativeGrid(options, 'white'), frame: 0, scale: 1}
 			: options;
 	const {width, height, component: Content} = composition;
-	const {innerWidth, innerHeight} = window;
-	// Chrome can rasterize glyphs differently outside the viewport.
-	if (width * scale > innerWidth || height * scale > innerHeight) {
-		onTestFinished(() => page.viewport(innerWidth, innerHeight));
-		await page.viewport(width * scale, height * scale);
-	}
-
 	const reference = await captureNativeReference(
 		scale === 1
 			? composition

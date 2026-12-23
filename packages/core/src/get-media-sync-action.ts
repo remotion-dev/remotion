@@ -159,7 +159,13 @@ export const getMediaSyncAction = (
 				? `is over timeshift threshold (threshold = ${seekThreshold}) and ${reason}`
 				: null,
 			playReason: `player is playing and ${reason}`,
-			bufferUntilFirstFrame: !isVariableFpsVideo && playbackRate > 0,
+			// Safari always holds the Player here. If the tag is already playing or in position,
+			// the hold would trigger this action again and the Player would never advance.
+			bufferUntilFirstFrame:
+				pausedCondition &&
+				makesSenseToSeek &&
+				!isVariableFpsVideo &&
+				playbackRate > 0,
 		};
 	}
 

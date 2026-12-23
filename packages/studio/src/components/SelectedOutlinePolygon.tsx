@@ -13,6 +13,7 @@ import {
 } from '../helpers/colors';
 import {createDragAwareDoubleClickTracker} from '../helpers/drag-aware-double-click';
 import {startEscapeCancelableSession} from '../helpers/escape-cancelable-pointer-session';
+import {getEffectsSource} from '../helpers/get-effects-source';
 import {isStudioInteractivityEnabled} from '../helpers/interactivity-enabled';
 import {isMac} from '../helpers/is-mac';
 import {EditorShowGuidesContext} from '../state/editor-guides';
@@ -156,7 +157,16 @@ const SelectedOutlinePolygonUnmemoized: React.FC<{
 		}
 
 		const target = getLayoutTarget();
-		if (!target || !getEffectAddition(target).canAdd) {
+		if (
+			!target ||
+			!getEffectAddition({
+				...target,
+				effectsSource: getEffectsSource(
+					propStatusesRef.current,
+					target.nodePathInfo.sequenceSubscriptionKey,
+				),
+			}).canAdd
+		) {
 			return null;
 		}
 
@@ -166,7 +176,7 @@ const SelectedOutlinePolygonUnmemoized: React.FC<{
 			fileName: nodePath.absolutePath,
 			nodePathInfo: target.nodePathInfo,
 		};
-	}, [getLayoutTarget, previewServerState]);
+	}, [getLayoutTarget, previewServerState, propStatusesRef]);
 
 	const onPointerDown = React.useCallback(
 		(event: React.PointerEvent<SVGPolygonElement>) => {

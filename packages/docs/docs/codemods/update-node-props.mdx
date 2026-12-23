@@ -75,7 +75,46 @@ Changing or clearing `style.fontFamily` can also [remove unused Google Font call
 
 #### clipboardParam?
 
-A structured static or keyframed parameter to paste. When supplied, its expression is used instead of `value`, and the required animation imports are added. Defaults to no pasted parameter.
+A structured static or keyframed value to paste. When supplied, its expression is used instead of `value`, and the required animation imports are added. If the component does not call [`useCurrentFrame()`](/docs/use-current-frame) yet, the call is added. Defaults to `null`, which writes `value`.
+
+```ts twoslash title="paste-fade.ts"
+import type {CodemodProject, NodeReference} from '@remotion/codemods';
+declare const project: CodemodProject;
+declare const node: NodeReference;
+// ---cut---
+import {updateNodeProps, type ClipboardParam} from '@remotion/codemods';
+
+const fadeIn: ClipboardParam = {
+  type: 'keyframed',
+  interpolationFunction: 'interpolate',
+  keyframes: [
+    {frame: 0, value: 0},
+    {frame: 30, value: 1},
+  ],
+  easing: [{type: 'bezier', x1: 0.42, y1: 0, x2: 1, y2: 1}],
+  clamping: {left: 'clamp', right: 'clamp'},
+};
+
+updateNodeProps({
+  project,
+  node,
+  updates: [{key: 'style.opacity', value: undefined, defaultValue: 1, clipboardParam: fadeIn}],
+});
+```
+
+The type is exported as `ClipboardParam`. A static value is `{type: 'static', value}`. A keyframed value has `type: 'keyframed'` and these fields:
+
+| Field                   | Contents                                                                                                                                                                                                                                     |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `interpolationFunction` | `'interpolate'`, `'interpolateColors'` or `'interpolatePaths'`                                                                                                                                                                               |
+| `keyframes`             | An array of `{frame, value}` objects with ascending frames                                                                                                                                                                                   |
+| `easing`                | One easing for each pair of neighboring keyframes: `{type: 'linear'}`, `{type: 'step1'}` for a hold, `{type: 'bezier', x1, y1, x2, y2}` or `{type: 'spring', damping, mass, stiffness, allowTail, durationRestThreshold, overshootClamping}` |
+| `clamping`              | `{left, right}`, each `'extend'`, `'identity'`, `'clamp'` or `'wrap'`                                                                                                                                                                        |
+| `output?`               | `'linear'` or `'perceptual-scale'`                                                                                                                                                                                                           |
+| `posterize?`            | The number of frames for which a value is held                                                                                                                                                                                               |
+| `keyframeSyntax?`       | `'expression'`, or `'frame-callback'` to write a function of the frame. The latter is only for props that accept one, such as `volume`. Defaults to `'expression'`                                                                           |
+
+In an application with a clipboard, [`getTimelinePaste()`](/docs/sdk/get-timeline-paste) from `@remotion/sdk` returns this value.
 
 #### retimeKeyframes?
 

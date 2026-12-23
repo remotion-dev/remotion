@@ -44,9 +44,9 @@ test('normalizes the pricing URL before proxying it', () => {
 	expect(redirect?.headers?.Location).toBe('/pricing');
 });
 
-test('redirects the legacy license URL to the pricing page', () => {
+test('redirects the legacy license URL to the license documentation', () => {
 	const redirect = sourceRoutes?.find(
 		(route) => new RegExp(route.src).test('/license') && route.status === 307,
 	);
-	expect(redirect?.headers?.Location).toBe('/pricing');
+	expect(redirect?.headers?.Location).toBe('/docs/license');
 });

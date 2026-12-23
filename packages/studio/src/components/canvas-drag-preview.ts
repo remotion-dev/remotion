@@ -27,6 +27,7 @@ type Layer = {
 	savedStatus: CanUpdateSequencePropSource | null;
 	acknowledged: boolean;
 	allowEquivalentSource: boolean;
+	removedStatuses: Record<string, CanUpdateSequencePropSource>;
 };
 type Field = {
 	nodePath: SequencePropsSubscriptionKey;
@@ -178,7 +179,19 @@ export const reconcileCanvasDragPreviewStatuses = (
 	response: CanUpdateSequencePropsResponse,
 ): CanUpdateSequencePropsResponse => {
 	const store = stores.get(update);
-	if (!store || !response.canUpdate) return response;
+	if (!store) return response;
+	const subscriptionKey = Internals.makeSequencePropsSubscriptionKey(nodePath);
+	for (const field of store.fields.values()) {
+		if (
+			field.effectIndex !== null ||
+			Internals.makeSequencePropsSubscriptionKey(field.nodePath) !==
+				subscriptionKey
+		)
+			continue;
+		for (const layer of field.layers) layer.removedStatuses = {};
+	}
+
+	if (!response.canUpdate) return response;
 	const reconcileProps = (
 		source: typeof response.props,
 		effectIndex: number | null,
@@ -292,6 +305,22 @@ export const createCanvasDragPreview = ({
 			if (!field.layers.includes(layer)) continue;
 			field.layers = field.layers.filter((candidate) => candidate !== layer);
 			restorations.push(getFieldStatusRestoration(field));
+			const {removedStatuses} = layer;
+			if (Object.keys(removedStatuses).length > 0)
+				restorations.push({
+					nodePath: field.nodePath,
+					update: (previous) => {
+						if (!previous?.canUpdate) return previous;
+						const missing = Object.entries(removedStatuses).filter(
+							([key]) => !(key in previous.props),
+						);
+						if (missing.length === 0) return previous;
+						return {
+							...previous,
+							props: {...Object.fromEntries(missing), ...previous.props},
+						};
+					},
+				});
 			publishField(field, false, null);
 			if (
 				field.layers.length === 0 &&
@@ -353,6 +382,7 @@ export const createCanvasDragPreview = ({
 				savedStatus: null,
 				acknowledged: false,
 				allowEquivalentSource: false,
+				removedStatuses: {},
 			};
 			owned.set(field, layer);
 			if (!originalNodes.has(originalNodeKey))
@@ -405,6 +435,20 @@ export const createCanvasDragPreview = ({
 				return previous;
 			const next = apply(previous);
 			if (next.canUpdate) {
+				const owner = matching.find(
+					([field, layer]) =>
+						field.effectIndex === null && field.layers.includes(layer),
+				);
+				if (owner && previous.canUpdate) {
+					for (const [propKey, status] of Object.entries(previous.props)) {
+						if (
+							!(propKey in next.props) &&
+							!(propKey in owner[1].removedStatuses)
+						)
+							owner[1].removedStatuses[propKey] = status;
+					}
+				}
+
 				for (const [field, layer] of matching) {
 					if (
 						!field.layers.includes(layer) ||

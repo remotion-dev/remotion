@@ -65,6 +65,7 @@ export const getEditorSequenceTimingLimits = ({
 							canUpdate: true,
 							props,
 							effects: [],
+							effectsSource: 'editable',
 							durationDependentKeyframes: null,
 						},
 					}

@@ -18,19 +18,25 @@ _Experimental API_: This package is not stable. Its public API may change withou
 // @moduleResolution: bundler
 import type {EditorLayer} from '@remotion/sdk';
 // ---cut---
-import {addEffect, type CodemodProject} from '@remotion/codemods';
+import {addEffect, getNodeProps, type CodemodProject} from '@remotion/codemods';
 import {getEffectAddition, getEffectCatalog} from '@remotion/sdk';
 
 export const addEffectFromCatalog = (project: CodemodProject, track: EditorLayer, id: string) => {
   const item = getEffectCatalog().find((entry) => entry.id === id);
-  if (!item || !track.nodePathInfo || !getEffectAddition(track).canAdd) {
+  if (!item || !track.nodePathInfo) {
     return null;
   }
 
   const {absolutePath, nodePath} = track.nodePathInfo.sequenceSubscriptionKey;
+  const node = {filePath: absolutePath, nodePath};
+  const {effectsSource} = getNodeProps({project, node, keys: []});
+  if (!getEffectAddition({...track, effectsSource}).canAdd) {
+    return null;
+  }
+
   return addEffect({
     project,
-    node: {filePath: absolutePath, nodePath},
+    node,
     importName: item.effect.name,
     importPath: item.effect.importPath,
     props: item.effect.config,
