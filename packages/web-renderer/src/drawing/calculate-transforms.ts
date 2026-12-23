@@ -1094,7 +1094,7 @@ export const calculateTransforms = ({
 	let opacity = 1;
 	let hasCssTransform = false;
 	let filterRoot: Element | null = null;
-	let hasMotionPath = false;
+	let outermostPath = -1;
 	let hasFilter = false;
 	let clipsText = false;
 	let elementComputedStyle: CSSStyleDeclaration | null = null;
@@ -1428,7 +1428,7 @@ export const calculateTransforms = ({
 			computedStyle: transformStyle,
 			element: parent,
 		});
-		hasMotionPath ||= transformable && motionPath;
+		if (transformable && motionPath) outermostPath = transforms.length;
 		const hasApplicableTransformCssValue =
 			transformable &&
 			(hasAnyTransformCssValue(transformStyle) ||
@@ -1668,6 +1668,7 @@ export const calculateTransforms = ({
 	const translatedLayer = (inherited: boolean) =>
 		(hasCssTransform || inherited) &&
 		transforms.every((t) => getTranslation(t.matrices) !== null);
+	const hasMotionPath = outermostPath >= 0;
 	const canSnapLayer = (upscaled: boolean | null, inherited: boolean) =>
 		!textMeasurement?.disableTextSnap &&
 		(!hasFilter ||
@@ -1754,7 +1755,13 @@ export const calculateTransforms = ({
 	) {
 		// A captured surface keeps its own local geometry. Only ancestor
 		// clips contribute a displacement to the finished bitmap.
-		const firstClip = needsEffectPrecomposition || canvas ? 1 : 0;
+		// The motion path already positions the descendant. Move it by
+		// the displacement of the enclosing clip without snapping the path.
+		const firstClip = hasMotionPath
+			? outermostPath + 1
+			: needsEffectPrecomposition || canvas
+				? 1
+				: 0;
 		for (let index = transforms.length - 1; index >= firstClip; index--) {
 			const t = transforms[index];
 			if (
@@ -1781,7 +1788,8 @@ export const calculateTransforms = ({
 	}
 
 	const scaledClip = scaledClipIndex >= 0;
-	const alignSurface = (needsEffectPrecomposition || canvas) && scaledClip;
+	const alignSurface =
+		(needsEffectPrecomposition || canvas || hasMotionPath) && scaledClip;
 	const snapLayoutOrigin =
 		(scaledClip ||
 			outerSvg ||
@@ -1790,7 +1798,7 @@ export const calculateTransforms = ({
 					matrices.some((m) => m.b !== 0 || m.c !== 0),
 				))) &&
 		(!needsEffectPrecomposition || alignSurface) &&
-		!hasMotionPath &&
+		(!hasMotionPath || alignSurface) &&
 		(element.currentCSSZoom ?? 1) === 1 &&
 		(canvas || !fractionalSize) &&
 		/Chrome\/|Chromium\//.test(

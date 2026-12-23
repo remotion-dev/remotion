@@ -16,9 +16,11 @@ const source = () => {
 const Panel = () => {
 	const index = useCurrentFrame();
 	const uniformCanvas = index === 17 || index === 18;
+	const motion = index >= 21;
 	const scaledMask = index === 19 || index === 20;
-	// Reuse the panel geometry of each control for frames 14–20.
-	const frame = [8, 11, 11, 12, 13, 10, 11][index - 14] ?? index;
+	// Reuse the panel geometry of each control for frames 14–24.
+	const frame =
+		[8, 11, 11, 12, 13, 10, 11, 10, 11, 10, 11][index - 14] ?? index;
 	const integerOrigin = frame === 10 || frame === 12;
 	const phase = frame >= 3 ? 0 : frame;
 	const image = useMemo(source, []);
@@ -81,7 +83,13 @@ const Panel = () => {
 							<AbsoluteFill
 								style={{
 									backgroundImage: 'radial-gradient(#863ce8, teal)',
-									maskImage: 'linear-gradient(black,black)',
+									maskImage: motion
+										? undefined
+										: 'linear-gradient(black,black)',
+									offsetPath: motion ? 'path("M 0 0 L 16 0")' : undefined,
+									offsetAnchor: motion ? '0 0' : undefined,
+									offsetRotate: motion ? '0deg' : undefined,
+									offsetDistance: index >= 23 ? '25%' : undefined,
 									overflow: scaledMask ? 'hidden' : undefined,
 									transform: scaledMask ? 'scale(1.25)' : undefined,
 									transformOrigin: scaledMask ? '0 0' : undefined,
@@ -134,6 +142,6 @@ export const scaledBorder = {
 	width: 320,
 	height: 240,
 	fps: 30,
-	durationInFrames: 21,
+	durationInFrames: 25,
 	component: Panel,
 } as const;

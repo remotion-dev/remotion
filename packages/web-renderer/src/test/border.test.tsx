@@ -168,6 +168,18 @@ test('keeps rotated and masked gradients aligned with a scaled clip', async (t) 
 				.mismatchedPixels,
 		)
 		.toBe(0);
+	// The outer clip snaps independently of the child's motion path.
+	const start = await render(21);
+	const moved = await render(23);
+	expect(
+		(await compareNativePixels(start, moved)).mismatchedPixels,
+	).toBeGreaterThan(0);
+	expect(
+		(await compareNativePixels(start, await render(22))).mismatchedPixels,
+	).toBe(0);
+	expect(
+		(await compareNativePixels(moved, await render(24))).mismatchedPixels,
+	).toBe(0);
 });
 test('skips image scratch buffers without context loss detection', async () => {
 	const ctx = new OffscreenCanvas(4, 4).getContext('2d')!;
