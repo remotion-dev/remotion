@@ -1,4 +1,5 @@
 import {NoReactInternals} from 'remotion/no-react';
+import {isLinearGradient} from './linear-layers';
 
 const isValidColor = (color: string): boolean => {
 	try {
@@ -24,6 +25,7 @@ export interface UnresolvedColorStop {
 }
 
 export interface LinearGradientInfo {
+	repeating: boolean;
 	angle: number; // Degrees, 0 = to top, 90 = to right, 180 = to bottom, 270 = to left
 	colorStops: UnresolvedColorStop[];
 }
@@ -350,9 +352,47 @@ export const parseLinearGradient = (
 	}
 
 	return {
+		repeating: backgroundImage
+			.trimStart()
+			.toLowerCase()
+			.startsWith('repeating-linear-gradient('),
 		angle,
 		colorStops,
 	};
+};
+
+// Repeat the resolved segment in both directions. Keeping the complete
+// first and last copies preserves interpolation across the box edges.
+export const resolveLinearGradientStops = (
+	gradient: LinearGradientInfo,
+	length: number,
+): ColorStop[] => {
+	const stops = resolveColorStops(gradient.colorStops, length);
+	if (!gradient.repeating) return stops;
+	const first = stops[0].position;
+	const last = stops[stops.length - 1].position;
+	const period = last - first;
+	if (!(period > 0) || !Number.isFinite(period)) return stops;
+	const phase = first % period;
+	const start = phase > 0 ? phase - period : phase;
+	const count = Math.ceil((1 - start) / period);
+	// A tiny period must not expand into an unbounded stop list.
+	if (count * stops.length > 16384) return stops;
+	const result: ColorStop[] = [];
+	for (let i = 0; i < count; i++) {
+		const base = start + i * period;
+		// Give coincident stops identical offsets at the seam.
+		for (const stop of stops)
+			result.push({
+				color: stop.color,
+				position:
+					stop.position === last
+						? start + (i + 1) * period
+						: base + (stop.position - first),
+			});
+	}
+
+	return result;
 };
 
 export const createCanvasGradient = ({
@@ -399,8 +439,8 @@ export const createCanvasGradient = ({
 		length = Math.sqrt(halfWidth ** 2 + halfHeight ** 2);
 	}
 
-	const stops = resolveColorStops(
-		gradientInfo.colorStops,
+	const stops = resolveLinearGradientStops(
+		gradientInfo,
 		(length * 2) / cssPixelsPerUnit,
 	);
 	const {start, end, toCanvasOffset} = getCanvasGradientRange(stops);
@@ -456,8 +496,7 @@ export const createCanvasGradient = ({
 // and alpha channels independently. Fully transparent endpoints are
 // already handled by resolveTransparentStops().
 export const needsPremultipliedGradient = (image: string) => {
-	if (!image.startsWith('linear-gradient(') || !image.includes('rgba('))
-		return false;
+	if (!isLinearGradient(image) || !image.includes('rgba(')) return false;
 	const stops = parseLinearGradient(image)?.colorStops;
 	if (!stops) return false;
 	let previous = cssColorToRgba(stops[0].color);

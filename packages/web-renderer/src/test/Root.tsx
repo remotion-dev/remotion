@@ -247,6 +247,7 @@ import {
 } from './fixtures/preserve-3d';
 import {queuedFrameCapturePreview} from './fixtures/queued-frame-capture';
 import {rasterLayers} from './fixtures/raster-layers';
+import {repeatingLinearGradient} from './fixtures/repeating-linear-gradient';
 import {replacedElementPixelated} from './fixtures/replaced-element-pixelated';
 import {
 	replacedSamplerPixelated,
@@ -764,6 +765,7 @@ export const Root: React.FC = () => {
 				<Composition {...webkitTextFillColor} />
 				<Composition {...webkitTextStroke} />
 				<Composition {...gradientOrigin} />
+				<Composition {...repeatingLinearGradient} />
 				<Composition {...rasterLayers} />
 				<Composition {...backgroundClipText} />
 				<Composition {...transformedGradient} />

@@ -7,6 +7,7 @@ test('parseLinearGradient supports CSS Color 4 color stops', () => {
 	);
 	expect(oklchGradient).toEqual({
 		angle: 90,
+		repeating: false,
 		colorStops: [
 			{color: 'oklch(0.7 0.15 240)', position: {value: 0, unit: '%'}},
 			{color: 'oklab(0.6 -0.1 0.1 / 0.5)', position: {value: 100, unit: '%'}},
@@ -18,6 +19,7 @@ test('parseLinearGradient supports CSS Color 4 color stops', () => {
 	);
 	expect(labAndColorFn).toEqual({
 		angle: 45,
+		repeating: false,
 		colorStops: [
 			{color: 'lab(50% 40 59.5)', position: null},
 			{color: 'lch(52.2% 72.2 50)', position: null},
