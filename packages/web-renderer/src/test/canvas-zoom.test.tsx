@@ -590,6 +590,16 @@ test.runIf(server.browser === 'chromium')(
 			await render(11),
 		);
 		const offstage = await render(38);
+		await expectExactPixels(
+			captionedCanvas,
+			await render(52),
+			await render(53),
+		);
+		await expectExactPixels(
+			captionedCanvas,
+			await render(54),
+			await render(55),
+		);
 		await expectExactPixels(captionedCanvas, offstage, await render(49));
 		await expectExactPixels(
 			captionedCanvas,

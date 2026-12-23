@@ -29,6 +29,8 @@ import {
 	parseOverflowClipMargin,
 } from './overflow-clip';
 import {parseLinearGradient} from './parse-linear-gradient';
+import {parseTextShadow} from './text/parse-text-shadow';
+import {getTextDecorations} from './text/text-decoration';
 import {turnSvgIntoDrawable} from './turn-svg-into-drawable';
 
 const getReadableImageError = (
@@ -628,23 +630,45 @@ const inspectCanvasParent = (
 		)
 			continue;
 		const text = getComputedStyle(host);
-		if (
-			isColorTransparent(text.webkitTextFillColor) &&
-			text.textShadow === 'none' &&
-			text.textDecorationLine === 'none' &&
-			text.webkitTextStrokeWidth === '0px' &&
-			!textClips.has(host)
-		)
-			continue;
+		let ink =
+			!isColorTransparent(text.webkitTextFillColor) ||
+			(text.webkitTextStrokeWidth !== '0px' &&
+				!isColorTransparent(text.webkitTextStrokeColor)) ||
+			textClips.has(host);
+		if (!ink) {
+			const {before, after} = getTextDecorations({
+				span: host,
+				computedStyle: text,
+				onlyBackgroundClipText: false,
+			});
+			ink = before.length > 0 || after.length > 0;
+		}
+
+		const shadows = parseTextShadow(text.textShadow).filter(
+			(shadow) => !isColorTransparent(shadow.color),
+		);
+		if (!ink && !shadows.length) continue;
 		const range = parent.ownerDocument.createRange();
 		range.selectNodeContents(node);
 		for (const rect of range.getClientRects()) {
-			if (
-				rect.width > 0 &&
-				rect.height > 0 &&
-				intersectsOverflow(rect, node, clips)
-			)
-				return 'caption';
+			if (!rect.width || !rect.height) continue;
+			if (ink && intersectsOverflow(rect, node, clips)) return 'caption';
+			if (!shadows.length) continue;
+			// The range excludes shadow ink. Transform the offset as a vector
+			// because the range is already in viewport coordinates.
+			const {a, b, c, d} = boxTransform(host);
+			for (const {offsetX, offsetY, blurRadius} of shadows) {
+				const margin = getBoxShadowBlurMargin(blurRadius);
+				const dx = (Math.abs(a) + Math.abs(c)) * margin;
+				const dy = (Math.abs(b) + Math.abs(d)) * margin;
+				const shadow = new DOMRect(
+					rect.x + a * offsetX + c * offsetY - dx,
+					rect.y + b * offsetX + d * offsetY - dy,
+					rect.width + 2 * dx,
+					rect.height + 2 * dy,
+				);
+				if (intersectsOverflow(shadow, node, clips)) return 'caption';
+			}
 		}
 	}
 

@@ -212,7 +212,26 @@ const CaptionedCanvas = () => {
 						<span style={{position: 'absolute', left: 60}}>Hidden</span>
 					</div>
 				) : null}
-				{frame >= 50 ? (
+				{frame >= 52 ? (
+					<div
+						style={{
+							position: 'absolute',
+							left: frame === 55 ? 624 : 124,
+							top: 24,
+							color: 'transparent',
+							textDecoration: frame <= 53 ? 'underline red' : 'none',
+							textShadow:
+								frame >= 54
+									? frame === 55
+										? '-500px 0 red'
+										: '0 0 red'
+									: 'none',
+						}}
+					>
+						{frame === 53 ? <span>Title</span> : 'Title'}
+					</div>
+				) : null}
+				{frame >= 50 && frame < 52 ? (
 					<div
 						style={{
 							display: 'contents',
@@ -369,6 +388,6 @@ export const captionedCanvas = {
 	width: 640,
 	height: 360,
 	fps: 30,
-	durationInFrames: 52,
+	durationInFrames: 56,
 	component: CaptionedCanvas,
 } as const;
