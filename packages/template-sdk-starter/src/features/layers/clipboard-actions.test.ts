@@ -413,6 +413,29 @@ test("a second cut while the clipboard is written does not delete the next effec
   expect(project.deleted).toEqual([items]);
 });
 
+test("a cut in the editor while a cut from the preview is written does not delete the next effect", async () => {
+  const project = openProject();
+  let finish = () => {};
+  writing = new Promise((resolve) => {
+    finish = resolve;
+  });
+  const items = [project.effect("A", 0)];
+  const previewCut = project.actions.cutItems(items, project.deleteItems, null);
+  let prevented = false;
+  const event = {
+    clipboardData: { setData: () => {} },
+    preventDefault: () => {
+      prevented = true;
+    },
+  } as unknown as ClipboardEvent;
+  await project.actions.cutItems(items, project.deleteItems, event);
+  expect(prevented).toBe(false);
+  expect(project.deleted).toEqual([]);
+  finish();
+  await previewCut;
+  expect(project.deleted).toEqual([items]);
+});
+
 test("an edit while the clipboard is written does not make the cut delete another effect", async () => {
   const project = openProject();
   let finish = () => {};
