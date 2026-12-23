@@ -580,8 +580,12 @@ test.runIf(server.browser === 'chromium')(
 					licenseKey: 'free-license',
 				})
 			).blob({format: 'png'});
-		for (const frame of [3, 4]) {
-			const expected = await render(frame + 2);
+		for (const [frame, control] of [
+			[3, 5],
+			[4, 6],
+			[7, 5],
+		]) {
+			const expected = await render(control);
 			const actual = await render(frame);
 			expect(
 				(await compareNativePixels(expected, actual)).mismatchedPixels,

@@ -101,17 +101,64 @@ export const drawRoundedCanvas = ({
 		return false;
 	const {a, b, c, d} = ctx.getTransform();
 	if (!a || !b || a !== d || b !== -c) return false;
+	let x = destX;
+	let y = destY;
+	let cropWidth = destWidth;
+	let cropHeight = destHeight;
 	if (style.borderRadius === '0px') {
 		const parent = canvas.parentElement;
 		if (!parent) return false;
 		const outer = getComputedStyle(parent);
-		if (
-			outer.borderRadius === '0px' ||
-			outer.overflow !== 'hidden' ||
-			outer.padding !== '0px' ||
-			outer.borderWidth !== '0px'
-		)
-			return false;
+		if (outer.padding !== '0px' || outer.borderWidth !== '0px') return false;
+		if (outer.borderRadius === '0px') {
+			// A positioned wrapper can move the video within the rounded viewport.
+			// Anchor the sampling grid at the viewport, preserving the bitmap offset.
+			const viewport = parent.parentElement;
+			if (
+				!viewport ||
+				parent.offsetParent !== viewport ||
+				(outer.position !== 'absolute' && outer.position !== 'relative') ||
+				outer.overflow !== 'visible' ||
+				outer.transform !== 'none' ||
+				outer.translate !== 'none' ||
+				outer.scale !== 'none' ||
+				outer.rotate !== 'none' ||
+				outer.offsetPath !== 'none' ||
+				outer.clipPath !== 'none' ||
+				outer.maskImage !== 'none' ||
+				outer.mixBlendMode !== 'normal' ||
+				outer.backdropFilter !== 'none' ||
+				outer.opacity !== '1' ||
+				outer.filter !== 'none' ||
+				parent.currentCSSZoom !== 1 ||
+				viewport.scrollTop ||
+				viewport.scrollLeft ||
+				parent.offsetWidth !== destWidth ||
+				parent.offsetHeight !== destHeight
+			)
+				return false;
+			const box = getComputedStyle(viewport);
+			if (
+				box.borderRadius === '0px' ||
+				(box.overflow !== 'hidden' && box.overflow !== 'clip') ||
+				(box.overflow === 'clip' && box.overflowClipMargin !== '0px') ||
+				box.padding !== '0px' ||
+				box.borderWidth !== '0px'
+			)
+				return false;
+			const {offsetLeft: left, offsetTop: top} = parent;
+			if (
+				left > 0 ||
+				top > 0 ||
+				left + destWidth < viewport.clientWidth ||
+				top + destHeight < viewport.clientHeight
+			)
+				return false;
+			x -= left;
+			y -= top;
+			cropWidth = viewport.clientWidth;
+			cropHeight = viewport.clientHeight;
+		} else if (outer.overflow !== 'hidden') return false;
 		const child = canvas.getBoundingClientRect();
 		const clip = parent.getBoundingClientRect();
 		if (
@@ -125,8 +172,8 @@ export const drawRoundedCanvas = ({
 
 	const length = Math.hypot(a, b);
 	const scale = Math.abs(length - 1) < 1e-6 ? 1 : length;
-	const width = destWidth * scale;
-	const height = destHeight * scale;
+	const width = cropWidth * scale;
+	const height = cropHeight * scale;
 	const w = Math.ceil(width);
 	const h = Math.ceil(height);
 	if (!fitsCropBudget(w, h)) return false;
@@ -139,12 +186,12 @@ export const drawRoundedCanvas = ({
 	// source first changes the texture coordinates when rotating a cover crop.
 	layer.drawImage(
 		canvas,
-		(fit.bitmap.x - destX) * scale,
-		(fit.bitmap.y - destY) * scale,
+		(fit.bitmap.x - x) * scale,
+		(fit.bitmap.y - y) * scale,
 		fit.bitmap.width * scale,
 		fit.bitmap.height * scale,
 	);
-	ctx.drawImage(layer.canvas, destX, destY, w / scale, h / scale);
+	ctx.drawImage(layer.canvas, x, y, w / scale, h / scale);
 	return true;
 };
 
