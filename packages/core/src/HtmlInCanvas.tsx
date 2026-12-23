@@ -555,6 +555,7 @@ const HtmlInCanvasContent = forwardRef<
 		}
 
 		const canvas2dRef = useRef<HTMLCanvasElement | null>(null);
+		const previewRef = useRef<HTMLDivElement>(null);
 		const outputCanvasRef = useRef<HTMLCanvasElement | null>(null);
 		const paintTargetRef = useRef<HtmlInCanvasPaintTarget | null>(null);
 		const divRef = useRef<HTMLDivElement | null>(null);
@@ -661,9 +662,7 @@ const HtmlInCanvasContent = forwardRef<
 					: canvas2dRef.current;
 			// Measure the full styled wrapper in Studio. Only the output bitmap is a snapshot source.
 			// The public preview ref must still expose the drawable for hit testing.
-			outlineRef.current = customPreview
-				? (visibleCanvas?.parentElement ?? null)
-				: visibleCanvas;
+			outlineRef.current = customPreview ? previewRef.current : visibleCanvas;
 			// Studio reads the outline node for UV handles and the bitmap for thumbnails.
 			const targets = customPreview
 				? [outlineRef.current, visibleCanvas]
@@ -1287,9 +1286,7 @@ const HtmlInCanvasContent = forwardRef<
 		// entire track. Flex items must remain eligible for cross-axis stretch.
 		const alignedPreview = useRef<HTMLElement | null>(null);
 		useLayoutEffect(() => {
-			const wrapper = customPreview
-				? outputCanvasRef.current?.parentElement
-				: null;
+			const wrapper = customPreview ? previewRef.current : null;
 			const parent = wrapper?.parentElement;
 			if (!wrapper || !parent) return;
 			// React commits new styles before layout cleanup. Clear only fallback
@@ -1412,9 +1409,10 @@ const HtmlInCanvasContent = forwardRef<
 			<HtmlInCanvasAncestorContext.Provider value={paintState}>
 				{customPreview ? (
 					<div
+						ref={previewRef}
 						style={{
 							...canvasStyle,
-							// A block grid fills its parent by default. Use the intrinsic
+							// A block fills its parent by default. Use the intrinsic
 							// canvas width when the replaced element would size itself.
 							width:
 								autoWidth && (outOfFlow || blockDisplay)
@@ -1423,29 +1421,37 @@ const HtmlInCanvasContent = forwardRef<
 							height:
 								autoHeight && outOfFlow ? 'max-content' : canvasStyle.height,
 
-							// Synthesize a baseline at the outer edge like an inline
-							// canvas. Otherwise the first grid row exports its own baseline.
-							contain: canvasStyle.contain ?? 'layout',
 							// Expose the natural content-box ratio for grid alignment,
 							// flex minimums and percentage sizes that resolve to auto.
 							aspectRatio: intrinsic
 								? `auto ${canvasWidth} / ${canvasHeight}`
 								: canvasStyle.aspectRatio,
-							// Clip once at the content edge, accounting for borders and padding.
+							// Float the grid inside a formatting context so its row
+							// baseline does not propagate to the inline block. The outer
+							// edge supplies the canvas baseline without layout containment,
+							// which would paint over earlier positioned siblings.
 							overflow: 'clip',
 							overflowClipMargin: 'content-box',
 							display:
 								canvasStyle.display === 'none'
 									? 'none'
 									: blockDisplay
-										? 'grid'
-										: 'inline-grid',
-							// Resolve the cell against the wrapper's final size after min/max constraints.
-							gridTemplateColumns: '100%',
-							gridTemplateRows: '100%',
+										? 'flow-root'
+										: 'inline-block',
 						}}
 					>
-						{canvases}
+						<div
+							style={{
+								display: 'grid',
+								float: 'left',
+								width: '100%',
+								height: '100%',
+								gridTemplateColumns: '100%',
+								gridTemplateRows: '100%',
+							}}
+						>
+							{canvases}
+						</div>
 					</div>
 				) : (
 					canvases

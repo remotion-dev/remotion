@@ -230,6 +230,53 @@ const previewStyles = {
 		padding: 4,
 	},
 } as const;
+test('paints an earlier positioned overlay above a static custom preview', async (t) => {
+	if (!supportsNativeHtmlInCanvas()) return t.skip();
+	const scene = (custom: boolean) => ({
+		id: 'CanvasOverlay',
+		width: 120,
+		height: 90,
+		fps: 30,
+		durationInFrames: 1,
+		component: () => (
+			<div style={{position: 'relative', background: 'white'}}>
+				<div
+					style={{
+						position: 'absolute',
+						left: 24,
+						top: 12,
+						width: 52,
+						height: 32,
+						background: 'red',
+					}}
+				/>
+				{custom ? (
+					<HtmlInCanvas
+						width={100}
+						height={64}
+						style={{position: 'static', background: 'blue'}}
+						onPaint={({canvas}) => {
+							const ctx = canvas.getContext('2d')!;
+							ctx.fillStyle = 'blue';
+							ctx.fillRect(0, 0, canvas.width, canvas.height);
+						}}
+					>
+						<div />
+					</HtmlInCanvas>
+				) : (
+					<canvas width={100} height={64} style={{background: 'blue'}} />
+				)}
+			</div>
+		),
+	});
+	const preview = scene(true);
+	await expectExactPixels(
+		preview,
+		await captureNativeReference(scene(false)),
+		await captureNativeReference(preview),
+	);
+});
+
 test('preserves authored alignment when an auto-sized grid preview updates', async (t) => {
 	if (!supportsNativeHtmlInCanvas()) return t.skip();
 	const container = document.createElement('div');
@@ -260,9 +307,11 @@ test('preserves authored alignment when an auto-sized grid preview updates', asy
 	try {
 		render({});
 		await vi.waitFor(() =>
-			expect(onHost.current?.parentElement?.style.placeSelf).toBe('start'),
+			expect(
+				onHost.current?.parentElement?.parentElement?.style.placeSelf,
+			).toBe('start'),
 		);
-		const wrapper = onHost.current!.parentElement!;
+		const wrapper = onHost.current!.parentElement!.parentElement!;
 		render({placeSelf: 'center'});
 		expect(wrapper.style.placeSelf).toBe('center');
 		render({});
@@ -361,7 +410,7 @@ test.for(Object.keys(previewStyles) as (keyof typeof previewStyles)[])(
 					drawable.updateElementGeometry(button.parentElement!),
 				).not.toThrow();
 			} else {
-				const wrapper = visibleCanvas().parentElement!;
+				const wrapper = visibleCanvas().parentElement!.parentElement!;
 				const parent = wrapper.parentElement!;
 				if (kind.startsWith('percent ')) {
 					parent.style.flex = 'none';

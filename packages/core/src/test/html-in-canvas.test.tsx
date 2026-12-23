@@ -258,7 +258,7 @@ test.each([false, true])(
 		const canvas = custom ? layers[1] : layers[0];
 		expect(canvasRef.current).toBe(layers[0]);
 		const outline = registeredSequences[0].refForOutline?.current;
-		expect(outline).toBe(custom ? canvas.parentElement : canvas);
+		expect(outline).toBe(custom ? canvas.parentElement?.parentElement : canvas);
 		const geometry = Internals.effectCanvasGeometries.get(canvas);
 		assert(outline);
 		// Studio reads the outline directly to map UV handles into unpadded content.
@@ -305,7 +305,7 @@ test('Studio selects the presented bitmap for an unpadded custom preview', async
 	expect(layers).toHaveLength(2);
 	expect(ref.current).toBe(layers[0]);
 	const outline = sequences[0].refForOutline;
-	expect(outline?.current).toBe(layers[1].parentElement);
+	expect(outline?.current).toBe(layers[1].parentElement?.parentElement);
 	expect(layers[0].hasAttribute('data-remotion-preview-drawable')).toBe(true);
 	expect(layers[1].hasAttribute('data-remotion-preview-drawable')).toBe(false);
 	unmount();
