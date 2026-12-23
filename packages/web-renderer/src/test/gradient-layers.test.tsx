@@ -1,11 +1,61 @@
-import {test} from 'vitest';
+import {test, expect, vi} from 'vitest';
 import '../symbol-dispose';
+import {renderFramesOnWeb} from '../render-still-on-web';
 import {expectNativePixels} from './expect-native-pixels';
 import {gradientLayers} from './fixtures/gradient-layers';
+import {compareNativePixels, captureNativeReference} from './native-reference';
 
-test.each([0, 1, 2, 3])(
-	'paints conic and stacked radial gradients at frame %i',
-	async (frame) => {
-		await expectNativePixels({composition: gradientLayers, frame, scale: 1});
-	},
-);
+// Keep smooth gradients at the viewport origin. Software Chromium
+// samples the same sweep differently when translated into a grid.
+test.each([0, 1])('paints smooth gradients at frame %i', async (frame) => {
+	await expectNativePixels({composition: gradientLayers, frame, scale: 1});
+});
+
+test('paints rotated and fractionally positioned conic gradients', async () => {
+	await expectNativePixels({
+		cases: [2, 3].map((frame) => ({composition: gradientLayers, frame})),
+		columns: 2,
+	});
+});
+
+test('decodes each static gradient layer only once across frames', async () => {
+	const {decode} = HTMLImageElement.prototype;
+	const images: string[] = [];
+	const spy = vi
+		.spyOn(HTMLImageElement.prototype, 'decode')
+		.mockImplementation(function (this: HTMLImageElement) {
+			if (
+				this.src.startsWith('data:image/svg+xml,') &&
+				this.src.includes('-gradient')
+			)
+				images.push(this.src);
+			return decode.call(this);
+		});
+	try {
+		const batch = await renderFramesOnWeb({
+			composition: gradientLayers,
+			frames: [4, 5, 6],
+			licenseKey: 'free-license',
+			inputProps: {},
+			allowHtmlInCanvas: false,
+		});
+		// Four layers on the first frame, no changes on the second,
+		// and only the moving conic overlay on the third.
+		expect(new Set(images).size).toBe(5);
+		expect(images).toHaveLength(5);
+		const [first, repeat, moved] = await Promise.all(
+			batch.map((entry) => entry.blob({format: 'png'})),
+		);
+		const native = (frame: number) =>
+			captureNativeReference(gradientLayers, frame, {omitBackground: false});
+		expect(
+			(await compareNativePixels(await native(4), first)).mismatchedPixels,
+		).toBe(0);
+		expect((await compareNativePixels(first, repeat)).mismatchedPixels).toBe(0);
+		expect(
+			(await compareNativePixels(await native(6), moved)).mismatchedPixels,
+		).toBe(0);
+	} finally {
+		spy.mockRestore();
+	}
+});

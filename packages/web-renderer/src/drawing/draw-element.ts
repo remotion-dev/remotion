@@ -826,7 +826,9 @@ export const drawElement = async ({
 		(needsCssGradient(backgroundImage)
 			? computedStyle.backgroundClip
 					.split(',')
-					.every((clip) => clip.trim() === 'border-box')
+					.every((clip) =>
+						['border-box', 'padding-box', 'content-box'].includes(clip.trim()),
+					)
 			: computedStyle.backgroundClip === 'border-box' &&
 				needsPremultipliedGradient(backgroundImage));
 	const needsInlinePath = outlined
@@ -940,13 +942,17 @@ export const drawElement = async ({
 				(layer.backgroundImage.startsWith('conic-gradient(') ||
 					(layers && layer.backgroundImage.startsWith('radial-gradient('))) &&
 				(await drawRoundedFill({
-					background: layers
-						? {
-								...layers[i],
-								backgroundColor:
-									i === last ? backgroundColor : 'rgba(0, 0, 0, 0)',
-							}
-						: computedStyle,
+					background: {
+						index: i,
+						count: last + 1,
+						fill: layers
+							? {
+									...layers[i],
+									backgroundColor:
+										i === last ? backgroundColor : 'rgba(0, 0, 0, 0)',
+								}
+							: computedStyle,
+					},
 					slices: null,
 					ctx: context,
 					element,

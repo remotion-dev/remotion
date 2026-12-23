@@ -16,6 +16,34 @@ const GradientLayers = () => {
 		return canvas.toDataURL();
 	}, [tileWidth]);
 
+	if (frame >= 4)
+		return (
+			<AbsoluteFill
+				style={{
+					backgroundColor: '#13244a',
+					display: 'grid',
+					gridTemplateColumns: '1fr 1fr',
+					gridTemplateRows: '1fr 1fr',
+				}}
+			>
+				{(['padding-box', 'content-box'] as const).map((backgroundClip) => (
+					<div
+						key={backgroundClip}
+						style={{
+							backgroundClip,
+							padding: 12,
+							backgroundImage: 'conic-gradient(#ffba35 25%, cyan 0deg)',
+						}}
+					/>
+				))}
+				<div
+					style={{
+						gridColumn: '1 / 3',
+						backgroundImage: `conic-gradient(at ${frame === 6 ? 50 : 25}% center, #ffba35 25%, transparent 0deg), radial-gradient(circle at 75% center, pink 25%, transparent 25%), url("${stripes}")`,
+					}}
+				/>
+			</AbsoluteFill>
+		);
 	if (frame === 3)
 		return (
 			<AbsoluteFill style={{backgroundColor: '#13244a'}}>
@@ -101,5 +129,5 @@ export const gradientLayers = {
 	width: 320,
 	height: 180,
 	fps: 30,
-	durationInFrames: 4,
+	durationInFrames: 7,
 } as const;

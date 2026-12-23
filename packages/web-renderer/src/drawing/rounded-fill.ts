@@ -16,7 +16,10 @@ export const needsCssGradient = (image: string) => {
 	);
 };
 
-const cache = new WeakMap<Element, {key: string; image: HTMLImageElement}>();
+// Retain only the current image at each layer index. Animated stops replace
+// their own entry without evicting static neighbors or retaining past frames.
+type CachedFill = {key: string; image: HTMLImageElement};
+const cache = new WeakMap<Element, CachedFill[]>();
 
 // Chromium rasterizes a clipped canvas fill differently from a rounded
 // CSS box. An SVG image paints the curve and the color in a single pass.
@@ -30,7 +33,11 @@ export const drawRoundedFill = async ({
 	corners,
 	filtered,
 }: {
-	background: (Layer & {backgroundColor: string}) | null;
+	background: {
+		index: number;
+		count: number;
+		fill: Layer & {backgroundColor: string};
+	} | null;
 	slices: readonly DOMRect[] | null;
 	ctx: OffscreenCanvasRenderingContext2D;
 	element: Element;
@@ -39,7 +46,7 @@ export const drawRoundedFill = async ({
 	corners: BorderRadiusCorners;
 	filtered: boolean | null;
 }) => {
-	const fill = background ?? style;
+	const fill = background?.fill ?? style;
 	// CSS slices one continuous decoration in inline progression order.
 	// Cloned decorations restart the paint at each line instead.
 	if (slices) {
@@ -220,7 +227,11 @@ export const drawRoundedFill = async ({
 	const key = simple
 		? `rect:${width}:${height}:${rx}:${ry}:${color}`
 		: `box:${zoom}:${width}:${height}:${color}:${style.borderRadius}:${shape}:${w}:${h}:${JSON.stringify(layers)}:${slices ? style.direction + ':' + (clone?.map((r) => r.width).join(',') ?? 'slice') : ''}`;
-	const previous = cache.get(element);
+	const entries = cache.get(element) ?? [];
+	const index = background?.index ?? 0;
+	const count = background?.count ?? 1;
+	if (entries.length > count) entries.length = count;
+	const previous = entries[index];
 	let image = previous?.image;
 	if (!image || previous?.key !== key) {
 		let paint: string;
@@ -305,7 +316,8 @@ export const drawRoundedFill = async ({
 			return false;
 		}
 
-		cache.set(element, {key, image});
+		entries[index] = {key, image};
+		cache.set(element, entries);
 	}
 
 	if (
