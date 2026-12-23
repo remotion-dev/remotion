@@ -13,7 +13,10 @@ import type {
 } from 'remotion';
 import {Internals} from 'remotion';
 import {normalizeSourceFileName} from '../helpers/rebase-source-request';
-import {getPendingSequenceNodePathMutations} from '../helpers/sequence-node-path-mutations';
+import {
+	getPendingSequenceNodePathMutations,
+	isSequenceNodePathMutationSettled,
+} from '../helpers/sequence-node-path-mutations';
 import {
 	acceptSequencePropsSourceVersion,
 	getSequencePropsSourceSession,
@@ -577,15 +580,23 @@ export const createCanvasDragPreview = ({
 				>();
 				// Results carry the node path after the edit. Until Fast Refresh applies
 				// the remappings, the preview is keyed by the path before this edit and
-				// before earlier edits that the request was rebased over.
+				// before earlier edits that the request was rebased over. Edits queued
+				// after this one use other coordinates, and once this edit settled,
+				// Fast Refresh already moved the preview to the result path.
 				const pending = getPendingSequenceNodePathMutations();
-				const mutations =
-					nodePathMutation === null ||
-					pending.some(
+				let mutations = pending;
+				if (nodePathMutation !== null) {
+					const ownIndex = pending.findIndex(
 						(mutation) => mutation.mutationId === nodePathMutation.mutationId,
+					);
+					if (ownIndex !== -1) mutations = pending.slice(0, ownIndex + 1);
+					else if (
+						isSequenceNodePathMutationSettled(nodePathMutation.mutationId)
 					)
-						? pending
-						: [...pending, nodePathMutation];
+						mutations = [];
+					else mutations = [...pending, nodePathMutation];
+				}
+
 				for (const result of results) {
 					let path = result.nodePath.nodePath;
 					for (let i = mutations.length - 1; i >= 0; i--) {

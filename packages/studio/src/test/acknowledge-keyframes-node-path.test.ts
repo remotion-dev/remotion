@@ -36,8 +36,9 @@ const after: SequencePropsSubscriptionKey = {
 	],
 };
 // Adding a keyframe made the component call useCurrentFrame(), which moved the layer.
-const addedFrameHook: SequenceNodePathMutation = {
-	mutationId: 'added-frame-hook',
+// Mutation IDs are only queued once per session, so each test uses its own.
+const addedFrameHook = (mutationId: string): SequenceNodePathMutation => ({
+	mutationId,
 	timelineSelection: null,
 	files: [
 		{
@@ -45,9 +46,9 @@ const addedFrameHook: SequenceNodePathMutation = {
 			remappings: [{oldNodePath: before.nodePath, newNodePath: after.nodePath}],
 		},
 	],
-};
+});
 
-const previewOpacity = () => {
+const previewOpacity = (layer: SequencePropsSubscriptionKey) => {
 	const overrides = new Map<
 		string,
 		Readonly<Record<string, DragOverrideValue>>
@@ -69,18 +70,18 @@ const previewOpacity = () => {
 		getPropStatuses: () => undefined,
 	});
 	preview.setDragOverrides(
-		before,
+		layer,
 		'opacity',
 		Internals.makeStaticDragOverride(0.2),
 	);
 	expect(
-		overrides.get(Internals.makeSequencePropsSubscriptionKey(before)),
+		overrides.get(Internals.makeSequencePropsSubscriptionKey(layer)),
 	).toHaveProperty('opacity');
 
 	return {
 		preview,
 		getOverrides: () =>
-			overrides.get(Internals.makeSequencePropsSubscriptionKey(before)),
+			overrides.get(Internals.makeSequencePropsSubscriptionKey(layer)),
 	};
 };
 
@@ -98,15 +99,49 @@ const result = {
 } as const;
 
 test('the edit that moved the layer retires its preview before Fast Refresh', () => {
-	const {preview, getOverrides} = previewOpacity();
-	preview.acknowledgeKeyframes([result], addedFrameHook);
+	const {preview, getOverrides} = previewOpacity(before);
+	preview.acknowledgeKeyframes([result], addedFrameHook('moved-on-ack'));
 	expect(getOverrides()).not.toHaveProperty('opacity');
 });
 
 test('a later edit retires its preview while an earlier move waits for Fast Refresh', () => {
-	queueSequenceNodePathMutation(addedFrameHook);
-	const {preview, getOverrides} = previewOpacity();
+	queueSequenceNodePathMutation(addedFrameHook('moved-earlier'));
+	const {preview, getOverrides} = previewOpacity(before);
 	// The request was rebased to the moved layer, and this edit kept the path.
 	preview.acknowledgeKeyframes([result], null);
+	expect(getOverrides()).not.toHaveProperty('opacity');
+});
+
+test('an edit whose move already went through Fast Refresh retires its preview', () => {
+	const mutation = addedFrameHook('moved-and-refreshed');
+	queueSequenceNodePathMutation(mutation);
+	takePendingSequenceNodePathMutations();
+	// Fast Refresh already moved the preview to the new path.
+	const {preview, getOverrides} = previewOpacity(after);
+	preview.acknowledgeKeyframes([result], mutation);
+	expect(getOverrides()).not.toHaveProperty('opacity');
+});
+
+test('an edit queued after this one does not change where its preview is found', () => {
+	const mutation = addedFrameHook('moved-before-sibling');
+	queueSequenceNodePathMutation(mutation);
+	// The next edit moved another layer to the path this layer now has.
+	queueSequenceNodePathMutation({
+		mutationId: 'moved-sibling',
+		timelineSelection: null,
+		files: [
+			{
+				absolutePath,
+				remappings: [
+					{
+						oldNodePath: [...before.nodePath, 'body', 2, 'argument'],
+						newNodePath: after.nodePath,
+					},
+				],
+			},
+		],
+	});
+	const {preview, getOverrides} = previewOpacity(before);
+	preview.acknowledgeKeyframes([result], mutation);
 	expect(getOverrides()).not.toHaveProperty('opacity');
 });
