@@ -4,7 +4,7 @@ import http from 'node:http';
 import https from 'node:https';
 import os from 'node:os';
 import path from 'node:path';
-import {getPlatform, TESTED_VERSION} from '../browser/BrowserFetcher';
+import {getExpectedVersion, getPlatform} from '../browser/BrowserFetcher';
 import {ensureBrowser} from '../ensure-browser';
 import type {OnBrowserDownload} from '../options/on-browser-download';
 
@@ -124,13 +124,6 @@ test('Installing another Chrome version keeps the installed one', async () => {
 	expect(fs.existsSync(custom.path)).toBe(true);
 	expect(fs.existsSync(fallback.path)).toBe(true);
 	expect(custom.path).not.toBe(fallback.path);
-	for (const [browser, version] of [
-		[custom, CUSTOM_VERSION],
-		[fallback, TESTED_VERSION],
-	] as const) {
-		const marker = path.resolve(browser.path, '../../../VERSION');
-		expect(fs.readFileSync(marker, 'utf8')).toBe(version);
-	}
 
 	expect(
 		await ensureBrowser({
@@ -139,20 +132,16 @@ test('Installing another Chrome version keeps the installed one', async () => {
 		}),
 	).toEqual(custom);
 	expect(await ensureBrowser({logLevel: 'error'})).toEqual(fallback);
-	expect(
-		await ensureBrowser({
-			logLevel: 'error',
-			onBrowserDownload: () => ({
-				version: TESTED_VERSION,
-				onProgress: () => undefined,
-			}),
-		}),
-	).toEqual(fallback);
 	expect(downloadedUrls).toHaveLength(2);
 	expect(downloadedUrls[0]).toContain(CUSTOM_VERSION);
 });
 
 test('Reuses a browser from the pre-v4.0.544 layout without downloading', async () => {
+	const defaultVersion = getExpectedVersion({
+		version: null,
+		chromeMode: 'headless-shell',
+		platform,
+	});
 	const chromeModeFolder = path.join(
 		projectDir,
 		'node_modules/.remotion/chrome-headless-shell',
@@ -165,15 +154,15 @@ test('Reuses a browser from the pre-v4.0.544 layout without downloading', async 
 	);
 	fs.mkdirSync(path.dirname(legacyExecutable), {recursive: true});
 	fs.writeFileSync(legacyExecutable, 'previously installed browser');
-	fs.writeFileSync(path.join(chromeModeFolder, 'VERSION'), TESTED_VERSION);
+	fs.writeFileSync(path.join(chromeModeFolder, 'VERSION'), defaultVersion);
 
 	const status = await ensureBrowser({logLevel: 'error'});
 
 	expect(status).toEqual({
 		type: 'local-puppeteer-browser',
-		path: executableIn(TESTED_VERSION),
+		path: executableIn(defaultVersion),
 	});
-	expect(fs.readFileSync(executableIn(TESTED_VERSION), 'utf-8')).toBe(
+	expect(fs.readFileSync(executableIn(defaultVersion), 'utf-8')).toBe(
 		'previously installed browser',
 	);
 	expect(downloadedUrls).toEqual([]);

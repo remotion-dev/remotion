@@ -55,11 +55,10 @@ Pass the same path to any other API that supports the `browserExecutable` option
 Hook into the browser download progress, and optionally specify which Chrome version to use.  
 See the example below for the function signature.
 
-Return `version: null` to use Remotion's recommended version. To request a specific Chrome version, return its version number as a string.
+Most projects don't need to pass `onBrowserDownload`, or only use it to show the download progress and return `version: null`. Remotion then uses its default Chrome Headless Shell build, which includes optimizations such as [shared-memory capture](/docs/shared-memory-capture).  
+Only return a `version` if your environment needs a specific Chrome build, for example one that contains a fix for your platform. Custom versions are stock builds from Google without Remotion's optimizations.
 
-Unless you pass [`browserExecutable`](#browserexecutable), `ensureBrowser()` calls `onBrowserDownload` every time. If the requested version is already installed for the selected Chrome mode and platform, Remotion reuses it regardless of where it was downloaded.
-
-For a fresh download, Remotion uses its [optimized build](/docs/shared-memory-capture) for the default Chrome Headless Shell where available. If you specify a Chrome version, Remotion downloads it from Google. `onProgress` only runs during a download.
+`ensureBrowser()` calls this function every time and uses the `version` you return, downloading it if it is not installed yet. `onProgress` is only called if a download happens.
 
 Other APIs that accept `onBrowserDownload`, such as [`renderMedia()`](/docs/renderer/render-media#onbrowserdownload) and [`selectComposition()`](/docs/renderer/select-composition#onbrowserdownload), use Remotion's default version if it is installed and only call `onBrowserDownload` otherwise. To use a custom version in all APIs, pass the `path` returned by `ensureBrowser()` as `browserExecutable`:
 

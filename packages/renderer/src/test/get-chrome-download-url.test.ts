@@ -1,6 +1,5 @@
 import {expect, test} from 'bun:test';
-import path from 'node:path';
-import {getRevisionInfo} from '../browser/BrowserFetcher';
+import {getExpectedVersion} from '../browser/BrowserFetcher';
 import {
 	getChromeDownloadUrl,
 	TESTED_VERSION,
@@ -42,19 +41,26 @@ test('keeps Chrome for Testing on the official CDN', () => {
 	);
 });
 
-test('uses a single Headless Shell folder for the same Chrome version', () => {
-	const {versionFolder} = getRevisionInfo({
-		version: null,
-		chromeMode: 'headless-shell',
-	});
-	expect(path.basename(versionFolder)).toBe(TESTED_VERSION);
-	expect(path.basename(path.dirname(versionFolder))).toBe(
-		'chrome-headless-shell',
-	);
+test('uses the Chrome version as the cache marker for both download hosts', () => {
 	expect(
-		getRevisionInfo({
+		getExpectedVersion({
+			platform: 'mac-arm64',
+			version: null,
+			chromeMode: 'headless-shell',
+		}),
+	).toBe(TESTED_VERSION);
+	expect(
+		getExpectedVersion({
+			platform: 'mac-arm64',
 			version: TESTED_VERSION,
 			chromeMode: 'headless-shell',
-		}).versionFolder,
-	).toBe(versionFolder);
+		}),
+	).toBe(TESTED_VERSION);
+	expect(
+		getExpectedVersion({
+			platform: 'linux64',
+			version: null,
+			chromeMode: 'headless-shell',
+		}),
+	).toBe(TESTED_VERSION);
 });

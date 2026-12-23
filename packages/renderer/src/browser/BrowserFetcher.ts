@@ -24,6 +24,7 @@ import type {LogLevel} from '../log-level';
 import {ChromeMode} from '../options/chrome-mode';
 import type {DownloadBrowserProgressFn} from '../options/on-browser-download';
 import {acquireBrowserDownloadLock} from './browser-download-lock';
+import {REMOTION_CHROME_VERSION} from './chrome-version';
 import {extractZipArchive} from './extract-zip-archive';
 import {
 	getChromeDownloadUrl,
@@ -49,7 +50,7 @@ function existsAsync(filePath: string): Promise<boolean> {
 interface BrowserFetcherRevisionInfo {
 	folderPath: string;
 	executablePath: string;
-	versionFolder: string;
+	url: string;
 	local: boolean;
 }
 
@@ -67,8 +68,66 @@ export const getPlatform = (): Platform => {
 	}
 };
 
-const adoptLegacyInstall = (versionFolder: string): void => {
-	const chromeModeFolder = path.dirname(versionFolder);
+const getChromeModeFolder = (chromeMode: ChromeMode) => {
+	const destination =
+		chromeMode === 'headless-shell'
+			? 'chrome-headless-shell'
+			: 'chrome-for-testing';
+
+	return path.join(getDownloadsCacheDir(), destination);
+};
+
+const getVersionFolder = (
+	chromeMode: ChromeMode,
+	expectedVersion: string,
+): string => {
+	if (
+		expectedVersion === '.' ||
+		expectedVersion === '..' ||
+		/[/\\]/.test(expectedVersion)
+	) {
+		throw new Error(
+			`Invalid Chrome version "${expectedVersion}" returned from onBrowserDownload().`,
+		);
+	}
+
+	return path.join(getChromeModeFolder(chromeMode), expectedVersion);
+};
+
+export const getExpectedVersion = ({
+	version,
+	chromeMode,
+	platform,
+}: {
+	version: string | null;
+	chromeMode: ChromeMode;
+	platform: Platform;
+}): string => {
+	if (version) {
+		return version;
+	}
+
+	// Remotion builds can use a separate cache marker when a release is rebuilt.
+	const downloadUrl = getChromeDownloadUrl({
+		platform,
+		version: null,
+		chromeMode,
+	});
+	if (
+		chromeMode === 'headless-shell' &&
+		downloadUrl.startsWith('https://remotion.media/')
+	) {
+		return REMOTION_CHROME_VERSION;
+	}
+
+	return TESTED_VERSION;
+};
+
+const adoptLegacyInstall = (
+	chromeMode: ChromeMode,
+	expectedVersion: string,
+): void => {
+	const chromeModeFolder = getChromeModeFolder(chromeMode);
 	const legacyVersionFile = path.join(chromeModeFolder, 'VERSION');
 	let legacyVersion: string;
 	try {
@@ -77,12 +136,13 @@ const adoptLegacyInstall = (versionFolder: string): void => {
 		return;
 	}
 
-	if (legacyVersion !== path.basename(versionFolder)) {
+	if (legacyVersion !== expectedVersion) {
 		return;
 	}
 
 	const platform = getPlatform();
 	const legacyFolder = getFolderPath(chromeModeFolder, platform);
+	const versionFolder = getVersionFolder(chromeMode, expectedVersion);
 	const targetFolder = getFolderPath(versionFolder, platform);
 	if (!fs.existsSync(legacyFolder) || fs.existsSync(targetFolder)) {
 		return;
@@ -108,15 +168,27 @@ export const downloadBrowser = async ({
 	version: string | null;
 	chromeMode: ChromeMode;
 }): Promise<BrowserFetcherRevisionInfo | undefined> => {
+	const platform = getPlatform();
+	const downloadURL = getChromeDownloadUrl({platform, version, chromeMode});
+	// A query string can contain characters that are invalid in Windows file names.
+	const fileName = downloadURL.split('/').pop()?.split('?')[0];
+	if (!fileName) {
+		throw new Error(`A malformed download URL was found: ${downloadURL}.`);
+	}
+
+	const expectedVersion = getExpectedVersion({version, chromeMode, platform});
+	const downloadsFolder = getVersionFolder(chromeMode, expectedVersion);
+	const archivePath = path.join(downloadsFolder, fileName);
+	const outputPath = getFolderPath(downloadsFolder, platform);
+	const versionFilePath = path.join(downloadsFolder, 'VERSION');
+
 	const existing = getRevisionInfo({chromeMode, version});
 	if (existing.local) {
 		return existing;
 	}
 
-	const {versionFolder, folderPath: outputPath} = existing;
-	const versionFilePath = path.join(versionFolder, 'VERSION');
-	if (!(await existsAsync(versionFolder))) {
-		await mkdirAsync(versionFolder, {
+	if (!(await existsAsync(downloadsFolder))) {
+		await mkdirAsync(downloadsFolder, {
 			recursive: true,
 		});
 	}
@@ -134,34 +206,25 @@ export const downloadBrowser = async ({
 	}
 
 	const releaseLock = await acquireBrowserDownloadLock(
-		path.join(versionFolder, 'download.lock'),
+		path.join(downloadsFolder, 'download.lock'),
 	);
 
 	try {
-		adoptLegacyInstall(versionFolder);
+		adoptLegacyInstall(chromeMode, expectedVersion);
 
 		const installedMeanwhile = getRevisionInfo({chromeMode, version});
 		if (installedMeanwhile.local) {
 			return installedMeanwhile;
 		}
 
-		const platform = getPlatform();
-		const url = getChromeDownloadUrl({platform, version, chromeMode});
-		// A query string can contain characters that are invalid in Windows file names.
-		const fileName = url.split('/').pop()?.split('?')[0];
-		if (!fileName) {
-			throw new Error(`A malformed download URL was found: ${url}.`);
-		}
-
-		const archivePath = path.join(versionFolder, fileName);
 		fs.rmSync(versionFilePath, {force: true});
 		fs.rmSync(outputPath, {recursive: true, force: true});
 
-		logDownloadUrl({url, logLevel, indent});
+		logDownloadUrl({url: downloadURL, logLevel, indent});
 
 		try {
 			await downloadFile({
-				url,
+				url: downloadURL,
 				to: () => archivePath,
 				onProgress: (progress) => {
 					if (progress.totalSize === null || progress.percent === null) {
@@ -180,7 +243,7 @@ export const downloadBrowser = async ({
 				abortSignal: new AbortController().signal,
 			}).catch((err) => {
 				throw new Error(
-					`Could not download ${chromeMode === 'headless-shell' ? 'Chrome Headless Shell' : 'Chrome for Testing'} from ${url}: ${err instanceof Error ? err.message : String(err)}\nIf your network restricts outgoing traffic, allow the download hosts. If the machine has no internet access at render time, install the browser while building it (e.g. "npx remotion browser ensure" in your Dockerfile), or pass "browserExecutable". See https://www.remotion.dev/docs/miscellaneous/chrome-headless-shell#download-hosts`,
+					`Could not download ${chromeMode === 'headless-shell' ? 'Chrome Headless Shell' : 'Chrome for Testing'} from ${downloadURL}: ${err instanceof Error ? err.message : String(err)}\nIf your network restricts outgoing traffic, allow the download hosts. If the machine has no internet access at render time, install the browser while building it (e.g. "npx remotion browser ensure" in your Dockerfile), or pass "browserExecutable". See https://www.remotion.dev/docs/miscellaneous/chrome-headless-shell#download-hosts`,
 					{cause: err},
 				);
 			});
@@ -229,7 +292,7 @@ export const downloadBrowser = async ({
 
 		const {executablePath} = getRevisionInfo({chromeMode, version});
 		makeFileExecutableIfItIsNot(executablePath);
-		fs.writeFileSync(versionFilePath, version ?? TESTED_VERSION);
+		fs.writeFileSync(versionFilePath, expectedVersion);
 
 		return getRevisionInfo({chromeMode, version});
 	} finally {
@@ -289,27 +352,13 @@ export const getRevisionInfo = ({
 	chromeMode: ChromeMode;
 	version: string | null;
 }): BrowserFetcherRevisionInfo => {
-	const browserVersion = version ?? TESTED_VERSION;
-	if (
-		browserVersion === '.' ||
-		browserVersion === '..' ||
-		/[/\\]/.test(browserVersion)
-	) {
-		throw new Error(
-			`Invalid Chrome version "${browserVersion}" returned from onBrowserDownload().`,
-		);
-	}
-
-	const versionFolder = path.join(
-		getDownloadsCacheDir(),
-		chromeMode === 'headless-shell'
-			? 'chrome-headless-shell'
-			: 'chrome-for-testing',
-		browserVersion,
-	);
-	const folderPath = getFolderPath(versionFolder, getPlatform());
+	const platform = getPlatform();
+	const expectedVersion = getExpectedVersion({version, chromeMode, platform});
+	const versionFolder = getVersionFolder(chromeMode, expectedVersion);
+	const folderPath = getFolderPath(versionFolder, platform);
 	const executablePath = getExecutablePath(chromeMode, folderPath);
 
+	const url = getChromeDownloadUrl({platform, version, chromeMode});
 	const local =
 		fs.existsSync(path.join(versionFolder, 'VERSION')) &&
 		fs.existsSync(executablePath);
@@ -318,6 +367,6 @@ export const getRevisionInfo = ({
 		executablePath,
 		folderPath,
 		local,
-		versionFolder,
+		url,
 	};
 };
