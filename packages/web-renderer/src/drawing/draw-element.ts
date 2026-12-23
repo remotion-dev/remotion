@@ -307,6 +307,10 @@ export const drawElement = async ({
 		/Chrome\/|Chromium\//.test(
 			element.ownerDocument.defaultView?.navigator.userAgent ?? '',
 		);
+	const plane =
+		chromiumBackdrop && internalState.projectedBackdrop?.element === element
+			? internalState.projectedBackdrop
+			: null;
 	const colorFilter = chromiumBackdrop && isBackdropColorFilter(backdropFilter);
 	const rotated =
 		chromiumBackdrop &&
@@ -320,7 +324,7 @@ export const drawElement = async ({
 	const scaledBackdrop =
 		chromiumBackdrop &&
 		!rotated &&
-		internalState.projectedBackdrop?.element !== element &&
+		!plane &&
 		totalMatrix.a > 0 &&
 		totalMatrix.a !== 1 &&
 		totalMatrix.a === totalMatrix.d &&
@@ -341,7 +345,14 @@ export const drawElement = async ({
 		computedStyle.clipPath === 'none' &&
 		(computedStyle.borderRadius === '0px' ||
 			(chromiumBackdrop &&
-				canRoundBackdrop(computedStyle, radius, paintScale))) &&
+				canRoundBackdrop(
+					computedStyle,
+					radius,
+					paintScale,
+					plane?.matrix.isIdentity &&
+						scale === 1 &&
+						backdropFilter.startsWith('blur('),
+				))) &&
 		computedStyle.filter === 'none' &&
 		computedStyle.mixBlendMode === 'normal' &&
 		totalMatrix.is2D &&
@@ -355,10 +366,6 @@ export const drawElement = async ({
 		context.globalCompositeOperation === 'source-over'
 	) {
 		const drawBackdrop = colorFilter ? drawBackdropColor : drawBackdropBlur;
-		const plane =
-			chromiumBackdrop && internalState.projectedBackdrop?.element === element
-				? internalState.projectedBackdrop
-				: null;
 		const projectedPanel =
 			plane && scale === 1 && !radius ? snapGradientBox(rect) : null;
 		const plainBackdrop =

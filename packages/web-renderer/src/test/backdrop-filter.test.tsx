@@ -310,7 +310,7 @@ const HiddenPanel = () => (
 	</>
 );
 
-const MaskedBlur = () => (
+const BlurWithMask = ({rounded}: {readonly rounded: boolean}) => (
 	<div style={{position: 'absolute', inset: 0, background: 'black'}}>
 		<div
 			style={{
@@ -326,12 +326,16 @@ const MaskedBlur = () => (
 			style={{
 				position: 'absolute',
 				inset: 8,
+				borderRadius: rounded ? 12 : 0,
 				backdropFilter: 'blur(4px)',
 				maskImage: 'linear-gradient(black 50%,transparent 50%)',
 			}}
 		/>
 	</div>
 );
+
+const MaskedBlur = () => <BlurWithMask rounded={false} />;
+const RoundedMaskedBlur = () => <BlurWithMask rounded />;
 
 const TranslatedPanel = () => <Translated rounded={false} />;
 const RoundedPanel = () => (
@@ -503,6 +507,7 @@ test.runIf(server.browser === 'chromium')(
 					RoundedPanel,
 					RoundedEdge,
 					MaskedBlur,
+					RoundedMaskedBlur,
 				].map((component) => ({
 					composition: {
 						id: component.name,

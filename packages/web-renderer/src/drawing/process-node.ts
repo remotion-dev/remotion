@@ -1777,8 +1777,7 @@ export const processNode = async ({
 			backdropBlur &&
 			totalMatrix.isIdentity &&
 			scale === 1 &&
-			layerScale === scale &&
-			computedStyle.borderRadius === '0px';
+			layerScale === scale;
 		// The isolated layer is initially transparent. Its root must sample the
 		// paint behind the plane before filtering in local coordinates.
 		const projectedBackdrop =
