@@ -9,7 +9,7 @@ import React, {
 	useState,
 } from 'react';
 import type {CompositionManagerContext, TRenderAsset} from 'remotion';
-import {continueRender, delayRender, Internals} from 'remotion';
+import {Internals} from 'remotion';
 
 // @ts-expect-error
 global.IS_REACT_ACT_ENVIRONMENT = true;
@@ -42,7 +42,7 @@ export const getAssetsForMarkup = async (
 	},
 ) => {
 	const collectedAssets: TRenderAsset[][] = [];
-	const Wrapped = ({frameState}: {frameState: Record<string, number>}) => {
+	const Wrapped = () => {
 		window.remotion_audioEnabled = true;
 		window.remotion_videoEnabled = true;
 		window.remotion_logLevel = 'info';
@@ -117,7 +117,7 @@ export const getAssetsForMarkup = async (
 				>
 					<Internals.RemotionRootContexts
 						audioContextMode="suspend-when-idle"
-						frameState={frameState}
+						frameState={null}
 						audioEnabled
 						videoEnabled
 						numberOfAudioTags={0}
@@ -140,18 +140,15 @@ export const getAssetsForMarkup = async (
 		);
 	};
 
-	const handle = delayRender('Mounting the composition');
-	const {rerender} = render(<Wrapped frameState={{[ID]: 0}} />);
-	continueRender(handle);
+	render(<Wrapped />);
 	for (
 		let currentFrame = 0;
 		currentFrame < config.durationInFrames;
 		currentFrame++
 	) {
-		if (currentFrame > 0) {
-			rerender(<Wrapped frameState={{[ID]: currentFrame}} />);
-		}
-
+		act(() => {
+			window.remotion_setFrame(currentFrame, ID, 1);
+		});
 		await waitForWindowToBeReady();
 		collectedAssets.push(collectAssets());
 	}

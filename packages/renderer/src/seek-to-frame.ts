@@ -205,18 +205,20 @@ export const seekToFrame = async ({
 		indent,
 		logLevel,
 	});
-	const next = {frame, attempt, videoEnabled, audioEnabled};
 	await puppeteerEvaluateWithCatchAndTimeout({
-		pageFunction: (state: typeof next, id: string) => {
-			if (window.remotion_seekToFrame) {
-				window.remotion_seekToFrame(state);
-				return;
-			}
+		// Both updates happen in the same task so React applies them in one render.
+		pageFunction: (
+			f: number,
+			c: string,
+			a: number,
+			video: boolean,
+			audio: boolean,
+		) => {
+			window.remotion_setMediaEnabled(video, audio);
 
-			window.remotion_setMediaEnabled(state.videoEnabled, state.audioEnabled);
-			window.remotion_setFrame(state.frame, id, state.attempt);
+			window.remotion_setFrame(f, c, a);
 		},
-		args: [next, composition],
+		args: [frame, composition, attempt, videoEnabled, audioEnabled],
 		frame,
 		page,
 		timeoutInMilliseconds,
