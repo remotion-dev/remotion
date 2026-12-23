@@ -1,5 +1,6 @@
-import {test} from 'vitest';
+import {expect, test} from 'vitest';
 import '../symbol-dispose';
+import {getProjectedCanvas} from '../drawing/get-projected-canvas';
 import {hasHardImageEdges} from '../drawing/has-hard-image-edges';
 import {expectNativePixels} from './expect-native-pixels';
 
@@ -150,4 +151,37 @@ test('samples a transformed canvas from its original bitmap', async (t) => {
 		frame: 0,
 		scale: 1,
 	});
+});
+
+test('keeps fractional source coordinates when projecting a fitted canvas', (t) => {
+	const canvas = document.createElement('canvas');
+	canvas.width = 301;
+	canvas.height = 160;
+	canvas.style.cssText =
+		'display:block;width:100px;height:80px;object-fit:cover;object-position:25% 50%;overflow:hidden';
+	document.body.append(canvas);
+	t.onTestFinished(() => canvas.remove());
+	const project = () =>
+		getProjectedCanvas(
+			canvas,
+			getComputedStyle(canvas),
+			new DOMRect(0, 0, 100, 80),
+			new WeakMap(),
+		);
+	// Cover places the bitmap between -12.625 and 137.875 CSS pixels.
+	// Snap those edges to -13 and 138, but keep the source crop fractional.
+	const plane = project();
+	expect(plane?.bitmap).toEqual({x: -13, y: 0, width: 151, height: 80});
+	expect(plane?.source).toMatchObject({
+		x: (13 * 301) / 151,
+		y: 0,
+		width: (100 * 301) / 151,
+		height: 160,
+	});
+	canvas.style.borderRadius = '8px';
+	expect(project()).toBeNull();
+	canvas.style.borderRadius = '0';
+	canvas.height = 1;
+	canvas.width = 8193;
+	expect(project()).toBeNull();
 });
