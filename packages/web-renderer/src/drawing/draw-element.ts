@@ -762,7 +762,7 @@ export const drawElement = async ({
 				? 'none'
 				: computedStyle.clipPath,
 		element,
-		rect,
+		rect: layoutRect,
 	});
 
 	// Skip filters retained for inheritance. Keep the existing identity
@@ -1035,6 +1035,7 @@ export const drawElement = async ({
 				context,
 				style: computedStyle,
 				rect,
+				layoutRect,
 				scale,
 			})) === true;
 	}
