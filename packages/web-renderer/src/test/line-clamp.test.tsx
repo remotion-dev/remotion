@@ -36,20 +36,29 @@ test.runIf(server.browser === 'chromium')(
 );
 
 test.runIf(server.browser === 'chromium')(
-	'respects the cascade and restores the original style attribute',
+	'probes the cascade without changing selectors or leaving a stylesheet',
 	() => {
 		const sheet = document.createElement('style');
 		sheet.textContent = `
 			.fixture-cascade {display: var(--mode); --mode: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden}
 			.fixture-cascade.override {display: flow-root !important}
+			.fixture-cascade.ordinary {display: flow-root}
+			.fixture-cascade.ordinary[style] {display: -webkit-box}
 		`;
 		const node = document.createElement('div');
 		node.className = 'fixture-cascade';
 		document.body.append(sheet, node);
+		const sheets = [...document.adoptedStyleSheets];
+		const observer = new MutationObserver(() => {});
+		observer.observe(node, {attributes: true, attributeFilter: ['style']});
 		try {
 			expect(hasClampedLines(node, getComputedStyle(node))).toBe(true);
 			expect(node.hasAttribute('style')).toBe(false);
-			node.classList.add('override');
+			expect(observer.takeRecords()).toHaveLength(0);
+			expect(document.adoptedStyleSheets).toEqual(sheets);
+			node.classList.add('ordinary');
+			expect(hasClampedLines(node, getComputedStyle(node))).toBe(false);
+			node.classList.replace('ordinary', 'override');
 			const original = 'display:-webkit-box; -webkit-line-clamp:3!important';
 			node.setAttribute('style', original);
 			expect(hasClampedLines(node, getComputedStyle(node))).toBe(false);
@@ -57,6 +66,7 @@ test.runIf(server.browser === 'chromium')(
 			expect(getComputedStyle(node).webkitLineClamp).toBe('3');
 		} finally {
 			node.remove();
+			observer.disconnect();
 			sheet.remove();
 		}
 	},

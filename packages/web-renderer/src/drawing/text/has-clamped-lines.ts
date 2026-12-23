@@ -1,19 +1,30 @@
-// Chromium reports both a clamped -webkit-box and an ordinary flow-root
-// as flow-root. Read the winning display without the clamp, then restore
-// the exact style attribute before measuring or painting anything.
+// Chromium reports both clamped -webkit-box and ordinary flow-root as
+// flow-root. Disable the clamp without changing [style] or sibling selectors.
 const usesWebkitBox = (node: HTMLElement) => {
-	const original = node.getAttribute('style');
-	try {
-		if (original === null) {
-			node.setAttribute('style', '-webkit-line-clamp: none !important');
-		} else {
-			node.style.setProperty('-webkit-line-clamp', 'none', 'important');
-		}
+	const doc = node.ownerDocument;
+	if (!doc.defaultView || node.getRootNode() !== doc) return false;
 
+	const path: string[] = [];
+	for (let el: Element | null = node; el; el = el.parentElement) {
+		let index = 1;
+		for (
+			let prev = el.previousElementSibling;
+			prev;
+			prev = prev.previousElementSibling
+		)
+			index++;
+		path.push(`:nth-child(${index})`);
+	}
+
+	const sheet = new doc.defaultView.CSSStyleSheet();
+	sheet.replaceSync(
+		`:root${path.reverse().join(' > ')} { -webkit-line-clamp: none !important }`,
+	);
+	doc.adoptedStyleSheets.push(sheet);
+	try {
 		return getComputedStyle(node).display === '-webkit-box';
 	} finally {
-		if (original === null) node.removeAttribute('style');
-		else node.setAttribute('style', original);
+		doc.adoptedStyleSheets.pop();
 	}
 };
 
