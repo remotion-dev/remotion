@@ -22,7 +22,7 @@ const canZoomCanvas = (
 
 // A zoomed opacity group rasterizes its children in a separate canvas.
 // Keep the layout origin of a lone bitmap even through plain wrappers.
-const findCanvas = (
+export const findCanvas = (
 	root: Element,
 	transforms: Transforms | null,
 ): HTMLCanvasElement | null => {
