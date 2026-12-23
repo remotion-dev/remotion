@@ -33,10 +33,14 @@ test('should render border with different styles for each side', async () => {
 	await testImage({blob, testId: 'border-individual-sides'});
 });
 
-test.for([0, 1, 2, 3])(
-	'aligns fractional layout before scaling a bordered panel at frame %i',
-	async (frame, t) => {
-		if (t.task.file.projectName !== 'chromium') return t.skip();
-		await expectNativePixels({composition: scaledBorder, frame, scale: 1});
-	},
-);
+test('aligns fractional layout before scaling bordered panels', async (t) => {
+	if (t.task.file.projectName !== 'chromium') return t.skip();
+	// Trim only the blank right and bottom margins around the largest panel.
+	await expectNativePixels({
+		columns: 1,
+		cases: Array.from({length: scaledBorder.durationInFrames}, (_, frame) => ({
+			composition: {...scaledBorder, width: 288, height: 232},
+			frame,
+		})),
+	});
+});

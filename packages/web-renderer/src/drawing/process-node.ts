@@ -2718,7 +2718,7 @@ export const processNode = async ({
 		!origin &&
 		/Chrome\/|Chromium\//.test(navigator.userAgent);
 	const alignedGeometry =
-		snappedCover || snapRounded
+		snappedCover || snapRounded || transforms.snapImageClip
 			? transforms.getProjectedFillGeometry(null)
 			: null;
 	if (alignedGeometry) {

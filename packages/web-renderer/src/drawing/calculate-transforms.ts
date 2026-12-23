@@ -1747,11 +1747,11 @@ export const calculateTransforms = ({
 		!textMeasurement &&
 		!canvas &&
 		element instanceof HTMLElement &&
-		!(element instanceof HTMLImageElement) &&
 		!(element instanceof HTMLVideoElement) &&
 		transforms.some(
 			(t) =>
 				t.clipsOverflow &&
+				!(t.element instanceof HTMLImageElement) &&
 				t.boundingClientRect &&
 				Number.isInteger(layoutPixels(t.boundingClientRect.width)) &&
 				Number.isInteger(layoutPixels(t.boundingClientRect.height)) &&
@@ -1760,7 +1760,7 @@ export const calculateTransforms = ({
 		transforms.every((t) =>
 			t.matrices.every((m) => m.b === 0 && m.c === 0 && m.a > 0 && m.d > 0),
 		);
-	const snapPaintBox =
+	const snapLayoutOrigin =
 		(scaledClip ||
 			outerSvg ||
 			(canvas &&
@@ -1790,6 +1790,10 @@ export const calculateTransforms = ({
 			inheritedTranslation?.scrollRoot ?? rootElement,
 			'both',
 		);
+	// Fitted images resolve their crop later. Let that pass align the
+	// origin without replacing the original dimensions used by object-fit.
+	const snapImageClip = snapLayoutOrigin && element instanceof HTMLImageElement;
+	const snapPaintBox = snapLayoutOrigin && !snapImageClip;
 	const {matrix: totalMatrix, dimensions: paintBox} = composeTransforms({
 		transforms,
 		snapLayers: Boolean(textLayers) || snapPaintBox,
@@ -1954,6 +1958,7 @@ export const calculateTransforms = ({
 			transforms[0].element === element &&
 			!transforms[0].translate,
 		dimensions: snapPaintBox ? paintBox : dimensions,
+		snapImageClip,
 
 		hasTextEffect: hasFilter || clipsText,
 		translatedLayer,
