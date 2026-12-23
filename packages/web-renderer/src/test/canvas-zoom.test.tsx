@@ -601,6 +601,11 @@ test.runIf(server.browser === 'chromium')(
 			await render(40),
 			await render(41),
 		);
+		await expectExactPixels(
+			captionedCanvas,
+			await render(44),
+			await render(45),
+		);
 		const fill = await render(12);
 		for (const frame of [
 			13, 14, 15, 16, 17, 19, 20, 21, 22, 23, 24, 28, 29, 30, 31, 34, 35,
@@ -655,6 +660,17 @@ const ZoomBar = () => {
 				/>
 				{frame === 4 ? (
 					<section style={{position: 'absolute', inset: 0}} />
+				) : frame === 7 ? (
+					<div
+						style={{
+							position: 'absolute',
+							left: 72,
+							bottom: 8,
+							width: 32,
+							height: 8,
+							boxShadow: '-64px 0 #101014',
+						}}
+					/>
 				) : frame >= 5 ? (
 					<div
 						style={{
@@ -691,7 +707,7 @@ test.runIf(server.browser === 'chromium')(
 			id: 'ZoomBar',
 			width: 80,
 			height: 46,
-			durationInFrames: 7,
+			durationInFrames: 8,
 			fps: 30,
 			component: ZoomBar,
 		};
@@ -707,6 +723,7 @@ test.runIf(server.browser === 'chromium')(
 				})
 			).blob({format: 'png'});
 		const plain = await render(1);
+		await expectExactPixels(zoomBar, await render(0), await render(7));
 		await expectExactPixels(zoomBar, await render(5), await render(6));
 		for (const frame of [2, 3, 4])
 			await expectExactPixels(zoomBar, plain, await render(frame));
