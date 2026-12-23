@@ -578,12 +578,7 @@ const Caption = ({frame}: {readonly frame: number}) => {
 
 const panelWidth = 212;
 const panelHeight = 228;
-const horizontalInset = 16;
-const topInset = 12;
-const CaptionGrid = ({compact}: {readonly compact: boolean}) => {
-	const inset = compact ? horizontalInset : 0;
-	const height = compact ? panelHeight - topInset : panelHeight;
-	const stride = panelWidth - 2 * inset;
+const CaptionGrid = () => {
 	const frame = useCurrentFrame();
 	return (
 		<AbsoluteFill>
@@ -592,28 +587,13 @@ const CaptionGrid = ({compact}: {readonly compact: boolean}) => {
 					key={index}
 					style={{
 						position: 'absolute',
-						left: stride * (index % 4),
-						top: height * Math.floor(index / 4),
-						width: stride,
-						overflow: inset ? 'hidden' : undefined,
-						height,
+						left: panelWidth * (index % 4),
+						top: panelHeight * Math.floor(index / 4),
+						width: panelWidth,
+						height: panelHeight,
 					}}
 				>
-					{inset ? (
-						<div
-							style={{
-								position: 'absolute',
-								left: -inset,
-								top: -topInset,
-								width: panelWidth,
-								height: panelHeight,
-							}}
-						>
-							<Caption frame={frame * 8 + index} />
-						</div>
-					) : (
-						<Caption frame={frame * 8 + index} />
-					)}
+					<Caption frame={frame * 8 + index} />
 				</div>
 			))}
 		</AbsoluteFill>
@@ -626,14 +606,62 @@ export const verticalCaption = {
 	height: panelHeight * 2,
 	fps: 30,
 	durationInFrames: 19,
-	component: () => <CaptionGrid compact={false} />,
+	component: CaptionGrid,
 } as const;
 
-// Only crop empty margins on the text panels. Keep the 3D and rounded
-// panels in their original positions for software Chromium.
+// Use eight columns for narrow captions and four for wider ones.
+// Clip only the margins, retaining the panel's original containing block.
+// Keep frame 0 first. Moving it between raster tiles changes text coverage.
+const sheetWidth = 704;
+const rows = [
+	{frame: 0, left: 16, columns: 4, height: 216},
+	{frame: 11, left: 16, columns: 4, height: 216},
+	{frame: 14, left: 62, columns: 8, height: 216},
+	{frame: 8, left: 12, columns: 8, height: 216},
+	{frame: 2, left: 16, columns: 4, height: 176},
+	{frame: 5, left: 16, columns: 4, height: 216},
+	{frame: 7, left: 16, columns: 4, height: 104},
+];
+const CompactCaptions = () => (
+	<AbsoluteFill style={{backgroundColor: 'white'}}>
+		{rows.map(({frame, left, columns, height}) => (
+			<div
+				key={frame}
+				style={{height: (height * 8) / columns, position: 'relative'}}
+			>
+				{Array.from({length: 8}, (_, index) => (
+					<div
+						key={index}
+						style={{
+							position: 'absolute',
+							width: sheetWidth / columns,
+							height,
+							top: Math.floor(index / columns) * height,
+							left: (index % columns) * (sheetWidth / columns),
+							overflow: 'hidden',
+						}}
+					>
+						<div
+							style={{
+								position: 'absolute',
+								width: panelWidth,
+								height: panelHeight,
+								left: -left,
+								top: -12,
+							}}
+						>
+							<Caption frame={frame * 8 + index} />
+						</div>
+					</div>
+				))}
+			</div>
+		))}
+	</AbsoluteFill>
+);
 export const compactVerticalCaption = {
 	...verticalCaption,
-	width: (panelWidth - 2 * horizontalInset) * 4,
-	height: (panelHeight - topInset) * 2,
-	component: () => <CaptionGrid compact />,
-};
+	width: sheetWidth,
+	height: rows.reduce((sum, r) => sum + (r.height * 8) / r.columns, 0),
+	durationInFrames: 1,
+	component: CompactCaptions,
+} as const;
