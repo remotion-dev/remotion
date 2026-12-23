@@ -23,7 +23,11 @@ export type GetNodePropsOptions = {
 
 export type NodeProps = Pick<
 	CanUpdateSequencePropsResponseTrue,
-	'canUpdate' | 'props' | 'effects' | 'durationDependentKeyframes'
+	| 'canUpdate'
+	| 'props'
+	| 'effects'
+	| 'effectsSource'
+	| 'durationDependentKeyframes'
 >;
 
 export const getNodeProps = ({

@@ -5,6 +5,7 @@ import {makeInternalState} from '../internal-state';
 import '../symbol-dispose';
 import {expectNativePixels} from './expect-native-pixels';
 import {
+	canvasTint,
 	wrappedOpacity,
 	nestedFillOpacity,
 	groupedOpacity,
@@ -28,6 +29,11 @@ test('composites solid and overlapping fills, clips and outlines', async () => {
 			{composition: solidOpacity, frame: 0},
 			{composition: solidOpacity, frame: 1},
 			{composition: solidOpacity, frame: 7},
+			{composition: canvasTint, frame: 0},
+			{composition: canvasTint, frame: 1},
+			{composition: canvasTint, frame: 2},
+			{composition: canvasTint, frame: 3},
+			{composition: canvasTint, frame: 4},
 		],
 	});
 });

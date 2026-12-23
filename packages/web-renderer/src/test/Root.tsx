@@ -104,7 +104,7 @@ import {
 } from './fixtures/filter-color-space-shadow';
 import {filterContainingBlockReference} from './fixtures/filter-containing-block';
 import {filterImage} from './fixtures/filter-image';
-import {flexContainer} from './fixtures/flex-container';
+import {anonymousItem, flexContainer} from './fixtures/flex-container';
 import {flexPositionedScaled} from './fixtures/flex-positioned-scaled';
 import {generatedBoxes} from './fixtures/generated-boxes';
 import {gradientOrigin} from './fixtures/gradient-origin';
@@ -196,6 +196,7 @@ import {nativeReferenceControl} from './fixtures/native-reference-control';
 import {nestedTranslateScale} from './fixtures/nested-translate-scale';
 import {objectFit} from './fixtures/object-fit';
 import {
+	objectOverflow,
 	objectPosition,
 	objectPositionMath,
 	objectPositionPadded,
@@ -254,9 +255,12 @@ import {
 	svgSamplerAuto,
 } from './fixtures/replaced-element-sampler-controls';
 import {
+	fractionalCanvasRotation,
 	rotatedCanvas,
 	rotatingFullFrameCanvas,
 } from './fixtures/rotated-canvas';
+import {rotatedCaption} from './fixtures/rotated-caption';
+import {roundedChart} from './fixtures/rounded-chart';
 import {scaleFixture} from './fixtures/scale';
 import {scaledFade, scalePrecomposeFixture} from './fixtures/scale-precompose';
 import {scaledBaseline} from './fixtures/scaled-baseline';
@@ -264,6 +268,7 @@ import {scaledTranslatedSvg} from './fixtures/scaled-translated-svg';
 import {selfTransformOrigin} from './fixtures/self-transform-origin';
 import {shadowCard} from './fixtures/shadow-card';
 import {simpleRotatedSvg} from './fixtures/simple-rotated-svg';
+import {canvasTint} from './fixtures/solid-opacity';
 import {
 	mixedLayers,
 	positiveLayers,
@@ -463,6 +468,7 @@ export const Root: React.FC = () => {
 			<Composition {...pixelDensity} />
 			<Composition {...accumulatedTransforms} />
 			<Composition {...rotatedCanvas} />
+			<Composition {...fractionalCanvasRotation} />
 			<Composition {...rotatingFullFrameCanvas} />
 			<Composition {...multiLevelTransformOrigins} />
 			<Composition {...threeLevelTransformOrigins} />
@@ -482,6 +488,7 @@ export const Root: React.FC = () => {
 			<Composition {...htmlInCanvasNestedFrames} />
 			<Composition {...htmlInCanvasResize} />
 			<Composition {...imageDownscale} />
+			<Composition {...roundedChart} />
 			<Composition {...objectFit} />
 			<Composition {...offlineRecovery} />
 			<Composition {...mediaSourceLifetime} />
@@ -495,6 +502,7 @@ export const Root: React.FC = () => {
 			<Composition {...pixelatedBackgroundSampler} />
 			<Composition {...pixelatedBackgroundSamplerControl} />
 			<Composition {...backgroundImageRound} />
+			<Composition {...objectOverflow} />
 			<Composition {...objectPosition} />
 			<Composition {...objectPositionMath} />
 			<Composition {...objectPositionPadded} />
@@ -543,7 +551,12 @@ export const Root: React.FC = () => {
 			{svgInactiveTitleModes.map((mode) => (
 				<Composition
 					key={mode}
-					{...svgInactiveTitledFont({mode, literal: false, fallback: false})}
+					{...svgInactiveTitledFont({
+						mode,
+						literal: false,
+						fallback: false,
+						largeFontOverride: null,
+					})}
 				/>
 			))}
 			{escapedStyleSelectorModes.map((mode) => (
@@ -590,9 +603,11 @@ export const Root: React.FC = () => {
 				<Composition {...opacitySimple} />
 				<Composition {...opacityNested} />
 				<Composition {...opacityZero} />
+				<Composition {...rotatedCaption} />
 				<Composition {...svgRootOpacity} />
 				<Composition {...opacityReset} />
 				<Composition {...opacityInherited} />
+				<Composition {...canvasTint} />
 				<Composition {...opaqueLayerOverFadingLayer} />
 				<Composition {...opaqueTargetText} />
 				<Composition {...opaqueTargetGroup} />
@@ -779,6 +794,7 @@ export const Root: React.FC = () => {
 				<Composition {...transformWithAllShorthands} />
 				<Composition {...inside3dTransform} />
 				<Composition {...flexContainer} />
+				<Composition {...anonymousItem} defaultProps={{split: true}} />
 				<Composition {...deeplyNestedTransform} />
 				<Composition {...ancestorSelector} />
 				<Composition {...manyLayers} />

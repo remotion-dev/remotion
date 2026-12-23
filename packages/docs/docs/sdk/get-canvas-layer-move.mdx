@@ -94,7 +94,7 @@ An object with the following properties:
 
 ### layers
 
-The layers to move, as `EditorLayer` objects from [`controller.layers`](/docs/sdk/create-editor-controller#layers). For pixel translations, the function only reads `sequence.controls`, `nodePathInfo`, `keyframeDisplayOffset` and `keyframePlaybackRate`. These layers can move even when unmounted at `frame`.
+The layers to move, as `EditorLayer` objects from [`controller.layers`](/docs/sdk/create-editor-controller#layers). Pass them as they are, not as copies of some of their fields: inside a parent whose `playbackRate` is a callback, the function also reads the timing that `controller.layers` attaches to `sequence`. These layers can move even when unmounted at `frame`.
 
 For a static `style.translate` that includes a percentage, the function also reads `sequence.refForOutline`. It must point to a mounted HTML element. The function measures the element's CSS transform reference box, usually its border box. A horizontal percentage requires a measurable, positive width and a vertical percentage requires a measurable, positive height.
 

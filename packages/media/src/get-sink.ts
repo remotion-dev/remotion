@@ -143,6 +143,7 @@ export const makeSinkManager = ({
 				);
 				sink = makeSinks({
 					src,
+					maxCacheSize,
 					logLevel,
 					credentials,
 					requestInit: normalizedRequestInit,

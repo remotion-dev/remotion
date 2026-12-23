@@ -227,12 +227,26 @@ export type CanUpdateEffectPropsResponseTrue<Numeric = SourceNumericValue> = {
 	importPath: string | null;
 	effectIndex: number;
 	props: Record<string, CanUpdateSequencePropStatus<Numeric>>;
+	/** Whether the params contain a spread, or other params that `props` does not list. */
+	hasUnlistedParams: boolean;
 };
 
 export type CannotUpdateEffectReason =
 	| 'not-found'
 	| 'computed'
-	| 'not-call-expression';
+	| 'not-call-expression'
+	| 'effects-not-inline'
+	| 'overridden-by-spread';
+
+/**
+ * Whether the codemods can change the `effects` prop of an element.
+ * `effects-not-inline`: `effects` is not an inline array, such as `effects={shared}`.
+ * `overridden-by-spread`: a JSX spread after `effects` may override it.
+ */
+export type EffectsSource =
+	| 'editable'
+	| 'effects-not-inline'
+	| 'overridden-by-spread';
 
 export type CannotUpdateSequenceReason = 'not-found' | 'error';
 
@@ -251,6 +265,7 @@ export type CanUpdateSequencePropsResponseTrue<Numeric = SourceNumericValue> = {
 	sourceLocation?: {line: number; column: number} | null;
 	props: Record<string, CanUpdateSequencePropStatus<Numeric>>;
 	effects: CanUpdateEffectPropsResponse<Numeric>[];
+	effectsSource: EffectsSource;
 	/** Source ranges also include interpolations outside the editable schema. */
 	durationDependentKeyframes: {
 		readonly scope: SequenceNodePath;

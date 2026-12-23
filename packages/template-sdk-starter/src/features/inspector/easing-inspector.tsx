@@ -49,6 +49,7 @@ const BezierFields: React.FC<EasingFieldsProps<BezierEasing>> = ({
       ariaLabel={label}
       unit={label}
       value={easing[key]}
+      fallbackValue={null}
       {...(key.startsWith("x") ? x : y)}
       step={0.01}
       onLiveChange={(value) => onPreview({ ...easing, [key]: value })}
@@ -85,6 +86,7 @@ const SpringFields: React.FC<EasingFieldsProps<SpringEasing>> = ({
       <NumberField
         ariaLabel={label}
         value={easing[key]}
+        fallbackValue={null}
         min={timelineKeyframeEasingLimits.spring[key].min}
         max={timelineKeyframeEasingLimits.spring[key].max}
         step={timelineKeyframeEasingLimits.spring[key].step}
@@ -124,16 +126,25 @@ const InterpolationSettings: React.FC<{ readonly prop: KeyframedProp }> = ({
   const settings = getEditorKeyframeSettings(prop.propStatus);
   const { clamping } = settings;
   const apply = (next: EditorKeyframeSettings) => {
-    void actions.applyKeyframeChanges([
-      getEditorKeyframeSettingsChange({
-        nodePathInfo: prop.nodePathInfo,
-        effectIndex: prop.effectIndex,
-        schema: prop.schema,
-        key: prop.key,
-        propStatus: prop.propStatus,
-        settings: next,
-      }),
-    ]);
+    const change = getEditorKeyframeSettingsChange({
+      nodePathInfo: prop.nodePathInfo,
+      effectIndex: prop.effectIndex,
+      schema: prop.schema,
+      key: prop.key,
+      propStatus: prop.propStatus,
+      settings: next,
+    });
+    const { operation } = change;
+    if (
+      operation.clamping?.left === clamping?.left &&
+      operation.clamping?.right === clamping?.right &&
+      (operation.posterize ?? null) === settings.posterize &&
+      (operation.output ?? null) === settings.output
+    ) {
+      return;
+    }
+
+    void actions.applyKeyframeChanges([change]);
   };
   const extrapolateOptions = settings.extrapolateTypes.map((type) => ({
     value: type,
@@ -194,6 +205,7 @@ const InterpolationSettings: React.FC<{ readonly prop: KeyframedProp }> = ({
         <NumberField
           ariaLabel="Posterize"
           value={settings.posterize}
+          fallbackValue={null}
           placeholder="Every frame"
           unit="frames"
           min={0}
@@ -221,9 +233,13 @@ export const EasingInspector: React.FC<{
   const [draft, setDraft] = useState<EditorKeyframeEasing | null>(null);
   const targets = items.flatMap((item) => {
     const prop = findKeyframedProp(keyframedProps, item);
-    const segment = prop?.easingSegments.find(
+    // All passes of a loop share a segmentIndex, so prefer the clicked pass.
+    const segments = prop?.easingSegments.filter(
       (candidate) => candidate.segmentIndex === item.segmentIndex,
     );
+    const segment =
+      segments?.find((candidate) => candidate.fromFrame === item.fromFrame) ??
+      segments?.[0];
     const current =
       prop &&
       getTimelineKeyframeEasing({

@@ -3,6 +3,7 @@
 import type { EditorSequencePropChange } from "@remotion/sdk";
 import { resolveCompositionComponent } from "@remotion/codemods";
 import type { SourceFileEdit } from "../project/source-files";
+import { getPreviewInputProps } from "./resolve-props-tokens";
 import React, {
   useCallback,
   useEffect,
@@ -16,6 +17,7 @@ import type { ProjectDocument } from "../project/project-document";
 import type { ProjectLibrary } from "../project/hosts/types";
 import {
   getPreviewPropStatusesKey,
+  type PreviewClipboardEvent,
   type PreviewKeyEvent,
   type PreviewPropStatuses,
 } from "../preview/bridge";
@@ -161,6 +163,12 @@ export const Editor: React.FC<{
   const onPreviewKeyDown = useCallback((event: PreviewKeyEvent) => {
     shortcutsRef.current?.handleKey(event, true);
   }, []);
+  const onPreviewClipboardEvent = useCallback(
+    (event: PreviewClipboardEvent) => {
+      shortcutsRef.current?.handleClipboardEvent(event);
+    },
+    [],
+  );
   const onArrowKeyReleased = useCallback(() => {
     shortcutsRef.current?.finishNudge();
   }, []);
@@ -182,6 +190,7 @@ export const Editor: React.FC<{
     previewOrigin,
     onError: onPreviewError,
     onKeyDown: onPreviewKeyDown,
+    onClipboardEvent: onPreviewClipboardEvent,
     onArrowKeyReleased,
     onChangeCommitted: onPreviewChangeCommitted,
   });
@@ -198,7 +207,12 @@ export const Editor: React.FC<{
       activeComposition
         ? {
             compositionId: activeComposition.id,
-            inputProps: state.propsOverride ?? {},
+            inputProps: state.propsOverride
+              ? getPreviewInputProps({
+                  propsOverride: state.propsOverride,
+                  defaultProps: activeComposition.defaultProps,
+                })
+              : {},
           }
         : null,
     [activeComposition, state.propsOverride],
@@ -292,6 +306,10 @@ export const Editor: React.FC<{
     dispatch,
     playback,
   });
+
+  useEffect(() => {
+    actions.selectDuplicatedLayers();
+  }, [actions, layers, state.appliedFiles, state.files]);
 
   useEffect(() => {
     if (process.env.NODE_ENV !== "development") {

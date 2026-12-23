@@ -33,7 +33,11 @@ export const getStaticCallbackStatus = (
 	status: CanUpdateSequencePropStatusStatic,
 	keyframeRanges: KeyframeRanges,
 ) => {
-	const {canKeyframe: _canKeyframe, ...rest} = status;
+	const {
+		canKeyframe: _canKeyframe,
+		keyframeUnavailableReason: _keyframeUnavailableReason,
+		...rest
+	} = status;
 	return {...rest, keyframeRanges};
 };
 

@@ -4,13 +4,18 @@ import {hasHardImageEdges} from '../drawing/has-hard-image-edges';
 import {sortPlanes} from '../drawing/sort-planes';
 import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
-import {expectExactPixels, makeNativeGrid} from './expect-native-pixels';
+import {
+	expectExactPixels,
+	expectNativePixels,
+	makeNativeGrid,
+} from './expect-native-pixels';
 import {independentPlane} from './fixtures/independent-plane';
 import {largePreserve3DContext} from './fixtures/large-preserve-3d-context';
 import {wideFlatPlane} from './fixtures/oversized-flat-plane';
 import {perspectiveHorizon} from './fixtures/perspective-horizon';
 import {
 	flattenedOpacityGroups,
+	preserve3d,
 	preserve3dAxisAligned,
 	preserve3dRotated,
 	translucentFaces,
@@ -235,3 +240,117 @@ test.for(['transparent padding', 'striped mask'] as const)(
 		).toBe(0);
 	},
 );
+
+test('Firefox keeps a motion path on its own face behind a hidden card', async (t) => {
+	if (t.task.file.projectName !== 'firefox') return t.skip();
+	const tile = {position: 'absolute', width: 12, height: 12} as const;
+	await expectNativePixels({
+		composition: {
+			id: 'MotionPathBackface',
+			width: 48,
+			height: 24,
+			fps: 30,
+			durationInFrames: 1,
+			component: () => (
+				<div style={{...preserve3d, background: 'black'}}>
+					<div
+						style={{
+							...preserve3d,
+							transform: 'rotateY(180deg)',
+							backfaceVisibility: 'hidden',
+						}}
+					>
+						<div style={{...tile, background: 'red'}} />
+						<div
+							style={{
+								...tile,
+								background: 'lime',
+								offsetPath: 'path("M12 12 H36")',
+								offsetDistance: '50%',
+							}}
+						/>
+					</div>
+				</div>
+			),
+		},
+		frame: 0,
+		scale: 1,
+	});
+});
+
+test('keeps animated and generated planes behind a hidden card', async (t) => {
+	if (t.task.file.projectName === 'webkit') return t.skip();
+	const tile = {
+		position: 'absolute',
+		width: 12,
+		height: 12,
+		background: 'lime',
+	} as const;
+	await expectNativePixels({
+		composition: {
+			id: 'AnimatedFace',
+			width: 48,
+			height: 24,
+			fps: 30,
+			durationInFrames: 1,
+			component: () => (
+				<div style={{...preserve3d, background: 'black'}}>
+					<style>
+						{
+							'.projected-badge::before { content:"";position:absolute;left:18px;top:0;width:12px;height:12px;background:red;transform:rotateY(180deg); }'
+						}
+					</style>
+					<div
+						style={{
+							...preserve3d,
+							transform: 'rotateY(180deg)',
+							backfaceVisibility: 'hidden',
+						}}
+					>
+						<div
+							ref={(node) => {
+								if (!node) return;
+								const animation = node.animate(
+									[
+										{transform: 'none'},
+										{transform: 'none'},
+										{transform: 'translateX(2px)'},
+									],
+									1000,
+								);
+								animation.pause();
+								animation.currentTime = 250;
+							}}
+							style={tile}
+						/>
+						<div
+							ref={(node) => {
+								if (!node) return;
+								const animation = node.animate(
+									[{opacity: 1}, {opacity: 0.5}],
+									1000,
+								);
+								animation.pause();
+								animation.currentTime = 250;
+							}}
+							style={{...tile, left: 16}}
+						/>
+						<div
+							className="projected-badge"
+							style={{
+								...tile,
+								left: 0,
+								width: 48,
+								top: 12,
+								background: 'transparent',
+								perspective: 100,
+							}}
+						/>
+					</div>
+				</div>
+			),
+		},
+		frame: 0,
+		scale: 1,
+	});
+});

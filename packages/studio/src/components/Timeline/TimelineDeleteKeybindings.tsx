@@ -59,6 +59,7 @@ const TimelineDeleteKeybindingsUnmemoized: React.FC = () => {
 				const duplicatePromise = duplicateSelectedTimelineItems({
 					selections: selectedItems,
 					confirm,
+					propStatuses: propStatusesRef.current,
 				});
 
 				if (duplicatePromise === null) {
