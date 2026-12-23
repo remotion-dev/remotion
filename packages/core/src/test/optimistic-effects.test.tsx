@@ -467,6 +467,25 @@ test('many instances of one node that mount together register in a constant numb
 	).toEqual([definitions[0]]);
 });
 
+test('the first copy reconciles new effects when another reader recreated the entry from old effects during the same render', () => {
+	const owner = {};
+	OptimisticEffects.getItems(nodePath, [definitions[0]]);
+	OptimisticEffects.reconcile(
+		nodePath,
+		[definitions[0]],
+		owner,
+		OptimisticEffects.get(nodePath),
+	);
+	OptimisticEffects.invalidateFile(nodePath.absolutePath);
+	// The copy rendered without an entry. A later reader in the same render recreates it from the definitions it last saw.
+	OptimisticEffects.getItems(nodePath, [definitions[0]]);
+	const changed = {...definitions[0], label: 'Changed'};
+	OptimisticEffects.reconcile(nodePath, [changed], owner, null);
+	expect(
+		OptimisticEffects.getItems(nodePath, null).map((item) => item.definition),
+	).toEqual([changed]);
+});
+
 test('HMR before HTTP keeps surviving effects and resumes live parameters with a queued tail', () => {
 	const [first, second] = OptimisticEffects.getItems(nodePath, definitions);
 	const history = new Map<string, EffectDescriptor<unknown>>();
