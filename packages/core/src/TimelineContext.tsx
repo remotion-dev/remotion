@@ -2,7 +2,6 @@ import type {RefObject} from 'react';
 import React, {
 	createContext,
 	useCallback,
-	useLayoutEffect,
 	useMemo,
 	useRef,
 	useState,
@@ -12,7 +11,6 @@ import {
 	getInitialFrameState,
 	type PlayableMediaTag,
 } from './timeline-position-state';
-import {useDelayRender} from './use-delay-render';
 import {useIsomorphicLayoutEffect} from './use-isomorphic-layout-effect';
 import {useRemotionEnvironment} from './use-remotion-environment';
 import {useTimelineSeek, type TimelineSeek} from './use-timeline-seek';
@@ -117,39 +115,11 @@ export const TimelineContextProvider: React.FC<{
 		[bufferingStore],
 	);
 
-	const {delayRender, continueRender} = useDelayRender();
-
-	const pendingFrameHandle = useRef<number | null>(null);
 	useIsomorphicLayoutEffect(() => {
-		const handle = pendingFrameHandle.current;
-		if (handle === null) {
-			return;
-		}
-
-		pendingFrameHandle.current = null;
-		requestAnimationFrame(() => continueRender(handle));
-	}, [_frame, continueRender]);
-
-	if (typeof window !== 'undefined') {
-		// eslint-disable-next-line react-hooks/rules-of-hooks
-		useLayoutEffect(() => {
-			window.remotion_setFrame = (f: number, composition: string, attempt) => {
-				window.remotion_attempt = attempt;
-				const currentFrame =
-					frameRef.current[composition] ?? window.remotion_initialFrame;
-				if (currentFrame === f && pendingFrameHandle.current === null) {
-					return;
-				}
-
-				pendingFrameHandle.current ??= delayRender(
-					`Setting the current frame to ${f}`,
-				);
-				setFrame((s) => ({...s, [composition]: f}));
-			};
-
+		if (typeof window !== 'undefined') {
 			window.remotion_isPlayer = false;
-		}, [continueRender, delayRender]);
-	}
+		}
+	}, []);
 
 	const timelineContextValue = useMemo((): TimelineContextValue => {
 		return {

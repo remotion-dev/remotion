@@ -8,9 +8,13 @@ crumb: "Troubleshooting"
 The error message "Timed out evaluating page function"
 
 ```
-Error: Timed out evaluating page function "(f, c, a, video, audio) => {
-  window.remotion_setMediaEnabled(video, audio);
-  window.remotion_setFrame(f, c, a);
+Error: Timed out evaluating page function "(state, id) => {
+  if (window.remotion_seekToFrame) {
+    window.remotion_seekToFrame(state);
+    return;
+  }
+  window.remotion_setMediaEnabled(state.videoEnabled, state.audioEnabled);
+  window.remotion_setFrame(state.frame, id, state.attempt);
 }"
 ```
 

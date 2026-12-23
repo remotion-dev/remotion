@@ -11,6 +11,7 @@ import React, {
 // @ts-expect-error
 // eslint-disable-next-line react/no-deprecated
 import type {render} from 'react-dom';
+import {flushSync} from 'react-dom';
 // In React 18, you should use createRoot() from "react-dom/client".
 // In React 18, you should use render from "react-dom".
 // We support both, but Webpack chooses both of them and normalizes them to "react-dom/client",
@@ -199,47 +200,49 @@ const GetVideoComposition: React.FC<{
 // mounted components can skip visual work while the pixels are discarded.
 const CompositionRootContexts: React.FC<{
 	readonly children: React.ReactNode;
-}> = ({children}) => {
-	const [mediaEnabled, setMediaEnabled] = useState(() => ({
-		videoEnabled: window.remotion_videoEnabled,
-		audioEnabled: window.remotion_audioEnabled,
-	}));
+	readonly composition: string;
+}> = ({children, composition}) => {
+	const [frame, setFrame] = useState(window.remotion_initialFrame);
+	const [videoEnabled, setVideoEnabled] = useState(
+		window.remotion_videoEnabled,
+	);
+	const [audioEnabled, setAudioEnabled] = useState(
+		window.remotion_audioEnabled,
+	);
 
 	useLayoutEffect(() => {
-		window.remotion_setMediaEnabled = (videoEnabled, audioEnabled) => {
-			window.remotion_videoEnabled = videoEnabled;
-			window.remotion_audioEnabled = audioEnabled;
-			const handle = globalDelayRender(
-				`Setting videoEnabled to ${videoEnabled} and audioEnabled to ${audioEnabled}`,
-			);
+		const setMediaEnabled = (video: boolean, audio: boolean) => {
+			window.remotion_videoEnabled = video;
+			window.remotion_audioEnabled = audio;
+		};
 
-			let asyncUpdate = true;
-			setMediaEnabled((previous) => {
-				if (
-					previous.videoEnabled === videoEnabled &&
-					previous.audioEnabled === audioEnabled
-				) {
-					asyncUpdate = false;
-					return previous;
-				}
-
-				return {videoEnabled, audioEnabled};
+		const seekToFrame: NonNullable<Window['remotion_seekToFrame']> = (next) => {
+			window.remotion_attempt = next.attempt;
+			setMediaEnabled(next.videoEnabled, next.audioEnabled);
+			flushSync(() => {
+				setFrame(next.frame);
+				setVideoEnabled(next.videoEnabled);
+				setAudioEnabled(next.audioEnabled);
 			});
+		};
 
-			// Like remotion_setFrame(), wait until the update is applied in the next cycle
-			if (asyncUpdate) {
-				requestAnimationFrame(() => globalContinueRender(handle));
-			} else {
-				globalContinueRender(handle);
-			}
+		window.remotion_seekToFrame = seekToFrame;
+		window.remotion_setMediaEnabled = setMediaEnabled;
+		window.remotion_setFrame = (nextFrame, _composition, attempt) => {
+			seekToFrame({
+				frame: nextFrame,
+				attempt,
+				videoEnabled: window.remotion_videoEnabled,
+				audioEnabled: window.remotion_audioEnabled,
+			});
 		};
 	}, []);
 
 	return (
 		<Internals.RemotionRootContexts
-			frameState={null}
-			audioEnabled={mediaEnabled.audioEnabled}
-			videoEnabled={mediaEnabled.videoEnabled}
+			frameState={{[composition]: frame}}
+			audioEnabled={audioEnabled}
+			videoEnabled={videoEnabled}
 			logLevel={window.remotion_logLevel ?? 'info'}
 			numberOfAudioTags={0}
 			audioLatencyHint={window.remotion_audioLatencyHint ?? 'playback'}
@@ -322,7 +325,7 @@ const renderContent = (Root: React.FC) => {
 				}}
 				initialCompositions={[]}
 			>
-				<CompositionRootContexts>
+				<CompositionRootContexts composition={bundleMode.compositionName}>
 					<Internals.RenderResourceManagerContext.Provider
 						value={{manager: null, frameRange: bundleMode.frameRange}}
 					>

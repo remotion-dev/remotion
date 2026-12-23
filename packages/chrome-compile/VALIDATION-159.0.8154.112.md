@@ -1,6 +1,6 @@
 # Chrome 159.0.8154.112 validation
 
-December 22, 2026 · [PR #14594](https://github.com/remotion-dev/remotion/pull/14594) · [Upgrade checklist](UPGRADE-CHECKLIST.md)
+December 22–23, 2026 · [PR #14594](https://github.com/remotion-dev/remotion/pull/14594) · [Upgrade checklist](UPGRADE-CHECKLIST.md)
 
 The tests used local workspace packages based on Remotion 4.0.551. The previous local browser was 158.0.8127.2. The public Lambda layers still used 157.0.8080.0. These are separate controls.
 
@@ -78,9 +78,15 @@ The [green-row reproducer](https://github.com/remotion-dev/remotion/issues/14255
 
 The browser fixtures exercised real HTML media decoding, WebCodecs pixels and timestamps, AAC samples, VP8, VP9, Opus and supported encoder round trips. The H.264 fixture uses limited-range BT.709 and variable frame timing. For synchronization, a separate 30 FPS composition trims the first six frames and loops a 48-frame section twice. The video flashes and 1 kHz audio bursts must start at output frames 9, 39, 57 and 87. The checks decode the exported file and compare all 96 video frames and 153,600 audio samples per channel.
 
-On Intel macOS under Rosetta, the renderer could capture a frame before React committed a seek or mounted the fallback image. A 240-frame comparison found six blank frames with the old bundle and zero with the commit-time release of the render handles. A further run checked both halves of all 900 codec frames at concurrency four. **Rebuild the composition bundle and redeploy the site** to pick up these fixes.
-
 The variable-frame-rate synchronization check passed through `<Video>`, `<OffthreadVideo>` and `<Html5Video>` in the custom 158 and 159 shells and both 159 Google browsers on Apple Silicon. Each of the four bursts aligned exactly. With the default Mac shell, HEVC and hardware-preferred H.264 encoding were unavailable. With Metal selected, both HEVC decoding and the requested H.264 encoder configuration produced output. A successful hardware preference request alone does not identify the actual encoder.
+
+### Combined seek
+
+The Intel macOS shell under Rosetta exposed two races. The renderer could observe a ready page before React committed a seek or before the fallback `<Img>` registered its decode handle. Six of 240 frames had a blank H.265 panel in the original render. The first fix waited for React to commit before releasing the handles. The same 240 frames and a full 900-frame codec run at concurrency four passed.
+
+On December 23, the render bundle switched to a single `flushSync()` call for the frame, video flag and audio flag. In a React 18.3.1 comparison, flushing the frame alone briefly paired the new frame with the old video flag on all 20 transitions. Flushing both updates together produced one commit per transition on React 18.3.1 and 19.3.1. The separate `<OffthreadVideo>` fix still waits for the child image to mount.
+
+The combined seek passed the 240-frame Rosetta reproduction with no blank panels. Ten local runs exercised 2,940 seeks with repeated frames, backward seeks, changes to the attempt number and audio-only transitions. They included the previous renderer with the new bundle and the new renderer with the previous bundle. Existing bundles retain their original seek behavior until rebuilt. Every export matched the decoded pixels of the 30-frame numbered HEVC control. A separate three-chunk render preserved all 96 frames and 153,600 audio samples per channel, with the flashes and bursts aligned.
 
 ### Mac comparison
 
@@ -125,7 +131,7 @@ The [v25 manifest](../lambda-binaries/binaries.json) pins all five archives. A c
 
 ### Deployment size
 
-All numbers are **uncompressed bytes**, including the function. Chromium accounts for 198,975,955 bytes. Fonts add 1,963,674. Google emoji and CJK add 4,991,984 and 14,752,100 respectively. Apple emoji adds 8,977,264 and replaces both Google emoji and CJK. The function accounts for 17,380,042 bytes. The measured ARM64 Insights extension adds 9,713,125 bytes.
+The December 22 deployments used the following **uncompressed sizes in bytes**, including the function. Chromium accounts for 198,975,955 bytes. Fonts add 1,963,674. Google emoji and CJK add 4,991,984 and 14,752,100 respectively. Apple emoji adds 8,977,264 and replaces both Google emoji and CJK. The function accounts for 17,380,042 bytes. The measured ARM64 Insights extension adds 9,713,125 bytes.
 
 | Configuration                  | Function and layers | Remaining under 262,144,000 |
 | ------------------------------ | ------------------: | --------------------------: |
@@ -135,6 +141,8 @@ All numbers are **uncompressed bytes**, including the function. Chromium account
 | Apple emoji and Insights       |         237,010,060 |                  25,133,940 |
 
 All four configurations deployed and rendered. The Apple plus Insights check ran in Northern Virginia with `runtimePreference: 'apple-emojis'`. The other three ran in Frankfurt. The probe verified the expected glyphs, Chromium's full version, WebGL and WebGL2 SwiftShader readback, H.264, AAC, VP8, VP9 and Opus. For #14255 the previous version produced RGB (143, 224, 133) on the bottom WebGL row for both 1280×720 and 1344×768. The new version returned (200, 200, 200) in the middle and on the bottom in WebGL and 2D for both resolutions and the 1920×1080 control.
+
+The December 23 local rebuild with the combined seek added 154 bytes to the function, bringing it to 17,380,196 bytes. The largest configuration now leaves 14,366,966 bytes free. All 23 regenerated manifests reference the same 115 layer versions.
 
 ### Regional publication
 

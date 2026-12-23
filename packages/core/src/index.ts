@@ -51,6 +51,13 @@ export type VideoConfigWithSerializedProps = Omit<
 	serializedResolvedPropsWithCustomSchema: string;
 };
 
+type RenderFrame = {
+	frame: number;
+	attempt: number;
+	videoEnabled: boolean;
+	audioEnabled: boolean;
+};
+
 type RenderMediaSources = {
 	cache: {
 		flushMountedSources: () => void;
@@ -96,6 +103,7 @@ declare global {
 		remotion_fileSystemPlatform: string | null;
 		remotion_supportsNativeFilePicker: boolean;
 		remotion_studioServerCommand: string;
+		remotion_seekToFrame: ((next: RenderFrame) => void) | undefined;
 		remotion_setFrame: (
 			frame: number,
 			composition: string,
