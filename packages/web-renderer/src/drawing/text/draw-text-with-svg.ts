@@ -4,6 +4,7 @@ import {getEmbeddedFontStyleForSvg} from '../embed-registered-fonts-in-svg';
 import {hasStackingHintOrAnimation} from '../isolation';
 import {serializeSvg, xmlControls} from '../turn-svg-into-drawable';
 import {withScaffoldVisible} from '../with-scaffold-visible';
+import {hasClampedLines} from './has-clamped-lines';
 import {parseTextShadow} from './parse-text-shadow';
 
 const svgNamespace = 'http://www.w3.org/2000/svg';
@@ -360,6 +361,12 @@ export const drawTextWithSvg = async ({
 	if (lang !== null && lang !== undefined) textBlock.lang = lang;
 	copyTypography(textBlock, style);
 	textBlock.style.alignContent = style.alignContent;
+	if (hasClampedLines(block, style)) {
+		textBlock.style.display = '-webkit-box';
+		textBlock.style.webkitBoxOrient = 'vertical';
+		textBlock.style.webkitLineClamp = style.webkitLineClamp;
+	}
+
 	// Direct text forms a single anonymous flex item. Let the browser place
 	// it along the writing mode's axes within the measured content box.
 	if (style.display === 'flex' || style.display === 'inline-flex') {
