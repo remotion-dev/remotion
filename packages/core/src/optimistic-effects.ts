@@ -719,7 +719,13 @@ export const OptimisticEffects = {
 		const key = keyForNode(nodePath);
 		const entry = entries.get(key);
 		// A copy that rendered an older snapshot rerenders before its effects run again. Only register it then, so that `order` stays in tree order.
-		if ((entry?.snapshot ?? null) !== rendered) return;
+		if ((entry?.snapshot ?? null) !== rendered) {
+			// If all copies are about to register again, join them now. Otherwise each copy that mounts in this commit would cause another rerender of all copies.
+			const pending = reconcilers.get(key);
+			if (pending?.order.length === 0) pending.members.add(owner);
+			return;
+		}
+
 		const owners = reconcilers.get(key) ?? {members: new Set(), order: []};
 		reconcilers.set(key, owners);
 		if (entry && !owners.members.has(owner) && owners.members.size > 0) {

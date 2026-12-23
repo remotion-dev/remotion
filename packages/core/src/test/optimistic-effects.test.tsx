@@ -413,6 +413,60 @@ for (const inlineSecondEffects of [false, true]) {
 	});
 }
 
+test('many instances of one node that mount together register in a constant number of passes', () => {
+	OptimisticEffects.getItems(nodePath, [definitions[0]]);
+	let renders = 0;
+	const RenderEffects = ({
+		effects,
+	}: {
+		readonly effects: EffectDescriptor<unknown>[];
+	}) => {
+		renders++;
+		useMemoizedEffects({
+			effects,
+			runtimeValues: null,
+			overrideId: 'video',
+			videoConfigValues: null,
+		});
+		return null;
+	};
+
+	const firstEffects = [descriptors[0]];
+	const renderInstances = (count: number) => (
+		<CanUseRemotionHooks value>
+			<RemotionEnvironmentContext
+				value={{
+					isStudio: true,
+					isRendering: false,
+					isPlayer: false,
+					isReadOnlyStudio: false,
+					isClientSideRendering: false,
+				}}
+			>
+				<OverrideIdsToNodePathsGettersContext
+					value={{overrideIdToNodePathMappings: {video: nodePath}}}
+				>
+					{new Array(count).fill(0).map((_, i) => (
+						<RenderEffects
+							// eslint-disable-next-line react/no-array-index-key
+							key={i}
+							effects={i === 0 ? firstEffects : []}
+						/>
+					))}
+					<RenderEffects effects={[]} />
+				</OverrideIdsToNodePathsGettersContext>
+			</RemotionEnvironmentContext>
+		</CanUseRemotionHooks>
+	);
+	const view = render(renderInstances(0));
+	renders = 0;
+	view.rerender(renderInstances(100));
+	expect(renders).toBeLessThan(101 * 5);
+	expect(
+		OptimisticEffects.getItems(nodePath, null).map((item) => item.definition),
+	).toEqual([definitions[0]]);
+});
+
 test('HMR before HTTP keeps surviving effects and resumes live parameters with a queued tail', () => {
 	const [first, second] = OptimisticEffects.getItems(nodePath, definitions);
 	const history = new Map<string, EffectDescriptor<unknown>>();
