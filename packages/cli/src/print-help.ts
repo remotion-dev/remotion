@@ -91,10 +91,11 @@ const compositionImportDescriptions = {
 };
 
 const studioOptions = options(
-	commandFlags.studio.filter((flag) => flag !== 'license-key'),
+	commandFlags.studio.filter(
+		(flag) => flag !== 'license-key' && flag !== 'disable-canvas-tabs',
+	),
 	{
 		'browser-args': 'Pass arguments to the browser selected with --browser.',
-		'disable-canvas-tabs': 'Deprecated. Studio always shows canvas tabs.',
 	},
 	'both',
 );
