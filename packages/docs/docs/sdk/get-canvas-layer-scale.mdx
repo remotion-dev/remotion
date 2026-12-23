@@ -60,6 +60,8 @@ An `EditorSequencePropStatusResolver`, as in the [`getSequencePropStatuses`](/do
 
 A function that returns the [optimistic values](/docs/sdk/create-editor-controller#optimisticvalues) that the canvas shows for a `nodePathInfo`, keyed by prop. The layers then start from these values instead of from the source code. Pass `null` if none are set.
 
+The controller does not return the values it was given. If a scale can start before the previous one is written and mounted, keep the values that you pass to [`set()`](/docs/sdk/create-editor-controller#set) until you clear them, and return them here. Otherwise the layer jumps back to its scale in the source code.
+
 ### getLinked
 
 A function that returns whether both axes of a layer change together. It receives the `nodePathInfo` of the layer and `defaultValue`, which is `true` if the horizontal and vertical scale are equal. Use it if your editor has a lock for the ratio of the scale. Pass `null` to use `defaultValue`.
