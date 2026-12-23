@@ -8,7 +8,7 @@ crumb: '@remotion/sdk'
 
 Scales a [layer](/docs/sdk/layers) while an edge of its outline is dragged, by changing its `style.scale` prop. The left and right edge change the horizontal scale, the top and bottom edge the vertical scale. If the layer is selected, every selected layer that can be scaled changes by the same factor.
 
-Call the function from the `pointerdown` handler of an edge. While the pointer moves, the new scale is previewed on the canvas through [`controller.optimisticValues`](/docs/sdk/create-editor-controller#optimisticvalues). When it is released, the resulting changes are reported for you to persist.
+Call the function from the `pointerdown` handler of an edge. While the pointer moves, the function previews the new scale on the canvas through [`controller.optimisticValues`](/docs/sdk/create-editor-controller#optimisticvalues). When the pointer is released, it reports the changes for the application to save.
 
 [`<Canvas>`](/docs/sdk/canvas) draws no edges to scale. Use this function to draw them over the outlines of `<Canvas>`.
 
@@ -191,7 +191,7 @@ export const LayerScaleEdges: React.FC<{
 
 Only the primary button is handled. The function calls `preventDefault()` and `stopPropagation()` of the event in this case.
 
-The drag starts once the pointer has moved by 4 pixels on the screen. Every layer is scaled by the same factor: 1 plus the distance that the pointer moved away from the opposite edge, divided by the [`extent`](/docs/sdk/get-canvas-layer-scale-edge#extent) of the edge. If both axes of a layer are [linked](/docs/sdk/get-canvas-layer-scale#getlinked), its other axis keeps the ratio. A scale stays within the `min` and `max` of the field in the [schema](/docs/interactivity-schema), and is rounded to the decimals of its `step`, or to 3 decimals.
+The drag starts once the pointer has moved by 4 pixels on the screen. Every layer is scaled by the same factor. The factor is 1 plus the distance that the pointer moved away from the opposite edge, divided by the [`extent`](/docs/sdk/get-canvas-layer-scale-edge#extent) of the edge. If both axes of a layer are [linked](/docs/sdk/get-canvas-layer-scale#getlinked), its other axis keeps the ratio. A scale stays within the `min` and `max` of the field in the [schema](/docs/interactivity-schema), and is rounded to the decimals of its `step`, or to 3 decimals.
 
 Pressing Escape cancels the drag, and the key does not reach other handlers of your application. The drag is also cancelled if the window loses focus, the tab is hidden, or the browser takes over the pointer.
 
@@ -245,7 +245,7 @@ Called once when the pointer is released or the drag is cancelled, also after a 
 
 One `EditorSequencePropChange` for every scaled layer whose scale changed, as in [`onChangeCommitted`](/docs/sdk/canvas#onchangecommitted) of `<Canvas>`. A static scale is replaced, and an animated scale gets a keyframe at the [`frame`](/docs/sdk/get-canvas-layer-scale#frame) that was passed to `getCanvasLayerScale()`. Write them into the source code as one undo step, and clear the optimistic values once the new code is mounted.
 
-The array is empty after a click, if the layers returned to the start, and if the drag was cancelled. The optimistic values of the scaled layers are cleared in this case, except after a click.
+The array is empty after a click, if the layers returned to the start, or if the drag was cancelled. In the last two cases, the function clears the optimistic values of the scaled layers.
 
 #### dragged
 
@@ -258,7 +258,7 @@ A function that cancels the drag, or `null` if the press cannot become a drag. C
 ## Known issues
 
 - If both axes are linked and one of them reaches the `max` of the schema, the other one keeps growing, so the ratio changes. [Issue #14700](https://github.com/remotion-dev/remotion/issues/14700)
-- Layers that come from the same JSX element, for example from a `.map()` loop, share one prop in the source code. If several of them are selected, the prop is written once for each of them. [Issue](https://github.com/remotion-dev/remotion/issues/ISSUE-H-DUP)
+- Layers that come from the same JSX element, for example from a `.map()` loop, share one prop in the source code. If several of them are selected, the drag writes the prop once for each of them. [Issue](https://github.com/remotion-dev/remotion/issues/ISSUE-H-DUP)
 - If a layer and one of its children are selected, both are scaled, so the child is scaled twice. [Issue](https://github.com/remotion-dev/remotion/issues/ISSUE-H-PAR)
 
 ## Compatibility

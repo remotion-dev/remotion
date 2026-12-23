@@ -46,11 +46,11 @@ An object with the following properties:
 
 ### layers
 
-The layers to scale, as `EditorLayer` objects from [`controller.layers`](/docs/sdk/create-editor-controller#layers), or as targets of [`useCanvasOutlines()`](/docs/sdk/use-canvas-outlines). Pass them as they are, not as copies of some of their fields: inside a parent whose `playbackRate` is a callback, the function also reads the timing that `controller.layers` attaches to `sequence`.
+The layers to scale, as `EditorLayer` objects from [`controller.layers`](/docs/sdk/create-editor-controller#layers), or as targets of [`useCanvasOutlines()`](/docs/sdk/use-canvas-outlines). Pass them as they are, not as copies of some of their fields. Inside a parent whose `playbackRate` is a callback, the function also reads the timing that `controller.layers` attaches to `sequence`.
 
 ### frame
 
-The frame of the composition at which the layers are scaled, for example the position of the playhead. An animated scale is read at this frame, and a keyframe is added at it.
+The frame of the composition at which the layers are scaled, for example the position of the playhead. The function reads an animated scale at this frame, and the drag adds a keyframe at it.
 
 ### getSequencePropStatuses
 
@@ -68,7 +68,7 @@ A function that returns whether both axes of a layer change together. It receive
 
 ## Return value
 
-A `CanvasLayerScale` object with the following properties. Call the function once when a scale starts and keep the object until it ends. Use it in the window or frame that called the function: for a layer inside a [speed ramp](/docs/speed-ramps), it contains functions and cannot be sent with `postMessage()`.
+A `CanvasLayerScale` object with the following properties. Call the function once when a scale starts and keep the object until it ends. Use it in the window or frame that called the function. For a layer inside a [speed ramp](/docs/speed-ramps), it contains functions and cannot be sent with `postMessage()`.
 
 ### layers
 
@@ -88,13 +88,13 @@ The vertical scale before the drag.
 
 #### startZ
 
-The third value of the scale, `1` if it has only two. It is not changed by a drag.
+The third value of the scale, `1` if it has only two. A drag does not change it.
 
 ### reasons
 
 An array with one entry for each of the [`layers`](#layers) that were passed, in the same order. An entry is `null` if the layer scales, or a code that says why it cannot be scaled. Other layers still scale.
 
-The codes are not meant to be shown to users, the application writes the text. Their type is exported as `CanvasLayerScaleReason`.
+The codes are not meant to be shown to users. The application writes the text. Their type is exported as `CanvasLayerScaleReason`.
 
 | Code                    | The layer cannot be scaled because                                                                                                                                                  |
 | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -104,12 +104,12 @@ The codes are not meant to be shown to users, the application writes the text. T
 | `computed`              | The scale is computed in the source code, for example by a function call or from a variable.                                                                                        |
 | `unsupported-keyframes` | The scale is animated with another function than [`interpolate()`](/docs/interpolate).                                                                                              |
 
-If several reasons apply, the first one in the order of this table is returned.
+If several reasons apply, the function returns the first one in the order of this table.
 
 ## Known issues
 
 - An animated scale is linked by default, also if its horizontal and vertical scale differ. Pass [`getLinked`](#getlinked) to decide it yourself. [Issue](https://github.com/remotion-dev/remotion/issues/ISSUE-H22)
-- Layers that come from the same JSX element, for example from a `.map()` loop, share one prop in the source code. Each of them gets an entry in [`layers`](#layers), so the prop is written once for each of them. [Issue](https://github.com/remotion-dev/remotion/issues/ISSUE-H-DUP)
+- Layers that come from the same JSX element, for example from a `.map()` loop, share one prop in the source code. Each of them gets an entry in [`layers`](#layers), so the drag writes the prop once for each of them. [Issue](https://github.com/remotion-dev/remotion/issues/ISSUE-H-DUP)
 - If a layer and one of its children are passed, both are scaled, so the child is scaled twice. [Issue](https://github.com/remotion-dev/remotion/issues/ISSUE-H-PAR)
 
 ## Compatibility

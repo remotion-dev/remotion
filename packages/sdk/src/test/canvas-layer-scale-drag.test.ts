@@ -130,7 +130,6 @@ const getScale = ({
 		getLinked,
 	});
 
-// The right edge of a 100 px wide outline.
 const rightEdge = getCanvasLayerScaleEdge({
 	points: [
 		{x: 0, y: 0},
@@ -269,7 +268,6 @@ test('a keyframed scale gets a keyframe at the frame of its own clock', () => {
 	});
 	expect(scale.layers[0].sourceFrame).toBe(15);
 	expect(scale.layers[0].startX).toBe(1.5);
-	// Outside of a speed ramp, it can be cloned.
 	expect(structuredClone(scale)).toEqual(scale);
 	expect(getChanges(structuredClone(scale), 100)).toEqual(
 		getChanges(scale, 100),
@@ -310,7 +308,6 @@ test('a static scale is written with the default of the schema, and shown before
 			value: {type: 'static', value: '2.5 3'},
 		},
 	]);
-	// Only the movement along the normal of the edge counts.
 	expect(getValues(getChanges(scale, 25, bottomEdge))).toEqual([]);
 	expect(
 		getValues(
@@ -353,7 +350,6 @@ test('nothing is written when the value stays as in the source', () => {
 			0,
 		).changes,
 	).toEqual([]);
-	// An absent scale that stays at the default is not added.
 	const absent = getChanges(getScale({status: staticValue(undefined)}), 0);
 	expect(absent.changes).toEqual([]);
 	expect(absent.optimisticValues).toHaveLength(1);
@@ -422,7 +418,6 @@ test('known bug #14700: a linked scale loses its ratio at the maximum', () => {
 		status: staticValue('2 1'),
 		getLinked: () => true,
 	});
-	// The ratio 2:1 would give '3 1.5'.
 	expect(getValues(getChanges(scale, 100))).toEqual(['3 2']);
 });
 
@@ -433,7 +428,6 @@ test('known bug: a keyframed scale with different x and y counts as linked', () 
 			{frame: 30, value: '3 1'},
 		]),
 	});
-	// The default of the lock is read without the frame.
 	expect(scale.layers[0].target.linked).toBe(true);
 	expect(getValues(getChanges(scale, 50))).toEqual(['3 1.5']);
 });
@@ -457,7 +451,6 @@ test('known bug: a selected parent and its selected child are both scaled', () =
 		],
 		status: staticValue('2 2'),
 	});
-	// The child compounds the scale of its parent.
 	expect(getValues(getChanges(scale, 50))).toEqual([3, 3]);
 });
 
@@ -468,7 +461,6 @@ const getName = ({
 
 type DragOptions = Parameters<typeof startCanvasLayerScaleDrag>[0];
 
-// Presses the primary button at 500, 300 and logs every callback in its order.
 const press = ({
 	event,
 	...options

@@ -16,7 +16,6 @@ test('a point of an outline in perspective follows the perspective', () => {
 });
 
 test('a point of an outline without a perspective transform is mixed between its edges', () => {
-	// The right and the bottom edge lie on one line.
 	const points = [
 		{x: 0, y: 0},
 		{x: 100, y: 0},

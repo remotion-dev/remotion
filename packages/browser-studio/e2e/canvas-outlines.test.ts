@@ -991,8 +991,6 @@ ${div('Parent', 'left: 500, top: 300, width: 300, height: 200', `\n\t\t\t\tParen
 			exact: true,
 		});
 
-	// Presses the scale edge whose middle is at a point of the composition and
-	// moves the pointer by a distance in composition pixels.
 	const dragEdge = async (
 		edge: 'top' | 'right' | 'bottom' | 'left',
 		[x, y]: [number, number],
@@ -1168,7 +1166,6 @@ ${div('Parent', 'left: 500, top: 300, width: 300, height: 200', `\n\t\t\t\tParen
 		await canvas.click('Twin B');
 		await expectBox('Twin A', [875, 285, 150, 90]);
 		await expectBox('Twin B', [885, 491, 130, 78]);
-		// Twin B is at frame 9 of its own clock.
 		await dragEdge('right', [1015, 530], [26, 0]);
 		await expectBox('Twin B', [872, 484, 156, 94]);
 		await expectBox('Twin A', [866, 280, 169, 101]);

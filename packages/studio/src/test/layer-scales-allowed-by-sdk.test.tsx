@@ -79,7 +79,6 @@ const generateLayers = (seed: number) => {
 				pick([null, "outputType: 'scale'"]),
 			].filter((option) => option !== null);
 			const offset = pick([0, 0, 10]);
-			// Half of the drags replace a keyframe instead of adding one.
 			if (random() < 0.5) {
 				frame =
 					pick(
@@ -261,7 +260,6 @@ test('the codemods write every scale that getCanvasLayerScale() allows', () => {
 			continue;
 		}
 
-		// The drag that an application starts, with a pointer that is moved and released.
 		let changes: readonly EditorSequencePropChange[] = [];
 		startCanvasLayerScaleDrag({
 			event: {
@@ -346,8 +344,7 @@ test('the codemods write every scale that getCanvasLayerScale() allows', () => {
 			const after = getStatus(applyCodemodChanges(project, result.changes));
 			const expected =
 				change.type === 'static'
-					? // A value that is the default is removed from the source.
-						change.value === change.defaultValue
+					? change.value === change.defaultValue
 						? undefined
 						: change.value
 					: before.status === 'keyframed'

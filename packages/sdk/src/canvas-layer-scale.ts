@@ -119,8 +119,8 @@ export type CanvasLayerScale = {
 	 */
 	readonly layers: readonly CanvasLayerScaleStart[];
 	/**
-	 * One entry per layer that was passed, in the same order: why it cannot be
-	 * scaled, or `null` if it scales.
+	 * One entry per layer that was passed, in the same order. It is why the
+	 * layer cannot be scaled, or `null` if it scales.
 	 */
 	readonly reasons: readonly (CanvasLayerScaleReason | null)[];
 };
@@ -630,7 +630,7 @@ export const getCanvasLayerScaleChanges = ({
 export type CanvasLayerScaledLayers = 'pressed' | 'selected';
 
 /**
- * Handles a pointer press on an edge of a layer on the canvas: selects the
+ * Handles a pointer press on an edge of a layer on the canvas. It selects the
  * layer, and scales it or the selection while the pointer is dragged.
  * Returns a function that cancels the drag, or `null` if the press cannot
  * become a drag.
@@ -683,8 +683,8 @@ export const startCanvasLayerScaleDrag = ({
 	readonly onDragEnd: (end: {
 		/**
 		 * The values that differ from the source. Empty if the pointer did not move
-		 * far enough or returned to the start, and if the drag was cancelled. The
-		 * optimistic values are cleared then.
+		 * far enough or returned to the start, or if the drag was cancelled. The
+		 * SDK clears the optimistic values then.
 		 */
 		readonly changes: readonly EditorSequencePropChange[];
 		readonly dragged: boolean;

@@ -49,9 +49,7 @@ export const startCanvasPointerDrag = ({
 		onUpdate({deltaX, deltaY});
 	};
 
-	// Assigned once the listener that it removes exists.
 	let cancel: () => void = () => undefined;
-	// Runs before Escape reaches the shortcuts of the application.
 	const onEscape = (keyEvent: KeyboardEvent) => {
 		if (keyEvent.key === 'Escape') {
 			keyEvent.preventDefault();
