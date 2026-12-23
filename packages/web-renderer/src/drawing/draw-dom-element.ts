@@ -387,6 +387,50 @@ const projectBox = (box: HTMLElement, rect: DOMRect, local: DOMRect) => {
 	);
 };
 
+// A fitted bitmap may extend beyond its border box. Compute its local
+// destination before applying the same projection as the other paint bounds.
+const overflowingBitmap = (node: Element, style: CSSStyleDeclaration) => {
+	if (
+		!(
+			node instanceof HTMLImageElement ||
+			node instanceof HTMLCanvasElement ||
+			node instanceof HTMLVideoElement
+		)
+	)
+		return null;
+	const visibleOverflow = getVisibleOverflow(style, navigator.userAgent);
+	if (!visibleOverflow) return null;
+	const intrinsicSize =
+		node instanceof HTMLImageElement
+			? {width: node.naturalWidth, height: node.naturalHeight}
+			: node instanceof HTMLVideoElement
+				? {width: node.videoWidth, height: node.videoHeight}
+				: {width: node.width, height: node.height};
+	if (!intrinsicSize.width || !intrinsicSize.height) return null;
+	const containerSize = getContentBox(
+		new DOMRect(0, 0, node.offsetWidth, node.offsetHeight),
+		style,
+		1,
+	);
+	if (containerSize.width <= 0 || containerSize.height <= 0) return null;
+	const fit = calculateObjectFit({
+		visibleOverflow,
+		objectFit: parseObjectFit(style.objectFit),
+		objectPosition: style.objectPosition,
+		containerSize,
+		intrinsicSize,
+		quantizePosition: null,
+		snapOrigin: null,
+		contentOffset: null,
+		zoom: 1,
+	});
+	return projectBox(
+		node,
+		node.getBoundingClientRect(),
+		new DOMRect(fit.destX, fit.destY, fit.destWidth, fit.destHeight),
+	);
+};
+
 const getOverflowBounds = (box: Element, style: CSSStyleDeclaration) => {
 	const rect = box.getBoundingClientRect();
 	if (!(box instanceof HTMLElement)) return rect;
@@ -555,7 +599,7 @@ const measureOverflow = (box: Element, style: CSSStyleDeclaration) => {
 
 // A filter affects the entire subtree, including transparent wrappers.
 // Convert outsets to viewport vectors before combining nested filters.
-const getFilterOutsets = (node: HTMLElement, filter: string) => {
+const getFilterOutsets = (node: Element, filter: string) => {
 	const {left, top, right, bottom} = parseFilterOutsets(filter);
 	if (!left && !top && !right && !bottom) return null;
 	const {a, b, c, d} = boxTransform(node);
@@ -581,7 +625,7 @@ const measureClip = (box: Element) => {
 	const style = getComputedStyle(box);
 	const overflow = measureOverflow(box, style);
 	const filter =
-		box instanceof HTMLElement &&
+		(box instanceof HTMLElement || box instanceof SVGSVGElement) &&
 		style.display !== 'contents' &&
 		style.filter !== 'none'
 			? getFilterOutsets(box, style.filter)
@@ -920,6 +964,8 @@ const inspectCanvasParent = (
 				// Visibility can be restored by descendants. Skip the hidden box but
 				// keep looking for visible overlays as well as text below it.
 				if (visible && style.display !== 'contents') {
+					const bitmap = overflowingBitmap(node, style);
+					if (bitmap) painted.push({element: node, bounds: bitmap});
 					const shadows =
 						style.boxShadow === 'none'
 							? []
@@ -928,7 +974,7 @@ const inspectCanvasParent = (
 								);
 					if (
 						graphic ||
-						isReplacedElement(node) ||
+						(!bitmap && isReplacedElement(node)) ||
 						paintsBox(style, node) ||
 						// A sharp, unshifted inset with no spread cuts out the
 						// entire padding box when the corners are square.

@@ -1,4 +1,5 @@
-import {AbsoluteFill, useCurrentFrame, useVideoConfig} from 'remotion';
+import {useMemo} from 'react';
+import {AbsoluteFill, Img, useCurrentFrame, useVideoConfig} from 'remotion';
 
 const pathRotation = {
 	offsetPath: 'path("M 210 120 H 300")',
@@ -6,11 +7,22 @@ const pathRotation = {
 };
 const CaptionedCanvas = () => {
 	const index = useCurrentFrame();
+	const needsImage = index === 114 || index === 115;
+	const tile = useMemo(() => {
+		if (!needsImage) return null;
+		const c = document.createElement('canvas');
+		c.width = 100;
+		c.height = 20;
+		const ctx = c.getContext('2d')!;
+		ctx.fillStyle = 'red';
+		ctx.fillRect(0, 0, 100, 20);
+		return c.toDataURL();
+	}, [needsImage]);
 	// Reuse the underlying canvas, fit and tint of each control.
 	const frame =
 		[
 			25, 52, 52, 84, 30, 30, 82, 82, 82, 82, 82, 82, 82, 82, 82, 12, 12, 12,
-			12, 12, 25, 25, 25, 28, 82, 82, 25, 25,
+			12, 12, 25, 25, 25, 28, 82, 82, 25, 25, 25, 25, 25, 25,
 		][index - 86] ?? index;
 	const config = useVideoConfig();
 	// Removing 300 × 200 keeps each edge at the same subpixel offset at 118%.
@@ -34,9 +46,10 @@ const CaptionedCanvas = () => {
 					width,
 					height,
 					overflow:
-						frame >= 38 &&
-						frame < 78 &&
-						(frame < 60 || frame === 62 || frame === 63 || frame >= 68)
+						index >= 114 ||
+						(frame >= 38 &&
+							frame < 78 &&
+							(frame < 60 || frame === 62 || frame === 63 || frame >= 68))
 							? 'visible'
 							: 'hidden',
 					backgroundColor: frame === 4 ? '#a03' : undefined,
@@ -71,6 +84,47 @@ const CaptionedCanvas = () => {
 								: 'cover',
 					}}
 				/>
+				{tile ? (
+					<Img
+						src={tile}
+						style={{
+							position: 'absolute',
+							top: 16,
+							left: width + (index === 114 ? 2 : -78),
+							width: index === 114 ? 20 : 100,
+							height: 20,
+							objectFit: 'none',
+							objectPosition: 'right top',
+							overflow: 'visible',
+						}}
+					/>
+				) : null}
+				{index === 116 ? (
+					<div
+						style={{
+							position: 'absolute',
+							top: 22,
+							left: width - 92,
+							width: 8,
+							height: 8,
+							background: 'black',
+						}}
+					/>
+				) : null}
+				{index === 116 || index === 117 ? (
+					<svg
+						width={20}
+						height={20}
+						style={{
+							position: 'absolute',
+							top: 16,
+							left: width + 2,
+							filter: 'drop-shadow(-100px 0 0 black)',
+						}}
+					>
+						<rect width={20} height={20} fill="red" />
+					</svg>
+				) : null}
 				{index === 112 || index === 113 ? (
 					<div
 						style={{
@@ -916,6 +970,6 @@ export const captionedCanvas = {
 	width: 640,
 	height: 360,
 	fps: 30,
-	durationInFrames: 114,
+	durationInFrames: 118,
 	component: CaptionedCanvas,
 } as const;

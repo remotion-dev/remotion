@@ -746,6 +746,15 @@ test.runIf(server.browser === 'chromium')(
 			await render(87),
 			await render(88),
 		);
+		// Both versions paint the same pixels beyond the sibling box.
+		for (const frame of [114, 116]) {
+			await expectExactPixels(
+				captionedCanvas,
+				await render(frame),
+				await render(frame + 1),
+			);
+		}
+
 		const empty = await render(25);
 		for (const frame of [26, 27, 86, 106, 108, 107, 112, 113])
 			await expectExactPixels(captionedCanvas, empty, await render(frame));
