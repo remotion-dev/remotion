@@ -1688,9 +1688,9 @@ export const processNode = async ({
 			Math.max(layerRect.width, layerRect.height) <= MAX_LAYER_SIZE
 				? filterInput
 				: null;
-		// A tilted image can magnify faster at its near corner than the
-		// average edge length suggests. Sample the same projected unit
-		// square as for a shadow source. Keep the existing scale for
+		// Chromium samples the layer origin even when it is the far
+		// corner. A mirrored tilt can therefore keep a lower density.
+		// Use the same unit square as a shadow source. Skip
 		// larger captures, filters and other content.
 		const photo = is3DPrecomposition ? element.firstElementChild : null;
 		const tiltedPhoto =

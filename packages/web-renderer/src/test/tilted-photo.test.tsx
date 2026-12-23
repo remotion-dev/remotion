@@ -5,11 +5,12 @@ import '../symbol-dispose';
 import {renderStillOnWeb} from '../render-still-on-web';
 import {expectExactPixels} from './expect-native-pixels';
 
-const image = () => {
+const image = (density: number) => {
 	const canvas = document.createElement('canvas');
-	canvas.width = 328;
-	canvas.height = 592;
+	canvas.width = 164 * density;
+	canvas.height = 296 * density;
 	const ctx = canvas.getContext('2d')!;
+	ctx.scale(density / 2, density / 2);
 	ctx.fillStyle = 'black';
 	ctx.fillRect(0, 0, 328, 592);
 	ctx.fillStyle = 'white';
@@ -17,11 +18,14 @@ const image = () => {
 	return canvas.toDataURL();
 };
 
-const src = image();
+const src = image(2);
+const lowResolution = image(1);
 const TiltedPhoto = () => {
 	// Double the layout size and halve the transform for the reference.
 	// It projects the original image without a downsampling pass.
-	const density = useCurrentFrame() === 0 ? 1 : 2;
+	const frame = useCurrentFrame();
+	const density = frame === 1 ? 2 : 1;
+	const angle = frame < 2 ? 20 : -20;
 	return (
 		<div
 			style={{
@@ -31,11 +35,11 @@ const TiltedPhoto = () => {
 				width: 164 * density,
 				height: 296 * density,
 				overflow: 'hidden',
-				transform: `perspective(570px) rotateY(20deg) scale(${1.375 / density})`,
+				transform: `perspective(570px) rotateY(${angle}deg) scale(${1.375 / density})`,
 			}}
 		>
 			<Img
-				src={src}
+				src={frame === 3 ? lowResolution : src}
 				style={{
 					width: '100%',
 					height: '100%',
@@ -52,7 +56,7 @@ const composition = {
 	width: 128,
 	height: 128,
 	component: TiltedPhoto,
-	durationInFrames: 2,
+	durationInFrames: 4,
 	fps: 30,
 };
 test.runIf(server.browser === 'chromium')(
@@ -69,5 +73,8 @@ test.runIf(server.browser === 'chromium')(
 				})
 			).blob({format: 'png'});
 		await expectExactPixels(composition, await render(1), await render(0));
+		// Chromium samples the top left of the layer even when the
+		// opposite edge is closer. At -20° it keeps a 1x bitmap.
+		await expectExactPixels(composition, await render(3), await render(2));
 	},
 );
