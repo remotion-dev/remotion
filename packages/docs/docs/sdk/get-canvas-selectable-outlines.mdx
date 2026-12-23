@@ -19,14 +19,19 @@ This component lists the layers that can get an outline at a frame:
 ```tsx twoslash title="OutlinedLayerNames.tsx"
 // @moduleResolution: bundler
 import React, {useSyncExternalStore} from 'react';
-import {getCanvasSelectableOutlines, type EditorController} from '@remotion/sdk';
+import {getCanvasSelectableOutlines, getEditorSequenceNodePathInfo, type EditorController} from '@remotion/sdk';
 
 export const OutlinedLayerNames: React.FC<{
   controller: EditorController;
   frame: number;
 }> = ({controller, frame}) => {
   const layers = useSyncExternalStore(controller.layers.subscribe, controller.layers.getSnapshot);
-  const outlines = getCanvasSelectableOutlines({layers, frame, resolveSequenceNodePathInfo: null});
+  const outlines = getCanvasSelectableOutlines({
+    layers,
+    frame,
+    // Resolves the node paths like <Canvas> does
+    resolveSequenceNodePathInfo: ({track}) => getEditorSequenceNodePathInfo(track),
+  });
 
   return (
     <ul>

@@ -22,6 +22,7 @@ import React, {useEffect, useMemo, useState, useSyncExternalStore} from 'react';
 import type {PlayerRef} from '@remotion/player';
 import {
   getCanvasSelectableOutlines,
+  getEditorSequenceNodePathInfo,
   useCanvasOutlines,
   useEditorSelection,
   type CanvasOutlineTargetsOptions,
@@ -55,7 +56,12 @@ export const LayerLabels: React.FC<{
   }, [player]);
 
   const selectableOutlines = useMemo(() => {
-    return getCanvasSelectableOutlines({layers, frame: null, resolveSequenceNodePathInfo: null});
+    return getCanvasSelectableOutlines({
+      layers,
+      frame: null,
+      // Resolves the node paths like <Canvas> does
+      resolveSequenceNodePathInfo: ({track}) => getEditorSequenceNodePathInfo(track),
+    });
   }, [layers]);
   const sequences = useMemo(() => layers.map((layer) => layer.sequence), [layers]);
 
