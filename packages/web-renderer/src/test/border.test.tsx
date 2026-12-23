@@ -117,10 +117,11 @@ for (const kind of ['plain', 'mask', 'blend', 'density', 'shifted']) {
 
 test('keeps rotated and masked gradients aligned with a scaled clip', async (t) => {
 	if (t.task.file.projectName !== 'chromium') return t.skip();
-	const render = async (frame: number) =>
+	const render = async (frame: number, scale = 1) =>
 		(
 			await renderStillOnWeb({
 				composition: scaledBorder,
+				scale,
 				frame,
 				licenseKey: 'free-license',
 				allowHtmlInCanvas: false,
@@ -153,6 +154,20 @@ test('keeps rotated and masked gradients aligned with a scaled clip', async (t) 
 		(await compareNativePixels(await render(15), await render(16)))
 			.mismatchedPixels,
 	).toBe(0);
+	// Uniform canvas zoom is unavailable at 2×. Keep the background on the panel grid.
+	expect
+		.soft(
+			(await compareNativePixels(await render(17, 2), await render(18, 2)))
+				.mismatchedPixels,
+		)
+		.toBe(0);
+	// A mask that also clips its children must retain the outer clip offset.
+	expect
+		.soft(
+			(await compareNativePixels(await render(19), await render(20)))
+				.mismatchedPixels,
+		)
+		.toBe(0);
 });
 test('skips image scratch buffers without context loss detection', async () => {
 	const ctx = new OffscreenCanvas(4, 4).getContext('2d')!;

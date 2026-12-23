@@ -15,7 +15,10 @@ const source = () => {
 
 const Panel = () => {
 	const index = useCurrentFrame();
-	const frame = index >= 15 ? 11 : index === 14 ? 8 : index;
+	const uniformCanvas = index === 17 || index === 18;
+	const scaledMask = index === 19 || index === 20;
+	// Reuse the panel geometry of each control for frames 14–20.
+	const frame = [8, 11, 11, 12, 13, 10, 11][index - 14] ?? index;
 	const integerOrigin = frame === 10 || frame === 12;
 	const phase = frame >= 3 ? 0 : frame;
 	const image = useMemo(source, []);
@@ -38,12 +41,12 @@ const Panel = () => {
 							border: '4px solid white',
 							overflow: 'hidden',
 							transform:
-								frame >= 12
+								frame >= 12 && !uniformCanvas
 									? 'scale(1.25, 1.5)'
 									: 'scale(' + [1.25, 1.5, 0.75][phase] + ')',
 						}}
 					>
-						{index >= 15 ? (
+						{index === 15 || index === 16 ? (
 							<div
 								style={{
 									position: 'absolute',
@@ -79,6 +82,9 @@ const Panel = () => {
 								style={{
 									backgroundImage: 'radial-gradient(#863ce8, teal)',
 									maskImage: 'linear-gradient(black,black)',
+									overflow: scaledMask ? 'hidden' : undefined,
+									transform: scaledMask ? 'scale(1.25)' : undefined,
+									transformOrigin: scaledMask ? '0 0' : undefined,
 								}}
 							/>
 						) : frame === 4 || frame === 6 || frame === 7 ? (
@@ -128,6 +134,6 @@ export const scaledBorder = {
 	width: 320,
 	height: 240,
 	fps: 30,
-	durationInFrames: 17,
+	durationInFrames: 21,
 	component: Panel,
 } as const;

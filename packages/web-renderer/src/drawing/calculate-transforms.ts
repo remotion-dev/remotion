@@ -1752,7 +1752,10 @@ export const calculateTransforms = ({
 		element instanceof HTMLElement &&
 		!(element instanceof HTMLVideoElement)
 	) {
-		for (let index = transforms.length - 1; index >= 0; index--) {
+		// A captured surface keeps its own local geometry. Only ancestor
+		// clips contribute a displacement to the finished bitmap.
+		const firstClip = needsEffectPrecomposition || canvas ? 1 : 0;
+		for (let index = transforms.length - 1; index >= firstClip; index--) {
 			const t = transforms[index];
 			if (
 				!t.matrices.every(
@@ -1769,16 +1772,16 @@ export const calculateTransforms = ({
 				t.boundingClientRect &&
 				Number.isInteger(layoutPixels(t.boundingClientRect.width)) &&
 				Number.isInteger(layoutPixels(t.boundingClientRect.height)) &&
-				// Uniform canvas zoom has its own bitmap alignment.
-				t.matrices.some((m) => (canvas ? m.a !== m.d : m.a !== 1 || m.d !== 1))
+				// The zoom path can replace this matrix in processNode. Keep
+				// the aligned fallback for scales where zoom is unavailable.
+				t.matrices.some((m) => m.a !== 1 || m.d !== 1)
 			)
 				scaledClipIndex = index;
 		}
 	}
 
 	const scaledClip = scaledClipIndex >= 0;
-	const alignSurface =
-		(needsEffectPrecomposition || canvas) && scaledClip && scaledClipIndex > 0;
+	const alignSurface = (needsEffectPrecomposition || canvas) && scaledClip;
 	const snapLayoutOrigin =
 		(scaledClip ||
 			outerSvg ||
