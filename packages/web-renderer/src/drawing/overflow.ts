@@ -138,7 +138,7 @@ export const setOverflow = ({
 		// A rectangular canvas clip discards fractional coverage. Defer it
 		// to each branch so solid fills can intersect the box before painting.
 		if (
-			transform.a <= 1 ||
+			transform.a <= 0 ||
 			transform.a !== transform.d ||
 			transform.b !== 0 ||
 			transform.c !== 0 ||
