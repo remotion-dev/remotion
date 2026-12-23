@@ -65,7 +65,50 @@ const RotatedPanel = () => {
 						overflow: 'hidden',
 					}}
 				>
-					{frame >= 16 ? (
+					{frame >= 26 ? (
+						<div
+							style={{
+								position: 'absolute',
+								top: 0,
+								left: 0,
+								width: 80,
+								height: 104,
+								background: '#ff8080',
+								...(
+									[
+										{maskImage: 'linear-gradient(black,black)'},
+										{filter: 'brightness(0.75)'},
+										{isolation: 'isolate'},
+										{opacity: 0.5},
+										{clipPath: 'inset(2px)'},
+									] as const
+								)[Math.floor((frame - 26) / 2)],
+							}}
+						/>
+					) : frame >= 24 ? (
+						<video
+							muted
+							style={{
+								position: 'absolute',
+								top: 0,
+								left: 0,
+								width: 80,
+								height: 104,
+								background: '#ff8080',
+							}}
+						/>
+					) : frame >= 20 ? (
+						<svg
+							width={frame >= 22 ? 80 : 79.5}
+							height={frame >= 22 ? 103.5 : 104}
+							style={{
+								position: 'absolute',
+								top: 0,
+								left: 0,
+								background: '#ff8080',
+							}}
+						/>
+					) : frame >= 16 ? (
 						<div
 							style={{
 								position: 'absolute',
@@ -129,6 +172,6 @@ export const rotatedPanel = {
 	component: RotatedPanel,
 	width: 160,
 	height: 160,
-	durationInFrames: 20,
+	durationInFrames: 36,
 	fps: 30,
 } as const;

@@ -1755,11 +1755,14 @@ export const calculateTransforms = ({
 	const rotatingBox =
 		!textMeasurement &&
 		(element instanceof HTMLElement || outerSvg) &&
-		!(element instanceof HTMLVideoElement) &&
 		transforms.some(
 			({matrices, boundingClientRect: box}, index) =>
 				(zoomBoundary === null || index > zoomBoundary) &&
-				(index > 0 || (!outerSvg && !(element instanceof HTMLImageElement))) &&
+				(index > 0 ||
+					(!needsEffectPrecomposition &&
+						!outerSvg &&
+						!(element instanceof HTMLImageElement) &&
+						!(element instanceof HTMLVideoElement))) &&
 				matrices.some((m) => m.b !== 0 && m.b === -m.c && m.a === m.d) &&
 				// The rotating box sets the pivot for all of its descendants.
 				// A child can have a fractional size on that same grid.
@@ -1772,17 +1775,19 @@ export const calculateTransforms = ({
 		!elementComputedStyle.backgroundClip.includes('text') &&
 		(!(element.firstElementChild instanceof HTMLCanvasElement) ||
 			transforms.some((t, i) => i > 0 && getTranslation(t.matrices) !== null));
-	const snapLayoutBox =
-		(rotatingBox ||
-			outerSvg ||
+	// Replaced elements and effect surfaces can inherit a rotating
+	// ancestor's pivot even when their own box is not eligible.
+	const snapViewport =
+		!needsEffectPrecomposition &&
+		!zoomed &&
+		((outerSvg && !fractionalSize) ||
 			(canvas &&
 				transforms.some(({matrices}) =>
 					matrices.some((m) => m.b !== 0 || m.c !== 0),
-				))) &&
-		!needsEffectPrecomposition &&
+				)));
+	const snapLayoutBox =
+		(rotatingBox || snapViewport) &&
 		!hasMotionPath &&
-		(!zoomed || rotatingBox) &&
-		(canvas || !fractionalSize) &&
 		/Chrome\/|Chromium\//.test(
 			element.ownerDocument.defaultView?.navigator.userAgent ?? '',
 		) &&
@@ -1879,7 +1884,7 @@ export const calculateTransforms = ({
 	// texture. Keep tilted planes and groups on the precomposition path.
 	const drawCompressedPlane =
 		!totalMatrix.is2D &&
-		!needsEffectPrecomposition &&
+		(!needsEffectPrecomposition || rotatingBox) &&
 		totalMatrix.m14 === 0 &&
 		totalMatrix.m24 === 0 &&
 		totalMatrix.m44 === 1 &&
