@@ -3,18 +3,34 @@ import {AbsoluteFill, useCurrentFrame} from 'remotion';
 
 const GradientLayers = () => {
 	const frame = useCurrentFrame();
+	const tileWidth = frame === 3 ? 80 : 160;
 	const stripes = useMemo(() => {
 		const canvas = document.createElement('canvas');
-		canvas.width = 160;
+		canvas.width = tileWidth;
 		canvas.height = 90;
 		const ctx = canvas.getContext('2d')!;
 		ctx.fillStyle = '#123075';
-		ctx.fillRect(0, 0, 160, 90);
+		ctx.fillRect(0, 0, canvas.width, canvas.height);
 		ctx.fillStyle = '#0ca799';
-		for (let i = 0; i < 160; i += 16) ctx.fillRect(i, 0, 8, 90);
+		for (let i = 0; i < canvas.width; i += 16) ctx.fillRect(i, 0, 8, 90);
 		return canvas.toDataURL();
-	}, []);
+	}, [tileWidth]);
 
+	if (frame === 3)
+		return (
+			<AbsoluteFill style={{backgroundColor: '#13244a'}}>
+				<div
+					style={{
+						position: 'absolute',
+						left: 10.25,
+						top: 20,
+						width: 100.5,
+						height: 90,
+						backgroundImage: `conic-gradient(at 40px center, #ffba35 50%, transparent 0deg), url("${stripes}")`,
+					}}
+				/>
+			</AbsoluteFill>
+		);
 	if (frame === 2)
 		return (
 			<AbsoluteFill style={{backgroundColor: '#13244a'}}>
@@ -26,7 +42,6 @@ const GradientLayers = () => {
 						left: 20,
 						top: 50,
 						transform: 'rotate(90deg)',
-
 						backgroundImage: 'conic-gradient(#ffba35 25%, #162651 0deg)',
 					}}
 				/>
@@ -86,5 +101,5 @@ export const gradientLayers = {
 	width: 320,
 	height: 180,
 	fps: 30,
-	durationInFrames: 3,
+	durationInFrames: 4,
 } as const;

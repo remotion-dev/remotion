@@ -854,6 +854,13 @@ export const drawElement = async ({
 			: null;
 	const outlineLines = outlined ? lines : null;
 	const slices = outlined ? null : lines;
+	// Snap the whole background and individual gradient layers to the same edges.
+	const getFillRect = () =>
+		!hasCssTransform &&
+		scale === 1 &&
+		![rect.left, rect.top, rect.width, rect.height].every(Number.isInteger)
+			? snapGradientBox(rect)
+			: rect;
 	const paintedRoundedFill =
 		!outlineLines &&
 		!shadowBox &&
@@ -872,13 +879,7 @@ export const drawElement = async ({
 			element,
 			style: computedStyle,
 			filtered,
-			// Snap the outline and fill together without shifting the glyphs.
-			rect:
-				!hasCssTransform &&
-				scale === 1 &&
-				![rect.left, rect.top, rect.width, rect.height].every(Number.isInteger)
-					? snapGradientBox(rect)
-					: rect,
+			rect: getFillRect(),
 			corners: borderRadius,
 		}));
 	let overflowRect = rect;
@@ -899,6 +900,8 @@ export const drawElement = async ({
 			});
 		const layers = getLinearLayers(computedStyle);
 		const last = (layers?.length ?? 1) - 1;
+		// Keep the raster tile and its overlay on the same pixel grid.
+		const layerRect = layers && nativeGradient ? getFillRect() : rect;
 		let finishBorderRadius = () => {};
 		// Paint back to front. Only the bottom image clips the background color.
 		for (let i = last; i >= 0; i--) {
@@ -949,7 +952,7 @@ export const drawElement = async ({
 					element,
 					style: computedStyle,
 					filtered,
-					rect,
+					rect: getFillRect(),
 					corners: borderRadius,
 				}))
 			) {
@@ -980,7 +983,7 @@ export const drawElement = async ({
 				backgroundImage: layer.backgroundImage,
 				context,
 				// Resolve padding and content insets before snapping the fill.
-				rect: fillRect ?? rect,
+				rect: fillRect ?? layerRect,
 				inlineFragments:
 					computedStyle.borderRadius === '0px' && backgroundImage === 'none'
 						? inlineFragments
