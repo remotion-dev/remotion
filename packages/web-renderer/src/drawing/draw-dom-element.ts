@@ -1,4 +1,3 @@
-import {Internals} from 'remotion';
 import type {InternalState} from '../internal-state';
 import type {ObjectFitResult} from './calculate-object-fit';
 import {
@@ -540,7 +539,7 @@ const drawReplacedElement = async ({
 	const intrinsicSize =
 		drawable instanceof HTMLImageElement
 			? {width: drawable.naturalWidth, height: drawable.naturalHeight}
-			: {width: drawable.width, height: drawable.height};
+			: drawable;
 
 	const fitted =
 		objectFit === 'contain' ||
@@ -619,10 +618,6 @@ const drawReplacedElement = async ({
 			fitSize.width !== dimensions.width ||
 			fitSize.height !== dimensions.height);
 	const result = calculateObjectFit({
-		frameSize:
-			drawable instanceof HTMLCanvasElement
-				? (Internals.videoCanvasFrameSizes.get(drawable) ?? null)
-				: null,
 		visibleOverflow: getVisibleOverflow(computedStyle, userAgent),
 		quantizePosition: snapImage,
 		objectFit,

@@ -1,3 +1,4 @@
+import {Internals} from 'remotion';
 import {parsePosition, resolvePosition} from './background-image-rect';
 
 export type ObjectFit = 'fill' | 'contain' | 'cover' | 'none' | 'scale-down';
@@ -23,7 +24,6 @@ type ObjectFitParams = {
 	contentOffset: {left: number; top: number} | null;
 	containerSize: {width: number; height: number; left: number; top: number};
 	intrinsicSize: {width: number; height: number};
-	frameSize: {width: number; height: number} | null;
 };
 
 // Percentages depend on the remaining space. Resolve fixed lengths and
@@ -56,7 +56,6 @@ export const calculateObjectFit = ({
 	contentOffset,
 	zoom,
 	intrinsicSize,
-	frameSize,
 }: {
 	objectFit: ObjectFit;
 	visibleOverflow: {x: boolean; y: boolean} | null;
@@ -66,7 +65,11 @@ export const calculateObjectFit = ({
 } & ObjectFitParams): ObjectFitResult => {
 	// Fit the decoded display size at the element's CSS zoom, then map the
 	// clipped rectangle into the pixels available in the rounded backing store.
-	const displaySize = frameSize ?? intrinsicSize;
+	const displaySize =
+		typeof HTMLCanvasElement !== 'undefined' &&
+		intrinsicSize instanceof HTMLCanvasElement
+			? (Internals.videoCanvasFrameSizes.get(intrinsicSize) ?? intrinsicSize)
+			: intrinsicSize;
 	let width = displaySize.width * zoom;
 	let height = displaySize.height * zoom;
 	if (objectFit === 'fill') {

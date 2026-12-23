@@ -1,3 +1,4 @@
+import {Internals} from 'remotion';
 import {expect, test} from 'vitest';
 import {calculateObjectFit} from '../drawing/calculate-object-fit';
 import {renderStillOnWeb} from '../render-still-on-web';
@@ -39,14 +40,17 @@ test('should render object-position values correctly', async () => {
 });
 
 test('CSS zoom fits the decoded frame before cropping the capped video bitmap', () => {
+	const canvas = document.createElement('canvas');
+	canvas.width = 64;
+	canvas.height = 36;
+	Internals.videoCanvasFrameSizes.set(canvas, {width: 128, height: 72});
 	const fit = calculateObjectFit({
 		objectFit: 'none',
 		objectPosition: '50% 50%',
 		zoom: 2,
 		containerSize: {left: 0, top: 0, width: 128, height: 72},
 		visibleOverflow: null,
-		frameSize: {width: 128, height: 72},
-		intrinsicSize: {width: 64, height: 36},
+		intrinsicSize: canvas,
 		snapOrigin: null,
 		contentOffset: null,
 		quantizePosition: null,

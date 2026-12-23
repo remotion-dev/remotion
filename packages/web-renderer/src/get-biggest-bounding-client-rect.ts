@@ -1,4 +1,3 @@
-import {Internals} from 'remotion';
 import {
 	calculateObjectFit,
 	getVisibleOverflow,
@@ -294,10 +293,6 @@ const getFittedInk = (
 	const containerSize = getContentBox(plane.rect, style, zoom);
 	if (containerSize.width <= 0 || containerSize.height <= 0) return null;
 	const {destX, destY, destWidth, destHeight} = calculateObjectFit({
-		frameSize:
-			node instanceof HTMLCanvasElement
-				? (Internals.videoCanvasFrameSizes.get(node) ?? null)
-				: null,
 		objectFit: parseObjectFit(style.objectFit),
 		objectPosition: style.objectPosition,
 		visibleOverflow,
