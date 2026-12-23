@@ -61,6 +61,7 @@ import {useConfirmationDialog} from '../ConfirmationDialog';
 import {ContextMenu} from '../ContextMenu';
 import {useSelectComposition} from '../InitialCompositionLoader';
 import {OverrideIdToNodePathMappingsRefContext} from '../SequencePropsSubscriptionProvider';
+import {useConfigureDefaultApps} from '../use-configure-default-apps';
 import {useSelectAsset} from '../use-select-asset';
 import {disableSequenceInteractivity} from './disable-sequence-interactivity';
 import {duplicateSequencesFromSource} from './duplicate-selected-timeline-item';
@@ -1352,8 +1353,8 @@ const useTimelineSequenceState = (props: TimelineSequenceProps) => {
 			: naturalMediaDuration;
 	const effectiveMaxMediaDuration = s.loopDisplay ? null : maxMediaDuration;
 
+	const onConfigureApps = useConfigureDefaultApps();
 	const {
-		canConfigureApps,
 		canOpenInEditor,
 		getSequenceSourceDoubleClickHandler,
 		codingAgentInfo,
@@ -1720,16 +1721,7 @@ const useTimelineSequenceState = (props: TimelineSequenceProps) => {
 					editorInfo,
 					includeSourceEditItems: isStudioInteractivityEnabled(),
 					isProgrammaticallyDuplicated,
-					onConfigureApps: canConfigureApps
-						? () => {
-								setSelectedModal({
-									type: 'settings',
-									initialTab: 'apps',
-									initialPublicLicenseKey:
-										window.remotion_renderDefaults?.publicLicenseKey ?? null,
-								});
-							}
-						: null,
+					onConfigureApps,
 					onDeleteSequenceFromSource,
 					onDisableSequenceInteractivity,
 					onDuplicateSequenceFromSource,
@@ -1757,7 +1749,7 @@ const useTimelineSequenceState = (props: TimelineSequenceProps) => {
 			getAssetContextMenu,
 			compositionManagerRef,
 			canOpenInEditor,
-			canConfigureApps,
+			onConfigureApps,
 			codingAgentInfo,
 			deleteDisabled,
 			disableInteractivityDisabled,

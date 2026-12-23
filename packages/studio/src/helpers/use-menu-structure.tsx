@@ -24,6 +24,7 @@ import {useResolvedStack} from '../components/Timeline/use-resolved-stack';
 import {inOutHandles} from '../components/TimelineInOutToggle';
 import {useAudioLevelsMenuItem} from '../components/use-audio-levels-menu-item';
 import {useOpenInMenuApps} from '../components/use-open-in-menu-apps';
+import {useOpenSettings} from '../components/use-open-settings';
 import {Checkmark} from '../icons/Checkmark';
 import {drawRef} from '../state/canvas-ref';
 import {CheckerboardContext} from '../state/checkerboard';
@@ -429,6 +430,7 @@ const useMenuStructureBase = ({
 	placement: 'toolbar' | 'quick-switcher';
 }) => {
 	const {setSelectedModal} = useContext(SetSelectedModalContext);
+	const openSettings = useOpenSettings();
 	const {checkerboard, setCheckerboard} = useContext(CheckerboardContext);
 	const audioLevelsMenuItem = useAudioLevelsMenuItem(closeMenu);
 	const {editorZoomGestures, setEditorZoomGestures} = useContext(
@@ -551,12 +553,7 @@ const useMenuStructureBase = ({
 								label: 'Settings...',
 								onClick: () => {
 									closeMenu();
-									setSelectedModal({
-										type: 'settings',
-										initialTab: studioConfigEditable ? 'studio' : 'shortcuts',
-										initialPublicLicenseKey:
-											window.remotion_renderDefaults?.publicLicenseKey ?? null,
-									});
+									openSettings(null, null);
 								},
 								type: 'item' as const,
 								keyHint: null,
@@ -1026,12 +1023,7 @@ const useMenuStructureBase = ({
 								label: 'Install package...',
 								onClick: () => {
 									closeMenu();
-									setSelectedModal({
-										type: 'settings',
-										initialTab: 'packages',
-										initialPublicLicenseKey:
-											window.remotion_renderDefaults?.publicLicenseKey ?? null,
-									});
+									openSettings('packages', null);
 								},
 								type: 'item' as const,
 								keyHint: null,
@@ -1057,12 +1049,7 @@ const useMenuStructureBase = ({
 						onClick: () => {
 							closeMenu();
 
-							setSelectedModal({
-								type: 'settings',
-								initialTab: 'shortcuts',
-								initialPublicLicenseKey:
-									window.remotion_renderDefaults?.publicLicenseKey ?? null,
-							});
+							openSettings('shortcuts', null);
 						},
 						keyHint: keyboardShortcutsDisabled
 							? null
@@ -1276,6 +1263,7 @@ const useMenuStructureBase = ({
 		setEditorSnapping,
 		setSidebarCollapsedState,
 		setCheckerboard,
+		openSettings,
 		setSelectedModal,
 	]);
 

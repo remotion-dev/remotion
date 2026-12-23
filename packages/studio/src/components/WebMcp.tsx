@@ -47,6 +47,7 @@ import {
 	projectEffectSequence,
 } from '../helpers/optimistic-effect-projection';
 import {getRenderOutputPlaybackTarget} from '../helpers/render-output-playback';
+import {getStudioExperimentalNewLayout} from '../helpers/studio-runtime-config';
 import {AudioLevelsContext} from '../state/audio-levels';
 import {EditorShowGuidesContext, type Guide} from '../state/editor-guides';
 import {useTimelineInOutFramePosition} from '../state/in-out';
@@ -115,6 +116,7 @@ import {
 	validateCaptionOutputName,
 } from './Transcription/caption-output-name';
 import {WHISPER_WEBGPU_PACKAGE} from './Transcription/whisper-webgpu-capability';
+import {useOpenSettings} from './use-open-settings';
 import {useStaticFiles} from './use-static-files';
 import {VIDEO_MATTING_PACKAGE} from './VideoMatting/video-matting-capability';
 
@@ -367,6 +369,7 @@ export const WebMcp: FC = () => {
 	const {setZoom: setTimelineZoom, zoom: timelineZoomMap} =
 		useContext(TimelineZoomCtx);
 	const selectComposition = useSelectComposition();
+	const openSettings = useOpenSettings();
 	const {editorShowGuides, guidesListRef, setEditorShowGuides} = useContext(
 		EditorShowGuidesContext,
 	);
@@ -1342,6 +1345,29 @@ export const WebMcp: FC = () => {
 				},
 				{signal: controller.signal},
 			),
+			getStudioExperimentalNewLayout()
+				? modelContext.registerTool(
+						{
+							name: 'open_settings',
+							title: 'Open Studio Settings',
+							description:
+								'Open the Settings canvas tab or focus it if it is already open.',
+							inputSchema: {
+								type: 'object',
+								properties: {},
+								additionalProperties: false,
+							},
+							annotations: {readOnlyHint: false},
+							execute: () => {
+								flushSync(() => openSettings(null, null));
+								return Promise.resolve({
+									currentContent: currentContentRef.current,
+								});
+							},
+						},
+						{signal: controller.signal},
+					)
+				: null,
 			modelContext.registerTool(
 				{
 					name: 'get_sequences',
@@ -3411,6 +3437,7 @@ export const WebMcp: FC = () => {
 		getSplitters,
 		guidesListRef,
 		isPlaying,
+		openSettings,
 		propStatusesRef,
 		removeGuide,
 		renderQueueActions,
