@@ -122,9 +122,16 @@ export {
 	toParentDelta,
 } from './timeline-drag-clock';
 export {
+	canUpdateTrimBefore,
 	getTimelineSequenceDurationDragTargets,
 	getTimelineSequenceDurationDragValue,
 	getTimelineSequenceEndFieldValue,
+	getTimelineSequenceLeftEdgeDragAppliedDelta,
+	getTimelineSequenceLeftEdgeDragChanges,
+	getTimelineSequenceLeftEdgeDragLimitReason,
+	getTimelineSequenceLeftEdgeDragPreview,
+	getTimelineSequenceLeftEdgeDragTargets,
+	getTimelineSequenceLeftEdgeDragValuesForTarget,
 } from './timeline-layer-trim';
 export {
 	getKeyframedSequenceDragTargets,
