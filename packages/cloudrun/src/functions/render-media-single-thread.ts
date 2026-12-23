@@ -214,6 +214,7 @@ export const renderMediaSingleThread = async (
 				throw new Error('Should not download a browser in Cloud Run');
 			},
 			onArtifact,
+			collectCaptions: false,
 			metadata: body.metadata ?? null,
 			hardwareAcceleration: 'disable',
 			chromeMode: 'headless-shell',

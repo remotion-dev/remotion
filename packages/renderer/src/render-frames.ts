@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type {
 	AudioOrVideoAsset,
+	CaptionFragment,
 	InlineAudioAsset,
 	VideoConfig,
 } from 'remotion/no-react';
@@ -35,6 +36,7 @@ import {Log} from './logger';
 import type {CancelSignal} from './make-cancel-signal';
 import {cancelErrorMessages} from './make-cancel-signal';
 import {makePage} from './make-page';
+import {mergeCaptions} from './merge-captions';
 import {nextFrameToRenderState} from './next-frame-to-render';
 import type {ChromiumOptions} from './open-browser';
 import {internalOpenBrowser} from './open-browser';
@@ -109,6 +111,7 @@ type InternalRenderFramesOptions = {
 	parallelEncodingEnabled: boolean;
 	compositionStart: number;
 	onArtifact: OnArtifact | null;
+	collectCaptions: boolean;
 	onLog: OnLog;
 } & ToOptions<typeof optionsMap.renderFrames>;
 
@@ -137,6 +140,7 @@ type InnerRenderFramesOptions = {
 		| ((frame: CapturedFrame, frameNumber: number) => void | Promise<void>);
 	remotionSharedMemory: RemotionSharedMemoryCapture | null;
 	onArtifact: OnArtifact | null;
+	collectCaptions: boolean;
 	onDownload: RenderMediaOnDownload | null;
 	timeoutInMilliseconds: number;
 	scale: number;
@@ -177,6 +181,7 @@ export type FrameAndAssets = {
 export type AssetIndex = {
 	firstAssetBySrc: Map<string, AudioOrVideoAsset>;
 	firstArtifactFrameByFilename: Map<string, number>;
+	captionsByFrame: Map<number, CaptionFragment[]> | null;
 };
 
 type Prettify<T> = {
@@ -224,6 +229,8 @@ export type RenderFramesOptions = Prettify<
 		muted?: boolean;
 		concurrency?: number | string | null;
 		onArtifact?: OnArtifact | null;
+		/** Return captions from Interactive.captionsSchema in output time. Defaults to false. */
+		collectCaptions?: boolean;
 		serveUrl: string;
 	} & Partial<ToOptions<typeof optionsMap.renderFrames>>
 >;
@@ -266,6 +273,7 @@ const innerRenderFrames = async ({
 	compositionStart,
 	forSeamlessAacConcatenation,
 	onArtifact,
+	collectCaptions,
 	binariesDirectory,
 	imageSequencePattern,
 	mediaCacheSizeInBytes,
@@ -359,6 +367,7 @@ const innerRenderFrames = async ({
 			context: sourceMapGetter,
 			initialFrame: frame,
 			frameRange: renderFrameRange,
+			captionFrameDuration: collectCaptions ? everyNthFrame : null,
 			attempt,
 			// A replacement tab may first render an audio-only padding frame.
 			videoEnabled: imageFormat !== 'none' && framesToRender.includes(frame),
@@ -429,6 +438,7 @@ const innerRenderFrames = async ({
 	const assetIndex: AssetIndex = {
 		firstAssetBySrc: new Map(),
 		firstArtifactFrameByFilename: new Map(),
+		captionsByFrame: collectCaptions ? new Map() : null,
 	};
 	const stoppedSignal = {stopped: false};
 	cancelSignal?.(() => {
@@ -510,6 +520,14 @@ const innerRenderFrames = async ({
 			forSeamlessAacConcatenation,
 		},
 		frameCount: framesToRender.length,
+		captions: assetIndex.captionsByFrame
+			? mergeCaptions({
+					captionsByFrame: assetIndex.captionsByFrame,
+					framesToRender,
+					fps: composition.fps,
+					everyNthFrame,
+				})
+			: null,
 	};
 };
 
@@ -554,6 +572,7 @@ const internalRenderFramesRaw = ({
 	compositionStart,
 	onBrowserDownload,
 	onArtifact,
+	collectCaptions,
 	chromeMode,
 	offthreadVideoThreads,
 	imageSequencePattern,
@@ -584,6 +603,9 @@ const internalRenderFramesRaw = ({
 
 	validateJpegQuality(jpegQuality);
 	validateScale(scale);
+	if (typeof collectCaptions !== 'boolean') {
+		throw new TypeError('The `collectCaptions` option must be a boolean.');
+	}
 
 	const makeBrowser = () =>
 		internalOpenBrowser({
@@ -702,6 +724,7 @@ const internalRenderFramesRaw = ({
 					compositionStart,
 					onBrowserDownload,
 					onArtifact,
+					collectCaptions,
 					chromeMode,
 					offthreadVideoThreads,
 					imageSequencePattern,
@@ -812,6 +835,7 @@ export const renderFrames = (
 		binariesDirectory,
 		onBrowserDownload,
 		onArtifact,
+		collectCaptions,
 		chromeMode,
 		offthreadVideoThreads,
 		imageSequencePattern,
@@ -917,6 +941,7 @@ export const renderFrames = (
 			onBrowserDownload ??
 			defaultBrowserDownloadProgress({indent, logLevel, api: 'renderFrames()'}),
 		onArtifact: onArtifact ?? null,
+		collectCaptions: collectCaptions ?? false,
 		chromeMode: chromeMode ?? 'headless-shell',
 		offthreadVideoThreads: offthreadVideoThreads ?? null,
 		imageSequencePattern: imageSequencePattern ?? null,

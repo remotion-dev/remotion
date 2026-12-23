@@ -390,6 +390,7 @@ const renderHandler = async ({
 				throw new Error('Should not download a browser in Lambda');
 			},
 			onArtifact,
+			collectCaptions: false,
 			metadata: params.metadata,
 			hardwareAcceleration: 'disable',
 			chromeMode: 'headless-shell',

@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {inspect} from 'node:util';
+import type {Caption} from '@remotion/captions';
 import {LicensingInternals} from '@remotion/licensing';
 import type {_InternalTypes} from 'remotion';
 import type {VideoConfig} from 'remotion/no-react';
@@ -159,6 +160,7 @@ export type InternalRenderMediaOptions = {
 	binariesDirectory: string | null;
 	compositionStart: number;
 	onArtifact: OnArtifact | null;
+	collectCaptions: boolean;
 	metadata: Record<string, string> | null;
 	onLog: OnLog;
 	licenseKey: string | null;
@@ -218,6 +220,8 @@ export type RenderMediaOptions = Prettify<{
 	repro?: boolean;
 	binariesDirectory?: string | null;
 	onArtifact?: OnArtifact;
+	/** Return captions from Interactive.captionsSchema in output time. Defaults to false. */
+	collectCaptions?: boolean;
 	metadata?: Record<string, string> | null;
 	compositionStart?: number;
 	isProduction?: boolean;
@@ -227,6 +231,7 @@ export type RenderMediaOptions = Prettify<{
 
 type RenderMediaResult = {
 	buffer: Buffer | null;
+	captions: Caption[] | null;
 	slowestFrames: SlowFrame[];
 	contentType: string;
 };
@@ -287,6 +292,7 @@ const internalRenderMediaRaw = async ({
 	compositionStart,
 	onBrowserDownload,
 	onArtifact,
+	collectCaptions,
 	metadata,
 	hardwareAcceleration,
 	chromeMode,
@@ -856,6 +862,7 @@ const internalRenderMediaRaw = async ({
 						forSeamlessAacConcatenation && !disableAudio,
 					onBrowserDownload,
 					onArtifact,
+					collectCaptions,
 					chromeMode,
 					imageSequencePattern: null,
 					mediaCacheSizeInBytes,
@@ -864,7 +871,7 @@ const internalRenderMediaRaw = async ({
 					sampleRate,
 				});
 			})
-			.then(async ({assetsInfo}) => {
+			.then(async ({assetsInfo, captions}) => {
 				await preStitcher?.finishInput();
 				await remotionSharedMemory?.destroy();
 				throwIfCancelled();
@@ -881,7 +888,7 @@ const internalRenderMediaRaw = async ({
 				}
 
 				const stitchStart = Date.now();
-				return internalStitchFramesToVideo({
+				const buffer = await internalStitchFramesToVideo({
 					width: Math.round(actualWidth),
 					height: Math.round(actualHeight),
 					fps,
@@ -937,8 +944,9 @@ const internalRenderMediaRaw = async ({
 					onLog,
 					sampleRate,
 				});
+				return {buffer, captions};
 			})
-			.then((buffer) => {
+			.then(({buffer, captions}) => {
 				throwIfCancelled();
 				Log.verbose(
 					{indent, logLevel},
@@ -948,6 +956,7 @@ const internalRenderMediaRaw = async ({
 				slowestFrames.sort((a, b) => b.time - a.time);
 				const result: RenderMediaResult = {
 					buffer,
+					captions,
 					slowestFrames,
 					contentType:
 						mimeLookup(
@@ -1089,6 +1098,7 @@ export const renderMedia = ({
 	forSeamlessAacConcatenation,
 	onBrowserDownload,
 	onArtifact,
+	collectCaptions,
 	metadata,
 	hardwareAcceleration,
 	chromeMode,
@@ -1208,6 +1218,7 @@ export const renderMedia = ({
 				api: 'renderMedia()',
 			}),
 		onArtifact: onArtifact ?? null,
+		collectCaptions: collectCaptions ?? false,
 		metadata: metadata ?? null,
 		compositionStart: compositionStart ?? 0,
 		hardwareAcceleration: hardwareAcceleration ?? 'disable',

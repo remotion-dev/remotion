@@ -18,6 +18,7 @@ export type {PreferredEffectBackend} from './effects/effect-types.js';
 import type {
 	ArtifactAsset,
 	AudioOrVideoAsset as InternalAudioOrVideoAsset,
+	CaptionsAsset,
 	InlineAudioAsset,
 } from './CompositionManager';
 import {
@@ -26,7 +27,12 @@ import {
 	evaluateSourcePropStatusesWithCallbacks,
 } from './evaluate-source-expressions.js';
 import {DEFAULT_SEQUENCE_ACTIVITY_LIMIT} from './sequence-activity-defaults.js';
-export type {ArtifactAsset, InlineAudioAsset} from './CompositionManager';
+export type {
+	ArtifactAsset,
+	CaptionFragment,
+	CaptionsAsset,
+	InlineAudioAsset,
+} from './CompositionManager';
 
 // Older consumers can still supply assets without a pitch preference.
 export type AudioOrVideoAsset = Omit<
@@ -36,7 +42,11 @@ export type AudioOrVideoAsset = Omit<
 	preservePitch?: boolean | null;
 };
 
-export type TRenderAsset = AudioOrVideoAsset | ArtifactAsset | InlineAudioAsset;
+export type TRenderAsset =
+	| AudioOrVideoAsset
+	| ArtifactAsset
+	| InlineAudioAsset
+	| CaptionsAsset;
 export type {DownloadBehavior} from './download-behavior';
 export {
 	assertValidInterpolateEasingOption,

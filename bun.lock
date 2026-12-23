@@ -1665,6 +1665,7 @@
       "name": "@remotion/renderer",
       "version": "4.0.551",
       "dependencies": {
+        "@remotion/captions": "workspace:*",
         "@remotion/licensing": "workspace:*",
         "@remotion/streaming": "workspace:*",
         "execa": "5.1.1",

@@ -228,7 +228,34 @@ export type ArtifactAsset = {
 	downloadBehavior: DownloadBehavior | null;
 } & DiscriminatedArtifact;
 
-export type TRenderAsset = AudioOrVideoAsset | ArtifactAsset | InlineAudioAsset;
+export type CaptionFragment = {
+	caption: {
+		text: string;
+		startMs: number;
+		endMs: number;
+		timestampMs: number | null;
+		confidence: number | null;
+		pageBreakAfter?: boolean;
+	};
+	index: number;
+	origin: number;
+	startFrame: number;
+	endFrame: number;
+	timestampFrame: number | null;
+};
+
+export type CaptionsAsset = {
+	type: 'captions';
+	id: string;
+	frame: number;
+	fragments: CaptionFragment[];
+};
+
+export type TRenderAsset =
+	| AudioOrVideoAsset
+	| ArtifactAsset
+	| InlineAudioAsset
+	| CaptionsAsset;
 
 export const compositionsRef = React.createRef<{
 	getCompositions: () => AnyComposition[];

@@ -28,6 +28,7 @@ import type {AbsoluteFillLayout, SequenceProps} from './Sequence.js';
 import {Sequence, SequenceWithoutSchema} from './Sequence.js';
 import {useCropStyle} from './use-crop-style.js';
 import {usePremounting} from './use-premounting.js';
+import {withCaptionCollection} from './with-caption-collection.js';
 import {
 	withInteractivitySchema,
 	type WithInteractivitySchemaOptions,
@@ -367,11 +368,17 @@ type WithSchemaImplementationOptions = Omit<
 	};
 
 const withSchema: WithSchema = (untypedOptions: unknown) => {
-	const options = untypedOptions as WithSchemaImplementationOptions;
+	const {Component: Inner, ...options} =
+		untypedOptions as WithSchemaImplementationOptions;
+	const Component =
+		options.schema.captions?.type === 'remotion-captions'
+			? withCaptionCollection(Inner)
+			: Inner;
 	if (!options.wrapInSequence) {
-		const LegacyWrapped = withInteractivitySchema(
-			options as WithInteractivitySchemaOptions<InteractivitySchema, object>,
-		);
+		const LegacyWrapped = withInteractivitySchema({
+			...options,
+			Component,
+		} as WithInteractivitySchemaOptions<InteractivitySchema, object>);
 		addSequenceStackTraces(LegacyWrapped);
 
 		return LegacyWrapped as React.FC<
@@ -380,7 +387,6 @@ const withSchema: WithSchema = (untypedOptions: unknown) => {
 	}
 
 	const {
-		Component,
 		componentName,
 		schema,
 		wrapInSequence: _,

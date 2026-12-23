@@ -136,6 +136,7 @@ export const renderImageSequenceChunk = async ({
 		},
 		onFrame: null,
 		remotionSharedMemory: null,
+		collectCaptions: false,
 		onArtifact: (artifact) => {
 			artifactUploads.push(
 				onStream({

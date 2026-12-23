@@ -660,6 +660,7 @@ export const benchmarkCommand = async (
 					compositionStart: 0,
 					onBrowserDownload,
 					onArtifact: () => undefined,
+					collectCaptions: false,
 					metadata,
 					hardwareAcceleration: hardwareAccelerationOption.getValue({
 						commandLine,
