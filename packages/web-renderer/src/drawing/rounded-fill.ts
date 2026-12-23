@@ -109,7 +109,18 @@ export const drawRoundedFill = async ({
 	if (
 		!(width > 0 && height > 0) ||
 		!(
-			element instanceof HTMLDivElement || element instanceof HTMLSpanElement
+			element instanceof HTMLDivElement ||
+			element instanceof HTMLSpanElement ||
+			// The CSS raster contains only the background. Replaced elements
+			// still need the normal content draw for their bitmap.
+			(element instanceof HTMLElement &&
+				!bordered &&
+				!outlined &&
+				style.borderRadius === '0px' &&
+				needsCssGradient(fill.backgroundImage) &&
+				!element.matches(
+					'img, canvas, video, audio, iframe, object, embed, input, select, textarea',
+				))
 		) ||
 		(bordered &&
 			(style.borderStyle !== 'solid' ||
@@ -305,7 +316,10 @@ export const drawRoundedFill = async ({
 					const child = box.cloneNode(false) as HTMLDivElement;
 					// A spacer has no content height. Preserve the real padding and
 					// positioning area for gradients sized relative to the content box.
-					if (fill.backgroundOrigin.includes('content-box')) {
+					if (
+						fill.backgroundOrigin.includes('content-box') ||
+						fill.backgroundClip.includes('content-box')
+					) {
 						Object.assign(child.style, {
 							position: 'static',
 							display: 'inline-block',

@@ -2,7 +2,7 @@ import type {LogLevel} from 'remotion';
 import {compose} from '../compose';
 import {getBiggestBoundingClientRect} from '../get-biggest-bounding-client-rect';
 import type {InternalState} from '../internal-state';
-import {scalePixelLengths} from './background-image-rect';
+import {clipsToBoxes, scalePixelLengths} from './background-image-rect';
 import {parseBorderRadius, setBorderRadius} from './border-radius';
 import {getNarrowerRect} from './clamp-rect-to-parent-bounds';
 import {getInsetRect, parseClipPath, setClipPath} from './clip-path';
@@ -828,11 +828,7 @@ export const drawElement = async ({
 		computedStyle.borderRadius === '0px' &&
 		computedStyle.borderWidth === '0px' &&
 		(needsCssGradient(backgroundImage)
-			? computedStyle.backgroundClip
-					.split(',')
-					.every((clip) =>
-						['border-box', 'padding-box', 'content-box'].includes(clip.trim()),
-					)
+			? clipsToBoxes(computedStyle.backgroundClip)
 			: computedStyle.backgroundClip === 'border-box' &&
 				needsPremultipliedGradient(backgroundImage));
 	const needsInlinePath = outlined

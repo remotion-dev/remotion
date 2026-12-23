@@ -3,40 +3,50 @@ import {AbsoluteFill, useCurrentFrame} from 'remotion';
 
 const WrappedGradient = ({
 	backgroundImage,
-	compact,
+	backgroundClip,
 	clone,
 	direction,
 }: {
 	readonly backgroundImage: string;
-	readonly compact: boolean;
+	readonly backgroundClip: 'border-box' | 'padding-box' | 'content-box';
 	readonly clone: boolean;
 	readonly direction: 'inline' | 'block' | null;
-}) => (
-	<div
-		style={{
-			position: 'absolute',
-			left: compact ? (clone ? 160 : 0) : 140,
-			top: direction === 'block' ? 120 : compact ? 152 : 12,
-			direction: direction === 'block' ? 'rtl' : undefined,
-			width: compact ? 140 : 160,
-			font: compact ? '0px/8px Arial' : '0px/48px Arial',
-		}}
-	>
-		<span
+}) => {
+	const compact = backgroundClip === 'border-box';
+	const content = backgroundClip === 'content-box';
+	return (
+		<div
 			style={{
-				padding: compact ? '2px 0' : '10px 0',
-				direction: direction === 'inline' ? 'rtl' : undefined,
-				boxDecorationBreak: clone ? 'clone' : undefined,
-				backgroundImage,
+				position: 'absolute',
+				left: compact ? (clone ? 160 : 0) : 140,
+				top: direction === 'block' ? 120 : compact ? 152 : 12,
+				direction: direction === 'block' ? 'rtl' : undefined,
+				width: compact ? 140 : 160,
+				font: compact
+					? '0px/8px Arial'
+					: content
+						? '16px/47px Arial'
+						: '0px/48px Arial',
 			}}
 		>
-			{/* Wrap onto three unequal lines without relying on font metrics. */}
-			{[80, 60, 100, 72].map((width) => (
-				<span key={width} style={{display: 'inline-block', width}} />
-			))}
-		</span>
-	</div>
-);
+			<span
+				style={{
+					padding: compact ? '2px 0' : content ? 0 : '10px 0',
+					backgroundClip,
+					direction: direction === 'inline' ? 'rtl' : undefined,
+					boxDecorationBreak: clone ? 'clone' : undefined,
+					backgroundImage,
+				}}
+			>
+				{/* Wrap onto three unequal lines without relying on font metrics. */}
+				{[80, 60, 100, 72].map((width) => (
+					<span key={width} style={{display: 'inline-block', width}} />
+				))}
+			</span>
+		</div>
+	);
+};
+
 const conic = 'conic-gradient(black 50%, transparent 0deg)';
 const transparent = 'conic-gradient(transparent, transparent)';
 const GradientLayers = () => {
@@ -115,7 +125,7 @@ const GradientLayers = () => {
 			<AbsoluteFill style={{background: '#13244a'}}>
 				{frame === 9 ? (
 					<WrappedGradient
-						compact={false}
+						backgroundClip="padding-box"
 						backgroundImage={conic}
 						direction={null}
 						clone={false}
@@ -157,7 +167,7 @@ const GradientLayers = () => {
 				}}
 			>
 				{(['padding-box', 'content-box'] as const).map((backgroundClip) => (
-					<div
+					<section
 						key={backgroundClip}
 						style={{
 							backgroundClip,
@@ -188,19 +198,19 @@ const GradientLayers = () => {
 					}}
 				/>
 				<WrappedGradient
-					compact={false}
+					backgroundClip="content-box"
 					backgroundImage={'none, ' + conic}
 					direction={null}
 					clone={false}
 				/>
 				<WrappedGradient
-					compact
+					backgroundClip="border-box"
 					backgroundImage={transparent + ', ' + url}
 					direction={'inline'}
 					clone={false}
 				/>
 				<WrappedGradient
-					compact
+					backgroundClip="border-box"
 					backgroundImage={url + ', ' + transparent}
 					direction={'block'}
 					clone={false}
@@ -210,7 +220,7 @@ const GradientLayers = () => {
 	if (frame === 2)
 		return (
 			<AbsoluteFill style={{backgroundColor: '#13244a'}}>
-				<div
+				<section
 					style={{
 						width: 120,
 						height: 80,
@@ -221,19 +231,20 @@ const GradientLayers = () => {
 						backgroundImage: 'conic-gradient(#ffba35 25%, #162651 0deg)',
 					}}
 				/>
-				<div
+				<p
 					style={{
 						width: 120,
 						height: 80,
 						position: 'absolute',
 						left: 170,
+						margin: 0,
 						top: 50,
 						boxShadow: '8px 8px 0px #f24',
 						backgroundImage: 'conic-gradient(#ffba35 25%, #162651 0deg)',
 					}}
 				/>
 				<WrappedGradient
-					compact
+					backgroundClip="border-box"
 					backgroundImage={
 						transparent +
 						', linear-gradient(90deg, red 50%, transparent 50%), ' +
@@ -243,7 +254,7 @@ const GradientLayers = () => {
 					clone={false}
 				/>
 				<WrappedGradient
-					compact
+					backgroundClip="border-box"
 					backgroundImage={transparent + ', ' + url}
 					direction={null}
 					clone

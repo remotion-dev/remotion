@@ -314,3 +314,10 @@ export const getBackgroundImageRect = ({
 		height,
 	);
 };
+
+export const clipsToBoxes = (clips: string) =>
+	clips
+		.split(',')
+		.every((clip) =>
+			['border-box', 'padding-box', 'content-box'].includes(clip.trim()),
+		);

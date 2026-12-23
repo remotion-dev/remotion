@@ -1,6 +1,7 @@
 import {selectorFor} from '../get-element-selector';
 import type {InternalState} from '../internal-state';
 import {
+	clipsToBoxes,
 	resolveLengthPercentage,
 	splitAtTopLevel,
 } from './background-image-rect';
@@ -1936,9 +1937,9 @@ export const calculateTransforms = ({
 						(image) =>
 							/^(?:repeating-)?(?:linear|conic|radial)-gradient\(/.test(image),
 					))) &&
-			elementComputedStyle.backgroundClip
-				.split(',')
-				.every((clip) => clip.trim() === 'border-box') &&
+			(elementComputedStyle.backgroundImage === 'none'
+				? elementComputedStyle.backgroundClip === 'border-box'
+				: clipsToBoxes(elementComputedStyle.backgroundClip)) &&
 			elementComputedStyle.borderWidth === '0px'
 				? element.getClientRects()
 				: null,
