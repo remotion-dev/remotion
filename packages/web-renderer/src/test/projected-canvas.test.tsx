@@ -1,6 +1,9 @@
 import {expect, test} from 'vitest';
 import '../symbol-dispose';
-import {getProjectedCanvas} from '../drawing/get-projected-canvas';
+import {
+	getProjectedCanvas,
+	isClippedCanvasGroup,
+} from '../drawing/get-projected-canvas';
 import {hasHardImageEdges} from '../drawing/has-hard-image-edges';
 import type {NativeGrid} from './expect-native-pixels';
 import {expectNativePixels} from './expect-native-pixels';
@@ -189,4 +192,39 @@ test('keeps fractional source coordinates when projecting a fitted canvas', (t) 
 	canvas.height = 1;
 	canvas.width = 8193;
 	expect(project()).toBeNull();
+});
+
+test('uses layout resolution only for a curved corner or visible overlay', () => {
+	const host = document.createElement('div');
+	host.style.cssText =
+		'position:fixed;left:0;top:0;width:100px;height:80px;overflow:hidden';
+	const canvas = document.createElement('canvas');
+	canvas.style.cssText = 'display:block;width:100%;height:100%';
+	const overlay = document.createElement('div');
+	overlay.style.cssText = 'position:absolute;inset:0;background:red';
+	const visibility = new WeakMap<Element, string>();
+	visibility.set(canvas, 'visible');
+	host.append(canvas);
+	document.body.append(host);
+	const grouped = () =>
+		isClippedCanvasGroup(host, getComputedStyle(host), visibility);
+	try {
+		for (const radius of ['0%', '10px / 0%', '0px 5px / 5px 0px']) {
+			host.style.borderRadius = radius;
+			expect(grouped(), radius).toBe(false);
+		}
+
+		host.style.borderRadius = '0 10% 0 0';
+		expect(grouped()).toBe(true);
+		host.style.borderRadius = '0';
+		host.append(overlay);
+		visibility.set(overlay, 'collapse');
+		expect(grouped()).toBe(false);
+		visibility.set(overlay, 'visible');
+		expect(grouped()).toBe(true);
+		visibility.set(canvas, 'collapse');
+		expect(grouped()).toBe(false);
+	} finally {
+		host.remove();
+	}
 });

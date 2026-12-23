@@ -1,3 +1,4 @@
+import {parseBorderRadius} from './border-radius';
 import {
 	calculateObjectFit,
 	getVisibleOverflow,
@@ -151,7 +152,7 @@ export const isClippedCanvasGroup = (
 		style.overflow !== 'hidden' ||
 		style.padding !== '0px' ||
 		host.shadowRoot ||
-		visibility.get(canvas) === 'hidden'
+		visibility.get(canvas) !== 'visible'
 	)
 		return false;
 	const bitmap = getComputedStyle(canvas);
@@ -179,10 +180,20 @@ export const isClippedCanvasGroup = (
 	)
 		return false;
 	const overlay = canvas.nextElementSibling;
-	if (!overlay) return style.borderRadius !== '0px';
+	if (!overlay) {
+		const corners = parseBorderRadius({
+			borderRadius: style.borderRadius,
+			width: box.width,
+			height: box.height,
+		});
+		return Object.values(corners).some(
+			({horizontal, vertical}) => horizontal > 0 && vertical > 0,
+		);
+	}
+
 	const paint = getComputedStyle(overlay);
 	if (
-		visibility.get(overlay) === 'hidden' ||
+		visibility.get(overlay) !== 'visible' ||
 		paint.contentVisibility === 'hidden' ||
 		paint.clipPath !== 'none' ||
 		paint.transform !== 'none' ||
