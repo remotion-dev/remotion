@@ -52,6 +52,19 @@ export const projectEffectSequence = <T extends TSequence>(
 		typeof Internals.OptimisticEffects.getItems
 	> | null,
 ): T => {
+	const existing = Internals.OptimisticEffects.get(nodePath);
+	const hasPending =
+		existing?.operations.some(
+			(operation) =>
+				operation.status === 'queued' || operation.status === 'acknowledged',
+		) ?? false;
+	if (projectedItems === null && existing && !hasPending) {
+		// Keep the inspector aligned with `OptimisticEffects.projectEffects`, which returns the
+		// mounted copy's own effects whenever no optimistic operation is pending. Otherwise, a
+		// sibling copy sharing the same nodePath can overwrite the cached list after seeking.
+		return sequence;
+	}
+
 	const items =
 		projectedItems ??
 		Internals.OptimisticEffects.getItems(nodePath, sequence.effects);
