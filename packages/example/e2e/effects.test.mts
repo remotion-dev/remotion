@@ -272,6 +272,7 @@ test('cutting all effects with the Effects row before any edit selects the layer
 		const search = page.getByRole('textbox', {name: 'Search effects'});
 		await effectsRow.click();
 		await expect(search).toBeFocused();
+		// Wait out the double click interval, so that the second click is a single click
 		await page.waitForTimeout(600);
 		await effectsRow.click();
 		await expect(search).not.toBeFocused();
