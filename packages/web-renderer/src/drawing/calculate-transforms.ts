@@ -729,6 +729,14 @@ const composeTransforms = ({
 	let parentLayer: Element | null = null;
 	// A restarted walk still measures translations above the capture root.
 	const origin = offset && 'pendingX' in offset ? offset : null;
+	// A projected SVG carries viewport coordinates, so keep its grid offset
+	// in pending motion while skipping the translation already in that grid.
+	const absorbedRoot =
+		offset && 'absorbedRoot' in offset
+			? offset.absorbedRoot
+			: origin?.includesTranslation
+				? origin.root
+				: null;
 	let pendingX = origin ? (origin.pendingX ?? 0) : (offset?.x ?? 0);
 	let pendingY = origin ? (origin.pendingY ?? 0) : (offset?.y ?? 0);
 	for (let i = transforms.length - 1; i >= 0; i--) {
@@ -775,7 +783,7 @@ const composeTransforms = ({
 			// them through translation-only wrappers until the next snapped layer.
 			// A tilted plane already includes its translation in the cutout.
 			// An intermediate opacity layer only inherits the raster grid.
-			if (!origin?.includesTranslation || transform.element !== origin.root) {
+			if (transform.element !== absorbedRoot) {
 				pendingX += dx;
 				pendingY += dy;
 			}

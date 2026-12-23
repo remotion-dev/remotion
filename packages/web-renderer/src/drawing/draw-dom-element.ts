@@ -637,7 +637,7 @@ const drawReplacedElement = async ({
 	) {
 		const box = drawable.getBoundingClientRect();
 		if (projectedOrigin) {
-			const grid = projectedGridOffset(projectedOrigin);
+			const grid = projectedGridOffset(projectedOrigin, null);
 			snapOrigin = {left: box.left - grid.x, top: box.top - grid.y};
 		} else snapOrigin = box;
 	}

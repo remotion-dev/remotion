@@ -1,8 +1,12 @@
 import {expect, test} from 'vitest';
 import '../symbol-dispose';
+import {calculateTransforms} from '../drawing/calculate-transforms';
 import {getProjectedCanvas} from '../drawing/get-projected-canvas';
 import {hasHardImageEdges} from '../drawing/has-hard-image-edges';
-import {projectedGridOffset} from '../drawing/projected-grid-offset';
+import {
+	projectedGridOffset,
+	projectedSvgTranslation,
+} from '../drawing/projected-grid-offset';
 import type {NativeGrid} from './expect-native-pixels';
 import {expectNativePixels} from './expect-native-pixels';
 import {projectedGrid} from './fixtures/projected-grid';
@@ -97,7 +101,7 @@ test('keeps inherited motion separate from the fitted media grid across opacity 
 		pendingX: 0.375,
 		pendingY: -0.25,
 	};
-	expect(projectedGridOffset(origin)).toEqual({x: 0, y: 0.375});
+	expect(projectedGridOffset(origin, null)).toEqual({x: 0, y: 0.375});
 	expect(projectedGridOffset(origin, {x: 0.375, y: -0.25})).toEqual({
 		x: 0.375,
 		y: 0.125,
@@ -206,4 +210,42 @@ test('keeps fractional source coordinates when projecting a fitted canvas', (t) 
 	canvas.height = 1;
 	canvas.width = 8193;
 	expect(project()).toBeNull();
+});
+
+test('counts a projected root translation once when aligning its SVG', (t) => {
+	if (!/Chrome\/|Chromium\//.test(navigator.userAgent)) return t.skip();
+	const root = document.createElement('div');
+	root.style.cssText =
+		'position:fixed;left:8px;top:12px;translate:0.375px 0.25px';
+	const element = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+	element.style.cssText = 'display:block;width:24px;height:16px';
+	root.append(element);
+	document.body.append(root);
+	try {
+		const box = root.getBoundingClientRect();
+		const origin = {
+			root,
+			includesTranslation: true,
+			x: box.x,
+			y: box.y,
+			pendingX: null,
+			pendingY: null,
+		};
+		using plan = calculateTransforms({
+			layoutTranslation: projectedSvgTranslation(origin, {
+				x: 0,
+				y: 0,
+				scrollRoot: null,
+			}),
+			filterHandled: null,
+			textMeasurement: null,
+			element,
+			rootElement: root,
+			transformStyleCache: new WeakMap(),
+			isolated: false,
+		});
+		expect([plan.dimensions.x, plan.dimensions.y]).toEqual([8.375, 12.25]);
+	} finally {
+		root.remove();
+	}
 });
