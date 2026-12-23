@@ -80,6 +80,7 @@ test('routes effect mutations through the explicit remotion.new capability', asy
 				nodePathMutation: null,
 				callee: 'brightness',
 				importPath: '@remotion/effects/brightness',
+				hasUnlistedParams: false,
 				effectIndex: request.effectIndex,
 				props: {},
 			});

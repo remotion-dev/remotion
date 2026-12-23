@@ -14,6 +14,7 @@ import { createFileActions } from "../code-editor/actions";
 import { createCompositionActions } from "../compositions/actions";
 import type { CompositionInfo } from "../compositions/compositions";
 import { createLayerActions } from "../layers/actions";
+import { createClipboardActions } from "../layers/clipboard-actions";
 import { createEffectActions } from "../layers/effect-actions";
 import type { ResolvedLayer } from "../layers/layers";
 import { createPlaybackActions } from "../playback/actions";
@@ -237,6 +238,7 @@ export const useEditorActions = ({
       ...createFileActions(core),
       ...createLayerActions(core),
       ...createEffectActions(core),
+      ...createClipboardActions(core),
       ...createKeyframeActions(core),
       ...createCompositionActions(core),
       ...createPlaybackActions(core),

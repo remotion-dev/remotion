@@ -391,6 +391,8 @@ export type SourceKeyframeUpdate = {
 		| KeyframeOperation
 		| {
 				type: 'paste';
+				/** Whether the prop takes a frame callback. By default, it does if `callbackFrames` are passed. */
+				isCallback?: boolean;
 				callbackFrames: readonly number[] | null;
 				keyframes: {displayFrame: number; value: unknown}[];
 				keyframeDisplayOffset: number;
@@ -426,6 +428,7 @@ export const getKeyframeUpdatesForAddRequest = (
 				key: points[0].key,
 				operation: {
 					type: 'paste',
+					isCallback: paste.isCallback,
 					callbackFrames: frames,
 					keyframeDisplayOffset: paste.keyframeDisplayOffset,
 					keyframePlaybackRate: paste.keyframePlaybackRate,
@@ -2434,7 +2437,8 @@ export const updateSequenceKeyframesAst = ({
 		if (
 			update.operation.type === 'paste' &&
 			(callback !== null || introduceCallback) !==
-				Array.isArray(update.operation.callbackFrames)
+				(update.operation.isCallback ??
+					Array.isArray(update.operation.callbackFrames))
 		) {
 			throw new Error(
 				'The keyframe syntax changed before the paste could be applied',

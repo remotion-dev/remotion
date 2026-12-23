@@ -308,6 +308,7 @@ test('optimisticDeleteEffectKeyframe removes the matching keyframe on the target
 				effectIndex: 0,
 				callee: 'tint',
 				importPath: null,
+				hasUnlistedParams: false,
 				props: {
 					amount: {
 						status: 'keyframed',
@@ -367,6 +368,7 @@ test('optimisticDeleteEffectKeyframe converts the last keyframe on the target ef
 				effectIndex: 0,
 				callee: 'tint',
 				importPath: null,
+				hasUnlistedParams: false,
 				props: {
 					amount: {
 						status: 'keyframed',
@@ -441,6 +443,7 @@ test('optimisticDeleteEffectKeyframes deletes multiple keyframes in one pass', (
 				effectIndex: 0,
 				callee: 'tint',
 				importPath: null,
+				hasUnlistedParams: false,
 				props: {
 					amount: {
 						status: 'keyframed',
@@ -502,6 +505,7 @@ test('optimisticDeleteEffectKeyframes uses the playhead value when deleting all 
 				effectIndex: 0,
 				callee: 'tint',
 				importPath: null,
+				hasUnlistedParams: false,
 				props: {
 					amount: {
 						status: 'keyframed',

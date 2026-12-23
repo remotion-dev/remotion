@@ -432,6 +432,7 @@ export const createOptimisticEffectPropUpdate = ({
 						canUpdate: true,
 						callee: item.definition.label,
 						importPath: null,
+						hasUnlistedParams: false,
 						effectIndex,
 						props,
 					},
