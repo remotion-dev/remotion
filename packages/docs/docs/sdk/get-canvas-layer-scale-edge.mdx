@@ -27,7 +27,7 @@ const edge = getCanvasLayerScaleEdge({
   ],
   edge: 'right',
 });
-// {axis: 'x', cursor: 'ew-resize', start: {x: 300, y: 100}, end: {x: 300, y: 200}, extent: 200, normal: {x: 1, y: 0}}
+// {axis: 'x', start: {x: 300, y: 100}, end: {x: 300, y: 200}, extent: 200, normal: {x: 1, y: 0}}
 ```
 
 ## Parameters
@@ -52,10 +52,6 @@ An object with the following properties, or `null` if the outline has no area.
 
 `'x'` for the left and right edge, which change the horizontal scale, and `'y'` for the top and bottom edge.
 
-### cursor
-
-A CSS `cursor` that points along the direction of the scale, for example `'ew-resize'`.
-
 ### start
 
 The first point of the edge, in the order of [`points`](#points).
@@ -70,7 +66,7 @@ The distance between the middle of the edge and the middle of the opposite edge.
 
 ### normal
 
-The direction away from the opposite edge, with a length of 1. Only movement of the pointer in this direction changes the scale.
+The direction away from the opposite edge, with a length of 1. Only movement of the pointer in this direction changes the scale. Choose the cursor of the edge from it, as the example of [`startCanvasLayerScaleDrag()`](/docs/sdk/start-canvas-layer-scale-drag) does.
 
 ## Compatibility
 

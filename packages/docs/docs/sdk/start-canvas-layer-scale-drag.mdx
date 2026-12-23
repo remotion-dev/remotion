@@ -18,7 +18,7 @@ _Experimental API_: This package is not stable. Its public API may change withou
 
 :::
 
-This component draws the four edges of every selected layer that can be scaled. It goes into an element that covers the `<Player>` exactly, next to a `<Canvas>` that selects the layers.
+This component draws the four edges of every selected layer that can be scaled, or whose [prop status](/docs/sdk/get-canvas-layer-scale#reasons) is not known yet. It goes into an element that covers the `<Player>` exactly, next to a `<Canvas>` that selects the layers.
 
 ```tsx twoslash title="LayerScaleEdges.tsx"
 // @moduleResolution: bundler
@@ -40,6 +40,12 @@ import {
 
 const noCrop = {left: 0, right: 0, top: 0, bottom: 0};
 const edges: CanvasOutlineEdge[] = ['top', 'right', 'bottom', 'left'];
+
+// A resize cursor along the direction of the scale
+const getCursor = ({x, y}: {x: number; y: number}) => {
+  const eighths = Math.round(Math.atan2(y, x) / (Math.PI / 4));
+  return ['ew-resize', 'nwse-resize', 'ns-resize', 'nesw-resize'][((eighths % 4) + 4) % 4];
+};
 
 // Outside of the component, so that it is the same function on every render
 const getTargets = ({targets}: {targets: readonly CanvasOutlineLayoutTarget[]}) => {
@@ -106,7 +112,13 @@ export const LayerScaleEdges: React.FC<{
     <svg style={{position: 'absolute', inset: 0, width: '100%', height: '100%', overflow: 'visible', pointerEvents: 'none'}}>
       {outlines.flatMap((outline) => {
         const target = targetsByKey.get(outline.key);
-        if (!target?.selected || getScale([target]).layers.length === 0) {
+        if (!target?.selected) {
+          return [];
+        }
+
+        // A status that is not known yet can arrive without a new render. The press reads it again.
+        const [reason] = getScale([target]).reasons;
+        if (reason !== null && reason !== 'status-unknown') {
           return [];
         }
 
@@ -157,7 +169,7 @@ export const LayerScaleEdges: React.FC<{
               strokeWidth={8}
               strokeOpacity={0.5}
               onPointerDown={onPointerDown}
-              style={{cursor: edge.cursor, pointerEvents: 'stroke', touchAction: 'none'}}
+              style={{cursor: getCursor(edge.normal), pointerEvents: 'stroke', touchAction: 'none'}}
             />
           );
         });
@@ -213,7 +225,7 @@ Called with `{mode}` when the pressed layer should be selected. `mode` is `'repl
 
 ### getScale
 
-Returns where the layers start, as the return value of [`getCanvasLayerScale()`](/docs/sdk/get-canvas-layer-scale), or `null` to not start a drag. The argument is `'pressed'` if only the pressed layer is scaled, or `'selected'` for all selected layers.
+Returns where the layers start, as the return value of [`getCanvasLayerScale()`](/docs/sdk/get-canvas-layer-scale), or `null` to not start a drag. The argument is `'pressed'` if only the pressed layer is scaled, or `'selected'` for all selected layers. Its type is exported as `CanvasLayerScaledLayers`.
 
 It is called at most once, after [`onSelect()`](#onselect) if the press selects the layer. If your application has input that is not saved yet, this is the place to save it. No drag starts if no layer can be scaled.
 

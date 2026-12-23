@@ -14,13 +14,13 @@ _Experimental API_: This package is not stable. Its public API may change withou
 
 :::
 
-This example checks whether the edges of a layer should be shown:
+This example checks whether the edges of a layer should be shown. A layer whose prop status is not known yet keeps its edges, because the status can arrive without a new render. The press calls the function again, and no drag starts while the status is still not known.
 
-```ts twoslash title="can-scale-layer.ts"
+```ts twoslash title="show-scale-edges.ts"
 // @moduleResolution: bundler
 import {getCanvasLayerScale, type EditorLayer, type EditorSequencePropStatusResolver} from '@remotion/sdk';
 
-export const canScaleLayer = ({
+export const showScaleEdges = ({
   layer,
   playhead,
   getSequencePropStatuses,
@@ -36,7 +36,7 @@ export const canScaleLayer = ({
     getOptimisticValues: null,
     getLinked: null,
   });
-  return reasons[0] === null;
+  return reasons[0] === null || reasons[0] === 'status-unknown';
 };
 ```
 
