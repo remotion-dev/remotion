@@ -23,11 +23,11 @@ export const cutSelection = async (controller: EditorController, project: Codemo
   const cut = getTimelineCut({
     selectedItems: controller.selection.getSnapshot().selectedItems,
     layers: controller.layers.getSnapshot(),
-    getSourceStatus: ({nodePathInfo, keys}) => {
+    getSourceStatus: ({nodePathInfo, keys, effectKeys}) => {
       const {absolutePath, nodePath} = nodePathInfo.sequenceSubscriptionKey;
       try {
         return {
-          ...getNodeProps({project, node: {filePath: absolutePath, nodePath}, keys}),
+          ...getNodeProps({project, node: {filePath: absolutePath, nodePath}, keys, effectKeys}),
           effectSchemas: null,
         };
       } catch {

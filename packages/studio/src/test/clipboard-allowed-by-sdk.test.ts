@@ -149,11 +149,13 @@ const layerKeys = ['style.opacity', 'style.rotate', 'playbackRate', 'size'];
 const readNode = (
 	project: CodemodProject,
 	nodePathInfo: SequenceNodePathInfo,
+	effectKeys?: string[][],
 ) =>
 	getNodeProps({
 		project,
 		node: {filePath, nodePath: nodePathInfo.sequenceSubscriptionKey.nodePath},
 		keys: layerKeys,
+		effectKeys,
 	});
 
 const getEffectsOf = (
@@ -218,10 +220,12 @@ const getSource = (
 		layers,
 		getSourceStatus: ({
 			nodePathInfo,
+			effectKeys,
 		}: {
 			nodePathInfo: SequenceNodePathInfo;
+			effectKeys: string[][] | undefined;
 		}) => ({
-			...readNode(project, nodePathInfo),
+			...readNode(project, nodePathInfo, effectKeys),
 			effectSchemas: null,
 		}),
 	};
@@ -837,3 +841,108 @@ test('the codemods accept every copy and paste of keyframes and easings that the
 		expect(occurrences.get(name) ?? 0, name).toBeGreaterThan(0);
 	}
 }, 60_000);
+
+test('a param is refused at the same places, whether it is written or not', () => {
+	const inComponent = (element: string) =>
+		`export const Target: React.FC<{rest: object}> = ({rest}) => ${element};`;
+	type Reasons = Record<
+		'keyframes' | 'keyframed' | 'static',
+		'not-editable' | null
+	>;
+	const all: Reasons = {keyframes: null, keyframed: null, static: null};
+	const none: Reasons = {
+		keyframes: 'not-editable',
+		keyframed: 'not-editable',
+		static: 'not-editable',
+	};
+	const places: [string, (solid: string) => string, Reasons][] = [
+		['component', inComponent, all],
+		[
+			'parent with an offset',
+			(solid) => inComponent(`<Sequence from={10}>${solid}</Sequence>`),
+			all,
+		],
+		[
+			'outside of a component',
+			(solid) => `export const target = ${solid};`,
+			{...none, static: null},
+		],
+		[
+			'looping parent',
+			(solid) => inComponent(`<Video loop>${solid}</Video>`),
+			{...all, keyframes: 'not-editable'},
+		],
+		[
+			'parent with a spread',
+			(solid) => inComponent(`<Sequence {...rest}>${solid}</Sequence>`),
+			none,
+		],
+	];
+	for (const [name, place, expected] of places) {
+		for (const params of ['{}', '{amount: 2}']) {
+			const project = {
+				rootDir: '/',
+				files: {
+					[filePath]: `import {interpolate, Sequence, Solid, useCurrentFrame} from 'remotion';
+import {brightness} from '@remotion/effects/brightness';
+
+export const Source: React.FC = () => {
+	const frame = useCurrentFrame();
+	return (
+		<Solid
+			effects={[
+				brightness({amount: ${printKeyframes(['1', '4'])}}),
+				brightness({amount: 3}),
+			]}
+		/>
+	);
+};
+
+${place(`<Solid effects={[brightness(${params})]} />`)}
+`,
+				},
+			};
+			const source = getSource(project);
+			const [from, onto] = source.layers.map(({nodePathInfo}) => nodePathInfo!);
+			const rowInfo = {...from, auxiliaryKeys: ['effects', '0', 'amount']};
+			const getProp = (
+				nodePathInfo: SequenceNodePathInfo,
+				i: number,
+			): EditorSelectionItem => ({
+				type: 'sequence-effect-prop',
+				nodePathInfo,
+				i,
+				key: 'amount',
+			});
+			const reasons = Object.entries({
+				keyframes: [0, 20].map(
+					(frame): EditorSelectionItem => ({
+						type: 'keyframe',
+						nodePathInfo: rowInfo,
+						frame,
+					}),
+				),
+				keyframed: [getProp(from, 0)],
+				static: [getProp(from, 1)],
+			}).map(([kind, selectedItems]) => {
+				const copy = getTimelineCopy({...source, selectedItems});
+				if (!copy.canCopy) throw new Error(`Cannot copy ${kind}`);
+				const paste = getTimelinePaste({
+					...source,
+					text: copy.text,
+					html: '',
+					selectedItems: [getProp(onto, 0)],
+					playheadFrame: 0,
+				});
+				if (!paste.canPaste) return [kind, paste.reason];
+				expect(applyPaste(project, paste).files[filePath]).not.toBe(
+					project.files[filePath],
+				);
+				return [kind, null];
+			});
+			expect(Object.fromEntries(reasons), `${name}, ${params}`).toEqual(
+				expected,
+			);
+		}
+	}
+});

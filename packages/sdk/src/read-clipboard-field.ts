@@ -5,7 +5,7 @@ import {
 	readClipboardSource,
 	type ClipboardSource,
 } from './clipboard-source-status';
-import {getUnwrittenParamStatus} from './effect-prop-clipboard';
+import {readUnwrittenParamStatus} from './effect-prop-clipboard';
 import type {
 	EditorLayer,
 	SequenceNodePathInfo,
@@ -58,17 +58,29 @@ export const readClipboardField = (
 		return null;
 	}
 
+	const {fieldKey} = field;
+	const unwritten = effect.props[fieldKey]
+		? null
+		: readUnwrittenParamStatus({
+				source,
+				layer,
+				nodePathInfo: selection.nodePathInfo,
+				effect,
+				effectSchemas,
+				key: fieldKey,
+			});
+	const propStatus = getEditorPropStatuses({
+		props: unwritten ? {[fieldKey]: unwritten} : effect.props,
+		videoConfig:
+			selection.nodePathInfo.sequenceSubscriptionKey.videoConfigValues,
+		includeCallbackKeyframes: false,
+	})[fieldKey];
 	return {
 		layer,
 		nodePathInfo,
 		schema,
 		propStatus: withKeyframeTiming(
-			getEditorPropStatuses({
-				props: effect.props,
-				videoConfig:
-					selection.nodePathInfo.sequenceSubscriptionKey.videoConfigValues,
-				includeCallbackKeyframes: false,
-			})[field.fieldKey] ?? getUnwrittenParamStatus(effect, effectSchemas),
+			propStatus ?? null,
 			getLayerKeyframeTiming(sequence),
 		),
 	};

@@ -1104,6 +1104,49 @@ test('pasting an easing targets every selected easing and names why there is non
 		);
 	}
 
+	// The last known status of an effect that has no import path. Keyframes are
+	// not pasted onto it, and the effect is not copied, until the layer is known.
+	const lastKnown = {
+		...onlyEffectsKnown,
+		getSourceStatus: () => ({
+			...onlyEffectsKnown.getSourceStatus(),
+			effects: [{...input.propStatuses[key].effects[0], importPath: null}],
+		}),
+	};
+	const pasteLastKnown = (
+		payload: unknown,
+		selectedItems: EditorSelectionItem[],
+	) =>
+		getTimelinePaste({
+			...lastKnown,
+			text: JSON.stringify(payload),
+			html: '',
+			selectedItems,
+			playheadFrame: 0,
+		});
+	expect(
+		getTimelineCopy({...lastKnown, selectedItems: [select(effectPath, 0)]}),
+	).toMatchObject({canCopy: true, type: 'easing'});
+	expect(
+		getTimelineCopy({...lastKnown, selectedItems: [keyframe]}),
+	).toMatchObject({canCopy: true, type: 'keyframes'});
+	expect(pasteLastKnown(input.payload, [select(effectPath, 0)])).toMatchObject({
+		canPaste: true,
+		changes: [{key: 'amount'}],
+	});
+	expect(pasteLastKnown(copyItems(keyframe), [keyframe])).toMatchObject({
+		type: 'keyframes',
+		reason: 'source-unknown',
+	});
+	expect(
+		getTimelineCopy({
+			...lastKnown,
+			selectedItems: [
+				{type: 'sequence-effect', nodePathInfo: effectPath, i: 0},
+			],
+		}),
+	).toMatchObject({type: 'effects', reason: 'source-unknown'});
+
 	// The key of the source changes with the effects, the selection keeps its key.
 	const outdated: SequenceNodePathInfo = {
 		...layerPath,

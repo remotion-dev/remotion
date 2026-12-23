@@ -45,11 +45,11 @@ import {getNodeProps, type CodemodProject} from '@remotion/codemods';
 import type {SequenceNodePathInfo} from '@remotion/sdk';
 
 export const createGetSourceStatus = (project: CodemodProject) => {
-  return ({nodePathInfo, keys}: {nodePathInfo: SequenceNodePathInfo; keys: string[]}) => {
+  return ({nodePathInfo, keys, effectKeys}: {nodePathInfo: SequenceNodePathInfo; keys: string[]; effectKeys?: string[][]}) => {
     const {absolutePath, nodePath} = nodePathInfo.sequenceSubscriptionKey;
     try {
       return {
-        ...getNodeProps({project, node: {filePath: absolutePath, nodePath}, keys}),
+        ...getNodeProps({project, node: {filePath: absolutePath, nodePath}, keys, effectKeys}),
         effectSchemas: null,
       };
     } catch {
@@ -69,9 +69,9 @@ import type {CodemodProject} from '@remotion/codemods';
 import type {SequenceNodePathInfo} from '@remotion/sdk';
 import {getNodeProps} from '@remotion/codemods';
 const createGetSourceStatus = (project: CodemodProject) => {
-  return ({nodePathInfo, keys}: {nodePathInfo: SequenceNodePathInfo; keys: string[]}) => {
+  return ({nodePathInfo, keys, effectKeys}: {nodePathInfo: SequenceNodePathInfo; keys: string[]; effectKeys?: string[][]}) => {
     const {absolutePath, nodePath} = nodePathInfo.sequenceSubscriptionKey;
-    return {...getNodeProps({project, node: {filePath: absolutePath, nodePath}, keys}), effectSchemas: null};
+    return {...getNodeProps({project, node: {filePath: absolutePath, nodePath}, keys, effectKeys}), effectSchemas: null};
   };
 };
 // ---cut---
@@ -132,9 +132,9 @@ import type {CodemodProject} from '@remotion/codemods';
 import {getNodeProps} from '@remotion/codemods';
 import type {SequenceNodePathInfo} from '@remotion/sdk';
 const createGetSourceStatus = (project: CodemodProject) => {
-  return ({nodePathInfo, keys}: {nodePathInfo: SequenceNodePathInfo; keys: string[]}) => {
+  return ({nodePathInfo, keys, effectKeys}: {nodePathInfo: SequenceNodePathInfo; keys: string[]; effectKeys?: string[][]}) => {
     const {absolutePath, nodePath} = nodePathInfo.sequenceSubscriptionKey;
-    return {...getNodeProps({project, node: {filePath: absolutePath, nodePath}, keys}), effectSchemas: null};
+    return {...getNodeProps({project, node: {filePath: absolutePath, nodePath}, keys, effectKeys}), effectSchemas: null};
   };
 };
 // ---cut---

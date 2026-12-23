@@ -452,6 +452,23 @@ test("keyframes are pasted onto effects of several layers although the first one
   expect(project.file().match(/= useCurrentFrame\(\)/g)?.length).toBe(2);
 });
 
+test("keyframes are refused outside of a component, also for a param that is not written", async () => {
+  const project = openProject(
+    `${source}
+export const outside = <Solid name="Outside" effects={[brightness({})]} />;
+`,
+  );
+  await project.actions.copyItems([project.effectProp("A", 2)]);
+  expect(
+    await project.actions.pasteOntoItems(
+      [project.effect("Outside", 0)],
+      clipboard,
+    ),
+  ).toBe(false);
+  expect(project.edits()).toBe(0);
+  expect(project.notices.at(-1)).not.toContain("Error");
+});
+
 const animatedSource = `import {Easing, Solid, interpolate, useCurrentFrame} from 'remotion';
 import {brightness} from '@remotion/effects/brightness';
 

@@ -23,11 +23,11 @@ export const copySelection = (controller: EditorController, project: CodemodProj
   return getTimelineCopy({
     selectedItems: controller.selection.getSnapshot().selectedItems,
     layers: controller.layers.getSnapshot(),
-    getSourceStatus: ({nodePathInfo, keys}) => {
+    getSourceStatus: ({nodePathInfo, keys, effectKeys}) => {
       const {absolutePath, nodePath} = nodePathInfo.sequenceSubscriptionKey;
       try {
         return {
-          ...getNodeProps({project, node: {filePath: absolutePath, nodePath}, keys}),
+          ...getNodeProps({project, node: {filePath: absolutePath, nodePath}, keys, effectKeys}),
           effectSchemas: null,
         };
       } catch {
@@ -60,7 +60,7 @@ The layers of the timeline, as returned by [`controller.layers.getSnapshot()`](/
 
 ### getSourceStatus
 
-A function that returns how a layer is written in the source code. It is called with an object: `nodePathInfo` identifies the JSX element, `sequence` is the mounted sequence or `null` if `layers` does not contain the layer, and `keys` are the names of the props to pass to [`getNodeProps()`](/docs/codemods/get-node-props).
+A function that returns how a layer is written in the source code. It is called with an object: `nodePathInfo` identifies the JSX element, `sequence` is the mounted sequence or `null` if `layers` does not contain the layer, and `keys` and `effectKeys` are the options of the same name to pass to [`getNodeProps()`](/docs/codemods/get-node-props). `effectKeys` is `undefined` unless a parameter is read that is not written in the source code.
 
 Return `null` if the source is not known yet, for example while the layer is being saved. Return `{canUpdate: false}` if it is known that the layer cannot be edited. Otherwise, return an object with these properties:
 

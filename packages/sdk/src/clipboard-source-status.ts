@@ -44,6 +44,11 @@ export type ClipboardSource = {
 		readonly sequence: TSequence | null;
 		/** The names of the props that are read, none for effects. */
 		readonly keys: string[];
+		/**
+		 * The params to read by effect position, also if they are not written.
+		 * `undefined` to read the params that are written.
+		 */
+		readonly effectKeys: string[][] | undefined;
 	}) => ClipboardSourceStatus | null;
 };
 
@@ -64,6 +69,7 @@ export const readClipboardSource = (
 		nodePathInfo,
 		sequence: getClipboardLayer(source, nodePathInfo)?.sequence ?? null,
 		keys,
+		effectKeys: undefined,
 	});
 
 export const findClipboardEffect = (
@@ -91,9 +97,15 @@ export const isClipboardSourceUnknown = (
 				? field.effectIndex
 				: null;
 	if (effectIndex !== null) {
+		const effect = findClipboardEffect(status, effectIndex);
+		if (effect === null) {
+			return status.props === null || status.effects[effectIndex] === null;
+		}
+
+		// Such an effect is only the last known one until the layer is known.
+		// Its keyframes and easings can still be read.
 		return (
-			findClipboardEffect(status, effectIndex) === null &&
-			(status.props === null || status.effects[effectIndex] === null)
+			status.props === null && effect.canUpdate && effect.importPath === null
 		);
 	}
 

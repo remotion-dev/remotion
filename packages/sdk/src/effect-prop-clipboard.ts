@@ -2,7 +2,7 @@ import type {EffectPropClipboardData} from '@remotion/studio-shared';
 import {
 	Internals,
 	type CanUpdateEffectPropsResponse,
-	type CanUpdateSequencePropStatusStatic,
+	type CanUpdateSequencePropSource,
 	type InteractivitySchema,
 } from 'remotion';
 import {
@@ -17,6 +17,10 @@ import {
 	type ClipboardSource,
 } from './clipboard-source-status';
 import {makeTargetKey} from './effects-clipboard';
+import type {
+	EditorLayer,
+	SequenceNodePathInfo,
+} from './get-timeline-sequence-sort-key';
 import {getEditorPropStatuses} from './prop-statuses';
 import type {EditorSelectionItem} from './selection';
 import {propStatusToClipboardParam} from './sequence-prop-clipboard';
@@ -28,18 +32,41 @@ type EffectPropChange = Extract<
 	{canPaste: true}
 >['changes'][number];
 
-// `getNodeProps()` only lists the params that are written in the source.
-export const getUnwrittenParamStatus = (
-	effect: Extract<CanUpdateEffectPropsResponse, {canUpdate: true}>,
-	effectSchemas: readonly InteractivitySchema[] | null,
-): CanUpdateSequencePropStatusStatic | null =>
-	effect.hasUnlistedParams || effectSchemas !== null
-		? null
-		: {
-				status: 'static',
-				codeValue: undefined,
-				keyframeDisplayOffsetAdjustment: null,
-			};
+/** By default, `getNodeProps()` only lists the params that are written in the source. */
+export const readUnwrittenParamStatus = ({
+	source,
+	layer: {sequence},
+	nodePathInfo,
+	effect,
+	effectSchemas,
+	key,
+}: {
+	readonly source: ClipboardSource;
+	readonly layer: EditorLayer;
+	readonly nodePathInfo: SequenceNodePathInfo;
+	readonly effect: Extract<CanUpdateEffectPropsResponse, {canUpdate: true}>;
+	readonly effectSchemas: readonly InteractivitySchema[] | null;
+	readonly key: string;
+}): CanUpdateSequencePropSource | null => {
+	const {effectIndex, hasUnlistedParams} = effect;
+	if (hasUnlistedParams || effectSchemas !== null) {
+		return null;
+	}
+
+	const effectKeys: string[][] = new Array(effectIndex + 1).fill([]);
+	effectKeys[effectIndex] = [key];
+	const listed = findClipboardEffect(
+		source.getSourceStatus({nodePathInfo, sequence, keys: [], effectKeys}),
+		effectIndex,
+	);
+	return (
+		(listed?.canUpdate ? listed.props[key] : null) ?? {
+			status: 'static',
+			codeValue: undefined,
+			keyframeDisplayOffsetAdjustment: null,
+		}
+	);
+};
 
 export const getEffectPropClipboardData = (
 	source: ClipboardSource,
@@ -136,7 +163,15 @@ const getChange = (
 	}
 
 	const propStatus =
-		effect.props[key] ?? getUnwrittenParamStatus(effect, effectSchemas);
+		effect.props[key] ??
+		readUnwrittenParamStatus({
+			source,
+			layer,
+			nodePathInfo: selection.nodePathInfo,
+			effect,
+			effectSchemas,
+			key,
+		});
 	if (propStatus === null) {
 		return 'not-editable';
 	}
