@@ -1044,6 +1044,25 @@ export const drawElement = async ({
 		);
 	}
 
+	// Blink snaps the overflow edge in layout space, as it does the fill.
+	// Keep fractional transforms and scroll offsets outside that rounding.
+	if (
+		computedStyle.overflow === 'hidden' &&
+		computedStyle.borderRadius !== '0px' &&
+		!hasCssTransform &&
+		scale === 1 &&
+		!matchCanvas &&
+		/Chrome\/|Chromium\//.test(navigator.userAgent) &&
+		![
+			overflowRect.left,
+			overflowRect.top,
+			overflowRect.right,
+			overflowRect.bottom,
+		].every(Number.isInteger)
+	) {
+		overflowRect = snapGradientBox(overflowRect);
+	}
+
 	const applyOverflow = () =>
 		setOverflow({
 			overflowClips: internalState.overflowClips,
