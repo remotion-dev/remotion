@@ -1,4 +1,4 @@
-const { BUILD_DIR } = require("./build-dir.mjs");
+import { BUILD_DIR } from "./build-dir.mjs";
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
@@ -13,4 +13,4 @@ const nextConfig = {
 	},
 };
 
-module.exports = nextConfig;
+export default nextConfig;

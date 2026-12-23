@@ -310,6 +310,8 @@ export const compareNativePixels = async (reference: Blob, actual: Blob) => {
 	}
 
 	return {
+		width,
+		height,
 		mismatchedPixels,
 		maxChannelDelta,
 		firstMismatch,

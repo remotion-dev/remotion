@@ -27,6 +27,7 @@ export type AssetPreviewMetadata = BaseMetadata & {
 export const getAssetPreviewCompositionId = (asset: string) => `asset:${asset}`;
 
 export type CanvasContent =
+	| {type: 'settings'}
 	| {
 			type: 'composition';
 			compositionId: string;

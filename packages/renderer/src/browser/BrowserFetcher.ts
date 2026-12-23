@@ -107,10 +107,7 @@ export const getExpectedVersion = ({
 		return version;
 	}
 
-	// Remotion-patched builds get their own cache marker so an existing stock or
-	// older patched download of the same Chromium version is replaced once.
-	// Remotion builds include the v3 shared-memory patch; Google's CDN builds
-	// are stock Chromium.
+	// Remotion builds can use a separate cache marker when a release is rebuilt.
 	const downloadUrl = getChromeDownloadUrl({
 		platform,
 		version: null,
@@ -173,8 +170,7 @@ export const downloadBrowser = async ({
 }): Promise<BrowserFetcherRevisionInfo | undefined> => {
 	const platform = getPlatform();
 	const downloadURL = getChromeDownloadUrl({platform, version, chromeMode});
-	// remotion.media URLs carry a ?clear query string, and "?" is not a valid
-	// file name character on Windows.
+	// A query string can contain characters that are invalid in Windows file names.
 	const fileName = downloadURL.split('/').pop()?.split('?')[0];
 	if (!fileName) {
 		throw new Error(`A malformed download URL was found: ${downloadURL}.`);

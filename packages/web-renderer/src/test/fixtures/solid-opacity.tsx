@@ -1,4 +1,5 @@
 import {AbsoluteFill, useCurrentFrame} from 'remotion';
+import {ScaledOpacityPanel} from './scaled-opacity';
 
 const colors = [
 	'blue',
@@ -248,7 +249,7 @@ const translatedBox = {
 export const translatedOpacity = {
 	id: 'translated-opacity',
 	width: 416,
-	height: 48,
+	height: 148,
 	fps: 30,
 	durationInFrames: 1,
 	component: () => (
@@ -298,6 +299,17 @@ export const translatedOpacity = {
 					</div>
 				),
 			)}
+			<div
+				style={{
+					position: 'absolute',
+					left: 0,
+					top: 48,
+					width: 160,
+					height: 100,
+				}}
+			>
+				<ScaledOpacityPanel blur={false} />
+			</div>
 		</AbsoluteFill>
 	),
 } as const;

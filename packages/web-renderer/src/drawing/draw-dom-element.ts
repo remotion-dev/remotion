@@ -50,15 +50,25 @@ const getReadableImageError = (
 };
 
 export const drawImageThroughReadbackCanvas = ({
+	preserveOrigin,
 	drawable,
 	fitted,
 	context,
 }: {
+	preserveOrigin: boolean | null;
 	drawable: HTMLImageElement | OffscreenCanvas;
 	fitted: ReturnType<typeof fitSvgIntoItsContainer>;
 	context: OffscreenCanvasRenderingContext2D;
 }) => {
 	const {width, height} = context.canvas;
+	if (
+		context.globalCompositeOperation !== 'source-over' ||
+		width <= 0 ||
+		height <= 0
+	) {
+		return false;
+	}
+
 	const transform = context.getTransform();
 	let left = 0;
 	let top = 0;
@@ -110,12 +120,14 @@ export const drawImageThroughReadbackCanvas = ({
 		}
 	}
 
-	const scratchWidth = right - left;
-	const scratchHeight = bottom - top;
+	if (right <= left || bottom <= top) return true;
+
+	// WebKit samples conic gradients relative to the lower left of the canvas.
+	// Retain that origin in the scratch surface, copying only the affected box.
+	const originX = preserveOrigin ? 0 : left;
+	const scratchWidth = right - originX;
+	const scratchHeight = (preserveOrigin ? height : bottom) - top;
 	if (
-		context.globalCompositeOperation !== 'source-over' ||
-		width <= 0 ||
-		height <= 0 ||
 		scratchWidth > 16384 ||
 		scratchHeight > 16384 ||
 		scratchWidth * scratchHeight > 16 * 1024 ** 2
@@ -123,7 +135,6 @@ export const drawImageThroughReadbackCanvas = ({
 		return false;
 	}
 
-	if (scratchWidth <= 0 || scratchHeight <= 0) return true;
 	const scratch = new OffscreenCanvas(scratchWidth, scratchHeight);
 	try {
 		const readbackContext = scratch.getContext('2d', {
@@ -135,19 +146,19 @@ export const drawImageThroughReadbackCanvas = ({
 			context.canvas,
 			left,
 			top,
-			scratchWidth,
-			scratchHeight,
+			right - left,
+			bottom - top,
+			left - originX,
 			0,
-			0,
-			scratchWidth,
-			scratchHeight,
+			right - left,
+			bottom - top,
 		);
 		readbackContext.setTransform(
 			transform.a,
 			transform.b,
 			transform.c,
 			transform.d,
-			transform.e - left,
+			transform.e - originX,
 			transform.f - top,
 		);
 		readbackContext.globalAlpha = context.globalAlpha;
@@ -167,13 +178,13 @@ export const drawImageThroughReadbackCanvas = ({
 		try {
 			context.resetTransform();
 			const copyBounds = new Path2D();
-			copyBounds.rect(left, top, scratchWidth, scratchHeight);
+			copyBounds.rect(left, top, right - left, bottom - top);
 			context.clip(copyBounds);
 			context.globalCompositeOperation = 'copy';
 			context.globalAlpha = 1;
 			context.filter = 'none';
 			context.shadowColor = 'transparent';
-			context.drawImage(scratch, left, top);
+			context.drawImage(scratch, originX, top);
 		} finally {
 			context.restore();
 		}
@@ -209,6 +220,7 @@ const drawSvg = ({
 	if (
 		readback &&
 		drawImageThroughReadbackCanvas({
+			preserveOrigin: null,
 			drawable,
 			fitted,
 			context: contextToDraw,
@@ -507,6 +519,7 @@ const drawReplacedElement = async ({
 	fittedLayout,
 	parentZoom,
 	imageCropBuffer,
+	layerTranslation,
 	drawable,
 	dimensions: borderBox,
 	snapLayoutBox,
@@ -517,6 +530,7 @@ const drawReplacedElement = async ({
 	fittedLayout: DOMRect | null;
 	parentZoom: boolean | null;
 	imageCropBuffer: InternalState['imageCropBuffer'];
+	layerTranslation: InternalState['layoutTranslation'] | null;
 	drawable: HTMLImageElement | HTMLCanvasElement;
 	snapLayoutBox: Parameters<DrawFn>[0]['snapLayoutBox'];
 	dimensions: DOMRect;
@@ -599,8 +613,24 @@ const drawReplacedElement = async ({
 		contextToDraw.imageSmoothingEnabled &&
 		previousQuality === 'low' &&
 		isChromium;
+	// A precomposed opacity layer can carry the zoom in its raster scale
+	// instead of the image transform. Snap the fitted edges in layout space,
+	// keeping the fractional offset of the layer's cutout.
+	const layerCover =
+		!snappedCover &&
+		layerTranslation !== null &&
+		chromiumImage &&
+		objectFit === 'cover' &&
+		canSnapCover({
+			image: drawable,
+			style: computedStyle,
+			box: dimensions,
+			matrix: contextToDraw.getTransform(),
+			context: contextToDraw,
+		});
 	const snapImage =
 		snappedCover ||
+		layerCover ||
 		(chromiumImage &&
 			((dimensions.width < intrinsicSize.width &&
 				dimensions.height < intrinsicSize.height) ||
@@ -625,16 +655,25 @@ const drawReplacedElement = async ({
 		((parentZoom && drawable.parentElement?.childNodes.length === 1) ||
 			fitSize.width !== dimensions.width ||
 			fitSize.height !== dimensions.height);
+	const snapOrigin = snappedCover
+		? dimensions
+		: (chromiumCanvas && needsSnapOrigin) || snapFirefoxCanvas || snapImage
+			? drawable.getBoundingClientRect()
+			: null;
 	const result = calculateObjectFit({
 		visibleOverflow: getVisibleOverflow(computedStyle, userAgent),
 		quantizePosition: snapImage,
 		objectFit,
 		objectPosition: computedStyle.objectPosition,
-		snapOrigin: snappedCover
-			? dimensions
-			: (chromiumCanvas && needsSnapOrigin) || snapFirefoxCanvas || snapImage
-				? drawable.getBoundingClientRect()
-				: null,
+		// The layer matrix already accounts for the fractional offset of
+		// the scaled ancestor. Only snap the image within that layer.
+		snapOrigin:
+			layerCover && snapOrigin
+				? {
+						left: snapOrigin.left - layerTranslation.x,
+						top: snapOrigin.top - layerTranslation.y,
+					}
+				: snapOrigin,
 		containerSize: {
 			width: fitSize.width,
 			height: fitSize.height,
@@ -790,11 +829,14 @@ const drawReplacedElement = async ({
 	}
 
 	if (
-		defaultFill &&
 		isChromium &&
-		// Resampling assumes the bitmap and clip already share the layout grid.
-		Number.isInteger(borderBox.x) &&
-		Number.isInteger(borderBox.y) &&
+		drawable instanceof HTMLCanvasElement &&
+		((defaultFill &&
+			Number.isInteger(borderBox.x) &&
+			Number.isInteger(borderBox.y)) ||
+			((objectFit === 'cover' || objectFit === 'contain') &&
+				computedStyle.objectPosition === '50% 50%' &&
+				computedStyle.borderRadius === '0px')) &&
 		Number.isInteger(borderBox.width) &&
 		Number.isInteger(borderBox.height) &&
 		drawRoundedCanvas({
@@ -834,7 +876,8 @@ const drawReplacedElement = async ({
 			buffers: imageCropBuffer,
 			// Software Chromium downsamples transformed images directly, but
 			// magnified crops still need isolated edges.
-			snapped: snapImage && !(imageLayout && hasHardImageEdges()),
+			snapped:
+				snapImage && !((imageLayout || layerCover) && hasHardImageEdges()),
 		}))
 	)
 		return;
@@ -861,7 +904,7 @@ const drawReplacedElement = async ({
 
 export const drawDomElement = (
 	node: HTMLElement | SVGElement,
-	{visibility, imageCropBuffer}: InternalState,
+	{visibility, imageCropBuffer, layoutRoot, layoutTranslation}: InternalState,
 	snappedCover: boolean,
 	fittedLayout: DOMRect | null,
 	parentZoom: boolean | null,
@@ -898,6 +941,7 @@ export const drawDomElement = (
 					fittedLayout,
 					parentZoom,
 					imageCropBuffer,
+					layerTranslation: layoutRoot ? layoutTranslation : null,
 					snapLayoutBox,
 					drawable: node,
 					dimensions,

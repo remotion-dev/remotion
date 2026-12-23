@@ -2,6 +2,7 @@ import {expect, test} from 'bun:test';
 import type {TimelineTrimLimitReason} from '@remotion/sdk';
 import {cleanup, render} from '@testing-library/react';
 import {portals} from '../components/Menu/portals';
+import {timelineTrimLimitReasonTexts} from '../components/Timeline/timeline-trim-limit-reason';
 import {
 	TimelineTrimTooltip,
 	type TimelineTrimTooltipState,
@@ -30,11 +31,11 @@ test('trim feedback starts centered, grows left, and hides natural boundary reas
 		const initialRight = right();
 		expect(parseFloat(tooltip().style.left) + initialWidth / 2).toBe(state.x);
 
-		for (const reason of [
-			'Keyframe constraint',
-			'Computed keyframes',
-			'Unknown media duration',
-			'Transition limit',
+		for (const [reason, text] of [
+			['keyframe-constraint', 'Keyframe constraint'],
+			['computed-keyframes', 'Computed keyframes'],
+			['unknown-media-duration', 'Unknown media duration'],
+			['transition-limit', 'Transition limit'],
 		] as const) {
 			view.rerender(
 				<TimelineTrimTooltip
@@ -43,23 +44,23 @@ test('trim feedback starts centered, grows left, and hides natural boundary reas
 					fps={30}
 				/>,
 			);
-			expect(tooltip().textContent).toContain(reason);
+			expect(tooltip().textContent).toContain(text);
 			expect(parseFloat(tooltip().style.width)).toBeGreaterThan(initialWidth);
 			expect(right()).toBe(initialRight);
 			expect(parseFloat(tooltip().style.top)).toBeLessThan(state.y - 40);
 		}
 
-		const hidden: TimelineTrimLimitReason[] = [
-			'Minimum duration',
-			'Source start',
-			'Source end',
-			'Parent edge',
-			'Composition edge',
-			'Adjacent clip',
-			'Content end',
-			'Trim limit',
+		const hidden: [TimelineTrimLimitReason, string][] = [
+			['minimum-duration', 'Minimum duration'],
+			['source-start', 'Source start'],
+			['source-end', 'Source end'],
+			['parent-edge', 'Parent edge'],
+			['composition-edge', 'Composition edge'],
+			['adjacent-clip', 'Adjacent clip'],
+			['content-end', 'Content end'],
+			['trim-limit', 'Trim limit'],
 		];
-		for (const reason of hidden) {
+		for (const [reason, text] of hidden) {
 			view.rerender(
 				<TimelineTrimTooltip
 					showSourceLimits={false}
@@ -67,7 +68,7 @@ test('trim feedback starts centered, grows left, and hides natural boundary reas
 					fps={30}
 				/>,
 			);
-			expect(tooltip().textContent).not.toContain(reason);
+			expect(tooltip().textContent).not.toContain(text);
 			expect(parseFloat(tooltip().style.width)).toBe(initialWidth);
 			expect(right()).toBe(initialRight + 30);
 			expect(parseFloat(tooltip().style.top)).toBe(state.y - 40);
@@ -77,7 +78,7 @@ test('trim feedback starts centered, grows left, and hides natural boundary reas
 		render(
 			<TimelineTrimTooltip
 				showSourceLimits={false}
-				state={{...state, limitReason: 'Keyframe constraint'}}
+				state={{...state, limitReason: 'keyframe-constraint'}}
 				fps={30}
 			/>,
 		);
@@ -89,4 +90,55 @@ test('trim feedback starts centered, grows left, and hides natural boundary reas
 		portals[0] = previousPortal;
 		portal.remove();
 	}
+});
+
+test('source-only trims show the source limits', () => {
+	const portal = document.createElement('div');
+	document.body.appendChild(portal);
+	const previousPortal = portals[0];
+	portals[0] = portal;
+	try {
+		for (const [reason, text] of [
+			['source-start', 'Source start'],
+			['source-end', 'Source end'],
+		] as const) {
+			render(
+				<TimelineTrimTooltip
+					showSourceLimits
+					state={{
+						x: 300,
+						y: 300,
+						deltaFrames: 1,
+						edgeFrame: 2,
+						limitReason: reason,
+					}}
+					fps={30}
+				/>,
+			);
+			expect(portal.lastElementChild?.textContent).toContain(text);
+			cleanup();
+		}
+	} finally {
+		cleanup();
+		portals[0] = previousPortal;
+		portal.remove();
+	}
+});
+
+test('every trim limit reason has a text', () => {
+	expect(timelineTrimLimitReasonTexts).toEqual({
+		'keyframe-constraint': 'Keyframe constraint',
+		'computed-keyframes': 'Computed keyframes',
+		'computed-value': 'Computed value',
+		'unknown-media-duration': 'Unknown media duration',
+		'minimum-duration': 'Minimum duration',
+		'transition-limit': 'Transition limit',
+		'source-start': 'Source start',
+		'source-end': 'Source end',
+		'parent-edge': 'Parent edge',
+		'composition-edge': 'Composition edge',
+		'adjacent-clip': 'Adjacent clip',
+		'content-end': 'Content end',
+		'trim-limit': 'Trim limit',
+	});
 });

@@ -318,45 +318,121 @@ test('runtime hook immediately follows chained insert, property edit, duplicate 
 	expect(view.getByTestId('effects').textContent).toBe('3');
 });
 
-test('instances of one node with different effects keep reconciling after the first one unmounts', () => {
+for (const inlineSecondEffects of [false, true]) {
+	test(`instances of one node with different effects keep reconciling after the first one unmounts and mounts again (inline effects: ${inlineSecondEffects})`, () => {
+		OptimisticEffects.getItems(nodePath, [definitions[0]]);
+		const RenderEffects = ({
+			effects,
+			testId,
+		}: {
+			readonly effects: EffectDescriptor<unknown>[];
+			readonly testId: string;
+		}) => {
+			const projected = useMemoizedEffects({
+				effects,
+				runtimeValues: null,
+				overrideId: 'video',
+				videoConfigValues: null,
+			});
+			return (
+				<div data-testid={testId}>
+					{projected
+						.map((item) => (item.params as {amount: number}).amount)
+						.join(',')}
+				</div>
+			);
+		};
+
+		const otherEffect = createEffect<{amount: number}, null>({
+			type: 'dev.remotion.test.other',
+			label: 'Other',
+			documentationLink: null,
+			backend: '2d',
+			calculateKey: (params) => String(params.amount),
+			setup: () => null,
+			apply: () => undefined,
+			cleanup: () => undefined,
+			schema: {},
+			validateParams: () => undefined,
+		});
+		const firstEffects = [descriptors[0]];
+		const secondEffects = [otherEffect({amount: 2})];
+		const renderInstances = (withFirst: boolean) => (
+			<CanUseRemotionHooks value>
+				<RemotionEnvironmentContext
+					value={{
+						isStudio: true,
+						isRendering: false,
+						isPlayer: false,
+						isReadOnlyStudio: false,
+						isClientSideRendering: false,
+					}}
+				>
+					<OverrideIdsToNodePathsGettersContext
+						value={{overrideIdToNodePathMappings: {video: nodePath}}}
+					>
+						{withFirst ? (
+							<RenderEffects effects={firstEffects} testId="first" />
+						) : null}
+						<RenderEffects
+							effects={inlineSecondEffects ? [...secondEffects] : secondEffects}
+							testId="second"
+						/>
+					</OverrideIdsToNodePathsGettersContext>
+				</RemotionEnvironmentContext>
+			</CanUseRemotionHooks>
+		);
+		const view = render(renderInstances(true));
+		expect(view.getByTestId('first').textContent).toBe('1');
+		expect(view.getByTestId('second').textContent).toBe('2');
+		expect(
+			OptimisticEffects.getItems(nodePath, null).map((item) => item.definition),
+		).toEqual([definitions[0]]);
+
+		view.rerender(renderInstances(false));
+		expect(
+			OptimisticEffects.getItems(nodePath, null).map((item) => item.definition),
+		).toEqual([secondEffects[0].definition]);
+
+		// Seeking back mounts the first copy again, which reconciles again although it mounted last.
+		view.rerender(renderInstances(true));
+		expect(view.getByTestId('first').textContent).toBe('1');
+		expect(view.getByTestId('second').textContent).toBe('2');
+		expect(
+			OptimisticEffects.getItems(nodePath, null).map((item) => item.definition),
+		).toEqual([definitions[0]]);
+
+		view.rerender(renderInstances(false));
+		expect(
+			OptimisticEffects.getItems(nodePath, null).map((item) => item.definition),
+		).toEqual([secondEffects[0].definition]);
+		act(() => {
+			begin({type: 'delete', ids: getIds()});
+		});
+		expect(view.getByTestId('second').textContent).toBe('');
+	});
+}
+
+test('many instances of one node that mount together register in a constant number of passes', () => {
 	OptimisticEffects.getItems(nodePath, [definitions[0]]);
+	let renders = 0;
 	const RenderEffects = ({
 		effects,
-		testId,
 	}: {
 		readonly effects: EffectDescriptor<unknown>[];
-		readonly testId: string;
 	}) => {
-		const projected = useMemoizedEffects({
+		renders++;
+		useMemoizedEffects({
 			effects,
 			runtimeValues: null,
 			overrideId: 'video',
 			videoConfigValues: null,
 		});
-		return (
-			<div data-testid={testId}>
-				{projected
-					.map((item) => (item.params as {amount: number}).amount)
-					.join(',')}
-			</div>
-		);
+		return null;
 	};
 
-	const otherEffect = createEffect<{amount: number}, null>({
-		type: 'dev.remotion.test.other',
-		label: 'Other',
-		documentationLink: null,
-		backend: '2d',
-		calculateKey: (params) => String(params.amount),
-		setup: () => null,
-		apply: () => undefined,
-		cleanup: () => undefined,
-		schema: {},
-		validateParams: () => undefined,
-	});
 	const firstEffects = [descriptors[0]];
-	const secondEffects = [otherEffect({amount: 2})];
-	const renderInstances = (withFirst: boolean) => (
+	const renderInstances = (count: number) => (
 		<CanUseRemotionHooks value>
 			<RemotionEnvironmentContext
 				value={{
@@ -370,29 +446,44 @@ test('instances of one node with different effects keep reconciling after the fi
 				<OverrideIdsToNodePathsGettersContext
 					value={{overrideIdToNodePathMappings: {video: nodePath}}}
 				>
-					{withFirst ? (
-						<RenderEffects effects={firstEffects} testId="first" />
-					) : null}
-					<RenderEffects effects={secondEffects} testId="second" />
+					{new Array(count).fill(0).map((_, i) => (
+						<RenderEffects
+							// eslint-disable-next-line react/no-array-index-key
+							key={i}
+							effects={i === 0 ? firstEffects : []}
+						/>
+					))}
+					<RenderEffects effects={[]} />
 				</OverrideIdsToNodePathsGettersContext>
 			</RemotionEnvironmentContext>
 		</CanUseRemotionHooks>
 	);
-	const view = render(renderInstances(true));
-	expect(view.getByTestId('first').textContent).toBe('1');
-	expect(view.getByTestId('second').textContent).toBe('2');
+	const view = render(renderInstances(0));
+	renders = 0;
+	view.rerender(renderInstances(100));
+	expect(renders).toBeLessThan(101 * 5);
 	expect(
 		OptimisticEffects.getItems(nodePath, null).map((item) => item.definition),
 	).toEqual([definitions[0]]);
+});
 
-	view.rerender(renderInstances(false));
+test('the first copy reconciles new effects when another reader recreated the entry from old effects during the same render', () => {
+	const owner = {};
+	OptimisticEffects.getItems(nodePath, [definitions[0]]);
+	OptimisticEffects.reconcile(
+		nodePath,
+		[definitions[0]],
+		owner,
+		OptimisticEffects.get(nodePath),
+	);
+	OptimisticEffects.invalidateFile(nodePath.absolutePath);
+	// The copy rendered without an entry. A later reader in the same render recreates it from the definitions it last saw.
+	OptimisticEffects.getItems(nodePath, [definitions[0]]);
+	const changed = {...definitions[0], label: 'Changed'};
+	OptimisticEffects.reconcile(nodePath, [changed], owner, null);
 	expect(
 		OptimisticEffects.getItems(nodePath, null).map((item) => item.definition),
-	).toEqual([secondEffects[0].definition]);
-	act(() => {
-		begin({type: 'delete', ids: getIds()});
-	});
-	expect(view.getByTestId('second').textContent).toBe('');
+	).toEqual([changed]);
 });
 
 test('HMR before HTTP keeps surviving effects and resumes live parameters with a queued tail', () => {
@@ -599,6 +690,7 @@ test('resolved add definitions propagate through duplicates queued before the fa
 		nodePath,
 		[...definitions, loaded.definition, loaded.definition, loaded.definition],
 		{},
+		OptimisticEffects.get(nodePath),
 	);
 	expect(getIds()).toEqual(ids);
 });
@@ -674,6 +766,7 @@ test('compiled definitions replace preview definitions without changing settled 
 		nodePath,
 		[definitions[0], definitions[0], definitions[0]],
 		{},
+		OptimisticEffects.get(nodePath),
 	);
 	expect(getIds()).toEqual(ids);
 	expect(
@@ -692,6 +785,7 @@ test('recreated effect definitions update schemas while retaining each same-type
 		nodePath,
 		[firstDefinition, secondDefinition],
 		{},
+		OptimisticEffects.get(nodePath),
 	);
 	const reconciled = OptimisticEffects.getItems(nodePath, null);
 	expect(reconciled.map((item) => item.id)).toEqual(

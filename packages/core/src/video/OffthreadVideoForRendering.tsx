@@ -300,11 +300,15 @@ export const OffthreadVideoForRendering: React.FC<AllOffthreadVideoProps> = ({
 		[onVideoFrame],
 	);
 
+	useLayoutEffect(() => {
+		if (imageSrc) {
+			continueRender(imageSrc.handle);
+		}
+	}, [continueRender, imageSrc]);
+
 	if (!imageSrc || !videoEnabled) {
 		return null;
 	}
-
-	continueRender(imageSrc.handle);
 
 	return (
 		<Img

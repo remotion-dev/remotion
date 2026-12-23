@@ -5,7 +5,7 @@ import {
   uploadToVercelBlob,
 } from "@remotion/vercel";
 import { waitUntil } from "@vercel/functions";
-import { COMP_NAME } from "../../../../types/constants";
+import { COMP_NAME, SANDBOX_ARCHITECTURE } from "../../../../types/constants";
 import { RenderRequest } from "../../../../types/schema";
 import {
   bundleRemotionProject,
@@ -38,6 +38,7 @@ export async function POST(req: Request) {
     const sandbox = process.env.VERCEL
       ? await restoreSnapshot()
       : await createSandbox({
+          architecture: SANDBOX_ARCHITECTURE,
           onProgress: async ({ progress, message }) => {
             await send({
               type: "phase",

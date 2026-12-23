@@ -42,6 +42,7 @@ import {ReorderCompositionModal} from './ReorderCompositionModal';
 import {useSettings} from './SettingsContext';
 import {SvgImportDialog} from './SvgImportDialog';
 import {TranscriptionModalWithOptionalWhisper} from './Transcription/TranscriptionModalWithOptionalWhisper';
+import {useOpenSettings} from './use-open-settings';
 import {VideoMattingModalWithOptionalPackage} from './VideoMatting/VideoMattingModalWithOptionalPackage';
 import {WrapperRefactorModal} from './WrapperRefactorModal';
 
@@ -50,6 +51,7 @@ export const Modals: React.FC<{
 }> = ({readOnlyStudio}) => {
 	const modalContextType = useContext(SelectedModalContext);
 	const {setSelectedModal} = useContext(SetSelectedModalContext);
+	const openSettings = useOpenSettings();
 	const {previewServerState, subscribeToEvent} = useContext(
 		StudioServerConnectionCtx,
 	);
@@ -110,13 +112,9 @@ export const Modals: React.FC<{
 				return;
 			}
 
-			setSelectedModal({
-				type: 'settings',
-				initialTab: 'license',
-				initialPublicLicenseKey: event.licenseKey,
-			});
+			openSettings('license', event.licenseKey);
 		});
-	}, [isBrowserStudio, setSelectedModal, subscribeToEvent]);
+	}, [isBrowserStudio, openSettings, subscribeToEvent]);
 
 	useEffect(() => {
 		if (isBrowserStudio) {

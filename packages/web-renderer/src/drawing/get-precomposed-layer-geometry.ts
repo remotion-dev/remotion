@@ -11,6 +11,7 @@ export const getPrecomposedLayerGeometry = ({
 	parentRect,
 	scale,
 	is3DPrecomposition,
+	alignBackdrop,
 	gradientDepth,
 	preserveGradientDensity,
 	perspectiveShadow,
@@ -21,6 +22,7 @@ export const getPrecomposedLayerGeometry = ({
 	parentRect: DOMRect;
 	scale: number;
 	is3DPrecomposition: boolean;
+	alignBackdrop: boolean;
 	perspectiveShadow: boolean;
 	gradientDepth: number | null;
 	preserveGradientDensity: boolean | null;
@@ -133,6 +135,7 @@ export const getPrecomposedLayerGeometry = ({
 			const planeX = offsetX + dimensions.left * density;
 			const planeY = offsetY + dimensions.top * density;
 			if (
+				!alignBackdrop &&
 				(!Number.isInteger(dimensions.width * density) ||
 					!Number.isInteger(dimensions.height * density)) &&
 				planeX <= -1 &&
@@ -180,25 +183,35 @@ export const getPrecomposedLayerGeometry = ({
 			const y = Math.floor(top * density + offsetY);
 			const w = Math.ceil(right * density + offsetX) - x;
 			const h = Math.ceil(bottom * density + offsetY) - y;
+			const alignedWidth = w / density;
+			const alignedHeight = h / density;
+			// A backdrop makes a round trip through the texture. Even at integer
+			// zoom, a fractional origin would interpolate the parent pixels twice.
 			if (
-				!Number.isInteger(zoom) &&
-				// Keep the existing sampling for boxes with subpixel projected sizes.
-				Number.isInteger(dimensions.width * density) &&
-				Number.isInteger(dimensions.height * density) &&
 				Math.max(w, h) <= MAX_LAYER_SIZE &&
-				// createLayer rounds its allocation up. Avoid a spurious extra texel.
-				Math.ceil((w / density) * density) === w &&
-				Math.ceil((h / density) * density) === h
+				(alignBackdrop ||
+					(!Number.isInteger(zoom) &&
+						Number.isInteger(dimensions.width * density) &&
+						Number.isInteger(dimensions.height * density) &&
+						Math.ceil(alignedWidth * density) === w &&
+						Math.ceil(alignedHeight * density) === h))
 			) {
+				// createLayer rounds up. A rounding error must not add a texel
+				// or make a moving backdrop fall back to an unaligned texture.
 				const aligned = new DOMRect(
 					(x - offsetX) / density,
 					(y - offsetY) / density,
-					w / density,
-					h / density,
+					alignedWidth * density > w
+						? alignedWidth * (1 - Number.EPSILON)
+						: alignedWidth,
+					alignedHeight * density > h
+						? alignedHeight * (1 - Number.EPSILON)
+						: alignedHeight,
 				);
 				return {
 					rect: aligned,
 					drawRect: aligned,
+					backdropOrigin: alignBackdrop ? {x, y} : null,
 					scale: density,
 					pixelWidth: null,
 					pixelHeight: null,

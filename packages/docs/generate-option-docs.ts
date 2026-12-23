@@ -79,9 +79,12 @@ const generateOptionDocs = async () => {
 				(!('listed' in command) || command.listed !== false) &&
 				command.options.some((entry) => entry.optionIds.includes(option.id)),
 		);
-		const usages = (references.get(option.id) ?? []).filter(
-			(reference) => !reference.cli,
-		);
+		const optionReferences = references.get(option.id) ?? [];
+		const usages = optionReferences.filter((reference) => !reference.cli);
+		const deprecatedCliOption =
+			option.ssrName === null &&
+			optionReferences.some((reference) => reference.cli) &&
+			optionReferences.every((reference) => reference.deprecated);
 		const cliDescription = optionDescriptionToMarkdown(
 			option.description('cli'),
 		).trim();
@@ -93,6 +96,7 @@ const generateOptionDocs = async () => {
 			throw new Error(`No source file found for option ${option.id}`);
 		}
 
+		const title = option.name.replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 		const sections = [
 			'---',
 			`image: https://remotion.media/docs/generated/articles-docs-options-${option.id}.png`,
@@ -103,11 +107,13 @@ const generateOptionDocs = async () => {
 			`custom_edit_url: https://github.com/remotion-dev/remotion/edit/main/${sourceFile}`,
 			'---',
 			'',
-			`# ${option.name.replaceAll('<', '&lt;').replaceAll('>', '&gt;')}<AvailableFrom v="${option.addedIn}" />`,
+			`# ${deprecatedCliOption ? `~~${title}~~` : title}<AvailableFrom v="${option.addedIn}" />`,
 			'',
+			...(deprecatedCliOption ? [':::info Deprecated'] : []),
 			apiDescription === cliDescription || supportedCommands.length === 0
 				? apiDescription
 				: `## JavaScript API\n\n${apiDescription}\n\n## Command line\n\n${cliDescription}`,
+			...(deprecatedCliOption ? [':::'] : []),
 		];
 
 		if (supportedCommands.length > 0) {
@@ -179,6 +185,10 @@ const generateOptionDocs = async () => {
 		sections.push('', '## See also', '', '- [All options](/docs/options)');
 
 		files.set(`${option.id}.mdx`, sections.join('\n'));
+		if (deprecatedCliOption) {
+			continue;
+		}
+
 		indexItems.push(
 			`- [${option.name}](/docs/options/${option.id})${supportedCommands.length > 0 ? ` (\`--${option.cliFlag}\`)` : ''}`,
 		);

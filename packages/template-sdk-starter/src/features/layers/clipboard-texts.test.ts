@@ -44,6 +44,35 @@ test("a refused copy or cut has a text for each reason", () => {
       );
     }
   }
+
+  const timeline = {
+    keyframes: {
+      "mixed-selection":
+        "Only keyframes and the easings between them can be copied together. Select no other items.",
+      "source-unknown": sourceUnknown,
+      "not-continuous":
+        "Select keyframes of one prop without a gap, and only easings between them.",
+    },
+    easing: {
+      "multiple-selected": "Select a single easing to copy it.",
+      "source-unknown": sourceUnknown,
+      "not-copyable":
+        "This easing cannot be copied, because it could not be read from the code.",
+      "segment-not-found": null,
+    },
+  } satisfies {
+    [Type in "keyframes" | "easing"]: Record<
+      Extract<Copy, { type: Type }>["reason"],
+      string | null
+    >;
+  };
+  for (const [type, reasons] of Object.entries(timeline)) {
+    for (const [reason, text] of Object.entries(reasons)) {
+      expect(getCopyReasonText({ canCopy: false, type, reason } as Copy)).toBe(
+        text,
+      );
+    }
+  }
 });
 
 test("a refused paste has a text for each reason", () => {
@@ -54,6 +83,25 @@ test("a refused paste has a text for each reason", () => {
     "The value cannot be pasted, because this prop cannot be edited.";
   const incompatible = "The copied value does not fit this prop.";
   const texts = {
+    keyframes: {
+      "unsupported-version": unsupportedVersion,
+      "nothing-selected":
+        "Select one layer or a keyframe to paste the keyframes onto. Keyframes of an effect cannot be pasted onto a layer.",
+      "multiple-props": "Select only one prop to paste the keyframes onto.",
+      "source-unknown": sourceUnknown,
+      "not-editable":
+        "The keyframes cannot be pasted, because this prop cannot be edited.",
+      incompatible:
+        "The copied keyframes do not fit this prop, or the layer does not have it.",
+    },
+    easing: {
+      "unsupported-version": unsupportedVersion,
+      "nothing-selected": "Select only easings to paste the easing onto.",
+      "source-unknown": sourceUnknown,
+      "not-editable":
+        "The easing cannot be pasted, because the selected easing cannot be edited.",
+      "segment-not-found": null,
+    },
     effects: {
       "unsupported-version": unsupportedVersion,
       "nothing-selected": "Select a layer to paste the effects onto.",
@@ -81,7 +129,7 @@ test("a refused paste has a text for each reason", () => {
   } satisfies {
     [Type in NonNullable<Paste["type"]>]: Record<
       Extract<Paste, { type: Type }>["reason"],
-      string
+      string | null
     >;
   };
   for (const [type, reasons] of Object.entries(texts)) {
