@@ -94,7 +94,9 @@ export const makeInternalState = ({
 		hasTextEffect: false,
 		translatedTextLayer: false,
 		zoomedCanvas: null as HTMLCanvasElement | null,
+		rotatedCanvas: null as Element | null,
 		textMaskLayer: null as {host: Element; factor: number} | null,
+		fillClips: new WeakMap<Element, DOMRect>(),
 		overflowClips: new Set<
 			(
 				context: OffscreenCanvasRenderingContext2D,

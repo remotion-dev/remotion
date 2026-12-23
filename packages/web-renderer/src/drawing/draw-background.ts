@@ -3,12 +3,14 @@ import type {InternalState} from '../internal-state';
 import {createLayer} from '../take-screenshot';
 import {splitAtTopLevel} from './background-image-rect';
 import {getBlendMode, hasOwnFractionalScroll} from './calculate-transforms';
+import {getNarrowerRect} from './clamp-rect-to-parent-bounds';
 import {hasGeneratedBoxes} from './generated-boxes';
 import {getBackgroundFill, isColorTransparent} from './get-background-fill';
 import {
 	getBoxBasedOnBackgroundClip,
 	getChromiumContentBox,
 } from './get-padding-box';
+import {hasHardImageEdges} from './has-hard-image-edges';
 import {hasPreserve3dParent} from './isolation';
 import type {Layer} from './linear-layers';
 import {parseUrlFunction} from './mask-image';
@@ -71,6 +73,49 @@ const devicePixelBox = (box: DOMRect, {a, b, c, d, e, f}: DOMMatrix) => {
 		(Math.round(box.right * a + e) - left) / a,
 		(Math.round(box.bottom * d + f) - top) / d,
 	);
+};
+
+// Software Chromium antialiases the clip and the fill independently.
+// A canvas rectangle clip snaps to pixel centers. SVG keeps both edges.
+const clippedFills = new WeakMap<
+	Element,
+	{markup: string; image: HTMLImageElement}
+>();
+const getClippedFill = async ({
+	element,
+	clip,
+	box,
+	color,
+	width,
+	height,
+	transform,
+}: {
+	element: Element;
+	clip: DOMRect;
+	box: DOMRect;
+	color: string;
+	width: number;
+	height: number;
+	transform: DOMMatrix;
+}) => {
+	const markup = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">
+  <g transform="matrix(${transform.a} 0 0 ${transform.d} ${transform.e} ${transform.f})">
+   <clipPath id="c"><rect width="${clip.width}" height="${clip.height}"/></clipPath>
+   <rect clip-path="url(#c)" x="${box.left - clip.left}" y="${box.top - clip.top}" width="${box.width}" height="${box.height}" fill="${color}"/>
+  </g>
+ </svg>`;
+	const cached = clippedFills.get(element);
+	if (cached?.markup === markup) return cached.image;
+	const image = new Image();
+	image.src = 'data:image/svg+xml,' + encodeURIComponent(markup);
+	try {
+		await image.decode();
+	} catch {
+		return null;
+	}
+
+	clippedFills.set(element, {markup, image});
+	return image;
 };
 
 export const drawBackground = async ({
@@ -255,7 +300,11 @@ export const drawBackground = async ({
 	// DOMRect normalizes the edges of negative sizes. Quantized padding can
 	// otherwise turn an empty content box into a one-pixel stripe.
 	if (clippedBox.width <= 0 || clippedBox.height <= 0) return;
-	const boundingRect = snapSolid ? snapGradientBox(clippedBox) : clippedBox;
+	const fillClip = internalState.fillClips.get(element);
+	const bounds = snapSolid ? snapGradientBox(clippedBox) : clippedBox;
+	const boundingRect = fillClip
+		? getNarrowerRect({firstRect: bounds, secondRect: fillClip})
+		: bounds;
 	if (boundingRect.width <= 0 || boundingRect.height <= 0) {
 		return;
 	}
@@ -531,6 +580,64 @@ export const drawBackground = async ({
 	if (backgroundColor && !isColorTransparent(backgroundColor)) {
 		const x = boundingRect.left - offsetLeft;
 		const y = boundingRect.top - offsetTop;
+		// Chromium applies clip coverage on a transparent surface before
+		// blending with the backdrop. A direct fill rounds the channels differently.
+		if (fillClip) {
+			const m = contextToDraw.getTransform();
+			const left = Math.max(0, Math.floor(x * m.a + m.e));
+			const top = Math.max(0, Math.floor(y * m.d + m.f));
+			const width =
+				Math.min(
+					context.canvas.width,
+					Math.ceil((x + boundingRect.width) * m.a + m.e),
+				) - left;
+			const height =
+				Math.min(
+					context.canvas.height,
+					Math.ceil((y + boundingRect.height) * m.d + m.f),
+				) - top;
+			if (width <= 0 || height <= 0) return;
+			const clipped = hasHardImageEdges()
+				? await getClippedFill({
+						element,
+						clip: fillClip,
+						box: bounds,
+						color: backgroundColor,
+						width,
+						height,
+						transform: new DOMMatrix([
+							m.a,
+							0,
+							0,
+							m.d,
+							(fillClip.left - offsetLeft) * m.a + m.e - left,
+							(fillClip.top - offsetTop) * m.d + m.f - top,
+						]),
+					})
+				: null;
+			const surface = new OffscreenCanvas(width, height).getContext('2d');
+			if (surface) {
+				contextToDraw.save();
+				try {
+					if (clipped) {
+						surface.drawImage(clipped, 0, 0);
+					} else {
+						surface.setTransform(m.a, 0, 0, m.d, m.e - left, m.f - top);
+						surface.fillStyle = backgroundColor;
+						surface.fillRect(x, y, boundingRect.width, boundingRect.height);
+					}
+
+					contextToDraw.resetTransform();
+					contextToDraw.drawImage(surface.canvas, left, top);
+				} finally {
+					contextToDraw.restore();
+					surface.canvas.width = 0;
+				}
+
+				return;
+			}
+		}
+
 		const solid =
 			backgroundImage === 'none' &&
 			contextToDraw === context &&

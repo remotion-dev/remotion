@@ -1189,15 +1189,21 @@ const drawReplacedElement = async ({
 				? {allowIdentityTransform: true, checkScroll: true}
 				: null,
 		);
-	// Chromium aligns the content edges in layout space before painting.
+	// Align default canvas fills in layout space before painting.
 	// Keep the fitted canvas path below responsible for its own snapping.
 	const dimensions =
-		(inset || defaultFill) &&
-		isChromium &&
 		snapLayoutBox &&
+		(defaultFill || (isChromium && inset)) &&
 		!(chromiumCanvas && needsSnapOrigin)
 			? snapLayoutBox(content)
 			: content;
+	// Firefox rounds the translation separately from the canvas layout box.
+	if (defaultFill && dimensions !== content && /Firefox\//.test(userAgent)) {
+		const {e, f} = contextToDraw.getTransform();
+		dimensions.x = Math.round(dimensions.x + e) - e;
+		dimensions.y = Math.round(dimensions.y + f) - f;
+	}
+
 	if (dimensions.width <= 0 || dimensions.height <= 0) return;
 	const svgImage = isSvgImage(drawable);
 	const previousQuality = contextToDraw.imageSmoothingQuality;

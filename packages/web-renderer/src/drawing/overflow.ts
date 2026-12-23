@@ -1,7 +1,9 @@
 import type {InternalState} from '../internal-state';
 import type {BorderRadiusCorners} from './border-radius';
 import {getOutsetRadius, setBorderRadius} from './border-radius';
+import {hasGeneratedBoxes} from './generated-boxes';
 import {getPaddingBox} from './get-padding-box';
+import {isSingleBackgroundFill} from './opacity';
 import {
 	hasScrollableOverflow,
 	needsOverflowClip,
@@ -104,23 +106,57 @@ const applyOverflow = ({
 };
 
 export const setOverflow = ({
+	fillClips,
 	overflowClips,
 	element,
 	...options
 }: Parameters<typeof applyOverflow>[0] & {
 	element: HTMLElement | SVGElement;
 	overflowClips: InternalState['overflowClips'];
+	fillClips: InternalState['fillClips'];
 }) => {
 	const {ctx, computedStyle} = options;
-	if (computedStyle.overflow === 'hidden') return applyOverflow(options);
-	if (!needsOverflowClip(computedStyle)) return () => {};
+	const hidden = computedStyle.overflow === 'hidden';
+	if (!hidden && !needsOverflowClip(computedStyle)) return () => {};
+	const mayClipFills =
+		(hidden || computedStyle.overflow === 'clip') &&
+		computedStyle.transform !== 'none' &&
+		computedStyle.borderWidth === '0px' &&
+		computedStyle.borderRadius === '0px' &&
+		computedStyle.overflowClipMargin === '0px' &&
+		element instanceof HTMLDivElement &&
+		element.childElementCount > 0 &&
+		element.childNodes.length === element.childElementCount &&
+		/Chrome\/|Chromium\//.test(navigator.userAgent);
+	if (hidden && !mayClipFills) return applyOverflow(options);
 
 	const branches = new Map<Node, 'mixed' | 'outside'>();
-	if (clipsSubtree(element, computedStyle, branches))
-		return applyOverflow(options);
-	if (!branches.size) return () => {};
+	const whole = hidden || clipsSubtree(element, computedStyle, branches);
+	if (whole && !mayClipFills) return applyOverflow(options);
+	if (!whole && !branches.size) return () => {};
 
 	const transform = ctx.getTransform();
+	if (whole) {
+		// A rectangular canvas clip discards fractional coverage. Defer it
+		// to each branch so solid fills can intersect the box before painting.
+		if (
+			transform.a <= 1 ||
+			transform.a !== transform.d ||
+			transform.b !== 0 ||
+			transform.c !== 0 ||
+			[
+				options.rect.left * transform.a + transform.e,
+				options.rect.right * transform.a + transform.e,
+				options.rect.top * transform.d + transform.f,
+				options.rect.bottom * transform.d + transform.f,
+			].every(Number.isInteger) ||
+			!element.querySelector(':scope > div:empty') ||
+			hasGeneratedBoxes(element)
+		)
+			return applyOverflow(options);
+		branches.set(element, 'mixed');
+	}
+
 	let active = false;
 	const clip = (
 		context: OffscreenCanvasRenderingContext2D,
@@ -138,6 +174,34 @@ export const setOverflow = ({
 		let ancestor = node.parentNode;
 		while (ancestor && !branches.has(ancestor)) ancestor = ancestor.parentNode;
 		if (!ancestor || branches.get(ancestor) !== 'mixed') return null;
+		if (
+			whole &&
+			scope === 'subtree' &&
+			node.parentNode === element &&
+			node instanceof HTMLDivElement &&
+			!node.hasChildNodes()
+		) {
+			const fill = getComputedStyle(node);
+			if (
+				fill.transform === 'none' &&
+				fill.offsetPath === 'none' &&
+				fill.translate === 'none' &&
+				fill.rotate === 'none' &&
+				fill.scale === 'none' &&
+				fill.filter === 'none' &&
+				fill.opacity === '1' &&
+				fill.maskImage === 'none' &&
+				fill.mixBlendMode === 'normal' &&
+				fill.display === 'block' &&
+				isSingleBackgroundFill(node, fill)
+			) {
+				fillClips.set(node, options.rect);
+				return () => {
+					fillClips.delete(node);
+				};
+			}
+		}
+
 		const previous = ctx.getTransform();
 		ctx.setTransform(transform);
 		const restore = applyOverflow(options);
