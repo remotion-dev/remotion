@@ -1003,13 +1003,44 @@ export const RemotionRoot = () => (
 		}
 
 		const cutInvert = await readHtml();
+		const withBrightness = getSource();
+		effects.Target = [invert];
+		const withoutBrightness = getSource();
+		effects.Target = [invert, brightness];
+		await page.evaluate(() => {
+			const w = window as typeof window & {
+				__browserStudioProject: unknown;
+				__savedSources: string[];
+			};
+			let project = w.__browserStudioProject;
+			w.__savedSources = [];
+			Object.defineProperty(w, '__browserStudioProject', {
+				configurable: true,
+				get: () => project,
+				set: (next: {files: Record<string, string>}) => {
+					project = next;
+					w.__savedSources.push(
+						next.files["/project/src/Editor's cut/Clipboard.tsx"],
+					);
+				},
+			});
+		});
 		await holdClipboard();
 		await inspectorEffect(studio, 'brightness()').click();
 		await page.keyboard.press('ControlOrMeta+x');
 		await page.keyboard.press('ControlOrMeta+v');
 		await releaseClipboard();
 		await expect.poll(readHtml).not.toBe(cutInvert);
-		// The paste follows the cut, so undoing it shows what the cut deleted.
+		// The cut deletes the effect first, then the paste adds it back.
+		await expect
+			.poll(() =>
+				page.evaluate(
+					() =>
+						(window as typeof window & {__savedSources: string[]})
+							.__savedSources,
+				),
+			)
+			.toEqual([withoutBrightness, withBrightness]);
 		await page.keyboard.press('ControlOrMeta+z');
 		effects.Target = [invert];
 		await expectSource();

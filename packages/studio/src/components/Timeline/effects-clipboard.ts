@@ -1,4 +1,5 @@
 import type {TimelineCut} from '@remotion/sdk';
+import {copyTextAndHtml} from '../../helpers/copy-text';
 import {getSourceMutationRevision} from '../../helpers/source-mutation-queue';
 import {showNotification} from '../Notifications/NotificationCenter';
 import {getClipboardErrorText} from './clipboard-texts';
@@ -13,36 +14,6 @@ let writingCut: Promise<{
 } | null> | null = null;
 
 export const isWritingCut = () => writingCut !== null;
-
-const writeToClipboard = async ({text, html}: ClipboardContent) => {
-	if (navigator.clipboard) {
-		await navigator.clipboard.write([
-			new ClipboardItem({
-				'text/html': new Blob([html], {type: 'text/html'}),
-				'text/plain': new Blob([text], {type: 'text/plain'}),
-			}),
-		]);
-		return;
-	}
-
-	// `navigator.clipboard` only exists in secure contexts, so it is missing when
-	// the Studio is opened over plain HTTP on a LAN address. `execCommand('copy')`
-	// still works there, as long as it runs within the user gesture.
-	const onCopy = (e: ClipboardEvent) => {
-		e.preventDefault();
-		e.clipboardData?.setData('text/plain', text);
-		e.clipboardData?.setData('text/html', html);
-	};
-
-	document.addEventListener('copy', onCopy);
-	try {
-		if (!document.execCommand('copy')) {
-			throw new Error('The browser did not allow copying to the clipboard');
-		}
-	} finally {
-		document.removeEventListener('copy', onCopy);
-	}
-};
 
 export const cutToClipboard = ({
 	cut,
@@ -60,7 +31,7 @@ export const cutToClipboard = ({
 
 	const clipboard = {text: cut.text, html: cut.html};
 	const revision = getSourceMutationRevision();
-	writingCut = writeToClipboard(clipboard)
+	writingCut = copyTextAndHtml(clipboard)
 		.then(() => {
 			// Another edit can move the effects, and they are deleted by index.
 			if (revision === getSourceMutationRevision()) {
