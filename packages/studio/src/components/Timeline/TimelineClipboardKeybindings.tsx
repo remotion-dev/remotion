@@ -119,16 +119,29 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 			});
 		};
 
+		// Highlighted text is copied instead of the timeline selection.
+		const isTextHighlighted = () =>
+			window.getSelection()?.isCollapsed === false;
+
 		// Safari only fires the copy event without a text selection if
 		// `beforecopy` is canceled.
 		const handleBeforeCopy = (e: Event) => {
-			if (!shouldIgnoreClipboardEvent() && getCopy().type !== null) {
+			if (
+				!shouldIgnoreClipboardEvent() &&
+				!isTextHighlighted() &&
+				getCopy().type !== null
+			) {
 				e.preventDefault();
 			}
 		};
 
 		const handleCopy = (e: ClipboardEvent | KeyboardEvent) => {
-			if (!e.isTrusted || e.defaultPrevented || shouldIgnoreClipboardEvent()) {
+			if (
+				!e.isTrusted ||
+				e.defaultPrevented ||
+				shouldIgnoreClipboardEvent() ||
+				isTextHighlighted()
+			) {
 				return;
 			}
 

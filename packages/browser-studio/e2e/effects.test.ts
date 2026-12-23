@@ -1046,25 +1046,45 @@ export const RemotionRoot = () => (
 		});
 	});
 
-	await test.step('a selected effect enables copy without a text selection', async () => {
+	await test.step('a selected effect enables copy without a text selection, highlighted text is copied instead', async () => {
 		// Safari fires the copy event without a text selection only when
 		// `beforecopy` is canceled.
-		const cancelBeforeCopy = (inInput: boolean) =>
-			studio.locator('body').evaluate((body, focusInput) => {
-				const input = document.createElement('input');
-				if (focusInput) {
-					body.append(input);
-					input.focus();
+		const cancelBeforeCopy = (target: 'none' | 'input' | 'text') =>
+			studio.locator('body').evaluate((body, kind) => {
+				const node = document.createElement(kind === 'input' ? 'input' : 'p');
+				node.textContent = 'Highlighted text';
+				body.append(node);
+				if (kind === 'input') {
+					node.focus();
+				} else if (kind === 'text') {
+					getSelection()?.selectAllChildren(node);
 				}
 
 				const event = new Event('beforecopy', {cancelable: true});
 				document.dispatchEvent(event);
-				input.remove();
+				if (kind !== 'text') {
+					node.remove();
+				}
+
 				return event.defaultPrevented;
-			}, inInput);
+			}, target);
 		await inspectorEffect(studio, 'invert()').click();
-		expect(await cancelBeforeCopy(false)).toBe(true);
-		expect(await cancelBeforeCopy(true)).toBe(false);
+		expect(await cancelBeforeCopy('none')).toBe(true);
+		expect(await cancelBeforeCopy('input')).toBe(false);
+		expect(await cancelBeforeCopy('text')).toBe(false);
+		await copy('Highlighted text');
+		await studio
+			.locator('p', {hasText: 'Highlighted text'})
+			.evaluate((p) => p.remove());
+
+		// Shift-clicking layers leaves no text selection behind that would be
+		// copied instead of the selected effect.
+		await clip(studio, 'Source').click();
+		await clip(studio, 'Spread').click({modifiers: ['Shift']});
+		await clip(studio, 'RootImport').click({modifiers: ['Shift']});
+		await clip(studio, 'Target').click();
+		await inspectorEffect(studio, 'invert()').click();
+		await copy('"invert"');
 	});
 
 	await test.step('an effect is cut where the browser has no clipboard API', async () => {

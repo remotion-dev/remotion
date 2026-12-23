@@ -709,6 +709,10 @@ const TimelineSequenceBar: React.FC<{
 			background: TRANSPARENT,
 			opacity: 1,
 			pointerEvents: 'none',
+			// A shift-click would otherwise select text across layers, and the
+			// text selection would be copied instead of the selected layers.
+			userSelect: 'none',
+			WebkitUserSelect: 'none',
 		}),
 		[style],
 	);
