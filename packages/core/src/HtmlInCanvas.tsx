@@ -1285,9 +1285,23 @@ const HtmlInCanvasContent = forwardRef<
 		const autoHeight = intrinsic && canvasStyle.height === 'auto';
 		// With both axes auto, a grid can stretch the wrapper to the
 		// entire track. Flex items must remain eligible for cross-axis stretch.
+		const alignedPreview = useRef<HTMLElement | null>(null);
 		useLayoutEffect(() => {
+			const wrapper = customPreview
+				? outputCanvasRef.current?.parentElement
+				: null;
+			const parent = wrapper?.parentElement;
+			if (!wrapper || !parent) return;
+			// React commits new styles before layout cleanup. Clear only fallback
+			// axes that the latest render did not explicitly set.
+			if (alignedPreview.current === wrapper && !canvasStyle.placeSelf) {
+				if (!canvasStyle.alignSelf) wrapper.style.removeProperty('align-self');
+				if (!canvasStyle.justifySelf)
+					wrapper.style.removeProperty('justify-self');
+			}
+
+			alignedPreview.current = null;
 			if (
-				!customPreview ||
 				!autoWidth ||
 				!autoHeight ||
 				canvasStyle.placeSelf ||
@@ -1295,9 +1309,6 @@ const HtmlInCanvasContent = forwardRef<
 				canvasStyle.justifySelf
 			)
 				return;
-			const wrapper = outputCanvasRef.current?.parentElement;
-			const parent = wrapper?.parentElement;
-			if (!wrapper || !parent) return;
 			const layout = getComputedStyle(parent);
 			if (
 				!layout.display.endsWith('grid') ||
@@ -1306,9 +1317,7 @@ const HtmlInCanvasContent = forwardRef<
 			)
 				return;
 			wrapper.style.placeSelf = 'start';
-			return () => {
-				wrapper.style.removeProperty('place-self');
-			};
+			alignedPreview.current = wrapper;
 		});
 		const outOfFlow =
 			canvasStyle.position === 'absolute' || canvasStyle.position === 'fixed';

@@ -230,6 +230,54 @@ const previewStyles = {
 		padding: 4,
 	},
 } as const;
+test('preserves authored alignment when an auto-sized grid preview updates', async (t) => {
+	if (!supportsNativeHtmlInCanvas()) return t.skip();
+	const container = document.createElement('div');
+	document.body.appendChild(container);
+	const root = createRoot(container);
+	const onHost = createRef<HTMLCanvasElement>();
+	const render = (style: React.CSSProperties) =>
+		flushSync(() =>
+			root.render(
+				<Player
+					acknowledgeRemotionLicense
+					component={htmlInCanvasFlowInteraction.component}
+					compositionWidth={300}
+					compositionHeight={300}
+					fps={30}
+					durationInFrames={1}
+					inputProps={{
+						onHost,
+						flex: false,
+						grid: true,
+						style: {width: 'auto', height: 'auto', ...style},
+						onEvent: () => {},
+						onPainted: () => {},
+					}}
+				/>,
+			),
+		);
+	try {
+		render({});
+		await vi.waitFor(() =>
+			expect(onHost.current?.parentElement?.style.placeSelf).toBe('start'),
+		);
+		const wrapper = onHost.current!.parentElement!;
+		render({placeSelf: 'center'});
+		expect(wrapper.style.placeSelf).toBe('center');
+		render({});
+		render({alignSelf: 'end'});
+		expect(wrapper.style.alignSelf).toBe('end');
+		expect(wrapper.style.justifySelf).toBe('');
+		render({});
+		render({justifySelf: 'start'});
+		expect(wrapper.style.justifySelf).toBe('start');
+		expect(wrapper.style.alignSelf).toBe('');
+	} finally {
+		root.unmount();
+		container.remove();
+	}
+});
 test.for(Object.keys(previewStyles) as (keyof typeof previewStyles)[])(
 	'preserves custom preview %s semantics after a preceding sibling',
 	async (kind, t) => {
