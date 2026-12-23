@@ -74,6 +74,10 @@ export const TableOfContents: React.FC = () => {
 					<strong>getTimelineLayerMove()</strong>
 					<div>Move layers and their keyframes to another time</div>
 				</TOCItem>
+				<TOCItem link="/docs/sdk/get-timeline-layer-trim">
+					<strong>getTimelineLayerTrim()</strong>
+					<div>Trim the end of layers in the timeline</div>
+				</TOCItem>
 				<TOCItem link="/docs/sdk/get-canvas-layer-move">
 					<strong>getCanvasLayerMove()</strong>
 					<div>Check which layers can be moved on the canvas</div>
