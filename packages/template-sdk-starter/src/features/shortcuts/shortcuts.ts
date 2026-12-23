@@ -40,6 +40,12 @@ export const shortcutGroups: ShortcutGroup[] = [
         keys: ["⌫"],
         description: "Delete selected layers or keyframes, reset easings",
       },
+      { keys: ["⌘ C"], description: "Copy selected effects" },
+      { keys: ["⌘ X"], description: "Cut selected effects" },
+      {
+        keys: ["⌘ V"],
+        description: "Paste effects or a value onto the selection",
+      },
       { keys: ["⌘ D"], description: "Duplicate selected layers" },
       { keys: ["⌘ ⇧ D"], description: "Split selected layers at playhead" },
       { keys: ["⌥ ↑", "⌥ ↓"], description: "Move layer up / down" },

@@ -512,6 +512,7 @@ export const SelectedOutlinePathPoints: React.FC<{
 						pathDrag.propStatus.status === 'keyframed'
 							? []
 							: [{...change, defaultValue: null}],
+					effectChanges: null,
 					addedKeyframes:
 						pathDrag.propStatus.status === 'keyframed'
 							? [{...change, sourceFrame}]

@@ -23,16 +23,17 @@ export const getEffectMove = ({
   const effectIndices = getTimelineEffectReorderSelection({
     draggedItem: { type: "sequence-effect", nodePathInfo, i: effectIndex },
     selectedItems,
+    effects: editable.map((canReorder) => ({ canReorder })),
   });
+  if (effectIndices === null) {
+    return null;
+  }
+
   const targetIndex =
     direction === "up"
       ? Math.min(...effectIndices) - 1
       : Math.max(...effectIndices) + 1;
-  if (
-    targetIndex >= effectCount ||
-    !editable[targetIndex] ||
-    !effectIndices.every((index) => editable[index])
-  ) {
+  if (targetIndex >= effectCount || !editable[targetIndex]) {
     return null;
   }
 

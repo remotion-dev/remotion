@@ -1,0 +1,141 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-get-timeline-cut.png
+title: getTimelineCut()
+crumb: '@remotion/sdk'
+---
+
+# getTimelineCut()
+
+Returns what the Cut shortcut writes to the clipboard, and the items to delete afterwards. Only [effects](/docs/sdk/effects) can be cut.
+
+:::warning
+
+_Experimental API_: This package is not stable. Its public API may change without a major version bump.
+
+:::
+
+```ts twoslash title="cut-selection.ts"
+// @moduleResolution: bundler
+import {deleteEffects, getNodeProps, type CodemodProject} from '@remotion/codemods';
+import {getTimelineCut, getTimelineDeletion, getTimelineEffectDeletion, type EditorController} from '@remotion/sdk';
+
+export const cutSelection = async (controller: EditorController, project: CodemodProject) => {
+  const cut = getTimelineCut({
+    selectedItems: controller.selection.getSnapshot().selectedItems,
+    layers: controller.layers.getSnapshot(),
+    getSourceStatus: ({nodePathInfo, keys}) => {
+      const {absolutePath, nodePath} = nodePathInfo.sequenceSubscriptionKey;
+      try {
+        return {
+          ...getNodeProps({project, node: {filePath: absolutePath, nodePath}, keys}),
+          effectSchemas: null,
+        };
+      } catch {
+        return null;
+      }
+    },
+  });
+  if (!cut.canCut) {
+    return null;
+  }
+
+  await navigator.clipboard.write([
+    new ClipboardItem({
+      'text/plain': new Blob([cut.text], {type: 'text/plain'}),
+      'text/html': new Blob([cut.html], {type: 'text/html'}),
+    }),
+  ]);
+
+  const {selectedItems} = cut;
+  const deletion = getTimelineDeletion({selectedItems});
+  if (!deletion.canDelete || deletion.type !== 'effects') {
+    return null;
+  }
+
+  const effectDeletion = getTimelineEffectDeletion({
+    selectedItems,
+    getEffects: ({absolutePath, nodePath}) => {
+      return getNodeProps({project, node: {filePath: absolutePath, nodePath}, keys: []}).effects.map((effect) => ({canDelete: effect.canUpdate}));
+    },
+  });
+  if (!effectDeletion.canDelete) {
+    return null;
+  }
+
+  return deleteEffects({
+    project,
+    effects: effectDeletion.effects.map(({sequenceSubscriptionKey, effectIndex}) => ({
+      filePath: sequenceSubscriptionKey.absolutePath,
+      nodePath: sequenceSubscriptionKey.nodePath,
+      effectIndex,
+    })),
+  });
+};
+```
+
+Delete only after the clipboard was written. If writing fails, nothing is lost. Effects are deleted by their position, so ignore the shortcut while an earlier cut is still being written, and do not delete them if the source code changed in the meantime.
+
+A paste in the meantime has to wait until the cut effects are deleted, and then use the `text` and the `html` of the cut. The `paste` event may still contain the older content of the clipboard.
+
+When cut effects are pasted onto the layer that they come from, [`getTimelinePaste()`](/docs/sdk/get-timeline-paste) returns them to their former positions.
+
+`getTimelineCut()` does not change the source code.
+
+## Parameters
+
+An object with the same properties as the one of [`getTimelineCopy()`](/docs/sdk/get-timeline-copy#parameters):
+
+### selectedItems
+
+The current selection, such as `controller.selection.getSnapshot().selectedItems`. Items of the type `sequence-effect` cut effects. A `sequence-all-effects` item cuts every effect of its layer.
+
+### layers
+
+The layers of the timeline, as returned by [`controller.layers.getSnapshot()`](/docs/sdk/create-editor-controller#layers).
+
+### getSourceStatus
+
+A function that returns how a layer is written in the source code. See [`getTimelineCopy()`](/docs/sdk/get-timeline-copy#getsourcestatus).
+
+## Return value
+
+A `TimelineCut` object with the following properties:
+
+### canCut
+
+Whether something is cut. If one of several selected effects cannot be copied, nothing is cut.
+
+### text
+
+Only set if `canCut` is `true`. The plain text for the clipboard. It only names what was cut, such as "2 Remotion effects", and is what a text field receives.
+
+### html
+
+Only set if `canCut` is `true`. The HTML for the clipboard, which contains the effects. Its format is not public. Do not read or change it.
+
+### selectedItems
+
+Only set if `canCut` is `true`. The items to delete. Pass them to [`getTimelineDeletion()`](/docs/sdk/get-timeline-deletion).
+
+### reason
+
+Only set if `canCut` is `false`. A code that says why nothing is cut. It is not meant to be shown to users, the application writes the text. The type of the codes is exported as `TimelineCutReason`.
+
+| Code                 | Nothing is cut because                                                                                                                         |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `nothing-selected`   | The selection does not start with an effect. Leave the shortcut to the browser.                                                                |
+| `mixed-selection`    | Single effects are selected together with all effects of a layer, or together with other items.                                                |
+| `source-unknown`     | The source code of a selected effect is not known yet, for example because it is still being saved. Cutting works later.                       |
+| `not-copyable`       | A parameter of a selected effect is computed. Pasting could not restore it.                                                                    |
+| `unsupported-import` | The effect does not come from a package whose effects can be added, for example because it is an [effect of the project](/docs/create-effect). |
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs="" bun="" serverlessFunctions="" clientSideRendering={false} serverSideRendering player studio="" hideServers />
+
+## See also
+
+- [Copying and pasting](/docs/sdk/copying-and-pasting)
+- [`getTimelineCopy()`](/docs/sdk/get-timeline-copy)
+- [`getTimelinePaste()`](/docs/sdk/get-timeline-paste)
+- [`getTimelineDeletion()`](/docs/sdk/get-timeline-deletion)
