@@ -316,7 +316,7 @@ const getCanvasSpans = ({
 	return spans;
 };
 
-const hasTransparentMask = (image: string, mask?: CSSStyleDeclaration) =>
+const hasTransparentMask = (image: string, mask: CSSStyleDeclaration | null) =>
 	Boolean(
 		image &&
 		image !== 'none' &&
@@ -640,6 +640,8 @@ const intersectsOverflow = (
 	{root, area, clips}: ClipCache,
 	canvasBounds: DOMRect | null,
 ) => {
+	// A blur can extend existing paint, but cannot create ink from an empty source.
+	if (rect.width <= 0 || rect.height <= 0) return false;
 	let {left, right, top, bottom} = rect;
 	for (
 		let box = target instanceof Element ? target : target.parentElement;
@@ -732,7 +734,7 @@ const hasBackgroundArea = (style: CSSStyleDeclaration, node: Element | null) =>
 const paintsBox = (style: CSSStyleDeclaration, node: Element | null) =>
 	((!isColorTransparent(style.backgroundColor) ||
 		(style.backgroundImage !== 'none' &&
-			!hasTransparentMask(style.backgroundImage))) &&
+			!hasTransparentMask(style.backgroundImage, null))) &&
 		hasBackgroundArea(style, node)) ||
 	style.backdropFilter !== 'none' ||
 	style.borderImageSource !== 'none' ||
@@ -786,7 +788,7 @@ const paintsThroughText = (node: Element, style: CSSStyleDeclaration) =>
 		(node.offsetWidth > 0 && node.offsetHeight > 0)) &&
 	(!isColorTransparent(style.backgroundColor) ||
 		(style.backgroundImage !== 'none' &&
-			!hasTransparentMask(style.backgroundImage)));
+			!hasTransparentMask(style.backgroundImage, null)));
 
 const generatedBounds = (node: Element, style: CSSStyleDeclaration) => {
 	if (!(node instanceof HTMLElement)) return null;
