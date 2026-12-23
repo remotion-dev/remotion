@@ -87,7 +87,6 @@ const initialSettings: ConfigFileStudioSettings = {
 	maxTimelineTracks: null,
 	numberOfSharedAudioTags: null,
 	rspack: null,
-	canvasTabsEnabled: null,
 	showDiagnostics: null,
 };
 
@@ -272,7 +271,6 @@ export const StudioSettings: React.FC = () => {
 				'setSequenceActivityLimit',
 				committedNumberSettings.sequenceActivityLimit,
 			),
-			update('setCanvasTabsEnabled', settings.canvasTabsEnabled),
 			update('setExperimentalNewLayout', settings.experimentalNewLayout),
 			update('setLogLevel', settings.logLevel),
 		].filter((item) => editedSetters.has(item.setter));
@@ -338,22 +336,6 @@ export const StudioSettings: React.FC = () => {
 							changeSetting(
 								'interactivityEnabled',
 								'setInteractivityEnabled',
-								event.target.checked ? null : false,
-							)
-						}
-					/>
-				</div>
-			</SettingsRow>
-			<SettingsRow settingId="canvasTabsEnabled">
-				<div style={rightRow}>
-					<Checkbox
-						inputId="remotion-setting-canvasTabsEnabled-control"
-						checked={settings.canvasTabsEnabled !== false}
-						name="Composition Tabs"
-						onChange={(event) =>
-							changeSetting(
-								'canvasTabsEnabled',
-								'setCanvasTabsEnabled',
 								event.target.checked ? null : false,
 							)
 						}
