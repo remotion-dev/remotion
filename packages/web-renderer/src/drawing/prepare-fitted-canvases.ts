@@ -544,8 +544,16 @@ export const prepareFittedCanvases = (
 			proxy.height = proxyHeight;
 			proxy.style.setProperty('width', style.width, 'important');
 			proxy.style.setProperty('height', style.height, 'important');
-			// The used size already includes any flex growth or shrinkage.
-			proxy.style.setProperty('flex', 'none', 'important');
+			// With a definite basis a capped video can keep its flex allocation.
+			// Freezing it redistributes space if grow factors total less than one.
+			const keepFlex =
+				keepInFlow &&
+				mode === 'video' &&
+				frameSize !== null &&
+				style.flexBasis !== 'auto' &&
+				style.flexBasis !== 'content';
+			if (!keepFlex) proxy.style.setProperty('flex', 'none', 'important');
+
 			proxy.style.setProperty(
 				'object-fit',
 				nativeFit ? objectFit : 'fill',

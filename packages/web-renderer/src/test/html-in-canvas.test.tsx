@@ -1756,6 +1756,20 @@ for (const depth of [0, 1, 2])
 		);
 		expect(row.firstChild).toBe(video);
 		expect(sibling.getBoundingClientRect().width).toBe(150);
+		video.width = 65;
+		video.height = 37;
+		video.style.objectFit = 'contain';
+		Internals.videoCanvasFrameSizes.set(video, {width: 128, height: 72});
+		{
+			using _capture = prepareFittedCanvases(row, 1, 'video');
+			const proxy = row.querySelector('canvas')!;
+			expect(proxy).not.toBe(video);
+			expect(proxy.getBoundingClientRect().width).toBe(150);
+			expect(sibling.getBoundingClientRect().width).toBe(150);
+		}
+
+		expect(row.firstChild).toBe(video);
+		expect(sibling.getBoundingClientRect().width).toBe(150);
 	});
 
 test('video fitting positions a retained off-origin animated canvas and restores its style', (t) => {
