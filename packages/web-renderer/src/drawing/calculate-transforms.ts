@@ -1931,8 +1931,12 @@ export const calculateTransforms = ({
 			(((elementComputedStyle.backgroundColor !== 'rgba(0, 0, 0, 0)' ||
 				elementComputedStyle.outlineStyle === 'solid') &&
 				elementComputedStyle.backgroundImage === 'none') ||
-				elementComputedStyle.backgroundImage.startsWith('linear-gradient(')) &&
-			elementComputedStyle.backgroundClip === 'border-box' &&
+				/^(?:repeating-)?(?:linear|conic|radial)-gradient\(/.test(
+					elementComputedStyle.backgroundImage,
+				)) &&
+			elementComputedStyle.backgroundClip
+				.split(',')
+				.every((clip) => clip.trim() === 'border-box') &&
 			elementComputedStyle.borderWidth === '0px'
 				? element.getClientRects()
 				: null,

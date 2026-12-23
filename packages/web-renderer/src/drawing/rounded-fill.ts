@@ -338,22 +338,37 @@ export const drawRoundedFill = async ({
 		return true;
 
 	if (slices) {
-		let x = 0;
-		const rtl = style.direction === 'rtl';
-		for (const line of slices) {
-			const sourceX = rtl ? width - x - line.width : x;
-			ctx.drawImage(
-				image,
-				sourceX,
-				0,
-				line.width,
-				line.height,
-				line.left,
-				line.top,
-				line.width,
-				line.height,
-			);
-			x += line.width;
+		// Rasterize the gradient once before cropping it. WebKit dithers
+		// each line independently when sampling the SVG directly.
+		const strip =
+			local && needsCssGradient(fill.backgroundImage)
+				? new OffscreenCanvas(w, h)
+				: null;
+		const raster = strip?.getContext('2d', {willReadFrequently: true});
+		try {
+			raster?.drawImage(image, 0, 0);
+			let x = 0;
+			const rtl = style.direction === 'rtl';
+			for (const line of slices) {
+				const sourceX = rtl ? width - x - line.width : x;
+				ctx.drawImage(
+					raster?.canvas ?? image,
+					sourceX,
+					0,
+					line.width,
+					line.height,
+					line.left,
+					line.top,
+					line.width,
+					line.height,
+				);
+				x += line.width;
+			}
+		} finally {
+			if (strip) {
+				strip.width = 0;
+				strip.height = 0;
+			}
 		}
 	} else
 		ctx.drawImage(image, left - outset, top - outset, paintWidth, paintHeight);

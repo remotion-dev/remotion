@@ -953,7 +953,7 @@ export const drawElement = async ({
 								}
 							: computedStyle,
 					},
-					slices: null,
+					slices,
 					ctx: context,
 					element,
 					style: computedStyle,

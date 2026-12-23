@@ -57,6 +57,27 @@ const GradientLayers = () => {
 						backgroundImage: `conic-gradient(at 40px center, #ffba35 50%, transparent 0deg), url("${stripes}")`,
 					}}
 				/>
+				<div
+					style={{
+						position: 'absolute',
+						left: 140,
+						top: 12,
+						width: 160,
+						font: '0px/48px Arial',
+					}}
+				>
+					<span
+						style={{
+							padding: '10px 0',
+							backgroundImage: 'conic-gradient(black 50%, transparent 0deg)',
+						}}
+					>
+						{/* Wrap onto three unequal lines without relying on font metrics. */}
+						{[80, 60, 100, 72].map((width) => (
+							<span key={width} style={{display: 'inline-block', width}} />
+						))}
+					</span>
+				</div>
 			</AbsoluteFill>
 		);
 	if (frame === 2)
