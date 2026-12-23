@@ -289,6 +289,7 @@ export const drawElement = async ({
 		!hasCssTransform
 	)
 		rect = snapGradientBox(rect);
+	const layoutRect = rect;
 	const matchCanvas = encloseCanvas && !decorated;
 	// Snap in layout space before painting. The border, background and
 	// overflow clip need the same edges even when the border is dashed.
@@ -958,7 +959,8 @@ export const drawElement = async ({
 		}
 
 		await draw({
-			dimensions: rect,
+			// The canvas painter applies its own layout rounding in calculateObjectFit.
+			dimensions: element instanceof HTMLCanvasElement ? layoutRect : rect,
 			computedStyle,
 			contextToDraw: context,
 			backdrop: null,

@@ -45,6 +45,8 @@ test.runIf(server.browser === 'chromium')(
 			).blob({format: 'png'});
 		await expectExactPixels(overflowHidden, await render(2), await render(1));
 		await expectExactPixels(overflowHidden, await render(4), await render(3));
+		await expectExactPixels(overflowHidden, await render(6), await render(5));
+		await expectExactPixels(overflowHidden, await render(8), await render(7));
 	},
 );
 
