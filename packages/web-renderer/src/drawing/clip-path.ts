@@ -382,11 +382,27 @@ const canClipCanvas = (element: HTMLElement, clipPath: string) => {
 		clipPath.slice(6, -1),
 		new DOMRect(0, 0, element.offsetWidth, height),
 	);
-	const origin = parseFloat(style.transformOrigin.split(' ')[1]);
-	const top = element.offsetTop - parent.scrollTop + origin * (1 - m.d) + m.f;
+	// A direct canvas clip snaps fractional edges in software Chromium.
+	// Preserve the mask when any visible edge needs partial coverage.
+	const bounds = element.getBoundingClientRect();
+	const viewport = parent.getBoundingClientRect();
+	if (
+		getComputedStyle(parent).overflowX !== 'hidden' ||
+		Math.abs(bounds.width - element.offsetWidth * m.a) > 0.001 ||
+		Math.abs(bounds.height - height * m.d) > 0.001
+	)
+		return false;
+	const left = bounds.left + inset.left * m.a;
+	const right = bounds.right - inset.right * m.a;
+	const aligned = (x: number) =>
+		x <= viewport.left ||
+		x >= viewport.right ||
+		Math.abs(x - Math.round(x)) < 0.0001;
 	return (
-		top + (inset.top + radius + 1) * m.d <= 0 &&
-		top + (height - inset.bottom - radius - 1) * m.d >= parent.clientHeight
+		aligned(left) &&
+		aligned(right) &&
+		bounds.top + (inset.top + radius + 1) * m.d <= viewport.top &&
+		bounds.bottom - (inset.bottom + radius + 1) * m.d >= viewport.bottom
 	);
 };
 

@@ -153,3 +153,40 @@ export const scaledInsetCanvas = {
 	durationInFrames: 2,
 	component: CanvasWipe,
 } as const;
+
+// At 125%, a 38px right inset puts the visible edge at x=26.5.
+// A straight canvas clip can discard this half-covered column.
+export const fractionalCanvasWipe = {
+	id: 'fractional-canvas-wipe',
+	width: 48,
+	height: 32,
+	durationInFrames: 1,
+	fps: 30,
+	component: () => (
+		<AbsoluteFill style={{overflow: 'hidden', background: 'black'}}>
+			<div
+				style={{
+					position: 'absolute',
+					width: 80,
+					height: 64,
+					left: -16,
+					top: -16,
+					transform: 'scale(1.25)',
+					clipPath: 'inset(0 38px 0 0 round 6px)',
+				}}
+			>
+				<canvas
+					ref={(el) => {
+						if (!el) return;
+						const ctx = el.getContext('2d')!;
+						ctx.fillStyle = 'white';
+						ctx.fillRect(0, 0, 80, 64);
+					}}
+					width={80}
+					height={64}
+					style={{position: 'absolute', inset: 0}}
+				/>
+			</div>
+		</AbsoluteFill>
+	),
+} as const;

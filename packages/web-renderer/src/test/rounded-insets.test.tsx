@@ -3,10 +3,12 @@ import {expect, test} from 'vitest';
 import {page} from 'vitest/browser';
 import {calculateTransforms} from '../drawing/calculate-transforms';
 import {renderStillOnWeb} from '../render-still-on-web';
+import {expectNativePixels} from './expect-native-pixels';
 import '../symbol-dispose';
 import {
 	scaledInsetLabel,
 	scaledInsetCanvas,
+	fractionalCanvasWipe,
 	scaledInsetBackground,
 } from './fixtures/clip-path-inset';
 import {
@@ -21,7 +23,7 @@ import {
 import {captureNativeReference, compareNativePixels} from './native-reference';
 
 test.for([
-	...projectedInsets,
+	fractionalCanvasWipe,
 	scaledInsetLabel,
 	scaledInsetBackground,
 	roundedInsets,
@@ -113,4 +115,13 @@ test('a zoomed canvas keeps the same samples when the rounded corners are outsid
 		(await compareNativePixels(await render(0), await render(1)))
 			.mismatchedPixels,
 	).toBe(0);
+});
+
+test('clips projected insets like native paint', async (t) => {
+	if (t.task.file.projectName !== 'chromium') return t.skip();
+	await page.viewport(160, 320);
+	await expectNativePixels({
+		columns: 1,
+		cases: projectedInsets.map((composition) => ({composition, frame: 0})),
+	});
 });
