@@ -10,8 +10,6 @@ export const canRoundBackdrop = (
 	style: CSSStyleDeclaration,
 	radius: number,
 	scale: number,
-	// An isolated mask is applied after the rounded blur samples the parent.
-	maskAppliedLater = false,
 ) =>
 	/^\d+(?:\.\d+)?px$/.test(style.borderRadius) &&
 	radius > 0 &&
@@ -24,7 +22,6 @@ export const canRoundBackdrop = (
 			Number.isInteger(parseFloat(style.borderWidth) * scale) &&
 			/^rgba?\([\d., ]+\)$/.test(style.borderColor) &&
 			style.borderImageSource === 'none')) &&
-	(maskAppliedLater || style.maskImage === 'none') &&
 	['', 'round', 'superellipse(1)'].includes(
 		style.getPropertyValue('corner-shape'),
 	) &&

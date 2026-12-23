@@ -345,14 +345,12 @@ export const drawElement = async ({
 		computedStyle.clipPath === 'none' &&
 		(computedStyle.borderRadius === '0px' ||
 			(chromiumBackdrop &&
-				canRoundBackdrop(
-					computedStyle,
-					radius,
-					paintScale,
-					plane?.matrix.isIdentity &&
+				// The isolated mask runs after the blur samples its parent.
+				(computedStyle.maskImage === 'none' ||
+					(plane?.matrix.isIdentity &&
 						scale === 1 &&
-						backdropFilter.startsWith('blur('),
-				))) &&
+						backdropFilter.startsWith('blur('))) &&
+				canRoundBackdrop(computedStyle, radius, paintScale))) &&
 		computedStyle.filter === 'none' &&
 		computedStyle.mixBlendMode === 'normal' &&
 		totalMatrix.is2D &&
