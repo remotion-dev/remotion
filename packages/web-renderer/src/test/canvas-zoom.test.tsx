@@ -4,6 +4,7 @@ import {expect, test} from 'vitest';
 import {server} from 'vitest/browser';
 import {renderStillOnWeb} from '../render-still-on-web';
 import {expectNativePixels} from './expect-native-pixels';
+import {rotatedBitmap} from './fixtures/rotated-bitmap';
 import {compareNativePixels} from './native-reference';
 
 const Chart = () => {
@@ -555,5 +556,13 @@ test.runIf(server.browser === 'chromium')(
 				})),
 			],
 		});
+	},
+);
+
+test.runIf(server.browser === 'chromium')(
+	'samples a rotated bitmap with and without a painted overlay',
+	async () => {
+		for (const frame of [1, 0])
+			await expectNativePixels({composition: rotatedBitmap, frame, scale: 1});
 	},
 );

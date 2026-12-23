@@ -12,6 +12,7 @@ import {
 import {
 	drawZoomedOpacityGroup,
 	getCanvasZoom,
+	groupsRotatedCanvas,
 	hasMatchingCanvasClip,
 } from './canvas-zoom';
 import {
@@ -558,12 +559,15 @@ export const processNode = async ({
 	}
 
 	const {opacity, computedStyle, precompositing} = transforms;
-	const canvasGeometry = getCanvasZoom(
-		element,
-		transforms,
-		scale,
-		internalState.zoomedCanvas,
-	);
+	const rotatedClip = groupsRotatedCanvas(element, transforms, scale);
+	if (rotatedClip) {
+		precompositing.needsIsolation = true;
+		precompositing.needsPrecompositing = true;
+	}
+
+	const canvasGeometry = rotatedClip
+		? {...transforms.getProjectedFillGeometry(null), opacityCanvas: null}
+		: getCanvasZoom(element, transforms, scale, internalState.zoomedCanvas);
 	const measured = transforms.totalMatrix;
 	const dimensions = canvasGeometry?.dimensions ?? transforms.dimensions;
 	const opacityCanvas = canvasGeometry?.opacityCanvas ?? null;
