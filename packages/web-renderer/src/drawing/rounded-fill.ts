@@ -111,9 +111,7 @@ export const drawRoundedFill = async ({
 		style.maskImage !== 'none' ||
 		style.mixBlendMode !== 'normal' ||
 		!/^rgba?\(/.test(fill.backgroundColor) ||
-		!(conic ? [width, height] : [width, height, left, top]).every(
-			Number.isInteger,
-		) ||
+		(!conic && ![width, height, left, top].every(Number.isInteger)) ||
 		(!background &&
 			!needsCssGradient(fill.backgroundImage) &&
 			!/Chrome\/|Chromium\//.test(
@@ -137,13 +135,15 @@ export const drawRoundedFill = async ({
 			(Number.isInteger(left * matrix.a + matrix.e) &&
 				Number.isInteger(top * matrix.d + matrix.f)));
 	if (!aligned && !conic) return false;
-	// A conic gradient has no canvas fallback. If the export scale
-	// produces a partial pixel, sample the CSS-sized image instead.
+	// Conic fills have no canvas fallback. Validate their raster dimensions
+	// after scaling, since fractional CSS sizes can land on whole pixels.
+	// If the requested density exceeds the budget, keep the CSS-size fill.
 	const rasterScale =
 		aligned &&
 		(!conic ||
 			(Number.isInteger(width * matrix.a) &&
-				Number.isInteger(height * matrix.a)))
+				Number.isInteger(height * matrix.a) &&
+				fitsRaster(width * matrix.a, height * matrix.a)))
 			? matrix.a
 			: 1;
 
@@ -185,8 +185,18 @@ export const drawRoundedFill = async ({
 	const paintHeight = height + 2 * outset;
 	// Slice in CSS pixels before applying the destination transform.
 	// Rounding a scaled strip changes where the next line starts.
-	const w = slices ? width : paintWidth * rasterScale;
-	const h = slices ? height : paintHeight * rasterScale;
+	// An unaligned fractional box may have no integral size at either
+	// density. Map its full viewBox onto the enclosing bitmap.
+	const w = slices
+		? width
+		: conic
+			? Math.ceil(paintWidth * rasterScale)
+			: paintWidth * rasterScale;
+	const h = slices
+		? height
+		: conic
+			? Math.ceil(paintHeight * rasterScale)
+			: paintHeight * rasterScale;
 	if (
 		cssBox &&
 		(!Number.isInteger(w) || !Number.isInteger(h) || !fitsRaster(w, h))
@@ -302,7 +312,7 @@ export const drawRoundedFill = async ({
 
 		const viewBoxOrigin =
 			cssBox && !local ? `${left - outset} ${top - outset}` : '0 0';
-		const markup = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${viewBoxOrigin} ${paintWidth} ${paintHeight}">${paint}</svg>`;
+		const markup = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"${conic ? ' preserveAspectRatio="none"' : ''} viewBox="${viewBoxOrigin} ${paintWidth} ${paintHeight}">${paint}</svg>`;
 		image = new Image();
 		image.src = 'data:image/svg+xml,' + encodeURIComponent(markup);
 		try {

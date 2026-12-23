@@ -39,17 +39,29 @@ const GradientLayers = () => {
 		return canvas.toDataURL();
 	}, [tileWidth]);
 
-	if (frame === 7 || frame === 8)
+	const probeWidth: Record<number, number> = {
+		7: 101,
+		8: 102,
+		11: 100.5,
+		12: 102,
+		13: 3840,
+		14: 320,
+	};
+	if (probeWidth[frame])
 		return (
 			<AbsoluteFill style={{background: '#13244a'}}>
-				{/* The right half is transparent. One extra pixel gives an integral
-    raster width at half scale without changing the visible gradient. */}
+				{/* Only the left 50px are opaque. Changing the transparent width preserves the visible fill. */}
 				<div
 					style={{
-						width: frame === 7 ? 101 : 102,
-						height: 100,
+						width: probeWidth[frame],
+						height: frame >= 13 ? 2160 : 100,
+						flexShrink: 0,
 						background:
 							'conic-gradient(at 50px center, transparent 50%, black 0deg)',
+						backgroundSize:
+							frame === 11 || frame === 12 ? '100px 100px' : undefined,
+						backgroundRepeat:
+							frame === 11 || frame === 12 ? 'no-repeat' : undefined,
 					}}
 				/>
 			</AbsoluteFill>
@@ -199,5 +211,5 @@ export const gradientLayers = {
 	width: 320,
 	height: 180,
 	fps: 30,
-	durationInFrames: 11,
+	durationInFrames: 15,
 } as const;
