@@ -8,8 +8,9 @@ const CaptionedCanvas = () => {
 	const index = useCurrentFrame();
 	// Reuse the underlying canvas, fit and tint of each control.
 	const frame =
-		[25, 52, 52, 84, 30, 30, 82, 82, 82, 82, 82, 82, 82, 82][index - 86] ??
-		index;
+		[25, 52, 52, 84, 30, 30, 82, 82, 82, 82, 82, 82, 82, 82, 82, 12][
+			index - 86
+		] ?? index;
 	const config = useVideoConfig();
 	// Removing 300 × 200 keeps each edge at the same subpixel offset at 118%.
 	const compact = config.width === 200;
@@ -293,7 +294,31 @@ const CaptionedCanvas = () => {
 						style={{background: 'linear-gradient(transparent, transparent)'}}
 					/>
 				) : null}
-				{index === 98 || index === 99 ? (
+				{index === 101 ? (
+					<div
+						style={{
+							position: 'absolute',
+							left: 80,
+							top: 60,
+							width: 100,
+							height: 100,
+							transform: 'rotate(45deg)',
+							overflow: 'hidden',
+						}}
+					>
+						<span
+							style={{
+								position: 'absolute',
+								left: 120,
+								top: 50,
+								font: '10px/10px Arial',
+							}}
+						>
+							M
+						</span>
+					</div>
+				) : null}
+				{index === 98 || index === 99 || index === 100 ? (
 					<>
 						<div
 							style={{
@@ -302,10 +327,14 @@ const CaptionedCanvas = () => {
 								left: width + 50,
 								width: 50,
 								height: 50,
-								background: 'black',
+								background: index === 100 ? undefined : 'black',
 								filter: 'drop-shadow(-100px 0 0 black)',
 							}}
-						/>
+						>
+							{index === 100 ? (
+								<AbsoluteFill style={{background: 'black'}} />
+							) : null}
+						</div>
 						{index === 99 ? (
 							<div
 								style={{
@@ -769,6 +798,6 @@ export const captionedCanvas = {
 	width: 640,
 	height: 360,
 	fps: 30,
-	durationInFrames: 100,
+	durationInFrames: 102,
 	component: CaptionedCanvas,
 } as const;

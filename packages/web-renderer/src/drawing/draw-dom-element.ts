@@ -416,12 +416,14 @@ const visibleCanvasArea = ({cutout, matrix}: CanvasZoom) => {
 	);
 };
 
-// Map the surviving ink bounds back to the rounded clip. A fragment
-// wholly inside a cut-off corner cannot contribute to the caption.
-const roundedClip = (box: HTMLElement, style: CSSStyleDeclaration) => {
+// Check the local edges and corners as well as the axis-aligned bounds.
+// A fragment inside the viewport bounds can still miss a rotated box.
+const localClip = (box: HTMLElement, style: CSSStyleDeclaration) => {
+	const matrix = boxTransform(box);
+	if (!matrix.b && !matrix.c && style.borderRadius === '0px') return null;
 	const {offsetWidth: width, offsetHeight: height} = box;
 	const rect = box.getBoundingClientRect();
-	const inverse = boxTransform(box).inverse();
+	const inverse = matrix.inverse();
 	const {box: reference, margin} = parseOverflowClipMargin(
 		style,
 		style.overflow,
@@ -475,7 +477,10 @@ const roundedClip = (box: HTMLElement, style: CSSStyleDeclaration) => {
 		const r = edge.right + margin - cx + dx;
 		const t = cy + dy - edge.top + margin;
 		const bottomGap = edge.bottom + margin - cy + dy;
-		return outsideRoundedCorner(radii, [l, r, t, bottomGap]);
+		return (
+			Math.min(l, r, t, bottomGap) <= 0 ||
+			outsideRoundedCorner(radii, [l, r, t, bottomGap])
+		);
 	};
 };
 
@@ -519,12 +524,11 @@ const measureOverflow = (box: Element, style: CSSStyleDeclaration) => {
 		}
 	}
 
+	const bounds = getOverflowBounds(box, style);
 	return {
-		bounds: getOverflowBounds(box, style),
-		outsideCorner:
-			x && y && style.borderRadius !== '0px' && box instanceof HTMLElement
-				? roundedClip(box, style)
-				: null,
+		bounds,
+		outsideLocalClip:
+			x && y && box instanceof HTMLElement ? localClip(box, style) : null,
 		x,
 		y,
 		branches,
@@ -638,7 +642,7 @@ const intersectsOverflow = (
 				}
 
 				if (left >= right || top >= bottom) return false;
-				if (entry.outsideCorner?.(left, top, right, bottom)) return false;
+				if (entry.outsideLocalClip?.(left, top, right, bottom)) return false;
 			}
 		}
 
@@ -724,20 +728,29 @@ const paintsThroughText = (style: CSSStyleDeclaration) =>
 		(style.backgroundImage !== 'none' &&
 			!hasTransparentMask(style.backgroundImage)));
 
-// Filters can paint over the canvas even if the source box misses it.
-const filteredBounds = (node: Element, style: CSSStyleDeclaration) => {
-	if (!(node instanceof HTMLElement) || style.filter === 'none') return null;
-	const {left, top, right, bottom} = parseFilterOutsets(style.filter);
-	if (!left && !top && !right && !bottom) return null;
-	return projectBox(
-		node,
-		node.getBoundingClientRect(),
-		new DOMRect(
-			-left,
-			-top,
-			node.offsetWidth + left + right,
-			node.offsetHeight + top + bottom,
-		),
+// A filter affects the entire subtree, including transparent wrappers.
+// Convert outsets to viewport vectors before combining nested filters.
+const addFilterOutsets = (
+	node: HTMLElement,
+	filter: string,
+	inherited?: DOMRect,
+) => {
+	const {left, top, right, bottom} = parseFilterOutsets(filter);
+	if (!left && !top && !right && !bottom) return inherited;
+	const {a, b, c, d} = boxTransform(node);
+	const x1 = -a * left;
+	const x2 = a * right;
+	const x3 = -c * top;
+	const x4 = c * bottom;
+	const y1 = -b * left;
+	const y2 = b * right;
+	const y3 = -d * top;
+	const y4 = d * bottom;
+	return new DOMRect(
+		(inherited?.x ?? 0) + Math.min(x1, x2) + Math.min(x3, x4),
+		(inherited?.y ?? 0) + Math.min(y1, y2) + Math.min(y3, y4),
+		(inherited?.width ?? 0) + Math.abs(x2 - x1) + Math.abs(x4 - x3),
+		(inherited?.height ?? 0) + Math.abs(y2 - y1) + Math.abs(y4 - y3),
 	);
 };
 
@@ -782,6 +795,7 @@ const inspectCanvasParent = (
 	clips: ClipCache,
 ) => {
 	const painted: CanvasPaint[] = [];
+	const filters = new WeakMap<Node, DOMRect>();
 	// The background belongs to the clipping element, but its mask also
 	// paints descendant text whose own fill can be transparent.
 	const textClips = new WeakSet<Node>();
@@ -812,6 +826,16 @@ const inspectCanvasParent = (
 						paintsThroughText(style))
 				)
 					textClips.add(node);
+				let expansion = node.parentNode
+					? filters.get(node.parentNode)
+					: undefined;
+				if (
+					node instanceof HTMLElement &&
+					style.display !== 'contents' &&
+					style.filter !== 'none'
+				)
+					expansion = addFilterOutsets(node, style.filter, expansion);
+				if (expansion) filters.set(node, expansion);
 				// The walker inspects descendants separately. A comment or hidden
 				// child does not make a transparent wrapper paint.
 				// A pseudo-element can restore visibility on a hidden host.
@@ -839,8 +863,21 @@ const inspectCanvasParent = (
 						node instanceof SVGSVGElement ||
 						paintsBox(style, node) ||
 						shadows.some(({inset}) => inset)
-					)
-						painted.push({element: node, bounds: filteredBounds(node, style)});
+					) {
+						let bounds = null;
+						if (expansion) {
+							const r = node.getBoundingClientRect();
+							bounds = new DOMRect(
+								r.x + expansion.x,
+								r.y + expansion.y,
+								r.width + expansion.width,
+								r.height + expansion.height,
+							);
+						}
+
+						painted.push({element: node, bounds});
+					}
+
 					if (node instanceof HTMLElement) {
 						// projectBox applies effective CSS zoom to local lengths.
 						const stroke = parseOutlineWidth(style.outlineWidth);
