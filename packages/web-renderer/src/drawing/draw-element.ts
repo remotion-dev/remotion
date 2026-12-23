@@ -547,7 +547,18 @@ export const drawElement = async ({
 			const y = (region.y + (rotated ? 0 : totalMatrix.f)) * scale;
 			const width = region.width * scale;
 			const height = region.height * scale;
-			if (!scaledBackdrop) return new DOMRect(x, y, width, height);
+			// A projected layer can have a fractional CSS origin even when both
+			// edges are aligned in device pixels. Undo only the round-trip error.
+			const alignedPlane =
+				plane &&
+				scale > 1 &&
+				[x, y, x + width, y + height].every(
+					(edge) => Math.abs(edge - Math.round(edge)) < 1e-8,
+				);
+			if (!scaledBackdrop && !alignedPlane) {
+				return new DOMRect(x, y, width, height);
+			}
+
 			return new DOMRect(
 				Math.round(x),
 				Math.round(y),

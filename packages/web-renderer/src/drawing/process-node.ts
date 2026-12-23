@@ -1732,7 +1732,7 @@ export const processNode = async ({
 					scale === 1 &&
 					computedStyle.borderRadius === '0px')) &&
 			!fullLayer.projectedRect &&
-			scale === layerScale
+			(scale === layerScale || (is3DPrecomposition && layerScale > scale))
 				? {
 						element,
 						canvas: context.canvas,

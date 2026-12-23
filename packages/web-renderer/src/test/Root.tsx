@@ -437,6 +437,7 @@ import {unwrapped} from './fixtures/unwrapped';
 import {verticalCaption} from './fixtures/vertical-caption';
 import {whiteSpaceCollapsing} from './fixtures/whitespace-collapsing';
 import {whiteSpaceCollapsing2} from './fixtures/whitespace-collapsing-2';
+import {zoomedBackdrop} from './fixtures/zoomed-backdrop';
 
 export const Root: React.FC = () => {
 	return (
@@ -614,6 +615,7 @@ export const Root: React.FC = () => {
 			</Folder>
 			<Composition {...threeDTransformOpacity} />
 			<Folder name="BackdropColor">
+				<Composition {...zoomedBackdrop} />
 				<Composition {...borderedBackdrop} />
 				<Composition {...shadowedBackdrop} />
 				<Composition {...backdropCaption} />
