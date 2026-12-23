@@ -1,18 +1,21 @@
-# Chromium 158 shared-memory headless shell — macOS ARM64
+# Chromium 159 shared-memory headless shell — macOS ARM64
 
-This directory builds Chromium **158.0.8127.2** at commit
-`681cd621e82e606d7536eae8ea2576afb3c7d65c` for Apple Silicon. It applies the
+This directory builds Chromium **159.0.8154.112** at commit
+`320e043c27115e490236803d38a3bac84239eff5` for Apple Silicon. It applies the
 Remotion **v3** shared-memory capture patch and enables proprietary H.264/AAC
 codecs. It does not select or require a VideoToolbox encoder.
 
 The recipe was validated on an EC2 `mac-m4.metal` host running macOS 26.6.2,
-Command Line Tools 26.6, and the macOS 26.5 SDK. Chromium 158 pins the 27.0
+Command Line Tools 26.6, and the macOS 26.5 SDK. Chromium 159 pins the 27.0
 SDK as `mac_sdk_official_version` for hermetic builds but still accepts 26.5
 (its `mac_sdk_official_universal_version`) with `use_system_xcode = true` and
 `mac_sdk_min = "26.5"`. The deployment target is macOS 13.0, Chromium's
 default; Chromium no longer builds for macOS 12. `args.gn` keeps
 `is_official_build = false` and therefore sets `dcheck_always_on = false`
 explicitly, which that configuration would otherwise default to on.
+It also sets `use_dummy_lastchange = false` so the DevTools protocol reports
+the pinned Chromium commit. The build checks the generated revision header
+before packaging.
 
 ## Output contract
 
@@ -29,8 +32,8 @@ chrome-headless-shell-mac-arm64/
 └── *.pak
 ```
 
-The upload-time name for Chromium 158 is
-`chromium-headless-shell-mac-arm64-158.0.8127.2.zip`.
+The upload-time name for Chromium 159 is
+`chromium-headless-shell-mac-arm64-159.0.8154.112.zip`.
 
 ## Files
 
@@ -40,11 +43,11 @@ The upload-time name for Chromium 158 is
 | `setup-ec2.sh`                    | Checks the native macOS toolchain and starts the build                                                     |
 | `build-chromium.sh`               | Fetches pinned inputs, patches, builds, signs, probes, and packages Chromium                               |
 | `args.gn`                         | ARM64, codec, SDK, and headless build settings                                                             |
-| `apply-clt-support.py`            | Makes Chromium 158 use Apple's Command Line Tools installation honestly                                    |
+| `apply-clt-support.py`            | Adapts Chromium 159 to Apple's Command Line Tools                                                          |
 | `remotion-shared-memory-v3.patch` | Adds the private shared-memory CDP transport, the viewport fast path, and the v3 file-backed pool fallback |
 | `probe-fast-path.py`              | Invokes `Page.remotionCreateFramePool` against a built browser                                             |
 
-The v3 patch, rebased onto Chromium 158, has SHA-256
+Chromium 159 uses the same v3 patch as Chromium 158, with SHA-256
 `5013890c48cb4e517a50409275b91b6ef14b197c4037e5417fc320aff2e94aba`. It
 supersedes v2 (`91dd0b5a…`) by adding the `backingDirectory`/`preferredBackend`
 parameters and the `backend` result on `Page.remotionCreateFramePool`, which
@@ -52,12 +55,12 @@ lets hosts without POSIX shared memory (AWS Lambda) use file-backed pools.
 The 158 rebase changed no patch logic; it only dropped the hunk that adjusted
 `ScreenshotCaptured`'s encode-failure reply, because Chromium 158 now sends a
 failure there instead of an empty success. The build pins depot_tools at
-`3218cfc968b246bf2498fd13f707851a0b1cd408`, the last commit before the
-158.0.8127.2 tag.
+`4f03b64de807e57fa0c1168cb3e272237bc21511`, the last commit before the
+159.0.8154.112 tag.
 
 Chromium 157 reformatted its Python tooling and now always runs
 `build/config/apple/sdk_info.py --get_sdk_info --create_symlink_at` when
-`use_system_xcode = true`, so `apply-clt-support.py` targets 157's and 158's
+`use_system_xcode = true`, so `apply-clt-support.py` targets Chromium 159's
 `sdk_info.py`/`find_sdk.py` and reports the Command Line Tools directories for
 the platform and toolchain paths it symlinks. `headless_use_policy` was removed
 from `args.gn` because Chromium 157 no longer declares it.
@@ -96,8 +99,8 @@ The build script:
 
 EC2 Mac instances run on Dedicated Hosts with a **24-hour minimum host
 allocation**. Terminating the instance early does not remove that minimum. The
-launch script defaults to the same Frankfurt availability zone, AMI, instance
-type, and 250 GiB encrypted gp3 volume used for the validated build.
+launch script defaults to Frankfurt and a 250 GiB encrypted gp3 volume.
+The Chrome 159 build ran in Ireland with a 300 GiB volume.
 
 Set the one public address that may use SSH, then launch:
 

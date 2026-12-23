@@ -1,6 +1,6 @@
 import {
-	EditorInternals,
 	findEditorLayers,
+	getCanvasSelectableOutlines,
 	getEditorMarkers,
 } from '@remotion/sdk';
 import {isValidPackageName} from '@remotion/studio-shared';
@@ -1798,17 +1798,15 @@ export const WebMcp: FC = () => {
 						}
 
 						const currentFrame = getCurrentFrame();
-						const selectableOutlines =
-							EditorInternals.getCanvasSelectableOutlines({
-								tracks: calculateTimeline({
-									sequences: sequencesRef.current,
-									overrideIdsToNodePaths:
-										overrideIdToNodePathMappingsRef.current,
-									compositions: compositionsRef.current,
-								}).tracks,
-								timelinePosition: currentFrame,
-								resolveSequenceNodePathInfo: null,
-							});
+						const selectableOutlines = getCanvasSelectableOutlines({
+							layers: calculateTimeline({
+								sequences: sequencesRef.current,
+								overrideIdsToNodePaths: overrideIdToNodePathMappingsRef.current,
+								compositions: compositionsRef.current,
+							}).tracks,
+							frame: currentFrame,
+							resolveSequenceNodePathInfo: null,
+						});
 						const portalNode = Internals.portalNode();
 						const portalRect = portalNode.getBoundingClientRect();
 						if (portalRect.width === 0 || portalRect.height === 0) {

@@ -2219,6 +2219,8 @@ const sidebars: SidebarsConfig = {
 				'sdk/get-canvas-layer-move-changes',
 				'sdk/get-canvas-nudge-delta',
 				'sdk/start-canvas-layer-drag',
+				'sdk/use-canvas-outlines',
+				'sdk/get-canvas-selectable-outlines',
 				'sdk/get-timeline-layer-duplication',
 				'sdk/get-timeline-duplicated-selection',
 				'sdk/get-timeline-deletion',

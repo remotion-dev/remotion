@@ -29,12 +29,13 @@ export const handleFailedResource = ({
 	const firstExtraInfo = extraInfo[0] ?? null;
 	const statusCode =
 		firstExtraInfo?.statusCode ?? request.response()?.status() ?? null;
+	const corsError = event.corsErrorStatus?.corsError;
 
 	Log.warn(
 		{indent, logLevel},
 		`Browser failed to load ${request._url} (${event.type}): ${event.errorText}${
 			statusCode === null ? '' : ` (HTTP status code ${statusCode})`
-		}`,
+		}${corsError ? ` (CORS error: ${corsError})` : ''}`,
 	);
 	if (firstExtraInfo) {
 		Log.verbose(
@@ -54,6 +55,7 @@ export const handleFailedResource = ({
 	}
 
 	if (
+		!corsError &&
 		event.errorText === 'net::ERR_FAILED' &&
 		event.type === 'Fetch' &&
 		request._url?.includes('/proxy')

@@ -8318,6 +8318,15 @@ export const articles = [
 		slug: 'sdk/get-canvas-nudge-delta',
 	},
 	{
+		id: 'sdk/get-canvas-selectable-outlines',
+		title: 'getCanvasSelectableOutlines()',
+		relativePath: 'docs/sdk/get-canvas-selectable-outlines.mdx',
+		compId: 'articles-docs-sdk-get-canvas-selectable-outlines',
+		crumb: '@remotion/sdk',
+		noAi: false,
+		slug: 'sdk/get-canvas-selectable-outlines',
+	},
+	{
 		id: 'sdk/get-editor-markers',
 		title: 'getEditorMarkers()',
 		relativePath: 'docs/sdk/get-editor-markers.mdx',
@@ -8883,6 +8892,15 @@ export const articles = [
 		crumb: 'SDK',
 		noAi: false,
 		slug: 'sdk/undo-redo',
+	},
+	{
+		id: 'sdk/use-canvas-outlines',
+		title: 'useCanvasOutlines()',
+		relativePath: 'docs/sdk/use-canvas-outlines.mdx',
+		compId: 'articles-docs-sdk-use-canvas-outlines',
+		crumb: '@remotion/sdk',
+		noAi: false,
+		slug: 'sdk/use-canvas-outlines',
 	},
 	{
 		id: 'sdk/use-editor-controller',
