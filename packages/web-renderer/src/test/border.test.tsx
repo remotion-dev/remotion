@@ -248,17 +248,24 @@ test('keeps the child at the scaled padding edge with fractional device borders'
 	document.body.append(root);
 	try {
 		const transformStyleCache = new WeakMap();
-		const position = (element: HTMLElement, inset: number) => {
+		const position = (
+			element: HTMLElement,
+			inset: number,
+			isolated = false,
+		) => {
 			using plan = calculateTransforms({
 				element,
 				rootElement: root,
 				transformStyleCache,
-				isolated: false,
+				isolated,
 				layoutTranslation: null,
 				filterHandled: null,
 				textMeasurement: null,
 			});
-			const pt = plan.totalMatrix.transformPoint(
+			const matrix = isolated
+				? plan.getSnappedLayer(null)!.matrix
+				: plan.totalMatrix;
+			const pt = matrix.transformPoint(
 				new DOMPoint(plan.dimensions.left + inset, plan.dimensions.top + inset),
 			);
 			return [pt.x, pt.y];
@@ -290,6 +297,22 @@ test('keeps the child at the scaled padding edge with fractional device borders'
 		transformStyleCache.delete(fill);
 		expect.soft(position(fill, 0)).toEqual(position(inner, 4));
 
+		inner.style.transform = 'translateX(0)';
+		transformStyleCache.delete(inner);
+		expect.soft(position(fill, 0)).toEqual(position(inner, 4));
+
+		inner.style.transform = 'none';
+		panel.style.left = '6px';
+		panel.style.top = '7px';
+		fill.style.maskImage = 'none';
+		fill.style.opacity = '0.5';
+		transformStyleCache.delete(panel);
+		transformStyleCache.delete(inner);
+		transformStyleCache.delete(fill);
+		expect.soft(position(fill, 0, true)).toEqual(position(inner, 4));
+
+		fill.style.opacity = '1';
+		fill.style.maskImage = 'linear-gradient(black,black)';
 		inner.style.transform = 'scale(1.25)';
 		inner.style.left = '6.375px';
 		inner.style.width = '96.5px';

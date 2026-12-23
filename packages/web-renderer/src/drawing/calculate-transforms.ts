@@ -1819,18 +1819,16 @@ export const calculateTransforms = ({
 			)
 				break;
 			if (
-				(t.clipsOverflow || (index > 0 && scaledClipIndex >= 0)) &&
 				(t.element.currentCSSZoom ?? 1) === 1 &&
 				!(t.element instanceof HTMLImageElement) &&
 				t.boundingClientRect &&
-				// An intermediate scale inherits the outer clip's snapped grid
-				// even if its own fractional size cannot establish that grid.
-				(scaledClipIndex >= 0 ||
-					(Number.isInteger(layoutPixels(t.boundingClientRect.width)) &&
-						Number.isInteger(layoutPixels(t.boundingClientRect.height)))) &&
-				// The zoom path can replace this matrix in processNode. Keep
-				// the aligned fallback for scales where zoom is unavailable.
-				t.matrices.some((m) => m.a !== 1 || m.d !== 1)
+				// Only a scaled overflow clip establishes the grid. Once
+				// established, even a translation-only wrapper snaps its origin.
+				((index > 0 && scaledClipIndex >= 0) ||
+					(t.clipsOverflow &&
+						Number.isInteger(layoutPixels(t.boundingClientRect.width)) &&
+						Number.isInteger(layoutPixels(t.boundingClientRect.height)) &&
+						t.matrices.some((m) => m.a !== 1 || m.d !== 1)))
 			) {
 				// A scrolled layer inherits the outside displacement but keeps
 				// its own fractional position, even if it clips its children.
@@ -1919,6 +1917,7 @@ export const calculateTransforms = ({
 
 	// Keep effect and canvas coordinates local. Move the completed
 	// surface with the scaled clip, leaving its local paint and mask untouched.
+	let surfaceOffset: {x: number; y: number} | null = null;
 	if (snapLayoutOrigin && alignSurface) {
 		const ancestors = transforms.slice(scaledClipIndex);
 		// A plain bordered wrapper snaps its own box but has no transform
@@ -1963,6 +1962,10 @@ export const calculateTransforms = ({
 			scrollBetween: null,
 			inherited: null,
 		});
+		surfaceOffset = {
+			x: original.dimensions.x - projected.dimensions.x,
+			y: original.dimensions.y - projected.dimensions.y,
+		};
 		const before = original.matrix.transformPoint(original.dimensions);
 		const after = projected.matrix.transformPoint(projected.dimensions);
 		// Apply the offset after projection so perspective cannot scale it.
@@ -2104,6 +2107,10 @@ export const calculateTransforms = ({
 		inherited: {x: number; y: number} | ProjectedOrigin | null,
 	) => {
 		if (!hasCssTransform || !canSnapText()) return null;
+		// An opacity capture must use the very same aligned origin as
+		// its border, including wrappers omitted from the transform list.
+		if (surfaceOffset && isolated)
+			return {matrix: totalMatrix, dimensions, layerOffset: surfaceOffset};
 		const measurement = textOrigin(null);
 		return composeTransforms({
 			transforms,
