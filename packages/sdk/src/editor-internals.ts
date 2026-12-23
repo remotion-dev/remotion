@@ -79,7 +79,6 @@ export type {PointerSessionEndReason} from './pointer-session';
 export {
 	parseCssRotationToDegrees,
 	parseCssRotationToEuler,
-	parseRotationToEuler,
 	serializeRotationFromEuler,
 } from './rotation-value';
 export {getLinkedScale} from './linked-scale';
