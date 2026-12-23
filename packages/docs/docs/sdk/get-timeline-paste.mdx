@@ -19,23 +19,24 @@ _Experimental API_: This package is not stable. Its public API may change withou
 import {getNodeProps, updateMultipleNodeProps, type CodemodProject} from '@remotion/codemods';
 import {getTimelinePaste, type EditorController} from '@remotion/sdk';
 
-export const pasteLayerProp = (clipboardData: DataTransfer, controller: EditorController, project: CodemodProject) => {
+export const pasteLayerProp = (clipboardData: DataTransfer, controller: EditorController, project: CodemodProject, playheadFrame: number) => {
   const paste = getTimelinePaste({
     text: clipboardData.getData('text/plain'),
     html: clipboardData.getData('text/html'),
     selectedItems: controller.selection.getSnapshot().selectedItems,
     layers: controller.layers.getSnapshot(),
-    getSourceStatus: ({nodePathInfo, keys}) => {
+    getSourceStatus: ({nodePathInfo, keys, effectKeys}) => {
       const {absolutePath, nodePath} = nodePathInfo.sequenceSubscriptionKey;
       try {
         return {
-          ...getNodeProps({project, node: {filePath: absolutePath, nodePath}, keys}),
+          ...getNodeProps({project, node: {filePath: absolutePath, nodePath}, keys, effectKeys}),
           effectSchemas: null,
         };
       } catch {
         return null;
       }
     },
+    playheadFrame,
   });
   if (!paste.canPaste || paste.type !== 'layer-prop') {
     return null;
@@ -81,6 +82,8 @@ The current selection, such as `controller.selection.getSnapshot().selectedItems
 - Effects are pasted onto a single layer. The selection can also contain effects of this layer. Copied effects are added after the existing ones, and all effects of a layer replace the existing ones.
 - A parameter of an effect is pasted onto selected effects of the same type, or onto the same parameter of them.
 - A prop of a layer is pasted onto selected layers, or onto the same prop of them.
+- Keyframes are pasted onto one prop or parameter that accepts the same type of value, or onto the one that the selected keyframes or easings belong to. If a single layer is selected, they are pasted onto the prop that they were copied from. Existing keyframes between the first and the last pasted one are removed.
+- An easing is pasted onto selected easings.
 
 ### layers
 
@@ -90,17 +93,21 @@ The layers of the timeline, as returned by [`controller.layers.getSnapshot()`](/
 
 A function that returns how a layer is written in the source code. See [`getTimelineCopy()`](/docs/sdk/get-timeline-copy#getsourcestatus).
 
+### playheadFrame
+
+The composition frame of the playhead. The first pasted keyframe is placed there. Other content does not depend on it.
+
 ## Return value
 
 A `TimelinePaste` object with the following properties:
 
 ### canPaste
 
-Whether something is pasted. If the content cannot be pasted onto one of several selected items, nothing is pasted.
+Whether something is pasted. If the content cannot be pasted onto one of several selected items, nothing is pasted. An easing is an exception: it is pasted onto those of the selected easings that can be edited.
 
 ### type
 
-What the clipboard contains: `effects`, `effect-prop` for a parameter of an effect, or `layer-prop` for a prop of a layer. It is also set if pasting is refused. `null` if the clipboard contains nothing that this function can paste.
+What the clipboard contains: `effects`, `effect-prop` for a parameter of an effect, `layer-prop` for a prop of a layer, `keyframes` or `easing`. It is also set if pasting is refused. `null` if the clipboard contains nothing that this function can paste.
 
 ### nodePathInfo
 
@@ -120,7 +127,11 @@ Only set if `effects` are pasted. The positions of effects that return to the la
 
 ### changes
 
-Only set if an `effect-prop` or a `layer-prop` is pasted. An array with one change for each effect or JSX element. If several selected layers come from the same JSX element, it is changed once. Save all changes as one step of the [undo history](/docs/sdk/undo-redo).
+Not set if `effects` are pasted. Save all changes as one step of the [undo history](/docs/sdk/undo-redo).
+
+- For an `effect-prop` or a `layer-prop`, an array with one change for each effect or JSX element. If several selected layers come from the same JSX element, it is changed once.
+- For `keyframes`, an array with one change. It contains several changes of the same prop if a parent repeats, pauses or changes the speed of the layer while the keyframes play.
+- For an `easing`, an array with one change for each selected easing.
 
 #### nodePathInfo
 
@@ -128,15 +139,25 @@ The layer to change.
 
 #### effectIndex
 
-Only set for an `effect-prop`. The position of the effect to change.
+Not set for a `layer-prop`. The position of the effect to change. For `keyframes` and an `easing`, it is `null` if a prop of the layer is changed.
 
 #### schema
 
 The [schema](/docs/interactivity-schema) of the layer or the effect. Pass it to the codemod.
 
+#### key
+
+Only set for `keyframes` and an `easing`. The name of the prop or the parameter, in dot notation such as `style.opacity`.
+
+#### operation
+
+Only set for `keyframes` and an `easing`. The change of the source code. Pass it with the `key` in the `updates` array of [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes#operation), or of [`updateEffectKeyframes()`](/docs/codemods/update-effect-keyframes#operation) if `effectIndex` is not `null`.
+
+Its `type` is `paste` for keyframes and `easing` for an easing. Unlike the changes of the [keyframe functions](/docs/sdk/keyframes), a `paste` is not accepted by [`getEditorKeyframeChangeOptimisticValue()`](/docs/sdk/get-editor-keyframe-change-optimistic-value).
+
 #### update
 
-The change of the source code. Pass it in the `updates` array of [`updateMultipleNodeProps()`](/docs/codemods/update-multiple-node-props) for a `layer-prop`, and of [`updateEffectProps()`](/docs/codemods/update-effect-props) for an `effect-prop`.
+Only set for an `effect-prop` and a `layer-prop`. The change of the source code. Pass it in the `updates` array of [`updateMultipleNodeProps()`](/docs/codemods/update-multiple-node-props) for a `layer-prop`, and of [`updateEffectProps()`](/docs/codemods/update-effect-props) for an `effect-prop`.
 
 If the pasted value has keyframes, they are in the `clipboardParam` or the `effectParam` of the update. See [`ClipboardParam`](/docs/codemods/update-node-props#clipboardparam) for their fields.
 
@@ -146,18 +167,20 @@ Pasted values are not limited to the available time. For `from`, `durationInFram
 
 Only set if `canPaste` is `false`. A code that says why nothing is pasted. It is not meant to be shown to users, the application writes the text. The type of the codes is exported as `TimelinePasteReason`.
 
-| Code                    | Nothing is pasted because                                                                                                                        |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `nothing-to-paste`      | The clipboard contains nothing that this function can paste. `type` is `null`. Handle the content yourself or leave the shortcut to the browser. |
-| `unsupported-version`   | The content was copied with an incompatible version of Remotion.                                                                                 |
-| `nothing-selected`      | Nothing is selected that the content can be pasted onto.                                                                                         |
-| `multiple-layers`       | Effects can only be pasted onto one layer, but several are selected.                                                                             |
-| `effects-not-supported` | The selected layer cannot have effects.                                                                                                          |
-| `different-effect`      | The selected effect is not of the type that the parameter was copied from.                                                                       |
-| `different-prop`        | Another prop or parameter is selected, or the selected effect does not have the parameter.                                                       |
-| `source-unknown`        | The source code of a selected item is not known yet, for example because it is still being saved. Pasting works later.                           |
-| `not-editable`          | The prop, the parameter or the effect cannot be edited, for example because it is computed.                                                      |
-| `incompatible`          | The selected layer does not have the prop, or its [schema](/docs/interactivity-schema) does not accept the value.                                |
+| Code                    | Nothing is pasted because                                                                                                                                                                                                                               |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `nothing-to-paste`      | The clipboard contains nothing that this function can paste. `type` is `null`. Handle the content yourself or leave the shortcut to the browser.                                                                                                        |
+| `unsupported-version`   | The content was copied with an incompatible version of Remotion.                                                                                                                                                                                        |
+| `nothing-selected`      | Nothing is selected that the content can be pasted onto.                                                                                                                                                                                                |
+| `multiple-layers`       | Effects can only be pasted onto one layer, but several are selected.                                                                                                                                                                                    |
+| `multiple-props`        | Keyframes can only be pasted onto one prop or parameter, but several are selected.                                                                                                                                                                      |
+| `effects-not-supported` | The selected layer cannot have effects.                                                                                                                                                                                                                 |
+| `different-effect`      | The selected effect is not of the type that the parameter was copied from.                                                                                                                                                                              |
+| `different-prop`        | Another prop or parameter is selected, or the selected effect does not have the parameter.                                                                                                                                                              |
+| `source-unknown`        | The source code of a selected item is not known yet, for example because it is still being saved. Pasting works later.                                                                                                                                  |
+| `not-editable`          | The prop, the parameter, the effect or the easing cannot be edited, for example because it is computed. Keyframes are also refused if they cannot be added to the element, for example because it is outside of a component.                            |
+| `incompatible`          | The selected layer does not have the prop, or its [schema](/docs/interactivity-schema) does not accept the value. Keyframes are also refused if the schema does not allow them for this prop, or if a repeating parent would give one frame two values. |
+| `segment-not-found`     | The selected easings do not exist anymore, for example because a keyframe was removed in the code. The Remotion Studio shows no message in this case.                                                                                                   |
 
 ## Compatibility
 
@@ -171,3 +194,4 @@ Only set if `canPaste` is `false`. A code that says why nothing is pasted. It is
 - [`getTimelineCut()`](/docs/sdk/get-timeline-cut)
 - [`pasteEffects()`](/docs/codemods/paste-effects)
 - [`updateMultipleNodeProps()`](/docs/codemods/update-multiple-node-props)
+- [`updateNodeKeyframes()`](/docs/codemods/update-node-keyframes)
