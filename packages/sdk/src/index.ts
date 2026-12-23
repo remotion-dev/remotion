@@ -167,6 +167,19 @@ export type {
 	TimelineDeletionReason,
 } from './timeline-deletion';
 export {
+	getTimelineCopy,
+	getTimelineCut,
+	getTimelinePaste,
+} from './timeline-clipboard';
+export type {
+	TimelineCopy,
+	TimelineCopyReason,
+	TimelineCut,
+	TimelineCutReason,
+	TimelinePaste,
+	TimelinePasteReason,
+} from './timeline-clipboard';
+export {
 	getTimelineLayerReorderSources,
 	getTimelineLayerReorderTarget,
 	getTimelineLayerSiblingIndexes,

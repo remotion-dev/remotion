@@ -10,11 +10,14 @@ import {
   type EditorContextValue,
 } from "../editor/editor-context";
 import { TooltipProvider } from "../../components/ui/tooltip";
+import type { ActionCore } from "../editor/use-editor-actions";
+import { InspectorPanel } from "../inspector/inspector-panel";
 import { buildLayers } from "../layers/layers";
+import { createKeyframeActions } from "./actions";
 import { getKeyframedProps } from "./keyframes";
 import { Timeline } from "./timeline";
 
-test("draws the easing line of every loop pass of a callback prop", async () => {
+test("draws and inspects the easing line of every loop pass of a callback prop", async () => {
   const file = "/src/Video.tsx";
   const project: CodemodProject = {
     rootDir: "/",
@@ -104,8 +107,16 @@ export const Video = () => (
     project,
     videoConfig: { width: 1920, height: 1080, fps: 30, durationInFrames: 90 },
   });
+  const controller = createEditorController();
+  const ref = { current: null as unknown as EditorContextValue };
+  const { selectKeyframe } = createKeyframeActions({
+    ref,
+  } as unknown as ActionCore);
   const context = {
-    host: { controller: createEditorController() },
+    host: {
+      controller,
+      sourceVersions: { optimisticValues: controller.optimisticValues },
+    },
     layers,
     keyframedProps,
     composition: { durationInFrames: 90, fps: 30 },
@@ -120,14 +131,16 @@ export const Video = () => (
       }),
       getPlayer: () => null,
     },
-    actions: {},
+    actions: { selectKeyframe },
     state: {
       playback: { inFrame: null, outFrame: null },
-      layout: { showTimeline: true },
+      layout: { showTimeline: true, inspectorTab: "inspector" },
+      renders: [],
     },
     project,
     dispatch: () => undefined,
   } as unknown as EditorContextValue;
+  ref.current = context;
 
   GlobalRegistrator.register();
   (
@@ -135,19 +148,55 @@ export const Video = () => (
   ).IS_REACT_ACT_ENVIRONMENT = true;
   const consoleError = spyOn(console, "error").mockImplementation(() => {});
   const container = document.createElement("div");
+  // Releasing the pointer is handled on the window.
+  document.body.append(container);
   const root = createRoot(container);
   await act(() =>
     root.render(
       <TooltipProvider>
         <EditorContext.Provider value={context}>
           <Timeline />
+          <InspectorPanel />
         </EditorContext.Provider>
       </TooltipProvider>,
     ),
   );
-  const easingLabels = [
+  const easingLines = [
     ...container.querySelectorAll('button[aria-label*="easing"]'),
-  ].map((button) => button.getAttribute("aria-label"));
+  ];
+  const easingLabels = easingLines.map((button) =>
+    button.getAttribute("aria-label"),
+  );
+  const inspectedFrames: (string | null | undefined)[] = [];
+  // Click every pass, then Shift-click the middle pass.
+  for (const [line, shiftKey] of [
+    ...easingLines.map((line) => [line, false] as const),
+    [easingLines[1], true] as const,
+  ]) {
+    // happy-dom has no pointer capture.
+    Object.assign(line, {
+      setPointerCapture: () => undefined,
+      releasePointerCapture: () => undefined,
+    });
+    await act(() => {
+      line.dispatchEvent(
+        new PointerEvent("pointerdown", {
+          button: 0,
+          shiftKey,
+          pointerId: 1,
+          bubbles: true,
+        }),
+      );
+      line.dispatchEvent(
+        new PointerEvent("pointerup", { pointerId: 1, bubbles: true }),
+      );
+    });
+    inspectedFrames.push(
+      [...container.querySelectorAll("div")].find((div) =>
+        div.textContent?.startsWith("Frames "),
+      )?.textContent,
+    );
+  }
   const errors = consoleError.mock.calls.map((args) => args.join(" "));
   await act(() => root.unmount());
   consoleError.mockRestore();
@@ -157,6 +206,12 @@ export const Video = () => (
     "Volume easing from frame 5 to 25",
     "Volume easing from frame 35 to 55",
     "Volume easing from frame 65 to 85",
+  ]);
+  expect(inspectedFrames).toEqual([
+    "Frames 5 – 25",
+    "Frames 35 – 55",
+    "Frames 65 – 85",
+    "Frames 35 – 55",
   ]);
   expect(errors).toEqual([]);
 });

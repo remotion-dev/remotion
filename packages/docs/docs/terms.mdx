@@ -121,9 +121,12 @@ Remotion for Creators is a Company License option priced at $25 per Seat per mon
 
 A Seat is defined as a license that permits a single person to use the Remotion Software for the purpose of creating low-volume media for their organization. Seats are applicable to the option called Remotion for Creators, where a single person makes media with the Remotion Software, whether by writing Remotion code themselves, by using agentic coding tools such as Claude Code, Codex, OpenCode, or similar, or by editing or assembling compositions in the Remotion Studio. Agentic coding tools do not require a Seat, only the people using them.
 
-### Renders {#ServerRenders}
+### Renders {#RenderDefinition}
 
-The rendering capabilities of the Remotion Software are used in a self-hosted cloud or on-premise infrastructure (e.g., AWS, Google Cloud, or Azure) or in the browser. Remotion does not provide a rendering service. Renders refer to the capability of using the Remotion Software to render on the server or in the browser but do not include the costs of such cloud services, as mentioned above. These cloud service providers will charge Users separately. Renders are applicable to the Remotion for Automators option.
+A Render is the successful generation of a video, an audio file, or an image sequence with the Remotion Software.
+
+An image sequence counts as one Render regardless of the number of frames.
+A still render does not count as a billable render.
 
 ### Minimum Spend {#MinimumSpend}
 
@@ -231,13 +234,11 @@ For the purpose of simplifying license management, Remotion will issue a reminde
 
 ### Renders (Remotion for Automators) {#Renders}
 
-Renders under the Remotion for Automators option are priced at $0.01 per render, but charged in increments of 1000 renders (i.e., $10), with a Minimum Spend of $100 per month. Server-side and client-side renders share the same allowance.
+Renders under the Remotion for Automators option are priced at $0.01 per render, but charged in increments of 1000 renders (i.e., $10), with a Minimum Spend of $100 per month.
 
 It is important to clarify that Remotion does not offer a rendering service. The term "Renders" describes the permission to utilize the Remotion Software for rendering but does not include the costs of any associated infrastructure or cloud services.
 
-One render means outputting a video, an audio file, or an image sequence. An image sequence counts as one render, regardless of the number of frames. Only successful renders count.
-
-Outputting a still image does not count as a render. Still images are included in every license, and no per-render fee applies to them.
+Still images are included in every license, and no per-render fee applies to them.
 
 Successful renders produced for internal tooling, internal workflows, or other internal business operations count toward chargeable Renders unless they are classified as development renders or failed renders under Remotion's usage reporting mechanics.
 
@@ -245,17 +246,9 @@ Displaying a Remotion composition using the [Remotion Player](/docs/player) does
 
 The Renders model is tailored to accommodate varying project and campaign needs, offering the flexibility to modify usage on a monthly basis. This usage-based licensing approach ensures adaptability to changing needs. Company License Users gain access to the Remotion Dashboard, a tool designed to facilitate license management and billing. Through this dashboard, Company License Users can adjust their Renders to match their actual monthly rendering activity.
 
-#### Server-side rendering {#ServerRenders2}
+The deployment of Remotion Software in a purely local setting, without setting up an automation, does not require the purchase of Renders.
 
-The Remotion Software's server rendering functionality is designed for operation within a self-managed cloud infrastructure using cloud services such as AWS, Google Cloud, or Azure. Company License Users will incur separate charges from these cloud service providers.
-
-The deployment of Remotion Software in a purely local setting, without using server rendering, does not require the purchase of Renders.
-
-#### Client-side rendering {#ClientSideRenders}
-
-The Remotion Software's client-side rendering functionality is designed for operation directly in the browser using the WebCodecs API, without requiring server-side infrastructure. Rendering occurs entirely within the user's browser environment.
-
-Client-side rendering includes telemetry. See the section "[Telemetry](#Telemetry)" for details.
+See the section "[Telemetry](#Telemetry)" for details on reporting Renders.
 
 ### Seat (Remotion for Creators) {#Seat2}
 
@@ -316,7 +309,7 @@ An agency or contractor may administer and manage the Company License on behalf 
 
 ### Self-reporting {#SelfReporting}
 
-The Company License User is required to self-adjust the number of Seats and Renders according to the size of the team actively working with the Remotion Software and the utilization of server and client-side rendering (i.e., the monthly render volume).
+The Company License User is required to self-adjust the number of Seats and Renders according to the size of the team actively working with the Remotion Software and the monthly number of Renders.
 
 The Company License User is responsible for following Remotion's technical instructions for usage reporting, including the telemetry requirements described in the section "[Telemetry](#Telemetry)". The Company License User must review their reported usage and configure their license or report usage so that production renders, internal tooling renders, and other chargeable renders are accurately reflected.
 
@@ -421,7 +414,7 @@ For data privacy regarding Services on [remotion.dev](https://www.remotion.dev/)
 
 ## Data protection and Remotion's role {#DataProtection}
 
-Remotion does not offer a hosted rendering service. Server rendering runs in the User's own infrastructure and client-side rendering runs in the end user's browser. Rendered media, project source code, and the User's own end-user content are not transmitted to Remotion through its account, billing, and license-management services, and Remotion does not process such content on the User's behalf through those services. Users may separately choose to submit files or other content to Remotion, for example when requesting support.
+Remotion does not offer a hosted rendering service. Renders run on the User's own infrastructure or in the end user's browser. Rendered media, project source code, and the User's own end-user content are not transmitted to Remotion through its account, billing, and license-management services, and Remotion does not process such content on the User's behalf through those services. Users may separately choose to submit files or other content to Remotion, for example when requesting support.
 
 In connection with its online services, Remotion processes limited personal data (such as account, billing, store, support, license verification, and telemetry data) for Remotion's own purposes, including operating its commercial relationship with the User. For this data, Remotion acts as an independent controller and not as the User's processor acting on the User's instructions.
 

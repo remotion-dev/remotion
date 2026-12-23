@@ -931,6 +931,9 @@ export type AddKeyframesRequest = {
 	sequenceKeyframes: AddSequenceKeyframe[];
 	effectKeyframes: AddEffectKeyframe[];
 	paste: {
+		/** Whether the prop takes a frame callback. The write is refused if the source does not match. */
+		isCallback: boolean;
+		/** The frames in the clock of the prop, `null` if the codemod has to convert them. */
 		callbackRanges:
 			| readonly {
 					readonly startIndex: number;

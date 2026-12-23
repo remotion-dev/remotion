@@ -8,9 +8,10 @@ A Remotion template that turns the browser into a motion graphics editor: write 
 - **Keyframes** – props animated with `interpolate()` get a keyframe row under their track. Drag keyframes to retime them, click to select them (Shift and ⌘ extend the selection), double-click to jump to them, press ⌫ to delete them. In the inspector, a diamond next to each animatable prop adds or removes a keyframe at the playhead and the arrows jump to the neighboring keyframes.
 - **Easing** – click the line between two keyframes to edit the easing of that segment: pick a preset (ease in/out, hold, springs), tweak the bezier handles or the spring parameters with live preview, or right-click the line for a preset. The same inspector edits the `interpolate()` options of the prop: extrapolation, `output` mode and `posterize`. ⌫ resets a selected easing to linear.
 - **Inspector** – edits props of the selected element directly in the source using [`@remotion/codemods`](https://www.remotion.dev/docs/codemods): position, scale, rotation, opacity, colors, typography, text content, timing and more. Animated props show their value at the playhead; editing one writes a keyframe there. A prop that differs from its default has a button that resets it, which also removes its keyframes. Values computed in code are shown as such. Composition metadata (size, fps, duration) and `defaultProps` are editable too.
+- **Copy, cut and paste** – select effects in the inspector and press ⌘C or ⌘X, then select another layer and press ⌘V. Right-click a prop of a layer or the name of an effect to copy a single value together with its keyframes, and paste it onto other layers or effects. The [clipboard content](https://www.remotion.dev/docs/sdk/copying-and-pasting) is the same as in Remotion Studio, so it can also be pasted there.
 - **Code editor** – Monaco with multiple files, tabs, compiler diagnostics and “Reveal in code” from any layer.
 - **Render** – export MP4/WebM videos and PNG/JPEG stills in the browser with [`@remotion/web-renderer`](https://www.remotion.dev/docs/web-renderer).
-- **Studio-like shortcuts** – Space, ←/→, J/K/L, I/O/X, ⌘Z, ⌘D, ⌘⇧D, ⌫ and more. Press `?` for the full list.
+- **Studio-like shortcuts** – Space, ←/→, J/K/L, I/O/X, ⌘Z, ⌘C, ⌘X, ⌘V, ⌘D, ⌘⇧D, ⌫ and more. Press `?` for the full list.
 - **Your files, your store** – the editor does not own the project. A small host adapter hands it the files and receives every change: the storage of the browser, a store on a server or just memory. Changes that something else makes to the files show up in the editor while it is open.
 - **Works with agents** – an agent asks the editor what is selected, which errors it shows and what a frame looks like, and changes the files through the editor. See [Agent tools](#agent-tools).
 - **Agent in the page** – the web app has an agent panel: paste an OpenRouter API key, ask for a change, and the agent edits the project with the same tools. It runs in the browser tab, and the server only adds the key to its requests. See [The agent panel](#the-agent-panel).
@@ -72,12 +73,14 @@ The preview runs the code of the project, which may come from a shared project, 
 The two documents only talk over a `MessageChannel`:
 
 - `connectEditorController()` of `@remotion/sdk` keeps the timeline, the selection and the hover in sync.
-- `src/features/preview/bridge.ts` defines the rest: the compiled bundle, playback, source versions, renders and key presses. `remote-host.ts` is the editor side, `runtime.tsx` the preview side.
+- `src/features/preview/bridge.ts` defines the rest: the compiled bundle, playback, source versions, renders, key presses and clipboard events. `remote-host.ts` is the editor side, `runtime.tsx` the preview side.
 - The editor checks the shape of every message from the preview and ignores malformed ones.
 
 `src/proxy.ts` sends `Content-Security-Policy: sandbox allow-scripts` for the preview document on the host of the editor, so it stays sandboxed when it is opened directly or embedded by another site. Do not add `allow-same-origin` to the sandbox of a preview on the origin of the editor.
 
 Keys that the editor handles are listed in `isEditorShortcut()` in `src/features/shortcuts/shortcuts.ts`. The preview uses the list to prevent the default of the browser, because the editor would answer too late. Keep it in sync with `useEditorShortcuts()`.
+
+Copy, cut and paste use the events of the browser instead. If the preview has the focus, it gets these events and forwards them to the editor together with the pasted content. The editor writes to the clipboard, because the browser blocks `navigator.clipboard` in a sandboxed preview. `readClipboardEvent()` in `src/features/shortcuts/clipboard-events.ts` leaves copying and pasting text to the browser.
 
 ### Cross-origin isolation
 

@@ -15,6 +15,7 @@ import type {
 import {Internals} from 'remotion';
 import type {EffectPreviewFactory} from '../components/effect-preview-loaders';
 import {installRequiredPackages} from './install-required-package';
+import {setPendingEffectStatus} from './optimistic-effect-projection';
 import {
 	getOptimisticEffectPropHistory,
 	snapshotOptimisticEffectProps,
@@ -420,6 +421,9 @@ export const captureOptimisticEffectMutation = (
 			}
 		}
 	}
+
+	for (const preparation of preparations)
+		setPendingEffectStatus(preparation.operation.addedIds[0], preparation);
 
 	pending.add(preview);
 	if (direction === null) previews.set(entryId, preview);

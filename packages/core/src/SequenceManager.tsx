@@ -227,6 +227,8 @@ export type CanUpdateEffectPropsResponseTrue<Numeric = SourceNumericValue> = {
 	importPath: string | null;
 	effectIndex: number;
 	props: Record<string, CanUpdateSequencePropStatus<Numeric>>;
+	/** Whether the params contain a spread, or other params that `props` does not list. */
+	hasUnlistedParams: boolean;
 };
 
 export type CannotUpdateEffectReason =

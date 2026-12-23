@@ -39,6 +39,7 @@ const editable = (effectIndex: number): CanUpdateEffectPropsResponse => ({
 	effectIndex,
 	callee: 'exposure',
 	importPath: '@remotion/effects/exposure',
+	hasUnlistedParams: false,
 	props: {
 		stops: {
 			status: 'static',

@@ -50,6 +50,7 @@ const effectStatus = (
 	effectIndex,
 	callee: 'exposure',
 	importPath: '@remotion/effects/exposure',
+	hasUnlistedParams: false,
 	props: {
 		stops: {
 			status: 'static',

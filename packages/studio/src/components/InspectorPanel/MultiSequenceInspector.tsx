@@ -15,6 +15,7 @@ import {SplitIcon} from '../../icons/split';
 import {InspectorInfoHeader} from '../InspectorInfoHeader';
 import {INSPECTOR_PANEL_HORIZONTAL_PADDING} from '../InspectorPanelLayout';
 import {COMPACT_CONTROL_ROW_HEIGHT} from '../layout';
+import {inlineCodeSnippet} from '../Menu/styles';
 import {getCurrentFrame} from '../Timeline/imperative-state';
 import {useAreSequencesSplitting} from '../Timeline/pending-sequence-splits';
 import {getLayerKeyframeTiming} from '../Timeline/sequence-keyframe-timing';
@@ -187,6 +188,12 @@ export const MultiSequenceInspector: React.FC<{
 				</div>
 			</InspectorInfoHeader>
 			<div role="separator" style={sequenceHeaderDivider} />
+			{readOnlyStudio ? (
+				<InspectorMessage>
+					This Studio is read-only. To edit, run{' '}
+					<code style={inlineCodeSnippet}>remotion studio</code>.
+				</InspectorMessage>
+			) : null}
 			{targets === null ? (
 				<InspectorMessage>Sequence controls unavailable</InspectorMessage>
 			) : fields.length === 0 ? (
@@ -215,6 +222,7 @@ export const MultiSequenceInspector: React.FC<{
 										}
 										field={field}
 										targets={targets}
+										runtimeValues={runtimeValues}
 										readOnlyStudio={readOnlyStudio}
 									/>
 								))}

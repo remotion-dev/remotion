@@ -611,6 +611,7 @@ test('a failed save of one effect does not keep its value when a save of another
 		canUpdate: true as const,
 		callee: `effect${effectIndex}`,
 		importPath: null,
+		hasUnlistedParams: false,
 		effectIndex,
 		props: {amount: staticStatus(amount)},
 	});
