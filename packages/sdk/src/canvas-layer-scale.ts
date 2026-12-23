@@ -9,6 +9,7 @@ import type {
 	SequencePropsSubscriptionKey,
 } from 'remotion';
 import {Internals} from 'remotion';
+import {startCanvasPointerDrag} from './canvas-pointer-drag';
 import {getTimelineDisplayDecimalPlaces} from './decimal-places';
 import {
 	getKeyframeDisplayOffset,
@@ -18,11 +19,6 @@ import {
 import {clamp, getLinkedScale} from './linked-scale';
 import type {CanvasOutline, CanvasOutlinePoint} from './outline-geometry';
 import {mixPoint} from './outline-geometry';
-import {isCanvasOutlineDragPastThreshold} from './outline-translate-drag';
-import {
-	isPointerSessionRelease,
-	startCapturedPointerSession,
-} from './pointer-session';
 import {parseEditorScale, serializeEditorScale} from './scale-value';
 import {roundToDecimalPlaces} from './translate-value';
 
@@ -443,36 +439,21 @@ export const startSelectedOutlineScaleEdgeDrag = ({
 		readonly changes: readonly SelectedOutlineScaleDragChange[];
 	}) => void;
 }): (() => void) => {
-	const startPointer = {x: event.clientX, y: event.clientY};
 	const dragStates = getSelectedOutlineScaleDragStates({
 		dragTargets,
 		getDragOverrides,
 		timelinePosition,
 	});
 	let lastValues = new Map<string, number | string>();
-	let dragStarted = false;
 
-	const onPointerMove = (moveEvent: PointerEvent) => {
-		moveEvent.preventDefault();
-
-		const delta = {
-			x: moveEvent.clientX - startPointer.x,
-			y: moveEvent.clientY - startPointer.y,
-		};
-		if (!dragStarted) {
-			if (
-				!isCanvasOutlineDragPastThreshold({
-					deltaX: delta.x,
-					deltaY: delta.y,
-				})
-			) {
-				return;
-			}
-
-			dragStarted = true;
-			onDragStart();
-		}
-
+	const onUpdate = ({
+		deltaX,
+		deltaY,
+	}: {
+		readonly deltaX: number;
+		readonly deltaY: number;
+	}) => {
+		const delta = {x: deltaX, y: deltaY};
 		const projectedDelta = dot(delta, edgeInfo.normal);
 		const scaleFactor = Math.max(0.001, 1 + projectedDelta / edgeInfo.extent);
 
@@ -508,20 +489,18 @@ export const startSelectedOutlineScaleEdgeDrag = ({
 		}
 	};
 
-	const finishDrag = (commit: boolean) => {
-		const changes = getSelectedOutlineScaleDragChanges({
-			dragStates,
-			lastValues,
-		});
-		onDragEnd({commit, dragStarted, changes});
-	};
-
-	return startCapturedPointerSession({
+	return startCanvasPointerDrag({
 		event,
 		captureTarget,
-		onMove: onPointerMove,
-		onEnd: (reason, endEvent) => {
-			finishDrag(isPointerSessionRelease(reason, endEvent));
+		onPointerMove: null,
+		onUpdate,
+		onDragStart,
+		onDragEnd: ({released, dragged}) => {
+			const changes = getSelectedOutlineScaleDragChanges({
+				dragStates,
+				lastValues,
+			});
+			onDragEnd({commit: released, dragStarted: dragged, changes});
 		},
-	});
+	}).cancel;
 };
