@@ -13,6 +13,7 @@ import {
 	type PlayableMediaTag,
 } from './timeline-position-state';
 import {useDelayRender} from './use-delay-render';
+import {useIsomorphicLayoutEffect} from './use-isomorphic-layout-effect';
 import {useRemotionEnvironment} from './use-remotion-environment';
 import {useTimelineSeek, type TimelineSeek} from './use-timeline-seek';
 
@@ -118,35 +119,32 @@ export const TimelineContextProvider: React.FC<{
 
 	const {delayRender, continueRender} = useDelayRender();
 
+	const pendingFrameHandle = useRef<number | null>(null);
+	useIsomorphicLayoutEffect(() => {
+		const handle = pendingFrameHandle.current;
+		if (handle === null) {
+			return;
+		}
+
+		pendingFrameHandle.current = null;
+		requestAnimationFrame(() => continueRender(handle));
+	}, [_frame, continueRender]);
+
 	if (typeof window !== 'undefined') {
 		// eslint-disable-next-line react-hooks/rules-of-hooks
 		useLayoutEffect(() => {
 			window.remotion_setFrame = (f: number, composition: string, attempt) => {
 				window.remotion_attempt = attempt;
-				const id = delayRender(`Setting the current frame to ${f}`);
-
-				let asyncUpdate = true;
-
-				setFrame((s) => {
-					const currentFrame = s[composition] ?? window.remotion_initialFrame;
-					// Avoid cloning the object
-					if (currentFrame === f) {
-						asyncUpdate = false;
-						return s;
-					}
-
-					return {
-						...s,
-						[composition]: f,
-					};
-				});
-
-				// After setting the state, need to wait until it is applied in the next cycle
-				if (asyncUpdate) {
-					requestAnimationFrame(() => continueRender(id));
-				} else {
-					continueRender(id);
+				const currentFrame =
+					frameRef.current[composition] ?? window.remotion_initialFrame;
+				if (currentFrame === f && pendingFrameHandle.current === null) {
+					return;
 				}
+
+				pendingFrameHandle.current ??= delayRender(
+					`Setting the current frame to ${f}`,
+				);
+				setFrame((s) => ({...s, [composition]: f}));
 			};
 
 			window.remotion_isPlayer = false;
