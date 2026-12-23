@@ -17,7 +17,7 @@ const timelineEffect = (page: Page, name: string) =>
 		.locator('[draggable]:not(section[aria-label="Effects"] *)')
 		.filter({has: page.getByRole('group', {name, exact: true})});
 
-test('effects of two layers are deleted in one edit and reordered at the playhead, and a new layer refuses a paste until it is saved', async ({
+test('effects of two layers are deleted in one edit and reordered at the playhead, and a new layer is copied, cut and pasted once it is saved', async ({
 	context,
 	page,
 }) => {
@@ -187,6 +187,16 @@ test('effects of two layers are deleted in one edit and reordered at the playhea
 
 		await page.keyboard.press('ControlOrMeta+c');
 		await expect(saving).toHaveCount(5);
+		const scale = inspector.getByRole('group', {name: 'scale()', exact: true});
+		await expect(saving).toHaveCount(0);
+		await page.getByText('Width', {exact: true}).last().click();
+		await page.keyboard.press('ControlOrMeta+c');
+		await expect(saving).toHaveCount(1);
+		await scale.click();
+		await page.keyboard.press('ControlOrMeta+c');
+		await expect(saving).toHaveCount(2);
+		await page.keyboard.press('ControlOrMeta+x');
+		await expect(saving).toHaveCount(3);
 		expect(readSource()).toBe(duplicated);
 
 		release();
@@ -196,6 +206,32 @@ test('effects of two layers are deleted in one edit and reordered at the playhea
 				duplicated.replace(/(scale: )0\.5(?![^]*scale: 0\.5)/, '$10.75'),
 			);
 		}).toPass();
+
+		const saved = readSource();
+		const scaleCall = 'scale({\n\t\t\t\t\tscale: 0.75\n\t\t\t\t})';
+		const getSaved = (effects: string[]) =>
+			saved.replace(
+				`effects={[${scaleCall}, wave({})]}`,
+				`effects={[${effects.join(', ')}]}`,
+			);
+		const pasted = getSaved([scaleCall, 'wave({})', scaleCall]);
+		const cut = getSaved(['wave({})', scaleCall]);
+		await scale.click();
+		await copy('effects');
+		expect(copied.effects).toBe(
+			'{"type":"effects-additive","version":3,"remotionClipboard":"effects","effects":[{"callee":"scale","importPath":"@remotion/effects/scale","params":{"scale":{"type":"static","value":0.75}}}]}',
+		);
+		for (const [key, expected] of [
+			['v', pasted],
+			['x', cut],
+			['v', pasted],
+			['z', cut],
+			['z', pasted],
+			['z', saved],
+		]) {
+			await page.keyboard.press(`ControlOrMeta+${key}`);
+			await expect.poll(readSource).toBe(expected);
+		}
 	} finally {
 		release();
 		await stopStudio();

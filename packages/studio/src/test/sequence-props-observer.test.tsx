@@ -5,6 +5,7 @@ import {
 } from '@remotion/studio-shared';
 import {act, cleanup, render} from '@testing-library/react';
 import type {ContextType, ReactNode} from 'react';
+import {useContext, useLayoutEffect} from 'react';
 import {
 	createEffect,
 	Internals,
@@ -12,6 +13,7 @@ import {
 	type SequencePropsSubscriptionKey,
 } from 'remotion';
 import {ExpandedTracksSetterContext} from '../components/ExpandedTracksProvider';
+import {SequencePropsSubscriptionProvider} from '../components/SequencePropsSubscriptionProvider';
 import {subscribeToSequencePropsRefresh} from '../components/Timeline/sequence-props-subscription-store';
 import {SequencePropsObserver} from '../components/Timeline/SequencePropsObserver';
 import {
@@ -285,6 +287,203 @@ test('moves an override when a different JSX component takes over its old path',
 		expect(refreshedOverrideIds).toEqual(['captions-override']);
 	} finally {
 		unsubscribeRefresh();
+	}
+});
+
+test('a layer that React removes after a deletion does not share its node with the layer that React keeps there', () => {
+	const makeEffect = (type: string) =>
+		createEffect<Record<string, never>, null>({
+			type,
+			label: type,
+			documentationLink: null,
+			backend: '2d',
+			calculateKey: () => '',
+			setup: () => null,
+			apply: () => undefined,
+			cleanup: () => undefined,
+			schema: {},
+			validateParams: () => undefined,
+		});
+	const targetEffects = [
+		makeEffect('dev.remotion.test.invert')({}),
+		makeEffect('dev.remotion.test.brightness')({}),
+	];
+	const absolutePath = '/project/src/Layers.tsx';
+	const layerAt = (index: number): SequencePropsSubscriptionKey => ({
+		absolutePath,
+		effectKeys: [],
+		nodePath: ['body', index],
+		sequenceKeys: ['name'],
+		videoConfigValues: null,
+	});
+	// <Solid name="First" />, <Solid name="Target" effects={...} /> and
+	// <Solid name="Single" /> at the JSX children 1, 3 and 5.
+	const initialMappings: Record<string, SequencePropsSubscriptionKey> = {
+		first: layerAt(1),
+		target: layerAt(3),
+		single: layerAt(5),
+	};
+	const mappingsRef: {current: Record<string, SequencePropsSubscriptionKey>} = {
+		current: {},
+	};
+	const Layer = ({
+		overrideId,
+		effects,
+	}: {
+		readonly overrideId: string;
+		readonly effects: readonly EffectDescriptor<unknown>[];
+	}) => {
+		const projected = Internals.useMemoizedEffects({
+			effects,
+			runtimeValues: null,
+			overrideId,
+			videoConfigValues: null,
+		});
+		return (
+			<output aria-label={overrideId}>
+				{projected.map(({definition}) => definition.type).join(',')}
+			</output>
+		);
+	};
+
+	const Mappings = () => {
+		const {setOverrideIdToNodePath} = useContext(
+			Internals.OverrideIdsToNodePathsSettersContext,
+		);
+		mappingsRef.current = useContext(
+			Internals.OverrideIdsToNodePathsGettersContext,
+		).overrideIdToNodePathMappings;
+		useLayoutEffect(() => {
+			for (const [overrideId, nodePath] of Object.entries(initialMappings))
+				setOverrideIdToNodePath(overrideId, nodePath);
+		}, [setOverrideIdToNodePath]);
+		return null;
+	};
+
+	const renderTree = (
+		fastRefreshes: number,
+		layers: Array<{
+			overrideId: string;
+			effects: readonly EffectDescriptor<unknown>[];
+		}>,
+	) => (
+		<Internals.RemotionEnvironmentContext.Provider
+			value={{
+				isStudio: true,
+				isPlayer: false,
+				isRendering: false,
+				isReadOnlyStudio: false,
+				isClientSideRendering: false,
+			}}
+		>
+			<ObserverTestProviders
+				values={{
+					fastRefresh: fastRefreshes,
+					expandedTracksSetter: {
+						expandParentTracks: () => undefined,
+						toggleTrack: () => undefined,
+						migrateExpandedTracksForSubscriptionKey: () => undefined,
+					} as never,
+					overrideIdsGetter: {overrideIdToNodePathMappings: {}},
+					overrideIdsSetter: {setOverrideIdToNodePath: () => undefined},
+					propStatusesRef: {current: {}},
+					visualModeSetters: {
+						remapPropStatuses: () => undefined,
+						setPropStatuses: () => undefined,
+					} as never,
+				}}
+			>
+				<Internals.CanUseRemotionHooksProvider>
+					<SequencePropsSubscriptionProvider>
+						<Mappings />
+						<SequencePropsObserver remapCollapsedLayers={() => undefined} />
+						{layers.map(({overrideId, effects}) => (
+							<Layer
+								key={overrideId}
+								overrideId={overrideId}
+								effects={effects}
+							/>
+						))}
+					</SequencePropsSubscriptionProvider>
+				</Internals.CanUseRemotionHooksProvider>
+			</ObserverTestProviders>
+		</Internals.RemotionEnvironmentContext.Provider>
+	);
+
+	// The timeline lists the effects of every layer.
+	Internals.OptimisticEffects.getItems(layerAt(1), []);
+	Internals.OptimisticEffects.getItems(
+		layerAt(3),
+		targetEffects.map(({definition}) => definition),
+	);
+	Internals.OptimisticEffects.getItems(layerAt(5), []);
+	try {
+		const rendered = render(
+			renderTree(0, [
+				{overrideId: 'first', effects: []},
+				{overrideId: 'target', effects: targetEffects},
+				{overrideId: 'single', effects: []},
+			]),
+		);
+		expect(mappingsRef.current).toEqual(initialMappings);
+
+		queueSequenceNodePathMutation({
+			mutationId: 'delete-first-layer',
+			timelineSelection: null,
+			files: [
+				{
+					absolutePath,
+					remappings: [
+						{
+							oldNodePath: ['body', 1],
+							newNodePath: null,
+							oldJsxName: 'Solid',
+							newJsxName: null,
+						},
+						{
+							oldNodePath: ['body', 3],
+							newNodePath: ['body', 1],
+							oldJsxName: 'Solid',
+							newJsxName: 'Solid',
+						},
+						{
+							oldNodePath: ['body', 5],
+							newNodePath: ['body', 3],
+							oldJsxName: 'Solid',
+							newJsxName: 'Solid',
+						},
+					],
+				},
+			],
+		});
+		// The edit is applied while React still renders the old code.
+		rendered.rerender(
+			renderTree(1, [
+				{overrideId: 'first', effects: []},
+				{overrideId: 'target', effects: targetEffects},
+				{overrideId: 'single', effects: []},
+			]),
+		);
+		// React reuses the first two instances for the two remaining layers.
+		rendered.rerender(
+			renderTree(1, [
+				{overrideId: 'first', effects: targetEffects},
+				{overrideId: 'target', effects: []},
+			]),
+		);
+
+		// The observer drops the mapping of "single" while React unmounts it.
+		expect(mappingsRef.current).toEqual({
+			first: layerAt(1),
+			target: layerAt(3),
+		});
+		expect(rendered.getByLabelText('first').textContent).toBe(
+			'dev.remotion.test.invert,dev.remotion.test.brightness',
+		);
+		expect(rendered.getByLabelText('target').textContent).toBe('');
+	} finally {
+		cleanup();
+		Internals.OptimisticEffects.clear();
 	}
 });
 

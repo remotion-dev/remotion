@@ -83,7 +83,7 @@ const getLayers = (project: CodemodProject) => {
     return Array.from({ length: count }, (_, instance): ResolvedLayer => {
       const sequence = {
         controls: {
-          schema: {},
+          schema: { from: { type: "number", default: 0 } },
           runtimeValues: {
             getSnapshot: () => ({ durationInFrames }),
             subscribe: () => () => undefined,
@@ -100,6 +100,8 @@ const getLayers = (project: CodemodProject) => {
         from: 0,
         id: `${name}-${instance}`,
         parent: parent ? `${getName(contents, parent)}-0` : null,
+        playbackRateCurve: null,
+        sequencePlaybackRate: 1,
         showInTimeline: true,
         type: "sequence",
       } as unknown as TSequence;
@@ -132,9 +134,15 @@ const openProject = () => {
   const notices: string[] = [];
   const getProject = (): CodemodProject => ({ rootDir: "/", files });
   const context = {
+    compositionDurationInFrames: 60,
     layers: getLayers(getProject()),
     host: {
       controller: {
+        layers: {
+          getSnapshot: () => context.layers.map(({ track }) => track),
+          getSequences: () =>
+            context.layers.map(({ track }): TSequence => track.sequence),
+        },
         selection: {
           getSnapshot: () => ({ selectedItems }),
           setSelectedItems: (items: EditorSelectionItem[]) => {
@@ -279,6 +287,23 @@ test("moving a layer one step uses the rows and the clips of a <Series>", () => 
   expect(project.notices.at(-1)).toBe(
     "A <Series.Sequence> with an infinite duration must stay the last one.",
   );
+});
+
+test("moving a layer in time reads the source, and refuses a computed position", () => {
+  const project = openProject();
+  const move = project.layers.getLayerMove(project.layer("A"));
+  if (!move?.canMove) throw new Error("Expected a layer that can be moved");
+  const [change] = move.getResult({ delta: 10, snapping: null }).propChanges;
+  expect(change).toMatchObject({
+    nodePathInfo: project.layer("A").nodePathInfo,
+    key: "from",
+    value: 10,
+  });
+
+  expect(project.layers.getLayerMove(project.layer("Twin"))).toMatchObject({
+    canMove: false,
+    reason: "from-not-static",
+  });
 });
 
 test("duplicating effects leaves out an effect from a spread and selects the copy", () => {
