@@ -2,7 +2,11 @@ import {PlayerInternals} from '@remotion/player';
 import {
 	EditorInternals,
 	getCanvasLayerMove,
+	getCanvasSelectableOutlines,
 	parseEditorScale,
+	useCanvasOutlines,
+	type CanvasOutlineLayoutTarget,
+	type CanvasOutlineTargetsOptions,
 } from '@remotion/sdk';
 import React, {
 	useCallback,
@@ -26,10 +30,10 @@ import {
 	isStudioSelectionEnabled,
 } from '../helpers/interactivity-enabled';
 import {useIsFullscreen} from '../helpers/use-is-fullscreen';
-import {useRuntimeValueSnapshots} from '../helpers/use-runtime-values';
 import {EditorShowOutlinesContext} from '../state/editor-outlines';
 import {ScaleLockContext} from '../state/scale-lock';
 import {
+	TimelineSequenceHoverContext,
 	useSetTimelineSequenceHover,
 	useTimelineSequenceHoverState,
 } from '../state/timeline-sequence-hover';
@@ -84,11 +88,8 @@ import {propStatusHas3DTransformValue} from './Timeline/transform-3d-mode';
 
 const {
 	createCanvasOutlineLayoutTargetLookup,
-	getCanvasSelectableOutlines,
 	getCanvasVisibleOutlineTargets,
-	getCanvasActiveOutlineTargets,
 	getCanvasOutlineActivity,
-	getCanvasOutlineLayoutTargets,
 } = EditorInternals;
 
 export {orderOutlinesForRendering};
@@ -210,16 +211,12 @@ type SelectableOutlines = Readonly<
 >;
 
 type CalculateOutlineTargetsOptions = {
-	readonly getCanvasLayoutTargets:
-		| (() => ReturnType<typeof getCanvasOutlineLayoutTargets>)
-		| null;
+	readonly getCanvasLayoutTargets: () => readonly CanvasOutlineLayoutTarget[];
 	readonly mode: 'controls' | 'layout';
 	readonly runtimeValuesByStore: ReadonlyMap<
 		RuntimeValueStore,
 		Readonly<Record<string, unknown>>
 	>;
-	readonly selectableOutlines: SelectableOutlines;
-	readonly targetKey: string | null;
 	readonly targetTimelinePosition: number;
 };
 
@@ -239,15 +236,11 @@ const calculateOutlineTargets = ({
 	previewSelectionAvailable,
 	propStatuses,
 	runtimeValuesByStore,
-	selectableOutlines,
 	selectedCropInfo,
 	selectedEffectsBySequenceKey,
 	selectedRotationInfo,
-	selectedSequenceKeys,
 	selectedTransformOriginInfo,
-	sequenceKeysContainingSelection,
 	studioInteractivityEnabled,
-	targetKey,
 	targetTimelinePosition,
 }: CalculateOutlineTargetsOptions & {
 	readonly connectedClientId: string | null;
@@ -269,11 +262,9 @@ const calculateOutlineTargets = ({
 		typeof getSelectedEffectFieldsBySequenceKey
 	>;
 	readonly selectedRotationInfo: ReturnType<typeof getSelectedRotationInfo>;
-	readonly selectedSequenceKeys: ReadonlySet<string>;
 	readonly selectedTransformOriginInfo: ReturnType<
 		typeof getSelectedTransformOriginInfo
 	>;
-	readonly sequenceKeysContainingSelection: ReadonlySet<string>;
 	readonly studioInteractivityEnabled: boolean;
 }): SelectedOutlineLayoutTarget[] => {
 	if (
@@ -288,16 +279,7 @@ const calculateOutlineTargets = ({
 	const previewInteractive =
 		connectedClientId !== null && studioInteractivityEnabled;
 
-	const canvasLayoutTargets =
-		getCanvasLayoutTargets === null
-			? getCanvasOutlineLayoutTargets({
-					selectableOutlines,
-					selectedSequenceKeys,
-					sequenceKeysContainingSelection,
-					targetKey,
-				})
-			: getCanvasLayoutTargets();
-	return canvasLayoutTargets.flatMap((canvasLayoutTarget) => {
+	return getCanvasLayoutTargets().flatMap((canvasLayoutTarget) => {
 		const {
 			key,
 			keyframeDisplayOffset,
@@ -711,7 +693,6 @@ type ActiveSelectedOutlineOverlayProps = Omit<
 	readonly getSelectableOutlines: (
 		timelinePosition: number | null,
 	) => SelectableOutlines;
-	readonly hoveredTimelineNodePathKey: string | null;
 	readonly measureAllOutlines: boolean;
 	readonly onDraggingChange: (dragging: boolean) => void;
 	readonly onContextMenuOpenChange: (open: boolean) => void;
@@ -719,8 +700,7 @@ type ActiveSelectedOutlineOverlayProps = Omit<
 		item: TimelineSelection,
 		interaction?: TimelineSelectionInteraction,
 	) => void;
-	readonly selectedSequenceKeys: ReadonlySet<string>;
-	readonly sequenceKeysContainingSelection: ReadonlySet<string>;
+	readonly selectedItems: readonly TimelineSelection[];
 	readonly sequences: TSequence[];
 };
 
@@ -734,108 +714,52 @@ const ActiveSelectedOutlineOverlayUnmemoized: React.FC<
 	getLatestOutlineTargetByKey,
 	getOutlineMove,
 	getSelectableOutlines,
-	hoveredTimelineNodePathKey,
 	measureAllOutlines,
 	onDraggingChange,
 	onContextMenuOpenChange,
 	onSelect,
 	scale,
-	selectedSequenceKeys,
-	sequenceKeysContainingSelection,
+	selectedItems,
 	sequences,
 }) => {
-	const timelinePosition = Internals.Timeline.useTimelinePosition();
 	const selectableOutlines = useMemo(() => {
 		return getSelectableOutlines(null);
 	}, [getSelectableOutlines]);
-	const activeOutlineCandidates = useMemo(
-		() =>
-			getCanvasActiveOutlineTargets({
-				targets: selectableOutlines,
-				selectedSequenceKeys,
-				sequenceKeysContainingSelection,
-				hoveredNodePathKey: hoveredTimelineNodePathKey,
-				measureAll: measureAllOutlines,
-			}),
-		[
-			hoveredTimelineNodePathKey,
-			measureAllOutlines,
-			selectableOutlines,
-			selectedSequenceKeys,
-			sequenceKeysContainingSelection,
-		],
-	);
-	const selectableOutlinesForLayout = useMemo(
-		() =>
-			// A selected instance outside the current frame must not activate its
-			// visible siblings. Recheck only the cached active sources after visibility.
-			getCanvasActiveOutlineTargets({
-				targets: getCanvasVisibleOutlineTargets({
-					targets: activeOutlineCandidates,
-					timelinePosition,
-				}),
-				selectedSequenceKeys,
-				sequenceKeysContainingSelection,
-				hoveredNodePathKey: hoveredTimelineNodePathKey,
-				measureAll: measureAllOutlines,
-			}),
-		[
-			activeOutlineCandidates,
-			hoveredTimelineNodePathKey,
-			measureAllOutlines,
-			selectedSequenceKeys,
-			sequenceKeysContainingSelection,
-			timelinePosition,
-		],
-	);
-	const outlineRuntimeControls = useMemo(() => {
-		// Keep subscriptions stable while the playhead moves in and out of a layer.
-		return activeOutlineCandidates.flatMap(({key, sequence}) => {
-			if (
-				!selectedSequenceKeys.has(key) &&
-				!sequenceKeysContainingSelection.has(key)
-			) {
-				return [];
-			}
-
-			return sequence.controls ? [sequence.controls] : [];
-		});
-	}, [
-		activeOutlineCandidates,
-		selectedSequenceKeys,
-		sequenceKeysContainingSelection,
-	]);
-	const outlineRuntimeSnapshots = useRuntimeValueSnapshots(
-		outlineRuntimeControls,
-	);
-	const outlineRuntimeValuesByStore = useMemo(
-		() =>
-			new Map(
-				outlineRuntimeControls.map((controls, index) => [
-					controls.runtimeValues,
-					outlineRuntimeSnapshots[index],
-				]),
-			),
-		[outlineRuntimeControls, outlineRuntimeSnapshots],
-	);
-
-	const outlineTargets = useMemo(
-		() =>
+	const getOutlineTargets = useCallback(
+		({
+			targets,
+			runtimeValuesByStore,
+			frame: targetTimelinePosition,
+		}: CanvasOutlineTargetsOptions) =>
 			calculateOutlineTargetsForCurrentState({
-				getCanvasLayoutTargets: null,
+				getCanvasLayoutTargets: () => targets,
 				mode: 'layout',
-				runtimeValuesByStore: outlineRuntimeValuesByStore,
-				selectableOutlines: selectableOutlinesForLayout,
-				targetKey: null,
-				targetTimelinePosition: timelinePosition,
+				runtimeValuesByStore,
+				targetTimelinePosition,
 			}),
-		[
-			calculateOutlineTargetsForCurrentState,
-			outlineRuntimeValuesByStore,
-			selectableOutlinesForLayout,
-			timelinePosition,
-		],
+		[calculateOutlineTargetsForCurrentState],
 	);
+	const hoverController = useContext(TimelineSequenceHoverContext);
+	const frame = Internals.Timeline.useTimelinePosition();
+	const {
+		targets: outlineTargets,
+		outlines: outlinesForRendering,
+		outlinesByKey,
+		targetsByKey,
+		hoveredNodePathKey,
+	} = useCanvasOutlines({
+		contentRoot: Internals.portalNode(),
+		selectableOutlines,
+		sequences,
+		frame,
+		selectedItems,
+		hoverController,
+		measureAll: measureAllOutlines,
+		freezeOrder: draggingOutline,
+		clearStaleCanvasHover: true,
+		runtimeValueLayers: 'selected',
+		getTargets: getOutlineTargets,
+	});
 
 	return (
 		<SelectedOutlineRenderer
@@ -844,12 +768,15 @@ const ActiveSelectedOutlineOverlayUnmemoized: React.FC<
 			dragging={draggingOutline}
 			getLatestOutlineTargetByKey={getLatestOutlineTargetByKey}
 			getOutlineMove={getOutlineMove}
+			hoveredNodePathKey={hoveredNodePathKey}
 			outlineTargets={outlineTargets}
+			outlinesByKey={outlinesByKey}
+			outlinesForRendering={outlinesForRendering}
 			onDraggingChange={onDraggingChange}
 			onContextMenuOpenChange={onContextMenuOpenChange}
 			onSelect={onSelect}
 			scale={scale}
-			sequences={sequences}
+			targetsByKey={targetsByKey}
 		/>
 	);
 };
@@ -929,12 +856,12 @@ const SelectedOutlineOverlayUnmemoized: React.FC<
 			}
 
 			selectableOutlines ??= getCanvasSelectableOutlines({
-				tracks: calculateTimeline({
+				layers: calculateTimeline({
 					sequences,
 					overrideIdsToNodePaths: overrideIdToNodePathMappings,
 					compositions,
 				}).tracks,
-				timelinePosition: null,
+				frame: null,
 				resolveSequenceNodePathInfo: null,
 			});
 			return timelinePosition === null
@@ -1015,9 +942,7 @@ const SelectedOutlineOverlayUnmemoized: React.FC<
 					selectedCropInfo,
 					selectedEffectsBySequenceKey,
 					selectedRotationInfo,
-					selectedSequenceKeys,
 					selectedTransformOriginInfo,
-					sequenceKeysContainingSelection,
 					studioInteractivityEnabled: isStudioInteractivityEnabled(),
 				}),
 			[
@@ -1032,9 +957,7 @@ const SelectedOutlineOverlayUnmemoized: React.FC<
 				selectedCropInfo,
 				selectedEffectsBySequenceKey,
 				selectedRotationInfo,
-				selectedSequenceKeys,
 				selectedTransformOriginInfo,
-				sequenceKeysContainingSelection,
 			],
 		);
 
@@ -1092,8 +1015,6 @@ const SelectedOutlineOverlayUnmemoized: React.FC<
 				},
 				mode: 'controls',
 				runtimeValuesByStore: new Map(),
-				selectableOutlines,
-				targetKey: key,
 				targetTimelinePosition: timelinePosition,
 			})[0];
 			return target as SelectedOutlineTarget | undefined;
@@ -1220,14 +1141,13 @@ const SelectedOutlineOverlayUnmemoized: React.FC<
 		},
 		[selectItem],
 	);
-	const {measurementActive, measureAllOutlines, hoveredTimelineNodePathKey} =
-		getCanvasOutlineActivity({
-			canvasHovered,
-			dragging: draggingOutline,
-			contextMenuOpen: canvasContextMenuOpen,
-			hasSelection: sequenceKeysContainingSelection.size > 0,
-			hoveredSequence,
-		});
+	const {measurementActive, measureAllOutlines} = getCanvasOutlineActivity({
+		canvasHovered,
+		dragging: draggingOutline,
+		contextMenuOpen: canvasContextMenuOpen,
+		hasSelection: sequenceKeysContainingSelection.size > 0,
+		hoveredSequence,
+	});
 	useLayoutEffect(() => {
 		if (measurementActive) {
 			return;
@@ -1252,14 +1172,12 @@ const SelectedOutlineOverlayUnmemoized: React.FC<
 					getLatestOutlineTargetByKey={getLatestOutlineTargetByKey}
 					getOutlineMove={getOutlineMove}
 					getSelectableOutlines={getSelectableOutlinesForCanvas}
-					hoveredTimelineNodePathKey={hoveredTimelineNodePathKey}
 					measureAllOutlines={measureAllOutlines}
 					onDraggingChange={onDraggingChange}
 					onContextMenuOpenChange={setCanvasContextMenuOpen}
 					onSelect={selectOutlineItem}
 					scale={scale}
-					selectedSequenceKeys={selectedSequenceKeys}
-					sequenceKeysContainingSelection={sequenceKeysContainingSelection}
+					selectedItems={selectedItems}
 					sequences={sequences}
 				/>
 			) : null}

@@ -959,4 +959,34 @@ export const experts: Expert[] = [
 			</div>
 		),
 	},
+	{
+		slug: 'david-adeyemi',
+		name: 'David Adeyemi',
+		image: '/img/freelancers/david.png',
+		website: 'https://www.davidade.xyz/',
+		x: '0xsaint_',
+		github: 'holy-cursor',
+		linkedin: null,
+		email: 'adeyemidavid1507@gmail.com',
+		videocall: null,
+		discord: null,
+		since: new Date('2026-12-22').getTime(),
+		description: (
+			<div>
+				I&apos;m David Adeyemi, a video editor and motion designer building with
+				Remotion and Claude Code. I turn creative briefs into launch videos, ads
+				and reusable motion systems, combining editorial judgment with code to
+				control pacing, captions and visual quality. I also build reusable video
+				workflows that teams can run and adapt. See my{' '}
+				<a target={'_blank'} href="https://www.davidade.xyz/">
+					portfolio
+				</a>{' '}
+				and open-source{' '}
+				<a target={'_blank'} href="https://effects.davidade.xyz">
+					Remotion Effects Library
+				</a>{' '}
+				for examples of my work.
+			</div>
+		),
+	},
 ];

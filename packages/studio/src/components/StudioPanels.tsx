@@ -1,4 +1,5 @@
 import React, {useCallback, useContext, useEffect} from 'react';
+import {Internals} from 'remotion';
 import {getStudioExperimentalNewLayout} from '../helpers/studio-runtime-config';
 import {SelectedModalContext, SetSelectedModalContext} from '../state/modals';
 import {SidebarContext} from '../state/sidebar';
@@ -7,7 +8,7 @@ import {ElementLibraryModal} from './ElementLibraryModal';
 import {ExplorerSplitter} from './ExplorerSplitter';
 import {MenuToolbar} from './MenuToolbar';
 import MobilePanel from './MobilePanel';
-import {SettingsModal} from './SettingsModal';
+import {SettingsCanvas, SettingsModal} from './SettingsModal';
 import {WorkspaceCorners} from './WorkspaceCorners';
 
 const classicToolbar: React.CSSProperties = {flexShrink: 0};
@@ -22,24 +23,8 @@ const content: React.CSSProperties = {
 
 const chrome: React.CSSProperties = {display: 'contents'};
 const workspace: React.CSSProperties = {
-	display: 'grid',
-	gridTemplateRows: 'minmax(0, 1fr)',
-	gridTemplateColumns: 'minmax(0, 1fr)',
-	position: 'relative',
-	flex: 1,
-	minHeight: 0,
-};
-
-const workspacePanel: React.CSSProperties = {
 	...content,
-	gridArea: '1 / 1',
-};
-
-const hiddenWorkspace: React.CSSProperties = {
-	...workspacePanel,
-	// Keep the canvas measurable and hide even descendants with visibility: visible.
-	opacity: 0,
-	visibility: 'hidden',
+	position: 'relative',
 };
 
 export const StudioPanels: React.FC<{
@@ -47,6 +32,8 @@ export const StudioPanels: React.FC<{
 	readonly readOnlyStudio: boolean;
 }> = ({children, readOnlyStudio}) => {
 	const experimentalLayout = getStudioExperimentalNewLayout();
+	const {canvasContent} = useContext(Internals.CompositionManager);
+	const settingsActive = canvasContent?.type === 'settings';
 	const editorZIndex = useContext(ZIndexContext);
 	const selectedModal = useContext(SelectedModalContext);
 	const {leftSidebarOverlayOpen, setLeftSidebarOverlayOpen} =
@@ -68,14 +55,15 @@ export const StudioPanels: React.FC<{
 		setLeftSidebarOverlayOpen(false);
 	}, [setLeftSidebarOverlayOpen]);
 	useEffect(() => {
-		if (
-			experimentalLayout &&
-			selectedModal !== null &&
-			selectedModal.type !== 'settings'
-		) {
+		if (experimentalLayout && (selectedModal !== null || settingsActive)) {
 			closeLeftSidebarOverlay();
 		}
-	}, [closeLeftSidebarOverlay, experimentalLayout, selectedModal]);
+	}, [
+		closeLeftSidebarOverlay,
+		experimentalLayout,
+		selectedModal,
+		settingsActive,
+	]);
 
 	const settingsPanel = settings ? (
 		<SettingsModal
@@ -131,14 +119,14 @@ export const StudioPanels: React.FC<{
 	return (
 		<>
 			<div
-				style={content}
+				style={{...content, visibility: library ? 'hidden' : undefined}}
 				inert={library !== null}
 				aria-hidden={library !== null}
 			>
 				<HigherZIndex
-					disabled={settings === null && !leftSidebarOverlayOpen}
+					disabled={!leftSidebarOverlayOpen}
 					containerStyle={chrome}
-					onEscape={settings ? dismiss : closeLeftSidebarOverlay}
+					onEscape={closeLeftSidebarOverlay}
 					onOutsideClick={null}
 				>
 					{leftSidebarOverlayOpen && selectedModal === null ? (
@@ -150,23 +138,13 @@ export const StudioPanels: React.FC<{
 					<ExplorerSplitter
 						header={<MenuToolbar readOnlyStudio={readOnlyStudio} />}
 						readOnlyStudio={readOnlyStudio}
-						hideSidebar={hideWorkspace}
+						hideSidebar={library !== null}
 					>
 						<div style={workspace}>
-							<div
-								inert={hideWorkspace}
-								aria-hidden={hideWorkspace}
-								style={hideWorkspace ? hiddenWorkspace : workspacePanel}
-							>
-								<ZIndexContext.Provider value={editorZIndex}>
-									{children}
-								</ZIndexContext.Provider>
-							</div>
-							{settingsPanel ? (
-								<div style={workspacePanel}>{settingsPanel}</div>
-							) : (
-								<WorkspaceCorners />
-							)}
+							<ZIndexContext.Provider value={editorZIndex}>
+								{settingsActive ? <SettingsCanvas /> : children}
+							</ZIndexContext.Provider>
+							<WorkspaceCorners />
 						</div>
 					</ExplorerSplitter>
 				</HigherZIndex>

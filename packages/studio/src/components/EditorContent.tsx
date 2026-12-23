@@ -3,6 +3,7 @@ import {Internals} from 'remotion';
 import {AudioLevelsContext} from '../state/audio-levels';
 import {Transform3DModeStateProvider} from '../state/transform-3d-mode';
 import {AudioLevels} from './AudioLevels';
+import {TitleUpdater} from './CurrentCompositionSideEffects';
 import {Diagnostics} from './Diagnostics';
 import {GlobalKeybindings} from './GlobalKeybindings';
 import {InitialCompositionLoader} from './InitialCompositionLoader';
@@ -126,6 +127,7 @@ export const EditorContent: React.FC<{
 					<Transform3DModeStateProvider>
 						<StudioClearSelectionArea>
 							<InitialCompositionLoader />
+							<TitleUpdater />
 							<GlobalKeybindings />
 							<StudioPanels readOnlyStudio={readOnlyStudio}>
 								<TimelineKeyframeDragStateProvider>
