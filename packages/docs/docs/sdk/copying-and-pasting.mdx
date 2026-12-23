@@ -6,6 +6,8 @@ crumb: SDK
 
 An editor can copy [effects](/docs/sdk/effects), a single parameter of an effect and a single prop of a [layer](/docs/sdk/layers), and paste them onto other layers. Keyframes and their easing are kept.
 
+Selected [keyframes](/docs/sdk/keyframes) can also be copied without the rest of the prop, and pasted at the playhead. The easing between two keyframes can be copied onto other easings.
+
 :::warning
 
 _Experimental API_: The SDK packages are not stable. Their public API may change without a major version bump.
@@ -17,6 +19,8 @@ _Experimental API_: The SDK packages are not stable. Their public API may change
 | One or more effects                      | [`getTimelineCopy()`](/docs/sdk/get-timeline-copy) | [`getTimelineCut()`](/docs/sdk/get-timeline-cut) | One layer, or its effects                               |
 | One parameter of an effect               | [`getTimelineCopy()`](/docs/sdk/get-timeline-copy) | No                                               | Effects of the same type, or the same parameter of them |
 | One prop of a layer, such as its opacity | [`getTimelineCopy()`](/docs/sdk/get-timeline-copy) | No                                               | Layers with the same prop, or that prop of them         |
+| Adjacent keyframes of one prop           | [`getTimelineCopy()`](/docs/sdk/get-timeline-copy) | No                                               | One prop or parameter of the same type, or a layer      |
+| One easing between two keyframes         | [`getTimelineCopy()`](/docs/sdk/get-timeline-copy) | No                                               | One or more easings                                     |
 
 [`getTimelinePaste()`](/docs/sdk/get-timeline-paste) decides what a paste changes. The functions only calculate. The application accesses the clipboard, changes the code with [`@remotion/codemods`](/docs/codemods) and shows messages.
 
@@ -27,7 +31,7 @@ The text and the HTML that the functions return are not a public format. An appl
 - Content that was copied with an incompatible version is refused with the reason `unsupported-version`.
 - Other content, such as text from another application, is refused with the reason `nothing-to-paste`. The application can then handle it itself.
 
-The [Remotion Studio](/docs/studio) uses the same format. Effects and props can be copied in the Studio and pasted in an application, and the other way around.
+The [Remotion Studio](/docs/studio) uses the same format. Effects, props, keyframes and easings can be copied in the Studio and pasted in an application, and the other way around.
 
 To create an animated value without the clipboard, use the documented [`ClipboardParam`](/docs/codemods/update-node-props#clipboardparam) of the codemods.
 
@@ -41,11 +45,11 @@ import {getNodeProps, type CodemodProject} from '@remotion/codemods';
 import type {SequenceNodePathInfo} from '@remotion/sdk';
 
 export const createGetSourceStatus = (project: CodemodProject) => {
-  return ({nodePathInfo, keys}: {nodePathInfo: SequenceNodePathInfo; keys: string[]}) => {
+  return ({nodePathInfo, keys, effectKeys}: {nodePathInfo: SequenceNodePathInfo; keys: string[]; effectKeys?: string[][]}) => {
     const {absolutePath, nodePath} = nodePathInfo.sequenceSubscriptionKey;
     try {
       return {
-        ...getNodeProps({project, node: {filePath: absolutePath, nodePath}, keys}),
+        ...getNodeProps({project, node: {filePath: absolutePath, nodePath}, keys, effectKeys}),
         effectSchemas: null,
       };
     } catch {
@@ -65,9 +69,9 @@ import type {CodemodProject} from '@remotion/codemods';
 import type {SequenceNodePathInfo} from '@remotion/sdk';
 import {getNodeProps} from '@remotion/codemods';
 const createGetSourceStatus = (project: CodemodProject) => {
-  return ({nodePathInfo, keys}: {nodePathInfo: SequenceNodePathInfo; keys: string[]}) => {
+  return ({nodePathInfo, keys, effectKeys}: {nodePathInfo: SequenceNodePathInfo; keys: string[]; effectKeys?: string[][]}) => {
     const {absolutePath, nodePath} = nodePathInfo.sequenceSubscriptionKey;
-    return {...getNodeProps({project, node: {filePath: absolutePath, nodePath}, keys}), effectSchemas: null};
+    return {...getNodeProps({project, node: {filePath: absolutePath, nodePath}, keys, effectKeys}), effectSchemas: null};
   };
 };
 // ---cut---
@@ -128,13 +132,13 @@ import type {CodemodProject} from '@remotion/codemods';
 import {getNodeProps} from '@remotion/codemods';
 import type {SequenceNodePathInfo} from '@remotion/sdk';
 const createGetSourceStatus = (project: CodemodProject) => {
-  return ({nodePathInfo, keys}: {nodePathInfo: SequenceNodePathInfo; keys: string[]}) => {
+  return ({nodePathInfo, keys, effectKeys}: {nodePathInfo: SequenceNodePathInfo; keys: string[]; effectKeys?: string[][]}) => {
     const {absolutePath, nodePath} = nodePathInfo.sequenceSubscriptionKey;
-    return {...getNodeProps({project, node: {filePath: absolutePath, nodePath}, keys}), effectSchemas: null};
+    return {...getNodeProps({project, node: {filePath: absolutePath, nodePath}, keys, effectKeys}), effectSchemas: null};
   };
 };
 // ---cut---
-import {applyCodemodChanges, pasteEffects, updateEffectProps, updateMultipleNodeProps} from '@remotion/codemods';
+import {applyCodemodChanges, pasteEffects, updateEffectKeyframes, updateEffectProps, updateMultipleNodeProps, updateNodeKeyframes} from '@remotion/codemods';
 import {getTimelinePaste, type EditorController, type TimelinePaste} from '@remotion/sdk';
 
 const toNode = ({sequenceSubscriptionKey}: SequenceNodePathInfo) => ({
@@ -163,19 +167,38 @@ export const applyPaste = (project: CodemodProject, paste: Extract<TimelinePaste
   }
 
   let newProject = project;
-  let effects = paste.changes.map(({nodePathInfo, effectIndex}) => ({...toNode(nodePathInfo), effectIndex}));
-  paste.changes.forEach(({schema, update}, i) => {
-    const result = updateEffectProps({project: newProject, effect: effects[i], updates: [update], schema});
-    newProject = applyCodemodChanges(newProject, result.changes);
+  let nodes = paste.changes.map(({nodePathInfo}) => toNode(nodePathInfo));
+  const applyChange = (i: number) => {
+    const node = nodes[i];
+    if (paste.type === 'effect-prop') {
+      const {effectIndex, schema, update} = paste.changes[i];
+      return updateEffectProps({project: newProject, effect: {...node, effectIndex}, updates: [update], schema});
+    }
 
-    // An added import moves the elements of the file
-    effects = effects.map((effect) => {
-      const remapping = result.nodePathRemappings.find(({filePath, oldNodePath}) => {
-        return filePath === effect.filePath && JSON.stringify(oldNodePath) === JSON.stringify(effect.nodePath);
+    // Keyframes or easings
+    const {nodePathInfo, effectIndex, schema, key, operation} = paste.changes[i];
+    const edit = {
+      project: newProject,
+      updates: [{key, operation}],
+      schema,
+      videoConfig: nodePathInfo.sequenceSubscriptionKey.videoConfigValues ?? undefined,
+    };
+    return effectIndex === null ? updateNodeKeyframes({...edit, node}) : updateEffectKeyframes({...edit, effect: {...node, effectIndex}});
+  };
+
+  for (let i = 0; i < nodes.length; i++) {
+    const {changes, nodePathRemappings} = applyChange(i);
+    newProject = applyCodemodChanges(newProject, changes);
+
+    // An added import or hook moves the elements of the file
+    nodes = nodes.map((node) => {
+      const remapping = nodePathRemappings.find(({filePath, oldNodePath}) => {
+        return filePath === node.filePath && JSON.stringify(oldNodePath) === JSON.stringify(node.nodePath);
       });
-      return {...effect, nodePath: remapping?.newNodePath ?? effect.nodePath};
+      return {...node, nodePath: remapping?.newNodePath ?? node.nodePath};
     });
-  });
+  }
+
   return newProject;
 };
 
@@ -183,6 +206,8 @@ export const onPaste = (
   event: ClipboardEvent,
   controller: EditorController,
   project: CodemodProject,
+  // The composition frame that the preview shows
+  playheadFrame: number,
   history: {commit: (files: Readonly<Record<string, string>>) => void},
 ) => {
   const paste = getTimelinePaste({
@@ -191,6 +216,7 @@ export const onPaste = (
     selectedItems: controller.selection.getSnapshot().selectedItems,
     layers: controller.layers.getSnapshot(),
     getSourceStatus: createGetSourceStatus(project),
+    playheadFrame,
   });
   if (!paste.canPaste) {
     return paste.reason;
@@ -202,7 +228,7 @@ export const onPaste = (
 };
 ```
 
-`videoConfig` lets the codemods move keyframes whose frames use [`useVideoConfig()`](/docs/use-video-config) when a `playbackRate` is pasted.
+`videoConfig` lets the codemods read keyframes whose frames use [`useVideoConfig()`](/docs/use-video-config), for example when a `playbackRate` or keyframes are pasted.
 
 `history` is the one from [Undo and redo](/docs/sdk/undo-redo#keeping-a-history). One call of `commit()` makes the whole paste one step.
 

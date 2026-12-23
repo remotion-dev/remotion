@@ -1203,11 +1203,14 @@ export const Timeline: React.FC = () => {
         return;
       }
 
-      // The press does not move the focus. If it is inside of the preview, the
-      // preview would receive Escape instead of the drag.
-      if (document.activeElement instanceof HTMLIFrameElement) {
+      // The press does not move the focus. The preview would receive Escape
+      // instead of the drag, and a text field the shortcuts.
+      if (document.activeElement instanceof HTMLElement) {
         document.activeElement.blur();
       }
+
+      // Otherwise Copy takes text that is still selected.
+      window.getSelection()?.removeAllRanges();
 
       const { selection } = host.controller;
       cancelKeyframeDragRef.current = startTimelineKeyframeDrag({
