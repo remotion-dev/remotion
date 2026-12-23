@@ -1271,8 +1271,9 @@ export const getTimelineSequenceLeftEdgeDragLimitReason = ({
 	>;
 }): TimelineTrimLimitReason => {
 	const limits = target.timingLimits;
-	return (
-		getTimelineTrimLimitReason(nextValues.durationInFrames, [
+	const durationReason = getTimelineTrimLimitReason(
+		nextValues.durationInFrames,
+		[
 			[
 				limits?.keyframes.minimumDuration ?? NaN,
 				limits?.keyframes.minimumReason ?? null,
@@ -1285,16 +1286,19 @@ export const getTimelineSequenceLeftEdgeDragLimitReason = ({
 				target.minimumDuration,
 				target.minimumDuration > 1 ? 'transition-limit' : 'minimum-duration',
 			],
-		]) ??
-		(nextValues.trimBefore === 0
-			? 'source-start'
-			: getTimelineTrimLimitReason(nextValues.from, [
-					[
-						limits?.minimumFrom ?? NaN,
-						limits?.limitReasons.minimumFrom ?? null,
-					],
-				]))
+		],
 	);
+	if (durationReason !== 'trim-limit') {
+		return durationReason;
+	}
+
+	if (nextValues.trimBefore === 0) {
+		return 'source-start';
+	}
+
+	return getTimelineTrimLimitReason(nextValues.from, [
+		[limits?.minimumFrom ?? NaN, limits?.limitReasons.minimumFrom ?? null],
+	]);
 };
 
 export const getTimelineSequenceLeftEdgeDragAppliedDelta = ({

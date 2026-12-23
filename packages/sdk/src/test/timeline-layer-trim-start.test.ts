@@ -956,12 +956,12 @@ test('lists the reason of every layer at a limit', () => {
 		'minimum-duration',
 	]);
 	expect(trim.getResult({delta: 0}).limitReasons).toEqual([
-		'trim-limit',
-		'trim-limit',
+		'source-start',
+		'source-start',
 	]);
 	expect(trim.getResult({delta: -100})).toMatchObject({
 		delta: 0,
-		limitReasons: ['trim-limit', 'trim-limit'],
+		limitReasons: ['source-start', 'source-start'],
 		propChanges: [],
 	});
 });
@@ -985,7 +985,7 @@ test('a layer that starts before the composition can be trimmed from its visible
 
 	expect(trim.getResult({delta: -5})).toMatchObject({
 		delta: 0,
-		limitReasons: ['trim-limit'],
+		limitReasons: ['composition-edge'],
 		propChanges: [],
 	});
 	expect(changes(trim, 5)).toEqual([
@@ -1122,7 +1122,7 @@ test('the values at delta 0 are the initial values, and nothing changes', () => 
 	expect(trim.getResult({delta: 0})).toEqual({
 		delta: 0,
 		snapFrame: null,
-		limitReasons: ['trim-limit', 'trim-limit'],
+		limitReasons: ['source-start', 'source-start'],
 		optimisticValues: trim.initialValues,
 		propChanges: [],
 	});
