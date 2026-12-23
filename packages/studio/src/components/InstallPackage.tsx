@@ -16,6 +16,7 @@ import {SUBTLE_DIVIDER_BORDER, LIGHT_TEXT} from '../helpers/colors';
 import {getStudioExperimentalNewLayout} from '../helpers/studio-runtime-config';
 import {useKeybinding} from '../helpers/use-keybinding';
 import {SetSelectedModalContext} from '../state/modals';
+import {canvasTabsRef} from './CanvasTabsRef';
 import {Checkbox} from './Checkbox';
 import {InstallablePackageComp} from './InstallablePackage';
 import {Flex, Row} from './layout';
@@ -98,7 +99,12 @@ export const InstallPackageSettings: React.FC<{
 	const onClick = useCallback(async () => {
 		if (state.type === 'done') {
 			if (packageManager === null) {
-				setSelectedModal(null);
+				if (getStudioExperimentalNewLayout()) {
+					canvasTabsRef.current?.closeTab({type: 'settings'});
+				} else {
+					setSelectedModal(null);
+				}
+
 				return;
 			}
 

@@ -1,4 +1,5 @@
 import React, {useCallback, useContext, useEffect} from 'react';
+import {Internals} from 'remotion';
 import {LIGHT_TEXT} from '../helpers/colors';
 import {useMobileLayout} from '../helpers/mobile-layout';
 import {getStudioExperimentalNewLayout} from '../helpers/studio-runtime-config';
@@ -44,6 +45,8 @@ export const SidebarCollapserControl: React.FC<{
 		sidebarCollapsedStateRight,
 		sidebarCollapsedDuringDrag,
 	} = useContext(SidebarContext);
+	const {canvasContent} = useContext(Internals.CompositionManager);
+	const settingsActive = canvasContent?.type === 'settings';
 	const experimentalNewLayout = getStudioExperimentalNewLayout();
 	const keybindings = useKeybinding();
 	const isNarrowLayout = useBreakpoint(SIDEBAR_RESPONSIVE_BREAKPOINTS.right);
@@ -216,7 +219,7 @@ export const SidebarCollapserControl: React.FC<{
 		const zen = keybindings.registerKeybinding({
 			event: 'keydown',
 			action: 'toggleBothSidebars',
-			callback: toggleBoth,
+			callback: settingsActive ? toggleLeft : toggleBoth,
 			preventDefault: true,
 			triggerIfInputFieldFocused: false,
 			keepRegisteredWhenNotHighestContext: false,
@@ -226,10 +229,17 @@ export const SidebarCollapserControl: React.FC<{
 			left.unregister();
 			zen.unregister();
 		};
-	}, [experimentalNewLayout, keybindings, side, toggleBoth, toggleLeft]);
+	}, [
+		experimentalNewLayout,
+		keybindings,
+		side,
+		toggleBoth,
+		toggleLeft,
+		settingsActive,
+	]);
 
 	useEffect(() => {
-		if (side !== 'right') {
+		if (side !== 'right' || settingsActive) {
 			return;
 		}
 
@@ -245,13 +255,15 @@ export const SidebarCollapserControl: React.FC<{
 		return () => {
 			right.unregister();
 		};
-	}, [keybindings, side, toggleRight]);
+	}, [keybindings, side, toggleRight, settingsActive]);
 
 	const action = side === 'left' ? 'toggleLeftSidebar' : 'toggleRightSidebar';
 	const shortcut = useKeyboardShortcutLabel(action);
 	const ariaShortcut = useKeyboardShortcutAriaKeyShortcuts(action);
-	const shortcutsDisabled = areKeyboardShortcutsDisabled();
+	const disabled = side === 'right' && settingsActive;
+	const shortcutsDisabled = disabled || areKeyboardShortcutsDisabled();
 	const expanded =
+		!disabled &&
 		(side === 'left' ? leftSidebarStatus : rightSidebarStatus) === 'expanded' &&
 		sidebarCollapsedDuringDrag !== side;
 	const label =
@@ -310,6 +322,7 @@ export const SidebarCollapserControl: React.FC<{
 		>
 			<InlineAction
 				variant={null}
+				disabled={disabled}
 				onClick={side === 'left' ? toggleLeft : toggleRight}
 				renderAction={renderSidebarIcon}
 				unhoveredColor={LIGHT_TEXT}
@@ -323,7 +336,10 @@ export const SidebarCollapserControl: React.FC<{
 		</ActionTooltip>
 	);
 
-	if (side === 'left' && (mobileLayout || leftSidebarOverlayOpen)) {
+	if (
+		disabled ||
+		(side === 'left' && (mobileLayout || leftSidebarOverlayOpen))
+	) {
 		return control;
 	}
 

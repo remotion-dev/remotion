@@ -1,24 +1,26 @@
 import React, {useCallback, useContext} from 'react';
-import {getBrowserStudioOperations} from '../helpers/browser-studio-operations';
-import {StudioServerConnectionCtx} from '../helpers/client-id';
+import {Internals} from 'remotion';
 import {LIGHT_TEXT, WARNING_COLOR} from '../helpers/colors';
-import {canEditStudioConfig} from '../helpers/settings-tab-availability';
 import {getStudioExperimentalNewLayout} from '../helpers/studio-runtime-config';
 import {GearIcon} from '../icons/gear';
-import {SelectedModalContext, SetSelectedModalContext} from '../state/modals';
 import {ActionTooltip} from './ActionTooltip';
+import {canvasTabsRef} from './CanvasTabsRef';
 import type {RenderInlineAction} from './InlineAction';
 import {InlineAction} from './InlineAction';
 import {navigationIconButtonStyle} from './layout';
+import {useSettings} from './SettingsContext';
 import {useUpdateStatus} from './UpdateStatusContext';
+import {useOpenSettings} from './use-open-settings';
 
 export const SettingsButton: React.FC<{
 	readonly showUpdates: boolean;
 }> = ({showUpdates}) => {
 	const experimentalLayout = getStudioExperimentalNewLayout();
-	const settingsOpen = useContext(SelectedModalContext)?.type === 'settings';
-	const {setSelectedModal} = useContext(SetSelectedModalContext);
-	const {previewServerState} = useContext(StudioServerConnectionCtx);
+	const {canvasContent} = useContext(Internals.CompositionManager);
+	const settingsOpen = canvasContent?.type === 'settings';
+	const {studioRuntimeConfig} = useSettings();
+	const tabsEnabled = studioRuntimeConfig?.canvasTabsEnabled ?? true;
+	const openSettings = useOpenSettings();
 	const {info, knownBugs} = useUpdateStatus();
 	const updateAvailable =
 		showUpdates &&
@@ -26,36 +28,17 @@ export const SettingsButton: React.FC<{
 	const hasBugfixesAvailable =
 		showUpdates &&
 		Boolean(info?.updateAvailable && knownBugs && knownBugs.length > 0);
-	const isBrowserStudio = getBrowserStudioOperations() !== null;
-	const canEditConfig = canEditStudioConfig({
-		isBrowserStudio,
-		previewServerConnected: previewServerState.type === 'connected',
-		readOnlyStudio: window.remotion_isReadOnlyStudio,
-	});
+	const onClick = useCallback(() => {
+		if (settingsOpen) {
+			if (!tabsEnabled) {
+				canvasTabsRef.current?.closeTab({type: 'settings'});
+			}
 
-	const openModal = useCallback(() => {
-		if (experimentalLayout && settingsOpen) {
-			setSelectedModal(null);
 			return;
 		}
 
-		setSelectedModal({
-			type: 'settings',
-			initialTab: updateAvailable
-				? 'updates'
-				: canEditConfig
-					? 'studio'
-					: 'shortcuts',
-			initialPublicLicenseKey:
-				window.remotion_renderDefaults?.publicLicenseKey ?? null,
-		});
-	}, [
-		canEditConfig,
-		experimentalLayout,
-		settingsOpen,
-		setSelectedModal,
-		updateAvailable,
-	]);
+		openSettings(updateAvailable ? 'updates' : null, null);
+	}, [openSettings, settingsOpen, tabsEnabled, updateAvailable]);
 
 	const renderGearIcon: RenderInlineAction = useCallback((color) => {
 		return <GearIcon color={color} width={16} height={16} />;
@@ -92,15 +75,14 @@ export const SettingsButton: React.FC<{
 			<InlineAction
 				variant={null}
 				style={experimentalLayout ? navigationIconButtonStyle : undefined}
-				onClick={openModal}
+				onClick={onClick}
 				renderAction={updateAvailable ? renderUpdateIcon : renderGearIcon}
 				unhoveredColor={hasBugfixesAvailable ? WARNING_COLOR : LIGHT_TEXT}
 				aria-label={experimentalLayout ? 'Settings' : label}
 				aria-description={
 					experimentalLayout && updateAvailable ? label : undefined
 				}
-				aria-haspopup={experimentalLayout ? 'dialog' : undefined}
-				aria-expanded={experimentalLayout ? settingsOpen : undefined}
+				aria-pressed={experimentalLayout ? settingsOpen : undefined}
 			/>
 		</ActionTooltip>
 	);

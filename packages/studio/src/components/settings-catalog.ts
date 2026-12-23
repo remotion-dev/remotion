@@ -26,7 +26,7 @@ export const settingsCatalog = {
 		name: 'Composition Tabs',
 		get description() {
 			return getStudioExperimentalNewLayout()
-				? 'Show open compositions and assets as tabs in the title bar.'
+				? 'Show compositions, assets, render outputs and Settings as tabs in the title bar.'
 				: 'Show a tab interface above the canvas.';
 		},
 		keywords: 'canvas navigation',
