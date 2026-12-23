@@ -341,6 +341,26 @@ test('a wrapped highlight follows the text on each line', async (t) => {
 					) : null}
 					{chromium ? (
 						<div
+							className="generated-override"
+							style={{
+								position: 'absolute',
+								left: 850,
+								top: 390,
+								width: '5ch',
+								font: '16px monospace',
+								color: 'white',
+							}}
+						>
+							<style>
+								{
+									'.generated-override::before{content:"\\202e"}.generated-override::after{content:"\\202c"}'
+								}
+							</style>
+							<span>a b c d e f</span>
+						</div>
+					) : null}
+					{chromium ? (
+						<div
 							style={{
 								position: 'absolute',
 								left: 272,

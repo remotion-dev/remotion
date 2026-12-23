@@ -98,15 +98,23 @@ const measureBidiRuns = (
 	return tokens;
 };
 
+const overrideControl = /[\u202d\u202e]/u;
+
 const hasOverride = (span: Element) => {
 	let inParagraph = true;
 	for (let box: Element | null = span; box; box = box.parentElement) {
 		const {unicodeBidi, display} = getComputedStyle(box);
 		if (unicodeBidi.includes('override')) return true;
+		// Generated controls can precede the run without appearing in textContent.
+		if (
+			inParagraph &&
+			overrideControl.test(getComputedStyle(box, '::before').content)
+		)
+			return true;
 		// A Unicode override can start in a sibling outside this span.
 		// Inspect the enclosing paragraph once, including its inline wrappers.
 		if (inParagraph && display !== 'inline' && display !== 'contents') {
-			if (/[\u202d\u202e]/u.test(box.textContent ?? '')) return true;
+			if (overrideControl.test(box.textContent ?? '')) return true;
 			inParagraph = false;
 		}
 	}
