@@ -333,7 +333,7 @@ const boxTransform = (box: Element) => {
 		const pathAngle =
 			angle && !angle.includes('auto') && !angle.includes('reverse')
 				? angle
-				: undefined;
+				: null;
 		if (
 			style.transform !== 'none' ||
 			style.rotate !== 'none' ||

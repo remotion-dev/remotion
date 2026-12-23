@@ -19,7 +19,7 @@ const cache = new WeakMap<Element, {key: string; image: HTMLImageElement}>();
 // Leave translate separate so percentage offsets keep their reference box.
 export const decorationTransform = (
 	{rotate, scale, transform}: CSSStyleDeclaration,
-	pathAngle?: string,
+	pathAngle: string | null,
 ) => {
 	const matrix = new DOMMatrix();
 	if (rotate && rotate !== 'none')
@@ -37,7 +37,7 @@ export const decorationTransform = (
 // parallel planes with constant depth. Intersecting planes need splitting.
 const planeDepth = (box: HTMLElement) => {
 	const {translate} = box.style;
-	const matrix = decorationTransform(box.style);
+	const matrix = decorationTransform(box.style, null);
 	if (
 		matrix.m13 ||
 		matrix.m23 ||
@@ -154,7 +154,7 @@ export const hasGeneratedBoxes = (element: Element): boolean =>
 // Computed pseudo styles expose a rounded matrix, with no Typed OM.
 // Avoid accumulating serialization error when projecting a pure X/Y rotation.
 const perspectiveTransform = (style: CSSStyleDeclaration) => {
-	const matrix = decorationTransform(style);
+	const matrix = decorationTransform(style, null);
 	if (
 		matrix.m14 ||
 		matrix.m24 ||
@@ -541,7 +541,7 @@ export const drawGeneratedBoxes = async ({
 						.translateSelf(rect.x + parentRect.x, rect.y + parentRect.y)
 						.scaleSelf(zoom, zoom, zoom)
 						.multiplySelf(projection);
-				} else if (cull) matrix.multiplySelf(decorationTransform(pseudo));
+				} else if (cull) matrix.multiplySelf(decorationTransform(pseudo, null));
 				if (cull) {
 					box.style.backfaceVisibility = 'visible';
 					if (matrix.inverse().m33 < 0) box.style.visibility = 'hidden';
@@ -717,7 +717,7 @@ export const drawGeneratedBoxes = async ({
 					child.style.translate = `calc(${x} + ${shear.m31 * depth}px) calc(${y} + ${shear.m32 * depth}px) ${z}`;
 				}
 
-				const local = decorationTransform(child.style);
+				const local = decorationTransform(child.style, null);
 				if (!local.is2D) {
 					child.style.rotate = 'none';
 					child.style.scale = 'none';

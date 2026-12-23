@@ -70,7 +70,7 @@ export const generatedPlane = (
 			y + height > bounds.height
 		)
 			return null;
-		const local = decorationTransform(box);
+		const local = decorationTransform(box, null);
 		if (box.translate !== 'none') {
 			const [dx, dy, dz] = splitAtTopLevel(box.translate, ' ');
 			// With zero border and padding the two transform boxes coincide.
