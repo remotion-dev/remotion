@@ -16,6 +16,7 @@ import {
 	magnifiedCrops,
 	transformedImageCrop,
 } from './fixtures/image-downscale';
+import type {NativeFixture} from './native-reference';
 import {captureNativeReference, compareNativePixels} from './native-reference';
 
 test('matches native downscaled raster images', async (t) => {
@@ -333,16 +334,18 @@ test.for([
 	},
 );
 
-test.for([
+const responsiveCrops = [
 	{kind: 'img', density: 2, fractional: false, filter: 'none'},
 	{kind: 'picture', density: 2, fractional: false, filter: 'none'},
 	{kind: 'img', density: 1, fractional: true, filter: 'none'},
 	{kind: 'picture', density: 2, fractional: true, filter: 'none'},
 	{kind: 'img', density: 2, fractional: true, filter: 'brightness(1)'},
 	{kind: 'picture', density: 1, fractional: true, filter: 'blur(3px)'},
-])(
-	'cover crops the selected $density x source in $kind (fractional $fractional, $filter)',
-	async ({kind, density, fractional, filter}, t) => {
+];
+
+test.for([false, true])(
+	'cover crops responsive img and picture sources (fractional %s)',
+	async (fractional, t) => {
 		if (t.task.file.projectName !== 'chromium') {
 			t.skip();
 			return;
@@ -360,65 +363,68 @@ test.for([
 		ctx.fillStyle = 'green';
 		ctx.fillRect(0, 160, 512, 160);
 		const src = canvas.toDataURL();
-		const srcSet = src + ' ' + density + 'x';
-		const style = {
-			display: 'block',
-			position: 'absolute',
-			left: fractional ? 16.375 : 0,
-			top: fractional ? 16.625 : 0,
-			width: fractional ? 159.75 : 160,
-			height: fractional ? (filter === 'none' ? 120.75 : 119.75) : 120,
-			filter,
-			objectFit: 'cover',
-		} as const;
-		const composition = {
-			...imageDownscale,
-			width: fractional ? 192 : 160,
-			height: fractional ? 152 : 120,
-			durationInFrames: 1,
-			component: () =>
-				kind === 'picture' ? (
-					<picture>
-						<source srcSet={srcSet} />
-						<img style={style} />
-					</picture>
-				) : (
-					<img srcSet={srcSet} style={style} />
-				),
-		};
-		const render = async (component: typeof composition.component) =>
+		const cases = responsiveCrops
+			.filter((c) => c.fractional === fractional)
+			.map(({kind, density, filter}) => {
+				const srcSet = src + ' ' + density + 'x';
+				const style = {
+					display: 'block',
+					position: 'absolute',
+					left: fractional ? 16.375 : 0,
+					top: fractional ? 16.625 : 0,
+					width: fractional ? 159.75 : 160,
+					height: fractional ? (filter === 'none' ? 120.75 : 119.75) : 120,
+					filter,
+					objectFit: 'cover',
+				} as const;
+				const image = (placement: typeof style) =>
+					kind === 'picture' ? (
+						<picture>
+							<source srcSet={srcSet} />
+							<img style={placement} />
+						</picture>
+					) : (
+						<img srcSet={srcSet} style={placement} />
+					);
+				const composition = {
+					...imageDownscale,
+					id: kind + '-' + density + 'x-' + filter,
+					width: fractional ? 192 : 160,
+					height: fractional ? 152 : 120,
+					durationInFrames: 1,
+					component: () => image(style),
+				};
+				return {composition, frame: 0, filter, image, style};
+			});
+		const grid = makeNativeGrid({columns: cases.length, cases}, 'transparent');
+		const render = async (composition: NativeFixture) =>
 			(
 				await renderStillOnWeb({
-					composition: {...composition, component},
+					composition,
 					frame: 0,
 					licenseKey: 'free-license',
 					inputProps: {},
 					allowHtmlInCanvas: false,
 				})
 			).blob({format: 'png'});
-		const reference = await captureNativeReference(composition, 0, {
+		const reference = await captureNativeReference(grid, 0, {
 			omitBackground: true,
 		});
-		const actual = await render(composition.component);
-		expect(
-			(await compareNativePixels(reference, actual)).mismatchedPixels,
-		).toBe(0);
-		if (fractional && filter === 'none') {
+		await expectExactPixels(grid, reference, await render(grid));
+		for (const {composition, filter, image, style} of cases) {
+			if (!fractional || filter !== 'none') continue;
 			// On an odd-height crop, native Chrome and plain src differ by
 			// one channel level at the interior color boundary. Require srcSet
 			// to match src exactly there as well as at the clipping edges.
-			const odd = {...style, height: 119.75};
-			const plain = await render(() => <img src={src} style={odd} />);
-			const responsive = await render(() =>
-				kind === 'picture' ? (
-					<picture>
-						<source srcSet={srcSet} />
-						<img style={odd} />
-					</picture>
-				) : (
-					<img srcSet={srcSet} style={odd} />
-				),
-			);
+			const odd = {...style, height: 119.75} as const;
+			const plain = await render({
+				...composition,
+				component: () => <img src={src} style={odd} />,
+			});
+			const responsive = await render({
+				...composition,
+				component: () => image(odd),
+			});
 			expect(
 				(await compareNativePixels(plain, responsive)).mismatchedPixels,
 			).toBe(0);
