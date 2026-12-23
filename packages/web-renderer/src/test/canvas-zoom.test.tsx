@@ -566,3 +566,26 @@ test.runIf(server.browser === 'chromium')(
 			await expectNativePixels({composition: rotatedBitmap, frame, scale: 1});
 	},
 );
+
+test.runIf(server.browser === 'chromium')(
+	'samples rotated cover and contain like the equivalent pre-cropped bitmap',
+	async () => {
+		const render = async (frame: number) =>
+			(
+				await renderStillOnWeb({
+					composition: rotatedBitmap,
+					frame,
+					inputProps: {},
+					allowHtmlInCanvas: false,
+					licenseKey: 'free-license',
+				})
+			).blob({format: 'png'});
+		for (const frame of [3, 4]) {
+			const expected = await render(frame + 2);
+			const actual = await render(frame);
+			expect(
+				(await compareNativePixels(expected, actual)).mismatchedPixels,
+			).toBe(0);
+		}
+	},
+);

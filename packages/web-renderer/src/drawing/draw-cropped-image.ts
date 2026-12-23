@@ -135,7 +135,15 @@ export const drawRoundedCanvas = ({
 	if (!layer) return false;
 	// Only reuse the backing allocation. A canvas can change every frame.
 	layer.clearRect(0, 0, w, h);
-	layer.drawImage(canvas, 0, 0, width, height);
+	// Keep the full fitted bitmap on its original sampling grid. Clipping the
+	// source first changes the texture coordinates when rotating a cover crop.
+	layer.drawImage(
+		canvas,
+		(fit.bitmap.x - destX) * scale,
+		(fit.bitmap.y - destY) * scale,
+		fit.bitmap.width * scale,
+		fit.bitmap.height * scale,
+	);
 	ctx.drawImage(layer.canvas, destX, destY, w / scale, h / scale);
 	return true;
 };

@@ -788,11 +788,14 @@ const drawReplacedElement = async ({
 	}
 
 	if (
-		defaultFill &&
 		isChromium &&
-		// Resampling assumes the bitmap and clip already share the layout grid.
-		Number.isInteger(borderBox.x) &&
-		Number.isInteger(borderBox.y) &&
+		drawable instanceof HTMLCanvasElement &&
+		((defaultFill &&
+			Number.isInteger(borderBox.x) &&
+			Number.isInteger(borderBox.y)) ||
+			((objectFit === 'cover' || objectFit === 'contain') &&
+				computedStyle.objectPosition === '50% 50%' &&
+				computedStyle.borderRadius === '0px')) &&
 		Number.isInteger(borderBox.width) &&
 		Number.isInteger(borderBox.height) &&
 		drawRoundedCanvas({
