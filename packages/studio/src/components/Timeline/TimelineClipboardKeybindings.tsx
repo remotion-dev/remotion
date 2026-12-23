@@ -11,7 +11,7 @@ import {
 	type KeyframeClipboardData,
 } from '@remotion/studio-shared';
 import type React from 'react';
-import {memo, useContext, useEffect, useRef} from 'react';
+import {memo, useContext, useEffect} from 'react';
 import {unstable_batchedUpdates} from 'react-dom';
 import {Internals, type PropStatuses} from 'remotion';
 import {canUseEffectOperations} from '../../helpers/browser-studio-operations';
@@ -45,7 +45,11 @@ import {
 	statusUnknownMessage,
 } from './clipboard-texts';
 import {deleteSelectedTimelineItems} from './delete-selected-timeline-item';
-import {writeCutToClipboard} from './effects-clipboard';
+import {
+	cutToClipboard,
+	isWritingCut,
+	waitForPendingCut,
+} from './effects-clipboard';
 import {getCurrentFrame} from './imperative-state';
 import {
 	getKeyframeClipboardDataFromSelections,
@@ -138,7 +142,6 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 	} = useClampSequenceTimingValue();
 	const {takePreview} = useSequencePropPreview();
 	const {take: takePlaybackRatePreview} = usePlaybackRatePreview();
-	const isWritingCut = useRef(false);
 
 	useEffect(() => {
 		if (!canSelect || previewServerState.type !== 'connected') {
@@ -310,7 +313,7 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 					const reason = getCutReasonText(cutEffects);
 					if (reason !== null) {
 						e.preventDefault();
-						if (!isWritingCut.current) {
+						if (!isWritingCut()) {
 							showNotification(reason, 3000);
 						}
 					}
@@ -319,18 +322,11 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 				}
 
 				e.preventDefault();
-				// Effects are deleted by index, so a second cut would delete the next effect.
-				if (isWritingCut.current) {
-					return;
-				}
-
-				isWritingCut.current = true;
-				writeCutToClipboard(cutEffects)
-					.finally(() => {
-						isWritingCut.current = false;
-					})
-					.then(() => {
-						const deletePromise = deleteSelectedTimelineItems({
+				cutToClipboard({
+					cut: cutEffects,
+					selectedItems: currentSelection.current.selectedItems,
+					deleteItems: () =>
+						deleteSelectedTimelineItems({
 							currentSelection,
 							selections: cutEffects.selectedItems,
 							tracks: calculateTimeline({
@@ -342,12 +338,8 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 							confirm,
 							propStatuses,
 							timelinePosition: getCurrentFrame(),
-						});
-						return deletePromise;
-					})
-					.catch((err) => {
-						showNotification(getClipboardErrorText('cut', err), 2000);
-					});
+						}),
+				});
 			},
 			preventDefault: false,
 			triggerIfInputFieldFocused: false,
@@ -375,23 +367,25 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 			}
 
 			e.preventDefault();
-			const text = e.clipboardData.getData('text/plain');
-			const html = e.clipboardData.getData('text/html');
-			const propStatuses = propStatusesRef.current;
-			const sequences = sequencesRef.current;
-			const overrideIdToNodePathMappings =
-				overrideIdToNodePathMappingsRef.current;
-			const {tracks} = calculateTimeline({
-				sequences,
-				overrideIdsToNodePaths: overrideIdToNodePathMappings,
-			});
-			const selectedItems = withCurrentSourceKeys(
-				currentSelection.current.selectedItems,
-				tracks,
-			);
-			const timelinePosition = getCurrentFrame();
-			Promise.resolve()
-				.then(() => {
+			waitForPendingCut({
+				clipboard: {
+					text: e.clipboardData.getData('text/plain'),
+					html: e.clipboardData.getData('text/html'),
+				},
+				selectedItems: currentSelection.current.selectedItems,
+				getSelectedItems: () => currentSelection.current.selectedItems,
+			})
+				.then(({clipboard: {text, html}, selectedItems: itemsToPasteOnto}) => {
+					const propStatuses = propStatusesRef.current;
+					const sequences = sequencesRef.current;
+					const overrideIdToNodePathMappings =
+						overrideIdToNodePathMappingsRef.current;
+					const {tracks} = calculateTimeline({
+						sequences,
+						overrideIdsToNodePaths: overrideIdToNodePathMappings,
+					});
+					const selectedItems = withCurrentSourceKeys(itemsToPasteOnto, tracks);
+					const timelinePosition = getCurrentFrame();
 					const keyframeResult = parseKeyframeClipboardDataResult(text);
 					if (keyframeResult.status !== 'invalid') {
 						if (keyframeResult.status === 'unsupported-version') {
