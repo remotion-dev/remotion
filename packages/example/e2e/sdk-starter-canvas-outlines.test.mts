@@ -212,6 +212,170 @@ export const RemotionRoot = () => <Composition id="Outlines" component={Outlines
 				);
 			await expectTop(0);
 		});
+
+		await test.step('the edges of a selected layer scale it, twice in a row and while its statuses are not known', async () => {
+			await page.evaluate(() => {
+				const w = window as unknown as Record<string, unknown>;
+				const post = MessagePort.prototype.postMessage;
+				w.__postToPreview = post;
+				w.__statusesMode = 'newest';
+				w.__heldBundles = [];
+				MessagePort.prototype.postMessage = function (
+					this: MessagePort,
+					message: unknown,
+					...rest: [StructuredSerializeOptions?]
+				) {
+					if (!Array.isArray(message)) {
+						return post.call(this, message, ...rest);
+					}
+
+					const slowEditor = w.__statusesMode === 'slow-editor';
+					const items = message.flatMap((item) => {
+						if (slowEditor && item?.message?.method === 'apply-bundle') {
+							(w.__heldBundles as unknown[]).push(item);
+							return [];
+						}
+
+						if (item?.message?.type !== 'set-prop-statuses') {
+							return [item];
+						}
+
+						w.__statusesPort = this;
+						w.__statuses = item;
+						if (slowEditor) {
+							return [];
+						}
+
+						return w.__statusesMode === 'none'
+							? [{...item, message: {type: 'set-prop-statuses', statuses: {}}}]
+							: [item];
+					});
+					return items.length === 0
+						? undefined
+						: post.call(this, items, ...rest);
+				};
+			});
+			const setStatuses = (mode: 'newest' | 'slow-editor' | 'none') =>
+				page.evaluate((statusesMode) => {
+					const w = window as unknown as {
+						__statusesMode: string;
+						__heldBundles: unknown[];
+						__postToPreview: MessagePort['postMessage'];
+						__statusesPort: MessagePort;
+						__statuses: {message: unknown};
+					};
+					w.__statusesMode = statusesMode;
+					if (statusesMode === 'slow-editor') {
+						return;
+					}
+
+					w.__postToPreview.call(w.__statusesPort, [
+						{
+							channel: 'preview',
+							message:
+								statusesMode === 'newest'
+									? w.__statuses.message
+									: {type: 'set-prop-statuses', statuses: {}},
+						},
+						...w.__heldBundles.splice(0),
+					]);
+				}, mode);
+			const getSource = (name: string) =>
+				page.evaluate((layer) => {
+					const {files} = (
+						window as unknown as {
+							remotionSdkStarterEditor: {files: Record<string, string>};
+						}
+					).remotionSdkStarterEditor;
+					return Object.entries(files)
+						.find(([file]) => file.endsWith('OutlinesFixture.tsx'))?.[1]
+						.split(`name="${layer}"`)[1]
+						.split('</Interactive.Div>')[0];
+				}, name);
+			const plain = preview.getByText('Plain', {exact: true});
+			const rightEdge = preview.locator('line[data-scale-edge="right"]');
+			const getRightEdgeX = async () => {
+				const box = await rightEdge.boundingBox();
+				return box === null ? null : box.x + box.width / 2;
+			};
+			const start = await plain.boundingBox();
+			if (!start) throw new Error('Expected Plain in the preview');
+			const scale = start.width / 200;
+			const dragRightEdge = async (deltaX: number) => {
+				const box = await rightEdge.boundingBox();
+				if (!box) throw new Error('Expected a right edge');
+				const x = box.x + box.width / 2;
+				const y = box.y + box.height / 2;
+				await page.mouse.move(x, y);
+				await page.mouse.down();
+				await page.mouse.move(x + deltaX * scale, y, {steps: 3});
+				await page.mouse.up();
+			};
+			const expectScale = (name: string, source: string, value: number) =>
+				expect
+					.poll(async () => {
+						const written = await getSource(name);
+						const match = written?.match(/scale: ([\d.]+)/);
+						return match && Math.abs(Number(match[1]) - value) < 0.006
+							? written?.replace(match[0], `scale: ${value}`)
+							: written;
+					})
+					.toBe(source);
+			const plainStyle = (prop: string) =>
+				`\n\t\tstyle={{\n\t\t\tposition: 'absolute',\n\t\t\tleft: 500,\n\t\t\ttop: 450,\n\t\t\twidth: 200,\n\t\t\theight: 80,\n\t\t\tbackground: 'lightgreen',\n\t\t\t${prop}\n\t\t}}\n\t>Plain`;
+
+			await moveTo('Plain', 0.5, 0.5);
+			await page.mouse.down();
+			await page.mouse.up();
+			await expect(rightEdge).toHaveCount(1);
+			await setStatuses('slow-editor');
+			await dragRightEdge(40);
+			await expect
+				.poll(async () => Math.round(((await getRightEdgeX()) ?? 0) - start.x))
+				.toBe(Math.round(220 * scale));
+			await dragRightEdge(40);
+			await setStatuses('newest');
+			await expectScale('Plain', plainStyle('scale: 1.4'), 1.4);
+			await expect
+				.poll(async () =>
+					Math.round(((await plain.boundingBox())?.width ?? 0) / scale),
+				)
+				.toBe(280);
+			await page.getByRole('button', {name: 'Undo'}).click();
+			await expectScale('Plain', plainStyle('scale: 1.2'), 1.2);
+			await page.getByRole('button', {name: 'Undo'}).click();
+			await expect
+				.poll(() => getSource('Plain'))
+				.toBe(
+					" style={{position: 'absolute', left: 500, top: 450, width: 200, height: 80, background: 'lightgreen'}}>Plain",
+				);
+
+			await setStatuses('none');
+			await moveTo('Child', 0.5, 0.5);
+			await page.mouse.down();
+			await page.mouse.up();
+			const child = preview.getByText('Child', {exact: true});
+			const childBox = await child.boundingBox();
+			if (!childBox) throw new Error('Expected Child in the preview');
+			await expect
+				.poll(async () => Math.round((await getRightEdgeX()) ?? 0))
+				.toBe(Math.round(childBox.x + childBox.width));
+			const childSource =
+				" style={{position: 'absolute', left: 100, top: 80, width: 120, height: 60, background: 'red'}}>Child";
+			await dragRightEdge(30);
+			expect(await child.boundingBox()).toEqual(childBox);
+			expect(await getSource('Child')).toBe(childSource);
+
+			await setStatuses('newest');
+			await dragRightEdge(30);
+			await expectScale(
+				'Child',
+				"\n\t\t\tstyle={{\n\t\t\t\tposition: 'absolute',\n\t\t\t\tleft: 100,\n\t\t\t\ttop: 80,\n\t\t\t\twidth: 120,\n\t\t\t\theight: 60,\n\t\t\t\tbackground: 'red',\n\t\t\t\tscale: 1.25\n\t\t\t}}\n\t\t>Child",
+				1.25,
+			);
+			await page.getByRole('button', {name: 'Undo'}).click();
+			await expect.poll(() => getSource('Child')).toBe(childSource);
+		});
 	} catch (error) {
 		await test.info().attach('sdk-starter-server.log', {
 			body: serverLogs,
