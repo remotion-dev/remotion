@@ -90,6 +90,18 @@ export const TableOfContents: React.FC = () => {
 					<strong>startCanvasLayerDrag()</strong>
 					<div>Select and drag layers with your own outlines</div>
 				</TOCItem>
+				<TOCItem link="/docs/sdk/get-canvas-layer-scale">
+					<strong>getCanvasLayerScale()</strong>
+					<div>Check which layers can be scaled on the canvas</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/get-canvas-layer-scale-edge">
+					<strong>getCanvasLayerScaleEdge()</strong>
+					<div>Get where an edge of an outline is and how it scales</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/start-canvas-layer-scale-drag">
+					<strong>startCanvasLayerScaleDrag()</strong>
+					<div>Scale layers by dragging an edge of their outline</div>
+				</TOCItem>
 				<TOCItem link="/docs/sdk/use-canvas-outlines">
 					<strong>useCanvasOutlines()</strong>
 					<div>Measure the outlines of the selected and hovered layers</div>

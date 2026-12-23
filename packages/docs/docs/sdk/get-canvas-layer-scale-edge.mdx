@@ -1,0 +1,84 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-get-canvas-layer-scale-edge.png
+title: getCanvasLayerScaleEdge()
+crumb: '@remotion/sdk'
+---
+
+# getCanvasLayerScaleEdge()
+
+Returns where an edge of an outline is, and in which direction dragging it scales the layer. Draw a handle on the edge and pass the result to [`startCanvasLayerScaleDrag()`](/docs/sdk/start-canvas-layer-scale-drag) when it is pressed.
+
+:::warning
+
+_Experimental API_: This package is not stable. Its public API may change without a major version bump.
+
+:::
+
+```ts twoslash title="right-edge.ts"
+// @moduleResolution: bundler
+import {getCanvasLayerScaleEdge} from '@remotion/sdk';
+
+const edge = getCanvasLayerScaleEdge({
+  points: [
+    {x: 100, y: 100},
+    {x: 300, y: 100},
+    {x: 300, y: 200},
+    {x: 100, y: 200},
+  ],
+  edge: 'right',
+});
+// {axis: 'x', cursor: 'ew-resize', start: {x: 300, y: 100}, end: {x: 300, y: 200}, extent: 200, normal: {x: 1, y: 0}}
+```
+
+## Parameters
+
+An object with the following properties:
+
+### points
+
+The four corners of the outline, starting at the top left corner of the layer and going clockwise, for example the `points` of an outline from [`useCanvasOutlines()`](/docs/sdk/use-canvas-outlines). For a rotated layer, the corners are rotated as well.
+
+Pass them in the coordinates in which the pointer moves, usually pixels on the screen.
+
+### edge
+
+`'top'`, `'right'`, `'bottom'` or `'left'`. The type is exported as `CanvasOutlineEdge`.
+
+## Return value
+
+An object with the following properties, or `null` if the outline has no area.
+
+### axis
+
+`'x'` for the left and right edge, which change the horizontal scale, and `'y'` for the top and bottom edge.
+
+### cursor
+
+A CSS `cursor` that points along the direction of the scale, for example `'ew-resize'`.
+
+### start
+
+The first point of the edge, in the order of [`points`](#points).
+
+### end
+
+The second point of the edge.
+
+### extent
+
+The distance between the middle of the edge and the middle of the opposite edge. Dragging the edge outwards by this distance doubles the scale.
+
+### normal
+
+The direction away from the opposite edge, with a length of 1. Only movement of the pointer in this direction changes the scale.
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs="" bun="" serverlessFunctions="" clientSideRendering={false} serverSideRendering player studio="" hideServers />
+
+## See also
+
+- [Source code for this function](https://github.com/remotion-dev/remotion/blob/main/packages/sdk/src/canvas-layer-scale.ts)
+- [`startCanvasLayerScaleDrag()`](/docs/sdk/start-canvas-layer-scale-drag)
+- [`getCanvasLayerScale()`](/docs/sdk/get-canvas-layer-scale)
+- [`useCanvasOutlines()`](/docs/sdk/use-canvas-outlines)

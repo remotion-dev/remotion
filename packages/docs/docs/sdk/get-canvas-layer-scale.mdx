@@ -1,0 +1,123 @@
+---
+image: https://remotion.media/docs/generated/articles-docs-sdk-get-canvas-layer-scale.png
+title: getCanvasLayerScale()
+crumb: '@remotion/sdk'
+---
+
+# getCanvasLayerScale()
+
+Checks which [layers](/docs/sdk/layers) can be scaled by changing their `style.scale` prop, and reads the scale that they start from. Pass the result to [`startCanvasLayerScaleDrag()`](/docs/sdk/start-canvas-layer-scale-drag), which scales them while an edge of their outline is dragged.
+
+:::warning
+
+_Experimental API_: This package is not stable. Its public API may change without a major version bump.
+
+:::
+
+This example checks whether the edges of a layer should be shown:
+
+```ts twoslash title="can-scale-layer.ts"
+// @moduleResolution: bundler
+import {getCanvasLayerScale, type EditorLayer, type EditorSequencePropStatusResolver} from '@remotion/sdk';
+
+export const canScaleLayer = ({
+  layer,
+  playhead,
+  getSequencePropStatuses,
+}: {
+  layer: EditorLayer;
+  playhead: number;
+  getSequencePropStatuses: EditorSequencePropStatusResolver;
+}) => {
+  const {reasons} = getCanvasLayerScale({
+    layers: [layer],
+    frame: playhead,
+    getSequencePropStatuses,
+    getOptimisticValues: null,
+    getLinked: null,
+  });
+  return reasons[0] === null;
+};
+```
+
+## Parameters
+
+An object with the following properties:
+
+### layers
+
+The layers to scale, as `EditorLayer` objects from [`controller.layers`](/docs/sdk/create-editor-controller#layers), or as targets of [`useCanvasOutlines()`](/docs/sdk/use-canvas-outlines). Pass them as they are, not as copies of some of their fields: inside a parent whose `playbackRate` is a callback, the function also reads the timing that `controller.layers` attaches to `sequence`.
+
+### frame
+
+The frame of the composition at which the layers are scaled, for example the position of the playhead. An animated scale is read at this frame, and a keyframe is added at it.
+
+### getSequencePropStatuses
+
+An `EditorSequencePropStatusResolver`, as in the [`getSequencePropStatuses`](/docs/sdk/canvas#getsequencepropstatuses) prop of `<Canvas>`. It is called with the `nodePathInfo` of a layer and the keys of the props to read, and returns how they are written in the source code. [`getNodeProps()`](/docs/codemods/get-node-props) reads it from the files. If it returns `null`, the layer cannot be scaled.
+
+### getOptimisticValues
+
+A function that returns the [optimistic values](/docs/sdk/create-editor-controller#optimisticvalues) that the canvas shows for a `nodePathInfo`, keyed by prop. The layers then start from these values instead of from the source code. Pass `null` if none are set.
+
+### getLinked
+
+A function that returns whether both axes of a layer change together. It receives the `nodePathInfo` of the layer and `defaultValue`, which is `true` if the horizontal and vertical scale are equal. Use it if your editor has a lock for the ratio of the scale. Pass `null` to use `defaultValue`.
+
+## Return value
+
+A `CanvasLayerScale` object with the following properties. Call the function once when a scale starts and keep the object until it ends. It is plain data, so it can be sent to another window or frame with `postMessage()`.
+
+### layers
+
+The layers that scale, for [`startCanvasLayerScaleDrag()`](/docs/sdk/start-canvas-layer-scale-drag). It is empty if no layer can be scaled. Each entry has the following properties, and others that `startCanvasLayerScaleDrag()` reads:
+
+#### nodePathInfo
+
+The `SequenceNodePathInfo` of the layer.
+
+#### startX
+
+The horizontal scale before the drag.
+
+#### startY
+
+The vertical scale before the drag.
+
+#### startZ
+
+The third value of the scale, `1` if it has only two. It is not changed by a drag.
+
+### reasons
+
+An array with one entry for each of the [`layers`](#layers) that were passed, in the same order. An entry is `null` if the layer scales, or a code that says why it cannot be scaled. Other layers still scale.
+
+The codes are not meant to be shown to users, the application writes the text. Their type is exported as `CanvasLayerScaleReason`.
+
+| Code                    | The layer cannot be scaled because                                                                                                                                                  |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `not-linked-to-source`  | It is not [linked to its source code](/docs/sdk/source-mapping), or its `sequence.controls` is `null`.                                                                              |
+| `no-scale-prop`         | Its component has no `style.scale` field in its [schema](/docs/interactivity-schema), or not with the current values of its props, for example a `<Sequence>` with `layout="none"`. |
+| `status-unknown`        | `getSequencePropStatuses()` returned `null` or no status for the scale.                                                                                                             |
+| `computed`              | The scale is computed in the source code, for example by a function call or from a variable.                                                                                        |
+| `unsupported-keyframes` | The scale is animated with another function than [`interpolate()`](/docs/interpolate).                                                                                              |
+
+If several reasons apply, the first one in the order of this table is returned.
+
+## Known issues
+
+- An animated scale is linked by default, also if its horizontal and vertical scale differ. Pass [`getLinked`](#getlinked) to decide it yourself. [Issue](https://github.com/remotion-dev/remotion/issues/ISSUE-H22)
+- Layers that come from the same JSX element, for example from a `.map()` loop, share one prop in the source code. Each of them gets an entry in [`layers`](#layers), so the prop is written once for each of them. [Issue](https://github.com/remotion-dev/remotion/issues/ISSUE-H-DUP)
+- If a layer and one of its children are passed, both are scaled, so the child is scaled twice. [Issue](https://github.com/remotion-dev/remotion/issues/ISSUE-H-PAR)
+
+## Compatibility
+
+<CompatibilityTable chrome firefox safari nodejs="" bun="" serverlessFunctions="" clientSideRendering={false} serverSideRendering player studio="" hideServers />
+
+## See also
+
+- [Source code for this function](https://github.com/remotion-dev/remotion/blob/main/packages/sdk/src/canvas-layer-scale.ts)
+- [`startCanvasLayerScaleDrag()`](/docs/sdk/start-canvas-layer-scale-drag)
+- [`getCanvasLayerScaleEdge()`](/docs/sdk/get-canvas-layer-scale-edge)
+- [`getCanvasLayerMove()`](/docs/sdk/get-canvas-layer-move)
+- [`useCanvasOutlines()`](/docs/sdk/use-canvas-outlines)
