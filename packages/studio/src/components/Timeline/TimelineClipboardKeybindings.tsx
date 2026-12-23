@@ -3,6 +3,7 @@ import {
 	getTimelineCopy,
 	getTimelineCut,
 	getTimelinePaste,
+	getTimelineSelectionAfterDeletion,
 } from '@remotion/sdk';
 import {
 	parseKeyframeClipboardDataResult,
@@ -58,6 +59,7 @@ import {
 	type SaveSequencePropChange,
 } from './save-sequence-prop';
 import {
+	getTimelineSelectionKey,
 	useCurrentTimelineSelectionStateAsRef,
 	useTimelineSelectionCanSelect,
 } from './TimelineSelection';
@@ -343,7 +345,34 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 							propStatuses,
 							timelinePosition: getCurrentFrame(),
 						});
-						return deletePromise;
+						return deletePromise?.then((deleted) => {
+							const allEffectsSelections = cutEffects.selectedItems.filter(
+								(item) => item.type === 'sequence-all-effects',
+							);
+							if (!deleted || allEffectsSelections.length === 0) {
+								return;
+							}
+
+							const cutSelectionKeys = new Set(
+								cutEffects.selectedItems.map(getTimelineSelectionKey),
+							);
+							const currentSelectedItems =
+								currentSelection.current.selectedItems;
+							if (
+								currentSelectedItems.length !==
+									cutEffects.selectedItems.length ||
+								!currentSelectedItems.every((item) =>
+									cutSelectionKeys.has(getTimelineSelectionKey(item)),
+								)
+							) {
+								return;
+							}
+
+							const nextSelection = getTimelineSelectionAfterDeletion({
+								selectedItems: allEffectsSelections,
+							});
+							currentSelection.current.selectItems(nextSelection);
+						});
 					})
 					.catch((err) => {
 						showNotification(getClipboardErrorText('cut', err), 2000);
