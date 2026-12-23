@@ -688,6 +688,17 @@ test.runIf(server.browser === 'chromium')(
 			await render(92),
 			await render(96),
 		);
+		// An opaque square entirely inside an opaque shadow adds no new ink.
+		await expectExactPixels(
+			captionedCanvas,
+			await render(98),
+			await render(99),
+		);
+		await expectExactPixels(
+			captionedCanvas,
+			await render(82),
+			await render(97),
+		);
 		const fill = await render(12);
 		for (const frame of [
 			13, 14, 15, 16, 17, 19, 20, 21, 22, 23, 24, 28, 29, 30, 31, 34, 35, 90,

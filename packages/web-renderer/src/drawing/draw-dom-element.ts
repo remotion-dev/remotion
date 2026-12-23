@@ -669,7 +669,8 @@ const hasBackgroundArea = (style: CSSStyleDeclaration, node: Element | null) =>
 	});
 const paintsBox = (style: CSSStyleDeclaration, node: Element | null) =>
 	((!isColorTransparent(style.backgroundColor) ||
-		style.backgroundImage !== 'none') &&
+		(style.backgroundImage !== 'none' &&
+			!hasTransparentMask(style.backgroundImage))) &&
 		hasBackgroundArea(style, node)) ||
 	style.backdropFilter !== 'none' ||
 	style.borderImageSource !== 'none' ||
@@ -722,6 +723,23 @@ const paintsThroughText = (style: CSSStyleDeclaration) =>
 	(!isColorTransparent(style.backgroundColor) ||
 		(style.backgroundImage !== 'none' &&
 			!hasTransparentMask(style.backgroundImage)));
+
+// Filters can paint over the canvas even if the source box misses it.
+const filteredBounds = (node: Element, style: CSSStyleDeclaration) => {
+	if (!(node instanceof HTMLElement) || style.filter === 'none') return null;
+	const {left, top, right, bottom} = parseFilterOutsets(style.filter);
+	if (!left && !top && !right && !bottom) return null;
+	return projectBox(
+		node,
+		node.getBoundingClientRect(),
+		new DOMRect(
+			-left,
+			-top,
+			node.offsetWidth + left + right,
+			node.offsetHeight + top + bottom,
+		),
+	);
+};
 
 const generatedBounds = (node: Element, style: CSSStyleDeclaration) => {
 	if (!(node instanceof HTMLElement)) return null;
@@ -822,7 +840,7 @@ const inspectCanvasParent = (
 						paintsBox(style, node) ||
 						shadows.some(({inset}) => inset)
 					)
-						painted.push({element: node, bounds: null});
+						painted.push({element: node, bounds: filteredBounds(node, style)});
 					if (node instanceof HTMLElement) {
 						// projectBox applies effective CSS zoom to local lengths.
 						const stroke = parseOutlineWidth(style.outlineWidth);

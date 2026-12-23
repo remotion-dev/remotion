@@ -8,7 +8,8 @@ const CaptionedCanvas = () => {
 	const index = useCurrentFrame();
 	// Reuse the underlying canvas, fit and tint of each control.
 	const frame =
-		[25, 52, 52, 84, 30, 30, 82, 82, 82, 82, 82][index - 86] ?? index;
+		[25, 52, 52, 84, 30, 30, 82, 82, 82, 82, 82, 82, 82, 82][index - 86] ??
+		index;
 	const config = useVideoConfig();
 	// Removing 300 × 200 keeps each edge at the same subpixel offset at 118%.
 	const compact = config.width === 200;
@@ -287,7 +288,39 @@ const CaptionedCanvas = () => {
 						Title
 					</span>
 				) : null}
-				{index === 92 || index === 93 || index >= 95 ? (
+				{index === 97 ? (
+					<AbsoluteFill
+						style={{background: 'linear-gradient(transparent, transparent)'}}
+					/>
+				) : null}
+				{index === 98 || index === 99 ? (
+					<>
+						<div
+							style={{
+								position: 'absolute',
+								top: 42,
+								left: width + 50,
+								width: 50,
+								height: 50,
+								background: 'black',
+								filter: 'drop-shadow(-100px 0 0 black)',
+							}}
+						/>
+						{index === 99 ? (
+							<div
+								style={{
+									position: 'absolute',
+									top: 52,
+									left: width - 40,
+									width: 20,
+									height: 20,
+									background: 'black',
+								}}
+							/>
+						) : null}
+					</>
+				) : null}
+				{index === 92 || index === 93 || index === 95 || index === 96 ? (
 					<svg
 						visibility={index === 92 ? 'visible' : 'hidden'}
 						width={50}
@@ -736,6 +769,6 @@ export const captionedCanvas = {
 	width: 640,
 	height: 360,
 	fps: 30,
-	durationInFrames: 97,
+	durationInFrames: 100,
 	component: CaptionedCanvas,
 } as const;
