@@ -78,6 +78,32 @@ const readSource = (page: Page) =>
 			).__browserStudioProject.files['/project/src/Layers.tsx'],
 	);
 
+// Chromium throws if the clipboard is written between `read()` and `getType()`, e.g. by a cut that finishes then. Read it again.
+const readClipboardTypes = (page: Page) =>
+	page.evaluate(async () => {
+		for (let attempt = 1; ; attempt++) {
+			try {
+				const content: Record<string, string> = {};
+				for (const item of await navigator.clipboard.read()) {
+					for (const type of item.types) {
+						content[type] = await (await item.getType(type)).text();
+					}
+				}
+
+				return content;
+			} catch (error) {
+				if (
+					attempt === 10 ||
+					!(error instanceof DOMException) ||
+					error.name !== 'InvalidStateError' ||
+					error.message !== 'Clipboard data has changed'
+				) {
+					throw error;
+				}
+			}
+		}
+	});
+
 const clip = (studio: FrameLocator, name: string) =>
 	studio.locator(`[data-timeline-marquee-item][aria-label="${name}"]`);
 
@@ -972,11 +998,7 @@ export const RemotionRoot = () => (
 					window as unknown as {__releaseClipboard: () => void}
 				).__releaseClipboard();
 			});
-		const readHtml = () =>
-			page.evaluate(async () => {
-				const [item] = await navigator.clipboard.read();
-				return (await item.getType('text/html')).text();
-			});
+		const readHtml = async () => (await readClipboardTypes(page))['text/html'];
 		const [invert, brightness] = effects.Target;
 
 		await holdClipboard();
@@ -1253,17 +1275,7 @@ ${Object.keys(effects)
 			.toEqual(expected);
 	const press = (key: 'c' | 'v' | 'x' | 'z') =>
 		page.keyboard.press(`ControlOrMeta+${key}`);
-	const readClipboard = () =>
-		page.evaluate(async () => {
-			const content: Record<string, string> = {};
-			for (const item of await navigator.clipboard.read()) {
-				for (const type of item.types) {
-					content[type] = await (await item.getType(type)).text();
-				}
-			}
-
-			return content;
-		});
+	const readClipboard = () => readClipboardTypes(page);
 	const pick = async (layer: string, ...names: string[]) => {
 		await clip(studio, layer).click();
 		for (const [index, name] of names.entries()) {
