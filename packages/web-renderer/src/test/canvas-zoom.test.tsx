@@ -1,7 +1,13 @@
 import {useCurrentFrame} from 'remotion';
-import '../symbol-dispose';
 import {expect, test} from 'vitest';
 import {server} from 'vitest/browser';
+import '../symbol-dispose';
+import {calculateObjectFit} from '../drawing/calculate-object-fit';
+import {
+	drawRoundedCanvas,
+	releaseCrop,
+	type ImageCropBuffer,
+} from '../drawing/draw-cropped-image';
 import {renderStillOnWeb} from '../render-still-on-web';
 import {expectNativePixels} from './expect-native-pixels';
 import {rotatedBitmap} from './fixtures/rotated-bitmap';
@@ -590,6 +596,57 @@ test.runIf(server.browser === 'chromium')(
 			expect(
 				(await compareNativePixels(expected, actual)).mismatchedPixels,
 			).toBe(0);
+		}
+	},
+);
+
+test.runIf(server.browser === 'chromium')(
+	'keeps the last column and row of a fractional rounded viewport at 4x',
+	() => {
+		const viewport = document.createElement('div');
+		viewport.style.cssText =
+			'position:absolute;width:80.25px;height:80.25px;overflow:hidden;border-radius:8px';
+		const wrapper = document.createElement('div');
+		wrapper.style.cssText =
+			'position:absolute;left:0;top:0;width:100px;height:100px';
+		const canvas = document.createElement('canvas');
+		canvas.width = canvas.height = 200;
+		canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%';
+		canvas.getContext('2d')!.fillRect(0, 0, 200, 200);
+		wrapper.append(canvas);
+		viewport.append(wrapper);
+		document.body.append(viewport);
+		const buffers: ImageCropBuffer = new Map();
+		try {
+			const ctx = new OffscreenCanvas(500, 500).getContext('2d')!;
+			ctx.scale(4, 4);
+			ctx.rotate(0.15);
+			const fit = calculateObjectFit({
+				objectFit: 'fill',
+				visibleOverflow: null,
+				quantizePosition: null,
+				objectPosition: '50% 50%',
+				snapOrigin: null,
+				contentOffset: null,
+				zoom: 1,
+				containerSize: {width: 100, height: 100, left: 0, top: 0},
+				intrinsicSize: {width: 200, height: 200},
+			});
+			expect(
+				drawRoundedCanvas({
+					ctx,
+					canvas,
+					fit,
+					style: getComputedStyle(canvas),
+					buffers,
+				}),
+			).toBe(true);
+			const layer = buffers.get(canvas)!.current;
+			expect(layer.getImageData(320, 160, 1, 1).data[3]).toBe(255);
+			expect(layer.getImageData(160, 320, 1, 1).data[3]).toBe(255);
+		} finally {
+			releaseCrop(buffers, canvas);
+			viewport.remove();
 		}
 	},
 );

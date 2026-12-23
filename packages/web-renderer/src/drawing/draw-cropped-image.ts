@@ -146,18 +146,23 @@ export const drawRoundedCanvas = ({
 				box.borderWidth !== '0px'
 			)
 				return false;
+			// With zero border and padding, the used CSS size is the clip size.
+			// clientWidth and clientHeight lose fractional pixels before export scaling.
+			const width = parseFloat(box.width);
+			const height = parseFloat(box.height);
+			if (!Number.isFinite(width) || !Number.isFinite(height)) return false;
 			const {offsetLeft: left, offsetTop: top} = parent;
 			if (
 				left > 0 ||
 				top > 0 ||
-				left + destWidth < viewport.clientWidth ||
-				top + destHeight < viewport.clientHeight
+				left + destWidth < width ||
+				top + destHeight < height
 			)
 				return false;
 			x -= left;
 			y -= top;
-			cropWidth = viewport.clientWidth;
-			cropHeight = viewport.clientHeight;
+			cropWidth = width;
+			cropHeight = height;
 		} else if (outer.overflow !== 'hidden') return false;
 		const child = canvas.getBoundingClientRect();
 		const clip = parent.getBoundingClientRect();
