@@ -26,6 +26,7 @@ test.each([
 			parentRect: new DOMRect(0, 0, 5000, 5000),
 			scale: 1,
 			is3DPrecomposition: true,
+			hasZoomDetail: null,
 			gradientDepth: null,
 			preserveGradientDensity: null,
 			perspectiveShadow: false,
@@ -118,6 +119,7 @@ test.each([0, 150])(
 			parentRect: new DOMRect(0, 0, 400, 400),
 			scale: 1,
 			is3DPrecomposition: true,
+			hasZoomDetail: null,
 			preserveGradientDensity: false,
 			gradientDepth: null,
 			perspectiveShadow: true,
@@ -142,6 +144,7 @@ test('keeps the original texture when the filter guard pixel crosses the camera'
 		parentRect: new DOMRect(0, 0, 400, 400),
 		scale: 1,
 		is3DPrecomposition: true,
+		hasZoomDetail: null,
 		preserveGradientDensity: false,
 		gradientDepth: null,
 	};

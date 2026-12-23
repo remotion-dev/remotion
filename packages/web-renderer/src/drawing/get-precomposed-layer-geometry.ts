@@ -5,7 +5,7 @@ import {transformDOMRect} from './transform-rect-with-matrix';
 export const MAX_LAYER_SIZE = 4096;
 
 export const getPrecomposedLayerGeometry = ({
-	hasZoomDetail = null,
+	hasZoomDetail,
 	precomposeRect,
 	dimensions,
 	totalMatrix,
@@ -16,7 +16,7 @@ export const getPrecomposedLayerGeometry = ({
 	preserveGradientDensity,
 	perspectiveShadow,
 }: {
-	hasZoomDetail?: ((density: number) => boolean) | null;
+	hasZoomDetail: ((density: number) => boolean) | null;
 	precomposeRect: DOMRect;
 	dimensions: DOMRect;
 	totalMatrix: DOMMatrix;

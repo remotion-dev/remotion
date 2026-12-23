@@ -1594,6 +1594,8 @@ export const processNode = async ({
 				!preserve3d &&
 				!needsGroup &&
 				!filter &&
+				// Projected backdrops sample the parent at the capture scale.
+				computedStyle.backdropFilter === 'none' &&
 				!precompositing.needsMaskImage &&
 				element instanceof HTMLDivElement
 					? (density) =>
