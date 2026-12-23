@@ -100,7 +100,8 @@ const measureBidiRuns = (
 
 const overrideControl = /[\u202d\u202e]/u;
 
-const hasOverride = (span: Element) => {
+const hasOverride = (span: Element, first: DOMRect, rtl: boolean) => {
+	let preceding = false;
 	let inParagraph = true;
 	for (let box: Element | null = span; box; box = box.parentElement) {
 		const {unicodeBidi, display} = getComputedStyle(box);
@@ -111,12 +112,26 @@ const hasOverride = (span: Element) => {
 			overrideControl.test(getComputedStyle(box, '::before').content)
 		)
 			return true;
+		if (inParagraph && box.previousElementSibling) preceding = true;
 		// A Unicode override can start in a sibling outside this span.
 		// Inspect the enclosing paragraph once, including its inline wrappers.
 		if (inParagraph && display !== 'inline' && display !== 'contents') {
 			if (overrideControl.test(box.textContent ?? '')) return true;
 			inParagraph = false;
 		}
+	}
+
+	// A sibling's generated content can reverse the whole run without
+	// changing its width. Probe the first glyph instead of walking siblings.
+	const node = span.firstChild;
+	if (preceding && node instanceof Text && node.length) {
+		const range = span.ownerDocument.createRange();
+		range.setStart(node, 0);
+		range.setEnd(node, 1);
+		const glyph = range.getBoundingClientRect();
+		return rtl
+			? glyph.right < first.right - 1 / 64
+			: glyph.left > first.left + 1 / 64;
 	}
 
 	return false;
@@ -315,7 +330,7 @@ export const drawText = ({
 				const priorDirection = contextToDraw.direction;
 				if (isRTL) contextToDraw.direction = 'rtl';
 				if (fontKerning === 'auto') contextToDraw.fontKerning = 'normal';
-				if (fragments.length === 1 && !hasOverride(span)) {
+				if (fragments.length === 1 && !hasOverride(span, fragments[0], isRTL)) {
 					const rect = fragments[0];
 					const metrics = contextToDraw.measureText(caption);
 					// Blink stores layout widths in 1/64 CSS pixel units.
@@ -327,7 +342,7 @@ export const drawText = ({
 					fragments.length > 1 &&
 					span.firstChild instanceof Text &&
 					computedStyle.whiteSpace === 'normal' &&
-					!hasOverride(span)
+					!hasOverride(span, fragments[0], isRTL)
 				) {
 					lines =
 						isRTL && /[\p{Script=Latin}\p{Number}]/u.test(caption)
