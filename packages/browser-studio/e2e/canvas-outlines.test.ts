@@ -893,3 +893,315 @@ ${Object.entries(boxes)
 		await canvas.expectSource(getSource());
 	});
 });
+
+test('scale edges scale the pressed or the selected layers', async ({page}) => {
+	const keyframed = 'interpolate(frame, [0, 30], [1, 2])';
+	const withKeyframe = (
+		value: string,
+		{frame = 15, indent = '\t\t\t\t\t'} = {},
+	) =>
+		`scale: interpolate(frame, [0, ${frame}, 30], [1, ${value}, 2], {\n${indent}\toutputType: 'scale'\n${indent}})`;
+	const styles: Record<string, string[]> = {
+		Wide: ["scale: '2 1'"],
+		Grow: [`scale: ${keyframed}`],
+		Loose: [`scale: ${keyframed}`],
+		Left: [],
+		Right: ['scale: 1.5'],
+		Parent: [],
+		Child: [],
+		Twin: [`scale: ${keyframed}`],
+	};
+	let wideText = 'Wide';
+	const style = (name: string, position: string, indent: string) =>
+		`{{\n${indent}\t${[
+			"position: 'absolute'",
+			...position.split(', '),
+			"background: 'orange'",
+			...styles[name],
+		].join(`,\n${indent}\t`)}\n${indent}}}`;
+	const div = (
+		name: string,
+		position: string,
+		children: string,
+		indent = '\t\t\t',
+	) =>
+		`${indent}<Interactive.Div\n${indent}\tname="${name}"\n${indent}\tstyle=${style(name, position, `${indent}\t`)}\n${indent}>${children}</Interactive.Div>`;
+	const getSource = () => `import React from 'react';
+import {Interactive, interpolate, Sequence, useCurrentFrame} from 'remotion';
+
+const Clock: React.FC = () => <div>Frame: {useCurrentFrame()}</div>;
+
+const Twin: React.FC<{readonly label: string; readonly top: number}> = ({
+	label,
+	top,
+}) => {
+	const frame = useCurrentFrame();
+	return (
+${div('Twin', 'left: 900, top, width: 100, height: 60', '{label}', '\t\t')}
+	);
+};
+
+export const Layers: React.FC = () => {
+	const frame = useCurrentFrame();
+	return (
+		<>
+			<Clock />
+${div('Wide', 'left: 100, top: 100, width: 150, height: 50', wideText)}
+${div('Grow', 'left: 500, top: 100, width: 100, height: 60', 'Grow')}
+${div('Loose', 'left: 800, top: 100, width: 100, height: 60', 'Loose')}
+${div('Left', 'left: 100, top: 300, width: 100, height: 50', 'Left')}
+${div('Right', 'left: 300, top: 300, width: 100, height: 50', 'Right')}
+${div('Parent', 'left: 500, top: 300, width: 300, height: 200', `\n\t\t\t\tParent\n${div('Child', 'left: 100, top: 70, width: 100, height: 60', 'Child', '\t\t\t\t')}\n\t\t\t`)}
+			<Twin label="Twin A" top={300} />
+			<Sequence name="Later" from={6}>
+				<Twin label="Twin B" top={500} />
+			</Sequence>
+		</>
+	);
+};
+`;
+	const canvas = await openCanvas(page, getSource(), 15);
+	const {studio} = canvas;
+
+	const expectBox = (
+		text: string,
+		expected: [number, number, number, number],
+	) =>
+		expect
+			.poll(async () => {
+				const {scale, ...origin} = await canvas.getCanvasBox();
+				const box = await studio
+					.locator('.remotion-studio-composition-container')
+					.getByText(text, {exact: true})
+					.boundingBox();
+				if (!box) throw new Error(`Expected ${text} on the canvas`);
+				return [
+					Math.round((box.x - origin.x) / scale),
+					Math.round((box.y - origin.y) / scale),
+					Math.round(box.width / scale),
+					Math.round(box.height / scale),
+				];
+			})
+			.toEqual(expected);
+
+	const timeline = studio.getByRole('region', {name: 'Timeline', exact: true});
+	const keyframeAt = (frame: number) =>
+		timeline.getByRole('button', {
+			name: `Select keyframe at frame ${frame}`,
+			exact: true,
+		});
+
+	// Presses the scale edge whose middle is at a point of the composition and
+	// moves the pointer by a distance in composition pixels.
+	const dragEdge = async (
+		edge: 'top' | 'right' | 'bottom' | 'left',
+		[x, y]: [number, number],
+		[deltaX, deltaY]: [number, number],
+		modifiers: ('Shift' | 'ControlOrMeta')[] = [],
+	) => {
+		const {scale, ...origin} = await canvas.getCanvasBox();
+		const point = {x: origin.x + x * scale, y: origin.y + y * scale};
+		await page.mouse.move(point.x, point.y);
+		const lines = studio.locator(
+			`line[data-remotion-studio-scale-edge="${edge}"]`,
+		);
+		await expect
+			.poll(async () => {
+				for (const line of await lines.all()) {
+					const box = await line.boundingBox();
+					if (
+						box !== null &&
+						Math.hypot(
+							box.x + box.width / 2 - point.x,
+							box.y + box.height / 2 - point.y,
+						) < 2
+					) {
+						return true;
+					}
+				}
+
+				return false;
+			})
+			.toBe(true);
+		for (const modifier of modifiers) await page.keyboard.down(modifier);
+		await page.mouse.down();
+		for (const modifier of modifiers) await page.keyboard.up(modifier);
+		await page.mouse.move(point.x + deltaX * scale, point.y + deltaY * scale, {
+			steps: 3,
+		});
+	};
+
+	await test.step('an edge of an unlinked scale changes one axis', async () => {
+		await canvas.click('Wide');
+		await canvas.expectSelected('Wide');
+		await expectBox('Wide', [25, 100, 300, 50]);
+		await dragEdge('right', [325, 125], [10, 0]);
+		await expectBox('Wide', [20, 100, 310, 50]);
+		await page.mouse.up();
+		styles.Wide = ["scale: '2.067 1'"];
+		await canvas.expectSource(getSource());
+		await dragEdge('bottom', [175, 150], [0, 10]);
+		await page.mouse.up();
+		styles.Wide = ["scale: '2.067 1.2'"];
+		await canvas.expectSource(getSource());
+		await expectBox('Wide', [20, 95, 310, 60]);
+		await page.keyboard.press('ControlOrMeta+z');
+		styles.Wide = ["scale: '2.067 1'"];
+		await canvas.expectSource(getSource());
+		await expectBox('Wide', [20, 100, 310, 50]);
+	});
+
+	await test.step('the left and top edges grow outwards', async () => {
+		await dragEdge('left', [20, 125], [-10, 0]);
+		await page.mouse.up();
+		await dragEdge('top', [175, 100], [0, -10]);
+		await page.mouse.up();
+		styles.Wide = ["scale: '2.134 1.2'"];
+		await canvas.expectSource(getSource());
+	});
+
+	await test.step('an edge of a keyframed scale adds a keyframe at the playhead', async () => {
+		await canvas.click('Grow');
+		await canvas.expectSelected('Grow');
+		await timeline
+			.getByRole('button', {name: 'Expand track properties'})
+			.first()
+			.click();
+		await expect(keyframeAt(30)).toHaveCount(1);
+		await expectBox('Grow', [475, 85, 150, 90]);
+		await dragEdge('right', [625, 130], [30, 0]);
+		await expectBox('Grow', [460, 76, 180, 108]);
+		await expect(keyframeAt(15)).toHaveCount(1);
+		await page.keyboard.press('Escape');
+		await expectBox('Grow', [475, 85, 150, 90]);
+		await expect(keyframeAt(15)).toHaveCount(0);
+		await page.mouse.up();
+		await canvas.expectSource(getSource());
+
+		await dragEdge('right', [625, 130], [30, 0]);
+		await expectBox('Grow', [460, 76, 180, 108]);
+		await studio
+			.locator('body')
+			.evaluate((body) =>
+				body.ownerDocument.defaultView?.dispatchEvent(new Event('blur')),
+			);
+		await expectBox('Grow', [475, 85, 150, 90]);
+		await page.mouse.up();
+		await canvas.expectSource(getSource());
+
+		await dragEdge('right', [625, 130], [30, 0]);
+		await page.mouse.up();
+		await dragEdge('right', [640, 130], [36, 0]);
+		await page.mouse.up();
+		styles.Grow = [withKeyframe('2.16')];
+		await canvas.expectSource(getSource());
+		await expectBox('Grow', [442, 65, 216, 130]);
+
+		await dragEdge('right', [658, 130], [30, 0]);
+		await page.keyboard.press('ControlOrMeta+z');
+		styles.Grow = [withKeyframe('1.8')];
+		await canvas.expectSource(getSource());
+		await expectBox('Grow', [460, 76, 180, 108]);
+		await page.mouse.up();
+		await canvas.expectSource(getSource());
+	});
+
+	await test.step('an unlinked keyframed scale changes one axis', async () => {
+		await canvas.click('Loose');
+		await canvas.expectSelected('Loose');
+		await studio
+			.getByRole('button', {name: 'Unlink scale axes'})
+			.first()
+			.click();
+		await dragEdge('right', [925, 130], [30, 0]);
+		await page.mouse.up();
+		styles.Loose = [withKeyframe("'1.8 1.5'")];
+		await canvas.expectSource(getSource());
+	});
+
+	await test.step('the selected layers are scaled by the same factor in one edit', async () => {
+		await canvas.click('Left');
+		await canvas.click('Right', ['ControlOrMeta']);
+		await canvas.expectSelectedCount(2);
+		await dragEdge('right', [200, 325], [20, 0]);
+		await page.mouse.up();
+		styles.Left = ['scale: 1.2'];
+		styles.Right = ['scale: 1.8'];
+		await canvas.expectSource(getSource());
+		await expectBox('Right', [260, 280, 180, 90]);
+		await page.keyboard.press('ControlOrMeta+z');
+		styles.Left = [];
+		styles.Right = ['scale: 1.5'];
+		await canvas.expectSource(getSource());
+	});
+
+	await test.step('an edge of a layer that contains the selection scales only that layer', async () => {
+		await keyframeAt(30).click();
+		await dragEdge('right', [640, 130], [30, 0]);
+		await page.mouse.up();
+		styles.Grow = [withKeyframe('2.1')];
+		await canvas.expectSource(getSource());
+		await expect(
+			studio.getByText('Remove keyframe', {exact: true}),
+		).toBeVisible();
+	});
+
+	await test.step('a press on the edge of a parent selects and scales the parent', async () => {
+		await page.keyboard.press('Escape');
+		await canvas.click('Child');
+		await canvas.expectSelected('Child');
+		await dragEdge('right', [800, 400], [30, 0]);
+		await page.mouse.up();
+		styles.Parent = ['scale: 1.1'];
+		await canvas.expectSource(getSource());
+		await expectBox('Child', [595, 367, 110, 66]);
+		await canvas.click('Child');
+		await canvas.expectSelected('Child');
+		await dragEdge('right', [705, 400], [22, 0]);
+		await page.mouse.up();
+		styles.Child = ['scale: 1.2'];
+		await canvas.expectSource(getSource());
+		await expectBox('Child', [584, 361, 132, 79]);
+	});
+
+	await test.step('one of two instances of the same code is scaled and both preview it', async () => {
+		await canvas.click('Twin B');
+		await expectBox('Twin A', [875, 285, 150, 90]);
+		await expectBox('Twin B', [885, 491, 130, 78]);
+		// Twin B is at frame 9 of its own clock.
+		await dragEdge('right', [1015, 530], [26, 0]);
+		await expectBox('Twin B', [872, 484, 156, 94]);
+		await expectBox('Twin A', [866, 280, 169, 101]);
+		await page.mouse.up();
+		styles.Twin = [withKeyframe('1.56', {frame: 9, indent: '\t\t\t\t'})];
+		await canvas.expectSource(getSource());
+	});
+
+	await test.step('a press with a modifier changes the selection and does not scale', async () => {
+		await page.keyboard.press('Escape');
+		await canvas.click('Wide');
+		await dragEdge('right', [655, 130], [30, 0], ['ControlOrMeta']);
+		await page.mouse.up();
+		await canvas.expectSelectedCount(2);
+		await expectBox('Grow', [445, 67, 210, 126]);
+		await page.keyboard.press('Escape');
+		await canvas.click('Wide');
+		await dragEdge('right', [200, 325], [30, 0], ['Shift']);
+		await page.mouse.up();
+		await canvas.expectSelected('Left');
+		await expectBox('Left', [100, 300, 100, 50]);
+		await canvas.expectSource(getSource());
+	});
+
+	await test.step('a press saves unsaved text of the previous layer and does not scale', async () => {
+		await page.keyboard.press('Escape');
+		await canvas.click('Wide');
+		await canvas.textField.fill('Wider');
+		await dragEdge('right', [655, 130], [30, 0]);
+		await page.mouse.up();
+		wideText = 'Wider';
+		await canvas.expectSource(getSource());
+		await canvas.expectSelected('Grow');
+		await expectBox('Grow', [445, 67, 210, 126]);
+	});
+});

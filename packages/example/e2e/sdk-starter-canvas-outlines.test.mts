@@ -166,6 +166,52 @@ export const RemotionRoot = () => <Composition id="Outlines" component={Outlines
 			await page.mouse.move(5, 5);
 			await expectOnlyVisibleOutline('Child', 0);
 		});
+
+		await test.step('a drag moves a layer', async () => {
+			const plain = preview.getByText('Plain', {exact: true});
+			const getPlainSource = () =>
+				page.evaluate(() => {
+					const {files} = (
+						window as unknown as {
+							remotionSdkStarterEditor: {files: Record<string, string>};
+						}
+					).remotionSdkStarterEditor;
+					return Object.entries(files)
+						.find(([file]) => file.endsWith('OutlinesFixture.tsx'))?.[1]
+						.split('name="Plain"')[1]
+						.split('</Interactive.Div>')[0];
+				});
+			const start = await plain.boundingBox();
+			if (!start) throw new Error('Expected Plain in the preview');
+			const scale = start.width / 200;
+			const expectTop = (top: number) =>
+				expect
+					.poll(async () => {
+						const box = await plain.boundingBox();
+						return box === null
+							? null
+							: [box.x - start.x, (box.y - start.y) / scale].map(Math.round);
+					})
+					.toEqual([0, top]);
+			await moveTo('Plain', 0.5, 0.5);
+			await page.mouse.down();
+			await moveTo('Plain', 0.5, 0.5 + (40 * scale) / start.height);
+			await expectTop(40);
+			await page.mouse.up();
+			await expect
+				.poll(getPlainSource)
+				.toBe(
+					"\n\t\tstyle={{\n\t\t\tposition: 'absolute',\n\t\t\tleft: 500,\n\t\t\ttop: 450,\n\t\t\twidth: 200,\n\t\t\theight: 80,\n\t\t\tbackground: 'lightgreen',\n\t\t\ttranslate: '0px 40px'\n\t\t}}\n\t>Plain",
+				);
+			await expectTop(40);
+			await page.getByRole('button', {name: 'Undo'}).click();
+			await expect
+				.poll(getPlainSource)
+				.toBe(
+					" style={{position: 'absolute', left: 500, top: 450, width: 200, height: 80, background: 'lightgreen'}}>Plain",
+				);
+			await expectTop(0);
+		});
 	} catch (error) {
 		await test.info().attach('sdk-starter-server.log', {
 			body: serverLogs,
