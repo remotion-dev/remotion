@@ -1576,37 +1576,7 @@ test.for([
 	},
 );
 
-test.for([
-	{
-		name: 'pseudo-elements and paint order',
-		modes: [
-			'before',
-			'both',
-			'ancestor',
-			'nested',
-			'positive',
-			'descendant',
-			'boxless',
-			'grid-order',
-			'flex-order',
-			'flat-order',
-			'absolute-order',
-		],
-	},
-	{
-		name: 'filters and labels',
-		modes: [
-			'transformed-label',
-			'filtered-canvas',
-			'static-label',
-			'covered-label',
-			'flex-label',
-			'inline-label',
-			'boxed-label',
-			'contents-label',
-		],
-	},
-])('preserves $name on offset fill canvases', async ({modes}, t) => {
+test('preserves paint order, filters and labels on offset fill canvases', async (t) => {
 	if (
 		!supportsNativeHtmlInCanvas() ||
 		!/Chrom(?:e|ium)\/15[89]\./.test(navigator.userAgent)
@@ -1656,6 +1626,27 @@ test.for([
  `;
 	document.head.append(rules);
 	t.onTestFinished(() => rules.remove());
+	const modes = [
+		'before',
+		'both',
+		'ancestor',
+		'nested',
+		'positive',
+		'descendant',
+		'boxless',
+		'grid-order',
+		'flex-order',
+		'flat-order',
+		'absolute-order',
+		'transformed-label',
+		'filtered-canvas',
+		'static-label',
+		'covered-label',
+		'flex-label',
+		'inline-label',
+		'boxed-label',
+		'contents-label',
+	];
 	const cases = modes.map((mode) => ({
 		frame: 0,
 		composition: {
@@ -1712,7 +1703,7 @@ test.for([
 			},
 		},
 	}));
-	await expectNativeCanvasGrid({cases, columns: 3});
+	await expectNativeCanvasGrid({cases, columns: 4});
 });
 
 for (const wrapped of [false, true]) {

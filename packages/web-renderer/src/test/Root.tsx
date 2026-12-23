@@ -57,7 +57,11 @@ import {
 	clipPathDescendantFilterObjectBox,
 } from './fixtures/clip-path-descendant-filter';
 import {clipPathEllipse} from './fixtures/clip-path-ellipse';
-import {clipPathInset} from './fixtures/clip-path-inset';
+import {
+	clipPathInset,
+	scaledInsetLabel,
+	scaledInsetBackground,
+} from './fixtures/clip-path-inset';
 import {clipPathPath} from './fixtures/clip-path-path';
 import {clipPathPolygon} from './fixtures/clip-path-polygon';
 import {clipPathPolygonFillRules} from './fixtures/clip-path-polygon-fill-rules';
@@ -220,7 +224,7 @@ import {opaqueLayerOverFadingLayer} from './fixtures/opaque-layer-over-fading-la
 import {opaqueTargetText, opaqueTargetGroup} from './fixtures/opaque-target';
 import {outline, outlineCases} from './fixtures/outline';
 import {outlineCaptureBounds} from './fixtures/outline-capture-bounds';
-import {overflowClip} from './fixtures/overflow-clip';
+import {overflowClip, scaledOverflow} from './fixtures/overflow-clip';
 import {overflowHidden} from './fixtures/overflow-hidden';
 import {overflowHidden3dTransform} from './fixtures/overflow-hidden-3d-transform';
 import {wideFlatPlane} from './fixtures/oversized-flat-plane';
@@ -258,6 +262,7 @@ import {
 	svgSamplerPixelated,
 	svgSamplerAuto,
 } from './fixtures/replaced-element-sampler-controls';
+import {rotatedBitmap} from './fixtures/rotated-bitmap';
 import {
 	fractionalCanvasRotation,
 	rotatedCanvas,
@@ -269,6 +274,7 @@ import {scaleFixture} from './fixtures/scale';
 import {scaledFade, scalePrecomposeFixture} from './fixtures/scale-precompose';
 import {scaledBaseline} from './fixtures/scaled-baseline';
 import {scaledTranslatedSvg} from './fixtures/scaled-translated-svg';
+import {scaledWrappedCaption} from './fixtures/scaled-wrapped-caption';
 import {selfTransformOrigin} from './fixtures/self-transform-origin';
 import {shadowCard} from './fixtures/shadow-card';
 import {simpleRotatedSvg} from './fixtures/simple-rotated-svg';
@@ -402,7 +408,7 @@ import {
 } from './fixtures/text/justified-cjk-captions';
 import {letterSpacing} from './fixtures/text/letter-spacing';
 import {paragraphs} from './fixtures/text/paragraphs';
-import {textFixture} from './fixtures/text/text';
+import {rtlPunctuation, textFixture} from './fixtures/text/text';
 import {
 	textDecoration,
 	textDecorationStyles,
@@ -483,6 +489,7 @@ export const Root: React.FC = () => {
 			<Composition {...threeDoverflow} />
 			<Composition {...threeDTransformOutOfBounds} />
 			<Composition {...overflowClip} />
+			<Composition {...scaledOverflow} />
 			<Composition {...overflowHidden} />
 			<Composition {...overflowHidden3dTransform} />
 			<Composition {...hugeImageTransform} />
@@ -494,6 +501,7 @@ export const Root: React.FC = () => {
 			<Composition {...htmlInCanvasNestedFrames} />
 			<Composition {...htmlInCanvasResize} />
 			<Composition {...imageDownscale} />
+			<Composition {...rotatedBitmap} />
 			<Composition {...roundedChart} />
 			<Composition {...objectFit} />
 			<Composition {...offlineRecovery} />
@@ -601,6 +609,7 @@ export const Root: React.FC = () => {
 			<Composition {...displayNone} />
 			<Composition {...scaleFixture} />
 			<Composition {...scaledBaseline} />
+			<Composition {...scaledWrappedCaption} />
 			<Composition {...scalePrecomposeFixture} />
 			<Composition {...scaledFade} />
 			<Composition {...svgDisabledStyles} />
@@ -753,6 +762,7 @@ export const Root: React.FC = () => {
 			</Folder>
 			<Folder name="Text">
 				<Composition {...textFixture} />
+				<Composition {...rtlPunctuation} />
 				<Composition {...paragraphs} />
 				<Composition {...blurredCaption} />
 				<Composition {...cjkCaptions} />
@@ -869,6 +879,8 @@ export const Root: React.FC = () => {
 				<Composition {...clipPathRectangleUnionSvgTarget} />
 				<Composition {...clipPathRectangleUnionFilterOutsets} />
 				<Composition {...clipPathInset} />
+				<Composition {...scaledInsetLabel} />
+				<Composition {...scaledInsetBackground} />
 				<Composition {...clipPathEllipse} />
 			</Folder>
 			<Folder name="Transitions">
