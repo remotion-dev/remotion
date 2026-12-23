@@ -3,8 +3,8 @@ import {useCurrentFrame} from 'remotion';
 const SlidingBackdrop = () => {
 	const frame = useCurrentFrame();
 	const invert = frame === 1 || frame === 3;
-	const horizontal = frame >= 10;
-	const turn = frame === 8 || frame === 9;
+	const horizontal = frame === 10 || frame === 11;
+	const turn = frame === 8 || frame === 9 || frame >= 12;
 	const transform = horizontal
 		? 'none'
 		: turn
@@ -20,6 +20,8 @@ const SlidingBackdrop = () => {
 				position: 'absolute',
 				inset: 0,
 				background: frame >= 8 ? 'transparent' : 'red',
+				backdropFilter: frame >= 12 ? 'invert(1)' : undefined,
+				overflow: frame >= 14 ? 'hidden' : 'visible',
 			}}
 		>
 			<div
@@ -62,7 +64,7 @@ export const slidingBackdrop = {
 	id: 'SlidingBackdrop',
 	width: 112,
 	height: 112,
-	durationInFrames: 12,
+	durationInFrames: 16,
 	fps: 30,
 	component: SlidingBackdrop,
 };

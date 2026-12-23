@@ -620,6 +620,7 @@ export const drawElement = async ({
 		const options: Parameters<typeof drawBackdrop>[0] = {
 			plane,
 			enlarged: Boolean(scaledBackdrop && totalMatrix.a > 1),
+			replaceSample: null,
 			roundedBox: radius > 0 && sample !== panel ? deviceBox(panel) : null,
 			colorState: chromiumBackdrop ? internalState : null,
 			paintCaption:

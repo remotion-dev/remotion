@@ -838,3 +838,14 @@ test.runIf(server.browser === 'chromium').each([8, 9])(
 		).toBe(0);
 	},
 );
+
+test.runIf(server.browser === 'chromium').each([12, 13])(
+	'keeps a rotated rounded panel inside a clipping backdrop root (frame %i)',
+	async (frame) => {
+		const visible = await renderSlidingBackdrop(frame);
+		const clipped = await renderSlidingBackdrop(frame + 2);
+		expect((await compareNativePixels(visible, clipped)).mismatchedPixels).toBe(
+			0,
+		);
+	},
+);

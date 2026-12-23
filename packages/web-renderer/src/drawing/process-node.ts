@@ -2485,6 +2485,7 @@ export const processNode = async ({
 				paintCaption: null,
 				plane: null,
 				enlarged: false,
+				replaceSample: null,
 				roundedBox: null,
 				colorState: internalState,
 				scale,

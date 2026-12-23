@@ -274,7 +274,7 @@ export const getBackdropBlurPlan = ({
 };
 
 type BackdropOptions = {
-	replaceSample?: boolean;
+	replaceSample: boolean | null;
 	enlarged: boolean | null;
 	roundedBox: DOMRect | null;
 	plane: InternalState['projectedBackdrop'];
@@ -876,6 +876,16 @@ export const drawRotatedBackdrop = async (
 				left: outsets.x,
 				top: outsets.y,
 				replaceSample: true,
+				// The clipped sample and the original rounded box share the
+				// same coordinate system. Keep their offset in the scratch layer.
+				roundedBox: options.roundedBox
+					? new DOMRect(
+							options.roundedBox.x - left + outsets.x,
+							options.roundedBox.y - top + outsets.y,
+							options.roundedBox.width,
+							options.roundedBox.height,
+						)
+					: null,
 			}))
 		)
 			return false;
