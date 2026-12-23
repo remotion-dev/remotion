@@ -10,7 +10,7 @@ const CaptionedCanvas = () => {
 	const frame =
 		[
 			25, 52, 52, 84, 30, 30, 82, 82, 82, 82, 82, 82, 82, 82, 82, 12, 12, 12,
-			12, 12, 25, 25, 25,
+			12, 12, 25, 25, 25, 28, 82, 82,
 		][index - 86] ?? index;
 	const config = useVideoConfig();
 	// Removing 300 × 200 keeps each edge at the same subpixel offset at 118%.
@@ -123,7 +123,11 @@ const CaptionedCanvas = () => {
 							left: 0,
 							width: 100,
 							height: 40,
-							maskImage: 'linear-gradient(transparent, transparent)',
+							maskImage:
+								index === 109
+									? 'linear-gradient(black, black)'
+									: 'linear-gradient(transparent, transparent)',
+							maskMode: index === 109 ? 'luminance' : undefined,
 						}}
 					>
 						Masked
@@ -442,9 +446,13 @@ const CaptionedCanvas = () => {
 						) : null}
 					</>
 				) : null}
-				{index === 92 || index === 93 || index === 95 || index === 96 ? (
+				{index === 92 ||
+				index === 93 ||
+				index === 95 ||
+				index === 96 ||
+				index >= 110 ? (
 					<svg
-						visibility={index === 92 ? 'visible' : 'hidden'}
+						visibility={index === 92 || index >= 110 ? 'visible' : 'hidden'}
 						width={50}
 						height={50}
 						style={{position: 'absolute', top: 26, left: 74}}
@@ -454,14 +462,17 @@ const CaptionedCanvas = () => {
 								<defs>
 									<rect
 										id="zoom-tile"
-										visibility="visible"
+										visibility={index === 111 ? undefined : 'visible'}
 										fill="red"
 										width={50}
 										height={50}
 									/>
 								</defs>
-								{index === 96 ? (
-									<use href="#zoom-tile" visibility="visible" />
+								{index === 96 || index >= 110 ? (
+									<use
+										href="#zoom-tile"
+										visibility={index === 96 ? 'visible' : 'hidden'}
+									/>
 								) : null}
 							</>
 						) : (
@@ -891,6 +902,6 @@ export const captionedCanvas = {
 	width: 640,
 	height: 360,
 	fps: 30,
-	durationInFrames: 109,
+	durationInFrames: 112,
 	component: CaptionedCanvas,
 } as const;

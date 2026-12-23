@@ -143,7 +143,10 @@ const getMaskProperty = ({
 const normalizeCssValue = (value: string) =>
 	value.trim().toLowerCase().replace(/\s+/g, ' ');
 
-const getMaskMode = (computedStyle: CSSStyleDeclaration, layer: number) =>
+export const getMaskMode = (
+	computedStyle: CSSStyleDeclaration,
+	layer: number,
+) =>
 	normalizeCssValue(
 		getMaskProperty({standard: computedStyle.maskMode, prefixed: '', layer}),
 	);

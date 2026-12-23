@@ -688,6 +688,17 @@ test.runIf(server.browser === 'chromium')(
 			await render(92),
 			await render(96),
 		);
+		// An explicit visibility declaration inside a hidden use can restore paint.
+		await expectExactPixels(
+			captionedCanvas,
+			await render(92),
+			await render(110),
+		);
+		await expectExactPixels(
+			captionedCanvas,
+			await render(82),
+			await render(111),
+		);
 		// An opaque square entirely inside an opaque shadow adds no new ink.
 		await expectExactPixels(
 			captionedCanvas,
@@ -711,6 +722,7 @@ test.runIf(server.browser === 'chromium')(
 			await render(104),
 		);
 		const fill = await render(12);
+		await expectExactPixels(captionedCanvas, fill, await render(109));
 		await expectExactPixels(captionedCanvas, fill, await render(105));
 		await expectExactPixels(captionedCanvas, fill, await render(102));
 		await expectExactPixels(captionedCanvas, fill, await render(101));

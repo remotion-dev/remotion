@@ -35,6 +35,8 @@ import {getContentBox, getBoxBasedOnBackgroundClip} from './get-padding-box';
 import {hasHardImageEdges} from './has-hard-image-edges';
 import {canApplyCssTransforms, isReplacedElement} from './has-transform';
 import {hasTranslatedBounds} from './has-translated-bounds';
+import {getLocalSvgFragmentId} from './local-svg-fragment';
+import {getMaskMode} from './mask-image';
 import {
 	clipsSubtree,
 	needsOverflowClip,
@@ -314,17 +316,21 @@ const getCanvasSpans = ({
 	return spans;
 };
 
-const hasTransparentMask = (image: string) =>
+const hasTransparentMask = (image: string, mask?: CSSStyleDeclaration) =>
 	Boolean(
 		image &&
 		image !== 'none' &&
-		splitAtTopLevel(image, ',').every(
-			(layer) =>
-				layer.trim().startsWith('linear-gradient(') &&
-				parseLinearGradient(layer.trim())?.colorStops.every((stop) =>
-					isColorTransparent(stop.color),
-				),
-		),
+		splitAtTopLevel(image, ',').every((layer, index) => {
+			if (!layer.trim().startsWith('linear-gradient(')) return false;
+			const luminance = mask && getMaskMode(mask, index) === 'luminance';
+			// CSSOM serializes sRGB black as rgb() or rgba(). It contributes
+			// no luminance even when the alpha channel is fully opaque.
+			return parseLinearGradient(layer.trim())?.colorStops.every(
+				({color}) =>
+					isColorTransparent(color) ||
+					(luminance && /^rgba?\(0,\s*0,\s*0[,)]/.test(color)),
+			);
+		}),
 	);
 
 type CanvasZoom = {
@@ -794,18 +800,61 @@ const generatedBounds = (node: Element, style: CSSStyleDeclaration) => {
 	);
 };
 
+const graphicSelector =
+	'rect, circle, ellipse, path, polygon, polyline, line, text, tspan, image, use, foreignObject';
+
+// A hidden use supplies inherited visibility, but a declaration on the
+// referenced shape or its group can override it. A definition's own
+// computed visibility alone includes ancestors outside the instance.
+const restoresVisibility = (
+	svg: SVGSVGElement,
+	use: SVGUseElement,
+	visibility: InternalState['visibility'],
+) => {
+	const id = getLocalSvgFragmentId(use.href.baseVal, use);
+	const target = id && svg.getElementById(id);
+	if (!(target instanceof SVGElement)) return false;
+	const snapshot = visibility.svgInstances?.get(svg);
+	const pending = [{element: target, visible: false}];
+	while (pending.length) {
+		const {element, visible} = pending.pop()!;
+		if (
+			element.matches('defs, clipPath, mask, marker, pattern') ||
+			(getComputedStyle(element).display === 'none' &&
+				!(element instanceof SVGSymbolElement))
+		)
+			continue;
+		const index = snapshot?.authoredElements?.indexOf(element) ?? -1;
+		const value =
+			snapshot?.visibilityOverrides.get(index) ??
+			(element.style.visibility || element.getAttribute('visibility'));
+		const painted =
+			!value || value === 'inherit' || value === 'unset'
+				? visible
+				: visibility.get(element) === 'visible';
+		if (painted && element.matches(graphicSelector)) return true;
+		for (const child of element.children)
+			if (child instanceof SVGElement)
+				pending.push({element: child, visible: painted});
+	}
+
+	return false;
+};
+
 // The SVG is serialized as one image. Descendants can restore visibility
 // even when the outer viewport is hidden.
 const hasVisibleGraphic = (
 	svg: SVGSVGElement,
 	visibility: InternalState['visibility'],
 ) => {
-	for (const child of svg.querySelectorAll(
-		'rect, circle, ellipse, path, polygon, polyline, line, text, tspan, image, use, foreignObject',
-	)) {
+	for (const child of svg.querySelectorAll(graphicSelector)) {
 		if (
-			visibility.get(child) !== 'visible' ||
-			child.closest('defs, symbol, clipPath, mask, marker, pattern')
+			child.closest('defs, symbol, clipPath, mask, marker, pattern') ||
+			(visibility.get(child) !== 'visible' &&
+				!(
+					child instanceof SVGUseElement &&
+					restoresVisibility(svg, child, visibility)
+				))
 		)
 			continue;
 		if (child.getClientRects().length > 0) return true;
@@ -840,7 +889,7 @@ const inspectCanvasParent = (
 				if (
 					style.display === 'none' ||
 					(style.display !== 'contents' &&
-						(hasTransparentMask(style.maskImage) ||
+						(hasTransparentMask(style.maskImage, style) ||
 							((style.backfaceVisibility === 'hidden' ||
 								style.clipPath !== 'none') &&
 								(node instanceof HTMLElement || node instanceof SVGElement) &&
