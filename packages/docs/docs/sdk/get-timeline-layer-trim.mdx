@@ -147,7 +147,7 @@ The duration of the composition. The end of a layer cannot go past it.
 
 A function that returns how a layer is written in the source code, or `null` if it is not known.
 
-It is called for the trimmed layers and for the layers nested in them. `nodePathInfo` identifies the JSX element, `sequence` is the mounted sequence, and `keys` are the names of the props to pass to [`getNodeProps()`](/docs/codemods/get-node-props).
+It is called for the dragged layer, the selected layers and the layers nested in them. `nodePathInfo` identifies the JSX element, `sequence` is the mounted sequence, and `keys` are the names of the props to pass to [`getNodeProps()`](/docs/codemods/get-node-props).
 
 Return an object with these properties, for example the object that [`getNodeProps()`](/docs/codemods/get-node-props) returns:
 
