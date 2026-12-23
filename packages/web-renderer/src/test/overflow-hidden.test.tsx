@@ -5,7 +5,7 @@ import {getFilterRects} from '../drawing/handle-filter';
 import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
 import {expectNativePixels} from './expect-native-pixels';
-import {overflowClip} from './fixtures/overflow-clip';
+import {scaledOverflow, overflowClip} from './fixtures/overflow-clip';
 import {overflowHidden} from './fixtures/overflow-hidden';
 import {overflowHidden3dTransform} from './fixtures/overflow-hidden-3d-transform';
 import {testImage} from './utils';
@@ -168,5 +168,18 @@ test.each(['x', 'y'])(
 		} finally {
 			element.remove();
 		}
+	},
+);
+
+test.runIf(server.browser === 'chromium')(
+	'clips scaled fills with visible, clipped and moving siblings',
+	async () => {
+		await expectNativePixels({
+			columns: 3,
+			cases: Array.from(
+				{length: scaledOverflow.durationInFrames},
+				(_, frame) => ({composition: scaledOverflow, frame}),
+			),
+		});
 	},
 );

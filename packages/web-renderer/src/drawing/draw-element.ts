@@ -1046,6 +1046,7 @@ export const drawElement = async ({
 
 	const applyOverflow = () =>
 		setOverflow({
+			fillClips: internalState.fillClips,
 			overflowClips: internalState.overflowClips,
 			ctx: context,
 			rect: overflowRect,
