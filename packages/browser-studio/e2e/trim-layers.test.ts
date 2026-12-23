@@ -5,6 +5,7 @@ import {
 	type Locator,
 	type Page,
 } from '@playwright/test';
+import type {BrowserStudioOperations} from '@remotion/studio-shared';
 
 test.use({viewport: {width: 1920, height: 1200}});
 
@@ -804,5 +805,138 @@ export const Layers: React.FC = () => {
 		await expect(
 			studio.getByText('<TransitionSeries.Sequence>', {exact: true}),
 		).toBeVisible();
+	});
+});
+
+test('the source of a video is adjusted at its start', async ({page}) => {
+	const source = makeSource(`import {Video} from '@remotion/media';
+
+const src =
+	'/__remotion_browser_studio_workspace__/commits/e2e/packages/example/public/framer.webm';
+
+export const Layers: React.FC = () => {
+	return (
+		<>
+			<Level name="Full" label="Full" />
+			<Video name="Clip" src={src} from={20} durationInFrames={40} trimBefore={30} muted />
+			<Video name="Other" src={src} from={100} durationInFrames={40} trimBefore={30} muted />
+			<Level name="First" from={20} durationInFrames={40} label="First" />
+			<Level name="Second" from={100} durationInFrames={40} label="Second" />
+		</>
+	);
+};`);
+	const studio = await openLayers(page, source, 50);
+	const labels: string[] = [];
+	await page.exposeFunction('__recordActionLabel', (label: string) => {
+		labels.push(label);
+	});
+	await studio.locator('body').evaluate(() => {
+		const studioWindow = window as typeof window & {
+			remotion_browserStudio: BrowserStudioOperations;
+			__recordActionLabel: (label: string) => void;
+		};
+		const operations = studioWindow.remotion_browserStudio;
+		const {withHistoryId} = operations;
+		operations.withHistoryId = (id) => {
+			const scoped = withHistoryId(id);
+			const {saveSequenceProps} = scoped;
+			scoped.saveSequenceProps = (request) => {
+				studioWindow.__recordActionLabel(request.actionLabel);
+				return saveSequenceProps(request);
+			};
+
+			return scoped;
+		};
+	});
+	// How the codemod prints a layer once one of its props changed.
+	const writtenVideo = (name: string, from: number, trimBefore: number) =>
+		`<Video
+				name="${name}"
+				src={src}
+				from={${from}}
+				durationInFrames={40}
+				trimBefore={${trimBefore}}
+				muted
+			/>`;
+	const writtenLevel = (
+		name: string,
+		from: number,
+		durationInFrames: number,
+		trimBefore: number,
+	) => `<Level
+				name="${name}"
+				from={${from}}
+				durationInFrames={${durationInFrames}}
+				label="${name}"
+				trimBefore={${trimBefore}}
+			/>`;
+	const clipLayer = clip(studio, 'Clip');
+	const other = clip(studio, 'Other');
+	const first = clip(studio, 'First');
+	const second = clip(studio, 'Second');
+	const adjustSourceStart = (layer: Locator) =>
+		pressHandle(page, studio, layer, 'Drag to adjust source start');
+
+	await test.step('the source of one video moves, and the tooltip shows by how much', async () => {
+		await clipLayer.click();
+		await clipLayer.hover();
+		const dragBy = await adjustSourceStart(clipLayer);
+		await dragBy(10);
+		await expect.poll(() => readTooltip(studio)).toBe('−00:00.10\n00:00.20');
+		await page.mouse.up();
+		await expect
+			.poll(() => readSource(page))
+			.toBe(
+				source.replace(
+					'<Video name="Clip" src={src} from={20} durationInFrames={40} trimBefore={30} muted />',
+					writtenVideo('Clip', 20, 20),
+				),
+			);
+		expect(labels).toEqual(['Adjust source start']);
+	});
+
+	await test.step('the sources of two selected videos move together', async () => {
+		await other.click({modifiers: ['ControlOrMeta']});
+		await other.hover();
+		const dragBy = await adjustSourceStart(other);
+		await dragBy(5);
+		await expect.poll(() => readTooltip(studio)).toBe('−00:00.05\n00:03.10');
+		await page.mouse.up();
+		await expect
+			.poll(() => readSource(page))
+			.toBe(
+				source
+					.replace(
+						'<Video name="Clip" src={src} from={20} durationInFrames={40} trimBefore={30} muted />',
+						writtenVideo('Clip', 20, 15),
+					)
+					.replace(
+						'<Video name="Other" src={src} from={100} durationInFrames={40} trimBefore={30} muted />',
+						writtenVideo('Other', 100, 25),
+					),
+			);
+		expect(labels.at(-1)).toBe('Adjust source start of selected sequences');
+	});
+
+	await test.step('a trim of the start is undone as one or several layers', async () => {
+		await first.click();
+		await second.click({modifiers: ['ControlOrMeta']});
+		const dragBy = await startTrimAtStart(page, studio, first);
+		await dragBy(5);
+		await page.mouse.up();
+		await expect.poll(() => labels.length).toBe(3);
+		expect(labels.at(-1)).toBe('Resize selected sequences');
+		await expect
+			.poll(() => readSource(page))
+			.toContain(writtenLevel('First', 25, 35, 5));
+		await second.click();
+		const dragSecondBy = await startTrimAtStart(page, studio, second);
+		await dragSecondBy(5);
+		await page.mouse.up();
+		await expect.poll(() => labels.length).toBe(4);
+		expect(labels.at(-1)).toBe('Resize sequence');
+		await expect
+			.poll(() => readSource(page))
+			.toContain(writtenLevel('Second', 110, 30, 10));
 	});
 });

@@ -7,6 +7,7 @@ import {
 	type CodemodNode,
 	type CodemodProject,
 } from '@remotion/codemods';
+import {Video} from '@remotion/media';
 import {Player} from '@remotion/player';
 import {
 	Canvas,
@@ -16,7 +17,7 @@ import {
 } from '@remotion/sdk';
 import {act, cleanup, render} from '@testing-library/react';
 import React from 'react';
-import {Interactive, Internals, Sequence, Solid} from 'remotion';
+import {Interactive, Internals, Sequence, Series, Solid} from 'remotion';
 
 const fps = 30;
 const sceneCount = 30;
@@ -33,6 +34,9 @@ const components = {
 		),
 		componentName: 'Custom',
 	}),
+	Series,
+	'Series.Sequence': Series.Sequence,
+	Video,
 };
 
 type Attribute = {code: string; value: unknown};
@@ -107,6 +111,73 @@ const generateScenes = (seed: number): Layer[] => {
 		.map((_, index) => makeLayer(`Scene${index}`, 0));
 };
 
+// Layers whose start can be trimmed but not their end: clips of a <Series>, and
+// videos. <TransitionSeries> is not a dependency of Studio.
+const generateStartOnlyScenes = (seed: number): Layer[] => {
+	let state = seed;
+	const random = () => {
+		state = (state + 0x6d2b79f5) | 0;
+		let mixed = Math.imul(state ^ (state >>> 15), 1 | state);
+		mixed ^= mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed);
+		return ((mixed ^ (mixed >>> 14)) >>> 0) / 2 ** 32;
+	};
+
+	const integer = (min: number, max: number) =>
+		min + Math.floor(random() * (max - min + 1));
+	const pick = <T,>(items: readonly T[]) => items[integer(0, items.length - 1)];
+	const timing = (withFrom: boolean) => {
+		const props: Record<string, Attribute> = {};
+		if (withFrom && random() < 0.8) {
+			const from = integer(-20, 60);
+			props.from = {code: String(from), value: from};
+		}
+
+		const seconds = integer(1, 9);
+		props.durationInFrames =
+			random() < 0.3
+				? {code: `${seconds} * fps`, value: seconds * fps}
+				: {code: String(seconds * 17), value: seconds * 17};
+		if (random() < 0.5) {
+			const trimBefore = integer(1, 20);
+			props.trimBefore = {code: String(trimBefore), value: trimBefore};
+		}
+
+		if (random() < 0.3) {
+			const rate = pick([0.5, 2, 4]);
+			props.playbackRate = {code: String(rate), value: rate};
+		}
+
+		return props;
+	};
+
+	return new Array(10).fill(true).map((_, index): Layer => {
+		const name = `StartOnly${index}`;
+		return index % 2 === 0
+			? {
+					name,
+					tagName: 'Series',
+					props: {},
+					children: new Array(integer(2, 3))
+						.fill(true)
+						.map((__, childIndex) => ({
+							name: `${name}.${childIndex}`,
+							tagName: 'Series.Sequence',
+							props: timing(false),
+							children: [],
+						})),
+				}
+			: {
+					name,
+					tagName: 'Video',
+					props: {
+						src: {code: '"video.mp4"', value: 'video.mp4'},
+						...timing(true),
+					},
+					children: [],
+				};
+	});
+};
+
 const printLayer = ({name, tagName, props, children}: Layer): string =>
 	`<${tagName} name="${name}" ${Object.entries(props)
 		.map(([key, {code}]) => `${key}={${code}}`)
@@ -139,6 +210,7 @@ const originalProperties = (
 	[
 		[HTMLCanvasElement.prototype, 'getContext'],
 		[window, 'remotion_isPlayer'],
+		[globalThis, 'fetch'],
 	] as const
 ).map(([target, key]) => ({
 	target,
@@ -148,6 +220,12 @@ const originalProperties = (
 
 // happy-dom has no canvas, but <Solid> draws to one.
 beforeAll(() => {
+	// A <Video> loads its file. There is none, and its length is not needed here.
+	Object.defineProperty(globalThis, 'fetch', {
+		configurable: true,
+		writable: true,
+		value: () => Promise.resolve(new Response(null, {status: 404})),
+	});
 	Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
 		configurable: true,
 		value: () => ({
@@ -174,7 +252,10 @@ test.each(['end', 'start'] as const)(
 	'the codemods accept every trim of the %s that getTimelineLayerTrim() allows',
 	(edge) => {
 		cleanup();
-		const scenes = generateScenes(1);
+		const scenes = [
+			...generateScenes(1),
+			...(edge === 'start' ? generateStartOnlyScenes(2) : []),
+		];
 		const controller = createEditorController();
 		const Composition = () => scenes.map(renderLayer);
 		render(
@@ -197,7 +278,8 @@ test.each(['end', 'start'] as const)(
 			files: Object.fromEntries(
 				scenes.map((scene) => [
 					`/${scene.name}.tsx`,
-					`import {Sequence, Solid, useVideoConfig} from 'remotion';
+					`import {Video} from '@remotion/media';
+import {Sequence, Series, Solid, useVideoConfig} from 'remotion';
 import {Custom} from './Custom';
 export const Scene = () => {
 	const {fps} = useVideoConfig();
@@ -262,14 +344,20 @@ export const Scene = () => {
 			playbackRate: 0,
 			severalLayers: 0,
 			atLimit: 0,
+			...(edge === 'start' ? {'Series.Sequence': 0, Video: 0} : {}),
 		};
 		const failures: unknown[] = [];
-		for (const [index, layer] of layers.entries()) {
+		// A <Series> itself has no edges to trim (refused as `track-container`).
+		const trimmableLayers = layers.filter(
+			({sequence}) =>
+				sequence.controls?.componentIdentity !== 'dev.remotion.remotion.Series',
+		);
+		for (const [index, layer] of trimmableLayers.entries()) {
 			const node = nodes.get(layer.sequence.displayName);
 			if (!node || !layer.nodePathInfo) continue;
 			const selectedItems: EditorSelectionItem[] =
 				index % 5 === 0
-					? layers
+					? trimmableLayers
 							.slice(index, index + 3)
 							.flatMap(({nodePathInfo}) =>
 								nodePathInfo ? [{type: 'sequence' as const, nodePathInfo}] : [],

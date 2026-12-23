@@ -211,7 +211,7 @@ Only set if `canTrim` is `false`. A code that says why the layers cannot be trim
 | `not-linked-to-source`   | A layer is not in `layers`, is not [linked to its source code](/docs/sdk/source-mapping), or its `sequence.controls` is `null`.                                                     |
 | `track-container`        | A layer is a [`<Track>`](/docs/track).                                                                                                                                              |
 | `inside-series`          | A layer is inside a [`<Series>`](/docs/series) or a [`<TransitionSeries>`](/docs/transitions/transitionseries) and is not a `<Series.Sequence>` or a `<TransitionSeries.Sequence>`. |
-| `looped`                 | A layer loops. Only for the end.                                                                                                                                                    |
+| `looped`                 | A layer loops.                                                                                                                                                                      |
 | `unsupported-layer-type` | A layer is not a sequence, an image, a video or an audio layer.                                                                                                                     |
 | `source-unknown`         | `getSourceStatus()` returned `null` for a layer.                                                                                                                                    |
 | `no-from-prop`           | The returned `props` have no status for `from`. Only for the start, and not for a `<Series.Sequence>` or a `<TransitionSeries.Sequence>`.                                           |

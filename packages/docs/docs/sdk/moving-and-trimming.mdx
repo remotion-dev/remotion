@@ -167,41 +167,9 @@ export const getDurationProp = (track: EditorLayer, duration: number, compositio
 ```
 
 - `limits.getSourceDuration()` converts the duration to the new `durationInFrames` prop.
-- Trimming the start moves `from`, so `minimumFrom` applies to it as well. It also shortens the layer, so the start cannot move further than the duration minus `minimumDuration`.
+- A new `from` cannot be lower than `minimumFrom`. A later `from` that keeps the end also shortens the layer, so `from` cannot be later than the end of the layer minus `minimumDuration`.
 - The limits of `from` and of the duration allow the current value, also if the layer is already outside of a limit. Limiting a value to them does not change a layer that is not dragged.
 - `getSequencePropStatuses` is the resolver that [`<Canvas>`](/docs/sdk/canvas#getsequencepropstatuses) also accepts.
-
-### Trimming a clip with variable playback speed {#trimming-a-speed-ramp}
-
-`getTimelineLayerTrim()` already converts a drag for clips with a variable playback speed. To calculate a trim of the start yourself, capture the [timing limits](/docs/sdk/get-editor-sequence-timing-limits) when the user starts dragging. To trim the start of a clip, convert both ends of the gesture into frames of its parent. Then calculate the skipped source frames and the new source duration separately. After the trim, the [`playbackRate` callback](/docs/speed-ramps) starts at local frame 0.
-
-For example, if a clip plays at 1× for four frames and 2× for the next four, it covers 12 source frames. Trimming the first two frames skips two source frames. The remaining six frames play at 1× for four frames and 2× for two frames, covering eight source frames.
-
-```ts twoslash title="trim-clip.ts"
-// @moduleResolution: bundler
-import type {EditorSequenceTimingLimits} from '@remotion/sdk';
-
-export const trimStart = (
-  limits: EditorSequenceTimingLimits,
-  from: number,
-  trimBefore: number,
-  startFrame: number,
-  endFrame: number,
-) => {
-  const delta = limits.getParentFrame(endFrame) - limits.getParentFrame(startFrame);
-  const skipped = Math.max(
-    0,
-    limits.minimumFrom - from,
-    Math.min(delta, limits.initialDuration - limits.minimumDuration),
-  );
-
-  return {
-    from: from + skipped,
-    trimBefore: trimBefore + limits.getSourceDuration(skipped),
-    durationInFrames: limits.getSourceDuration(limits.initialDuration - skipped),
-  };
-};
-```
 
 ### The length of the media
 

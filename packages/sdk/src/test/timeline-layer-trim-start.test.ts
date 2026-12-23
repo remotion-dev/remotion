@@ -1260,3 +1260,92 @@ test.each([
 		).toBe(reason === null);
 	},
 );
+
+// Source-only trims (Studio's "Adjust source start") still use the internal builder.
+test.each<[number, number, [string, number][]]>([
+	[4, 20, []],
+	// The layer then needs an explicit duration, so that it does not grow.
+	[
+		5,
+		50,
+		[
+			['durationInFrames', 100],
+			['trimBefore', 50],
+		],
+	],
+])(
+	'a source-only trim of a %s s video without a duration stops at the end of the file',
+	(mediaDurationInSeconds, maximumSourceOffset, expectedChanges) => {
+		const nodePathInfo = makeNodePathInfo(['body', 0], []);
+		const sequence = makeTimelineSequence({
+			schema: {},
+			type: 'video',
+			duration: 100,
+			startMediaFrom: 20,
+			currentRuntimeValueDotNotation: {trimBefore: 20},
+		});
+		const video = {
+			...sequence,
+			src: 'video.mp4',
+			playbackRate: 1,
+			controls: {
+				...sequence.controls!,
+				videoConfigValues: {
+					fps: 30,
+					width: 1920,
+					height: 1080,
+					durationInFrames: 1000,
+				},
+			},
+		} as TSequence;
+		const propStatuses = makeLeftEdgePropStatuses(
+			[nodePathInfo.sequenceSubscriptionKey],
+			true,
+		);
+		const status =
+			propStatuses[
+				Internals.makeSequencePropsSubscriptionKey(
+					nodePathInfo.sequenceSubscriptionKey,
+				)
+			];
+		if (!status?.canUpdate) throw new Error('Expected a status');
+		status.props.trimBefore = {
+			status: 'static',
+			keyframeDisplayOffsetAdjustment: null,
+			codeValue: 20,
+		};
+		const asked: string[] = [];
+		const targets = EditorInternals.getTimelineSequenceLeftEdgeDragTargets({
+			draggedNodePathInfo: nodePathInfo,
+			selectedItems: [],
+			sequences: [video],
+			tracks: EditorInternals.createTimelineCalculator()({
+				sequences: [video],
+				overrideIdsToNodePaths: {
+					override: nodePathInfo.sequenceSubscriptionKey,
+				},
+			}).tracks,
+			propStatuses,
+			timelineDurationInFrames: 1000,
+			trimBeforeOnly: true,
+			getMediaDurationInSeconds: (src) => {
+				asked.push(src);
+				return mediaDurationInSeconds;
+			},
+		})!;
+
+		expect(asked).toContain('video.mp4');
+		expect(targets).toHaveLength(1);
+		expect(targets[0].sourceOnlyLimits?.maximumSourceOffset).toBe(
+			maximumSourceOffset,
+		);
+		expect(targets[0].sourceOnlyLimits?.maximumReason).toBe('source-end');
+		expect(
+			EditorInternals.getTimelineSequenceLeftEdgeDragChanges({
+				targets,
+				deltaFrames: -1000,
+				trimBeforeOnly: true,
+			}).map(({fieldKey, value}) => [fieldKey, value]),
+		).toEqual(expectedChanges);
+	},
+);

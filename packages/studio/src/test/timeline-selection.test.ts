@@ -112,6 +112,7 @@ import {
 import {
 	getTimelineSequenceMediaDurationDragLimits,
 	getTimelineSequenceLeftEdgeDragTargets,
+	getTimelineSequenceRollingEditTargets,
 } from '../components/Timeline/TimelineSequenceRightEdgeDragHandle';
 import {
 	getEasingSelections,
@@ -1195,6 +1196,168 @@ test('TransitionSeries.Sequence resize clamps to adjacent transition durations',
 			deltaFrames: -100,
 		}).map((change) => [change.fieldKey, change.value]),
 	).toEqual([['durationInFrames', 8]]);
+});
+
+const getRollChanges = ({
+	sequences,
+	overrideIdsToNodePaths,
+	dragged,
+	draggedTrimBefore,
+	deltaFrames,
+}: {
+	sequences: TSequence[];
+	overrideIdsToNodePaths: Record<string, SequencePropsSubscriptionKey>;
+	dragged: SequenceNodePathInfo;
+	draggedTrimBefore: number;
+	deltaFrames: number;
+}) => {
+	const propStatuses = makeLeftEdgePropStatuses(
+		Object.values(overrideIdsToNodePaths),
+		true,
+	);
+	const draggedStatus =
+		propStatuses[
+			Internals.makeSequencePropsSubscriptionKey(
+				dragged.sequenceSubscriptionKey,
+			)
+		];
+	if (!draggedStatus?.canUpdate) throw new Error('Expected a status');
+	draggedStatus.props.trimBefore = {
+		status: 'static',
+		keyframeDisplayOffsetAdjustment: null,
+		codeValue: draggedTrimBefore,
+	};
+	const targets = getTimelineSequenceRollingEditTargets({
+		draggedNodePathInfo: dragged,
+		sequences,
+		tracks: EditorInternals.createTimelineCalculator()({
+			sequences,
+			overrideIdsToNodePaths,
+		}).tracks,
+		propStatuses,
+		timelineDurationInFrames: 1000,
+		mediaDurationDragLimits: null,
+	});
+	if (!targets) throw new Error('Expected a roll');
+	return getTimelineSequenceLeftEdgeDragChanges({targets, deltaFrames}).map(
+		(change) => [change.nodePath.nodePath, change.fieldKey, change.value],
+	);
+};
+
+test('A roll between two Series.Sequence clips moves the cut and the source of the second clip', () => {
+	const firstNodePathInfo = makeNodePathInfo(['body', 0], []);
+	const secondNodePathInfo = makeNodePathInfo(['body', 1], []);
+	const seriesSequence = (
+		id: string,
+		from: number,
+		duration: number,
+		timelineOrder: number,
+	) =>
+		makeTimelineSequence({
+			schema: Internals.sequenceSchema,
+			id,
+			overrideId: id,
+			from,
+			duration,
+			componentIdentity: 'dev.remotion.remotion.Series.Sequence',
+			isInsideSeries: true,
+			timelineOrder,
+			currentRuntimeValueDotNotation: id === 'second' ? {trimBefore: 20} : {},
+		});
+	const rollBy = (deltaFrames: number) =>
+		getRollChanges({
+			sequences: [
+				seriesSequence('first', 0, 30, 0),
+				seriesSequence('second', 30, 40, 1),
+			],
+			overrideIdsToNodePaths: {
+				first: firstNodePathInfo.sequenceSubscriptionKey,
+				second: secondNodePathInfo.sequenceSubscriptionKey,
+			},
+			dragged: secondNodePathInfo,
+			draggedTrimBefore: 20,
+			deltaFrames,
+		});
+
+	expect(rollBy(10)).toEqual([
+		[['body', 0], 'durationInFrames', 40],
+		[['body', 1], 'durationInFrames', 30],
+		[['body', 1], 'trimBefore', 30],
+	]);
+	// The second clip stops at the start of its source.
+	expect(rollBy(-100)).toEqual([
+		[['body', 0], 'durationInFrames', 10],
+		[['body', 1], 'durationInFrames', 60],
+		[['body', 1], 'trimBefore', 0],
+	]);
+	// The second clip keeps one frame.
+	expect(rollBy(100)).toEqual([
+		[['body', 0], 'durationInFrames', 69],
+		[['body', 1], 'durationInFrames', 1],
+		[['body', 1], 'trimBefore', 59],
+	]);
+});
+
+test('A roll between two clips of a Track moves both edges by the same delta', () => {
+	const leftNodePathInfo = makeNodePathInfo(['body', 0, 'children', 0], []);
+	const rightNodePathInfo = makeNodePathInfo(['body', 0, 'children', 1], []);
+	const track = makeTimelineSequence({
+		schema: {},
+		id: 'track',
+		overrideId: 'track',
+		duration: 400,
+		componentIdentity: 'dev.remotion.remotion.Track',
+	});
+	track.timelineTrack = {
+		id: track.id,
+		role: 'track',
+		name: 'Track',
+		seriesOffset: null,
+	};
+	const clip = (id: string, from: number, duration: number) => {
+		const sequence = makeTimelineSequence({
+			schema: {},
+			id,
+			overrideId: id,
+			parentId: track.id,
+			from,
+			duration,
+			trimBefore: id === 'right' ? 50 : null,
+		});
+		sequence.timelineTrack = {
+			id: track.id,
+			role: 'clip',
+			name: 'Track',
+			seriesOffset: null,
+		};
+		return sequence;
+	};
+
+	const rollBy = (deltaFrames: number) =>
+		getRollChanges({
+			sequences: [track, clip('left', 0, 30), clip('right', 30, 40)],
+			overrideIdsToNodePaths: {
+				left: leftNodePathInfo.sequenceSubscriptionKey,
+				right: rightNodePathInfo.sequenceSubscriptionKey,
+			},
+			dragged: rightNodePathInfo,
+			draggedTrimBefore: 50,
+			deltaFrames,
+		});
+
+	expect(rollBy(10)).toEqual([
+		[['body', 0, 'children', 0], 'durationInFrames', 40],
+		[['body', 0, 'children', 1], 'from', 40],
+		[['body', 0, 'children', 1], 'durationInFrames', 30],
+		[['body', 0, 'children', 1], 'trimBefore', 60],
+	]);
+	// The left clip keeps one frame, so the right clip stops there too.
+	expect(rollBy(-100)).toEqual([
+		[['body', 0, 'children', 0], 'durationInFrames', 1],
+		[['body', 0, 'children', 1], 'from', 1],
+		[['body', 0, 'children', 1], 'durationInFrames', 69],
+		[['body', 0, 'children', 1], 'trimBefore', 21],
+	]);
 });
 
 test('Timeline colors use the Studio palette', () => {
