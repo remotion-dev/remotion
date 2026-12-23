@@ -387,8 +387,7 @@ const snapshotTransformStyle = (
 		perspectiveOrigin: computedStyle.perspectiveOrigin,
 		overflow: computedStyle.overflow,
 		fractionalBorder:
-			(computedStyle.overflow === 'hidden' ||
-				computedStyle.overflow === 'clip') &&
+			(computedStyle.transform !== 'none' || computedStyle.scale !== 'none') &&
 			(!Number.isInteger(parseFloat(computedStyle.borderLeftWidth)) ||
 				!Number.isInteger(parseFloat(computedStyle.borderTopWidth))),
 		preserves3d: preserves3d(element, computedStyle),
@@ -1780,9 +1779,22 @@ export const calculateTransforms = ({
 			const t = transforms[index];
 			// A child can cancel its wrapper's zoom. Keep the wrapper and its
 			// descendants on one local grid, even when the leaf is back at 1x.
-			if (scaledClipIndex >= 0 && (t.element.currentCSSZoom ?? 1) !== 1) {
-				insideZoom = true;
-				break;
+			if (scaledClipIndex >= 0) {
+				// Zoom alone does not create a transform entry. Include the DOM
+				// ancestors skipped between consecutive transform owners.
+				const outside = transforms[index + 1].element;
+				for (
+					let node: Element | null = t.element;
+					node && node !== outside;
+					node = node.parentElement
+				) {
+					if ((node.currentCSSZoom ?? 1) !== 1) {
+						insideZoom = true;
+						break;
+					}
+				}
+
+				if (insideZoom) break;
 			}
 
 			if (

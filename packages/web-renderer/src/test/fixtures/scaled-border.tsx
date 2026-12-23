@@ -77,7 +77,7 @@ const Panel = () => {
 									height: 44,
 									border: '2px solid white',
 									zoom: 2,
-									transform: 'scale(1.1)',
+									transform: index < 47 ? 'scale(1.1)' : 'none',
 								}}
 							>
 								<div
@@ -87,7 +87,7 @@ const Panel = () => {
 										top: 0,
 										width: '100%',
 										height: '100%',
-										zoom: index === 45 ? 1 : 0.5,
+										zoom: index % 2 === 1 ? 1 : 0.5,
 										backgroundImage: 'radial-gradient(#863ce8, teal)',
 									}}
 								/>
@@ -270,6 +270,6 @@ export const scaledBorder = {
 	width: 320,
 	height: 240,
 	fps: 30,
-	durationInFrames: 47,
+	durationInFrames: 49,
 	component: Panel,
 } as const;

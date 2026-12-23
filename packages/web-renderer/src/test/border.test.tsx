@@ -177,8 +177,8 @@ test('keeps rotated and masked gradients aligned with a scaled clip', async (t) 
 	// SVG, projected, video and scrolled backgrounds retain their local
 	// geometry while following the same snapped ancestor clip.
 	// Also compare a non-clipping scale around a mask (39), a scrolled
-	// clip (41), and inverse child zoom with and without an outer clip (45, 43).
-	for (const frame of [27, 29, 31, 33, 35, 37, 39, 41, 43, 45]) {
+	// clip (41), and inverse zoom on the clip (43), scaled wrapper (45) or plain wrapper (47).
+	for (const frame of [27, 29, 31, 33, 35, 37, 39, 41, 43, 45, 47]) {
 		expect
 			.soft(
 				(
@@ -267,6 +267,16 @@ test('keeps the child at the scaled padding edge with fractional device borders'
 		// Chromium retains 3.5 CSS pixels at DPR 2 and floors to 3 at DPR 1.
 		const borderWidth = parseFloat(getComputedStyle(panel).borderLeftWidth);
 		expect(position(fill, 0)).toEqual(position(panel, borderWidth));
+
+		panel.style.borderWidth = '4px';
+		transformStyleCache.delete(panel);
+		// The inner scaled box preserves its padding edge even without clipping.
+		const inner = document.createElement('div');
+		inner.style.cssText =
+			'position:absolute;left:6px;top:8px;width:96px;height:80px;box-sizing:border-box;transform:scale(1.25);transform-origin:0 0;border:3.5px solid blue';
+		panel.append(inner);
+		inner.append(fill);
+		expect(position(fill, 0)).toEqual(position(inner, borderWidth));
 	} finally {
 		root.remove();
 	}
