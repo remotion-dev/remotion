@@ -94,6 +94,20 @@ const hasStackingAnimation = (element: Element, style: CSSStyleDeclaration) =>
 					'offsetPath' in keyframe)),
 	);
 
+const zIndexApplies = (element: Element, style: CSSStyleDeclaration) =>
+	style.position !== 'static' || isFlexOrGridContainer(element.parentElement);
+
+export const hasStackingHintOrAnimation = (
+	element: Element,
+	style: CSSStyleDeclaration,
+) =>
+	hasStackingAnimation(element, style) ||
+	style.willChange.split(',').some((value) => {
+		const property = value.trim();
+		if (property === 'z-index') return zIndexApplies(element, style);
+		return willChangeStackingContextProperties.has(property);
+	});
+
 // https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_positioned_layout/Stacking_context#features_creating_stacking_contexts
 // Every stacking context is an isolated group for mix-blend-mode.
 export const createsStackingContext = (element: Element) => {
@@ -103,9 +117,7 @@ export const createsStackingContext = (element: Element) => {
 	// the ancestor's stacking context even if these properties are specified.
 	if (style.display === 'contents') return false;
 
-	const zIndexApplies = () =>
-		style.position !== 'static' || isFlexOrGridContainer(element.parentElement);
-	if (style.zIndex !== 'auto' && zIndexApplies()) return true;
+	if (style.zIndex !== 'auto' && zIndexApplies(element, style)) return true;
 	return (
 		style.position === 'fixed' ||
 		style.position === 'sticky' ||
@@ -131,12 +143,7 @@ export const createsStackingContext = (element: Element) => {
 			/\b(paint|layout|strict|content)\b/.test(style.contain)) &&
 			canContainPaint(element, style.display)) ||
 		style.mixBlendMode !== 'normal' ||
-		hasStackingAnimation(element, style) ||
-		style.willChange.split(',').some((value) => {
-			const property = value.trim();
-			if (property === 'z-index') return zIndexApplies();
-			return willChangeStackingContextProperties.has(property);
-		})
+		hasStackingHintOrAnimation(element, style)
 	);
 };
 
