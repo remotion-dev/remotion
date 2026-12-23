@@ -438,12 +438,22 @@ export const drawTextWithSvg = async ({
 		offset === undefined
 			? position
 			: Math.round(Math.round((position - offset) * 60) / 60) + offset;
+	// CSSOM can serialize 32.390625px as 32.3906px, losing a layout unit
+	// when the SVG is parsed again. Custom properties keep the original
+	// number tokens through serialization, including at a soft wrap.
+	const size = (axis: 'width' | 'height') => {
+		const value = rect[axis] + 'px';
+		if (Number.isInteger(rect[axis])) return value;
+		carrier.style.setProperty('--remotion-text-' + axis, value);
+		return 'var(--remotion-text-' + axis + ')';
+	};
+
 	Object.assign(outer.style, {
 		position: 'absolute',
 		left: origin(rect.left, snapTranslation?.dx) - parentRect.x - left + 'px',
 		top: origin(rect.top, snapTranslation?.dy) - parentRect.y - top + 'px',
-		width: rect.width + 'px',
-		height: rect.height + 'px',
+		width: size('width'),
+		height: size('height'),
 	});
 	if (outer !== textBlock) {
 		textBlock.style.width = outer.style.width;

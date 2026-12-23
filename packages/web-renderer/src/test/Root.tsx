@@ -398,7 +398,7 @@ import {
 } from './fixtures/text/justified-cjk-captions';
 import {letterSpacing} from './fixtures/text/letter-spacing';
 import {paragraphs} from './fixtures/text/paragraphs';
-import {textFixture} from './fixtures/text/text';
+import {rtlPunctuation, textFixture} from './fixtures/text/text';
 import {
 	textDecoration,
 	textDecorationStyles,
@@ -747,6 +747,7 @@ export const Root: React.FC = () => {
 			</Folder>
 			<Folder name="Text">
 				<Composition {...textFixture} />
+				<Composition {...rtlPunctuation} />
 				<Composition {...paragraphs} />
 				<Composition {...blurredCaption} />
 				<Composition {...cjkCaptions} />
