@@ -17,7 +17,8 @@ test.afterEach(async () => {
 	await stopStudio();
 });
 
-test('a preset for the easings of two layers, with the playhead inside them', async ({
+test('a preset for the easings of two layers, and copied keyframes and easings, with the playhead inside them', async ({
+	context,
 	page,
 }) => {
 	test.setTimeout(120_000);
@@ -51,21 +52,79 @@ test('a preset for the easings of two layers, with the playhead inside them', as
 						easing: [Easing.bezier(0.42, 0, 1, 1)]
 					})
 				}}`;
-	await expect
-		.poll(() => fs.readFileSync(effectKeyframeE2eFile, 'utf-8'))
-		.toBe(
-			original
-				.replace(
-					"\tuseCurrentFrame,\n} from 'remotion';",
-					"\tuseCurrentFrame,\n\tEasing,\n} from 'remotion';",
-				)
-				.replace(
-					"style={{rotate: interpolate(frame, [0, 30], ['0deg', '90deg'])}}",
-					withEaseIn('rotate', "['0deg', '90deg']"),
-				)
-				.replace(
-					'style={{opacity: interpolate(frame, [0, 30], [0, 1])}}',
-					withEaseIn('opacity', '[0, 1]'),
-				),
+	const expectSource = (source: string) =>
+		expect
+			.poll(() => fs.readFileSync(effectKeyframeE2eFile, 'utf-8'))
+			.toBe(source);
+	const rotated = original
+		.replace(
+			"\tuseCurrentFrame,\n} from 'remotion';",
+			"\tuseCurrentFrame,\n\tEasing,\n} from 'remotion';",
+		)
+		.replace(
+			"style={{rotate: interpolate(frame, [0, 30], ['0deg', '90deg'])}}",
+			withEaseIn('rotate', "['0deg', '90deg']"),
 		);
+	await expectSource(
+		rotated.replace(
+			'style={{opacity: interpolate(frame, [0, 30], [0, 1])}}',
+			withEaseIn('opacity', '[0, 1]'),
+		),
+	);
+
+	await context.grantPermissions(['clipboard-read', 'clipboard-write'], {
+		origin: STUDIO_URL,
+	});
+	const copy = async (text: string) => {
+		await page.keyboard.press('ControlOrMeta+c');
+		await expect
+			.poll(() => page.evaluate(() => navigator.clipboard.readText()))
+			.toBe(text);
+	};
+
+	await lines.last().click();
+	await copy(
+		'{"type":"easing","version":1,"remotionClipboard":"easing","easing":{"type":"bezier","x1":0.42,"y1":0,"x2":1,"y2":1}}',
+	);
+	await page.keyboard.press('ControlOrMeta+z');
+	await expectSource(original);
+	await lines.first().click();
+	await page.keyboard.press('ControlOrMeta+v');
+	await expectSource(rotated);
+
+	const keyframe = (frame: number) =>
+		timeline
+			.getByRole('button', {
+				name: `Select keyframe at frame ${frame}`,
+				exact: true,
+			})
+			.last();
+	await keyframe(0).click();
+	await keyframe(30).click({modifiers: ['ControlOrMeta']});
+	await copy(
+		'{"type":"keyframe","version":1,"remotionClipboard":"keyframe","fieldType":"number","field":{"type":"sequence","fieldKey":"style.opacity"},"keyframes":[{"frameOffset":0,"value":0},{"frameOffset":30,"value":1}],"easing":[{"type":"linear"}]}',
+	);
+	await timeline
+		.locator('[data-timeline-marquee-item][aria-label="Copy rotation target"]')
+		.click();
+	await page.keyboard.press('ControlOrMeta+v');
+	await expectSource(
+		rotated.replace(
+			'<AbsoluteFill name="Copy rotation target" style={{rotate: \'0deg\'}} />',
+			`<AbsoluteFill
+				name="Copy rotation target"
+				style={{
+					rotate: '0deg',
+					opacity: interpolate(frame, [15, 45], [0, 1], {
+						extrapolateLeft: 'clamp',
+						extrapolateRight: 'clamp'
+					})
+				}}
+			/>`,
+		),
+	);
+	await page.keyboard.press('ControlOrMeta+z');
+	await expectSource(rotated);
+	await page.keyboard.press('ControlOrMeta+z');
+	await expectSource(original);
 });

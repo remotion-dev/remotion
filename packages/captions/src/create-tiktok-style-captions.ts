@@ -1,5 +1,7 @@
 import type {Caption} from './caption';
 
+const hanOrKana = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
+
 export type TikTokToken = {
 	text: string;
 	fromMs: number;
@@ -35,6 +37,39 @@ export const createTikTokStyleCaptions = ({
 	let currentFrom = 0;
 	let currentTo = 0;
 
+	const wordStarts = new Set<number>();
+	if (
+		typeof Intl !== 'undefined' &&
+		typeof Intl.Segmenter === 'function' &&
+		captions.some(({text}) => hanOrKana.test(text))
+	) {
+		const transcript = captions
+			.map(({text, pageBreakAfter}) => (pageBreakAfter ? text + '\n' : text))
+			.join('');
+		const locale = /[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(transcript)
+			? 'ja'
+			: 'zh';
+		const segmenter = new Intl.Segmenter(locale, {granularity: 'word'});
+		let previousWordHasHanOrKana = false;
+		for (const {segment, index, isWordLike} of segmenter.segment(transcript)) {
+			if (!isWordLike) {
+				continue;
+			}
+
+			const hasHanOrKana = hanOrKana.test(segment);
+			if (hasHanOrKana || previousWordHasHanOrKana) {
+				let start = index;
+				while (start > 0 && /[\p{Ps}\p{Pi}]/u.test(transcript[start - 1])) {
+					start--;
+				}
+
+				wordStarts.add(start);
+			}
+
+			previousWordHasHanOrKana = hasHanOrKana;
+		}
+	}
+
 	const add = () => {
 		const text = currentText.endsWith('\n')
 			? currentText.slice(0, -1)
@@ -52,8 +87,13 @@ export const createTikTokStyleCaptions = ({
 		}
 	};
 
+	let offset = 0;
 	captions.forEach((item, index) => {
 		const {text} = item;
+		const startsWord =
+			text.startsWith(' ') || (text !== '' && wordStarts.has(offset));
+		offset += text.length + (item.pageBreakAfter ? 1 : 0);
+
 		const exceedsDuration =
 			currentTo - currentFrom > combineTokensWithinMilliseconds;
 		// A pause between the previous caption and this one
@@ -62,8 +102,7 @@ export const createTikTokStyleCaptions = ({
 			currentText !== '' &&
 			item.startMs - currentTo >= breakOnSilenceAfterMilliseconds;
 
-		// If text starts with a space, push the currentText (if it exists) and start a new one
-		if (text.startsWith(' ') && (exceedsDuration || shouldBreakOnSilence)) {
+		if (startsWord && (exceedsDuration || shouldBreakOnSilence)) {
 			if (currentText !== '') {
 				add();
 			}

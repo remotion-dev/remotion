@@ -312,7 +312,7 @@ const innerSetPropsAndEnv = async ({
 	// should not be bumped for every generated HTML change. Keep it synchronized
 	// with window.siteVersion in packages/studio-shared/src/studio-html.ts by
 	// incrementing both values.
-	const requiredVersion: typeof window.siteVersion = '12';
+	const requiredVersion: typeof window.siteVersion = '13';
 
 	if (siteVersion !== requiredVersion) {
 		throw new Error(

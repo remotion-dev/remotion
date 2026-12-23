@@ -47,6 +47,19 @@ export const createBrowserHmrAssetManager = ({
 
 	const updateAssets = (newAssets: BrowserHmrAsset[]) => {
 		generation++;
+		// A resolved script that is no longer connected can be retired on
+		// the same schedule as the previous build. Keep queued scripts alive.
+		for (const [key, asset] of assets) {
+			if (
+				asset.generation + 1 >= generation ||
+				!asset.script ||
+				asset.script.isConnected
+			)
+				continue;
+			if (asset.objectUrl) revokeObjectUrl(asset.objectUrl);
+			assets.delete(key);
+		}
+
 		for (const asset of newAssets) {
 			const name = getAssetName(asset.name);
 			const previous = assets.get(name);
@@ -80,10 +93,15 @@ export const createBrowserHmrAssetManager = ({
 				if (script?.isConnected) loading.push(waitForScript(script));
 			}
 
-			if (loading.length) {
-				await Promise.all(loading);
-				if (assets.get(getAssetName(name)) !== asset) return undefined;
-			}
+			// Answer on a later task even when the previous script is already
+			// detached. Its load handler runs after the current microtasks.
+			await Promise.all([
+				...loading,
+				new Promise<void>((resolve) => {
+					setTimeout(resolve);
+				}),
+			]);
+			if (assets.get(getAssetName(name)) !== asset) return undefined;
 
 			// New builds can arrive while earlier updates are still queued.
 			// Only retire builds the runtime has already consumed.

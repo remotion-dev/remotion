@@ -9,7 +9,7 @@ import {
 	getOutputRoute,
 	getRenderJobOutputPath,
 } from '../../helpers/output-path';
-import {pushUrl} from '../../helpers/url-state';
+import {getRoute, pushUrl, settingsRoute} from '../../helpers/url-state';
 import {EXPLORER_CONTENT_PADDING_LEFT, Row, Spacing} from '../layout';
 import type {ClientRenderJob} from './client-side-render-types';
 import {isRestoredClientJob} from './client-side-render-types';
@@ -131,6 +131,10 @@ export const RenderQueueItem: React.FC<{
 		}
 
 		if (clientBlobInfo) {
+			if (getRoute() === settingsRoute) {
+				pushUrl('/');
+			}
+
 			setCanvasContent((c: CanvasContent | null): CanvasContent => {
 				if (
 					c?.type === 'output-blob' &&

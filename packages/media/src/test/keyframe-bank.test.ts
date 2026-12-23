@@ -134,3 +134,49 @@ test('uses next sample timestamp instead of reported duration while rendering', 
 
 	bank.prepareForDeletion('error', 'test');
 });
+
+test.each(['recover', 'end', 'throw'] as const)(
+	'retries a failed decoder once and requires progress (%s)',
+	async (outcome) => {
+		const error = new DOMException('first decoder failed', 'EncodingError');
+		const starts: (number | undefined)[] = [];
+		const bank = await makeKeyframeBank({
+			logLevel: 'error',
+			src: 'retry.mp4',
+			timeResolution: 1000,
+			initialTimestampRequest: 0,
+			videoSampleSink: {
+				getSample() {
+					return Promise.reject(new Error('Not implemented'));
+				},
+				async *samplesAtTimestamps() {
+					yield* [];
+				},
+				async *samples(start) {
+					starts.push(start);
+					yield makeSample({timestamp: 0.5, duration: 0.5});
+					if (starts.length === 1) throw error;
+					if (outcome === 'throw')
+						throw new DOMException('second decoder failed', 'EncodingError');
+					if (outcome === 'recover')
+						yield makeSample({timestamp: 1, duration: 0.5});
+				},
+			},
+		});
+		try {
+			const read = () => bank.getFrameFromTimestamp(1, 30);
+			if (outcome === 'recover') {
+				expect((await read())?.timestamp).toBe(1);
+			} else {
+				// A later read must not turn the failed iterator's EOF into a stale frame.
+				await expect(read()).rejects.toBe(error);
+				await expect(read()).rejects.toBe(error);
+			}
+
+			expect(starts).toHaveLength(2);
+			expect(starts[1]).toBe(0.5);
+		} finally {
+			bank.prepareForDeletion('error', 'test');
+		}
+	},
+);

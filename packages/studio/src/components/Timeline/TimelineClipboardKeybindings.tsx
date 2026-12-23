@@ -1,31 +1,17 @@
-import {
-	EditorInternals,
-	getTimelineCopy,
-	getTimelineCut,
-	getTimelinePaste,
-} from '@remotion/sdk';
-import {
-	parseKeyframeClipboardDataResult,
-	parseEasingClipboardDataResult,
-	type EasingClipboardData,
-	type KeyframeClipboardData,
-} from '@remotion/studio-shared';
+import {getTimelineCopy, getTimelineCut, getTimelinePaste} from '@remotion/sdk';
 import type React from 'react';
 import {memo, useContext, useEffect} from 'react';
 import {unstable_batchedUpdates} from 'react-dom';
-import {Internals, type PropStatuses} from 'remotion';
+import {Internals} from 'remotion';
 import {canUseEffectOperations} from '../../helpers/browser-studio-operations';
 import {useTimelineCalculator} from '../../helpers/calculate-timeline';
 import {StudioServerConnectionCtx} from '../../helpers/client-id';
 import {hasClipboardFigmaPayload} from '../../helpers/clipboard-figma';
 import {hasClipboardImage} from '../../helpers/clipboard-images';
 import {hasClipboardSvgMarkup} from '../../helpers/clipboard-svg';
-import {copyText} from '../../helpers/copy-text';
-import type {EditorLayer} from '../../helpers/get-timeline-sequence-sort-key';
-import {
-	getClipboardSourceStatus,
-	projectEffectPropStatuses,
-} from '../../helpers/optimistic-effect-projection';
+import {copyText, copyWithExecCommand} from '../../helpers/copy-text';
+import {getClipboardSourceStatus} from '../../helpers/optimistic-effect-projection';
+import {getStudioKeyboardShortcuts} from '../../helpers/studio-runtime-config';
 import {
 	areKeyboardShortcutsDisabled,
 	useKeybinding,
@@ -37,24 +23,15 @@ import {showNotification} from '../Notifications/NotificationCenter';
 import {OverrideIdToNodePathMappingsRefContext} from '../SequencePropsSubscriptionProvider';
 import {useDeleteKeyframes} from './call-delete-keyframe';
 import {callPasteKeyframes} from './call-paste-keyframes';
+import {callBatchUpdateKeyframeSettings} from './call-update-keyframe-settings';
 import {
 	getClipboardErrorText,
 	getCopyReasonText,
 	getCutReasonText,
 	getPasteReasonText,
-	statusUnknownMessage,
 } from './clipboard-texts';
 import {deleteSelectedTimelineItems} from './delete-selected-timeline-item';
-import {
-	cutToClipboard,
-	isWritingCut,
-	waitForPendingCut,
-} from './effects-clipboard';
 import {getCurrentFrame} from './imperative-state';
-import {
-	getKeyframeClipboardDataFromSelections,
-	getPasteKeyframeTarget,
-} from './keyframe-clipboard';
 import {saveMultipleEffectProps} from './save-effect-prop';
 import {
 	saveSequenceProps,
@@ -65,58 +42,21 @@ import {
 	useCurrentTimelineSelectionStateAsRef,
 	useTimelineSelectionCanSelect,
 } from './TimelineSelection';
-import {
-	getEasingSelections,
-	getTimelineEasingValueForSelection,
-	getSelectedEasingUpdates,
-	isSelectedEasingSegmentGone,
-	updateSelectedTimelineEasings,
-	type EasingSelection,
-} from './update-selected-easing';
 import {useClampSequenceTimingValue} from './use-clamp-sequence-timing-value';
 import {usePlaybackRatePreview} from './use-playback-rate-preview';
 import {useSequencePropPreview} from './use-sequence-prop-preview';
 
-const {isStatusUnknown, withCurrentSourceKeys} = EditorInternals;
-
 const copiedTexts = {
+	easing: 'Copied easing to clipboard',
 	'layer-prop': 'Copied property value',
 	'effect-prop': 'Copied effect prop to clipboard',
-};
-
-const makeClipboardText = (
-	payload: EasingClipboardData | KeyframeClipboardData,
-) => JSON.stringify(payload);
-
-export const getEasingClipboardDataFromSelection = ({
-	selection,
-	tracks,
-	propStatuses,
-}: {
-	selection: EasingSelection;
-	tracks: readonly EditorLayer[];
-	propStatuses: PropStatuses;
-}): EasingClipboardData | null => {
-	const easing = getTimelineEasingValueForSelection({
-		selection,
-		tracks,
-		propStatuses,
-	});
-	if (easing === null) {
-		return null;
-	}
-
-	return {
-		type: 'easing',
-		version: 1,
-		remotionClipboard: 'easing',
-		easing,
-	};
 };
 
 const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 	const calculateTimeline = useTimelineCalculator();
 	const keybindings = useKeybinding();
+	const cutShortcut = getStudioKeyboardShortcuts()?.cutEffects;
+	const shortcutsDisabled = areKeyboardShortcutsDisabled();
 	const {previewServerState} = useContext(StudioServerConnectionCtx);
 	const canSelect = useTimelineSelectionCanSelect();
 	const currentSelection = useCurrentTimelineSelectionStateAsRef();
@@ -144,7 +84,11 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 	const {take: takePlaybackRatePreview} = usePlaybackRatePreview();
 
 	useEffect(() => {
-		if (!canSelect || previewServerState.type !== 'connected') {
+		if (
+			!canSelect ||
+			shortcutsDisabled ||
+			previewServerState.type !== 'connected'
+		) {
 			return;
 		}
 
@@ -155,128 +99,35 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 			action: 'copyEffectsAndValues',
 			callback: (e) => {
 				const propStatuses = propStatusesRef.current;
-				const sequences = sequencesRef.current;
-				const overrideIdToNodePathMappings =
-					overrideIdToNodePathMappingsRef.current;
-				const {tracks} = calculateTimeline({
-					sequences,
-					overrideIdsToNodePaths: overrideIdToNodePathMappings,
-				});
-				const selectedItems = withCurrentSourceKeys(
-					currentSelection.current.selectedItems,
-					tracks,
-				);
-				if (selectedItems.length === 0) {
-					return;
-				}
-
-				const keyframeSelections = selectedItems.filter(
-					(selection) => selection.type === 'keyframe',
-				);
-				if (keyframeSelections.length > 0) {
-					e.preventDefault();
-					if (
-						selectedItems.some(
-							(selection) =>
-								selection.type !== 'keyframe' && selection.type !== 'easing',
-						)
-					) {
-						showNotification('Select only keyframes and easings to copy', 3000);
-						return;
-					}
-
-					const payload = getKeyframeClipboardDataFromSelections({
-						selections: selectedItems,
-						tracks,
-						propStatuses,
-					});
-					if (payload === null) {
-						showNotification(
-							selectedItems.some((item) =>
-								isStatusUnknown(item, propStatuses, projectEffectPropStatuses),
-							)
-								? statusUnknownMessage
-								: 'Select a continuous keyframe range from one property to copy',
-							3000,
-						);
-						return;
-					}
-
-					copyText(makeClipboardText(payload)).catch((err) => {
-						showNotification(
-							`Could not copy keyframe: ${(err as Error).message}`,
-							2000,
-						);
-					});
-					return;
-				}
-
-				const easingSelections = getEasingSelections(selectedItems);
-				if (easingSelections.length > 0) {
-					e.preventDefault();
-					if (
-						easingSelections.length !== 1 ||
-						easingSelections.length !== selectedItems.length
-					) {
-						showNotification('Select one easing to copy', 3000);
-						return;
-					}
-
-					const payload = getEasingClipboardDataFromSelection({
-						selection: easingSelections[0],
-						tracks,
-						propStatuses,
-					});
-					if (payload === null) {
-						if (
-							isSelectedEasingSegmentGone({
-								selection: easingSelections[0],
-								tracks,
-								propStatuses,
-							})
-						) {
-							return;
-						}
-
-						showNotification(
-							'Cannot copy easing because it cannot be read',
-							3000,
-						);
-						return;
-					}
-
-					copyText(makeClipboardText(payload))
-						.then(() => {
-							showNotification('Copied easing to clipboard', 1000);
-						})
-						.catch((err) => {
-							showNotification(
-								`Could not copy easing: ${(err as Error).message}`,
-								2000,
-							);
-						});
-					return;
-				}
-
 				const copied = getTimelineCopy({
-					selectedItems,
-					layers: tracks,
+					selectedItems: currentSelection.current.selectedItems,
+					layers: calculateTimeline({
+						sequences: sequencesRef.current,
+						overrideIdsToNodePaths: overrideIdToNodePathMappingsRef.current,
+					}).tracks,
 					getSourceStatus: (options) =>
 						getClipboardSourceStatus({...options, propStatuses}),
 				});
+				if (copied.type === null) {
+					return;
+				}
+
+				e.preventDefault();
 				if (!copied.canCopy) {
 					const reason = getCopyReasonText(copied);
 					if (reason !== null) {
-						e.preventDefault();
 						showNotification(reason, 3000);
 					}
 
 					return;
 				}
 
-				e.preventDefault();
 				copyText(copied.text)
 					.then(() => {
+						if (copied.type === 'keyframes') {
+							return;
+						}
+
 						showNotification(
 							copied.type === 'effects'
 								? copied.effectCount === 1
@@ -295,226 +146,117 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 			keepRegisteredWhenNotHighestContext: false,
 		});
 
-		const cut = keybindings.registerKeybinding({
-			event: 'keydown',
-			action: 'cutEffects',
-			callback: (e) => {
-				const propStatuses = propStatusesRef.current;
-				const cutEffects = getTimelineCut({
-					selectedItems: currentSelection.current.selectedItems,
-					layers: calculateTimeline({
-						sequences: sequencesRef.current,
-						overrideIdsToNodePaths: overrideIdToNodePathMappingsRef.current,
-					}).tracks,
-					getSourceStatus: (options) =>
-						getClipboardSourceStatus({...options, propStatuses}),
-				});
-				if (!cutEffects.canCut) {
-					const reason = getCutReasonText(cutEffects);
-					if (reason !== null) {
-						e.preventDefault();
-						if (!isWritingCut()) {
-							showNotification(reason, 3000);
-						}
-					}
-
-					return;
-				}
-
-				e.preventDefault();
-				cutToClipboard({
-					cut: cutEffects,
-					selectedItems: currentSelection.current.selectedItems,
-					deleteItems: () =>
-						deleteSelectedTimelineItems({
-							currentSelection,
-							selections: cutEffects.selectedItems,
-							tracks: calculateTimeline({
-								sequences: sequencesRef.current,
-								overrideIdsToNodePaths: overrideIdToNodePathMappingsRef.current,
-							}).tracks,
-							deleteKeyframes,
-							clientId,
-							confirm,
-							propStatuses,
-							timelinePosition: getCurrentFrame(),
-						}),
-				});
-			},
-			preventDefault: false,
-			triggerIfInputFieldFocused: false,
-			keepRegisteredWhenNotHighestContext: false,
-		});
-
-		const handlePaste = (e: ClipboardEvent) => {
+		const shouldIgnoreClipboardEvent = () => {
 			const {activeElement} = document;
-			if (
+			return (
 				getActiveStudioDialog() !== null ||
 				activeElement instanceof HTMLInputElement ||
-				activeElement instanceof HTMLTextAreaElement
-			) {
+				activeElement instanceof HTMLTextAreaElement ||
+				(activeElement instanceof HTMLElement &&
+					activeElement.isContentEditable)
+			);
+		};
+
+		const handleCut = (e: ClipboardEvent | KeyboardEvent) => {
+			if (!e.isTrusted || e.defaultPrevented || shouldIgnoreClipboardEvent()) {
 				return;
 			}
 
+			const propStatuses = propStatusesRef.current;
+			const {tracks} = calculateTimeline({
+				sequences: sequencesRef.current,
+				overrideIdsToNodePaths: overrideIdToNodePathMappingsRef.current,
+			});
+			const cut = getTimelineCut({
+				selectedItems: currentSelection.current.selectedItems,
+				layers: tracks,
+				getSourceStatus: (options) =>
+					getClipboardSourceStatus({...options, propStatuses}),
+			});
+			if (!cut.canCut) {
+				const reason = getCutReasonText(cut);
+				if (reason !== null) {
+					e.preventDefault();
+					showNotification(reason, 3000);
+				}
+
+				return;
+			}
+
+			e.preventDefault();
+			const onError = (err: unknown) =>
+				showNotification(getClipboardErrorText('cut', err), 2000);
+			try {
+				if ('clipboardData' in e) {
+					if (!e.clipboardData) {
+						return;
+					}
+
+					e.clipboardData.setData('text/plain', cut.text);
+					e.clipboardData.setData('text/html', cut.html);
+				} else {
+					// A remapped shortcut does not trigger the browser's cut event.
+					copyWithExecCommand(cut);
+				}
+
+				deleteSelectedTimelineItems({
+					currentSelection,
+					selections: cut.selectedItems,
+					tracks,
+					deleteKeyframes,
+					clientId,
+					confirm,
+					propStatuses,
+					timelinePosition: getCurrentFrame(),
+				})?.catch(onError);
+			} catch (err) {
+				onError(err);
+			}
+		};
+
+		const customCut = cutShortcut
+			? keybindings.registerKeybinding({
+					event: 'keydown',
+					action: 'cutEffects',
+					callback: handleCut,
+					preventDefault: false,
+					triggerIfInputFieldFocused: false,
+					keepRegisteredWhenNotHighestContext: false,
+				})
+			: null;
+
+		const handlePaste = (e: ClipboardEvent) => {
+			const {selectedItems} = currentSelection.current;
 			if (
-				currentSelection.current.selectedItems.length === 0 ||
+				shouldIgnoreClipboardEvent() ||
+				selectedItems.length === 0 ||
 				e.clipboardData === null ||
-				// A paste during a cut pastes the cut, not the old clipboard content.
-				(!isWritingCut() &&
-					(hasClipboardFigmaPayload(e.clipboardData) ||
-						hasClipboardImage(e.clipboardData) ||
-						hasClipboardSvgMarkup(e.clipboardData)))
+				hasClipboardFigmaPayload(e.clipboardData) ||
+				hasClipboardImage(e.clipboardData) ||
+				hasClipboardSvgMarkup(e.clipboardData)
 			) {
 				return;
 			}
 
 			e.preventDefault();
-			waitForPendingCut({
-				clipboard: {
-					text: e.clipboardData.getData('text/plain'),
-					html: e.clipboardData.getData('text/html'),
-				},
-				selectedItems: currentSelection.current.selectedItems,
-				getSelectedItems: () => currentSelection.current.selectedItems,
-			})
-				.then(({clipboard: {text, html}, selectedItems: itemsToPasteOnto}) => {
-					const propStatuses = propStatusesRef.current;
-					const sequences = sequencesRef.current;
-					const overrideIdToNodePathMappings =
-						overrideIdToNodePathMappingsRef.current;
-					const {tracks} = calculateTimeline({
-						sequences,
-						overrideIdsToNodePaths: overrideIdToNodePathMappings,
-					});
-					const selectedItems = withCurrentSourceKeys(itemsToPasteOnto, tracks);
-					const timelinePosition = getCurrentFrame();
-					const keyframeResult = parseKeyframeClipboardDataResult(text);
-					if (keyframeResult.status !== 'invalid') {
-						if (keyframeResult.status === 'unsupported-version') {
-							showNotification(
-								'Cannot paste keyframe copied from a different Remotion Studio version',
-								4000,
-							);
-							return;
-						}
-
-						const keyframeTarget = getPasteKeyframeTarget({
-							selectedItems,
-							payload: keyframeResult.data,
-							timelinePosition,
-							tracks,
-							propStatuses,
-						});
-						if (keyframeTarget.type !== 'valid') {
-							switch (keyframeTarget.type) {
-								case 'none':
-									showNotification(
-										'Select a property or keyframe to paste onto',
-										3000,
-									);
-									return;
-								case 'multiple':
-									showNotification(
-										'Select one property or keyframe to paste onto',
-										3000,
-									);
-									return;
-								case 'status-unknown':
-									showNotification(statusUnknownMessage, 3000);
-									return;
-								case 'uncopyable':
-									showNotification(
-										'Cannot paste onto a property that cannot be updated',
-										3000,
-									);
-									return;
-								case 'incompatible':
-									showNotification(
-										'The copied keyframe is not compatible with this property',
-										3000,
-									);
-									return;
-								default:
-									throw new Error(
-										`Unexpected paste target: ${keyframeTarget satisfies never}`,
-									);
-							}
-						}
-
-						return callPasteKeyframes({
-							target: keyframeTarget,
-							setters,
-							getSnapshot,
-							sequences,
-							overrideIdsToNodePaths: overrideIdToNodePathMappings,
-							clientId,
-						});
-					}
-
-					const easingResult = parseEasingClipboardDataResult(text);
-					if (easingResult.status !== 'invalid') {
-						e.preventDefault();
-						if (easingResult.status === 'unsupported-version') {
-							showNotification(
-								'Cannot paste easing copied from a different Remotion Studio version',
-								4000,
-							);
-							return;
-						}
-
-						const easingSelections = getEasingSelections(selectedItems);
-						if (
-							easingSelections.length === 0 ||
-							easingSelections.length !== selectedItems.length
-						) {
-							showNotification('Select an easing to paste onto', 3000);
-							return;
-						}
-
-						const updatePromise = updateSelectedTimelineEasings({
-							updates: getSelectedEasingUpdates({
-								selections: easingSelections,
-								tracks,
-								propStatuses,
-							}),
-							setters,
-							getSnapshot,
-							clientId,
-							easing: easingResult.data.easing,
-						});
-
-						if (updatePromise === null) {
-							if (
-								easingSelections.every((selection) =>
-									isSelectedEasingSegmentGone({
-										selection,
-										tracks,
-										propStatuses,
-									}),
-								)
-							) {
-								return;
-							}
-
-							showNotification(
-								'Cannot paste onto an easing that cannot be updated',
-								3000,
-							);
-							return;
-						}
-
-						return updatePromise.catch((err) => {
-							showNotification(
-								`Could not paste easing: ${(err as Error).message}`,
-								3000,
-							);
-						});
-					}
-
+			const text = e.clipboardData.getData('text/plain');
+			const html = e.clipboardData.getData('text/html');
+			const propStatuses = propStatusesRef.current;
+			const sequences = sequencesRef.current;
+			const overrideIdToNodePathMappings =
+				overrideIdToNodePathMappingsRef.current;
+			const {tracks} = calculateTimeline({
+				sequences,
+				overrideIdsToNodePaths: overrideIdToNodePathMappings,
+			});
+			const playheadFrame = getCurrentFrame();
+			Promise.resolve()
+				.then(() => {
 					const paste = getTimelinePaste({
 						text,
 						html,
 						selectedItems,
+						playheadFrame,
 						layers: tracks,
 						getSourceStatus: (options) =>
 							getClipboardSourceStatus({...options, propStatuses}),
@@ -533,6 +275,50 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 						}
 
 						return;
+					}
+
+					if (paste.type === 'keyframes') {
+						return callPasteKeyframes({
+							changes: paste.changes,
+							tracks,
+							setters,
+							getSnapshot,
+							sequences,
+							overrideIdsToNodePaths: overrideIdToNodePathMappings,
+							clientId,
+						});
+					}
+
+					if (paste.type === 'easing') {
+						const updates = paste.changes.map(
+							({nodePathInfo, effectIndex, key, schema, operation}) => {
+								const nodePath = nodePathInfo.sequenceSubscriptionKey;
+								return {
+									fileName: nodePath.absolutePath,
+									nodePath,
+									effectIndex,
+									fieldKey: key,
+									settings: operation,
+									schema,
+								};
+							},
+						);
+						return callBatchUpdateKeyframeSettings({
+							sequenceKeyframes: updates.filter(
+								({effectIndex}) => effectIndex === null,
+							),
+							effectKeyframes: updates.flatMap(({effectIndex, ...update}) =>
+								effectIndex === null ? [] : [{...update, effectIndex}],
+							),
+							setters,
+							getSnapshot,
+							clientId,
+						}).catch((err) => {
+							showNotification(
+								`Could not paste easing: ${(err as Error).message}`,
+								3000,
+							);
+						});
 					}
 
 					if (paste.type === 'layer-prop') {
@@ -732,13 +518,18 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 
 		// Reading ClipboardEvent data avoids the permission prompt caused by
 		// navigator.clipboard.read().
-		if (keybindings.isHighestContext && !areKeyboardShortcutsDisabled()) {
+		if (keybindings.isHighestContext) {
+			if (cutShortcut === undefined) {
+				document.addEventListener('cut', handleCut);
+			}
+
 			document.addEventListener('paste', handlePaste);
 		}
 
 		return () => {
 			copy.unregister();
-			cut.unregister();
+			customCut?.unregister();
+			document.removeEventListener('cut', handleCut);
 			document.removeEventListener('paste', handlePaste);
 		};
 	}, [
@@ -748,6 +539,8 @@ const TimelineClipboardKeybindingsUnmemoized: React.FC = () => {
 		confirm,
 		currentSelection,
 		keybindings,
+		cutShortcut,
+		shortcutsDisabled,
 		overrideIdToNodePathMappingsRef,
 		propStatusesRef,
 		previewServerState,

@@ -23,6 +23,7 @@ import {ShowOutlinesProvider} from './ShowOutlinesProvider';
 import {ShowPixelGridProvider} from './ShowPixelGridProvider';
 import {ShowRulersProvider} from './ShowRulersProvider';
 import {SnappingProvider} from './SnappingProvider';
+import {SettingsNavigationProvider} from './use-open-settings';
 import {ZoomGesturesProvider} from './ZoomGesturesProvider';
 
 export const EditorContexts: React.FC<{
@@ -56,7 +57,9 @@ export const EditorContexts: React.FC<{
 																					<SetTimelineInOutProvider>
 																						<ExpandedTracksProvider>
 																							<AudioLevelsProvider>
-																								{children}
+																								<SettingsNavigationProvider>
+																									{children}
+																								</SettingsNavigationProvider>
 																							</AudioLevelsProvider>
 																						</ExpandedTracksProvider>
 																					</SetTimelineInOutProvider>
