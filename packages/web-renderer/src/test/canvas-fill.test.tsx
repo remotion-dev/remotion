@@ -56,8 +56,21 @@ test.runIf(server.browser === 'chromium')(
 			columns: 2,
 			cases: [
 				...[0, 1, 4, 5, 6, 7].map((frame) => ({composition, frame})),
-				...[0, 1].map((frame) => ({composition: roundedChart, frame})),
+				...[0, 1, 2, 3].map((frame) => ({composition: roundedChart, frame})),
 			],
+		});
+	},
+);
+
+test.runIf(server.browser !== 'chromium')(
+	'aligns fractional canvas fills at the start of a zoom',
+	async () => {
+		await expectNativePixels({
+			columns: 2,
+			cases: (server.browser === 'firefox' ? [2, 3] : [2]).map((frame) => ({
+				composition: roundedChart,
+				frame,
+			})),
 		});
 	},
 );
