@@ -266,11 +266,14 @@ const overlappingCeilings = {
 
 const planeGrid = (
 	id: string,
+	columns: number | null,
 	fixtures: (typeof tiltedCard)[],
-	columns = fixtures.length,
 ) => ({
 	...makeNativeGrid(
-		{columns, cases: fixtures.map((composition) => ({composition, frame: 0}))},
+		{
+			columns: columns ?? fixtures.length,
+			cases: fixtures.map((composition) => ({composition, frame: 0})),
+		},
 		'white',
 	),
 	id,
@@ -292,21 +295,17 @@ const clippedTunnels = [
 	}),
 
 	// Keep each tested edge on the outside of the screenshot.
-	planeGrid(
-		'matrix3d-horizontal-strips',
-		[
-			makeTunnel('matrix3d-strip-top', [960, 540], 400, {
-				depth: 30,
-				ceilingEdge: 'top',
-			}),
-			makeTunnel('matrix3d-strip-bottom', [960, 540], 400, {
-				depth: 30.2,
-				ceilingEdge: 'bottom',
-			}),
-		],
-		1,
-	),
-	planeGrid('matrix3d-vertical-strips', [
+	planeGrid('matrix3d-horizontal-strips', 1, [
+		makeTunnel('matrix3d-strip-top', [960, 540], 400, {
+			depth: 30,
+			ceilingEdge: 'top',
+		}),
+		makeTunnel('matrix3d-strip-bottom', [960, 540], 400, {
+			depth: 30.2,
+			ceilingEdge: 'bottom',
+		}),
+	]),
+	planeGrid('matrix3d-vertical-strips', null, [
 		makeTunnel('matrix3d-strip-left', [540, 960], 400, {
 			depth: 30,
 			ceilingEdge: 'left',
@@ -646,7 +645,7 @@ const cropCard = (
 };
 
 const groups = [
-	planeGrid('nested-and-moving', [
+	planeGrid('nested-and-moving', null, [
 		cropCard(nestedTilt, {x: 112, y: 64, width: 256, height: 240}),
 		cropCard(movingParent, {x: 176, y: 100, width: 256, height: 240}),
 	]),
@@ -675,6 +674,7 @@ const acceleratedGroups = [
 	...clippedTunnels,
 	planeGrid(
 		'matrix3d-visible-strips',
+		null,
 		onScreenStrips.map((strip) =>
 			cropCard(strip, {x: 96, y: 32, width: 64, height: 176}),
 		),
@@ -683,6 +683,7 @@ const acceleratedGroups = [
 const cards = [
 	planeGrid(
 		'tilt-and-translation',
+		null,
 		[compoundTilt, fractionalTilt, ...centeredCards, translatedPerspective].map(
 			(card) => cropCard(card, null),
 		),
