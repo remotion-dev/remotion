@@ -318,7 +318,7 @@ test('runtime hook immediately follows chained insert, property edit, duplicate 
 	expect(view.getByTestId('effects').textContent).toBe('3');
 });
 
-test('instances of one node with different effects keep reconciling after the first one unmounts', () => {
+test('instances of one node with different effects keep reconciling after the first one unmounts and mounts again', () => {
 	OptimisticEffects.getItems(nodePath, [definitions[0]]);
 	const RenderEffects = ({
 		effects,
@@ -379,6 +379,19 @@ test('instances of one node with different effects keep reconciling after the fi
 		</CanUseRemotionHooks>
 	);
 	const view = render(renderInstances(true));
+	expect(view.getByTestId('first').textContent).toBe('1');
+	expect(view.getByTestId('second').textContent).toBe('2');
+	expect(
+		OptimisticEffects.getItems(nodePath, null).map((item) => item.definition),
+	).toEqual([definitions[0]]);
+
+	view.rerender(renderInstances(false));
+	expect(
+		OptimisticEffects.getItems(nodePath, null).map((item) => item.definition),
+	).toEqual([secondEffects[0].definition]);
+
+	// Seeking back mounts the first copy again, which reconciles again although it mounted last.
+	view.rerender(renderInstances(true));
 	expect(view.getByTestId('first').textContent).toBe('1');
 	expect(view.getByTestId('second').textContent).toBe('2');
 	expect(
