@@ -308,6 +308,7 @@ export const groupsRotatedCanvas = (
 		bitmap.transform !== 'none' ||
 		bitmap.opacity !== '1' ||
 		bitmap.filter !== 'none' ||
+		bitmap.backdropFilter !== 'none' ||
 		bitmap.mixBlendMode !== 'normal'
 	)
 		return false;
@@ -330,6 +331,11 @@ export const groupsRotatedCanvas = (
 		paint.opacity === '1' &&
 		paint.transform === 'none' &&
 		paint.filter === 'none' &&
+		// An isolated layer cannot sample the scene behind the card.
+		paint.backdropFilter === 'none' &&
+		!Array.from(overlay.querySelectorAll('*')).some(
+			(child) => getComputedStyle(child).backdropFilter !== 'none',
+		) &&
 		paint.mixBlendMode === 'normal' &&
 		!isColorTransparent(paint.backgroundColor) &&
 		overlay.getClientRects().length > 0

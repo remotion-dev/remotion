@@ -7,7 +7,10 @@ const RotatedBitmap = () => {
 		<div
 			style={{
 				position: 'absolute',
-				inset: -8,
+				left: frame === 2 ? -8.5 : -8,
+				top: frame === 2 ? -8.5 : -8,
+				width: 80,
+				height: 80,
 				overflow: 'hidden',
 				transform: 'rotate(9deg)',
 			}}
@@ -25,7 +28,7 @@ const RotatedBitmap = () => {
 				height={160}
 				style={{position: 'absolute', inset: 0, width: '100%', height: '100%'}}
 			/>
-			{frame === 1 ? (
+			{frame !== 0 ? (
 				<div
 					style={{
 						position: 'absolute',
@@ -45,7 +48,7 @@ export const rotatedBitmap = {
 	id: 'RotatedBitmap',
 	width: 64,
 	height: 64,
-	durationInFrames: 2,
+	durationInFrames: 3,
 	fps: 30,
 	component: RotatedBitmap,
 };

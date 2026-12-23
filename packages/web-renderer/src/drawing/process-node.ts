@@ -559,14 +559,22 @@ export const processNode = async ({
 	}
 
 	const {opacity, computedStyle, precompositing} = transforms;
-	const rotatedClip = groupsRotatedCanvas(element, transforms, scale);
+	const rotatedClip = groupsRotatedCanvas(element, transforms, scale)
+		? transforms.getProjectedFillGeometry(null)
+		: null;
+	const bitmapOffset = rotatedClip
+		? {
+				x: transforms.dimensions.x - rotatedClip.dimensions.x,
+				y: transforms.dimensions.y - rotatedClip.dimensions.y,
+			}
+		: null;
 	if (rotatedClip) {
 		precompositing.needsIsolation = true;
 		precompositing.needsPrecompositing = true;
 	}
 
 	const canvasGeometry = rotatedClip
-		? {...transforms.getProjectedFillGeometry(null), opacityCanvas: null}
+		? {...rotatedClip, opacityCanvas: null}
 		: getCanvasZoom(element, transforms, scale, internalState.zoomedCanvas);
 	const measured = transforms.totalMatrix;
 	const dimensions = canvasGeometry?.dimensions ?? transforms.dimensions;
@@ -1076,6 +1084,20 @@ export const processNode = async ({
 
 		if (!precomposeRect) {
 			throw new Error('Precompose rect not found');
+		}
+
+		if (bitmapOffset) {
+			// Start the capture on the bitmap grid, then undo its layout offset
+			// in local coordinates before applying the rotation.
+			const {x: dx, y: dy} = bitmapOffset;
+			if (dx || dy) {
+				precomposeRect.x -= dx;
+				precomposeRect.y -= dy;
+				precomposeRect = roundToExpandRect(precomposeRect);
+				precomposeRect.x += dx;
+				precomposeRect.y += dy;
+				totalMatrix = totalMatrix.translate(-dx, -dy);
+			}
 		}
 
 		if (precomposeRect.width <= 0 || precomposeRect.height <= 0) {
@@ -1669,7 +1691,7 @@ export const processNode = async ({
 				: null;
 		// A restarted walk cannot see the scaled ancestor. Preserve its
 		// fractional origin so the glyph baseline snaps in layer coordinates.
-		const offset = scaledLayer?.layerOffset;
+		const offset = bitmapOffset ?? scaledLayer?.layerOffset;
 		const layerOriginY = offset
 			? offset.y + internalState.layoutTranslation.y
 			: internalState.textAncestorY;
@@ -1884,6 +1906,7 @@ export const processNode = async ({
 									filter && precompositing.needsSvgClip ? element : null,
 								generatedOpacity,
 								zoomedCanvas: opacityCanvas,
+								rotatedCanvas: rotatedClip ? element.firstElementChild : null,
 								layoutTranslation: {
 									scrollRoot:
 										internalState.layoutTranslation.scrollRoot ?? rootElement,
@@ -2630,7 +2653,10 @@ export const processNode = async ({
 			drawDomElement(
 				element,
 				internalState,
-				snappedCover || snappedCanvas,
+				snappedCover ||
+					snappedCanvas ||
+					(element === internalState.rotatedCanvas &&
+						computedStyle.objectFit !== 'fill'),
 				snappedCanvas ? transforms.dimensions : null,
 				snappedCanvas && transforms.hasCanvasParentZoom(),
 			),

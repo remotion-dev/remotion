@@ -562,7 +562,7 @@ test.runIf(server.browser === 'chromium')(
 test.runIf(server.browser === 'chromium')(
 	'samples a rotated bitmap with and without a painted overlay',
 	async () => {
-		for (const frame of [1, 0])
+		for (const frame of [2, 1, 0])
 			await expectNativePixels({composition: rotatedBitmap, frame, scale: 1});
 	},
 );
