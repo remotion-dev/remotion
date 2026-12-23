@@ -173,9 +173,9 @@ test('keeps rotated and masked gradients aligned with a scaled clip', async (t) 
 		(await compareNativePixels(await render(25), await render(26)))
 			.mismatchedPixels,
 	).toBe(0);
-	// A fractional SVG viewport and a 3D surface retain their local
+	// SVG, projected, video and scrolled backgrounds retain their local
 	// geometry while following the same snapped ancestor clip.
-	for (const frame of [27, 29, 31]) {
+	for (const frame of [27, 29, 31, 33, 35, 37]) {
 		expect
 			.soft(
 				(
@@ -188,6 +188,12 @@ test('keeps rotated and masked gradients aligned with a scaled clip', async (t) 
 			)
 			.toBe(0);
 	}
+
+	// Moving the gradient inside the panel still changes the result.
+	expect(
+		(await compareNativePixels(await render(35), await render(37)))
+			.mismatchedPixels,
+	).toBeGreaterThan(0);
 
 	// The outer clip snaps independently of the child's motion path.
 	const start = await render(21);

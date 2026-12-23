@@ -52,7 +52,36 @@ const Panel = () => {
 									: 'scale(' + [1.25, 1.5, 0.75][phase] + ')',
 						}}
 					>
-						{index >= 29 ? (
+						{index >= 35 ? (
+							<div
+								ref={(node) => {
+									if (!node?.parentElement) return;
+									node.parentElement.scrollTop = 0.5;
+									// On a 2x display this cancels half a CSS pixel. At 1x Chromium rounds to one.
+									node.style.top =
+										(index >= 37 ? -8 : node.parentElement.scrollTop) + 'px';
+								}}
+								style={{
+									position: 'absolute',
+									left: 0,
+									width: 152,
+									height: 140,
+									backgroundImage: 'radial-gradient(#863ce8, teal)',
+								}}
+							/>
+						) : index >= 33 ? (
+							<video
+								muted
+								style={{
+									position: 'absolute',
+									left: 0,
+									top: 0,
+									width: 152,
+									height: 136,
+									backgroundImage: 'radial-gradient(#863ce8, teal)',
+								}}
+							/>
+						) : index >= 29 ? (
 							<div
 								style={{
 									position: 'absolute',
@@ -184,6 +213,6 @@ export const scaledBorder = {
 	width: 320,
 	height: 240,
 	fps: 30,
-	durationInFrames: 33,
+	durationInFrames: 39,
 	component: Panel,
 } as const;

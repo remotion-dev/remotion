@@ -1752,16 +1752,13 @@ export const calculateTransforms = ({
 	const zoomed = (element.currentCSSZoom ?? 1) !== 1;
 	const capturesSurface =
 		needsEffectPrecomposition ||
+		element instanceof HTMLVideoElement ||
 		canvas ||
 		zoomed ||
 		(outerSvg && fractionalSize) ||
 		transforms.some((t) => t.matrices.some((m) => !m.is2D));
 	let scaledClipIndex = -1;
-	if (
-		!textMeasurement &&
-		(element instanceof HTMLElement || outerSvg) &&
-		!(element instanceof HTMLVideoElement)
-	) {
+	if (!textMeasurement && (element instanceof HTMLElement || outerSvg)) {
 		// A captured surface keeps its own local geometry. Only ancestor
 		// clips contribute a displacement to the finished bitmap.
 		// The motion path already positions the descendant. Move it by
@@ -1798,7 +1795,16 @@ export const calculateTransforms = ({
 	}
 
 	const scaledClip = scaledClipIndex >= 0;
-	const alignSurface = (capturesSurface || hasMotionPath) && scaledClip;
+	// Scroll inside the clip belongs to the descendant's local coordinates.
+	// Move it with the clip without rounding its own scroll displacement.
+	const clipElement = scaledClip ? transforms[scaledClipIndex].element : null;
+	const scrollInsideClip =
+		clipElement &&
+		clipElement !== element &&
+		hasFractionalScroll(element, clipElement, 'both');
+	const alignSurface =
+		(capturesSurface || hasMotionPath || Boolean(scrollInsideClip)) &&
+		scaledClip;
 	const snapLayoutOrigin =
 		(scaledClip ||
 			outerSvg ||
@@ -1829,7 +1835,7 @@ export const calculateTransforms = ({
 				t.matrices.every((m) => m.is2D),
 		) &&
 		!hasFractionalScroll(
-			element,
+			scrollInsideClip ? clipElement : element,
 			inheritedTranslation?.scrollRoot ?? rootElement,
 			'both',
 		);
