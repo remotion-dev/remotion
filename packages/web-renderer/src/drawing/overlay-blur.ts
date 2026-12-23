@@ -87,7 +87,6 @@ export const getOverlayBlur = (root: HTMLElement, scale: number) => {
 						...options,
 						enlarged: null,
 						context,
-						replaceSample: null,
 						roundedBox: null,
 						colorState: null,
 						paintCaption: null,

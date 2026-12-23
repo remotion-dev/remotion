@@ -274,7 +274,7 @@ export const getBackdropBlurPlan = ({
 };
 
 type BackdropOptions = {
-	replaceSample: boolean | null;
+	replaceSample?: true;
 	enlarged: boolean | null;
 	roundedBox: DOMRect | null;
 	plane: InternalState['projectedBackdrop'];
