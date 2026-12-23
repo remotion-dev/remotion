@@ -1,7 +1,7 @@
 import {useMemo} from 'react';
 import {AbsoluteFill, Img, useCurrentFrame} from 'remotion';
 
-export const makeImage = (stripes = false) => {
+const makePattern = (stripes: boolean) => {
 	const canvas = document.createElement('canvas');
 	canvas.width = 512;
 	canvas.height = 320;
@@ -23,6 +23,8 @@ export const makeImage = (stripes = false) => {
 	for (let y = 0; y < 320; y += 7) ctx.fillRect(0, y, 512, 2);
 	return canvas.toDataURL();
 };
+
+export const makeImage = () => makePattern(false);
 
 const fractional = {left: 16.375, top: 16.625, width: 159.75, height: 119.75};
 export const magnifiedCrops = [
@@ -105,16 +107,17 @@ export const ImageDownscale = ({
 	readonly magnified: boolean | null;
 }) => {
 	const frame = useCurrentFrame();
-	const faded = frame === 42;
-	const src = useMemo(() => source ?? makeImage(faded), [source, faded]);
+	const faded = frame === 42 || frame === 43;
+	const src = useMemo(() => source ?? makePattern(faded), [source, faded]);
 	if (faded) {
+		const offset = frame === 42 ? 18 : 18.4;
 		return (
 			<AbsoluteFill style={{backgroundColor: 'black'}}>
 				<div
 					style={{
 						position: 'absolute',
-						left: 18,
-						top: 18,
+						left: offset,
+						top: offset,
 						width: 64,
 						height: 64,
 						transform: 'scale(1.5)',
@@ -211,5 +214,5 @@ export const imageDownscale = {
 	height: 152,
 	fps: 30,
 	durationInFrames:
-		cases.length + transformed.length + fractionalCovers.length + 1,
+		cases.length + transformed.length + fractionalCovers.length + 2,
 } as const;

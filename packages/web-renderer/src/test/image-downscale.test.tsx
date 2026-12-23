@@ -579,23 +579,29 @@ test('bounds scratch allocations for magnified responsive crops', async (t) => {
 	}
 });
 
-test('moves the rounded image clip and crop on the same layout grid', async (t) => {
-	if (t.task.file.projectName !== 'chromium') return t.skip();
-	const render = async (frame: number) =>
-		(
-			await renderStillOnWeb({
-				composition: imageDownscale,
-				frame,
-				inputProps: {},
-				licenseKey: 'free-license',
-				allowHtmlInCanvas: false,
-			})
-		).blob({format: 'png'});
-	expect(
-		(await compareNativePixels(await render(23), await render(24)))
-			.mismatchedPixels,
-	).toBe(0);
-});
+test.for([
+	[23, 24],
+	[42, 43],
+])(
+	'keeps the same crop between frames %i and %i',
+	async ([first, second], t) => {
+		if (t.task.file.projectName !== 'chromium') return t.skip();
+		const render = async (frame: number) =>
+			(
+				await renderStillOnWeb({
+					composition: imageDownscale,
+					frame,
+					inputProps: {},
+					licenseKey: 'free-license',
+					allowHtmlInCanvas: false,
+				})
+			).blob({format: 'png'});
+		expect(
+			(await compareNativePixels(await render(first), await render(second)))
+				.mismatchedPixels,
+		).toBe(0);
+	},
+);
 
 test('matches cover images when the image or its wrapper scales or rotates', async (t) => {
 	if (t.task.file.projectName !== 'chromium') return t.skip();
@@ -614,12 +620,12 @@ test('matches cover images when the image or its wrapper scales or rotates', asy
 
 test('aligns natural-size images and cover crops inside fading layers', async (t) => {
 	if (t.task.file.projectName !== 'chromium') return t.skip();
-	// Keep the original natural-size viewport and the zoomed crop in one capture.
+	// The scaled layer starts at 18.4px. Its matrix already rounded the offset.
 	await expectNativePixels({
 		columns: 2,
 		cases: [
 			{composition: {...imageDownscale, width: 64, height: 40}, frame: 41},
-			{composition: {...imageDownscale, width: 100, height: 100}, frame: 42},
+			{composition: {...imageDownscale, width: 100, height: 100}, frame: 43},
 		],
 	});
 });

@@ -507,7 +507,7 @@ const drawReplacedElement = async ({
 	canvasLayout,
 	parentZoom,
 	imageCropBuffer,
-	inLayer,
+	layerTranslation,
 	drawable,
 	dimensions: borderBox,
 	snapLayoutBox,
@@ -518,7 +518,7 @@ const drawReplacedElement = async ({
 	canvasLayout: DOMRect | null;
 	parentZoom: boolean | null;
 	imageCropBuffer: InternalState['imageCropBuffer'];
-	inLayer: boolean;
+	layerTranslation: InternalState['layoutTranslation'] | null;
 	drawable: HTMLImageElement | HTMLCanvasElement;
 	snapLayoutBox: Parameters<DrawFn>[0]['snapLayoutBox'];
 	dimensions: DOMRect;
@@ -598,7 +598,7 @@ const drawReplacedElement = async ({
 	// keeping the fractional offset of the layer's cutout.
 	const layerCover =
 		!snappedCover &&
-		inLayer &&
+		layerTranslation !== null &&
 		chromiumImage &&
 		objectFit === 'cover' &&
 		canSnapCover({
@@ -635,16 +635,25 @@ const drawReplacedElement = async ({
 		((parentZoom && drawable.parentElement?.childNodes.length === 1) ||
 			fitSize.width !== dimensions.width ||
 			fitSize.height !== dimensions.height);
+	const snapOrigin = snappedCover
+		? dimensions
+		: (chromiumCanvas && needsSnapOrigin) || snapFirefoxCanvas || snapImage
+			? drawable.getBoundingClientRect()
+			: null;
 	const result = calculateObjectFit({
 		visibleOverflow: getVisibleOverflow(computedStyle, userAgent),
 		quantizePosition: snapImage,
 		objectFit,
 		objectPosition: computedStyle.objectPosition,
-		snapOrigin: snappedCover
-			? dimensions
-			: (chromiumCanvas && needsSnapOrigin) || snapFirefoxCanvas || snapImage
-				? drawable.getBoundingClientRect()
-				: null,
+		// The layer matrix already accounts for the fractional offset of
+		// the scaled ancestor. Only snap the image within that layer.
+		snapOrigin:
+			layerCover && snapOrigin
+				? {
+						left: snapOrigin.left - layerTranslation.x,
+						top: snapOrigin.top - layerTranslation.y,
+					}
+				: snapOrigin,
 		containerSize: {
 			width: fitSize.width,
 			height: fitSize.height,
@@ -871,7 +880,7 @@ const drawReplacedElement = async ({
 
 export const drawDomElement = (
 	node: HTMLElement | SVGElement,
-	{visibility, imageCropBuffer, layoutRoot}: InternalState,
+	{visibility, imageCropBuffer, layoutRoot, layoutTranslation}: InternalState,
 	snappedCover: boolean,
 	canvasLayout: DOMRect | null,
 	parentZoom: boolean | null,
@@ -908,7 +917,7 @@ export const drawDomElement = (
 					canvasLayout,
 					parentZoom,
 					imageCropBuffer,
-					inLayer: Boolean(layoutRoot),
+					layerTranslation: layoutRoot ? layoutTranslation : null,
 					snapLayoutBox,
 					drawable: node,
 					dimensions,
