@@ -1025,6 +1025,14 @@ export const Timeline: React.FC = () => {
             );
           }
         } else if (result && released && result.propChanges.length > 0) {
+          const changed = result.propChanges.map(
+            ({ nodePathInfo }) => nodePathInfo,
+          );
+          actions.cancelLayerTrim(
+            trim.nodePathInfos.filter(
+              (nodePathInfo) => !changed.includes(nodePathInfo),
+            ),
+          );
           void actions.commitLayerTrim(result);
         } else {
           actions.cancelLayerTrim(trim.nodePathInfos);
