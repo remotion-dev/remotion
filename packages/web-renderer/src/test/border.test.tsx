@@ -330,6 +330,7 @@ test('keeps the child at the scaled padding edge with fractional device borders'
 
 		// Chromium retains 3.5 CSS pixels at DPR 2 and floors to 3 at DPR 1.
 		const borderWidth = parseFloat(getComputedStyle(panel).borderLeftWidth);
+
 		expect(position(fill, 0)).toEqual(position(panel, borderWidth));
 
 		panel.style.borderWidth = '4px 3.75px 3.75px 4px';
@@ -472,7 +473,95 @@ test('keeps the child at the scaled padding edge with fractional device borders'
 		transformStyleCache.delete(inner);
 		transformStyleCache.delete(fill);
 		expect(position(fill, 0)).toEqual(position(inner, 4));
+
+		// The wrapper and border offsets can cancel in the fill's client rect.
+		inner.style.transform = 'none';
+		inner.style.left = '16.5px';
+		inner.style.top = '16.5px';
+		inner.style.width = '96px';
+		inner.style.height = '80px';
+		inner.style.borderWidth = '3.5px';
+		inner.style.overflow = 'hidden';
+		fill.style.maskImage = 'none';
+		transformStyleCache.delete(fill);
+		transformStyleCache.delete(inner);
+		if (!Number.isInteger(borderWidth)) {
+			expect.soft(position(fill, 0)).toEqual(position(inner, borderWidth));
+			inner.style.width = '76.5px';
+			inner.style.left = '16.375px';
+			transformStyleCache.delete(inner);
+			expect
+				.soft(position(fill, 0, false, true)[0])
+				.toBe(position(inner, -borderWidth, false, true)[0]);
+		}
 	} finally {
 		root.remove();
 	}
+});
+
+test('keeps the child of a masked fill aligned with its resized padding box', async (t) => {
+	if (t.task.file.projectName !== 'chromium') return t.skip();
+	const render = async (nested: boolean) => {
+		const background = 'radial-gradient(white,blue)';
+		const {blob} = await renderStillOnWeb({
+			composition: {
+				id: 'nested-padding',
+				width: 160,
+				height: 128,
+				fps: 30,
+				durationInFrames: 1,
+				component: () => (
+					<div
+						style={{
+							position: 'absolute',
+							left: 6,
+							top: 8,
+							width: 116,
+							height: 92,
+							overflow: 'hidden',
+							transform: 'scale(1.25)',
+							transformOrigin: '0 0',
+						}}
+					>
+						<div
+							style={{
+								position: 'absolute',
+								left: 6,
+								top: 8,
+								width: 76.5,
+								height: 60.5,
+								border: '4px solid black',
+								boxSizing: 'border-box',
+								overflow: 'hidden',
+								background: 'red',
+							}}
+						>
+							<div
+								style={{
+									position: 'absolute',
+									inset: 0,
+									maskImage: 'linear-gradient(black,black)',
+									background: nested ? 'transparent' : background,
+								}}
+							>
+								{nested ? (
+									<div style={{position: 'absolute', inset: 0, background}} />
+								) : null}
+							</div>
+						</div>
+					</div>
+				),
+			},
+			frame: 0,
+			licenseKey: 'free-license',
+			inputProps: {},
+			allowHtmlInCanvas: false,
+		});
+		return blob({format: 'png'});
+	};
+
+	expect(
+		(await compareNativePixels(await render(false), await render(true)))
+			.mismatchedPixels,
+	).toBe(0);
 });

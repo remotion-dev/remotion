@@ -1904,6 +1904,8 @@ export const calculateTransforms = ({
 		// An inherited fractional translation can make a fractional layout
 		// origin appear integral in the client rect.
 		(fractionalSize ||
+			// A fractional wrapper origin can cancel its border offset in the fill rect.
+			fractionalInset ||
 			(scaledClip &&
 				(!Number.isInteger(layoutPixels(dimensions.width)) ||
 					!Number.isInteger(layoutPixels(dimensions.height)))) ||
@@ -1941,8 +1943,7 @@ export const calculateTransforms = ({
 
 	// Keep effect and canvas coordinates local. Move the completed
 	// surface with the scaled clip, leaving its local paint and mask untouched.
-	let capturedSize: {element: Element; width: number; height: number} | null =
-		null;
+	let capturedSize: InternalState['capturedSize'] = null;
 	let surfaceOffset: {x: number; y: number} | null = null;
 	if (snapLayoutOrigin && alignSurface) {
 		const ancestors = transforms.slice(scaledClipIndex);
@@ -2017,12 +2018,12 @@ export const calculateTransforms = ({
 		// reach the same snapped far edge. Keep the mask in its local grid.
 		if (
 			scaledClipIndex === 1 &&
-			!fractionalInset &&
+			!insideZoom &&
 			!hasMotionPath &&
 			!zoomed &&
 			transforms[0].matrices.every((m) => m.isIdentity) &&
 			!transforms[0].translate &&
-			needsEffectPrecomposition
+			(needsEffectPrecomposition || fractionalInset)
 		) {
 			const from = original.dimensions;
 			const to = projected.dimensions;
@@ -2048,7 +2049,7 @@ export const calculateTransforms = ({
 						? Math.max(0, to.height - vertical)
 						: dimensions.height;
 			if (width !== dimensions.width || height !== dimensions.height)
-				capturedSize = {element, width, height};
+				capturedSize = {element, width, height, original: dimensions};
 		}
 	}
 

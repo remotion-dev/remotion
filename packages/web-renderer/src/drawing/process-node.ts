@@ -60,6 +60,7 @@ import {
 	hasHardImageEdges,
 	supportsProjectedGroups,
 } from './has-hard-image-edges';
+import {isReplacedElement} from './has-transform';
 import {hasTranslatedBounds} from './has-translated-bounds';
 import {getInsetPaint} from './inset-paint';
 import {hasPreserve3dParent, preserves3d} from './isolation';
@@ -579,9 +580,26 @@ export const processNode = async ({
 		: getCanvasZoom(element, transforms, scale, internalState.zoomedCanvas);
 	const measured = transforms.totalMatrix;
 	const dimensions = canvasGeometry?.dimensions ?? transforms.dimensions;
-	if (internalState.capturedSize?.element === element) {
-		dimensions.width = internalState.capturedSize.width;
-		dimensions.height = internalState.capturedSize.height;
+	const sizeOverride = internalState.capturedSize;
+	if (sizeOverride) {
+		// A restarted walk measures the original CSS layout. Carry each snapped
+		// extent through aligned fills without stretching smaller children.
+		const {original} = sizeOverride;
+		if (sizeOverride.element === element) {
+			dimensions.width = sizeOverride.width;
+			dimensions.height = sizeOverride.height;
+		} else if (
+			measured.isIdentity &&
+			!canvasGeometry &&
+			!textMeasurement &&
+			element instanceof HTMLElement &&
+			!isReplacedElement(element)
+		) {
+			if (dimensions.x === original.x && dimensions.width === original.width)
+				dimensions.width = sizeOverride.width;
+			if (dimensions.y === original.y && dimensions.height === original.height)
+				dimensions.height = sizeOverride.height;
+		}
 	}
 
 	const opacityCanvas = canvasGeometry?.opacityCanvas ?? null;
