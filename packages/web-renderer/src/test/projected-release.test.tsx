@@ -3,7 +3,12 @@ import '../symbol-dispose';
 import {renderStillOnWeb} from '../render-still-on-web';
 
 test('releases source layers after projecting 3D panels', async () => {
-	const sources: OffscreenCanvas[] = [];
+	let previous: OffscreenCanvas | null = null;
+	const remainingAreas: number[] = [];
+	const recordPrevious = () => {
+		if (previous) remainingAreas.push(previous.width * previous.height);
+	};
+
 	const {getContext} = OffscreenCanvas.prototype;
 	const contexts = vi
 		.spyOn(OffscreenCanvas.prototype, 'getContext')
@@ -18,8 +23,12 @@ test('releases source layers after projecting 3D panels', async () => {
 				this.width < 160 &&
 				this.height >= 100 &&
 				this.height < 160
-			)
-				sources.push(this);
+			) {
+				// Check each sibling before painting the next, not just after frame cleanup.
+				recordPrevious();
+				previous = this;
+			}
+
 			return getContext.apply(this, args);
 		});
 	try {
@@ -65,10 +74,8 @@ test('releases source layers after projecting 3D panels', async () => {
 			]);
 		}
 
-		expect(sources).toHaveLength(3);
-		expect(sources.map((source) => source.width * source.height)).toEqual([
-			0, 0, 0,
-		]);
+		recordPrevious();
+		expect(remainingAreas).toEqual([0, 0, 0]);
 	} finally {
 		contexts.mockRestore();
 	}
