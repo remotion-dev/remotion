@@ -6,7 +6,7 @@ crumb: '@remotion/sdk'
 
 # getEditorSequenceTimingLimits()
 
-Calculates how far a layer can be trimmed. Returns the lowest allowed `from`, the shortest allowed duration, and the allowed range of `trimBefore` and of `trimAfter`. To move layers, use [`getTimelineLayerMove()`](/docs/sdk/get-timeline-layer-move), and to trim the end of layers, [`getTimelineLayerTrim()`](/docs/sdk/get-timeline-layer-trim). Both apply the limits themselves.
+Calculates how far a layer can be trimmed. Returns the lowest allowed `from`, the shortest allowed duration, and the allowed range of `trimBefore` and of `trimAfter`. To move layers, use [`getTimelineLayerMove()`](/docs/sdk/get-timeline-layer-move), and to trim layers, [`getTimelineLayerTrim()`](/docs/sdk/get-timeline-layer-trim). Both apply the limits themselves.
 
 :::warning
 
@@ -31,7 +31,7 @@ declare const mediaDurations: Map<string, number>;
 // ---cut---
 import {getEditorSequenceTimingLimits} from '@remotion/sdk';
 
-// `from` is the value that a drag of the start asks for
+// `from` is a value that the user types into a field
 export const clampFrom = (track: EditorLayer, from: number, compositionDurationInFrames: number) => {
   const limits = getEditorSequenceTimingLimits({
     track,

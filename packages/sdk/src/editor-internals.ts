@@ -126,10 +126,8 @@ export type {CanvasOutlineSnapPoint} from './outline-snap';
 export {isCanvasOutlineDragPastThreshold} from './outline-translate-drag';
 export {getTimelineSequenceNaturalDuration} from './get-timeline-sequence-natural-duration';
 export {
-	getEffectiveSequenceTimingValues,
 	getTimelineSequenceTimingLimits,
 	getTransitionSeriesDurationLimits,
-	getTrimPlaybackRate,
 } from './get-timeline-sequence-timing-limits';
 export type {TimelineSequenceTimingLimits} from './get-timeline-sequence-timing-limits';
 export {getTimelineTrimLimitReason} from './timeline-trim-limit-reason';
@@ -140,9 +138,16 @@ export {
 	toParentDelta,
 } from './timeline-drag-clock';
 export {
+	canUpdateTrimBefore,
 	getTimelineSequenceDurationDragTargets,
 	getTimelineSequenceDurationDragValue,
 	getTimelineSequenceEndFieldValue,
+	getTimelineSequenceLeftEdgeDragAppliedDelta,
+	getTimelineSequenceLeftEdgeDragChanges,
+	getTimelineSequenceLeftEdgeDragLimitReason,
+	getTimelineSequenceLeftEdgeDragPreview,
+	getTimelineSequenceLeftEdgeDragTargets,
+	getTimelineSequenceLeftEdgeDragValuesForTarget,
 } from './timeline-layer-trim';
 export {
 	getKeyframedSequenceDragTargets,
