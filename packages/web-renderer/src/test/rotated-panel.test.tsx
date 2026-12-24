@@ -236,13 +236,13 @@ test.runIf(server.browser === 'chromium').each(nestedCases)(
 		}
 
 		const transformStyleCache = new WeakMap();
-		const right = (element: HTMLElement) => {
+		const right = (element: HTMLElement, offset = 0) => {
 			using plan = calculateTransforms({
 				element,
 				rootElement: root,
 				transformStyleCache,
 				isolated: false,
-				layoutTranslation: null,
+				layoutTranslation: offset ? {x: offset, y: 0, scrollRoot: root} : null,
 				filterHandled: null,
 				textMeasurement: null,
 			});
@@ -290,8 +290,10 @@ test.runIf(server.browser === 'chromium').each(nestedCases)(
 				expect(right(fill)).toBe(right(square));
 			else if (kind === 'motion depth')
 				expect(right(square)).toBeLessThan(right(panel));
-			else if (kind === 'image') expect(right(image)).toBe(right(square));
-			else expect(right(square)).toBe(right(panel));
+			else if (kind === 'image') {
+				expect(right(image)).toBe(right(square));
+				expect(right(image, 0.25)).toBe(right(square, 0.25));
+			} else expect(right(square)).toBe(right(panel));
 		} finally {
 			root.remove();
 		}
@@ -498,9 +500,13 @@ test.runIf(server.browser === 'chromium')(
 			),
 		});
 		await expectNativePixels({composition: panel('red'), frame: 0, scale: 2});
-		const render = async (color: string, clip?: string, images?: string) => {
+		const render = async (
+			color: string,
+			clip: string | null,
+			images: string | null,
+		) => {
 			const {blob} = await renderStillOnWeb({
-				composition: panel(color, clip, images),
+				composition: panel(color, clip ?? undefined, images ?? undefined),
 				frame: 0,
 				scale: 2,
 				inputProps: {},
@@ -528,8 +534,12 @@ test.runIf(server.browser === 'chromium')(
 		}
 
 		expect(
-			(await compareNativePixels(await render('red'), await render('green')))
-				.mismatchedPixels,
+			(
+				await compareNativePixels(
+					await render('red', null, null),
+					await render('green', null, null),
+				)
+			).mismatchedPixels,
 		).toBe(0);
 	},
 );

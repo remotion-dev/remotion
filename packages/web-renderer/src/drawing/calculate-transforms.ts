@@ -1946,6 +1946,7 @@ export const calculateTransforms = ({
 			'both',
 		);
 	const combineTranslations = snapLayoutBox && rotatingBox;
+	const inheritedOffset = snapLayoutBox ? inheritedTranslation : null;
 	const {matrix: totalMatrix, dimensions: paintBox} = composeTransforms({
 		combineTranslations,
 		localBoundary: rotatingBox && snapLayoutBox ? localBoundary : null,
@@ -1953,7 +1954,7 @@ export const calculateTransforms = ({
 		snapLayers: Boolean(textLayers) || snapLayoutBox,
 		text: textLayers,
 		scrollBetween: null,
-		inherited: snapLayoutBox ? inheritedTranslation : null,
+		inherited: inheritedOffset,
 	});
 
 	if (snapLayoutBox && localText) {
@@ -2284,7 +2285,7 @@ export const calculateTransforms = ({
 						snapLayers: true,
 						text: null,
 						scrollBetween: null,
-						inherited: origin,
+						inherited: origin ?? inheritedOffset,
 					})
 				: {matrix: totalMatrix, dimensions: paintDimensions},
 		totalMatrix,
