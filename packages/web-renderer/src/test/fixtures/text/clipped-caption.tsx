@@ -36,7 +36,10 @@ const Caption = () => {
 						font: 'bold 20px/24px Arial',
 						textAlign: 'center',
 						background:
-							frame === 1 ? 'linear-gradient(to right,cyan,white)' : 'orange',
+							// A hard stop keeps this check independent of gradient rounding.
+							frame === 1
+								? 'linear-gradient(to right, cyan 50%, white 50%)'
+								: 'orange',
 						backgroundClip: 'text',
 						color: 'transparent',
 						overflow: 'hidden',

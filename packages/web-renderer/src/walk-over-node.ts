@@ -142,6 +142,7 @@ export const walkOverNode = async ({
 					bounds.x += args.backdrop.dx;
 					bounds.y += args.backdrop.dy;
 					paintedText = await drawTextWithSvg({
+						textMask: null,
 						layerOrigin: null,
 						snapTranslation: null,
 						block: node,
@@ -180,6 +181,7 @@ export const walkOverNode = async ({
 					if (transform)
 						setTransform({ctx: context, transform, parentRect, scale});
 					paintedText = await drawTextWithSvg({
+						textMask: null,
 						block: node,
 						precedingFloats,
 						rootElement: internalState.layoutRoot ?? rootElement,

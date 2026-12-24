@@ -297,7 +297,7 @@ export const hasUnderlineGaps = (
 // Use the browser's CSS layout
 // for the text alone, leaving the block background and transforms to the composer.
 export const drawTextWithSvg = async ({
-	textMask = false,
+	textMask,
 	layerOrigin = null,
 	precedingFloats,
 	rootElement,
@@ -307,7 +307,7 @@ export const drawTextWithSvg = async ({
 	overflow,
 	snapTranslation,
 }: {
-	textMask?: boolean;
+	textMask: boolean | null;
 	layerOrigin?: {x: number; y: number} | null;
 	snapTranslation: {dx: number; dy: number} | null;
 	overflow: {
