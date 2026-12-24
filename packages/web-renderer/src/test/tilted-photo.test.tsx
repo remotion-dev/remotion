@@ -39,7 +39,7 @@ const tilts = [
 	{turn: 'rotateX(-15deg) rotateY(20deg)', density: 2, horizontal: false},
 	{turn: 'rotateX(15deg) rotateY(20deg)', density: 1, horizontal: false},
 ];
-const TiltedPhoto = () => {
+const TiltedPhoto = ({direct = false}: {readonly direct?: boolean}) => {
 	const frame = useCurrentFrame();
 	if (frame < 2) {
 		// A transparent image must leave the filtered backdrop visible.
@@ -76,18 +76,23 @@ const TiltedPhoto = () => {
 	const density = reference ? expected : 1;
 	const full = useHorizontal ? horizontalFull : src;
 	const low = useHorizontal ? horizontalLow : lowResolution;
+	const layout = {
+		position: 'absolute',
+		left: 64 - 82 * density,
+		top: 64 - 148 * density,
+		width: 164 * density,
+		height: 296 * density,
+		transform: `perspective(570px) ${turn} scale(${1.375 / density})`,
+	} as const;
+	if (direct)
+		return (
+			<Img
+				src={full}
+				style={{...layout, objectFit: 'cover', display: 'block'}}
+			/>
+		);
 	return (
-		<div
-			style={{
-				position: 'absolute',
-				left: 64 - 82 * density,
-				top: 64 - 148 * density,
-				width: 164 * density,
-				height: 296 * density,
-				overflow: 'hidden',
-				transform: `perspective(570px) ${turn} scale(${1.375 / density})`,
-			}}
-		>
+		<div style={{...layout, overflow: 'hidden'}}>
 			<Img
 				src={reference && expected === 1 ? low : full}
 				style={{
@@ -105,17 +110,19 @@ const composition = {
 	id: 'TiltedPhoto',
 	width: 128,
 	height: 128,
-	component: TiltedPhoto,
+	component: () => <TiltedPhoto />,
 	durationInFrames: 2 + tilts.length * 2,
 	fps: 30,
 };
 test.runIf(server.browser === 'chromium')(
 	'preserves image detail on tilted planes',
 	async () => {
-		const render = async (frame: number) =>
+		const render = async (frame: number, direct = false) =>
 			(
 				await renderStillOnWeb({
-					composition,
+					composition: direct
+						? {...composition, component: () => <TiltedPhoto direct />}
+						: composition,
 					frame,
 					inputProps: {},
 					licenseKey: 'free-license',
@@ -123,11 +130,15 @@ test.runIf(server.browser === 'chromium')(
 				})
 			).blob({format: 'png'});
 		for (let frame = 0; frame < composition.durationInFrames; frame += 2) {
-			await expectExactPixels(
-				composition,
-				await render(frame + 1),
-				await render(frame),
-			);
+			const reference = await render(frame + 1);
+			await expectExactPixels(composition, reference, await render(frame));
+			// Moving the transform onto the image must preserve the same detail.
+			if (frame >= 2)
+				await expectExactPixels(
+					composition,
+					reference,
+					await render(frame, true),
+				);
 		}
 	},
 );

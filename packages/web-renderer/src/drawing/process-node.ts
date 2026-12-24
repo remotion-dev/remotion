@@ -1694,7 +1694,11 @@ export const processNode = async ({
 		// corner. A mirrored tilt can therefore keep a lower density.
 		// Use the same unit square as a shadow source. Skip
 		// larger captures, filters and other content.
-		const photo = is3DPrecomposition ? element.firstElementChild : null;
+		const photo = is3DPrecomposition
+			? element instanceof HTMLImageElement
+				? element
+				: element.firstElementChild
+			: null;
 		const tiltedPhoto =
 			!hasBackdrop &&
 			photo instanceof HTMLImageElement &&
