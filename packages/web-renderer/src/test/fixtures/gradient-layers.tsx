@@ -247,6 +247,43 @@ const GradientLayers = () => {
 						}}
 					/>
 				))}
+				<div
+					style={{
+						position: 'absolute',
+						left: 128,
+						top: 40,
+						width: 34,
+						height: 44,
+						boxSizing: 'border-box',
+						border: '3px dashed white',
+						backgroundImage: 'conic-gradient(#ffba35 50%, cyan 0deg)',
+					}}
+				>
+					<span
+						style={{
+							position: 'absolute',
+							left: 6,
+							top: 10,
+							width: 16,
+							height: 4,
+							backgroundColor: '#13244a',
+						}}
+					/>
+				</div>
+				<div
+					style={{
+						position: 'absolute',
+						left: 128,
+						top: 92,
+						width: 34,
+						height: 44,
+						boxSizing: 'border-box',
+						borderBottom: '4px solid #ffffff80',
+						boxShadow: '3px 3px 0 #f24',
+						backgroundImage:
+							'repeating-radial-gradient(circle, cyan 0 4px, #162651 4px 8px)',
+					}}
+				/>
 				<section
 					style={{
 						width: 120,

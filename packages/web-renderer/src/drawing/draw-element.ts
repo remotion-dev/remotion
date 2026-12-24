@@ -824,10 +824,10 @@ export const drawElement = async ({
 	const nativeGradient =
 		backgroundImage !== 'none' &&
 		!decorated &&
-		!hasCssTransform &&
 		!outlined &&
 		computedStyle.borderRadius === '0px' &&
-		computedStyle.borderWidth === '0px' &&
+		((!hasCssTransform && computedStyle.borderWidth === '0px') ||
+			needsGradientRaster(backgroundImage)) &&
 		(needsCssGradient(backgroundImage)
 			? clipsToBoxes(computedStyle.backgroundClip)
 			: computedStyle.backgroundClip === 'border-box' &&
@@ -935,12 +935,15 @@ export const drawElement = async ({
 			// Paint a CSS-only fill after the outer shadow, or a gradient on
 			// its own when a raster URL needs the normal image loader.
 			if (
-				(layers || hasCssTransform || computedStyle.boxShadow !== 'none') &&
+				(layers ||
+					hasCssTransform ||
+					computedStyle.boxShadow !== 'none' ||
+					computedStyle.borderWidth !== '0px') &&
 				!decorated &&
 				!outlined &&
-				computedStyle.borderWidth === '0px' &&
 				(needsGradientRaster(layer.backgroundImage) ||
 					(layers &&
+						computedStyle.borderWidth === '0px' &&
 						computedStyle.borderRadius === '0px' &&
 						layer.backgroundImage.startsWith('radial-gradient('))) &&
 				(await drawRoundedFill({

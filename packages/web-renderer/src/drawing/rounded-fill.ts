@@ -96,15 +96,15 @@ export const drawRoundedFill = async ({
 	}
 
 	const {width, height, left, top} = rect;
+	// The layer pass paints borders separately. Preserve their widths for
+	// background-origin and background-clip without painting them twice.
 	const bordered = style.borderWidth !== '0px';
+	const layerBorder = Boolean(background) && bordered;
 	const outlined = style.outlineStyle !== 'none';
 	// The canvas applies the transform after rasterization. A CSS-only fill
 	// has no canvas fallback if its destination is off the pixel grid.
 	const rasterOnly =
-		!bordered &&
-		!outlined &&
-		!slices &&
-		needsGradientRaster(fill.backgroundImage);
+		!outlined && !slices && needsGradientRaster(fill.backgroundImage);
 	const {horizontal: rx, vertical: ry} = corners.topLeft;
 	if (
 		!(width > 0 && height > 0) ||
@@ -123,9 +123,10 @@ export const drawRoundedFill = async ({
 				))
 		) ||
 		(bordered &&
-			(style.borderStyle !== 'solid' ||
+			!layerBorder &&
+			((style.borderStyle !== 'solid' && !rasterOnly) ||
 				style.borderImageSource !== 'none' ||
-				!style.border ||
+				(!style.border && !rasterOnly) ||
 				(element.currentCSSZoom ?? 1) !== 1)) ||
 		(!background && style.boxShadow !== 'none') ||
 		(outlined &&
@@ -262,7 +263,14 @@ export const drawRoundedFill = async ({
 							top: top / zoom + 'px',
 						}),
 				color: style.color,
-				border: bordered ? style.border : undefined,
+				border: bordered && !rasterOnly ? style.border : undefined,
+				...(bordered && rasterOnly
+					? {
+							borderStyle: layerBorder ? 'solid' : style.borderStyle,
+							borderWidth: style.borderWidth,
+							borderColor: layerBorder ? 'transparent' : style.borderColor,
+						}
+					: {}),
 				outline: style.outline,
 				outlineOffset: style.outlineOffset,
 				backgroundImage: fill.backgroundImage,
@@ -366,7 +374,9 @@ export const drawRoundedFill = async ({
 				!slices &&
 				!outset &&
 				fill.backgroundRepeat !== 'no-repeat' &&
-				(fill.backgroundSize !== 'auto' || fill.backgroundPosition !== '0% 0%')
+				(bordered ||
+					fill.backgroundSize !== 'auto' ||
+					fill.backgroundPosition !== '0% 0%')
 			) {
 				new OffscreenCanvas(1, 1).getContext('2d')?.drawImage(image, 0, 0);
 			}

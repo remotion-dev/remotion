@@ -121,7 +121,8 @@ export const prepareShadowBox = async ({
 		![width, height, left, top].every(Number.isInteger) ||
 		style.backgroundClip !== 'border-box' ||
 		(style.backgroundImage !== 'none' && !gradient) ||
-		style.borderWidth !== '0px' ||
+		(style.borderWidth !== '0px' &&
+			(!gradient || style.borderImageSource !== 'none')) ||
 		style.outlineStyle !== 'none' ||
 		style.clipPath !== 'none' ||
 		(filter ? !chromium : style.filter !== 'none') ||
@@ -148,6 +149,9 @@ export const prepareShadowBox = async ({
 		backgroundColor: style.backgroundColor,
 		...(gradient
 			? {
+					borderStyle: style.borderStyle,
+					borderWidth: style.borderWidth,
+					borderColor: style.borderColor,
 					backgroundImage: style.backgroundImage,
 					backgroundOrigin: style.backgroundOrigin,
 					backgroundSize: style.backgroundSize,
