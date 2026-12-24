@@ -7,6 +7,7 @@ import {
 	backdropFilter,
 	borderedBackdrop,
 	shadowedBackdrop,
+	scaledBackdrop,
 	backdropCaption,
 	colorBackdropCases,
 } from './fixtures/backdrop-filter';
@@ -270,11 +271,13 @@ import {roundedChart} from './fixtures/rounded-chart';
 import {scaleFixture} from './fixtures/scale';
 import {scaledFade, scalePrecomposeFixture} from './fixtures/scale-precompose';
 import {scaledBaseline} from './fixtures/scaled-baseline';
+import {scaledOpacity} from './fixtures/scaled-opacity';
 import {scaledTranslatedSvg} from './fixtures/scaled-translated-svg';
 import {scaledWrappedCaption} from './fixtures/scaled-wrapped-caption';
 import {selfTransformOrigin} from './fixtures/self-transform-origin';
 import {shadowCard} from './fixtures/shadow-card';
 import {simpleRotatedSvg} from './fixtures/simple-rotated-svg';
+import {slidingBackdrop} from './fixtures/sliding-backdrop';
 import {canvasTint} from './fixtures/solid-opacity';
 import {
 	mixedLayers,
@@ -444,6 +447,7 @@ import {unwrapped} from './fixtures/unwrapped';
 import {verticalCaption} from './fixtures/vertical-caption';
 import {whiteSpaceCollapsing} from './fixtures/whitespace-collapsing';
 import {whiteSpaceCollapsing2} from './fixtures/whitespace-collapsing-2';
+import {zoomedBackdrop} from './fixtures/zoomed-backdrop';
 
 export const Root: React.FC = () => {
 	return (
@@ -618,15 +622,19 @@ export const Root: React.FC = () => {
 				<Composition {...opacityReset} />
 				<Composition {...opacityInherited} />
 				<Composition {...canvasTint} />
+				<Composition {...scaledOpacity} />
 				<Composition {...opaqueLayerOverFadingLayer} />
 				<Composition {...opaqueTargetText} />
 				<Composition {...opaqueTargetGroup} />
 			</Folder>
 			<Composition {...threeDTransformOpacity} />
 			<Folder name="BackdropColor">
+				<Composition {...zoomedBackdrop} />
 				<Composition {...borderedBackdrop} />
 				<Composition {...shadowedBackdrop} />
+				<Composition {...scaledBackdrop} />
 				<Composition {...backdropCaption} />
+				<Composition {...slidingBackdrop} />
 				{colorBackdropCases.map((scene) => (
 					<Composition
 						key={scene.mode}

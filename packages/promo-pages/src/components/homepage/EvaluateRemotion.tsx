@@ -17,9 +17,9 @@ const EvaluateRemotionSection: React.FC = () => {
 	});
 	const expertsVideoSrc = useTransparentVideoSource({
 		fallbackVideoSrc:
-			'https://remotion.media/homepage/experts-graphic-979797878928.mp4',
+			'https://remotion.media/homepage/experts-graphic-8b817a79d7b8.mp4',
 		videoSrc:
-			'https://remotion.media/homepage/experts-graphic-b668d4425a8d.webm',
+			'https://remotion.media/homepage/experts-graphic-24f8fbcdd14f.webm',
 	});
 
 	return (

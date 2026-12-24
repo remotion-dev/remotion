@@ -79,15 +79,15 @@ export const expectExactPixels = async (
 	reference: Blob,
 	actual: Blob,
 ) => {
-	const {mismatchedPixels, evidence, firstMismatch} = await compareNativePixels(
-		reference,
-		actual,
-	);
+	const {mismatchedPixels, evidence, firstMismatch, width, height} =
+		await compareNativePixels(reference, actual);
 	let message = evidence;
 	if (firstMismatch && 'cases' in composition) {
-		const row = Math.floor(firstMismatch.y / composition.cellHeight);
-		const column = Math.floor(firstMismatch.x / composition.cellWidth);
-		const cell = composition.cases[row * composition.columns + column];
+		const {cases, columns} = composition;
+		const rows = Math.ceil(cases.length / columns);
+		const row = Math.floor((firstMismatch.y * rows) / height);
+		const column = Math.floor((firstMismatch.x * columns) / width);
+		const cell = cases[row * columns + column];
 		const label = cell
 			? `${cell.composition.id} frame ${cell.frame}`
 			: 'grid background';

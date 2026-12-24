@@ -74,6 +74,10 @@ export const TableOfContents: React.FC = () => {
 					<strong>getTimelineLayerMove()</strong>
 					<div>Move layers and their keyframes to another time</div>
 				</TOCItem>
+				<TOCItem link="/docs/sdk/get-timeline-layer-trim">
+					<strong>getTimelineLayerTrim()</strong>
+					<div>Trim the end of layers in the timeline</div>
+				</TOCItem>
 				<TOCItem link="/docs/sdk/get-canvas-layer-move">
 					<strong>getCanvasLayerMove()</strong>
 					<div>Check which layers can be moved on the canvas</div>
@@ -89,6 +93,14 @@ export const TableOfContents: React.FC = () => {
 				<TOCItem link="/docs/sdk/start-canvas-layer-drag">
 					<strong>startCanvasLayerDrag()</strong>
 					<div>Select and drag layers with your own outlines</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/use-canvas-outlines">
+					<strong>useCanvasOutlines()</strong>
+					<div>Measure the outlines of the selected and hovered layers</div>
+				</TOCItem>
+				<TOCItem link="/docs/sdk/get-canvas-selectable-outlines">
+					<strong>getCanvasSelectableOutlines()</strong>
+					<div>Get the layers that can get an outline</div>
 				</TOCItem>
 				<TOCItem link="/docs/sdk/get-timeline-layer-duplication">
 					<strong>getTimelineLayerDuplication()</strong>

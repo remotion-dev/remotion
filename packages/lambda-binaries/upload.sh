@@ -15,8 +15,21 @@ fi
 
 version=$(bun -p 'require("./binaries.json").version')
 layers=(chromium fonts emoji-apple emoji-google cjk)
+checksums=()
 for layer in "${layers[@]}"; do
-    unzip -tq "out/remotion-layer-$layer-v$version-arm64.zip"
+    archive="out/remotion-layer-$layer-v$version-arm64.zip"
+    unzip -tq "$archive"
+    checksum=$(bun -e '
+        const [layer, path] = process.argv.slice(1);
+        const expected = require("./binaries.json").layers[layer];
+        const file = Bun.file(path);
+        const hash = new Bun.CryptoHasher("sha256").update(await file.arrayBuffer()).digest("hex");
+        if (file.size !== expected.size || hash !== expected.sha256) {
+            throw new Error(path + " does not match binaries.json");
+        }
+        console.log(Buffer.from(hash, "hex").toString("base64"));
+    ' "$layer" "$archive")
+    checksums+=("$checksum")
 done
 
 if [ "${1:-}" = "--test" ]; then
@@ -26,8 +39,20 @@ else
 fi
 
 for region in "${regions[@]}"; do
-    for layer in "${layers[@]}"; do
+    for i in "${!layers[@]}"; do
+        layer=${layers[$i]}
         archive="remotion-layer-$layer-v$version-arm64.zip"
-        aws s3 cp --region="$region" "out/$archive" "s3://remotionlambda-binaries-$region/$archive"
+        object=(--region "$region" --bucket "remotionlambda-binaries-$region" --key "$archive")
+        if existing=$(aws s3api head-object "${object[@]}" --checksum-mode ENABLED --query ChecksumSHA256 --output text 2>/dev/null); then
+            if [ "$existing" != "${checksums[$i]}" ]; then
+                echo "Refusing to replace $archive in $region with different contents." >&2
+                exit 1
+            fi
+            echo "Verified existing $archive in $region"
+            continue
+        fi
+        echo "Uploading $archive to $region"
+        aws s3api put-object "${object[@]}" --body "out/$archive" --if-none-match '*' \
+            --checksum-sha256 "${checksums[$i]}" --content-type application/zip
     done
 done

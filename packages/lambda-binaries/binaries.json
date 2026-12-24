@@ -1,26 +1,27 @@
 {
-	"version": 24,
-	"sourceCommit": "3bf7dedd3a626f9ba4438741dac8c0391de76b07",
-	"baseUrl": "https://remotion.media/lambda-binaries/v24",
+	"version": 25,
+	"chromiumVersion": "159.0.8154.112",
+	"sourceCommit": "320e043c27115e490236803d38a3bac84239eff5",
+	"baseUrl": "https://remotion.media/lambda-binaries/v25",
 	"layers": {
 		"chromium": {
-			"sha256": "d43811d07d6e2eebf4ecec3a489ce788e87dea6f0ae758029ad0d825a5e2f9e1",
-			"size": 83550596
+			"sha256": "f5f1d9f0147c0c2c5a31a8731a45b9117fba549d976e428722eba40872489349",
+			"size": 84636738
 		},
 		"fonts": {
-			"sha256": "d24b0106cc7d1c64852dc5ad07fedd0cc7b7d8f67aacef7fd1f214a5e6ebc090",
+			"sha256": "ab4f493bf300b5023aaee09e16e33829c8a48a97bc22ccdcc338345287b79407",
 			"size": 1047028
 		},
 		"emoji-apple": {
-			"sha256": "98e1437375e0c69108fcdc59b63b007006f350526bd49fecd6afc292dc0dc2fe",
+			"sha256": "03989fd8af1bad5fc38d2c112fad4948065d214e0159b7000fd0624bf9219288",
 			"size": 6596214
 		},
 		"emoji-google": {
-			"sha256": "1f5cd31cc28c58f2ff4ea0acc0c229e21ef083c20f1b570cf9d6432f4f69a3f2",
+			"sha256": "1d05526f50e1af9cda8653670439d0bb86fae85c08bb551327ce5d45b7f74ac3",
 			"size": 2825475
 		},
 		"cjk": {
-			"sha256": "7799cd53c7aa844d3059929ea73b7ece60c4d5f5dea4bd18bd0dd3e34138d2d6",
+			"sha256": "7bebd4a0dbeb4871b228961b8dbb6c1dc97169bfb0ca26ba70ec522e2e41e7f7",
 			"size": 11071922
 		}
 	}

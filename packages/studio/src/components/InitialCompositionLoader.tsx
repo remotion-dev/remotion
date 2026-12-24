@@ -160,8 +160,9 @@ export const InitialCompositionLoader: React.FC = () => {
 			if (
 				canvasContentFromUrl &&
 				canvasContentFromUrl.type === 'composition' &&
-				canvasContent.type === 'composition' &&
-				canvasContentFromUrl.compositionId !== canvasContent.compositionId
+				(canvasContent.type === 'settings' ||
+					(canvasContent.type === 'composition' &&
+						canvasContentFromUrl.compositionId !== canvasContent.compositionId))
 			) {
 				const exists = compositions.find(
 					(c) => c.id === canvasContentFromUrl.compositionId,
@@ -202,7 +203,7 @@ export const InitialCompositionLoader: React.FC = () => {
 			return;
 		}
 
-		if (canvasContentFromUrl && canvasContentFromUrl.type === 'output') {
+		if (canvasContentFromUrl) {
 			hasShownCanvasContent.current = true;
 			setCanvasContent(canvasContentFromUrl);
 			return;
