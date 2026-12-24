@@ -1811,17 +1811,25 @@ export const processNode = async ({
 			(layerScale === scale ||
 				fullLayer.backdropOrigin ||
 				(layerScale > scale && backdropBlur));
-		const isolatedBlur =
+		// The group opacity is applied after the completed layer is clipped.
+		const simpleBlurGroup =
 			precompositing.needsIsolation &&
 			backdropBlur &&
 			totalMatrix.isIdentity &&
-			opacity === 1 &&
 			scale === 1 &&
 			layerScale === 1 &&
 			!filter &&
 			!precompositing.needsMaskImage &&
-			!precompositing.needsBlendMode &&
-			!clip;
+			!precompositing.needsBlendMode;
+		const fadingClip = Boolean(
+			simpleBlurGroup &&
+			opacity < 1 &&
+			/Chrome\/|Chromium\//.test(navigator.userAgent) &&
+			(hasBlurredInset ||
+				/^(circle|ellipse|polygon|inset|path)\(/.test(computedStyle.clipPath)),
+		);
+		const isolatedBlur =
+			simpleBlurGroup && (opacity === 1 || fadingClip) && !clip;
 		const blurShape =
 			isolatedBlur && hasCurvedOrDiagonalClip(computedStyle)
 				? computedStyle.clipPath
@@ -1848,6 +1856,7 @@ export const processNode = async ({
 			(planeBackdrop || maskedBackdrop || clippedBackdrop || isolatedBlur)
 				? {
 						element,
+						fading: fadingClip,
 						canvas: context.canvas,
 						parent: rasterParent,
 						origin: fullLayer.backdropOrigin ?? null,
@@ -2375,6 +2384,27 @@ export const processNode = async ({
 
 			const left = destinationRect.left - rasterParent.x * parentOffsetScale;
 			const top = destinationRect.top - rasterParent.y * parentOffsetScale;
+			// Software Chromium rounds the faded backdrop as a filtered layer.
+			// Applying globalAlpha to the bitmap instead darkens the blur ramp.
+			if (
+				fadingClip &&
+				hasHardImageEdges() &&
+				context.filter === 'none' &&
+				destinationRect.width === drawable.width &&
+				destinationRect.height === drawable.height
+			) {
+				context.save();
+				try {
+					context.filter = 'opacity(' + context.globalAlpha + ')';
+					context.globalAlpha = 1;
+					context.drawImage(drawable, left, top);
+				} finally {
+					context.restore();
+				}
+
+				return;
+			}
+
 			if (
 				opacityCanvas &&
 				!precompositing.needsMaskImage &&

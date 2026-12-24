@@ -340,10 +340,12 @@ const RoundedPanel = () => (
 	</div>
 );
 const ClippedBlur = ({
+	opacity,
 	clipPath,
 	transform,
 }: {
 	readonly clipPath: string;
+	readonly opacity?: number;
 	readonly transform: 'scale(2)' | 'rotate(90deg)' | null;
 }) => (
 	<div
@@ -359,6 +361,7 @@ const ClippedBlur = ({
 				inset:
 					transform === 'scale(2)' ? '20px 32px' : transform ? '8px 20px' : 8,
 				transform: transform ?? undefined,
+				opacity,
 				clipPath,
 				backdropFilter: 'blur(4px)',
 			}}
@@ -405,6 +408,38 @@ test.runIf(server.browser === 'chromium')(
 				},
 				frame: 0,
 			})),
+		});
+	},
+);
+test.runIf(server.browser === 'chromium')(
+	'preserves fading clipped glass',
+	async () => {
+		await expectNativePixels({
+			columns: 4,
+			cases: [2 / 3, 0.8].flatMap((opacity) =>
+				[
+					'inset(0 0 50% round 6px)',
+					'inset(0 0 50%)',
+					'circle(32px)',
+					'polygon(0 0, 100% 0, 100% 50%, 0 50%)',
+				].map((clipPath, i) => ({
+					composition: {
+						id: 'fade-' + i + '-' + Math.round(opacity * 100),
+						component: () => (
+							<ClippedBlur
+								transform={null}
+								opacity={opacity}
+								clipPath={clipPath}
+							/>
+						),
+						width: 88,
+						height: 64,
+						durationInFrames: 1,
+						fps: 30,
+					},
+					frame: 0,
+				})),
+			),
 		});
 	},
 );
