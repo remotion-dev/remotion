@@ -1,9 +1,18 @@
 import {AbsoluteFill} from 'remotion';
 import {expect, test} from 'vitest';
+import {
+	makeRasterImageLoaderState,
+	getUrlImageResource,
+	getRasterImage,
+} from '../drawing/raster-image-loader';
 import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
 import {createPixelatedBackgroundSamplerLifetime} from './fixtures/background-image-pixelated-sampler-lifetime';
 import {createSpaceTextMask} from './fixtures/background-image-space-text-mask';
+import {
+	backgroundImageSvg,
+	backgroundVector,
+} from './fixtures/background-image-svg';
 import {backgroundImageUrl} from './fixtures/background-image-url';
 import {backgroundImageContain} from './fixtures/background-image-url-contain';
 import {
@@ -146,4 +155,72 @@ test('pixelated backgrounds restore smoothing before later siblings', async () =
 	const afterPixelated = await render(true);
 	const result = await compareNativePixels(control, afterPixelated);
 	expect(result.mismatchedPixels, result.evidence ?? undefined).toBe(0);
+});
+
+// An SVG without intrinsic dimensions must resolve its size separately
+// for each use. The reference uses only opaque, integer-aligned rectangles.
+test('sizes one SVG as a repeated background and a contained logo', async () => {
+	const {width, height} = backgroundImageSvg;
+	const expected = new OffscreenCanvas(width, height).getContext('2d')!;
+	expected.fillStyle = '#15243d';
+	expected.fillRect(0, 0, width, height);
+	const logo = (x: number, y: number, unit: number) => {
+		expected.fillStyle = '#45cbaa';
+		expected.fillRect(x + 2 * unit, y + 2 * unit, 12 * unit, 4 * unit);
+		expected.fillRect(x + 2 * unit, y + 6 * unit, 4 * unit, 8 * unit);
+		expected.fillStyle = '#ffbd45';
+		expected.fillRect(x + 8 * unit, y + 8 * unit, 6 * unit, 6 * unit);
+	};
+
+	for (let x = 0; x < 160; x += 40)
+		for (let y = 0; y < 160; y += 40) logo(x, y, 2.5);
+	logo(160, 0, 10);
+	const reference = await expected.canvas.convertToBlob();
+	const blob = URL.createObjectURL(
+		new Blob([backgroundVector], {type: 'image/svg+xml'}),
+	);
+	try {
+		for (const src of [backgroundImageSvg.defaultProps.src, blob]) {
+			const output = await renderStillOnWeb({
+				composition: backgroundImageSvg,
+				frame: 0,
+				inputProps: {src},
+				licenseKey: 'free-license',
+				allowHtmlInCanvas: false,
+			});
+			const actual = await output.blob({format: 'png'});
+			expect(
+				(await compareNativePixels(reference, actual)).mismatchedPixels,
+			).toBe(0);
+		}
+	} finally {
+		URL.revokeObjectURL(blob);
+	}
+});
+
+test('keeps the raster mask check when a background has cached an SVG', async () => {
+	using state = makeRasterImageLoaderState({
+		signal: null,
+		timeoutInMilliseconds: 5000,
+	});
+	const src = new URL('/nonzero-viewbox.svg', location.href).href;
+	const resource = await getUrlImageResource({
+		src,
+		state,
+		sourceProperty: 'background-image',
+	});
+	expect(resource.image).toBeNull();
+	await expect(
+		getRasterImage({src, state, sourceProperty: 'mask-image'}),
+	).rejects.toThrow(/Expected a raster image/);
+	await expect(
+		getUrlImageResource({
+			src: 'data:image/svg+xml,bad',
+			state,
+			sourceProperty: 'background-image',
+		}),
+	).rejects.toThrow(/Could not load background-image/);
+	state.finishFrame();
+	state.finishFrame();
+	expect(state.cache.size).toBe(0);
 });

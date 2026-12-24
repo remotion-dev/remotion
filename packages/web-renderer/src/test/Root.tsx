@@ -26,6 +26,7 @@ import {
 	spaceTextMaskTransparent,
 	spaceTextMaskWhite,
 } from './fixtures/background-image-space-text-mask';
+import {backgroundImageSvg} from './fixtures/background-image-svg';
 import {backgroundImageUrl} from './fixtures/background-image-url';
 import {backgroundImageContain} from './fixtures/background-image-url-contain';
 import {
@@ -509,6 +510,7 @@ export const Root: React.FC = () => {
 			<Composition {...coverZoom} />
 			<Composition {...offlineRecovery} />
 			<Composition {...mediaSourceLifetime} />
+			<Composition {...backgroundImageSvg} />
 			<Composition {...backgroundImageUrl} />
 			<Composition {...backgroundImageContain} />
 			<Composition {...backgroundImageSpace} />
