@@ -807,6 +807,49 @@ const tracksVisibility = ({
 // on geometry, not on templates whose inheritance depends on each <use>.
 export const svgShapeSelector =
 	'path, rect, circle, ellipse, polygon, polyline, line, g, use, stop';
+// Dense illustrations often supply all paint as SVG attributes. Only skip
+// copying computed styles when the page cannot contribute paint. Bound
+// stylesheet inspection so large applications take the regular path.
+const mayHavePagePaint = (svg: SVGSVGElement) => {
+	if (svg.getRootNode() !== svg.ownerDocument || svg.assignedSlot) return true;
+	const doc = svg.ownerDocument;
+	if (doc.adoptedStyleSheets.length || doc.styleSheets.length > 16) return true;
+	try {
+		let remaining = 64;
+		for (const sheet of doc.styleSheets) {
+			const rules = sheet.cssRules;
+			remaining -= rules.length;
+			if (remaining < 0) return true;
+			for (const rule of rules) {
+				if (!(rule instanceof CSSStyleRule) || rule.cssRules?.length)
+					return true;
+				for (const name of rule.style) {
+					if (
+						!/^(?:box-sizing|object-fit|(?:min-|max-)?(?:width|height)|(?:padding|margin)(?:-.+)?)$/.test(
+							name,
+						)
+					)
+						return true;
+				}
+			}
+		}
+	} catch {
+		return true;
+	}
+
+	for (let parent = svg.parentElement; parent; parent = parent.parentElement) {
+		if (parent.assignedSlot || parent.getAnimations().length) return true;
+		for (const name of parent.style) {
+			if (/^(?:--|stroke|fill|paint-order|font)/.test(name)) return true;
+		}
+	}
+
+	return (
+		svg.querySelector('style, [style], use, animate, animateTransform, set') !==
+			null || svg.getAnimations({subtree: true}).length > 0
+	);
+};
+
 const shapePaint = (
 	svg: SVGSVGElement,
 	isReferenced: (element: Element) => boolean,
@@ -818,8 +861,11 @@ const shapePaint = (
 		if (hasExcludedSvgStyleAtRule(sheet.textContent ?? '')) return null;
 	}
 
+	const shapes = svg.querySelectorAll<SVGElement>(svgShapeSelector);
+	// Recheck on every frame. Page rules can change without a DOM mutation.
+	if (shapes.length >= 64 && !mayHavePagePaint(svg)) return null;
 	const paints = new Map<number, [string, string][]>();
-	svg.querySelectorAll<SVGElement>(svgShapeSelector).forEach((node, index) => {
+	shapes.forEach((node, index) => {
 		if (node instanceof SVGStopElement) {
 			if (!isReferenced(node) && !node.closest('symbol, foreignObject')) {
 				const stopStyle = getComputedStyle(node);

@@ -156,3 +156,44 @@ test('preserves the position, clip and filter of an SVG group styled by the page
 	);
 	expect(result.mismatchedPixels, result.evidence ?? undefined).toBe(0);
 });
+
+test('preserves page and inherited paint on dense SVGs', async () => {
+	const tiles = Array.from({length: 80}, (_, i) => (
+		<path key={i} d={'M' + i * 4 + ' 0h4v160h-4Z'} />
+	));
+	for (const source of ['attributes', 'inherited', 'page']) {
+		const output = await renderStillOnWeb({
+			composition: {
+				...svgIconPaint,
+				component: () => (
+					<div
+						style={{
+							fillOpacity: source === 'inherited' ? 0 : undefined,
+							backgroundColor: 'white',
+						}}
+					>
+						{source === 'page' ? (
+							<style>{'.dense-icon path {fill:blue}'}</style>
+						) : null}
+						<svg className="dense-icon" width={320} height={160} fill="red">
+							{tiles}
+						</svg>
+					</div>
+				),
+			},
+			frame: 0,
+			inputProps: {},
+			allowHtmlInCanvas: false,
+			licenseKey: 'free-license',
+		});
+		const expected = new OffscreenCanvas(320, 160).getContext('2d')!;
+		expected.fillStyle =
+			source === 'attributes' ? 'red' : source === 'page' ? 'blue' : 'white';
+		expected.fillRect(0, 0, 320, 160);
+		const result = await compareNativePixels(
+			await expected.canvas.convertToBlob(),
+			await output.blob({format: 'png'}),
+		);
+		expect(result.mismatchedPixels, result.evidence ?? undefined).toBe(0);
+	}
+});
