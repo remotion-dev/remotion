@@ -467,3 +467,48 @@ test.runIf(server.browser === 'chromium')(
 		);
 	},
 );
+
+test.runIf(server.browser === 'chromium')(
+	'keeps the exact row count on a cropped 1.2x bitmap',
+	async () => {
+		const canvas = document.createElement('canvas');
+		canvas.width = 120;
+		canvas.height = 240;
+		const ctx = canvas.getContext('2d')!;
+		ctx.fillStyle = 'black';
+		ctx.fillRect(0, 0, 120, 240);
+		ctx.fillStyle = 'white';
+		for (let y = 0; y < 240; y += 8) ctx.fillRect(0, y, 120, 4);
+		const stripes = canvas.toDataURL();
+		const viewport = {...composition, width: 100, height: 130};
+		// The visible crop is 112 source rows. Compare against the same
+		// projection at intrinsic size, where the crop has no fractional units.
+		const render = async (density: number) => {
+			const still = await renderStillOnWeb({
+				composition: {
+					...viewport,
+					component: () => (
+						<Img
+							src={stripes}
+							style={{
+								position: 'absolute',
+								width: 100 * density,
+								height: 200 * density,
+								left: 50 - 50 * density,
+								top: 65 - 100 * density,
+								transform: `perspective(570px) rotateX(20deg) scale(${1.5 / density})`,
+							}}
+						/>
+					),
+				},
+				frame: 0,
+				inputProps: {},
+				licenseKey: 'free-license',
+				allowHtmlInCanvas: false,
+			});
+			return still.blob({format: 'png'});
+		};
+
+		await expectExactPixels(viewport, await render(1.2), await render(1));
+	},
+);

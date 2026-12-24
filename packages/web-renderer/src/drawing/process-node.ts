@@ -489,6 +489,13 @@ const hasEmptyPhotoClip = (image: HTMLImageElement, host: Element) => {
 	return false;
 };
 
+// createLayer() rounds up. Dividing 112 texels by 1.2 and multiplying
+// back can otherwise allocate 113 rows and stretch the texture.
+const cropExtent = (texels: number, scale: number) => {
+	const size = texels / scale;
+	return size * scale > texels ? size * (1 - Number.EPSILON) : size;
+};
+
 // A standalone bitmap, including a cover crop, can be composited from its own
 // resolution. A painted background or a mask instead creates a CSS layer.
 const getBitmapDensity = (
@@ -1909,8 +1916,8 @@ export const processNode = async ({
 			layerRect = new DOMRect(
 				x + left / layerScale,
 				y + top / layerScale,
-				(Math.ceil((crop.right - x) * layerScale) - left) / layerScale,
-				(Math.ceil((crop.bottom - y) * layerScale) - top) / layerScale,
+				cropExtent(Math.ceil((crop.right - x) * layerScale) - left, layerScale),
+				cropExtent(Math.ceil((crop.bottom - y) * layerScale) - top, layerScale),
 			);
 		}
 
