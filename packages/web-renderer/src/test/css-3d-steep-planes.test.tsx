@@ -656,22 +656,20 @@ const acceleratedGroups = [
 	filteredFractionalCrossings,
 	// Both axes regressed at 29.969. Keep one control across the snap threshold.
 	// Preserve both viewport edges along the projection axis.
+	planeGrid(
+		'horizontal-walls',
+		1,
+		clippedWalls
+			.filter(
+				({id}) =>
+					id === 'projected-wall-horizontal-29968' ||
+					id === 'projected-wall-horizontal-29969',
+			)
+			.map((wall) => cropCard(wall, {x: 0, y: 0, width: 640, height: 288})),
+	),
 	...clippedWalls
-		.filter(({id}) =>
-			[
-				'projected-wall-horizontal-29968',
-				'projected-wall-horizontal-29969',
-				'projected-wall-vertical-29969',
-			].includes(id),
-		)
-		.map((wall) =>
-			cropCard(
-				wall,
-				wall.width === 640
-					? {x: 0, y: 0, width: 640, height: 288}
-					: {x: 78, y: 0, width: 384, height: 640},
-			),
-		),
+		.filter(({id}) => id === 'projected-wall-vertical-29969')
+		.map((wall) => cropCard(wall, {x: 78, y: 0, width: 384, height: 640})),
 	cropCard(overlappingCeilings, {x: 256, y: 0, width: 512, height: 352}),
 	...clippedTunnels,
 	planeGrid(
@@ -708,10 +706,9 @@ const ringsAndTunnel = [
 	matrix3dTunnel,
 ];
 
-for (const composition of [
-	...ringsAndTunnel,
-	...groups,
-	...acceleratedGroups,
+// Pack the three original viewports side by side without widening
+// their crops or moving the perspective origins within each card.
+const cardCrops = [
 	cropCard(perspectiveParentVsTransform, {
 		x: 224,
 		y: 96,
@@ -720,6 +717,36 @@ for (const composition of [
 	}),
 	cropCard(steepPlaneAtOrigin, {x: 96, y: 32, width: 128, height: 288}),
 	cropCard(tiltedCard, null),
+];
+const compactCards = {
+	...tiltedCard,
+	id: 'projection-cards',
+	width: cardCrops.reduce((width, card) => width + card.width, 0),
+	height: Math.max(...cardCrops.map((card) => card.height)),
+	component: () => (
+		<AbsoluteFill style={{flexDirection: 'row', backgroundColor: 'white'}}>
+			{cardCrops.map((card) => (
+				<div
+					key={card.id}
+					style={{
+						position: 'relative',
+						overflow: 'hidden',
+						width: card.width,
+						height: card.height,
+					}}
+				>
+					<card.component />
+				</div>
+			))}
+		</AbsoluteFill>
+	),
+};
+
+for (const composition of [
+	...ringsAndTunnel,
+	...groups,
+	...acceleratedGroups,
+	compactCards,
 	...cards,
 ]) {
 	test(
