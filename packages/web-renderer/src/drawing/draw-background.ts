@@ -45,6 +45,30 @@ const hasAncestorDecoration = (element: Element) => {
 	return false;
 };
 
+export const canPaintTruncatedFill = (
+	element: Element,
+	computedStyle: CSSStyleDeclaration,
+): element is HTMLElement => {
+	const {backgroundImage} = computedStyle;
+	return (
+		element instanceof HTMLElement &&
+		element.firstChild instanceof Text &&
+		element.firstChild === element.lastChild &&
+		(hasTruncatedLine(element, computedStyle) ||
+			mayHaveClampedLines(element, computedStyle)) &&
+		computedStyle.backgroundAttachment === 'scroll' &&
+		(backgroundImage === 'none' ||
+			(/^(repeating-)?(linear|radial|conic)-gradient\(/.test(backgroundImage) &&
+				splitAtTopLevel(backgroundImage, ',').length === 1)) &&
+		computedStyle.textShadow === 'none' &&
+		computedStyle.textDecorationLine === 'none' &&
+		parseFloat(computedStyle.webkitTextStrokeWidth) === 0 &&
+		isColorTransparent(computedStyle.webkitTextFillColor) &&
+		(element.currentCSSZoom ?? 1) === 1 &&
+		!hasAncestorDecoration(element)
+	);
+};
+
 const isVisibleCanvas = (element: Element, state: InternalState) => {
 	if (
 		!(element instanceof HTMLCanvasElement) ||
@@ -318,23 +342,9 @@ export const drawBackground = async ({
 			textMatrix.d !== 1 ||
 			textMatrix.b !== 0 ||
 			textMatrix.c !== 0) &&
-		element instanceof HTMLElement &&
-		element.firstChild instanceof Text &&
-		element.firstChild === element.lastChild &&
-		(hasTruncatedLine(element, computedStyle) ||
-			mayHaveClampedLines(element, computedStyle)) &&
 		!fillClip &&
-		computedStyle.backgroundAttachment === 'scroll' &&
 		computedStyle.backgroundImage === backgroundImage &&
-		(backgroundImage === 'none' ||
-			(/^(repeating-)?(linear|radial|conic)-gradient\(/.test(backgroundImage) &&
-				splitAtTopLevel(backgroundImage, ',').length === 1)) &&
-		computedStyle.textShadow === 'none' &&
-		computedStyle.textDecorationLine === 'none' &&
-		parseFloat(computedStyle.webkitTextStrokeWidth) === 0 &&
-		isColorTransparent(computedStyle.webkitTextFillColor) &&
-		zoom === 1 &&
-		!hasAncestorDecoration(element) &&
+		canPaintTruncatedFill(element, computedStyle) &&
 		(await drawTextWithSvg({
 			textMask: rect,
 			block: element,

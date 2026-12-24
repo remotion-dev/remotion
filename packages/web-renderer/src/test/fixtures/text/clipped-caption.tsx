@@ -26,43 +26,42 @@ const Caption = () => {
 			>
 				Remotion
 			</div>
-			{frame > 0
-				? [false, true].map((transformed) => (
-						<div
-							key={String(transformed)}
-							style={{
-								position: 'absolute',
-								left: 24,
-								top: transformed ? (frame === 1 ? 134 : 120) : 6,
-								transform: transformed
-									? frame === 1
-										? 'rotate(8deg)'
-										: 'scale(.75)'
-									: undefined,
-								width: 272,
-								font: 'bold 20px/24px Arial',
-								textAlign: 'center',
-								background:
-									// A hard stop keeps this check independent of gradient rounding.
-									frame === 1
-										? 'linear-gradient(to right, cyan 50%, white 50%)'
-										: 'orange',
-								backgroundClip: 'text',
-								color: 'transparent',
-								overflow: 'hidden',
-								...(frame === 1
-									? ({whiteSpace: 'nowrap', textOverflow: 'ellipsis'} as const)
-									: ({
-											display: '-webkit-box',
-											WebkitLineClamp: 2,
-											WebkitBoxOrient: 'vertical',
-										} as const)),
-							}}
-						>
-							A practical introduction to motion design for mobile video editors
-						</div>
-					))
-				: null}
+			{(frame === 0 ? [true] : [false, true]).map((transformed) => (
+				<div
+					key={String(transformed)}
+					style={{
+						position: 'absolute',
+						left: 24,
+						opacity: frame === 0 ? 0.8 : 1,
+						top: transformed ? (frame !== 2 ? 134 : 120) : 6,
+						transform: transformed
+							? frame !== 2
+								? 'rotate(8deg)'
+								: 'scale(.75)'
+							: undefined,
+						width: 272,
+						font: 'bold 20px/24px Arial',
+						textAlign: 'center',
+						background:
+							// A hard stop keeps this check independent of gradient rounding.
+							frame !== 2
+								? 'linear-gradient(to right, cyan 50%, white 50%)'
+								: 'orange',
+						backgroundClip: 'text',
+						color: 'transparent',
+						overflow: 'hidden',
+						...(frame !== 2
+							? ({whiteSpace: 'nowrap', textOverflow: 'ellipsis'} as const)
+							: ({
+									display: '-webkit-box',
+									WebkitLineClamp: 2,
+									WebkitBoxOrient: 'vertical',
+								} as const)),
+					}}
+				>
+					A practical introduction to motion design for mobile video editors
+				</div>
+			))}
 		</AbsoluteFill>
 	);
 };
