@@ -106,6 +106,41 @@ const inlineRuns = new Set([
 // Ruby bases and annotations must retain their roles in the inline layout.
 const semanticRuns = new Set(['br', 'ruby', 'rt', 'rp']);
 
+// Only self-contained effects can be copied into an SVG image. Keep URL
+// references and layers that depend on the page on the regular paint path.
+const canCopyInlineEffects = (
+	style: CSSStyleDeclaration,
+	horizontal: boolean,
+) => {
+	if (!horizontal)
+		return (
+			style.backgroundImage === 'none' &&
+			style.clipPath === 'none' &&
+			style.filter === 'none' &&
+			style.boxShadow === 'none'
+		);
+	if (
+		style.clipPath !== 'none' &&
+		!/^(inset|circle|ellipse|polygon|path)\(/.test(style.clipPath)
+	)
+		return false;
+	if (
+		style.filter !== 'none' &&
+		(!style.filter.startsWith('drop-shadow(') ||
+			splitAtTopLevel(style.filter, ' ').length !== 1)
+	)
+		return false;
+	if (style.backgroundImage === 'none') return true;
+	return (
+		style.backgroundClip === 'text' &&
+		style.backgroundAttachment === 'scroll' &&
+		/^(repeating-)?(linear|radial|conic)-gradient\(/.test(
+			style.backgroundImage,
+		) &&
+		splitAtTopLevel(style.backgroundImage, ',').length === 1
+	);
+};
+
 // Keep inline runs in one formatting context. Build new inert elements and
 // leave replaced content, positioned descendants and effects to the walker.
 const copyRuns = (
@@ -146,13 +181,7 @@ const copyRuns = (
 				!(child.localName === 'ruby' && style.display === 'ruby') &&
 				!(child.localName === 'rt' && style.display === 'ruby-text')) ||
 			style.position !== 'static' ||
-			style.backgroundImage !== 'none' ||
-			(style.filter !== 'none' &&
-				!(
-					horizontal &&
-					style.filter.startsWith('drop-shadow(') &&
-					splitAtTopLevel(style.filter, ' ').length === 1
-				)) ||
+			!canCopyInlineEffects(style, horizontal) ||
 			// Vertical runs rely on this capture even when an inline effect
 			// cannot be reproduced. The word painter only handles horizontal text.
 			(horizontal && style.backdropFilter && style.backdropFilter !== 'none') ||
@@ -162,9 +191,7 @@ const copyRuns = (
 				style.viewTransitionName !== 'none') ||
 			(horizontal && hasStackingHintOrAnimation(child, style)) ||
 			style.mixBlendMode !== 'normal' ||
-			style.maskImage !== 'none' ||
-			style.clipPath !== 'none' ||
-			(!horizontal && style.boxShadow !== 'none')
+			style.maskImage !== 'none'
 		)
 			return false;
 		const run = target.ownerDocument.createElement(
@@ -185,10 +212,23 @@ const copyRuns = (
 			}
 		}
 
+		if (style.backgroundImage !== 'none') {
+			for (const property of [
+				'background-image',
+				'background-position',
+				'background-size',
+				'background-origin',
+				'background-repeat',
+				'background-blend-mode',
+			])
+				run.style.setProperty(property, style.getPropertyValue(property));
+		}
+
 		for (const property of [
 			'vertical-align',
 			'box-shadow',
 			'filter',
+			'clip-path',
 			'background-color',
 			'background-clip',
 			'box-decoration-break',
@@ -354,7 +394,9 @@ const hasInlineAnnotations = (
 		if (
 			childStyle.display === 'inline' &&
 			(hasInlineAnnotations(child, childStyle) ||
-				((childStyle.boxShadow !== 'none' ||
+				((childStyle.clipPath !== 'none' ||
+					childStyle.backgroundClip === 'text' ||
+					childStyle.boxShadow !== 'none' ||
 					childStyle.filter.startsWith('drop-shadow(') ||
 					childStyle.borderWidth !== '0px') &&
 					child.getClientRects().length > 1))

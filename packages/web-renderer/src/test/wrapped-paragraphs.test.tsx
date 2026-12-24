@@ -69,6 +69,46 @@ test('a wrapped highlight follows the text on each line', async (t) => {
 					{chromium
 						? (['slice', 'clone'] as const).map((mode, index) => (
 								<div
+									key={'mask-' + mode}
+									style={{
+										position: 'absolute',
+										top: 298 + 44 * index,
+										left: 632,
+										width: 144,
+										font: 'bold 16px/22px Arial',
+										color: 'white',
+										textAlign: 'center',
+									}}
+								>
+									Try{' '}
+									<span
+										style={{
+											boxDecorationBreak: mode,
+											padding: '1px 3px',
+											borderRadius: 6,
+											...(mode === 'clone'
+												? {
+														background: '#ffde36',
+														color: '#182552',
+														clipPath: 'inset(0 10% round 5px)',
+													}
+												: {
+														background:
+															'linear-gradient(90deg, cyan 60px, yellow 60px)',
+														backgroundClip: 'text',
+														color: 'transparent',
+													}),
+										}}
+									>
+										something new
+									</span>{' '}
+									today
+								</div>
+							))
+						: null}
+					{chromium
+						? (['slice', 'clone'] as const).map((mode, index) => (
+								<div
 									key={mode}
 									style={{
 										position: 'absolute',
