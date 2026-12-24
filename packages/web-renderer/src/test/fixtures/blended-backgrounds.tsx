@@ -53,6 +53,33 @@ const BlendedBackgrounds: React.FC = () => {
 					<div style={{width: 24, height: 24, backgroundColor: 'white'}} />
 				</div>
 			))}
+			<div style={{position: 'absolute', top: 240, display: 'flex'}}>
+				{[
+					'content-box, border-box',
+					'padding-box, content-box',
+					'border-box, padding-box',
+					'content-box, padding-box, border-box',
+				].map((backgroundClip, index) => (
+					<div
+						key={backgroundClip}
+						style={{
+							width: 160,
+							height: 80,
+							boxSizing: 'border-box',
+							border: '4px solid transparent',
+							padding: '8px 14px 12px 10px',
+							backgroundImage:
+								tint + ', ' + backdrop + (index === 3 ? ', none' : ''),
+							backgroundClip,
+							backgroundOrigin: 'border-box',
+							backgroundBlendMode: 'multiply, normal',
+							backgroundRepeat: 'no-repeat',
+							backgroundPosition: 'center',
+							backgroundColor: 'white',
+						}}
+					/>
+				))}
+			</div>
 		</AbsoluteFill>
 	);
 };
@@ -61,7 +88,7 @@ export const blendedBackgrounds = {
 	component: BlendedBackgrounds,
 	id: 'blended-backgrounds',
 	width: 640,
-	height: 240,
+	height: 320,
 	fps: 30,
 	durationInFrames: 1,
 } as const;

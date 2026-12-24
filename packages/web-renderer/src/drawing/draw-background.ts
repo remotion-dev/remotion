@@ -545,13 +545,46 @@ export const drawBackground = async ({
 		if (!backgroundContext)
 			throw new Error('Could not create background compositing context');
 		backgroundContext.scale(scale, scale);
-		backgroundContext.fillStyle = backgroundColor;
-		backgroundContext.fillRect(0, 0, boundingRect.width, boundingRect.height);
+
 		// CSS lists the topmost image first. The color and all lower
 		// backgrounds form the backdrop, excluding the page and children.
 		const stack = blended ?? [layer];
 		for (let index = stack.length - 1; index >= 0; index--) {
 			const image = stack[index];
+			// The last layer clips the color even when its image is none.
+			const separateClip = blended && image.backgroundClip !== backgroundClip;
+			if (separateClip) {
+				const box = getBoxBasedOnBackgroundClip(
+					paintBox,
+					computedStyle,
+					image.backgroundClip,
+					zoom,
+				);
+				if (box.width <= 0 || box.height <= 0) continue;
+				backgroundContext.save();
+				backgroundContext.beginPath();
+				backgroundContext.rect(
+					box.x - boundingRect.left,
+					box.y - boundingRect.top,
+					box.width,
+					box.height,
+				);
+				backgroundContext.clip();
+			}
+
+			using _clip = separateClip
+				? {[Symbol.dispose]: () => backgroundContext.restore()}
+				: null;
+			if (index === stack.length - 1) {
+				backgroundContext.fillStyle = backgroundColor;
+				backgroundContext.fillRect(
+					0,
+					0,
+					boundingRect.width,
+					boundingRect.height,
+				);
+			}
+
 			if (image.backgroundImage === 'none') continue;
 			const groupFill = await getBackgroundFill({
 				pixelated: computedStyle.imageRendering === 'pixelated',

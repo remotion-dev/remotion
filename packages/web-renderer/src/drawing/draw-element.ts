@@ -910,7 +910,13 @@ export const drawElement = async ({
 				blended?.find((image) => image.backgroundImage !== 'none') ??
 				layers?.[i] ??
 				computedStyle;
-			const clip = layers ? layer.backgroundClip : backgroundClip;
+			const clip = blended?.some(
+				(image) => image.backgroundClip !== layer.backgroundClip,
+			)
+				? 'border-box'
+				: layers
+					? layer.backgroundClip
+					: backgroundClip;
 			finishBorderRadius = setBorderRadius({
 				zoom: 1,
 				ctx: context,

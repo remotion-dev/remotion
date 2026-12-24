@@ -25,7 +25,7 @@ test.skipIf(!navigator.userAgent.includes('Chrome'))(
 	},
 );
 
-test.runIf(server.browser === 'chromium')(
+test.runIf(server.browser === 'chromium' || server.browser === 'firefox')(
 	'blends gradients with raster images and cycles modes past disabled layers',
 	async () => {
 		await expectNativePixels({
