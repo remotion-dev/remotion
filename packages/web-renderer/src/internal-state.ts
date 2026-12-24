@@ -94,7 +94,7 @@ export const makeInternalState = ({
 		hasTextEffect: false,
 		translatedTextLayer: false,
 		zoomedCanvas: null as HTMLCanvasElement | null,
-		clippedCanvas: null as HTMLCanvasElement | null,
+		clippedCanvas: null as {canvas: HTMLCanvasElement; host: Element} | null,
 		rotatedCanvas: null as Element | null,
 		textMaskLayer: null as {host: Element; factor: number} | null,
 		fillClips: new WeakMap<Element, DOMRect>(),

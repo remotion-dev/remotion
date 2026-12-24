@@ -525,6 +525,7 @@ const drawReplacedElement = async ({
 	snapLayoutBox,
 	computedStyle,
 	contextToDraw,
+	clipHost,
 }: {
 	snappedCover: boolean;
 	canvasLayout: DOMRect | null;
@@ -536,6 +537,7 @@ const drawReplacedElement = async ({
 	dimensions: DOMRect;
 	computedStyle: CSSStyleDeclaration;
 	contextToDraw: OffscreenCanvasRenderingContext2D;
+	clipHost: Element | null;
 }) => {
 	// object-fit and object-position both use the content box. Leave the
 	// padding and border to the surrounding box paint.
@@ -698,7 +700,13 @@ const drawReplacedElement = async ({
 		fitted &&
 		drawable instanceof HTMLCanvasElement &&
 		computedStyle.imageRendering === 'auto' &&
-		drawPaintedZoom(contextToDraw, drawable, result, imageCropBuffer)
+		drawPaintedZoom(
+			contextToDraw,
+			drawable,
+			result,
+			imageCropBuffer,
+			clipHost ?? drawable.parentElement,
+		)
 	)
 		return;
 
@@ -901,7 +909,13 @@ const drawReplacedElement = async ({
 
 export const drawDomElement = (
 	node: HTMLElement | SVGElement,
-	{visibility, imageCropBuffer, layoutRoot, layoutTranslation}: InternalState,
+	{
+		visibility,
+		imageCropBuffer,
+		layoutRoot,
+		layoutTranslation,
+		clippedCanvas,
+	}: InternalState,
 	snappedCover: boolean,
 	canvasLayout: DOMRect | null,
 	parentZoom: boolean | null,
@@ -933,10 +947,13 @@ export const drawDomElement = (
 		// Handle replaced elements (img, canvas) with object-fit support
 		if (node instanceof HTMLImageElement || node instanceof HTMLCanvasElement) {
 			try {
+				const clipHost =
+					clippedCanvas?.canvas === node ? clippedCanvas.host : null;
 				await drawReplacedElement({
 					snappedCover,
 					canvasLayout,
-					parentZoom,
+					parentZoom: parentZoom || clipHost !== null,
+					clipHost,
 					imageCropBuffer,
 					layerTranslation: layoutRoot ? layoutTranslation : null,
 					snapLayoutBox,

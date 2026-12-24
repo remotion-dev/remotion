@@ -439,9 +439,10 @@ export const drawPaintedZoom = (
 	canvas: HTMLCanvasElement,
 	fit: ObjectFitResult,
 	buffers: ImageCropBuffer,
+	parent: Element | null,
 ) => {
 	const {a, b, c, d, e, f} = ctx.getTransform();
-	const parent = canvas.parentElement;
+
 	if (
 		!parent ||
 		a <= 1 ||

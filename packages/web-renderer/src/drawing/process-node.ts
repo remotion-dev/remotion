@@ -617,7 +617,7 @@ export const processNode = async ({
 		opacity === 1 &&
 		typeof precompositing.needsSvgClip === 'string' &&
 		precompositing.needsSvgClip.startsWith('inset(')
-			? findCanvas(element, transforms)
+			? findCanvas(element, transforms, 'wrapped')
 			: null;
 	const scaledInsetPaint =
 		scaledInset && opacity === 1 ? getInsetPaint(element, computedStyle) : null;
@@ -1947,7 +1947,9 @@ export const processNode = async ({
 									filter && precompositing.needsSvgClip ? element : null,
 								generatedOpacity,
 								zoomedCanvas: opacityCanvas,
-								clippedCanvas,
+								clippedCanvas: clippedCanvas
+									? {canvas: clippedCanvas, host: element}
+									: null,
 								rotatedCanvas: rotatedClip ? element.firstElementChild : null,
 								layoutTranslation: {
 									scrollRoot:
@@ -2803,8 +2805,7 @@ export const processNode = async ({
 					(element === internalState.rotatedCanvas &&
 						computedStyle.objectFit !== 'fill'),
 				snappedCanvas ? transforms.dimensions : null,
-				(snappedCanvas && transforms.hasCanvasParentZoom()) ||
-					element === internalState.clippedCanvas,
+				snappedCanvas && transforms.hasCanvasParentZoom(),
 			),
 		drawContent: drawContent
 			? (args) =>

@@ -10,7 +10,7 @@ type Transforms = ReturnType<typeof calculateTransforms>;
 // Cover and contain use a percentage of the space left after fitting.
 const canZoomCanvas = (
 	style: CSSStyleDeclaration,
-	transforms: Transforms | null,
+	transforms: Pick<Transforms, 'hasMatrixTranslation'> | null,
 ) =>
 	(style.objectFit === 'fill' ||
 		(transforms !== null &&
@@ -24,13 +24,14 @@ const canZoomCanvas = (
 // Keep the layout origin of a lone bitmap even through plain wrappers.
 export const findCanvas = (
 	root: Element,
-	transforms: Transforms | null,
+	transforms: Pick<Transforms, 'hasMatrixTranslation'> | null,
+	scope: 'direct' | 'wrapped' = transforms === null ? 'wrapped' : 'direct',
 ): HTMLCanvasElement | null => {
 	let node = root;
 	while (node.childNodes.length === 1) {
 		const child = node.firstElementChild;
 		if (!child) return null;
-		if (transforms !== null && !(child instanceof HTMLCanvasElement))
+		if (scope === 'direct' && !(child instanceof HTMLCanvasElement))
 			return null;
 		const style = getComputedStyle(child);
 		if (
@@ -58,6 +59,17 @@ export const findCanvas = (
 		}
 
 		if (!isPlainBox(child, style) || !isColorTransparent(style.backgroundColor))
+			return null;
+		// A clipped bitmap can inherit the painted zoom through layout-only
+		// wrappers. A new clip or generated content can change its surface.
+		if (
+			transforms &&
+			(style.overflow !== 'visible' ||
+				style.contain !== 'none' ||
+				style.offsetPath !== 'none' ||
+				getComputedStyle(child, '::before').content !== 'none' ||
+				getComputedStyle(child, '::after').content !== 'none')
+		)
 			return null;
 		node = child;
 	}
