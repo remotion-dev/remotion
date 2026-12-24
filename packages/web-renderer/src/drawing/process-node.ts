@@ -489,7 +489,7 @@ const hasEmptyPhotoClip = (image: HTMLImageElement, host: Element) => {
 	return false;
 };
 
-// A standalone bitmap with no crop can be composited from its own
+// A standalone bitmap, including a cover crop, can be composited from its own
 // resolution. A painted background or a mask instead creates a CSS layer.
 const getBitmapDensity = (
 	element: Element,
@@ -515,10 +515,17 @@ const getBitmapDensity = (
 		rect.width <= 0 ||
 		rect.height <= 0 ||
 		element.naturalWidth < rect.width ||
-		element.naturalWidth * rect.height !== element.naturalHeight * rect.width
+		element.naturalHeight < rect.height ||
+		(style.objectFit !== 'cover' &&
+			element.naturalWidth * rect.height !== element.naturalHeight * rect.width)
 	)
 		return null;
-	return element.naturalWidth / rect.width;
+	// Cover scales until the shorter relative dimension fills the box.
+	// The other dimension is clipped and must not increase raster density.
+	return Math.min(
+		element.naturalWidth / rect.width,
+		element.naturalHeight / rect.height,
+	);
 };
 
 // A child backdrop needs its full input area. Changing the raster scale

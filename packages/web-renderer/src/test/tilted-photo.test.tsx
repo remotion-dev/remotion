@@ -29,6 +29,22 @@ const image = (
 	return canvas.toDataURL();
 };
 
+// The stripes start 25% of the way across the excess width.
+const croppedPhoto = () => {
+	const canvas = document.createElement('canvas');
+	canvas.width = 630;
+	canvas.height = 444;
+	const ctx = canvas.getContext('2d')!;
+	ctx.fillStyle = 'red';
+	ctx.fillRect(0, 0, 630, 444);
+	ctx.fillStyle = 'black';
+	ctx.fillRect(96, 0, 246, 444);
+	ctx.fillStyle = 'white';
+	for (let y = 0; y < 444; y += 24) ctx.fillRect(96, y, 246, 12);
+	return canvas.toDataURL();
+};
+
+const cropped = croppedPhoto();
 const fractional = image(1.5, null, true);
 const src = image(2, null, null);
 const transparent = image(2, true, null);
@@ -52,6 +68,7 @@ type PhotoLayout =
 	| 'painted'
 	| 'clipped'
 	| 'wrapped'
+	| 'cover'
 	| 'fractional'
 	| 'direct'
 	| 'nested'
@@ -122,6 +139,18 @@ const TiltedPhoto = ({variant}: {readonly variant: PhotoLayout}) => {
 		height: 296 * density,
 		transform: `perspective(570px) ${turn} scale(${1.375 / density})`,
 	} as const;
+	if (variant === 'cover')
+		return (
+			<Img
+				src={cropped}
+				style={{
+					...layout,
+					objectFit: 'cover',
+					objectPosition: '25% 50%',
+					display: 'block',
+				}}
+			/>
+		);
 	if (variant === 'painted')
 		return (
 			<Img
@@ -256,6 +285,12 @@ test.runIf(server.browser === 'chromium')(
 			composition,
 			await render(9, 'fractional', null),
 			await render(8, 'fractional', null),
+		);
+		// Cropping the red margins must preserve the original sampling grid.
+		await expectExactPixels(
+			{...composition, ...wide},
+			await render(8, 'fractional', wide),
+			await render(8, 'cover', wide),
 		);
 		// Include the near edge in the viewport. It can suggest 2x even
 		// when the far corner of a painted card is sampled at 1x.
