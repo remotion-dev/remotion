@@ -1,5 +1,6 @@
 import type {InternalState} from '../internal-state';
 import {maxBackdropRadius} from './backdrop-gradients';
+import {getShadowOutsets} from './draw-box-shadow';
 import {
 	hasHardImageEdges,
 	supportsProjectedGroups,
@@ -560,25 +561,29 @@ const splitBackdropBlur = (filter: string) => {
 	return {before, after, blur: parts[index]};
 };
 
-export const drawBackdropBlur = async ({
-	enlarged,
-	roundedBox,
-	colorState,
-	radius,
-	tint,
-	border,
-	shadow,
-	paintCaption,
-	plane,
-	context,
-	ownerDocument,
-	filter,
-	left,
-	top,
-	width,
-	height,
-	scale,
-}: BackdropOptions) => {
+const paintBackdropBlur = async (
+	options: BackdropOptions,
+	replaceSample: boolean,
+) => {
+	const {
+		enlarged,
+		roundedBox,
+		colorState,
+		radius,
+		tint,
+		border,
+		shadow,
+		paintCaption,
+		plane,
+		context,
+		ownerDocument,
+		filter,
+		left,
+		top,
+		width,
+		height,
+		scale,
+	} = options;
 	if (typeof context.filter !== 'string') return false;
 
 	const chain = colorState
@@ -738,6 +743,8 @@ export const drawBackdropBlur = async ({
 						width,
 						height,
 					);
+				if (replaceSample)
+					context.clearRect(0, 0, context.canvas.width, context.canvas.height);
 				return await drawRoundedBackdrop({
 					paint,
 					sampleEdges: null,
@@ -784,6 +791,20 @@ export const drawBackdropBlur = async ({
 	}
 };
 
+export const drawBackdropBlur = (options: BackdropOptions) =>
+	paintBackdropBlur(options, false);
+
+// At unit scale a rounded blur and its decorations share one raster.
+// At other scales the foreground is painted at its transformed size.
+export const paintsRotatedCorners = (
+	matrix: DOMMatrix,
+	radius: number,
+	colorFilter: boolean,
+) =>
+	!colorFilter &&
+	radius > 0 &&
+	Math.abs(Math.hypot(matrix.a, matrix.b) - 1) < 1e-6;
+
 // Sample in panel coordinates so blur mirrors the panel edges, not the
 // axis-aligned bounds of the rotated rectangle.
 export const drawRotatedBackdrop = async (
@@ -812,7 +833,12 @@ export const drawRotatedBackdrop = async (
 	// Quarter turns keep the panel axis aligned. Use device-space corner
 	// coverage rather than clipping an already resampled blur a second time.
 	const factor = Math.hypot(panel.a, panel.b);
-	if ((radius > 0 || factor > 1) && (panel.a === 0 || panel.b === 0)) {
+	const localCorners = paintsRotatedCorners(matrix, radius, colorFilter);
+	if (
+		!localCorners &&
+		(radius > 0 || factor > 1) &&
+		(panel.a === 0 || panel.b === 0)
+	) {
 		const box = transformDOMRect({
 			rect: new DOMRect(0, 0, width, height),
 			matrix: panel,
@@ -895,37 +921,63 @@ export const drawRotatedBackdrop = async (
 		rasterWidth * rasterHeight > 16 * 1024 ** 2
 	)
 		return false;
-	const layer = new OffscreenCanvas(rasterWidth, rasterHeight);
+	// Shadow pixels need room outside the sample, but must never become
+	// part of the region mirrored by the blur.
+	const pad =
+		localCorners && options.shadow
+			? getShadowOutsets(options.shadow, 'backdrop')
+			: null;
+	const padX = pad?.x ?? 0;
+	const padY = pad?.y ?? 0;
+	const surfaceWidth = rasterWidth + padX + (pad?.right ?? 0);
+	const surfaceHeight = rasterHeight + padY + (pad?.bottom ?? 0);
+	if (pad && (surfaceWidth > 4096 || surfaceHeight > 4096)) return false;
+	const layer = new OffscreenCanvas(surfaceWidth, surfaceHeight);
 	try {
 		const ctx = layer.getContext('2d');
 		if (!ctx) return false;
+		const toPanel = panel
+			.scale(width / rasterWidth, height / rasterHeight)
+			.inverse();
 		ctx.setTransform(
-			panel.scale(width / rasterWidth, height / rasterHeight).inverse(),
+			pad ? new DOMMatrix().translate(padX, padY).multiply(toPanel) : toPanel,
 		);
 		ctx.drawImage(context.canvas, 0, 0);
 		ctx.resetTransform();
-		// The source is already present on the destination canvas. Keep only
-		// the filtered result here to avoid blending translucent pixels twice.
-		ctx.globalCompositeOperation = 'copy';
+		if (!localCorners) ctx.globalCompositeOperation = 'copy';
+		const box = options.roundedBox;
 		if (
-			!(await drawBackdropBlur({
-				...options,
-				radius: 0,
-				context: ctx,
-				left: 0,
-				top: 0,
-				width: rasterWidth,
-				height: rasterHeight,
-				scale: scale * zoom,
-				enlarged: zoom > 1,
-			}))
+			!(await paintBackdropBlur(
+				{
+					...options,
+					radius: localCorners ? radius : 0,
+					context: ctx,
+					left: padX,
+					top: padY,
+					width: rasterWidth,
+					height: rasterHeight,
+					roundedBox:
+						localCorners && box
+							? new DOMRect(
+									box.x - left + padX,
+									box.y - top + padY,
+									box.width,
+									box.height,
+								)
+							: null,
+					scale: scale * zoom,
+					enlarged: zoom > 1,
+				},
+				localCorners,
+			))
 		)
 			return false;
 		context.save();
 		try {
 			context.setTransform(panel);
-			if (radius > 0) clipPanel();
-			context.drawImage(layer, 0, 0, width, height);
+			if (radius > 0 && !localCorners) clipPanel();
+			if (pad) context.drawImage(layer, -padX, -padY);
+			else context.drawImage(layer, 0, 0, width, height);
 		} finally {
 			context.restore();
 		}

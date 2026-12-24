@@ -10,6 +10,7 @@ import {
 	drawBackdropBlur,
 	drawBackdropColor,
 	drawRotatedBackdrop,
+	paintsRotatedCorners,
 	isBackdropColorFilter,
 } from './draw-backdrop-filter';
 import {drawBackground} from './draw-background';
@@ -332,7 +333,10 @@ export const drawElement = async ({
 	const panelRadius = scaledBackdrop ? Math.round(rawRadius) : rawRadius;
 	// Rotated panels clip the filtered pixels in local coordinates. Paint the
 	// foreground separately so shadows can extend past the sampled rectangle.
-	const radius = rotated ? 0 : panelRadius;
+	const localCorners =
+		rotated &&
+		paintsRotatedCorners(totalMatrix, panelRadius, Boolean(colorFilter));
+	const radius = rotated && !localCorners ? 0 : panelRadius;
 	if (
 		!hidden &&
 		(colorFilter ||
@@ -545,12 +549,14 @@ export const drawElement = async ({
 			((!plane && hasCssTransform) || (scale > 1 && radius === 0));
 		// Rounded panels paint the tint, border and shadow into the sample itself.
 		const alignEdges =
+			(rotated && panelRadius > 0 && !bounds) ||
 			scaledBackdrop ||
 			plane?.origin ||
 			(axisAligned &&
 				!bounds &&
 				(translated || transformedLayer) &&
 				(radius === 0 ||
+					(translated && !colorFilter) ||
 					(plainBackdrop &&
 						computedStyle.backgroundColor === 'rgba(0, 0, 0, 0)')));
 		const deviceBox = (region: DOMRect) => {
@@ -637,6 +643,7 @@ export const drawElement = async ({
 								}),
 						}
 					: !scaledBackdrop &&
+						  !localCorners &&
 						  drawContent &&
 						  scale === 1 &&
 						  element instanceof HTMLDivElement &&
