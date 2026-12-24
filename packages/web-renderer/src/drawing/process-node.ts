@@ -664,6 +664,7 @@ export const processNode = async ({
 		scale === 1 &&
 		!precompositing.needs3DTransformViaWebGL &&
 		computedStyle.clipPath === 'none' &&
+		computedStyle.clip === 'auto' &&
 		/Chrome\/|Chromium\//.test(navigator.userAgent) &&
 		element.getClientRects().length === 1;
 	// The local sample is already pixel aligned. Use the snapped pivot
@@ -1591,13 +1592,32 @@ export const processNode = async ({
 			}
 		}
 
+		// Keep the blur and foreground on one local grid. Applying the
+		// translation during capture would snap the tint independently of
+		// the children. Leave a transparent texel for bilinear sampling.
+		const translateBackdrop =
+			fadingPanel &&
+			totalMatrix.a === 1 &&
+			totalMatrix.d === 1 &&
+			!totalMatrix.b &&
+			!totalMatrix.c &&
+			(!Number.isInteger(totalMatrix.e) || !Number.isInteger(totalMatrix.f)) &&
+			parseFloat(computedStyle.borderRadius) > 0 &&
+			rasterScale === 1;
 		const fullLayer = getPrecomposedLayerGeometry({
 			alignBackdrop:
 				hasBackdrop && /Chrome\/|Chromium\//.test(navigator.userAgent),
 			gradientDepth: depth,
 			dimensions: rasterDimensions,
-			precomposeRect,
-			totalMatrix,
+			precomposeRect: translateBackdrop
+				? new DOMRect(
+						precomposeRect.x - 1,
+						precomposeRect.y - 1,
+						precomposeRect.width + 2,
+						precomposeRect.height + 2,
+					)
+				: precomposeRect,
+			totalMatrix: translateBackdrop ? new DOMMatrix() : totalMatrix,
 			parentRect: rasterParent,
 			scale: rasterScale,
 			// A stretched filter surface can soften hard edges between children

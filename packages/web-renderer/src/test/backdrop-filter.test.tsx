@@ -861,3 +861,59 @@ test.runIf(server.browser === 'chromium').each([0, 1])(
 		);
 	},
 );
+
+test.runIf(server.browser === 'chromium' && !hasHardImageEdges())(
+	'translates the rounded tint and child together across half-pixel edges',
+	async () => {
+		const {blob} = await renderStillOnWeb({
+			composition: {
+				id: 'moving-glass',
+				fps: 30,
+				durationInFrames: 1,
+				width: 88,
+				height: 64,
+				component: () => (
+					<div style={{position: 'absolute', inset: 0, background: 'black'}}>
+						<div
+							style={{
+								position: 'absolute',
+								inset: 8,
+								transform: 'translateX(0.5px)',
+								opacity: 2 / 3,
+								borderRadius: 8,
+								backdropFilter: 'blur(4px)',
+								background: 'red',
+							}}
+						>
+							<div
+								style={{
+									position: 'absolute',
+									inset: '18px 8px',
+									background: 'lime',
+								}}
+							/>
+						</div>
+					</div>
+				),
+			},
+			frame: 0,
+			licenseKey: 'free-license',
+			inputProps: {},
+			allowHtmlInCanvas: false,
+		});
+		const image = await createImageBitmap(await blob({format: 'png'}));
+		try {
+			const ctx = new OffscreenCanvas(88, 64).getContext('2d')!;
+			ctx.drawImage(image, 0, 0);
+			// Native Chrome covers half of each edge pixel at 2/3 opacity.
+			for (const x of [8, 80, 16, 72]) {
+				const {data} = ctx.getImageData(x, 28, 1, 8);
+				const expected =
+					x === 8 || x === 80 ? [85, 0, 0, 255] : [85, 85, 0, 255];
+				expect(Array.from(data)).toEqual(Array(8).fill(expected).flat());
+			}
+		} finally {
+			image.close();
+		}
+	},
+);
