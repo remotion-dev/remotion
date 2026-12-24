@@ -285,6 +285,7 @@ const sidebars: SidebarsConfig = {
 				'captions/serialize-srt',
 				'captions/serialize-vtt',
 				'captions/create-tiktok-style-captions',
+				'captions/concat-caption-tracks',
 			],
 		},
 		{
@@ -672,7 +673,6 @@ const sidebars: SidebarsConfig = {
 				'renderer/get-video-metadata',
 				'renderer/get-silent-parts',
 				'renderer/combine-chunks',
-				'renderer/concat-caption-tracks',
 				'renderer/extract-audio',
 				'renderer/types',
 			],
@@ -997,7 +997,6 @@ const sidebars: SidebarsConfig = {
 				'web-renderer/render-media-on-web',
 				'web-renderer/render-still-on-web',
 				'web-renderer/render-frames-on-web',
-				{type: 'ref', id: 'renderer/concat-caption-tracks'},
 				'web-renderer/web-renderer-controller',
 				'web-renderer/can-render-media-on-web',
 				'web-renderer/get-encodable-video-codecs',

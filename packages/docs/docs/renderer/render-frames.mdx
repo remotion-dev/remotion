@@ -425,7 +425,7 @@ A promise resolving to an object containing the following properties:
 A [`CaptionTrack`](/docs/renderer/types#captiontrack) containing captions from components that declare [`Interactive.captionsSchema`](/docs/interactivity-schema#interactivecaptionsschema).
 Timings start at zero for the first rendered frame. If no captions overlap the selected frames, `captionTrack.captions` is an empty array.
 
-Use [`concatCaptionTracks()`](/docs/renderer/concat-caption-tracks) to join tracks from separately rendered frame ranges.
+Use [`concatCaptionTracks()`](/docs/captions/concat-caption-tracks) from [`@remotion/captions`](/docs/captions/api) to join tracks from separately rendered frame ranges.
 
 ### `assetsInfo`
 

@@ -18,10 +18,6 @@ export const TableOfContents: React.FC = () => {
 					<strong>{'renderFramesOnWeb()'}</strong>
 					<div>Capture multiple still frames in the browser</div>
 				</TOCItem>
-				<TOCItem link="/docs/renderer/concat-caption-tracks">
-					<strong>{'concatCaptionTracks()'}</strong>
-					<div>Join caption tracks from separate renders</div>
-				</TOCItem>
 				<TOCItem link="/docs/web-renderer/web-renderer-controller">
 					<strong>{'webRendererController()'}</strong>
 					<div>Pause, resume or cancel a video or audio render</div>

@@ -216,7 +216,7 @@ import type {CaptionTrack} from '@remotion/renderer';
 ```
 
 [`renderMedia()`](/docs/renderer/render-media#captiontrack) and [`renderFrames()`](/docs/renderer/render-frames#captiontrack) return a `captionTrack` for the rendered output.
-The same type is available from [`@remotion/web-renderer`](/docs/web-renderer/types#captiontrack).
+The same type is available from [`@remotion/web-renderer`](/docs/web-renderer/types#captiontrack) and [`@remotion/captions`](/docs/captions/api).
 
 ### `captions`
 
@@ -239,7 +239,7 @@ The number of rendered frames, including frames without captions.
 
 ### `boundaries`
 
-Information used by [`concatCaptionTracks()`](/docs/renderer/concat-caption-tracks) to join captions that span a cut.
+Information used by [`concatCaptionTracks()`](/docs/captions/concat-caption-tracks) to join captions that span a cut.
 Keep this field intact when saving or sending the track as JSON.
 
 ## `OnArtifact`

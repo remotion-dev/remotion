@@ -657,6 +657,15 @@ export const articles = [
 		slug: 'captions/caption',
 	},
 	{
+		id: 'captions/concat-caption-tracks',
+		title: 'concatCaptionTracks()',
+		relativePath: 'docs/captions/concat-caption-tracks.mdx',
+		compId: 'articles-docs-captions-concat-caption-tracks',
+		crumb: '@remotion/captions',
+		noAi: false,
+		slug: 'captions/concat-caption-tracks',
+	},
+	{
 		id: 'captions/create-tiktok-style-captions',
 		title: 'createTikTokStyleCaptions()',
 		relativePath: 'docs/captions/create-tiktok-style-captions.mdx',
@@ -7749,15 +7758,6 @@ export const articles = [
 		crumb: '@remotion/renderer',
 		noAi: false,
 		slug: 'renderer/combine-chunks',
-	},
-	{
-		id: 'concat-caption-tracks',
-		title: 'concatCaptionTracks()',
-		relativePath: 'docs/renderer/concat-caption-tracks.mdx',
-		compId: 'articles-docs-renderer-concat-caption-tracks',
-		crumb: '@remotion/renderer',
-		noAi: false,
-		slug: 'renderer/concat-caption-tracks',
 	},
 	{
 		id: 'ensure-browser',

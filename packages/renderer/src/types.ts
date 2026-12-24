@@ -4,7 +4,7 @@ import type {RenderAssetInfo} from './assets/download-map';
 export type RenderFramesOutput = {
 	frameCount: number;
 	assetsInfo: RenderAssetInfo;
-	/** Captions in output time. Use concatCaptionTracks() to join separately rendered ranges. */
+	/** Captions in output time. Join ranges with `concatCaptionTracks()` from `@remotion/captions`. */
 	captionTrack: CaptionTrack;
 };
 

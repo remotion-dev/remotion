@@ -1,21 +1,22 @@
 import {ensureMaxCharactersPerLine} from './ensure-max-characters-per-line';
 
-export {Caption} from './caption';
+export type {Caption} from './caption';
+export {type CaptionTrack, concatCaptionTracks} from './concat-caption-tracks';
 export {
 	createTikTokStyleCaptions,
-	CreateTikTokStyleCaptionsInput,
-	CreateTikTokStyleCaptionsOutput,
-	TikTokPage,
-	TikTokToken,
+	type CreateTikTokStyleCaptionsInput,
+	type CreateTikTokStyleCaptionsOutput,
+	type TikTokPage,
+	type TikTokToken,
 } from './create-tiktok-style-captions';
-export {
+export type {
 	EnsureMaxCharactersPerLineInput,
 	EnsureMaxCharactersPerLineOutput,
 } from './ensure-max-characters-per-line';
-export {parseSrt, ParseSrtInput, ParseSrtOutput} from './parse-srt';
-export {parseVtt, ParseVttInput, ParseVttOutput} from './parse-vtt';
-export {serializeSrt, SerializeSrtInput} from './serialize-srt';
-export {serializeVtt, SerializeVttInput} from './serialize-vtt';
+export {parseSrt, type ParseSrtInput, type ParseSrtOutput} from './parse-srt';
+export {parseVtt, type ParseVttInput, type ParseVttOutput} from './parse-vtt';
+export {serializeSrt, type SerializeSrtInput} from './serialize-srt';
+export {serializeVtt, type SerializeVttInput} from './serialize-vtt';
 
 export const CaptionsInternals = {
 	ensureMaxCharactersPerLine,

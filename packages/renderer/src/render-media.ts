@@ -227,7 +227,7 @@ export type RenderMediaOptions = Prettify<{
 
 type RenderMediaResult = {
 	buffer: Buffer | null;
-	/** Captions in output time. Use concatCaptionTracks() to join separately rendered ranges. */
+	/** Captions in output time. Join ranges with `concatCaptionTracks()` from `@remotion/captions`. */
 	captionTrack: CaptionTrack;
 	slowestFrames: SlowFrame[];
 	contentType: string;

@@ -1,8 +1,7 @@
 ---
-image: https://remotion.media/docs/generated/articles-docs-renderer-concat-caption-tracks.png
-id: concat-caption-tracks
+image: https://remotion.media/docs/generated/articles-docs-captions-concat-caption-tracks.png
 title: concatCaptionTracks()
-crumb: '@remotion/renderer'
+crumb: '@remotion/captions'
 ---
 
 # concatCaptionTracks()<AvailableFrom v="4.0.552" />
@@ -10,8 +9,8 @@ crumb: '@remotion/renderer'
 Joins [caption tracks](/docs/renderer/types#captiontrack) from separately rendered chunks into a single track.
 Pass the tracks in playback order. The function shifts each caption by the duration of the preceding chunks and rejoins captions that span a cut.
 
-Import `concatCaptionTracks()` from [`@remotion/renderer`](/docs/renderer) on the server or [`@remotion/web-renderer`](/docs/web-renderer) in the browser.
-Both versions accept tracks from either renderer.
+Import `concatCaptionTracks()` from [`@remotion/captions`](/docs/captions/api) on the server or in the browser.
+It accepts tracks from both [`@remotion/renderer`](/docs/renderer) and [`@remotion/web-renderer`](/docs/web-renderer).
 
 ## Example
 
@@ -20,7 +19,8 @@ If a word starts at 800 ms and ends at 1300 ms, the first chunk contains 800–1
 The combined track contains the word once, from 800 to 1300 ms.
 
 ```ts twoslash title="render-chunks.ts"
-import {concatCaptionTracks, renderMedia, selectComposition} from '@remotion/renderer';
+import {concatCaptionTracks} from '@remotion/captions';
+import {renderMedia, selectComposition} from '@remotion/renderer';
 
 const serveUrl = '/path/to/bundle';
 const composition = await selectComposition({serveUrl, id: 'MyVideo'});
@@ -60,9 +60,10 @@ The function leaves the input tracks unchanged.
 
 ## Compatibility
 
-<CompatibilityTable chrome firefox safari nodejs bun serverlessFunctions={false} clientSideRendering serverSideRendering player={false} studio={false} />
+<CompatibilityTable chrome firefox safari nodejs bun serverlessFunctions clientSideRendering serverSideRendering player studio />
 
 ## See also
 
-- [Source code for this function](https://github.com/remotion-dev/remotion/blob/main/packages/core/src/merge-captions.ts)
+- [Source code for this function](https://github.com/remotion-dev/remotion/blob/main/packages/captions/src/concat-caption-tracks.ts)
 - [`combineChunks()`](/docs/renderer/combine-chunks)
+- [`@remotion/captions`](/docs/captions/api)

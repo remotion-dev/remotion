@@ -6,7 +6,7 @@ import {
 import {StreamingPitchShifter} from './audio/streaming-pitch-shifter.js';
 import {getLoopDisplaySegments} from './get-loop-display-segments.js';
 import {createCaptionCollector} from './merge-captions.js';
-export {type CaptionTrack, concatCaptionTracks} from './merge-captions.js';
+export type {CaptionTrack} from './merge-captions.js';
 import {
 	createFrameMapping,
 	getPlaybackPosition,
