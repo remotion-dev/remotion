@@ -279,3 +279,45 @@ test('uses SVG image alpha or luminance at the CSS mask size', async () => {
 			.mismatchedPixels,
 	).toBe(0);
 });
+
+test('zero-width and zero-height SVG tiles hide the masked panel with round repetition', async () => {
+	const {src} = maskImageSvg.defaultProps;
+	const output = await renderStillOnWeb({
+		composition: {
+			...maskImageSvg,
+			component: () => (
+				<AbsoluteFill
+					style={{backgroundColor: '#15243d', flexDirection: 'row'}}
+				>
+					{['0px 8px', '8px 0%'].map((maskSize) => (
+						<div
+							key={maskSize}
+							style={{
+								width: 160,
+								backgroundColor: '#45cbaa',
+								maskImage: 'url("' + src + '")',
+								maskSize,
+								maskRepeat: 'round',
+							}}
+						/>
+					))}
+				</AbsoluteFill>
+			),
+		},
+		frame: 0,
+		inputProps: maskImageSvg.defaultProps,
+		licenseKey: 'free-license',
+		allowHtmlInCanvas: false,
+	});
+	const reference = new OffscreenCanvas(
+		maskImageSvg.width,
+		maskImageSvg.height,
+	).getContext('2d')!;
+	reference.fillStyle = '#15243d';
+	reference.fillRect(0, 0, maskImageSvg.width, maskImageSvg.height);
+	const result = await compareNativePixels(
+		await reference.canvas.convertToBlob(),
+		await output.blob({format: 'png'}),
+	);
+	expect(result.mismatchedPixels, result.evidence ?? undefined).toBe(0);
+});

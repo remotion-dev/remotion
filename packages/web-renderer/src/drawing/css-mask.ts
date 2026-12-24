@@ -1,5 +1,9 @@
 import type {InternalState} from '../internal-state';
-import {getBackgroundImageRect} from './background-image-rect';
+import {
+	getBackgroundImageRect,
+	parseLengthPercentage,
+	splitAtTopLevel,
+} from './background-image-rect';
 import {getBoxBasedOnBackgroundClip} from './get-padding-box';
 import {
 	applyMaskComposite,
@@ -89,13 +93,20 @@ export const createCssMask = async ({
 		borderColor: 'white',
 		maskImage: images.join(', '),
 	});
-	// Chromium skips a zero-sized raster tile inside a foreignObject,
-	// leaving the target unmasked if every raster layer is empty.
+	// Chromium skips a zero-sized image tile inside a foreignObject,
+	// leaving the target unmasked if every image layer is empty.
 	const empty = maskImageInfo.layers.every((layer, index) => {
 		if (layer === null) return true;
 		if (layer.type !== 'url') return false;
 		const intrinsicSize = intrinsicSizes[index];
-		if (!intrinsicSize) return false;
+		if (!intrinsicSize) {
+			// An SVG can lack intrinsic dimensions, but either explicit zero
+			// axis makes the tile empty regardless of the other axis.
+			return splitAtTopLevel(layer.maskSize, ' ').some(
+				(axis) => parseLengthPercentage(axis)?.value === 0,
+			);
+		}
+
 		// Even a zero-width origin can repeat an intrinsically sized tile
 		// across a wider clip. Resolve auto and aspect ratios before testing.
 		const tile = getBackgroundImageRect({
