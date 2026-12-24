@@ -123,7 +123,7 @@ export const LayerRotationCorners: React.FC<{
             const pivot = getCanvasLayerRotationPivot({
               points: outline.uncroppedPoints ?? outline.points,
               dimensions: outline.dimensions,
-              transformOrigin: rotation.layers[0]?.transformOrigin ?? '50% 50%',
+              transformOrigin: getRotation([target]).layers[0]?.transformOrigin ?? '50% 50%',
             });
             const rect = container.getBoundingClientRect();
             cancelDrag.current = startCanvasLayerRotationDrag({
