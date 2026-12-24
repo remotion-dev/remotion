@@ -132,12 +132,16 @@ export const setOverflow = ({
 		element.childElementCount > 0 &&
 		element.childNodes.length === element.childElementCount &&
 		/Chrome\/|Chromium\//.test(navigator.userAgent);
-	if (!splitOverflow && hidden && !mayClipFills) return applyOverflow(options);
+	// Leaf content still needs the hidden clip while drawing the element itself.
+	if (
+		hidden &&
+		!splitOverflow &&
+		(!(element instanceof HTMLElement) || !element.childElementCount)
+	)
+		return applyOverflow(options);
 
 	const branches = new Map<Node, 'mixed' | 'outside'>();
-	const whole =
-		(hidden && !splitOverflow) ||
-		clipsSubtree(element, computedStyle, branches);
+	const whole = clipsSubtree(element, computedStyle, branches);
 	if (!splitOverflow && whole && !mayClipFills) return applyOverflow(options);
 	if (!whole && !branches.size) return () => {};
 

@@ -805,7 +805,11 @@ export const getBiggestBoundingClientRect = (
 			else yClipAncestor = currentElement;
 		}
 
-		if ((xClipAncestor && yClipAncestor) || clipped || hiddenOverflow) {
+		if (
+			(xClipAncestor && yClipAncestor) ||
+			clipped ||
+			(hiddenOverflow && clipsSubtree(currentElement, computedStyle, null))
+		) {
 			if (!skipToNextNonDescendant(treeWalker)) {
 				break;
 			}

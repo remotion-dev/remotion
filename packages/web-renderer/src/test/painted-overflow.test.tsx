@@ -118,3 +118,58 @@ test('restores painted overflow clips on either side of an intervening sibling',
 		}
 	}
 });
+
+test('clips the in-flow bar but keeps an out-of-flow badge without z-index', async () => {
+	const badge = (
+		<div
+			style={{
+				position: 'absolute',
+				left: 72,
+				top: 8,
+				width: 32,
+				height: 16,
+				background: '#287',
+			}}
+		/>
+	);
+	const scene = (clipped: boolean) => () => (
+		<div style={{width: 120, height: 48, background: 'white'}}>
+			<div style={{position: 'relative', width: 64, height: 32, opacity: 0.75}}>
+				<div
+					style={{
+						overflow: clipped ? 'hidden' : 'visible',
+						width: 64,
+						height: 32,
+						background: '#246',
+					}}
+				>
+					<div
+						style={{width: clipped ? 100 : 64, height: 12, background: '#fc3'}}
+					/>
+					{clipped ? badge : null}
+				</div>
+				{clipped ? null : badge}
+			</div>
+		</div>
+	);
+	const composition = {
+		id: 'OverflowBadge',
+		width: 120,
+		height: 48,
+		durationInFrames: 1,
+		fps: 30,
+		component: scene(false),
+	};
+	const render = async (clipped: boolean) => {
+		const still = await renderStillOnWeb({
+			composition: {...composition, component: scene(clipped)},
+			frame: 0,
+			inputProps: {},
+			licenseKey: 'free-license',
+			allowHtmlInCanvas: false,
+		});
+		return still.blob({format: 'png'});
+	};
+
+	await expectExactPixels(composition, await render(false), await render(true));
+});
