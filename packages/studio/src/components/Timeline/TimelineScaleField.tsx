@@ -1,4 +1,8 @@
-import {parseEditorScale, serializeEditorScale} from '@remotion/sdk';
+import {
+	EditorInternals,
+	parseEditorScale,
+	serializeEditorScale,
+} from '@remotion/sdk';
 import React, {useCallback, useContext, useMemo, useRef, useState} from 'react';
 import type {
 	CanUpdateSequencePropStatusStatic,
@@ -21,7 +25,6 @@ import {
 	nextScaleAxisStyle,
 } from './timeline-axis-layout';
 import {formatTimelineFieldValueForDisplay} from './timeline-field-display-utils';
-import {normalizeTimelineNumber} from './timeline-field-utils';
 import {timelineLayerIconContainer} from './TimelineLayerEye';
 import {Transform3DModeContext} from './Transform3DModeContext';
 import {useTimelineFieldEdit} from './use-timeline-field-edit';
@@ -41,52 +44,7 @@ const linkIconStyle: React.CSSProperties = {
 	pointerEvents: 'none',
 };
 
-const clamp = (value: number, min: number, max: number): number => {
-	return Math.min(max, Math.max(min, value));
-};
-
-export const getLinkedScale = ({
-	axis,
-	newValue,
-	baseX,
-	baseY,
-	min,
-	max,
-}: {
-	readonly axis: 'x' | 'y';
-	readonly newValue: number;
-	readonly baseX: number;
-	readonly baseY: number;
-	readonly min: number;
-	readonly max: number;
-}): [number, number] => {
-	const drivingBase = axis === 'x' ? baseX : baseY;
-	const linkedBase = axis === 'x' ? baseY : baseX;
-
-	if (drivingBase === 0 || linkedBase === 0) {
-		const clamped = normalizeTimelineNumber(clamp(newValue, min, max));
-		return [clamped, clamped];
-	}
-
-	let factor = newValue / drivingBase;
-	let driving = newValue;
-	let linked = linkedBase * factor;
-	const clampedLinked = clamp(linked, min, max);
-
-	if (clampedLinked !== linked) {
-		factor = clampedLinked / linkedBase;
-		linked = clampedLinked;
-		driving = drivingBase * factor;
-	}
-
-	const clampedDriving = clamp(driving, min, max);
-	const normalizedDriving = normalizeTimelineNumber(clampedDriving);
-	const normalizedLinked = normalizeTimelineNumber(linked);
-
-	return axis === 'x'
-		? [normalizedDriving, normalizedLinked]
-		: [normalizedLinked, normalizedDriving];
-};
+export const {getLinkedScale}: typeof EditorInternals = EditorInternals;
 
 const valuesEqual = (left: unknown, right: unknown): boolean => {
 	return JSON.stringify(left) === JSON.stringify(right);

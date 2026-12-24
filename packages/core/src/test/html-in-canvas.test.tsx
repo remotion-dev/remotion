@@ -62,8 +62,6 @@ Object.defineProperties(HTMLCanvasElement.prototype, {
 		configurable: true,
 		value: () => ({
 			close: () => undefined,
-			height: 1,
-			width: 1,
 		}),
 	},
 	transferControlToOffscreen: {
@@ -831,8 +829,6 @@ test('<HtmlInCanvas> retries a missing paint record during client-side rendering
 
 			return {
 				close: () => undefined,
-				height: 1,
-				width: 1,
 			};
 		},
 	});
@@ -957,8 +953,6 @@ for (const behavior of [
 		Object.defineProperty(HTMLCanvasElement.prototype, 'captureElementImage', {
 			configurable: true,
 			value: () => ({
-				width: 1,
-				height: 1,
 				close: () => {
 					closes++;
 				},

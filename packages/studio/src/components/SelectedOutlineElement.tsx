@@ -54,6 +54,7 @@ import {
 } from './Timeline/TimelineSelection';
 import {getOriginalLocationFromStack} from './Timeline/TimelineStack/get-stack';
 import {useDeleteTimelineItems} from './Timeline/use-delete-timeline-items';
+import {useConfigureDefaultApps} from './use-configure-default-apps';
 import {
 	useDefaultCodingAgentInfo,
 	useEditorOpening,
@@ -113,6 +114,7 @@ const SelectedOutlineElementUnmemoized: React.FC<
 		editorInfo,
 	} = useEditorOpening(previewServerState.type === 'connected');
 	const codingAgentInfo = useDefaultCodingAgentInfo(canConfigureApps);
+	const onConfigureApps = useConfigureDefaultApps();
 	const {doubleClickAction} = useSettings();
 	const defaultOpenInTarget = getDefaultOpenInTarget({
 		canOpenInEditor: editorAvailable,
@@ -371,16 +373,7 @@ const SelectedOutlineElementUnmemoized: React.FC<
 			editorInfo,
 			includeSourceEditItems: sourceEditingEnabled,
 			isProgrammaticallyDuplicated,
-			onConfigureApps: canConfigureApps
-				? () => {
-						setSelectedModal({
-							type: 'settings',
-							initialTab: 'apps',
-							initialPublicLicenseKey:
-								window.remotion_renderDefaults?.publicLicenseKey ?? null,
-						});
-					}
-				: null,
+			onConfigureApps,
 			onDeleteSequenceFromSource: () => {
 				if (sourceEditDisabled || previewServerState.type !== 'connected') {
 					return;
@@ -543,7 +536,7 @@ const SelectedOutlineElementUnmemoized: React.FC<
 				: null,
 		});
 	}, [
-		canConfigureApps,
+		onConfigureApps,
 		compositionManagerRef,
 		codingAgentInfo,
 		confirm,

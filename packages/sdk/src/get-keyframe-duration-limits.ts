@@ -291,7 +291,7 @@ export const getKeyframeDurationLimits = ({
 			(minimum > minimumEnd || (minimum === minimumEnd && locked))
 		) {
 			minimumEnd = minimum;
-			minimumReason = locked ? 'Computed keyframes' : 'Keyframe constraint';
+			minimumReason = locked ? 'computed-keyframes' : 'keyframe-constraint';
 		}
 
 		if (
@@ -299,7 +299,7 @@ export const getKeyframeDurationLimits = ({
 			(maximum < maximumEnd || (maximum === maximumEnd && locked))
 		) {
 			maximumEnd = maximum;
-			maximumReason = locked ? 'Computed keyframes' : 'Keyframe constraint';
+			maximumReason = locked ? 'computed-keyframes' : 'keyframe-constraint';
 		}
 	}
 

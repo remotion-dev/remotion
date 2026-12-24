@@ -31,7 +31,6 @@ export const renderFrameWithOptionToReject = async ({
 	reject,
 	width,
 	height,
-	compId,
 	attempt,
 	stoppedSignal,
 	indent,
@@ -70,7 +69,6 @@ export const renderFrameWithOptionToReject = async ({
 	reject: (err: Error) => void;
 	width: number;
 	height: number;
-	compId: string;
 	attempt: number;
 	stoppedSignal: {stopped: boolean};
 	timeoutInMilliseconds: number;
@@ -160,7 +158,6 @@ export const renderFrameWithOptionToReject = async ({
 			videoEnabled,
 			audioEnabled: !muted,
 			page,
-			composition: compId,
 			timeoutInMilliseconds,
 			indent,
 			logLevel,

@@ -12,6 +12,7 @@ import type { ActionCore } from "../editor/use-editor-actions";
 import { mountTestComponent } from "../mount-test-component";
 import { InspectorPanel } from "../inspector/inspector-panel";
 import { buildLayers } from "../layers/layers";
+import { createPlaybackActions } from "../playback/actions";
 import { createKeyframeActions } from "./actions";
 import { getKeyframedProps } from "./keyframes";
 import { Timeline } from "./timeline";
@@ -218,4 +219,104 @@ export const Video = () => (
     ["BODY", ""],
   ]);
   expect(errors).toEqual([]);
+});
+
+test("typing a frame into the frame input seeks, while text and Escape keep the frame", async () => {
+  const seekedFrames: number[] = [];
+  let frame = 0;
+  const player = {
+    seekTo: (value: number) => {
+      // Like the Player, which throws for frames that are not finite.
+      if (!Number.isFinite(value)) {
+        throw new TypeError(`Frame ${value} is not finite`);
+      }
+
+      seekedFrames.push(value);
+      frame = value;
+    },
+  };
+  const ref = { current: null as unknown as EditorContextValue };
+  const playback = {
+    subscribe: () => () => undefined,
+    getSnapshot: () => ({
+      frame,
+      playing: false,
+      muted: false,
+      volume: 1,
+      hasPlayer: true,
+    }),
+    getPlayer: () => player,
+  };
+  const controller = createEditorController();
+  const context = {
+    host: {
+      controller,
+      sourceVersions: { optimisticValues: controller.optimisticValues },
+    },
+    layers: [],
+    keyframedProps: [],
+    composition: { durationInFrames: 90, fps: 30 },
+    playback,
+    actions: createPlaybackActions({
+      ref,
+      playback,
+      dispatch: () => undefined,
+      currentFrame: () => frame,
+    } as unknown as ActionCore),
+    state: {
+      playback: { inFrame: null, outFrame: null },
+      layout: { showTimeline: true, inspectorTab: "inspector" },
+      renders: [],
+    },
+    compositionDurationInFrames: 90,
+    dispatch: () => undefined,
+  } as unknown as EditorContextValue;
+  ref.current = context;
+
+  const container = await mountTestComponent(
+    <TooltipProvider>
+      <EditorContext.Provider value={context}>
+        <Timeline />
+      </EditorContext.Provider>
+    </TooltipProvider>,
+  );
+  const input = container.querySelector<HTMLInputElement>("[data-frame-input]");
+  if (!input) throw new Error("No frame input");
+  const setValue = Object.getOwnPropertyDescriptor(
+    HTMLInputElement.prototype,
+    "value",
+  )!.set!;
+  const shownFrames: string[] = [];
+  const errors: string[] = [];
+  for (const [text, key] of [
+    ["abc", "Enter"],
+    ["abc", "Tab"],
+    ["abc", "Escape"],
+    ["12", "Escape"],
+    ["12", "Enter"],
+  ] as const) {
+    try {
+      await act(() => input.focus());
+      await act(() => {
+        setValue.call(input, text);
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+        // React listens to keyup instead if it loaded before happy-dom.
+        input.dispatchEvent(new KeyboardEvent("keyup", { bubbles: true }));
+      });
+      await act(() => {
+        input.dispatchEvent(
+          new KeyboardEvent("keydown", { key, bubbles: true }),
+        );
+        input.blur();
+      });
+    } catch (error) {
+      errors.push((error as Error).message);
+    }
+
+    shownFrames.push(input.value);
+  }
+
+  expect(errors).toEqual([]);
+  expect(seekedFrames).toEqual([12]);
+  expect(shownFrames).toEqual(["0", "0", "0", "0", "12"]);
 });
