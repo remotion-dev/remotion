@@ -486,6 +486,7 @@ export const Root: React.FC = () => {
 			<Composition {...pixelTransformOrigin} />
 			<Composition {...positionedSvg} />
 			<Composition {...svgLayoutOffset} />
+			<Composition {...projectedGrid} />
 			<Composition {...complexNestedSvg} />
 			<Composition {...threeDoverflow} />
 			<Composition {...threeDTransformOutOfBounds} />
@@ -501,7 +502,6 @@ export const Root: React.FC = () => {
 			<Composition {...htmlInCanvasResize} />
 			<Composition {...imageDownscale} />
 			<Composition {...rotatedBitmap} />
-			<Composition {...projectedGrid} />
 			<Composition {...roundedChart} />
 			<Composition {...objectFit} />
 			<Composition {...offlineRecovery} />

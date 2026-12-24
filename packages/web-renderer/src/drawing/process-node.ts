@@ -515,13 +515,13 @@ export const processNode = async ({
 			? internalState.projectedOrigin
 			: null;
 	using transforms = calculateTransforms({
-		layoutTranslation: projectedSvg
-			? projectedSvgTranslation(projectedSvg, internalState.layoutTranslation)
-			: internalState.layoutTranslation,
 		filterHandled: internalState.filteredLayer === element,
 		textMeasurement,
 		element,
 		rootElement,
+		layoutTranslation: projectedSvg
+			? projectedSvgTranslation(projectedSvg, internalState.layoutTranslation)
+			: internalState.layoutTranslation,
 		transformStyleCache,
 		isolated: isolatedElements.has(element),
 	});

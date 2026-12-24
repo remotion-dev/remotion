@@ -915,17 +915,12 @@ const drawReplacedElement = async ({
 
 export const drawDomElement = (
 	node: HTMLElement | SVGElement,
-	{
-		visibility,
-		imageCropBuffer,
-		projectedOrigin,
-		layoutRoot,
-		layoutTranslation,
-	}: InternalState,
+	state: InternalState,
 	snappedCover: boolean,
 	canvasLayout: DOMRect | null,
 	parentZoom: boolean | null,
 ) => {
+	const {visibility, imageCropBuffer, layoutRoot, layoutTranslation} = state;
 	const domDrawFn: DrawFn = async ({
 		snapLayoutBox,
 		dimensions,
@@ -954,7 +949,7 @@ export const drawDomElement = (
 		if (node instanceof HTMLImageElement || node instanceof HTMLCanvasElement) {
 			try {
 				await drawReplacedElement({
-					projectedOrigin,
+					projectedOrigin: state.projectedOrigin,
 					snappedCover,
 					canvasLayout,
 					parentZoom,
