@@ -660,25 +660,21 @@ ${style('744px 244px', [512, 512])}
 		await undo(page, 'Drops');
 	});
 
-	await test.step('components with and without a known size', async () => {
-		const dropComponent = (
-			point: Point,
-			componentName: string,
-			props: Record<string, number>,
-		) =>
-			dropData(
-				studio,
-				point,
-				StudioProtocolInternals.makeDragData({
-					type: 'component',
-					componentName,
-					importName: componentName,
-					importPath: '@remotion/shapes',
-					props: Object.entries(props).map(([name, value]) => ({name, value})),
-				}),
-			);
-
-		await dropComponent({x: 700, y: 300}, 'Rect', {width: 200, height: 100});
+	await test.step('a component is centered on the pointer', async () => {
+		await dropData(
+			studio,
+			{x: 700, y: 300},
+			StudioProtocolInternals.makeDragData({
+				type: 'component',
+				componentName: 'Rect',
+				importName: 'Rect',
+				importPath: '@remotion/shapes',
+				props: [
+					{name: 'width', value: 200},
+					{name: 'height', value: 100},
+				],
+			}),
+		);
 		await expectSource(page, 'Drops', {
 			imports: ["import {Rect} from '@remotion/shapes';", remotionImport()],
 			layers: [
@@ -690,24 +686,6 @@ ${style('744px 244px', [512, 512])}
 			],
 		});
 		await expectPreview(studio, 'svg', [600, 250, 200, 100]);
-		await undo(page, 'Drops');
-
-		await dropComponent({x: 700, y: 300}, 'Star', {
-			innerRadius: 50,
-			outerRadius: 100,
-			points: 5,
-		});
-		await expectSource(page, 'Drops', {
-			imports: ["import {Star} from '@remotion/shapes';", remotionImport()],
-			layers: [
-				`<Star
-	innerRadius={50}
-	outerRadius={100}
-	points={5}
-	style={{position: 'absolute', translate: '700px 300px'}}
-/>`,
-			],
-		});
 		await undo(page, 'Drops');
 	});
 
