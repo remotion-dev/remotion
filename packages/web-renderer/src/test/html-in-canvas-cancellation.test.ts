@@ -1,4 +1,5 @@
 import {expect, test, vi} from 'vitest';
+import {waitForBackgrounds} from '../drawing/capture-plan';
 import {
 	drawWithHtmlInCanvas,
 	type HtmlInCanvasContext,
@@ -137,3 +138,31 @@ test('honors custom timeoutInMilliseconds when waiting for native paint', async 
 		vi.useRealTimers();
 	}
 });
+
+for (const cancel of [true, false]) {
+	test(`releases pending CSS backgrounds on ${cancel ? 'abort' : 'timeout'}`, async () => {
+		vi.useFakeTimers({toFake: ['setTimeout', 'clearTimeout']});
+		const clear = vi.spyOn(HTMLImageElement.prototype, 'removeAttribute');
+		const controller = new AbortController();
+		const removed = vi.spyOn(controller.signal, 'removeEventListener');
+		try {
+			const pending = waitForBackgrounds(
+				new Set(['/1.jpg?slow-background']),
+				controller.signal,
+				100,
+			);
+			if (cancel) controller.abort(new Error('aborted'));
+			else vi.advanceTimersByTime(100);
+			await expect(pending).rejects.toThrow(cancel ? /abort/i : /Timed out/);
+			expect(clear).toHaveBeenCalledWith('src');
+			const image = clear.mock.contexts[0] as HTMLImageElement;
+			expect(image.onload).toBeNull();
+			expect(image.onerror).toBeNull();
+			expect(removed).toHaveBeenCalledWith('abort', expect.any(Function));
+			expect(vi.getTimerCount()).toBe(0);
+		} finally {
+			clear.mockRestore();
+			vi.useRealTimers();
+		}
+	});
+}

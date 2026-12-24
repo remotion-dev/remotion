@@ -110,6 +110,15 @@ export default defineConfig({
 			name: 'cors-image-fixture',
 			configureServer(server) {
 				server.middlewares.use((request, response, next) => {
+					if (
+						request.url?.startsWith(
+							'/mask-linear-gradient(red,blue).png?slow-background',
+						)
+					) {
+						setTimeout(next, 500);
+						return;
+					}
+
 					if (request.url === '/1.jpg?cors-denied') {
 						response.setHeader(
 							'X-Test-Local-Address',

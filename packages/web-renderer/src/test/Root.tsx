@@ -120,6 +120,7 @@ import {
 	canvasBackdrop,
 	nativeBackdropCases,
 } from './fixtures/html-in-canvas-backdrop';
+import {htmlInCanvasBackground} from './fixtures/html-in-canvas-background';
 import {htmlInCanvasBlur} from './fixtures/html-in-canvas-blur';
 import {
 	htmlInCanvasFrameMatrix,
@@ -496,6 +497,7 @@ export const Root: React.FC = () => {
 			<Composition {...overflowHidden} />
 			<Composition {...overflowHidden3dTransform} />
 			<Composition {...hugeImageTransform} />
+			<Composition {...htmlInCanvasBackground} />
 			<Composition {...htmlInCanvasBlur} />
 			<Composition {...htmlInCanvasFrames} />
 			<Composition {...htmlInCanvasFrameMatrix} />

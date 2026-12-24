@@ -3,7 +3,7 @@ import {HtmlInCanvas, Internals} from 'remotion';
 import {compose} from './compose';
 import {splitAtTopLevel} from './drawing/background-image-rect';
 import {is2dMatrix} from './drawing/calculate-transforms';
-import {getCapturePlan} from './drawing/capture-plan';
+import {getCapturePlan, waitForBackgrounds} from './drawing/capture-plan';
 import {getLayoutShadows} from './drawing/draw-box-shadow';
 import {parseOutlineOffset, parseOutlineWidth} from './drawing/draw-outline';
 import {canApplyCssTransforms} from './drawing/has-transform';
@@ -783,7 +783,8 @@ export const createLayer = async ({
 		!htmlInCanvasContext.paintTimedOut &&
 		onHtmlInCanvasLayerOutcome
 	) {
-		const plan = getCapturePlan(element, scale);
+		const backgrounds = new Set<string>();
+		const plan = getCapturePlan(element, scale, backgrounds);
 		if (plan && !plan.retryNative) {
 			onHtmlInCanvasLayerOutcome({
 				native: false,
@@ -840,6 +841,12 @@ export const createLayer = async ({
 			}
 
 			try {
+				if (backgrounds.size)
+					await waitForBackgrounds(
+						backgrounds,
+						internalState.rasterImageLoaderState.signal,
+						internalState.rasterImageLoaderState.timeoutInMilliseconds,
+					);
 				const capture = () =>
 					drawWithHtmlInCanvas({
 						scale,

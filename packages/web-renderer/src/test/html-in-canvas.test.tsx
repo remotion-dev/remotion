@@ -28,6 +28,7 @@ import {
 	canvasBackdrop,
 	nativeBackdropCases,
 } from './fixtures/html-in-canvas-backdrop';
+import {htmlInCanvasBackground} from './fixtures/html-in-canvas-background';
 import {htmlInCanvasBlur} from './fixtures/html-in-canvas-blur';
 import {
 	htmlInCanvasBackends,
@@ -605,6 +606,36 @@ test('uses the DOM composer by default', async () => {
 			Reflect.deleteProperty(HTMLCanvasElement.prototype, 'requestPaint');
 		}
 	}
+});
+
+test('waits for the first URL background before native paint', async (t) => {
+	if (!supportsNativeHtmlInCanvas()) {
+		t.skip();
+		return;
+	}
+
+	const {width, height} = htmlInCanvasBackground;
+	const src =
+		'/mask-linear-gradient(red,blue).png?slow-background=' +
+		crypto.randomUUID();
+	const capture = async () => {
+		const still = await renderStillOnWeb({
+			composition: htmlInCanvasBackground,
+			frame: 0,
+			licenseKey: 'free-license',
+			allowHtmlInCanvas: true,
+			inputProps: {src},
+		});
+		return readPixels(await still.canvas(), width, height);
+	};
+
+	const cold = await capture();
+	const image = new Image();
+	image.src = src;
+	await image.decode();
+	const warm = await capture();
+	expect(countDifferentPixels(cold, warm)).toBe(0);
+	expect(Array.from(warm.slice(0, 3))).toEqual([0, 0, 0]);
 });
 
 test('uses native HTML-in-canvas only when explicitly enabled', async () => {
@@ -2672,23 +2703,23 @@ test('keeps an overlay inside the padding-box clip of its stage', (t) => {
 	root.append(stage);
 	document.body.append(root);
 	t.onTestFinished(() => root.remove());
-	expect(getCapturePlan(root, 1)?.overlay).toBeTypeOf('function');
+	expect(getCapturePlan(root, 1, new Set())?.overlay).toBeTypeOf('function');
 	// Simulate classic scrollbar gutters even on overlay-scrollbar hosts.
 	stage.style.overflow = 'scroll';
 	panel.style.left = '95px';
 	const width = vi.spyOn(stage, 'clientWidth', 'get').mockReturnValue(145);
-	expect(getCapturePlan(root, 1)).toBeNull();
+	expect(getCapturePlan(root, 1, new Set())).toBeNull();
 	width.mockRestore();
 	stage.style.overflow = 'hidden';
 	panel.style.left = '5px';
 	panel.style.top = '95px';
 	const height = vi.spyOn(stage, 'clientHeight', 'get').mockReturnValue(145);
-	expect(getCapturePlan(root, 1)).toBeNull();
+	expect(getCapturePlan(root, 1, new Set())).toBeNull();
 	height.mockRestore();
 	panel.style.top = '10px';
 	stage.style.border = '10px solid black';
 	panel.style.left = '-5px';
-	expect(getCapturePlan(root, 1)).toBeNull();
+	expect(getCapturePlan(root, 1, new Set())).toBeNull();
 });
 
 for (const mode of ['panel', 'zero-height', 'zero-width']) {
@@ -2707,15 +2738,15 @@ for (const mode of ['panel', 'zero-height', 'zero-width']) {
 		root.append(stage);
 		document.body.append(root);
 		t.onTestFinished(() => root.remove());
-		expect(getCapturePlan(root, 1)).not.toBeNull();
+		expect(getCapturePlan(root, 1, new Set())).not.toBeNull();
 		if (mode === 'panel') {
 			for (const overflow of ['clip', 'scroll', 'auto', 'visible clip']) {
 				panel.style.overflow = overflow;
-				expect(getCapturePlan(root, 1)).toBeNull();
+				expect(getCapturePlan(root, 1, new Set())).toBeNull();
 			}
 		} else {
 			stage.style[mode === 'zero-height' ? 'height' : 'width'] = '0px';
-			expect(getCapturePlan(root, 1)).toBeNull();
+			expect(getCapturePlan(root, 1, new Set())).toBeNull();
 		}
 	});
 }
@@ -2734,21 +2765,21 @@ test('retains native blur when containment or positioning changes the clip chain
 	root.append(stage);
 	document.body.append(root);
 	t.onTestFinished(() => root.remove());
-	expect(getCapturePlan(root, 1)).not.toBeNull();
+	expect(getCapturePlan(root, 1, new Set())).not.toBeNull();
 	for (const contain of ['paint', 'content', 'strict', 'layout paint']) {
 		panel.style.contain = contain;
-		expect(getCapturePlan(root, 1)).toBeNull();
+		expect(getCapturePlan(root, 1, new Set())).toBeNull();
 	}
 
 	panel.style.contain = 'none';
 	panel.style.left = '45px';
 	for (const position of ['fixed', 'absolute']) {
 		panel.style.position = position;
-		expect(getCapturePlan(root, 1)).toBeNull();
+		expect(getCapturePlan(root, 1, new Set())).toBeNull();
 	}
 
 	stage.style.position = 'relative';
-	expect(getCapturePlan(root, 1)).not.toBeNull();
+	expect(getCapturePlan(root, 1, new Set())).not.toBeNull();
 });
 
 test('keeps the gutter between fragmented backdrop panels unpainted', (t) => {
@@ -2765,10 +2796,10 @@ test('keeps the gutter between fragmented backdrop panels unpainted', (t) => {
 	document.body.append(root);
 	t.onTestFinished(() => root.remove());
 	expect(panel.getClientRects()).toHaveLength(1);
-	expect(getCapturePlan(root, 1)).not.toBeNull();
+	expect(getCapturePlan(root, 1, new Set())).not.toBeNull();
 	panel.style.height = '120px';
 	expect(panel.getClientRects()).toHaveLength(2);
-	expect(getCapturePlan(root, 1)).toBeNull();
+	expect(getCapturePlan(root, 1, new Set())).toBeNull();
 });
 
 test('keeps rectangular backdrop blur inside native overflow clips', (t) => {
@@ -2785,7 +2816,7 @@ test('keeps rectangular backdrop blur inside native overflow clips', (t) => {
 	t.onTestFinished(() => root.remove());
 	for (const overflow of ['visible', 'hidden']) {
 		stage.style.overflow = overflow;
-		expect(getCapturePlan(root, 1)).not.toBeNull();
+		expect(getCapturePlan(root, 1, new Set())).not.toBeNull();
 	}
 
 	for (const overflow of [
@@ -2796,15 +2827,15 @@ test('keeps rectangular backdrop blur inside native overflow clips', (t) => {
 		'visible clip',
 	]) {
 		stage.style.overflow = overflow;
-		expect(getCapturePlan(root, 1)).toBeNull();
+		expect(getCapturePlan(root, 1, new Set())).toBeNull();
 	}
 
 	stage.style.overflow = 'hidden';
 	stage.style.border = '10px solid black';
 	panel.style.left = '-5px';
-	expect(getCapturePlan(root, 1)).toBeNull();
+	expect(getCapturePlan(root, 1, new Set())).toBeNull();
 	stage.style.border = 'none';
 	stage.style.padding = '10px';
 	stage.style.backgroundClip = 'content-box';
-	expect(getCapturePlan(root, 1)).toBeNull();
+	expect(getCapturePlan(root, 1, new Set())).toBeNull();
 });

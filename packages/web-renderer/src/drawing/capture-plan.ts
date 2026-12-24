@@ -1,7 +1,8 @@
 import {containsLayoutSubtreeCanvas} from '../html-in-canvas';
+import {splitAtTopLevel} from './background-image-rect';
 import {getBackdropBlurPlan} from './draw-backdrop-filter';
 import {createsStackingContext} from './isolation';
-import {hasUrlMaskImage} from './mask-image';
+import {hasUrlMaskImage, parseUrlFunction} from './mask-image';
 import {getOverlayBlur} from './overlay-blur';
 import {canRoundBackdrop} from './round-backdrop';
 
@@ -135,7 +136,11 @@ const supportsBlur = (
 
 // Chromium's paint record samples backdrop blur differently from the compositor.
 // Reuse the URL mask walk and only switch if every panel can use the DOM blur.
-export const getCapturePlan = (root: HTMLElement, scale: number) => {
+export const getCapturePlan = (
+	root: HTMLElement,
+	scale: number,
+	backgrounds: Set<string>,
+) => {
 	const children = root.querySelectorAll('*');
 	let blur = false;
 	let unsupported = false;
@@ -149,6 +154,25 @@ export const getCapturePlan = (root: HTMLElement, scale: number) => {
 				overlay: null,
 				retryNative: false,
 			};
+		// Reuse the mask walk. Do not start requests until we know that this
+		// frame will actually use native capture.
+		const background = style.backgroundImage;
+		if (background.includes('url(') && node.getClientRects().length) {
+			for (const layer of splitAtTopLevel(background, ',')) {
+				const src = parseUrlFunction(layer);
+				if (!src || src.startsWith('#') || !URL.canParse(src, node.baseURI))
+					continue;
+				const url = new URL(src, node.baseURI);
+				if (
+					url.protocol === 'data:' ||
+					url.protocol === 'blob:' ||
+					((url.protocol === 'http:' || url.protocol === 'https:') &&
+						url.origin === location.origin)
+				)
+					backgrounds.add(url.href);
+			}
+		}
+
 		if (unsupported) continue;
 		const hasBlur = style.backdropFilter && style.backdropFilter !== 'none';
 		const fragments = hasBlur ? node.getClientRects() : null;
@@ -178,4 +202,49 @@ export const getCapturePlan = (root: HTMLElement, scale: number) => {
 		overlay: getOverlayBlur(root, scale),
 		retryNative: true,
 	};
+};
+
+// A paint event can precede the first image response. Use the same image
+// request as CSS without forcing a full-size bitmap decode for each frame.
+export const waitForBackgrounds = async (
+	backgrounds: Set<string>,
+	signal: AbortSignal | null,
+	timeoutInMilliseconds: number,
+) => {
+	signal?.throwIfAborted();
+	if (!backgrounds.size) return;
+	const images: HTMLImageElement[] = [];
+	let timer: ReturnType<typeof setTimeout> | null = null;
+	let abort: (() => void) | null = null;
+	try {
+		await new Promise<void>((resolve, reject) => {
+			abort = () => reject(signal?.reason);
+			signal?.addEventListener('abort', abort, {once: true});
+			timer = setTimeout(
+				() => reject(new Error('Timed out loading CSS backgrounds')),
+				timeoutInMilliseconds,
+			);
+			let remaining = backgrounds.size;
+			const settled = () => {
+				if (--remaining === 0) resolve();
+			};
+
+			for (const src of backgrounds) {
+				const image = new Image();
+				images.push(image);
+				// CSS paints a failed image as transparent.
+				image.onload = settled;
+				image.onerror = settled;
+				image.src = src;
+			}
+		});
+	} finally {
+		if (timer !== null) clearTimeout(timer);
+		if (abort) signal?.removeEventListener('abort', abort);
+		for (const image of images) {
+			image.onload = null;
+			image.onerror = null;
+			if (!image.complete) image.removeAttribute('src');
+		}
+	}
 };
