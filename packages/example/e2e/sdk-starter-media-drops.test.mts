@@ -188,7 +188,6 @@ export const RemotionRoot = () => <Composition id="MediaDrops" component={MediaD
 			await page.getByRole('button', {name: 'Add layer'}).first().click();
 			await page.getByRole('menuitem', {name: /from URL/}).click();
 			await expect.poll(readSource).toContain(`src="${dataUrl}"`);
-			// The sandboxed preview draws the image in its own size.
 			await expect(preview.locator('canvas')).toHaveAttribute('width', '300');
 			await undo();
 		});

@@ -77,7 +77,6 @@ export const createLayerActions = (core: ActionCore) => {
     currentFrame,
   } = core;
 
-  /** Copies or media that are selected once the preview shows them. */
   let newNodes: {
     files: ProjectFiles;
     nodes: NodeReference[];
@@ -215,8 +214,6 @@ export const createLayerActions = (core: ActionCore) => {
         return;
       }
 
-      // Until the layers are registered again, they can have node paths of the
-      // previous source, where another element has the path of the new one.
       const tracks = layers.map(({ track }) => track);
       const nodePaths = resolveSequenceNodePaths(tracks, getProject());
       const items = getTimelineDuplicatedSelection({
@@ -574,7 +571,6 @@ export const createLayerActions = (core: ActionCore) => {
       frame,
       preferCompositionStart,
     }: {
-      /** `null` for a local file. */
       url: string | null;
       acceptDataUrl: boolean;
       dropPosition: { centerX: number; centerY: number } | null;
@@ -582,7 +578,6 @@ export const createLayerActions = (core: ActionCore) => {
       preferCompositionStart: boolean;
     }) => {
       try {
-        // The user can open another composition while the media loads.
         const { activeComposition, compositionFile } = requireComposition();
         const composition = {
           compositionFile,

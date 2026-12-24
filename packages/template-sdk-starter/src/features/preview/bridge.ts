@@ -91,9 +91,7 @@ export const previewClipboardEventSchema = z.discriminatedUnion("type", [
 export type PreviewClipboardEvent = z.infer<typeof previewClipboardEventSchema>;
 
 export const previewMediaDropSchema = z.object({
-  /** `null` for a local file. */
   url: z.string().nullable(),
-  /** In pixels of the composition. */
   dropPosition: z.object({ centerX: z.number(), centerY: z.number() }),
 });
 

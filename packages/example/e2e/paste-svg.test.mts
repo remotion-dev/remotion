@@ -86,7 +86,6 @@ export const EffectKeyframeE2e: React.FC = () => {
 					const metadata = JSON.parse(
 						Buffer.from(encoded, 'base64').toString(),
 					);
-					// The copied node has a mask, which cannot be pasted
 					const selection = JSON.stringify({
 						...metadata,
 						selectedNodeData: '1941:116|4|0',

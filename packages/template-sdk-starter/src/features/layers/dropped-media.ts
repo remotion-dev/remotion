@@ -16,7 +16,6 @@ export type Media =
       type: "media";
       src: string;
       assetType: AssetType;
-      /** `null` if not known. */
       dimensions: Dimensions | null;
       durationInSeconds: number | null;
     }
@@ -25,7 +24,6 @@ export type Media =
 const BYTES_TO_RECOGNIZE = 64 * 1024;
 const TIMEOUT_IN_MILLISECONDS = 15_000;
 
-/** Reads the first bytes and stops the download. */
 const readFirstBytes = async (response: Response) => {
   const reader = response.body?.getReader();
   const chunks: Uint8Array[] = [];
@@ -111,18 +109,11 @@ const measurePlayable = (type: "video" | "audio", src: string) =>
     element.src = src;
   });
 
-/**
- * Finds out what is behind an address that was dropped or typed. A dropped
- * address can come from the preview, which runs code the editor cannot trust,
- * so only web addresses are requested, and without the cookies of the user.
- */
 export const readMedia = async ({
   address,
   acceptDataUrl,
 }: {
-  /** `null` for a local file. */
   address: string | null;
-  /** For an address that the user typed. */
   acceptDataUrl: boolean;
 }): Promise<Media> => {
   if (address === null) {
@@ -163,7 +154,7 @@ export const readMedia = async ({
   }
 
   const assetType = getAssetType({
-    // An SVG is recognized by its ending, which a data: URL does not have.
+    // A data: URL has a media type instead of a file ending.
     src:
       isDataUrl && /^image\/svg\+xml[;,]/i.test(url.pathname)
         ? "image.svg"

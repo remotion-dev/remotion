@@ -166,7 +166,6 @@ const openProject = (
     selection: () => selectedItems,
     source: () => files[filePath],
     files: () => files,
-    /** What the same project looks like after `addElement()`. */
     expected: (
       element: Parameters<typeof addElement>[0]["element"],
       from: number | null,
@@ -364,7 +363,6 @@ test("media on the origin of the editor is not loaded with cookies", async () =>
 });
 
 test("the menu accepts a data: URL, a drop does not", async () => {
-  // Reads the contents of the data: URL, as in the browser.
   setGlobal("fetch", originals[0][1]!.value);
   const svg = '<svg xmlns="http://www.w3.org/2000/svg"></svg>';
   for (const [src, assetType] of [
@@ -544,7 +542,6 @@ test("a layer goes into the composition of the drop and is selected once it is m
   selectNewLayers();
   expect(selection()).toEqual([]);
 
-  // The preview compiled the files, but the layer is not mounted yet.
   context.state = { files, appliedFiles: files };
   selectNewLayers();
   expect(selection()).toEqual([]);
@@ -572,8 +569,6 @@ test("a layer goes into the composition of the drop and is selected once it is m
     },
   });
 
-  // The solid still has a node path of the previous source, which is the path
-  // of the image now.
   context.layers = [getLayer("solid", solid, image.nodePath)];
   selectNewLayers();
   expect(selection()).toEqual([]);

@@ -47,7 +47,7 @@ const {element, from} = getLayerAddition({
 
 `frame` is the frame of the playhead in your application, for example from [`playerRef.getCurrentFrame()`](/docs/player/player#getcurrentframe). For a layer that is dropped on the canvas, pass the position of the pointer as [`dropPosition`](/docs/sdk/get-layer-addition#dropposition).
 
-The dimensions and the duration are read by your application, for example with a `<video>` element. They can be `null`. If it is not known whether a file is an image, a video or audio, [`getAssetType()`](/docs/sdk/get-asset-type) returns the `assetType`.
+Your application reads the dimensions and the duration, for example with a `<video>` element. They can be `null`. To find out whether a file is an image, a video or audio, call [`getAssetType()`](/docs/sdk/get-asset-type), which returns the `assetType`.
 
 ### Step 2: Insert it into the composition
 

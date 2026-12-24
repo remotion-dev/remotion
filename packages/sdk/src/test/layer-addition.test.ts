@@ -192,13 +192,10 @@ test('centers a layer on the drop position', () => {
 	const smaller = {width: 1280, height: 720};
 	const centered = {x: -240, y: -60};
 	const cases: [Options['element'], {x: number; y: number} | null][] = [
-		// A composition and a component are centered, also in the size of the
-		// destination
 		[composition({...fills, durationInFrames: 10}), {x: -560, y: -240}],
 		[composition({...smaller, durationInFrames: 10}), centered],
 		[component(fills), {x: -560, y: -240}],
 		[component(smaller), centered],
-		// Media in the size of the destination is aligned with it
 		[asset('image', {dimensions: fills}), null],
 		[asset('image', {dimensions: smaller}), centered],
 		[
@@ -211,7 +208,6 @@ test('centers a layer on the drop position', () => {
 		],
 		[svg(fills), null],
 		[svg(smaller), centered],
-		// Sound has no position
 		[asset('audio'), null],
 	];
 

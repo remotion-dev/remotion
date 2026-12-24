@@ -13,8 +13,6 @@ import type {BrowserStudioOperations} from '@remotion/studio-shared';
 test.use({viewport: {width: 1920, height: 1200}});
 
 const compositionDuration = 200;
-// At this zoom every pixel of the screen is a whole number of pixels in the
-// composition, so the written positions are exact.
 const zoom = 0.5;
 
 type Point = {x: number; y: number};
@@ -172,9 +170,8 @@ const canvasPoint = async (studio: FrameLocator, {x, y}: Point) => {
 	return {x: box.x + x * zoom, y: box.y + y * zoom};
 };
 
-// A drag from the desktop. Like a real one, it repeats `dragover` while the
-// pointer rests: the outline of a layer can appear below the pointer, and
-// Chromium only drops on an element that accepted a `dragover`.
+// A real drag repeats `dragover` while the pointer rests. Chromium only drops on
+// an element that accepted one, and the element below the pointer can change.
 const dragFiles = async (
 	page: Page,
 	studio: FrameLocator,
@@ -269,7 +266,6 @@ const writeAssets = (studio: FrameLocator, files: Record<string, Buffer>) =>
 		),
 	);
 
-// The new layer in the preview, in pixels of the composition.
 const expectPreview = (
 	studio: FrameLocator,
 	selector: string,

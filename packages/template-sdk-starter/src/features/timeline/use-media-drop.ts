@@ -2,10 +2,6 @@ import { useEffect, useState } from "react";
 import { useEditor } from "../editor/editor-context";
 import { getDroppedMediaUrl, mayContainMedia } from "../layers/media-drag";
 
-/**
- * Adds media that is dropped on the timeline as a new layer in the center of
- * the composition. The row under the pointer does not matter.
- */
 export const useMediaDrop = ({
   frameFromClientX,
   labelWidth,
@@ -23,7 +19,6 @@ export const useMediaDrop = ({
     return () => window.removeEventListener("dragend", onDragEnd);
   }, []);
 
-  // There is no frame below the labels.
   const getFrame = (event: React.DragEvent) =>
     event.clientX - event.currentTarget.getBoundingClientRect().left <
     labelWidth
@@ -31,7 +26,6 @@ export const useMediaDrop = ({
       : frameFromClientX(event.clientX);
 
   return {
-    /** Where the layer would start, while media is dragged over the timeline. */
     dropFrame,
     dropHandlers: {
       onDragOver: (event: React.DragEvent) => {

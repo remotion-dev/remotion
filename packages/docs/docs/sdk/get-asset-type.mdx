@@ -36,7 +36,7 @@ The name or path of the file. For a URL, pass its `pathname`, because a query hi
 
 ### contents
 
-The first bytes of the file as a `Uint8Array`. The kind is then decided by the bytes, also if the ending says something else. The first 64 KB are enough for most files.
+The first bytes of the file as a `Uint8Array`. The bytes decide the type, even if the ending says something else. The first 64 KB are enough for most files.
 
 An SVG is text and is not recognized by its bytes. The ending of `src` has to be `.svg`.
 
