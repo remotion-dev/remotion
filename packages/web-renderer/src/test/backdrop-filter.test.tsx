@@ -312,9 +312,11 @@ const HiddenPanel = () => (
 
 const BlurWithMask = ({
 	rounded,
+	transform,
 	opacity,
 }: {
 	readonly rounded: boolean;
+	readonly transform: 'rotate(90deg)' | 'scale(2)' | null;
 	readonly opacity: number;
 }) => (
 	<div style={{position: 'absolute', inset: 0, background: 'black'}}>
@@ -331,9 +333,12 @@ const BlurWithMask = ({
 		<div
 			style={{
 				position: 'absolute',
-				inset: 8,
-				borderRadius: rounded ? 12 : 0,
-				backdropFilter: 'blur(4px)',
+				// Keep a 48px square with a 12px radius and 4px blur in output pixels.
+				inset:
+					transform === 'scale(2)' ? '20px 32px' : transform ? '8px 20px' : 8,
+				transform: transform ?? undefined,
+				borderRadius: rounded ? (transform === 'scale(2)' ? 6 : 12) : 0,
+				backdropFilter: transform === 'scale(2)' ? 'blur(2px)' : 'blur(4px)',
 				opacity,
 				maskImage: 'linear-gradient(black 50%,transparent 50%)',
 			}}
@@ -341,9 +346,40 @@ const BlurWithMask = ({
 	</div>
 );
 
-const MaskedBlur = () => <BlurWithMask rounded={false} opacity={1} />;
-const RoundedMaskedBlur = () => <BlurWithMask rounded opacity={1} />;
-const FadingMaskedBlur = () => <BlurWithMask rounded opacity={2 / 3} />;
+const MaskedBlur = () => (
+	<BlurWithMask transform={null} rounded={false} opacity={1} />
+);
+const RoundedMaskedBlur = () => (
+	<BlurWithMask transform={null} rounded opacity={1} />
+);
+const FadingMaskedBlur = () => (
+	<BlurWithMask transform={null} rounded opacity={2 / 3} />
+);
+const RotatedMask = () => (
+	<BlurWithMask transform="rotate(90deg)" rounded opacity={1} />
+);
+const ScaledMask = () => (
+	<BlurWithMask transform="scale(2)" rounded opacity={1} />
+);
+test.runIf(server.browser === 'chromium')(
+	'samples the parent before applying a rotated or scaled mask',
+	async () => {
+		await expectNativePixels({
+			columns: 2,
+			cases: [RotatedMask, ScaledMask].map((component) => ({
+				composition: {
+					id: component.name,
+					component,
+					width: 88,
+					height: 64,
+					fps: 30,
+					durationInFrames: 1,
+				},
+				frame: 0,
+			})),
+		});
+	},
+);
 
 const TranslatedPanel = () => <Translated rounded={false} />;
 const RoundedPanel = () => (
