@@ -1,6 +1,11 @@
-import {resolveLengthPercentage} from '../background-image-rect';
+import {
+	resolveLengthPercentage,
+	splitAtTopLevel,
+} from '../background-image-rect';
 import {getWiderRectAndExpand} from '../clamp-rect-to-parent-bounds';
+import {getShadowOutsets} from '../draw-box-shadow';
 import {getEmbeddedFontStyleForSvg} from '../embed-registered-fonts-in-svg';
+import {parseFilterOutsets} from '../filter-outsets';
 import {hasStackingHintOrAnimation} from '../isolation';
 import {serializeSvg, xmlControls} from '../turn-svg-into-drawable';
 import {withScaffoldVisible} from '../with-scaffold-visible';
@@ -142,7 +147,12 @@ const copyRuns = (
 				!(child.localName === 'rt' && style.display === 'ruby-text')) ||
 			style.position !== 'static' ||
 			style.backgroundImage !== 'none' ||
-			style.filter !== 'none' ||
+			(style.filter !== 'none' &&
+				!(
+					horizontal &&
+					style.filter.startsWith('drop-shadow(') &&
+					splitAtTopLevel(style.filter, ' ').length === 1
+				)) ||
 			// Vertical runs rely on this capture even when an inline effect
 			// cannot be reproduced. The word painter only handles horizontal text.
 			(horizontal && style.backdropFilter && style.backdropFilter !== 'none') ||
@@ -154,7 +164,7 @@ const copyRuns = (
 			style.mixBlendMode !== 'normal' ||
 			style.maskImage !== 'none' ||
 			style.clipPath !== 'none' ||
-			style.boxShadow !== 'none'
+			(!horizontal && style.boxShadow !== 'none')
 		)
 			return false;
 		const run = target.ownerDocument.createElement(
@@ -177,6 +187,8 @@ const copyRuns = (
 
 		for (const property of [
 			'vertical-align',
+			'box-shadow',
+			'filter',
 			'background-color',
 			'background-clip',
 			'box-decoration-break',
@@ -341,7 +353,11 @@ const hasInlineAnnotations = (
 		const childStyle = getComputedStyle(child);
 		if (
 			childStyle.display === 'inline' &&
-			hasInlineAnnotations(child, childStyle)
+			(hasInlineAnnotations(child, childStyle) ||
+				((childStyle.boxShadow !== 'none' ||
+					childStyle.filter.startsWith('drop-shadow(') ||
+					childStyle.borderWidth !== '0px') &&
+					child.getClientRects().length > 1))
 		)
 			return true;
 	}
@@ -419,6 +435,16 @@ export const drawTextWithSvg = async ({
 	for (const run of block.querySelectorAll('*')) {
 		const runStyle = getComputedStyle(run);
 		if (runStyle.display === 'none') continue;
+		if (runStyle.boxShadow !== 'none' || runStyle.filter !== 'none') {
+			const box = getShadowOutsets(runStyle.boxShadow, 'ordinary');
+			const filter = parseFilterOutsets(runStyle.filter);
+			pad = Math.max(
+				pad,
+				Math.max(...Object.values(box)) +
+					Math.ceil(Math.max(...Object.values(filter))),
+			);
+		}
+
 		const outline =
 			parseFloat(runStyle.outlineWidth) + parseFloat(runStyle.outlineOffset);
 		pad = Math.max(pad, getTextPadding(runStyle), Math.ceil(outline));

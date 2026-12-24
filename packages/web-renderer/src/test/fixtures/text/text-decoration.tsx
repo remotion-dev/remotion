@@ -316,6 +316,32 @@ const UnderlineInk = () => {
 							glyph
 						</span>
 					</div>
+					{frame === 0 ? (
+						<div
+							style={{
+								...inline,
+								left: 12,
+								top: 56,
+								width: 120,
+								font: 'bold 14px/24px Arial',
+								textAlign: 'center',
+							}}
+						>
+							Try{' '}
+							<span
+								style={{
+									background: '#ffde36',
+									boxDecorationBreak: 'clone',
+									padding: '1px 2px',
+									border: '1px solid red',
+									boxShadow: '2px 2px #254060',
+								}}
+							>
+								something new
+							</span>{' '}
+							today
+						</div>
+					) : null}
 					{frame >= 2 ? (
 						<div style={{...inline, left: 16, top: 56}}>
 							Was{' '}
