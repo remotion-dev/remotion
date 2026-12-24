@@ -22,7 +22,7 @@ import {
 import {setClipPath} from './clip-path';
 import {drawCssFilterImage} from './css-filter-image';
 import {doRectsIntersect} from './do-rects-intersect';
-import {drawBackdropBlur} from './draw-backdrop-filter';
+import {drawBackdropBlur, drawRotatedBackdrop} from './draw-backdrop-filter';
 import {drawDepthShear} from './draw-depth-shear';
 import {canSnapCover, drawDomElement} from './draw-dom-element';
 import {drawElement, prepareShadowBox} from './draw-element';
@@ -655,6 +655,34 @@ export const processNode = async ({
 	const rasterDimensions = plane?.toRaster(dimensions) ?? dimensions;
 	let totalMatrix =
 		canvasGeometry?.matrix ?? scaledLayer?.matrix ?? plane?.matrix ?? measured;
+	const blendBackdrop =
+		precompositing.needsBlendMode &&
+		computedStyle.clip === 'auto' &&
+		computedStyle.backdropFilter?.startsWith('blur(') &&
+		!precompositing.needsMaskImage &&
+		!precompositing.needsSvgClip &&
+		!precompositing.needsFilterPrecompositing &&
+		computedStyle.clipPath === 'none' &&
+		computedStyle.maskImage === 'none' &&
+		computedStyle.filter === 'none' &&
+		internalState.backdropRoot?.element !== element &&
+		!precompositing.needs3DTransformViaWebGL &&
+		scale === 1 &&
+		/Chrome\/|Chromium\//.test(navigator.userAgent);
+	// Sample the blur and composite the foreground around the same pivot.
+	// Keep the text in local coordinates until the blend is ready.
+	const rotatedBlend =
+		blendBackdrop &&
+		opacity === 1 &&
+		totalMatrix.is2D &&
+		totalMatrix.b !== 0 &&
+		totalMatrix.a === totalMatrix.d &&
+		totalMatrix.b === -totalMatrix.c &&
+		element.getClientRects().length === 1;
+	if (rotatedBlend) {
+		totalMatrix = transforms.getProjectedFillGeometry(origin).matrix;
+	}
+
 	const filterRoot =
 		'filter' in CanvasRenderingContext2D.prototype
 			? null
@@ -1521,6 +1549,7 @@ export const processNode = async ({
 				? getComputedStyle(coverChild)
 				: null;
 		const rasterizeInDeviceSpace =
+			!rotatedBlend &&
 			canTransformLayer &&
 			((totalMatrix.b !== 0 && Boolean(element.textContent?.trim())) ||
 				(coverChild instanceof HTMLImageElement &&
@@ -2453,25 +2482,14 @@ export const processNode = async ({
 					}
 				: null;
 		if (
+			blendBackdrop &&
 			precompositing.needsBlendMode &&
-			computedStyle.clip === 'auto' &&
-			computedStyle.backdropFilter?.startsWith('blur(') &&
 			!hidden &&
 			opacity > 0 &&
-			!precompositing.needsMaskImage &&
-			!precompositing.needsSvgClip &&
-			!precompositing.needsFilterPrecompositing &&
-			computedStyle.clipPath === 'none' &&
-			computedStyle.maskImage === 'none' &&
-			computedStyle.filter === 'none' &&
-			internalState.backdropRoot?.element !== element &&
-			!is3DPrecomposition &&
-			totalMatrix.isIdentity &&
-			scale === 1 &&
+			(totalMatrix.isIdentity || rotatedBlend) &&
 			context.globalAlpha === 1 &&
 			context.globalCompositeOperation === 'source-over' &&
-			context.filter === 'none' &&
-			/Chrome\/|Chromium\//.test(navigator.userAgent)
+			context.filter === 'none'
 		) {
 			const zoom = element.currentCSSZoom ?? 1;
 			const blendRadius = parseFloat(computedStyle.borderRadius) * zoom;
@@ -2536,7 +2554,7 @@ export const processNode = async ({
 					using _restoreBackdropAlpha = separate
 						? {[Symbol.dispose]: setOpacity({ctx: context, opacity})}
 						: null;
-					const blurred = await drawBackdropBlur({
+					const options = {
 						context: group ?? context,
 						ownerDocument: element.ownerDocument,
 						filter: scalePixelLengths(computedStyle.backdropFilter, zoom),
@@ -2557,7 +2575,25 @@ export const processNode = async ({
 						top: top - dy,
 						width: Math.min(context.canvas.width, box.right) - left,
 						height: Math.min(context.canvas.height, box.bottom) - top,
-					});
+					};
+					const blurred = rotatedBlend
+						? await drawRotatedBackdrop(
+								{
+									...options,
+									left: box.left,
+									top: box.top,
+									width: box.width,
+									height: box.height,
+									roundedBox:
+										blendRadius > 0
+											? new DOMRect(0, 0, box.width, box.height)
+											: null,
+								},
+								totalMatrix,
+								parentRect,
+								false,
+							)
+						: await drawBackdropBlur(options);
 					if (group && blurred) {
 						// Chromium clamps even plus-lighter before the group fades.
 						group.globalCompositeOperation = precompositing.needsBlendMode;

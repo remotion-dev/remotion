@@ -310,7 +310,7 @@ const HiddenPanel = () => (
 	</>
 );
 
-const FadingBlend = () => (
+const BlendPanel = ({rotate}: {readonly rotate: boolean}) => (
 	<div
 		style={{
 			position: 'absolute',
@@ -321,9 +321,10 @@ const FadingBlend = () => (
 		<div
 			style={{
 				position: 'absolute',
-				inset: 8,
+				inset: rotate ? '8px 20px' : 8,
+				transform: rotate ? 'rotate(90deg)' : undefined,
 				borderRadius: 8,
-				opacity: 2 / 3,
+				opacity: rotate ? 1 : 2 / 3,
 				mixBlendMode: 'multiply',
 				backdropFilter: 'blur(4px)',
 			}}
@@ -335,6 +336,25 @@ const FadingBlend = () => (
 	</div>
 );
 
+const FadingBlend = () => <BlendPanel rotate={false} />;
+const RotatedBlend = () => <BlendPanel rotate />;
+test.runIf(server.browser === 'chromium')(
+	'multiplies a quarter-turned foreground against the local blur',
+	async () => {
+		await expectNativePixels({
+			composition: {
+				component: RotatedBlend,
+				id: 'rotated-blend',
+				width: 88,
+				height: 64,
+				durationInFrames: 1,
+				fps: 30,
+			},
+			frame: 0,
+			scale: 1,
+		});
+	},
+);
 const MaskedBlur = () => (
 	<div style={{position: 'absolute', inset: 0, background: 'black'}}>
 		<div
