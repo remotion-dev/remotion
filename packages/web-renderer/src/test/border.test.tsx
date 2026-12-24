@@ -448,6 +448,15 @@ test('keeps the child at the scaled padding edge with fractional device borders'
 		transformStyleCache.delete(inner);
 		expect.soft(position(fill, 0)).toEqual(position(inner, 4));
 
+		inner.style.transform = 'translateZ(1px)';
+		inner.style.transformStyle = 'preserve-3d';
+		fill.style.maskImage = 'none';
+		fill.style.background = 'radial-gradient(white,black)';
+		transformStyleCache.delete(inner);
+		transformStyleCache.delete(fill);
+		expect.soft(position(fill, 0)).toEqual(position(inner, 4));
+		inner.style.transformStyle = '';
+		fill.style.background = 'linear-gradient(white,black)';
 		inner.style.transform = 'none';
 		panel.style.left = '6px';
 		panel.style.top = '7px';

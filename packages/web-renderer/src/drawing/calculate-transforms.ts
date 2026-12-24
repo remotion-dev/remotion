@@ -1831,6 +1831,9 @@ export const calculateTransforms = ({
 				) &&
 				!t.matrices.every(
 					(m) =>
+						// A 3D wrapper inherits the last scale grid. It cannot
+						// replace it, even when its 2D component is a translation.
+						m.is2D &&
 						m.b === 0 &&
 						m.c === 0 &&
 						(t.clipsOverflow ? m.a > 0 && m.d > 0 : m.a !== 0 && m.d !== 0),
