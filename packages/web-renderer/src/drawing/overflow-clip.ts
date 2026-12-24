@@ -58,6 +58,13 @@ export const canApplyOverflowClip = (
 	return true;
 };
 
+// Paint containment clips both axes without changing computed overflow.
+// Layout containment alone only establishes the containing block.
+export const hasPaintContainment = (style: CSSStyleDeclaration) =>
+	style.contentVisibility === 'auto' ||
+	style.contentVisibility === 'hidden' ||
+	/\b(?:paint|strict|content)\b/.test(style.contain);
+
 export const establishesFixedContainingBlock = (
 	node: Element,
 	style: CSSStyleDeclaration,
@@ -77,7 +84,8 @@ export const establishesFixedContainingBlock = (
 	if (
 		(style.filter && style.filter !== 'none') ||
 		(style.backdropFilter && style.backdropFilter !== 'none') ||
-		/\b(?:paint|layout|strict|content)\b/.test(style.contain)
+		hasPaintContainment(style) ||
+		/\blayout\b/.test(style.contain)
 	) {
 		return true;
 	}
@@ -184,7 +192,8 @@ export const clipsSubtree = (
 export const needsOverflowClip = (style: CSSStyleDeclaration) =>
 	style.overflowX === 'clip' ||
 	style.overflowY === 'clip' ||
-	hasScrollableOverflow(style);
+	hasScrollableOverflow(style) ||
+	hasPaintContainment(style);
 
 export const hasClippedOverflow = (
 	element: Element,

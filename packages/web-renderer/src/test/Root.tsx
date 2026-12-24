@@ -223,7 +223,11 @@ import {opaqueLayerOverFadingLayer} from './fixtures/opaque-layer-over-fading-la
 import {opaqueTargetText, opaqueTargetGroup} from './fixtures/opaque-target';
 import {outline, outlineCases} from './fixtures/outline';
 import {outlineCaptureBounds} from './fixtures/outline-capture-bounds';
-import {overflowClip, scaledOverflow} from './fixtures/overflow-clip';
+import {
+	overflowClip,
+	paintContainment,
+	scaledOverflow,
+} from './fixtures/overflow-clip';
 import {overflowHidden} from './fixtures/overflow-hidden';
 import {overflowHidden3dTransform} from './fixtures/overflow-hidden-3d-transform';
 import {wideFlatPlane} from './fixtures/oversized-flat-plane';
@@ -492,6 +496,7 @@ export const Root: React.FC = () => {
 			<Composition {...threeDoverflow} />
 			<Composition {...threeDTransformOutOfBounds} />
 			<Composition {...overflowClip} />
+			<Composition {...paintContainment} />
 			<Composition {...scaledOverflow} />
 			<Composition {...overflowHidden} />
 			<Composition {...overflowHidden3dTransform} />

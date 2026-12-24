@@ -7,6 +7,7 @@ import {isSingleBackgroundFill} from './opacity';
 import {
 	hasScrollableOverflow,
 	needsOverflowClip,
+	hasPaintContainment,
 	clipsSubtree,
 	parseOverflowClipMargin,
 } from './overflow-clip';
@@ -42,8 +43,9 @@ const applyOverflow = ({
 		computedStyle.overflow !== 'hidden' &&
 		!hasScrollableOverflow(computedStyle)
 	) {
-		const clipX = computedStyle.overflowX === 'clip';
-		const clipY = computedStyle.overflowY === 'clip';
+		const paint = hasPaintContainment(computedStyle);
+		const clipX = paint || computedStyle.overflowX === 'clip';
+		const clipY = paint || computedStyle.overflowY === 'clip';
 		// Chromium applies the clip margin and corner radii only when
 		// both axes clip. A single clipped axis ends at the padding edge.
 		if (clipX && clipY) {

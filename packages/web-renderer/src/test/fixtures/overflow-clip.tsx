@@ -327,3 +327,56 @@ export const scaledOverflow = {
 	durationInFrames: 12,
 	component: ScaledOverflow,
 };
+
+const PaintContainment = () => {
+	const frame = useCurrentFrame();
+	const contain = [
+		'layout',
+		'paint',
+		'content',
+		'strict',
+		'layout paint',
+		'paint',
+		'none',
+		'paint',
+	][frame];
+	return (
+		<AbsoluteFill style={{backgroundColor: '#243b5e'}}>
+			<div
+				style={{
+					position: 'absolute',
+					inset: '18px 32px',
+					border: '4px solid white',
+					backgroundColor: '#ff5588',
+					contain,
+					contentVisibility: frame === 6 ? 'auto' : undefined,
+					overflowClipMargin: frame === 5 ? '3px' : undefined,
+					transform: frame === 7 ? 'translateX(12px)' : undefined,
+				}}
+			>
+				<div
+					style={{position: 'absolute', inset: 12, backgroundColor: '#162040'}}
+				/>
+				<div
+					style={{
+						position: frame === 4 || frame === 6 ? 'fixed' : 'absolute',
+						left: -24,
+						top: -12,
+						width: 56,
+						height: 92,
+						backgroundColor: '#ffca23',
+					}}
+				/>
+			</div>
+		</AbsoluteFill>
+	);
+};
+
+export const paintContainment = {
+	component: PaintContainment,
+	id: 'paint-containment',
+	width: 192,
+	height: 108,
+	durationInFrames: 8,
+	fps: 30,
+} as const;
