@@ -657,7 +657,7 @@ export const Layers: React.FC = () => {
 		<>
 			<Clock />
 			${div('Parent', 'left: 100, top: 100, width: 300, height: 200', '', `Parent${div('Child', 'left: 100, top: 80, width: 120, height: 60')}`)}
-			${div('Cropped', 'left: 500, top: 100, width: 200, height: 100', ' cropLeft={0.25}')}
+			${div('Cropped', "left: 500, top: 100, width: 200, height: 100, transformOrigin: '62.5% 50%'", ' cropLeft={0.25}')}
 			${div('Rotated', "left: 850, top: 100, width: 200, height: 100, rotate: '30deg'")}
 			${div('Plain', 'left: 500, top: 450, width: 200, height: 80')}
 			<Repeated from={0} />
@@ -739,6 +739,71 @@ export const Layers: React.FC = () => {
 		await canvas.expectVisibleOutline(box(100, 450, 200, 80));
 		await canvas.seek(70);
 		await expect.poll(async () => (await canvas.readOutlines()).length).toBe(0);
+	});
+
+	await test.step('a crop drag moves a transform origin at the center of the crop with it', async () => {
+		await canvas.moveToComposition(650, 150);
+		await canvas.expectVisibleOutline(box(550, 100, 150, 100));
+		await page.mouse.down({button: 'right'});
+		await page.mouse.up({button: 'right'});
+		await canvas.studio
+			.getByRole('button', {name: 'Crop', exact: true})
+			.click();
+		await canvas.moveToComposition(550, 150);
+		await page.mouse.down();
+		const {scale, ...origin} = await canvas.getCanvasBox();
+		await page.mouse.move(origin.x + 600 * scale, origin.y + 150 * scale, {
+			steps: 3,
+		});
+		await page.mouse.up();
+		const readWritten = async () => {
+			const file = await page.evaluate(
+				() =>
+					(
+						window as typeof window & {
+							__browserStudioProject: {files: Record<string, string>};
+						}
+					).__browserStudioProject.files['/project/src/Layers.tsx'],
+			);
+			return {
+				file,
+				cropLeft: Number(/cropLeft=\{([\d.]+)\}/.exec(file)?.[1]),
+				originX: Number(/transformOrigin: '([\d.]+)% 50%'/.exec(file)?.[1]),
+			};
+		};
+
+		await expect
+			.poll(async () => {
+				const read = await readWritten();
+				return (
+					Math.abs(read.cropLeft - 0.5) < 0.01 &&
+					Math.abs(read.originX - ((read.cropLeft + 1) / 2) * 100) < 0.01
+				);
+			})
+			.toBe(true);
+		const {file: written, cropLeft, originX} = await readWritten();
+		expect(written).toBe(
+			source.replace(
+				div(
+					'Cropped',
+					"left: 500, top: 100, width: 200, height: 100, transformOrigin: '62.5% 50%'",
+					' cropLeft={0.25}',
+				),
+				`<Interactive.Div
+				name="Cropped"
+				cropLeft={${cropLeft}}
+				style={{
+					position: 'absolute',
+					left: 500,
+					top: 100,
+					width: 200,
+					height: 100,
+					transformOrigin: '${originX}% 50%',
+					background: 'orange'
+				}}
+			>Cropped</Interactive.Div>`,
+			),
+		);
 	});
 });
 
