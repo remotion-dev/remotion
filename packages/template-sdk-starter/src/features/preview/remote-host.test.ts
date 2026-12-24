@@ -63,6 +63,7 @@ const createHost = () => {
     onError: () => undefined,
     onKeyDown: () => undefined,
     onClipboardEvent: () => undefined,
+    onMediaDrop: () => undefined,
     onArrowKeyReleased: () => undefined,
     onChangeCommitted: () => undefined,
   });

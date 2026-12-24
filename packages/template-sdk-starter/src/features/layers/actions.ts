@@ -5,6 +5,7 @@ import {
   getEditorKeyframeValueChange,
   getEditorSelectionItemKey,
   getEditorSequenceActions,
+  getLayerAddition,
   getTimelineDeletion,
   getTimelineDuplicatedSelection,
   getTimelineLayerDuplication,
@@ -25,6 +26,7 @@ import {
   deleteNodes as deleteNodesCodemod,
   duplicateNodes as duplicateNodesCodemod,
   reorderNodes as reorderNodesCodemod,
+  resolveCompositionComponent,
   splitSequences,
   updateNodeProps,
   wrapNode,
@@ -35,6 +37,7 @@ import {
 import type { InteractivitySchema } from "remotion";
 import type { ActionCore } from "../editor/use-editor-actions";
 import type { ProjectFiles } from "../project/project-files";
+import { readMedia } from "./dropped-media";
 import {
   getRepeatedLayersConfirmation,
   getReorderReasonText,
@@ -44,7 +47,12 @@ import {
   getLayerReorderSources,
   getNeighborLayer,
 } from "./layer-reorder";
-import { getNodeReference, type ResolvedLayer } from "./layers";
+import {
+  getNodeReference,
+  resolveSequenceNodePaths,
+  type ResolvedLayer,
+} from "./layers";
+import { getMediaRefusalText } from "./media-texts";
 import { commitNodeChanges } from "./node-changes";
 import { createGetSourceStatus } from "./source-status";
 
@@ -64,11 +72,13 @@ export const createLayerActions = (core: ActionCore) => {
     applyCodemod,
     applyPreviewedCodemod,
     resolveNode,
+    getProject,
     requireComposition,
     currentFrame,
   } = core;
 
-  let duplicatedNodes: {
+  /** Copies or media that are selected once the preview shows them. */
+  let newNodes: {
     files: ProjectFiles;
     nodes: NodeReference[];
   } | null = null;
@@ -185,19 +195,19 @@ export const createLayerActions = (core: ActionCore) => {
         return result;
       });
       if (duplicated) {
-        duplicatedNodes = { files: sourceState.current.files, nodes: copies };
+        newNodes = { files: sourceState.current.files, nodes: copies };
       }
 
       return duplicated;
     },
-    selectDuplicatedLayers: () => {
+    selectNewLayers: () => {
       const { state, host, layers } = ref.current;
-      if (duplicatedNodes === null || !host) {
+      if (newNodes === null || !host) {
         return;
       }
 
-      if (state.files !== duplicatedNodes.files) {
-        duplicatedNodes = null;
+      if (state.files !== newNodes.files) {
+        newNodes = null;
         return;
       }
 
@@ -205,16 +215,27 @@ export const createLayerActions = (core: ActionCore) => {
         return;
       }
 
+      // Until the layers are registered again, they can have node paths of the
+      // previous source, where another element has the path of the new one.
+      const tracks = layers.map(({ track }) => track);
+      const nodePaths = resolveSequenceNodePaths(tracks, getProject());
       const items = getTimelineDuplicatedSelection({
-        layers: layers.map(({ track }) => track),
-        nodes: duplicatedNodes.nodes.map(({ filePath, nodePath }) => ({
+        layers: tracks.filter(({ sequence, nodePathInfo }) => {
+          const resolved = nodePaths[sequence.controls?.overrideId ?? ""];
+          return (
+            resolved === undefined ||
+            JSON.stringify(resolved.nodePath) ===
+              JSON.stringify(nodePathInfo?.sequenceSubscriptionKey.nodePath)
+          );
+        }),
+        nodes: newNodes.nodes.map(({ filePath, nodePath }) => ({
           absolutePath: filePath,
           nodePath,
         })),
         effectIndices: null,
       });
       if (items !== null) {
-        duplicatedNodes = null;
+        newNodes = null;
         host.controller.selection.setSelectedItems(items);
       }
     },
@@ -546,20 +567,79 @@ export const createLayerActions = (core: ActionCore) => {
           },
         }),
       ),
-    addMedia: (type: "image" | "video" | "audio", src: string) =>
-      addElementAtPlayhead(() =>
-        type === "image"
-          ? createElement({
-              component: "CanvasImage",
-              importPath: "remotion",
-              props: { src },
-            })
-          : createElement({
-              component: type === "video" ? "Video" : "Audio",
-              importPath: "@remotion/media",
-              props: { src },
-            }),
-      ),
+    addMedia: async ({
+      url,
+      dropPosition,
+      frame,
+      preferCompositionStart,
+    }: {
+      /** `null` for a local file. */
+      url: string | null;
+      dropPosition: { centerX: number; centerY: number } | null;
+      frame: number;
+      preferCompositionStart: boolean;
+    }) => {
+      try {
+        // The user can open another composition while the media loads.
+        const { activeComposition, compositionFile } = requireComposition();
+        const composition = {
+          compositionFile,
+          compositionId: activeComposition.id,
+        };
+        const { compositionWidth, compositionHeight, compositionFps } =
+          ref.current;
+        const { canAddContent } = resolveCompositionComponent({
+          project: getProject(),
+          ...composition,
+        });
+        if (!canAddContent) {
+          throw new Error(getMediaRefusalText("no-content-accepted"));
+        }
+
+        const media = await readMedia(url);
+        if (media.type === "refused") {
+          throw new Error(getMediaRefusalText(media.reason));
+        }
+
+        const { element, from } = getLayerAddition({
+          element: {
+            type: "asset",
+            assetType: media.assetType,
+            src: media.src,
+            srcType: "remote",
+            dimensions: media.dimensions,
+            durationInSeconds: media.durationInSeconds,
+          },
+          compositionDimensions: {
+            width: compositionWidth,
+            height: compositionHeight,
+          },
+          fps: compositionFps,
+          dropPosition,
+          frame,
+          preferCompositionStart,
+        });
+        const nodes: NodeReference[] = [];
+        const added = applyCodemod((project) => {
+          const result = addElement({
+            project,
+            element,
+            from,
+            target: { type: "composition", ...composition },
+          });
+          nodes.push(result.insertedNode);
+          return result;
+        });
+        if (added) {
+          newNodes = { files: sourceState.current.files, nodes };
+        }
+
+        return added;
+      } catch (error) {
+        notifyError(error);
+        return false;
+      }
+    },
     addComponent: (importName: string, importPath: string) =>
       addElementAtPlayhead(() =>
         createElement({ component: importName, importPath }),

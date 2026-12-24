@@ -16,6 +16,7 @@ import {
   type PreviewClipboardEvent,
   type PreviewHost,
   type PreviewKeyEvent,
+  type PreviewMediaDrop,
   type PreviewPlayer,
   type PreviewPlayerState,
   type PreviewRenderProgress,
@@ -55,6 +56,7 @@ export const createRemotePreviewHost = ({
   onError,
   onKeyDown,
   onClipboardEvent,
+  onMediaDrop,
   onArrowKeyReleased,
   onChangeCommitted,
 }: {
@@ -64,6 +66,7 @@ export const createRemotePreviewHost = ({
   onError: (message: string) => void;
   onKeyDown: (event: PreviewKeyEvent) => void;
   onClipboardEvent: (event: PreviewClipboardEvent) => void;
+  onMediaDrop: (drop: PreviewMediaDrop) => void;
   /** In the editor or in the preview. */
   onArrowKeyReleased: () => void;
   onChangeCommitted: (changes: readonly EditorSequencePropChange[]) => void;
@@ -251,6 +254,9 @@ export const createRemotePreviewHost = ({
         break;
       case "clipboard":
         onClipboardEvent(message.event);
+        break;
+      case "media-drop":
+        onMediaDrop(message.drop);
         break;
       case "arrow-key-released":
         onArrowKeyReleased();

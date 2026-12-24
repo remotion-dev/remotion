@@ -39,7 +39,7 @@ To write this code when a user adds media, see [Adding elements](/docs/sdk/addin
 
 A file from the device of a user has to be hosted before a project can use it, for example by uploading it to your storage and inserting its URL. A project has no `public/` folder, and [`staticFile()`](/docs/staticfile) does not resolve to a file of the project.
 
-[`template-sdk-starter`](https://github.com/remotion-dev/remotion/tree/main/packages/template-sdk-starter) has no upload. Its "Add layer" menu asks for a URL.
+[`template-sdk-starter`](https://github.com/remotion-dev/remotion/tree/main/packages/template-sdk-starter) has no upload. It adds media by URL, from its "Add layer" menu or from a drop on the canvas or the timeline, and refuses files from the device of a user.
 
 ## Listing the media of a composition
 
