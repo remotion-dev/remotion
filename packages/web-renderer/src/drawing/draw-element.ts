@@ -355,9 +355,16 @@ export const drawElement = async ({
 		context.globalCompositeOperation === 'source-over'
 	) {
 		const drawBackdrop = colorFilter ? drawBackdropColor : drawBackdropBlur;
+		const projected = internalState.projectedBackdrop;
 		const plane =
-			chromiumBackdrop && internalState.projectedBackdrop?.element === element
-				? internalState.projectedBackdrop
+			chromiumBackdrop &&
+			projected &&
+			(projected.includeLocalPaint
+				? projected.element === element.parentElement &&
+					totalMatrix.isIdentity &&
+					backdropFilter.startsWith('blur(')
+				: projected.element === element)
+				? projected
 				: null;
 		const projectedPanel =
 			plane && scale === 1 && !radius ? snapGradientBox(rect) : null;
@@ -543,6 +550,7 @@ export const drawElement = async ({
 			((!plane && hasCssTransform) || (scale > 1 && radius === 0));
 		// Rounded panels paint the tint, border and shadow into the sample itself.
 		const alignEdges =
+			plane?.includeLocalPaint ||
 			scaledBackdrop ||
 			plane?.origin ||
 			(axisAligned &&

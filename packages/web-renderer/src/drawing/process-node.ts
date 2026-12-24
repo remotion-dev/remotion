@@ -1767,11 +1767,29 @@ export const processNode = async ({
 				? filter
 				: null;
 		const backdropBlur = computedStyle.backdropFilter?.startsWith('blur(');
+		// A flat transform isolates the raster, but does not itself establish
+		// a backdrop root. A child can still see paint behind the wrapper.
+		const descendantBackdrop =
+			is3DPrecomposition &&
+			!hasBackdrop &&
+			!preserve3d &&
+			!needsGroup &&
+			!filter &&
+			!precompositing.needsMaskImage &&
+			!precompositing.needsSvgClip &&
+			!precompositing.needsBlendMode &&
+			child !== null &&
+			scale === 1 &&
+			opacity === 1 &&
+			computedStyle.clipPath === 'none' &&
+			computedStyle.filter === 'none' &&
+			computedStyle.mixBlendMode === 'normal' &&
+			computedStyle.willChange === 'auto';
 		const planeBackdrop =
 			is3DPrecomposition &&
 			(layerScale === scale ||
 				fullLayer.backdropOrigin ||
-				(layerScale > scale && backdropBlur));
+				(layerScale > scale && (backdropBlur || descendantBackdrop)));
 		const maskedBackdrop =
 			precompositing.needsMaskImage &&
 			backdropBlur &&
@@ -1782,11 +1800,12 @@ export const processNode = async ({
 		// The isolated layer is initially transparent. Its root must sample the
 		// paint behind the plane before filtering in local coordinates.
 		const projectedBackdrop =
-			hasBackdrop &&
+			(hasBackdrop || descendantBackdrop) &&
 			!fullLayer.projectedRect &&
 			(planeBackdrop || maskedBackdrop)
 				? {
 						element,
+						includeLocalPaint: descendantBackdrop,
 						canvas: context.canvas,
 						parent: rasterParent,
 						origin: fullLayer.backdropOrigin ?? null,

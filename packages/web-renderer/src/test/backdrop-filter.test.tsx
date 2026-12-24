@@ -816,3 +816,57 @@ test.runIf(server.browser === 'chromium').each([0, 1])(
 		);
 	},
 );
+
+test.runIf(server.browser === 'chromium')(
+	'blurs earlier paint inside a projected wrapper',
+	async () => {
+		await expectNativePixels({
+			columns: 2,
+			cases: [false, true].map((local) => ({
+				composition: {
+					id: local ? 'inside' : 'outside',
+					width: 88,
+					height: 64,
+					durationInFrames: 1,
+					fps: 30,
+					component: () => (
+						<div
+							style={{
+								position: 'absolute',
+								inset: 0,
+								background: 'linear-gradient(90deg,black 50%,white 50%)',
+							}}
+						>
+							<div
+								style={{
+									position: 'absolute',
+									inset: 0,
+									transform: 'translateZ(1px)',
+								}}
+							>
+								{local ? (
+									<div
+										style={{
+											position: 'absolute',
+											inset: 0,
+											background: 'linear-gradient(90deg,white 50%,black 50%)',
+										}}
+									/>
+								) : null}
+								<div
+									style={{
+										position: 'absolute',
+										inset: '8px 20px',
+										borderRadius: 8,
+										backdropFilter: 'blur(4px)',
+									}}
+								/>
+							</div>
+						</div>
+					),
+				},
+				frame: 0,
+			})),
+		});
+	},
+);
