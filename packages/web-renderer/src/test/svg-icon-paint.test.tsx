@@ -1,8 +1,9 @@
 import {expect, test} from 'vitest';
-import {renderStillOnWeb} from '../render-still-on-web';
+import {isWebKit} from '../drawing/opacity';
 import '../symbol-dispose';
+import {renderStillOnWeb} from '../render-still-on-web';
 import {svgIconPaint} from './fixtures/svg-icon-paint';
-import {compareNativePixels} from './native-reference';
+import {compareNativePixels, captureNativeReference} from './native-reference';
 
 test('preserves page CSS on SVG paths and groups without freezing each use to one color', async () => {
 	const expected = new OffscreenCanvas(320, 160).getContext('2d')!;
@@ -113,4 +114,45 @@ test('scoped SVG selectors still see the original style attribute', async () => 
 			)
 		).mismatchedPixels,
 	).toBe(0);
+});
+
+test('preserves the position, clip and filter of an SVG group styled by the page', async () => {
+	const composition = {
+		...svgIconPaint,
+		component: () => (
+			<>
+				<style>
+					{
+						'.icon-shift {transform:translate(32px, 16px)} .icon-crop {clip-path:inset(0 50% 0 0);filter:invert(1)}'
+					}
+				</style>
+				<svg width={320} height={160}>
+					<rect width={320} height={160} fill="white" />
+					<g className="icon-shift">
+						<rect className="icon-crop" width={128} height={96} fill="red" />
+					</g>
+				</svg>
+			</>
+		),
+	};
+	const output = await renderStillOnWeb({
+		composition,
+		frame: 0,
+		inputProps: {},
+		licenseKey: 'free-license',
+		allowHtmlInCanvas: false,
+	});
+	const expected = new OffscreenCanvas(320, 160).getContext('2d')!;
+	expected.fillStyle = 'white';
+	expected.fillRect(0, 0, 320, 160);
+	expected.fillStyle = 'cyan';
+	expected.fillRect(32, 16, 64, 96);
+	const result = await compareNativePixels(
+		// The native WebKit SVG may leave CSS filter functions unapplied.
+		isWebKit(navigator.userAgent)
+			? await captureNativeReference(composition, 0, {omitBackground: false})
+			: await expected.canvas.convertToBlob(),
+		await output.blob({format: 'png'}),
+	);
+	expect(result.mismatchedPixels, result.evidence ?? undefined).toBe(0);
 });

@@ -104,7 +104,7 @@ The `CSSStyleSheet.disabled` property is <a style={{color: 'green'}}>supported</
 
 ### Inline SVG shape colors
 
-The DOM renderer preserves CSS fills and strokes on paths, rectangles, circles, ellipses, polygons, polylines and lines in inline SVGs. This includes colors inherited from a group, strokes using `currentColor`, the color and opacity of gradient stops, and fills and strokes on `<use>` elements. The renderer also preserves hidden groups and shapes with `display: none`. External paint styles on referenced templates, such as paths inside `<defs>` used by `<use>`, are unsupported. SVGs containing embedded `@scope` or `@import` rules retain their own styles without copying page paint styles. Gradient and translucent edges can differ between browsers.
+The DOM renderer preserves CSS fills and strokes on paths, rectangles, circles, ellipses, polygons, polylines and lines in inline SVGs. This includes colors inherited from a group, strokes using `currentColor`, the color and opacity of gradient stops, and fills and strokes on `<use>` elements. Page CSS can also set 2D transforms, clip paths and filters on shapes and groups. The renderer also preserves hidden groups and shapes with `display: none`. External paint styles on referenced templates, such as paths inside `<defs>` used by `<use>`, are unsupported. SVGs containing embedded `@scope` or `@import` rules retain their own styles without copying page paint styles. Gradient and translucent edges can differ between browsers.
 
 ### Web fonts inside SVG
 

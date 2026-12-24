@@ -846,15 +846,22 @@ const shapePaint = (
 			return;
 		const style = getComputedStyle(node);
 		const entries: [string, string][] = [];
+		const add = (property: string) => {
+			const value = style.getPropertyValue(property);
+			if (value && !/url\((?!"#)/.test(value)) entries.push([property, value]);
+		};
+
+		if (style.transform !== 'none') {
+			add('transform');
+			add('transform-origin');
+			add('transform-box');
+		}
+
+		if (style.clipPath !== 'none') add('clip-path');
+		if (style.filter !== 'none') add('filter');
 		if (style.display === 'none') entries.push(['display', 'none']);
 		if (style.opacity !== '1') entries.push(['opacity', style.opacity]);
 		if (node instanceof SVGGeometryElement || node instanceof SVGUseElement) {
-			const add = (property: string) => {
-				const value = style.getPropertyValue(property);
-				if (value && (!value.includes('url(') || value.startsWith('url("#')))
-					entries.push([property, value]);
-			};
-
 			add('fill');
 			add('fill-opacity');
 			add('fill-rule');
