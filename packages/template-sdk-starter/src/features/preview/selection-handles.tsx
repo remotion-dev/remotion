@@ -130,33 +130,35 @@ export const SelectionHandles: React.FC<{
     getTargets,
   });
 
-  const getLayers = (
-    layersToChange: "pressed" | "selected",
-    pressed: CanvasOutlineLayoutTarget,
-  ) =>
-    (layersToChange === "pressed"
-      ? [pressed]
-      : [...targetsByKey.values()].filter(({ selected }) => selected)
-    ).map((target) => ({
-      ...target,
-      nodePathInfo: target.registeredNodePathInfo,
-    }));
-  const getScale = (targets: ReturnType<typeof getLayers>) =>
+  const getScale = (targets: readonly CanvasOutlineLayoutTarget[]) =>
     getCanvasLayerScale({
-      layers: targets,
+      layers: targets.map((target) => ({
+        ...target,
+        nodePathInfo: target.registeredNodePathInfo,
+      })),
       frame: player.getCurrentFrame(),
       getSequencePropStatuses,
       getOptimisticValues,
       getLinked: null,
     });
-  const getRotation = (targets: ReturnType<typeof getLayers>) =>
+  const getRotation = (targets: readonly CanvasOutlineLayoutTarget[]) =>
     getCanvasLayerRotation({
-      layers: targets,
+      layers: targets.map((target) => ({
+        ...target,
+        nodePathInfo: target.registeredNodePathInfo,
+      })),
       frame: player.getCurrentFrame(),
       getSequencePropStatuses,
       getOptimisticValues,
       getTransform3DMode: null,
     });
+  const getChangedTargets = (
+    changed: "pressed" | "selected",
+    pressed: CanvasOutlineLayoutTarget,
+  ) =>
+    changed === "pressed"
+      ? [pressed]
+      : [...targetsByKey.values()].filter(({ selected }) => selected);
   const onSelect =
     (target: CanvasOutlineLayoutTarget) =>
     ({ mode }: EditorSelectionInteraction) =>
@@ -197,6 +199,12 @@ export const SelectionHandles: React.FC<{
           return [];
         }
 
+        const [reason] = getScale([target]).reasons;
+        const mayScaleAtPress = reason === null || reason === "status-unknown";
+        const [rotationReason] = getRotation([target]).reasons;
+        const mayRotateAtPress =
+          rotationReason === null || rotationReason === "status-unknown";
+
         const [topLeft, topRight, bottomRight, bottomLeft] = outline.points;
         const width =
           (Math.hypot(topRight.x - topLeft.x, topRight.y - topLeft.y) +
@@ -213,75 +221,62 @@ export const SelectionHandles: React.FC<{
             )) /
           2;
 
-        const [scaleReason] = getScale(getLayers("pressed", target)).reasons;
-        const mayScaleAtPress =
-          scaleReason === null || scaleReason === "status-unknown";
-        const scaleEdges = mayScaleAtPress
-          ? edges.flatMap((name) => {
-              const across =
-                name === "top" || name === "bottom" ? height : width;
-              if (across < 16) {
-                return [];
-              }
+        const scaleEdges = edges.flatMap((name) => {
+          const across = name === "top" || name === "bottom" ? height : width;
+          if (!mayScaleAtPress || across < 16) {
+            return [];
+          }
 
-              const edge = getCanvasLayerScaleEdge({
-                points: outline.points,
-                edge: name,
-              });
-              if (edge === null) {
-                return [];
-              }
+          const edge = getCanvasLayerScaleEdge({
+            points: outline.points,
+            edge: name,
+          });
+          if (edge === null) {
+            return [];
+          }
 
-              const onPointerDown = (
-                event: React.PointerEvent<SVGLineElement>,
-              ) => {
-                cancelDrag.current?.();
-                cancelDrag.current = startCanvasLayerScaleDrag({
-                  event,
-                  captureTarget: event.currentTarget,
-                  edge,
-                  selected: target.selected,
-                  containsSelection: target.containsSelection,
-                  onSelect: onSelect(target),
-                  getScale: (scaled) => getScale(getLayers(scaled, target)),
-                  optimisticValues,
-                  onDragStart: () => setDragging(true),
-                  onDragEnd,
-                });
-              };
+          const onPointerDown = (event: React.PointerEvent<SVGLineElement>) => {
+            cancelDrag.current?.();
+            cancelDrag.current = startCanvasLayerScaleDrag({
+              event,
+              captureTarget: event.currentTarget,
+              edge,
+              selected: target.selected,
+              containsSelection: target.containsSelection,
+              onSelect: onSelect(target),
+              getScale: (scaled) => getScale(getChangedTargets(scaled, target)),
+              optimisticValues,
+              onDragStart: () => setDragging(true),
+              onDragEnd,
+            });
+          };
 
-              return [
-                <line
-                  key={`${outline.key}-${name}`}
-                  x1={edge.start.x}
-                  y1={edge.start.y}
-                  x2={edge.end.x}
-                  y2={edge.end.y}
-                  stroke="transparent"
-                  strokeWidth={across < 32 ? 5 : 10}
-                  data-scale-edge={name}
-                  onPointerDown={onPointerDown}
-                  style={{
-                    cursor: getScaleCursor(edge.normal),
-                    pointerEvents: "stroke",
-                    touchAction: "none",
-                  }}
-                />,
-              ];
-            })
-          : [];
-
-        const [rotationReason] = getRotation(
-          getLayers("pressed", target),
-        ).reasons;
-        const mayRotateAtPress =
-          rotationReason === null || rotationReason === "status-unknown";
-        if (!mayRotateAtPress || width < 16 || height < 16) {
-          return scaleEdges;
-        }
+          return [
+            <line
+              key={`${outline.key}-${name}`}
+              x1={edge.start.x}
+              y1={edge.start.y}
+              x2={edge.end.x}
+              y2={edge.end.y}
+              stroke="transparent"
+              strokeWidth={across < 32 ? 5 : 10}
+              data-scale-edge={name}
+              onPointerDown={onPointerDown}
+              style={{
+                cursor: getScaleCursor(edge.normal),
+                pointerEvents: "stroke",
+                touchAction: "none",
+              }}
+            />,
+          ];
+        });
 
         const radius = width < 32 && height < 32 ? 3.375 : 6.75;
-        const rotationCorners = outline.points.map((point, index) => {
+        const rotationCorners = outline.points.flatMap((point, index) => {
+          if (!mayRotateAtPress || width < 16 || height < 16) {
+            return [];
+          }
+
           const previous = outline.points[(index + 3) % 4];
           const next = outline.points[(index + 1) % 4];
           const fromPrevious = getDirection(
@@ -304,8 +299,7 @@ export const SelectionHandles: React.FC<{
               points: outline.uncroppedPoints ?? outline.points,
               dimensions: outline.dimensions,
               transformOrigin:
-                getRotation(getLayers("pressed", target)).layers[0]
-                  ?.transformOrigin ?? "50% 50%",
+                getRotation([target]).layers[0]?.transformOrigin ?? "50% 50%",
             });
             const rect = container.getBoundingClientRect();
             cancelDrag.current?.();
@@ -316,7 +310,8 @@ export const SelectionHandles: React.FC<{
               selected: target.selected,
               containsSelection: target.containsSelection,
               onSelect: onSelect(target),
-              getRotation: (rotated) => getRotation(getLayers(rotated, target)),
+              getRotation: (rotated) =>
+                getRotation(getChangedTargets(rotated, target)),
               snapping: true,
               optimisticValues,
               onDragStart: () => setDragging(true),
@@ -325,7 +320,7 @@ export const SelectionHandles: React.FC<{
             });
           };
 
-          return (
+          return [
             <circle
               key={`${outline.key}-${corners[index]}`}
               cx={point.x + (outwards?.x ?? 0) * radius}
@@ -339,8 +334,8 @@ export const SelectionHandles: React.FC<{
                 pointerEvents: "all",
                 touchAction: "none",
               }}
-            />
-          );
+            />,
+          ];
         });
 
         return [...scaleEdges, ...rotationCorners];
