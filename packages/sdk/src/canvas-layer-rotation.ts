@@ -14,7 +14,10 @@ import type {
 	CanvasLayerOptimisticValuesResolver,
 } from './canvas-layer-props';
 import {getCanvasLayerProps} from './canvas-layer-props';
-import type {SelectedOutlineScaleDragChange} from './canvas-layer-scale';
+import type {
+	CanvasLayerScaledLayers,
+	SelectedOutlineScaleDragChange,
+} from './canvas-layer-scale';
 import {startCanvasPointerDrag} from './canvas-pointer-drag';
 import {getTimelineDisplayDecimalPlaces} from './decimal-places';
 import type {EditorOptimisticValuesController} from './editor-controller';
@@ -686,9 +689,6 @@ type CanvasLayerRotationPointerEvent = Pick<
 	| 'stopPropagation'
 >;
 
-/** Which layers a press on a corner rotates: only the pressed one, or the selection. */
-export type CanvasLayerRotatedLayers = 'pressed' | 'selected';
-
 /**
  * Handles a pointer press on a corner of a layer on the canvas. It selects the
  * layer, and rotates it or the selection around the pivot while the pointer is
@@ -726,7 +726,7 @@ export const startCanvasLayerRotationDrag = ({
 	 * selection. No drag starts if it returns `null` or no layer rotates.
 	 */
 	readonly getRotation: (
-		layers: CanvasLayerRotatedLayers,
+		layers: CanvasLayerScaledLayers,
 	) => CanvasLayerRotation | null;
 	/** Whether Shift snaps the rotation to steps of 15 degrees. */
 	readonly snapping: boolean;

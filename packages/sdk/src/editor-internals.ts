@@ -108,10 +108,7 @@ export {
 	snapSelectedOutlineRotationDeltaDegrees,
 	startCanvasLayerRotationSurfaceDrag,
 } from './canvas-layer-rotation';
-export type {
-	SelectedOutlineRotationDragState,
-	SelectedOutlineRotationDragTarget,
-} from './canvas-layer-rotation';
+export type {SelectedOutlineRotationDragState} from './canvas-layer-rotation';
 export {propStatusHas3DTransformValue} from './transform-3d-mode';
 export {
 	axisValueToUv,

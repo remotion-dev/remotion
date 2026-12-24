@@ -569,7 +569,10 @@ export const getCanvasLayerScaleChanges = ({
 	return {changes, optimisticValues};
 };
 
-/** Which layers a press on an edge scales: only the pressed one, or the selection. */
+/**
+ * Which layers a press on an edge scales or a press on a corner rotates: only
+ * the pressed one, or the selection.
+ */
 export type CanvasLayerScaledLayers = 'pressed' | 'selected';
 
 /**

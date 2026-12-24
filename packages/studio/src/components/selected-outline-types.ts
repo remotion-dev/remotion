@@ -19,7 +19,6 @@ import type {KeyframeSourceFrame} from './Timeline/get-timeline-keyframes';
 
 export type {
 	SelectedOutlineRotationDragState,
-	SelectedOutlineRotationDragTarget,
 	SelectedOutlineScaleDragState,
 } from '@remotion/sdk';
 
