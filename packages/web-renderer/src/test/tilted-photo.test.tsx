@@ -4,6 +4,7 @@ import {server} from 'vitest/browser';
 import '../symbol-dispose';
 import {renderStillOnWeb} from '../render-still-on-web';
 import {expectExactPixels} from './expect-native-pixels';
+import {countNativePixels} from './native-reference';
 
 const image = (
 	density: number,
@@ -28,6 +29,7 @@ const image = (
 	return canvas.toDataURL();
 };
 
+const fractional = image(1.5, null, true);
 const src = image(2, null, null);
 const transparent = image(2, true, null);
 const lowResolution = image(1, null, null);
@@ -50,6 +52,7 @@ type PhotoLayout =
 	| 'painted'
 	| 'clipped'
 	| 'wrapped'
+	| 'fractional'
 	| 'direct'
 	| 'nested'
 	| 'label'
@@ -103,7 +106,7 @@ const TiltedPhoto = ({variant}: {readonly variant: PhotoLayout}) => {
 		horizontal: useHorizontal,
 	} = tilts[Math.floor(frame / 2) - 1];
 	const reference = frame % 2 === 1;
-	const density = reference ? expected : 1;
+	const density = reference ? (variant === 'fractional' ? 1.5 : expected) : 1;
 	const full = useHorizontal ? horizontalFull : src;
 	const low = useHorizontal ? horizontalLow : lowResolution;
 	const layout = {
@@ -131,10 +134,10 @@ const TiltedPhoto = ({variant}: {readonly variant: PhotoLayout}) => {
 				}}
 			/>
 		);
-	if (variant === 'direct')
+	if (variant === 'direct' || variant === 'fractional')
 		return (
 			<Img
-				src={full}
+				src={variant === 'fractional' ? fractional : full}
 				style={{...layout, objectFit: 'cover', display: 'block'}}
 			/>
 		);
@@ -248,6 +251,12 @@ test.runIf(server.browser === 'chromium')(
 				);
 		}
 
+		// The 1.5x bitmap should match its intrinsic-size layout at the same projected size.
+		await expectExactPixels(
+			composition,
+			await render(9, 'fractional', null),
+			await render(8, 'fractional', null),
+		);
 		// Include the near edge in the viewport. It can suggest 2x even
 		// when the far corner of a painted card is sampled at 1x.
 		for (const variant of ['wrapped', 'clipped', 'painted'] as const) {
@@ -309,5 +318,78 @@ test.runIf(server.browser === 'chromium')(
 				label,
 				await render(2, variant, null),
 			);
+	},
+);
+
+test.runIf(server.browser === 'chromium')(
+	'preserves backdrop blur on tilted photo cards',
+	async () => {
+		for (const rounded of [false, true]) {
+			const render = async (withImage: boolean, blur: boolean) => {
+				const card = {
+					...composition,
+					component: () => (
+						<div
+							style={{
+								position: 'absolute',
+								left: -18,
+								top: -84,
+								width: 164,
+								height: 296,
+								opacity: rounded ? 0.8 : 1,
+								transform: 'perspective(570px) rotateY(20deg) scale(1.375)',
+								background: 'linear-gradient(90deg,black 50%,white 50%)',
+							}}
+						>
+							{withImage ? (
+								<Img
+									src={transparent}
+									style={{
+										position: 'absolute',
+										inset: 0,
+										width: '100%',
+										height: '100%',
+									}}
+								/>
+							) : null}
+							<div
+								style={{
+									position: 'absolute',
+									left: rounded ? 10 : 52,
+									top: rounded ? 60 : 118,
+									width: rounded ? 144 : 60,
+									height: rounded ? 176 : 60,
+									borderRadius: rounded ? 14 : 0,
+									backdropFilter: blur
+										? rounded
+											? 'blur(4px)'
+											: 'blur(40px)'
+										: 'none',
+								}}
+							/>
+						</div>
+					),
+				};
+				return (
+					await renderStillOnWeb({
+						composition: card,
+						frame: 0,
+						inputProps: {},
+						licenseKey: 'free-license',
+						allowHtmlInCanvas: false,
+					})
+				).blob({format: 'png'});
+			};
+
+			const reference = await render(false, true);
+			const actual = await render(true, true);
+			const plain = await render(false, false);
+			// Prove the reference actually contains blur before testing that
+			// adding a transparent photo has no effect on it.
+			expect(
+				(await countNativePixels(reference, plain)).mismatchedPixels,
+			).toBeGreaterThan(0);
+			await expectExactPixels(composition, reference, actual);
+		}
 	},
 );

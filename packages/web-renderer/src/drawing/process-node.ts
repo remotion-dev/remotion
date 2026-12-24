@@ -489,6 +489,49 @@ const hasEmptyPhotoClip = (image: HTMLImageElement, host: Element) => {
 	return false;
 };
 
+// A standalone bitmap with no crop can be composited from its own
+// resolution. A painted background or a mask instead creates a CSS layer.
+const getBitmapDensity = (
+	element: Element,
+	style: CSSStyleDeclaration,
+	rect: DOMRect,
+) => {
+	if (
+		!(element instanceof HTMLImageElement) ||
+		element.srcset ||
+		element.parentElement instanceof HTMLPictureElement ||
+		style.backgroundColor !== 'rgba(0, 0, 0, 0)' ||
+		style.backgroundImage !== 'none' ||
+		style.imageRendering !== 'auto' ||
+		style.clipPath !== 'none' ||
+		style.boxShadow !== 'none' ||
+		style.borderWidth !== '0px' ||
+		style.borderRadius !== '0px' ||
+		style.padding !== '0px' ||
+		style.outlineStyle !== 'none' ||
+		(style.objectFit !== 'cover' &&
+			style.objectFit !== 'contain' &&
+			style.objectFit !== 'fill') ||
+		rect.width <= 0 ||
+		rect.height <= 0 ||
+		element.naturalWidth < rect.width ||
+		element.naturalWidth * rect.height !== element.naturalHeight * rect.width
+	)
+		return null;
+	return element.naturalWidth / rect.width;
+};
+
+// A child backdrop needs its full input area. Changing the raster scale
+// can also push a supported blur past the device-space sigma limit.
+const hasChildBackdrop = (host: Element) => {
+	for (const child of host.querySelectorAll('*')) {
+		const filter = getComputedStyle(child).backdropFilter;
+		if (filter && filter !== 'none') return true;
+	}
+
+	return false;
+};
+
 const hasFillingPhoto = (
 	element: HTMLElement | SVGElement,
 	rect: DOMRect,
@@ -1772,16 +1815,23 @@ export const processNode = async ({
 				? computedStyle.backgroundColor.startsWith('rgb(')
 				: computedStyle.overflow === 'hidden' ||
 					computedStyle.overflow === 'clip');
+		const bitmapDensity =
+			is3DPrecomposition &&
+			scale === 1 &&
+			!photoMask &&
+			!needsGroup &&
+			opacity === 1
+				? getBitmapDensity(element, computedStyle, rasterDimensions)
+				: null;
+		const useLayerDensity =
+			defaultScale === 1 ||
+			(defaultScale === 2 && (Boolean(photoMask) || paintedPhoto));
 		const tiltedPhoto =
 			is3DPrecomposition &&
 			!hasBackdrop &&
 			(totalMatrix.m14 !== 0 || totalMatrix.m24 !== 0) &&
 			scale === 1 &&
-			// Masked and clipped photos need the reverse correction when
-			// the near edge pushes average magnification above 1.5.
-			(defaultScale === 1 ||
-				(photoMask && defaultScale === 2) ||
-				paintedPhoto) &&
+			(useLayerDensity || (defaultScale === 2 && bitmapDensity !== null)) &&
 			!filter &&
 			!preserve3d &&
 			// Apply the fade after projection. Gradient masks paint into the same
@@ -1798,7 +1848,8 @@ export const processNode = async ({
 			layerPixelWidth === null &&
 			layerPixelHeight === null &&
 			/Chrome\/|Chromium\//.test(navigator.userAgent) &&
-			hasFillingPhoto(element, rasterDimensions, internalState.visibility);
+			hasFillingPhoto(element, rasterDimensions, internalState.visibility) &&
+			!(element.childElementCount > 0 && hasChildBackdrop(element));
 		const sourceScale =
 			shadowInput || tiltedPhoto
 				? shadowSourceScale({
@@ -1810,24 +1861,47 @@ export const processNode = async ({
 				: defaultScale;
 
 		// Limit the extra texture area to 4x even near the camera plane.
-		const layerScale = tiltedPhoto ? Math.min(2, sourceScale) : sourceScale;
-		// Snap the visible crop to texels at the final density. Rounding to
-		// CSS pixels first can add a row or column and shift projected samples.
+		// Chromium halves the source until the next level would undersample
+		// the projected origin. Keep both dimensions on whole source texels.
+		const bitmapScale =
+			tiltedPhoto && bitmapDensity !== null
+				? bitmapDensity /
+					2 ** Math.max(0, Math.floor(Math.log2(bitmapDensity / sourceScale)))
+				: null;
+		const useBitmap =
+			bitmapScale !== null &&
+			bitmapScale <= 2 &&
+			Number.isInteger(bitmapScale * rasterDimensions.width) &&
+			Number.isInteger(bitmapScale * rasterDimensions.height) &&
+			Math.ceil(Math.max(initialRect.width, initialRect.height) * bitmapScale) +
+				2 <=
+				MAX_LAYER_SIZE;
+		let layerScale = shadowInput ? sourceScale : defaultScale;
+		if (useBitmap) {
+			layerScale = bitmapScale;
+		} else if (tiltedPhoto && useLayerDensity) {
+			layerScale = Math.min(2, sourceScale);
+		}
+
 		let layerRect = initialRect;
+		const visibleCrop = initialRect === precomposeRect ? projectedCrop : null;
 		if (
 			tiltedPhoto &&
 			layerScale > 1 &&
-			(!paintedPhoto || photoMask || layerScale !== defaultScale) &&
-			projectedCrop &&
-			initialRect === precomposeRect
+			(useBitmap || (visibleCrop && (defaultScale === 1 || photoMask)))
 		) {
-			const x = Math.floor(projectedCrop.left * layerScale) / layerScale;
-			const y = Math.floor(projectedCrop.top * layerScale) / layerScale;
+			// Align the crop to the bitmap's origin. A fractional density can
+			// put the first texel halfway between pixels in page coordinates.
+			const crop = visibleCrop ?? initialRect;
+			const x = useBitmap ? rasterDimensions.left : 0;
+			const y = useBitmap ? rasterDimensions.top : 0;
+			const left = Math.floor((crop.left - x) * layerScale);
+			const top = Math.floor((crop.top - y) * layerScale);
 			layerRect = new DOMRect(
-				x,
-				y,
-				Math.ceil(projectedCrop.right * layerScale) / layerScale - x,
-				Math.ceil(projectedCrop.bottom * layerScale) / layerScale - y,
+				x + left / layerScale,
+				y + top / layerScale,
+				(Math.ceil((crop.right - x) * layerScale) - left) / layerScale,
+				(Math.ceil((crop.bottom - y) * layerScale) - top) / layerScale,
 			);
 		}
 
