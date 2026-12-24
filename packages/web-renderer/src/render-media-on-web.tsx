@@ -466,6 +466,7 @@ const internalRenderMediaOnWeb = async <
 	});
 	const waitForRenderReady = async () => {
 		await waitForReady({
+			imageRoot: videoEnabled ? div : null,
 			timeoutInMilliseconds: delayRenderTimeoutInMilliseconds,
 			scope: delayRenderScope,
 			signal,

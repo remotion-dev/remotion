@@ -125,6 +125,11 @@ export default defineConfig({
 						return;
 					}
 
+					if (request.url?.includes('?slow-eager-image=')) {
+						setTimeout(next, 300);
+						return;
+					}
+
 					next();
 				});
 			},

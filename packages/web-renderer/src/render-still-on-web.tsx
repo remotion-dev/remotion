@@ -228,6 +228,7 @@ async function internalRenderImagesOnWeb<
 	});
 	const waitForRenderReady = async () => {
 		await waitForReady({
+			imageRoot: div,
 			timeoutInMilliseconds: delayRenderTimeoutInMilliseconds,
 			scope: delayRenderScope,
 			signal,

@@ -98,6 +98,7 @@ import {coverZoom} from './fixtures/cover-zoom';
 import {deeplyNestedTransform} from './fixtures/deeply-nested-transform';
 import {depthEdges, splitEdges} from './fixtures/depth-edge-cases';
 import {displayNone} from './fixtures/display-none';
+import {eagerImage} from './fixtures/eager-image';
 import {
 	filter,
 	filteredGroup,
@@ -495,6 +496,7 @@ export const Root: React.FC = () => {
 			<Composition {...scaledOverflow} />
 			<Composition {...overflowHidden} />
 			<Composition {...overflowHidden3dTransform} />
+			<Composition {...eagerImage} />
 			<Composition {...hugeImageTransform} />
 			<Composition {...htmlInCanvasBlur} />
 			<Composition {...htmlInCanvasFrames} />

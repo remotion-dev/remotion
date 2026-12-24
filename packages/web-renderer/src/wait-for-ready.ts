@@ -6,7 +6,26 @@ import type {WebRenderScope} from './create-scaffold';
 import type {InternalState} from './internal-state';
 import {withResolvers} from './with-resolvers';
 
+// Plain <img> elements have no delayRender handle. Check only the current
+// scaffold after React commits. Lazy and unmounted images may never load.
+const hasPendingImages = (root: HTMLElement | null) => {
+	if (!root) return false;
+	for (const image of root.querySelectorAll('img')) {
+		if (
+			image.complete === false &&
+			image.loading !== 'lazy' &&
+			(image.checkVisibility
+				? image.checkVisibility()
+				: image.getClientRects().length > 0)
+		)
+			return true;
+	}
+
+	return false;
+};
+
 export const waitForReady = ({
+	imageRoot = null,
 	timeoutInMilliseconds,
 	scope,
 	signal,
@@ -14,6 +33,7 @@ export const waitForReady = ({
 	internalState,
 	keepalive,
 }: {
+	imageRoot?: HTMLElement | null;
 	timeoutInMilliseconds: number;
 	scope: WebRenderScope;
 	signal: AbortSignal | null;
@@ -128,11 +148,12 @@ export const waitForReady = ({
 			return;
 		}
 
-		if (
+		const ready =
 			scope.remotion_renderReady === true &&
 			pendingFontLoads.length === 0 &&
-			(!pendingCommit || !scope.afterCommit)
-		) {
+			(!pendingCommit || !scope.afterCommit);
+		const pendingImages = ready && hasPendingImages(imageRoot);
+		if (ready && !pendingImages) {
 			finish();
 			resolve();
 			return;
@@ -143,6 +164,9 @@ export const waitForReady = ({
 			reject(
 				new Error(
 					[
+						...(pendingImages
+							? ['Waiting for an image in the composition']
+							: []),
 						...Object.values(scope.remotion_delayRenderTimeouts).map(
 							(d) => d.label,
 						),

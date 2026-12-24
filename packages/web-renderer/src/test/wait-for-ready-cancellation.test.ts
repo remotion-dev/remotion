@@ -11,8 +11,13 @@ const scope = (): WebRenderScope => ({
 	remotion_puppeteerTimeout: 30000,
 	remotion_attempt: 1,
 });
-const wait = (state: WebRenderScope, signal: AbortSignal | null) =>
+const wait = (
+	state: WebRenderScope,
+	signal: AbortSignal | null,
+	imageRoot: HTMLElement | null = null,
+) =>
 	waitForReady({
+		imageRoot,
 		timeoutInMilliseconds: 30000,
 		scope: state,
 		signal,
@@ -182,4 +187,54 @@ test('an animation tick cannot capture a pending React update', async () => {
 	commits[0]();
 	await waiting;
 	expect(done).toHaveBeenCalledOnce();
+});
+
+test('skips deferred, non-layout, failed and unrelated images', async () => {
+	const root = document.createElement('div');
+	const pending = () => {
+		const image = new Image();
+		Object.defineProperty(image, 'complete', {value: false});
+		return image;
+	};
+
+	const lazy = pending();
+	lazy.loading = 'lazy';
+	const hidden = pending();
+	hidden.style.display = 'none';
+	const unrelated = pending();
+	const failed = new Image();
+	failed.src = 'data:image/png;base64,AA==';
+	await expect(failed.decode()).rejects.toThrow();
+	expect(failed.complete).toBe(true);
+	root.append(lazy, hidden, failed);
+	document.body.append(root, unrelated);
+	try {
+		const raf = vi.fn();
+		vi.stubGlobal('requestAnimationFrame', raf);
+		await wait(scope(), null, root);
+		expect(raf).not.toHaveBeenCalled();
+	} finally {
+		root.remove();
+		unrelated.remove();
+	}
+});
+
+test('a stalled eager image respects the render deadline', async () => {
+	vi.useFakeTimers();
+	vi.stubGlobal('requestAnimationFrame', () => 99);
+	vi.stubGlobal('cancelAnimationFrame', vi.fn());
+	const root = document.createElement('div');
+	const image = new Image(100, 100);
+	Object.defineProperty(image, 'complete', {value: false});
+	root.append(image);
+	document.body.append(root);
+	try {
+		const rejected = expect(wait(scope(), null, root)).rejects.toThrow(
+			'Waiting for an image',
+		);
+		await vi.advanceTimersByTimeAsync(34000);
+		await rejected;
+	} finally {
+		root.remove();
+	}
 });
