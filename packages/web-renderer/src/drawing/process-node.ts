@@ -1976,6 +1976,15 @@ export const processNode = async ({
 		const tempContext = strips
 			? await strips.capture(capture)
 			: await capture(layerRect);
+		// Both projection paths consume this private layer before returning.
+		// The WebGL helper and any original media canvases have separate owners.
+		using _projectionSource = is3DPrecomposition
+			? {
+					[Symbol.dispose]() {
+						tempContext.canvas.width = 0;
+					},
+				}
+			: null;
 		// The serializer resolves the template's visibility variables while
 		// creating the layer. Even a transparent visible instance can enable feFlood.
 		if (
