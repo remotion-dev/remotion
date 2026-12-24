@@ -88,6 +88,8 @@ const needsSubtreeFilter = (element: Element, style: CSSStyleDeclaration) => {
 		const child = walker.currentNode as Element;
 		const childStyle = getComputedStyle(child);
 		if (
+			// Backdrop sampling needs the unfiltered pixels of this group.
+			(childStyle.backdropFilter && childStyle.backdropFilter !== 'none') ||
 			childStyle.filter !== 'none' ||
 			(filter === 'blur(0px)' && childStyle.mixBlendMode !== 'normal')
 		)
