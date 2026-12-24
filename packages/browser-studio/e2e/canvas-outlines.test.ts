@@ -2040,6 +2040,31 @@ test('the rotation surface rotates the layer in rotation mode', async ({
 		await canvas.expectRotationSource();
 	});
 
+	await test.step('the transform origin marker is drawn at the pivot', async () => {
+		await page.keyboard.press('Escape');
+		await canvas.selectLayer('Pivot', 20);
+		await canvas.expectSelected('Pivot');
+		await rotationGroup.click();
+		await expect(surface).toHaveCount(1);
+		const pivot = await canvas.toScreen(
+			...canvas.getLayerCorners('Pivot', 20)[cornerIndex['bottom-left']],
+		);
+		const marker = studio.locator(
+			'[data-remotion-studio-transform-origin-handle] circle',
+		);
+		await expect
+			.poll(async () => {
+				const box = await marker.boundingBox();
+				return box === null
+					? null
+					: Math.hypot(
+							box.x + box.width / 2 - pivot.x,
+							box.y + box.height / 2 - pivot.y,
+						) < 2;
+			})
+			.toBe(true);
+	});
+
 	await test.step('in 3D mode a drag tilts around X and Y, Shift snaps each axis', async () => {
 		await page.keyboard.press('Escape');
 		await canvas.selectLayer('A', 0);
@@ -2059,6 +2084,11 @@ test('the rotation surface rotates the layer in rotation mode', async ({
 		await page.keyboard.press('Escape');
 		await canvas.selectLayer('Tilt', 0);
 		await canvas.expectSelected('Tilt');
+		await expect(
+			studio.getByRole('button', {
+				name: '3D controls are required by the current transform values',
+			}),
+		).toBeVisible();
 		await rotationGroup.click();
 		await expect(surface).toHaveCount(1);
 		await dragSurface([520, 590], [40, 20]);
