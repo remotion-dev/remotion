@@ -211,7 +211,6 @@ type TransformStyle = Pick<
 	hasTransitions: boolean;
 	subtreeFilter: boolean | null;
 	fractionalBorder: boolean;
-	hasLeadingBorder: boolean;
 };
 
 export type TransformStyleCache = WeakMap<Element, TransformStyle>;
@@ -391,7 +390,6 @@ const snapshotTransformStyle = (
 		overflow: computedStyle.overflow,
 		fractionalBorder:
 			!Number.isInteger(leftBorder) || !Number.isInteger(topBorder),
-		hasLeadingBorder: leftBorder > 0 || topBorder > 0,
 		preserves3d: preserves3d(element, computedStyle),
 	};
 };
@@ -1810,6 +1808,13 @@ export const calculateTransforms = ({
 			}
 
 			if (
+				// A rotated wrapper cannot establish a scale grid. It can
+				// inherit one and move its captured descendants with it.
+				!(
+					scaledClipIndex >= 0 &&
+					index > 0 &&
+					t.matrices.every((m) => m.is2D && m.a * m.d !== m.b * m.c)
+				) &&
 				!t.matrices.every(
 					(m) =>
 						m.b === 0 &&
@@ -1920,7 +1925,7 @@ export const calculateTransforms = ({
 	let surfaceOffset: {x: number; y: number} | null = null;
 	if (snapLayoutOrigin && alignSurface) {
 		const ancestors = transforms.slice(scaledClipIndex);
-		// A plain bordered wrapper snaps its own box but has no transform
+		// A plain wrapper snaps its own box but has no transform
 		// entry in the child's walk. Include that box as the final layout
 		// origin without snapping the captured content inside its padding.
 		if (!insideZoom && !scrollInsideClip && scaledClipIndex > 0) {
@@ -1931,7 +1936,7 @@ export const calculateTransforms = ({
 				node = node.parentElement
 			) {
 				const style = transformStyleCache.get(node);
-				if (!style?.hasLeadingBorder || style.display === 'contents') continue;
+				if (!style || style.display === 'contents') continue;
 				if ((node.currentCSSZoom ?? 1) !== 1) break;
 				ancestors.unshift({
 					element: node,

@@ -297,6 +297,18 @@ test('keeps the child at the scaled padding edge with fractional device borders'
 		transformStyleCache.delete(fill);
 		expect.soft(position(fill, 0)).toEqual(position(inner, 4));
 
+		inner.style.borderWidth = '0';
+		inner.style.overflow = 'hidden';
+		inner.style.background = 'red';
+		transformStyleCache.delete(inner);
+		expect.soft(position(fill, 0)).toEqual(position(inner, 0));
+
+		inner.style.borderWidth = '4px';
+		inner.style.transform = 'rotate(90deg)';
+		transformStyleCache.delete(inner);
+		expect.soft(position(fill, 0)).toEqual(position(inner, 4));
+
+		inner.style.overflow = 'visible';
 		inner.style.transform = 'translateX(0)';
 		transformStyleCache.delete(inner);
 		expect.soft(position(fill, 0)).toEqual(position(inner, 4));
