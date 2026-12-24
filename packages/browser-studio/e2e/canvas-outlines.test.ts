@@ -1676,10 +1676,9 @@ const openRotationCanvas = async (page: Page) => {
 	};
 };
 
-test('a rotation corner rotates the pressed layer around its pivot', async ({
-	page,
-}) => {
-	const canvas = await openRotationCanvas(page);
+type RotationCanvas = Awaited<ReturnType<typeof openRotationCanvas>>;
+
+const rotatePressedLayer = async (page: Page, canvas: RotationCanvas) => {
 	const {studio, styles, timeline} = canvas;
 	const keyframeAt = (frame: number) =>
 		timeline.getByRole('button', {
@@ -1694,6 +1693,7 @@ test('a rotation corner rotates the pressed layer around its pivot', async ({
 	});
 
 	await test.step('a static rotation is written with one decimal, also across 180 degrees', async () => {
+		await page.keyboard.press('Escape');
 		await canvas.selectLayer('Turn', 20);
 		await canvas.expectSelected('Turn');
 		await canvas.dragCorner(
@@ -1802,10 +1802,7 @@ test('a rotation corner rotates the pressed layer around its pivot', async ({
 	await test.step('a keyframed rotation adds a keyframe at the playhead on the clock of the layer', async () => {
 		await canvas.selectLayer('Spin', 15);
 		await canvas.expectSelected('Spin');
-		await timeline
-			.getByRole('button', {name: 'Expand track properties'})
-			.first()
-			.click();
+		// The track of Spin was expanded by the selected layers above.
 		await expect(keyframeAt(30)).toHaveCount(1);
 		const spinCorner = {
 			corner: 'top-right' as const,
@@ -1874,12 +1871,9 @@ test('a rotation corner rotates the pressed layer around its pivot', async ({
 		styles.Cropped = ["rotate: '24.9deg'", "transformOrigin: '50% 50%'"];
 		await canvas.expectRotationSource();
 	});
-});
+};
 
-test('a rotation corner rotates the selected layers that can be rotated', async ({
-	page,
-}) => {
-	const canvas = await openRotationCanvas(page);
+const rotateSelectedLayers = async (page: Page, canvas: RotationCanvas) => {
 	const {studio, styles, texts, timeline} = canvas;
 	const corner = (name: string, degrees: number) => ({
 		corner: 'top-right' as const,
@@ -2004,6 +1998,9 @@ test('a rotation corner rotates the selected layers that can be rotated', async 
 		await expect(
 			studio.getByText('Remove keyframe', {exact: true}),
 		).toBeVisible();
+		await page.keyboard.press('ControlOrMeta+z');
+		styles.Spin = [keyframedRotate];
+		await canvas.expectRotationSource();
 	});
 
 	await test.step('a press saves unsaved text of the previous layer and does not rotate', async () => {
@@ -2017,12 +2014,9 @@ test('a rotation corner rotates the selected layers that can be rotated', async 
 		await canvas.expectSelected('Turn');
 		await canvas.expectPreviewRotate('Turn', '20deg');
 	});
-});
+};
 
-test('the rotation surface rotates the layer in rotation mode', async ({
-	page,
-}) => {
-	const canvas = await openRotationCanvas(page);
+const rotateInRotationMode = async (page: Page, canvas: RotationCanvas) => {
 	const {studio, styles, timeline} = canvas;
 	const rotationGroup = studio
 		.getByRole('group', {name: 'Rotation', exact: true})
@@ -2133,7 +2127,7 @@ test('the rotation surface rotates the layer in rotation mode', async ({
 	await test.step('in 3D mode a drag tilts around X and Y, Shift snaps each axis', async () => {
 		await page.keyboard.press('Escape');
 		await canvas.selectLayer('A', 0);
-		await canvas.expectSelected('A');
+		await canvas.expectSelected(canvas.texts.A);
 		await page.keyboard.press('r');
 		await expect(surface).toHaveCount(1);
 		await dragSurface([520, 350], [40, 20]);
@@ -2176,5 +2170,20 @@ test('the rotation surface rotates the layer in rotation mode', async ({
 		await page.mouse.up();
 		styles.Spin = [withRotationKeyframe(15, '48.9deg', '\t\t\t\t\t')];
 		await canvas.expectRotationSource();
+		await page.keyboard.press('ControlOrMeta+z');
+		styles.Spin = [keyframedRotate];
+		await canvas.expectRotationSource();
 	});
+};
+
+test('rotation corners and the rotation surface rotate the pressed or the selected layers', async ({
+	page,
+}) => {
+	const canvas = await openRotationCanvas(page);
+	await test.step('a rotation corner rotates the selected layers that can be rotated', () =>
+		rotateSelectedLayers(page, canvas));
+	await test.step('the rotation surface rotates the layer in rotation mode', () =>
+		rotateInRotationMode(page, canvas));
+	await test.step('a rotation corner rotates the pressed layer around its pivot', () =>
+		rotatePressedLayer(page, canvas));
 });
