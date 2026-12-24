@@ -2,6 +2,7 @@ import type {BorderRadiusCorners} from './border-radius';
 import {drawImageThroughReadbackCanvas} from './draw-dom-element';
 import {hasLocalLayers} from './inset-paint';
 import {isWebKit} from './opacity';
+import {needsPremultipliedGradient} from './parse-linear-gradient';
 
 export const hasRepeatingGradient = (image: string) =>
 	/repeating-(linear|radial|conic)-gradient\(/.test(image);
@@ -95,13 +96,26 @@ export const drawRoundedFill = async ({
 	// Whole-pixel translation preserves the coverage of the image.
 	const matrix = ctx.getTransform();
 
+	// Paint a rotated gradient in local CSS pixels. The destination canvas
+	// applies the rotation once when drawing the image.
+	const rotatedGradient =
+		(matrix.b !== 0 || matrix.c !== 0) &&
+		!slices &&
+		!outlined &&
+		!bordered &&
+		style.borderRadius === '0px' &&
+		style.backgroundClip === 'border-box' &&
+		style.backgroundSize === 'auto' &&
+		style.backgroundPosition === '0% 0%' &&
+		needsPremultipliedGradient(style.backgroundImage);
 	if (
-		matrix.a <= 0 ||
-		matrix.d !== matrix.a ||
-		matrix.b !== 0 ||
-		matrix.c !== 0 ||
-		(!slices && !Number.isInteger(left * matrix.a + matrix.e)) ||
-		(!slices && !Number.isInteger(top * matrix.d + matrix.f))
+		!rotatedGradient &&
+		(matrix.a <= 0 ||
+			matrix.d !== matrix.a ||
+			matrix.b !== 0 ||
+			matrix.c !== 0 ||
+			(!slices && !Number.isInteger(left * matrix.a + matrix.e)) ||
+			(!slices && !Number.isInteger(top * matrix.d + matrix.f)))
 	)
 		return false;
 
@@ -143,8 +157,8 @@ export const drawRoundedFill = async ({
 	const paintHeight = height + 2 * outset;
 	// Slice in CSS pixels before applying the destination transform.
 	// Rounding a scaled strip changes where the next line starts.
-	const w = slices ? width : paintWidth * matrix.a;
-	const h = slices ? height : paintHeight * matrix.a;
+	const w = slices || rotatedGradient ? width : paintWidth * matrix.a;
+	const h = slices || rotatedGradient ? height : paintHeight * matrix.a;
 	if (
 		cssBox &&
 		(!Number.isInteger(w) ||

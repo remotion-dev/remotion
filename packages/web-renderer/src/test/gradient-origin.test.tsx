@@ -371,7 +371,20 @@ test('interpolates translucent stops inside transformed panels', async (t) => {
 	if (t.task.file.projectName !== 'chromium') return t.skip();
 	await expectNativePixels({
 		columns: 2,
-		cases: ['translateZ(12px)', 'scale(2)'].map((transform, i) => ({
+		cases: [
+			{transform: 'translateZ(12px)', width: 68, backgroundSize: '17px 100%'},
+			{transform: 'scale(2)', width: 68, backgroundSize: '8.5px 100%'},
+			{
+				transform: 'translateX(32px) rotate(90deg)',
+				width: 17,
+				backgroundSize: 'auto',
+			},
+			{
+				transform: 'translateY(17px) rotate(-90deg)',
+				width: 17,
+				backgroundSize: 'auto',
+			},
+		].map(({transform, width, backgroundSize}, i) => ({
 			composition: {
 				id: 'GradientPanel' + i,
 				width: 160,
@@ -385,8 +398,9 @@ test('interpolates translucent stops inside transformed panels', async (t) => {
 								position: 'absolute',
 								left: 46,
 								top: 24,
-								width: 68,
+								width,
 								height: 32,
+								transformOrigin: width === 17 ? '0 0' : 'center',
 								transform,
 							}}
 						>
@@ -396,7 +410,7 @@ test('interpolates translucent stops inside transformed panels', async (t) => {
 									inset: 0,
 									backgroundImage:
 										'linear-gradient(90deg, #ff0000cc, #0000ff66)',
-									backgroundSize: i === 0 ? '17px 100%' : '8.5px 100%',
+									backgroundSize,
 								}}
 							/>
 						</div>
