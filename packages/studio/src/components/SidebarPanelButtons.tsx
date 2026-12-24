@@ -13,7 +13,6 @@ import {useResponsiveSidebarStatus} from '../helpers/use-responsive-sidebar-stat
 import {PicIcon} from '../icons/frame';
 import {ThinRenderIcon} from '../icons/render';
 import {FilmIcon} from '../icons/video';
-import {SelectedModalContext, SetSelectedModalContext} from '../state/modals';
 import {SidebarContext, type SidebarPanel} from '../state/sidebar';
 import {ActionTooltip} from './ActionTooltip';
 import {InlineAction, type RenderInlineAction} from './InlineAction';
@@ -89,10 +88,8 @@ export const SidebarPanelButtons: React.FC<{
 		toggleSidebarPanel,
 	} = useContext(SidebarContext);
 	const leftSidebarStatus = useResponsiveSidebarStatus('left');
-	const settingsOpen = useContext(SelectedModalContext)?.type === 'settings';
-	const {setSelectedModal} = useContext(SetSelectedModalContext);
 	const expanded = leftSidebarOverlayOpen || leftSidebarStatus === 'expanded';
-	const activePanel = expanded && !settingsOpen ? selectedSidebarPanel : null;
+	const activePanel = expanded ? selectedSidebarPanel : null;
 	const {jobs, captionJobs, videoMattingJobs} = useContext(RenderQueueContext);
 	const jobCount = jobs.length + captionJobs.length + videoMattingJobs.length;
 	const hasFailedJobs = [jobs, captionJobs, videoMattingJobs].some((queue) =>
@@ -107,14 +104,6 @@ export const SidebarPanelButtons: React.FC<{
 	}, []);
 	useEffect(() => cancelAssetHover, [cancelAssetHover]);
 
-	const showSidebarPanel = (panel: SidebarPanel) => {
-		if (settingsOpen) {
-			setSelectedModal(null);
-		}
-
-		openSidebarPanel(panel);
-	};
-
 	const onAssetDragEnter: React.DragEventHandler<HTMLButtonElement> = (
 		event,
 	) => {
@@ -126,7 +115,7 @@ export const SidebarPanelButtons: React.FC<{
 			return;
 		hoverTimer.current = window.setTimeout(() => {
 			hoverTimer.current = null;
-			showSidebarPanel('assets');
+			openSidebarPanel('assets');
 		}, 500);
 	};
 
@@ -164,7 +153,7 @@ export const SidebarPanelButtons: React.FC<{
 								if (selected) {
 									toggleSidebarPanel(panel);
 								} else {
-									showSidebarPanel(panel);
+									openSidebarPanel(panel);
 								}
 							}}
 							onDragEnter={panel === 'assets' ? onAssetDragEnter : undefined}

@@ -138,6 +138,57 @@ test('WebMCP records React Scan and controls the Studio lifecycle', async ({
 				(event) => event.kind === 'commit',
 			),
 		).toBe(true);
+		await runTool('select_composition', {
+			compositionName: 'affine-frame-clock',
+		});
+		await runTool('seek_to_frame', {frame: 0});
+		const readOutlines = async () => {
+			const {result} = (await runTool('get_outlines')) as {
+				result: {
+					currentFrame: number | null;
+					outlines: Array<{
+						name: string | null;
+						location: {filename: string; line: number} | null;
+						geometry: {boundingBox: unknown};
+					}>;
+				};
+			};
+			return {
+				currentFrame: result.currentFrame,
+				outlines: result.outlines.map((outline) => ({
+					name: outline.name,
+					location: outline.location,
+					boundingBox: outline.geometry.boundingBox,
+				})),
+			};
+		};
+		const filename = 'src/VisualModeTests/AffineFrameClock.tsx';
+		const fullCanvas = {
+			name: '<AbsoluteFill>',
+			location: {filename, line: 9},
+			boundingBox: {x: 0, y: 0, width: 1280, height: 720},
+		};
+		await expect.poll(readOutlines).toEqual({
+			currentFrame: 0,
+			outlines: [
+				fullCanvas,
+				{
+					name: 'Affine frame clock',
+					location: {filename, line: 10},
+					boundingBox: {x: 0, y: 0, width: 400, height: 400},
+				},
+				{
+					name: '<AbsoluteFill>',
+					location: {filename, line: 23},
+					boundingBox: {x: 0, y: 0, width: 400, height: 400},
+				},
+			],
+		});
+		await runTool('seek_to_frame', {frame: 45});
+		await expect.poll(readOutlines).toEqual({
+			currentFrame: 45,
+			outlines: [fullCanvas],
+		});
 		expect(await runTool('restart_studio')).toEqual({
 			readOnly: false,
 			result: {},

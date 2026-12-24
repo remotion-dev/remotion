@@ -9,9 +9,11 @@ export const createGetSourceStatus =
   ({
     nodePathInfo,
     keys,
+    effectKeys,
   }: {
     nodePathInfo: SequenceNodePathInfo;
     keys: string[];
+    effectKeys?: string[][];
   }) => {
     const node = getNodeReference({ type: "sequence", nodePathInfo });
     if (!node) {
@@ -24,6 +26,7 @@ export const createGetSourceStatus =
           project: getProject(),
           node: resolveNode(node),
           keys,
+          effectKeys,
         }),
         effectSchemas: null,
       };

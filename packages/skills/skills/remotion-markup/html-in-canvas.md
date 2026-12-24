@@ -90,7 +90,9 @@ export const Blur = () => {
 
 ## WebGL effects
 
-For WebGL, set up the context, program, and texture in `onInit` and return a cleanup function. Allocate the texture with `gl.texImage2D(..., null)` when `elementImage` changes size. Inside `onPaint`, upload with `gl.texElementSubImage2D(gl.TEXTURE_2D, 0, 0, 0, elementImage)` and draw. Older Chromium versions only expose `gl.texElementImage2D()`; use it when the new method is absent.
+In `onInit`, create the WebGL2 context, program and texture, and return a cleanup function. For a full-canvas texture, allocate storage with `gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, gl.drawingBufferWidth, gl.drawingBufferHeight)`.
+
+In `onPaint`, upload the frame with `gl.texElementSubImage2D(gl.TEXTURE_2D, 0, 0, 0, elementImage, {width: gl.drawingBufferWidth, height: gl.drawingBufferHeight})` before drawing.
 
 For a fully working minimal example, see https://github.com/remotion-dev/remotion/blob/main/packages/docs/components/demos/HtmlInCanvasDocsDemoWebGL.tsx.
 
