@@ -501,6 +501,8 @@ const hasFillingPhoto = (
 		const host = element.getBoundingClientRect();
 		const bounds = image.getBoundingClientRect();
 		if (
+			bounds.width > 0 &&
+			bounds.height > 0 &&
 			bounds.right > host.left &&
 			bounds.left < host.right &&
 			bounds.bottom > host.top &&

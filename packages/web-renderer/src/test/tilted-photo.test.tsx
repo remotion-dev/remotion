@@ -50,17 +50,14 @@ type PhotoLayout =
 	| 'hidden'
 	| 'small'
 	| 'outside'
+	| 'collapsed'
 	| 'transparent';
-const TiltedPhoto = ({
-	variant = 'wrapped',
-}: {
-	readonly variant?: PhotoLayout;
-}) => {
+const TiltedPhoto = ({variant}: {readonly variant: PhotoLayout}) => {
 	const frame = useCurrentFrame();
 	if (variant === 'group') {
 		return (
 			<div style={{position: 'absolute', inset: 0, opacity: 0.6}}>
-				<TiltedPhoto />
+				<TiltedPhoto variant="wrapped" />
 			</div>
 		);
 	}
@@ -160,6 +157,7 @@ const TiltedPhoto = ({
 								position: 'absolute',
 								width: '100%',
 								height: '100%',
+								transform: variant === 'collapsed' ? 'scale(0)' : 'none',
 								left: variant === 'outside' ? 400 : 0,
 								...(variant === 'small' ? {width: 10, height: 10} : {}),
 								visibility: variant === 'hidden' ? 'hidden' : 'visible',
@@ -179,7 +177,7 @@ const composition = {
 	id: 'TiltedPhoto',
 	width: 128,
 	height: 128,
-	component: () => <TiltedPhoto />,
+	component: () => <TiltedPhoto variant="wrapped" />,
 	durationInFrames: 2 + tilts.length * 2,
 	fps: 30,
 };
@@ -245,6 +243,7 @@ test.runIf(server.browser === 'chromium')(
 			'small',
 			'hidden',
 			'outside',
+			'collapsed',
 			'transparent',
 		] as const)
 			await expectExactPixels(composition, label, await render(2, variant));
