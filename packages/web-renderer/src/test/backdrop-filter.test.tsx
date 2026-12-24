@@ -878,33 +878,47 @@ test.runIf(server.browser === 'chromium').each([0, 1])(
 );
 
 test.runIf(server.browser === 'chromium')(
-	'leaves the gutter and the area below a fragmented glass panel intact',
+	'leaves pixels outside clipped and fragmented glass panels intact',
 	async () => {
 		const {blob} = await renderStillOnWeb({
 			composition: {
 				id: 'fragmented-panel',
-				width: 100,
+				width: 160,
 				height: 80,
 				durationInFrames: 1,
 				fps: 30,
 				component: () => (
-					<div
-						style={{
-							width: 100,
-							height: 80,
-							columns: 2,
-							columnGap: 20,
-							columnFill: 'auto',
-							background: 'white',
-						}}
-					>
+					<div style={{width: 160, height: 80, background: 'white'}}>
 						<div
 							style={{
-								height: 120,
-								backdropFilter: 'blur(6px)',
+								position: 'absolute',
+								left: 100,
+								top: 0,
+								width: 60,
+								height: 60,
+								clip: 'rect(0px, 30px, 60px, 0px)',
+								backdropFilter: 'blur(4px)',
 								filter: 'brightness(0.5)',
 							}}
 						/>
+						<div
+							style={{
+								width: 100,
+								height: 80,
+								columns: 2,
+								columnGap: 20,
+								columnFill: 'auto',
+								background: 'white',
+							}}
+						>
+							<div
+								style={{
+									height: 120,
+									backdropFilter: 'blur(6px)',
+									filter: 'brightness(0.5)',
+								}}
+							/>
+						</div>
 					</div>
 				),
 			},
@@ -915,9 +929,10 @@ test.runIf(server.browser === 'chromium')(
 		});
 		const image = await createImageBitmap(await blob({format: 'png'}));
 		try {
-			const ctx = new OffscreenCanvas(100, 80).getContext('2d')!;
+			const ctx = new OffscreenCanvas(160, 80).getContext('2d')!;
 			ctx.drawImage(image, 0, 0);
 			for (const [x, y, w, h] of [
+				[130, 0, 30, 60],
 				[40, 0, 20, 80],
 				[60, 40, 40, 40],
 			]) {

@@ -2092,6 +2092,7 @@ export const processNode = async ({
 				context.filter === 'none' &&
 				/Chrome\/|Chromium\//.test(navigator.userAgent) &&
 				(shadowOnly || isBackdropColorFilter(filter)) &&
+				computedStyle.clip === 'auto' &&
 				// A union rectangle would filter the gaps between fragments.
 				element.getClientRects().length === 1
 			) {
