@@ -13,6 +13,30 @@ export type NativeGrid = {
 	columns: number;
 };
 
+// Trim blank margins in a grid cell without moving transform origins or
+// changing the containing block used for positioning and text wrapping.
+export const cropGridCell = (
+	fixture: NativeFixture,
+	{left, width, height}: {left: number; width: number; height: number},
+): NativeFixture => ({
+	...fixture,
+	width,
+	height,
+	component: () => (
+		<div
+			style={{
+				position: 'absolute',
+				left: -left,
+				top: 0,
+				width: fixture.width,
+				height: fixture.height,
+			}}
+		>
+			<fixture.component />
+		</div>
+	),
+});
+
 // Viewport-dependent layout and document-wide selectors need their own capture.
 export const makeNativeGrid = (
 	{cases, columns}: NativeGrid,

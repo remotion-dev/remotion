@@ -17,7 +17,8 @@ test.runIf(server.browser === 'chromium')(
 		await expectNativePixels({
 			columns: 4,
 			cases: [0, 1, 2, 3, 5, 6, 7, 9].map((frame) => ({
-				composition: cjkCaptions,
+				// Keep the original wrapping width and space below the last line.
+				composition: {...cjkCaptions, height: 192},
 				frame,
 			})),
 		});
