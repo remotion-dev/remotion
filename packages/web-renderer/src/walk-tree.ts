@@ -157,6 +157,56 @@ export const createPaintOrderTraversal = ({
 			? 0
 			: Number(style.order);
 
+	// An already ordered wrapper can also be a candidate at every level
+	// above it. Reuse the descendant classification within this traversal.
+	type Layers = 'flow' | 'zero' | 'nonzero' | 'unsupported';
+	const layerCache = new WeakMap<Element, Layers>();
+	const nestedLayers = (wrapper: Element): Layers => {
+		const cached = layerCache.get(wrapper);
+		if (cached) return cached;
+		let result: Layers = 'flow';
+		for (const child of wrapper.children) {
+			if (acceptNode(child) !== NodeFilter.FILTER_ACCEPT) continue;
+			if (!isPaintBox(child)) {
+				result = 'unsupported';
+				break;
+			}
+
+			const style = getComputedStyle(child);
+			if (style.display !== 'contents') {
+				if (style.float !== 'none') {
+					result = 'unsupported';
+					break;
+				}
+
+				if (getStackLevel(child, style)) result = 'nonzero';
+				else if (
+					result === 'flow' &&
+					(style.position !== 'static' || createsStackingContext(child))
+				)
+					result = 'zero';
+			}
+
+			// SVG and canvas contents are rendered as part of their image.
+			if (
+				!child.childElementCount ||
+				child instanceof SVGSVGElement ||
+				child instanceof HTMLCanvasElement
+			)
+				continue;
+			const nested = nestedLayers(child);
+			if (nested === 'unsupported') {
+				result = nested;
+				break;
+			}
+
+			if (nested === 'nonzero' || result === 'flow') result = nested;
+		}
+
+		layerCache.set(wrapper, result);
+		return result;
+	};
+
 	const getChildren = (
 		parent: Node,
 		flattenContents: boolean | null,
@@ -274,24 +324,10 @@ export const createPaintOrderTraversal = ({
 			)
 				continue;
 			const movesWithZeroLayers = onlyZeroLayer || !levels.get(wrapper)!.inFlow;
-			// Use the paint walk's filter so an SVG participates as one image.
-			// Its paths and foreignObject contents cannot reorder HTML siblings.
-			const descendants = document.createTreeWalker(
-				wrapper,
-				NodeFilter.SHOW_ELEMENT,
-				acceptNode,
-			);
-			while (descendants.nextNode()) {
-				const node = descendants.currentNode;
-				if (!isPaintBox(node)) return null;
-				const layout = getComputedStyle(node);
-				if (layout.display === 'contents') continue;
-				if (layout.float !== 'none') return null;
-				if (movesWithZeroLayers) {
-					if (getStackLevel(node, layout)) interleave = true;
-				} else if (layout.position !== 'static' || createsStackingContext(node))
-					interleave = true;
-			}
+			const layers = nestedLayers(wrapper);
+			if (layers === 'unsupported') return null;
+			if (layers === 'nonzero' || (!movesWithZeroLayers && layers === 'zero'))
+				interleave = true;
 		}
 
 		if (alreadySorted && !interleave) return null;
