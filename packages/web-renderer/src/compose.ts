@@ -81,31 +81,60 @@ const clipPlane = (
 	context.clip();
 };
 
-const getFilterFunction = (node: Node) => {
-	if (!(node instanceof Element)) {
-		// Must be a text node!
-		return NodeFilter.FILTER_ACCEPT;
-	}
+// Keep the host's decoration, but reject its children in both the isolation
+// walk and the paint walk. A layer root never enters its own TreeWalker filter.
+const createPaintFilter = (root: Element, textOnly: boolean) => {
+	let skipped: WeakSet<Element> | null = null;
+	const inspect = (element: Element, style: CSSStyleDeclaration) => {
+		if (style.contentVisibility !== 'hidden') return;
+		// Boxless wrappers, non-atomic inlines and table tracks still paint
+		// their descendants. Table cells and captions can skip their content.
+		const {display} = style;
+		if (
+			display === 'contents' ||
+			display === 'inline' ||
+			display === 'table' ||
+			display === 'inline-table' ||
+			(display.startsWith('table-') &&
+				display !== 'table-cell' &&
+				display !== 'table-caption')
+		)
+			return;
+		skipped ??= new WeakSet();
+		skipped.add(element);
+	};
 
-	// SVG does have children, but we process SVG elements in its
-	// entirety
-	if (node.parentElement instanceof SVGSVGElement) {
-		return NodeFilter.FILTER_REJECT;
-	}
+	inspect(root, getComputedStyle(root));
+	return (node: Node) => {
+		if (skipped && node.parentElement && skipped.has(node.parentElement))
+			return NodeFilter.FILTER_REJECT;
 
-	// Canvas children are fallback/layout content. The canvas bitmap already
-	// contains their rendered output, including any <HtmlInCanvas> effects.
-	if (node.parentElement instanceof HTMLCanvasElement) {
-		return NodeFilter.FILTER_REJECT;
-	}
+		if (!(node instanceof Element)) {
+			// Must be a text node!
+			return NodeFilter.FILTER_ACCEPT;
+		}
 
-	const computedStyle = getComputedStyle(node);
+		// SVG does have children, but we process SVG elements in its
+		// entirety
+		if (node.parentElement instanceof SVGSVGElement) {
+			return NodeFilter.FILTER_REJECT;
+		}
 
-	if (computedStyle.display === 'none') {
-		return NodeFilter.FILTER_REJECT;
-	}
+		// Canvas children are fallback/layout content. The canvas bitmap already
+		// contains their rendered output, including any <HtmlInCanvas> effects.
+		if (node.parentElement instanceof HTMLCanvasElement) {
+			return NodeFilter.FILTER_REJECT;
+		}
 
-	return NodeFilter.FILTER_ACCEPT;
+		const computedStyle = getComputedStyle(node);
+
+		if (computedStyle.display === 'none') {
+			return NodeFilter.FILTER_REJECT;
+		}
+
+		inspect(node, computedStyle);
+		return textOnly ? NodeFilter.FILTER_SKIP : NodeFilter.FILTER_ACCEPT;
+	};
 };
 
 export const compose = async ({
@@ -129,11 +158,10 @@ export const compose = async ({
 	waitForPageResponsiveness: (() => Promise<void>) | null;
 	onlyRoot: boolean;
 }) => {
+	const getFilterFunction = createPaintFilter(element, onlyBackgroundClipText);
 	const treeWalker = document.createTreeWalker(
 		element,
-		onlyBackgroundClipText
-			? NodeFilter.SHOW_TEXT
-			: NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT,
+		NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT,
 		getFilterFunction,
 	);
 	const transformStyleCache: TransformStyleCache = new WeakMap();
@@ -219,8 +247,7 @@ export const compose = async ({
 
 	// Skip to the first text node
 	if (onlyBackgroundClipText) {
-		treeWalker.nextNode();
-		if (!treeWalker.currentNode) {
+		if (!treeWalker.nextNode()) {
 			return;
 		}
 	}
