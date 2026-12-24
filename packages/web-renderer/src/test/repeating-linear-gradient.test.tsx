@@ -10,7 +10,9 @@ import {repeatingLinearGradient} from './fixtures/repeating-linear-gradient';
 test('repeats linear gradients across the entire box', async () => {
 	// Content clipping uses the canvas fallback. Integer translation also
 	// allows the CSS raster to keep each engine's diagonal hard-stop ties.
-	const frames = [0, 1];
+	// Place the rotation at the native origin. Offsetting it in the grid
+	// changes the edge coverage in software Chromium.
+	const frames = [2, 0, 1];
 	await expectNativePixels({
 		columns: frames.length,
 		cases: frames.map((frame) => ({

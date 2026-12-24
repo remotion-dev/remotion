@@ -2,6 +2,32 @@ import {useCurrentFrame} from 'remotion';
 
 const RepeatingLinearGradient = () => {
 	const frame = useCurrentFrame();
+	if (frame === 2) {
+		return (
+			<div style={{position: 'absolute', inset: 0, backgroundColor: 'black'}}>
+				{[
+					'repeating-radial-gradient(circle, #f05 0 8px, #48e 8px 16px)',
+					'repeating-conic-gradient(#f05 0deg 15deg, #48e 15deg 30deg)',
+					'repeating-linear-gradient(90deg, red 0 5px, yellow 5px 10px)',
+					'repeating-linear-gradient(45deg, cyan 2px 6px, blue 6px 13px)',
+				].map((backgroundImage, i) => (
+					<div
+						key={backgroundImage}
+						style={{
+							position: 'absolute',
+							left: 8 + (i % 2) * 80,
+							top: 8 + Math.floor(i / 2) * 56,
+							width: 64,
+							height: 40,
+							transform: 'rotate(8deg)',
+							backgroundImage,
+						}}
+					/>
+				))}
+			</div>
+		);
+	}
+
 	const gradients = [
 		'90deg, red 0 5px, yellow 5px 10px',
 		'0deg, cyan 2px 6px, blue 6px 13px',
@@ -38,5 +64,5 @@ export const repeatingLinearGradient = {
 	width: 160,
 	height: 112,
 	fps: 30,
-	durationInFrames: 2,
+	durationInFrames: 3,
 };
