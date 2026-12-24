@@ -94,6 +94,7 @@ import {
 } from './fixtures/clip-path-shape-review';
 import {threeDFlattening} from './fixtures/clipped';
 import {complexNestedSvg} from './fixtures/complex-nested-svg';
+import {coverZoom} from './fixtures/cover-zoom';
 import {deeplyNestedTransform} from './fixtures/deeply-nested-transform';
 import {depthEdges, splitEdges} from './fixtures/depth-edge-cases';
 import {displayNone} from './fixtures/display-none';
@@ -109,6 +110,7 @@ import {
 } from './fixtures/filter-color-space-shadow';
 import {filterContainingBlockReference} from './fixtures/filter-containing-block';
 import {filterImage} from './fixtures/filter-image';
+import {filteredBackdrop} from './fixtures/filtered-backdrop';
 import {anonymousItem, flexContainer} from './fixtures/flex-container';
 import {flexPositionedScaled} from './fixtures/flex-positioned-scaled';
 import {generatedBoxes} from './fixtures/generated-boxes';
@@ -502,6 +504,7 @@ export const Root: React.FC = () => {
 			<Composition {...rotatedBitmap} />
 			<Composition {...roundedChart} />
 			<Composition {...objectFit} />
+			<Composition {...coverZoom} />
 			<Composition {...offlineRecovery} />
 			<Composition {...mediaSourceLifetime} />
 			<Composition {...backgroundImageUrl} />
@@ -628,6 +631,7 @@ export const Root: React.FC = () => {
 			</Folder>
 			<Composition {...threeDTransformOpacity} />
 			<Folder name="BackdropColor">
+				<Composition {...filteredBackdrop} />
 				<Composition {...zoomedBackdrop} />
 				<Composition {...borderedBackdrop} />
 				<Composition {...shadowedBackdrop} />
