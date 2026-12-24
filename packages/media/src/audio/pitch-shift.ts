@@ -42,6 +42,7 @@ export const makeAudioBufferSlice = ({
 	const duration = audio[0].length / sampleRate;
 	return {
 		buffer: {buffer, timestamp: timelineTimestamp, duration},
+		window: null,
 		timelineTimestamp,
 		sourceOffsetInSeconds: 0,
 		sourceDurationInSeconds: duration,

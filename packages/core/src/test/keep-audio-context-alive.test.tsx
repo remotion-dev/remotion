@@ -90,32 +90,6 @@ class TrackedAudioContext {
 	}
 }
 
-const makeNode = (started: number[]) => {
-	return {
-		playbackRate: {value: 1},
-		start: (scheduledTime: number) => {
-			started.push(scheduledTime);
-		},
-		stop: () => undefined,
-	} as unknown as AudioBufferSourceNode;
-};
-
-const scheduleAt = (
-	value: NonNullable<React.ContextType<typeof SharedAudioContext>>,
-	node: AudioBufferSourceNode,
-	scheduledTime: number,
-) => {
-	return value.scheduleAudioNode({
-		node,
-		mediaTimestamp: 0,
-		sourceOffset: 0,
-		scheduledTime,
-		duration: 1,
-		offset: 0,
-		originalUnloopedMediaTimestamp: 0,
-	});
-};
-
 const renderProvider = (audioContextMode: AudioContextMode, strict = false) => {
 	const ref: {
 		current: NonNullable<React.ContextType<typeof SharedAudioContext>> | null;
@@ -201,106 +175,58 @@ test('keep-alive mode silences the gain instead of suspending', async () => {
 	});
 });
 
-test('keep-alive mode queues nodes scheduled while silenced', async () => {
+test('keep-alive mode holds new streams until playback resumes', async () => {
 	await withMockedAudioContext(async () => {
 		const value = renderProvider('keep-alive');
-
 		await act(async () => {
-			value.resume();
-			await Promise.resolve();
+			await value.resume();
 		});
 
-		const startedWhileRunning: number[] = [];
-		scheduleAt(value, makeNode(startedWhileRunning), 1);
-		expect(startedWhileRunning).toEqual([1]);
-
+		value.setPlaybackReady(true);
+		const states: boolean[] = [];
+		const unsubscribe = value.subscribeToAudioPlayback((playing) =>
+			states.push(playing),
+		);
+		expect(states).toEqual([true]);
 		await act(async () => {
-			value.suspend();
-			await Promise.resolve();
+			await value.suspend();
 		});
+		expect(value.audioContext?.state).toBe('running');
+		expect(states).toEqual([true, false]);
+		unsubscribe();
 
-		// The native state is still 'running' here, so the node must be queued
-		// based on the silenced state rather than on the context state.
-		const startedWhileSilenced: number[] = [];
-		scheduleAt(value, makeNode(startedWhileSilenced), 2);
-		expect(startedWhileSilenced).toEqual([]);
-
+		const addedWhilePaused: boolean[] = [];
+		const remove = value.subscribeToAudioPlayback((playing) =>
+			addedWhilePaused.push(playing),
+		);
+		expect(addedWhilePaused).toEqual([false]);
 		await act(async () => {
-			value.resume();
-			await Promise.resolve();
+			await value.resume();
 		});
-		expect(startedWhileSilenced).toEqual([2]);
+		expect(addedWhilePaused).toEqual([false, true]);
+		expect(states).toEqual([true, false]);
+		remove();
 	});
 });
 
-test('keep-alive mode advances offset for overdue queued nodes and skips expired ones', async () => {
+test('keep-alive mode starts queued streams against the live clock exactly once', async () => {
 	await withMockedAudioContext(async () => {
 		const value = renderProvider('keep-alive');
-
-		await act(async () => {
-			value.resume();
-			await Promise.resolve();
+		const starts: number[] = [];
+		const unsubscribe = value.subscribeToAudioPlayback((playing) => {
+			if (playing) starts.push(value.audioContext!.currentTime);
 		});
 
-		await act(async () => {
-			value.suspend();
-			await Promise.resolve();
-		});
-
-		const partialCalls: {when: number; offset: number}[] = [];
-		const partialStops: number[] = [];
-		const partialNode = {
-			playbackRate: {value: 1},
-			start: (when: number, offset: number) => {
-				partialCalls.push({when, offset});
-			},
-			stop: (when: number) => {
-				partialStops.push(when);
-			},
-		} as unknown as AudioBufferSourceNode;
-
-		const expiredCalls: number[] = [];
-		const expiredNode = {
-			playbackRate: {value: 1},
-			start: (when: number) => {
-				expiredCalls.push(when);
-			},
-			stop: () => undefined,
-		} as unknown as AudioBufferSourceNode;
-
-		value.scheduleAudioNode({
-			node: partialNode,
-			mediaTimestamp: 0,
-			sourceOffset: 0,
-			scheduledTime: 2,
-			offset: 0.1,
-			duration: 1,
-			originalUnloopedMediaTimestamp: 0,
-		});
-		value.scheduleAudioNode({
-			node: expiredNode,
-			mediaTimestamp: 0,
-			sourceOffset: 0,
-			scheduledTime: 1,
-			offset: 0,
-			duration: 0.5,
-			originalUnloopedMediaTimestamp: 0,
-		});
-
-		// Advance the running AudioContext clock while silenced
 		(value.audioContext as unknown as {currentTime: number}).currentTime = 2.4;
-
 		await act(async () => {
-			value.resume();
-			await Promise.resolve();
+			await value.resume();
+			await value.resume();
 		});
 
-		expect(expiredCalls).toEqual([]);
-		expect(partialCalls).toHaveLength(1);
-		expect(partialCalls[0].when).toBeCloseTo(2.4);
-		expect(partialCalls[0].offset).toBeCloseTo(0.5);
-		expect(partialStops).toHaveLength(1);
-		expect(partialStops[0]).toBeCloseTo(3);
+		expect(starts).toEqual([]);
+		value.setPlaybackReady(true);
+		expect(starts).toEqual([2.4]);
+		unsubscribe();
 	});
 });
 

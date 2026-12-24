@@ -35,11 +35,7 @@ const makeSharedAudioContext = (): SharedAudioContextForMediaPlayer => {
 		audioContext,
 		gainNode: audioContext.createGain(),
 		audioSyncAnchor: {value: 0},
-		scheduleAudioNode: () => ({
-			type: 'started',
-			scheduledTime: 0,
-		}),
-		unscheduleAudioNode: () => {},
+		subscribeToAudioPlayback: () => () => {},
 	};
 };
 
@@ -440,11 +436,7 @@ test('seeking away and disposing both unblock a pending video sample', async () 
 		audioContext,
 		gainNode: audioContext.createGain(),
 		audioSyncAnchor: {value: 0},
-		scheduleAudioNode: () => ({
-			type: 'started',
-			scheduledTime: 0,
-		}),
-		unscheduleAudioNode: () => {},
+		subscribeToAudioPlayback: () => () => {},
 	};
 
 	const player = new MediaPlayer({

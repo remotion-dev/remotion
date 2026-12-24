@@ -115,6 +115,7 @@ test('same goes for audio', async () => {
 	}
 
 	const manager = audioIteratorManager({
+		getCompositionTime: (time) => time,
 		getTiming: () => null,
 		getIsPlaying: () => true,
 		audioTrack,
@@ -128,11 +129,7 @@ test('same goes for audio', async () => {
 				audioContext,
 				gainNode: audioContext.createGain(),
 				audioSyncAnchor: {value: 0},
-				scheduleAudioNode: () => ({
-					type: 'started',
-					scheduledTime: 0,
-				}),
-				unscheduleAudioNode: () => {},
+				subscribeToAudioPlayback: () => () => {},
 			};
 		})(),
 		getMediaEndTimestamp: () => Infinity,
@@ -151,41 +148,26 @@ test('same goes for audio', async () => {
 	const nonceManager = makeNonceManager();
 
 	manager.startAudioIterator({
-		nonce: nonceManager.createAsyncOperation(),
+		localPlaybackRate: 1,
 		playbackRate: 1,
 		startFromSecond: 0.06671494248275864,
 		unloopedStartFromSecond: 0.06671494248275864,
-		scheduleAudioNode: () => ({
-			type: 'started',
-			scheduledTime: 0,
-		}),
-		getTargetTime: (mediaTimestamp: number) => mediaTimestamp,
-		logLevel: 'info',
 		loop: false,
-		unscheduleAudioNode: () => {},
-		getAudioContextCurrentTimeMockedInTest: () => 0,
 	});
 
-	await manager.waitForNScheduledNodes(2);
+	await manager.waitForNScheduledChunks(2);
 	manager.seek({
 		newTime: 0.10007241372413796,
 		unloopedNewTime: 0.10007241372413796,
 		nonce: nonceManager.createAsyncOperation(),
 		playbackRate: 1,
 		localPlaybackRate: 1,
-		scheduleAudioNode: () => ({
-			type: 'started',
-			scheduledTime: 0,
-		}),
-		getTargetTime: (mediaTimestamp: number) => mediaTimestamp,
-		logLevel: 'info',
 		loop: false,
 		trimBefore: undefined,
 		trimAfter: undefined,
 		sequenceOffset: 0,
 		sequenceDurationInFrames: 10,
 		fps: 30,
-		getAudioContextCurrentTimeMockedInTest: () => 0,
 	});
 
 	const iterators = manager.getAudioIteratorsCreated();

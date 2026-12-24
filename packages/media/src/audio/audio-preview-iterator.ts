@@ -1,14 +1,15 @@
 import {Internals} from 'remotion';
 import type {AudioBufferSlice} from '../make-iterator-with-priming';
-
-export const HEALTHY_BUFFER_THRESHOLD_SECONDS = 1;
+import type {SharedAudioContextForMediaPlayer} from '../shared-audio-context-for-media-player';
+import {getAudioSampleRange} from './audio-sample-range';
+import {createAudioWorklet, loadAudioWorklet} from './audio-worklet';
 
 export type PreparedAudioChunk = {
 	buffer: AudioBuffer;
 	timestamp: number;
-	originalUnloopedMediaTimestamp: number;
 	sourceOffsetInSeconds: number;
 	sourceDurationInSeconds: number;
+	window: AudioBufferSlice['window'];
 };
 
 export type QueuedPeriod = {
@@ -16,82 +17,139 @@ export type QueuedPeriod = {
 	until: number;
 };
 
-export type MakeAudioIteratorOptions = {
-	controller: AbortController;
-	startFromSecond: number;
-	iterator: AsyncGenerator<AudioBufferSlice, void, unknown>;
-	scheduleChunk: (chunk: PreparedAudioChunk) => AudioBufferSourceNode | null;
-	unscheduleAudioNode: (node: AudioBufferSourceNode) => boolean | void;
-};
-
 export const makeAudioIterator = ({
 	controller,
 	startFromSecond,
 	iterator,
-	scheduleChunk,
-	unscheduleAudioNode,
-}: MakeAudioIteratorOptions) => {
+	gainNode,
+	playbackRate,
+	getStartTimeInAudioContext,
+	subscribeToAudioPlayback,
+	onError,
+}: {
+	controller: AbortController;
+	startFromSecond: number;
+	iterator: AsyncGenerator<AudioBufferSlice, void, unknown>;
+	gainNode: GainNode;
+	playbackRate: number;
+	getStartTimeInAudioContext: () => number;
+	subscribeToAudioPlayback: SharedAudioContextForMediaPlayer['subscribeToAudioPlayback'];
+	onError: (error: Error) => void;
+}) => {
 	Internals.playbackDiagnostics.audioIteratorsCreated++;
 	let destroyed = false;
-	const queuedAudioNodes = new Map<AudioBufferSourceNode, PreparedAudioChunk>();
-	// Seek deduplication needs the scheduling history, including ended audio and
-	// silent gaps. Keep its bounds without retaining the historical nodes.
+	let finished = false;
+	let node: AudioWorkletNode | null = null;
+	let unsubscribe: (() => void) | null = null;
+	let pendingFlush: (() => void) | null = null;
+	let playing = false;
+	let revision = 0;
 	let queuedFrom = Infinity;
 	let queuedUntil = -Infinity;
-	const onEnded = (event: Event) => {
-		const node = event.currentTarget as AudioBufferSourceNode;
-		queuedAudioNodes.delete(node);
+	let availableFrom = startFromSecond;
+	let mostRecentTimestamp = startFromSecond;
+
+	const closeWorklet = () => {
+		if (!node) return;
+		pendingFlush?.();
+		pendingFlush = null;
+		unsubscribe?.();
+		unsubscribe = null;
+		node.port.onmessage = null;
+		node.onprocessorerror = null;
+		node.port.postMessage({type: 'dispose'});
+		node.port.close();
 		node.disconnect();
+		node = null;
 	};
 
-	let mostRecentTimestamp = -Infinity;
-	let waitingForFirstChunk = true;
+	const updateAnchor = (active: boolean) => {
+		playing = active;
+		node?.port.postMessage({
+			type: 'anchor',
+			revision: ++revision,
+			startFrame: playing
+				? getStartTimeInAudioContext() * gainNode.context.sampleRate
+				: null,
+		});
+	};
 
-	const clearSchedule = () => {
-		for (const node of queuedAudioNodes.keys()) {
-			// Pending nodes may never emit ended; remove their listener synchronously.
-			node.removeEventListener('ended', onEnded);
-			node.disconnect();
-			if (unscheduleAudioNode(node) === true) {
-				continue;
-			}
+	const scheduleAudio = async (chunk: PreparedAudioChunk) => {
+		if (destroyed) return;
+		const {buffer} = chunk;
+		if (!node) {
+			await loadAudioWorklet(gainNode.context);
+			if (destroyed) return;
+			node = createAudioWorklet({
+				gainNode,
+				playbackRate,
+				startFromSecond,
+				numberOfChannels: buffer.numberOfChannels,
+			});
+			node.onprocessorerror = () => {
+				onError(new Error('AudioWorklet failed during media playback.'));
+			};
 
-			try {
-				node.stop();
-			} catch {
-				// AudioBufferSourceNode.stop() throws if the node was never started.
-				// Cleanup is a safe boundary: it must continue stopping other nodes.
-			}
+			node.port.onmessage = ({
+				data,
+			}: MessageEvent<'ready' | {revision: number; until: number}>) => {
+				if (data === 'ready') {
+					pendingFlush?.();
+					pendingFlush = null;
+					return;
+				}
+
+				// A seek can cross a progress notification in flight. Only release
+				// samples once both threads agree they're behind the current clock.
+				if (data.revision !== revision || !node) return;
+				availableFrom = data.until;
+				if (finished && availableFrom >= queuedUntil) {
+					closeWorklet();
+					return;
+				}
+
+				node.port.postMessage({type: 'release', until: availableFrom});
+			};
+
+			unsubscribe = subscribeToAudioPlayback(updateAnchor);
 		}
 
-		queuedAudioNodes.clear();
-		queuedFrom = Infinity;
-		queuedUntil = -Infinity;
-	};
-
-	const scheduleAudio = (chunk: PreparedAudioChunk) => {
-		if (destroyed) return;
-		waitingForFirstChunk = false;
-		const node = scheduleChunk(chunk);
-		if (!node) return;
-		queuedFrom = Math.min(queuedFrom, chunk.timestamp);
-		queuedUntil = Math.max(
-			queuedUntil,
-			chunk.timestamp + chunk.sourceDurationInSeconds,
+		const {first, end, offset} = getAudioSampleRange(buffer, chunk);
+		const channels = Array.from(
+			{length: buffer.numberOfChannels},
+			(_, channel) => buffer.getChannelData(channel).slice(first, end),
 		);
-		queuedAudioNodes.set(node, chunk);
-		node.addEventListener('ended', onEnded, {once: true});
+		const until =
+			chunk.timestamp +
+			chunk.sourceDurationInSeconds / (chunk.window?.playbackRate ?? 1);
+		node.port.postMessage(
+			{
+				type: 'chunk',
+				channels,
+				sampleRate: buffer.sampleRate * (chunk.window?.playbackRate ?? 1),
+				offset,
+				overlap: chunk.window?.continuation && offset > 1e-6,
+				timestamp: chunk.timestamp,
+				until,
+			},
+			channels.map((channel) => channel.buffer),
+		);
+		queuedFrom = Math.min(queuedFrom, chunk.timestamp);
+		queuedUntil = Math.max(queuedUntil, until);
 	};
 
 	const getNextFn = async () => {
 		const next = await iterator.next();
-		waitingForFirstChunk = false;
-
 		if (next.value) {
 			mostRecentTimestamp = Math.max(
 				mostRecentTimestamp,
-				next.value.timelineTimestamp + next.value.sourceDurationInSeconds,
+				next.value.timelineTimestamp +
+					next.value.sourceDurationInSeconds /
+						(next.value.window?.playbackRate ?? 1),
 			);
+		} else {
+			finished = true;
+			if (availableFrom >= queuedUntil) closeWorklet();
 		}
 
 		return next;
@@ -99,8 +157,9 @@ export const makeAudioIterator = ({
 
 	return {
 		destroy: () => {
-			clearSchedule();
+			if (destroyed) return;
 			destroyed = true;
+			closeWorklet();
 			controller.abort();
 			// Returning an async generator can reject if its underlying media input
 			// was disposed. Destruction is fire-and-forget and has no caller to
@@ -108,50 +167,44 @@ export const makeAudioIterator = ({
 			iterator.return().catch(() => undefined);
 		},
 		getNextFn,
-		isDestroyed: () => {
-			return destroyed;
-		},
-
+		isDestroyed: () => destroyed,
 		scheduleAudio,
-		// Keep the decoder and its in-flight read. WebAudio nodes are one-shot,
-		// so replace only their scheduling after the shared clock moves.
+		waitForQueuedAudio: () => {
+			const worklet = node;
+			if (!worklet) return Promise.resolve();
+			return new Promise<void>((resolve) => {
+				pendingFlush = resolve;
+				worklet.port.postMessage({type: 'flush'});
+			});
+		},
 		rescheduleAudio: (time: number) => {
-			const queued = [...queuedAudioNodes.values()];
-			const canKeepPendingRead =
-				waitingForFirstChunk && time === startFromSecond;
-			if (
-				destroyed ||
-				(!canKeepPendingRead &&
-					!queued.some(
-						(item) =>
-							time >= item.timestamp &&
-							time < item.timestamp + item.sourceDurationInSeconds,
-					))
-			) {
-				return false;
+			if (destroyed) return false;
+			if (!node) return !finished && time === startFromSecond;
+			if (time < availableFrom || time >= queuedUntil) return false;
+			// A paused seek moves the prebuffer window too. Release older
+			// packets so successive forward seeks cannot accumulate PCM.
+			if (time > availableFrom) {
+				availableFrom = time;
+				node.port.postMessage({type: 'release', until: availableFrom});
 			}
 
-			clearSchedule();
-			for (const chunk of queued) scheduleAudio(chunk);
+			queuedFrom = Math.max(queuedFrom, availableFrom);
+			updateAnchor(playing);
 			return true;
 		},
-		guessNextTimestamp: () => {
-			return !Number.isFinite(mostRecentTimestamp)
-				? startFromSecond
-				: mostRecentTimestamp;
-		},
+		isFinished: () => finished,
+		getBufferedDuration: () => mostRecentTimestamp - availableFrom,
+		guessNextTimestamp: () => mostRecentTimestamp,
 		getQueuedPeriod: () => {
-			const from = queuedFrom;
-			const until = queuedUntil;
-
-			if (!Number.isFinite(from) || !Number.isFinite(until)) {
+			if (
+				destroyed ||
+				!Number.isFinite(queuedFrom) ||
+				!Number.isFinite(queuedUntil)
+			) {
 				return null;
 			}
 
-			return {
-				from,
-				until,
-			};
+			return {from: queuedFrom, until: queuedUntil};
 		},
 	};
 };

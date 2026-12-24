@@ -10,6 +10,8 @@ export type AudioBufferSlice = {
 	// Range to play from the underlying AudioBuffer.
 	sourceOffsetInSeconds: number;
 	sourceDurationInSeconds: number;
+	// A rate window may continue partway through a decoded packet.
+	window: {playbackRate: number; continuation: boolean} | null;
 };
 
 export async function* makeIteratorWithPriming({
@@ -55,6 +57,7 @@ export async function* makeIteratorWithPriming({
 				retriedWithoutProgress = false;
 				yield {
 					buffer,
+					window: null,
 					timelineTimestamp: sourceStart,
 					sourceOffsetInSeconds: sourceStart - buffer.timestamp,
 					sourceDurationInSeconds: sourceEnd - sourceStart,

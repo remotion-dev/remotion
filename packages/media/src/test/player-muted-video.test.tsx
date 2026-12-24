@@ -7,6 +7,7 @@ import {Internals, Sequence} from 'remotion';
 import {expect, test, vi} from 'vitest';
 import {page} from 'vitest/browser';
 import {Video} from '../video/video';
+import {observeAudioWorklets} from './observe-audio-worklets';
 
 const waitFor = async (predicate: () => boolean) => {
 	const started = Date.now();
@@ -43,18 +44,15 @@ const VideoComposition: React.FC<{
 };
 
 test('renders an initially muted video and resumes audio after reverse playback', async () => {
-	// Call through to Web Audio so invalid start offsets still throw.
-	const starts = vi.spyOn(AudioBufferSourceNode.prototype, 'start');
+	const {chunks} = observeAudioWorklets();
 	const {canDecode} = InputAudioTrack.prototype;
 	const audioSupport = vi.spyOn(InputAudioTrack.prototype, 'canDecode');
 	let releaseAudio = () => {};
 	const audioReady = new Promise<void>((resolve) => {
 		releaseAudio = resolve;
 	});
-	const startedMediaNodes = () =>
-		(starts.mock.contexts as AudioBufferSourceNode[]).filter(
-			(node) => node.buffer !== null,
-		);
+	const startedChunks = () =>
+		chunks.filter(({stream}) => stream.startFrames.length > 0);
 	const container = document.createElement('div');
 	document.body.appendChild(container);
 	const playerRef = React.createRef<PlayerRef>();
@@ -102,7 +100,7 @@ test('renders an initially muted video and resumes audio after reverse playback'
 		await page.getByRole('button', {name: 'Play video'}).click();
 		await waitFor(() => playerRef.current!.getCurrentFrame() > 62);
 		expect(audioSupport).not.toHaveBeenCalled();
-		expect(startedMediaNodes()).toHaveLength(0);
+		expect(startedChunks()).toHaveLength(0);
 		let buffering = false;
 		playerRef.current!.addEventListener('waiting', () => {
 			buffering = true;
@@ -128,8 +126,7 @@ test('renders an initially muted video and resumes audio after reverse playback'
 		releaseAudio();
 		await waitFor(
 			() =>
-				startedMediaNodes().length > 0 &&
-				playerRef.current!.getCurrentFrame() > 60,
+				startedChunks().length > 0 && playerRef.current!.getCurrentFrame() > 60,
 		);
 
 		const forwardFrame = playerRef.current!.getCurrentFrame();
@@ -140,34 +137,33 @@ test('renders an initially muted video and resumes audio after reverse playback'
 		);
 		// Changing the prop updates the global rate in a passive effect. Begin
 		// observing silence only after the Player has entered reverse playback.
-		starts.mockClear();
+		chunks.length = 0;
 		const reversingFrame = playerRef.current!.getCurrentFrame();
 		await waitFor(
 			() => playerRef.current!.getCurrentFrame() < reversingFrame - 2,
 		);
-		expect(startedMediaNodes()).toHaveLength(0);
+		expect(startedChunks()).toHaveLength(0);
 
 		const reverseFrame = playerRef.current!.getCurrentFrame();
 		renderPlayer(1, true, 1);
 		await waitFor(
 			() =>
-				startedMediaNodes().length > 0 &&
+				startedChunks().length > 0 &&
 				playerRef.current!.getCurrentFrame() > reverseFrame,
 		);
 
 		renderPlayer(1, true, 0);
-		starts.mockClear();
+		chunks.length = 0;
 		flushSync(() => playerRef.current!.seekTo(150));
 		await waitFor(
 			() =>
-				startedMediaNodes().length > 0 &&
+				startedChunks().length > 0 &&
 				playerRef.current!.getCurrentFrame() > 150,
 		);
 	} finally {
 		releaseAudio();
 		root.unmount();
 		container.remove();
-		starts.mockRestore();
 		audioSupport.mockRestore();
 	}
 }, 15000);

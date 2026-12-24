@@ -2,7 +2,6 @@ import {useLayoutEffect} from 'react';
 /* eslint-disable @typescript-eslint/no-use-before-define */
 import {useCallback, useContext, useEffect, useRef} from 'react';
 import {Internals} from 'remotion';
-import type {RemotionAudioContextState} from 'remotion';
 import type {BrowserMediaControlsBehavior} from './browser-mediasession.js';
 import {useBrowserMediaSession} from './browser-mediasession.js';
 import {calculateNextFrame} from './calculate-next-frame.js';
@@ -12,26 +11,6 @@ import {type UsePlayerMethods, usePlayerMethods} from './use-player-methods.js';
 
 const rafTimestampToleranceMs = 0.25;
 const maxRefreshIntervalMs = 50;
-
-const shouldForceAnchorChange = (newState: RemotionAudioContextState) => {
-	if (newState === 'closed') {
-		return false;
-	}
-
-	if (
-		newState === 'suspended' ||
-		newState === 'running-to-suspended' ||
-		newState === 'interrupted' ||
-		newState === 'running' ||
-		newState === 'suspended-to-running'
-	) {
-		return true;
-	}
-
-	throw new Error(
-		`Unexpected audio context state: ${newState satisfies never}`,
-	);
-};
 
 // The start timestamp and the frames already advanced within the current
 // frame are kept across re-runs of the playback effect, so that a re-run
@@ -127,6 +106,12 @@ export const usePlayback = ({
 	const playbackJumpRevision = useRef(0);
 	const jumpRevision = playbackJumpRevision.current;
 	const playbackClockRef = useRef<PlaybackClock | null>(null);
+	const activePlayback = useRef<{
+		audioContext: AudioContext | null;
+		stop: () => void;
+	} | null>(null);
+	const interruptedPlaybackId = useRef<number | null>(null);
+	const recoverAudio = useRef<(() => void) | null>(null);
 	const previousAudioBoundary = useRef<{
 		audioContext: AudioContext | null;
 		compositionId: string | null;
@@ -232,6 +217,12 @@ export const usePlayback = ({
 		const previous = previousAudioBoundary.current;
 		previousAudioBoundary.current = boundary;
 		anchorSeekRevision.current = seekRevisionAtRender;
+		// An old callback can run before passive effect cleanup and resume a
+		// retired context. Suspense can hide the same context without replacing it.
+		if (activePlayback.current?.audioContext !== boundary.audioContext) {
+			activePlayback.current?.stop();
+		}
+
 		if (
 			previous !== null &&
 			Object.keys(boundary).every(
@@ -254,11 +245,14 @@ export const usePlayback = ({
 			!changed &&
 			playing &&
 			!muted &&
-			sharedAudioContext?.audioContextMode === 'keep-alive'
+			sharedAudioContext?.audioContext &&
+			sharedAudioContext.audioContextMode === 'keep-alive'
 		) {
 			// A changed timebase can invalidate queued audio even at the same anchor.
 			sharedAudioContext.audioSyncAnchorEmitter.dispatch('changed');
 		}
+
+		sharedAudioContext?.setPlaybackReady(playing && !muted && !isBuffering());
 	}, [
 		compositionId,
 		fps,
@@ -266,6 +260,7 @@ export const usePlayback = ({
 		muted,
 		sharedAudioContext,
 		getCurrentFrame,
+		isBuffering,
 		jumpRevision,
 		playing,
 		seekRevisionAtRender,
@@ -303,7 +298,7 @@ export const usePlayback = ({
 					}
 
 					// play() resumes audio before the playing React commit. Compute
-					// the deadline from the live playhead before queued nodes start.
+					// the deadline from the live playhead while the context resumes.
 					return (
 						sharedAudioContext.audioContext.currentTime +
 						((outFrame ?? durationInFrames - 1) + 1 - getCurrentFrame()) /
@@ -331,42 +326,65 @@ export const usePlayback = ({
 		getCurrentFrame,
 	]);
 
-	// Native pauses, resumes and interruptions are clock boundaries too.
+	// Suspense disconnects the media components' layout subscriptions while
+	// hidden. Apply a pending correction when they reconnect on reveal.
 	useLayoutEffect(() => {
-		const audioContext = sharedAudioContext?.audioContext;
-		if (!audioContext) {
+		if (!sharedAudioContext?.audioContext || fps === null || muted) {
+			interruptedPlaybackId.current = null;
 			return;
 		}
 
-		if (fps === null) {
-			return;
-		}
-
-		if (muted) {
-			return;
-		}
-
-		const callback = () => {
-			const newState = sharedAudioContext?.getAudioContextState();
-			// Native audio can already be playing while its output timestamp still
-			// lags. Keep the schedule established before this resume started.
+		const recover = () => {
+			const interrupted = interruptedPlaybackId.current;
 			if (
-				newState === 'running' &&
-				sharedAudioContext?.getIsResumingAudioContext()
+				interrupted === null ||
+				sharedAudioContext.getAudioContextState() !== 'running'
 			) {
 				return;
 			}
 
-			if (newState && shouldForceAnchorChange(newState)) {
+			// A seek during an interruption still needs a fresh anchor on recovery.
+			// A deliberate suspend/resume has already started a new clock.
+			interruptedPlaybackId.current = null;
+			if (
+				interrupted === sharedAudioContext.getAudioContextPlaybackId() &&
+				!sharedAudioContext.getIsResumingAudioContext()
+			) {
 				updateAudioAnchor(false);
 			}
 		};
 
-		audioContext?.addEventListener('statechange', callback);
+		recoverAudio.current = recover;
+		recover();
 		return () => {
-			audioContext?.removeEventListener('statechange', callback);
+			recoverAudio.current = null;
 		};
-	}, [fps, getCurrentFrame, muted, sharedAudioContext, updateAudioAnchor]);
+	}, [fps, muted, sharedAudioContext, updateAudioAnchor]);
+
+	// Keep observing native interruptions for as long as the frame loop runs,
+	// even if the Player is temporarily hidden by Suspense.
+	useEffect(() => {
+		const audioContext = sharedAudioContext?.audioContext;
+		if (!audioContext || fps === null || muted) return;
+
+		const callback = () => {
+			const state = sharedAudioContext.getAudioContextState();
+			if (state === 'interrupted' || state === 'suspended') {
+				const playbackId = sharedAudioContext.getAudioContextPlaybackId();
+				interruptedPlaybackId.current = playbackId;
+				if (playbackId === null && !playing) {
+					updateAudioAnchor(false);
+				}
+			} else if (state === 'running') {
+				recoverAudio.current?.();
+			}
+		};
+
+		audioContext.addEventListener('statechange', callback);
+		return () => {
+			audioContext.removeEventListener('statechange', callback);
+		};
+	}, [fps, muted, playing, sharedAudioContext, updateAudioAnchor]);
 
 	useEffect(() => {
 		if (fps === null || durationInFrames === null || compositionId === null) {
@@ -604,6 +622,16 @@ export const usePlayback = ({
 				return;
 			}
 
+			// A same-frame seek or a short buffering hold can finish without
+			// a React commit, including while the native context is resuming.
+			if (
+				!muted &&
+				!audioContextFailed &&
+				anchorSeekRevision.current === (seek?.revision.current ?? null)
+			) {
+				sharedAudioContext?.setPlaybackReady(true);
+			}
+
 			if (isBackgroundedRef.current) {
 				reqAnimFrameCall = {
 					type: 'timeout',
@@ -617,6 +645,9 @@ export const usePlayback = ({
 		};
 
 		const unsubscribeSeek = seek?.subscribe(() => {
+			// A batched pause, seek and play can resume the AudioContext before
+			// React commits the new frame. Hold the stream until it is re-anchored.
+			sharedAudioContext?.setPlaybackReady(false);
 			clock.startedTime = performance.now();
 			clock.elapsedFramesAtLastAdvance = 0;
 			if (waitingSince !== null) {
@@ -625,17 +656,18 @@ export const usePlayback = ({
 		});
 
 		const unsubscribeBufferingStart = subscribeBuffering((state) => {
-			if (
-				state.buffering &&
-				waitingSince === null &&
-				!hasBeenStopped &&
-				isPlaying()
-			) {
+			if (!state.buffering || hasBeenStopped || !isPlaying()) return;
+			sharedAudioContext?.setPlaybackReady(false);
+			if (waitingSince === null) {
 				cancelQueuedFrame();
 				queueNextFrame();
 			}
 		});
 
+		activePlayback.current = {
+			audioContext: sharedAudioContext?.audioContext ?? null,
+			stop,
+		};
 		queueNextFrame();
 
 		const onVisibilityChange = () => {
@@ -655,6 +687,7 @@ export const usePlayback = ({
 			unsubscribeBufferingStart();
 			excludeWaitFromClock();
 			stop();
+			activePlayback.current = null;
 		};
 	}, [
 		compositionId,
