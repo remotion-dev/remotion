@@ -86,6 +86,11 @@ export const makeInternalState = ({
 		} | null,
 		// Layer boundaries affect paint, not CSS inheritance or float layout.
 		layoutRoot: null as Element | null,
+		capturedSize: null as {
+			element: Element;
+			width: number;
+			height: number;
+		} | null,
 		filteredLayer: null as Element | null,
 		promotedClip: null as Element | null,
 		filterRoot: null as Element | null,

@@ -301,6 +301,13 @@ test('keeps the child at the scaled padding edge with fractional device borders'
 		expect
 			.soft(position(second, 0, false, true)[0])
 			.toBe(position(panel, -4, false, true)[0]);
+		panel.style.left = '6px';
+		panel.style.top = '7px';
+		transformStyleCache.delete(panel);
+		expect.soft(position(fill, 0, false, true)).toEqual(position(second, 0));
+		panel.style.left = '6.25px';
+		panel.style.top = '7.25px';
+		transformStyleCache.delete(panel);
 		second.remove();
 		fill.style.width = '';
 		panel.style.width = '160px';
@@ -332,6 +339,28 @@ test('keeps the child at the scaled padding edge with fractional device borders'
 		transformStyleCache.delete(inner);
 		expect.soft(position(fill, 0)).toEqual(position(inner, 0));
 
+		inner.style.width = '76.5px';
+		inner.style.left = '6px';
+		transformStyleCache.delete(inner);
+		expect
+			.soft(position(fill, 0, false, true))
+			.toEqual(position(inner, 0, false, true));
+		inner.style.width = '96px';
+		inner.style.left = '16.375px';
+		inner.style.borderWidth = '3.5px';
+		transformStyleCache.delete(inner);
+		inner.append(wrapper);
+		wrapper.append(fill);
+		transformStyleCache.delete(wrapper);
+		transformStyleCache.delete(fill);
+		expect.soft(position(fill, 0)).toEqual(position(wrapper, 0));
+		fill.style.maskImage = 'none';
+		transformStyleCache.delete(fill);
+		expect.soft(position(fill, 0)).toEqual(position(wrapper, 0));
+		inner.append(fill);
+		wrapper.remove();
+		fill.style.maskImage = 'linear-gradient(black,black)';
+		transformStyleCache.delete(fill);
 		inner.style.borderWidth = '4px';
 		inner.style.transform = 'rotate(90deg)';
 		transformStyleCache.delete(inner);

@@ -1901,6 +1901,9 @@ export const calculateTransforms = ({
 		// An inherited fractional translation can make a fractional layout
 		// origin appear integral in the client rect.
 		(fractionalSize ||
+			(scaledClip &&
+				(!Number.isInteger(layoutPixels(dimensions.width)) ||
+					!Number.isInteger(layoutPixels(dimensions.height)))) ||
 			!Number.isInteger(inheritedTranslation?.x ?? 0) ||
 			!Number.isInteger(inheritedTranslation?.y ?? 0) ||
 			transforms.some(
@@ -1936,6 +1939,8 @@ export const calculateTransforms = ({
 
 	// Keep effect and canvas coordinates local. Move the completed
 	// surface with the scaled clip, leaving its local paint and mask untouched.
+	let capturedSize: {element: Element; width: number; height: number} | null =
+		null;
 	let surfaceOffset: {x: number; y: number} | null = null;
 	if (snapLayoutOrigin && alignSurface) {
 		const ancestors = transforms.slice(scaledClipIndex);
@@ -1952,6 +1957,7 @@ export const calculateTransforms = ({
 				?.fractionalBorder
 		) {
 			const child = transforms[scaledClipIndex - 1].element;
+			let wrapper: HTMLElement | null = null;
 			for (
 				let node = child.parentElement;
 				node && node !== clipElement;
@@ -1960,6 +1966,13 @@ export const calculateTransforms = ({
 				const style = transformStyleCache.get(node);
 				if (!style || style.display === 'contents') continue;
 				if ((node.currentCSSZoom ?? 1) !== 1) break;
+				// Descendants inherit the outer fractional padding edge.
+				if (!wrapper || style.fractionalBorder) wrapper = node;
+			}
+
+			if (wrapper) {
+				const node = wrapper;
+				const style = transformStyleCache.get(node)!;
 				ancestors.unshift({
 					element: node,
 					boundingClientRect: node.getBoundingClientRect(),
@@ -1971,13 +1984,12 @@ export const calculateTransforms = ({
 					translate: null,
 					unresolved: null,
 				});
-				break;
 			}
 		}
 
 		const projected = composeTransforms({
 			transforms: ancestors,
-			snapLayers: true,
+			snapLayers: 'edges',
 			text: null,
 			scrollBetween: null,
 			inherited: inheritedTranslation,
@@ -1999,6 +2011,31 @@ export const calculateTransforms = ({
 		totalMatrix.preMultiplySelf(
 			new DOMMatrix().translateSelf(after.x - before.x, after.y - before.y),
 		);
+		// A captured fill which coincides with its plain wrapper must still
+		// reach the same snapped far edge. Keep the mask in its local grid.
+		if (
+			scaledClipIndex === 1 &&
+			ancestors[0].element !== clipElement &&
+			!fractionalInset &&
+			!hasMotionPath &&
+			!zoomed &&
+			transforms[0].matrices.every((m) => m.isIdentity) &&
+			!transforms[0].translate &&
+			needsEffectPrecomposition
+		) {
+			const from = original.dimensions;
+			const to = projected.dimensions;
+			const width =
+				from.x === dimensions.x && from.width === dimensions.width
+					? to.width
+					: dimensions.width;
+			const height =
+				from.y === dimensions.y && from.height === dimensions.height
+					? to.height
+					: dimensions.height;
+			if (width !== dimensions.width || height !== dimensions.height)
+				capturedSize = {element, width, height};
+		}
 	}
 
 	const scrollBetween = (child: Element, ancestor: Element | null) => {
@@ -2153,7 +2190,17 @@ export const calculateTransforms = ({
 			transforms.length === 1 &&
 			transforms[0].element === element &&
 			!transforms[0].translate,
-		dimensions: snapPaintBox ? paintBox : dimensions,
+		capturedSize,
+		dimensions: capturedSize
+			? new DOMRect(
+					dimensions.x,
+					dimensions.y,
+					capturedSize.width,
+					capturedSize.height,
+				)
+			: snapPaintBox
+				? paintBox
+				: dimensions,
 		snapImageClip,
 		alignSurface: snapLayoutOrigin && alignSurface,
 

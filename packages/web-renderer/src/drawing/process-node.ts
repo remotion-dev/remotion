@@ -579,6 +579,11 @@ export const processNode = async ({
 		: getCanvasZoom(element, transforms, scale, internalState.zoomedCanvas);
 	const measured = transforms.totalMatrix;
 	const dimensions = canvasGeometry?.dimensions ?? transforms.dimensions;
+	if (internalState.capturedSize?.element === element) {
+		dimensions.width = internalState.capturedSize.width;
+		dimensions.height = internalState.capturedSize.height;
+	}
+
 	const opacityCanvas = canvasGeometry?.opacityCanvas ?? null;
 	const unfilteredOpacity =
 		opacity < 1 &&
@@ -1934,6 +1939,7 @@ export const processNode = async ({
 					textAncestorY !== internalState.textAncestorY ||
 					translatedTextLayer !== internalState.translatedTextLayer ||
 					hasTextEffect !== internalState.hasTextEffect ||
+					transforms.capturedSize ||
 					(disableTextSnap && !internalState.disableTextSnap)
 						? {
 								...internalState,
@@ -1947,6 +1953,8 @@ export const processNode = async ({
 								textMaskLayer,
 								// Floats outside this paint layer can still affect its line breaks.
 								layoutRoot: internalState.layoutRoot ?? rootElement,
+								// The restarted walk must paint the fill at the same size as its mask.
+								capturedSize: transforms.capturedSize,
 								filteredLayer: filter ? element : null,
 								// SVG roots can retain a stylesheet clip on the source canvas.
 								// Only skip clips reapplied to the completed filter layer.
