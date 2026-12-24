@@ -1693,11 +1693,12 @@ export const processNode = async ({
 		// Use the same unit square as a shadow source. Skip
 		// larger captures, filters and other content.
 		const photo = is3DPrecomposition ? element.firstElementChild : null;
+		const singleAxisPerspective =
+			(totalMatrix.m14 !== 0) !== (totalMatrix.m24 !== 0);
 		const tiltedPhoto =
 			!hasBackdrop &&
 			photo instanceof HTMLImageElement &&
-			totalMatrix.m14 !== 0 &&
-			totalMatrix.m24 === 0 &&
+			singleAxisPerspective &&
 			scale === 1 &&
 			defaultScale === 1 &&
 			!filter &&
