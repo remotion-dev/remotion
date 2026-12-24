@@ -2144,7 +2144,15 @@ export const calculateTransforms = ({
 		// Wrapped text is painted as block content without a measurement span.
 		// Resolve its layer origin only when the SVG text path is actually used.
 		getTextMatrix: (origin: ProjectedOrigin | null = null) =>
-			getSnappedLayer(origin)?.matrix ?? null,
+			getSnappedLayer(origin)?.matrix ??
+			// SVG text uses the original block coordinates even when the
+			// parent rotates about its snapped layout pivot.
+			(snapLayoutBox && rotatingBox && !textMeasurement
+				? totalMatrix.translate(
+						paintBox.x - dimensions.x,
+						paintBox.y - dimensions.y,
+					)
+				: null),
 		getSnappedLayer,
 		// The canvas itself may contribute an identity matrix during measurement.
 		hasCanvasParentZoom: () =>

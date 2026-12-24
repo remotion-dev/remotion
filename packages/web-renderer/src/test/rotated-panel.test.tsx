@@ -242,7 +242,9 @@ test.runIf(server.browser === 'chromium').each(nestedCases)(
 	},
 );
 
-test.runIf(server.browser === 'chromium').each(['filter', 'motion path'])(
+test
+	.runIf(server.browser === 'chromium')
+	.each(['filter', 'motion path', 'wrapped filter'])(
 	'moves the caption with its rotating panel under a %s',
 	async (kind) => {
 		const render = async (offset: number) =>
@@ -269,7 +271,7 @@ test.runIf(server.browser === 'chromium').each(['filter', 'motion path'])(
 							>
 								<div
 									style={
-										kind === 'filter'
+										kind !== 'motion path'
 											? {filter: 'brightness(0.75)'}
 											: {
 													offsetPath: 'path("M 0 0 L 100 0")',
@@ -278,15 +280,21 @@ test.runIf(server.browser === 'chromium').each(['filter', 'motion path'])(
 												}
 									}
 								>
-									<span
-										style={{
-											color: 'white',
-											font: '18px Arial',
-											whiteSpace: 'nowrap',
-										}}
-									>
-										Caption
-									</span>
+									{kind === 'wrapped filter' ? (
+										<div style={{font: '18px Arial', color: 'white'}}>
+											Caption wraps here
+										</div>
+									) : (
+										<span
+											style={{
+												color: 'white',
+												font: '18px Arial',
+												whiteSpace: 'nowrap',
+											}}
+										>
+											Caption
+										</span>
+									)}
 								</div>
 							</div>
 						),
