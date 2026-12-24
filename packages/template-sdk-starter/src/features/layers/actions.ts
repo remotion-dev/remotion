@@ -569,12 +569,14 @@ export const createLayerActions = (core: ActionCore) => {
       ),
     addMedia: async ({
       url,
+      acceptDataUrl,
       dropPosition,
       frame,
       preferCompositionStart,
     }: {
       /** `null` for a local file. */
       url: string | null;
+      acceptDataUrl: boolean;
       dropPosition: { centerX: number; centerY: number } | null;
       frame: number;
       preferCompositionStart: boolean;
@@ -596,7 +598,7 @@ export const createLayerActions = (core: ActionCore) => {
           throw new Error(getMediaRefusalText("no-content-accepted"));
         }
 
-        const media = await readMedia(url);
+        const media = await readMedia({ address: url, acceptDataUrl });
         if (media.type === "refused") {
           throw new Error(getMediaRefusalText(media.reason));
         }

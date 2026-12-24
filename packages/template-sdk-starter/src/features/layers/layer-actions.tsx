@@ -276,6 +276,7 @@ export const AddLayerMenu: React.FC<{ readonly size?: "sm" | "xs" }> = ({
             if (url && url !== "https://") {
               void actions.addMedia({
                 url,
+                acceptDataUrl: true,
                 dropPosition: null,
                 frame: playback.getSnapshot().frame,
                 preferCompositionStart: false,

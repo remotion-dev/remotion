@@ -189,15 +189,18 @@ const openProject = (
 };
 
 const onCanvas = {
+  acceptDataUrl: false,
   dropPosition: { centerX: 500, centerY: 300 },
   frame: 30,
   preferCompositionStart: true,
 };
 const onTimeline = {
+  acceptDataUrl: false,
   dropPosition: null,
   frame: 45,
   preferCompositionStart: false,
 };
+const fromMenu = { ...onTimeline, acceptDataUrl: true };
 
 const remote = { type: "asset", srcType: "remote" } as const;
 
@@ -358,6 +361,51 @@ test("media on the origin of the editor is not loaded with cookies", async () =>
     "omit",
   ]);
   expect(measured).toEqual([]);
+});
+
+test("the menu accepts a data: URL, a drop does not", async () => {
+  // Reads the contents of the data: URL, as in the browser.
+  setGlobal("fetch", originals[0][1]!.value);
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg"></svg>';
+  for (const [src, assetType] of [
+    [`data:image/png;base64,${Buffer.from(png).toString("base64")}`, "image"],
+    [`data:image/svg+xml;base64,${btoa(svg)}`, "image"],
+    [`data:image/svg+xml,${encodeURIComponent(svg)}`, "image"],
+    [`data:video/webm;base64,${Buffer.from(webm).toString("base64")}`, "video"],
+  ] as const) {
+    const project = openProject();
+    expect(await project.addMedia({ url: src, ...fromMenu })).toBe(true);
+    expect(project.source()).toBe(
+      project.expected(
+        {
+          ...remote,
+          assetType,
+          src,
+          dimensions:
+            assetType === "video"
+              ? { width: 640, height: 360 }
+              : { width: 400, height: 200 },
+          durationInFrames: assetType === "video" ? 60 : null,
+          position: null,
+        },
+        45,
+      ),
+    );
+
+    const dropped = openProject();
+    expect(await dropped.addMedia({ url: src, ...onTimeline })).toBe(false);
+    expect(dropped.notices).toEqual([
+      getMediaRefusalText("unsupported-address"),
+    ]);
+    expect(dropped.unchanged()).toBe(true);
+  }
+
+  for (const url of ["data:text/html,<p>Text</p>", "data:image/png"]) {
+    const project = openProject();
+    expect(await project.addMedia({ url, ...fromMenu })).toBe(false);
+    expect(project.notices).toEqual([getMediaRefusalText("not-media")]);
+    expect(project.unchanged()).toBe(true);
+  }
 });
 
 test("media that cannot be added changes nothing and shows a text", async () => {

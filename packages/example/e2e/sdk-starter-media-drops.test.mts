@@ -181,6 +181,18 @@ export const RemotionRoot = () => <Composition id="MediaDrops" component={MediaD
 			await undo();
 		});
 
+		await test.step('the menu also takes a data: URL', async () => {
+			const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="300" height="200"/>`;
+			const dataUrl = `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`;
+			page.once('dialog', (dialog) => dialog.accept(dataUrl));
+			await page.getByRole('button', {name: 'Add layer'}).first().click();
+			await page.getByRole('menuitem', {name: /from URL/}).click();
+			await expect.poll(readSource).toContain(`src="${dataUrl}"`);
+			// The sandboxed preview draws the image in its own size.
+			await expect(preview.locator('canvas')).toHaveAttribute('width', '300');
+			await undo();
+		});
+
 		await test.step('a local file is refused with a text', async () => {
 			await drop(pointer, {file: imagePath});
 			await expect(page.getByText(/^Files from this computer/)).toBeVisible();

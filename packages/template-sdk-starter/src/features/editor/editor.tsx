@@ -194,6 +194,7 @@ export const Editor: React.FC<{
     onMediaDrop: ({ url, dropPosition }) =>
       void actions.addMedia({
         url,
+        acceptDataUrl: false,
         dropPosition,
         frame: playback.getSnapshot().frame,
         preferCompositionStart: true,

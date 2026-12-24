@@ -57,6 +57,7 @@ export const useMediaDrop = ({
         setDropFrame(null);
         void actions.addMedia({
           url: getDroppedMediaUrl(event.dataTransfer),
+          acceptDataUrl: false,
           dropPosition: composition && {
             centerX: composition.width / 2,
             centerY: composition.height / 2,

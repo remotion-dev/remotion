@@ -7,7 +7,7 @@ export const getMediaRefusalText = (
     "local-file":
       "Files from this computer cannot be added, because the editor has no storage for media. Host the file and add its URL.",
     "unsupported-address":
-      "Only media with an http:// or https:// address can be added.",
+      "Only media with an http:// or https:// address can be added. The “Add layer” menu also accepts a data: URL.",
     unreachable:
       "The media could not be loaded. Its server may be offline, or it does not allow requests from other origins (CORS).",
     "error-response":

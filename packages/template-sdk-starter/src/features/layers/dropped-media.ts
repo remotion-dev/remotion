@@ -112,14 +112,19 @@ const measurePlayable = (type: "video" | "audio", src: string) =>
   });
 
 /**
- * Finds out what is behind an address that was dropped or typed. The address
- * can come from the preview, which runs code the editor cannot trust, so only
- * web addresses are requested, and without the cookies of the user.
+ * Finds out what is behind an address that was dropped or typed. A dropped
+ * address can come from the preview, which runs code the editor cannot trust,
+ * so only web addresses are requested, and without the cookies of the user.
  */
-export const readMedia = async (
+export const readMedia = async ({
+  address,
+  acceptDataUrl,
+}: {
   /** `null` for a local file. */
-  address: string | null,
-): Promise<Media> => {
+  address: string | null;
+  /** For an address that the user typed. */
+  acceptDataUrl: boolean;
+}): Promise<Media> => {
   if (address === null) {
     return { type: "refused", reason: "local-file" };
   }
@@ -129,7 +134,11 @@ export const readMedia = async (
     return { type: "refused", reason: "local-file" };
   }
 
-  if (url === null || !["http:", "https:"].includes(url.protocol)) {
+  const isDataUrl = url?.protocol === "data:";
+  if (
+    url === null ||
+    !(isDataUrl ? acceptDataUrl : ["http:", "https:"].includes(url.protocol))
+  ) {
     return { type: "refused", reason: "unsupported-address" };
   }
 
@@ -147,10 +156,20 @@ export const readMedia = async (
 
     contents = await readFirstBytes(response);
   } catch {
-    return { type: "refused", reason: "unreachable" };
+    return {
+      type: "refused",
+      reason: isDataUrl ? "not-media" : "unreachable",
+    };
   }
 
-  const assetType = getAssetType({ src: url.pathname, contents });
+  const assetType = getAssetType({
+    // An SVG is recognized by its ending, which a data: URL does not have.
+    src:
+      isDataUrl && /^image\/svg\+xml[;,]/i.test(url.pathname)
+        ? "image.svg"
+        : url.pathname,
+    contents,
+  });
   if (assetType === null) {
     return { type: "refused", reason: "not-media" };
   }
