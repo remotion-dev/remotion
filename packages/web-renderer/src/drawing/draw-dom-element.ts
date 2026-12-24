@@ -715,8 +715,16 @@ const drawReplacedElement = async ({
 		const scaleY = result.destHeight / result.sourceHeight;
 		const destX = result.destX - result.sourceX * scaleX;
 		const destY = result.destY - result.sourceY * scaleY;
-		const destWidth = intrinsicSize.width * scaleX;
-		const destHeight = intrinsicSize.height * scaleY;
+		// Reconstruct only cropped axes. Dividing and multiplying a fitted
+		// extent can add a fraction of a pixel and trigger a full crop buffer.
+		const destWidth =
+			result.sourceWidth === intrinsicSize.width
+				? result.destWidth
+				: intrinsicSize.width * scaleX;
+		const destHeight =
+			result.sourceHeight === intrinsicSize.height
+				? result.destHeight
+				: intrinsicSize.height * scaleY;
 
 		// Keep clipping, filter allocation and compositing on the same pixel
 		// grid as the fitted bitmap, even when the layout box is fractional.
