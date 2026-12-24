@@ -39,7 +39,7 @@ import {
 	getVisibleLayerGeometry,
 	MAX_LAYER_SIZE,
 } from './get-precomposed-layer-geometry';
-import {getProjectedCanvas} from './get-projected-canvas';
+import {getProjectedCanvas, isClippedCanvasGroup} from './get-projected-canvas';
 import {
 	getPrecomposeRectFor3DTransform,
 	handle3dTransform,
@@ -667,9 +667,29 @@ export const processNode = async ({
 		!precompositing.needsBlendMode;
 	const scaledInsetPaint =
 		scaledInset && opacity === 1 ? getInsetPaint(element, computedStyle) : null;
+	// Keep the mask and the blur on the same local surface, including
+	// when a text child would otherwise rasterize in screen coordinates.
+	const transformedMask =
+		precompositing.needsMaskImage &&
+		computedStyle.backdropFilter?.startsWith('blur(') &&
+		opacity === 1 &&
+		scale === 1 &&
+		measured.is2D &&
+		(measured.b !== 0 || uniformScale) &&
+		measured.a === measured.d &&
+		measured.b === -measured.c &&
+		!precompositing.needs3DTransformViaWebGL &&
+		!precompositing.needsSvgClip &&
+		!precompositing.needsFilterPrecompositing &&
+		!precompositing.needsBlendMode &&
+		computedStyle.clip === 'auto' &&
+		(element.currentCSSZoom ?? 1) === 1 &&
+		/Chrome\/|Chromium\//.test(navigator.userAgent) &&
+		element.getClientRects().length === 1;
 	const scaledLayer =
 		uniformScale &&
-		((unfilteredOpacity && precompositing.needsIsolation) ||
+		(transformedMask ||
+			(unfilteredOpacity && precompositing.needsIsolation) ||
 			(scaledInset && !scaledInsetPaint))
 			? transforms.getSnappedLayer(internalState.layoutTranslation)
 			: null;
@@ -713,6 +733,10 @@ export const processNode = async ({
 	const rasterDimensions = plane?.toRaster(dimensions) ?? dimensions;
 	let totalMatrix =
 		canvasGeometry?.matrix ?? scaledLayer?.matrix ?? plane?.matrix ?? measured;
+	if (transformedMask && !uniformScale) {
+		totalMatrix = transforms.getProjectedFillGeometry(origin).matrix;
+	}
+
 	const filterRoot =
 		'filter' in CanvasRenderingContext2D.prototype
 			? null
@@ -1579,6 +1603,7 @@ export const processNode = async ({
 				? getComputedStyle(coverChild)
 				: null;
 		const rasterizeInDeviceSpace =
+			!transformedMask &&
 			canTransformLayer &&
 			((totalMatrix.b !== 0 && Boolean(element.textContent?.trim())) ||
 				(coverChild instanceof HTMLImageElement &&
@@ -1666,6 +1691,25 @@ export const processNode = async ({
 			perspectiveShadow,
 			is3DPrecomposition,
 		});
+
+		if (
+			is3DPrecomposition &&
+			scale === 1 &&
+			fullLayer.scale > 1 &&
+			fullLayer.rect === precomposeRect &&
+			(totalMatrix.m14 || totalMatrix.m24) &&
+			!preserve3d &&
+			!needsGroup &&
+			!filter &&
+			opacity === 1 &&
+			!precompositing.needsMaskImage &&
+			hasPlainBoxPaint(element, computedStyle) &&
+			/Chrome\/|Chromium\//.test(navigator.userAgent) &&
+			!hasHardImageEdges() &&
+			isClippedCanvasGroup(element, computedStyle, internalState.visibility)
+		) {
+			fullLayer.scale = 1;
+		}
 
 		// Keep only the viewport and filter halo for large layers. SVG
 		// filter graphs can sample outside this region and need their full input.
@@ -1853,11 +1897,12 @@ export const processNode = async ({
 				(layerScale > scale && backdropBlur));
 		const maskedBackdrop =
 			precompositing.needsMaskImage &&
+			computedStyle.clip === 'auto' &&
 			backdropBlur &&
-			totalMatrix.isIdentity &&
+			(totalMatrix.isIdentity || transformedMask) &&
 			scale === 1 &&
-			layerScale === scale &&
-			computedStyle.borderRadius === '0px';
+			(layerScale === scale ||
+				(transformedMask && layerScale === totalMatrix.a));
 		// The isolated layer is initially transparent. Its root must sample the
 		// paint behind the plane before filtering in local coordinates.
 		const projectedBackdrop =
@@ -1865,6 +1910,8 @@ export const processNode = async ({
 			!fullLayer.projectedRect &&
 			(planeBackdrop || maskedBackdrop)
 				? {
+						// The restarted walk has already removed the CSS mask.
+						masked: Boolean(maskedBackdrop),
 						element,
 						canvas: context.canvas,
 						parent: rasterParent,
