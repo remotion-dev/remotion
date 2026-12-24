@@ -704,7 +704,7 @@ const ringsAndTunnel = [
 	...[
 		makeCarouselRing('carousel-ring-transform-perspective', 0),
 		makeCarouselRing('carousel-ring-mid-turn', -22.5),
-	].map((ring) => cropCard(ring, {x: 96, y: 0, width: 448, height: 480})),
+	].map((ring) => cropCard(ring, {x: 96, y: 0, width: 448, height: 416})),
 	matrix3dTunnel,
 ];
 
