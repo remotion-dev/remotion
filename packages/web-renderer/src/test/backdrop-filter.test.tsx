@@ -310,6 +310,31 @@ const HiddenPanel = () => (
 	</>
 );
 
+const FadingBlend = () => (
+	<div
+		style={{
+			position: 'absolute',
+			inset: 0,
+			background: 'linear-gradient(90deg,black 50%,white 50%)',
+		}}
+	>
+		<div
+			style={{
+				position: 'absolute',
+				inset: 8,
+				borderRadius: 8,
+				opacity: 2 / 3,
+				mixBlendMode: 'multiply',
+				backdropFilter: 'blur(4px)',
+			}}
+		>
+			<div
+				style={{position: 'absolute', inset: '18px 8px', background: 'red'}}
+			/>
+		</div>
+	</div>
+);
+
 const MaskedBlur = () => (
 	<div style={{position: 'absolute', inset: 0, background: 'black'}}>
 		<div
@@ -503,6 +528,9 @@ test.runIf(server.browser === 'chromium')(
 					RoundedPanel,
 					RoundedEdge,
 					MaskedBlur,
+					// Software Chromium composites the two passes separately
+					// and rounds the blurred edge differently.
+					...(hasHardImageEdges() ? [] : [FadingBlend]),
 				].map((component) => ({
 					composition: {
 						id: component.name,

@@ -1987,7 +1987,7 @@ export const processNode = async ({
 		)
 			return {type: 'skip-children'};
 
-		let drawable: OffscreenCanvas | null = tempContext.canvas;
+		let drawable: OffscreenCanvas = tempContext.canvas;
 
 		const rectAfterTransforms = roundToExpandRect(
 			scaleRect({
@@ -2439,11 +2439,24 @@ export const processNode = async ({
 				})
 			: null;
 
+		let blended = false;
+		let blendCanvas: OffscreenCanvas | null = null;
+		using _releaseBlend =
+			opacity < 1 && precompositing.needsBlendMode
+				? {
+						[Symbol.dispose]: () => {
+							if (blendCanvas) {
+								blendCanvas.width = 0;
+								blendCanvas.height = 0;
+							}
+						},
+					}
+				: null;
 		if (
 			precompositing.needsBlendMode &&
 			computedStyle.backdropFilter?.startsWith('blur(') &&
 			!hidden &&
-			opacity === 1 &&
+			opacity > 0 &&
 			!precompositing.needsMaskImage &&
 			!precompositing.needsSvgClip &&
 			!precompositing.needsFilterPrecompositing &&
@@ -2478,30 +2491,80 @@ export const processNode = async ({
 				);
 				const left = Math.max(0, box.left);
 				const top = Math.max(0, box.top);
-				await drawBackdropBlur({
-					context,
-					ownerDocument: element.ownerDocument,
-					filter: scalePixelLengths(computedStyle.backdropFilter, zoom),
-					radius: blendRadius,
-					tint: 'rgba(0, 0, 0, 0)',
-					border: null,
-					shadow: null,
-					paintCaption: null,
-					plane: null,
-					enlarged: false,
-					roundedBox: blendRadius > 0 ? box : null,
-					colorState: internalState,
-					scale,
-					left,
-					top,
-					width: Math.min(context.canvas.width, box.right) - left,
-					height: Math.min(context.canvas.height, box.bottom) - top,
-				});
+				// Software Chromium fades the backdrop separately before
+				// blending the translucent foreground.
+				const separate = opacity < 1 && hasHardImageEdges();
+				const x = destinationRect.left - rasterParent.x;
+				const y = destinationRect.top - rasterParent.y;
+				// Blend at full strength before fading the group. Applying alpha
+				// twice lets the blur show through opaque parts of the foreground.
+				// Use local pixels only when the layer maps 1:1 onto the destination.
+				if (
+					opacity < 1 &&
+					!separate &&
+					layerScale === 1 &&
+					!strips &&
+					Number.isInteger(x) &&
+					Number.isInteger(y) &&
+					destinationRect.width === drawable.width &&
+					destinationRect.height === drawable.height &&
+					(layerPixelWidth ?? drawable.width) === drawable.width &&
+					(layerPixelHeight ?? drawable.height) === drawable.height &&
+					drawable.width * drawable.height <= 16 * 1024 ** 2
+				) {
+					blendCanvas = new OffscreenCanvas(drawable.width, drawable.height);
+				}
+
+				const group = blendCanvas?.getContext('2d');
+				const dx = group ? x : 0;
+				const dy = group ? y : 0;
+				if (opacity === 1 || group || separate) {
+					using _restoreBackdropAlpha = separate
+						? {[Symbol.dispose]: setOpacity({ctx: context, opacity})}
+						: null;
+					const blurred = await drawBackdropBlur({
+						context: group ?? context,
+						ownerDocument: element.ownerDocument,
+						filter: scalePixelLengths(computedStyle.backdropFilter, zoom),
+						radius: blendRadius,
+						tint: 'rgba(0, 0, 0, 0)',
+						border: null,
+						shadow: null,
+						paintCaption: null,
+						plane: group
+							? {
+									element,
+									canvas: context.canvas,
+									parent: rasterParent,
+									rect: destinationRect,
+									origin: null,
+									matrix: totalMatrix,
+								}
+							: null,
+						enlarged: false,
+						roundedBox:
+							blendRadius > 0
+								? new DOMRect(box.x - dx, box.y - dy, box.width, box.height)
+								: null,
+						colorState: internalState,
+						scale,
+						left: left - dx,
+						top: top - dy,
+						width: Math.min(context.canvas.width, box.right) - left,
+						height: Math.min(context.canvas.height, box.bottom) - top,
+					});
+					if (group && blurred) {
+						group.globalCompositeOperation = precompositing.needsBlendMode;
+						group.drawImage(drawable, 0, 0);
+						drawable = group.canvas;
+						blended = true;
+					}
+				}
 			}
 		}
 
 		const previousCompositeOperation = context.globalCompositeOperation;
-		if (precompositing.needsBlendMode !== null) {
+		if (!blended && precompositing.needsBlendMode !== null) {
 			context.globalCompositeOperation = precompositing.needsBlendMode;
 		}
 
